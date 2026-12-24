@@ -25,6 +25,14 @@ def wind(T,lo=180,hi=900,seed=5,rate=.09):
     for c in range(2):
         w=rng.standard_normal(n); a=ss.sosfilt(ss.butter(2,[lo,hi],'bp',fs=SR,output='sos'),w); k=int(T*rate*6)+4; e=np.interp(np.arange(n)/SR,np.linspace(0,T,k),rng.uniform(.25,1,k)); out.append(a*e)
     return np.stack(out,1)
+def souffle_boucle(T,*a,x=3.,**k):
+    """souffle avec entrée et sortie en fondu à puissance constante : se replie sans couture sur une boucle de T secondes"""
+    y=souffle(T+x,*a,**k); n=int(x*SR); w=np.sin(np.linspace(0,np.pi/2,n))[:,None].astype('f4'); y[:n]*=w; y[-n:]*=w[::-1]; return y
+def souffle(T,band_db=-49.,seed=9,f1=1800,f2=5000,hp=900,corr=.25):
+    """souffle de bande stéréo ; band_db = niveau efficace visé dans 4-8 kHz"""
+    n=int(T*SR); r=np.random.default_rng(seed); x=np.stack([r.standard_normal(n),r.standard_normal(n)],1); x=(1-corr)*x+corr*x[:,::-1]
+    for b,a in(ss.butter(1,f1,fs=SR),ss.butter(1,f2,fs=SR),ss.butter(1,hp,'hp',fs=SR)): x=ss.lfilter(b,a,x,axis=0)
+    y=ss.sosfilt(ss.butter(4,[4000,8000],'bp',fs=SR,output='sos'),x[:SR*4],axis=0); return (x*10**(band_db/20)/np.sqrt((y**2).mean())).astype('f4')
 def build_choir():
     S=SF2(M+'dl/fluid/usr/share/sounds/sf2/FluidR3_GM.sf2')
     for num,nm in((52,'choir'),(53,'ooh')):

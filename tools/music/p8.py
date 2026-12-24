@@ -117,7 +117,7 @@ n_=int(S.t(23.5*B)*SR); tt=np.arange(n_)/SR; e_=np.interp(tt/S.t(B),[0,2,8,14,20
 for b,p in((30,'E1'),(37,'B1')): n2=int(S.t(6.8*B)*SR); t2=np.arange(n2)/SR; sb.add(S.t(b*B),np.sin(2*np.pi*ktof(p)*t2)*np.sin(np.pi*t2/t2[-1])**.7,.08)
 sv.note(80*B,14*B,'C#6',f(.04,.26,.36,.05),att=4,rel=3); v1.note(84*B,10*B,['A4','E5'],f(.05,.44,.52,.10),att=4,rel=2.5,ens=2)
 for b,q,p,g in((94,2,'E6',.42),(95,1,'C#6',.36)): pn.note(b*B+q,9,p,g,rel=2.)
-wd.add(0,sy.wind(S.body,300,1600,seed=82,rate=.05),.035)
-gr=S.track('grain',None,gain=-10,hall=0); _g=sy.souffle(S.body,-48.,seed=83,f1=1500,f2=3500); _e=np.interp(np.arange(len(_g))/SR/S.t(B),[0,43,46,56,58,71,74,93,96],[1,1,2.,2.,.15,.15,1.3,1.3,1]); gr.add(0,_g*_e[:,None].astype('f4'))
+_w=sy.wind(S.body+3,300,1600,seed=82,rate=.05); _k=np.sin(np.linspace(0,np.pi/2,3*SR))[:,None]; _w[:3*SR]*=_k; _w[-3*SR:]*=_k[::-1]; wd.add(0,_w,.035)
+gr=S.track('grain',None,gain=-10,hall=0); _g=sy.souffle_boucle(S.body,-48.,seed=83,f1=1500,f2=3500); _e=np.interp(np.arange(len(_g))/SR/S.t(B),[0,43,46,56,58,71,74,93,96],[1,1,2.,2.,.15,.15,1.3,1.3,1]); gr.add(0,_g*_e[:,None].astype('f4'))
 if __name__=='__main__':
     render(S,hall=ir(5.2,.03,seed=88,bright=.9),target=-15.5,comp_kw=dict(thr=-20,ratio=1.4,att=.1,rel=.6),width=1.02,post=lambda x:bell_eq(x,330,-1.,.7),table=24)
