@@ -31,9 +31,13 @@ export function loadOptions(): Options {
     const s = JSON.parse(localStorage.getItem(STORE) ?? '{}') as Partial<Options>;
     for (const k of Object.keys(o) as (keyof Options)[]) if (typeof s[k] === typeof o[k] || (k === 'scale' && typeof s[k] === 'number')) (o as unknown as Record<string, unknown>)[k] = s[k];
   } catch { /* stockage interdit ou abîmé */ }
-  o.fullscreen = false; // le navigateur exige un geste du joueur : on ne peut pas y revenir tout seul
+  o.fullscreen = false; // le navigateur exige un geste du joueur : on y revient à son premier clic (lastFull)
   return o;
 }
+/** Le navigateur (ou la page qui encadre le jeu) permet-il le plein écran ? */
+export const canFull = () => typeof document !== 'undefined' && document.fullscreenEnabled === true;
+/** Le joueur était-il en plein écran la dernière fois ? À lire avant d'enregistrer quoi que ce soit. */
+export function lastFull(): boolean { try { return (JSON.parse(localStorage.getItem(STORE) ?? '{}') as Partial<Options>).fullscreen === true; } catch { return false; } }
 /** Gain appliqué à l'image pour un réglage de luminosité : le noir reste noir. */
 export const brightGain = (v: number) => (v < .5 ? .75 + v * .5 : 1 + (v - .5) * 1.4);
 export function saveOptions(o: Options) { try { localStorage.setItem(STORE, JSON.stringify(o)); } catch { /* navigation privée */ } }

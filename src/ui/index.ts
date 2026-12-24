@@ -40,7 +40,7 @@ import { Hud } from './hud';
 import { drawIcon, iconWidth } from './icons';
 import { Journal } from './journal';
 import { Menus } from './menus';
-import { fitView, loadOptions, saveOptions, type Fit, type Options } from './options';
+import { canFull, fitView, lastFull, loadOptions, saveOptions, type Fit, type Options } from './options';
 import { tr, type Key } from './strings';
 import { TitleScene } from './title';
 export { SKETCH_IDS } from './sketches';
@@ -83,8 +83,11 @@ export interface UIDeps { canvas: HTMLCanvasElement; input: GameInput; audio: Au
 
 const MEMORY = 'echoes.interface';
 const MENU_Y = 191, MENU_PITCH = 15;
+/** Plein écran, en bas à droite du titre : quatre coins et deux mots */
+const FULL = { right: 470, y: 251, icon: 9 };
 
 export function createUI({ canvas, input, audio }: UIDeps): UI {
+  let again = lastFull() && canFull();
   const options = loadOptions(), buf = new Buf(), ctx = canvas.getContext('2d')!;
   const image = new ImageData(new Uint8ClampedArray(buf.px.buffer as ArrayBuffer), VIEW_W, VIEW_H);
   let onOptions: ((o: Options) => void) | null = null, screen: UI['screen'] = null, stale = true, zoom = 1, small: HTMLCanvasElement | null = null;
@@ -107,7 +110,14 @@ export function createUI({ canvas, input, audio }: UIDeps): UI {
     }
     onOptions?.(options);
   };
-  document.addEventListener('fullscreenchange', () => { options.fullscreen = !!document.fullscreenElement; saveOptions(options); onOptions?.(options); });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement, left = !on && options.fullscreen; options.fullscreen = on; saveOptions(options); onOptions?.(options);
+    // Échap a fait sortir du plein écran sans prévenir le jeu : le joueur voulait la pause, il l'a
+    if (left && screen === null) { ui.openPause(); input.clear(); }
+  });
+  // il jouait en plein écran la dernière fois : son premier geste l'y ramène
+  const back = () => { for (const g of ['pointerdown', 'keydown']) window.removeEventListener(g, back); if (again) { options.fullscreen = true; changed(); } again = false; };
+  if (again) for (const g of ['pointerdown', 'keydown']) window.addEventListener(g, back);
   // le navigateur n'autorise le son qu'après un geste : on insiste jusqu'à ce qu'il accepte
   const gestures = ['pointerdown', 'keydown'] as const, wake = () => { audio.unlock().then(() => gestures.forEach(g => window.removeEventListener(g, wake)), () => { /* au prochain geste */ }); };
   gestures.forEach(g => window.addEventListener(g, wake));
@@ -125,6 +135,7 @@ export function createUI({ canvas, input, audio }: UIDeps): UI {
   let set: TitleScene | null = null; const stage = (ghost: boolean) => { set ??= new TitleScene(); set.reset(ghost); return set; };
   let scene: TitleScene | null = null, items: Key[] = [], sel = 0, leaving: TitleChoice | null = null, dark = 0, idle = 0, struck = false;
   const hero = { x: 150, y: 220, walk: 0 };
+  const fullW = () => FULL.icon + 5 + textWidth(TEXT, T('fullscreen')), onFull = () => canFull() && !options.fullscreen && input.pointer.x >= FULL.right - fullW() - 6 && input.pointer.y >= FULL.y - 5;
   const menuX = () => 240 - Math.max(...items.map(i => textWidth(TEXT, T(i)))) / 2 - 24;
   const leave = (c: TitleChoice) => { leaving = c; dark = 0; if (c === 'quit') audio.sfx('lantern_snuff'); else audio.sfx('title_hit'); audio.music('silence', 1.2); };
 
@@ -158,6 +169,7 @@ export function createUI({ canvas, input, audio }: UIDeps): UI {
       else {
         menus.update(dt);
         if (ready) {
+          if (p.click && onFull()) { options.fullscreen = true; changed(); audio.sfx('ui_ok'); }
           const n = items.length, step = (input.pressed('down') ? 1 : 0) - (input.pressed('up') ? 1 : 0); let hit = -1; if (p.moved || p.click) items.forEach((_, i) => { if (Math.abs(p.x - 240) < 72 && p.y >= MENU_Y - 3 + i * MENU_PITCH && p.y < MENU_Y - 3 + (i + 1) * MENU_PITCH) hit = i; });
           if (step) { sel = (sel + step + n) % n; audio.sfx('ui_move'); } else if (hit >= 0 && hit !== sel) { sel = hit; audio.sfx('ui_move', { gain: .6 }); }
           if (input.pressed('confirm') || (p.click && hit === sel)) {
@@ -174,6 +186,12 @@ export function createUI({ canvas, input, audio }: UIDeps): UI {
       s.draw(); buf.px.set(s.buf.px); const k = smooth(.7, .95, s.intro) * (leaving ? clamp(1 - dark * 2.4) : 1), hk = smooth(.5, .7, s.intro) * (leaving === 'quit' ? clamp(1 - dark * 1.4) : leaving ? clamp(1.6 - dark * 1.9) : 1);
       if (hk > 0) drawHero(buf, hero.x, hero.y, s.time, hero.walk, { lit: s.lamp.k > .1, k: hk });
       if (k > 0) items.forEach((it, i) => { const y = MENU_Y + i * MENU_PITCH, hot = i === sel, c = hot ? hex('ffe0a0') : hex('b0a0a4'); for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 2], [1, 1], [-1, 1]]) drawText(buf, TEXT, T(it), 240 + dx!, y + dy!, hex('0d0b1e'), { align: 'center', k: k * .8 }); drawText(buf, TEXT, T(it), 240, y, c, { align: 'center', k }); });
+      if (k > 0 && canFull() && !options.fullscreen) {
+        const x = FULL.right - fullW(), y = FULL.y, n = FULL.icon - 1, c = onFull() ? hex('ffe0a0') : hex('b0a0a4'), ink = hex('0d0b1e'), tx = x + FULL.icon + 5;
+        const corners = (dx: number, dy: number, col: number, a: number) => { for (let i = 0; i < 3; i++) for (const [u, v] of [[i, 0], [0, i], [n - i, 0], [n, i], [i, n], [0, n - i], [n - i, n], [n, n - i]] as const) if (i || u === v || u + v === n) buf.blend(x + u + dx, y + 1 + v + dy, col, a); };
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) { corners(dx, dy, ink, k * .8); drawText(buf, TEXT, T('fullscreen'), tx + dx, y + dy, ink, { k: k * .8 }); }
+        corners(0, 0, c, k); drawText(buf, TEXT, T('fullscreen'), tx, y, c, { k });
+      }
       if (menus.visible) menus.draw(buf, true);
       if (leaving === 'quit') { const q = smooth(.25, 1, dark); for (let y = 0; y < VIEW_H; y++) for (let x = 0; x < VIEW_W; x++) if (q > bayer(x, y) * .98) buf.px[y * VIEW_W + x] = 0xff000000; }
       flush();

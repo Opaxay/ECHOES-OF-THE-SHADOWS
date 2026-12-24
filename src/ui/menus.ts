@@ -4,7 +4,7 @@ import { family, REMAPPABLE } from '../input/bindings';
 import type { GameInput } from '../input/input';
 import { bayer, Buf, clamp, easeOut, hex, noise } from './gfx';
 import { drawIcon, iconWidth } from './icons';
-import { maxScale, type Options } from './options';
+import { canFull, maxScale, type Options } from './options';
 import { tr, type Key } from './strings';
 import { DISPLAY, drawCandle, drawLantern, TEXT, Wall, type Lamp } from './wall';
 import { field, limb, robe, type Field } from './lettering';
@@ -19,7 +19,7 @@ interface Row {
 }
 const act = (id: string, label: Key): Row => ({ id, label });
 const ROWS: Record<PageId, Row[]> = {
-  pause: [act('resume', 'resume'), act('options', 'options'), act('title', 'toTitle')],
+  pause: [act('resume', 'resume'), ...(canFull() ? [{ id: 'fullscreen', label: 'fullscreen', toggle: 'fullscreen' } satisfies Row] : []), act('options', 'options'), act('title', 'toTitle')],
   options: [
     { id: 'lang', label: 'lang', choice: 'lang' }, { id: 'master', label: 'master', slider: 'master' }, { id: 'music', label: 'music', slider: 'music' }, { id: 'sfx', label: 'sfx', slider: 'sfx' },
     { id: 'fullscreen', label: 'fullscreen', toggle: 'fullscreen' }, { id: 'scale', label: 'scale', choice: 'scale' }, { id: 'bright', label: 'bright', slider: 'bright' },
