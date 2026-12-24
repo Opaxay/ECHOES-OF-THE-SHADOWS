@@ -67,15 +67,15 @@ const drap = LAVOIR_GEO.cloths.find(c => c.id === 'drap_canal')!;
 const chainWall: Rect = { x: 738, y: 10, w: 166, h: 116 }, B2 = { ...LAVOIR_GEO.braziers.B2, h: 21, r: 170 }, B3 = { ...LAVOIR_GEO.braziers.B3, h: 21, r: 190 };
 export const PUZZLES: Puzzle[] = [
   {
-    id: 'echelle', title: 'Puits : prolonger la vraie échelle', room: PUITS, zone: { x: 500, y: 204, w: 140, h: 100 }, kit: ['chaise', 'balle', 'manteau', 'cerfvolant', 'branche', 'cage'],
-    judge: onWall(PUITS, 'echelle', W, { x: L.x - 40, y: 0, w: 80, h: 90 }, { fit: { x0: L.x - L.half, x1: L.x + L.half, top: L.z0 } }),
+    id: 'echelle', title: 'Puits : prolonger la vraie échelle', room: PUITS, zone: { x: 500, y: 204, w: 140, h: 100 }, kit: ['chaise', 'balle', 'manteau', 'cerfvolant'],
+    judge: onWall(PUITS, 'echelle', W, { x: L.x - 59, y: 0, w: 118, h: 70 }, { fit: { x0: L.x - L.half, x1: L.x + L.half, top: L.z0, tol: 21 } }),
     best: [
       { lamp: { x: 572, y: 298, h: put }, on: [{ m: 'chaise', x: 572, y: 262, yaw: 8 }] },
       { lamp: { x: 572, y: 298, h: put }, on: [{ m: 'chaise', x: 572, y: 262, yaw: 8 }, { m: 'balle', x: 536, y: 214, yaw: 0 }] },
     ],
   },
   {
-    id: 'disque', title: 'Puits : le disque que suit le chien, à côté de l\'échelle, même lanterne', room: PUITS, zone: { x: 480, y: 204, w: 130, h: 100 }, kit: ['chaise', 'manteau', 'cerfvolant', 'branche', 'cage'],
+    id: 'disque', title: 'Puits : le disque que suit le chien, à côté de l\'échelle, même lanterne', room: PUITS, zone: { x: 480, y: 204, w: 130, h: 100 }, kit: ['chaise', 'manteau', 'cerfvolant'],
     judge: onWall(PUITS, 'disque', W, { x: 470, y: 0, w: 146, h: 60 }, { minH: 9 }),
     best: [{ lamp: { x: 572, y: 298, h: put }, on: [{ m: 'chaise', x: 572, y: 262, yaw: 8 }, { m: 'balle', x: 536, y: 214, yaw: 0 }] }],
   },

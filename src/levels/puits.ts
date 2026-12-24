@@ -13,17 +13,24 @@ import { Silences } from './puits.silences';
 const S = PUITS.spawn, MUR = G.wallY, PAS = 1 / 60;
 const BARREAUX: Rect = { x: G.ladder.x - G.ladder.half, y: 0, w: G.ladder.half * 2, h: G.ladder.z0 };
 /** Là où l'on cherche l'échelle d'ombre : un peu plus large que l'échelle, pour voir ce qui la salit. */
-const CADRE: Rect = { x: BARREAUX.x - 28, y: 0, w: BARREAUX.w + 56, h: G.ladder.z0 + 2 };
+const CADRE: Rect = { x: BARREAUX.x - 44, y: 0, w: BARREAUX.w + 88, h: G.ladder.z0 + 8 };
+/** Écart admis au raccord, px au mur : la projection agrandit presque trois fois ce que fait la main. */
+const RACCORD = 21;
 const GALERIE: Rect = { x: G.gallery.x - G.gallery.half, y: 180, w: G.gallery.half * 2, h: MUR - 180 };
-const OBJETS = ['balle', 'chaise', 'branche', 'cage', 'manteau', 'cerfvolant'] as const;
+/** Rien d'autre ne se ramasse ici : chacun sert, dans ce lieu ou plus loin, et le sac les contient tous. */
+const OBJETS = ['balle', 'chaise', 'manteau', 'cerfvolant'] as const;
 const GARDES: readonly string[] = ['manteau', 'cerfvolant'];
-const POSE: Partial<Record<(typeof OBJETS)[number], [yaw: number, flip: 0 | 1 | 2]>> = { chaise: [3, 0], branche: [14, 0], cage: [1, 0], manteau: [0, 2], cerfvolant: [0, 2] };
+const POSE: Partial<Record<(typeof OBJETS)[number], [yaw: number, flip: 0 | 1 | 2]>> = { chaise: [3, 0], manteau: [0, 2], cerfvolant: [0, 2] };
 const serre = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 export default function puits(): Level {
   let chien!: Chien, silences!: Silences, w!: World, musique = '', compose = 0, solide = false, nord = 0, intro = false, tenue = 0, partir = false, vacille = 12, vu = 0, voit = false, arrete = () => {};
   /** secondes pendant lesquelles un geste se laisse encore souffler : après la première morsure, au pied de l'échelle */
-  let cloche = 0, lever = 7, agite = false, visee: Vec2 | null = null;
+  let cloche = 0, lever = 7;
+  /** quelle ombre de balle il suit, et pour combien de temps encore il en est sûr */
+  let vue = '', sur = 0, rond: Rect = CADRE;
+  /** là où l'ombre tire la chaise ; dernier réglage déjà calé ; approche déjà saluée d'un souffle */
+  let tire: Vec2 | null = null, cale = '', enPlace = '', pose = 0, approche = 0;
   /** objets posés par le joueur : autour d'eux, la musique devient celle du théâtre */
   const poses = new Set<number>(), vraie: DrawSprite = { frame: echelle(98), x: G.ladder.x, y: MUR - 3, z: 98 };
   const jouer = (id: 'puits' | 'theatre' | 'echo' | 'silence', fondu: number) => { if (musique !== id) { musique = id; w.audio.music(id, fondu); } };
@@ -32,29 +39,42 @@ export default function puits(): Level {
   function rendre(ids: readonly string[]) { for (const o of w.objects.filter(q => ids.includes(q.model))) { w.removeObject(o.uid); w.addObject(o.model, o.pos, o.yaw, o.flip); } }
 
   // ───── ce que voit le témoin ─────
-  /** Ombre de la balle au mur : posée, tenue, ou promenée au bout du regard. On calcule où elle devrait tomber, puis on regarde si elle y est vraiment. */
-  function disque(): Disque | null {
-    const vise = w.aimed, balles: PlacedObject[] = w.objects.filter(o => o.model === 'balle'); for (const o of [w.held, vise]) if (o?.model === 'balle') balles.push(o);
-    // en main et sous le regard, elle fait deux ronds : il suit celui qu'on vient de bouger
-    const p = w.player; if (!vise || Math.hypot(p.vel.x, p.vel.y) > 20) agite = false; else if (visee && Math.hypot(vise.pos.x - visee.x, vise.pos.y - visee.y) > .8) agite = true; visee = vise && { ...vise.pos };
-    let mieux: Disque | null = null, prix = Infinity;
+  /** Ombre de la balle au mur, posée ou promenée. On calcule où elle tombe, puis on vérifie de temps en temps qu'on l'y voit vraiment : entre deux, il la suit des yeux sans à-coup. */
+  function disque(dt: number): Disque | null {
+    sur = Math.max(0, sur - dt); const balles: PlacedObject[] = w.objects.filter(o => o.model === 'balle'), main = w.held ?? w.aimed; if (main?.model === 'balle') balles.push(main);
+    let mieux: Disque | null = null, prix = Infinity, su = '';
     for (const b of balles) for (const l of w.allLights()) {
-      if (!l.castsShadow || l.intensity < .3 || b.pos.y > l.pos.y - 5 || l.pos.y < MUR + 8) continue;
-      const k = (l.pos.y - MUR) / (l.pos.y - b.pos.y), r = 5 * k, x = l.pos.x + (b.pos.x - l.pos.x) * k, z = l.pos.z + (b.pos.z + 5 - l.pos.z) * k;
-      if (r > 42 || z + r < 4 || z - r > 140 || x < G.butL.x1 + 4 || x > G.butR.x0 - 4) continue;
+      const at = b === main ? w.aimedShown ?? b.pos : b.pos; if (!l.castsShadow || l.intensity < .3 || at.y > l.pos.y - 5 || l.pos.y < MUR + 8) continue;
+      const k = (l.pos.y - MUR) / (l.pos.y - at.y), r = 5 * k, x = l.pos.x + (at.x - l.pos.x) * k, z = l.pos.z + (at.z + 5 - l.pos.z) * k;
+      if (r > 42 || z + r < 4 || z - r > 140 || x < G.butL.x1 + 4 || x > G.butR.x0 - 4 || Math.hypot(x - l.pos.x, l.pos.y - MUR, z - l.pos.z) > l.radius) continue;
       // arrondi : un cadre qui glisse à chaque pas serait une question nouvelle, donc chère
-      const x0 = Math.floor((x - r - 5) / 8) * 8, x1 = Math.ceil((x + r + 5) / 8) * 8, h = Math.ceil((z + r + 5) / 8) * 8;
-      const m = w.findShape('disque', 'mur', { x: x0, y: 0, w: x1 - x0, h }, { strict: w.threshold(1, 'confiance'), aimed: b === vise });
+      const x0 = Math.floor((x - r - 9) / 16) * 16, x1 = Math.ceil((x + r + 9) / 16) * 16, h = Math.ceil((z + r + 9) / 16) * 16, qui = b.uid + l.id;
+      const m = w.findShape('disque', 'mur', { x: x0, y: 0, w: x1 - x0, h }, { strict: w.threshold(1, 'confiance'), aimed: b === main });
       // un rond d'une autre provenance (le tas, un pot) n'est pas sa balle
-      if (!m || Math.abs(m.x - x) > r * .5 + 2) continue;
-      const vrai = b !== vise, cout = Math.abs(m.x - chien.p.x) + (vrai === agite ? 300 : 0); if (cout < prix) { prix = cout; mieux = { vrai, x: m.x, z: m.z + m.heightPx - m.widthPx / 2, r: m.widthPx / 2 }; }
+      if (m && Math.abs(m.x - x) <= r * .5 + 8) { if (qui === vue || !sur) { vue = qui; sur = .4; } } else if (qui !== vue || !sur) continue;
+      const cout = Math.abs(x - chien.p.x) - (qui === vue ? 60 : 0); if (cout < prix) { prix = cout; su = qui; mieux = { vrai: b !== main || !w.lantern.carried, x, z: Math.max(z, 0), r }; }
     }
-    return mieux;
+    if (su) vue = su; return mieux;
   }
-  /** 1 et plus : l'ombre prolonge vraiment l'échelle cassée. `aimed` compte aussi l'objet qu'on s'apprête à poser. */
-  function echelleOmbre(aimed: boolean): number {
-    if (w.flags.puits_echelle) return 0;
-    const m = w.findShape('echelle', 'mur', CADRE, { loose: true, aimed, fit: { x0: BARREAUX.x, x1: BARREAUX.x + BARREAUX.w, top: G.ladder.z0 } }); return m ? m.score / w.threshold(.6, 'confiance') : 0;
+  /** Note de 1 et plus : l'ombre prolonge vraiment l'échelle cassée. `aimed` compte aussi l'objet qu'on s'apprête à poser. */
+  function echelleOmbre(aimed: boolean) {
+    const m = w.flags.puits_echelle ? null : w.findShape('echelle', 'mur', CADRE, { loose: true, aimed, fit: { x0: BARREAUX.x, x1: BARREAUX.x + BARREAUX.w, top: G.ladder.z0, tol: RACCORD } }); return { m, note: m ? m.score / w.threshold(.6, 'confiance') : 0 };
+  }
+  /**
+   * Presque juste suffit : l'ombre tire alors la chaise à elle, de quelques pixels, jusqu'à ce que les montants se touchent.
+   * On calcule d'un coup la place exacte (l'ombre est une homothétie depuis la flamme), puis la chaise y glisse.
+   */
+  function emboiter(dt: number, r: ReturnType<typeof echelleOmbre>) {
+    const c = w.objects.find(o => o.model === 'chaise'), l = r.m?.light; if (!c || !r.m || !l || r.note < 1) { tire = null; return; }
+    if (!tire) {
+      // la lecture des ombres a un peu de retard sur le geste : on attend que plus rien ne bouge
+      const cle = [c.uid, c.pos.x, c.pos.y, c.yaw, l.pos.x, l.pos.y, l.pos.z].map(v => v.toFixed(1)).join(); pose = cle === enPlace ? pose + dt : 0; enPlace = cle; if (pose < .2 || cle === cale) return; cale = cle;
+      const k = (l.pos.y - MUR) / (l.pos.y - c.pos.y), k2 = k * serre((BARREAUX.w + 2) / r.m.widthPx, .8, 1.25), axe = c.pos.x - (l.pos.x + (r.m.x - l.pos.x) / k);
+      const x = l.pos.x + (G.ladder.x - l.pos.x) / k2 + axe, y = l.pos.y - (l.pos.y - MUR) / k2, d = Math.hypot(x - c.pos.x, y - c.pos.y); if (d < .7 || d > 14) return;
+      tire = { x, y }; w.audio.sfx('item_rotate', { ...c.pos, of: 'chaise', gain: .8, rate: .8 });
+    }
+    const k = 1 - Math.exp(-11 * dt); c.pos.x += (tire.x - c.pos.x) * k; c.pos.y += (tire.y - c.pos.y) * k;
+    if (Math.hypot(tire.x - c.pos.x, tire.y - c.pos.y) < .25) { c.pos.x = tire.x; c.pos.y = tire.y; tire = null; w.audio.sfx('item_put', { ...c.pos, of: 'chaise', gain: .6 }); }
   }
   /** Le tas, sous sa seule lumière juste : personne n'en dit rien. Un cri, au loin, une fois. */
   function guetter() {
@@ -152,14 +172,18 @@ export default function puits(): Level {
       if (point === 'start') { intro = true; arrete = w.run((function* (): Script { yield* reveil(); debout(); })()); } else jouer('puits', 3);
     },
     update(_, dt) {
-      const p = w.player, d = disque(), note = echelleOmbre(false) / (solide ? .8 : 1), presque = Math.max(note, w.aimed ? Math.min(.95, echelleOmbre(true)) : 0), libre = !!w.flags.puits_echelle, perdue = libre && p.bag.includes('balle'), pied = Math.hypot(p.pos.x - G.ladder.x, p.pos.y - MUR); if (intro) passer(dt);
+      const p = w.player, d = disque(dt), ici = echelleOmbre(false), enMain = w.held !== null && w.held.model !== 'balle',
+        // tant qu'on tient la chaise, l'ombre peut être belle : elle ne porte personne
+        note = enMain ? 0 : ici.note / (solide ? .8 : 1), presque = Math.max(note, enMain ? Math.min(.95, ici.note) : 0, w.aimed && !w.held ? Math.min(.95, echelleOmbre(true).note) : 0), libre = !!w.flags.puits_echelle, perdue = libre && p.bag.includes('balle'), pied = Math.hypot(p.pos.x - G.ladder.x, p.pos.y - MUR); if (intro) passer(dt);
       chien.update(dt, { disque: d, echelle: presque, depart: perdue && (p.z > 8 || pied < 60), perdue });
-      if (d) w.setBelief('balle', chien.joue ? .75 : chien.etat === 'eveil' ? .4 : 0, { x: d.x - d.r - 1, y: Math.max(0, d.z - d.r - 1), w: d.r * 2 + 2, h: d.r + 1 + Math.min(d.r + 1, d.z) }); else w.setBelief('balle', 0, CADRE);
+      if (d) rond = { x: d.x - d.r - 1, y: Math.max(0, d.z - d.r - 1), w: d.r * 2 + 2, h: d.r + 1 + Math.min(d.r + 1, d.z) }; w.setBelief('balle', !d ? 0 : chien.joue ? .75 : chien.etat === 'eveil' ? .4 : 0, rond);
       // la lanterne d'abord : rien d'autre ne s'offre à la main tant qu'on est dans le noir
       if (p.hasLantern && !voit) { voit = true; rendre(OBJETS.filter(id => !GARDES.includes(id))); }
-      // la lisière frémit à l'approche ; elle ne tient que par le regard du chien
+      if (!enMain && !libre) emboiter(dt, ici); else tire = null;
+      // la lisière s'éveille de loin, s'affermit à mesure qu'on approche ; elle ne tient que par le regard du chien
       solide = note >= 1 && chien.croit >= (solide ? .35 : 1); w.setSolidShadow('echelle', solide, BARREAUX, false, 'mur');
-      w.setBelief('presque', solide || libre ? 0 : chien.croit > 0 ? .25 + .5 * chien.croit : presque > .35 ? Math.min(1, presque) * (.13 + .07 * Math.sin(w.time * 7)) : 0, BARREAUX);
+      const pres = serre((presque - .12) / .83, 0, 1); w.setBelief('presque', solide || libre ? 0 : chien.croit > 0 ? .5 + .4 * chien.croit : pres > 0 ? .1 + pres ** 1.4 * (.42 + .1 * Math.sin(w.time * (3 + 4 * pres))) : 0, BARREAUX);
+      approche = Math.max(0, approche - dt); if (pres > .8 && !solide && !libre) { if (!approche) w.audio.sfx('belief_rise', { x: G.ladder.x, y: MUR, gain: .45 }); approche = 3; }
       w.hotspots[0]!.enabled = !libre && p.z >= G.gallery.z - 1;
       if (!p.frozen && !w.inEcho) { if (cloche > 0) { cloche -= dt; if (!w.flags.echo_balle) w.hint('bell'); } else if (lever > 0 && !libre && p.hasLantern && pied < 50) { lever -= dt; w.hint('raise'); } }
       sortie(dt); guetter(); silences.update(dt); ambiance(dt);

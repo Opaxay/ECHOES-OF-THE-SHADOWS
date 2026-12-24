@@ -197,7 +197,7 @@ export class GameWorld implements World {
   /** Ce qui porte ombre pour la reconnaissance ; `aimed` y ajoute l'objet là où on le poserait. */
   casters(aimed = false): PlacedObject[] {
     if (!this.castersCache) { this.castersCache = this.objects.filter(o => o.castsShadow); const h = this.hand.held(); if (h) this.castersCache.push(h); }
-    const g = aimed ? this.hand.aimed() : null; return g ? [...this.castersCache, g] : this.castersCache;
+    const g = aimed && !this.hand.held() ? this.hand.aimed() : null; return g ? [...this.castersCache, g] : this.castersCache;
   }
   bagFull() { this.sfx('bag_full', this.player.pos); this.deps.onFull?.(); }
   drop(o: PlacedObject, from: number) { this.lifts.set(o.uid, from); if (from > PUT_DOWN) this.falling.add(o.uid); }
@@ -258,6 +258,7 @@ export class GameWorld implements World {
   get crowAt() { const { alive, x, y, z, facing, carrying } = this.crowBird; return alive ? { x, y, z, facing, carrying } : null; }
   get held() { return this.hand.held(); }
   get aimed() { return this.hand.aimed(); }
+  get aimedShown() { return this.hand.shown; }
   get cameraPos(): Vec2 { return this.camera.pos; }
   get objectInHand() { return this.hand.item ? this.hand.pose[this.player.slot]! : undefined; }
   get leavingTo() { return this.leaving; }

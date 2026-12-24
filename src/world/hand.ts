@@ -27,31 +27,44 @@ export class Hand {
   ghost: Ghost | null = null; target: Target | null = null;
   pose: { yaw: number; flip: Flip }[] = [0, 1, 2, 3].map(() => ({ yaw: 0, flip: 0 }));
   flights: Flight[] = [];
+  /** où l'image montre l'objet visé, et l'ombre qu'il porte : il glisse d'une place à l'autre, jamais il ne saute (l'ombre au mur agrandit chaque saut trois fois) */
+  shown: Vec3 | null = null; prevShown: Vec3 | null = null;
   /** place de l'objet tenu, relative au héros : elle glisse d'un côté à l'autre quand il se retourne */
   private grip: Vec2 = { x: 0, y: 7 };
   /** visée relative au héros, pour la manette */
   private stick: Vec2 = { x: 0, y: 0 }; private stickIdle = 9;
   private last: number | null = null;
+  /** d'où vient l'objet qu'on vient de prendre : son ombre part de là */
+  private from: Vec3 | null = null;
 
   constructor(private w: GameWorld) {}
   get item(): ItemId | null { return this.out ? this.w.player.bag[this.w.player.slot] ?? null : null; }
-  /**
-   * L'objet tel qu'il est tenu, à hauteur de main. Il porte ombre devant une lanterne posée, et cette ombre compte :
-   * le héros n'en a pas, l'objet semble flotter seul. Lanterne en main, il reste sous la cape : seul le fantôme se voit.
-   */
-  held(): PlacedObject | null {
+  /** L'objet tel qu'on le voit, à hauteur de main. Lanterne en main, il reste sous la cape : seul le fantôme se voit. */
+  carried(): PlacedObject | null {
     const { w } = this, p = w.player, model = this.item; if (!model || w.lantern.carried || w.hero.mode !== 'walk' || w.inSnuff) return null; const { yaw, flip } = this.pose[p.slot]!;
     return { uid: -2, model, yaw, flip, pos: { x: p.pos.x + this.grip.x, y: p.pos.y + this.grip.y, z: p.z + Math.max(4, 19 - shapeOf(w.models, model, flip).height / 2) }, castsShadow: true, visible: true };
   }
+  /**
+   * L'objet là où il porte ombre devant une lanterne posée, et cette ombre compte. UN objet = UNE ombre :
+   * celle de l'endroit où on va le poser, ou celle de la main s'il n'y a pas de place.
+   */
+  held(): PlacedObject | null { const c = this.carried(), g = this.ghost; return c && g?.ok ? { ...c, pos: { x: g.x, y: g.y, z: g.z } } : c; }
   /** L'objet là où « use » le poserait, ou null si la place manque. */
   aimed(): PlacedObject | null {
     const g = this.ghost, model = this.item; if (!model || !g?.ok) return null; const { yaw, flip } = this.pose[this.w.player.slot]!;
     return { uid: -1, model, yaw, flip, pos: { x: g.x, y: g.y, z: g.z }, castsShadow: true, visible: true };
   }
   stow() { if (!this.out) return false; this.w.sfx('bag_close', this.w.player.pos, { of: this.item ?? undefined }); this.out = false; this.ghost = null; return true; }
-  reset() { this.out = false; this.ghost = null; this.target = null; this.flights = []; this.last = null; }
+  reset() { this.out = false; this.ghost = null; this.shown = this.prevShown = null; this.target = null; this.flights = []; this.last = null; }
 
-  update(dt: number) {
+  update(dt: number) { this.aimStep(dt); this.follow(dt); }
+  /** L'image rattrape la visée : vite de loin, collée de près. */
+  private follow(dt: number) {
+    const g = this.ghost?.ok ? this.ghost : null, s = this.shown; this.prevShown = s; if (!g) { this.shown = this.prevShown = null; return; }
+    if (!s) { const h = this.from ?? this.carried()?.pos ?? g; this.shown = this.prevShown = { x: h.x, y: h.y, z: h.z }; this.from = null; return; }
+    const v = Math.hypot(g.x - s.x, g.y - s.y) < 5 ? 34 : 15; this.shown = { x: damp(s.x, g.x, v, dt), y: damp(s.y, g.y, v, dt), z: damp(s.z, g.z, v, dt) };
+  }
+  private aimStep(dt: number) {
     const w = this.w, inp = w.input, p = w.player;
     for (const f of this.flights) f.t += dt / .16; this.flights = this.flights.filter(f => f.t < 1);
     const f = facingVec(p.facing); this.grip.x = damp(this.grip.x, f.x * 10, 16, dt); this.grip.y = damp(this.grip.y, f.x ? 1 : f.y * 7, 16, dt);
@@ -149,10 +162,10 @@ export class Hand {
   }
 
   // ── pose ──
-  /** Où l'objet irait vraiment : à portée, sur la grille de 2 px, glissé jusqu'à la place libre la plus proche. */
+  /** Où l'objet irait vraiment : à portée, au pixel près, glissé jusqu'à la place libre la plus proche. */
   place(want: Vec2, item: ItemId | PropId, flip: Flip): Ghost {
     const p = this.w.player, dx = want.x - p.pos.x, dy = want.y - p.pos.y, l = Math.hypot(dx, dy), k = l > REACH ? REACH / l : 1;
-    const x = Math.round((p.pos.x + dx * k) / 2) * 2, y = Math.round((p.pos.y + dy * k) / 2) * 2;
+    const x = Math.round(p.pos.x + dx * k), y = Math.round(p.pos.y + dy * k);
     for (const o of SPIRAL) { const q = { x: x + o.x, y: y + o.y }, z = this.fits(q.x, q.y, item, flip); if (z !== null) return { ...q, z, ok: true }; }
     return { x, y, z: 0, ok: false };
   }
@@ -182,7 +195,7 @@ export class Hand {
     if (!g.ok) { w.sfx('item_refuse', p.pos, { of: item }); w.hero.play('refuse', .3); return null; }
     const { yaw, flip } = this.pose[p.slot]!, o = w.addObject(item, { x: g.x, y: g.y, z: g.z }, yaw, flip, { pickable: true });
     p.bag[p.slot] = null; this.out = false; this.ghost = null; this.last = o.uid; this.target = { kind: 'object', uid: o.uid };
-    w.did('use'); w.drop(o, 5); w.hero.play('place', .28); w.noise(o.pos, 40); w.level.onPlace?.(w, o); return o;
+    w.did('use'); w.drop(o, 3); w.hero.play('place', .28); w.noise(o.pos, 40); w.level.onPlace?.(w, o); return o;
   }
 
   // ── agir ──
@@ -196,7 +209,7 @@ export class Hand {
     const w = this.w, p = w.player, i = p.bag[p.slot] === null ? p.slot : p.bag.indexOf(null);
     if (i < 0) { w.bagFull(); w.hero.play('refuse', .3); return false; }
     const id = o.model as ItemId; this.flights.push({ model: id, yaw: o.yaw, flip: o.flip, from: { ...o.pos }, t: 0 });
-    const on = w.surfaceUnder(o); w.removeObject(o.uid); p.bag[i] = id; p.slot = i; this.pose[i] = { yaw: o.yaw, flip: o.flip }; this.out = true; this.target = null;
+    const on = w.surfaceUnder(o); w.removeObject(o.uid); p.bag[i] = id; p.slot = i; this.pose[i] = { yaw: o.yaw, flip: o.flip }; this.out = true; this.target = null; this.from = { ...o.pos };
     w.hero.play('pick', .28, () => { w.sfx('item_take', o.pos, { of: id, on }); }); w.noise(o.pos, 25); w.burst('dust', { ...o.pos, z: o.pos.z + 1 }, 3); w.level.onPick?.(w, o); return true;
   }
   /** Tourne ou bascule un objet posé, avec ce qu'il porte. */

@@ -21,26 +21,38 @@ export const ECHO_BALLE: EchoScene = {
       const e = w.puppet('echo_enfant', { kind: 'enfant', x: 226, screenId: 'mur', anim: 'rit', facing: 1, alpha: 0 }), c = w.puppet('echo_chien', { kind: 'chien', x: 260, screenId: 'mur', anim: 'joue', facing: -1, alpha: 0 });
       const son = (id: 'child_laugh' | 'dog_happy' | 'dog_whine', x: number, gain = 1) => { w.audio.sfx(id, { x, y: MUR, gain }); };
       const cours = function* (x: number, v: number, anim: string, f?: () => void): Script { c.facing = x > c.x ? 1 : -1; c.anim = anim; while (Math.abs(x - c.x) > v * PAS) { c.x += c.facing * v * PAS; f?.(); yield 0; } c.x = x; };
-      const gueule = () => { balle.x = Math.round(c.x + c.facing * 13); balle.z = 8; };
-      const pose = () => { balle.x = Math.round(c.x - 13); balle.z = 0; };
+      // la balle : une seule position, continue. En l'air elle tombe, au sol elle rebondit de moins en moins puis roule et s'arrête.
+      let x = 0, z = 0, vx = 0, vz = 0; const montre = () => { balle.x = Math.round(x); balle.z = Math.round(z); };
+      const vole = () => {
+        x += vx * PAS; if (z > 0 || vz > 0) { vz -= 190 * PAS; z += vz * PAS; }
+        if (z <= 0) { z = 0; if (vz < -26) { w.audio.sfx('item_put', { x, y: MUR, of: 'balle', on: 'dirt', gain: Math.min(.4, -vz * .004), rate: 1.5 }); vz *= -.5; vx *= .72; } else { vz = 0; vx *= Math.exp(-1.9 * PAS); } } montre();
+      };
+      // dans la gueule elle suit la tête ; quand il se retourne, elle passe devant lui au lieu de sauter d'un bord à l'autre
+      let cote = 1; const gueule = () => { cote += (c.facing - cote) * (1 - Math.exp(-16 * PAS)); const k = 1 - Math.exp(-26 * PAS); x += (c.x + cote * 13 - x) * k; z += (8 + (c.anim === 'trotte' ? Math.abs(Math.sin(c.animTime * 9)) * 1.4 : 0) - z) * k; montre(); };
+      /** il ouvre la gueule : elle tombe, rebondit à peine, s'arrête contre ses pattes */
+      const lache = () => { vx = c.facing * 5; vz = 0; };
       son('child_laugh', e.x); yield* pendant(1.7, k => { e.alpha = c.alpha = Math.min(1, k * 2.4); cadrer(w, 270); });
       // il lance ; le chien la laisse passer, puis fonce. L'animation dessine le premier vol, nous les rebonds.
       e.anim = 'lance_balle'; e.animTime = 0; c.anim = 'dresse_oreilles'; c.animTime = .1; yield .8; c.facing = 1; yield .75; c.anim = 'court'; let v = 0; const file = () => { v = Math.min(118, v + 420 * PAS); c.x += v * PAS; cadrer(w, c.x); };
-      yield* pendant(.39, file); let x = e.x + 88, z = 0, vz = 66; balle.alpha = 1;
-      const rebond = () => { vz -= 210 * PAS; x += 46 * PAS; z += vz * PAS; if (z < 0) { z = 0; vz = 34; w.audio.sfx('item_put', { x, y: MUR, of: 'balle', on: 'dirt', gain: .3, rate: 1.5 }); } balle.x = Math.round(x); balle.z = Math.round(z); };
-      yield* pendant(.4, () => { rebond(); if (c.x < x - 14) file(); }); c.anim = 'saute_vers'; c.animTime = .42; c.lookAt = { x: x + 18, z: 15 }; yield* pendant(.5, () => { rebond(); c.x += (x - 9 - c.x) * .08; });
-      c.lookAt = undefined; son('dog_happy', c.x); e.anim = 'rit'; son('child_laugh', e.x, .8); yield* pendant(.55, gueule);
+      // elle garde l'élan du lancer (92 px/s) et touche le sol à la vitesse où l'animation l'y amène
+      yield* pendant(.39, file); x = e.x + 88; vx = 92; vz = -106; balle.alpha = 1; vole();
+      yield* pendant(.62, () => { vole(); if (c.x < x - 15) file(); }); c.anim = 'saute_vers'; c.animTime = .42; yield* pendant(.42, () => { vole(); c.lookAt = { x: x + 4, z: z + 6 }; c.x += (x - 12 - c.x) * .1; });
+      c.lookAt = undefined; son('dog_happy', c.x); e.anim = 'rit'; son('child_laugh', e.x, .8); yield* pendant(.5, gueule);
       yield* cours(e.x + 30, 96, 'trotte', () => { gueule(); cadrer(w, c.x); });
       // il la pose, il attend la suite
-      pose(); c.anim = 'joue'; c.animTime = 1.2; yield .9; e.anim = 'tousse'; e.animTime = 0; yield 1.4; c.anim = 'attend_assis'; c.animTime = 1.8; yield 1.3;
+      lache(); c.anim = 'joue'; c.animTime = 1.2; yield* pendant(.9, vole); e.anim = 'tousse'; e.animTime = 0; yield 1.4; c.anim = 'attend_assis'; c.animTime = 1.8; yield 1.3;
       // plus la force : il longe le mur, il se couche
       e.facing = -1; e.anim = 'marche'; yield* pendant(1.2, () => { e.x -= 19.9 * PAS; cadrer(w, 236); }); e.anim = 's_allonge'; e.animTime = 0; yield 1.5;
-      c.facing = -1; gueule(); yield* cours(e.x + 21, 40, 'trotte', gueule); pose(); c.anim = 'attend_assis'; c.animTime = 0; yield 2.4;
+      c.facing = -1; c.anim = 'debout'; yield* pendant(.3, gueule); yield* cours(e.x + 21, 40, 'trotte', gueule); lache(); c.anim = 'attend_assis'; c.animTime = 0; yield* pendant(2.4, vole);
       c.anim = 'gemit'; c.animTime = 2.4; son('dog_whine', c.x); yield 1.7;
-      yield* cours(S.chien!.x, 14.5, 'marche'); c.facing = 1; c.anim = 'couche'; c.animTime = 0;
-      // la balle roule toute seule, vers l'eau
-      // on l'entend tourner, de moins en moins vite
-      const x0 = balle.x, b = S.balle!; let tour = 0; yield* pendant(1.8, k => { balle.x = Math.round(x0 + (b.x - x0) * k * (2 - k)); if (Math.abs(balle.x - x0) >= tour) { tour += 7; w.audio.sfx('item_rotate', { x: balle.x, y: MUR, of: 'balle', on: 'dirt', gain: .45 - .3 * k, rate: 1.25 - .4 * k }); } balle.alpha = Math.min(1, (1 - k) * 4); e.alpha = 1 - k; });
+      // il passe par-dessus pour aller se coucher : une patte la heurte, elle s'en va rouler vers l'eau, de moins en moins vite
+      const b = S.balle!; let tour = 0, partie = false; const roule = () => {
+        if (!partie && c.x < x - 1) { partie = true; const d = Math.max(20, b.x - x); vx = d * .82; vz = 24; w.audio.sfx('item_put', { x, y: MUR, of: 'balle', on: 'dirt', gain: .35, rate: 1.3 }); }
+        if (!partie) return; const x0 = x; z = Math.max(0, z + (vz -= 190 * PAS) * PAS); if (!z) vz = 0; vx *= Math.exp(-.82 * PAS); x += vx * PAS; montre();
+        if ((tour += x - x0) > 6) { tour = 0; w.audio.sfx('item_rotate', { x, y: MUR, of: 'balle', on: 'dirt', gain: Math.min(.42, .1 + vx * .011), rate: .85 + vx * .012 }); }
+      };
+      yield* cours(S.chien!.x, 14.5, 'marche', roule); c.facing = 1; c.anim = 'couche'; c.animTime = 0;
+      yield* pendant(1.8, k => { roule(); balle.alpha = Math.min(1, (1 - k) * 3); e.alpha = 1 - k; });
       if (w.objects.some(o => o.model === 'balle' && o.pos.x === b.x && o.pos.y === b.y)) { w.burst('splash', { ...b, z: 2 }, 5); w.audio.sfx('drip', { ...b, gain: 1, rate: .7 }); } yield .5;
     })());
   },

@@ -64,8 +64,16 @@ export class Chien {
     this.v = vers(this.v, Math.sign(d) * Math.min(vmax, libre), ACC * 1.6 * dt); p.x += this.v * dt;
     const a = Math.abs(this.v); if (Math.abs(d) < 1.6 && a < 14) { this.v = 0; return true; }
     if (a > 5) p.facing = this.v > 0 ? 1 : -1;
-    const nom = a > 84 ? 'court' : a > 32 ? 'trotte' : 'marche'; this.anim(nom);
-    p.animTime += dt * Math.max(0, a / PUPPET_ANIMS.chien[nom]!.vitesse! - 1); return false;
+    this.allure(a, dt); return false;
+  }
+  /** L'allure suit la vitesse, avec un peu d'inertie : il ne change pas de pas à chaque frémissement de la balle. */
+  private allure(a: number, dt: number) {
+    const n = this.p.anim, nom = a > (n === 'court' ? 66 : 90) ? 'court' : a > (n === 'court' || n === 'trotte' ? 26 : 36) ? 'trotte' : 'marche'; this.anim(nom);
+    this.p.animTime += dt * (Math.max(.35, a / PUPPET_ANIMS.chien[nom]!.vitesse!) - 1);
+  }
+  /** Lancé, il ne s'arrête pas net : quelques foulées pour freiner. Vrai une fois immobile. */
+  private freiner(dt: number): boolean {
+    const p = this.p; this.v = vers(this.v, 0, ACC * 1.3 * dt); p.x = serre(p.x + this.v * dt, MUR.x0, MUR.x1); const a = Math.abs(this.v); if (a < 9) { this.v = 0; return true; } p.facing = this.v > 0 ? 1 : -1; this.allure(a, dt); return false;
   }
 
   update(dt: number, r: Regards) {
@@ -129,7 +137,7 @@ export class Chien {
     const but = serre(u.x + serre(u.v * .34, -40, 40) + cote * (13 + Math.min(12, u.z * .5)), MUR.x0, MUR.x1), loin = Math.abs(but - p.x), bouge = Math.abs(u.v) > 14;
     this.regarde(u.x, u.z);
     // il croyait l'avoir perdu, ou le disque surgit au loin : un temps d'arrêt avant de s'élancer
-    if (this.t < .45 && loin > 60) { this.v = vers(this.v, 0, ACC * dt); p.facing = u.x > p.x ? 1 : -1; this.anim('debout'); return; }
+    if (this.t < .45 && loin > 60) { if (this.freiner(dt)) { p.facing = u.x > p.x ? 1 : -1; this.anim('debout'); } return; }
     if (this.geste) {
       this.geste.reste -= dt; if (this.geste.anim === 'saute_vers' && this.p.animTime > .5 && this.p.animTime < 1.2) p.x += serre((u.x - p.x) * 1.6, -34, 34) * dt;
       if (this.geste.reste > 0 && (this.geste.anim === 'saute_vers' || loin < 26)) return; this.geste = null;
@@ -157,7 +165,7 @@ export class Chien {
   // ───── sans elle ─────
   private chercher(dt: number, perdue: boolean) {
     const p = this.p, w = this.w, h = w.player, tient = h.bag.includes('balle') && Math.abs(h.pos.x - p.x) < 150; this.yeux(.6, dt);
-    if (this.t < 1.1) { this.v = 0; if (p.anim !== 'dresse_oreilles') this.anim('debout'); this.regarde(this.vu.x, this.vu.z); return; }
+    if (this.t < 1.1) { if (!this.freiner(dt)) return; if (p.anim !== 'dresse_oreilles') this.anim('debout'); this.regarde(this.vu.x, this.vu.z); return; }
     // cette fois il a compris avant nous : une plainte, tout de suite, puis il reste assis là
     if (tient && perdue) { p.facing = h.pos.x > p.x ? 1 : -1; if (this.t > 6) this.anim('attend_assis'); else if (p.anim !== 'gemit') { this.anim('gemit'); p.animTime = 1.9; } this.regarde(h.pos.x, 16); return; }
     // il sait très bien qui l'a prise

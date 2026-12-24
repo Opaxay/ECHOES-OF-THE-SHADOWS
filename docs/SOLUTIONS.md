@@ -20,12 +20,12 @@ Tout est mesuré dans les vraies salles (`src/levels/*.room.ts`) par `npx tsx to
 ## Lieu 1, le Puits
 | Énigme | Lampe | Objets | Marge | À la main | Bric-à-brac |
 |---|---|---|---|---|---|
-| **Échelle** raccordée à la vraie (x 557-587, bas à z 62) | posée (572, 298) | `chaise` (572, 262) cran 8 : dossier vers la flamme | x ±2, y -8/+10, ±1 cran, lampe x ±3, -35/+40 % | 75 % | 0 % |
+| **Échelle** raccordée à la vraie (x 557-587, bas à z 62) | posée (572, 298) | `chaise` (572, 262) cran 8 : dossier vers la flamme | x ±6, y -25/+12, ±1 cran, lampe x ±9, -40/+60 % | 96 % | 0 % |
 | **Disque** pour le chien, **même lanterne**, chaise en place | idem | + `balle` au sol (536, 214) | x -5/+30, y -30/+16, lampe x -30/+8 | 100 % | 0,4 % |
 | **Le tas** (facultatif, aucune réaction visible) | posée (408, 252) | `tas_puits` (384, 216) cran 0, à 20 px du mur | lampe x -6/+4, -25/+60 % | 51 % | sans objet |
 
 - Échelle : ombre de 32 × 62 px. `findShape('echelle', 'mur', cadre, { fit: { x0: 557, x1: 587, top: 62 } })`, `fit` en px monde. `tol` vaut 9 px par défaut ; la note descend en douceur autour : avec `loose`, la lisière peut frémir quand on approche.
-- C'est l'énigme la plus serrée : la projection agrandit 2,8 fois, donc un pas de grille sur la chaise (2 px) déplace l'ombre de presque 6 px. Au-delà, les montants ne se touchent plus à l'oeil, et c'est refusé.
+- La projection agrandit 2,8 fois ce que fait la main. La tolérance au mur est donc large (`RACCORD`, 21 px), et l'ombre tire ensuite la chaise à elle (`emboiter`, src/levels/puits.ts) jusqu'à ce que les montants se touchent à l'oeil. La lisière s'éveille de loin et s'affermit en approchant.
 - Le disque tombe à x ≈ 528, juste à gauche de l'échelle : le chien est attiré à son pied.
 - Bougie du choix final (236, 262) : balle au sol entre y 204 et 216, x 216 à 236.
 - Le tas : la lampe est à (+24, +36) du tas, soit 34° à l'est de la perpendiculaire au mur. À 10° près, le capuchon se fend en deux.

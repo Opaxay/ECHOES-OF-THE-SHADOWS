@@ -224,7 +224,7 @@ export default function seuil(): Level {
       const vu: Vu = mere.menee || w.inEcho ? { quoi: 'rien' } : regarder(dt); if (!mere.menee) dernier = vu;
       if (!w.inEcho) mere.update(dt, vu, volets > .6); else mere.p.alpha += (mere.presence - mere.p.alpha) * Math.min(1, dt * 2.6);
       if (!mere.menee) {
-        const c = mere.croit; w.setBelief('lui', vu.quoi === 'enfant' && vu.la ? (vu.taille === 'juste' ? .25 + .5 * c : .16) : vu.quoi === 'trouble' ? .1 + .06 * Math.sin(w.time * 7) : 0, vu.quoi === 'enfant' || vu.quoi === 'trouble' ? lisiere(vu.x, vu.h) : lisiere(PORTE_X, 30));
+        const c = mere.croit; w.setBelief('lui', vu.quoi === 'enfant' && vu.la ? (vu.taille === 'juste' ? .35 + .5 * c : .24) : vu.quoi === 'trouble' ? .2 + .08 * Math.sin(w.time * 6) : 0, vu.quoi === 'enfant' || vu.quoi === 'trouble' ? lisiere(vu.x, vu.h) : lisiere(PORTE_X, 30));
         w.audio.tension(mere.peur * .5); if (mere.peur >= 1 && !occupe) w.run(elleFuit());
       }
       if (!f.seuil_vue && p.x > 448 && !w.inEcho && !occupe) w.run(voir());

@@ -40,6 +40,17 @@ describe('le puits', { timeout: 60_000 }, () => {
     expect(p.monte()).toBe(true); expect(p.sort()).toBe(true); expect(gone).toEqual(['lavoir']); expect(w.grace).toBeCloseTo(.35); expect(w.flags.puits_chien).toBe(1);
     expect(p.son.sons.map(q => q.id)).toEqual(expect.arrayContaining(['grip', 'touch', 'chain', 'wheel', 'gate', 'brazier_light'])); // chaque geste du lieu s'entend
   });
+  it('presque juste suffit : l\'ombre tire la chaise à elle, et tout ce qui se ramasse tient dans le sac', () => {
+    for (const [dx, dy] of [[5, 0], [-5, 2], [4, -6], [-3, 5]] as const) {
+      const p = start('ami'), { r, w } = p; expect(r.pick('balle') && r.pick('chaise')).toBe(true); r.putLantern(572, 298); const c = r.place('chaise', 572 + dx, 262 + dy, 8)!; expect(c).not.toBeNull(); r.place('balle', 542, 224); r.walkTo(600, 300); r.wait(7);
+      const m = w.findShape('echelle', 'mur', { x: 520, y: 0, w: 104, h: 70 }, { loose: true })!; expect(Math.abs(m.x - G.ladder.x)).toBeLessThan(3.5); expect(r.state().solids).toContain('echelle');
+    }
+    expect(start('ami').w.objects.filter(o => ['balle', 'chaise', 'manteau', 'cerfvolant', 'branche', 'cage'].includes(o.model))).toHaveLength(4);
+  });
+  it('la chaise encore en main : l\'ombre frémit, mais ne porte personne', () => {
+    const p = start('ami'), { r, w } = p; r.pick('balle'); r.pick('chaise'); r.putLantern(572, 298); r.place('balle', 542, 224); r.walkTo(600, 292); for (let k = 0; k < 4 && w.hand.item !== 'chaise'; k++) r.tap('slotNext'); w.hand.pose[w.player.slot] = { yaw: 8, flip: 0 }; r.aim(572, 262); r.wait(5);
+    expect(w.held?.model).toBe('chaise'); expect(r.state().solids).not.toContain('echelle'); expect(w.beliefs.scene().some(g => g.amount > .3 && g.rect.x === G.ladder.x - G.ladder.half)).toBe(true);
+  });
   it('la balle emportée : il suit jusqu\'au pied de l\'échelle, et reste', () => {
     const p = start('remonte'); expect(p.r.pick('balle')).toBe(true); expect(p.monte()).toBe(true); expect(p.sort()).toBe(true); expect(p.w.grace).toBeCloseTo(-.3); expect(p.chien().anim).toBe('hurle'); expect(p.chien().x).toBeGreaterThan(530);
   });

@@ -220,7 +220,7 @@ export default function lavoir(): Level {
     firm = eager && spans >= .98 ? Math.min(.5, Math.max(0, firm) + dt) : Math.max(0, firm - dt); const solid = w.player.pos.x > BRIDGE.x && w.player.pos.x < BRIDGE.x + BRIDGE.w ? firm > 0 : firm > .3;
     w.setSolidShadow('pont', solid, LANE, true);
     // sans témoin, l'ombre complète frissonne à peine : il lui manque quelqu'un
-    w.setBelief('pont', solid || spans < .35 ? 0 : spans * (eager ? .55 : .14 + .2 * thirst), LANE, true);
+    w.setBelief('pont', solid || spans < .35 ? 0 : spans * (eager ? .7 : .26 + .24 * thirst), LANE, true);
   }
 
   function chain(w: World, dt: number) {

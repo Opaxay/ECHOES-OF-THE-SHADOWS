@@ -11,9 +11,9 @@ describe('sac et placement', () => {
     const { world: w, robot: r, log } = play({ init: q => { q.addObject('chaise', { x: 140, y: 190, z: 0 }, 5, 0); } });
     expect(r.pick('chaise')).toBe(true); expect(w.objects.length).toBe(0); expect(w.hand.item).toBe('chaise'); expect(w.hand.pose[w.player.slot]!.yaw).toBe(5); expect(log).toContain('item_take');
   });
-  it('pose sur la grille de 2 px, exactement sous le fantôme', () => {
+  it('pose au pixel près, exactement sous le fantôme', () => {
     const { world: w, robot: r } = play({ init: q => { q.player.bag[0] = 'balle'; } });
-    r.tap('slot1'); r.aim(131.3, 200.7); r.step(2); const g = { ...w.hand.ghost! }; expect(g.ok).toBe(true); expect(g.x % 2).toBe(0); expect(g.y % 2).toBe(0); r.tap('use');
+    r.tap('slot1'); r.aim(131.3, 200.7); r.step(2); const g = { ...w.hand.ghost! }; expect(g.ok).toBe(true); expect(g.x).toBe(131); expect(g.y).toBe(201); r.tap('use');
     expect(w.objects[0]!.pos).toEqual({ x: g.x, y: g.y, z: 0 }); expect(w.player.bag[0]).toBeNull(); expect(w.hand.item).toBeNull();
   });
   it('le fantôme reste à portée, et glisse hors des murs, de l\'eau et du pilier', () => {

@@ -123,6 +123,8 @@ export interface World {
   readonly held: PlacedObject | null;
   /** l'objet là où « use » le poserait à cet instant (son fantôme), null si la place manque ou si rien n'est en main */
   readonly aimed: PlacedObject | null;
+  /** où l'image montre l'objet visé : il glisse vers `aimed` au lieu de sauter */
+  readonly aimedShown: Vec3 | null;
 }
 
 /**

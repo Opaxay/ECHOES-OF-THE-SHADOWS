@@ -46,15 +46,17 @@ export function buildScene(w: GameWorld, a: number): Scene {
   if (objects.length > 14) objects = objects.map(o => ({ o, d: Math.hypot(o.pos.x - mid.x, (o.pos.y - mid.y) * 1.3) })).sort((u, v) => u.d - v.d).slice(0, 14).map(q => q.o);
   objects = objects.map(o => { const up = w.lifts.get(o.uid); return up ? { ...o, pos: { ...o.pos, z: o.pos.z + up } } : o; });
 
-  // ── fantôme : son ombre est vraie à l'écran, jamais dans la reconnaissance ──
+  // ── fantôme : l'objet là où on le poserait. Devant une lanterne posée, c'est sa seule ombre, et elle compte (Hand.held) ──
   if (ghost && item) {
-    const { yaw, flip } = w.hand.pose[p.slot]!, f = vox({ model: item, yaw, flip }), pos = { x: ghost.x, y: ghost.y, z: ghost.z };
-    const aimed = w.hand.aimed(); if (aimed) objects.push({ ...aimed, visible: false });
+    const { yaw, flip } = w.hand.pose[p.slot]!, f = vox({ model: item, yaw, flip }), s = w.hand.shown, q = w.hand.prevShown ?? s, pos = s && q ? { ...mix2(q, s, a), z: lerp(q.z, s.z, a) } : { x: ghost.x, y: ghost.y, z: ghost.z };
+    const aimed = w.hand.aimed(); if (aimed) objects.push({ ...aimed, pos, visible: false });
     if (f) { sprites.push({ frame: f, x: pos.x, y: pos.y, z: pos.z, alpha: ghost.ok ? .72 : .3, tint: ghost.ok ? [1, 1, 1] : [1.3, .45, .45] }); if (ghost.ok) sprites.push({ frame: rim(f), x: pos.x, y: pos.y, z: pos.z, alpha: .8 }); }
   }
-  // ── objet tenu ──
-  const held = w.hand.held();
-  if (held) { const pos = { x: at.x + held.pos.x - p.pos.x, y: at.y + held.pos.y - p.pos.y, z: held.pos.z }, f = vox(held); if (f) sprites.push({ frame: f, ...pos }); objects.push({ ...held, pos, visible: false }); }
+  // ── objet tenu : il se voit dans la main, son ombre est celle du fantôme quand il y en a un ──
+  const held = w.hand.carried();
+  if (held) { const pos = { x: at.x + held.pos.x - p.pos.x, y: at.y + held.pos.y - p.pos.y, z: held.pos.z }, f = vox(held); if (f) sprites.push({ frame: f, ...pos }); if (!ghost?.ok) objects.push({ ...held, pos, visible: false }); }
+  // ── ce qui se ramasse se distingue du décor peint : une lisière froide, à peine là, quand on passe à côté ──
+  if (!w.inSnuff && !w.inEcho && !p.frozen) for (const o of w.objects) { if (!w.pickable(o)) continue; const d = Math.hypot(o.pos.x - p.pos.x, o.pos.y - p.pos.y), f = d < 92 && (w.hand.target?.kind !== 'object' || w.hand.target.uid !== o.uid) ? vox(o) : null; if (f) sprites.push({ frame: rim(f), x: o.pos.x, y: o.pos.y, z: o.pos.z + (w.lifts.get(o.uid) ?? 0), alpha: clamp((92 - d) / 40, 0, 1) * (.3 + .06 * Math.sin(w.time * 2.2 + o.uid)) }); }
   // ── cible ──
   const t = w.hand.target;
   if (t && !w.inSnuff) {
