@@ -58,15 +58,13 @@ export const DEHORS: RoomDef = {
   ambience: { ambient: [.62, .4, .5], ambientGround: [.5, .32, .46], sunDir: SOLEIL_DEHORS, sunColor: [ECLAT, .82, .38], fog: [.9, .5, .3], fogAmount: .12, shafts: [], echo: 0 },
   lights: [],
   spawn: {
-    porte: { x: 96, y: 248 }, fin: { x: 956, y: 234 }, escalier: { x: 996, y: 232 },
-    // le corbeau passe d'ouest en est ; il peut se poser sur l'arbre ou sur la brèche
-    corbeau_entree: { x: 60, y: 214 }, corbeau_arbre: { x: 806, y: 216 }, corbeau_breche: { x: 398, y: 206 }, corbeau_sortie: { x: 1056, y: 212 },
+    porte: { x: 96, y: 248 }, corbeau_arbre: { x: 806, y: 216 },
     // là où l'on s'arrête, face au soleil
-    breche: { x: 354, y: 230 }, voisins: { x: 621, y: 224 }, belvedere: { x: 902, y: 230 },
+    breche: { x: 354, y: 230 }, belvedere: { x: 902, y: 230 },
     // d'où la mère et l'enfant partent, et où l'autre enfant attend
-    adieu: { x: 126, y: 253 }, attente: { x: 148, y: 222 },
+    adieu: { x: 126, y: 253 }, attente: { x: 148, y: 212 },
   },
   floors: [{ poly: quad(P.seuil.x0, P.sud - 12, P.seuil.x1, P.sud), mat: 'wood' }], motes: 60,
 };
-/** Hauteur des perchoirs. */
-export const PERCHOIRS = { corbeau_arbre: 92, corbeau_breche: 6 } as const;
+/** Hauteur de la branche où l'oiseau se pose. */
+export const PERCHOIR = 92;

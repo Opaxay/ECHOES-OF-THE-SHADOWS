@@ -48,7 +48,7 @@ export class Hand {
     const g = this.ghost, model = this.item; if (!model || !g?.ok) return null; const { yaw, flip } = this.pose[this.w.player.slot]!;
     return { uid: -1, model, yaw, flip, pos: { x: g.x, y: g.y, z: g.z }, castsShadow: true, visible: true };
   }
-  stow() { if (!this.out) return false; this.out = false; this.ghost = null; this.w.sfx('item_take', this.w.player.pos, { gain: .35, rate: .8 }); return true; }
+  stow() { if (!this.out) return false; this.w.sfx('bag_close', this.w.player.pos, { of: this.item ?? undefined }); this.out = false; this.ghost = null; return true; }
   reset() { this.out = false; this.ghost = null; this.target = null; this.flights = []; this.last = null; }
 
   update(dt: number) {
@@ -66,8 +66,8 @@ export class Hand {
     if (turn && (this.item || this.target)) w.did('rotR'); if (flip && (this.item || this.target)) w.did('flip');
     if (this.item) {
       const pose = this.pose[p.slot]!;
-      if (turn) { pose.yaw = (pose.yaw + turn + 16) % 16; w.sfx('item_rotate', p.pos, { gain: .5, rate: 1 + (pose.yaw % 4 === 0 ? .16 : 0) }); }
-      if (flip) { pose.flip = ((pose.flip + 1) % 3) as Flip; w.sfx('item_flip', p.pos); }
+      if (turn) { pose.yaw = (pose.yaw + turn + 16) % 16; w.sfx('item_rotate', p.pos, { of: this.item, gain: .5, rate: 1 + (pose.yaw % 4 === 0 ? .16 : 0) }); }
+      if (flip) { pose.flip = ((pose.flip + 1) % 3) as Flip; w.sfx('item_flip', p.pos, { of: this.item, gain: .7 }); }
       this.ghost = this.place(ptr.at, this.item, pose.flip);
       // la place est prise : si c'est par quelque chose qu'on peut saisir, c'est cela qu'on vise
       const t = this.ghost.ok ? this.pick(ptr, 'strict') : this.pick(ptr, 'pointed');
@@ -85,7 +85,7 @@ export class Hand {
   // ── sac ──
   private slots() {
     const w = this.w, p = w.player, inp = w.input;
-    const show = (i: number) => { p.slot = i; this.out = !!p.bag[i]; if (this.out) w.sfx('item_take', p.pos, { gain: .4, rate: 1.1 }); };
+    const show = (i: number) => { p.slot = i; this.out = !!p.bag[i]; if (this.out) w.sfx('bag_open', p.pos, { of: p.bag[i] ?? undefined }); };
     (['slot1', 'slot2', 'slot3', 'slot4'] as const).forEach((a, i) => { if (inp.pressed(a)) { if (this.out && p.slot === i) this.stow(); else show(i); } });
     const d = (inp.pressed('slotNext') ? 1 : 0) - (inp.pressed('slotPrev') ? 1 : 0); if (!d) return;
     if (!this.out && p.bag[p.slot]) return show(p.slot);
@@ -179,7 +179,7 @@ export class Hand {
   }
   put(): PlacedObject | null {
     const w = this.w, p = w.player, item = this.item, g = this.ghost; if (!item || !g) return null;
-    if (!g.ok) { w.sfx('bag_full', p.pos, { gain: .5 }); return null; }
+    if (!g.ok) { w.sfx('item_refuse', p.pos, { of: item }); w.hero.play('refuse', .3); return null; }
     const { yaw, flip } = this.pose[p.slot]!, o = w.addObject(item, { x: g.x, y: g.y, z: g.z }, yaw, flip, { pickable: true });
     p.bag[p.slot] = null; this.out = false; this.ghost = null; this.last = o.uid; this.target = { kind: 'object', uid: o.uid };
     w.did('use'); w.drop(o, 5); w.hero.play('place', .28); w.noise(o.pos, 40); w.level.onPlace?.(w, o); return o;
@@ -188,16 +188,16 @@ export class Hand {
   // ── agir ──
   private act(t: Target) {
     const w = this.w; w.did('use');
-    if (t.kind === 'hotspot') { w.hero.play('use', .3); w.level.onUse?.(w, t.id); }
-    else if (t.kind === 'brazier') { w.hero.play('use', .35); w.setBrazier(t.id, true); }
+    if (t.kind === 'hotspot') w.hero.play('use', .3, () => { if (w.inSnuff) return; w.sfx('touch', w.hotspots.find(h => h.id === t.id) ?? w.player.pos); w.level.onUse?.(w, t.id); });
+    else if (t.kind === 'brazier') w.hero.play('use', .35, () => { if (!w.inSnuff) w.setBrazier(t.id, true); });
     else { const o = w.object(t.uid); if (o) this.take(o); }
   }
   take(o: PlacedObject): boolean {
     const w = this.w, p = w.player, i = p.bag[p.slot] === null ? p.slot : p.bag.indexOf(null);
     if (i < 0) { w.bagFull(); w.hero.play('refuse', .3); return false; }
     const id = o.model as ItemId; this.flights.push({ model: id, yaw: o.yaw, flip: o.flip, from: { ...o.pos }, t: 0 });
-    w.removeObject(o.uid); p.bag[i] = id; p.slot = i; this.pose[i] = { yaw: o.yaw, flip: o.flip }; this.out = true; this.target = null;
-    w.sfx('item_take', o.pos); w.hero.play('pick', .28); w.noise(o.pos, 25); w.burst('dust', { ...o.pos, z: o.pos.z + 1 }, 3); w.level.onPick?.(w, o); return true;
+    const on = w.surfaceUnder(o); w.removeObject(o.uid); p.bag[i] = id; p.slot = i; this.pose[i] = { yaw: o.yaw, flip: o.flip }; this.out = true; this.target = null;
+    w.hero.play('pick', .28, () => { w.sfx('item_take', o.pos, { of: id, on }); }); w.noise(o.pos, 25); w.burst('dust', { ...o.pos, z: o.pos.z + 1 }, 3); w.level.onPick?.(w, o); return true;
   }
   /** Tourne ou bascule un objet posé, avec ce qu'il porte. */
   spin(o: PlacedObject, turn: number, flip: boolean) {
@@ -205,9 +205,9 @@ export class Hand {
     if (turn) {
       const a = (turn * Math.PI) / 8, c = Math.cos(a), s = Math.sin(a);
       for (const q of w.stackedOn(o)) { const dx = q.pos.x - o.pos.x, dy = q.pos.y - o.pos.y; q.pos.x = o.pos.x + dx * c - dy * s; q.pos.y = o.pos.y + dx * s + dy * c; q.yaw = (q.yaw + turn + 16) % 16; }
-      o.yaw = (o.yaw + turn + 16) % 16; w.sfx('item_rotate', o.pos, { rate: 1 + (o.yaw % 4 === 0 ? .16 : 0) }); w.noise(o.pos, 18);
+      o.yaw = (o.yaw + turn + 16) % 16; w.sfx('item_rotate', o.pos, { of: o.model, on: w.surfaceUnder(o), rate: 1 + (o.yaw % 4 === 0 ? .16 : 0) }); w.noise(o.pos, 18);
     }
-    if (flip) { o.flip = ((o.flip + 1) % 3) as Flip; w.sfx('item_flip', o.pos); w.noise(o.pos, 40); w.burst('dust', { ...o.pos, z: o.pos.z + 1 }, 3); }
+    if (flip) { o.flip = ((o.flip + 1) % 3) as Flip; w.sfx('item_flip', o.pos, { of: o.model, on: w.surfaceUnder(o) }); w.noise(o.pos, 40); w.burst('dust', { ...o.pos, z: o.pos.z + 1 }, 3); }
     w.hero.play('push_rotate', .25); w.settle();
   }
 }

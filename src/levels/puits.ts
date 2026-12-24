@@ -8,6 +8,7 @@ import { Chien, type Disque } from './puits.chien';
 import { CLOCHETTE, echelle } from './puits.dessins';
 import { ECHO_BALLE, ECHO_ECHELLE, pendant } from './puits.echos';
 import { PUITS, PUITS_GEO as G } from './puits.room';
+import { Silences } from './puits.silences';
 
 const S = PUITS.spawn, MUR = G.wallY, PAS = 1 / 60;
 const BARREAUX: Rect = { x: G.ladder.x - G.ladder.half, y: 0, w: G.ladder.half * 2, h: G.ladder.z0 };
@@ -20,7 +21,7 @@ const POSE: Partial<Record<(typeof OBJETS)[number], [yaw: number, flip: 0 | 1 | 
 const serre = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 export default function puits(): Level {
-  let chien!: Chien, w!: World, musique = '', compose = 0, solide = false, nord = 0, intro = false, tenue = 0, partir = false, vacille = 12, vu = 0, voit = false, arrete = () => {};
+  let chien!: Chien, silences!: Silences, w!: World, musique = '', compose = 0, solide = false, nord = 0, intro = false, tenue = 0, partir = false, vacille = 12, vu = 0, voit = false, arrete = () => {};
   /** secondes pendant lesquelles un geste se laisse encore souffler : après la première morsure, au pied de l'échelle */
   let cloche = 0, lever = 7, agite = false, visee: Vec2 | null = null;
   /** objets posés par le joueur : autour d'eux, la musique devient celle du théâtre */
@@ -114,7 +115,7 @@ export default function puits(): Level {
     nord = p.pos.y < GALERIE.y + 3 && w.input.move.y < -.4 ? nord + dt : 0; if (nord < .35) return; nord = 0;
     if (p.hasLantern && w.lantern.lit) { partir = true; w.run(adieu()); return; }
     // sans flamme, ce noir-là ne se traverse pas
-    w.run((function* (): Script { p.frozen = true; p.anim = 'look_up'; yield .9; p.anim = null; p.facing = 's'; p.vel = { x: 0, y: 90 }; yield .3; p.frozen = false; })());
+    w.run((function* (): Script { p.frozen = true; p.anim = 'look_up'; yield .9; p.anim = null; p.facing = 's'; p.vel = { x: 0, y: 90 }; w.audio.sfx('cape', p.pos); w.audio.sfx('step_stone', { ...p.pos, gain: .6, delay: .14 }); yield .3; p.frozen = false; })());
   }
 
   function ambiance(dt: number) {
@@ -123,7 +124,7 @@ export default function puits(): Level {
     const l = w.lantern, autour = (o: PlacedObject) => poses.has(o.uid) && Math.hypot(o.pos.x - l.pos.x, o.pos.y - l.pos.y) < 120;
     if (!intro && !partir && !w.player.frozen) {
       compose = serre(compose + (!l.carried && l.lit && (w.held !== null || w.objects.some(autour)) ? dt : -dt * .4), 0, 4);
-      if (w.inEcho) jouer('echo', 1.2); else { w.camera.focus = null; if (compose > (musique === 'theatre' ? .1 : 1.6)) jouer('theatre', 3); else jouer('puits', 4); }
+      if (w.inEcho) jouer('echo', 1.2); else if (silences.muet) jouer('silence', .05); else { w.camera.focus = null; if (compose > (musique === 'theatre' ? .1 : 1.6)) jouer('theatre', 3); else jouer('puits', musique === 'silence' ? 9 : 4); }
     }
     // tout là-haut, la lumière hésite parfois, à peine, comme ferait une flamme
     vacille -= dt; if (vacille < -.5) vacille = 14 + 20 * Math.abs(Math.sin(w.time));
@@ -137,11 +138,12 @@ export default function puits(): Level {
       const ami = !!f.puits_ami, debut = point !== 'ami' && point !== 'remonte';
       for (const id of OBJETS) if (!p.bag.includes(id)) w.addObject(id, { ...S[id]!, z: 0 }, ...(POSE[id] ?? [0, 0]), { pickable: ami });
       w.addObject('tas_puits', { ...S.tas_puits!, z: 0 }); w.braziers.push({ id: 'bougie', model: 'bougie', pos: { ...S.bougie! }, lit: false, radius: 112 });
+      silences = new Silences(w); if (!ami) silences.garder();
       chien = new Chien(w, {
         foyer: S.chien!.x, echelle: G.ladder.x, x: S.chien!.x, ami,
         onChasse: () => { cloche = 9; },
         // il ne garde plus rien contre nous : on peut toucher à ce qu'il gardait
-        onAmi: () => { f.puits_ami = 1; rendre(GARDES); w.checkpoint('ami'); },
+        onAmi: () => { f.puits_ami = 1; silences.ouvrir(); rendre(GARDES); w.checkpoint('ami'); },
       });
       w.hotspots.push({ id: 'crochet', x: 590, y: MUR - 6, r: 26, enabled: false, hint: true });
       w.setLadder('reste', true, { x: BARREAUX.x, y: G.ladder.z0, w: BARREAUX.w, h: G.gallery.z - G.ladder.z0 }, 'mur'); w.setPlatform('galerie', true, GALERIE, G.gallery.z);
@@ -150,8 +152,8 @@ export default function puits(): Level {
       if (point === 'start') { intro = true; arrete = w.run((function* (): Script { yield* reveil(); debout(); })()); } else jouer('puits', 3);
     },
     update(_, dt) {
-      const p = w.player, d = disque(), note = echelleOmbre(false) / (solide ? .8 : 1), presque = Math.max(note, w.aimed ? Math.min(.95, echelleOmbre(true)) : 0), libre = !!w.flags.puits_echelle, pied = Math.hypot(p.pos.x - G.ladder.x, p.pos.y - MUR); if (intro) passer(dt);
-      chien.update(dt, { disque: d, echelle: presque, depart: libre && p.bag.includes('balle') && (p.z > 8 || pied < 60) });
+      const p = w.player, d = disque(), note = echelleOmbre(false) / (solide ? .8 : 1), presque = Math.max(note, w.aimed ? Math.min(.95, echelleOmbre(true)) : 0), libre = !!w.flags.puits_echelle, perdue = libre && p.bag.includes('balle'), pied = Math.hypot(p.pos.x - G.ladder.x, p.pos.y - MUR); if (intro) passer(dt);
+      chien.update(dt, { disque: d, echelle: presque, depart: perdue && (p.z > 8 || pied < 60), perdue });
       if (d) w.setBelief('balle', chien.joue ? .75 : chien.etat === 'eveil' ? .4 : 0, { x: d.x - d.r - 1, y: Math.max(0, d.z - d.r - 1), w: d.r * 2 + 2, h: d.r + 1 + Math.min(d.r + 1, d.z) }); else w.setBelief('balle', 0, CADRE);
       // la lanterne d'abord : rien d'autre ne s'offre à la main tant qu'on est dans le noir
       if (p.hasLantern && !voit) { voit = true; rendre(OBJETS.filter(id => !GARDES.includes(id))); }
@@ -160,13 +162,17 @@ export default function puits(): Level {
       w.setBelief('presque', solide || libre ? 0 : chien.croit > 0 ? .25 + .5 * chien.croit : presque > .35 ? Math.min(1, presque) * (.13 + .07 * Math.sin(w.time * 7)) : 0, BARREAUX);
       w.hotspots[0]!.enabled = !libre && p.z >= G.gallery.z - 1;
       if (!p.frozen && !w.inEcho) { if (cloche > 0) { cloche -= dt; if (!w.flags.echo_balle) w.hint('bell'); } else if (lever > 0 && !libre && p.hasLantern && pied < 50) { lever -= dt; w.hint('raise'); } }
-      sortie(dt); guetter(); ambiance(dt);
+      sortie(dt); guetter(); silences.update(dt); ambiance(dt);
     },
     onUse(_, id) { if (id === 'crochet') w.run(liberer()); },
-    onPick(_, o) { poses.delete(o.uid); if (GARDES.includes(o.model)) chien.tressaillir(); },
+    onPick(_, o) {
+      poses.delete(o.uid); if (!GARDES.includes(o.model)) return;
+      // la toile glisse longtemps sur ce qu'elle couvrait
+      w.audio.sfx('cape', { ...S.corps!, gain: 1.3, rate: .6, delay: .2 }); chien.tressaillir();
+    },
     onPlace(_, o) { poses.add(o.uid); },
     onPuppetEvent(_, id, ev) {
-      if (id === 'chien') { chien.bruit(ev); return; } const at: Vec2 = { x: w.puppets.get(id)?.x ?? 0, y: MUR };
+      if (id === 'chien') { chien.bruit(ev); if (ev === 'gemit') silences.plainte(); return; } const at: Vec2 = { x: w.puppets.get(id)?.x ?? 0, y: MUR };
       if (ev === 'toux') w.audio.sfx('child_cough', { ...at, gain: .7 }); else if (ev === 'aboie') w.audio.sfx('dog_happy', { ...at, gain: .6 });
     },
   };

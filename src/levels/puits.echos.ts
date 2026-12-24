@@ -27,7 +27,7 @@ export const ECHO_BALLE: EchoScene = {
       // il lance ; le chien la laisse passer, puis fonce. L'animation dessine le premier vol, nous les rebonds.
       e.anim = 'lance_balle'; e.animTime = 0; c.anim = 'dresse_oreilles'; c.animTime = .1; yield .8; c.facing = 1; yield .75; c.anim = 'court'; let v = 0; const file = () => { v = Math.min(118, v + 420 * PAS); c.x += v * PAS; cadrer(w, c.x); };
       yield* pendant(.39, file); let x = e.x + 88, z = 0, vz = 66; balle.alpha = 1;
-      const rebond = () => { vz -= 210 * PAS; x += 46 * PAS; z += vz * PAS; if (z < 0) { z = 0; vz = 34; w.audio.sfx('item_put', { x, y: MUR, gain: .3, rate: 1.5 }); } balle.x = Math.round(x); balle.z = Math.round(z); };
+      const rebond = () => { vz -= 210 * PAS; x += 46 * PAS; z += vz * PAS; if (z < 0) { z = 0; vz = 34; w.audio.sfx('item_put', { x, y: MUR, of: 'balle', on: 'dirt', gain: .3, rate: 1.5 }); } balle.x = Math.round(x); balle.z = Math.round(z); };
       yield* pendant(.4, () => { rebond(); if (c.x < x - 14) file(); }); c.anim = 'saute_vers'; c.animTime = .42; c.lookAt = { x: x + 18, z: 15 }; yield* pendant(.5, () => { rebond(); c.x += (x - 9 - c.x) * .08; });
       c.lookAt = undefined; son('dog_happy', c.x); e.anim = 'rit'; son('child_laugh', e.x, .8); yield* pendant(.55, gueule);
       yield* cours(e.x + 30, 96, 'trotte', () => { gueule(); cadrer(w, c.x); });
@@ -39,7 +39,8 @@ export const ECHO_BALLE: EchoScene = {
       c.anim = 'gemit'; c.animTime = 2.4; son('dog_whine', c.x); yield 1.7;
       yield* cours(S.chien!.x, 14.5, 'marche'); c.facing = 1; c.anim = 'couche'; c.animTime = 0;
       // la balle roule toute seule, vers l'eau
-      const x0 = balle.x, b = S.balle!; yield* pendant(1.8, k => { balle.x = Math.round(x0 + (b.x - x0) * k * (2 - k)); balle.alpha = Math.min(1, (1 - k) * 4); e.alpha = 1 - k; });
+      // on l'entend tourner, de moins en moins vite
+      const x0 = balle.x, b = S.balle!; let tour = 0; yield* pendant(1.8, k => { balle.x = Math.round(x0 + (b.x - x0) * k * (2 - k)); if (Math.abs(balle.x - x0) >= tour) { tour += 7; w.audio.sfx('item_rotate', { x: balle.x, y: MUR, of: 'balle', on: 'dirt', gain: .45 - .3 * k, rate: 1.25 - .4 * k }); } balle.alpha = Math.min(1, (1 - k) * 4); e.alpha = 1 - k; });
       if (w.objects.some(o => o.model === 'balle' && o.pos.x === b.x && o.pos.y === b.y)) { w.burst('splash', { ...b, z: 2 }, 5); w.audio.sfx('drip', { ...b, gain: 1, rate: .7 }); } yield .5;
     })());
   },

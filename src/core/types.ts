@@ -219,7 +219,9 @@ export type SfxId =
   | 'crow' | 'crow_wings' | 'splash' | 'drip' | 'wheel' | 'chain' | 'gate' | 'shutter' | 'door_open' | 'brazier_light' | 'brazier_out'
   | 'choice_low' | 'ui_move' | 'ui_ok' | 'ui_back' | 'title_hit'
   // gestes du héros : lever et baisser la lanterne, sac, carnet, main posée sur une chose, prise d'un barreau, genou, relevé, réception, objet refusé ou lâché
-  | 'lantern_raise' | 'lantern_lower' | 'bag_open' | 'bag_close' | 'journal_close' | 'touch' | 'grip' | 'kneel' | 'rise' | 'land' | 'item_refuse' | 'item_drop';
+  | 'lantern_raise' | 'lantern_lower' | 'bag_open' | 'bag_close' | 'journal_close' | 'touch' | 'grip' | 'kneel' | 'rise' | 'land' | 'item_refuse' | 'item_drop'
+  // manteau d'un demi-tour vif ; anse et verre qui balancent au départ et à l'arrêt de la marche
+  | 'cape' | 'lantern_swing';
 /**
  * SILENCE VOULU : le monde se coupe pour faire ressentir. `depth` 1 = plus rien du tout. `fade` en s, 0 = coupure nette, queue de réverbération comprise.
  * `keep` : ce qui reste audible ; 'corps' = pas, manteau, anse de la lanterne, gestes des mains.

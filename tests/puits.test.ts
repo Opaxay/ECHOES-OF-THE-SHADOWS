@@ -1,19 +1,25 @@
 /** Le Puits joué de bout en bout par de vraies entrées, et les façons de s'y perdre : si ce test passe, on ne reste jamais au fond. */
 import { describe, expect, it } from 'vitest';
-import type { SaveData } from '../src/core/types';
+import type { SaveData, SfxOpts, Silence } from '../src/core/types';
 import { MODELS } from '../src/art/models/index';
 import { createInput } from '../src/input/input';
 import puits from '../src/levels/puits';
-import { PUITS_GEO as G } from '../src/levels/puits.room';
+import { PUITS, PUITS_GEO as G } from '../src/levels/puits.room';
 import { createWorld } from '../src/world/index';
 import { quietAudio } from '../src/world/quiet';
 import { Robot } from '../src/world/robot';
 
+/** Ce qu'on entendrait : chaque son avec son instant et le silence qui pesait sur lui, `tu` = le silence en cours. */
+function oreille() {
+  const sons: { id: string; o: SfxOpts; t: number; tu: Silence | null }[] = [], o = { tu: null as Silence | null, retour: -1, t: 0, vent: 0, musique: '', sons, depuis: (n: number) => sons.slice(n).map(s => s.id) };
+  const audio = { ...quietAudio(), sfx: (id: string, q: SfxOpts = {}) => { sons.push({ id, o: q, t: o.t, tu: o.tu }); }, hush: (s: Silence | null, back = -1) => { o.tu = s; if (!s) o.retour = back; }, music: (id: string) => { o.musique = id; }, loop: (k: string, _: string, q: SfxOpts | null) => { if (k === 'margelle') o.vent = q?.gain ?? 0; }, update: (dt: number) => { o.t += dt; } };
+  return { o, audio };
+}
 function start(point: string) {
-  const saves: SaveData[] = [], gone: string[] = [], input = createInput(), w = createWorld({ audio: quietAudio([]), input, models: MODELS, onSave: d => { saves.push(d); }, onGoto: l => { gone.push(l); } });
-  w.enter(puits(), point); const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); } }); r.wait(1);
+  const { o: son, audio } = oreille(), saves: SaveData[] = [], gone: string[] = [], input = createInput(), w = createWorld({ audio, input, models: MODELS, onSave: d => { saves.push(d); }, onGoto: l => { gone.push(l); } });
+  w.enter(puits(), point); const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); audio.update(1 / 60); } }); r.wait(1);
   const pousse = (y: number, f: () => boolean, s = 12) => { input.injectMove({ x: 0, y }); const ok = r.until(f, s); input.injectMove({ x: 0, y: 0 }); r.wait(.2); return ok; };
-  return { w, r, saves, gone, pousse, chien: () => w.puppets.get('chien')!, monte: () => { r.walkTo(G.ladder.x, G.wallY + 10); return pousse(-1, () => w.player.z >= G.gallery.z - .1); }, sort: () => { pousse(-1, () => w.player.frozen, 3); return r.until(() => gone.length > 0, 12); } };
+  return { w, r, son, saves, gone, pousse, chien: () => w.puppets.get('chien')!, monte: () => { r.walkTo(G.ladder.x, G.wallY + 10); return pousse(-1, () => w.player.z >= G.gallery.z - .1); }, sort: () => { pousse(-1, () => w.player.frozen, 3); return r.until(() => gone.length > 0, 12); } };
 }
 type Partie = ReturnType<typeof start>;
 const compose = ({ r }: Partie) => { expect(r.pick('balle') && r.pick('chaise')).toBe(true); expect(r.putLantern(572, 298)).toBeLessThan(3); expect(r.place('chaise', 572, 262, 8)).not.toBeNull(); expect(r.place('balle', 542, 224)).not.toBeNull(); r.walkTo(600, 300); r.wait(7); };
@@ -32,6 +38,7 @@ describe('le puits', { timeout: 60_000 }, () => {
     expect(r.use('crochet')).toBe(true); r.wait(4); expect(saves.at(-1)?.checkpoint).toBe('remonte'); p.pousse(1, () => w.player.z < .1);
     expect(r.takeLantern() && r.pick('balle')).toBe(true); expect(r.place('balle', 236, 222)).not.toBeNull(); expect(r.kindle('bougie')).toBe(true); r.wait(3); expect(Math.abs(chien().x - 236)).toBeLessThan(32);
     expect(p.monte()).toBe(true); expect(p.sort()).toBe(true); expect(gone).toEqual(['lavoir']); expect(w.grace).toBeCloseTo(.35); expect(w.flags.puits_chien).toBe(1);
+    expect(p.son.sons.map(q => q.id)).toEqual(expect.arrayContaining(['grip', 'touch', 'chain', 'wheel', 'gate', 'brazier_light'])); // chaque geste du lieu s'entend
   });
   it('la balle emportée : il suit jusqu\'au pied de l\'échelle, et reste', () => {
     const p = start('remonte'); expect(p.r.pick('balle')).toBe(true); expect(p.monte()).toBe(true); expect(p.sort()).toBe(true); expect(p.w.grace).toBeCloseTo(-.3); expect(p.chien().anim).toBe('hurle'); expect(p.chien().x).toBeGreaterThan(530);
@@ -45,5 +52,38 @@ describe('le puits', { timeout: 60_000 }, () => {
   it('la lanterne abandonnée contre le corps, chez le gardien, se reprend toujours', () => {
     const { r, w } = start('reveil'); r.takeLantern(); r.wait(.5); r.walkTo(246, 262); r.press('veil', true); r.walkTo(222, 236, { seconds: 5, veiled: true }); r.press('veil', false); r.tap('lantern'); r.wait(3); expect(w.lantern.carried).toBe(false);
     for (let i = 0; i < 3 && !w.lantern.carried; i++) { r.until(() => !w.player.frozen, 3); r.takeLantern(); } expect(w.lantern.carried).toBe(true);
+  });
+  it('à deux pas de l\'enfant, tout se retire ; une seule goutte en sortant ; le manteau s\'entend', () => {
+    const { w, r, son } = start('ami'), zone = PUITS.silences![0]!; expect(son.tu).toBeNull();
+    r.walkTo(200, 238); expect(son.tu).toMatchObject({ depth: 1, fade: 2.5 }); expect(son.tu!.keep).toEqual(expect.arrayContaining(['corps', 'dog_growl', 'dog_whine', 'belief_rise']));
+    const n = son.sons.length; expect(r.pick('manteau')).toBe(true); r.wait(3); expect(son.depuis(n)).toEqual(expect.arrayContaining(['item_take', 'cape', 'dog_whine'])); expect(son.sons.slice(n).find(q => q.id === 'item_take')!.o.of).toBe('manteau'); expect(son.tu).not.toBeNull();
+    const m = son.sons.length; r.walkTo(200, 290); expect(son.tu).toBeNull(); expect(son.retour).toBe(zone.back);
+    const goutte = son.sons.slice(m).filter(q => q.id === 'drip' && q.o.x === PUITS.spawn.corps!.x); expect(goutte).toHaveLength(1); expect(goutte[0]!.tu).toBeNull();
+    r.walkTo(200, 238); r.wait(1); expect(son.tu).toBeNull(); expect(w.flags.silence_enfant).toBe(1);                 // une fois par partie
+  });
+  it('un simple passage ne dépense pas ce silence ; la cloche, elle, rouvre tout', () => {
+    const { w, r, son } = start('ami'); r.walkTo(222, 240); expect(son.tu).not.toBeNull(); r.walkTo(260, 262); expect(son.tu).toBeNull(); r.walkTo(200, 238); expect(son.tu).not.toBeNull();
+    const n = son.sons.length; r.ring(); expect(r.until(() => w.inEcho, 2)).toBe(true); expect(son.tu).toBeNull(); expect(son.sons.slice(n).every(q => q.id !== 'bell' || !q.tu || q.tu.keep!.includes('bell'))).toBe(true); r.until(() => !w.inEcho, 40); r.wait(6); expect(son.tu).toBeNull();
+  });
+  it('le gardien s\'entend toujours, même contre le corps', () => {
+    const { w, r, son } = start('reveil'); r.takeLantern(); r.wait(.5); r.walkTo(256, 258); for (let i = 0; i < 200 && !w.player.frozen; i++) { r.walkTo(214, 236, { seconds: .05 }); expect(son.tu).toBeNull(); }
+    expect(son.sons.map(q => q.id)).toEqual(expect.arrayContaining(['dog_growl', 'dog_bark', 'cape', 'land'])); r.wait(3); expect(son.tu).toBeNull();
+  });
+  it('la balle prise au chien : une plainte, puis rien ; le vent revient au premier barreau', () => {
+    const p = start('ami'), { r, w, son } = p; compose(p); p.monte(); r.use('crochet'); r.wait(4); p.pousse(1, () => w.player.z < .1); r.wait(1); expect(son.sons.map(q => q.id)).toEqual(expect.arrayContaining(['chain', 'wheel', 'gate']));
+    const n = son.sons.length; expect(r.pick('balle')).toBe(true); r.walkTo(520, 262); expect(r.until(() => !!son.tu, 6)).toBe(true); expect(son.tu).toMatchObject({ depth: 1, fade: 0 }); expect(son.musique).toBe('silence');
+    const plainte = son.sons.slice(n).filter(q => q.id === 'dog_whine'); expect(plainte).toHaveLength(1); expect(son.t - plainte[0]!.t).toBeGreaterThan(1.9);
+    r.wait(8); expect(son.tu).not.toBeNull(); expect(son.vent).toBe(0); expect(r.takeLantern()).toBe(true); expect(son.tu).not.toBeNull();
+    r.walkTo(G.ladder.x, G.wallY + 10); p.pousse(-1, () => w.player.z > 6); expect(son.tu).toBeNull(); const bas = son.vent; expect(bas).toBeGreaterThan(.3); expect(son.musique).toBe('silence');
+    p.monte(); expect(son.vent).toBeGreaterThan(bas); expect(p.sort()).toBe(true); expect(son.tu).toBeNull();
+  });
+  it('ce silence-là se lève aussi pour un souvenir, pour une balle rendue, pour une partie reprise', () => {
+    const prendre = () => { const p = start('remonte'); p.r.takeLantern(); p.r.pick('balle'); p.r.walkTo(G.ladder.x - 20, G.wallY + 26); expect(p.r.until(() => !!p.son.tu, 12)).toBe(true); return p; };
+    const a = prendre(); a.r.ring(); expect(a.r.until(() => a.w.inEcho, 2)).toBe(true); a.r.wait(.1); expect(a.son.tu).toBeNull(); a.r.until(() => !a.w.inEcho, 40); a.r.wait(1); expect(a.son.tu).toMatchObject({ fade: 1.5 });
+    expect(a.r.place('balle', 520, 250)).not.toBeNull(); a.r.wait(.2); expect(a.son.tu).toBeNull(); a.r.wait(8); expect(a.son.musique).toBe('puits');
+    const b = prendre(); b.w.enter(puits(), 'ami'); b.r.wait(1); expect(b.son.tu).toBeNull();
+  });
+  it('la balle du souvenir s\'entend rouler', () => {
+    const { r, w, son } = start('ami'), n = son.sons.length; expect(r.echo()).toBe(true); expect(w.flags.echo_balle).toBe(1); expect(son.sons.slice(n).filter(q => q.id === 'item_rotate' && q.o.of === 'balle').length).toBeGreaterThan(4);
   });
 });

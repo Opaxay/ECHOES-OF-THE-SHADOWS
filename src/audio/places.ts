@@ -44,6 +44,8 @@ export const PLACES: Record<PlaceId, Place> = {
 };
 /** Le lieu se devine à la musique demandée, à moins que le jeu ne l'annonce par `place()`. */
 export const PLACE_OF: Partial<Record<MusicId, PlaceId>> = { menu: 'puits', puits: 'puits', lavoir: 'lavoir', maison: 'maison', ciel: 'dehors' };
+/** morceau attendu dans chaque lieu, à préparer dès l'entrée */
+export const THEME: Record<PlaceId, MusicId> = { puits: 'puits', lavoir: 'lavoir', maison: 'maison', dehors: 'ciel' };
 export const placeOf = (level: string): PlaceId | null => ({ puits: 'puits', lavoir: 'lavoir', seuil: 'maison', maison: 'maison', dehors: 'dehors' } as Record<string, PlaceId>)[level] ?? null;
 
 const BANDS = [90, 250, 600, 1400, 3200, 7500];

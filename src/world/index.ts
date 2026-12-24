@@ -10,6 +10,7 @@ import { Beliefs, type ShapeOptions } from './beliefs';
 import { Camera } from './camera';
 import { Crow } from './crow';
 import { Rand, clamp, damp, dist, inPoly, inRect, polyDist, pushOut } from './geom';
+import { Hushes } from './hushes';
 import { Hand } from './hand';
 import { bodyRadius, shapeOf, topAt, type Models } from './items';
 import { LanternCtl, brazierLight, fireZ } from './lantern';
@@ -61,6 +62,7 @@ export class GameWorld implements World {
   readonly rand = new Rand(20260);
   readonly hero = new Hero(this); readonly hand = new Hand(this); readonly lamp = new LanternCtl(this); readonly beliefs = new Beliefs(this);
   readonly watcherAI = new Watchers(this); readonly snuffing = new Snuff(this); readonly crowBird = new Crow(this); readonly camera = new Camera();
+  readonly hushes: Hushes;
   readonly dots = new Particles(this.rand); readonly scripts = new Scripts();
   /** scripts du coeur, sur le temps réel : ni ralentis ni figés */
   readonly system = new Scripts();
@@ -69,6 +71,8 @@ export class GameWorld implements World {
   heroFade = 0; sleeping = false;
   /** visuel d'un objet qu'on vient de lâcher : décalage de hauteur qui retombe */
   readonly lifts = new Map<number, number>();
+  /** ceux qui tombent pour de bon, au lieu d'être posés */
+  private falling = new Set<number>();
   private meta = new Map<number, Meta>(); private uid = 1; private fires = new Map<string, number>(); private fireProps = new Map<BrazierState, PlacedObject>();
   private echoOf: { scene: EchoScene; stop: () => void } | null = null; private echoOwn = new Set<string>(); private echoScripting = false; private echoGone = new Map<string, number>(); echoAmount = 0;
   private bellCool = 0; private heavy = 0; private leaving: { level: LevelId; checkpoint: string } | null = null; private fadeRuns = 0; private heroGlow = 0;
@@ -77,16 +81,17 @@ export class GameWorld implements World {
   constructor(private deps: WorldDeps) {
     const a = deps.audio; this.input = deps.input; this.models = deps.models; this.chars = deps.chars ?? null;
     // on retient la musique demandée pour pouvoir la faire taire un instant puis la rendre
-    this.audio = { unlock: () => a.unlock(), music: (id, f) => { this.musicId = id; if (!this.hushed) a.music(id, f); }, tension: v => a.tension(v), echo: v => a.echo(v), sfx: (id, o) => a.sfx(id, o), loop: (k, id, o) => this.setLoop(k, id, o), listener: (x, y) => a.listener(x, y), volumes: v => a.volumes(v), update: dt => a.update(dt) };
+    this.audio = { unlock: () => a.unlock(), music: (id, f) => { this.musicId = id; if (!this.hushed) a.music(id, f); }, tension: v => a.tension(v), echo: v => a.echo(v), sfx: (id, o) => a.sfx(id, o), loop: (k, id, o) => this.setLoop(k, id, o), listener: (x, y) => a.listener(x, y), volumes: v => a.volumes(v), update: dt => a.update(dt), hush: (s, back) => this.hushes.ask(s, back), place: l => a.place?.(l) };
+    this.hushes = new Hushes(this, a);
   }
 
   // ═════════ entrée dans un lieu ═════════
   enter(level: Level, checkpoint: string, keep?: Progress) {
     this.system.clear(); this.scripts.clear(); this.snuffing.clear(); this.beliefs.clear(); this.watcherAI.clear(); this.hand.reset(); this.dots.clear(); this.crowBird.clear();
-    this.stopLoops();
+    this.quiet();
     if (keep) { this.player.bag = [0, 1, 2, 3].map(i => keep.bag[i] ?? null); this.grace = keep.grace; this.flags = { ...keep.flags }; this.journal = [...keep.journal]; this.playSeconds = keep.playSeconds; }
     this.leans.clear(); this.level = level; this.room = level.room; this.checkpointId = checkpoint; this.leaving = null; this.echoOf = null; this.echoOwn.clear(); this.echoGone.clear(); this.echoAmount = 0; this.sleeping = false; this.heroFade = 0; this.heavy = 0; this.hushed = false;
-    this.objects = []; this.platforms.clear(); this.meta.clear(); this.lifts.clear(); this.puppets.clear(); this.watchers = []; this.braziers = []; this.fires.clear(); this.fireProps.clear(); this.hotspots = []; this.extraSprites = [];
+    this.objects = []; this.platforms.clear(); this.meta.clear(); this.lifts.clear(); this.falling.clear(); this.puppets.clear(); this.watchers = []; this.braziers = []; this.fires.clear(); this.fireProps.clear(); this.hotspots = []; this.extraSprites = [];
     // copies : un niveau peut moduler lumières et ambiance sans abîmer la définition de la salle
     this.lights = structuredClone(this.room.lights); this.ambience = structuredClone(this.room.ambience); this.post = newPost(); this.lightsCache = this.castersCache = null;
     Object.assign(this.player, { frozen: false, anim: null, animSpeed: 1, visible: true, veiled: false, raised: false, facing: 's', hasBell: true }); Object.assign(this.lantern, { lit: true, carried: true }); this.player.hasLantern = true;
@@ -128,7 +133,7 @@ export class GameWorld implements World {
     }
     this.updateEcho(DT); this.updateMood(DT); this.lean();
     this.camera.update(DT, this.player.pos, this.player.z, this.snuffing.active ? { x: 0, y: 0 } : this.player.vel, { x: 0, y: 0 });
-    this.teach(); this.audio.listener(this.player.pos.x, this.player.pos.y); this.syncLoops();
+    this.hushes.update(DT); this.teach(); this.audio.listener(this.player.pos.x, this.player.pos.y); this.syncLoops();
   }
   private timeScale() { return this.snuffing.freeze ? 0 : this.heavy > 0 ? .45 + .55 * clamp(1 - this.heavy / 1.1, 0, 1) : 1; }
   private updateMood(dt: number) {
@@ -186,7 +191,7 @@ export class GameWorld implements World {
     const o: PlacedObject = { uid: this.uid++, model, pos: { ...pos }, yaw: ((yaw % 16) + 16) % 16, flip, castsShadow: true, visible: true };
     this.objects.push(o); this.meta.set(o.uid, { pickable: opts.pickable ?? !PROPS.has(model), top: opts.top }); this.castersCache = null; return o;
   }
-  removeObject(uid: number) { const i = this.objects.findIndex(o => o.uid === uid); if (i < 0) return; this.objects.splice(i, 1); this.meta.delete(uid); this.lifts.delete(uid); this.castersCache = null; this.settle(); }
+  removeObject(uid: number) { const i = this.objects.findIndex(o => o.uid === uid); if (i < 0) return; this.objects.splice(i, 1); this.meta.delete(uid); this.lifts.delete(uid); this.falling.delete(uid); this.castersCache = null; this.settle(); }
   object(uid: number) { return this.objects.find(o => o.uid === uid) ?? null; }
   pickable(o: PlacedObject) { return o.visible && (this.meta.get(o.uid)?.pickable ?? false); }
   /** Ce qui porte ombre pour la reconnaissance ; `aimed` y ajoute l'objet là où on le poserait. */
@@ -195,8 +200,17 @@ export class GameWorld implements World {
     const g = aimed ? this.hand.aimed() : null; return g ? [...this.castersCache, g] : this.castersCache;
   }
   bagFull() { this.sfx('bag_full', this.player.pos); this.deps.onFull?.(); }
-  drop(o: PlacedObject, from: number) { this.lifts.set(o.uid, from); }
-  private landed(o: PlacedObject) { this.sfx('item_put', o.pos, { rate: .94 + this.rand.next() * .12 }); this.burst('dust', { ...o.pos, z: o.pos.z + 1 }, 4); }
+  drop(o: PlacedObject, from: number) { this.lifts.set(o.uid, from); if (from > PUT_DOWN) this.falling.add(o.uid); }
+  /** Matière sous un objet, pour le son : ce qui le porte (meuble, bloc, autre objet), sinon le sol. */
+  surfaceUnder(o: { uid: number; pos: Vec3 }): FloorMat {
+    const { x, y, z } = o.pos, floor = this.floorAt(x, y); if (z < 2) return floor;
+    const under = this.objects.find(q => q.uid !== o.uid && q.pos.z < z - 1 && Math.hypot(q.pos.x - x, q.pos.y - y) < shapeOf(this.models, q.model, q.flip).reach && Math.abs(q.pos.z + shapeOf(this.models, q.model, q.flip).height - z) < 14);
+    if (under) return SOFT.has(under.model) ? 'cloth' : HARD.has(under.model) ? 'stone' : 'wood';
+    // un plateau sur pieds est un meuble ; un bloc plein est de la pierre, sauf dans une maison de bois
+    const block = this.room.occluders.find(q => this.low(q) && Math.abs(q.z1 - z) < 2 && (q.kind === 'box' ? x >= q.x0 && x <= q.x1 && y >= q.y0 && y <= q.y1 : Math.hypot(x - q.x, y - q.y) <= q.r));
+    return block && block.z0 < 2 && floor !== 'wood' ? 'stone' : 'wood';
+  }
+  private landed(o: PlacedObject) { this.sfx(this.falling.delete(o.uid) ? 'item_drop' : 'item_put', o.pos, { of: o.model, on: this.surfaceUnder(o) }); this.burst('dust', { ...o.pos, z: o.pos.z + 1 }, 4); }
   stackedOn(o: PlacedObject) { const s = shapeOf(this.models, o.model, o.flip); return this.objects.filter(q => q !== o && q.pos.z > o.pos.z + 1 && q.pos.z <= o.pos.z + s.height + 1 && Math.hypot(q.pos.x - o.pos.x, q.pos.y - o.pos.y) < s.reach); }
   /** Ce qui n'est plus soutenu tombe, du plus bas au plus haut. */
   settle() { for (const o of [...this.objects].sort((a, b) => a.pos.z - b.pos.z)) { if (o.pos.z < 1 || !this.meta.get(o.uid)?.pickable) continue; const z = this.supportFor(o.pos.x, o.pos.y, o); if (z < o.pos.z - 1) { this.drop(o, o.pos.z - z); o.pos.z = z; } } }
@@ -241,7 +255,7 @@ export class GameWorld implements World {
   get inEcho() { return this.echoOf !== null; }
   get inSnuff() { return this.snuffing.active; }
   get crowAlive() { return this.crowBird.alive; }
-  get crowAt() { const { alive, x, y, z, facing } = this.crowBird; return alive ? { x, y, z, facing } : null; }
+  get crowAt() { const { alive, x, y, z, facing, carrying } = this.crowBird; return alive ? { x, y, z, facing, carrying } : null; }
   get held() { return this.hand.held(); }
   get aimed() { return this.hand.aimed(); }
   get cameraPos(): Vec2 { return this.camera.pos; }
@@ -259,15 +273,18 @@ export class GameWorld implements World {
 
   private ring() {
     const p = this.player; if (!p.hasBell || p.frozen || this.bellCool > 0 || this.inEcho || this.inSnuff || this.hero.busy) return;
-    this.did('bell'); this.bellCool = 1.1; const at = { ...p.pos }; this.hero.play('bell', .7); this.sfx('bell', at); this.noise(at, 520); this.input.rumble(0, .35, 160);
-    for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; this.burst('spark', { x: at.x + Math.cos(a) * 7, y: at.y + Math.sin(a) * 4, z: p.z + 20 }, 1); }
+    this.did('bell'); this.bellCool = 1.1; const at = { ...p.pos }; this.noise(at, 520);
+    this.hero.play('bell', .7, () => {
+      this.hushes.lift(); this.sfx('bell', at); this.input.rumble(0, .35, 160);
+      for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; this.burst('spark', { x: at.x + Math.cos(a) * 7, y: at.y + Math.sin(a) * 4, z: p.z + 20 }, 1); }
+    });
     const e = this.level.echoes.filter(s => dist(s.at, at) <= s.r && !(s.once && this.flags['echo_' + s.id])).sort((a, b) => dist(a.at, at) - dist(b.at, at))[0];
     const w = this; if (e) this.system.run((function* (): Script { yield .45; if (!w.inSnuff) w.playEcho(e); })());
     this.level.onBell?.(this, at);
   }
   playEcho(scene: EchoScene) {
     if (this.inEcho || this.inSnuff) return;
-    const w = this, gen = scene.play(this);
+    const w = this, gen = scene.play(this); this.hushes.lift();
     this.echoOf = { scene, stop: () => {} }; this.sfx('echo_in', this.player.pos); this.post.echoWave = .001;
     // tout ce que l'écho crée lui appartient : contour doré, et disparition avec lui
     const body = (function* (): Script {
@@ -332,8 +349,8 @@ export class GameWorld implements World {
   }
 
   // ═════════ ambiances sonores ═════════
-  /** Coupe tous les sons tenus, ceux du niveau compris : changement de lieu, retour au titre. */
-  stopLoops() { for (const [k, id] of this.loops) this.deps.audio.loop(k, id, null); this.loops.clear(); }
+  /** Plus aucun son tenu ni aucun silence en cours, ceux du niveau compris : changement de lieu, retour au titre. */
+  quiet() { this.hushes.reset(); for (const [k, id] of this.loops) this.deps.audio.loop(k, id, null); this.loops.clear(); }
   private setLoop(k: string, id: LoopId, o: SfxOpts | null) { if (o) { this.loops.set(k, id); this.deps.audio.loop(k, id, o); } else if (this.loops.delete(k)) this.deps.audio.loop(k, id, null); }
   private syncLoops() {
     const l = this.lamp, lit = !this.sleeping && l.power > .05; this.setLoop('lanterne', 'fire', lit ? { x: l.at.x, y: l.at.y, gain: .22 * l.power, rate: 1.35 } : null);
@@ -345,6 +362,9 @@ export class GameWorld implements World {
   // ═════════ image ═════════
   scene(alpha = 1): Scene { return buildScene(this, alpha); }
 }
+/** Au-delà de cette chute (px), l'objet n'est plus posé : il tombe. */
+const PUT_DOWN = 6;
+const SOFT = new Set<ItemId | PropId>(['manteau', 'poupee', 'cerfvolant', 'tas_puits']), HARD = new Set<ItemId | PropId>(['seau', 'cruche', 'pot', 'cage']);
 const PROPS = new Set<ItemId | PropId>(['poupee', 'panier', 'patere', 'tas_puits', 'brasero', 'roue', 'cruche', 'bougie']);
 
 export const createWorld = (deps: WorldDeps) => new GameWorld(deps);

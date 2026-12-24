@@ -14,12 +14,10 @@ export interface Track {
   gain: number;
   /** tonique en demi-tons au-dessus de Do (-5..6) : accorde le grave et les cordes du danger */
   root?: number;
-  /** le coeur du danger se cale dessus. Tempo régulier : période et instant du premier temps fort (s). Tempo qui respire : quelques repères [temps, seconde], le reste s'en déduit */
+  /** le battement du danger se cale dessus. Tempo régulier : période et instant du premier temps fort (s). Tempo qui respire : quelques repères [temps, seconde], le reste s'en déduit */
   pulse?: { every: number; at: number } | { beats: readonly (readonly [number, number])[] };
-  /** lecture en flux (fichiers longs) : arrivé à `to`, on repart de `from` en fondu sur `fade` secondes ; le fichier doit durer au moins to + fade */
-  from?: number; to?: number; fade?: number;
   /**
-   * boucle parfaite, au sample près : durée exacte de la boucle en secondes (morceau chargé en mémoire, moins de 2 min).
+   * boucle parfaite, au sample près : durée exacte de la boucle en secondes (morceau décodé en mémoire, 21 Mo la minute : rester sous 4 min). Sans elle, le fichier boucle d'un bout à l'autre.
    * Un navigateur qui ne sait pas décoder l'ogg prend le mp3 du même nom : `tools/audio/livrer.py replis` le fabrique.
    */
   exact?: number;

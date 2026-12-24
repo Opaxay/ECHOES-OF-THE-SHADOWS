@@ -22,6 +22,8 @@ export const PLAN = {
   montantA: { x0: 256, x1: 270 }, montantB: { x0: 574, x1: 588 },
   /** dernier trait de taille gravé sur le montant A : la taille de l'enfant */
   derniereTaille: 33,
+  /** au-dessus de cette hauteur au mur, une cloche ou une bête la domine : elle, debout, fait 56 */
+  terreur: 72,
   vaisselier: box(284, 338, 150, 171, 33),
   /** case basse ouverte du vaisselier */
   caseBasse: box(312, 335, 156, 171, 3),
@@ -109,7 +111,7 @@ export const SEUIL: RoomDef = {
     // objets : la hauteur de l'appui est dans HAUTEURS
     pot: { x: 323, y: 166 }, bois_cerf: { x: 516, y: 163 }, chandelier: { x: 372, y: 227 }, cage: { x: 541, y: 296 }, patere: { x: 768, y: 163 }, panier: { x: 787, y: 168 },
     ouverte: { x: 715, y: 214 }, coffre: { x: 57, y: 256 },
-    volets: { x: 818, y: 163 }, porte: { x: 715, y: 163 }, verrou: { x: 700, y: 163 }, tabouret: { x: S.x, y: S.y }, table: { x: 398, y: 226 },
+    volets: { x: 818, y: 163 }, porte: { x: 715, y: 163 }, verrou: { x: 700, y: 163 },
     mere: { x: 715, y: P.mur }, mere_atre: { x: 516, y: A.fond }, corbeau: { x: 812, y: 154 },
     E1: { x: 398, y: 262 }, E2: { x: 118, y: 182 }, E3: { x: 500, y: 188 }, E4: { x: 715, y: 192 },
   },
@@ -119,6 +121,8 @@ export const SEUIL: RoomDef = {
     { poly: quad(P.x0, P.mur, P.x1, P.y1), mat: 'wood' },
   ],
   motes: 70,
+  // près du petit lit. Ce qui le précède et ce qui le rouvre : `chambre()` dans seuil.ts
+  silences: [{ id: 'chambre', rect: { x: P.x0, y: P.mur, w: 138, h: 66 }, depth: 1, fade: 3, keep: ['corps', 'bell'], back: .1, once: true }],
 };
 
 /** Hauteur (z) à laquelle poser chaque objet du lieu. */

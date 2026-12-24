@@ -1,6 +1,6 @@
 /** EFFETS PONCTUELS : prises tirées au sort, placées selon l'écouteur, polyphonie tenue. */
-import type { SfxId, SfxOpts } from '../core/types';
-import { BANK, BY_MATTER, EXTRA, MATTER, type Mix } from './bank';
+import type { SfxId, Silence, SfxOpts } from '../core/types';
+import { BANK, BODY, BY_MATTER, EXTRA, MATTER, type Mix } from './bank';
 import { clamp, db, glide, type Graph } from './graph';
 import { impact, sfxPath, type Clip, type Loader } from './loader';
 import { TAKES } from './manifest';
@@ -11,7 +11,7 @@ export function hear(dx: number, dy: number, reach = 150) {
   const d = Math.hypot(dx, dy * 1.25), g = 1 / (1 + (d / reach) ** 1.7);
   return { gain: d > reach * 7 ? 0 : g, wet: Math.sqrt(g), pan: .8 * Math.tanh(dx / 150), cutoff: clamp(19000 * Math.exp(-Math.max(0, d - 50) / (reach * 1.7)), 700, 19000) };
 }
-interface Voice { id: string; src: AudioBufferSourceNode; out: GainNode; end: number }
+interface Voice { id: string; src: AudioBufferSourceNode; out: GainNode; tail: AudioNode; end: number; /** passage à côté du rideau, pour un son qu'un silence épargne */ aside: GainNode | null }
 const MAX = 30;
 /** Au-delà de ce retard de chargement, un son ne correspond plus à rien à l'image. */
 const LATE = .3;
@@ -21,12 +21,37 @@ export class Voices {
   private live: Voice[] = []; private bags = new Map<string, number[]>(); private lastGrand = -99;
   constructor(private g: Graph, private loader: Loader) {}
 
+  /** Silence voulu en cours, fermé tout à fait à l'instant `at`. `clear` : plus rien ne sonne derrière le rideau. */
+  private quiet: { keep: readonly string[]; depth: number; from: number; at: number } | null = null; private clear = false;
+  /** Rend vrai si le rideau peut se rouvrir d'un coup, sans qu'un vieux son réapparaisse. */
+  hush(s: Silence | null, back = 0): boolean {
+    const t = this.g.now, was = this.quiet;
+    if (!s) { const clear = this.clear; this.quiet = null; this.clear = false; for (const v of this.live) if (v.aside) glide(v.aside.gain, 0, clear ? 0 : Math.min(back, .6), t); return clear; }
+    // un silence qui en remplace un autre ne rouvre rien entre les deux
+    this.quiet = { keep: s.keep ?? [], depth: s.depth, from: t, at: was ? Math.min(t + s.fade, Math.max(t, was.at)) : t + s.fade };
+    // un son déjà épargné le reste jusqu'au bout, même si le silence suivant ne le nomme plus : c'est l'appel qui compte
+    for (const v of this.live) if (this.spares(v.id)) this.pass(v); return false;
+  }
+  spares(id: string): boolean { const k = this.quiet?.keep; return !!k && (k.includes(id) || (k.includes('corps') && BODY.has(id))); }
+  /** Plus aucun son derrière le rideau : ce qui y sonnait encore s'arrête, la musique peut attendre sur place. */
+  sealed(): boolean {
+    const q = this.quiet; if (!q || q.depth < 1 || this.g.now < q.at + .06) return false;
+    if (!this.clear) { this.clear = true; for (const v of [...this.live]) if (!v.aside && BANK[v.id as SfxId]?.bus !== 'menu') this.cut(v); } return true;
+  }
+  /** Le son longe le rideau, d'autant plus fort que celui-ci est fermé. Un geste se rapproche de l'oreille. */
+  private pass(v: Voice) {
+    const q = this.quiet; if (!q) return; const t = this.g.now, left = Math.max(0, q.at - t);
+    if (!v.aside) { v.aside = this.g.ctx.createGain(); v.aside.gain.value = left ? ((t - q.from) / (q.at - q.from)) ** 2 : 1; v.tail.connect(v.aside).connect(BODY.has(v.id) ? this.g.near : this.g.kept); }
+    glide(v.aside.gain, 1, left, t);
+  }
+
   play(id: ClipId, o: SfxOpts = {}) {
     const mix: Mix = id in BANK ? BANK[id as SfxId] : EXTRA[id as keyof typeof EXTRA], name = this.file(id, o), path = this.take(name); if (!path) return;
-    const asked = this.g.now, clip = this.loader.get(path);
-    if (clip) this.start(id, mix, clip, o, asked + (o.delay ?? 0));
-    else if (clip === undefined) void this.loader.load(path, true).then(c => { if (c && this.g.now - asked < LATE + (o.delay ?? 0)) this.start(id, mix, c, o, Math.max(this.g.now, asked + (o.delay ?? 0))); });
-    if (id.startsWith('step_') && Math.random() < .7) this.play('cape', { ...o, gain: (o.gain ?? 1) * (.5 + Math.random() * .6), rate: 1, delay: (o.delay ?? 0) + Math.random() * .05 });
+    // rideau fermé : ce qui n'est pas épargné au moment de l'appel est perdu, pas remis à plus tard
+    const asked = this.g.now, clip = this.loader.get(path), q = this.quiet, spared = !!q && mix.bus !== 'menu' && this.spares(id); if (q && !spared && mix.bus !== 'menu' && asked >= q.at) return;
+    if (clip) this.start(id, mix, clip, o, asked + (o.delay ?? 0), spared);
+    else if (clip === undefined) void this.loader.load(path, true).then(c => { if (c && this.g.now - asked < LATE + (o.delay ?? 0)) this.start(id, mix, c, o, Math.max(this.g.now, asked + (o.delay ?? 0)), spared); });
+    if (id.startsWith('step_') && Math.random() < .7) this.play('cape', { x: o.x, y: o.y, gain: (o.gain ?? 1) * (.5 + Math.random() * .6), rate: 1, delay: (o.delay ?? 0) + Math.random() * .05 });
   }
   private file(id: ClipId, o: SfxOpts): string {
     if (id === 'fond_goutte') return 'drip';
@@ -43,7 +68,7 @@ export class Voices {
   }
   private lastTake = new Map<string, number>();
 
-  private start(id: ClipId, mix: Mix, clip: Clip, o: SfxOpts, at: number) {
+  private start(id: ClipId, mix: Mix, clip: Clip, o: SfxOpts, at: number, spared: boolean) {
     const { g } = this, ctx = g.ctx, bus = mix.bus === 'passe' ? (this.echo > .35 ? 'souvenir' : 'monde') : mix.bus, now = g.now;
     const spot = o.x !== undefined && o.y !== undefined && bus !== 'menu' && bus !== 'devant' ? hear(o.x - this.ear.x, o.y - this.ear.y, mix.reach) : null; if (spot?.gain === 0) return;
     this.live = this.live.filter(v => v.end > now); const same = this.live.filter(v => v.id === id); if (same.length >= (mix.poly ?? 4)) this.cut(same[0]!); if (this.live.length >= MAX) this.cut(this.live[0]!);
@@ -52,8 +77,8 @@ export class Voices {
     if (spot && spot.cutoff < 18000) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = spot.cutoff; f.Q.value = .3; tail = tail.connect(f); }
     tail = tail.connect(out); if (spot) { const p = ctx.createStereoPanner(); p.pan.value = spot.pan; tail = tail.connect(p); }
     tail.connect(bus === 'menu' ? g.menu : bus === 'devant' ? g.front : bus === 'souvenir' ? g.past : g.world.in);
-    if (mix.wet) { const s = ctx.createGain(); s.gain.value = mix.wet * (spot ? spot.wet / Math.max(spot.gain, .02) : 1); out.connect(s).connect(bus === 'souvenir' ? g.pastSend : g.roomSend); }
-    src.start(at, clip.lead); this.live.push({ id, src, out, end: at + (clip.buffer.duration - clip.lead) / rate });
+    if (mix.wet && !(spared && BODY.has(id))) { const s = ctx.createGain(); s.gain.value = mix.wet * (spot ? spot.wet / Math.max(spot.gain, .02) : 1); out.connect(s).connect(bus === 'souvenir' ? g.pastSend : g.roomSend); }
+    src.start(at, clip.lead); const voice: Voice = { id, src, out, tail, end: at + (clip.buffer.duration - clip.lead) / rate, aside: null }; this.live.push(voice); if (spared) this.pass(voice);
     if (mix.quake) {
       const far = spot ? hear(o.x! - this.ear.x, o.y! - this.ear.y, (mix.reach ?? 150) * 1.5).gain : 1, s = ctx.createGain(), hit = at + Math.max(0, impact(clip.buffer) - clip.lead) / rate;
       // seul le choc passe dans le sol, pas la chaîne qui traîne : des graves qui se recouvrent ne pèsent plus rien

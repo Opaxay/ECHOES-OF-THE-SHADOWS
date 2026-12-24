@@ -1,52 +1,39 @@
 """LE CHIEN. De vrais chiens, à peine passés à l'envers : on doit le reconnaître tout de suite, et s'y attacher."""
 from base import *
 from lib import _sm
-def _plainte(a,z,v,amorce=.24,dos=False,lo=300):
-    x=debruite(hp(prend('chien_triste',a,z),lo,3),25,2.2,.02); x=fade(x[::-1].copy() if dos else x,.03,.07); return rms(vitesse(x,v))
-def _nez(y,rng,g=.05):
-    """l'air qui passe par la truffe, avec la plainte"""
-    e=_sm(np.abs(y),.03); return y+rms(bp(noise(len(y)/SR+.01,rng)[:len(y)],1100,3800,1)*e)*g*10*.1
+def _plainte(cle,a,z,v,dos=False):
+    """la plainte d'un gros chien, resserrée : c'est un petit. Peu nettoyée, sinon il ne reste qu'un sifflet"""
+    x=debruite(hp(hp(prend(cle),420),420),8,1.2,.12)[N(a):N(z)]; x=fade(x[::-1].copy() if dos else x,.025,.06); return rms(vitesse(x,v))
+def _pas_encore(x,g=.18):
+    """son écho le précède d'un dixième de seconde : ce chien-là n'est plus qu'une ombre"""
+    am=fade(lp(x[:N(.10)][::-1],3200),.05,.003); return am*np.linspace(0,1,len(am))**2*g
 def dog_whine(rng,k):
     """0 longue plainte  1 deux plaintes, la seconde remonte  2 petite, interrogative  3 retournée : elle monte vers toi  4 toute petite, seul dans le noir"""
-    if k==0: y=_plainte(.90,1.72,.74)
-    elif k==1: y=colle((0,_plainte(1.02,1.50,.82),.7),(.66,_plainte(1.74,2.52,.80),1))
-    elif k==2: y=_plainte(1.78,2.40,.92)
-    elif k==3: y=_plainte(.90,1.60,.78,dos=True)
-    else: y=colle((0,_plainte(1.10,1.62,.70),.8),(.92,_plainte(1.95,2.45,.72),.45))
-    y=y*(1+.10*np.sin(2*np.pi*6.5*T(len(y))+rng.uniform(0,6))); return chez(echo_avant(_nez(fade(y,.02,.1),rng,.14),.26,.32,clair=5000),part=.07)
+    y=[lambda:_plainte('chien_triste',.36,1.52,1.25),lambda:colle((0,_plainte('chien_triste2',.62,1.62,1.32),.75),(.86,_plainte('chien_triste2',1.68,2.80,1.28),1)),lambda:_plainte('chien_triste',2.85,3.75,1.42),
+       lambda:_plainte('chien_triste',.50,1.50,1.30,True),lambda:colle((0,_plainte('chien_triste',1.60,2.72,1.38),.8),(1.05,_plainte('chien_triste2',3.10,3.58,1.45),.4))][k](); return chez(echo_avant(fade(y,.02,.1),.16,.16,clair=5000),part=.06)
+def _ouaf(cle,a,z,v,coffre=.16):
+    x=debruite(hp(prend(cle,a,z),130),8,1.2,.12); x=vitesse(x,v); i=max(0,int(np.argmax(np.abs(x)>np.abs(x).max()*.10))-N(.006)); x=fade(rms(x[i:]),.002,.06); n=len(x); e=_sm(np.abs(x),.015); e/=e.max(); t=T(n)
+    c=np.sin(2*np.pi*np.cumsum(120+75*np.exp(-t/.05))/SR)*e**1.3; x=x+rms(np.tanh(2*c))*coffre+.10*x[::-1]*e      # un peu de coffre, un peu de son propre envers
+    return np.r_[_pas_encore(x),x]
 ABOIS=[(.28,.62),(.74,1.08),(1.80,2.16),(2.88,3.20),(3.58,3.90),(4.34,4.66)]
-def _ouaf(j,v,rng,coffre=.35):
-    a,z=ABOIS[j]; x=debruite(hp(prend('aboie',a,z),160,2),10); x=vitesse(x,v); i=max(0,int(np.argmax(np.abs(x)>np.abs(x).max()*.10))-N(.006)); x=fade(rms(x[i:]),.002,.06); n=len(x); e=_sm(np.abs(x),.015); e/=e.max()
-    t=T(n); c=np.sin(2*np.pi*np.cumsum(118+70*np.exp(-t/.05))/SR)*e**1.3; c=rms(np.tanh(2*c))*coffre; am=fade(lp(x[:N(.10)][::-1],3200),.05,.003); am*=np.linspace(0,1,len(am))**2*.18      # la cage du chien, et l'écho qui le précède d'un dixième de seconde
-    return np.r_[am,x+c+.22*x[::-1]*e]
 def dog_bark(rng,k):
-    y=[lambda:_ouaf(2,.86,rng),lambda:_ouaf(5,.83,rng,.45),lambda:colle((0,_ouaf(1,.88,rng),.85),(.34,_ouaf(2,.85,rng),1)),lambda:colle((0,_ouaf(3,.86,rng),1),(.42,_ouaf(4,.88,rng),.8))][k](); return chez(y,part=.10)
-def _hale(rng,n,per=.155,v=1.35):
-    """haleter : l'air entre et sort, vite, la langue dehors"""
-    b=np.zeros(N(n*per+.12)); 
-    for j in range(n):
-        s=vitesse(debruite(hp(prend('souffle_f2',*[(.25,.62),(.95,1.35)][j%2]),500),8),v*rng.uniform(1.25,1.5)); s=s[:N(per*.80)]*np.hanning(N(per*.80))[:len(s[:N(per*.80)])]**.7; s=peak(rms(s[::-1] if j%2 else s),[1500,2300][j%2],1.2,7); t=N(j*per+rng.uniform(0,.012)); b[t:t+len(s)]+=s*[1,.7][j%2]*(1-.35*j/n)
-    return b
+    o=lambda j,v,c=.16:_ouaf('aboie',*ABOIS[j],v,c); y=[lambda:o(2,.90),lambda:o(5,.87,.22),lambda:colle((0,o(1,.92),.85),(.34,o(2,.90),1)),lambda:colle((0,o(3,.90),1),(.42,o(4,.93),.8))][k](); return chez(y,part=.08)
+JAPPE=[('petit_chien',.03,.24,.95),('petit_chien',.74,.98,.92),('petit_chien',2.05,2.36,.96),('buddy',.30,.62,1.18),('buddy',.92,1.24,1.22)]
+def _hale(a,d,v=1.45): return rms(fade(peak(vitesse(debruite(hp(prend('halete1'),420),6,1.2,.12),v)[N(a):N(a+d)],2100,1.1,5),.03,.08))
 def dog_happy(rng,k):
-    """0 un jappement  1 deux jappements  2 petite plainte joyeuse qui finit en jappement  3 il halète et jappe"""
-    jap=lambda j,v:_ouaf(j,v,rng,.16)
-    if k==0: y=colle((0,jap(1,1.12),1),(.30,_hale(rng,3),.26))
-    elif k==1: y=colle((0,jap(0,1.10),.8),(.25,jap(1,1.18),1),(.56,_hale(rng,2),.22))
-    elif k==2: y=colle((0,_plainte(1.86,2.16,1.12),.45),(.30,jap(4,1.14),1))
-    else: y=colle((0,_hale(rng,4),.42),(.62,jap(2,1.15),1))
-    return chez(y,part=.08)
+    """0 un jappement, puis il halète  1 deux jappements  2 petite plainte joyeuse qui finit en jappement  3 il halète et jappe"""
+    j=lambda i:_ouaf(*JAPPE[i],.05)
+    y=[lambda:colle((0,j(3),1),(.36,_hale(.2,.75),.24)),lambda:colle((0,j(0),.8),(.24,j(1),1),(.58,_hale(1.0,.55),.20)),lambda:colle((0,_plainte('chien_triste',2.95,3.60,1.60),.45),(.42,j(4),1)),lambda:colle((0,_hale(.2,.70),.32),(.64,j(4),1),(.93,j(3),.8))][k](); return chez(y,part=.07)
 def dog_growl(rng,k):
-    """Énorme : de vrais grognements ralentis, une poitrine dessous, et de quoi l'entendre aussi sur de petites enceintes."""
-    D=[2.45,2.45,2.6][k]; n=N(D); b=np.zeros(n+N(.4))
-    def nappe(cles,v,xf=.09):
-        o=np.zeros(n+N(1.)); p=0; j=0
-        while p<n:
-            c,a,z=cles[j%len(cles)]; s=vitesse(hp(prend(c,a,z),45),v*rng.uniform(.95,1.05)); s=rms(s[::-1] if j%2 else s); q=N(xf); w=np.sin(np.linspace(0,np.pi/2,q)); s[:q]*=w; s[-q:]*=w[::-1]; m=min(len(s),len(o)-p); o[p:p+m]+=s[:m]; p+=len(s)-q; j+=1
+    """Énorme : un vrai chien qui gronde, à demi-vitesse, une poitrine dessous, et de quoi l'entendre aussi sur de petites enceintes. Il monte vers la morsure."""
+    D=[2.45,2.45,2.6][k]; n=N(D); b=np.zeros(n)
+    def nappe(l,v,xf=.10):
+        o=np.zeros(n+N(3.)); p=j=0
+        while p<n: c,a,z=l[j%len(l)]; s=rms(vitesse(hp(prend(c,a,z),45),v)); q=min(N(xf),len(s)//3); w=np.sin(np.linspace(0,np.pi/2,q)); s[:q]*=w; s[-q:]*=w[::-1]; m=min(len(s),len(o)-p); o[p:p+m]+=s[:m]; p+=len(s)-q; j+=1
         return o[:n]
-    G=[('grogne1',.05,.42),('grogne2',.09,.42),('grogne3',.04,.48),('grogne4',.05,.45)]; G=G[k:]+G[:k]
-    x=nappe(G,.50)+.65*nappe(G[::-1],.74)+.55*lp(nappe(G[1:],.30),900); e=[env([(0,0),(.35,.55),(1.2,.75),(D-.18,1),(D,0)],D),env([(0,0),(.12,.9),(.7,.6),(1.6,.95),(D,0)],D),env([(0,0),(.5,.45),(1.5,.7),(2.3,1),(D,0)],D)][k][:n]
-    bat=26+7*np.cumsum(rnd(D,3,rng)[:n])/SR+[0,3,-3][k]; ph=np.cumsum(bat)/SR; pou=np.clip(np.sin(2*np.pi*ph)*1.3+.35,0,1.2)      # la gorge qui roule
-    x=x*(.45+.75*pou)*e; bas=lp(x,120,2); m=np.abs(bas).max()+1e-9; h=np.tanh(bas/m*3.4+.35)-np.tanh(.35); x=rms(x)+rms(bp(h,110,420,1))*.55
-    t=T(n); poi=np.sin(2*np.pi*np.cumsum(46+3*np.sin(2*np.pi*.7*t))/SR)*(.5+.5*pou)*e; x=x+rms(poi)*.55; am=N(.22); y=np.r_[np.zeros(am),x]; r=lp(x[:N(.5)][::-1],1400); y[:len(r)]+=r[:len(y)]*np.linspace(0,1,len(r))**2*np.where(np.arange(len(r))<am,1,0)*.22
-    return chez(fade(peak(y,2300,.9,3),.05,.1),part=.09)
+    G=[('chien_gronde',2.95,3.75),('chien_gronde',6.35,7.05),('chien_gronde',5.05,5.75),('chien_gronde',8.64,9.10)]; G=G[k:]+G[:k]; F=[('grogne2',.09,.42),('grogne4',.05,.45),('grogne1',.05,.42)]; F=F[k:]+F[:k]
+    x=nappe(G,.52)+.45*nappe(F,.62)+.45*lp(nappe(G[::-1],.36),1100)
+    e=env([[(0,0),(.35,.5),(1.2,.7),(D-.18,1),(D,0)],[(0,0),(.12,.9),(.7,.55),(1.6,.9),(D,0)],[(0,0),(.5,.4),(1.5,.65),(2.35,1),(D,0)]][k],D)[:n]
+    x*=e; r=_sm(np.abs(x),.004); r/=r.max(); bas=lp(x,140,2); m=np.abs(bas).max()+1e-9; h=np.tanh(bas/m*3.2+.3)-np.tanh(.3); t=T(n); poi=np.sin(2*np.pi*np.cumsum(47+3*np.sin(2*np.pi*.7*t))/SR)*(.35+.65*r**.5)*e
+    x=rms(x)+rms(bp(h,110,420,1))*.35+rms(poi)*.42; x=fade(peak(x,2300,.9,3),.05,.1); return chez(np.r_[_pas_encore(x[N(.2):],.10),x],part=.08)
 SONS={'dog_whine':(dog_whine,5,dict(cible=-21,fin=.2)),'dog_bark':(dog_bark,4,dict(cible=-17,fin=.12)),'dog_happy':(dog_happy,4,dict(cible=-20,fin=.12)),'dog_growl':(dog_growl,3,dict(cible=-16,fin=.15,plafond=-2))}

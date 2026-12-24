@@ -1,0 +1,73 @@
+/** Le Seuil et Dehors joués par de vraies entrées : les deux issues, ce qui manque au sac, ce que le joueur peut casser, et le silence qui ne doit jamais rester. */
+import { describe, expect, it } from 'vitest';
+import type { ItemId, SaveData, Silence } from '../src/core/types';
+import { MODELS } from '../src/art/models/index';
+import { createInput } from '../src/input/input';
+import dehors from '../src/levels/dehors';
+import seuil from '../src/levels/seuil';
+import type { Level } from '../src/levels/api';
+import { createWorld } from '../src/world/index';
+import { quietAudio } from '../src/world/quiet';
+import { Robot } from '../src/world/robot';
+
+const PORTE = { x: 716, y: 166 };
+function start(level: Level, point: string, sac: ItemId[], drapeaux: Record<string, number> = {}) {
+  const saves: SaveData[] = [], gone: string[] = [], log: string[] = [], input = createInput(), son = { tu: null as Silence | null, fins: 0 };
+  const w = createWorld({ audio: { ...quietAudio(log), hush: s => { son.tu = s; log.push(s ? 'silence' : 'monde'); } }, input, models: MODELS, onSave: d => { saves.push(d); }, onGoto: (l, c) => { gone.push(l + ':' + c); }, onEnd: () => { son.fins++; } });
+  w.enter(level, point, { bag: sac, grace: 0, flags: drapeaux, journal: [], playSeconds: 0 }); const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); } }); r.wait(1);
+  const mere = () => w.puppets.get('mere')?.anim, pose = (id: ItemId, at = PORTE, yaw = 0, flip: 0 | 1 = 0) => { expect(r.place(id, at.x, at.y, yaw, flip), id).not.toBeNull(); };
+  const frappe = () => { for (const p of ['porte', 'porte_e', 'porte']) { r.use(p); r.wait(.9); } r.until(() => !!w.flags.seuil, 4); };
+  const libre = () => r.until(() => !w.player.frozen, 70), sort = () => { r.walkTo(715, 176, { near: 5 }); input.injectMove({ x: 0, y: -1 }); r.wait(1); input.injectMove({ x: 0, y: 0 }); r.wait(1.5); };
+  return { w, r, saves, gone, log, son, mere, pose, frappe, libre, sort };
+}
+const ferme = { seuil_volets: 1 };
+
+describe('le seuil', { timeout: 60_000 }, () => {
+  it('l\'enfant sur la porte, volets clos, trois coups : elle ouvre, et la partie reprise la trouve ouverte', () => {
+    const p = start(seuil(), 'start', ['manteau', 'balle']), { w, r, son, log } = p; p.pose('manteau'); p.pose('balle'); r.putLantern(716, 252); r.wait(8);
+    expect(p.mere()).not.toBe('caresse'); r.use('volets'); r.wait(7); expect(p.mere()).toBe('caresse'); expect(son.tu?.keep).toContain('knock');
+    // qui ne frappe pas ne reste pas enfermé dans le silence
+    r.wait(12); expect(son.tu).toBeNull(); p.frappe(); expect(w.flags.seuil).toBe(1); expect(w.grace).toBeGreaterThan(.3); expect(p.libre()).toBe(true);
+    expect(son.tu).toBeNull(); expect(log.lastIndexOf('door_open')).toBeGreaterThan(log.lastIndexOf('silence')); expect(p.saves.at(-1)?.checkpoint).toBe('ouverte'); p.sort(); expect(p.gone).toEqual(['dehors:porte']);
+    const q = start(seuil(), 'ouverte', [], { ...w.flags }); expect(q.w.puppets.size).toBe(0); q.sort(); expect(q.gone).toEqual(['dehors:porte']);
+  });
+  it('rien dans le sac : le coffre et le pot suffisent', () => {
+    const p = start(seuil(), 'start', [], ferme), { w, r } = p; expect(r.use('coffre')).toBe(true); r.wait(1.5); expect(r.pick('manteau') && r.pick('pot')).toBe(true); p.pose('manteau'); p.pose('pot', PORTE, 4); r.putLantern(716, 252); r.wait(8); p.frappe(); expect(w.flags.seuil).toBe(1);
+  });
+  it('une balle sur un seau n\'est pas un enfant, cerf-volant ou non', () => {
+    for (const plus of [[], ['cerfvolant']] as ItemId[][]) for (const [y, lampe, yaw] of [[164, 252, 8], [170, 244, 8], [176, 236, 4]] as const) {
+      const p = start(seuil(), 'start', ['seau', 'balle', ...plus], ferme); p.pose('seau', { x: 716, y }, yaw, 1); p.pose('balle', { x: 716, y }); if (plus.length) p.pose('cerfvolant', { x: 740, y: 168 }); p.r.putLantern(716, lampe); p.r.wait(5);
+      expect(['caresse', 'se_fige']).not.toContain(p.mere()); p.frappe(); expect(p.w.flags.seuil).toBeUndefined();
+    }
+  });
+  it('la cloche ou la bête : elle s\'arrache à la porte ; on ouvre soi-même', () => {
+    for (const bete of [false, true]) {
+      const p = start(seuil(), 'start', bete ? ['manteau'] : ['seau'], ferme), { w, r } = p;
+      if (bete) { r.use('trophee'); r.wait(2); expect(r.pick('bois_cerf')).toBe(true); p.pose('manteau', { x: 716, y: 196 }); p.pose('bois_cerf', { x: 716, y: 196 }); r.putLantern(716, 236); } else { p.pose('seau', { x: 658, y: 206 }, 8, 1); r.putLantern(662, 238); }
+      expect(r.until(() => !!w.flags.seuil_fuite, 14)).toBe(true); expect(w.flags.seuil).toBeUndefined(); expect(p.libre()).toBe(true); expect(w.grace).toBeLessThan(-.3);
+      const q = start(seuil(), 'fuite', [], { ...w.flags }); expect(q.r.use('porte')).toBe(true); expect(q.r.until(() => q.w.flags.seuil === -1 && !q.w.player.frozen, 30)).toBe(true); q.sort(); expect(q.gone).toEqual(['dehors:porte']);
+    }
+  });
+  it('les quatre souvenirs, dans le désordre : rien ne reste fermé, ni l\'image ni le son', () => {
+    const p = start(seuil(), 'start', ['manteau', 'balle', 'seau', 'chaise']), { w, r, son } = p;
+    for (const [x, y] of [[715, 196], [118, 210], [500, 192], [398, 266]] as const) { r.walkTo(x, y, { near: 5 }); expect(r.echo(80), String(x)).toBe(true); r.wait(1); expect(son.tu).toBeNull(); expect(w.player.frozen).toBe(false); }
+    expect(Object.keys(w.flags).filter(f => f.startsWith('echo_')).sort()).toEqual(['echo_E1', 'echo_E2', 'echo_E3', 'echo_E4']); expect(p.mere()).toBe('tient_porte');
+  });
+  it('la chambre se tait une fois, et la charpente la rouvre', () => {
+    const { r, son, log } = start(seuil(), 'start', []); r.walkTo(118, 205, { near: 5 }); r.wait(1); expect(son.tu?.keep).toContain('corps'); r.walkTo(260, 240, { near: 5 }); r.wait(.5); expect(son.tu).toBeNull(); expect(log).toContain('shutter');
+    log.length = 0; r.walkTo(118, 205, { near: 5 }); r.wait(2); expect(log).not.toContain('silence');
+  });
+  it('tout essayer trop vite ne casse rien', () => {
+    const { w, r, mere } = start(seuil(), 'start', ['manteau', 'balle']); for (let k = 0; k < 24; k++) { r.use(['porte', 'volets', 'porte_e', 'trophee'][k % 4]!); if (k % 5 === 0) r.ring(); r.wait(.2); }
+    r.wait(50); expect(w.player.frozen).toBe(false); expect(w.flags.seuil).toBeUndefined(); expect(mere()).toBeDefined();
+  });
+});
+
+describe('dehors', { timeout: 60_000 }, () => {
+  it('les deux façons d\'y arriver finissent une seule fois, même en revenant sur ses pas', () => {
+    for (const issue of [1, -1]) {
+      const { r, son, log } = start(dehors(), 'porte', ['seau'], { seuil: issue }); expect(son.tu?.depth).toBe(1); r.wait(4.5); expect(son.tu).toBeNull(); expect(son.fins).toBe(0);
+      r.walkTo(700, 236, { near: 6, seconds: 60 }); r.walkTo(120, 240, { near: 6, seconds: 60 }); r.walkTo(990, 234, { near: 6, seconds: 90 }); r.wait(20); expect(son.fins).toBe(1); expect(log.filter(s => s === 'crow').length).toBe(1);
+    }
+  });
+});

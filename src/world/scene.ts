@@ -77,9 +77,9 @@ export function buildScene(w: GameWorld, a: number): Scene {
     }
     const k = w.crowBird;
     if (k.alive) {
-      const f = clipFrame(c.corbeau, `${k.clip}_${k.facing === 1 ? 'e' : 'w'}`, null, k.phase); if (f) sprites.push({ frame: f, x: k.x, y: k.y, z: k.z });
+      const f = clipFrame(c.corbeau, `${k.clip}${k.carrying === 'bronze' && k.clip !== 'drop' ? '_item' : ''}_${k.facing === 1 ? 'e' : 'w'}`, null, k.phase); if (f) sprites.push({ frame: f, x: k.x, y: k.y, z: k.z });
       // au bec : l'objet pend sous la pointe
-      if (k.carrying) { const g = vox({ model: k.carrying, yaw: 0, flip: 0 }), s = shapeOf(models, k.carrying, 0), b = f?.hand ?? { x: k.facing * 9, y: 1, z: 8 }; if (g) sprites.push({ frame: g, x: k.x + b.x, y: k.y + b.y + 1, z: Math.max(0, k.z + b.z - s.height * .7) }); }
+      if (k.carrying && k.carrying !== 'bronze') { const g = vox({ model: k.carrying, yaw: 0, flip: 0 }), s = shapeOf(models, k.carrying, 0), b = f?.hand ?? { x: k.facing * 9, y: 1, z: 8 }; if (g) sprites.push({ frame: g, x: k.x + b.x, y: k.y + b.y + 1, z: Math.max(0, k.z + b.z - s.height * .7) }); }
     }
   }
   sprites.push(...w.extraSprites);

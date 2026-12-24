@@ -11,7 +11,8 @@
  */
 import { DT } from '../core/types';
 import type { Script, Watcher } from '../levels/api';
-import { dist } from './geom';
+import { dist, lerp, smooth } from './geom';
+import { BLOW } from './watcher';
 import type { GameWorld } from './index';
 
 export class Snuff {
@@ -41,21 +42,25 @@ export class Snuff {
   private *play(by?: Watcher): Script {
     const w = this.w, p = w.player, post = w.post, a = w.audio, had = w.lantern.carried && p.hasLantern;
     w.cancelEcho(); w.hand.reset(); p.frozen = true; p.vel = { x: 0, y: 0 };
-    if (by) { by.anim = 'slam'; by.animTime = .17; by.facing = p.pos.x < by.pos.x ? -1 : 1; }
+    w.hushes.reset(); w.hero.gesture = null; const side = by && p.pos.x < by.pos.x ? 1 : -1, near = by ? { ...by.pos } : p.pos;
+    if (by) { by.anim = 'slam'; by.animTime = 0; by.facing = side === 1 ? -1 : 1; }
     this.freeze = true; w.hushMusic(.05); a.tension(0); post.flash = .3; w.input.rumble(.2, 1, 120); w.sfx('watcher_alert', p.pos, { gain: 1.2 });
     yield .13;
-    // la cloche du veilleur touche le sol 0,667 s après le début de son geste, le héros 0,467 s après le début du sien : tout tombe ensemble
+    // la cloche du veilleur et le héros touchent le sol 0,5 s après le début de leur geste : tout tombe ensemble, au même endroit
     // seuls lui et le veilleur bougent encore : saisi, soulevé, puis le bronze
-    p.anim = 'snuffed'; w.sfx('watcher_slam', p.pos, { gain: 1.5, delay: .42 }); const act = () => { w.hero.animate(DT); if (by) by.animTime += DT; };
+    p.anim = 'snuffed'; let k = 0; const act = () => {
+      w.hero.animate(DT); if (!by) return; by.animTime += DT; k = Math.min(1, k + DT / .4);
+      w.watcherAI.shift(by, { x: lerp(near.x, p.pos.x + side * BLOW.x, smooth(k)), y: lerp(near.y, p.pos.y - BLOW.y, smooth(k)) });
+    };
     for (let i = 0; i < 12; i++) { act(); yield 0; }
     for (let t = 0; t < 1; t += 1 / 18) { act(); post.snuff = Math.max(.001, .34 * t); yield 0; }
-    post.snuff = .341; w.sfx('lantern_snuff', p.pos, { gain: 1.3 }); w.input.rumble(1, 1, 520); w.camera.shake(12, .55); const far = w.haltLoops();
+    post.snuff = .341; w.sfx('watcher_slam', p.pos, { gain: 1.5 }); w.sfx('lantern_snuff', p.pos, { gain: 1.3 }); w.input.rumble(1, 1, 520); w.camera.shake(12, .55); const far = w.haltLoops();
     if (had) { w.lantern.lit = false; w.lamp.power = 0; }
-    for (let t = 0; t < 1; t += 1 / 80) { post.snuff = .341 + .659 * t; yield 0; }
+    for (let t = 0; t < 1; t += 1 / 80) { yield 0; act(); post.snuff = .341 + .659 * t; }
     // tout se remet en place dans le noir
     this.dark = 1; post.snuff = 0; post.flash = 0; this.freeze = false;
     const at = this.haven(); p.facing = 's'; w.hero.teleport(at, at.z ?? 0); w.watcherAI.resetFar(p.pos); w.level.onSnuffed?.(w); w.hero.teleport(p.pos, p.z);
-    w.camera.snap(); p.anim = 'kneel'; w.hero.animate(0); w.hero.phase = .99; w.hero.gesture = null; w.lamp.settleIn();
+    w.camera.snap(); p.anim = 'kneel'; w.hero.animate(0); w.hero.phase = .99; w.hero.frame = -1; w.lamp.settleIn();
     yield .25;
     if (had) for (let t = 0; t < 1; t += 1 / 34) { this.ember = Math.sin(t * Math.PI * .5) * (.72 + .28 * Math.sin(t * 38)); yield 0; } else yield .55;
     w.sfx('watcher_toll', p.pos, { gain: .16, rate: .82 }); yield .35; far();

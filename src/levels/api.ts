@@ -91,7 +91,7 @@ export interface World {
   noise(at: Vec2, radius: number): void;   // bruit entendu par les veilleurs
   /** l'instant compte : silence de la musique, note grave, léger ralenti. Le jeu n'en dit pas plus. */
   weigh(delta: number): void;              // modifie grace de delta
-  crow(at: Vec2, opts?: { carrying?: ItemId; seconds?: number; /** hauteur du perchoir */ z?: number; /** déjà posé, sans arrivée */ perched?: boolean; /** lâche l'objet en se posant */ drop?: boolean }): void;
+  crow(at: Vec2, opts?: { /** 'bronze' : un éclat au bec, peint avec lui */ carrying?: ItemId | 'bronze'; seconds?: number; /** hauteur du perchoir */ z?: number; /** déjà posé, sans arrivée */ perched?: boolean; /** lâche l'objet en se posant */ drop?: boolean }): void;
   sketch(id: string): void;                // ajoute un croquis au carnet
   checkpoint(id: string): void;
   snuff(by?: Watcher): void;               // mise à mort de la lanterne
@@ -117,7 +117,7 @@ export interface World {
   /** le corbeau est-il encore là ? */
   readonly crowAlive: boolean;
   /** où il est en ce moment, en vol ou posé ; null s'il n'est pas là */
-  readonly crowAt: (Vec3 & { facing: 1 | -1 }) | null;
+  readonly crowAt: (Vec3 & { facing: 1 | -1; /** ce qu'il a au bec */ carrying: ItemId | 'bronze' | null }) | null;
   /** objet tenu devant une lanterne posée : son ombre compte déjà dans la reconnaissance ; sert à cadrer un petit rectangle de recherche. null lanterne en main */
   readonly held: PlacedObject | null;
   /** l'objet là où « use » le poserait à cet instant (son fantôme), null si la place manque ou si rien n'est en main */

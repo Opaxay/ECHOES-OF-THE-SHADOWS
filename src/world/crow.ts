@@ -3,16 +3,17 @@ import { lerp, smooth } from './geom';
 import type { GameWorld } from './index';
 
 /** Durées des gestes peints (src/art/chars.ts), en secondes. */
-const T = { land: .6, takeoff: .6, flap: .57, drop: .55, dropEnd: 1.27, turn: .43, stare: 2.2 };
+const T = { land: .6, takeoff: .6, flap: .57, drop: .55, dropEnd: 1.27, look: .86, stare: 2.2 };
+type Load = ItemId | 'bronze';
 /** Le corbeau : arrive de hors-champ, se pose, regarde, repart. Rare, et presque toujours chargé. */
 export class Crow {
   alive = false; state: 'in' | 'sit' | 'out' = 'in'; t = 0; phase = 0;
-  x = 0; y = 0; z = 0; facing: 1 | -1 = 1; carrying: ItemId | null = null; clip = 'fly';
+  x = 0; y = 0; z = 0; facing: 1 | -1 = 1; carrying: Load | null = null; clip = 'fly';
   private from = { x: 0, y: 0, z: 0 }; private to = { x: 0, y: 0, z: 0 }; private stay = 4; private flap = 0; private look = 0; private drop = false; private fly = 1.6;
   constructor(private w: GameWorld) {}
   clear() { this.alive = false; }
 
-  summon(at: Vec2, o: { carrying?: ItemId; seconds?: number; z?: number; perched?: boolean; drop?: boolean }) {
+  summon(at: Vec2, o: { carrying?: Load; seconds?: number; z?: number; perched?: boolean; drop?: boolean }) {
     const c = this.w.cameraPos, left = at.x - c.x > 240; this.alive = true; this.t = 0; this.phase = 0; this.carrying = o.carrying ?? null; this.stay = o.seconds ?? 4; this.drop = o.drop ?? false;
     this.to = { x: at.x, y: at.y, z: o.z ?? 0 };
     // il vient du côté le plus proche du bord : le trajet reste court et bien visible
@@ -22,11 +23,15 @@ export class Crow {
   update(dt: number) {
     if (!this.alive) return; const w = this.w; this.t += dt; this.phase += dt; const show = (c: string) => { if (this.clip !== c) { this.clip = c; this.phase = 0; } };
     if (this.state === 'sit') {
-      if (this.drop && this.carrying && this.t > T.drop) { const id = this.carrying; this.carrying = null; const o = w.addObject(id, { x: Math.round(this.x + this.facing * 8), y: Math.round(this.y + 2), z: this.z }, 0, 0); w.drop(o, 8); w.sfx('item_put', o.pos); }
+      if (this.drop && this.carrying && this.t > T.drop) {
+        const id = this.carrying, tip = { x: Math.round(this.x + this.facing * 8), y: Math.round(this.y + 2), z: this.z }; this.carrying = null;
+        if (id === 'bronze') { w.sfx('item_drop', tip, { of: 'cage', on: w.floorAt(tip.x, tip.y), gain: .4, rate: 1.3 }); w.burst('spark', { ...tip, z: tip.z + 2 }, 2); }
+        else w.drop(w.addObject(id, tip, 0, 0), 8);
+      }
       const letting = this.drop && this.t < T.dropEnd; this.look -= dt;
-      show(letting ? 'drop' : this.look > T.stare ? 'turn' : this.look > 0 ? 'stare' : 'idle');
+      show(letting ? 'drop' : this.look > T.stare ? 'look' : this.look > 0 ? 'stare' : 'idle');
       // de temps en temps il tourne la tête et nous regarde, sans bouger, un peu trop longtemps
-      if (!letting && this.look < -1.6 && w.rand.chance(dt * .6)) this.look = T.stare + T.turn;
+      if (!letting && this.look < -1.6 && w.rand.chance(dt * .6)) this.look = T.stare + T.look;
       // il ne se laisse pas approcher
       const near = Math.hypot(w.player.pos.x - this.x, w.player.pos.y - this.y) < 34 && this.z < 60 && !w.player.frozen;
       if (this.t > this.stay || (near && !letting)) { this.state = 'out'; this.t = 0; this.from = { x: this.x, y: this.y, z: this.z }; const s = near ? Math.sign(this.x - w.player.pos.x) || 1 : this.facing; this.facing = s as 1 | -1; this.to = { x: this.x + s * 420, y: this.y - 20, z: this.z + 210 }; this.fly = 2.4; w.sfx('crow_wings', this); w.burst('feather', { x: this.x, y: this.y, z: this.z + 6 }, 1); }

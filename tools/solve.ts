@@ -96,8 +96,8 @@ export const PUZZLES: Puzzle[] = [
   },
   {
     id: 'cloche_lavoir', title: 'Lavoir : la cloche géante', room: LAVOIR, zone: { x: 790, y: 166, w: 120, h: 126 }, kit: ['chaise', 'manteau', 'cage', 'branche', 'chandelier', 'balle'],
-    judge: onWall(LAVOIR, 'cloche', LAVOIR_GEO.wallY, chainWall, {}, s => s.h >= 57),
-    best: [{ lamp: B3, on: [{ m: 'seau', x: 826, y: 240, yaw: 8, flip: 1 }] }, { lamp: { x: 844, y: 252, h: FLAME.carried }, on: [{ m: 'seau', x: 844, y: 230, yaw: 8, flip: 1 }] }, { lamp: { x: 842, y: 258, h: put }, on: [{ m: 'seau', x: 844, y: 230, yaw: 8, flip: 1 }] }],
+    judge: onWall(LAVOIR, 'cloche', LAVOIR_GEO.wallY, chainWall, {}, s => s.z + s.h >= 50),
+    best: [{ lamp: B3, on: [{ m: 'seau', x: 830, y: 230, yaw: 8, flip: 1 }] }, { lamp: { x: 844, y: 252, h: FLAME.carried }, on: [{ m: 'seau', x: 844, y: 230, yaw: 8, flip: 1 }] }, { lamp: { x: 842, y: 258, h: put }, on: [{ m: 'seau', x: 844, y: 230, yaw: 8, flip: 1 }] }],
   },
   {
     id: 'enfant', title: 'Seuil : l\'enfant sur la porte, à sa taille', room: SEUIL, zone: { x: 660, y: 160, w: 110, h: 110 }, kit: ['manteau', 'balle', 'pot', 'seau', 'chaise', 'cerfvolant', 'bois_cerf', 'chandelier', 'cage'],
@@ -111,12 +111,12 @@ export const PUZZLES: Puzzle[] = [
   },
   {
     id: 'demon', title: 'Seuil : le démon', room: SEUIL, zone: { x: 660, y: 160, w: 110, h: 110 }, kit: ['manteau', 'balle', 'pot', 'seau', 'chaise', 'cerfvolant', 'bois_cerf', 'chandelier', 'cage'],
-    judge: onWall(SEUIL, 'demon', PLAN.mur, follow, {}, s => s.z + s.h >= 80),
+    judge: onWall(SEUIL, 'demon', PLAN.mur, follow, {}, s => s.z + s.h >= PLAN.terreur),
     best: [{ lamp: { x: 716, y: 240, h: put }, on: [{ m: 'manteau', x: 716, y: 196, yaw: 0 }, { m: 'bois_cerf', x: 716, y: 196, yaw: 0 }] }],
   },
   {
     id: 'cloche_seuil', title: 'Seuil : la cloche des éteigneurs', room: SEUIL, zone: { x: 660, y: 160, w: 110, h: 110 }, kit: ['manteau', 'balle', 'pot', 'seau', 'chaise', 'cerfvolant', 'bois_cerf', 'chandelier', 'cage'],
-    judge: onWall(SEUIL, 'cloche', PLAN.mur, follow, {}, s => s.z + s.h >= 80),
+    judge: onWall(SEUIL, 'cloche', PLAN.mur, follow, {}, s => s.z + s.h >= PLAN.terreur),
     best: [
       { lamp: { x: 662, y: 234, h: put }, on: [{ m: 'seau', x: S.x, y: S.y, yaw: 8, flip: 1 }] },
       { lamp: { x: 716, y: 240, h: put }, on: [{ m: 'chaise', x: 716, y: 216, yaw: 0 }, { m: 'seau', x: 716, y: 216, yaw: 8, flip: 1 }] },

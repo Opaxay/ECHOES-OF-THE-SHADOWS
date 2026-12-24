@@ -142,6 +142,8 @@ export const PUITS: RoomDef = {
     { poly: P('214,338 252,342 256,362 232,368 214,358'), mat: 'water' }, { poly: P('344,352 440,344 444,356 388,386 346,388'), mat: 'water' }, { poly: P('560,346 624,352 620,376 590,384 566,372'), mat: 'water' }, { poly: P('628,250 676,246 690,254 660,270 630,268'), mat: 'water' },
     { poly: P('439,392 473,385 474,403 441,410'), mat: 'wood' }, { poly: ring(G.nest.x, G.nest.y, 16, 10), mat: 'cloth' },
   ],
+  // à deux pas de l'enfant. Le chien et tout ce qui répond à une énigme passent : sa balle peut courir sur ce mur pendant qu'on est là
+  silences: [{ id: 'enfant', rect: { x: 156, y: 196, w: 70, h: 50 }, depth: 1, fade: 2.5, back: 4.5, once: true, keep: ['corps', 'bell', 'echo_in', 'brazier_light', 'dog_growl', 'dog_bark', 'dog_whine', 'dog_happy', 'belief_rise', 'belief_lock', 'belief_break', 'shadow_solid'] }],
   drips: [{ x: 262, y: 292, z: 190 }, { x: 344, y: 310, z: 200 }, { x: 500, y: 322, z: 190 }, { x: 318, y: 214, z: 96 }, { x: 226, y: 350, z: 180 }, { x: 604, y: 240, z: 170 }],
   motes: 34,
 };

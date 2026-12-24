@@ -32,11 +32,11 @@ export class LanternCtl {
     // face à une table ou une chaise : elle se pose dessus
     for (const d of [6, 12, 18]) { const q = w.supportAt(x + f.x * d, y + f.y * d); if (q > 2 && q < 40) { x = Math.round(x + f.x * d); y = Math.round(y + f.y * d); z = Math.max(z, q); break; } }
     if (z === p.z) { const q = w.clearSpot({ x, y }, 3); x = q.x; y = q.y; z = p.z + (p.z ? 0 : w.supportAt(x, y)); }
-    w.did('lantern'); w.hero.play('put', .3); this.glide(); l.carried = false; l.pos = { x, y, z }; p.hasLantern = false;
-    w.sfx('lantern_put', l.pos); w.noise(l.pos, 45); w.burst('dust', { x, y, z: z + 1 }, 3);
+    this.glide(); l.carried = false; l.pos = { x, y, z }; w.did('lantern'); w.noise(l.pos, 45);
+    w.hero.play('put', .3, () => { w.sfx('lantern_put', { x, y }, { on: w.surfaceUnder({ uid: 0, pos: { x, y, z } }) }); w.burst('dust', { x, y, z: z + 1 }, 3); }); p.hasLantern = false;
   }
   take() {
-    const w = this.w, l = w.lantern; w.did('lantern'); this.glide(); l.carried = true; w.player.hasLantern = true; w.sfx('lantern_take', w.player.pos); w.hero.play('take', .28);
+    const w = this.w, l = w.lantern; w.did('lantern'); this.glide(); l.carried = true; w.player.hasLantern = true; w.hero.play('take', .28, () => { w.sfx('lantern_take', w.player.pos); });
     if (!l.lit) this.light();
   }
   light() { const w = this.w; if (w.lantern.lit) return; w.lantern.lit = true; this.power = 0; w.sfx('lantern_light', w.player.pos); w.burst('ember', this.at, 5); }
@@ -48,9 +48,16 @@ export class LanternCtl {
   update(dt: number) {
     const w = this.w, p = w.player, l = w.lantern, hero = w.hero, inp = w.input;
     if (hero.canAct && inp.pressed('lantern') && !w.inSnuff) { if (l.carried && p.hasLantern) this.put(); else if (this.near) this.take(); }
-    if (l.carried && p.hasLantern && l.lit) { if (inp.pressed('veil') && p.veiled) w.sfx('lantern_veil', p.pos); else if (inp.released('veil')) w.sfx('lantern_veil', p.pos, { rate: 1.25, gain: .6 }); }
+    this.creak(dt);
     this.place(dt);
   }
+  /** L'anse grince quand on se met en route et quand on s'arrête, jamais entre les deux. */
+  private creak(dt: number) {
+    const w = this.w, p = w.player, going = w.hero.mode === 'walk' && w.hero.speed > (this.going ? 6 : 26);
+    this.still += dt; if (going === this.going) return; this.going = going;
+    if (w.lantern.carried && p.hasLantern && this.still > .22) w.sfx('lantern_swing', p.pos, { gain: (going ? .6 : 1) * (p.veiled ? .45 : 1) }); this.still = 0;
+  }
+  private going = false; private still = 9;
   private place(dt: number) {
     const w = this.w, p = w.player, l = w.lantern, hero = w.hero;
     this.h = damp(this.h, p.raised ? FLAME.raised : FLAME.carried, 9, dt);

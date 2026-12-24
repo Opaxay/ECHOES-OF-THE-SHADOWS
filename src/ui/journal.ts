@@ -36,7 +36,7 @@ export class Journal {
     const n = this.pages.findIndex(p => !this.known.has(p)); if (n >= 0) this.spread = Math.ceil(n / 2); this.spread = Math.min(this.spread, this.last);
     this.audio.sfx('journal_open'); this.reveal(.55);
   }
-  close() { if (this.open_) { this.open_ = false; for (const [id] of this.fresh) this.known.add(id); this.fresh.clear(); this.learned(); this.audio.sfx('journal_open', { rate: .86, gain: .7 }); } }
+  close() { if (this.open_) { this.open_ = false; for (const [id] of this.fresh) this.known.add(id); this.fresh.clear(); this.learned(); this.audio.sfx('journal_close'); } }
   private reveal(delay: number) {
     let d = delay; for (const p of this.ids(this.spread)) { const id = this.pages[p]; if (id && !this.known.has(id) && !this.fresh.has(id)) { this.fresh.set(id, -d); this.audio.sfx('journal_sketch', { delay: d }); d += 2.2; } }
   }

@@ -4,7 +4,7 @@
  */
 import type { ItemId, MusicId, Puppet, RGB } from '../core/types';
 import type { Level, Script, World } from './api';
-import { DEHORS, PERCHOIRS, PLAN } from './dehors.room';
+import { DEHORS, PERCHOIR, PLAN } from './dehors.room';
 import { joue, pendant } from './seuil.echos';
 
 const S = DEHORS.spawn, PAS = 1 / 60;
@@ -15,7 +15,8 @@ const VACILLE = [[0, 1], [.07, .62], [.16, .86], [.27, .4], [.42, .34], [.55, .7
 const borne = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 export default function dehors(): Level {
-  let w!: World, juste = true, musique = '', soleil = 1, allure = 34, vu = false, vacille = false, passe = false, corbeau = 0, clair = 0;
+  let w!: World, juste = true, vent = .4, musique = '', soleil = 1, allure = 34, vu = false, vacille = false, passe = false, corbeau = 0, clair = 0;
+  const souffler = (gain: number) => { w.audio.loop('vent', 'wind', { gain }); };
   const jouer = (id: MusicId, fondu: number) => { if (musique !== id) { musique = id; w.audio.music(id, fondu); } };
   const allonger = (p: Puppet, long: number, biais: number) => { p.floor = { ...p.floor!, dx: biais, dy: long }; };
 
@@ -39,11 +40,14 @@ export default function dehors(): Level {
   // ───── celui qui attendait ─────
   /** La porte est ouverte. Il n'y a plus personne pour lui dire d'entrer. */
   function* seul(): Script {
-    const at = S.attente!, e = w.puppet('enfant', { kind: 'enfant', x: at.x, screenId: '', anim: 'assis', facing: -1, alpha: 0, floor: { y: at.y, dx: -3, dy: 30, nord: PLAN.nord + 5 } }); w.run(pendant(1.6, k => { e.alpha = k; }));
+    const at = S.attente!, e = w.puppet('enfant', { kind: 'enfant', x: at.x, screenId: '', anim: 'assis', facing: -1, alpha: 0, floor: { y: at.y, dx: -4, dy: 41, nord: PLAN.nord + 3 } });
+    // ce qui brûle dans la maison éclaire encore son seuil
+    const feu = { id: 'maison', pos: { x: 104, y: 252, z: 16 }, radius: 105, color: [1.2, .62, .26] as RGB, intensity: 0, flicker: .7, castsShadow: false }; w.lights.push(feu); w.run(pendant(3, k => { feu.intensity = .95 * k; }));
+    w.run(pendant(1.6, k => { e.alpha = k; }));
     yield 2.6; w.audio.sfx('child_cough', { ...at, gain: .4 }); yield 1.8; joue(e, 'debout'); e.lookAt = { x: w.player.pos.x, z: 30 }; yield 2.4; e.lookAt = undefined;
     // il attend que le passage soit libre. Il est bien élevé.
     e.lookAt = { x: S.porte!.x, z: 30 }; yield () => w.player.pos.x > at.x + 34; e.lookAt = undefined;
-    joue(e, 'marche'); while (e.x > S.porte!.x + 27) { e.x -= 19.9 * PAS; e.floor!.y = Math.min(230, e.floor!.y + 5 * PAS); yield 0; }
+    joue(e, 'marche'); while (e.x > S.porte!.x + 27) { e.x -= 19.9 * PAS; e.floor!.y = Math.min(216, e.floor!.y + 4 * PAS); yield 0; }
     joue(e, 'debout'); yield 2.6; w.audio.sfx('child_call', { x: e.x, y: 246, gain: .5 }); yield 3.4;
     // on ne lui a jamais ouvert : devant une porte ouverte, il frappe
     joue(e, 'frappe_porte'); yield 10.6; joue(e, 'assis'); yield 6; for (;;) { w.audio.sfx('child_cough', { x: e.x, y: 246, gain: .3 }); yield 9; }
@@ -62,21 +66,24 @@ export default function dehors(): Level {
   function* vaciller(): Script {
     const p = w.player; jouer('silence', .25); w.audio.loop('vent', 'wind', null); w.audio.loop('ville', 'crowd', null); yield 1.7; w.audio.sfx('lantern_snuff', { gain: .5, rate: .5 }); w.camera.shake(1.4, .5); w.input.rumble(.25, .1, 420);
     for (let i = 1; i < VACILLE.length; i++) { const [t0, k0] = VACILLE[i - 1]!, [t1, k1] = VACILLE[i]!; yield* pendant(t1 - t0, k => { soleil = k0 + (k1 - k0) * k; }); }
-    yield 2.2; w.audio.loop('vent', 'wind', { gain: .4 }); yield .5; envol(); jouer('ciel', 5); p.frozen = true; p.facing = 'n'; yield 1.6; p.anim = 'look_up'; yield 5.2; jouer('silence', 1.6); yield 1.5; w.endEpisode();
+    yield 2.2; souffler(vent); yield .5; envol(); jouer('ciel', 5); p.frozen = true; p.facing = 'n'; yield 1.6; p.anim = 'look_up'; yield 5.2; jouer('silence', 1.6); yield 1.5; w.endEpisode();
   }
-  function objet(): ItemId { const b = w.player.bag; return BUTIN.find(i => !b.includes(i) && !(i === 'balle' && w.flags.puits_ami)) ?? 'cerfvolant'; }
+  function objet(): ItemId { const b = w.player.bag; return BUTIN.find(i => !b.includes(i) && !(i === 'balle' && w.flags.puits_chien === 1)) ?? 'cerfvolant'; }
   /** Il était là depuis un moment, sur l'arbre aux lampes. */
-  function poser() { corbeau = 1; w.crow(S.corbeau_arbre!, { carrying: objet(), z: PERCHOIRS.corbeau_arbre, seconds: 1e4 }); }
-  function envol() { if (corbeau !== 1) return; corbeau = 2; w.crow(S.corbeau_arbre!, { carrying: objet(), z: PERCHOIRS.corbeau_arbre, perched: true, seconds: .05 }); w.audio.sfx('crow', { ...S.corbeau_arbre!, gain: .7 }); w.sketch('corbeau'); }
+  function poser() { corbeau = 1; w.crow(S.corbeau_arbre!, { carrying: objet(), z: PERCHOIR, seconds: 1e4 }); }
+  function envol() { if (corbeau !== 1) return; corbeau = 2; w.crow(S.corbeau_arbre!, { carrying: objet(), z: PERCHOIR, perched: true, seconds: .05 }); w.audio.sfx('crow', { ...S.corbeau_arbre!, gain: .7 }); w.sketch('corbeau'); }
 
   return {
     id: 'dehors', room: DEHORS, echoes: [],
     init(monde) {
-      w = monde; const p = w.player; juste = (w.flags.seuil ?? 1) >= 0; p.facing = 'n'; p.frozen = true; jouer('silence', .1); w.audio.loop('vent', 'wind', { gain: juste ? .4 : .55 });
+      w = monde; const p = w.player; juste = (w.flags.seuil ?? 1) >= 0; p.facing = 'n'; p.frozen = true; w.audio.hush?.({ depth: 1, fade: 0 }); jouer('silence', .1); vent = juste ? .4 : .55; souffler(1.3);
       w.puppet('voisine', { kind: 'mere', x: 582, screenId: 'facade', anim: 'debout', facing: -1, eyes: .35, scale: .9 }); w.puppet('petit', { kind: 'enfant', x: 597, screenId: 'facade', anim: 'debout', facing: -1, eyes: .35, scale: .94 });
       w.run((function* (): Script {
         // mille ans de nuit, puis ça : les yeux mettent du temps à voir la ville
-        clair = 1; w.run(w.fade(0, .5)); yield* pendant(3.4, k => { clair = 1 - k; }); clair = 0; w.run(juste ? ensemble() : seul()); yield juste ? 3 : 4.4; p.frozen = false; jouer('ciel', juste ? 6 : 14); w.audio.loop('ville', 'crowd', { gain: juste ? .16 : .07 });
+        // Et pas un bruit : le vent hurlait à la porte, il n'y a plus de vent. Il revient d'un coup, avec la ville.
+        clair = 1; w.run(w.fade(0, .5)); yield* pendant(4, k => { clair = Math.min(1, 1.25 - 1.25 * k); }); clair = 0;
+        w.audio.hush?.(null, 0); w.audio.sfx('step_cloth', { ...S.porte!, rate: .8 }); w.run(pendant(5, k => { souffler(1.3 - (1.3 - vent) * k); }));
+        w.run(juste ? ensemble() : seul()); yield juste ? 2.4 : 3.8; p.frozen = false; jouer('ciel', juste ? 6 : 14); w.audio.loop('ville', 'crowd', { gain: juste ? .16 : .07 });
       })());
     },
     update(_, dt) {

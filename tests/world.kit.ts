@@ -1,4 +1,6 @@
 /** Petite salle nue pour éprouver le coeur sans rendu ni son : 400 x 300, un mur-écran au nord (y = 100), un pilier, un canal. */
+import { readFileSync } from 'node:fs';
+import type { AtlasJson, CharId, CharSet } from '../src/art/chars';
 import type { Light, RoomDef, SaveData } from '../src/core/types';
 import type { EchoScene, Level, Watcher } from '../src/levels/api';
 import { MODELS } from '../src/art/models/index';
@@ -18,9 +20,15 @@ export const room = (o: Partial<RoomDef> = {}): RoomDef => ({
 });
 export const watcher = (o: Partial<Watcher> = {}): Watcher => ({ id: 'v', pos: { x: 230, y: 250 }, facing: 1, state: 'ronde', path: [{ x: 230, y: 250 }], speed: 26, hearing: 100, heat: 130, target: null, anim: 'idle', animTime: 0, ...o });
 
-export function play(o: { room?: Partial<RoomDef>; echoes?: EchoScene[]; init?: (w: GameWorld) => void; level?: Partial<Level>; checkpoint?: string; keep?: Progress } = {}) {
+/** Les vrais corps sans leurs pixels : durées, évènements et points d'attache, tels que livrés. */
+export function bodies(): Record<CharId, CharSet> {
+  const read = (id: CharId): CharSet => { const j = JSON.parse(readFileSync(new URL(`../public/art/chars/${id}.json`, import.meta.url), 'utf8')) as AtlasJson; return Object.fromEntries(Object.entries(j.clips).map(([k, c]) => [k, { ...c, frames: c.frames.map(() => ({})) }])) as unknown as CharSet; };
+  return { hero: read('hero'), veilleur: read('veilleur'), corbeau: read('corbeau') };
+}
+
+export function play(o: { chars?: Record<CharId, CharSet>; room?: Partial<RoomDef>; echoes?: EchoScene[]; init?: (w: GameWorld) => void; level?: Partial<Level>; checkpoint?: string; keep?: Progress } = {}) {
   const log: string[] = [], saves: SaveData[] = [], gone: string[] = [], input = createInput();
-  const world = createWorld({ audio: quietAudio(log), input, models: MODELS, onSave: d => { saves.push(d); }, onGoto: (l, c) => { gone.push(`${l}:${c}`); } });
+  const world = createWorld({ audio: quietAudio(log), input, models: MODELS, chars: o.chars, onSave: d => { saves.push(d); }, onGoto: (l, c) => { gone.push(`${l}:${c}`); } });
   const level: Level = { id: 'puits', room: room(o.room), echoes: o.echoes ?? [], init: w => o.init?.(w as GameWorld), update: () => {}, ...o.level };
   world.enter(level, o.checkpoint ?? 'start', o.keep);
   const step = () => { input.update(); world.step(); };

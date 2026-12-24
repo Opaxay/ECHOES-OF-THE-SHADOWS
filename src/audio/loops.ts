@@ -33,13 +33,16 @@ class Loop {
   private tape: Endless; private lp: BiquadFilterNode; private gain: GainNode; private send: GainNode; private pan: StereoPannerNode; private rate = 1; private take = 0; private heard = true;
   constructor(readonly id: LoopId, readonly placed: boolean, private g: Graph, private files: string[], private loader: Loader, private rise: number) {
     const c = g.ctx; this.tape = new Endless(c); this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.Q.value = .3; this.lp.frequency.value = 19000; this.pan = c.createStereoPanner(); this.send = c.createGain(); this.send.gain.value = 0; this.gain = c.createGain(); this.gain.gain.value = 0;
-    const past = id === 'crowd'; this.tape.out.gain.value = 1; this.tape.out.connect(this.lp).connect(this.gain); this.gain.connect(this.pan).connect(past ? g.past : placed ? g.world.in : g.beds.in); this.lp.connect(this.send).connect(past ? g.pastSend : g.roomSend);
+    const past = id === 'crowd'; this.tape.out.gain.value = 1; this.tape.out.connect(this.lp).connect(this.gain); this.gain.connect(this.pan).connect(past ? g.past : placed ? g.loops : g.beds.in); this.lp.connect(this.send).connect(past ? g.pastSend : g.loopSend);
     for (const f of files) void loader.load(f, true);
   }
   set(o: SfxOpts, ear: { x: number; y: number }) {
     const t = this.g.now, mix = this.id in BANK ? BANK[this.id as SfxId] : null, level = (o.gain ?? 1) * db(mix?.gain ?? 0), h = this.placed ? hear(o.x! - ear.x, o.y! - ear.y, mix?.reach ?? 130) : null; this.rate = o.rate ?? 1; this.heard = (h?.gain ?? 1) * level > .002;
     this.gain.gain.setTargetAtTime(level * (h?.gain ?? 1), t, this.rise); this.send.gain.setTargetAtTime(h ? level * h.wet * .3 : 0, t, this.rise); this.rise = Math.max(.06, this.rise * .97); if (h) { this.pan.pan.setTargetAtTime(h.pan, t, .06); this.lp.frequency.setTargetAtTime(h.cutoff, t, .08); }
   }
+  private aside: GainNode | null = null;
+  /** épargnée par un silence voulu : elle longe le rideau */
+  spare(yes: boolean, fade: number) { if (!yes && !this.aside) return; if (!this.aside) { this.aside = this.g.ctx.createGain(); this.aside.gain.value = 0; this.pan.connect(this.aside).connect(this.g.kept); } glide(this.aside.gain, yes ? 1 : 0, fade, this.g.now); }
   feed() { if (this.heard) this.tape.feed(() => this.loader.get(this.files[this.take++ % this.files.length]!), this.rate); }
   stop(fade: number) { const t = this.g.now; glide(this.gain.gain, 0, fade, t); glide(this.send.gain, 0, fade, t); this.tape.stop(fade * 1.5); setTimeout(() => { this.pan.disconnect(); this.send.disconnect(); }, fade * 4000 + 300); }
 }
@@ -52,8 +55,10 @@ export class Loops {
   set(key: string, id: LoopId, o: SfxOpts | null) {
     let l = this.live.get(key); const placed = o?.x !== undefined && o.y !== undefined;
     if (l && (!o || l.v.id !== id || l.v.placed !== placed)) { l.v.stop(.09); this.live.delete(key); l = undefined; }
-    if (!o) return; if (!l) { const f = this.files(id); if (!f.length) return; this.live.set(key, l = { v: new Loop(id, placed, this.g, f, this.loader, placed ? .06 : .7), o }); } l.o = o;
+    if (!o) return; if (!l) { const f = this.files(id); if (!f.length) return; this.live.set(key, l = { v: new Loop(id, placed, this.g, f, this.loader, placed ? .06 : .7), o }); if (this.voices.spares(id)) l.v.spare(true, 0); } l.o = o;
   }
+  /** à appeler après voices.hush */
+  hush(fade: number) { for (const { v } of this.live.values()) v.spare(this.voices.spares(v.id), fade); }
   setPlace(p: PlaceId) {
     if (p === this.place) return; const old = this.place; this.place = p; for (const v of this.auto.values()) v.stop(1.6); this.auto.clear(); this.due = PLACES[p].sown.map(s => 3 + Math.random() * s.every[1]);
     // le vent d'un niveau qui se serait lancé avant l'annonce du lieu prend le bon visage ; les longs fonds de l'ancien lieu rendent leur mémoire

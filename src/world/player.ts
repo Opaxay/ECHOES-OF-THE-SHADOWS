@@ -8,11 +8,16 @@ export const SPEED = { walk: 70, veil: 31, raise: 47, climb: 38 };
 /** Portée du bruit d'un pas : 100 = pas normal sur la pierre (voir World.noise). */
 const LOUD: Record<FloorMat, number> = { stone: 100, water: 165, wood: 125, cloth: 25, dirt: 55, shadow: 0 };
 const VEC = { n: { x: 0, y: -1 }, s: { x: 0, y: 1 }, e: { x: 1, y: 0 }, w: { x: -1, y: 0 } } as const;
+const BACK = { n: 's', s: 'n', e: 'w', w: 'e' } as const;
 export const facingVec = (f: Player['facing']): Vec2 => VEC[f];
 /** La main droite, qui tient la lanterne, par direction (mesurée sur les sprites) : c'est de là que partent toutes les ombres. */
 export const HAND = { e: { x: 8, y: 3 }, w: { x: -10, y: 1 }, s: { x: -10, y: 2 }, n: { x: 10, y: -1 } } as const;
 /** Images d'élan gardées avant l'instant utile d'un geste : le reste du clip est sauté, la main répond tout de suite. */
-const WINDUP: Record<string, number> = { put: 2, take: 0, pick: 2, place: 1, push_rotate: 1, bell: 1, use: 2 };
+const WINDUP: Record<string, number> = { put: 2, take: 0, pick: 2, place: 1, push_rotate: 1, bell: 1, use: 2, veil: 2 };
+/** Contacts dans les poses jouées par un script : image, son, force. Le métal qui roule est la lanterne arrachée. */
+const CUES: Record<string, [number, SfxId, number][]> = {
+  kneel: [[6, 'kneel', 1]], rise: [[1, 'rise', 1]], wake: [[14, 'cape', .6], [27, 'kneel', .5], [41, 'kneel', 1], [63, 'rise', 1]], snuffed: [[2, 'cape', 1], [8, 'item_drop', .9]],
+};
 /** Allonge d'un cycle de marche (deux pas), en px, quand le clip ne la donne pas. */
 const STRIDE = 25;
 /** Le héros avance un peu plus vite que ses pieds : à cette taille on ne le voit pas, et la cadence reste humaine. */
@@ -28,7 +33,7 @@ export class Hero {
   speed = 0;
   /** animation affichée */
   clip = 'idle_s'; phase = 0; frame = -1;
-  gesture: { name: string; t: number; dur: number; /** première image jouée */ from: number; /** image où la chose se fait (main au sol, objet saisi) */ hit: number } | null = null;
+  gesture: { name: string; t: number; dur: number; /** première image jouée */ from: number; /** image où la chose se fait (main au sol, objet saisi) */ hit: number; /** instant de ce contact, et ce qu'il déclenche */ at: number; act: (() => void) | null } | null = null;
   /** secondes d'eau restant dans les bottes */
   wet = 0;
   prints: { x: number; y: number; t: number; side: number; facing: Player['facing'] }[] = [];
@@ -43,13 +48,20 @@ export class Hero {
 
   teleport(at: Vec2, z = 0) {
     const p = this.p; p.pos = { ...at }; p.vel = { x: 0, y: 0 }; p.z = z; this.prev = { ...at }; this.prevZ = z; this.shore = { ...at };
-    this.mode = 'walk'; this.stunned = 0; this.fallV = 0; this.prints = []; this.hand = { ...HAND[p.facing] };
+    this.mode = 'walk'; this.gesture = null; this.stunned = 0; this.fallV = 0; this.prints = []; this.hand = { ...HAND[p.facing] };
   }
-  /** Geste bref par-dessus la marche : ne bloque jamais les jambes. Durée du clip s'il existe, sinon `dur`. */
-  play(name: string, dur = .35) {
+  /**
+   * Geste bref par-dessus la marche : ne bloque jamais les jambes. Durée du clip s'il existe, sinon `dur`.
+   * `act` part à l'image du contact, pas à l'appui sur la touche : le son et l'effet tombent avec la main.
+   */
+  play(name: string, dur = .35, act?: () => void) {
+    this.touchdown();
     const c = this.clipOf(resolveClip(this.w.chars?.hero ?? null, name, this.p.facing, this.p.hasLantern)), hit = c?.events && name in WINDUP ? Math.min(...Object.keys(c.events).map(Number)) : 0, from = Math.max(0, hit - (WINDUP[name] ?? 0));
-    this.gesture = { name, t: 0, dur: c ? (c.frames.length - from) / c.fps : dur, from, hit }; this.clip = '';
+    const at = c ? (hit - from) / c.fps : 0; this.gesture = { name, t: 0, dur: c ? (c.frames.length - from) / c.fps : dur, from, hit, at, act: act ?? null }; this.clip = '';
+    if (at <= 0) this.touchdown();
   }
+  /** Le contact a lieu ; un geste interrompu par le suivant va quand même au bout de ce qu'il faisait. */
+  private touchdown() { const g = this.gesture, f = g?.act; if (g && f) { g.act = null; f(); } }
   /** Vrai tant que la lanterne n'a pas encore quitté sa main : elle est peinte dans le geste, pas encore au sol. */
   get letting() { const g = this.gesture; return g?.name === 'put' && this.frame < g.hit && this.speed <= 7; }
   private clipOf(k: string): Clip | null { return this.w.chars?.hero[k] ?? null; }
@@ -59,14 +71,18 @@ export class Hero {
     this.prev = { ...p.pos }; this.prevZ = p.z; this.modeT += dt; this.stunned = Math.max(0, this.stunned - dt);
     const can = !p.frozen && !this.busy;
     const veiled = p.veiled, raised = p.raised; p.veiled = can && inp.held('veil'); p.raised = can && !p.veiled && p.hasLantern && inp.held('raise');
-    if (p.hasLantern) { if (p.veiled && !veiled) this.play('veil', .4); if (p.raised && !raised) this.play('raise', .35); }
+    if (p.hasLantern) {
+      const soft = w.lantern.lit ? 1 : .6;
+      if (p.veiled && !veiled) this.play('veil', .4, () => { w.sfx('lantern_veil', p.pos, { gain: soft }); }); else if (veiled && !p.veiled) w.sfx('lantern_veil', p.pos, { rate: 1.25, gain: .6 * soft });
+      if (p.raised && !raised) { this.play('raise', .35); w.sfx('lantern_raise', p.pos); } else if (raised && !p.raised) w.sfx('lantern_lower', p.pos);
+    }
     const m = can ? inp.move : { x: 0, y: 0 };
     if (this.mode === 'plunge') this.plunge();
     else if (this.mode === 'fall') this.fall(dt);
     else if (this.mode === 'climb') this.climb(dt, m);
     else this.walk(dt, m);
     const h = HAND[p.facing]; this.hand.x = damp(this.hand.x, h.x, 14, dt); this.hand.y = damp(this.hand.y, h.y, 14, dt);
-    const g = this.gesture; if (g && ((g.t += dt) >= g.dur || (g.name === 'veil' && !p.veiled) || (g.name === 'raise' && !p.raised))) this.gesture = null;
+    const g = this.gesture; if (g) { g.t += dt; if ((g.name === 'veil' && !p.veiled) || (g.name === 'raise' && !p.raised)) this.gesture = null; else { if (g.t >= g.at) this.touchdown(); if (g.t >= g.dur && this.gesture === g) this.gesture = null; } }
     this.animate(dt); this.wet = Math.max(0, this.wet - dt);
     for (const q of this.prints) q.t += dt; this.prints = this.prints.filter(q => q.t < 5);
   }
@@ -90,9 +106,11 @@ export class Hero {
     else { this.coyote = 0; if (p.z === 0 && !w.nearVoid(p.pos.x, p.pos.y, 9)) this.shore = { ...p.pos }; }
   }
   private face(m: Vec2) {
-    const p = this.p, ax = Math.abs(m.x), ay = Math.abs(m.y), wide = p.facing === 'e' || p.facing === 'w';
+    const p = this.p, old = p.facing, ax = Math.abs(m.x), ay = Math.abs(m.y), wide = p.facing === 'e' || p.facing === 'w';
     // hystérésis en diagonale : le héros ne papillonne pas entre deux profils
     if (wide ? ax * 1.35 >= ay : ax > ay * 1.35) p.facing = m.x > 0 ? 'e' : 'w'; else p.facing = m.y > 0 ? 's' : 'n';
+    // demi-tour d'un coup : le manteau claque
+    if (BACK[old] === p.facing && this.speed > 20) this.w.sfx('cape', p.pos, { gain: clamp(this.speed / SPEED.walk, .5, 1) });
   }
   private move(to: Vec2) {
     const p = this.p, w = this.w, r = p.radius, plat = w.platformUnder(p.pos, p.z);
@@ -118,22 +136,22 @@ export class Hero {
     return false;
   }
   private ladderY = 0; private ladderX = 0;
-  private grip(y: number, x: number, dz: number) { const p = this.p; this.mode = 'climb'; this.modeT = 0; this.ladderY = y; this.ladderX = x; p.vel = { x: 0, y: 0 }; p.z = Math.max(0, p.z + dz); p.facing = 'n'; this.coyote = 0; return true; }
+  private grip(y: number, x: number, dz: number) { const p = this.p; this.mode = 'climb'; this.modeT = 0; this.ladderY = y; this.ladderX = x; p.vel = { x: 0, y: 0 }; p.z = Math.max(0, p.z + dz); p.facing = 'n'; this.coyote = 0; this.rung(1); return true; }
   private climb(dt: number, m: Vec2) {
     const p = this.p, w = this.w; p.pos.x = damp(p.pos.x, this.ladderX, 12, dt); p.pos.y = damp(p.pos.y, this.ladderY + 2, 14, dt);
     const v = Math.abs(m.y) > .2 ? -m.y * SPEED.climb * (p.veiled ? .7 : 1) : 0; this.speed = Math.abs(v);
     const z = p.z + v * dt, range = w.ladderAt(p.pos.x, this.ladderY, p.z, 12);
     if (!range) { this.coyote += dt; if (this.coyote > .22) { this.mode = 'fall'; this.fallV = 0; this.modeT = 0; w.shakeAt(2, .15); } return; }
     this.coyote = 0;
-    if (v < 0 && z <= 0) { p.z = 0; p.pos.y = this.ladderY + p.radius + 2; this.mode = 'walk'; return; }
+    if (v < 0 && z <= 0) { p.z = 0; p.pos.y = this.ladderY + p.radius + 2; this.mode = 'walk'; w.sfx(this.stepSfx(), p.pos, { gain: .7 }); return; }
     p.z = Math.min(z, range.z1);
-    if (v > 0 && p.z >= range.z1 - .5) { const f = w.platformNear(p.pos.x, range.z1); if (f) { p.z = f.z; p.pos.y = clamp(p.pos.y, f.rect.y, f.rect.y + f.rect.h); this.mode = 'walk'; } }
+    if (v > 0 && p.z >= range.z1 - .5) { const f = w.platformNear(p.pos.x, range.z1); if (f) { p.z = f.z; p.pos.y = clamp(p.pos.y, f.rect.y, f.rect.y + f.rect.h); this.mode = 'walk'; w.sfx(this.stepSfx(), p.pos, { gain: .7 }); } }
   }
   private fall(dt: number) {
     const p = this.p; this.fallV += 620 * dt; p.z = Math.max(0, p.z - this.fallV * dt); p.pos.y = toward(p.pos.y, this.ladderY + p.radius + 3, 40 * dt);
     if (p.z > 0) return;
     const w = this.w; this.mode = 'walk'; this.stunned = clamp(this.fallV / 520, .25, .8); p.vel = { x: 0, y: 0 };
-    w.burst('dust', { ...p.pos, z: 1 }, 9); w.shakeAt(3, .25); w.sfx(this.stepSfx(), p.pos, { gain: 1.4, rate: .7 }); w.noise(p.pos, 170); w.input.rumble(.5, .3, 140); this.play('land', this.stunned);
+    w.burst('dust', { ...p.pos, z: 1 }, 9); w.shakeAt(3, .25); w.sfx('land', p.pos, { on: w.floorAt(p.pos.x, p.pos.y), gain: clamp(this.fallV / 260, .5, 1.2) }); w.noise(p.pos, 170); w.input.rumble(.5, .3, 140); this.play('land', this.stunned);
   }
 
   // ── eau noire ──
@@ -169,15 +187,23 @@ export class Hero {
     }
     const stride = (c as (Clip & { stride?: number }) | null)?.stride;
     this.phase += travel ? (this.speed * dt) / ((stride ?? STRIDE) * GLIDE) : name === 'climb' && !p.anim ? (p.z - this.prevZ) / (stride ?? 12) : (dt * fps * (p.anim ? p.animSpeed ?? 1 : 1)) / n;
-    const loop = c?.loop ?? true, u = ((this.phase % 1) + 1) % 1, f = loop ? Math.floor(u * n) : Math.min(n - 1, Math.floor(this.phase * n));
-    if (f === this.frame) return; this.frame = f;
+    const loop = c?.loop ?? true, u = ((this.phase % 1) + 1) % 1, f = loop ? Math.floor(u * n + 1e-6) % n : Math.min(n - 1, Math.floor(this.phase * n + 1e-6));
+    if (f === this.frame) return; const was = this.frame; this.frame = f;
+    if (p.anim) this.cues(name, was, f);
     const half = Math.max(1, n >> 1);
     // le pied touche juste après le passage : une image après le début de chaque demi-cycle
     if (travel ? f % half === 1 : this.mode === 'climb' && f % half === 0 && this.speed > 5) this.step();
   }
+  /** Bruits des poses tenues par un script, à l'image où le corps touche. */
+  private cues(name: string, was: number, f: number) {
+    const w = this.w, p = this.p, on = w.floorAt(p.pos.x, p.pos.y);
+    for (const [k, id, gain] of CUES[name] ?? []) if (f === k || (was >= 0 && was < k && k < f)) w.sfx(id, p.pos, { gain, on, of: id === 'item_drop' ? 'cage' : undefined });
+  }
+  /** Une main se referme sur un barreau ; sur une échelle d'ombre, on entend aussi ce qu'elle est. */
+  private rung(gain: number) { const w = this.w, p = this.p; w.sfx('grip', p.pos, { gain: gain * (p.veiled ? .6 : 1) }); if (w.onShadowLadder(p.z)) w.sfx('step_shadow', p.pos, { gain: gain * .5 }); }
   private step() {
     const p = this.p, w = this.w, mat = w.floorAt(p.pos.x, p.pos.y), hush = p.veiled; this.side = -this.side;
-    if (this.mode === 'climb') { w.sfx(w.onShadowLadder(p.z) ? 'step_shadow' : 'step_wood', p.pos, { gain: .5 }); return; }
+    if (this.mode === 'climb') { this.rung(.7); return; }
     w.sfx(this.stepSfx(), p.pos, { gain: hush ? .3 : p.raised ? .6 : .75, rate: .94 + w.rand.next() * .12 });
     w.noise(p.pos, LOUD[mat] * (hush ? .25 : 1) * clamp(this.speed / SPEED.walk, .5, 1));
     if (mat === 'water') { this.wet = 5; w.ripple(p.pos); w.burst('splash', { ...p.pos, z: 1 }, hush ? 1 : 4); }

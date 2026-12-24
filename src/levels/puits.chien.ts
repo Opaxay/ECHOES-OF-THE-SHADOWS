@@ -19,6 +19,8 @@ export interface Regards {
   echelle: number;
   /** on part en emportant sa balle */
   depart: boolean;
+  /** l'échelle est descendue et sa balle est dans notre sac : elle ne reviendra plus */
+  perdue: boolean;
 }
 export type EtatChien = 'garde' | 'eveil' | 'suit' | 'cherche' | 'rentre' | 'repos' | 'veille' | 'hurle';
 
@@ -81,7 +83,7 @@ export class Chien {
       default:
         if (visible) { if (this.t > 1.5) this.excite = Math.max(this.excite, .7); this.va('suit'); break; }
         if (r.depart && this.etat !== 'veille') this.va('veille');
-        if (this.etat === 'veille') { if (r.depart) this.veiller(dt); else this.va('rentre'); } else if (this.etat === 'cherche') this.chercher(dt); else if (this.etat === 'rentre') this.rentrer(dt); else this.reposer(dt);
+        if (this.etat === 'veille') { if (r.depart) this.veiller(dt); else this.va('rentre'); } else if (this.etat === 'cherche') this.chercher(dt, r.perdue); else if (this.etat === 'rentre') this.rentrer(dt); else this.reposer(dt);
     }
   }
   private yeux(v: number, dt: number) { this.p.eyes += (v - this.p.eyes) * Math.min(1, dt * 4); }
@@ -110,7 +112,7 @@ export class Chien {
     const w = this.w, h = w.player, n = Math.hypot(dx, dy) || 1, y = Math.max(.55, dy / n), x = Math.sign(dx) * Math.sqrt(1 - Math.min(1, y * y));
     this.p.animTime = 3; this.colere = 1; w.camera.shake(6, .45); w.input.rumble(.8, .6, 260); w.post.flash = Math.max(w.post.flash, .14);
     w.burst('dust', { x: h.pos.x, y: h.pos.y, z: 2 }, 10); h.frozen = true; h.vel = { x: x * 330, y: y * 330 };
-    this.o.onChasse();
+    this.o.onChasse(); w.audio.sfx('cape', { ...h.pos, gain: 1.4 }); w.audio.sfx('land', { ...h.pos, gain: 1.1, delay: .12 });
     w.run((function* () { h.anim = 'rise'; h.animSpeed = 0; yield .5; h.animSpeed = 1; yield .75; h.anim = null; h.frozen = false; })());
   }
 
@@ -153,9 +155,11 @@ export class Chien {
   }
 
   // ───── sans elle ─────
-  private chercher(dt: number) {
+  private chercher(dt: number, perdue: boolean) {
     const p = this.p, w = this.w, h = w.player, tient = h.bag.includes('balle') && Math.abs(h.pos.x - p.x) < 150; this.yeux(.6, dt);
     if (this.t < 1.1) { this.v = 0; if (p.anim !== 'dresse_oreilles') this.anim('debout'); this.regarde(this.vu.x, this.vu.z); return; }
+    // cette fois il a compris avant nous : une plainte, tout de suite, puis il reste assis là
+    if (tient && perdue) { p.facing = h.pos.x > p.x ? 1 : -1; if (this.t > 6) this.anim('attend_assis'); else if (p.anim !== 'gemit') { this.anim('gemit'); p.animTime = 1.9; } this.regarde(h.pos.x, 16); return; }
     // il sait très bien qui l'a prise
     if (tient && this.t < 5) { p.facing = h.pos.x > p.x ? 1 : -1; this.anim('attend_assis'); this.regarde(h.pos.x, 16); return; }
     const t = this.t - (tient ? 5 : 1.1);
@@ -168,7 +172,7 @@ export class Chien {
   }
   private veiller(dt: number) {
     const h = this.w.player, pied = this.o.echelle - 27; this.yeux(.7, dt);
-    if (Math.abs(this.p.x - pied) > 3 && !this.aller(pied, VITE.trotte, dt)) return;
+    if (Math.abs(this.p.x - pied) > 3 && !this.aller(pied, VITE.trotte, dt)) { this.t = 0; return; }
     this.v = 0; this.p.facing = 1; this.anim(this.t % 11 < 6 ? 'gemit' : 'attend_assis'); this.regarde(h.pos.x, h.z + 16);
   }
   /** On touche au manteau : il lève la tête, il se lève presque. */

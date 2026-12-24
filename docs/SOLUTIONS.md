@@ -53,15 +53,15 @@ Tout est mesuré dans les vraies salles (`src/levels/*.room.ts`) par `npx tsx to
 | tête en pot renversé | idem | `pot` ↓ cran 4 | x ±13, y -14/+5, -2/+1 cran, tête ±4 px | 99 % | 0 % |
 | tête en pot debout | idem | `pot` cran 4 | x ±13, y -14/+5, ±1 cran | 99 % | 0 % |
 | avec le cerf-volant | idem | + `cerfvolant` (734, 168) cran 0 | x -14/+2 | 87 % | 0 % |
-| **Le démon** | posée (716, 240) | `manteau` (716, 196) + `bois_cerf` dessus | y -4/+13, ±3 crans, bois ±3 px et ±1 cran | 97 % | 0 % |
-| **La cloche**, sur le tabouret | posée (662, 234) | `seau` ↓ (658, 206) | x ±9, y -2/+4, -20/+15 % | 87 % | 0 % |
-| la cloche, sur la chaise | posée (716, 240) | `chaise` (716, 216) + `seau` ↓ dessus | x ±16, y -5/+2 | 85 % | 0 % |
+| **Le démon** | posée (716, 240) | `manteau` (716, 196) + `bois_cerf` dessus | y -10/+13, ±3 crans, bois ±3 px et ±1 cran | 100 % | 0 % |
+| **La cloche**, sur le tabouret | posée (662, 234) | `seau` ↓ (658, 206) | x ±9, y -7/+4, -20/+30 % | 93 % | 0 % |
+| la cloche, sur la chaise | posée (716, 240) | `chaise` (716, 216) + `seau` ↓ dessus | x ±16, y -8/+2 | 83 % | 0 % |
 
 - Enfant : à ce réglage, **33 px pile, la dernière taille gravée sur le montant**. Avec le pot, 38 px : la fenêtre 27,5 à 39 du niveau l'accepte de justesse.
-- Cerf-volant : il ne doit pas toucher la tête. Fausse solution voisine : « balle sur seau renversé » note de .74 à .87. Tout seuil sous .87 peut donc la laisser passer (le niveau demande .86, et .80 avec le cerf-volant) ; il faut en plus que le manteau ait son ombre dans le même cadre, ce qui la rend très improbable.
+- Cerf-volant : il ne doit pas toucher la tête. Fausse solution voisine : « balle sur seau renversé » note de .74 à .87, au-dessus du seuil du niveau (.86, et .80 avec le cerf-volant). Le niveau exige donc que l'ombre du manteau soit à moins de 12 px de la silhouette (tests/seuil.test.ts).
 - `enfant_sans_tete` : le manteau seul, note .95. Il ne passe jamais pour un enfant entier (.68 au plus).
 - Démon : ombre de 88 px. Le haut du mur est à 108.
-- Cloche : la mère fuit quand le sommet atteint 80 px, et le mur s'arrête à 108. Sur le tabouret, la lampe n'a donc que 5 crans de grille (y 228 à 236) entre « trop petite » et « coupée par le haut du mur ». L'ombre grandit à vue d'oeil quand on approche : cela se cherche bien, mais c'est étroit. Un seuil à 72 doublerait la course (y 228 à 244).
+- Cloche et démon : la mère fuit quand le **sommet** de l'ombre atteint 72 px (`PLAN.terreur`, src/levels/seuil.room.ts) ; le mur s'arrête à 108. Sur le tabouret, la lampe a une course de 14 px (y 228 à 242). L'ombre grandit à vue d'oeil quand on approche : cela se cherche bien.
 - Pour une cloche posée sur un meuble, se fier au **sommet** (`z + heightPx`), pas à `heightPx` seul : l'ombre du meuble cache le pied, et la hauteur visible saute de 10 à 20 px d'un cran à l'autre alors que le sommet reste stable.
 
 ## Seuils (`src/world/templates.ts`)

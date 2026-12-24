@@ -28,7 +28,7 @@ type Phase = 'boot' | 'title' | 'load' | 'play';
 class Game {
   phase: Phase = 'boot'; manual = false; ready = false;
   readonly input = createInput(); readonly renderer = createRenderer(); audio!: AudioEngine; ui!: UI; world!: GameWorld;
-  private acc = 0; private last = 0; private idle = 0;
+  private acc = 0; private last = 0; private idle = 0; private dark = false;
 
   async boot() {
     const [audio, chars] = await Promise.all([loadAudio(), loadChars()]); this.audio = audio;
@@ -48,7 +48,7 @@ class Game {
   }
 
   // ───── parties ─────
-  private title() { this.phase = 'title'; this.world.stopLoops(); this.ui.openTitle({ canContinue: loadGame() !== null }); }
+  private title() { this.phase = 'title'; this.world.quiet(); this.ui.openTitle({ canContinue: loadGame() !== null }); }
   private async start(d: SaveData | null) {
     if (!d) clearGame();
     await this.open(d?.level ?? 'puits', d?.checkpoint ?? 'start', d ?? { bag: [], grace: 0, flags: {}, journal: [], playSeconds: 0 });
@@ -71,7 +71,7 @@ class Game {
     const handy = world.hand.item !== null && input.pressed('cancel'), lost = input.takeBlur();
     if ((input.pressed('pause') && !handy) || (lost && !this.manual)) { ui.openPause(); return; }
     if (input.pressed('journal') && !world.player.frozen && !world.inSnuff) { ui.openJournal(world.journal); return; }
-    world.step();
+    world.step(); if (world.inSnuff !== this.dark) { this.dark = world.inSnuff; if (this.dark) ui.settle(); } // rien ne se lit par-dessus l'extinction
   }
   draw(alpha = 1) {
     const { ui, world } = this;

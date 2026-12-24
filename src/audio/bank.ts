@@ -54,12 +54,17 @@ export const BANK: Record<SfxId, Mix> = {
   lantern_raise: m('monde', -5, { vary: .5, poly: 2, wet: .3 }), lantern_lower: m('monde', -7, { vary: .5, poly: 2, wet: .3 }), bag_open: m('monde', -6, { vary: .5, poly: 1, wet: .15 }), bag_close: m('monde', -7, { vary: .5, poly: 1, wet: .15 }), journal_close: m('menu', -4, { vary: .4, poly: 1 }),
   touch: m('monde', -8, { vary: .8, poly: 2, wet: .25 }), grip: m('monde', -5, { vary: .8, poly: 3, wet: .3 }), kneel: m('monde', -6, { vary: .5, poly: 1, wet: .25 }), rise: m('monde', -7, { vary: .5, poly: 1, wet: .25 }), land: m('monde', -1, { vary: .4, poly: 2, wet: .5 }),
   item_refuse: m('monde', -6, { vary: .5, poly: 1, wet: .2 }), item_drop: m('monde', 0, { vary: .5, poly: 3, wet: .5 }),
+  cape: m('monde', -7, { vary: 1.2, poly: 3, wet: .15 }), lantern_swing: m('monde', -8, { vary: .8, poly: 2, wet: .2 }),
   ui_move: m('menu', -5, { vary: .8, poly: 3 }), ui_ok: m('menu', -5, { vary: .4, poly: 2 }), ui_back: m('menu', -5, { vary: .5, poly: 2 }),
 };
 
+/** Le corps du héros : ce que `keep: ['corps']` laisse entendre pendant un silence voulu. */
+export const BODY: ReadonlySet<string> = new Set<SfxId>(['step_stone', 'step_water', 'step_wood', 'step_cloth', 'step_dirt', 'step_shadow', 'cape', 'lantern_swing', 'lantern_raise', 'lantern_lower', 'lantern_take', 'lantern_put', 'lantern_veil',
+  'touch', 'grip', 'kneel', 'rise', 'land', 'item_take', 'item_put', 'item_rotate', 'item_flip', 'item_refuse', 'item_drop', 'bag_open', 'bag_close', 'bag_full']);
+
 /** Sons semés par le moteur, sans identifiant de jeu. */
 export const EXTRA = {
-  cape: m('monde', -7, { vary: 1.2, poly: 3, wet: .15 }), coeur: m('devant', 0, { poly: 4 }),
+  coeur: m('devant', 0, { poly: 4 }),
   fond_craque: m('monde', -9, { vary: 1.5, poly: 2, wet: .7 }), fond_gravats: m('monde', -12, { vary: 1.5, poly: 2, wet: 1.2 }), fond_goutte: m('monde', -13, { vary: 3, poly: 3, wet: 2.4 }),
 } satisfies Record<string, Mix>;
 
