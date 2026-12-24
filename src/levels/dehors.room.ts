@@ -46,7 +46,7 @@ export const DEHORS: RoomDef = {
   id: 'dehors',
   art: { id: 'dehors', w: P.w, h: P.h, albedo: 'art/rooms/dehors.albedo.png', geo: 'art/rooms/dehors.geo.png', mat: 'art/rooms/dehors.mat.png', sun: 'art/rooms/dehors.sun.png', layers: COUCHES },
   screens: [
-    { id: 'pilier', y: P.nord, x0: P.pilier.x0, x1: P.pilier.x1, z0: 0, z1: 200 },
+    { id: 'pilier', y: P.nord, x0: P.pilier.x0, x1: P.pilier.x1, z0: 0, z1: P.nord },
     { id: 'facade', y: P.nord, x0: P.facade.x0, x1: P.facade.x1, z0: 0, z1: 150 },
   ],
   // les ombres longues sont dans le masque du soleil : aucun occulteur, sinon elles compteraient double

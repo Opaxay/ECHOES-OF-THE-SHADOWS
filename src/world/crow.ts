@@ -2,6 +2,8 @@ import type { ItemId, Vec2 } from '../core/types';
 import { lerp, smooth } from './geom';
 import type { GameWorld } from './index';
 
+/** Durées des gestes peints (src/art/chars.ts), en secondes. */
+const T = { land: .6, takeoff: .6, flap: .57, drop: .55, dropEnd: 1.27, turn: .43, stare: 2.2 };
 /** Le corbeau : arrive de hors-champ, se pose, regarde, repart. Rare, et presque toujours chargé. */
 export class Crow {
   alive = false; state: 'in' | 'sit' | 'out' = 'in'; t = 0; phase = 0;
@@ -18,21 +20,24 @@ export class Crow {
     this.facing = left ? -1 : 1; Object.assign(this, o.perched ? this.to : this.from); this.state = o.perched ? 'sit' : 'in'; if (!o.perched) this.w.sfx('crow_wings', this);
   }
   update(dt: number) {
-    if (!this.alive) return; const w = this.w; this.t += dt; this.phase += dt;
+    if (!this.alive) return; const w = this.w; this.t += dt; this.phase += dt; const show = (c: string) => { if (this.clip !== c) { this.clip = c; this.phase = 0; } };
     if (this.state === 'sit') {
-      this.clip = this.look > 0 ? 'look' : 'idle'; this.look -= dt; if (this.look < -1.4 && w.rand.chance(dt * .8)) { this.look = .5; this.phase = 0; if (w.rand.chance(.4)) this.facing = this.facing === 1 ? -1 : 1; }
+      if (this.drop && this.carrying && this.t > T.drop) { const id = this.carrying; this.carrying = null; const o = w.addObject(id, { x: Math.round(this.x + this.facing * 8), y: Math.round(this.y + 2), z: this.z }, 0, 0); w.drop(o, 8); w.sfx('item_put', o.pos); }
+      const letting = this.drop && this.t < T.dropEnd; this.look -= dt;
+      show(letting ? 'drop' : this.look > T.stare ? 'turn' : this.look > 0 ? 'stare' : 'idle');
+      // de temps en temps il tourne la tête et nous regarde, sans bouger, un peu trop longtemps
+      if (!letting && this.look < -1.6 && w.rand.chance(dt * .6)) this.look = T.stare + T.turn;
       // il ne se laisse pas approcher
       const near = Math.hypot(w.player.pos.x - this.x, w.player.pos.y - this.y) < 34 && this.z < 60 && !w.player.frozen;
-      if (this.t > this.stay || near) { this.state = 'out'; this.t = 0; this.from = { x: this.x, y: this.y, z: this.z }; const s = near ? Math.sign(this.x - w.player.pos.x) || 1 : this.facing; this.facing = s as 1 | -1; this.to = { x: this.x + s * 420, y: this.y - 20, z: this.z + 210 }; this.fly = 2.1; w.sfx('crow_wings', this); w.burst('feather', { x: this.x, y: this.y, z: this.z + 6 }, 1); }
+      if (this.t > this.stay || (near && !letting)) { this.state = 'out'; this.t = 0; this.from = { x: this.x, y: this.y, z: this.z }; const s = near ? Math.sign(this.x - w.player.pos.x) || 1 : this.facing; this.facing = s as 1 | -1; this.to = { x: this.x + s * 420, y: this.y - 20, z: this.z + 210 }; this.fly = 2.4; w.sfx('crow_wings', this); w.burst('feather', { x: this.x, y: this.y, z: this.z + 6 }, 1); }
       return;
     }
-    const k = Math.min(1, this.t / this.fly), e = this.state === 'in' ? 1 - (1 - k) * (1 - k) : k * k;
-    this.x = lerp(this.from.x, this.to.x, this.state === 'in' ? smooth(k) * .35 + e * .65 : e); this.y = lerp(this.from.y, this.to.y, e);
-    this.z = lerp(this.from.z, this.to.z, e) + Math.sin(this.t * 13) * 2 * (1 - k);
-    this.clip = this.state === 'in' && k > .82 ? 'land' : 'fly'; this.flap -= dt; if (this.flap < 0 && k < .8) { this.flap = .5; w.sfx('crow_wings', this, { gain: .35 }); }
+    const left = this.fly - this.t, k = Math.min(1, this.t / this.fly), e = this.state === 'in' ? 1 - (1 - k) * (1 - k) : k * k;
+    this.x = lerp(this.from.x, this.to.x, this.state === 'in' ? smooth(k) * .35 + e * .65 : e); this.y = lerp(this.from.y, this.to.y, e); this.z = lerp(this.from.z, this.to.z, e);
+    show(this.state === 'in' ? (left < T.land ? 'land' : left < T.land + .5 ? 'glide' : 'fly') : this.t < T.takeoff ? 'takeoff' : 'fly');
+    if (this.clip === 'fly') { this.flap -= dt; if (this.flap < 0) { this.flap = T.flap; w.sfx('crow_wings', this, { gain: .35 }); } }
     if (k < 1) return;
     if (this.state === 'out') { this.alive = false; return; }
-    this.state = 'sit'; this.t = 0; this.phase = 0; Object.assign(this, this.to);
-    if (this.drop && this.carrying) { const id = this.carrying; this.carrying = null; const o = w.addObject(id, { x: Math.round(this.x + this.facing * 8), y: Math.round(this.y + 2), z: 0 }, 0, 0); w.drop(o, 10); w.sfx('item_put', o.pos); }
+    this.state = 'sit'; this.t = 0; Object.assign(this, this.to); show('idle');
   }
 }

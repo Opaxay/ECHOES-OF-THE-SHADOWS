@@ -9,13 +9,14 @@ export const SPEED = { walk: 70, veil: 31, raise: 47, climb: 38 };
 const LOUD: Record<FloorMat, number> = { stone: 100, water: 165, wood: 125, cloth: 25, dirt: 55, shadow: 0 };
 const VEC = { n: { x: 0, y: -1 }, s: { x: 0, y: 1 }, e: { x: 1, y: 0 }, w: { x: -1, y: 0 } } as const;
 export const facingVec = (f: Player['facing']): Vec2 => VEC[f];
-/** Main qui tient la lanterne, par direction : c'est de là que partent toutes les ombres. */
-const HAND = { e: { x: 10, y: 2 }, w: { x: -10, y: 2 }, s: { x: 8, y: 5 }, n: { x: 8, y: -4 } } as const;
+/** La main droite, qui tient la lanterne, par direction (mesurée sur les sprites) : c'est de là que partent toutes les ombres. */
+export const HAND = { e: { x: 8, y: 3 }, w: { x: -10, y: 1 }, s: { x: -10, y: 2 }, n: { x: 10, y: -1 } } as const;
+/** Images d'élan gardées avant l'instant utile d'un geste : le reste du clip est sauté, la main répond tout de suite. */
+const WINDUP: Record<string, number> = { put: 2, take: 0, pick: 2, place: 1, push_rotate: 1, bell: 1, use: 2 };
 /** Allonge d'un cycle de marche (deux pas), en px, quand le clip ne la donne pas. */
 const STRIDE = 25;
 /** Le héros avance un peu plus vite que ses pieds : à cette taille on ne le voit pas, et la cadence reste humaine. */
 const GLIDE = 1.24;
-const STEP_FRAMES = [1, 6];
 
 export type Mode = 'walk' | 'climb' | 'fall' | 'plunge';
 
@@ -27,7 +28,7 @@ export class Hero {
   speed = 0;
   /** animation affichée */
   clip = 'idle_s'; phase = 0; frame = -1;
-  gesture: { name: string; t: number; dur: number } | null = null;
+  gesture: { name: string; t: number; dur: number; /** première image jouée */ from: number; /** image où la chose se fait (main au sol, objet saisi) */ hit: number } | null = null;
   /** secondes d'eau restant dans les bottes */
   wet = 0;
   prints: { x: number; y: number; t: number; side: number; facing: Player['facing'] }[] = [];
@@ -45,7 +46,12 @@ export class Hero {
     this.mode = 'walk'; this.stunned = 0; this.fallV = 0; this.prints = []; this.hand = { ...HAND[p.facing] };
   }
   /** Geste bref par-dessus la marche : ne bloque jamais les jambes. Durée du clip s'il existe, sinon `dur`. */
-  play(name: string, dur = .35) { const c = this.clipOf(resolveClip(this.w.chars?.hero ?? null, name, this.p.facing, this.p.hasLantern)); this.gesture = { name, t: 0, dur: c ? c.frames.length / c.fps : dur }; this.clip = ''; }
+  play(name: string, dur = .35) {
+    const c = this.clipOf(resolveClip(this.w.chars?.hero ?? null, name, this.p.facing, this.p.hasLantern)), hit = c?.events && name in WINDUP ? Math.min(...Object.keys(c.events).map(Number)) : 0, from = Math.max(0, hit - (WINDUP[name] ?? 0));
+    this.gesture = { name, t: 0, dur: c ? (c.frames.length - from) / c.fps : dur, from, hit }; this.clip = '';
+  }
+  /** Vrai tant que la lanterne n'a pas encore quitté sa main : elle est peinte dans le geste, pas encore au sol. */
+  get letting() { const g = this.gesture; return g?.name === 'put' && this.frame < g.hit && this.speed <= 7; }
   private clipOf(k: string): Clip | null { return this.w.chars?.hero[k] ?? null; }
 
   update(dt: number) {
@@ -157,15 +163,16 @@ export class Hero {
     const clip = resolveClip(this.w.chars?.hero ?? null, name, p.facing, p.hasLantern), c = this.clipOf(clip), n = c?.frames.length ?? 10, fps = c?.fps ?? 12;
     if (clip !== this.clip) {
       // marche <-> marche voilée : on garde le pied levé ; départ arrêté : le premier pas vient tout de suite
-      const w1 = /walk/.test(this.clip), w2 = /walk/.test(clip); if (!(w1 && w2)) { this.phase = w2 ? .02 : 0; this.frame = -1; }
+      const w1 = /walk/.test(this.clip), w2 = /walk/.test(clip); if (!(w1 && w2)) { this.phase = w2 ? .02 : this.gesture?.name === name ? this.gesture.from / n : 0; this.frame = -1; }
       this.clip = clip;
     }
     const stride = (c as (Clip & { stride?: number }) | null)?.stride;
     this.phase += travel ? (this.speed * dt) / ((stride ?? STRIDE) * GLIDE) : name === 'climb' && !p.anim ? (p.z - this.prevZ) / (stride ?? 12) : (dt * fps * (p.anim ? p.animSpeed ?? 1 : 1)) / n;
     const loop = c?.loop ?? true, u = ((this.phase % 1) + 1) % 1, f = loop ? Math.floor(u * n) : Math.min(n - 1, Math.floor(this.phase * n));
     if (f === this.frame) return; this.frame = f;
-    const ev = c?.events, half = f % Math.max(1, n >> 1) === 0;
-    if (travel ? (ev ? /^(step|pas)/.test(ev[f] ?? '') : STEP_FRAMES.includes(f)) : this.mode === 'climb' && half && this.speed > 5) this.step();
+    const half = Math.max(1, n >> 1);
+    // le pied touche juste après le passage : une image après le début de chaque demi-cycle
+    if (travel ? f % half === 1 : this.mode === 'climb' && f % half === 0 && this.speed > 5) this.step();
   }
   private step() {
     const p = this.p, w = this.w, mat = w.floorAt(p.pos.x, p.pos.y), hush = p.veiled; this.side = -this.side;

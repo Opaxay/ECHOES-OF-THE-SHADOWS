@@ -160,7 +160,8 @@ export function createInput(): GameInput {
       const was = prev.get(p.index) ?? [], now: boolean[] = []; let touched = false;
       p.buttons.forEach((b, i) => { const trig = i === 6 || i === 7; now[i] = trig ? b.value > (was[i] ? .25 : .4) : b.pressed || b.value > .5; if (now[i] && !was[i]) touched = true; });
       if (Math.hypot(p.axes[0] ?? 0, p.axes[1] ?? 0) > .4 || Math.hypot(p.axes[2] ?? 0, p.axes[3] ?? 0) > .4) touched = true;
-      if (touched && (active !== p.index || device !== 'pad')) { if (active !== p.index) releasePad(); active = p.index; device = 'pad'; padKind = padKindOf(p.id); aim = null; }
+      if (touched && (active !== p.index || device !== 'pad')) { if (active !== p.index) releasePad(); active = p.index; device = 'pad'; aim = null; }
+      if (touched) padKind = padKindOf(p.id);
       if (p.index === active) now.forEach((on, i) => { if (on !== !!was[i]) { if (on) down('Pad' + i); else up('Pad' + i); } });
       prev.set(p.index, now); if (p.index === active) pad = p;
     }

@@ -2,12 +2,12 @@
 import { DT, type AudioEngine, type ItemId, type SaveData } from './core/types';
 import type { LevelId } from './levels/api';
 import { loadLevel } from './levels/registry';
+import { loadChars } from './art/chars';
 import { MODELS } from './art/models/index';
 import { createInput } from './input/input';
 import { createRenderer } from './render/index';
 import { createUI, type UI } from './ui/index';
-import { createWorld, type Chars, type GameWorld } from './world/index';
-import { bareChars } from './world/barechars';
+import { createWorld, type GameWorld } from './world/index';
 import { quietAudio } from './world/quiet';
 import { Robot } from './world/robot';
 import { clearGame, loadGame, saveGame } from './world/save';
@@ -31,8 +31,7 @@ class Game {
   private acc = 0; private last = 0; private idle = 0;
 
   async boot() {
-    // le son et les personnages peuvent manquer (navigateur sans WebAudio, fichiers absents) : le jeu se joue quand même
-    const [audio, chars] = await Promise.all([loadAudio(), loadCast()]); this.audio = audio;
+    const [audio, chars] = await Promise.all([loadAudio(), loadChars()]); this.audio = audio;
     await this.renderer.init(canvas); this.renderer.registerModels(Object.values(MODELS));
     this.ui = createUI({ canvas: overlay, input: this.input, audio }); this.input.attach(overlay, this.ui.toView);
     this.world = createWorld({ audio, input: this.input, models: MODELS, chars,
@@ -99,15 +98,11 @@ function pointerCursor(k: number) {
   art.forEach((r, y) => [...r].forEach((q, x) => { if (q === '.') return; g.fillStyle = q === 'a' ? '#ffd08a' : '#0d0b1e'; g.fillRect(x * s, y * s, s, s); })); overlay.style.cursor = `url(${c.toDataURL()}) ${3.5 * s} ${3.5 * s}, crosshair`;
 }
 
+/** Le jeu se joue sans son si le navigateur le refuse. */
 async function loadAudio(): Promise<AudioEngine> {
   const m = Object.values(import.meta.glob<{ createAudio(): AudioEngine }>('./audio/index.ts'))[0]; if (!m || params.has('mute')) return quietAudio();
   try { return (await m()).createAudio(); } catch (e) { fail(e, false); return quietAudio(); }
 }
-async function loadCast(): Promise<Chars | null> {
-  const m = Object.values(import.meta.glob<{ loadChars(): Promise<Chars> }>('./art/chars.ts'))[0]; if (!m) return bareChars();
-  try { return await (await m()).loadChars(); } catch (e) { fail(e, false); return null; }
-}
-
 const game = new Game();
 
 /**

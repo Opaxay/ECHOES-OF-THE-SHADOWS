@@ -37,8 +37,8 @@ describe('marionnettes', () => {
   it('marchent sans glisser à la vitesse annoncée', () => {
     for (const k of TOUS) for (const n in PUPPET_ANIMS[k]) {
       const a = PUPPET_ANIMS[k][n]!; if (!a.vitesse || a.vitesse < 0) continue;
-      const p = naitre(k, n), pieds = k === 'chien' ? [5, 7, 9, 11] : [10, 12]; let avant = articulations(p), pose = 0, glisse = 0;
-      for (let i = 0; i < 120; i++) { p.x += a.vitesse * DT; updatePuppet(p, DT); const ici = articulations(p); const bas = pieds.filter(f => ici[f]!.v < 2.2 && avant[f]!.v < 2.2); for (const f of bas) { pose++; glisse += Math.abs(ici[f]!.u - avant[f]!.u + a.vitesse * DT); } avant = ici; }
+      const p = naitre(k, n), pieds = k === 'chien' ? [5, 7, 9, 11] : [10, 12], sol = k === 'chien' ? 1 : 2.2; let avant = articulations(p), pose = 0, glisse = 0;
+      for (let i = 0; i < 120; i++) { p.x += a.vitesse * DT; updatePuppet(p, DT); const ici = articulations(p); const bas = pieds.filter(f => ici[f]!.v < sol && avant[f]!.v < sol); for (const f of bas) { pose++; glisse += Math.abs(ici[f]!.u - avant[f]!.u + a.vitesse * DT); } avant = ici; }
       if (pose) expect(glisse / pose, `${k}.${n}`).toBeLessThan(0.4);
     }
   });

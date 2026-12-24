@@ -1,9 +1,11 @@
 /** Compose ce que le rendu doit dessiner. Lit le monde, ne le modifie jamais. `a` = fraction du pas en cours (écrans à plus de 60 Hz). */
-import { VIEW_H, VIEW_W, type DrawSprite, type Frame, type Light, type PlacedObject, type RGB, type Scene, type SpriteSet, type Surface, type Vec2 } from '../core/types';
+import { VIEW_H, VIEW_W, type DrawSprite, type Frame, type Light, type Occluder, type PlacedObject, type RGB, type Scene, type Surface, type Vec2 } from '../core/types';
+import type { CharFrame, CharSet } from '../art/chars';
 import { voxelFrame } from '../art/voxsprite';
 import { clamp, lerp } from './geom';
 import { shapeOf } from './items';
 import type { GameWorld } from './index';
+import type { Watcher } from '../levels/api';
 
 const mix2 = (p: Vec2, q: Vec2, a: number): Vec2 => ({ x: lerp(p.x, q.x, a), y: lerp(p.y, q.y, a) });
 const blank = (w: number, h: number): Surface => { const p = () => ({ w, h, data: new Uint8ClampedArray(w * h * 4) }); return { albedo: p(), geo: p(), mat: p() }; };
@@ -24,16 +26,15 @@ function rim(f: Frame): Frame {
   r = { surface: s, ax: f.ax + 1, ay: f.ay + 1 }; rims.set(f, r); return r;
 }
 
-/** Image d'un clip, avec repli sur les noms voisins. Sans clip vers l'ouest, on retourne celui de l'est. */
-export function clipFrame(set: SpriteSet, names: string[], dir: 'e' | 'w' | null, cyclePhase: number | null, seconds: number): { frame: Frame; flipX: boolean } | null {
-  for (const n of names) for (const [k, flipX] of dir ? [[`${n}_${dir}`, false], [`${n}_e`, dir === 'w'], [n, dir === 'w']] as const : [[n, false]] as const) {
-    const c = set[k]; if (!c?.frames.length) continue; const len = c.frames.length;
-    const f = cyclePhase !== null ? Math.floor((cyclePhase % 1) * len) : c.loop ? Math.floor(seconds * c.fps) % len : Math.min(len - 1, Math.floor(seconds * c.fps));
-    return { frame: c.frames[f]!, flipX };
-  }
-  return null;
+/** Image d'un clip orienté. `cycle` : avancée dans la boucle (pas calés sur la distance) ; sinon `seconds` depuis le début. */
+function clipFrame(set: CharSet, name: string, cycle: number | null, seconds: number): CharFrame | null {
+  const c = set[name], len = c?.frames.length; if (!c || !len) return null;
+  return c.frames[cycle !== null ? Math.floor((((cycle % 1) + 1) % 1) * len) : c.loop ? Math.floor(seconds * c.fps) % len : Math.min(len - 1, Math.floor(seconds * c.fps))]!;
 }
-const WATCHER_CLIPS: Record<string, string[]> = { idle: ['idle'], listen: ['listen', 'ecoute', 'idle'], search: ['search', 'cherche', 'listen', 'idle'], walk: ['walk'], charge: ['charge', 'run', 'walk'], slam: ['slam', 'snuff', 'eteint', 'idle'], bow: ['bow', 'salut', 'idle'] };
+/** Le géant en trois cylindres (robe, épaules, cloche) : les sprites n'ont pas d'ombre, et la sienne doit se voir venir sur les murs. */
+const giant = (v: Watcher, at: Vec2): Occluder[] => v.anim === 'sleep' ? [{ kind: 'cyl', x: at.x, y: at.y, r: 12, z0: 0, z1: 32 }] : [
+  { kind: 'cyl', x: at.x, y: at.y, r: 8, z0: 0, z1: 40 }, { kind: 'cyl', x: at.x + v.facing * 3, y: at.y, r: 10, z0: 34, z1: 48 }, { kind: 'cyl', x: at.x + v.facing * 9, y: at.y, r: 7, z0: 46, z1: 66 },
+];
 
 export function buildScene(w: GameWorld, a: number): Scene {
   const p = w.player, h = w.hero, cam = mix2(w.camera.prev, w.camera.pos, a), at = mix2(h.prev, p.pos, a), z = lerp(h.prevZ, p.z, a), sprites: DrawSprite[] = [], models = w.models;
@@ -70,16 +71,15 @@ export function buildScene(w: GameWorld, a: number): Scene {
   const c = w.chars;
   if (c) {
     if (p.visible) { const clip = c.hero[h.clip], n = clip?.frames.length ?? 0, fr = clip?.frames[Math.max(0, Math.min(n - 1, h.frame))]; if (fr) sprites.push({ frame: fr, x: at.x, y: at.y, z }); }
-    const l = w.lantern; if (!l.carried) { const f = clipFrame(c.hero, [l.lit ? 'lantern_lit' : 'lantern_out'], null, null, w.time); if (f) sprites.push({ frame: f.frame, ...l.pos }); }
+    const l = w.lantern; if (!l.carried && !h.letting) { const f = clipFrame(c.hero, l.lit ? 'lantern_lit' : 'lantern_out', null, w.time); if (f) sprites.push({ frame: f, ...l.pos }); }
     for (const v of w.watchers) {
-      const pos = mix2(w.watcherAI.prevOf(v), v.pos, a), moving = v.anim === 'walk' || v.anim === 'charge';
-      const f = clipFrame(c.veilleur, WATCHER_CLIPS[v.anim] ?? [v.anim, 'idle'], v.facing === 1 ? 'e' : 'w', moving ? w.watcherAI.phaseOf(v) : null, v.animTime); if (f) sprites.push({ frame: f.frame, x: pos.x, y: pos.y, flipX: f.flipX });
+      const pos = mix2(w.watcherAI.prevOf(v), v.pos, a), f = clipFrame(c.veilleur, `${v.anim}_${v.facing === 1 ? 'e' : 'w'}`, w.watcherAI.striding(v) ? w.watcherAI.phaseOf(v) : null, v.animTime); if (f) sprites.push({ frame: f, x: pos.x, y: pos.y });
     }
     const k = w.crowBird;
     if (k.alive) {
-      const f = clipFrame(c.corbeau, k.clip === 'land' ? ['land', 'fly'] : k.clip === 'look' ? ['look', 'croak', 'idle'] : [k.clip], k.facing === 1 ? 'e' : 'w', null, k.phase);
-      if (f) sprites.push({ frame: f.frame, x: k.x, y: k.y, z: k.z, flipX: f.flipX });
-      if (k.carrying) { const g = vox({ model: k.carrying, yaw: 0, flip: 0 }), s = shapeOf(models, k.carrying, 0); if (g) sprites.push({ frame: g, x: k.x + k.facing * (k.clip === 'fly' ? 4 : 9), y: k.y + 1, z: Math.max(0, k.z + (k.clip === 'fly' ? -s.height * .8 : 2)) }); }
+      const f = clipFrame(c.corbeau, `${k.clip}_${k.facing === 1 ? 'e' : 'w'}`, null, k.phase); if (f) sprites.push({ frame: f, x: k.x, y: k.y, z: k.z });
+      // au bec : l'objet pend sous la pointe
+      if (k.carrying) { const g = vox({ model: k.carrying, yaw: 0, flip: 0 }), s = shapeOf(models, k.carrying, 0), b = f?.hand ?? { x: k.facing * 9, y: 1, z: 8 }; if (g) sprites.push({ frame: g, x: k.x + b.x, y: k.y + b.y + 1, z: Math.max(0, k.z + b.z - s.height * .7) }); }
     }
   }
   sprites.push(...w.extraSprites);
@@ -94,6 +94,8 @@ export function buildScene(w: GameWorld, a: number): Scene {
   const ambience = dark ? { ...am, ambient: dim(am.ambient), ambientGround: dim(am.ambientGround), sunColor: dim(am.sunColor), fog: dim(am.fog), shafts: am.shafts.map(s => ({ ...s, strength: s.strength * k })) } : am;
   const post = { ...w.post, fade: Math.max(w.post.fade, w.heroFade), shake: w.post.shake + w.camera.shakePower };
   // seize blocs au plus : ceux qui touchent l'image
-  let occluders = w.room.occluders; if (occluders.length > 16) { const d = (o: (typeof occluders)[number]) => (o.kind === 'box' ? Math.hypot(Math.max(o.x0 - at.x, 0, at.x - o.x1), Math.max(o.y0 - at.y, 0, at.y - o.y1)) : Math.hypot(o.x - at.x, o.y - at.y) - o.r); occluders = [...occluders].sort((u, v) => d(u) - d(v)).slice(0, 16); }
+  const far = (o: Occluder) => (o.kind === 'box' ? Math.hypot(Math.max(o.x0 - at.x, 0, at.x - o.x1), Math.max(o.y0 - at.y, 0, at.y - o.y1)) : Math.hypot(o.x - at.x, o.y - at.y) - o.r);
+  const giants = c && !dark ? w.watchers.filter(v => v.pos.x > cam.x - 60 && v.pos.x < cam.x + VIEW_W + 60 && v.pos.y > cam.y - 60 && v.pos.y < cam.y + VIEW_H + 90).slice(0, 3).flatMap(v => giant(v, mix2(w.watcherAI.prevOf(v), v.pos, a))) : [];
+  let occluders = w.room.occluders; const room = 16 - giants.length; if (occluders.length > room) occluders = [...occluders].sort((u, v) => far(u) - far(v)).slice(0, room); if (giants.length) occluders = [...occluders, ...giants];
   return { roomId: w.room.id, cam, time: w.clock, ambience, lights, objects, occluders, screens: w.room.screens, sprites, puppets: dark > .98 ? [] : [...w.puppets.values()], particles, belief: w.beliefs.scene().slice(0, 8), heroShadow: { ...w.heroShadow(), pos: at }, post };
 }

@@ -119,7 +119,7 @@ const largeur = (c: number) => { const s = Math.sin(c * Math.PI / 2); return Mat
 
 /** Peint les marionnettes dans un tampon RGBA 480x270 (utilisable hors navigateur). */
 export function peindre(scene: Pick<Scene, 'cam' | 'puppets' | 'screens' | 'time'>, out: Uint8ClampedArray) {
-  for (let i = 0; i < out.length; i += 4) { out[i] = out[i + 1] = out[i + 2] = 0; out[i + 3] = 255; }
+  new Uint32Array(out.buffer, out.byteOffset, out.length >> 2).fill(0xff000000); // noir opaque
   const cx = Math.round(scene.cam.x), cy = Math.round(scene.cam.y);
   for (const p of scene.puppets) {
     if (p.alpha <= 0.004) continue;

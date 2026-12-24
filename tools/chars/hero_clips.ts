@@ -13,8 +13,8 @@ const YAW: Record<Dir, number> = { s: -14, e: 68, n: 168, w: -68 };
 const FWD: Record<Dir, V> = { s: [0, 1, 0], n: [0, -1, 0], e: [1, 0, 0], w: [-1, 0, 0] };
 const SIDE: Record<Dir, V> = { s: [.8, -.35, 0], n: [-.8, .2, .1], e: [-1, -.15, 0], w: [1, -.15, 0] };
 /** Main de la lanterne : assez loin du corps pour que la flamme découpe la silhouette. */
-const HOLD: Record<Dir, Partial<HeroPose>> = { s: { rx: -8.8, ry: 5.5, rz: 21.2 }, n: { rx: -9.6, ry: 4.5, rz: 22.4 }, e: { rx: -3.4, ry: 10.2, rz: 21.6 }, w: { rx: -2.4, ry: 10.4, rz: 21.6 } };
-const HIGH: Record<Dir, Partial<HeroPose>> = { s: { rx: -6.4, ry: 2.6, rz: 35.5 }, n: { rx: -6.4, ry: 2, rz: 35.5 }, e: { rx: -3.6, ry: 6.4, rz: 34.6 }, w: { rx: -3, ry: 6.6, rz: 34.6 } };
+const HOLD: Record<Dir, Partial<HeroPose>> = { s: { rx: -8.8, ry: 6, rz: 23.6 }, n: { rx: -9.6, ry: 4.5, rz: 24 }, e: { rx: -3.4, ry: 10.6, rz: 24 }, w: { rx: -2.4, ry: 10.8, rz: 24 } };
+const HIGH: Record<Dir, Partial<HeroPose>> = { s: { rx: -8.4, ry: 3.6, rz: 40.5 }, n: { rx: -8.6, ry: 3, rz: 40.5 }, e: { rx: -3.2, ry: 9, rz: 40 }, w: { rx: -2.6, ry: 9.2, rz: 40 } };
 const HID: Partial<HeroPose> = { rx: -1.6, ry: 4.4, rz: 18.8, lx: -3.4, ly: 7.6, lz: 16.5, openR: .1, openL: -.05, lean: 10, npitch: 14, grab: 1 };
 
 type Lan = 0 | 1 | 2; // absente, tenue, voilée
@@ -107,7 +107,7 @@ function climb(t: number): HeroPose {
     rx: -4.6, ry: 4.8 - hR.o * 1.4, rz: 22.5 + hR.z * D, lx: 4.6, ly: 4.8 - hL.o * 1.4, lz: 22.5 + hL.z * D, frx: -2.4, fry: 3.4 - fR.o * 2, frz: fR.z * D, frp: 8, flx: 2.4, fly: 3.4 - fL.o * 2, flz: fL.z * D, flp: 8, openR: .5, openL: .5 };
 }
 /** Saisi, soulevé, plaqué sur le dos. Tout se joue en trois images : l'horreur est dans la vitesse. */
-const snuffed = (d: Dir): Act => ({ n: 20, fps: 15, events: { 2: 'grab', 5: 'snatch', 7: 'slam' }, lan: t => (t * 19 < 5 ? 1 : 0), pose: seq(20, held(d), [
+const snuffed = (d: Dir): Act => ({ n: 20, fps: 14, events: { 2: 'grab', 5: 'snatch', 7: 'slam' }, lan: t => (t * 19 < 5 ? 1 : 0), pose: seq(20, held(d), [
   [1, { lean: -8, npitch: -10, hz: 13.4 }, 'out'], [3, { hz: 19.5, lean: -14, npitch: -36, frz: 4.6, flz: 3.4, frp: 40, flp: 46, fry: -1, fly: 1.4, rx: -4, ry: 5, rz: 38, lx: 6.5, ly: 2, lz: 27, openL: .7 }, 'back'],
   [5, { hz: 21, lean: -20, side: 8, twist: 14, frz: 6.4, flz: 4.6, rx: -7, ry: 7, rz: 37 }], [7, { ...SUPINE, hz: 2.2, rz: 6, lz: 7, frz: 7, flz: 9, npitch: -22 }, 'in'],
   [9, { hz: 4.2, npitch: 16, rz: 2, lz: 3, frz: 3, flz: 2 }, 'out'], [11, SUPINE, 'in'], [14, { nyaw: 34, rx: -10, ry: -9 }], [16, { rx: -11, ry: -10.4, rz: 1.4 }], [19, { ...SUPINE, nyaw: 40, rx: -10.4, ry: -9.6 }]]) });
@@ -117,6 +117,9 @@ const wake = (_d: Dir): Act => ({ n: 66, fps: 10, gust: 3, lead: .1, events: { 1
   [31, { hz: 5.4, hy: -4, hpitch: 60, lean: 0, npitch: -6, fry: -13, fly: -12.4, nyaw: 8, ryaw: -64 }], [33, { hz: 5 }], [38, { hz: 7.6, hy: -4.6, hpitch: 34, lean: 14, npitch: 22, fry: -10, fly: -9.6, frp: 66, flp: 66, ryaw: -44, nyaw: 0, ry: 4, ly: 3.4, rz: 2, lz: 2 }],
   [43, { hz: 6.8, hy: -3, hpitch: 4, lean: 20, npitch: 28, fry: -7, fly: -7, rx: -3.4, ry: 3, rz: 7.6, lx: 3.4, ly: 3, lz: 7.6, ryaw: -14 }], [46, { hz: 7.1, lean: 17 }], [50, { npitch: -32, lean: 1, ryaw: 0 }], [55, { npitch: -34, hz: 7.3 }],
   [58, { ...KNEEL, lean: 18, npitch: 6 }], [60, { hz: 9.4, lean: 26 }], [63, { ...REST, hz: 13.6, lean: 10, npitch: 12, fly: 1.6, ryaw: 0 }], [65, REST]]) });
+
+const land = (_d: Dir): Act => ({ n: 9, fps: 15, events: { 0: 'land' }, pose: seq(9, { ...REST, hz: 11 }, [[1, { ...CROUCH, hz: 7.8, rx: -5.6, ry: 5, rz: 4, lx: 5.2, ly: 6, lz: 3 }, 'out'], [3, { hz: 8.4 }], [8, REST]]) });
+const refuse = (_d: Dir): Act => ({ n: 9, fps: 14, pose: seq(9, REST, [[2, { nyaw: -24, npitch: 12, lean: -1 }], [4, { nyaw: 22 }], [6, { nyaw: -14 }], [8, REST]]) });
 
 const low = (p: HeroPose): HeroPose => ({ ...p, hz: p.hz - 1.1 });
 const hid = (): HeroPose => low({ ...REST, ...HID }), high = (d: Dir): HeroPose => ({ ...held(d), ...HIGH[d], lean: -3, npitch: -16 });
@@ -134,13 +137,17 @@ const ACTS: Record<string, { dirs?: Dir[]; act: (d: Dir) => Act }> = {
   veiled_l: { act: () => ({ n: 16, fps: 7, loop: true, lan: () => 2 as Lan, pose: t => breath(t, hid(), .7) }) },
   veilwalk_l: { act: d => ({ n: 12, fps: 14, loop: true, stride: STRIDE * .7, move: STRIDE * .8, gust: 5, lan: () => 2 as Lan, pose: t => gait(t, hid(), d, { amp: .7, lift: 2, arms: false, low: .2 }) }) },
   pick: { act: pick('pick') }, pick_l: { act: withL(pick('pick')) }, place: { act: pick('place') }, place_l: { act: withL(pick('place')) },
-  put_l: { act: d => ({ n: 11, fps: 15, events: { 6: 'put' }, lan: t => (t * 10 < 6 ? 1 : 0), pose: seq(11, held(d), [[1, { hz: 14.4 }], [5, put(d)], [6, { rz: 10.8 }], [7, { rz: 13, ry: 8 }], [10, REST]]) }) },
-  take_l: { act: d => ({ n: 10, fps: 15, events: { 4: 'take' }, lan: t => (t * 9 >= 4 ? 1 : 0), pose: seq(10, REST, [[4, { ...put(d), rz: 10.8 }], [5, { rz: 11.4 }], [8, { ...held(d), hz: 14.5 }], [9, held(d)]]) }) },
+  // le geste tient en 0,15 s : la lumière arrive au sol en même temps que la lanterne
+  put_l: { act: d => ({ n: 10, fps: 20, events: { 3: 'put' }, lan: t => (t * 9 < 3 ? 1 : 0), pose: seq(10, held(d), [[3, put(d), 'out'], [4, { rz: 10.4 }], [5, { rz: 13, ry: 8 }], [9, REST]]) }) },
+  take_l: { act: d => ({ n: 10, fps: 20, events: { 3: 'take' }, lan: t => (t * 9 >= 3 ? 1 : 0), pose: seq(10, REST, [[3, { ...put(d), rz: 10.6 }, 'out'], [4, { rz: 11.4 }], [8, { ...held(d), hz: 14.6 }], [9, held(d)]]) }) },
   bell: { act: bell }, bell_l: { act: withL(bell) }, push_rotate: { act: turn }, push_rotate_l: { act: withL(turn) }, look_up: { act: lookUp }, look_up_l: { act: withL(lookUp) },
   kneel: { act: kneel }, kneel_l: { act: withL(kneel) }, rise: { act: rise }, rise_l: { act: withL(rise) }, snuffed: { act: snuffed },
   knock: { dirs: ['n'], act: knock }, knock_l: { dirs: ['n'], act: withL(knock) },
   climb: { dirs: ['n'], act: () => ({ n: 10, fps: 12, loop: true, stride: CLIMB, pose: climb }) },
   wake: { dirs: ['s'], act: wake },
+  // chute, réception, refus (la tête dit non)
+  fall: { act: () => ({ n: 6, fps: 12, loop: true, move: 1, pose: t => ({ ...REST, hz: 15, lean: 10 + 4 * Math.sin(TAU * t), npitch: 14, rx: -8.6, ry: 2 * Math.sin(TAU * t), rz: 27, lx: 8.6, ly: -2 * Math.sin(TAU * t), lz: 27, frz: 2.4, fry: 3 * Math.cos(TAU * t), flz: 3.2, fly: -3 * Math.cos(TAU * t), frp: 24, flp: 30, openR: .6, openL: .6 }) }) },
+  land: { act: land }, land_l: { act: withL(land) }, refuse: { act: refuse }, refuse_l: { act: withL(refuse) },
 };
 
 export function heroJobs(): Jobs {

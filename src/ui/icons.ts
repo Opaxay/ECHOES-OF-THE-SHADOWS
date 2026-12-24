@@ -73,14 +73,15 @@ function disc(b: Buf, x: number, y: number, down: boolean) {
 }
 const ARROW: Record<string, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 function chevron(b: Buf, x: number, y: number, dir: string, c: Color) { const [dx, dy] = ARROW[dir]!; for (let n = 0; n < 3; n++) for (let i = -n; i <= n; i++) b.set(x + (dx ? -dx * n : i), y + (dy ? -dy * n : i), c); }
-function stick(b: Buf, x: number, y: number, side: 'L' | 'R', t: number, click: boolean) {
+function stick(b: Buf, x: number, y: number, side: 'L' | 'R', t: number, click: boolean, arrow: boolean) {
   disc(b, x + 5, y, false); const a = t * 2.2, ox = click ? 0 : Math.round(Math.cos(a) * 1.6), oy = click ? (Math.floor(t * 1.4) % 2) : Math.round(Math.sin(a) * 1.6);
   for (let j = 0; j < 11; j++) for (let i = 0; i < 11; i++) { const d = Math.hypot(i - 5, j - 5); if (d < 5.6) b.set(x + 7 + i + ox, y + 2 + j + oy, d > 4.6 ? EDGE : j < 2 ? LIGHT : BONE); }
   b.art(side === 'L' ? ['##..', '##..', '##..', '##..', '####'] : ['###.', '#.##', '###.', '#.#.', '#.##'], x + 11 + ox, y + 5 + oy, { '#': INKED });
   if (!click) for (const [d, X, Y] of [['left', x + 1, y + 7], ['right', x + 23, y + 7]] as const) chevron(b, X, Y, d, BONE);
-  else for (let i = 0; i < 3; i++) for (let n = -i; n <= i; n++) b.set(x + 12 + n, y - 3 - i - oy, BONE);
+  else if (arrow) for (let i = 0; i < 3; i++) for (let n = -i; n <= i; n++) b.set(x + 12 + n, y - 3 - i - oy, BONE);
 }
 
+/** `t` : temps, pour les icônes animées ; sans lui, l'icône est au repos et ne déborde pas de sa ligne. */
 export interface IconOpts { down?: boolean; t?: number }
 type Keys = Pick<GameInput, 'letter' | 'padKind'>;
 
@@ -112,8 +113,8 @@ export function drawIcon(b: Buf, code: string, x: number, y: number, k: Keys, o:
       }
       word(b, sh, x + Math.floor((w - textWidth(TEXT, sh)) / 2) + (left ? 1 : 0), y + 2 + d, INKED); return w;
     }
-    if (code === 'PadL' || code === 'Pad10') { stick(b, x, y, 'L', t, code === 'Pad10'); return w; }
-    if (code === 'PadR' || code === 'Pad11') { stick(b, x, y, 'R', t, code === 'Pad11'); return w; }
+    if (code === 'PadL' || code === 'Pad10') { stick(b, x, y, 'L', t, code === 'Pad10', o.t !== undefined); return w; }
+    if (code === 'PadR' || code === 'Pad11') { stick(b, x, y, 'R', t, code === 'Pad11', o.t !== undefined); return w; }
     const dpad = ({ Pad12: 'up', Pad13: 'down', Pad14: 'left', Pad15: 'right' } as Record<string, string>)[code];
     if (dpad) {
       for (let j = 0; j < 15; j++) for (let i = 0; i < 15; i++) { const a = i > 3 && i < 11, c = j > 3 && j < 11; if (!a && !c) continue; const e = (a && (j === 0 || j === 14)) || (c && (i === 0 || i === 14)) || (a && !c && (i === 4 || i === 10)) || (c && !a && (j === 4 || j === 10)) || ((i === 4 || i === 10) && (j === 4 || j === 10)); b.set(x + i, y + j, e ? EDGE : hex('5a4a70')); }

@@ -112,7 +112,7 @@ export function seau(): VoxelModel {
   const creux = s.material('2c1428 44202e 682e34 94443a', { grain: .1, wear: 0, dirt: 0 });
   const vert = s.material('1c3c48 34686a 5c9888 9cc4a4', { grain: .3 });
   const fer = s.material('1c2030 38404c 5c6a68 8c9484 c8bc88', { grain: .3, wear: .4 });
-  const R = profile([[0, 4.6], [1, 4.6], [1.5, 2.6], [3, 1.9], [4, 2.6], [4.6, 4.4], [6, 5.8], [8, 6.4], [11, 6.7], [14, 7.4], [15.4, 8.4], [16.4, 9.6], [18, 9.9]]);
+  const R = profile([[0, 3.7], [1, 3.7], [1.5, 2.4], [2.6, 1.8], [3.4, 2.8], [4, 4.6], [6, 6.1], [8, 6.5], [11, 6.7], [14, 7.4], [15.4, 8.4], [16.4, 9.6], [18, 9.9]]);
   s.lathe(0, 0, 0, 18, R, cuivre, (u, v, w) => { return .56 + (w > 16 ? .2 : 0) - (w > 8 && w < 9 ? .26 : 0) - (w > 13 && w < 14 ? .2 : 0); }, w => w > 7 ? R(w) - 2 : -1);
   s.paint((u, v, w, m, t) => noise3(u * .3, v * .3, w * .16, 9) > .56 + Math.abs(w - 6) * .03 ? [vert, .1 + t * .8] : null);  // vert-de-gris près du pied
   s.paint((u, v, w) => Math.hypot(u, v) < R(w) - .95 && w > 6.5 ? [creux, w < 8.4 ? 0 : (w - 6) / 12] : null);

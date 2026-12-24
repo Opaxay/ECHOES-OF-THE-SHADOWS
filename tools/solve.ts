@@ -20,7 +20,7 @@ type Model = ItemId | PropId;
 /** Une pièce : posée au sol ou sur le plus haut appui sous elle ; z imposé si `z` est donné. */
 interface Piece { m: Model; x: number; y: number; yaw: number; flip?: Flip; z?: number }
 /** `h` : hauteur de flamme au-dessus de l'appui. */
-interface Build { lamp: { x: number; y: number; h: number; z?: number }; on: Piece[] }
+export interface Build { lamp: { x: number; y: number; h: number; z?: number }; on: Piece[] }
 interface Verdict { ok: boolean; score: number; note: string }
 export interface Puzzle {
   id: string; title: string; room: RoomDef; best: Build[];
@@ -32,7 +32,7 @@ export interface Puzzle {
 // ───────────── mise en place, mêmes règles que le jeu ─────────────
 const TABLE_MAX = 24;
 let uid = 0;
-function settle(room: RoomDef, b: Build): { light: Light; objects: PlacedObject[] } {
+export function settle(room: RoomDef, b: Build): { light: Light; objects: PlacedObject[] } {
   const objects: PlacedObject[] = [];
   const support = (x: number, y: number) => {
     let z = 0;
@@ -88,22 +88,22 @@ export const PUZZLES: Puzzle[] = [
   },
   {
     id: 'coupe', title: 'Lavoir : la coupe au mur de la chaîne', room: LAVOIR, zone: { x: 790, y: 166, w: 120, h: 126 }, kit: ['chaise', 'manteau', 'cage', 'branche', 'chandelier', 'balle'],
-    judge: onWall(LAVOIR, 'coupe', LAVOIR_GEO.wallY, chainWall, {}, { x: LAVOIR_GEO.chain.x - 6, slack: 26 }),
-    best: [{ lamp: { x: 812, y: 276, h: 21 }, on: [{ m: 'seau', x: 840, y: 230, yaw: 8 }] }, { lamp: { x: 820, y: 280, h: put }, on: [{ m: 'seau', x: 844, y: 230, yaw: 8 }] }],
+    judge: onWall(LAVOIR, 'coupe', LAVOIR_GEO.wallY, chainWall, {}, { x: LAVOIR_GEO.chain.x - 30, slack: 16 }),
+    best: [{ lamp: { x: 812, y: 276, h: 21 }, on: [{ m: 'seau', x: 832, y: 230, yaw: 8 }] }, { lamp: { x: 836, y: 264, h: FLAME.carried }, on: [{ m: 'seau', x: 846, y: 230, yaw: 8 }] }],
   },
   {
     id: 'cloche_lavoir', title: 'Lavoir : la cloche géante', room: LAVOIR, zone: { x: 790, y: 166, w: 120, h: 126 }, kit: ['chaise', 'manteau', 'cage', 'branche', 'chandelier', 'balle'],
     judge: onWall(LAVOIR, 'cloche', LAVOIR_GEO.wallY, chainWall, { minH: 70 }),
-    best: [{ lamp: { x: 842, y: 254, h: put }, on: [{ m: 'seau', x: 844, y: 230, yaw: 8, flip: 1 }] }, { lamp: { x: 842, y: 252, h: FLAME.carried }, on: [{ m: 'seau', x: 844, y: 230, yaw: 8, flip: 1 }] }],
+    best: [{ lamp: { x: 844, y: 252, h: FLAME.carried }, on: [{ m: 'seau', x: 844, y: 230, yaw: 8, flip: 1 }] }, { lamp: { x: 842, y: 258, h: put }, on: [{ m: 'seau', x: 844, y: 230, yaw: 8, flip: 1 }] }],
   },
   {
     id: 'enfant', title: 'Seuil : l\'enfant sur la porte, à sa taille', room: SEUIL, zone: { x: 660, y: 160, w: 110, h: 110 }, kit: ['manteau', 'balle', 'pot', 'seau', 'chaise', 'cerfvolant', 'bois_cerf', 'chandelier', 'cage'],
     judge: onWall(SEUIL, 'enfant', PLAN.mur, door, { minH: 28, maxH: 38 }, { x: doorX, slack: 16 }),
     best: [
-      { lamp: { x: 716, y: 240, h: put }, on: [{ m: 'manteau', x: 716, y: 166, yaw: 0 }, { m: 'balle', x: 716, y: 166, yaw: 0 }] },
-      { lamp: { x: 716, y: 240, h: put }, on: [{ m: 'manteau', x: 716, y: 166, yaw: 0 }, { m: 'pot', x: 716, y: 166, yaw: 4, flip: 1 }] },
-      { lamp: { x: 716, y: 240, h: put }, on: [{ m: 'manteau', x: 716, y: 166, yaw: 0 }, { m: 'pot', x: 716, y: 166, yaw: 4 }] },
-      { lamp: { x: 716, y: 240, h: put }, on: [{ m: 'manteau', x: 716, y: 166, yaw: 0 }, { m: 'balle', x: 716, y: 166, yaw: 0 }, { m: 'cerfvolant', x: 734, y: 168, yaw: 0 }] },
+      { lamp: { x: 716, y: 252, h: put }, on: [{ m: 'manteau', x: 716, y: 164, yaw: 0 }, { m: 'balle', x: 716, y: 164, yaw: 0 }] },
+      { lamp: { x: 716, y: 252, h: put }, on: [{ m: 'manteau', x: 716, y: 164, yaw: 0 }, { m: 'pot', x: 716, y: 164, yaw: 4, flip: 1 }] },
+      { lamp: { x: 716, y: 252, h: put }, on: [{ m: 'manteau', x: 716, y: 164, yaw: 0 }, { m: 'pot', x: 716, y: 164, yaw: 4 }] },
+      { lamp: { x: 716, y: 252, h: put }, on: [{ m: 'manteau', x: 716, y: 164, yaw: 0 }, { m: 'balle', x: 716, y: 164, yaw: 0 }, { m: 'cerfvolant', x: 734, y: 168, yaw: 0 }] },
     ],
   },
   {
@@ -148,7 +148,8 @@ function byHand(p: Puzzle, b: Build, n: number) {
   }
   return { ok: ok / n, low };
 }
-const inside = (r: RoomDef, x: number, y: number) => !r.solids.some(s => inPoly(s, x, y)) && !r.voids.some(s => inPoly(s, x, y));
+/** libre : au sol hors des obstacles, ou sur le dessus d'un meuble bas */
+const inside = (r: RoomDef, x: number, y: number) => r.occluders.some(o => o.kind === 'box' && !o.noSupport && o.z1 <= TABLE_MAX && x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1) || r.occluders.some(o => o.kind === 'cyl' && !o.noSupport && o.z1 <= TABLE_MAX && Math.hypot(x - o.x, y - o.y) < o.r - 2) || !r.solids.some(s => inPoly(s, x, y)) && !r.voids.some(s => inPoly(s, x, y));
 function spot(p: Puzzle): { x: number; y: number } { for (;;) { const x = even(p.zone.x + rnd() * p.zone.w), y = even(p.zone.y + rnd() * p.zone.h); if (inside(p.room, x, y)) return { x, y }; } }
 const signature = (b: Build) => b.on.map(q => q.m + (q.flip === 1 ? '↓' : q.flip === 2 ? '→' : '')).sort().join(' + ');
 /** Bonnes pièces, bien empilées, posées et tournées au hasard : ce que trouve un joueur qui a l'idée mais pas encore le réglage. */
@@ -157,7 +158,7 @@ function idea(p: Puzzle, b: Build, n: number) {
   return ok / n;
 }
 /** Bric-à-brac : une à trois pièces quelconques, au hasard. Rend les assemblages reconnus à tort ou par une autre voie. */
-function junk(p: Puzzle, n: number) {
+export function junk(p: Puzzle, n: number) {
   const hits = new Map<string, { n: number; b: Build; s: number }>(); let ok = 0; if (!p.kit.length) return { ok: 0, hits };
   for (let i = 0; i < n; i++) {
     const on: Piece[] = [], count = 1 + Math.floor(rnd() * 3), used = new Set<Model>();
@@ -184,5 +185,7 @@ function report(p: Puzzle, n: number) {
   for (const [k, h] of [...j.hits].sort((a, b) => b[1].n - a[1].n).slice(0, 8)) console.log(`    ${String(h.n).padStart(3)} × ${k}  ex. ${h.s.toFixed(2)} lampe ${h.b.lamp.x},${h.b.lamp.y},${h.b.lamp.h} ${h.b.on.map(q => `${q.m} ${q.x},${q.y} c${q.yaw}`).join(' ')}`);
 }
 
-const only = process.argv[2], N = Number(process.argv[3] ?? 600);
-for (const p of PUZZLES) if (!only || only === 'tout' || p.id === only) report(p, N);
+if (process.argv[1]?.endsWith('solve.ts')) {
+  const only = process.argv[2], N = Number(process.argv[3] ?? 600);
+  for (const p of PUZZLES) if (!only || only === 'tout' || only.split(',').includes(p.id)) report(p, N);
+}

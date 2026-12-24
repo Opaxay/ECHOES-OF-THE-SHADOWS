@@ -170,9 +170,9 @@ export const chien: Personnage<Chien> = {
   liens: { queue: { n: 5, l: 2.5, a: -90, suit: 0.3, hz: 2.6, z: 0.3, poids: 0.12 }, oreille: { n: 2, l: 1.9, a: 0, suit: 1, courbe: -6, hz: 5.5, z: 0.3 }, cassee: { n: 2, l: 1.8, a: 0, suit: 1, courbe: 110, hz: 5, z: 0.26 } },
   tremble: { px: 0.35, py: 0.4, hy: 0.4, cou: 3, tete: 3, a1x: 0.2 },
   regarder(q, cible, tete, k, dos) {
-    const vers = borne(-Math.atan2(cible.v - tete.v, Math.max(4, Math.abs(cible.u - tete.u))) / RAD, -62, 50);
+    const vers = borne(-Math.atan2(cible.v - tete.v, Math.max(4, Math.abs(cible.u - tete.u))) / RAD, dos < 0 ? -24 : -62, 50); // par-dessus l'épaule, il ne lève pas le nez
     q.tete = mel(q.tete!, vers, k * 0.9); q.tf = mel(q.tf!, dos, k); q.cou = mel(q.cou!, borne(q.cou! + vers * 0.35, 4, 104), k); q.o1 = mel(q.o1!, Math.max(q.o1!, 0.8), k);
-    if (q.dz! > 0) q.dz = q.dz! * mel(1, borne((cible.v - 14) / 12, 0.35, 2.4), k); // le saut monte jusqu'au disque
+    if (q.dz! > 0) q.dz = q.dz! * mel(1, borne((cible.v - 23) / 14.5, 0.25, 2.4), k); // la gueule arrive à hauteur du disque
   },
   poser, dessiner, tete: s => s.crane,
   oeil: s => [dans(s.crane, s.aTete, 1.6, 0.7, s.tf)],

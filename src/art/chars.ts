@@ -7,13 +7,13 @@
  *   idle idle_l | walk walk_l | look_up(_l) kneel(_l) rise(_l) | pick(_l) place(_l) bell(_l) push_rotate(_l)
  *   raise_l (geste) -> raised_l (tenue) / raisewalk_l   |   veil_l (geste) -> veiled_l (tenue) / veilwalk_l
  *   put_l : pose la lanterne au sol, take_l : la reprend. À l'évènement 'put'/'take', `flame` donne l'endroit exact.
- *   snuffed : saisi, soulevé, plaqué au sol | knock_n(_l) un seul coup, évènement 'knock' | climb_n | wake_s (6,6 s)
+ *   snuffed : saisi, soulevé, plaqué au sol | fall land(_l) refuse(_l) (non de la tête) | knock_n(_l) un seul coup, évènement 'knock' | climb_n | wake_s (6,6 s)
  *   lantern_lit (4 images), lantern_out : la lanterne seule, posée au sol.
  * VEILLEUR (e w ; aussi s pour idle walk alert slam bow)
  *   sleep wake idle walk listen search grope (cherche en marchant) alert charge slam bow wade turn (vers la direction du nom)
  *   slam : 'swing' -> 'impact' (la cloche touche le sol au point `bell` de cette image) -> 'snuffed'.
  * CORBEAU (e w ; vol aussi n s). Suffixe `_item` = tient un éclat de bronze au bec ; `hand` = bout du bec.
- *   idle turn (tourne la tête vers nous) stare (nous regarde) caw hop takeoff fly glide land drop
+ *   idle look (tourne la tête vers nous) stare (nous regarde, en boucle) croak hop takeoff fly glide land drop
  *
  * MARCHE SANS GLISSER : avancer l'animation selon la distance, pas le temps : animTime += (px parcourus / stride) * durée.
  */

@@ -68,7 +68,9 @@ export function rig(p: HeroPose, yaw: number): Rig {
   const chest = child(hip, [0, 0, 1], p.twist * deg, p.lean * deg, p.side * deg);
   const head = child(chest, [0, .4, 10], p.nyaw * deg, p.npitch * deg, p.nroll * deg);
   const shR = at(chest, [-3.2, 0, 8.3]), shL = at(chest, [3.2, 0, 8.3]);
-  const armR = ik(shR, at(root, [p.rx, p.ry, p.rz]), 5.8, 6, dir(root, [-.8, -.7, -.7])), armL = ik(shL, at(root, [p.lx, p.ly, p.lz]), 5.8, 6, dir(root, [.8, -.7, -.7]));
+  // bras un peu élastiques : une main levée doit dépasser nettement la capuche
+  const arm = (s: V, h: V, pole: V) => { const k = clamp(len(sub(h, s)) / 11.7, 1, 1.45); return ik(s, h, 5.8 * k, 6 * k, dir(root, pole)); };
+  const armR = arm(shR, at(root, [p.rx, p.ry, p.rz]), [-.8, -.7, -.7]), armL = arm(shL, at(root, [p.lx, p.ly, p.lz]), [.8, -.7, -.7]);
   const hipR = at(hip, [-1.7, 0, 0]), hipL = at(hip, [1.7, 0, 0]);
   const footR = child(root, [p.frx, p.fry, p.frz], -.18, p.frp * deg), footL = child(root, [p.flx, p.fly, p.flz], .18, p.flp * deg);
   const legR = ik(hipR, at(footR, [0, -.6, 2.4]), 6.6, 6.4, dir(hip, [-.2, 1, 0])), legL = ik(hipL, at(footL, [0, -.6, 2.4]), 6.6, 6.4, dir(hip, [.2, 1, 0]));

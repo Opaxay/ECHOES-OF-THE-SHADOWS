@@ -51,7 +51,7 @@ const anims: Record<string, Anim> = {
   ]),
   // Les doigts s'ouvrent un par un, puis tout le poids s'en va.
   lache: cles(3.4, false, [
-    [0, accroche], [0.5, { o1: 0.3, o2: 0.2, tete: -6 }], [0.9, { o1: 1, o2: 0.8, trem: 0.1, c1: 1, c2: 1, bust: -12, dos: 16 }], [1.3, { c1: 0, c2: 0, m1x: 9.6, m1y: 6, m2x: 10.6, m2y: 8, chaine: 0, a1: 20, a2: 20 }], [2, { bust: -52, tete: -30, m1x: 10, m1y: -2, m2x: 11, m2y: 0 }],
+    [0, accroche], [0.5, { o1: 0.3, o2: 0.2, tete: -6 }], [0.9, { o1: 1, o2: 0.8, trem: 0.1, c1: 1, c2: 1, bust: -12, dos: 16 }], [1.3, { c1: 0, c2: 0, m1x: 9.6, m1y: 6, m2x: 10.6, m2y: 8, chaine: 1, a1: 20, a2: 20 }], [2.7, { chaine: 0 }], [2, { bust: -52, tete: -30, m1x: 10, m1y: -2, m2x: 11, m2y: 0 }],
     [3.4, { bust: -86, dos: 2, cou: 2, tete: -70, by: 3.4, bx: 1, m1x: 8, m1y: -3, m2x: 7, m2y: -2, a1: 0, a2: 0, o1: 0.4, o2: 0.3, f1x: 20.6, f2x: 19.4, rf: 0.2, ra: 1.8 }],
   ]),
   // L'expiration n'en finit pas. La tête roule. La main redescend, puis tombe.
@@ -75,7 +75,7 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
   pl.galon(p(c.bassin.u - 6, 1.5), p(pied.u + 1, 1.5));
   pl.galon(p(g.u - 1, g.v + 0.4), p(g.u - 6, 2.6), 1, 90); pl.galon(p(pied.u - 1.4, 5.4), p(pied.u - 6, 2.8), 1, 90);
   if (q.b1! > 0.05) bras(pl, c, 1, q.b1!, 90);
-  if (q.chaine! > 0.5) chaine(pl, i.t);
+  if (q.chaine! > 0.02) chaine(pl, i.t, 14 + (1 - q.chaine!) * 60);
   if (q.coupe! > 0.5) { const m = va(entre(c.po1, c.po2, 0.5), p(0.6, 2.4)), k = (x: number, y: number) => dans(m, c.aTete * 0.7 - 4, x, y); pl.plein([k(-2.8, 1.6), k(2.8, 1.6), k(1.5, -1.6), k(-1.5, -1.6)]); }
 }
 function bras(pl: Plume, c: Corps, n: 1 | 2, k: number, l: number) {
@@ -87,8 +87,9 @@ function tete(pl: Plume, c: Corps, m: number) {
   const h = (x: number, y: number) => dans(c.crane, c.aTete, x, y, c.tf);
   pl.plein([h(0.6, 4), h(2.4, 3.2), h(3.3, 1.7), h(3, 0.7), h(4.5, -0.6), h(3.4, -1.1), h(3.5, -1.7 + m * 0.6), h(2 - m * 1.4, -1.9 - m * 0.4), h(3 - m * 0.4, -2.5 - m * 2.4), h(2.5 - m * 0.6, -3.7 - m * 2), h(0.8 - m * 0.4, -3 - m * 1.4), h(-1.2, -2.2), h(-3, -0.8), h(-3.7, 1), h(-2.9, 3), h(-1.1, 4)]);
 }
-function chaine(pl: Plume, t: number) {
-  for (let v = 14; v < 56; v += 4) { const x = C + 0.8 + Math.sin(t * 1.3 + v * 0.1) * 0.4; pl.trait(p(x, v), p(x, v + 1)); pl.trait(p(x - 1, v + 2), p(x - 1, v + 3)); pl.trait(p(x + 1, v + 2), p(x + 1, v + 3)); pl.point(p(x, v + 4)); }
+/** `bas` : la chaîne lâchée remonte d'elle-même hors de vue */
+function chaine(pl: Plume, t: number, bas: number) {
+  for (let v = bas; v < 74; v += 4) { const x = C + 0.8 + Math.sin(t * 1.3 + v * 0.1) * 0.4; pl.trait(p(x, v), p(x, v + 1)); pl.trait(p(x - 1, v + 2), p(x - 1, v + 3)); pl.trait(p(x + 1, v + 2), p(x + 1, v + 3)); pl.point(p(x, v + 4)); }
 }
 
 export const gisant = humain({

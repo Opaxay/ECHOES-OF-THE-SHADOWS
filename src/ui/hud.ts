@@ -71,7 +71,7 @@ export class Hud {
     this.hint = { id, at, ttl: 7, age: 0, done: false, out: 0 };
   }
   hide(id: HintId) { if (this.hint?.id === id) this.hint.ttl = 0; }
-  private performed(id: HintId) { const i = this.input; return id === 'move' ? Math.hypot(i.move.x, i.move.y) > .3 : id === 'aim' ? Math.hypot(i.aimStick.x, i.aimStick.y) > .3 || i.pointer.moved : i.pressed(id); }
+  private performed(id: HintId) { const i = this.input; return id === 'move' ? Math.hypot(i.move.x, i.move.y) > .3 : id === 'aim' ? Math.hypot(i.aimStick.x, i.aimStick.y) > .3 || i.pointer.moved : i.pressed(id) || (id === 'slotNext' || id === 'slotPrev') && (['slot1', 'slot2', 'slot3', 'slot4', 'slotNext', 'slotPrev'] as const).some(a => i.pressed(a)); }
 
   private drawHint(b: Buf, w: HudWorld | null, cam: Vec2) {
     const h = this.hint; if (!h) return; const { input } = this, pad = input.device === 'pad', kind = this.options.pad === 'auto' ? input.padKind : this.options.pad, t = h.age;
@@ -85,12 +85,14 @@ export class Hud {
       const c = (a: 'up' | 'left' | 'down' | 'right') => codeFor(a, input, 'kbm') ?? 'ArrowUp', turn = Math.floor(t * 1.6) % 4, L = c('left'), D = c('down'), R = c('right'), U = c('up'), wl = iconWidth(L, input), wd = iconWidth(D, input), wu = iconWidth(U, input);
       drawIcon(layer, U, at0 + wl + 1 + ((wd - wu) >> 1), at0, input, { down: turn === 0 }); let x = at0; x += drawIcon(layer, L, x, at0 + 14, input, { down: turn === 1 }) + 1; x += drawIcon(layer, D, x, at0 + 14, input, { down: turn === 2 }) + 1; x += drawIcon(layer, R, x, at0 + 14, input, { down: turn === 3 }); W = x - at0; H = 28;
     } else {
-      const code = h.id === 'move' ? 'PadL' : h.id === 'aim' ? (pad ? 'PadR' : 'Mouse') : codeFor(h.id, input, pad ? 'pad' : 'kbm'); if (!code) return;
+      const code = h.id === 'move' ? 'PadL' : h.id === 'aim' ? (pad ? 'PadR' : 'Mouse') : codeFor(h.id, input, pad ? 'pad' : 'kbm') ?? this.pocketKey(h.id, w); if (!code) return;
       W = drawIcon(layer, code, at0, at0, input, { down, t }, kind);
     }
     const X = Math.round(clamp(sx - W / 2, 4, 476 - W)), Y = Math.round(clamp(sy - H - 8 - bob - rise, 4, 262 - H));
-    for (let y = 0; y < H + 6; y++) for (let x = 0; x < W + 4; x++) { const c = layer.get(at0 + x - 2, at0 + y - 4); if (c && k > bayer(x, y) * .98) b.set(X + x - 2, Y + y - 4, c); }
+    for (let y = 0; y < H + 8; y++) for (let x = 0; x < W + 4; x++) { const c = layer.get(at0 + x - 2, at0 + y - 6); if (c && k > bayer(x, y) * .98) b.set(X + x - 2, Y + y - 6, c); }
   }
+  /** Au clavier, on change de poche par son numéro : on montre celui de la suivante. */
+  private pocketKey(id: HintId, w: HudWorld | null) { if (!w || id !== 'slotNext' && id !== 'slotPrev') return null; const n = (w.player.slot + (id === 'slotNext' ? 1 : 3)) % 4; return codeFor((['slot1', 'slot2', 'slot3', 'slot4'] as const)[n]!, this.input, 'kbm'); }
   private readonly layer = new Buf(90, 44);
 
   update(dt: number) {

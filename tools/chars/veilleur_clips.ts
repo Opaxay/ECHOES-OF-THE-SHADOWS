@@ -77,7 +77,7 @@ const ACTS: Record<string, { dirs?: Dir[]; act: (d: Dir) => Act }> = {
   grope: { act: () => ({ n: 16, fps: 8, loop: true, stride: 30, move: 15, events: { 1: 'step', 9: 'step' }, pose: grope }) },
   alert: { dirs: ['e', 'w', 's'], act: () => ({ n: 16, fps: 15, events: { 4: 'toll' }, ring: i => (i < 4 ? 0 : (i & 1 ? 1 : -1) * (i < 9 ? 1.3 : i < 13 ? .8 : .4)), pose: alert }) },
   charge: { act: () => ({ n: 12, fps: 15, loop: true, stride: 62, move: 78, events: { 0: 'step', 6: 'step' }, pose: t => gait(t, RUSH, 62, { drop: 3.4, lift: 7, swing: 4 }) }) },
-  slam: { dirs: ['e', 'w', 's'], act: () => ({ n: 32, fps: 15, events: { 8: 'swing', 10: 'impact', 14: 'snuffed' }, ring: i => (i < 10 || i > 14 ? 0 : (i & 1 ? 1 : -1) * (14.5 - i) * .3), air: i => (i < 5 ? 10 : i < 9 ? 30 : i < 15 ? 130 : i < 22 ? 24 : 40), grip: .12, pose: slam }) },
+  slam: { dirs: ['e', 'w', 's'], act: () => ({ n: 32, fps: 20, events: { 8: 'swing', 10: 'impact', 14: 'snuffed' }, ring: i => (i < 10 || i > 14 ? 0 : (i & 1 ? 1 : -1) * (14.5 - i) * .3), air: i => (i < 5 ? 10 : i < 9 ? 30 : i < 15 ? 130 : i < 22 ? 24 : 40), grip: .12, pose: slam }) },
   bow: { dirs: ['e', 'w', 's'], act: () => ({ n: 24, fps: 9, events: { 9: 'bow' }, air: () => 10, pose: bow }) },
   wade: { act: () => ({ n: 16, fps: 9, loop: true, stride: 34, move: 19, water: true, events: { 1: 'splash', 9: 'splash' }, pose: t => { const g = gait(t, P({ hz: 13, rx: -17, ry: 22, rz: 9, lx: 17, ly: 19, lz: 9, lean: 20 }), 34, { drop: 1.8, lift: 4, swing: 4 }); return { ...g, frz: g.frz - WADE, flz: g.flz - WADE }; } }) },
 };

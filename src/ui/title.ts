@@ -85,6 +85,9 @@ export class TitleScene {
     }
   }
 
+  /** Rejoue l'arrivée depuis le noir ; le décor, long à peindre, est gardé. `ghost` : les lettres ont disparu, pas leur ombre. */
+  reset(ghost: boolean) { this.ghost = ghost; this.time = this.intro = this.swallow = this.crowdT = 0; this.nextCrowd = 14; this.nextFlick = 6; this.flickT = 1; this.lamp.k = 0; }
+
   update(dt: number, busy = false) {
     this.time += dt; this.intro = Math.min(1, this.intro + dt / 3);
     if (this.time > this.nextFlick) { this.flickT = 0; this.nextFlick = this.time + 7 + hash(this.time * 60, 1) * 11; }

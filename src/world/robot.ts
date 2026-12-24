@@ -3,16 +3,14 @@
  * S'il réussit une énigme, un joueur peut la réussir avec les mêmes gestes.
  */
 import type { Action, Flip, Input, ItemId, PlacedObject, Vec2 } from '../core/types';
-import type { Player } from '../levels/api';
 import { dist } from './geom';
 import { MIN_R, REACH } from './hand';
 import type { GameWorld } from './index';
 import { shapeOf } from './items';
 import { fireZ } from './lantern';
 import { Nav } from './nav';
+import { HAND, facingVec } from './player';
 
-const HAND: [Player['facing'], Vec2][] = [['n', { x: 8, y: -4 }], ['e', { x: 10, y: 2 }], ['w', { x: -10, y: 2 }], ['s', { x: 8, y: 5 }]];
-const DIR = { n: { x: 0, y: -1 }, s: { x: 0, y: 1 }, e: { x: 1, y: 0 }, w: { x: -1, y: 0 } };
 
 export class Robot {
   constructor(private host: { readonly world: GameWorld; readonly input: Input; step(): void }) {}
@@ -83,8 +81,9 @@ export class Robot {
   putLantern(x: number, y: number): number {
     const w = this.w; if (!w.lantern.carried && !this.takeLantern()) return Infinity; this.host.input.injectAim(null);
     const nav = new Nav({ w: w.room.art.w, h: w.room.art.h, solids: w.room.solids, voids: w.room.voids, r: w.player.radius + 1, voidCost: Infinity, circles: w.bodies() }); let best = Infinity;
-    for (const [f, h] of HAND) {
-      const at = { x: x - h.x, y: y - h.y }, d = DIR[f], from = { x: at.x - d.x * 10, y: at.y - d.y * 10 }; if (!nav.free(at.x, at.y) || !nav.free(from.x, from.y) || !nav.path(w.player.pos, from)) continue;
+    for (const f of ['n', 'e', 'w', 's'] as const) {
+      const h = HAND[f];
+      const at = { x: x - h.x, y: y - h.y }, d = facingVec(f), from = { x: at.x - d.x * 10, y: at.y - d.y * 10 }; if (!nav.free(at.x, at.y) || !nav.free(from.x, from.y) || !nav.path(w.player.pos, from)) continue;
       this.walkTo(from.x, from.y, { near: 1.5 }); this.walkTo(at.x, at.y, { near: .6, seconds: 4 }); if (w.player.facing !== f) { this.host.input.injectMove({ x: d.x * .3, y: d.y * .3 }); this.step(3); this.host.input.injectMove({ x: 0, y: 0 }); }
       this.step(20); best = Math.hypot(w.lamp.at.x - x, w.lamp.at.y - y); if (best < 3) break;
     }

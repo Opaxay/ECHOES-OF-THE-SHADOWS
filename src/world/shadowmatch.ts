@@ -7,7 +7,7 @@ import type { ShapeId } from '../levels/api';
 import { castMask } from './shadowcast';
 import { SHAPES, type SilhouetteDef } from './templates';
 
-export interface LadderFit { /** bords extérieurs des montants réels, px */ x0: number; x1: number; /** bas de l'échelle réelle, px */ top: number; /** écart admis au raccord, px (défaut 5) */ tol?: number }
+export interface LadderFit { /** bords extérieurs des montants réels, px */ x0: number; x1: number; /** bas de l'échelle réelle, px */ top: number; /** écart admis au raccord, px (défaut 7 : un pas de grille sur la chaise, deux sur la lampe) */ tol?: number }
 export interface MatchOptions {
   /** hauteur visible imposée, px */ minH?: number; maxH?: number;
   /** multiplie le seuil : < 1 = plus crédule, > 1 = plus méfiant */ strict?: number;
@@ -233,7 +233,7 @@ function rateRails(m: ShadowMask, a: number, a1: number, b: number, b1: number, 
   let score = (reads[1]! + reads[2]!) / 2 * lin(dirty / (2 * side * H), .4, .1) * lin(H / span, .8, 1.3) * lin(inner / span, .3, .42);
   if (o.fit) {
     // la note glisse vers zéro autour de la tolérance : la lisière peut frémir quand on approche du bon raccord
-    const t = o.fit.tol ?? 5, side = Math.max(Math.abs(a * cell - o.fit.x0), Math.abs((b1 + 1) * cell - o.fit.x1)), short = Math.max(0, o.fit.top - z1 * cell), lift = Math.max(0, z0 * cell - cell);
+    const t = o.fit.tol ?? 7, side = Math.max(Math.abs(a * cell - o.fit.x0), Math.abs((b1 + 1) * cell - o.fit.x1)), short = Math.max(0, o.fit.top - z1 * cell), lift = Math.max(0, z0 * cell - cell);
     score *= lin(Math.max(side, short, lift) - cell / 2, t * 1.75, t * .5);
   }
   const height = H * cell; if ((o.minH && height < o.minH) || (o.maxH && height > o.maxH)) return null;

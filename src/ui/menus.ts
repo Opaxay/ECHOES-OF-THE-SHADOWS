@@ -53,6 +53,10 @@ export class Menus {
   private wall: Wall | null = null; private pair: { big: Field; small: Field } | null = null;
   constructor(private readonly input: GameInput, private readonly audio: AudioEngine, readonly options: Options, private readonly changed: () => void) {}
 
+  /** Bâtit le mur d'avance : à faire quand rien ne bouge à l'écran. */
+  warm() { this.wall ??= new Wall(); }
+  /** Vrai quand le mur cache entièrement ce qu'il y a derrière (menus ouverts depuis le titre). */
+  get full() { return this.a >= 1; }
   get open() { return this.stack.length > 0; }
   get visible() { return this.a > 0; }
   get page() { return this.stack[this.stack.length - 1]?.id ?? null; }

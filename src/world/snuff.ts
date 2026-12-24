@@ -41,9 +41,10 @@ export class Snuff {
   private *play(by?: Watcher): Script {
     const w = this.w, p = w.player, post = w.post, a = w.audio, had = w.lantern.carried && p.hasLantern;
     w.cancelEcho(); w.hand.reset(); p.frozen = true; p.vel = { x: 0, y: 0 };
-    if (by) { by.anim = 'slam'; by.animTime = 0; by.facing = p.pos.x < by.pos.x ? -1 : 1; }
+    if (by) { by.anim = 'slam'; by.animTime = .17; by.facing = p.pos.x < by.pos.x ? -1 : 1; }
     this.freeze = true; w.hushMusic(.05); a.tension(0); post.flash = .3; w.input.rumble(.2, 1, 120); w.sfx('watcher_alert', p.pos, { gain: 1.2 });
     yield .13;
+    // la cloche du veilleur touche le sol 0,667 s après le début de son geste, le héros 0,467 s après le début du sien : tout tombe ensemble
     // seuls lui et le veilleur bougent encore : saisi, soulevé, puis le bronze
     p.anim = 'snuffed'; w.sfx('watcher_slam', p.pos, { gain: 1.5, delay: .42 }); const act = () => { w.hero.animate(DT); if (by) by.animTime += DT; };
     for (let i = 0; i < 12; i++) { act(); yield 0; }

@@ -55,7 +55,7 @@ export default function sandbox(id: LevelId = 'puits'): Level {
       for (const b of p.bag) { const twin = b && w.objects.find(o => o.model === b); if (twin) w.removeObject(twin.uid); }
       w.addObject('tas_puits', { x: 34, y: 176, z: 0 }, 0);
       w.braziers.push({ id: 'ouest', pos: { x: 330, y: 226 }, lit: false, radius: 120 }, { id: 'est', pos: { x: 660, y: 318 }, lit: false, radius: 130 }, { id: 'bougie', pos: { x: 136, y: 218 }, z: G.table.h, lit: false, radius: 70, model: 'bougie' });
-      w.watchers.push({ id: 'geant', pos: { x: 560, y: 300 }, facing: 1, state: 'ronde', path: [{ x: 560, y: 300 }, { x: 740, y: 296 }, { x: 740, y: 200 }, { x: 640, y: 190 }, { x: 510, y: 214 }], speed: 27, hearing: 100, heat: 150, target: null, anim: 'idle', animTime: 0 });
+      w.watchers.push({ id: 'geant', pos: { x: 740, y: 200 }, facing: 1, state: 'ronde', path: [{ x: 560, y: 300 }, { x: 740, y: 296 }, { x: 740, y: 200 }, { x: 640, y: 190 }, { x: 510, y: 214 }], speed: 27, hearing: 100, heat: 150, target: null, anim: 'idle', animTime: 0 });
       w.puppet('dormeur', { kind: 'enfant', x: 330, z: G.cloth.z0, screenId: 'drap', anim: 'dort', scale: 1 });
       w.puppet('mere', { kind: 'mere', x: G.door.x - 16, screenId: 'mur_est', anim: 'tient_porte', facing: 1 });
       w.hotspots.push({ id: 'roue', x: G.wheel.x, y: G.wheel.y + 6, r: 26, enabled: true, hint: true }, { id: 'porte', x: G.door.x, y: G.wallY + 8, r: 24, enabled: false, hint: true }, { id: 'crochet', x: G.ladder.x + 14, y: G.wallY - 2, r: 20, enabled: true });

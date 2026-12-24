@@ -34,7 +34,7 @@ const KEY: Record<string, Color> = {
   k: hex('101430'), 0: hex('101430'), 1: hex('1e2a5c'), 2: hex('33479a'), 3: hex('5f7cc8'), 4: hex('a8b8e0'), f: hex('0d0b1e'),
   r: hex('a02438'), R: hex('e04440'), h: hex('c8bc88'), b: hex('5c6a68'), g: hex('8c9484'), G: hex('ffb45a'), L: hex('fff4d0'),
 };
-export const HERO_W = 16, HERO_H = HERO.length;
+export const HERO_H = HERO.length;
 /** centre de la flamme, relatif au coin haut gauche du dessin */
 export const FLAME = { x: 14, y: 17 };
 /** (x, y) = pieds. La cape flotte et la lanterne balance ; `walk` 0..1 amplifie le mouvement. */

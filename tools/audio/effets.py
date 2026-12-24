@@ -1,0 +1,331 @@
+"""BANQUE D'EFFETS. Une fonction par son : (rng, k) -> onde, k = numéro de la prise. Voir livrer.py pour le rendu et l'encodage.
+Règle commune : jamais un son électronique nu. Chaque effet = un poids, une matière, un frottement, un reste."""
+from matieres import *
+from signatures import flint, mkflame, choir
+
+SONS={}   # id -> (fonction, nombre de prises, réglages)
+def son(id,n=1,**r):
+    def f(fn): SONS[id]=(fn,n,r); return fn
+    return f
+E=lambda x,g:egal(x,g)
+
+# ═════════ PAS ═════════ le héros est léger, ses bottes sont trop grandes
+@son('step_stone',6,cible=-22)
+def pas_pierre(rng,k):
+    x=vide(.44); g=rng.uniform(.058,.086); v=rng.uniform(.8,1.1)
+    pose(x,E(masse(rng,96,.026,.2),.075),.004); pose(x,E(PIERRE(rng),.07),.004); pose(x,E(souffle(rng,.09,420,2900,.0012,.011),.06*v),.004)
+    pose(x,E(PIERRE(rng,.55,8),.030),g); pose(x,E(souffle(rng,.09,300,1800,.003,.016),.030),g)
+    pose(x,E(frotte(rng,.12,900,3900,75),.017*v),g-.012); pose(x,grain(rng,.3,95*np.exp(-T(N(.3))/.07),(900,3600),(.0015,.006),.02,.09),.02)
+    return x
+@son('step_wood',6,cible=-22)
+def pas_bois(rng,k):
+    x=vide(.6); f=[168,152,181,160,174,147][k]; g=rng.uniform(.062,.09)
+    pose(x,E(masse(rng,82,.045,.28,.5),.085),.004); pose(x,E(bois(rng,f,.075,.0021,.45,1.1),.085),.004); pose(x,E(souffle(rng,.07,300,2100,.0015,.010),.035),.004)
+    pose(x,E(bois(rng,f*1.12,.05,.003,.3,.8),.032),g); pose(x,E(frotte(rng,.10,600,2600,60),.011),g)
+    if k in (1,4): pose(x,E(cuir(rng,.30,None,(310,560,870)),.013),.13)          # une lame du plancher se plaint
+    return x
+@son('step_dirt',6,cible=-22)
+def pas_vase(rng,k):
+    x=vide(.6); d=rng.uniform(.17,.24)
+    pose(x,E(masse(rng,74,.04,.25,.4),.075),.004); pose(x,E(souffle(rng,.16,90,650,.006,.03,-3),.075),.004)
+    # la vase se referme puis lâche la semelle
+    n=noise(d,rng,-2); s=svf(n,env([(0,850),(d*.5,330),(d,1250)],d,'exp'),3.2,'bp')*env([(0,.5),(d*.3,.55),(d*.78,.35),(d*.92,1),(d,0)],d)*np.clip(.6+.7*rnd(d,48,rng),0,None)
+    pose(x,E(s,.062),.012); pose(x,E(bulles(rng,.32,34*np.exp(-T(N(.32))/.12),(320,1300),.10,.5,(.1,.3)),.035),.05); pose(x,grain(rng,.3,40,(500,2100),(.002,.007),.012,.05),.03)
+    return x
+@son('step_water',6,cible=-21)
+def pas_eau(rng,k):
+    x=vide(.9); pose(x,E(masse(rng,88,.03,.2,.5),.045),.004); pose(x,E(souffle(rng,.2,160,1500,.004,.035,-2),.07),.004)
+    pose(x,E(gerbe(rng,.5,env([(0,0),(.018,1),(.09,.42),(.24,.1),(.5,0)],.5),600,5200),.05),.006)
+    pose(x,E(bulles(rng,.5,90*np.exp(-T(N(.5))/.10)+6,(420,2100),.11,.5),.06),.03)
+    r=rng.uniform(.13,.19); pose(x,E(gerbe(rng,.34,env([(0,0),(.09,1),(.34,0)],.34),350,2600),.026),r)       # le pied ressort, l'eau revient
+    for _ in range(rng.integers(2,5)): pose(x,bulle(rng,rng.uniform(700,1900),rng.uniform(.2,.6)),rng.uniform(.28,.75),rng.uniform(.03,.07))
+    return x
+@son('step_cloth',6,cible=-24)
+def pas_drap(rng,k):
+    x=vide(.5); pose(x,E(masse(rng,80,.03,.2,.3),.05),.004); pose(x,E(lp(souffle(rng,.15,70,600,.006,.028,-3),700),.07),.004)
+    pose(x,E(etoffe(rng,.34,env([(0,0),(.05,1),(.16,.45),(.34,0)],.34),180,1700,14),.045),.0)
+    return x
+@son('step_shadow',6,cible=-22)
+def pas_ombre(rng,k):
+    # aucun choc : le pied s'enfonce dans du velours, et l'ombre rend une note, à peine (degrés de Do mineur)
+    d=1.25; x=vide(d); f=[98,130.81,116.54,155.56,98,87.31][k]; t=T(N(d))
+    a=E(etoffe(rng,.42,None,120,900,8,.3),.05)[::-1]; pose(x,a,0); pose(x,E(lp(noise(.3,rng,-3),260)*coup(N(.3),.02,.05),.06),.03)
+    c=sum(g*np.sin(2*np.pi*f*h*(1+.0009*s)*t+rng.uniform(0,6)) for h,g in ((1,1),(2,.34),(3,.16),(4.02,.07)) for s in (-1,1)); pose(x,E(c*(1-np.exp(-t/.055))**2*np.exp(-t/.24),.050),.03)
+    n=svf(noise(d,rng,-1),f*4,9,'bp')*(1-np.exp(-t/.08))*np.exp(-t/.2); pose(x,E(n,.020),.02); return x
+@son('cape',5,cible=-26)
+def cape(rng,k):
+    d=rng.uniform(.38,.55); return E(etoffe(rng,d,env([(0,0),(d*rng.uniform(.3,.5),1),(d,0)],d),200,1500,9,.55),.1)
+
+# ═════════ LANTERNE ═════════
+CAN=np.array([318,512,790,1185,1730,2460,3390])      # le fer-blanc de la lanterne A
+def anse(rng,g=1.): return corps(rng,[1240,1985,3050],[.05,.04,.02],[.3,.2,.12],.5,.0006,.03,split=6)*g
+def flamme(rng,d,roar=1,lap=1.1,crk=5,rate=7.5): return mkflame(roar,lap,1,crk,rate)(d,rng).mean(1)*np.sqrt(2)
+@son('lantern_light',2,cible=-19,fin=.5)
+def allumer(rng,k):
+    x=vide(2.7); t=.03
+    if k==0: pose(x,flint(rng,.55),t); t+=.40
+    pose(x,flint(rng,.9),t); t+=.10; pose(x,whoomp(rng,92,.9,1.1),t,.55)
+    pose(x,flamme(rng,2.7-t)*env([(0,0),(.12,1.7),(.6,1),(1.1,.8),(2.7-t,0)],2.7-t),t); return piece(x)
+@son('lantern_put',3,cible=-20,fin=.2)
+def poser_lanterne(rng,k):
+    x=vide(1.1); t=.006; c=CAN*rng.uniform(.985,1.015)
+    pose(x,corps(rng,c,np.array([.5,.6,.5,.4,.3,.2,.12])*.42,[.22,.42,.36,.30,.24,.17,.1],1.,.0008,.01,split=5),t); pose(x,corps(rng,c*1.004,np.ones(7)*.06,np.full(7,.2),.6,.0009,.01),t+rng.uniform(.06,.09))
+    pose(x,stone_step(rng,.35,.5,.25,95),t,.30); pose(x,corps(rng,[2210,3480,5120],[.07,.05,.03],[.25,.18,.1],.6,.0003),t+.012); pose(x,anse(rng),t+rng.uniform(.16,.24))
+    pose(x,flamme(rng,.9,.8,1.5,2)*env([(0,1.3),(.1,.4),(.25,1),(.9,0)],.9),t); return piece(x)
+@son('lantern_take',3,cible=-21,fin=.15)
+def reprendre(rng,k):
+    x=vide(.95); pose(x,creak(rng,.26,30,62,(860,1630,2480),16),.03,.055); pose(x,anse(rng,1.1),.012); pose(x,E(frotte(rng,.09,700,3600,90),.02),.05)
+    pose(x,corps(rng,CAN,np.array([.5,.6,.5,.4,.3,.2,.12])*.10,np.full(7,.2),.5,.0014),.11); pose(x,E(etoffe(rng,.4),.022),.08)
+    pose(x,flamme(rng,.8,1.2,1.9,1,11)*env([(0,0),(.1,1.5),(.3,.8),(.8,0)],.8),.12,1.2); return piece(x)
+@son('lantern_veil',3,cible=-22,fin=.12)
+def voiler(rng,k):
+    x=vide(.85); e=env([(0,0),(.10,1),(.24,.5),(.34,.8),(.6,.15),(.8,0)],.8); pose(x,E(etoffe(rng,.8,e,130,1500,10),.08),.0)
+    f=flamme(rng,.8,1.6,1.8,0,13); pose(x,E(svf(f,env([(0,5000),(.22,500),(.8,150)],.8,'exp'),.8),.05)*env([(0,.6),(.15,1.2),(.4,.4),(.8,0)],.8),.02)
+    pose(x,E(masse(rng,92,.05,.3,.3),.035),.22); return x
+@son('lantern_snuff',2,cible=-13,stereo=True,fin=.25,plafond=-1.5)
+def tuer(rng,k):
+    """L'éteignoir de bronze s'abat sur la lanterne. L'air est arraché, la flamme hurle dans la cloche, puis plus rien. Un reste de braise."""
+    D=3.4; b=buf(D); t0=.004
+    # 1. le choc : bronze énorme sur dalle, la tôle qui plie dessous, le verre
+    br=np.array([71,112,167,238,331,446,602,811,1090,1480,2010,2730]); y=strike(br*rng.uniform(.98,1.02),[1,.95,.9,.8,.7,.6,.5,.42,.34,.26,.18,.12],[1.4,1.6,1.3,1.1,.9,.75,.6,.45,.34,.26,.2,.14],D,rng,split=4,contact=.0011,width=.5); put(b,E2(y,.42),t0)
+    put(b,E2(stone_step(rng,1.5,1.2,1.3,54),.40),t0-.001); put(b,pan(E(corps(rng,CAN*.94,[.9,1,.9,.7,.6,.5,.4],[.10,.16,.14,.11,.09,.07,.05],.5,.0005,.06,split=30),.20),.15),t0+.004)
+    v=grains(.6,900*np.exp(-T(N(.6))/.055),rng,lambda r:tick(r,(2300,8200),(.004,.05),4),lambda r:min(.05+r.pareto(1.8)*.05,.5)); put(b,E2(v,.13),t0+.008)
+    # 2. l'air aspiré sous la cloche : tout s'engouffre vers le grave
+    d=.62; n=noise(d,rng,-.5,ch=2); a=svf(n,env([(0,6500),(.10,2600),(.34,520),(d,95)],d,'exp'),2.6,'bp')*env([(0,0),(.03,1),(.22,.9),(.5,.55),(d,0)],d)[:,None]; put(b,E2(a,.26),t0+.02)
+    # 3. la flamme a presque une voix : expirée, qui se casse, et la cavité qui sonne autour
+    v=speak('h.04 a.16 O.14 u.18',[(0,470),(.10,430),(.24,235),(.40,120),(.55,88)],rng,[(0,.2),(.05,1),(.22,.8),(.45,.25),(.52,0)],scale=1.12,whisper=.55,breath=.9,oq=.8,tilt=2400,jitter=.05,shimmer=.3,coart=.05)
+    v=v+.8*resbank(np.r_[v],np.array([112.,167,238,331]),[.3,.25,.2,.2],[1,.8,.6,.5]); put(b,pan(E(v,.15),-.08),t0+.015)
+    # 4. coupé net : la cloche est posée, plus d'air
+    g=np.ones(len(b)); c=N(.60+.05*k); w=N(.022); g[c:c+w]=(1+np.cos(np.pi*np.arange(w)/w))/2; g[c+w:]=0; b=b*g[:,None]
+    # 5. après le silence : la mèche qui grésille et s'éteint, une goutte de verre
+    h=1.05; z=E(bp(noise(h,rng,0),1800,6800,1)*np.clip(.4+.8*rnd(h,26,rng),0,None)*env([(0,0),(.05,1),(.35,.4),(h,0)],h),.016)+grain(rng,h,26*np.exp(-T(N(h))/.3),(1200,4200),(.001,.006),.012,.05); put(b,pan(z,.1),1.42)
+    put(b,pan(tick(rng,(2600,3600),(.03,.06),4),.35),2.05+.2*k,.022); return b
+def E2(x,g):
+    m=x.mean(1); k=N(.03); return x*(g/np.sqrt(np.convolve(m**2,np.ones(k)/k,'same').max()+1e-12))
+
+# ═════════ OBJETS ═════════ la matière d'abord : cuir, bois, métal, terre, tissu
+def matiere(rng,m,force=1.,k=0):
+    """l'objet touche la dalle"""
+    x=vide(1.3); w=E(masse(rng,{'cuir':88,'bois':104,'metal':112,'terre':98,'tissu':78}[m],.03,.22,.5),.05)
+    if m=='cuir': pose(x,w,0,1.2); pose(x,E(souffle(rng,.16,110,900,.004,.026,-2),.085),0); pose(x,E(corps(rng,[172,263,402,640],[1,.7,.4,.2],[.06,.05,.035,.02],.3,.003),.05),0); pose(x,E(cuir(rng,.22),.010),.05)
+    if m=='bois':
+        f=rng.uniform(300,380); pose(x,w,0); pose(x,E(bois(rng,f,.085,.0014,.5),.085),0); pose(x,E(PIERRE(rng),.028),0); t=0
+        for q in (rng.uniform(.045,.07),rng.uniform(.10,.15)): pose(x,E(bois(rng,f*rng.uniform(1.05,1.3),.06,.0018,.4),.085*rng.uniform(.3,.5)),q)      # quatre pieds ne touchent jamais ensemble
+    if m=='metal':
+        f=rng.uniform(300,350); pose(x,w,0); pose(x,E(metal(rng,f,.42,.0009,1.2,.88),.08),0); pose(x,E(PIERRE(rng),.03),0); pose(x,E(metal(rng,f*1.01,.25,.0012,.8,.85),.028),rng.uniform(.06,.1)); pose(x,E(corps(rng,[1130,1870,2760],[1,.7,.4],[.22,.15,.1],.5,.0008,split=9),.013),rng.uniform(.15,.24))   # l'anse
+    if m=='terre':
+        f=rng.uniform(430,500); pose(x,w,0); pose(x,E(terre(rng,f,.12,.0011),.085),0); pose(x,E(PIERRE(rng),.028),0); u=.075
+        for q in range(3): pose(x,E(terre(rng,f*rng.uniform(.98,1.02),.08,.0016),.085*.34*.62**q),u); u+=.055*.8**q                                      # il tourne un peu sur son pied
+    if m=='tissu': pose(x,w,.03,.9); pose(x,E(etoffe(rng,.5,env([(0,0),(.05,1),(.2,.4),(.5,0)],.5),140,1500,9),.08),0); pose(x,E(lp(souffle(rng,.2,60,500,.01,.04,-3),600),.05),.03)
+    return x*force
+def main(rng,m,d,e):
+    """la main qui saisit et fait glisser"""
+    a,b,g={'cuir':(300,1700,38),'bois':(380,2400,65),'metal':(900,4600,110),'terre':(500,2700,85),'tissu':(260,1900,24)}[m]; return etoffe(rng,d,e,200,1700,12) if m=='tissu' else frotte(rng,d,a,b,g,e)
+COR={'cuir':lambda r:corps(r,[190,310,520],[1,.6,.3],[.05,.04,.02],.3,.003),'bois':lambda r:bois(r,r.uniform(330,420),.055,.002,.4),'metal':lambda r:metal(r,r.uniform(340,420),.3,.0014,.9,.82),'terre':lambda r:terre(r,r.uniform(470,560),.07,.002),'tissu':lambda r:lp(souffle(r,.15,90,700,.008,.03,-2),800)}
+for m in COR:
+    @son(f'item_put_{m}',3,cible=-21,fin=.1,coupe=True)
+    def _put(rng,k,m=m): return piece(matiere(rng,m),.07)
+    @son(f'item_take_{m}',2,cible=-23,fin=.08,coupe=True)
+    def _take(rng,k,m=m):
+        x=vide(.95); pose(x,E(main(rng,m,.16,env([(0,0),(.07,1),(.16,0)],.16)),.04),0); pose(x,E(COR[m](rng),.055),.05); pose(x,E(etoffe(rng,.34),.036),.12); pose(x,E(souffle(rng,.12,100,700,.006,.022,-2),.045),.27); return x   # et dans le sac
+    @son(f'item_rotate_{m}',4,cible=-25,fin=.05,coupe=True)
+    def _rot(rng,k,m=m):
+        d=rng.uniform(.11,.16); x=vide(.6); pose(x,E(main(rng,m,d,env([(0,0),(d*.6,1),(d,0)],d)),.055),0); pose(x,E(COR[m](rng),.040),d*.8); return x
+    @son(f'item_flip_{m}',2,cible=-22,fin=.08,coupe=True)
+    def _flip(rng,k,m=m):
+        x=vide(1.15); pose(x,E(main(rng,m,.2,env([(0,0),(.12,1),(.2,0)],.2)),.04),0); pose(x,E(etoffe(rng,.25,None,200,1300),.018),.03); pose(x,E(COR[m](rng),.03),.06); pose(x,matiere(rng,m,.8),.20); return piece(x,.06)
+@son('bag_full',2,cible=-22,fin=.1)
+def sac_plein(rng,k):
+    x=vide(.8); pose(x,E(cuir(rng,.34),.06),.0); pose(x,E(etoffe(rng,.3,None,160,1000,12),.028),.02); pose(x,E(masse(rng,84,.04,.25,.3),.06),.30); pose(x,E(souffle(rng,.15,100,750,.004,.026,-2),.06),.30)
+    pose(x,E(corps(rng,[980,1560,2330],[1,.6,.4],[.09,.07,.05],.3,.0009,split=10),.016),.315); return x                                                          # la boucle du rabat cogne
+
+# ═════════ CARNET ═════════
+@son('journal_open',2,cible=-22,fin=.12)
+def ouvrir_carnet(rng,k):
+    x=vide(1.05); pose(x,E(cuir(rng,.24,None,(360,610,980)),.040),0); d=.62; pose(x,E(papier(rng,d,env([(0,0),(.12,.5),(.3,1),(.42,.5),(d,0)],d),.8,.9),.05),.12)
+    for t in (.40,.455,.53): pose(x,E(lp(souffle(rng,.1,180,1700,.002,.012,-2),1900),.030*rng.uniform(.5,1.)),t+rng.uniform(-.01,.01))
+    pose(x,E(masse(rng,96,.03,.2,.3),.045),.56); pose(x,E(souffle(rng,.12,130,1000,.003,.02,-2),.05),.56); return x
+@son('journal_page',4,cible=-24,fin=.08)
+def page(rng,k):
+    d=rng.uniform(.46,.6); x=vide(d+.2); pose(x,E(papier(rng,d,env([(0,0),(.04,.7),(.12,.35),(d*.62,1),(d*.8,.4),(d,0)],d),1.,1.),.06),0)
+    pose(x,E(souffle(rng,.12,260,2300,.003,.016,-2),.040),d*.80); return x
+@son('journal_sketch',3,cible=-27,fin=.1)
+def plume(rng,k):
+    # traits de plume : attaque vive, frottement qui suit la vitesse de la main, le papier résonne dessous
+    D=2.1; x=vide(D); t=.02
+    while t<D-.3:
+        L=rng.choice([.07,.11,.17,.30],p=[.3,.35,.25,.1])*rng.uniform(.8,1.25); v=env([(0,.2),(L*rng.uniform(.3,.6),1),(L,.15)],L); n=noise(L,rng,-.5)
+        s=svf(n,2300*(.6+.7*v)*rng.uniform(.85,1.15),1.3,'bp')*np.clip(.5+.7*rnd(L,130,rng),0,None)+.6*svf(n,rng.uniform(480,720),4,'bp'); pose(x,fade(s*v**1.3,.004,.012),t,rng.uniform(.4,1)*.1)
+        if rng.random()<.6: pose(x,tick(rng,(1100,2600),(.003,.006),3),t,.03)
+        t+=L+rng.choice([.03,.06,.16],p=[.5,.35,.15])*rng.uniform(.7,1.4)
+    return x
+
+# ═════════ CROYANCE ═════════ même harmonie que l'ombre reconnue (4_A) : Sol tenu, La b dessous
+def chaleur(notes,d,e,rng,n=4,br=1500,vib=.12): return sum(strings(f,d,e,rng,n,br*(1 if f>200 else .7),vib,6)*g for f,g in notes)
+@son('belief_rise',2,cible=-23,stereo=True,fin=.6)
+def monte(rng,k):
+    # quelqu'un regarde le mur et retient son souffle ; la note reste en suspens
+    D=3.4; b=buf(D); e=env([(0,0),(1.5,.6),(2.3,1),(2.7,.75),(D,0)],D); put(b,chaleur(((196,1),(392,.55),([293.66,311.13][k],.35)),D,e,rng,3,1500,.05),0,.085)
+    put(b,pan(inhale(rng,1.7,1,1.08),.1),.25,.035); f=svf(noise(D,rng,-1,ch=2),env([(0,220),(2.3,820),(D,300)],D),2.2,'bp')*(e*(.6+.4*rnd(D,6,rng)))[:,None]; put(b,f,0,.030); return rev(b,'nef',.30,.9,pre=.02,wlp=3600)
+@son('belief_break',2,cible=-20,stereo=True,fin=.4)
+def brise(rng,k):
+    # le souffle retenu s'échappe, l'accord glisse et se défait, l'ombre retombe en poussière
+    D=2.7; b=buf(D); e=env([(0,0),(.03,1),(.5,.55),(1.5,0),(D,0)],D); gl=lambda f,s:f*2**(s*np.clip(T(N(D))/1.3,0,1)**1.4/12)
+    for f,s,g in ((392,-1.6,.6),(196,-2.4,.9),(207.65,-3.3,.7),(103.83,-1.2,.8)): put(b,strings(gl(f,s),D,e,rng,3,1300,.07,9,.06),0,.075*g)
+    d=.95; put(b,pan(E(sum(svf(noise(d,rng,-.5),env([(0,a),(d,c)],d)*(1+.03*rnd(d,9,rng)),q,'bp')*g for a,c,q,g in ((900,420,3.5,1),(1900,1150,4,.6),(3000,2500,5,.3)))*env([(0,0),(.05,1),(.35,.55),(d,0)],d),.045),.05),.02)
+    put(b,st(E(lp(souffle(rng,.3,60,420,.004,.05,-3),500),.08)),.0); put(b,grains(1.6,env([(0,150),(.2,110),(.8,26),(1.6,0)],1.6),rng,lambda r:tick(r,(700,3200),(.002,.010),3),lambda r:min(.012+r.pareto(2)*.022,.10)),.03,.9)
+    return rev(b,'nef',.22,.95,pre=.015,wlp=3000)
+@son('shadow_solid',2,cible=-18,stereo=True,fin=.6)
+def solide(rng,k):
+    # petite soeur de l'ombre reconnue, pour les fois suivantes : inspiration brève, le poids, la chaleur, sans le choeur
+    D=2.9; b=buf(D); s=buf(D); put(s,pan(inhale(rng,.34),-.1),0,.075); t=.33
+    put(s,np.sin(2*np.pi*np.cumsum(env([(0,92),(.05,55),(.6,44)],.6))/SR)*env([(0,0),(.010,1),(.13,.5),(.6,0)],.6),t,.36); put(s,st(E(lp(souffle(rng,.25,70,700,.003,.035,-3),750),.10)),t)
+    put(s,E2(grains(.5,300*np.exp(-T(N(.5))/.07),rng,lambda r:tick(r,(500,2400),(.003,.014),3),lambda r:min(r.pareto(2)*.05,.25)),.022),t+.01)
+    for f,g,dt in ((103.83,1,.02),(155.56,.8,.06),(261.63 if k==0 else 233.08,.7,.10),(392,.75,.14)): d=D-t-dt; put(b,strings(f,d,env([(0,0),(.30,1),(.9,.6),(1.7,.15),(d,0)],d),rng,4,1500 if f>200 else 900,.13,6),t+dt,.085*g)
+    return rev(s,'crypte',.14,1)+rev(b,'nef',.28,.9,pre=.02,wlp=4200)
+
+# ═════════ ÉCHO (retour) ═════════
+@son('echo_out',1,cible=-18,stereo=True,fin=.8)
+def fin_echo(rng,k):
+    # la place du marché s'enfonce sous l'eau, une dernière cloche faussée, puis l'air du présent revient d'un coup dans les oreilles
+    from signatures import crowd,nr
+    D=4.6; b=buf(D); t1=1.55; c=nr(crowd()[N(3.):N(3.+t1+.3)]); d=len(c)/SR; c=svf(c,env([(0,3000),(.5,1300),(t1,140),(d,90)],d,'exp'),.8)*env([(0,0),(.12,1),(t1*.8,.7),(d,0)],d)[:,None]; put(b,rev(c,'nef',.45,.8,wlp=2600),0,1.2)
+    y=strike(196*np.array([.518,1,1.187,1.506,2.003,2.66,3.01,4.1]),[.55,.62,.72,.24,.9,.4,.6,.35],[5,4,4,3,2.6,2,1.6,1.1],2.6,rng,split=1.3,contact=.002); q=np.arange(len(y)); r=np.cumsum(env([(0,1),(.5,.985),(2.6,.86)],2.6)); from scipy.ndimage import map_coordinates
+    y=np.stack([map_coordinates(y[:,i],[r],order=3) for i in (0,1)],1); put(b,rev(lp(y,2400),'nef',.5,.5),.05,.34)
+    s=.62; n=noise(s,rng,-1,ch=2); e=np.exp(-(s-T(N(s)))/.16); w=N(.012); e[-w:]*=np.linspace(1,0,w); put(b,E2(svf(n,env([(0,240),(s,2600)],s,'exp'),1.5,'bp')*e[:,None],.075),t1-s+.25)
+    put(b,E2(st(lp(masse(rng,60,.11,.6,.6),200)),.17),t1+.25); a=wind(rng,D-t1-.25,(240,620),.5)*env([(0,0),(.02,1.3),(.5,.8),(D-t1-.25,0)],D-t1-.25)[:,None]; put(b,rev(a,'crypte',.3,1),t1+.25,.22)
+    for q in (.62,1.5): put(b,pan(bulle(rng,rng.uniform(900,1300),.5),.35),t1+.25+q,.05)
+    return b
+
+# ═════════ LE MONDE ═════════
+@son('knock',6,cible=-20,fin=.1)
+def coup_porte(rng,k):
+    # une seule phalange d'enfant sur une porte épaisse : peu de poids, beaucoup de creux derrière. Un son = un coup, au niveau d'en faire la phrase
+    x=vide(.8); v=[1,.9,1.05,.8,.95,.7][k]; f=[208,214,203,211,206,217][k]
+    pose(x,E(corps(rng,[62,96,131],[.7,1,.6],[.20,.17,.12],.6,.004),.050*v),.004); pose(x,E(bois(rng,f,.075,.0013,.5,.7),.085),.004); pose(x,E(souffle(rng,.05,500,2600,.0008,.005),.030*v),.004)
+    pose(x,E(corps(rng,[1430,2210],[1,.6],[.05,.04],.2,.001,split=12),.0065),.028); return piece(x,.13)                                                          # le loquet frémit
+@son('splash',2,cible=-15,stereo=True,fin=.4)
+def plouf(rng,k):
+    D=3.2; b=buf(D); put(b,st(E(masse(rng,70,.09,.5,1.),.20)),.004); put(b,E2(bp(noise(.5,rng,-2.5,ch=2),70,900,1)*coup(N(.5),.006,.09)[:,None],.20),.004)
+    e=env([(0,0),(.025,1),(.16,.55),(.5,.16),(1.3,0)],1.3); put(b,np.stack([gerbe(rng,1.3,e,450,7000) for _ in (0,1)],1),.01,.10)
+    put(b,pan(bulle(rng,118,.9,.10)+.6*bulle(rng,171,.7,.07),-.1),.13,.38)                                                                                       # la poche d'air se referme : ploc énorme
+    for i in range(3): put(b,pan(bulles(rng,2.4,env([(0,30),(.25,120),(.8,40),(2.4,4)],2.4),(180,1300),.12,.6,(.2,.8)),[-.6,0,.6][i]),.12,.30)
+    put(b,np.stack([gerbe(rng,1.6,env([(0,0),(.5,1),(1.6,0)],1.6),250,1700) for _ in (0,1)],1),.7,.035); return b
+@son('drip',8,cible=-24,fin=.05)
+def goutte(rng,k):
+    x=vide(.7)
+    if k<5:   # dans l'eau : le choc, puis la bulle qui chante
+        f=[620,840,1080,740,1310][k]; pose(x,E(souffle(rng,.03,1200,5000,.0004,.002),.018),.003); pose(x,bulle(rng,f,rng.uniform(.5,1.),.030),.012,.16); pose(x,bulle(rng,f*rng.uniform(1.5,2.1),.4,.012),.026+rng.uniform(0,.02),.05); pose(x,masse(rng,160,.012,.08),.004,.05)
+    else:     # sur la pierre mouillée : un claquement mat, deux gouttelettes
+        pose(x,E(PIERRE(rng,1.5,9),.05),.003); pose(x,E(souffle(rng,.05,900,5200,.0005,.005),.06),.003)
+        for _ in range(3): pose(x,tick(rng,(1500,4200),(.002,.007),3),rng.uniform(.015,.09),.045)
+    return piece(x,.2)
+@son('wheel',1,cible=-17,stereo=True,fin=.5)
+def roue(rng,k):
+    # une roue de bois plus grande qu'un homme, bloquée depuis mille ans : elle résiste, hurle, puis cède cran après cran
+    D=4.6; b=buf(D); put(b,pan(E(grince(rng,1.3,9,26,(148,236,371,590),16),.13),-.15),.0); put(b,pan(E(grince(rng,2.6,13,21,(172,281,455,760,1180),20),.10),.1),1.15)
+    t=1.05; i=0
+    while t<D-.8:
+        put(b,E2(stone_step(rng,.9,.7,.25,66),.13*(1 if i%2 else .8)),t); put(b,pan(E(bois(rng,rng.uniform(118,150),.17,.0026,.8,1.2),.15),rng.uniform(-.3,.3)),t+.004); put(b,pan(E(metal(rng,rng.uniform(210,240),.5,.0014,1.,.78),.030),.25),t+.018); t+=.50*rng.uniform(.9,1.12); i+=1
+    w=np.stack([gerbe(rng,D-1.1,env([(0,0),(.6,1),(2.6,.9),(D-1.1,0)],D-1.1),220,2600) for _ in (0,1)],1); put(b,w,1.1,.055); put(b,pan(bulles(rng,D-1.2,60,(220,1500),.1,.5),-.3),1.2,.22); return b
+def maillons(rng,D,rate,g=1.,f=(900,2100)):
+    b=buf(D)
+    for h in np.nonzero(rng.random(N(D))<np.broadcast_to(rate,N(D))/SR)[0]:
+        q=rng.uniform(*f); put(b,pan(corps(rng,q*np.array([1,1.62,2.41,3.3,4.6]),[1,.8,.55,.3,.15],np.array([.15,.12,.09,.06,.04])*rng.uniform(.6,1.4),.4,.0006,.03,split=14),rng.uniform(-.35,.35)),h/SR,g*rng.uniform(.2,1)*.12)
+    return b
+@son('chain',2,cible=-18,stereo=True,fin=.4)
+def chaine(rng,k):
+    D=2.3; b=maillons(rng,D,env([(0,10),(.08,60),(.8,34),(1.4,14),(1.75,0),(D,0)],D)); put(b,pan(E(frotte(rng,1.5,300,2200,42),.030),.05),.02); put(b,E2(st(corps(rng,[142,226,371,560,905,1420],[1,.9,.7,.5,.35,.2],[.4,.6,.5,.35,.25,.15],1.2,.0014)),.11),1.5); put(b,E2(stone_step(rng,.6,.5,.3,82),.09),1.5); return b
+@son('gate',1,cible=-15,stereo=True,fin=.6)
+def herse(rng,k):
+    # la chaîne file, le fer racle ses rainures de pierre, et la grille cogne au bout de sa course
+    D=4.8; t1=2.75; b=buf(D); u=np.clip(T(N(t1))/t1,0,1); put(b,maillons(rng,t1,18+46*u,1.1,(620,1700)),0)
+    s=noise(t1,rng,-1,ch=1)*np.clip(.3+.9*rnd(t1,30,rng),0,None)*env([(0,0),(.25,.7),(t1-.1,1),(t1,0)],t1); y=resbank(s,np.array([187,293,441,668,1015,1540.]),[.3,.26,.2,.16,.12,.08],[1,1,.9,.7,.45,.25]); put(b,pan(E(y,.12),-.1),0); put(b,st(E(lp(s,340),.07)),0)
+    put(b,pan(E(grince(rng,1.9,24,44,(410,655,1040),24),.035),.2),.5)
+    fe=np.array([58,94,141,203,296,418,607,880,1290,1850]); put(b,E2(strike(fe,[1,1,.95,.8,.65,.5,.36,.25,.16,.1],[1.5,1.9,1.7,1.4,1.1,.85,.6,.45,.3,.2],1.95,rng,split=3,contact=.0019,width=.5),.30),t1); put(b,E2(stone_step(rng,1.6,1.4,1.2,50),.26),t1); put(b,E2(strike(fe*1.01,np.linspace(.6,.05,10),np.full(10,.7),1.4,rng,split=4,contact=.0024,width=.5),.09),t1+.17); return b
+@son('shutter',2,cible=-18,fin=.2)
+def volets(rng,k):
+    x=vide(1.7); pose(x,E(grince(rng,.42,30,52,(520,840,1330),26),.040),0)
+    for t,g in ((.42,1),(.60,.75)): pose(x,E(bois(rng,rng.uniform(150,175),.11,.0018,.7,1.),.14*g),t); pose(x,E(masse(rng,80,.05,.3,.4),.09*g),t); pose(x,E(souffle(rng,.12,300,2400,.0015,.016),.06*g),t)
+    pose(x,E(corps(rng,[640,1105,1730,2580],[1,.8,.5,.3],[.12,.1,.08,.05],.5,.0009,split=12),.05),.86); pose(x,E(bois(rng,320,.05,.0016,.3),.05),.862); return piece(x,.12)      # le crochet
+@son('door_open',1,cible=-16,stereo=True,fin=.9)
+def porte(rng,k):
+    # le loquet, la porte qui ne s'est pas ouverte depuis mille ans, et la lumière qui entre comme du vent
+    D=5.2; b=buf(D); put(b,pan(E(corps(rng,[520,905,1480,2260],[1,.8,.5,.3],[.16,.12,.09,.06],.6,.0009,split=12),.075),.2),.05); put(b,pan(E(bois(rng,170,.09,.002,.5,1.),.085),.15),.09)
+    put(b,pan(E(grince(rng,2.7,7,15,(121,193,305,498,770),20),.13),.12),.42); put(b,pan(E(grince(rng,1.5,16,28,(232,377,611),24),.05),.2),1.5); put(b,E2(st(lp(noise(2.9,rng,-3)*np.clip(.4+.7*rnd(2.9,17,rng),0,None)*env([(0,0),(.5,1),(2.4,.8),(2.9,0)],2.9),170)),.07),.4)
+    a=wind(rng,D-.7,(330,1100),1)*env([(0,0),(1.4,.8),(2.6,1),(D-.7,0)],D-.7)[:,None]; put(b,E2(a,.055),.7); put(b,chaleur(((130.81,.8),(196,1),(392,.6),(587.33,.35)),D-1.5,env([(0,0),(1.6,1),(2.6,.5),(D-1.5,0)],D-1.5),rng,3,2600,.1),1.5,.028)
+    put(b,E2(stone_step(rng,.9,.6,.3,60),.12),3.12); put(b,pan(E(bois(rng,112,.2,.003,.9,1.2),.10),.35),3.12); return b
+@son('brazier_light',2,cible=-17,fin=.5)
+def allumer_brasero(rng,k):
+    D=2.9; x=vide(D); pose(x,E(frotte(rng,.2,700,3000,40),.02),0); pose(x,whoomp(rng,70,1.3,1.),.10,1.1); pose(x,flamme(rng,D-.1,1.7,1.5,16,5.5)*env([(0,0),(.12,2.1),(.8,1.1),(1.6,.7),(D-.1,0)],D-.1),.10,1.5)
+    pose(x,grain(rng,1.6,env([(0,10),(.2,85),(.7,35),(1.6,5)],1.6),(700,3600),(.002,.012),.035,.25),.12); pose(x,E(metal(rng,196,.5,.002,1.,.7),.018),.3); return piece(x)
+@son('brazier_out',2,cible=-17,fin=.4)
+def eteindre_brasero(rng,k):
+    # le couvercle de bronze, le feu étouffé, la vapeur
+    D=2.6; x=vide(D); pose(x,E(corps(rng,[118,187,276,398,561,790,1130],[1,.9,.8,.6,.4,.25,.15],[.5,.7,.55,.4,.3,.2,.12],1.4,.0016,split=3),.13),.004); pose(x,E(masse(rng,64,.08,.4,.6),.12),.004)
+    d=.5; pose(x,E(svf(noise(d,rng,-1),env([(0,3000),(.2,620),(d,110)],d,'exp'),2.,'bp')*env([(0,0),(.03,1),(.25,.6),(d,0)],d),.09),.015)
+    h=2.1; pose(x,E(bp(noise(h,rng,0),1300,6500,1)*np.clip(.55+.6*rnd(h,21,rng),0,None)*env([(0,0),(.09,1),(.5,.45),(h,0)],h),.045),.16); pose(x,grain(rng,1.6,45*np.exp(-T(N(1.6))/.4),(700,3400),(.002,.010),.02,.12),.2); return piece(x)
+
+# ═════════ LE CORBEAU ═════════
+def craa(rng,d,f,force=1.,creux=1.):
+    """la syrinx vibre mal : pulsations irrégulières, sous-harmonique, souffle ; un bec et une gorge pour résonateurs"""
+    n=N(d+.05); t=T(n); p=np.interp(t,[0,d*.12,d*.6,d],[f*.82,f*1.08,f,f*.72])*(1+.025*rnd(d+.05,28,rng)); js=rng.standard_normal(4096)*.045; ss=np.where(np.arange(4096)%2,.35,-.30)+rng.standard_normal(4096)*.22
+    g,op=_glot(p,np.full(n,.42),js,ss,0); g=sg.resample_poly(g,1,4)[:n]; op=sg.resample_poly(op,1,4)[:n]; s=g+.55*noise(d+.05,rng,-.5)*(.2+op); a=env([(0,0),(.018,.8),(d*.3,1),(d*.75,.7),(d,0),(d+.05,0)],d+.05); y=0
+    for fr,q,w in ((760*creux,5,.7),(1320*creux,6.5,1.),(1960,8,.85),(2900,8,.42),(4300,7,.16)): y=y+svf(s,fr*(1+.10*(env([(0,-.8),(d*.25,1),(d,-.6),(d+.05,-.6)],d+.05))),q,'bp')*w
+    return np.tanh(y*a*force*1.6)
+@son('crow',5,cible=-19,fin=.12)
+def corbeau(rng,k):
+    x=vide(1.9 if k in (1,3) else 1.); pose(x,E(craa(rng,[.42,.30,.55,.24,.36][k],[300,345,262,370,318][k],1.2,[1,1.04,.92,1.08,1][k]),.1),.01)
+    if k==1: pose(x,E(craa(rng,.36,330,1.1,1.),.09),.52)
+    if k==3: pose(x,E(craa(rng,.21,362,1.1,1.06),.08),.36); pose(x,E(craa(rng,.33,335,1.2,1.),.095),.70)
+    return piece(x,.12)
+@son('crow_wings',4,cible=-24,fin=.1)
+def ailes(rng,k):
+    x=vide(1.05); t=.02
+    for i in range([4,3,4,3][k]):
+        d=rng.uniform(.13,.17); e=env([(0,0),(d*.45,1),(d,0)],d); n=noise(d,rng,-1.5); w=svf(n,env([(0,380),(d*.5,1250),(d,480)],d)*rng.uniform(.9,1.1),1.,'bp')*e*np.clip(.65+.5*rnd(d,60,rng),0,None); pose(x,E(w,.075*(1-.13*i)),t); pose(x,E(lp(noise(d,rng,-3),210)*e,.045*(1-.1*i)),t); pose(x,E(frotte(rng,.05,1600,5200,120),.014),t+d*.55); t+=d+rng.uniform(.06,.09)
+    return x
+
+# ═════════ SIGNES ═════════
+@son('choice_low',1,cible=-24,stereo=True,fin=2.)
+def gravite(rng,k):
+    # une corde de contrebasse très loin, et la même un demi-ton faux, sous l'eau : on la sent plus qu'on ne l'entend
+    D=6.; b=buf(D); e=env([(0,0),(.9,1),(2.2,.8),(D,0)],D); put(b,chaleur(((49,1.),(98,.7),(103.83,.22),(147,.16)),D,e,rng,3,520,.03),0,.12); t=T(N(D))
+    put(b,st(np.sin(2*np.pi*49*t)+.6*np.sin(2*np.pi*49.42*t+1))*e[:,None],0,.07); put(b,st(E(masse(rng,49,.4,1.4,.1),.05)),0); return rev(b,'nef',.28,.9,wlp=900)
+@son('ui_move',5,cible=-27,fin=.02)
+def survol(rng,k):
+    # l'ongle sur une couverture de cuir
+    x=vide(.16); pose(x,E(corps(rng,np.array([410,690,1120,1760])*[1,1.06,.95,1.1,.98][k],[1,.6,.35,.15],[.03,.022,.015,.01],.12,.0016),.05),.003); pose(x,E(souffle(rng,.05,600,2800,.001,.005),.022),.003); return x
+@son('ui_ok',2,cible=-23,fin=.05)
+def valider(rng,k):
+    # un sceau pressé dans le papier
+    x=vide(.42); pose(x,E(bois(rng,[262,250][k],.05,.002,.3,.6),.06),.004); pose(x,E(masse(rng,104,.035,.2,.3),.05),.004); d=.2; pose(x,E(papier(rng,d,env([(0,0),(.03,1),(d,0)],d),.8,.8),.022),.02); return x
+@son('ui_back',2,cible=-25,fin=.05)
+def retour(rng,k):
+    # le feuillet qu'on repose
+    d=.24; x=vide(.4); pose(x,E(papier(rng,d,env([(0,0),(d*.6,1),(d,0)],d),.75,.7),.045),0); pose(x,E(souffle(rng,.09,170,1200,.003,.014,-2),.050),d*.85); return x
+@son('title_hit',1,cible=-12,stereo=True,fin=2.5,plafond=-1.5)
+def titre(rng,k):
+    # le bronze du héros et la dalle du puits, frappés ensemble ; derrière, l'accord de l'ombre reconnue qui s'ouvre et reste sans réponse
+    D=8.5; b=buf(D); s=buf(D); p=98.; r=np.array([.518,1,1.187,1.506,2.003,2.51,2.66,3.01,3.36,4.1,4.55,5.29,6.55])
+    put(b,E2(strike(p*r,[1,.8,.72,.3,1,.36,.42,.7,.26,.5,.2,.3,.15],[9,8,7,5,5,3.4,3,2.6,2.2,1.9,1.5,1.2,.8],D,rng,split=1.1,contact=.0018,width=.5),.26),.012); put(b,E2(stone_step(rng,2.2,1.5,1.0,46),.30),.010)
+    q=1.2; put(b,st(np.sin(2*np.pi*np.cumsum(env([(0,84),(.10,46),(q,36)],q))/SR)*env([(0,0),(.006,1),(.3,.5),(q,0)],q)),.012,.42); put(b,E2(bp(noise(1.4,rng,-2,ch=2),90,2600,1)*coup(N(1.4),.004,.12)[:,None],.14),.012)
+    for f,g,dt in ((51.91,1,.1),(103.83,1,.14),(155.56,.8,.2),(261.63,.7,.35),(392,.75,.5),(587.33,.38,.8)): d=D-dt; put(s,strings(f,d,env([(0,0),(1.0,1),(2.4,.8),(5.,.25),(d,0)],d),rng,4,1500 if f>200 else 900,.13,6),dt,.10*g)
+    put(s,choir([196,261.63,392],4.6,env([(0,0),(1.2,1),(2.4,.7),(4.6,0)],4.6),rng,'a'),.35,.5); return rev(b,'nef',.34,1,wlp=5200)+rev(s,'nef',.38,.85,pre=.03,wlp=4600)
+# événements rares posés par le moteur sur les ambiances
+@son('fond_craque',5,cible=-24,fin=.15)
+def maison_craque(rng,k):
+    d=rng.uniform(.18,.5); x=vide(d+.5); f=np.array([180,310,520,840])*rng.uniform(.8,1.3); pose(x,E(grince(rng,d,rng.uniform(14,26),rng.uniform(20,48),f,17),.05),.0)
+    if k%2: pose(x,E(bois(rng,rng.uniform(130,190),.09,.003,.4,1.),.08),d*.9)
+    return piece(x,.25)
+@son('fond_gravats',4,cible=-25,fin=.15)
+def gravats(rng,k):
+    x=vide(1.2); t=.01
+    for i in range(rng.integers(2,6)): pose(x,E(PIERRE(rng,1.2,8),.07*.72**i),t); t+=rng.uniform(.06,.22)
+    pose(x,grain(rng,.9,env([(0,60),(.3,24),(.9,0)],.9),(900,3400),(.002,.008),.02,.1),.01); return piece(x,.25)
+# la danse des coeurs : boum faible / boum fort, choisis selon la tension
+@son('coeur',2,cible=-20,fin=.1)
+def coeur(rng,k):
+    x=vide(.62); g=[.55,1.][k]
+    for t,f,a in ((.004,58,1.),(.225,74,.62)): d=.24; pose(x,np.sin(2*np.pi*np.cumsum(f*(1+.45*np.exp(-T(N(d))/.022)))/SR)*coup(N(d),.010,.050),t,.5*a); pose(x,E(lp(noise(.14,rng,-3),240+260*g)*coup(N(.14),.006,.022),.055*a*(.6+.6*g)),t); pose(x,E(corps(rng,[131,197,268],[1,.6,.3],[.07,.05,.04],.2,.006),.028*a*g),t)
+    return x

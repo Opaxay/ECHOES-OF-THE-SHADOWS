@@ -4,6 +4,7 @@
  */
 import { DT, VIEW_H, VIEW_W, type Action, type AudioEngine, type DrawSprite, type Flip, type FloorMat, type Input, type ItemId, type Light, type MusicId, type Occluder, type PlacedObject, type PropId, type Puppet, type Rect, type RoomDef, type SaveData, type Scene, type Screen, type SfxId, type SfxOpts, type SpriteSet, type Vec2, type Vec3 } from '../core/types';
 import type { BrazierState, BurstKind, EchoScene, Hotspot, Lantern, Level, LevelId, Player, Script, ShapeId, Watcher, World } from '../levels/api';
+import type { CharId, CharSet } from '../art/chars';
 import { PUPPET_ANIMS, updatePuppet } from '../puppets/index';
 import { Beliefs, type ShapeOptions } from './beliefs';
 import { Camera } from './camera';
@@ -19,7 +20,7 @@ import { Scripts } from './scripts';
 import { Snuff } from './snuff';
 import { Watchers } from './watcher';
 
-export interface Chars { hero: SpriteSet; veilleur: SpriteSet; corbeau: SpriteSet }
+export type Chars = Record<CharId, CharSet>;
 export interface WorldDeps {
   audio: AudioEngine; input: Input; models: Models;
   /** sprites des personnages ; absents des tests, la simulation s'en passe */

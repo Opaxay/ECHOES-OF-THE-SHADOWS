@@ -5,7 +5,7 @@
 import type { AudioEngine } from '../core/types';
 import type { GameInput } from '../input/input';
 import { bayer, blendOpaque, Buf, clamp, easeOut, fbm, hash, hex, noise, over, RAMP, rng, smooth, type Color } from './gfx';
-import { PAGE_H, PAGE_W, sketch, sketchId } from './sketches';
+import { drawnYet, PAGE_H, PAGE_W, sketch, sketchId } from './sketches';
 
 const GX = 240, TOP = 25;
 /** encre (4 tons), sanguine (2 tons) */
@@ -22,6 +22,8 @@ export class Journal {
   private readonly paper = new Map<number, Buf>(); private readonly page = new Map<string, Buf>();
   constructor(private readonly input: GameInput, private readonly audio: AudioEngine, private readonly learned: () => void) {}
 
+  /** Relie le livre et teinte ses premières pages d'avance : à faire quand l'écran est noir. */
+  warm() { this.book ??= this.bind(); this.endpaper(); for (const n of [0, 1, 2]) this.sheet(n); }
   get open() { return this.open_; }
   get visible() { return this.a > 0; }
   private get last() { return Math.max(0, Math.ceil((this.pages.length - 1) / 2)); }
@@ -135,7 +137,7 @@ export class Journal {
     const veil = this.veil; for (let i = 0; i < px.length; i++) px[i] = ((Math.round(veil[i]! * k) << 24) | 0x1e0b0d) >>> 0;
     this.book ??= this.bind(); b.blit(this.book, GX - PAGE_W - 9, y0 - 7); this.ribbon(b, y0);
     // le trait respire : trois dessins presque pareils, l'un après l'autre
-    const life = (still ? 0 : [0, 1, 2, 1][Math.floor(this.time * 3.2) % 4]) as 0 | 1 | 2, T = this.turn;
+    const T = this.turn, life = still || !this.prepare() ? 0 : [0, 1, 2, 1][Math.floor(this.time * 3.2) % 4] as 0 | 1 | 2;
     const leaf = (n: number) => this.leaf(n, life, this.fresh.has(this.pages[n] ?? '') ? Math.max(0, this.fresh.get(this.pages[n]!)!) : null);
     const [L, R] = this.ids(this.spread), [l0, r0] = T ? this.ids(T.from) : [L, R];
     if (!T) { b.blit(leaf(L), GX - PAGE_W, y0); b.blit(leaf(R), GX, y0); }
@@ -143,6 +145,13 @@ export class Journal {
     else { b.blit(leaf(L), GX - PAGE_W, y0); b.blit(leaf(r0), GX, y0); this.fold(b, leaf(R), leaf(l0), y0, 1 - T.t); }
     if (!T) this.corners(b, y0);
     this.light(b, y0);
+  }
+  /** Au repos, un seul gros travail par image : les variantes du trait, puis les pages voisines. Vrai quand le trait peut trembler. */
+  private prepare(): boolean {
+    if (this.turn || this.a < 1) return false; const ids = (s: number) => this.ids(s).filter(n => n >= 0), here = ids(this.spread).map(n => this.pages[n]).filter(p => p !== undefined);
+    for (const l of [1, 2] as const) for (const p of here) if (!drawnYet(p, l)) { sketch(p, l); return false; }
+    for (const s of [this.spread + 1, this.spread - 1]) if (s >= 0 && s <= this.last) for (const n of ids(s)) { if (!this.paper.has(n)) { this.sheet(n); return true; } const p = this.pages[n]; if (p && !drawnYet(p, 0)) { sketch(p, 0); return true; } }
+    return true;
   }
   private readonly veil = Uint8Array.from({ length: 480 * 270 }, (_, i) => Math.round(255 * clamp(.62 + Math.hypot((i % 480 - 240) / 300, (i / 480 - 130) / 190) * .3)));
   /** Coin qui se soulève : la suite existe et la souris est dessus, ou l'on insiste alors qu'il n'y a plus rien. */

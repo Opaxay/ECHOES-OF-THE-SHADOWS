@@ -118,11 +118,14 @@ export const PUITS: RoomDef = {
   lights: [],
   spawn: {
     // le réveil : le tas à 20 px du mur, sous le rond de soleil ; sa flamme juste est à (+24, +36), sur le sec
+    // `hero` doit rester en tête : c'est l'arrivée par défaut
     hero: { x: 352, y: 238 }, lantern: { x: 312, y: 246 }, tas_puits: { x: 384, y: 216 },
+    // reprises : après le réveil, le chien apprivoisé, la vraie échelle descendue
+    reveil: { x: 352, y: 238 }, ami: { x: 268, y: 272 }, remonte: { x: 556, y: 214 },
     // mur ouest
     corps: { x: 191, y: 213 }, manteau: { x: 190, y: 213 }, cerfvolant: { x: 214, y: 217 }, chien: { x: 192, y: G.wallY }, nid: { x: G.nest.x, y: G.nest.y }, bougie: { x: 236, y: 262 },
     // à trouver
-    balle: { x: 252, y: 318 }, chaise: { x: 412, y: 394 }, branche: { x: 172, y: 316 }, cage: { x: 590, y: 344 },
+    balle: { x: 252, y: 318 }, chaise: { x: 412, y: 394 }, branche: { x: 172, y: 316 }, cage: { x: 284, y: 230 },
     // sortie : pied de l'échelle, seuil de la galerie (z = PUITS_GEO.gallery.z), crochet au mur
     echelle: { x: G.ladder.x, y: 204 }, galerie: { x: G.gallery.x, y: 188 }, crochet: { x: 609, y: G.wallY },
     lanterne_echelle: { x: G.ladder.x, y: 298 }, chaise_echelle: { x: G.ladder.x, y: 266 },

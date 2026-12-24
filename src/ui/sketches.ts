@@ -278,6 +278,8 @@ export const SKETCH_IDS = Object.keys(SKETCH);
 export const sketchId = (id: string): string | null => SKETCH[id] ? id : ALIAS[id] ?? null;
 
 const drawn = new Map<string, Drawing>();
+/** Déjà dessiné ? Un croquis coûte plusieurs dizaines de ms : on n'en fait qu'un à la fois. */
+export const drawnYet = (id: string, life: 0 | 1 | 2) => drawn.has(id + life);
 export function sketch(id: string, life: 0 | 1 | 2): Drawing {
   const key = id + life; let d = drawn.get(key); if (!d) { const k = new Ink(SKETCH_IDS.indexOf(id) + 1, life); SKETCH[id]!(k); drawn.set(key, d = k.done()); } return d;
 }

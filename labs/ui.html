@@ -22,12 +22,11 @@ const q = new URLSearchParams(location.search), $ = id => document.getElementByI
 const real = Object.values(import.meta.glob('/src/audio/index.ts'))[0], sons = [];
 const audio = real && !q.has('muet') ? (await real()).createAudio() : quietAudio();
 const sfx = audio.sfx.bind(audio); audio.sfx = (n, o) => { sons.unshift(n); sons.length = Math.min(sons.length, 6); sfx(n, o); };
-for (const k of ['pointerdown', 'keydown']) addEventListener(k, () => { audio.unlock().catch(() => {}); });
 
 const input = createInput(), ui = createUI({ canvas: $('ui'), input, audio });
 input.attach($('ui'), ui.toView);
 const cadrer = () => { const v = $('vue'), r = ui.fit(v.clientWidth, v.clientHeight, devicePixelRatio); Object.assign($('jeu').style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' }); };
-ui.onOptions = cadrer; addEventListener('resize', cadrer); cadrer();
+ui.onOptions = cadrer; addEventListener('resize', cadrer);
 
 const monde = { player: { pos: { x: 240, y: 150 }, z: 0, bag: ['chaise', 'cerfvolant', 'balle', null], slot: 0 }, hand: { out: false, pose: [0, 1, 2, 3].map(() => ({ yaw: 0, flip: 0 })) }, journal: SKETCH_IDS.slice(0, 5) };
 let phase = 'jeu', temps = 0, manuel = q.has('manuel'), cout = 0;
@@ -37,7 +36,7 @@ const g = $('jeu').getContext('2d'), fond = document.createElement('canvas'); fo
 
 function pas() {
   input.update(); temps += DT;
-  if (phase === 'titre') { const c = ui.updateTitle(DT); if (c && c !== 'quit') { phase = 'jeu'; if (c === 'new') ui.setHints([]); } return; }
+  if (phase === 'titre') { const c = ui.updateTitle(DT); if (c && c !== 'quit') { phase = 'jeu'; } return; }
   const c = ui.update(DT); if (c === 'title') { titre(); return; } if (ui.blocking) return;
   const p = monde.player; p.pos.x += input.move.x * 72 * DT; p.pos.y += input.move.y * 72 * DT;
   if (input.pressed('slotNext')) p.slot = (p.slot + 1) % 4; if (input.pressed('slotPrev')) p.slot = (p.slot + 3) % 4; [1, 2, 3, 4].forEach(n => { if (input.pressed('slot' + n)) p.slot = n - 1; });
@@ -58,7 +57,7 @@ const boutons = {
 };
 for (const [n, f] of Object.entries(boutons)) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { f(); $('ui').focus(); }; $('actions').append(b); }
 $('actions').append(Object.assign(document.createElement('h2'), { textContent: 'Touches montrées une fois' }));
-for (const a of ['move', 'aim', 'lantern', 'use', 'raise', 'rotR', 'flip', 'veil', 'bell', 'journal', 'slotNext']) { const b = document.createElement('button'); b.textContent = a; b.onclick = () => { ui.setHints([]); ui.showHint(a); $('ui').focus(); }; $('actions').append(b); }
+for (const a of ['move', 'aim', 'lantern', 'use', 'raise', 'rotR', 'flip', 'veil', 'bell', 'journal', 'slotNext']) { const b = document.createElement('button'); b.textContent = a; b.onclick = () => { ui.hints = []; ui.showHint(a); $('ui').focus(); }; $('actions').append(b); }
 
 let avant = performance.now(), reste = 0;
 const image = t => {
