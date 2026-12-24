@@ -50,7 +50,7 @@ export class Voices {
   }
 
   play(id: ClipId, o: SfxOpts = {}) {
-    const mix: Mix = id in BANK ? BANK[id as SfxId] : EXTRA[id as keyof typeof EXTRA], name = this.file(id, o), path = this.take(name, o.takes ?? mix.usual); if (!path) return;
+    const mix: Mix = id in BANK ? BANK[id as SfxId] : EXTRA[id as keyof typeof EXTRA], name = this.file(id, o), path = this.take(name, o.takes ?? (this.echo > .35 && mix.recalled || mix.usual)); if (!path) return;
     // rideau fermé : ce qui n'est pas épargné au moment de l'appel est perdu, pas remis à plus tard
     if (id.startsWith('watcher_') && o.x !== undefined && o.y !== undefined) this.giant = { x: o.x, y: o.y };
     const asked = this.g.now, clip = this.loader.get(path), q = this.quiet, spared = !!q && mix.bus !== 'menu' && this.spares(id); if (q && !spared && mix.bus !== 'menu' && asked >= q.at) return;
@@ -94,14 +94,14 @@ export class Voices {
     if (mix.wet && !(spared && BODY.has(id))) { const s = ctx.createGain(); s.gain.value = mix.wet * (spot ? spot.wet / Math.max(spot.gain, .02) : 1); out.connect(s).connect(bus === 'souvenir' ? g.pastSend : g.roomSend); }
     const lead = clip.lead; src.start(at, lead); const voice: Voice = { id, src, out, tail, end: at + (clip.buffer.duration - lead) / rate, aside: null }; this.live.push(voice); if (spared) this.pass(voice);
     if (mix.quake) {
-      const far = spot ? hear(o.x! - this.ear.x, o.y! - this.ear.y, (mix.reach ?? 150) * 1.5).gain : 1, s = ctx.createGain(), hit = at + Math.max(0, impact(clip.buffer) - lead) / rate;
+      const far = spot ? hear(o.x! - this.ear.x, o.y! - this.ear.y, mix.reach).gain : 1, s = ctx.createGain(), hit = at + Math.max(0, impact(clip.buffer) - lead) / rate;
       // seul le choc passe dans le sol, pas la chaîne qui traîne : des graves qui se recouvrent ne pèsent plus rien
-      s.gain.value = 0; s.gain.setTargetAtTime(level * far * .5, Math.max(at, hit - .03), .006); s.gain.setTargetAtTime(0, hit + .12, .09); src.connect(s).connect(g.ground);
+      s.gain.value = 0; s.gain.setTargetAtTime(level * far * .4, Math.max(at, hit - .03), .006); s.gain.setTargetAtTime(0, hit + .12, .09); src.connect(s).connect(g.ground);
       g.quake(mix.quake * far * Math.min(1, level), hit);
     }
     if (mix.duck) g.duck([g.music.duck, g.beds.duck], db(mix.duck.db), mix.duck.hold, mix.duck.back, at - now);
-    // l'exécution de la lanterne : le monde entier se tait, à l'instant où l'éteignoir est posé
-    if (id === 'lantern_snuff') { g.duck([g.music.duck, g.beds.duck], 0, 1.7, 3, at - now); g.duck([g.world.duck], 0, 1.05, 1.2, at - now + .56); }
+    // l'exécution de la lanterne : le choc, sec, puis deux secondes sans rien. Les effets se rouvrent un peu avant la cloche lointaine qui rend le monde ; l'air du lieu, lui, revient lentement (Air.gasp)
+    if (id === 'lantern_snuff') { g.duck([g.music.duck, g.beds.duck], 0, 1.7, 3, at - now); g.duck([g.world.duck], 0, 1.4, .2, at - now + .56); }
   }
   private cut(v: Voice) { glide(v.out.gain, 0, .04, this.g.now); try { v.src.stop(this.g.now + .1); } catch { /* déjà finie */ } this.live.splice(this.live.indexOf(v), 1); }
   get count() { return this.live.length; }

@@ -10,8 +10,8 @@ import { TRACKS, type Track } from './tracks';
  */
 class Deck {
   readonly out: GainNode; idle = 0; private on = false; private bend = 1; private fade = 0; private level = 0;
-  private src: AudioBufferSourceNode | null = null; private buffer: AudioBuffer | null = null; private loading = false; private ride: GainNode; private curve: Float32Array | null = null; private at = 0; private began = 0; private loop = 1; private held = false;
-  constructor(private g: Graph, public track: Track) { this.out = g.ctx.createGain(); this.out.gain.value = 0; this.out.connect(track.past ? g.musicPast : g.music.in); this.ride = g.ctx.createGain(); this.ride.connect(this.out); void this.load(); }
+  private src: AudioBufferSourceNode | null = null; private buffer: AudioBuffer | null = null; private loading = false; private ride: GainNode; private shelf: BiquadFilterNode; private curve: Float32Array | null = null; private at = 0; private began = 0; private loop = 1; private held = false;
+  constructor(private g: Graph, public track: Track) { this.out = g.ctx.createGain(); this.out.gain.value = 0; this.out.connect(track.past ? g.musicPast : g.music.in); this.ride = g.ctx.createGain(); this.shelf = g.ctx.createBiquadFilter(); this.shelf.type = 'lowshelf'; this.shelf.frequency.value = track.thump?.below ?? 200; this.shelf.gain.value = track.thump?.rest ?? 0; this.ride.connect(this.shelf).connect(this.out); void this.load(); }
   private async load() {
     if (this.loading || this.buffer) return; this.loading = true;
     // l'ogg d'abord ; un navigateur qui ne le décode pas (Safari ancien) prend le mp3 du même nom
@@ -41,7 +41,8 @@ class Deck {
   get rested() { return !this.on; }
   free() { this.buffer = null; }
   warm() { void this.load(); }
-  update(dt: number, bend: number) {
+  update(dt: number, bend: number, tension: number) {
+    if (this.on && this.track.thump) this.shelf.gain.setTargetAtTime(this.track.thump.rest - 17 * clamp(tension / .25, 0, 1), this.g.now, .35);
     if (this.on && this.curve) this.ride.gain.setTargetAtTime(this.curve[Math.floor(this.time ?? 0) % this.curve.length]!, this.g.now, .4);
     if (this.idle > 0 || !this.on) this.idle += dt; if (this.on && this.idle > this.fade * 2 + .2) { this.on = false; this.pause(); }
     if (this.on && Math.abs(bend - this.bend) > .0005) { this.at = this.time ?? this.at; this.began = this.g.now; this.bend = bend; this.src?.playbackRate.setValueAtTime(bend, this.g.now); }
@@ -72,7 +73,11 @@ export class Music {
   // une platine par fichier : deux moments qui partagent un morceau se le passent sans le relancer
   private decks = new Map<string, Deck>(); private now: Deck | null = null; private last: Deck | null = null; private next: Deck | null = null; private hunt = false; private since = 0; private held = false; private chore = 0;
   constructor(private g: Graph) {}
-  private deck(t: Track): Deck { let d = this.decks.get(t.file); if (!d) { this.decks.set(t.file, d = new Deck(this.g, t)); d.hold(this.held); } return d; }
+  private deck(t: Track): Deck {
+    let d = this.decks.get(t.file);
+    // la place se fait avant le décodage, pas après : sinon les deux morceaux pèsent ensemble un instant
+    if (!d?.size) this.tidy((t.exact ?? 60) * this.g.ctx.sampleRate * 8, t.file); if (!d) { this.decks.set(t.file, d = new Deck(this.g, t)); d.hold(this.held); } return d;
+  }
 
   /** le morceau d'un lieu où l'on entre se prépare avant d'être demandé */
   expect(id: MusicId) { const t = id === 'silence' ? null : TRACKS[id]; if (t) { this.next = this.deck(t); this.next.warm(); } }
@@ -85,9 +90,11 @@ export class Music {
     for (const next of [TRACKS.echo, TRACKS.veilleur]) if (next) this.deck(next);
     if (d !== this.now) this.now?.down(fade); this.now = d; d.up(Math.max(.05, fade), this.hunt && t?.file !== TRACKS.veilleur?.file ? .14 : 1);
   }
-  get playing(): Track | null { return this.now?.track ?? null; }
+  /** celui qu'on entend devant */
+  private get front(): Deck | null { return this.hunt ? this.decks.get(TRACKS.veilleur?.file ?? '') ?? null : this.now; }
+  get playing(): Track | null { return this.front?.track ?? null; }
   /** Le battement du danger se cale sur le temps fort du morceau : même quand il bat plus vite que lui. */
-  get pulse(): Beat | null { const p = this.now?.track.pulse, t = this.now?.time; return p && t != null && !this.hunt ? beatAt(p, t) : null; }
+  get pulse(): Beat | null { const d = this.front, p = d?.track.pulse, t = d?.time; return p && t != null ? beatAt(p, t) : null; }
   /** silence voulu : tout s'arrête sur place */
   hold(v: boolean) { if (v === this.held) return; this.held = v; for (const d of this.decks.values()) d.hold(v); }
 
@@ -97,14 +104,14 @@ export class Music {
     if (!d) this.hunt = false;
     else if (!this.hunt && tension > .8 && this.now) { this.hunt = true; this.since = 0; d.track = chase!; d.up(.25, 1, true); this.now.up(.5, .14); }
     else if (this.hunt && ((tension < .42 && this.since > 4) || !this.now || tension < .02)) { this.hunt = false; d.down(this.now && tension > .02 ? 3 : .3); this.now?.up(3); }
-    for (const k of this.decks.values()) k.update(dt, 1 - .045 * echo); if ((this.chore -= dt) < 0) { this.chore = 1; this.tidy(); }
+    for (const k of this.decks.values()) k.update(dt, 1 - .045 * echo, tension); if ((this.chore -= dt) < 0) { this.chore = 1; this.tidy(); }
   }
   get chasing() { return this.hunt; }
   /** octets de musique décodée */
   get weight() { let n = 0; for (const d of this.decks.values()) n += d.size; return n; }
   /** Rend la mémoire des morceaux quittés : dès le fondu fini si la place manque, sinon après 45 s, le temps d'un aller-retour. Celui du lieu ne part qu'en dernier recours. */
-  private tidy() {
-    let total = this.weight; const stay = [this.now, this.decks.get(TRACKS.echo?.file ?? ''), this.decks.get(TRACKS.veilleur?.file ?? '')], rank = (d: Deck) => d === this.next ? -1 : d.idle;
-    for (const d of [...this.decks.values()].filter(d => d.size && d.rested && !stay.includes(d)).sort((a, b) => rank(b) - rank(a))) if (d === this.next ? this.now && total > BUDGET : total > BUDGET || d.idle > 45) { total -= d.size; d.free(); }
+  private tidy(coming = 0, file = '') {
+    let total = this.weight + coming; const stay = [this.now, this.decks.get(TRACKS.echo?.file ?? ''), this.decks.get(TRACKS.veilleur?.file ?? '')], rank = (d: Deck) => d === this.next ? -1 : d.idle;
+    for (const d of [...this.decks.values()].filter(d => d.size && d.rested && !stay.includes(d) && d.track.file !== file).sort((a, b) => rank(b) - rank(a))) if (d === this.next ? this.now && total > BUDGET : total > BUDGET || d.idle > 45) { total -= d.size; d.free(); }
   }
 }

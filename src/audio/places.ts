@@ -61,30 +61,30 @@ const P = PUITS_GEO, L = LAVOIR_GEO, M = SEUIL_PLAN, D = DEHORS_PLAN, mid = (b: 
 export const PLACES: Record<PlaceId, Place> = {
   // un tube de pierre : tout vient d'en haut, sauf l'eau
   puits: {
-    wind: 'fond_puits', draft: 'margelle', beds: { wind: -14, hum: -25 }, every: [3, 9],
-    sources: [s('margelle', P.cx, -150, 330, -9, { wind: true }), s('eau_noire', P.hole.x, P.hole.y, 85, -7), s('clapot', P.pool.x, P.pool.y, 80, -11), s('suintement', 206, P.wallY, 60, -14), s('suintement', P.butR.x0 - 40, P.wallY, 60, -16, { rate: .88 })],
+    wind: 'fond_puits', draft: 'margelle', beds: { wind: -14, hum: -29 }, every: [3, 9],
+    sources: [s('margelle', P.cx, -150, 330, -6, { wind: true }), s('eau_noire', P.hole.x, P.hole.y, 85, -4), s('clapot', P.pool.x, P.pool.y, 80, -8), s('suintement', 206, P.wallY, 60, -11), s('suintement', P.butR.x0 - 40, P.wallY, 60, -13, { rate: .88 })],
     events: [e('fond_goutte', 4, [P.hole, P.pool, { x: 190, y: 330 }]), e('chainon', 2, [{ x: 318, y: P.wallY }, { x: 512, y: P.wallY }]), e('poulie', 1, [{ x: P.cx, y: -90 }]), e('cuve', 1.5, [P.tub]), e('vase', 1.5, [P.wheel, { x: 452, y: 372 }, { x: 226, y: 352 }]),
-      e('fond_gravats', 1, [{ x: 170, y: 206 }, { x: 560, y: 200 }, { x: 704, y: 292 }]), e('balancier', 1, [{ x: 687, y: 262 }], { still: true, rare: 170 })],
+      e('fond_gravats', 1, [{ x: 170, y: 206 }, { x: 560, y: 200 }, { x: 704, y: 292 }]), e('balancier', .5, [{ x: 687, y: 262 }], { still: true, rare: 170 })],
   },
   // l'eau partout : le canal coupe la salle en deux et dit toujours de quel côté on est
   lavoir: {
-    wind: 'fond_lavoir', draft: 'escalier', beds: { wind: -14, hum: -27 }, every: [2.5, 8],
-    sources: [s('grille', mid(L.canal), L.wallY + 4, 95, -8), s('gue', mid(L.canal), (L.ford.y0 + L.ford.y1) / 2, 85, -8), ...L.basins.map((b, i) => s('bassin', mid(b), (b.y0 + b.y1) / 2, 60, -12, { rate: [1, 1.12, .9][i] })), s('escalier', mid(L.stairs), L.wallY - 16, 130, -10, { wind: true }), s('galerie', mid(L.gallery), L.wallY - 16, 120, -10)],
+    wind: 'fond_lavoir', draft: 'escalier', beds: { wind: -14, hum: -31 }, every: [2.5, 8],
+    sources: [s('grille', mid(L.canal), L.wallY + 4, 95, -3), s('gue', mid(L.canal), (L.ford.y0 + L.ford.y1) / 2, 85, -3), ...L.basins.map((b, i) => s('bassin', mid(b), (b.y0 + b.y1) / 2, 60, -5, { rate: [1, 1.12, .9][i] })), s('escalier', mid(L.stairs), L.wallY - 16, 130, -3, { wind: true }), s('galerie', mid(L.gallery), L.wallY - 16, 120, -4)],
     events: [e('linge_goutte', 4, L.cloths.map(c => ({ x: mid(c), y: c.y }))), e('linge_lourd', 2, L.cloths.map(c => ({ x: mid(c), y: c.y })), { wind: true }), e('roue_bois', 1.5, [{ x: 604, y: 236 }, { x: L.bridge.postX, y: L.bridge.postN }, { x: L.bridge.stubX, y: 297 }]), e('chainon', 1, [{ x: L.chain.x, y: L.wallY }]),
       e('bonde', 1, [{ x: 589, y: 206 }, { x: 331, y: 399 }, { x: 912, y: 399 }]), e('clapot_pierre', 2, [{ x: L.canal.x0, y: 230 }, { x: L.canal.x1, y: 352 }, { x: L.canal.x0, y: 410 }]), e('bronze_loin', 1, [{ x: mid(L.alcove), y: L.wallY - 14 }], { still: true, rare: 75 })],
     answer: { to: 'bell', id: 'bronze_loin', x: mid(L.alcove), y: L.wallY - 14, gain: 1.6 },
   },
   // tout est étouffé : on n'entend bien que ce qui est proche, et le bois
   maison: {
-    wind: 'fond_maison', draft: 'courant', beds: { wind: -13, hum: -22 }, every: [4, 12],
-    sources: [s('courant', mid(M.porte), M.mur, 75, -11, { wind: true }), s('conduit', mid(M.atre), M.atre.fond, 80, -9, { wind: true }), s('fenetre', mid(M.volets), M.mur, 85, -8, { wind: true }), s('cave', mid(M.trappe), (M.trappe.y0 + M.trappe.y1) / 2, 60, -9)],
+    wind: 'fond_maison', draft: 'courant', beds: { wind: -15, hum: -27 }, every: [4, 12],
+    sources: [s('courant', mid(M.porte), M.mur, 75, -4, { wind: true }), s('conduit', mid(M.atre), M.atre.fond, 80, -3, { wind: true }), s('fenetre', mid(M.volets), M.mur, 85, -2, { wind: true }), s('cave', mid(M.trappe), (M.trappe.y0 + M.trappe.y1) / 2, 60, -3)],
     events: [e('poutre', 2, [{ x: mid(M.montantA), y: M.mur }, { x: mid(M.montantB), y: M.mur }, { x: 420, y: 120 }, { x: 760, y: 200 }]), e('fond_craque', 2, [{ x: 200, y: 230 }, { x: 420, y: 290 }, { x: 690, y: 280 }]), e('volet', 2, [{ x: mid(M.volets), y: M.mur }], { wind: true }), e('suie', 1, [{ x: mid(M.atre), y: M.atre.fond }]),
       e('vaisselle', 1, [{ x: mid(M.vaisselier), y: M.vaisselier.y0 }]), e('papier_mobile', 1, [{ x: mid(M.lit), y: M.mur }], { wind: true }), e('vrillette', 1.5, [{ x: mid(M.montantB), y: M.mur }, { x: mid(M.montantA), y: M.mur }], { still: true, rare: 40 })],
   },
   // le vent d'abord. Une petite flamme au pied de chaque tas : on ne l'entend qu'en s'arrêtant dessus
   dehors: {
-    wind: 'fond_dehors', draft: 'breche', beds: { wind: -9, hum: -21 }, every: [3, 9],
-    sources: [s('arbre', D.arbre.x, D.arbre.y - 60, 110, -8, { wind: true }), s('corde_linge', 500, D.nord, 90, -10, { wind: true }), ...D.breches.map((b, i) => s('breche', mid(b), D.nord - 14, 100, -9, { wind: true, rate: [1, .84][i] })), ...RESTES.map((r, i) => s('fire', r.x + 8, r.y, 22, -21, { rate: 1.5 + (i % 3) * .12 }))],
+    wind: 'fond_dehors', draft: 'breche', beds: { wind: -9, hum: -25 }, every: [3, 9],
+    sources: [s('arbre', D.arbre.x, D.arbre.y - 60, 110, 0, { wind: true }), s('corde_linge', 500, D.nord, 90, -1, { wind: true }), ...D.breches.map((b, i) => s('breche', mid(b), D.nord - 14, 100, -2, { wind: true, rate: [1, .84][i] })), ...RESTES.map((r, i) => s('fire', r.x + 8, r.y, 22, -17, { rate: 1.5 + (i % 3) * .12 }))],
     events: [e('planches', 2, [{ x: mid(D.facade.porte), y: D.nord }], { wind: true }), e('lampions', 3, [{ x: D.arbre.x, y: D.arbre.y - 50 }], { wind: true }), e('ruban', 2, [{ x: D.arbre.x + 14, y: D.arbre.y - 40 }, { x: 470, y: D.nord }], { wind: true }), e('pierre_travaille', 1.5, [{ x: 560, y: 190 }, { x: 690, y: 190 }, { x: D.pilier.x1, y: 214 }]), e('au_loin', 1, [{ x: 260, y: -120 }, { x: 820, y: -120 }], { rare: 45 })],
   },
 };

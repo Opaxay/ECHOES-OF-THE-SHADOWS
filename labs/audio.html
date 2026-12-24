@@ -6,7 +6,7 @@
   h1 { font-size:16px; color:var(--clair); margin:0; font-weight:600 } h2 { font-size:13px; color:var(--braise); margin:0 0 10px; font-weight:600 } main { padding:20px 22px 60px; display:grid; grid-template-columns:repeat(auto-fill,minmax(400px,1fr)); gap:18px; align-items:start }
   section { background:var(--pan); border:1px solid var(--trait); padding:14px 16px } .row { display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin:0 0 7px } .row>span { width:128px; flex:none; overflow:hidden; text-overflow:ellipsis } .row.vide>span { opacity:.45 } .row em { font-style:normal; opacity:.45 }
   button { font:inherit; color:var(--clair); background:#241c40; border:1px solid var(--trait); padding:3px 9px; cursor:pointer } button:hover { background:#35244f } button:focus-visible,input:focus-visible,select:focus-visible { outline:2px solid var(--eau); outline-offset:1px } button.on { background:var(--braise); color:var(--fond); border-color:var(--braise) } button.go { background:var(--rouge) }
-  .curs { display:flex; flex-wrap:wrap; gap:6px 20px } label { display:flex; gap:8px; align-items:center } input[type=range] { width:118px; accent-color:var(--braise) } select { font:inherit; background:#241c40; color:var(--clair); border:1px solid var(--trait); padding:3px } canvas { display:block; background:#080714; border:1px solid var(--trait) } #plan { width:100%; height:200px; cursor:crosshair; touch-action:none } p { margin:0 0 10px; max-width:60ch; opacity:.8 }
+  .curs { display:flex; flex-wrap:wrap; gap:6px 20px } label { display:flex; gap:8px; align-items:center } input[type=range] { width:118px; accent-color:var(--braise) } select { font:inherit; background:#241c40; color:var(--clair); border:1px solid var(--trait); padding:3px } canvas { display:block; background:#080714; border:1px solid var(--trait) } #plan { width:100%; cursor:crosshair; touch-action:none } p { margin:0 0 10px; max-width:60ch; opacity:.8 }
 </style></head><body>
 <header><h1>Labo audio</h1><div class="curs" id="curseurs"></div><canvas id="spectre" width="300" height="64"></canvas></header>
 <main id="main"></main>
@@ -14,6 +14,7 @@
 import { createAudio } from '../src/audio/index.ts';
 import { BANK, EXTRA } from '../src/audio/bank.ts';
 import { TAKES } from '../src/audio/manifest.ts';
+import { PLACES } from '../src/audio/places.ts';
 import { TRACKS } from '../src/audio/tracks.ts';
 import { sfxPath } from '../src/audio/loader.ts';
 // le labo est servi depuis /labs/ : les chemins des sons partent de la racine
@@ -25,37 +26,61 @@ const opts = () => ({ ...(st.situe ? { x: st.x, y: st.y } : {}), ...(st.objet ? 
 const btn = (t, f, c = '') => $('button', { textContent: t, onclick: f, className: c });
 // ── réglages permanents
 const vol = { master: 1, music: 1, sfx: 1 }, slide = (t, v, f, max = 1) => { const i = $('input', { type: 'range', min: 0, max, step: .01, value: v }); i.oninput = () => f(+i.value); return $('label', {}, t, i); };
-document.querySelector('#curseurs').append(slide('général', 1, v => { vol.master = v; a.volumes(vol); }), slide('musique', 1, v => { vol.music = v; a.volumes(vol); }), slide('effets', 1, v => { vol.sfx = v; a.volumes(vol); }), slide('danger', 0, v => a.tension(v)), slide('écho', 0, v => a.echo(v)));
+document.querySelector('#curseurs').append(slide('général', 1, v => { vol.master = v; a.volumes(vol); }), slide('musique', 1, v => { vol.music = v; seul.checked = false; a.volumes(vol); }), slide('effets', 1, v => { vol.sfx = v; a.volumes(vol); }), slide('danger', 0, v => a.tension(v)), slide('écho', 0, v => a.echo(v)));
 // ── lieu, musique
 const only = (row, b) => { for (const x of row.querySelectorAll('button')) x.classList.toggle('on', x === b); };
-const lieux = $('div', { className: 'row' }, $('span', { textContent: 'lieu' })); for (const [n, id] of [['puits', 'puits'], ['lavoir', 'lavoir'], ['maison', 'seuil'], ['dehors', 'dehors']]) lieux.append(btn(n, e => { a.place(id); only(lieux, e.target); }));
 const mus = $('div', { className: 'row' }, $('span', { textContent: 'musique' })); for (const id of [...Object.keys(TRACKS), 'silence']) mus.append(btn(id, e => { a.music(id, 2); only(mus, e.target); }));
 const boucles = $('div', { className: 'row' }, $('span', { textContent: 'boucles' })); for (const id of ['fire', 'water', 'wind', 'hum', 'crowd']) boucles.append(btn(id, e => { const on = !st.loops.has(id); on ? st.loops.add(id) : st.loops.delete(id); a.loop('labo:' + id, id, on ? { gain: 1, ...opts() } : null); e.target.classList.toggle('on', on); }));
-box('Lieu, musique, boucles', 'Le lieu change la réverbération et le fond. « danger » au-delà de 0,8 lance la poursuite.', lieux, mus, boucles);
+box('Musique, boucles', '« danger » au-delà de 0,4 efface les bruits du lieu, comme quand un veilleur écoute ; au-delà de 0,8, il lance la poursuite.', mus, boucles);
 // ── scènes
 const wait = s => new Promise(r => setTimeout(r, s * 1000)), ramp = async (f, from, to, s) => { for (let i = 0; i <= s * 30; i++) { f(from + (to - from) * i / (s * 30)); await wait(1 / 30); } };
 box('En situation', 'De petites scènes, pour juger les sons ensemble.', $('div', { className: 'row' },
-  btn('marcher', async () => { for (let i = 0; i < 14; i++) { a.sfx(['step_stone', 'step_water', 'step_wood'][Math.floor(i / 5)], { x: 0, y: 0, gain: .75 }); await wait(.36); } }),
-  btn('cloche → souvenir', async () => { a.sfx('bell'); await wait(1.4); a.sfx('echo_in'); await ramp(v => a.echo(v), 0, 1, 1.6); a.sfx('knock', { x: 60, y: -40 }); await wait(.5); a.sfx('knock', { x: 60, y: -40 }); await wait(3.5); a.sfx('echo_out'); await ramp(v => a.echo(v), 1, 0, 1.6); }),
+  btn('marcher', async () => { for (let i = 0; i < 14; i++) { a.sfx(['step_stone', 'step_water', 'step_wood'][Math.floor(i / 5)], { gain: .75 }); await wait(.36); } }),
+  btn('cloche → souvenir', async () => { a.sfx('bell'); await wait(1.4); a.sfx('echo_in'); await ramp(v => a.echo(v), 0, 1, 1.6); a.sfx('knock', { x: hero.x + 60, y: hero.y - 40 }); await wait(.5); a.sfx('knock', { x: hero.x + 60, y: hero.y - 40 }); await wait(3.5); a.sfx('echo_out'); await ramp(v => a.echo(v), 1, 0, 1.6); }),
   btn('ombre reconnue', async () => { a.sfx('belief_rise'); await wait(2.6); a.sfx('belief_lock'); }), btn('ombre qui casse', async () => { a.sfx('shadow_solid'); await wait(2); a.sfx('belief_break'); }),
   btn('traque', async () => { await ramp(v => a.tension(v), 0, .6, 4); await ramp(v => a.tension(v), .6, 1, 1); await wait(6); await ramp(v => a.tension(v), 1, 0, 3); }),
-  btn('exécution', async () => { a.tension(1); a.loop('lampe', 'fire', { x: 0, y: 0, gain: .3 }); await wait(3); a.music('silence', .05); a.tension(0); await wait(.5); a.sfx('lantern_snuff'); a.loop('lampe', 'fire', null); }, 'go'),
+  btn('exécution', async () => { a.tension(1); a.loop('lampe', 'fire', { x: hero.x, y: hero.y, gain: .3 }); await wait(3); a.music('silence', .05); a.tension(0); await wait(.5); a.sfx('lantern_snuff'); a.loop('lampe', 'fire', null); }, 'go'),
   btn('l’instant pèse', () => { a.music('silence', .5); a.sfx('choice_low'); }), btn('titre', () => a.sfx('title_hit'))));
-// ── position
-const plan = $('canvas', { id: 'plan', width: 480, height: 200 }), pg = plan.getContext('2d'), sit = $('input', { type: 'checkbox' }); sit.onchange = () => { st.situe = sit.checked; relance(); };
-const relance = () => { for (const id of st.loops) a.loop('labo:' + id, id, { gain: 1, ...opts() }); dessine(); }, bouge = e => { const r = plan.getBoundingClientRect(); st.x = ((e.clientX - r.left) / r.width - .5) * 960; st.y = ((e.clientY - r.top) / r.height - .5) * 400; st.situe = sit.checked = true; relance(); };
-plan.onpointerdown = e => { plan.setPointerCapture(e.pointerId); bouge(e); }; plan.onpointermove = e => { if (e.buttons) bouge(e); };
-function dessine() { pg.clearRect(0, 0, 480, 200); pg.strokeStyle = '#35244f'; for (const d of [60, 120, 240, 400]) { pg.beginPath(); pg.ellipse(240, 100, d / 2, d / 2.5, 0, 0, 7); pg.stroke(); } pg.fillStyle = '#5f7cc8'; pg.fillRect(237, 95, 6, 10); if (st.situe) { pg.fillStyle = '#f0a659'; pg.fillRect(st.x / 2 + 237, st.y / 2 + 97, 6, 6); } } dessine();
+// ── visite d'un lieu : la salle, ses sources, ses évènements, et le héros qu'on déplace
+const LEVEL = { puits: 'puits', lavoir: 'lavoir', maison: 'seuil', dehors: 'dehors' }, SOL = { puits: 'stone', lavoir: 'stone', maison: 'wood', dehors: 'stone' }, DEPART = { puits: [300, 270], lavoir: [120, 210], maison: [520, 220], dehors: [160, 240] };
+const plan = $('canvas', { id: 'plan', width: 1060, height: 440, tabIndex: 0 }), pg = plan.getContext('2d'), murs = {}, coche = (t, v = false) => { const i = $('input', { type: 'checkbox', checked: v }); return [i, $('label', {}, i, t)]; };
+const hero = { x: 0, y: 0 }, touches = new Set(), flashs = []; let ou = 'puits', pas = 0, but = null, viseur = null;
+const [lampe, lLampe] = coche('lanterne en main', true), [seul, lSeul] = coche('sans musique'), [sit, lSit] = coche('situer les sons de la page (clic droit sur le plan)'), sols = $('select', {}, ...['stone', 'wood', 'cloth', 'dirt', 'water'].map(v => $('option', { value: v, textContent: v })));
+seul.onchange = () => a.volumes({ ...vol, music: seul.checked ? 0 : vol.music }); sit.onchange = () => { st.situe = sit.checked; relance(); }; const relance = () => { for (const id of st.loops) a.loop('labo:' + id, id, { gain: 1, ...opts() }); };
+function visite(n) { ou = n; [hero.x, hero.y] = DEPART[n]; but = null; for (const k of ['canal', 'vent']) a.loop(k, 'wind', null); a.place(LEVEL[n]); sols.value = SOL[n]; flashs.length = 0; for (const [m, b] of Object.entries(boutonsLieu)) b.classList.toggle('on', m === n); murs[n] ??= Object.assign(new Image(), { src: `../art/rooms/${LEVEL[n]}.albedo.png` }); }
+const ici = e => { const r = plan.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * 1060, y: (e.clientY - r.top) / r.height * 440 }; };
+plan.onpointerdown = e => { plan.focus(); if (e.button === 2) { viseur = ici(e); st.x = viseur.x; st.y = viseur.y; st.situe = sit.checked = true; relance(); } else { plan.setPointerCapture(e.pointerId); but = ici(e); } }; plan.onpointermove = e => { if (e.buttons === 1) but = ici(e); }; plan.oncontextmenu = e => e.preventDefault();
+plan.onkeydown = e => { if (e.key.startsWith('Arrow')) { touches.add(e.key); but = null; e.preventDefault(); } }; plan.onkeyup = e => touches.delete(e.key); plan.onblur = () => touches.clear();
+const boutonsLieu = {}, choixLieu = $('div', { className: 'row' }, $('span', { textContent: 'lieu' })); for (const n of Object.keys(LEVEL)) choixLieu.append(boutonsLieu[n] = btn(n, () => visite(n)));
+const etat = $('p', { style: 'margin:8px 0 0' }), taire = (t, s, back) => btn(t, () => { if (s) a.hush(s); else { a.hush(null, back); a.sfx('drip', { x: hero.x + 20, y: hero.y }); } });
 const objets = $('select', {}, ...['', 'balle', 'chaise', 'manteau', 'seau', 'pot', 'cage'].map(v => $('option', { value: v, textContent: v || 'non précisé' }))); objets.onchange = () => { st.objet = objets.value; };
-box('Place du son', 'Le héros est au centre. Cliquer pour situer les effets et les boucles ; le cadre fait deux écrans de large.', plan, $('div', { className: 'row', style: 'margin-top:10px' }, $('label', {}, sit, 'situer les sons'), $('label', {}, 'objet manipulé', objets)));
+const visites = box('Visiter un lieu', 'Cliquer, glisser ou flèches du clavier pour marcher. Cercles : sources du décor, à la distance où elles ont perdu la moitié de leur force. Éclairs : évènements rares, plus fréquents à l’arrêt.', choixLieu, plan, $('div', { className: 'curs', style: 'margin-top:10px' }, lLampe, lSeul, $('label', {}, 'sol', sols), $('label', {}, 'objet manipulé', objets), lSit),
+  $('div', { className: 'row', style: 'margin-top:10px' }, $('span', { textContent: 'silence voulu' }), taire('coupure nette', { depth: 1, fade: 0, keep: ['corps'] }), taire('retrait lent', { depth: 1, fade: 3, keep: ['corps'] }), taire('absolu', { depth: 1, fade: 0 }), taire('rouvrir sur une goutte', null, 1.5)), etat);
+visites.style.gridColumn = '1 / -1'; main.prepend(visites);
+function marche(dt) {
+  let dx = touches.has('ArrowRight') - touches.has('ArrowLeft'), dy = touches.has('ArrowDown') - touches.has('ArrowUp'); if (but) { dx = but.x - hero.x; dy = but.y - hero.y; if (Math.hypot(dx, dy) < 3) but = null; }
+  const d = Math.hypot(dx, dy); if (d > 0 && (but || touches.size)) { hero.x += dx / d * 74 * dt; hero.y += dy / d * 74 * dt; if ((pas -= dt) <= 0) { pas = .42; a.sfx('step_' + sols.value, { x: hero.x, y: hero.y, gain: .75 }); } } else pas = .1;
+  a.listener(hero.x, hero.y); a.loop('lanterne', 'fire', lampe.checked ? { x: hero.x + 8, y: hero.y, gain: .22, rate: 1.35 } : null);
+  // ce que les niveaux eux-mêmes font entendre
+  if (ou === 'lavoir') a.loop('canal', 'water', { x: 526, y: Math.max(200, hero.y), gain: .5 }); if (ou === 'dehors') a.loop('vent', 'wind', { gain: .4 }); if (a.air) a.air.onEvent ??= (id, at) => flashs.push({ id, ...at, t: performance.now() });
+}
+function dessine() {
+  const p = PLACES[ou], now = performance.now(), cercle = (x, y, r) => { pg.beginPath(); pg.ellipse(x, y, r, r / 1.25, 0, 0, 7); }; pg.clearRect(0, 0, 1060, 440); pg.globalAlpha = .55; if (murs[ou]?.complete && murs[ou].naturalWidth) pg.drawImage(murs[ou], 0, 0); pg.globalAlpha = 1; pg.font = '11px ui-monospace,monospace';
+  for (const s of p.sources) { const y = Math.max(6, s.y), pres = Math.hypot(s.x - hero.x, (s.y - hero.y) * 1.25) < s.reach; pg.strokeStyle = pg.fillStyle = pres ? '#ffe0a0' : '#7ae0e8'; pg.globalAlpha = pres ? .9 : .4; cercle(s.x, s.y, s.reach); pg.stroke(); pg.fillRect(s.x - 2, y - 2, 4, 4); pg.fillText(s.id + (s.y < 0 ? ' ↑' : ''), s.x + 6, y + 4); }
+  for (const f of flashs) { const u = (now - f.t) / 2600; if (u > 1) continue; pg.globalAlpha = 1 - u; pg.strokeStyle = pg.fillStyle = '#f0a659'; cercle(f.x, Math.max(8, f.y), 6 + u * 60); pg.stroke(); pg.fillText(f.id, f.x + 8, Math.max(12, f.y) - 6); }
+  pg.globalAlpha = 1; if (st.situe && viseur) { pg.strokeStyle = '#a02438'; pg.strokeRect(viseur.x - 4, viseur.y - 4, 8, 8); } pg.fillStyle = '#fff'; pg.fillRect(hero.x - 3, hero.y - 14, 6, 14);
+  etat.textContent = a.air ? `vent ${Math.round(a.air.gust * 100)} % · ${a.air.count} boucles · ${a.voices.count} voix · derniers évènements : ${flashs.slice(-4).map(f => f.id).join(', ') || 'aucun encore'}` : 'Un clic dans la page ouvre le son.';
+}
+visite('puits');
 // ── banque : le nom joue le son tel qu'en jeu, les numéros jouent chaque prise brute
 let brut = null; const prise = (n, k) => { brut?.pause(); brut = new Audio(sfxPath(n, k)); brut.play(); };
-const groupes = { 'Pas': /^step_|^cape/, 'Lanterne et cloche': /^lantern|^bell|^echo/, 'Objets et carnet': /^item|^bag|^journal/, 'Croyance et signes': /^belief|^shadow|^choice|^title|^ui/, 'Décor': /^splash|^drip|^wheel|^chain|^gate|^shutter|^door|^brazier|^knock/, 'Vivants': /^dog|^child|^mother|^dying|^watcher|^crow$|^crow_/, 'Fonds et danger': /^fond|^hum|^water|^fire|^crowd|^danger|^coeur/ };
+const groupes = { 'Pas': /^step_|^cape/, 'Lanterne et cloche': /^lantern|^bell|^echo/, 'Objets et carnet': /^item|^bag|^journal/, 'Croyance et signes': /^belief|^shadow|^choice|^title|^ui/, 'Lieux : sources et évènements': null, 'Décor': /^splash|^drip|^wheel|^chain|^gate|^shutter|^door|^brazier|^knock/, 'Vivants': /^dog|^child|^mother|^dying|^watcher|^crow$|^crow_/, 'Fonds et danger': /^fond|^hum|^water|^fire|^crowd|^danger|^battant/ };
+const deLieu = new Set(Object.values(PLACES).flatMap(p => [p.draft, ...p.sources.map(s => s.id), ...p.events.map(e => e.id)]).concat('flamme_vent', 'pas_mouille', Object.keys(EXTRA).filter(n => n.startsWith('sur_')))); deLieu.delete('fire'); for (const n of deLieu) if (n.startsWith('fond_')) deLieu.delete(n);
 const ids = new Set([...Object.keys(BANK), ...Object.keys(TAKES)]);
-for (const [g, re] of Object.entries(groupes)) { const s = box(g, ''); for (const id of [...ids].filter(i => re.test(i))) { const n = TAKES[id] ?? 0, jeu = id in BANK, famille = Object.keys(TAKES).some(t => t.startsWith(id + '_')); if (!jeu && /^item_/.test(id) === false && !n) continue;
+for (const [g, re] of Object.entries(groupes)) { const s = box(g, ''); for (const id of [...ids].filter(i => re ? re.test(i) && !deLieu.has(i) : deLieu.has(i))) { const n = TAKES[id] ?? 0, jeu = id in BANK, famille = Object.keys(TAKES).some(t => t.startsWith(id + '_')); if (!jeu && /^item_/.test(id) === false && !n) continue;
   const r = $('div', { className: 'row' + (n || famille ? '' : ' vide') }, $('span', { textContent: id, title: id })); if (jeu && (n || famille)) r.append(btn('jouer', () => a.sfx(id, opts()))); for (let k = 1; k <= n; k++) r.append(btn(String(k), () => prise(id, k))); if (!n && !famille) r.append($('em', { textContent: 'à venir' })); s.append(r); } }
 // ── spectre
 const sp = document.querySelector('#spectre'), sg = sp.getContext('2d'); let an = null, bins, last = performance.now();
-(function tour(t) { requestAnimationFrame(tour); a.update(Math.min(.1, Math.max(0, (t - last) / 1000 || 0))); last = t; const g = a.graph; if (!g) return; if (!an) { an = g.ctx.createAnalyser(); an.fftSize = 4096; an.smoothingTimeConstant = .75; g.master.connect(an); bins = new Uint8Array(an.frequencyBinCount); }
+(function tour(t) { requestAnimationFrame(tour); const dt = Math.min(.1, Math.max(0, (t - last) / 1000 || 0)); last = t; marche(dt); a.update(dt); dessine(); const g = a.graph; if (!g) return; if (!an) { an = g.ctx.createAnalyser(); an.fftSize = 4096; an.smoothingTimeConstant = .75; g.master.connect(an); bins = new Uint8Array(an.frequencyBinCount); }
   an.getByteFrequencyData(bins); sg.clearRect(0, 0, 300, 64); for (let x = 0; x < 75; x++) { const i = Math.round(3 * (bins.length / 3.2) ** (x / 75)), h = bins[Math.min(i, bins.length - 1)] / 4; sg.fillStyle = x < 22 ? '#c9704f' : x < 50 ? '#f0a659' : '#ffe0a0'; sg.fillRect(x * 4, 64 - h, 3, h); } })(performance.now());
 </script></body></html>

@@ -3,6 +3,7 @@
  * Il laisse des trous, se retient quand un veilleur écoute, et passe derrière le rideau avec tout le reste pendant un silence voulu.
  */
 import type { SfxId, Vec2 } from '../core/types';
+import { EXTRA } from './bank';
 import { clamp, db, type Graph } from './graph';
 import type { Loader } from './loader';
 import { Loop, takes, type Loops } from './loops';
@@ -30,8 +31,8 @@ export class Air {
     // les longs fichiers de l'ancien lieu rendent leur mémoire
     const here = localFiles(p); if (old) for (const f of localFiles(old)) if (!here.includes(f)) this.loader.drop(f); for (const f of here) void this.loader.load(f);
   }
-  /** la musique vient d'être coupée (capture, choix lourd) : le lieu retient son souffle avec elle */
-  gasp() { this.dip = Math.min(this.dip, .3); }
+  /** la musique vient d'être coupée (choix lourd) ou la lanterne de mourir : le lieu retient son souffle avec elle */
+  gasp(left = .3) { this.dip = Math.min(this.dip, left); }
   /** ce que le décor répond à un geste */
   answer(id: SfxId) { const a = this.place && PLACES[this.place].answer; if (a && a.to === id && this.held > .6) this.voices.play(a.id, { x: a.x, y: a.y, gain: a.gain, delay: .3 }); }
   /** 0..1 : force du vent à cet instant */
@@ -71,11 +72,11 @@ export class Air {
     this.due -= dt * (this.still > 4 ? 1.35 : this.speed > 6 ? .55 : 1); if (this.due <= 0) { this.due = between(...p.every); if (this.lull <= 0 && here > .5 && wind > .1) this.happen(p.events, gust); }
     return air;
   }
-  /** Un sac mélangé où chaque chose a autant de jetons que son poids ; jamais deux fois la même de suite. */
+  /** Un sac mélangé où chaque chose a autant de jetons que son poids ; jamais deux fois la même de suite, et rien qui serait trop loin pour être entendu. */
   private happen(all: readonly Happening[], gust: number) {
     if (!this.bag.length) this.bag = all.flatMap(h => Array<Happening>(Math.max(1, Math.round(h.weight * 2))).fill(h)).sort(() => Math.random() - .5);
     const ear = this.voices.ear, i = this.bag.findIndex(h => h.id !== this.last && (!h.still || this.still > 5) && (!h.wind || gust > .45) && !(h.rare && this.clock - (this.when.get(h) ?? -1e3) < h.rare)); if (i < 0) { this.bag = []; return; }
-    const h = this.bag.splice(i, 1)[0]!, near = h.at.filter(s => Math.hypot(s.x - ear.x, s.y - ear.y) < 620); if (!near.length) return; const s = near[Math.floor(Math.random() * near.length)]!, at = { x: s.x + between(-8, 8), y: s.y + between(-4, 4) };
+    const h = this.bag.splice(i, 1)[0]!, reach = EXTRA[h.id].reach ?? 150, near = h.at.filter(s => Math.hypot(s.x - ear.x, (s.y - ear.y) * 1.25) < reach * 2.4); if (!near.length) { this.due = .5; return; } const s = near[Math.floor(Math.random() * near.length)]!, at = { x: s.x + between(-8, 8), y: s.y + between(-4, 4) };
     this.last = h.id; this.when.set(h, this.clock); this.voices.play(h.id, { ...at, gain: between(.5, 1.1) }); this.onEvent?.(h.id, at);
   }
 }

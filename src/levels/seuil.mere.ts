@@ -190,7 +190,7 @@ export class Mere {
     if ((this.repos -= dt) > 0) return; const p = this.p, moi = this, n = this.tour++ % 4; this.repos = 9;
     this.jouer((function* (): Script {
       if (n === 0) { moi.regarde(PORTE_X + 6, 1); moi.son('mother_breath', .35, .85); yield 3.4; p.lookAt = undefined; }
-      else if (n === 1) { moi.son('mother_voice', .32, .92); yield 4; }
+      else if (n === 1) { moi.w.audio.sfx('mother_voice', { x: p.x, y: MUR, gain: .32, rate: .92, takes: [5, 6] }); yield 4; }
       else if (n === 2) { joue(p, 'tourne_tete'); yield 3.3; yield* moi.tenir(4); }
       else { moi.regarde(PLAN.place.x, 24); moi.fond.yeux = .5; yield 2.6; p.lookAt = undefined; moi.fond.yeux = .35; }
     })());

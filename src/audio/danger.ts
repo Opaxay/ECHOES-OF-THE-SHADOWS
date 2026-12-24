@@ -13,7 +13,7 @@ const ramp = (v: number, a: number, b: number) => { const u = clamp((v - a) / (b
 const LOW = sfxPath('danger_grave', 1), HIGH = sfxPath('danger_cordes', 1);
 
 export class Danger {
-  private low: Endless; private high: Endless; private beat = 0; private level = 0; /** position du veilleur éveillé le plus proche, donnée par le jeu */ from: Vec2 | null = null; private root = 0;
+  private low: Endless; private high: Endless; private beat = 0; private level = 0; /** position du veilleur éveillé le plus proche, donnée par le jeu */ from: Vec2 | null = null; private root = 0; private chased = false;
   constructor(private g: Graph, private loader: Loader, private music: Music, private voices: Voices) { this.low = new Endless(g.ctx); this.high = new Endless(g.ctx); this.low.out.connect(g.music.in); this.high.out.connect(g.music.in); }
 
   update(want: number, dt: number) {
@@ -21,8 +21,8 @@ export class Danger {
     this.level += (want - this.level) * (1 - Math.exp(-dt * (want > this.level ? 5 : 1.1))); const v = this.level, t = this.g.now, calm = this.music.chasing ? .45 : 1;
     this.low.out.gain.setTargetAtTime(db(-3) * ramp(v, .06, .5) * calm, t, .12); this.high.out.gain.setTargetAtTime(db(-5) * ramp(v, .38, .85) * calm, t, .12);
     if (v < .03) { this.beat = 0; return; }
-    // tout s'accorde sur la tonique du morceau en cours, au plus près
-    if (v < .1) this.root = this.music.playing?.root ?? 0; const rate = 2 ** (this.root / 12);
+    // tout s'accorde sur la tonique du morceau qu'on entend ; en plein danger, seule la poursuite qui entre ou qui lâche peut la changer
+    if (v < .1 || this.chased !== this.music.chasing) this.root = this.music.playing?.root ?? 0; this.chased = this.music.chasing; const rate = 2 ** (this.root / 12);
     this.low.feed(() => this.loader.get(LOW) ?? void this.loader.load(LOW, true), rate); if (v > .3) this.high.feed(() => this.loader.get(HIGH) ?? void this.loader.load(HIGH, true), rate);
     this.bronze(v, rate);
   }

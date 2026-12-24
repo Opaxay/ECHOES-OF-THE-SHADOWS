@@ -31,7 +31,7 @@ export default function dehors(): Level {
     joue(m, 'debout'); joue(e, 'debout'); yield 1.4;
     // il se retourne. Une fois.
     e.facing = -1; e.lookAt = { x: w.player.pos.x, z: 34 }; yield 2.1; w.audio.sfx('child_laugh', { x: e.x, y: 220, gain: .34, rate: .94 }); yield 1.5; e.facing = 1; e.lookAt = undefined; yield .8;
-    w.audio.sfx('mother_voice', { x: m.x, y: 220, gain: .4, rate: 1.05 });
+    w.audio.sfx('mother_voice', { x: m.x, y: 220, gain: .4, rate: 1.05, takes: [1, 2] });
     // la brèche est ouverte : plus rien ne les arrête, ils s'allongent jusqu'à n'être plus que du jour
     yield* pendant(5.5, k => { const q = k * k; for (const p of [m, e]) { p.floor!.y = at.y - 34 * q; p.alpha = 1 - borne((k - .35) / .65, 0, 1); } allonger(m, -43 - 60 * q, 5 + 8 * q); allonger(e, -25 - 40 * q, 5 + 6 * q); if (Math.random() < .16) w.burst('ember', { x: m.x + Math.random() * 16, y: 214, z: 2 + 20 * q }, 1); });
     w.removePuppet('mere'); w.removePuppet('enfant');

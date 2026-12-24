@@ -24,7 +24,11 @@ def livre(x,nom,q=4,**r):
 def replis():
     # une seconde du début est recopiée à la fin : le moteur boucle loin des bords, que le mp3 abîme
     d=os.path.join(DEPOT,'public/audio/music')
-    for f in sorted(glob.glob(d+'/*.ogg')):
+    # seuls les morceaux que TRACKS joue en ont besoin
+    src=open(os.path.join(DEPOT,'src/audio/tracks.ts')).read(); fichier=dict(re.findall(r"^  (\w+): \{ file: music\('(\w+)'\)",src,re.M)); joues={fichier[k] for k in re.findall(r'PROPOSITIONS\.(\w+)',src.split('export const TRACKS')[1])}
+    for f in glob.glob(d+'/*.mp3'):
+        if os.path.basename(f)[:-4] not in joues: os.remove(f)
+    for f in sorted(os.path.join(d,n+'.ogg') for n in joues):
         w=os.path.join(ROOT,'wav','_repli.wav'); subprocess.run(['ffmpeg','-y','-loglevel','error','-i',f,'-c:a','pcm_f32le',w],check=True); sr,x=wavfile.read(w); wavfile.write(w,sr,np.vstack([x,x[:sr]]).astype(np.float32))
         subprocess.run(['ffmpeg','-y','-loglevel','error','-i',w,'-c:a','libmp3lame','-q:a','4','-map_metadata','-1',f[:-3]+'mp3'],check=True); print(os.path.basename(f),len(x)/sr,'s')
     os.remove(w)

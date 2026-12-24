@@ -62,6 +62,9 @@ const padKindOf = (id: string): PadKind =>
 const AZERTY: Record<string, string> = { KeyQ: 'a', KeyW: 'z', KeyA: 'q', KeyZ: 'w', KeyM: ',', Semicolon: 'm', Comma: ';', Period: ':', Slash: '!' };
 const QWERTY: Record<string, string> = { Semicolon: ';', Comma: ',', Period: '.', Slash: '/', Quote: "'", BracketLeft: '[', BracketRight: ']', Backquote: '`', Backslash: '\\', Minus: '-', Equal: '=', IntlBackslash: '<' };
 
+/** Une page qui encadre le jeu peut interdire les manettes : l'appel lève alors une erreur, et le clavier doit continuer. */
+const gamepads = (): readonly (Gamepad | null)[] => { try { return navigator.getGamepads?.() ?? []; } catch { return []; } };
+
 export function createInput(): GameInput {
   let binds = loadBindings();
   let byCode = new Map<string, Action[]>();
@@ -128,7 +131,7 @@ export function createInput(): GameInput {
   // « mousedown » et non « pointerdown » : ce dernier ne signale que le premier bouton enfoncé, et l'annuler supprimerait tous les clics
   const onMouseDown = (e: MouseEvent) => {
     if (!canvas || !(e.target === canvas || canvas.contains(e.target as Node))) return;
-    e.preventDefault(); locate(e); device = 'kbm'; const cap = capturing !== null;
+    e.preventDefault(); if (!document.hasFocus()) window.focus(); locate(e); device = 'kbm'; const cap = capturing !== null;
     if (e.button === 0 && !cap) { next.click = true; pointer.down = true; }
     if (e.button === 2 && !cap) next.back = true;
     down('Mouse' + e.button);
@@ -154,7 +157,7 @@ export function createInput(): GameInput {
   let active = -1; const prev = new Map<number, boolean[]>(), dirs = new Set<string>();
   const releasePad = () => { releaseAll(c => family(c) === 'pad'); dirs.clear(); move.x = move.y = aimStick.x = aimStick.y = 0; };
   function pollPads() {
-    const pads = navigator.getGamepads?.() ?? []; let pad: Gamepad | null = null;
+    const pads = gamepads(); let pad: Gamepad | null = null;
     for (const p of pads) {
       if (!p?.connected) continue;
       const was = prev.get(p.index) ?? [], now: boolean[] = []; let touched = false;
@@ -225,7 +228,7 @@ export function createInput(): GameInput {
 
     rumble(strong, weak, ms) {
       if (!rumbleOn || device !== 'pad' || active < 0) return;
-      const p = navigator.getGamepads()[active] as (Gamepad & { hapticActuators?: { pulse?(v: number, ms: number): Promise<unknown> }[] }) | null;
+      const p = gamepads()[active] as (Gamepad & { hapticActuators?: { pulse?(v: number, ms: number): Promise<unknown> }[] }) | null;
       const k = (v: number) => Math.max(0, Math.min(1, v));
       if (p?.vibrationActuator?.playEffect) p.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: k(strong), weakMagnitude: k(weak) }).catch(() => { /* moteur occupé */ });
       else void p?.hapticActuators?.[0]?.pulse?.(k(Math.max(strong, weak)), ms);

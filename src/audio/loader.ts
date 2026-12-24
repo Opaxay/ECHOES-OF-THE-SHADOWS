@@ -9,7 +9,22 @@ export function impact(b: AudioBuffer): number {
 }
 export const url = (path: string) => new URL(path, document.baseURI).href;
 export const sfxPath = (name: string, n: number) => `audio/sfx/${name}_${n}.mp3`;
+/** Version en ligne (`npm run web`) : les sons courts arrivent regroupés, quelques gros fichiers au lieu de cinq cents petits. */
+export const PACKED = !!import.meta.env?.VITE_PAQUETS;
+type Index = Record<string, [pack: string, from: number, size: number]>;
+let index: Promise<Index> | null = null; const packs = new Map<string, Promise<ArrayBuffer>>();
+const grab = async (path: string) => { const r = await fetch(url(path)); if (!r.ok) throw new Error(`${r.status} ${path}`); return r; };
+/** Octets d'un son. Un paquet raté (réseau coupé) est redemandé au son suivant. */
+async function bytes(path: string): Promise<ArrayBuffer> {
+  if (!PACKED) return (await grab(path)).arrayBuffer();
+  index ??= grab('audio/sfx/index.json').then(r => r.json() as Promise<Index>).catch(e => { index = null; throw e; });
+  const at = (await index)[path.replace(/^.*\/|\.mp3$/g, '')]; if (!at) throw new Error(path); const [name, from, size] = at;
+  let p = packs.get(name); if (!p) { packs.set(name, p = grab(`audio/sfx/${name}.mp3`).then(r => r.arrayBuffer())); p.catch(() => packs.delete(name)); }
+  return (await p).slice(from, from + size);
+}
 const PARALLEL = 5;
+/** Longs et sourds, plus rien au-dessus de 9 kHz (mesuré) : décodés à demi-fréquence, ils pèsent moitié moins en mémoire. */
+const SOFT = /\/(fond_(puits|lavoir|maison|dehors)|hum|crowd|danger_\w+|margelle|eau_noire|clapot|grille|gue|bassin|escalier|galerie|courant|conduit|fenetre|breche)_\d+\.mp3$/;
 
 export class Loader {
   private done = new Map<string, Clip | null>(); private jobs = new Map<string, Promise<Clip | null>>(); private queue: { path: string; go: () => void }[] = []; private busy = 0;
@@ -29,11 +44,11 @@ export class Loader {
   private next(extra = false) { while (this.queue.length && this.busy < PARALLEL + (extra ? 2 : 0)) this.queue.shift()!.go(); }
   private async fetch(path: string): Promise<Clip | null> {
     try {
-      const r = await fetch(url(path)); if (!r.ok) return null;
-      // décodage hors ligne : possible avant tout geste du joueur, et déjà à la fréquence du moteur
-      const buffer = await new OfflineAudioContext(1, 1, this.rate).decodeAudioData(await r.arrayBuffer());
-      const d = buffer.getChannelData(0), n = Math.min(d.length, Math.round(this.rate * .25)); let i = 0; while (i < n && Math.abs(d[i]!) < .0025) i++;
-      return { buffer, lead: i < n ? Math.max(0, i / this.rate - .001) : 0 };
+      const raw = await bytes(path);
+      // décodage hors ligne : possible avant tout geste du joueur, et déjà à la bonne fréquence
+      const buffer = await new OfflineAudioContext(1, 1, SOFT.test(path) ? this.rate / 2 : this.rate).decodeAudioData(raw);
+      const hz = buffer.sampleRate, d = buffer.getChannelData(0), n = Math.min(d.length, Math.round(hz * .25)); let i = 0; while (i < n && Math.abs(d[i]!) < .0025) i++;
+      return { buffer, lead: i < n ? Math.max(0, i / hz - .001) : 0 };
     } catch { return null; }
   }
 }

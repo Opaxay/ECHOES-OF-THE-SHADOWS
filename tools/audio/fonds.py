@@ -68,7 +68,7 @@ def foule(rng):
         r=[1,.955,1.04,.98,1.02][i%5]; d=int(k/r)-8; y=np.stack([np.interp(np.roll(np.arange(d),0)*r,np.arange(k),c[:,(q+i)%2]) for q in (0,1)],1); y=np.roll(y,int(d*[0,.37,.71,.18,.55][i%5]),0); y[:f]*=np.sin(u)[:,None]; y[-f:]*=np.cos(u)[:,None]; m=min(d,len(o)-t); o[t:t+m]+=y[:m]; t+=d-f; i+=1
     return replie(rev(lp(o,3400),'nef',.42,.8,wlp=3000),2.5)
 
-# ───────── danger : trois couches qui s'ajoutent (le coeur, lui, est joué coup par coup par le moteur)
+# ───────── danger : trois couches qui s'ajoutent (le battement du veilleur, lui, est joué coup par coup par le moteur)
 @fond('danger_grave',stereo=True,cible=-20)
 def danger_grave(rng):
     # métal frotté dans une cave, sur un Do que son demi-ton voisin fait trembler. Le moteur l'accorde à la musique

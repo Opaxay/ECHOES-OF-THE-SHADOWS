@@ -80,7 +80,7 @@ export function echos(r: Regie): EchoScene[] {
   const lit = scene('E2', 128, ['enfant_tousse', 'lit_ombre'], 128, function* ({ w, son, paraitre, partir }) {
     const g = w.puppet('echo_passant', { kind: 'eteigneur', x: 230, screenId: 'mur', anim: 'marche', facing: -1, alpha: 0, scale: 1.2 });
     const e = w.puppet('echo_enfant', { kind: 'enfant', x: 66, z: 17, screenId: 'mur', anim: 'dort', facing: -1, alpha: 0 }), m = w.puppet('echo_mere', { kind: 'mere', x: 108, screenId: 'mur', anim: 'veille_assise', facing: -1, alpha: 0 });
-    son('mother_voice', m.x, .55, .94); yield* paraitre(1.7, m, e); yield 1.6; son('child_cough', e.x, .3); yield 2.1; son('mother_voice', m.x, .4, .9); yield 1.8;
+    son('mother_voice', m.x, .55, .94); yield* paraitre(1.7, m, e); yield 1.6; son('child_cough', e.x, .3); yield 2.1; w.audio.sfx('mother_voice', { x: m.x, y: MUR, gain: .4, rate: .9, takes: [3, 4] }); yield 1.8;
     // une cloche, loin, dans la rue
     son('watcher_toll', 420, .16); yield 1.2; r.musique('silence', .8); m.lookAt = { x: 300, z: 60 }; yield 1.4; son('watcher_toll', 330, .34); yield .35;
     m.lookAt = undefined; m.facing = 1; joue(m, 'debout'); m.lookAt = { x: 300, z: 60 }; w.audio.sfx('item_rotate', { of: 'chaise', x: m.x, y: MUR, gain: .8, rate: .8 }); son('mother_breath', m.x, .7); yield .7;

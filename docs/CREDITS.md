@@ -54,3 +54,54 @@ Montés par code (`tools/audio/personnages/`) à partir d'enregistrements CC0 ou
 <!-- /personnages -->
 
 Les sons d'OpenGameArt ont été pris sur un miroir GitHub (`zuujis-cc0`), qui recopie auteur, licence et page d'origine. Les clips de Freesound viennent du corpus ESC-50 : l'ensemble du corpus est sous CC BY-NC, mais chaque clip garde la licence de son auteur, et seuls des clips marqués CC0 ont été pris.
+
+## Gestes et sons des lieux (`public/audio/sfx/`)
+
+Les effets sont écrits par code (`tools/audio/`) : chocs, frottements, eau et vent calculés, mêlés pour certains à des extraits d'enregistrements libres, filtrés, ralentis et superposés. Un son absent de ce tableau est entièrement calculé.
+Les fichiers d'OpenGameArt sont pris dans la copie CC0 [zuujis-cc0](https://github.com/zuujis-cc0), ceux de Freesound dans [ESC-50](https://github.com/karolpiczak/ESC-50), dont le fichier LICENSE donne la licence extrait par extrait. Le tableau est écrit par `tools/audio/prises.py`.
+
+<!-- gestes et lieux : début -->
+| Enregistrement | Auteur | Licence | Sons où il entre |
+|---|---|---|---|
+| [10 Slime/Water Monster/Water](https://opengameart.org/content/10-slimewater-monsterwater) | StarNinjas | CC0 1.0 | `pas_mouille`, `vase` |
+| [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | rubberduck | CC0 1.0 | `item_drop_bois`, `land`, `lantern_lower`, `lantern_raise`, `lantern_swing`, `pierre_travaille` |
+| [111224_04 wind.WAV](https://freesound.org/s/179496/) | toiletrolltube | CC0 1.0 | `courant`, `margelle` |
+| [12 wet towel hitting/falling/punching floor sounds](https://opengameart.org/content/12-wet-towel-hittingfallingpunching-floor-sounds) | qubodup | CC0 1.0 | `linge_lourd` |
+| [20 Rustles of dry leaves](https://opengameart.org/content/20-rustles-dry-leaves) | qubodup | CC0 1.0 | `ruban` |
+| [202 More Sound Effects](https://opengameart.org/content/202-more-sound-effects) | OwlishMedia | CC0 1.0 | `bag_close`, `bag_open`, `grip`, `item_drop_tissu`, `land`, `sur_tissu` |
+| [25 CC0 mud sfx](https://opengameart.org/content/25-cc0-mud-sfx) | rubberduck | CC0 1.0 | `step_dirt`, `sur_terre` |
+| [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | rubberduck | CC0 1.0 | `sur_eau` |
+| [8am.wav](https://freesound.org/s/204618/) | jareilly | CC0 1.0 | `gue` |
+| [Baoding Balls](https://opengameart.org/content/baoding-balls) | OO | CC0 1.0 | `arbre`, `lampions` |
+| [Chain winch sounds](https://opengameart.org/content/chain-winch-sounds) | bart | CC0 1.0 | `chainon` |
+| [Creaking pier](https://freesound.org/s/191497/) | morosopher | CC0 1.0 | `poulie` |
+| [creaking-wood-screws.AIF](https://freesound.org/s/123712/) | alienistcog | CC0 1.0 | `poutre` |
+| [Dock,Wood,Creak,Water,Laping.wav](https://freesound.org/s/91912/) | Filipe Chagas | CC0 1.0 | `roue_bois` |
+| [Dripping water loop](https://opengameart.org/content/dripping-water-loop) | qubodup | CC0 1.0 | `suintement` |
+| [Fabric Rustling](https://opengameart.org/content/fabric-rustling) | Iochi Glaucus | CC0 1.0 | `bag_close`, `bag_open`, `cape`, `grip`, `item_drop_tissu`, `item_refuse`, `journal_close`, `kneel`, `land`, `lantern_lower`, `lantern_raise`, `lantern_swing`, `rise`, `step_cloth`, `sur_tissu`, `touch` |
+| [kast_extreem_kraken.mp3](https://freesound.org/s/103401/) | stijnjobse | CC0 1.0 | `poutre`, `volet` |
+| [Knakande dörr.wav](https://freesound.org/s/94355/) | Ryding | CC0 1.0 | `poutre` |
+| [Loopable Dungeon Ambience](https://opengameart.org/content/loopable-dungeon-ambience) | JaggedStone | CC0 1.0 | `fond_puits` |
+| [mantelclock.wav](https://freesound.org/s/198965/) | photog123 | CC0 1.0 | `balancier` |
+| [Metal Interactions](https://opengameart.org/content/metal-interactions) | qubodup | CC0 1.0 | `item_drop_metal` |
+| [Mild Wind Background Noise](https://opengameart.org/content/mild-wind-background-noise) | Bashar3A | CC0 1.0 | `escalier` |
+| [Rain in the Gutter Loop](https://opengameart.org/content/rain-gutter-loop) | Ogrebane | CC0 1.0 | `grille`, `water` |
+| [roaring wind.aiff](https://freesound.org/s/117773/) | klangfabrik | CC0 1.0 | `arbre`, `corde_linge`, `courant` |
+| [Scorchers Foley Sounds](https://opengameart.org/content/scorchers-foley-sounds) | scorcher24 | CC0 1.0 | `papier_mobile`, `vaisselle` |
+| [Sea and river wave sounds](https://opengameart.org/content/sea-and-river-wave-sounds) | RandomMind | CC0 1.0 | `eau_noire`, `fond_lavoir`, `water` |
+| [Storm Arwen 2022](https://opengameart.org/content/storm-arwen-2022) | Tsorthan Grove | CC0 1.0 | `conduit`, `fond_dehors`, `fond_maison` |
+| [Swamp Environment Audio](https://opengameart.org/content/swamp-environment-audio) | LokiF | CC0 1.0 | `bonde` |
+| [Water dripping on metal.wav](https://freesound.org/s/166324/) | Adam_N | CC0 1.0 | `cuve` |
+| [Water drop](https://freesound.org/s/156907/) | Elfman-Rox | CC0 1.0 | `linge_goutte` |
+| [Water droplets](https://freesound.org/s/212604/) | l3ardoc | CC0 1.0 | `linge_goutte` |
+| [Water Waves](https://opengameart.org/content/water-waves) | qubodup | CC0 1.0 | `bassin`, `clapot`, `clapot_pierre` |
+| [water-drip-rhythm.aif](https://freesound.org/s/124564/) | alienistcog | CC0 1.0 | `suintement` |
+| [Water_dripping_echoing.wav](https://freesound.org/s/166326/) | Adam_N | CC0 1.0 | `galerie` |
+| [Waterflow Sound](https://opengameart.org/content/waterflow-sound) | TyberiusGames | CC0 1.0 | `gue` |
+| [Wet Footsteps in Small Shower Cabin.wav](https://freesound.org/s/51147/) | RutgerMuller | CC0 1.0 | `pas_mouille` |
+| [Wind](https://opengameart.org/content/wind) | IgnasD | CC0 1.0 | `margelle` |
+| [wind1](https://opengameart.org/content/wind1) | Luke.RUSTLTD | CC0 1.0 | `breche` |
+| [windy ambient noise](https://opengameart.org/content/windy-ambient-noise) | Some Weirdo | CC0 1.0 | `fenetre` |
+| [winter wind 01a.aiff](https://freesound.org/s/117504/) | klangfabrik | CC0 1.0 | `escalier` |
+| [Wood Wobbling & Rattling](https://opengameart.org/content/wood-wobbling-rattling) | qubodup | CC0 1.0 | `planches`, `sur_bois` |
+<!-- gestes et lieux : fin -->

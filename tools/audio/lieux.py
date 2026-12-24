@@ -47,7 +47,7 @@ def suintement(rng,k):
     D=26.; f=tisse(rng,D,'dripping-water-loop/atmosbasement.mp3_.flac',vit=(.85,1.1),grain_=(2.5,5),bas=650,haut=7000); g=tisse(rng,D,'2-124564-A-15',3.,5.,vit=(.8,1.1),bas=700,haut=6000)
     return nappe(E_(f,.05)+E_(g,.05)*houle(D,5,rng,.3)+E_(bulles(rng,D,5,(900,2600),.06,.3),.03),D)
 # ═════════ LAVOIR
-@source('water#2')
+@source('water#2',cible=-22)
 def eau_reelle(rng,k):
     D=30.; e=houle(D,4,rng,.4); v=tisse(rng,D,'sea-and-river-wave-sounds/VistulaShort_0.mp3',vit=(.55,.75),bas=80,haut=2600); g=tisse(rng,D,'rain-gutter-loop/rain-gutter-loop_0.mp3',vit=(.6,.8),bas=120,haut=2200); return nappe(E_(v,.09)*e+E_(g,.04)*(1.3-e)+E_(lp(bulles(rng,D,18*e,(260,1300),.07,.35,(.05,.35)),2600),.04),D)
 @source('grille')
@@ -121,6 +121,12 @@ def flamme_vent(rng,k):
     # la flamme couchée par la marche : elle claque comme un petit drapeau
     D=16.; x=mkflame(1.5,1.7,1.2,2,15)(D,rng).mean(1); return nappe(E_(x,.08)+E_(svf(noise(D,rng,-2),210,1.2,'bp')*np.clip(rnd(D,13,rng),0,None)**1.5,.05),D)
 
+# ═════════ CLARTÉ ═════════ à bas niveau l'oreille n'entend presque plus le grave : on penche chaque nappe vers le médium, là où un lieu se reconnaît (dB par octave)
+def clair(x,pente):
+    X=np.fft.rfft(x,axis=0); f=np.maximum(np.fft.rfftfreq(len(x),1/SR),1.); g=10**(pente*np.log2(np.clip(f,60,3500)/300)/20)*np.minimum(1,(f/50)**2); return np.fft.irfft(X*(g[:,None] if x.ndim==2 else g),len(x),axis=0)
+for id,pente in {'fond_puits':1.6,'fond_lavoir':1.6,'fond_maison':2.2,'fond_dehors':1.8,'margelle':2,'eau_noire':2,'clapot':1,'water#2':1.5,'grille':1,'gue':1.5,'bassin':2,'escalier':2,'galerie':2,'courant':1,'conduit':2,'fenetre':2.6,'cave':2,'breche':1.5}.items():
+    for k in (id,id+'#2'):
+        if k in FONDS: FONDS[k]=((lambda rng,fn=FONDS[k][0],pente=pente:clair(fn(rng),pente)),FONDS[k][1])
 # ═════════ ÉVÈNEMENTS ═════════ PUITS
 @son('chainon',5,cible=-25,fin=.3)
 def chainon(rng,k):

@@ -44,8 +44,8 @@ export class Snuff {
     w.cancelEcho(); w.hand.reset(); p.frozen = true; p.vel = { x: 0, y: 0 };
     w.hushes.reset(); w.hero.gesture = null; const side = by && p.pos.x < by.pos.x ? 1 : -1, near = by ? { ...by.pos } : p.pos;
     if (by) { by.anim = 'slam'; by.animTime = 0; by.facing = side === 1 ? -1 : 1; }
-    this.freeze = true; w.hushMusic(.05); a.tension(0); post.flash = .3; w.input.rumble(.2, 1, 120); w.sfx('watcher_alert', p.pos, { gain: 1.2 });
-    yield .13;
+    this.freeze = true; w.hushMusic(.05); a.tension(0); post.flash = .3; w.input.rumble(.2, 1, 120);
+    yield .13; w.sfx('watcher_alert', p.pos, { gain: 1.2 }); // son choc arrive 0,5 s plus tard, avec celui du bronze
     // la cloche du veilleur et le héros touchent le sol 0,5 s après le début de leur geste : tout tombe ensemble, au même endroit
     // seuls lui et le veilleur bougent encore : saisi, soulevé, puis le bronze
     p.anim = 'snuffed'; let k = 0; const act = () => {
