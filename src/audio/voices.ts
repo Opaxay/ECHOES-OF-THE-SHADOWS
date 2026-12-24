@@ -55,8 +55,10 @@ export class Voices {
     if (mix.wet) { const s = ctx.createGain(); s.gain.value = mix.wet * (spot ? spot.wet / Math.max(spot.gain, .02) : 1); out.connect(s).connect(bus === 'souvenir' ? g.pastSend : g.roomSend); }
     src.start(at, clip.lead); this.live.push({ id, src, out, end: at + (clip.buffer.duration - clip.lead) / rate });
     if (mix.quake) {
-      const far = spot ? hear(o.x! - this.ear.x, o.y! - this.ear.y, (mix.reach ?? 150) * 2.6).gain : 1, s = ctx.createGain(); s.gain.value = level * far * .9; src.connect(s).connect(g.ground);
-      g.quake(mix.quake * far * Math.min(1, level), at + Math.max(0, impact(clip.buffer) - clip.lead) / rate);
+      const far = spot ? hear(o.x! - this.ear.x, o.y! - this.ear.y, (mix.reach ?? 150) * 1.5).gain : 1, s = ctx.createGain(), hit = at + Math.max(0, impact(clip.buffer) - clip.lead) / rate;
+      // seul le choc passe dans le sol, pas la chaîne qui traîne : des graves qui se recouvrent ne pèsent plus rien
+      s.gain.value = 0; s.gain.setTargetAtTime(level * far * .5, Math.max(at, hit - .03), .006); s.gain.setTargetAtTime(0, hit + .12, .09); src.connect(s).connect(g.ground);
+      g.quake(mix.quake * far * Math.min(1, level), hit);
     }
     if (mix.duck) g.duck([g.music.duck, g.beds.duck], db(mix.duck.db), mix.duck.hold, mix.duck.back, at - now);
     // l'exécution de la lanterne : le monde entier se tait, à l'instant où l'éteignoir est posé

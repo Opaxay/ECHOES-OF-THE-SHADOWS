@@ -40,17 +40,33 @@ class Stream extends Deck {
   }
 }
 
-/** Boucle exacte en mémoire. Selon le navigateur, le décodeur mp3 laisse ou retire les échantillons de service en tête : la durée annoncée tranche. */
+/**
+ * Boucle exacte en mémoire. Un fichier plus long que sa boucle porte en queue la reprise de son début : le point de bouclage s'éloigne alors des bords,
+ * où un codeur mp3 ajoute du silence et abîme le son.
+ */
 class Exact extends Deck {
-  private src: AudioBufferSourceNode | null = null; private buffer: AudioBuffer | null = null; private lead = 0; private at = 0; private began = 0;
-  constructor(g: Graph, track: Track) {
-    super(g, track); void fetch(url(track.file)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.statusText))).then(b => g.ctx.decodeAudioData(b)).then(b => { this.buffer = b; this.lead = b.duration - track.exact! > .025 ? 1105 / b.sampleRate : 0; if (this.on) this.play(true); }).catch(() => { /* musique muette */ });
+  private src: AudioBufferSourceNode | null = null; private buffer: AudioBuffer | null = null; private at = 0; private began = 0; private readonly loop: number;
+  constructor(g: Graph, track: Track) { super(g, track); this.loop = track.exact!; void this.load(); }
+  private async load() {
+    // l'ogg d'abord ; un navigateur qui ne le décode pas (Safari ancien) prend le mp3 du même nom
+    for (const f of new Set([this.track.file, this.track.file.replace(/\.ogg$/, '.mp3')])) try {
+      const r = await fetch(url(f)); if (!r.ok) continue; this.buffer = await this.g.ctx.decodeAudioData(await r.arrayBuffer()); if (this.on) this.play(false); return;
+    } catch { /* format refusé ou réseau coupé : au suivant, sinon musique muette */ }
   }
-  get time() { return this.src ? (this.at + (this.g.now - this.began) * this.bend) % this.track.exact! : null; }
-  protected play(fresh: boolean) { if (!this.buffer || this.src) return; if (fresh) this.at = 0; const s = this.src = this.g.ctx.createBufferSource(); s.buffer = this.buffer; s.loop = true; s.loopStart = this.lead; s.loopEnd = Math.min(this.buffer.duration, this.lead + this.track.exact!); s.playbackRate.value = this.bend; s.connect(this.out); s.start(0, this.lead + this.at); this.began = this.g.now; }
-  protected pause() { this.at = this.time ?? 0; this.src?.stop(); this.src = null; }
-  protected tune() { this.at = this.time ?? 0; this.began = this.g.now; this.src?.playbackRate.setValueAtTime(this.bend, this.g.now); }
+  get time() { return this.src ? (this.at + (this.g.now - this.began) * this.bend) % this.loop : null; }
+  protected play(fresh: boolean) {
+    if (fresh) this.at = 0; if (!this.buffer || this.src) return; const s = this.src = this.g.ctx.createBufferSource(), over = this.buffer.duration - this.loop, start = over > .5 ? over / 4 : 0;
+    s.buffer = this.buffer; s.loop = true; s.loopStart = start; s.loopEnd = start + this.loop; s.playbackRate.value = this.bend; s.connect(this.out); s.start(0, this.at); this.began = this.g.now;
+  }
+  protected pause() { this.at = this.time ?? this.at; this.src?.stop(); this.src = null; }
+  protected tune() { this.at = this.time ?? this.at; this.began = this.g.now; this.src?.playbackRate.setValueAtTime(this.bend, this.g.now); }
   protected tick() { /* le navigateur boucle seul */ }
+}
+
+/** Prochain temps et durée d'un temps, à la seconde `t` d'un morceau. */
+function beatAt(p: NonNullable<Track['pulse']>, t: number): { next: number; every: number } {
+  if ('every' in p) { const u = (((t - p.at) % p.every) + p.every) % p.every; return { next: p.every - u, every: p.every }; }
+  const i = Math.max(1, p.beats.findIndex(b => b[1] > t)), [b0, t0] = p.beats[i - 1]!, [b1, t1] = p.beats[i]!, every = (t1 - t0) / (b1 - b0), b = b0 + (t - t0) / every; return { next: (Math.floor(b) + 1 - b) * every, every };
 }
 
 export class Music {
@@ -63,11 +79,13 @@ export class Music {
     if (id === 'silence') { this.now?.down(fade); this.last = this.now ?? this.last; this.now = null; return; }
     // pas de morceau propre : celui du lieu continue, ou revient s'il s'était tu
     const t = TRACKS[id], d = t ? this.deck(t) : this.now ?? this.last; if (!d || d === this.now) return;
+    // le souvenir s'ouvre d'un coup de cloche : son morceau doit déjà être là
+    if (TRACKS.echo) this.deck(TRACKS.echo);
     this.now?.down(fade); this.now = d; d.up(Math.max(.05, fade), this.hunt ? .14 : 1);
   }
   get playing(): Track | null { return this.now?.track ?? null; }
   /** Le coeur se cale sur le temps fort du morceau : secondes jusqu'au prochain, et période. */
-  get pulse(): { next: number; every: number } | null { const p = this.now?.track.pulse, t = this.now?.time; if (!p || t == null || this.hunt) return null; const u = (((t - p.at) % p.every) + p.every) % p.every; return { next: p.every - u, every: p.every }; }
+  get pulse(): { next: number; every: number } | null { const p = this.now?.track.pulse, t = this.now?.time; return p && t != null && !this.hunt ? beatAt(p, t) : null; }
 
   update(dt: number, tension: number, echo: number) {
     const chase = TRACKS.veilleur; this.held += dt;
