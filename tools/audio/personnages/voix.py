@@ -11,32 +11,34 @@ def _larmes(cle,v,a,z,clair=5200):
 # ───── la mère ─────
 def mother_voice(rng,k):
     """0 tendre  1 berceuse  2 inquiète  3 inquiète et pressée  4 suppliante  5 suppliante, à bout"""
-    if k==0: y,f=dit(31,.14,1.90,[(0,208),(.35,233),(.8,220),(1.3,196),(1.8,175),(2.3,165)],2.2,rng,**MERE)
-    elif k==1: y,f=dit(9,.74,2.10,[(0,196),(.3,208),(.62,262),(1.0,262),(1.25,233),(1.65,196),(1.9,208),(2.45,175)],2.2,rng,**MERE,tremble=(.007,5))
-    elif k==2: y,f=dit(3,1.82,3.21,[(0,208),(.3,247),(.6,220),(.95,262),(1.25,349),(1.45,330)],1.45,rng,**MERE)
+    if k==0: y,_=dit(29,.14,2.10,[(0,208),(.35,233),(.8,220),(1.3,196),(1.8,175),(2.2,165)],2.1,rng,**MERE)
+    elif k==1: y,_=dit(1,2.45,4.45,[(0,196),(.27,208),(.56,262),(.9,262),(1.12,233),(1.48,196),(1.7,208),(2.2,175)],2.2,rng,**MERE,tremble=(.007,5))
+    elif k==2: y,_=dit(3,1.82,3.21,[(0,208),(.3,247),(.6,220),(.95,262),(1.25,349),(1.45,330)],1.45,rng,**MERE)
     elif k==3: a,_=dit(15,3.29,4.28,[(0,247),(.25,294),(.5,262),(.85,311)],.90,rng,**MERE); b,_=dit(16,.54,1.81,[(0,233),(.3,277),(.55,233),(.8,294),(1.05,370)],1.12,rng,**MERE); y=colle((0,a,1),(.99,b,1.05))
-    elif k==4: y,f=dit(29,.14,2.39,[(0,294),(.3,370),(.6,349),(.85,277),(1.1,330),(1.45,392),(1.8,311),(2.3,220)],2.35,rng,**MERE,brise=.35,tremble=(.018,6.3)); y=rms(rauque(y,f,rng,.0003,.2,.3))
-    else: y,f=dit(32,1.47,2.89,[(0,220),(.4,262),(.9,233),(1.4,196),(1.9,175),(2.3,156)],1.95,rng,corps=.965,souffle=1.5,aspire=.5,brise=.5,tremble=(.018,5.5)); y=rms(rauque(y,f,rng,.0004,.3,.35))
+    elif k==4: y,f=dit(18,2.94,4.82,[(0,277),(.3,349),(.6,330),(.85,262),(1.1,311),(1.4,370),(1.7,294),(2.0,208)],2.0,rng,**MERE,brise=.3,tremble=(.018,6.3)); y=rms(rauque(y,f,rng,.0003,.2,.25))
+    else: y,f=dit(31,.14,1.90,[(0,242),(.34,288),(.77,256),(1.2,216),(1.6,192),(1.95,165)],1.95,rng,corps=.965,souffle=1.3,aspire=.4,brise=.4,tremble=(.018,5.5)); y=rms(rauque(y,f,rng,.0003,.25,.3))
     return chez(echo_avant(fade(_mere(y),.02,.12),.42,.21),part=.05)
 def mother_sob(rng,k):
     """0 sanglots hoquetés  1 un sanglot, puis la plainte  2 la plainte se casse  3 tout bas, les dents serrées"""
     y=[lambda:_larmes('larmes3',.62,2.38,4.42),lambda:_larmes('larmes2',.62,1.12,3.05),lambda:_larmes('larmes3',.60,5.05,6.95),lambda:_larmes('larmes4',.66,.05,1.75,3600)][k]()
     return chez(echo_avant(_mere(y),.22,.20),part=.05)
-def _halete(cle,a,z,v=1.,clair=9000): return rms(fade(lp(vitesse(debruite(hp(prend(cle),160),6,1.2,.15)[::-1].copy(),v)[N(a):N(z)],clair),.012,.10))
+def _halete(cle,a,z,v=1.,clair=9000,dos=True):
+    """un vrai souffle, à peine touché : trop nettoyé, il devient du vent"""
+    x=vitesse(hp(prend(cle),160),v); x=x[::-1].copy() if dos else x; return rms(fade(lp(x[N(a):N(z)],clair),.012,.10))
 def mother_breath(rng,k):
-    """0 hoquet d'effroi, puis plus rien  1 elle souffle en tremblant  2 deux hoquets  3 elle retient, longtemps, puis lâche"""
-    if k==0: y=_halete('souffle_f2',2.98,3.98); y*=env([(0,1),(.45,1),(.62,.35),(1.,.2)],1.)[:len(y)]
-    elif k==1: y=_halete('halete1',2.58,4.00,.95); t=T(len(y)); y*=1-.38*(.5+.5*np.sin(2*np.pi*6.8*t+2*np.sin(3*t)))*np.clip(t/.3,0,1)
-    elif k==2: y=_halete('souffle_f',9.50,10.75)
-    else: y=_halete('soupir1',.02,1.02,.80)
-    return chez(echo_avant(shelf(y,6500,-2),.10,.14),part=.04)
+    """0 hoquet d'effroi  1 elle souffle en tremblant  2 deux hoquets  3 elle lâche ce qu'elle retenait"""
+    if k==0: y=_halete('souffle_f2',.02,.95,dos=False)
+    elif k==1: y=_halete('halete1',.80,2.15,.95); t=T(len(y)); y*=1-.30*(.5+.5*np.sin(2*np.pi*6.8*t+2*np.sin(3*t)))*np.clip(t/.3,0,1)
+    elif k==2: y=_halete('souffle_f',9.0,10.2,dos=False)
+    else: y=_halete('soupir1',.0,1.1,.86,dos=False)
+    am=lp(y[:N(.12)][::-1],3000); am=fade(am,.06,.003)*np.linspace(0,1,len(am))**2*.12; return chez(np.r_[am,shelf(y,6500,-2)],part=.03)
 def mother_scream(rng,k):
     """Pas un cri aigu de cinéma : un vrai hurlement, ralenti et retourné, trop grave et trop long, avec tous ses pleurs dessous. Il finit sans air."""
     o=lambda c,v,a,z,lo=130: rms(fade(vitesse(hp(prend(c),lo)[::-1].copy(),v)[N(a):N(z)],.03,.2)); cri=lambda: rms(vitesse(prend('cri',.55,1.75),.8))
-    if k==0: y=colle((0,o('strident',.62,0,3),1),(.15,o('larmes1',.72,3.,4.8),.62),(.95,o('larmes2',.72,2.05,3.2),.42),(.05,cri(),.28))
-    else: y=colle((0,o('larmes1',.66,3.05,3.75)*np.linspace(.2,1,N(.7))**2,.45),(.55,o('strident',.52,0,3),1),(.70,o('larmes1',.72,2.4,4.6),.62),(1.75,o('larmes2',.68,2.2,3.3),.45),(.62,cri(),.3))
+    if k==0: y=colle((0,o('strident',.62,0,3),1),(.12,o('larmes1',.72,2.4,4.1),.6),(.85,o('larmes2',.72,1.1,2.4),.5))
+    else: y=colle((0,o('larmes2',.72,1.1,2.5)*np.linspace(.12,1,N(1.4))**1.5,.6),(.75,o('strident',.62,0,3),1),(.85,o('larmes3',.72,3.9,5.7),.6),(1.7,o('larmes2',.72,2.0,3.2),.5))
     p=np.abs(y).max(); y=np.tanh(y/p*1.7)*p*.75; n=len(y); y=shelf(y,7000,-3)
-    y=colle((0,fade(y,.01,.25),1),(n/SR-.10,_halete('souffle_f2',2.98,3.55),.16)); return chez(echo_avant(y,.12,.18,clair=3000),'nef',.05,3500)
+    y=colle((0,fade(y,.01,.25),1),(n/SR-.10,_halete('souffle_f2',.02,.62),.16)); return chez(echo_avant(y,.10,.12,clair=3000),'nef',.04,3500)
 
 # ───── l'enfant ─────
 PETIT=dict(corps=1.30,souffle=1.1,aspire=.3)
@@ -46,14 +48,14 @@ def _derriere(y,k=1.):
 def child_call(rng,k):
     """deux notes, la seconde plus basse : l'appel que tous les enfants connaissent.  0 il appelle  1 il demande  2 il a peur  3 il n'appelle presque plus"""
     if k==0: y,_=dit(11,1.26,2.20,[(0,440),(.22,494),(.42,494),(.50,392),(.80,392),(1.0,349)],.98,rng,**PETIT)
-    elif k==1: y,_=dit(2,.21,.92,[(0,415),(.2,466),(.36,466),(.46,392),(.7,440),(1.0,554)],.95,rng,**PETIT)
+    elif k==1: y,_=dit(21,.93,1.56,[(0,415),(.3,440),(.5,392),(.75,466),(1.0,554)],.98,rng,**PETIT)
     elif k==2: a,_=dit(19,2.27,3.04,[(0,440),(.25,523),(.6,392)],.62,rng,**PETIT); b,_=dit(13,.34,1.15,[(0,440),(.2,494),(.4,370),(.75,330)],.72,rng,**PETIT,tremble=(.015,7)); y=colle((0,a,1),(.70,b,.85))
-    else: y,_=dit(29,.19,.82,[(0,370),(.25,415),(.5,349),(.85,311)],.85,rng,corps=1.28,souffle=1.3,aspire=.4,tremble=(.015,6))
+    else: y,_=dit(17,2.96,4.08,[(0,349),(.3,392),(.55,330),(1.0,294)],1.05,rng,corps=1.28,souffle=1.2,aspire=.4)
     return chez(_derriere(echo_avant(fade(y,.02,.12),.16,.11)),part=.035)
 def child_laugh(rng,k):
     """0 et 1 retournés : le rire est aspiré au lieu d'être lancé  2 et 3 à l'endroit, précédés de leur écho : il est tout près"""
     x=debruite(hp(prend('rire_fille'),230),5,1.1,.2); r=vitesse(x[::-1].copy(),[.85,.95,1,1][k]) if k<2 else vitesse(x,[1,1,.90,.94][k]); a,z=[(3.42,4.92),(3.00,4.05),(.40,1.62),(1.02,1.86)][k]; y=rms(fade(r[N(a):N(z)],.01,.07)); e=env([(0,1),(1,.62)],1); y*=np.interp(np.linspace(0,1,len(y)),np.linspace(0,1,len(e)),e)
-    y=rms(shelf(y,7500,-3)); y=np.r_[y,np.zeros(N(.24))]; s=_halete('souffle_f2',3.02,3.26,1.12); y[-len(s):]+=s*.14*(k!=1)      # il reprend son souffle
+    y=rms(shelf(y,7500,-3)); y=np.r_[y,np.zeros(N(.24))]; s=_halete('souffle_f2',.05,.30,1.12); y[-len(s):]+=s*.14*(k!=1)      # il reprend son souffle
     return chez(echo_avant(y,.22,.20),part=.05)
 def child_cough(rng,k):
     """Un seul coup par prise : le geste en enchaîne trois. Petite poitrine, bronches pleines, l'air qui siffle au retour."""
@@ -61,7 +63,7 @@ def child_cough(rng,k):
     glaire=np.zeros(n)          # le mucus : des bulles qui claquent dans la voix
     for _ in range(int(n/SR*60)): L=N(rng.uniform(.006,.020)); p=rng.integers(0,max(1,n-L)); f=rng.uniform(280,1100); q=T(L); glaire[p:p+L]+=np.sin(2*np.pi*(f*q+rng.uniform(4000,16000)*q*q))*np.hanning(L)*e[p]*rng.uniform(.3,1)
     y=x+rms(glaire)*[.16,.28,.14,.24][k]; am=lp(x[:N(.12)][::-1],2600); am=fade(am,.05,.004)*np.linspace(0,1,len(am))**2*.14; y=np.r_[am,y]      # l'écho d'avant, très court : la toux tombe sur le geste
-    d=[.34,.42,.30,.46][k]; t=T(N(d)); s=sum(g*np.sin(2*np.pi*np.cumsum(f*(1+.05*np.sin(2*np.pi*6*t+f))+60*t/d)/SR) for f,g in ((870,1),(1310,.55),(2240,.3)))*(t/d)**1.4*np.clip((d-t)/.03,0,1); ins=cale(_halete('souffle_f2',3.0,3.0+d,1.15),len(t))
+    d=[.34,.42,.30,.46][k]; t=T(N(d)); s=sum(g*np.sin(2*np.pi*np.cumsum(f*(1+.05*np.sin(2*np.pi*6*t+f))+60*t/d)/SR) for f,g in ((870,1),(1310,.55),(2240,.3)))*(t/d)**1.4*np.clip((d-t)/.03,0,1); ins=cale(_halete('souffle_f2',.05,.05+d,1.15),len(t))
     return chez(colle((0,y,1),(len(y)/SR-.02,ins+.16*rms(s),[.10,.14,.08,.15][k])),part=.04)
 
 # ───── ceux qui meurent ─────
@@ -84,10 +86,10 @@ def dying_terror(rng,k):
     """tous retiennent leur souffle au même instant, puis la plainte monte et tremble"""
     D=[2.5,2.8,2.3][k]; b=np.zeros(N(D+.6)); o=lambda c,v,a,z: vitesse(hp(prend(c),90)[::-1].copy(),v)[N(a):N(z)]
     def pose(y,t,g,fi=.05,fo=.45): y=fade(rms(y),fi,fo)[:len(b)-N(t)]; b[N(t):N(t)+len(y)]+=y*g
-    for j,(cle,a,z) in enumerate([('souffle_f2',2.98,3.45),('halete1',2.62,3.06),('halete4',.02,.45),('souffle_h',.02,.55)]): pose(_halete(cle,a,z),.012*j,[.55,.45,.4,.4][j],.004,.06)
-    d=D-.45; pose(lp(o('larmes2',[.72,.66,.76][k],2.0,2.0+d),5200),.34,1); pose(lp(o('larmes3',[.72,.76,.66][k],[2.4,3.9,2.6][k],[2.4,3.9,2.6][k]+d-.2),4600),.50,.7)      # les femmes
-    pose(o(['rale3','rale2','rale4'][k],1,0,d),.42,.65); pose(o(['rale2','rale4','rale3'][k],.92,.1,d),.62,.45); pose(o('plaintes',.90,[.0,9.,11.6][k],[1.4,10.4,13.][k]),.75,.40)      # les hommes
-    return chez(lp(b,6500)[:N(D+.2)],'crypte',.07,3000)
+    for j,(cle,a,z) in enumerate([('souffle_f2',.02,.50),('halete1',.80,1.25),('halete4',.02,.45),('souffle_h',.02,.55)]): pose(_halete(cle,a,z),.012*j,[.55,.45,.4,.4][j],.004,.06)
+    d=D-.45; v2,a2,a3=[(.72,1.1,3.9),(.80,2.0,2.4),(.72,1.1,.6)][k]; pose(lp(o('larmes2',v2,a2,a2+d),5200),.34,1); pose(lp(o('larmes3',.72,a3,a3+d-.15),4600),.49,.7)      # les femmes
+    pose(o('rale3',1,0,d),.42,.45); pose(o('plaintes',.90,[.0,9.,11.6][k],[1.4,10.4,13.][k]),.75,.30)      # les hommes
+    return chez(lp(b,6500)[:N(D+.2)],'crypte',.04,3000)
 def dying_relief(rng,k):
     """ils boivent, puis tout se relâche : des soupirs qui descendent, un reste de voix heureuse"""
     D=[3.0,3.3,2.7][k]; b=np.zeros(N(D+.6)); s=rms(debruite(hp(prend('gorgee',.95,1.42),90),6))

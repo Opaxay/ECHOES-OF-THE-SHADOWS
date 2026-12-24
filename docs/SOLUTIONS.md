@@ -38,13 +38,14 @@ Tout est mesuré dans les vraies salles (`src/levels/*.room.ts`) par `npx tsx to
 | idem, sans B2 | posée (392, 304) | `seau` (392, 266) | x -6/+10, y -8/+5 | 97 % | 0 % |
 | **Coupe à la chaîne** | brasero B3 (826, 276) | `seau` debout sur la pierre (826, 230) | x ±8, y ±8 | 100 % | 0 % |
 | idem, sans B3 | portée (854, 280) | `seau` (846, 230) | x ±6, y -8/+7, lampe x ±11 | 99 % | 0 % |
-| **Cloche à la chaîne** (91 px) | portée (844, 252) | `seau` ↓ (844, 230) | x -12/+5, y -8/+3, lampe x -6/+13 | 94 % | 0 % |
-| idem, lampe posée (73 px) | posée (842, 258) | `seau` ↓ (844, 230) | x -12/+6, y -4/+2 | 84 % | 0 % |
-| idem, au brasero (58 px) | brasero B3 | `seau` ↓ (826, 240) | x ±13, **y -1/+0** | 39 % | 0 % |
+| **Cloche à la chaîne** (sommet 58 px) | brasero B3 (826, 276) | `seau` ↓ sur la marque de la pierre (830, 230) | x -18/+15, y -8/+10 | 100 % | 0,2 % |
+| idem, sans B3 (sommet 101 px) | portée (844, 252) | `seau` ↓ (844, 230) | x -12/+5, y -8/+3, lampe x -6/+13 | 93 % | 0,2 % |
+| idem, lampe posée (sommet 111 px) | posée (842, 258) | `seau` ↓ (844, 230) | x -12/+6, y -8/+2, lampe x -7/+12 | 83 % | 0,2 % |
 
-- **La coupe se fait au brasero, la cloche avec sa propre lanterne, tout près.** Au brasero, le seau retourné est bien reconnu comme cloche dès y 231, mais ne mesure que 48 à 56 px : le minimum de 57 du niveau ne s'atteint qu'au bord avant de la pierre. Si la cloche au brasero doit compter, descendre ce minimum à 50 (y 232 à 240).
+- **La cloche marche au brasero comme à la lanterne.** Le niveau compare son sommet, `z + heightPx`, à 50 px, et non `heightPx` seul : l'ombre de la pierre mange le pied de la figure, qui saute de 10 à 20 px d'un cran à l'autre. Au brasero le sommet va de 53 à 71 px selon l'endroit de la pierre (y 224 à 240) ; à la lanterne, de 53 px (loin) à 123 px (tout près).
+- La coupe ne passe jamais pour une cloche : le seau debout plafonne à 0,67 sur ce modèle (0,45 au brasero), le seau couché à 0,78, pour un seuil de 0,86 (0,83 au plus crédule que ce lieu permette).
 - Pont : couloir `{ x: 498, y: 282, w: 56, h: 32 }`, direction `'x'`, vrai à partir de 0,98. Jour maximal enjambé : 28 px.
-- Mesuré avec les portées et les fenêtres du niveau (B2 170, B3 190 ; coupe de 28 à 66 px, bord droit entre 832 et 880 ; cloche de 57 px et plus). Avec B3 en x 826, la coupe tient même si sa portée descend à 140.
+- Mesuré avec les portées et les fenêtres du niveau (B2 170, B3 190 ; coupe de 28 à 66 px, bord droit entre 832 et 880 ; cloche dont le sommet est à 50 px et plus). Avec B3 en x 826, la coupe tient même si sa portée descend à 140.
 
 ## Lieu 3, le Seuil
 | Énigme | Lampe | Objets | Marge | À la main | Bric-à-brac |

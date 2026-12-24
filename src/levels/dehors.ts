@@ -42,7 +42,7 @@ export default function dehors(): Level {
   function* seul(): Script {
     const at = S.attente!, e = w.puppet('enfant', { kind: 'enfant', x: at.x, screenId: '', anim: 'assis', facing: -1, alpha: 0, floor: { y: at.y, dx: -4, dy: 41, nord: PLAN.nord + 3 } });
     // ce qui brûle dans la maison éclaire encore son seuil
-    const feu = { id: 'maison', pos: { x: 104, y: 252, z: 16 }, radius: 105, color: [1.2, .62, .26] as RGB, intensity: 0, flicker: .7, castsShadow: false }; w.lights.push(feu); w.run(pendant(3, k => { feu.intensity = .95 * k; }));
+    const feu = { id: 'maison', pos: { x: 104, y: 252, z: 16 }, radius: 95, color: [1.2, .56, .2] as RGB, intensity: 0, flicker: .7, castsShadow: false }; w.lights.push(feu); w.run(pendant(3, k => { feu.intensity = .42 * k; }));
     w.run(pendant(1.6, k => { e.alpha = k; }));
     yield 2.6; w.audio.sfx('child_cough', { ...at, gain: .4 }); yield 1.8; joue(e, 'debout'); e.lookAt = { x: w.player.pos.x, z: 30 }; yield 2.4; e.lookAt = undefined;
     // il attend que le passage soit libre. Il est bien élevé.

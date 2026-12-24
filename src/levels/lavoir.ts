@@ -211,7 +211,7 @@ export default function lavoir(): Level {
     if (!reaching && thirst > .15) { reaching = true; w.audio.sfx('step_cloth', { x: 403, y: 231, gain: .4, rate: .8 }); w.audio.sfx('dying_murmur', { x: o.x, y: 231, gain: .5, rate: 1.1 }); } else if (thirst < .02) reaching = false;
     const spans = w.flags['lavoir_roue'] ? 0 : w.bridgeCoverage(BRIDGE, 'x'), eager = thirst > .85;
     for (const p of [o, e]) {
-      p.dread = fright; p.eyes = ease(p.eyes, thirst * (eager && spans > .4 ? 1 : .7), 1.6, dt);
+      p.dread = fright; p.eyes = ease(p.eyes, silences.kind === 'draps' ? .7 : thirst * (eager && spans > .4 ? 1 : .7), 1.6, dt);
       if (fright > .15) { act(p, 'terreur'); p.lookAt = undefined; } else if (thirst > .15) { act(p, 'tend_main'); /* la main suit le regard : assez haut pour qu'on la voie au-dessus du corps */ p.lookAt = eager && spans > .4 ? { x: G.canal.x0 + 20, z: 18 + (G.canal.x0 + 20 - p.x) * .6 } : cup ? { x: cup.x, z: 74 } : p.lookAt; } else idle(w, p);
     }
     if (cup) w.setBelief('coupe', thirst * .8, { x: cup.x - cup.widthPx / 2 - 2, y: cup.z, w: cup.widthPx + 4, h: cup.heightPx + 3 }); else w.setBelief('coupe', 0, LINEN);
@@ -300,7 +300,7 @@ export default function lavoir(): Level {
       }
       if (!asleep) graze(w, dt);
       linen(w, dt); chain(w, dt); frame(w);
-      const [, , north, south, east] = dead(w); for (const q of [north!, south!, east!]) { idle(w, q); q.dread = ease(q.dread, Math.hypot(giant.pos.x - q.x, giant.pos.y - screenY(q)) < 90 && !asleep ? .5 : 0, 1, dt); }
+      const [, , north, south, east] = dead(w); for (const q of [north!, south!, east!]) { idle(w, q); q.eyes = ease(q.eyes, silences.kind === 'draps' ? .7 : 0, 1.6, dt); q.dread = ease(q.dread, Math.hypot(giant.pos.x - q.x, giant.pos.y - screenY(q)) < 90 && !asleep ? .5 : 0, 1, dt); }
       if (silences.kind === 'draps') murmur = Math.min(murmur, 3); if ((murmur -= dt) < 0) { murmur = 8 + (w.time % 5); w.run(moan(w)); }
 
       if (p.x > G.canal.x1 + 8 && !w.flags['lavoir_roue'] && reached !== 'berge_est') save(w, 'berge_est');
