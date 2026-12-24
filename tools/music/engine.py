@@ -262,7 +262,7 @@ def render(S,hall=None,room=None,target=-15.5,bus=None,stems=False,fadeout=None,
     # couper le silence de queue
     if post: o=post(o); lp=post(lp)
     o,g,gr=fin(o); r=np.abs(o).max(1); last=len(r)-np.argmax(r[::-1]>10**(-62/20)); o=o[:min(len(o),last+int(.15*SR))]
-    lp2=np.concatenate([lp,lp,lp]); lp2,_,_=fin(lp2); lp=lp2[B:2*B]
+    c_=min(B,int(15*SR)); lp2=np.concatenate([lp[-c_:],lp,lp[:c_]]); lp2,_,_=fin(lp2); lp=lp2[c_:c_+B]; del lp2
     print(f"[{S.name}] corps {S.body:.2f}s fichier {len(o)/SR:.2f}s LUFS {lufs(o):.1f} comp {g:.1f}dB lim {gr:.1f}dB | "+' '.join(rep))
     os.makedirs(M+'wav',exist_ok=True); sf.write(M+f'wav/{S.name}.wav',o,SR,subtype='PCM_24'); sf.write(M+f'wav/{S.name}_boucle.wav',lp,SR,subtype='PCM_24')
     pickle.dump(dict(ev={T.name:T.ev for T in S.tracks},body=S.body,beats=S.beats,g=S._g,t=S._t),open(M+f'wav/{S.name}.ev.pkl','wb'))
