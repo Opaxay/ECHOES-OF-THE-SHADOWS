@@ -1,6 +1,6 @@
 /** MUSIQUE : une platine par morceau, fondus croisés, boucles cachées, et la couche de poursuite. */
 import type { MusicId } from '../core/types';
-import { db, glide, type Graph } from './graph';
+import { clamp, db, glide, type Graph } from './graph';
 import { url } from './loader';
 import { TRACKS, type Track } from './tracks';
 
@@ -10,15 +10,15 @@ import { TRACKS, type Track } from './tracks';
  */
 class Deck {
   readonly out: GainNode; idle = 0; private on = false; private bend = 1; private fade = 0; private level = 0;
-  private src: AudioBufferSourceNode | null = null; private buffer: AudioBuffer | null = null; private loading = false; private at = 0; private began = 0; private loop = 1; private held = false;
-  constructor(private g: Graph, public track: Track) { this.out = g.ctx.createGain(); this.out.gain.value = 0; this.out.connect(track.past ? g.musicPast : g.music.in); void this.load(); }
+  private src: AudioBufferSourceNode | null = null; private buffer: AudioBuffer | null = null; private loading = false; private ride: GainNode; private curve: Float32Array | null = null; private at = 0; private began = 0; private loop = 1; private held = false;
+  constructor(private g: Graph, public track: Track) { this.out = g.ctx.createGain(); this.out.gain.value = 0; this.out.connect(track.past ? g.musicPast : g.music.in); this.ride = g.ctx.createGain(); this.ride.connect(this.out); void this.load(); }
   private async load() {
     if (this.loading || this.buffer) return; this.loading = true;
     // l'ogg d'abord ; un navigateur qui ne le décode pas (Safari ancien) prend le mp3 du même nom
     for (const f of new Set([this.track.file, this.track.file.replace(/\.ogg$/, '.mp3')])) try {
       const r = await fetch(url(f)); if (!r.ok) continue; this.buffer = await this.g.ctx.decodeAudioData(await r.arrayBuffer()); break;
     } catch { /* format refusé ou réseau coupé : au suivant, sinon musique muette */ }
-    this.loading = false; this.loop = this.track.exact ?? this.buffer?.duration ?? 1; if (!this.on) return;
+    this.loading = false; this.loop = this.track.exact ?? this.buffer?.duration ?? 1; if (this.track.even && this.buffer) this.curve = evenness(this.buffer, this.track.even); if (!this.on) return;
     // arrivé après coup : le fondu d'entrée repart avec lui, sinon il éclaterait en plein niveau
     this.play(); const g = this.out.gain, t = this.g.now; g.cancelScheduledValues(t); g.setValueAtTime(0, t); if (this.idle === 0) glide(g, this.level, Math.max(.4, this.fade), t);
   }
@@ -26,7 +26,7 @@ class Deck {
   get time() { return this.src ? (this.at + (this.g.now - this.began) * this.bend) % this.loop : null; }
   private play() {
     if (!this.buffer || this.src || this.held) return; const s = this.src = this.g.ctx.createBufferSource(), over = this.buffer.duration - this.loop, start = over > .5 ? over / 4 : 0;
-    s.buffer = this.buffer; s.loop = true; s.loopStart = start; s.loopEnd = start + this.loop; s.playbackRate.value = this.bend; s.connect(this.out); s.start(0, this.at); this.began = this.g.now;
+    s.buffer = this.buffer; s.loop = true; s.loopStart = start; s.loopEnd = start + this.loop; s.playbackRate.value = this.bend; s.connect(this.ride); s.start(0, this.at); this.began = this.g.now;
   }
   private pause() { this.at = this.time ?? this.at; this.src?.stop(); this.src = null; }
   up(fade: number, level = 1, restart = false) {
@@ -42,15 +42,27 @@ class Deck {
   free() { this.buffer = null; }
   warm() { void this.load(); }
   update(dt: number, bend: number) {
+    if (this.on && this.curve) this.ride.gain.setTargetAtTime(this.curve[Math.floor(this.time ?? 0) % this.curve.length]!, this.g.now, .4);
     if (this.idle > 0 || !this.on) this.idle += dt; if (this.on && this.idle > this.fade * 2 + .2) { this.on = false; this.pause(); }
     if (this.on && Math.abs(bend - this.bend) > .0005) { this.at = this.time ?? this.at; this.began = this.g.now; this.bend = bend; this.src?.playbackRate.setValueAtTime(bend, this.g.now); }
   }
 }
 
-/** Prochain temps et durée d'un temps, à la seconde `t` d'un morceau. */
-function beatAt(p: NonNullable<Track['pulse']>, t: number): { next: number; every: number } {
-  if ('every' in p) { const u = (((t - p.at) % p.every) + p.every) % p.every; return { next: p.every - u, every: p.every }; }
-  const i = Math.max(1, p.beats.findIndex(b => b[1] > t)), [b0, t0] = p.beats[i - 1]!, [b1, t1] = p.beats[i]!, every = (t1 - t0) / (b1 - b0), b = b0 + (t - t0) / every; return { next: (Math.floor(b) + 1 - b) * every, every };
+/**
+ * Une main lente sur le curseur, seconde par seconde : les passages forts baissent un peu, les presque-vides remontent, sans rien écraser à l'intérieur.
+ * `k` : part de l'écart retirée. Le fichier n'est pas touché.
+ */
+function evenness(b: AudioBuffer, k: number): Float32Array {
+  const r = b.sampleRate, n = Math.floor(b.duration), chans = Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c)), e = new Float64Array(n); let all = 0;
+  for (let s = 0; s < n; s++) { for (const d of chans) for (let i = s * r; i < (s + 1) * r; i += 9) e[s]! += d[i]! ** 2; all += e[s]! / n; }
+  return Float32Array.from(e, (_, s) => { let m = 0; for (let j = -2; j <= 2; j++) m += e[(s + j + n) % n]! / 5; return clamp((all / Math.max(m, 1e-12)) ** (k / 2), .5, 2); });
+}
+
+interface Beat { /** secondes jusqu'au prochain temps fort, et entre deux */ next: number; every: number; /** divisions qui tombent encore juste */ split: readonly number[] }
+/** Où en est la mesure à la seconde `t` d'un morceau. */
+function beatAt(p: NonNullable<Track['pulse']>, t: number): Beat {
+  if ('every' in p) { const u = (((t - p.at) % p.every) + p.every) % p.every; return { next: p.every - u, every: p.every, split: p.split }; }
+  const i = Math.max(1, p.beats.findIndex(b => b[1] > t)), [b0, t0] = p.beats[i - 1]!, [b1, t1] = p.beats[i]!, every = (t1 - t0) / (b1 - b0), b = b0 + (t - t0) / every; return { next: (Math.floor(b) + 1 - b) * every, every, split: [1, 2] };
 }
 
 /** Musique décodée tolérée en mémoire. Quatre minutes en stéréo pèsent 85 Mo : on ne garde que ce qui peut resservir tout de suite. */
@@ -74,8 +86,8 @@ export class Music {
     if (d !== this.now) this.now?.down(fade); this.now = d; d.up(Math.max(.05, fade), this.hunt && t?.file !== TRACKS.veilleur?.file ? .14 : 1);
   }
   get playing(): Track | null { return this.now?.track ?? null; }
-  /** Le battement du danger se cale sur le temps fort du morceau : secondes jusqu'au prochain, et période. */
-  get pulse(): { next: number; every: number } | null { const p = this.now?.track.pulse, t = this.now?.time; return p && t != null && !this.hunt ? beatAt(p, t) : null; }
+  /** Le battement du danger se cale sur le temps fort du morceau : même quand il bat plus vite que lui. */
+  get pulse(): Beat | null { const p = this.now?.track.pulse, t = this.now?.time; return p && t != null && !this.hunt ? beatAt(p, t) : null; }
   /** silence voulu : tout s'arrête sur place */
   hold(v: boolean) { if (v === this.held) return; this.held = v; for (const d of this.decks.values()) d.hold(v); }
 

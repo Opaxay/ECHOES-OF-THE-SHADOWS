@@ -70,6 +70,9 @@ void main() {
   ao = floor(clamp(ao * 1.6, 0., 1.) * 3. + .5 + dz * .6) / 3.; A *= 1. - .42 * ao; L *= 1. - .22 * ao;
   A *= 1. - .42 * swallow;
 
+  // un corps loin de toute flamme garde un souffle de clarté froide et un fil au sommet : on devine, on ne cherche pas
+  if (kind == SPRITE) { float dark = 1. - smoothstep(.04, .30, best); A = mix(A, dot(A, vec3(.333)) * vec3(1.12, 1.18, 1.42), .62 * dark) * (1. + .55 * dark); R += u_amb * vec3(.55, .75, 1.) * (rim.y * 1.5 + abs(rim.x) * .8) * dark; }
+
   vec3 col = g0.rgb * (A + L) + R * (.25 + g0.rgb * .75);
   col = mix(col, INDIGO * (.5 + .9 * min(1., best)), swallow * .6 * min(1., best * 3.));
   col = mix(col, g0.rgb * 1.45, g0.a); // ce qui brûle garde sa couleur, même sous sa propre flamme

@@ -97,7 +97,7 @@ export class Robot {
     for (const [dx, dz] of [[0, 10], [0, 24], [0, 34], [-7, 16], [7, 16], [0, 0]] as const) { this.aim(h.x + dx, h.y, w.player.z + dz); this.step(2); const t = w.hand.target; if (t?.kind === 'hotspot' && t.id === hotspot) { this.tap('use'); return true; } }
     return false;
   }
-  kindle(id: string): boolean { const w = this.w, b = w.braziers.find(q => q.id === id); if (!b || b.lit) return !!b; this.stow(); if (!this.approach(b.pos.x, b.pos.y, 32)) return false; this.aim(b.pos.x, b.pos.y, fireZ(b) - 6); this.step(2); this.tap('use'); return b.lit; }
+  kindle(id: string): boolean { const w = this.w, b = w.braziers.find(q => q.id === id); if (!b || b.lit) return !!b; this.stow(); if (!this.approach(b.pos.x, b.pos.y, 32)) return false; this.aim(b.pos.x, b.pos.y, fireZ(b) - 6); this.step(2); this.tap('use'); this.until(() => b.lit, .6); return b.lit; }
   ring() { this.tap('bell'); }
   /** Sonne puis laisse le souvenir aller jusqu'au bout. */
   echo(seconds = 40) { this.ring(); this.until(() => this.w.inEcho, 1); return this.until(() => !this.w.inEcho, seconds); }

@@ -55,7 +55,7 @@ export class Watchers {
   }
 
   update(dt: number) {
-    const w = this.w; let tense = 0;
+    const w = this.w; let tense = 0, near: Vec2 | null = null, gap = Infinity;
     // le souvenir étouffe le présent : le géant y marche comme dans l'eau
     const slow = dt * (1 - .75 * w.echoAmount);
     for (const v of [...w.watchers]) {
@@ -65,11 +65,12 @@ export class Watchers {
         this.think(v, b, slow);
       }
       else b.phase += dist(b.prev, v.pos) / (GAIT[v.anim] ?? GAIT['walk']!).stride;
-      const d = dist(v.pos, w.player.pos), base = { dort: .04, ronde: .3, retour: .32, ecoute: .55, cherche: .7, eteint: .6, charge: 1, script: .3 }[v.state];
+      const d = dist(v.pos, w.player.pos); if (v.state !== 'dort' && d < gap) { gap = d; near = v.pos; }
+      const base = { dort: .04, ronde: .3, retour: .32, ecoute: .55, cherche: .7, eteint: .6, charge: 1, script: .3 }[v.state];
       tense = Math.max(tense, base * clamp(1.35 - d / 300, v.state === 'charge' ? .8 : 0, 1));
     }
     this.noises.length = 0;
-    this.tension = damp(this.tension, w.inSnuff ? 0 : tense, tense > this.tension ? 3.5 : .9, dt); w.audio.tension(this.tension);
+    this.tension = damp(this.tension, w.inSnuff ? 0 : tense, tense > this.tension ? 3.5 : .9, dt); w.audio.tension(this.tension, near);
   }
 
   private think(v: Watcher, b: Brain, dt: number) {
@@ -128,6 +129,8 @@ export class Watchers {
       }
       case 'eteint': {
         this.stand(v, b, dt, b.t < K.bowAt ? 'slam' : 'bow');
+        // les derniers pixels se rattrapent pendant l'élan : le bronze tombe sur la flamme, pas à côté
+        if (!b.struck && b.aim) { const s = { x: b.aim.at.x - v.facing * BLOW.x, y: b.aim.at.y - BLOW.y }; if (dist(v.pos, s) < 8) v.pos = { x: damp(v.pos.x, s.x, 9, dt), y: damp(v.pos.y, s.y, 9, dt) }; }
         if (!b.struck && b.t >= K.slamAt) {
           b.struck = true; const id = b.aim?.id ?? '', at = b.aim?.at ?? v.pos, hit = { x: v.pos.x + v.facing * BLOW.x, y: v.pos.y + BLOW.y }; w.sfx('watcher_slam', hit, { gain: .9 }); w.shakeAt(4, .35, hit); w.burst('dust', { ...hit, z: 1 }, 12);
           if (id === 'lanterne') { if (!w.lantern.carried && w.lantern.lit) { w.lantern.lit = false; w.sfx('lantern_snuff', at); w.burst('ember', { ...w.lamp.at }, 10); } } else if (id) w.setBrazier(id, false, true);

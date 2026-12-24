@@ -1,5 +1,5 @@
-/** SONS CONTINUS : flammes, eau, souffles, et le fond de chaque lieu. */
-import type { SfxId, SfxOpts } from '../core/types';
+/** SONS CONTINUS demandés par le jeu : flammes, eau, souffles. Le fond et les sources propres à chaque lieu sont dans ambience.ts, qui réutilise ces boucles. */
+import type { SfxId, SfxOpts, Vec2 } from '../core/types';
 import { BANK } from './bank';
 import { db, glide, type Graph } from './graph';
 import { sfxPath, type Clip, type Loader } from './loader';
@@ -28,49 +28,52 @@ export class Endless {
   stop(fade: number) { const t = this.ctx.currentTime; glide(this.out.gain, 0, fade, t); for (const p of this.parts) try { p.src.stop(t + fade * 2); } catch { /* finie */ } this.parts = []; this.next = 0; setTimeout(() => this.out.disconnect(), fade * 2000 + 200); }
 }
 
+/** `id` : son du jeu, fond, ou '' pour une source propre au lieu (places.ts), dont la portée est donnée */
 type LoopId = SfxId | BedId;
-class Loop {
-  private tape: Endless; private lp: BiquadFilterNode; private gain: GainNode; private send: GainNode; private pan: StereoPannerNode; private rate = 1; private take = 0; private heard = true;
-  constructor(readonly id: LoopId, readonly placed: boolean, private g: Graph, private files: string[], private loader: Loader, private rise: number) {
+export class Loop {
+  private tape: Endless; private lp: BiquadFilterNode; private gain: GainNode; private send: GainNode; private pan: StereoPannerNode; private rate = 1; private take = 0; private heard = true; private aside: GainNode | null = null;
+  constructor(readonly id: LoopId | '', readonly placed: boolean, private g: Graph, private files: string[], private loader: Loader, private rise: number, private reach = 130) {
     const c = g.ctx; this.tape = new Endless(c); this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.Q.value = .3; this.lp.frequency.value = 19000; this.pan = c.createStereoPanner(); this.send = c.createGain(); this.send.gain.value = 0; this.gain = c.createGain(); this.gain.gain.value = 0;
     const past = id === 'crowd'; this.tape.out.gain.value = 1; this.tape.out.connect(this.lp).connect(this.gain); this.gain.connect(this.pan).connect(past ? g.past : placed ? g.loops : g.beds.in); this.lp.connect(this.send).connect(past ? g.pastSend : g.loopSend);
-    for (const f of files) void loader.load(f, true);
+    // deux boucles du même fichier ne doivent pas marcher au pas
+    this.take = Math.floor(Math.random() * files.length); for (const f of files) void loader.load(f, true);
   }
-  set(o: SfxOpts, ear: { x: number; y: number }) {
-    const t = this.g.now, mix = this.id in BANK ? BANK[this.id as SfxId] : null, level = (o.gain ?? 1) * db(mix?.gain ?? 0), h = this.placed ? hear(o.x! - ear.x, o.y! - ear.y, mix?.reach ?? 130) : null; this.rate = o.rate ?? 1; this.heard = (h?.gain ?? 1) * level > .002;
-    this.gain.gain.setTargetAtTime(level * (h?.gain ?? 1), t, this.rise); this.send.gain.setTargetAtTime(h ? level * h.wet * .3 : 0, t, this.rise); this.rise = Math.max(.06, this.rise * .97); if (h) { this.pan.pan.setTargetAtTime(h.pan, t, .06); this.lp.frequency.setTargetAtTime(h.cutoff, t, .08); }
+  /** `dull` : aigu que l'air du moment laisse passer (Hz) */
+  set(o: SfxOpts, ear: Vec2, dull = 19000) {
+    const t = this.g.now, mix = this.id && this.id in BANK ? BANK[this.id as SfxId] : null, level = (o.gain ?? 1) * db(mix?.gain ?? 0), h = this.placed ? hear(o.x! - ear.x, o.y! - ear.y, mix?.reach ?? this.reach) : null; this.rate = o.rate ?? 1; this.heard = (h?.gain ?? 1) * level > .002;
+    this.gain.gain.setTargetAtTime(level * (h?.gain ?? 1), t, this.rise); this.send.gain.setTargetAtTime(h ? level * h.wet * .3 : 0, t, this.rise); this.rise = Math.max(.06, this.rise * .97); if (h) this.pan.pan.setTargetAtTime(h.pan, t, .06); this.lp.frequency.setTargetAtTime(Math.min(dull, h?.cutoff ?? 19000), t, .08);
   }
-  private aside: GainNode | null = null;
+  get sounding() { return this.heard; }
   /** épargnée par un silence voulu : elle longe le rideau */
   spare(yes: boolean, fade: number) { if (!yes && !this.aside) return; if (!this.aside) { this.aside = this.g.ctx.createGain(); this.aside.gain.value = 0; this.pan.connect(this.aside).connect(this.g.kept); } glide(this.aside.gain, yes ? 1 : 0, fade, this.g.now); }
   feed() { if (this.heard) this.tape.feed(() => this.loader.get(this.files[this.take++ % this.files.length]!), this.rate); }
   stop(fade: number) { const t = this.g.now; glide(this.gain.gain, 0, fade, t); glide(this.send.gain, 0, fade, t); this.tape.stop(fade * 1.5); setTimeout(() => { this.pan.disconnect(); this.send.disconnect(); }, fade * 4000 + 300); }
 }
+/** toutes les prises d'un son */
+export const takes = (name: string): string[] => Array.from({ length: TAKES[name] ?? 0 }, (_, i) => sfxPath(name, i + 1));
 
+/** Boucles demandées par le jeu, une par clé. */
 export class Loops {
-  private live = new Map<string, { v: Loop; o: SfxOpts }>(); private auto = new Map<string, Loop>(); private place: PlaceId | null = null; private due: number[] = [];
+  private live = new Map<string, { v: Loop; id: LoopId; o: SfxOpts }>(); private place: PlaceId | null = null;
   constructor(private g: Graph, private loader: Loader, private voices: Voices) {}
-  private files(id: LoopId): string[] { const n = id === 'wind' ? PLACES[this.place ?? 'puits'].wind : id; return Array.from({ length: TAKES[n] ?? 0 }, (_, i) => sfxPath(n, i + 1)); }
+  private files(id: LoopId, placed: boolean): string[] { const p = PLACES[this.place ?? 'puits']; return takes(id === 'wind' ? placed ? p.draft : p.wind : id); }
 
   set(key: string, id: LoopId, o: SfxOpts | null) {
     let l = this.live.get(key); const placed = o?.x !== undefined && o.y !== undefined;
-    if (l && (!o || l.v.id !== id || l.v.placed !== placed)) { l.v.stop(.09); this.live.delete(key); l = undefined; }
-    if (!o) return; if (!l) { const f = this.files(id); if (!f.length) return; this.live.set(key, l = { v: new Loop(id, placed, this.g, f, this.loader, placed ? .06 : .7), o }); if (this.voices.spares(id)) l.v.spare(true, 0); } l.o = o;
+    if (l && (!o || l.id !== id || l.v.placed !== placed)) { l.v.stop(.09); this.live.delete(key); l = undefined; }
+    if (!o) return; if (!l) { const f = this.files(id, placed); if (!f.length) return; this.live.set(key, l = { v: new Loop(id, placed, this.g, f, this.loader, placed ? .06 : .7), id, o }); if (this.voices.spares(id)) l.v.spare(true, 0); } l.o = o;
   }
   /** à appeler après voices.hush */
-  hush(fade: number) { for (const { v } of this.live.values()) v.spare(this.voices.spares(v.id), fade); }
+  hush(fade: number) { for (const { v, id } of this.live.values()) v.spare(this.voices.spares(id), fade); }
   setPlace(p: PlaceId) {
-    if (p === this.place) return; const old = this.place; this.place = p; for (const v of this.auto.values()) v.stop(1.6); this.auto.clear(); this.due = PLACES[p].sown.map(s => 3 + Math.random() * s.every[1]);
-    // le vent d'un niveau qui se serait lancé avant l'annonce du lieu prend le bon visage ; les longs fonds de l'ancien lieu rendent leur mémoire
-    for (const [k, l] of [...this.live]) if (l.v.id === 'wind') { l.v.stop(1.6); this.live.delete(k); this.set(k, 'wind', l.o); } if (old) this.loader.drop(sfxPath(PLACES[old].wind, 1));
+    if (p === this.place) return; this.place = p;
+    // le vent d'un niveau qui se serait lancé avant l'annonce du lieu prend le bon visage
+    for (const [k, l] of [...this.live]) if (l.id === 'wind') { l.v.stop(1.6); this.live.delete(k); this.set(k, 'wind', l.o); }
   }
-  update(dt: number) {
-    const ear = this.voices.ear; for (const { v, o } of this.live.values()) { v.set(o, ear); v.feed(); } if (!this.place) return; const p = PLACES[this.place];
-    for (const [id, level] of Object.entries(p.beds) as [BedId, number][]) {
-      const own = [...this.live.values()].some(l => l.v.id === id && !l.v.placed); let v = this.auto.get(id); if (own) { v?.stop(1.2); this.auto.delete(id); continue; }
-      if (!v) { const f = this.files(id); if (!f.length) continue; this.auto.set(id, v = new Loop(id, false, this.g, f, this.loader, 1.1)); } v.set({ gain: db(level) }, ear); v.feed();
-    }
-    // évènements rares, semés autour du héros, hors de vue
-    p.sown.forEach((s, i) => { this.due[i]! -= dt; if (this.due[i]! > 0) return; this.due[i] = s.every[0] + Math.random() * (s.every[1] - s.every[0]); const a = Math.random() * Math.PI * 2, d = 130 + Math.random() * 260; this.voices.play(s.id, { x: ear.x + Math.cos(a) * d, y: ear.y + Math.sin(a) * d * .7, gain: .5 + Math.random() * .7 }); });
-  }
+  /** niveau d'un fond sans position lancé par le jeu, null s'il n'y en a pas */
+  bed(id: BedId): number | null { for (const l of this.live.values()) if (l.id === id && !l.v.placed) return l.o.gain ?? 1; return null; }
+  /** la flamme tenue en main, à portée de bras de l'oreille ; null si la lanterne est posée, éteinte ou loin */
+  get flame(): SfxOpts | null { const l = this.live.get('lanterne'), e = this.voices.ear; return l && l.v.placed && Math.hypot(l.o.x! - e.x, l.o.y! - e.y) < 34 ? l.o : null; }
+  /** `air` : place laissée à l'eau et au vent (0..1) ; une flamme, elle, reste un repère */
+  update(air: number) { const ear = this.voices.ear; for (const { v, id, o } of this.live.values()) { v.set(id === 'water' || id === 'wind' ? { ...o, gain: (o.gain ?? 1) * air } : o, ear); v.feed(); } }
 }

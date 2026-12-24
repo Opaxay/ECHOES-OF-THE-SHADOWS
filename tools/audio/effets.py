@@ -2,7 +2,7 @@
 Règle commune : jamais un son électronique nu. Chaque effet = un poids, une matière, un frottement, un reste."""
 from matieres import *
 from signatures import flint, mkflame, choir
-import lib
+from prises import prise
 
 SONS={}   # id -> (fonction, nombre de prises, réglages)
 def son(id,n=1,**r):
@@ -11,28 +11,29 @@ def son(id,n=1,**r):
 E=lambda x,g:egal(x,g)
 
 # ═════════ PAS ═════════ le héros est léger, ses bottes sont trop grandes
-@son('step_stone',6,cible=-22)
+# une démarche n'est jamais régulière : à chaque prise son caractère (talon, pointe, semelle qui traîne, gravier, à plat)
+ALLURE=[(1.,.40,.5,.8),(.62,.85,.8,.5),(.9,.25,1.6,1.),(1.05,.55,.3,2.),(.75,.75,1.2,.3),(1.1,.18,.7,1.3),(.7,.6,.4,.6),(.95,.7,1.4,1.6),(.8,.3,1.9,.4),(1.,.95,.6,1.)]     # talon, pointe, frottement, grains
+@son('step_stone',10,cible=-22,fin=.08)
 def pas_pierre(rng,k):
-    x=vide(.44); g=rng.uniform(.058,.086); v=rng.uniform(.8,1.1)
-    pose(x,E(masse(rng,104,.020,.16),.040),.004); pose(x,E(PIERRE(rng),.075),.004); pose(x,E(souffle(rng,.09,420,2900,.0012,.011),.055*v),.004)
-    pose(x,E(PIERRE(rng,.55,8),.030),g); pose(x,E(souffle(rng,.09,300,1800,.003,.016),.030),g)
-    pose(x,E(frotte(rng,.12,900,3900,75),.017*v),g-.012); pose(x,grain(rng,.3,95*np.exp(-T(N(.3))/.07),(900,3600),(.0015,.006),.02,.09),.02)
-    return x
-@son('step_wood',6,cible=-22)
+    ta,po,fr,gr=ALLURE[k]; x=vide(.5); g=rng.uniform(.050,.105); q=rng.uniform(.82,1.22)
+    pose(x,E(masse(rng,104*q,.020,.16),.040*ta),.004); pose(x,E(corps(rng,*au_hasard(rng,rng.integers(7,14),220*q,2100*q,.016,.065),.16,.0015),.075*ta),.004); pose(x,E(souffle(rng,.09,420*q,2900*q,.0012,.011),.055*rng.uniform(.6,1.2)),.004)
+    pose(x,E(PIERRE(rng,.55,8),.075*po),g); pose(x,E(souffle(rng,.09,300,1800*q,.003,.016),.05*po),g); pose(x,E(masse(rng,128*q,.014,.1),.02*po),g)
+    pose(x,E(frotte(rng,rng.uniform(.09,.17),900*q,3900*q,75),.017*fr),g-.012); pose(x,grain(rng,.36,95*gr*np.exp(-T(N(.36))/.08),(900,3600),(.0015,.006),.02,.09),.015); return x
+@son('step_wood',10,cible=-22,fin=.08)
 def pas_bois(rng,k):
-    x=vide(.6); f=[168,152,181,160,174,147][k]; g=rng.uniform(.062,.09)
-    pose(x,E(masse(rng,90,.032,.22,.5),.050),.004); pose(x,E(bois(rng,f*1.15,.075,.0018,.45,.7),.085),.004); pose(x,E(souffle(rng,.09,300,2400,.0015,.013),.045),.004)
-    pose(x,E(bois(rng,f*1.12,.05,.003,.3,.8),.032),g); pose(x,E(frotte(rng,.13,500,2600,60),.014),g-.03)
-    if k==4: pose(x,E(cuir(rng,.26,(290,520,810)),.012),.10)          # une lame du plancher se plaint
+    ta,po,fr,gr=ALLURE[k]; x=vide(.62); f=[168,141,189,157,176,133,162,199,149,181][k]; g=rng.uniform(.052,.115); c=rng.uniform(.35,1.15)
+    pose(x,E(masse(rng,90*rng.uniform(.85,1.15),.032,.22,.5),.050*ta),.004); pose(x,E(bois(rng,f*1.15,rng.uniform(.055,.1),.0018,.45,c),.085*ta),.004); pose(x,E(souffle(rng,.09,300,2400,.0015,.013),.045),.004)
+    pose(x,E(bois(rng,f*rng.uniform(1.05,1.35),.05,.003,.3,.8),.070*po),g); pose(x,E(frotte(rng,.13,500,2600,60),.014*fr),g-.03)
+    if k in (2,7): pose(x,E(cuir(rng,.26,(290,520,810)),.012),.10)          # une lame du plancher se plaint
     return x
-@son('step_dirt',6,cible=-22)
+@son('step_dirt',8,cible=-22,fin=.08)
 def pas_vase(rng,k):
-    x=vide(.6); d=rng.uniform(.17,.24)
-    pose(x,E(masse(rng,74,.04,.25,.4),.075),.004); pose(x,E(souffle(rng,.16,90,650,.006,.03,-3),.075),.004)
+    ta,po,fr,gr=ALLURE[k]; x=vide(.62); d=rng.uniform(.14,.28); q=rng.uniform(.75,1.3)
+    pose(x,E(masse(rng,74*q,.04,.25,.4),.075*ta),.004); pose(x,E(souffle(rng,.16,90,650*q,.006,.03,-3),.075),.004)
     # la vase se referme puis lâche la semelle
-    n=noise(d,rng,-2); s=svf(n,env([(0,850),(d*.5,330),(d,1250)],d,'exp'),3.2,'bp')*env([(0,.5),(d*.3,.55),(d*.78,.35),(d*.92,1),(d,0)],d)*np.clip(.6+.7*rnd(d,48,rng),0,None)
-    pose(x,E(s,.062),.012); pose(x,E(lp(bulles(rng,.24,70*np.exp(-T(N(.24))/.09),(420,1500),.10,.4,(.1,.3)),1500),.028),.03); pose(x,grain(rng,.3,40,(500,2100),(.002,.007),.012,.05),.03)
-    return x
+    n=noise(d,rng,-2); s=svf(n,env([(0,850*q),(d*.5,330*q),(d,1250*q)],d,'exp'),3.2,'bp')*env([(0,.5),(d*.3,.55),(d*.78,.35),(d*.92,1),(d,0)],d)*np.clip(.6+.7*rnd(d,48,rng),0,None)
+    pose(x,E(s,.062*(.4+po)),.012); pose(x,E(lp(bulles(rng,.24,70*gr*np.exp(-T(N(.24))/.09)+1,(420,1500),.10,.4,(.1,.3)),1500),.024),.03); pose(x,grain(rng,.3,40*fr,(500,2100),(.002,.007),.012,.05),.03)
+    pose(x,E(prise(f'25-cc0-mud-sfx/25-CC0-mud-sfx/mud_{[1,5,9,12,16,20,22,24][k]:02d}.ogg',0,.3,120,4200,.9*q**.3,o=.12),.040),.0); return x
 @son('step_water',6,cible=-21)
 def pas_eau(rng,k):
     x=vide(.9); pose(x,E(masse(rng,88,.03,.2,.5),.045),.004); pose(x,E(souffle(rng,.2,160,1500,.004,.035,-2),.07),.004)
@@ -41,21 +42,23 @@ def pas_eau(rng,k):
     r=rng.uniform(.13,.19); pose(x,E(gerbe(rng,.34,env([(0,0),(.09,1),(.34,0)],.34),350,2600),.026),r)       # le pied ressort, l'eau revient
     for _ in range([0,2,0,1,0,2][k]): pose(x,bulle(rng,rng.uniform(900,1900),rng.uniform(.2,.6),.007),rng.uniform(.26,.5),rng.uniform(.02,.04))
     return x
-@son('step_cloth',6,cible=-24)
+@son('step_cloth',8,cible=-24,fin=.1)
 def pas_drap(rng,k):
-    x=vide(.5); pose(x,E(masse(rng,80,.03,.2,.3),.05),.004); pose(x,E(lp(souffle(rng,.15,70,600,.006,.028,-3),700),.07),.004)
+    ta,po,fr,gr=ALLURE[k]; q=rng.uniform(.8,1.25); x=vide(.6); pose(x,E(masse(rng,80*q,.03,.2,.3),.05*ta),.004); pose(x,E(lp(souffle(rng,.15,70,600*q,.006,.028,-3),700),.07),.004); pose(x,E(lp(souffle(rng,.12,90,700*q,.006,.02,-3),800),.05*po),rng.uniform(.06,.1))
+    a,b=[(.72,1.55),(3.62,4.05),(4.05,4.62),(5.28,5.62),(6.62,7.05),(7.2,7.75)][k%6]; pose(x,E(prise('fabric-rustling/rustling.ogg',a,min(b,a+.4),260,8000,.8 if k>5 else .95,i=.01,o=.15),.018*fr),.02)
     pose(x,E(etoffe(rng,.34,env([(0,0),(.05,1),(.16,.45),(.34,0)],.34),180,1700,14),.045),.0)
     return x
-@son('step_shadow',6,cible=-22)
+@son('step_shadow',6,coupe=True,cible=-22)
 def pas_ombre(rng,k):
     # aucun choc : le pied s'enfonce dans du velours, et l'ombre rend une note, à peine (degrés de Do mineur)
     d=1.25; x=vide(d); f=[98,130.81,116.54,155.56,98,87.31][k]; t=T(N(d))
     a=E(etoffe(rng,.42,None,120,900,8,.3),.05)[::-1]; pose(x,a,0); pose(x,E(lp(noise(.3,rng,-3),260)*coup(N(.3),.02,.05),.06),.03)
     c=sum(g*np.sin(2*np.pi*f*h*(1+.0009*s)*t+rng.uniform(0,6)) for h,g in ((1,1),(2,.34),(3,.16),(4.02,.07)) for s in (-1,1)); pose(x,E(c*(1-np.exp(-t/.055))**2*np.exp(-t/.24),.050),.03)
     n=svf(noise(d,rng,-1),f*4,9,'bp')*(1-np.exp(-t/.08))*np.exp(-t/.2); pose(x,E(n,.020),.02); return x
-@son('cape',5,cible=-26)
+@son('cape',8,cible=-26,fin=.12)
 def cape(rng,k):
-    d=rng.uniform(.38,.55); return E(etoffe(rng,d,env([(0,0),(d*rng.uniform(.3,.5),1),(d,0)],d),200,1500,9,.55),.1)
+    d=rng.uniform(.34,.6); u=rng.uniform(.12,.45); a,b=[(.72,1.55),(3.62,4.05),(4.05,4.62),(5.28,5.62),(6.62,7.05),(7.2,7.75),(1.0,1.5),(4.3,4.62)][k]
+    x=vide(d); pose(x,E(souffle(rng,.09,170,1400,.002,.018,-2),.045),.001); pose(x,E(etoffe(rng,d,env([(0,.4),(d*u,1),(d,0)],d),200*rng.uniform(.8,1.2),rng.uniform(1200,2100),rng.uniform(7,13),.55),.1),0); pose(x,E(prise('fabric-rustling/rustling.ogg',a,b,240,8000,rng.uniform(.75,1.05),i=.008,o=.12),.055),0); return x
 
 # ═════════ LANTERNE ═════════
 CAN=np.array([318,512,790,1185,1730,2460,3390])      # le fer-blanc de la lanterne A
@@ -63,7 +66,7 @@ def anse(rng,g=1.): return corps(rng,[1240,1985,3050],[.05,.04,.02],[.3,.2,.12],
 def flamme(rng,d,roar=1,lap=1.1,crk=5,rate=7.5): return mkflame(roar,lap,1,crk,rate)(d,rng).mean(1)*np.sqrt(2)
 @son('lantern_light',2,cible=-19,fin=.5)
 def allumer(rng,k):
-    x=vide(2.7); t=.03
+    x=vide(2.7); t=.003
     if k==0: pose(x,flint(rng,.55),t); t+=.40
     pose(x,flint(rng,.9),t); t+=.10; pose(x,whoomp(rng,92,.9,1.1),t,.55)
     pose(x,flamme(rng,2.7-t)*env([(0,0),(.12,1.7),(.6,1),(1.1,.8),(2.7-t,0)],2.7-t),t); return piece(x)
@@ -80,7 +83,7 @@ def reprendre(rng,k):
     pose(x,flamme(rng,.8,1.2,1.9,1,11)*env([(0,0),(.1,1.5),(.3,.8),(.8,0)],.8),.12,1.2); return piece(x)
 @son('lantern_veil',3,cible=-22,fin=.12)
 def voiler(rng,k):
-    x=vide(.85); e=env([(0,0),(.10,1),(.24,.5),(.34,.8),(.6,.15),(.8,0)],.8); pose(x,E(etoffe(rng,.8,e,130,1500,10),.08),.0)
+    x=vide(.85); e=env([(0,.35),(.10,1),(.24,.5),(.34,.8),(.6,.15),(.8,0)],.8); pose(x,E(souffle(rng,.09,160,1500,.002,.014,-2),.055),.002); pose(x,E(etoffe(rng,.8,e,130,1500,10),.08),.0)
     f=flamme(rng,.8,1.6,1.8,0,13); pose(x,E(svf(f,env([(0,5000),(.22,500),(.8,150)],.8,'exp'),.8),.05)*env([(0,.6),(.15,1.2),(.4,.4),(.8,0)],.8),.02)
     pose(x,E(masse(rng,92,.05,.3,.3),.035),.22); return x
 @son('lantern_snuff',2,cible=-13,stereo=True,fin=.25,plafond=-1.5)
@@ -105,21 +108,26 @@ def E2(x,g):
     m=x.mean(1); k=N(.03); return x*(g/np.sqrt(np.convolve(m**2,np.ones(k)/k,'same').max()+1e-12))
 
 # ═════════ OBJETS ═════════ la matière d'abord : cuir, bois, métal, terre, tissu
-def matiere(rng,m,force=1.):
-    """l'objet touche la dalle"""
-    x=vide(1.3); w=E(masse(rng,{'cuir':88,'bois':104,'metal':112,'terre':98,'tissu':78}[m],.03,.22,.5),.05)
-    if m=='cuir': pose(x,w,0,1.2); pose(x,E(souffle(rng,.16,110,900,.004,.026,-2),.085),0); pose(x,E(corps(rng,[172,263,402,640],[1,.7,.4,.2],[.06,.05,.035,.02],.3,.003),.05),0); pose(x,E(cuir(rng,.2),.012),.03)
+def matiere(rng,m,force=1.,k=0):
+    """l'objet touche la dalle : d'aplomb (k=0), sur un bord puis l'autre (1), lâché d'un rien trop haut (2)"""
+    x=vide(1.3); a=[1,.62,1.][k%3]; b=[1,1.9,1.35][k%3]; q=rng.uniform(.9,1.12); w=E(masse(rng,q*{'cuir':88,'bois':104,'metal':112,'terre':98,'tissu':78}[m],.03,.22,.5),.05*[1,.8,1.35][k%3])
+    if m=='cuir':
+        pose(x,w,0,1.2); pose(x,E(souffle(rng,.16,110,900*q,.002,.026,-2),.085*a),0); pose(x,E(corps(rng,np.array([172,263,402,640])*q,[1,.7,.4,.2],[.06,.05,.035,.02],.3,.003),.05),0); pose(x,E(cuir(rng,.2),.012*b),.03)
+        if k%3: pose(x,E(corps(rng,np.array([190,290,440])*q,[1,.6,.3],[.05,.04,.03],.3,.003),.05*(b-.9)),rng.uniform(.09,.16))
     if m=='bois':
-        f=rng.uniform(300,380); pose(x,w,0); pose(x,E(bois(rng,f,.085,.0014,.5),.085),0); pose(x,E(PIERRE(rng),.032),0); pose(x,E(souffle(rng,.06,500,3200,.001,.007),.030),0)
-        for q in (rng.uniform(.045,.07),rng.uniform(.10,.15)): pose(x,E(bois(rng,f*rng.uniform(1.05,1.3),.06,.0018,.4),.085*rng.uniform(.3,.5)),q)      # quatre pieds ne touchent jamais ensemble
+        f=q*rng.uniform(300,380); pose(x,w,0); pose(x,E(bois(rng,f,rng.uniform(.07,.1),.0014,.5),.085*a),0); pose(x,E(PIERRE(rng),.032),0); pose(x,E(souffle(rng,.06,500,3200,.001,.007),.030),0); t=0
+        for _ in range([2,3,1][k%3]): t+=rng.uniform(.04,.085); pose(x,E(bois(rng,f*rng.uniform(1.02,1.4),.06,.0018,.4),.085*rng.uniform(.25,.5)*b**.6),t)      # quatre pieds ne touchent jamais ensemble
     if m=='metal':
-        f=rng.uniform(300,350); pose(x,w,0); pose(x,E(metal(rng,f,.42,.0009,1.2,.88),.08),0); pose(x,E(PIERRE(rng),.03),0); pose(x,E(metal(rng,f*1.01,.25,.0012,.8,.85),.028),rng.uniform(.06,.1)); 
-        u=rng.uniform(.13,.19)
-        for q in range(3): pose(x,E(corps(rng,[870,1210,1690,2350,3180],[.6,.8,1,.8,.5],[.07,.06,.05,.04,.03],.3,.0007,.06,split=25),.016*.6**q),u); u+=.05*.7**q   # l'anse retombe et tressaute
+        f=q*rng.uniform(300,350); pose(x,w,0); pose(x,E(metal(rng,f,.42,.0009,1.2,.88),.08*a),0); pose(x,E(PIERRE(rng),.03),0); t=rng.uniform(.05,.12)
+        for _ in range([1,3,2][k%3]): pose(x,E(metal(rng,f*rng.uniform(1.,1.08),.25,.0012,.8,.85),.028*b),t); t+=rng.uniform(.05,.09)
+        u=rng.uniform(.13,.24)
+        for z in range(3): pose(x,E(corps(rng,[870,1210,1690,2350,3180],[.6,.8,1,.8,.5],[.07,.06,.05,.04,.03],.3,.0007,.06,split=25),.016*.6**z),u); u+=.05*.7**z   # l'anse retombe et tressaute
     if m=='terre':
-        f=rng.uniform(430,500); pose(x,w,0); pose(x,E(terre(rng,f,.12,.0011),.085),0); pose(x,E(PIERRE(rng),.030),0); pose(x,E(souffle(rng,.06,700,3800,.0008,.006),.028),0); u=.075
-        for q in range(3): pose(x,E(terre(rng,f*rng.uniform(.98,1.02),.08,.0016),.085*.34*.62**q),u); u+=.055*.8**q                                      # il tourne un peu sur son pied
-    if m=='tissu': pose(x,w,.03,.9); pose(x,E(etoffe(rng,.5,env([(0,0),(.05,1),(.2,.4),(.5,0)],.5),140,1500,9),.08),0); pose(x,E(lp(souffle(rng,.2,60,500,.01,.04,-3),600),.05),.03)
+        f=rng.uniform(400,520); pose(x,w,0); pose(x,E(terre(rng,f,rng.uniform(.09,.15),.0011),.085*a),0); pose(x,E(PIERRE(rng),.030),0); pose(x,E(souffle(rng,.06,700,3800,.0008,.006),.028),0); u=rng.uniform(.05,.1)
+        for z in range([2,5,3][k%3]): pose(x,E(terre(rng,f*rng.uniform(.96,1.05),.08,.0016),.085*.34*b**.6*.66**z),u); u+=rng.uniform(.045,.07)*.82**z       # il tourne un peu sur son pied
+    if m=='tissu':
+        d=rng.uniform(.38,.6); pose(x,w,.002,.9); pose(x,E(etoffe(rng,d,env([(0,.4),(.05,1),(.2,.4),(d,0)],d),140,1500*q,9),.08*a),0); pose(x,E(lp(souffle(rng,.2,60,500,.005,.04,-3),600),.05),.002)
+        if k%3: pose(x,E(etoffe(rng,.3,None,170,1700,14),.034*b),rng.uniform(.1,.2))
     return x*force
 def main(rng,m,d,e):
     """la main qui saisit et fait glisser"""
@@ -127,30 +135,37 @@ def main(rng,m,d,e):
 COR={'cuir':lambda r:corps(r,[190,310,520],[1,.6,.3],[.05,.04,.02],.3,.003),'bois':lambda r:bois(r,r.uniform(330,420),.055,.002,.4),'metal':lambda r:metal(r,r.uniform(340,420),.3,.0014,.9,.82),'terre':lambda r:terre(r,r.uniform(470,560),.07,.002),'tissu':lambda r:lp(souffle(r,.15,90,700,.008,.03,-2),800)}
 for m in COR:
     @son(f'item_put_{m}',3,cible=-21,fin=.1,coupe=True)
-    def _put(rng,k,m=m): return piece(matiere(rng,m),.07)
-    @son(f'item_take_{m}',2,cible=-23,fin=.08,coupe=True)
+    def _put(rng,k,m=m): return piece(matiere(rng,m,1.,k),.07)
+    @son(f'item_take_{m}',3,cible=-23,fin=.12,coupe=True)
     def _take(rng,k,m=m):
-        x=vide(.95); pose(x,E(main(rng,m,.16,env([(0,0),(.07,1),(.16,0)],.16)),.04),0); pose(x,E(COR[m](rng),.055),.05); pose(x,E(etoffe(rng,.34),.036),.12); pose(x,E(souffle(rng,.12,100,700,.006,.022,-2),.045),.27); return x   # et dans le sac
-    @son(f'item_rotate_{m}',4,cible=-25,fin=.05,coupe=True)
+        # les doigts touchent, l'objet quitte sa place, l'étoffe du sac se referme dessus
+        x=vide(1.05); pose(x,E(souffle(rng,.06,220,2000,.0012,.008,-1.5),.036),.002); pose(x,E(COR[m](rng),.055),[.003,.03,.05][k]); pose(x,E(main(rng,m,.16,env([(0,.4),(.07,1),(.16,0)],.16)),.04),.004)
+        if m=='metal': pose(x,anse(rng,.5),rng.uniform(.08,.14))
+        pose(x,E(etoffe(rng,.4,env([(0,.3),(.14,1),(.4,0)],.4)),.036),rng.uniform(.09,.15)); t=rng.uniform(.24,.32); pose(x,E(souffle(rng,.12,100,700,.004,.022,-2),.045),t); pose(x,E(COR[m](rng),.014),t+.01); return x
+    @son(f'item_rotate_{m}',4,cible=-25,fin=.08,coupe=True)
     def _rot(rng,k,m=m):
-        d=rng.uniform(.11,.16); x=vide(.6); pose(x,E(main(rng,m,d,env([(0,0),(d*.6,1),(d,0)],d)),.055),0); pose(x,E(COR[m](rng),.040),d*.8); return x
-    @son(f'item_flip_{m}',2,cible=-22,fin=.08,coupe=True)
+        # un cran : la prise, le quart de tour qui racle, l'arrêt
+        d=rng.uniform(.09,.17); x=vide(.7); pose(x,E(souffle(rng,.05,260,2400,.001,.007,-1.5),.030),.002); pose(x,E(COR[m](rng),.022*rng.uniform(.6,1.3)),.003)
+        pose(x,E(main(rng,m,d,env([(0,.5),(d*rng.uniform(.4,.7),1),(d,0)],d)),.055*rng.uniform(.6,1.2)),.004); pose(x,E(COR[m](rng),.044*rng.uniform(.7,1.2)),d*rng.uniform(.75,1.)); return x
+    @son(f'item_flip_{m}',3,cible=-22,fin=.1,coupe=True)
     def _flip(rng,k,m=m):
-        x=vide(1.15); pose(x,E(main(rng,m,.2,env([(0,0),(.12,1),(.2,0)],.2)),.04),0); pose(x,E(etoffe(rng,.25,None,200,1300),.018),.03); pose(x,E(COR[m](rng),.03),.06); pose(x,matiere(rng,m,.8),.20); return piece(x,.06)
-@son('bag_full',2,cible=-22,fin=.1)
+        x=vide(1.25); t=rng.uniform(.17,.24); pose(x,E(souffle(rng,.06,240,2200,.0012,.008,-1.5),.040),.002); pose(x,E(COR[m](rng),.03),.003); pose(x,E(main(rng,m,.2,env([(0,.4),(.12,1),(.2,0)],.2)),.04),.004)
+        pose(x,E(etoffe(rng,.25,None,200,1300),.018),.03); pose(x,matiere(rng,m,.8,k),t); return piece(x,.06)
+@son('bag_full',3,cible=-22,fin=.12)
 def sac_plein(rng,k):
-    x=vide(.8); pose(x,E(cuir(rng,.36),.05),.0); pose(x,E(etoffe(rng,.3,None,160,1000,12),.028),.02); pose(x,E(masse(rng,84,.04,.25,.3),.06),.30); pose(x,E(souffle(rng,.15,100,750,.004,.026,-2),.06),.30)
-    pose(x,E(corps(rng,[980,1560,2330],[1,.6,.4],[.09,.07,.05],.3,.0009,split=10),.016),.315); return x                                                          # la boucle du rabat cogne
+    # l'objet pousse, le cuir se tend, rien n'entre ; il retombe dans la main
+    x=vide(.9); t=rng.uniform(.27,.34); pose(x,E(souffle(rng,.09,180,1500,.0015,.012,-2),.050),.002); pose(x,E(cuir(rng,.36,np.array([410,730,1180])*rng.uniform(.8,1.15)),.05),.004); pose(x,E(etoffe(rng,.3,None,160,1000,12),.028),.02)
+    pose(x,E(masse(rng,84,.04,.25,.3),.06),t); pose(x,E(souffle(rng,.15,100,750,.004,.026,-2),.06),t); pose(x,E(corps(rng,[980,1560,2330],[1,.6,.4],[.09,.07,.05],.3,.0009,split=10),.016),t+.015); return x      # la boucle du rabat cogne
 
 # ═════════ CARNET ═════════
-@son('journal_open',2,cible=-22,fin=.12)
+@son('journal_open',2,cible=-22,fin=.15)
 def ouvrir_carnet(rng,k):
-    x=vide(1.05); pose(x,E(cuir(rng,.26,(360,610,980)),.034),0); d=.62; pose(x,E(papier(rng,d,env([(0,0),(.12,.5),(.3,1),(.42,.5),(d,0)],d),.8,.9),.05),.12)
+    x=vide(1.05); pose(x,E(souffle(rng,.08,220,1900,.0012,.010,-1.5),.034),.002); pose(x,E(masse(rng,120,.016,.12,.3),.022),.002); pose(x,E(cuir(rng,.26,(360,610,980)),.034),0); d=.62; pose(x,E(papier(rng,d,env([(0,0),(.12,.5),(.3,1),(.42,.5),(d,0)],d),.8,.9),.05),.12)
     for t in (.40,.455,.53): pose(x,E(lp(souffle(rng,.1,180,1700,.002,.012,-2),1900),.030*rng.uniform(.5,1.)),t+rng.uniform(-.01,.01))
     pose(x,E(masse(rng,96,.03,.2,.3),.045),.56); pose(x,E(souffle(rng,.12,130,1000,.003,.02,-2),.05),.56); return x
-@son('journal_page',4,cible=-24,fin=.08)
+@son('journal_page',4,cible=-24,fin=.14)
 def page(rng,k):
-    d=rng.uniform(.46,.6); x=vide(d+.2); pose(x,E(papier(rng,d,env([(0,0),(.04,.7),(.12,.35),(d*.62,1),(d*.8,.4),(d,0)],d),1.,1.),.06),0)
+    d=rng.uniform(.46,.6); x=vide(d+.28); pose(x,E(souffle(rng,.05,600,4200,.0008,.006,-1),.030),.002); pose(x,E(papier(rng,d,env([(0,0),(.04,.7),(.12,.35),(d*.62,1),(d*.8,.4),(d,0)],d),1.,1.),.06),0)
     pose(x,E(souffle(rng,.12,260,2300,.003,.016,-2),.040),d*.80); return x
 @son('journal_sketch',3,cible=-27,fin=.1)
 def plume(rng,k):
@@ -329,9 +344,14 @@ def gravats(rng,k):
     x=vide(1.2); t=.01
     for i in range(rng.integers(2,6)): pose(x,E(PIERRE(rng,1.2,8),.07*.72**i),t); t+=rng.uniform(.06,.22)
     pose(x,grain(rng,.9,env([(0,60),(.3,24),(.9,0)],.9),(900,3400),(.002,.008),.02,.1),.01); return piece(x,.25)
-# la danse des coeurs : boum faible / boum fort, choisis selon la tension
-@son('coeur',2,cible=-20,fin=.1)
-def coeur(rng,k):
-    x=vide(.62); g=[.55,1.][k]
-    for t,f,a in ((.004,58,1.),(.225,74,.62)): d=.24; pose(x,np.sin(2*np.pi*np.cumsum(f*(1+.45*np.exp(-T(N(d))/.022)))/SR)*coup(N(d),.010,.050),t,.5*a); pose(x,E(lp(noise(.14,rng,-3),240+260*g)*coup(N(.14),.006,.022),.055*a*(.6+.6*g)),t); pose(x,E(corps(rng,[131,197,268],[1,.6,.3],[.07,.05,.04],.2,.006),.028*a*g),t)
-    return x
+# Le battement du danger : un bronze sourd dans la poitrine du veilleur. Un seul coup, régulier, jamais le double coup d'un coeur ; le battant touche un bord puis l'autre.
+def bronze(rng,k,force):
+    d=1.5; p=130.81*[1,.985,1.012,.994][k]; bord=[1,.72,.92,.8][k]; r=np.array([.5,1,1.19,1.51,2.01,2.67,3.02,4.1]); a=np.array([.6,1,.85*bord,.45,.9,.6*bord,.6,.42])*force**np.linspace(0,1.6,8)
+    x=vide(d); pose(x,E(corps(rng,p*r,a,[.95,.75,.6,.46,.42,.3,.26,.2],d,.0034,.004,split=1.6),.10),.002)               # étouffé par la chair autour : contact mou, partiels vite éteints
+    pose(x,E(masse(rng,58,.06,.35,.35),.060),.002); pose(x,E(lp(noise(.2,rng,-3),420)*coup(N(.2),.006,.03),.040),.002)
+    pose(x,E(sum(svf(noise(d,rng,-1),f,14,'bp') for f in (233,392))*coup(N(d),.03,.22),.010*force),.01); return x           # la cage résonne autour
+@son('battant',4,cible=-20,fin=.2)
+def battant(rng,k): return bronze(rng,k,.62)
+@son('battant_fort',4,cible=-18,fin=.2)
+def battant_fort(rng,k):
+    x=bronze(rng,k,1.25); pose(x,E(metal(rng,392,.2,.0016,.6,.8),.022),.002); return x

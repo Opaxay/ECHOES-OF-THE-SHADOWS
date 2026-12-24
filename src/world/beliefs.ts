@@ -20,7 +20,10 @@ interface Solid { id: string; rect: Rect; floor: boolean; y: number; shadow: boo
 const CELL = 2;
 /** Budget moyen par pas, en µs. Une étape plus chère passe quand même, puis les pas suivants remboursent. */
 const BUDGET = 1000;
-const MATCH_COST: Partial<Record<ShapeId, number>> = { disque: 900, echelle: 500 };
+/** Relire une ombre, et y chercher un pont. */
+const MATCH_COST: Partial<Record<ShapeId, number>> = { echelle: 500 }, READ = 900, BRIDGE_COST = 300;
+/** Une question qu'on n'a pas posée depuis ce nombre de pas n'est plus tenue à jour. */
+const ASKED = 12;
 
 /** Empreinte d'une ombre ; 0 = rien d'ombré. */
 function printOf(m: ShadowMask): number { let h = 0; for (let i = 0; i < m.bits.length; i++) if (m.bits[i]) h = (Math.imul(h ^ i, 16777619) ^ (h >>> 9)) + 1 | 0; return h; }
@@ -36,7 +39,7 @@ export class Beliefs {
 
   // ── calcul étalé ──
   mask(q: Omit<ShadowQuery, 'objects' | 'occluders'>, aimed = false): ShadowMask { return castMask({ ...q, objects: this.w.casters(aimed), occluders: this.w.room.occluders }); }
-  private castCost(r: Rect) { return 150 + ((r.w * r.h) / (CELL * CELL)) * (.05 + .065 * this.w.casters().length + .02 * this.w.room.occluders.length); }
+  private castCost(r: Rect) { return 60 + ((r.w * r.h) / (CELL * CELL)) * .05; }
 
   shape(shape: ShapeId, screenId: string, rect: Rect, o: ShapeOptions = {}): Found | null {
     const s = this.w.screen(screenId); if (!s) return null;
@@ -53,7 +56,7 @@ export class Beliefs {
           return this.castCost(rect);
         },
         () => {
-          if (hit) return 0; const r = (o.loose ? rateShape : matchShape)(m, shape, CELL, local); this.read.set(id, { h, r }); keep(r); return MATCH_COST[shape] ?? 400 + m.w * m.h;
+          if (hit) return 0; const r = (o.loose ? rateShape : matchShape)(m, shape, CELL, local); this.read.set(id, { h, r }); keep(r); return MATCH_COST[shape] ?? READ;
         },
       ];
     }), o.aimed).m;
@@ -61,7 +64,7 @@ export class Beliefs {
   bridge(rect: Rect, dir: 'x' | 'y'): number {
     const at = { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 }, far = Math.max(rect.w, rect.h) / 2;
     return this.ask(`pont|${dir}|${rect.x},${rect.y},${rect.w},${rect.h}`, best => this.w.allLights().filter(l => l.castsShadow && l.intensity > .15 && Math.hypot(l.pos.x - at.x, l.pos.y - at.y) < l.radius + far)
-      .map(light => () => { best.score = Math.max(best.score, bridgeCoverage({ light, objects: this.w.casters(), occluders: this.w.room.occluders, target: { kind: 'floor', rect }, cell: CELL }, dir)); return 2600; })).score;
+      .map(light => () => { best.score = Math.max(best.score, bridgeCoverage({ light, objects: this.w.casters(), occluders: this.w.room.occluders, target: { kind: 'floor', rect }, cell: CELL }, dir)); return BRIDGE_COST; })).score;
   }
   /** Lampes au sud de l'écran, assez proches pour y porter une ombre. */
   private lightsOn(s: Screen, r: Rect) {
@@ -89,7 +92,7 @@ export class Beliefs {
     return (this.sigs[k] = h || 1);
   }
   update(dt: number) {
-    this.sigs = [0, 0]; const list = [...this.jobs.values()].filter(j => { if (this.w.tick - j.used > 90) { this.jobs.delete(j.key); return false; } return j.queue !== null || j.sig !== this.signature(j.aimed); });
+    this.sigs = [0, 0]; const list = [...this.jobs.values()].filter(j => { const idle = this.w.tick - j.used; if (idle > 90) this.jobs.delete(j.key); return idle <= ASKED && (j.queue !== null || j.sig !== this.signature(j.aimed)); });
     this.credit = Math.min(BUDGET, this.credit + BUDGET);
     for (let n = list.length; n > 0 && this.credit > 0; n--) {
       const j = list[this.cursor % list.length]!; let c = 0; while (c >= 0 && this.credit > 0) { c = this.advance(j); this.credit -= Math.max(20, c); } if (c < 0) this.cursor++;

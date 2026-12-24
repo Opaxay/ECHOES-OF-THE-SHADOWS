@@ -1,7 +1,7 @@
 """LES SONS DES PERSONNAGES.
   python3 faire.py [préfixe...]     synthétise et livre dans public/audio/sfx (tout, ou ce qui commence par l'un des préfixes)
   python3 faire.py --essai <dossier> [préfixe...]   même chose, ailleurs, pour écouter avant de livrer
-Prérequis : numpy, scipy, numba, pyworld, ffmpeg, curl. Une fois livré : python3 ../livrer.py manifeste"""
+Prérequis : numpy, scipy, numba, pyworld, ffmpeg, curl. Une fois livré : python3 ../livrer.py manifeste, et python3 sources.py pour les crédits"""
 import sys,os,json; sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..'))
 from concurrent.futures import ProcessPoolExecutor
 import livrer,sources

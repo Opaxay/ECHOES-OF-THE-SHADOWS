@@ -63,8 +63,3 @@ def colle(*morceaux):
     b=np.zeros(max(N(t)+len(x) for t,x,_ in morceaux)); 
     for t,x,g in morceaux: b[N(t):N(t)+len(x)]+=x*g
     return b
-def inspire(rng,d,cle='souffle_f2',a=.25,z=.62,saccades=0,clair=7000):
-    """une vraie expiration retournée : elle se tend et se coupe net. saccades : hoquets par seconde"""
-    x=debruite(hp(prend(cle,a,z),220),8)[::-1]; x=vitesse(x,len(x)/N(d)*1.0001); t=T(len(x)); e=(t/t[-1])**1.2*np.clip((t[-1]-t)/.018,0,1)
-    if saccades: e=e*(.35+.65*np.clip(np.sin(2*np.pi*saccades*t*(1+.12*np.sin(5*t)))*2.2+.4,0,1))
-    return rms(lp(x*e,clair))

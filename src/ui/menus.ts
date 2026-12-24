@@ -12,7 +12,7 @@ import { field, limb, robe, type Field } from './lettering';
 export type PageId = 'pause' | 'options' | 'keys' | 'credits' | 'confirm';
 interface Row {
   id: string; label: Key;
-  /** curseur : 0..1 par dixièmes */ slider?: 'master' | 'music' | 'sfx';
+  /** curseur : 0..1 par dixièmes */ slider?: 'master' | 'music' | 'sfx' | 'bright';
   toggle?: 'fullscreen' | 'rumble' | 'reduceShake' | 'reduceFlash';
   choice?: 'lang' | 'scale' | 'pad';
   bind?: Action;
@@ -22,7 +22,7 @@ const ROWS: Record<PageId, Row[]> = {
   pause: [act('resume', 'resume'), act('options', 'options'), act('title', 'toTitle')],
   options: [
     { id: 'lang', label: 'lang', choice: 'lang' }, { id: 'master', label: 'master', slider: 'master' }, { id: 'music', label: 'music', slider: 'music' }, { id: 'sfx', label: 'sfx', slider: 'sfx' },
-    { id: 'fullscreen', label: 'fullscreen', toggle: 'fullscreen' }, { id: 'scale', label: 'scale', choice: 'scale' },
+    { id: 'fullscreen', label: 'fullscreen', toggle: 'fullscreen' }, { id: 'scale', label: 'scale', choice: 'scale' }, { id: 'bright', label: 'bright', slider: 'bright' },
     { id: 'shake', label: 'shake', toggle: 'reduceShake' }, { id: 'flash', label: 'flash', toggle: 'reduceFlash' },
     { id: 'rumble', label: 'rumble', toggle: 'rumble' }, { id: 'pad', label: 'pad', choice: 'pad' }, act('keys', 'keys'), act('back', 'back'),
   ],

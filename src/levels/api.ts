@@ -54,6 +54,7 @@ export interface World {
   player: Player; lantern: Lantern;
   objects: PlacedObject[]; puppets: Map<string, Puppet>; watchers: Watcher[]; braziers: BrazierState[]; lights: Light[];
   hotspots: Hotspot[]; particles: Particle[]; extraSprites: DrawSprite[];
+  /** Sauvés avec la partie. Une zone de silence `once` qui a servi y laisse `silence_<id>`. */
   flags: Record<string, number>;
   /** nature morale -1 (cruauté) .. +1 (compassion). Ne jamais l'afficher, ne jamais la nommer à l'écran. */
   grace: number;

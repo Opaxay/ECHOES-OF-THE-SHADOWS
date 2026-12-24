@@ -1,5 +1,6 @@
 """CONTRÔLE DES FICHIERS LIVRÉS (les mp3 décodés, pas les originaux).
   python3 controle.py mesures [préfixe...]        niveau, crête, bords, clics, équilibre ; signale ce qui sort des clous
+  python3 controle.py gestes [préfixe...]         attaque (moins de 15 ms), corps, fin naturelle, écart entre les prises d'un même geste
   python3 controle.py image <sortie.png> <préfixe...>  planche de spectrogrammes à lire"""
 import sys,subprocess,glob,re
 from lib import *
@@ -29,6 +30,22 @@ if __name__=='__main__':
             att=np.nonzero(np.abs(m)>np.abs(m).max()*.25)[0][0]/SR*1000; mauvais+=bool(L)
             print(f'{os.path.basename(f)[:-4]:22s} {len(m)/SR:6.2f}s {os.path.getsize(f)/1024:5.0f}ko {"st" if x.shape[1]==2 else "mo"} M {lufs(s)[1]:6.1f} crête {tp(s):5.1f} att {att:5.0f}ms cent {int((fr*P).sum()/P.sum()):5d} | <80 {b(20,80):4.0f} 80-300 {b(80,300):4.0f} -1k {b(300,1000):4.0f} -4k {b(1000,4000):4.0f} >4k {b(4000,20000):4.0f} {" ".join(L)}')
         print(f'total {tot/1e6:.2f} Mo, {mauvais} à revoir')
+    elif sys.argv[1]=='gestes':
+        G={}
+        for f in fichiers(sys.argv[2:]): G.setdefault(re.sub(r'_\d+\.mp3','',os.path.basename(f)),[]).append(lis(f).mean(1))
+        def trait(m):   # empreinte : énergie en dB par bande et par tranche de temps, comme une oreille grossière
+            fr,t,S=sg.stft(m[:N(.6)] if len(m)>N(.6) else np.pad(m,(0,N(.6)-len(m))),SR,nperseg=1024,noverlap=768); P=abs(S)**2; B=[80,160,320,640,1280,2560,5120,12000]; F=np.array([P[(fr>=a)&(fr<b)].sum(0) for a,b in zip(B,B[1:])]); k=F.shape[1]//14; F=F[:,:k*14].reshape(len(F),14,k).sum(2); return 10*np.log10(F/F.max()+1e-5)
+        for id,ms in G.items():
+            L=[]; att=[]; corps=[]; fin=[]
+            for m in ms:
+                a=np.nonzero(np.abs(m)>.0025)[0][0]; m=m[a:]; w=N(.004); e=np.convolve(m**2,np.ones(w)/w,'same'); att.append(np.nonzero(e>e.max()*db(-24)**1)[0][0]/SR*1000); P=np.abs(np.fft.rfft(m))**2; fr=np.fft.rfftfreq(len(m),1/SR); corps.append(10*np.log10(P[(fr>70)&(fr<420)].sum()/P.sum()))
+                q=lambda u,v:10*np.log10((m[N(u):N(v)]**2).mean()/e.max()+1e-9); D=len(m)/SR; fin.append(q(D-.07,D-.04))
+            T_=[trait(m) for m in ms]; ec=min([np.sqrt(((a-b)**2).mean()) for i,a in enumerate(T_) for b in T_[i+1:]],default=99)
+            if max(att)>15: L.append('ATTAQUE')
+            if max(corps)<-14: L.append('MAIGRE')
+            if max(fin)>-26: L.append('FIN')
+            if ec<4: L.append('PRISES PROCHES')
+            print(f'{id:20s} {len(ms)} prises | attaque {min(att):4.1f}-{max(att):4.1f} ms | corps {min(corps):5.1f}..{max(corps):5.1f} dB | avant la fin {max(fin):5.1f} dB | écart mini {ec:4.1f} dB {" ".join(L)}')
     else:
         import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
         fs=fichiers(sys.argv[3:]); c=min(6,len(fs)); r=-(-len(fs)//c); fig,ax=plt.subplots(2*r,c,figsize=(3.1*c+.6,3.1*r),gridspec_kw={'height_ratios':[3,1]*r},squeeze=False)

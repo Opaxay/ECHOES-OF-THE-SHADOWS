@@ -1,6 +1,6 @@
 /** EFFETS PONCTUELS : prises tirées au sort, placées selon l'écouteur, polyphonie tenue. */
 import type { SfxId, Silence, SfxOpts } from '../core/types';
-import { BANK, BODY, BY_MATTER, EXTRA, MATTER, type Mix } from './bank';
+import { BANK, BODY, BY_MATTER, EXTRA, LANDS, MATTER, SURFACE, type Mix } from './bank';
 import { clamp, db, glide, type Graph } from './graph';
 import { impact, sfxPath, type Clip, type Loader } from './loader';
 import { TAKES } from './manifest';
@@ -18,6 +18,10 @@ const LATE = .3;
 
 export class Voices {
   readonly ear = { x: 0, y: 0 }; echo = 0;
+  /** dernier endroit où un veilleur s'est fait entendre */
+  giant: { x: number; y: number } | null = null;
+  /** la lanterne est en main ; jusqu'à quand les bottes rendent de l'eau (s) */
+  carrying = false; private soaked = 0;
   private live: Voice[] = []; private bags = new Map<string, number[]>(); private lastGrand = -99;
   constructor(private g: Graph, private loader: Loader) {}
 
@@ -46,12 +50,20 @@ export class Voices {
   }
 
   play(id: ClipId, o: SfxOpts = {}) {
-    const mix: Mix = id in BANK ? BANK[id as SfxId] : EXTRA[id as keyof typeof EXTRA], name = this.file(id, o), path = this.take(name); if (!path) return;
+    const mix: Mix = id in BANK ? BANK[id as SfxId] : EXTRA[id as keyof typeof EXTRA], name = this.file(id, o), path = this.take(name, o.takes ?? mix.usual); if (!path) return;
     // rideau fermé : ce qui n'est pas épargné au moment de l'appel est perdu, pas remis à plus tard
+    if (id.startsWith('watcher_') && o.x !== undefined && o.y !== undefined) this.giant = { x: o.x, y: o.y };
     const asked = this.g.now, clip = this.loader.get(path), q = this.quiet, spared = !!q && mix.bus !== 'menu' && this.spares(id); if (q && !spared && mix.bus !== 'menu' && asked >= q.at) return;
     if (clip) this.start(id, mix, clip, o, asked + (o.delay ?? 0), spared);
     else if (clip === undefined) void this.loader.load(path, true).then(c => { if (c && this.g.now - asked < LATE + (o.delay ?? 0)) this.start(id, mix, c, o, Math.max(this.g.now, asked + (o.delay ?? 0)), spared); });
-    if (id.startsWith('step_') && Math.random() < .7) this.play('cape', { x: o.x, y: o.y, gain: (o.gain ?? 1) * (.5 + Math.random() * .6), rate: 1, delay: (o.delay ?? 0) + Math.random() * .05 });
+    const under = o.on && LANDS.has(id) ? SURFACE[o.on] : undefined; if (under) this.play(under.layer, { x: o.x, y: o.y, gain: (o.gain ?? 1) * under.gain, delay: o.delay });
+    if (id.startsWith('step_') || id === 'splash') this.walk(id, o);
+  }
+  /** Un pas n'est jamais seul : manteau, anse, bois qui cède, semelle qui rend l'eau. */
+  private walk(id: ClipId, o: SfxOpts) {
+    const own = o.x === undefined || Math.hypot(o.x - this.ear.x, (o.y ?? this.ear.y) - this.ear.y) < 30, now = this.g.now, add = (what: ClipId, gain: number, late = 0) => this.play(what, { x: o.x, y: o.y, gain: (o.gain ?? 1) * gain, delay: (o.delay ?? 0) + Math.random() * late }), wet = this.soaked - now;
+    if (own && (id === 'step_water' || id === 'splash')) this.soaked = Math.max(this.soaked, now + (id === 'splash' ? 15 : 8)); if (id === 'splash') return; if (Math.random() < .7) add('cape', .5 + Math.random() * .6, .05); if (!own || id === 'step_shadow') return;
+    if (wet > 0 && id !== 'step_water') add('pas_mouille', .25 + .75 * Math.min(1, wet / 9)); if (this.carrying && Math.random() < .3) add('lantern_swing', .22 + Math.random() * .2, .12); if (id === 'step_wood' && Math.random() < .1) add('fond_craque', .4 + Math.random() * .4, .06);
   }
   private file(id: ClipId, o: SfxOpts): string {
     if (id === 'fond_goutte') return 'drip';
@@ -61,8 +73,9 @@ export class Voices {
     return id;
   }
   /** Toutes les prises passent avant qu'une revienne, et jamais deux fois la même de suite. */
-  private take(name: string): string | null {
-    const n = TAKES[name] ?? 0; if (!n) return null; let bag = this.bags.get(name);
+  private take(name: string, among?: readonly number[]): string | null {
+    const n = TAKES[name] ?? 0; if (!n) return null; const some = among?.filter(k => k <= n); if (some?.length) { const fresh = some.filter(k => k !== this.lastTake.get(name)), pool = fresh.length ? fresh : some, k = pool[Math.floor(Math.random() * pool.length)]!; this.lastTake.set(name, k); return sfxPath(name, k); }
+    let bag = this.bags.get(name);
     if (!bag?.length) { const last = bag ? this.lastTake.get(name) : 0; bag = Array.from({ length: n }, (_, i) => i + 1).sort(() => Math.random() - .5); if (n > 1 && bag[0] === last) bag.push(bag.shift()!); this.bags.set(name, bag); }
     const k = bag.shift()!; this.lastTake.set(name, k); return sfxPath(name, k);
   }
@@ -74,13 +87,14 @@ export class Voices {
     this.live = this.live.filter(v => v.end > now); const same = this.live.filter(v => v.id === id); if (same.length >= (mix.poly ?? 4)) this.cut(same[0]!); if (this.live.length >= MAX) this.cut(this.live[0]!);
     const vary = mix.vary ?? 0, rate = (o.rate ?? 1) * 2 ** ((Math.random() * 2 - 1) * vary / 12) * (bus === 'monde' ? 1 - .035 * this.echo : 1), level = db(mix.gain + (vary ? (Math.random() * 2 - 1) * 1.2 : 0)) * (o.gain ?? 1);
     const src = ctx.createBufferSource(), out = ctx.createGain(); src.buffer = clip.buffer; src.playbackRate.value = rate; out.gain.value = level * (spot?.gain ?? 1); let tail: AudioNode = src;
-    if (spot && spot.cutoff < 18000) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = spot.cutoff; f.Q.value = .3; tail = tail.connect(f); }
+    const dull = Math.min(spot?.cutoff ?? 20000, (o.on && LANDS.has(id) && SURFACE[o.on]?.cutoff) || 20000);
+    if (dull < 18000) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = dull; f.Q.value = .3; tail = tail.connect(f); }
     tail = tail.connect(out); if (spot) { const p = ctx.createStereoPanner(); p.pan.value = spot.pan; tail = tail.connect(p); }
     tail.connect(bus === 'menu' ? g.menu : bus === 'devant' ? g.front : bus === 'souvenir' ? g.past : g.world.in);
     if (mix.wet && !(spared && BODY.has(id))) { const s = ctx.createGain(); s.gain.value = mix.wet * (spot ? spot.wet / Math.max(spot.gain, .02) : 1); out.connect(s).connect(bus === 'souvenir' ? g.pastSend : g.roomSend); }
-    src.start(at, clip.lead); const voice: Voice = { id, src, out, tail, end: at + (clip.buffer.duration - clip.lead) / rate, aside: null }; this.live.push(voice); if (spared) this.pass(voice);
+    const lead = clip.lead; src.start(at, lead); const voice: Voice = { id, src, out, tail, end: at + (clip.buffer.duration - lead) / rate, aside: null }; this.live.push(voice); if (spared) this.pass(voice);
     if (mix.quake) {
-      const far = spot ? hear(o.x! - this.ear.x, o.y! - this.ear.y, (mix.reach ?? 150) * 1.5).gain : 1, s = ctx.createGain(), hit = at + Math.max(0, impact(clip.buffer) - clip.lead) / rate;
+      const far = spot ? hear(o.x! - this.ear.x, o.y! - this.ear.y, (mix.reach ?? 150) * 1.5).gain : 1, s = ctx.createGain(), hit = at + Math.max(0, impact(clip.buffer) - lead) / rate;
       // seul le choc passe dans le sol, pas la chaîne qui traîne : des graves qui se recouvrent ne pèsent plus rien
       s.gain.value = 0; s.gain.setTargetAtTime(level * far * .5, Math.max(at, hit - .03), .006); s.gain.setTargetAtTime(0, hit + .12, .09); src.connect(s).connect(g.ground);
       g.quake(mix.quake * far * Math.min(1, level), hit);

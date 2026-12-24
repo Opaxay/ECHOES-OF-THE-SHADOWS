@@ -121,7 +121,7 @@ export const LAVOIR: RoomDef = {
   // le gué fait partie du vide : le héros n'y a pas pied, le veilleur si
   voids: [box(G.canal.x0, G.wallY, G.canal.x1, G.h)],
   ambience: {
-    ambient: [.13, .17, .31], ambientGround: [.095, .13, .25],
+    ambient: [.155, .205, .365], ambientGround: [.112, .155, .295],
     sunDir: { x: -.12, y: -.88, z: .38 }, sunColor: [1, .6, .3],
     fog: [.09, .16, .26], fogAmount: .34,
     shafts: [{ x0: 937, x1: 961, top: 62, bottom: 304, slant: .075, strength: .42 }],

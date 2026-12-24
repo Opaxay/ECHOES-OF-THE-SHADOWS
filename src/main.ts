@@ -7,8 +7,10 @@ import { MODELS } from './art/models/index';
 import { createInput } from './input/input';
 import { createRenderer } from './render/index';
 import { createUI, type UI } from './ui/index';
+import { brightGain } from './ui/options';
 import { createWorld, type GameWorld } from './world/index';
 import { quietAudio } from './world/quiet';
+import { prepareShapes } from './world/shadowmask';
 import { Robot } from './world/robot';
 import { clearGame, loadGame, saveGame } from './world/save';
 
@@ -32,7 +34,7 @@ class Game {
 
   async boot() {
     const [audio, chars] = await Promise.all([loadAudio(), loadChars()]); this.audio = audio;
-    await this.renderer.init(canvas); this.renderer.registerModels(Object.values(MODELS));
+    await this.renderer.init(canvas); this.renderer.registerModels(Object.values(MODELS)); prepareShapes();
     this.ui = createUI({ canvas: overlay, input: this.input, audio }); this.input.attach(overlay, this.ui.toView);
     this.world = createWorld({ audio, input: this.input, models: MODELS, chars,
       onGoto: (l, c) => { void this.open(l, c); }, onSave: d => { if (!params.has('level')) saveGame(d); }, onHint: (id, at) => { if (!this.ui.blocking) this.ui.showHint(id, at); }, onDid: id => { this.ui.hints = [...this.ui.hints, id]; }, onEnd: () => { this.ui.endCard(); }, onFull: () => { this.ui.showBag(true); } });
@@ -44,7 +46,7 @@ class Game {
   }
   private layout() {
     const dpr = devicePixelRatio || 1, r = this.ui.fit(innerWidth, innerHeight, dpr);
-    Object.assign(canvas.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' }); this.renderer.resize(r.w, r.h, dpr); pointerCursor(Math.max(1, Math.round(r.w / 480)));
+    Object.assign(canvas.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' }); this.renderer.resize(r.w, r.h, dpr); const k = brightGain(this.ui.options.bright); canvas.style.filter = overlay.style.filter = Math.abs(k - 1) < .01 ? '' : `brightness(${k.toFixed(2)})`; pointerCursor(Math.max(1, Math.round(r.w / 480)));
   }
 
   // ───── parties ─────

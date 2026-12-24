@@ -81,7 +81,7 @@ export class GameWorld implements World {
   constructor(private deps: WorldDeps) {
     const a = deps.audio; this.input = deps.input; this.models = deps.models; this.chars = deps.chars ?? null;
     // on retient la musique demandée pour pouvoir la faire taire un instant puis la rendre
-    this.audio = { unlock: () => a.unlock(), music: (id, f) => { this.musicId = id; if (!this.hushed) a.music(id, f); }, tension: v => a.tension(v), echo: v => a.echo(v), sfx: (id, o) => a.sfx(id, o), loop: (k, id, o) => this.setLoop(k, id, o), listener: (x, y) => a.listener(x, y), volumes: v => a.volumes(v), update: dt => a.update(dt), hush: (s, back) => this.hushes.ask(s, back), place: l => a.place?.(l) };
+    this.audio = { unlock: () => a.unlock(), music: (id, f) => { this.musicId = id; if (!this.hushed) a.music(id, f); }, tension: (v, from) => a.tension(v, from), echo: v => a.echo(v), sfx: (id, o) => a.sfx(id, o), loop: (k, id, o) => this.setLoop(k, id, o), listener: (x, y) => a.listener(x, y), volumes: v => a.volumes(v), update: dt => a.update(dt), hush: (s, back) => this.hushes.ask(s, back), place: l => a.place?.(l) };
     this.hushes = new Hushes(this, a);
   }
 

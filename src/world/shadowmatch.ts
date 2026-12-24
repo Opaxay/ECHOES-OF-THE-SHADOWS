@@ -90,6 +90,8 @@ function templates(shape: ShapeId, def: SilhouetteDef): Template[] {
   });
   compiled.set(shape, list); return list;
 }
+/** Prépare tous les gabarits pendant un chargement : le premier emploi de chacun coûterait sinon une image entière. */
+export function prepareShapes() { for (const [shape, def] of Object.entries(SHAPES)) if (def.kind !== 'disc' && def.kind !== 'ladder') templates(shape as ShapeId, def); }
 
 /** Première ligne au-dessus de l'ombre d'un appui large (table, margelle) qui mange le pied de la silhouette ; sinon 0. */
 function support(m: ShadowMask, x: number, foot: number, H: number, w: number, clip: number): number {

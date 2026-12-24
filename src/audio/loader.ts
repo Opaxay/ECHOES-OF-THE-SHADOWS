@@ -32,7 +32,7 @@ export class Loader {
       const r = await fetch(url(path)); if (!r.ok) return null;
       // décodage hors ligne : possible avant tout geste du joueur, et déjà à la fréquence du moteur
       const buffer = await new OfflineAudioContext(1, 1, this.rate).decodeAudioData(await r.arrayBuffer());
-      const d = buffer.getChannelData(0), n = Math.min(d.length, Math.round(this.rate * .07)); let i = 0; while (i < n && Math.abs(d[i]!) < .0025) i++;
+      const d = buffer.getChannelData(0), n = Math.min(d.length, Math.round(this.rate * .25)); let i = 0; while (i < n && Math.abs(d[i]!) < .0025) i++;
       return { buffer, lead: i < n ? Math.max(0, i / this.rate - .001) : 0 };
     } catch { return null; }
   }

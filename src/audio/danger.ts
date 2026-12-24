@@ -1,16 +1,20 @@
-/** DANGER : trois couches par-dessus la musique du lieu. D'abord un grave qu'on sent, puis un coeur, puis des archets qui tremblent. */
-import { EXTRA } from './bank';
+/**
+ * DANGER : trois couches. D'abord un grave qu'on sent, puis un battement, puis des archets qui tremblent.
+ * Le battement n'est jamais le coeur du héros : c'est un bronze sourd dans la poitrine du veilleur le plus proche, et il sonne là où est ce veilleur.
+ */
+import type { Vec2 } from '../core/types';
 import { clamp, db, type Graph } from './graph';
 import { sfxPath, type Loader } from './loader';
 import { Endless } from './loops';
 import type { Music } from './music';
+import type { Voices } from './voices';
 
 const ramp = (v: number, a: number, b: number) => { const u = clamp((v - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
 const LOW = sfxPath('danger_grave', 1), HIGH = sfxPath('danger_cordes', 1);
 
 export class Danger {
-  private low: Endless; private high: Endless; private beat = 0; private level = 0; private root = 0;
-  constructor(private g: Graph, private loader: Loader, private music: Music) { this.low = new Endless(g.ctx); this.high = new Endless(g.ctx); this.low.out.connect(g.music.in); this.high.out.connect(g.music.in); }
+  private low: Endless; private high: Endless; private beat = 0; private level = 0; /** position du veilleur éveillé le plus proche, donnée par le jeu */ from: Vec2 | null = null; private root = 0;
+  constructor(private g: Graph, private loader: Loader, private music: Music, private voices: Voices) { this.low = new Endless(g.ctx); this.high = new Endless(g.ctx); this.low.out.connect(g.music.in); this.high.out.connect(g.music.in); }
 
   update(want: number, dt: number) {
     // la peur monte vite et redescend lentement
@@ -20,16 +24,17 @@ export class Danger {
     // tout s'accorde sur la tonique du morceau en cours, au plus près
     if (v < .1) this.root = this.music.playing?.root ?? 0; const rate = 2 ** (this.root / 12);
     this.low.feed(() => this.loader.get(LOW) ?? void this.loader.load(LOW, true), rate); if (v > .3) this.high.feed(() => this.loader.get(HIGH) ?? void this.loader.load(HIGH, true), rate);
-    this.heart(v, calm);
+    this.bronze(v, rate);
   }
   /** la lanterne vient de mourir : plus rien ne bat */
   still() { this.level = 0; this.beat = 0; }
-  private heart(v: number, calm: number) {
-    const force = ramp(v, .16, .7); if (force <= 0) { this.beat = 0; return; } const now = this.g.now; if (this.beat > now + .12) return;
-    // rythme voulu ; si le morceau bat régulièrement, on prend sa division la plus proche et on tombe avec lui
-    let every = 60 / (48 + 84 * v), at = Math.max(now + .02, this.beat); const p = this.music.pulse;
-    if (p) { const n = Math.max(1, Math.round(p.every / every)); every = p.every / n; const next = now + p.next; at = next - Math.floor((next - now - .02) / every) * every; if (this.beat && at < this.beat - every * .5) return; }
-    const c = this.loader.get(sfxPath('coeur', v > .6 ? 2 : 1)); this.beat = at + every; if (!c) { void this.loader.load(sfxPath('coeur', v > .6 ? 2 : 1), true); return; }
-    const s = this.g.ctx.createBufferSource(), g = this.g.ctx.createGain(); s.buffer = c.buffer; s.playbackRate.value = .94 + v * .14; g.gain.value = db(EXTRA.coeur.gain) * (.25 + .75 * force) * calm; s.connect(g).connect(this.g.world.duck); s.start(at, c.lead);
+  private bronze(v: number, rate: number) {
+    const force = ramp(v, .14, .7), now = this.g.now; if (force <= 0) { this.beat = 0; return; } if (this.beat > now) return;
+    // un balancement lourd qui se presse avec la peur ; si le morceau bat régulièrement, on tombe avec lui
+    const gap = 60 / (30 + 56 * v), p = this.music.pulse; let at = Math.max(now + .02, this.beat && this.beat + gap);
+    if (p) { const wish = p.every / gap, near = (n: number) => Math.abs(Math.log(n / wish)), unit = p.every / p.split.reduce((a, b) => near(b) < near(a) ? b : a), first = Math.max(now + .02, this.beat && this.beat + gap - unit * .5), next = now + p.next; at = next + Math.ceil((first - next) / unit) * unit; }
+    if (at > now + .15) return; this.beat = at;
+    // à défaut de position donnée, le dernier endroit où l'on a entendu un veilleur
+    const w = this.from ?? this.voices.giant; this.voices.play(v > .6 ? 'battant_fort' : 'battant', { x: w?.x, y: w?.y, rate, gain: (.25 + .75 * force) * (this.music.chasing ? .7 : 1) * (w ? 1 : .5), delay: at - now });
   }
 }

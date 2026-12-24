@@ -48,7 +48,7 @@ def dehors(rng):
     c=loin(bp(c,130,900,1),'nef',760,1.)*(houle(D,8,rng,.15)**1.3)[:,None]; return replie(u*.6+air*.6+s*.55+svf(s,330,.8,'bp')*1.1+c*.52,4.)
 @fond('hum',stereo=True,cible=-24)
 def bourdon(rng):
-    # le silence, quand il dure : le sang dans les oreilles, deux graves qui battent, un souffle à la limite de l'aigu
+    # le silence, quand il dure : la pierre qui porte tout ce poids, deux graves qui battent, un souffle à la limite de l'aigu
     D=30.; t=T(N(D)); g=np.zeros((N(D),2))
     for f,a,p in ((49,1.,-.2),(49.31,.9,.2),(98.2,.50,.5),(97.9,.48,-.5),(146.6,.26,.3),(147.1,.2,-.4),(195.7,.18,-.3),(196.3,.16,.4),(293.4,.05,.1)): g+=pan(np.sin(2*np.pi*f*t+rng.uniform(0,6)),p)*(a*houle(D,7,rng,.45))[:,None]
     s=lp(noise(D,rng,-3,ch=2),420)*(houle(D,5,rng,.4))[:,None]*.9; h=svf(noise(D,rng,0,ch=2),6100*2**(.05*rnd(D,.5,rng)),20,'bp')*(houle(D,9,rng,.2))[:,None]*.014; return replie(g*.5+s*.5+h,3.)

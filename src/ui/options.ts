@@ -6,6 +6,8 @@ export type Lang = 'fr' | 'en';
 export interface Options {
   lang: Lang;
   master: number; music: number; sfx: number;   // 0..1
+  /** luminosité du jeu, 0..1 ; .5 = l'image telle que peinte */
+  bright: number;
   fullscreen: boolean;
   rumble: boolean;
   /** secousses de caméra coupées */
@@ -20,7 +22,7 @@ export interface Options {
 const STORE = 'echoes.options';
 const defaults = (): Options => ({
   lang: typeof navigator !== 'undefined' && /^fr/i.test(navigator.language) ? 'fr' : 'en',
-  master: .8, music: .8, sfx: .9, fullscreen: false, rumble: true, reduceShake: false,
+  master: .8, music: .8, sfx: .9, bright: .5, fullscreen: false, rumble: true, reduceShake: false,
   reduceFlash: typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches, scale: 'auto', pad: 'auto',
 });
 export function loadOptions(): Options {
@@ -32,6 +34,8 @@ export function loadOptions(): Options {
   o.fullscreen = false; // le navigateur exige un geste du joueur : on ne peut pas y revenir tout seul
   return o;
 }
+/** Gain appliqué à l'image pour un réglage de luminosité : le noir reste noir. */
+export const brightGain = (v: number) => (v < .5 ? .75 + v * .5 : 1 + (v - .5) * 1.4);
 export function saveOptions(o: Options) { try { localStorage.setItem(STORE, JSON.stringify(o)); } catch { /* navigation privée */ } }
 
 /** Plus grand multiple qui tient dans la fenêtre, compté en pixels PHYSIQUES pour rester net sur tous les écrans. */

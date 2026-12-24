@@ -1,0 +1,332 @@
+{
+ "1-51147-A-25": [
+  "pas_mouille"
+ ],
+ "10-slimewater-monsterwater/slime_-_starninjas/slime.1.ogg": [
+  "pas_mouille"
+ ],
+ "10-slimewater-monsterwater/slime_-_starninjas/slime.2.ogg": [
+  "pas_mouille",
+  "vase"
+ ],
+ "10-slimewater-monsterwater/slime_-_starninjas/slime.3.ogg": [
+  "pas_mouille"
+ ],
+ "10-slimewater-monsterwater/slime_-_starninjas/slime.4.ogg": [
+  "pas_mouille"
+ ],
+ "10-slimewater-monsterwater/slime_-_starninjas/slime.5.ogg": [
+  "pas_mouille",
+  "vase"
+ ],
+ "10-slimewater-monsterwater/slime_-_starninjas/slime.6.ogg": [
+  "pas_mouille"
+ ],
+ "10-slimewater-monsterwater/slime_-_starninjas/slime.7.ogg": [
+  "pas_mouille",
+  "vase"
+ ],
+ "10-slimewater-monsterwater/slime_-_starninjas/slime.8.ogg": [
+  "pas_mouille"
+ ],
+ "10-slimewater-monsterwater/slime_-_starninjas/slime.9.ogg": [
+  "vase"
+ ],
+ "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/keys_01.ogg": [
+  "land",
+  "lantern_raise",
+  "lantern_swing"
+ ],
+ "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/keys_04.ogg": [
+  "land",
+  "lantern_lower",
+  "lantern_raise",
+  "lantern_swing"
+ ],
+ "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/keys_05.ogg": [
+  "land",
+  "lantern_lower",
+  "lantern_raise",
+  "lantern_swing"
+ ],
+ "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/keys_07.ogg": [
+  "lantern_lower",
+  "lantern_swing"
+ ],
+ "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_cracking_01.ogg": [
+  "item_drop_bois",
+  "pierre_travaille"
+ ],
+ "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_cracking_02.ogg": [
+  "item_drop_bois",
+  "pierre_travaille"
+ ],
+ "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_cracking_03.ogg": [
+  "item_drop_bois",
+  "pierre_travaille"
+ ],
+ "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_cracking_04.ogg": [
+  "pierre_travaille"
+ ],
+ "12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor/wet_towel_on_floor/wet_towel_on_floor-01.flac": [
+  "linge_lourd"
+ ],
+ "12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor/wet_towel_on_floor/wet_towel_on_floor-04.flac": [
+  "linge_lourd"
+ ],
+ "12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor/wet_towel_on_floor/wet_towel_on_floor-07.flac": [
+  "linge_lourd"
+ ],
+ "12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor/wet_towel_on_floor/wet_towel_on_floor-09.flac": [
+  "linge_lourd"
+ ],
+ "12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor/wet_towel_on_floor/wet_towel_on_floor-11.flac": [
+  "linge_lourd"
+ ],
+ "2-123712-A-33": [
+  "poutre"
+ ],
+ "2-124564-A-15": [
+  "suintement"
+ ],
+ "2-91912-A-33": [
+  "roue_bois"
+ ],
+ "2-91912-B-33": [
+  "roue_bois"
+ ],
+ "20-rustles-dry-leaves/qubodup-rustle/rustle/rustle01.flac": [
+  "ruban"
+ ],
+ "20-rustles-dry-leaves/qubodup-rustle/rustle/rustle02.flac": [
+  "ruban"
+ ],
+ "20-rustles-dry-leaves/qubodup-rustle/rustle/rustle04.flac": [
+  "ruban"
+ ],
+ "20-rustles-dry-leaves/qubodup-rustle/rustle/rustle06.flac": [
+  "ruban"
+ ],
+ "202-more-sound-effects/MoreSounds/Cloth/Cloth_01.wav": [
+  "bag_open",
+  "grip",
+  "item_drop_tissu",
+  "land",
+  "sur_tissu"
+ ],
+ "202-more-sound-effects/MoreSounds/Cloth/Cloth_04.wav": [
+  "bag_close",
+  "bag_open",
+  "grip",
+  "item_drop_tissu",
+  "land",
+  "sur_tissu"
+ ],
+ "202-more-sound-effects/MoreSounds/Cloth/Cloth_05.wav": [
+  "bag_close",
+  "bag_open",
+  "grip",
+  "item_drop_tissu",
+  "land",
+  "sur_tissu"
+ ],
+ "202-more-sound-effects/MoreSounds/Cloth/Cloth_07.wav": [
+  "bag_close",
+  "grip"
+ ],
+ "25-cc0-mud-sfx/25-CC0-mud-sfx/mud_01.ogg": [
+  "step_dirt"
+ ],
+ "25-cc0-mud-sfx/25-CC0-mud-sfx/mud_03.ogg": [
+  "sur_terre"
+ ],
+ "25-cc0-mud-sfx/25-CC0-mud-sfx/mud_05.ogg": [
+  "step_dirt"
+ ],
+ "25-cc0-mud-sfx/25-CC0-mud-sfx/mud_08.ogg": [
+  "sur_terre"
+ ],
+ "25-cc0-mud-sfx/25-CC0-mud-sfx/mud_09.ogg": [
+  "step_dirt"
+ ],
+ "25-cc0-mud-sfx/25-CC0-mud-sfx/mud_12.ogg": [
+  "step_dirt"
+ ],
+ "25-cc0-mud-sfx/25-CC0-mud-sfx/mud_15.ogg": [
+  "sur_terre"
+ ],
+ "25-cc0-mud-sfx/25-CC0-mud-sfx/mud_16.ogg": [
+  "step_dirt"
+ ],
+ "25-cc0-mud-sfx/25-CC0-mud-sfx/mud_20.ogg": [
+  "step_dirt"
+ ],
+ "25-cc0-mud-sfx/25-CC0-mud-sfx/mud_22.ogg": [
+  "step_dirt"
+ ],
+ "25-cc0-mud-sfx/25-CC0-mud-sfx/mud_24.ogg": [
+  "step_dirt"
+ ],
+ "3-103401-A-33": [
+  "poutre",
+  "volet"
+ ],
+ "3-117504-A-16": [
+  "escalier"
+ ],
+ "3-156907-A-15": [
+  "linge_goutte"
+ ],
+ "3-166324-A-15": [
+  "cuve"
+ ],
+ "3-166326-A-15": [
+  "galerie"
+ ],
+ "3-94355-A-33": [
+  "poutre"
+ ],
+ "4-198965-A-38": [
+  "balancier"
+ ],
+ "4-204618-A-11": [
+  "gue"
+ ],
+ "4-212604-C-15": [
+  "linge_goutte"
+ ],
+ "40-cc0-water-splash-slime-sfx/water-splash-slime-sfx/splash_02.ogg": [
+  "sur_eau"
+ ],
+ "40-cc0-water-splash-slime-sfx/water-splash-slime-sfx/splash_08.ogg": [
+  "sur_eau"
+ ],
+ "40-cc0-water-splash-slime-sfx/water-splash-slime-sfx/splash_14.ogg": [
+  "sur_eau"
+ ],
+ "5-117773-A-16": [
+  "arbre",
+  "corde_linge",
+  "courant"
+ ],
+ "5-179496-A-16": [
+  "margelle"
+ ],
+ "5-179496-B-16": [
+  "courant"
+ ],
+ "5-191497-A-33": [
+  "poulie"
+ ],
+ "baoding-balls/Baoding.wav": [
+  "arbre",
+  "lampions"
+ ],
+ "chain-winch-sounds/winch/winch - Marker #8.wav": [
+  "chainon"
+ ],
+ "chain-winch-sounds/winch/winch - Marker #9.wav": [
+  "chainon"
+ ],
+ "dripping-water-loop/atmosbasement.mp3_.flac": [
+  "suintement"
+ ],
+ "fabric-rustling/rustling.ogg": [
+  "bag_close",
+  "bag_open",
+  "cape",
+  "grip",
+  "item_drop_tissu",
+  "item_refuse",
+  "journal_close",
+  "kneel",
+  "land",
+  "lantern_lower",
+  "lantern_raise",
+  "lantern_swing",
+  "rise",
+  "step_cloth",
+  "sur_tissu",
+  "touch"
+ ],
+ "loopable-dungeon-ambience/dungeon_ambient_1_0.ogg": [
+  "fond_puits"
+ ],
+ "metal-interactions/metal_interactions/metal_interactions/metal_interaction2.wav": [
+  "item_drop_metal"
+ ],
+ "mild-wind-background-noise/wind background noise 2.wav": [
+  "escalier"
+ ],
+ "rain-gutter-loop/rain-gutter-loop_0.mp3": [
+  "grille",
+  "water"
+ ],
+ "scorchers-foley-sounds/paper_rustling.wav": [
+  "papier_mobile"
+ ],
+ "scorchers-foley-sounds/stiring_cup_long.wav": [
+  "vaisselle"
+ ],
+ "sea-and-river-wave-sounds/VistulaShort_0.mp3": [
+  "eau_noire",
+  "fond_lavoir",
+  "water"
+ ],
+ "storm-arwen-2022/storm_arwen_2022.flac": [
+  "conduit",
+  "fond_dehors",
+  "fond_maison"
+ ],
+ "swamp-environment-audio/swamp_sounds/bubbling_1.ogg": [
+  "bonde"
+ ],
+ "swamp-environment-audio/swamp_sounds/bubbling_2.ogg": [
+  "bonde"
+ ],
+ "swamp-environment-audio/swamp_sounds/bubbling_3.ogg": [
+  "bonde"
+ ],
+ "swamp-environment-audio/swamp_sounds/bubbling_4.ogg": [
+  "bonde"
+ ],
+ "water-waves/wave_01_cc0-11505__transitking__wavesound.flac": [
+  "bassin",
+  "clapot",
+  "clapot_pierre"
+ ],
+ "water-waves/wave_02_cc0-11505__transitking__wavesound.flac": [
+  "bassin",
+  "clapot",
+  "clapot_pierre"
+ ],
+ "water-waves/wave_03_cc0-11505__transitking__wavesound.flac": [
+  "bassin",
+  "clapot",
+  "clapot_pierre"
+ ],
+ "water-waves/wave_04_cc0-11505__transitking__wavesound.flac": [
+  "bassin",
+  "clapot",
+  "clapot_pierre"
+ ],
+ "waterflow-sound/waterflow.mp3": [
+  "gue"
+ ],
+ "wind/wind/wind/Wind.ogg": [
+  "margelle"
+ ],
+ "wind1/wind1.wav": [
+  "breche"
+ ],
+ "windy-ambient-noise/windy_ambiance_0.ogg": [
+  "fenetre"
+ ],
+ "wood-wobbling-rattling/qubodup-wobble/qubodup-wobble/qubodup-wobble1.wav": [
+  "planches",
+  "sur_bois"
+ ],
+ "wood-wobbling-rattling/qubodup-wobble/qubodup-wobble/qubodup-wobble2.wav": [
+  "planches"
+ ]
+}

@@ -229,12 +229,12 @@ export type SfxId =
 export interface Silence { depth: number; fade: number; keep?: readonly (SfxId | 'corps')[] }
 /** Le silence tient tant que le héros est dans `rect` ; `back` = temps du retour des sons (s) ; `once` : ne sert qu'une fois par partie. */
 export interface SilenceZone extends Silence { id: string; rect: Rect; back: number; once?: boolean }
-export interface SfxOpts { /** surface touchée : un objet posé ou lâché sonne aussi selon elle */ on?: FloorMat; x?: number; y?: number; gain?: number; rate?: number; delay?: number; /** objet manipulé : item_take, item_put, item_rotate, item_flip sonnent selon sa matière */ of?: ItemId | PropId }
+export interface SfxOpts { /** surface touchée : un objet posé ou lâché sonne aussi selon elle */ on?: FloorMat; x?: number; y?: number; gain?: number; rate?: number; delay?: number; /** prises permises (1..n), quand elles n'ont pas toutes la même humeur : mother_voice 1-2 tendre, 3-4 inquiète, 5-6 suppliante */ takes?: readonly number[]; /** objet manipulé : item_take, item_put, item_rotate, item_flip sonnent selon sa matière */ of?: ItemId | PropId }
 export interface AudioEngine {
   unlock(): Promise<void>;     // au premier geste du joueur
   music(id: MusicId, fade?: number): void;
-  /** tension 0..1 : ajoute les couches de danger par-dessus la musique du lieu */
-  tension(v: number): void;
+  /** tension 0..1 : ajoute les couches de danger par-dessus la musique du lieu ; `from` = le veilleur éveillé le plus proche, d'où vient le battement */
+  tension(v: number, from?: Vec2 | null): void;
   /** silence voulu ; null = le monde revient en `back` secondes. Passe au-dessus de la musique, des fonds, des boucles et des effets. */
   hush?(s: Silence | null, back?: number): void;
   /** 0 = présent, 1 = souvenir : étouffe et désaccorde le présent */

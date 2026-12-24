@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dist } from '../src/world/geom';
+import { BLOW } from '../src/world/watcher';
 import { play, watcher } from './world.kit';
 
 const big = { w: 900, h: 300 };
@@ -36,4 +37,13 @@ describe('extinction', () => {
     expect(dist(w.player.pos, at)).toBeGreaterThan(80); expect(w.lantern.lit).toBe(true); expect(w.player.frozen).toBe(false); expect(w.objects[0]).toMatchObject({ model: 'chaise', yaw: 3 }); expect(w.post.snuff).toBe(0); expect(log).toEqual(expect.arrayContaining(['lantern_snuff', 'watcher_slam', 'watcher_toll', 'music:silence']));
   });
   it('coupe un écho en cours et ne se déclenche qu\'une fois', () => { let n = 0; const { world: w, robot: r } = play({ level: { onSnuffed: () => { n++; } }, echoes: [{ id: 'e', at: { x: 100, y: 180 }, r: 90, *play(q) { q.puppet('p', { kind: 'chien', x: 100, screenId: 'mur' }); yield 60; } }] }); r.ring(); r.wait(2); expect(w.inEcho).toBe(true); w.snuff(); w.snuff(); r.wait(6); expect(w.inEcho).toBe(false); expect(w.puppets.size).toBe(0); expect(n).toBe(1); expect(w.ambience.echo).toBe(0); });
+  it('éteint une lanterne posée en laissant tomber la cloche exactement dessus', () => {
+    const { world: w, robot: r } = play({ room: hall, init: q => { q.player.pos = { x: 400, y: 200 }; q.watchers.push(watcher({ pos: { x: 500, y: 180 }, path: [{ x: 500, y: 180 }] })); } }); const v = w.watchers[0]!;
+    w.lamp.put(); w.hero.teleport({ x: 60, y: 260 }, 0); let hit: { x: number; y: number } | null = null; const sfx = w.sfx.bind(w); w.sfx = (id, at, o) => { if (id === 'watcher_slam') hit = { ...at! }; sfx(id, at, o); };
+    r.until(() => hit !== null, 20); expect(dist(hit!, w.lamp.at)).toBeLessThan(1); expect(dist(hit!, { x: v.pos.x + v.facing * BLOW.x, y: v.pos.y + BLOW.y })).toBeLessThan(.01); r.step(3); expect(w.lantern.lit).toBe(false);
+  });
+  it('le battement du danger vient du plus proche qui ne dort pas', () => {
+    const { world: w, robot: r } = play({ init: q => { q.watchers.push(watcher({ id: 'a', pos: { x: 130, y: 250 }, state: 'dort' }), watcher({ id: 'b', state: 'script' }), watcher({ id: 'c', pos: { x: 370, y: 120 }, state: 'script' })); } });
+    let from: unknown; w.audio.tension = (_, f) => { from = f; }; r.step(2); expect(from).toEqual({ x: 230, y: 250 }); w.watchers.splice(1, 2); r.step(2); expect(from).toBeNull();
+  });
 });

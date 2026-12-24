@@ -1,7 +1,7 @@
 """RENDU, NIVEAU, ENCODAGE.
-  python3 livrer.py effets [préfixe...]     synthétise les effets et les livre dans public/audio/sfx
+  python3 livrer.py effets [préfixe...]     effets, gestes et évènements des lieux, livrés dans public/audio/sfx
   python3 livrer.py signatures              cloche, ombre reconnue, réveil d'écho (recettes retenues par le créateur)
-  python3 livrer.py fonds [préfixe...]      ambiances et couches de danger
+  python3 livrer.py fonds [préfixe...]      fonds, sources continues des lieux et couches de danger
   python3 livrer.py ajoute <id> <fichier...>  met à niveau et livre des sons faits ailleurs (voix, chien, veilleur) : une prise par fichier
   python3 livrer.py replis                  double en mp3 les boucles ogg de public/audio/music, pour les navigateurs qui ne lisent pas l'ogg
   python3 livrer.py manifeste               réécrit src/audio/manifest.ts d'après les fichiers présents
@@ -42,16 +42,17 @@ def manifeste():
 if __name__=='__main__':
     quoi,*f=sys.argv[1:] or ['']
     if quoi=='effets':
-        from effets import SONS
+        import prises; from effets import SONS; import gestes,lieux
         for id in choisis(SONS,f):
-            fn,n,r=SONS[id]
+            fn,n,r=SONS[id]; prises.POUR=id
             for k in range(n): livre(fn(graine(f'{id}{k}'),k),f'{id}_{k+1}',**r)
+            prises.note()
     elif quoi=='signatures':
         import signatures as s
         livre(s.cloche(),'bell_1',3,cible=-14.5,stereo=True,fin=1.2); livre(s.reconnue(),'belief_lock_1',3,cible=-16,stereo=True,fin=.8); livre(s.reveil(),'echo_in_1',3,cible=-16,stereo=True,fin=.8,debut=.02)
     elif quoi=='fonds':
-        from fonds import FONDS
-        for id in choisis(FONDS,f): fn,r=FONDS[id]; livre(fn(graine(id)),f'{id}_1',**{'q':7 if r.get('stereo') else 5,'cible':-22,'integre':True,'debut':.01,'fin':.01,**r})
+        import prises; from fonds import FONDS; import lieux
+        for id in choisis(FONDS,f): fn,r=FONDS[id]; nom=id.replace('#','_') if '#' in id else id+'_1'; prises.POUR=id.split('#')[0]; livre(fn(graine(id)),nom,**{'q':7 if r.get('stereo') else 5,'cible':-22,'integre':True,'debut':.01,'fin':.01,**r}); prises.note()
     elif quoi=='ajoute':
         id,*fs=f
         for k,p in enumerate(fs): sr,x=wavfile.read(p); x=x/(2.**31 if x.dtype==np.int32 else 2.**15); x=x if sr==SR else sg.resample_poly(x,SR,sr,axis=0); livre(x,f'{id}_{k+1}',3,cible=-19,stereo=x.ndim==2 and id.startswith('watcher'),fin=.1)

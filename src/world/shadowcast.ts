@@ -29,22 +29,27 @@ export function castMask(q: ShadowQuery): ShadowMask {
   return faded ? { w, h, bits, faded } : { w, h, bits };
 }
 
+type Corner = [x: number, y: number, z: number];
+/** Cellules que l'ombre de ces coins peut toucher [colonnes, lignes], ou null. Un coin au niveau de la flamme (ou au-delà) projette à l'infini : on garde alors tout. */
+function shaded(corners: Corner[], L: Light, wallY: number | null, R: Rect, cell: number, w: number, h: number): [number, number, number, number] | null {
+  let c0 = 1e9, c1 = -1e9, r0 = 1e9, r1 = -1e9;
+  for (const [x, y, z] of corners) {
+    const k = wallY !== null ? (wallY - L.pos.y) / (y - L.pos.y) : -L.pos.z / (z - L.pos.z);
+    if (!(k > .0) || !Number.isFinite(k)) return [0, w, 0, h];
+    const X = L.pos.x + (x - L.pos.x) * k, V = wallY !== null ? L.pos.z + (z - L.pos.z) * k : L.pos.y + (y - L.pos.y) * k;
+    if (X < c0) c0 = X; if (X > c1) c1 = X; if (V < r0) r0 = V; if (V > r1) r1 = V;
+  }
+  const ca = Math.max(0, Math.floor((c0 - R.x) / cell)), cb = Math.min(w, Math.ceil((c1 - R.x) / cell)), ra = Math.max(0, Math.floor((r0 - R.y) / cell)), rb = Math.min(h, Math.ceil((r1 - R.y) / cell));
+  return ca >= cb || ra >= rb ? null : [ca, cb, ra, rb];
+}
+
 function castObject(o: PlacedObject, L: Light, wallY: number | null, R: Rect, cell: number, w: number, h: number, bits: Uint8Array) {
   const model = MODELS[o.model], S = model.scale ?? 1, B = posedBounds(model, o.flip), G = toGrid(model, o.flip), dist = distanceField(model), M = G.m;
   const cs = Math.cos(o.yaw * YAW_STEP), sn = Math.sin(o.yaw * YAW_STEP);
 
-  // 1. rejet : boîte projetée sur la cible. Un coin au niveau de la flamme (ou au-delà) projette à l'infini : on garde alors tout.
-  let c0 = 1e9, c1 = -1e9, r0 = 1e9, r1 = -1e9, open = false;
-  for (const a of [B.a0, B.a1]) for (const b of [B.b0, B.b1]) for (const c of [B.c0, B.c1]) {
-    const x = o.pos.x + (a * cs - b * sn) * S, y = o.pos.y + (a * sn + b * cs) * S, z = o.pos.z + c * S;
-    const k = wallY !== null ? (wallY - L.pos.y) / (y - L.pos.y) : -L.pos.z / (z - L.pos.z);
-    if (!(k > .0) || !Number.isFinite(k)) { open = true; continue; }
-    const X = L.pos.x + (x - L.pos.x) * k, V = wallY !== null ? L.pos.z + (z - L.pos.z) * k : L.pos.y + (y - L.pos.y) * k;
-    if (X < c0) c0 = X; if (X > c1) c1 = X; if (V < r0) r0 = V; if (V > r1) r1 = V;
-  }
-  let ca = 0, cb = w, ra = 0, rb = h;
-  if (!open) { ca = Math.max(0, Math.floor((c0 - R.x) / cell)); cb = Math.min(w, Math.ceil((c1 - R.x) / cell)); ra = Math.max(0, Math.floor((r0 - R.y) / cell)); rb = Math.min(h, Math.ceil((r1 - R.y) / cell)); }
-  if (ca >= cb || ra >= rb) return;
+  // 1. rejet : boîte projetée sur la cible
+  const corners: Corner[] = []; for (const a of [B.a0, B.a1]) for (const b of [B.b0, B.b1]) for (const c of [B.c0, B.c1]) corners.push([o.pos.x + (a * cs - b * sn) * S, o.pos.y + (a * sn + b * cs) * S, o.pos.z + c * S]);
+  const zone = shaded(corners, L, wallY, R, cell, w, h); if (!zone) return; const [ca, cb, ra, rb] = zone;
 
   // 2. rayon cible -> flamme dans la grille du modèle : départ affine en (c, r), arrivée fixe
   const grid = (x: number, y: number, z: number): [number, number, number] => {
@@ -66,20 +71,28 @@ function castObject(o: PlacedObject, L: Light, wallY: number | null, R: Rect, ce
 }
 
 function castOccluder(o: Occluder, L: Light, wallY: number | null, R: Rect, cell: number, w: number, h: number, bits: Uint8Array) {
-  const lx = L.pos.x, ly = L.pos.y, lz = L.pos.z;
-  for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
+  const lx = L.pos.x, ly = L.pos.y, lz = L.pos.z, box = o.kind === 'box', z0 = o.z0, z1 = o.z1;
+  const x0 = box ? o.x0 : o.x - o.r, x1 = box ? o.x1 : o.x + o.r, y0 = box ? o.y0 : o.y - o.r, y1 = box ? o.y1 : o.y + o.r;
+  // rejets, car une salle a vingt blocs et chaque cellule les essaie tous : hors de la boîte flamme + cible aucun rayon ne le croise, puis boîte projetée
+  if (x1 < Math.min(lx, R.x) || x0 > Math.max(lx, R.x + w * cell)) return;
+  if (wallY !== null ? y1 < Math.min(ly, wallY) || y0 > Math.max(ly, wallY) || z1 < Math.min(lz, R.y) || z0 > Math.max(lz, R.y + h * cell) : y1 < Math.min(ly, R.y) || y0 > Math.max(ly, R.y + h * cell) || z1 < Math.min(lz, 0) || z0 > Math.max(lz, 0)) return;
+  const corners: Corner[] = []; for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) corners.push([x, y, z]);
+  const zone = shaded(corners, L, wallY, R, cell, w, h); if (!zone) return; const [ca, cb, ra, rb] = zone, r2 = box ? 0 : o.r * o.r;
+  for (let r = ra; r < rb; r++) for (let c = ca; c < cb; c++) {
     const n = r * w + c; if (bits[n]) continue;
     const x = R.x + (c + .5) * cell, v = R.y + (r + .5) * cell, y = wallY ?? v, z = wallY !== null ? v : 0, dx = lx - x, dy = ly - y, dz = lz - z;
     // point pris dans le bloc : personne ne le voit, on n'y lit rien (sinon la tranche d'un contrefort passerait pour une ombre)
-    if (z >= o.z0 && z <= o.z1 && (o.kind === 'box' ? x > o.x0 && x < o.x1 && y >= o.y0 && y <= o.y1 : (x - o.x) ** 2 + (y - o.y) ** 2 < o.r * o.r)) continue;
+    if (z >= z0 && z <= z1 && (box ? x > x0 && x < x1 && y >= y0 && y <= y1 : (x - o.x) ** 2 + (y - o.y) ** 2 < r2)) continue;
     let t0 = 1e-3, t1 = 1;     // on quitte la surface d'abord : un bloc adossé au mur ne l'assombrit pas de l'intérieur
-    const slab = (p: number, d: number, a: number, b: number) => { if (Math.abs(d) < EPS) { if (p < a || p > b) t1 = -1; return; } const u = (a - p) / d, k = (b - p) / d; t0 = Math.max(t0, Math.min(u, k)); t1 = Math.min(t1, Math.max(u, k)); };
-    slab(z, dz, o.z0, o.z1);
-    if (o.kind === 'box') { slab(x, dx, o.x0, o.x1); slab(y, dy, o.y0, o.y1); }
-    else {
-      const A = dx * dx + dy * dy, fx = x - o.x, fy = y - o.y, C = fx * fx + fy * fy - o.r * o.r;
-      if (A < EPS) { if (C > 0) t1 = -1; }
-      else { const B = fx * dx + fy * dy, D = B * B - A * C; if (D < 0) t1 = -1; else { const s = Math.sqrt(D); t0 = Math.max(t0, (-B - s) / A); t1 = Math.min(t1, (-B + s) / A); } }
+    if (Math.abs(dz) < EPS) { if (z < z0 || z > z1) continue; } else { const p = (z0 - z) / dz, q = (z1 - z) / dz; if (p < q) { if (p > t0) t0 = p; if (q < t1) t1 = q; } else { if (q > t0) t0 = q; if (p < t1) t1 = p; } }
+    if (t0 >= t1) continue;
+    if (box) {
+      if (Math.abs(dx) < EPS) { if (x < x0 || x > x1) continue; } else { const p = (x0 - x) / dx, q = (x1 - x) / dx; if (p < q) { if (p > t0) t0 = p; if (q < t1) t1 = q; } else { if (q > t0) t0 = q; if (p < t1) t1 = p; } }
+      if (Math.abs(dy) < EPS) { if (y < y0 || y > y1) continue; } else { const p = (y0 - y) / dy, q = (y1 - y) / dy; if (p < q) { if (p > t0) t0 = p; if (q < t1) t1 = q; } else { if (q > t0) t0 = q; if (p < t1) t1 = p; } }
+    } else {
+      const A = dx * dx + dy * dy, fx = x - o.x, fy = y - o.y, C = fx * fx + fy * fy - r2;
+      if (A < EPS) { if (C > 0) continue; }
+      else { const B = fx * dx + fy * dy, D = B * B - A * C; if (D < 0) continue; const s = Math.sqrt(D), p = (-B - s) / A, q = (-B + s) / A; if (p > t0) t0 = p; if (q < t1) t1 = q; }
     }
     if (t0 < t1) bits[n] = 1;
   }
