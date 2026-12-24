@@ -62,7 +62,8 @@ export const REST: HeroPose = {
 
 /** Squelette posé dans le monde. */
 export interface Rig { root: Bone; hip: Bone; chest: Bone; head: Bone; shR: V; shL: V; elR: V; elL: V; haR: V; haL: V; hipR: V; hipL: V; knR: V; knL: V; anR: V; anL: V; footR: Bone; footL: Bone }
-export function rig(p: HeroPose, yaw: number): Rig {
+/** `way` : en marche, lacet des jambes, dans la direction exacte du déplacement ; le buste, lui, reste de trois quarts. */
+export function rig(p: HeroPose, yaw: number, way?: number): Rig {
   const root = child(ROOT, [0, 0, 0], (yaw + p.ryaw) * deg);
   const hip = child(root, [p.hx, p.hy, p.hz], p.hyaw * deg, p.hpitch * deg, p.hroll * deg);
   const chest = child(hip, [0, 0, 1], p.twist * deg, p.lean * deg, p.side * deg);
@@ -72,8 +73,8 @@ export function rig(p: HeroPose, yaw: number): Rig {
   const arm = (s: V, h: V, pole: V) => { const k = clamp(len(sub(h, s)) / 11.7, 1, 1.45); return ik(s, h, 5.8 * k, 6 * k, dir(root, pole)); };
   const armR = arm(shR, at(root, [p.rx, p.ry, p.rz]), [-.8, -.7, -.7]), armL = arm(shL, at(root, [p.lx, p.ly, p.lz]), [.8, -.7, -.7]);
   const hipR = at(hip, [-1.7, 0, 0]), hipL = at(hip, [1.7, 0, 0]);
-  const footR = child(root, [p.frx, p.fry, p.frz], -.18, p.frp * deg), footL = child(root, [p.flx, p.fly, p.flz], .18, p.flp * deg);
-  const legR = ik(hipR, at(footR, [0, -.6, 2.4]), 6.6, 6.4, dir(hip, [-.2, 1, 0])), legL = ik(hipL, at(footL, [0, -.6, 2.4]), 6.6, 6.4, dir(hip, [.2, 1, 0]));
+  const legs = child(ROOT, [0, 0, 0], (way ?? yaw + p.ryaw) * deg), footR = child(legs, [p.frx, p.fry, p.frz], -.18, p.frp * deg), footL = child(legs, [p.flx, p.fly, p.flz], .18, p.flp * deg);
+  const leg = (h: V, f: Bone, s: number) => { const a = at(f, [0, -.6, 2.4]), k = way === undefined ? 1 : clamp(len(sub(a, h)) / 12.8, 1, 1.5); return ik(h, a, 6.6 * k, 6.4 * k, dir(way === undefined ? hip : legs, [s * .2, 1, 0])); }, legR = leg(hipR, footR, -1), legL = leg(hipL, footL, 1);
   return { root, hip, chest, head, shR, shL, elR: armR.mid, elL: armL.mid, haR: armR.end, haL: armL.end, hipR, hipL, knR: legR.mid, knL: legL.mid, anR: legR.end, anL: legL.end, footR, footL };
 }
 
@@ -88,8 +89,8 @@ export class HeroSim {
   cape: Cloth; tails: Cloth[]; t = 0;
   /** lanterne : pendule accroché à la main */
   bob: V; private bv: V = [0, 0, 0];
-  constructor(p: HeroPose, yaw: number, readonly env: { gust: number; period: number; wind: V; ground: V; tail: V; tailGust: number }) {
-    const r = rig(p, yaw); this.bob = add(r.haR, [0, 0, -DROP]);
+  constructor(p: HeroPose, yaw: number, readonly env: { gust: number; period: number; wind: V; ground: V; tail: V; tailGust: number }, readonly way?: number) {
+    const r = rig(p, yaw, way); this.bob = add(r.haR, [0, 0, -DROP]);
     const ln = (j: number) => LEN * (1 + .34 * back(j) ** 2.2);
     this.cape = new Cloth(NV, NU, (i, j) => { const q = pinAt(r, p, j), k = i / (NV - 1), a = capeAngle(j, p); return add(q, dir(r.chest, [Math.sin(a) * k * 3, -Math.cos(a) * k * 3, -k * ln(j) * .96])); },
       { width: i => lerp(.62, 1.02, (i / (NV - 1)) ** .8), height: j => ln(j) / (NV - 1), bend: .1 });
@@ -103,7 +104,7 @@ export class HeroSim {
     ];
   }
   step(p: HeroPose, yaw: number, dt: number, extra: Capsule[] = []) {
-    const r = rig(p, yaw), e = this.env; this.t += dt;
+    const r = rig(p, yaw, this.way), e = this.env; this.t += dt;
     for (let j = 0; j < NU; j++) this.cape.pin(0, j, pinAt(r, p, j));
     for (const i of [8, 9, 10]) for (const j of [NU - 1, NU - 2, NU - 3]) { if (p.grab > .5) this.cape.pin(i, j, add(r.haL, dir(r.chest, [(NU - 1 - j) * .8, .6, (9 - i) * 1.1]))); else this.cape.free(i, j); }
     const env: ClothEnv = { gravity: 230, drag: 5, wind: breeze(e.wind, e.gust, e.period), ground: e.ground, friction: .3 };
@@ -135,12 +136,13 @@ const cavity = (g: V[][], i: number, j: number, k: number) => { // creux sombres
 };
 /** Un ruban vu de profil perd son relief : on éclaire selon la pente, crête claire et creux sombre. */
 const ribbonLight = (q: V[][], i: number) => { const a = q[Math.max(0, i - 2)]![1]!, b = q[Math.min(q.length - 1, i + 2)]![1]!, c = q[i]![1]!; return clamp((c[2] - (a[2] + b[2]) / 2) * 1.4, -1, 1); };
-export function buildHero(m: Mesh, r: Rig, sim: HeroSim, o: { bellSwing?: number; bag?: boolean } = {}) {
-  // jambes et bottes
-  for (const [h, k, a, f] of [[r.hipR, r.knR, r.anR, r.footR], [r.hipL, r.knL, r.anL, r.footL]] as const) {
-    m.limb(h, k, 1.9, 1.5, M.tunique!); m.limb(k, a, 1.5, 1.2, M.tunique!);
-    m.limb(at(f, [0, -.7, 4.6]), at(f, [0, -.7, 1.4]), 1.6, 1.35, M.botte!); m.ell(f, [0, .5, 1.1], [1.4, 2.4, 1.2], M.botte!, 10);
-  }
+/** Jambe et botte. En marche elles sont peintes à part du corps : le jeu les pose lui-même sur le sol. */
+export function buildLeg(m: Mesh, h: V, k: V, a: V, f: Bone) {
+  m.limb(h, k, 1.9, 1.5, M.tunique!); m.limb(k, a, 1.5, 1.2, M.tunique!);
+  m.limb(at(f, [0, -.7, 4.6]), at(f, [0, -.7, 1.4]), 1.6, 1.35, M.botte!); m.ell(f, [0, .5, 1.1], [1.4, 2.4, 1.2], M.botte!, 10);
+}
+export function buildHero(m: Mesh, r: Rig, sim: HeroSim, legs = true) {
+  if (legs) { buildLeg(m, r.hipR, r.knR, r.anR, r.footR); buildLeg(m, r.hipL, r.knL, r.anL, r.footL); }
   // tunique
   m.lathe(r.hip, [[3.7, -6.6], [3.5, -3], [3.1, 1], [3.2, 4]], M.tunique!, { sy: .72 }); m.lathe(r.chest, [[3.1, 1], [3.5, 5], [3.4, 8], [1.6, 10]], M.tunique!, { sy: .75 });
   m.lathe(r.hip, [[3.35, .6], [3.6, 1.2], [3.35, 1.9]], M.cuir!, { sy: .85 });
@@ -155,7 +157,6 @@ export function buildHero(m: Mesh, r: Rig, sim: HeroSim, o: { bellSwing?: number
   hood(m, r.head);
   // sac en bandoulière, à gauche
   const s = at(r.hip, [5.2, -.4, -1.4]), sb: Bone = { o: s, x: r.hip.x, y: r.hip.y, z: r.hip.z };
-  if (o.bag !== false) {
-    // la sangle passe par-dessus la cape, de l'épaule droite à la hanche gauche, devant puis dans le dos
-    for (const side of [1, -1]) m.tube([[-2.6, 2.2, 8.9], [-.6, 3.9, 6.2], [2.2, 4, 2.6], [4.9, 1.6, -.6]].map(q => at(r.chest, [q[0]!, q[1]! * side - .3, q[2]!])), .5, M.sangle!, 5); m.box(sb, [0, 0, -.6], [1.2, 2.2, 1.7], M.sac!, .92); m.box(sb, [.25, 0, .8], [1.25, 2.35, .7], { ...M.sac!, base: .82 }); }
+  // la sangle passe par-dessus la cape, de l'épaule droite à la hanche gauche, devant puis dans le dos
+  for (const side of [1, -1]) m.tube([[-2.6, 2.2, 8.9], [-.6, 3.9, 6.2], [2.2, 4, 2.6], [4.9, 1.6, -.6]].map(q => at(r.chest, [q[0]!, q[1]! * side - .3, q[2]!])), .5, M.sangle!, 5); m.box(sb, [0, 0, -.6], [1.2, 2.2, 1.7], M.sac!, .92); m.box(sb, [.25, 0, .8], [1.25, 2.35, .7], { ...M.sac!, base: .82 });
 }

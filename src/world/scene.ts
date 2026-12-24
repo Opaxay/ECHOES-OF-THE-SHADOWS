@@ -29,12 +29,20 @@ function rim(f: Frame): Frame {
 /** Image d'un clip orienté. `cycle` : avancée dans la boucle (pas calés sur la distance) ; sinon `seconds` depuis le début. */
 function clipFrame(set: CharSet, name: string, cycle: number | null, seconds: number): CharFrame | null {
   const c = set[name], len = c?.frames.length; if (!c || !len) return null;
-  return c.frames[cycle !== null ? Math.floor((((cycle % 1) + 1) % 1) * len) : c.loop ? Math.floor(seconds * c.fps) % len : Math.min(len - 1, Math.floor(seconds * c.fps))]!;
+  return c.frames[cycle !== null ? ((Math.round(cycle * len) % len) + len) % len : c.loop ? Math.floor(seconds * c.fps) % len : Math.min(len - 1, Math.floor(seconds * c.fps))]!;
 }
 /** Le géant en trois cylindres (robe, épaules, cloche) : les sprites n'ont pas d'ombre, et la sienne doit se voir venir sur les murs. */
-const giant = (v: Watcher, at: Vec2): Occluder[] => v.anim === 'sleep' ? [{ kind: 'cyl', x: at.x, y: at.y, r: 12, z0: 0, z1: 32 }] : [
-  { kind: 'cyl', x: at.x, y: at.y, r: 8, z0: 0, z1: 40 }, { kind: 'cyl', x: at.x + v.facing * 3, y: at.y, r: 10, z0: 34, z1: 48 }, { kind: 'cyl', x: at.x + v.facing * 9, y: at.y, r: 7, z0: 46, z1: 66 },
-];
+const giant = (v: Watcher, at: Vec2, cap: number): Occluder[] => { const x = Math.cos(cap), y = Math.sin(cap) * .5; return v.anim === 'sleep' ? [{ kind: 'cyl', x: at.x, y: at.y, r: 12, z0: 0, z1: 32 }] : [
+  { kind: 'cyl', x: at.x, y: at.y, r: 8, z0: 0, z1: 40 }, { kind: 'cyl', x: at.x + x * 3, y: at.y + y * 3, r: 10, z0: 34, z1: 48 }, { kind: 'cyl', x: at.x + x * 9, y: at.y + y * 9, r: 7, z0: 46, z1: 66 },
+]; };
+const sunken = new WeakMap<Frame, Frame[]>();
+/** La même image, enfoncée de `depth` px dans l'eau : ce qui passe sous la surface disparaît. */
+function sunk(f: Frame, depth: number): Frame {
+  if (!depth) return f; let l = sunken.get(f); if (!l) sunken.set(f, (l = [])); if (l[depth]) return l[depth]!;
+  const { albedo: a, geo: g, mat: m } = f.surface, s = blank(a.w, a.h); for (const [p, q] of [[a, s.albedo], [g, s.geo], [m, s.mat]] as const) q.data.set(p.data);
+  for (let i = 0; i < g.data.length; i += 4) { if (g.data[i + 2]! < depth) s.albedo.data[i + 3] = 0; else s.geo.data[i + 2] = g.data[i + 2]! - depth; }
+  return (l[depth] = { surface: s, ax: f.ax, ay: f.ay - depth });
+}
 
 export function buildScene(w: GameWorld, a: number): Scene {
   const p = w.player, h = w.hero, cam = mix2(w.camera.prev, w.camera.pos, a), at = mix2(h.prev, p.pos, a), z = lerp(h.prevZ, p.z, a), sprites: DrawSprite[] = [], models = w.models;
@@ -72,10 +80,12 @@ export function buildScene(w: GameWorld, a: number): Scene {
   // ── personnages ──
   const c = w.chars;
   if (c) {
-    if (p.visible) { const clip = c.hero[h.clip], n = clip?.frames.length ?? 0, fr = clip?.frames[Math.max(0, Math.min(n - 1, h.frame))]; if (fr) sprites.push({ frame: fr, x: at.x, y: at.y, z }); }
+    if (p.visible) { for (const l of h.legs) { const f = clipFrame(c.hero, `leg_${l.heading}`, l.cycle, 0); if (f) sprites.push({ frame: f, ...l.at, z, flipX: l.flip }); } const clip = c.hero[h.clip], n = clip?.frames.length ?? 0, fr = clip?.frames[Math.max(0, Math.min(n - 1, h.frame))]; if (fr) sprites.push({ frame: fr, x: at.x, y: at.y, z }); }
     const l = w.lantern; if (!l.carried && !h.letting) { const f = clipFrame(c.hero, l.lit ? 'lantern_lit' : 'lantern_out', null, w.time); if (f) sprites.push({ frame: f, ...l.pos }); }
     for (const v of w.watchers) {
-      const pos = mix2(w.watcherAI.prevOf(v), v.pos, a), f = clipFrame(c.veilleur, `${v.anim}_${v.facing === 1 ? 'e' : 'w'}`, w.watcherAI.striding(v) ? w.watcherAI.phaseOf(v) : null, v.animTime); if (f) sprites.push({ frame: f, x: pos.x, y: pos.y });
+      const pos = mix2(w.watcherAI.prevOf(v), v.pos, a), o = w.watcherAI.look(v), wet = Math.round(o.sink / 2) * 2;
+      for (const l of o.legs) { const f = clipFrame(c.veilleur, l.clip, l.cycle, 0), s = l.sole !== null && !wet ? c.veilleur.shade?.frames[l.sole] : null; if (s) sprites.push({ frame: s, ...l.at }); if (f) sprites.push({ frame: sunk(f, wet), ...l.at, z: l.z, flipX: l.flip }); }
+      const f = clipFrame(c.veilleur, o.clip, o.cycle, o.time); if (f) sprites.push({ frame: sunk(f, wet), x: pos.x, y: pos.y });
     }
     const k = w.crowBird;
     if (k.alive) {
@@ -97,7 +107,7 @@ export function buildScene(w: GameWorld, a: number): Scene {
   const post = { ...w.post, fade: Math.max(w.post.fade, w.heroFade), shake: w.post.shake + w.camera.shakePower };
   // seize blocs au plus : ceux qui touchent l'image
   const far = (o: Occluder) => (o.kind === 'box' ? Math.hypot(Math.max(o.x0 - at.x, 0, at.x - o.x1), Math.max(o.y0 - at.y, 0, at.y - o.y1)) : Math.hypot(o.x - at.x, o.y - at.y) - o.r);
-  const giants = c && !dark ? w.watchers.filter(v => v.pos.x > cam.x - 60 && v.pos.x < cam.x + VIEW_W + 60 && v.pos.y > cam.y - 60 && v.pos.y < cam.y + VIEW_H + 90).slice(0, 3).flatMap(v => giant(v, mix2(w.watcherAI.prevOf(v), v.pos, a))) : [];
+  const giants = c && !dark ? w.watchers.filter(v => v.pos.x > cam.x - 60 && v.pos.x < cam.x + VIEW_W + 60 && v.pos.y > cam.y - 60 && v.pos.y < cam.y + VIEW_H + 90).slice(0, 3).flatMap(v => giant(v, mix2(w.watcherAI.prevOf(v), v.pos, a), w.watcherAI.look(v).cap)) : [];
   let occluders = w.room.occluders; const room = 16 - giants.length; if (occluders.length > room) occluders = [...occluders].sort((u, v) => far(u) - far(v)).slice(0, room); if (giants.length) occluders = [...occluders, ...giants];
   return { roomId: w.room.id, cam, time: w.clock, ambience, lights, objects, occluders, screens: w.room.screens, sprites, puppets: dark > .98 ? [] : [...w.puppets.values()], particles, belief: w.beliefs.scene().slice(0, 8), heroShadow: { ...w.heroShadow(), pos: at }, post };
 }

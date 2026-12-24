@@ -6,9 +6,10 @@ import type { Frame } from '../../src/core/types';
 import { makeSurface, type Col } from '../paint/kit';
 import type { CMat, Mesh } from './mesh';
 import { V, clamp, lerp } from './math';
+import { SQUASH } from '../../src/art/stride';
 
 /** Écrasement de la profondeur : la caméra regarde de 3/4, un corps y paraît moins profond que haut. */
-export const KD = .5;
+export const KD = SQUASH;
 const VIEW: V = (() => { const l = Math.hypot(1, KD); return [0, 1 / l, KD / l]; })();
 export const project = (p: V): [number, number] => [p[0], KD * p[1] - p[2]];
 const depthOf = (p: V) => p[1] + KD * p[2];

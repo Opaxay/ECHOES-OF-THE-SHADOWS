@@ -10,13 +10,18 @@
  *   snuffed : 'grab' -> 'snatch' (la lanterne est arrachée) -> 'slam' (plaqué au sol) -> 'clank' (elle roule)
  *   fall land(_l) refuse(_l) (non de la tête) | knock_n(_l) un seul coup, évènement 'knock' | climb_n | wake_s (6,6 s)
  *   lantern_lit (4 images), lantern_out : la lanterne seule, posée au sol.
- * VEILLEUR (e w ; aussi s pour idle walk alert slam bow)
- *   sleep wake idle walk listen search grope (cherche en marchant) alert charge slam bow wade turn (vers la direction du nom)
+ *   walk raisewalk veilwalk (et `_l`) sont peints sans les bottes : `leg_0..15` = botte droite, une tous les 22,5°, sens des aiguilles depuis l'est.
+ * VEILLEUR, sans ses jambes. Huit directions (e se s sw w nw n ne) :
+ *   idle listen search alert | go (se met en marche) walk halt (finit son pas) | grope (cherche en marchant) charge
+ *   spin_cw spin_ccw : tour complet sur lui-même, 32 images depuis l'est. bow_e bow_w.
+ *   leg_walk_0..15 leg_charge_0..15 : jambe droite (la gauche est le miroir) ; shade : ombre de contact de chaque cap.
+ *   Jambes comprises, e et w seulement : sleep wake slam.
  *   slam : 'swing' -> 'impact' (la cloche touche le sol au point `bell` de cette image) -> 'snuffed'.
  * CORBEAU (e w ; vol aussi n s). Suffixe `_item` = tient un éclat de bronze au bec ; `hand` = bout du bec.
  *   idle look (tourne la tête vers nous) stare (nous regarde, en boucle) croak hop takeoff fly glide land drop
  *
- * MARCHE SANS GLISSER : avancer l'animation selon la distance, pas le temps : animTime += (px parcourus / stride) * durée.
+ * MARCHE SANS GLISSER : le jeu pose les pieds sur le sol (src/world/feet.ts) et les y laisse. L'origine d'une image de jambe est l'endroit où elle porte.
+ * Le reste du corps avance selon la distance, pas le temps : une foulée (`stride`) par cycle.
  */
 import type { Clip, Frame, Pixels, Surface, Vec3 } from '../core/types';
 
@@ -44,7 +49,7 @@ function cut(a: Pixels, x: number, y: number, w: number, h: number): Pixels {
   const data = new Uint8ClampedArray(w * h * 4); for (let j = 0; j < h; j++) data.set(a.data.subarray(((y + j) * a.w + x) * 4, ((y + j) * a.w + x + w) * 4), j * w * 4); return { w, h, data };
 }
 /** Transforme un atlas décodé en clips. Les images ne sont découpées qu'à leur première utilisation. */
-function sliceAtlas(atlas: Surface, json: AtlasJson): CharSet {
+export function sliceAtlas(atlas: Surface, json: AtlasJson): CharSet {
   const pt = (l: Point[] | undefined, i: number): Vec3 | undefined => { const p = l?.[i]; return p ? { x: p[0], y: p[1], z: p[2] } : undefined; }, seen = new Map<string, Surface>();
   return Object.fromEntries(Object.entries(json.clips).map(([name, c]) => [name, {
     fps: c.fps, loop: c.loop, stride: c.stride, events: c.events,

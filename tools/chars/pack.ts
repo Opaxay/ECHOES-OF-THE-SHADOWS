@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { deserialize } from 'node:v8';
 import type { Frame } from '../../src/core/types';
 import type { AtlasJson } from '../../src/art/chars';
-import { makeSurface, saveSurface } from '../paint/kit';
+import { makeSurface, savePng } from '../paint/kit';
 import type { Baked } from './types';
 import type { V } from './math';
 
@@ -21,7 +21,8 @@ export function pack(clips: Record<string, Baked>, base: string) {
     const pts: AtlasJson['clips'][string]['pts'] = {}; for (const k of ['flame', 'hand', 'bell'] as const) if (c.shots.some(q => q[k])) pts[k] = c.shots.map(q => r1(q[k]));
     json.clips[n] = { fps: c.fps, loop: c.loop, ...(c.stride ? { stride: Math.round(c.stride * 10) / 10 } : {}), ...(c.events ? { events: c.events } : {}), frames: keys.map((k, i) => { const u = uniq.get(k)!, f = c.shots[i]!.frame; return [u.x, u.y, f.surface.albedo.w, f.surface.albedo.h, f.ax, f.ay]; }), pts };
   }
-  mkdirSync(base.replace(/\/[^/]*$/, ''), { recursive: true }); saveSurface(s, base); writeFileSync(`${base}.json`, JSON.stringify(json));
+  // aplats : sans filtre, les répétitions se compressent deux à trois fois mieux ; les reliefs, eux, varient d'une ligne à l'autre
+  mkdirSync(base.replace(/\/[^/]*$/, ''), { recursive: true }); for (const [c, filterType] of [['albedo', 0], ['geo', 2], ['mat', 0]] as const) savePng(s[c], `${base}.${c}.png`, 1, { filterType, deflateLevel: 9, deflateStrategy: 0 }); writeFileSync(`${base}.json`, JSON.stringify(json));
   return `${W}x${H}, ${list.length} images`;
 }
 export const readClips = (dir: string): Record<string, Baked> => Object.fromEntries(readdirSync(dir).filter(f => f.endsWith('.bin')).sort().map(f => [f.slice(0, -4), deserialize(readFileSync(`${dir}/${f}`)) as Baked]));

@@ -4,23 +4,25 @@
  */
 import type { Vec2 } from '../core/types';
 import type { Watcher } from '../levels/api';
+import { GAITS, linger } from '../art/stride';
+import { Body, type Landing, type Look } from './body';
+import { swing } from './feet';
 import { clamp, damp, dist } from './geom';
 import { LANTERN } from './lantern';
 import { Nav } from './nav';
 import type { GameWorld } from './index';
 
-const K = { listenNoise: .85, listenLight: .6, search: 3.4, walk: 1, seek: 1.6, grope: .8, near: 54, charge: 2.7, alert: .5, turn: 1.25, wake: 3.3, slamAt: .5, bowAt: 1.6, done: 4.2, touch: 26, bump: 8, wade: .62, body: 11 };
-/** Allonge d'un cycle de marche selon l'allure, en px, et moment du premier appui dans le cycle : ceux des sprites. */
-const GAIT: Record<string, { stride: number; foot: number }> = { walk: { stride: 44, foot: .06 }, grope: { stride: 30, foot: .06 }, charge: { stride: 62, foot: 0 }, wade: { stride: 34, foot: .06 } };
+const K = { listenNoise: .85, listenLight: .6, search: 3.4, walk: 1, seek: 1.6, grope: .8, near: 54, charge: 2.7, alert: .5, turn: 1.25, look: .5, wake: 3.3, slamAt: .5, bowAt: 1.6, done: 4.2, touch: 26, bump: 8, wade: .62, body: 11 };
 /** Où la cloche touche le sol quand il frappe, depuis ses pieds, tourné vers l'est (point `bell` de l'image d'impact). */
 export const BLOW: Vec2 = { x: 28, y: 9 };
 /** Bruits de ses poses sur place : seconde du clip où cela arrive. */
-const MARKS: Record<string, [number, 'toll' | 'foot'][]> = { wake: [[.8, 'toll'], [2.5, 'foot'], [3.1, 'foot']], alert: [[.27, 'toll']], turn: [[.55, 'foot'], [1, 'foot']] };
+const MARKS: Record<string, [number, 'toll' | 'foot'][]> = { wake: [[.8, 'toll'], [2.5, 'foot'], [3.1, 'foot']], alert: [[.27, 'toll']] };
 interface Heat { at: Vec2; id: string; p: number; carried: boolean }
 interface Brain {
   state: Watcher['state']; t: number; idx: number; pause: number; attention: number; speed: number;
-  aim: { kind: 'noise' | 'light'; at: Vec2; id: string } | null; searching: boolean;
-  waking: boolean; route: Vec2[]; to: Vec2 | null; repath: number; prev: Vec2; stepped: number; struck: boolean; phase: number;
+  aim: { kind: 'noise' | 'light'; at: Vec2; id: string } | null; searching: boolean; /** cap autour duquel il tâtonne */ sweep: number;
+  waking: boolean; route: Vec2[]; to: Vec2 | null; repath: number; prev: Vec2; struck: boolean; body: Body;
+  /** ce qu'il fixe en marchant, au lieu de regarder devant lui */ gaze: number | null;
 }
 
 export class Watchers {
@@ -30,13 +32,11 @@ export class Watchers {
   clear() { this.brains.clear(); this.noises = []; this.nav = null; this.tension = 0; }
   hear(at: Vec2, r: number) { this.noises.push({ at: { ...at }, r }); }
   prevOf(v: Watcher) { return this.brains.get(v)?.prev ?? v.pos; }
-  /** pas calés sur la distance parcourue, plutôt que sur le temps */
-  striding(v: Watcher) { return v.anim in GAIT; }
-  phaseOf(v: Watcher) { return this.brains.get(v)?.phase ?? 0; }
+  look(v: Watcher): Look { return this.brain(v).body.look(); }
 
   private brain(v: Watcher): Brain {
     let b = this.brains.get(v);
-    if (!b) { let i = 0; v.path.forEach((q, k) => { if (dist(q, v.pos) < dist(v.path[i]!, v.pos)) i = k; }); b = { state: v.state, t: 0, idx: i, pause: 0, attention: 0, speed: 0, aim: null, searching: false, waking: false, route: [], to: null, repath: 0, prev: { ...v.pos }, stepped: 0, struck: false, phase: 0 }; this.brains.set(v, b); }
+    if (!b) { let i = 0; v.path.forEach((q, k) => { if (dist(q, v.pos) < dist(v.path[i]!, v.pos)) i = k; }); b = { state: v.state, t: 0, idx: i, pause: 0, attention: 0, speed: 0, aim: null, searching: false, sweep: 0, waking: false, route: [], to: null, repath: 0, prev: { ...v.pos }, struck: false, body: new Body(v), gaze: null }; this.brains.set(v, b); }
     if (b.state !== v.state) { b.state = v.state; b.t = 0; b.searching = false; b.struck = false; b.route = []; b.to = null; } // le niveau a repris la main
     return b;
   }
@@ -61,10 +61,10 @@ export class Watchers {
     for (const v of [...w.watchers]) {
       const b = this.brain(v); b.prev = { ...v.pos }; b.t += slow; const was = v.animTime; v.animTime += slow;
       if (v.state !== 'script' && !w.inSnuff) {
-        for (const [at, what] of MARKS[v.anim] ?? []) if (was < at && v.animTime >= at) { if (what === 'toll') w.sfx('watcher_toll', v.pos, { gain: v.anim === 'wake' ? .7 : .8 }); else this.footfall(v, false, 1); }
-        this.think(v, b, slow);
+        for (const [at, what] of MARKS[v.anim] ?? []) if (was < at && v.animTime >= at) { if (what === 'toll') w.sfx('watcher_toll', v.pos, { gain: v.anim === 'wake' ? .7 : .8 }); else this.footfall(v, false, { at: v.pos, kind: 'stride' }); }
+        b.gaze = null; this.think(v, b, slow);
       }
-      else b.phase += dist(b.prev, v.pos) / (GAIT[v.anim] ?? GAIT['walk']!).stride;
+      const wet = w.overVoid(v.pos.x, v.pos.y); for (const foot of b.body.update(slow, wet, b.gaze)) if (v.state !== 'script' && !w.inSnuff) this.footfall(v, wet, foot);
       const d = dist(v.pos, w.player.pos); if (v.state !== 'dort' && d < gap) { gap = d; near = v.pos; }
       const base = { dort: .04, ronde: .3, retour: .32, ecoute: .55, cherche: .7, eteint: .6, charge: 1, script: .3 }[v.state];
       tense = Math.max(tense, base * clamp(1.35 - d / 300, v.state === 'charge' ? .8 : 0, 1));
@@ -77,7 +77,7 @@ export class Watchers {
     const w = this.w, heat = this.sense(v), noise = this.hears(v, v.state === 'dort' ? .5 : 1), hero = w.player.pos, dh = dist(v.pos, hero);
     v.target = b.aim?.at ?? null;
     if (v.state !== 'dort' && v.state !== 'eteint' && this.touches(v, dh)) { v.facing = hero.x < v.pos.x ? -1 : 1; w.snuff(v); return; }
-    const listen = (kind: 'noise' | 'light', at: Vec2, id: string) => { b.aim = { kind, at: { ...at }, id }; this.set(v, b, 'ecoute'); this.turn(v, at); w.sfx('watcher_alert', v.pos, { gain: kind === 'noise' ? .55 : .7 }); };
+    const listen = (kind: 'noise' | 'light', at: Vec2, id: string) => { b.aim = { kind, at: { ...at }, id }; this.set(v, b, 'ecoute'); this.face(v, b, at, K.look); w.sfx('watcher_alert', v.pos, { gain: kind === 'noise' ? .55 : .7 }); };
 
     switch (v.state) {
       case 'dort':
@@ -90,16 +90,16 @@ export class Watchers {
         if (heat && b.attention > .45) { b.attention = 0; return listen('light', heat.at, heat.id); }
         const goal = v.path[b.idx]; if (!goal) { this.stand(v, b, dt, 'idle'); return; }
         if (b.pause > 0) {
-          // demi-tour : il pivote sur place avant de repartir
-          b.pause -= dt; const side = goal.x < v.pos.x ? -1 : 1; if (b.pause < K.turn && v.facing !== side && Math.abs(goal.x - v.pos.x) > 12) { v.facing = side; this.anim(v, 'turn'); }
+          // il pivote sur place vers son prochain pas avant de repartir
+          b.pause -= dt; if (!b.route.length) { b.route = this.grid().path(v.pos, goal) ?? [goal]; b.to = { ...goal }; } const way = b.route.find(q => dist(q, v.pos) > 12) ?? goal, off = Math.abs(swing(b.body.cap, Math.atan2(way.y - v.pos.y, way.x - v.pos.x))); if (v.anim !== 'turn' && off > .6 && b.pause < K.turn * Math.max(.4, off / Math.PI)) { this.face(v, b, way, b.pause); this.anim(v, 'turn'); }
           this.stand(v, b, dt, v.anim === 'turn' ? 'turn' : 'listen'); return;
         }
-        if (this.walk(v, b, goal, K.walk, dt)) { if (v.state === 'retour') this.set(v, b, 'ronde'); b.idx = (b.idx + 1) % v.path.length; b.pause = v.path.length > 1 ? 1.9 : 1e9; }
+        if (this.walk(v, b, goal, K.walk, dt)) { if (v.state === 'retour') this.set(v, b, 'ronde'); b.idx = (b.idx + 1) % v.path.length; b.route = []; b.pause = v.path.length > 1 ? 1.9 : 1e9; }
         return;
       }
       case 'ecoute': {
         this.stand(v, b, dt, 'listen');
-        if (noise) { b.aim = { kind: 'noise', at: { ...noise }, id: '' }; this.turn(v, noise); }
+        if (noise) { b.aim = { kind: 'noise', at: { ...noise }, id: '' }; this.face(v, b, noise, K.look); }
         if (b.t < (b.aim?.kind === 'light' ? K.listenLight : K.listenNoise)) return;
         return this.set(v, b, 'cherche');
       }
@@ -108,23 +108,23 @@ export class Watchers {
         else if (heat && (b.searching || b.aim?.kind !== 'noise')) { b.aim = { kind: 'light', at: heat.at, id: heat.id }; b.searching = false; }
         const aim = b.aim; if (!aim) return this.home(v, b);
         if (aim.kind === 'light' && heat?.carried && heat.id === aim.id && dist(v.pos, aim.at) < Math.max(80, v.heat * .5)) { this.set(v, b, 'charge'); w.sfx('watcher_alert', v.pos); w.shakeAt(1.5, .3, v.pos); return; }
-        if (b.searching) { this.stand(v, b, dt, 'search'); if (Math.floor(b.t / .85) % 2 !== Math.floor((b.t - dt) / .85) % 2) v.facing = v.facing === 1 ? -1 : 1; if (b.t > K.search) this.home(v, b); return; }
+        if (b.searching) { this.stand(v, b, dt, 'search'); if (Math.floor(b.t / .85) !== Math.floor((b.t - dt) / .85)) b.body.face(b.sweep + (Math.floor(b.t / .85) % 2 ? .9 : -.9), .5); if (b.t > K.search) this.home(v, b); return; }
         // un feu posé : il vient l'éteindre, d'assez près et du bon côté pour que la cloche tombe exactement dessus
         if (this.fire(aim.id)) {
-          const spot = this.stance(v, aim.at); if (!this.walk(v, b, spot ?? aim.at, K.seek, dt, spot ? 3 : 24)) return;
+          const spot = this.stance(v, aim.at); if (spot && dist(v.pos, spot) < 26) b.gaze = aim.at.x < spot.x ? Math.PI : 0; if (!this.walk(v, b, spot ?? aim.at, K.seek, dt, spot ? 3 : 24)) return;
           this.set(v, b, 'eteint'); this.turn(v, aim.at); return;
         }
         // près du but il ralentit et tâte le vide : c'est le moment de s'écarter
-        if (this.walk(v, b, aim.at, dist(v.pos, aim.at) < K.near ? K.grope : K.seek, dt, 7)) { b.searching = true; b.t = 0; b.route = []; }
+        if (this.walk(v, b, aim.at, dist(v.pos, aim.at) < K.near ? K.grope : K.seek, dt, 7)) { b.searching = true; b.sweep = b.body.cap; b.t = 0; b.route = []; }
         return;
       }
       case 'charge': {
-        if (b.t < K.alert) { this.stand(v, b, dt, 'alert'); if (b.aim) this.turn(v, b.aim.at); return; } // l'annonce : la cloche se dresse
+        if (b.t < K.alert) { this.stand(v, b, dt, 'alert'); if (b.aim) this.face(v, b, b.aim.at, .25); return; } // l'annonce : la cloche se dresse
         if (heat?.carried) b.aim = { kind: 'light', at: heat.at, id: heat.id };
         else if (heat && !b.searching) { b.aim = { kind: 'light', at: heat.at, id: heat.id }; return this.set(v, b, 'cherche'); }
         if (noise && dh > 60 && b.aim && dist(noise, b.aim.at) > 40) { b.aim = { kind: 'noise', at: { ...noise }, id: '' }; return this.set(v, b, 'cherche'); }
         // la lumière a disparu : il termine sa course là où elle était, puis cherche
-        if (!b.aim || this.walk(v, b, b.aim.at, K.charge, dt, 6)) { this.set(v, b, 'cherche'); b.searching = true; }
+        if (!b.aim || this.walk(v, b, b.aim.at, K.charge, dt, 6)) { this.set(v, b, 'cherche'); b.searching = true; b.sweep = b.body.cap; }
         return;
       }
       case 'eteint': {
@@ -161,6 +161,7 @@ export class Watchers {
   // ── corps ──
   private anim(v: Watcher, a: string) { if (v.anim !== a) { v.anim = a; v.animTime = 0; } }
   private turn(v: Watcher, at: Vec2) { if (Math.abs(at.x - v.pos.x) > 4) v.facing = at.x < v.pos.x ? -1 : 1; }
+  private face(v: Watcher, b: Brain, at: Vec2, seconds: number) { if (dist(v.pos, at) > 4) b.body.face(Math.atan2(at.y - v.pos.y, at.x - v.pos.x), seconds); }
   private stand(v: Watcher, b: Brain, _dt: number, a: string) { b.speed = 0; this.anim(v, a); }
   private grid() {
     const w = this.w, key = w.room.id + w.room.solids.length; if (this.nav && this.navKey === key) return this.nav;
@@ -172,18 +173,18 @@ export class Watchers {
     b.repath -= dt;
     if (!b.to || !b.route.length || (b.repath <= 0 && dist(b.to, to) > 10)) { b.route = this.grid().path(v.pos, to) ?? []; b.to = { ...to }; b.repath = .4; if (!b.route.length) return true; }
     const wet = this.w.overVoid(v.pos.x, v.pos.y); b.speed = damp(b.speed, v.speed * gait * (wet ? K.wade : 1), gait > 2 ? 5 : 3.2, dt);
-    let left = b.speed * dt; const from = { ...v.pos };
+    this.anim(v, wet ? 'wade' : gait > 2 ? 'charge' : gait < 1 ? 'grope' : 'walk');
+    // il tombe sur sa jambe, puis se hisse : la vitesse suit le pas, sa moyenne ne change pas
+    let left = b.speed * dt / linger(GAITS[v.anim as keyof typeof GAITS], b.body.phase);
     while (left > 0 && b.route.length) { const q = b.route[0]!, d = dist(v.pos, q); if (d <= left) { v.pos = { ...q }; b.route.shift(); left -= d; } else { v.pos = { x: v.pos.x + ((q.x - v.pos.x) / d) * left, y: v.pos.y + ((q.y - v.pos.y) / d) * left }; left = 0; } }
-    if (Math.abs(v.pos.x - from.x) > .12) v.facing = v.pos.x < from.x ? -1 : 1;
-    this.anim(v, wet ? 'wade' : gait > 2 ? 'charge' : gait < 1 ? 'grope' : 'walk'); const g = GAIT[v.anim]!;
-    const old = b.phase; b.phase += dist(from, v.pos) / g.stride; if (Math.floor((old - g.foot) * 2) !== Math.floor((b.phase - g.foot) * 2)) this.footfall(v, wet, gait);
     if (b.route.length) return false;
     if (dist(b.to, to) > 10) { b.repath = 0; return false; }  // le but a bougé entre-temps
     return true;                                              // l'arrivée peut être dans un mur : au plus près suffit
   }
-  private footfall(v: Watcher, wet: boolean, gait: number) {
-    const w = this.w, d = dist(v.pos, w.player.pos); w.sfx('watcher_step', v.pos, { rate: gait > 2 ? 1.12 : .96 + w.rand.next() * .08 }); w.shakeAt(gait > 2 ? 2.2 : 1.1, .22, v.pos);
-    if (d < 130) w.input.rumble(.35 * (1 - d / 130), .1, 90);
-    if (wet) { w.ripple(v.pos, 1.6); w.sfx('step_water', v.pos, { rate: .7 }); w.burst('splash', { ...v.pos, z: 2 }, 6); } else w.burst('dust', { ...v.pos, z: 1 }, 3);
+  /** Un pied touche. Celui qu'il ramène sous lui à l'arrêt est posé, pas jeté : un bruit sourd, sans secousse. */
+  private footfall(v: Watcher, wet: boolean, foot: Landing) {
+    const w = this.w, d = dist(v.pos, w.player.pos), hard = foot.kind === 'stride', rush = v.anim === 'charge'; w.sfx('watcher_step', v.pos, { rate: rush ? 1.12 : .96 + w.rand.next() * .08, ...(hard ? {} : { gain: .45 }) }); if (hard) w.shakeAt(rush ? 2.2 : 1.1, .22, v.pos);
+    if (hard && d < 130) w.input.rumble(.35 * (1 - d / 130), .1, 90);
+    if (wet) { w.ripple(foot.at, 1.6); w.sfx('step_water', v.pos, { rate: .7 }); w.burst('splash', { ...foot.at, z: 2 }, 6); } else w.burst('dust', { ...foot.at, z: 1 }, hard ? 3 : 1);
   }
 }

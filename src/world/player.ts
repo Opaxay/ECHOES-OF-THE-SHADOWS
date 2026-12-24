@@ -1,6 +1,8 @@
 /** Le héros : déplacement, escalade, chute, animation et pas. Rien ici ne connaît le rendu. */
 import type { Clip, FloorMat, SfxId, SpriteSet, Vec2 } from '../core/types';
 import type { Player } from '../levels/api';
+import { HERO, heroReach } from '../art/stride';
+import { legOf, march, type Foot, type Leg } from './feet';
 import { clamp, damp, dist, lerp, pushOut, toward } from './geom';
 import type { GameWorld } from './index';
 
@@ -19,9 +21,7 @@ const CUES: Record<string, [number, SfxId, number][]> = {
   kneel: [[6, 'kneel', 1]], rise: [[1, 'rise', 1]], wake: [[14, 'cape', .6], [27, 'kneel', .5], [41, 'kneel', 1], [63, 'rise', 1]], snuffed: [[2, 'cape', 1], [8, 'item_drop', .9]],
 };
 /** Allonge d'un cycle de marche (deux pas), en px, quand le clip ne la donne pas. */
-const STRIDE = 25;
-/** Le héros avance un peu plus vite que ses pieds : à cette taille on ne le voit pas, et la cadence reste humaine. */
-const GLIDE = 1.24;
+const STRIDE = 31;
 
 export type Mode = 'walk' | 'climb' | 'fall' | 'plunge';
 
@@ -33,6 +33,8 @@ export class Hero {
   speed = 0;
   /** animation affichée */
   clip = 'idle_s'; phase = 0; frame = -1;
+  /** en marche, ses bottes restent où elles se posent ; à l'arrêt elles sont peintes avec le corps */
+  private feet: [Foot, Foot] | null = null;
   gesture: { name: string; t: number; dur: number; /** première image jouée */ from: number; /** image où la chose se fait (main au sol, objet saisi) */ hit: number; /** instant de ce contact, et ce qu'il déclenche */ at: number; act: (() => void) | null } | null = null;
   /** secondes d'eau restant dans les bottes */
   wet = 0;
@@ -186,7 +188,8 @@ export class Hero {
       this.clip = clip;
     }
     const stride = (c as (Clip & { stride?: number }) | null)?.stride;
-    this.phase += travel ? (this.speed * dt) / ((stride ?? STRIDE) * GLIDE) : name === 'climb' && !p.anim ? (p.z - this.prevZ) / (stride ?? 12) : (dt * fps * (p.anim ? p.animSpeed ?? 1 : 1)) / n;
+    this.phase += travel ? (this.speed * dt) / (stride ?? STRIDE) : name === 'climb' && !p.anim ? (p.z - this.prevZ) / (stride ?? 12) : (dt * fps * (p.anim ? p.animSpeed ?? 1 : 1)) / n;
+    this.tread(travel ? stride ?? STRIDE : 0);
     const loop = c?.loop ?? true, u = ((this.phase % 1) + 1) % 1, f = loop ? Math.floor(u * n + 1e-6) % n : Math.min(n - 1, Math.floor(this.phase * n + 1e-6));
     if (f === this.frame) return; const was = this.frame; this.frame = f;
     if (p.anim) this.cues(name, was, f);
@@ -194,6 +197,14 @@ export class Hero {
     // le pied touche juste après le passage : une image après le début de chaque demi-cycle
     if (travel ? f % half === 1 : this.mode === 'climb' && f % half === 0 && this.speed > 5) this.step();
   }
+  /** Pose les bottes. Un pied reste où il est tant qu'il porte ; s'il fait volte-face, il les relève toutes les deux. */
+  private tread(stride: number) {
+    const p = this.p, d = { x: p.pos.x - this.prev.x, y: p.pos.y - this.prev.y }; if (!stride) { this.feet = null; return; } if (Math.hypot(d.x, d.y) < .01) return;
+    const cap = Math.atan2(d.y, d.x), reach = heroReach(cap), up = (): Foot => ({ at: { ...p.pos }, cap, k: 0 }); if (!this.feet || this.feet.some(f => f.k === 1 && dist(f.at, p.pos) > reach * 1.7 + 3)) this.feet = [up(), up()];
+    march(this.feet, this.phase, p.pos, cap, { stride, stance: 2 * reach / stride, reach, ...HERO });
+  }
+  /** Bottes à dessiner sous le corps. */
+  get legs(): Leg[] { return (this.feet ?? []).map((f, i) => legOf(f, i as 0 | 1, this.p.pos, { ...HERO, reach: heroReach(f.cap) })); }
   /** Bruits des poses tenues par un script, à l'image où le corps touche. */
   private cues(name: string, was: number, f: number) {
     const w = this.w, p = this.p, on = w.floorAt(p.pos.x, p.pos.y);

@@ -3,7 +3,7 @@
  * Voir src/core/types.ts pour le format, docs/ART.md pour le style.
  * L'albédo n'est PAS éclairé : la lumière et les ombres portées viennent du moteur.
  */
-import { PNG } from 'pngjs';
+import { PNG, type PNGOptions } from 'pngjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Pixels, Surface } from '../../src/core/types';
@@ -154,10 +154,10 @@ export class Painter {
   }
 }
 
-export function savePng(p: Pixels, file: string, scale = 1) {
+export function savePng(p: Pixels, file: string, scale = 1, pack: PNGOptions = {}) {
   mkdirSync(dirname(file), { recursive: true }); const png = new PNG({ width: p.w * scale, height: p.h * scale });
   for (let y = 0; y < png.height; y++) for (let x = 0; x < png.width; x++) { const s = (((y / scale) | 0) * p.w + ((x / scale) | 0)) * 4, d = (y * png.width + x) * 4; for (let b = 0; b < 4; b++) png.data[d + b] = p.data[s + b]!; }
-  writeFileSync(file, PNG.sync.write(png));
+  writeFileSync(file, PNG.sync.write(png, pack));
 }
 export const loadPng = (file: string): Pixels => { const p = PNG.sync.read(readFileSync(file)); return { w: p.width, h: p.height, data: new Uint8ClampedArray(p.data) }; };
 /** Écrit <base>.albedo.png, .geo.png, .mat.png */

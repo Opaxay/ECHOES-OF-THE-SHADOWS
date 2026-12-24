@@ -3,6 +3,7 @@ import { ramp, noise, fbm } from '../paint/kit';
 import { Bone, ROOT, V, add, aim, at, child, clamp, deg, dir, ik, lerp, len, mad, mix, mul, smooth, sub } from './math';
 import { CMat, Mesh } from './mesh';
 import { Capsule, Cloth, ClothEnv, breeze } from './cloth';
+import { REST_FEET } from '../../src/art/stride';
 
 const R = {
   pierre: ramp('1a1a30 34364e 56586c 7e7e88 a8a49c d6ceb6'), linceul: ramp('0c0a18 1b172c 2e2742 4a405c 6e647a 9a92a0'), revers: ramp('0a0814 141022 211b32 322a46'),
@@ -37,20 +38,23 @@ export interface VPose {
   /** lacet ajouté à la direction du clip (demi-tour) */
   ryaw: number;
 }
-export const STAND: VPose = { hx: 0, hy: 0, hz: 33, hpitch: 3, hroll: 0, hyaw: 0, lean: 18, side: 0, twist: 0, bp: 9, br: 0, by: 0, up: 0, bz: 0, rx: -16.5, ry: 21, rz: 25, lx: 16.5, ly: 16, lz: 22, rc: .35, lc: .35, rb: 4, lb: 4,
-  frx: -5.4, fry: 2, frz: 0, frp: 0, flx: 5.4, fly: -2.5, flz: 0, flp: 0, elb: .4, ryaw: 0 };
+export const STAND: VPose = { hx: 0, hy: 0, hz: 33, hpitch: 3, hroll: 0, hyaw: 0, lean: 18, side: 0, twist: 0, bp: 9, br: 0, by: 0, up: 0, bz: 0, rx: -16.5, ry: 13, rz: 27, lx: 16.5, ly: 11, lz: 24.5, rc: .35, lc: .35, rb: 4, lb: 4,
+  frx: REST_FEET[0][0], fry: REST_FEET[0][1], frz: 0, frp: 0, flx: REST_FEET[1][0], fly: REST_FEET[1][1], flz: 0, flp: 0, elb: .4, ryaw: 0 };
 
 export interface VRig { root: Bone; hip: Bone; chest: Bone; neck: V; sh: [V, V]; el: [V, V]; ha: [V, V]; hj: [V, V]; kn: [V, V]; an: [V, V]; foot: [Bone, Bone] }
-export function vrig(p: VPose, yaw: number): VRig {
+/** `way` : lacet des jambes, dans la direction exacte du déplacement, quand le buste, lui, reste de trois quarts. */
+export function vrig(p: VPose, yaw: number, way = yaw + p.ryaw): VRig {
   const root = child(ROOT, [0, 0, 0], (yaw + p.ryaw) * deg), hip = child(root, [p.hx, p.hy, p.hz], p.hyaw * deg, p.hpitch * deg, p.hroll * deg), chest = child(hip, [0, 0, 5], p.twist * deg, p.lean * deg, p.side * deg);
   const neck = at(chest, [0, 2.2, 27 + p.up]), sR = at(chest, [-11, .5, 21.5]), sL = at(chest, [11, .5, 21.5]);
   const o = lerp(-.1, 1, p.elb), aR = ik(sR, at(root, [p.rx, p.ry, p.rz]), 18, 19, dir(root, [-o, -.8, -.3])), aL = ik(sL, at(root, [p.lx, p.ly, p.lz]), 18, 19, dir(root, [o, -.8, -.3]));
-  const fR = child(root, [p.frx, p.fry, p.frz], -.2, p.frp * deg), fL = child(root, [p.flx, p.fly, p.flz], .2, p.flp * deg), jR = at(hip, [-5, 0, 0]), jL = at(hip, [5, 0, 0]);
-  const lR = ik(jR, at(fR, [0, -2.4, 5]), 16, 15, dir(hip, [-.25, 1, .1])), lL = ik(jL, at(fL, [0, -2.4, 5]), 16, 15, dir(hip, [.25, 1, .1]));
+  const legs = child(ROOT, [0, 0, 0], way * deg), fR = child(legs, [p.frx, p.fry, p.frz], -.2, p.frp * deg), fL = child(legs, [p.flx, p.fly, p.flz], .2, p.flp * deg), jR = at(hip, [-5, 0, 0]), jL = at(hip, [5, 0, 0]);
+  // vers le haut et le bas de l'image, un pas visible est un pas immense : la jambe s'étire un peu, sous la robe
+  const leg = (h: V, f: Bone, s: number) => { const a = at(f, [0, -2.8, 5.4]), k = clamp(len(sub(a, h)) / 30.6, 1, 1.3); return ik(h, a, 16 * k, 15 * k, dir(legs, [s * .25, 1, .1])); }, lR = leg(jR, fR, -1), lL = leg(jL, fL, 1);
   return { root, hip, chest, neck, sh: [sR, sL], el: [aR.mid, aL.mid], ha: [aR.end, aL.end], hj: [jR, jL], kn: [lR.mid, lL.mid], an: [lR.end, lL.end], foot: [fR, fL] };
 }
 
-const NU = 42, NV = 38, SU = 34, SV = 18, LEN = 58;
+/** linceul et jupe s'arrêtent au-dessus des chevilles : un pas qu'on ne voit pas est un pas qui glisse. Seule la traîne touche le sol. */
+const NU = 42, NV = 38, SU = 34, SV = 14, LEN = 49, HEM = 27;
 const ang = (j: number, n: number, open: number) => lerp(-open, open, j / (n - 1)); // 0 = dos
 const pinS = (r: VRig, j: number): V => { const a = ang(j, NU, 1.42); return at(r.chest, [Math.sin(a) * 12.6, -Math.cos(a) * 7.4 + .8, 23.6 - 1.2 * Math.abs(Math.sin(a)) ** 3]); };
 const pinJ = (r: VRig, j: number): V => { const a = ang(j, SU, Math.PI - .1); return at(r.hip, [Math.sin(a) * 8.6, -Math.cos(a) * 6.2, 4]); };
@@ -61,22 +65,22 @@ export class VSim {
   /** angles réels de la cloche (tangage, roulis, lacet) et leurs vitesses : un ressort lourd accroché au cou */
   b: V; bz: number; private bv: V = [0, 0, 0]; private pn: V; private vn: V = [0, 0, 0];
   constructor(p: VPose, yaw: number, readonly env: VEnv) {
-    const r = vrig(p, yaw), trail = (j: number) => LEN * (1 + .42 * (.5 + .5 * Math.cos(ang(j, NU, Math.PI))) ** 1.6); this.b = [p.bp, p.br, p.by]; this.bz = p.bz; this.pn = r.neck;
+    const r = vrig(p, yaw), trail = (j: number) => LEN * (1 + .85 * (.5 + .5 * Math.cos(ang(j, NU, Math.PI))) ** 1.6); this.b = [p.bp, p.br, p.by]; this.bz = p.bz; this.pn = r.neck;
     const down = (q: V, out: V, k: number, L: number, sp: number): V => { const e = add(q, [out[0] * k * sp, out[1] * k * sp, -k * L]); if (e[2] < 0) return [e[0] + out[0] * -e[2] * .8, e[1] + out[1] * -e[2] * .8, .3]; return e; };
     this.shroud = new Cloth(NV, NU, (i, j) => { const q = pinS(r, j), a = ang(j, NU, 1.42); return down(q, dir(r.root, [Math.sin(a), -Math.cos(a), 0]), i / (NV - 1), trail(j), 8); }, { width: i => lerp(1.12, 1.75, i / (NV - 1)), height: j => trail(j) / (NV - 1), bend: .16 });
-    this.skirt = new Cloth(SV, SU, (i, j) => { const q = pinJ(r, j), a = ang(j, SU, Math.PI - .1); return down(q, dir(r.root, [Math.sin(a), -Math.cos(a), 0]), i / (SV - 1), 37, 6); }, { width: i => lerp(1.45, 2.3, i / (SV - 1)), height: () => 37 / (SV - 1), bend: .14 });
+    this.skirt = new Cloth(SV, SU, (i, j) => { const q = pinJ(r, j), a = ang(j, SU, Math.PI - .1); return down(q, dir(r.root, [Math.sin(a), -Math.cos(a), 0]), i / (SV - 1), HEM, 6); }, { width: i => lerp(1.45, 2.3, i / (SV - 1)), height: () => HEM / (SV - 1), bend: .14 });
     this.bands = [0, 1, 2, 3].map(k => new Cloth(15, 4, (i, j) => add(this.bandPin(r, k, j), [0, -.4, -i * [1.7, 1.35, 1.5, 1.8][k]!]), { width: () => .95, height: () => [1.7, 1.35, 1.5, 1.8][k]!, bend: .22 }));
   }
   /** deux bandes aux avant-bras, deux à la ceinture */
   private bandPin(r: VRig, k: number, j: number): V { const s = (j - 1.5) * .95; if (k < 2) { const b = aim(r.el[k]!, r.ha[k]!, dir(r.root, [0, 1, 0])); return at(b, [(k ? 1 : -1) * 2.6, s, 9]); } return at(r.hip, [(k === 2 ? -3.6 : 3) + s, 6.6, 3.4]); }
   caps(r: VRig): Capsule[] {
-    const c: Capsule[] = [{ a: at(r.hip, [0, 0, 0]), b: at(r.chest, [0, 0, 4]), ra: 7, rb: 7 }, { a: at(r.chest, [-5, 0, 17]), b: at(r.chest, [5, 0, 17]), ra: 7, rb: 7 }, { a: at(r.hip, [-3, 0, -1]), b: at(r.hip, [3, 0, -1]), ra: 6.4, rb: 6.4 }];
+    const c: Capsule[] = [{ a: at(r.hip, [0, 0, 0]), b: at(r.chest, [0, 0, 12]), ra: 7.8, rb: 7.8 }, { a: at(r.chest, [-5, 0, 17]), b: at(r.chest, [5, 0, 17]), ra: 7, rb: 7 }, { a: at(r.hip, [-3, 0, -1]), b: at(r.hip, [3, 0, -1]), ra: 6.4, rb: 6.4 }];
     for (const s of [0, 1] as const) c.push({ a: r.hj[s], b: r.kn[s], ra: 5.6, rb: 4.8 }, { a: r.kn[s], b: r.an[s], ra: 4.8, rb: 3.6 }, { a: r.sh[s], b: r.el[s], ra: 5, rb: 3.6 }, { a: r.el[s], b: r.ha[s], ra: 3.4, rb: 3 });
     const b = bellBone(r, this.b, this.bz); c.push({ a: at(b, [0, 0, 2]), b: at(b, [0, 0, 18]), ra: 12, rb: 8 }); // la cloche fend le linceul
     return c;
   }
-  step(p: VPose, yaw: number, dt: number) {
-    const r = vrig(p, yaw), e = this.env; this.t += dt;
+  step(p: VPose, yaw: number, dt: number, way?: number) {
+    const r = vrig(p, yaw, way), e = this.env; this.t += dt;
     for (let j = 0; j < NU; j++) this.shroud.pin(0, j, pinS(r, j)); for (let j = 0; j < SU; j++) this.skirt.pin(0, j, pinJ(r, j));
     const env: ClothEnv = { gravity: 250, drag: 3, wind: breeze(e.wind, e.gust, e.period), ground: e.ground, friction: .35, grip: e.grip }, caps = this.caps(r);
     this.shroud.step(dt, this.t, env, caps); this.skirt.step(dt, this.t, env, caps);
@@ -108,9 +112,13 @@ function hand(m: Mesh, el: V, w: V, s: 1 | -1, curl: number, bend: number, fwd: 
 const cavity = (g: V[][], i: number, j: number, k: number, c0: V) => { const C = g[0]!.length, a = g[i]![Math.max(0, j - 2)]!, b = g[i]![Math.min(C - 1, j + 2)]!, c = g[i]![j]!, o = sub(c, mix(a, b, .5)), out = Math.sign(o[0] * (c[0] - c0[0]) + o[1] * (c[1] - c0[1])); return clamp(len(o) * out * k, -.3, .2); };
 const rough = (seed: number, k = .22) => (z: number, a: number) => (noise(z * .32, Math.sin(a) * 1.6 + 3, seed) - .5) * k + (noise(z * .8, Math.cos(a) * 2.2 + 8, seed + 1) - .5) * k * .5;
 
-export function buildVeilleur(m: Mesh, r: VRig, sim: VSim, p: VPose, ring = 0) {
-  // jambes et pieds de pierre
-  for (const s of [0, 1] as const) { m.limb(r.hj[s], r.kn[s], 4.8, 4, M.jambe, { rough: rough(3 + s) }); m.limb(r.kn[s], r.an[s], 4.2, 3, M.jambe, { rough: rough(7 + s) }); const f = r.foot[s]; m.box(f, [0, .4, 2], [3.5, 5.4, 2.1], M.main, .82); for (let t = 0; t < 4; t++) m.ell(f, [(t - 1.5) * 1.7, 6, 1.1], [.95, 1.7, 1.2], M.main, 7); }
+/** Jambe et pied de pierre. En marche ils sont peints à part du corps : le jeu les pose lui-même sur le sol. */
+export function buildLeg(m: Mesh, r: VRig, s: 0 | 1) {
+  m.limb(r.hj[s], r.kn[s], 4.8, 4.2, M.jambe, { rough: rough(3 + s) }); m.limb(r.kn[s], r.an[s], 4.4, 3.3, M.jambe, { rough: rough(7 + s) }); const f = r.foot[s];
+  m.box(f, [0, .4, 2.3], [4, 6, 2.4], M.main, .8); for (let t = 0; t < 4; t++) m.ell(f, [(t - 1.5) * 1.95, 6.8, 1.3], [1.05, 1.9, 1.4], M.main, 7);
+}
+export function buildVeilleur(m: Mesh, r: VRig, sim: VSim, p: VPose, ring = 0, legs = true) {
+  if (legs) { buildLeg(m, r, 0); buildLeg(m, r, 1); }
   // buste : dalle creusée, ventre maigre, côtes
   m.lathe(r.chest, [[6, -7], [5.6, -2], [6, 4], [8, 11], [9.6, 17], [9.2, 21], [6, 25], [3.6, 28]], { ...M.torse, tex: (u, v, w) => M.torse.tex!(u, v, w) - (v > 5 && v < 17 && Math.abs(((v + Math.abs(Math.sin(u)) * 3) % 3.2) - 1.6) < .45 && Math.cos(u) > -.2 ? .24 : 0) - (Math.abs(Math.sin(u)) < .08 && Math.cos(u) > 0 ? .2 : 0) }, { seg: 24, sy: .7, warp: (a, _i, q) => { const k = 1 + rough(15, .16)(q[2], a); return [q[0] * k, q[1] * k, q[2]]; } });
   // bras trop longs

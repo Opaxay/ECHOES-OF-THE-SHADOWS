@@ -1,0 +1,91 @@
+/**
+ * LE CORPS D'UN VEILLEUR. Le jeu déplace un point ; ici ce point a deux pieds, un poids et une direction.
+ * Le buste et les jambes sont des images séparées : ses pieds restent où ils sont posés pendant que la masse passe au-dessus.
+ */
+import type { Vec2 } from '../core/types';
+import type { Watcher } from '../levels/api';
+import { DIRS, GAITS, REST_FEET, STANCE, capOf, onGround, strideOf, torsoYaw, type Gait } from '../art/stride';
+import { carry, legOf, march, plant, swing, type Foot, type Leg, type Tread } from './feet';
+import { clamp, dist } from './geom';
+
+const TAU = Math.PI * 2, EIGHTH = TAU / 8;
+/** durées : mise en route, arrêt, un pas sur place ; profondeur du gué et vitesse à laquelle il s'y enfonce */
+const GO = .5, HALT = .66, STEP = .3, FORD = 20, SINK = 70;
+/** Poses peintes d'un bloc, pieds compris, et seulement de côté. */
+const WHOLE = new Set(['sleep', 'wake', 'slam']);
+const treadOf = (g: Gait, cap: number): Tread => { const stride = strideOf(g, cap); return { stride, stance: STANCE, reach: stride * STANCE / 2, wide: 5.4, drawn: STANCE }; };
+/** `stride` : pied qui porte pendant la marche, `step` : pied qu'il ramène sous lui */
+export type Landing = { at: Vec2; kind: 'stride' | 'step' };
+export interface Look {
+  /** clip du corps, et l'instant : avancée dans la boucle, ou secondes */ clip: string; cycle: number | null; time: number;
+  legs: (Leg & { clip: string })[];
+  /** enfoncement dans l'eau, px */ sink: number; cap: number;
+}
+
+export class Body {
+  cap: number; phase = 0; sink = 0;
+  private dir: number; private want: number; private rate = 3.5; private last: Vec2; private side: 1 | -1; private feet: [Foot, Foot];
+  private striding = false; private short = 0; private since = 9; private shown = ''; private clock = 0; private still = 0;
+  constructor(private v: Watcher) { this.cap = this.want = v.facing === 1 ? 0 : Math.PI; this.dir = v.facing === 1 ? 0 : 4; this.last = { ...v.pos }; this.side = v.facing; this.feet = [this.rest(0), this.rest(1)]; }
+
+  /** Se tourne vers ce cap en `seconds`. */
+  face(cap: number, seconds: number) { this.want = cap; this.rate = Math.max(1.5, Math.abs(swing(this.cap, cap)) / seconds); }
+  get turning() { return Math.abs(swing(this.cap, this.want)) > .12; }
+
+  /** Suit ce que le veilleur vient de faire. Rend les pieds qui viennent de toucher le sol. `gaze` : ce qu'il regarde en marchant, si ce n'est pas devant lui. */
+  update(dt: number, wet: boolean, gaze: number | null): Landing[] {
+    const v = this.v, d = { x: v.pos.x - this.last.x, y: v.pos.y - this.last.y }, m = Math.hypot(d.x, d.y), out: Landing[] = []; this.last = { ...v.pos };
+    this.sink = wet ? Math.min(FORD, this.sink + SINK * dt) : Math.max(0, this.sink - SINK * dt); this.since += dt;
+    // un script l'a tourné, il a été déplacé d'un coup, ou sa pose peint déjà ses pieds : tout repart de là
+    if (v.facing !== this.side || WHOLE.has(v.anim)) { this.cap = this.want = v.facing === 1 ? 0 : Math.PI; this.dir = v.facing === 1 ? 0 : 4; }
+    if (m > 14 || WHOLE.has(v.anim) || v.facing !== this.side) { this.feet = [this.rest(0), this.rest(1)]; this.striding = false; this.since = 9; }
+    else {
+      const g = GAITS[v.anim as keyof typeof GAITS] as Gait | undefined;
+      if (g && m > 1e-4) this.stride(g, d, m, gaze, out); else this.stand(dt, out);
+      const left = swing(this.cap, this.want), rate = this.striding ? Math.max(3.4, Math.abs(left) * 4) : this.rate * clamp(Math.abs(left) * 2.4, .3, 1); this.cap += clamp(left, -rate * dt, rate * dt);
+      if (Math.abs(swing(this.dir * EIGHTH, this.cap)) > EIGHTH * .66) this.dir = ((Math.round(this.cap / EIGHTH) % 8) + 8) % 8;
+      if (Math.abs(Math.cos(this.cap)) > .35) v.facing = Math.cos(this.cap) > 0 ? 1 : -1;
+    }
+    this.side = v.facing; const clip = this.pick(); if (clip !== this.shown) { this.shown = clip; this.clock = 0; } else this.clock += dt;
+    return out;
+  }
+
+  /** Place d'un pied quand il se tient là, une fois tourné vers `cap`. */
+  private rest(i: 0 | 1, cap = this.cap): Foot { const yaw = torsoYaw(cap), o = onGround(yaw, ...REST_FEET[i]!); return { at: { x: Math.round(this.v.pos.x + o.x), y: Math.round(this.v.pos.y + o.y) }, cap: capOf(yaw), k: 1 }; }
+  private stride(g: Gait, d: Vec2, m: number, gaze: number | null, out: Landing[]) {
+    const v = this.v, cap = Math.atan2(d.y, d.x), t = treadOf(g, cap); this.want = gaze ?? cap;
+    // il part du pied resté le plus en arrière
+    if (!this.striding) { const behind = (f: Foot) => (f.at.x - v.pos.x) * d.x + (f.at.y - v.pos.y) * d.y; this.phase = STANCE - (behind(this.feet[0]) <= behind(this.feet[1]) ? 0 : .5); this.striding = true; this.since = this.since > .2 ? 0 : 9; this.short = this.phase + .5; }
+    // parti pieds joints, son premier pas est court : la jambe d'appui n'a que la moitié du chemin à faire
+    if (this.phase < this.short) t.stride *= .55;
+    this.phase += m / t.stride; for (const f of march(this.feet, this.phase, v.pos, cap, t)) out.push({ at: f.at, kind: 'stride' });
+  }
+  /** À l'arrêt : le pied en l'air finit son pas, puis chacun revient sous le corps, l'un après l'autre, s'il en est loin. */
+  private stand(dt: number, out: Landing[]) {
+    if (this.striding) { this.striding = false; this.since = 0; this.still = -.2; }
+    const turn = swing(this.cap, this.want), soon = this.cap + clamp(turn, -this.rate * STEP, this.rate * STEP), home = [this.rest(0, soon), this.rest(1, soon)] as const; this.still += dt;
+    for (const i of [0, 1] as const) { const f = this.feet[i], h = home[i]; if (f.k >= 1) continue; const k = f.k + dt / STEP; if (k < 1) carry(f, h.at, h.cap, k); else { plant(f, h.at, h.cap); this.still = 0; out.push({ at: f.at, kind: 'step' }); } }
+    if (this.feet.every(f => f.k === 1) && this.still > (this.turning ? .04 : .12)) {
+      const off = ([0, 1] as const).map(i => dist(this.feet[i].at, home[i].at) + Math.abs(swing(this.feet[i].cap, home[i].cap)) * 5), i = off[0]! >= off[1]! ? 0 : 1; if (off[i]! > 6) this.feet[i].k = 0;
+    }
+  }
+
+  /** Clip du corps à montrer. */
+  private pick(): string {
+    const v = this.v, d = DIRS[this.dir]!, a = v.anim;
+    if (WHOLE.has(a) || a === 'bow') return `${a}_${v.facing === 1 ? 'e' : 'w'}`;
+    if (this.striding) return `${a === 'walk' && this.since < GO ? 'go' : a === 'wade' ? 'walk' : a}_${d}`;
+    if (a === 'search' || a === 'alert') return `${a}_${d}`;
+    const left = swing(this.cap, this.want); if (Math.abs(left) > .5 || (this.turning && this.shown.startsWith('spin'))) return left > 0 ? 'spin_cw' : 'spin_ccw';
+    // surpris, il s'arrête net pour écouter ; sinon la masse met un moment à s'immobiliser
+    if (this.since < HALT && v.state !== 'ecoute' && !/^(idle|listen)/.test(this.shown)) return `halt_${d}`;
+    return `${a === 'listen' ? 'listen' : 'idle'}_${d}`;
+  }
+  look(): Look {
+    const v = this.v, clip = this.shown, loops = this.striding && !clip.startsWith('go'), cycle = loops ? this.phase : clip.startsWith('spin') ? (clip === 'spin_cw' ? 1 : -1) * this.cap / TAU : null;
+    return { clip, cycle, time: WHOLE.has(v.anim) ? v.animTime : this.clock, legs: WHOLE.has(v.anim) ? [] : [this.leg(0), this.leg(1)], sink: this.sink, cap: this.cap };
+  }
+  private leg(i: 0 | 1): Look['legs'][number] {
+    const rush = this.v.anim === 'charge', f = this.feet[i], l = legOf(f, i, this.v.pos, treadOf(GAITS[this.v.anim as keyof typeof GAITS] ?? GAITS.walk, f.cap), !this.striding); return { ...l, clip: `leg_${rush ? 'charge' : 'walk'}_${l.heading}` };
+  }
+}
