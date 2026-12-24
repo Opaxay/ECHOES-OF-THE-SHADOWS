@@ -47,6 +47,12 @@ describe('marionnettes', () => {
     const p = naitre('enfant', 'frappe_porte'); let n = 0; for (let i = 0; i < 23 * 60; i++) n += updatePuppet(p, DT).filter(e => e === 'coup').length; expect(n).toBe(9);
   });
 
+  it('une reprise en boucle ne rejoue pas les sons du début', () => {
+    const suite = (kind: PuppetKind, anim: string, s: number) => { const p = naitre(kind, anim), l: string[][] = []; for (let i = 0; i < s * 60; i++) { const e = updatePuppet(p, 1 / 60); if (e.length) l.push(e); } return l; };
+    expect(suite('enfant', 'frappe_porte', 40).flat()).toEqual(Array(9).fill('coup'));
+    for (const k of TOUS) for (const n of Object.keys(PUPPET_ANIMS[k])) for (const e of suite(k, n, 14)) expect(new Set(e).size, `${k} ${n} ${e}`).toBe(e.length);
+  });
+
   it('se peignent sur leur mur, contour d\'écho compris, et passent derrière un drap', () => {
     const out = new Uint8ClampedArray(480 * 270 * 4), scene = { cam: { x: 0, y: 0 }, time: 0, puppets: [naitre('mere', 'debout', { echo: true })], screens: [{ id: 'mur', y: 200, x0: 0, x1: 400, z0: 0, z1: 120 }] };
     const compte = (c: number) => { let n = 0; for (let i = c; i < out.length; i += 4) if (out[i]! > 200) n++; return n; };

@@ -217,7 +217,7 @@ export class Hero {
   private rung(gain: number) { const w = this.w, p = this.p; w.sfx('grip', p.pos, { gain: gain * (p.veiled ? .6 : 1) }); if (w.onShadowLadder(p.z)) w.sfx('step_shadow', p.pos, { gain: gain * .5 }); }
   private step() {
     const p = this.p, w = this.w, mat = w.floorAt(p.pos.x, p.pos.y), hush = p.veiled; this.side = -this.side;
-    if (this.mode === 'climb') { this.rung(.7); return; }
+    if (this.mode === 'climb') { if (this.side > 0) this.rung(.7); return; } // une prise sur deux : six par seconde, c'est une crécelle
     w.sfx(this.stepSfx(), p.pos, { gain: hush ? .3 : p.raised ? .6 : .75, rate: .94 + w.rand.next() * .12 });
     w.noise(p.pos, LOUD[mat] * (hush ? .25 : 1) * clamp(this.speed / SPEED.walk, .5, 1));
     if (mat === 'water') { this.wet = 5; w.ripple(p.pos); w.burst('splash', { ...p.pos, z: 1 }, hush ? 1 : 4); }

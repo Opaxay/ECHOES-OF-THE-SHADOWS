@@ -50,10 +50,10 @@ describe('lanterne et corps', () => {
     const { r, w, only, now } = start(); const t = now(); w.player.frozen = true; w.player.anim = 'kneel'; r.step(90); expect(only('kneel')).toHaveLength(1); expect((only('kneel')[0]!.t - t) / 60).toBeCloseTo(6 / 12, 1);
     w.player.anim = 'rise'; r.step(90); expect(only('rise')).toHaveLength(1);
   });
-  it('chaque barreau a sa prise, et l\'arrivée en haut son pas', () => {
+  it('la montée a ses prises, régulières et jamais en rafale, et l\'arrivée en haut son pas', () => {
     const { r, w, only, input } = start({ init: q => { q.setLadder('l', true, { x: 90, y: 0, w: 16, h: 90 }); q.setPlatform('galerie', true, { x: 70, y: 94, w: 60, h: 6 }, 90); } });
-    r.walkTo(98, 112); input.inject('up', true); r.step(200); input.inject('up', false); r.step(2); expect(w.player.z).toBe(90); const n = only('grip').length; expect(n).toBeGreaterThan(4);
-    const gaps = only('grip').slice(1).map((h, i) => h.t - only('grip')[i]!.t); expect(Math.max(...gaps.slice(1)) - Math.min(...gaps.slice(1))).toBeLessThan(4);
+    r.walkTo(98, 112); input.inject('up', true); r.step(200); input.inject('up', false); r.step(2); expect(w.player.z).toBe(90); const n = only('grip').length; expect(n).toBeGreaterThan(3);
+    const gaps = only('grip').slice(1).map((h, i) => h.t - only('grip')[i]!.t); expect(Math.max(...gaps.slice(1)) - Math.min(...gaps.slice(1))).toBeLessThan(4); expect(Math.min(...gaps.slice(1))).toBeGreaterThan(14);
   });
 });
 

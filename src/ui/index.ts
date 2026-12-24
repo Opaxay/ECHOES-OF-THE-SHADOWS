@@ -165,7 +165,7 @@ export function createUI({ canvas, input, audio }: UIDeps): UI {
 
       if (leaving) {
         menus.update(dt); dark += dt / (leaving === 'quit' ? 1.3 : 1.7); if (leaving !== 'quit') s.swallow = dark; s.lamp.k = clamp(1 - dark * (leaving === 'quit' ? 5 : 1.6)); if (dark < 1.02) return null;
-        const c = leaving; if (c === 'quit') { if (dark < 9) { dark = 9; window.close(); return 'quit'; } if (any && !p.moved) ui.openTitle({ canContinue: items.includes('continue') }); return null; } // l'onglet est resté ouvert : un geste rallume tout
+        const c = leaving; if (c === 'quit') { if (dark < 9) { dark = 9; window.close(); return 'quit'; } if ((any && !p.moved) || dark > 10.5) ui.openTitle({ canContinue: items.includes('continue') }); return null; } // l'onglet est resté ouvert : un geste, ou deux secondes de noir, et tout se rallume
         if (c === 'new') { hud.learned.clear(); journal.known.clear(); known = 0; remember(); }
         leaving = null; screen = null; scene = null; input.clear(); journal.warm(); return c;
       }

@@ -89,7 +89,7 @@ const anims: Record<string, Anim> = {
     [0, { px: 5.6, py: 9.6, hy: 10, cou: 78, tete: 6, o1: -1, o2: -1, qa: -84, qc: 0, gueule: 0.12, poil: 0.2, ech: 1, arc: 1 }], [0.45, { py: 9, ech: 1.02 }],
     [1.15, { px: 6.6, py: 14, hx: -6.4, hy: 11.4, arc: 2.8, cou: 74, tete: 16, a1x: 9.4, a2x: 5.8, p1x: -7, p2x: -10.4, poil: 1, gueule: 0.45, ech: 1.95, qa: -66, trem: 0.35, rf: 1.1, ra: 2 }],
     [1.8, { px: 7.6, py: 13.2, cou: 82, tete: 12, gueule: 0.32, ech: 1.9 }], [2.6, { px: 7.8, tete: 18, gueule: 0.36, ech: 1.92 }], [3.1, { px: 8.8, cou: 80, tete: 4, gueule: 0.85, ech: 2 }, 'choc'], [3.35, { px: 8.2, gueule: 0.4, tete: 14, ech: 1.94 }], [4.2, { px: 7.4, cou: 84, tete: 16, gueule: 0.3 }], [5, { px: 7.6, py: 13.2, cou: 82, tete: 12, gueule: 0.32, ech: 1.9 }],
-  ], { reprise: 1.8, evts: [{ t: 0.6, nom: 'grogne' }, { t: 3.08, nom: 'claque' }] }),
+  ], { reprise: 1.8, evts: [{ t: 0.6, nom: 'grogne' }, { t: 3.08, nom: 'claque' }, { t: 4.98, nom: 'grogne' }] }),
 
   // Tout rentre : la queue, les oreilles, le cou. Il voudrait suivre et n'ose pas.
   gemit: cles(5, true, [

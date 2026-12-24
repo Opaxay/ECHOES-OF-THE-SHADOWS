@@ -173,7 +173,7 @@ const anims: Record<string, Anim> = {
     [0.46, { by: 27.6, bust: -13, dos: -10, cou: -4, tete: -10, bouche: 1, m1x: 13.5, m1y: 4, a1: -30, o1: 1, m2x: 11.5, m2y: 11, a2: -20, o2: 1, bx: -1, f1x: 5, f2x: -6 }, 'choc'],
     [1.5, { bust: -16, tete: -16, bouche: 1, dos: -11, by: 27.4, m1x: 12.5, m2x: 10.5 }], [2, { m1x: 7, m1y: 5, k1: 1, k2: 1 }], [2.4, { bust: 22, dos: 22, cou: 16, tete: 44, by: 26.6, bouche: 0.9, m1x: 5.5, m1y: 6.5, m2x: 6, m2y: 8, a1: -40, a2: -50, o1: 0.6, o2: 0.6, bx: -3 }],
     [3.3, { bust: 24, dos: 22, tete: 46, bouche: 1, by: 26.4, m1x: 5.5, m1y: 6.5, m2x: 6, m2y: 8 }], [4.4, { by: 27.6, bust: -13, dos: -10, cou: -4, tete: -10, bouche: 1, m1x: 13.5, m1y: 4, a1: -30, o1: 1, m2x: 11.5, m2y: 11, a2: -20, o2: 1, bx: -1 }],
-  ], { reprise: 0.46, fondu: 0.12, evts: [{ t: 0.44, nom: 'cri' }], plus: (t, q) => { q.trem = 0.9; q.rf = 1.1; } }),
+  ], { reprise: 0.46, fondu: 0.12, evts: [{ t: 0.44, nom: 'cri' }, { t: 4.38, nom: 'cri' }], plus: (t, q) => { q.trem = 0.9; q.rf = 1.1; } }),
 
   fuit: { duree: 0.58, boucle: true, vitesse: vitesse(10.5, 0.44, 0.58), fondu: 0.2, jeu: (t, q) => { const f = t / 0.58, s = Math.sin(f * TAU); Object.assign(q, { by: 26.4, bust: 24, dos: 12, cou: 2, tete: 4, bouche: 0.8, m1x: -14 + 3 * s, m1y: -9 - 2 * s, k1: 0.7, a1: 10, o1: 1, m2x: 14 - 2 * s, m2y: 2 + 2 * s, o2: 1, a2: -10, rf: 1.4 }); pas(f, q, 10.5, 5.5, { bob: 1.9, appui: 0.44, centre: -2 }); } },
 

@@ -53,6 +53,13 @@ describe('le puits', { timeout: 60_000 }, () => {
       for (let i = 0; i < 240; i++) { r.step(1); loin = Math.max(loin, Math.abs(chien().x - mur)); expect(['rentre', 'gemit', 'tourne_en_rond']).not.toContain(chien().anim); } expect(loin).toBeLessThan(48);
     }
   });
+  it('une fois en place, la chaise ne bouge plus et ne fait plus de bruit', () => {
+    for (const [dx, dy] of [[0, 0], [3, 2], [-3, -2], [2, -3]] as const) {
+      const { r, w, son } = start('ami'); r.pick('balle'); r.pick('chaise'); r.putLantern(572, 298); const c = r.place('chaise', 572 + dx, 262 + dy, 8)!; r.place('balle', 542, 224); r.walkTo(600, 300); r.wait(1.5);
+      const la = { ...w.object(c.uid)!.pos }, n = son.sons.length; for (let i = 0; i < 600; i++) { r.step(1); const p = w.object(c.uid)!.pos; expect(Math.hypot(p.x - la.x, p.y - la.y), `${dx} ${dy} image ${i}`).toBeLessThan(.05); }
+      expect(son.sons.slice(n).filter(s => s.o.of === 'chaise')).toHaveLength(0); expect(r.state().solids, `${dx} ${dy}`).toContain('echelle');
+    }
+  });
   it('la chaise encore en main : l\'ombre frémit, mais ne porte personne', () => {
     const p = start('ami'), { r, w } = p; r.pick('balle'); r.pick('chaise'); r.putLantern(572, 298); r.place('balle', 542, 224); r.walkTo(600, 292); for (let k = 0; k < 4 && w.hand.item !== 'chaise'; k++) r.tap('slotNext'); w.hand.pose[w.player.slot] = { yaw: 8, flip: 0 }; r.aim(572, 262); r.wait(5);
     expect(w.held?.model).toBe('chaise'); expect(r.state().solids).not.toContain('echelle'); expect(w.beliefs.scene().some(g => g.amount > .3 && g.rect.x === G.ladder.x - G.ladder.half)).toBe(true);

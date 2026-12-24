@@ -33,7 +33,7 @@ export default function puits(): Level {
   /** quelle ombre de balle il suit, et pour combien de temps encore il en est sûr */
   let vue = '', sur = 0, rond: Rect = CADRE;
   /** là où l'ombre tire la chaise ; dernier réglage déjà calé ; approche déjà saluée d'un souffle */
-  let tire: Vec2 | null = null, cale = '', enPlace = '', pose = 0, approche = 0;
+  let tire: Vec2 | null = null, cale = '', enPlace = '', finie = '', reprises = 0, pose = 0, approche = 0;
   /** objets posés par le joueur : autour d'eux, la musique devient celle du théâtre */
   const poses = new Set<number>(), vraie: DrawSprite = { frame: echelle(98), x: G.ladder.x, y: MUR - 3, z: 98 };
   const jouer = (id: 'puits' | 'theatre' | 'echo' | 'silence', fondu: number) => { if (musique !== id) { musique = id; w.audio.music(id, fondu); } };
@@ -72,15 +72,18 @@ export default function puits(): Level {
    */
   function emboiter(dt: number, r: ReturnType<typeof echelleOmbre>) {
     const c = w.objects.find(o => o.model === 'chaise'), l = r.m?.light; if (!c || !r.m || !l || r.note < 1) { tire = null; return; }
+    const place = () => [c.uid, c.pos.x, c.pos.y, c.yaw, l.pos.x, l.pos.y, l.pos.z].map(v => v.toFixed(1)).join();
     if (!tire) {
       // la lecture des ombres a un peu de retard sur le geste : on attend que plus rien ne bouge
-      const cle = [c.uid, c.pos.x, c.pos.y, c.yaw, l.pos.x, l.pos.y, l.pos.z].map(v => v.toFixed(1)).join(); pose = cle === enPlace ? pose + dt : 0; enPlace = cle; if (pose < .2 || cle === cale) return; cale = cle;
+      const cle = place(); if (cle !== finie) reprises = 0; else if (reprises > 1) return; pose = cle === enPlace ? pose + dt : 0; enPlace = cle; if (pose < .2 || cle === cale) return; cale = cle;
       const k = (l.pos.y - MUR) / (l.pos.y - c.pos.y), k2 = k * serre((BARREAUX.w + 2) / r.m.widthPx, .8, 1.25), axe = c.pos.x - (l.pos.x + (r.m.x - l.pos.x) / k);
       const x = l.pos.x + (G.ladder.x - l.pos.x) / k2 + axe, y = l.pos.y - (l.pos.y - MUR) / k2, d = Math.hypot(x - c.pos.x, y - c.pos.y); if (d < .7 || d > 14) return;
-      tire = { x, y }; w.audio.sfx('item_rotate', { ...c.pos, of: 'chaise', gain: .8, rate: .8 });
+      tire = { x, y }; if (!reprises) w.audio.sfx('item_rotate', { ...c.pos, of: 'chaise', gain: .8, rate: .8 });
     }
     const k = 1 - Math.exp(-11 * dt); c.pos.x += (tire.x - c.pos.x) * k; c.pos.y += (tire.y - c.pos.y) * k;
-    if (Math.hypot(tire.x - c.pos.x, tire.y - c.pos.y) < .25) { c.pos.x = tire.x; c.pos.y = tire.y; tire = null; w.audio.sfx('item_put', { ...c.pos, of: 'chaise', gain: .6 }); }
+    if (Math.hypot(tire.x - c.pos.x, tire.y - c.pos.y) < .25) { c.pos.x = tire.x; c.pos.y = tire.y; tire = null; if (!reprises) w.audio.sfx('item_put', { ...c.pos, of: 'chaise', gain: .6 });
+      // une retouche au plus : l'ombre se lit au pixel près, et la chaise ferait la navette entre deux places aussi bonnes. Ensuite elle ne bouge plus tant que le joueur ne touche à rien
+      reprises++; finie = place(); }
   }
   /** Le tas, sous sa seule lumière juste : personne n'en dit rien. Un cri, au loin, une fois. */
   function guetter() {

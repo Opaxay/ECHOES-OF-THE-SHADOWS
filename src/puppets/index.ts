@@ -79,8 +79,8 @@ export function updatePuppet(p: Puppet, dt: number): string[] {
   }
   const av = p.animTime; p.animTime += dt; e.t = p.animTime;
   if (anim?.evts && dt > 0) for (const v of anim.evts) {
-    const a = temps(anim, av), b = temps(anim, p.animTime); // b < a : on vient de boucler
-    if (b < a ? v.t >= a || v.t < b : v.t >= a && v.t < b) evts.push(v.nom);
+    const a = temps(anim, av), b = temps(anim, p.animTime); // b < a : on vient de boucler, et la boucle ne repart pas toujours du début
+    if (b < a ? v.t >= a || (v.t >= (anim.reprise ?? 0) && v.t < b) : v.t >= a && v.t < b) evts.push(v.nom);
   }
 
   // la pose jouée, avant les ajouts du vivant (c'est elle que les raccords prolongent)
