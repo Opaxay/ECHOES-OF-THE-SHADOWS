@@ -1,0 +1,53 @@
+# ECHOES OF THE SHADOWS : bible du jeu (sans spoiler)
+
+Jeu d'énigmes et d'exploration, vue de dessus 3/4, pixel art 16-bit très contrasté. Durée visée du jeu complet : 2 à 3 h, produit par épisodes de 20 min.
+**Épisode 1 (ce dépôt) : 20 minutes, 3 grands lieux.** Il installe toutes les mécaniques, le style et le lore.
+
+> ⚠️ `docs/SPOILERS.md` contient la vérité du monde, la fin et les solutions. À n'ouvrir que pour développer.
+
+## Le monde en deux phrases
+Le soleil s'est arrêté au ras de l'horizon il y a mille ans. Les habitants n'ont plus de corps, il ne reste d'eux que des ombres sur les murs. Toi, tu as un corps, et pas d'ombre.
+
+## La règle unique
+**Une ombre devient réelle si quelqu'un y croit.** Tout le jeu en découle :
+1. **Théâtre** : avec des objets et une lumière, tu composes une silhouette. Un habitant qui y croit réagit.
+2. **Regards** : chacun y voit ce que sa vie lui a appris à voir. L'écho de ta cloche montre cette vie.
+3. **Matière** : l'ombre d'une échelle porte ton poids, tant qu'un témoin la regarde et y croit.
+
+L'ombre dépend vraiment de la 3D : tourner l'objet, déplacer la lanterne, la poser, la lever, change la silhouette et sa taille (plus l'objet est près de la flamme, plus l'ombre est grande).
+
+## Piliers
+- **Zéro texte en jeu.** Aucun dialogue, aucune légende, aucun nom. Seuls les menus ont du texte (FR/EN). Les touches s'affichent en icône, une seule fois, à la première utilité.
+- **Le monde valide.** Jamais de « bravo », de jauge ou de coche. L'habitant tourne la tête, retient son souffle, agit.
+- **Difficile dès que la règle est comprise.** Seule la découverte est simple. Aucun indice, aucune aide si on bloque. Équitable : tout ce qu'il faut est visible ou audible.
+- **Adulte et frontal.** Mort, maladie, culpabilité, montrées sans détour, jamais gratuites. Pas de gore spectacle.
+- **Tout par l'image et le son.** Le lore est dans le décor, les objets, les gestes, les sons.
+- **Des choix qu'on sent.** Chaque lieu a au moins deux résolutions. Un silence, un regard, une note grave disent que l'instant compte, jamais ce qu'il change. Conséquences subtiles : confiance ou peur.
+
+## Le joueur
+Verbes : marcher, porter/poser/lever/voiler la lanterne, ramasser (sac de **4** objets), poser, tourner (16 crans), basculer (debout, envers, couché), sonner la cloche, ouvrir le carnet.
+- **Lanterne** : portée ~150 px. Posée, elle reste allumée et te laisse dans le noir. Voilée, elle n'éclaire presque plus et ne se voit plus.
+- **Cloche** : réveille l'écho du lieu (scène du passé jouée par les ombres) et s'entend de loin.
+- **Carnet** : le héros y dessine seul des croquis de ce qu'il a vu. Aucun mot, aucune solution.
+- **Veilleurs** : géants aveugles, une cloche de bronze à la place de la tête. Ils sentent la lumière (chaleur) et le bruit, pas les ombres. S'ils t'atteignent, ils éteignent ta lanterne, avec une violence d'exécution. Tu te réveilles un peu plus tôt, l'énigme garde son état.
+
+## Contrôles
+| Action | Clavier / souris (touches physiques, AZERTY et QWERTY) | Manette |
+|---|---|---|
+| Bouger | ZQSD / WASD / flèches | stick gauche |
+| Viser l'emplacement | souris | stick droit |
+| Prendre, poser, actionner | E ou clic gauche | A |
+| Poser / reprendre la lanterne | F | X |
+| Sonner la cloche | Espace | Y |
+| Voiler la lanterne (maintenu) | Maj ou clic droit | LT |
+| Lever la lanterne (maintenu) | Ctrl ou clic molette | RT |
+| Tourner l'objet | molette, ou R / Maj+R | LB / RB |
+| Basculer l'objet | T | clic stick droit |
+| Emplacements du sac | 1-4 | croix gauche/droite |
+| Carnet | Tab | Select |
+| Pause | Échap | Start |
+
+## Rythme de l'épisode 1
+1. **Le Puits** (~5 min) : réveil, découverte, premier témoin, remonter.
+2. **Le Lavoir** (~7 min) : draps tendus, eau noire, premier Veilleur, plusieurs lumières.
+3. **Le Seuil** (~8 min) : la maison, la mère à la porte, tout combiner. Puis dehors.
