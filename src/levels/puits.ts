@@ -2,7 +2,7 @@
  * LE PUITS. Réveil, premier témoin, remonter. Aucun mot : la règle du jeu s'apprend en regardant un chien.
  * La vérité du lieu est dans docs/SPOILERS.md §3 ; rien ici ne doit la souligner.
  */
-import type { DrawSprite, PlacedObject, Rect, RGB, Vec2 } from '../core/types';
+import type { DrawSprite, Light, PlacedObject, Rect, RGB, Vec2 } from '../core/types';
 import type { Level, Script, World } from './api';
 import { Chien, type Disque } from './puits.chien';
 import { CLOCHETTE, echelle } from './puits.dessins';
@@ -39,19 +39,22 @@ export default function puits(): Level {
   function rendre(ids: readonly string[]) { for (const o of w.objects.filter(q => ids.includes(q.model))) { w.removeObject(o.uid); w.addObject(o.model, o.pos, o.yaw, o.flip); } }
 
   // ───── ce que voit le témoin ─────
-  /** Ombre de la balle au mur, posée ou promenée. On calcule où elle tombe, puis on vérifie de temps en temps qu'on l'y voit vraiment : entre deux, il la suit des yeux sans à-coup. */
+  /** Voit-on vraiment un rond à cet endroit du mur ? Plein dedans, vide sur une bonne moitié du tour ; coupé par le sol ou touché par une autre ombre, il compte encore, comme à l'oeil. */
+  function rondLa(l: Light, x: number, z: number, r: number): boolean {
+    const x0 = x - r - 6, m = w.mask({ light: l, target: { kind: 'wall', y: MUR, rect: { x: x0, y: 0, w: r * 2 + 12, h: z + r + 6 } }, cell: 2 }, true); let dans = 0, plein = 0, bord = 0, sale = 0;
+    for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) { const d = Math.hypot(x0 + i * 2 + 1 - x, j * 2 + 1 - z), v = m.bits[j * m.w + i]!; if (d < r - 1.5) { dans++; plein += v; } else if (d > r + 1.5 && d < r + 5) { bord++; sale += v; } }
+    return dans > 5 && plein / dans > .86 && sale / Math.max(1, bord) < .5 / w.threshold(1, 'confiance');
+  }
+  /** Ombre de la balle au mur, posée ou promenée. On calcule où elle tombe, et on vérifie qu'on l'y voit ; cachée un instant, il la suit encore des yeux. */
   function disque(dt: number): Disque | null {
     sur = Math.max(0, sur - dt); const balles: PlacedObject[] = w.objects.filter(o => o.model === 'balle'), main = w.held ?? w.aimed; if (main?.model === 'balle') balles.push(main);
     let mieux: Disque | null = null, prix = Infinity, su = '';
+    const tombe = (l: Light, p: { x: number; y: number; z: number }) => { const k = (l.pos.y - MUR) / (l.pos.y - p.y); return { r: 5 * k, x: l.pos.x + (p.x - l.pos.x) * k, z: l.pos.z + (p.z + 5 - l.pos.z) * k }; };
     for (const b of balles) for (const l of w.allLights()) {
-      const at = b === main ? w.aimedShown ?? b.pos : b.pos; if (!l.castsShadow || l.intensity < .3 || at.y > l.pos.y - 5 || l.pos.y < MUR + 8) continue;
-      const k = (l.pos.y - MUR) / (l.pos.y - at.y), r = 5 * k, x = l.pos.x + (at.x - l.pos.x) * k, z = l.pos.z + (at.z + 5 - l.pos.z) * k;
-      if (r > 42 || z + r < 4 || z - r > 140 || x < G.butL.x1 + 4 || x > G.butR.x0 - 4 || Math.hypot(x - l.pos.x, l.pos.y - MUR, z - l.pos.z) > l.radius) continue;
-      // arrondi : un cadre qui glisse à chaque pas serait une question nouvelle, donc chère
-      const x0 = Math.floor((x - r - 9) / 16) * 16, x1 = Math.ceil((x + r + 9) / 16) * 16, h = Math.ceil((z + r + 9) / 16) * 16, qui = b.uid + l.id;
-      const m = w.findShape('disque', 'mur', { x: x0, y: 0, w: x1 - x0, h }, { strict: w.threshold(1, 'confiance'), aimed: b === main });
-      // un rond d'une autre provenance (le tas, un pot) n'est pas sa balle
-      if (m && Math.abs(m.x - x) <= r * .5 + 8) { if (qui === vue || !sur) { vue = qui; sur = .4; } } else if (qui !== vue || !sur) continue;
+      const at = b === main ? w.aimedShown ?? b.pos : b.pos; if (!l.castsShadow || l.intensity < .3 || Math.max(at.y, b.pos.y) > l.pos.y - 5 || l.pos.y < MUR + 8) continue;
+      const { x, z, r } = tombe(l, at); if (r > 42 || z < -r * .4 || z - r > 140 || x < G.butL.x1 + 4 || x > G.butR.x0 - 4 || Math.hypot(x - l.pos.x, l.pos.y - MUR, z - l.pos.z) > l.radius) continue;
+      const vrai = tombe(l, b.pos), qui = b.uid + l.id;
+      if (vrai.r < 44 && rondLa(l, vrai.x, vrai.z, vrai.r)) { if (qui === vue || !sur) { vue = qui; sur = .4; } } else if (qui !== vue || !sur) continue;
       const cout = Math.abs(x - chien.p.x) - (qui === vue ? 60 : 0); if (cout < prix) { prix = cout; su = qui; mieux = { vrai: b !== main || !w.lantern.carried, x, z: Math.max(z, 0), r }; }
     }
     if (su) vue = su; return mieux;

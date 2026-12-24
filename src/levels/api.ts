@@ -72,7 +72,8 @@ export interface World {
   /** lumière active la plus forte éclairant ce point, avec ombres (lanterne ou brasero) */
   mainLight(at: Vec3): Light | null;
   allLights(): Light[];
-  mask(q: Omit<ShadowQuery, 'objects' | 'occluders'>): ShadowMask;
+  /** ombre brute sur un mur ou un sol ; `aimed` compte aussi l'objet encore en main, là où on le poserait */
+  mask(q: Omit<ShadowQuery, 'objects' | 'occluders'>, aimed?: boolean): ShadowMask;
   /** meilleure correspondance d'une silhouette dans un rectangle d'écran (x, z), toutes lumières confondues. null si rien. x = milieu, z = pied, en coordonnées du monde. */
   findShape(shape: ShapeId, screenId: string, rect: Rect, /** tailles imposées, sévérité, raccord à une échelle réelle (bords des montants et bas, coordonnées du monde) ; loose : sans seuil, pour les réactions intermédiaires */
     o?: { minH?: number; maxH?: number; strict?: number; fit?: { x0: number; x1: number; top: number; tol?: number }; loose?: boolean; /** compte aussi l'objet encore en l'air, là où on le poserait (défaut : non) */ aimed?: boolean }): (ShapeMatch & { widthPx: number; light: Light }) | null;

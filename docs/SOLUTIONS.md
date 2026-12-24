@@ -26,6 +26,7 @@ Tout est mesuré dans les vraies salles (`src/levels/*.room.ts`) par `npx tsx to
 
 - Échelle : ombre de 32 × 62 px. `findShape('echelle', 'mur', cadre, { fit: { x0: 557, x1: 587, top: 62 } })`, `fit` en px monde. `tol` vaut 9 px par défaut ; la note descend en douceur autour : avec `loose`, la lisière peut frémir quand on approche.
 - La projection agrandit 2,8 fois ce que fait la main. La tolérance au mur est donc large (`RACCORD`, 21 px), et l'ombre tire ensuite la chaise à elle (`emboiter`, src/levels/puits.ts) jusqu'à ce que les montants se touchent à l'oeil. La lisière s'éveille de loin et s'affermit en approchant.
+- En jeu, le chien est plus conciliant que le solveur : il suit la balle elle-même tant qu'on voit un rond là où elle doit tomber, même coupé par le sol ou touché par une autre ombre (`rondLa`, src/levels/puits.ts).
 - Le disque tombe à x ≈ 528, juste à gauche de l'échelle : le chien est attiré à son pied.
 - Bougie du choix final (236, 262) : balle au sol entre y 204 et 216, x 216 à 236.
 - Le tas : la lampe est à (+24, +36) du tas, soit 34° à l'est de la perpendiculaire au mur. À 10° près, le capuchon se fend en deux.

@@ -149,7 +149,7 @@ export class Chien {
     this.croit = vers(this.croit, 0, dt * 2.4);
     // presque : il hésite, un coup d'oeil, puis revient à sa balle
     if (temoin && echelle > .3 && this.calme > .8) { this.pressent = (this.pressent + dt) % 3.4; if (this.pressent < .9 + echelle) { this.anim('attend_assis'); this.regarde(this.o.echelle, 34); return; } }
-    if (this.calme > .35 && this.excite > .5) { this.excite -= .42; this.agir(u.z > 13 || this.hasard() < .55 ? 'saute_vers' : 'joue'); return; }
+    if (this.calme > .35 && this.excite > .5 && !(temoin && echelle >= 1)) { this.excite -= .42; this.agir(u.z > 13 || this.hasard() < .55 ? 'saute_vers' : 'joue'); return; }
     if (this.calme > 5 + 5 * this.hasard()) { this.calme = .4; this.agir('joue'); return; }
     this.anim(this.calme < .4 ? 'debout' : 'attend_assis');
   }

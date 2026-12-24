@@ -47,6 +47,12 @@ describe('le puits', { timeout: 60_000 }, () => {
     }
     expect(start('ami').w.objects.filter(o => ['balle', 'chaise', 'manteau', 'cerfvolant', 'branche', 'cage'].includes(o.model))).toHaveLength(4);
   });
+  it('le chien ne quitte pas des yeux une balle posée, même quand le sol coupe son ombre', () => {
+    for (const [x, y] of [[309, 240], [300, 222], [350, 250]] as const) {
+      const p = start('ami'), { r, chien } = p; r.pick('balle'); r.putLantern(330, 290); expect(r.place('balle', x, y)).not.toBeNull(); r.wait(4); const mur = 330 + (x - 330) * (290 - G.wallY) / (290 - y); let loin = 0;
+      for (let i = 0; i < 240; i++) { r.step(1); loin = Math.max(loin, Math.abs(chien().x - mur)); expect(['rentre', 'gemit', 'tourne_en_rond']).not.toContain(chien().anim); } expect(loin).toBeLessThan(48);
+    }
+  });
   it('la chaise encore en main : l\'ombre frémit, mais ne porte personne', () => {
     const p = start('ami'), { r, w } = p; r.pick('balle'); r.pick('chaise'); r.putLantern(572, 298); r.place('balle', 542, 224); r.walkTo(600, 292); for (let k = 0; k < 4 && w.hand.item !== 'chaise'; k++) r.tap('slotNext'); w.hand.pose[w.player.slot] = { yaw: 8, flip: 0 }; r.aim(572, 262); r.wait(5);
     expect(w.held?.model).toBe('chaise'); expect(r.state().solids).not.toContain('echelle'); expect(w.beliefs.scene().some(g => g.amount > .3 && g.rect.x === G.ladder.x - G.ladder.half)).toBe(true);

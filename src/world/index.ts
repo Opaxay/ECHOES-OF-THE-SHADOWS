@@ -241,7 +241,7 @@ export class GameWorld implements World {
 
   // ═════════ ombres ═════════
   screen(id: string): Screen | null { return this.room.screens.find(s => s.id === id) ?? null; }
-  mask(q: Parameters<World['mask']>[0]) { return this.beliefs.mask(q); }
+  mask(q: Parameters<World['mask']>[0], aimed = false) { return this.beliefs.mask(q, aimed); }
   findShape(shape: ShapeId, screenId: string, rect: Rect, o?: ShapeOptions) { return this.beliefs.shape(shape, screenId, rect, o); }
   bridgeCoverage(corridor: Rect, dir: 'x' | 'y') { return this.beliefs.bridge(corridor, dir); }
   setSolidShadow(id: string, on: boolean, rect: Rect, onFloor: boolean, screenId?: string) { this.beliefs.solid(id, on, rect, onFloor, true, screenId); }
