@@ -1,0 +1,73 @@
+# SOLUTIONS DES ÉNIGMES : ⚠️ DIVULGÂCHE TOUT
+
+> **Ne pas lire si vous comptez jouer.** Réservé aux équipes de niveau. Rien de ce fichier ne doit apparaître dans le jeu, le README, un commit ou un message au créateur, qui veut jouer à l'aveugle.
+
+Tout est mesuré dans les vraies salles (`src/levels/*.room.ts`) par `npx tsx tools/solve.ts [énigme] [tirages]`, avec les règles d'appui et la finesse de masque du jeu (cellule 2). À relancer si une cote, un modèle ou un seuil bouge.
+
+## Lire les tableaux
+- **Cran** : 1/16 de tour, sens horaire à l'écran. ↓ = basculé une fois (à l'envers).
+- **Marge** : de combien on peut bouger UN réglage, les autres restant justes. Une pile bouge d'un bloc. « lampe % » = distance lampe-objet.
+- **À la main** : réussite quand tout est faux à la fois (objets ±3 px, lampe ±3 px et ±15 % de distance, sauf brasero, qui ne bouge pas ; un cran d'écart une fois sur deux). Le joueur voit l'ombre bouger en direct : 60 % reste jouable.
+- **Bric-à-brac** : 450 assemblages de 1 à 3 objets au hasard. Part reconnue à tort.
+
+## Règles d'optique à connaître
+- Agrandissement `s = (Ly - M) / (Ly - Oy)`, hauteur d'ombre `Lz + (Oz - Lz)·s`. Flamme : posée 10, portée 18, levée 36, brasero 21, bougie 11 ; plus l'appui.
+- **Un objet plus bas que la flamme ne dépasse jamais la hauteur de la flamme au mur.** La balle au sol ne fait un disque que près du mur (moins de 30 % de la distance lampe-mur) ; plus loin, un dôme, refusé.
+- **Une flamme plus basse que le dessus d'un appui fait monter l'ombre de l'appui**, qui mange le pied de l'objet (15 % admis). Pour la coupe et la cloche : flamme au-dessus de l'appui.
+- Une silhouette **tranchée par le cadre ou par la portée de la lampe** est refusée. Garder 8 px d'air autour de l'ombre dans le rectangle passé à `findShape`.
+- Appuis portables : col du manteau 20 (viser le centre), siège de chaise 12, seau renversé 18, pot renversé 12. Rien ne tient sur la balle.
+
+## Lieu 1, le Puits
+| Énigme | Lampe | Objets | Marge | À la main | Bric-à-brac |
+|---|---|---|---|---|---|
+| **Échelle** raccordée à la vraie (x 557-587, bas à z 62) | posée (572, 298) | `chaise` (572, 262) cran 8 : dossier vers la flamme | x ±2, y -8/+10, ±1 cran, lampe x ±3, -35/+40 % | 75 % | 0 % |
+| **Disque** pour le chien, **même lanterne**, chaise en place | idem | + `balle` au sol (536, 214) | x -5/+30, y -30/+16, lampe x -30/+8 | 100 % | 0,4 % |
+| **Le tas** (facultatif, aucune réaction visible) | posée (408, 252) | `tas_puits` (384, 216) cran 0, à 20 px du mur | lampe x -6/+4, -25/+60 % | 51 % | sans objet |
+
+- Échelle : ombre de 32 × 62 px. `findShape('echelle', 'mur', cadre, { fit: { x0: 557, x1: 587, top: 62 } })`, `fit` en px monde. `tol` vaut 9 px par défaut ; la note descend en douceur autour : avec `loose`, la lisière peut frémir quand on approche.
+- C'est l'énigme la plus serrée : la projection agrandit 2,8 fois, donc un pas de grille sur la chaise (2 px) déplace l'ombre de presque 6 px. Au-delà, les montants ne se touchent plus à l'oeil, et c'est refusé.
+- Le disque tombe à x ≈ 528, juste à gauche de l'échelle : le chien est attiré à son pied.
+- Bougie du choix final (236, 262) : balle au sol entre y 204 et 216, x 216 à 236.
+- Le tas : la lampe est à (+24, +36) du tas, soit 34° à l'est de la perpendiculaire au mur. À 10° près, le capuchon se fend en deux.
+
+## Lieu 2, le Lavoir
+| Énigme | Lampe | Objets | Marge | À la main | Bric-à-brac |
+|---|---|---|---|---|---|
+| **Pont** (56 px) | posée (456, 298) | `chaise` (486, 298) cran 12 : dossier vers la flamme | x -6/+17, y ±4, ±5 crans, lampe x -18/+10 | 100 % | 0,2 % sans la bonne chaise |
+| **Coupe pour les gisants**, `drap_canal` | brasero B2 (380, 324) | `seau` debout sur la pierre à battre (390, 272) | x -17/+20, y -14/+4 | 100 % | 0 % |
+| idem, sans B2 | posée (392, 304) | `seau` (392, 266) | x -6/+10, y -8/+5 | 97 % | 0 % |
+| **Coupe à la chaîne** | brasero B3 (826, 276) | `seau` debout sur la pierre (826, 230) | x ±8, y ±8 | 100 % | 0 % |
+| idem, sans B3 | portée (854, 280) | `seau` (846, 230) | x ±6, y -8/+7, lampe x ±11 | 99 % | 0 % |
+| **Cloche à la chaîne** (91 px) | portée (844, 252) | `seau` ↓ (844, 230) | x -12/+5, y -8/+3, lampe x -6/+13 | 94 % | 0 % |
+| idem, lampe posée (73 px) | posée (842, 258) | `seau` ↓ (844, 230) | x -12/+6, y -4/+2 | 84 % | 0 % |
+| idem, au brasero (58 px) | brasero B3 | `seau` ↓ (826, 240) | x ±13, **y -1/+0** | 39 % | 0 % |
+
+- **La coupe se fait au brasero, la cloche avec sa propre lanterne, tout près.** Au brasero, le seau retourné est bien reconnu comme cloche dès y 231, mais ne mesure que 48 à 56 px : le minimum de 57 du niveau ne s'atteint qu'au bord avant de la pierre. Si la cloche au brasero doit compter, descendre ce minimum à 50 (y 232 à 240).
+- Pont : couloir `{ x: 498, y: 282, w: 56, h: 32 }`, direction `'x'`, vrai à partir de 0,98. Jour maximal enjambé : 28 px.
+- Mesuré avec les portées et les fenêtres du niveau (B2 170, B3 190 ; coupe de 28 à 66 px, bord droit entre 832 et 880 ; cloche de 57 px et plus). Avec B3 en x 826, la coupe tient même si sa portée descend à 140.
+
+## Lieu 3, le Seuil
+| Énigme | Lampe | Objets | Marge | À la main | Bric-à-brac |
+|---|---|---|---|---|---|
+| **L'enfant** sur la porte | posée (716, 252) | `manteau` (716, 164) cran 0 + `balle` au même point | x ±12, y -14/+20, ±2 crans, tête ±4 px | 100 % | 0 % |
+| tête en pot renversé | idem | `pot` ↓ cran 4 | x ±13, y -14/+5, -2/+1 cran, tête ±4 px | 99 % | 0 % |
+| tête en pot debout | idem | `pot` cran 4 | x ±13, y -14/+5, ±1 cran | 99 % | 0 % |
+| avec le cerf-volant | idem | + `cerfvolant` (734, 168) cran 0 | x -14/+2 | 87 % | 0 % |
+| **Le démon** | posée (716, 240) | `manteau` (716, 196) + `bois_cerf` dessus | y -4/+13, ±3 crans, bois ±3 px et ±1 cran | 97 % | 0 % |
+| **La cloche**, sur le tabouret | posée (662, 234) | `seau` ↓ (658, 206) | x ±9, y -2/+4, -20/+15 % | 87 % | 0 % |
+| la cloche, sur la chaise | posée (716, 240) | `chaise` (716, 216) + `seau` ↓ dessus | x ±16, y -5/+2 | 85 % | 0 % |
+
+- Enfant : à ce réglage, **33 px pile, la dernière taille gravée sur le montant**. Avec le pot, 38 px : la fenêtre 27,5 à 39 du niveau l'accepte de justesse.
+- Cerf-volant : il ne doit pas toucher la tête. Fausse solution voisine : « balle sur seau renversé » note de .74 à .87. Tout seuil sous .87 peut donc la laisser passer (le niveau demande .86, et .80 avec le cerf-volant) ; il faut en plus que le manteau ait son ombre dans le même cadre, ce qui la rend très improbable.
+- `enfant_sans_tete` : le manteau seul, note .95. Il ne passe jamais pour un enfant entier (.68 au plus).
+- Démon : ombre de 88 px. Le haut du mur est à 108.
+- Cloche : la mère fuit quand le sommet atteint 80 px, et le mur s'arrête à 108. Sur le tabouret, la lampe n'a donc que 5 crans de grille (y 228 à 236) entre « trop petite » et « coupée par le haut du mur ». L'ombre grandit à vue d'oeil quand on approche : cela se cherche bien, mais c'est étroit. Un seuil à 72 doublerait la course (y 228 à 244).
+- Pour une cloche posée sur un meuble, se fier au **sommet** (`z + heightPx`), pas à `heightPx` seul : l'ombre du meuble cache le pied, et la hauteur visible saute de 10 à 20 px d'un cran à l'autre alors que le sommet reste stable.
+
+## Seuils (`src/world/templates.ts`)
+disque .78, échelle .60, coupe .82, cloche .86, enfant .88, enfant sans tête .84, démon .72, passeur .90. Les bonnes constructions notent .89 à 1.00.
+
+## Fausses solutions connues, laissées en l'état
+- **Pont** : une cage éclairée de haut (flamme levée) ou mêlée à d'autres objets donne parfois une ombre à barreaux acceptée : 3 assemblages sur 3000 tirages. L'image s'y prête.
+- **Disque** : une branche retournée, une cage ou un manteau de profil peuvent faire un petit rond (0,4 % des tirages). Le chien s'y laisse prendre.
+- **Pont, chaise tournée autrement** : passe aussi debout aux crans 0, 4 et 8, et à l'envers au cran 12. Ses traverses font une échelle étroite ; c'est admis.

@@ -80,7 +80,8 @@ const CROUCH: Partial<HeroPose> = { hz: 9.2, hy: -1.6, hpitch: 10, lean: 30, npi
 const KNEEL: Partial<HeroPose> = { hz: 7.6, hy: -.6, lean: 12, npitch: 30, frx: -2.4, fry: -5.6, frz: .6, frp: 58, flx: 2.6, fly: 3.4, rx: -3.4, ry: 3.6, rz: 8.4, lx: 3.2, ly: 4.6, lz: 9.4 };
 /** À plat ventre, puis à plat dos : les mains et les pieds restent en repère sol. */
 const PRONE: Partial<HeroPose> = { hx: 0, hy: -3, hz: 2.6, hpitch: 82, lean: 5, side: 0, twist: 0, npitch: 6, nyaw: 24, rx: -4.6, ry: 15, rz: .9, lx: 6, ly: 3, lz: .9, frx: -2.6, fry: -16.4, frz: .8, frp: 72, flx: 2.8, fly: -15, flz: .8, flp: 72, openR: .2, openL: .15 };
-const SUPINE: Partial<HeroPose> = { hx: 0, hy: 2, hz: 2.6, hpitch: -84, lean: 0, side: 4, npitch: 8, nyaw: 24, rx: -9, ry: -8, rz: .9, lx: 8.4, ly: -3, lz: .9, frx: -3.4, fry: 14.6, frz: 1.6, frp: -62, flx: 3.8, fly: 12, flz: 1.6, flp: -50, openR: 1, openL: .8 };
+/** À plat dos, pieds tombés de côté : dressés, vus de dos, ils faisaient des oreilles. */
+const SUPINE: Partial<HeroPose> = { hx: 0, hy: 2, hz: 2.6, hpitch: -84, lean: 0, side: 4, npitch: 8, nyaw: 24, rx: -9, ry: -8, rz: .9, lx: 8.4, ly: -3, lz: .9, frx: -4.6, fry: 17.6, frz: .4, frp: -12, flx: 5.6, fly: 15.4, flz: .4, flp: -4, openR: 1, openL: .8 };
 
 /** Variante lanterne en main : la droite la tient, la gauche travaille. */
 const withL = (a: (d: Dir) => Act) => (d: Dir): Act => { const base = a(d); return { ...base, lan: on, pose: (t, q) => { const p = base.pose(t, q), h = HOLD[d], k = clamp((14.2 - p.hz) / 6); return { ...p, openR: .95, rx: h.rx!, ry: h.ry! + k * 1.5, rz: h.rz! - k * 5.2 }; } }; };

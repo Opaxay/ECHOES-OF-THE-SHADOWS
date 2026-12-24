@@ -61,3 +61,25 @@ La porte s'ouvre sur la lumière. Juste : la mère et la petite ombre s'allongen
 ## 4. L'ombre du héros (détail que presque personne ne doit remarquer)
 `heroShadow.strength` = 0 pendant tout le puits, puis monte lentement avec |grace| jusqu'à 0,16 au maximum à la fin de l'épisode. Visible seulement près d'une lumière forte. grace < 0 : teinte rouge sombre, deux pointes à la capuche. grace > 0 : teinte pâle, épaules qui s'évasent comme des ailes. Jamais d'effet, de son ou d'indice.
 Autres effets, tout aussi discrets : grace < 0 → les ombres ont un léger mouvement de recul quand on approche, seuils de peur -10 %, seuils de confiance +8 %. grace > 0 → elles se penchent vers nous, l'inverse ; les veilleurs sentent la lumière 10 % plus loin.
+
+## 5. Les silences (demande du créateur : « des zones de silence où tous les sons se coupent pour faire ressentir des émotions »)
+Outil : `Silence`, `SilenceZone` (types.ts). Un silence ne vaut que s'il est rare et si quelque chose sonnait juste avant. Règles :
+- Trois au plus par lieu, et jamais deux du même genre de suite.
+- **Coupure** (`fade` 0) : un choc, une vérité. **Retrait** (`fade` 2 à 4) : le monde recule, on s'approche de quelque chose de sacré.
+- Silence absolu (`depth` 1, sans `keep`) : deux fois dans tout l'épisode, 6 s au plus. Ailleurs `keep: ['corps']`, pour que le joueur sache que le son marche.
+- On n'en sort jamais par un simple fondu : un son précis rouvre le monde.
+- Aucun signe à l'écran. Ne jamais couper un son utile à l'énigme en cours.
+
+**Le héros ne respire pas et son coeur ne bat pas.** Dans ces silences on entend le tissu, les pas, l'anse. Rien d'autre. Les habitants, eux, soufflent, toussent, sanglotent. Personne ne doit le souligner (voir 1). Le battement du danger vient donc du veilleur, situé sur lui : un bronze sourd dans sa poitrine, jamais le coeur du héros.
+
+| Lieu | Où, quand | Forme | Ce qui rouvre |
+|---|---|---|---|
+| Puits | à deux pas du petit corps sous le manteau | retrait 2,5 s, `corps` | une seule goutte, en s'éloignant |
+| Puits | si on prend la balle au chien : dernier gémissement, puis plus rien jusqu'au premier barreau | coupure, `corps` | le vent de la margelle |
+| Lavoir | entre les draps, quand toutes les têtes se tournent | retrait 3 s, `corps` + murmures très bas | l'eau du canal |
+| Lavoir | sur l'ombre-pont, au-dessus de l'eau : l'eau noire se tait sous nos pieds | retrait 1 s, `step_shadow` | le pied sur la pierre |
+| Lavoir | le veilleur à un mètre pendant la roue | coupure, `corps` + `watcher_step` | son premier pas quand il repart |
+| Seuil | la chambre d'enfant, près du lit | retrait 3 s, `corps` | la charpente craque |
+| Seuil | écho de la porte : trois coups, trois, deux, un. Puis rien | **absolu**, 5 s | son sanglot |
+| Seuil | avant de frapper : l'ombre est composée, elle s'est figée | retrait 2 s, `corps` + `knock` | la porte |
+| Dehors | la porte s'ouvre sur la lumière | **absolu**, 4 s | le vent, d'un coup |

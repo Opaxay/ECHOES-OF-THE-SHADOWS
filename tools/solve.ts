@@ -20,7 +20,7 @@ type Model = ItemId | PropId;
 /** Une pièce : posée au sol ou sur le plus haut appui sous elle ; z imposé si `z` est donné. */
 interface Piece { m: Model; x: number; y: number; yaw: number; flip?: Flip; z?: number }
 /** `h` : hauteur de flamme au-dessus de l'appui. */
-export interface Build { lamp: { x: number; y: number; h: number; z?: number; /** portée ; défaut : la lanterne */ r?: number }; on: Piece[] }
+export interface Build { lamp: { x: number; y: number; h: number; z?: number; /** portée d'un brasero : il ne bouge pas ; absente : la lanterne */ r?: number }; on: Piece[] }
 interface Verdict { ok: boolean; score: number; note: string }
 export interface Puzzle {
   id: string; title: string; room: RoomDef; best: Build[];
@@ -45,11 +45,11 @@ export function settle(room: RoomDef, b: Build): { light: Light; objects: Placed
   return { objects, light: { id: 'lanterne', pos: { x, y, z }, radius: b.lamp.r ?? LANTERN.radius, color: LANTERN.color, intensity: 1, flicker: 0, castsShadow: true } };
 }
 const wallMask = (room: RoomDef, b: Build, y: number, rect: Rect): ShadowMask => { const { light, objects } = settle(room, b); return castMask({ light, objects, occluders: room.occluders, target: { kind: 'wall', y, rect }, cell: CELL }); };
-/** Verdict sur une silhouette au mur ; `aim` : milieu voulu, en px monde, à ± `slack` près. */
-const onWall = (room: RoomDef, shape: ShapeId, y: number, rect: Rect, o: MatchOptions = {}, aim?: { x: number; slack: number }) => (b: Build): Verdict => {
-  const local = o.fit ? { ...o, fit: { ...o.fit, x0: o.fit.x0 - rect.x, x1: o.fit.x1 - rect.x, top: o.fit.top - rect.y } } : o;
+/** Verdict sur une silhouette au mur ; `fits` : ce que le niveau exige en plus de la forme (place, taille), en px monde. */
+const onWall = (room: RoomDef, shape: ShapeId, y: number, frame: Rect | ((b: Build) => Rect), o: MatchOptions = {}, fits: (s: { x: number; z: number; h: number; w: number }) => boolean = () => true) => (b: Build): Verdict => {
+  const rect = typeof frame === 'function' ? frame(b) : frame, local = o.fit ? { ...o, fit: { ...o.fit, x0: o.fit.x0 - rect.x, x1: o.fit.x1 - rect.x, top: o.fit.top - rect.y } } : o;
   const m = rateShape(wallMask(room, b, y, rect), shape, CELL, local); if (!m) return { ok: false, score: 0, note: '-' };
-  const x = rect.x + m.x, z = rect.y + m.z, ok = m.score >= SHAPES[shape].threshold && (!aim || Math.abs(x - aim.x) <= aim.slack);
+  const x = rect.x + m.x, z = rect.y + m.z, ok = m.score >= SHAPES[shape].threshold && fits({ x, z, h: m.heightPx, w: m.widthPx });
   return { ok, score: m.score, note: `x ${x.toFixed(0)} z ${z.toFixed(0)} h ${m.heightPx.toFixed(0)} l ${m.widthPx.toFixed(0)}` };
 };
 const onFloor = (room: RoomDef, rect: Rect, dir: 'x' | 'y') => (b: Build): Verdict => {
@@ -60,8 +60,11 @@ const onFloor = (room: RoomDef, rect: Rect, dir: 'x' | 'y') => (b: Build): Verdi
 // ───────────── énigmes ─────────────
 const L = PUITS_GEO.ladder, W = PUITS_GEO.wallY, C = LAVOIR_GEO.canal, D = PLAN.porte, S = PLAN.tabouret, put = FLAME.put;
 const door: Rect = { x: D.x0 - 22, y: 0, w: D.x1 - D.x0 + 44, h: PLAN.murHaut }, doorX = (D.x0 + D.x1) / 2;
+/** Au seuil, le cadre suit l'ombre de la dernière pièce, par pas de 16 px : la mère regarde ce qu'on lui montre, où que ce soit. */
+const follow = (b: Build): Rect => { const o = b.on[b.on.length - 1]!, l = b.lamp, x = l.x + (o.x - l.x) * (l.y - PLAN.mur) / Math.max(1, l.y - o.y); return { x: Math.round(x / 16) * 16 - 72, y: 0, w: 144, h: PLAN.murHaut }; };
 const drap = LAVOIR_GEO.cloths.find(c => c.id === 'drap_canal')!;
-const chainWall: Rect = { x: 738, y: 10, w: 166, h: 116 };
+// cadres et fenêtres : ceux de src/levels/*.ts
+const chainWall: Rect = { x: 738, y: 10, w: 166, h: 116 }, B2 = { ...LAVOIR_GEO.braziers.B2, h: 21, r: 170 }, B3 = { ...LAVOIR_GEO.braziers.B3, h: 21, r: 190 };
 export const PUZZLES: Puzzle[] = [
   {
     id: 'echelle', title: 'Puits : prolonger la vraie échelle', room: PUITS, zone: { x: 500, y: 204, w: 140, h: 100 }, kit: ['chaise', 'balle', 'manteau', 'cerfvolant', 'branche', 'cage'],
@@ -78,27 +81,27 @@ export const PUZZLES: Puzzle[] = [
   },
   {
     id: 'pont', title: 'Lavoir : le pont d\'ombre sur le canal', room: LAVOIR, zone: { x: 424, y: 262, w: 72, h: 72 }, kit: ['chaise', 'seau', 'manteau', 'cage', 'branche', 'chandelier', 'cerfvolant', 'balle'],
-    judge: onFloor(LAVOIR, { x: C.x0, y: 278, w: C.x1 - C.x0, h: 40 }, 'x'),
+    judge: onFloor(LAVOIR, { x: C.x0, y: 282, w: C.x1 - C.x0, h: 32 }, 'x'),
     best: [{ lamp: { x: 456, y: 298, h: put }, on: [{ m: 'chaise', x: 486, y: 298, yaw: 12 }] }],
   },
   {
     id: 'coupe_drap', title: 'Lavoir : la coupe tendue aux gisants (brasero B2, pierre à battre)', room: LAVOIR, zone: { x: 350, y: 240, w: 100, h: 76 }, kit: ['chaise', 'manteau', 'cage', 'branche', 'chandelier', 'balle'],
-    judge: onWall(LAVOIR, 'coupe', drap.y, { x: drap.x0, y: drap.z0 - 2, w: drap.x1 - drap.x0, h: drap.z1 - drap.z0 + 2 }),
-    best: [{ lamp: { x: 380, y: 324, h: 21, r: 190 }, on: [{ m: 'seau', x: 390, y: 272, yaw: 8 }] }, { lamp: { x: 392, y: 304, h: put }, on: [{ m: 'seau', x: 392, y: 266, yaw: 8 }] }],
+    judge: onWall(LAVOIR, 'coupe', drap.y, { x: drap.x0, y: drap.z0 - 2, w: drap.x1 - drap.x0, h: drap.z1 - drap.z0 + 2 }, { minH: 22 }),
+    best: [{ lamp: B2, on: [{ m: 'seau', x: 390, y: 272, yaw: 8 }] }, { lamp: { x: 392, y: 304, h: put }, on: [{ m: 'seau', x: 392, y: 266, yaw: 8 }] }],
   },
   {
     id: 'coupe', title: 'Lavoir : la coupe au mur de la chaîne', room: LAVOIR, zone: { x: 790, y: 166, w: 120, h: 126 }, kit: ['chaise', 'manteau', 'cage', 'branche', 'chandelier', 'balle'],
-    judge: onWall(LAVOIR, 'coupe', LAVOIR_GEO.wallY, chainWall, {}, { x: LAVOIR_GEO.chain.x - 30, slack: 16 }),
-    best: [{ lamp: { x: 812, y: 276, h: 21, r: 190 }, on: [{ m: 'seau', x: 832, y: 230, yaw: 8 }] }, { lamp: { x: 838, y: 272, h: FLAME.carried }, on: [{ m: 'seau', x: 846, y: 230, yaw: 8 }] }],
+    judge: onWall(LAVOIR, 'coupe', LAVOIR_GEO.wallY, chainWall, {}, s => s.h >= 28 && s.h <= 66 && s.x + s.w / 2 >= 832 && s.x + s.w / 2 <= 880 && s.z <= 46),
+    best: [{ lamp: B3, on: [{ m: 'seau', x: 826, y: 230, yaw: 8 }] }, { lamp: { x: 854, y: 280, h: FLAME.carried }, on: [{ m: 'seau', x: 846, y: 230, yaw: 8 }] }],
   },
   {
     id: 'cloche_lavoir', title: 'Lavoir : la cloche géante', room: LAVOIR, zone: { x: 790, y: 166, w: 120, h: 126 }, kit: ['chaise', 'manteau', 'cage', 'branche', 'chandelier', 'balle'],
-    judge: onWall(LAVOIR, 'cloche', LAVOIR_GEO.wallY, chainWall, { minH: 70 }),
-    best: [{ lamp: { x: 844, y: 252, h: FLAME.carried }, on: [{ m: 'seau', x: 844, y: 230, yaw: 8, flip: 1 }] }, { lamp: { x: 842, y: 258, h: put }, on: [{ m: 'seau', x: 844, y: 230, yaw: 8, flip: 1 }] }],
+    judge: onWall(LAVOIR, 'cloche', LAVOIR_GEO.wallY, chainWall, {}, s => s.h >= 57),
+    best: [{ lamp: B3, on: [{ m: 'seau', x: 826, y: 240, yaw: 8, flip: 1 }] }, { lamp: { x: 844, y: 252, h: FLAME.carried }, on: [{ m: 'seau', x: 844, y: 230, yaw: 8, flip: 1 }] }, { lamp: { x: 842, y: 258, h: put }, on: [{ m: 'seau', x: 844, y: 230, yaw: 8, flip: 1 }] }],
   },
   {
     id: 'enfant', title: 'Seuil : l\'enfant sur la porte, à sa taille', room: SEUIL, zone: { x: 660, y: 160, w: 110, h: 110 }, kit: ['manteau', 'balle', 'pot', 'seau', 'chaise', 'cerfvolant', 'bois_cerf', 'chandelier', 'cage'],
-    judge: onWall(SEUIL, 'enfant', PLAN.mur, door, { minH: 28, maxH: 38 }, { x: doorX, slack: 16 }),
+    judge: onWall(SEUIL, 'enfant', PLAN.mur, door, { minH: 27.5, maxH: 39 }, s => Math.abs(s.x - doorX) <= 16),
     best: [
       { lamp: { x: 716, y: 252, h: put }, on: [{ m: 'manteau', x: 716, y: 164, yaw: 0 }, { m: 'balle', x: 716, y: 164, yaw: 0 }] },
       { lamp: { x: 716, y: 252, h: put }, on: [{ m: 'manteau', x: 716, y: 164, yaw: 0 }, { m: 'pot', x: 716, y: 164, yaw: 4, flip: 1 }] },
@@ -108,14 +111,14 @@ export const PUZZLES: Puzzle[] = [
   },
   {
     id: 'demon', title: 'Seuil : le démon', room: SEUIL, zone: { x: 660, y: 160, w: 110, h: 110 }, kit: ['manteau', 'balle', 'pot', 'seau', 'chaise', 'cerfvolant', 'bois_cerf', 'chandelier', 'cage'],
-    judge: onWall(SEUIL, 'demon', PLAN.mur, { ...door, x: door.x - 20, w: door.w + 40 }, { minH: 80 }),
+    judge: onWall(SEUIL, 'demon', PLAN.mur, follow, {}, s => s.z + s.h >= 80),
     best: [{ lamp: { x: 716, y: 240, h: put }, on: [{ m: 'manteau', x: 716, y: 196, yaw: 0 }, { m: 'bois_cerf', x: 716, y: 196, yaw: 0 }] }],
   },
   {
     id: 'cloche_seuil', title: 'Seuil : la cloche des éteigneurs', room: SEUIL, zone: { x: 660, y: 160, w: 110, h: 110 }, kit: ['manteau', 'balle', 'pot', 'seau', 'chaise', 'cerfvolant', 'bois_cerf', 'chandelier', 'cage'],
-    judge: onWall(SEUIL, 'cloche', PLAN.mur, { ...door, x: door.x - 20, w: door.w + 40 }, { minH: 56 }),
+    judge: onWall(SEUIL, 'cloche', PLAN.mur, follow, {}, s => s.z + s.h >= 80),
     best: [
-      { lamp: { x: 680, y: 230, h: put }, on: [{ m: 'seau', x: S.x, y: S.y, yaw: 8, flip: 1 }] },
+      { lamp: { x: 662, y: 234, h: put }, on: [{ m: 'seau', x: S.x, y: S.y, yaw: 8, flip: 1 }] },
       { lamp: { x: 716, y: 240, h: put }, on: [{ m: 'chaise', x: 716, y: 216, yaw: 0 }, { m: 'seau', x: 716, y: 216, yaw: 8, flip: 1 }] },
     ],
   },
@@ -141,7 +144,7 @@ function range(p: Puzzle, b: Build, move: (b: Build, d: number) => void, step: n
 function byHand(p: Puzzle, b: Build, n: number) {
   let ok = 0, low = 1; const at = b.on[0]!;
   for (let i = 0; i < n; i++) {
-    const t = clone(b), k = 1 + (rnd() * 2 - 1) * .15; t.lamp.x = at.x + (b.lamp.x - at.x) * k + (rnd() * 6 - 3); t.lamp.y = at.y + (b.lamp.y - at.y) * k;
+    const t = clone(b), k = 1 + (rnd() * 2 - 1) * .15; const side = rnd() * 6 - 3; if (!b.lamp.r) { t.lamp.x = at.x + (b.lamp.x - at.x) * k + side; t.lamp.y = at.y + (b.lamp.y - at.y) * k; }
     const moved = new Set<string>(); t.on.forEach((q, j) => { const key = `${b.on[j]!.x},${b.on[j]!.y}`; if (moved.has(key)) return; moved.add(key); shift(t, j, even(rnd() * 6 - 3), even(rnd() * 6 - 3)); });
     if (rnd() < .5) t.on[0]!.yaw += pick([-1, 1]);
     const v = p.judge(t); if (v.ok) ok++; low = Math.min(low, v.score);

@@ -57,6 +57,8 @@ export class Hand {
     const f = facingVec(p.facing); this.grip.x = damp(this.grip.x, f.x * 10, 16, dt); this.grip.y = damp(this.grip.y, f.x ? 1 : f.y * 7, 16, dt);
     if (!w.hero.canAct || w.inSnuff) { this.ghost = null; this.target = null; return; }
     this.slots();
+    // préférence au dernier objet manié, pour défaire d'un geste ; elle tombe dès qu'on s'en éloigne
+    const last = this.last === null ? null : w.object(this.last); if (!last || dist(last.pos, p.pos) > REACH) this.last = null;
     if (this.out && !p.bag[p.slot]) this.out = false;
     if (this.out && inp.pressed('cancel')) this.stow();
 
@@ -131,7 +133,7 @@ export class Hand {
     }
     for (const h of w.hotspots) {
       if (!h.enabled || dist(p.pos, h) > Math.max(MIN_R, h.r)) continue;
-      const g = gap(h.x - 8, h.x + 8, h.y - p.z - 26, h.y - p.z + 6);
+      const g = gap(h.x - 9, h.x + 9, h.y - p.z - 42, h.y - p.z + 6); // jusqu'à l'étincelle qui le signale
       if (mode === 'strict' ? g < 5 : g < 15) offer({ kind: 'hotspot', id: h.id }, g - 2); else if (mode === 'any') offer({ kind: 'hotspot', id: h.id }, 34 + front(h));
     }
     if (w.canKindle) for (const b of w.braziers) {

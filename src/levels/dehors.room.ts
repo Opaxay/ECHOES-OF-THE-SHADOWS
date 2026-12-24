@@ -63,8 +63,8 @@ export const DEHORS: RoomDef = {
     corbeau_entree: { x: 60, y: 214 }, corbeau_arbre: { x: 806, y: 216 }, corbeau_breche: { x: 398, y: 206 }, corbeau_sortie: { x: 1056, y: 212 },
     // là où l'on s'arrête, face au soleil
     breche: { x: 354, y: 230 }, voisins: { x: 621, y: 224 }, belvedere: { x: 902, y: 230 },
-    // point au sol d'où la mère et l'enfant s'allongent vers le soleil
-    adieu: { x: 118, y: 236 },
+    // d'où la mère et l'enfant partent, et où l'autre enfant attend
+    adieu: { x: 126, y: 253 }, attente: { x: 148, y: 222 },
   },
   floors: [{ poly: quad(P.seuil.x0, P.sud - 12, P.seuil.x1, P.sud), mat: 'wood' }], motes: 60,
 };

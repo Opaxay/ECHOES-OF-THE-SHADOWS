@@ -32,7 +32,7 @@ export const PLAN = {
   niche: { x: 398, r: 14, z0: 62, z1: 84, fond: 143 },
   porte: { x0: 692, x1: 738, z1: 70 },
   volets: { x0: 804, x1: 832, z0: 46, z1: 92 },
-  tabouret: { x: 690, y: 202, r: 9, z: 15 },
+  tabouret: { x: 658, y: 206, r: 9, z: 15 },
   trappe: box(290, 328, 262, 286, 0),
   banc: box(498, 560, 284, 306, 14),
   tonneau: { x: 836, y: 288, r: 15 }, sacs: box(786, 818, 288, 312, 14), panierLaine: { x: 610, y: 302, r: 12 },

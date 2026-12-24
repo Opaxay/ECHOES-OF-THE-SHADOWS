@@ -50,6 +50,10 @@ export const BANK: Record<SfxId, Mix> = {
   wheel: m('passe', 1, { poly: 1, wet: .6, reach: 420 }), chain: m('passe', 0, { vary: .4, poly: 2, wet: .6, reach: 320 }), gate: m('passe', 1, { poly: 1, wet: .7, reach: 520 }), shutter: m('passe', 0, { vary: .3, poly: 2, wet: .5, reach: 300 }), door_open: m('passe', 0, { poly: 1, wet: .5, reach: 420 }),
   brazier_light: m('monde', -1, { vary: .5, poly: 3, wet: .5, reach: 220 }), brazier_out: m('monde', 0, { vary: .4, poly: 3, wet: .6, reach: 260 }),
   choice_low: m('devant', 0, { poly: 1, duck: { db: -10, hold: 2.5, back: 4 } }), title_hit: m('devant', 1, { poly: 1, duck: { db: -24, hold: 3.5, back: 5 } }),
+  // gestes du héros : dosages de départ
+  lantern_raise: m('monde', -5, { vary: .5, poly: 2, wet: .3 }), lantern_lower: m('monde', -7, { vary: .5, poly: 2, wet: .3 }), bag_open: m('monde', -6, { vary: .5, poly: 1, wet: .15 }), bag_close: m('monde', -7, { vary: .5, poly: 1, wet: .15 }), journal_close: m('menu', -4, { vary: .4, poly: 1 }),
+  touch: m('monde', -8, { vary: .8, poly: 2, wet: .25 }), grip: m('monde', -5, { vary: .8, poly: 3, wet: .3 }), kneel: m('monde', -6, { vary: .5, poly: 1, wet: .25 }), rise: m('monde', -7, { vary: .5, poly: 1, wet: .25 }), land: m('monde', -1, { vary: .4, poly: 2, wet: .5 }),
+  item_refuse: m('monde', -6, { vary: .5, poly: 1, wet: .2 }), item_drop: m('monde', 0, { vary: .5, poly: 3, wet: .5 }),
   ui_move: m('menu', -5, { vary: .8, poly: 3 }), ui_ok: m('menu', -5, { vary: .4, poly: 2 }), ui_back: m('menu', -5, { vary: .5, poly: 2 }),
 };
 

@@ -18,6 +18,8 @@ const CHAMP = { x0: 604, x1: 806 };
 const ENFANT = { min: 27.5, max: 39 };
 /** Seuil de ressemblance du gabarit « enfant ». */
 const RESSEMBLE = .86;
+/** Vers la porte, le jour descend de biais : qui marche droit au soleil suit cette pente. */
+const PENTE = .325;
 const borne = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 interface Projete { o: PlacedObject; id: ItemId; x: number; z: number; h: number }
@@ -40,7 +42,7 @@ export default function seuil(): Level {
     for (const o of held ? [...w.objects, held] : w.objects) {
       const t = TAILLE[o.model as ItemId]; if (!t || !o.castsShadow || o.pos.y > l.y - 5) continue;
       const k = (l.y - MUR) / (l.y - o.pos.y), x = l.x + (o.pos.x - l.x) * k, z0 = Math.max(0, l.z + (o.pos.z - l.z) * k), z1 = Math.min(HAUT, l.z + (o.pos.z + t - l.z) * k), h = z1 - z0;
-      if (h < 12 || x < CHAMP.x0 || x > CHAMP.x1 || Math.hypot(x - l.x, MUR - l.y, z0 + h / 2 - l.z) > rayon * .88) continue;
+      if (h < 8 || x < CHAMP.x0 || x > CHAMP.x1 || Math.hypot(x - l.x, MUR - l.y, z0 + h / 2 - l.z) > rayon * .88) continue;
       out.push({ o, id: o.model as ItemId, x, z: z0, h });
     }
     return out;
@@ -110,6 +112,10 @@ export default function seuil(): Level {
   }
 
   // ───── elle ouvre ─────
+  /** Le héros s'efface : ce qui va passer par cette porte n'est pas pour lui. */
+  function* ecart(): Script {
+    const p = w.player, de = { ...p.pos }, a = de.x < PORTE_X ? { x: 640, y: 188 } : { x: 754, y: 200 }; yield 1.1; p.anim = 'walk'; p.animSpeed = .7; yield* pendant(1.3, k => { p.pos.x = de.x + (a.x - de.x) * k; p.pos.y = de.y + (a.y - de.y) * k; }); p.anim = null; p.animSpeed = 1; p.facing = a.x < PORTE_X ? 'e' : 'w';
+  }
   function* elleOuvre(): Script {
     const p = w.player, m = mere.p, vu = regarder(0), ex = vu.quoi === 'enfant' ? vu.x : PORTE_X + 8, eh = vu.quoi === 'enfant' ? vu.h : 33;
     occupe = true; p.frozen = true; mere.mener(); jouer('silence', .4); w.camera.focus = { x: 700, y: 176 }; for (const id of PORTES) point(id).enabled = false; point('volets').enabled = false;
@@ -117,7 +123,7 @@ export default function seuil(): Level {
     joue(m, 'se_fige'); m.eyes = 1; m.lookAt = { x: PORTE_X + 11, z: 17 }; yield 2.4;
     w.weigh(.4); w.flags.seuil = 1; m.lookAt = { x: ex, z: eh - 8 }; yield 2.2; w.audio.sfx('belief_lock', { x: ex, y: MUR }); w.setBelief('lui', 1, lisiere(ex, eh)); yield 2.4; w.audio.sfx('mother_breath', { x: m.x, y: MUR, gain: 1, rate: .8 }); yield .9;
     // ses mains vont au loquet sans qu'elle les regarde
-    m.lookAt = undefined; const x0 = m.x; joue(m, 'ouvre_porte'); w.run(pendant(3.6, k => { m.x = x0 + (MERE_X - 25 - x0) * k * k; })); yield () => m.anim !== 'ouvre_porte' || m.animTime > 3.75;
+    m.lookAt = undefined; const x0 = m.x; joue(m, 'ouvre_porte'); w.run(pendant(3.6, k => { m.x = x0 + (MERE_X - 25 - x0) * k * k; })); w.run(ecart()); yield () => m.anim !== 'ouvre_porte' || m.animTime > 3.75;
     w.setBelief('lui', 0, lisiere(ex, eh)); w.run(ouvrir());
     // personne. Un seuil vide, et au sol, une ombre d'enfant debout dans le jour.
     const objets = w.objects.filter(o => o.castsShadow && Math.abs(o.pos.x - PORTE_X) < 40 && o.pos.y < 226), base = { x: ex + 2, y: MUR + 12 }, e = w.puppet('enfant', { kind: 'enfant', x: base.x, screenId: 'mur', anim: 'debout', facing: -1, alpha: 0, floor: { y: base.y, dx: -38, dy: 118, nord: MUR } });
@@ -128,7 +134,7 @@ export default function seuil(): Level {
     mere.presence = 0; w.run(pendant(1.6, k => { g.alpha = k; })); jouer('ciel', 7); yield* pendant(1.3, k => { g.x = base.x - 27 + 14 * k; }); joue(g, 'debout'); g.lookAt = { x: e.x, z: 28 }; yield 1.7;
     e.lookAt = undefined; g.lookAt = undefined; e.facing = 1; joue(g, 'prend_main'); joue(e, 'donne_main'); e.x = g.x + 13; w.audio.sfx('child_laugh', { x: e.x, y: MUR, gain: .3, rate: .92 }); yield 3.6;
     // ils sortent. Leurs ombres les suivent, et la lumière reste vide derrière eux.
-    joue(g, 'marche_main'); joue(e, 'marche_main'); w.camera.focus = { x: 706, y: 170 }; let v = 0; while (g.floor!.y > MUR - 215) { v = Math.min(46, v + 26 * PAS); g.floor!.y -= v * PAS; e.floor!.y -= v * PAS; yield 0; }
+    joue(g, 'marche_main'); joue(e, 'marche_main'); w.camera.focus = { x: 706, y: 170 }; let v = 0; while (g.floor!.y > MUR - 215) { v = Math.min(46, v + 26 * PAS); for (const q of [g, e]) { q.floor!.y -= v * PAS; q.x += v * PAS * PENTE; } yield 0; }
     w.removePuppet('mere_sol'); w.removePuppet('enfant'); w.removePuppet('mere'); yield 1.4;
     finir();
   }
@@ -138,19 +144,19 @@ export default function seuil(): Level {
 
   // ───── elle s'enfuit ─────
   function* elleFuit(): Script {
-    const p = w.player; occupe = true; p.frozen = true; mere.mener(); w.audio.tension(1); jouer('silence', .1); w.camera.focus = { x: 660, y: 170 }; w.flags.seuil_fuite = 1; w.weigh(-.4); w.input.rumble(.8, .5, 300); w.camera.shake(5, .5);
-    yield* mere.fuir(); w.audio.tension(0); w.camera.focus = { x: 560, y: 176 }; yield 2.2; w.audio.sfx('mother_sob', { ...S.mere_atre!, gain: .5 }); yield 1.4;
+    const p = w.player; occupe = true; p.frozen = true; mere.mener(); w.audio.tension(1); jouer('silence', .1); w.camera.focus = { x: 640, y: 170 }; w.flags.seuil_fuite = 1; w.weigh(-.4); w.input.rumble(.8, .5, 300); w.camera.shake(5, .5);
+    const vu = regarder(0), bord = vu.quoi === 'cloche' || vu.quoi === 'demon' ? vu.x - vu.h * .5 : PLAN.porte.x0; yield* mere.fuir(bord); w.run(pendant(1.5, k => { feu = .45 * k; })); w.audio.tension(0); w.camera.focus = { x: 560, y: 176 }; yield 2.2; w.audio.sfx('mother_sob', { ...S.mere_atre!, gain: .5 }); yield 1.4;
     w.camera.focus = null; p.frozen = false; occupe = false; w.checkpoint('fuite');
   }
   /** Personne ne tient plus la porte. */
   function* onOuvre(): Script {
     const p = w.player, m = mere.p; occupe = true; p.frozen = true; p.facing = 'n'; for (const id of PORTES) point(id).enabled = false; point('volets').enabled = false; w.flags.seuil = -1; w.camera.focus = { x: 630, y: 176 };
-    p.anim = 'push_rotate'; w.audio.sfx('chain', { x: PORTE_X, y: MUR, gain: .5 }); yield .9; p.anim = null; joue(m, 'caresse', 4); m.facing = 1; m.dread = .3; m.eyes = 1; m.lookAt = { x: PORTE_X, z: 24 }; yield 1.1;
+    p.anim = 'push_rotate'; w.audio.sfx('chain', { x: PORTE_X, y: MUR, gain: .5 }); yield .9; p.anim = null; joue(m, 'caresse', 1.2); m.dread = .3; m.eyes = 1; m.lookAt = { x: 560, z: 28 }; yield 1.1;
     w.run(ouvrir()); w.run(pendant(1.5, k => { eclat = k * k; })); yield .5;
     // elle a cru que c'était lui. Elle a tendu la main.
-    yield 1.35; const reste = empreinte(m); joue(m, 'hurle', .5); m.dread = 1; w.audio.sfx('mother_scream', { ...S.mere_atre!, gain: .75, rate: .86 }); w.camera.shake(3, .4); yield .5;
+    yield 2.1; const reste = empreinte(m); joue(m, 'hurle', .5); m.dread = 1; w.audio.sfx('mother_scream', { ...S.mere_atre!, gain: .75, rate: .86 }); w.camera.shake(3, .4); yield .5;
     const at = { x: m.x, y: PLAN.atre.avant - 2, z: 16 }; w.burst('ash', at, 26); w.burst('ember', at, 18); w.audio.sfx('brazier_out', { ...S.mere_atre!, gain: 1.2, rate: .7 }); yield* pendant(.45, k => { m.alpha = 1 - k; }); w.removePuppet('mere'); mere.presence = 0; if (reste) w.extraSprites.push(reste); w.burst('ash', at, 12);
-    yield* pendant(1.6, k => { eclat = 1 - .75 * k; }); yield 2.6; finir();
+    yield* pendant(1.6, k => { eclat = 1 - .6 * k; feu = .45 * (1 - k); }); yield 2.6; finir();
   }
 
   // ───── ce qui vit autour ─────
@@ -184,14 +190,14 @@ export default function seuil(): Level {
       for (const id of ['pot', 'chandelier', 'cage'] as const) if (!a(id)) w.addObject(id, { ...S[id]!, z: HAUTEURS[id] }, id === 'cage' ? 1 : id === 'pot' ? 5 : 0);
       if (!a('bois_cerf')) { if (f.seuil_bois) w.addObject('bois_cerf', { x: 500, y: 190, z: 0 }, 1); else w.addObject('bois_cerf', { ...S.bois_cerf!, z: HAUTEURS.bois_cerf }, 0, 0, { pickable: false }); }
       w.addObject('patere', { ...S.patere!, z: 0 }); w.addObject('panier', { ...S.panier!, z: 0 });
-      w.lights.push({ id: 'foyer', pos: { x: 516, y: 160, z: 12 }, radius: 150, color: [1.15, .6, .24], intensity: 0, flicker: .6, castsShadow: false }, { id: 'jour', pos: { x: PORTE_X, y: MUR + 22, z: 26 }, radius: 190, color: [1.2, .72, .36], intensity: 0, flicker: .03, castsShadow: false }, { id: 'eclat', pos: { x: 574, y: 190, z: 22 }, radius: 120, color: [1.3, .8, .42], intensity: 0, flicker: .1, castsShadow: false });
+      w.lights.push({ id: 'foyer', pos: { x: 516, y: 160, z: 12 }, radius: 150, color: [1.15, .6, .24], intensity: 0, flicker: .6, castsShadow: false }, { id: 'jour', pos: { x: PORTE_X, y: MUR + 22, z: 26 }, radius: 190, color: [1.2, .72, .36], intensity: 0, flicker: .03, castsShadow: false }, { id: 'eclat', pos: { x: 556, y: 184, z: 26 }, radius: 100, color: [1.3, .8, .42], intensity: 0, flicker: .1, castsShadow: false });
       mere = new Mere(w);
       w.hotspots.push({ id: 'porte', x: PORTE_X - 8, y: MUR + 7, r: 34, enabled: true, hint: true }, { id: 'porte_e', x: PORTE_X + 16, y: MUR + 7, r: 34, enabled: true, hint: true }, { id: 'volets', x: S.volets!.x, y: S.volets!.y - 4, r: 34, enabled: true, hint: true }, { id: 'trophee', x: 516, y: 174, r: 36, enabled: !f.seuil_bois && !a('bois_cerf') }, { id: 'coffre', x: S.coffre!.x, y: PLAN.coffre.y1 + 2, r: 34, enabled: false });
       veutVolets = volets = f.seuil_volets || f.seuil ? 1 : 0;
       void chargerPieces()?.then(q => { voletsPoses = q.volets_fermes; voletsPoses.alpha = volets > .5 ? 1 : 0; w.extraSprites.push(voletsPoses); });
       w.audio.loop('vent', 'wind', { x: PORTE_X, y: MUR, gain: .2 }); prochain = 0;
       if (f.seuil) { mere.mener(); mere.presence = 0; w.removePuppet('mere'); ouverte = 1; poserPorte(); for (const id of [...PORTES, 'volets']) point(id).enabled = false; if (f.seuil < 0) { mere.terrer(); const r = empreinte(mere.p); if (r) w.extraSprites.push(r); } jouer(f.seuil > 0 ? 'ciel' : 'silence', 3); }
-      else if (f.seuil_fuite) { mere.mener(); mere.terrer(); jouer('silence', 1); }
+      else if (f.seuil_fuite) { mere.mener(); mere.terrer(); feu = .45; jouer('silence', 1); }
       else { jouer('silence', .5); taire = 4; w.checkpoint(depart); if (!volets) w.crow(S.corbeau!, { z: HAUTEURS.corbeau, perched: true, seconds: 1e4 }); }
       p.facing = depart === 'ouverte' || depart === 'fuite' ? 'n' : 'e'; eclairer(0);
     },

@@ -7,7 +7,7 @@ import type { ShapeId } from '../levels/api';
 import { castMask } from './shadowcast';
 import { SHAPES, type SilhouetteDef } from './templates';
 
-export interface LadderFit { /** bords extérieurs des montants réels, px */ x0: number; x1: number; /** bas de l'échelle réelle, px */ top: number; /** écart admis au raccord, px (défaut 8 : un pas de grille sur la chaise, trois px sur la lampe) */ tol?: number }
+export interface LadderFit { /** bords extérieurs des montants réels, px */ x0: number; x1: number; /** bas de l'échelle réelle, px */ top: number; /** écart admis au raccord, px (défaut 9 : trois px sur la chaise ou sur la lampe, agrandis par la projection) */ tol?: number }
 export interface MatchOptions {
   /** hauteur visible imposée, px */ minH?: number; maxH?: number;
   /** multiplie le seuil : < 1 = plus crédule, > 1 = plus méfiant */ strict?: number;
@@ -77,11 +77,11 @@ function templates(shape: ShapeId, def: SilhouetteDef): Template[] {
     const light: Light = { id: 'g', pos: { x: s.lamp[0], y: s.lamp[1], z: s.lamp[2] }, radius: 1e4, color: [1, 1, 1], intensity: 1, flicker: 0, castsShadow: true };
     const objects = s.objects.map(([model, x, y, z, yaw, flip]): PlacedObject => ({ uid: ++uid, model, pos: { x, y, z }, yaw, flip, castsShadow: true, visible: true }));
     const shoot = (rect: { x: number; y: number; w: number; h: number }, cell: number) => castMask({ light, objects, occluders: [], target: { kind: 'wall', y: 0, rect }, cell });
-    const wide = shoot({ x: -120, y: s.from ?? 0, w: 240, h: 200 }, 1); let c0 = 1e9, c1 = 0, r0 = 1e9, r1 = 0;
+    const wide = shoot({ x: -120, y: 0, w: 240, h: 200 }, 1); let c0 = 1e9, c1 = 0, r0 = 1e9, r1 = 0;
     for (let r = 0; r < wide.h; r++) for (let c = 0; c < wide.w; c++) if (wide.bits[r * wide.w + c]) { c0 = Math.min(c0, c); c1 = Math.max(c1, c + 1); r0 = Math.min(r0, r); r1 = Math.max(r1, r + 1); }
     const cell = (r1 - r0) / TH, pad = TH >> 2, w = Math.ceil((c1 - c0) / cell) + pad * 2, h = TH + pad * 2;
     // le pied du gabarit est à la ligne `pad` ; rien n'est échantillonné dessous, sinon le sol compterait comme matière
-    const m = shoot({ x: c0 - 120 - pad * cell, y: (s.from ?? 0) + r0 - pad * cell, w: w * cell, h: h * cell }, cell); m.bits.fill(0, 0, pad * m.w);
+    const m = shoot({ x: c0 - 120 - pad * cell, y: r0 - pad * cell, w: w * cell, h: h * cell }, cell); m.bits.fill(0, 0, pad * m.w);
     const out = distanceTo(m.bits, m.w, m.h, 1), inn = distanceTo(m.bits, m.w, m.h, 0), sdf = new Float32Array(m.w * m.h);
     for (let n = 0; n < sdf.length; n++) sdf[n] = (m.bits[n] ? -(inn[n]! - .5) : out[n]! - .5) / TH;
     let area = 0; for (const b of m.bits) area += b;
@@ -253,7 +253,7 @@ function rateRails(m: ShadowMask, a: number, a1: number, b: number, b1: number, 
   let score = (reads[1]! + reads[2]!) / 2 * lin(dirty / (2 * side * H), .4, .1) * lin(H / span, .8, 1.3) * lin(inner / span, .3, .42);
   if (o.fit) {
     // la note glisse vers zéro autour de la tolérance : la lisière peut frémir quand on approche du bon raccord
-    const t = o.fit.tol ?? 8, side = Math.max(Math.abs(a * cell - o.fit.x0), Math.abs((b1 + 1) * cell - o.fit.x1)), short = Math.max(0, o.fit.top - z1 * cell), lift = Math.max(0, z0 * cell - cell);
+    const t = o.fit.tol ?? 9, side = Math.max(Math.abs(a * cell - o.fit.x0), Math.abs((b1 + 1) * cell - o.fit.x1)), short = Math.max(0, o.fit.top - z1 * cell), lift = Math.max(0, z0 * cell - cell);
     score *= lin(Math.max(side, short, lift) - cell / 2, t * 1.75, t * .5);
   }
   const height = H * cell; if ((o.minH && height < o.minH) || (o.maxH && height > o.maxH)) return null;

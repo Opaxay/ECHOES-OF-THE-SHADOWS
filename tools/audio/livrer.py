@@ -3,6 +3,7 @@
   python3 livrer.py signatures              cloche, ombre reconnue, réveil d'écho (recettes retenues par le créateur)
   python3 livrer.py fonds [préfixe...]      ambiances et couches de danger
   python3 livrer.py ajoute <id> <fichier...>  met à niveau et livre des sons faits ailleurs (voix, chien, veilleur) : une prise par fichier
+  python3 livrer.py replis                  double en mp3 les boucles ogg de public/audio/music, pour les navigateurs qui ne lisent pas l'ogg
   python3 livrer.py manifeste               réécrit src/audio/manifest.ts d'après les fichiers présents
 MP3 et non OGG : seul format décodé partout, y compris les vieux Safari et les fenêtres WebKit des applications de bureau."""
 import sys,subprocess,zlib,re,glob
@@ -20,6 +21,13 @@ def encode(x,nom,stereo=False,q=4):
     subprocess.run(['ffmpeg','-y','-loglevel','error','-i',w,'-c:a','libmp3lame','-q:a',str(q),'-map_metadata','-1','-fflags','+bitexact',os.path.join(SFX,nom+'.mp3')],check=True)
 def livre(x,nom,q=4,**r):
     s=r.get('stereo',False); x,red=niveau(x,**r); encode(x,nom,s,q); i,m=lufs(x); print(f'{nom:22s} {len(x)/SR:5.2f}s M {m:6.1f} crête {tp(x):5.1f} limiteur {red:4.1f}',flush=True)
+def replis():
+    # une seconde du début est recopiée à la fin : le moteur boucle loin des bords, que le mp3 abîme
+    d=os.path.join(DEPOT,'public/audio/music')
+    for f in sorted(glob.glob(d+'/*.ogg')):
+        w=os.path.join(ROOT,'wav','_repli.wav'); subprocess.run(['ffmpeg','-y','-loglevel','error','-i',f,'-c:a','pcm_f32le',w],check=True); sr,x=wavfile.read(w); wavfile.write(w,sr,np.vstack([x,x[:sr]]).astype(np.float32))
+        subprocess.run(['ffmpeg','-y','-loglevel','error','-i',w,'-c:a','libmp3lame','-q:a','4','-map_metadata','-1',f[:-3]+'mp3'],check=True); print(os.path.basename(f),len(x)/sr,'s')
+    os.remove(w)
 def graine(nom): return np.random.default_rng(zlib.crc32(nom.encode()))
 def choisis(noms,filtres): return [n for n in noms if not filtres or any(n.startswith(f) for f in filtres)]
 def manifeste():
@@ -47,5 +55,6 @@ if __name__=='__main__':
     elif quoi=='ajoute':
         id,*fs=f
         for k,p in enumerate(fs): sr,x=wavfile.read(p); x=x/(2.**31 if x.dtype==np.int32 else 2.**15); x=x if sr==SR else sg.resample_poly(x,SR,sr,axis=0); livre(x,f'{id}_{k+1}',3,cible=-19,stereo=x.ndim==2 and id.startswith('watcher'),fin=.1)
+    elif quoi=='replis': replis(); sys.exit()
     elif quoi!='manifeste': sys.exit(__doc__)
     manifeste()

@@ -5,7 +5,7 @@
 import type { Flip, ItemId, PropId } from '../core/types';
 import type { ShapeId } from '../levels/api';
 
-export interface Scene3 { lamp: [x: number, y: number, z: number]; objects: [model: ItemId | PropId, x: number, y: number, z: number, yaw: number, flip: Flip][]; /** on ignore l'ombre sous cette hauteur (px) : ce que le sol coupera */ from?: number }
+export interface Scene3 { lamp: [x: number, y: number, z: number]; objects: [model: ItemId | PropId, x: number, y: number, z: number, yaw: number, flip: Flip][]; }
 export interface SilhouetteDef {
   kind: 'silhouette'; scenes: Scene3[];
   /** score minimal (0..1) pour être reconnu */

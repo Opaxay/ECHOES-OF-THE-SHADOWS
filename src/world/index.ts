@@ -92,6 +92,7 @@ export class GameWorld implements World {
     Object.assign(this.player, { frozen: false, anim: null, animSpeed: 1, visible: true, veiled: false, raised: false, facing: 's', hasBell: true }); Object.assign(this.lantern, { lit: true, carried: true }); this.player.hasLantern = true;
     this.hero.teleport(this.spawnOf(checkpoint) ?? { x: this.room.art.w / 2, y: this.room.art.h / 2 });
     this.camera.focus = null; this.camera.bounds = { x: 0, y: 0, w: this.room.art.w, h: this.room.art.h }; this.camera.snap();
+    this.deps.audio.place?.(level.id);
     this.post.fade = 1; const runs = this.fadeRuns; level.init(this, checkpoint);
     // un niveau qui s'ouvre sur une cinématique (héros gelé) ou lance son propre fondu garde la main sur le noir
     if (this.fadeRuns === runs && !this.player.frozen) this.system.run(this.fade(0, 1.1));

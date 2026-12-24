@@ -366,9 +366,9 @@ function facades(d: Deco, R: Rng) {
   volet(566, 88, 20, 28, false); volet(612, 92, 18, 26, true); volet(662, 88, 20, 28, false); volet(12, 104, 18, 30, false);
   // la potence et sa lanterne morte
   for (let i = 0; i < 12; i++) { d.put(650 + i, N + 2 - 78, M.fer, .5, 0, .4, 78); if (i < 7) d.put(650 + i, N + 2 - 70 - i, M.fer, .4, 0, 0, 70 + i); } d.sprite(657, N + 3, 60, ['..f..', '.fff.', 'fkkkf', 'fkkkf', 'fkkkf', 'fkkkf', '.fff.'], { f: [M.fer, .7], k: [M.suie, .3] });
-  // ceux qui n'ont pas ouvert, grandeur nature, tournés vers nous
+  // ceux qui n'ont pas ouvert, grandeur nature, tournés vers nous ; la mère et l'enfant d'à côté bougent (src/levels/dehors.ts)
   const vivant = (x: number, h: number, g: Genre, y = N) => { for (let z = 1; z <= h; z++) for (let u = -Math.ceil(h * .4); u <= h * .4; u++) if (corps(g, u, z - .5, h) && d.wyAt(x + u, y - z) < N + 1.5 && d.zAt(x + u, y - z) === z) d.put(x + u, y - z, M.ombre, 0, 0, 0, z); const r = h * (g === 'enfant' ? .105 : .078), ez = Math.round(h - r - (g === 'chapeau' ? h * .05 : 0)); for (const u of [-1, 1]) d.put(x + u * Math.max(1, Math.round(r * .42)), y - ez, { ramp: [OEIL, OEIL], emit: .35 }, 0, 0, 0, ez); };
-  vivant(563, 52, 'homme'); vivant(580, 49, 'fichu'); vivant(594, 30, 'enfant'); vivant(656, 48, 'mere'); vivant(674, 55, 'chapeau'); vivant(689, 44, 'vieux'); vivant(17, 50, 'femme');
+  vivant(563, 52, 'homme'); vivant(656, 48, 'mere'); vivant(674, 55, 'chapeau'); vivant(689, 44, 'vieux'); vivant(17, 50, 'femme');
 }
 
 function arbre(d: Deco) {

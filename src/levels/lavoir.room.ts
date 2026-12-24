@@ -62,7 +62,7 @@ export const LAVOIR_GEO = {
     { id: 'drap_est', y: 362, x0: 744, x1: 854, ...H_DRAP },
   ] as Cloth[],
   poles: [{ x: 194, y: 200 }, { x: 312, y: 200 }],
-  braziers: { B1: { x: 82, y: 372 }, B2: { x: 380, y: 324 }, B3: { x: 812, y: 276 } },
+  braziers: { B1: { x: 82, y: 372 }, B2: { x: 380, y: 324 }, B3: { x: 826, y: 276 } },
   wheel: { x: 604, y: 236 },
   /** dessin d'enfant sur le mur nord : centre x et hauteur */
   kite: { x: 398, z: 31 },

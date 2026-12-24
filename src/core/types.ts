@@ -113,6 +113,8 @@ export interface RoomDef {
   /** matière du sol pour les pas, par polygone ; sinon 'stone' */
   floors?: { poly: Vec2[]; mat: FloorMat }[];
   drips?: Vec3[]; motes?: number;
+  /** zones de silence : voir SilenceZone. Rares, sinon elles ne disent plus rien. */
+  silences?: SilenceZone[];
 }
 export type FloorMat = 'stone' | 'water' | 'wood' | 'cloth' | 'dirt' | 'shadow';
 
@@ -215,13 +217,24 @@ export type SfxId =
   | 'dying_murmur' | 'dying_terror' | 'dying_relief'
   | 'watcher_step' | 'watcher_toll' | 'watcher_alert' | 'watcher_slam'
   | 'crow' | 'crow_wings' | 'splash' | 'drip' | 'wheel' | 'chain' | 'gate' | 'shutter' | 'door_open' | 'brazier_light' | 'brazier_out'
-  | 'choice_low' | 'ui_move' | 'ui_ok' | 'ui_back' | 'title_hit';
-export interface SfxOpts { x?: number; y?: number; gain?: number; rate?: number; delay?: number; /** objet manipulé : item_take, item_put, item_rotate, item_flip sonnent selon sa matière */ of?: ItemId | PropId }
+  | 'choice_low' | 'ui_move' | 'ui_ok' | 'ui_back' | 'title_hit'
+  // gestes du héros : lever et baisser la lanterne, sac, carnet, main posée sur une chose, prise d'un barreau, genou, relevé, réception, objet refusé ou lâché
+  | 'lantern_raise' | 'lantern_lower' | 'bag_open' | 'bag_close' | 'journal_close' | 'touch' | 'grip' | 'kneel' | 'rise' | 'land' | 'item_refuse' | 'item_drop';
+/**
+ * SILENCE VOULU : le monde se coupe pour faire ressentir. `depth` 1 = plus rien du tout. `fade` en s, 0 = coupure nette, queue de réverbération comprise.
+ * `keep` : ce qui reste audible ; 'corps' = pas, manteau, anse de la lanterne, gestes des mains.
+ */
+export interface Silence { depth: number; fade: number; keep?: readonly (SfxId | 'corps')[] }
+/** Le silence tient tant que le héros est dans `rect` ; `back` = temps du retour des sons (s) ; `once` : ne sert qu'une fois par partie. */
+export interface SilenceZone extends Silence { id: string; rect: Rect; back: number; once?: boolean }
+export interface SfxOpts { /** surface touchée : un objet posé ou lâché sonne aussi selon elle */ on?: FloorMat; x?: number; y?: number; gain?: number; rate?: number; delay?: number; /** objet manipulé : item_take, item_put, item_rotate, item_flip sonnent selon sa matière */ of?: ItemId | PropId }
 export interface AudioEngine {
   unlock(): Promise<void>;     // au premier geste du joueur
   music(id: MusicId, fade?: number): void;
   /** tension 0..1 : ajoute les couches de danger par-dessus la musique du lieu */
   tension(v: number): void;
+  /** silence voulu ; null = le monde revient en `back` secondes. Passe au-dessus de la musique, des fonds, des boucles et des effets. */
+  hush?(s: Silence | null, back?: number): void;
   /** 0 = présent, 1 = souvenir : étouffe et désaccorde le présent */
   echo(v: number): void;
   sfx(id: SfxId, o?: SfxOpts): void;

@@ -21,7 +21,7 @@ const BRIDGE: Rect = { x: G.canal.x0, y: 282, w: G.canal.x1 - G.canal.x0, h: 32 
 const LINEN: Rect = { x: 347, y: 16, w: 112, h: 69 }, CHAIN_WALL: Rect = { x: 738, y: 10, w: 166, h: 116 };
 const CHAIN: Vec2 = { x: G.chain.x, y: G.wallY + 4 };
 /** Coupe que des mains peuvent prendre : ni un dé, ni une cuve ; juste contre eux, sans les recouvrir (bord droit). Cloche qui fait lâcher : plus haute qu'un homme. */
-const CUP = { min: 28, max: 66, edge0: 832, edge1: 870, foot: 46, hold: 1.6 }, BELL = { min: 57, hold: .9 };
+const CUP = { min: 28, max: 66, edge0: 832, edge1: 880, foot: 46, hold: 1.6 }, BELL = { min: 57, hold: .9 };
 /** Il s'arrête longuement à chaque point : peu de points, aux endroits d'où il « écoute » le lieu. */
 const HEAT = 150, ROUND = ['ronde0', 'ronde2', 'ronde3', 'ronde8', 'ronde23', 'ronde14', 'ronde17', 'ronde19', 'ronde22', 'ronde24', 'ronde25'].map(spot);
 /** Reprises : ce qui est déjà acquis quand on se réveille là. */
@@ -202,7 +202,7 @@ export default function lavoir(): Level {
     const spans = w.flags['lavoir_roue'] ? 0 : w.bridgeCoverage(BRIDGE, 'x'), eager = thirst > .85;
     for (const p of [o, e]) {
       p.dread = fright; p.eyes = ease(p.eyes, thirst * (eager && spans > .4 ? 1 : .7), 1.6, dt);
-      if (fright > .15) { act(p, 'terreur'); p.lookAt = undefined; } else if (thirst > .15) { act(p, 'tend_main'); p.lookAt = eager && spans > .4 ? { x: G.canal.x0 + 20, z: 6 } : cup ? { x: cup.x, z: 74 } : p.lookAt; } else idle(w, p);
+      if (fright > .15) { act(p, 'terreur'); p.lookAt = undefined; } else if (thirst > .15) { act(p, 'tend_main'); /* la main suit le regard : assez haut pour qu'on la voie au-dessus du corps */ p.lookAt = eager && spans > .4 ? { x: G.canal.x0 + 20, z: 18 + (G.canal.x0 + 20 - p.x) * .6 } : cup ? { x: cup.x, z: 74 } : p.lookAt; } else idle(w, p);
     }
     if (cup) w.setBelief('coupe', thirst * .8, { x: cup.x - cup.widthPx / 2 - 2, y: cup.z, w: cup.widthPx + 4, h: cup.heightPx + 3 }); else w.setBelief('coupe', 0, LINEN);
     if (w.flags['lavoir_roue']) return;
@@ -293,7 +293,7 @@ export default function lavoir(): Level {
 
       if (p.x > G.canal.x1 + 8 && !w.flags['lavoir_roue'] && reached !== 'berge_est') save(w, 'berge_est');
       if (!leaving && p.x > G.stairs.x0 && p.x < G.stairs.x1 && p.y < G.wallY - 7) {
-        leaving = true; for (const m of KEEP) delete w.flags[slot(m)]; w.goto('seuil', 'start');
+        leaving = true; giant.state = 'script'; giant.anim = 'idle'; for (const m of KEEP) delete w.flags[slot(m)]; w.goto('seuil', 'start');
         const h = w.player; w.run((function* () { h.anim = 'walk'; h.facing = 'n'; for (;;) { h.pos.y -= 18 * STEP; yield 0; } })());
       }
     },

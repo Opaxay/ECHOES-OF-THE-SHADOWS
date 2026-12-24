@@ -194,11 +194,13 @@ export class Mere {
   // ───── les deux seules façons d'ouvrir ─────
   /** L'issue commence : plus rien d'autre ne la commande. */
   mener() { this.stop?.(); this.stop = null; this.menee = true; this.p.dread = 0; }
-  /** Elle s'arrache à la porte et court jusqu'à l'âtre. */
-  *fuir(): Script {
-    const p = this.p; joue(p, 'hurle'); p.eyes = 1; p.dread = 1; yield 1.9; p.lookAt = undefined; yield* va(p, PLAN.atre.x1 + 6, 'fuit'); yield* pendant(.18, k => { p.alpha = 1 - k; });
-    this.terrer(); yield* pendant(.8, k => { p.alpha = k; });
+  /** Elle s'arrache à la porte et court jusqu'à l'âtre. `ombreX` : bord de l'ombre qui l'engloutit, d'où elle doit d'abord sortir pour qu'on la voie. */
+  *fuir(ombreX: number): Script {
+    const p = this.p; joue(p, 'hurle'); p.eyes = 1; p.dread = 1; yield 1; p.lookAt = undefined; yield* va(p, borne(ombreX - 16, 584, 652), 'fuit');
+    // une fois dehors, elle se retourne. Elle a lâché la porte.
+    p.facing = 1; joue(p, 'recule'); this.regarde(PORTE_X, 60); yield 1.1; this.regarde(PORTE_X, 24); yield .7; joue(p, 'hurle', .4); yield .9; p.lookAt = undefined;
+    yield* va(p, PLAN.atre.x1 + 6, 'fuit'); yield* pendant(.18, k => { p.alpha = 1 - k; }); this.terrer(); yield* pendant(.8, k => { p.alpha = k; });
   }
-  /** Tapie au fond du foyer, le dos à la salle. */
-  terrer() { const p = this.p; Object.assign(p, { x: S.mere_atre!.x - 6, z: 9, facing: -1, scale: .82, eyes: .5, dread: .8 }); joue(p, 'glisse_au_sol', 4.9); }
+  /** Tapie au fond du foyer, derrière ce qu'elle y a brûlé. */
+  terrer() { const p = this.p; Object.assign(p, { x: S.mere_atre!.x - 6, z: 8, facing: 1, scale: .78, eyes: .5, dread: .8 }); joue(p, 'glisse_au_sol', 4.9); }
 }
