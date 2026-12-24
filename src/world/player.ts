@@ -3,7 +3,7 @@ import type { Clip, FloorMat, SfxId, SpriteSet, Vec2 } from '../core/types';
 import type { Player } from '../levels/api';
 import { HERO, heroReach } from '../art/stride';
 import { legOf, march, type Foot, type Leg } from './feet';
-import { clamp, damp, dist, lerp, pushOut, toward } from './geom';
+import { clamp, damp, dist, lerp, pushOut, smooth, toward } from './geom';
 import type { GameWorld } from './index';
 
 export const SPEED = { walk: 70, veil: 31, raise: 47, climb: 38 };
@@ -95,7 +95,10 @@ export class Hero {
     const mat = w.floorAt(p.pos.x, p.pos.y);
     const top = (p.veiled ? SPEED.veil : p.raised ? SPEED.raise : SPEED.walk) * (mat === 'water' ? .82 : 1);
     // la profondeur est raccourcie par la vue 3/4 : à vitesse égale, monter semblerait courir
-    const tx = m.x * top, ty = m.y * top * .88, dv = Math.hypot(tx - p.vel.x, ty - p.vel.y), step = (mag > .05 ? 780 : 980) * dt;
+    let tx = m.x * top, ty = m.y * top * .88;
+    // une diagonale franche avance d'autant en x qu'en y : à l'écran, une ligne nette, pas des marches irrégulières
+    const ax = Math.abs(tx), ay = Math.abs(ty), even = smooth((Math.min(ax, ay) / (Math.max(ax, ay) || 1) - .78) / .08); if (even) { const k = Math.hypot(tx, ty) * Math.SQRT1_2; tx = Math.sign(tx) * lerp(ax, k, even); ty = Math.sign(ty) * lerp(ay, k, even); }
+    const dv = Math.hypot(tx - p.vel.x, ty - p.vel.y), step = (mag > .05 ? 780 : 980) * dt;
     if (dv <= step) { p.vel.x = tx; p.vel.y = ty; } else { p.vel.x += ((tx - p.vel.x) / dv) * step; p.vel.y += ((ty - p.vel.y) / dv) * step; }
     if (mag > .15) this.face(m);
     const before = { ...p.pos };

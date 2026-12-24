@@ -23,7 +23,7 @@ export class Voices {
   giant: { x: number; y: number } | null = null;
   /** la lanterne est en main ; jusqu'à quand les bottes rendent de l'eau (s) */
   carrying = false; private soaked = 0;
-  private live: Voice[] = []; private bags = new Map<string, number[]>(); private lastGrand = -99; private leadEnd = -99;
+  private live: Voice[] = []; private bags = new Map<string, number[]>(); private lastGrand = -99; private leadEnd = -99; private quaked = -99;
   /** secondes depuis la fin du dernier son d'avant-plan */
   get calm() { return this.g.now - this.leadEnd; }
   constructor(private g: Graph, private loader: Loader) {}
@@ -105,7 +105,8 @@ export class Voices {
       const far = spot ? hear(o.x! - this.ear.x, o.y! - this.ear.y, mix.reach).gain : 1, s = ctx.createGain(), hit = at + Math.max(0, impact(clip.buffer) - lead) / rate;
       // seul le choc passe dans le sol, pas la chaîne qui traîne : des graves qui se recouvrent ne pèsent plus rien
       s.gain.value = 0; s.gain.setTargetAtTime(level * far * .4, Math.max(at, hit - .03), .006); s.gain.setTargetAtTime(0, hit + .12, .09); src.connect(s).connect(g.ground);
-      g.quake(mix.quake * far * Math.min(1, level), hit);
+      // la musique frémit à un pas isolé ; des pas de course la feraient trembler sans arrêt
+      if (hit - this.quaked > .9) g.quake(mix.quake * far * Math.min(1, level), hit); this.quaked = hit;
     }
     // l'avant-plan : le décor s'incline le temps qu'il parle, la musique un peu
     if (mix.rank === 2 && level * (spot?.gain ?? 1) > .1) { const hold = Math.min(3, voice.end - at); this.leadEnd = Math.max(this.leadEnd, at + hold); if (!mix.duck && id !== 'lantern_snuff') { g.duck(g.decor, db(-6), hold, 3, at - now, .09); g.duck([g.music.duck], db(-2.5), hold, 3, at - now, .12); } }

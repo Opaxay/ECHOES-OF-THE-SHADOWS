@@ -79,7 +79,7 @@ class Game {
     const { ui, world } = this;
     if (this.phase === 'title') { ui.drawTitle(); return; }
     if (this.phase !== 'play') return;
-    const s = world.scene(alpha), o = ui.options; if (o.reduceShake) s.post.shake = 0; if (o.reduceFlash) { s.post.flash = 0; s.lights = s.lights.map(l => ({ ...l, flicker: l.flicker * .25 })); }
+    const s = world.scene(alpha), o = ui.options; if (o.reduceShake) s.post.shake = s.post.jolt = 0; if (o.reduceFlash) { s.post.flash = 0; s.lights = s.lights.map(l => ({ ...l, flicker: l.flicker * .25 })); }
     this.renderer.render(s); ui.drawHud(world, s.cam);
   }
   private frame = (t: number) => {

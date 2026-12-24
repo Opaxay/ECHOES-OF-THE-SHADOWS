@@ -32,7 +32,7 @@
  */
 import type { Action, AudioEngine, Flip, ItemId, Vec2, Vec3 } from '../core/types';
 import { VIEW_H, VIEW_W } from '../core/types';
-import type { GameInput } from '../input/input';
+import { ACTIONS, type GameInput } from '../input/input';
 import { bayer, Buf, clamp, easeOut, hex, smooth } from './gfx';
 import { DISPLAY, drawText, TEXT, textWidth } from './font';
 import { drawHero, FLAME } from './hero';
@@ -119,7 +119,10 @@ export function createUI({ canvas, input, audio }: UIDeps): UI {
   const back = () => { for (const g of ['pointerdown', 'keydown']) window.removeEventListener(g, back); if (again) { options.fullscreen = true; changed(); } again = false; };
   if (again) for (const g of ['pointerdown', 'keydown']) window.addEventListener(g, back);
   // le navigateur n'autorise le son qu'après un geste : on insiste jusqu'à ce qu'il accepte
-  const gestures = ['pointerdown', 'keydown'] as const, wake = () => { audio.unlock().then(() => gestures.forEach(g => window.removeEventListener(g, wake)), () => { /* au prochain geste */ }); };
+  // à la manette, aucun évènement du navigateur : c'est à nous de le demander. Et l'écran titre attend ce premier geste, pour que la musique soit là dès le menu.
+  let begun = false, awake = false;
+  const gestures = ['pointerdown', 'keydown'] as const, wake = () => { begun = true; if (!awake) audio.unlock().then(() => { awake = true; gestures.forEach(g => window.removeEventListener(g, wake)); }, () => { /* au prochain geste */ }); };
+  const padWake = () => { if (!awake && input.device === 'pad' && ACTIONS.some(a => input.pressed(a))) wake(); };
   gestures.forEach(g => window.addEventListener(g, wake));
   apply();
   const menus = new Menus(input, audio, options, changed), T = (k: Key) => tr(options.lang, k);
@@ -133,10 +136,10 @@ export function createUI({ canvas, input, audio }: UIDeps): UI {
 
   // ───── écran titre ─────
   let set: TitleScene | null = null; const stage = (ghost: boolean) => { set ??= new TitleScene(); set.reset(ghost); return set; };
-  let scene: TitleScene | null = null, items: Key[] = [], sel = 0, leaving: TitleChoice | null = null, dark = 0, idle = 0, struck = false;
+  let scene: TitleScene | null = null, items: Key[] = [], sel = 0, leaving: TitleChoice | null = null, dark = 0, idle = 0, struck = false, waiting = true;
   const hero = { x: 150, y: 220, walk: 0 };
   const fullW = () => FULL.icon + 5 + textWidth(TEXT, T('fullscreen')), onFull = () => canFull() && !options.fullscreen && input.pointer.x >= FULL.right - fullW() - 6 && input.pointer.y >= FULL.y - 5;
-  const menuX = () => 240 - Math.max(...items.map(i => textWidth(TEXT, T(i)))) / 2 - 24;
+  const menuX = () => 240 - Math.max(...(waiting ? ['begin' as const] : items).map(i => textWidth(TEXT, T(i)))) / 2 - 24;
   const leave = (c: TitleChoice) => { leaving = c; dark = 0; if (c === 'quit') audio.sfx('lantern_snuff'); else audio.sfx('title_hit'); audio.music('silence', 1.2); };
 
   // ───── carton de fin ─────
@@ -148,16 +151,17 @@ export function createUI({ canvas, input, audio }: UIDeps): UI {
     get screen() { return screen; }, get blocking() { return screen !== null; },
 
     openTitle({ canContinue }) {
-      scene = stage(false); items = [...(canContinue ? ['continue' as const] : []), 'new', 'options', 'credits', 'quit']; sel = 0; leaving = null; dark = 0; struck = false; idle = 0; end = null; screen = 'title';
+      scene = stage(false); items = [...(canContinue ? ['continue' as const] : []), 'new', 'options', 'credits', 'quit']; sel = 0; leaving = null; dark = 0; struck = false; waiting = !begun; idle = 0; end = null; screen = 'title';
       menus.close(); menus.warm(); hud.forget(); stale = true; hero.x = menuX(); hero.y = MENU_Y + 13; audio.music('menu', 1.5); audio.tension(0); audio.echo(0);
     },
     updateTitle(dt) {
-      if (!scene) return null; const s = scene, p = input.pointer; stale = true; s.reduceFlash = options.reduceFlash;
+      if (!scene) return null; const s = scene, p = input.pointer; stale = true; padWake(); s.reduceFlash = options.reduceFlash;
       const any = p.moved || p.click || input.device === 'pad' && Math.hypot(input.move.x, input.move.y) > .3 || (['confirm', 'cancel', 'up', 'down', 'pause', 'left', 'right'] as const).some(a => input.pressed(a));
       idle = any ? 0 : idle + dt; s.update(dt, idle < 3 || menus.open);
       if (!struck && s.intro > .55) { struck = true; audio.sfx('title_hit', { gain: .8 }); }
       // l'arrivée se laisse regarder, ou se passe d'un geste
       const ready = s.intro >= .9; if (!ready && !leaving && any && !p.moved) { s.intro = .9; input.clear(); }
+      if (waiting && begun) { waiting = false; if (s.intro < .9) s.intro = .9; if (p.click && onFull()) { options.fullscreen = true; changed(); } input.clear(); s.lamp.k = 1; return null; }
 
       if (leaving) {
         menus.update(dt); dark += dt / (leaving === 'quit' ? 1.3 : 1.7); if (leaving !== 'quit') s.swallow = dark; s.lamp.k = clamp(1 - dark * (leaving === 'quit' ? 5 : 1.6)); if (dark < 1.02) return null;
@@ -168,7 +172,7 @@ export function createUI({ canvas, input, audio }: UIDeps): UI {
       if (menus.open) { const r = menus.update(dt); if (r === 'yes') { menus.close(); leave('new'); } else if (r === 'no') menus.close(); }
       else {
         menus.update(dt);
-        if (ready) {
+        if (ready && !waiting) {
           if (p.click && onFull()) { options.fullscreen = true; changed(); audio.sfx('ui_ok'); }
           const n = items.length, step = (input.pressed('down') ? 1 : 0) - (input.pressed('up') ? 1 : 0); let hit = -1; if (p.moved || p.click) items.forEach((_, i) => { if (Math.abs(p.x - 240) < 72 && p.y >= MENU_Y - 3 + i * MENU_PITCH && p.y < MENU_Y - 3 + (i + 1) * MENU_PITCH) hit = i; });
           if (step) { sel = (sel + step + n) % n; audio.sfx('ui_move'); } else if (hit >= 0 && hit !== sel) { sel = hit; audio.sfx('ui_move', { gain: .6 }); }
@@ -185,7 +189,7 @@ export function createUI({ canvas, input, audio }: UIDeps): UI {
       const s = scene; if (!s || !stale) return; if (menus.open && menus.full) { menus.draw(buf, true); flush(); return; }
       s.draw(); buf.px.set(s.buf.px); const k = smooth(.7, .95, s.intro) * (leaving ? clamp(1 - dark * 2.4) : 1), hk = smooth(.5, .7, s.intro) * (leaving === 'quit' ? clamp(1 - dark * 1.4) : leaving ? clamp(1.6 - dark * 1.9) : 1);
       if (hk > 0) drawHero(buf, hero.x, hero.y, s.time, hero.walk, { lit: s.lamp.k > .1, k: hk });
-      if (k > 0) items.forEach((it, i) => { const y = MENU_Y + i * MENU_PITCH, hot = i === sel, c = hot ? hex('ffe0a0') : hex('b0a0a4'); for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 2], [1, 1], [-1, 1]]) drawText(buf, TEXT, T(it), 240 + dx!, y + dy!, hex('0d0b1e'), { align: 'center', k: k * .8 }); drawText(buf, TEXT, T(it), 240, y, c, { align: 'center', k }); });
+      if (k > 0) (waiting ? ['begin' as const] : items).forEach((it, i) => { const y = MENU_Y + i * MENU_PITCH, hot = i === sel, c = hot ? hex('ffe0a0') : hex('b0a0a4'); for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 2], [1, 1], [-1, 1]]) drawText(buf, TEXT, T(it), 240 + dx!, y + dy!, hex('0d0b1e'), { align: 'center', k: k * .8 }); drawText(buf, TEXT, T(it), 240, y, c, { align: 'center', k }); });
       if (k > 0 && canFull() && !options.fullscreen) {
         const x = FULL.right - fullW(), y = FULL.y, n = FULL.icon - 1, c = onFull() ? hex('ffe0a0') : hex('b0a0a4'), ink = hex('0d0b1e'), tx = x + FULL.icon + 5;
         const corners = (dx: number, dy: number, col: number, a: number) => { for (let i = 0; i < 3; i++) for (const [u, v] of [[i, 0], [0, i], [n - i, 0], [n, i], [i, n], [0, n - i], [n - i, n], [n, n - i]] as const) if (i || u === v || u + v === n) buf.blend(x + u + dx, y + 1 + v + dy, col, a); };
@@ -202,7 +206,7 @@ export function createUI({ canvas, input, audio }: UIDeps): UI {
     endCard() { end = { scene: stage(true), t: 0 }; screen = 'end'; },
 
     update(dt) {
-      stale = true;
+      stale = true; padWake();
       if (screen === 'pause') {
         const r = menus.update(dt); if (r === 'resume' || r === 'title') { menus.close(); screen = null; input.clear(); return r; }
       } else menus.update(dt);

@@ -181,10 +181,12 @@ export class Watchers {
     if (dist(b.to, to) > 10) { b.repath = 0; return false; }  // le but a bougé entre-temps
     return true;                                              // l'arrivée peut être dans un mur : au plus près suffit
   }
+  private felt = -9;
   /** Un pied touche. Celui qu'il ramène sous lui à l'arrêt est posé, pas jeté : un bruit sourd, sans secousse. */
   private footfall(v: Watcher, wet: boolean, foot: Landing) {
-    const w = this.w, d = dist(v.pos, w.player.pos), hard = foot.kind === 'stride', rush = v.anim === 'charge'; w.sfx('watcher_step', v.pos, { rate: rush ? 1.12 : .96 + w.rand.next() * .08, ...(hard ? {} : { gain: .45 }) }); if (hard) w.shakeAt(rush ? 2.2 : 1.1, .22, v.pos);
-    if (hard && d < 130) w.input.rumble(.35 * (1 - d / 130), .1, 90);
+    const w = this.w, d = dist(v.pos, w.player.pos), hard = foot.kind === 'stride', rush = v.anim === 'charge'; w.sfx('watcher_step', v.pos, { rate: rush ? 1.12 : .96 + w.rand.next() * .08, ...(hard ? {} : { gain: .45 }) }); // un choc par pas, de près seulement ; quand il court, les pas se suivent trop pour que tout tremble à chaque fois
+    if (hard && d < (rush ? 110 : 150)) w.camera.thud(!rush && d < 80 ? 2 : 1);
+    if (hard && d < 110 && w.time - this.felt > (rush ? .5 : .3)) { this.felt = w.time; w.input.rumble((rush ? .22 : .3) * (1 - d / 110), 0, 70); }
     if (wet) { w.ripple(foot.at, 1.6); w.sfx('step_water', v.pos, { rate: .7 }); w.burst('splash', { ...foot.at, z: 2 }, 6); } else w.burst('dust', { ...foot.at, z: 1 }, hard ? 3 : 1);
   }
 }

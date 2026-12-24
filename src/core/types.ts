@@ -161,7 +161,7 @@ export interface Scene {
   belief: { amount: number; rect: Rect; onFloor: boolean }[];
   /** l'ombre naissante du héros : voir docs/SPOILERS.md. strength ~0..0.2, nature -1 (cornes) .. +1 (ailes) */
   heroShadow: { pos: Vec2; strength: number; nature: number };
-  post: { fade: number; fadeColor: RGB; shake: number; flash: number; vignette: number; snuff: number; echoWave: number; desat: number };
+  post: { fade: number; fadeColor: RGB; shake: number; jolt?: number; flash: number; vignette: number; snuff: number; echoWave: number; desat: number };
 }
 
 export interface Renderer {

@@ -158,7 +158,7 @@ class GameRenderer implements Renderer {
   // ───────────── préparation ─────────────
   private collect(s: Scene) {
     const k = s.post.shake, t = s.time; // secousse en pixels entiers, deux fréquences incommensurables pour ne pas osciller
-    this.shakeX = Math.round(k * Math.sin(t * 71.3) * (.6 + .4 * Math.sin(t * 133.7))); this.shakeY = Math.round(k * .8 * Math.sin(t * 93.1 + 1.7));
+    this.shakeX = Math.round(k * Math.sin(t * 71.3) * (.6 + .4 * Math.sin(t * 133.7))); this.shakeY = Math.round(k * .8 * Math.sin(t * 93.1 + 1.7)) - (s.post.jolt ?? 0);
     this.camX = Math.round(s.cam.x) + this.shakeX; this.camY = Math.round(s.cam.y) + this.shakeY;
 
     const lights = s.lights, m = this.lamp, hero = s.heroShadow.pos; let n = 0, lantern: Light | null = null;

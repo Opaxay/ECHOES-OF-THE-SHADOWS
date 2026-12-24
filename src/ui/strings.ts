@@ -2,7 +2,7 @@
 import type { Lang } from './options';
 
 const FR = {
-  continue: 'Continuer', new: 'Nouvelle partie', options: 'Options', credits: 'Crédits', quit: 'Quitter',
+  continue: 'Continuer', new: 'Nouvelle partie', options: 'Options', credits: 'Crédits', quit: 'Quitter', begin: 'Appuyez pour commencer',
   overwrite: 'Une partie est en cours. La recommencer ?', yes: 'Oui', no: 'Non',
   pause: 'Pause', resume: 'Reprendre', toTitle: 'Écran titre',
   lang: 'Langue', langName: 'Français', master: 'Volume', music: 'Musique', sfx: 'Sons', fullscreen: 'Plein écran', scale: 'Taille d’affichage', bright: 'Luminosité', auto: 'Automatique',
@@ -14,7 +14,7 @@ const FR = {
 };
 export type Key = keyof typeof FR;
 const EN: Record<Key, string> = {
-  continue: 'Continue', new: 'New game', options: 'Options', credits: 'Credits', quit: 'Quit',
+  continue: 'Continue', new: 'New game', options: 'Options', credits: 'Credits', quit: 'Quit', begin: 'Press to begin',
   overwrite: 'A game is in progress. Start over?', yes: 'Yes', no: 'No',
   pause: 'Paused', resume: 'Resume', toTitle: 'Title screen',
   lang: 'Language', langName: 'English', master: 'Volume', music: 'Music', sfx: 'Sounds', fullscreen: 'Full screen', scale: 'Display size', bright: 'Brightness', auto: 'Automatic',

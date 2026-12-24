@@ -39,7 +39,7 @@ export interface GameInput extends Input {
   detach(): void;
 }
 
-const ACTIONS: Action[] = ['use', 'lantern', 'bell', 'veil', 'raise', 'rotL', 'rotR', 'flip', 'cancel', 'journal', 'pause',
+export const ACTIONS: Action[] = ['use', 'lantern', 'bell', 'veil', 'raise', 'rotL', 'rotR', 'flip', 'cancel', 'journal', 'pause',
   'slot1', 'slot2', 'slot3', 'slot4', 'slotNext', 'slotPrev', 'up', 'down', 'left', 'right', 'confirm'];
 /** Actions qui se répètent si on les garde enfoncées : [attente, cadence] en secondes. */
 const REPEAT: Partial<Record<Action, [number, number]>> = {
