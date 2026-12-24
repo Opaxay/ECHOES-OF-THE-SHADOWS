@@ -1,0 +1,158 @@
+/**
+ * LES VEILLEURS. Aveugles : le bruit d'abord, puis la lumière la plus forte, et rien d'autre.
+ * Chaque décision se lit de l'extérieur : il s'arrête et tend l'oreille AVANT d'agir, il annonce sa charge, il cherche puis renonce.
+ */
+import type { Vec2 } from '../core/types';
+import type { Watcher } from '../levels/api';
+import { clamp, damp, dist } from './geom';
+import { LANTERN } from './lantern';
+import { Nav } from './nav';
+import type { GameWorld } from './index';
+
+const K = { listenNoise: .85, listenLight: .6, search: 3.4, walk: 1, seek: 1.6, charge: 2.7, slamAt: .5, bowAt: 1.05, done: 2.15, touch: 26, bump: 8, wade: .62, body: 11 };
+/** Allonge d'un cycle de marche du géant, en px. */
+const STRIDE = 74;
+interface Heat { at: Vec2; id: string; p: number; carried: boolean }
+interface Brain {
+  state: Watcher['state']; t: number; idx: number; pause: number; attention: number; speed: number;
+  aim: { kind: 'noise' | 'light'; at: Vec2; id: string } | null; searching: boolean;
+  route: Vec2[]; to: Vec2 | null; repath: number; prev: Vec2; stepped: number; struck: boolean; phase: number;
+}
+
+export class Watchers {
+  private brains = new Map<Watcher, Brain>(); private noises: { at: Vec2; r: number }[] = []; private nav: Nav | null = null; private navKey = '';
+  tension = 0;
+  constructor(private w: GameWorld) {}
+  clear() { this.brains.clear(); this.noises = []; this.nav = null; this.tension = 0; }
+  hear(at: Vec2, r: number) { this.noises.push({ at: { ...at }, r }); }
+  prevOf(v: Watcher) { return this.brains.get(v)?.prev ?? v.pos; }
+  phaseOf(v: Watcher) { return this.brains.get(v)?.phase ?? 0; }
+
+  private brain(v: Watcher): Brain {
+    let b = this.brains.get(v);
+    if (!b) { let i = 0; v.path.forEach((q, k) => { if (dist(q, v.pos) < dist(v.path[i]!, v.pos)) i = k; }); b = { state: v.state, t: 0, idx: i, pause: 0, attention: 0, speed: 0, aim: null, searching: false, route: [], to: null, repath: 0, prev: { ...v.pos }, stepped: 0, struck: false, phase: 0 }; this.brains.set(v, b); }
+    if (b.state !== v.state) { b.state = v.state; b.t = 0; b.searching = false; b.struck = false; b.route = []; b.to = null; } // le niveau a repris la main
+    return b;
+  }
+  private set(v: Watcher, b: Brain, s: Watcher['state']) { v.state = b.state = s; b.t = 0; b.searching = false; b.struck = false; b.route = []; b.to = null; }
+
+  /** Ce qu'il sent de plus chaud. Une lanterne voilée ne rayonne presque plus. */
+  sense(v: Watcher): Heat | null {
+    const w = this.w, warm = 1 + .1 * Math.max(0, w.grace); let best: Heat | null = null;
+    const offer = (at: Vec2, id: string, range: number, carried: boolean) => { const p = 1 - dist(at, v.pos) / Math.max(1, range * warm); if (p > 0 && (!best || p > best.p)) best = { at: { ...at }, id, p, carried }; };
+    const l = w.lantern; if (l.lit && w.lamp.power > .02) offer(w.lamp.at, 'lanterne', v.heat * clamp(w.lamp.power, 0, 1) * (l.carried && w.player.veiled ? .8 : 1) * (w.player.raised && l.carried ? 1.2 : 1), l.carried);
+    for (const b of w.braziers) if (b.lit) offer(b.pos, b.id, (v.heat * b.radius) / LANTERN.radius, false);
+    return best;
+  }
+  private hears(v: Watcher, k = 1): Vec2 | null {
+    let best: Vec2 | null = null, bs = 0; for (const n of this.noises) { const s = 1 - dist(n.at, v.pos) / Math.max(1, (n.r * v.hearing * k) / 100); if (s > bs) { bs = s; best = n.at; } } return best;
+  }
+
+  update(dt: number) {
+    const w = this.w; let tense = 0;
+    // le souvenir étouffe le présent : le géant y marche comme dans l'eau
+    const slow = dt * (1 - .75 * w.echoAmount);
+    for (const v of [...w.watchers]) {
+      const b = this.brain(v); b.prev = { ...v.pos }; b.t += slow; v.animTime += slow;
+      if (v.state !== 'script' && !w.inSnuff) this.think(v, b, slow);
+      else b.phase += dist(b.prev, v.pos) / STRIDE;
+      const d = dist(v.pos, w.player.pos), base = { dort: .04, ronde: .3, retour: .32, ecoute: .55, cherche: .7, eteint: .6, charge: 1, script: .3 }[v.state];
+      tense = Math.max(tense, base * clamp(1.35 - d / 300, v.state === 'charge' ? .8 : 0, 1));
+    }
+    this.noises.length = 0;
+    this.tension = damp(this.tension, w.inSnuff ? 0 : tense, tense > this.tension ? 3.5 : .9, dt); w.audio.tension(this.tension);
+  }
+
+  private think(v: Watcher, b: Brain, dt: number) {
+    const w = this.w, heat = this.sense(v), noise = this.hears(v, v.state === 'dort' ? .5 : 1), hero = w.player.pos, dh = dist(v.pos, hero);
+    v.target = b.aim?.at ?? null;
+    if (v.state !== 'dort' && v.state !== 'eteint' && this.touches(v, dh)) { v.facing = hero.x < v.pos.x ? -1 : 1; w.snuff(v); return; }
+    const listen = (kind: 'noise' | 'light', at: Vec2, id: string) => { b.aim = { kind, at: { ...at }, id }; this.set(v, b, 'ecoute'); this.turn(v, at); w.sfx('watcher_alert', v.pos, { gain: kind === 'noise' ? .55 : .7 }); };
+
+    switch (v.state) {
+      case 'dort': this.anim(v, 'idle'); b.speed = 0; if (noise) listen('noise', noise, ''); return;
+      case 'ronde': case 'retour': {
+        if (noise) return listen('noise', noise, '');
+        b.attention = heat ? b.attention + dt * (.7 + 1.8 * heat.p) : Math.max(0, b.attention - dt);
+        if (heat && b.attention > .45) { b.attention = 0; return listen('light', heat.at, heat.id); }
+        const goal = v.path[b.idx]; if (!goal) { this.stand(v, b, dt, 'idle'); return; }
+        if (b.pause > 0) { b.pause -= dt; this.stand(v, b, dt, 'listen'); return; }
+        if (this.walk(v, b, goal, K.walk, dt)) { if (v.state === 'retour') this.set(v, b, 'ronde'); b.idx = (b.idx + 1) % v.path.length; b.pause = v.path.length > 1 ? .9 : 1e9; }
+        return;
+      }
+      case 'ecoute': {
+        this.stand(v, b, dt, 'listen');
+        if (noise) { b.aim = { kind: 'noise', at: { ...noise }, id: '' }; this.turn(v, noise); }
+        if (b.t < (b.aim?.kind === 'light' ? K.listenLight : K.listenNoise)) return;
+        return this.set(v, b, 'cherche');
+      }
+      case 'cherche': {
+        if (noise) { b.aim = { kind: 'noise', at: { ...noise }, id: '' }; if (b.searching) { b.searching = false; b.t = 0; } b.repath = 0; }
+        else if (heat && (b.searching || b.aim?.kind !== 'noise')) { b.aim = { kind: 'light', at: heat.at, id: heat.id }; b.searching = false; }
+        const aim = b.aim; if (!aim) return this.home(v, b);
+        if (aim.kind === 'light' && heat?.carried && heat.id === aim.id && dist(v.pos, aim.at) < Math.max(80, v.heat * .5)) { this.set(v, b, 'charge'); w.sfx('watcher_alert', v.pos); w.sfx('watcher_toll', v.pos, { gain: .8 }); w.shakeAt(1.5, .3, v.pos); return; }
+        if (b.searching) { this.stand(v, b, dt, 'search'); if (Math.floor(b.t / .85) % 2 !== Math.floor((b.t - dt) / .85) % 2) v.facing = v.facing === 1 ? -1 : 1; if (b.t > K.search) this.home(v, b); return; }
+        const lit = this.fire(aim.id); // un feu posé : il vient l'éteindre
+        if (lit && dist(v.pos, aim.at) < 27) { this.turn(v, aim.at); this.set(v, b, 'eteint'); return; }
+        if (this.walk(v, b, aim.at, K.seek, dt, lit ? 24 : 7)) { b.searching = true; b.t = 0; b.route = []; }
+        return;
+      }
+      case 'charge': {
+        if (heat?.carried) b.aim = { kind: 'light', at: heat.at, id: heat.id };
+        else if (heat && !b.searching) { b.aim = { kind: 'light', at: heat.at, id: heat.id }; return this.set(v, b, 'cherche'); }
+        if (noise && dh > 60 && b.aim && dist(noise, b.aim.at) > 40) { b.aim = { kind: 'noise', at: { ...noise }, id: '' }; return this.set(v, b, 'cherche'); }
+        // la lumière a disparu : il termine sa course là où elle était, puis cherche
+        if (!b.aim || this.walk(v, b, b.aim.at, K.charge, dt, 6)) { this.set(v, b, 'cherche'); b.searching = true; }
+        return;
+      }
+      case 'eteint': {
+        this.stand(v, b, dt, b.t < K.bowAt ? 'slam' : 'bow');
+        if (!b.struck && b.t >= K.slamAt) {
+          b.struck = true; const id = b.aim?.id ?? '', at = b.aim?.at ?? v.pos; w.sfx('watcher_slam', at, { gain: .9 }); w.shakeAt(4, .35, v.pos); w.burst('dust', { ...at, z: 1 }, 10);
+          if (id === 'lanterne') { if (!w.lantern.carried && w.lantern.lit) { w.lantern.lit = false; w.sfx('lantern_snuff', at); w.burst('ember', { ...w.lamp.at }, 10); } } else if (id) w.setBrazier(id, false, true);
+        }
+        if (b.t >= K.done) this.home(v, b);
+        return;
+      }
+    }
+  }
+  /** Contact : il t'a. Immobile dans le noir, il peut passer à un mètre. */
+  private touches(v: Watcher, d: number) {
+    const w = this.w, h = w.hero; if (h.mode === 'plunge' || w.player.z > 30 || w.player.frozen || w.inEcho || !w.player.visible) return false;
+    const glow = w.player.hasLantern && w.lantern.lit && !w.player.veiled;
+    return d < K.bump || (d < K.touch && (glow || h.speed > 14));
+  }
+  private fire(id: string) { const w = this.w; return id === 'lanterne' ? !w.lantern.carried && w.lantern.lit : w.braziers.some(b => b.id === id && b.lit); }
+  private home(v: Watcher, b: Brain) { b.aim = null; this.set(v, b, 'retour'); b.pause = 0; b.attention = 0; let i = 0; v.path.forEach((q, k) => { if (dist(q, v.pos) < dist(v.path[i]!, v.pos)) i = k; }); b.idx = i; }
+  /** Après une extinction : il repart de l'endroit de sa ronde le plus éloigné du réveil. */
+  resetFar(from: Vec2) { for (const v of this.w.watchers) { if (v.state === 'script' || v.state === 'dort' || !v.path.length) continue; const b = this.brain(v); let i = 0; v.path.forEach((q, k) => { if (dist(q, from) > dist(v.path[i]!, from)) i = k; }); v.pos = { ...v.path[i]! }; b.prev = { ...v.pos }; b.idx = (i + 1) % v.path.length; b.aim = null; b.attention = 0; b.pause = 1; this.set(v, b, 'ronde'); } }
+
+  // ── corps ──
+  private anim(v: Watcher, a: string) { if (v.anim !== a) { v.anim = a; v.animTime = 0; } }
+  private turn(v: Watcher, at: Vec2) { if (Math.abs(at.x - v.pos.x) > 4) v.facing = at.x < v.pos.x ? -1 : 1; }
+  private stand(v: Watcher, b: Brain, _dt: number, a: string) { b.speed = 0; this.anim(v, a); }
+  private grid() {
+    const w = this.w, key = w.room.id + w.room.solids.length; if (this.nav && this.navKey === key) return this.nav;
+    this.navKey = key; return (this.nav = new Nav({ w: w.room.art.w, h: w.room.art.h, solids: w.room.solids, voids: w.room.voids, r: K.body, voidCost: 4 }));
+  }
+  /** Avance vers `to` en contournant le décor. Vrai à l'arrivée. */
+  private walk(v: Watcher, b: Brain, to: Vec2, gait: number, dt: number, near = 5): boolean {
+    if (dist(v.pos, to) <= near) return true;
+    b.repath -= dt;
+    if (!b.to || !b.route.length || (b.repath <= 0 && dist(b.to, to) > 10)) { b.route = this.grid().path(v.pos, to) ?? []; b.to = { ...to }; b.repath = .4; if (!b.route.length) return true; }
+    const wet = this.w.overVoid(v.pos.x, v.pos.y); b.speed = damp(b.speed, v.speed * gait * (wet ? K.wade : 1), gait > 2 ? 5 : 3.2, dt);
+    let left = b.speed * dt; const from = { ...v.pos };
+    while (left > 0 && b.route.length) { const q = b.route[0]!, d = dist(v.pos, q); if (d <= left) { v.pos = { ...q }; b.route.shift(); left -= d; } else { v.pos = { x: v.pos.x + ((q.x - v.pos.x) / d) * left, y: v.pos.y + ((q.y - v.pos.y) / d) * left }; left = 0; } }
+    if (Math.abs(v.pos.x - from.x) > .12) v.facing = v.pos.x < from.x ? -1 : 1;
+    this.anim(v, gait > 2 ? 'charge' : 'walk');
+    const old = b.phase; b.phase += dist(from, v.pos) / STRIDE; if (Math.floor(old * 2) !== Math.floor(b.phase * 2)) this.footfall(v, wet, gait);
+    if (b.route.length) return false;
+    if (dist(b.to, to) > 10) { b.repath = 0; return false; }  // le but a bougé entre-temps
+    return true;                                              // l'arrivée peut être dans un mur : au plus près suffit
+  }
+  private footfall(v: Watcher, wet: boolean, gait: number) {
+    const w = this.w, d = dist(v.pos, w.player.pos); w.sfx('watcher_step', v.pos, { rate: gait > 2 ? 1.12 : .96 + w.rand.next() * .08 }); w.shakeAt(gait > 2 ? 2.2 : 1.1, .22, v.pos);
+    if (d < 130) w.input.rumble(.35 * (1 - d / 130), .1, 90);
+    if (wet) { w.ripple(v.pos, 1.6); w.sfx('step_water', v.pos, { rate: .7 }); w.burst('splash', { ...v.pos, z: 2 }, 6); } else w.burst('dust', { ...v.pos, z: 1 }, 3);
+  }
+}

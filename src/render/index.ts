@@ -1,0 +1,335 @@
+/**
+ * RENDU. WebGL2 pur, image interne 480x270.
+ *   G-buffer → visibilité par lumière (rayons dans les voxels) → éclairage → air → particules → flou → étalonnage → écran
+ * Tout ce qui vit sur la carte graphique est dans Gpu et se reconstruit après une perte de contexte.
+ */
+import { VIEW_H, VIEW_W, type DrawSprite, type Frame, type Light, type PlacedObject, type RoomArt, type Renderer, type Scene, type Vec2, type VoxelModel } from '../core/types';
+import { braseroAllume, bougieAllumee } from '../art/models/props';
+import { depthFactor, voxelFrame } from '../art/voxsprite';
+import { paintShade } from '../puppets';
+import { SpriteAtlas } from './atlas';
+import { bindTarget, Program, target, texture, type GL, type Target } from './gl';
+import { AIR_FS, PARTICLE_FS, PARTICLE_VS } from './shaders/air';
+import { QUAD } from './shaders/common';
+import { DECOR_FS, SPRITE_FS, SPRITE_VS } from './shaders/gbuffer';
+import { LAYER_FS, LAYER_VS, LIGHT_FS } from './shaders/light';
+import { BLIT_FS, DOWN_FS, POST_FS, UP_FS } from './shaders/post';
+import { HERO_SHADOW_FS, SHADOW_FS } from './shaders/shadow';
+import { fitViewport, type Viewport } from './viewport';
+import { PosedVoxels, VoxelAtlas } from './voxels';
+
+const MAX_LIGHTS = 6, MAX_OBJ = 16, MAX_OCC = 16, MAX_CLOTH = 8, MAX_SCREEN = 12, MAX_BELIEF = 8, MAX_SHAFT = 8, MAX_SPRITES = 256, MAX_PART = 2048;
+/** Mêmes formes, braises en plus : l'image change quand une flamme brûle là, l'ombre non. */
+const LIT: Partial<Record<VoxelModel['id'], VoxelModel>> = { brasero: braseroAllume(), bougie: bougieAllumee() };
+const KIND_SPRITE = 3, KIND_VOXEL = 4, SPRITE_STRIDE = 16, PART_STRIDE = 9;
+
+/** Masque du soleil réduit par carreaux de 8 px : dit si une flamme se trouve en plein jour. */
+interface DayMap { w: number; h: number; v: Float32Array }
+/** Images d'une salle, gardées en mémoire pour survivre à une perte de contexte. */
+interface RoomImages { art: RoomArt; albedo: ImageBitmap; geo: ImageBitmap; mat: ImageBitmap; sun: ImageBitmap | null; layers: ImageBitmap[]; day: DayMap | null }
+interface RoomTextures { w: number; h: number; albedo: WebGLTexture; geo: WebGLTexture; mat: WebGLTexture; sun: WebGLTexture | null; art: RoomArt; layers: { tex: WebGLTexture; w: number; h: number }[] }
+
+class Gpu {
+  readonly gbuf: Target; readonly sh0: Target; readonly sh1: Target; readonly lit: Target; readonly air: Target; readonly post: Target; readonly bloom: Target[];
+  readonly pDecor: Program; readonly pSprite: Program; readonly pShadow: Program; readonly pHero: Program; readonly pLight: Program; readonly pLayer: Program;
+  readonly pAir: Program; readonly pPart: Program; readonly pDown: Program; readonly pUp: Program; readonly pPost: Program; readonly pBlit: Program;
+  readonly empty: WebGLVertexArrayObject; readonly vaoSprite: WebGLVertexArrayObject; readonly vaoPart: WebGLVertexArrayObject; readonly bufSprite: WebGLBuffer; readonly bufPart: WebGLBuffer;
+  readonly atlas: SpriteAtlas; readonly shade: WebGLTexture; vox: VoxelAtlas; shadeClean = false;
+  readonly rooms = new Map<string, RoomTextures>();
+
+  constructor(readonly gl: GL, models: readonly VoxelModel[]) {
+    if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float') && !gl.isContextLost()) throw new Error('cibles flottantes indisponibles');
+    const W = VIEW_W, H = VIEW_H, C8 = gl.RGBA8, HDR = gl.RGBA16F;
+    this.gbuf = target(gl, W, H, [C8, C8, C8], { depth: true });
+    this.sh0 = target(gl, W, H, [C8]); this.sh1 = target(gl, W, H, [C8]);
+    this.lit = target(gl, W, H, [HDR]); this.air = target(gl, W, H, [HDR], { linear: true }); this.post = target(gl, W, H, [C8], { linear: true });
+    this.bloom = [1, 2, 3, 4].map(k => target(gl, W >> k, H >> k, [HDR], { linear: true }));
+    this.pDecor = new Program(gl, 'decor', QUAD, DECOR_FS); this.pSprite = new Program(gl, 'sprite', SPRITE_VS, SPRITE_FS);
+    this.pShadow = new Program(gl, 'ombre', QUAD, SHADOW_FS); this.pHero = new Program(gl, 'heros', QUAD, HERO_SHADOW_FS);
+    this.pLight = new Program(gl, 'lumiere', QUAD, LIGHT_FS); this.pLayer = new Program(gl, 'lointain', LAYER_VS, LAYER_FS); this.pAir = new Program(gl, 'air', QUAD, AIR_FS);
+    this.pPart = new Program(gl, 'particules', PARTICLE_VS, PARTICLE_FS); this.pDown = new Program(gl, 'descente', QUAD, DOWN_FS);
+    this.pUp = new Program(gl, 'montee', QUAD, UP_FS); this.pPost = new Program(gl, 'etalonnage', QUAD, POST_FS); this.pBlit = new Program(gl, 'ecran', QUAD, BLIT_FS);
+    for (const p of [this.pDecor, this.pSprite, this.pShadow, this.pHero, this.pLight, this.pLayer, this.pAir, this.pPart, this.pDown, this.pUp, this.pPost, this.pBlit]) p.check();
+    this.empty = gl.createVertexArray()!;
+    const instanced = (stride: number, sizes: number[], count: number): [WebGLVertexArrayObject, WebGLBuffer] => {
+      const vao = gl.createVertexArray()!, buf = gl.createBuffer()!; gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, count * stride * 4, gl.DYNAMIC_DRAW);
+      let off = 0; sizes.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride * 4, off * 4); gl.vertexAttribDivisor(i, 1); off += n; });
+      return [vao, buf];
+    };
+    [this.vaoSprite, this.bufSprite] = instanced(SPRITE_STRIDE, [4, 4, 4, 4], MAX_SPRITES);
+    [this.vaoPart, this.bufPart] = instanced(PART_STRIDE, [4, 4, 1], MAX_PART);
+    this.atlas = new SpriteAtlas(gl); this.vox = new VoxelAtlas(gl, models); this.shade = texture(gl, W, H, C8);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+  }
+  addRoom(r: RoomImages) {
+    const gl = this.gl, up = (b: ImageBitmap) => { const t = texture(gl, b.width, b.height, gl.RGBA8); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, b); return t; };
+    this.dropRoom(r.art.id);
+    this.rooms.set(r.art.id, { w: r.albedo.width, h: r.albedo.height, albedo: up(r.albedo), geo: up(r.geo), mat: up(r.mat), sun: r.sun ? up(r.sun) : null, art: r.art, layers: r.layers.map(b => ({ tex: up(b), w: b.width, h: b.height })) });
+  }
+  dropRoom(id: string) { const t = this.rooms.get(id); if (!t) return; for (const x of [t.albedo, t.geo, t.mat, t.sun, ...t.layers.map(l => l.tex)]) this.gl.deleteTexture(x); this.rooms.delete(id); }
+}
+
+async function loadImage(path: string): Promise<ImageBitmap> {
+  const res = await fetch(import.meta.env.BASE_URL + path); if (!res.ok) throw new Error(`image introuvable : ${path}`);
+  return createImageBitmap(await res.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); // ce sont des données, pas une photo
+}
+
+function dayMap(sun: ImageBitmap): DayMap {
+  const W = sun.width, H = sun.height, c = new OffscreenCanvas(W, H).getContext('2d')!; c.drawImage(sun, 0, 0);
+  const px = c.getImageData(0, 0, W, H).data, w = Math.ceil(W / 8), h = Math.ceil(H / 8), v = new Float32Array(w * h);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) v[(y >> 3) * w + (x >> 3)]! += px[(y * W + x) * 4]! / 255 / 64;
+  return { w, h, v };
+}
+/** Ensoleillement 0..1 autour d'un point du sol, assez flou pour qu'un rayon de roue ne fasse pas clignoter la lanterne. */
+function dayAt(d: DayMap, x: number, y: number): number {
+  let s = 0, k = 0; const cx = x / 8 - .5, cy = y / 8 - .5;
+  for (let j = Math.floor(cy) - 2; j <= cy + 3; j++) for (let i = Math.floor(cx) - 2; i <= cx + 3; i++) {
+    const w = Math.max(0, 3 - Math.abs(i - cx)) * Math.max(0, 3 - Math.abs(j - cy)); k += w; if (i >= 0 && j >= 0 && i < d.w && j < d.h) s += w * d.v[j * d.w + i]!;
+  }
+  return s / k;
+}
+
+class GameRenderer implements Renderer {
+  private canvas!: HTMLCanvasElement; private gl!: GL; private gpu: Gpu | null = null;
+  private readonly models = new Map<string, { model: VoxelModel; tile: number }>(); private modelList: VoxelModel[] = [];
+  private readonly rooms = new Map<string, RoomImages>(); private current = '';
+  private readonly view: Viewport = { x: 0, y: 0, w: VIEW_W, h: VIEW_H, scale: 1, integer: true }; private dpr = 1;
+  private readonly shadeCtx = new OffscreenCanvas(VIEW_W, VIEW_H).getContext('2d', { alpha: false, willReadFrequently: true })!;
+
+  // tampons réutilisés à chaque image
+  private readonly posed = Array.from({ length: MAX_OBJ }, () => new PosedVoxels()); private nPosed = 0;
+  private readonly lp = new Float32Array(28); private readonly lc = new Float32Array(28); private nL = 0; private nLSun = 0;
+  private readonly rows = [0, 1, 2, 3, 4].map(() => new Float32Array(MAX_OBJ * 4));
+  private readonly base = new Float32Array(MAX_OBJ * 4); private nBase = 0;
+  private readonly occA = new Float32Array(MAX_OCC * 4); private readonly occB = new Float32Array(MAX_OCC * 4); private nOcc = 0;
+  private readonly cloth = new Float32Array(MAX_CLOTH * 4); private readonly clothY = new Float32Array(MAX_CLOTH * 4); private nCloth = 0;
+  private readonly scr = new Float32Array(MAX_SCREEN * 4); private readonly scrY = new Float32Array(MAX_SCREEN * 4); private nScr = 0;
+  private readonly contact = new Float32Array(MAX_OBJ * 4); private readonly contactLow = new Float32Array(MAX_OBJ * 4);
+  private readonly bRect = new Float32Array(MAX_BELIEF * 4); private readonly bAmt = new Float32Array(MAX_BELIEF * 4);
+  private readonly shaft0 = new Float32Array(MAX_SHAFT * 4); private readonly shaft1 = new Float32Array(MAX_SHAFT * 4);
+  private readonly inst = new Float32Array(MAX_SPRITES * SPRITE_STRIDE); private nInst = 0; private readonly part = new Float32Array(MAX_PART * PART_STRIDE);
+  /** ce que la cloche écrase : la lanterne près du héros telle qu'on l'a vue brûler (le jeu l'a peut-être déjà coupée), sinon lui */
+  private readonly lamp = { x: 0, y: 0, z: 0, radius: 150, r: 1, g: .7, b: .4, lit: false };
+  private camX = 0; private camY = 0; private shakeX = 0; private shakeY = 0; private heroOn = false;
+
+  async init(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    if (!gl) throw new Error('WebGL2 est nécessaire');
+    this.gl = gl; this.gpu = new Gpu(gl, this.modelList);
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.gpu = null; });
+    canvas.addEventListener('webglcontextrestored', () => this.rebuild());
+  }
+  private rebuild() { this.gpu = new Gpu(this.gl, this.modelList); for (const r of this.rooms.values()) this.gpu.addRoom(r); }
+
+  async loadRoom(art: RoomArt) {
+    if (!this.rooms.has(art.id)) {
+      const [albedo, geo, mat, sun, layers] = await Promise.all([loadImage(art.albedo), loadImage(art.geo), loadImage(art.mat), art.sun ? loadImage(art.sun) : null, Promise.all((art.layers ?? []).map(l => loadImage(l.image)))]);
+      const r: RoomImages = { art, albedo, geo, mat, sun, layers, day: sun && dayMap(sun) }; this.rooms.set(art.id, r); this.gpu?.addRoom(r);
+    }
+    const old = [...this.rooms.keys()].filter(k => k !== art.id && k !== this.current); // la salle courante et la précédente suffisent
+    for (const k of old) { this.rooms.delete(k); this.gpu?.dropRoom(k); }
+    this.current = art.id;
+  }
+
+  registerModels(models: VoxelModel[]) {
+    for (const m of models) { const known = this.models.get(m.id); if (known) { this.modelList[known.tile] = m; known.model = m; } else { this.models.set(m.id, { model: m, tile: this.modelList.length }); this.modelList.push(m); } }
+    if (this.gpu) { this.gl.deleteTexture(this.gpu.vox.tex); this.gpu.vox = new VoxelAtlas(this.gl, this.modelList); }
+  }
+
+  resize(cssW: number, cssH: number, dpr: number) {
+    this.dpr = dpr; const w = Math.max(1, Math.round(cssW * dpr)), h = Math.max(1, Math.round(cssH * dpr));
+    if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
+    fitViewport(w, h, this.view);
+  }
+  toView(cssX: number, cssY: number): Vec2 { const v = this.view; return { x: (cssX * this.dpr - v.x) / v.scale, y: (cssY * this.dpr - v.y) / v.scale }; }
+
+  render(scene: Scene) {
+    const gpu = this.gpu, gl = this.gl; if (!gpu || gl.isContextLost()) return;
+    const room = gpu.rooms.get(scene.roomId) ?? gpu.rooms.get(this.current) ?? null;
+    this.collect(scene);
+    gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.CULL_FACE);
+    this.drawGBuffer(gpu, room, scene); this.drawShadows(gpu, scene); this.drawShade(gpu, scene);
+    gl.bindVertexArray(gpu.empty);
+    this.drawLight(gpu, room, scene); this.drawAir(gpu, scene); this.drawParticles(gpu, scene); this.drawPost(gpu, scene);
+  }
+
+  // ───────────── préparation ─────────────
+  private collect(s: Scene) {
+    const k = s.post.shake, t = s.time; // secousse en pixels entiers, deux fréquences incommensurables pour ne pas osciller
+    this.shakeX = Math.round(k * Math.sin(t * 71.3) * (.6 + .4 * Math.sin(t * 133.7))); this.shakeY = Math.round(k * .8 * Math.sin(t * 93.1 + 1.7));
+    this.camX = Math.round(s.cam.x) + this.shakeX; this.camY = Math.round(s.cam.y) + this.shakeY;
+
+    const lights = s.lights, m = this.lamp, hero = s.heroShadow.pos; let n = 0, lantern: Light | null = null;
+    for (const l of lights) if (n < MAX_LIGHTS && l.intensity > 0 && l.radius > 0) { this.putLight(n++, l, s); if (isLantern(l)) lantern = l; }
+    if (s.post.snuff === 0) {
+      m.lit = lantern !== null && Math.hypot(lantern.pos.x - hero.x, lantern.pos.y - hero.y) < 80;
+      if (lantern && m.lit) { m.x = lantern.pos.x; m.y = lantern.pos.y; m.z = lantern.pos.z; m.radius = lantern.radius; m.r = lantern.color[0]; m.g = lantern.color[1]; m.b = lantern.color[2]; } else { m.x = hero.x; m.y = hero.y; m.z = 18; }
+    } else if (m.lit && !lantern && s.post.snuff < .4 && n < MAX_LIGHTS) { const o = n++ * 4; this.lp[o] = m.x; this.lp[o + 1] = m.y; this.lp[o + 2] = m.z; this.lp[o + 3] = m.radius; this.lc[o] = m.r; this.lc[o + 1] = m.g; this.lc[o + 2] = m.b; this.lc[o + 3] = 1; }
+    this.nL = n; const a = s.ambience, sun = a.sunColor[0] + a.sunColor[1] + a.sunColor[2] > .001; this.nLSun = n + (sun ? 1 : 0);
+    if (sun) { const d = a.sunDir, h = Math.hypot(d.x, d.y, d.z) || 1, o = n * 4; this.lp[o] = d.x / h; this.lp[o + 1] = d.y / h; this.lp[o + 2] = d.z / h; this.lp[o + 3] = -1; this.lc[o] = a.sunColor[0]; this.lc[o + 1] = a.sunColor[1]; this.lc[o + 2] = a.sunColor[2]; this.lc[o + 3] = 1; }
+
+    for (let i = 0; i < s.objects.length && i < MAX_OBJ; i++) { const o = s.objects[i]!, m = this.models.get(o.model), q = i * 4, b = this.base; b[q] = Math.round(o.pos.y); b[q + 1] = o.pos.y; b[q + 2] = m ? 1 / depthFactor(m.model) : 1; b[q + 3] = o.pos.x - Math.round(o.pos.x); }
+    this.nBase = Math.min(MAX_OBJ, s.objects.length); this.nPosed = 0;
+    for (let i = 0; i < s.objects.length && this.nPosed < MAX_OBJ; i++) {
+      const o = s.objects[i]!, m = this.models.get(o.model); if (!m || !o.castsShadow) continue;
+      const p = this.posed[this.nPosed]!, q = this.nPosed++ * 4; p.set(o, m.model, m.tile, i + 1);
+      this.contact[q] = p.cx; this.contact[q + 1] = p.cy; this.contact[q + 2] = o.visible ? Math.max(3, p.foot + 2.5) : .01; this.contactLow[q] = p.low;
+    }
+    let c = 0; for (const o of s.occluders) if (c < MAX_OCC) { const q = c++ * 4, A = this.occA, B = this.occB; if (o.kind === 'box') { A[q] = o.x0; A[q + 1] = o.y0; A[q + 2] = o.x1; A[q + 3] = o.y1; B[q + 2] = 0; } else { A[q] = o.x; A[q + 1] = o.y; A[q + 2] = o.r; A[q + 3] = 0; B[q + 2] = 1; } B[q] = o.z0; B[q + 1] = o.z1; }
+    this.nOcc = c; c = 0;
+    for (const e of s.screens) if (e.cloth && c < MAX_CLOTH) { const q = c++ * 4; this.cloth[q] = e.x0; this.cloth[q + 1] = e.x1; this.cloth[q + 2] = e.z0; this.cloth[q + 3] = e.z1; this.clothY[q] = e.y; }
+    this.nCloth = c; c = 0;
+    for (const e of s.screens) if (c < MAX_SCREEN) { const q = c++ * 4; this.scr[q] = e.x0; this.scr[q + 1] = e.x1; this.scr[q + 2] = e.z0; this.scr[q + 3] = e.z1; this.scrY[q] = e.y; this.scrY[q + 1] = e.cloth ? 1 : 0; }
+    this.nScr = c;
+  }
+  private putLight(i: number, l: Light, s: Scene) {
+    const t = s.time * 9 + i * 7.31, w = Math.sin(t) * .5 + Math.sin(t * 2.17 + 1.3) * .3 + Math.sin(t * .37) * .2; // la flamme respire ; sa position ne bouge pas, les ombres du joueur doivent rester fiables
+    // l'œil s'accommode : en plein soleil une flamme pâlit, sans quoi le sol sature et les ombres du soleil s'effacent
+    const c = s.ambience.sunColor, room = this.rooms.get(s.roomId), day = room?.day ? dayAt(room.day, l.pos.x, l.pos.y) * Math.min(1, Math.max(c[0], c[1], c[2])) : 0;
+    const k = l.intensity * (1 + l.flicker * .16 * w) * (1 - .62 * day), o = i * 4;
+    this.lp[o] = l.pos.x; this.lp[o + 1] = l.pos.y; this.lp[o + 2] = l.pos.z; this.lp[o + 3] = l.radius * (1 + l.flicker * .025 * w);
+    this.lc[o] = l.color[0] * k; this.lc[o + 1] = l.color[1] * k; this.lc[o + 2] = l.color[2] * k; this.lc[o + 3] = l.castsShadow ? 1 : 0;
+  }
+
+  // ───────────── passes ─────────────
+  private drawGBuffer(gpu: Gpu, room: RoomTextures | null, s: Scene) {
+    const gl = this.gl; bindTarget(gl, gpu.gbuf); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.ALWAYS); gl.bindVertexArray(gpu.empty);
+    gpu.pDecor.use().i2('u_cam', this.camX, this.camY).tex('u_alb', 0, room?.albedo ?? null).tex('u_geo', 1, room?.geo ?? null).tex('u_mat', 2, room?.mat ?? null).i2('u_size', room?.w ?? 0, room?.h ?? 0)
+      .i('u_nScr', this.nScr).v4('u_scr', this.scr, this.nScr).v4('u_scrY', this.scrY, this.nScr);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.depthFunc(gl.LEQUAL);
+    if (!this.packSprites(gpu, s)) this.packSprites(gpu, s); // l'atlas a débordé et s'est vidé : un second essai suffit
+    if (this.nInst) {
+      gl.bindVertexArray(gpu.vaoSprite); gl.bindBuffer(gl.ARRAY_BUFFER, gpu.bufSprite); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.inst, 0, this.nInst * SPRITE_STRIDE);
+      gpu.pSprite.use().i2('u_cam', this.camX, this.camY).tex('u_alb', 0, gpu.atlas.tex[0]!).tex('u_geo', 1, gpu.atlas.tex[1]!).tex('u_mat', 2, gpu.atlas.tex[2]!);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.nInst);
+    }
+    gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
+  }
+  private packSprites(gpu: Gpu, s: Scene): boolean {
+    this.nInst = 0;
+    for (let i = 0; i < s.objects.length; i++) {
+      const o: PlacedObject = s.objects[i]!, m = this.models.get(o.model); if (!o.visible || !m) continue;
+      let model = m.model; const lit = LIT[o.model];
+      if (lit) for (const l of s.lights) if (l.intensity > .05 && Math.abs(l.pos.x - o.pos.x) < 4 && Math.abs(l.pos.y - o.pos.y) < 4 && l.pos.z > o.pos.z + 6) model = lit;
+      if (!this.push(gpu, voxelFrame(model, o.yaw & 15, o.flip), o.pos.x, o.pos.y, o.pos.z, KIND_VOXEL, i + 1)) return false;
+    }
+    for (const d of s.sprites) if (!this.push(gpu, d.frame, d.x, d.y, d.z ?? 0, KIND_SPRITE, 0, d)) return false;
+    return true;
+  }
+  private push(gpu: Gpu, f: Frame, x: number, y: number, z: number, kind: number, id: number, d?: DrawSprite): boolean {
+    if (this.nInst >= MAX_SPRITES) return true;
+    const w = f.surface.albedo.w, h = f.surface.albedo.h, flip = d?.flipX ?? false;
+    const X = Math.round(x) - (flip ? w - 1 - f.ax : f.ax) - this.camX, Y = Math.round(y) - Math.round(z) - f.ay - this.camY;
+    if (X >= VIEW_W || Y >= VIEW_H || X + w <= 0 || Y + h <= 0) return true;
+    const slot = gpu.atlas.get(f); if (!slot) return false;
+    const a = this.inst, o = this.nInst++ * SPRITE_STRIDE, t = d?.tint;
+    a[o] = X; a[o + 1] = Y; a[o + 2] = w; a[o + 3] = h; a[o + 4] = slot.u; a[o + 5] = slot.v; a[o + 6] = flip ? 1 : 0; a[o + 7] = Math.round(z);
+    a[o + 8] = t ? t[0] : 1; a[o + 9] = t ? t[1] : 1; a[o + 10] = t ? t[2] : 1; a[o + 11] = d?.alpha ?? 1; a[o + 12] = kind; a[o + 13] = id; a[o + 14] = 1; a[o + 15] = 0;
+    return true;
+  }
+
+  private gread(p: Program, gpu: Gpu) { return p.use().i2('u_cam', this.camX, this.camY).tex('u_g0', 0, gpu.gbuf.tex[0]!).tex('u_g1', 1, gpu.gbuf.tex[1]!).tex('u_g2', 2, gpu.gbuf.tex[2]!).v4('u_obj', this.base, this.nBase); }
+
+  private drawShadows(gpu: Gpu, s: Scene) {
+    const gl = this.gl; gl.bindVertexArray(gpu.empty); gl.clearColor(1, 1, 1, 1);
+    bindTarget(gl, gpu.sh1); gl.clear(gl.COLOR_BUFFER_BIT); bindTarget(gl, gpu.sh0); gl.clear(gl.COLOR_BUFFER_BIT);
+    const p = this.gread(gpu.pShadow, gpu).tex('u_vox', 3, gpu.vox.tex, gl.TEXTURE_3D).f('u_soft', .55)
+      .i('u_nOcc', this.nOcc).v4('u_occA', this.occA, this.nOcc).v4('u_occB', this.occB, this.nOcc)
+      .i('u_nCloth', this.nCloth).v4('u_cloth', this.cloth, this.nCloth).v4('u_clothY', this.clothY, this.nCloth);
+    gl.enable(gl.SCISSOR_TEST);
+    for (let i = 0; i < this.nLSun; i++) {
+      const o = i * 4, sun = i === this.nL, x = this.lp[o]!, y = this.lp[o + 1]!, z = this.lp[o + 2]!, r = this.lp[o + 3]!; if (!sun && !this.lc[o + 3]) continue;
+      if (sun) gl.scissor(0, 0, VIEW_W, VIEW_H);
+      else { // rectangle d'écran de la sphère éclairée : sy = y - z, d'où √2 en vertical
+        const x0 = Math.max(0, Math.floor(x - r - this.camX)), x1 = Math.min(VIEW_W, Math.ceil(x + r - this.camX)), y0 = Math.max(0, Math.floor(y - z - r * 1.4143 - this.camY)), y1 = Math.min(VIEW_H, Math.ceil(y - z + r * 1.4143 - this.camY));
+        if (x1 <= x0 || y1 <= y0) continue; gl.scissor(x0, y0, x1 - x0, y1 - y0);
+      }
+      let n = 0; // seuls les objets assez proches de cette lumière entrent dans la boucle
+      for (let k = 0; k < this.nPosed; k++) {
+        const v = this.posed[k]!; if (!sun && Math.hypot(v.cx - x, v.cy - y, v.cz - z) > r + v.rad) continue;
+        this.rows[0]!.set(v.r0, n * 4); this.rows[1]!.set(v.r1, n * 4); this.rows[2]!.set(v.r2, n * 4); this.rows[3]!.set(v.min, n * 4); this.rows[4]!.set(v.max, n * 4); n++;
+      }
+      p.i('u_nObj', n).v4('u_r0', this.rows[0]!, n).v4('u_r1', this.rows[1]!, n).v4('u_r2', this.rows[2]!, n).v4('u_min', this.rows[3]!, n).v4('u_max', this.rows[4]!, n).f4('u_light', x, y, z, r);
+      const ch = sun ? 6 : i; bindTarget(gl, ch < 4 ? gpu.sh0 : gpu.sh1); const c = ch & 3; gl.colorMask(c === 0, c === 1, c === 2, c === 3);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    gl.disable(gl.SCISSOR_TEST);
+    this.heroOn = s.heroShadow.strength > 0 && this.nLSun > 0;
+    if (this.heroOn) {
+      bindTarget(gl, gpu.sh1); gl.colorMask(false, false, false, true);
+      this.lights(this.gread(gpu.pHero, gpu), this.nLSun).f2('u_hero', s.heroShadow.pos.x, s.heroShadow.pos.y).f('u_nature', s.heroShadow.nature); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    gl.colorMask(true, true, true, true);
+  }
+  private lights(p: Program, n: number) { return p.i('u_nL', n).v4('u_lp', this.lp, n).v4('u_lc', this.lc, n); }
+
+  private drawShade(gpu: Gpu, s: Scene) {
+    if (!s.puppets.length && gpu.shadeClean) return;
+    const gl = this.gl, c = this.shadeCtx; c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#000'; c.fillRect(0, 0, VIEW_W, VIEW_H);
+    if (s.puppets.length) paintShade(c, s);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gpu.shade); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, c.canvas); gpu.shadeClean = !s.puppets.length;
+  }
+
+  private echo(p: Program, s: Scene) { const w = s.post.echoWave, h = s.heroShadow.pos; return p.f4('u_echo', s.ambience.echo, w > 0 && w < 1 ? w * 590 : 0, h.x - this.camX, h.y - 14 - this.camY); }
+
+  private drawLight(gpu: Gpu, room: RoomTextures | null, s: Scene) {
+    const gl = this.gl, a = s.ambience, sun = this.nLSun > this.nL; bindTarget(gl, gpu.lit);
+    const p = this.lights(this.gread(gpu.pLight, gpu), this.nL).tex('u_sh0', 3, gpu.sh0.tex[0]!).tex('u_sh1', 4, gpu.sh1.tex[0]!).tex('u_shade', 5, gpu.shade).tex('u_sunMask', 6, room?.sun ?? null);
+    p.i2('u_size', room?.w ?? 0, room?.h ?? 0).f('u_time', s.time).rgb('u_amb', a.ambient).rgb('u_ambG', a.ambientGround).rgb('u_sunCol', a.sunColor).i('u_sun', sun ? (room?.sun ? 2 : 1) : 0);
+    if (sun) p.f3('u_sunDir', this.lp[this.nL * 4]!, this.lp[this.nL * 4 + 1]!, this.lp[this.nL * 4 + 2]!);
+    p.i('u_nCt', this.nPosed).v4('u_ct', this.contact, this.nPosed).v4('u_ctLow', this.contactLow, this.nPosed);
+    let shade = 0; for (const q of s.puppets) shade |= q.floor ? 3 : 1; p.i('u_shadeOn', shade).i2('u_shake', this.shakeX, this.shakeY);
+    let n = 0; for (const b of s.belief) if (b.amount > 0 && n < MAX_BELIEF) { const o = n++ * 4, r = b.rect; this.bRect[o] = r.x; this.bRect[o + 1] = r.y; this.bRect[o + 2] = r.w; this.bRect[o + 3] = r.h; this.bAmt[o] = Math.min(1, b.amount); this.bAmt[o + 1] = b.onFloor ? 1 : 0; }
+    p.i('u_nB', n).v4('u_bRect', this.bRect, n).v4('u_bA', this.bAmt, n).f4('u_hero', this.heroOn ? s.heroShadow.strength : 0, s.heroShadow.nature, 0, 0);
+    this.echo(p, s); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (!room?.layers.length) return;
+    this.gread(gpu.pLayer, gpu); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.colorMask(true, true, true, false); // alpha = « corps réel », à préserver
+    for (let i = 0; i < room.layers.length; i++) {
+      const l = room.layers[i]!, d = room.art.layers![i]!, gain = d.sun ? Math.min(2, Math.max(a.sunColor[0], a.sunColor[1], a.sunColor[2]) / d.sun) : 1;
+      gpu.pLayer.tex('u_img', 3, l.tex).f4('u_rect', Math.round(d.x - (this.camX - this.shakeX) * d.vitesse) - this.shakeX, d.y - this.shakeY, l.w, l.h).f('u_gain', gain).f('u_burn', d.sun ? .8 : 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    gl.colorMask(true, true, true, true); gl.disable(gl.BLEND);
+  }
+
+  private drawAir(gpu: Gpu, s: Scene) {
+    const gl = this.gl, a = s.ambience; bindTarget(gl, gpu.air); let n = 0;
+    for (const f of a.shafts) if (n < MAX_SHAFT && f.strength > 0) { const o = n++ * 4, A = this.shaft0, B = this.shaft1; A[o] = f.x0; A[o + 1] = f.x1; A[o + 2] = f.top; A[o + 3] = f.bottom; B[o] = f.slant; B[o + 1] = f.strength; }
+    this.lights(this.gread(gpu.pAir, gpu), this.nL).tex('u_lit', 3, gpu.lit.tex[0]!).tex('u_sh0', 4, gpu.sh0.tex[0]!).tex('u_sh1', 5, gpu.sh1.tex[0]!).f('u_time', s.time)
+      .rgb('u_fog', a.fog).rgb('u_amb', a.ambient).f('u_fogAmt', a.fogAmount).rgb('u_sunCol', a.sunColor).i('u_nS', n).v4('u_s0', this.shaft0, n).v4('u_s1', this.shaft1, n);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  private drawParticles(gpu: Gpu, s: Scene) {
+    const gl = this.gl, a = this.part; let n = 0;
+    for (const p of s.particles) {
+      if (n >= MAX_PART) break; if (p.alpha <= 0) continue; const sx = p.x - this.camX, sy = p.y - p.z - this.camY; if (sx < -8 || sy < -8 || sx > VIEW_W + 8 || sy > VIEW_H + 8) continue;
+      const o = n++ * PART_STRIDE; a[o] = p.x; a[o + 1] = p.y; a[o + 2] = p.z; a[o + 3] = p.size; a[o + 4] = p.color[0]; a[o + 5] = p.color[1]; a[o + 6] = p.color[2]; a[o + 7] = p.alpha; a[o + 8] = p.glow;
+    }
+    if (!n) return;
+    gl.bindVertexArray(gpu.vaoPart); gl.bindBuffer(gl.ARRAY_BUFFER, gpu.bufPart); gl.bufferSubData(gl.ARRAY_BUFFER, 0, a, 0, n * PART_STRIDE);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    this.lights(this.gread(gpu.pPart, gpu), this.nL).rgb('u_amb', s.ambience.ambient); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+    gl.disable(gl.BLEND); gl.bindVertexArray(gpu.empty);
+  }
+
+  private drawPost(gpu: Gpu, s: Scene) {
+    const gl = this.gl, B = gpu.bloom, f = s.post; let src = gpu.air;
+    B.forEach((t, i) => { bindTarget(gl, t); gpu.pDown.use().tex('u_src', 0, src.tex[0]!).f2('u_texel', 1 / src.w, 1 / src.h).f('u_first', i ? 0 : 1); gl.drawArrays(gl.TRIANGLES, 0, 3); src = t; });
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); // chaque étage remonte sur le précédent : halo serré et halo large à la fois
+    for (let i = B.length - 2; i >= 0; i--) { const t = B[i]!, u = B[i + 1]!; bindTarget(gl, t); gpu.pUp.use().tex('u_src', 0, u.tex[0]!).f2('u_texel', 1 / u.w, 1 / u.h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    gl.disable(gl.BLEND);
+    bindTarget(gl, gpu.post); const m = this.lamp;
+    this.echo(gpu.pPost.use(), s).tex('u_scene', 0, gpu.air.tex[0]!).tex('u_bloom', 1, B[0]!.tex[0]!).i2('u_cam', this.camX, this.camY).f('u_time', s.time)
+      .f3('u_snuff', Math.min(1, f.snuff), Math.round(m.x) - this.camX, Math.round(m.y - m.z) - this.camY).f4('u_fx', f.fade, f.flash, f.vignette, f.desat).rgb('u_fadeCol', f.fadeColor);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const v = this.view; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    const by = this.canvas.height - v.y - v.h; gl.viewport(v.x, by, v.w, v.h);
+    gpu.pBlit.use().tex('u_src', 0, gpu.post.tex[0]!).f4('u_view', v.x, by, v.w, v.h).f('u_scale', v.scale).i('u_exact', v.integer ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+}
+/** La lanterne du héros parmi les lumières de la scène. */
+const isLantern = (l: Light) => /^lan?tern/.test(l.id);
+
+export const createRenderer = (): Renderer => new GameRenderer();

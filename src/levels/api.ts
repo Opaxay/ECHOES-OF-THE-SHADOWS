@@ -3,7 +3,7 @@
  * Le coeur implémente World ; chaque niveau implémente Level et ne touche qu'à World.
  */
 import type {
-  AudioEngine, Flip, Input, ItemId, Light, PlacedObject, PropId, Puppet, Rect, RoomDef, Scene, ShapeMatch, Vec2, Vec3, ShadowQuery, ShadowMask, Particle, DrawSprite,
+  Action, AudioEngine, Flip, Input, ItemId, Light, PlacedObject, PropId, Puppet, Rect, RoomDef, Scene, ShapeMatch, Vec2, Vec3, ShadowQuery, ShadowMask, Particle, DrawSprite,
 } from '../core/types';
 
 export type LevelId = 'puits' | 'lavoir' | 'seuil' | 'dehors';
@@ -21,6 +21,8 @@ export interface Player {
   frozen: boolean;                         // cinématique
   /** force une animation (ex. 'wake', 'climb', 'kneel', 'knock') ; null = automatique */
   anim: string | null;
+  /** vitesse de l'animation forcée par `anim` : 1 par défaut, 0 = image figée (ex. tenir la première image de 'wake') ; remise à 1 à l'entrée d'un lieu */
+  animSpeed?: number;
   visible: boolean;
 }
 export interface Lantern { lit: boolean; carried: boolean; pos: Vec3 /* si posée */ }
@@ -35,7 +37,9 @@ export interface Watcher {
   hearing: number; heat: number;
   target: Vec2 | null; anim: string; animTime: number;
 }
-export interface BrazierState { id: string; pos: Vec2; lit: boolean; radius: number }
+/** Brasero (ou bougie). Le coeur pose l'objet, la flamme et la lumière ; « use » avec la lanterne allumée l'allume, un veilleur l'éteint. */
+export interface BrazierState { id: string; pos: Vec2; lit: boolean; radius: number; /** défaut 'brasero' */ model?: PropId; /** hauteur de flamme, défaut selon le modèle */ flameZ?: number; /** hauteur de l'appui, défaut 0 */ z?: number }
+export type BurstKind = 'dust' | 'ember' | 'drop' | 'splash' | 'ash' | 'feather' | 'spark';
 
 /** Script en générateur : `yield 1.5` attend 1,5 s ; `yield () => cond` attend une condition ; `yield* autre()` enchaîne. */
 export type Script = Generator<number | (() => boolean), void, void>;
@@ -67,12 +71,13 @@ export interface World {
   mainLight(at: Vec3): Light | null;
   allLights(): Light[];
   mask(q: Omit<ShadowQuery, 'objects' | 'occluders'>): ShadowMask;
-  /** meilleure correspondance d'une silhouette dans un rectangle d'écran (x, z), toutes lumières confondues. null si rien. */
-  findShape(shape: ShapeId, screenId: string, rect: Rect): (ShapeMatch & { light: Light }) | null;
+  /** meilleure correspondance d'une silhouette dans un rectangle d'écran (x, z), toutes lumières confondues. null si rien. x = milieu, z = pied, en coordonnées du monde. */
+  findShape(shape: ShapeId, screenId: string, rect: Rect, /** tailles imposées, sévérité, raccord à une échelle réelle (bords des montants et bas, coordonnées du monde) ; loose : sans seuil, pour les réactions intermédiaires */
+    o?: { minH?: number; maxH?: number; strict?: number; fit?: { x0: number; x1: number; top: number; tol?: number }; loose?: boolean }): (ShapeMatch & { widthPx: number; light: Light }) | null;
   /** part 0..1 du polygone de vide couverte de bord à bord par une ombre portée au sol, dans la direction dir */
   bridgeCoverage(corridor: Rect, dir: 'x' | 'y'): number;
   /** rend un corridor (sol) ou une échelle (mur) praticable tant que c'est vrai ; affiche la lisière et joue shadow_solid */
-  setSolidShadow(id: string, on: boolean, rect: Rect, onFloor: boolean): void;
+  setSolidShadow(id: string, on: boolean, rect: Rect, onFloor: boolean, /** mur : écran porteur ; défaut, le plus proche du héros */ screenId?: string): void;
   setBelief(id: string, amount: number, rect: Rect, onFloor?: boolean): void;
 
   // mise en scène
@@ -85,13 +90,46 @@ export interface World {
   noise(at: Vec2, radius: number): void;   // bruit entendu par les veilleurs
   /** l'instant compte : silence de la musique, note grave, léger ralenti. Le jeu n'en dit pas plus. */
   weigh(delta: number): void;              // modifie grace de delta
-  crow(at: Vec2, opts?: { carrying?: ItemId; seconds?: number }): void;
+  crow(at: Vec2, opts?: { carrying?: ItemId; seconds?: number; /** hauteur du perchoir */ z?: number; /** déjà posé, sans arrivée */ perched?: boolean; /** lâche l'objet en se posant */ drop?: boolean }): void;
   sketch(id: string): void;                // ajoute un croquis au carnet
   checkpoint(id: string): void;
   snuff(by?: Watcher): void;               // mise à mort de la lanterne
   goto(level: LevelId, checkpoint: string): void;
+
+  // ── outils ajoutés par le coeur ──
+  /** vraie prise d'escalade : grimpable, sans lisière ni son d'ombre. Se raccorde bout à bout avec une échelle d'ombre (rect en x, z). */
+  setLadder(id: string, on: boolean, rect: Rect, screenId?: string): void;
+  /** vraie passerelle au-dessus d'un vide : corridor praticable, sans lisière ni son d'ombre */
+  setWalkway(id: string, on: boolean, rect: Rect): void;
+  /** sol en hauteur : le héros y marche, confiné au rectangle (x, y) à la hauteur z ; on y monte et on en redescend par une échelle */
+  setPlatform(id: string, on: boolean, rect: Rect, z: number): void;
+  /** allume ou éteint un brasero avec son, braises et bruit */
+  setBrazier(id: string, lit: boolean, loud?: boolean): void;
+  burst(kind: BurstKind, at: Vec3, n?: number): void;
+  /** seuil de reconnaissance corrigé par la nature du héros (docs/SPOILERS.md §4) : à utiliser pour tout seuil de score,
+   *  et comme sévérité : findShape('coupe', id, rect, { strict: w.threshold(1, 'confiance') }) */
+  threshold(base: number, feeling: 'peur' | 'confiance'): number;
+  /** montre l'icône de la touche au-dessus d'un point (défaut : le héros). Une seule fois par partie : sans effet dès que le geste a été fait. Le coeur montre déjà marcher, prendre, tourner, basculer, poser et reprendre la lanterne. */
+  hint(id: Action | 'move' | 'aim', at?: Vec3): void;
+  /** fin de l'épisode : carton de fin, puis retour au titre */
+  endEpisode(): void;
+  /** le corbeau est-il encore là ? */
+  readonly crowAlive: boolean;
+  /** où il est en ce moment, en vol ou posé ; null s'il n'est pas là */
+  readonly crowAt: (Vec3 & { facing: 1 | -1 }) | null;
+  /** objet tenu devant une lanterne posée : son ombre compte déjà dans la reconnaissance ; sert à cadrer un petit rectangle de recherche. null lanterne en main */
+  readonly held: PlacedObject | null;
 }
 
+/**
+ * Un module de niveau (src/levels/<id>.ts) exporte par défaut une FABRIQUE `() => Level` : l'état interne repart à zéro à chaque chargement.
+ * Ce que le coeur fait seul, sans que le niveau s'en occupe : bruits de pas, cloche (elle lance d'elle-même l'EchoScene de `echoes` dont le cercle
+ * contient le héros, puis appelle onBell), allumage des braseros, bruit et lumière pour les veilleurs, chute dans le vide, escalade, contact mortel.
+ * `hearing` = distance (px) à laquelle le veilleur entend un pas normal sur la pierre ; `noise(at, r)` est entendu si distance <= r * hearing / 100
+ * (r = 100 : un pas ; 25 : un pas voilé ; 520 : la cloche). `heat` = distance à laquelle il sent une lanterne portée normalement.
+ * À l'arrivée, l'écran est noir : le coeur ouvre seul le fondu, SAUF si init() lance w.fade(...) ou gèle le héros (cinématique : à vous d'éclaircir).
+ * findShape / bridgeCoverage : à appeler à chaque update ; le coeur étale le calcul et ne recalcule que si quelque chose a bougé.
+ */
 export interface Level {
   id: LevelId; room: RoomDef; echoes: EchoScene[];
   init(w: World, checkpoint: string): void;
@@ -100,5 +138,7 @@ export interface Level {
   onBell?(w: World, at: Vec2): void;
   onPick?(w: World, o: PlacedObject): void;
   onPlace?(w: World, o: PlacedObject): void;
+  /** évènement franchi par l'animation d'une marionnette (voir PUPPET_ANIMS) : à caler avec les sons */
+  onPuppetEvent?(w: World, id: string, event: string): void;
   onSnuffed?(w: World): void;              // après le noir : remettre veilleurs et héros à une position juste
 }

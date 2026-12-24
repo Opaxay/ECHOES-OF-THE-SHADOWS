@@ -1,0 +1,67 @@
+/**
+ * LES TROIS CORPS du jeu : héros, veilleur, corbeau. Atlas cuits par tools/chars (npx tsx tools/chars/build.ts).
+ *
+ * Clips nommés `<anim>_<dir>`. Un clip sans boucle se tient sur sa dernière image.
+ *
+ * HÉROS (n s e w). Suffixe `_l` = lanterne allumée peinte dans la main droite.
+ *   idle idle_l | walk walk_l | look_up(_l) kneel(_l) rise(_l) | pick(_l) place(_l) bell(_l) push_rotate(_l)
+ *   raise_l (geste) -> raised_l (tenue) / raisewalk_l   |   veil_l (geste) -> veiled_l (tenue) / veilwalk_l
+ *   put_l : pose la lanterne au sol, take_l : la reprend. À l'évènement 'put'/'take', `flame` donne l'endroit exact.
+ *   snuffed : saisi, soulevé, plaqué au sol | knock_n(_l) un seul coup, évènement 'knock' | climb_n | wake_s (6,6 s)
+ *   lantern_lit (4 images), lantern_out : la lanterne seule, posée au sol.
+ * VEILLEUR (e w ; aussi s pour idle walk alert slam bow)
+ *   sleep wake idle walk listen search grope (cherche en marchant) alert charge slam bow wade turn (vers la direction du nom)
+ *   slam : 'swing' -> 'impact' (la cloche touche le sol au point `bell` de cette image) -> 'snuffed'.
+ * CORBEAU (e w ; vol aussi n s). Suffixe `_item` = tient un éclat de bronze au bec ; `hand` = bout du bec.
+ *   idle turn (tourne la tête vers nous) stare (nous regarde) caw hop takeoff fly glide land drop
+ *
+ * MARCHE SANS GLISSER : avancer l'animation selon la distance, pas le temps : animTime += (px parcourus / stride) * durée.
+ */
+import type { Clip, Frame, Pixels, Surface, Vec3 } from '../core/types';
+
+/** Points d'attache en décalage monde depuis (x, y) de l'entité : écran = (x + p.x, y + p.y - p.z). */
+export interface CharFrame extends Frame { flame?: Vec3; hand?: Vec3; bell?: Vec3 }
+export interface CharClip extends Clip { frames: CharFrame[]; /** px parcourus par cycle */ stride?: number }
+export type CharSet = Record<string, CharClip>;
+export type CharId = 'hero' | 'veilleur' | 'corbeau';
+
+type Point = [number, number, number] | 0;
+export interface AtlasJson {
+  clips: Record<string, { fps: number; loop: boolean; stride?: number; events?: Record<number, string>; /** x, y, w, h, ax, ay */ frames: [number, number, number, number, number, number][]; pts: { flame?: Point[]; hand?: Point[]; bell?: Point[] } }>;
+}
+
+const url = (id: CharId, ext: string) => `${import.meta.env.BASE_URL}art/chars/${id}.${ext}`;
+const get = async (u: string) => { const r = await fetch(u); if (!r.ok) throw new Error(`Personnage introuvable : ${u}`); return r; };
+
+async function pixels(u: string): Promise<Pixels> {
+  // les canaux geo et mat sont des nombres, pas des couleurs : aucune conversion permise
+  const b = await createImageBitmap(await (await get(u)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  const c = new OffscreenCanvas(b.width, b.height).getContext('2d', { willReadFrequently: true })!; c.drawImage(b, 0, 0); b.close();
+  const d = c.getImageData(0, 0, c.canvas.width, c.canvas.height); return { w: d.width, h: d.height, data: d.data };
+}
+function cut(a: Pixels, x: number, y: number, w: number, h: number): Pixels {
+  const data = new Uint8ClampedArray(w * h * 4); for (let j = 0; j < h; j++) data.set(a.data.subarray(((y + j) * a.w + x) * 4, ((y + j) * a.w + x + w) * 4), j * w * 4); return { w, h, data };
+}
+/** Transforme un atlas décodé en clips. Les images ne sont découpées qu'à leur première utilisation. */
+export function sliceAtlas(atlas: Surface, json: AtlasJson): CharSet {
+  const pt = (l: Point[] | undefined, i: number): Vec3 | undefined => { const p = l?.[i]; return p ? { x: p[0], y: p[1], z: p[2] } : undefined; }, seen = new Map<string, Surface>();
+  return Object.fromEntries(Object.entries(json.clips).map(([name, c]) => [name, {
+    fps: c.fps, loop: c.loop, stride: c.stride, events: c.events,
+    frames: c.frames.map(([x, y, w, h, ax, ay], i): CharFrame => ({
+      get surface() { const k = `${x},${y}`; let s = seen.get(k); if (!s) { s = { albedo: cut(atlas.albedo, x, y, w, h), geo: cut(atlas.geo, x, y, w, h), mat: cut(atlas.mat, x, y, w, h) }; seen.set(k, s); } return s; },
+      ax, ay, flame: pt(c.pts.flame, i), hand: pt(c.pts.hand, i), bell: pt(c.pts.bell, i),
+    })),
+  }]));
+}
+async function load(id: CharId): Promise<CharSet> {
+  const [json, albedo, geo, mat] = await Promise.all([get(url(id, 'json')).then(r => r.json() as Promise<AtlasJson>), pixels(url(id, 'albedo.png')), pixels(url(id, 'geo.png')), pixels(url(id, 'mat.png'))]);
+  return sliceAtlas({ albedo, geo, mat }, json);
+}
+let once: Promise<Record<CharId, CharSet>> | null = null;
+export function loadChars(): Promise<Record<CharId, CharSet>> {
+  return (once ??= Promise.all([load('hero'), load('veilleur'), load('corbeau')]).then(([hero, veilleur, corbeau]) => ({ hero, veilleur, corbeau })));
+}
+/** Image d'un clip à l'instant t (secondes). */
+export function frameAt(c: CharClip, t: number): { frame: CharFrame; index: number; done: boolean } {
+  const n = c.frames.length, i = Math.max(0, Math.floor(t * c.fps + 1e-6)), index = c.loop ? i % n : Math.min(i, n - 1); return { frame: c.frames[index]!, index, done: !c.loop && i >= n };
+}

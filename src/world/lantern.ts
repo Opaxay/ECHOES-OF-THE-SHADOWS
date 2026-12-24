@@ -1,0 +1,76 @@
+/** Lanterne et braseros : d'où vient la lumière, à quelle force, et comment elle vit. */
+import type { Light, PropId, Vec3 } from '../core/types';
+import type { BrazierState } from '../levels/api';
+import { damp, dist } from './geom';
+import type { GameWorld } from './index';
+import { facingVec } from './player';
+
+export const FLAME = { put: 10, carried: 18, raised: 36 } as const;
+export const LANTERN = { radius: 150, color: [1, .7, .36] as [number, number, number], takeReach: 34 };
+/** hauteur de flamme des feux fixes */
+const FIRE_Z: Partial<Record<PropId, number>> = { brasero: 21, bougie: 11 };
+export const fireZ = (b: BrazierState) => (b.z ?? 0) + (b.flameZ ?? FIRE_Z[b.model ?? 'brasero'] ?? 20);
+
+export class LanternCtl {
+  /** hauteur de flamme au-dessus des pieds, et puissance 0..1, toutes deux adoucies */
+  h: number = FLAME.carried; power = 0;
+  /** position de la flamme : `at` pour la reconnaissance (stable), `shown` pour l'image (balance avec la marche) */
+  at: Vec3 = { x: 0, y: 0, z: 18 }; shown: Vec3 = { x: 0, y: 0, z: 18 }; prevShown: Vec3 = { x: 0, y: 0, z: 18 };
+  private swing = 0; private swingV = 0; private lastVx = 0;
+  /** glissement du poignet au sol quand on la pose ou la reprend */
+  private slide = 1; private from: Vec3 = { x: 0, y: 0, z: 18 };
+
+  constructor(private w: GameWorld) {}
+
+  get near() { const { lantern: l, player: p } = this.w; return !l.carried && dist(l.pos, p.pos) < LANTERN.takeReach && Math.abs(l.pos.z - p.z) < 40; }
+
+  /** Poser : exactement sous la main. L'ombre au mur ne saute pas, elle se couche. */
+  put() {
+    const w = this.w, p = w.player, l = w.lantern, f = facingVec(p.facing);
+    let x = Math.round(p.pos.x + w.hero.hand.x), y = Math.round(p.pos.y + w.hero.hand.y), z = p.z;
+    // face à une table ou une chaise : elle se pose dessus
+    for (const d of [6, 12, 18]) { const q = w.supportAt(x + f.x * d, y + f.y * d); if (q > 2 && q < 40) { x = Math.round(x + f.x * d); y = Math.round(y + f.y * d); z = Math.max(z, q); break; } }
+    if (z === p.z) { const q = w.clearSpot({ x, y }, 3); x = q.x; y = q.y; z = p.z + (p.z ? 0 : w.supportAt(x, y)); }
+    w.hero.play('put', .3); this.glide(); l.carried = false; l.pos = { x, y, z }; p.hasLantern = false;
+    w.sfx('lantern_put', l.pos); w.noise(l.pos, 45); w.burst('dust', { x, y, z: z + 1 }, 3);
+  }
+  take() {
+    const w = this.w, l = w.lantern; this.glide(); l.carried = true; w.player.hasLantern = true; w.sfx('lantern_take', w.player.pos); w.hero.play('take', .28);
+    if (!l.lit) this.light();
+  }
+  light() { const w = this.w; if (w.lantern.lit) return; w.lantern.lit = true; this.power = 0; w.sfx('lantern_light', w.player.pos); w.burst('ember', this.at, 5); }
+  private glide() { this.from = { ...this.at }; this.slide = 0; }
+
+  /** Après un saut (réveil, chargement) : la flamme est déjà à sa place, sans glissade. */
+  settleIn() { this.slide = 1; this.swing = this.swingV = 0; this.place(0); this.prevShown = this.shown; }
+
+  update(dt: number) {
+    const w = this.w, p = w.player, l = w.lantern, hero = w.hero, inp = w.input;
+    if (hero.canAct && inp.pressed('lantern') && !w.inSnuff) { if (l.carried && p.hasLantern) this.put(); else if (this.near) this.take(); }
+    if (l.carried && p.hasLantern && l.lit) { if (inp.pressed('veil') && p.veiled) w.sfx('lantern_veil', p.pos); else if (inp.released('veil')) w.sfx('lantern_veil', p.pos, { rate: 1.25, gain: .6 }); }
+    this.place(dt);
+  }
+  private place(dt: number) {
+    const w = this.w, p = w.player, l = w.lantern, hero = w.hero;
+    this.h = damp(this.h, p.raised ? FLAME.raised : FLAME.carried, 9, dt);
+    this.power = damp(this.power, l.lit ? (l.carried && p.veiled ? .1 : 1) : 0, l.lit ? 9 : 26, dt);
+    const goal: Vec3 = l.carried ? { x: p.pos.x + hero.hand.x, y: p.pos.y + hero.hand.y, z: p.z + this.h } : { ...l.pos, z: l.pos.z + FLAME.put };
+    this.slide = Math.min(1, this.slide + dt / .16); const k = this.slide * this.slide * (3 - 2 * this.slide);
+    this.at = k >= 1 ? goal : { x: this.from.x + (goal.x - this.from.x) * k, y: this.from.y + (goal.y - this.from.y) * k, z: this.from.z + (goal.z - this.from.z) * k };
+    // pendule : l'anse retarde sur la main, la flamme finit de se balancer après l'arrêt
+    const ax = (p.vel.x - this.lastVx) / Math.max(dt, 1e-3); this.lastVx = p.vel.x;
+    this.swingV += (-ax * .012 - this.swing * 95 - this.swingV * 5) * dt; this.swing += this.swingV * dt;
+    if (l.carried && hero.speed > 10) this.swingV += Math.sin(hero.phase * Math.PI * 4) * 34 * dt;
+    this.prevShown = this.shown;
+    this.shown = l.carried ? { x: this.at.x + this.swing * 1.6, y: this.at.y, z: this.at.z - Math.abs(this.swing) * .3 } : this.at;
+  }
+
+  /** Lumière de la lanterne ; null si éteinte. `shown` : version qui bouge, pour l'image. */
+  lightOf(shown: boolean): Light | null {
+    if (this.power < .012) return null;
+    const p = this.w.player, raise = Math.min(1, Math.max(0, (this.h - FLAME.carried) / (FLAME.raised - FLAME.carried)));
+    return { id: 'lanterne', pos: shown ? this.shown : this.at, radius: LANTERN.radius * (.45 + .55 * this.power) * (1 + .12 * raise), color: LANTERN.color, intensity: this.power * (p.veiled ? .7 : 1), flicker: .35, castsShadow: true };
+  }
+}
+
+export const brazierLight = (b: BrazierState, power: number): Light => ({ id: 'feu:' + b.id, pos: { x: b.pos.x, y: b.pos.y, z: fireZ(b) }, radius: b.radius, color: b.model === 'bougie' ? [1, .74, .42] : [1, .6, .28], intensity: power * (b.model === 'bougie' ? .8 : 1.1), flicker: .5, castsShadow: true });

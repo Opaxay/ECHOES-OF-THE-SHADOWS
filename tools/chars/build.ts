@@ -1,0 +1,33 @@
+/**
+ * CUISSON des personnages.  npx tsx tools/chars/build.ts [perso] [motif de clip]
+ * Sans argument : tout. Avec un motif : seuls ces clips sont recuits, les autres viennent du cache.
+ */
+import { fork } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { serialize } from 'node:v8';
+import { fileURLToPath } from 'node:url';
+import { CACHE } from './cache';
+import type { V } from './math';
+import { heroJobs } from './hero_clips';
+import { veilleurJobs } from './veilleur_clips';
+import { corbeauJobs } from './corbeau';
+import { LIT_Z, lanternClips } from './lantern';
+import { pack, readClips } from './pack';
+import type { Jobs } from './types';
+
+/** la lanterne posée voyage dans l'atlas du héros */
+const lantern = (): Jobs => Object.fromEntries(Object.entries({ lantern_lit: 8, lantern_out: 1 }).map(([k, fps]) => [k, () => ({ fps, loop: true, shots: lanternClips()[k as 'lantern_lit'].map(frame => ({ frame, flame: [0, 0, LIT_Z] as V })) })]));
+const JOBS: Record<string, Jobs> = { hero: { ...heroJobs(), ...lantern() }, veilleur: veilleurJobs(), corbeau: corbeauJobs() };
+const [who = '.', pat = '.', part] = process.argv.slice(2);
+const list = Object.entries(JOBS).filter(([k]) => new RegExp(who).test(k)).flatMap(([k, j]) => Object.keys(j).filter(n => new RegExp(pat).test(n)).map(n => [k, n] as const));
+const WORKERS = 3;
+if (part !== undefined) for (let i = +part; i < list.length; i += WORKERS) { const [k, n] = list[i]!; mkdirSync(`${CACHE}/${k}`, { recursive: true }); writeFileSync(`${CACHE}/${k}/${n}.bin`, serialize(JOBS[k]![n]!())); }
+else {
+  const t = Date.now(); await Promise.all(Array.from({ length: WORKERS }, (_, i) => new Promise<void>((ok, ko) => fork(fileURLToPath(import.meta.url), [who, pat, String(i)]).on('exit', c => c ? ko(new Error('cuisson ratée')) : ok()))));
+  const out = fileURLToPath(new URL('../../public/art/chars', import.meta.url));
+  for (const k of Object.keys(JOBS)) {
+    const all = readClips(`${CACHE}/${k}`), miss = Object.keys(JOBS[k]!).filter(n => !all[n]); if (miss.length) { console.log(`${k} : clips jamais cuits, atlas non écrit (${miss.length})`); continue; }
+    if (list.some(([q]) => q === k)) console.log(k, pack(Object.fromEntries(Object.keys(JOBS[k]!).map(n => [n, all[n]!])), `${out}/${k}`));
+  }
+  console.log(`${list.length} clips en ${((Date.now() - t) / 1000).toFixed(1)} s`);
+}

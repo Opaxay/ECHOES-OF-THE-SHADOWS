@@ -1,0 +1,119 @@
+/**
+ * EN JEU : le sac et les touches, et rien d'autre. Jamais un mot, jamais une jauge.
+ * Le sac est un pan de la cape du héros : quatre poches cousues qui se déroulent quand on s'en sert, puis s'en vont.
+ * L'objet choisi est vu à contre-jour, comme tout ce qui compte dans ce monde.
+ */
+import type { Flip, ItemId, Pixels, Vec2, Vec3 } from '../core/types';
+import { MODELS } from '../art/models';
+import { silhouette } from '../art/voxsprite';
+import type { GameInput } from '../input/input';
+import { bayer, Buf, clamp, easeOut, hash, hex, RAMP, smooth } from './gfx';
+import { codeFor, drawIcon, ICON_H, iconWidth } from './icons';
+import type { Options } from './options';
+import type { HintId, HudWorld } from './index';
+
+const POCKET = 32, BAG_W = POCKET * 4 + 9, BAG_H = 37;
+const STAY = 2.1;
+/** Gestes que l'on maintient : l'icône reste enfoncée plus longtemps. */
+const HELD = new Set<HintId>(['veil', 'raise']);
+
+interface Hint { id: HintId; at: Vec3 | null; ttl: number; age: number; done: boolean; out: number }
+
+export class Hud {
+  private time = 0; private bagT = 0; private stay = 0; private sel = 0; private shake = 0;
+  private seen = ''; private readonly bump = [0, 0, 0, 0];
+  private hint: Hint | null = null; readonly learned = new Set<string>();
+  private readonly cloth = this.weave();
+  constructor(private readonly input: GameInput, private readonly options: Options) {}
+
+  // ───── sac ─────
+  showBag(full = false) { this.stay = STAY; if (full) this.shake = 1; }
+  private watch(w: HudWorld) {
+    const p = w.player, h = w.hand, pose = h?.out ? h.pose?.[p.slot] : undefined, key = `${p.bag.join()}|${p.slot}|${h?.out ? 1 : 0}|${pose ? `${pose.yaw},${pose.flip}` : ''}`;
+    if (key === this.seen) return; const first = this.seen === ''; if (!first) { const was = this.seen.split('|')[0]!.split(','); p.bag.forEach((it, i) => { if ((it ?? '') !== was[i]) this.bump[i] = 1; }); this.stay = STAY; } this.seen = key;
+  }
+  /** Le pan d'étoffe, tissé une fois : bords effilochés, coutures, plis. */
+  private weave() {
+    const b = new Buf(BAG_W + 8, BAG_H + 4), R = RAMP.robe;
+    for (let y = 0; y < BAG_H; y++) for (let x = 0; x < BAG_W; x++) {
+      const fray = Math.floor(hash(y >> 1, x < 9 ? 1 : 2) * 3), low = Math.floor(hash(x >> 1, 9) * 2.4); if (x < fray || x >= BAG_W - fray || y < low * .5) continue;
+      const fold = Math.sin(x * .09 + 1) * .5 + Math.sin(x * .21 + y * .05) * .25, i = Math.round(clamp(1.1 + fold * .7 + (bayer(x, y) - .5) * .8, 0, 2)); b.set(x + 4, y + 2, R[i]!);
+    }
+    for (let i = 0; i < 4; i++) for (let y = 0; y < POCKET - 3; y++) for (let x = 0; x < POCKET - 2; x++) {
+      const X = 9 + i * POCKET + x, Y = 6 + y, e = x === 0 || x === POCKET - 3 || y === POCKET - 4, r = (x < 2 || x > POCKET - 5) && y > POCKET - 6; if (r) continue;
+      if (e) b.set(X, Y, (x + y) % 4 < 2 ? hex('a8b8e0') : R[0]!); else b.set(X, Y, y < 2 ? R[2]! : R[(bayer(x, y) + y / 60) > .75 ? 0 : 1]!);
+    }
+    // le cordon : un fil de l'écharpe
+    for (let x = 0; x < BAG_W - 2; x++) { const y = 3 + Math.round(Math.sin(x * .13) * .8); b.set(x + 5, y, RAMP.echarpe[1]!); if (x % 3 === 0) b.set(x + 5, y, RAMP.echarpe[2]!); }
+    return b;
+  }
+  private drawBag(b: Buf, w: HudWorld) {
+    const k = easeOut(this.bagT); if (k <= 0) return;
+    const p = w.player, out = !!w.hand?.out, x0 = 240 - (this.cloth.w >> 1) + (this.shake > 0 ? Math.round(Math.sin(this.shake * 22) * 3 * this.shake) : 0), y0 = 270 - Math.round((BAG_H - 1) * k) - 3;
+    b.blit(this.cloth, x0, y0);
+    for (let i = 0; i < 4; i++) {
+      const px = x0 + 9 + i * POCKET, py = y0 + 6 - Math.round(Math.sin(this.bump[i]! * Math.PI) * 3), near = clamp(1 - Math.abs(this.sel - i)), it = p.bag[i] ?? null, glow = near * (it ? (out && i === p.slot ? 1 : .72) : .3);
+      if (glow > .02) for (let y = 1; y < POCKET - 5; y++) for (let x = 1; x < POCKET - 3; x++) {
+        const r = Math.hypot(x - 14.5, (y - 17) * 1.05) / 19, t = glow * (1.02 - r * r * .85) + (bayer(x, y) - .5) * .16; if (t > .12) b.set(px + x, py + y, RAMP.pierre[Math.round(clamp(t) * 7)]!);
+      }
+      if (!it) continue;
+      const pose = w.hand?.pose?.[i] ?? { yaw: 0, flip: 0 as Flip }, s = icon(it, pose.yaw, pose.flip), dark = hex('0d0b1e'), X = px + 14 - (s.w >> 1), Y = py + 27 - s.h - Math.max(0, (24 - s.h) >> 1);
+      for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.on[y * s.w + x]) b.set(X + x, Y + y, near > .4 ? dark : (y === 0 || !s.on[(y - 1) * s.w + x]) ? hex('a8b8e0') : hex('5f7cc8'));
+    }
+  }
+
+  // ───── touches ─────
+  /** Montre la touche tant que c'est utile ; la première demande tient seule 7 s. */
+  show(id: HintId, at: Vec3 | null) {
+    if (this.learned.has(id)) return; const h = this.hint;
+    if (h && h.id === id && !h.done) { h.at = at ?? h.at; h.ttl = Math.max(h.ttl, .3); return; }
+    if (h && !h.done && h.ttl > 0) return; // une seule à la fois : la suivante attendra
+    this.hint = { id, at, ttl: 7, age: 0, done: false, out: 0 };
+  }
+  hide(id: HintId) { if (this.hint?.id === id) this.hint.ttl = 0; }
+  private performed(id: HintId) { const i = this.input; return id === 'move' ? Math.hypot(i.move.x, i.move.y) > .3 : id === 'aim' ? Math.hypot(i.aimStick.x, i.aimStick.y) > .3 || i.pointer.moved : i.pressed(id); }
+
+  private drawHint(b: Buf, w: HudWorld | null, cam: Vec2) {
+    const h = this.hint; if (!h) return; const { input } = this, pad = input.device === 'pad', kind = this.options.pad === 'auto' ? input.padKind : this.options.pad, t = h.age;
+    const at = h.at ?? (w ? { x: w.player.pos.x, y: w.player.pos.y, z: w.player.z + 36 } : null), sx = at ? at.x - cam.x : 240, sy = at ? at.y - at.z - cam.y : 230;
+    const k = easeOut(t / .3) * (1 - smooth(0, 1, h.out)), rise = h.done ? Math.round(h.out * 5) : 0, bob = Math.sin(t * 2.4) > .3 ? 1 : 0;
+    // appui, relâche : une respiration, tenue longue pour les gestes maintenus
+    const beat = t % (HELD.has(h.id) ? 2.4 : 1.5), down = h.done || (HELD.has(h.id) ? beat > .7 && beat < 2 : beat > .9 && beat < 1.15);
+    const layer = this.layer; layer.clear(); let W: number, H = ICON_H + 1;
+    const at0 = 6;
+    if (h.id === 'move' && !pad) {
+      const c = (a: 'up' | 'left' | 'down' | 'right') => codeFor(a, input, 'kbm') ?? 'ArrowUp', turn = Math.floor(t * 1.6) % 4, L = c('left'), D = c('down'), R = c('right'), U = c('up'), wl = iconWidth(L, input), wd = iconWidth(D, input), wu = iconWidth(U, input);
+      drawIcon(layer, U, at0 + wl + 1 + ((wd - wu) >> 1), at0, input, { down: turn === 0 }); let x = at0; x += drawIcon(layer, L, x, at0 + 14, input, { down: turn === 1 }) + 1; x += drawIcon(layer, D, x, at0 + 14, input, { down: turn === 2 }) + 1; x += drawIcon(layer, R, x, at0 + 14, input, { down: turn === 3 }); W = x - at0; H = 28;
+    } else {
+      const code = h.id === 'move' ? 'PadL' : h.id === 'aim' ? (pad ? 'PadR' : 'Mouse') : codeFor(h.id, input, pad ? 'pad' : 'kbm'); if (!code) return;
+      W = drawIcon(layer, code, at0, at0, input, { down, t }, kind);
+    }
+    const X = Math.round(clamp(sx - W / 2, 4, 476 - W)), Y = Math.round(clamp(sy - H - 8 - bob - rise, 4, 262 - H));
+    for (let y = 0; y < H + 6; y++) for (let x = 0; x < W + 4; x++) { const c = layer.get(at0 + x - 2, at0 + y - 4); if (c && k > bayer(x, y) * .98) b.set(X + x - 2, Y + y - 4, c); }
+  }
+  private readonly layer = new Buf(90, 44);
+
+  update(dt: number) {
+    this.time += dt; this.stay = Math.max(0, this.stay - dt); this.shake = Math.max(0, this.shake - dt * 2.6); this.bagT = clamp(this.bagT + (this.stay > 0 ? dt / .2 : -dt / .32));
+    for (let i = 0; i < 4; i++) this.bump[i] = Math.max(0, this.bump[i]! - dt / .3);
+    const h = this.hint; if (!h) return; h.age += dt; h.ttl -= dt;
+    if (!h.done && this.performed(h.id)) { h.done = true; this.learned.add(h.id); }
+    if (h.done || h.ttl <= 0) { h.out += dt / .35; if (h.out >= 1) this.hint = null; }
+  }
+  draw(b: Buf, w: HudWorld | null, cam: Vec2) {
+    if (w) { this.watch(w); this.sel += (w.player.slot - this.sel) * .3; if (Math.abs(w.player.slot - this.sel) < .02) this.sel = w.player.slot; this.drawBag(b, w); }
+    this.drawHint(b, w, cam);
+  }
+  /** Oublie l'état du sac (changement de lieu) : il ne doit pas surgir tout seul. */
+  forget() { this.seen = ''; this.stay = 0; this.hint = null; }
+}
+
+interface Icon { w: number; h: number; on: Uint8Array }
+const icons = new Map<string, Icon>();
+/** Silhouette de l'objet réduite pour tenir dans une poche, par vote de surface : les barreaux restent des barreaux. */
+export function icon(id: ItemId, yaw: number, flip: Flip, max = 24): Icon {
+  const key = `${id},${yaw},${flip},${max}`; let r = icons.get(key); if (r) return r;
+  const s: Pixels = silhouette(MODELS[id], yaw, flip), k = Math.max(1, s.w / (max + 2), s.h / max), w = Math.max(1, Math.round(s.w / k)), h = Math.max(1, Math.round(s.h / k)), on = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let n = 0; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const X = Math.min(s.w - 1, Math.floor((x + (i + .5) / 4) * s.w / w)), Y = Math.min(s.h - 1, Math.floor((y + (j + .5) / 4) * s.h / h)); if (s.data[(Y * s.w + X) * 4 + 3]) n++; } on[y * w + x] = n >= 7 ? 1 : 0; }
+  icons.set(key, r = { w, h, on }); return r;
+}

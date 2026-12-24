@@ -1,0 +1,330 @@
+/**
+ * LE MONDE. Simulation à pas fixe (1/60 s), déterministe, sans rendu ni son obligatoires : elle tourne telle quelle dans Node.
+ * Ce fichier tient l'état et l'ordre des choses ; chaque comportement vit dans son module.
+ */
+import { DT, VIEW_H, VIEW_W, type Action, type AudioEngine, type DrawSprite, type Flip, type FloorMat, type Input, type ItemId, type Light, type MusicId, type Occluder, type PlacedObject, type PropId, type Puppet, type Rect, type RoomDef, type SaveData, type Scene, type Screen, type SfxId, type SfxOpts, type SpriteSet, type Vec2, type Vec3 } from '../core/types';
+import type { BrazierState, BurstKind, EchoScene, Hotspot, Lantern, Level, LevelId, Player, Script, ShapeId, Watcher, World } from '../levels/api';
+import { PUPPET_ANIMS, updatePuppet } from '../puppets/index';
+import { Beliefs, type ShapeOptions } from './beliefs';
+import { Camera } from './camera';
+import { Crow } from './crow';
+import { Rand, clamp, damp, dist, inPoly, inRect, polyDist, pushOut } from './geom';
+import { Hand } from './hand';
+import { bodyRadius, shapeOf, topAt, type Models } from './items';
+import { LanternCtl, brazierLight, fireZ } from './lantern';
+import { Particles } from './particles';
+import { Hero } from './player';
+import { buildScene } from './scene';
+import { Scripts } from './scripts';
+import { Snuff } from './snuff';
+import { Watchers } from './watcher';
+
+export interface Chars { hero: SpriteSet; veilleur: SpriteSet; corbeau: SpriteSet }
+export interface WorldDeps {
+  audio: AudioEngine; input: Input; models: Models;
+  /** sprites des personnages ; absents des tests, la simulation s'en passe */
+  chars?: Chars | null;
+  /** le monde est au noir et demande un autre lieu : charger, puis appeler enter() */
+  onGoto?: (level: LevelId, checkpoint: string) => void;
+  onSave?: (d: SaveData) => void;
+  /** touche à montrer au joueur ; appelé à chaque pas tant que c'est utile */
+  onHint?: (id: HintId, at: Vec3) => void;
+  onEnd?: () => void;
+  /** le sac déborde : l'interface le secoue */
+  onFull?: () => void;
+}
+export type HintId = Action | 'move' | 'aim';
+/** Progression passée d'un lieu à l'autre. */
+export type Progress = Pick<SaveData, 'bag' | 'grace' | 'flags' | 'journal' | 'playSeconds'>;
+interface Meta { pickable: boolean; top?: number }
+/** Au-delà de cette hauteur, un bloc du décor est un mur ; en dessous, on peut poser dessus. */
+const TABLE_MAX = 40;
+const newPost = (): Scene['post'] => ({ fade: 0, fadeColor: [0, 0, 0], shake: 0, flash: 0, vignette: .35, snuff: 0, echoWave: 0, desat: 0 });
+
+export class GameWorld implements World {
+  level!: Level; room!: RoomDef;
+  time = 0; tick = 0;
+  /** temps de l'image : continue pendant les ralentis, se fige à l'arrêt sur image */
+  clock = 0;
+  player: Player = { pos: { x: 0, y: 0 }, vel: { x: 0, y: 0 }, facing: 's', radius: 6, z: 0, bag: [null, null, null, null], slot: 0, hasLantern: true, hasBell: true, veiled: false, raised: false, frozen: false, anim: null, visible: true };
+  lantern: Lantern = { lit: true, carried: true, pos: { x: 0, y: 0, z: 0 } };
+  objects: PlacedObject[] = []; puppets = new Map<string, Puppet>(); watchers: Watcher[] = []; braziers: BrazierState[] = []; lights: Light[] = [];
+  hotspots: Hotspot[] = []; extraSprites: DrawSprite[] = []; flags: Record<string, number> = {};
+  grace = 0; post = newPost(); ambience!: RoomDef['ambience'];
+  readonly audio: AudioEngine; readonly input: Input; readonly models: Models; readonly chars: Chars | null;
+
+  // ── rouages (publics pour les modules voisins et les tests) ──
+  readonly rand = new Rand(20260);
+  readonly hero = new Hero(this); readonly hand = new Hand(this); readonly lamp = new LanternCtl(this); readonly beliefs = new Beliefs(this);
+  readonly watcherAI = new Watchers(this); readonly snuffing = new Snuff(this); readonly crowBird = new Crow(this); readonly camera = new Camera();
+  readonly dots = new Particles(this.rand); readonly scripts = new Scripts();
+  /** scripts du coeur, sur le temps réel : ni ralentis ni figés */
+  readonly system = new Scripts();
+  journal: string[] = []; playSeconds = 0; checkpointId = 'start';
+  /** secousse, voile noir de la noyade, réveil : effets du coeur ajoutés à `post` sans écraser ceux du niveau */
+  heroFade = 0; sleeping = false;
+  /** visuel d'un objet qu'on vient de lâcher : décalage de hauteur qui retombe */
+  readonly lifts = new Map<number, number>();
+  private meta = new Map<number, Meta>(); private uid = 1; private fires = new Map<string, number>(); private fireProps = new Map<BrazierState, PlacedObject>();
+  private echoOf: { scene: EchoScene; stop: () => void } | null = null; private echoOwn = new Set<string>(); private echoScripting = false; private echoGone = new Map<string, number>(); echoAmount = 0;
+  private bellCool = 0; private heavy = 0; private leaving: { level: LevelId; checkpoint: string } | null = null; private fadeRuns = 0; private heroGlow = 0;
+  private musicId: MusicId = 'silence'; private hushed = false; private lightsCache: Light[] | null = null; private castersCache: PlacedObject[] | null = null; private loops = new Set<string>();
+
+  constructor(private deps: WorldDeps) {
+    const a = deps.audio; this.input = deps.input; this.models = deps.models; this.chars = deps.chars ?? null;
+    // on retient la musique demandée pour pouvoir la faire taire un instant puis la rendre
+    this.audio = { unlock: () => a.unlock(), music: (id, f) => { this.musicId = id; if (!this.hushed) a.music(id, f); }, tension: v => a.tension(v), echo: v => a.echo(v), sfx: (id, o) => a.sfx(id, o), loop: (k, id, o) => a.loop(k, id, o), listener: (x, y) => a.listener(x, y), volumes: v => a.volumes(v), update: dt => a.update(dt) };
+  }
+
+  // ═════════ entrée dans un lieu ═════════
+  enter(level: Level, checkpoint: string, keep?: Progress) {
+    this.system.clear(); this.scripts.clear(); this.snuffing.clear(); this.beliefs.clear(); this.watcherAI.clear(); this.hand.reset(); this.dots.clear(); this.crowBird.clear();
+    for (const k of this.loops) this.deps.audio.loop(k, 'fire', null); this.loops.clear();
+    if (keep) { this.player.bag = [0, 1, 2, 3].map(i => keep.bag[i] ?? null); this.grace = keep.grace; this.flags = { ...keep.flags }; this.journal = [...keep.journal]; this.playSeconds = keep.playSeconds; }
+    this.leans.clear(); this.level = level; this.room = level.room; this.checkpointId = checkpoint; this.leaving = null; this.echoOf = null; this.echoOwn.clear(); this.echoGone.clear(); this.echoAmount = 0; this.sleeping = false; this.heroFade = 0; this.heavy = 0; this.hushed = false;
+    this.objects = []; this.platforms.clear(); this.meta.clear(); this.lifts.clear(); this.puppets.clear(); this.watchers = []; this.braziers = []; this.fires.clear(); this.fireProps.clear(); this.hotspots = []; this.extraSprites = [];
+    // copies : un niveau peut moduler lumières et ambiance sans abîmer la définition de la salle
+    this.lights = structuredClone(this.room.lights); this.ambience = structuredClone(this.room.ambience); this.post = newPost(); this.lightsCache = this.castersCache = null;
+    Object.assign(this.player, { frozen: false, anim: null, animSpeed: 1, visible: true, veiled: false, raised: false, facing: 's', hasBell: true }); Object.assign(this.lantern, { lit: true, carried: true }); this.player.hasLantern = true;
+    this.hero.teleport(this.spawnOf(checkpoint) ?? { x: this.room.art.w / 2, y: this.room.art.h / 2 });
+    this.camera.focus = null; this.camera.bounds = { x: 0, y: 0, w: this.room.art.w, h: this.room.art.h }; this.camera.snap();
+    this.post.fade = 1; const runs = this.fadeRuns; level.init(this, checkpoint);
+    // un niveau qui s'ouvre sur une cinématique (héros gelé) ou lance son propre fondu garde la main sur le noir
+    if (this.fadeRuns === runs && !this.player.frozen) this.system.run(this.fade(0, 1.1));
+    this.hero.prev = { ...this.player.pos }; this.hero.shore = { ...this.player.pos }; this.lamp.power = this.lantern.lit ? 1 : 0; this.syncFires(0); this.lamp.settleIn();
+    this.camera.update(DT, this.player.pos, this.player.z, this.player.vel, { x: 0, y: 0 });
+  }
+  spawnOf(id: string): Vec2 | null { const s = this.room.spawn; return s[id] ?? s.start ?? Object.values(s)[0] ?? null; }
+  progress(): Progress { return { bag: this.player.bag.filter((b): b is ItemId => b !== null), grace: this.grace, flags: { ...this.flags }, journal: [...this.journal], playSeconds: this.playSeconds }; }
+
+  /** docs/SPOILERS.md §4 : les ombres s'inclinent d'un rien vers nous, ou loin de nous. Retiré avant que le niveau ne lise les positions. */
+  private leans = new Map<Puppet, number>();
+  private unlean() { for (const [p, d] of this.leans) p.x -= d; this.leans.clear(); }
+  private lean() {
+    if (Math.abs(this.grace) < .12) return; const h = this.player.pos;
+    for (const p of this.puppets.values()) { if (p.echo || p.floor) continue; const y = this.screen(p.screenId)?.y ?? -999, dx = h.x - p.x, d = Math.hypot(dx, h.y - y); if (d > 80 || h.y < y || Math.abs(dx) < 3) continue; const k = Math.sign(dx) * this.grace * 3 * (1 - d / 80); p.x += k; this.leans.set(p, k); }
+  }
+
+  // ═════════ un pas ═════════
+  step() {
+    if (!this.level) return;
+    this.unlean(); this.tick++; this.playSeconds += DT; this.lightsCache = this.castersCache = null;
+    this.system.update(DT);
+    const dt = DT * this.timeScale(); this.time += dt; if (!this.snuffing.freeze || this.post.snuff > 0) this.clock += DT;
+    if (dt > 0) {
+      this.bellCool = Math.max(0, this.bellCool - dt); if (this.input.pressed('bell')) this.ring();
+      this.hero.update(dt); this.lightsCache = null; this.lamp.update(dt); this.lightsCache = null;
+      this.hand.update(dt); this.castersCache = null; this.syncFires(dt);
+      this.watcherAI.update(dt); this.lightsCache = null; this.snuffing.record(dt);
+      this.scripts.update(dt); this.level.update(this, dt);
+      this.updatePuppets(dt); this.lightsCache = this.castersCache = null; this.beliefs.update(dt); this.crowBird.update(dt);
+      for (const [k, v] of this.lifts) { const n = v - (60 + (6 - Math.min(6, v)) * 10) * dt; if (n <= 0) { this.lifts.delete(k); const o = this.object(k); if (o) this.landed(o); } else this.lifts.set(k, n); }
+      this.dots.update(dt, this.time, this.room, { ...this.camera.pos, w: VIEW_W, h: VIEW_H }, (at, mat) => this.sfx('drip', at, { gain: mat === 'water' ? .8 : .5 }), (x, y) => this.floorAt(x, y));
+    }
+    this.updateEcho(DT); this.updateMood(DT); this.lean();
+    this.camera.update(DT, this.player.pos, this.player.z, this.snuffing.active ? { x: 0, y: 0 } : this.player.vel, { x: 0, y: 0 });
+    this.teach(); this.audio.listener(this.player.pos.x, this.player.pos.y); this.syncLoops();
+  }
+  private timeScale() { return this.snuffing.freeze ? 0 : this.heavy > 0 ? .45 + .55 * clamp(1 - this.heavy / 1.1, 0, 1) : 1; }
+  private updateMood(dt: number) {
+    this.heavy = Math.max(0, this.heavy - dt); this.post.flash = Math.max(0, this.post.flash - dt * 2.4);
+    // docs/SPOILERS.md §4 : monte en plusieurs minutes, jamais d'un coup
+    const far = { puits: 0, lavoir: .35, seuil: .75, dehors: 1 }[this.level.id] ?? 0; this.heroGlow = damp(this.heroGlow, Math.abs(this.grace) * .16 * far, .03, dt);
+  }
+  /** nature affichée de l'ombre du héros : signe franc, passage lent */
+  private natureShown = 0;
+  heroShadow(): Scene['heroShadow'] { this.natureShown = clamp(this.grace * 1.8, -1, 1); return { pos: this.player.pos, strength: this.player.visible ? Math.min(.16, this.heroGlow) : 0, nature: this.natureShown }; }
+
+  // ═════════ sol, obstacles, appuis ═════════
+  floorAt(x: number, y: number): FloorMat {
+    const c = this.beliefs.corridor(x, y); if (c && this.overVoidRaw(x, y)) return c.shadow ? 'shadow' : 'wood';
+    const f = this.room.floors; if (f) for (let i = f.length - 1; i >= 0; i--) if (inPoly(f[i]!.poly, x, y)) return f[i]!.mat;
+    return 'stone';
+  }
+  private overVoidRaw(x: number, y: number) { return this.room.voids.some(v => inPoly(v, x, y)); }
+  overVoid(x: number, y: number) { return this.overVoidRaw(x, y) && !this.beliefs.corridor(x, y); }
+  nearVoid(x: number, y: number, r: number) { return this.room.voids.some(v => polyDist(v, x, y) < r); }
+  openCorridor(x: number, y: number, pad: number) { return this.beliefs.corridor(x, y, pad) !== null; }
+  ladderAt(x: number, y: number | null, z: number, slack: number) { return this.beliefs.ladder(x, y === null ? null : y - 6, z, slack); }
+  onShadowLadder(z: number) { return this.beliefs.onShadow(z, this.player.pos.x); }
+  private platforms = new Map<string, { rect: Rect; z: number }>();
+  setPlatform(id: string, on: boolean, rect: Rect, z: number) { if (on) this.platforms.set(id, { rect, z }); else this.platforms.delete(id); }
+  platformUnder(p: Vec2, z: number) { if (z <= 0) return null; for (const f of this.platforms.values()) if (Math.abs(f.z - z) < 1 && inRect(f.rect, p.x, p.y, 2)) return f; return null; }
+  platformNear(x: number, z: number) { for (const f of this.platforms.values()) if (Math.abs(f.z - z) < 9 && x >= f.rect.x && x <= f.rect.x + f.rect.w) return f; return null; }
+  /** corps ronds contre lesquels le héros bute */
+  bodies() {
+    const out = this.objects.map(o => ({ x: o.pos.x, y: o.pos.y, r: o.pos.z < 16 ? bodyRadius(this.models, o) : 0 })).filter(c => c.r > 0);
+    if (!this.lantern.carried && this.lantern.pos.z < 4) out.push({ x: this.lantern.pos.x, y: this.lantern.pos.y, r: 1.5 }); return out;
+  }
+  clearSpot(p: Vec2, r: number): Vec2 { const q = pushOut(p, r, [...this.room.solids, ...this.room.voids]); return { x: Math.round(q.x), y: Math.round(q.y) }; }
+  private low(o: Occluder) { return o.z1 <= TABLE_MAX && o.z0 < 4 && !o.noSupport; }
+  supportAt(x: number, y: number): number { return this.supportFor(x, y, null); }
+  private supportFor(x: number, y: number, skip: PlacedObject | null): number {
+    let z = 0;
+    for (const o of this.room.occluders) if (this.low(o) && (o.kind === 'box' ? x >= o.x0 && x <= o.x1 && y >= o.y0 && y <= o.y1 : Math.hypot(x - o.x, y - o.y) <= o.r)) z = Math.max(z, o.z1);
+    for (const o of this.objects) {
+      if (o === skip || !o.visible || (skip && o.pos.z >= skip.pos.z + 1)) continue; const top = this.meta.get(o.uid)?.top, s = shapeOf(this.models, o.model, o.flip);
+      z = Math.max(z, top !== undefined ? (Math.hypot(x - o.pos.x, y - o.pos.y) < s.r ? o.pos.z + top : 0) : (h => (h ? o.pos.z + h : 0))(topAt(this.models, o, x, y)));
+    }
+    return Math.round(z);
+  }
+  /** hauteurs d'appui à portée de regard autour d'un point de l'écran */
+  supportHeights(v: Vec2): number[] {
+    const s = new Set<number>(); for (const o of this.room.occluders) if (this.low(o)) s.add(o.z1);
+    for (const o of this.objects) if (Math.abs(o.pos.x - v.x) < 24 && Math.abs(o.pos.y - v.y) < 60) { const h = this.supportAt(o.pos.x, o.pos.y); if (h > 0) s.add(h); const t = this.meta.get(o.uid)?.top; if (t) s.add(o.pos.z + t); }
+    return [...s];
+  }
+
+  // ═════════ objets ═════════
+  addObject(model: ItemId | PropId, pos: Vec3, yaw = 0, flip: Flip = 0, opts: { pickable?: boolean; top?: number } = {}): PlacedObject {
+    const o: PlacedObject = { uid: this.uid++, model, pos: { ...pos }, yaw: ((yaw % 16) + 16) % 16, flip, castsShadow: true, visible: true };
+    this.objects.push(o); this.meta.set(o.uid, { pickable: opts.pickable ?? !PROPS.has(model), top: opts.top }); this.castersCache = null; return o;
+  }
+  removeObject(uid: number) { const i = this.objects.findIndex(o => o.uid === uid); if (i < 0) return; this.objects.splice(i, 1); this.meta.delete(uid); this.lifts.delete(uid); this.castersCache = null; this.settle(); }
+  object(uid: number) { return this.objects.find(o => o.uid === uid) ?? null; }
+  pickable(o: PlacedObject) { return o.visible && (this.meta.get(o.uid)?.pickable ?? false); }
+  casters() { if (!this.castersCache) { this.castersCache = this.objects.filter(o => o.castsShadow); const h = this.hand.held(); if (h) this.castersCache.push(h); } return this.castersCache; }
+  bagFull() { this.sfx('bag_full', this.player.pos); this.deps.onFull?.(); }
+  drop(o: PlacedObject, from: number) { this.lifts.set(o.uid, from); }
+  private landed(o: PlacedObject) { this.sfx('item_put', o.pos, { rate: .94 + this.rand.next() * .12 }); this.burst('dust', { ...o.pos, z: o.pos.z + 1 }, 4); }
+  stackedOn(o: PlacedObject) { const s = shapeOf(this.models, o.model, o.flip); return this.objects.filter(q => q !== o && q.pos.z > o.pos.z + 1 && q.pos.z <= o.pos.z + s.height + 1 && Math.hypot(q.pos.x - o.pos.x, q.pos.y - o.pos.y) < s.reach); }
+  /** Ce qui n'est plus soutenu tombe, du plus bas au plus haut. */
+  settle() { for (const o of [...this.objects].sort((a, b) => a.pos.z - b.pos.z)) { if (o.pos.z < 1 || !this.meta.get(o.uid)?.pickable) continue; const z = this.supportFor(o.pos.x, o.pos.y, o); if (z < o.pos.z - 1) { this.drop(o, o.pos.z - z); o.pos.z = z; } } }
+
+  // ═════════ lumières ═════════
+  private syncFires(dt: number) {
+    for (const b of this.braziers) {
+      if (!this.fireProps.has(b)) this.fireProps.set(b, this.objects.find(o => o.model === (b.model ?? 'brasero') && dist(o.pos, b.pos) < 3) ?? this.addObject(b.model ?? 'brasero', { x: b.pos.x, y: b.pos.y, z: b.z ?? 0 }));
+      const p = this.fires.get(b.id) ?? (b.lit ? 1 : 0), n = dt ? damp(p, b.lit ? 1 : 0, b.lit ? 5 : 22, dt) : b.lit ? 1 : 0; this.fires.set(b.id, n);
+      if (b.lit && this.rand.chance(dt * (b.model === 'bougie' ? .5 : 3.2))) this.burst('ember', { x: b.pos.x, y: b.pos.y + 1, z: fireZ(b) + 3 }, 1);
+    }
+    for (const [b, o] of this.fireProps) if (!this.braziers.includes(b)) { this.fireProps.delete(b); this.removeObject(o.uid); }
+  }
+  setBrazier(id: string, lit: boolean, loud = false) {
+    const b = this.braziers.find(q => q.id === id); if (!b || b.lit === lit) return; b.lit = lit; this.lightsCache = null; const at = { x: b.pos.x, y: b.pos.y, z: fireZ(b) };
+    this.sfx(lit ? 'brazier_light' : 'brazier_out', b.pos); this.burst(lit ? 'ember' : 'ash', at, lit ? 14 : 12); if (!lit) this.burst('ember', at, 8); this.noise(b.pos, loud ? 0 : lit ? 70 : 60);
+  }
+  get canKindle() { return this.player.hasLantern && this.lantern.carried && this.lantern.lit && !this.player.veiled; }
+  allLights(): Light[] { return (this.lightsCache ??= this.collectLights(false)); }
+  collectLights(shown: boolean): Light[] {
+    const out: Light[] = [], l = this.lamp.lightOf(shown); if (l) out.push(l);
+    for (const b of this.braziers) { const p = this.fires.get(b.id) ?? 0; if (p > .02) out.push(brazierLight(b, p)); }
+    for (const q of this.lights) if (q.intensity > 0) out.push(q); return out;
+  }
+  mainLight(at: Vec3): Light | null {
+    let best: Light | null = null, bs = 0; for (const l of this.allLights()) { if (!l.castsShadow) continue; const k = 1 - Math.hypot(l.pos.x - at.x, l.pos.y - at.y, l.pos.z - at.z) / l.radius, s = k > 0 ? l.intensity * k * k : 0; if (s > bs) { bs = s; best = l; } } return best;
+  }
+
+  // ═════════ ombres ═════════
+  screen(id: string): Screen | null { return this.room.screens.find(s => s.id === id) ?? null; }
+  mask(q: Parameters<World['mask']>[0]) { return this.beliefs.mask(q); }
+  findShape(shape: ShapeId, screenId: string, rect: Rect, o?: ShapeOptions) { return this.beliefs.shape(shape, screenId, rect, o); }
+  bridgeCoverage(corridor: Rect, dir: 'x' | 'y') { return this.beliefs.bridge(corridor, dir); }
+  setSolidShadow(id: string, on: boolean, rect: Rect, onFloor: boolean, screenId?: string) { this.beliefs.solid(id, on, rect, onFloor, true, screenId); }
+  setLadder(id: string, on: boolean, rect: Rect, screenId?: string) { this.beliefs.solid(id, on, rect, false, false, screenId); }
+  setWalkway(id: string, on: boolean, rect: Rect) { this.beliefs.solid(id, on, rect, true, false); }
+  setBelief(id: string, amount: number, rect: Rect, onFloor = false) { this.beliefs.glow(id, amount, rect, onFloor); }
+  threshold(base: number, feeling: 'peur' | 'confiance') { const g = this.grace; return base * (feeling === 'peur' ? 1 + (g < 0 ? .1 : .08) * g : 1 - (g < 0 ? .08 : .1) * g); }
+
+  // ═════════ mise en scène ═════════
+  get particles() { return this.dots.list; }
+  get inEcho() { return this.echoOf !== null; }
+  get inSnuff() { return this.snuffing.active; }
+  get crowAlive() { return this.crowBird.alive; }
+  get crowAt() { const { alive, x, y, z, facing } = this.crowBird; return alive ? { x, y, z, facing } : null; }
+  get held() { return this.hand.held(); }
+  get cameraPos(): Vec2 { return this.camera.pos; }
+  get objectInHand() { return this.hand.item ? this.hand.pose[this.player.slot]! : undefined; }
+  get leavingTo() { return this.leaving; }
+  run(script: Script) { return this.scripts.run(script); }
+  /** Le dernier fondu demandé l'emporte sur celui en cours. */
+  *fade(to: number, seconds: number): Script { const run = ++this.fadeRuns, from = this.post.fade, n = Math.max(1, Math.round(seconds / DT)); for (let i = 1; i <= n && run === this.fadeRuns; i++) { this.post.fade = from + (to - from) * (i / n); yield 0; } }
+  sfx(id: SfxId, at?: Vec2, o: SfxOpts = {}) { this.audio.sfx(id, at ? { x: at.x, y: at.y, ...o } : o); }
+  burst(kind: BurstKind, at: Vec3, n?: number) { this.dots.burst(kind, at, n); }
+  ripple(at: Vec2, k?: number) { this.dots.ripple(at, k); }
+  noise(at: Vec2, radius: number) { if (radius > 0) this.watcherAI.hear(at, radius); }
+  /** Secousse atténuée par la distance au héros. */
+  shakeAt(power: number, seconds: number, at?: Vec2) { const k = at ? clamp(1.15 - dist(at, this.player.pos) / 260, 0, 1) : 1; if (power * k > .3) this.camera.shake(power * k, seconds); }
+
+  private ring() {
+    const p = this.player; if (!p.hasBell || p.frozen || this.bellCool > 0 || this.inEcho || this.inSnuff || this.hero.busy) return;
+    this.bellCool = 1.1; const at = { ...p.pos }; this.hero.play('bell', .7); this.sfx('bell', at); this.noise(at, 520); this.input.rumble(0, .35, 160);
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; this.burst('spark', { x: at.x + Math.cos(a) * 7, y: at.y + Math.sin(a) * 4, z: p.z + 20 }, 1); }
+    const e = this.level.echoes.filter(s => dist(s.at, at) <= s.r && !(s.once && this.flags['echo_' + s.id])).sort((a, b) => dist(a.at, at) - dist(b.at, at))[0];
+    const w = this; if (e) this.system.run((function* (): Script { yield .45; if (!w.inSnuff) w.playEcho(e); })());
+    this.level.onBell?.(this, at);
+  }
+  playEcho(scene: EchoScene) {
+    if (this.inEcho || this.inSnuff) return;
+    const w = this, gen = scene.play(this);
+    this.echoOf = { scene, stop: () => {} }; this.sfx('echo_in', this.player.pos); this.post.echoWave = .001;
+    // tout ce que l'écho crée lui appartient : contour doré, et disparition avec lui
+    const body = (function* (): Script {
+      yield .5;
+      for (;;) { w.echoScripting = true; let n; try { n = gen.next(); } finally { w.echoScripting = false; } if (n.done) break; yield n.value; }
+      for (const s of scene.sketches ?? []) w.sketch(s);
+      w.flags['echo_' + scene.id] = 1; w.endEcho();
+    })();
+    this.echoOf.stop = this.scripts.run(body);
+  }
+  private endEcho() { if (!this.echoOf) return; this.echoOf = null; this.sfx('echo_out', this.player.pos); this.post.echoWave = 0; for (const id of this.echoOwn) this.echoGone.set(id, 1); this.echoOwn.clear(); }
+  /** Coupe net un souvenir en cours (extinction, changement de lieu). */
+  cancelEcho() { const e = this.echoOf; if (!e) return; e.stop(); this.endEcho(); for (const id of this.echoGone.keys()) this.puppets.delete(id); this.echoGone.clear(); this.echoAmount = 0; this.ambience.echo = 0; this.audio.echo(0); }
+  private updateEcho(dt: number) {
+    const p = this.post; if (p.echoWave > 0) { p.echoWave += dt / 1.05; if (p.echoWave >= 1) { p.echoWave = 0; if (this.inEcho) this.echoAmount = 1; } }
+    if (!this.inEcho && this.echoAmount > 0) this.echoAmount = Math.max(0, this.echoAmount - dt / .9);
+    this.ambience.echo = this.echoAmount * this.echoAmount * (3 - 2 * this.echoAmount); this.audio.echo(Math.max(this.ambience.echo, p.echoWave));
+    for (const [id, a] of this.echoGone) { const q = this.puppets.get(id), n = a - dt / .7; if (!q || n <= 0) { this.puppets.delete(id); this.echoGone.delete(id); } else { q.alpha = Math.min(q.alpha, n); this.echoGone.set(id, n); } }
+  }
+  puppet(id: string, init: Partial<Puppet> & Pick<Puppet, 'kind' | 'x' | 'screenId'>): Puppet {
+    const p: Puppet = { z: 0, scale: 1, facing: 1, anim: Object.keys(PUPPET_ANIMS[init.kind] ?? {})[0] ?? 'debout', animTime: 0, alpha: 1, eyes: 0, dread: 0, ...init };
+    if (this.echoScripting) { p.echo = true; this.echoOwn.add(id); this.echoGone.delete(id); }
+    this.puppets.set(id, p); return p;
+  }
+  removePuppet(id: string) { this.puppets.delete(id); this.echoOwn.delete(id); this.echoGone.delete(id); }
+  private updatePuppets(dt: number) { for (const [id, p] of this.puppets) for (const e of updatePuppet(p, p.echo ? dt : dt * (1 - .7 * this.echoAmount))) this.level.onPuppetEvent?.(this, id, e); }
+
+  hushMusic(fade: number) { this.hushed = true; this.deps.audio.music('silence', fade); }
+  wakeMusic(fade: number) { if (!this.hushed) return; this.hushed = false; this.deps.audio.music(this.musicId, fade); }
+  weigh(delta: number) {
+    this.grace = clamp(this.grace + delta, -1, 1); this.heavy = 1.6; this.hushMusic(.5); this.sfx('choice_low'); this.input.rumble(.25, 0, 500);
+    const w = this; this.system.run((function* (): Script { yield 4.5; if (!w.inSnuff) w.wakeMusic(4); })());
+  }
+  hint(id: HintId, at?: Vec3) { const p = this.player; this.deps.onHint?.(id, at ?? { x: p.pos.x, y: p.pos.y, z: p.z + 38 }); }
+  endEpisode() { this.player.frozen = true; this.deps.onEnd?.(); }
+  /** Gestes de base, chacun à sa première utilité. L'interface n'en montre qu'un à la fois et oublie ceux déjà faits. */
+  private teach() {
+    const p = this.player, h = this.hand, l = this.lantern; if (p.frozen || this.inEcho || this.inSnuff || this.hero.busy) return;
+    if (this.time > 1.5 && this.hero.speed < 1) this.hint('move');
+    if (!l.carried && this.lamp.near && this.hero.speed < 40) this.hint('lantern', { ...l.pos, z: l.pos.z + 18 });
+    if (h.item && h.ghost?.ok) { const g = { ...h.ghost, z: h.ghost.z + 34 }; this.hint('rotR', g); this.hint('flip', g); this.hint('use', g); return; }
+    const t = h.target, o = t?.kind === 'object' ? this.object(t.uid) : null; if (o) this.hint('use', { ...o.pos, z: o.pos.z + shapeOf(this.models, o.model, o.flip).height + 4 });
+    if (t?.kind === 'hotspot') { const k = this.hotspots.find(q => q.id === t.id); if (k?.hint) this.hint('use', { x: k.x, y: k.y, z: p.z + 40 }); }
+    if (t?.kind === 'brazier') { const b = this.braziers.find(q => q.id === t.id); if (b) this.hint('use', { x: b.pos.x, y: b.pos.y, z: fireZ(b) + 14 }); }
+    if (p.hasLantern && l.lit && this.watchers.some(v => v.state !== 'dort' && v.state !== 'script' && dist(v.pos, p.pos) < 210)) this.hint('veil');
+  }
+  crow(at: Vec2, opts: Parameters<World['crow']>[1] = {}) { this.crowBird.summon(at, opts); }
+  sketch(id: string) { if (this.journal.includes(id)) return; this.journal.push(id); this.sfx('journal_sketch', undefined, { gain: .6 }); }
+  checkpoint(id: string) { this.checkpointId = id; this.deps.onSave?.({ version: 1, level: this.level.id, checkpoint: id, ...this.progress() }); }
+  snuff(by?: Watcher) { this.snuffing.start(by); }
+  releaseHeroFade() { const w = this; this.system.run((function* (): Script { while (w.heroFade > 0) { w.heroFade = Math.max(0, w.heroFade - DT / .5); yield 0; } })()); }
+  goto(level: LevelId, checkpoint: string) {
+    if (this.leaving) return; this.leaving = { level, checkpoint }; this.player.frozen = true; const w = this;
+    this.system.run((function* (): Script { yield* w.fade(1, .8); yield .15; w.deps.onGoto?.(level, checkpoint); })());
+  }
+
+  // ═════════ ambiances sonores ═════════
+  private setLoop(k: string, id: Parameters<AudioEngine['loop']>[1], o: SfxOpts | null) { if (o) { this.loops.add(k); this.deps.audio.loop(k, id, o); } else if (this.loops.delete(k)) this.deps.audio.loop(k, id, null); }
+  private syncLoops() {
+    const l = this.lamp, lit = !this.sleeping && l.power > .05; this.setLoop('lanterne', 'fire', lit ? { x: l.at.x, y: l.at.y, gain: .22 * l.power, rate: 1.35 } : null);
+    for (const b of this.braziers) { const p = this.fires.get(b.id) ?? 0; this.setLoop('feu:' + b.id, 'fire', !this.sleeping && p > .05 ? { x: b.pos.x, y: b.pos.y, gain: (b.model === 'bougie' ? .25 : .8) * p } : null); }
+  }
+  /** Silence total ; la fonction rendue ramène les bruits du lieu. */
+  haltLoops() { this.sleeping = true; this.syncLoops(); return () => { this.sleeping = false; }; }
+
+  // ═════════ image ═════════
+  scene(alpha = 1): Scene { return buildScene(this, alpha); }
+}
+const PROPS = new Set<ItemId | PropId>(['poupee', 'panier', 'patere', 'tas_puits', 'brasero', 'roue', 'cruche', 'bougie']);
+
+export const createWorld = (deps: WorldDeps) => new GameWorld(deps);

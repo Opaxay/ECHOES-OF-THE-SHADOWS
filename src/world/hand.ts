@@ -1,0 +1,205 @@
+/**
+ * LA MAIN : prendre, viser, tourner, basculer, poser. Le geste le plus répété du jeu.
+ * Règle de lecture, sans exception : un fantôme visible = « use » pose ici ; une lisière visible = « use » agit là. Jamais les deux.
+ */
+import type { Flip, ItemId, PlacedObject, PropId, Vec2, Vec3 } from '../core/types';
+import { voxelFrame } from '../art/voxsprite';
+import { damp, dist, inPoly, inRect, polyDist } from './geom';
+import { isFlat, shapeOf } from './items';
+import { fireZ } from './lantern';
+import { facingVec } from './player';
+import type { GameWorld } from './index';
+
+export const REACH = 56;
+/** Aucun lieu d'action ne demande d'être au pixel près. */
+export const MIN_R = 20;
+export type Target = { kind: 'object'; uid: number } | { kind: 'hotspot'; id: string } | { kind: 'brazier'; id: string };
+export interface Ghost { x: number; y: number; z: number; ok: boolean }
+interface Flight { model: ItemId; yaw: number; flip: Flip; from: Vec3; t: number }
+
+const same = (a: Target | null, b: Target | null) => a?.kind === b?.kind && (a && b ? (a.kind === 'object' ? a.uid === (b as { uid: number }).uid : (a as { id: string }).id === (b as { id: string }).id) : a === b);
+/** Décalages triés par distance : du plus proche au plus lointain, pour glisser jusqu'à la première place libre. */
+const SPIRAL: Vec2[] = []; for (let y = -16; y <= 16; y += 2) for (let x = -16; x <= 16; x += 2) if (Math.hypot(x, y) <= 16) SPIRAL.push({ x, y }); SPIRAL.sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
+
+export class Hand {
+  /** objet sorti du sac, prêt à être posé */
+  out = false;
+  ghost: Ghost | null = null; target: Target | null = null;
+  pose: { yaw: number; flip: Flip }[] = [0, 1, 2, 3].map(() => ({ yaw: 0, flip: 0 }));
+  flights: Flight[] = [];
+  /** place de l'objet tenu, relative au héros : elle glisse d'un côté à l'autre quand il se retourne */
+  private grip: Vec2 = { x: 0, y: 7 };
+  /** visée relative au héros, pour la manette */
+  private stick: Vec2 = { x: 0, y: 0 }; private stickIdle = 9;
+  private last: number | null = null;
+
+  constructor(private w: GameWorld) {}
+  get item(): ItemId | null { return this.out ? this.w.player.bag[this.w.player.slot] ?? null : null; }
+  /**
+   * L'objet tel qu'il est tenu, à hauteur de main. Il porte ombre devant une lanterne posée, et cette ombre compte :
+   * le héros n'en a pas, l'objet semble flotter seul. Lanterne en main, il reste sous la cape : seul le fantôme se voit.
+   */
+  held(): PlacedObject | null {
+    const { w } = this, p = w.player, model = this.item; if (!model || w.lantern.carried || w.hero.mode !== 'walk' || w.inSnuff) return null; const { yaw, flip } = this.pose[p.slot]!;
+    return { uid: -2, model, yaw, flip, pos: { x: p.pos.x + this.grip.x, y: p.pos.y + this.grip.y, z: p.z + Math.max(4, 19 - shapeOf(w.models, model, flip).height / 2) }, castsShadow: true, visible: true };
+  }
+  stow() { if (!this.out) return false; this.out = false; this.ghost = null; this.w.sfx('item_take', this.w.player.pos, { gain: .35, rate: .8 }); return true; }
+  reset() { this.out = false; this.ghost = null; this.target = null; this.flights = []; this.last = null; }
+
+  update(dt: number) {
+    const w = this.w, inp = w.input, p = w.player;
+    for (const f of this.flights) f.t += dt / .16; this.flights = this.flights.filter(f => f.t < 1);
+    const f = facingVec(p.facing); this.grip.x = damp(this.grip.x, f.x * 10, 16, dt); this.grip.y = damp(this.grip.y, f.x ? 1 : f.y * 7, 16, dt);
+    if (!w.hero.canAct || w.inSnuff) { this.ghost = null; this.target = null; return; }
+    this.slots();
+    if (this.out && !p.bag[p.slot]) this.out = false;
+    if (this.out && inp.pressed('cancel')) this.stow();
+
+    const ptr = this.pointer(dt), turn = (inp.pressed('rotR') ? 1 : 0) - (inp.pressed('rotL') ? 1 : 0), flip = inp.pressed('flip');
+    if (this.item) {
+      const pose = this.pose[p.slot]!;
+      if (turn) { pose.yaw = (pose.yaw + turn + 16) % 16; w.sfx('item_rotate', p.pos, { gain: .5, rate: 1 + (pose.yaw % 4 === 0 ? .16 : 0) }); }
+      if (flip) { pose.flip = ((pose.flip + 1) % 3) as Flip; w.sfx('item_flip', p.pos); }
+      this.ghost = this.place(ptr.at, this.item, pose.flip);
+      // la place est prise : si c'est par quelque chose qu'on peut saisir, c'est cela qu'on vise
+      const t = this.ghost.ok ? this.pick(ptr, 'strict') : this.pick(ptr, 'pointed');
+      if (t) { this.ghost = null; this.aimAt(t); } else this.target = null;
+      if (inp.pressed('use')) { if (this.ghost) this.put(); else if (this.target) this.act(this.target); }
+    } else {
+      this.ghost = null; this.aimAt(this.pick(ptr, 'any'));
+      const o = this.target?.kind === 'object' ? w.object(this.target.uid) : null;
+      if (o && (turn || flip)) this.spin(o, turn, flip);
+      if (inp.pressed('use') && this.target) this.act(this.target);
+    }
+  }
+  private aimAt(t: Target | null) { if (!same(t, this.target)) this.target = t; }
+
+  // ── sac ──
+  private slots() {
+    const w = this.w, p = w.player, inp = w.input;
+    const show = (i: number) => { p.slot = i; this.out = !!p.bag[i]; if (this.out) w.sfx('item_take', p.pos, { gain: .4, rate: 1.1 }); };
+    (['slot1', 'slot2', 'slot3', 'slot4'] as const).forEach((a, i) => { if (inp.pressed(a)) { if (this.out && p.slot === i) this.stow(); else show(i); } });
+    const d = (inp.pressed('slotNext') ? 1 : 0) - (inp.pressed('slotPrev') ? 1 : 0); if (!d) return;
+    if (!this.out && p.bag[p.slot]) return show(p.slot);
+    for (let k = 1; k <= 4; k++) { const i = (p.slot + d * k + 8) % 4; if (p.bag[i]) return show(i); }
+  }
+
+  // ── visée ──
+  /** Point visé au sol. `free` : le joueur montre vraiment un endroit (souris proche ou stick). */
+  private pointer(dt: number): { at: Vec2; view: Vec2 | null } {
+    const w = this.w, p = w.player, inp = w.input, f = facingVec(p.facing), base = { x: f.x * 26, y: f.y * 22 + (f.y ? 0 : 3) };
+    const s = inp.aimStick, m = Math.hypot(s.x, s.y); this.stickIdle = m > .05 ? 0 : this.stickIdle + dt;
+    if (inp.device === 'pad' || !inp.aim) {
+      // stick : on pousse le fantôme, vite de loin, au pixel de près ; repartir en marchant le ramène devant soi
+      if (m > .05) { const v = 190 * m * m + 14; this.stick.x += (s.x / m) * v * dt; this.stick.y += (s.y / m) * v * dt; }
+      else if (this.stickIdle > .5 && w.hero.speed > 30) { const k = 1 - Math.exp(-9 * dt); this.stick.x += (base.x - this.stick.x) * k; this.stick.y += (base.y - this.stick.y) * k; }
+      const l = Math.hypot(this.stick.x, this.stick.y); if (l > REACH) { this.stick.x *= REACH / l; this.stick.y *= REACH / l; }
+      if (!this.stick.x && !this.stick.y) this.stick = { ...base };
+      const at = { x: p.pos.x + this.stick.x, y: p.pos.y + this.stick.y };
+      return { at, view: this.stickIdle < 4 ? { x: at.x, y: at.y - p.z } : null };
+    }
+    const c = w.cameraPos, v = { x: inp.aim.x + c.x, y: inp.aim.y + c.y }, near = Math.hypot(v.x - p.pos.x, v.y - (p.pos.y - p.z)) < REACH + 34;
+    // la souris montre ce qu'on VOIT : le dessus d'une table est dessiné plus haut que son pied
+    let at: Vec2 = { x: v.x, y: v.y + p.z };
+    for (const h of w.supportHeights(v)) { const q = w.supportAt(v.x, v.y + h); if (Math.abs(q - h) < 1.6 && v.y + h > at.y) at = { x: v.x, y: v.y + h }; }
+    return { at, view: near ? v : null };
+  }
+
+  /**
+   * Cible la plus pertinente. 'any' : pointée, sinon devant soi. 'pointed' : seulement sous le pointeur.
+   * 'strict' : lieu d'action pile sous le pointeur, qui passe avant la pose.
+   */
+  private pick(ptr: { at: Vec2; view: Vec2 | null }, mode: 'any' | 'pointed' | 'strict'): Target | null {
+    const w = this.w, p = w.player, f = facingVec(p.facing); let best: Target | null = null, bs = Infinity;
+    const offer = (t: Target, s: number) => { if (same(t, this.target)) s -= 4; if (s < bs) { bs = s; best = t; } };
+    /** écart entre le pointeur et le dessin de la chose ; 0 à l'intérieur */
+    const gap = (x0: number, x1: number, y0: number, y1: number) => { const v = ptr.view; if (!v) return Infinity; const dx = Math.max(x0 - v.x, 0, v.x - x1), dy = Math.max(y0 - v.y, 0, v.y - y1), c = Math.hypot(v.x - (x0 + x1) / 2, v.y - (y0 + y1) / 2); return Math.hypot(dx, dy) * 1.5 + c * .3; };
+    const front = (at: Vec2) => { const dx = at.x - p.pos.x, dy = at.y - p.pos.y, d = Math.hypot(dx, dy) || 1; return d * (1.3 - .5 * ((dx * f.x + dy * f.y) / d)); };
+    if (mode !== 'strict') for (const o of w.objects) {
+      if (!w.pickable(o)) continue; const s = shapeOf(w.models, o.model, o.flip), d = dist(p.pos, o.pos); if (d > REACH + s.r || Math.abs(o.pos.z - p.z) > 44) continue;
+      const g = gap(o.pos.x - s.r - 2, o.pos.x + s.r + 2, o.pos.y - o.pos.z - s.height - 2, o.pos.y - o.pos.z + s.r * .7 + 2);
+      // pointeur sur un pixel dessiné : sans discussion, l'objet le plus en avant
+      if (ptr.view && this.over(o, ptr.view)) offer({ kind: 'object', uid: o.uid }, -100 - o.pos.y - o.pos.z * .1);
+      else if (g < 15) offer({ kind: 'object', uid: o.uid }, g);
+      else if (mode === 'any' && d < 36 + s.r) offer({ kind: 'object', uid: o.uid }, 40 + front(o.pos) - (o.uid === this.last ? 14 : 0));
+    }
+    for (const h of w.hotspots) {
+      if (!h.enabled || dist(p.pos, h) > Math.max(MIN_R, h.r)) continue;
+      const g = gap(h.x - 8, h.x + 8, h.y - p.z - 26, h.y - p.z + 6);
+      if (mode === 'strict' ? g < 5 : g < 15) offer({ kind: 'hotspot', id: h.id }, g - 2); else if (mode === 'any') offer({ kind: 'hotspot', id: h.id }, 34 + front(h));
+    }
+    if (w.canKindle) for (const b of w.braziers) {
+      if (b.lit || dist(p.pos, b.pos) > 38) continue; const z = fireZ(b), g = gap(b.pos.x - 9, b.pos.x + 9, b.pos.y - z - 6, b.pos.y + 5);
+      if (mode === 'strict' ? g < 5 : g < 15) offer({ kind: 'brazier', id: b.id }, g); else if (mode === 'any') offer({ kind: 'brazier', id: b.id }, 38 + front(b.pos));
+    }
+    return best;
+  }
+
+  private over(o: PlacedObject, v: Vec2) {
+    const m = this.w.models[o.model]; if (!m) return false; const f = voxelFrame(m, o.yaw, o.flip), a = f.surface.albedo, x = Math.floor(v.x) - Math.round(o.pos.x) + f.ax, y = Math.floor(v.y) - Math.round(o.pos.y) + Math.round(o.pos.z) + f.ay;
+    return x >= 0 && y >= 0 && x < a.w && y < a.h && a.data[(y * a.w + x) * 4 + 3]! > 0;
+  }
+
+  // ── pose ──
+  /** Où l'objet irait vraiment : à portée, sur la grille de 2 px, glissé jusqu'à la place libre la plus proche. */
+  place(want: Vec2, item: ItemId | PropId, flip: Flip): Ghost {
+    const p = this.w.player, dx = want.x - p.pos.x, dy = want.y - p.pos.y, l = Math.hypot(dx, dy), k = l > REACH ? REACH / l : 1;
+    const x = Math.round((p.pos.x + dx * k) / 2) * 2, y = Math.round((p.pos.y + dy * k) / 2) * 2;
+    for (const o of SPIRAL) { const q = { x: x + o.x, y: y + o.y }, z = this.fits(q.x, q.y, item, flip); if (z !== null) return { ...q, z, ok: true }; }
+    return { x, y, z: 0, ok: false };
+  }
+  /** Hauteur de pose en (x, y), ou null si c'est impossible. */
+  fits(x: number, y: number, item: ItemId | PropId, flip: Flip): number | null {
+    const w = this.w, p = w.player; if (Math.hypot(x - p.pos.x, y - p.pos.y) > REACH + 3) return null;
+    const s = shapeOf(w.models, item, flip), plat = w.platformUnder(p.pos, p.z);
+    if (plat && !inRect(plat.rect, x, y)) return null;
+    const z = plat ? plat.z : w.supportAt(x, y);
+    if (!plat && z < 1) {
+      const m = Math.min(s.r, 5); for (const q of w.room.solids) if (polyDist(q, x, y) < m) return null;
+      for (const q of w.room.voids) if (inPoly(q, x, y) || polyDist(q, x, y) < 2) return null;
+      if (x < 4 || y < 4 || x > w.room.art.w - 4 || y > w.room.art.h - 2) return null;
+    }
+    for (const o of w.objects) {
+      if (!o.visible) continue; const t = shapeOf(w.models, o.model, o.flip); if (z >= o.pos.z + t.height - 2 || o.pos.z >= z + s.height) continue; // l'un au-dessus de l'autre
+      if (z > o.pos.z + 1 || isFlat(t) || isFlat(s)) continue;  // posé sur lui (assise), ou plat : on empile
+      if (Math.hypot(x - o.pos.x, y - o.pos.y) < (s.r + t.r) * .55) return null;
+    }
+    for (const b of w.braziers) if (Math.hypot(x - b.pos.x, y - b.pos.y) < 9 + s.r * .4 && z < fireZ(b)) return null;
+    const l = w.lantern; if (!l.carried && Math.abs(l.pos.z - z) < 8 && Math.hypot(x - l.pos.x, y - l.pos.y) < 4 + s.r * .5) return null;
+    for (const v of w.watchers) if (dist(v.pos, { x, y }) < 12) return null;
+    return z;
+  }
+  put(): PlacedObject | null {
+    const w = this.w, p = w.player, item = this.item, g = this.ghost; if (!item || !g) return null;
+    if (!g.ok) { w.sfx('bag_full', p.pos, { gain: .5 }); return null; }
+    const { yaw, flip } = this.pose[p.slot]!, o = w.addObject(item, { x: g.x, y: g.y, z: g.z }, yaw, flip, { pickable: true });
+    p.bag[p.slot] = null; this.out = false; this.ghost = null; this.last = o.uid; this.target = { kind: 'object', uid: o.uid };
+    w.drop(o, 5); w.hero.play('place', .28); w.noise(o.pos, 40); w.level.onPlace?.(w, o); return o;
+  }
+
+  // ── agir ──
+  private act(t: Target) {
+    const w = this.w;
+    if (t.kind === 'hotspot') { w.hero.play('use', .3); w.level.onUse?.(w, t.id); }
+    else if (t.kind === 'brazier') { w.hero.play('use', .35); w.setBrazier(t.id, true); }
+    else { const o = w.object(t.uid); if (o) this.take(o); }
+  }
+  take(o: PlacedObject): boolean {
+    const w = this.w, p = w.player, i = p.bag[p.slot] === null ? p.slot : p.bag.indexOf(null);
+    if (i < 0) { w.bagFull(); w.hero.play('refuse', .3); return false; }
+    const id = o.model as ItemId; this.flights.push({ model: id, yaw: o.yaw, flip: o.flip, from: { ...o.pos }, t: 0 });
+    w.removeObject(o.uid); p.bag[i] = id; p.slot = i; this.pose[i] = { yaw: o.yaw, flip: o.flip }; this.out = true; this.target = null;
+    w.sfx('item_take', o.pos); w.hero.play('pick', .28); w.noise(o.pos, 25); w.burst('dust', { ...o.pos, z: o.pos.z + 1 }, 3); w.level.onPick?.(w, o); return true;
+  }
+  /** Tourne ou bascule un objet posé, avec ce qu'il porte. */
+  spin(o: PlacedObject, turn: number, flip: boolean) {
+    const w = this.w; this.last = o.uid;
+    if (turn) {
+      const a = (turn * Math.PI) / 8, c = Math.cos(a), s = Math.sin(a);
+      for (const q of w.stackedOn(o)) { const dx = q.pos.x - o.pos.x, dy = q.pos.y - o.pos.y; q.pos.x = o.pos.x + dx * c - dy * s; q.pos.y = o.pos.y + dx * s + dy * c; q.yaw = (q.yaw + turn + 16) % 16; }
+      o.yaw = (o.yaw + turn + 16) % 16; w.sfx('item_rotate', o.pos, { rate: 1 + (o.yaw % 4 === 0 ? .16 : 0) }); w.noise(o.pos, 18);
+    }
+    if (flip) { o.flip = ((o.flip + 1) % 3) as Flip; w.sfx('item_flip', o.pos); w.noise(o.pos, 40); w.burst('dust', { ...o.pos, z: o.pos.z + 1 }, 3); }
+    w.hero.play('push_rotate', .25); w.settle();
+  }
+}

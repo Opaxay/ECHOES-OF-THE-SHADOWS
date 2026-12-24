@@ -68,10 +68,10 @@ export interface Light {
   flicker: number;         // 0..1
   castsShadow: boolean;
 }
-/** Occulteurs analytiques du décor (piliers, blocs), en plus des voxels. */
+/** Occulteurs analytiques du décor (piliers, blocs), en plus des voxels. Bas (z1 <= 40), ils servent aussi de table : on peut poser un objet dessus, sauf `noSupport`. */
 export type Occluder =
-  | { kind: 'box'; x0: number; y0: number; x1: number; y1: number; z0: number; z1: number }
-  | { kind: 'cyl'; x: number; y: number; r: number; z0: number; z1: number };
+  | { kind: 'box'; x0: number; y0: number; x1: number; y1: number; z0: number; z1: number; noSupport?: boolean }
+  | { kind: 'cyl'; x: number; y: number; r: number; z0: number; z1: number; noSupport?: boolean };
 
 /** Plan de projection : mur ou drap tendu. Les habitants-ombres y vivent, les ombres composées s'y lisent. */
 export interface Screen { id: string; y: number; x0: number; x1: number; z0: number; z1: number; cloth?: boolean }
@@ -93,7 +93,11 @@ export interface RoomArt {
   albedo: string; geo: string; mat: string;
   /** masque du soleil direct (R), optionnel */
   sun?: string;
+  /** couches de lointain déjà éclairées, visibles là où le décor est transparent, de la plus lointaine à la plus proche */
+  layers?: BackLayer[];
 }
+/** À l'écran : sx = x - cam.x * vitesse, sy = y. `sun` : la couche suit l'éclat du soleil ; valeur de sunColor (plus fort canal) pour laquelle elle est peinte. */
+export interface BackLayer { image: string; vitesse: number; x: number; y: number; sun?: number }
 export interface RoomDef {
   id: string; art: RoomArt;
   screens: Screen[]; occluders: Occluder[];
@@ -128,6 +132,8 @@ export interface Puppet {
   floor?: { y: number; dx: number; dy: number };
   /** appartient à un écho (contour doré) */
   echo?: boolean;
+  /** point du mur (x, z) que la marionnette regarde, vise ou touche selon l'animation */
+  lookAt?: { x: number; z: number };
 }
 
 // ───────────────────────── CE QUE LE RENDU REÇOIT CHAQUE IMAGE ─────────────────────────
@@ -230,7 +236,8 @@ export interface ShadowMask { w: number; h: number; bits: Uint8Array }
 export interface ShadowQuery { light: Light; objects: PlacedObject[]; occluders: Occluder[];
   /** mur : rect en (x, z) avec y = plan ; sol : rect en (x, y) avec z = 0 */
   target: { kind: 'wall'; y: number; rect: Rect } | { kind: 'floor'; rect: Rect }; cell: number }
-export interface ShapeMatch { score: number; scale: number; x: number; z: number; heightPx: number }
+/** x = milieu, z = pied visible (relatifs au rectangle dans matchShape, au monde dans World.findShape) ; tailles visibles en px */
+export interface ShapeMatch { score: number; scale: number; x: number; z: number; heightPx: number; widthPx?: number }
 
 // ───────────────────────── NIVEAUX ─────────────────────────
 export interface SaveData { version: 1; level: string; checkpoint: string; bag: ItemId[]; grace: number; flags: Record<string, number>; journal: string[]; playSeconds: number }
