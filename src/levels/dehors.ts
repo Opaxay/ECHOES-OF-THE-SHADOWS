@@ -75,8 +75,8 @@ export default function dehors(): Level {
 
   return {
     id: 'dehors', room: DEHORS, echoes: [],
-    init(monde) {
-      w = monde; const p = w.player; juste = (w.flags.seuil ?? 1) >= 0; p.facing = 'n'; p.frozen = true; w.audio.hush?.({ depth: 1, fade: 0 }); jouer('silence', .1); vent = juste ? .4 : .55; souffler(1.3);
+    init(monde, point) {
+      w = monde; const p = w.player; juste = (w.flags.seuil ?? 1) >= 0; p.facing = 'n'; p.frozen = true; w.audio.hush?.({ depth: 1, fade: 0 }); jouer('silence', .1); vent = juste ? .4 : .55; souffler(1.3); w.checkpoint(point);
       w.puppet('voisine', { kind: 'mere', x: 582, screenId: 'facade', anim: 'debout', facing: -1, eyes: .35, scale: .9 }); w.puppet('petit', { kind: 'enfant', x: 597, screenId: 'facade', anim: 'debout', facing: -1, eyes: .35, scale: .94 });
       w.run((function* (): Script {
         // mille ans de nuit, puis ça : les yeux mettent du temps à voir la ville
