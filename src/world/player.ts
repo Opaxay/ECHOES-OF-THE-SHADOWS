@@ -112,7 +112,8 @@ export class Hero {
   // ── échelles ──
   private grabLadder(m: Vec2) {
     const p = this.p, w = this.w;
-    if (m.y < -.5) { const l = w.ladderAt(p.pos.x, p.pos.y, p.z + 4, 9); if (l && p.pos.y - l.y < 13) return this.grip(l.y, l.cx, 2); }
+    // déjà en haut : continuer à pousser vers le mur ne le fait pas remonter dans le vide
+    if (m.y < -.5) { const l = w.ladderAt(p.pos.x, p.pos.y, p.z + 4, 9); if (l && l.z1 > p.z + 6 && p.pos.y - l.y < 13) return this.grip(l.y, l.cx, 2); }
     if (m.y > .5 && p.z > 0) { const l = w.ladderAt(p.pos.x, null, p.z - 4, 9); if (l) return this.grip(l.y, l.cx, -3); }
     return false;
   }

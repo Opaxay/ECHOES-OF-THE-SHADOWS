@@ -1,0 +1,68 @@
+/**
+ * MIXAGE DES EFFETS. Les fichiers sont livrés à niveau connu (tools/audio/livrer.py) ; ici on dose, on place, on varie.
+ * Un son sans fichier dans manifest.ts est simplement muet : déposer `<id>_<n>.mp3` puis lancer `python3 tools/audio/livrer.py manifeste`.
+ */
+import type { ItemId, PropId, SfxId } from '../core/types';
+
+/**
+ *  monde : situé dans le lieu, réverbéré, étouffé quand un souvenir passe
+ *  passe : pareil, mais appartient au souvenir pendant un écho (il reste alors clair)
+ *  devant : signe ou choc qui porte déjà son espace ; rien ne l'étouffe
+ *  menu : interface, sec
+ */
+export type Bus = 'monde' | 'passe' | 'devant' | 'menu';
+export interface Mix {
+  bus: Bus;
+  /** dB */
+  gain: number;
+  /** variation de hauteur, en demi-tons de part et d'autre */
+  vary?: number;
+  /** voix simultanées au plus ; au-delà, la plus ancienne cède */
+  poly?: number;
+  /** part envoyée dans la réverbération du lieu, 1 = autant que le son direct */
+  wet?: number;
+  /** distance (px) où le son a perdu la moitié de sa force */
+  reach?: number;
+  /** le reste s'efface : dB, tenue et retour en s */
+  duck?: { db: number; hold: number; back: number };
+  /** 0..1 : l'impact fait trembler la musique et les fonds, et son grave passe à travers les murs */
+  quake?: number;
+}
+const m = (bus: Bus, gain: number, o: Omit<Mix, 'bus' | 'gain'> = {}): Mix => ({ bus, gain, ...o });
+
+export const BANK: Record<SfxId, Mix> = {
+  step_stone: m('monde', -4, { vary: .7, poly: 4, wet: .34 }), step_wood: m('monde', -4, { vary: .6, poly: 4, wet: .3 }), step_dirt: m('monde', -4, { vary: .8, poly: 4, wet: .25 }),
+  step_water: m('monde', -5, { vary: .8, poly: 4, wet: .4 }), step_cloth: m('monde', -4, { vary: .8, poly: 4, wet: .2 }), step_shadow: m('monde', -3, { poly: 5, wet: .7 }),
+  lantern_light: m('monde', -2, { vary: .4, poly: 2, wet: .3 }), lantern_put: m('monde', -2, { vary: .5, poly: 2, wet: .4 }), lantern_take: m('monde', -4, { vary: .5, poly: 2, wet: .3 }), lantern_veil: m('monde', -4, { vary: .5, poly: 2, wet: .2 }),
+  lantern_snuff: m('devant', 0, { poly: 1 }),
+  bell: m('devant', -1, { poly: 3, duck: { db: -7, hold: 1.6, back: 4 } }), echo_in: m('devant', 0, { poly: 1, duck: { db: -9, hold: 2.5, back: 3 } }), echo_out: m('devant', -2, { poly: 1 }),
+  item_take: m('monde', -3, { vary: .6, poly: 3, wet: .25 }), item_put: m('monde', -1, { vary: .6, poly: 4, wet: .4 }), item_rotate: m('monde', -3, { vary: .9, poly: 3, wet: .25 }), item_flip: m('monde', -2, { vary: .6, poly: 3, wet: .35 }), bag_full: m('monde', -2, { vary: .5, poly: 1, wet: .2 }),
+  journal_open: m('menu', -3, { vary: .3, poly: 1 }), journal_page: m('menu', -3, { vary: .5, poly: 2 }), journal_sketch: m('menu', -3, { vary: .6, poly: 2 }),
+  belief_rise: m('devant', -5, { poly: 1 }), belief_lock: m('devant', -1, { poly: 1, duck: { db: -8, hold: 2, back: 3 } }), belief_break: m('devant', -5, { vary: .3, poly: 2 }), shadow_solid: m('devant', -4, { poly: 1, duck: { db: -4, hold: .8, back: 1.5 } }),
+  dog_whine: m('passe', -3, { vary: .4, poly: 2, wet: .5 }), dog_bark: m('passe', 0, { vary: .5, poly: 2, wet: .7, reach: 260 }), dog_happy: m('passe', -2, { vary: .4, poly: 2, wet: .5 }), dog_growl: m('passe', -2, { vary: .4, poly: 1, wet: .4 }),
+  child_laugh: m('passe', -2, { vary: .2, poly: 2, wet: .8 }), child_cough: m('passe', -2, { vary: .3, poly: 2, wet: .7 }), child_call: m('passe', -2, { poly: 1, wet: .9, reach: 280 }),
+  mother_voice: m('passe', -2, { vary: .2, poly: 1, wet: .7 }), mother_sob: m('passe', -2, { vary: .2, poly: 1, wet: .6 }), mother_breath: m('passe', -5, { vary: .3, poly: 1, wet: .4 }), mother_scream: m('passe', 3, { poly: 1, wet: .9, reach: 600, duck: { db: -14, hold: 1.8, back: 4 } }),
+  dying_murmur: m('passe', -6, { vary: .6, poly: 3, wet: .8 }), dying_terror: m('passe', 0, { vary: .3, poly: 2, wet: 1, reach: 380 }), dying_relief: m('passe', -3, { vary: .3, poly: 2, wet: .8 }),
+  knock: m('passe', 1, { vary: .35, poly: 4, wet: .55, reach: 260 }),
+  watcher_step: m('monde', 1, { vary: .3, poly: 4, wet: .7, reach: 320, quake: .55 }), watcher_toll: m('monde', 0, { vary: .15, poly: 2, wet: 1, reach: 420 }), watcher_alert: m('monde', 1, { vary: .3, poly: 2, wet: .8, reach: 420 }), watcher_slam: m('monde', 3, { vary: .3, poly: 2, wet: .8, reach: 420, quake: .85 }),
+  crow: m('monde', -4, { vary: .5, poly: 2, wet: 1, reach: 420 }), crow_wings: m('monde', -4, { vary: .8, poly: 3, wet: .5, reach: 260 }),
+  splash: m('monde', 0, { vary: .4, poly: 2, wet: .7, reach: 300 }), drip: m('monde', -3, { vary: 2.2, poly: 5, wet: 1.2 }),
+  wheel: m('passe', 1, { poly: 1, wet: .6, reach: 420 }), chain: m('passe', 0, { vary: .4, poly: 2, wet: .6, reach: 320 }), gate: m('passe', 1, { poly: 1, wet: .7, reach: 520 }), shutter: m('passe', 0, { vary: .3, poly: 2, wet: .5, reach: 300 }), door_open: m('passe', 0, { poly: 1, wet: .5, reach: 420 }),
+  brazier_light: m('monde', -1, { vary: .5, poly: 3, wet: .5, reach: 220 }), brazier_out: m('monde', 0, { vary: .4, poly: 3, wet: .6, reach: 260 }),
+  choice_low: m('devant', 0, { poly: 1, duck: { db: -10, hold: 2.5, back: 4 } }), title_hit: m('devant', 1, { poly: 1, duck: { db: -24, hold: 3.5, back: 5 } }),
+  ui_move: m('menu', -5, { vary: .8, poly: 3 }), ui_ok: m('menu', -5, { vary: .4, poly: 2 }), ui_back: m('menu', -5, { vary: .5, poly: 2 }),
+};
+
+/** Sons semés par le moteur, sans identifiant de jeu. */
+export const EXTRA = {
+  cape: m('monde', -7, { vary: 1.2, poly: 3, wet: .15 }), coeur: m('devant', 0, { poly: 4 }),
+  fond_craque: m('monde', -9, { vary: 1.5, poly: 2, wet: .7 }), fond_gravats: m('monde', -12, { vary: 1.5, poly: 2, wet: 1.2 }), fond_goutte: m('monde', -13, { vary: 3, poly: 3, wet: 2.4 }),
+} satisfies Record<string, Mix>;
+
+export type Matter = 'cuir' | 'bois' | 'metal' | 'terre' | 'tissu';
+export const MATTER: Record<ItemId | PropId, Matter> = {
+  balle: 'cuir', chaise: 'bois', cerfvolant: 'tissu', manteau: 'tissu', seau: 'metal', pot: 'terre', bois_cerf: 'bois', cage: 'metal', chandelier: 'metal', branche: 'bois',
+  poupee: 'tissu', panier: 'bois', patere: 'bois', tas_puits: 'bois', brasero: 'metal', roue: 'bois', cruche: 'terre', bougie: 'cuir',
+};
+/** gestes déclinés par matière, et matière supposée quand le jeu ne la dit pas */
+export const BY_MATTER: Partial<Record<SfxId, Matter>> = { item_take: 'cuir', item_put: 'bois', item_rotate: 'bois', item_flip: 'bois' };

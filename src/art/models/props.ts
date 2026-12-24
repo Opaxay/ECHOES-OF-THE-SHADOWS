@@ -46,17 +46,21 @@ export function patere(): VoxelModel {
   const chale = s.material('1a1438 30285c 504884 7c70a4 b8a4c0 e8d8d8', { grain: .14, wear: .2, dirt: .5 });
   const bord = s.material('4a1430 8c2840 c85850 f09c6c', { grain: .1 });
   const bonnet = s.material('4a4466 8c84a0 c8c0bc f4ecdc', { grain: .12, wear: .2 });
-  s.lathe(0, 0, 0, 30, () => 1, bois, .5);
-  for (const [x, y] of [[-6, 2], [5.4, 3.4], [.6, -6]] as const) s.tube([[0, 0, 4], [x * .5, y * .5, 1.8], [x, y, .6]], 1, bois, .55);
-  for (const [x, y] of [[-5, 1], [5, 1.4], [0, -4]] as const) s.tube([[0, 0, 25], [x * .7, y * .7, 25.4], [x, y, 28]], .85, bois, .62);
-  // châle : épaules tombantes, dos rond vers -u, pointe longue à droite
-  s.fill([-9, -6, 5], [9, 6, 26], chale, (u, v, w) => {
-    const c = -1.2 + (w - 14) * .05, h = profile([[5, 6.6], [9, 5.9], [15, 5], [20, 5.8], [23, 4.6], [26, 1.6]])(w), low = 6 + Math.abs(u - 2) * .5 + Math.sin(u * 1.3) * .9;
-    const q = ((u - c) / h) ** 2 + (v / (h * .62)) ** 2; return q < 1 && q > (w > 21 ? 0 : .42) && w > low ? .54 + Math.sin(Math.atan2(v, u - c) * 8 + w * .12) * .17 : -1;
+  s.lathe(-1, 0, 0, 27, () => 1, bois, .5);
+  for (const [x, y] of [[-7, 2.4], [5.4, 3.6], [-1, -6.4]] as const) s.tube([[-1, 0, 4], [(x - 1) * .5, y * .5, 1.8], [x, y, .6]], 1, bois, .55);
+  for (const [x, y] of [[-4, 1], [0, 4.6], [-1, -4.6]] as const) s.tube([[-1, 0, 23.4], [(x - 1) * .6, y * .7, 23.6], [x, y, 25.6]], .85, bois, .62);
+  s.tube([[-1, 0, 24], [1.6, 0, 24.4], [3.6, 0, 26.4]], .85, bois, .62);
+  // châle : de face, un vêtement pendu ; de profil, un dos voûté (-u), un ventre creux, une jupe qui touche presque terre
+  const back = profile([[3, -8.6], [8, -6.6], [12, -5.6], [17, -6.8], [20, -6.8], [22.5, -5.2], [24, -3], [25, -1.4]]), front = profile([[3, 7.4], [8, 5], [12, 2.6], [17, 3.4], [20, 3.8], [23.5, 3], [25, 1]]);
+  const hem = (u: number, v: number) => 3.4 + Math.sin(u * 1.1 + v) * .8 + Math.max(0, v) * .25;
+  s.fill([-9, -6, 2], [8, 6, 25], chale, (u, v, w) => {
+    const a = back(w), b = front(w), c = (a + b) / 2, h = (b - a) / 2, q = ((u - c) / h) ** 2 + (v / (3.6 + (w < 10 ? (10 - w) * .14 : 0))) ** 2;
+    return q < 1 && q > (w > 20 ? 0 : .36) && w > hem(u, v) ? .54 + Math.sin(Math.atan2(v, u - c) * 9 + w * .1) * .17 : -1;
   });
-  s.paint((u, v, w, m, t) => { const low = 6 + Math.abs(u - 2) * .5 + Math.sin(u * 1.3) * .9; return m === chale && w < low + 1.7 ? [bord, .4 + t * .5] : m === chale && Math.abs(w - low - 4) < .7 ? [bord, .5] : null; });
-  s.ellipsoid([-.4, .2, 28], [3.7, 3.7, 3.6], bonnet, (u, v, w) => .6 + Math.sin(u * 1.8) * .1);
-  s.fill([-6, -5, 26], [5, 5, 28], bonnet, (u, v, w) => Math.hypot(u + .4, v - .2) < 4.4 && w < 27.4 ? .42 : -1);
+  s.paint((u, v, w, m, t) => m !== chale ? null : w < hem(u, v) + 1.6 ? [bord, .4 + t * .5] : Math.abs(w - hem(u, v) - 4) < .7 ? [bord, .5] : null);
+  // bonnet accroché devant, un peu plus bas que le sommet : la tête penchée
+  s.ellipsoid([3.7, 0, 25.4], [3.4, 3.3, 3.5], bonnet, (u, v, w) => .6 + Math.sin(u * 1.8) * .1);
+  s.fill([4, -4, 21], [9, 4, 28], bonnet, (u, v, w) => { const d = Math.hypot(v, w - 25) , r = 3.4 + (u - 5) * .3; return u < 7 && d < r && d > r - 1.2 ? .8 : -1; });
   return s.build();
 }
 

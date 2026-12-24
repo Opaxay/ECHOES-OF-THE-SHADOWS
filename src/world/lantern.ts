@@ -5,7 +5,8 @@ import { damp, dist } from './geom';
 import type { GameWorld } from './index';
 import { facingVec } from './player';
 
-export const FLAME = { put: 10, carried: 18, raised: 36 } as const;
+/** Hauteurs de flamme. `south` : posée, la flamme éclaire de 10 px de haut mais on la voit à 4 ; ce décalage au sud ramène le halo sur le dessin. */
+export const FLAME = { put: 10, carried: 18, raised: 36, south: 6 } as const;
 export const LANTERN = { radius: 150, color: [1, .7, .36] as [number, number, number], takeReach: 34 };
 /** hauteur de flamme des feux fixes */
 const FIRE_Z: Partial<Record<PropId, number>> = { brasero: 21, bougie: 11 };
@@ -31,11 +32,11 @@ export class LanternCtl {
     // face à une table ou une chaise : elle se pose dessus
     for (const d of [6, 12, 18]) { const q = w.supportAt(x + f.x * d, y + f.y * d); if (q > 2 && q < 40) { x = Math.round(x + f.x * d); y = Math.round(y + f.y * d); z = Math.max(z, q); break; } }
     if (z === p.z) { const q = w.clearSpot({ x, y }, 3); x = q.x; y = q.y; z = p.z + (p.z ? 0 : w.supportAt(x, y)); }
-    w.hero.play('put', .3); this.glide(); l.carried = false; l.pos = { x, y, z }; p.hasLantern = false;
+    w.did('lantern'); w.hero.play('put', .3); this.glide(); l.carried = false; l.pos = { x, y, z }; p.hasLantern = false;
     w.sfx('lantern_put', l.pos); w.noise(l.pos, 45); w.burst('dust', { x, y, z: z + 1 }, 3);
   }
   take() {
-    const w = this.w, l = w.lantern; this.glide(); l.carried = true; w.player.hasLantern = true; w.sfx('lantern_take', w.player.pos); w.hero.play('take', .28);
+    const w = this.w, l = w.lantern; w.did('lantern'); this.glide(); l.carried = true; w.player.hasLantern = true; w.sfx('lantern_take', w.player.pos); w.hero.play('take', .28);
     if (!l.lit) this.light();
   }
   light() { const w = this.w; if (w.lantern.lit) return; w.lantern.lit = true; this.power = 0; w.sfx('lantern_light', w.player.pos); w.burst('ember', this.at, 5); }
@@ -53,8 +54,12 @@ export class LanternCtl {
   private place(dt: number) {
     const w = this.w, p = w.player, l = w.lantern, hero = w.hero;
     this.h = damp(this.h, p.raised ? FLAME.raised : FLAME.carried, 9, dt);
-    this.power = damp(this.power, l.lit ? (l.carried && p.veiled ? .1 : 1) : 0, l.lit ? 9 : 26, dt);
-    const goal: Vec3 = l.carried ? { x: p.pos.x + hero.hand.x, y: p.pos.y + hero.hand.y, z: p.z + this.h } : { ...l.pos, z: l.pos.z + FLAME.put };
+    // sous l'eau noire, plus rien ne brille ; elle se ranime avec lui en remontant
+    const drowned = l.carried && hero.mode === 'plunge';
+    this.power = damp(this.power, l.lit && !drowned ? (l.carried && p.veiled ? .1 : 1) : 0, drowned || !l.lit ? 26 : 9, dt);
+    // bras levé, la main se rapproche de l'axe du corps
+    const near = 1 - .4 * this.raise;
+    const goal: Vec3 = l.carried ? { x: p.pos.x + hero.hand.x * near, y: p.pos.y + hero.hand.y, z: p.z + this.h } : { x: l.pos.x, y: l.pos.y + FLAME.south, z: l.pos.z + FLAME.put };
     this.slide = Math.min(1, this.slide + dt / .16); const k = this.slide * this.slide * (3 - 2 * this.slide);
     this.at = k >= 1 ? goal : { x: this.from.x + (goal.x - this.from.x) * k, y: this.from.y + (goal.y - this.from.y) * k, z: this.from.z + (goal.z - this.from.z) * k };
     // pendule : l'anse retarde sur la main, la flamme finit de se balancer après l'arrêt
@@ -65,11 +70,13 @@ export class LanternCtl {
     this.shown = l.carried ? { x: this.at.x + this.swing * 1.6, y: this.at.y, z: this.at.z - Math.abs(this.swing) * .3 } : this.at;
   }
 
+  /** 0 portée .. 1 levée à bout de bras */
+  private get raise() { return Math.min(1, Math.max(0, (this.h - FLAME.carried) / (FLAME.raised - FLAME.carried))); }
   /** Lumière de la lanterne ; null si éteinte. `shown` : version qui bouge, pour l'image. */
   lightOf(shown: boolean): Light | null {
     if (this.power < .012) return null;
-    const p = this.w.player, raise = Math.min(1, Math.max(0, (this.h - FLAME.carried) / (FLAME.raised - FLAME.carried)));
-    return { id: 'lanterne', pos: shown ? this.shown : this.at, radius: LANTERN.radius * (.45 + .55 * this.power) * (1 + .12 * raise), color: LANTERN.color, intensity: this.power * (p.veiled ? .7 : 1), flicker: .35, castsShadow: true };
+    const p = this.w.player;
+    return { id: 'lanterne', pos: shown ? this.shown : this.at, radius: LANTERN.radius * (.45 + .55 * this.power) * (1 + .12 * this.raise), color: LANTERN.color, intensity: this.power * (p.veiled ? .7 : 1), flicker: .35, castsShadow: true };
   }
 }
 

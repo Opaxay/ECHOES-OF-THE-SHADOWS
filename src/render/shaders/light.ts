@@ -4,7 +4,7 @@ import { GB_READ, HEAD } from './common';
 export const LIGHT_FS = HEAD + GB_READ + /* glsl */ `
 uniform sampler2D u_sh0, u_sh1, u_shade, u_sunMask; uniform float u_time; uniform ivec2 u_size;
 uniform int u_nL; uniform vec4 u_lp[7]; uniform vec4 u_lc[7];
-uniform vec3 u_amb, u_ambG, u_sunDir, u_sunCol; uniform int u_sun; // 0 absent, 1 partout, 2 masque
+uniform vec3 u_amb, u_ambG, u_sunDir, u_sunCol; uniform int u_sun, u_sunCh; // 0 absent, 1 partout, 2 masque ; canal du masque
 uniform int u_nCt; uniform vec4 u_ct[16]; uniform vec4 u_ctLow[16];
 uniform int u_shadeOn; uniform ivec2 u_shake; // bit 0 : murs, bit 1 : sol
 uniform int u_nB; uniform vec4 u_bRect[8]; uniform vec4 u_bA[8];
@@ -42,8 +42,8 @@ void main() {
     if (figure) R += c * 1.5 * a * a * s * max(0., dot(rim, d.xz) * .9) * smoothstep(.35, -.45, d.y);
   }
   if (u_sun > 0) {
-    float m = u_sun == 1 ? 1. : (r.x < u_size.x && r.y < u_size.y && r.x >= 0 && r.y >= 0 ? texelFetch(u_sunMask, r, 0).r : 0.);
-    if (figure && u_sun == 2) { ivec2 f = ivec2(r.x, int(P.y)); m = f.y < u_size.y && f.x < u_size.x ? texelFetch(u_sunMask, max(f, 0), 0).r : 0.; } // un corps reçoit le soleil du sol qu'il foule
+    float m = u_sun == 1 ? 1. : (r.x < u_size.x && r.y < u_size.y && r.x >= 0 && r.y >= 0 ? texelFetch(u_sunMask, r, 0)[u_sunCh] : 0.);
+    if (figure && u_sun == 2) { ivec2 f = ivec2(r.x, int(P.y)); m = f.y < u_size.y && f.x < u_size.x ? texelFetch(u_sunMask, max(f, 0), 0)[u_sunCh] : 0.; } // un corps reçoit le soleil du sol qu'il foule
     float nl = dot(N, u_sunDir), w = nl > 0. ? .42 + .58 * nl : .42 * max(0., 1. + nl * 3.); if (kind == CLOTH && u_sunDir.y < 0.) w = .5 + .5 * -u_sunDir.y;
     if (figure && u_sunDir.y < 0.) { w *= .35; R += u_sunCol * m * s1.b * max(0., rim.y + abs(rim.x)) * -u_sunDir.y; } // à contre-jour : silhouette sombre, bord en feu
     float e = 1.55 * m * w * max3(u_sunCol);
@@ -107,5 +107,7 @@ export const LAYER_FS = HEAD + GB_READ + /* glsl */ `
 in vec2 v_uv; uniform sampler2D u_img; uniform float u_gain, u_burn; out vec4 o;
 void main() {
   if (kindOf(texelFetch(u_g2, ivec2(gl_FragCoord.xy), 0)) != VOID) discard;
-  vec4 c = texelFetch(u_img, ivec2(v_uv), 0); c.rgb *= u_gain * (1. + u_burn * smoothstep(.80, 1., max3(c.rgb))); o = vec4(c.rgb * c.a, c.a);
+  vec4 c = texelFetch(u_img, ivec2(v_uv), 0); c.rgb *= u_gain * (1. + u_burn * smoothstep(.80, 1., max3(c.rgb)));
+  c.rgb *= mix(vec3(1.45, .62, .34), vec3(1), smoothstep(.2, .75, u_gain)); // un soleil qui faiblit vire à la braise, jamais au gris
+  o = vec4(c.rgb * c.a, c.a);
 }`;

@@ -11,11 +11,11 @@ import type { Match } from './shadowmatch';
 import type { GameWorld } from './index';
 
 export type Found = Match & { light: Light };
-/** Exigences d'une reconnaissance : tailles, sévérité, raccord à une échelle réelle. `loose` : rend aussi ce que personne ne reconnaîtrait (réactions intermédiaires). */
-export type ShapeOptions = MatchOptions & { loose?: boolean };
+/** Exigences d'une reconnaissance : tailles, sévérité, raccord à une échelle réelle. `loose` : rend aussi ce que personne ne reconnaîtrait (réactions intermédiaires) ; `aimed` : compte aussi l'objet encore en l'air, là où on le poserait. */
+export type ShapeOptions = MatchOptions & { loose?: boolean; aimed?: boolean };
 interface Best { score: number; m: Found | null }
 /** Travail découpé en petites étapes : pour chaque lampe, projeter puis reconnaître. Chaque étape rend son coût estimé, en µs. */
-interface Job { key: string; used: number; sig: number; steps: (best: Best) => (() => number)[]; queue: (() => number)[] | null; run: Best; runSig: number; out: Best }
+interface Job { key: string; aimed: boolean; used: number; sig: number; steps: (best: Best) => (() => number)[]; queue: (() => number)[] | null; run: Best; runSig: number; out: Best }
 interface Solid { id: string; rect: Rect; floor: boolean; y: number; shadow: boolean; on: boolean }
 const CELL = 2;
 /** Budget moyen par pas, en µs. Une étape plus chère passe quand même, puis les pas suivants remboursent. */
@@ -28,14 +28,14 @@ function printOf(m: ShadowMask): number { let h = 0; for (let i = 0; i < m.bits.
 export class Beliefs {
   /** dernière lecture par question et par lampe : empreinte de l'ombre et ce qu'on y a vu */
   private read = new Map<string, { h: number; r: Match | null }>();
-  private jobs = new Map<string, Job>(); private cursor = 0; private sig = 0; private credit = 0;
+  private jobs = new Map<string, Job>(); private cursor = 0; private sigs = [0, 0]; private credit = 0;
   private glows = new Map<string, { amount: number; want: number; rect: Rect; onFloor: boolean }>();
   readonly solids = new Map<string, Solid>();
   constructor(private w: GameWorld) {}
   clear() { this.jobs.clear(); this.read.clear(); this.glows.clear(); this.solids.clear(); }
 
   // ── calcul étalé ──
-  mask(q: Omit<ShadowQuery, 'objects' | 'occluders'>): ShadowMask { return castMask({ ...q, objects: this.w.casters(), occluders: this.w.room.occluders }); }
+  mask(q: Omit<ShadowQuery, 'objects' | 'occluders'>, aimed = false): ShadowMask { return castMask({ ...q, objects: this.w.casters(aimed), occluders: this.w.room.occluders }); }
   private castCost(r: Rect) { return 150 + ((r.w * r.h) / (CELL * CELL)) * (.05 + .065 * this.w.casters().length + .02 * this.w.room.occluders.length); }
 
   shape(shape: ShapeId, screenId: string, rect: Rect, o: ShapeOptions = {}): Found | null {
@@ -47,7 +47,7 @@ export class Beliefs {
       const keep = (r: Match | null) => { if (r && r.score > best.score) { best.score = r.score; best.m = { ...r, x: rect.x + r.x, z: rect.y + r.z, light }; } };
       return [
         () => {
-          m = this.mask({ light, target: { kind: 'wall', y: s.y, rect }, cell: CELL });
+          m = this.mask({ light, target: { kind: 'wall', y: s.y, rect }, cell: CELL }, o.aimed);
           // même ombre que la dernière fois (ou aucune) : inutile de la relire
           h = printOf(m); const old = this.read.get(id); hit = h === 0 || old?.h === h; if (hit && h) keep(old!.r);
           return this.castCost(rect);
@@ -56,7 +56,7 @@ export class Beliefs {
           if (hit) return 0; const r = (o.loose ? rateShape : matchShape)(m, shape, CELL, local); this.read.set(id, { h, r }); keep(r); return MATCH_COST[shape] ?? 400 + m.w * m.h;
         },
       ];
-    })).m;
+    }), o.aimed).m;
   }
   bridge(rect: Rect, dir: 'x' | 'y'): number {
     const at = { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 }, far = Math.max(rect.w, rect.h) / 2;
@@ -67,29 +67,29 @@ export class Beliefs {
   private lightsOn(s: Screen, r: Rect) {
     return this.w.allLights().filter(l => { if (!l.castsShadow || l.intensity < .15 || l.pos.y <= s.y + 4) return false; const dx = Math.max(r.x - l.pos.x, 0, l.pos.x - r.x - r.w), dz = Math.max(r.y - l.pos.z, 0, l.pos.z - r.y - r.h); return Math.hypot(dx, dz, l.pos.y - s.y) < l.radius; });
   }
-  private ask(key: string, steps: Job['steps']): Best {
+  private ask(key: string, steps: Job['steps'], aimed = false): Best {
     const w = this.w; let j = this.jobs.get(key); const alone = !j || w.tick - j.used > 30;
-    if (!j) { j = { key, used: 0, sig: NaN, steps, queue: null, run: { score: 0, m: null }, runSig: 0, out: { score: 0, m: null } }; this.jobs.set(key, j); }
+    if (!j) { j = { key, aimed, used: 0, sig: NaN, steps, queue: null, run: { score: 0, m: null }, runSig: 0, out: { score: 0, m: null } }; this.jobs.set(key, j); }
     j.used = w.tick;
     // question isolée (dans onPlace par exemple) : réponse exacte tout de suite ; question répétée à chaque pas : étalée
-    if (alone) { this.sig = 0; j.queue = null; if (j.sig !== this.signature()) while (this.advance(j) >= 0); }
+    if (alone) { this.sigs = [0, 0]; j.queue = null; if (j.sig !== this.signature(aimed)) while (this.advance(j) >= 0); }
     return j.out;
   }
   /** Fait une étape ; rend son coût, ou -1 quand la réponse est prête. */
   private advance(j: Job): number {
-    if (!j.queue) { j.run = { score: 0, m: null }; j.runSig = this.signature(); j.queue = j.steps(j.run); }
+    if (!j.queue) { j.run = { score: 0, m: null }; j.runSig = this.signature(j.aimed); j.queue = j.steps(j.run); }
     const f = j.queue.shift(); if (f) return f();
     j.out = j.run; j.sig = j.runSig; j.queue = null; return -1;
   }
-  /** Empreinte de tout ce qui peut changer une ombre. */
-  private signature(): number {
-    if (this.sig) return this.sig; let h = 17; const add = (v: number) => { h = Math.imul(h ^ Math.round(v * 2), 16777619) ^ (h >>> 11); };
+  /** Empreinte de tout ce qui peut changer une ombre. Le fantôme a la sienne : le bouger ne relance pas les questions qui l'ignorent. */
+  private signature(aimed: boolean): number {
+    const k = aimed ? 1 : 0; if (this.sigs[k]) return this.sigs[k]!; let h = 17; const add = (v: number) => { h = Math.imul(h ^ Math.round(v * 2), 16777619) ^ (h >>> 11); };
     for (const l of this.w.allLights()) if (l.castsShadow) { add(l.pos.x); add(l.pos.y); add(l.pos.z); add(l.intensity > .15 ? l.radius / 8 : 0); }
-    for (const o of this.w.casters()) { add(o.uid); add(o.pos.x); add(o.pos.y); add(o.pos.z); add(o.yaw * 3 + o.flip); }
-    return (this.sig = h || 1);
+    for (const o of this.w.casters(aimed)) { add(o.uid); add(o.pos.x); add(o.pos.y); add(o.pos.z); add(o.yaw * 3 + o.flip); }
+    return (this.sigs[k] = h || 1);
   }
   update(dt: number) {
-    this.sig = 0; const now = this.signature(), list = [...this.jobs.values()].filter(j => { if (this.w.tick - j.used > 90) { this.jobs.delete(j.key); return false; } return j.queue !== null || j.sig !== now; });
+    this.sigs = [0, 0]; const list = [...this.jobs.values()].filter(j => { if (this.w.tick - j.used > 90) { this.jobs.delete(j.key); return false; } return j.queue !== null || j.sig !== this.signature(j.aimed); });
     this.credit = Math.min(BUDGET, this.credit + BUDGET);
     for (let n = list.length; n > 0 && this.credit > 0; n--) {
       const j = list[this.cursor % list.length]!; let c = 0; while (c >= 0 && this.credit > 0) { c = this.advance(j); this.credit -= Math.max(20, c); } if (c < 0) this.cursor++;

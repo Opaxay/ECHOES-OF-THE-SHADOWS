@@ -43,7 +43,7 @@ function cut(a: Pixels, x: number, y: number, w: number, h: number): Pixels {
   const data = new Uint8ClampedArray(w * h * 4); for (let j = 0; j < h; j++) data.set(a.data.subarray(((y + j) * a.w + x) * 4, ((y + j) * a.w + x + w) * 4), j * w * 4); return { w, h, data };
 }
 /** Transforme un atlas décodé en clips. Les images ne sont découpées qu'à leur première utilisation. */
-export function sliceAtlas(atlas: Surface, json: AtlasJson): CharSet {
+function sliceAtlas(atlas: Surface, json: AtlasJson): CharSet {
   const pt = (l: Point[] | undefined, i: number): Vec3 | undefined => { const p = l?.[i]; return p ? { x: p[0], y: p[1], z: p[2] } : undefined; }, seen = new Map<string, Surface>();
   return Object.fromEntries(Object.entries(json.clips).map(([name, c]) => [name, {
     fps: c.fps, loop: c.loop, stride: c.stride, events: c.events,
@@ -60,8 +60,4 @@ async function load(id: CharId): Promise<CharSet> {
 let once: Promise<Record<CharId, CharSet>> | null = null;
 export function loadChars(): Promise<Record<CharId, CharSet>> {
   return (once ??= Promise.all([load('hero'), load('veilleur'), load('corbeau')]).then(([hero, veilleur, corbeau]) => ({ hero, veilleur, corbeau })));
-}
-/** Image d'un clip à l'instant t (secondes). */
-export function frameAt(c: CharClip, t: number): { frame: CharFrame; index: number; done: boolean } {
-  const n = c.frames.length, i = Math.max(0, Math.floor(t * c.fps + 1e-6)), index = c.loop ? i % n : Math.min(i, n - 1); return { frame: c.frames[index]!, index, done: !c.loop && i >= n };
 }

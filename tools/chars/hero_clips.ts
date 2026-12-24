@@ -3,7 +3,7 @@ import { HeroPose, HeroSim, REST, buildHero, rig } from './hero';
 import { DROP, lanternStamp } from './lantern';
 import { Mesh } from './mesh';
 import { KD, shoot, type Stamp } from './pixel';
-import { V, add, clamp, dir, keys, lerp, mul, norm, smooth, sub, TAU, type Ease } from './math';
+import { V, add, at, clamp, dir, keys, lerp, mul, norm, smooth, sub, TAU, type Ease } from './math';
 import type { Baked, Jobs, Shot } from './types';
 import { hex } from '../paint/kit';
 
@@ -23,6 +23,8 @@ interface Act {
   pose: (t: number, d: Dir) => HeroPose; lan?: (t: number) => Lan; bell?: (t: number) => number | null;
   /** vitesse de marche en px/s ; gust = agitation de l'air */
   move?: number; gust?: number; lead?: number;
+  /** lanterne arrachée : son anneau, image par image, dans le repère du héros */
+  torn?: (i: number) => { at: V; fallen: boolean } | null;
 }
 
 function bake(a: Act, d: Dir): Baked {
@@ -35,16 +37,17 @@ function bake(a: Act, d: Dir): Baked {
   if (a.loop) { sim.t = 0; for (let c = 0; c < Math.max(2, Math.ceil(1.6 / T)); c++) run(T, k => a.pose(k, d)); } else run(1.4, () => p0);
   const shots: Shot[] = [];
   for (let i = 0; i < a.n; i++) {
-    const t = i / (a.loop ? a.n : Math.max(1, a.n - 1)); shots.push(snap(sim, a.pose(t, d), yaw, a.lan?.(t) ?? 0, i, a.bell?.(t) ?? null));
+    const t = i / (a.loop ? a.n : Math.max(1, a.n - 1)); shots.push(snap(sim, a.pose(t, d), yaw, a.lan?.(t) ?? 0, i, a.bell?.(t) ?? null, a.torn?.(i) ?? null));
     const t1 = (i + 1) / (a.loop ? a.n : Math.max(1, a.n - 1)); if (i < a.n - 1) run(1 / a.fps, k => a.pose(lerp(t, t1, k), d));
   }
   return { fps: a.fps, loop: !!a.loop, shots, events: a.events, stride: a.stride };
 }
 const BELL: Stamp['key'] = { d: { c: hex('3a2420') }, b: { c: hex('8a5c34') }, B: { c: hex('d09a48'), nz: .3 }, H: { c: hex('fff0b0'), nz: .6 } };
-function snap(sim: HeroSim, p: HeroPose, yaw: number, lan: Lan, i: number, bell: number | null): Shot {
+function snap(sim: HeroSim, p: HeroPose, yaw: number, lan: Lan, i: number, bell: number | null, torn: { at: V; fallen: boolean } | null): Shot {
   const r = rig(p, yaw), m = new Mesh(); buildHero(m, r, sim); const stamps: Stamp[] = [], W = (q: V): V => [q[0], q[1] * KD, q[2]];
   const flame = add(r.haR, mul(norm(sub(sim.bob, r.haR)), DROP));
   if (lan === 1) stamps.push(lanternStamp(r.haR, { lit: true, flick: i, lean: clamp((sim.bob[0] - r.haR[0]) * 1.5, -3, 3) }));
+  if (torn) stamps.push(lanternStamp(at(r.root, torn.at), { lit: false, flick: 0, fallen: torn.fallen }));
   const hip = add(r.hip.o, dir(r.hip, [-2.4, 3.6, .6]));
   if (bell === null) stamps.push({ rows: ['.d.', 'dHb', 'dBb'], key: BELL, at: hip, ax: 1, ay: 0, bias: .9 });
   else stamps.push({ rows: bell === 0 ? ['..d..', '.dHd.', '.dBb.', 'dBBbd'] : bell < 0 ? ['...d.', '.dHBd', '.dBBd', 'dbd..'] : ['.d...', 'dHBd.', 'dBBd.', '..dbd'], key: BELL, at: r.haL, ax: 2, ay: 0, bias: 1.5 });
@@ -107,7 +110,10 @@ function climb(t: number): HeroPose {
     rx: -4.6, ry: 4.8 - hR.o * 1.4, rz: 22.5 + hR.z * D, lx: 4.6, ly: 4.8 - hL.o * 1.4, lz: 22.5 + hL.z * D, frx: -2.4, fry: 3.4 - fR.o * 2, frz: fR.z * D, frp: 8, flx: 2.4, fly: 3.4 - fL.o * 2, flz: fL.z * D, flp: 8, openR: .5, openL: .5 };
 }
 /** Saisi, soulevé, plaqué sur le dos. Tout se joue en trois images : l'horreur est dans la vitesse. */
-const snuffed = (d: Dir): Act => ({ n: 20, fps: 14, events: { 2: 'grab', 5: 'snatch', 7: 'slam' }, lan: t => (t * 19 < 5 ? 1 : 0), pose: seq(20, held(d), [
+const TORN: [number, number, number, number][] = [[-9, 10, 36, 0], [-13, 14, 32, 1], [-16, 18, 20, 0], [-18, 21, 0, 1], [-19, 24, 7, 1], [-20, 26, 0, 1]]; // x, y, z, couchée
+const snuffed = (d: Dir): Act => ({ n: 20, fps: 14, events: { 2: 'grab', 5: 'snatch', 7: 'slam', 8: 'clank' }, lan: t => (t * 19 < 5 ? 1 : 0),
+  torn: i => { const q = TORN[Math.min(i - 5, TORN.length - 1)]; return q ? { at: [q[0], q[1], q[2]], fallen: !!q[3] } : null; },
+  pose: seq(20, held(d), [
   [1, { lean: -8, npitch: -10, hz: 13.4 }, 'out'], [3, { hz: 19.5, lean: -14, npitch: -36, frz: 4.6, flz: 3.4, frp: 40, flp: 46, fry: -1, fly: 1.4, rx: -4, ry: 5, rz: 38, lx: 6.5, ly: 2, lz: 27, openL: .7 }, 'back'],
   [5, { hz: 21, lean: -20, side: 8, twist: 14, frz: 6.4, flz: 4.6, rx: -7, ry: 7, rz: 37 }], [7, { ...SUPINE, hz: 2.2, rz: 6, lz: 7, frz: 7, flz: 9, npitch: -22 }, 'in'],
   [9, { hz: 4.2, npitch: 16, rz: 2, lz: 3, frz: 3, flz: 2 }, 'out'], [11, SUPINE, 'in'], [14, { nyaw: 34, rx: -10, ry: -9 }], [16, { rx: -11, ry: -10.4, rz: 1.4 }], [19, { ...SUPINE, nyaw: 40, rx: -10.4, ry: -9.6 }]]) });

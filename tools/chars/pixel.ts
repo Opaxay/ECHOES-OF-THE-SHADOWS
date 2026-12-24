@@ -15,7 +15,10 @@ const depthOf = (p: V) => p[1] + KD * p[2];
 
 /** Retouche dessinée à la main, collée au pixel près à un point 3D (lanterne, clochette). */
 export interface Stamp { rows: string[]; key: Record<string, { c: Col; emit?: number; nx?: number; nz?: number }>; at: V; ax: number; ay: number; bias?: number; z?: number }
-export interface RasterOpts { w: number; h: number; ax: number; ay: number; ss?: number; stamps?: Stamp[]; outline?: Col | null; /** seuil de couverture d'un pixel */ cover?: number; /** rien n'est peint sous cette hauteur (corps dans l'eau) */ water?: boolean; /** lueur à travers l'étoffe */ glow?: { at: V; r: number; c: Col } }
+export interface RasterOpts { w: number; h: number; ax: number; ay: number; ss?: number; stamps?: Stamp[]; outline?: Col | null; /** seuil de couverture d'un pixel */ cover?: number; /** un îlot plus petit que ça (en px) est une miette */ crumb?: number; /** rien n'est peint sous cette hauteur (corps dans l'eau) */ water?: boolean; /** lueur à travers l'étoffe */ glow?: { at: V; r: number; c: Col } }
+
+/** normales sur 32 crans : la lumière tombe en aplats, comme la couleur */
+const level = (n: number) => Math.min(255, 128 + Math.round(n * 15.9) * 8);
 
 export function shoot(m: Mesh, o: RasterOpts): Frame {
   const S = o.ss ?? 6, W = o.w * S, H = o.h * S, N = W * H;
@@ -61,6 +64,11 @@ export function shoot(m: Mesh, o: RasterOpts): Frame {
     }
     adj[p] = -.34 * oc / wt * 2 - .16 * edge;
   }
+  // ── miettes : un bout de tissu trop fin se détache en points flottants, on les ôte ──
+  const seen = new Uint8Array(n); for (let p0 = 0; p0 < n; p0++) if (pm[p0]! >= 0 && !seen[p0]) {
+    const isle = [p0]; seen[p0] = 1; for (let k = 0; k < isle.length; k++) { const p = isle[k]!, x = p % o.w, y = (p - x) / o.w; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = x + i, Y = y + j, q = Y * o.w + X; if (X < 0 || Y < 0 || X >= o.w || Y >= o.h || seen[q] || pm[q]! < 0) continue; seen[q] = 1; isle.push(q); } }
+    if (isle.length < (o.crumb ?? 6)) for (const p of isle) { pm[p] = -1; pd[p] = -1e9; }
+  }
   const lv = new Int8Array(n).fill(-1);
   for (let p = 0; p < n; p++) if (pm[p]! >= 0) { const r = mats[pm[p]!]!.ramp.length - 1; lv[p] = Math.round(clamp(pt[p]! + adj[p]! * (mats[pm[p]!]!.emit ? 0 : 1)) * r); if (r > 2 && lv[p]! < 1) lv[p] = 1; }
   // ── pixels orphelins : un ton isolé rejoint ses voisins de même matière ──
@@ -70,7 +78,7 @@ export function shoot(m: Mesh, o: RasterOpts): Frame {
     if (cntN >= 2 && !same) { near.sort((a, b) => a - b); lv[p] = near[near.length >> 1]!; } } }
   // ── écriture ──
   const s = makeSurface(o.w, o.h), A = s.albedo.data, G = s.geo.data, Q = s.mat.data;
-  const put = (p: number, c: Col, a: number, b: number, z: number, em: number, wet: number) => { const i = p * 4; A[i] = c[0]; A[i + 1] = c[1]; A[i + 2] = c[2]; A[i + 3] = 255; G[i] = Math.round(128 + a * 127); G[i + 1] = Math.round(128 + b * 127); G[i + 2] = Math.round(clamp(z, 0, 255)); G[i + 3] = 255; Q[i] = Math.round(em * 255); Q[i + 1] = Math.round(wet * 255); Q[i + 2] = 0; Q[i + 3] = 255; };
+  const put = (p: number, c: Col, a: number, b: number, z: number, em: number, wet: number) => { const i = p * 4; A[i] = c[0]; A[i + 1] = c[1]; A[i + 2] = c[2]; A[i + 3] = 255; G[i] = level(a); G[i + 1] = level(b); G[i + 2] = Math.round(clamp(z, 0, 255)); G[i + 3] = 255; Q[i] = Math.round(em * 255); Q[i + 1] = Math.round(wet * 255); Q[i + 2] = 0; Q[i + 3] = 255; };
   for (let p = 0; p < n; p++) if (pm[p]! >= 0) { const c = mats[pm[p]!]!; put(p, c.ramp[lv[p]!]!, nX[p]!, nZ[p]!, pz[p]!, c.emit ?? 0, c.wet ?? 0); }
   if (o.glow) { const [gx, gy] = project(o.glow.at), { r, c } = o.glow; for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) { const p = y * o.w + x, d = Math.hypot(x - gx - o.ax, y - gy - o.ay) / r; if (pm[p]! < 0 || d >= 1) continue; const k = Math.ceil((1 - d) * 3) / 3, i = p * 4; for (let b = 0; b < 3; b++) A[i + b] = lerp(A[i + b]!, c[b]! * (.45 + .55 * lv[p]! / 4), k * .55); Q[i] = Math.round(k * 70); } }
   for (const st of o.stamps ?? []) {

@@ -30,6 +30,8 @@ export interface WorldDeps {
   onSave?: (d: SaveData) => void;
   /** touche à montrer au joueur ; appelé à chaque pas tant que c'est utile */
   onHint?: (id: HintId, at: Vec3) => void;
+  /** geste réussi pour la première fois depuis le lancement : inutile de l'enseigner */
+  onDid?: (id: HintId) => void;
   onEnd?: () => void;
   /** le sac déborde : l'interface le secoue */
   onFull?: () => void;
@@ -39,7 +41,8 @@ export type HintId = Action | 'move' | 'aim';
 export type Progress = Pick<SaveData, 'bag' | 'grace' | 'flags' | 'journal' | 'playSeconds'>;
 interface Meta { pickable: boolean; top?: number }
 /** Au-delà de cette hauteur, un bloc du décor est un mur ; en dessous, on peut poser dessus. */
-const TABLE_MAX = 40;
+const TABLE_MAX = 24;
+type LoopId = Parameters<AudioEngine['loop']>[1];
 const newPost = (): Scene['post'] => ({ fade: 0, fadeColor: [0, 0, 0], shake: 0, flash: 0, vignette: .35, snuff: 0, echoWave: 0, desat: 0 });
 
 export class GameWorld implements World {
@@ -69,18 +72,18 @@ export class GameWorld implements World {
   private meta = new Map<number, Meta>(); private uid = 1; private fires = new Map<string, number>(); private fireProps = new Map<BrazierState, PlacedObject>();
   private echoOf: { scene: EchoScene; stop: () => void } | null = null; private echoOwn = new Set<string>(); private echoScripting = false; private echoGone = new Map<string, number>(); echoAmount = 0;
   private bellCool = 0; private heavy = 0; private leaving: { level: LevelId; checkpoint: string } | null = null; private fadeRuns = 0; private heroGlow = 0;
-  private musicId: MusicId = 'silence'; private hushed = false; private lightsCache: Light[] | null = null; private castersCache: PlacedObject[] | null = null; private loops = new Set<string>();
+  private musicId: MusicId = 'silence'; private hushed = false; private lightsCache: Light[] | null = null; private castersCache: PlacedObject[] | null = null; private loops = new Map<string, LoopId>();
 
   constructor(private deps: WorldDeps) {
     const a = deps.audio; this.input = deps.input; this.models = deps.models; this.chars = deps.chars ?? null;
     // on retient la musique demandée pour pouvoir la faire taire un instant puis la rendre
-    this.audio = { unlock: () => a.unlock(), music: (id, f) => { this.musicId = id; if (!this.hushed) a.music(id, f); }, tension: v => a.tension(v), echo: v => a.echo(v), sfx: (id, o) => a.sfx(id, o), loop: (k, id, o) => a.loop(k, id, o), listener: (x, y) => a.listener(x, y), volumes: v => a.volumes(v), update: dt => a.update(dt) };
+    this.audio = { unlock: () => a.unlock(), music: (id, f) => { this.musicId = id; if (!this.hushed) a.music(id, f); }, tension: v => a.tension(v), echo: v => a.echo(v), sfx: (id, o) => a.sfx(id, o), loop: (k, id, o) => this.setLoop(k, id, o), listener: (x, y) => a.listener(x, y), volumes: v => a.volumes(v), update: dt => a.update(dt) };
   }
 
   // ═════════ entrée dans un lieu ═════════
   enter(level: Level, checkpoint: string, keep?: Progress) {
     this.system.clear(); this.scripts.clear(); this.snuffing.clear(); this.beliefs.clear(); this.watcherAI.clear(); this.hand.reset(); this.dots.clear(); this.crowBird.clear();
-    for (const k of this.loops) this.deps.audio.loop(k, 'fire', null); this.loops.clear();
+    this.stopLoops();
     if (keep) { this.player.bag = [0, 1, 2, 3].map(i => keep.bag[i] ?? null); this.grace = keep.grace; this.flags = { ...keep.flags }; this.journal = [...keep.journal]; this.playSeconds = keep.playSeconds; }
     this.leans.clear(); this.level = level; this.room = level.room; this.checkpointId = checkpoint; this.leaving = null; this.echoOf = null; this.echoOwn.clear(); this.echoGone.clear(); this.echoAmount = 0; this.sleeping = false; this.heroFade = 0; this.heavy = 0; this.hushed = false;
     this.objects = []; this.platforms.clear(); this.meta.clear(); this.lifts.clear(); this.puppets.clear(); this.watchers = []; this.braziers = []; this.fires.clear(); this.fireProps.clear(); this.hotspots = []; this.extraSprites = [];
@@ -158,7 +161,8 @@ export class GameWorld implements World {
     if (!this.lantern.carried && this.lantern.pos.z < 4) out.push({ x: this.lantern.pos.x, y: this.lantern.pos.y, r: 1.5 }); return out;
   }
   clearSpot(p: Vec2, r: number): Vec2 { const q = pushOut(p, r, [...this.room.solids, ...this.room.voids]); return { x: Math.round(q.x), y: Math.round(q.y) }; }
-  private low(o: Occluder) { return o.z1 <= TABLE_MAX && o.z0 < 4 && !o.noSupport; }
+  /** Même règle que tools/solve.ts : un plateau sur pieds porte aussi, même si l'occulteur commence au-dessus du sol. */
+  private low(o: Occluder) { return o.z1 <= TABLE_MAX && !o.noSupport; }
   supportAt(x: number, y: number): number { return this.supportFor(x, y, null); }
   private supportFor(x: number, y: number, skip: PlacedObject | null): number {
     let z = 0;
@@ -184,7 +188,11 @@ export class GameWorld implements World {
   removeObject(uid: number) { const i = this.objects.findIndex(o => o.uid === uid); if (i < 0) return; this.objects.splice(i, 1); this.meta.delete(uid); this.lifts.delete(uid); this.castersCache = null; this.settle(); }
   object(uid: number) { return this.objects.find(o => o.uid === uid) ?? null; }
   pickable(o: PlacedObject) { return o.visible && (this.meta.get(o.uid)?.pickable ?? false); }
-  casters() { if (!this.castersCache) { this.castersCache = this.objects.filter(o => o.castsShadow); const h = this.hand.held(); if (h) this.castersCache.push(h); } return this.castersCache; }
+  /** Ce qui porte ombre pour la reconnaissance ; `aimed` y ajoute l'objet là où on le poserait. */
+  casters(aimed = false): PlacedObject[] {
+    if (!this.castersCache) { this.castersCache = this.objects.filter(o => o.castsShadow); const h = this.hand.held(); if (h) this.castersCache.push(h); }
+    const g = aimed ? this.hand.aimed() : null; return g ? [...this.castersCache, g] : this.castersCache;
+  }
   bagFull() { this.sfx('bag_full', this.player.pos); this.deps.onFull?.(); }
   drop(o: PlacedObject, from: number) { this.lifts.set(o.uid, from); }
   private landed(o: PlacedObject) { this.sfx('item_put', o.pos, { rate: .94 + this.rand.next() * .12 }); this.burst('dust', { ...o.pos, z: o.pos.z + 1 }, 4); }
@@ -234,6 +242,7 @@ export class GameWorld implements World {
   get crowAlive() { return this.crowBird.alive; }
   get crowAt() { const { alive, x, y, z, facing } = this.crowBird; return alive ? { x, y, z, facing } : null; }
   get held() { return this.hand.held(); }
+  get aimed() { return this.hand.aimed(); }
   get cameraPos(): Vec2 { return this.camera.pos; }
   get objectInHand() { return this.hand.item ? this.hand.pose[this.player.slot]! : undefined; }
   get leavingTo() { return this.leaving; }
@@ -249,7 +258,7 @@ export class GameWorld implements World {
 
   private ring() {
     const p = this.player; if (!p.hasBell || p.frozen || this.bellCool > 0 || this.inEcho || this.inSnuff || this.hero.busy) return;
-    this.bellCool = 1.1; const at = { ...p.pos }; this.hero.play('bell', .7); this.sfx('bell', at); this.noise(at, 520); this.input.rumble(0, .35, 160);
+    this.did('bell'); this.bellCool = 1.1; const at = { ...p.pos }; this.hero.play('bell', .7); this.sfx('bell', at); this.noise(at, 520); this.input.rumble(0, .35, 160);
     for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; this.burst('spark', { x: at.x + Math.cos(a) * 7, y: at.y + Math.sin(a) * 4, z: p.z + 20 }, 1); }
     const e = this.level.echoes.filter(s => dist(s.at, at) <= s.r && !(s.once && this.flags['echo_' + s.id])).sort((a, b) => dist(a.at, at) - dist(b.at, at))[0];
     const w = this; if (e) this.system.run((function* (): Script { yield .45; if (!w.inSnuff) w.playEcho(e); })());
@@ -293,12 +302,19 @@ export class GameWorld implements World {
   }
   hint(id: HintId, at?: Vec3) { const p = this.player; this.deps.onHint?.(id, at ?? { x: p.pos.x, y: p.pos.y, z: p.z + 38 }); }
   endEpisode() { this.player.frozen = true; this.deps.onEnd?.(); }
+  private done = new Set<HintId>();
+  /** Le joueur vient de réussir ce geste : on ne lui en montrera plus la touche. */
+  did(id: HintId) { if (this.done.has(id)) return; this.done.add(id); this.deps.onDid?.(id); }
   /** Gestes de base, chacun à sa première utilité. L'interface n'en montre qu'un à la fois et oublie ceux déjà faits. */
   private teach() {
-    const p = this.player, h = this.hand, l = this.lantern; if (p.frozen || this.inEcho || this.inSnuff || this.hero.busy) return;
+    const p = this.player, h = this.hand, l = this.lantern;
+    if (this.hero.speed > 30) this.did('move'); if (p.veiled) this.did('veil'); if (p.raised) this.did('raise'); if (p.frozen || this.inEcho || this.inSnuff || this.hero.busy) return;
     if (this.time > 1.5 && this.hero.speed < 1) this.hint('move');
     if (!l.carried && this.lamp.near && this.hero.speed < 40) this.hint('lantern', { ...l.pos, z: l.pos.z + 18 });
-    if (h.item && h.ghost?.ok) { const g = { ...h.ghost, z: h.ghost.z + 34 }; this.hint('rotR', g); this.hint('flip', g); this.hint('use', g); return; }
+    if (h.item && h.ghost?.ok) { const g = { ...h.ghost, z: h.ghost.z + 34 };
+      // main pleine devant un autre objet : on montre comment ranger, sinon « use » poserait au lieu de prendre
+      if (p.bag.includes(null) && this.objects.some(o => this.pickable(o) && dist(o.pos, g) < 16)) this.hint('cancel', g);
+      this.hint('rotR', g); this.hint('flip', g); this.hint('use', g); return; }
     const t = h.target, o = t?.kind === 'object' ? this.object(t.uid) : null; if (o) this.hint('use', { ...o.pos, z: o.pos.z + shapeOf(this.models, o.model, o.flip).height + 4 });
     if (t?.kind === 'hotspot') { const k = this.hotspots.find(q => q.id === t.id); if (k?.hint) this.hint('use', { x: k.x, y: k.y, z: p.z + 40 }); }
     if (t?.kind === 'brazier') { const b = this.braziers.find(q => q.id === t.id); if (b) this.hint('use', { x: b.pos.x, y: b.pos.y, z: fireZ(b) + 14 }); }
@@ -315,7 +331,9 @@ export class GameWorld implements World {
   }
 
   // ═════════ ambiances sonores ═════════
-  private setLoop(k: string, id: Parameters<AudioEngine['loop']>[1], o: SfxOpts | null) { if (o) { this.loops.add(k); this.deps.audio.loop(k, id, o); } else if (this.loops.delete(k)) this.deps.audio.loop(k, id, null); }
+  /** Coupe tous les sons tenus, ceux du niveau compris : changement de lieu, retour au titre. */
+  stopLoops() { for (const [k, id] of this.loops) this.deps.audio.loop(k, id, null); this.loops.clear(); }
+  private setLoop(k: string, id: LoopId, o: SfxOpts | null) { if (o) { this.loops.set(k, id); this.deps.audio.loop(k, id, o); } else if (this.loops.delete(k)) this.deps.audio.loop(k, id, null); }
   private syncLoops() {
     const l = this.lamp, lit = !this.sleeping && l.power > .05; this.setLoop('lanterne', 'fire', lit ? { x: l.at.x, y: l.at.y, gain: .22 * l.power, rate: 1.35 } : null);
     for (const b of this.braziers) { const p = this.fires.get(b.id) ?? 0; this.setLoop('feu:' + b.id, 'fire', !this.sleeping && p > .05 ? { x: b.pos.x, y: b.pos.y, gain: (b.model === 'bougie' ? .25 : .8) * p } : null); }

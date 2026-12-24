@@ -12,7 +12,7 @@ import { PUPPET_ANIMS } from '../puppets/index';
 import type { World } from './api';
 
 /** Disque d'ombre vu au mur : centre et rayon, en coordonnées du mur. */
-export interface Disque { x: number; z: number; r: number }
+export interface Disque { x: number; z: number; r: number; /** la balle est là, posée ou tenue ; faux : on la promène du regard avant de la poser */ vrai: boolean }
 export interface Regards {
   disque: Disque | null;
   /** échelle d'ombre : 1 et plus, elle est crédible */
@@ -47,7 +47,6 @@ export class Chien {
     this.etat = o.ami ? 'repos' : 'garde';
     this.p = w.puppet('chien', { kind: 'chien', x: o.x, screenId: 'mur', anim: 'couche', facing: 1, eyes: .35 });
   }
-  get ami() { return this.etat !== 'garde' && this.etat !== 'eveil'; }
   /** Il a son disque sous les yeux et ne pense à rien d'autre. */
   get joue() { return this.etat === 'suit' && this.perdu === 0; }
   private hasard() { this.graine = (this.graine * 16807) % 2147483647; return this.graine / 2147483647; }
@@ -75,7 +74,7 @@ export class Chien {
     if (this.etat !== 'garde') { this.colere = vers(this.colere, 0, dt * 1.5); p.scale = 1 + 1.15 * doux(this.colere); p.dread = vers(p.dread, 0, dt * .6); }
     if (this.etat !== 'suit') this.croit = vers(this.croit, 0, dt * 1.8);
     switch (this.etat) {
-      case 'garde': if (visible && this.colere < .5) { this.va('eveil'); this.w.audio.sfx('dog_whine', { x: p.x, y: MUR.y, gain: .7 }); } else this.garder(dt); break;
+      case 'garde': if (visible?.vrai && this.colere < .5) { this.va('eveil'); this.w.audio.sfx('dog_whine', { x: p.x, y: MUR.y, gain: .7 }); } else this.garder(dt, visible); break;
       case 'eveil': this.eveil(dt); break;
       case 'suit': if (this.perdu > (this.croit > .5 ? .7 : .25)) this.va('cherche'); else this.suivre(dt, r.echelle); break;
       case 'hurle': this.anim('hurle'); this.yeux(.2, dt); break;
@@ -93,23 +92,23 @@ export class Chien {
   }
 
   // ───── le gardien ─────
-  private garder(dt: number) {
+  private garder(dt: number, d0: Disque | null) {
     const w = this.w, p = this.p, h = w.player.pos, l = w.lantern, dx = h.x - p.x, d = Math.hypot(dx, h.y - MUR.y - 8);
-    const lueur = l.lit && (l.carried ? !w.player.veiled : Math.hypot(l.pos.x - p.x, l.pos.y - MUR.y) < 112);
-    // dans le noir il n'est presque plus rien : il ne lui reste que le flair
-    const seuil = lueur ? 98 : 46, pres = !w.inEcho && !w.player.frozen && d < seuil;
-    this.colere = vers(this.colere, pres ? 1 : 0, dt * (pres ? .8 + (1 - d / seuil) * 1.6 : .55));
+    // c'est le porteur de flamme qu'il chasse. Mains vides ou lumière voilée, on n'est presque rien : il ne lui reste que le flair
+    const lueur = l.lit && l.carried && !w.player.veiled, seuil = lueur ? 98 : 46, pres = !w.inEcho && !w.player.frozen && d < seuil;
+    // à la lisière il prévient, longuement ; plus près, il n'attend pas
+    this.colere = vers(this.colere, pres ? 1 : 0, dt * (pres ? .38 + Math.max(0, .9 - d / seuil) * 3.4 : .5));
     if (Math.abs(dx) > 10 && this.colere > .02) p.facing = dx > 0 ? 1 : -1;
     p.scale = 1 + 1.15 * doux(this.colere); p.dread = .5 * doux(this.colere);
     if (this.colere > .02) {
       this.anim('grogne'); this.regarde(h.x, 14); this.yeux(1, dt);
-      if (pres && (this.colere >= 1 || (this.colere > .5 && d < seuil * .72))) this.chasser(dx, h.y - MUR.y);
-    } else if (d < seuil + 60 && lueur) { this.anim('dresse_oreilles'); this.regarde(h.x, 12); this.yeux(.8, dt); }
+      if (pres && (this.colere >= 1 || (this.colere > .55 && d < seuil * .7))) this.chasser(dx, h.y - MUR.y);
+    } else if (d0) { this.anim('dresse_oreilles'); this.regarde(d0.x, d0.z); this.yeux(1, dt); } else if (d < seuil + 60 && lueur) { this.anim('dresse_oreilles'); this.regarde(h.x, 12); this.yeux(.8, dt); }
     else { this.anim('couche'); this.yeux(.35, dt); }
   }
   private chasser(dx: number, dy: number) {
     const w = this.w, h = w.player, n = Math.hypot(dx, dy) || 1, y = Math.max(.55, dy / n), x = Math.sign(dx) * Math.sqrt(1 - Math.min(1, y * y));
-    this.p.animTime = 3; this.colere = .55; w.camera.shake(6, .45); w.input.rumble(.8, .6, 260); w.post.flash = Math.max(w.post.flash, .14);
+    this.p.animTime = 3; this.colere = 1; w.camera.shake(6, .45); w.input.rumble(.8, .6, 260); w.post.flash = Math.max(w.post.flash, .14);
     w.burst('dust', { x: h.pos.x, y: h.pos.y, z: 2 }, 10); h.frozen = true; h.vel = { x: x * 330, y: y * 330 };
     this.o.onChasse();
     w.run((function* () { h.anim = 'rise'; h.animSpeed = 0; yield .5; h.animSpeed = 1; yield .75; h.anim = null; h.frozen = false; })());

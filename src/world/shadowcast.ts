@@ -21,12 +21,12 @@ export function castMask(q: ShadowQuery): ShadowMask {
   for (const o of q.occluders) castOccluder(o, L, wall ? T.y : null, R, cell, w, h, bits);
 
   // portée : au-delà, la lumière est morte et l'ombre ne se voit plus
-  const r2 = L.radius * L.radius;
+  const r2 = L.radius * L.radius; let faded: Uint8Array | undefined;
   for (let r = 0, n = 0; r < h; r++) for (let c = 0; c < w; c++, n++) if (bits[n]) {
     const x = R.x + (c + .5) * cell - L.pos.x, v = R.y + (r + .5) * cell, dy = wall ? T.y - L.pos.y : v - L.pos.y, dz = wall ? v - L.pos.z : -L.pos.z;
-    if (x * x + dy * dy + dz * dz > r2) bits[n] = 0;
+    if (x * x + dy * dy + dz * dz > r2) { bits[n] = 0; (faded ??= new Uint8Array(w * h))[n] = 1; }
   }
-  return { w, h, bits };
+  return faded ? { w, h, bits, faded } : { w, h, bits };
 }
 
 function castObject(o: PlacedObject, L: Light, wallY: number | null, R: Rect, cell: number, w: number, h: number, bits: Uint8Array) {

@@ -1,8 +1,8 @@
 /** LE HÉROS : corps articulé, capuche, cape et écharpe simulées. */
-import { ramp, noise, fbm, type Col } from '../paint/kit';
+import { ramp, noise } from '../paint/kit';
 import { Bone, ROOT, TAU, V, add, at, child, clamp, deg, dir, ik, lerp, mad, mix, norm, smooth, sub, mul, len } from './math';
 import { CMat, Mesh } from './mesh';
-import { DROP, lanternStamp } from './lantern';
+import { DROP } from './lantern';
 import { Capsule, Cloth, ClothEnv, breeze } from './cloth';
 
 // ── matières ──

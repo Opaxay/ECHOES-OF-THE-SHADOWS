@@ -38,14 +38,14 @@ export const SHAPES: Record<ShapeId, SilhouetteDef | DiscDef | LadderDef> = {
     ],
   },
   cloche: {
-    kind: 'silhouette', threshold: .82, slack: .035, clip: .16, minPx: 28, grounded: false, company: .06, bands: [0, .35, .7, 1],
+    kind: 'silhouette', threshold: .86, slack: .035, clip: .16, minPx: 28, grounded: false, company: .06, bands: [0, .35, .7, 1],
     scenes: [
       { lamp: [0, 96, 24], objects: [['seau', 0, 48, 22, 0, 1]] },
       { lamp: [0, 96, 10], objects: [['seau', 0, 60, 12, 0, 1]] },
     ],
   },
   enfant: {
-    kind: 'silhouette', threshold: .86, slack: .035, clip: .16, minPx: 22, grounded: true, company: .55, bands: [0, .35, .66, 1],
+    kind: 'silhouette', threshold: .88, slack: .035, clip: .16, minPx: 22, grounded: true, company: .55, bands: [0, .2, .45, .66, 1],
     scenes: [
       { lamp: [0, 90, 10], objects: [['manteau', 0, 10, 0, 0, 0], ['balle', 0, 10, 20, 0, 0]] },
       // tête un peu de travers : la main du joueur n'est pas parfaite
@@ -53,6 +53,8 @@ export const SHAPES: Record<ShapeId, SilhouetteDef | DiscDef | LadderDef> = {
       { lamp: [0, 90, 10], objects: [['manteau', 0, 10, 0, 0, 0], ['balle', -2.4, 10, 20, 0, 0]] },
       { lamp: [0, 90, 10], objects: [['manteau', 0, 10, 0, 0, 0], ['pot', 0, 10, 20, 4, 1]] },
       { lamp: [0, 90, 10], objects: [['manteau', 0, 10, 0, 0, 0], ['pot', 0, 10, 20, 4, 0]] },
+      { lamp: [0, 90, 10], objects: [['manteau', 0, 10, 0, 0, 0], ['pot', 2.4, 10, 20, 4, 1]] },
+      { lamp: [0, 90, 10], objects: [['manteau', 0, 10, 0, 0, 0], ['pot', -2.4, 10, 20, 4, 1]] },
     ],
   },
   enfant_sans_tete: {
@@ -65,7 +67,7 @@ export const SHAPES: Record<ShapeId, SilhouetteDef | DiscDef | LadderDef> = {
     scenes: [0, 1, 15].map(yaw => ({ lamp: [0, 96, 10], objects: [['manteau', 0, 50, 0, yaw, 0], ['bois_cerf', 0, 50, 20, yaw, 0]] })),
   },
   passeur: {
-    kind: 'silhouette', threshold: .86, slack: .03, clip: .15, minPx: 26, grounded: true, company: .06, bands: [0, .4, .64, 1],
+    kind: 'silhouette', threshold: .9, slack: .03, clip: .15, minPx: 26, grounded: true, company: .06, bands: [0, .4, .64, 1],
     scenes: [{ lamp: [24, 56, 10], objects: [['tas_puits', 0, 20, 0, 0, 0]] }],
   },
 };

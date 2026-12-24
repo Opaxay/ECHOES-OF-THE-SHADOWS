@@ -23,8 +23,10 @@ const KEY: Stamp['key'] = {
 /** distance anneau -> flamme */
 export const DROP = 6.5;
 /** ring = position 3D de l'anneau ; lean = décalage horizontal du pied en px (balancement). */
-export function lanternStamp(ring: V, o: { lit: boolean; flick: number; lean?: number; bias?: number }): Stamp {
+export function lanternStamp(ring: V, o: { lit: boolean; flick: number; lean?: number; bias?: number; fallen?: boolean }): Stamp {
   const rows = [...TOP, ...(o.lit ? GLASS[o.flick & 3]! : COLD), ...FOOT], n = rows.length, L = o.lean ?? 0;
+  // couchée sur le flanc : `ring` désigne alors le point du sol sous elle
+  if (o.fallen) return { rows: Array.from({ length: 7 }, (_, j) => rows.map(r => r[j]!).join('')), key: KEY, at: ring, ax: 5, ay: 6, bias: o.bias ?? 1.5 };
   // le balancement décale les rangées par pixels entiers : pas de rotation, le trait reste net
   const sh = rows.map((_, j) => Math.round(L * j / (n - 1))), m = Math.min(0, ...sh);
   return { rows: rows.map((r, j) => '.'.repeat(sh[j]! - m) + r), key: KEY, at: ring, ax: 3 - m, ay: 0, bias: o.bias ?? 1.5 };

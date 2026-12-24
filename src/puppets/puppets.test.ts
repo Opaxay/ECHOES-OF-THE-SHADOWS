@@ -54,4 +54,12 @@ describe('marionnettes', () => {
     for (let y = 200; y < 270; y++) for (let x = 0; x < 480; x++) expect(out[(y * 480 + x) * 4]).toBe(0);
     peindre({ ...scene, screens: [...scene.screens, { id: 'drap', y: 230, x0: 0, x1: 400, z0: 30, z1: 60 }] }, out); expect(compte(0)).toBeLessThan(noir * 0.8);
   });
+
+  it('au sol, s\'arrêtent à la limite nord si on en donne une, caméra comprise', () => {
+    const out = new Uint8ClampedArray(480 * 270 * 4), peint = (nord?: number) => {
+      peindre({ cam: { x: 0, y: 40 }, time: 0, screens: [], puppets: [naitre('mere', 'debout', { echo: true, floor: { y: 200, dx: 10, dy: -70, nord } })] }, out);
+      let haut = 0, bas = 0; for (let y = 0; y < 270; y++) for (let x = 0; x < 480; x++) { const i = (y * 480 + x) * 4; if (out[i]! || out[i + 2]!) { if (y + 40 < 170) haut++; else bas++; } } return { haut, bas };
+    };
+    const libre = peint(), borne = peint(170); expect(libre.haut).toBeGreaterThan(100); expect(borne).toEqual({ haut: 0, bas: libre.bas }); expect(peint(260)).toEqual({ haut: 0, bas: 0 });
+  });
 });

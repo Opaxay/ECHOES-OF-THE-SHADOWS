@@ -68,7 +68,7 @@ export interface Light {
   flicker: number;         // 0..1
   castsShadow: boolean;
 }
-/** Occulteurs analytiques du décor (piliers, blocs), en plus des voxels. Bas (z1 <= 40), ils servent aussi de table : on peut poser un objet dessus, sauf `noSupport`. */
+/** Occulteurs analytiques du décor (piliers, blocs), en plus des voxels. Bas (z1 <= 24), ils servent aussi de table : on peut poser un objet dessus, sauf `noSupport`. */
 export type Occluder =
   | { kind: 'box'; x0: number; y0: number; x1: number; y1: number; z0: number; z1: number; noSupport?: boolean }
   | { kind: 'cyl'; x: number; y: number; r: number; z0: number; z1: number; noSupport?: boolean };
@@ -79,6 +79,8 @@ export interface Screen { id: string; y: number; x0: number; x1: number; z0: num
 export interface Ambience {
   ambient: RGB; ambientGround: RGB;
   sunDir: Vec3; sunColor: RGB;         // sunDir pointe VERS le soleil
+  /** canal du masque `sun` à lire (défaut 'r') : une salle peut peindre deux états de son soleil */
+  sunChannel?: 'r' | 'g';
   fog: RGB; fogAmount: number;
   shafts: Shaft[];
   /** étalonnage : 0 = présent, 1 = écho (passé) */
@@ -128,8 +130,8 @@ export interface Puppet {
   eyes: number;
   /** torsion de peur 0..1 (l'ombre s'étire, tremble) */
   dread: number;
-  /** glisse au sol au lieu du mur : l'ombre s'allonge vers (dx, dy) */
-  floor?: { y: number; dx: number; dy: number };
+  /** glisse au sol au lieu du mur : l'ombre s'allonge vers (dx, dy) ; `nord` (y monde) : rien ne se peint au-delà, là où commence le mur */
+  floor?: { y: number; dx: number; dy: number; nord?: number };
   /** appartient à un écho (contour doré) */
   echo?: boolean;
   /** point du mur (x, z) que la marionnette regarde, vise ou touche selon l'animation */
@@ -214,7 +216,7 @@ export type SfxId =
   | 'watcher_step' | 'watcher_toll' | 'watcher_alert' | 'watcher_slam'
   | 'crow' | 'crow_wings' | 'splash' | 'drip' | 'wheel' | 'chain' | 'gate' | 'shutter' | 'door_open' | 'brazier_light' | 'brazier_out'
   | 'choice_low' | 'ui_move' | 'ui_ok' | 'ui_back' | 'title_hit';
-export interface SfxOpts { x?: number; y?: number; gain?: number; rate?: number; delay?: number }
+export interface SfxOpts { x?: number; y?: number; gain?: number; rate?: number; delay?: number; /** objet manipulé : item_take, item_put, item_rotate, item_flip sonnent selon sa matière */ of?: ItemId | PropId }
 export interface AudioEngine {
   unlock(): Promise<void>;     // au premier geste du joueur
   music(id: MusicId, fade?: number): void;
@@ -228,11 +230,13 @@ export interface AudioEngine {
   listener(x: number, y: number): void;
   volumes(v: { master: number; music: number; sfx: number }): void;
   update(dt: number): void;
+  /** entrée dans un lieu (LevelId) : réverbération et fonds sonores. Sans cet appel, le lieu se devine à la musique demandée. */
+  place?(level: string): void;
 }
 
 // ───────────────────────── RECONNAISSANCE DES OMBRES (CPU) ─────────────────────────
 /** Masque binaire d'ombre échantillonné sur un rectangle d'un écran ou du sol. */
-export interface ShadowMask { w: number; h: number; bits: Uint8Array }
+export interface ShadowMask { w: number; h: number; bits: Uint8Array; /** 1 = ombre effacée parce que la lampe ne porte pas jusque-là ; absent si rien n'est coupé */ faded?: Uint8Array }
 export interface ShadowQuery { light: Light; objects: PlacedObject[]; occluders: Occluder[];
   /** mur : rect en (x, z) avec y = plan ; sol : rect en (x, y) avec z = 0 */
   target: { kind: 'wall'; y: number; rect: Rect } | { kind: 'floor'; rect: Rect }; cell: number }

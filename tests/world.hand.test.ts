@@ -52,8 +52,8 @@ describe('sac et placement', () => {
     const { world: w, robot: r } = play({ init: q => { q.player.bag[0] = 'chaise'; q.addObject('seau', { x: 140, y: 190, z: 0 }); } }); r.tap('slot1');
     for (let x = 100; x < 170; x += 2) { r.aim(x, 188); r.step(1); expect(w.hand.ghost !== null && w.hand.target !== null).toBe(false); }
   });
-  it('la lanterne se pose exactement où était la flamme, et se reprend', () => {
-    const { world: w, robot: r } = play(); r.walkTo(130, 200); r.step(30); const f = { ...w.lamp.at }; r.tap('lantern'); r.step(20); expect(w.lantern.carried).toBe(false); expect(Math.hypot(w.lamp.at.x - f.x, w.lamp.at.y - f.y)).toBeLessThan(1); expect(w.lamp.at.z).toBe(10); expect(r.takeLantern()).toBe(true); r.step(30); expect(w.lamp.at.z).toBeCloseTo(18, 0);
+  it('la lanterne se pose exactement sous la main, et se reprend', () => {
+    const { world: w, robot: r } = play(); r.walkTo(130, 200); r.step(30); const f = { ...w.lamp.at }; r.tap('lantern'); r.step(20); expect(w.lantern.carried).toBe(false); expect(Math.hypot(w.lantern.pos.x - f.x, w.lantern.pos.y - f.y)).toBeLessThan(1); expect(w.lamp.at.z).toBe(10); expect(r.takeLantern()).toBe(true); r.step(30); expect(w.lamp.at.z).toBeCloseTo(18, 0);
     r.press('raise', true); r.step(60); expect(w.lamp.at.z).toBeCloseTo(36, 0); r.press('raise', false); expect(r.putLantern(150, 230)).toBeLessThan(2);
   });
   it('allume un brasero avec la lanterne', () => { const { world: w, robot: r, log } = play({ init: q => { q.braziers.push({ id: 'b', pos: { x: 150, y: 230 }, lit: false, radius: 120 }); } }); expect(r.kindle('b')).toBe(true); r.step(60); expect(log).toContain('brazier_light'); expect(w.allLights().some(l => l.id === 'feu:b')).toBe(true); });

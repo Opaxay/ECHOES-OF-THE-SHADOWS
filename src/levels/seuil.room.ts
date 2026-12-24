@@ -63,7 +63,6 @@ export const SEUIL: RoomDef = {
   // un seul grand écran : les montants et la hotte ne sont pas « écran » dans le décor, une ombre qui fuit passe donc derrière eux
   screens: [
     { id: 'mur', y: P.mur, x0: P.x0 + 8, x1: P.x1 - 8, z0: 0, z1: P.murHaut },
-    { id: 'atre', y: A.fond, x0: A.bouche.x0, x1: A.bouche.x1, z0: 3, z1: 38 },
   ],
   occluders: [
     // appuis
@@ -76,7 +75,8 @@ export const SEUIL: RoomDef = {
     bloc(A.x0, A.bouche.x0, P.mur, A.avant, 0, 56), bloc(A.bouche.x1, A.x1, P.mur, A.avant, 0, 56), bloc(A.manteau.x0, A.manteau.x1, P.mur, A.manteau.y1, 50, A.manteau.z),
     bloc(V.x0, 311, V.y0, V.y1, 0, V.z), bloc(V.x0, V.x1, V.y0, V.y0 + 10, V.z, 90),
     bloc(P.lit.x0, P.lit.x0 + 4, P.lit.y0, P.lit.y1, 0, 36), bloc(P.theatre.x0, P.theatre.x1, P.theatre.y0, P.theatre.y1, 0, P.theatre.z), bloc(186, 231, 157, 167, P.theatre.z, 62),
-    bloc(P.coffre.x0, P.coffre.x1, P.coffre.y0 - 4, P.coffre.y0, 0, 41), bloc(P.coffre.x0, P.coffre.x1, P.coffre.y0, P.coffre.y1, 0, P.coffre.z),
+    bloc(P.coffre.x0, P.coffre.x1, P.coffre.y0 - 4, P.coffre.y0, 0, 41), bloc(P.coffre.x0, P.coffre.x1, P.coffre.y0, P.coffre.y1, 0, P.coffre.z, false),
+    bloc(P.caseBasse.x0, P.caseBasse.x1, P.caseBasse.y0, P.caseBasse.y1, 0, P.caseBasse.z, false),
     tube(P.tonneau.x, P.tonneau.y, P.tonneau.r - 1, 0, 21),
   ],
   solids: [
@@ -108,6 +108,7 @@ export const SEUIL: RoomDef = {
     trappe: { x: 309, y: 297 },
     // objets : la hauteur de l'appui est dans HAUTEURS
     pot: { x: 323, y: 166 }, bois_cerf: { x: 516, y: 163 }, chandelier: { x: 372, y: 227 }, cage: { x: 541, y: 296 }, patere: { x: 768, y: 163 }, panier: { x: 787, y: 168 },
+    ouverte: { x: 715, y: 214 }, coffre: { x: 57, y: 256 },
     volets: { x: 818, y: 163 }, porte: { x: 715, y: 163 }, verrou: { x: 700, y: 163 }, tabouret: { x: S.x, y: S.y }, table: { x: 398, y: 226 },
     mere: { x: 715, y: P.mur }, mere_atre: { x: 516, y: A.fond }, corbeau: { x: 812, y: 154 },
     E1: { x: 398, y: 262 }, E2: { x: 118, y: 182 }, E3: { x: 500, y: 188 }, E4: { x: 715, y: 192 },

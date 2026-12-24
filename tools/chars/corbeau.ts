@@ -39,29 +39,29 @@ function bird(p: BPose, yaw: number, item: boolean): Shot {
 }
 
 type K = [number, Partial<BPose>, Ease?][];
-const seq = (n: number, base: BPose, l: K) => { const k = keys<BPose>(base, [[0, {}], ...l]); return (i: number) => k(i); };
+const seq = (base: BPose, l: K) => { const k = keys<BPose>(base, [[0, {}], ...l]); return (i: number) => k(i); };
 /** Battement : la descente est franche, la remontée plus brève et repliée. */
 const beat = (t: number, amp = 1): Partial<BPose> => { const a = Math.sin(TAU * t + .6 * Math.sin(TAU * t)); return { flap: 10 + 46 * a * amp, sweep: -30 * Math.cos(TAU * t) * amp, z: -1.3 * Math.sin(TAU * (t - .12)) * amp, pitch: 2 - 4 * Math.cos(TAU * t) }; };
 /** Un oiseau ne tourne pas la tête, il la change de place : saccades, puis immobilité. */
-const IDLE = seq(28, PERCH, [[4, {}, 'hold'], [5, { hyaw: 34, hpitch: -4 }, 'out'], [10, {}, 'hold'], [11, { hroll: 22, hyaw: 26 }, 'out'], [16, {}, 'hold'], [17, { hyaw: -30, hroll: 0, hpitch: 14 }, 'out'], [21, {}, 'hold'], [22, { hyaw: 0, hpitch: 4 }, 'out'], [27, {}]]);
+const IDLE = seq(PERCH, [[4, {}, 'hold'], [5, { hyaw: 34, hpitch: -4 }, 'out'], [10, {}, 'hold'], [11, { hroll: 22, hyaw: 26 }, 'out'], [16, {}, 'hold'], [17, { hyaw: -30, hroll: 0, hpitch: 14 }, 'out'], [21, {}, 'hold'], [22, { hyaw: 0, hpitch: 4 }, 'out'], [27, {}]]);
 interface Act { n: number; fps: number; loop?: boolean; stride?: number; events?: Record<number, string>; dirs?: string[]; pose: (i: number, yaw: number) => BPose; item?: (i: number) => boolean }
 const FRONT = (yaw: number): Partial<BPose> => ({ hyaw: -yaw, hpitch: -2, hroll: 0 }); // la tête seule nous fait face
 const TAKEOFF: K = [[2, { z: 4, pitch: -16, leg: .9, hz: 2.4 }], [3, { z: 5.4, pitch: -44, spread: 1, flap: 62, sweep: 14 }, 'in'], [4, { z: 9, y: 2, flap: 20 }, 'out'], [5, { z: 12, y: 4, flap: -38, sweep: 24, pitch: -30, leg: .7, legb: -2 }], [6, { flap: 30, sweep: -26, leg: .4 }], [8, { ...FLY, ...beat(.0), z: 14, y: 8 }]];
 const LAND: K = [[2, { flap: 48, sweep: -20, pitch: -30, z: 11, y: -3, leg: .6, legb: 2, fan: 1 }], [4, { flap: -24, sweep: 26, pitch: -52, z: 8, y: -1, leg: 1, legb: 2.4 }], [5, { flap: 40, sweep: -10, z: 6.2, y: 0, legb: 1 }], [6, { spread: 1, flap: 58, z: 4, pitch: -24, legb: 0 }, 'in'], [7, { spread: 0, z: 4.3, fan: .4 }], [9, PERCH]];
-const hop = seq(8, PERCH, [[2, { z: 3.9, pitch: -20, hz: 2.4 }], [4, { z: 9.4, pitch: -40, leg: .8, tail: 0, hz: 3.2 }, 'out'], [6, { z: 4, pitch: -22, leg: 1, tail: 26, hz: 2.5 }, 'in'], [7, PERCH]]);
+const hop = seq(PERCH, [[2, { z: 3.9, pitch: -20, hz: 2.4 }], [4, { z: 9.4, pitch: -40, leg: .8, tail: 0, hz: 3.2 }, 'out'], [6, { z: 4, pitch: -22, leg: 1, tail: 26, hz: 2.5 }, 'in'], [7, PERCH]]);
 const breathe = (i: number, n: number): Partial<BPose> => ({ z: 5.2 + .25 * Math.sin(TAU * i / n) });
 
 const ACTS: Record<string, Act> = {
   idle: { n: 28, fps: 9, loop: true, pose: i => IDLE(i) },
-  look: { n: 12, fps: 14, pose: (i, y) => seq(12, PERCH, [[1, { hpitch: 9 }], [2, FRONT(y), 'out'], [6, {}, 'hold'], [7, { hroll: 14 }, 'out'], [11, {}]])(i) },
+  look: { n: 12, fps: 14, pose: (i, y) => seq(PERCH, [[1, { hpitch: 9 }], [2, FRONT(y), 'out'], [6, {}, 'hold'], [7, { hroll: 14 }, 'out'], [11, {}]])(i) },
   stare: { n: 24, fps: 8, loop: true, pose: (i, y) => ({ ...PERCH, ...FRONT(y), ...breathe(i, 24), hroll: i >= 12 && i < 20 ? 12 : 0, blink: i === 8 ? 1 : 0 }) },
-  croak: { n: 9, fps: 13, events: { 3: 'croak' }, pose: seq(9, PERCH, [[2, { hpitch: 12, hz: 2.4, z: 4.6 }], [3, { hpitch: -16, open: 1, hy: 4, hz: 3.2, pitch: -20, tail: -4 }, 'out'], [5, { open: .9, hpitch: -10 }], [8, PERCH]]) },
+  croak: { n: 9, fps: 13, events: { 3: 'croak' }, pose: seq(PERCH, [[2, { hpitch: 12, hz: 2.4, z: 4.6 }], [3, { hpitch: -16, open: 1, hy: 4, hz: 3.2, pitch: -20, tail: -4 }, 'out'], [5, { open: .9, hpitch: -10 }], [8, PERCH]]) },
   hop: { n: 8, fps: 16, stride: 8, events: { 6: 'land' }, pose: hop },
-  takeoff: { n: 9, fps: 15, events: { 3: 'wings' }, pose: seq(9, PERCH, TAKEOFF) },
+  takeoff: { n: 9, fps: 15, events: { 3: 'wings' }, pose: seq(PERCH, TAKEOFF) },
   fly: { n: 8, fps: 14, loop: true, events: { 1: 'wings' }, dirs: ['e', 'w', 'n', 's'], pose: i => ({ ...FLY, ...beat(i / 8) }) },
   glide: { n: 6, fps: 8, loop: true, dirs: ['e', 'w', 'n', 's'], pose: i => ({ ...FLY, flap: 12 + 3 * Math.sin(TAU * i / 6), sweep: 6, fan: .8, z: .4 * Math.sin(TAU * i / 6) }) },
-  land: { n: 10, fps: 15, events: { 0: 'wings', 6: 'land' }, pose: seq(10, { ...FLY, ...beat(0), z: 14, y: -7 }, LAND) },
-  drop: { n: 14, fps: 11, events: { 6: 'drop' }, item: i => i < 6, pose: seq(14, PERCH, [[3, { hpitch: 40, hy: 3.8, hz: 1.4, pitch: -16, z: 4.4 }], [5, { hpitch: 50, hz: .6 }], [6, { open: .8, hpitch: 44 }, 'out'], [8, { open: 0, hpitch: 30, hz: 1.4, hroll: 16 }], [11, { ...PERCH, hroll: 14 }], [13, PERCH]]) },
+  land: { n: 10, fps: 15, events: { 0: 'wings', 6: 'land' }, pose: seq({ ...FLY, ...beat(0), z: 14, y: -7 }, LAND) },
+  drop: { n: 14, fps: 11, events: { 6: 'drop' }, item: i => i < 6, pose: seq(PERCH, [[3, { hpitch: 40, hy: 3.8, hz: 1.4, pitch: -16, z: 4.4 }], [5, { hpitch: 50, hz: .6 }], [6, { open: .8, hpitch: 44 }, 'out'], [8, { open: 0, hpitch: 30, hz: 1.4, hroll: 16 }], [11, { ...PERCH, hroll: 14 }], [13, PERCH]]) },
 };
 for (const k of ['idle', 'stare', 'look', 'takeoff', 'fly', 'glide', 'land']) ACTS[`${k}_item`] = { ...ACTS[k]!, item: () => true };
 const YAW: Record<string, number> = { e: 68, w: -68, s: 8, n: 172 };

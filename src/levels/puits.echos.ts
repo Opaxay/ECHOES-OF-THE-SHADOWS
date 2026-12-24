@@ -18,23 +18,23 @@ export const ECHO_BALLE: EchoScene = {
   play(w) {
     const balle: DrawSprite = { frame: BALLE_OMBRE, x: 0, y: MUR + 1, z: 0, alpha: 0 };
     return avec(w, balle, (function* (): Script {
-      const e = w.puppet('echo_enfant', { kind: 'enfant', x: 250, screenId: 'mur', anim: 'rit', facing: 1, alpha: 0 }), c = w.puppet('echo_chien', { kind: 'chien', x: 284, screenId: 'mur', anim: 'joue', facing: -1, alpha: 0 });
+      const e = w.puppet('echo_enfant', { kind: 'enfant', x: 226, screenId: 'mur', anim: 'rit', facing: 1, alpha: 0 }), c = w.puppet('echo_chien', { kind: 'chien', x: 260, screenId: 'mur', anim: 'joue', facing: -1, alpha: 0 });
       const son = (id: 'child_laugh' | 'dog_happy' | 'dog_whine', x: number, gain = 1) => { w.audio.sfx(id, { x, y: MUR, gain }); };
       const cours = function* (x: number, v: number, anim: string, f?: () => void): Script { c.facing = x > c.x ? 1 : -1; c.anim = anim; while (Math.abs(x - c.x) > v * PAS) { c.x += c.facing * v * PAS; f?.(); yield 0; } c.x = x; };
       const gueule = () => { balle.x = Math.round(c.x + c.facing * 13); balle.z = 8; };
       const pose = () => { balle.x = Math.round(c.x - 13); balle.z = 0; };
-      son('child_laugh', e.x); yield* pendant(1.7, k => { e.alpha = c.alpha = Math.min(1, k * 2.4); cadrer(w, 290); });
-      // il lance ; le chien part avec la balle, il connaît le geste. L'animation dessine le premier vol, nous les rebonds.
-      e.anim = 'lance_balle'; e.animTime = 0; c.anim = 'dresse_oreilles'; c.animTime = .1; yield .8; c.facing = 1; yield .35; c.anim = 'court'; let v = 0; const file = () => { v = Math.min(118, v + 420 * PAS); c.x += v * PAS; cadrer(w, c.x); };
-      yield* pendant(.79, file); let x = e.x + 88, z = 0, vz = 66; balle.alpha = 1;
-      const rebond = () => { vz -= 210 * PAS; x += 84 * PAS; z += vz * PAS; if (z < 0) { z = 0; vz = 34; w.audio.sfx('item_put', { x, y: MUR, gain: .3, rate: 1.5 }); } balle.x = Math.round(x); balle.z = Math.round(z); };
-      yield* pendant(.32, () => { rebond(); if (c.x < x - 14) file(); }); c.anim = 'saute_vers'; c.animTime = .42; c.lookAt = { x: x + 30, z: 15 }; yield* pendant(.5, () => { rebond(); c.x += (x - 9 - c.x) * .08; });
+      son('child_laugh', e.x); yield* pendant(1.7, k => { e.alpha = c.alpha = Math.min(1, k * 2.4); cadrer(w, 270); });
+      // il lance ; le chien la laisse passer, puis fonce. L'animation dessine le premier vol, nous les rebonds.
+      e.anim = 'lance_balle'; e.animTime = 0; c.anim = 'dresse_oreilles'; c.animTime = .1; yield .8; c.facing = 1; yield .75; c.anim = 'court'; let v = 0; const file = () => { v = Math.min(118, v + 420 * PAS); c.x += v * PAS; cadrer(w, c.x); };
+      yield* pendant(.39, file); let x = e.x + 88, z = 0, vz = 66; balle.alpha = 1;
+      const rebond = () => { vz -= 210 * PAS; x += 46 * PAS; z += vz * PAS; if (z < 0) { z = 0; vz = 34; w.audio.sfx('item_put', { x, y: MUR, gain: .3, rate: 1.5 }); } balle.x = Math.round(x); balle.z = Math.round(z); };
+      yield* pendant(.4, () => { rebond(); if (c.x < x - 14) file(); }); c.anim = 'saute_vers'; c.animTime = .42; c.lookAt = { x: x + 18, z: 15 }; yield* pendant(.5, () => { rebond(); c.x += (x - 9 - c.x) * .08; });
       c.lookAt = undefined; son('dog_happy', c.x); e.anim = 'rit'; son('child_laugh', e.x, .8); yield* pendant(.55, gueule);
       yield* cours(e.x + 30, 96, 'trotte', () => { gueule(); cadrer(w, c.x); });
       // il la pose, il attend la suite
       pose(); c.anim = 'joue'; c.animTime = 1.2; yield .9; e.anim = 'tousse'; e.animTime = 0; yield 1.4; c.anim = 'attend_assis'; c.animTime = 1.8; yield 1.3;
       // plus la force : il longe le mur, il se couche
-      e.facing = -1; e.anim = 'marche'; yield* pendant(2.4, () => { e.x -= 19.9 * PAS; cadrer(w, 236); }); e.anim = 's_allonge'; e.animTime = 0; yield 1.5;
+      e.facing = -1; e.anim = 'marche'; yield* pendant(1.2, () => { e.x -= 19.9 * PAS; cadrer(w, 236); }); e.anim = 's_allonge'; e.animTime = 0; yield 1.5;
       c.facing = -1; gueule(); yield* cours(e.x + 21, 40, 'trotte', gueule); pose(); c.anim = 'attend_assis'; c.animTime = 0; yield 2.4;
       c.anim = 'gemit'; c.animTime = 2.4; son('dog_whine', c.x); yield 1.7;
       yield* cours(S.chien!.x, 14.5, 'marche'); c.facing = 1; c.anim = 'couche'; c.animTime = 0;
@@ -51,12 +51,12 @@ export const ECHO_ECHELLE: EchoScene = {
   play(w) {
     const x = G.ladder.x, bas: DrawSprite = { frame: ECHELLE_OMBRE, x, y: MUR + .5, z: 0, alpha: 0 };
     return avec(w, bas, (function* (): Script {
-      const c = w.puppet('echo_chien', { kind: 'chien', x: x - 34, screenId: 'mur', anim: 'regarde_haut', facing: 1, alpha: 0 }), e = w.puppet('echo_enfant', { kind: 'enfant', x: x - 6, z: G.gallery.z, screenId: 'mur', anim: 'debout', facing: -1, alpha: 0 });
+      const c = w.puppet('echo_chien', { kind: 'chien', x: x - 34, screenId: 'mur', anim: 'regarde_haut', facing: 1, alpha: 0 }), e = w.puppet('echo_enfant', { kind: 'enfant', x: x - 6, z: 88, screenId: 'mur', anim: 'descend_echelle', facing: 1, alpha: 0 });
       const son = (id: 'dog_bark' | 'dog_whine' | 'step_wood' | 'knock' | 'gate', gain = 1, rate = 1) => { w.audio.sfx(id, { x, y: MUR, gain, rate }); };
-      c.lookAt = { x, z: 90 }; yield* pendant(1.5, k => { bas.alpha = c.alpha = e.alpha = Math.min(1, k * 2); cadrer(w, x - 40); });
-      son('dog_bark', .6, 1.15); yield .5; e.facing = 1; e.anim = 'descend_echelle'; let pas = 0;
-      const descend = function* (z: number, v: number): Script { while (e.z > z) { e.z = Math.max(z, e.z - v * PAS); e.animTime += PAS * (v / 14 - 1); c.lookAt = { x, z: e.z + 14 }; if ((pas += v * PAS) > 13) { pas -= 13; son('step_wood', .45, 1.15); } yield 0; } };
-      yield* descend(46, 19); e.anim = 'tousse'; e.animTime = .3; yield 1.1; e.anim = 'descend_echelle'; yield* descend(17, 17);
+      c.lookAt = { x, z: 90 }; yield* pendant(1.5, k => { bas.alpha = c.alpha = Math.min(1, k * 2); e.z = 88; cadrer(w, x - 40); });
+      son('dog_bark', .6, 1.15); let pas = 0;
+      const descend = function* (z: number, v: number): Script { while (e.z > z) { e.z = Math.max(z, e.z - v * PAS); e.animTime += PAS * (v / 14 - 1); e.alpha = Math.min(1, (90 - e.z) / 14); c.lookAt = { x, z: e.z + 14 }; if ((pas += v * PAS) > 13) { pas -= 13; son('step_wood', .45, 1.15); } yield 0; } };
+      yield* descend(62, 30); yield* descend(44, 19); e.anim = 'tousse'; e.animTime = .3; yield 1.1; e.anim = 'descend_echelle'; yield* descend(17, 17);
       // un craquement, une seconde où rien ne bouge
       son('knock', 1, .6); w.camera.shake(1.5, .15); c.anim = 'dresse_oreilles'; c.animTime = .1; yield .55;
       son('gate', 1, 1.3); let v = 0, z = 0; e.anim = 'se_cache'; e.animTime = 0;

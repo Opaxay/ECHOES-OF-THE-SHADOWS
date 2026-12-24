@@ -20,7 +20,7 @@ type Model = ItemId | PropId;
 /** Une pièce : posée au sol ou sur le plus haut appui sous elle ; z imposé si `z` est donné. */
 interface Piece { m: Model; x: number; y: number; yaw: number; flip?: Flip; z?: number }
 /** `h` : hauteur de flamme au-dessus de l'appui. */
-export interface Build { lamp: { x: number; y: number; h: number; z?: number }; on: Piece[] }
+export interface Build { lamp: { x: number; y: number; h: number; z?: number; /** portée ; défaut : la lanterne */ r?: number }; on: Piece[] }
 interface Verdict { ok: boolean; score: number; note: string }
 export interface Puzzle {
   id: string; title: string; room: RoomDef; best: Build[];
@@ -42,7 +42,7 @@ export function settle(room: RoomDef, b: Build): { light: Light; objects: Placed
   };
   for (const p of b.on) objects.push({ uid: ++uid, model: p.m, pos: { x: p.x, y: p.y, z: p.z ?? support(p.x, p.y) }, yaw: ((p.yaw % 16) + 16) % 16, flip: p.flip ?? 0, castsShadow: true, visible: true });
   const { x, y, h } = b.lamp, z = (b.lamp.z ?? (h === FLAME.put ? support(x, y) : 0)) + h;
-  return { objects, light: { id: 'lanterne', pos: { x, y, z }, radius: LANTERN.radius, color: LANTERN.color, intensity: 1, flicker: 0, castsShadow: true } };
+  return { objects, light: { id: 'lanterne', pos: { x, y, z }, radius: b.lamp.r ?? LANTERN.radius, color: LANTERN.color, intensity: 1, flicker: 0, castsShadow: true } };
 }
 const wallMask = (room: RoomDef, b: Build, y: number, rect: Rect): ShadowMask => { const { light, objects } = settle(room, b); return castMask({ light, objects, occluders: room.occluders, target: { kind: 'wall', y, rect }, cell: CELL }); };
 /** Verdict sur une silhouette au mur ; `aim` : milieu voulu, en px monde, à ± `slack` près. */
@@ -73,7 +73,7 @@ export const PUZZLES: Puzzle[] = [
   },
   {
     id: 'disque', title: 'Puits : le disque que suit le chien, à côté de l\'échelle, même lanterne', room: PUITS, zone: { x: 480, y: 204, w: 130, h: 100 }, kit: ['chaise', 'manteau', 'cerfvolant', 'branche', 'cage'],
-    judge: onWall(PUITS, 'disque', W, { x: 470, y: 0, w: 146, h: 60 }),
+    judge: onWall(PUITS, 'disque', W, { x: 470, y: 0, w: 146, h: 60 }, { minH: 9 }),
     best: [{ lamp: { x: 572, y: 298, h: put }, on: [{ m: 'chaise', x: 572, y: 262, yaw: 8 }, { m: 'balle', x: 536, y: 214, yaw: 0 }] }],
   },
   {
@@ -84,12 +84,12 @@ export const PUZZLES: Puzzle[] = [
   {
     id: 'coupe_drap', title: 'Lavoir : la coupe tendue aux gisants (brasero B2, pierre à battre)', room: LAVOIR, zone: { x: 350, y: 240, w: 100, h: 76 }, kit: ['chaise', 'manteau', 'cage', 'branche', 'chandelier', 'balle'],
     judge: onWall(LAVOIR, 'coupe', drap.y, { x: drap.x0, y: drap.z0 - 2, w: drap.x1 - drap.x0, h: drap.z1 - drap.z0 + 2 }),
-    best: [{ lamp: { x: 380, y: 324, h: 21 }, on: [{ m: 'seau', x: 390, y: 272, yaw: 8 }] }, { lamp: { x: 392, y: 304, h: put }, on: [{ m: 'seau', x: 392, y: 266, yaw: 8 }] }],
+    best: [{ lamp: { x: 380, y: 324, h: 21, r: 190 }, on: [{ m: 'seau', x: 390, y: 272, yaw: 8 }] }, { lamp: { x: 392, y: 304, h: put }, on: [{ m: 'seau', x: 392, y: 266, yaw: 8 }] }],
   },
   {
     id: 'coupe', title: 'Lavoir : la coupe au mur de la chaîne', room: LAVOIR, zone: { x: 790, y: 166, w: 120, h: 126 }, kit: ['chaise', 'manteau', 'cage', 'branche', 'chandelier', 'balle'],
     judge: onWall(LAVOIR, 'coupe', LAVOIR_GEO.wallY, chainWall, {}, { x: LAVOIR_GEO.chain.x - 30, slack: 16 }),
-    best: [{ lamp: { x: 812, y: 276, h: 21 }, on: [{ m: 'seau', x: 832, y: 230, yaw: 8 }] }, { lamp: { x: 836, y: 264, h: FLAME.carried }, on: [{ m: 'seau', x: 846, y: 230, yaw: 8 }] }],
+    best: [{ lamp: { x: 812, y: 276, h: 21, r: 190 }, on: [{ m: 'seau', x: 832, y: 230, yaw: 8 }] }, { lamp: { x: 838, y: 272, h: FLAME.carried }, on: [{ m: 'seau', x: 846, y: 230, yaw: 8 }] }],
   },
   {
     id: 'cloche_lavoir', title: 'Lavoir : la cloche géante', room: LAVOIR, zone: { x: 790, y: 166, w: 120, h: 126 }, kit: ['chaise', 'manteau', 'cage', 'branche', 'chandelier', 'balle'],
@@ -113,9 +113,9 @@ export const PUZZLES: Puzzle[] = [
   },
   {
     id: 'cloche_seuil', title: 'Seuil : la cloche des éteigneurs', room: SEUIL, zone: { x: 660, y: 160, w: 110, h: 110 }, kit: ['manteau', 'balle', 'pot', 'seau', 'chaise', 'cerfvolant', 'bois_cerf', 'chandelier', 'cage'],
-    judge: onWall(SEUIL, 'cloche', PLAN.mur, { ...door, x: door.x - 20, w: door.w + 40 }, { minH: 64 }),
+    judge: onWall(SEUIL, 'cloche', PLAN.mur, { ...door, x: door.x - 20, w: door.w + 40 }, { minH: 56 }),
     best: [
-      { lamp: { x: 682, y: 222, h: put }, on: [{ m: 'seau', x: S.x, y: S.y, yaw: 8, flip: 1 }] },
+      { lamp: { x: 680, y: 230, h: put }, on: [{ m: 'seau', x: S.x, y: S.y, yaw: 8, flip: 1 }] },
       { lamp: { x: 716, y: 240, h: put }, on: [{ m: 'chaise', x: 716, y: 216, yaw: 0 }, { m: 'seau', x: 716, y: 216, yaw: 8, flip: 1 }] },
     ],
   },

@@ -4,6 +4,8 @@ import { Mesh } from './mesh';
 import { shoot } from './pixel';
 import { V, keys, lerp, mul, smooth, TAU, type Ease } from './math';
 import type { Baked, Jobs, Shot } from './types';
+import type { Frame } from '../../src/core/types';
+import { makeSurface } from '../paint/kit';
 
 type Dir = 'e' | 'w' | 's';
 const YAW: Record<Dir, number> = { e: 60, w: -60, s: -12 }, FWD: Record<Dir, V> = { e: [1, 0, 0], w: [-1, 0, 0], s: [0, 1, 0] };
@@ -21,7 +23,7 @@ function bake(a: Act, d: Dir): Baked {
   for (let i = 0; i < a.n; i++) {
     if (a.air) sim.env.wind = mul(f, -a.air(i));
     const p = a.pose(i / N), r = vrig(p, yaw), m = new Mesh(), b = buildVeilleur(m, r, sim, p, a.ring?.(i) ?? 0);
-    shots.push({ frame: shoot(m, { w: 210, h: 150, ax: 105, ay: 116, ss: 4, water: a.water }), bell: [b.o[0], b.o[1] * .5, b.o[2]] });
+    shots.push({ frame: shoot(m, { w: 210, h: 150, ax: 105, ay: 116, ss: 4, crumb: 30, water: a.water }), bell: [b.o[0], b.o[1] * .5, b.o[2]] });
     if (i < a.n - 1) run(1 / a.fps, k => a.pose(lerp(i / N, (i + 1) / N, k)));
   }
   return { fps: a.fps, loop: !!a.loop, shots, events: a.events, stride: a.stride };
@@ -50,7 +52,7 @@ function gait(t: number, b: VPose, stride: number, o: { drop?: number; lift?: nu
 const WADE = 20;
 /** Priant de tombeau : à genoux, mains au sol, la cloche basse. */
 const PRAY = P({ hz: 14, hy: -4, hpitch: 14, lean: 40, bp: 30, rx: -13, ry: 20, rz: 7, lx: 12, ly: 17, lz: 7, rc: .25, lc: .3, rb: -55, lb: -55, frx: -6, fry: -17, frz: 1.5, frp: 62, flx: 6, fly: -18, flz: 1.5, flp: 62, elb: .7 });
-const LUNGE: Partial<VPose> = { hz: 14, hy: 2, hpitch: 36, lean: 46, bz: -8, side: 0, twist: 0, hyaw: 0, hroll: 0, bp: 0, br: 0, up: 0, rx: -17, ry: 31, rz: 6, lx: 17, ly: 33, lz: 6, rc: .1, lc: .1, rb: -70, lb: -70, frx: -7, fry: 13, frz: 0, frp: 0, flx: 7, fly: -17, flz: 1.5, flp: 60, elb: 1 };
+const LUNGE: Partial<VPose> = { hz: 14, hy: 2, hpitch: 36, lean: 46, bz: -12.5, side: 0, twist: 0, hyaw: 0, hroll: 0, bp: 0, br: 0, up: 0, rx: -17, ry: 31, rz: 6, lx: 17, ly: 33, lz: 6, rc: .1, lc: .1, rb: -70, lb: -70, frx: -7, fry: 13, frz: 0, frp: 0, flx: 7, fly: -17, flz: 1.5, flp: 60, elb: 1 };
 const RUSH = P({ hz: 29, hpitch: 12, lean: 34, bp: 32, rx: -12, ry: 37, rz: 39, lx: 12, ly: 34, lz: 35, rc: .12, lc: .12, rb: -28, lb: -28, elb: .7 });
 
 const wake = seq(34, PRAY, [[3, { bp: 27, rc: .5 }], [4, { bp: 31 }, 'in'], [8, { bp: 14, up: 1.5, lean: 34 }, 'out'], [10, { bp: 16 }], [13, { by: 24, br: 9 }], [16, { by: 24, br: 11 }], [18, { by: 0, br: 0, lean: 44, hy: -1, rz: 6, ry: 22, lz: 6, ly: 21 }],
@@ -66,6 +68,12 @@ const slam = seq(32, P({ hz: 31, lean: 22 }), [
   [27, { hz: 21, hpitch: 18, lean: 42, bz: 0, bp: 20, rx: -15, ry: 24, rz: 12, lx: 15, ly: 25, lz: 12, rb: -20, lb: -20, flp: 30, fry: 8, fly: -10 }], [31, STAND]]);
 const bow = seq(24, STAND, [[3, { bp: 5 }], [9, { lean: 31, bp: 40, rx: -4, ry: 19, rz: 45, rb: 30, rc: .3, elb: .6, lz: 19 }], [16, { lean: 31.6, bp: 41.5 }], [23, STAND]]);
 const alert = seq(16, P({ lean: 22 }), [[2, { hz: 30.6, bp: 16 }], [4, { hz: 35, lean: 4, bp: -9, up: 5, rx: -21, ry: 13, rz: 31, lx: 21, ly: 11, lz: 31, rc: 0, lc: 0, elb: 1 }, 'back'], [15, { hz: 34.4, lean: 7, bp: -4, up: 3.6 }]]);
+
+/** Miroir : l'abattage n'est beau que vu du côté où le linceul se couche bien ; on retourne cette prise. */
+function mirror(b: Baked): Baked {
+  const flip = (f: Frame): Frame => { const { w, h } = f.surface.albedo, s = makeSurface(w, h); for (const c of ['albedo', 'geo', 'mat'] as const) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, o = (y * w + w - 1 - x) * 4; for (let k = 0; k < 4; k++) s[c].data[i + k] = f.surface[c].data[o + k]!; if (c === 'geo' && s.geo.data[i + 3]) s.geo.data[i] = 256 - s.geo.data[i]!; } return { surface: s, ax: w - 1 - f.ax, ay: f.ay }; };
+  const pt = (v?: V): V | undefined => v && [-v[0], v[1], v[2]]; return { ...b, shots: b.shots.map(s => ({ frame: flip(s.frame), bell: pt(s.bell) })) };
+}
 
 const ACTS: Record<string, { dirs?: Dir[]; act: (d: Dir) => Act }> = {
   idle: { dirs: ['e', 'w', 's'], act: () => ({ n: 16, fps: 6, loop: true, pose: t => P({ hz: 33 + .5 * wave(t), lean: 18 - 1.2 * wave(t), bp: 9 + 1.6 * wave(t, -.12), br: 1.2 * wave(t, .2), rz: 25 + .6 * wave(t, -.1), lz: 22 + .6 * wave(t, -.1), rc: .35 + .06 * wave(t, .3) }) }) },
@@ -83,7 +91,7 @@ const ACTS: Record<string, { dirs?: Dir[]; act: (d: Dir) => Act }> = {
 };
 
 export function veilleurJobs(): Jobs {
-  const out: Jobs = {}; for (const [name, { dirs, act }] of Object.entries(ACTS)) for (const d of dirs ?? (['e', 'w'] as Dir[])) out[`${name}_${d}`] = () => bake(act(d), d);
+  const out: Jobs = {}; for (const [name, { dirs, act }] of Object.entries(ACTS)) for (const d of dirs ?? (['e', 'w'] as Dir[])) out[`${name}_${d}`] = name === 'slam' && d === 'w' ? () => mirror(bake(act('e'), 'e')) : () => bake(act(d), d);
   // demi-tour : il passe par la face, on voit la bouche de la cloche tourner
   for (const d of ['e', 'w'] as const) { const g = d === 'e' ? 1 : -1; out[`turn_${d}`] = () => bake({ n: 14, fps: 11, events: { 6: 'step', 11: 'step' }, pose: seq(14, P({ ryaw: -120 * g }), [[3, { by: 26 * g, frz: 0 }], [5, { ryaw: -80 * g, frz: 3, fry: 5 }], [7, { ryaw: -50 * g, frz: 0, hz: 31 }], [9, { ryaw: -20 * g, flz: 3, hz: 32.5, by: 12 * g }], [11, { ryaw: 0, flz: 0, hz: 31.4 }], [13, STAND]]) }, d); }
   return out;

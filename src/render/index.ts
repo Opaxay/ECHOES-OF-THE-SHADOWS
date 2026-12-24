@@ -24,7 +24,7 @@ const LIT: Partial<Record<VoxelModel['id'], VoxelModel>> = { brasero: braseroAll
 const KIND_SPRITE = 3, KIND_VOXEL = 4, SPRITE_STRIDE = 16, PART_STRIDE = 9;
 
 /** Masque du soleil réduit par carreaux de 8 px : dit si une flamme se trouve en plein jour. */
-interface DayMap { w: number; h: number; v: Float32Array }
+interface DayMap { w: number; h: number; r: Float32Array; g: Float32Array }
 /** Images d'une salle, gardées en mémoire pour survivre à une perte de contexte. */
 interface RoomImages { art: RoomArt; albedo: ImageBitmap; geo: ImageBitmap; mat: ImageBitmap; sun: ImageBitmap | null; layers: ImageBitmap[]; day: DayMap | null }
 interface RoomTextures { w: number; h: number; albedo: WebGLTexture; geo: WebGLTexture; mat: WebGLTexture; sun: WebGLTexture | null; art: RoomArt; layers: { tex: WebGLTexture; w: number; h: number }[] }
@@ -76,15 +76,16 @@ async function loadImage(path: string): Promise<ImageBitmap> {
 
 function dayMap(sun: ImageBitmap): DayMap {
   const W = sun.width, H = sun.height, c = new OffscreenCanvas(W, H).getContext('2d')!; c.drawImage(sun, 0, 0);
-  const px = c.getImageData(0, 0, W, H).data, w = Math.ceil(W / 8), h = Math.ceil(H / 8), v = new Float32Array(w * h);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) v[(y >> 3) * w + (x >> 3)]! += px[(y * W + x) * 4]! / 255 / 64;
-  return { w, h, v };
+  const px = c.getImageData(0, 0, W, H).data, w = Math.ceil(W / 8), h = Math.ceil(H / 8), r = new Float32Array(w * h), g = new Float32Array(w * h);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, k = (y >> 3) * w + (x >> 3); r[k]! += px[i]! / 255 / 64; g[k]! += px[i + 1]! / 255 / 64; }
+  return { w, h, r, g };
 }
 /** Ensoleillement 0..1 autour d'un point du sol, assez flou pour qu'un rayon de roue ne fasse pas clignoter la lanterne. */
-function dayAt(d: DayMap, x: number, y: number): number {
+function dayAt(d: DayMap, ch: 'r' | 'g', x: number, y: number): number {
+  const v = d[ch];
   let s = 0, k = 0; const cx = x / 8 - .5, cy = y / 8 - .5;
   for (let j = Math.floor(cy) - 2; j <= cy + 3; j++) for (let i = Math.floor(cx) - 2; i <= cx + 3; i++) {
-    const w = Math.max(0, 3 - Math.abs(i - cx)) * Math.max(0, 3 - Math.abs(j - cy)); k += w; if (i >= 0 && j >= 0 && i < d.w && j < d.h) s += w * d.v[j * d.w + i]!;
+    const w = Math.max(0, 3 - Math.abs(i - cx)) * Math.max(0, 3 - Math.abs(j - cy)); k += w; if (i >= 0 && j >= 0 && i < d.w && j < d.h) s += w * v[j * d.w + i]!;
   }
   return s / k;
 }
@@ -186,7 +187,7 @@ class GameRenderer implements Renderer {
   private putLight(i: number, l: Light, s: Scene) {
     const t = s.time * 9 + i * 7.31, w = Math.sin(t) * .5 + Math.sin(t * 2.17 + 1.3) * .3 + Math.sin(t * .37) * .2; // la flamme respire ; sa position ne bouge pas, les ombres du joueur doivent rester fiables
     // l'œil s'accommode : en plein soleil une flamme pâlit, sans quoi le sol sature et les ombres du soleil s'effacent
-    const c = s.ambience.sunColor, room = this.rooms.get(s.roomId), day = room?.day ? dayAt(room.day, l.pos.x, l.pos.y) * Math.min(1, Math.max(c[0], c[1], c[2])) : 0;
+    const c = s.ambience.sunColor, room = this.rooms.get(s.roomId), day = room?.day ? dayAt(room.day, s.ambience.sunChannel ?? 'r', l.pos.x, l.pos.y) * Math.min(1, Math.max(c[0], c[1], c[2])) : 0;
     const k = l.intensity * (1 + l.flicker * .16 * w) * (1 - .62 * day), o = i * 4;
     this.lp[o] = l.pos.x; this.lp[o + 1] = l.pos.y; this.lp[o + 2] = l.pos.z; this.lp[o + 3] = l.radius * (1 + l.flicker * .025 * w);
     this.lc[o] = l.color[0] * k; this.lc[o + 1] = l.color[1] * k; this.lc[o + 2] = l.color[2] * k; this.lc[o + 3] = l.castsShadow ? 1 : 0;
@@ -277,7 +278,7 @@ class GameRenderer implements Renderer {
   private drawLight(gpu: Gpu, room: RoomTextures | null, s: Scene) {
     const gl = this.gl, a = s.ambience, sun = this.nLSun > this.nL; bindTarget(gl, gpu.lit);
     const p = this.lights(this.gread(gpu.pLight, gpu), this.nL).tex('u_sh0', 3, gpu.sh0.tex[0]!).tex('u_sh1', 4, gpu.sh1.tex[0]!).tex('u_shade', 5, gpu.shade).tex('u_sunMask', 6, room?.sun ?? null);
-    p.i2('u_size', room?.w ?? 0, room?.h ?? 0).f('u_time', s.time).rgb('u_amb', a.ambient).rgb('u_ambG', a.ambientGround).rgb('u_sunCol', a.sunColor).i('u_sun', sun ? (room?.sun ? 2 : 1) : 0);
+    p.i2('u_size', room?.w ?? 0, room?.h ?? 0).f('u_time', s.time).rgb('u_amb', a.ambient).rgb('u_ambG', a.ambientGround).rgb('u_sunCol', a.sunColor).i('u_sun', sun ? (room?.sun ? 2 : 1) : 0).i('u_sunCh', a.sunChannel === 'g' ? 1 : 0);
     if (sun) p.f3('u_sunDir', this.lp[this.nL * 4]!, this.lp[this.nL * 4 + 1]!, this.lp[this.nL * 4 + 2]!);
     p.i('u_nCt', this.nPosed).v4('u_ct', this.contact, this.nPosed).v4('u_ctLow', this.contactLow, this.nPosed);
     let shade = 0; for (const q of s.puppets) shade |= q.floor ? 3 : 1; p.i('u_shadeOn', shade).i2('u_shake', this.shakeX, this.shakeY);

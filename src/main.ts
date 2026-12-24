@@ -35,7 +35,7 @@ class Game {
     await this.renderer.init(canvas); this.renderer.registerModels(Object.values(MODELS));
     this.ui = createUI({ canvas: overlay, input: this.input, audio }); this.input.attach(overlay, this.ui.toView);
     this.world = createWorld({ audio, input: this.input, models: MODELS, chars,
-      onGoto: (l, c) => { void this.open(l, c); }, onSave: d => { if (!params.has('level')) saveGame(d); }, onHint: (id, at) => { if (!this.ui.blocking) this.ui.showHint(id, at); }, onEnd: () => { this.ui.endCard(); }, onFull: () => { this.ui.showBag(true); } });
+      onGoto: (l, c) => { void this.open(l, c); }, onSave: d => { if (!params.has('level')) saveGame(d); }, onHint: (id, at) => { if (!this.ui.blocking) this.ui.showHint(id, at); }, onDid: id => { this.ui.hints = [...this.ui.hints, id]; }, onEnd: () => { this.ui.endCard(); }, onFull: () => { this.ui.showBag(true); } });
     this.ui.onOptions = () => { this.layout(); };
     addEventListener('resize', () => { this.layout(); });
     // lien direct vers un lieu, pour les essais : ?level=lavoir&at=start
@@ -48,7 +48,7 @@ class Game {
   }
 
   // ───── parties ─────
-  private title() { this.phase = 'title'; this.ui.openTitle({ canContinue: loadGame() !== null }); }
+  private title() { this.phase = 'title'; this.world.stopLoops(); this.ui.openTitle({ canContinue: loadGame() !== null }); }
   private async start(d: SaveData | null) {
     if (!d) clearGame();
     await this.open(d?.level ?? 'puits', d?.checkpoint ?? 'start', d ?? { bag: [], grace: 0, flags: {}, journal: [], playSeconds: 0 });

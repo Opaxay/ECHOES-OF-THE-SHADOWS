@@ -14,7 +14,9 @@ const WRAP = 17, lines = clips.flatMap(([, c]) => Array.from({ length: Math.ceil
 if (mode !== 'gif') {
   const rows = lines.map(l => l.map(s => s.frame)); savePng(sheet(rows), `${out}/planche.png`, 4); savePng(sheet(rows, { black: true }), `${out}/noir.png`, 2);
   const big = Math.max(...rows.flat().map(f => f.surface.albedo.w)) + 6, tall = Math.max(...rows.flat().map(f => f.surface.albedo.h)) + 10; const put = lines.flatMap((l, r) => l.map((s, i) => ({ f: s.frame, x: 30 + i * big, y: (r + 1) * tall + 6, s })));
-  savePng(lit(max * big + 24, lines.length * tall + 26, 0, put, put.filter(p => p.s.flame).map(p => ({ x: p.x + p.s.flame![0], y: p.y + p.s.flame![1] + 5, z: p.s.flame![2], r: big * 1.15, k: .9 }))), `${out}/lumiere.png`, 4);
+  // sans lanterne dans l'image, une lampe au sol devant un personnage sur deux
+  const own = put.filter(p => p.s.flame).map(p => ({ x: p.x + p.s.flame![0], y: p.y + p.s.flame![1] + 5, z: p.s.flame![2], r: big * 1.15, k: .9 })), lamps = own.length ? own : put.filter((_p, i) => i % 2 === 0).map(p => ({ x: p.x + big * .5, y: p.y + 8, z: 14, r: big * 1.6, k: 1 }));
+  savePng(lit(max * big + 24, lines.length * tall + 26, 0, put, lamps), `${out}/lumiere.png`, 4);
 }
 if (mode !== 'planche') for (const [n, c] of clips) {
   const tmp = `${out}/_f`; rmSync(tmp, { recursive: true, force: true }); mkdirSync(tmp); const fs = c.shots.map(s => s.frame), sh = sheet([fs]), w = sh.w / fs.length;

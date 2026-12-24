@@ -7,7 +7,7 @@ import { dist } from './geom';
 import { MIN_R, REACH } from './hand';
 import type { GameWorld } from './index';
 import { shapeOf } from './items';
-import { fireZ } from './lantern';
+import { FLAME, fireZ } from './lantern';
 import { Nav } from './nav';
 import { HAND, facingVec } from './player';
 
@@ -83,11 +83,11 @@ export class Robot {
     const nav = new Nav({ w: w.room.art.w, h: w.room.art.h, solids: w.room.solids, voids: w.room.voids, r: w.player.radius + 1, voidCost: Infinity, circles: w.bodies() }); let best = Infinity;
     for (const f of ['n', 'e', 'w', 's'] as const) {
       const h = HAND[f];
-      const at = { x: x - h.x, y: y - h.y }, d = facingVec(f), from = { x: at.x - d.x * 10, y: at.y - d.y * 10 }; if (!nav.free(at.x, at.y) || !nav.free(from.x, from.y) || !nav.path(w.player.pos, from)) continue;
+      const at = { x: x - h.x, y: y - FLAME.south - h.y }, d = facingVec(f), from = { x: at.x - d.x * 10, y: at.y - d.y * 10 }; if (!nav.free(at.x, at.y) || !nav.free(from.x, from.y) || !nav.path(w.player.pos, from)) continue;
       this.walkTo(from.x, from.y, { near: 1.5 }); this.walkTo(at.x, at.y, { near: .6, seconds: 4 }); if (w.player.facing !== f) { this.host.input.injectMove({ x: d.x * .3, y: d.y * .3 }); this.step(3); this.host.input.injectMove({ x: 0, y: 0 }); }
-      this.step(20); best = Math.hypot(w.lamp.at.x - x, w.lamp.at.y - y); if (best < 3) break;
+      this.step(20); best = Math.hypot(w.lamp.at.x - x, w.lamp.at.y + FLAME.south - y); if (best < 3) break;
     }
-    this.tap('lantern'); this.step(12); return Math.hypot(w.lantern.pos.x - x, w.lantern.pos.y - y);
+    this.tap('lantern'); this.step(12); return Math.hypot(w.lamp.at.x - x, w.lamp.at.y - y);
   }
   takeLantern(): boolean { const w = this.w; if (w.lantern.carried) return true; if (!this.approach(w.lantern.pos.x, w.lantern.pos.y, 26)) return false; this.tap('lantern'); this.step(10); return w.lantern.carried; }
   use(hotspot: string): boolean {

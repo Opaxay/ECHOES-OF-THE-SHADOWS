@@ -134,9 +134,11 @@ export const LAVOIR: RoomDef = {
   spawn: {
     start: { x: 62, y: 178 }, puits: { x: 62, y: 178 },
     /** reprises : berge ouest, berge est, pied de l'escalier */
-    berge_ouest: { x: 446, y: 300 }, berge_est: { x: 586, y: 298 }, herse: { x: 950, y: 178 },
+    draps: { x: 150, y: 226 }, berge_ouest: { x: 446, y: 300 }, berge_est: { x: 586, y: 298 }, passerelle: { x: 586, y: 298 }, herse: { x: 950, y: 178 },
     ...G.braziers, roue: G.wheel, veilleur: { x: 649, y: 148 },
-    seau: { x: 158, y: 320 }, chandelier: { x: 334, y: 184 },
+    seau: { x: 158, y: 320 }, chandelier: { x: 334, y: 184 }, chaise: { x: 206, y: 408 },
+    /** feu de la rive est : il éclaire la passerelle levée et le géant endormi, vus de loin */
+    feu_rive: { x: 648, y: 262 },
     chaine: { x: G.chain.x, y: 170 }, escalier: { x: 950, y: 140 }, cerfvolant_dessin: { x: G.kite.x, y: 168 },
     chaise_ideale: { x: 484, y: 298 }, gue_ouest: { x: 470, y: 387 }, gue_est: { x: 584, y: 387 },
     // boucle fermée : tour de la rive est, gué, tour de la rive ouest entre bassins et draps, gué, retour

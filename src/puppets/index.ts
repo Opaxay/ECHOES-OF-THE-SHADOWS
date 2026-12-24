@@ -135,7 +135,8 @@ export function peindre(scene: Pick<Scene, 'cam' | 'puppets' | 'screens' | 'time
     // un écran plus proche de nous (drap tendu devant le mur) masque la marionnette du fond
     const devant = sol ? [] : scene.screens.filter(s => s.y > ecran!.y), E = ecran;
     calque.verser(out, p.alpha, !!p.echo, (x, y) => {
-      if (sol) return false; const wx = x + cx, wy = y + cy;
+      const wx = x + cx, wy = y + cy;
+      if (sol) return sol.nord !== undefined && wy < sol.nord; // sinon l'ombre couchée remonterait sur le mur
       if (wx < E!.x0 || wx >= E!.x1 || wy < E!.y - E!.z1 || wy >= E!.y - E!.z0) return true;
       for (const s of devant) if (wx >= s.x0 && wx < s.x1 && wy >= s.y - s.z1 && wy < s.y - s.z0) return true;
       return false;

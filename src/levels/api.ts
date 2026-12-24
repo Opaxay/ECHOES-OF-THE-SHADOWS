@@ -50,6 +50,7 @@ export interface EchoScene { id: string; at: Vec2; r: number; once?: boolean; pl
 export interface World {
   readonly level: Level; readonly room: RoomDef;
   readonly time: number;
+  /** lantern.pos : son pied. Posée, sa flamme (celle qui fait les ombres) est en pos + (0, 6, 10). */
   player: Player; lantern: Lantern;
   objects: PlacedObject[]; puppets: Map<string, Puppet>; watchers: Watcher[]; braziers: BrazierState[]; lights: Light[];
   hotspots: Hotspot[]; particles: Particle[]; extraSprites: DrawSprite[];
@@ -73,7 +74,7 @@ export interface World {
   mask(q: Omit<ShadowQuery, 'objects' | 'occluders'>): ShadowMask;
   /** meilleure correspondance d'une silhouette dans un rectangle d'écran (x, z), toutes lumières confondues. null si rien. x = milieu, z = pied, en coordonnées du monde. */
   findShape(shape: ShapeId, screenId: string, rect: Rect, /** tailles imposées, sévérité, raccord à une échelle réelle (bords des montants et bas, coordonnées du monde) ; loose : sans seuil, pour les réactions intermédiaires */
-    o?: { minH?: number; maxH?: number; strict?: number; fit?: { x0: number; x1: number; top: number; tol?: number }; loose?: boolean }): (ShapeMatch & { widthPx: number; light: Light }) | null;
+    o?: { minH?: number; maxH?: number; strict?: number; fit?: { x0: number; x1: number; top: number; tol?: number }; loose?: boolean; /** compte aussi l'objet encore en l'air, là où on le poserait (défaut : non) */ aimed?: boolean }): (ShapeMatch & { widthPx: number; light: Light }) | null;
   /** part 0..1 du polygone de vide couverte de bord à bord par une ombre portée au sol, dans la direction dir */
   bridgeCoverage(corridor: Rect, dir: 'x' | 'y'): number;
   /** rend un corridor (sol) ou une échelle (mur) praticable tant que c'est vrai ; affiche la lisière et joue shadow_solid */
@@ -119,6 +120,8 @@ export interface World {
   readonly crowAt: (Vec3 & { facing: 1 | -1 }) | null;
   /** objet tenu devant une lanterne posée : son ombre compte déjà dans la reconnaissance ; sert à cadrer un petit rectangle de recherche. null lanterne en main */
   readonly held: PlacedObject | null;
+  /** l'objet là où « use » le poserait à cet instant (son fantôme), null si la place manque ou si rien n'est en main */
+  readonly aimed: PlacedObject | null;
 }
 
 /**

@@ -45,7 +45,7 @@ describe('ombre crue', () => {
     const { robot: r, world: w, input } = play();
     w.setLadder('reste', true, { x: 90, y: 50, w: 16, h: 40 }); w.setPlatform('galerie', true, { x: 70, y: 94, w: 60, h: 6 }, 90);
     r.walkTo(98, 112); input.injectMove({ x: 0, y: -1 }); r.step(60); expect(w.player.z).toBe(0);          // le bas manque
-    w.setSolidShadow('ombre', true, { x: 90, y: 0, w: 16, h: 50 }, false); r.step(200); expect(w.player.z).toBe(90); expect(w.hero.mode).toBe('walk');
+    w.setSolidShadow('ombre', true, { x: 90, y: 0, w: 16, h: 50 }, false); r.step(200); for (let i = 0; i < 3; i++) { r.step(); expect(w.player.z).toBe(90); expect(w.hero.mode).toBe('walk'); }
     input.injectMove({ x: 1, y: 0 }); r.step(120); expect(w.player.pos.x).toBeLessThanOrEqual(130); r.walkTo(98, w.player.pos.y, { near: 2 });
     input.injectMove({ x: 0, y: 1 }); r.step(260); input.injectMove({ x: 0, y: 0 }); expect(w.player.z).toBe(0); expect(w.hero.mode).toBe('walk');
   });
@@ -77,5 +77,14 @@ describe('petits repères pour les niveaux', () => {
   it('corbeau et objet tenu : on sait où ils sont, et null sinon', () => {
     const { world: w, robot: r } = play({ init: q => { q.player.bag[0] = 'balle'; } }); expect(w.crowAt).toBeNull(); w.crow({ x: 150, y: 200 }, { perched: true }); r.step(2); expect(w.crowAt).toMatchObject({ x: 150, y: 200 });
     r.tap('slot1'); expect(w.held).toBeNull(); r.tap('lantern'); r.step(10); if (!w.hand.item) r.tap('slot1'); expect(w.held?.model).toBe('balle');
+  });
+});
+describe('sons tenus et appuis', () => {
+  it('un plateau sur pieds porte, même si son occulteur ne touche pas le sol', () => {
+    const { world: w } = play({ room: { occluders: [{ kind: 'box', x0: 100, x1: 130, y0: 220, y1: 240, z0: 18, z1: 22 }, { kind: 'box', x0: 200, x1: 230, y0: 220, y1: 240, z0: 18, z1: 22, noSupport: true }] } }); expect(w.supportAt(115, 230)).toBe(22); expect(w.supportAt(215, 230)).toBe(0);
+  });
+  it('les boucles lancées par un niveau se taisent quand on change de lieu', () => {
+    const { world: w } = play(); const heard: [string, boolean][] = [], real = w['deps'].audio.loop; w['deps'].audio.loop = (k, id, o) => { heard.push([k, o !== null]); real(k, id, o); };
+    w.audio.loop('vent', 'fire', { gain: 1 }); w.enter(w.level, 'start'); expect(heard).toContainEqual(['vent', false]);
   });
 });

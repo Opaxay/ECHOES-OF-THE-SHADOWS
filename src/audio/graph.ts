@@ -1,0 +1,82 @@
+/**
+ * LE CIRCUIT. musique ┐                                    ┌ réverbe du lieu (deux cases, fondues au changement)
+ *                     ├ volumes ─ limiteur ─ sortie   effets ┤
+ *             effets  ┘                                    └ réverbe du souvenir
+ * Trois familles traversent le « présent » (filtre, flottement de bande) que l'écho étouffe : la musique, les effets du monde, les fonds.
+ */
+import { impulse, type PlaceId, type SpaceId } from './places';
+
+export const db = (v: number) => 10 ** (v / 20);
+export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+/** va vers v en `s` secondes environ, sans clic, quoi qu'il se passe avant */
+export function glide(p: AudioParam, v: number, s: number, at: number) { p.cancelScheduledValues(at); p.setTargetAtTime(v, at, Math.max(.004, s / 3)); }
+
+/** Un filtre et un léger flottement, posés sur ce qui appartient au présent. */
+class Veil {
+  readonly in: GainNode; readonly duck: GainNode; private shiver: GainNode; private lp: BiquadFilterNode; private tape: DelayNode; private depth: GainNode;
+  constructor(ctx: BaseAudioContext, wow: AudioNode, to: AudioNode) {
+    this.in = ctx.createGain(); this.lp = ctx.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 20000; this.lp.Q.value = .4;
+    this.tape = ctx.createDelay(.1); this.tape.delayTime.value = 0; this.depth = ctx.createGain(); this.depth.gain.value = 0; wow.connect(this.depth).connect(this.tape.delayTime); this.shiver = ctx.createGain(); this.duck = ctx.createGain();
+    this.in.connect(this.lp).connect(this.tape).connect(this.shiver).connect(this.duck).connect(to);
+  }
+  /** creux bref et frémissant : ce que fait à l'air un poids énorme qui tombe */
+  shake(depth: number, at: number) { const p = this.shiver.gain; p.cancelScheduledValues(at); for (let k = 0; k < 6; k++) p.setTargetAtTime(1 - depth * .72 ** k * (k % 2 ? .35 : 1), at + k * .052, .013); p.setTargetAtTime(1, at + .31, .14); }
+  set(v: number, floor: number, at: number) { this.lp.frequency.setTargetAtTime(20000 * (floor / 20000) ** v, at, .08); this.tape.delayTime.setTargetAtTime(.014 * v, at, .2); this.depth.gain.setTargetAtTime(.0042 * v, at, .2); }
+}
+
+export class Graph {
+  readonly master: GainNode; readonly musicVol: GainNode; readonly sfxVol: GainNode;
+  /** entrées des familles */
+  readonly music: Veil; readonly world: Veil; readonly beds: Veil;
+  readonly musicPast: GainNode; readonly past: GainNode; readonly front: GainNode; readonly menu: GainNode;
+  /** graves des pas géants : ils ne connaissent ni la distance ni les murs */
+  readonly ground: GainNode;
+  /** départs vers la réverbération */
+  readonly roomSend: GainNode; readonly pastSend: GainNode;
+  private slots: { conv: ConvolverNode; gain: GainNode; unplug: ReturnType<typeof setTimeout> | 0 }[] = []; private slot = 0; private space: PlaceId | null = null; private memory: ConvolverNode; private linger: GainNode; private echoed = 0; private ducks = new Map<GainNode, number>();
+  private impulses = new Map<SpaceId, Promise<AudioBuffer>>();
+
+  constructor(readonly ctx: BaseAudioContext) {
+    const g = (v = 1) => { const n = ctx.createGain(); n.gain.value = v; return n; };
+    // limiteur : le compresseur du navigateur relève tout seul le niveau, on le lui reprend ; puis un arrondi pour les crêtes qui passeraient quand même
+    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -5; lim.knee.value = 2; lim.ratio.value = 20; lim.attack.value = .002; lim.release.value = .16;
+    const trim = g(db(-2.7)), clip = ctx.createWaveShaper(), c = new Float32Array(2049); for (let i = 0; i < c.length; i++) { const x = i / 1024 - 1, a = Math.abs(x); c[i] = a < .8 ? x : Math.sign(x) * (.8 + .17 * Math.tanh((a - .8) / .17)); } clip.curve = c;
+    this.master = g(); this.master.connect(lim).connect(trim).connect(clip).connect(ctx.destination);
+    this.musicVol = g(); this.sfxVol = g(); this.musicVol.connect(this.master); this.sfxVol.connect(this.master);
+    const lfo = ctx.createOscillator(), lfo2 = ctx.createOscillator(), wow = g(); lfo.frequency.value = .43; lfo2.frequency.value = .171; lfo.connect(wow); lfo2.connect(wow); lfo.start(); lfo2.start();
+    this.music = new Veil(ctx, wow, this.musicVol); this.world = new Veil(ctx, wow, this.sfxVol); this.beds = new Veil(ctx, wow, this.sfxVol);
+    this.musicPast = g(); this.musicPast.connect(this.musicVol); this.front = g(); this.front.connect(this.sfxVol); this.menu = g(); this.menu.connect(this.sfxVol);
+    // le souvenir : rien de sourd ni de criard, comme à travers une mémoire propre
+    this.past = g(); const lo = ctx.createBiquadFilter(), hi = ctx.createBiquadFilter(); lo.type = 'highpass'; lo.frequency.value = 110; hi.type = 'highshelf'; hi.frequency.value = 6500; hi.gain.value = -4; this.past.connect(lo).connect(hi).connect(this.sfxVol);
+    this.roomSend = g(); this.pastSend = g();
+    // le sol : le grave tel quel, plus ses harmoniques (saturation douce) pour que la lourdeur s'entende aussi sur un ordinateur portable
+    this.ground = g(); const deep = ctx.createBiquadFilter(), bite = ctx.createWaveShaper(), low = ctx.createBiquadFilter(), top = ctx.createBiquadFilter(), k = new Float32Array(1025); deep.type = 'lowpass'; deep.frequency.value = 150; low.type = 'highpass'; low.frequency.value = 115; top.type = 'lowpass'; top.frequency.value = 520;
+    for (let i = 0; i < k.length; i++) { const x = i / 512 - 1; k[i] = Math.tanh(4.5 * x + 1.1 * Math.abs(x)) * .5; } bite.curve = k; bite.oversample = '2x'; const thud = g(.9), growl = g(.8); this.ground.connect(deep); deep.connect(thud).connect(this.world.in); deep.connect(bite).connect(low).connect(top).connect(growl).connect(this.world.in); growl.connect(this.roomSend);
+    for (let i = 0; i < 2; i++) { const conv = ctx.createConvolver(), gain = g(0); conv.normalize = false; conv.connect(gain).connect(this.world.in); this.slots.push({ conv, gain, unplug: 0 }); }
+    this.memory = ctx.createConvolver(); this.memory.normalize = false; this.memory.connect(this.sfxVol); this.pastSend.connect(this.memory); this.linger = g(0); this.roomSend.connect(this.linger).connect(this.memory);
+    void this.ir('souvenir').then(b => { this.memory.buffer = b; }).catch(() => {});
+  }
+  get now() { return this.ctx.currentTime; }
+  private ir(id: SpaceId) { let p = this.impulses.get(id); if (!p) this.impulses.set(id, p = impulse(id, this.ctx.sampleRate)); return p; }
+
+  async setSpace(id: PlaceId, fade = 1.2) {
+    if (id === this.space) return; this.space = id;
+    try {
+      const b = await this.ir(id); if (this.space !== id) return;
+      const old = this.slots[this.slot]!; this.slot ^= 1; const s = this.slots[this.slot]!;
+      // la case qui se vide se débranche : une convolution muette coûte autant qu'une autre
+      clearTimeout(s.unplug); this.roomSend.connect(s.conv); s.conv.buffer = b; glide(s.gain.gain, 1, fade, this.now); glide(old.gain.gain, 0, fade, this.now);
+      if (old.conv.buffer) { clearTimeout(old.unplug); old.unplug = setTimeout(() => { this.roomSend.disconnect(old.conv); }, fade * 2500); }
+    } catch { /* sans réverbération, le jeu reste jouable */ }
+  }
+  setEcho(v: number) {
+    if (Math.abs(v - this.echoed) < .004 && v !== 0 && v !== 1 || v === this.echoed) return; this.echoed = v; const t = this.now;
+    this.music.set(v, 420, t); this.world.set(v, 640, t); this.beds.set(v, 260, t); this.linger.gain.setTargetAtTime(v * .55, t, .1);
+  }
+  quake(depth: number, at: number) { this.music.shake(depth, at); this.beds.shake(Math.min(.95, depth * 1.2), at); }
+  /** Le reste s'efface devant un son important. Un effacement plus faible n'interrompt pas un plus fort. */
+  duck(nodes: GainNode[], to: number, hold: number, back: number, wait = 0) {
+    const t = this.now + wait;
+    for (const n of nodes) { if ((this.ducks.get(n) ?? 0) > t + hold) continue; this.ducks.set(n, t + hold); n.gain.cancelScheduledValues(t); n.gain.setTargetAtTime(to, t, .025); n.gain.setTargetAtTime(1, t + hold, back / 3); }
+  }
+}

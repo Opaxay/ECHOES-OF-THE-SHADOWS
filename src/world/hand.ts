@@ -43,6 +43,11 @@ export class Hand {
     const { w } = this, p = w.player, model = this.item; if (!model || w.lantern.carried || w.hero.mode !== 'walk' || w.inSnuff) return null; const { yaw, flip } = this.pose[p.slot]!;
     return { uid: -2, model, yaw, flip, pos: { x: p.pos.x + this.grip.x, y: p.pos.y + this.grip.y, z: p.z + Math.max(4, 19 - shapeOf(w.models, model, flip).height / 2) }, castsShadow: true, visible: true };
   }
+  /** L'objet là où « use » le poserait, ou null si la place manque. */
+  aimed(): PlacedObject | null {
+    const g = this.ghost, model = this.item; if (!model || !g?.ok) return null; const { yaw, flip } = this.pose[this.w.player.slot]!;
+    return { uid: -1, model, yaw, flip, pos: { x: g.x, y: g.y, z: g.z }, castsShadow: true, visible: true };
+  }
   stow() { if (!this.out) return false; this.out = false; this.ghost = null; this.w.sfx('item_take', this.w.player.pos, { gain: .35, rate: .8 }); return true; }
   reset() { this.out = false; this.ghost = null; this.target = null; this.flights = []; this.last = null; }
 
@@ -56,6 +61,7 @@ export class Hand {
     if (this.out && inp.pressed('cancel')) this.stow();
 
     const ptr = this.pointer(dt), turn = (inp.pressed('rotR') ? 1 : 0) - (inp.pressed('rotL') ? 1 : 0), flip = inp.pressed('flip');
+    if (turn && (this.item || this.target)) w.did('rotR'); if (flip && (this.item || this.target)) w.did('flip');
     if (this.item) {
       const pose = this.pose[p.slot]!;
       if (turn) { pose.yaw = (pose.yaw + turn + 16) % 16; w.sfx('item_rotate', p.pos, { gain: .5, rate: 1 + (pose.yaw % 4 === 0 ? .16 : 0) }); }
@@ -88,10 +94,10 @@ export class Hand {
   /** Point visé au sol. `free` : le joueur montre vraiment un endroit (souris proche ou stick). */
   private pointer(dt: number): { at: Vec2; view: Vec2 | null } {
     const w = this.w, p = w.player, inp = w.input, f = facingVec(p.facing), base = { x: f.x * 26, y: f.y * 22 + (f.y ? 0 : 3) };
-    const s = inp.aimStick, m = Math.hypot(s.x, s.y); this.stickIdle = m > .05 ? 0 : this.stickIdle + dt;
+    const s = inp.aimStick, m = Math.hypot(s.x, s.y); this.stickIdle = m > 0 ? 0 : this.stickIdle + dt;
     if (inp.device === 'pad' || !inp.aim) {
-      // stick : on pousse le fantôme, vite de loin, au pixel de près ; repartir en marchant le ramène devant soi
-      if (m > .05) { const v = 190 * m * m + 14; this.stick.x += (s.x / m) * v * dt; this.stick.y += (s.y / m) * v * dt; }
+      // stick (déjà adouci par les entrées) : on pousse le fantôme, vite de loin, au pixel de près ; repartir en marchant le ramène devant soi
+      if (m > 0) { const v = 186 * m + 14; this.stick.x += (s.x / m) * v * dt; this.stick.y += (s.y / m) * v * dt; }
       else if (this.stickIdle > .5 && w.hero.speed > 30) { const k = 1 - Math.exp(-9 * dt); this.stick.x += (base.x - this.stick.x) * k; this.stick.y += (base.y - this.stick.y) * k; }
       const l = Math.hypot(this.stick.x, this.stick.y); if (l > REACH) { this.stick.x *= REACH / l; this.stick.y *= REACH / l; }
       if (!this.stick.x && !this.stick.y) this.stick = { ...base };
@@ -174,12 +180,12 @@ export class Hand {
     if (!g.ok) { w.sfx('bag_full', p.pos, { gain: .5 }); return null; }
     const { yaw, flip } = this.pose[p.slot]!, o = w.addObject(item, { x: g.x, y: g.y, z: g.z }, yaw, flip, { pickable: true });
     p.bag[p.slot] = null; this.out = false; this.ghost = null; this.last = o.uid; this.target = { kind: 'object', uid: o.uid };
-    w.drop(o, 5); w.hero.play('place', .28); w.noise(o.pos, 40); w.level.onPlace?.(w, o); return o;
+    w.did('use'); w.drop(o, 5); w.hero.play('place', .28); w.noise(o.pos, 40); w.level.onPlace?.(w, o); return o;
   }
 
   // ── agir ──
   private act(t: Target) {
-    const w = this.w;
+    const w = this.w; w.did('use');
     if (t.kind === 'hotspot') { w.hero.play('use', .3); w.level.onUse?.(w, t.id); }
     else if (t.kind === 'brazier') { w.hero.play('use', .35); w.setBrazier(t.id, true); }
     else { const o = w.object(t.uid); if (o) this.take(o); }

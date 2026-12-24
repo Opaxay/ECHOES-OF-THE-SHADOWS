@@ -7,7 +7,7 @@ import type { ShapeId } from '../levels/api';
 import { castMask } from './shadowcast';
 import { SHAPES, type SilhouetteDef } from './templates';
 
-export interface LadderFit { /** bords extérieurs des montants réels, px */ x0: number; x1: number; /** bas de l'échelle réelle, px */ top: number; /** écart admis au raccord, px (défaut 7 : un pas de grille sur la chaise, deux sur la lampe) */ tol?: number }
+export interface LadderFit { /** bords extérieurs des montants réels, px */ x0: number; x1: number; /** bas de l'échelle réelle, px */ top: number; /** écart admis au raccord, px (défaut 8 : un pas de grille sur la chaise, trois px sur la lampe) */ tol?: number }
 export interface MatchOptions {
   /** hauteur visible imposée, px */ minH?: number; maxH?: number;
   /** multiplie le seuil : < 1 = plus crédule, > 1 = plus méfiant */ strict?: number;
@@ -97,8 +97,17 @@ function support(m: ShadowMask, x: number, foot: number, H: number, w: number, c
   for (let q = Math.max(0, Math.floor(foot)); q < foot + H * clip + 1; q++) { if (at(m, l, q) && at(m, r, q) && at(m, c, q)) base = q + 1; else break; }
   return base;
 }
+/**
+ * Bord « inconnu » : là où l'ombre est tranchée par le cadre (sauf en bas) ou par la portée de la lampe. Une masse ainsi découpée
+ * peut avoir n'importe quel contour par hasard ; une vraie silhouette tient entière dans la lumière.
+ */
+function rim(m: ShadowMask): [number, number][] {
+  const out: [number, number][] = [], F = m.faded, dark = (c: number, r: number) => c < 0 || c >= m.w || r >= m.h || (r >= 0 && !!F && F[r * m.w + c] === 1);
+  for (let r = 0; r < m.h; r++) for (let c = 0; c < m.w; c += F || r === m.h - 1 ? 1 : Math.max(1, m.w - 1)) if (at(m, c, r) && (dark(c - 1, r) || dark(c + 1, r) || dark(c, r + 1))) out.push([c, r]);
+  return out;
+}
 /** Note d'un gabarit posé : x = colonne du milieu, foot = ligne du pied (peut être < 0), H = hauteur en cellules. */
-function overlay(m: ShadowMask, near: Float32Array, t: Template, def: SilhouetteDef, blob: Blob, x: number, foot: number, H: number, stride: number): number {
+function overlay(m: ShadowMask, near: Float32Array, t: Template, def: SilhouetteDef, blob: Blob, edge: [number, number][], x: number, foot: number, H: number, stride: number): number {
   const k = TH / H, tau = Math.max(def.slack, .7 / H), nb = def.bands.length - 1, bad = [0, 0, 0, 0, 0, 0], area = [0, 0, 0, 0, 0, 0];
   const c0 = Math.floor(x - t.mid / k), c1 = Math.ceil(x + (t.w - t.mid) / k), lo = def.grounded ? 0 : support(m, x, foot, H, (t.w - 2 * t.pad) / k, def.clip), r0 = Math.max(lo, Math.floor(foot - t.pad / k * .5)), r1 = Math.ceil(foot + H + t.pad / k * .5);
   let cut = 0, all = 0, read = 0, lost = 0; const hopeless = .7 * t.area / (k * k * stride * stride);
@@ -120,22 +129,23 @@ function overlay(m: ShadowMask, near: Float32Array, t: Template, def: Silhouette
   if (!all) return 0;
   // ce qui tient à la silhouette sans en faire partie (au-dessus de son pied) la brouille
   const rest = (blob.above[Math.max(lo, Math.round(foot))]! / (stride * stride) - read) / all, lone = 1 - Math.max(0, Math.min(1, (rest - def.company) * 1.6));
-  return Math.max(0, .5 * (1 - sum / all) + .5 * Math.max(0, worst)) * lone * (1 - Math.max(0, cut - def.clip * .6));
+  let torn = 0; for (const [c, r] of edge) { const tx = (c + .5 - x) * k + t.mid, ty = (r + .5 - foot) * k + t.pad; if (r >= lo && tx >= 0 && ty >= 0 && tx < t.w && ty < t.h && t.sdf[(ty | 0) * t.w + (tx | 0)]! < .06) torn++; }
+  return Math.max(0, .5 * (1 - sum / all) + .5 * Math.max(0, worst)) * lone * Math.max(0, 1 - Math.max(0, torn / H - .08) * 2) * (1 - Math.max(0, cut - def.clip * .6));
 }
 
 function rateSilhouette(m: ShadowMask, shape: ShapeId, def: SilhouetteDef, cell: number, o: MatchOptions): Match | null {
   const list = blobs(m); if (!list.length) return null;
-  const near = distanceTo(m.bits, m.w, m.h, 1); let best: Match | null = null;
+  const near = distanceTo(m.bits, m.w, m.h, 1), edge = rim(m); let best: Match | null = null;
   const minH = Math.max(10, def.minPx / cell, (o.minH ?? 0) / cell);
   const seeds: { s: number; t: Template; x: number; foot: number; H: number; blob: Blob }[] = [];
   for (const t of templates(shape, def)) {
-    for (const blob of list.slice(0, 5)) {
+    for (const blob of list.slice(0, 4)) {
       if (blob.cells < list[0]!.cells * .02) continue;
-      for (const [pc, pr] of blob.peaks.slice(0, 4)) for (let H = minH; H < (pr + 1) * 1.45 + 2; H *= 1.1) {
+      for (const [pc, pr] of blob.peaks.slice(0, 4)) for (let H = minH; H < (pr + 1) * 1.45 + 2; H *= 1.13) {
         const foot = pr + 1 - H; if (-foot / H > def.clip) break; if (def.grounded && foot > H * .1 + 1) continue; if (o.maxH && pr + 1 - Math.max(0, foot) > o.maxH / cell + 1) break;
         const stride = Math.max(1, Math.round(H / 15));
         const xs = t.tops.map(q => pc + .5 + (t.mid - q) * H / TH); xs.push((blob.c0 + blob.c1 + 1) / 2);
-        for (const x of xs) seeds.push({ s: overlay(m, near, t, def, blob, x, foot, H, stride), t, x, foot, H, blob });
+        for (const x of xs) seeds.push({ s: overlay(m, near, t, def, blob, edge, x, foot, H, stride), t, x, foot, H, blob });
       }
     }
   }
@@ -144,12 +154,12 @@ function rateSilhouette(m: ShadowMask, shape: ShapeId, def: SilhouetteDef, cell:
   for (const seed of seeds.slice(0, 16)) {
     const { t, blob } = seed, n = used.get(t) ?? 0; if (seed.s < .45 || seed.s < seeds[0]!.s - .15 || n >= 2 || (n === 0 && used.size > 2)) continue; used.set(t, n + 1);
     let { x, foot, H } = seed, step = Math.max(1, H * .05); const fine = Math.max(1, Math.round(H / 26));
-    let s = overlay(m, near, t, def, blob, x, foot, H, fine);
+    let s = overlay(m, near, t, def, blob, edge, x, foot, H, fine);
     while (step >= .4) {                           // descente par coordonnées
       let moved = false;
       for (const [dx, df, dh] of MOVES) {
         if (H + dh * step < minH * .97) continue;
-        const q = overlay(m, near, t, def, blob, x + dx * step, foot + df * step, H + dh * step, fine);
+        const q = overlay(m, near, t, def, blob, edge, x + dx * step, foot + df * step, H + dh * step, fine);
         if (q > s + 1e-3) { s = q; x += dx * step; foot += df * step; H += dh * step; moved = true; }
       }
       if (!moved) step /= 2;
@@ -168,6 +178,7 @@ const MOVES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -
 /** Un cercle dont le bord est net sur presque tout son tour ; un appui peut le toucher dessous, le sol peut en couper un peu. */
 function rateDisc(m: ShadowMask, cell: number, o: MatchOptions): Match | null {
   const list = blobs(m); if (!list.length) return null; let best: Match | null = null;
+  const small = Math.max(5 / cell, 2.8);                         // plus petit que la balle collée au mur : personne ne le remarque
   const N = 40, dirs = Array.from({ length: N }, (_, i) => [Math.cos(i * 2 * Math.PI / N), Math.sin(i * 2 * Math.PI / N)] as const);
   const rate = (x: number, z: number, r: number) => {
     const e = Math.max(.9, r * .1); let ok = 0, seen = 0, all = 0;
@@ -179,14 +190,23 @@ function rateDisc(m: ShadowMask, cell: number, o: MatchOptions): Match | null {
       if (!at(m, X, Z) && at(m, Math.floor(x + c * (r - e)), Math.max(0, Math.floor(z + s * (r - e))))) ok++;
     }
     for (const k of [.35, .7]) for (let i = 0; i < N; i += 4) { const zz = z + dirs[i]![1] * r * k; if (zz >= 0 && !at(m, Math.floor(x + dirs[i]![0] * r * k), Math.floor(zz))) return 0; }
-    return Math.max(0, 1 - 2 * (1 - ok / seen)) * Math.min(1, Math.max(0, seen / all - .5) * 4);
+    return Math.max(0, 1 - 2 * (1 - ok / seen)) * Math.min(1, Math.max(0, seen / all - .62) * 5);
   };
-  for (const b of list.slice(0, 6)) for (const [pc, pr] of b.peaks.slice(0, 5)) for (let r = 5.5 / cell; r < Math.min(m.h, m.w) * .5; r *= 1.07) {
+  /** plein à l'intérieur, vide juste autour : un bout de branche ou un col n'est rond que de loin */
+  const round = (x: number, z: number, r: number) => {
+    let inn = 0, on = 0, out = 0, spill = 0;
+    for (let q = Math.max(0, Math.floor(z - r * .64)); q < z + r + 2; q++) for (let c = Math.floor(x - r - 2); c < x + r + 2; c++) {
+      const d = Math.hypot(c + .5 - x, q + .5 - z) - r, v = at(m, c, q); if (d < -.4) { inn++; on += v; } else if (d > .7 && d < 1.8) { out++; spill += v; }
+    }
+    return Math.max(0, Math.min(1, (on / inn - .84) / .1)) * Math.max(0, Math.min(1, 1 - (spill / Math.max(1, out) - .08) * 4));
+  };
+  for (const b of list.slice(0, 6)) for (const [pc, pr] of b.peaks.slice(0, 5)) for (let r = small; r < Math.min(m.h, m.w) * .5; r *= 1.07) {
     const top = pr + 1; if (top < r * .95) break;
     let x = pc + .5, z = top - r, R = r, s = rate(x, z, R); if (s < .2) continue;
-    for (let step = 1; step >= .25; step /= 2) for (const [dx, dz, dr] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const) { const q = rate(x + dx * step, z + dz * step, R + dr * step); if (q > s) { s = q; x += dx * step; z += dz * step; R += dr * step; } }
+    for (let step = 1; step >= .25; step /= 2) for (const [dx, dz, dr] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const) { if (R + dr * step < small) continue; const q = rate(x + dx * step, z + dz * step, R + dr * step); if (q > s) { s = q; x += dx * step; z += dz * step; R += dr * step; } }
     const bottom = Math.max(0, z - R), vis = (z + R - bottom) * cell;
     if ((o.minH && vis < o.minH) || (o.maxH && vis > o.maxH)) continue;
+    s *= round(x, z, R); if (s < .1) continue;
     if (!best || s > best.score + 1e-6) best = { score: s, scale: R * cell / 5, x: x * cell, z: bottom * cell, heightPx: vis, widthPx: 2 * R * cell };
   }
   return best;
@@ -233,7 +253,7 @@ function rateRails(m: ShadowMask, a: number, a1: number, b: number, b1: number, 
   let score = (reads[1]! + reads[2]!) / 2 * lin(dirty / (2 * side * H), .4, .1) * lin(H / span, .8, 1.3) * lin(inner / span, .3, .42);
   if (o.fit) {
     // la note glisse vers zéro autour de la tolérance : la lisière peut frémir quand on approche du bon raccord
-    const t = o.fit.tol ?? 7, side = Math.max(Math.abs(a * cell - o.fit.x0), Math.abs((b1 + 1) * cell - o.fit.x1)), short = Math.max(0, o.fit.top - z1 * cell), lift = Math.max(0, z0 * cell - cell);
+    const t = o.fit.tol ?? 8, side = Math.max(Math.abs(a * cell - o.fit.x0), Math.abs((b1 + 1) * cell - o.fit.x1)), short = Math.max(0, o.fit.top - z1 * cell), lift = Math.max(0, z0 * cell - cell);
     score *= lin(Math.max(side, short, lift) - cell / 2, t * 1.75, t * .5);
   }
   const height = H * cell; if ((o.minH && height < o.minH) || (o.maxH && height > o.maxH)) return null;
@@ -255,16 +275,21 @@ export function bridgeStats(q: ShadowQuery, dir: 'x' | 'y'): BridgeStats {
   const m = castMask({ ...q, target: { kind: 'floor', rect: wide } }), label = new Uint16Array(m.w * m.h), list = blobs(m, label);
   const n = along ? m.w : m.h, k = along ? m.h : m.w, reach = (along ? R.h : R.w) / 2 / q.cell, main = list[0]?.id ?? 0;
   // ouverture de chaque tranche entre les bords extérieurs de l'ombre ; -1 : rien, trop étroit ou hors du corridor
-  const open: number[] = [];
+  // un bord qui saute d'une tranche à l'autre n'est pas un montant ; des trous d'épingle ne font pas un jour
+  const open: number[] = []; let a0 = -1, b0 = -1;
   for (let s = 0; s < n; s++) {
-    let a = -1, b = -1, on = 0; for (let l = 0; l < k; l++) if (main && label[along ? l * m.w + s : s * m.w + l] === main) { if (a < 0) a = l; b = l; on++; }
-    open.push(a < 0 || (b - a + 1) * q.cell < NARROW || Math.abs((a + b + 1) / 2 - k / 2) > reach ? -1 : 1 - on / (b - a + 1));
+    let a = -1, b = -1, on = 0, hole = 0; for (let l = 0; l < k; l++) if (main && label[along ? l * m.w + s : s * m.w + l] === main) { if (a < 0) a = l; else hole = Math.max(hole, l - b - 1); b = l; on++; }
+    const wide = b - a + 1, jump = a0 >= 0 && a >= 0 && Math.max(Math.abs(a - a0), Math.abs(b - b0)) > 2; a0 = a; b0 = b;
+    open.push(a < 0 || jump || wide * q.cell < NARROW || Math.abs((a + b + 1) / 2 - k / 2) > reach ? -1 : hole / wide < .09 ? 0 : 1 - on / wide);
   }
-  const kind: (0 | 1 | -1)[] = []; let planks = 0, gaps = 0, longestGap = 0, len = 0, prev: 0 | 1 | -1 = -1;
-  for (const f of open) {
-    const v: 0 | 1 | -1 = f < 0 ? -1 : f <= .06 ? 1 : f >= .14 ? 0 : prev === -1 ? 0 : prev; kind.push(v);
-    if (v !== prev) { if (v === 1) planks++; len = 0; } len++; if (v !== 1) { if (v === 0 && len === Math.ceil(3 / q.cell)) gaps++; longestGap = Math.max(longestGap, len * q.cell); } prev = v;
+  const kind: (0 | 1 | -1)[] = []; for (const f of open) { const was = kind[kind.length - 1] ?? -1; kind.push(f < 0 ? -1 : f <= .06 ? 1 : f >= .14 || was < 0 ? 0 : was); }
+  // on compte les barreaux et les jours d'au moins 3 px ; un barreau plus mince n'est qu'un croisement de fils
+  const min = Math.ceil(3 / q.cell); let planks = 0, gaps = 0, longestGap = 0;
+  for (let s = 0, e; s < n; s = e) {
+    e = s; while (e < n && kind[e] === kind[s]) e++;
+    if (kind[s] === 1 && e - s < min && s > 0 && e < n) kind.fill(0, s, e); else if (kind[s] === 1) planks++; else if (kind[s] === 0 && e - s >= min) gaps++;
   }
+  for (let s = 0, len = 0; s < n; s++) { len = kind[s] === 1 ? 0 : len + 1; longestGap = Math.max(longestGap, len * q.cell); }
   // depuis une berge : jusqu'où va-t-on sans quitter les montants ni sauter un jour trop grand
   const walk = (from: number, step: number) => { let hole = 0, last = 0; for (let i = 0, s = from; i < n; i++, s += step) { if (kind[s] === -1) break; if (kind[s]) { hole = 0; last = i + 1; } else if (++hole * q.cell > HOLE) break; else if (i === n - 1) last = n; } return last / n; };
   let coverage = Math.max(walk(0, 1), walk(n - 1, -1)); if (planks < 1 || gaps < 1 || planks + gaps < 3) coverage = Math.min(coverage, .6);

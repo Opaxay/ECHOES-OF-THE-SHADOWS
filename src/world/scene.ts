@@ -22,7 +22,7 @@ const rims = new WeakMap<Frame, Frame>();
 /** Lisière d'un pixel autour d'un sprite. */
 function rim(f: Frame): Frame {
   let r = rims.get(f); if (r) return r; const a = f.surface.albedo, w = a.w + 2, h = a.h + 2, s = blank(w, h), solid = (x: number, y: number) => x >= 0 && y >= 0 && x < a.w && y < a.h && a.data[(y * a.w + x) * 4 + 3]! > 0;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = x - 1, Y = y - 1; if (solid(X, Y) || !(solid(X - 1, Y) || solid(X + 1, Y) || solid(X, Y - 1) || solid(X, Y + 1))) continue; const i = (y * w + x) * 4; s.albedo.data.set([200, 244, 244, 255], i); s.geo.data.set([128, 128, Math.max(0, f.ay - Y), 255], i); s.mat.data.set([150, 0, 0, 255], i); }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = x - 1, Y = y - 1; if (solid(X, Y) || !(solid(X - 1, Y) || solid(X + 1, Y) || solid(X, Y - 1) || solid(X, Y + 1))) continue; const i = (y * w + x) * 4; s.albedo.data.set([200, 244, 244, 255], i); s.geo.data.set([128, 128, Math.max(0, f.ay - Y), 255], i); s.mat.data.set([90, 0, 0, 255], i); }
   r = { surface: s, ax: f.ax + 1, ay: f.ay + 1 }; rims.set(f, r); return r;
 }
 
@@ -49,7 +49,7 @@ export function buildScene(w: GameWorld, a: number): Scene {
   // ── fantôme : son ombre est vraie à l'écran, jamais dans la reconnaissance ──
   if (ghost && item) {
     const { yaw, flip } = w.hand.pose[p.slot]!, f = vox({ model: item, yaw, flip }), pos = { x: ghost.x, y: ghost.y, z: ghost.z };
-    if (ghost.ok) objects.push({ uid: -1, model: item, pos, yaw, flip, castsShadow: true, visible: false });
+    const aimed = w.hand.aimed(); if (aimed) objects.push({ ...aimed, visible: false });
     if (f) { sprites.push({ frame: f, x: pos.x, y: pos.y, z: pos.z, alpha: ghost.ok ? .72 : .3, tint: ghost.ok ? [1, 1, 1] : [1.3, .45, .45] }); if (ghost.ok) sprites.push({ frame: rim(f), x: pos.x, y: pos.y, z: pos.z, alpha: .8 }); }
   }
   // ── objet tenu ──

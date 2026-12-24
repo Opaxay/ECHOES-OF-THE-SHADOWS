@@ -40,7 +40,7 @@ def metal(rng,f=420.,t=.7,contact=.0006,dur=1.4,clair=1.):
     r=np.array([1,1.41,1.93,2.62,3.27,4.35,5.41,6.93,8.7,11.2]); return corps(rng,f*r,np.array([.55,.9,.8,.7,.5,.42,.3,.2,.12,.07])*clair**np.arange(10),t*r**-.6,dur,contact,.025,split=5)
 def terre(rng,f=560.,t=.16,contact=.0009,dur=.5):
     """poterie : un ton mat, un peu fêlé"""
-    r=np.array([1,1.86,2.41,3.3,4.42,5.9]); return corps(rng,f*r,[1,.55,.6,.3,.2,.1],t*r**-.5,dur,contact,.02,split=9)
+    r=np.array([1,1.37,1.86,2.41,3.3,4.42,5.9]); return corps(rng,f*r,[.8,.5,.7,.6,.4,.25,.14],t*r**-.5,dur,contact,.045,split=16)
 
 # ───────── frottements
 def frotte(rng,dur,a,b,grain=60.,e=None,pente=-1.):
@@ -51,19 +51,26 @@ def grain(rng,dur,rate,f=(700,4200),t=(.002,.012),amp=.06,maxi=.35,nm=3):
     """gravier, éclats, braises : nuage de tout petits chocs"""
     return grains(dur,rate,rng,lambda r:tick(r,f,t,nm),lambda r:min(r.pareto(1.9)*amp,maxi)).mean(1)*np.sqrt(2)
 def etoffe(rng,dur,e=None,lo=160,hi=2200,rate=11,rough=.8):
-    return cloth(rng,dur,env([(0,0),(dur*.4,1),(dur,0)],dur) if e is None else e,lo,hi,rate,rough).mean(1)*np.sqrt(2)
+    e=env([(0,0),(dur*.4,1),(dur,0)],dur) if e is None else e; x=cloth(rng,dur,e,lo,hi,rate,rough).mean(1)*np.sqrt(2)
+    return x+bp(noise(dur,rng,-2.5),lo,hi*.8,1)*e**1.3*.16           # un fond continu : l'étoffe ne s'arrête jamais net entre deux plis
 def papier(rng,dur,e,brillant=1.,craque=1.):
     """feuille : souffle clair et irrégulier, pliures qui craquent"""
-    m=np.clip(.25+.9*rnd(dur,34,rng),0,None)**2*(.6+.4*rnd(dur,7,rng)); n=noise(dur,rng,-1.2)
-    x=bp(n,900,5200*brillant,1)*m*.55+svf(n,620*2**(.35*rnd(dur,8,rng)),2.2,'bp')*m*.5
-    return x*e+craque*grain(rng,dur,e*150,(1300,5600),(.0008,.0035),.035,.28,2)
-def cuir(rng,dur,e=None,f=(410,730,1180)):
-    """cuir tendu : collé-glissé lent, étouffé"""
-    x=creak(rng,dur,rng.uniform(26,40),rng.uniform(44,75),[q*rng.uniform(.9,1.1) for q in f],6); x=lp(x,1900)
-    return x if e is None else x*e
-def grince(rng,dur,r0,r1,f,q=22,rauque=.2):
-    """gond, essieu : une plainte faite de saccades, avec sa part de souffle"""
-    x=creak(rng,dur,r0,r1,f,q); return x+rauque*sum(svf(noise(dur,rng),fk,9,'bp') for fk in f)*np.abs(rnd(dur,24,rng))*env([(0,0),(dur*.3,.12),(dur,0)],dur)
+    m=(.16+.84*np.clip(.5+.55*rnd(dur,30,rng),0,1)**2)*(.7+.3*rnd(dur,6,rng)); n=noise(dur,rng,-1.4)
+    x=bp(n,900,5200*brillant,1)*m*.55+svf(n,560*2**(.45*rnd(dur,8,rng)),1.9,'bp')*m*.6
+    return x*e+craque*grain(rng,dur,e*230,(1100,5200),(.0008,.0035),.030,.26,2)
+def plainte(rng,dur,taux,f,q=16,irr=.32,e=None):
+    """collé-glissé : la matière retient, lâche, retient. `taux` = saccades par seconde [(t,Hz)...]. Plus l'attente est longue, plus le lâcher est fort."""
+    n=N(dur); r=env(taux,dur)*2**(.45*rnd(dur,5,rng)); x=np.zeros(n+N(.02)); t=rng.uniform(0,.02)
+    while t<dur-.004:
+        w=rng.lognormal(0,irr)/r[min(int(t*SR),n-1)]; t+=w; i=N(t)
+        if i>=n: break
+        m=N(rng.uniform(.0008,.0026)); x[i:i+m]+=rng.standard_normal(m)*np.hanning(m+2)[1:-1]*min((w*r[i])**1.3,2.4)*rng.uniform(.5,1)
+    x=x[:n]; y=sum(g*svf(x,fk*(1+.05*rnd(dur,5,rng)),q*rng.uniform(.8,1.2),'bp') for g,fk in zip(np.linspace(1,.45,len(f)),f))
+    y=y+.05*sum(svf(noise(dur,rng),fk,7,'bp') for fk in f)*np.clip(.4+.6*rnd(dur,13,rng),0,None); return fade(y*(env([(0,0),(dur*.22,1),(dur*.72,.8),(dur,0)],dur) if e is None else e),.004,.02)
+def cuir(rng,dur,f=(410,730,1180)):
+    """cuir ou lame de plancher : petite plainte sourde et brève"""
+    a=rng.uniform(38,60); return lp(plainte(rng,dur,[(0,a),(dur*.5,a*rng.uniform(1.4,2.2)),(dur,a*1.1)],[q*rng.uniform(.88,1.12) for q in f],5,.42),2100)
+def grince(rng,dur,taux,f,q=18,irr=.22): return plainte(rng,dur,taux,f,q,irr)
 
 # ───────── eau
 def bulle(rng,f,monte=.35,d=None):

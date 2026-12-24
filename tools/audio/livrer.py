@@ -13,7 +13,7 @@ def niveau(x,cible=-20.,plafond=-2.5,debut=.0015,fin=.05,coupe=False,stereo=Fals
     """coupe-bas, silence de fin retiré, fondus, niveau momentané maximal, limiteur vrai-crête"""
     x=np.asarray(x,float); x=st(x) if x.ndim==1 else x
     if not stereo: x=np.repeat(x.mean(1)[:,None],2,1)
-    x=hp(x,bas,2); m=np.abs(x).max(1); s=np.nonzero(m>m.max()*db(-58))[0][-1]+1; x=x[:min(len(x),s+N(.02))]
+    x=hp(x,bas,2); m=np.abs(x).max(1); s=np.nonzero(m>m.max()*db(-58))[0][-1]+1; x=np.vstack([np.zeros((N(.0015),2)),x[:min(len(x),s+N(.02))]])
     x=fade(x,debut,min(fin,len(x)/SR*.5)); x=x*db(cible-lufs(x)[0 if integre else 1]); red=max(0,tp(x)-plafond); x=limit(x,plafond) if red>0 else x; return x,red
 def encode(x,nom,stereo=False,q=4):
     w=os.path.join(ROOT,'wav',nom+'.wav'); y=x if stereo else x[:,:1]; wavfile.write(w,SR,(np.clip(y,-1,1)*32767).astype(np.int16)); os.makedirs(SFX,exist_ok=True)
@@ -43,7 +43,7 @@ if __name__=='__main__':
         livre(s.cloche(),'bell_1',3,cible=-14.5,stereo=True,fin=1.2); livre(s.reconnue(),'belief_lock_1',3,cible=-16,stereo=True,fin=.8); livre(s.reveil(),'echo_in_1',3,cible=-16,stereo=True,fin=.8,debut=.02)
     elif quoi=='fonds':
         from fonds import FONDS
-        for id in choisis(FONDS,f): fn,r=FONDS[id]; livre(fn(graine(id)),f'{id}_1',**{'q':5,'cible':-22,'integre':True,'debut':.01,'fin':.01,**r})
+        for id in choisis(FONDS,f): fn,r=FONDS[id]; livre(fn(graine(id)),f'{id}_1',**{'q':7 if r.get('stereo') else 5,'cible':-22,'integre':True,'debut':.01,'fin':.01,**r})
     elif quoi=='ajoute':
         id,*fs=f
         for k,p in enumerate(fs): sr,x=wavfile.read(p); x=x/(2.**31 if x.dtype==np.int32 else 2.**15); x=x if sr==SR else sg.resample_poly(x,SR,sr,axis=0); livre(x,f'{id}_{k+1}',3,cible=-19,stereo=x.ndim==2 and id.startswith('watcher'),fin=.1)

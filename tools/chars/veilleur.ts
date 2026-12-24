@@ -1,6 +1,6 @@
 /** LE VEILLEUR : statue de deuil. Pierre fissurée, linceuls, et une cloche de bronze à la place de la tête. */
 import { ramp, noise, fbm } from '../paint/kit';
-import { Bone, ROOT, TAU, V, add, aim, at, child, clamp, deg, dir, ik, lerp, len, mad, mix, mul, norm, smooth, sub } from './math';
+import { Bone, ROOT, V, add, aim, at, child, clamp, deg, dir, ik, lerp, len, mad, mix, mul, smooth, sub } from './math';
 import { CMat, Mesh } from './mesh';
 import { Capsule, Cloth, ClothEnv, breeze } from './cloth';
 
@@ -19,7 +19,7 @@ const M = {
   jupe: { ramp: R.linceul, base: .4, form: 1.1, cut: (u, v) => v > 1 - .16 * (noise(u * 3.1, 1, 13) * .6 + noise(u * 8, 2, 19) * .4), tex: (u, v) => (noise(u * 5, v * 9, 12) - .5) * .08, back: { ramp: R.revers, base: .35 } } as CMat,
   bande: { ramp: R.linceul, base: .66, form: .8, pri: 1.5, cut: (u, v) => v > .97 - .12 * noise(u * 3, 1, 5), back: { ramp: R.linceul, base: .5 } } as CMat,
   creux: { ramp: R.creux, base: .4, form: .4 } as CMat,
-  cloche: { ramp: R.vert, base: .56, form: 1.35, wet: .25, tex: (u, v) => (Math.abs(v - 4.4) < .55 || Math.abs(v - 13.9) < .55 ? .2 : Math.abs(v - 5.5) < .5 || Math.abs(v - 12.8) < .5 ? -.26 : 0) - .22 * smooth(.56, .74, fbm(u * 2.6, v * .09, 4, 3)) + .1 * (noise(u * 4, v * .5, 6) - .5) + (crack(u * 1.3, v * .13, 44, .04) && v < 12 ? -.4 : 0),
+  cloche: { ramp: R.vert, base: .56, form: 1.35, wet: .25, tex: (u, v) => (Math.abs(v - 4.4) < .55 || Math.abs(v - 16) < .55 ? .2 : Math.abs(v - 5.5) < .5 || Math.abs(v - 14.9) < .5 ? -.26 : 0) - .22 * smooth(.56, .74, fbm(u * 2.6, v * .09, 4, 3)) + .1 * (noise(u * 4, v * .5, 6) - .5) + (crack(u * 1.3, v * .13, 44, .04) && v < 12 ? -.4 : 0),
     // le bronze reste à nu là où l'on frotte : la lèvre, les filets, une épaule
     alt: { mat: { ramp: R.bronze, base: .56, form: 1.5, wet: .45 }, when: (u, v) => v < 1.7 || (Math.abs(v - 4.4) < .5 && noise(u * 2.2, 1, 3) > .45) || noise(u * 1.6 + 2, v * .2, 17) > .82 } } as CMat,
 };
@@ -72,7 +72,7 @@ export class VSim {
   caps(r: VRig): Capsule[] {
     const c: Capsule[] = [{ a: at(r.hip, [0, 0, 0]), b: at(r.chest, [0, 0, 4]), ra: 7, rb: 7 }, { a: at(r.chest, [-5, 0, 17]), b: at(r.chest, [5, 0, 17]), ra: 7, rb: 7 }, { a: at(r.hip, [-3, 0, -1]), b: at(r.hip, [3, 0, -1]), ra: 6.4, rb: 6.4 }];
     for (const s of [0, 1] as const) c.push({ a: r.hj[s], b: r.kn[s], ra: 5.6, rb: 4.8 }, { a: r.kn[s], b: r.an[s], ra: 4.8, rb: 3.6 }, { a: r.sh[s], b: r.el[s], ra: 5, rb: 3.6 }, { a: r.el[s], b: r.ha[s], ra: 3.4, rb: 3 });
-    const b = bellBone(r, this.b, this.bz); c.push({ a: at(b, [0, 0, 2]), b: at(b, [0, 0, 16]), ra: 11.5, rb: 7 }); // la cloche fend le linceul
+    const b = bellBone(r, this.b, this.bz); c.push({ a: at(b, [0, 0, 2]), b: at(b, [0, 0, 18]), ra: 12, rb: 8 }); // la cloche fend le linceul
     return c;
   }
   step(p: VPose, yaw: number, dt: number) {
@@ -90,14 +90,14 @@ export class VSim {
 }
 const dot2 = (a: V, b: V) => a[0] * b[0] + a[1] * b[1];
 
-/** Mouth = plan de la bouche de la cloche, 6 px sous le cou. */
-export const bellBone = (r: VRig, b: V, bz = 0): Bone => { const q = child({ ...r.root, o: add(r.neck, [0, 0, bz]) }, [0, 0, 0], b[2] * deg, b[0] * deg, b[1] * deg); return { ...q, o: at(q, [0, 0, -6]) }; };
-const PROFILE: [number, number][] = [[10.6, 1.4], [12.2, 0], [12.3, 1], [11, 2.4], [9.9, 3.8], [8.9, 5.8], [8.1, 8.2], [7.6, 10.6], [7.3, 13], [6.9, 15], [6, 16.8], [4.4, 17.9], [2.2, 18.3], [0, 18.4]];
+/** Repère de la cloche : l'origine est au milieu de sa bouche. Elle est tenue haut, pour que la lèvre se détache des épaules. */
+export const bellBone = (r: VRig, b: V, bz = 0): Bone => { const q = child({ ...r.root, o: add(r.neck, [0, 0, bz]) }, [0, 0, 0], b[2] * deg, b[0] * deg, b[1] * deg); return { ...q, o: at(q, [0, 0, -1.5]) }; };
+const PROFILE: [number, number][] = [[11.2, 1.6], [12.7, 0], [12.9, 1.1], [12.1, 2.8], [11, 4.8], [10, 7.4], [9.2, 10.4], [8.7, 13.4], [8.4, 16], [7.7, 18.2], [5.8, 19.7], [3, 20.3], [0, 20.4]];
 function bell(m: Mesh, b: Bone) {
   m.lathe(b, PROFILE, M.cloche, { seg: 30, warp: (a, i, p) => { const k = 1 + (noise(a * 1.3, i * .4, 8) - .5) * .05 - .07 * Math.max(0, Math.cos(a - 2.2)) ** 8 * (i > 5 && i < 9 ? 1 : 0); return [p[0] * k, p[1] * k, p[2]]; } });
-  m.lathe(b, [[11, .9], [8.4, 5], [6.8, 11], [4, 15], [0, 16]], M.creux, { seg: 20 });
+  m.lathe(b, [[11.5, .9], [9.2, 5], [7.4, 11], [5, 16], [0, 18]], M.creux, { seg: 20 });
   // anses : c'est par là qu'une main géante pourrait tenir l'éteignoir
-  for (const s of [0, Math.PI / 2]) { const pts: V[] = []; for (let i = 0; i <= 8; i++) { const a = i / 8 * Math.PI; pts.push(at(b, [Math.cos(a) * 3.1 * Math.cos(s), Math.cos(a) * 3.1 * Math.sin(s), 17.4 + Math.sin(a) * 6])); } m.tube(pts, .95, M.cloche, 6); }
+  for (const s of [0, Math.PI / 2]) { const pts: V[] = []; for (let i = 0; i <= 8; i++) { const a = i / 8 * Math.PI; pts.push(at(b, [Math.cos(a) * 3.8 * Math.cos(s), Math.cos(a) * 3.8 * Math.sin(s), 19.2 + Math.abs(Math.sin(a)) ** .6 * 5])); } m.tube(pts, .95, M.cloche, 6); }
 }
 function hand(m: Mesh, el: V, w: V, s: 1 | -1, curl: number, bend: number, fwd: V) {
   const b0 = aim(el, w, fwd), b = child({ ...b0, o: w }, [0, 0, 0], 0, -bend * deg, 0); // z = doigts, y = dos de la main tourné vers l'avant
@@ -112,7 +112,7 @@ export function buildVeilleur(m: Mesh, r: VRig, sim: VSim, p: VPose, ring = 0) {
   // jambes et pieds de pierre
   for (const s of [0, 1] as const) { m.limb(r.hj[s], r.kn[s], 4.8, 4, M.jambe, { rough: rough(3 + s) }); m.limb(r.kn[s], r.an[s], 4.2, 3, M.jambe, { rough: rough(7 + s) }); const f = r.foot[s]; m.box(f, [0, .4, 2], [3.5, 5.4, 2.1], M.main, .82); for (let t = 0; t < 4; t++) m.ell(f, [(t - 1.5) * 1.7, 6, 1.1], [.95, 1.7, 1.2], M.main, 7); }
   // buste : dalle creusée, ventre maigre, côtes
-  m.lathe(r.chest, [[6, -7], [5.6, -2], [6, 4], [8, 11], [9.6, 17], [9.2, 21], [6, 25], [3.6, 28]], { ...M.torse, tex: (u, v, w) => M.torse.tex!(u, v, w) - (v > 5 && v < 17 && Math.abs(((v + Math.abs(Math.sin(u)) * 3) % 3.2) - 1.6) < .45 && Math.cos(u) > -.2 ? .24 : 0) - (Math.abs(Math.sin(u)) < .08 && Math.cos(u) > 0 ? .2 : 0) }, { seg: 24, sy: .7, warp: (a, i, q) => { const k = 1 + rough(15, .16)(q[2], a); return [q[0] * k, q[1] * k, q[2]]; } });
+  m.lathe(r.chest, [[6, -7], [5.6, -2], [6, 4], [8, 11], [9.6, 17], [9.2, 21], [6, 25], [3.6, 28]], { ...M.torse, tex: (u, v, w) => M.torse.tex!(u, v, w) - (v > 5 && v < 17 && Math.abs(((v + Math.abs(Math.sin(u)) * 3) % 3.2) - 1.6) < .45 && Math.cos(u) > -.2 ? .24 : 0) - (Math.abs(Math.sin(u)) < .08 && Math.cos(u) > 0 ? .2 : 0) }, { seg: 24, sy: .7, warp: (a, _i, q) => { const k = 1 + rough(15, .16)(q[2], a); return [q[0] * k, q[1] * k, q[2]]; } });
   // bras trop longs
   for (const s of [0, 1] as const) {
     m.ell({ ...r.chest, o: r.sh[s] }, [0, 0, 0], [5, 4.8, 5], M.bras, 12); m.limb(r.sh[s], r.el[s], 4, 2.8, M.bras, { rough: rough(21 + s, .3), bulge: .5 }); m.limb(r.el[s], r.ha[s], 3, 2.2, M.bras, { rough: rough(25 + s, .3), bulge: .8, u0: 20 });
@@ -124,6 +124,6 @@ export function buildVeilleur(m: Mesh, r: VRig, sim: VSim, p: VPose, ring = 0) {
   m.grid(g, M.linceul, (i, j) => [ang(j, NU, 1.42), i / (NV - 1), 0], (i, j) => cavity(g, i, j, .26, o)); m.grid(h, M.jupe, (i, j) => [ang(j, SU, Math.PI), i / (SV - 1), 0], (i, j) => cavity(h, i, j, .24, r.hip.o));
   for (const b of sim.bands) { const q = b.rowsOf(); m.grid(q, M.bande, (i, j) => [j, i / 14, 0], i => -.1 * i / 14); }
   // mantelet d'épaules, sous la cloche
-  m.lathe(r.chest, [[17.2, 16], [16.8, 19.6], [15, 23.6], [10, 26.6], [5, 29]], { ...M.linceul, base: .56, cut: (u, v) => v < 16.4 + 4.4 * noise(u * 2.6, 3, 31) + 1.6 * noise(u * 8, 3, 3), tex: (u, v) => (noise(u * 5, v * .5, 12) - .5) * .12 }, { sy: .52, seg: 40, warp: (a, _i, q) => [q[0], q[1] + .8 + Math.sin(a * 9) * .5, q[2] + (noise(a * 2, 1, 6) - .5) * 1.6] });
+  m.lathe(r.chest, [[17.2, 15.6], [16.8, 19], [14.6, 22.6], [9.6, 25], [5, 26.6]], { ...M.linceul, base: .56, cut: (u, v) => v < 16.4 + 4.4 * noise(u * 2.6, 3, 31) + 1.6 * noise(u * 8, 3, 3), tex: (u, v) => (noise(u * 5, v * .5, 12) - .5) * .12 }, { sy: .52, seg: 40, warp: (a, _i, q) => [q[0], q[1] + .8 + Math.sin(a * 9) * .5, q[2] + (noise(a * 2, 1, 6) - .5) * 1.6] });
   const b = bellBone(r, sim.b, sim.bz); if (ring) b.o = add(b.o, mul(b.x, ring)); bell(m, b); return b;
 }

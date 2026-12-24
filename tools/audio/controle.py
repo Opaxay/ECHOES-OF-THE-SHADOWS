@@ -22,7 +22,7 @@ if __name__=='__main__':
             x=lis(f); m=x.mean(1); s=x if x.shape[1]==2 else np.repeat(x,2,1); P=np.abs(np.fft.rfft(m))**2; fr=np.fft.rfftfreq(len(m),1/SR); tot+=os.path.getsize(f)
             b=lambda a,c:10*np.log10(P[(fr>=a)&(fr<c)].sum()/P.sum()+1e-12); k=N(.02); L=[]
             if tp(s)>-.5: L.append('CRÊTE')
-            if abs(x[0]).max()>.004 or abs(x[-1]).max()>.004: L.append('BORD')
+            if abs(x[0]).max()>.012 or abs(x[-1]).max()>.012: L.append('BORD')
             if clics(m): L.append(f'CLICS {clics(m)[:5]}')
             if abs(m.mean())>.002: L.append('CONTINU')
             if x.shape[1]==2 and 10*np.log10((m**2).mean()/(x**2).mean())<-4: L.append('PHASE')

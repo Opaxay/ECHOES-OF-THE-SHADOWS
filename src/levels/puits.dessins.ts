@@ -34,7 +34,9 @@ function souvenir(w: number, h: number, plein: (x: number, z: number) => boolean
   const dans = (x: number, z: number) => x >= 0 && z >= 0 && x < w && z < h && plein(x, z);
   return image(w + 2, h + 2, (X, Z) => { const x = X - 1, z = Z - 1; return dans(x, z) ? { c: [8, 6, 20] } : dans(x - 1, z) || dans(x + 1, z) || dans(x, z - 1) || dans(x, z + 1) ? { c: [255, 190, 96], e: .5 } : null; });
 }
-export const BALLE_OMBRE = souvenir(6, 6, (x, z) => Math.hypot(x - 2.5, z - 2.5) < 3), ECHELLE_OMBRE = souvenir(LARGE, HAUT, (x, z) => bois(x, z) !== null);
+export const BALLE_OMBRE = souvenir(6, 6, (x, z) => Math.hypot(x - 2.5, z - 2.5) < 3);
+/** L'échelle d'autrefois : montants d'ombre, barreaux d'un seul trait, pour voir l'enfant passer derrière eux. */
+export const ECHELLE_OMBRE = image(LARGE, HAUT, (x, z) => { const m = Math.min(x, LARGE - 1 - x); return m > 0 && m < 3 ? { c: [8, 6, 20] } : m === 0 || m === 3 || (z + 11) % 13 === 1 ? { c: [255, 190, 96], e: .5 } : null; });
 
 const CUIVRE: Record<string, RGB> = { f: [255, 236, 170], c: [214, 160, 76], d: [128, 78, 52] }, FORME = ['..d..', '.cdd.', '.fcd.', '.fcd.', '..c..'];
-export const CLOCHETTE = image(5, 5, (x, z) => { const c = CUIVRE[FORME[z]![x]!]; return c ? { c, e: .12 } : null; });
+export const CLOCHETTE = image(5, 5, (x, z) => { const c = CUIVRE[FORME[z]![x]!]; return c ? { c, e: .3 } : null; });
