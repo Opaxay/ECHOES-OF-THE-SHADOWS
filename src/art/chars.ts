@@ -5,7 +5,7 @@
  *
  * HÉROS (n s e w). Suffixe `_l` = lanterne allumée peinte dans la main droite.
  *   idle idle_l | walk walk_l | look_up(_l) kneel(_l) rise(_l) | pick(_l) place(_l) bell(_l) push_rotate(_l)
- *   raise_l (geste) -> raised_l (tenue) / raisewalk_l   |   veil_l (geste) -> veiled_l (tenue) / veilwalk_l
+ *   raise_l (geste) -> raised_l (tenue) / raisewalk_l   |   veil_l (geste) -> veiled_l (tenue) / veilwalk_l ; veiled / veilwalk : à pas de loup, mains vides
  *   put_l : pose la lanterne au sol, take_l : la reprend. `hand` à l'évènement 'put'/'take' donne l'endroit exact.
  *   snuffed : 'grab' -> 'snatch' (la lanterne est arrachée) -> 'slam' (plaqué au sol) -> 'clank' (elle roule)
  *   fall land(_l) refuse(_l) (non de la tête) | knock_n(_l) un seul coup, évènement 'knock' | climb_n | wake_s (6,6 s)

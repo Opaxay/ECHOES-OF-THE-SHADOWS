@@ -83,7 +83,7 @@ export class LanternCtl {
   lightOf(shown: boolean): Light | null {
     if (this.power < .012) return null;
     const p = this.w.player;
-    return { id: 'lanterne', pos: shown ? this.shown : this.at, radius: LANTERN.radius * (.45 + .55 * this.power) * (1 + .12 * this.raise), color: LANTERN.color, intensity: this.power * (p.veiled ? .7 : 1), flicker: .35, castsShadow: true };
+    return { id: 'lanterne', pos: shown ? this.shown : this.at, radius: LANTERN.radius * (.45 + .55 * this.power) * (1 + .12 * this.raise), color: LANTERN.color, intensity: this.power * (p.veiled && this.w.lantern.carried ? .7 : 1), flicker: .35, castsShadow: true };
   }
 }
 

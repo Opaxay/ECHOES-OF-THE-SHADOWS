@@ -51,6 +51,17 @@ describe('un pied posé ne glisse pas', () => {
   });
 });
 
+describe('à pas de loup', () => {
+  const sneak = (dir: Vec2, down: boolean) => {
+    const { world: w, robot: r, input } = play({ chars, room: hall, init: q => { q.player.pos = { x: 700, y: 700 }; } }); if (down) r.putLantern(700, 740); r.wait(1); const lamp = () => w.allLights().find(l => l.id === 'lanterne')!.intensity, before = lamp();
+    r.press('veil', true); r.wait(1); const still = w.hero.clip; input.injectMove(dir); r.wait(.5); return { still, going: w.hero.clip, before, after: lamp() };
+  };
+  it('sans la lanterne, il ne cache aucune lueur sous sa cape, et la lanterne posée ne baisse pas', () => {
+    for (let i = 0; i < 4; i++) { const q = sneak(vec(i * 90), true); expect(q.still).toMatch(/^veiled_[nsew]$/); expect(q.going).toMatch(/^veilwalk_[nsew]$/); expect(q.after).toBeCloseTo(q.before, 2); }
+  });
+  it('avec elle, il la couvre', () => { const q = sneak(vec(0), false); expect(q.still).toMatch(/^veiled_l_/); expect(q.going).toBe('veilwalk_l_e'); expect(q.after).toBeLessThan(q.before * .2); });
+});
+
 describe('la marche du veilleur', () => {
   it('montre le côté vers lequel il va', () => {
     const NAMES = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne']; NAMES.forEach((d, i) => { const q = driven(i * 45, 'walk', 30); for (let t = 0; t < 120; t++) q.step(); expect(q.w.watcherAI.look(q.v).clip).toBe(`walk_${d}`); });

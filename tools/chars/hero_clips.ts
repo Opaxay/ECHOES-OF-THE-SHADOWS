@@ -135,6 +135,7 @@ const land = (_d: Dir): Act => ({ n: 9, fps: 15, events: { 0: 'land' }, pose: se
 const refuse = (_d: Dir): Act => ({ n: 9, fps: 14, pose: seq(9, REST, [[2, { nyaw: -24, npitch: 12, lean: -1 }], [4, { nyaw: 22 }], [6, { nyaw: -14 }], [8, REST]]) });
 
 const low = (p: HeroPose): HeroPose => ({ ...p, hz: p.hz - 1.1 });
+const creep = (): HeroPose => low(low({ ...REST, rx: -5.2, ry: 8.2, rz: 17.4, lx: 5.4, ly: 8.8, lz: 18.2, openR: .5, openL: .5, lean: 13, npitch: 8 }));
 const hid = (): HeroPose => low({ ...REST, ...HID }), high = (d: Dir): HeroPose => ({ ...held(d), ...HIGH[d], lean: -3, npitch: -16 });
 const put = (d: Dir): Partial<HeroPose> => ({ ...CROUCH, fry: -3.6, frp: 28, frz: .6, fly: 3.2, flp: 0, flz: 0, rx: side(d) ? -4.5 : -2, ry: side(d) ? 9 : 11, rz: 11, openR: .95 });
 
@@ -149,6 +150,9 @@ const ACTS: Record<string, { dirs?: Dir[]; act: (d: Dir) => Act }> = {
   veil_l: { act: d => ({ n: 8, fps: 15, events: { 4: 'veil' }, lan: t => (t * 7 < 4 ? 1 : 2), pose: seq(8, held(d), [[2, { lx: 1.5, ly: 5, lz: 14.5, rx: -4, ry: 5, rz: 19, openR: .5 }], [2.01, { grab: 1 }, 'lin'], [6, hid(), 'out'], [7, hid()]]) }) },
   veiled_l: { act: () => ({ n: 16, fps: 7, loop: true, lan: () => 2 as Lan, pose: t => breath(t, hid(), .7) }) },
   veilwalk_l: { act: d => ({ n: 12, fps: 14, loop: true, afoot: true, stride: span(d, .7), move: 20, gust: 5, lan: () => 2 as Lan, pose: t => gait(t, hid(), d, { slow: .7, lift: 2, arms: false, low: .2 }) }) },
+  // sans la lanterne, rien à cacher : il se fait petit, les mains devant lui dans le noir
+  veiled: { act: () => ({ n: 16, fps: 7, loop: true, pose: t => breath(t, creep(), .7) }) },
+  veilwalk: { act: d => ({ n: 12, fps: 14, loop: true, afoot: true, stride: span(d, .7), move: 20, gust: 5, pose: t => { const g = gait(t, creep(), d, { slow: .7, lift: 2, arms: false, low: .2 }), c = Math.cos(TAU * t); return { ...g, ly: g.ly + 1.6 * c, ry: g.ry - 1.6 * c, lz: g.lz + .5 * Math.sin(TAU * t), rz: g.rz - .5 * Math.sin(TAU * t) }; } }) },
   pick: { act: pick('pick') }, pick_l: { act: withL(pick('pick')) }, place: { act: pick('place') }, place_l: { act: withL(pick('place')) },
   // le geste tient en 0,15 s : la lumière arrive au sol en même temps que la lanterne
   put_l: { act: d => ({ n: 10, fps: 20, events: { 3: 'put' }, lan: t => (t * 9 < 3 ? 1 : 0), pose: seq(10, held(d), [[3, put(d), 'out'], [4, { rz: 10.4 }], [5, { rz: 13, ry: 8 }], [9, REST]]) }) },
