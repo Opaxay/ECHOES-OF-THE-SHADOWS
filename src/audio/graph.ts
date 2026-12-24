@@ -53,7 +53,9 @@ export class Graph {
   readonly ground: GainNode;
   /** départs vers la réverbération */
   readonly roomSend: GainNode; readonly pastSend: GainNode;
-  private slots: { conv: ConvolverNode; gain: GainNode; unplug: ReturnType<typeof setTimeout> | 0 }[] = []; private slot = 0; private space: PlaceId | null = null; private memory: ConvolverNode; private linger: GainNode; private echoed = 0; private ducks = new Map<GainNode, number>();
+  private slots: { conv: ConvolverNode; gain: GainNode; unplug: ReturnType<typeof setTimeout> | 0 }[] = []; private slot = 0; private space: PlaceId | null = null; private memory: ConvolverNode; private linger: GainNode; private echoed = 0; private ducks = new Map<GainNode, { until: number; to: number }>();
+  /** le décor : fonds, sources, flammes. Il s'incline devant l'avant-plan */
+  get decor(): GainNode[] { return [this.beds.duck, this.loops, this.loopSend]; }
   private impulses = new Map<SpaceId, Promise<AudioBuffer>>();
 
   constructor(readonly ctx: BaseAudioContext) {
@@ -102,9 +104,9 @@ export class Graph {
     this.music.set(v, 420, t); this.world.set(v, 640, t); this.beds.set(v, 260, t); this.linger.gain.setTargetAtTime(v * .55, t, .1);
   }
   quake(depth: number, at: number) { this.music.shake(depth, at); this.beds.shake(Math.min(.95, depth * 1.2), at); }
-  /** Le reste s'efface devant un son important. Un effacement plus faible n'interrompt pas un plus fort. */
-  duck(nodes: GainNode[], to: number, hold: number, back: number, wait = 0) {
+  /** Le reste s'efface devant un son important. Un effacement plus faible n'interrompt pas un plus fort. `soft` : temps mis à s'effacer (s) */
+  duck(nodes: GainNode[], to: number, hold: number, back: number, wait = 0, soft = .025) {
     const t = this.now + wait;
-    for (const n of nodes) { if ((this.ducks.get(n) ?? 0) > t + hold) continue; this.ducks.set(n, t + hold); n.gain.cancelScheduledValues(t); n.gain.setTargetAtTime(to, t, .025); n.gain.setTargetAtTime(1, t + hold, back / 3); }
+    for (const n of nodes) { const d = this.ducks.get(n); if (d && d.until > t && (d.to < to - .01 || (d.to < to + .01 && d.until > t + hold))) continue; this.ducks.set(n, { until: t + hold, to }); n.gain.cancelScheduledValues(t); n.gain.setTargetAtTime(to, t, soft); n.gain.setTargetAtTime(1, t + hold, back / 3); }
   }
 }

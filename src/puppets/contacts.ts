@@ -10,4 +10,6 @@ export const CONTACT = {
   flamme: 38, flammeHaut: 26,
   /** la laveuse (donne_boire) s'agenouille à `malade` px devant le gisant (boit_aide), tournée vers lui */
   malade: 21,
+  /** rayon de la balle ; où elle touche le sol quand la mère ou l'enfant se baisse pour la prendre (ramasse) */
+  balle: 2.9, ramasseMere: 13, ramasseEnfant: 8,
 } as const;

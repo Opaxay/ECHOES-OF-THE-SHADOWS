@@ -18,10 +18,12 @@ export class Hushes {
   /** silence demandé par le niveau : il passe avant toute zone */
   private asked = false;
   private wait = 0;
+  /** temps passé dans la zone */
+  private inside = 0;
   constructor(private w: GameWorld, private engine: AudioEngine) {}
 
   /** Le monde entier revient, tout de suite : changement de lieu, capture, retour au titre. */
-  reset() { this.zone = null; this.held = this.asked = false; this.wait = 0; this.engine.hush?.(null, 0); }
+  reset() { this.zone = null; this.held = this.asked = false; this.wait = this.inside = 0; this.engine.hush?.(null, 0); }
 
   /** Demande d'un niveau. `null` rend la main à la zone, si le héros y est encore. */
   ask(s: Silence | null, back?: number) {
@@ -35,7 +37,7 @@ export class Hushes {
     this.wait = RING; const z = this.zone; if (!z) return;
     this.spend(z); if (this.held) { this.held = false; this.engine.hush?.(null, 0); }
   }
-  private due(z: SilenceZone) { return !this.held && !this.asked && this.wait <= 0 && !(z.once && this.w.flags['silence_' + z.id]); }
+  private due(z: SilenceZone) { return !this.held && !this.asked && this.wait <= 0 && this.inside >= (z.after ?? 0) && !(z.once && this.w.flags['silence_' + z.id]); }
   private hold(z: SilenceZone) { this.held = true; this.engine.hush?.(z); }
   private spend(z: SilenceZone) { if (z.once) this.w.flags['silence_' + z.id] = 1; }
 
@@ -45,6 +47,7 @@ export class Hushes {
     this.wait = w.inEcho ? 1 : Math.max(0, this.wait - dt);
     if (z && !inRect(z.rect, p.x, p.y, EDGE)) { this.zone = null; if (this.held) { this.spend(z); this.held = false; this.engine.hush?.(null, z.back); } }
     this.zone ??= w.room.silences?.find(q => inRect(q.rect, p.x, p.y) && !(q.once && w.flags['silence_' + q.id])) ?? null;
+    this.inside = this.zone ? this.inside + dt : 0;
     if (this.zone && this.due(this.zone)) this.hold(this.zone);
   }
 }

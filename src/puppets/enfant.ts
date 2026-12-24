@@ -40,7 +40,13 @@ const anims: Record<string, Anim> = {
     [0.85, { bust: -14, dos: -4, bx: -2, by: 11.2, m1x: -8, m1y: 2.4, k1: -0.4, a1: -20, m2x: 8, m2y: 1, tete: -8, f1x: 3, f1y: 1.8, f1a: 20 }], [0.95, { m1x: -8.6, m1y: 1.8, bust: -16 }],
     [1.12, { f1x: 5, f1y: 0, f1a: 0 }, 'choc'], [1.14, { bust: 18, dos: 6, bx: 2.4, m1x: 8.4, m1y: 5.4, k1: 1, a1: 0, m2x: -5, m2y: -6, tete: -6, jl: 0 }], [1.17, { jl: 1 }], [1.34, { bust: 24, m1x: 8, m1y: -5, by: 11 }],
     [1.8, { bust: 2, bx: 1.6, by: 12.4, m1x: 5, m1y: 3, m2x: 4, m2y: -5, tete: -10, f1x: 3, f2x: -1.2, f1a: -24, f2a: -24, dz: 0.4 }], [2.4, { by: 12.8, m1x: 6, m1y: 6.5, m2x: 6.5, m2y: 5.5, f1a: -34, f2a: -34 }], [3, { by: 12.6 }],
-  ], { evts: [{ t: 1.15, nom: 'lache' }], plus: (t, q) => { const u = Math.max(0, t - 1.14); q.jx = 14 + 92 * u; q.jy = 25 + 46 * u - 95 * u * u; if (u > 0.9) q.balle = 0; } }),
+  ], { evts: [{ t: 1.15, nom: 'lache' }], plus: (t, q) => { const u = Math.max(0, t - 1.14); q.jx = 14 + 92 * u; q.jy = 25 + 46 * u - 95 * u * u; if (t > 1.17) q.balle = 0; } }),
+
+  // Accroupi d'un coup, les deux mains dessus, et déjà debout, serrée contre lui.
+  ramasse: cles(1.3, false, [
+    [0, {}], [0.42, { by: 6.6, bust: 34, dos: 20, cou: 0, tete: 40, c1: 1, c2: 1, t1x: CONTACT.ramasseEnfant - 0.6, t1y: 5.6, t2x: CONTACT.ramasseEnfant + 1.6, t2y: 4.8, a1: 166, a2: 172, o1: 0.7, o2: 0.7, f1x: 3, f2x: -2.8 }],
+    [0.56, { by: 6.4, c1: 1, c2: 1, o1: 0.2, o2: 0.2, bust: 34, dos: 20, tete: 40 }], [1.3, { by: 11.9, bust: 1, dos: 3, cou: 6, tete: 14, c1: 0, c2: 0, m1x: 5, m1y: -5, a1: 20, m2x: 5.6, m2y: -5, a2: 0, o1: 0, o2: 0, f1x: 2.2, f2x: -2 }],
+  ], { fondu: 0.2, evts: [{ t: 0.5, nom: 'prend' }], plus: (t, q) => { q.balle = t > 0.5 ? 1 : 0; } }),
 
   rit: cles(2.2, true, [
     [0, { bust: -8, dos: -4, tete: -26, m1x: 4.6, m1y: -5.5, m2x: 5.4, m2y: -5.2, a1: 50, a2: 50, bouche: 0.8, rf: 0.8 }], [1.1, { bust: 20, dos: 14, tete: 26, by: 10.8, bouche: 0.7 }], [1.6, { bust: 16, tete: 14 }],
@@ -67,8 +73,9 @@ const anims: Record<string, Anim> = {
 
   // Tout petit, le front dans les genoux. Un oeil, une seconde. Non.
   se_cache: cles(6, true, [
-    [0, { by: 4.2, bx: -1.6, bust: 34, dos: 22, cou: 14, tete: 62, f1x: 3.4, f2x: 4.4, m1x: 6, m1y: 2.4, k1: 0.8, a1: -30, m2x: 7, m2y: 1, trem: 0.4, rf: 0.9, ra: 1 }],
-    [3, { bust: 34, dos: 22, tete: 62, cou: 14 }], [3.35, { bust: 24, dos: 12, cou: 2, tete: 8, by: 4.8, trem: 0.1, ra: 0 }], [4.2, { bust: 24, dos: 12, cou: 2, tete: 6, trem: 0.1, ra: 0, m1y: 2.4 }], [4.45, { bust: 38, dos: 24, cou: 16, tete: 66, by: 4, trem: 0.6, ra: 1.2 }, 'choc'],
+    // la tête reste au-dessus des genoux : plus bas, on ne lisait plus un enfant mais un paquet
+    [0, { by: 6.4, bx: -1.6, bust: 14, dos: 14, cou: 10, tete: 44, f1x: 3.4, f2x: 4.4, m1x: 6, m1y: 2.4, k1: 0.8, a1: -30, m2x: 7, m2y: 1, trem: 0.4, rf: 0.9, ra: 1 }],
+    [3, { bust: 14, dos: 14, tete: 44, cou: 10 }], [3.35, { bust: 8, dos: 6, cou: 0, tete: -2, by: 7, trem: 0.1, ra: 0 }], [4.2, { bust: 8, dos: 6, cou: 0, tete: -4, trem: 0.1, ra: 0, m1y: 2.4 }], [4.45, { bust: 18, dos: 16, cou: 12, tete: 50, by: 6.2, trem: 0.6, ra: 1.2 }, 'choc'],
   ], { fondu: 0.28 }),
   dort: cles(9, true, [[0, couche], [5.6, { tete: 98 }], [6.1, { tete: 93, m1x: 1.6, bust: 47 }], [6.8, { tete: 100, bust: 50 }]]),
 
@@ -135,7 +142,7 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
   pl.plein([n(-1.4, 0.2), n(-3.6, -1.4), n(-2.6, -2.8), n(2.8, -2.8), n(3.8, -1.4), n(1.4, 0.2)]);
   tete(pl, c, q.bouche!, ch);
   manche(pl, c, 1, 60);
-  if (q.balle! > 0.5) { const m = va(c.po1, { u: Math.sin(c.am1 * Math.PI / 180) * 2.4, v: Math.cos(c.am1 * Math.PI / 180) * 2.4 }), b = entre(m, p(q.jx!, q.jy!), q.jl!); pl.rond(b, 2.7, 90); pl.ajour(b); }
+  if (q.balle! > 0.5) { const m = va(c.po1, { u: Math.sin(c.am1 * Math.PI / 180) * 2.4, v: Math.cos(c.am1 * Math.PI / 180) * 2.4 }), b = entre(m, p(q.jx!, q.jy!), q.jl!); pl.rond(b, CONTACT.balle, 90); pl.ajour(b); }
 }
 /** La manche avale la main au repos ; quand les doigts s'ouvrent, elle glisse et les découvre. */
 function manche(pl: Plume, c: Corps, n: 1 | 2, l: number) {

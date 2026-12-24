@@ -40,7 +40,7 @@ Objets : `balle` (dans l'eau), `chaise` (chaise d'enfant à dossier à barreaux 
 
 ### Lieu 2. Le Lavoir (`lavoir`, ~7 min)
 Longue salle voûtée, bassins, grands draps tendus sur des cordes (écrans translucides, on peut passer derrière), dalles de pierre où l'on lavait les malades, puis les morts. Un canal d'eau noire coupe la salle du nord au sud. Des ombres sans nom, les **gisants**, sont couchées dans les draps ; elles tournent la tête vers la lumière. Un **veilleur** fait sa ronde et traverse le canal à gué.
-Objets : `seau` (debout : une coupe ; à l'envers : une cloche), leurre `chandelier`. Braseros B1 (loin au sud-ouest), B2 (près des draps), B3 (rive est), allumables avec la lanterne.
+Objets : `seau` (debout : une coupe ; à l'envers : une cloche). Aucun leurre. Braseros B1 (loin au sud-ouest), B2 (près des draps), B3 (rive est), allumables avec la lanterne.
 Échos : (a) des laveuses donnent à boire aux mourants, qui tendent les mains ; (b) un éteigneur passe de lit en lit et couvre les bougies, chacun se fige de terreur ; l'enfant et le chien traversent, les adultes les montrent du doigt et les chassent.
 1. **Comprendre le veilleur** : aveugle, attiré par le bruit d'abord, puis par la lumière la plus forte. Il éteint aussi les braseros. Il ignore les ombres.
 2. **Le pont** : chaise au bord, lanterne basse derrière elle → l'ombre à barreaux s'allonge au sol et franchit le canal. Il faut un témoin : les gisants du drap voisin regardent vers la coupe (seau debout devant B2). Le veilleur viendra éteindre tout ça : lui offrir B1 comme leurre. Traverser sans lanterne pendant que le pont tient. Tomber = eau noire, retour berge.
@@ -49,7 +49,7 @@ Objets : `seau` (debout : une coupe ; à l'envers : une cloche), leurre `chandel
 
 ### Lieu 3. Le Seuil (`seuil`, ~8 min)
 On sort par la trappe de la cave dans une maison : à l'ouest la chambre d'enfant (petit lit défait, théâtre d'ombres en papier, dessins de cerf-volant), au centre la table mise pour trois, l'âtre, la niche de veillée, à l'est la porte d'entrée. Une fenêtre à volets laisse entrer une lame de soleil qui noie les ombres près de la porte : il faut fermer les volets. La mère, ombre immense, est plaquée contre la porte. On croit qu'elle attend. **Elle tient la porte fermée.**
-Objets sur place : `pot` (tête possible si la balle est restée au puits, mieux caché), `bois_cerf` (trophée), `chandelier`, `cage`. Appuis : table (z 22), tabouret, seau renversé, chaise.
+Objets sur place : `pot` (tête possible si la balle est restée au puits, mieux caché), `bois_cerf` (trophée). Aucun leurre : règle du créateur, un objet qu'on peut ramasser sert toujours à quelque chose. Patère et panier sont fixes. Appuis : table (z 22), tabouret, seau renversé, chaise.
 Échos (dans n'importe quel ordre) : E1 table (l'enfant tousse, mains noires, la mère recule), E2 lit (elle le veille ; la cloche des éteigneurs passe dehors ; elle le cache), E3 âtre (elle brûle les draps, jette ses jouets), E4 porte (elle le pousse dehors, il frappe à hauteur d'enfant, trois coups, puis trois coups, puis deux, puis un ; elle tient la porte).
 - **Résolution juste** (`+0.4`) : composer l'enfant SUR la porte, à sa taille (28 à 38 px, elle en fait 56), pieds au sol : `manteau` + tête ronde (`balle` ou `pot`) au-dessus. Le cerf-volant l'aide à le reconnaître (seuil plus tolérant). Elle se fige, caresse l'ombre, pleure, mais tient. Il manque **les coups** : frapper à la porte (action au bas de la porte). Cette fois, elle ouvre.
 - **Résolution cruelle** (`-0.4`) : la cloche (seau renversé, ombre > 80 px) ou le démon (manteau + bois de cerf, > 80 px) dans son champ : elle s'arrache à la porte, hurle, s'enfuit dans l'âtre. On ouvre soi-même. La lumière la brûle.
@@ -64,22 +64,19 @@ Autres effets, tout aussi discrets : grace < 0 → les ombres ont un léger mouv
 
 ## 5. Les silences (demande du créateur : « des zones de silence où tous les sons se coupent pour faire ressentir des émotions »)
 Outil : `Silence`, `SilenceZone` (types.ts). Un silence ne vaut que s'il est rare et si quelque chose sonnait juste avant. Règles :
-- Trois au plus par lieu, et jamais deux du même genre de suite.
-- **Coupure** (`fade` 0) : un choc, une vérité. **Retrait** (`fade` 2 à 4) : le monde recule, on s'approche de quelque chose de sacré.
-- Silence absolu (`depth` 1, sans `keep`) : deux fois dans tout l'épisode, 6 s au plus. Ailleurs `keep: ['corps']`, pour que le joueur sache que le son marche.
-- On n'en sort jamais par un simple fondu : un son précis rouvre le monde.
-- Aucun signe à l'écran. Ne jamais couper un son utile à l'énigme en cours.
+- Retour de jeu du créateur : trop de coupures, sans raison sensible. Donc un par lieu, deux dans la maison, toujours avec une cause qu'on voit.
+- **Retrait** partiel (`depth` .4 à .6, `fade` 1,5 à 4) : le monde recule sans disparaître. C'est la forme normale. Jamais sur un simple passage : il faut s'être arrêté là (`after`).
+- **Coupure** ou silence total : seulement un choc visible (la capture, la porte du souvenir, la lumière du dehors).
+- `keep: ['corps']`, pour que le joueur sache que le son marche. On revient en douceur, ou par un son précis.
+- Aucun signe à l'écran. Ne jamais couper un son utile à l'énigme en cours. Changer de musique n'est pas un silence : fondus longs.
 
 **Le héros ne respire pas et son coeur ne bat pas.** Dans ces silences on entend le tissu, les pas, l'anse. Rien d'autre. Les habitants, eux, soufflent, toussent, sanglotent. Personne ne doit le souligner (voir 1). Le battement du danger vient donc du veilleur, situé sur lui : un bronze sourd dans sa poitrine, jamais le coeur du héros.
 
 | Lieu | Où, quand | Forme | Ce qui rouvre |
 |---|---|---|---|
-| Puits | à deux pas du petit corps sous le manteau | retrait 2,5 s, `corps` | une seule goutte, en s'éloignant |
-| Puits | si on prend la balle au chien : dernier gémissement, puis plus rien jusqu'au premier barreau | coupure, `corps` | le vent de la margelle |
-| Lavoir | entre les draps, quand toutes les têtes se tournent | retrait 3 s, `corps` + murmures très bas | l'eau du canal |
-| Lavoir | sur l'ombre-pont, au-dessus de l'eau : l'eau noire se tait sous nos pieds | retrait 1 s, `step_shadow` | le pied sur la pierre |
-| Lavoir | le veilleur à un mètre pendant la roue | coupure, `corps` + `watcher_step` | son premier pas quand il repart |
-| Seuil | la chambre d'enfant, près du lit | retrait 3 s, `corps` | la charpente craque |
-| Seuil | écho de la porte : trois coups, trois, deux, un. Puis rien | **absolu**, 5 s | son sanglot |
-| Seuil | avant de frapper : l'ombre est composée, elle s'est figée | retrait 2 s, `corps` + `knock` | la porte |
-| Dehors | la porte s'ouvre sur la lumière | **absolu**, 4 s | le vent, d'un coup |
+| Puits | arrêté à deux pas du petit corps sous le manteau (1,4 s) | retrait partiel, 4 s | s'éloigner, en 5 s |
+| Lavoir | arrêté entre les draps (1,5 s), quand toutes les têtes se tournent | retrait partiel, `corps` + murmures très bas | sortir des draps |
+| Seuil | écho de la porte : trois coups, trois, deux, un. Puis rien | total, amené en 1,2 s | son sanglot |
+| Seuil | elle le reconnaît et ne pousse plus ; jusqu'à la porte | retrait partiel, `corps` + `knock` | la porte |
+| Dehors | la porte s'ouvre sur la lumière | total, court | le vent, qui se lève en 3,5 s |
+| Partout | capture : la lanterne éteinte | total, 2 s | le monde revient seul |

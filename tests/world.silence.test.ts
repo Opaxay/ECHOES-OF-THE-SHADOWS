@@ -21,6 +21,10 @@ describe('zones de silence', () => {
     go(OUT); robot.step(60); expect(hushes(log)).toEqual(['hush:1', 'hush:-2']);
     go(IN); expect(hushes(log)).toHaveLength(3);
   });
+  it('`after` : un simple passage n\'éteint rien, il faut s\'y attarder', () => {
+    const { log, go, robot } = start(zone({ after: 1.5 })); go(IN); robot.step(60); go(OUT); robot.step(30); expect(hushes(log)).toEqual([]);
+    go(IN); robot.step(60); expect(hushes(log)).toEqual([]); robot.step(40); expect(hushes(log)).toEqual(['hush:1']);
+  });
   it('ne clignote pas au bord : on ne sort que 10 px plus loin', () => {
     const { log, go } = start(); go({ x: 138, y: 250 });
     for (const x of [142, 139, 149, 141, 150]) go({ x, y: 250 });

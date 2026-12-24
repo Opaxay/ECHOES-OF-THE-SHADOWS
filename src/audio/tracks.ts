@@ -59,8 +59,8 @@ export const TRACKS: Record<Exclude<MusicId, 'silence'>, Track | null> = {
   lavoir: PROPOSITIONS.lavoir,
   maison: PROPOSITIONS.maison,
   theatre: PROPOSITIONS.theatre,
-  /** jouée aussi, d'elle-même, en couche de poursuite quand la tension culmine : plus forte que les autres, à -19 LUFS */
-  veilleur: { ...PROPOSITIONS.poursuite, gain: -3.6 },
+  /** jouée aussi, d'elle-même, en couche de poursuite quand la tension culmine : 3 dB au-dessus des autres */
+  veilleur: { ...PROPOSITIONS.poursuite, gain: -6.6 },
   echo: PROPOSITIONS.echo,
   ciel: PROPOSITIONS.ciel,
 };

@@ -52,7 +52,7 @@ export const DEHORS: RoomDef = {
   // les ombres longues sont dans le masque du soleil : aucun occulteur, sinon elles compteraient double
   occluders: [], solids: [
     quad(0, 0, P.w, P.nord + 4), quad(0, 0, 8, P.h), quad(0, P.sud - 2, P.w, P.h), quad(P.escalier.x0 + 14, 0, P.w, P.h),
-    ...RESTES.map(r => quad(r.x - 10, P.nord, r.x + 19, r.y + 2)), quad(P.arbre.x - 9, P.arbre.y - 8, P.arbre.x + 10, P.arbre.y + 3), quad(449, P.nord, 454, P.nord + 6),
+    quad(P.arbre.x - 6, P.arbre.y - 8, P.arbre.x + 7, P.arbre.y + 2),
   ],
   voids: [],
   ambience: { ambient: [.62, .4, .5], ambientGround: [.5, .32, .46], sunDir: SOLEIL_DEHORS, sunColor: [ECLAT, .82, .38], fog: [.9, .5, .3], fogAmount: .12, shafts: [], echo: 0 },

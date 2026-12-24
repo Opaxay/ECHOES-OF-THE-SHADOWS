@@ -24,6 +24,9 @@ const borne = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 interface Projete { o: PlacedObject; id: ItemId; x: number; z: number; h: number }
 
+/** réserve de la musique du théâtre : elle met vingt secondes à lâcher */
+const TIENT = 8;
+
 export default function seuil(): Level {
   let w!: World, mere!: Mere, musique = '', taire = 0, compose = 0;
   /** volets : 0 ouverts, 1 fermés */
@@ -31,7 +34,7 @@ export default function seuil(): Level {
   /** porte ouverte, 0..1 ; foyer du souvenir ; braises que sa fuite a réveillées ; jour sous la porte */
   let ouverte = 0, feu = 0, braises = 0, jour = 1, eclat = 0, seul = 0, prochain = 0, occupe = false, sorti = false, plainte = 6, aSauver = false;
   /** l'ombre regardée s'est-elle posée ? */
-  let calme = 0, agite = 0, trace = { x: 0, h: 0, n: 0 }, dernier: Vu = { quoi: 'rien' }, chambree = 0, passe = 0, porteOuverte: DrawSprite | null = null;
+  let calme = 0, agite = 0, trace = { x: 0, h: 0, n: 0 }, dernier: Vu = { quoi: 'rien' }, passe = 0, porteOuverte: DrawSprite | null = null;
   const apportes = new Set<ItemId>();
 
   const silence = (q: Silence | null) => { w.audio.hush?.(q, 0); };
@@ -128,7 +131,7 @@ export default function seuil(): Level {
   }
   function* elleOuvre(): Script {
     const p = w.player, m = mere.p, vu = dernier, ex = vu.quoi === 'enfant' ? vu.x : PORTE_X + 8, eh = vu.quoi === 'enfant' ? vu.h : 33;
-    occupe = true; p.frozen = true; mere.mener(); silence({ depth: 1, fade: .15, keep: ['corps', 'knock', 'choice_low', 'mother_breath', 'chain'] }); jouer('silence', .4); w.camera.focus = { x: 700, y: 176 }; for (const id of PORTES) point(id).enabled = false; point('volets').enabled = false;
+    occupe = true; p.frozen = true; mere.mener(); silence({ depth: .5, fade: 1.6, keep: ['corps', 'knock', 'choice_low', 'mother_breath', 'chain'] }); jouer('silence', 7); w.camera.focus = { x: 700, y: 176 }; for (const id of PORTES) point(id).enabled = false; point('volets').enabled = false;
     // le troisième coup : elle ne respire plus
     joue(m, 'se_fige'); m.eyes = 1; m.lookAt = { x: PORTE_X + 11, z: 17 }; yield 2.4;
     w.weigh(.4); w.flags.seuil = 1; m.lookAt = { x: ex, z: eh - 8 }; yield 2.2; w.setBelief('lui', 1, lisiere(ex, eh)); yield 2.4; w.audio.sfx('mother_breath', { x: m.x, y: MUR, gain: 1, rate: .8 }); yield .9;
@@ -180,19 +183,12 @@ export default function seuil(): Level {
     }
     if (occupe || w.inEcho) return;
     const pose = !l.carried && l.lit && volets > .6 && l.pos.x > 560 && (w.held !== null || w.objects.some(o => TAILLE[o.model as ItemId] && Math.hypot(o.pos.x - l.pos.x, o.pos.y - l.pos.y) < 110 && o.pos.x > 600));
-    compose = borne(compose + (pose ? dt : -dt * .4), 0, 4); if (taire > 0) return;
-    if (mere.croit > .7) jouer('silence', 3.5); else if (compose > (musique === 'theatre' ? .1 : 1.6)) jouer('theatre', 3); else jouer('maison', musique === 'silence' ? 7 : 4);
+    compose = borne(compose + (pose ? dt : -dt * .4), 0, TIENT); if (taire > 0) return; if (compose > 1.6 && musique !== 'theatre') compose = TIENT;
+    // elle le reconnaît : rien ne s'arrête, le monde s'éloigne et la musique avec lui, étouffée, jusqu'aux coups
+    if (mere.croit > .7) return; if (compose > (musique === 'theatre' ? .1 : 1.6)) jouer('theatre', 5); else jouer('maison', musique === 'silence' ? 7 : 6);
   }
   /** Première fois qu'elle entre dans le champ : on la laisse nous apparaître. */
   function* voir(): Script { w.flags.seuil_vue = 1; w.camera.focus = { x: 640, y: Math.min(190, w.player.pos.y - 34) }; w.sketch('mere_porte'); yield 1.4; w.audio.sfx('mother_voice', { x: MERE_X, y: MUR, gain: .5 }); yield 3.6; if (!w.inEcho && !occupe) w.camera.focus = null; }
-  /** La chambre se tait d'elle-même (zone de silence du plan). Un jouet roule sous le pied juste avant ; en ressortant, la charpente craque. */
-  function chambre() {
-    const p = w.player.pos, r = SEUIL.silences![0]!.rect, d = Math.max(p.x - r.x - r.w, p.y - r.y - r.h);
-    if (chambree === 0 && d < 16) { chambree = w.inEcho || w.flags.silence_chambre ? 2 : 1; if (chambree === 1) { w.audio.sfx('item_put', { of: 'balle', x: p.x - 14, y: p.y, gain: .7 }); w.audio.sfx('step_wood', { x: p.x, y: p.y, rate: .6 }); } }
-    // la cloche a parlé avant la charpente : c'est elle qui a rouvert le monde
-    else if (chambree === 1 && w.inEcho) chambree = 2;
-    else if (chambree === 1 && d > 22) { chambree = 2; w.audio.sfx('shutter', { x: p.x, y: MUR, gain: .55, rate: .55 }); }
-  }
   /** Ce qu'on a apporté ne doit pas se perdre avec une partie reprise : on n'enregistre que sac refait. */
   function sauver() { if (!aSauver || occupe || w.inEcho || w.flags.seuil || w.flags.seuil_fuite) return; const b = w.player.bag; if ([...apportes].every(i => b.includes(i))) { aSauver = false; w.checkpoint('start'); } }
 
@@ -205,7 +201,7 @@ export default function seuil(): Level {
     init(monde, depart) {
       w = monde; const p = w.player, f = w.flags, a = (id: ItemId) => p.bag.includes(id); if (depart === 'ouverte') f.seuil ??= 1; if (depart === 'fuite') f.seuil_fuite = 1;
       for (const b of p.bag) if (b) apportes.add(b);
-      for (const id of ['pot', 'chandelier', 'cage'] as const) if (!a(id)) w.addObject(id, { ...S[id]!, z: HAUTEURS[id] }, id === 'cage' ? 1 : id === 'pot' ? 5 : 0);
+      if (!a('pot')) w.addObject('pot', { ...S.pot!, z: HAUTEURS.pot }, 5);
       if (!a('bois_cerf')) { if (f.seuil_bois) w.addObject('bois_cerf', { x: 500, y: 190, z: 0 }, 1); else w.addObject('bois_cerf', { ...S.bois_cerf!, z: HAUTEURS.bois_cerf }, 0, 0, { pickable: false }); }
       w.addObject('patere', { ...S.patere!, z: 0 }); w.addObject('panier', { ...S.panier!, z: 0 });
       w.lights.push({ id: 'foyer', pos: { x: 516, y: 160, z: 12 }, radius: 150, color: [1.15, .6, .24], intensity: 0, flicker: .6, castsShadow: false }, { id: 'jour', pos: { x: PORTE_X, y: MUR + 22, z: 26 }, radius: 190, color: [1.2, .72, .36], intensity: 0, flicker: .03, castsShadow: false }, { id: 'eclat', pos: { x: 556, y: 184, z: 26 }, radius: 100, color: [1.3, .8, .42], intensity: 0, flicker: .1, castsShadow: false });
@@ -220,7 +216,7 @@ export default function seuil(): Level {
       p.facing = depart === 'ouverte' || depart === 'fuite' ? 'n' : 'e'; eclairer(0);
     },
     update(_, dt) {
-      const p = w.player.pos, f = w.flags; eclairer(dt); ambiance(dt); sauver(); chambre();
+      const p = w.player.pos, f = w.flags; eclairer(dt); ambiance(dt); sauver();
       const vu: Vu = mere.menee || w.inEcho ? { quoi: 'rien' } : regarder(dt); if (!mere.menee) dernier = vu;
       if (!w.inEcho) mere.update(dt, vu, volets > .6); else mere.p.alpha += (mere.presence - mere.p.alpha) * Math.min(1, dt * 2.6);
       if (!mere.menee) {

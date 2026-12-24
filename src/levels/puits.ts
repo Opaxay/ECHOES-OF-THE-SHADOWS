@@ -23,6 +23,9 @@ const GARDES: readonly string[] = ['manteau', 'cerfvolant'];
 const POSE: Partial<Record<(typeof OBJETS)[number], [yaw: number, flip: 0 | 1 | 2]>> = { chaise: [3, 0], manteau: [0, 2], cerfvolant: [0, 2] };
 const serre = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
+/** réserve de la musique du théâtre : elle met vingt secondes à lâcher */
+const TIENT = 8;
+
 export default function puits(): Level {
   let chien!: Chien, silences!: Silences, w!: World, musique = '', compose = 0, solide = false, nord = 0, intro = false, tenue = 0, partir = false, vacille = 12, vu = 0, voit = false, arrete = () => {};
   /** secondes pendant lesquelles un geste se laisse encore souffler : après la première morsure, au pied de l'échelle */
@@ -146,8 +149,10 @@ export default function puits(): Level {
     w.camera.bounds = { x: 0, y: 0, w: PUITS.art.w, h: serre(367 + (w.player.pos.y - 330) * 1.1, 367, PUITS.art.h) };
     const l = w.lantern, autour = (o: PlacedObject) => poses.has(o.uid) && Math.hypot(o.pos.x - l.pos.x, o.pos.y - l.pos.y) < 120;
     if (!intro && !partir && !w.player.frozen) {
-      compose = serre(compose + (!l.carried && l.lit && (w.held !== null || w.objects.some(autour)) ? dt : -dt * .4), 0, 4);
-      if (w.inEcho) jouer('echo', 1.2); else if (silences.muet) jouer('silence', .05); else { w.camera.focus = null; if (compose > (musique === 'theatre' ? .1 : 1.6)) jouer('theatre', 3); else jouer('puits', musique === 'silence' ? 9 : 4); }
+      compose = serre(compose + (!l.carried && l.lit && (w.held !== null || w.objects.some(autour)) ? dt : -dt * .4), 0, TIENT);
+      // une fois lancée, la musique du théâtre tient : elle ne revient pas en arrière au moindre pas de côté
+      if (compose > 1.6 && musique !== 'theatre') compose = TIENT;
+      if (w.inEcho) jouer('echo', 1.8); else { w.camera.focus = null; if (compose > (musique === 'theatre' ? .1 : 1.6)) jouer('theatre', 5); else jouer('puits', musique === 'silence' ? 9 : 6); }
     }
     // tout là-haut, la lumière hésite parfois, à peine, comme ferait une flamme
     vacille -= dt; if (vacille < -.5) vacille = 14 + 20 * Math.abs(Math.sin(w.time));
@@ -199,7 +204,7 @@ export default function puits(): Level {
     },
     onPlace(_, o) { poses.add(o.uid); },
     onPuppetEvent(_, id, ev) {
-      if (id === 'chien') { chien.bruit(ev); if (ev === 'gemit') silences.plainte(); return; } const at: Vec2 = { x: w.puppets.get(id)?.x ?? 0, y: MUR };
+      if (id === 'chien') { chien.bruit(ev); return; } const at: Vec2 = { x: w.puppets.get(id)?.x ?? 0, y: MUR };
       if (ev === 'toux') w.audio.sfx('child_cough', { ...at, gain: .7 }); else if (ev === 'aboie') w.audio.sfx('dog_happy', { ...at, gain: .6 });
     },
   };

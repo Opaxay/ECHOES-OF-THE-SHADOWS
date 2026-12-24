@@ -94,7 +94,14 @@ const anims: Record<string, Anim> = {
     [1.5, { bust: -14, dos: -4, cou: 6, tete: 2, by: 27, bx: -3.5, m1x: -11, m1y: 6, k1: -0.6, m2x: 10, m2y: -4, o2: 0.7, a2: 0, f1x: 1.5, jl: 0 }],
     [1.56, { f1y: 2 }], [1.74, { f1x: 9, f1y: 0 }, 'choc'], [1.76, { bust: 21, dos: 10, m1x: 15, m1y: 7, k1: 1, a1: 0, o1: 1, bx: 3, tete: 10, m2x: -6, m2y: -12, jl: 0 }], [1.8, { jl: 1 }],
     [1.98, { bust: 27, m1x: 14, m1y: -9, by: 26 }], [2.5, { bust: 22, m1x: 13, m1y: -7, o1: 0.8, tete: 14, bx: 3 }], [3.6, { bust: 8, by: 27.8, bx: 1, dos: 16, tete: 34, m1x: 6.5, m1y: -9, a1: 30, o1: 0.3, m2x: 7, m2y: -10, o2: 0.1 }],
-  ], { evts: [{ t: 1.77, nom: 'lache' }], plus: (t, q) => { const u = Math.max(0, t - 1.76); q.jx = 21 + 62 * u; q.jy = 46 + 34 * u - 100 * u * u; if (q.jy < 3) q.balle = 0; } }),
+  ], { evts: [{ t: 1.77, nom: 'lache' }], plus: (t, q) => { const u = Math.max(0, t - 1.76); q.jx = 21 + 62 * u; q.jy = 46 + 34 * u - 100 * u * u; if (t > 1.8) q.balle = 0; } }),
+
+  // Elle plie les genoux comme on plie du linge. Elle la garde un instant au ras du sol avant de se relever avec.
+  ramasse: cles(2.3, false, [
+    [0, {}], [0.95, { by: 13.4, bx: -4, bust: 34, dos: 22, cou: 8, tete: 40, f1x: 6, f2x: -14, f2a: -56, c1: 1, t1x: CONTACT.ramasseMere - 0.4, t1y: 5.4, a1: 172, o1: 0.8, m2x: 5, m2y: -7, a2: -20 }],
+    [1.3, { by: 13.2, bx: -4, bust: 35, tete: 44, c1: 1, o1: 0.4, t1x: CONTACT.ramasseMere - 0.4, t1y: 5.4 }],
+    [2.3, { by: 28.1, bx: 0, bust: 4, dos: 12, cou: 16, tete: 32, f1x: 1.5, f2x: -1.6, f2a: 0, c1: 0, m1x: 8.4, m1y: -7.5, a1: -20, m2x: 9.4, m2y: -8, o2: 0.4 }],
+  ], { fondu: 0.35, evts: [{ t: 1.1, nom: 'prend' }], plus: (t, q) => { q.balle = t > 1.1 ? 1 : 0; } }),
 
   // Du bout des doigts, le visage de côté. La fumée la fait tousser. Elle se baisse, elle recommence.
   brule: cles(6.4, true, [
@@ -199,7 +206,7 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
   bras(pl, c, 1, 90);
   const main = entre(c.po1, c.po2, 0.5), libre = p(q.jx!, q.jy!);
   if (q.bol! > 0.5) { const b = entre(dans(main, 0, 4.4, 0.6), libre, q.jl!); pl.plein([p(b.u - 3.8, b.v + 0.6), p(b.u + 3.8, b.v + 0.6), p(b.u + 2.2, b.v - 2.8), p(b.u - 2.2, b.v - 2.8)]); }
-  if (q.balle! > 0.5) { const b = entre(va(c.po1, { u: 1.4, v: 2.4 }), libre, q.jl!); pl.rond(b, 3, 90); pl.ajour(b); }
+  if (q.balle! > 0.5) { const b = entre(va(c.po1, { u: 1.4, v: 2.4 }), libre, q.jl!); pl.rond(b, CONTACT.balle, 90); pl.ajour(b); }
 }
 function bras(pl: Plume, c: Corps, n: 1 | 2, l: number) {
   const e = n === 1 ? c.ep1 : c.ep2, k = n === 1 ? c.co1 : c.co2, m = n === 1 ? c.po1 : c.po2;

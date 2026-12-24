@@ -20,7 +20,7 @@ function souvenir(w: number, h: number, plein: (x: number, z: number) => boolean
 }
 /** La table telle qu'elle était : trois couverts, dont un que personne n'occupe. */
 export const TABLE_OMBRE = souvenir(54, 26, (x, z) => (z >= 19 && z < 22) || (z < 19 && ((x >= 5 && x < 8) || (x >= 46 && x < 49))) || (z >= 22 && z < 25 && [9, 27].some(c => Math.abs(x - c) <= (z === 22 ? 2 : 4))));
-export const BOL_OMBRE = souvenir(9, 3, (x, z) => Math.abs(x - 4) <= (z ? 4 : 2)), BALLE_OMBRE = souvenir(6, 6, (x, z) => Math.hypot(x - 2.5, z - 2.5) < 3);
+export const BOL_OMBRE = souvenir(9, 3, (x, z) => Math.abs(x - 4) <= (z ? 4 : 2));
 
 // ───── pièces mobiles du décor ─────
 type NomPiece = keyof typeof PIECES;

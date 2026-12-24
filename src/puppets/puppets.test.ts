@@ -4,10 +4,10 @@ import { articulations, PUPPET_ANIMS, peindre, setAnim, updatePuppet } from './i
 
 const VOULU: Record<PuppetKind, string> = {
   chien: 'couche dort dresse_oreilles leve attend_assis trotte court saute_vers joue grogne gemit tourne_en_rond regarde_haut hurle',
-  enfant: 'marche court lance_balle rit cerf_volant tousse mains se_cache dort pousse_dehors frappe_porte descend_echelle s_allonge donne_main',
-  mere: 'tient_porte sert_table recule veille_assise berce cache jette brule pousse_enfant sanglote se_fige tourne_tete caresse detourne_visage pousse_fort ouvre_porte prend_main marche hurle fuit glisse_au_sol',
+  enfant: 'marche court lance_balle ramasse rit cerf_volant tousse mains se_cache dort pousse_dehors frappe_porte descend_echelle s_allonge donne_main',
+  mere: 'tient_porte sert_table recule veille_assise berce cache jette ramasse brule pousse_enfant sanglote se_fige tourne_tete caresse detourne_visage pousse_fort ouvre_porte prend_main marche hurle fuit glisse_au_sol',
   gisant: 'respire tourne_tete tend_main boit terreur lache se_detend retient_chaine',
-  laveuse: 'lave porte_eau donne_boire montre_du_doigt recule', eteigneur: 'marche couvre_flamme incline_tete emporte',
+  balle: 'roule', laveuse: 'lave porte_eau donne_boire montre_du_doigt recule', eteigneur: 'marche couvre_flamme incline_tete emporte',
 };
 const TOUS = Object.keys(VOULU) as PuppetKind[], NEZ = 4, DT = 1 / 60;
 const naitre = (kind: PuppetKind, anim: string, o: Partial<Puppet> = {}): Puppet => ({ kind, anim, x: 200, z: 0, screenId: 'mur', scale: 1, facing: 1, animTime: 0, alpha: 1, eyes: 0, dread: 0, ...o });

@@ -83,11 +83,12 @@ export const SEUIL: RoomDef = {
   ],
   solids: [
     quad(0, 0, P.w, P.mur + 2), quad(0, 0, P.x0, P.h), quad(P.x1, 0, P.w, P.h), quad(0, P.y1, P.w, P.h),
-    quad(P.montantA.x0 - 2, P.mur, P.montantA.x1 + 2, P.mur + 6), quad(P.montantB.x0 - 2, P.mur, P.montantB.x1 + 2, P.mur + 6),
-    meuble(P.lit), rond(P.bassine), quad(P.coffre.x0, P.coffre.y0 - 4, P.coffre.x1, P.coffre.y1), meuble(P.theatre),
-    meuble(V), quad(335, V.y1, 337, V.y1 + 19), meuble(T), meuble(C), quad(K.x0, K.y0, K.x1, K.y1),
-    quad(446, P.mur, 466, 168), quad(A.x0, P.mur, A.x1, A.avant + 4), quad(516, 168, 565, A.tablier.y1),
-    meuble(P.trappe), meuble(P.banc), rond(P.panierLaine), rond(S, .62), rond(P.tonneau), rond({ x: 797, y: 297, r: 12 }, .6), rond({ x: 811, y: 306, r: 10 }, .6), quad(845, 256, P.x1, 266),
+    quad(P.montantA.x0 - 2, P.mur, P.montantA.x1 + 2, P.mur + 3), quad(P.montantB.x0 - 2, P.mur, P.montantB.x1 + 2, P.mur + 3),
+    // la porte ouverte du vaisselier, la bassine, le balai : du détail, on passe. Laine et cruches : juste de quoi ne pas marcher dedans
+    meuble(P.lit), quad(P.coffre.x0, P.coffre.y0 - 4, P.coffre.x1, P.coffre.y1), meuble(P.theatre),
+    meuble(V), meuble(T), quad(C.x0 + 3, C.y0 + 6, C.x1 - 3, C.y1), quad(K.x0 + 4, K.y0 + 4, K.x1 - 5, K.y1 - 3),
+    quad(449, P.mur, 466, 160), quad(A.x0, P.mur, A.x1, A.avant + 4),
+    meuble(P.trappe), meuble(P.banc), rond(S, .62), rond(P.tonneau), rond({ ...P.panierLaine, r: 6 }), rond({ x: 803, y: 301, r: 8 }),
   ],
   voids: [],
   ambience: {
@@ -109,7 +110,7 @@ export const SEUIL: RoomDef = {
   spawn: {
     trappe: { x: 309, y: 297 },
     // objets : la hauteur de l'appui est dans HAUTEURS
-    pot: { x: 323, y: 166 }, bois_cerf: { x: 516, y: 163 }, chandelier: { x: 372, y: 227 }, cage: { x: 541, y: 296 }, patere: { x: 768, y: 163 }, panier: { x: 787, y: 168 },
+    pot: { x: 323, y: 166 }, bois_cerf: { x: 516, y: 163 }, patere: { x: 768, y: 163 }, panier: { x: 787, y: 168 },
     ouverte: { x: 715, y: 214 }, coffre: { x: 57, y: 256 },
     volets: { x: 818, y: 163 }, porte: { x: 715, y: 163 }, verrou: { x: 700, y: 163 },
     mere: { x: 715, y: P.mur }, mere_atre: { x: 516, y: A.fond }, corbeau: { x: 812, y: 154 },
@@ -121,12 +122,10 @@ export const SEUIL: RoomDef = {
     { poly: quad(P.x0, P.mur, P.x1, P.y1), mat: 'wood' },
   ],
   motes: 70,
-  // près du petit lit. Ce qui le précède et ce qui le rouvre : `chambre()` dans seuil.ts
-  silences: [{ id: 'chambre', rect: { x: P.x0, y: P.mur, w: 138, h: 66 }, depth: 1, fade: 3, keep: ['corps', 'bell'], back: .1, once: true }],
 };
 
 /** Hauteur (z) à laquelle poser chaque objet du lieu. */
-export const HAUTEURS = { pot: P.caseBasse.z, bois_cerf: A.manteau.z, chandelier: T.z, cage: P.banc.z, patere: 0, panier: 0, corbeau: P.volets.z0 } as const;
+export const HAUTEURS = { pot: P.caseBasse.z, bois_cerf: A.manteau.z, patere: 0, panier: 0, corbeau: P.volets.z0 } as const;
 /** Pièces mobiles, peintes par tools/rooms/seuil.ts : à poser par `extraSprites`, ancre au pied du mur. */
 export const PIECES = {
   volets_fermes: { base: 'art/rooms/seuil.volets_fermes', x: 777, y: P.mur, ax: 0, ay: P.mur - 58 },

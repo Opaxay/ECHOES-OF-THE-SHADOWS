@@ -129,12 +129,17 @@ export class GameWorld implements World {
       this.scripts.update(dt); this.level.update(this, dt);
       this.updatePuppets(dt); this.lightsCache = this.castersCache = null; this.beliefs.update(dt); this.crowBird.update(dt);
       for (const [k, v] of this.lifts) { const n = v - (60 + (6 - Math.min(6, v)) * 10) * dt; if (n <= 0) { this.lifts.delete(k); const o = this.object(k); if (o) this.landed(o); } else this.lifts.set(k, n); }
-      this.dots.update(dt, this.time, this.room, { ...this.camera.pos, w: VIEW_W, h: VIEW_H }, (at, mat) => this.sfx('drip', at, { gain: mat === 'water' ? .8 : .5 }), (x, y) => this.floorAt(x, y));
+      this.dots.update(dt, this.time, this.room, { ...this.camera.pos, w: VIEW_W, h: VIEW_H }, (at, mat) => this.drip(at, mat), (x, y) => this.floorAt(x, y));
     }
     this.updateEcho(DT); this.updateMood(DT); this.lean();
     this.camera.update(DT, this.player.pos, this.player.z, this.snuffing.active ? { x: 0, y: 0 } : this.player.vel, { x: 0, y: 0 });
     this.hushes.update(DT); this.teach(); this.audio.listener(this.player.pos.x, this.player.pos.y); this.syncLoops();
   }
+  /** Toutes les gouttes se voient, quelques-unes s'entendent : une proche, et pas avant que la précédente soit oubliée. */
+  private drip(at: Vec2, mat: FloorMat) {
+    if (this.time < this.dripAt || dist(at, this.player.pos) > 170) return; this.dripAt = this.time + this.rand.range(7, 15); this.sfx('drip', at, { gain: mat === 'water' ? .9 : .6 });
+  }
+  private dripAt = 0;
   private timeScale() { return this.snuffing.freeze ? 0 : this.heavy > 0 ? .45 + .55 * clamp(1 - this.heavy / 1.1, 0, 1) : 1; }
   private updateMood(dt: number) {
     this.heavy = Math.max(0, this.heavy - dt); this.post.flash = Math.max(0, this.post.flash - dt * 2.4);
@@ -161,9 +166,9 @@ export class GameWorld implements World {
   setPlatform(id: string, on: boolean, rect: Rect, z: number) { if (on) this.platforms.set(id, { rect, z }); else this.platforms.delete(id); }
   platformUnder(p: Vec2, z: number) { if (z <= 0) return null; for (const f of this.platforms.values()) if (Math.abs(f.z - z) < 1 && inRect(f.rect, p.x, p.y, 2)) return f; return null; }
   platformNear(x: number, z: number) { for (const f of this.platforms.values()) if (Math.abs(f.z - z) < 9 && x >= f.rect.x && x <= f.rect.x + f.rect.w) return f; return null; }
-  /** corps ronds contre lesquels le héros bute */
+  /** corps ronds contre lesquels le héros bute ; ce qui est mou ou minuscule s'enjambe */
   bodies() {
-    const out = this.objects.map(o => ({ x: o.pos.x, y: o.pos.y, r: o.pos.z < 16 ? bodyRadius(this.models, o) : 0 })).filter(c => c.r > 0);
+    const out = this.objects.map(o => ({ x: o.pos.x, y: o.pos.y, r: o.pos.z < 16 && !STEP.has(o.model) ? bodyRadius(this.models, o) : 0 })).filter(c => c.r > 0);
     if (!this.lantern.carried && this.lantern.pos.z < 4) out.push({ x: this.lantern.pos.x, y: this.lantern.pos.y, r: 1.5 }); return out;
   }
   clearSpot(p: Vec2, r: number): Vec2 { const q = pushOut(p, r, [...this.room.solids, ...this.room.voids]); return { x: Math.round(q.x), y: Math.round(q.y) }; }
@@ -316,8 +321,7 @@ export class GameWorld implements World {
   hushMusic(fade: number) { this.hushed = true; this.deps.audio.music('silence', fade); }
   wakeMusic(fade: number) { if (!this.hushed) return; this.hushed = false; this.deps.audio.music(this.musicId, fade); }
   weigh(delta: number) {
-    this.grace = clamp(this.grace + delta, -1, 1); this.heavy = 1.6; this.hushMusic(.5); this.sfx('choice_low'); this.input.rumble(.25, 0, 500);
-    const w = this; this.system.run((function* (): Script { yield 4.5; if (!w.inSnuff) w.wakeMusic(4); })());
+    this.grace = clamp(this.grace + delta, -1, 1); this.heavy = 1.6; this.sfx('choice_low'); this.input.rumble(.25, 0, 500);
   }
   hint(id: HintId, at?: Vec3) { const p = this.player; this.deps.onHint?.(id, at ?? { x: p.pos.x, y: p.pos.y, z: p.z + 38 }); }
   endEpisode() { this.player.frozen = true; this.deps.onEnd?.(); }
@@ -354,8 +358,8 @@ export class GameWorld implements World {
   quiet() { this.hushes.reset(); for (const [k, id] of this.loops) this.deps.audio.loop(k, id, null); this.loops.clear(); }
   private setLoop(k: string, id: LoopId, o: SfxOpts | null) { if (o) { this.loops.set(k, id); this.deps.audio.loop(k, id, o); } else if (this.loops.delete(k)) this.deps.audio.loop(k, id, null); }
   private syncLoops() {
-    const l = this.lamp, lit = !this.sleeping && l.power > .05; this.setLoop('lanterne', 'fire', lit ? { x: l.at.x, y: l.at.y, gain: .22 * l.power, rate: 1.35 } : null);
-    for (const b of this.braziers) { const p = this.fires.get(b.id) ?? 0; this.setLoop('feu:' + b.id, 'fire', !this.sleeping && p > .05 ? { x: b.pos.x, y: b.pos.y, gain: (b.model === 'bougie' ? .25 : .8) * p } : null); }
+    const l = this.lamp, lit = !this.sleeping && l.power > .05; this.setLoop('lanterne', 'fire', lit ? { x: l.at.x, y: l.at.y, gain: .13 * l.power, rate: 1.35 } : null);
+    for (const b of this.braziers) { const p = this.fires.get(b.id) ?? 0; this.setLoop('feu:' + b.id, 'fire', !this.sleeping && p > .05 ? { x: b.pos.x, y: b.pos.y, gain: (b.model === 'bougie' ? .2 : .5) * p } : null); }
   }
   /** Silence total ; la fonction rendue ramène les bruits du lieu. */
   haltLoops() { this.sleeping = true; this.syncLoops(); return () => { this.sleeping = false; }; }
@@ -365,6 +369,7 @@ export class GameWorld implements World {
 }
 /** Au-delà de cette chute (px), l'objet n'est plus posé : il tombe. */
 const PUT_DOWN = 6;
+const STEP = new Set<ItemId | PropId>(['balle', 'manteau', 'cerfvolant', 'poupee', 'tas_puits', 'bougie']);
 const SOFT = new Set<ItemId | PropId>(['manteau', 'poupee', 'cerfvolant', 'tas_puits']), HARD = new Set<ItemId | PropId>(['seau', 'cruche', 'pot', 'cage']);
 const PROPS = new Set<ItemId | PropId>(['poupee', 'panier', 'patere', 'tas_puits', 'brasero', 'roue', 'cruche', 'bougie']);
 

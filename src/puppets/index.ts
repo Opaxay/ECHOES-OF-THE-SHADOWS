@@ -16,6 +16,7 @@ import type { Instant, Personnage } from './personnage';
 import { Plume } from './plume';
 import { Calque, hacher } from './raster';
 import { Chaine, type P } from './squelette';
+import { balle } from './balle';
 import { chien } from './chien';
 import { enfant } from './enfant';
 import { eteigneur } from './eteigneur';
@@ -26,10 +27,10 @@ import { mere } from './mere';
 export { CONTACT } from './contacts';
 export type { Anim, Evenement } from './pose';
 
-const TROUPE: Record<PuppetKind, Personnage<any>> = { chien, enfant, mere, gisant, eteigneur, laveuse };
-export const PUPPET_ANIMS: Record<PuppetKind, Record<string, Anim>> = { chien: chien.anims, enfant: enfant.anims, mere: mere.anims, gisant: gisant.anims, eteigneur: eteigneur.anims, laveuse: laveuse.anims };
+const TROUPE: Record<PuppetKind, Personnage<any>> = { chien, enfant, mere, gisant, eteigneur, laveuse, balle };
+export const PUPPET_ANIMS: Record<PuppetKind, Record<string, Anim>> = { chien: chien.anims, enfant: enfant.anims, mere: mere.anims, gisant: gisant.anims, eteigneur: eteigneur.anims, laveuse: laveuse.anims, balle: balle.anims };
 /** hauteur debout de chacun, à l'échelle 1 */
-export const PUPPET_HEIGHT: Record<PuppetKind, number> = { chien: chien.hauteur, enfant: enfant.hauteur, mere: mere.hauteur, gisant: gisant.hauteur, eteigneur: eteigneur.hauteur, laveuse: laveuse.hauteur };
+export const PUPPET_HEIGHT: Record<PuppetKind, number> = { chien: chien.hauteur, enfant: enfant.hauteur, mere: mere.hauteur, gisant: gisant.hauteur, eteigneur: eteigneur.hauteur, laveuse: laveuse.hauteur, balle: balle.hauteur };
 
 interface Etat {
   kind: PuppetKind; anim: string; t: number;
@@ -104,6 +105,7 @@ export function updatePuppet(p: Puppet, dt: number): string[] {
   const L = p.lookAt, kk = 1 - Math.exp(-dt * 7);
   if (L) { const c = { u: (L.x - p.x) / ec * sens, v: (L.z - p.z) / ec }; e.vise = e.vise && e.regard > 0.02 ? { u: mel(e.vise.u, c.u, kk), v: mel(e.vise.v, c.v, kk) } : c; }
   e.regard += ((L ? 1 : 0) - e.regard) * kk;
+  if (p.tour !== undefined) q.tour = p.tour;
   const inst: Instant = { q, air, t: h, dt, du, dv, cible: e.regard > 0.02 ? e.vise : null, c: e.c };
   if (inst.cible) {
     const tete = def.tete(e.s ?? def.poser({ ...inst, dt: 0 }));

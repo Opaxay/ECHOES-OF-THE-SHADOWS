@@ -64,7 +64,7 @@ export default function dehors(): Level {
   // ───── le soleil ─────
   /** Une fois. Tout s'arrête : le vent, la ville, la musique. Puis tout reprend, et personne n'en parlera. */
   function* vaciller(): Script {
-    const p = w.player; jouer('silence', .25); w.audio.loop('vent', 'wind', null); w.audio.loop('ville', 'crowd', null); yield 1.7; w.audio.sfx('lantern_snuff', { gain: .5, rate: .5 }); w.camera.shake(1.4, .5); w.input.rumble(.25, .1, 420);
+    const p = w.player; jouer('silence', .9); w.audio.loop('vent', 'wind', null); w.audio.loop('ville', 'crowd', null); yield 1.7; w.audio.sfx('lantern_snuff', { gain: .5, rate: .5 }); w.camera.shake(1.4, .5); w.input.rumble(.25, .1, 420);
     for (let i = 1; i < VACILLE.length; i++) { const [t0, k0] = VACILLE[i - 1]!, [t1, k1] = VACILLE[i]!; yield* pendant(t1 - t0, k => { soleil = k0 + (k1 - k0) * k; }); }
     yield 2.2; souffler(vent); yield .5; envol(); jouer('ciel', 5); p.frozen = true; p.facing = 'n'; yield 1.6; p.anim = 'look_up'; yield 5.2; jouer('silence', 1.6); yield 1.5; w.endEpisode();
   }
@@ -80,9 +80,9 @@ export default function dehors(): Level {
       w.puppet('voisine', { kind: 'mere', x: 582, screenId: 'facade', anim: 'debout', facing: -1, eyes: .35, scale: .9 }); w.puppet('petit', { kind: 'enfant', x: 597, screenId: 'facade', anim: 'debout', facing: -1, eyes: .35, scale: .94 });
       w.run((function* (): Script {
         // mille ans de nuit, puis ça : les yeux mettent du temps à voir la ville
-        // Et pas un bruit : le vent hurlait à la porte, il n'y a plus de vent. Il revient d'un coup, avec la ville.
-        clair = 1; w.run(w.fade(0, .5)); yield* pendant(4, k => { clair = Math.min(1, 1.25 - 1.25 * k); }); clair = 0;
-        w.audio.hush?.(null, 0); w.audio.sfx('step_cloth', { ...S.porte!, rate: .8 }); w.run(pendant(5, k => { souffler(1.3 - (1.3 - vent) * k); }));
+        // Et presque pas un bruit : le vent hurlait à la porte, il n'y a plus de vent. Il se lève avec la ville qui sort du blanc.
+        clair = 1; w.run(w.fade(0, .5)); yield* pendant(1.8, k => { clair = Math.min(1, 1.25 - .56 * k); }); w.audio.hush?.(null, 3.5); yield* pendant(2.2, k => { clair = Math.min(1, .69 - .69 * k); }); clair = 0;
+        w.audio.sfx('step_cloth', { ...S.porte!, rate: .8 }); w.run(pendant(5, k => { souffler(1.3 - (1.3 - vent) * k); }));
         w.run(juste ? ensemble() : seul()); yield juste ? 2.4 : 3.8; p.frozen = false; jouer('ciel', juste ? 6 : 14); w.audio.loop('ville', 'crowd', { gain: juste ? .16 : .07 });
       })());
     },

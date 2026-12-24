@@ -53,9 +53,8 @@ describe('le seuil', { timeout: 60_000 }, () => {
     for (const [x, y] of [[715, 196], [118, 210], [500, 192], [398, 266]] as const) { r.walkTo(x, y, { near: 5 }); expect(r.echo(80), String(x)).toBe(true); r.wait(1); expect(son.tu).toBeNull(); expect(w.player.frozen).toBe(false); }
     expect(Object.keys(w.flags).filter(f => f.startsWith('echo_')).sort()).toEqual(['echo_E1', 'echo_E2', 'echo_E3', 'echo_E4']); expect(p.mere()).toBe('tient_porte');
   });
-  it('la chambre se tait une fois, et la charpente la rouvre', () => {
-    const { r, son, log } = start(seuil(), 'start', []); r.walkTo(118, 205, { near: 5 }); r.wait(1); expect(son.tu?.keep).toContain('corps'); r.walkTo(260, 240, { near: 5 }); r.wait(.5); expect(son.tu).toBeNull(); expect(log).toContain('shutter');
-    log.length = 0; r.walkTo(118, 205, { near: 5 }); r.wait(2); expect(log).not.toContain('silence');
+  it('se promener dans la maison n\'éteint jamais rien', () => {
+    const { r, son } = start(seuil(), 'start', []); for (const [x, y] of [[118, 205], [260, 240], [500, 200], [640, 210]] as const) { r.walkTo(x, y, { near: 5 }); r.wait(2); expect(son.tu).toBeNull(); }
   });
   it('tout essayer trop vite ne casse rien', () => {
     const { w, r, mere } = start(seuil(), 'start', ['manteau', 'balle']); for (let k = 0; k < 24; k++) { r.use(['porte', 'volets', 'porte_e', 'trophee'][k % 4]!); if (k % 5 === 0) r.ring(); r.wait(.2); }

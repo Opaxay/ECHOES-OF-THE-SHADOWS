@@ -108,15 +108,12 @@ export const LAVOIR: RoomDef = {
   solids: [
     northWall(),
     box(0, 0, G.west, G.h), box(G.east, 0, G.w, G.h), box(0, G.south, G.canal.x0, G.h), box(G.canal.x1, G.south, G.w, G.h),
-    ...G.pilasters.map(x => box(x - G.pilasterHalf, G.wallY - 4, x + G.pilasterHalf, G.wallY + 6)),
+    ...G.pilasters.map(x => box(x - G.pilasterHalf, G.wallY - 4, x + G.pilasterHalf, G.wallY + 2)),
     ...G.pillars.map(p => ring(p.x, p.y, 18, 13)),
     ...G.basins.map(b => box(b.x0, b.y0, b.x1, b.y1)), ...[...G.slabs, ...G.blocks].map(b => box(b.x0, b.y0, b.x1, b.y1)),
-    box(G.shelf.x0, G.wallY, G.shelf.x1, G.shelf.y1), box(G.buckets.x0, G.buckets.y0, G.buckets.x1, G.buckets.y1),
-    box(G.clothes.x0, G.clothes.y0, G.clothes.x1, G.clothes.y1),
-    ring(G.jarN.x, G.jarN.y, 9, 7), box(G.jarsW.x0, G.jarsW.y0, G.jarsW.x1, G.jarsW.y1), box(G.jarsE.x0, G.jarsE.y0, G.jarsE.x1, G.jarsE.y1),
-    ...G.poles.map(p => ring(p.x, p.y, 4, 3, 6)),
-    ring(G.bridge.postX, G.bridge.postN, 5, 4, 6), ring(G.bridge.postX, G.bridge.postS, 5, 4, 6),
-    ring(G.bridge.stubX, G.bridge.postN, 5, 4, 6), ring(G.bridge.stubX, G.bridge.postS, 5, 4, 6),
+    box(G.shelf.x0, G.wallY, G.shelf.x1, G.shelf.y1), box(G.clothes.x0, G.clothes.y0, G.clothes.x1, G.clothes.y1),
+    box(G.jarsW.x0, G.jarsW.y0, G.jarsW.x1, G.jarsW.y1), box(G.jarsE.x0, G.jarsE.y0, G.jarsE.x1, G.jarsE.y1),
+    // seaux de bois, perches, bornes du pont et cruche du coin se traversent : on ne bute que sur ce qui est gros
   ],
   // le gué fait partie du vide : le héros n'y a pas pied, le veilleur si
   voids: [box(G.canal.x0, G.wallY, G.canal.x1, G.h)],
@@ -136,7 +133,7 @@ export const LAVOIR: RoomDef = {
     /** reprises : berge ouest, berge est, pied de l'escalier */
     draps: { x: 150, y: 226 }, berge_ouest: { x: 446, y: 300 }, berge_est: { x: 586, y: 298 }, passerelle: { x: 586, y: 298 }, herse: { x: 950, y: 178 },
     ...G.braziers, roue: G.wheel, veilleur: { x: 649, y: 148 },
-    seau: { x: 158, y: 320 }, chandelier: { x: 334, y: 184 }, chaise: { x: 206, y: 408 },
+    seau: { x: 158, y: 320 }, chaise: { x: 206, y: 408 },
     /** feu de la rive est : il éclaire la passerelle levée et le géant endormi, vus de loin */
     feu_rive: { x: 648, y: 262 },
     chaine: { x: G.chain.x, y: 170 }, escalier: { x: 950, y: 140 }, cerfvolant_dessin: { x: G.kite.x, y: 168 },

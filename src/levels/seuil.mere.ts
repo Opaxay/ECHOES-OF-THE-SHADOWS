@@ -56,8 +56,8 @@ export class Mere {
 
   /** Le monde recule quand elle le touche. Il ne reste que nos pas, et nos doigts sur le bois. */
   private tu = false;
-  private taire() { if (!this.tu) { this.tu = true; this.w.audio.hush?.({ depth: 1, fade: 2, keep: ['corps', 'knock', 'shutter', 'bell', 'echo_in'] }); } }
-  private rouvrir() { if (this.tu) { this.tu = false; this.w.audio.hush?.(null, .1); } }
+  private taire() { if (!this.tu) { this.tu = true; this.w.audio.hush?.({ depth: .4, fade: 3.5, keep: ['corps', 'knock', 'shutter', 'bell', 'echo_in'] }); } }
+  private rouvrir() { if (this.tu) { this.tu = false; this.w.audio.hush?.(null, 3); } }
   private son(id: SfxId, gain = 1, rate = 1) { this.w.audio.sfx(id, { x: this.p.x, y: MUR, gain, rate }); }
   private regarde(x: number, z: number) { this.p.lookAt = { x, z }; }
   /** Joue une réponse. La précédente s'arrête net : on change d'avis d'un regard. */
@@ -100,17 +100,11 @@ export class Mere {
       case 'bois_cerf':
         // elle connaît ces bois : ils sont au-dessus de l'âtre depuis toujours
         joue(p, 'tourne_tete', .9); voir(); this.fond.peur = .25; yield 1.1; this.regarde(S.bois_cerf!.x, 72); yield 1.4; voir(); yield .8; this.fond.peur = 0; yield* this.tenir(2); return;
-      case 'cage':
-        // elle vérifie que c'est bien fermé
-        voir(); this.fond.yeux = .7; yield 1.3; this.regarde(S.verrou!.x, 34); yield .7; joue(p, 'pousse_fort'); this.son('knock', .3, .6); yield 2.4; yield* this.tenir(1); return;
       case 'seau':
         // de l'eau. Il avait soif, le dernier soir.
         joue(p, 'tourne_tete', .9); voir(); yield 1.3; this.regarde(PORTE_X + 10, 18); yield 1.5; joue(p, 'detourne_visage', .5); p.lookAt = undefined; this.son('mother_breath', .7, .9); yield 2.4; yield* this.tenir(2); return;
       case 'chaise':
         joue(p, 'tourne_tete', .7); voir(); yield 1.3; this.regarde(PLAN.place.x, 20); this.fond.yeux = .7; yield 2; p.lookAt = undefined; if (!encore) this.son('mother_sob', .3); yield* this.tenir(3); return;
-      case 'chandelier':
-        // on n'allume cela que pour ceux qui sont partis
-        voir(); yield .7; joue(p, 'detourne_visage'); p.lookAt = undefined; this.fond.yeux = 0; yield 3.6; yield* this.tenir(2); return;
       default: voir(); this.fond.yeux = .55; yield 1.2; p.lookAt = undefined;
     }
   }

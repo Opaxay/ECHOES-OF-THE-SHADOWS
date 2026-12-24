@@ -41,8 +41,10 @@ describe('lanterne et corps', () => {
     input.inject('veil', true); r.step(30); input.inject('veil', false); r.step(30); expect(ids().slice(2)).toEqual(['lantern_veil', 'lantern_veil']); expect(w.player.veiled).toBe(false);
   });
   it('l\'anse tinte au départ et à l\'arrêt, jamais pendant la marche ; le manteau claque au demi-tour', () => {
-    const { r, w, only } = start(); w.hero.teleport({ x: 90, y: 250 }, 0); r.step(30); r.hold('right', 40); r.step(30); expect(only('lantern_swing')).toHaveLength(2); expect(only('cape')).toHaveLength(0);
-    r.hold('right', 30); r.hold('left', 20); expect(only('cape')).toHaveLength(1);
+    const { r, w, only } = start(); w.hero.teleport({ x: 60, y: 250 }, 0); r.step(30); r.hold('right', 90); r.step(30); expect(only('lantern_swing')).toHaveLength(2); expect(only('cape')).toHaveLength(0);
+    // à petits pas, elle se tait : sinon elle tinterait sans arrêt
+    r.hold('left', 20); r.step(20); r.hold('left', 20); r.step(20); expect(only('lantern_swing')).toHaveLength(2);
+    const n = only('cape').length; r.hold('left', 30); r.hold('right', 20); expect(only('cape')).toHaveLength(n + 1);
   });
   it('s\'agenouiller et se relever : à l\'image du genou, une seule fois', () => {
     const { r, w, only, now } = start(); const t = now(); w.player.frozen = true; w.player.anim = 'kneel'; r.step(90); expect(only('kneel')).toHaveLength(1); expect((only('kneel')[0]!.t - t) / 60).toBeCloseTo(6 / 12, 1);

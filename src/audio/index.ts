@@ -57,12 +57,12 @@ export function createAudio(ctx?: BaseAudioContext): Studio {
         const c = g!.ctx; if (c instanceof AudioContext && c.state !== 'running' && !document.hidden) await c.resume();
       } catch (e) { console.warn('son indisponible :', e); }
     },
-    music(id, fade) { want.music = id; if (id === 'menu') { want.told = false; if (want.hush) safe(() => hush(null, .5)); } const p = PLACE_OF[id]; if (p && !want.told) safe(() => settle(p)); safe(() => { if (id === 'silence') air?.gasp(); music?.play(id, fade); }); },
+    music(id, fade) { want.music = id; if (id === 'menu') { want.told = false; if (want.hush) safe(() => hush(null, .5)); } const p = PLACE_OF[id]; if (p && !want.told) safe(() => settle(p)); safe(() => { music?.play(id, fade); }); },
     place(level) { const p = placeOf(level); if (p) { want.told = true; safe(() => settle(p)); } if (want.hush) safe(() => hush(null, .5)); },
     tension(v, from) { want.tension = clamp(v, 0, 1); if (danger) danger.from = from ?? null; },
     hush(s, back = 1.5) { safe(() => hush(s, Math.max(0, back))); },
     echo(v) { want.echo = clamp(v, 0, 1); if (voices) voices.echo = want.echo; safe(() => g?.setEcho(want.echo)); },
-    sfx(id: SfxId, o?: SfxOpts) { if (g && (g.ctx.state === 'running' || !(g.ctx instanceof AudioContext))) safe(() => { if (id === 'lantern_snuff') { danger!.still(); air!.gasp(0); if (want.hush) hush(null, 0); } voices!.play(id, o); air!.answer(id); }); },
+    sfx(id: SfxId, o?: SfxOpts) { if (g && (g.ctx.state === 'running' || !(g.ctx instanceof AudioContext))) safe(() => { if (id === 'lantern_snuff' && voices!.taken(o)) { danger!.still(); air!.gasp(); if (want.hush) hush(null, 0); } voices!.play(id, o); air!.answer(id); }); },
     loop(key, id, o) { if (o) want.loops.set(key, [id, o]); else want.loops.delete(key); safe(() => loops?.set(key, id, o)); },
     listener(x, y) { ear.x = x; ear.y = y; },
     volumes(v) { want.vol = { ...v }; safe(volumes); },

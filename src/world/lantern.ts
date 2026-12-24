@@ -55,7 +55,7 @@ export class LanternCtl {
   private creak(dt: number) {
     const w = this.w, p = w.player, going = w.hero.mode === 'walk' && w.hero.speed > (this.going ? 6 : 26);
     this.still += dt; if (going === this.going) return; this.going = going;
-    if (w.lantern.carried && p.hasLantern && this.still > .22) w.sfx('lantern_swing', p.pos, { gain: (going ? .6 : 1) * (p.veiled ? .45 : 1) }); this.still = 0;
+    if (w.lantern.carried && p.hasLantern && this.still > 1.2) w.sfx('lantern_swing', p.pos, { gain: (going ? .6 : 1) * (p.veiled ? .45 : 1) }); this.still = 0;
   }
   private going = false; private still = 9;
   private place(dt: number) {

@@ -119,7 +119,7 @@ export interface RoomDef {
 export type FloorMat = 'stone' | 'water' | 'wood' | 'cloth' | 'dirt' | 'shadow';
 
 // ───────────────────────── HABITANTS-OMBRES (marionnettes articulées) ─────────────────────────
-export type PuppetKind = 'chien' | 'enfant' | 'mere' | 'gisant' | 'eteigneur' | 'laveuse';
+export type PuppetKind = 'chien' | 'enfant' | 'mere' | 'gisant' | 'eteigneur' | 'laveuse' | 'balle';
 export interface PuppetPose { [joint: string]: number }
 export interface Puppet {
   kind: PuppetKind;
@@ -138,6 +138,8 @@ export interface Puppet {
   echo?: boolean;
   /** point du mur (x, z) que la marionnette regarde, vise ou touche selon l'animation */
   lookAt?: { x: number; z: number };
+  /** angle (rad) de ce qui roule */
+  tour?: number;
 }
 
 // ───────────────────────── CE QUE LE RENDU REÇOIT CHAQUE IMAGE ─────────────────────────
@@ -227,8 +229,8 @@ export type SfxId =
  * `keep` : ce qui reste audible ; 'corps' = pas, manteau, anse de la lanterne, gestes des mains.
  */
 export interface Silence { depth: number; fade: number; keep?: readonly (SfxId | 'corps')[] }
-/** Le silence tient tant que le héros est dans `rect` ; `back` = temps du retour des sons (s) ; `once` : ne sert qu'une fois par partie. */
-export interface SilenceZone extends Silence { id: string; rect: Rect; back: number; once?: boolean }
+/** Le silence tient tant que le héros est dans `rect` ; `back` = temps du retour des sons (s) ; `once` : ne sert qu'une fois par partie ; `after` : secondes à y rester d'abord, pour qu'un simple passage n'éteigne rien. */
+export interface SilenceZone extends Silence { id: string; rect: Rect; back: number; once?: boolean; after?: number }
 export interface SfxOpts { /** surface touchée : un objet posé ou lâché sonne aussi selon elle */ on?: FloorMat; x?: number; y?: number; gain?: number; rate?: number; delay?: number; /** prises permises (1..n), quand elles n'ont pas toutes la même humeur : mother_voice 1-2 tendre, 3-4 inquiète, 5-6 suppliante */ takes?: readonly number[]; /** objet manipulé : item_take, item_put, item_rotate, item_flip sonnent selon sa matière */ of?: ItemId | PropId }
 export interface AudioEngine {
   unlock(): Promise<void>;     // au premier geste du joueur

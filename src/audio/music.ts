@@ -4,6 +4,9 @@ import { clamp, db, glide, type Graph } from './graph';
 import { url } from './loader';
 import { TRACKS, type Track } from './tracks';
 
+/** dB au-dessus du niveau d'écoute commun : l'ambiance s'est faite discrète, la musique porte le lieu */
+const LIFT = 2;
+
 /**
  * Un morceau, en mémoire, qui tourne sans fin au sample près. Un fichier plus long que sa boucle porte en queue la reprise de son début :
  * le point de bouclage s'éloigne alors des bords, où un codeur mp3 ajoute du silence et abîme le son.
@@ -31,7 +34,7 @@ class Deck {
   private pause() { this.at = this.time ?? this.at; this.src?.stop(); this.src = null; }
   up(fade: number, level = 1, restart = false) {
     // rappelé avant 45 s, il reprend où il en était
-    if (!this.on) { this.on = true; if (restart || this.idle > 45) this.at = 0; if (this.buffer) this.play(); else void this.load(); } this.idle = 0; this.fade = fade; this.level = db(this.track.gain) * level; glide(this.out.gain, this.level, fade, this.g.now);
+    if (!this.on) { this.on = true; if (restart || this.idle > 45) this.at = 0; if (this.buffer) this.play(); else void this.load(); } this.idle = 0; this.fade = fade; this.level = db(this.track.gain + LIFT) * level; glide(this.out.gain, this.level, fade, this.g.now);
   }
   down(fade: number) { if (!this.on || this.idle > 0) return; this.idle = 1e-3; this.fade = fade; glide(this.out.gain, 0, fade, this.g.now); }
   /** silence voulu : la musique s'arrête sur place et repartira de là */

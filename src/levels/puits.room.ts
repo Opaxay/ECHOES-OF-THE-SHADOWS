@@ -96,16 +96,17 @@ export const PUITS: RoomDef = {
   ],
   solids: [
     ...shell(),
-    box(G.butL.x0 - 3, G.wallY - 4, G.butL.x1 + 3, G.butL.y1 + 4), box(G.butR.x0 - 3, G.wallY - 4, G.butR.x1 + 3, G.butR.y1 + 4),
+    // on ne bute que sur ce qui est gros : manche, souliers, tambour et cadre se traversent, le décor passe devant ou derrière nous
+    box(G.butL.x0, G.wallY - 4, G.butL.x1, G.butL.y1 + 1), box(G.butR.x0, G.wallY - 4, G.butR.x1, G.butR.y1 + 1),
     P('175,203 200,204 207,212 203,221 186,222 172,227 169,221 176,215'),                                                   // l'enfant : on ne marche pas dessus
     P('38,252 64,228 100,222 124,236 128,250 121,262 98,280 70,290 42,292'),                                // tas des familles
-    obb(G.cradle.x, G.cradle.y, 18, 10, G.cradle.yaw), obb(G.bed.x, G.bed.y, 30, 15, G.bed.yaw), P('148,344 156,346 168,366 160,370'),
-    P('174,398 180,387 194,381 206,376 219,379 236,388 262,390 274,398 274,412 176,408'),                    // balluchons, souliers
-    obb(G.wardrobe.x, G.wardrobe.y, 36, 18, G.wardrobe.yaw), P('268,402 280,398 292,410 284,424 264,424'),
+    obb(G.cradle.x, G.cradle.y - 6, 17, 7, G.cradle.yaw), obb(G.bed.x, G.bed.y - 3, 29, 11, G.bed.yaw),
+    P('176,400 184,391 200,386 216,385 232,391 236,402 230,410 180,408'),                                    // balluchons
+    obb(G.wardrobe.x, G.wardrobe.y, 36, 18, G.wardrobe.yaw),
     ring(G.wheel.x, G.wheel.y, 28, 23, 14), P('394,366 452,323 462,335 404,378'), P('334,372 356,346 364,376 344,392'),
-    P('525,386 534,381 548,380 558,385 570,391 570,400 556,403 538,403 525,398'),                            // vaisselle
-    P('646,226 692,226 716,268 706,292 682,300 640,301 636,285 625,264 626,252 640,248'),                    // horloge, commode, cheval, tambour
-    P('606,362 622,344 634,326 664,326 684,340 682,362 648,368 632,372 610,372'), ring(G.tub.x, G.tub.y, 13, 12), // literie, cuve
+    box(536, 391, 560, 404),                                                                                // vaisselle : juste de quoi ne pas marcher dedans
+    P('648,226 692,226 716,268 706,290 680,297 644,297 641,284 646,262'),                       // horloge, commode, cheval
+    P('628,342 636,330 664,328 682,340 680,353 634,354'), ring(G.tub.x, G.tub.y, 11, 8), // literie, cuve
   ],
   voids: [HOLE],
   ambience: {
@@ -143,7 +144,7 @@ export const PUITS: RoomDef = {
     { poly: P('439,392 473,385 474,403 441,410'), mat: 'wood' }, { poly: ring(G.nest.x, G.nest.y, 16, 10), mat: 'cloth' },
   ],
   // à deux pas de l'enfant. Le chien et tout ce qui répond à une énigme passent : sa balle peut courir sur ce mur pendant qu'on est là
-  silences: [{ id: 'enfant', rect: { x: 156, y: 196, w: 70, h: 50 }, depth: 1, fade: 2.5, back: 4.5, once: true, keep: ['corps', 'bell', 'echo_in', 'brazier_light', 'dog_growl', 'dog_bark', 'dog_whine', 'dog_happy', 'belief_rise', 'belief_lock', 'belief_break', 'shadow_solid'] }],
+  silences: [{ id: 'enfant', rect: { x: 156, y: 196, w: 70, h: 50 }, depth: .55, fade: 4, back: 5, after: 1.4, once: true, keep: ['corps', 'bell', 'echo_in', 'brazier_light', 'dog_growl', 'dog_bark', 'dog_whine', 'dog_happy', 'belief_rise', 'belief_lock', 'belief_break', 'shadow_solid'] }],
   drips: [{ x: 262, y: 292, z: 190 }, { x: 344, y: 310, z: 200 }, { x: 500, y: 322, z: 190 }, { x: 318, y: 214, z: 96 }, { x: 226, y: 350, z: 180 }, { x: 604, y: 240, z: 170 }],
   motes: 34,
 };
