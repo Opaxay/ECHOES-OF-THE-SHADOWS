@@ -25,6 +25,7 @@ Contrats partagés (`src/core/types.ts`, `src/levels/api.ts`, `tools/paint/kit.t
 - `src/input/input.ts` exporte `createInput(): Input`. `src/ui/index.ts` exporte `createUI(...)`.
 - `src/audio/index.ts` exporte `createAudio(): AudioEngine`.
 - `src/world/index.ts` exporte `createWorld(...)` ; `src/main.ts` assemble tout ; `window.__game` expose l'API de test : `ready`, `world`, `step(n)`, `hold(action, frames)`, `tap(action)`, `walkTo(x, y)`, `state()`, `load(level, checkpoint)`, `renderOnce()`.
+- `tools/singe.ts` joue au hasard avec de vraies entrées et signale ce qui ne devrait jamais arriver (plantage, objet perdu, héros coincé, son en rafale, objet qui bouge seul). `npx tsx tools/singe.ts lavoir 1-4 6` : quatre parties de six minutes ; `FINIR=1` prouve ensuite que le lieu reste terminable. Version courte : `tests/singe.test.ts`.
 - Si un module voisin n'existe pas encore, utiliser un bouchon local minimal et le retirer quand il arrive (vérifier avant de rendre).
 
 ## Qualité
