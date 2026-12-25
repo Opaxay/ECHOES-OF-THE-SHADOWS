@@ -31,3 +31,10 @@ export const PUBLIC: Public = { ...Object.fromEntries((['droit', 'penche', 'gauc
 /** Un trou d'épingle derrière lequel il y a de la lumière. Trois tailles. */
 export const ETOILE: readonly Frame[] = [0, 1, 2].map(n => { const s = vide(9, 9); for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) { const d = Math.hypot(i, j), croix = !i || !j; const k = d < .5 ? 1 : n > 0 && croix && d < 1.5 ? .7 : n > 1 && croix && d < 3.5 ? .4 : 0; if (k) met(s, 4 + i, 4 + j, [255 * (.5 + k * .5), 236 * (.5 + k * .5), 196 * (.55 + k * .45)], 0, 0, 0, k); } return { surface: s, ax: 4, ay: 4 }; });
 export { bruit };
+
+/** Un pan de la cloison, vu de bout : des portes et des volets cloués ensemble. Long de 21 px dans la profondeur, haut de 34. */
+export const CLOISON: { long: number; haut: number; pans: readonly Frame[] } = { long: 21, haut: 34, pans: [0, 1, 2].map(n => {
+  const w = 7, s = vide(w, 21 + 34), bois: RGB = ([[96, 62, 54], [58, 74, 78], [84, 56, 72]] as RGB[])[n]!;
+  for (let x = 0; x < w; x++) for (let j = 0; j < 55; j++) { const dessus = j < 21, z = dessus ? 34 : 55 - j, u = (x - 3) / 3.5, bord = x === 0 || x === w - 1, nœud = bruit(j * 7 + x * 3 + n) > .86; const k = dessus ? (j === 0 || j === 20 ? .7 : 1.5) - (bord ? .3 : 0) - (nœud ? .3 : 0) : .62 + (x === 2 || x === 5 ? -.18 : 0) - (z % 11 === 0 ? .2 : 0); met(s, x, j, fois(bois, k), u * .4, dessus ? .98 : .1, z); }
+  return { surface: s, ax: 3, ay: 54 };
+}) };

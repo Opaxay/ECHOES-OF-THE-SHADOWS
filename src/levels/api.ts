@@ -60,6 +60,7 @@ export interface RondeDef {
   /** au bout, elle s'éteint et reprend du début après `rest` s (1,5) ; `loop: false`, elle s'éteint pour de bon ; `stay`, elle y reste allumée */ rest?: number; loop?: boolean; stay?: boolean;
   /** sonner la fait repartir du début ; défaut : oui */ bell?: boolean;
   /** flamme : hauteur (18), portée (170), force (.85), couleur */ height?: number; radius?: number; intensity?: number; color?: RGB;
+  /** le décor peint lui fait de l'ombre aussi (image seulement : findShape n'en sait rien) ; défaut non */ relief?: boolean;
   /** traces de pas mouillées, bruit des pas ; défaut : oui */ prints?: boolean; sound?: boolean;
   /** elle passe au point de rang i du chemin */ onReach?(i: number): void; /** elle est au bout */ onEnd?(): void; /** elle vient de repartir du début, cloche ou boucle */ onRestart?(): void;
 }
@@ -252,6 +253,8 @@ export interface World {
   call(how: Appel, at?: Vec2): void;
   /** force 0..1 de notre ombre, quand le lieu la veut franche ; null, par défaut : le coeur en décide */
   ownShadow: number | null;
+  /** ceux qui voyagent dans notre ombre, au soleil et au sol : un nombre par personne, sa taille (1 adulte, .6 enfant), 8 au plus. Chacun monte ou s'en va doucement à sa place ; ce que pose init() y est déjà. Se vide en changeant de lieu */
+  crew: number[];
   /** marcher n'avance plus : au nord de `y`, la même bande de sol de `by` px repasse sous ses pieds (le décor doit s'y répéter tous les `by` px, et couvrir l'image au-dessus et au-dessous). null : la route redevient droite */
   endless: { y: number; by: number } | null;
   /** un point tiède de plus sous la cloche, jamais écarté faute de place */
@@ -259,7 +262,7 @@ export interface World {
 
   // ── épisode 7 ──
   /** la lanterne EST le soleil : portée, posée, voilée, levée et reprise comme d'habitude, mais sa lumière emplit la ville (rayon 900 : les ombres vont jusque-là). null, par défaut : la lanterne de toujours. À poser dans init(), avec `ambience.sunColor` à 0 */
-  carriedSun: { radius: number; color: RGB; intensity: number; /** 0..1 ; défaut .12 */ flicker?: number; /** hauteurs de la lumière, px : posée, portée, levée ; défaut 10, 18, 36. Plus l'écart est grand, plus les ombres plongent quand on la lève */ heights?: readonly [number, number, number] } | null;
+  carriedSun: { radius: number; color: RGB; intensity: number; /** 0..1 ; défaut .12 */ flicker?: number; /** le décor peint fait de l'ombre à cette lumière (image seulement : findShape n'en sait rien) ; défaut oui, à couper devant un écran où l'on compose */ relief?: boolean; /** hauteurs de la lumière, px : posée, portée, levée ; défaut 10, 18, 36. Plus l'écart est grand, plus les ombres plongent quand on la lève */ heights?: readonly [number, number, number] } | null;
   /** 0 portée .. 1 levée à bout de bras : ce que les lointains peints doivent suivre */
   readonly raise: number;
 

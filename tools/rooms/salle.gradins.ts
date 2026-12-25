@@ -18,7 +18,7 @@ function siege(d: Deco, x: number, y: number, k: number) {
 export function gradins(d: Deco, R: Rng) {
   const c = G.cloison; d.planks(0, G.w, S + 14, G.h, { ...M.parquet, dither: .3 }, R, (x, y) => (fbm(x * .03, y * .04, 5, 3) - .5) * .2 + .08 * smooth(16, 0, Math.abs(x - A)));
   // le tapis du couloir, élimé, et la rainure où la cloison se dresse
-  for (let y = S + 14; y < G.h; y++) for (let x = A - 9; x <= A + 9; x++) { const u = Math.abs(x - A); if (noise(x * .6, y * .3, 9) > .2 + (u > 7 ? .2 : 0)) d.put(x, y, u === 7 ? M.dorure : M.siege, u === 7 ? .4 : .52 + (noise(x * .4, y * .4, 2) - .5) * .3 - (y % 7 === 0 ? .1 : 0), 0, 1, 0); if (u < 2 && y > c.y0 - 4 && y < c.y1) d.put(x, y, u ? M.cuivre : M.suie, u ? .4 : .05, 0, .9, 0); }
+  for (let y = S + 14; y < G.h; y++) for (let x = A - 9; x <= A + 9; x++) { const u = Math.abs(x - A); if (noise(x * .6, y * .3, 9) > .2 + (u > 7 ? .2 : 0)) d.put(x, y, u === 7 ? M.dorure : M.siege, u === 7 ? .26 : .3 + (noise(x * .4, y * .4, 2) - .5) * .3 - (y % 7 === 0 ? .1 : 0), 0, 1, 0); if (u < 2 && y > c.y0 - 4 && y < c.y1) d.put(x, y, u ? M.cuivre : M.suie, u ? .4 : .05, 0, .9, 0); }
   for (const s of SIEGES) { d.under(s.x - 9, s.x + 9, s.y - 3, s.y + 2, .5, 4); siege(d, s.x, s.y, .42); }
   // vers le fond, plus rien ne se voit
   for (let y = G.h - 90; y < G.h; y++) for (let x = 0; x < G.w; x++) d.shade(x, y, 1 - .8 * smooth(G.h - 90, G.h - 8, y));

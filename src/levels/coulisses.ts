@@ -22,7 +22,7 @@ const lisse = (k: number) => k * k * (3 - 2 * k), borne = (v: number, a = 0, b =
 export default function coulisses(): Level {
   const salle = { ...COULISSES, solids: [...COULISSES.solids] };
   let w!: World, acteur!: Acteur, mach!: Machiniste, lampe!: Lamp, nuit!: DrawSprite, volant!: DrawSprite, lests: DrawSprite[] = [];
-  let haut = 0, fuite = 0, present = 1, ouvert = false, foi = 0, parti = false, fin = false, y0 = CADRE.y, calme = 0, foule = 0, voile = 0, peur = 0;
+  let haut = 0, fuite = 0, present = 1, ouvert = false, foi = 0, parti = false, fin = false, du = false, y0 = CADRE.y, calme = 0, foule = 0, voile = 0, peur = 0;
 
   const son = (id: Parameters<World['audio']['sfx']>[0], at: Vec2, gain = 1, rate = 1) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); };
   const drapeau = (id: string, v: number) => { w.flags['cl_' + id] = v; }, lu = (id: string) => w.flags['cl_' + id] ?? 0;
@@ -37,10 +37,12 @@ export default function coulisses(): Level {
   const lampeChezElle = () => !lampe.carried && lampe.lit && Math.hypot(lampe.pos.x - G.lampe.x, lampe.pos.y - G.lampe.y) < 13;
   function noter(o: PlacedObject) { drapeau(o.model, 2); drapeau(o.model + '_x', Math.round(o.pos.x)); drapeau(o.model + '_y', Math.round(o.pos.y)); drapeau(o.model + '_z', o.pos.z); drapeau(o.model + '_r', o.yaw + 16 * o.flip); }
 
+  /** Parti avant la fin du salut, cela compte quand même. */
+  function payer() { if (du) w.weigh(.3); du = false; }
   /** Tout est rendu, la représentation est finie : il entre, enfin. */
   function* entier(): Script {
-    fin = true; w.flags.acteur = 1; for (const p of PLACES) { const o = w.objects.find(q => q.model === p.id); if (o) w.removeObject(o.uid); rendre(p.id, false); }
-    yield 4.2; w.audio.hush?.({ depth: .9, fade: 1.2, keep: ['corps', 'cape'] }); yield 1.4; acteur.joue('salue_bas'); yield 4.2; w.weigh(.3); w.audio.hush?.(null, 2.4); w.checkpoint('retour');
+    fin = du = true; w.flags.acteur = 1; for (const p of PLACES) { const o = w.objects.find(q => q.model === p.id); if (o) w.removeObject(o.uid); rendre(p.id, false); }
+    yield 4.2; w.audio.hush?.({ depth: .9, fade: 1.2, keep: ['corps', 'cape'] }); yield 1.4; acteur.joue('salue_bas'); yield 4.2; payer(); w.audio.hush?.(null, 2.4); w.checkpoint('retour');
   }
 
   // ───── le treuil ─────
@@ -55,11 +57,11 @@ export default function coulisses(): Level {
   /** Ses yeux vont aux poids, ses mains disent le compte. */
   function compter(dt: number) {
     const l = pendus(), m = l.length > 1 ? w.findScene('deux_pareils', 'treuil', ZONE, { strict: w.threshold(1, 'confiance') }) : null; let ok = false;
-    if (!l.length) mach.fait('treuil'); else if (l.length < 2) mach.fait('compte', l[0]!);
-    else if (!m) { const [a, b] = l as [typeof l[0], typeof l[0]], lourd = a.r === b.r ? (a.z < b.z ? a : b) : a.r > b.r ? a : b; mach.fait('pese', lourd); }
+    if (!l.length) mach.veut('treuil', dt); else if (l.length < 2) mach.veut('compte', dt, l[0]!);
+    else if (!m) { const [a, b] = l as [typeof l[0], typeof l[0]], lourd = a.r === b.r ? (a.z < b.z ? a : b) : a.r > b.r ? a : b; mach.veut('pese', dt, lourd); }
     else {
       const [g, d] = [m.a, m.b].sort((a, b) => a.x - b.x) as [typeof m.a, typeof m.a], pend = (q: typeof m.a, i: number) => Math.abs(q.x - MARQUES[i]!.x) <= JUSTE.dx && Math.abs(q.z + q.h / 2 - MARQUES[i]!.y) <= JUSTE.dz;
-      ok = pend(g, 0) && pend(d, 1); mach.fait('leve_deux', ok ? undefined : { x: MARQUES[pend(g, 0) ? 1 : 0]!.x, z: C.z });
+      ok = pend(g, 0) && pend(d, 1); mach.veut('leve_deux', dt, { x: MARQUES[pend(g, 0) ? 1 : 0]!.x, z: C.z });
     }
     foi = borne(foi + (ok ? dt / JUSTE.croit : -dt * 1.6)); MARQUES.forEach((q, i) => { w.setBelief('poids' + i, foi > 0 ? .2 + .7 * foi : 0, { x: q.x - C.r, y: q.y - C.r, w: C.r * 2, h: C.r * 2 }); });
     if (foi >= 1) { MARQUES.forEach((q, i) => { w.setBelief('poids' + i, 0, { x: q.x - C.r, y: q.y - C.r, w: C.r * 2, h: C.r * 2 }); }); w.run(lever()); }
@@ -85,6 +87,8 @@ export default function coulisses(): Level {
 
   // ───── la lumière, et ceux qui attendent derrière la toile ─────
   function lumiere() {
+    // au mur du treuil on recule pour comparer deux ombres : les flammes portent plus loin. Devant l'Acteur, elles ne doivent pas le délaver
+    const loin = (x: number) => lisse(borne((x - 400) / 150)); salle.reach = 150 + 65 * loin(w.lantern.carried ? w.player.pos.x : w.lantern.pos.x); lampe.radius = 150 + 65 * loin(lampe.pos.x); lampe.intensity = (.9 + .15 * loin(lampe.pos.x)) * (.4 + .6 * present);
     const a = w.ambience, c = AMBIANCE.sunColor!, bas = haut < .16, k = bas ? 1 - haut / .16 : lisse((haut - .16) / .84); a.sunChannel = bas ? 'r' : 'g'; a.sunColor = c.map(v => v * k * (bas ? 1 + 1.6 * fuite : 1.1)) as RGB;
     const l = w.lights.find(q => q.id === 'toile'); if (l) { const d = LUMIERES[0]!; l.intensity = d.intensity * (1 + 1.3 * Math.max(haut, fuite)); l.radius = d.radius + 70 * haut; l.pos.z = d.pos.z + 26 * haut; }
   }
@@ -105,7 +109,7 @@ export default function coulisses(): Level {
     const p = w.player; parti = true; p.frozen = true; p.facing = 'n'; const bord = { x: G.passage.x1 + 14, y: N + 24, z: 0 };
     // la lampe d'ici et le rond ne servent plus de l'autre côté : il les laisse au bord du passage
     if (lampe.carried) { lampe.carried = false; lampe.pos = { ...bord, x: G.passage.x0 - 12 }; } const i = p.bag.indexOf('cerceau'); if (i >= 0) { p.bag[i] = null; noter(w.addObject('cerceau', bord)); }
-    garder(); const deja = lu('vu'); drapeau('vu', 1); w.goto('salle', deja ? 'retour' : 'start'); const y = p.pos.y; p.anim = 'walk'; yield* pendant(.7, k => { p.pos.y = y - 10 * k; });
+    payer(); garder(); const deja = lu('vu'); drapeau('vu', 1); w.goto('salle', deja ? 'retour' : 'start'); const y = p.pos.y; p.anim = 'walk'; yield* pendant(.7, k => { p.pos.y = y - 10 * k; });
   }
   /** Où est la lampe : le reste se note au moment où l'on pose ou prend. */
   function garder() { drapeau('lx', Math.round(lampe.pos.x)); drapeau('ly', Math.round(lampe.pos.y)); drapeau('ln', lampe.notch); drapeau('le', lampe.lit ? 1 : 0); }
@@ -121,7 +125,7 @@ export default function coulisses(): Level {
         // parti, et pas dans le sac : il est resté sur la scène ; si l'on n'y est jamais allé, il n'a pas pu partir
         if (ou === 0 || ou === 1 && !lu('vu')) rendre(id, !w.flags.acteur); else if (ou === 2) { const r = lu(id + '_r'); w.addObject(id, { x: lu(id + '_x'), y: lu(id + '_y'), z: lu(id + '_z') }, r % 16, r >> 4 as 0 | 1 | 2); }
       }
-      lampe = debut || !lu('lx') ? { id: 'rampe', pos: { ...G.lampe, z: 0 }, carried: false, lit: true, notch: 1, intensity: 1.05 } : { id: 'rampe', pos: { x: lu('lx'), y: lu('ly'), z: 0 }, carried: false, lit: lu('le') > 0, notch: borne(lu('ln'), 0, 2) as Lamp['notch'], intensity: 1.05 }; w.lamps.push(lampe);
+      lampe = debut || !lu('lx') ? { id: 'rampe', pos: { ...G.lampe, z: 0 }, carried: false, lit: true, notch: 1 } : { id: 'rampe', pos: { x: lu('lx'), y: lu('ly'), z: 0 }, carried: false, lit: lu('le') > 0, notch: borne(lu('ln'), 0, 2) as Lamp['notch'] }; w.lamps.push(lampe);
       nuit = toile(); volant = laRoue(); lests = [poids(C.r), poids(C.r)]; w.extraSprites.push(nuit, volant, ...lests); acteur = new Acteur(w, manque()); mach = new Machiniste(w); w.camera.bounds = { ...CADRE }; w.audio.music('coulisses', 3); fin = !!w.flags.acteur;
       if (debut) { salle.solids.push(FERME); w.run(entree()); } else { ouvert = true; poser(1); mach.fait('tient'); acteur.habitue(); w.checkpoint(point); } lumiere();
     },
@@ -135,7 +139,7 @@ export default function coulisses(): Level {
     onPlace(_, o) {
       if (!place(o.model)) return; if (!aSaPlace(o)) { noter(o); return; } w.removeObject(o.uid); rendre(o.model as ItemId); acteur.change(manque());
     },
-    onBell() { calme = 6; acteur.joue('salue'); w.run((function* (): Script { yield 4.6; if (calme > 0 && (w.flags.salle ?? 0) <= 0) son('elder_cough', { x: T.x - 30, y: N - 40 }, .22, 1.1); })()); },
-    onSignal(_, at) { if (at.x > 540) { if (ouvert) return; mach.fait('leve_deux'); } else if (!acteur.occupe) acteur.joue('salue'); },
+    onBell() { if (w.inEcho) return; calme = 6; acteur.joue('salue'); w.run((function* (): Script { yield 4.6; if (calme > 0 && (w.flags.salle ?? 0) <= 0) son('elder_cough', { x: T.x - 30, y: N - 40 }, .22, 1.1); })()); },
+    onSignal(_, at) { if (at.x > 540) { if (!ouvert) mach.repond(); } else if (!acteur.occupe) acteur.joue('salue'); },
   };
 }

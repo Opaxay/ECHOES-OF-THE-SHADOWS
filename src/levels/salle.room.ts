@@ -68,9 +68,9 @@ export const AMBIANCE: Ambience = {
 };
 export const LUMIERES: readonly Light[] = [
   // la chandelle de la souffleuse, au fond de son trou
-  { id: 'chandelle', pos: { x: AXE + 3, y: G.trou.y1 + 24, z: 19 }, radius: 84, color: [1, .66, .32], intensity: .85, flicker: .35, castsShadow: false },
+  { id: 'chandelle', pos: { x: AXE + 3, y: G.trou.y1 + 26, z: 8 }, radius: 92, color: [1, .66, .32], intensity: .85, flicker: .35, castsShadow: false },
   // ce que la toile renvoie : la lampe est DERRIÈRE elle, donc elle n'éclaire que le plancher et le dessus des têtes
-  { id: 'reflet', pos: { x: AXE, y: N - 34, z: 190 }, radius: 560, color: [1, .7, .44], intensity: .8, flicker: .06, castsShadow: false },
+  { id: 'reflet', pos: { x: AXE, y: N - 34, z: 190 }, radius: 560, color: [1, .7, .44], intensity: .55, flicker: .06, castsShadow: false },
   // le tableau du balcon : la même toile, de très loin
   { id: 'loin', pos: { x: LOIN.axe, y: 86, z: 120 }, radius: 340, color: [1, .68, .4], intensity: 1, flicker: .06, castsShadow: false },
 ];

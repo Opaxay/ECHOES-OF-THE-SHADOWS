@@ -308,7 +308,8 @@ class GameRenderer implements Renderer {
     return n;
   }
   private shadowPass(gpu: Gpu, soft: number) {
-    return this.gread(gpu.pShadow, gpu).tex('u_vox', 3, gpu.vox.tex, this.gl.TEXTURE_3D).f('u_soft', soft).i('u_rel', 0)
+    return this.gread(gpu.pShadow, gpu).tex('u_vox', 3, gpu.vox.tex, this.gl.TEXTURE_3D).f('u_soft', soft)
+      .tex('u_noon', 4, null).i('u_noonCh', -1).tex('u_relief', 5, null).i('u_rel', 0) // rien d'oublié d'une passe précédente : on dessinerait dans une image encore lue
       .i('u_nCloth', this.nCloth).v4('u_cloth', this.cloth, this.nCloth).v4('u_clothY', this.clothY, this.nCloth);
   }
   /** Visibilité d'une source (r < 0 : le soleil), dans un canal de `to`. */

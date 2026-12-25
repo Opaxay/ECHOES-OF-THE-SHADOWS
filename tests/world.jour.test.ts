@@ -43,6 +43,15 @@ describe('le plein soleil', () => {
   });
 });
 
+describe('ceux qui voyagent dans son ombre', () => {
+  const vus = (w: GameWorld) => w.scene(1).heroShadow.crew ?? [];
+  it('montent et s\'en vont doucement, chacun à sa place, et ne restent pas d\'un lieu à l\'autre', () => {
+    const { world: w, robot: r } = dehors(); expect(w.scene(1).heroShadow.crew).toBeUndefined(); w.crew = [1, .6]; r.wait(.3); expect(vus(w)[0]).toBeGreaterThan(.1); expect(vus(w)[0]).toBeLessThan(.5); r.wait(2); expect(vus(w)).toEqual([1, .6]);
+    w.crew = [1]; r.wait(.3); expect(vus(w)).toHaveLength(2); expect(vus(w)[1]).toBeLessThan(.6); r.wait(1); expect(vus(w)).toEqual([1]); w.enter(w.level, 'start'); expect(w.scene(1).heroShadow.crew).toBeUndefined();
+  });
+  it('ceux que init() y met sont déjà là, huit au plus', () => { const { world: w } = dehors(g => { g.crew = Array.from({ length: 11 }, () => .6); }); expect(vus(w)).toEqual(Array.from({ length: 8 }, () => .6)); });
+});
+
 describe('l\'attelage', () => {
   const def = (o: Partial<AttelageDef> = {}): AttelageDef => ({ id: 'a', stops: [{ x: 250, y: 120 }, { x: 250, y: 100 }, { x: 250, y: 80 }], blocks: [{ kind: 'cyl', x: 0, y: 0, r: 20, z0: 0, z1: 50 }], ...o });
   it('un coup, un pas : la masse et son ombre avancent', () => {

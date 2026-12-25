@@ -69,6 +69,6 @@ export class Ronde implements Prise {
   }
   lightOf(shown: boolean): Light | null {
     if (this.power < .012) return null; const d = this.def, k = this.power * this.power * (3 - 2 * this.power);
-    return { id: this.light, pos: shown ? this.shown : this.pos, radius: (d.radius ?? 170) * (.5 + .5 * k), color: d.color ?? COULEUR, intensity: (d.intensity ?? .85) * k, flicker: .3, castsShadow: true };
+    return { id: this.light, pos: shown ? this.shown : this.pos, radius: (d.radius ?? 170) * (.5 + .5 * k), color: d.color ?? COULEUR, intensity: (d.intensity ?? .85) * k, flicker: .3, castsShadow: true, ...(d.relief ? { relief: true } : {}) };
   }
 }

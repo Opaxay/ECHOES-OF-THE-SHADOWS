@@ -14,7 +14,7 @@ export function balcon(d: Deco) {
     if (p === plaf) { const q = Math.hypot(dx / 1.7, (y + 26) * 1.6), cercle = Math.abs(q - 62) < 1.4 || Math.abs(q - 92) < 1.1; put(x, y, cercle ? M.dorure : M.ciel, cercle ? .34 : .24 + (fbm(x * .03, y * .05, 6, 3) - .5) * .3 + (noise(x * 1.7, y * 1.9, 3) > .93 ? .5 : 0) - smooth(.3, 1, k) * .04, .55); continue; }
     // les loges : deux étages d'arches, leurs garde-corps dorés, une veilleuse au fond de quelques-unes
     const prof = Math.log(k) * 5.2, u = prof - Math.floor(prof), n = Math.floor(prof), haut = -dy * k, arche = (z0: number) => { const v = haut - z0, c = (u - .5) * 2; return v > 0 && v < 20 - 9 * c * c && Math.abs(c) < .74; }, main = (z0: number) => haut > z0 - 6 && haut <= z0;
-    const e = [-14, 16].find(z0 => arche(z0)), g = [-14, 16].some(main); if (e !== undefined) { const lampe = noise(n * 3.7, e, dx > 0 ? 5 : 9) > .56 && Math.hypot((u - .5) * 14, haut - e - 6) < 2.1; put(x, y, lampe ? { ...M.or, emit: .5 } : M.suie, lampe ? .8 : .16 + (haut - e) * .004, .2); continue; }
+    const e = [-14, 16].find(z0 => arche(z0)), g = [-14, 16].some(main); if (e !== undefined) { const lampe = noise(n * 3.7, e, dx > 0 ? 5 : 9) > .62 && Math.hypot((u - .5) * 16, haut - e - 5) < 1.1; put(x, y, lampe ? { ...M.or, emit: .55 } : M.suie, lampe ? .62 : .16 + (haut - e) * .004, .2); continue; }
     if (g) { put(x, y, haut % 6 > -1.4 || (haut + 60) % 6 < 1.2 ? M.dorure : M.velours, .42 + (u < .12 ? .16 : 0), .75, dx > 0 ? -.5 : .5); continue; }
     put(x, y, u < .13 || u > .87 ? M.dorure : M.siege, (u < .13 || u > .87 ? .3 : .34) + (noise(x * .2, y * .2, 7) - .5) * .12, .55, dx > 0 ? -.6 : .6);
   }

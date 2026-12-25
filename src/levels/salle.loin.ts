@@ -23,13 +23,21 @@ let toiles: readonly Frame[] | null = null; const lesToiles = () => (toiles ??= 
 /** Lui, à cette distance : sept pixels de cape, et un point d'or. */
 const PETIT: readonly Frame[] = [0, 1].map(n => { const l = ['..kk....', '.kkkk...', '.kkkrr..', '.kkk.rr.', 'kkkkk...', 'kkkkk..o', 'kkkkk.oO', n ? 'k..kk..o' : '.kk.k..o'], f = lueur(8, 8, (x, y) => ({ k: [[16, 12, 26], 0], r: [[190, 44, 44], .25], o: [[255, 170, 70], .7], O: [[255, 240, 190], 1] } as Record<string, [RGB, number]>)[l[y]![x]!] ?? null); return { ...f, ax: 3 }; });
 
+/** Ce qui coupe la salle en deux, vu dans l'axe : une arête qui fuit vers la scène, et le bout, tout près. */
+const CLOISON: Frame = (() => {
+  const w = 15, y0 = 136, h = L.h - y0, s = { albedo: toile(w, h), geo: toile(w, h), mat: toile(w, h) }, fin = 124 + 4.6 * 13.5;
+  for (let j = 0; j < h; j++) for (let x = 0; x < w; x++) { const y = y0 + j, r = Math.min(13.5, (y - 124) / 4.6), l = .36 * r, u = x + .5 - w / 2; if (Math.abs(u) > l) continue; const dessus = y < fin, joint = dessus ? Math.floor(26 / r) !== Math.floor(26 / ((y - 125) / 4.6)) : (x % 4 === 0), k = dessus ? (joint ? .6 : 1.3) : y - fin < 1.5 ? 1.9 : joint ? .5 : .8, i = (j * w + x) * 4; s.albedo.data.set([98 * k, 66 * k, 58 * k, 255], i); s.geo.data.set([128, dessus || y - fin < 1.5 ? 250 : 140, 0, 255], i); s.mat.data.set([0, 0, 0, 255], i); }
+  return { surface: s, ax: 7, ay: h - 1 };
+})();
+
 export class Loin {
-  readonly groupes: Groupe[] = []; readonly heros: DrawSprite; private ecran: DrawSprite; private jour: Light | undefined; private t = 0; /** clarté de la toile, 0..1 */ clarte = 0; marche = false;
-  constructor(private w: World, plein: boolean) {
+  readonly groupes: Groupe[] = []; readonly heros: DrawSprite; private ecran: DrawSprite; private cloison: DrawSprite | null = null; private jour: Light | undefined; private t = 0; /** clarté de la toile, 0..1 */ clarte = 0; marche = false;
+  constructor(private w: World, plein: boolean, cloison = plein) {
     const parQui = new Map<string, readonly [Frame, Frame, Frame]>(), de = (r: number, n: number) => { const id = r.toFixed(2) + ':' + n; let q = parQui.get(id); if (!q) parQui.set(id, q = [0, -1, 1].map(tour => dos(GENS[n]!, r, tour, 4.6, n)) as unknown as readonly [Frame, Frame, Frame]); return q; };
     const poser = (l: Place[]) => { const p = l[0]!, gens = l.map(q => ({ q, f: de(q.r, qui(q.cote, bruit(q.rang * 31 + q.k * 7 + q.cote * 3))) })), images = l.length > 1 ? [0, 1, 2].map(i => paquet(gens.map(g => ({ f: g.f[i]!, x: g.q.x })))) as unknown as readonly [Frame, Frame, Frame] : gens[0]!.f, u = bruit(p.rang * 13 + p.k * 5 + p.cote);
       const sprite: DrawSprite = { frame: images[0], x: l.length > 1 ? 0 : Math.round(p.x), y: Math.round(p.y + p.r * 2.3) }; this.groupes.push({ sprite, images, rang: p.rang, cote: p.cote, q: u, vers: 0, dans: 0, envie: 1 + u * 7 }); w.extraSprites.push(sprite); };
     if (plein) for (let rang = 0; rang < L.rangs.length; rang++) for (const cote of [-1, 1]) { const l = PLACES_LOIN.filter(p => p.rang === rang && p.cote === cote), n = rang < 6 ? 5 : 1; for (let i = 0; i < l.length; i += n) poser(l.slice(i, i + n)); }
+    if (cloison) w.extraSprites.push(this.cloison = { frame: CLOISON, x: L.axe, y: L.h - 1 });
     this.ecran = { frame: lesToiles()[0]!, x: T.x0, y: T.y1 - 1, alpha: 0 }; this.heros = { frame: PETIT[0]!, x: L.axe - 74, y: L.scene.y1 - 5, alpha: 0 }; w.extraSprites.push(this.ecran, this.heros); this.jour = w.lights.find(l => l.id === 'loin'); this.eclaire();
   }
   private eclaire() { const k = this.clarte; this.ecran.frame = lesToiles()[Math.round(k * 8)]!; this.ecran.alpha = k > .02 ? 1 : 0; if (this.jour) { this.jour.intensity = 1.5 * k; this.jour.pos.x = L.axe - 40 * (1 - k); } }
@@ -42,5 +50,5 @@ export class Loin {
       else if (inquiet > 0 && (g.envie -= dt * inquiet) <= 0) { g.sprite.frame = g.images[vue === g.vers ? (g.q * 97 + this.t) % 2 < 1 ? 1 : 2 : g.vers]; g.envie = vue === g.vers ? .7 + g.q * 1.4 : 3 + ((g.q * 57 + this.t) % 6); }
     }
   }
-  vider() { const s = new Set<DrawSprite>([this.ecran, this.heros, ...this.groupes.map(g => g.sprite)]); this.w.extraSprites = this.w.extraSprites.filter(q => !s.has(q)); }
+  vider() { const s = new Set<DrawSprite>([this.ecran, this.heros, ...(this.cloison ? [this.cloison] : []), ...this.groupes.map(g => g.sprite)]); this.w.extraSprites = this.w.extraSprites.filter(q => !s.has(q)); }
 }

@@ -4,6 +4,7 @@ import type { EchoScene, Script, World } from './api';
 import { poids } from './coulisses.dessins';
 import { POSTE, TREUILLE } from './coulisses.gens';
 import { COULISSES_GEO as G } from './coulisses.room';
+import { PUPPET_ANIMS } from '../puppets/index';
 import { joue, pendant, va } from './seuil.echos';
 
 /** Ce que les souvenirs empruntent au lieu. */
@@ -41,17 +42,19 @@ export function echos(r: Regie): EchoScene[] {
     }),
     // Il était le suivant.
     scene('coulisses_attente', { x: 214, y: 330 }, 128, 214, ['echo_acteur', 'echo_lampe'], function* (w, o) {
-      const a = w.puppet('echo_acteur', { kind: 'acteur', x: 206, screenId: 'lattes', facing: -1, scale: 1.5, anim: 'pose', alpha: 0, echo: true }), l = w.puppet('echo_lampe', { kind: 'lampe', x: G.lattes.x0 + 6, screenId: 'lattes', facing: 1, anim: 'portee', alpha: 0, echo: true }), feu = o.lumiere();
-      const suit = () => { feu.pos.x = l.x + 8 * l.facing; feu.intensity = .75 * l.alpha; }, marche = function* (x: number): Script { const pas = va(l, x, 'portee'); for (let q = pas.next(); !q.done; q = pas.next()) { suit(); a.lookAt = { x: l.x, z: 34 }; yield q.value; } };
+      const a = w.puppet('echo_acteur', { kind: 'acteur', x: 206, screenId: 'lattes', facing: -1, scale: 1.5, anim: 'pose', alpha: 0, echo: true }), l = w.puppet('echo_lampe', { kind: 'lampe', x: G.lattes.x0 + 6, screenId: 'lattes', facing: 1, scale: 1.5, anim: 'portee', alpha: 0, echo: true }), feu = o.lumiere();
+      const suit = () => { feu.pos.x = l.x + 12 * l.facing; feu.intensity = .32 * l.alpha; };
+      /** `presse` : au pas de quelqu'un qu'on est venu chercher. */
+      const marche = function* (x: number, presse = 1): Script { const v = PUPPET_ANIMS.lampe.portee!.vitesse! * l.scale * presse / 60, d = l.facing; if (l.anim !== 'portee') joue(l, 'portee'); l.allure = presse; while ((x - l.x) * d > v) { l.x += d * v; suit(); a.lookAt = { x: l.x, z: 50 }; yield 0; } l.allure = 1; };
       yield* pendant(1, k => { a.alpha = k; }); w.run(pendant(.6, k => { l.alpha = k; })); yield* marche(154); joue(l, 'tenue');
       // est-ce maintenant ? il salue déjà
       joue(a, 'salue'); yield 2.9; joue(l, 'levee', .2); yield 1.8; joue(a, 'pose'); yield* marche(G.lattes.x1 - 12); yield* pendant(.5, k => { l.alpha = 1 - k; suit(); });
-      joue(a, 'attend'); r.jour(.8); yield 3.4;
+      joue(a, 'attend'); r.jour(.8); yield 2.8;
       // on frappe à la porte de la rue. Pas pour le théâtre
       o.son('knock_loud', 72, .9); yield .5; o.son('knock_loud', 72, .85); r.jour(0); yield 1.5; l.facing = -1; joue(l, 'portee'); w.run(pendant(.35, k => { l.alpha = k; })); joue(a, 'pose');
-      yield* marche(270); joue(a, 'montre'); yield* marche(118); joue(l, 'tenue'); yield 1.5; l.facing = 1; suit(); yield 1.3; l.facing = -1; yield* marche(G.lattes.x0 + 2); yield* pendant(.5, k => { l.alpha = 1 - k; suit(); });
+      yield* marche(270, 1.6); joue(a, 'montre'); yield* marche(118, 1.6); joue(l, 'tenue'); yield 1.5; l.facing = 1; suit(); yield 1.3; l.facing = -1; yield* marche(G.lattes.x0 + 2, 1.6); yield* pendant(.5, k => { l.alpha = 1 - k; suit(); });
       // il attend le signe, la plume au plancher
-      yield .5; joue(a, 'salue_bas'); yield 6.4;
+      yield .5; joue(a, 'salue_bas'); yield 5.8;
     }),
   ];
 }
@@ -61,6 +64,6 @@ function outils(w: World) {
     dessins, lampes,
     son: (id: Parameters<World['audio']['sfx']>[0], x: number, gain = 1, rate = 1) => { w.audio.sfx(id, { x, y: N, gain, rate }); },
     poids: (cote: -1 | 1) => { const s = poids(C.r); s.x = C.x + cote * C.ecart; dessins.push(s); w.extraSprites.push(s); return s; },
-    lumiere: () => { const l: Light = { id: 'echo_lampe', pos: { x: 0, y: N + 14, z: 30 }, radius: 96, color: [1.2, .7, .3], intensity: 0, flicker: .2, castsShadow: false }; lampes.push(l); w.lights.push(l); return l; },
+    lumiere: () => { const l: Light = { id: 'echo_lampe', pos: { x: 0, y: N + 14, z: 30 }, radius: 78, color: [1.2, .7, .3], intensity: 0, flicker: .2, castsShadow: false }; lampes.push(l); w.lights.push(l); return l; },
   };
 }

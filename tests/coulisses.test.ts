@@ -33,4 +33,54 @@ describe('les coulisses', { timeout: 120_000 }, () => {
     const { w, r, forme } = start(); for (const p of PLACES) { expect(r.pick(p.id), p.id).toBe(true); r.wait(.5); expect(forme() & p.bit, p.id).toBe(p.bit); } expect(forme()).toBe(15); r.wait(12);
     for (const p of [...PLACES].reverse()) { expect(r.place(p.id, p.x, p.y), p.id).not.toBe(undefined); r.wait(.5); expect(forme() & p.bit, p.id).toBe(0); r.stow(); } expect(forme()).toBe(0); expect(w.objects.filter(o => PLACES.some(p => p.id === o.model)).every(o => !o.castsShadow)).toBe(true);
   });
+  it('ce qui ne va pas ne fait rien, et se corrige', () => {
+    const { w, r, ouvert } = start(), geste = () => w.puppets.get('machiniste')!.anim, attend = (g: string) => { r.stow(); expect(r.until(() => geste() === g, 5), g).toBe(true); r.wait(2); expect(ouvert()).toBe(false); };
+    expect(geste()).toBe('treuil'); r.pick('cerceau'); r.stow(); r.place('cerceau', X, N + 32); r.stow(); r.walkTo(X, 356); r.putLantern(X - 44, N + 96); attend('compte');
+    // trop près, un rond trop gros
+    r.takeLamp('rampe'); r.putLamp(X + 26, N + 66); r.notch('rampe', 0); attend('pese');
+    r.takeLamp('rampe'); r.putLamp(X + 46, N + 96); expect(r.until(() => geste() === 'treuille', 6)).toBe(true); expect(r.until(ouvert, 14)).toBe(true);
+  });
+  it('la hauteur de la flamme compte', () => {
+    for (const cran of [1, 2] as const) {
+      const { w, r, ouvert } = start(); r.putLantern(X - 44, N + 96); r.takeLamp('rampe'); r.putLamp(X + 46, N + 96); r.notch('rampe', cran); r.pick('cerceau'); r.stow(); r.place('cerceau', X, N + 32); r.stow(); r.wait(4);
+      expect(w.puppets.get('machiniste')!.anim, `${cran}`).not.toBe('treuille'); r.notch('rampe', 0); expect(r.until(ouvert, 14)).toBe(true);
+    }
+  });
+  it('des places un peu fausses passent, des places fausses non', () => {
+    for (const [dl, dr] of [[40, 50], [50, 40], [38, 40], [52, 52]] as const) { const { r, compose, ouvert } = start(); compose(dl, dr); r.stow(); expect(r.until(ouvert, 14), `${dl} ${dr}`).toBe(true); }
+    for (const [dl, dr] of [[14, 16], [80, 82], [44, 90]] as const) { const { r, compose, ouvert } = start(); compose(dl, dr); r.stow(); expect(r.until(ouvert, 6), `${dl} ${dr}`).toBe(false); }
+  });
+  it('les deux issues', () => {
+    const tout = PLACES.map(p => p.id), sale = { cl_vu: 1, ...Object.fromEntries(tout.map(i => ['cl_' + i, 1])) };
+    for (const salle of [1, -1]) {
+      const { w, r, forme, sort, gone } = start('retour', tout, { ...sale, salle }); expect(forme()).toBe(15); for (const p of [...PLACES].reverse()) { r.place(p.id, p.x, p.y); r.stow(); } expect(r.until(() => w.flags.acteur === 1, 3)).toBe(true); r.wait(12);
+      expect(w.grace).toBeGreaterThan(0); expect(PLACES.some(p => !!r.find(p.id))).toBe(false); expect(sort()).toBe(true); expect(gone).toEqual(['salle:retour']);
+    }
+    // il manque une chose, ou la lampe : rien ne compte
+    { const { w, r } = start('retour', tout, { ...sale, salle: 1 }); for (const p of [...PLACES].reverse().slice(1)) { r.place(p.id, p.x, p.y); r.stow(); } r.wait(3); expect(w.flags.acteur).toBeUndefined(); expect(w.grace).toBe(0); }
+    { const { w, r } = start('retour', tout, { ...sale, salle: 1 }); r.putLantern(180, 340); r.takeLamp('rampe'); r.putLamp(330, 340); r.takeLantern(); for (const p of [...PLACES].reverse()) { r.place(p.id, p.x, p.y); r.stow(); } r.wait(3); expect(w.flags.acteur).toBeUndefined(); r.putLantern(180, 340); r.takeLamp('rampe'); r.putLamp(G.lampe.x, G.lampe.y); expect(r.until(() => w.flags.acteur === 1, 3)).toBe(true); }
+    // avant la représentation, on peut rendre et reprendre
+    { const { w, r } = start(); r.pick('mannequin'); r.wait(.4); r.place('mannequin', PLACES[1]!.x, PLACES[1]!.y); r.stow(); r.wait(1); expect(w.flags.acteur).toBeUndefined(); expect(r.pick('mannequin')).toBe(true); }
+  });
+  it('chaque reprise rend le lieu comme on l\'avait laissé', () => {
+    const a = start(); a.r.pick('mannequin'); a.r.stow(); a.r.place('mannequin', 420, 340, 4); a.r.stow(); a.compose(); expect(a.r.until(a.ouvert, 14)).toBe(true); const s = a.saves.at(-1)!; expect(s.checkpoint).toBe('ouvert');
+    const b = start('ouvert', s.bag as ItemId[], s.flags), pos = (q: typeof a, id: ItemId) => q.w.objects.filter(o => o.model === id).map(o => [Math.round(o.pos.x), Math.round(o.pos.y), o.yaw]); for (const p of PLACES) { expect(pos(b, p.id), p.id).toEqual(pos(a, p.id)); expect(pos(b, p.id).length).toBe(1); }
+    expect(b.w.lamps[0]!.pos.x).toBeCloseTo(a.w.lamps[0]!.pos.x, 0); expect(b.w.lamps[0]!.notch).toBe(0); expect(b.forme()).toBe(a.forme()); expect(b.sort()).toBe(true);
+    // ce qui est resté de l'autre côté n'est pas ici ; ce qui est dans le sac n'est pas en double
+    const c = start('retour', ['perche'], { cl_vu: 1, cl_perche: 1, cl_mannequin: 1 }); expect(c.w.objects.some(o => o.model === 'mannequin' || o.model === 'perche')).toBe(false); expect(c.forme()).toBe(10); expect(c.w.player.bag).toContain('perche');
+  });
+  it('sortir les mains pleines', () => {
+    const { w, r, gone, compose, ouvert, sort } = start(); compose(); expect(r.until(ouvert, 14)).toBe(true); r.pick('cerceau'); r.stow(); r.takeLamp('rampe'); expect(w.lantern.carried).toBe(false); expect(sort()).toBe(true); expect(gone).toEqual(['salle:start']);
+    expect(w.player.bag).not.toContain('cerceau'); expect(w.lamps[0]!.carried).toBe(false); const o = w.objects.find(q => q.model === 'cerceau')!; expect(o.pos.x).toBeGreaterThan(G.passage.x1);
+    const b = start('retour', w.player.bag.filter(q => !!q) as ItemId[], w.flags); expect(b.r.pick('cerceau')).toBe(true); b.r.stow(); b.r.putLantern(760, 330); expect(b.r.takeLamp('rampe')).toBe(true);
+  });
+  it('un souvenir coupé n\'importe quand rend tout', () => {
+    for (const [x, y] of [[170, 350], [660, 350]] as const) for (const s of [.2, 1.1, 3, 6.5, 9, 13, 18, 24]) {
+      const { w, r } = start(); r.walkTo(x, y); r.wait(1); const n = w.puppets.size, l = w.lights.length, d = w.extraSprites.length; r.tap('bell'); expect(r.until(() => w.inEcho, 6)).toBe(true); r.wait(s); if (w.inEcho) r.tap('cancel'); r.until(() => !w.inEcho, 30); r.wait(2.5);
+      expect([w.puppets.size, w.lights.length, w.extraSprites.length], `${x} ${s}`).toEqual([n, l, d]); expect(w.puppets.get('acteur')!.alpha).toBeGreaterThan(.4); expect(w.puppets.get('machiniste')!.alpha).toBe(1); expect(w.camera.focus).toBe(null);
+    }
+  });
+  it('tout prendre à la file, à tous les rythmes', () => {
+    for (const pause of [0, 1, 4, 9, 17, 30]) { const { w, r, forme } = start(); for (const p of PLACES) { r.pick(p.id); r.step(pause); } expect(w.player.bag.filter(b => !!b).length, `${pause}`).toBe(4); expect(forme()).toBe(15); r.wait(1); expect(w.player.frozen).toBe(false); }
+  });
 });

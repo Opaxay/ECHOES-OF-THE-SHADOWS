@@ -85,10 +85,10 @@ export abstract class Flamme {
   get raise() { const [, bas, haut] = this.heights; return Math.min(1, Math.max(0, (this.h - bas) / (haut - bas))); }
   /** Sa lumière ; null si éteinte. `shown` : version qui bouge, pour l'image. */
   lightOf(shown: boolean): Light | null {
-    if (this.power < .012) return null; const { radius, color, intensity, flicker = .35 } = this.glow();
-    return { id: this.id, pos: shown ? this.shown : this.at, radius: radius * (.45 + .55 * this.power) * (1 + .12 * this.raise), color, intensity: this.power * intensity * (this.w.player.veiled && this.state.carried ? .7 : 1), flicker, castsShadow: true };
+    if (this.power < .012) return null; const { radius, color, intensity, flicker = .35, relief } = this.glow();
+    return { id: this.id, pos: shown ? this.shown : this.at, radius: radius * (.45 + .55 * this.power) * (1 + .12 * this.raise), color, intensity: this.power * intensity * (this.w.player.veiled && this.state.carried ? .7 : 1), flicker, castsShadow: true, ...(relief ? { relief } : {}) };
   }
-  protected abstract glow(): { radius: number; color: RGB; intensity: number; flicker?: number };
+  protected abstract glow(): { radius: number; color: RGB; intensity: number; flicker?: number; relief?: boolean };
 }
 
 export class LanternCtl extends Flamme {
@@ -99,7 +99,7 @@ export class LanternCtl extends Flamme {
   /** le soleil est lourd au bout du bras : on voit les ombres partir */
   protected override get arm() { return this.w.carriedSun ? 5.5 : 9; }
   protected override get fed() { return !this.w.bare; }
-  protected glow() { return this.w.carriedSun ? { flicker: .12, ...this.w.carriedSun } : { radius: this.w.room.reach ?? LANTERN.radius, color: LANTERN.color, intensity: 1 }; }
+  protected glow() { return this.w.carriedSun ? { flicker: .12, relief: true, ...this.w.carriedSun } : { radius: this.w.room.reach ?? LANTERN.radius, color: LANTERN.color, intensity: 1 }; }
   override put() { super.put(); this.w.player.hasLantern = false; }
   override take() { this.w.player.hasLantern = true; super.take(); }
 

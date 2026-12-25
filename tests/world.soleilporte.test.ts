@@ -21,5 +21,9 @@ describe('le soleil porté', () => {
   it('posé, il reste là où il est ; repris, il repart avec lui', () => {
     const { world: w, robot: r } = ville(); r.wait(.5); r.tap('lantern'); r.wait(.5); const l = () => w.allLights().find(q => q.id === 'lanterne')!; expect(w.lantern.carried).toBe(false); expect(l().radius).toBeGreaterThan(880); expect(l().pos.z).toBe(10); const la = { ...l().pos }; r.walkTo(620, 420); expect(l().pos).toEqual(la); r.walkTo(w.lantern.pos.x, w.lantern.pos.y + 14, { near: 6 }); r.tap('lantern'); r.wait(.6); expect(w.lantern.carried).toBe(true); expect(l().pos.z).toBeCloseTo(18, 0);
   });
+  it('le décor peint lui fait de l\'ombre, sauf si le lieu ne veut pas ; la lanterne ordinaire, jamais', () => {
+    const { world: w, robot: r } = ville(), l = () => { r.step(); return w.allLights().find(q => q.id === 'lanterne')!; }; expect(l().relief).toBe(true); w.carriedSun!.relief = false; expect(l().relief).toBeUndefined(); w.carriedSun = null; expect(l().relief).toBeUndefined();
+    for (const relief of [undefined, true]) { const q = play({ init: g => { g.ronde({ id: 'p', path: [{ x: 100, y: 200 }, { x: 160, y: 200 }], from: 0, ...(relief ? { relief } : {}) }); } }); expect(q.world.allLights().find(k => k.id === 'ronde:p')!.relief).toBe(relief); }
+  });
   it('un autre lieu rend la lanterne de toujours', () => { let premier = true; const { world: w, robot: r } = ville(g => { if (!premier) g.carriedSun = null; premier = false; }); w.enter(w.level, 'start'); r.wait(.5); expect(w.carriedSun).toBeNull(); expect(w.allLights()[0]!.radius).toBeLessThan(160); });
 });

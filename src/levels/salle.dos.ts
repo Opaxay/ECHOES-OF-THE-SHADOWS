@@ -25,8 +25,8 @@ function dedans(a: Allure, u: number, v: number, tour: number): 0 | 1 | 2 | 3 | 
   if (c === 'fichu') { if (rond(0, .02, 1.1)) return 2; if (v < 0 && v > -2.1 && Math.abs(x) < (v + 2.1) * .56) return 2; }
   if (tour && Math.hypot(x - tour * .98, v + .16) < .2) return 3; if (!tour && c !== 'chignon' && Math.hypot(Math.abs(x) - .96, v + .05) < .2) return 3;
   if (Math.hypot(x / .9, v) < 1) return tour && x * tour > .45 && v < .35 ? 3 : v < -.42 && c !== 'tresses' ? 3 : 2;
-  if (Math.abs(x) < .46 && v < -.6 && v > -1.7) return 3;
-  const col = -1.38 - .34 * (Math.abs(u) / 1.5) ** 2 - Math.max(0, Math.abs(u) - a.larg + .75) ** 2 * 2.4; return v < col && Math.abs(u) < a.larg ? 1 : 0;
+  if (Math.abs(x) < .46 && v < -.6 && v > -1.4) return 3;
+  const col = -1.12 - .34 * (Math.abs(u) / 1.5) ** 2 - Math.max(0, Math.abs(u) - a.larg + .75) ** 2 * 2.4; return v < col && Math.abs(u) < a.larg ? 1 : 0;
 }
 /** `r` : rayon de la tête en px ; `tour` : -1 vers la gauche, 1 vers la droite ; `bas` : ce qu'on voit sous la tête, en rayons. Ancre au milieu, là où le dos sort de l'image. */
 export function dos(a: Allure, r: number, tour = 0, bas = 4.4, seed = 1, /** vrai : c'est un corps debout dans le lieu, sa hauteur compte pour la lumière ; faux : une image plate */ debout = false): Frame {

@@ -46,10 +46,10 @@ const anims: Record<string, Anim> = {
   retient: cles(7, true, [
     [0, { suit: 1, ...BORD, ep: 0 }], [1.6, { ep: 0.8, jo: 1 }], [2.6, { jo: 1.12, ep: 1.6, trem: 0 }], [3, { trem: 0.8, roll: 2 }], [3.8, { trem: 0.8 }], [4.3, { jo: 0.96, ep: 0, trem: 0 }], [5.4, { roll: -2, jo: 1 }],
   ], { fondu: 0.5 }),
-  // Une clochette qu'on ne voit pas. Puis un doigt sur les lèvres : tout le monde se tait.
+  // Une clochette qu'on ne voit pas. Puis un doigt sur les lèvres, de profil pour qu'il se découpe : tout le monde se tait.
   sonne: cles(6, false, [
     [0, { ...BORD, ...fig(1, 'poi') }], [0.6, { '1x': 19, '1y': 20, '1a': 0, yaw: 0.5 }], [0.8, { '1a': -26, '1x': 17 }], [1, { '1a': 26, '1x': 22 }], [1.2, { '1a': -26, '1x': 17 }], [1.4, { '1a': 26, '1x': 22 }], [1.6, { '1a': -20, '1x': 17.4 }], [1.8, { '1a': 14, '1x': 21 }], [2.1, { '1a': 0, '1x': 19, '1y': 20, roll: 4 }], [2.9, { '1x': 19, '1y': 19, yaw: 0.4, ...fig(1, 'poi') }],
-    [3.1, fig(1, 'ind')], [3.7, { '1x': 2, '1y': 8, '1a': -4, yaw: 0, roll: 0, pitch: 0.2, ep: 0 }], [4, { ep: 1.4, '1y': 8.4 }], [6, { '1x': 2, '1y': 8.4, '1a': -4, yaw: 0, pitch: 0.1, ep: 1 }],
+    [3.1, fig(1, 'ind')], [3.7, { '1x': 17, '1y': 12.4, '1a': 0, yaw: 0.85, roll: 0, pitch: 0.1, ep: 0, lev: 0.3 }], [4, { ep: 1.4, '1x': 15.6, '1y': 12.8 }], [6, { '1x': 15.6, '1y': 12.8, '1a': -4, yaw: 0.85, pitch: 0, ep: 1, lev: 0.3 }],
   ], { reprise: 4, fondu: 0.4, evts: [{ t: 0.9, nom: 'cling' }, { t: 1.3, nom: 'cling' }, { t: 1.7, nom: 'cling' }] }),
 
   // Un grand se présente. Un petit arrive en trois bonds, le regarde d'en bas, et grimpe. Ils restent là, l'un sur l'autre.

@@ -19,7 +19,7 @@ import { Choix, still } from './choix';
 import { Crow } from './crow';
 import { DOS, Derriere } from './derriere';
 import { emprise } from './emprise';
-import { Rand, clamp, damp, dist, inPoly, inRect, polyDist, pushOut } from './geom';
+import { Rand, clamp, damp, dist, inPoly, inRect, polyDist, pushOut, toward } from './geom';
 import { Hushes } from './hushes';
 import { Hand } from './hand';
 import { bodyRadius, shapeOf, topAt, type Models } from './items';
@@ -82,7 +82,7 @@ export class GameWorld implements World {
   player: Player = { pos: { x: 0, y: 0 }, vel: { x: 0, y: 0 }, facing: 's', radius: 6, z: 0, bag: [null, null, null, null], slot: 0, hasLantern: true, hasBell: true, veiled: false, raised: false, helmet: false, hasHelmet: false, frozen: false, anim: null, visible: true };
   lantern: Lantern = { lit: true, carried: true, pos: { x: 0, y: 0, z: 0 } };
   objects: PlacedObject[] = []; puppets = new Map<string, Puppet>(); watchers: Watcher[] = []; braziers: BrazierState[] = []; lights: Light[] = []; lamps: Lamp[] = []; rondes: Ronde[] = []; private attelages: Attelage[] = []; private marcheurs: Marcheur[] = [];
-  sunHurts = 0; ownShadow: number | null = null; endless: World['endless'] = null; carriedSun: World['carriedSun'] = null; warm: World['warm'] = null;
+  sunHurts = 0; ownShadow: number | null = null; crew: number[] = []; private crewShown: number[] = []; endless: World['endless'] = null; carriedSun: World['carriedSun'] = null; warm: World['warm'] = null;
   hotspots: Hotspot[] = []; extraSprites: DrawSprite[] = []; flags: Record<string, number> = {};
   grace = 0; post = newPost(); ambience!: RoomDef['ambience'];
   readonly audio: AudioEngine; readonly input: Input; readonly models: Models; readonly chars: Chars | null;
@@ -123,7 +123,7 @@ export class GameWorld implements World {
     this.forget(); this.system.clear(); this.scripts.clear(); this.snuffing.clear(); this.beliefs.clear(); this.watcherAI.clear(); this.hand.reset(); if (!net) this.dots.clear(); this.crowBird.clear(); this.back.clear(); this.sons.clear(); this.covered = 0;
     if (net) { this.hushes.cross(); this.loops.clear(); } else this.quiet();
     if (keep) { this.player.bag = [0, 1, 2, 3].map(i => keep.bag[i] ?? null); this.grace = keep.grace; this.flags = { ...keep.flags }; this.journal = [...keep.journal]; this.playSeconds = keep.playSeconds; this.traces.load(keep.traces); this.player.helmet = !!keep.helmet; }
-    this.blocs.clear(); this.attelages = []; this.marcheurs = []; this.jour.clear(); this.appels.clear(); this.sunHurts = 0; this.ownShadow = this.endless = this.warm = this.carriedSun = null; this.laps = 0;
+    this.blocs.clear(); this.attelages = []; this.marcheurs = []; this.jour.clear(); this.appels.clear(); this.sunHurts = 0; this.ownShadow = this.endless = this.warm = this.carriedSun = null; this.crew = []; this.laps = 0;
     this.leans.clear(); this.level = level; this.room = { ...level.room, screens: level.room.screens.map(q => ({ ...q })), ...(level.room.frames ? { frames: level.room.frames.map(q => ({ ...q })) } : {}) }; this.checkpointId = checkpoint; this.leaving = null; this.echoOf = null; this.echoRuns = []; this.left = false; this.echoOwn.clear(); this.echoGone.clear(); this.echoAmount = 0; this.sleeping = false; this.heroFade = 0; this.heavy = 0; if (!net) this.hushed = false;
     this.objects = []; this.platforms.clear(); this.meta.clear(); this.lifts.clear(); this.falling.clear(); this.puppets.clear(); this.watchers = []; this.braziers = []; this.lamps = []; this.rondes = []; this.lampes.clear(); this.fires.clear(); this.fireProps.clear(); this.hotspots = []; this.extraSprites = [];
     // copies : un niveau peut moduler lumières et ambiance sans abîmer la définition de la salle
@@ -135,7 +135,7 @@ export class GameWorld implements World {
     if (!net) this.post.fade = 1; const runs = this.fadeRuns; level.init(this, checkpoint); this.arrival = null;
     // un niveau qui s'ouvre sur une cinématique (héros gelé) ou lance son propre fondu garde la main sur le noir
     if (!net && this.fadeRuns === runs && !this.player.frozen) this.system.run(this.fade(0, 1.1));
-    this.hero.prev = { ...this.player.pos }; this.hero.shore = { ...this.player.pos }; this.lamp.power = this.lantern.lit && !this.bare ? 1 : 0; this.syncFires(0); this.lampes.sync(); this.lamp.settleIn(); if (!this.player.hasHelmet) this.player.helmet = false; this.casque.snap();
+    this.hero.prev = { ...this.player.pos }; this.hero.shore = { ...this.player.pos }; this.lamp.power = this.lantern.lit && !this.bare ? 1 : 0; this.syncFires(0); this.lampes.sync(); this.lamp.settleIn(); this.crewShown = this.crew.slice(0, PASSAGERS); if (!this.player.hasHelmet) this.player.helmet = false; this.casque.snap();
     this.cadres.update(0); this.camera.update(DT, this.player.pos, this.player.z, this.player.vel, { x: 0, y: 0 }); this.lightsCache = null; this.choix.reset();
     if (!seen) return; const dx = this.camera.pos.x - seen.x, dy = this.camera.pos.y - seen.y;
     this.dots.shift(dx, dy); // la poussière reste où l'oeil la voyait, et ce qui sonne là où l'oreille l'entendait
@@ -170,7 +170,7 @@ export class GameWorld implements World {
       for (const q of [...this.attelages]) q.update(dt); for (const q of [...this.marcheurs]) q.update(dt); this.attelages = this.attelages.filter(q => !q.dead); this.marcheurs = this.marcheurs.filter(q => !q.dead); this.appels.update();
       this.watcherAI.update(dt); this.covered = Math.max(0, this.covered - dt); this.lightsCache = null; this.snuffing.record(dt);
       this.scripts.update(dt); this.level.update(this, dt);
-      this.updatePuppets(dt); this.lightsCache = this.castersCache = null; this.beliefs.update(dt); this.jour.update(dt); this.crowBird.update(dt); this.back.update(dt); this.traces.update(dt);
+      this.updatePuppets(dt); this.lightsCache = this.castersCache = null; this.beliefs.update(dt); this.jour.update(dt); this.embark(dt); this.crowBird.update(dt); this.back.update(dt); this.traces.update(dt);
       for (const [k, v] of this.lifts) { const n = v - (60 + (6 - Math.min(6, v)) * 10) * dt; if (n <= 0) { this.lifts.delete(k); const o = this.object(k); if (o) this.landed(o); } else this.lifts.set(k, n); }
       this.dots.update(dt, this.time, this.room, { ...this.camera.pos, w: VIEW_W, h: VIEW_H }, (at, mat) => this.drip(at, mat), (x, y) => this.floorAt(x, y));
     }
@@ -221,7 +221,9 @@ export class GameWorld implements World {
   }
   /** nature affichée de l'ombre du héros : signe franc, passage lent */
   private natureShown = 0;
-  heroShadow(): Scene['heroShadow'] { this.natureShown = clamp(this.grace * 1.8, -1, 1); return { pos: this.player.pos, strength: this.player.visible ? this.ownShadow ?? Math.min(.16, this.heroGlow) : 0, nature: this.natureShown }; }
+  heroShadow(): Scene['heroShadow'] { this.natureShown = clamp(this.grace * 1.8, -1, 1); return { pos: this.player.pos, strength: this.player.visible ? this.ownShadow ?? Math.min(.16, this.heroGlow) : 0, nature: this.natureShown, ...(this.crewShown.length ? { crew: this.crewShown } : {}) }; }
+  /** Ceux qui voyagent dans son ombre y montent et s'en vont sans hâte, chacun à sa place. */
+  private embark(dt: number) { const n = Math.min(PASSAGERS, Math.max(this.crew.length, this.crewShown.length)); if (!n) return; const l = Array.from({ length: n }, (_, i) => toward(this.crewShown[i] ?? 0, this.crew[i] ?? 0, dt * .8)); while (l.length && l[l.length - 1]! <= 0 && l.length > this.crew.length) l.pop(); this.crewShown = l; }
 
   // ═════════ sol, obstacles, appuis ═════════
   floorAt(x: number, y: number): FloorMat {
@@ -526,6 +528,8 @@ export class GameWorld implements World {
 const PUT_DOWN = 6;
 /** px : au-delà, le sol n'a pas glissé, il a sauté */
 const CARRY = 14;
+/** Dans son ombre, au plus : ce que le rendu dessine. */
+const PASSAGERS = 8;
 const STEP = new Set<ItemId | PropId>(['balle', 'manteau', 'cerfvolant', 'poupee', 'tas_puits', 'bougie', 'drap', 'grand_manteau', 'chapeau', 'lampe_fenetre', 'cloche_petite', 'habit', 'chale', 'bobine']);
 const SOFT = new Set<ItemId | PropId>(['manteau', 'poupee', 'cerfvolant', 'tas_puits', 'drap', 'grand_manteau', 'chapeau', 'habit', 'chale', 'cape_theatre', 'grand_cerfvolant']), HARD = new Set<ItemId | PropId>(['seau', 'cruche', 'pot', 'cage']);
 const PROPS = new Set<ItemId | PropId>(['poupee', 'panier', 'patere', 'tas_puits', 'brasero', 'roue', 'cruche', 'bougie', 'echelle_toit', 'barque', 'tas_barque', 'lampe_fenetre', 'tas_niche', 'cloche_petite', 'chale', 'chariot', 'ratelier', 'grille', 'grille_trou', 'grille_tordue', 'tas_lampiste', 'tas_fondeur', 'lampe_rampe', 'lampe_rampe_mi', 'lampe_rampe_haut']);
