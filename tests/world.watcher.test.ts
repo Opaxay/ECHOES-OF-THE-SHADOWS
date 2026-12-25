@@ -20,7 +20,8 @@ describe('veilleurs', () => {
   it('courir ne le sème pas : il garde l\'écart ; se cacher sous la cape, si', () => {
     for (const lit of [true, false]) {
       const { world: w, robot: r, input } = play({ room: { ...hall, art: { ...hall.art, w: 2600 } }, init: q => { q.player.pos = { x: 300, y: 200 }; q.lantern.lit = lit; q.watchers.push(watcher({ pos: { x: 215, y: 200 }, path: [{ x: 215, y: 200 }], speed: 30 })); } }); const v = w.watchers[0]!, ecart = () => dist(v.pos, w.player.pos);
-      r.press('sprint', true); input.injectMove({ x: 1, y: 0 }); r.wait(4); const a = ecart(); r.wait(8); expect(w.inSnuff).toBe(false); expect(Math.abs(ecart() - a), `lampe ${lit}`).toBeLessThan(16); expect(a).toBeLessThan(260);
+      const court = (t: number) => { for (let i = 0; i < t * 60; i++) { w.hero.breath = 1; r.step(); } }; // le souffle a son propre essai
+      r.press('sprint', true); input.injectMove({ x: 1, y: 0 }); court(4); const a = ecart(); court(8); expect(w.inSnuff).toBe(false); expect(Math.abs(ecart() - a), `lampe ${lit}`).toBeLessThan(16); expect(a).toBeLessThan(260);
       input.injectMove({ x: 0, y: 0 }); r.press('sprint', false); r.press('veil', true); expect(r.until(() => v.state === 'retour', 20)).toBe(true); expect(w.inSnuff).toBe(false);
     }
   });

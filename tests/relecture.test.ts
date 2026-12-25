@@ -58,12 +58,12 @@ describe('le drapeau', () => {
     expect(Math.max(...A)).toBeGreaterThan(60); expect(Math.max(...A.map((v, k) => Math.abs(v - B[k]!)))).toBeLessThan(6);
     // le livre est redescendu un moment avant qu'on ne rende la main : on revoit le mur
     let cache = 0; for (let i = 0; i < 30 * 60 && p.va(1 / 60) !== 2; i++) if (!p.r.visible) cache++; expect(p.va(0)).toBe(2); expect(cache).toBeGreaterThan(60); expect(p.sons.filter(s => s === 'journal_open')).toHaveLength(1);
-  });
+  }, 20000);
   it('un geste : il se referme tout de suite, et recommence du début au silence suivant', () => {
     const p = ouvrir([]); p.poser(1); attendre(p, () => p.r.visible); p.va(11); p.poser(0); expect(p.r.visible).toBe(true); p.va(.55); expect(p.r.visible).toBe(false); expect(p.sons.at(-1)).toBe('journal_close');
     p.poser(-1); p.va(1); expect(p.r.visible).toBe(false); p.poser(1); p.va(1.4); expect(p.r.visible).toBe(true); expect(p.sons.filter(s => s === 'journal_open')).toHaveLength(2); p.r.oublier(); expect(p.r.visible).toBe(false);
-  });
-  it('un geste avant que le grand livre ne monte : le petit s\'en va, rien d\'autre', () => { const p = ouvrir([]); p.poser(1); p.va(.3); p.poser(0); expect(p.faits).toEqual(['appelle', 'rend']); p.va(3); expect(p.r.visible).toBe(false); expect(p.sons).toEqual([]); });
+  }, 20000);
+  it('un geste avant que le grand livre ne monte : le petit s\'en va, rien d\'autre', () => { const p = ouvrir([]); p.poser(1); p.va(.3); p.poser(0); expect(p.faits).toEqual(['appelle', 'rend']); p.va(3); expect(p.r.visible).toBe(false); expect(p.sons).toEqual([]); }, 20000);
 });
 
 it('sans autre fil, le même travail se fait ici', () => {

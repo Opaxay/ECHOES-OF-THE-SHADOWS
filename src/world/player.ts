@@ -9,6 +9,8 @@ import type { GameWorld } from './index';
 /** `run` : à peine plus vite que le veilleur qui charge. On gagne du terrain, pas la partie : chaque pas s'entend bien plus loin. */
 export const SPEED = { walk: 70, run: 90, veil: 31, raise: 47, climb: 38 };
 const RUN_LOUD = 1.7;
+/** De quoi esquiver, pas de quoi traverser le jeu en courant. Rien ne l'affiche : sa course retombe, voilà tout. Secondes pour vider, pour remplir en marchant ou immobile ; `low` : il ralentit déjà ; `again` : assez pour repartir. */
+export const SOUFFLE = { run: 2.6, walk: 7, still: 4.5, low: .2, again: .4 };
 /** Un appui bref lève quand même la lanterne pour de bon : elle reste en haut et en bas le temps, en s, que la flamme y arrive. Deux appuis brefs la lèvent donc deux fois. */
 const LIFT = { up: .24, down: .15 };
 /** Son talon gauche claque un peu plus sec que l'autre. */
@@ -39,6 +41,7 @@ export class Hero {
   speed = 0;
   /** il court : Maj tenu, ou un clic du stick gauche, qui vaut jusqu'à ce qu'on lâche le stick */
   running = false; private dash = false;
+  /** souffle, 0..1 */ breath = 1; private spent = false;
   /** animation affichée */
   clip = 'idle_s'; phase = 0; frame = -1;
   /** pose voulue, et images de passage qui y mènent */ private pose = ''; private pass = ''; private midway = 0;
@@ -61,7 +64,7 @@ export class Hero {
 
   teleport(at: Vec2, z = 0) {
     const p = this.p; p.pos = { ...at }; p.vel = { x: 0, y: 0 }; p.z = z; this.prev = { ...at }; this.prevZ = z; this.shore = { ...at };
-    this.mode = 'walk'; this.gesture = null; this.running = this.dash = false; this.stunned = 0; this.fallV = 0; this.prints = []; this.hand = { ...HAND[p.facing] };
+    this.mode = 'walk'; this.gesture = null; this.running = this.dash = this.spent = false; this.breath = 1; this.stunned = 0; this.fallV = 0; this.prints = []; this.hand = { ...HAND[p.facing] };
   }
   /** Le monde a glissé de `dy` sous ses pieds sans qu'il le sente. */
   shift(dy: number) { const p = this.p; p.pos = { x: p.pos.x, y: p.pos.y + dy }; for (const v of [this.prev, this.shore, ...this.prints, ...(this.feet ?? []).map(f => f.at)]) v.y += dy; }
@@ -94,11 +97,14 @@ export class Hero {
     }
     const m = can ? inp.move : { x: 0, y: 0 }, push = Math.hypot(m.x, m.y), lead = can && push < .15 && this.mode === 'walk' ? w.hand.lead : null;
     if (push < .3 || inp.device !== 'pad') this.dash = false; else if (inp.pressed('sprint')) this.dash = !this.dash;
-    this.running = push > .5 && !p.veiled && !p.raised && (this.dash || (inp.device !== 'pad' && inp.held('sprint')));
+    // à bout de souffle, il faut lâcher la touche et reprendre haleine : tenir ne suffit pas
+    if (this.spent && this.breath > SOUFFLE.again && !(inp.device !== 'pad' && inp.held('sprint'))) this.spent = false;
+    this.running = push > .5 && !p.veiled && !p.raised && !this.spent && (this.dash || (inp.device !== 'pad' && inp.held('sprint')));
     if (this.mode === 'plunge') this.plunge();
     else if (this.mode === 'fall') this.fall(dt);
     else if (this.mode === 'climb') this.climb(dt, m);
     else this.walk(dt, lead ?? m, !!lead);
+    if (this.running && this.mode === 'walk' && this.speed > 20) { this.breath = Math.max(0, this.breath - dt / SOUFFLE.run); if (!this.breath) { this.spent = true; this.dash = false; } } else this.breath = Math.min(1, this.breath + dt / (this.speed > 7 ? SOUFFLE.walk : SOUFFLE.still));
     const h = HAND[p.facing]; this.hand.x = damp(this.hand.x, h.x, 14, dt); this.hand.y = damp(this.hand.y, h.y, 14, dt);
     const g = this.gesture; if (g) { g.t += dt; if ((g.name === 'veil' && !p.veiled) || (g.name === 'raise' && !p.raised)) this.gesture = null; else { if (g.t >= g.at) this.touchdown(); if (g.t >= g.dur && this.gesture === g) this.gesture = null; } }
     this.animate(dt); this.wet = Math.max(0, this.wet - dt);
@@ -119,7 +125,7 @@ export class Hero {
     const p = this.p, w = this.w, mag = Math.min(1, Math.hypot(m.x, m.y));
     if (mag > .05 && !led && this.grabLadder(m)) return;
     const mat = w.floorAt(p.pos.x, p.pos.y);
-    const top = (p.veiled ? SPEED.veil : p.raised ? SPEED.raise : this.running ? SPEED.run : SPEED.walk) * (mat === 'water' ? .82 : 1);
+    const top = (p.veiled ? SPEED.veil : p.raised ? SPEED.raise : this.running ? lerp(SPEED.walk, SPEED.run, smooth(this.breath / SOUFFLE.low)) : SPEED.walk) * (mat === 'water' ? .82 : 1);
     // la profondeur est raccourcie par la vue 3/4 : à vitesse égale, monter semblerait courir
     let tx = m.x * top, ty = m.y * top * .88;
     // une diagonale franche avance d'autant en x qu'en y : à l'écran, une ligne nette, pas des marches irrégulières
@@ -259,7 +265,7 @@ export class Hero {
     const p = this.p, w = this.w, mat = w.floorAt(p.pos.x, p.pos.y), hush = p.veiled;
     if (this.mode === 'climb') { this.side = -this.side; if (this.side > 0) this.rung(.7); return; } // une prise sur deux : six par seconde, c'est une crécelle
     w.sfx(this.stepSfx(), p.pos, { gain: (hush ? .3 : p.raised ? .6 : this.running ? .9 : .75) * (left ? HEEL.gain : 1), rate: (.94 + w.rand.next() * .12) * (left ? HEEL.rate : 1) });
-    w.noise(p.pos, LOUD[mat] * (hush ? .25 : this.running ? RUN_LOUD : 1) * clamp(this.speed / SPEED.walk, .5, 1));
+    const fort = LOUD[mat] * (hush ? .25 : this.running ? RUN_LOUD : 1) * clamp(this.speed / SPEED.walk, .5, 1); w.noise(p.pos, fort); w.level.onStep?.(w, p.pos, fort);
     if (mat === 'water') { this.wet = 5; w.ripple(p.pos); w.burst('splash', { ...p.pos, z: 1 }, hush ? 1 : 4); }
     else if (this.wet > 0) {
       // sa gauche est à l'ouest quand il monte, au nord quand il va vers l'est

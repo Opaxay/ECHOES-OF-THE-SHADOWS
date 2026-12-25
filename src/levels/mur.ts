@@ -70,7 +70,7 @@ export class Mur {
   lache() { this.tenu = false; this.v = 0; this.leve = this.attend = this.premier = false; this.p.allure = undefined; }
   reprend(repos = this.repos, fondu?: number) { this.tenu = true; this.repos = repos; this.tBras = 9; this.poussait = false; setAnim(this.p, repos, { fondu }); }
   get libre() { return this.tenu; }
-  get espere() { return this.premier && (this.leve || this.t - this.dernier < BRAS.deux); }
+  get espere() { return this.attend || (this.premier && (this.leve || this.t - this.dernier < BRAS.deux)); }
   frisson() { if (!this.leve && this.tSursaut > TRESSAILLE.neuf) { this.tSursaut = 0; setAnim(this.p, this.sursaut, { relance: true, fondu: .12 }); } }
   /** secondes depuis le dernier vrai geste du joueur, quel qu'il soit */
   get calme() { return this.w.input.idle; }

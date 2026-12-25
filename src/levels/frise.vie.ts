@@ -15,7 +15,7 @@ const PIED = 24, ATTEND = 4.6;
 /** Au chevet : les places de l'épisode 1 (`BEDSIDE`, src/levels/lavoir.ts), sur ce mur-ci. */
 const LIT = { place: 407 + L - CONTACT.lampe, malade: 441 + L, laveuse: 446 + L, petit: 373 + L };
 /** Où s'arrête celui qui porte : le visage est alors au bout de notre bras. */
-const VISAGE = 61;
+const VISAGE = 56;
 /** Deux temps : le plus court, et le plus long si le joueur ne pousse pas ; puis l'image qui tient. */
 export const TOUX = { court: 3.4, long: 6.4, tient: 6.8 };
 /** Notre porte, de dehors : le joint des planches où se rejoignent leurs mains. */
@@ -36,6 +36,7 @@ function* leve(f: Frise, { amorces, seul }: Aide): Generator<number | (() => boo
     if (!m.leve) baisse = true; else if (baisse) return false;
     depuis += PAS; const tarde = t > (amorces[k] ?? Infinity), veut = depuis > 2.8 && CHERCHE.some(q => w.input.pressed(q));
     if ((tarde || veut) && m.libre && !m.leve && !m.v) { if (tarde) k++; depuis = 0; setAnim(n, 'amorce', { relance: true }); }
+    if (n.anim === 'amorce' && n.animTime > 2.4) setAnim(n, 'debout', { fondu: .6 });
     yield 0;
   }
   if (m.leve) { m.lache(); setAnim(n, 'debout', { fondu: .4 }); yield .8; }

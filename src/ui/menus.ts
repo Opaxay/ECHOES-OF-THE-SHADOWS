@@ -42,7 +42,7 @@ const LAYOUT: Record<PageId, Layout> = {
   keys: { title: 'keys', y: 35, pitch: 14, axis: 196, lampX: 52, r: 180, centered: false },
   credits: { title: 'credits', y: 232, pitch: 16, axis: 240, lampX: 96, r: 215, centered: true },
   confirm: { y: 146, pitch: 20, axis: 240, lampX: 192, r: 150, centered: true },
-  enRoute: { y: 146, pitch: 20, axis: 240, lampX: 170, r: 160, centered: true },
+  enRoute: { y: 146, pitch: 20, axis: 240, lampX: 148, r: 165, centered: true },
 };
 /** hauteur de la ligne `i` d'une page */
 export const rowY = (p: PageId, i: number) => { const l = LAYOUT[p], rows = ROWS[p]; return l.y + i * l.pitch + (rows[i]?.id === 'back' && rows.length > 2 ? (p === 'keys' ? 1 : 6) : 0) + (p === 'keys' && !rows[i]?.bind ? 4 : 0); };

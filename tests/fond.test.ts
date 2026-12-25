@@ -79,7 +79,10 @@ describe('le fond', { timeout: 60_000 }, () => {
     }
   });
   it('deux levers suffisent, quelle que soit leur durée et le temps qu\'on met entre les deux', () => {
-    for (const [a, b, entre] of [[.05, .05, .1], [1, 12, 3], [12, 1, 6.3], [8, 8, 5]] as const) { const p = devant(); leve(p, a); p.r.wait(entre); leve(p, b); p.r.wait(1); p.input.injectMove({ x: 0, y: 0 }); p.r.until(() => !!p.w.flags.fond_mains, 12); expect(p.w.flags.fond_mains, `${a} ${b} ${entre}`).toBe(1); }
+    for (const [a, b, entre] of [[.05, .05, .1], [1, 12, 3], [12, 1, 6.3], [8, 8, 5]] as const) {
+      const p = devant(), { r, input } = p, vus = new Set<string>(); leve(p, a); r.wait(entre); input.inject('raise', true); for (let i = 0; i < Math.max(b, .9) * 60; i++) { if (i >= b * 60) input.inject('raise', false); r.step(1); if (i < 50) vus.add(p.petit().anim); } input.inject('raise', false);
+      if (entre > 1) expect([...vus], 'il ne retourne pas à la pierre entre les deux').toEqual(['ecoute_mur']); input.injectMove({ x: 0, y: 0 }); r.until(() => !!p.w.flags.fond_mains, 12); expect(p.w.flags.fond_mains, `${a} ${b} ${entre}`).toBe(1);
+    }
   });
   it('de n\'importe où sur ce mur : on les voit tous les deux, il répond, et il vient', () => {
     for (const d of [48, 150, 260, 440]) {

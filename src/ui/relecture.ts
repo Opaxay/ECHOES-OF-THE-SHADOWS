@@ -60,7 +60,7 @@ export function* relier(vus: readonly string[]): Ouvrage<Livre> {
 export class Relecture {
   private demande = 0; private vus: readonly string[] = []; private livre: Livre & { cle: string; couture: Couture } | null = null; private chantier: { cle: string; tache: Tache<Livre> } | null = null;
   /** s depuis l'appel ; -1 : rien */
-  private t = -1; private ferme = -1; private temps = 0; private image = new Buf(); private vue: Vue | null = null;
+  private t = -1; private ferme = -1; private temps = 0; private image = new Buf(); private vue: Vue | null = null; private rodage = 0;
   constructor(private readonly audio: AudioEngine, /** le petit livre, en bas : il remonte ; puis il laisse la place */ private readonly petit: { appeler(): void; rendre(): void }, private readonly faire: Faire = (_, secours) => ici(secours())) {}
   /** le grand livre est à l'écran */
   get visible() { return this.t >= APPEL && this.t < APPEL + this.total && !(this.ferme >= .5); }
@@ -89,9 +89,11 @@ export class Relecture {
   private get cle() { return this.vus.join(); }
 
   private preparer(ms: number) {
-    const { cle, vus } = this; if (this.livre?.cle === cle) return; if (this.chantier?.cle !== cle) { this.chantier?.tache.laisser(); this.chantier = { cle, tache: this.faire({ quoi: 'livre', vus: [...vus] }, () => relier(vus)) }; }
-    const l = this.chantier.tache.avance(ms); if (!l) return; this.chantier = null; const buf = (q: Buf) => new Buf(q.w, q.h, q.px); this.livre = { ...l, cle, images: l.images.map(buf), fond: buf(l.fond), devant: buf(l.devant), couture: new Couture(l.tissu) };
+    const { cle, vus } = this; if (this.livre?.cle === cle) { if (this.t < 0 && this.rodage > 0) this.roder(this.livre.couture); return; } if (this.chantier?.cle !== cle) { this.chantier?.tache.laisser(); this.chantier = { cle, tache: this.faire({ quoi: 'livre', vus: [...vus] }, () => relier(vus)) }; }
+    const l = this.chantier.tache.avance(ms); if (!l) return; this.chantier = null; const buf = (q: Buf) => new Buf(q.w, q.h, q.px); this.livre = { ...l, cle, images: l.images.map(buf), fond: buf(l.fond), devant: buf(l.devant), couture: new Couture(l.tissu) }; this.rodage = 6;
   }
+  /** Le moteur prend un instant la première fois qu'il passe par un calcul : que ce soit ici, pendant l'attente, et non quand la feuille vient ou que la lampe s'éteint. */
+  private roder(c: Couture) { const k = --this.rodage % 3; c.peindre(this.image, { ...POSE, z: 1.5, bas: 0, lx: COTE, ly: POSE.y, feu: k ? .5 : 1, ouvre: k / 2, feuille: k < 2 ? { x: 9, y: 4, a: .1, fente: 0 } : null, voile: .5, jour: k ? .5 : 0 }); }
 
   /** Le tampon est vide : le monde est dessous. `calme` : rien ne tremble. */
   draw(b: Buf, calme: boolean) {

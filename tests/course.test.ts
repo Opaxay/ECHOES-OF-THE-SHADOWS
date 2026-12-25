@@ -1,7 +1,7 @@
 /** La course : un peu plus vite, bien plus bruyant, et jamais au même temps que la lanterne voilée ou levée. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { SPEED } from '../src/world/player';
+import { SOUFFLE, SPEED } from '../src/world/player';
 import { bodies, play, watcher } from './world.kit';
 
 const salle = { art: { id: 'x', w: 1400, h: 1400, albedo: '', geo: '', mat: '' }, solids: [], voids: [], occluders: [] };
@@ -20,6 +20,14 @@ describe('la course', () => {
   it('à la manette, un clic du stick suffit ; il court jusqu\'à ce qu\'on lâche le stick', () => {
     const { w, r, input } = seul(); input.device = 'pad'; input.injectMove({ x: 1, y: 0 }); r.wait(.3); r.tap('sprint'); r.wait(.5); expect(w.hero.running).toBe(true); input.injectMove({ x: 0, y: 0 }); r.wait(.2); input.injectMove({ x: 1, y: 0 }); r.wait(.4); expect(w.hero.running).toBe(false);
     r.tap('sprint'); r.wait(.2); expect(w.hero.running).toBe(true); r.tap('sprint'); r.wait(.2); expect(w.hero.running).toBe(false);
+  });
+  it('le souffle : quelques secondes, puis il marche ; tenir la touche ne suffit pas, il faut la lâcher et reprendre haleine', () => {
+    const { w, r, input } = seul(), vite = () => w.hero.speed > SPEED.walk + 6; input.injectMove({ x: 1, y: 0 }); r.press('sprint', true); r.wait(SOUFFLE.run - .4); expect(vite()).toBe(true); r.wait(.8); expect(w.hero.running).toBe(false); expect(w.hero.speed).toBeCloseTo(SPEED.walk, 0);
+    let court = 0; for (let i = 0; i < 600; i++) { r.step(); if (w.hero.running) court++; } expect(court).toBe(0); r.press('sprint', false); r.step(2); r.press('sprint', true); r.wait(.4); expect(vite()).toBe(true);
+  });
+  it('courir dès qu\'on peut ne fait presque rien gagner sur un long trajet', () => {
+    const trajet = (malin: boolean) => { const { w, r, input } = seul(); w.player.pos = { x: 60, y: 700 }; const x = w.player.pos.x; input.injectMove({ x: 1, y: 0 }); for (let i = 0; i < 900; i++) { if (malin) r.press('sprint', w.hero.running || w.hero.breath > .95); r.step(); } return w.player.pos.x - x; };
+    const g = trajet(true) / trajet(false); expect(g).toBeGreaterThan(1.02); expect(g).toBeLessThan(1.12);
   });
   it('un veilleur que la marche ne réveille pas entend la course', () => {
     const passe = (court: boolean) => { const { world: w, robot: r, input } = play({ room: salle, init: q => { q.player.pos = { x: 400, y: 700 }; q.lantern.lit = false; q.watchers.push(watcher({ pos: { x: 500, y: 560 }, path: [{ x: 500, y: 560 }], heat: 1 })); } }); if (court) r.press('sprint', true); input.injectMove({ x: 1, y: 0 }); r.wait(2); return w.watchers[0]!.state; };

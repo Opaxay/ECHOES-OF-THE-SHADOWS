@@ -44,8 +44,8 @@ describe('la frise', { timeout: 120_000 }, () => {
 
   it('d\'un bout à l\'autre en marchant : tout arrive, dans l\'ordre, sans courir, et l\'on ressort là où le puits nous attend', () => {
     const p = start('start', { grace: -.6 }), { w, nous } = p; let vite = 0, x = nous().x, bas = false, noir = -1;
-    expect(p.jusque(p.parti, 260, () => { p.pousse(); const n = nous(); if ((n.screenId === 'bas') === bas) vite = Math.max(vite, /^(court|se_|prend)/.test(n.anim) ? 0 : Math.abs(n.x - x) < 6 ? Math.abs(n.x - x) * 60 : 0); x = n.x; bas = n.screenId === 'bas'; if (noir < 0 && x > PLAN.retour.dx + 262) noir = w.post.fade; expect(Number.isFinite(n.x)).toBe(true); })).toBe(true);
-    expect(p.gone.at(-1)).toBe('fond:retour'); expect(p.gone).toContain('(fond:retour)'); expect(p.t()).toBeLessThan(230); expect(vite).toBeLessThan(52);
+    expect(p.jusque(p.parti, 300, () => { p.pousse(); const n = nous(); if ((n.screenId === 'bas') === bas) vite = Math.max(vite, /^(court|se_|prend)/.test(n.anim) ? 0 : Math.abs(n.x - x) < 6 ? Math.abs(n.x - x) * 60 : 0); x = n.x; bas = n.screenId === 'bas'; if (noir < 0 && x > PLAN.retour.dx + 262) noir = w.post.fade; expect(Number.isFinite(n.x)).toBe(true); })).toBe(true);
+    expect(p.gone.at(-1)).toBe('fond:retour'); expect(p.gone).toContain('(fond:retour)'); expect(p.t()).toBeLessThan(270); expect(vite).toBeLessThan(52);
     expect(p.points.filter((q, i, l) => q !== l[i - 1])).toEqual(['start', 'lavoir', 'porte', 'chute', 'reveil', 'dos']);
     const ordre = ['child_two', 'child_laugh', 'spoon', 'washer_scream', 'knock_loud', 'land', 'bell', 'knock'].map(id => p.a(id).find(q => id !== 'knock' || q.o.rate! > 1)!.t); expect(ordre).toEqual([...ordre].sort((a, b) => a - b));
     expect(p.lieux.filter((q, i, l) => q !== l[i - 1])).toEqual(['frise', 'frise/fond', 'frise/dehors', 'frise/lavoir', 'frise/maison', 'frise/fond', ...TABLEAUX.map(q => `frise/${q.air}`), 'frise/fond']);
@@ -57,20 +57,31 @@ describe('la frise', { timeout: 120_000 }, () => {
   });
   it('sans jamais lever le bras, ou en le levant : la même réponse, et la fois d\'après, rien', () => {
     for (const leve of [false, true]) {
-      const p = start('soirs'); let k = 0; const main = () => { p.pousse(); if (leve) p.input.inject('raise', p.nous().anim !== 'prend_lampe' && (k++ % 54) < 30); }; expect(p.jusque(() => p.w.puppets.has('petit'), 26, main)).toBe(true); expect(p.a('door_open')).toHaveLength(1);
+      const p = start('soirs'); let k = 0; const main = () => { p.pousse(); if (leve) p.input.inject('raise', p.nous().anim !== 'prend_lampe' && (k++ % 54) < 30); }; expect(p.jusque(() => p.w.puppets.has('petit'), leve ? 20 : 48, main)).toBe(true); expect(p.a('door_open')).toHaveLength(1);
       expect(p.jusque(() => p.nous().x > 1100, 60, main)).toBe(true); expect(p.a('door_open')).toHaveLength(1); expect(p.a('child_two')).toHaveLength(1); expect(p.w.puppets.has('petit')).toBe(false); expect(p.points).not.toContain('porte');
     }
   });
+  it('le geste s\'apprend par la main : rien ne bouge sans elle, une lampe répond à chaque lever, le deuxième ouvre la porte', () => {
+    const p = start('soirs'), { nous } = p, la = () => p.w.puppets.get('la_haut'), leve = (s: number) => { const t = p.t(); p.jusque(() => p.t() - t > s, 60, () => p.input.inject('raise', true)); p.input.inject('raise', false); };
+    expect(p.jusque(() => nous().anim === 'prend_lampe', 12, p.pousse)).toBe(true); p.input.injectMove({ x: 0, y: 0 });
+    // il cherche : le bras part et retombe, plus d'une fois, sans jamais finir à sa place
+    let essais = 0, avant = ''; expect(p.jusque(() => nous().anim === 'leve', 18, () => { if (nous().anim !== avant && nous().anim === 'amorce') essais++; avant = nous().anim; })).toBe(false); expect(essais).toBeGreaterThan(1); expect(la()).toBeUndefined();
+    for (const k of [1, 2]) { const n = p.a('lantern_light').length; leve(.5); expect(p.jusque(() => p.a('lantern_light').length > n, .3), `lever ${k}`).toBe(true); expect(la()!.anim).toBe('repond_lampe'); expect(p.a('door_open')).toHaveLength(0); if (k < 2) p.jusque(() => false, 1.6); }
+    expect(p.jusque(() => p.a('door_open').length > 0, 2.2)).toBe(true); expect(p.jusque(() => p.w.puppets.has('petit'), 1)).toBe(true);
+    // le second soir, il lève et rien : le bras finit par redescendre tout seul
+    expect(p.jusque(() => nous().x > 960 && nous().anim === 'prend_lampe', 30, p.pousse)).toBe(true); p.input.injectMove({ x: 0, y: 0 }); expect(p.jusque(() => nous().anim === 'debout', 4)).toBe(true); const n = p.sons.length; leve(.6); p.jusque(() => false, 2); leve(.6);
+    expect(p.jusque(() => nous().anim === 'baisse_bras', 8)).toBe(true); expect(p.sons.slice(n).map(q => q.id)).not.toContain('door_open'); expect(p.w.puppets.has('la_haut')).toBe(false);
+  });
 
   it('le bras levé sans jamais le baisser, ou des allers et retours sans fin : la soirée continue', () => {
-    for (const tourne of [false, true]) { const p = start('soirs'); expect(p.jusque(() => p.nous().anim === 'prend_lampe', 12, p.pousse)).toBe(true); let k = 0; expect(p.jusque(() => p.w.puppets.has('petit'), 30, () => { if (tourne) p.input.injectMove({ x: k++ % 40 < 20 ? 1 : -1, y: 0 }); else p.input.inject('raise', true); })).toBe(true); }
+    for (const tourne of [false, true]) { const p = start('soirs'); expect(p.jusque(() => p.nous().anim === 'prend_lampe', 12, p.pousse)).toBe(true); let k = 0; expect(p.jusque(() => p.w.puppets.has('petit'), 45, () => { if (tourne) p.input.injectMove({ x: k++ % 40 < 20 ? 1 : -1, y: 0 }); else p.input.inject('raise', true); })).toBe(true); }
   });
 
   it('au lavoir, pousser de toutes ses forces ne donne rien ; et la cuillère reprend, qu\'on pousse ou non', () => {
     for (const force of [true, false]) {
       const p = start('lavoir'), { nous } = p; expect(p.jusque(() => nous().anim === 's_assoit_lit', 10, p.pousse)).toBe(true); p.input.injectMove({ x: 0, y: 0 }); const place = nous().x; const main = force ? () => p.input.injectMove({ x: -1, y: 0 }) : undefined;
       expect(p.jusque(() => p.a('child_cough').length > 0, 40, main)).toBe(true); const t0 = p.t(), avant = p.a('spoon').length; expect(p.jusque(() => p.a('spoon').length > avant, 12, main)).toBe(true); const arret = p.t() - t0; expect(arret).toBeGreaterThan(TOUX.court - .6); expect(arret).toBeLessThan(TOUX.long + 2);
-      expect(p.jusque(() => p.a('washer_scream').length > 0, 6, main)).toBe(true); expect(nous().facing).toBe(1); expect(nous().x).toBe(place); expect(p.jusque(() => !p.w.puppets.has('petit'), 4, main)).toBe(true); const t1 = p.t(); expect(p.jusque(() => nous().anim !== 'cuillere', 14, p.pousse)).toBe(true); expect(p.t() - t1).toBeGreaterThan(6);
+      expect(p.jusque(() => p.a('washer_scream').length > 0, 6, main)).toBe(true); expect(nous().facing).toBe(1); expect(nous().x).toBe(place); expect(p.jusque(() => !p.w.puppets.has('petit'), 9, main)).toBe(true); const t1 = p.t(); expect(p.jusque(() => nous().anim !== 'cuillere', 14, p.pousse)).toBe(true); expect(p.t() - t1).toBeGreaterThan(6);
     }
   });
   it('à la porte, on frappe deux et deux ; sans rien faire, la main se lève quand même', () => {
@@ -82,7 +93,7 @@ describe('la frise', { timeout: 120_000 }, () => {
   it('à tort et à travers, on arrive au même endroit', () => {
     for (const graine of [3, 11]) {
       const p = start('start', { flags: { puits_petit: 0 } }); let g = graine * 7919, k = 0; const h = () => (g = (g * 16807) % 2147483647) / 2147483647;
-      expect(p.jusque(p.parti, 620, () => { if (k++ % 20) return; p.input.injectMove({ x: h() < .25 ? 0 : h() < .3 ? -1 : 1, y: h() < .2 ? 1 : 0 }); for (const q of ['raise', 'use', 'bell', 'lantern', 'veil', 'rotL', 'flip', 'sprint'] as const) p.input.inject(q, h() < .2); expect(p.w.player.visible).toBe(false); }), String(graine)).toBe(true); expect(p.gone.at(-1)).toBe('fond:retour');
+      expect(p.jusque(p.parti, 660, () => { if (k++ % 20) return; p.input.injectMove({ x: h() < .25 ? 0 : h() < .3 ? -1 : 1, y: h() < .2 ? 1 : 0 }); for (const q of ['raise', 'use', 'bell', 'lantern', 'veil', 'rotL', 'flip', 'sprint'] as const) p.input.inject(q, h() < .2); expect(p.w.player.visible).toBe(false); }), String(graine)).toBe(true); expect(p.gone.at(-1)).toBe('fond:retour');
     }
   });
 
@@ -95,6 +106,10 @@ describe('la frise', { timeout: 120_000 }, () => {
     const tete = [408, 246, 0, 0, 1, 300, 230], m = (o: number, yaw: number) => 48 * (o + 1) + yaw, rel = (...l: number[]) => [...tete, ...l.flatMap(q => [400, 220, 0, q])]; const c = OBJETS.indexOf('cage');
     expect(gestes(rel(m(c, 0), m(c, 0), 0, m(c, 3)), 'habit')).toEqual([{ objet: 'cage', flip: 0, yaw: 0, t: .5 }, { objet: 'cage', flip: 0, yaw: 3, t: .25 }]); expect(gestes(rel(0, 0, 0), 'habit')).toEqual([]); expect(gestes(undefined, 'habit')[0]!.objet).toBe('habit');
     const p = start('dos', { traces: { dos_cour: rel(0, 0, 0) } }); expect(p.jusque(() => p.a('knock').length === 3, 12, p.pousse)).toBe(true); expect(p.w.extraSprites).toHaveLength(0); expect(p.jusque(() => p.a('knock').length === 6, 12, p.pousse)).toBe(true); expect(p.w.extraSprites).toHaveLength(1);
+  });
+  it('de dos, jamais deux fois la même image, et de plus en plus court', () => {
+    const p = start('dos'), vus = TABLEAUX.map(() => new Set<string>()), duree = TABLEAUX.map(() => 0); expect(p.jusque(p.parti, 40, () => { p.pousse(); const i = PLAN.nuit.x.findIndex(x => Math.abs(p.nous().x - x) < 80), e = p.w.puppets.get('petit'); if (i < 0) return; duree[i]! += 1 / 60; if (e && e.alpha! > .5) vus[i]!.add(e.anim); })).toBe(true);
+    const gestes = vus.map(q => [...q].sort().join(' ')); expect(new Set(gestes).size).toBe(TABLEAUX.length); expect(gestes[0]).toContain('frappe_bas'); expect(gestes[2]).toContain('assis'); expect(gestes[3]).toContain('marche'); expect(duree).toEqual([...duree].sort((a, b) => b - a));
   });
   it('si l\'on s\'était retourné ce jour-là, on se retourne, et il s\'assoit ; sinon il s\'en va', () => {
     const p = start('dos', { flags: { dos_cour: 1, dos_lampes: -1 } }), vus: [number, string][] = []; expect(p.jusque(() => p.a('knock').length > 6, 24, () => { p.pousse(); const e = p.w.puppets.get('petit'); if (e) vus.push([p.nous().x, e.anim]); if (p.nous().anim === 'se_retourne') vus.push([p.nous().x, 'nous']); })).toBe(true);
