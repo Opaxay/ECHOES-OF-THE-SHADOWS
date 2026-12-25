@@ -58,6 +58,15 @@ describe('la fonderie', { timeout: 120_000 }, () => {
     r.wait(3); expect([o, e].every(dort)).toBe(true); sonner(705, 262); expect(r.until(() => w.flags.fonderie === 1, 14)).toBe(true);
   });
 
+  it('la cape : la même règle qu\'au dortoir, porte fermée ou pendant la chasse', () => {
+    for (const bouge of [false, true]) {
+      // réveillé par la cloche sonnée à ses pieds, il vient ; voilé sans un geste, on n'est plus là
+      const { w, r, o, e } = start('porte'); r.walkTo(676, 184); r.ring(); r.press('veil', true); expect(r.until(() => [o, e].some(v => v.anim === 'penche_ecoute' && v.state === 'script'), 14)).toBe(true); r.wait(1.8);
+      if (bouge) { r.walkTo(w.player.pos.x - 60, w.player.pos.y + 20, { veiled: true, seconds: 1.5 }); expect(r.until(() => w.player.anim === 'snuffed', 4)).toBe(true); } else { r.wait(12); expect(w.player.frozen).toBe(false); expect(w.player.pos.y).toBeLessThan(200); expect([o, e].every(dort)).toBe(true); expect(w.flags.fonderie).toBeUndefined(); }
+    }
+    const { w, r } = start('chasse'); r.press('veil', true); r.wait(1); w.hero.teleport({ x: 640, y: 230 }); r.wait(60); expect(w.player.frozen).toBe(false); expect(Math.round(w.player.pos.x)).toBe(640);
+  });
+
   it('des deux côtés, sur chaque pierre, et par terre assez loin', () => {
     for (const [x, y, hx, hy] of [[851, 190, 870, 262], [731, 190, 664, 256], [660, 204, 668, 276]] as const) { const { w, r, composer, sonner } = start('porte'); composer(x, y); sonner(hx, hy); expect(r.until(() => w.flags.fonderie === 1, 16), `${x},${y}`).toBe(true); }
   });

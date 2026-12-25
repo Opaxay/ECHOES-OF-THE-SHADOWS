@@ -11,6 +11,8 @@ import { sunLight } from './soleil';
 
 /** Ce que ses bottes couvrent de sol, px, et la finesse de lecture. */
 const PIEDS = { w: 10, h: 5, cell: 2.5 };
+/** À moins de tant de px d'une ombre franche, on n'est pas perdu : le doute est au joueur. */
+const DOUTE = 7, AUTOUR: readonly (readonly [number, number])[] = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 /** s pour redevenir tout entier à l'ombre ; en dessous de `seuil` on ne voit encore rien ; pâleur juste avant de se défaire */
 const REPOS = 1.6, SEUIL = .1, FIN = .56;
 
@@ -44,11 +46,14 @@ export class Jour {
     return n / m.bits.length;
   }
 
+  /** L'ombre est-elle à portée de botte ? */
+  private frole(at: Vec2) { return AUTOUR.some(([x, y]) => this.shade({ x: at.x + x * DOUTE, y: at.y + y * DOUTE }) > .95); }
+
   update(dt: number) {
     const w = this.w, p = w.player; if (this.active) return; if (!w.sunHurts && this.k <= 0) { this.pale = 0; if (this.dit >= 0) this.entend(-1); return; }
     const s = w.sunHurts && p.z <= 0 ? this.shade(p.pos) : 1, libre = !p.frozen && !w.inEcho && !w.inSnuff;
-    // dans une scène, le soleil attend ; l'ombre, elle, repose toujours
-    if (s < .5) { if (libre) this.k = Math.min(1, this.k + dt * (1 - s) / w.sunHurts); } else this.k = Math.max(0, this.k - dt * s / REPOS);
+    // dans une scène, le soleil attend ; l'ombre, elle, repose toujours. Au bord même, le compte s'arrête sans redescendre
+    if (s < .5) { if (libre && !this.frole(p.pos)) this.k = Math.min(1, this.k + dt * (1 - s) / w.sunHurts); } else this.k = Math.max(0, this.k - dt * s / REPOS);
     this.ecoute(dt, s, libre); this.pale = clamp((this.k - SEUIL) / (1 - SEUIL), 0, 1) ** 1.3 * FIN;
     if ((this.tic -= dt) <= 0 && s > .95 && w.hero.canAct && p.z <= 0 && !w.nearVoid(p.pos.x, p.pos.y, 6)) { this.tic = .2; this.pas.push({ ...p.pos }); if (this.pas.length > 60) this.pas.shift(); }
     if (this.k >= 1 && libre) { this.active = true; w.system.run(this.defait()); }

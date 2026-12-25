@@ -131,7 +131,7 @@ const LUMIERES: Light[] = [
   { id: 'poele', pos: { x: P.poele.x, y: P.poele.y + 24, z: 10 }, radius: 132, color: [1, .42, .16], intensity: .8, flicker: .28, castsShadow: true },
   { id: 'sous_porte', pos: { x: (P.porte.x0 + P.porte.x1) / 2, y: P.nord + 9, z: 3 }, radius: 62, color: [1, .36, .13], intensity: .62, flicker: .3, castsShadow: false },
   // la porte par où l'on vient d'entrer laisse passer un peu de la nuit bleue de la nef
-  { id: 'seuil_nef', pos: { x: V.axe, y: V.sud + 6, z: 78 }, radius: 170, color: [.42, .68, 1], intensity: .5, flicker: 0, castsShadow: false },
+  { id: 'seuil_nef', pos: { x: V.axe, y: V.sud + 8, z: 30 }, radius: 170, color: [.42, .68, 1], intensity: .5, flicker: 0, castsShadow: false },
   { id: 'fonderie', pos: { x: V.axe, y: V.nord + 6, z: 34 }, radius: 330, color: [1, .43, .17], intensity: .95, flicker: .2, castsShadow: true },
 ];
 

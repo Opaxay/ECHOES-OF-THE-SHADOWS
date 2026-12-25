@@ -57,6 +57,43 @@ describe('le dortoir', { timeout: 120_000 }, () => {
     const c = start('vestiaire'); for (let i = 0; i < 12 && !c.pris(); i++) c.r.walkTo(736, 500, { seconds: 1 }); expect(c.pris()).toBe(1); expect(c.r.until(() => !c.w.player.frozen, 30)).toBe(true); expect(c.w.player.pos.x).toBeLessThan(480); expect(c.w.flags.dortoir_porte).toBe(1); expect(c.d.nef() && c.d.passer()).toBe(true);
   });
 
+  // ───── ce qui a perdu le premier joueur ─────
+  it('ce qu\'il prend, il le regarde ; et le lieu rend tout', () => {
+    const { w, r, log } = start('reveil'); r.wait(3); r.tap('use'); r.until(() => !w.player.frozen, 15); const n = w.extraSprites.length, l = w.lights.length; r.use('casque'); let vu = 0; r.until(() => { if (w.extraSprites.length > n) vu++; return !w.player.frozen; }, 8);
+    expect(vu / 60).toBeGreaterThan(1.5); expect(w.extraSprites.length).toBe(n); expect(w.lights.length).toBe(l); expect(log.some(q => q.includes('bell'))).toBe(true); expect(w.player.anim).toBeNull(); expect(w.player.hasHelmet).toBe(true); expect(w.player.helmet).toBe(false);
+  });
+  it('l\'arche : jamais tête nue, toujours sous la cloche, et personne ne s\'éveille tant qu\'il est devant', () => {
+    const nu = start('vestiaire', CLOCHE); nu.w.hero.teleport({ x: 736, y: 552 }); for (let i = 0; i < 14; i++) nu.r.walkTo(736 + (i % 3 - 1) * 24, 460, { near: 2, seconds: 2 }); expect(nu.sorties).toEqual([]); expect(nu.pris()).toBe(0); expect(nu.w.flags.dortoir_tete).toBeUndefined();
+    expect(nu.r.helmet(true)).toBe(true); nu.r.walkTo(736, 506, { near: 3, seconds: 3 }); expect(nu.r.until(() => nu.w.flags.dortoir_tete === 1, 16)).toBe(true); nu.r.helmet(false); nu.r.walkTo(736, 470, { near: 2, seconds: 4 }); nu.r.wait(1.5); expect(nu.sorties).toEqual(['fonderie:start']); expect(nu.pris()).toBe(0);
+    const la = start('vestiaire', CLOCHE); la.w.hero.teleport({ x: 736, y: 552 }); la.r.helmet(true); la.r.walkTo(736, 506, { near: 3, seconds: 3 }); expect(la.r.until(() => la.w.flags.dortoir_tete === 1, 6)).toBe(true);
+  });
+  it('la cape se montre une fois, dès la sortie de la chambre', () => {
+    const { w, r, pris } = start('casque', { dortoir_cloche: 1 }); r.wait(1); r.until(() => !w.player.frozen, 20); for (let i = 0; i < 40 && !w.flags.dortoir_cape; i++) r.walkTo(280, 1462, { near: 3, seconds: .2 }); expect(r.until(() => w.player.anim === 'veiled', 12)).toBe(true); expect(r.until(() => !w.player.frozen, 12)).toBe(true); expect(w.flags.dortoir_cape).toBe(1); expect(w.player.anim).toBeNull(); expect(pris()).toBe(0);
+    r.wait(8); expect(w.watchers.filter(v => v.standing).every(v => v.state === 'dort')).toBe(true);
+  });
+  it('voilé et immobile, personne ne nous trouve ; un pas sous sa main, et il nous tient', () => {
+    for (const bouge of [false, true]) {
+      const { w, r, d, pris } = start('jour', CLOCHE); d.coup(); r.until(() => !w.watchers.some(v => v.anim === 'salue'), 6); r.press('veil', true); r.wait(.5); const v = w.watchers.filter(q => q.standing).sort((a, b) => Math.hypot(a.pos.x - w.player.pos.x, a.pos.y - w.player.pos.y) - Math.hypot(b.pos.x - w.player.pos.x, b.pos.y - w.player.pos.y))[0]!;
+      v.pos = { x: w.player.pos.x + 70, y: w.player.pos.y }; v.state = 'ronde'; v.hearing = 380; w.noise(w.player.pos, 120); expect(r.until(() => v.anim === 'penche_ecoute', 6)).toBe(true); r.wait(1.8); if (bouge) r.walkTo(w.player.pos.x - 40, w.player.pos.y, { veiled: true, seconds: 1 }); r.wait(bouge ? 3 : 12);
+      expect(pris(), `${bouge}`).toBe(bouge ? 1 : 0); if (!bouge) expect(v.state).toBe('dort');
+    }
+    // au vestiaire, celui qui se lève vient droit sur l'entrée : c'est là qu'il se voilait, et qu'il était pris
+    const p = start('vestiaire', CLOCHE); p.r.press('veil', true); p.r.wait(60); expect(p.pris()).toBe(0);
+  });
+  it('la porte : tenir continue de pousser, et marcher contre elle ne réveille personne', () => {
+    for (const avant of [0, 1.3, 3.1]) { const { w, r, d, pris } = start('porte', CLOCHE); d.coup(); r.wait(avant); r.walkTo(382, 196, { near: 3, seconds: 2 }); d.coup(); r.use('porte'); r.press('use', true); expect(r.until(() => w.flags.dortoir_porte === 1, 14), `${avant}`).toBe(true); expect(pris()).toBe(0); r.press('use', false); }
+    const { w, r, d, log, input, debout } = start('porte', CLOCHE); r.wait(3); input.injectMove({ x: 0, y: -1 }); r.wait(6); expect(w.player.anim).toBe('push_rotate'); expect(log.filter(q => q === 'gate').length).toBe(1); expect(debout()).toBe(0);
+    // et l'appui donné en s'appuyant compte comme un autre
+    d.coup(); r.tap('use'); r.wait(.6); expect(log.filter(q => q === 'bronze_push').length).toBe(1); r.wait(2); expect(w.player.anim).toBe('push_rotate'); input.injectMove({ x: 0, y: 0 }); r.wait(.2); expect(w.player.anim).toBeNull(); expect(w.flags.dortoir_porte).toBeUndefined();
+  });
+  it('le vieux bronze et les bouts de chaîne répondent, sans éveiller personne', () => {
+    const { w, r, log, debout, pris } = start('poele', CLOCHE); r.wait(2); for (const [id, x, y, son] of [['poele', 240, 966, 'bell_cracked'], ['chaine0', 47, 860, 'chain'], ['chaine1', 431, 676, 'chain']] as const) { w.hero.teleport({ x, y }); r.wait(.4); const n = log.filter(q => q === son).length; expect(r.use(id), id).toBe(true); r.wait(1); expect(log.filter(q => q === son).length, id).toBe(n + 1); expect(w.player.frozen, id).toBe(false); }
+    w.hero.teleport({ x: 240, y: 990 }); r.wait(.5); const n = log.filter(q => q === 'bell_cracked').length; r.ring(); r.wait(1.2); expect(log.filter(q => q === 'bell_cracked').length).toBe(n + 1); expect(debout()).toBe(0); expect(pris()).toBe(0);
+  });
+  it('au vestiaire, on voit l\'heure manquer avant que rien ne remue', () => {
+    const { w, r } = start('vestiaire', CLOCHE); r.wait(5); const q = () => w.watchers.filter(v => v.id !== 'portier' && v.anim === 'salue').length; expect(r.until(() => q() === 0, 4)).toBe(true); expect(r.until(() => q() > 8, 4)).toBe(true); expect(w.time).toBeLessThan(9); expect(r.until(() => q() === 0, 3)).toBe(true);
+  });
+
   it('le souvenir : entier ou quitté en route, il rend tout', () => {
     for (const s of [2, 12, 26, 34, null]) {
       const { w, r, d, log } = start('reveil'); d.lever(); r.wait(12); r.ring(); expect(r.until(() => w.inEcho, 2)).toBe(true); const n = w.extraSprites.length; if (s) { r.wait(s); r.tap('cancel'); } expect(r.until(() => !w.inEcho, 70), `${s}`).toBe(true); r.wait(3);

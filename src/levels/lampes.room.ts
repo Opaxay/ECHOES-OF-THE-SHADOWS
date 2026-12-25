@@ -104,6 +104,8 @@ const LUMIERES: Light[] = [
 const occ = (x0: number, y0: number, x1: number, y1: number, z1: number, noSupport = true): Occluder => ({ kind: 'box', x0, x1, y0, y1, z0: 0, z1, ...(noSupport ? { noSupport } : {}) });
 export const LAMPES: RoomDef = {
   id: 'lampes',
+  // devant la lanterne la touche change de geste, mais la cloche ne quitte pas son dos
+  ceinture: true,
   art: { id: 'lampes', w: G.w, h: G.h, albedo: 'art/rooms/lampes.albedo.png', geo: 'art/rooms/lampes.geo.png', mat: 'art/rooms/lampes.mat.png', sun: 'art/rooms/lampes.sun.png' },
   screens: [
     // le mur clair de la loge : la couche, puis la place d'une échelle

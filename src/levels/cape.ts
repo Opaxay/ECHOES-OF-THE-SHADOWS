@@ -28,10 +28,10 @@ export class Cape {
   get fondu() { return this.tient || this.w.player.anim === 'veiled'; }
   private son(id: SfxId, at: Vec2, gain: number) { this.w.audio.sfx(id, { x: at.x, y: at.y, gain }); }
 
-  /** À chaque pas du lieu, avec ceux qui sont debout. Un seul se penche ; les autres le laissent faire et rentrent. */
+  /** À chaque pas du lieu, avec ceux qui sont debout. Celui qui cherche vient voir ; celui dont la ronde passe sur nous s'arrête aussi. Un seul se penche, les autres le laissent faire et rentrent. */
   update(geants: readonly Watcher[]) {
     if (!this.tient || this.w.inEcho) return;
-    for (const v of geants) { if (v.state !== 'cherche' || loin(v.pos, this.w.player.pos) > CAPE.pres) continue; if (this.sur) v.state = 'retour'; else { this.sur = v; this.w.run(this.pencher(v)); } }
+    for (const v of geants) { const d = loin(v.pos, this.w.player.pos); if (v.state === 'cherche' ? d > CAPE.pres : v.state !== 'ronde' || d > CAPE.bras) continue; if (this.sur) v.state = 'retour'; else { this.sur = v; this.w.run(this.pencher(v)); } }
   }
   private *pencher(v: Watcher): Script {
     const w = this.w; let perdu = false; const tenu = () => { perdu ||= !this.tient; return perdu; };
@@ -43,14 +43,14 @@ export class Cape {
   }
   /**
    * La première fois, c'est lui qui la tire sur lui, d'instinct : on voit ce qu'elle fait avant d'en avoir besoin. Le lieu tient le héros, et le rend après.
-   * Le géant finit debout au-dessus d'un lit vide de bruit ; `rentre` le ramène.
+   * Il ne la lâche qu'une fois le géant rendormi : ça aussi, on le voit.
    */
   *montrer(v: Watcher): Script {
     const w = this.w, p = w.player; this.sur = v; v.state = 'script'; v.anim = 'remue'; v.animTime = 0; yield .5; this.son('watcher_toll', v.pos, .5); yield .5;
     p.facing = Math.abs(v.pos.x - p.pos.x) > 12 ? (v.pos.x > p.pos.x ? 'e' : 'w') : v.pos.y > p.pos.y ? 's' : 'n'; w.audio.hush?.({ depth: .85, fade: .8, keep: ['breath_giant', 'cape', 'watcher_step', 'watcher_toll', 'hour'] });
     try {
       const vient = venir(w, v, { ...p.pos }, 58); let t = 0; for (let n = vient.next(); !n.done; n = vient.next()) { if (t < .3 && (t += PAS) >= .3) { p.anim = 'veiled'; this.son('cape', p.pos, 1); } yield n.value; }
-      p.anim = 'veiled'; v.anim = 'penche_ecoute'; v.animTime = 0; yield 1.2; this.son('breath_giant', v.pos, .9); yield CAPE.ecoute - .7; v.anim = 'idle'; yield 1; this.o.rentre(v); yield .6;
+      p.anim = 'veiled'; v.anim = 'penche_ecoute'; v.animTime = 0; yield 1.2; this.son('breath_giant', v.pos, .9); yield CAPE.ecoute - .7; v.anim = 'idle'; yield .6; this.o.rentre(v); t = 0; yield () => v.state === 'dort' || (t += PAS) > 4;
     } finally { p.anim = null; this.sur = null; w.audio.hush?.(null, 1.2); }
   }
 }

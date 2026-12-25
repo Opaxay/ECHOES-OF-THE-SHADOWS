@@ -6,8 +6,10 @@
  */
 import type { DrawSprite, Flip, Frame, ItemId, MusicId, PlacedObject, SfxId, Vec2, Vec3 } from '../core/types';
 import type { Level, Script, Watcher, World } from './api';
+import { Cape } from './cape';
 import { veillee } from './fonderie.echos';
 import { FONDERIE, FONDERIE_GEO as G, FONDERIE_SPRITES as SPRITES, OREILLE, pocheOmbre, PORTE_FERMEE } from './fonderie.room';
+import { Nuit } from './nuit';
 import { pendant } from './seuil.echos';
 
 const S = FONDERIE.spawn, P = G.porte, C = G.chariot, MUR = { x: P.x0, y: 0, w: P.x1 - P.x0, h: 148 };
@@ -46,7 +48,7 @@ export default function fonderie(): Level {
   const poche = pocheOmbre(0), poches = Array.from({ length: SPRITES.poche.frames }, (_, i) => pocheOmbre((i - 4) * 2.5)); salle.occluders.push(...poche);
   /** tient : la porte est fermée, on peut essayer. epreuve : l'un d'eux vient. ouverte, chasse : les deux issues. */
   let w!: World, etape: 'tient' | 'epreuve' | 'ouverte' | 'chasse' = 'tient', t = 0, cran: number = C.depart, musique = '', occupe = false, sorti = false, encore = false;
-  let ouest!: Watcher, est!: Watcher, chariot!: PlacedObject;
+  let ouest!: Watcher, est!: Watcher, chariot!: PlacedObject, cape!: Cape; const nuit = new Nuit(1.9, false);
   /** ce qu'on guette après un coup de cloche */
   const guet = { reste: 0, agi: false, de: { x: 0, y: 0 } as Vec2 };
   /** les cinq secondes */
@@ -197,6 +199,8 @@ export default function fonderie(): Level {
       if (point === 'start' || point === 'dortoir') for (const k of Object.keys(f)) if (k.startsWith('fonderie')) delete f[k];
       for (const l of w.lights) feux.set(l.id, { i: l.intensity, r: l.radius });
       if (point === 'ouverte') f.fonderie = 1; if (point === 'chasse') f.fonderie = -1; const issue = f.fonderie ?? 0; etape = issue > 0 ? 'ouverte' : issue < 0 ? 'chasse' : 'tient';
+      // la même règle qu'au dortoir : voilé et immobile, il n'y a personne
+      cape = new Cape(w, { pris: v => { if (!occupe) { occupe = w.player.frozen = true; w.run(prendre(v)); } }, rentre: v => { if (etape === 'chasse') v.state = 'retour'; else w.run(rendormir(v)); } });
       ouest = naitre('geant_o'); est = naitre('geant_e'); cran = borne(f.fonderie_cran ?? C.depart, 0, C.crans.length - 1); chariot = w.addObject('chariot', { x: C.x, y: C.crans[cran]!, z: 0 }, 0, 0, { pickable: false }); rouler(C.crans[cran]!); borner();
       w.addObject('tas_fondeur', { ...G.adieu.tas, z: 0 }, 0, 0, { pickable: false });
       // la robe vient du dortoir, dans le sac ; le seau est sous sa goutte
@@ -212,14 +216,14 @@ export default function fonderie(): Level {
       if (occupe && p.frozen && p.anim === null && !w.inEcho && w.input.pressed('lantern')) p.helmet = !p.helmet;
       if (occupe && w.input.pressed('use')) encore = true;
       if (Math.abs(tirage.k - tirage.vers) > .001) { tirage.k += borne(tirage.vers - tirage.k, -dt / 2.2, dt / 2.2); feu(); }
-      goutter(dt); balancer(dt); lire(dt); tenir(dt);
+      goutter(dt); balancer(dt); lire(dt); tenir(dt); nuit.update(w, dt, undefined, cape.fondu); if (!occupe && (etape === 'tient' || etape === 'chasse')) cape.update(geants());
       if (porte.images && porte.k > 0) { if (!porte.s) w.extraSprites.push(porte.s = { frame: porte.images[0]!, ...SPRITES.porte.at }); porte.s.frame = porte.images[Math.round(porte.k * (porte.images.length - 1))]!; }
       if (etape === 'tient' && !occupe && !w.flags.fonderie_porte && p.pos.x > 640 && geants().every(v => v.state === 'dort')) { w.flags.fonderie_porte = 1; reprise('porte'); }
       if (!sorti && porte.k >= 1 && !occupe && p.pos.y < G.wallY + 1 && Math.abs(p.pos.x - P.cx) < P.course) { sorti = true; w.run(sortir()); }
     },
     onUse(_, id) { if (occupe) encore = true; else if (!w.inEcho && etape === 'tient' && id in sens) w.run(pousser(sens[id as keyof typeof sens])); },
     onBell() { if (etape === 'epreuve') rompre(); else if (etape === 'tient' && !occupe) { guet.reste = K.ecoute; guet.agi = false; guet.de = { ...w.player.pos }; } },
-    onCaught(_, v) { if (occupe || w.player.frozen || etape === 'ouverte' || etape === 'epreuve') return true; occupe = w.player.frozen = true; w.run(prendre(v)); return true; },
+    onCaught(_, v) { if (occupe || w.player.frozen || etape === 'ouverte' || etape === 'epreuve' || cape.tient) return true; occupe = w.player.frozen = true; w.run(prendre(v)); return true; },
   };
   function* sortir(): Script { const p = w.player, y = p.pos.y; occupe = p.frozen = true; p.facing = 'n'; p.anim = 'walk'; w.run(pendant(.9, k => { p.pos.y = y - 22 * k; })); w.goto('lampes', 'start'); }
 }
