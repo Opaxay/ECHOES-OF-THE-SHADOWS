@@ -98,6 +98,8 @@ export const SOLUTION: Record<string, Aide> = {
     r.walkTo(798, 140, { seconds: 4 }); r.wait(3); libre();
   },
   cour: (r, w, input, libre) => {
+    // oubliée dans la ruelle, elle se reprend comme on est venu : en attendant sous le porche que le géant s'éloigne
+    if (!w.lantern.carried && w.lantern.pos.x < 300 && w.player.pos.x > 300) { const g = w.watchers[0]!; r.walkTo(350, 266); r.until(() => g.state === 'ronde' && g.facing < 0 && g.pos.x < 200, 60); r.walkTo(162, 232, { veiled: true }); r.press('veil', true); r.until(() => g.state === 'ronde' && g.pos.x > 225, 60); r.press('veil', false); }
     r.stow(); r.takeLantern(); const v = w.watchers[0]!, moudre = () => { r.use('treuil'); r.press('use', true); r.wait(12); r.press('use', false); r.wait(.3); };
     if (w.flags.cour === undefined) {
       if (w.player.pos.x < 300) { r.walkTo(162, 232, { veiled: true }); r.press('veil', true); r.until(() => v.state === 'ronde' && v.pos.x < 110, 60); r.press('veil', false); r.walkTo(420, 262); }

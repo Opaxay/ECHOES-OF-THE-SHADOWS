@@ -110,7 +110,13 @@ describe('la cour', { timeout: 120_000 }, () => {
   });
 
   it('la rafale le laisse entrevoir, mais ne répond pas à notre place', () => {
-    for (const [x, y] of [[560, 262], [640, 262], [720, 280]] as const) { const c = start('barque'), { w, r } = c; c.loin(); r.walkTo(x, y); for (let i = 0; i < 14; i++) { c.signe(); r.wait(.35); expect(w.player.frozen, `${x} ${w.time}`).toBe(false); } }
+    for (const grace of [0, .6, 1]) for (const via of [false, true]) { const c = start('barque'), { w, r } = c; c.loin(); w.grace = grace; if (via) r.walkTo(480, 250); r.walkTo(560, 262); r.until(() => w.time > 9, 12); for (let i = 0; i < 9; i++) { c.signe(); r.wait(.35); expect(w.player.frozen, `${grace} ${w.time}`).toBe(false); } }
+  });
+
+  it('oubliée dans la ruelle, la lanterne se reprend, et on en revient', () => {
+    const { w, r, v } = start('barque', [], { cour_vue: 1, cour_barricade: 1, cour_barque: 1 }); w.lantern.carried = w.lantern.lit = false; Object.assign(w.lantern.pos, { x: 26, y: 292, z: 0 });
+    r.walkTo(350, 266); expect(r.until(() => v.state === 'ronde' && v.facing < 0 && v.pos.x < 200, 60)).toBe(true); r.walkTo(162, 232, { veiled: true }); r.press('veil', true); expect(r.until(() => v.state === 'ronde' && v.pos.x > 225, 60)).toBe(true); r.press('veil', false);
+    expect(r.takeLantern()).toBe(true); r.walkTo(162, 232, { veiled: true }); r.press('veil', true); expect(r.until(() => v.state === 'ronde' && v.pos.x < 110, 60)).toBe(true); r.press('veil', false); r.walkTo(420, 262); expect(w.lantern.carried).toBe(true); expect(w.player.pos.x).toBeGreaterThan(400);
   });
 
   it('garde le chapeau en main quand on montre le treuil', () => {

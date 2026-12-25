@@ -102,10 +102,11 @@ Tout est mesuré dans les vraies salles (`src/levels/*.room.ts`) par `npx tsx to
 ### Lieu 2, la Cour (`src/levels/cour.ts`)
 - **Passer la ruelle** : attendre voilé sous le porche (162, 232) que le géant s'éloigne. Il court à notre vitesse s'il nous repère ou nous entend courir : dans la ruelle, marcher.
 - **Le treuil** (hotspot `treuil`) : tenir ou tapoter. Barrée, la barque bute à x 630 ; dénouer le `taquet` ; elle descend alors jusqu'à 470 et y roule seule dès qu'on lâche passé x 560. **On ne peut pas se bloquer** : une fois en place, la manivelle ne sait que l'en hisser (jusqu'à x 558) et la pente l'y ramène. À chaque bout, un choc et un cran qui saute. La barque en place, on se réveille au treuil (point `barque`).
-- **Ce qui efface la figure du drap** : la lampe de la boutique. La rafale (toutes les 10 à 14 s, et juste après chaque butée ou chaque main sur la lampe) pousse l'enseigne devant elle : on le voit 3 s, les yeux s'ouvrent ensuite.
+- **Ce qui efface la figure du drap** : la lampe de la boutique. La rafale (toutes les 10 à 14 s, et juste après chaque butée ou chaque main sur la lampe) pousse l'enseigne devant elle : on le voit 3 s, les yeux s'ouvrent ensuite. La rafale ne fait que l'entrevoir : ce qu'elle découvre ne compte jamais pour une réponse (`sansVent`).
 - **Une issue** (`cour = 1`, grâce +.3) : prendre la `corde` du manteau, reculer jusqu'à (572, 262), lever la lanterne deux fois.
 - **L'autre** (`cour = -1`, grâce -.3) : le manteau du linge et le chapeau en (748, 254), au même point que le portemanteau (`valet`, qui porte le chapeau au départ et se rhabille d'un clic), lanterne en main vers (742, 291), lever deux fois.
 - **La lampe** (hotspot `lampe`) répond à la main, même de loin : elle la prend contre elle et la vue se tourne vers elle. Rien ne l'éteint que son geste à elle.
+- **La lanterne oubliée dans la ruelle** se reprend en sens inverse : attendre voilé sous le porche que le géant reparte vers l'est.
 - `tests/cour.test.ts` (vingt coups de treuil au hasard, puis la fin) ; `FINIR=1 npx tsx tools/singe.ts cour 0-9 3`.
 
 ### Lieu 3, l'Arche (`src/levels/arche.ts`)

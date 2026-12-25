@@ -113,7 +113,7 @@ export const SEUIL: RoomDef = {
     trappe: { x: 309, y: 297 },
     // objets : la hauteur de l'appui est dans HAUTEURS
     pot: { x: 323, y: 166 }, bois_cerf: { x: 516, y: 163 }, patere: { x: 768, y: 163 }, panier: { x: 787, y: 168 },
-    ouverte: { x: 715, y: 214 }, coffre: { x: 57, y: 256 },
+    ouverte: { x: 715, y: 214 }, fuite: { x: 715, y: 214 }, coffre: { x: 57, y: 256 },
     tas_niche: { x: 403, y: 153 }, volets: { x: 818, y: 163 }, porte: { x: 715, y: 163 }, verrou: { x: 700, y: 163 },
     mere: { x: 715, y: P.mur }, mere_atre: { x: 516, y: A.fond }, corbeau: { x: 812, y: 154 },
     E1: { x: 398, y: 262 }, E2: { x: 118, y: 182 }, E3: { x: 500, y: 188 }, E4: { x: 715, y: 192 },

@@ -78,7 +78,7 @@ export const MURS: RoomDef = {
   voids: [quad(P.fosse.x0, 0, P.fosse.x1, P.h)], profond: true,
   ambience: { ambient: [.10, .09, .22], ambientGround: [.07, .06, .16], sunDir: { x: 0, y: -.9, z: .4 }, sunColor: [0, 0, 0], fog: [.03, .02, .08], fogAmount: 0, shafts: [], echo: 0 },
   lights: [],
-  spawn: { start: { x: 30, y: 252 }, fosse: { x: 690, y: 252 }, arche: { x: 900, y: 252 }, rue: { x: 1196, y: 254 }, cour: { x: 1846, y: 296 }, gradins: { x: 2500, y: 312 } },
+  spawn: { start: { x: 30, y: 252 }, fosse: { x: 690, y: 252 }, arche: { x: 900, y: 252 }, rue: { x: 1196, y: 254 }, cour: { x: 1846, y: 296 }, gradins: { x: 2500, y: 312 }, ouvert: { x: 2790, y: 312 } },
   frames: [{ id: 'gradins', rect: { x: G.x0 + 60, y: 0, w: P.w, h: P.h }, focus: { x: CADRE.x + 240, y: CADRE.y + 135 }, bounds: CADRE, seconds: 2.6 }],
   guet: { x: 176, y: 228, z: 104 }, motes: 40, reach: 900,
 };
