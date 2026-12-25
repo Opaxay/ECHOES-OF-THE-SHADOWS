@@ -27,7 +27,7 @@ export class CartonDeFin {
   private readonly ground = new Float32Array(W * (H - HOR));
   private readonly fShadows: Field; private readonly fCrowd: Field;
   private readonly motes: { x: number; y: number; v: number; p: number }[] = [];
-  private crowdT = 0; private nextCrowd = 14; private nextFlick = 6; private flickT = 1;
+  private crowdT = 0; private nextCrowd = 6.4; private nextFlick = 6; private flickT = 1;
 
   constructor() {
     const shadows = setWord('SHADOWS', 356, { 3: -4 }), gh = Math.round(LEN + 8);
@@ -66,7 +66,7 @@ export class CartonDeFin {
   }
 
   /** Reprend du début ; le décor, long à peindre, est gardé. */
-  reset() { this.time = this.crowdT = 0; this.nextCrowd = 14; this.nextFlick = 6; this.flickT = 1; }
+  reset() { this.time = this.crowdT = 0; this.nextCrowd = 6.4; this.nextFlick = 6; this.flickT = 1; }
 
   update(dt: number) {
     this.time += dt;

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadGame, reach, reached, saveGame } from '../src/world/save';
+import { chapitre, garder, loadGame, reach, reached, saveGame } from '../src/world/save';
+import { completer, livreDe } from '../src/levels/livre.depart';
 import { PLEIN } from '../src/world/traces';
 import { play } from './world.kit';
 
@@ -35,4 +36,10 @@ describe('traces', () => {
     localStorage.setItem('echoes.partie', JSON.stringify({ ...old, traces: { bon: [1, 2], faux: 'x', pire: [1, null] } })); expect(loadGame()!.traces).toEqual({ bon: [1, 2] });
   });
   it('le dernier épisode atteint se garde à part et ne recule jamais', () => { expect(reached()).toBe(0); reach(1); reach(0); expect(reached()).toBe(1); localStorage.setItem('echoes.chapitres', 'oups'); expect(reached()).toBe(0); });
+  it('chaque chapitre garde son départ et sa route, sans toucher aux autres ; un livre vide se complète sans perdre ses pages', () => {
+    const d = (level: 'puits' | 'toits', checkpoint: string, journal: string[]) => ({ version: 1 as const, level, checkpoint, bag: [], grace: 0, flags: {}, journal, playSeconds: 1 });
+    garder(0, 'ici', d('puits', 'ami', ['chien_balle'])); garder(1, 'depart', d('toits', 'start', ['chien_balle', 'corbeau'])); garder(1, 'ici', d('toits', 'haut', [])); garder(1, 'ici', null);
+    expect(chapitre(0, 'ici')!.checkpoint).toBe('ami'); expect(chapitre(1, 'depart')!.journal).toEqual(['chien_balle', 'corbeau']); expect(chapitre(1, 'ici')).toBeNull(); expect(chapitre(2, 'depart')).toBeNull();
+    expect(livreDe(0)).toEqual([]); expect(livreDe(1)).toContain('corbeau'); expect(completer(1, ['temoin', 'corbeau'])).toEqual([...livreDe(1), 'temoin']);
+  });
 });

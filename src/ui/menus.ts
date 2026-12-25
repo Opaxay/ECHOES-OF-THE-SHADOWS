@@ -9,7 +9,9 @@ import { tr, type Key } from './strings';
 import { DISPLAY, drawCandle, drawLantern, TEXT, Wall, type Lamp } from './wall';
 import { field, limb, robe, type Field } from './lettering';
 
-export type PageId = 'pause' | 'options' | 'keys' | 'credits' | 'confirm';
+export type PageId = 'pause' | 'options' | 'keys' | 'credits' | 'confirm' | 'enRoute';
+/** pages qui posent une question */
+const QUESTION = (id: PageId) => id === 'confirm' || id === 'enRoute';
 interface Row {
   id: string; label: Key;
   /** curseur : 0..1 par dixièmes */ slider?: 'master' | 'music' | 'sfx' | 'bright';
@@ -31,6 +33,7 @@ export const ROWS: Record<PageId, Row[]> = {
   keys: [...REMAPPABLE.flatMap((a): Row[] => { const row: Row = { id: 'bind', label: a as Key, bind: a }; return a === 'flip' ? [{ id: 'bind', label: 'rotR', bind: 'rotR', fixed: true }, row] : [row]; }), act('reset', 'reset'), act('back', 'back')],
   credits: [act('back', 'back')],
   confirm: [act('yes', 'yes'), act('no', 'no')],
+  enRoute: [act('ici', 'whereLeft'), act('debut', 'fromStart'), act('no', 'back')],
 };
 interface Layout { title?: Key; y: number; pitch: number; axis: number; lampX: number; r: number; centered: boolean }
 const LAYOUT: Record<PageId, Layout> = {
@@ -39,6 +42,7 @@ const LAYOUT: Record<PageId, Layout> = {
   keys: { title: 'keys', y: 35, pitch: 14, axis: 196, lampX: 52, r: 180, centered: false },
   credits: { title: 'credits', y: 232, pitch: 16, axis: 240, lampX: 96, r: 215, centered: true },
   confirm: { y: 146, pitch: 20, axis: 240, lampX: 192, r: 150, centered: true },
+  enRoute: { y: 146, pitch: 20, axis: 240, lampX: 170, r: 160, centered: true },
 };
 /** hauteur de la ligne `i` d'une page */
 export const rowY = (p: PageId, i: number) => { const l = LAYOUT[p], rows = ROWS[p]; return l.y + i * l.pitch + (rows[i]?.id === 'back' && rows.length > 2 ? (p === 'keys' ? 1 : 6) : 0) + (p === 'keys' && !rows[i]?.bind ? 4 : 0); };
@@ -66,7 +70,7 @@ export class Menus {
   get visible() { return this.a > 0; }
   get page() { return this.stack[this.stack.length - 1]?.id ?? null; }
   /** Une question sur le mur, oui ou non ; la réponse sort de `update`. */
-  ask(question: Key) { this.question = question; this.push('confirm'); }
+  ask(question: Key) { this.question = question; this.push(question === 'midway' ? 'enRoute' : 'confirm'); }
   push(id: PageId) {
     if (!this.stack.length) { this.lamp.y = -30; this.lamp.k = 0; this.lamp.vy = 0; }
     this.stack.push({ id, sel: id === 'confirm' ? 1 : 0 }); this.shown = id; this.pageT = 0; this.lamp.x = LAYOUT[id].lampX;
@@ -95,7 +99,7 @@ export class Menus {
     // revenir en arrière marche depuis toutes les lignes, avant tout réglage
     if (input.pressed('cancel') || p.back) {
       if (this.stack.length > 1) { this.pop(); return null; }
-      this.audio.sfx('ui_back'); return top.id === 'pause' ? 'resume' : top.id === 'confirm' ? 'no' : (this.close(), 'closed');
+      this.audio.sfx('ui_back'); return top.id === 'pause' ? 'resume' : QUESTION(top.id) ? 'no' : (this.close(), 'closed');
     }
     if (input.pressed('pause')) { if (top.id === 'pause') return 'resume'; if (input.device === 'pad') { this.pop(); return this.open ? null : 'closed'; } }
 
@@ -143,7 +147,7 @@ export class Menus {
     wall.draw(b, lamps, .8 * easeOut(this.a), opaque, this.a);
     if (l.title) wall.write(b, DISPLAY, T(l.title), 240, id === 'pause' ? 72 : id === 'keys' ? 9 : 20, lamp, { align: 'center', hot: true, k });
     if (id === 'credits') this.credits(b, lamp, k);
-    if (id === 'confirm') wall.write(b, TEXT, T(this.question), 240, 102, lamp, { align: 'center', hot: true, k });
+    if (QUESTION(id)) wall.write(b, TEXT, T(this.question), 240, 102, lamp, { align: 'center', hot: true, k });
 
     rows.forEach((r, i) => {
       const y = rowY(id, i), hot = i === sel, text = T(r.label).replace('{}', o.latch ? '' : T('hold'));
@@ -160,7 +164,7 @@ export class Menus {
       } else if (r.bind) this.bindings(b, r.bind, x, y, lamp, hot, k);
     });
     // un clou sous la question : la chaîne ne doit pas la barrer
-    drawLantern(b, id === 'confirm' ? this.lamp.x : lamp.x, lamp.y, this.time, { lit: this.lamp.k, ...(id === 'confirm' ? { nail: 122 } : {}) });
+    drawLantern(b, QUESTION(id) ? this.lamp.x : lamp.x, lamp.y, this.time, { lit: this.lamp.k, ...(QUESTION(id) ? { nail: 122 } : {}) });
   }
   private arrow(b: Buf, x: number, y: number, k: number) { const d = Math.floor(this.time * 2.5) % 2; for (let n = 0; n < 4; n++) for (let j = -n; j <= n; j++) if (Math.abs(j) === n || n === 3) continue; else b.blend(x + d + 3 - n, y + 5 + j, hex('ffe0a0'), k); }
   private bindings(b: Buf, a: Action, x: number, y: number, lamp: Lamp, hot: boolean, k: number) {

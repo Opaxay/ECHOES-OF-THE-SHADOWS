@@ -3,7 +3,7 @@ import type { Lang } from './options';
 
 const FR = {
   continue: 'Continuer', new: 'Nouvelle partie', chapters: 'Chapitres', options: 'Options', credits: 'Crédits', quit: 'Quitter', begin: 'Appuyez pour commencer',
-  overwrite: 'Une partie est en cours. La recommencer ?', replace: 'Remplacer la partie en cours ?', unseen: 'Pas encore atteint. L’ouvrir ?', yes: 'Oui', no: 'Non',
+  overwrite: 'Une partie est en cours. La recommencer ?', midway: 'Ce chapitre est déjà commencé.', whereLeft: 'Reprendre en route', fromStart: 'Depuis le début', unseen: 'Pas encore atteint. L’ouvrir ?', yes: 'Oui', no: 'Non',
   pause: 'Pause', resume: 'Reprendre', toTitle: 'Écran titre',
   lang: 'Langue', langName: 'Français', master: 'Volume', music: 'Musique', sfx: 'Sons', fullscreen: 'Plein écran', scale: 'Taille d’affichage', bright: 'Luminosité', auto: 'Automatique',
   rumble: 'Vibration', shake: 'Réduire les secousses', flash: 'Réduire les flashs', latch: 'Gestes maintenus', keep: 'Tenir', once: 'Un appui', pad: 'Boutons affichés', keys: 'Touches', back: 'Retour',
@@ -15,7 +15,7 @@ const FR = {
 export type Key = keyof typeof FR;
 const EN: Record<Key, string> = {
   continue: 'Continue', new: 'New game', chapters: 'Chapters', options: 'Options', credits: 'Credits', quit: 'Quit', begin: 'Press to begin',
-  overwrite: 'A game is in progress. Start over?', replace: 'Replace the game in progress?', unseen: 'Not reached yet. Open it?', yes: 'Yes', no: 'No',
+  overwrite: 'A game is in progress. Start over?', midway: 'This chapter is already under way.', whereLeft: 'Pick up where I left', fromStart: 'From the beginning', unseen: 'Not reached yet. Open it?', yes: 'Yes', no: 'No',
   pause: 'Paused', resume: 'Resume', toTitle: 'Title screen',
   lang: 'Language', langName: 'English', master: 'Volume', music: 'Music', sfx: 'Sounds', fullscreen: 'Full screen', scale: 'Display size', bright: 'Brightness', auto: 'Automatic',
   rumble: 'Vibration', shake: 'Reduce screen shake', flash: 'Reduce flashes', latch: 'Held gestures', keep: 'Hold', once: 'Press once', pad: 'Button icons', keys: 'Controls', back: 'Back',

@@ -13,7 +13,8 @@ import { createWorld, type GameWorld, type Progress } from './world/index';
 import { quietAudio } from './world/quiet';
 import { prepareShapes } from './world/shadowmask';
 import { Robot } from './world/robot';
-import { clearGame, loadGame, reach, reached, saveGame } from './world/save';
+import { completer, livreDe } from './levels/livre.depart';
+import { chapitre, clearGame, garder, loadGame, reach, reached, saveGame } from './world/save';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('game'), overlay = $<HTMLCanvasElement>('ui'), ember = $('ember'), fr = /^fr/i.test(navigator.language), params = new URLSearchParams(location.search);
@@ -58,22 +59,29 @@ class Game {
 
   // ───── parties ─────
   private async title() {
-    this.phase = 'load'; this.world.quiet(); for (const a of this.ui.titleArt()) await this.renderer.loadRoom(a); const d = loadGame(), far = Math.max(reached(), d ? episodeOf(d.level) : 0);
-    this.ui.openTitle({ canContinue: d !== null, chapters: EPISODES.map((_, i) => i <= far) }); this.phase = 'title';
+    this.phase = 'load'; this.world.quiet(); for (const a of this.ui.titleArt()) await this.renderer.loadRoom(a); const d = loadGame(), ou = d ? episodeOf(d.level) : 0, far = Math.max(reached(), ou);
+    if (d && !chapitre(ou, 'depart') && !chapitre(ou, 'ici') && d.checkpoint !== EPISODES[ou]!.checkpoint) garder(ou, 'ici', this.entier(d)); // une partie d'avant que chaque chapitre ait sa place
+    this.ui.openTitle({ canContinue: d !== null, chapters: EPISODES.map((_, i) => i <= far), enRoute: EPISODES.map((_, i) => chapitre(i, 'ici') !== null) }); this.phase = 'title';
   }
   private async start(d: SaveData | null) {
-    if (!d) clearGame(); this.visit = null;
+    if (!d) clearGame(); else d = this.entier(d); this.visit = null;
     await this.open(d?.level ?? 'puits', d?.checkpoint ?? 'start', d ?? blank());
   }
-  /** Un épisode choisi au titre commence comme si rien n'avait eu lieu. La partie en cours reste là tant qu'il n'a pas passé un point de passage plus loin. */
-  private async chapter(e: Episode) { this.visit = e; await this.open(e.level, e.checkpoint, blank()); }
+  /** Une partie commencée au milieu du jeu, du temps où un chapitre s'ouvrait sur un livre vide, retrouve les pages d'avant. */
+  private entier(d: SaveData): SaveData { const n = episodeOf(d.level); return n && !chapitre(n, 'depart') ? { ...d, journal: completer(n, d.journal) } : d; }
+  /** Un épisode choisi au titre : là où on l'avait laissé, ou son début, avec le livre qu'on avait en y arrivant. « Continuer » n'y perd rien tant qu'il n'a pas passé un point de passage plus loin. */
+  private async chapter(n: number, enRoute = false) {
+    const e = EPISODES[n]!, d = chapitre(n, enRoute ? 'ici' : 'depart'); this.visit = e;
+    if (d && enRoute) await this.open(d.level, d.checkpoint, this.entier(d)); else await this.open(e.level, e.checkpoint, d ?? { ...blank(), journal: livreDe(n) });
+  }
   private save(d: SaveData) {
     if (params.has('level') || (this.visit?.level === d.level && this.visit.checkpoint === d.checkpoint)) return;
-    this.visit = null; saveGame(d); reach(episodeOf(d.level));
+    this.visit = null; saveGame(d); const n = episodeOf(d.level), debut = EPISODES[n]!.level === d.level && EPISODES[n]!.checkpoint === d.checkpoint; reach(n); garder(n, debut ? 'depart' : 'ici', d);
   }
   /** Fin d'un épisode. Le début du suivant est enregistré tout de suite : fermer l'onglet devant le carton ne perd rien. */
   private end(next?: Episode) {
     this.next = next && opened(next.level) ? next : null; const n = this.next;
+    garder(episodeOf(this.world.level.id), 'ici', null); // fini : le rouvrir, c'est le rejouer
     if (n) { this.save({ version: 1, ...n, ...this.world.progress() }); loadLevel(n.level).then(l => this.renderer.loadRoom(l.room.art)).catch(() => { /* open() réessaiera, et le dira */ }); } // le décor se charge derrière le carton : le noir sera court
     this.ui.endCard({ episode: episodeOf(this.world.level.id) + 1, next: n !== null });
   }
@@ -108,7 +116,7 @@ class Game {
   // ───── temps ─────
   tick() {
     const { input, ui, world } = this; input.update();
-    if (this.phase === 'title') { const c = ui.updateTitle(DT); if (c === 'new') void this.start(null); else if (c === 'continue') void this.start(loadGame()); else if (c === 'quit') window.close(); else if (c) void this.chapter(EPISODES[c.chapter]!); return; }
+    if (this.phase === 'title') { const c = ui.updateTitle(DT); if (c === 'new') void this.start(null); else if (c === 'continue') void this.start(loadGame()); else if (c === 'quit') window.close(); else if (c) void this.chapter(c.chapter, c.enRoute); return; }
     if (this.phase !== 'play') return;
     const c = ui.update(DT); if (c === 'title') { void this.title(); return; } if (c === 'next') { void this.open(this.next!.level, this.next!.checkpoint); return; }
     // un lieu ouvert directement (essais) laisse le titre ouvert derrière lui : il ne fige rien
