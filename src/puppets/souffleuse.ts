@@ -25,7 +25,7 @@ const FIGURES = ['pan', 'poi', 'ind', 'ouv', 'cad'] as const; type Figure = type
 const main = (n: 1 | 2, o: PuppetPose): PuppetPose => { const r: PuppetPose = {}; for (const k in o) r[n + k] = o[k]!; return r; };
 const fig = (n: 1 | 2, f: Figure): PuppetPose => main(n, Object.fromEntries(FIGURES.map(k => [k, k === f ? 1 : 0])));
 const base: PuppetPose = {
-  px: 0, py: 0, pen: 0, ep: 0, yaw: 0, pitch: 0, roll: 0, jo: 1, lev: 0, suit: 0.2, lampe: 0, lx: 14, ly: 0, feu: 1, ty: 0, mt: 0, fx: 0, fy: 0, fs: 0, fb: 0, rf: 0, ra: 0, trem: 0, vif: 1,
+  px: 0, py: 0, pen: 0, ep: 0, yaw: 0, pitch: 0, roll: 0, jo: 1, lev: 0, suit: 0.2, lampe: 0, lx: 14, ly: 0, feu: 1, ty: 0, mt: 0, fx: 0, fy: 0, fs: 0, fb: 0, rf: 0, ra: 0, trem: 0, vif: 1, rub: 1,
   ...main(1, { x: 17, y: 1.4, s: 1, a: -20, w: 1, b: 0, o: 1 }), ...fig(1, 'poi'), ...main(2, { x: -17, y: 1.4, s: 1, a: 20, w: 1, b: 0, o: 1 }), ...fig(2, 'poi'),
 };
 const { cles } = atelier(base);
@@ -135,7 +135,7 @@ const anims: Record<string, Anim> = {
   // Oui ! Elle a failli tout lâcher.
   oui: cles(1.9, false, [
     [0, { ...BORD, ...fig(1, 'poi'), ...fig(2, 'poi') }], [0.18, { py: -2.4, pitch: 0.5, ep: -1 }], [0.4, { py: 2.6, pitch: -0.4, ep: 2.4, '1x': 15, '1y': 19, '2x': -15, '2y': 19, '1a': 10, '2a': -10, jo: 1.16 }], [0.6, { py: 0.6, pitch: 0.3 }], [0.8, { py: 2.4, pitch: -0.3, '1y': 20, '2y': 20 }], [1.05, { py: 0, pitch: 0.2, '1y': 17, '2y': 17 }], [1.3, { jo: 1 }], [1.9, { py: 0, pitch: 0, ep: 0.6, '1x': 14, '1y': 16, '2x': -14, '2y': 16, '1a': 6, '2a': -6 }],
-  ], { fondu: 0.2 }),
+  ], { fondu: 0.24 }),
 
   // Elle regarde la lampe. Elle nous regarde. Mille ans. Et puis elle souffle.
   souffle: cles(8.4, false, [
@@ -231,9 +231,11 @@ export const souffleuse: Personnage<Corps> = {
       return { m: bout, c: entre(p(m.u - v('a') * 0.05, -4), os.coude, w), a: v('a'), s: Math.max(0.05, v('s')), w, f, b: borne(v('b')), o: borne(v('o'), 0, 1.1), e };
     });
     // le ruban vole quand elle souffle
-    c.ruban!.suivre(dans(o, r, -6.4 - yaw * 1.4, 5), r, i.dt, i.du, i.dv, { vent: -yaw * 1.6 * borne(q.lev!) + 0.1 * bruit(i.t * 0.5, 2) });
+    c.ruban!.suivre(dans(o, r, -6.4 * q.rub! - yaw * 1.4, 5), r, i.dt, i.du, i.dv, { vent: -yaw * 1.6 * borne(q.lev!) + 0.1 * bruit(i.t * 0.5, 2) });
     return { sol, cou, o, r, yaw, pitch: q.pitch!, ep: epaules, mains, ruban: c.ruban!.pts };
   },
+  // la place de ses mains a changé de côté : elle s'y penche, et le noeud de sa charlotte passe derrière sa tête
+  volte: { angles: [], cotes: ['px', 'pen', 'yaw', 'roll', 'lx', 'fx', 'rub', '1x', '1a', '2x', '2a'], echange: ['x', 'y', 's', 'a', 'w', 'b', 'o', ...FIGURES].map(k => ['1' + k, '2' + k] as const), chaines: ['ruban'], pieds: [], duree: 0.6 },
   tete: c => c.o,
   oeil: c => { const a = Math.abs(c.yaw), h = (x: number) => dans(c.o, c.r, x, 1 - c.pitch * 1.6), e = 2 * (1 - a * 0.45); return a > 0.7 ? [h(c.yaw * 4)] : [h(c.yaw * 3 - e), h(c.yaw * 3 + e)]; },
   points: c => { const m = c.mains[0]!; return { main: m.m, main2: c.mains[1]!.m, bouche: dans(c.o, c.r, c.yaw * 9, -2.6), ...(m.f === 'cad' && m.o > 0.5 ? { flamme: dans(m.m, m.a, 0, FENETRE[1] * m.s) } : {}) }; },

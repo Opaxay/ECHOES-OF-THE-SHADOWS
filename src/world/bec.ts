@@ -6,7 +6,7 @@ import { clamp } from './geom';
 
 interface Charge { yaw?: number; flip?: Flip; /** où il le pince : px depuis le haut du dessin ; et de côté, vers l'avant */ prise?: number; avant?: number; /** ce que balance le bas, en px, quand il va vite ; 0 : rien ne bouge */ mou?: number }
 export const CHARGES: Partial<Record<ItemId, Charge>> = {
-  balle: { prise: 4, avant: -4, mou: 0 }, cerfvolant: { prise: 1, mou: 7 }, branche: { flip: 2, prise: 3, mou: 2 }, drap: { prise: 1, mou: 5 }, seau: { prise: 1, mou: 4 }, pot: { prise: 1, mou: 2 },
+  balle: { prise: 4, avant: -4, mou: 0 }, cerfvolant: { prise: 1, avant: -2, mou: 7 }, branche: { flip: 2, prise: 3, avant: -4, mou: 2 }, drap: { prise: 2, avant: -7, mou: 5 }, seau: { prise: 3, avant: -8, mou: 4 }, pot: { prise: 2, avant: -4, mou: 2 },
 };
 interface Pendu { frame: Frame; /** de l'ancre de l'image au point pincé */ x: number; z: number }
 const faits = new WeakMap<Frame, Map<number, Pendu>>();
@@ -37,9 +37,9 @@ export function suspendre(f: Frame, px: number, py: number, mou: number): Held {
 export function cordon(f: Frame, n: number, pas: number): Held {
   const l: { x: number; z: number; ox: number; oz: number }[] = [];
   return (bec, dt) => {
-    while (l.length < n) l.push({ x: bec.x, z: bec.z - l.length * pas, ox: bec.x, oz: bec.z - l.length * pas }); const frein = Math.exp(-3.2 * dt);
-    l.forEach((p, i) => { if (!i) { p.x = bec.x; p.z = bec.z; return; } const x = p.x, z = p.z; p.x += (x - p.ox) * frein; p.z += (z - p.oz) * frein - 150 * dt * dt; p.ox = x; p.oz = z; });
-    for (let k = 0; k < 4; k++) for (let i = 1; i < n; i++) { const a = l[i - 1]!, b = l[i]!, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1, r = pas / d; b.x = a.x + dx * r; b.z = a.z + dz * r; }
+    while (l.length < n) l.push({ x: bec.x, z: bec.z - l.length * pas, ox: bec.x, oz: bec.z - l.length * pas }); const frein = Math.exp(-13 * dt), borne = (v: number) => clamp(v, -3.4, 3.4); // l'air le retient, et un coup de tête ne le fait pas claquer
+    l.forEach((p, i) => { if (!i) { p.x = bec.x; p.z = bec.z; return; } const x = p.x, z = p.z; p.x += borne(x - p.ox) * frein; p.z += borne(z - p.oz) * frein - 420 * dt * dt; p.ox = x; p.oz = z; });
+    for (let k = 0; k < 4; k++) for (let i = 1; i < n; i++) { const a = l[i - 1]!, b = l[i]!, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1, r = Math.min(1, pas / d); b.x = a.x + dx * r; b.z = a.z + dz * r; }
     return l.map((p): DrawSprite => ({ frame: f, x: Math.round(p.x), y: bec.y, z: Math.round(p.z) }));
   };
 }

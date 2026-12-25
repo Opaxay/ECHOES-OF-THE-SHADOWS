@@ -64,7 +64,7 @@ const NU = 42, NV = 38, SU = 34, SV = 14, LEN = 49, HEM = 27;
 const ang = (j: number, n: number, open: number) => lerp(-open, open, j / (n - 1)); // 0 = dos
 const pinS = (r: VRig, j: number): V => { const a = ang(j, NU, 1.42); return at(r.chest, [Math.sin(a) * 12.6, -Math.cos(a) * 7.4 + .8, 23.6 - 1.2 * Math.abs(Math.sin(a)) ** 3]); };
 const pinJ = (r: VRig, j: number): V => { const a = ang(j, SU, Math.PI - .1); return at(r.hip, [Math.sin(a) * 8.6, -Math.cos(a) * 6.2, 4]); };
-export interface VEnv { wind: V; gust: number; period: number; ground: V; grip?: number }
+export interface VEnv { wind: V; gust: number; period: number; ground: V; grip?: number; /** air plus épais : l'étoffe suit sans flotter */ drag?: number }
 
 export class VSim {
   shroud: Cloth; skirt: Cloth; bands: Cloth[]; t = 0;
@@ -88,7 +88,7 @@ export class VSim {
   step(p: VPose, yaw: number, dt: number, way?: number) {
     const r = vrig(p, yaw, way), e = this.env; this.t += dt;
     for (let j = 0; j < NU; j++) this.shroud.pin(0, j, pinS(r, j)); for (let j = 0; j < SU; j++) this.skirt.pin(0, j, pinJ(r, j));
-    const env: ClothEnv = { gravity: 250, drag: 3, wind: breeze(e.wind, e.gust, e.period), ground: e.ground, friction: .35, grip: e.grip }, caps = this.caps(r);
+    const env: ClothEnv = { gravity: 250, drag: e.drag ?? 3, wind: breeze(e.wind, e.gust, e.period), ground: e.ground, friction: .35, grip: e.grip }, caps = this.caps(r);
     this.shroud.step(dt, this.t, env, caps); this.skirt.step(dt, this.t, env, caps);
     this.bands.forEach((b, k) => { for (let j = 0; j < 4; j++) b.pin(0, j, this.bandPin(r, k, j)); b.step(dt, this.t, { ...env, drag: 4 }, caps); });
     // inertie de la cloche : ce que le cou accélère, elle le contredit

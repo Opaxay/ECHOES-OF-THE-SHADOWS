@@ -40,6 +40,8 @@ export interface Corps {
   aBassin: number; aBuste: number; aTete: number; tf: number; /** tête comme si elle regardait devant */ hoche: number;
   ep1: P; ep2: P; co1: P; co2: P; po1: P; po2: P; am1: number; am2: number; o1: number; o2: number;
   ge1: P; ge2: P; ch1: P; ch2: P; pi1: number; pi2: number;
+  /** où pointent le buste et les souliers, -1..1 */
+  tb: number; s1: number; s2: number;
   /** poumons 0..1 */
   air: number;
 }
@@ -50,17 +52,19 @@ export const REPOS: PuppetPose = {
   m1x: 1.5, m1y: 0, m2x: 0, m2y: 0, t1x: 0, t1y: 0, t2x: 0, t2y: 0, c1: 0, c2: 0, a1: 0, a2: 0, o1: 0.25, o2: 0.25, k1: 1, k2: 1,
   f1x: 1.5, f1y: 0, f1a: 0, f2x: -2, f2y: 0, f2a: 0, g1: 1, g2: 1,
   rf: 0.26, ra: 1, trem: 0, ech: 1, dx: 0, dz: 0, front: 0, frontx: 0,
+  // demi-tour : le buste (tb) et chaque soulier (s1 s2), 1 devant, 0 vers nous, -1 de l'autre côté
+  tb: 1, s1: 1, s2: 1,
 };
 
 export function corps(q: PuppetPose, g: Gabarit, air: number): Corps {
-  const v = (k: string) => q[k] ?? 0, a = (air - 0.5) * v('ra');
+  const v = (k: string) => q[k] ?? 0, a = (air - 0.5) * v('ra'), cote = (k: string) => Math.max(-1, Math.min(1, q[k] ?? 1));
   const pose = (bx: number): Corps => {
     const bassin = p(bx, v('by')), aB = v('bust') - a * 0.8, aC = aB + v('dos') - a * 1.2;
     const taille = va(bassin, dir(aB), g.reins), nuque = va(taille, dir(aC), g.buste + a * 0.7);
     const aCou = aC + v('cou') + a * 0.8, tf = profil(v('tf')), aT = v('tete');
     const base = va(nuque, dir(aCou), g.cou), crane = dans(base, aT * tf, 0.7, g.crane, tf);
     const h = v('ep') + a * 0.9, ep = dans(nuque, aC, 0, -2.2 + h);
-    const ep1 = dans(ep, aC, -g.carrure, 0), ep2 = dans(ep, aC, g.carrure, 0.4);
+    const ec = g.carrure * cote('tb'), ep1 = dans(ep, aC, -ec, 0), ep2 = dans(ep, aC, ec, 0.4);
     const main = (s: P, i: 1 | 2) => {
       const c = v('c' + i), libre = p(s.u + v(`m${i}x`), s.v + v(`m${i}y`)), prise = p(v(`t${i}x`), v(`t${i}y`));
       const r = deuxOs(s, entre(libre, prise, c), g.bras, g.avant, v('k' + i));
@@ -75,12 +79,13 @@ export function corps(q: PuppetPose, g: Gabarit, air: number): Corps {
     const j1 = pied(1), j2 = pied(2);
     return {
       bassin, taille, nuque, crane, aBassin: aB, aBuste: aC, aTete: aT * tf, tf, hoche: aT, ep1, ep2, co1: m1.coude, co2: m2.coude, po1: m1.bout, po2: m2.bout,
-      am1: m1.am, am2: m2.am, o1: v('o1'), o2: v('o2'), ge1: j1.ge, ge2: j2.ge, ch1: j1.ch, ch2: j2.ch, pi1: j1.f, pi2: j2.f, air,
+      am1: m1.am, am2: m2.am, o1: v('o1'), o2: v('o2'), ge1: j1.ge, ge2: j2.ge, ch1: j1.ch, ch2: j2.ch, pi1: j1.f, pi2: j2.f, tb: cote('tb'), s1: cote('s1'), s2: cote('s2'), air,
     };
   };
   const c = pose(v('bx')), f = v('front'); if (!f) return c;
-  // front posé contre un plan vertical : tout le corps suit le contact, les pieds restent
-  return pose(v('bx') + (v('frontx') - dans(c.crane, c.aTete, g.crane * 0.92, g.crane * 0.35, c.tf).u) * f);
+  // front posé contre un plan vertical : tout le corps suit le contact, les pieds restent. La tête peut se retourner, le corps garde la place que ce front lui donnait
+  const d = c.tf === 1 ? c : corps({ ...q, tf: 1, front: 0 }, g, air);
+  return pose(v('bx') + (v('frontx') - dans(d.crane, d.aTete, g.crane * 0.92, g.crane * 0.35, d.tf).u) * f);
 }
 /** Une tête qui se retourne passe de face : elle s'amincit, elle ne disparaît pas sur la tranche. */
 const profil = (t: number) => { const k = Math.min(1, Math.abs(t)); return (t < 0 ? -1 : 1) * (0.45 + 0.55 * k * k * (3 - 2 * k)); };
@@ -127,4 +132,6 @@ export class Chaine {
   lacher() { this.pret = false; }
   /** le même, vu de l'autre bord */
   miroir() { for (const a of [...this.pts, ...this.vit]) a.u = -a.u; }
+  /** le même, porté ailleurs d'un coup */
+  porter(du: number) { for (const a of this.pts) a.u += du; }
 }

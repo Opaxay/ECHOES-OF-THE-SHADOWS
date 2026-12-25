@@ -104,7 +104,7 @@ describe('le puits', { timeout: 60_000 }, () => {
   });
   it('le gardien s\'entend toujours, même contre le corps', () => {
     const { w, r, son } = start('reveil'); r.takeLantern(); r.wait(.5); r.walkTo(256, 258); for (let i = 0; i < 200 && !w.player.frozen; i++) { r.walkTo(214, 236, { seconds: .05 }); expect(son.tu).toBeNull(); }
-    expect(son.sons.map(q => q.id)).toEqual(expect.arrayContaining(['dog_growl', 'dog_bark', 'cape', 'land'])); r.wait(3); expect(son.tu).toBeNull();
+    r.wait(1); expect(son.sons.map(q => q.id)).toEqual(expect.arrayContaining(['dog_growl', 'dog_bark', 'cape', 'land'])); r.wait(3); expect(son.tu).toBeNull();
   });
   it('la balle prise au chien : une plainte, et le monde continue ; le vent monte avec les barreaux', () => {
     const p = start('ami'), { r, w, son } = p; compose(p); p.monte(); r.use('crochet'); r.wait(4); p.pousse(1, () => w.player.z < .1); r.wait(1); expect(son.sons.map(q => q.id)).toEqual(expect.arrayContaining(['chain', 'wheel', 'gate']));

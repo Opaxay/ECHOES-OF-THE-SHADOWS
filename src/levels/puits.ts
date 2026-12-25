@@ -2,7 +2,7 @@
  * LE PUITS. Réveil, premier témoin, remonter. Aucun mot : la règle du jeu s'apprend en regardant un chien.
  * La vérité du lieu est dans docs/SPOILERS.md §3 ; rien ici ne doit la souligner.
  */
-import type { DrawSprite, Light, PlacedObject, Rect, Vec2 } from '../core/types';
+import type { DrawSprite, Frame, Light, PlacedObject, Rect, Vec2 } from '../core/types';
 import type { Level, Script, World } from './api';
 import { Chien, type Disque } from './puits.chien';
 import { Clochette } from './puits.cloche';
@@ -22,6 +22,10 @@ const GALERIE: Rect = { x: G.gallery.x - G.gallery.half, y: 180, w: G.gallery.ha
 const OBJETS = ['balle', 'chaise', 'manteau', 'cerfvolant'] as const;
 const GARDES: readonly string[] = ['manteau', 'cerfvolant'];
 const POSE: Partial<Record<(typeof OBJETS)[number], [yaw: number, flip: 0 | 1 | 2]>> = { chaise: [9, 0], manteau: [0, 2], cerfvolant: [0, 2] };
+/** dans le passage : le noir commence à le prendre, sa lanterne n'éclaire plus que le passage, il n'en reste rien */
+const SEUIL = 180, LINTEAU = 168, NOIR = 154;
+/** ce que le monde sait du héros : de quoi le repeindre nous-mêmes */
+interface Coeur { hero: { clip: string; frame: number; legs: { heading: number; cycle: number; at: Vec2; flip: boolean }[] }; chars?: { hero: Record<string, { frames: Frame[] }> } | null }
 const serre = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /** la pierre humide, entre le manteau et le cerf-volant */
@@ -98,10 +102,13 @@ export default function puits(): Level {
   }
 
   // ───── réveil ─────
+  /** durée de `gisant` : deux souffles */
+  const SOUFFLE = 4.8;
   function* jusque(f: () => boolean, s: number): Script { for (let t = 0; t < s && !f(); t += PAS) yield 0; }
   function* reveil(): Script {
     const p = w.player, t = S.tas_puits!;
-    jouer('silence', .1); p.frozen = true; p.anim = 'wake'; p.animSpeed = 0; w.camera.focus = { x: 368, y: 60 }; w.camera.snap();
+    const t0 = w.time;
+    jouer('silence', .1); p.frozen = true; p.anim = 'gisant'; p.animSpeed = 1; w.camera.focus = { x: 368, y: 60 }; w.camera.snap();
     yield 1.1; w.audio.sfx('drip', { x: 330, y: 250, gain: .9 }); yield 1.5; w.audio.sfx('drip', { x: 420, y: 270, gain: .7, rate: .85 }); yield 1.1; w.audio.sfx('drip', { ...S.hero!, gain: 1, rate: 1.1 }); yield .5;
     // du jour lointain jusqu'au fond
     w.run(w.fade(0, 4.5)); yield 2.2; yield* pendant(5.5, k => { w.camera.focus = { x: 368, y: 60 + 146 * k * k * (3 - 2 * k) }; }); yield .8;
@@ -111,8 +118,9 @@ export default function puits(): Level {
     while (ouvert && !cloche.posee) { if (cloche.step(PAS)) { w.audio.sfx('bell', { ...t, gain: .8, rate: 1.7 }); w.audio.sfx('bell', { ...t, gain: .2, rate: 1.7, delay: .46 }); } yield 0; }
     tasser(); yield* pendant(.4, k => { cloche.dessin.alpha = 1 - k; }); w.extraSprites = w.extraSprites.filter(q => q !== cloche.dessin);
     // il regarde ce qu'il a fait. Il s'en va. Plus rien.
-    yield* jusque(() => !w.crowAlive, 9); yield 2.8;
-    p.animSpeed = 1; yield 6.7; p.anim = 'look_up'; yield 1.5; p.anim = null; yield .4;
+    yield* jusque(() => !w.crowAlive, 9); yield 1.2;
+    // le geste part de la fin d'un souffle, puis la tête redescend comme elle s'est levée
+    yield* jusque(() => (w.time - t0) % SOUFFLE < PAS * 1.5, SOUFFLE); p.anim = 'wake'; yield 6.7; p.anim = 'look_up'; yield .88; p.animSpeed = 0; yield .7; p.animSpeed = -1.1; yield .74; p.animSpeed = 1; p.anim = null; yield .4;
   }
   /** La clochette est sur le tas : elle n'en bougera plus. */
   function tasser() { const o = w.objects.find(q => q.model === 'tas_puits_avant'); if (o) { w.removeObject(o.uid); w.addObject('tas_puits', o.pos); } }
@@ -133,29 +141,45 @@ export default function puits(): Level {
   function* ceder(): Script {
     const p = w.player, at = { x: G.ladder.x, y: MUR }, x0 = p.pos.x; p.frozen = true; p.vel = { x: 0, y: 0 }; p.facing = 'n'; p.anim = 'climb'; w.audio.sfx('grip', p.pos); w.audio.sfx('step_shadow', { ...at, gain: .6 });
     yield* pendant(.42, k => { p.z = 9 * Math.sin(k * Math.PI / 2); p.pos.x = x0 + (G.ladder.x - x0) * k; }); yield .12;
-    w.audio.sfx('belief_break', at); w.burst('ash', { ...at, y: MUR + 3, z: 22 }, 12); yield* pendant(.15, k => { p.z = 9 * (1 - k * k); }); p.z = 0; p.anim = 'land'; w.audio.sfx('land', { ...p.pos, gain: .5 }); w.burst('dust', { ...p.pos, z: 1 }, 5); yield .4; p.anim = null;
-    if (!w.flags.puits_seul) { w.flags.puits_seul = 1; yield .25; chien.entendre(); w.camera.focus = { x: chien.p.x + 30, y: 184 }; yield 2.7; w.camera.focus = null; }
+    w.audio.sfx('belief_break', at); w.burst('ash', { ...at, y: MUR + 3, z: 22 }, 12); p.anim = 'fall'; yield* pendant(.15, k => { p.z = 9 * (1 - k * k); }); p.z = 0; p.anim = 'land'; w.audio.sfx('land', { ...p.pos, gain: .5 }); w.burst('dust', { ...p.pos, z: 1 }, 5); yield .6; p.anim = null;
+    // il ne lève la tête qu'une fois à l'image
+    if (!w.flags.puits_seul) { w.flags.puits_seul = 1; yield .25; p.facing = 'w'; w.camera.focus = { x: chien.p.x + 30, y: 184 }; yield .75; chien.entendre(); yield 1.95; w.camera.focus = null; }
     p.frozen = false;
   }
 
   // ───── la vraie échelle ─────
   function poserEchelle(z: number) { const q = Math.round(z / 2) * 2; vraie.frame = echelle(q); vraie.z = q; vraie.y = q > 90 ? MUR - 3 : MUR + 1; }
   function* liberer(): Script {
-    const at = { x: G.ladder.x, y: MUR }; w.flags.puits_echelle = 1; w.audio.sfx('chain', { x: S.crochet!.x, y: MUR }); yield .5;
-    for (let z = 98, v = 0, cran = 0; z > 0; yield 0) { v += 150 * PAS; z = Math.max(0, z - v * PAS); if ((cran += v * PAS) > 13) { cran = 0; w.audio.sfx('wheel', { ...at, gain: .25, rate: 1.6 }); } poserEchelle(z); }
+    const at = { x: G.ladder.x, y: MUR }; w.flags.puits_echelle = 1; chien.tombe(98); w.audio.sfx('chain', { x: S.crochet!.x, y: MUR }); yield .5;
+    for (let z = 98, v = 0, cran = 0; z > 0; yield 0) { v += 150 * PAS; z = Math.max(0, z - v * PAS); if ((cran += v * PAS) > 13) { cran = 0; w.audio.sfx('wheel', { ...at, gain: .25, rate: 1.6 }); } poserEchelle(z); chien.tombe(z); }
     w.audio.sfx('gate', at); w.camera.shake(5, .5); w.input.rumble(.6, .3, 220); w.burst('dust', { x: at.x, y: MUR + 6, z: 1 }, 18); yield* pendant(.24, k => { poserEchelle(3 * Math.sin(k * Math.PI)); });
     w.setLadder('vraie', true, BARREAUX, 'mur'); w.checkpoint('remonte'); yield 1.6; w.crow(S.corbeau!, { z: G.butR.z1, seconds: 1e4 });
   }
 
   // ───── partir ─────
+  /** Le héros, peint par nous, plus ou moins mangé par le noir : le monde, lui, le devinerait en trame à travers la pierre. */
+  function silhouette(l: DrawSprite[], jour: number) {
+    const p = w.player, { hero: h, chars } = w as unknown as Coeur, c = chars?.hero, tint: [number, number, number] = [jour, jour, jour]; w.extraSprites = w.extraSprites.filter(q => !l.includes(q)); l.length = 0; if (c) p.visible = false; if (!c || !jour) return;
+    for (const j of h.legs) { const f = c[`leg_${j.heading}`]?.frames, n = f?.length ?? 1; if (f) l.push({ frame: f[(Math.round(j.cycle * n) % n + n) % n]!, ...j.at, z: p.z, flipX: j.flip, tint }); }
+    const f = c[h.clip]?.frames[Math.max(0, h.frame)]; if (f) l.push({ frame: f, x: Math.round(p.pos.x), y: Math.round(p.pos.y), z: p.z, tint }); w.extraSprites.push(...l);
+  }
   /** Ce qu'on laisse derrière soi, vu d'en haut. */
   function* adieu(): Script {
-    const p = w.player, prise = p.bag.includes('balle'), bougie = w.braziers[0]!.lit, pas = (gain: number) => { w.audio.sfx('step_stone', { ...p.pos, gain }); };
-    p.frozen = true; p.facing = 'n'; pas(.8); yield .45; p.visible = false; w.lantern.lit = false; pas(.5); yield .5; pas(.25); yield .6;
+    const p = w.player, prise = p.bag.includes('balle'), bougie = w.braziers[0]!.lit, y0 = p.pos.y, x0 = p.pos.x;
+    // il s'enfonce, et le noir le prend peu à peu ; sa lueur reste un moment sur les pierres, puis s'éloigne avec lui
+    p.frozen = true; p.vel = { x: 0, y: 0 }; p.facing = 'n'; p.anim = 'walk'; if (prise || !bougie) chien.resterSeul(); w.setPlatform('galerie', true, { ...GALERIE, y: NOIR - 1, h: MUR - NOIR + 1 }, G.gallery.z);
+    const peint: DrawSprite[] = []; let lueur: Light | null = null, force = 0, pas = 0;
+    for (let y = y0, t = 0; t < 1.6; yield 0) {
+      y = Math.max(NOIR, y - 27 * PAS); p.pos = { x: x0 + (G.ladder.x - x0) * serre((y0 - y) / 18, 0, 1), y }; silhouette(peint, y > NOIR ? serre((y - NOIR - 1) / (SEUIL - NOIR), 0, 1) : 0);
+      if (pas < 5 && t + (y0 - y) / 27 > .2 + pas * .4) { w.audio.sfx('step_stone', { x: p.pos.x, y: MUR, gain: .75 * .68 ** pas, rate: pas % 2 ? .94 : 1 }); pas++; }
+      if (y < LINTEAU && !lueur) { const l = w.allLights().find(q => q.id === 'lanterne'); if (l) { lueur = { ...structuredClone(l), id: 'lueur', castsShadow: false }; force = l.intensity; w.lights.push(lueur); } w.lantern.lit = false; }
+      if (lueur || y <= NOIR) t += PAS; if (lueur) { const k = serre(t / 1.6, 0, 1); lueur.intensity = force * serre(t / .14, 0, 1) * (1 - k) ** 1.6; lueur.pos.x += (G.ladder.x - lueur.pos.x) * .02; }
+    }
+    p.anim = null; w.lantern.lit = false; w.lights = w.lights.filter(l => l !== lueur); silhouette(peint, 0); yield .4;
     // la flamme partie, il ne reste que ce qu'on lui a laissé
-    const joue = !prise && bougie && chien.joue; w.camera.focus = { x: chien.p.x + (joue ? 20 : 0), y: 178 }; jouer('silence', 1.5); yield 2.2;
+    const joue = !prise && bougie && chien.joue; jouer('silence', 1.5); yield* pendant(2.2, () => { w.camera.focus = { x: chien.p.x + (joue ? 20 : 0), y: 178 }; });
     w.flags.puits_chien = joue ? 1 : prise ? -1 : 0;
-    if (joue) { w.weigh(.35); yield 3.6; } else { w.weigh(prise ? (bougie ? -.2 : -.3) : bougie ? .1 : -.1); yield 1; chien.hurler(); yield 3.6; }
+    if (joue) { w.weigh(.35); yield 3.6; } else { chien.resterSeul(); w.weigh(prise ? (bougie ? -.2 : -.3) : bougie ? .1 : -.1); yield 1; chien.hurler(); yield 3.6; }
     w.goto('lavoir', 'start');
   }
   function sortie(dt: number) {
@@ -164,7 +188,10 @@ export default function puits(): Level {
     nord = p.pos.y < GALERIE.y + 3 && w.input.move.y < -.4 ? nord + dt : 0; if (nord < .35) return; nord = 0;
     if (p.hasLantern && w.lantern.lit) { partir = true; w.run(adieu()); return; }
     // sans flamme, ce noir-là ne se traverse pas
-    w.run((function* (): Script { p.frozen = true; p.anim = 'look_up'; yield .9; p.anim = null; p.facing = 's'; p.vel = { x: 0, y: 90 }; w.audio.sfx('cape', p.pos); w.audio.sfx('step_stone', { ...p.pos, gain: .6, delay: .14 }); yield .3; p.frozen = false; })());
+    w.run((function* (): Script {
+      p.frozen = true; p.vel = { x: 0, y: 0 }; yield .3; p.anim = 'refuse'; yield .66; p.anim = null; w.audio.sfx('cape', p.pos); p.facing = 'e'; yield .1; p.facing = 's'; yield .12;
+      const y = p.pos.y; p.anim = 'walk'; w.audio.sfx('step_stone', { ...p.pos, gain: .6, delay: .14 }); yield* pendant(.3, k => { p.pos.y = y + (MUR - 4 - y) * k; }); p.anim = null; p.frozen = false;
+    })());
   }
 
   function humidite(dt: number) {

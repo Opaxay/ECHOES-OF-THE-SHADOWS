@@ -5,6 +5,8 @@ import { image } from './puits.dessins';
 const OR: RGB[] = [[52, 30, 42], [128, 80, 48], [200, 144, 64], [244, 204, 96], [255, 244, 176]];
 /** px, de la lèvre au haut de l'anse ; rayon de la lèvre */
 const HAUT = 9, LEVRE = 3, PAS = Math.PI / 12;
+/** Ce que chaque ton rend de lumière tant qu'elle bouge : on la suit des yeux dans le noir. Posée, il lui en reste un peu, comme dans le tas. */
+const LUEUR = [0, .16, .34, .52, .85];
 /** pesanteur du puits, px/s² ; ce qu'un rebond garde de la chute */
 const G = 300, REBOND = .3;
 const rayon = (w: number) => w < 1.1 ? LEVRE : w < 4 ? 2.4 : w < 5.4 ? 2.4 - (w - 4) * .55 : 1.1;
@@ -17,10 +19,10 @@ function ton(u: number, w: number, anse: number, battant: number): number | null
 }
 const images = new Map<string, Frame>();
 /** L'image à un angle, le point tenu (l'anse, ou le milieu de la lèvre) sur le pixel (8, `z0`). */
-function dessin(cran: number, haut: boolean, anse: number, battant: number): Frame {
-  const cle = `${cran} ${haut} ${anse} ${battant}`, deja = images.get(cle); if (deja) return deja; const a = cran * PAS, c = Math.cos(a), s = Math.sin(a), z0 = haut ? Z.haut : Z.bas, S = 4;
+function dessin(cran: number, haut: boolean, anse: number, battant: number, vif = 1): Frame {
+  const cle = `${cran} ${haut} ${anse} ${battant} ${vif}`, deja = images.get(cle); if (deja) return deja; const a = cran * PAS, c = Math.cos(a), s = Math.sin(a), z0 = haut ? Z.haut : Z.bas, S = 4;
   const lire = (x: number, z: number): number | null => { let n = 0; const v = new Map<number, number>(); for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const X = x - 8 + (i + .5) / S - .5, Y = z - z0 + (j + .5) / S - .5, t = ton(X * c + Y * s, -X * s + Y * c + (haut ? HAUT - .6 : 0), anse, battant); if (t !== null) { n++; v.set(t, (v.get(t) ?? 0) + 1); } } return n < S * S * .42 ? null : [...v].sort((p, q) => q[1] - p[1])[0]![0]; };
-  const f = image(17, 18, (x, z) => { const t = lire(x, z); if (t !== null) return { c: OR[t]!, e: t === 4 ? .3 : .08, nx: (x - 8) / 5 }; return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => lire(x + i!, z + j!) !== null) ? { c: OR[0]! } : null; }); images.set(cle, f); return f;
+  const f = image(17, 18, (x, z) => { const t = lire(x, z); if (t !== null) return { c: OR[t]!, e: LUEUR[t]! * vif, nx: (x - 8) / 5 }; return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => lire(x + i!, z + j!) !== null) ? { c: OR[0]! } : null; }); images.set(cle, f); return f;
 }
 const Z = { haut: 13, bas: 3 };
 const ECLAT = image(7, 7, (x, z) => { const a = Math.abs(x - 3), b = Math.abs(z - 3), d = a + b; return (a === 0 || b === 0) && d < 4 ? { c: d < 2 ? [255, 255, 236] : [255, 226, 150], e: 1 } : null; });
@@ -35,7 +37,7 @@ export class Clochette {
   tenue(bec: Vec3, dt: number): DrawSprite[] {
     if (this.bec && dt > 0) { const v = this.vx; this.vx += ((bec.x - this.bec.x) / dt - v) * Math.min(1, dt * 9); const ax = (this.vx - v) / dt; this.v += (-G * .6 / HAUT * Math.sin(this.a) + ax / HAUT * Math.cos(this.a) * .8 - this.v * 2.1) * dt; this.a = Math.max(-.72, Math.min(.72, this.a + this.v * dt)); this.calme = Math.abs(this.vx) < 4 ? this.calme + dt : 0; if (this.calme > .55 && this.eclat < 0) this.eclat = 0; }
     this.bec = { ...bec }; if (this.eclat >= 0) this.eclat += dt; const cran = Math.round(this.a / PAS), z = bec.z - Z.haut, l: DrawSprite[] = [{ frame: dessin(cran, true, 1, this.battant()), x: bec.x, y: bec.y, z }];
-    if (this.eclat > 0 && this.eclat < .2) l.push({ frame: ECLAT, x: bec.x - 1 + Math.round(5 * Math.sin(this.a)), y: bec.y + 1, z: bec.z - 9, alpha: this.eclat < .13 ? 1 : .5 }); return l;
+    if (this.eclat > 0 && this.eclat < .3) l.push({ frame: ECLAT, x: bec.x - 1 + Math.round(5 * Math.sin(this.a)), y: bec.y + 1, z: bec.z - 9, alpha: this.eclat < .2 ? 1 : .5 }); return l;
   }
   private battant() { return Math.abs(this.v) < .7 ? 0 : this.v > 0 ? -1 : 1; }
   /** Le bec s'est ouvert : elle part de l'image même où il la tenait. */
@@ -52,5 +54,5 @@ export class Clochette {
     }
     this.montre(); return choc;
   }
-  private montre() { const d = this.dessin, p = this.at, anse = this.t < 1.1 ? 1 : this.t < 1.25 ? .6 : 0; d.frame = dessin(Math.round(this.a / PAS), false, anse, this.t < 0 ? this.battant() : 0); d.x = Math.round(p.x); d.y = p.y; d.z = Math.round(p.z) - Z.bas; d.alpha = 1; }
+  private montre() { const d = this.dessin, p = this.at, anse = this.t < 1.1 ? 1 : this.t < 1.25 ? .6 : 0; d.frame = dessin(Math.round(this.a / PAS), false, anse, this.t < 0 ? this.battant() : 0, Math.round(4 * Math.max(.5, Math.min(1, 1.5 - this.t))) / 4); d.x = Math.round(p.x); d.y = p.y; d.z = Math.round(p.z) - Z.bas; d.alpha = 1; }
 }

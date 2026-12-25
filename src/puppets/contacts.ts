@@ -20,6 +20,8 @@ export const CONTACT = {
   balle: 2.9, ramasseMere: 13, ramasseEnfant: 8,
   /** la vieille femme, depuis le milieu de l'appui : pied de la lampe sur l'appui ; tringle de son rideau (demi-largeur, hauteur) */
   lampeVieille: 17, rideau: 20, rideauHaut: 40,
+  /** la mère ouvre (ouvre_porte), en s depuis le début du geste : sa main pousse le verrou, il est au bout, elle tire, la porte cède */
+  ouvreMere: { pousse: 2.36, verrou: 2.52, tire: 4.3, cede: 5.3 },
   /** l'axe du treuil du machiniste, et le rayon de sa manivelle */
   treuil: { x: 15, z: 24, r: 6.4 },
 } as const;

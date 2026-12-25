@@ -19,7 +19,7 @@ function manche(pl: Plume, c: Corps, n: 1 | 2, l: number) {
 function dessiner(pl: Plume, c: Corps, i: Instant) {
   const lag = (i.c.ourlet!.pts[1]!.u - c.bassin.u) * 0.5, h = (x: number, y: number) => dans(c.crane, c.aTete, x, y, c.tf);
   manche(pl, c, 2, 0);
-  for (const [g, o] of [[c.ge2, c.ch2], [c.ge1, c.ch1]] as const) { pl.membre(g, 1, o, 0.8); pl.membre(va(o, p(-0.6, -1)), 0.9, va(o, p(2.6, -1.3)), 0.7); }
+  for (const [g, o, s] of [[c.ge2, c.ch2, c.s2], [c.ge1, c.ch1, c.s1]] as const) { pl.membre(g, 1, o, 0.8); pl.membre(va(o, p(-0.6 * s, -1)), 0.9, va(o, p(2.6 * s, -1.3)), 0.7); }
   // toute droite, des épaules aux chevilles ; elle suit le pas sans le montrer, et son ourlet est ajouré, comme celui des grands
   const pas: P[] = [c.ch1, c.ch2], u0 = Math.min(...pas.map(o => o.u)), u1 = Math.max(...pas.map(o => o.u)), sol = Math.max(3, Math.min(c.ch1.v, c.ch2.v) + 1.6), g = p(Math.min(u0 - 1.6, c.bassin.u - 3.8) + lag, sol), d = p(Math.max(u1 + 1.6, c.bassin.u + 3.8) + lag, sol);
   pl.plein(enveloppe([[dans(c.bassin, c.aBassin, 0, 1), 3], [c.ge1, 2.4], [c.ge2, 2.4], [g, 0], [d, 0]]));
@@ -33,6 +33,6 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
 
 export const garcon = humain({
   hauteur: 31, base: enfant.base, gabarit: GABARIT_ENFANT, anims: { debout: debout!, marche: marche!, leve_bras_deux: leve_bras_deux!, tend_main: tend_main!, baisse_tete: baisse_tete! },
-  liens: { ourlet: { n: 1, l: 12, a: 180, suit: 0, hz: 2, z: 0.36 } }, attaches: c => ({ ourlet: { o: c.bassin } }),
+  liens: { ourlet: { n: 1, l: 12, a: 180, suit: 0, hz: 2, z: 0.36 } }, attaches: c => ({ ourlet: { o: c.bassin } }), volte: { crane: 3.9 },
   points: c => ({ main: c.po1, tete: c.crane }), oeil: c => [dans(c.crane, c.aTete, 2.2, 0, c.tf)], dessiner,
 });

@@ -69,7 +69,7 @@ export function tas_puits(cloche = true): VoxelModel {
   const gris = s.material('1c1628 3c3044 64505a 92786c c0a48c', { grain: .5, fiber: [.9, .9, .3], wear: .3 });
   const fer = s.material('141828 2c3448 4c5a68 7c8c88 b8bc9c f0ecc0', { grain: .3, wear: .5 });
   const rouille = s.material('28142c 5c2834 944430 c87444 eca868', { grain: .3, wear: .4 });
-  const or = s.material('3c2430 805030 c89040 f4cc60 fff4b0', { grain: .1, wear: .4 });
+  const or = s.material('3c2430 805030 c89040 f4cc60 fff4b0', { grain: .1, wear: .4, emissive: .24 }); // un reste d'éclat : on la retrouve dans le noir du puits
   const verre = s.material('1c3040 3c6470 7ca8a0 d4e8c8', { grain: .2 });
   const rouge = s.material('5c1430 a02438 e04440 ff8a58', { grain: .2 });
 

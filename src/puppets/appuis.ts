@@ -28,3 +28,5 @@ export function tenir(q: PuppetPose, i: Instant) {
   }
   s.forEach((a, n) => { q[X[n]!] = a.u; if (a.k < 1) { const h = Math.sin(a.k * Math.PI); plus(q, Y[n]!, h * a.leve); plus(q, A[n]!, -14 * h * (1 - a.k)); } });
 }
+/** Il se retourne : les mêmes pieds, au même endroit, vus de l'autre bord. */
+export function retourner(c: object) { for (const a of suivis.get(c) ?? []) { a.u = -a.u; a.de = -a.de; } }

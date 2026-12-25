@@ -41,5 +41,5 @@ export class Balle {
     for (let i = 0; i < 24; i++) { const v = (a + b) / 2; Object.assign(s, { x, z, vx: v, vz }); for (let k = 0; k < images && !s.posee; k++) s.avance(); if ((s.x - but) * Math.sign(b) > 0) b = v; else a = v; } return (a + b) / 2;
   }
 }
-/** Instant et endroit où chaque geste la lâche (repère de la marionnette, regard vers +) : l'animation cesse de la dessiner là, la balle prend le relais. */
-export const LACHER = { lance_balle: { t: 1.17, u: 16.8, v: 26.3 }, jette: { t: 1.8, u: 23.5, v: 47.2 } } as const;
+/** Instant où chaque geste la lâche : l'animation cesse de la dessiner là, la balle prend le relais au bout des doigts. */
+export const LACHER = { lance_balle: 1.17, jette_bas: 1.2, jette_loin: .64 } as const;

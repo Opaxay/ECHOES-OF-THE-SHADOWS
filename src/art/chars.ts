@@ -17,7 +17,17 @@
  *   lit_dort_s (boucle) -> lit_reveil_s (7,7 s : 'retient' 'tire' 'rejette' 'pieds' 'pas') ; lit_vide_s : la couverture là où il l'a laissée.
  *     Ancre = DORTOIR_SPRITES.couverture.at ; drap et couverture compris. Il finit debout, de face, en (+2, +7) de l'ancre.
  *   saisit_n (1,9 s, mains vides) : la main droite monte (0,9 s), s'ouvre au-dessus d'une anse, se referme ('main' 1,27 s ; `hand` = (1,7 ; -5,4 ; 34)). Se tient sur sa dernière image.
+ *   roue_prend_n(_l) (0,44 s) -> roue_tourne_n(_l) (boucle = un demi-tour de la roue du lavoir, image par image) -> roue_lache_n(_l) : debout à 15 px devant le moyeu. Lampe en main, la gauche travaille seule.
+ *   monte_n(_l) (boucle, MONTEE de src/art/stride.ts) : deux marches ; bottes comprises. Le corps ne se déplace qu'en changeant d'image.
+ *   sonde_e(_l) (1,8 s) -> [sonde_tient_e(_l) (2,5 s, il regarde derrière lui)] -> sonde_sort_e(_l) (1,5 s) : un genou au bord de l'eau, la main touche à 0,68 s, s'enfonce à 1,08 s, 13 px devant lui ; elle ressort, il se relève. Chacun se tient sur sa dernière image.
  *   s_affaisse (1,7 s) : part de l'idle. 'lache' -> 'sol' -> 'clochette' -> 'pose'. Se tient sur le tas.
+ *   LES RACCORDS (tools/chars/hero_gestes.ts, choisis par src/world/raccords.ts) : rien, `_l`, `_o` à deux mains sur un objet ; `_c` et `_oc` avec la petite cloche. `nu` : sans les bottes, que le jeu pose.
+ *     idle_o walk_o run_o : il porte. `hand`, image par image dans tous les `_o`, `pick` et `place` : le point que serrent ses deux mains (la gauche seule avec la lanterne).
+ *     nu : frein (3 images, il plante le pied et regarde encore devant) -> volte_<de><vers> sans autre direction (volte_ew_l : 3 images, 1 pour un quart de tour) | arret (0,35 s) derape (0,5 s)
+ *     nu : cape_vient cape_va (marche <-> marche voilée), bras_monte_l bras_baisse_l (marche <-> lanterne levée), 0,2 s | sur place, bottes comprises : decouvre_l rabaisse_l
+ *     échelle, n seulement : prend_echelle -> climb(_l) -> lache_echelle (en bas), enjambe (en haut, nu), descend (d'en haut). fall_l.
+ *     tombe(_l) (0,5 s) : déséquilibre, bascule, 'plouf' (0,23 s), puis il s'enfonce, coupé à la surface.
+ *     renverse(_l) (1,3 s) : 'choc' -> 'land' (assis) -> 'rise' ; il garde la lanterne. gisant_s (boucle, 4,8 s) : à terre, il respire ; se raccorde à la première image de wake.
  * VEILLEUR, sans ses jambes. Huit directions (e se s sw w nw n ne) :
  *   idle listen search alert | go (se met en marche) walk halt (finit son pas) | grope (cherche en marchant) charge
  *   spin_cw spin_ccw : tour complet sur lui-même, 32 images depuis l'est. bow_e bow_w.
@@ -36,8 +46,11 @@
  *     incline_e (3,4 s : 'main' 1,3 'salue' 2,4) : se tient sur sa dernière image.
  *     vieux_gisant (une image) -> vieux_part (3 s : 'cendre' 0,5 'etoffe' 1,8 ; il ne reste que l'étoffe). Ancre au sol, au milieu du corps, tête à l'est.
  *     vieux_cloche_roule (12 images pour un tour, vers l'est ; à l'envers vers l'ouest ; `stride` = px par tour), vieux_cloche_debout. bricole_vide bricole_petite : pendues, l'ancre au sol dessous, `hand` = le crochet, à z 33.
- * CORBEAU (e w ; vol aussi n s). Suffixe `_item` = tient un éclat de bronze au bec ; `hand` = bout du bec.
- *   idle look (tourne la tête vers nous) stare (nous regarde, en boucle) croak hop takeoff fly glide land drop
+ * CORBEAU (e w). `hand` = la pointe du bec, image par image ; les lois du vol et les instants des gestes sont dans src/art/envol.ts, l'enchaînement dans src/world/crow.ts.
+ *   idle look (tourne la tête vers nous) stare (nous regarde, en boucle) croak ('croak' : le bec s'ouvre) turn (demi-tour, finit de l'autre côté) pince ('prise') drop ('lache')
+ *   takeoff ('pousse') -> fly (boucle) -> plane -> land ('wings' 'land') : chacun commence où finit l'autre, et commence ou finit sur `idle`.
+ *   Avec le manteau, peint avec lui : prend_manteau ('mord' 'cede' 'tombe' 'prise') emporte_manteau (du sol) takeoff_manteau (d'un perchoir) fly_manteau land_manteau idle_manteau
+ *     depose_manteau ('lache', encore en l'air) -> l'oiseau reprend `fly`, le manteau seul finit sur `tombe_manteau`, ancré où il s'arrête.
  *
  * MARCHE SANS GLISSER : le jeu pose les pieds sur le sol (src/world/feet.ts) et les y laisse. L'origine d'une image de jambe est l'endroit où elle porte.
  * Le reste du corps avance selon la distance, pas le temps : une foulée (`stride`) par cycle.
@@ -80,13 +93,14 @@ function layered(base: CharFrame, over: CharFrame): CharFrame {
 /** Transforme un atlas décodé en clips. Les images ne sont découpées qu'à leur première utilisation. `base` : les clips que ses calques complètent. */
 export function sliceAtlas(atlas: Surface, json: AtlasJson, base: CharSet = {}): CharSet {
   const pt = (l: Point[] | undefined, i: number): Vec3 | undefined => { const p = l?.[i]; return p ? { x: p[0], y: p[1], z: p[2] } : undefined; }, seen = new Map<string, Surface>();
-  return Object.fromEntries(Object.entries(json.clips).map(([name, c]) => [name, {
+  const out: CharSet = {}; for (const [name, c] of Object.entries(json.clips)) out[name] = {
     fps: c.fps, loop: c.loop, stride: c.stride, events: c.events,
-    frames: c.frames.map(([x, y, w, h, ax, ay], i): CharFrame => { const under = c.over ? base[c.over]?.frames[i] : undefined, f: CharFrame = {
+    frames: c.frames.map(([x, y, w, h, ax, ay], i): CharFrame => { const under = c.over ? (base[c.over] ?? out[c.over])?.frames[i] : undefined, f: CharFrame = {
       get surface() { const k = `${x},${y}`; let s = seen.get(k); if (!s) { s = { albedo: cut(atlas.albedo, x, y, w, h), geo: cut(atlas.geo, x, y, w, h), mat: cut(atlas.mat, x, y, w, h) }; seen.set(k, s); } return s; },
       ax, ay, flame: pt(c.pts.flame, i), hand: pt(c.pts.hand, i), bell: pt(c.pts.bell, i),
     }; return under ? layered(under, f) : f; }),
-  }]));
+  };
+  return out;
 }
 async function load(id: string, base?: CharSet): Promise<CharSet> {
   const [json, albedo, geo, mat] = await Promise.all([get(url(id, 'json')).then(r => r.json() as Promise<AtlasJson>), pixels(url(id, 'albedo.png')), pixels(url(id, 'geo.png')), pixels(url(id, 'mat.png'))]);

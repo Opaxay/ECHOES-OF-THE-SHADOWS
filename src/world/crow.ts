@@ -61,9 +61,9 @@ export class Crow {
     const a = this.allure, lent = this.charge, e = this.elan(enVol), d = Math.abs(but.x - this.x), L = D[lent ? 'fly_manteau' : 'fly']!, plane = lent ? 0 : D.plane!, court = D[e.depart]! - e.pousse + (lent ? I.toucheCharge : I.touche), moyen = court + plane;
     // un petit trajet ne se fait pas à pleine vitesse : le temps des gestes d'abord, l'allure ensuite
     let T = duree(a, d); if (T < moyen) T = lent || Math.hypot(d, but.z - this.z) > 60 ? moyen : court; const vite = T > duree(a, d) ? { ...a, vite: Math.max(1, d / Math.max(.3, T - a.lance - a.frein / 3)) } : a, reste = T - court;
-    this.vol = { a: vite, T, plonge: this.o.vanish, sens: this.facing, de: { x: this.x, y: this.y, z: this.z }, a_: but, ...e, arrivee: this.arrivee, plane: reste < plane - 1e-6 ? 0 : reste - Math.floor((reste - plane) / L + 1e-6) * L }; this.state = 'in'; this.geste = null;
+    this.vol = { a: vite, T, plonge: this.o.vanish, sens: this.facing, de: { x: this.x, y: this.y, z: this.z }, a_: but, ...e, arrivee: this.arrivee, plane: reste < plane - 1e-6 ? 0 : reste - Math.floor((reste - plane) / L + 1e-6) * L }; this.state = 'in'; this.geste = null; this.voler(0); // l'image change dans le même instant que sa place et son sens
   }
-  private partir(enVol = false) { this.vol = { a: this.allure, T: Infinity, sens: this.facing, de: { x: this.x, y: this.y, z: this.z }, a_: null, ...this.elan(enVol), arrivee: '', plane: 0 }; this.state = 'out'; this.geste = null; this.t = 0; }
+  private partir(enVol = false) { this.vol = { a: this.allure, T: Infinity, sens: this.facing, de: { x: this.x, y: this.y, z: this.z }, a_: null, ...this.elan(enVol), arrivee: '', plane: 0 }; this.state = 'out'; this.geste = null; this.t = 0; this.voler(0); }
   private tourner(sens: 1 | -1, fin: () => void) { if (sens === this.facing || this.charge) fin(); else this.joue('turn', () => { this.facing = sens; fin(); }); }
   private joue(clip: string, fin?: () => void, faits: Geste['faits'] = [], de = 0) { this.geste = { clip, dur: D[clip]!, faits: faits.filter(f => f[0] >= de), fin }; this.montre(clip, de); }
   private montre(clip: string, phase: number) { this.clip = clip; this.phase = Math.max(0, phase); }
@@ -128,7 +128,7 @@ export class Crow {
     const de = m.yaw & 15, tour = de > 8 ? 16 - de : -de; if (!de || m.flip) { tirer(); return; } const faits: Geste['faits'] = []; for (let i = 1, n = Math.abs(tour); i <= n; i++) faits.push([I.pince + .5 * i / n, () => { m.yaw = (de + Math.sign(tour) * i) & 15; }]); this.joue('pince', tirer, faits);
   }
   private lacher() {
-    const o = this.o, id = this.carrying, w = this.w, h = this.charge ? null : this.tenu[0]; if (id && h) { const z = Math.max(0, this.z), haut = (h.z ?? 0) - z; w.drop(w.addObject(id, { x: Math.round(h.x), y: Math.round(h.y), z }, CHARGES[id]?.yaw ?? 0, CHARGES[id]?.flip ?? 0), Math.max(2, haut)); }
+    const o = this.o, id = this.carrying, w = this.w, h = this.charge ? null : this.tenu[0]; if (id && h) { const z = Math.max(0, this.z), haut = (h.z ?? 0) - z; const pose = w.addObject(id, { x: Math.round(h.x), y: Math.round(h.y), z }, CHARGES[id]?.yaw ?? 0, CHARGES[id]?.flip ?? 0); if (haut > 0) w.drop(pose, haut); }
     this.carrying = null; this.held = null; o.onDrop?.(this.bec);
   }
   private lacheManteau() {
@@ -148,6 +148,6 @@ export class Crow {
   private porte(dt: number) {
     const b = this.bec; if (this.held) { const l = this.held(b, dt); this.tenu = l ? (Array.isArray(l) ? l : [l]) : []; return; }
     const id = this.carrying; if (!id || this.charge) { this.tenu = []; this.balance = new Balance(); return; }
-    const f = pendu(this.w.models[id], this.facing, this.balance.step(this.x, dt)); this.tenu = f ? [{ frame: f.frame, x: b.x - f.x, y: b.y, z: b.z - f.z }] : [];
+    const f = pendu(this.w.models[id], this.facing, this.balance.step(this.x, dt)); this.tenu = f ? [{ frame: f.frame, x: b.x - f.x, y: b.y, z: Math.max(0, b.z - f.z) }] : []; // plus haute que lui, elle touche terre la première et il se pose derrière
   }
 }

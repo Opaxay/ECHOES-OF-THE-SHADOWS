@@ -125,12 +125,12 @@ export function enRoute(a: Anim, route: readonly (readonly [t: number, x: number
 export class Inertie {
   private a: Record<string, [number, number, number, number, number, number, number]> = {};
   private t = 0;
-  lancer(pos: PuppetPose, vit: PuppetPose, npos: PuppetPose, nvit: PuppetPose, duree: number) {
+  lancer(pos: PuppetPose, vit: PuppetPose, npos: PuppetPose, nvit: PuppetPose, duree: number | ((k: string) => number)) {
     this.t = 0; this.a = {};
     for (const k in pos) {
       const x = pos[k]! - (npos[k] ?? pos[k]!); let v = (vit[k] ?? 0) - (nvit[k] ?? 0);
       if (Math.abs(x) < 1e-5 && Math.abs(v) < 1e-4) continue;
-      let T = Math.max(1e-3, duree);
+      let T = Math.max(1e-3, typeof duree === 'number' ? duree : duree(k));
       if (x * v < 0) T = Math.min(T, Math.max(0.05, -5 * x / v)); else v = Math.sign(v) * Math.min(Math.abs(v), Math.abs(x) * 2 / T);
       const ac = Math.sign(x) * Math.max(0, Math.sign(x) * (-8 * v * T - 20 * x) / (T * T));
       this.a[k] = [T, -(ac * T * T + 6 * v * T + 12 * x) / (2 * T ** 5), (3 * ac * T * T + 16 * v * T + 30 * x) / (2 * T ** 4), -(3 * ac * T * T + 12 * v * T + 20 * x) / (2 * T ** 3), ac / 2, v, x];

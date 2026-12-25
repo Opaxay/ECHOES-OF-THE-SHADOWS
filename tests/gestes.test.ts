@@ -1,0 +1,58 @@
+/** Les raccords du héros : ce que l'image montre entre deux états du jeu. Le jeu, lui, répond au même instant qu'avant, et un pied posé ne glisse pas. */
+import { describe, expect, it } from 'vitest';
+import type { Vec2 } from '../src/core/types';
+import { SPEED } from '../src/world/player';
+import { bodies, play } from './world.kit';
+
+const chars = bodies(), EST = { x: 1, y: 0 }, OUEST = { x: -1, y: 0 }, RIEN = { x: 0, y: 0 };
+/** Les clips montrés, dans l'ordre, sans répétition, et le plus grand saut au sol d'un pied qui porte. */
+function filme(o: ReturnType<typeof play>, s: number, avant?: () => void) {
+  const { world: w, robot: r } = o, vus: string[] = [], pas: (Vec2 | null)[] = [null, null]; let glisse = 0;
+  for (let i = 0; i < Math.round(s * 60); i++) {
+    avant?.(); r.step(1); const k = w.hero.image.clip; if (vus.at(-1) !== k) vus.push(k); expect(chars.hero[k], k).toBeDefined(); expect(w.hero.image.frame, k).toBeLessThan(chars.hero[k]!.frames.length);
+    for (const i of [0, 1] as const) { const l = w.hero.legs.find(q => q.flip === !!i), at = l && l.sole !== null ? l.at : null, a = pas[i]; if (at && a) glisse = Math.max(glisse, Math.hypot(at.x - a.x, at.y - a.y)); pas[i] = at && { ...at }; }
+  }
+  return { vus, glisse };
+}
+const libre = () => play({ chars, room: { voids: [], solids: [] }, init: w => { w.player.pos = { x: 200, y: 240 }; } });
+
+describe('demi-tour', () => {
+  for (const vite of [false, true]) it(vite ? 'à la course' : 'en marchant', () => {
+    const o = libre(), { world: w, input, robot: r } = o; if (vite) r.press('sprint', true); input.injectMove(EST); r.wait(.6); const v = w.player.vel.x; expect(v).toBeCloseTo(vite ? SPEED.run : SPEED.walk, 0);
+    input.injectMove(OUEST); r.step(1); expect(w.player.facing).toBe('w'); expect(w.player.vel.x).toBeLessThan(v - 10); expect(w.hero.image.clip).toBe('frein_l_e');
+    const { vus, glisse } = filme(o, .6); expect(vus).toEqual(['frein_l_e', 'volte_ew_l', vite ? 'run_l_w' : 'walk_l_w']); expect(glisse).toBeLessThanOrEqual(1);
+  });
+  it('trois demi-tours coup sur coup : jamais un geste de retard', () => {
+    const o = libre(), { world: w, input } = o; let n = 0; filme(o, 1.5, () => { input.injectMove(n++ % 14 < 7 ? EST : OUEST); }); input.injectMove(EST); filme(o, .3); expect(w.hero.image.clip).toBe('walk_l_e');
+  });
+  it('sur place, un script le tourne : une image de profil, puis il est de face', () => {
+    const o = libre(); o.world.player.frozen = true; o.world.player.facing = 'n'; o.robot.wait(.4); o.world.player.facing = 's'; expect(filme(o, .5)).toEqual({ vus: ['volte_ns_l', 'idle_l_s'], glisse: 0 });
+  });
+});
+
+describe('arrêts', () => {
+  for (const [touche, geste] of [[null, 'arret_l_e'], ['sprint', 'derape_l_e']] as const) it(`${geste} : ses pieds finissent là où il se tient`, () => {
+    const o = libre(), { world: w, input, robot: r } = o; if (touche) r.press(touche, true); input.injectMove(EST); r.wait(.8); input.injectMove(RIEN); const { vus, glisse } = filme(o, .3); expect(vus).toEqual([geste]); expect(glisse).toBeLessThanOrEqual(1);
+    let pieds = w.hero.legs; r.until(() => { if (w.hero.legs.length) pieds = w.hero.legs; return w.hero.image.clip === 'idle_l_e'; }, .5); expect(w.hero.image.clip).toBe('idle_l_e'); for (const l of pieds) { expect(Math.abs(l.at.x - w.player.pos.x)).toBeLessThan(3); expect(l.sole).not.toBeNull(); }
+  });
+  it('un pas de côté n\'a rien à arrêter ; reparti, il n\'attend pas la fin du geste', () => {
+    const o = libre(), { input } = o; input.injectMove(EST); filme(o, .06); input.injectMove(RIEN); expect(filme(o, .4).vus).not.toContain('arret_l_e'); input.injectMove(EST); filme(o, .5); input.injectMove(RIEN); filme(o, .1); input.injectMove(EST); o.robot.step(2); expect(o.world.hero.image.clip).toBe('walk_l_e');
+  });
+});
+
+describe('la lanterne', () => {
+  it('voilée et dévoilée en marchant, levée et baissée : la main y va et en revient', () => {
+    const o = libre(), { input, robot: r } = o; input.injectMove(EST); r.wait(.4); r.press('veil', true); expect(filme(o, .5).vus).toEqual(['cape_vient_l_e', 'veilwalk_l_e']); r.press('veil', false); expect(filme(o, .5).vus).toEqual(['cape_va_l_e', 'walk_l_e']);
+    r.press('raise', true); expect(filme(o, .5).vus).toEqual(['bras_monte_l_e', 'raisewalk_l_e']); r.press('raise', false); expect(filme(o, .5).vus).toEqual(['bras_baisse_l_e', 'walk_l_e']);
+    input.injectMove(RIEN); r.wait(.6); r.press('veil', true); r.wait(.8); r.press('veil', false); expect(filme(o, .6).vus).toEqual(['decouvre_l_e', 'idle_l_e']); r.press('raise', true); r.wait(.8); r.press('raise', false); expect(filme(o, .6).vus).toEqual(['rabaisse_l_e', 'idle_l_e']);
+  });
+  it('reprise au sol : il se penche d\'abord, elle éclaire d\'où elle est jusqu\'à ce que la main la touche', () => {
+    const { world: w, robot: r } = libre(); r.tap('lantern'); r.wait(.8); const la = { ...w.lights.length ? w.lights[0]!.pos : w.lamp.at }; r.press('lantern', true); r.step(2); r.press('lantern', false); expect(w.lantern.carried).toBe(true); expect(w.hero.taking).toBe(true); expect(w.lamp.at).toEqual(la); r.wait(.5); expect(w.hero.taking).toBe(false); expect(w.lamp.at).not.toEqual(la);
+  });
+});
+
+it('tomber à l\'eau : on le voit basculer, l\'eau éclate quand il la touche, puis plus rien', () => {
+  const o = play({ chars, room: { voids: [[{ x: 230, y: 0 }, { x: 330, y: 0 }, { x: 330, y: 300 }, { x: 230, y: 300 }]], solids: [] }, init: w => { w.player.pos = { x: 180, y: 240 }; } }), { world: w, robot: r, input, log } = o; w.openCorridor = () => true;
+  input.injectMove(EST); expect(r.until(() => w.hero.mode === 'plunge', 3)).toBe(true); expect(log).not.toContain('splash'); expect(w.player.visible).toBe(true); const { vus } = filme(o, .3); expect(vus).toEqual(['tombe_l_e']); expect(log.some(l => l.includes('splash'))).toBe(true); expect(w.player.visible).toBe(true); r.wait(.4); expect(w.player.visible).toBe(false); expect(w.heroFade).toBeGreaterThan(.9);
+  input.injectMove(RIEN); r.wait(.6); expect(w.hero.mode).toBe('walk'); expect(w.player.visible).toBe(true);
+});

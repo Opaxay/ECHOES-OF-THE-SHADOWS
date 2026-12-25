@@ -139,7 +139,7 @@ export default function toits(): Level {
   /** Le drap tombe, le soleil entre, et toute une rue tourne la tête. */
   function* decouvrir(): Script {
     w.flags.toits_vu = 1; w.camera.focus = { x: 446, y: 206 }; yield .55; son('gasp', { x: 460, y: P.nord }, .9); yield 3; if (!w.inEcho) w.camera.focus = null;
-    corbeau = 1; w.crow({ x: P.echelle.x, y: P.echelle.y }, { z: P.echelle.z + P.echelle.h, perched: true, seconds: 1e4 });
+    corbeau = 1; w.crow({ x: P.echelle.x, y: P.echelle.y }, { z: P.echelle.z + P.echelle.h - 4, perched: true, seconds: 1e4 });
   }
 
   // ───── les portes ─────
@@ -187,7 +187,7 @@ export default function toits(): Level {
       // la première lecture d'une échelle prend un dixième de seconde : elle se fait ici, dans le noir du chargement
       w.setScreen('drap', CORDES[1]!.drap); dessinee(CORDES[1]!); w.setScreen('drap', null);
       if (debut) { f.toits_vu = f.toits_haut = 0; tendre(0, true); } else if (point === 'coursive') { tendre(2, true); croire(); haut = true; p.z = HAUT; f.toits_haut = 1; } else if (f.toits_drap && !garde) tendre(f.toits_drap - 1, true); else { p.bag[0] = 'drap'; f.toits_drap = 0; }
-      if (!debut) { corbeau = haut ? 2 : 1; if (!haut) w.crow({ x: P.echelle.x, y: P.echelle.y }, { z: P.echelle.z + P.echelle.h, perched: true, seconds: 1e4 }); }
+      if (!debut) { corbeau = haut ? 2 : 1; if (!haut) w.crow({ x: P.echelle.x, y: P.echelle.y }, { z: P.echelle.z + P.echelle.h - 4, perched: true, seconds: 1e4 }); }
       bas = basCamera(p.pos.y); w.camera.bounds = { x: 0, y: 0, w: P.w, h: haut ? P.h : bas }; w.audio.music('toits', 3); plancher(); lumiere(); w.checkpoint(point);
     },
     update(_, dt) {
@@ -199,7 +199,7 @@ export default function toits(): Level {
       // le drap se prend par son bord libre : au pied de l'échelle, c'est elle qu'on touche. D'en haut, il tient bon
       const h = lieu('drap'), e = lieu('echelle'), c = CORDES[ou - 1], dessus = !!c && !occupe && !w.inEcho && p.z >= HAUT - .5 && Math.abs(x - c.axe) < 26 && Math.abs(y - c.y) < 26; h.enabled = (libre && ou >= 0) || dessus; if (dessus) Object.assign(h, { x: c.axe - 14, y: c.y }); else if (ou >= 0) Object.assign(h, { x: ou ? TENDU[ou]!.x0 + 18 : milieu(0).x, y: TENDU[ou]!.y });
       e.enabled = libre && !!c; if (c) Object.assign(e, { x: c.axe, y: c.y + 1 }); lieu('buches').enabled = libre;
-      if (corbeau === 1 && x > 604 && y > 180) { corbeau = 2; w.crow({ x: P.echelle.x, y: P.echelle.y }, { z: P.echelle.z + P.echelle.h, perched: true, seconds: .05 }); son('crow', P.echelle, .7); }
+      if (corbeau === 1 && x > 604 && y > 180) { corbeau = 2; w.crow({ x: P.echelle.x, y: P.echelle.y }, { z: P.echelle.z + P.echelle.h - 4, perched: true, seconds: .05 }); son('crow', P.echelle, .7); }
       if (decouvert && x > 430 && w.flags.toits_vu === 1) { w.flags.toits_vu = 2; w.checkpoint('toit'); }
       if (!haut && p.z >= HAUT - .5) { haut = true; w.flags.toits_haut = 1; w.checkpoint('coursive'); }
       if (haut && !parti && p.z >= HAUT - .5 && y < P.coursive.y0 + 9 && w.input.move.y < -.3) sortir();

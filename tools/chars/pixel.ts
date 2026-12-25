@@ -84,7 +84,7 @@ export function shoot(m: Mesh, o: RasterOpts): Frame {
   if (o.glow) { const [gx, gy] = project(o.glow.at), { r, c } = o.glow; for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) { const p = y * o.w + x, d = Math.hypot(x - gx - o.ax, y - gy - o.ay) / r; if (pm[p]! < 0 || d >= 1) continue; const k = Math.ceil((1 - d) * 3) / 3, i = p * 4; for (let b = 0; b < 3; b++) A[i + b] = lerp(A[i + b]!, c[b]! * (.45 + .55 * lv[p]! / 4), k * .55); Q[i] = Math.round(k * 70); } }
   for (const st of o.stamps ?? []) {
     const [px, py] = project(st.at), X0 = Math.round(px + o.ax) - st.ax, Y0 = Math.round(py + o.ay) - st.ay, d = depthOf(st.at) + (st.bias ?? 0);
-    st.rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const k = st.key[row[i]!]; if (!k) continue; const X = X0 + i, Y = Y0 + j; if (X < 0 || Y < 0 || X >= o.w || Y >= o.h) continue; const p = Y * o.w + X; if (pd[p]! > d) continue; pd[p] = d; pm[p] = 30000; put(p, k.c, k.nx ?? 0, k.nz ?? 0, st.z ?? st.at[2] - (j - st.ay), k.emit ?? 0, 0); } });
+    st.rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const k = st.key[row[i]!]; if (!k || (o.water && st.at[2] < j - st.ay)) continue; const X = X0 + i, Y = Y0 + j; if (X < 0 || Y < 0 || X >= o.w || Y >= o.h) continue; const p = Y * o.w + X; if (pd[p]! > d) continue; pd[p] = d; pm[p] = 30000; put(p, k.c, k.nx ?? 0, k.nz ?? 0, st.z ?? st.at[2] - (j - st.ay), k.emit ?? 0, 0); } });
   }
   // ── contour extérieur sélectif ──
   if (o.outline !== null) {

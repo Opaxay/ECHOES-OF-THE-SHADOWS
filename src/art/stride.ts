@@ -23,6 +23,9 @@ export const linger = (g: Gait, phase: number) => 1 - g.weight * Math.cos(4 * Ma
 export const HERO = { wide: 2.5, drawn: .6 };
 /** jusqu'où sa botte se pose devant lui, px d'écran */
 export const heroReach = (a: number) => Math.hypot(6.2 * Math.cos(a), 4.2 * Math.sin(a));
+/** Le héros, par direction : lacet de son corps, degrés (jamais tout à fait de face ni de profil), et ses pieds au repos [vers sa gauche, devant lui], droit puis gauche. */
+export const HERO_YAW = { s: -14, e: 68, n: 168, w: -68 } as const;
+export const HERO_FEET: readonly [readonly [number, number], readonly [number, number]] = [[-2.1, .4], [2.1, -.6]];
 /** Pieds au repos dans le repère du corps : [vers sa gauche, devant lui]. Droit, puis gauche. */
 export const REST_FEET: readonly [readonly [number, number], readonly [number, number]] = [[-5.6, 2], [5.6, -2.5]];
 /** Lacet du modèle (0 = de face) qui avance selon ce cap à l'écran. */
@@ -35,6 +38,8 @@ const TORSO = [62, 34, -9, -34, -62, -128, -188, -232].map(d => (d * Math.PI) / 
 export function torsoYaw(a: number) {
   const u = ((((a / (Math.PI / 4)) % 8) + 8) % 8), i = Math.floor(u), p = TORSO[i]!, q = i === 7 ? TORSO[0]! - 2 * Math.PI : TORSO[i + 1]!; return p + (q - p) * (u - i);
 }
+/** L'escalier du lavoir : deux marches par boucle de `monte`, `y` px vers le fond et `z` vers le haut. Comme au halage, le corps ne se déplace qu'en changeant d'image. */
+export const MONTEE = { n: 18, fps: 20, y: 12, z: 14 };
 /** LE HALAGE : la masse tirée d'un pas (s, px). `avance` : où elle en est, 0..1, `k` allant de 0 à 1 une fois les chaînes tendues. */
 export const HALAGE = { duree: 1.85, tend: .35, pas: 56, images: 25, avance: (k: number) => k * k * (2.2 - 1.2 * k) };
 /** Un attelé, corps et jambes, n'est qu'une image : elle ne se déplace qu'en changeant, et de pixels entiers. Sinon ses pieds glisseraient. Px parcourus depuis le début du pas, image par image. */

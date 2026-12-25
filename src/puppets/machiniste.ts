@@ -91,7 +91,7 @@ const PIED = -19, tige = (q: PuppetPose) => 24 + 21 * borne(q.mat!);
 const levier = (q: PuppetPose) => { const o = p(T.x + 3, 4), a = -12 - 26 * q.fr!; return { o, bout: va(o, dir(a), 25) }; };
 
 function dessiner(pl: Plume, c: Corps, i: Instant) {
-  const q = i.q, n = (x: number, y: number) => dans(c.nuque, c.aBuste, x, y), t = (x: number, y: number) => dans(c.taille, (c.aBuste + c.aBassin) / 2, x, y), b = (x: number, y: number) => dans(c.bassin, c.aBassin, x, y), r = c.air * q.ra! * 0.4;
+  const q = i.q, n = (x: number, y: number) => dans(c.nuque, c.aBuste, x, y, c.tb), t = (x: number, y: number) => dans(c.taille, (c.aBuste + c.aBassin) / 2, x, y, c.tb), b = (x: number, y: number) => dans(c.bassin, c.aBassin, x, y, c.tb), r = c.air * q.ra! * 0.4;
   if (i.forme !== 1) {
     const h = poignee(q), l = levier(q); pl.membre(l.o, 0.8, l.bout, 0.8); pl.rond(l.bout, 1.3); pl.membre(p(AXE.u - 4, 0), 0.9, AXE, 0.9); pl.membre(p(AXE.u + 4.6, 0), 0.9, AXE, 0.9); pl.trait(p(AXE.u - 2.6, 8), p(AXE.u + 3, 8));
     // une roue à six bras, une poignée sur la jante
@@ -100,9 +100,9 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
   if (q.lp! > 0.5) pl.plonger(() => perche(pl, tige(q)));
   bras(pl, c, 2, 0, 0);
   // des jambes de pantalon trop larges, cassées sur des brodequins
-  for (const [g, h, f, l] of [[c.ge2, c.ch2, c.pi2, 0], [c.ge1, c.ch1, c.pi1, 60]] as const) {
+  for (const [g, h, f, l, v] of [[c.ge2, c.ch2, c.pi2, 0, c.s2], [c.ge1, c.ch1, c.pi1, 60, c.s1]] as const) {
     pl.membre(b(0, -0.6), 4.2, g, 2.8, l); pl.membre(g, 2.8, entre(g, h, 0.8), 2.5, l);
-    const s = (x: number, y: number) => dans(h, -f, x, y); pl.plein([s(-2, 2), s(-2.2, -2), s(6, -2), s(5.8, -0.4), s(2.6, 0.8), s(1.8, 2)]);
+    const s = (x: number, y: number) => dans(h, -f * v, x * v, y); if (Math.abs(v) < 1) pl.rond(h, 2); pl.plein([s(-2, 2), s(-2.2, -2), s(6, -2), s(5.8, -0.4), s(2.6, 0.8), s(1.8, 2)]);
   }
   // le ventre, les bretelles, le rouleau de corde
   buste(pl, c, { hanche: 4.4, taille: 4.4, poitrine: 4.4, dos: 3.8, epaule: 4 }); pl.doux([b(3.6, -1), t(6 + r, 0.6), t(6 + r, 3.4), n(4.8 + r, -5), n(2.4, -1), t(0, 2)]);
@@ -131,7 +131,7 @@ function tete(pl: Plume, c: Corps, i: Instant) {
 const corps = humain({
   hauteur: 54, base, anims, gabarit,
   liens: { corde: { n: 1, l: 4, a: 182, suit: 0, hz: 1.8, z: 0.22 } },
-  attaches: c => ({ corde: { o: dans(c.bassin, c.aBassin, -4.6, 0) } }),
+  attaches: c => ({ corde: { o: dans(c.bassin, c.aBassin, -4.6, 0, c.tb) } }), volte: { crane: 4 },
   preparer(q) {
     // ses mains suivent la manivelle, le frein, ou la balance
     const h = poignee(q), l = levier(q).bout, f = borne(q.mfr!), m = Math.max(borne(q.man!), f), n0 = Math.max(borne(q.man2!), f), a1 = entre(va(h, p(-1, 0)), va(l, p(-0.6, -0.6)), f), a2 = entre(va(h, p(1.2, 0)), va(l, p(0.4, -3.6)), f);

@@ -1,6 +1,7 @@
 /** Socle commun des marionnettes humaines : pose, regard, ressorts. Chaque personnage n'apporte que sa coupe et son jeu. */
+import { retourner } from './appuis';
 import type { PuppetPose } from '../core/types';
-import type { Instant, Personnage } from './personnage';
+import type { Instant, Personnage, Volte } from './personnage';
 import type { Mue } from './mue';
 import type { Anim } from './pose';
 import { borne, lisse, mel, plus, TAU } from './pose';
@@ -23,8 +24,11 @@ export interface DefHumain {
   /** corrige la pose selon la cible avant le calcul des os (main tendue, etc.) */
   viser?(q: PuppetPose, cible: P, k: number): void;
   points?: Personnage<Corps>['points'];
-  volte?: Personnage<Corps>['volte'];
+  /** ce qui, en plus du corps, change de côté dans un demi-tour ; `tete` : ce qui pend de la tête, et tourne avec elle (`surTete`) */
+  volte?: { cotes?: readonly string[]; tete?: readonly string[]; /** rayon du crâne vu de face : une tête qui se retourne ne devient pas une lame */ crane?: number } | Volte;
 }
+/** Tout ce qui, dans un corps, est d'un côté ou de l'autre. */
+const COTES = ['x', 'bx', 'bust', 'dos', 'cou', 'tf', 'tb', 'm1x', 'm2x', 't1x', 't2x', 'a1', 'a2', 'k1', 'k2', 'f1x', 'f2x', 'g1', 'g2', 's1', 's2', 'frontx'];
 
 /**
  * Quand la main frôle l'épaule, le coude n'a plus de direction et ferait le tour en une image.
@@ -40,6 +44,13 @@ function coudes(c: Corps, av: Corps | undefined, dt: number) {
 
 export function humain(d: DefHumain): Personnage<Corps> {
   const avant = new WeakMap<object, Corps>(), mues = new WeakMap<object, Mue>(); // clé : les ressorts de la marionnette, propres à chacune
+  const v = d.volte, crane = (v && 'crane' in v && v.crane) || 0, sur: readonly string[] = (v && 'tete' in v && v.tete) || [];
+  const volte: Volte = v && 'angles' in v ? v : {
+    duree: d.hauteur < 45 ? 0.5 : 0.62, // un enfant pivote, un grand a son poids à emmener
+    angles: [], cotes: [...COTES, ...(v?.cotes ?? [])], chaines: Object.keys(d.liens).filter(k => !sur.includes(k)),
+    // ce qui pend de la tête est réglé comme si elle regardait devant : on le porte avec elle, sans le retourner
+    bord(c, s) { for (const k of sur) c[k]!.porter(-2 * (s as Corps).crane.u); avant.delete(c); retourner(c); },
+  };
   return {
     base: d.base, anims: d.anims, liens: d.liens, hauteur: d.hauteur,
     tremble: { bust: 1.5, dos: 1.2, tete: 3, m1x: 0.9, m1y: 0.7, m2x: 0.9, m2y: 0.7, ep: 0.4 },
@@ -56,7 +67,8 @@ export function humain(d: DefHumain): Personnage<Corps> {
       i.mue?.avancer(i.mueVoulue ?? 0, c, i.dt, i.du, i.dv);
       return c;
     },
-    tete: c => c.crane, points: d.points, volte: d.volte, oeil: d.oeil, flamme: d.flamme, dessiner: d.dessiner,
+    tete: c => c.crane, points: d.points, volte, oeil: d.oeil, flamme: d.flamme,
+    dessiner: crane ? (pl, c, i) => { if (Math.abs(c.tf) < 0.97) pl.rond(c.crane, crane); d.dessiner(pl, c, i); } : d.dessiner,
     articulations: c => [c.bassin, c.taille, c.nuque, c.crane, dans(c.crane, c.aTete, 4 * c.tf, 0), c.co1, c.po1, c.co2, c.po2, c.ge1, c.ch1, c.ge2, c.ch2],
   };
 }
@@ -64,10 +76,10 @@ export function humain(d: DefHumain): Personnage<Corps> {
 /** Buste en profil : largeurs avant/arrière à la hanche, à la taille, à la poitrine, à l'épaule. */
 export interface CoupeBuste { hanche: number; taille: number; poitrine: number; dos: number; epaule: number }
 export function buste(pl: Plume, c: Corps, k: CoupeBuste, lisere = 0) {
-  const am = (c.aBassin + c.aBuste) / 2, r = c.air * 0.7, m = (t: number) => ({ u: c.taille.u + (c.nuque.u - c.taille.u) * t, v: c.taille.v + (c.nuque.v - c.taille.v) * t });
+  const am = (c.aBassin + c.aBuste) / 2, r = c.air * 0.7, f = (c.tb + 1) / 2, poitrine = mel(k.dos, k.poitrine, f) + r * mel(0.4, 1, f), dos = mel(k.poitrine, k.dos, f) + r * mel(1, 0.4, f), m = (t: number) => ({ u: c.taille.u + (c.nuque.u - c.taille.u) * t, v: c.taille.v + (c.nuque.v - c.taille.v) * t });
   pl.doux([
-    dans(c.bassin, c.aBassin, k.hanche, 0), dans(c.taille, am, k.taille, 0.3), dans(m(0.5), c.aBuste, k.poitrine + r, 0), dans(m(0.82), c.aBuste, k.epaule + r * 0.6, 0),
-    dans(c.nuque, c.aBuste, 1.5, 0.1), dans(c.nuque, c.aBuste, -1.6, 0.4), dans(m(0.84), c.aBuste, -k.epaule, 0), dans(m(0.5), c.aBuste, -k.dos - r * 0.4, 0), dans(c.taille, am, -k.taille, 0.3), dans(c.bassin, c.aBassin, -k.hanche, 0),
+    dans(c.bassin, c.aBassin, k.hanche, 0), dans(c.taille, am, k.taille, 0.3), dans(m(0.5), c.aBuste, poitrine, 0), dans(m(0.82), c.aBuste, k.epaule + r * 0.6, 0),
+    dans(c.nuque, c.aBuste, 1.5, 0.1), dans(c.nuque, c.aBuste, -1.6, 0.4), dans(m(0.84), c.aBuste, -k.epaule, 0), dans(m(0.5), c.aBuste, -dos, 0), dans(c.taille, am, -k.taille, 0.3), dans(c.bassin, c.aBassin, -k.hanche, 0),
   ], lisere);
 }
 

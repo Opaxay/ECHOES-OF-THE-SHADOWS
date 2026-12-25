@@ -25,9 +25,9 @@ const TOUS = Object.keys(VOULU) as PuppetKind[], NEZ = 4, DT = 1 / 60;
 const naitre = (kind: PuppetKind, anim: string, o: Partial<Puppet> = {}): Puppet => ({ kind, anim, x: 200, z: 0, screenId: 'mur', scale: 1, facing: 1, animTime: 0, alpha: 1, eyes: 0, dread: 0, ...o });
 /** plus grand déplacement d'une articulation en une image ; le nez à part, car une tête de carton se retourne d'un coup */
 function secousse(p: Puppet, images: number, a?: (i: number) => void) {
-  let avant = articulations(p), corps = 0, nez = 0;
+  let avant = articulations(p, true), corps = 0, nez = 0;
   for (let i = 0; i < images; i++) {
-    a?.(i); updatePuppet(p, DT); const ici = articulations(p);
+    a?.(i); updatePuppet(p, DT); const ici = articulations(p, true);
     ici.forEach((o, k) => { const d = Math.hypot(o.u - avant[k]!.u, o.v - avant[k]!.v); if (k === NEZ && p.kind !== 'chien') nez = Math.max(nez, d); else corps = Math.max(corps, d); }); avant = ici;
   }
   return { corps, nez };

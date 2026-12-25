@@ -148,7 +148,7 @@ const a = (i: Instant, bit: number) => !((i.forme ?? 0) & bit);
 const parterre = (i: Instant) => { const seul = i.forme === TOUT, avant = i.avant === TOUT, t = i.depuis ?? 9; return seul ? (avant ? 1 : borne((t - 0.7) / 0.75) ** 2) : avant ? 1 - lisse(0, 0.5, t) : 0; };
 /** le chapeau : sur la tête, tombé sur la fraise, dans la main ; ou tout seul, par terre */
 function coiffe(c: Corps, i: Instant): { o: P; a: number; s: number } {
-  const q = i.q, k = perdu(i, TETE, 0.34) * (1 - perdu(i, TOUT, 0.8)), h = borne(q.ch!), sur = dans(c.crane, c.aTete, -0.4, 3.4, c.tf), fr = dans(c.nuque, c.aBuste, 1.4 - q.droit!, 3);
+  const q = i.q, k = perdu(i, TETE, 0.34) * (1 - perdu(i, TOUT, 0.8)), h = borne(q.ch!), sur = dans(c.crane, c.aTete, -0.4, 3.4, c.tf), fr = dans(c.nuque, c.aBuste, 1.4 - q.droit!, 3, c.tb);
   const main = dans(entre(c.po1, c.po2, q.rempl!), q.cha!, -5.6, -1.2);
   const o = entre(entre(sur, fr, k * k), main, h), an = mel(mel(c.aTete, c.aBuste + 17 * (1 - q.droit!), k), q.cha!, h), s = mel(c.tf, 1, Math.max(h, k)), g = parterre(i); if (!g) return { o, a: an, s };
   // il se balance en tombant, rebondit une fois ; et quand l'autre saluerait, il se soulève tout seul
@@ -162,17 +162,18 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
   if (vide > 0.98) return chapeau(pl, ch, i);
   // le dernier morceau parti, les habits tombent d'un coup ; le chapeau, non
   pl.tasser(1 - vide, () => {
-    const n = (x: number, y: number) => dans(c.nuque, c.aBuste, x, y), t = (x: number, y: number) => dans(c.taille, (c.aBuste + c.aBassin) / 2, x, y), b = (x: number, y: number) => dans(c.bassin, c.aBassin, x, y);
+    const n = (x: number, y: number) => dans(c.nuque, c.aBuste, x, y, c.tb), t = (x: number, y: number) => dans(c.taille, (c.aBuste + c.aBassin) / 2, x, y, c.tb), b = (x: number, y: number) => dans(c.bassin, c.aBassin, x, y);
     if (a(i, CAPE)) {
       const l = i.c.cape!.pts, d = i.c.devant!.pts;
-      pl.doux([n(1, 0.6), n(-1.4, 1.2), n(-4.4, -0.6), va(l[1]!, p(-2, 0)), va(l[2]!, p(-2.6, 0)), va(l[3]!, p(-3.4, 1)), va(l[3]!, p(-0.6, -0.8)), va(entre(l[3]!, d[2]!, 0.6), p(0, 0.8)), va(d[2]!, p(0.6, 0)), d[1]!, n(0.6, -3)]);
+      pl.doux([n(1, 0.6), n(-1.4, 1.2), n(-4.4, -0.6), va(l[1]!, p(-2 * c.tb, 0)), va(l[2]!, p(-2.6 * c.tb, 0)), va(l[3]!, p(-3.4 * c.tb, 1)), va(l[3]!, p(-0.6 * c.tb, -0.8)), va(entre(l[3]!, d[2]!, 0.6), p(0, 0.8)), va(d[2]!, p(0.6 * c.tb, 0)), d[1]!, n(0.6, -3)]);
+      const w = 2.6 * (1 - c.tb * c.tb); if (w > 0.1) for (let k = 1; k < l.length; k++) pl.membre(l[k - 1]!, w, l[k]!, w); // de face elle garde une épaisseur
     }
     bras(pl, c, i, 2);
     if (a(i, CANNE)) { const k = canne(c, i), r = entre(k.haut, k.bas, 0.09); pl.membre(k.bas, 0.75, k.haut, 0.8); pl.rond(k.haut, 2); pl.membre(r, 0.5, va(r, p(-2.4, -4)), 0.9); pl.membre(r, 0.5, va(r, p(-3.6, -2)), 0.8); }
     // le jarret, le mollet, le noeud du soulier
-    for (const [g, h, f] of [[c.ge2, c.ch2, c.pi2], [c.ge1, c.ch1, c.pi1]] as const) {
+    for (const [g, h, f, v] of [[c.ge2, c.ch2, c.pi2, c.s2], [c.ge1, c.ch1, c.pi1, c.s1]] as const) {
       const m = dans(entre(g, h, 0.36), angle(g, h), 0.9, 0); pl.membre(b(0, -1), 3, g, 1.9); pl.membre(g, 1.75, m, 1.9); pl.membre(m, 1.9, h, 0.95); pl.membre(va(g, p(-0.6, -1)), 0.9, va(g, p(-2.6, -2.8)), 0.5);
-      const s = (x: number, y: number) => dans(h, -f, x, y); pl.plein([s(-1.4, 0.9), s(-1.9, -2), s(-0.4, -2), s(0.2, -0.9), s(2, -2), s(5.6, -2), s(6.6, -0.6), s(5, -0.6), s(1.4, 0.9)]); pl.membre(s(1.2, 0.8), 0.7, s(2.6, 2), 0.5);
+      const s = (x: number, y: number) => dans(h, -f * v, x * v, y); if (Math.abs(v) < 1) pl.rond(p(h.u, h.v - 0.5), 1.5); pl.plein([s(-1.4, 0.9), s(-1.9, -2), s(-0.4, -2), s(0.2, -0.9), s(2, -2), s(5.6, -2), s(6.6, -0.6), s(5, -0.6), s(1.4, 0.9)]); pl.membre(s(1.2, 0.8), 0.7, s(2.6, 2), 0.5);
     }
     // la culotte bouffante, tailladée
     const cu = (g: P, l: number) => { const m = entre(c.bassin, g, 0.42), z = entre(c.bassin, g, 0.72); pl.doux([b(-3.4, 1.6), b(3.4, 1.6), va(m, p(5, 0.4)), va(z, p(2.6, -0.2)), va(z, p(-2.8, -0.2)), va(m, p(-5, 0.2))], l); };
@@ -180,7 +181,7 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
     buste(pl, c, { hanche: 4, taille: 2.8, poitrine: 3.8, dos: 2.8, epaule: 3 }); pl.plein([t(3, 2), n(4.6, -5), n(2.6, -1), t(0, 3)]); // le poitrail bombé
     if (a(i, TETE)) tete(pl, c);
     // la fraise : elle reste, même quand il n'y a plus rien dessus
-    const f = dans(c.nuque, c.aBuste, 0.6, 1.4), fa = c.aBuste + (c.aTete - c.aBuste) * 0.25 * (1 - perdu(i, TETE)), z = (x: number, y: number) => dans(f, fa, x, y);
+    const f = dans(c.nuque, c.aBuste, 0.6, 1.4, c.tb), fa = c.aBuste + (c.aTete - c.aBuste) * 0.25 * (1 - perdu(i, TETE)), z = (x: number, y: number) => dans(f, fa, x, y);
     pl.plein([z(-7, 0.6), z(-5, 1.6), z(-2.4, 1.1), z(0, 1.7), z(2.6, 1.1), z(5.4, 1.7), z(7.4, 0.5), z(5.6, -1.2), z(2.8, -0.8), z(0, -1.5), z(-2.6, -0.8), z(-5.2, -1.3)]);
     if (q.ch! < 0.5 && !vide) chapeau(pl, ch, i);
     bras(pl, c, i, 1);
@@ -215,7 +216,7 @@ const corps = humain({
   attaches(c, i) {
     const q = i.q, ch = coiffe(c, i), j = borne(q.jet!), vent = bruit(i.t * 0.4, 3) * 0.12;
     return {
-      cape: { o: dans(c.nuque, c.aBuste, -3, -0.6), parent: c.aBuste, vent }, devant: { o: dans(c.nuque, c.aBuste, -1.6, -2), parent: c.aBuste, a: 187 - 40 * q.pan!, vent },
+      cape: { o: dans(c.nuque, c.aBuste, -3, -0.6, c.tb), parent: c.aBuste, vent }, devant: { o: dans(c.nuque, c.aBuste, -1.6, -2, c.tb), parent: c.aBuste, a: 187 - 40 * q.pan!, vent },
       plume: { o: dans(ch.o, ch.a, -3.4 * ch.s, 2.4), parent: ch.a, a: 22 * ch.s, courbe: -46 * ch.s }, manche: { o: c.ep1, a: mel(180, 330, j), courbe: mel(0, -38, j) },
     };
   },
@@ -229,6 +230,7 @@ const corps = humain({
     // la tête est ce qui le tenait droit
     const s = perdu(i, TETE); q.bust = q.bust! + s * 2.4 * Math.sin(i.t * 0.9); q.bx = q.bx! + s * 0.5 * Math.sin(i.t * 0.9 + 0.7);
   },
+  volte: { cotes: ['kx'], crane: 3.7 },
   viser(q, cible, k) { const w = k * q.vise!, d = Math.max(0.1, Math.hypot(cible.u, cible.v - 43)); q.m1x = mel(q.m1x!, cible.u / d * 18.6, w); q.m1y = mel(q.m1y!, (cible.v - 43) / d * 18.6, w); },
   oeil: (c, i) => a(i, TETE) ? [dans(c.crane, c.aTete, 2.4, 1, c.tf)] : [],
   points: (c, i) => ({ main: i.q.rempl! > 0.5 ? c.po2 : c.po1, tete: c.crane, canne: canne(c, i).bas }),

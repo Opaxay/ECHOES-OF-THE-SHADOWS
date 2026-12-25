@@ -29,6 +29,23 @@ export interface Instant {
   /** ce que l'ombre porte malgré elle (`Puppet.mue`) : grandeur voulue, et ce qui en est montré */
   mueVoulue?: number; mue?: Mue;
 }
+/** Il a de l'épaisseur : de quoi changer `facing` sans que rien ne bouge à l'écran. Le corps fait ensuite le tour, au lieu de passer par la tranche comme un carton. */
+export interface Volte {
+  /** ses angles (0 de profil, 180 de l'autre côté), ses décalages dans l'image, ce qui pend dans l'image */
+  /** paires de clés qui s'échangent : sa main gauche, vue de l'autre bord, est à la place de la droite */
+  echange?: readonly (readonly [string, string])[];
+  angles: readonly string[]; cotes: readonly string[]; chaines: readonly string[];
+  /** ses pieds, dans l'ordre où il les déplace (`<pied>x`, `<pied>y`) ; défaut f1 f2 */
+  pieds?: readonly string[];
+  /** secondes, quand aucun geste ne s'en charge. Défaut 0.46 */
+  duree?: number;
+  /** ce qui tourne plus vite que le reste, en part de la durée. Défaut : la tête aux trois quarts */
+  parts?: Readonly<Record<string, number>>;
+  /** ce que les clés ne disent pas : la peau, les os déjà posés */
+  bord?(c: Record<string, Chaine>, s: unknown): void;
+  /** ce que le corps fait en tournant, u = 0..1 */
+  plus?(u: number, q: PuppetPose): void;
+}
 export interface Personnage<S = unknown> {
   base: PuppetPose; anims: Record<string, Anim>; liens: Record<string, Lien>;
   /** hauteur debout : sert à étirer l'ombre au sol */
@@ -44,13 +61,12 @@ export interface Personnage<S = unknown> {
   oeil(s: S, i: Instant): P[];
   /** ce qui brûle dans ses mains, et avec quelle force (0..1) */
   flamme?(s: S, i: Instant): { o: P; v: number } | null;
-  articulations(s: S): P[];
+  articulations(s: S, i: Instant): P[];
   /** ce qu'un autre peut toucher ou tenir (gestes à deux) */
   points?(s: S, i: Instant): Record<string, P>;
   /** le geste joué pour de bon quand il dépend de `forme` ; `avant` : la forme d'avant */
   variante?(nom: string, forme: number, avant: number): string;
-  /** il a de l'épaisseur : ses angles (0 de profil, 180 de l'autre côté), ses décalages dans l'image, et ce qui pend dans l'image. De quoi changer `facing` sans que rien ne bouge à l'écran. */
-  volte?: { angles: readonly string[]; cotes: readonly string[]; chaines: readonly string[] };
+  volte?: Volte;
   /** dessiné couché, la tête derrière : `facing` dit alors de quel côté est la tête */
   envers?: boolean;
   /** rend l'évènement 'souffle' au début de chaque expiration */

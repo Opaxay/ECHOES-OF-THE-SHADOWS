@@ -33,8 +33,10 @@ export type Target = { kind: 'object'; uid: number } | { kind: 'hotspot' | 'braz
 interface Chose { t: Target; at: Vec2; lack: number; gap: number; face: number }
 /** Vers quoi il s'avance, et ce qu'il y fera ; `left` : px qu'il s'accorde encore. */
 interface Elan { t: Target; use: boolean; turn: number; flip: boolean; left: number; slow: number }
+/** hauteur à laquelle ses mains serrent l'objet, px */
+export const PRISE = 12;
 /** De quel côté du corps il tient un objet, selon où il regarde ; de face, un peu de côté : il ne doit pas disparaître derrière. */
-const COTE = { e: .15, s: .95, w: Math.PI - .15, n: -Math.PI / 2 } as const;
+const COTE = { e: .09, s: .95, w: Math.PI - .09, n: -Math.PI / 2 } as const;
 export interface Ghost { x: number; y: number; z: number; ok: boolean }
 
 const same = (a: Target | null, b: Target | null) => a?.kind === b?.kind && (a && b ? (a.kind === 'object' ? a.uid === (b as { uid: number }).uid : (a as { id: string }).id === (b as { id: string }).id) : a === b);
@@ -71,8 +73,8 @@ export class Hand {
   private montre = { x: 0, y: 0, t: 0 };
   /** L'objet tel qu'on le voit, à hauteur de main. Lanterne en main, il reste sous la cape : seul le fantôme se voit. */
   carried(): PlacedObject | null {
-    const { w } = this, p = w.player, model = this.item, m = this.montre, k = m.t > 0 ? Math.sin(m.t * Math.PI) : 0; if (!model || (w.inHand && !k) || w.hero.mode !== 'walk' || w.inSnuff) return null; const { yaw, flip } = this.pose[p.slot]!;
-    return { uid: -2, model, yaw, flip, pos: { x: p.pos.x + Math.cos(this.cap) * 10 + m.x * k, y: p.pos.y + Math.sin(this.cap) * 7 + m.y * k, z: p.z + 3 * k + Math.max(4, 19 - shapeOf(w.models, model, flip).height / 2) }, castsShadow: true, visible: true };
+    const { w } = this, p = w.player, model = this.item, m = this.montre, k = m.t > 0 ? Math.sin(m.t * Math.PI) : 0; if (!model || (w.inHand && !k) || w.hero.mode !== 'walk' || w.inSnuff) return null; const { yaw, flip } = this.pose[p.slot]!, q = w.hero.paume; // entre ses deux mains, si l'image les montre
+    return { uid: -2, model, yaw, flip, pos: { x: p.pos.x + (q ? q.x : Math.cos(this.cap) * 10) + m.x * k, y: p.pos.y + (q ? q.y : Math.sin(this.cap) * 7) + m.y * k, z: p.z + 3 * k + Math.max(3, PRISE - shapeOf(w.models, model, flip).height / 2) }, castsShadow: true, visible: true };
   }
   /**
    * L'objet là où il porte ombre devant une lanterne posée, et cette ombre compte. UN objet = UNE ombre :
@@ -314,7 +316,7 @@ export class Hand {
     else if (t.kind === 'hotspot') w.hero.play('use', .3, () => { if (w.inSnuff) return; w.sfx('touch', w.hotspots.find(h => h.id === t.id) ?? w.player.pos); w.level.onUse?.(w, t.id); this.grasp(t.id); });
     else if (t.kind === 'lamp') w.lampes.use(t.id);
     else if (t.kind === 'lantern') { w.inHand?.put(); w.lamp.take(); }
-    else if (t.kind === 'brazier') w.hero.play('use', .35, () => { if (!w.inSnuff) w.setBrazier(t.id, true); });
+    else if (t.kind === 'brazier') { const b = w.braziers.find(q => q.id === t.id); if (b) this.regarde(b.pos); w.hero.play('use', .35, () => { if (!w.inSnuff) w.setBrazier(t.id, true); }); }
   }
   // ── un geste qui dure : tant que la touche est gardée, il reste ──
   holding: { id: string; seconds: number; /** clip tenu */ pose: string } | null = null;

@@ -70,12 +70,13 @@ export abstract class Flamme {
     const w = this.w, p = w.player, l = this.state, hero = w.hero;
     this.h = damp(this.h, this.heights[l.carried && p.raised ? 2 : 1], this.arm, dt);
     // sous l'eau noire, plus rien ne brille ; elle se ranime avec lui en remontant
-    const drowned = l.carried && hero.mode === 'plunge', off = drowned || !l.lit || !this.fed;
+    const drowned = l.carried && hero.mode === 'plunge' && hero.coule, off = drowned || !l.lit || !this.fed;
     this.power = damp(this.power, off ? 0 : l.carried && p.veiled ? .1 : 1, off ? 26 : 9, dt);
     // bras levé, la main se rapproche de l'axe du corps
     const near = 1 - .4 * this.raise;
     const goal: Vec3 = l.carried ? { x: p.pos.x + hero.hand.x * near, y: p.pos.y + hero.hand.y, z: p.z + this.h + this.lift } : this.foot();
-    this.slide = Math.min(1, this.slide + dt / .16); const k = this.slide * this.slide * (3 - 2 * this.slide);
+    if (!hero.taking) this.slide = Math.min(1, this.slide + dt / .16); // elle ne quitte le sol qu'avec la main
+    const k = this.slide * this.slide * (3 - 2 * this.slide);
     this.at = k >= 1 ? goal : { x: this.from.x + (goal.x - this.from.x) * k, y: this.from.y + (goal.y - this.from.y) * k, z: this.from.z + (goal.z - this.from.z) * k };
     // pendule : l'anse retarde sur la main, la flamme finit de se balancer après l'arrêt
     const ax = (p.vel.x - this.lastVx) / Math.max(dt, 1e-3); this.lastVx = p.vel.x;

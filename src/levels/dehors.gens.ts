@@ -6,7 +6,7 @@ import type { DrawSprite, Frame, Pixels } from '../core/types';
 import { DEHORS } from './dehors.room';
 import { YEUX } from './dehors.yeux';
 
-/** Une case de la planche : les pieds à `sol`, au milieu. Colonnes : ce qu'il faisait avant nous (0..3), deux où il se tourne, puis son regard, à gauche, vers nous, à droite. Dernière ligne : le drap. */
+/** Une case de la planche : les pieds à `sol`, au milieu. Colonnes : ce qu'il faisait avant nous (0..3), deux où il se tourne, puis son regard, à gauche, vers nous, à droite. Ensuite une ligne pour le drap, deux pour celui qui guette. */
 export const CASE = { w: 56, h: 54, sol: 44, passage: 2, colonnes: 9 } as const;
 /** `cote` : où est le soleil. `avant` : où il regardait, -2 .. 2. `loin` : plus haut dans la ville, plus petit et plus pâle. `rythme` : images par seconde de ce qu'il faisait. */
 export interface Passant { id: string; x: number; y: number; cote: 1 | -1; loin?: boolean; avant: number; rythme?: number; marionnettes?: { forme: number; dx: number; s: number; anim: string; t: number; avant: number }[] }
@@ -26,6 +26,24 @@ const decouper = (p: Pixels, X: number, Y: number, w: number, h: number, ax: num
   const s: Pixels = { w, h, data: new Uint8ClampedArray(w * h * 4) }; for (let y = 0; y < h; y++) s.data.set(p.data.subarray(((Y + y) * p.w + X) * 4, ((Y + y) * p.w + X + w) * 4), y * w * 4);
   if (fermes) for (let i = 0; i < s.data.length; i += 4) if (s.data[i] === CYAN[0] && s.data[i + 1] === CYAN[1]) s.data.set(NOIR, i); return { surface: { albedo: s, geo: s, mat: s }, ax, ay };
 };
+/** Celui qui s'est glissé derrière le parapet. Il se hisse, croise les bras sur la pierre, et nous suit des yeux ; de temps en temps, la joue sur le bras. */
+export interface Guetteur { d: DrawSprite; avance(x: number, dt: number): void }
+/** Sans sa planche il est là quand même, invisible : la partie ne dépend pas d'une image. */
+export function guetteur(planche: Pixels | null, x: number, y: number): Guetteur {
+  const p = planche ?? { w: L * CASE.colonnes, h: H * (PASSANTS.length + 3), data: new Uint8ClampedArray(L * CASE.colonnes * H * (PASSANTS.length + 3) * 4) };
+  const image = (n: number, fermes = false): Frame => {
+    const f = decouper(p, n % CASE.colonnes * L, (PASSANTS.length + 1 + Math.floor(n / CASE.colonnes)) * H, L, H, L / 2, CASE.sol - 1, fermes), { albedo } = f.surface, geo: Pixels = { w: L, h: H, data: new Uint8ClampedArray(L * H * 4) }, mat: Pixels = { w: L, h: H, data: new Uint8ClampedArray(L * H * 4) };
+    // ses bords et ses yeux brillent d'eux-mêmes : notre lampe n'éclaire pas une ombre
+    for (let i = 0; i < albedo.data.length; i += 4) if (albedo.data[i + 3]) { geo.data.set([128, 128, Math.max(0, CASE.sol - 1 - Math.floor(i / 4 / L)), 255], i); mat.data.set([albedo.data[i] === NOIR[0] ? 0 : 200, 0, 0, 255], i); } return { ...f, surface: { albedo, geo, mat } };
+  };
+  const paire = (n: number) => [image(n), image(n, true)] as const, leve = [0, 1, 2, 3].map(paire), joue = [4, 5].map(paire), entre = paire(16), regards = [6, 11].map(n => [0, 1, 2, 3, 4].map(r => paire(n + r))), d: DrawSprite = { frame: leve[0]![0], x, y, alpha: 0 }; let t = 0, r = 0;
+  return { d, avance(ici, dt) {
+    t += dt; d.alpha = Math.min(1, t / .3); const clin = t % 4.7 < .13 ? 1 : 0;
+    // les doigts, puis les yeux seuls au ras de la pierre, un bon moment ; et il se décide
+    if (t < 2.7) { d.frame = leve[t < .7 ? 0 : t < .8 ? 1 : t < 2.5 ? 2 : 3]![t > 1.6 && t < 1.73 ? 1 : 0]; return; }
+    r += borne(borne((ici - x) / 45, -2, 2) - r, -dt * 3, dt * 3); const s = t % 3.2 > 1.7 ? 1 : 0; d.frame = (t % 19 > 15 ? t % 19 < 15.12 || t % 19 > 18.88 ? entre : joue[s]! : regards[s]![2 + Math.round(r)]!)[clin];
+  } };
+}
 let images: Promise<Pixels> | null = null;
 async function charger(): Promise<Pixels> {
   const r = await fetch(`${import.meta.env.BASE_URL}art/rooms/dehors.gens.png`); if (!r.ok) throw new Error('Planche introuvable : dehors.gens'); const b = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = new OffscreenCanvas(b.width, b.height).getContext('2d', { willReadFrequently: true })!; c.drawImage(b, 0, 0);

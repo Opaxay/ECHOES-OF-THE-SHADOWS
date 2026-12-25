@@ -85,16 +85,16 @@ const anims: Record<string, Anim> = {
 
 // ───────────────────────── COUPE ─────────────────────────
 function dessiner(pl: Plume, c: Corps, i: Instant) {
-  const q = i.q, ch = i.c, fr = ch.chale!.pts, n = (x: number, y: number) => dans(c.nuque, c.aBuste, x, y);
+  const q = i.q, ch = i.c, fr = ch.chale!.pts, n = (x: number, y: number) => dans(c.nuque, c.aBuste, x, y, c.tb);
   if (q.loin! < 0.97) {
     bras(pl, c, 2, 0);
     // jupe ample : l'appui la coupe à la taille
-    pl.plein([dans(c.taille, c.aBassin, 3.4, 0.6), p(c.bassin.u + 5, -1), p(c.bassin.u - 6.4, -1), dans(c.taille, c.aBassin, -4.2, 0.6)]);
+    pl.plein([dans(c.taille, c.aBassin, 3.8 - 0.4 * c.tb, 0.6), p(c.bassin.u + 5.7 - 0.7 * c.tb, -1), p(c.bassin.u - 5.7 - 0.7 * c.tb, -1), dans(c.taille, c.aBassin, -3.8 - 0.4 * c.tb, 0.6)]);
     buste(pl, c, { hanche: 4.6, taille: 3.4, poitrine: 4.2, dos: 3.6, epaule: 3 });
     pl.membre(n(0, -1), 1.7, entre(c.nuque, c.crane, 0.7), 1.35);
     tete(pl, c, q.bouche!, ch);
     // le châle : croisé devant, une pointe dans le dos, des franges, et la dentelle qu'elle a faite elle-même
-    pl.doux([n(2.4, 0.8), n(-1.6, 1.4), n(-4.4, -1.4), n(-5, -5.4), fr[1]!, fr[2]!, dans(c.taille, c.aBuste, 0.4, 0.4), n(4.8, -7.4), n(4, -3)]);
+    pl.doux([n(2.4, 0.8), n(-1.6, 1.4), n(-4.4, -1.4), n(-5, -5.4), fr[1]!, fr[2]!, dans(c.taille, c.aBuste, 0.4, 0.4, c.tb), n(4.8, -7.4), n(4, -3)]);
     pl.galon(n(-3.6, -3), va(fr[2]!, p(1.6, 2.4)), 2, 200); pl.galon(n(2, -0.6), n(1.4, -7.4), 2, 200);
     for (const k of [0.1, 0.45, 0.8]) { const f = entre(fr[1]!, fr[2]!, k); if (f.v > 2.5) pl.trait(f, p(f.u - 0.8, f.v - 2)); }
     bras(pl, c, 1, 90);
@@ -128,7 +128,8 @@ export const vieille = humain({
   },
   // le bas du corps n'existe pas : elle s'éloigne en s'enfonçant derrière l'appui, comme on voit d'en bas quelqu'un quitter sa fenêtre
   preparer(q) { q.by = q.by! - 30 * q.loin!; q.f1x = q.f2x = q.bx!; q.f1y = q.f2y = q.by! - 20; },
-  attaches: c => ({ chale: { o: dans(c.nuque, c.aBuste, -4.8, -4.6), parent: c.aBuste }, chignon: { o: dans(c.crane, c.hoche, -1.6, 0.6), parent: c.hoche, a: -72 }, meche: { o: dans(c.crane, c.hoche, -2.6, -1.4), parent: c.hoche, a: -160 } }),
+  attaches: c => ({ chale: { o: dans(c.nuque, c.aBuste, -4.8, -4.6, c.tb), parent: c.aBuste }, chignon: { o: dans(c.crane, c.hoche, -1.6, 0.6), parent: c.hoche, a: -72 }, meche: { o: dans(c.crane, c.hoche, -2.6, -1.4), parent: c.hoche, a: -160 } }),
+  volte: { tete: ['chignon', 'meche'], crane: 3.9 },
   oeil: (c, i) => i.q.loin! < 0.4 && i.q.rid! < 0.8 ? [dans(c.crane, c.aTete, 2.1, 0.7, c.tf)] : [],
   flamme: (c, i) => { const o = pied(c, i); return o && i.q.fl! > 0.05 ? { o: va(o, p(0, 5)), v: i.q.fl! } : null; },
   dessiner,

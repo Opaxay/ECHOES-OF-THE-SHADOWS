@@ -4,6 +4,8 @@
  */
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { roue } from '../../src/art/models/props';
+import { voxelFrame } from '../../src/art/voxsprite';
 import { LAVOIR_GEO as G, LAVOIR_SPRITES } from '../../src/levels/lavoir.room';
 import { Painter, fbm, hex, noise, ramp, rng, savePng, saveSurface, type Col, type Mat, type Rng } from '../paint/kit';
 
@@ -747,4 +749,12 @@ saveSurface(P.s, join(OUT, 'lavoir'));
     for (let z = 9; z < a.h; z += 14) for (let i = -34; i < 34; i++) { const bolt = (i + 36) % 9 === 0; plot(i, z + 2, bolt ? .95 : .7, 0, .6, hash(i >> 1, z, 6) > .7 ? .5 : 0); plot(i, z + 1, bolt ? .6 : .44, 0, 0); plot(i, z, .16, 0, -.5); }
   }
   saveSurface(p.s, join(OUT, 'lavoir.herse'));
+}
+{ // roue : le même objet, tourné et photographié comme le jeu le fait
+  const S = LAVOIR_SPRITES.roue, p = new Painter(S.w * S.frames, S.h);
+  for (let f = 0; f < S.frames; f++) {
+    const v = voxelFrame(roue(f / S.frames * Math.PI * 2), 0, 0), { w, h } = v.surface.albedo;
+    for (const part of ['albedo', 'geo', 'mat'] as const) for (let y = 0; y < h; y++) p.s[part].data.set(v.surface[part].data.subarray(y * w * 4, (y + 1) * w * 4), ((y + S.ay - v.ay) * p.s[part].w + f * S.w + S.ax - v.ax) * 4);
+  }
+  saveSurface(p.s, join(OUT, 'lavoir.roue'));
 }

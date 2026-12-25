@@ -60,3 +60,16 @@ export function chemin(mi: number, k: number): Frame {
     const long = 11 + [0, 3, 3, 4, 2, 1][i % 6]! - (fz < .24 || fz > .8 ? 2 : 0); return { c: (gauche ? u < long : u < -long) ? NOIR : NOIR2 };
   });
 }
+
+/** Le corbeau qui s'éloigne au-dessus des toits : plus il est loin, moins on en voit, et plus il est noir. `large` : d'un bout d'aile à l'autre, px ; `aile` -1 basse .. 1 haute. */
+const loins = new Map<string, Frame>();
+export function auLoin(large: number, aile: number): Frame {
+  const S = Math.max(3, Math.round(large)), a = Math.round(aile * 4) / 4, cle = `${S} ${a}`, deja = loins.get(cle); if (deja) return deja;
+  const m = S / 2, H = Math.ceil(S * .5) + 2, corps = Math.max(.6, S * .085), pres = Math.min(1, Math.max(0, (S - 6) / 12)), teinte = (c: RGB): RGB => [20 + (c[0] - 20) * pres, 15 + (c[1] - 15) * pres, 32 + (c[2] - 32) * pres];
+  const f = image(S + 2, H * 2, (x, z) => {
+    const u = (x - S / 2 - .5) / m, v = z - H, k = Math.abs(u), pli = k < .45 ? k * .8 : .36 + (k - .45) * .45, axe = a * pli * m, plume = Math.max(.7, S * .13 * (1 - k * .7)), aileVue = k <= 1 && Math.abs(v - axe) < plume, tronc = Math.hypot(u * m / 2.1, v) < corps;
+    return aileVue || tronc ? { c: teinte(aileVue && v > axe + plume * .2 ? [92, 80, 128] : [54, 46, 84]), e: .2 * pres } : null;
+  }); f.ay = H - 1; loins.set(cle, f); return f;
+}
+/** Et posé là-haut, sur la cheminée : quatre points qui tournent la tête. */
+export const POSE_LOIN: readonly Frame[] = [['.##.', '####', '.##.', '.#..'], ['##..', '####', '.###', '.#..']].map(l => { const f = image(4, 4, (x, z) => (l[3 - z]![x] === '#' ? { c: [16, 12, 26] } : null)); f.ax = 1; return f; });

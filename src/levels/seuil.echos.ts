@@ -3,10 +3,11 @@
  * Chacun est une pièce muette : on ne coupe jamais un silence pour aller plus vite.
  */
 import type { DrawSprite, Frame, Light, MusicId, Puppet, SfxId, Silence } from '../core/types';
-import { CONTACT, PUPPET_ANIMS } from '../puppets/index';
+import { attache, CONTACT, flamme, PUPPET_ANIMS } from '../puppets/index';
 import type { EchoScene, Script, World } from './api';
 import { Balle, LACHER, SUR_BOIS } from './balle';
-import { BOL_OMBRE, LAMPE_OMBRE, LOSANGE, PORTE_X, TABLE_OMBRE } from './seuil.dessins';
+import { jusqua } from './puits.echos';
+import { LAMPE_OMBRE, LOSANGE, PORTE_X, souvenir, TABLE_OMBRE } from './seuil.dessins';
 import { PLAN, SEUIL } from './seuil.room';
 
 const S = SEUIL.spawn, MUR = PLAN.mur, PAS = 1 / 60;
@@ -24,8 +25,8 @@ export interface Regie {
   feu(k: number): void;
   /** jour qui passe sous la porte : 1 = comme à l'instant, plus quand elle s'ouvre */
   jour(k: number): void;
-  /** la porte de ce soir-là : 1 grande ouverte, 0 close */
-  porte(k: 0 | 1): void;
+  /** la porte de ce soir-là, en degrés sur ses gonds : 90 grande ouverte, 0 close */
+  porte(deg: number): void;
   /** le monde se tait ; null : un son précis vient de le rouvrir */
   silence(q: Silence | null): void;
   /** le souvenir s'arrête avant sa fin : le lieu revient en douceur à ce qu'il était */
@@ -33,15 +34,18 @@ export interface Regie {
 }
 
 export function* pendant(s: number, f: (k: number) => void): Script { for (let t = 0; t < s; t += PAS) { f(t / s); yield 0; } f(1); }
-/** Change de geste, éventuellement en cours de route. */
-export const joue = (p: Puppet, anim: string, depuis = 0) => { p.anim = anim; p.animTime = depuis; };
-/** Marche jusqu'à x au pas de l'animation : les pieds ne glissent pas. `dos` : à reculons. */
-export function* va(p: Puppet, x: number, anim = 'marche', dos = false): Script {
-  const v = Math.abs(PUPPET_ANIMS[p.kind][anim]!.vitesse ?? 20) * p.scale * PAS, d = x > p.x ? 1 : -1; p.facing = dos ? -d as 1 | -1 : d; if (p.anim !== anim) joue(p, anim);
+/** Change de geste, éventuellement en cours de route ; `cap` : en se retournant. */
+export const joue = (p: Puppet, anim: string, depuis = 0, cap = p.facing) => { p.facing = cap; p.anim = anim; p.animTime = depuis; };
+/** Marche jusqu'à x au pas de l'animation : les pieds ne glissent pas. */
+export function* va(p: Puppet, x: number, anim = 'marche'): Script {
+  const v = Math.abs(PUPPET_ANIMS[p.kind][anim]!.vitesse ?? 20) * p.scale * PAS, d = x > p.x ? 1 : -1; p.facing = d; if (p.anim !== anim) joue(p, anim);
   while (Math.abs(x - p.x) > v) { p.x += d * v; yield 0; } p.x = x;
 }
-/** Un corps qu'on déplace sans qu'il marche : recul, bousculade. */
-const pousse = (p: Puppet, dx: number, s: number): Script => { const x = p.x; return pendant(s, k => { p.x = x + dx * k * (2 - k); }); };
+
+/** La porte de ce soir-là, vue par la tranche : ce qu'il y a entre eux. */
+const PLANCHE = souvenir(1, 62, () => true, { c: [52, 70, 112] });
+/** Un bol qui se renverse vers la droite, par huitièmes de tour : 0 droit, 8 à l'envers. Son milieu est en (6, 5). */
+const BOLS = Array.from({ length: 9 }, (_, i) => { const a = i * Math.PI / 8, c = Math.cos(a), s = Math.sin(a); return souvenir(11, 11, (x, z) => { const u = (x - 5) * c - (z - 5) * s, v = (x - 5) * s + (z - 5) * c; return v > -1.6 && v < 1.6 && Math.abs(u) < (v > -.6 ? 4.6 : 2.6); }); });
 
 export function echos(r: Regie): EchoScene[] {
   /** Montre la scène sans jamais perdre le héros de vue. */
@@ -71,25 +75,30 @@ export function echos(r: Regie): EchoScene[] {
   }
 
   // ───── la table : trois couverts, deux places prises ─────
-  const table = scene('E1', 84, ['table_trois', 'mains_noires'], 384, function* (o) {
-    const { w, son, dessin, lumiere, paraitre, partir } = o, m = w.puppet('echo_mere', { kind: 'mere', x: 362, screenId: 'mur', anim: 'leve_lampe_deux', facing: 1, alpha: 0 }), e = w.puppet('echo_enfant', { kind: 'enfant', x: 407, screenId: 'mur', anim: 'rit', facing: -1, alpha: 0 });
-    const t = dessin(TABLE_OMBRE, 368), bol = dessin(BOL_OMBRE, 384, 23), petite = dessin(LAMPE_OMBRE, 352, 23);
+  const table = scene('E1', 84, ['table_trois', 'mains_noires'], 400, function* (o) {
+    const { w, son, dessin, lumiere, paraitre, partir } = o, m = w.puppet('echo_mere', { kind: 'mere', x: 443, screenId: 'mur', anim: 'leve_lampe_deux', facing: 1, alpha: 0, fin: true }), e = w.puppet('echo_enfant', { kind: 'enfant', x: 399, screenId: 'mur', anim: 'rit', facing: -1, alpha: 0, fin: true });
+    const t = dessin(TABLE_OMBRE, 365), bol = dessin(BOLS[0]!, 388), pose = (x: number, z: number, n: number) => { bol.x = Math.round(x); bol.z = Math.round(z) - 5; bol.frame = BOLS[Math.max(0, Math.min(8, Math.round(n)))]!; }; pose(388, 24, 0);
+    // sa lampe éclaire la scène : quand elle s'écarte, la lumière s'en va avec elle
+    const l = lumiere('lampe', { x: m.x + 9, y: MUR + 14, z: 34 }, 90); w.run((function* (): Script { for (;;) { const f = flamme(m)!; l.pos.x = f.x; l.pos.z = f.z; yield 0; } })()); w.run(pendant(1.5, k => { l.intensity = .4 * k; }));
     // elle fait signe à quelqu'un, dehors. Son geste attend qu'on la voie.
-    const l = lumiere('lampe', { x: m.x + 14, y: MUR + 14, z: 34 }, 90); w.run(pendant(1.5, k => { l.intensity = .5 * k; })); m.allure = .55; son('mother_voice', m.x, .5); yield* paraitre(1.5, m, e, t); m.allure = 1; son('child_laugh', e.x, .7); yield 2;
+    m.allure = .55; son('mother_voice', m.x, .5); yield* paraitre(1.5, m, e, t, bol); m.allure = 1; son('child_laugh', e.x, .7); yield 2;
     // on lui répond. L'enfant sait qui c'est.
-    w.run(lueur(o, 462)); yield .5; e.facing = 1; joue(e, 'debout'); e.lookAt = { x: 560, z: 58 }; w.run(pendant(.34, k => { e.z = 7 * Math.sin(k * Math.PI); })); yield .12; w.audio.sfx('child_two', { x: e.x, y: MUR, gain: .8, takes: [1, 2] }); yield 1;
-    joue(m, 'sert_table', 3); m.lookAt = { x: 384, z: 24 }; petite.alpha = 1; l.pos.x = 352; yield .8;
-    e.facing = -1; e.lookAt = { x: 384, z: 24 }; bol.alpha = 1; son('item_put', 384, .35, 1.5); joue(m, 'debout'); m.lookAt = { x: e.x, z: 27 }; yield 1.2;
+    w.run(lueur(o, 463)); yield .5; joue(e, 'bondit', 0, 1); yield* jusqua(e, 'saute'); w.audio.sfx('child_two', { x: e.x, y: MUR, gain: .8, takes: [1, 2] }); yield* jusqua(e, 'sol'); son('step_wood', e.x, .7, 1.25); yield .48; son('step_wood', e.x, .5, 1.35);
+    // elle vient à lui, elle se met à sa hauteur
+    yield .5; m.facing = -1; yield .4; joue(m, 'vient_lampe'); w.run((function* (): Script { yield* jusqua(e); joue(e, 'debout'); e.lookAt = { x: m.x - 4, z: 42 }; })()); yield 1.45; son('step_cloth', m.x, .7, .8); yield* jusqua(m);
     // la première toux, on peut encore croire qu'elle passera
-    e.lookAt = undefined; joue(e, 'tousse'); yield 1.9; joue(m, 'marche'); yield* va(m, e.x - 17); joue(m, 'caresse', .4); m.lookAt = { x: e.x - 4, z: 24 }; yield 2.4;
-    joue(e, 'mains'); e.lookAt = undefined; yield 1.5;
-    r.musique('silence', 3.5); yield 1.3; m.lookAt = { x: e.x - 8, z: 18 }; yield 1;
+    e.lookAt = undefined; joue(e, 'boit', 0, -1); let tenu = true; w.run((function* (): Script { yield .4; while (tenu) { const a = attache(e, 'main')!, b = attache(e, 'main2')!; pose((a.x + b.x) / 2, Math.max(24, (a.z + b.z) / 2 + 1), e.animTime > .75 ? 1 : 0); yield 0; } })());
+    yield* jusqua(e); joue(e, 'tousse_table'); w.run((function* (): Script { yield .12; joue(m, 'rassure'); })()); yield .1; tenu = false;
+    // le bol retombe de travers, au bord ; il bascule, et c'est à l'envers qu'il s'arrête
+    const x0 = bol.x, z0 = bol.z! + 5; yield* pendant(.1, k => { pose(x0 + (391 - x0) * k, z0 + (24 - z0) * k, 1); }); son('item_put', 391, .4, 1.4); yield* pendant(.26, k => { pose(391 + 2.5 * k * k, 24 - 1.5 * k * k, 1 + 3 * k * k); });
+    yield* pendant(.4, k => { pose(393.5 + 1.5 * k, 22.5 - 3 * k - 18.5 * k * k, 4 + 4 * k); }); son('item_put', 395, 1, .62); w.burst('dust', { x: 395, y: MUR + 4, z: 1 }, 5); yield* pendant(.2, k => { pose(395, 1 + 3 * Math.sin(k * Math.PI), 8 - 1.4 * Math.sin(k * Math.PI)); }); son('item_put', 395, .3, .9); pose(395, 1, 8);
+    yield* jusqua(e); joue(e, 'voit_mains'); yield* jusqua(e, 'frotte'); son('step_cloth', e.x, .4, 1.4); yield .28; son('step_cloth', e.x, .4, 1.5); r.musique('silence', 3); yield* jusqua(e);
+    // il les lui montre. Elle approche la lampe.
+    joue(e, 'montre_mains', 0, 1); e.lookAt = { x: m.x - 5, z: 38 }; yield .35; joue(m, 'eclaire_mains'); yield 2.8;
     // elle a vu. Son corps recule avant elle.
-    joue(m, 'recule'); son('mother_breath', m.x, 1); son('step_cloth', m.x, .7, 1.2); w.run(pousse(m, -19, .5)); yield .32;
-    w.run(pendant(.3, k => { bol.x = Math.round(384 + 7 * k); bol.z = Math.round(23 * (1 - k * k)); })); m.lookAt = { x: e.x, z: 22 };
-    // il tend les mains vers elle : c'est toujours elle qui sait quoi faire
-    yield .3; son('item_put', bol.x, 1, .62); w.burst('dust', { x: bol.x, y: MUR + 4, z: 1 }, 5); yield 2.3; yield* va(m, m.x - 12, 'marche', true); joue(m, 'recule', 2.2); yield 1.4;
-    joue(e, 'debout'); e.lookAt = { x: m.x, z: 48 }; yield 2.3; son('child_call', e.x, .35); yield 2.2; w.run(pendant(1.4, k => { l.intensity = .5 * (1 - k); })); yield* partir(1.4, m, e, t, bol, petite);
+    joue(m, 'recule_lampe'); son('mother_breath', m.x, 1); son('step_cloth', m.x, .7, 1.2); yield 1.7; e.lookAt = { x: m.x - 5, z: 48 }; joue(e, 'avance_mains'); yield .6; joue(m, 'recule_encore'); yield 1.3; son('child_call', e.x, .35); yield .9;
+    // alors il les cache
+    e.lookAt = undefined; joue(e, 'cache_mains'); yield 2.7; w.run(pendant(1.4, k => { l.intensity = .4 * (1 - k); })); yield* partir(1.4, m, e, t, bol);
   });
 
   // ───── le lit : elle le veille, puis elle le cache ─────
@@ -124,39 +133,43 @@ export function echos(r: Regie): EchoScene[] {
 
   // ───── l'âtre : ce qu'elle brûle, ce qu'elle jette ─────
   const atre = scene('E3', 84, ['jouets_jetes'], 430, function* ({ w, son, paraitre, partir }) {
-    const m = w.puppet('echo_mere', { kind: 'mere', x: 450, screenId: 'mur', anim: 'brule', facing: 1, alpha: 0 }), e = w.puppet('echo_enfant', { kind: 'enfant', x: 346, screenId: 'mur', anim: 'marche', facing: 1, alpha: 0 });
+    const m = w.puppet('echo_mere', { kind: 'mere', x: 436, screenId: 'mur', anim: 'jette_drap', facing: 1, alpha: 0, fin: true }), e = w.puppet('echo_enfant', { kind: 'enfant', x: 326, screenId: 'mur', anim: 'debout', facing: 1, alpha: 0, fin: true });
     const b = new Balle(w, MUR, 'wood', SUR_BOIS), feu = (n: number) => { son('brazier_light', 516, .6); w.burst('ember', { x: 514, y: PLAN.atre.avant, z: 14 }, n); };
-    w.run(pendant(1.6, k => { r.feu(k); })); son('brazier_light', 516, .5); yield* paraitre(1.6, m); son('step_cloth', m.x, .8, .7); yield 1.4; feu(16); w.run(pendant(.7, k => { r.feu(1 + .7 * Math.sin(k * Math.PI)); })); yield 1;
-    w.run((function* (): Script { w.run(pendant(1, k => { e.alpha = k; })); yield* va(e, 354); joue(e, 'debout'); e.lookAt = { x: m.x, z: 46 }; })()); yield 2.1;
-    /** Le bras part, la main s'ouvre : à partir de là elle ne suit plus que son élan, jusqu'à l'arrêt. */
+    /** La main s'ouvre : à partir de là elle ne suit plus que son élan, jusqu'à l'arrêt. */
     const lance = function* (p: Puppet, geste: keyof typeof LACHER, vx: number, vz: number, but?: number): Script {
-      const l = LACHER[geste]; while (p.animTime + PAS <= l.t) yield 0; const x = p.x + p.facing * l.u, z = l.v - CONTACT.balle; b.part(x, z, but === undefined ? vx : b.elan(x, z, vz, but), vz); w.run((function* (): Script { while (b.ombre.alpha && !b.posee) { b.vole(); yield 0; } })());
+      while (p.animTime + PAS <= LACHER[geste]) yield 0; const { x, z } = attache(p, 'bout')!, h = z - CONTACT.balle; b.part(x, h, but === undefined ? vx : b.elan(x, h, vz, but), vz); w.run((function* (): Script { while (b.ombre.alpha && !b.posee) { b.vole(); yield 0; } })());
     };
     /** Se baisser sur elle : elle quitte le sol dans la main, pas avant. */
-    const ramasse = function* (p: Puppet, u: number, t: number, s: number): Script { p.lookAt = undefined; const x = b.x - p.facing * u; yield* va(p, x, 'marche', (x > p.x ? 1 : -1) !== p.facing); joue(p, 'ramasse'); while (p.animTime + PAS <= t) yield 0; b.cache(); son('step_cloth', p.x, .7, p === e ? 1.2 : .8); yield s - t; };
-    // la balle. Elle ne le regarde pas. Il la reçoit dans le manteau.
-    yield* va(m, 438); joue(m, 'jette'); son('step_cloth', m.x, .8, 1.35, 1.7); b.butoir = { x: e.x + 7, cote: 1, tape: () => { son('step_cloth', e.x, .6, 1.3); } }; yield* lance(m, 'jette', -52, 30); e.lookAt = { x: b.x, z: b.z }; while (!b.posee) { e.lookAt = { x: b.x, z: b.z }; yield 0; }
+    const ramasse = function* (p: Puppet): Script { p.lookAt = undefined; joue(p, 'ramasse'); const t = PUPPET_ANIMS[p.kind].ramasse!.evts![0]!.t; while (p.animTime + PAS <= t) yield 0; b.cache(); son('step_cloth', p.x, .7, p === e ? 1.2 : .8); yield* jusqua(p); };
+    // la balle est restée par terre, derrière elle
+    b.part(m.x - CONTACT.ramasseMere, 0, 0, 0); b.ombre.alpha = 0; w.run(pendant(1.6, k => { r.feu(k); })); son('brazier_light', 516, .5); m.allure = .35; yield* paraitre(1.6, m, b.ombre); m.allure = 1;
+    yield* jusqua(m, 'lache'); son('step_cloth', m.x, .9, .7); yield* jusqua(m, 'feu'); feu(16); w.run(pendant(.9, k => { r.feu(1 + .7 * Math.sin(k * Math.PI)); }));
+    // il était derrière le vaisselier
+    w.run((function* (): Script { yield .5; e.alpha = 1; joue(e, 'vient_voir'); yield* jusqua(e); joue(e, 'debout'); e.lookAt = { x: m.x, z: 46 }; })()); yield* jusqua(m, 'essuie'); son('step_cloth', m.x, .4, 1.2); yield* jusqua(m);
+    // elle voit la balle. Elle ne le regarde pas. Il la reçoit dans le manteau.
+    joue(m, 'debout', 0, -1); m.lookAt = { x: b.x, z: 3 }; yield .8; w.run((function* (): Script { yield 1.7; e.lookAt = undefined; joue(e, 'suit_balle'); })()); yield* ramasse(m); joue(m, 'jette_bas'); w.run((function* (): Script { yield* jusqua(m); joue(m, 'debout'); })());
+    b.butoir = { x: e.x + 7, cote: 1, tape: () => { b.vx = b.elan(b.x, b.z, b.vz, e.x + CONTACT.ramasseEnfant); e.lookAt = undefined; joue(e, 'recoit'); son('step_cloth', e.x, .6, 1.3); } }; yield* jusqua(m, 'elan'); son('step_cloth', m.x, .8, 1.35); yield* lance(m, 'jette_bas', -62, 20); while (b.butoir) { e.lookAt = { x: b.x, z: b.z }; yield 0; }
     // il croit qu'elle joue
-    e.lookAt = undefined; joue(e, 'rit'); son('child_laugh', e.x, .9); yield 1.1; yield* ramasse(e, CONTACT.ramasseEnfant, .5, 1.3); joue(m, 'debout', 1); m.lookAt = { x: e.x, z: 26 };
-    joue(e, 'lance_balle', .2); yield* lance(e, 'lance_balle', 0, 46, m.x - CONTACT.ramasseMere - 3); yield 1; son('child_laugh', e.x, .7, 1.05); joue(e, 'rit');
-    while (!b.posee) { m.lookAt = { x: b.x, z: b.z }; yield 0; } r.musique('silence', 3); yield .7; joue(e, 'debout'); e.lookAt = { x: m.x, z: 48 }; yield 1.5;
+    yield* jusqua(e, 'rit'); son('child_laugh', e.x, .9); yield* jusqua(e); m.lookAt = { x: e.x, z: 26 }; yield* ramasse(e); joue(e, 'lance_balle', .2); yield* lance(e, 'lance_balle', 0, 46, m.x - CONTACT.ramasseMere);
+    w.run((function* (): Script { yield .9; son('child_laugh', e.x, .7, 1.05); yield* jusqua(e); joue(e, 'suit_balle'); })()); while (!b.posee) { m.lookAt = { x: b.x, z: b.z }; yield 0; } r.musique('silence', 3); yield 1.1;
     // elle recommence. Plus fort.
-    son('mother_breath', m.x, .8); yield* ramasse(m, CONTACT.ramasseMere, 1.1, 2.3); joue(m, 'jette', .8); son('step_cloth', m.x, 1.1, 1.15, .9); e.lookAt = { x: m.x - 50, z: 60 }; yield* lance(m, 'jette', -150, 34);
+    yield* ramasse(m); joue(m, 'serre_balle'); son('mother_breath', m.x, .7, .9); yield* jusqua(m); joue(m, 'jette_loin'); yield* jusqua(m, 'elan'); son('step_cloth', m.x, 1.1, 1.15); yield* lance(m, 'jette_loin', -220, 18); son('mother_breath', m.x, .8, 1.15);
+    w.run((function* (): Script { yield* jusqua(m); joue(m, 'sanglote', 0, 1); yield .5; son('mother_sob', m.x, .4); })());
     // par-dessus lui
-    while (b.x > 306 && !b.posee) { if (b.x < e.x) e.facing = -1; e.lookAt = { x: b.x, z: b.z }; yield 0; }
-    b.cache(); e.lookAt = { x: 300, z: 6 }; son('splash', 309, .16, .8, 1); yield 2.8;
+    e.lookAt = undefined; joue(e, 'manque_balle'); yield () => b.x < 326 || b.posee; b.cache(); son('splash', 309, .16, .8, 1);
     // il regarde là où elle est tombée, puis elle
-    e.facing = 1; e.lookAt = { x: m.x, z: 48 }; yield 1.4; m.facing = 1; joue(m, 'brule', 4.2); yield 1; feu(8); joue(e, 'tousse', .3); yield 2.8; joue(e, 'debout'); w.run(pendant(1.6, k => { r.feu(1 - k); })); yield* partir(1.6, m, e);
+    yield* jusqua(e); joue(e, 'debout', 0, -1); e.lookAt = { x: 300, z: 6 }; yield 1.7; e.lookAt = undefined; joue(e, 'se_retourne', 0, 1); yield* jusqua(e); yield .5;
+    // elle l'entend. Elle ne se retourne pas.
+    joue(e, 'tousse_debout'); yield* jusqua(e, 'toux'); joue(m, 'se_raidit'); yield 1; feu(8); yield* jusqua(e); yield .8; w.run(pendant(1.6, k => { r.feu(1 - k); })); yield* partir(1.6, m, e);
   });
 
   // ───── la porte ─────
-  const porte = scene('E4', 98, ['coups_porte'], PORTE_X, function* ({ w, son, paraitre }) {
-    r.presente(0); r.porte(1); const m = w.puppet('echo_mere', { kind: 'mere', x: MERE_X - 14, screenId: 'mur', anim: 'pousse_enfant', facing: 1, alpha: 0 }), e = w.puppet('echo_enfant', { kind: 'enfant', x: MERE_X, screenId: 'mur', anim: 'pousse_dehors', facing: -1, alpha: 0 });
-    son('door_open', PORTE_X, .45, 1.2); w.run(pendant(.8, k => { r.jour(1 + 3 * k); })); yield* paraitre(1.1, m, e); yield 1.22;
-    // il est dehors avant d'avoir compris
-    yield .9; w.run(pendant(.35, k => { e.x = MERE_X + 13 * k; })); yield .5; son('gate', PORTE_X, .7, 1.25); son('knock', PORTE_X, .9, .55); w.camera.shake(2, .2); r.porte(0); r.jour(1); r.musique('silence', 6);
-    e.x = ENFANT_X; joue(e, 'debout'); e.lookAt = { x: PORTE_X - 10, z: 46 }; joue(m, 'tient_porte'); yield* pendant(.45, k => { m.x = MERE_X - 14 + 14 * k * (2 - k); });
-    son('mother_breath', m.x, .8); yield 2.6; e.lookAt = undefined; joue(e, 'frappe_porte'); const temps = (t: number) => () => e.animTime >= t;
+  const porte = scene('E4', 98, ['coups_porte'], PORTE_X, function* ({ w, son, dessin, paraitre }) {
+    r.presente(0); r.porte(90); const m = w.puppet('echo_mere', { kind: 'mere', x: MERE_X - 14, screenId: 'mur', anim: 'pousse_enfant', facing: 1, alpha: 0, fin: true }), e = w.puppet('echo_enfant', { kind: 'enfant', x: MERE_X, screenId: 'mur', anim: 'projete', facing: -1, alpha: 0, fin: true }), planche = dessin(PLANCHE, PORTE_X);
+    son('door_open', PORTE_X, .45, 1.2); w.run(pendant(.8, k => { r.jour(1 + .3 * k); })); yield* paraitre(1.1, m, e); yield* jusqua(m, 'pousse'); son('step_cloth', e.x, .9, .9); yield .58;
+    // il est dehors avant d'avoir compris. Leurs mains sont encore tendues.
+    joue(m, 'referme'); yield 1.3; w.run(pendant(.42, k => { r.porte(90 * (1 - k * k)); })); yield* jusqua(m, 'claque'); son('gate', PORTE_X, .7, 1.25); son('knock', PORTE_X, .9, .55); w.camera.shake(2, .2); r.jour(1); r.musique('silence', 6); w.run(pendant(.15, k => { planche.alpha = k; }));
+    joue(e, 'porte_close'); yield* jusqua(m); joue(m, 'tient_porte'); son('mother_breath', m.x, .8); yield* jusqua(e); joue(e, 'frappe_porte'); const temps = (t: number) => () => e.animTime >= t;
     // trois
     yield temps(1); joue(m, 'pousse_fort');
     // un pas monte dans la rue. Il appelle. Ce n'est personne.
@@ -167,14 +180,14 @@ export function echos(r: Regie): EchoScene[] {
     yield temps(12.5); m.lookAt = { x: PORTE_X + 2, z: 19 }; yield temps(15.4); m.lookAt = undefined;
     // un. Et plus rien au monde, pas même la fin du coup : on écoute le suivant.
     yield temps(15.62); r.silence({ depth: 1, fade: 1.2 });
-    yield temps(17); joue(m, 'glisse_au_sol'); w.run(pendant(2.6, k => { m.x = MERE_X - 6 * k; e.x = ENFANT_X + 8 * k; })); yield temps(20.6); r.silence(null); son('mother_sob', m.x, .9, .92); yield temps(22.6); son('child_cough', e.x, .28, .95); yield temps(27);
-    // deux silhouettes assises, une planche entre elles. Puis une.
-    yield* pendant(4.2, k => { e.alpha = 1 - k; });
+    yield temps(17); joue(m, 'glisse_au_sol'); yield temps(20.6); r.silence(null); son('mother_sob', m.x, .9, .92); yield temps(22.6); son('child_cough', e.x, .28, .95);
+    // deux paumes, une planche entre elles. Puis une.
+    yield 1.1; joue(e, 'paume_assis'); yield 1.5; joue(m, 'paume_a_terre'); yield 2; yield* pendant(4.2, k => { e.alpha = 1 - k; });
     // les jours passent sous la porte, un par un. Puis un pas monte, un long, un court ; et deux coups, un temps, deux coups. Un poing d'homme.
     w.run((function* (): Script { yield 1.5; for (const [g, v, s] of [[.4, .82, .6], [.26, .98, .34], [.55, .82, .6], [.36, .98, 0]] as const) { son('step_stone', PORTE_X + 12, g, v); yield s; } })());
     yield* pendant(2.75, k => { r.jour(.56 + .44 * Math.cos(k * 22 * Math.PI)); }); yield .75;
-    for (let n = 0; n < 4; n++) { son('knock_loud', PORTE_X + 6, .8, .97 + .03 * (n % 2)); w.camera.shake(.8, .1); if (n === 1) { m.lookAt = { x: PORTE_X + 8, z: 44 }; } yield n === 1 ? .72 : .27; }
-    m.lookAt = undefined; joue(m, 'tient_porte'); w.run(pendant(.9, k => { m.x = MERE_X - 6 + 6 * k; })); yield 1.8;
+    for (let n = 0; n < 4; n++) { son('knock_loud', PORTE_X + 6, .8, .97 + .03 * (n % 2)); w.camera.shake(.8, .1); if (n === 1) joue(m, 'se_releve'); yield n === 1 ? .72 : .27; }
+    yield* jusqua(m); joue(m, 'tient_porte'); yield* pendant(1, k => { planche.alpha = 1 - k; });
   });
   return [table, lit, atre, porte];
 }

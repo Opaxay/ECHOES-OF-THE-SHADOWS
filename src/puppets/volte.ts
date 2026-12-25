@@ -14,7 +14,7 @@ const PAS = 0.5, N = 180;
 /** On y dessine le profil avec `pl` comme sur le mur ; il n'en garde que les bords. */
 export class Moule {
   private lo = new Float32Array(N); private hi = new Float32Array(N); private g = new Float32Array(N); private d = new Float32Array(N);
-  readonly pl = new Plume({ remplir: (l: ArrayLike<number>) => this.prendre(l) } as unknown as Calque);
+  readonly pl = new Plume({ remplir: (l: ArrayLike<number>) => this.prendre(l), ajour() {}, galon() {} } as unknown as Calque);
   vider() { this.lo.fill(1e3); this.hi.fill(-1e3); return this.pl; }
   private prendre(l: ArrayLike<number>) {
     const n = l.length; for (let i = 0; i < n; i += 2) {

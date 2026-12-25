@@ -49,5 +49,5 @@ export const DUOS = {
 export type Duo = keyof typeof DUOS;
 
 /** celui qu'on suit, et ce qui reste de l'écart au départ */
-export interface Lien2 { autre: Puppet; accord: Accord; mene: boolean; reste: number; t: number }
+export interface Lien2 { autre: Puppet; accord: Accord; mene: boolean; reste: number; t: number; /** de quel côté regardait celui qui mène */ face: 1 | -1 }
 export type Points = Record<string, P>;

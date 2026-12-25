@@ -202,7 +202,7 @@ export const DORTOIR: RoomDef = {
     { id: 'rampe', rect: RAMPE, bounds: RAMPE, ambience: AMBIANCE_RAMPE }, { id: 'vestiaire', rect: VESTIAIRE, bounds: VESTIAIRE, ambience: AMBIANCE_VESTIAIRE }, { id: 'nef', rect: NEF, bounds: NEF, ambience: AMBIANCE_NEF },
   ],
   // un poteau d'arc, tout en haut, dans le coin le plus noir
-  guet: { x: 448, y: 838, z: 98 },
+  guet: { x: 453, y: 838, z: 88 },
   drips: [{ x: 262, y: 1390, z: 150 }, { x: 206, y: 1541, z: 120 }, { x: 212, y: 868, z: 160 }, { x: 300, y: 512, z: 150 }, { x: 700, y: 706, z: 140 }], motes: 34,
 };
 

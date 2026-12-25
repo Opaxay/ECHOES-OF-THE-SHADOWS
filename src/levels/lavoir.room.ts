@@ -162,4 +162,6 @@ export const LAVOIR_SPRITES = {
   passerelle: { file: 'art/rooms/lavoir.passerelle', frames: 9, w: 76, h: 104, ax: 65, ay: 62, at: { x: G.canal.x1 + 2, y: G.bridge.y0 + 2 } },
   /** 0 = baissée, dernière = remontée dans son logement, pointes encore visibles */
   herse: { file: 'art/rooms/lavoir.herse', frames: 9, w: 72, h: 112, ax: 36, ay: 110, at: { x: (G.stairs.x0 + G.stairs.x1) / 2, y: G.wallY - 1 } },
+  /** un tour complet, dans le sens des aiguilles ; la première image est celle de l'objet posé là */
+  roue: { file: 'art/rooms/lavoir.roue', frames: 32, w: 32, h: 44, ax: 16, ay: 37, at: G.wheel },
 } as const;

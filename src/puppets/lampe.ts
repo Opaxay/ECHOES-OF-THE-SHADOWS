@@ -4,6 +4,7 @@
  * Donc : en main elle n'est JAMAIS tout à fait immobile, et posée elle l'est tout à fait.
  *
  * Origine : le pied de celui qui la tient (`posee` et `s_eteint` : la surface où elle est posée).
+ * `forme` 1 : le même pied, la même flamme, mais c'est le cierge de l'éteigneur, à (8 ; 0) de l'origine : `posee`, puis `etouffe` quand la cloche le couvre.
  * Adulte de 56 px, main à HAUT px du sol. L'or ne se voit que dans un souvenir (`echo`) ; hors de là, le verre n'est qu'un jour.
  */
 import type { PuppetPose } from '../core/types';
@@ -11,6 +12,8 @@ import { atelier, bruit, lisse, mel, type Anim } from './pose';
 import type { Plume } from './plume';
 import type { Instant, Personnage } from './personnage';
 import { angle, dans, deuxOs, entre, p, va, type P } from './squelette';
+import { CONTACT } from './contacts';
+import { cierge } from './eteigneur';
 
 /** hauteur de la main qui la porte ; longueur de l'anse au pied ; épaule absente, d'où part le bras absent */
 const HAUT = 31, LONG = 13, EPAULE = p(-2, 46);
@@ -57,6 +60,8 @@ const anims: Record<string, Anim> = {
   } }),
   // Posée. La flamme se couche, se relève, se couche. Un point rouge, un fil de fumée.
   s_eteint: cles(3.6, false, [[0, POSEE], [0.4, { fl: 0.55 }], [0.62, { fl: 0.86 }], [1, { fl: 0.34 }], [1.24, { fl: 0.6 }], [1.6, { fl: 0.2 }], [2, { fl: 0.16 }], [2.12, { fl: 0 }], [2.2, { fume: 0 }], [3.6, { fume: 1 }]], { evts: [{ t: 2.08, nom: 'eteint' }] }),
+  // Sous la cloche elle ne vacille pas : elle n'a plus d'air. La fumée sort après.
+  etouffe: cles(3, false, [[0, POSEE], [0.05, { fl: 0.5 }], [0.12, { fl: 0 }], [0.6, { fume: 0 }], [2.2, { fume: 1 }]], { fondu: 0.45 }),
 };
 anims.s_eteint_en_main = { ...anims.s_eteint!, jeu: (t, q) => { anims.s_eteint!.jeu(t, q); q.tient = 1; q.anse = 0; q.hx = 8; q.hy = mel(HAUT, HAUT - 3, lisse(2.1, 3.4, t)); } };
 
@@ -73,13 +78,16 @@ export const lampe: Personnage<Lampe> = {
     // le bras qu'on ne voit pas : la main ne peut pas aller plus loin que lui, et son coude lui donne des arcs de cercle
     const main = deuxOs(EPAULE, voulu, 13.4, 13.4, 1).bout;
     if (t1 < 0.02) c.pend!.lacher();
-    c.pend!.suivre(main, 0, dt, du, dv); const a = angle(c.pend!.pts[1]!, main) * t1, pied = entre(p(q.hx!, 0), dans(main, a, 0, -LONG), t1), meche = dans(pied, a, 0, MECHE);
+    c.pend!.suivre(main, 0, dt, du, dv); const a = angle(c.pend!.pts[1]!, main) * t1, pied = entre(p(q.hx!, 0), dans(main, a, 0, -LONG), t1), meche = dans(pied, a, 0, i.forme === 1 ? CONTACT.flammeHaut : MECHE);
     c.flamme!.suivre(meche, 0, dt, du, dv, { a: 9 * bruit(t * 2.3, 3) + 5 * bruit(t * 9, 4) });
     return { main, pied, a, anse: q.anse!, fl: Math.max(0, q.fl!) * (0.93 + 0.07 * bruit(t * 7, 8)), meche, bout: c.flamme!.pts[1]!, fume: q.fume! };
   },
   tete: s => s.meche, oeil: () => [], articulations: s => [s.main, s.pied, s.meche],
   flamme: s => s.fl > 0.05 ? { o: s.meche, v: s.fl } : null,
-  dessiner(pl, s, i) { lanterne(pl, s.pied, s.a, s.anse, s.fl, s.meche, s.bout, i.t); if (s.fume > 0.02 && s.fume < 0.98) fumee(pl, dans(s.pied, s.a, 0, SOMMET + 1), s.fume, i.t); },
+  dessiner(pl, s, i) {
+    if (i.forme === 1) { cierge(pl, s.fl > 0.05 ? 1 : 0, i.t, s.pied.u); if (s.fume > 0.02 && s.fume < 0.98) fumee(pl, va(s.meche, p(0, -2)), s.fume, i.t); return; }
+    lanterne(pl, s.pied, s.a, s.anse, s.fl, s.meche, s.bout, i.t); if (s.fume > 0.02 && s.fume < 0.98) fumee(pl, dans(s.pied, s.a, 0, SOMMET + 1), s.fume, i.t);
+  },
 };
 
 /** Lanterne à chapeau : pied, cage, verre, anse. Tout est noir sauf ce qui brûle. */

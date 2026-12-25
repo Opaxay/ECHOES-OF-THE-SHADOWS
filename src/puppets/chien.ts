@@ -93,6 +93,10 @@ const anims: Record<string, Anim> = {
   ], { plus: (t, q) => { plus(q, 'qa', 9 * Math.sin(t * TAU / 6 * 9) * lisse(2.4, 3, t) * (1 - lisse(4, 5, t))); } }),
 
   marche: { duree: 0.86, boucle: true, vitesse: 2 * 3.8 / (0.62 * 0.86), jeu: (t, q) => { const f = t / 0.86; allure(f, q, [0, 0.5, 0.75, 0.25], 3.8, 1.8, 0.62); const c = Math.cos(f * TAU * 2); q.py = 12 + 0.4 * c; q.hy = 12 - 0.4 * c; q.tete = 12 + 3 * c; q.cou = 54 + 3 * c; } },
+  // Arrivé au bout de `marche` (phase 0), il ne se fige pas une patte en l'air : elle se pose, les autres se rangent une à une.
+  s_arrete: enRoute(cles(0.8, false, [[0, { py: 12.4, hy: 11.6, cou: 57, tete: 15 }], [0.22, { py: 11.6, hy: 12.2 }], [0.5, { tete: 6, cou: 48, o1: 0.7 }], [0.8, { py: 12.2, hy: 12, cou: 46, tete: 10, o1: 0.4 }]], { fondu: 0.15 }), [[0, 0], [0.8, 0]], {
+    p1: [-9.8, [-0.1, 0.17, -6.4, 1.6]], a2: [2.7, [0.12, 0.34, 5, 1.4]], p2: [-7.3, [0.34, 0.54, -8.6, 1]], a1: [10, [0.5, 0.74, 7, 1.2]],
+  }),
   trotte: { duree: 0.46, boucle: true, vitesse: 2 * 4.6 / (0.5 * 0.46), jeu: (t, q) => { const f = t / 0.46; allure(f, q, [0, 0.5, 0.5, 0], 4.6, 2.8, 0.5); const c = Math.cos(f * TAU * 2 - 0.6); q.py = 12.2 - 0.7 * c; q.hy = 12 - 0.5 * c; q.cou = 38 + 3 * c; q.tete = 4 - 2 * c; q.o1 = 0.6; q.qa = -84 + 6 * Math.sin(f * TAU); q.rf = 1.2; } },
   // Galop : le dos se tend, puis tout se ramasse sous le ventre.
   court: { duree: 0.42, boucle: true, vitesse: 2 * 7 / (0.3 * 0.42), fondu: 0.16, jeu: (t, q) => {
@@ -210,7 +214,7 @@ const anims: Record<string, Anim> = {
   enjambe: enRoute(cles(1.95, false, [
     [0, { py: 11.6, hy: 11.2, cou: 60, tete: 14, o1: 0.4, o2: 0.1, qa: -120, arc: 0.8 }], [0.5, { py: 12.8, hy: 11.8, cou: 66, tete: 20 }], [0.95, { py: 12, hy: 12.4 }], [1.4, { py: 12.8, hy: 12, cou: 62, tete: 18 }], [1.95, { py: 12.2, hy: 12, cou: 60, tete: 16, arc: 0.4, qa: -112 }],
   ], { fondu: 0.36 }), [[0, 0], [0.2, 1.8], [0.9, 14.6], [1.6, 28.4], [1.95, 31.5]], {
-    p2: [-6.6, [0, 0.3, 3, 4], [0.86, 1.16, 18, 5], [1.62, 1.88, 22.9, 3]], a2: [5, [0.18, 0.48, 18, 6], [1.06, 1.36, 33.6, 5], [1.72, 1.93, 36.5, 2]], p1: [-4.6, [0.42, 0.72, 9.6, 5], [1.24, 1.54, 25.1, 4]], a1: [7, [0.62, 0.92, 26, 6], [1.44, 1.74, 38.5, 4]],
+    p2: [-6.6, [0.08, 0.36, 3, 4], [0.86, 1.16, 18, 5], [1.62, 1.88, 22.9, 3]], a2: [5, [0.18, 0.48, 18, 6], [1.06, 1.36, 33.6, 5], [1.72, 1.93, 36.5, 2]], p1: [-4.6, [0.42, 0.72, 9.6, 5], [1.24, 1.54, 25.1, 4]], a1: [7, [0.62, 0.92, 26, 6], [1.44, 1.74, 38.5, 4]],
   }),
   // Il était assis, le nez en l'air. Tout tombe : il bondit en arrière, ramassé.
   bondit_arriere: enRoute(cles(1, false, [

@@ -55,6 +55,54 @@ function perche(r: number, b: number): Corps {
   };
 }
 
+/**
+ * Un enfant derrière le parapet. À cette taille chaque pixel compte : il est dessiné à la main, en pièces qui bougent l'une sur l'autre.
+ * `#` le corps, `+` un pli, `h` un bord que le soleil frôle. La dernière ligne de chaque pièce est à la hauteur donnée à `poser`, sa colonne du milieu sur l'axe.
+ */
+const TETE = `
+...######...
+..#########.
+.##########.
+############
+.##########.
+############
+.##########.
+.##########.
+..########..
+...######...`, PENCHEE = `
+....###.....
+.########...
+.#########..
+###########.
+.###########
+.###########
+.###########
+..#########.
+...######...`, EPAULES = `
+......####......
+....########....
+..############..
+.##############.
+################`, BRAS = `
+...+++++++++++++++....
+.+#######+############
+######+++#############
+.+++++##############+.`, POINGS = `
+.##.........##.
+####.......####
+####.......####`, TRONC = [...Array(12).fill('.########.'), ...Array(7).fill('.###..###.')].join('\n');
+/** `leve` 0..3 : les doigts, les cheveux, les yeux, les épaules. Puis les bras croisés : `regard` -2..2, `souffle`, `joue` 0..1 : posée sur le bras. */
+interface Guet { leve?: number; regard?: number; souffle?: number; joue?: number }
+const GUET: readonly Guet[] = [{ leve: 0 }, { leve: 1 }, { leve: 2 }, { leve: 3 }, { joue: 1 }, { joue: 1, souffle: 1 }, ...[0, 1].flatMap(souffle => [-2, -1, 0, 1, 2].map(regard => ({ regard, souffle }))), { joue: .5 }];
+function guetteur({ leve = 4, regard = 0, souffle = 0, joue = 0 }: Guet, px: (x: number, z: number, c: Col) => void) {
+  const [noir, pli, , haut] = TEINTES.pres.map(c => hex(c)) as [Col, Col, Col, Col], bas = [-19, -13, -10, -5, 0][leve]! + souffle, tour = Math.trunc(regard / 2), poser = (piece: string, x: number, z: number) => {
+    const l = piece.trim().split('\n'); l.forEach((r, j) => [...r].forEach((c, i) => { if (c !== '.') px(x + i - (r.length >> 1), z + l.length - 1 - j, c === '+' ? pli : c === 'h' ? haut : noir); }));
+  };
+  poser(TRONC, 0, -6); if (leve > 2) poser(EPAULES, 0, 16 + bas); if (joue === 1) poser(PENCHEE, -3, 19 + souffle); else if (leve) poser(TETE, joue ? -2 : tour, (joue ? 20 : 21) + bas);
+  if (leve < 4) poser(POINGS, 0, 14); else poser(BRAS, 0, 14);
+  if (leve) for (const [x, z] of joue === 1 ? [[-5, 24], [-2, 23]] as const : joue ? [[-4, 24], [-1, 24]] as const : [[-2, 25], [1, 25]] as const) px(x + (joue ? 0 : tour + regard), z + (joue ? souffle : bas), CYAN);
+}
+
 /** Plus haut dans la ville, l'air les éclaircit et les plis s'effacent. */
 const TEINTES = { pres: ['100a22', '3a1a48', 'ec8a50', '74305a'], loin: ['2a1540', '2a1540', 'cc6450', '4a1f52'] } as const, CYAN = hex('62c8d6');
 /** Ce qu'on garde d'un corps : du vide, du noir, un pli clair, un oeil. */
@@ -124,13 +172,14 @@ export function silhouette(g: 'fichu' | 'homme' | 'enfant', h: number): (u: numb
 
 const DRAP = ['ffdc94', 'ffb566', 'ec8a50', 'cc6450'].map(c => hex(c));
 export function planche(): { w: number; h: number; data: Uint8ClampedArray } {
-  const W = L * CASE.colonnes, out = { w: W, h: H * (PASSANTS.length + 1), data: new Uint8ClampedArray(W * H * (PASSANTS.length + 1) * 4) }, px = (x: number, y: number, c: Col) => out.data.set([c[0], c[1], c[2], 255], (y * W + x) * 4), poses = troupe();
+  const W = L * CASE.colonnes, rangs = PASSANTS.length + 1 + Math.ceil(GUET.length / CASE.colonnes), out = { w: W, h: H * rangs, data: new Uint8ClampedArray(W * H * rangs * 4) }, px = (x: number, y: number, c: Col) => out.data.set([c[0], c[1], c[2], 255], (y * W + x) * 4), poses = troupe();
   const habiller = (g: Grille, q: Passant, X: number, Y: number) => {
     const [noir, pli, bord, haut] = TEINTES[q.loin ? 'loin' : 'pres'].map(c => hex(c)) as [Col, Col, Col, Col], v = (x: number, y: number) => x < 0 || y < 0 || x >= L || y >= H ? 0 : g[y * L + x]!;
     // le soleil est derrière eux : il ne leur donne qu'un bord, du côté où il est
     for (let y = 0; y < H; y++) for (let x = 0; x < L; x++) { const k = v(x, y); if (!k) continue; if (q.id === 'perche' && y < SOL - 1 && y > SOL - 7 && Math.abs(x - L / 2) === 2) { px(X + x, Y + y, hex('4a1f52')); continue; } const flanc = !v(x + q.cote, y) && v(x - q.cote, y) && v(x - 2 * q.cote, y), h = !v(x, y - 1) && v(x, y + 1); px(X + x, Y + y, k === OEIL ? CYAN : flanc && (h || (y * 5 + x) % 7 > 1) ? bord : h ? haut : k === PLI ? pli : noir); }
   };
   PASSANTS.forEach((q, n) => { for (let c = 0; c < CASE.colonnes; c++) { const f = MODELES[q.id], r = regard(c, q.avant), g = f ? modeler(f(r, GESTE[q.id]?.[c] ?? 0), r) : poses.get(q.id + (c < AVANT ? 0 : c)); if (!g) throw new Error(q.id); habiller(g, q, c * L, n * H); } });
+  GUET.forEach((q, n) => { const X = n % CASE.colonnes * L, Y = (PASSANTS.length + 1 + Math.floor(n / CASE.colonnes)) * H; guetteur(q, (x, z, c) => px(X + L / 2 + x, Y + SOL - 1 - z, c)); });
   // le drap que le vent emporte : il tient par le haut, et par le coin qu'elle a rattrapé
   for (let k = 0; k < 6; k++) for (let y = 0; y < 30; y++) for (let x = 0; x < 30; x++) {
     const a = k * Math.PI / 3, u = x / 29, v = y / 24, onde = Math.sin(u * 7 + a + v * 2.2), fin = 22 + onde * 1.8 + (1 - u) * 3 - (u > .8 ? (u - .8) * 34 : 0), gauche = 6 - v * 6 + Math.sin(v * 5 + a) * 1.2;

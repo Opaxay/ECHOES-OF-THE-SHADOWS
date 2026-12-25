@@ -20,12 +20,12 @@ describe('la balle des souvenirs', { timeout: 60_000 }, () => {
   it('dans la maison : jamais deux balles, jamais de saut, et personne ne la prend sans se baisser dessus', () => {
     const input = createInput(), w = createWorld({ audio: quietAudio(), input, models: MODELS }); w.enter(seuil(), 'start', { bag: ['manteau'], grace: 0, flags: {}, journal: [], playSeconds: 0 });
     const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); } }); r.until(() => !w.player.frozen, 20); r.walkTo(430, 212, { near: 5 }); r.ring(); expect(r.until(() => w.inEcho, 3)).toBe(true);
-    const tient = (p?: Puppet) => !!p && (p.anim === 'ramasse' ? p.animTime > (p.kind === 'mere' ? 1.1 : .5) : p.anim in LACHER && p.animTime <= LACHER[p.anim as keyof typeof LACHER].t);
+    const tient = (p?: Puppet) => !!p && (p.anim === 'ramasse' ? p.animTime > (p.kind === 'mere' ? 1.1 : .5) : p.anim in LACHER && p.animTime <= LACHER[p.anim as keyof typeof LACHER]);
     let vue = 0, avant: { x: number; z: number } | null = null, pire = 0, prises = 0;
     for (let i = 0; i < 40 * 60 && w.inEcho; i++) {
       r.step(1); const b = w.puppets.get('echo_balle'), m = w.puppets.get('echo_mere'), e = w.puppets.get('echo_enfant'), sol = !!b && b.alpha > .5, mains = [m, e].filter(tient).length;
       expect(mains + (sol ? 1 : 0), `image ${i}`).toBeLessThanOrEqual(1); if (sol) { vue++; if (avant) pire = Math.max(pire, Math.hypot(b.x - avant.x, b.z - avant.z)); avant = { x: b.x, z: b.z }; } else { if (avant && mains) { prises++; const p = tient(m) ? m! : e!; expect(Math.abs(p.x + p.facing * (p === m ? 13 : 8) - avant.x)).toBeLessThan(1.5); expect(avant.z).toBe(0); } avant = null; }
     }
-    expect(vue).toBeGreaterThan(200); expect(prises).toBe(2); expect(pire).toBeLessThan(4);
+    expect(vue).toBeGreaterThan(200); expect(prises).toBe(3); expect(pire).toBeLessThan(4);
   });
 });

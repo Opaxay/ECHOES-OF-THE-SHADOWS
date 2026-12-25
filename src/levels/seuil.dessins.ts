@@ -14,9 +14,9 @@ function image(w: number, h: number, peint: (x: number, z: number) => { c: RGB; 
   return { surface: s, ax: w >> 1, ay: h - 1 };
 }
 /** Une ombre du passé : noire, avec le liseré d'or des souvenirs. */
-export function souvenir(w: number, h: number, plein: (x: number, z: number) => boolean): Frame {
+export function souvenir(w: number, h: number, plein: (x: number, z: number) => boolean, lisere: { c: RGB; e?: number } = { c: [232, 206, 150], e: .3 }): Frame {
   const dans = (x: number, z: number) => x >= 0 && z >= 0 && x < w && z < h && plein(x, z);
-  return image(w + 2, h + 1, (X, z) => { const x = X - 1; return dans(x, z) ? { c: [8, 6, 20] } : dans(x - 1, z) || dans(x + 1, z) || dans(x, z - 1) || dans(x, z + 1) ? { c: [232, 206, 150], e: .3 } : null; });
+  return image(w + 2, h + 1, (X, z) => { const x = X - 1; return dans(x, z) ? { c: [8, 6, 20] } : dans(x - 1, z) || dans(x + 1, z) || dans(x, z - 1) || dans(x, z + 1) ? lisere : null; });
 }
 /** La table telle qu'elle était : trois couverts, dont un que personne n'occupe. */
 export const TABLE_OMBRE = souvenir(54, 26, (x, z) => (z >= 19 && z < 22) || (z < 19 && ((x >= 5 && x < 8) || (x >= 46 && x < 49))) || (z >= 22 && z < 25 && [9, 27].some(c => Math.abs(x - c) <= (z === 22 ? 2 : 4))));
@@ -36,10 +36,16 @@ async function pixels(url: string): Promise<Pixels> {
   return { w: b.width, h: b.height, data: c.getImageData(0, 0, b.width, b.height).data };
 }
 const surface = async (base: string): Promise<Surface> => { const [albedo, geo, mat] = await Promise.all(['albedo', 'geo', 'mat'].map(c => pixels(`${base}.${c}.png`))) as [Pixels, Pixels, Pixels]; return { albedo, geo, mat }; };
+/** px : de combien son verrou coulisse */
+export const COURSE_VERROU = 8;
 /** Ce que la lumière traverse ou que des mains déplacent, découpé dans le décor lui-même. */
 export interface Pieces extends Record<NomPiece, DrawSprite> {
-  /** la porte tournée de `deg` sur ses gonds (0 fermée, 90 contre le mur d'en face), et le montant où son verrou entrait ; le verrou lui-même, tiré de `k` px */
-  battant(deg: number): Frame; montant: DrawSprite; /** ce qu'on voit par la porte, sans son battant */ dehors: DrawSprite; verrou(k: number): Frame;
+  /** la porte tournée de `deg` sur ses gonds (0 fermée, 90 contre le mur d'en face), son verrou déjà tiré */
+  battant(deg: number): Frame;
+  /** porte close, le verrou tiré de `k` px ; à COURSE_VERROU il est sorti du montant, qui reste seul avec sa gâche */
+  verrou(k: number): Frame; montant: Frame;
+  /** ce qu'on voit par la porte ; `lisible` : les ombres s'y découpent à contre-jour */
+  ciel(lisible: boolean): Frame;
   /** les volets en chemin : 0 ouverts .. 1 fermés */
   volets(k: number): Frame;
 }
@@ -61,24 +67,24 @@ const vide = (w: number, h: number): Surface => ({ albedo: toile(w, h), geo: toi
 const ecrire = (s: Surface, x: number, y: number, t: Texel, z: number, nx = 0, mur = true) => { if (x < 0 || y < 0 || x >= s.albedo.w || y >= s.albedo.h) return; const i = (y * s.albedo.w + x) * 4; s.albedo.data.set(t[0], i); s.geo.data.set([128 + 127 * nx, t[1][1]!, z, 255], i); s.mat.data.set([t[2][0]!, t[2][1]!, mur ? t[2][2]! : 0, 255], i); };
 
 /** La porte peinte, détachée de son mur : ses planches, ses ferrures, son verrou qui coulisse, et l'épaisseur du bois quand elle tourne. */
-function porte(mur: Surface, ouverte: Surface): Pick<Pieces, 'battant' | 'montant' | 'dehors' | 'verrou'> {
-  const { x0, x1, z1 } = PLAN.porte, Y = PLAN.mur, w = x1 - x0, COURSE = 8, X = x0 - 8, W = 60, H = z1 + w + 4, art = (x: number, z: number) => lire(mur, x, Y - z);
+function porte(mur: Surface, ouverte: Surface): Pick<Pieces, 'battant' | 'montant' | 'ciel' | 'verrou'> {
+  const { x0, x1, z1 } = PLAN.porte, Y = PLAN.mur, w = x1 - x0, X = x0 - 8, W = 60, H = z1 + w + 4, art = (x: number, z: number) => lire(mur, x, Y - z);
   /** le verrou et sa poignée, où qu'ils soient ; ce qu'il y a de bois dessous */
   const barre = (x: number, z: number) => (x >= x0 - 7 && x < x0 + 17 && z >= 36 && z <= 40) || (x >= x0 + 12 && x < x0 + 14 && z >= 30 && z < 36), boite = (x: number, z: number) => x >= x0 + 2 && x < x0 + 20 && z >= 33 && z <= 42;
   const dessous = (x: number, z: number): Texel => !barre(x, z) ? art(x, z) : x < x0 ? art(x, x === x0 - 6 || x === x0 - 5 || x === x0 - 2 || x === x0 - 1 ? 42 : z + 9) : boite(x, z) && z < 41 ? art(x0 + 9, 34) : art(x, z - 9);
   const planche = (x: number, z: number, k: number): Texel => z < 3 ? art(x, 3) : barre(x - k, z) ? art(x - k, z) : dessous(x, z), tous = new Map<string, Frame>();
   const garde = (cle: string, f: () => Frame) => { let q = tous.get(cle); if (!q) tous.set(cle, q = f()); return q; }, montant = vide(8, 12); for (let z = 33; z < 45; z++) for (let x = 0; x < 8; x++) ecrire(montant, x, 44 - z, dessous(X + x, z), z);
-  const jour = vide(ouverte.albedo.w, ouverte.albedo.h); for (let y = 0; y < z1; y++) for (let x = 7; x < 52; x++) ecrire(jour, x, y, lire(ouverte, x, y), z1 - y);
+  const ciel = (lisible: boolean): Frame => { const f = vide(52, z1); for (let y = 0; y < z1; y++) for (let x = 7; x < 52; x++) { const t = lire(ouverte, x, y); ecrire(f, x, y, lisible ? [t[0], t[1], [t[2][0]!, t[2][1]!, 255]] : t, z1 - y); } return { surface: f, ax: 7, ay: z1 }; };
   return {
-    dehors: { frame: { surface: jour, ax: 0, ay: z1 }, x: PIECES.porte_ouverte.x, y: Y, mur: true }, montant: { frame: { surface: montant, ax: 0, ay: 44 }, x: X, y: Y, mur: true },
-    verrou: k => garde(`v${k}`, () => { const s = vide(34, 14); for (let z = 30; z < 44; z++) for (let x = 0; x < 34; x++) ecrire(s, x, 43 - z, barre(X + x - k, z) ? art(X + x - k, z) : dessous(X + x, z), z); return { surface: s, ax: 0, ay: 43 }; }),
+    montant: { surface: montant, ax: 8, ay: 44 }, ciel: lisible => garde(`c${lisible}`, () => ciel(lisible)),
+    verrou: k => garde(`v${k}`, () => { const s = vide(34, 14); for (let z = 30; z < 44; z++) for (let x = 0; x < 34; x++) ecrire(s, x, 43 - z, barre(X + x - k, z) ? art(X + x - k, z) : dessous(X + x, z), z); return { surface: s, ax: 8, ay: 43 }; }),
     battant: deg => garde(`b${deg}`, () => {
       const a = deg * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), s = vide(W, H), long = w - 2 * n, gond = x1 + 5 * n, bout = gond - long * c, haut = (y: number, z: number) => Math.round(y) - z + z1, champ = (k: number, z: number) => lire(ouverte, 52 + Math.min(5, Math.floor(k * 6)), Math.min(ouverte.albedo.h - 1, 114 - z)); // haut : ligne de l'image pour un point à y px devant le mur
       // le dessus d'abord, puis le chant, puis la face : chacun couvre le précédent
       for (let r = 0; r < long; r += .4) for (let k = 0; k <= 1; k += .1) ecrire(s, Math.floor(gond - r * c - 6 * n * k) - X, haut(Math.max(0, r * n - 6 * c * k), z1), lire(ouverte, 52 + Math.min(5, Math.floor((1 - k) * 6)), Math.max(1, Math.round(r))), z1, 0, false);
       for (let x = Math.floor(bout - 6 * n); x < bout; x++) for (let z = 1; z <= z1; z++) { const k = Math.max(0, Math.min(1, (bout - x - .5) / (6 * n))); ecrire(s, x - X, haut(Math.max(0, long * n - 6 * c * k), z), champ(1 - k, z), z, -c, false); }
-      if (c > .02) for (let x = Math.floor(bout); x < gond - .5; x++) { const r = Math.min(w - 1, Math.max(0, (gond - x - .5) / c * w / long)); for (let z = 1; z <= z1; z++) ecrire(s, x - X, haut(r / w * long * n, z), planche(x1 - 1 - Math.floor(r), z, COURSE), z, n, deg < 26); }
-      return { surface: s, ax: 0, ay: z1 };
+      if (c > .02) for (let x = Math.floor(bout); x < gond - .5; x++) { const r = Math.min(w - 1, Math.max(0, (gond - x - .5) / c * w / long)); for (let z = 1; z <= z1; z++) ecrire(s, x - X, haut(r / w * long * n, z), planche(x1 - 1 - Math.floor(r), z, COURSE_VERROU), z, n, deg < 26); }
+      return { surface: s, ax: 8, ay: z1 };
     }),
   };
 }

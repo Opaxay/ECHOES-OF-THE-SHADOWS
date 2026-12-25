@@ -84,7 +84,7 @@ describe('le seuil', { timeout: 60_000 }, () => {
   });
   it('l\'oiseau emporte le paquet avant qu\'on reprenne la main', () => {
     const p = start(seuil(), 'start', ['manteau', 'balle'], ferme), { w, r } = p; p.pose('manteau'); p.pose('balle'); r.putLantern(716, 252); r.wait(8); p.frappe(); expect(w.flags.seuil).toBe(1);
-    expect(r.until(() => w.crowAt?.carrying === 'manteau', 60)).toBe(true); expect(w.player.frozen).toBe(true); expect(w.objects.some(o => o.model === 'manteau' || o.model === 'balle')).toBe(false); expect(p.libre()).toBe(true); r.wait(3); expect(w.crowAt).toBeNull(); expect(w.kept('manteau')).toBe(false);
+    expect(r.until(() => w.crowAt?.carrying === 'manteau', 60)).toBe(true); expect(w.player.frozen).toBe(true); expect(w.objects.some(o => o.model === 'manteau' || o.model === 'balle')).toBe(false); expect(p.libre()).toBe(true); expect(r.until(() => !w.crowAt, 8), 'chargé, il s\'envole lentement, mais il s\'en va').toBe(true); expect(w.kept('manteau')).toBe(false);
   });
   it('le petit tas de la niche : un cri au loin, une seule fois, à une seule place', () => {
     const { w, r, log } = start(seuil(), 'start', []), cris = () => log.filter(l => l === 'crow').length; expect(w.objects.some(o => o.model === 'tas_niche' && !w.pickable(o))).toBe(true);
@@ -103,7 +103,10 @@ describe('dehors', { timeout: 60_000 }, () => {
   });
   it('quelqu\'un reste derrière le parapet, et suit des yeux', () => {
     const { w, r } = start(dehors(), 'porte', [], { seuil: 1 }); r.wait(3); r.walkTo(300, 238, { near: 6, seconds: 60 }); expect(r.until(() => !w.puppets.has('mere') && !w.puppets.has('enfant') && w.extraSprites.length === 1, 70)).toBe(true); r.wait(2);
-    const vue = () => w.extraSprites[0]!.frame, a = vue(); r.walkTo(520, 238, { near: 6, seconds: 60 }); expect(vue()).not.toBe(a); r.walkTo(300, 238, { near: 6, seconds: 60 }); expect(vue()).toBe(a); expect(w.extraSprites).toHaveLength(1);
+    // il respire et cligne des yeux : on compare ce qu'il montre en six secondes, de chaque côté
+    const vues = () => { const s = new Set<unknown>(); for (let i = 0; i < 40; i++) { r.wait(.15); s.add(w.extraSprites[0]!.frame); } return s; }, a = vues(); expect(a.size).toBeGreaterThan(1);
+    r.walkTo(520, 238, { near: 6, seconds: 60 }); const b = vues(), agauche = [...a].filter(f => !b.has(f)); expect([...b].some(f => !a.has(f))).toBe(true); expect(agauche.length).toBeGreaterThan(0);
+    r.walkTo(300, 238, { near: 6, seconds: 60 }); const c = vues(); expect(agauche.some(f => c.has(f))).toBe(true); expect(w.extraSprites).toHaveLength(1);
     const seul = start(dehors(), 'porte', [], { seuil: -1 }); seul.r.wait(40); expect(seul.w.extraSprites).toHaveLength(0);
   });
   it('les deux façons d\'y arriver finissent une seule fois, même en revenant sur ses pas', () => {

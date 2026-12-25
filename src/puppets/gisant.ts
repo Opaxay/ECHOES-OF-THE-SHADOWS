@@ -3,7 +3,7 @@
  * Même squelette que les vivants, couché : 0 degré est debout, -90 est sur le dos.
  */
 import type { PuppetPose } from '../core/types';
-import { atelier, bruit, lisse, plus, type Anim } from './pose';
+import { atelier, borne, bruit, lisse, plus, type Anim } from './pose';
 import type { Plume } from './plume';
 import { humain } from './humain';
 import { dans, entre, p, REPOS, va, type Corps, type Gabarit, type P } from './squelette';
@@ -15,6 +15,8 @@ const gabarit: Gabarit = { cuisse: 10.6, tibia: 10.4, reins: 6, buste: 9.5, cou:
 const base: PuppetPose = {
   ...REPOS, by: 3.4, bx: 1, bust: -88, dos: 1, cou: -2, tete: -84, m1x: 5, m1y: -1.6, m2x: 4, m2y: -1.4, f1x: 20.6, f2x: 19.4, f1y: 0.6, f2y: 1.4, g1: 0.7, g2: 1, k1: 0.4, k2: 0.4,
   rf: 0.17, ra: 1.9, bouche: 0.12, b1: 0, b2: 0, coupe: 0, chaine: 0,
+  // vide : il n'y a plus personne sous le drap (1) ; pli : ce que l'étoffe se soulève quand on l'en tire
+  vide: 0, pli: 0,
 };
 const { cles } = atelier(base), C = CONTACT.chaine;
 
@@ -37,8 +39,8 @@ const anims: Record<string, Anim> = {
   ], { reprise: 2.4, plus: (t, q) => { q.ra = 0.6; q.rf = 0.5; } }),
   // On lui tient la coupe ; sa main monte quand même et s'arrête en route. À jouer avec laveuse.donne_boire, face à lui, 1 s après elle.
   boit_aide: cles(5, false, [
-    [0, { m1x: 5, m1y: -1.6 }], [0.5, { tete: -60, cou: 8 }], [1.2, { bust: -46, dos: 18, cou: 10, tete: -20, bouche: 0.6 }], [1.6, { tete: -34, bouche: 0.4, b1: 1, m1x: 8, m1y: -5, a1: 10, o1: 0.5 }], [2.2, { m1x: 7, m1y: -2, k1: 0.7, o1: 0.3, cou: 7 }], [2.9, { tete: -42 }], [3.4, { tete: -36, m1y: -3 }], [4, { tete: -44, m1y: -1.6 }], [4.5, { tete: -38 }], [5, { tete: -41, cou: 7, m1x: 7, m1y: -2, bust: -46, bouche: 0.3 }],
-  ], { reprise: 2.2, plus: (t, q) => { q.ra = 0.6; q.rf = 0.5; } }),
+    [0, { m1x: 5, m1y: -1.6, bust: -81, tete: -58, cou: 12 }], [0.5, { bust: -78, tete: -52, cou: 10 }], [1.2, { bust: -46, dos: 18, cou: 10, tete: -20, bouche: 0.6 }], [1.6, { tete: -34, bouche: 0.4, b1: 1, m1x: 8, m1y: -5, a1: 10, o1: 0.5 }], [2.2, { m1x: 7, m1y: -2, k1: 0.7, o1: 0.3, cou: 7 }], [2.9, { tete: -42 }], [3.4, { tete: -36, m1y: -3 }], [4, { tete: -44, m1y: -1.6 }], [4.5, { tete: -38 }], [5, { tete: -41, cou: 7, m1x: 7, m1y: -2, bust: -46, bouche: 0.3 }],
+  ], { reprise: 2.2, fondu: 0.7, plus: (t, q) => { q.ra = 0.6; q.rf = 0.5; } }),
   // Le corps entier se tend comme une corde. La bouche s'ouvre, rien n'en sort.
   terreur: cles(3, false, [
     [0, {}], [0.1, { tete: -80 }], [0.3, { by: 7, bust: -82, dos: -16, cou: -22, tete: -122, bouche: 1, b1: 1, b2: 1, m1x: 5, m1y: 12, m2x: 9.6, m2y: 10, a1: 60, a2: 60, o1: 1, o2: 1, k1: 0.9, k2: 0.9, f1x: 21.4, f2x: 20.6, g1: 0.2, g2: 0.2, ra: 0 }, 'choc'],
@@ -58,6 +60,10 @@ const anims: Record<string, Anim> = {
   se_detend: cles(5, false, [
     [0, { b1: 1, m1x: 8, m1y: 9, o1: 0.5, a1: 20, bust: -84, tete: -80, bouche: 0.4, ra: 1.8 }], [1.5, { bouche: 0.55, tete: -90, m1x: 9, m1y: 7.4, a1: 40, o1: 0.4 }], [2.3, { m1x: 11, m1y: 5, a1: 60, o1: 0.3 }], [2.72, { m1x: 13, m1y: 0.4, a1: 10, o1: 0.35 }, 'choc'], [2.86, { m1y: 1.4 }], [3.02, { m1y: 0.4 }], [2.9, { tete: -86, cou: -2 }], [4.2, { tete: -52, cou: -8, bouche: 0.2 }], [5, { tete: -50, ra: 0.5, bouche: 0.14, bust: -88 }],
   ], { fondu: 0.8 }),
+  // On l'emporte : quelqu'un d'autre le tient déjà (eteigneur.souleve, au même instant). Le drap vient un peu avec lui, retombe, et garde sa place.
+  on_l_emporte: cles(3.6, false, [
+    [0, { bust: -88, tete: -50, cou: -8 }], [2.3, { vide: 0, pli: 0 }], [2.4, { vide: 0.6 }], [2.62, { pli: 1 }], [2.95, { vide: 0.8, pli: 0.7 }], [3.3, { vide: 1, pli: 0 }, 'choc'],
+  ], { fondu: 0.5 }),
 };
 
 // ───────────────────────── COUPE ─────────────────────────
@@ -65,16 +71,17 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
   const q = i.q, a = c.air * q.ra! * 0.9, n = (x: number, y: number) => dans(c.nuque, c.aBuste, x, y), t = (x: number, y: number) => dans(c.taille, (c.aBuste + c.aBassin) / 2, x, y);
   // billot sous la nuque, resté là quand il se redresse
   pl.plein([p(-25, 0), p(-24.4, 1.9), p(-19.6, 1.9), p(-19, 0)]);
-  if (q.b2! > 0.05) bras(pl, c, 2, q.b2!, 0);
-  pl.membre(c.taille, 3, c.nuque, 2.3); pl.membre(n(0, -1), 1.3, entre(c.nuque, c.crane, 0.7), 1.1);
-  tete(pl, c, q.bouche!); if (i.forme === 1) barbe(pl, c, n, q.bouche!);
-  // le drap : un seul relief, de la poitrine aux orteils
+  const la = q.vide! < 0.5;
+  if (la && q.b2! > 0.05) bras(pl, c, 2, q.b2!, 0);
+  if (la) { pl.membre(c.taille, 3, c.nuque, 2.3); pl.membre(n(0, -1), 1.3, entre(c.nuque, c.crane, 0.7), 1.1); tete(pl, c, q.bouche!); if (i.forme === 1) barbe(pl, c, n, q.bouche!); if (i.forme === 2) natte(pl, c); }
+  // le drap : un seul relief, de la poitrine aux orteils ; sans personne dessous, il ne reste que ses plis
   const pied = p(Math.max(c.ch1.u, c.ch2.u) + 0.6, 0), g = c.ge1.v > c.ge2.v ? c.ge1 : c.ge2;
-  pl.doux([n(2.6 + a * 0.4, -0.6), n(3.5 + a, -4), t(3 + a * 0.7, 1), dans(c.bassin, c.aBassin, 3, -1), p(g.u, g.v + 2.4), p((g.u + pied.u) / 2, (g.v + 7) / 2 + 0.6), p(pied.u - 1.4, 7), p(pied.u + 1.6, 6.2), p(pied.u + 2.2, 2.4), p(pied.u + 3.4, 0), p(g.u, -0.6), p(c.bassin.u, -0.6), p(Math.min(c.bassin.u - 3, n(-2, -3).u), Math.max(0, n(-2, -3).v - 1)), n(-1.8, -1)], 0, 5);
+  const etoffe = (a: P) => p(a.u, a.v <= 0 ? a.v : a.v * (1 - q.vide! * (0.62 + 0.14 * Math.sin(a.u * 0.9))) + q.pli! * 5 * Math.exp(-(((a.u + 4) / 9) ** 2)));
+  pl.doux([n(2.6 + a * 0.4, -0.6), n(3.5 + a, -4), t(3 + a * 0.7, 1), dans(c.bassin, c.aBassin, 3, -1), p(g.u, g.v + 2.4), p((g.u + pied.u) / 2, (g.v + 7) / 2 + 0.6), p(pied.u - 1.4, 7), p(pied.u + 1.6, 6.2), p(pied.u + 2.2, 2.4), p(pied.u + 3.4, 0), p(g.u, -0.6), p(c.bassin.u, -0.6), p(Math.min(c.bassin.u - 3, n(-2, -3).u), Math.max(0, n(-2, -3).v - 1)), n(-1.8, -1)].map(etoffe), 0, 5);
   // l'ourlet brodé et deux grands plis
   pl.galon(p(c.bassin.u - 6, 1.5), p(pied.u + 1, 1.5));
-  pl.galon(p(g.u - 1, g.v + 0.4), p(g.u - 6, 2.6), 1, 90); pl.galon(p(pied.u - 1.4, 5.4), p(pied.u - 6, 2.8), 1, 90);
-  if (q.b1! > 0.05) bras(pl, c, 1, q.b1!, 90);
+  if (la) { pl.galon(p(g.u - 1, g.v + 0.4), p(g.u - 6, 2.6), 1, 90); pl.galon(p(pied.u - 1.4, 5.4), p(pied.u - 6, 2.8), 1, 90); }
+  if (la && q.b1! > 0.05) bras(pl, c, 1, q.b1!, 90);
   if (q.chaine! > 0.02) chaine(pl, i.t, 14 + (1 - q.chaine!) * 60);
   if (q.coupe! > 0.5) { const m = va(entre(c.po1, c.po2, 0.5), p(0.6, 2.4)), k = (x: number, y: number) => dans(m, c.aTete * 0.7 - 4, x, y); pl.plein([k(-2.8, 1.6), k(2.8, 1.6), k(1.5, -1.6), k(-1.5, -1.6)]); }
 }
@@ -91,6 +98,11 @@ function tete(pl: Plume, c: Corps, m: number) {
 function barbe(pl: Plume, c: Corps, n: (x: number, y: number) => P, m: number) {
   const h = (x: number, y: number) => dans(c.crane, c.aTete, x, y, c.tf); pl.plein([h(3.6 - m * 0.4, -2.4 - m * 2), h(4.2, -5.2 - m * 2), n(7.4, -4), n(6.8, -9.4), n(5.4, -12.4), n(4, -9), n(2.8, -4), h(-1.6, -2.6)], 40);
 }
+/** `forme` 2 : une grande fille, la tête lisse ; sa natte passe le billot et pend jusqu'au sol. La même que porte ensuite l'éteigneur. */
+function natte(pl: Plume, c: Corps) {
+  const h = (x: number, y: number) => dans(c.crane, c.aTete, x, y, c.tf), o = h(-3, 2.4), b = p(Math.min(-25.6, o.u - 1.4), 3.4); pl.plein([h(2.6, 3), h(1, 4.8), h(-2, 4.7), h(-4.4, 2.4), h(-4.4, -0.6), h(-2.6, -2.4), h(-0.4, 1)]);
+  pl.membre(o, 1.5, b, 1.2); pl.membre(b, 1.2, p(b.u - 0.8, 0.8), 0.7, 110);
+}
 /** `bas` : la chaîne lâchée remonte d'elle-même hors de vue */
 function chaine(pl: Plume, t: number, bas: number) {
   for (let v = bas; v < 74; v += 4) { const x = C + 0.8 + Math.sin(t * 1.3 + v * 0.1) * 0.4; pl.trait(p(x, v), p(x, v + 1)); pl.trait(p(x - 1, v + 2), p(x - 1, v + 3)); pl.trait(p(x + 1, v + 2), p(x + 1, v + 3)); pl.point(p(x, v + 4)); }
@@ -99,8 +111,9 @@ function chaine(pl: Plume, t: number, bas: number) {
 export const gisant = humain({
   hauteur: 46, base, anims, gabarit, liens: {}, attaches: () => ({}),
   viser(q, cible, k) {
-    if (!(q.b1! > 0.3) || q.c1 || q.coupe) return; // la main libre va vers la cible, à bout de bras
-    const u = cible.u + 14, v = cible.v - 6, d = Math.hypot(u, v) || 1, l = Math.min(d, 16); q.m1x = q.m1x! + (u / d * l - q.m1x!) * k * 0.8; q.m1y = q.m1y! + (v / d * l - q.m1y!) * k * 0.8;
+    // la main libre va vers la cible, à bout de bras ; elle se laisse prendre ou lâcher peu à peu, sinon elle saute quand le geste change
+    const u = cible.u + 14, v = cible.v - 6, d = Math.hypot(u, v) || 1, l = Math.min(d, 16), g = k * 0.8 * borne((q.b1! - 0.3) / 0.5) * (1 - borne(q.c1!)) * (1 - borne(2 * q.coupe!)); if (g <= 0) return;
+    q.m1x = q.m1x! + (u / d * l - q.m1x!) * g; q.m1y = q.m1y! + (v / d * l - q.m1y!) * g;
   },
   oeil: c => [dans(c.crane, c.aTete, 1.9, 0.5, c.tf)],
   dessiner,

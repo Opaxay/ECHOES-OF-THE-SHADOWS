@@ -112,7 +112,7 @@ export class Guet {
     if (vu && m.vu && !saute) {
       if (Math.hypot(d, h.mode === 'walk' ? p.z - m.z : 0) > 5) this.dis('saute', 'héros', h.clip, d, 'px', p.pos.x, p.pos.y);
       else if (h.mode === 'walk') {
-        m.mal = v > 10 && !h.legs.length ? m.mal + DT : 0; if (m.mal > .15) this.dis('glisse', 'héros', h.clip, v, 'px/s sans jambes', p.pos.x, p.pos.y);
+        m.mal = v > 10 && !h.legs.length && !h.clip.startsWith('snuffed') /* le coup l'a repoussé */ ? m.mal + DT : 0; if (m.mal > .15) this.dis('glisse', 'héros', h.clip, v, 'px/s sans jambes', p.pos.x, p.pos.y);
         const f = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[p.facing] as [number, number]; m.rec = v > 15 && h.legs.length && (f[0] * dx + f[1] * dy) / d < -.35 ? m.rec + DT : 0; if (m.rec > .15) this.dis('recule', 'héros', h.clip, v, 'px/s', p.pos.x, p.pos.y);
       }
       if (p.frozen && r(m.clips, 1) >= 6) this.dis('tremble', 'héros', h.clip, m.clips.length, 'gestes en 1 s', p.pos.x, p.pos.y); if (r(m.tours, 1) >= 5) this.dis('tremble', 'héros', h.clip, m.tours.length, 'demi-tours en 1 s', p.pos.x, p.pos.y);
@@ -124,7 +124,7 @@ export class Guet {
     const w = this.w, la = new Set<string>();
     for (const v of w.watchers) {
       la.add(v.id); const vu = !noir && this.cadre(v.pos.x, v.pos.y - 24, 10), m = this.gardes.get(v.id), l = w.watcherAI.look(v), qui = `veilleur ${v.id}`; if (!m) { if (vu && this.neuf > 6) this.dis('surgit', qui, v.anim, 1, 'd\'un coup', v.pos.x, v.pos.y); this.gardes.set(v.id, { x: v.pos.x, y: v.pos.y, vu, mal: 0, rec: 0, f: v.facing, tours: [] }); continue; }
-      const dx = v.pos.x - m.x, dy = v.pos.y - m.y, d = Math.hypot(dx, dy), marche = l.cycle !== null || l.clip.startsWith('go');
+      const dx = v.pos.x - m.x, dy = v.pos.y - m.y, d = Math.hypot(dx, dy), marche = l.cycle !== null || /^(go|fond)/.test(l.clip);
       if (process.env.TEMOIN === v.id) console.log(`${this.scene} ${(this.t - this.debut).toFixed(2)} ${v.state} ${v.anim} ${l.clip} ${v.pos.x.toFixed(1)},${v.pos.y.toFixed(1)} v${(d / DT).toFixed(0)} cap${l.cap.toFixed(2)} ${l.legs.map(q => Math.hypot(q.at.x - v.pos.x, q.at.y - v.pos.y).toFixed(0)).join('/')}`);
       if (v.facing !== m.f) m.tours.push(this.t); while (m.tours.length && this.t - m.tours[0]! > 1.5) m.tours.shift();
       if (vu && m.vu) {

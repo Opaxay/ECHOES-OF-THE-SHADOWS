@@ -19,6 +19,6 @@ export const FOND: RoomDef = {
   ambience: { ...PUITS.ambience, ambient: [.15, .13, .29], ambientGround: [.12, .1, .24], sunColor: [0, 0, 0], shafts: [], fog: [.08, .07, .17], fogAmount: .3 },
   spawn: {
     ...PUITS.spawn, start: PUITS.spawn.galerie!, pret: { x: 430, y: 236 },
-    manteau: { x: 216, y: 238 }, tete: { x: 242, y: 246 }, cerfvolant: { x: 270, y: 234 }, bonnet: { x: 166, y: 229 }, dessin: { x: 180, y: 238 }, poupee: { x: 218, y: 214 }, bobine: { x: 160, y: 217 }, corbeau: { x: 131, y: 226 },
+    manteau: { x: 216, y: 238 }, tete: { x: 242, y: 246 }, cerfvolant: { x: 270, y: 234 }, bonnet: { x: 166, y: 229 }, dessin: { x: 180, y: 238 }, poupee: { x: 218, y: 214 }, bobine: { x: 160, y: 217 }, corbeau: { x: 131, y: 224 },
   },
 };

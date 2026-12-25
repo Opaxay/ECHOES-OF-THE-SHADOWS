@@ -27,9 +27,10 @@ export const ancien = humain({
   // à la place de la pointe du capuchon : la barbe
   liens: { ...DEF_ETEIGNEUR.liens, pointe: { n: 2, l: 5.2, a: 178, suit: 0.25, hz: 1.6, z: 0.3 } },
   attaches: (c, i) => ({ ...DEF_ETEIGNEUR.attaches(c, i), pointe: { o: dans(c.crane, c.hoche, 1.8, -3), parent: c.hoche } }),
+  volte: { cotes: ['hx', 'ha'], tete: ['pointe'], crane: 4.4 },
   preparer(q, i) {
-    q.dos = q.dos! + 15; q.cou = q.cou! + 6; q.tete = q.tete! - 12; q.by = q.by! - 0.4; q.hx = q.hx! + 2 * (1 - lisse(10, 50, q.ha!)); // la hampe un peu plus loin : il s'y appuie
-    q.ha = q.ha! + (1 - lisse(64, 78, q.ha!)) * (0.7 * bruit(i.t * 6, 21) + 0.4 * bruit(i.t * 2.3, 22)); DEF_ETEIGNEUR.preparer!(q, i);
+    q.dos = q.dos! + 15; q.cou = q.cou! + 6; q.tete = q.tete! - 12; q.by = q.by! - 0.4; q.hx = q.hx! + 2 * (1 - lisse(10, 50, Math.abs(q.ha!))) * q.tb!; // la hampe un peu plus loin : il s'y appuie
+    q.ha = q.ha! + (1 - lisse(64, 78, Math.abs(q.ha!))) * (0.7 * bruit(i.t * 6, 21) + 0.4 * bruit(i.t * 2.3, 22)); DEF_ETEIGNEUR.preparer!(q, i);
   },
   dessiner: (pl, c, i) => officiant(pl, c, i, tete),
 });

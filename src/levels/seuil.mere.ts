@@ -4,6 +4,7 @@
  */
 import type { ItemId, Puppet, SfxId } from '../core/types';
 import type { Script, World } from './api';
+import { PUPPET_ANIMS, setAnim } from '../puppets/index';
 import { MERE_X, joue, pendant, va } from './seuil.echos';
 import { PORTE_X } from './seuil.dessins';
 import { PLAN, SEUIL } from './seuil.room';
@@ -27,6 +28,9 @@ export type Vu =
   | { quoi: 'noye'; x: number; h: number }
   /** quelqu'un se tient dans la lumière, et le mur est vide */
   | { quoi: 'personne'; x: number };
+
+/** Où elle s'arrête un instant, entre la porte et le poteau : 14 px de freinage plus loin, le bois ne la cache pas. */
+const ARRET = 630, PAS = 1 / 60;
 
 const cle = (v: Vu) => v.quoi === 'enfant' ? `enfant ${v.taille} ${v.la}` : v.quoi === 'objet' ? `objet ${v.id}` : v.quoi;
 const borne = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -148,7 +152,7 @@ export class Mere {
     const [a, b, d] = c.ecarts; if (c.n >= 4 && a! <= PAIRE && b! >= PAUSE[0] && b! <= PAUSE[1] && d! <= PAIRE) { this.jouer(this.deuxDeux()); return false; }
     const fort = c.n >= 3, moi = this; this.fond.peur = Math.min(.55, .15 * c.n);
     this.jouer((function* (): Script {
-      joue(p, 'pousse_fort', p.anim === 'pousse_fort' ? p.animTime % 3.4 : 0); p.lookAt = undefined; if (c.n === 1) moi.son('mother_breath', .9, 1.15); else if (fort) moi.son('mother_sob', .7); yield fort ? 4.6 : 2.4;
+      joue(p, p.anim.startsWith('pousse_') ? 'pousse_encore' : 'pousse_fort'); p.lookAt = undefined; if (c.n === 1) moi.son('mother_breath', .9, 1.15); else if (fort) moi.son('mother_sob', .7); yield fort ? 4.6 : 2.4;
       if (fort) { joue(p, 'tourne_tete'); yield 3; } moi.fond.peur = 0; yield* moi.tenir(3);
     })()); return false;
   }
@@ -158,7 +162,7 @@ export class Mere {
     try {
       p.lookAt = undefined; this.fond = { yeux: .9, peur: 0 }; joue(p, 'sursaute_regarde'); this.son('mother_breath', .8, .8); yield 3.4; p.facing = -1; joue(p, 'debout'); this.regarde(PLAN.niche.x, PLAN.niche.z0 + 14); yield 1.7;
       yield* va(p, PLAN.place.x + 17); joue(p, 'caresse', .4); this.regarde(PLAN.place.x, 24); yield 3; this.son('mother_voice', .35, .9); yield 2.6;
-      p.lookAt = undefined; yield* va(p, MERE_X); p.facing = 1; joue(p, 'pousse_fort'); this.fond.peur = .4; this.son('mother_sob', .7); yield 7.5; this.fond = { yeux: .3, peur: 0 }; yield* this.tenir(2);
+      p.lookAt = undefined; setAnim(p, 'debout', { fondu: 1 }); yield 1.2; yield* va(p, MERE_X); p.facing = 1; joue(p, 'pousse_fort'); this.fond.peur = .4; this.son('mother_sob', .7); yield 7.5; this.fond = { yeux: .3, peur: 0 }; yield* this.tenir(2);
     } finally { this.absente = false; }
   }
   /** Quelqu'un lève une lampe, deux fois. Elle tourne la tête. Une seule fois. */
@@ -214,15 +218,20 @@ export class Mere {
   // ───── les deux seules façons d'ouvrir ─────
   /** L'issue commence : plus rien d'autre ne la commande. */
   mener() { this.tu = false; this.stop?.(); this.stop = null; this.menee = true; this.p.dread = 0; }
-  /** Elle s'arrache à la porte et court jusqu'à l'âtre. `ombreX` : bord de l'ombre qui l'engloutit, d'où elle doit d'abord sortir pour qu'on la voie. */
-  *fuir(ombreX: number): Script {
-    const p = this.p; joue(p, 'hurle'); p.eyes = 1; p.dread = 1; yield 1; p.lookAt = undefined; joue(p, 'fuit'); this.pas(); yield* va(p, borne(ombreX - 16, 584, 652), 'fuit');
-    // une fois dehors, elle se retourne. Elle a lâché la porte.
+  /** Elle s'arrache à la porte et court jusqu'à l'âtre. Entre les deux, en pleine vue, elle se retourne. */
+  *fuir(): Script {
+    const p = this.p; joue(p, 'hurle'); p.eyes = 1; p.dread = 1; yield 1; p.lookAt = undefined; yield* this.court(ARRET); joue(p, 'freine'); yield .56;
+    // elle a lâché la porte
     p.facing = 1; joue(p, 'recule'); this.regarde(PORTE_X, 60); yield 1.1; this.regarde(PORTE_X, 24); yield .7; joue(p, 'hurle', .4); yield .9; p.lookAt = undefined;
-    joue(p, 'fuit'); this.pas(); yield* va(p, PLAN.atre.x1 + 6, 'fuit'); yield* pendant(.18, k => { p.alpha = 1 - k; }); this.terrer(); this.son('brazier_out', .5, .8); this.w.burst('ash', { x: p.x, y: PLAN.atre.avant, z: 12 }, 14); yield* pendant(.8, k => { p.alpha = k; });
+    // le fond de l'âtre est plus loin que le mur : elle y rapetisse derrière le jambage, sans qu'on la voie changer
+    const w = this.w, fond = S.mere_atre!.x - 6; w.run((function* (): Script { yield () => p.x < PLAN.atre.x1 + 8; const x = p.x, z = p.z, e = p.scale; while (p.x > PLAN.atre.bouche.x1 - 10) { const k = borne((x - p.x) / (x - PLAN.atre.bouche.x1 + 10), 0, 1); p.scale = e + (.78 - e) * k; p.z = z + (8 - z) * k; yield 0; } p.scale = .78; p.z = 8; })());
+    yield* this.court(fond + 16); this.tapie = true; joue(p, 'se_terre'); yield .46; this.son('brazier_out', .5, .8); w.burst('ash', { x: p.x, y: PLAN.atre.avant, z: 12 }, 14); yield .5; const x0 = p.x; p.facing = 1; w.run(pendant(.5, k => { p.x = x0 + (fond - x0) * k; })); yield .5; this.terrer();
   }
-  /** Ses pas nus, tant qu'elle court. */
-  private pas() { const p = this.p, moi = this; this.w.run((function* (): Script { while (p.anim === 'fuit') { moi.son('step_cloth', .8, 1.3); moi.son('step_wood', .5, 1.35); yield .29; } })()); }
+  /** Elle court, de l'élan à la dernière foulée : toujours un nombre entier d'appuis, pour que le geste suivant la prenne sur le bon pied. */
+  private *court(x: number): Script {
+    const p = this.p, moi = this, d = x > p.x ? 1 : -1, fuit = PUPPET_ANIMS.mere.fuit!; p.facing = d; joue(p, 's_elance'); this.w.run((function* (): Script { while (p.anim === 's_elance' || p.anim === 'fuit') { moi.son('step_cloth', .8, 1.3); moi.son('step_wood', .5, 1.35); yield fuit.duree / 2; } })()); yield .62; joue(p, 'fuit');
+    const demis = Math.max(1, Math.round(Math.abs(x - p.x) / (fuit.vitesse! * fuit.duree / 2))), v = (x - p.x) / (demis * fuit.duree / 2) * PAS; for (let t = 0; t < demis * fuit.duree / 2 - PAS / 2; t += PAS) { p.x += v; yield 0; }
+  }
   /** Tapie au fond du foyer, derrière ce qu'elle y a brûlé. */
-  terrer() { const p = this.p; this.tapie = true; Object.assign(p, { x: S.mere_atre!.x - 6, z: 8, facing: 1, scale: .78, eyes: .5, dread: .8 }); joue(p, 'glisse_au_sol', 4.9); }
+  terrer() { const p = this.p; this.tapie = true; Object.assign(p, { x: S.mere_atre!.x - 6, z: 8, facing: 1, scale: .78, eyes: .5, dread: .8, alpha: 1 }); joue(p, 'tapie'); }
 }

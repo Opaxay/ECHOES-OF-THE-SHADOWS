@@ -274,7 +274,10 @@ class GameRenderer implements Renderer {
       if (lit) for (const l of s.lights) if (l.intensity > .05 && Math.abs(l.pos.x - o.pos.x) < 4 && Math.abs(l.pos.y - o.pos.y) < 4 && l.pos.z > o.pos.z + 6) model = lit;
       if (!this.push(gpu, voxelFrame(model, o.yaw, o.flip), o.pos.x, o.pos.y, o.pos.z, KIND_VOXEL, i + 1)) return false;
     }
-    for (const d of s.sprites) if (d.loin !== undefined ? !gpu.atlas.get(d.frame) : !this.push(gpu, d.frame, d.x, d.y, d.z ?? 0, d.cloth ? KIND_CLOTH : d.mur ? KIND_DECOR : KIND_SPRITE, d.cloth ? LOOSE : d.mute ? MUTE : 0, d)) return false;
+    for (const d of s.sprites) {
+      const i = d.corps === undefined ? 0 : s.objects.findIndex(o => o.uid === d.corps) + 1; // le corps d'un objet montré ailleurs : sans son rang, il recevrait sa propre ombre
+      if (d.loin !== undefined ? !gpu.atlas.get(d.frame) : !this.push(gpu, d.frame, d.x, d.y, d.z ?? 0, d.cloth ? KIND_CLOTH : i ? KIND_VOXEL : d.mur ? KIND_DECOR : KIND_SPRITE, d.cloth ? LOOSE : d.mute ? MUTE : i, d)) return false;
+    }
     return true;
   }
   private push(gpu: Gpu, f: Frame, x: number, y: number, z: number, kind: number, id: number, d?: DrawSprite): boolean {

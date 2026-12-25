@@ -197,7 +197,7 @@ const anims: Record<string, Anim> = {
     [3.4, { t1x: 10, t1y: 16, t2x: 11, t2y: 15, bust: 14, dos: 14, tete: 26, a1: 100, a2: 100 }], [4.4, { tete: 30, t1y: 15.6, by: 7.4 }], [5.6, { by: 14, bx: 0, bust: 5, dos: 12, f1x: 1.6, f2x: -2.2, f2a: 0, t1x: 6.4, t1y: 17, t2x: 7.4, t2y: 13.6, tete: 30 }], [6.4, { by: 13.8, tete: 26, bust: 6, sol: 1 }],
   ], { evts: [{ t: 1.5, nom: 'prend' }], plus: (t, q) => { q.petit = t > 1.52 ? 1 : 0; } }),
   // La tête d'abord. Puis les épaules. Et cette fois, les pieds suivent.
-  se_retourne: cles(3.4, false, [[0, { tf: 1 }], [0.5, { tete: 14 }], [1.1, { tf: 1, tete: 10 }], [1.5, { tf: -1, tete: 4 }], [2.1, { bust: -2, dos: 4, by: 13.8 }], [2.21, { tf: -1 }], [2.29, { tf: 1 }], [2.3, { bust: 6, dos: 10 }], [3.4, { bust: 3, dos: 8, tete: 6, by: 14 }]], { fondu: 0.5, evts: [{ t: 2.12, nom: 'tourne' }] }),
+  se_retourne: cles(3.4, false, [[0, { tf: 1 }], [0.5, { tete: 14 }], [1.1, { tf: 1, tete: 10 }], [1.5, { tf: -1, tete: 4 }], [2.1, { bust: -2, dos: 4, by: 13.8 }], [2.12, { tf: -1 }], [2.121, { tf: 1 }], [2.3, { bust: 6, dos: 10 }], [3.4, { bust: 3, dos: 8, tete: 6, by: 14 }]], { fondu: 0.5, evts: [{ t: 2.12, nom: 'tourne' }] }),
   s_agenouille: cles(2.2, false, [
     [0, {}], [0.3, { by: 14.2, bust: 2 }], [0.45, { f2x: -2.2, f2y: 0 }], [0.75, { f2y: 1.2, f2x: -6 }], [0.95, { f2x: -8.2, f2y: 0, f2a: -30 }], [1.3, { by: 8, bust: 12, dos: 10, tete: 12 }, 'choc'], [1.5, { by: 8.6 }], [2.2, GENOU],
   ], { fondu: 0.4, evts: [{ t: 1.28, nom: 'genou' }] }),
@@ -261,11 +261,11 @@ const MANTEAU = pts('-5.6,23 3.4,23 4.4,22.4 6.4,20.4 6.4,14 7.4,13.4 7.4,2.4 8.
 
 function dessiner(pl: Plume, c: Corps, i: Instant) {
   const q = i.q, ch = i.c, tas = borne(q.tas!), vif = 1 - tas, n = c.nuque, b = c.bassin, lag = (ch.ourlet!.pts[1]!.u - b.u) * 0.7;
-  const H = homme(i), L = 1 - LARGE * H, ep = q.ep!, dos = (x: number, y: number) => dans(n, c.aBuste, x * L, y), rein = (x: number, y: number) => dans(b, c.aBassin, x * L, y);
+  const H = homme(i), L = 1 - LARGE * H, ep = q.ep!, dos = (x: number, y: number) => dans(n, c.aBuste, x * L, y, c.tb), rein = (x: number, y: number) => dans(b, c.aBassin, x * L, y, c.tb);
   const droit = lisse(9.4, 12, b.v / (1 + JAMBES * H)), ras = 1.8 + 1.9 * H; // l'ourlet découvre les bottes : un pas qu'on ne voit pas glisse
   if (q.cerf! > 0.5) cerfVolant(pl, entre(c.po1, c.po2, 0.3), p(q.jx!, q.jy!), ch.queue!.pts);
   manche(pl, c, 2, 0, tas);
-  for (const [g, h, a] of [[c.ge2, c.ch2, c.pi2], [c.ge1, c.ch1, c.pi1]] as const) { pl.membre(g, 1.7, h, 1.3); chaussure(pl, h, a, 3.2); }
+  for (const [g, h, a, s] of [[c.ge2, c.ch2, c.pi2, c.s2], [c.ge1, c.ch1, c.pi1, c.s1]] as const) { pl.membre(g, 1.7, h, 1.3); chaussure(pl, h, a, 3.2, s); }
   robe(pl, c, { hanche: (4.4 + 0.6 * droit) * L, genou: mel(2.7 + 0.7 * droit, 4.6, tas), ourlet: mel((3.6 + 1.4 * droit) * L, 6.1, tas), sol: mel(ras, 1.4, tas), tombe: 0.8 }, lag);
   // assis haut, le manteau retombe derrière lui jusqu'au sol
   if (q.pan! > 0.02) { const s = mel(b.v, ras - 1.4, q.pan!); pl.plein([rein(-6, 1), p(b.u - 7 + lag, s + 0.4), p(b.u - 7.6 + lag, s), p(b.u - 1, s), rein(2, -2)]); }
@@ -290,7 +290,7 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
   if (tas > 0.01 || i.forme === 1 || i.forme === 2) porte(pl, c, i, tas);
 }
 function capuche(pl: Plume, c: Corps, i: Instant, jour: number) {
-  const q = i.q, g = 1 - CAPUCHE * homme(i), h = (a: P) => dans(c.crane, c.aTete, a.u * g, a.v * g, c.tf), f = lisse(0, 1, q.face!), forme = lie(lie(PROFIL, TAS, borne(q.tas!)), FACE, f);
+  const q = i.q, g = 1 - CAPUCHE * homme(i), f = Math.max(lisse(0, 1, q.face!), lisse(0.95, 0.45, Math.abs(c.tf))), h = (a: P) => dans(c.crane, c.aTete, a.u * g, a.v * g, mel(c.tf, Math.sign(c.tf), f)), forme = lie(lie(PROFIL, TAS, borne(q.tas!)), FACE, f);
   // la pointe pend au bout de l'étoffe : elle arrive toujours après la tête
   const t = i.c.pointe!.pts, r = va(va(t[0]!, dans(p(0, 0), c.hoche, -4.4, 0)), t[1]!, -1), k = (jour / 255) * (1 - f); for (const [n, w] of [[0, 1], [1, 1], [2, 0.4], [15, 0.7]] as const) forme[n] = va(forme[n]!, r, -w * k);
   i.mue!.dessous(pl, c);
@@ -339,7 +339,7 @@ export const passeur = humain({
     if (q.etend! > 0) { const l = mel(gabarit.cuisse + gabarit.tibia, HOMME.cuisse + HOMME.tibia, H); q.f1x = mel(q.f1x!, q.bx! + 0.97 * l, q.etend!); q.f2x = mel(q.f2x!, q.bx! + 0.91 * l, q.etend!); }
     // petit, son bras est plus court : le même geste, ramené à sa mesure
     const k = borne(Math.max(q.poing!, (i.forme ?? 0) > 0 ? q.tient! : 0)), y = q.hy! / 1.5, prend = (n: 1 | 2, o: P, k: number, a: number, ou: number) => { const c = q[`c${n}`]!, t = c + (1 - c) * k; if (t <= 0) return; const w = k / t; q[`t${n}x`] = mel(q[`t${n}x`]!, o.u, w); q[`t${n}y`] = mel(q[`t${n}y`]!, o.v, w); q[`a${n}`] = mel(q[`a${n}`]!, a, k); q[`o${n}`] = mel(q[`o${n}`]!, ou, k); q[`c${n}`] = t; };
-    if (k > 0) prend(1, p((q.hx! + CONTACT.lampe) / 1.5 + 1.4 * (1 - H) * lisse(20.7, 30, y), mel(y > 20.7 ? 17.3 + (y - 20.7) * 0.735 : y - 3.4, y, H)), k, 90, 0);
+    if (k > 0) prend(1, p(((q.hx! + CONTACT.lampe) / 1.5 + 1.4 * (1 - H) * lisse(20.7, 30, y)) * q.tb!, mel(y > 20.7 ? 17.3 + (y - 20.7) * 0.735 : y - 3.4, y, H)), k, 90 * q.tb!, 0);
     // l'enfant sur les épaules : les deux mains tiennent ses chevilles, contre la poitrine
     if (q.perche! > 0) for (const n of [1, 2] as const) { const { pieds } = juche(i), o = dans(p(0, 0), q.bust! + q.dos!, pieds.u + 0.6, pieds.v + 1 - q.ep!), w = q.perche!; q[`m${n}x`] = mel(q[`m${n}x`]!, o.u, w); q[`m${n}y`] = mel(q[`m${n}y`]!, o.v, w); q[`o${n}`] = mel(q[`o${n}`]!, 0, w); }
     const e = i.autre; if (!e) return;
@@ -353,6 +353,7 @@ export const passeur = humain({
       nuque: dans(c.nuque, c.aBuste, -0.4, 0.4), poitrine: dans(c.nuque, c.aBuste, 4.6, -9 / (i.echelle ?? 1)), genoux: va(tibia, p(0, 2.7)), genou: va(c.ge1, p(0, 3)),
     };
   },
+  volte: { cotes: ['jx', 'sx', 'lx'], tete: ['pointe'] },
   oeil: () => [],
   dessiner,
 });

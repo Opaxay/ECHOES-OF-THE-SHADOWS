@@ -25,7 +25,7 @@ function joue(level: Level, point: string, x: number, y: number, image: (gens: M
   const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); } }); r.wait(1); r.until(() => !w.player.frozen, 60); for (const v of w.watchers) { v.state = 'script'; v.pos = { x: 860, y: 320 }; }
   r.walkTo(x, y, { near: 6 }); r.wait(2); r.ring(); expect(r.until(() => w.inEcho, 2)).toBe(true);
   const avant = new Map<string, { p: Point; o: Point[] }>(), pire: Record<string, { corps: number; membre: number; pied: number }> = {}; let n = 0;
-  for (; n < 45 * 60 && w.inEcho; n++) {
+  for (; n < 60 * 60 && w.inEcho; n++) {
     r.step(1); if (!w.inEcho) break; const gens = new Map([...w.puppets].filter(([, p]) => p.echo)); image(gens, w);
     for (const [id, p] of gens) {
       const pieds = PIEDS[p.kind]; if (!pieds) continue; const o = visibles(p), a = avant.get(id), q = pire[id] ??= { corps: 0, membre: 0, pied: 0 };
@@ -64,5 +64,12 @@ describe('les gestes des souvenirs', { timeout: 120_000 }, () => {
     const { w, pire } = joue(seuil(), 'start', 118, 210, gens => { const e = gens.get('echo_enfant'), m = gens.get('echo_mere'); if (!e || !m) return; vus++; expect([e.x, e.z]).toEqual([66, 17]); expect(m.facing).toBe(-1); });
     expect(w.flags.echo_E2).toBe(1); expect(vus).toBeGreaterThan(2000);
     expect(pire.echo_mere!.corps).toBeLessThan(1); expect(pire.echo_mere!.pied).toBeLessThan(.2); for (const q of Object.values(pire)) expect(q.membre).toBeLessThan(4);
+  });
+  it.each([['E1', 398, 266, 28], ['E3', 500, 192, 34], ['E4', 715, 196, 45]] as const)('%s : chaque pas est un vrai pas, et la mère reste où son ombre se lit', (id, x, y, s) => {
+    let cachee = 0;
+    // la niche et le manteau de la cheminée ne reçoivent pas d'ombre : debout, elle n'y laisse pas sa tête
+    const { w, pire, duree } = joue(seuil(), 'start', x, y, gens => { const m = gens.get('echo_mere'); if (!m || m.alpha < .5) return; const t = visibles(m)[3]!; if (t.z > 47 && ((t.x > 386 && t.x < 410) || (t.x > 466 && t.x < 566))) cachee++; });
+    expect(w.flags[`echo_${id}`]).toBe(1); expect(Math.abs(duree - s)).toBeLessThan(s * .1); expect(cachee).toBe(0);
+    for (const q of Object.values(pire)) { expect(q.corps).toBeLessThan(1.5); expect(q.membre).toBeLessThan(6.8); expect(q.pied).toBeLessThan(.9); }
   });
 });

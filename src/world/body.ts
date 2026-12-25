@@ -13,11 +13,18 @@ const TAU = Math.PI * 2, EIGHTH = TAU / 8;
 const GO = .5, HALT = .66, STEP = .3, FORD = 20, SINK = 70;
 /** Poses peintes d'un bloc, pieds compris : de côté seulement, ou d'un seul point de vue (le sonneur, assis). */
 const WHOLE = new Set(['sleep', 'wake', 'slam']), seated = (a: string) => a.startsWith('sonneur_'), whole = (a: string) => WHOLE.has(a) || seated(a);
+/**
+ * Ce qui passe d'un geste à l'autre. FOND : le plongeon entre l'alerte et la course (il n'en joue que la fin s'il était déjà lancé), s.
+ * Dans le coup, à ces instants-là : CHUTE, les bras au milieu de leur chute, jusqu'à l'image du choc ; ARME, le moment où ils sont levés, quand il frappe au sortir d'une course (`elan`, joué dans le temps qui reste).
+ */
+const FOND = 4 / 18, LANCE = .4, CHUTE = 28 / 60, CHOC = 10 / 20, ARME = .4, ELAN = 7 / 20;
 /** Poses sur place, sans les jambes, et les caps où elles sont peintes ; leur instant est celui du veilleur (`animTime`), pour que chacun ait sa phase. */
 const RANG = [0, 1, 2, 3, 4, 6], POSES: Record<string, readonly number[]> = { dort_debout: RANG, remue: RANG, reveil_debout: RANG, salue: [0, 2, 4, 6], penche_ecoute: [0, 4, 6], tend: [6], tord: [6] };
 const ASLEEP = new Set(['dort_debout', 'remue', 'reveil_debout']);
 /** Ce qu'on quitte en repassant les mêmes images à l'envers : [pose, instant d'où l'on part, durée], s. Il se rendort comme il s'éveille ; il décolle sa cloche du mur comme il l'y a posée. */
 const NOD = ['reveil_debout', 1.5, 2.2] as const, PEEL = ['penche_ecoute', 1.5, .9] as const;
+/** Une pose demandée en marchant, ou loin de son cap, attend qu'il se soit arrêté et tourné (ARRET, VOLTE, s), puis va un peu plus vite que son instant jusqu'à le rejoindre (RATTRAPE). */
+const ARRET = .3, VOLTE = .4, RATTRAPE = .45;
 const treadOf = (g: Gait, cap: number): Tread => { const stride = strideOf(g, cap); return { stride, stance: STANCE, reach: stride * STANCE / 2, wide: 5.4, drawn: STANCE }; };
 /** `stride` : pied qui porte pendant la marche, `step` : pied qu'il ramène sous lui */
 export type Landing = { at: Vec2; kind: 'stride' | 'step' };
@@ -31,7 +38,11 @@ export class Body {
   cap: number; phase = 0; sink = 0;
   private dir: number; private want: number; private rate = 3.5; private last: Vec2; private side: 1 | -1; private feet: [Foot, Foot];
   /** pose qu'il est en train de quitter, et le temps qu'il lui reste */ private undo: { clip: string; from: number; long: number; left: number } | null = null; private was = ''; /** instant où sa pose commence vraiment, une fois l'autre défaite */ private zero = 0;
-  /** il va s'endormir, mais finit d'abord son pas et son demi-tour */ private drowsy = false;
+  /** s depuis qu'il s'est mis à courir ; instant du coup où il a quitté sa course, ou -1 */ private lance = 9; private cabre = -1;
+  /** il vient de s'arrêter, et son prochain geste n'est pas encore choisi : il garde son image, un pas de temps */ private suspend = false;
+  /** il va s'endormir, mais finit d'abord son pas et son demi-tour */ private drowsy = false; /** instant de la pose qu'il prendra une fois arrêté et tourné, ou -1 */ private volte = -1;
+  /** il cherchait, plié en deux : il se tourne ainsi, et ne se redresse qu'après */ private plie = false; /** instant montré au dernier pas de temps */ private vu = 0;
+  /** où balayait sa cloche quand il s'est mis à tourner en cherchant, rad : le tour part de là */ private balai = 0;
   private striding = false; private short = 0; private since = 9; private shown = ''; private clock = 0; private still = 0;
   constructor(private v: Watcher) { this.cap = this.want = v.facing === 1 ? 0 : Math.PI; this.cap = this.want = this.asked() ?? this.cap; this.dir = this.eighth(); this.last = { ...v.pos }; this.side = v.facing; this.feet = [this.rest(0), this.rest(1)]; }
 
@@ -48,11 +59,14 @@ export class Body {
   /** Suit ce que le veilleur vient de faire. Rend les pieds qui viennent de toucher le sol. `gaze` : ce qu'il regarde en marchant, si ce n'est pas devant lui. */
   update(dt: number, wet: boolean, gaze: number | null): Landing[] {
     const v = this.v, d = { x: v.pos.x - this.last.x, y: v.pos.y - this.last.y }, m = Math.hypot(d.x, d.y), out: Landing[] = []; this.last = { ...v.pos };
-    this.sink = wet ? Math.min(FORD, this.sink + SINK * dt) : Math.max(0, this.sink - SINK * dt); this.since += dt;
+    this.sink = wet ? Math.min(FORD, this.sink + SINK * dt) : Math.max(0, this.sink - SINK * dt); this.since += dt; this.lance += dt;
     if (v.anim !== this.was) this.change();
     else if (this.undo) { if ((this.undo.left -= dt) <= 0) { this.undo = null; this.zero = Math.max(0, v.animTime); } }
-    else if (this.drowsy && !this.striding && this.since >= HALT && !this.turning) { this.drowsy = false; this.undo = this.back(NOD); }
-    const asked = this.asked();
+    else if (this.zero > 0 && !ASLEEP.has(v.anim)) this.zero = Math.max(0, this.zero - dt * RATTRAPE);
+    const asked = this.asked(), tourne = Math.abs(swing(this.cap, asked ?? this.want)) > .12;
+    if (this.drowsy && !this.striding && this.since >= HALT && !tourne) { this.drowsy = false; this.undo = this.back(NOD); }
+    if (this.volte >= 0 && !this.striding && this.since >= ARRET && !tourne) { this.zero = Math.max(0, v.animTime - this.volte); this.volte = -1; }
+    if (this.plie && !tourne) { this.plie = false; this.since = .1; }
     // un script l'a tourné, il a été déplacé d'un coup, ou sa pose peint déjà ses pieds : tout repart de là
     if (asked === null && (v.facing !== this.side || whole(v.anim))) { this.cap = this.want = v.facing === 1 ? 0 : Math.PI; this.dir = v.facing === 1 ? 0 : 4; }
     // une pose se prend dans son cap tout de suite : ce sont les pieds qui suivent, l'un après l'autre
@@ -60,12 +74,14 @@ export class Body {
     if (m > 14 || whole(v.anim) || (asked === null && v.facing !== this.side)) { this.feet = [this.rest(0), this.rest(1)]; this.striding = false; this.since = 9; }
     else {
       const g = GAITS[v.anim as keyof typeof GAITS] as Gait | undefined;
-      if (g && m > 1e-4) this.stride(g, d, m, gaze, out); else this.stand(dt, out);
+      if (g && m > 1e-4) { this.stride(g, d, m, gaze, out); this.suspend = false; } else if (g && this.striding && !this.suspend) this.suspend = true; else { this.stand(dt, out); this.suspend = false; }
       const left = swing(this.cap, this.want), rate = this.striding ? Math.max(3.4, Math.abs(left) * 4) : this.rate * clamp(Math.abs(left) * 2.4, .3, 1); this.cap += clamp(left, -rate * dt, rate * dt);
       if (Math.abs(swing(this.dir * EIGHTH, this.cap)) > EIGHTH * .66) this.dir = this.eighth();
       if (Math.abs(Math.cos(this.cap)) > .35) v.facing = Math.cos(this.cap) > 0 ? 1 : -1;
     }
-    this.side = v.facing; const clip = this.pick(); if (clip !== this.shown) { this.shown = clip; this.clock = 0; } else this.clock += dt;
+    this.side = v.facing; const clip = this.pick(); this.balai *= Math.exp(-7 * dt);
+    if (clip !== this.shown) { if (clip.startsWith('cherche')) this.balai = this.shown.startsWith('search') ? (clip.endsWith('_cw') ? -.15 : .15) - .5 * Math.sin(TAU * this.clock * 7 / 20) : 0; this.shown = clip; this.clock = 0; } else this.clock += dt;
+    this.vu = this.look().time;
     return out;
   }
 
@@ -91,27 +107,39 @@ export class Body {
 
   /** Il change de pose : il défait d'abord la précédente, ou se prépare à dormir. */
   private change() {
-    const a = this.v.anim, was = this.was; this.was = a; this.zero = 0; this.drowsy = a === 'dort_debout' && was !== '' && !ASLEEP.has(was);
+    const a = this.v.anim, was = this.was; this.was = a; this.zero = 0; if (a === 'charge') this.lance = was === 'alert' ? 0 : FOND * LANCE; this.cabre = a === 'slam' && was === 'charge' ? Math.min(this.v.animTime, ARME - .05) : -1;
+    this.plie = was === 'search' && (a === 'idle' || a === 'listen') && !this.striding;
+    this.drowsy = a === 'dort_debout' && was !== '' && !ASLEEP.has(was);
     this.undo = was === 'penche_ecoute' && !(a in GAITS) ? this.back(PEEL) : null;
+    const tour = Math.abs(swing(this.cap, this.asked() ?? this.cap)); this.volte = -1;
+    if (a in POSES && was !== '' && !this.drowsy && !this.undo && this.v.animTime < .5 && (this.striding || tour > EIGHTH * 1.2)) { this.volte = this.v.animTime; this.rate = Math.max(1.5, tour / VOLTE); }
   }
   private back([pose, from, long]: typeof NOD | typeof PEEL) { return { clip: `${pose}_${DIRS[this.dir]!}`, from, long, left: long }; }
-  private get posed() { return this.v.anim in POSES && !this.drowsy && !this.undo; }
+  private get posed() { return this.v.anim in POSES && !this.drowsy && !this.undo && this.volte < 0; }
   /** Clip du corps à montrer. */
   private pick(): string {
     const v = this.v, d = DIRS[this.dir]!, a = v.anim;
     if (seated(a)) return a; if (this.undo && !this.striding) return this.undo.clip; if (this.posed) return `${a}_${d}`;
     if (WHOLE.has(a) || a === 'bow') return `${a}_${v.facing === 1 ? 'e' : 'w'}`;
-    if (this.striding) return `${a === 'walk' && this.since < GO ? 'go' : a === 'wade' ? 'walk' : a}_${d}`;
+    if (this.striding) return `${a === 'walk' && this.since < GO ? 'go' : a === 'wade' ? 'walk' : a === 'charge' && this.lance < FOND ? 'fond' : a}_${d}`;
+    const left = swing(this.cap, this.want); if ((a === 'search' || this.plie) && Math.abs(left) > .12 && (Math.abs(left) > .5 || this.shown.startsWith('cherche'))) return left > 0 ? 'cherche_cw' : 'cherche_ccw';
     if (a === 'search' || a === 'alert') return `${a}_${d}`;
-    const left = swing(this.cap, this.want); if (Math.abs(left) > .5 || (this.turning && this.shown.startsWith('spin'))) return left > 0 ? 'spin_cw' : 'spin_ccw';
+    if (Math.abs(left) > .5 || (this.turning && this.shown.startsWith('spin'))) return left > 0 ? 'spin_cw' : 'spin_ccw';
     // surpris, il s'arrête net pour écouter ; sinon la masse met un moment à s'immobiliser
     if (this.since < HALT && v.state !== 'ecoute' && !/^(idle|listen)/.test(this.shown)) return `halt_${d}`;
     return `${a === 'listen' ? 'listen' : 'idle'}_${d}`;
   }
   look(): Look {
-    const v = this.v, clip = this.shown, loops = this.striding && !clip.startsWith('go'), cycle = loops ? this.phase : clip.startsWith('spin') ? (clip === 'spin_cw' ? 1 : -1) * this.cap / TAU : null;
-    const u = clip === this.undo?.clip ? this.undo : null, time = u ? u.from * Math.max(0, u.left) / u.long : whole(v.anim) || this.posed ? Math.max(0, v.animTime - this.zero) : this.clock;
-    return { clip, cycle, time, legs: whole(v.anim) ? [] : [this.leg(0), this.leg(1)], sink: this.sink, cap: this.cap };
+    const v = this.v, clip = this.shown || this.pick(), neuf = v.anim !== this.was, bloc = whole(neuf && this.was ? this.was : v.anim), part = clip.startsWith('go'), fond = clip.startsWith('fond'), loops = this.striding && !part && !fond, tour = /^(spin|cherche)_c/.test(clip), cycle = loops ? this.phase : tour ? (clip.endsWith('_cw') ? 1 : -1) * (this.cap + (clip.startsWith('cherche') ? this.balai : 0)) / TAU : null;
+    if (v.anim === 'slam') { // le coup, et ce qui le complète : au sortir d'une course il se cabre, et ses bras ne sautent pas du ciel au sol
+      const t = Math.max(0, v.animTime), cote = v.facing === 1 ? 'e' : 'w', o = { cycle: null, legs: [], sink: this.sink, cap: this.cap };
+      if (this.cabre >= 0 && t < ARME) return { ...o, clip: `elan_${cote}`, time: Math.max(0, t - this.cabre) / (ARME - this.cabre) * ELAN };
+      if (t >= CHUTE - 1e-4 && t < CHOC) return { ...o, clip: `chute_${cote}`, time: t - CHUTE + 1e-4 };
+    }
+    // le niveau vient de changer sa pose, et le corps ne l'a pas encore prise : l'image reste celle qu'on voyait (`vu`)
+    // sa mise en route et son plongeon continuent s'il tourne en même temps : ils ne recommencent pas à chaque cap
+    const u = clip === this.undo?.clip ? this.undo : null, time = part || clip.startsWith('halt') ? this.since : fond ? this.lance : u ? u.from * Math.max(0, u.left) / u.long : neuf ? this.vu : bloc || this.posed ? Math.max(0, v.animTime - this.zero) : this.clock;
+    return { clip, cycle, time, legs: bloc ? [] : [this.leg(0), this.leg(1)], sink: this.sink, cap: this.cap };
   }
   private leg(i: 0 | 1): Look['legs'][number] {
     const rush = this.v.anim === 'charge', f = this.feet[i], l = legOf(f, i, this.v.pos, treadOf(GAITS[this.v.anim as keyof typeof GAITS] ?? GAITS.walk, f.cap), !this.striding); return { ...l, clip: `leg_${rush ? 'charge' : 'walk'}_${l.heading}` };

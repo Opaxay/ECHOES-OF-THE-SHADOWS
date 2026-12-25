@@ -127,6 +127,8 @@ export function robe(pl: Plume, c: Corps, k: Coupe, lag: number, lisere = 0): [P
   const t = Math.max(0, Math.min(1, (droit - 0.72) / 0.2)); if (t > 0) bas.push([entre(entre(c.ge1, c.ge2, 0.5), hanche, t * 0.9), k.genou + (k.hanche - k.genou) * t]);
   pl.plein(enveloppe(bas), lisere); return [ar, avt];
 }
-export function chaussure(pl: Plume, ch: P, a: number, l = 4.6) {
-  pl.plein([dans(ch, -a, -1.4, 0.9), dans(ch, -a, -1.7, -2), dans(ch, -a, l, -2), dans(ch, -a, l - 0.3, -0.9), dans(ch, -a, 1.3, 1)]);
+/** `s` : où elle pointe, 1 devant, -1 derrière ; entre les deux elle tourne, et de face il n'en reste que le bout */
+export function chaussure(pl: Plume, ch: P, a: number, l = 4.6, s = 1) {
+  const x = (u: number, v: number) => dans(ch, -a * s, u * s, v); if (Math.abs(s) < 1) pl.rond(p(ch.u, ch.v - 0.5), 1.5);
+  pl.plein([x(-1.4, 0.9), x(-1.7, -2), x(l, -2), x(l - 0.3, -0.9), x(1.3, 1)]);
 }
