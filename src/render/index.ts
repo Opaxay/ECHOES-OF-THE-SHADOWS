@@ -158,6 +158,8 @@ class GameRenderer implements Renderer {
       const [albedo, geo, mat, sun, layers] = await Promise.all([loadImage(art.albedo), loadImage(art.geo), loadImage(art.mat), art.sun ? loadImage(art.sun) : null, Promise.all((art.layers ?? []).map(l => loadImage(l.image)))]);
       const r: RoomImages = { art, albedo, geo, mat, sun, layers, day: sun && dayMap(sun), tall: tallMap(geo) }; this.rooms.set(art.id, r); this.gpu?.addRoom(r);
     }
+    // un lieu rouvert a ses propres lointains, qu'il fait glisser : ce sont les siens qu'on dessine, pas ceux de la première fois
+    for (const r of [this.rooms.get(art.id), this.gpu?.rooms.get(art.id)]) if (r) r.art = art;
     const old = [...this.rooms.keys()].filter(k => k !== art.id && k !== this.current); // la salle courante et la précédente suffisent
     for (const k of old) { this.rooms.delete(k); this.gpu?.dropRoom(k); }
     this.current = art.id;

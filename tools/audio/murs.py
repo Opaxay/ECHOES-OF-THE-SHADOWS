@@ -62,3 +62,12 @@ def paumes(rng,k):
     # deux paumes, la peau, puis les doigts qui serrent et la manche qui suit
     x=vide(.75); m=prise(HUM+'solo-clap.wav',.52,.68,130,1500,.62,None,.004,.09); pose(x,E(m,.050),.012); pose(x,E(masse(rng,128,.028,.16,.3),.030),.012); pose(x,E(lp(souffle(rng,.10,160,1100,.004,.022,-2),1200),.030),.012)
     pose(x,E(lp(cuir(rng,.22,(310,520,800)),1500),.010),.10); pose(x,E(frotte(rng,.26,300,1300,34,env([(0,0),(.07,1),(.26,0)],.26),-1.8),.014),.08); pose(x,E(etoffe(rng,.42,env([(0,.6),(.12,1),(.42,0)],.42),170,1500,10,.6),.022),.05); return lp(x,2600,1)
+
+@son('door_push',3,cible=-22,plafond=-7,fin=.2)
+def pese(rng,k):
+    # de l'autre côté du bois : l'épaule et les paumes arrivent sans frapper, les planches plient et se plaignent, le loquet frémit dans sa gâche, un pied nu cherche la pierre. De plus en plus faible
+    g=[1.,.68,.40][k]; D=[.98,.92,.84][k]; x=vide(D+.12); a=[.11,.13,.16][k]; e=env([(0,0),(a,1),(D*.6,.62),(D,0)],D)
+    pose(x,E(masse(rng,[62,66,70][k],.12,.6,.12)*np.minimum(T(N(.6))/a,1),.080*g),0); pose(x,E(normal(bp(noise(D,rng,-2.3),75,330,1)*(.8+.3*rnd(D,9,rng)))*e,.055*g),0)      # le poids, sans choc
+    pose(x,E(plainte(rng,D*.8,[(0,9),(.16,[31,26,20][k]),(D*.5,15),(D*.8,7)],(118,203,331,520),9,.4),.060*g**.8),.04); pose(x,E(cuir(rng,.2,(240,390,640)),.018*g),.13+.05*k)     # les planches
+    for t,h in ((a+.02,1.),(a+.075,.6),(a+.15,.4),(a+.26,.2))[:4-k]: pose(x,E(lp(corps(rng,[610,985,1520],[1,.6,.3],[.05,.04,.03],.16,.0022,split=11),1900),.013*g*h),t+rng.uniform(0,.02))      # le loquet, à peine
+    pose(x,E(frotte(rng,.34,240,1200,30,env([(0,0),(.09,1),(.34,0)],.34),-2.),.020*g),[.40,.46,.38][k]); pose(x,E(etoffe(rng,.5,env([(0,.3),(.12,1),(.5,0)],.5),130,900,8,.6),.018*g),.02); return lp(hp(x,48,2),1700,1)

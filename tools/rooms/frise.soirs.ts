@@ -65,16 +65,16 @@ export function porte(d: Bande, px: number, n: number, z0: number, clouee: boole
   const main = ['.k.k.', 'kkkkk', 'kkkkk', '.kkk.'], pose = (x: number, z: number, k: number, g: number, flip = false) => { main.forEach((r, j) => { for (let i = 0; i < 5; i++) if (r[flip ? 4 - i : i] === 'k') d.tint(px + x + i, n - z0 - z - 3 + j, [10, 7, 18], k); }); for (let i = 0; i < 5; i++) for (let q = 0; q < g * (.4 + noise(i * 2.1, z, 3)); q++) d.tint(px + x + i, n - z0 - z + 1 + q, [10, 7, 18], k * .8 * (1 - q / (g + 2))); };
   pose(14, 28, .92, 0); pose(23, 29, .92, 0, true); pose(31, 26, .88, 2); pose(12, 20, .9, 4); pose(26, 20, .9, 5, true); pose(18, 11, .92, 7); pose(29, 6, .9, 3, true);
 }
-/** `volets` : 0 ouverts, 1 fermés, cloués. */
-export function fenetre(d: Bande, fx: number, n: number, z0: number, clouee: boolean) {
+/** Les volets : rabattus contre le mur, fermés, ou fermés et cloués. */
+export function fenetre(d: Bande, fx: number, n: number, z0: number, clouee: boolean, fermee = clouee) {
   const w = 37, h = 46, planche = (x: number, z: number, xa: number, xb: number, seed: number): Tone => {
     const u = x - xa, l = xb - xa, f = u % 7, bar = Math.abs(z - z0 - 9) < 3 || Math.abs(z - z0 - h + 8) < 3, e = Math.min(u, l - 1 - u, z - z0 - 1, z0 + h - z), q = Math.abs(x - (xa + xb - 1) / 2) + Math.abs(z - z0 - 25) * .8; if (q < 2.4) return { m: E.noir, t: .1 };
     return { t: (bar ? .62 + grain(x, z, seed) : .48 + grain(z, x, seed + (u / 7 | 0))) - (!bar && f === 0 ? .26 : 0) - (e === 0 ? .22 : 0) + (bar && (z === z0 + 11 || z === z0 + h - 6) ? .16 : 0) - (q < 3.6 ? .18 : 0) };
   };
   d.face(n, fx - 5, fx + w + 5, z0 - 4, z0 + h + 6, E.poutre, (x, z) => { if (x >= fx && x < fx + w && z > z0 && z <= z0 + h) return null; const e = Math.min(x - fx + 5, fx + w + 4 - x, z0 + h + 6 - z); return { t: .52 + (z > z0 + h || z <= z0 ? grain(x, z, 50) : grain(z, x, 50)) + (e === 0 ? .1 : 0) }; });
   d.box(fx - 7, fx + w + 7, n, n + 4, z0 - 4, z0, { ...E.bois, screen: 1 }, { t: .56, topT: .72 });
-  if (clouee) {
-    const mid = fx + 18; d.face(n + 1, fx, fx + w, z0, z0 + h, E.bois, (x, z) => { const l = x < mid; const q = planche(x, z, l ? fx : mid, l ? mid : fx + w, l ? 55 : 64); return x === mid ? { t: .06 } : q; });
+  if (fermee) {
+    const mid = fx + 18; d.face(n + 1, fx, fx + w, z0, z0 + h, E.bois, (x, z) => { const l = x < mid; const q = planche(x, z, l ? fx : mid, l ? mid : fx + w, l ? 55 : 64); return x === mid ? { t: .06 } : q; }); if (!clouee) return;
     for (const [c, s] of [[14, .16], [34, -.1]] as const) d.face(n + 2, fx - 8, fx + w + 8, z0, z0 + h + 8, E.bois, (x, z) => { const v = z - z0 - c - (x - fx - 18) * s, b = Math.abs(x - fx - 18); return Math.abs(v) > 3.4 || b > 24 - noise(z, c, 3) * 3 ? null : { t: b > 20 && Math.abs(v) < 1 ? .05 : .66 + grain(x, v, c) + (v > 2.4 ? .16 : v < -2.4 ? -.28 : 0) }; }); return;
   }
   d.face(n, fx, fx + w, z0, z0 + h, E.suie, (x, z) => ({ t: x === fx + 18 || x === fx + 19 || Math.abs(z - z0 - 28) < 1 ? .62 : .1 + (z < z0 + 6 ? .08 : 0) })); // une croisée, et le noir derrière

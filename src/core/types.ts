@@ -350,7 +350,9 @@ export type SfxId =
   // une planche qui tombe à plat ; la salle qui applaudit encore, entendue sous le plancher (boucle)
   | 'plank_fall' | 'applause_below'
   // les murs : du fer qui roule à des lieues (4 prises) ; toute la ville qui rouvre (1 : 5,6 s ; 2 : 7,5 s, clairsemée) ; une grille mince ; un bout de craie ; toutes les ombres (1 descendent, 2 remontent) ; deux mains
-  | 'rails_loin' | 'mille_volets' | 'grille_claque' | 'craie' | 'ombres_plongent' | 'mains_prises';
+  | 'rails_loin' | 'mille_volets' | 'grille_claque' | 'craie' | 'ombres_plongent' | 'mains_prises'
+  // quelqu'un pèse de tout son poids contre une vieille porte, entendu de l'autre côté : 1 la plus forte .. 3 la plus faible
+  | 'door_push';
 /**
  * SILENCE VOULU : le monde se coupe pour faire ressentir. `depth` 1 = plus rien du tout. `fade` en s, 0 = coupure nette, queue de réverbération comprise.
  * `keep` : ce qui reste audible ; 'corps' = pas, manteau, anse de la lanterne, gestes des mains.

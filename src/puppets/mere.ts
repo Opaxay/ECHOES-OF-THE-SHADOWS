@@ -3,7 +3,7 @@
  * Tout son jeu tient dans une ambiguïté : le même corps contre la même porte attend, puis retient.
  */
 import type { PuppetPose } from '../core/types';
-import { atelier, bruit, lisse, plus, sanglot, TAU, type Anim } from './pose';
+import { atelier, bruit, lisse, plus, sanglot, TAU, type Anim, type Cle } from './pose';
 import { cercle, chaussure, enveloppe, robe, type Plume } from './plume';
 import { buste, humain, pas, tabouret, vitesse } from './humain';
 import { corps, dans, entre, p, REPOS, surTete, va, type Corps, type Gabarit, type P } from './squelette';
@@ -17,6 +17,8 @@ const base: PuppetPose = {
   bouche: 0,
   // accessoires : 0 = absent. (jx, jy) et jl décrochent l'objet de la main.
   bol: 0, balle: 0, jx: 0, jy: 0, jl: 0, drap: 0, enfant: 0, tabouret: 0, lampe: 0,
+  // touche : le fil de jour qui la détache de celui qu'elle touche, quand rien d'autre ne les lie
+  touche: 0,
 };
 const { cles } = atelier(base);
 const D = CONTACT.porteMere;
@@ -29,6 +31,18 @@ const porte: PuppetPose = {
 };
 /** la même pose, mais le bassin tient seul : pour décoller le front sans que le corps glisse */
 const decolle: PuppetPose = { ...porte, front: 0, frontx: 0, bx: corps({ ...base, ...porte }, gabarit, 0.5).bassin.u };
+/** ce que devient `porte` au bout d'`etreinte` : une main a passé le bois et tient une nuque */
+const tendre: PuppetPose = {
+  ...porte, by: 26.9, bust: 14, dos: 10, cou: -13, tete: 28, ep: 0.2, frontx: D + 1.2, t1x: D + 9.4, t1y: 43.2, a1: 120, o1: 0.26, t2y: 36.4, a2: 6, o2: 0.45,
+  f1x: -2.4, f2x: -7, f1a: 0, f2a: -8, touche: 1.5,
+};
+/** Elle se redresse, trouve le loquet, l'arrache, recule en ouvrant. `d` : s'il s'est passé autre chose avant. */
+const loquet = (d: number): Cle[] => ([
+  [2.1, { bust: 7, bx: -7, by: 27.8, f1x: -6, f2x: -10, f1a: 0, f2a: -8, c2: 0, m2x: 5.6, m2y: -5, a2: 20, o2: 0.3, tete: 18 }],
+  [2.6, { c1: 1, t1x: D - 3, t1y: 26, a1: 70, o1: 0.4, tete: 26 }], [3.3, { t1x: D - 3, t1y: 26, a1: 70, bust: 9, o1: 0.05, tete: 26 }], [3.5, { a1: 96, t1y: 24.6 }, 'choc'], [3.7, { t1x: D - 3, bust: 11, bx: -7 }],
+  [4.5, { t1x: D - 17, t1y: 25, bust: -6, bx: -12, f1x: -11, f2x: -17, tete: 6 }], [3.9, { f2y: 0, f1y: 0 }], [4.15, { f2y: 1.4 }], [4.35, { f2y: 0, f1y: 1.4 }], [4.6, { f1y: 0, c1: 1 }],
+  [5.3, { c1: 0, m1x: 9, m1y: -11, a1: 20, o1: 0.8, m2x: 11, m2y: -9, a2: 10, o2: 0.8, bust: 6, by: 28, tete: 20 }], [6, { bust: 13, m1x: 10.5, m2x: 12, tete: 24, by: 27.8 }],
+] as Cle[]).map(([t, q, m]) => [t + d, q, m]);
 const assise: PuppetPose = { tabouret: 1, by: 16.4, bx: -3, bust: 10, dos: 14, cou: 12, tete: 20, f1x: 11.5, f2x: 8.5, m1x: 8, m1y: -13.5, a1: 20 };
 /** la lampe devant elle, l'autre main serre le châle */
 const lampe: PuppetPose = { lampe: 1, m1x: 13.4, m1y: -4.6, a1: 0, o1: 0, m2x: 4.6, m2y: -4.6, a2: -40, o2: 0, k1: 1, k2: 1, bust: 0, dos: 6, tete: 10, cou: 10 };
@@ -48,6 +62,21 @@ const anims: Record<string, Anim> = {
     [7.6, { bust: 23, f2x: -14, by: 26, f2y: 0 }], [7.85, { f2x: -15.2, f2y: 1.2 }], [8.1, { f2x: -16.5, f2y: 0 }, 'choc'], [8.6, { bust: 26.5, by: 25.1, tete: 27, cou: 11 }], [10, { bust: 26, by: 25.2, tete: 26, cou: 11 }],
     [11, { f2x: -16.5, f2y: 0 }], [11.3, { f2y: 0.8, f2x: -15 }],
   ], { plus: (t, q) => { if (t > 3 && t < 5.6) pleure(0.8)(t - 3, q); } }),
+
+  // Elle ne pousse plus. Le bois n'est plus là pour tenir quelqu'un dehors : la main monte, hésite, et passe.
+  etreinte: cles(16, false, [
+    [0, porte], [0.7, { ep: 0.8, tete: 18 }], [1.5, { ep: -0.6, bust: 20, tete: 22 }], [2.3, { ep: -2.2, bust: 13, dos: 10, cou: 14, tete: 27, by: 27.4 }], [2.9, { tete: 28, by: 27.2 }],
+    // les pieds reviennent sous elle, l'un puis l'autre
+    [0.9, { f2x: -14, f2y: 0, f2a: -30 }], [1.2, { f2y: 1.8, f2x: -10.5, f2a: -12 }], [1.5, { f2x: -7, f2y: 0, f2a: -8 }], [1.7, { f1x: -8, f1y: 0, f1a: -8 }], [1.95, { f1y: 1.4 }], [2.2, { f1x: -2.4, f1y: 0, f1a: 0 }],
+    // l'autre main reste au bois, elle ne fait plus que s'y poser
+    [1, { t2y: 41, o2: 0.7 }], [2.6, { t2y: 36.4, o2: 0.45, a2: 6 }],
+    [3, { t1x: D - 1.2, t1y: 30, a1: 4, o1: 0.7 }], [4.5, { t1y: 43.6, o1: 0.6, a1: 6 }], [5.2, { t1x: D - 1.2, t1y: 44, a1: 10, o1: 0.5 }],
+    // le bras se tend, l'épaule le suit, et leurs deux fronts n'ont plus rien entre eux
+    [5.9, { t1x: D + 1.6, t1y: 45, a1: 66, o1: 0.35 }], [7.2, { t1x: D + 8.6, t1y: 46, a1: 98, o1: 0.4 }], [7.7, { t1x: D + 9.4, t1y: 44.4, a1: 112, o1: 0.4 }], [8.5, { t1x: D + 9.4, t1y: 43.4, a1: 118, o1: 0.28 }],
+    [5.3, { touche: 0 }], [5.8, { touche: 1.5 }],
+    [5.4, { frontx: D, ep: -2, cou: 14, dos: 10, bust: 13 }], [7.3, { frontx: D + 1.2, ep: 0.9, cou: -12, dos: 9, bust: 13 }], [8.4, { ep: 0.3, tete: 27 }], [9, tendre],
+    [12.4, { bust: 15, tete: 29.4, t1y: 42.8, o1: 0.4 }], [16, tendre],
+  ], { reprise: 9, evts: [{ t: 2.3, nom: 'front' }, { t: 5.4, nom: 'passe' }, { t: 7.7, nom: 'nuque' }], plus: (t, q) => { q.rf = 0.26 - 0.08 * lisse(1.5, 3, t); q.ra = 1 + 0.2 * lisse(2, 3, t); const k = 0.28 * lisse(9.6, 10.4, t) * (1 - lisse(14.6, 15.6, t)); if (k > 0) pleure(k, 3.4)(t, q); } }),
 
   // Bras tendus, tête pendue entre les épaules, les pieds qui dérapent et reprennent.
   pousse_fort: cles(3.4, true, [
@@ -182,12 +211,14 @@ const anims: Record<string, Anim> = {
 
   // Lâcher est plus difficile que tenir.
   ouvre_porte: cles(6, false, [
-    [0, decolle], [0.9, { t1y: 25, t2y: 34, a1: 14, a2: 8, tete: 12, cou: 8 }], [1.4, { t1y: 25, t2y: 34, c2: 1, c1: 1, bust: 21, bx: decolle.bx!, by: 26 }],
-    [2.1, { bust: 7, bx: -7, by: 27.8, f1x: -6, f2x: -10, f1a: 0, f2a: -8, c1: 0.4, c2: 0, m1x: 10, m1y: -12, m2x: 5.6, m2y: -5, a2: 20, o2: 0.3, tete: 18 }],
-    [2.6, { c1: 1, t1x: D - 3, t1y: 26, a1: 70, o1: 0.4, tete: 26 }], [3.3, { t1x: D - 3, t1y: 26, a1: 70, bust: 9, o1: 0.05, tete: 26 }], [3.5, { a1: 96, t1y: 24.6 }, 'choc'], [3.7, { t1x: D - 3, bust: 11, bx: -7 }],
-    [4.5, { t1x: D - 17, t1y: 25, bust: -6, bx: -12, f1x: -11, f2x: -17, tete: 6 }], [3.9, { f2y: 0, f1y: 0 }], [4.15, { f2y: 1.4 }], [4.35, { f2y: 0, f1y: 1.4 }], [4.6, { f1y: 0, c1: 1 }],
-    [5.3, { c1: 0, m1x: 9, m1y: -11, a1: 20, o1: 0.8, m2x: 11, m2y: -9, a2: 10, o2: 0.8, bust: 6, by: 28, tete: 20 }], [6, { bust: 13, m1x: 10.5, m2x: 12, tete: 24, by: 27.8 }],
+    [0, decolle], [0.9, { t1y: 25, t2y: 34, a1: 14, a2: 8, tete: 12, cou: 8 }], [1.4, { t1y: 25, t2y: 34, c2: 1, c1: 1, bust: 21, bx: decolle.bx!, by: 26 }], [2.1, { c1: 0.4, m1x: 10, m1y: -12 }], ...loquet(0),
   ], { evts: [{ t: 3.48, nom: 'loquet' }, { t: 3.75, nom: 'ouvre' }], plus: (t, q) => { q.trem = 0.5 * lisse(2.2, 2.6, t) * (1 - lisse(3.3, 3.5, t)) + 0.1; } }),
+  // Après `etreinte`. La main ne quitte sa nuque que pour aller au loquet.
+  desserre_ouvre: cles(6.9, false, [
+    [0, { ...tendre, front: 0, frontx: 0, bx: corps({ ...base, ...tendre }, gabarit, 0.5).bassin.u }], [0.8, { tete: 24, cou: -10, t1x: D + 9.4, t1y: 43.2, a1: 120, bust: 14, ep: 0.4 }],
+    [1.7, { t1x: D + 3.4, t1y: 41.6, a1: 84, o1: 0.4, cou: 4, tete: 20 }], [2.3, { t1x: D - 1.8, t1y: 36, a1: 58, o1: 0.4, ep: 0 }], [1.6, { touche: 1.5 }], [2.1, { touche: 0 }],
+    [1.4, { bx: 4.4, by: 27, f1x: -2.4, f2x: -7, f2y: 0, t2y: 36.4, c2: 1 }], [1.7, { f2y: 1.4 }], [2, { f2x: -10, f2y: 0, f1y: 0 }], [2.35, { f1x: -4.6, f1y: 1.4 }], [2.65, { f1x: -6, f1y: 0 }], [3, { cou: 8 }], ...loquet(0.9),
+  ], { fondu: 0.7, evts: [{ t: 4.38, nom: 'loquet' }, { t: 4.65, nom: 'ouvre' }], plus: (t, q) => { q.trem = 0.4 * lisse(3.1, 3.5, t) * (1 - lisse(4.2, 4.4, t)); } }),
 
   prend_main: cles(2.8, false, [
     [0, { bust: 5, tete: 22, m1x: 7, m1y: -14, t1x: 11, t1y: 28, o1: 0.4 }], [0.9, { c1: 1, t1x: 8.5, t1y: 24.6, a1: 130, o1: 0.8, bust: 14, dos: 12, tete: 38, by: 27.6 }], [1.4, { t1x: 8, t1y: 24.4, a1: 130, o1: 0.8, bust: 14 }],
@@ -202,7 +233,7 @@ const anims: Record<string, Anim> = {
     [0.46, { by: 27.6, bust: -13, dos: -10, cou: -4, tete: -10, bouche: 1, m1x: 13.5, m1y: 4, a1: -30, o1: 1, m2x: 11.5, m2y: 11, a2: -20, o2: 1, bx: -1, f1x: 5, f2x: -6 }, 'choc'],
     [1.5, { bust: -16, tete: -16, bouche: 1, dos: -11, by: 27.4, m1x: 12.5, m2x: 10.5 }], [2, { m1x: 7, m1y: 5, k1: 1, k2: 1 }], [2.4, { bust: 22, dos: 22, cou: 16, tete: 44, by: 26.6, bouche: 0.9, m1x: 5.5, m1y: 6.5, m2x: 6, m2y: 8, a1: -40, a2: -50, o1: 0.6, o2: 0.6, bx: -3 }],
     [3.3, { bust: 24, dos: 22, tete: 46, bouche: 1, by: 26.4, m1x: 5.5, m1y: 6.5, m2x: 6, m2y: 8 }], [4.4, { by: 27.6, bust: -13, dos: -10, cou: -4, tete: -10, bouche: 1, m1x: 13.5, m1y: 4, a1: -30, o1: 1, m2x: 11.5, m2y: 11, a2: -20, o2: 1, bx: -1 }],
-  ], { reprise: 0.46, fondu: 0.12, evts: [{ t: 0.44, nom: 'cri' }, { t: 4.38, nom: 'cri' }], plus: (t, q) => { q.trem = 0.9; q.rf = 1.1; } }),
+  ], { reprise: 0.46, fondu: 0.14, evts: [{ t: 0.44, nom: 'cri' }, { t: 4.38, nom: 'cri' }], plus: (t, q) => { q.trem = 0.9; q.rf = 1.1; } }),
 
   fuit: { duree: 0.58, boucle: true, vitesse: vitesse(10.5, 0.44, 0.58), fondu: 0.2, jeu: (t, q) => { const f = t / 0.58, s = Math.sin(f * TAU); Object.assign(q, { by: 26.4, bust: 24, dos: 12, cou: 2, tete: 4, bouche: 0.8, m1x: -14 + 3 * s, m1y: -9 - 2 * s, k1: 0.7, a1: 10, o1: 1, m2x: 14 - 2 * s, m2y: 2 + 2 * s, o2: 1, a2: -10, rf: 1.4 }); pas(f, q, 10.5, 5.5, { bob: 1.9, appui: 0.44, centre: -2 }); } },
 

@@ -252,10 +252,10 @@ const ARBRE: Seg[] = (() => {
 const surSeg = (s: Seg, x: number, z: number) => { const dx = s.x1 - s.x0, dz = s.z1 - s.z0, L = dx * dx + dz * dz || 1, t = clamp01(((x - s.x0) * dx + (z - s.z0) * dz) / L), r = Math.max(.55, s.r0 + (s.r1 - s.r0) * t); return Math.hypot(x - s.x0 - dx * t, z - s.z0 - dz * t) <= r ? { t, cote: (x - s.x0 - dx * t) / r } : null; };
 
 /** Dallage irrégulier : cellules de Voronoï aplaties, joints herbus. Rien à voir avec l'appareil des murs. */
-function dallage(d: Deco, R: Rng) {
+export function dallage(d: Deco, R: Rng, N: number = P.nord, sud: number = P.sud, W: number = P.w) {
   const cw = 21, ch = 11, pts = new Map<string, readonly [number, number, number]>();
   const at = (i: number, j: number) => { const k = `${i},${j}`; let p = pts.get(k); if (!p) { p = [(i + (j & 1) * .5 + R.range(.1, .9)) * cw, N + (j + R.range(.15, .85)) * ch, R()]; pts.set(k, p); } return p; };
-  for (let y = N; y < P.sud; y++) for (let x = 0; x < P.w; x++) {
+  for (let y = N; y < sud; y++) for (let x = 0; x < W; x++) {
     const ci = Math.floor(x / cw), cj = Math.floor((y - N) / ch); let a = 1e9, b = 1e9, A = at(ci, cj), B = A;
     for (let j = cj - 2; j <= cj + 2; j++) for (let i = ci - 2; i <= ci + 2; i++) { const p = at(i, j), q = Math.hypot(p[0] - x, (p[1] - y) * 1.75) + (noise(x * .3, y * .3, 3) - .5) * 1.6; if (q < a) { b = a; B = A; a = q; A = p; } else if (q < b) { b = q; B = p; } }
     const e = b - a, haut = B[1] < A[1], w = [M.dalle, M.dalle, M.pierre][Math.floor(A[2] * 3)]!;
@@ -301,7 +301,7 @@ function pas(d: Deco) {
   for (const [x, z, k] of [[612, 26, .85], [622, 24, .85], [617, 18, .7], [627, 17, .6], [608, 13, .5]] as const) m(x, N - z, k, x % 2 === 0);
 }
 
-function balustrade(d: Deco, R: Rng) {
+export function balustrade(d: Deco, R: Rng) {
   const ep = P.parapet.ep;
   for (let x = P.x0; x < P.escalier.x0; x++) {
     for (let z = 1; z <= 20; z++) {
@@ -317,7 +317,7 @@ function balustrade(d: Deco, R: Rng) {
 }
 
 /** Une vie en quelques objets, et sa lampe éteinte. */
-function restes(d: Deco) {
+export function restes(d: Deco) {
   const L: Record<string, readonly [Mat, number, number?, number?]> = { b: [M.bois, .84], B: [M.bois, .5], l: [M.lin, .9], m: [M.lin, .6], i: [M.indigo, .72], I: [M.indigo, .45], g: [M.grenat, .72], G: [M.grenat, .45], c: [M.cuivre, .75], C: [M.cuivre, .45], f: [M.fer, .7], k: [M.fer, .32], t: [M.pierre, .85], T: [M.pierre, .55] };
   const T: readonly (readonly string[])[] = [
     // une chaise, un manteau, un chapeau, des bottes

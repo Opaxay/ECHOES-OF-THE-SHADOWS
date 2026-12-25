@@ -17,6 +17,8 @@ const S = FENETRE.spawn, CRETE = SOIR.crete, BLANC: RGB = [.93, .87, .76], NOIR:
 const SOLEIL = 3.4, TOMBE = .62;
 /** Elle n'est jamais loin : au-delà, c'est elle qui suit. `pres` : on l'a sous la main. */
 const LAISSE = { x: 150, y: 88, pres: 38 };
+/** Sous la cloche on peut marcher sans fin dans n'importe quel sens : c'est là, loin de toute image, où il n'y a ni mur ni arête à découvrir par hasard. */
+const DESERT = -8000;
 /** s : l'instant où la main se referme (clip `saisit`) */
 const MAIN = 1.27;
 const borne = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), doux = (v: number) => v * v * (3 - 2 * v);
@@ -47,20 +49,21 @@ export default function fenetre(): Level {
   function oublier() { if (lanterne) retirer(lanterne); lanterne = null; w.hotspots = w.hotspots.filter(h => h.id !== 'lanterne'); }
 
   // ───── sous la cloche ─────
+  const ecarter = (dx: number) => { if (lanterne) lanterne.x += dx; for (const h of w.hotspots) if (h.id === 'lanterne') h.x += dx; };
   /** Tout est noir : plus de bords, plus de soleil. Elle est là, à quelques pas, du côté où l'on ne regardait pas. */
-  function noircir() { const p = w.player, cote = p.facing === 'w' ? 1 : -1; ou = 'noir'; bords(false); w.endless = null; depart = { ...p.pos }; elle.x = p.pos.x + cote * 128; elle.y = p.pos.y + 30; w.camera.bounds = { x: -1e5, y: -1e5, w: 2e5, h: 2e5 }; }
+  function noircir() { const p = w.player, cote = p.facing === 'w' ? 1 : -1; ou = 'noir'; bords(false); w.endless = null; depart = { ...p.pos }; p.pos = { x: p.pos.x + DESERT, y: p.pos.y }; ecarter(DESERT); w.camera.snap(); elle.x = p.pos.x + cote * 128; elle.y = p.pos.y + 30; w.camera.bounds = { x: -1e5, y: -1e5, w: 2e5, h: 2e5 }; }
   function noir(dt: number) {
     const p = w.player.pos, dx = elle.x - p.x, dy = elle.y - p.y, r = Math.hypot(dx / LAISSE.x, dy / LAISSE.y); if (r > 1) { elle.x = p.x + dx / r; elle.y = p.y + dy / r; }
     const d = Math.hypot(elle.x - p.x, elle.y - p.y), beat = 2.4 * borne((d - 12) / 138); if (d < 11 && d > .1) { p.x = elle.x + (p.x - elle.x) / d * 11; p.y = elle.y + (p.y - elle.y) / d * 11; }
     w.audio.loop('soleil', 'note', { x: elle.x, y: elle.y, gain: 1, beat }); suivre();
     // pour qui n'entend pas : une braise qui bat au même pas que la note, et qui ne tremble plus quand on la touche
-    bat += dt * beat; const pres = borne(1 - (d - 14) / 90), onde = .5 + .5 * Math.cos(bat * Math.PI * 2), k = (.15 + .5 * pres ** 1.6) * (1 - .5 * borne(beat / 1.2) * onde) * (1 - .8 * cache()); w.warm = { pos: { x: elle.x, y: elle.y, z: 20 }, r: 5 + 7 * pres, k };
+    bat += dt * beat; const pres = borne(1 - (d - 14) / 90), onde = .5 + .5 * Math.cos(bat * Math.PI * 2), k = (.19 + .5 * pres ** 1.6) * (1 - .5 * borne(beat / 1.2) * onde) * (1 - .8 * cache()); w.warm = { pos: { x: elle.x, y: elle.y, z: 20 }, r: 5 + 7 * pres, k };
   }
   function relever() {
-    const p = w.player, d = Math.hypot(elle.x - p.pos.x, elle.y - p.pos.y), dx = p.pos.x - elle.x; w.warm = null; w.audio.loop('soleil', 'note', null); p.vel = { x: 0, y: 0 };
+    const p = w.player, d = Math.hypot(elle.x - p.pos.x, elle.y - p.pos.y); w.warm = null; w.audio.loop('soleil', 'note', null); p.vel = { x: 0, y: 0 };
     // trop loin d'elle, rien n'a changé : le même soleil, au même endroit
-    if (d > LAISSE.pres) { p.pos = { ...depart }; entrerPlaine(); plaine(); w.camera.snap(); return; }
-    p.pos = { x: CADRE.x + (dx < 0 ? -1 : 1) * borne(Math.abs(dx), 17, 30), y: CADRE.y + 36 }; p.facing = 'n'; entrerSoir(); w.run(decouvrir());
+    if (d > LAISSE.pres) { p.pos = { ...depart }; ecarter(-DESERT); entrerPlaine(); plaine(); w.camera.snap(); return; }
+    p.pos = { ...S.fenetre! }; p.facing = 'n'; entrerSoir(); w.run(decouvrir());
   }
 
   // ───── ce que c'était ─────
@@ -69,15 +72,16 @@ export default function fenetre(): Level {
     w.camera.bounds = { x: SOIR.x, y: 0, w: SOIR.w, h: SOIR.h }; w.camera.focus = { x: CADRE.x, y: 135 }; w.camera.snap(); p.hasLantern = false; w.lantern.carried = true; oublier(); vent = 0; souffle = 3.4;
     const f = w.heroFrame('lantern_lit'); if (f) w.extraSprites.push(lampe = { frame: f, x: CADRE.x, y: CADRE.y + 2, z: CADRE.appui }); w.lights.push(feu); w.extraSprites.push(ombre, nue, feuille, chiffon); w.hotspots.push(appui);
     // elle n'est là que si elle a ouvert d'elle-même, le premier soir
-    if (w.flags.seuil === 1) { const x = CADRE.x + 92, y = CADRE.y + 34, q = w.puppet('mere', { kind: 'mere', x, screenId: '', anim: 'bras_leve', scale: .72, facing: -1, eyes: .3, floor: { y, dx: 150, dy: 50 } }); mere = { p: q, s: { frame: image(q), x, y }, vues: new Map() }; w.extraSprites.push(mere.s); }
+    if (w.flags.seuil === 1) { const x = CADRE.x - 74, y = CADRE.y + 48, q = w.puppet('mere', { kind: 'mere', x, screenId: '', anim: 'bras_leve', scale: 1.3, facing: 1, eyes: .3, floor: { y, dx: -150, dy: 92 } }); mere = { p: q, s: { frame: image(q), x, y }, vues: new Map() }; w.extraSprites.push(mere.s); }
   }
   /** Son corps, découpé dans son ombre : l'une et l'autre font le même geste. */
-  const image = (q: Puppet) => corps(decouper({ ...q, floor: undefined, alpha: 1 }));
+  const image = (q: Puppet) => corps(decouper({ ...q, floor: undefined, alpha: 1, scale: .72 }));
   function* decouvrir(): Script { const p = w.player; p.frozen = true; yield 2.6; p.hasHelmet = false; p.frozen = false; w.checkpoint('fenetre'); }
   /** Le chiffon : 0 pendu, 1 couché dans le vent. Il cache la flamme au milieu de sa course, donc deux fois. */
   const passe = () => (vent <= 0 ? 0 : Math.sin(Math.min(1, vent / 1.5) * Math.PI) ** 1.3), cache = () => Math.exp(-(((passe() - .52) / .16) ** 2));
   function souffler(dt: number) { if (vent > 0) { vent += dt; if (vent > 1.5) { vent = 0; souffle = 17 + 9 * Math.random(); } } else if (!w.inEcho && (souffle -= dt) <= 0) { vent = dt; son('chiffon', ou === 'noir' ? elle : ou === 'soir' ? FLAMME : { x: w.player.pos.x, y: w.player.pos.y - 90 }, ou === 'plaine' ? .35 : .8); } }
   function soir(dt: number) {
+    w.audio.loop('soleil', 'note', { x: FLAMME.x, y: CADRE.y, gain: .8, beat: 0 }); // c'était elle, et elle ne se tait pas
     const c = a.chiffon * cache(), vif = .86 + .08 * Math.sin(t * 7.3) + .06 * Math.sin(t * 11.9 + 1), f = a.flamme; feu.intensity = 1.2 * f * (1 - .66 * c); chiffon.frame = CHIFFON[Math.round(borne(passe() + .05 * (1 + Math.sin(t * 1.7))) * 15)]!; chiffon.alpha = a.chiffon;
     feuille.frame = FEUILLE[Math.round(borne(vif * f * (1 - .75 * c)) * 7)]!; feuille.alpha = ombre.alpha = a.feuille; feuille.z = CADRE.appui - 1 + 9 * (1 - a.feuille); nue.frame = NUE[Math.floor(t * 9) % 3]!; nue.alpha = f * (1 - a.feuille); if (lampe) lampe.alpha = a.lanterne;
     if (mere) { const { p, s, vues } = mere, cle = p.anim + Math.round(p.animTime * 10); let v = vues.get(cle); if (!v) vues.set(cle, v = image(p)); s.frame = v; s.alpha = p.alpha = w.inEcho ? 0 : 1; }
@@ -91,7 +95,7 @@ export default function fenetre(): Level {
     const p = w.player; occupe = p.frozen = true; yield* aller({ x: CADRE.x + 3, y: CADRE.y + 10 }); yield .3; p.anim = 'push_rotate'; yield .35; son('page_tourne', FLAMME, .5, 1.1); yield* pendant(.4, k => { a.feuille = 1 - k; }); p.anim = null;
     // un instant, l'herbe verte est à nu
     yield* aller({ x: CADRE.x + 24, y: CADRE.y + 34 }); p.facing = 'w'; yield 1.1; p.anim = 'kneel'; yield .7; yield* livre.joue(); yield .5; p.anim = null; yield .6;
-    yield* aller({ x: CADRE.x + 3, y: CADRE.y + 10 }); p.anim = 'push_rotate'; yield .35; yield* pendant(.4, k => { a.feuille = k; }); p.anim = null; yield .4; yield* aller({ x: CADRE.x + 20, y: CADRE.y + 36 }); lue = true; occupe = p.frozen = false; w.checkpoint('page');
+    yield* aller({ x: CADRE.x + 3, y: CADRE.y + 10 }); p.anim = 'push_rotate'; yield .35; yield* pendant(.4, k => { a.feuille = k; }); p.anim = null; yield .4; yield* aller(S.fenetre!); lue = true; occupe = p.frozen = false; w.checkpoint('page');
   }
   function* prendre(): Script {
     const p = w.player; occupe = p.frozen = true; w.audio.hush?.({ depth: 1, fade: 1.2, keep: ['heart', 'lantern_take', 'foule_ombres'] }); yield* aller({ x: CADRE.x - 2, y: CADRE.y + 8 }, 30); yield .8; p.anim = 'saisit'; yield MAIN; son('lantern_take', FLAMME, .5, .9);
@@ -102,7 +106,7 @@ export default function fenetre(): Level {
   /** Toutes les ombres du monde, d'un seul coup. */
   function* foule(): Script {
     const p = w.player, k0 = .3, grand: Light = { id: 'grand', pos: { ...LAMPE_FOULE }, radius: 900, color: [1.25, .86, .5], intensity: 1.5, flicker: 0, castsShadow: true, relief: true }; ou = 'foule'; p.visible = false; w.lights = [grand]; w.extraSprites = []; w.hotspots = []; if (mere) w.removePuppet('mere'); mere = null; fonds[0]!.x = 0; fonds[1]!.x = 600;
-    Object.assign(w.ambience, air(k0)); /* le peintre n'a pas mis de soleil sur ce sol-là : seule la lampe y fait des ombres */ const d = w.ambience.disc = { ...soleil(k0), y: 84 }; w.camera.bounds = { x: FOULE.x, y: FOULE.y, w: FOULE.w, h: FOULE.h }; w.camera.focus = { x: FOULE.x + 280, y: FOULE.y + 135 }; w.camera.snap(); w.audio.sfx('foule_ombres');
+    Object.assign(w.ambience, air(k0)); /* le peintre n'a pas mis de soleil sur ce sol-là : seule la lampe y fait des ombres */ const d = w.ambience.disc = { ...soleil(k0), y: 84 }; w.camera.bounds = { x: FOULE.x, y: FOULE.y, w: FOULE.w, h: FOULE.h }; w.camera.focus = { x: FOULE.x + 280, y: FOULE.y + 135 }; w.camera.snap(); w.audio.loop('soleil', 'note', null); w.audio.sfx('foule_ombres');
     yield* pendant(4.9, k => { const s = k * 4.9, q = doux(borne((s - .9) / 1.1)), x = q * (-150 * Math.sin((s - .9) * 1.15)) + 210 * doux(borne((s - 2.6) / 2)); grand.pos = { x: LAMPE_FOULE.x + x, y: LAMPE_FOULE.y, z: LAMPE_FOULE.z + 46 * q }; d.x = 240 + x * .62; d.y = 84 - 16 * q; });
     w.post.fadeColor = NOIR; w.post.fade = 1; yield 1.9; w.audio.hush?.(null, 2); w.endEpisode({ level: 'murs', checkpoint: 'start' });
   }
@@ -110,11 +114,11 @@ export default function fenetre(): Level {
   return {
     id: 'fenetre', room: salle, echoes: [memoire], get sansAide() { return ou === 'soir' || ou === 'foule'; },
     init(world, point) {
-      w = world; const p = w.player; p.hasLantern = p.hasBell = p.hasHelmet = true; w.unload(true); w.ownShadow = 1; w.crew = equipage(w); p.facing = 'n'; livre = w.feuille(); corpsVu = point !== 'start'; lue = point === 'page' || point === 'echo'; vu = point === 'echo';
-      feu = { id: 'fenetre', pos: { ...FLAMME }, radius: 430, color: [1, .72, .38], intensity: 1.2, flicker: .22, castsShadow: true, relief: true }; appui = { id: 'appui', x: CADRE.x, y: CADRE.y + 12, r: 34, enabled: false };
+      w = world; const p = w.player; p.hasLantern = p.hasBell = p.hasHelmet = true; p.helmet = false; w.unload(true); w.ownShadow = 1; w.crew = equipage(w); p.facing = 'n'; livre = w.feuille(); corpsVu = point !== 'start'; lue = point === 'page' || point === 'echo'; vu = point === 'echo';
+      feu = { id: 'fenetre', pos: { ...FLAMME }, radius: 430, color: [1, .72, .38], intensity: 1.2, flicker: .22, castsShadow: true, relief: true }; appui = { id: 'appui', x: CADRE.x, y: CADRE.y + 12, r: 48, enabled: false };
       ombre = { frame: OMBRE, x: CADRE.x, y: CADRE.y + 5 }; nue = { frame: NUE[0]!, x: CADRE.x, y: CADRE.y + 3, z: CADRE.appui + 4, alpha: 0 }; feuille = { frame: FEUILLE[7]!, x: CADRE.x, y: CADRE.y + 3, z: CADRE.appui - 1 }; chiffon = { frame: CHIFFON[0]!, x: CADRE.x - 14, y: CADRE.y + 5, z: CADRE.haut + 1 };
       w.audio.music('silence', 2); w.audio.loop('vent', 'wind', { gain: .2 });
-      if (point === 'start' || point === 'plaine') { entrerPlaine(); if (point === 'start') { w.post.fadeColor = BLANC; blanc = true; } plaine(); w.camera.snap(); } else { p.hasHelmet = p.helmet = false; entrerSoir(); if (point !== 'fenetre') { oiseau = -1; w.crow({ x: CADRE.x + 24, y: CADRE.y }, { z: CADRE.h, seconds: 1e4, perched: true }); } }
+      if (point === 'start' || point === 'plaine') { entrerPlaine(); if (point === 'start') { w.post.fadeColor = BLANC; blanc = true; } plaine(); w.camera.snap(); } else { p.hasHelmet = false; entrerSoir(); if (point !== 'fenetre') { oiseau = -1; w.crow({ x: CADRE.x + 24, y: CADRE.y }, { z: CADRE.h, seconds: 1e4, perched: true }); } }
     },
     update(_, dt) {
       t += dt; const p = w.player; if (blanc && w.post.fade <= 0) { blanc = false; w.post.fadeColor = NOIR; } if (ou !== 'foule') souffler(dt);
@@ -123,7 +127,7 @@ export default function fenetre(): Level {
       if (ou === 'noir') { if (p.helmet) noir(dt); else { sous = 0; relever(); } }
       if (ou === 'plaine') { if (p.hasLantern || w.lantern.carried) mains = 0; else if ((mains += dt) > .45) poser(); }
     },
-    onLap(_, n) { const dy = (n - tours) * BANDE.by; tours = n; if (lanterne) lanterne.y += dy; for (const h of w.hotspots) if (h.id === 'lanterne') h.y += dy; },
+    onLap(_, n) { const dy = (n - tours) * BANDE.by; tours = n; elle.y += dy; depart.y += dy; if (lanterne) lanterne.y += dy; for (const h of w.hotspots) if (h.id === 'lanterne') h.y += dy; },
     onUse(_, id) {
       if (id === 'lanterne') { oublier(); w.player.hasLantern = true; son('lantern_take', w.player.pos); return; } if (id !== 'appui' || occupe || w.inEcho) return;
       if (!lue) w.run(lire()); else if (!vu) w.playEcho(memoire); else w.run(prendre());

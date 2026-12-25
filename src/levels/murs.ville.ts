@@ -89,7 +89,7 @@ export class Ville {
       if (y === 108) yield;
       for (let x = 0; x < W; x++) {
         const c = (y * W + x) * 4, q = a[c + 1]!, tr = BAYER[(y & 3) * 4 + (x & 3)]!; let mat = q & 15, t: number; const r = q >> 4;
-        if (mat === Q.ciel) t = .05 + b[c + 2]! / 255 * haut + tr * .075;
+        if (mat === Q.ciel) t = .05 + b[c + 2]! / 255 * haut * (x < 70 ? x / 70 : 1) + tr * .075; // à gauche, l'image finit au bord de la nuit du lieu
         else {
           const f = a[c + 2]!, genre = b[c + 1]!; let w = f === 255 ? 0 : e.fenetres[f]!; if (f !== 255 && f % 5 < 2 && veille[r]! > w) w = veille[r]!;
           let l = (1.6 - (y - this.bord[r]![x]! + tr * 1.5)) / 3.2; l = l < 0 ? 0 : l > 1 ? 1 : l; if (l > 0) { const s = (y - this.barre[r]![x]! + 2) / 4; if (s > 0) l *= s > 1 ? 0 : 1 - s; } l *= clair[r]!;

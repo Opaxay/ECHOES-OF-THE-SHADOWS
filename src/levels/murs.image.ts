@@ -35,4 +35,3 @@ export class ImageVille {
   }
   private montrer() { const w = this.w, V = P.gradins.ville; if (this.sprite) w.extraSprites = w.extraSprites.filter(s => s !== this.sprite); this.sprite = prete!.sprite({ x: V.x, y: V.y + VILLE.h - 1 }); w.extraSprites.push(this.sprite); }
 }
-export { VILLE };

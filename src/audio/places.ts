@@ -151,7 +151,7 @@ export const PLACES: Record<PlaceId, Place> = {
   },
   // la chaleur est par terre, par taches ; au milieu, un grand creux où l'air tourne
   fonderie: {
-    wind: 'fond_fonderie', draft: 'soupirail', beds: { wind: -14 }, every: [16, 36], own: ['helm_on', 'helm_off'], shell: 'coquille',
+    wind: 'fond_fonderie', draft: 'soupirail', beds: { wind: -14 }, every: [16, 36], own: ['bronze_push', 'helm_on', 'helm_off'], shell: 'coquille',
     sources: [...F.braises.map((b, i) => s('coals', b.x, b.y, 70, -5, { rate: [1, .93, 1.06, .97, 1.1, .9][i] })), s('four', F.four.gueule.x, F.four.y1, 150, -7), s('moule_vide', F.moule.cx, F.moule.yc, 170, -8)],
     events: [e('braise_tombe', 3, [...F.braises, { x: F.four.gueule.x, y: F.four.y1 }]), e('bronze_froid', 1.5, [...F.chapes, { x: 880, y: F.wallY }], { rare: 45 }), e('pierre_travaille', 1, [{ x: 118, y: F.wallY }, { x: 1020, y: F.wallY }])],
   },
@@ -165,9 +165,9 @@ export const PLACES: Record<PlaceId, Place> = {
   salle: { wind: 'fond_theatre', draft: 'soupirail', beds: { wind: -15 }, every: [60, 90], sources: [], events: [], own: ['applause', 'applause_end', 'clap', 'audience', 'audience_cough', 'seat_up', 'curtain_fall', 'curtain_rise', 'prompter_breath', 'plank_fall', 'applause_below'] },
   // le vent de la rue, sans la rue ; dedans, le livre et la plume
   porte: { wind: 'fond_dehors', draft: 'breche', beds: { wind: -13 }, every: [60, 90], sources: [], events: [], own: ['plume_trait', 'plume_gratte', 'plume_trempe', 'plume_goutte', 'plume_tombe', 'page_dechire', 'page_tourne', 'livre_leve'] },
-  route: { wind: 'fond_dehors', draft: 'breche', beds: { wind: -11 }, every: [60, 90], sources: [], events: [], own: ['sun_pale', 'sun_fade', 'sun_wake', 'chiffon', 'foule_ombres'] },
+  route: { wind: 'fond_dehors', draft: 'breche', beds: { wind: -11 }, every: [60, 90], sources: [], events: [], own: ['sun_pale', 'sun_fade', 'sun_wake', 'chiffon', 'foule_ombres', 'page_tourne', 'livre_leve', 'bronze_push', 'bronze_slide', 'iron_bend', 'bells_down'] },
   // la nuit, sans musique : l'air tient seul. L'eau ne s'entend qu'au bord du fossé. Aucun évènement : le décor ne parle pas à la place des gens
-  murs: { wind: 'fond_murs', draft: 'ruelle', beds: { wind: -11 }, every: [60, 90], sources: [s('eau_noire', mid(MURS_PLAN.fosse), pan('rempart').n + 24, 105, -5)], events: [], own: ['rails_loin', 'mille_volets', 'grille_claque', 'craie', 'ombres_plongent', 'mains_prises'] },
+  murs: { wind: 'fond_murs', draft: 'ruelle', beds: { wind: -11 }, every: [60, 90], sources: [s('eau_noire', mid(MURS_PLAN.fosse), pan('rempart').n + 24, 105, -5)], events: [], own: ['rails_loin', 'mille_volets', 'grille_claque', 'craie', 'ombres_plongent', 'mains_prises', 'door_push', 'breaths_out'] },
   // le puits encore, sans musique : ce qu'on y entend est nu, et plus rare
   fond: {
     wind: 'fond_puits', draft: 'margelle', beds: { wind: -11 }, every: [30, 60], own: ROND,
@@ -181,7 +181,7 @@ export const PLACE_OF: Partial<Record<MusicId, PlaceId>> = { menu: 'puits', puit
 /** morceau attendu dans chaque lieu, à préparer dès l'entrée */
 export const THEME: Record<PlaceId, MusicId> = { puits: 'puits', lavoir: 'lavoir', maison: 'maison', dehors: 'ciel', toits: 'toits', cour: 'cour', arche: 'arche', dortoir: 'dortoir', fonderie: 'fonderie', lampes: 'lampes', salle: 'salle', porte: 'porte', route: 'route', murs: 'silence', fond: 'matin', rond: 'matin' };
 /** Lieux qui n'ont pas d'air à eux : ils prennent celui d'un lieu bâti pareil, sans rien de son décor. Sinon le lieu d'avant continuerait, ses gouttes et ses chaînes avec. */
-const VOISINS: Record<string, PlaceId> = { coulisses: 'salle', dessous: 'salle', grenier: 'maison', atelier: 'maison', attelage: 'route', fenetre: 'route', frise: 'fond' };
+const VOISINS: Record<string, PlaceId> = { coulisses: 'salle', dessous: 'salle', grenier: 'maison', atelier: 'maison', attelage: 'route', fenetre: 'route', foyer: 'murs', frise: 'fond' };
 /**
  * Ce que dit `place()`. `bare` : l'air et l'écho seulement, sans les sources ni les évènements, dont les positions ne valent que dans leur propre salle.
  * `slide` : un pan de décor (« frise/lavoir »), où l'on passe en marchant. null : lieu sans air à lui, celui d'avant continue.

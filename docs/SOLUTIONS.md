@@ -221,6 +221,23 @@ Quatre plis dans une seule image, un point de reprise à chacun (`start`, `faill
 - **Grâce** : craint (`grace` < -.15), ils se retournent en 1,8 s et personne ne voyage dans notre ombre (`equipage`, `plaine.ts`) ; aimé, ils regardent jusqu'à 16 s.
 - `tests/route.test.ts` ; `FINIR=1 npx tsx tools/singe.ts route 0-9 3`.
 
+### Épisode 6, lieu 2, le Grand Éteignoir (`src/levels/attelage.ts`)
+Une masse, une file attachée devant elle, et leurs ombres. Un coup de cloche les fait avancer de 56 px (0,35 s de tension, 1,7 s de glissade), de n'importe où ; un coup donné pendant un pas en vaut un de plus. Sept pas en tout. Au soleil, il se défait en 2,3 s. Cotes : `attelage.room.ts` (tout se compte depuis `masse(cran)`).
+
+| Moment | Ce qu'il faut | Marge |
+|---|---|---|
+| de l'ombre de la masse à celle de la file | sonner, se cacher voilé sans bouger, puis suivre à pas de loup, dans son ombre, celui qui rentre | 270 px sans abri, on en court 207. Il rentre à 28 px/s, on va à 31 ; se tenir de 36 à 70 px au sud de lui ; son ombre fait 30 px de large |
+| le troisième pas (`BUTE`) | l'aiguille arrête la masse tant que le levier (884, 246) n'est pas basculé | le levier est dans l'ombre de la file jusque-là ; on peut le basculer dès qu'on y est |
+| la file | sonner, avancer avec elle, se cacher de celui qui se détache | jamais plus de deux dehors ; le plus proche à plus de 104 px |
+| la sortie | la crête, x 1862 à 1930 | 1,4 s de soleil en marchant depuis le dernier arrêt ; possible un pas plus tôt, en courant |
+
+- **Celui qui se détache** (`attelage.gardes.ts`) va où l'on a sonné, cherche 3,4 s, rentre. Il sent une lanterne levée ou nue à 58 px, entend un pas à 55 px, un pas de loup à 25. Pris : on se relève à l'ombre, la masse ne recule pas.
+- **Facultatif** (`flags.vieil_eteigneur = 1`, `weigh(+.35)`), au dernier arrêt, à moins de 50 px de (1776, 292) : pousser sa cloche trois fois (`at_roule`), sonner, frapper trois fois sur les traverses (1782, 271), lever la lanterne deux fois, voiler 0,7 s. Un autre ordre ne fait rien ; s'éloigner de 130 px ou resonner recommence. Passer sans le faire : `-1`, `weigh(-.25)`, au moment de sortir.
+- **Rien ne le demande** : l'ordre des gestes est la frise de la masse, de gauche à droite.
+- État : `at_cran`, `at_aig`, `at_bute`, `at_vu`, `at_ou` (place dans la file), `at_roule`. Points `start`, `masse`, `file`, `tete` : gardés après chaque pas si l'on est à l'ombre, et recalculés d'après `at_cran`.
+- `flags.fonderie` > 0 : deux de plus au premier rang ; sinon leurs sangles pendent, vides.
+- `tests/attelage.test.ts` ; `FINIR=1 npx tsx tools/singe.ts attelage 0-9 3`.
+
 ### Épisode 7, lieu 1, les Murs (`src/levels/murs.ts`)
 De gauche à droite, la lampe à la main. Cotes : `murs.room.ts` ; la ville : `murs.ville.ts` (image), `murs.image.ts` (quand elle change). Points : `start`, `fosse`, `arche`, `rue`, `cour`, `gradins`, `ouvert`.
 

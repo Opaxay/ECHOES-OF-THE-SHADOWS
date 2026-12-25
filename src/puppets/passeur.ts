@@ -42,6 +42,8 @@ const base: PuppetPose = {
 };
 const { cles } = atelier(base);
 const D = CONTACT.porteHomme / 1.5;
+/** le front contre notre porte, une paume, l'autre poing */
+const FRONT: PuppetPose = { tient: 0, front: 1, frontx: D - 0.8, bust: 13, dos: 14, cou: 12, tete: 26, c1: 1, t1x: D - 1, t1y: 20.4, a1: 6, o1: 0.7, c2: 1, t2x: D - 1.2, t2y: 25.4, a2: 10, o2: 0, f1x: -2, f2x: -6.6, f2a: -14, by: 13.4 };
 
 /** Rejoue un geste de la lampe que personne ne tient : c'était lui, le bras est le même. */
 function comme(nom: string, t: number, q: PuppetPose) { const a = lampe.anims[nom]!, r = { ...lampe.base }; a.jeu(temps(a, t), r); q.hx = r.hx!; q.hy = r.hy!; q.vise = r.vise!; return r; }
@@ -132,9 +134,21 @@ const anims: Record<string, Anim> = {
   ], { fondu: 0.2, evts: [{ t: 0.29, nom: 'coup' }, { t: 0.65, nom: 'coup' }] }),
   // Le front, une paume, l'autre poing. Il l'entend pousser de l'autre côté.
   front_porte: cles(9, true, [
-    [0, { tient: 0, front: 1, frontx: D - 0.8, bust: 13, dos: 14, cou: 12, tete: 26, c1: 1, t1x: D - 1, t1y: 20.4, a1: 6, o1: 0.7, c2: 1, t2x: D - 1.2, t2y: 25.4, a2: 10, o2: 0, f1x: -2, f2x: -6.6, f2a: -14, by: 13.4 }],
+    [0, FRONT],
     [3.6, { bust: 15, dos: 16, by: 13.1, tete: 30 }], [5, { t1y: 20.4, o1: 0.7 }], [6.4, { t1y: 18.6, o1: 0.5 }], [7.6, { bust: 14, tete: 28 }],
   ], { fondu: 0.7 }),
+  // Une main sur sa nuque. Il ne bouge pas : c'est ce qui tenait debout qui cède, d'un rien.
+  tenu: cles(9.4, false, [
+    [0, FRONT], [0.5, { tete: 24.5, ep: 0.5 }], [1.5, { tete: 31, cou: 15, dos: 16.5, ep: -1.1, by: 13.1 }], [2.4, { tete: 32.5, ep: -1.5, dos: 17, bust: 14.4, by: 12.9 }],
+    [0.9, { t2x: D - 1.2, t2y: 25.4, a2: 10, o2: 0 }], [1.7, { o2: 0.35, t2y: 25 }], [2.6, { t2x: D - 1, t2y: 24.2, a2: 5, o2: 0.75 }], [3, { bust: 14.6, tete: 32.6, t1y: 20 }],
+    [6.2, { bust: 15.2, tete: 33.4, t1y: 19.6 }], [9.4, { bust: 14.6, tete: 32.6, t1y: 20 }],
+  ], { reprise: 3, fondu: 0.7 }),
+  // De l'autre côté on pousse. Le bois lui rend sa force d'un coup ; un talon part, et il reste.
+  repousse: cles(1.4, false, [
+    [0, FRONT], [0.13, { frontx: D - 2.7, t1x: D - 2.9, t2x: D - 3.1, bust: 9.5, by: 12.7, ep: 1, tete: 22 }, 'choc'], [0.3, { bust: 14, by: 12.4 }], [0.6, { frontx: D - 2.5, t1x: D - 2.7, t2x: D - 2.9, bust: 17, tete: 27 }],
+    [0.12, { f2x: -6.6, f2y: 0, f2a: -14 }], [0.27, { f2x: -8.9, f2a: -24 }, 'choc'], [0.86, { f2x: -8.9, f2y: 0, f2a: -26 }], [1, { f2y: 0.9 }], [1.14, { f2x: -6.6, f2y: 0, f2a: -14 }],
+    [1.12, { frontx: D - 0.8, t1x: D - 1, t2x: D - 1.2, bust: 14.4, by: 13.3, ep: 0 }], [1.4, FRONT],
+  ], { fondu: 0.16, evts: [{ t: 0.12, nom: 'choc' }, { t: 0.22, nom: 'talon' }], plus: (t, q) => { q.trem = 0.5 * lisse(0.25, 0.4, t) * (1 - lisse(0.8, 1.05, t)); } }),
 
   // ───── l'échelle ─────
   // `monte` : px par seconde en hauteur

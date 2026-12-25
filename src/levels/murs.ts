@@ -23,7 +23,7 @@ const ETAPES = [[1190, 'rue'], [1836, 'cour'], [2494, 'gradins']] as const;
 
 export default (): Level => {
   const room = { ...MURS, solids: [...MURS.solids], voids: MURS.voids, spawn: { ...MURS.spawn, ouvert: { x: G.empreintes.x, y: G.empreintes.y } } };
-  let w!: World, t = 0, mains: Mains, gens: Gens, ville: ImageVille, grille: DrawSprite, occupe = false, parti = false, ouvert = false, coeur = 0, perche = -1, rails = 6, nonNoir = 0, debout = 0, ferme = false, haute = false, avant = 0, place = 0, vuFosse = false, mere: Puppet | null = null, presse = false, chien: Puppet | null = null;
+  let w!: World, t = 0, mains: Mains, gens: Gens, ville: ImageVille, grille: DrawSprite, occupe = false, parti = false, ouvert = false, coeur = 0, perche = -1, rails = 6, nonNoir = 0, debout = 0, hesite = 0, ferme = false, haute = false, avant = 0, place = 0, vuFosse = false, mere: Puppet | null = null, presse = false, chien: Puppet | null = null;
   interface Volet { c: Croisee; s: DrawSprite | null; etat: 'ouvert' | 'claque' | 'clos' | 'filet' | 'veille' | 'eteint'; dans: number }
   /** La lampe qu'on n'a pas su éteindre, à l'épisode 3 : elle ne se cache pas, elle attend. Notre passage suffit. Si elle dort déjà, il n'y a pas de fenêtre. */
   const SOUFFRANTE = 'e3';
@@ -71,7 +71,7 @@ export default (): Level => {
   function* repondre(): Script {
     const p = w.player, V = ville, part = (w.flags.rue ?? 0) < 0 ? .72 : 1; occupe = p.frozen = true; w.audio.hush?.({ depth: 1, fade: .5, keep: ['corps', 'shutter_open', 'shutter', 'gate', 'crow', 'step_stone', 'breaths_out', 'mille_volets', 'ombres_plongent', 'crow_wings'] }); w.audio.loop('coeur', 'heart', null);
     // le geste finit de retomber, puis rien du tout, assez longtemps pour croire que personne n'est là
-    yield () => w.raise < .06; p.facing = 'n'; yield part < 1 ? 4.2 : 3.2; V.heure[0] = V.t; son('shutter_open', { x: 2796, y: G.n - 90 }, .4, 1.05); yield 3.4;
+    yield () => w.raise < .06; p.facing = 'n'; yield part < 1 ? 4.2 : 3.2; V.heure[0] = V.t; son('shutter_open', { x: 2897, y: G.n - 62 }, .4, 1.05); yield 3.4;
     for (let i = 1; i < 11; i++) { V.heure[i] = V.t; son('shutter_open', { x: G.x0 + 60 + (i * 137) % 380, y: G.n - 60 - (i * 31) % 90 }, .3, .94 + (i * 29 % 16) / 100); yield i < 4 ? .55 - i * .1 : .16; } yield .9;
     // toutes : la vague part doucement, puis plus rien ne la retient
     const n = GROUPES - 11, debut = V.t, dure = part < 1 ? 7.5 : 5.6; for (let i = 0; i < n; i++) if ((i * 61 % 100) / 100 < part) V.heure[11 + i] = debut + dure * (i / n) ** .62;
@@ -111,6 +111,8 @@ export default (): Level => {
       // sans la lampe, passé la porte, il n'y a plus de monde : il s'arrête, et se retourne vers elle
       if (!l.carried && !occupe && x > NOIR && lampe.x < NOIR) { p.pos.x = NOIR; p.vel.x = Math.min(0, p.vel.x); if ((nonNoir -= dt) <= 0) { nonNoir = 9; w.run((function* () { p.frozen = occupe = true; p.facing = 'w'; w.camera.focus = { x: (x + lampe.x) / 2, y: hautCamera(x) + 135 }; yield 1.5; w.camera.focus = null; p.frozen = occupe = false; })()); } } else nonNoir = Math.max(0, nonNoir - dt * .5);
       if (!place && !vuFosse && !w.flags.murs_pont && x > 610 && x < F.x0) { vuFosse = true; w.checkpoint('fosse'); }
+      // qui n'a jamais posé sa lampe voit la touche, une fois
+      if (!mains.tient && l.carried && x > 640 && x < F.x0 && (hesite += dt) > 12) w.hint('lantern');
       for (let i = 0; i < ETAPES.length; i++) if (x > ETAPES[i]![0] && place < i + 2 && l.carried) { place = i + 2; w.checkpoint(ETAPES[i]![1]); }
       voletsBouger(dt);
       // ── ceux qui rentrent avec nous ──

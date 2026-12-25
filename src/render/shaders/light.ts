@@ -32,9 +32,10 @@ void main() {
   // arêtes de silhouette : elles accrochent la lumière venue de derrière
   vec2 rim = vec2(0);
   if (figure) {
-    float y0 = worldOf(v, zOf(g2)).y - 7.; vec4 l = texelFetch(u_g2, v - ivec2(1, 0), 0), q = texelFetch(u_g2, v + ivec2(1, 0), 0), t = texelFetch(u_g2, v - ivec2(0, 1), 0);
-    rim.x = (worldOf(v + ivec2(1, 0), zOf(q)).y < y0 ? 1. : 0.) - (worldOf(v - ivec2(1, 0), zOf(l)).y < y0 ? 1. : 0.);
-    rim.y = worldOf(v - ivec2(0, 1), zOf(t)).y < y0 ? 1. : 0.;
+    ivec2 vl = ivec2(max(v.x - 1, 0), v.y), vq = ivec2(min(v.x + 1, textureSize(u_g2, 0).x - 1), v.y), vt = ivec2(v.x, max(v.y - 1, 0)); // le bord de l'image n'est pas une arête
+    float y0 = worldOf(v, zOf(g2)).y - 7.; vec4 l = texelFetch(u_g2, vl, 0), q = texelFetch(u_g2, vq, 0), t = texelFetch(u_g2, vt, 0);
+    rim.x = (worldOf(vq, zOf(q)).y < y0 ? 1. : 0.) - (worldOf(vl, zOf(l)).y < y0 ? 1. : 0.);
+    rim.y = worldOf(vt, zOf(t)).y < y0 ? 1. : 0.;
   }
 
   vec3 L = vec3(0), R = vec3(0); float best = 1e-4; vec4 w0 = vec4(0), w1 = vec4(0); // w = part de chaque lumière, sans ombre

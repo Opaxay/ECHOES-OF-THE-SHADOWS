@@ -549,13 +549,27 @@ function pendus(d: Deco, R: Rng) {
   for (const [x, z, r] of [[480, 84, 5], [549, 86, 5]] as const) { d.face(Y + 11, x, x + 1, z + r * 2, z + r * 2 + 10, M.fer, () => .5); assiette(d, x, Y + 11, z, r, M.cuivre, .6, M.cuivre); }
 }
 
+/** Près du petit manteau, un crochet d'homme, vide. Dessous, le plâtre est resté clair là où un manteau à capuche a pendu des années. */
+function crochet(d: Deco) {
+  const cx = P.crochet.x, haut = P.crochet.z - 1, H = 45;
+  const plein = (x: number, z: number) => {
+    const h = haut - z; if (h < 0 || h > H) return false; const u = x - cx - (h < 9 ? (9 - h) * .22 : 0); // la pointe de la capuche retombe
+    const l = h < 10 ? 1.2 + Math.sin(h / 10 * 1.9) * 4.4 : h < 16 ? 4.4 + (h - 10) * .75 : 8.9 + (h - 16) * .055 + Math.sin(h * .22) * .5; return Math.abs(u) < l && h < H - 2.4 * noise(x * .34, 1, 7);
+  };
+  for (let z = 8; z <= haut; z++) for (let x = cx - 13; x <= cx + 13; x++) {
+    const u = x - cx; if (plein(x, z)) d.tint(x, Y - z, hex('ecd6b4'), (Math.abs(u + 1.5) < 1 && haut - z > 14 || Math.abs(Math.abs(u) - 6) < .8 && haut - z > 18 ? .16 : .32) + .1 * (fbm(x * .2, z * .1, 6) - .5));
+    else if (plein(x - 1, z) || plein(x + 1, z) || plein(x, z + 1)) d.shade(x, Y - z, .9);
+  }
+  d.sprite(cx - 2, Y + 2, P.crochet.z - 4, ['fff..', '.fg..', '.fg..', '.fg.f', '.fggf', '..fg.'], { f: [M.fer, .85, 0, .3], g: [M.fer, .42] });
+}
+
 // ───────────────────────── ASSEMBLAGE ─────────────────────────
 export function peindre(o: { voletsFermes?: boolean; porteOuverte?: boolean } = {}): Deco {
   const d = new Deco(P.w, P.h);
   coupe(d); mur(d, rng(7)); sol(d, rng(12)); charpente(d, rng(3)); tapis(d);
   fenetreCondamnee(d); dessins(d, rng(5)); lit(d); theatre(d); feuilles(d); coffre(d, rng(9)); tailles(d);
   vaisselier(d); table(d, rng(6)); chaises(d); atre(d, rng(8)); niche(d); trappe(d); banc(d);
-  porte(d, !!o.porteOuverte); fenetre(d, !!o.voletsFermes); est(d, rng(10)); pendus(d, rng(15));
+  porte(d, !!o.porteOuverte); fenetre(d, !!o.voletsFermes); est(d, rng(10)); pendus(d, rng(15)); crochet(d);
   return d;
 }
 

@@ -73,6 +73,7 @@ export const TAKES: Record<string, number> = {
   dog_happy: 4,
   dog_whine: 5,
   door_open: 1,
+  door_push: 3,
   drap_claque: 5,
   drap_vent: 2,
   drip: 8,

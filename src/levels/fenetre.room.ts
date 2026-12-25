@@ -71,8 +71,8 @@ export const FENETRE: RoomDef = {
   ],
   ambience: { ...air(.74), sunDir: { x: 0, y: -.93, z: .36 }, shafts: [], disc: soleil(.74), echo: 0 },
   lights: [],
-  spawn: { start: { ...ARRIVEE }, plaine: { x: AXE, y: 560 }, fenetre: { x: CADRE.x + 20, y: CADRE.y + 36 }, page: { x: CADRE.x + 20, y: CADRE.y + 36 }, echo: { x: CADRE.x + 20, y: CADRE.y + 36 } },
-  motes: 60, floors: [{ poly: quad(0, 0, LARGE.w, LARGE.h), mat: 'dirt' }],
+  spawn: { start: { ...ARRIVEE }, plaine: { x: AXE, y: 560 }, fenetre: { x: CADRE.x + 36, y: CADRE.y + 30 }, page: { x: CADRE.x + 36, y: CADRE.y + 30 }, echo: { x: CADRE.x + 36, y: CADRE.y + 30 } },
+  motes: 60, floors: [{ poly: quad(-2e4, -2e4, LARGE.w, 2e4), mat: 'dirt' }],
 };
 
 // ───────────────────────── LA MÊME, PETITE ─────────────────────────

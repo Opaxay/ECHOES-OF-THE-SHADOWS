@@ -89,9 +89,9 @@ export const BANK: Record<SfxId, Mix> = {
   // une salle pleine n'est jamais plus forte que ce qui se joue devant elle
   applause: m('monde', -12, { reach: 420 }), applause_end: m('monde', -12, { vary: .3, poly: 1, wet: .25, reach: 420 }), clap: m('monde', -10, { vary: 1.4, poly: 4, rank: 0, wet: .4, reach: 260 }), audience: m('monde', -6, { reach: 420 }), audience_cough: m('monde', -4, { vary: .8, poly: 1, wet: .5, reach: 320 }),
   seat_up: m('monde', -2, { vary: 1.6, poly: 6, wet: .5, reach: 420 }), curtain_fall: m('monde', -2, { vary: .3, poly: 1, wet: .4, reach: 320 }), curtain_rise: m('monde', -4, { vary: .3, poly: 1, wet: .35, reach: 320 }), prompter_breath: m('monde', 3, { vary: .3, poly: 1, wet: .25, reach: 260, rank: 2 }),
-  plank_fall: m('monde', -1, { vary: 1, poly: 4, wet: .5, reach: 300, rank: 2 }), applause_below: m('monde', 3, { reach: 420 }),
+  plank_fall: m('monde', -1, { vary: 1, poly: 4, wet: .5, reach: 300, rank: 2 }), applause_below: m('monde', -1, { reach: 420 }),
   // l'autre côté des murs : aucune musique pour couvrir, tout y est posé bas
-  rails_loin: m('monde', -2, { vary: .5, poly: 1, wet: .3, reach: 900, rank: 0 }), mille_volets: m('devant', -3, { poly: 1, rank: 2 }), grille_claque: m('monde', -1, { poly: 1, wet: .5, reach: 420, rank: 2 }), craie: m('devant', -2, { vary: 1, poly: 1, wet: .12 }), ombres_plongent: m('devant', -1, { vary: .4, poly: 2, rank: 2 }), mains_prises: m('monde', 0, { poly: 1, wet: .12, reach: 200, rank: 2 }),
+  rails_loin: m('monde', -2, { vary: .5, poly: 1, wet: .3, reach: 900, rank: 0 }), mille_volets: m('devant', -3, { poly: 1, rank: 2 }), grille_claque: m('monde', -1, { poly: 1, wet: .5, reach: 420, rank: 2 }), craie: m('devant', -2, { vary: 1, poly: 1, wet: .12 }), ombres_plongent: m('devant', -1, { vary: .4, poly: 2, rank: 2 }), mains_prises: m('monde', 0, { poly: 1, wet: .12, reach: 200, rank: 2 }), door_push: m('monde', 0, { vary: .4, poly: 1, wet: .2, reach: 220, rank: 2 }),
   // le soleil prévient sans couvrir les pas, qui disent où l'on est
   sun_pale: m('devant', -1), sun_fade: m('devant', -2, { vary: .4, poly: 1, rank: 2 }), sun_wake: m('devant', -5, { vary: .4, poly: 1 }),
   chiffon: m('monde', 0, { vary: 1, poly: 1, wet: .1, reach: 190 }), foule_ombres: m('devant', 0, { poly: 1, rank: 2 }),
