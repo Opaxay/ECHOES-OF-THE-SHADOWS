@@ -14,7 +14,7 @@ void main() {
   vec4 g = texelFetch(u_geo, r, 0), m = texelFetch(u_mat, r, 0);
   if (u_crest > 0.) {
     // les brins de la crête tiennent au sol, pas à l'image : ils avancent avec lui, et la ligne reste
-    float X = float(r.x), d = gl_FragCoord.y - u_crest - 4.5 * sin(X * .0105 + 1.7) - 2.4 * sin(X * .031 + 1.), brin = hash(vec2(X, floor(mod(float(r.y), 420.) / 7.))); // 420 : la bande de `endless` repasse sans que rien ne saute
+    float X = float(r.x), d = gl_FragCoord.y - u_crest - 4.5 * sin(X * .0105 + 1.7) - 2.4 * sin(X * .031 + 1.), brin = hash(vec2(X, floor(mod(float(r.y), 420.) / 7.))); // 420 : la bande qui se repete (World.endless)
     if (d < (brin > .58 ? -4. * (brin - .58) / .42 : 0.)) return;
     float feu = d < 1. ? .5 : .30 * exp(-d / 9.); m.r = max(m.r, feu); a.rgb = mix(a.rgb, vec3(1., .86, .58), min(1., feu * 1.5));
   }
