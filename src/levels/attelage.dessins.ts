@@ -29,7 +29,6 @@ const B = { b: [40, 24, 36], m: [92, 56, 52], M: [140, 92, 66], o: [255, 190, 10
 /** Ce que quelqu'un avait posé là, et ce qu'il en reste. */
 export const ECRASES: readonly { x: number; cran: number; debout: Frame; plat: Frame }[] = [
   { x: 452, cran: 1, debout: dessin(['oooooooo....', 'mbbbbbbm....', 'mbmmmmbm....', 'mb....bm....', 'mbbbbbbm....', 'mbmmmmbm....', 'mb....bm....', 'mb....bm....', 'oooooooooooo', 'mMMMMMMMMMMb', 'mbbbbbbbbbbb', 'mb....bm..mb', 'mb....bm..mb', 'mb....bm..mb', 'mb....bm..mb', 'mb....bm..mb', 'mb........mb', 'mb........mb'], B), plat: dessin(['..o.....oo......o...', 'mMMb.mMMMMMb..mMb.mb', '.bmMMMb.bmMMMMb.bMMb', 'bb..bbbb....bbbbb...'], B, true) },
-  { x: 792, cran: 7, debout: dessin(['....oo....', '...m..m...', '..ommmmo..', '.o.m.m.mo.', 'm..m.m..m.', 'm.m.m.m.mb', 'm.m.m.m.mb', 'm.m.m.m.mb', 'm.m.m.m.mb', 'm.m.m.m.mb', 'ommmmmmmmo', 'mMMMMMMMMb', 'bbbbbbbbbb'], B), plat: dessin(['.o..m.oo..m...o', 'mMmMMmMMMmMMmMb', '.bb.mbbb.bbbmb.'], B, true) },
 ];
 /** En attendant l'atlas : un veilleur couché, la tête à l'est. */
 export function gisant(set: CharSet | null): { corps: readonly Frame[]; roule: readonly Frame[]; debout: Frame } | null {

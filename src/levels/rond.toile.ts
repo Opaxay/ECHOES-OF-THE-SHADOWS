@@ -76,7 +76,7 @@ function etalonne(a: C3): C3 {
   return [c[0] * (.92 + .11 * g), c[1] * (.9 + .1 * g), c[2] * (1.1 - .15 * g)];
 }
 /** Ce qu'il faut donner au rendu pour voir cette couleur-là. */
-function avant(r: number, g: number, b: number): C3 {
+export function avant(r: number, g: number, b: number): C3 {
   const but: C3 = [r / 255, g / 255, b / 255], x: C3 = [but[0] / 1.45, but[1] / 1.45, but[2] / 1.45];
   for (let n = 0; n < 18; n++) { const v = etalonne(x); for (let i = 0; i < 3; i++) x[i] = serre(x[i]! + (but[i]! - v[i]!) * .7); }
   return x;

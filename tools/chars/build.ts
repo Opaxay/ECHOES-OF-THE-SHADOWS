@@ -15,14 +15,15 @@ import { clocheJobs } from './hero_cloche';
 import { litJobs } from './hero_lit';
 import { chuteJobs } from './hero_chute';
 import { gardiensJobs } from './gardiens';
+import { attelesJobs } from './atteles';
 import { LIT_Z, lanternClips } from './lantern';
 import { pack, readClips } from './pack';
 import type { Jobs } from './types';
 
 /** la lanterne posée voyage dans l'atlas du héros */
 const lantern = (): Jobs => Object.fromEntries(Object.entries({ lantern_lit: 8, lantern_out: 1 }).map(([k, fps]) => [k, () => ({ fps, loop: true, shots: lanternClips()[k as 'lantern_lit'].map(frame => ({ frame, flame: [0, 0, LIT_Z] as V })) })]));
-/** `hero2` et `veilleur2` : ce qui n'arrive qu'à l'épisode 3. À part, pour que l'écran titre ne les attende pas (src/art/chars.ts, lateChars). */
-const JOBS: Record<string, Jobs> = { hero: { ...heroJobs(), ...lantern() }, veilleur: veilleurJobs(), corbeau: corbeauJobs(), hero2: { ...clocheJobs(), ...litJobs(), ...chuteJobs() }, veilleur2: gardiensJobs() };
+/** `hero2` et `veilleur2` : ce qui n'arrive qu'à l'épisode 3 ; `veilleur3`, à l'épisode 6. À part, pour que l'écran titre ne les attende pas (src/art/chars.ts, lateChars). */
+const JOBS: Record<string, Jobs> = { hero: { ...heroJobs(), ...lantern() }, veilleur: veilleurJobs(), corbeau: corbeauJobs(), hero2: { ...clocheJobs(), ...litJobs(), ...chuteJobs() }, veilleur2: gardiensJobs(), veilleur3: attelesJobs() };
 const [who = '.', pat = '.', part] = process.argv.slice(2);
 const list = Object.entries(JOBS).filter(([k]) => new RegExp(who).test(k)).flatMap(([k, j]) => Object.keys(j).filter(n => new RegExp(pat).test(n)).map(n => [k, n] as const));
 const WORKERS = 3;

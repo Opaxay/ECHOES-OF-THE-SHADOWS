@@ -1,7 +1,7 @@
 /**
  * LA PLAINE : ce que les trois lieux de l'épisode ont en commun, pour qu'ils soient un seul pays. À lire avant de peindre `route`, `attelage` ou `fenetre`.
  *
- * LE SOLEIL. `soleil(k)` le pose dans `ambience.disc` : fixe à l'ÉCRAN, jamais dans le décor. k monte tout le long : route .18 -> .44, attelage .46 -> .70, fenetre .72 -> 1.
+ * LE SOLEIL. `soleil(k)` le pose dans `ambience.disc` : fixe à l'ÉCRAN, jamais dans le décor. k monte tout le long : route .16 -> .43, attelage .46 -> .70, fenetre .72 -> 1.
  *   La crête (là où le sol s'arrête et où le ciel commence) se tient vers sy = 100 à 126 : le bas du disque est toujours mordu par une crête ou un lointain, sinon il flotte.
  * SES OMBRES. Un vrai soleil ferait des ombres parallèles ; celles-ci S'OUVRENT EN ÉVENTAIL, parce que c'est une petite lampe tout près. `foyer` : le point du sol d'où elles partent, bien au nord de la crête.
  *   `couche(f, x, y, h)` dit où va l'ombre d'une chose haute de h ; `versSoleil(f, at)` donne le `sunDir` à écrire à chaque image, pour que la nôtre suive le même éventail.

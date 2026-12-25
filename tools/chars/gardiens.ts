@@ -65,7 +65,7 @@ const tend = (t: number, cap: number): VPose => {
 /** L'estrade et la pierre où il est assis, en unités du modèle ; l'ancre est au sol, sous le bord avant de la pierre. */
 const SOL = 9, PIERRE = 29, LARGE = 23, FOND = 40;
 /** Le plus vieux de tous : pierre blanchie, mousse aux épaules, linceul en charpie, et une cloche fendue dont un éclat manque. */
-const VIEUX: Peau = (() => {
+export const VIEUX: Peau = (() => {
   const age = (c: CMat, seed: number, mousse = .74): CMat => ({ ...c, base: c.base + .06, tex: (u, v, w) => c.tex!(u, v, w) + (Math.abs(noise(u * 1.4 + w * .12, v * .24, seed) - .5) < .05 ? -.34 : 0), alt: { mat: { ramp: ramp('12283a 1c4448 2f6650 62904e'), base: .5, form: .9 }, when: (u, v, w) => noise(u * 1.6 + 4, v * .34 + w * .1, seed + 9) > mousse } });
   const charpie = (c: CMat, k: number): CMat => ({ ...c, base: c.base + .05, cut: (u, v, w) => c.cut!(u, v, w) || v > 1 - k * (noise(u * 3.4, 4, 7) * .7 + noise(u * 9, 1, 3) * .5) || (v > .4 && noise(u * 5, v * 7, 33) > .84) });
   const fente = (u: number, v: number) => { const a = Math.atan2(Math.sin(u - .5), Math.cos(u - .5)) - .09 * Math.sin(v * .9) - .05 * Math.sin(v * 2.3); return v < 12.5 && Math.abs(a) < .03 + .03 * (1 - v / 12.5); }, eclat = (u: number, v: number) => Math.hypot(Math.atan2(Math.sin(u - .66), Math.cos(u - .66)) / .17, v / 4.2) < .8 + .3 * noise(u * 6, v, 2);

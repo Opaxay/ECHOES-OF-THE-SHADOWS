@@ -138,13 +138,13 @@ export default function porte(): Level {
   }
   /** Il l'a cachée d'une cloche : elle tombe, et lui court arracher sa page. */
   function* effroi(): Script {
-    prendre(); lui!.halted = true; w.flags.porte_fin = -1; w.checkpoint('vol'); const o = decoller(), z0 = o.z; w.audio.music('silence', .2); w.audio.hush?.({ depth: 1, fade: .3, keep: ['crumple', 'gasp'] }); regard = { x: o.x, y: MUR - 70 };
-    yield .9; setAnim(o, 'tombe', { fondu: .3 }); son('gasp', { x: o.x, y: MUR }, .7, .9); yield* pendant(2.1, k => { o.z = z0 + (16 - z0) * k * k; o.x += Math.sin(k * 9) * .5; }); son('crumple', { x: o.x, y: MUR }, .7, 1.3); yield* pendant(.9, k => { o.alpha = 1 - k; }); w.removePuppet('vol');
+    prendre(); lui!.halted = true; w.flags.porte_fin = -1; w.checkpoint('vol'); const o = decoller(), z0 = o.z, x0 = o.x, x1 = lui!.at.x - 34; w.audio.music('silence', .2); w.audio.hush?.({ depth: 1, fade: .3, keep: ['crumple', 'gasp'] }); regard = { x: (x0 + x1) / 2, y: MUR - 70 };
+    yield .9; setAnim(o, 'tombe', { fondu: .3 }); son('gasp', { x: o.x, y: MUR }, .7, .9); yield* pendant(2.1, k => { o.z = z0 + (16 - z0) * k * k; o.x = x0 + (x1 - x0) * k + Math.sin(k * 9) * 5; }); // elle retombe là où il voit clair son('crumple', { x: o.x, y: MUR }, .7, 1.3); yield* pendant(.9, k => { o.alpha = 1 - k; }); w.removePuppet('vol');
     w.weigh(-.3); yield* aller(retour(), 118); yield .3; yield* denouer(null);
   }
   /** La page, puis tout ce qui était fermé s'ouvre. `o` : l'ombre est encore au bout de son fil. */
   function* denouer(o: Puppet | null): Script {
-    livre.peur = !o; yield* livre.joue('yeux', 'dechire', 'livres', 'ferme'); yield o ? 1.4 : .5;
+    livre.peur = !o; w.audio.musicPart?.(0); w.audio.musicReady?.('porte'); yield* livre.joue('yeux', 'dechire', 'livres', 'ferme'); yield o ? 1.4 : .5;
     if (o) { // le fil lâche ; le vrai tombe, puisque plus rien ne le tient
       w.flags.porte_casse = 1; const de = { x: o.x, z: o.z, scale: o.scale }; setAnim(o, 'file'); w.audio.hush?.(null, .4); son('rope', P.bobine, 1, 1.9); w.run(tomber());
       w.run((function* () { yield* pendant(3.4, k => { Object.assign(o, fuite(k * 3.4, de)); }); w.removePuppet('vol'); })()); yield .7;
@@ -188,8 +188,8 @@ export default function porte(): Level {
     w.post.fadeColor = [1, .8, .5]; yield* w.fade(1, 1.1); const c = w.camera; pas.ouvrir(w); gros = 0; c.snap(); yield .1; yield* w.fade(0, 1.6); yield 2.4;
     yield* pendant(3.4, k => { gros = k * k * (3 - 2 * k); }); w.audio.sfx('step_dirt', { x: p.pos.x, y: p.pos.y, dry: true, gain: .8, rate: .8 }); yield 4.4;
     yield* w.fade(1, 1.4); pas.fermer(w); gros = -1; regard = { x: 200, y: MUR + 20 }; c.snap(); yield .1; yield* w.fade(0, 1.4); w.post.fadeColor = [0, 0, 0]; w.sketch('pas_sable'); yield .6;
-    // il vient de la salle, il passe la porte avant nous
-    w.crow({ x: 492, y: MUR + 92 }, { perched: true, seconds: .05 }); yield 3.6; w.endEpisode({ level: 'route', checkpoint: 'start' });
+    // il vient de la salle, il passe la porte avant nous ; la vue lève les yeux derrière lui, jusqu'à la route
+    w.crow({ x: 492, y: MUR + 92 }, { perched: true, seconds: .05 }); yield 1.5; yield* pendant(4.6, k => { regard = { x: 200, y: MUR + 20 - 84 * k * k * (3 - 2 * k) }; }); yield 1.4; w.endEpisode({ level: 'route', checkpoint: 'start' });
   }
   /** le fil rouge, à son bec */
   function trainer() {
@@ -212,13 +212,13 @@ export default function porte(): Level {
       // ils sont là, derrière : leurs cloches passent dans le jour grillagé
       [-27, 4, 31].forEach((x, i) => w.puppet('guet' + i, { kind: 'eteigneur', x: P.ville.x + x, z: 74 + i * 3 % 5, screenId: 'jour', facing: i % 2 ? -1 : 1, anim: 'penche_ecoute' }));
       P.crocs.x.forEach((x, i) => w.hotspots.push({ id: 'clou' + i, x, y: P.crocs.y + 8, r: 24, enabled: false, hint: true })); w.hotspots.push({ id: 'bobine', x: P.bobine.x + 4, y: P.bobine.y + 8, r: 24, enabled: false, hint: true }); for (const id in SENS) w.hotspots.push({ id, x: 0, y: C.y, r: 36, enabled: false, hint: true });
-      if (f.porte_clou) accrocher(clou(), true); else for (const id of ['grand_cerfvolant', 'bobine'] as const) if (!b.includes(id) && !w.objects.some(o => o.model === id)) { const k = b.indexOf(null); if (k >= 0) b[k] = id; }
-      marcher({ attend: point === 'start', de: 0 }); w.checkpoint(point);
+      if (f.porte_clou) { accrocher(clou(), true); if (donne) cerf!.castsShadow = false; } else for (const id of ['grand_cerfvolant', 'bobine'] as const) if (!b.includes(id) && !w.objects.some(o => o.model === id)) { const k = b.indexOf(null); if (k >= 0) b[k] = id; }
+      marcher({ attend: point === 'start', de: 0 }); w.checkpoint(point); w.audio.musicReady?.('porte');
       if (point === 'vol') {
         w.run(w.fade(0, 1.4)); prendre(); for (let k = 130; k < 420 && lui!.at.x < cerf!.pos.x + 14; k += 3) lui!.seek(k); lui!.halted = true; const bon = f.porte_fin === 1; if (bon) { clarte = 1; const o = decoller({ x: cerf!.pos.x + 14, y: MUR + 88, z: ALLURE.height }), de = { x: o.x, z: o.z, scale: o.scale }; o.anim = 'tire'; Object.assign(o, route(9, de)); w.run(voler(o, de, 9)); w.audio.hush?.({ depth: 1, fade: 0, keep: ['rope'] }); w.run((function* () { yield 3; yield* denouer(o); })()); }
         else w.run((function* () { yield 1; yield* denouer(null); })());
       } else if (point === 'ouverte') { cerf!.pos.z = 0; cerf!.flip = 2; tendre(false); ouvrir(false).next(); rendre(); }
-      else w.audio.music('atelier', 3);
+      else { w.audio.musicPart?.(1); w.audio.music('porte', 3); } // le même air, patient : on le reconnaîtra quand il s'emportera
       cadrer(9);
     },
     update(_, dt) {

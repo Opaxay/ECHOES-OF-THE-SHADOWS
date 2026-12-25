@@ -40,6 +40,8 @@ export interface VPose {
   elb: number;
   /** lacet ajouté à la direction du clip (demi-tour) */
   ryaw: number;
+  /** il ne reste que l'étoffe : 0 = un corps, 1 = à plat */
+  plat?: number;
 }
 export const STAND: VPose = { hx: 0, hy: 0, hz: 33, hpitch: 3, hroll: 0, hyaw: 0, lean: 18, side: 0, twist: 0, bp: 9, br: 0, by: 0, up: 0, bz: 0, rx: -16.5, ry: 13, rz: 27, lx: 16.5, ly: 11, lz: 24.5, rc: .35, lc: .35, rb: 4, lb: 4,
   frx: REST_FEET[0][0], fry: REST_FEET[0][1], frz: 0, frp: 0, flx: REST_FEET[1][0], fly: REST_FEET[1][1], flz: 0, flp: 0, elb: .4, ryaw: 0 };
@@ -48,6 +50,7 @@ export interface VRig { root: Bone; hip: Bone; chest: Bone; neck: V; sh: [V, V];
 /** `way` : lacet des jambes, dans la direction exacte du déplacement, quand le buste, lui, reste de trois quarts. */
 export function vrig(p: VPose, yaw: number, way = yaw + p.ryaw): VRig {
   const root = child(ROOT, [0, 0, 0], (yaw + p.ryaw) * deg), hip = child(root, [p.hx, p.hy, p.hz], p.hyaw * deg, p.hpitch * deg, p.hroll * deg), chest = child(hip, [0, 0, 5], p.twist * deg, p.lean * deg, p.side * deg);
+  if (p.plat) for (const b of [hip, chest]) b.y = mul(b.y, 1 - p.plat);
   const neck = at(chest, [0, 2.2, 27 + p.up]), sR = at(chest, [-11, .5, 21.5]), sL = at(chest, [11, .5, 21.5]);
   const o = lerp(-.1, 1, p.elb), aR = ik(sR, at(root, [p.rx, p.ry, p.rz]), 18, 19, dir(root, [-o, -.8, -.3])), aL = ik(sL, at(root, [p.lx, p.ly, p.lz]), 18, 19, dir(root, [o, -.8, -.3]));
   const legs = child(ROOT, [0, 0, 0], way * deg), fR = child(legs, [p.frx, p.fry, p.frz], -.2, p.frp * deg), fL = child(legs, [p.flx, p.fly, p.flz], .2, p.flp * deg), jR = at(hip, [-5, 0, 0]), jL = at(hip, [5, 0, 0]);
@@ -100,7 +103,7 @@ const dot2 = (a: V, b: V) => a[0] * b[0] + a[1] * b[1];
 /** Repère de la cloche : l'origine est au milieu de sa bouche. Elle est tenue haut, pour que la lèvre se détache des épaules. */
 export const bellBone = (r: VRig, b: V, bz = 0): Bone => { const q = child({ ...r.root, o: add(r.neck, [0, 0, bz]) }, [0, 0, 0], b[2] * deg, b[0] * deg, b[1] * deg); return { ...q, o: at(q, [0, 0, -1.5]) }; };
 const PROFILE: [number, number][] = [[11.2, 1.6], [12.7, 0], [12.9, 1.1], [12.1, 2.8], [11, 4.8], [10, 7.4], [9.2, 10.4], [8.7, 13.4], [8.4, 16], [7.7, 18.2], [5.8, 19.7], [3, 20.3], [0, 20.4]];
-function bell(m: Mesh, b: Bone, K: Peau) {
+export function bell(m: Mesh, b: Bone, K: Peau) {
   m.lathe(b, PROFILE, K.cloche, { seg: 30, warp: (a, i, p) => { const k = 1 + (noise(a * 1.3, i * .4, 8) - .5) * .05 - .07 * Math.max(0, Math.cos(a - 2.2)) ** 8 * (i > 5 && i < 9 ? 1 : 0); return [p[0] * k, p[1] * k, p[2]]; } });
   m.lathe(b, [[11.5, .9], [9.2, 5], [7.4, 11], [5, 16], [0, 18]], M.creux, { seg: 20 });
   // anses : c'est par là qu'une main géante pourrait tenir l'éteignoir
@@ -120,7 +123,7 @@ export function buildLeg(m: Mesh, r: VRig, s: 0 | 1, K: Peau = M) {
   m.limb(r.hj[s], r.kn[s], 4.8, 4.2, K.jambe, { rough: rough(3 + s) }); m.limb(r.kn[s], r.an[s], 4.4, 3.3, K.jambe, { rough: rough(7 + s) }); const f = r.foot[s];
   m.box(f, [0, .4, 2.3], [4, 6, 2.4], M.main, .8); for (let t = 0; t < 4; t++) m.ell(f, [(t - 1.5) * 1.95, 6.8, 1.3], [1.05, 1.9, 1.4], M.main, 7);
 }
-export function buildVeilleur(m: Mesh, r: VRig, sim: VSim, p: VPose, ring = 0, legs = true, K: Peau = M) {
+export function buildVeilleur(m: Mesh, r: VRig, sim: VSim, p: VPose, ring = 0, legs = true, K: Peau = M, tete = bell) {
   if (legs) { buildLeg(m, r, 0, K); buildLeg(m, r, 1, K); }
   // buste : dalle creusée, ventre maigre, côtes
   m.lathe(r.chest, [[6, -7], [5.6, -2], [6, 4], [8, 11], [9.6, 17], [9.2, 21], [6, 25], [3.6, 28]], { ...K.torse, tex: (u, v, w) => K.torse.tex!(u, v, w) - (v > 5 && v < 17 && Math.abs(((v + Math.abs(Math.sin(u)) * 3) % 3.2) - 1.6) < .45 && Math.cos(u) > -.2 ? .24 : 0) - (Math.abs(Math.sin(u)) < .08 && Math.cos(u) > 0 ? .2 : 0) }, { seg: 24, sy: .7, warp: (a, _i, q) => { const k = 1 + rough(15, .16)(q[2], a); return [q[0] * k, q[1] * k, q[2]]; } });
@@ -136,5 +139,5 @@ export function buildVeilleur(m: Mesh, r: VRig, sim: VSim, p: VPose, ring = 0, l
   for (const b of sim.bands) { const q = b.rowsOf(); m.grid(q, M.bande, (i, j) => [j, i / 14, 0], i => -.1 * i / 14); }
   // mantelet d'épaules, sous la cloche
   m.lathe(r.chest, [[17.2, 15.6], [16.8, 19], [14.6, 22.6], [9.6, 25], [5, 26.6]], { ...K.linceul, base: .56, cut: (u, v) => v < 16.4 + 4.4 * noise(u * 2.6, 3, 31) + 1.6 * noise(u * 8, 3, 3), tex: (u, v) => (noise(u * 5, v * .5, 12) - .5) * .12 }, { sy: .52, seg: 40, warp: (a, _i, q) => [q[0], q[1] + .8 + Math.sin(a * 9) * .5, q[2] + (noise(a * 2, 1, 6) - .5) * 1.6] });
-  const b = bellBone(r, sim.b, sim.bz); if (ring) b.o = add(b.o, mul(b.x, ring)); bell(m, b, K); return b;
+  const b = bellBone(r, sim.b, sim.bz); if (ring) b.o = add(b.o, mul(b.x, ring)); tete(m, b, K); return b;
 }

@@ -8,18 +8,18 @@
 import type { Occluder, RoomDef, Vec2 } from '../core/types';
 import { air, type Foyer, soleil, versSoleil } from './plaine';
 
-export const LARGE = { w: 2160, h: 800 };
+export const LARGE = { w: 2100, h: 800 };
 /** La bande où tout se joue, et le couloir par où l'on arrive ; `HAUT_VUE` : la première ligne qu'on voit une fois en haut. */
 export const BANDE = { y1: 332, bas: 314, vue: 44 }, COULOIR = { w: 660 };
 export const FOYER: Foyer = { x: 1080, y: -1900 };
 /** La ligne où le sol s'arrête, au pixel. */
 export const crete = (x: number) => Math.round(170 + 3.6 * Math.sin(x * .0086 + 2.1) + 2.2 * Math.sin(x * .027 + .6) + 1.1 * Math.sin(x * .071));
 /** La grosseur du soleil, le long de la marche (voir plaine.ts). */
-export const grosseur = (x: number) => .46 + .24 * Math.max(0, Math.min(1, (x - 240) / 1660));
+export const grosseur = (x: number) => .46 + .24 * Math.max(0, Math.min(1, (x - 240) / 1600));
 
 // ───────────────────────── LA MASSE ─────────────────────────
 /** px par coup de cloche ; dernier arrêt ; celui où l'aiguille l'arrête tant qu'elle est de travers. */
-export const PAS = 56, CRANS = 9, BUTE = 3;
+export const PAS = 56, CRANS = 7, BUTE = 3;
 export const RAIL = { nord: 188, sud: 206 };
 /** Le bord avant de sa lèvre touche presque le sol, juste devant le rail sud. */
 export const masse = (cran: number): Vec2 => ({ x: 330 + PAS * cran, y: 209 });
@@ -31,13 +31,13 @@ export function galbe(z: number): number {
   for (let i = 1; i < COURBE.length; i++) { const a = COURBE[i - 1]!, b = COURBE[i]!; if (z <= b[0]) return a[1] + (b[1] - a[1]) * (z - a[0]) / (b[0] - a[0]); } return 9;
 }
 /** Ce qui fait son ombre : des tranches, plus fines là où elle tourne. Autour de (0, 0) = `masse(cran)`. */
-export const TRANCHES: readonly Occluder[] = [0, 15, 21, 28, 36, 48, 70, 104, 138, 160, 174, 184, 191, 197, 203].slice(0).map((z0, i, l) => { const z1 = l[i + 1] ?? MASSE.h, r = Math.round(galbe((z0 + z1) / 2)); return { kind: 'box', x0: -r, x1: r, y0: -4, y1: -1, z0, z1 }; });
+export const TRANCHES: readonly Occluder[] = [0, 15, 20, 24, 28, 33, 39, 47, 58, 74, 98, 126, 148, 163, 174, 183, 190, 196, 203].map((z0, i, l) => { const z1 = l[i + 1] ?? MASSE.h, r = i ? Math.round(galbe((z0 + z1) / 2)) : MASSE.r; return { kind: 'box', x0: -r, x1: r, y0: -4, y1: -1, z0, z1 }; });
 /** Demi-largeur sûre de son ombre, là où l'on marche (0 à 130 px au sud). */
 export const ABRI = 70;
 
 // ───────────────────────── LA FILE ─────────────────────────
 /** Deux de front, en quinconce : 0, 2, 4... au sud du rail, 1, 3, 5... au nord. Le dernier rang est le 0. Le tout premier rang (après `sures`) n'est là que si on ne les a pas trompés. */
-export const FILE = { n: 38, sures: 36, corde: 366, ecart: 36, sud: 214, nord: 190, h: 84, demi: 15 };
+export const FILE = { n: 34, sures: 32, corde: 366, ecart: 44, sud: 214, nord: 190, h: 64, demi: 15 };
 export const homme = (cran: number, i: number): Vec2 => ({ x: masse(cran).x + FILE.corde + (i >> 1) * FILE.ecart + (i & 1 ? FILE.ecart / 2 : 0), y: i & 1 ? FILE.nord : FILE.sud });
 export const queue = (cran: number) => homme(cran, 0).x;
 /** La place vide, au premier rang, à la hauteur d'un garçon. */
@@ -54,19 +54,19 @@ export const BUTOIR: Vec2 = { x: AIGUILLE.x + 206, y: 322 };
 /** Un grand mât de voie, derrière la file : quelqu'un aime s'y percher. */
 export const MAT = { x: 1002, y: 181, h: 128 };
 /** Là où les rails passent la crête, et où l'on sort. */
-export const PASSAGE = { x: 1968, l: 34 };
+export const PASSAGE = { x: 1908, l: 34 };
 /** Les rails, vus d'en haut : tout droit, puis ils montent et passent la crête. */
-export const voie = (x: number, y: number) => { const u = Math.max(0, (x - 1880) / (PASSAGE.x - 1880)); return y - 62 * u * u; };
+export const voie = (x: number, y: number) => { const u = Math.max(0, (x - PASSAGE.x + 88) / 88); return y - 62 * u * u; };
 /** Celui qui est tombé, un pas devant le dernier arrêt ; la traverse où sa tête a porté ; sa cloche, là où elle a roulé, et là où elle revient ; sa longe, en travers de tout le passage. */
-export const VIEUX = { x: 1800, y: 288 }, TRAVERSE = { x: 1850, y: 291, l: 24 }, CLOCHE = { de: { x: 1924, y: 310 }, a: { x: 1874, y: 307 } };
-export const LONGE: readonly Vec2[] = [{ x: 1741, y: 214 }, { x: 1746, y: 232 }, { x: 1757, y: 252 }, { x: 1764, y: 270 }, { x: 1761, y: 286 }, { x: 1752, y: 300 }, { x: 1756, y: 316 }];
+export const VIEUX = { x: 1740, y: 288 }, TRAVERSE = { x: 1790, y: 291, l: 24 }, CLOCHE = { de: { x: 1864, y: 310 }, a: { x: 1814, y: 307 } };
+export const LONGE: readonly Vec2[] = [{ x: 1681, y: 214 }, { x: 1686, y: 232 }, { x: 1697, y: 252 }, { x: 1704, y: 270 }, { x: 1701, y: 286 }, { x: 1692, y: 300 }, { x: 1696, y: 316 }];
 /** Où l'on se tient à son chevet. */
-export const CHEVET = { x: 1838, y: 306, r: 62 };
+export const CHEVET = { x: 1778, y: 306, r: 62 };
 
 const quad = (x0: number, y0: number, x1: number, y1: number): Vec2[] => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
 const bandeau = (x0: number, x1: number, bas: (x: number) => number): Vec2[] => { const l: Vec2[] = [{ x: x1, y: -30 }, { x: x0, y: -30 }]; for (let x = x0; x < x1; x += 12) l.push({ x, y: bas(x) }); l.push({ x: x1, y: bas(x1) }); return l; };
 /** On ne monte pas sur la voie : le bronze, les chaînes et la file y sont. Au bout, on peut. */
-const lisiere = (x: number) => x > 1880 ? Math.max(crete(x) + 7, 214 - (x - 1880) * .9) : 217;
+const lisiere = (x: number) => x > PASSAGE.x - 88 ? Math.max(crete(x) + 7, 214 - (x - PASSAGE.x + 88) * .9) : 217;
 
 export const ATTELAGE: RoomDef = {
   id: 'attelage',
@@ -82,7 +82,7 @@ export const ATTELAGE: RoomDef = {
   shades: [],
   ambience: { ...air(.46), sunDir: versSoleil(FOYER, { x: 150, y: 690 }), shafts: [], disc: soleil(.46), echo: 0 },
   lights: [],
-  spawn: { start: { x: 154, y: 676 }, masse: { x: 310, y: 266 }, file: { x: 890, y: 276 }, tete: { x: 1700, y: 292 } }, // les trois derniers suivent la masse : attelage.ts
+  spawn: { start: { x: 154, y: 676 }, masse: { x: 310, y: 266 }, file: { x: 890, y: 276 }, tete: { x: 1640, y: 292 } }, // les trois derniers suivent la masse : attelage.ts
   frames: [
     { id: 'bande', rect: { x: 0, y: 0, w: LARGE.w, h: 330 }, bounds: { x: 0, y: BANDE.vue, w: LARGE.w, h: 280 }, seconds: 2.6 },
     { id: 'couloir', rect: { x: 0, y: 330, w: COULOIR.w, h: LARGE.h - 330 }, bounds: { x: 0, y: BANDE.vue, w: COULOIR.w, h: LARGE.h - BANDE.vue }, seconds: 2.6 },

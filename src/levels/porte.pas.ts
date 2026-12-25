@@ -66,7 +66,7 @@ export class Empreinte {
   ouvrir(w: World) { this.preparer(Infinity); const y = 9000; for (const f of this.f) this.l.push({ frame: f, x: 0, y, z: 0 }); w.extraSprites.push(...this.l); }
   poser(w: World, k: number, cam: { x: number; y: number }) {
     const [sol, ombre, pied] = this.l as [DrawSprite, DrawSprite, DrawSprite], h = 1 - k, met = (q: DrawSprite, x: number, y: number, rang: number) => { q.x = Math.round(cam.x + x); q.y = 9000 + rang; q.z = Math.round(9000 + rang - cam.y - y); };
-    met(sol, 0, 0, 0); met(ombre, B.x + h * 400 + 4 * Math.min(1, h * 6), B.y + h * 420 + 6 * Math.min(1, h * 6), 1); ombre.alpha = .62 - .3 * h; met(pied, B.x + h * 366, B.y + h * 340 - 34 * Math.sin(Math.PI * Math.min(1, h * 1.1)) * h, 2);
+    met(sol, 0, 0, 0); met(ombre, B.x + h * 404 + 4 * Math.min(1, h * 6), B.y + h * 142 + 4 * Math.min(1, h * 6), 1); ombre.alpha = .62 - .3 * h; met(pied, B.x + h * 372, B.y + h * 146 - 34 * Math.sin(Math.PI * Math.min(1, h * 1.1)) * h, 2);
   }
   fermer(w: World) { w.extraSprites = w.extraSprites.filter(q => !this.l.includes(q)); this.l.length = 0; }
 }

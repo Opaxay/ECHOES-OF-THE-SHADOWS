@@ -1,7 +1,7 @@
 /** Peintre du GRAND ÉTEIGNOIR. Cotes : src/levels/attelage.room.ts. Pays : plaine.ts. Lointains : attelage.loin.ts. La masse et la file sont des images du jeu : ici, seulement l'herbe qu'elles ont gardée verte. */
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AIGUILLE, BANDE, BUTOIR, COULOIR, crete, FILE, FOYER, galbe, homme, LARGE, masse, MASSE, MAT, RAIL, voie, voieMorte } from '../../src/levels/attelage.room';
+import { AIGUILLE, BANDE, BUTOIR, COULOIR, crete, FILE, FOYER, galbe, homme, LARGE, masse, MASSE, MAT, PASSAGE, RAIL, voie, voieMorte } from '../../src/levels/attelage.room';
 import type { Pixels } from '../../src/core/types';
 import { type Mat, Painter, ramp, rng, savePng, saveSurface } from '../paint/kit';
 import { haleur } from './attelage.gens';
@@ -23,8 +23,8 @@ function rails(d: Painter, x0: number, x1: number, f: (x: number) => number, o: 
 export function peindreAttelage() {
   const d = new Painter(LARGE.w, LARGE.h), nuit = new Nuit(LARGE.w, LARGE.h), R = rng(606), dans = (x: number, y: number) => auSol(x, y);
   // 1. le vert : mille ans d'ombre au même endroit
-  const m0 = masse(0); nuit.couche(FOYER, m0.x, m0.y, MASSE.h, 104, (u, z) => Math.abs(u) <= galbe(z) + 1.4 * Math.sin(z * .9), dans, nuit.mobile);
-  const h = haleur('attele_e'); for (let i = 0; i < FILE.n; i++) { const p = homme(0, i); nuit.couche(FOYER, p.x, p.y, 88, 30, (u, z) => { const x = h.ax + Math.round(u), y = h.ay - Math.floor(z); return z < 34 ? Math.abs(u) < 11 : x >= 0 && y >= 0 && h.data[(y * h.w + x) * 4 + 3]! > 0; }, dans, nuit.mobile); }
+  const m0 = masse(0); nuit.couche(FOYER, m0.x, m0.y, MASSE.h, 104, (u, z) => Math.abs(u) <= (z < MASSE.levre ? MASSE.r : galbe(z)) + 1.4 * Math.sin(z * .9), dans, nuit.mobile);
+  const h = haleur('attele_e'); for (let i = 0; i < FILE.n; i++) { const p = homme(0, i); nuit.couche(FOYER, p.x, p.y, 88, 30, (u, z) => { const x = h.ax + Math.round(u), y = h.ay - Math.floor(z); return z < 46 ? Math.abs(u) < 19 : x >= 0 && y >= 0 && h.data[(y * h.w + x) * 4 + 3]! > 0; }, dans, nuit.mobile); }
   const mat = (u: number, z: number) => Math.abs(u) <= 2.4 || (z > 92 && z < 118 && Math.hypot(u, z - 105) < 12.5) || (Math.abs(z - 84) < 1.6 && Math.abs(u) < 9); nuit.couche(FOYER, MAT.x, MAT.y, MAT.h, 14, mat, dans);
   const butoir = (u: number, z: number) => (Math.abs(Math.abs(u) - 11) < 3 && z < 30) || (z > 17 && z < 27 && Math.abs(u) < 17); nuit.couche(FOYER, BUTOIR.x, BUTOIR.y, 30, 18, butoir, dans);
   // 2. le sol. Derrière la file, la terre : ils sont venus de l'ouest ; devant, personne n'est jamais passé
@@ -33,7 +33,7 @@ export function peindreAttelage() {
   // 3. la voie morte, puis la bonne par-dessus, l'aiguille, la tringle
   const jeune = (x: number) => smooth(1100, 1500, x) * .25;
   rails(d, AIGUILLE.x, AIGUILLE.x + 200, x => (voieMorte(x) ?? RAIL.sud) - RAIL.sud, { rouille: true, mort: x => .35 + .5 * smooth(AIGUILLE.x + 60, AIGUILLE.x + 200, x) });
-  rails(d, 0, 2016, x => voie(x, 0), { mort: jeune });
+  rails(d, 0, PASSAGE.x + 48, x => voie(x, 0), { mort: jeune });
   for (let x = AIGUILLE.x + 26; x < AIGUILLE.levier.x; x++) { const y = AIGUILLE.tringle; d.put(x, y, { ramp: FER, emit: .04 }, .95, 0, 1, 3); d.put(x, y + 1, { ramp: FER }, .3, 0, .4, 2); if (((x - AIGUILLE.x) % 42) < 5) for (let k = 0; k < 7; k++) d.put(x, y - 2 + k, { ramp: BOIS }, k < 3 ? .8 : .3, 0, .8, Math.max(0, 4 - k)); }
   for (let y = RAIL.sud; y < AIGUILLE.tringle + 1; y++) for (let k = 0; k < 2; k++) d.put(AIGUILLE.x + 26 + k, y, { ramp: FER, emit: .04 }, k ? .3 : .9, 0, 1, 3);
   brins(d, 0, LARGE.w, crete, R);

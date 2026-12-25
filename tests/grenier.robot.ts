@@ -35,6 +35,7 @@ export function rang(r: Robot, w: GameWorld, input: Input) {
   const mains = () => w.hotspots.find(h => h.id === 'mains')?.enabled ?? false;
   /** au pied de la mezzanine : il attend qu'on lui tende les mains, et y met le pied */
   const monter = (): boolean => { r.stow(); r.walkTo(742, P.a + 20, { near: 5 }); r.walkTo(772, P.a + 12, { near: 3, seconds: 4 }); if (!r.until(mains, 100)) return false; vers(0, -1); r.until(() => w.player.frozen, 2); vers(0); return r.until(() => w.player.z > 70 && !w.player.frozen, 8); };
-  const sortir = (): boolean => { r.until(() => !w.camera.focus, 30); for (let k = 0; k < 6 && !w.player.frozen; k++) { r.walkTo(P.mezza.porte.x, P.mezza.y0 + 12, { near: 4, seconds: 5 }); vers(0, -1); r.until(() => w.player.frozen, 3); vers(0); } r.wait(1.5); return w.player.frozen; };
+/** il attend que l'image lui revienne, puis pousse vers la porte */
+  const sortir = (): boolean => { const parti = () => w.player.frozen && !w.camera.focus; for (let k = 0; k < 8; k++) { r.until(() => !w.camera.focus && !w.player.frozen, 30); r.walkTo(P.mezza.porte.x, P.mezza.y0 + 12, { near: 4, seconds: 5 }); vers(0, -1); r.until(parti, 3); vers(0); r.wait(1.5); if (parti()) return true; } return false; };
   return { flamme, juste, lampe, remettre, traverser, rentrer, monter, sortir, estLa, mains, auBord, dir };
 }

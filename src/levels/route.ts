@@ -31,7 +31,7 @@ export default function route(): Level {
   function* franchir(): Script {
     passe = true; w.post.fadeColor = BLANC; yield* w.fade(1, .9); const p = w.player, n = PLIS.findIndex(q => q.id === ici.id) + 1;
     if (n >= PLIS.length) { w.goto('attelage', 'start'); return; }
-    const id = PLIS[n]!.id; p.pos = { ...S[id]! }; p.vel = { x: 0, y: 0 }; p.facing = 'n'; w.lantern.carried = w.lantern.lit = true; entrer(id); w.checkpoint(id); yield .35; yield* w.fade(0, 1.4); passe = false;
+    const id = PLIS[n]!.id; p.pos = { ...S[id]! }; p.vel = { x: 0, y: 0 }; p.facing = 'n'; p.hasLantern = w.lantern.carried = w.lantern.lit = true; entrer(id); w.checkpoint(id); yield .35; yield* w.fade(0, 1.4); passe = false;
   }
 
   // ───── le début ─────

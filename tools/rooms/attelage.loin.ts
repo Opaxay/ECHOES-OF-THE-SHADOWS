@@ -50,5 +50,5 @@ export function peindreRang(): Toile {
   }
   return t;
 }
-export function peindreCiel(): Toile { const c = new Toile(480, 270); ciel(c, 0, 480, .52, 6); return c; }
+export function peindreCiel(): Toile { const c = new Toile(480, 270); ciel(c, 0, 480, .6, 6); return c; }
 export { noise, PLAT };

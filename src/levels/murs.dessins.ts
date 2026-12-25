@@ -1,0 +1,56 @@
+/** Petites images de l'autre côté : une fenêtre encore ouverte, la grille, deux personnes qui tendent la main. */
+import type { Frame, RGB } from '../core/types';
+import { image } from './puits.dessins';
+import { PLAN as P } from './murs.room';
+import type { Croisee } from './murs.room';
+
+const bruit = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5; return s - Math.floor(s); };
+const BOIS: Record<Croisee['bois'], readonly [RGB, RGB, RGB]> = { bleu: [[34, 48, 80], [62, 88, 126], [108, 138, 170]], rouge: [[66, 26, 46], [126, 52, 62], [186, 92, 72]], brun: [[62, 36, 66], [112, 66, 80], [164, 110, 88]], vert: [[30, 56, 66], [52, 88, 84], [92, 136, 98]] };
+/** Une fenêtre : `o` 1 grande ouverte, une lampe et une tête derrière ; .5 les battants reviennent ; .2 un filet de jour entre les deux. */
+export function fenetre(c: Croisee, o: number, tete: boolean): Frame {
+  const l = c.x1 - c.x0, h = c.z1 - c.z0, m = Math.ceil(l / 2), W = l + 2 * m + 1, vu = Math.round(l / 2 * (1 - o)), plis = Math.max(2, Math.round(m * (.4 + .5 * (o === 1 ? 1 : .3)))), B = BOIS[c.bois];
+  return image(W, h, (X, z) => {
+    const x = X - m; if (x < 0 || x >= l) { if (o < .5) return null; const u = x < 0 ? -1 - x : x - l; if (u >= plis) return null; return { c: B[u % 4 === 3 || z % 9 === 4 ? 0 : z > h - 3 ? 2 : 1], nx: x < 0 ? -.4 : .4 }; }
+    const b = Math.min(x, l - 1 - x); if (b < vu) return { c: B[(b % 4 === 0 ? 0 : z === h - 1 ? 0 : 1)] };
+    if (Math.abs(x - l / 2 + .5) < 1 && o > .5) return { c: [70, 36, 40], e: .1 }; if (tete && o > .3) { const u = x - l * .34, v = z - 7; if (u * u + v * v < 16 || (z < 5 && Math.abs(u) < 5.5)) return { c: Math.abs(v) < 1 && (Math.abs(u - 1.5) < 1 || Math.abs(u + 1.5) < 1) ? [98, 200, 214] : [22, 14, 34], e: Math.abs(v) < 1 ? .5 : 0 }; }
+    const d = 1 - Math.hypot((x - l * .6) / l, (z - h * .45) / h) * .9; return { c: [255, 150 + 70 * d + (z % 2) * 6, 60 + 80 * d], e: .3 + .55 * d };
+  });
+}
+
+const G = P.gradins.grille, LG = G.demi * 2 + 2;
+/** La grille à deux battants : 1 fermée .. 0 ouverte. Cintrée, une pointe au bout de chaque barreau. */
+export const GRILLE: readonly Frame[] = [0, .2, .45, .75, 1].map(f => image(LG + 1, G.h + 8, (X, z) => {
+  const u = Math.min(X, LG - X), large = Math.max(3, Math.round(G.demi * f)); if (u > large) return null; const v = u / large * G.demi, bas = Math.round((1 - f) * 3), top = G.h - 9 + Math.sin(v / G.demi * Math.PI / 2) * 7, zz = z + bas * (u / large);
+  const barre = f > .3 ? Math.round(v) % 7 === 0 && Math.abs(v - Math.round(v / 7) * 7) < .7 : u % 2 === 0, cadre = u < 2 || u > large - 1.5, rail = Math.abs(zz - 7) < 1.2 || Math.abs(zz - 25) < 1.2 || Math.abs(zz - top) < 1.3;
+  if (zz < 2 || zz > top + (barre || cadre ? 6 : 1) || !(barre || cadre || rail)) return null; const c = bruit(X, z) > .8 ? 12 : 0; return { c: rail ? [92 + c, 84 + c, 96] : [66 + c, 62 + c, 80], nx: cadre ? .3 : 0 };
+}));
+
+// ── deux personnes à genoux au bord, un bras tendu : chacune vit dans son repère (u : vers l'autre rive, z : hauteur) ──
+type P2 = readonly [number, number];
+const pres = (u: number, z: number, a: P2, b: P2, ra: number, rb: number) => { const ex = b[0] - a[0], ez = b[1] - a[1], t = Math.max(0, Math.min(1, ((u - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1))); return Math.hypot(u - a[0] - ex * t, z - a[1] - ez * t) < ra + (rb - ra) * t; };
+const mele = (a: P2, b: P2, k: number): P2 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+/** Au bout du bras tendu, le bout des doigts est ici ; `replie` : la main est rentrée contre la poitrine. */
+export const ALLONGE = 40;
+export const bout = (tendu: number) => 17 + (ALLONGE - 17) * tendu;
+function corps(u: number, z: number, qui: 0 | 1, k: number, oeil: number): 0 | 1 | 2 {
+  const main = mele([13, 13], [35.5, 9], k), coude = mele([9, 9], [24, 14.5], k), tete: P2 = mele([12, 30], [17.5, 26.5], k), ep = mele([7, 22], [11.5, 20.5], k);
+  if (Math.hypot(u - tete[0] - 2.6, z - tete[1] - .4) < oeil || Math.hypot(u - tete[0] + .4, z - tete[1] - .4) < oeil) return 2;
+  if (Math.hypot(u - tete[0], z - tete[1]) < 4.8 || pres(u, z, ep, coude, 3, 2.5) || pres(u, z, coude, main, 2.5, 1.9)) return 1;
+  if (qui === 0 && (pres(u, z, [tete[0] - 9, tete[1] + 4.6], [tete[0] + 9, tete[1] + 3.2], 1.1, 1.1) || pres(u, z, [tete[0] - 1, tete[1] + 5], [tete[0], tete[1] + 9], 5, 4.2))) return 1; // un chapeau
+  if (qui === 1 && (pres(u, z, [tete[0] - 1, tete[1] + 1.4], [tete[0] - 5, tete[1] - 8], 5.4, 4.4))) return 1; // un fichu
+  for (const [a, b] of [[4, 2.2], [4.6, .4], [4.2, -1.4], [2, -3]] as const) if (pres(u, z, main, [main[0] + a * (.55 + .45 * k), main[1] + b], 1, .7)) return 1;
+  return pres(u, z, [-2, 9], ep, 7, 5) || pres(u, z, [-4, 2], [9, 2], 3, 2.6) || pres(u, z, [-3, 8], [8, 7], 4.4, 3.4) || pres(u, z, [8, 7], [9, 1], 3.2, 2.4) || (qui === 1 && z < 9 && u > -9 + z * .3 && u < 9) ? 1 : 0;
+}
+const NOIR: RGB = [6, 4, 14], OEIL: RGB = [98, 200, 214], CACHE = new Map<string, Frame>();
+/** Son ombre, grandie `k` fois par une lampe à 10 px du sol : la main reste à la même hauteur, la tête monte. Origine : ses genoux, au sol. */
+export function tendue(qui: 0 | 1, k: number, tendu: number): Frame {
+  k = Math.round(k * 24) / 24; tendu = Math.round(tendu * 12) / 12; const id = `${qui}:${k}:${tendu}`; let f = CACHE.get(id); if (f) return f; if (CACHE.size > 160) CACHE.clear();
+  const s = qui ? -1 : 1, w = Math.ceil(44 * k) * 2 + 1, h = Math.ceil(10 + 34 * k); f = image(w, h, (X, z) => { const c = corps((X - (w >> 1)) * s / k, 10 + (z - 10) / k, qui, tendu, 1.25 / k); return c ? { c: c === 2 ? OEIL : NOIR, e: c === 2 ? .75 : 0 } : null; }); CACHE.set(id, f); return f;
+}
+const F = P.fosse, LP = F.x1 - F.x0;
+/** Le chemin que font les deux bras une fois les mains prises : il gagne les deux rives depuis l'endroit où elles se sont touchées. `k` 0..1. */
+export function chemin(mi: number, k: number): Frame {
+  const h = P.pont.y1 - P.pont.y0 + 5, w = LP + 9; return image(w, h, (X, z) => { const x = X - 4 + F.x0, d = Math.abs(x - mi), max = (x < mi ? mi - F.x0 : F.x1 - mi) + 6, v = (z - h / 2) / (h / 2), bord = 1 - .16 * bruit(Math.floor(X / 3), z > h / 2 ? 1 : 2) - .5 * Math.max(0, d / max - k * 1.1 + .1); if (d > max * k * 1.12 || Math.abs(v) > bord) return null;
+    // les doigts, croisés : quatre traits à peine moins noirs
+    return { c: d < 9 && (z + (x > mi ? 3 : 0)) % 6 < 1 ? [40, 30, 58] : NOIR }; });
+}

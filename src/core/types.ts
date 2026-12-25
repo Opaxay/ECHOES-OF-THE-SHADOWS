@@ -340,6 +340,8 @@ export type SfxId =
   | 'plume_trait' | 'plume_trempe' | 'plume_goutte' | 'plume_gratte' | 'plume_tombe' | 'page_dechire' | 'page_tourne' | 'livre_leve'
   // le plein soleil (src/world/jour.ts) : il pâlit (boucle : `gain` et `rate` suivent le danger), il se défait en cendre claire, il revient à l'ombre
   | 'sun_pale' | 'sun_fade' | 'sun_wake'
+  // la plaine : un bout de toile qui claque mollement ; une foule immense et presque muette qui passe (une seule prise, 6 s)
+  | 'chiffon' | 'foule_ombres'
   // le théâtre : une salle qui applaudit (boucle), sa vraie fin, une paire de mains ; cent vingt personnes qui se taisent (boucle), quelqu'un qui tousse ; strapontin qui se relève ;
   // rideau de velours (touche le plancher à .78 s ; remonte en 1,25 s) ; la souffleuse : elle inspire, puis à 1 s tout l'air s'en va jusqu'à 2,9 s
   | 'applause' | 'applause_end' | 'clap' | 'audience' | 'audience_cough' | 'seat_up' | 'curtain_fall' | 'curtain_rise' | 'prompter_breath';
@@ -350,7 +352,7 @@ export type SfxId =
 export interface Silence { depth: number; fade: number; keep?: readonly (SfxId | 'corps')[] }
 /** Le silence tient tant que le héros est dans `rect` ; `back` = temps du retour des sons (s) ; `once` : ne sert qu'une fois par partie ; `after` : secondes à y rester d'abord, pour qu'un simple passage n'éteigne rien. */
 export interface SilenceZone extends Silence { id: string; rect: Rect; back: number; once?: boolean; after?: number }
-export interface SfxOpts { /** surface touchée : un objet posé ou lâché sonne aussi selon elle */ on?: FloorMat; x?: number; y?: number; gain?: number; rate?: number; delay?: number; /** prises permises (1..n), quand elles n'ont pas toutes la même humeur : mother_voice 1-2 tendre, 3-4 inquiète, 5-6 suppliante */ takes?: readonly number[]; /** tel quel, contre l'oreille : ni salle, ni souvenir, ni distance ; aucun silence voulu ne le retient */ dry?: boolean; /** objet manipulé : item_take, item_put, item_rotate, item_flip sonnent selon sa matière */ of?: ItemId | PropId }
+export interface SfxOpts { /** surface touchée : un objet posé ou lâché sonne aussi selon elle */ on?: FloorMat; x?: number; y?: number; gain?: number; rate?: number; delay?: number; /** prises permises (1..n), quand elles n'ont pas toutes la même humeur : mother_voice 1-2 tendre, 3-4 inquiète, 5-6 suppliante */ takes?: readonly number[]; /** tel quel, contre l'oreille : ni salle, ni souvenir, ni distance ; aucun silence voulu ne le retient */ dry?: boolean; /** `note` seulement, et posée quelque part : la boussole. Une seconde voix à `beat` Hz de la première ; 0 = à l'unisson */ beat?: number; /** objet manipulé : item_take, item_put, item_rotate, item_flip sonnent selon sa matière */ of?: ItemId | PropId }
 export interface AudioEngine {
   unlock(): Promise<void>;     // au premier geste du joueur
   music(id: MusicId, fade?: number): void;

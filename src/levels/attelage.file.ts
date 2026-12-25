@@ -1,18 +1,21 @@
 /**
- * LA FILE. Trente-six hommes attelés deux de front, leurs cordes, la chaîne maîtresse et les deux câbles qui descendent du sommet de la masse. Rien ici ne sait à quoi ils servent : voir attelage.ts.
- * Chacun est une seule image (jambes comprises), prise dans l'atlas du veilleur ; la corde de chacun est peinte dessus, une fois.
+ * LA FILE. Trente-quatre hommes attelés deux de front, leurs cordes, la chaîne maîtresse et les deux câbles qui descendent du sommet de la masse. Rien ici ne sait à quoi ils servent : voir attelage.ts.
+ * Chacun est une seule image (jambes comprises), prise dans l'atlas du veilleur (`veilleur3`) ; la corde de chacun est peinte dessus, une fois.
  */
 import type { CharFrame, CharSet } from '../art/chars';
 import { compose } from '../art/chars';
+import { HALAGE, HALAGE_BONDS } from '../art/stride';
 import type { DrawSprite, Frame, Vec2 } from '../core/types';
 import type { World } from './api';
 import { met, rampe, ton, vide } from './attelage.masse';
-import { FILE, homme, masse } from './attelage.room';
+import { FILE, homme, masse, PAS } from './attelage.room';
 
 const FER = rampe('0e0a18 221c2c 3e3444 685860 a08878'), CORDE = [[52, 34, 40], [122, 86, 66], [186, 140, 96]] as const;
-/** Les poses, et de quoi s'en passer tant que l'atlas n'a pas tout. [clip voulu, clip de secours, images par seconde] */
+/** Les poses : [clip, clip de secours, combien de s il dure ici]. Tirer va un rien moins vite que l'atlas : un pas de la masse dure 2,05 s. */
 type Pose = 'repos' | 'repos2' | 'tire' | 'force' | 'detele' | 'rattele' | 'incline';
-const CLIPS: Record<Pose, readonly [string, string]> = { repos: ['attele_e', 'dort_debout_e'], repos2: ['attele2_e', 'dort_debout_e'], tire: ['tire_e', 'dort_debout_e'], force: ['force_e', 'dort_debout_e'], detele: ['detele_e', 'reveil_debout_e'], rattele: ['rattele_e', 'dort_debout_e'], incline: ['incline_e', 'salue_e'] };
+const CLIPS: Record<Pose, readonly [string, string, number]> = { repos: ['attele_e', 'dort_debout_e', 4.6], repos2: ['attele2_e', 'dort_debout_e', 4.6], tire: ['tire_e', 'dort_debout_e', 2.05], force: ['force_e', 'dort_debout_e', 2.05], detele: ['detele_e', 'reveil_debout_e', 3], rattele: ['rattele_e', 'dort_debout_e', 3.2], incline: ['incline_e', 'salue_e', 3.4] };
+/** Quand la sangle quitte son dos, quand sa main la lâche ; quand il la prend, quand elle est sur lui. */
+export const SANGLE = { quitte: 1.2, lache: 2.08, prend: .72, porte: 1.8 };
 /** Hauteur de la chaîne maîtresse, entre les deux rangs. */
 export const CHAINE = { y: 203, z: 33 };
 
@@ -30,33 +33,40 @@ function images(set: CharSet | null): Record<Pose, Frame[]> {
   if (!set) { const f: Frame = { surface: vide(1, 1), ax: 0, ay: 0 }; return Object.fromEntries(Object.keys(CLIPS).map(k => [k, [f]])) as unknown as Record<Pose, Frame[]>; }
   let r = pretes.get(set); if (r) return r; const jambe = (n: number) => set.leg_walk_0!.frames[n]!;
   const entier = (f: CharFrame): CharFrame => ({ ...compose(compose({ ...jambe(12), ax: jambe(12).ax - 5 }, jambe(4)), f), hand: undefined });
-  r = Object.fromEntries((Object.entries(CLIPS) as [Pose, readonly [string, string]][]).map(([p, [veut, sinon]]) => { const c = set[veut], l = c ? c.frames : set[sinon]!.frames.filter((_, i) => !(i % 2)).map(entier); return [p, l.map((f, i) => p === 'detele' && i > l.length * .55 ? f : encorder(f, p === 'tire' || p === 'force' ? 5 * Math.abs(1 - 2 * i / l.length) : p === 'incline' ? 9 : 6))]; })) as Record<Pose, Frame[]>;
+  const mou = (p: Pose, k: number) => (p === 'tire' || p === 'force' ? 6 * Math.min(1, Math.abs(1 - 2 * k) ** 2 * 1.4) : p === 'incline' ? 9 : 6);
+  r = Object.fromEntries((Object.entries(CLIPS) as [Pose, readonly [string, string, number]][]).map(([p, [veut, sinon, s]]) => { const c = set[veut], l = c ? c.frames : set[sinon]!.frames.filter((_, i) => !(i % 2)).map(entier); return [p, l.map((f, i) => { const k = i / Math.max(1, l.length - 1), t = k * s; return (p === 'detele' && t > SANGLE.quitte) || (p === 'rattele' && t < SANGLE.porte) ? f : encorder(f, mou(p, k)); })]; })) as Record<Pose, Frame[]>;
   pretes.set(set, r); return r;
 }
 
-export interface Homme { readonly i: number; readonly sprite: DrawSprite; pose: Pose; t: number; /** il n'est pas à sa place : le jeu montre un vrai veilleur */ parti: boolean }
-const DUREE = 1.85, SOUFFLE = 3.4;
+/** `pas` : ce qu'il a marché depuis le départ, px. Il n'avance qu'en changeant d'image : ses pieds ne glissent pas. */
+export interface Homme { readonly i: number; readonly sprite: DrawSprite; pose: Pose; t: number; pas: number; /** il n'est pas à sa place : le jeu montre un vrai veilleur */ parti: boolean }
+const SOUFFLE = CLIPS.repos[2];
 export class File {
-  readonly hommes: Homme[]; /** de combien la file a avancé depuis le départ, px */ dx = 0;
+  readonly hommes: Homme[]; /** de combien la masse a avancé depuis le départ, px */ dx = 0; /** où ils en seront quand ils auront fini de tirer */ private but = 0;
   private liens: DrawSprite[]; private cables: DrawSprite; private maillons = chaine(); private tendu = tenture(); private vues: Record<Pose, Frame[]>;
-  constructor(private w: World, set: CharSet | null) {
-    this.vues = images(set); const l = w.extraSprites;
+  constructor(private w: World, set: CharSet | null, dx = 0) {
+    this.vues = images(set); const l = w.extraSprites; this.dx = this.but = dx;
     this.cables = { frame: this.tendu[0]!, x: 0, y: CHAINE.y }; this.liens = Array.from({ length: 10 }, () => ({ frame: this.maillons, x: 0, y: CHAINE.y, z: CHAINE.z - 4 }));
-    this.hommes = Array.from({ length: FILE.n }, (_, i) => { const p = homme(0, i), h: Homme = { i, sprite: { frame: this.vues.repos[0]!, x: p.x, y: p.y }, pose: i % 3 ? 'repos' : 'repos2', t: (i * 1.37) % SOUFFLE, parti: false }; return h; });
+    this.hommes = Array.from({ length: FILE.n }, (_, i) => { const p = homme(0, i), h: Homme = { i, sprite: { frame: this.vues.repos[0]!, x: p.x + dx, y: p.y }, pose: 'repos', t: 0, pas: dx, parti: false }; this.reposer(h); return h; });
     l.push(this.cables, ...this.liens, ...this.hommes.map(h => h.sprite)); this.update(0, 0);
   }
-  place(i: number): Vec2 { const p = homme(0, i); return { x: p.x + this.dx, y: p.y }; }
+  /** Où il est ; où sa sangle l'attend. */
+  place(i: number): Vec2 { const p = homme(0, i); return { x: p.x + this.hommes[i]!.pas, y: p.y }; }
+  attache(i: number): Vec2 { const p = homme(0, i); return { x: p.x + this.dx, y: p.y }; }
   joue(h: Homme, pose: Pose, retard = 0) { h.pose = pose; h.t = -retard; }
-  /** Tous à la fois, à un souffle près. */
-  tous(pose: Pose, etale = .12) { for (const h of this.hommes) if (!h.parti && h.pose !== 'detele' && h.pose !== 'rattele') this.joue(h, pose, etale * (((h.i * 7) % 11) / 11)); }
+  private reposer(h: Homme) { this.joue(h, h.i % 3 ? 'repos' : 'repos2'); h.t = (h.i * 1.37 + h.pas * .1) % SOUFFLE; }
+  /** Tous à la fois, à un souffle près. Chacun passe devant celui qui le précède : on voit toutes les cloches. */
+  tous(pose: Pose, etale = .12) { if (pose === 'tire') this.but += PAS; for (const h of this.hommes) if (!h.parti && h.pose !== 'detele' && h.pose !== 'rattele') { if (h.pose === 'tire') h.pas += PAS; this.joue(h, pose, etale * (((h.i * 7) % 11) / 11)); } }
   /** `effort` 0..1 : ce que disent les chaînes ; `dx` : où en est la masse. */
   update(dt: number, effort: number, dx = this.dx) {
     this.dx = dx; const cam = this.w.player.pos.x - 276, m = masse(0).x + dx, c = Math.min(this.tendu.length - 1, Math.round(effort * 1.6 * (this.tendu.length - 1)));
     this.cables.x = m; this.cables.frame = this.tendu[c]!; const x0 = m + FILE.corde - 40, x1 = m + FILE.corde + (FILE.n / 2 - 1) * FILE.ecart; this.liens.forEach((s, k) => { const base = Math.max(x0, x0 + Math.floor((cam - 40 - x0) / 72) * 72); s.x = base + k * 72; s.alpha = s.x < x1 - 60 ? 1 : 0; s.z = CHAINE.z - 4; });
     for (const h of this.hommes) {
-      h.t += dt; const p = this.place(h.i), s = h.sprite; s.x = p.x; s.y = p.y; s.alpha = h.parti ? 0 : 1; if (h.parti) continue;
-      const l = this.vues[h.pose], boucle = h.pose === 'repos' || h.pose === 'repos2', t = Math.max(0, h.t); s.frame = boucle ? l[Math.floor(t / SOUFFLE * l.length) % l.length]! : l[Math.min(l.length - 1, Math.floor(t / DUREE * l.length))]!;
-      if ((h.pose === 'tire' || h.pose === 'force') && t >= DUREE) this.joue(h, h.i % 3 ? 'repos' : 'repos2');
+      h.t += dt; const s = h.sprite; s.alpha = h.parti ? 0 : 1; if (h.parti) continue;
+      const l = this.vues[h.pose], d = CLIPS[h.pose][2], t = Math.max(0, h.t), boucle = h.pose === 'repos' || h.pose === 'repos2', i = boucle ? Math.floor(t / SOUFFLE * l.length) % l.length : Math.min(l.length - 1, Math.floor(t / d * (l.length - 1)));
+      const p = homme(0, h.i); s.frame = l[i]!; s.y = p.y - (h.i >> 1) * .02; s.x = p.x + h.pas + (h.pose === 'tire' ? HALAGE_BONDS[Math.min(HALAGE.images - 1, Math.floor(t / d * (HALAGE.images - 1)))]! : 0);
+      if (t < d || boucle || h.pose === 'incline' || h.pose === 'detele') { if (boucle && h.pas < this.but - 1) this.joue(h, 'tire'); continue; } // en retard d'un pas : il le rattrape
+      if (h.pose === 'tire') h.pas += PAS; this.reposer(h);
     }
   }
 }

@@ -45,13 +45,11 @@ export function naitre(kind: PuppetKind, forme: number, scale: number, anim: str
 const TEINTES: Record<string, readonly [number, number, number, number?]> = {
   n: [38, 24, 34], b: [122, 74, 40], B: [196, 132, 62], o: [232, 176, 84], O: [255, 224, 140, 1], J: [255, 246, 200, 1], // laiton, verre
   r: [122, 20, 40], R: [186, 36, 48], V: [226, 74, 62], g: [214, 160, 66, .3], // velours, galon
-  f: [70, 72, 92], F: [132, 138, 158], W: [204, 208, 214], // fer
   v: [44, 70, 66], c: [98, 124, 96], C: [168, 176, 118], Y: [236, 224, 160], // bronze
 };
 export const CHOSES = {
   lampe: ['...nn...', '..n..n..', '..n..n..', '.bBBBBb.', '..nBBn..', '.nOJJOn.', '.nOJJOn.', '.nOJJOn.', '.nOOOOn.', '.bBooBb.', 'bBBBBBBb'],
   coussin: ['.g............g.', 'gRRRRRRRRRRRRRRg', '.RVVVVVVVVVVRRR.', '.RVVVVRRRRRRRRr.', '.RVVRRRRRRRRRRr.', '.RVRRRRggRRRRRr.', '.RVRRRRggRRRRRr.', '.RVRRRRRRRRRRRr.', '.RRRRRRRRRRRRrr.', '.RRRRRRRRRRrrrr.', 'gRrrrrrrrrrrrrRg', '.g............g.'],
-  cle: ['..FWWF..', '.FW..Ff.', '.F....f.', '.F....f.', '.fF..Ff.', '..fFFf..', '...FW...', '...FW...', '...FW...', '...FW...', '...FWWF.', '...FWf..', '...FWWW.', '...ff.f.'],
   assise: ['g.....................g', '.RRRRRRRRRRRRRRRRRRRRR.', 'gRVVVVVRRRRRRRRRRRRRRRg', '.rrrrrrrrrrrrrrrrrrrrr.'],
   cloche: ['....vv....', '...v..v...', '...vCCv...', '..vCYCcv..', '..vCYCcv..', '..cCYCcv..', '.vcCYCccv.', '.vcCYCccv.', '.vcCCCccv.', 'vcCCCCcccv', 'vvvvvvvvvv', '....cv....'],
 } as const;

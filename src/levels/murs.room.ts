@@ -53,14 +53,14 @@ export const CADRE: Rect = { x: G.x0, y: G.ville.y, w: 480, h: 270 };
  */
 export interface Dessin { x: number; n: number; h: number; age: number; kx: number; kz: number; craie: number }
 export const DESSINS: readonly Dessin[] = ([
-  [292, 226, 36, 0, 236, 124, 1], [570, 226, 36, 0, 532, 84, .92], [1254, 226, 36, 0, 1214, 112, .84], [1436, 236, 37, .02, 1392, 104, .76], [1734, 256, 42, .22, 1692, 116, .66],
+  [292, 226, 36, 0, 236, 124, 1], [570, 226, 36, 0, 532, 84, .92], [1254, 226, 36, 0, 1218, 104, .84], [1436, 236, 37, .02, 1392, 104, .76], [1734, 256, 42, .22, 1692, 116, .66],
   [1946, 266, 49, .4, 1908, 122, .55], [2116, 266, 56, .55, 2074, 126, .45], [2312, 276, 61, .72, 2268, 122, .34], [2440, 276, 65, .84, 2416, 142, .24], [2556, 286, 57, 1, 2530, 26, .1],
 ] as const).map(([x, n, h, age, kx, kz, craie]) => ({ x, n, h, age, kx, kz, craie }));
 
 /** Fenêtres encore ouvertes quand on arrive : les volets claquent quand notre lumière les touche. */
 export interface Croisee { id: string; x0: number; x1: number; z0: number; z1: number; n: number; bois: 'bleu' | 'rouge' | 'brun' | 'vert' }
 export const CROISEES: readonly Croisee[] = ([
-  ['a1', 1200, 1222, 126, 154, 226, 'bleu'], ['a2', 1274, 1296, 84, 112, 226, 'bleu'], ['b1', 1366, 1388, 58, 86, 236, 'rouge'], ['b2', 1464, 1486, 92, 120, 236, 'rouge'], ['d1', 1666, 1688, 58, 86, 256, 'brun'], ['d2', 1760, 1782, 100, 128, 256, 'brun'],
+  ['a1', 1188, 1210, 142, 170, 226, 'bleu'], ['a2', 1274, 1296, 84, 112, 226, 'bleu'], ['b1', 1366, 1388, 58, 86, 236, 'rouge'], ['b2', 1464, 1486, 92, 120, 236, 'rouge'], ['d1', 1666, 1688, 58, 86, 256, 'brun'], ['d2', 1760, 1782, 100, 128, 256, 'brun'],
   ['e1', 1862, 1882, 78, 108, 266, 'vert'], ['e2', 1998, 2018, 90, 120, 266, 'vert'], ['e3', 2148, 2168, 78, 108, 266, 'vert'], ['f1', 2230, 2252, 86, 112, 276, 'brun'], ['f2', 2346, 2368, 86, 112, 276, 'brun'],
 ] as const).map(([id, x0, x1, z0, z1, n, bois]) => ({ id, x0, x1, z0, z1, n, bois }));
 

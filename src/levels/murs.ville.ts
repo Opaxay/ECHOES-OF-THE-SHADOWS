@@ -8,7 +8,6 @@ import type { DrawSprite, Pixels, Vec2 } from '../core/types';
 
 export const VILLE = { w: 480, h: 206, rangs: 10, /** milieu de la colline */ cx: 250, /** la grille : son milieu, sa demi-largeur, un pilier, un barreau tous les `pas` */ grille: { x: 240, demi: 25, pilier: 15, pas: 7 } } as const;
 const { w: W, h: H, rangs: RANGS } = VILLE, N = W * H, TONS = 16;
-const serre = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), doux = (a: number, b: number, v: number) => { const t = serre((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const BAYER = Float32Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], v => (v + .5) / 16 - .5);
 
 /** Matières, dans l'ordre de RAMPES. */
@@ -62,41 +61,47 @@ export class Ville {
   private readonly haut: Float32Array[]; private readonly pied = new Float32Array(RANGS); private readonly vue = new Float32Array(RANGS); private readonly moyen = new Float32Array(RANGS);
   constructor(private readonly p: PlanchesVille, cuire: (r: number, g: number, b: number) => readonly [number, number, number] = (r, g, b) => [r, g, b]) {
     RAMPES.forEach((r, m) => r.forEach((c, t) => this.pal.set(cuire(...c), (m * TONS + t) * 3)));
-    const a = p.a.data; for (let i = 0; i < N; i++) { const plein = a[i * 4 + 3]! ? 255 : 0; this.geo.data.set([128, 128, 0, plein], i * 4); this.mat.data.set([255, 0, 0, plein], i * 4); this.vu[i * 4 + 3] = plein; }
+    const a = p.a.data; for (let i = 0; i < N; i++) { const plein = a[i * 4 + 3]! ? 255 : 0; this.geo.data.set([128, 128, H - 1 - (i / W | 0), plein], i * 4); this.mat.data.set([255, 0, 0, plein], i * 4); this.vu[i * 4 + 3] = plein; }
     const tetes = Array.from({ length: RANGS }, () => new Float32Array(W).fill(H)), bas = new Float32Array(RANGS), n = new Float32Array(RANGS);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const q = a[(y * W + x) * 4 + 1]!; if (!a[(y * W + x) * 4 + 3] || (q & 15) === Q.ciel) continue; const r = q >> 4; if (tetes[r]![x] === H) tetes[r]![x] = y; }
     // le pied d'un rang est caché par celui de devant : on le prend au milieu de ce qu'on en voit
-    for (let r = 0; r < RANGS; r++) { for (let x = 0; x < W; x++) { let y = H; const dev = r ? tetes[r - 1]! : null; y = dev ? dev[x]! : H; if (tetes[r]![x]! < y) { bas[r]! += y; this.vue[r]! += y - tetes[r]![x]!; n[r]!++; } } this.pied[r] = bas[r]! / Math.max(1, n[r]!); this.vue[r]! /= Math.max(1, n[r]!); }
+    for (let r = 0; r < RANGS; r++) { for (let x = 0; x < W; x++) { const y = r ? tetes[r - 1]![x]! : H; if (tetes[r]![x]! < y) { bas[r]! += y; this.vue[r]! += y - tetes[r]![x]!; n[r]!++; } } this.pied[r] = bas[r]! / Math.max(1, n[r]!); this.vue[r]! /= Math.max(1, n[r]!); }
     this.haut = tetes.map((t, r) => t.map(y => Math.max(0, this.pied[r]! + (r ? this.vue[r - 1]! * .4 : 0) - y)));
     for (let r = 0; r < RANGS; r++) { let s = 0, k = 0; for (const v of this.haut[r]!) if (v > 0) { s += v; k++; } this.moyen[r] = s / Math.max(1, k); }
   }
   private readonly bord = Array.from({ length: RANGS }, () => new Float32Array(W)); private readonly barre = Array.from({ length: RANGS }, () => new Float32Array(W));
-  /** Pour chaque rang et chaque colonne : jusqu'où monte l'ombre (y image), et ce que la grille laisse passer. */
+  /** Pour chaque rang et chaque colonne : jusqu'où monte l'ombre (y image), et d'où descend celle de la grille (H : elle n'y est pas). */
   private ombres(e: EtatVille) {
-    const g = VILLE.grille, k = 1 - e.leve * 1.35;
+    // au repos, l'ombre de la grille monte jusqu'en haut de la ville ; lampe levée, elle passe sous le premier toit
+    const g = VILLE.grille, k = 1 - e.leve * 1.35, seuil = 34 + (H + 30 - 34) * e.leve ** .8, ferme = g.demi * e.grille;
     for (let r = 0; r < RANGS; r++) for (let x = 0; x < W; x++) {
       let h = 0; for (const [j, m, f] of [[r - 1, .72, 1.02], [r - 2, .5, .62]] as const) if (j >= 0) { const q = Math.round(e.x + (x - e.x) * m), l = this.haut[j]!; if (q >= 0 && q < W) h = Math.max(h, l[q]! / this.moyen[j]! * f); }
       this.bord[r]![x] = this.pied[r]! - h * this.vue[r]! * k * .92 + (k < 0 ? 40 : 0);
-      // la grille : vue de la lampe, elle est entre nous et tout le reste
-      const u = Math.abs(e.x + (x - e.x) / LOIN[r]! - g.x), ferme = g.demi * e.grille, p = u > g.demi ? (u < g.demi + g.pilier ? 1 : 0) : u > g.demi - ferme ? (((g.demi - u) * 1 + .5) % g.pas < 1.9 ? 1 : .0) : 0; this.barre[r]![x] = p;
+      const u = Math.abs(e.x + (x - e.x) / LOIN[r]! - g.x), pil = u > g.demi && u < g.demi + g.pilier, bar = u <= g.demi && u > g.demi - ferme && (g.demi - u + .5) % g.pas < 1.9; this.barre[r]![x] = pil ? seuil - 16 : bar ? seuil - 7 * Math.cos(u / g.demi * 1.5) : H * 2;
     }
   }
-  composer(e: EtatVille): void {
-    this.ombres(e); const a = this.p.a.data, b = this.p.b.data, o = this.vu, pal = this.pal, leve = e.leve, g = VILLE.grille;
-    // le haut de l'ombre de la grille : au repos elle monte jusqu'en haut de la ville
-    const seuil = 34 + (H + 30 - 34) * leve ** .8, clair = Float32Array.from(RESTE, v => (v + (1.02 - v) * .9 * leve) * e.force * (1 + .12 * leve));
-    for (let i = 0; i < N; i++) {
-      const c = i * 4; if (!a[c + 3]) continue; const y = i / W | 0, x = i - y * W, q = a[c + 1]!, m = q & 15, r = q >> 4, tr = BAYER[(y & 3) * 4 + (x & 3)]!; let t: number, mat = m;
-      if (m === Q.ciel) { const pres = b[c + 2]! / 255; t = .05 + pres * (e.air * .5 + .16 * leve * e.force) + tr * .075; }
-      else {
-        const s = a[c]! / 255, f = a[c + 2]!, w = f === 255 ? 0 : Math.max(e.fenetres[f]!, f % 5 < 2 ? e.veille[r]! * .3 : 0), genre = b[c + 1]!;
-        let l = doux(1.6, -1.6, y - this.bord[r]![x]! + tr * 1.5); const bar = this.barre[r]![x]!; if (bar) { const s0 = seuil + (u => (u < g.demi ? -7 * Math.cos(u / g.demi * 1.5) : -16))(Math.abs(e.x + (x - e.x) / LOIN[r]! - g.x)); l *= 1 - bar * doux(-2, 2, y - s0); }
-        if (genre === 255) { mat = Q.verre; t = w > 0 ? .12 + w * (.4 + .24 * s) + tr * .05 : l * clair[r]! * .2; }
-        else if (genre === 128) { mat = w > .12 ? Q.noir : Q.verre; t = w > .12 ? .14 : l * clair[r]! * .2; }
-        else { const lampe = l * clair[r]! * .82, chez = b[c]! / 255 * w * .62; t = s * (.13 + .02 * r / RANGS + lampe + chez * (1 - Math.min(1, lampe) * .75) + e.air * .1) + tr * .055; }
+  composer(e: EtatVille): void { for (const _ of this.etapes(e)) void _; }
+  /** La même image en deux moitiés, une par pas de jeu. `e` est lu au départ. */
+  *etapes(e0: EtatVille): Generator<void, void, void> {
+    const e: EtatVille = { ...e0, fenetres: this.fen.fill(0) }; this.fen.set(e0.fenetres); this.ombres(e); const a = this.p.a.data, b = this.p.b.data, o = this.vu, pal = this.pal, leve = e.leve, haut = e.air * .5 + .16 * leve * e.force, veille = Float32Array.from(e.veille, v => v * .3);
+    const clair = Float32Array.from(RESTE, v => (v + (1.02 - v) * .9 * leve) * e.force * (1 + .12 * leve) * .82), fond = Float32Array.from(RESTE, (_, r) => .13 + .02 * r / RANGS + e.air * .1);
+    for (let y = 0; y < H; y++) {
+      if (y === 108) yield;
+      for (let x = 0; x < W; x++) {
+        const c = (y * W + x) * 4, q = a[c + 1]!, tr = BAYER[(y & 3) * 4 + (x & 3)]!; let mat = q & 15, t: number; const r = q >> 4;
+        if (mat === Q.ciel) t = .05 + b[c + 2]! / 255 * haut + tr * .075;
+        else {
+          const f = a[c + 2]!, genre = b[c + 1]!; let w = f === 255 ? 0 : e.fenetres[f]!; if (f !== 255 && f % 5 < 2 && veille[r]! > w) w = veille[r]!;
+          let l = (1.6 - (y - this.bord[r]![x]! + tr * 1.5)) / 3.2; l = l < 0 ? 0 : l > 1 ? 1 : l; if (l > 0) { const s = (y - this.barre[r]![x]! + 2) / 4; if (s > 0) l *= s > 1 ? 0 : 1 - s; } l *= clair[r]!;
+          if (genre === 255) { mat = Q.verre; t = w > 0 ? .12 + w * (.4 + .24 * a[c]! / 255) + tr * .05 : l * .24; }
+          else if (genre === 128) { mat = w > .12 ? Q.noir : Q.verre; t = w > .12 ? .14 : l * .24; }
+          else t = a[c]! / 255 * (fond[r]! + l + b[c]! / 255 * w * .62 * (1 - (l > 1 ? 1 : l) * .75)) + tr * .055;
+        }
+        const n = t * TONS | 0, k = (mat * TONS + (n < 0 ? 0 : n > 15 ? 15 : n)) * 3; o[c] = pal[k]!; o[c + 1] = pal[k + 1]!; o[c + 2] = pal[k + 2]!;
       }
-      const n = t * TONS | 0, k = (mat * TONS + (n < 0 ? 0 : n > 15 ? 15 : n)) * 3; o[c] = pal[k]!; o[c + 1] = pal[k + 1]!; o[c + 2] = pal[k + 2]!;
     }
   }
-  sprite(at: Vec2): DrawSprite { return { frame: { surface: { albedo: this.alb, geo: this.geo, mat: this.mat }, ax: 0, ay: 0 }, x: at.x, y: at.y }; }
+  private readonly fen = new Float32Array(256);
+  /** `at` : son coin bas-gauche, au sol. */
+  sprite(at: Vec2): DrawSprite { return { frame: { surface: { albedo: this.alb, geo: this.geo, mat: this.mat }, ax: 0, ay: H - 1 }, x: at.x, y: at.y }; }
 }

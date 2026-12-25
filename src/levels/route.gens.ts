@@ -21,7 +21,7 @@ export class Vivant {
   readonly m: Marcheur; readonly sprite: DrawSprite; readonly puppet: Puppet; at: Vec2; /** quelqu'un croit à cette ombre : son bord s'allume */ cru = false; /** où regarde le géant, une fois retourné */ cap: 1 | -1 = 1;
   /** 0 de dos .. 1 face à nous, au rythme de son propre corps : assis, il se relève d'abord */ tour = 0;
   /** 0 debout .. 1 assis */ assis = 0;
-  private modele: Puppet; private vues = new Map<string, { f: Frame; d: Decoupe }>(); private d!: Decoupe; private depuis = 0; private refus = 0; private de: Vec2[] = [];
+  private modele: Puppet; private vues = new Map<string, { f: Frame; d: Decoupe }>(); private d!: Decoupe; private depuis = 0; private refus = 0; private lu = 0; private de: Vec2[] = [];
   constructor(private w: World, readonly def: VivantDef, abris: Vec2[][]) {
     const kind = def.kind ?? 'marcheur', s = (def.taille ?? 1) * 1.25; this.at = { ...def.at }; this.modele = naitre(kind, def.f ?? 0, s, this.dos, 0, { facing: def.face ?? 1, eyes: 1 }); abris.push(this.de);
     this.sprite = { frame: null as unknown as Frame, x: this.at.x, y: this.at.y }; this.puppet = w.puppet(def.id, { kind, x: this.at.x, screenId: '', scale: s, facing: def.face ?? 1, anim: this.dos, eyes: 0, alpha: .82, forme: def.f ?? 0, floor: { y: this.at.y, dx: 0, dy: 1 } });
@@ -53,7 +53,7 @@ export class Vivant {
     const d = decouper({ ...p, facing: cote, eyes: borne((k - .5) * 3) }, serre), porte = p.anim === 'debout' || p.anim === 'marche'; v = { f: corps(d, porte ? { chose: 'cloche', u: 18 * serre * cote, v: 82 } : {}), d }; if (this.vues.size > 200) this.vues.clear(); this.vues.set(cle, v); return v;
   }
   update(dt: number) {
-    const d = this.def, vers = this.m.turned > 0 && (this.m.facing || this.monte), avant = this.tour * TOUR; this.monte = this.m.turned > this.avantM || this.m.facing; this.avantM = this.m.turned; if (this.refus > 0) this.refus = Math.max(0, this.refus - dt);
+    const d = this.def, vers = this.m.facing || this.m.turned > this.lu, avant = this.tour * TOUR; this.lu = this.m.turned; if (this.refus > 0) this.refus = Math.max(0, this.refus - dt);
     if (vers) this.tour = Math.min(1, this.tour + dt / (d.tourne ?? TOUR)); else if (this.assis > 0) this.assis = Math.max(0, this.assis - dt / ASSIED); else this.tour = Math.max(0, this.tour - dt / (d.tourne ?? TOUR));
     if (vers && this.tour >= 1 && d.assis) this.assis = Math.min(1, this.assis + dt / ASSIED); if (this.tour <= 0) this.depuis = 0;
     const apres = this.tour * TOUR; if (!d.muet && !this.geant && apres > avant) { if (avant < TALON && apres >= TALON) this.son(.55, 1.3); for (const s of PAS) if (avant < s && apres >= s) this.son(.4, 1); }
@@ -62,7 +62,6 @@ export class Vivant {
     this.d = v.d; Object.assign(this.sprite, { frame: v.f, x: this.at.x, y: this.at.y }); this.m.at = this.at; const h = v.d.h * this.tasse, o = couche(d.foyer, this.at.x, this.at.y, 48 * p.scale * (this.geant ? 70 / 48 : 1) * this.tasse); // l'étirement se compte sur l'homme debout : assis, la marionnette est déjà plus basse
     p.x = this.at.x; p.echo = this.cru; p.floor = { y: this.at.y + 1, dx: o.x, dy: o.y }; this.de.splice(0, this.de.length, ...ombre(d.foyer, this.at.x, this.at.y, h, profil(v.d)));
   }
-  private monte = false; private avantM = 0;
   private son(gain: number, rate: number) { this.w.audio.sfx('step_dirt', { x: this.at.x, y: this.at.y, gain, rate }); }
   /** Le géant : son corps et son ombre font le même geste. */
   joue(anim: string) { setAnim(this.modele, anim, { fondu: 0 }); setAnim(this.puppet, anim); }
@@ -93,7 +92,6 @@ export class Porteur {
   constructor(private w: World, readonly i: number, at: Vec2, f: number, foyer: Foyer, abris: Vec2[][], onTurn: () => void) {
     this.x = at.x; this.v = new Vivant(w, { id: 'porteur' + i, at, foyer, call: 'knock', f, taille: .92, porte: true, hold: 0, reach: 19, onTurn }, abris); this.sprite = { frame: this.vue(this.b.w), x: at.x, y: at.y + 1, z: this.b.z }; w.extraSprites.push(this.sprite); this.pose();
   }
-  get ouvert() { return this.k > .9; }
   private vue(w: number) { let f = this.vues.get(w); if (!f) this.vues.set(w, f = battant(this.i, w)); return f; }
   private pose() {
     const l = Math.max(4, Math.round(this.b.w * Math.cos(this.k * Math.PI / 2))), g = this.x - this.b.w / 2, y = this.v.at.y; this.sprite.frame = this.vue(l); this.sprite.x = g + (l >> 1);
@@ -102,9 +100,9 @@ export class Porteur {
   update(dt: number) { this.k = lisse(borne((this.v.tour - .35) / .65)); this.v.at.x = this.x - 13 * this.k; this.v.update(dt); this.pose(); }
 }
 /** Un petit papillon de nuit, deux images. */
-export const PHALENE: readonly Frame[] = [['bb.....bb', 'bBb...bBb', '.bBb.bBb.', '..bnnnb..', '.bB.n.Bb.', '.b..n..b.'], ['.........', '....n....', '..bbnbb..', '..bBnBb..', '...bnb...', '....n....']].map(l => {
-  const w = 9, h = 6, px = () => ({ w, h, data: new Uint8ClampedArray(w * h * 4) }), s = { albedo: px(), geo: px(), mat: px() }, T: Record<string, readonly number[]> = { b: [78, 60, 92], B: [140, 112, 140], n: [30, 20, 40] };
-  l.forEach((r, y) => { for (let x = 0; x < w; x++) { const c = T[r[x]!]; if (!c) continue; const o = (y * w + x) * 4; s.albedo.data.set([...c, 255], o); s.geo.data.set([128, 220, h - y, 255], o); s.mat.data.set([20, 0, 0, 255], o); } }); return { surface: s, ax: 4, ay: h };
+export const PHALENE: readonly Frame[] = [['bbb.....bbb', 'bBBb...bBBb', '.bBBbnbBBb.', '..bbbnbbb..', '.bBBbnbBBb.', '.bbb.n.bbb.', '..b..n..b..'], ['...........', '....b.b....', '...bbnbb...', '...bBnBb...', '...bBnBb...', '....bnb....', '.....n.....']].map(l => {
+  const w = 11, h = 7, px = () => ({ w, h, data: new Uint8ClampedArray(w * h * 4) }), s = { albedo: px(), geo: px(), mat: px() }, T: Record<string, readonly number[]> = { b: [30, 20, 44], B: [74, 52, 84], n: [16, 10, 24] };
+  l.forEach((r, y) => { for (let x = 0; x < w; x++) { const c = T[r[x]!]; if (!c) continue; const o = (y * w + x) * 4; s.albedo.data.set([...c, 255], o); s.geo.data.set([128, 220, h - y, 255], o); s.mat.data.set([20, 0, 0, 255], o); } }); return { surface: s, ax: 5, ay: h };
 });
 
 /** Le bord d'une ombre peinte, quand on y croit : deux fils turquoise qui frémissent. Trois images qui tournent. */

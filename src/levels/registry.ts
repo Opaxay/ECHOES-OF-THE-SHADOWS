@@ -7,7 +7,7 @@ export { type Episode, LEVELS };
 type Factory = (id?: LevelId) => Level;
 interface LevelModule { default: Factory | Level }
 // la liste est figée à la construction : un fichier absent n'y figure pas, d'où le repli
-const found = import.meta.glob<LevelModule>(['./puits.ts', './lavoir.ts', './seuil.ts', './dehors.ts', './toits.ts', './cour.ts', './arche.ts', './dortoir.ts', './fonderie.ts', './lampes.ts', './coulisses.ts', './salle.ts', './dessous.ts', './grenier.ts', './atelier.ts', './porte.ts', './route.ts', './attelage.ts', './fenetre.ts', './fond.ts', './frise.ts', './rond.ts']);
+const found = import.meta.glob<LevelModule>(['./puits.ts', './lavoir.ts', './seuil.ts', './dehors.ts', './toits.ts', './cour.ts', './arche.ts', './dortoir.ts', './fonderie.ts', './lampes.ts', './coulisses.ts', './salle.ts', './dessous.ts', './grenier.ts', './atelier.ts', './porte.ts', './route.ts', './attelage.ts', './fenetre.ts', './murs.ts', './maison.ts', './fond.ts', './frise.ts', './rond.ts']);
 /** Un lieu pas encore écrit n'est qu'un bac à sable : on n'y envoie pas le joueur de lui-même. */
 export const written = (id: string) => `./${id}.ts` in found;
 /** Où commence chaque épisode fini. */

@@ -19,7 +19,7 @@ describe('la porte de la plaine', { timeout: 60_000 }, () => {
   });
   it('au crochet du fil rouge, un géant l\'avale ; on l\'écarte, on lève le fil, et elle s\'envole', () => {
     const p = partie(); p.page(); expect(p.accrocher(P.crocs.fil, 2)).toBe(true); expect(p.sac()).toEqual([]); recule(p); expect(p.r.until(() => p.sons.includes('gasp'), 20)).toBe(true); expect(fini(p, 40)).toBe(false); expect(p.w.flags.porte_recul).toBeUndefined();
-    expect(p.r.use('cloche_o')).toBe(true); expect(p.libre(5)).toBe(true); expect(p.w.flags.porte_cloche).toBe(P.cloche.depart - 1); recule(p); expect(fini(p)).toBe(true); expect(p.w.flags.porte_fin).toBe(1); expect(p.w.puppets.has('vol')).toBe(true); expect(p.cerf()!.castsShadow).toBe(false); dehors(p);
+    expect(p.r.use('cloche_o')).toBe(true); expect(p.libre(5)).toBe(true); expect(p.w.flags.porte_cloche).toBe(P.cloche.depart - 1); recule(p); expect(fini(p)).toBe(true); expect(p.w.flags.porte_fin).toBe(1); expect(p.w.puppets.has('vol')).toBe(true); expect(p.cerf()!.castsShadow).toBe(false); dehors(p); expect(p.airs.join()).toMatch(/couplet 1,porte,.*silence,couplet 0,porte,silence$/);
   });
   it('l\'autre réponse : ramener la cloche dessus. Il recule deux fois d\'abord, et on peut encore l\'ôter', () => {
     const p = partie(); p.page(); p.accrocher(4, 2); p.r.use('cloche_o'); p.libre(5); recule(p); expect(p.r.until(() => p.w.flags.porte_recul === 2, 40)).toBe(true); expect(p.w.flags.porte_fin).toBeUndefined(); expect(fini(p)).toBe(true); expect(p.w.flags.porte_fin).toBe(-1); dehors(p);

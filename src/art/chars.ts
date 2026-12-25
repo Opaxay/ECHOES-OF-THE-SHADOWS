@@ -28,6 +28,11 @@
  *     tend_n (boucle, 6 s) | tord_n (4 s : 'prise' 'force' 'cede' 2,7 s 'lache') : `hand` = main droite, la gauche est en face ; barreaux à 10 px au nord, de ±8 à ±21,6.
  *   sonneur_attend (boucle) sonneur_sonne (2,2 s, 'toll' 0,5 s) sonneur_s_endort sonneur_dort (boucle) sonneur_se_reveille : d'un bloc, sans direction, corde comprise.
  *     Ancre au sol, sous le milieu du bord avant de sa pierre (assise à z 29, estrade à z 9).
+ *   Planche 3, les attelés, vers l'est, jambes et ombre de contact COMPRISES ; `hand` = l'anneau de la bricole, dans le dos, où s'attache la corde.
+ *     attele_e attele2_e (boucles, 4,6 s, le second une main sur la sangle ; mêmes corps, ils tirent avec le même clip).
+ *     tire_e (1,85 s : 'toll' 'tend' 0,4 s 'pas') : l'image `i` se pose à HALAGE_BONDS[i] px du départ (src/art/stride.ts), jamais entre deux, sinon les pieds glissent. force_e : même durée, sur place ('lache').
+ *     detele_e (3 s : 'toll' 0,5 'main' 1,1 'lache' 2,1 = la sangle quitte sa main) -> libre_e (boucle ; c'est `idle_e`, avec ses jambes). rattele_e (3,2 s : 'main' 0,8 'epaule' 1,8) : l'inverse.
+ *     incline_e (3,4 s : 'main' 1,3 'salue' 2,4) : se tient sur sa dernière image.
  * CORBEAU (e w ; vol aussi n s). Suffixe `_item` = tient un éclat de bronze au bec ; `hand` = bout du bec.
  *   idle look (tourne la tête vers nous) stare (nous regarde, en boucle) croak hop takeoff fly glide land drop
  *
@@ -89,7 +94,7 @@ export function loadChars(): Promise<Record<CharId, CharSet>> {
   return (once ??= Promise.all([load('hero'), load('veilleur'), load('corbeau')]).then(([hero, veilleur, corbeau]) => ({ hero, veilleur, corbeau })));
 }
 let late: Promise<void> | null = null;
-/** Les planches de l'épisode 3, fondues dans les mêmes clips : on les attend devant un écran noir, avant d'entrer dans un lieu. Sans elles le jeu tourne : il se rabat sur les poses communes. */
+/** Les planches des épisodes 3 et 6, fondues dans les mêmes clips : on les attend devant un écran noir, avant d'entrer dans un lieu. Sans elles le jeu tourne : il se rabat sur les poses communes. */
 export function lateChars(): Promise<void> {
-  return (late ??= loadChars().then(c => Promise.all((['hero', 'veilleur'] as const).map(async id => { Object.assign(c[id], await load(`${id}2`, c[id])); }))).then(() => undefined, e => { console.warn(e); late = null; }));
+  return (late ??= loadChars().then(c => Promise.all(([['hero', 'hero2'], ['veilleur', 'veilleur2'], ['veilleur', 'veilleur3']] as const).map(async ([id, planche]) => { Object.assign(c[id], await load(planche, c[id])); }))).then(() => undefined, e => { console.warn(e); late = null; }));
 }

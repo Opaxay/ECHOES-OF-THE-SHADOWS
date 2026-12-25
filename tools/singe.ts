@@ -170,7 +170,7 @@ export function singe(lieu: string, graine: number, minutes: number, depart?: Sa
   const step = () => {
     input.update(); w.step(); t += 1 / 60; const p = w.player, c = w.camera.pos;
     for (const [n, v] of Object.entries({ x: p.pos.x, y: p.pos.y, z: p.z, cx: c.x, cy: c.y, lx: w.lantern.pos.x, ly: w.lantern.pos.y, lz: w.lantern.pos.z })) if (!Number.isFinite(v)) dis('valeur folle : ' + n);
-    if (w.inSnuff || p.anim === 'snuffed') pris = true; // pris aussi par les gardiens qu'un lieu mène lui-même
+    if (w.inSnuff || w.jour.active || p.anim === 'snuffed') pris = true; // pris aussi par les gardiens qu'un lieu mène lui-même
     gel = p.frozen && !w.inEcho ? gel + 1 / 60 : 0; if (gel > 60) { dis('héros gelé plus de 60 s'); gel = -1e6; }
     if (tu) { tuT += 1 / 60; if (tuT > 45 && !p.frozen && !w.inEcho) { dis('silence qui ne finit pas', JSON.stringify(tu)); tuT = -1e6; } }
     if (!p.frozen && !w.camera.focus && !w.inSnuff) { const sx = p.pos.x - c.x, sy = p.pos.y - p.z - c.y; horsVue = sx < 0 || sx > VIEW_W || sy - 20 < 0 || sy > VIEW_H ? horsVue + 1 : 0; if (horsVue === 90) dis('héros hors de l\'image', `${p.pos.x.toFixed(0)},${p.pos.y.toFixed(0)}`); }

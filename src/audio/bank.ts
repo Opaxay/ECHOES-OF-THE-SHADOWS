@@ -87,7 +87,7 @@ export const BANK: Record<SfxId, Mix> = {
   plume_trait: m('menu', -5, { vary: .9, poly: 2 }), plume_gratte: m('menu', -4, { vary: .8, poly: 2 }), plume_trempe: m('menu', -6, { vary: .8, poly: 1 }), plume_goutte: m('menu', -3, { vary: 1, poly: 1 }), plume_tombe: m('menu', -4, { vary: .4, poly: 1 }),
   page_dechire: m('menu', -2, { vary: .2, poly: 2 }), page_tourne: m('menu', -4, { vary: .5, poly: 2 }), livre_leve: m('menu', -4, { vary: .4, poly: 1 }),
   // une salle pleine n'est jamais plus forte que ce qui se joue devant elle
-  applause: m('monde', -11, { reach: 420 }), applause_end: m('monde', -11, { vary: .3, poly: 1, wet: .25, reach: 420 }), clap: m('monde', -10, { vary: 1.4, poly: 4, rank: 0, wet: .4, reach: 260 }), audience: m('monde', -4, { reach: 420 }), audience_cough: m('monde', -4, { vary: .8, poly: 1, wet: .5, reach: 320 }),
+  applause: m('monde', -12, { reach: 420 }), applause_end: m('monde', -12, { vary: .3, poly: 1, wet: .25, reach: 420 }), clap: m('monde', -10, { vary: 1.4, poly: 4, rank: 0, wet: .4, reach: 260 }), audience: m('monde', -6, { reach: 420 }), audience_cough: m('monde', -4, { vary: .8, poly: 1, wet: .5, reach: 320 }),
   seat_up: m('monde', -2, { vary: 1.6, poly: 6, wet: .5, reach: 420 }), curtain_fall: m('monde', -2, { vary: .3, poly: 1, wet: .4, reach: 320 }), curtain_rise: m('monde', -4, { vary: .3, poly: 1, wet: .35, reach: 320 }), prompter_breath: m('monde', 3, { vary: .3, poly: 1, wet: .25, reach: 260, rank: 2 }),
   // le soleil prévient sans couvrir les pas, qui disent où l'on est
   sun_pale: m('devant', -1), sun_fade: m('devant', -2, { vary: .4, poly: 1, rank: 2 }), sun_wake: m('devant', -5, { vary: .4, poly: 1 }),

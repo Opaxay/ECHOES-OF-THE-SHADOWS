@@ -3,12 +3,14 @@
  * Même corps que le veilleur, jambes comprises : ils sont trop nombreux pour qu'on pose leurs pieds un par un. Le jeu les déplace donc par bonds entiers (src/art/stride.ts, HALAGE) : le pied peint et le pied au sol restent d'accord.
  * Chaque clip repart exactement de l'étoffe où le précédent l'a laissée : on ne voit pas la couture.
  */
-import { ramp, noise } from '../paint/kit';
-import { M, VSim, buildVeilleur, vrig, type Peau, type VPose, type VRig } from './veilleur';
+import { makeSurface, noise, ramp } from '../paint/kit';
+import { M, VSim, bell, buildVeilleur, stone, vrig, type Peau, type VEnv, type VPose, type VRig } from './veilleur';
+import { VIEUX } from './gardiens';
 import { P, breath, shade } from './veilleur_clips';
+import type { Capsule } from './cloth';
 import { Mesh, type CMat } from './mesh';
-import { shoot } from './pixel';
-import { type V, add, at, clamp, deg, keys, lerp, mix, mul, norm, cross, smooth, sub, TAU, type Bone, type Ease } from './math';
+import { shoot, trim } from './pixel';
+import { ROOT, type V, add, at, child, clamp, deg, keys, lerp, mix, mul, norm, cross, smooth, sub, TAU, type Bone, type Ease } from './math';
 import type { Baked, Jobs, Shot } from './types';
 import { compose } from '../../src/art/chars';
 import { HALAGE, HALAGE_BONDS, SQUASH, torsoYaw, yawOf } from '../../src/art/stride';
@@ -45,12 +47,12 @@ function pose0(j: Jeu, T: number, gust: number, way: number | undefined = ROUTE)
 }
 interface Clip extends Jeu { n: number; /** durée, s */ T: number; loop?: boolean; events?: Record<number, string>; ring?: (i: number) => number;
   /** la bricole à l'instant t : sur lui (rien), ailleurs (ses points), ou plus là (null) */ sangle?: (t: number, r: VRig) => V[] | null;
-  /** la pose de départ de l'étoffe, et celle où elle doit finir */ de: () => VSim; vers?: () => VSim; peau?: Peau; retouche?: (m: Mesh, t: number, r: VRig) => void; semelles?: boolean; nu?: boolean; cadre?: { w: number; h: number; ax: number; ay: number } }
+  /** la pose de départ de l'étoffe, et celle où elle doit finir */ de: () => VSim; vers?: () => VSim; peau?: Peau; retouche?: (m: Mesh, t: number, r: VRig) => void; semelles?: boolean; cadre?: { w: number; h: number; ax: number; ay: number } }
 const SOMBRE = () => shade(0).frame;
 export function cuire(c: Clip): Baked {
   const N = c.loop ? c.n : c.n - 1, sim = c.de(), but = c.vers && photo(c.vers()), toi = toiles(sim), shots: Shot[] = [], ombre = SOMBRE();
   for (let i = 0; i < c.n; i++) {
-    const t = i / N, p = c.pose(t), m = new Mesh(), r = vrig(p, LACET, ROUTE), b = buildVeilleur(m, r, sim, p, c.nu ? 1e4 : c.ring?.(i) ?? 0, true, c.peau), s = c.sangle ? c.sangle(t, r) : SANGLE.map(q => at(r.chest, q)), h = at(r.chest, ATTACHE);
+    const t = i / N, p = c.pose(t), m = new Mesh(), r = vrig(p, LACET, ROUTE), b = buildVeilleur(m, r, sim, p, c.ring?.(i) ?? 0, true, c.peau), s = c.sangle ? c.sangle(t, r) : SANGLE.map(q => at(r.chest, q)), h = at(r.chest, ATTACHE);
     if (s) { bande(m, s); if (!c.sangle || s.length === SANGLE.length) anneau(m, add(s[0]!, mul(sub(h, at(r.chest, SANGLE[0]!)), 1))); }
     c.retouche?.(m, t, r); let frame = shoot(m, { w: 230, h: 160, ax: 115, ay: 120, ss: 4, crumb: 30, ...c.cadre });
     // l'ombre de contact est dans l'image : un pied levé n'en a pas
@@ -132,6 +134,73 @@ const T3 = 3.4, corpsIncline = pose(DEBUT, [
 const incline = (t: number): VPose => { const s = t * T3, q = corpsIncline(s), k = smooth(0, .25, s), r = pied([[.5, .82, LIEU.R, -4, 3.5]], s, 0, 6), l = pied([[.96, 1.22, LIEU.L, 4, 3]], s, 0); return { ...q, frx: lerp(PLI.frx, -5.4, smooth(.5, .8, s)), flx: lerp(PLI.flx, 5.4, smooth(.9, 1.2, s)), fry: lerp(PLI.fry, r.y, k), frz: lerp(PLI.frz, r.z, k), frp: lerp(PLI.frp, r.p, k), fly: l.y, flz: l.z, flp: l.p }; };
 const coup = (i0: number, k: number) => (i: number) => (i < i0 || i > i0 + 4 ? 0 : (i & 1 ? 1 : -1) * (i0 + 5 - i) * k);
 
+// ── le vieil homme ──
+/** Tombé en avant, vers l'est, un bras devant lui. Le front contre la terre : on ne verra jamais son visage. */
+const TOMBE = P({ ryaw: 0, hx: 0, hy: -15, hz: 7.6, hpitch: 86, hroll: 0, lean: 3, twist: -5, side: 5, bp: 95, br: 0, by: 0, rx: -13, ry: 51, rz: 3, lx: 17, ly: -26, lz: 3, rc: .25, lc: .3, rb: -4, lb: 0, elb: .5, frx: -5.5, fry: -55, frz: 6, frp: 72, flx: 8, fly: -51, flz: 5.6, flp: 78, plat: 0 });
+const CAP = 81;
+/** Couché, le linceul lui sert de couverture : l'étoffe repose sur le corps, puis sur le sol. */
+class Gisant extends VSim {
+  private plat = 0;
+  constructor(p: VPose, yaw: number, env: VEnv) { super(p, yaw, env); }
+  override caps(r: VRig): Capsule[] { const k = 1 - this.plat, t = at(r.chest, [0, 0, 32]); return [...super.caps(r).slice(0, -1), { a: t, b: at(r.chest, [0, 0, 35]), ra: 7, rb: 6.4 }].map(c => ({ ...c, a: [c.a[0], c.a[1], c.a[2] * k] as V, b: [c.b[0], c.b[1], c.b[2] * k] as V, ra: c.ra * k + .01, rb: c.rb * k + .01 })); }
+  override step(p: VPose, yaw: number, dt: number, way?: number) { this.plat = p.plat ?? 0; return super.step(p, yaw, dt, way); }
+}
+let couche: Souple | null = null;
+/** L'étoffe est lâchée d'en haut, tirée vers ses pieds comme par la chute ; on n'en garde que la fin, quand plus rien ne bouge. */
+function allonge(): Gisant {
+  const s = new Gisant(TOMBE, CAP, { ...doux, gust: 0, period: 4 });
+  if (!couche) {
+    const sol = child(ROOT, [0, 0, 0], CAP * deg), r = vrig(TOMBE, CAP, CAP);
+    for (const [c, haut, long, large, ouvre, pli] of [[s.shroud, 7, .94, 13, 1.42, 1], [s.skirt, -13, .94, 9, Math.PI - .1, 0]] as const) for (let a = 0; a < c.cols; a++) { const an = lerp(-ouvre, ouvre, a / (c.cols - 1)), dos = .5 + .5 * Math.cos(lerp(-Math.PI, Math.PI, a / (c.cols - 1))), L = (pli ? 49 + 41 * dos ** 1.6 : 27) * long; for (let q = 1; q < c.rows; q++) { const k = q / (c.rows - 1), p = at(sol, [Math.sin(an) * (large + 6 * k), haut - L * k, r.hip.o[2] + 3 + (pli ? 9 : 5) * dos + 1.6 * Math.sin(an * 5 + k * 4)]), e = c.id(q, a) * 3; c.p[e] = p[0]; c.p[e + 1] = p[1]; c.p[e + 2] = p[2]; } }
+    for (let t = 0; t < 3; t += DT) { s.step(TOMBE, CAP, DT, CAP); if (t < 1.2) for (const c of toiles(s)) for (let e = 0; e < c.v.length; e++) c.v[e] = c.v[e]! * .94; } couche = photo(s);
+  }
+  toiles(s).forEach((c, a) => { c.p.set(couche!.shroud[a]!); c.v.fill(0); }); s.step(TOMBE, CAP, 1e-4, CAP); return s;
+}
+/** Ce qui fut pierre se défait en cendre ; le tissu, lui, reste. */
+const cendre = (c: CMat, k: number, seed: number): CMat => ({ ...c, cut: (u, v, w) => noise(u * 2.4 + w * .3, v * .5, seed) * .7 + noise(u * 6, v * 1.3 + w, seed + 1) * .3 < k * 1.15 - .1, alt: undefined });
+const CRANE = stone(1.6, .3, 47);
+const pierre = (c: CMat) => c.ramp === CRANE.ramp || c === M.bande;
+const defaire = (m: Mesh, k: number) => { if (k <= 0) return; const l = new Map([...new Set(m.M)].filter(pierre).map((c, i) => [c, cendre(c, k, 3 + i * 2)])); m.M = m.M.map(c => l.get(c) ?? c); };
+/** L'ombre de contact de ce qui touche le sol, à sa forme ; tramée au bord comme celle des pieds. */
+function auSol(m: Mesh, bas = 9, sauf: (c: CMat) => boolean = () => false): ReturnType<typeof trim> {
+  const w = 230, h = 90, ax = 115, ay = 45, s = makeSurface(w, h), d = new Float32Array(w * h).fill(99);
+  for (let t = 0; t < m.I.length; t++) { const k = m.I[t]!; if (m.P[k * 3 + 2]! > bas || sauf(m.M[Math.floor(t / 3)]!)) continue; const x = Math.round(m.P[k * 3]! + ax), y = Math.round(m.P[k * 3 + 1]! * SQUASH + ay); for (let v = -3; v <= 3; v++) for (let u = -5; u <= 5; u++) { const X = x + u, Y = y + v; if (X >= 0 && X < w && Y >= 0 && Y < h) d[Y * w + X] = Math.min(d[Y * w + X]!, Math.hypot(u, v * 1.7)); } }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const e = d[y * w + x]!; if (e > 4.6 || (e > 2.4 && (x + y) & 1)) continue; const i = (y * w + x) * 4; s.albedo.data.set([14, 16, 34, 255], i); s.geo.data.set([128, 255, 0, 255], i); s.mat.data[i + 3] = 255; }
+  return trim({ surface: s, ax, ay });
+}
+const CADRE = { w: 230, h: 120, ax: 115, ay: 90, ss: 4, crumb: 24 };
+function peintVieux(s: Gisant, p: VPose, k: number): Shot {
+  const m = new Mesh(), r = vrig(p, CAP, CAP);
+  buildVeilleur(m, r, s, p, 0, true, VIEUX, (m, _b) => { m.ell(r.chest, [0, -.4, 33.4], [6.4, 6.8, 7.8], CRANE, 18); const col = Array.from({ length: 13 }, (_, i): V => { const a = i / 12 * TAU; return at(r.chest, [Math.sin(a) * 7.4, 3 - Math.cos(a) * 6.6, 27 + 1.6 * Math.sin(a * 2 + 1)]); }); m.tube(col, 2, { ...VIEUX.linceul, cut: undefined, base: .56 }, 7); });
+  defaire(m, k);
+  bande(m, SANGLE.map(q => at(r.chest, q))); const h = at(r.chest, ATTACHE); anneau(m, h);
+  return { frame: compose(auSol(m, 9, k > .55 ? pierre : undefined), shoot(m, CADRE)), hand: [h[0], h[1] * SQUASH, h[2]] };
+}
+const gisant = (): Baked => ({ fps: 1, loop: true, shots: [peintVieux(allonge(), TOMBE, 0)] });
+/** Trois secondes. Le dos s'abaisse comme on finit d'expirer, et ne remonte pas. */
+function part(): Baked {
+  const T = 3, n = 31, s = allonge(), k = keys<{ plat: number; mort: number }>({ plat: 0, mort: 0 }, [[0, {}], [.4, { mort: .06 }], [.9, { plat: .34, mort: .4 }], [1.7, { plat: .8, mort: .86 }], [2.3, { plat: .9, mort: 1.1 }], [3, { plat: .92 }]]), shots: Shot[] = [], etat = (t: number): VPose => { const q = k(t); return { ...TOMBE, plat: q.plat, hz: lerp(7.6, 1.4, smooth(0, .92, q.plat)) }; };
+  for (let i = 0; i < n; i++) { const t = i / (n - 1) * T; shots.push(peintVieux(s, etat(t), k(t).mort)); for (let q = 0; q < T / (n - 1); q += DT) s.step(etat(t + q), CAP, DT, CAP); }
+  return { fps: (n - 1) / T, loop: false, shots, events: { 5: 'cendre', 18: 'etoffe' } };
+}
+/** Sa cloche. Sur le flanc, elle roule sur sa lèvre : on voit dedans, et il n'y a personne. */
+const PATINE: Peau = { ...VIEUX, cloche: { ...VIEUX.cloche, cut: undefined, tex: M.cloche.tex } };
+const cloche = (pose: Bone): Shot => { const m = new Mesh(); bell(m, pose, PATINE); return { frame: compose(auSol(m, 5), shoot(m, { ...CADRE, w: 90, ax: 45, h: 80, ay: 60 })) }; };
+const COUCHEE = Math.atan2(12.9 - 8.6, 15);
+const roule = (): Baked => ({ fps: 8, loop: true, stride: Math.round(TAU * 12.9), shots: Array.from({ length: 12 }, (_, i) => { const couchee = child(child(ROOT, [0, 7, 12.9 * Math.cos(COUCHEE)], -50 * deg), [0, 0, 0], 0, -Math.PI / 2 - COUCHEE); return cloche(child(couchee, [0, 0, 0], i / 12 * TAU)); }) });
+const debout = (): Baked => ({ fps: 1, loop: true, shots: [cloche(child(ROOT, [0, 0, 0], .7))] });
+
+// ── les places vides ──
+/** Une sangle qui pend à la chaîne, sans personne dedans. La petite est neuve. */
+const NEUF: CMat = { ...CUIR, ramp: ramp('24121a 5a3226 9c6238 d49a58 f8dc9c'), base: .68 };
+function vide(k: number, cuir: CMat, haut: number): Baked {
+  const m = new Mesh(), o: V = [0, 0, haut - 7 - 13.5 * k], l = Array.from({ length: 10 }, (_, i): V => { const a = i / 10 * TAU, c = Math.cos(a), x = Math.sin(a) * (c > 0 ? 7 + 1.4 * c : 7.8 - 1 * c) * k; return add(o, [x * .86, x * .5 + 1.2 * Math.cos(a * 2), c * 13.5 * k]); });
+  const c = courbe(l), n = c.length, rows = Array.from({ length: n + 1 }, (_, i) => { const p = c[i % n]!, t = norm(sub(c[(i + 1) % n]!, c[(i + n - 1) % n]!)), w = norm(cross(t, norm(sub(p, o)))); return [-1, 0, 1].map(q => add(p, mul(w, q * 2.1 * Math.max(.72, k)))); });
+  m.grid(rows, cuir, (i, j) => [j - 1, i * 1.6, 0]); anneau(m, add(o, [0, 0, 13.5 * k + 2]));
+  m.tube(Array.from({ length: 5 }, (_, i): V => [.4 * Math.sin(i), 0, lerp(haut - 3.6, haut, i / 4)]), 1.1, FER, 6);
+  return { fps: 1, loop: true, shots: [{ frame: shoot(m, { ...CADRE, w: 60, ax: 30, h: 70, ay: 60, crumb: 8 }), hand: [0, 0, haut] }] };
+}
+
 export function attelesJobs(): Jobs {
   const pas = { n: HALAGE.images, T: HALAGE.duree, de: REPOS, vers: REPOS };
   return {
@@ -140,6 +209,10 @@ export function attelesJobs(): Jobs {
     force_e: () => cuire({ ...pas, pose: force, events: { 2: 'toll', 5: 'tend', 18: 'lache' } }),
     detele_e: () => cuire({ pose: detele, n: 31, T: T1, de: REPOS, vers: VEILLE, sangle: sangleOtee, vent: 4, ring: coup(5, .3), events: { 5: 'toll', 9: 'pas', 11: 'main', 21: 'lache', 24: 'pas' } }),
     rattele_e: () => cuire({ pose: rattele, n: 33, T: T2, de: VEILLE, vers: REPOS, sangle: sangleReprise, vent: 4, events: { 8: 'main', 18: 'epaule', 22: 'pas', 25: 'pas' } }),
+    // sorti du rang, il attend debout ; mêmes images d'étoffe que `idle_e`, mais avec ses jambes
+    libre_e: () => cuire({ pose: breath, n: 12, T: 12 / 4.5, loop: true, de: VEILLE, sangle: () => null }),
+    vieux_gisant: gisant, vieux_part: part, vieux_cloche_roule: roule, vieux_cloche_debout: debout,
+    bricole_vide: () => vide(1, CUIR, 33), bricole_petite: () => vide(.56, NEUF, 33),
     incline_e: () => cuire({ pose: incline, n: 35, T: T3, de: REPOS, vent: 7, events: { 8: 'pas', 13: 'main', 24: 'salue' } }),
   };
 }

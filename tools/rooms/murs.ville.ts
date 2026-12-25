@@ -93,9 +93,10 @@ for (let r = 8; r >= 0; r--) {
 }
 // une fenêtre cachée par le toit d'en bas ne compte pas
 const vues = vitres.filter(v => { let n = 0; for (let j = 0; j < v.h; j++) for (let i = 0; i < v.w; i++) { const X = v.x + i, Y = v.y + j; if (X >= 0 && X < W && Y >= 0 && Y < H && rang[Y * W + X] === v.r && genre[Y * W + X]! >= 128) n++; } return n > 0; });
-// l'ordre des réponses : une seule, au milieu de la colline ; quelques-unes, loin l'une de l'autre ; puis toutes, de proche en proche et au hasard
-const RO = rng(4), une = vues.reduce((a, b) => (Math.hypot(b.x - 196, (b.y - 118) * 2) < Math.hypot(a.x - 196, (a.y - 118) * 2) ? b : a)); une.o = 0;
-const dix: Vitre[] = []; for (const [x, y] of [[300, 146], [96, 158], [262, 92], [420, 150], [150, 108], [336, 104], [36, 176], [225, 74], [452, 184], [178, 166]]) { const v = vues.filter(q => q !== une && !dix.includes(q)).reduce((a, b) => (Math.hypot(b.x - x!, b.y - y!) < Math.hypot(a.x - x!, a.y - y!) ? b : a)); v.o = dix.length + 1; dix.push(v); }
+const nette = (v: Vitre) => { for (let j = 0; j < v.h; j++) for (let i = 0; i < v.w; i++) if (rang[(v.y + j) * W + v.x + i] !== v.r || genre[(v.y + j) * W + v.x + i]! < 128) return false; return v.w > 3; }, nettes = vues.filter(nette);
+// l'ordre des réponses : une seule, à droite de la grille, dans le noir, avec quelqu'un dedans ; quelques-unes, loin l'une de l'autre ; puis toutes, de proche en proche et au hasard
+const RO = rng(4), une = nettes.reduce((a, b) => (Math.hypot(b.x - 297, (b.y - 148) * 2) < Math.hypot(a.x - 297, (a.y - 148) * 2) ? b : a)); une.o = 0;
+const dix: Vitre[] = []; for (const [x, y] of [[186, 150], [96, 158], [262, 92], [420, 150], [150, 108], [336, 104], [36, 176], [225, 74], [452, 184], [178, 166]]) { const v = nettes.filter(q => q !== une && !dix.includes(q)).reduce((a, b) => (Math.hypot(b.x - x!, b.y - y!) < Math.hypot(a.x - x!, a.y - y!) ? b : a)); v.o = dix.length + 1; dix.push(v); }
 const reste = vues.filter(v => v !== une && !dix.includes(v)).map(v => ({ v, k: Math.hypot(v.x - une.x, (v.y - une.y) * 1.6) / 300 + RO() * .8 })).sort((a, b) => a.k - b.k); reste.forEach((q, n) => { q.v.o = 11 + Math.floor(n / reste.length * 243); });
 for (const v of vues) {
   const e = ECH[v.r]!, ray = 3 + 9 * e; for (let y = Math.floor(v.y - ray); y < v.y + v.h + ray * 1.3; y++) for (let x = Math.floor(v.x - ray); x < v.x + v.w + ray; x++) {

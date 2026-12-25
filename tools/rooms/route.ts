@@ -71,8 +71,8 @@ export function peindreRoute() {
   for (const { id, h } of CHOSES_AU_SOL) { const c = chose(id), p = pli(c.pli), f = DESSINS[id]; nuit.couche(foyer(p), c.x, c.y, h, 74, (u, z) => f(u, z) !== null, dansPli(p)); }
   for (const g of gens) nuit.couche(foyer(g.p), g.x, g.y, g.decoupe.h, 60, dedans(g.decoupe), dansPli(g.p));
   // ceux qui bougeront laissent du vert sous leur ombre, et rien dans le masque
-  const mobiles = [V.lampe1, V.banc1, V.lampe2, ...V.bancs].map((q, i) => { const p = i < 2 ? pli('faille') : pli('arbre'); return { q, p, e: i < 2 ? 1 : TAILLE }; });
-  for (const { q, p, e } of mobiles) { const c = decouper(naitre('voisin', q.f, 1.25 * e, 'ecoute')); nuit.couche(foyer(p), q.x, q.y, c.h, 30, dedans(c), dansPli(p), nuit.mobile); }
+  const mobiles = [V.lampe1, V.banc1, V.lampe2, ...V.bancs].map((q, i) => { const p = i < 2 ? pli('faille') : pli('arbre'); return { q, p, e: i < 2 ? 1 : TAILLE, face: q === V.lampe2 ? -1 as const : 1 as const }; });
+  for (const { q, p, e, face } of mobiles) { const c = decouper(naitre('marcheur', q.f, 1.25 * e, 'de_dos', 0, { facing: face })); nuit.couche(foyer(p), q.x, q.y, c.h, 30, dedans(c), dansPli(p), nuit.mobile); }
   V.portes.forEach((q, i) => { const b = BATTANT[i]!; nuit.couche(foyer(pli('champ')), q.x, q.y, b.z + b.h, 17, u => Math.abs(u) <= b.w / 2, undefined, nuit.mobile); });
   { const g = decouper(naitre('eteigneur', 0, 1.2, 'debout')); nuit.couche(foyer(pli('champ')), V.geant.x, V.geant.y, g.h, 40, dedans(g), dansPli(pli('champ')), nuit.mobile); }
   // 2. le sol

@@ -113,14 +113,15 @@ export default function grenier(): Level {
   /** Il se remet en marche, monte par où l'on montait, et sa lampe passe au-dessus des cloisons : une fois, une seule, elle porte jusqu'au pignon. */
   function* partirDeHaut(): Script {
     const def: RondeDef = { id: 'veille', path: MONTEE, ...ALLURE, radius: 250, relief: true, from: 0, bell: false, loop: false, prints: false, pauses: [{ at: 3, seconds: 6.5 }], onEnd: () => { porte = true; } };
-    const r = ronde = w.ronde(def); devenir('regarde', 'regarde'); let vu = false;
+    // tant que l'image est ailleurs, il ne bouge pas : on ne perd personne hors du cadre
+    const p = w.player, r = ronde = w.ronde(def); devenir('regarde', 'regarde'); let vu = false;
     while (!porte) {
       const k = borne((r.at.x - MONTEE[1]!.x) / (MONTEE[2]!.x - MONTEE[1]!.x)), haut = r.travelled > 40 ? r.at.y < A ? 1 : k : 0; def.height = ALLURE.height + HAUT * haut; def.radius = 250 + 340 * doux(haut);
-      if (!vu && haut > .55) { vu = true; vague.tous = 0; w.camera.focus = { x: 560, y: 356 }; w.audio.sfx('gasp', { gain: .5, rate: .82 }); }
+      if (!vu && haut > .55) { vu = true; vague.tous = 0; p.frozen = true; p.vel.x = p.vel.y = 0; p.facing = 'w'; p.anim = 'look_up'; w.camera.focus = { x: 560, y: 356 }; w.audio.sfx('gasp', { gain: .5, rate: .82 }); }
       // d'abord ceux d'à côté, puis on lève les yeux jusqu'au pignon
       if (vague.tous !== null && vague.tous > 3.2) w.camera.focus = { x: 380, y: Math.max(136, 356 - (vague.tous - 3.2) * 70) }; yield 0;
     }
-    son('door_open', { x: SEUIL.x, y: P.mezza.y0 }, .35, .7); yield 2.2; w.camera.focus = null;
+    son('door_open', { x: SEUIL.x, y: P.mezza.y0 }, .35, .7); yield 2.2; w.camera.focus = null; yield .7; p.anim = null; p.frozen = false;
   }
 
   return {

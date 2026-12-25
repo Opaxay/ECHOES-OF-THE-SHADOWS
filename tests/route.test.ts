@@ -44,6 +44,10 @@ describe('la route', { timeout: 120_000 }, () => {
     for (const [id, at] of Object.entries(ROUTE.spawn)) { const { w } = start(id); expect(w.shade(at), id).toBeGreaterThan(.95); expect(w.player.frozen, id).toBe(false); }
     for (const k of ['faille', 'arbre', 'champ', 'portes'] as const) { const j = start(k); expect(suite[k](j), k).toBe(true); expect(j.defaits(), k).toBe(0); }
   });
+  it('la lanterne oubliée à un pli nous attend au suivant', () => {
+    const { w, r, par, geste, monte } = start(), p = pli('start'); r.putLantern(136, 420); expect(w.lantern.carried).toBe(false); w.player.pos = { x: p.x + 656, y: p.y + 192 }; expect(monte('start')).toBe(true); expect(w.player.hasLantern && w.lantern.carried).toBe(true);
+    par('faille', [[276, 300], [362, 300]]); geste('raise'); r.wait(4.6); expect(w.beliefs.corridor(pli('faille').x + 358, 232)).not.toBe(null);
+  });
   it('les mauvais gestes ne font rien', () => {
     { const { w, r, par, geste } = start('faille'); par('faille', [[276, 300], [362, 300]]); geste('veil'); r.wait(4); expect(w.beliefs.corridor(pli('faille').x + 358, 232)).toBe(null); geste('bell'); r.wait(4); expect(w.beliefs.corridor(pli('faille').x + 358, 232)).toBe(null); }
     // l'ombre d'un seul s'arrête trop tôt
