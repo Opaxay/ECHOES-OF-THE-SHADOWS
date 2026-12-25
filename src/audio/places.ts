@@ -7,12 +7,13 @@ import { PLAN as DORTOIR_PLAN, TACHES, VEST } from '../levels/dortoir.room';
 import { FONDERIE_GEO } from '../levels/fonderie.room';
 import { LAMPES_GEO, SOLEIL_COIN } from '../levels/lampes.room';
 import { LAVOIR_GEO } from '../levels/lavoir.room';
+import { PLAN as MURS_PLAN, pan } from '../levels/murs.room';
 import { PUITS_GEO } from '../levels/puits.room';
 import { PLAN as SEUIL_PLAN } from '../levels/seuil.room';
 import { CORDES, PLAN as TOITS_PLAN } from '../levels/toits.room';
 import type { ExtraId } from './bank';
 
-export type PlaceId = 'puits' | 'lavoir' | 'maison' | 'dehors' | 'toits' | 'cour' | 'arche' | 'dortoir' | 'fonderie' | 'lampes' | 'salle' | 'porte' | 'route' | 'fond' | 'rond';
+export type PlaceId = 'puits' | 'lavoir' | 'maison' | 'dehors' | 'toits' | 'cour' | 'arche' | 'dortoir' | 'fonderie' | 'lampes' | 'salle' | 'porte' | 'route' | 'murs' | 'fond' | 'rond';
 export type SpaceId = PlaceId | 'souvenir';
 export type BedId = 'fire' | 'water' | 'wind' | 'hum' | 'crowd';
 
@@ -55,6 +56,8 @@ export const SPACES: Record<SpaceId, Space> = {
   dehors: RUE, porte: RUE,
   // la plaine : rien où rebondir. Le son part et ne revient pas
   route: { rt: [.5, .6, .5, .35, .2, .12], pre: .07, build: .2, edge: .9, wet: .14, early: [] },
+  // des façades d'un seul côté : une réponse proche et nette, puis la nuit prend le reste
+  murs: { rt: [.7, .9, .8, .55, .32, .18], pre: .012, build: .05, edge: .85, wet: .3, early: [[.021, .6, -.35, 4200], [.034, .42, .25, 3200], [.058, .34, -.55, 2600], [.31, .12, .6, 1300]] },
   // en l'air entre les cheminées : quelques pans de mur répondent, chacun à sa distance, puis plus rien
   toits: { rt: [.7, 1., .9, .6, .35, .2], pre: .11, build: .09, edge: .95, wet: .3, early: [[.061, .5, .5, 2600], [.13, .42, -.6, 2200], [.24, .32, .35, 1700], [.41, .24, -.4, 1200], [.78, .13, .2, 900]] },
   // quatre murs de pierre, un puits de ciel : le son rebondit de l'un à l'autre et s'échappe par le haut
@@ -159,10 +162,12 @@ export const PLACES: Record<PlaceId, Place> = {
     events: [e('eteignoir', 4, [90, 170, 240, 322, 400, 480, 560].map((x, i) => ({ x, y: W.nord - [20, 90, 50, 130, 60, 110, 30][i]! }))), e('pierre_travaille', 1, [{ x: mid(W.pilierO), y: W.nord }, { x: mid(W.pilierE), y: W.nord }])],
   },
   // les coulisses, la salle, le dessous : un seul bâtiment, un seul air. Ce qui y vit (le public, les cordages qu'on tire) appartient au jeu
-  salle: { wind: 'fond_theatre', draft: 'soupirail', beds: { wind: -15 }, every: [60, 90], sources: [], events: [], own: ['applause', 'applause_end', 'clap', 'audience', 'audience_cough', 'seat_up', 'curtain_fall', 'curtain_rise', 'prompter_breath'] },
+  salle: { wind: 'fond_theatre', draft: 'soupirail', beds: { wind: -15 }, every: [60, 90], sources: [], events: [], own: ['applause', 'applause_end', 'clap', 'audience', 'audience_cough', 'seat_up', 'curtain_fall', 'curtain_rise', 'prompter_breath', 'plank_fall', 'applause_below'] },
   // le vent de la rue, sans la rue ; dedans, le livre et la plume
   porte: { wind: 'fond_dehors', draft: 'breche', beds: { wind: -13 }, every: [60, 90], sources: [], events: [], own: ['plume_trait', 'plume_gratte', 'plume_trempe', 'plume_goutte', 'plume_tombe', 'page_dechire', 'page_tourne', 'livre_leve'] },
   route: { wind: 'fond_dehors', draft: 'breche', beds: { wind: -11 }, every: [60, 90], sources: [], events: [], own: ['sun_pale', 'sun_fade', 'sun_wake', 'chiffon', 'foule_ombres'] },
+  // la nuit, sans musique : l'air tient seul. L'eau ne s'entend qu'au bord du fossé. Aucun évènement : le décor ne parle pas à la place des gens
+  murs: { wind: 'fond_murs', draft: 'ruelle', beds: { wind: -11 }, every: [60, 90], sources: [s('eau_noire', mid(MURS_PLAN.fosse), pan('rempart').n + 24, 105, -5)], events: [], own: ['rails_loin', 'mille_volets', 'grille_claque', 'craie', 'ombres_plongent', 'mains_prises'] },
   // le puits encore, sans musique : ce qu'on y entend est nu, et plus rare
   fond: {
     wind: 'fond_puits', draft: 'margelle', beds: { wind: -11 }, every: [30, 60], own: ROND,
@@ -174,7 +179,7 @@ export const PLACES: Record<PlaceId, Place> = {
 /** Le lieu se devine à la musique demandée, à moins que le jeu ne l'annonce par `place()`. */
 export const PLACE_OF: Partial<Record<MusicId, PlaceId>> = { menu: 'puits', puits: 'puits', lavoir: 'lavoir', maison: 'maison', ciel: 'dehors', toits: 'toits', cour: 'cour', arche: 'arche', dortoir: 'dortoir', fonderie: 'fonderie', lampes: 'lampes', coulisses: 'salle', salle: 'salle', dessous: 'salle', porte: 'porte', route: 'route', attelage: 'route', matin: 'fond' };
 /** morceau attendu dans chaque lieu, à préparer dès l'entrée */
-export const THEME: Record<PlaceId, MusicId> = { puits: 'puits', lavoir: 'lavoir', maison: 'maison', dehors: 'ciel', toits: 'toits', cour: 'cour', arche: 'arche', dortoir: 'dortoir', fonderie: 'fonderie', lampes: 'lampes', salle: 'salle', porte: 'porte', route: 'route', fond: 'matin', rond: 'matin' };
+export const THEME: Record<PlaceId, MusicId> = { puits: 'puits', lavoir: 'lavoir', maison: 'maison', dehors: 'ciel', toits: 'toits', cour: 'cour', arche: 'arche', dortoir: 'dortoir', fonderie: 'fonderie', lampes: 'lampes', salle: 'salle', porte: 'porte', route: 'route', murs: 'silence', fond: 'matin', rond: 'matin' };
 /** Lieux qui n'ont pas d'air à eux : ils prennent celui d'un lieu bâti pareil, sans rien de son décor. Sinon le lieu d'avant continuerait, ses gouttes et ses chaînes avec. */
 const VOISINS: Record<string, PlaceId> = { coulisses: 'salle', dessous: 'salle', grenier: 'maison', atelier: 'maison', attelage: 'route', fenetre: 'route', frise: 'fond' };
 /**

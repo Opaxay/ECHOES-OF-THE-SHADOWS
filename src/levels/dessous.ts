@@ -123,7 +123,7 @@ export default function dessous(): Level {
       for (let n = 0; n < POSES; n++) ombreAilee(n); if (!debut) { pont = true; lever(GEANT, POSES - 1); poser(); } if (fini) { f.dessous ||= -1; ouverte = true; ouvrir(1); } vue = point === 'loge' || fini; if (debut) w.run(arriver((f.salle ?? 0) > 0)); else w.checkpoint(point);
     },
     update(_, dt) {
-      t += dt; const p = w.player, l = w.lantern; if (foule > 0) { foule = Math.max(0, foule - dt * .035); w.audio.loop('dessus', 'crowd', { x: 200, y: -60, gain: foule }); }
+      t += dt; const p = w.player, l = w.lantern; if (foule > 0) { foule = Math.max(0, foule - dt * .035); w.audio.loop('dessus', 'applause_below', foule ? { x: 200, y: -60, gain: foule / .3 } : null); }
       if (!pont && !arrivee) joindre(dt); regarder(dt); if (pont && !ouverte && !occupe) habiter(dt); else if (occupe && !ouverte) gens.update(dt, image(flamme()?.pos ?? { x: 0, y: 0, z: 0 }), null, false);
       // dans le miroir, il n'y a que la lampe
       const o = flamme(), M = G.miroir, d = o ? o.pos.y - N - 14 : 0, vu = !!o && o.pos.x > M.x0 + 9 && o.pos.x < M.x1 - 9 && d > 0 && d < 110; reflet.alpha = vu ? borne(1 - d / 130) : 0; if (o && vu) { reflet.x = Math.round(o.pos.x); reflet.z = Math.round(20 + d * .3 + o.pos.z * .6); }

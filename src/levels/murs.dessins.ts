@@ -48,13 +48,15 @@ export function tendue(qui: 0 | 1, k: number, tendu: number): Frame {
   const s = qui ? -1 : 1, w = Math.ceil(44 * k) * 2 + 1, h = Math.ceil(10 + 34 * k); f = image(w, h, (X, z) => { const c = corps((X - (w >> 1)) * s / k, 10 + (z - 10) / k, qui, tendu, 1.25 / k); return c ? { c: c === 2 ? OEIL : NOIR, e: c === 2 ? .75 : 0 } : null; }); CACHE.set(id, f); return f;
 }
 const F = P.fosse, LP = F.x1 - F.x0;
+/** Le bras de l'autre rive : à peine moins noir, pour qu'on voie qu'ils sont deux. */
+const NOIR2: RGB = [44, 40, 96];
 /** Le chemin que font les deux bras une fois les mains prises : il gagne les deux rives depuis l'endroit où elles se sont touchées. `k` 0..1. */
 export function chemin(mi: number, k: number): Frame {
-  const h = P.pont.y1 - P.pont.y0 + 5, w = LP + 9, m = (h - 1) / 2; return image(w, h, (X, z) => {
+  const h = P.pont.y1 - P.pont.y0 + 5, w = LP + 9, m = (h - 1) / 2, R = h / 6; return image(w, h, (X, z) => {
     const x = X - 4 + F.x0, u = x - mi, d = Math.abs(u), max = (u < 0 ? mi - F.x0 : F.x1 - mi) + 6; if (d > max * k * 1.12) return null;
-    // deux avant-bras qui s'amincissent au poignet, puis les mains : quatre doigts de l'une entre les quatre doigts de l'autre
-    const v = z - m, bras = m * (d < 20 ? 1 - .06 * Math.cos(d * .5) : d < 30 ? .86 : .88 + .12 * Math.min(1, (d - 30) / 24)); if (Math.abs(v) > bras + (bruit(X >> 1, v > 0 ? 1 : 2) > .7 ? .5 : 0)) return null;
-    const doigt = Math.floor(z / (h / 8)), trait = d < 15 && z % (h / 8) < 1, ongle = d < 15 && d > 12 && (u > 0) === (doigt % 2 === 0) && z % (h / 8) >= 1, manche = d > 33 && d < 35, lisere = v > bras - 1.2;
-    return { c: ongle || trait ? [58, 42, 84] : manche ? [40, 28, 58] : lisere ? [30, 20, 46] : NOIR };
+    // deux avant-bras qui s'amincissent au poignet ; puis les mains : les quatre doigts de l'une passent entre les quatre doigts de l'autre
+    const v = z - m, i = Math.floor(z / R), fz = z / R - i, gauche = i % 2 === 0, bras = m * (d < 25 ? 1 - .1 * Math.max(0, (d - 18) / 7) : d < 34 ? .74 : .74 + .26 * Math.min(1, (d - 34) / 22)); if (Math.abs(v) > bras + (bruit(X >> 1, v > 0 ? 1 : 2) > .7 ? .5 : 0)) return null;
+    const ourlet = d > 37 && d < 39; if (d >= 17) return { c: (u > 0) !== ourlet ? NOIR2 : NOIR };
+    const long = 11 + [0, 3, 3, 4, 2, 1][i % 6]! - (fz < .24 || fz > .8 ? 2 : 0); return { c: (gauche ? u < long : u < -long) ? NOIR : NOIR2 };
   });
 }

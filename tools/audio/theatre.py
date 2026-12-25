@@ -96,3 +96,16 @@ def cintres(rng):
     t=rng.uniform(4,8)
     while t<D-5: d=rng.uniform(.5,1.1); y=E(chanvre(rng,d,[(0,rng.uniform(9,14)),(d,rng.uniform(6,10))],.03,(150,236,390)),.020*rng.uniform(.4,1)); put(x,pan(lp(y,1100),rng.uniform(-.8,.8)),t); t+=rng.uniform(7,14)
     return replie(rev(x,'nef',.30,.85,wlp=900),4.)
+
+# ═════════ LA CLOISON, ET CE QU'ON ENTEND D'EN DESSOUS ═════════
+@son('plank_fall',7,cible=-20,plafond=-5,fin=.25)
+def planche(rng,k):
+    # une longue planche mince tombe à plat sur un plancher creux : la claque, l'air chassé dessous, un bout qui rebat une fois, la poussière
+    x=vide(1.25); f=[92,104,86,98,110,90,101][k]; v=rng.uniform(.62,.80); s=MW2+['wood_slam_04','wood_close_02','wood_hit_08','wood_slam_04','wood_close_01','wood_hit_09','wood_slam_04'][k]+'.ogg'
+    for g,t in ((1.,.004),(.30,rng.uniform(.10,.17)),(.10,rng.uniform(.24,.31))):
+        pose(x,E(prise(s,0,None,70,3000,v,None,.001,.12),.085*g),t); pose(x,E(bois(rng,f,.20,.0032,1.1,1.1),.085*g),t); pose(x,E(masse(rng,f*.62,.05,.35,.4),.050*g),t)
+    pose(x,E(lp(souffle(rng,.30,110,1300,.004,.05,-2.2),1300),.060),.004); pose(x,grain(rng,.8,36*np.exp(-T(N(.8))/.18),(800,2600),(.002,.007),.014,.08),.03); return hp(lp(x,4600,1),50,2)
+@fond('applause_below',stereo=True,cible=-27,plafond=-13)
+def dessus(rng):
+    # la salle applaudit encore, de l'autre côté du plancher : plus une seule main, un roulement dans le bois
+    x=stereo(EGLISE,3.0,21.0); x=x/lent(x,2.5); n=lp(lp(hp(x,90),420,2),700,1); r=noise(len(x)/SR,rng,-2.6,ch=2); r=lp(hp(r,55),170)*np.clip(.6+.5*rnd(len(x)/SR,7,rng),.1,None)[:,None]; return n/np.sqrt((n**2).mean())*.05+r/np.sqrt((r**2).mean())*.022

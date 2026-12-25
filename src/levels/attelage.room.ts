@@ -54,7 +54,7 @@ export const BUTOIR: Vec2 = { x: AIGUILLE.x + 206, y: 322 };
 /** Un grand mât de voie, derrière la file : quelqu'un aime s'y percher. */
 export const MAT = { x: 1002, y: 181, h: 112 };
 /** Là où les rails passent la crête, et où l'on sort. */
-export const PASSAGE = { x: 1908, l: 34 };
+export const PASSAGE = { x: 1896, l: 34 };
 /** Les rails, vus d'en haut : tout droit, puis ils montent et passent la crête. */
 export const voie = (x: number, y: number) => { const u = Math.max(0, (x - PASSAGE.x + 88) / 88); return y - 62 * u * u; };
 /** Celui qui est tombé, sous l'ombre du dernier arrêt : la tête à l'est, la main tendue. La traverse où l'on frappe ; sa cloche, là où elle a roulé, et là où elle revient ; sa longe, du rail à son dos : on marche dessus pour passer. */

@@ -56,6 +56,9 @@
   "lantern_lower",
   "lantern_swing"
  ],
+ "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/metal_sheet_02.ogg": [
+  "grille_claque"
+ ],
  "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/metal_spring_01.ogg": [
   "seat_up"
  ],
@@ -63,9 +66,13 @@
   "seat_up"
  ],
  "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_close_01.ogg": [
+  "mille_volets",
+  "plank_fall",
   "seat_up"
  ],
  "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_close_02.ogg": [
+  "mille_volets",
+  "plank_fall",
   "seat_up"
  ],
  "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_cracking_01.ogg": [
@@ -83,13 +90,39 @@
  "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_cracking_04.ogg": [
   "pierre_travaille"
  ],
+ "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_hit_01.ogg": [
+  "mille_volets"
+ ],
+ "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_hit_02.ogg": [
+  "mille_volets"
+ ],
+ "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_hit_03.ogg": [
+  "mille_volets"
+ ],
+ "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_hit_04.ogg": [
+  "mille_volets"
+ ],
  "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_hit_05.ogg": [
+  "mille_volets",
   "seat_up"
+ ],
+ "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_hit_06.ogg": [
+  "mille_volets"
+ ],
+ "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_hit_07.ogg": [
+  "mille_volets"
  ],
  "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_hit_08.ogg": [
+  "mille_volets",
+  "plank_fall",
   "seat_up"
  ],
+ "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_hit_09.ogg": [
+  "mille_volets",
+  "plank_fall"
+ ],
  "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_slam_04.ogg": [
+  "plank_fall",
   "seat_up"
  ],
  "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_squeak_01.ogg": [
@@ -163,15 +196,18 @@
   "grip",
   "item_drop_tissu",
   "land",
+  "ombres_plongent",
   "sur_tissu"
  ],
  "202-more-sound-effects/MoreSounds/Cloth/Cloth_02.wav": [
   "curtain_fall",
-  "foule_ombres"
+  "foule_ombres",
+  "ombres_plongent"
  ],
  "202-more-sound-effects/MoreSounds/Cloth/Cloth_03.wav": [
   "curtain_fall",
-  "foule_ombres"
+  "foule_ombres",
+  "ombres_plongent"
  ],
  "202-more-sound-effects/MoreSounds/Cloth/Cloth_04.wav": [
   "bag_close",
@@ -319,6 +355,7 @@
  ],
  "applause-in-a-large-hall-or-church/applause-clapping-church-crowd-immersive.wav": [
   "applause",
+  "applause_below",
   "applause_end"
  ],
  "baoding-balls/Baoding.wav": [
@@ -403,7 +440,8 @@
  ],
  "sound-effects-pack/Owlish Media Sound Effects/Human/solo-clap.wav": [
   "applause_end",
-  "clap"
+  "clap",
+  "mains_prises"
  ],
  "sound-effects-pack/Owlish Media Sound Effects/Paper/pencil-scratch-1.wav": [
   "plume_gratte",

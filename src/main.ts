@@ -42,7 +42,7 @@ class Game {
     await this.renderer.init(canvas); this.renderer.registerModels(Object.values(MODELS)); prepareShapes();
     this.ui = createUI({ canvas: overlay, input: this.input, audio, chars }); this.input.attach(overlay, this.ui.toView);
     this.world = createWorld({ audio, input: this.input, models: MODELS, chars,
-      onGoto: (l, c) => { void this.open(l, c); }, onPrepare: (l, c) => { this.prepare(l, c); }, ready: l => this.take(l), onSave: d => { this.save(d); }, onHint: (id, at) => { if (!this.ui.blocking) this.ui.showHint(id, at); }, onDid: id => { this.ui.hints = [...this.ui.hints, id]; }, onEnd: next => { this.end(next); }, onFull: () => { this.ui.showBag(true); }, onShed: gone => { this.ui.shed(gone); }, onRegistre: s => this.ui.openRegistre(s), onCredits: t => { this.ui.openCredits(t); } });
+      onGoto: (l, c) => { void this.open(l, c); }, onPrepare: (l, c) => { this.prepare(l, c); }, ready: l => this.take(l), onSave: d => { this.save(d); }, onHint: (id, at) => { if (!this.ui.blocking) this.ui.showHint(id, at); }, onDid: id => { this.ui.hints = [...this.ui.hints, id]; }, onEnd: next => { this.end(next); }, onFull: () => { this.ui.showBag(true); }, onShed: gone => { this.ui.shed(gone); }, onRegistre: s => this.ui.openRegistre(s), onFeuille: () => this.ui.openFeuille(), onCredits: t => { this.ui.openCredits(t); } });
     this.ui.onEscape = () => { if (this.phase !== 'play' || !this.world.inEcho) return false; this.world.leaveEcho(); return true; };
     this.ui.onOptions = () => { this.layout(); };
     addEventListener('resize', () => { this.layout(); });

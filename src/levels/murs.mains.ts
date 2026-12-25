@@ -40,7 +40,7 @@ export class Mains {
       const e = this.placer(ou), marge = this.touche >= 1 ? 3 : 0, bon = posee && this.tendu > .95 && e < TOUCHE.vide + marge && -e < TOUCHE.plein + marge && ou.x < F.x0 + 4, avant = this.touche >= 1; this.touche = Math.max(0, Math.min(1, this.touche + (bon ? dt / .5 : -dt * 5))); if (!bon && avant) this.touche = 0;
       w.setBelief('mains', posee || l.carried ? Math.max(0, 1 - Math.abs(e) / 34) * .7 : 0, { x: this.mi - 13, y: 2, w: 26, h: 20 }); if (this.touche >= 1 !== avant) { ev = this.touche >= 1 ? 'prises' : 'lachees'; this.porter(!avant); }
     } else w.setBelief('mains', 0, { x: this.mi - 13, y: 2, w: 26, h: 20 });
-    const p = this.tient ? Math.min(1, this.pousse + dt * 1.5) : Math.max(0, this.pousse - dt * 5); if (p !== this.pousse || (p > 0 && !this.pont)) { this.pousse = p; if (this.pont) w.extraSprites = w.extraSprites.filter(s => s !== this.pont); this.pont = p > 0 ? { frame: chemin(this.mi, Math.ceil(p * 8) / 8), x: (F.x0 + F.x1) >> 1, y: N + 3, z: -(R.y1 - 1) } : null; if (this.pont) w.extraSprites.push(this.pont); }
+    const p = this.tient ? Math.min(1, this.pousse + dt * 1.5) : Math.max(0, this.pousse - dt * 5); if (p !== this.pousse || (p > 0 && !this.pont)) { this.pousse = p; if (this.pont) w.extraSprites = w.extraSprites.filter(s => s !== this.pont); this.pont = p > 0 ? { frame: chemin((F.x0 + F.x1) / 2, Math.ceil(p * 8) / 8), x: (F.x0 + F.x1) >> 1, y: N + 3, z: -(R.y1 - 1) } : null; if (this.pont) w.extraSprites.push(this.pont); }
     return ev;
   }
   serrer() { this.serrees = true; this.touche = 1; this.porter(true); }

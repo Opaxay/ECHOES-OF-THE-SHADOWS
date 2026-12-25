@@ -5,6 +5,7 @@
 import type {
   Action, AudioEngine, Flip, Input, ItemId, Light, Occluder, PlacedObject, PropId, Puppet, Rect, RGB, RoomDef, Scene, ShapeMatch, Vec2, Vec3, ShadowQuery, ShadowMask, Particle, DrawSprite, Screen, Frame,
 } from '../core/types';
+import type { Feuille } from '../ui/feuille';
 import type { Registre, ScenarioRegistre } from '../ui/registre';
 import type { SceneId, SceneMatch } from '../world/shadowscene';
 
@@ -265,6 +266,8 @@ export interface World {
   endless: { y: number; by: number } | null;
   /** un point tiède de plus sous la cloche, jamais écarté faute de place */
   warm: { pos: Vec3; r: number; k: number } | null;
+  /** la feuille et le livre, en plein écran (src/ui/feuille.ts) : à demander dans init(), comme le registre */
+  feuille(): Feuille;
 
   // ── épisode 7 ──
   /** la lanterne EST le soleil : portée, posée, voilée, levée et reprise comme d'habitude, mais sa lumière emplit la ville (rayon 900 : les ombres vont jusque-là). null, par défaut : la lanterne de toujours. À poser dans init(), avec `ambience.sunColor` à 0 */

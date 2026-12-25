@@ -6,6 +6,7 @@ import { DT, VIEW_H, VIEW_W, type Action, type AudioEngine, type DrawSprite, typ
 import type { Appel, AttelageDef, BrazierState, BurstKind, EchoScene, Hotspot, Lamp, Lantern, Level, LevelId, MarcheurDef, Player, RondeDef, Script, ShapeId, Watcher, World } from '../levels/api';
 import type { CharId, CharSet } from '../art/chars';
 import { PUPPET_ANIMS, updatePuppet } from '../puppets/index';
+import { type Feuille, feuilleMuette } from '../ui/feuille';
 import { registreMuet, type Registre, type ScenarioRegistre } from '../ui/registre';
 import { Appuis } from './appuis';
 import { Appels, Marcheur } from './appels';
@@ -50,7 +51,7 @@ export interface WorldDeps {
   /** le générique, dessiné avec les traces de la partie */
   onCredits?: (traces: Record<string, number[]>) => void;
   /** le livre qui s'écrit sous nos yeux ; sans interface, chaque étape finit aussitôt */
-  onRegistre?: (s: ScenarioRegistre) => Registre;
+  onRegistre?: (s: ScenarioRegistre) => Registre; onFeuille?: () => Feuille;
   onSave?: (d: SaveData) => void;
   /** touche à montrer au joueur ; appelé à chaque pas tant que c'est utile */
   onHint?: (id: HintId, at: Vec3) => void;
@@ -503,6 +504,7 @@ export class GameWorld implements World {
   heroFrame(clip: string) { const f = this.chars?.hero[clip]?.frames; return f?.[f.length - 1] ?? null; }
   credits() { this.player.frozen = true; this.deps.onCredits?.(this.traces.data); }
   registre(s: ScenarioRegistre = {}): Registre { return this.deps.onRegistre?.(s) ?? registreMuet(s); }
+  feuille(): Feuille { return this.deps.onFeuille?.() ?? feuilleMuette(); }
   goto(level: LevelId, checkpoint: string, o: { net?: boolean } = {}) {
     if (this.leaving) return; if (o.net) { this.leaving = { level, checkpoint, wait: 0 }; this.traces.mark(); this.prepare(level, checkpoint); return; }
     this.leaving = { level, checkpoint }; this.player.frozen = true; this.traces.mark(); const w = this;

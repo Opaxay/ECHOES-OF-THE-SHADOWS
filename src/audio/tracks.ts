@@ -28,8 +28,9 @@ export interface Track {
   /**
    * morceau à couplets : les phrases rangées bout à bout dans le fichier. Chacune commence à `at`, dure `len`, et sa résonance se prolonge dans le fichier jusqu'au `at` de la suivante :
    * on lance la phrase d'après pile à `len` sans couper la première. Un couplet répète ses phrases en rond tant qu'on ne demande pas le suivant.
+   * `later` : accompagnement seul. Oubliée pendant les deux premiers tours du couplet, elle se glisse ensuite avant chaque phrase, pour ne pas lasser qui reste longtemps. À ranger en dernier.
    */
-  phrases?: readonly { part: number; at: number; len: number }[];
+  phrases?: readonly { part: number; at: number; len: number; later?: boolean }[];
   /** ne se joue qu'une fois : part toujours de sa première seconde, même rappelée peu après, et ne tourne pas */
   once?: boolean;
   /** cette musique appartient au souvenir : l'écho ne l'étouffe pas */
@@ -67,7 +68,7 @@ export const PROPOSITIONS = {
   /** une boîte à musique qui ralentit et s'arrête, qu'on remonte ; tempo libre, trois courts silences voulus */
   coulisses: { file: music('coulisses'), gain: -5.7, root: 4, exact: 155.386009 },
   /** quatre couplets (0 à 3) de phrases d'une dizaine de secondes : `musicPart(n)` demande le suivant, qui entre à la fin de la phrase en cours. Le dernier s'interrompt exprès */
-  salle: { file: music('salle'), gain: -5.8, root: 4, exact: 237.2, phrases: [{ part: 0, at: 0, len: 11 }, { part: 0, at: 14.2, len: 11 }, { part: 0, at: 28.4, len: 11 }, { part: 0, at: 42.6, len: 11 }, { part: 0, at: 56.8, len: 11 }, { part: 1, at: 71, len: 13 }, { part: 1, at: 87.2, len: 13 }, { part: 1, at: 103.4, len: 13 }, { part: 1, at: 119.6, len: 13 }, { part: 2, at: 135.8, len: 10.4 }, { part: 2, at: 149.4, len: 10.4 }, { part: 2, at: 163, len: 10.4 }, { part: 2, at: 176.6, len: 10.4 }, { part: 2, at: 190.2, len: 10.4 }, { part: 3, at: 203.8, len: 13.5 }, { part: 3, at: 220.5, len: 13.5 }] },
+  salle: { file: music('salle'), gain: -5.8, root: 4, exact: 237.4, phrases: [{ part: 0, at: 0, len: 11 }, { part: 0, at: 12.8, len: 11 }, { part: 0, at: 25.6, len: 11 }, { part: 0, at: 38.4, len: 11 }, { part: 0, at: 51.2, len: 11 }, { part: 1, at: 64, len: 13 }, { part: 1, at: 78.8, len: 13 }, { part: 1, at: 93.6, len: 13 }, { part: 1, at: 108.4, len: 13 }, { part: 2, at: 123.2, len: 10.4 }, { part: 2, at: 135.4, len: 10.4 }, { part: 2, at: 147.6, len: 10.4 }, { part: 2, at: 159.8, len: 10.4 }, { part: 2, at: 172, len: 10.4 }, { part: 3, at: 184.2, len: 13.5 }, { part: 3, at: 199.5, len: 13.5 }, { part: 0, at: 214.8, len: 5.5, later: true }, { part: 1, at: 222.1, len: 6.5, later: true }, { part: 2, at: 230.4, len: 5.2, later: true }] },
   /** le troisième temps du bercement reste vide, exprès */
   dessous: { file: music('dessous'), gain: -5.8, root: 4, exact: 146.796757 },
   /** ronde à sept croches, un pas long et un pas court ; des voix passent d'une oreille à l'autre */

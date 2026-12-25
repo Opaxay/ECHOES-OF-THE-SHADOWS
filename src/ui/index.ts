@@ -56,6 +56,7 @@ import { Coups } from './coups';
 import { Generique } from './generique';
 import { ailleurs } from './ailleurs';
 import { Relecture } from './relecture';
+import { type Feuille, FeuillePleine } from './feuille';
 import { RegistrePlein, type Registre, type ScenarioRegistre } from './registre';
 import { ACCUEIL, DOS } from '../levels/accueil.room';
 export { SKETCH_IDS } from './sketches';
@@ -90,6 +91,8 @@ export interface UI {
   endCard(o?: { episode?: number; next?: boolean }): void;
   /** Le registre (src/ui/registre.ts). N'ouvre rien : l'image se prépare pendant qu'on joue, `joue('ouvre')` la montre. Le monde continue dessous ; la pause se pose dessus et arrête tout. */
   openRegistre(s?: ScenarioRegistre): Registre;
+  /** La feuille et le livre (src/ui/feuille.ts), à la même place et de la même manière que le registre. */
+  openFeuille(): Feuille;
   /** l'interface cache tout le jeu : inutile de le peindre */
   readonly couvre: boolean;
   /** `traces` : celles du monde (src/world/traces.ts). La planche se prépare pendant que l'écran est noir. */
@@ -170,7 +173,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
   /** jusqu'où l'on est allé ; gardé aussi ici, pour qui joue en navigation privée */
   let fini = ''; try { fini = localStorage.getItem(FINI) ?? ''; } catch { /* navigation privée */ }
   const finir = (v: '1' | '2') => { if (fini >= v) return; fini = v; try { localStorage.setItem(FINI, v); } catch { /* navigation privée */ } };
-  const coups = new Coups(audio, input, () => { finir('2'); }); let generique: Generique | null = null, /** son morceau est parti */ sonne = false, /** s pendant lesquelles la touche qui passe se montre */ montre = 0, registre: RegistrePlein | null = null;
+  const coups = new Coups(audio, input, () => { finir('2'); }); let generique: Generique | null = null, /** son morceau est parti */ sonne = false, /** s pendant lesquelles la touche qui passe se montre */ montre = 0, registre: RegistrePlein | FeuillePleine | null = null;
   /** le curseur aussi disparaît, et revient tel qu'il était */
   let souris = ''; const cache = (on: boolean) => { const c = canvas.style; if (on && c.cursor !== 'none') { souris = c.cursor; c.cursor = 'none'; } else if (!on && c.cursor === 'none') c.cursor = souris; };
 
@@ -269,7 +272,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
     },
 
     openPause() { if (screen) return; screen = 'pause'; menus.push('pause'); audio.sfx('ui_ok', { rate: .8 }); },
-    openRegistre(s = {}) { return registre = new RegistrePlein(audio, input, s, () => journal.premiere(drawn)); },
+    openRegistre(s = {}) { const r = new RegistrePlein(audio, input, s, () => journal.premiere(drawn)); registre = r; return r; }, openFeuille() { const f = new FeuillePleine(audio, () => journal.premiere(drawn)); registre = f; return f; },
     openJournal(sketches) { if (screen || registre?.visible || relecture.visible) return; screen = 'journal'; input.unlatch(); hud.livre.opened(); hud.learned.add('journal'); journal.show(sketches); },
     endCard({ episode = 1, next = false } = {}) { final ??= new CartonDeFin(); final.reset(); end = { scene: final, t: 0, episode, next, vers: null, noir: 0 }; screen = 'end'; },
 

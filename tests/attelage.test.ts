@@ -23,7 +23,7 @@ function start(point = 'start', flags: Record<string, number> = {}, grace = 0) {
     while (gardes()[0] && w.player.pos.x < queue(cran()) + 4 && n++ < 3000) { const v = gardes()[0]!, s = w.ambience.sunDir, p = w.player.pos, tx = v.pos.x + s.x / s.y * d - p.x, ty = Math.min(306, v.pos.y + d) - p.y, l = Math.hypot(tx, ty); input.injectMove(l < 2 ? { x: 0, y: 0 } : { x: tx / l * Math.min(1, l / 6), y: ty / l * Math.min(1, l / 6) }); r.step(); }
     input.injectMove({ x: 0, y: 0 }); r.press('veil', false); r.wait(.4); return vu;
   };
-  const sortir = () => { r.walkTo(1826, 236, { near: 4 }); r.walkTo(PASSAGE.x - 6, 190, { near: 4, seconds: 6 }); input.injectMove({ x: .1, y: -1 }); const ok = r.until(() => gone.length > 0, 6); input.injectMove({ x: 0, y: 0 }); return ok; };
+  const sortir = () => { r.walkTo(1790, 236, { near: 4 }); r.walkTo(PASSAGE.x - 6, 190, { near: 4, seconds: 6 }); input.injectMove({ x: .1, y: -1 }); const ok = r.until(() => gone.length > 0, 6); input.injectMove({ x: 0, y: 0 }); return ok; };
   /** Tous les pas qui restent, en marchant avec eux. */
   const mener = () => { let n = 0; while (cran() < CRANS && n++ < 12) { r.walkTo(queue(Math.min(CRANS, cran() + 1)) + 300, 270, { near: 4 }); r.ring(); r.wait(2.4); cache(); } };
   const lever = (n = 2, s = .8) => { for (let i = 0; i < n; i++) { r.press('raise', true); r.wait(s); r.press('raise', false); r.wait(.5); } }, voiler = (s = 1.1) => { r.press('veil', true); r.wait(s); r.press('veil', false); r.wait(.1); };
@@ -47,8 +47,7 @@ describe('le Grand Éteignoir', { timeout: 180_000 }, () => {
     const { w, r, cran, cache } = start('file', { at_cran: BUTE, at_vu: 1, at_ou: 260 }); for (let i = 0; i < 2; i++) { r.ring(); r.wait(2.6); expect(cran()).toBe(BUTE); cache(); } r.walkTo(AIGUILLE.levier.x + 10, AIGUILLE.levier.y + 20, { near: 4 }); expect(r.use('levier')).toBe(true); r.wait(1.4); r.walkTo(queue(BUTE + 1) + 120, 270, { near: 4 }); r.ring(); r.wait(2.6); expect(cran()).toBe(BUTE + 1);
   });
   it('chaque reprise est à l’ombre, où qu’en soit la masse, et tout y est encore à faire', () => {
-    for (let c = 0; c <= CRANS; c++) for (const id of ['masse', 'file', ...(c === CRANS ? ['tete'] : []), ...(c ? [] : ['start'])]) for (const at_ou of [40, 300, 600]) { const { w, r } = start(id, { at_cran: c, at_vu: 1, at_ou, at_aig: c > BUTE ? 1 : 0 }); expect(w.shade(w.player.pos), `${id} ${c}`).toBeGreaterThan(.95); expect(w.player.frozen).toBe(false); const x = w.player.pos.x; input(w, r); expect(Math.abs(w.player.pos.x - x), `${id} ${c} libre`).toBeGreaterThan(3); }
-    function input(_: unknown, r: Robot) { const p = start; void p; r.walkTo(0, 0, { seconds: .2 }); }
+    for (let c = 0; c <= CRANS; c++) for (const id of ['masse', 'file', ...(c === CRANS ? ['tete'] : []), ...(c ? [] : ['start'])]) for (const at_ou of [40, 300, 600]) { const { w, r } = start(id, { at_cran: c, at_vu: 1, at_ou, at_aig: c > BUTE ? 1 : 0 }); expect(w.shade(w.player.pos), `${id} ${c}`).toBeGreaterThan(.95); expect(w.player.frozen).toBe(false); const x = w.player.pos.x; r.walkTo(x + 30, w.player.pos.y - 4, { seconds: .6 }); expect(w.player.pos.x - x, `${id} ${c} libre`).toBeGreaterThan(10); }
     { const j = start('masse', { at_cran: 3, at_vu: 1 }); j.r.ring(); j.r.wait(2.4); j.r.walkTo(masse(3).x - 10, 304, { near: 3 }); expect(j.suivre()).toBe(true); expect(j.w.player.pos.x).toBeGreaterThan(queue(3) - 30); expect(j.defaits() + j.pris()).toBe(0); }
     { const j = start('tete', FIN); expect(j.sortir()).toBe(true); expect(j.defaits()).toBe(0); }
   });

@@ -33,8 +33,8 @@ const suite = {
 
 describe('la route', { timeout: 120_000 }, () => {
   it('le chemin entier', () => {
-    const j = start(), t0 = j.w.time; for (const k of ['start', 'faille', 'arbre', 'champ', 'portes'] as const) { expect(suite[k](j), k).toBe(true); expect(j.defaits(), k).toBe(0); }
-    expect(j.gone).toEqual(['attelage:start']); expect([...new Set(j.saves.map(s => s.checkpoint))].filter(c => c !== 'start')).toEqual(['faille', 'arbre', 'champ', 'portes']); console.log('durée du robot', Math.round(j.w.time - t0), 's');
+    const j = start(); for (const k of ['start', 'faille', 'arbre', 'champ', 'portes'] as const) { expect(suite[k](j), k).toBe(true); expect(j.defaits(), k).toBe(0); }
+    expect(j.gone).toEqual(['attelage:start']); expect([...new Set(j.saves.map(s => s.checkpoint))].filter(c => c !== 'start')).toEqual(['faille', 'arbre', 'champ', 'portes']);
   });
   it('l’autre façon de passer, et les autres portes', () => {
     const j = start('faille'); expect(suite.faille(j, 'banc1')).toBe(true); expect(j.w.checkpointId).toBe('arbre'); for (const i of [0, 2]) { const q = start('portes'); expect(suite.portes(q, i), 'porte ' + i).toBe(true); }

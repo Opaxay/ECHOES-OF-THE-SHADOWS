@@ -75,18 +75,18 @@ Les fichiers d'OpenGameArt sont pris dans la copie CC0 [zuujis-cc0](https://gith
 | Enregistrement | Auteur | Licence | Sons où il entre |
 |---|---|---|---|
 | [10 Slime/Water Monster/Water](https://opengameart.org/content/10-slimewater-monsterwater) | StarNinjas | CC0 1.0 | `pas_mouille`, `vase` |
-| [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | rubberduck | CC0 1.0 | `audience`, `item_drop_bois`, `land`, `lantern_lower`, `lantern_raise`, `lantern_swing`, `pierre_travaille`, `seat_up` |
+| [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | rubberduck | CC0 1.0 | `audience`, `grille_claque`, `item_drop_bois`, `land`, `lantern_lower`, `lantern_raise`, `lantern_swing`, `mille_volets`, `pierre_travaille`, `plank_fall`, `seat_up` |
 | [111224_04 wind.WAV](https://freesound.org/s/179496/) | toiletrolltube | CC0 1.0 | `courant`, `margelle` |
 | [1125coughing.wav](https://freesound.org/s/63679/) | sagetyrtle | CC0 1.0 | `audience_cough` |
 | [12 wet towel hitting/falling/punching floor sounds](https://opengameart.org/content/12-wet-towel-hittingfallingpunching-floor-sounds) | qubodup | CC0 1.0 | `linge_lourd` |
 | [20 Rustles of dry leaves](https://opengameart.org/content/20-rustles-dry-leaves) | qubodup | CC0 1.0 | `ruban` |
-| [202 More Sound Effects](https://opengameart.org/content/202-more-sound-effects) | OwlishMedia | CC0 1.0 | `bag_close`, `bag_open`, `chiffon`, `curtain_fall`, `foule_ombres`, `grip`, `item_drop_tissu`, `land`, `sur_tissu` |
+| [202 More Sound Effects](https://opengameart.org/content/202-more-sound-effects) | OwlishMedia | CC0 1.0 | `bag_close`, `bag_open`, `chiffon`, `curtain_fall`, `foule_ombres`, `grip`, `item_drop_tissu`, `land`, `ombres_plongent`, `sur_tissu` |
 | [25 CC0 mud sfx](https://opengameart.org/content/25-cc0-mud-sfx) | rubberduck | CC0 1.0 | `step_dirt`, `sur_terre` |
 | [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | rubberduck | CC0 1.0 | `sur_eau` |
 | [80 CC0 creature SFX](https://opengameart.org/content/80-cc0-creature-sfx) | rubberduck | CC0 1.0 | `audience_cough` |
 | [8am.wav](https://freesound.org/s/204618/) | jareilly | CC0 1.0 | `gue` |
 | [adding salt](https://opengameart.org/content/adding-salt) | TinyWorlds | CC0 1.0 | `sun_fade`, `sun_pale`, `sun_wake` |
-| [Applause in a large hall or church](https://opengameart.org/content/applause-in-a-large-hall-or-church) | eXpl0it3r | CC0 1.0 | `applause`, `applause_end` |
+| [Applause in a large hall or church](https://opengameart.org/content/applause-in-a-large-hall-or-church) | eXpl0it3r | CC0 1.0 | `applause`, `applause_below`, `applause_end` |
 | [Baoding Balls](https://opengameart.org/content/baoding-balls) | OO | CC0 1.0 | `arbre`, `lampions` |
 | [Book Flip Sounds](https://opengameart.org/content/book-flip-sounds) | Voltiment555 | CC0 1.0 | `livre_leve`, `page_dechire`, `page_tourne` |
 | [Chain winch sounds](https://opengameart.org/content/chain-winch-sounds) | bart | CC0 1.0 | `chainon` |
@@ -116,7 +116,7 @@ Les fichiers d'OpenGameArt sont pris dans la copie CC0 [zuujis-cc0](https://gith
 | [roaring wind.aiff](https://freesound.org/s/117773/) | klangfabrik | CC0 1.0 | `arbre`, `corde_linge`, `courant` |
 | [Scorchers Foley Sounds](https://opengameart.org/content/scorchers-foley-sounds) | scorcher24 | CC0 1.0 | `papier_mobile`, `vaisselle` |
 | [Sea and river wave sounds](https://opengameart.org/content/sea-and-river-wave-sounds) | RandomMind | CC0 1.0 | `eau_noire`, `fond_lavoir`, `water` |
-| [Sound Effects Pack](https://opengameart.org/content/sound-effects-pack) | OwlishMedia | CC0 1.0 | `applause_end`, `audience_cough`, `clap`, `plume_gratte`, `plume_trait`, `prompter_breath` |
+| [Sound Effects Pack](https://opengameart.org/content/sound-effects-pack) | OwlishMedia | CC0 1.0 | `applause_end`, `audience_cough`, `clap`, `mains_prises`, `plume_gratte`, `plume_trait`, `prompter_breath` |
 | [Storm Arwen 2022](https://opengameart.org/content/storm-arwen-2022) | Tsorthan Grove | CC0 1.0 | `conduit`, `fond_dehors`, `fond_maison` |
 | [Swamp Environment Audio](https://opengameart.org/content/swamp-environment-audio) | LokiF | CC0 1.0 | `bonde` |
 | [tos1(16.01.2009).ogg](https://freesound.org/s/87794/) | aneolus | CC0 1.0 | `audience_cough` |

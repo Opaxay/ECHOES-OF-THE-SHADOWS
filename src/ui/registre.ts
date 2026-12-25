@@ -70,7 +70,7 @@ function* trajet(gestes: readonly Geste[], graine: number, depart: Vec2): Ouvrag
 interface Fonds { pres: Buf; loin: Buf; plumee: Buf; vide: Buf; table: Buf; cuir: Buf; leur: Buf; fil: Coulee; trajets: Record<'trace' | 'yeux' | 'peur', Pas[]> }
 /** gardés d'une reprise à l'autre : on ne refait pas le pupitre à chaque fois que le lieu recommence */
 let fonds: Fonds | null = null;
-function* relier(cuir: Buf, g: Buf, d: Buf, f: (c: Color, x: number, y: number) => Color): Ouvrage<Buf> {
+export function* relier(cuir: Buf, g: Buf, d: Buf, f: (c: Color, x: number, y: number) => Color): Ouvrage<Buf> {
   const b = new Buf(cuir.w, cuir.h); b.blit(cuir, 0, 0); b.blit(g, 9, 7); b.blit(d, 9 + PAGE_W, 7); for (let y = 0; y < b.h; y++) { for (let x = 0; x < b.w; x++) { const i = y * b.w + x; if (b.px[i]! >>> 24 === 255) b.px[i] = f(b.px[i]!, x, y); } if (y % 16 === 15) yield; } return b;
 }
 function* faireFonds(): Ouvrage<Fonds> {
@@ -304,14 +304,14 @@ export class RegistrePlein implements Registre {
   private bouts = new Int16Array(0);
 }
 /** Les mêmes pixels, lus en entiers signés : dans une boucle de cent mille points, le navigateur va trois fois plus vite. */
-const entiers = (b: Buf) => new Int32Array(b.px.buffer);
+export const entiers = (b: Buf) => new Int32Array(b.px.buffer);
 /** largeur moyenne du lambeau : l'ombre d'une feuille en l'air n'en demande pas plus */
 const dechirure0 = 9;
-const TRAME = Uint8Array.from(BAYER, v => v * 64 | 0);
+export const TRAME = Uint8Array.from(BAYER, v => v * 64 | 0);
 /** L'ombre d'une flamme : brune tant qu'elle est claire, puis la nuit. */
 const PENOMBRE = Uint32Array.from({ length: 17 }, (_, i) => blendOpaque(hex('4a1f22'), NUIT, Math.round(256 * smooth(3, 13, i))));
 /** Chaque palier de lumière, prêt à poser : ce qu'on garde du pixel, puis ce qu'on lui ajoute. */
-const NIVEAUX = Int32Array.from({ length: 51 }, (_, i) => { const n = Math.floor(i / 3), k = Math.min(232, 256 - n * 16), c = PENOMBRE[16 - n]!; return i % 3 === 0 ? 256 - k : i % 3 === 1 ? Math.imul(c & 0xff00ff, k) : ((c >>> 8) & 255) * k; });
+export const NIVEAUX = Int32Array.from({ length: 51 }, (_, i) => { const n = Math.floor(i / 3), k = Math.min(232, 256 - n * 16), c = PENOMBRE[16 - n]!; return i % 3 === 0 ? 256 - k : i % 3 === 1 ? Math.imul(c & 0xff00ff, k) : ((c >>> 8) & 255) * k; });
 /** Ce qui reste quand la lampe est partie ; u, v : depuis le dos du livre. */
 const FROIDEUR = Uint8Array.from({ length: 4096 }, (_, i) => Math.round(104 + 60 * clamp((Math.sqrt(i * 32) - 60) / 200)));
 const refroidir = (c: Color, u: number, v: number, x: number, y: number): Color => { const d = ((u + 40) * (u + 40) + (v - 90) * (v - 90)) >> 5; return blendOpaque(c, FROID, (FROIDEUR[d > 4095 ? 4095 : d]! + (BAYER[((y & 7) << 3) | (x & 7)]! - .5) * 24) | 0); };

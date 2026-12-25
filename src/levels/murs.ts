@@ -23,7 +23,7 @@ const ETAPES = [[1190, 'rue'], [1836, 'cour'], [2494, 'gradins']] as const;
 
 export default (): Level => {
   const room = { ...MURS, solids: [...MURS.solids], voids: MURS.voids, spawn: { ...MURS.spawn, ouvert: { x: G.empreintes.x, y: G.empreintes.y } } };
-  let w!: World, t = 0, mains: Mains, gens: Gens, ville: ImageVille, grille: DrawSprite, occupe = false, parti = false, ouvert = false, coeur = 0, perche = -1, rails = 6, nonNoir = 0, debout = 0, ferme = false, place = 0, vuFosse = false, mere: Puppet | null = null, chien: Puppet | null = null;
+  let w!: World, t = 0, mains: Mains, gens: Gens, ville: ImageVille, grille: DrawSprite, occupe = false, parti = false, ouvert = false, coeur = 0, perche = -1, rails = 6, nonNoir = 0, debout = 0, ferme = false, place = 0, vuFosse = false, mere: Puppet | null = null, presse = false, chien: Puppet | null = null;
   interface Volet { c: Croisee; s: DrawSprite | null; etat: 'ouvert' | 'claque' | 'clos' | 'filet' | 'veille' | 'eteint'; dans: number }
   /** La lampe qu'on n'a pas su éteindre, à l'épisode 3 : elle ne se cache pas, elle attend. Notre passage suffit. Si elle dort déjà, il n'y a pas de fenêtre. */
   const SOUFFRANTE = 'e3';
@@ -77,13 +77,11 @@ export default (): Level => {
     const n = GROUPES - 11, debut = V.t, dure = part < 1 ? 7.5 : 5.6; for (let i = 0; i < n; i++) if ((i * 61 % 100) / 100 < part) V.heure[11 + i] = debut + dure * (i / n) ** .62;
     w.run((function* () { for (let i = 0; i < 16; i++) { son(i % 4 ? 'shutter_open' : 'shutters', { x: G.x0 + 40 + (i * 173) % 400, y: G.n - 40 - (i * 47) % 150 }, .34 - i * .012, .92 + (i * 37 % 20) / 100); yield .16 + i * .024; } })());
     yield* pendant(dure, k => { V.etat.air = k * k * (3 - 2 * k) * (part < 1 ? .72 : 1); }); son('breaths_out', { x: G.grille.x, y: G.n - 60 }, .5); yield 1.6;
-    son('gate', { x: G.grille.x, y: G.n }, .9, .8); yield .3; yield* pendant(1.5, k => poserGrille(1 - k * (2 - k))); if (mere) w.run(depasser(mere)); if (chien) { setAnim(chien, 'dresse_oreilles'); son('dog_bark', { x: chien.x, y: G.n }, .5); }
+    son('gate', { x: G.grille.x, y: G.n }, .9, .8); yield .3; yield* pendant(1.5, k => poserGrille(1 - k * (2 - k))); if (chien) { setAnim(chien, 'dresse_oreilles'); son('dog_bark', { x: chien.x, y: G.n }, .5); }
     // on regarde. Tout en haut, il en manque une ; l'oiseau y va le premier
     yield 2.4; w.crow({ x: 2851, y: 212 }, { z: 116, seconds: 1e4 }); yield 1.2; son('crow', { x: 2851, y: 120 }, .16, 1.1); yield 2; ouvrir(); w.checkpoint('ouvert'); w.audio.hush?.(null, 2.5); p.frozen = occupe = false;
   }
   function ouvrir() { ouvert = true; poserGrille(0); }
-  /** Elle nous suivait depuis la plaine, la tête détournée. Elle passe devant, et monte. */
-  function* depasser(m: Puppet): Script { setAnim(m, 'detourne_visage'); yield .9; m.facing = 1; setAnim(m, 'marche'); const x = m.x; yield* pendant(Math.abs(G.grille.x - 20 - x) / 34, k => { m.x = x + (G.grille.x - 20 - x) * k; }); yield* pendant(1, k => { m.alpha = 1 - k; }); w.removePuppet('mere'); mere = null; }
   function* partir(): Script { const p = w.player; parti = occupe = p.frozen = true; w.run(w.fade(1, 1.8)); p.anim = 'walk_n'; const y = p.pos.y, x = p.pos.x; yield* pendant(1.9, k => { p.pos.x = x + (G.grille.x - x) * Math.min(1, k * 2); p.pos.y = y - 26 * k; }); w.goto('foyer', 'start'); }
 
   return {
@@ -115,7 +113,9 @@ export default (): Level => {
       voletsBouger(dt);
       // ── ceux qui rentrent avec nous ──
       const bas = (m: Puppet, d: number, vite: number, marche: string, arret: string) => { const s = MURS.screens.find(q => m.x < q.x1 + 8) ?? MURS.screens.at(-1)!; m.screenId = s.id; const e = x + d - m.x, va = Math.abs(e) > (m.anim === marche ? 6 : 26); if (va) { m.x += borne(e, -1, 1) * Math.min(Math.abs(e), vite * dt); m.facing = e > 0 ? 1 : -1; if (m.anim !== marche) setAnim(m, marche); } else if (m.anim !== arret) setAnim(m, arret); m.alpha = borne(m.alpha + (m.x > F.x0 - 14 && m.x < F.x1 + 14 && !mains.serrees ? -dt * 3 : dt * .8)); };
-      if (mere && !ouvert) { bas(mere, -96, 70, 'marche', 'detourne_visage'); if (mere.x > 2560) mere.x = 2560; } if (chien && !ouvert) { bas(chien, 44, 92, 'trotte', 'attend_assis'); if (chien.x > 2580) chien.x = 2580; }
+            // elle nous suit depuis la plaine, dix pas derrière, la tête détournée. Au pied de la tour elle ne ralentit plus : elle passe devant, et monte
+      if (mere) { presse ||= x > 2380 && mere.x > 2200; if (!presse) bas(mere, -96, 70, 'marche', 'detourne_visage'); else { bas(mere, 400, 92, 'marche', 'marche'); if (mere.x > 2596) { w.removePuppet('mere'); mere = null; } } }
+       if (chien && !ouvert) { bas(chien, 44, 92, 'trotte', 'attend_assis'); if (chien.x > 2580) chien.x = 2580; }
       // ── l'oiseau, d'un mur à l'autre ──
       while (!dernier() && perche + 1 < PERCHOIRS.length && x > PERCHOIRS[perche + 1]![0] - 190) { perche++; const [a, z] = PERCHOIRS[perche]!; if (perche + 1 === PERCHOIRS.length || x <= PERCHOIRS[perche + 1]![0] - 190) w.crow({ x: a, y: nord(a) + 1 }, { z, seconds: 1e4 }); }
       // très loin derrière, on pousse quelque chose sur des rails ; et le coeur, de plus en plus près

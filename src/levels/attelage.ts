@@ -24,7 +24,7 @@ const borne = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lisse = 
 export default function attelage(): Level {
   const bande = { ...ATTELAGE.frames![0]!, bounds: { ...ATTELAGE.frames![0]!.bounds! } }, room = { ...ATTELAGE, art: { ...ATTELAGE.art, layers: ATTELAGE.art.layers!.map(l => ({ ...l })) }, solids: [...ATTELAGE.solids], spawn: { ...ATTELAGE.spawn }, frames: [bande, ...ATTELAGE.frames!.slice(1)] }, rang = room.art.layers[2]!;
   let w!: World, m!: Attelage, file!: File, gardes!: Gardes, sprite!: DrawSprite, levier!: DrawSprite, lames!: DrawSprite, place!: DrawSprite, vides: DrawSprite[] = [], choses: DrawSprite[] = [], corps!: DrawSprite, sienne!: DrawSprite, vieux: Record<'gisant' | 'part' | 'roule' | 'debout', readonly Frame[]>;
-  let t = 0, n = FILE.sures as number, sursaut = 0, eclat = 9, occupe = false, sorti = false, cote = 0, longe = -9, salut = 0, veille: Veille = 'non', coups = 0, leves = 0, leva = false, voile = 0, attente = 0, debut = 0, frappe = false, haute = false, zone = 'start', souffle = 6, blanc = false;
+  let t = 0, n = FILE.sures as number, sursaut = 0, eclat = 9, occupe = false, sorti = false, cote = 0, longe = -9, salut = 0, veille: Veille = 'non', coups = 0, leves = 0, leva = false, voile = 0, attente = 0, pousse = false, debut = 0, frappe = false, haute = false, zone = 'start', souffle = 6, blanc = false;
 
   const son = (id: Parameters<World['audio']['sfx']>[0], at: Vec2, gain = 1, rate = 1) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); };
   const dx = () => m.at.x - masse(0).x, bute = () => m.index === BUTE && !w.flags.at_aig, bout = () => m.index >= CRANS;
@@ -71,11 +71,14 @@ export default function attelage(): Level {
   const poserAiguille = () => { const f = w.flags.at_aig ? 1 : 0; levier.frame = LEVIER[f * 4]!; lames.frame = LAMES[f]!; w.hotspots.find(h => h.id === 'levier')!.enabled = !f; m.held = bute(); };
 
   // ───── lui ─────
-  /** On la pousse jusqu'à sa main, en trois fois. Au dernier coup elle se redresse. */
+  /** On la pousse jusqu'à sa main, en trois fois ; un appui donné pendant qu'elle roule compte pour la fois d'après. Au dernier coup elle se redresse. */
   function* rouler(): Script {
-    const p = w.player, i = (w.flags.at_roule ?? 0) + 1, h = w.hotspots.find(q => q.id === 'cloche')!, { de, a } = CLOCHE, dl = (a.x - de.x) / 3, dy = (a.y - de.y) / 3; occupe = p.frozen = true; h.enabled = false; const x0 = p.pos.x, y0 = p.pos.y, est = x0 > sienne.x - 4, vx = sienne.x + (est ? 21 : -21), vy = sienne.y + 1;
-    p.facing = est ? 'w' : 'e'; p.anim = 'push_rotate'; yield* pendant(.2, k => { p.pos.x = x0 + (vx - x0) * k; p.pos.y = y0 + (vy - y0) * k; }); son('bronze_push', sienne, .55, 1.6 - .12 * i);
-    yield* pendant(.8, k => { const u = 1 - (1 - k) ** 2; poserCloche((i - 1 + u) / 3); p.pos.x = vx + dl * u; p.pos.y = vy + dy * u; }); w.flags.at_roule = i; p.anim = null; if (i === 3) { son('watcher_toll', sienne, .7, 1.25); w.burst('dust', { x: sienne.x, y: sienne.y + 1, z: 2 }, 5); if (w.shade(p.pos) > .9) reprise('tete'); else { replacer(); w.checkpoint('tete'); } } else h.enabled = true; p.frozen = occupe = false;
+    const p = w.player, h = w.hotspots.find(q => q.id === 'cloche')!, { de, a } = CLOCHE, dl = (a.x - de.x) / 3, dy = (a.y - de.y) / 3, est = p.pos.x > sienne.x - 4; occupe = p.frozen = true; h.enabled = false;
+    do {
+      const i = (w.flags.at_roule ?? 0) + 1, x0 = p.pos.x, y0 = p.pos.y, vx = sienne.x + (est ? 21 : -21), vy = sienne.y + 1; pousse = false; p.facing = est ? 'w' : 'e'; p.anim = 'push_rotate'; yield* pendant(.2, k => { p.pos.x = x0 + (vx - x0) * k; p.pos.y = y0 + (vy - y0) * k; }); son('bronze_push', sienne, .55, 1.6 - .12 * i);
+      yield* pendant(.8, k => { const u = 1 - (1 - k) ** 2; poserCloche((i - 1 + u) / 3); p.pos.x = vx + dl * u; p.pos.y = vy + dy * u; }); w.flags.at_roule = i; p.anim = null;
+    } while (pousse && (w.flags.at_roule ?? 0) < 3);
+    if (w.flags.at_roule === 3) { son('watcher_toll', sienne, .7, 1.25); w.burst('dust', { x: sienne.x, y: sienne.y + 1, z: 2 }, 5); if (w.shade(p.pos) > .9) reprise('tete'); else { replacer(); w.checkpoint('tete'); } } else h.enabled = true; p.frozen = occupe = false;
   }
   function poserCloche(u: number) {
     const { de, a, tour } = CLOCHE, x = de.x + (a.x - de.x) * u, h = w.hotspots.find(q => q.id === 'cloche')!, n = vieux.roule.length; sienne.x = x; sienne.y = de.y + (a.y - de.y) * u; h.x = x; h.y = sienne.y + 2; sienne.frame = u >= 1 ? vieux.debout[0]! : vieux.roule[((Math.floor((x - de.x) / tour * n) % n) + n) % n]!;
@@ -110,7 +113,7 @@ export default function attelage(): Level {
   }
 
   function regarder(dt: number) {
-    const p = w.player.pos, x = p.x, k = grosseur(x); Object.assign(w.ambience, air(k)); w.ambience.disc = soleil(k); for (const l of room.art.layers) l.sun = w.ambience.sunColor[0]; // quand tout s'éteint, le ciel aussi w.ambience.sunDir = versSoleil(FOYER, p); w.warm = w.player.helmet ? { pos: { x, y: crete(x) - 2, z: 30 }, r: 22 + 12 * k, k: .8 } : null;
+    const p = w.player.pos, x = p.x, k = grosseur(x); Object.assign(w.ambience, air(k)); w.ambience.disc = soleil(k); for (const l of room.art.layers) l.sun = w.ambience.sunColor[0]; /* pris, tout s'éteint : le ciel aussi */ w.ambience.sunDir = versSoleil(FOYER, p); w.warm = w.player.helmet ? { pos: { x, y: crete(x) - 2, z: 30 }, r: 22 + 12 * k, k: .8 } : null;
     // d'en bas, on lève les yeux jusqu'au sommet ; en approchant, il sort de l'image
     const haut = Math.round(BANDE.vue * lisse(borne((372 - p.y) / 86))) * (x < COULOIR.w ? 1 : 0) + (x < COULOIR.w ? 0 : BANDE.vue); if (haute) { bande.bounds.y = -26; bande.bounds.h = BANDE.vue + 306; } else { bande.bounds.y = haut; bande.bounds.h = BANDE.vue + 280 - haut; }
     // le rang d'après la crête : une bande par pose, et le même pas que les nôtres
@@ -133,7 +136,7 @@ export default function attelage(): Level {
       this.update(w, 0);
     },
     update(_, dt) {
-      t += dt; const p = w.player, q = p.pos; if (blanc && w.post.fade <= 0) { blanc = false; w.post.fadeColor = NOIR; } if (frappe && w.input.pressed('use') && attente < 4 && t - debut > .03) attente++;
+      t += dt; const p = w.player, q = p.pos; if (blanc && w.post.fade <= 0) { blanc = false; w.post.fadeColor = NOIR; } if (frappe && w.input.pressed('use') && attente < 4 && t - debut > .03) attente++; if (occupe && w.input.pressed('use') && t - debut > .03) pousse = true;
       m.held = bute(); sprite.x = m.at.x + (m.effort > .3 && (m.held || bout()) ? Math.round(Math.sin(t * 60) * .6) : 0); sprite.y = m.at.y; sursaut = Math.max(0, sursaut - dt); file.update(dt, Math.max(m.effort, sursaut * .6), dx()); w.setBlock('file', ombreFile(dx(), n)); gardes.update(dt); place.x = petit(0).x + dx(); place.y = petit(0).y;
       vides.forEach((s, i) => { const h = file.hommes[i]!, a = file.attache(i); s.x = a.x - 14; s.alpha = h.parti || (h.pose === 'detele' && h.t > SANGLE.lache) || (h.pose === 'rattele' && h.t < SANGLE.prend) ? 1 : 0; }); regarder(dt); veiller(dt);
       // en haut pour la première fois : personne ne tire. Une écaille tombe du sommet, le bronze tinte à peine, et mille chaînes se tendent
@@ -142,10 +145,10 @@ export default function attelage(): Level {
       // sa longe est en travers : on marche dessus, il le sent
       const c = Math.sign(q.x - LONGE.reduce((a, b) => (Math.abs(b.y - q.y) < Math.abs(a.y - q.y) ? b : a)).x); if (c && cote && c !== cote && t - longe > 2.4) { longe = t; son('rope', { x: q.x, y: q.y }, .8, .9); if (w.flags.vieil_eteigneur !== 1) w.run((function* (): Script { yield* pendant(.5, k => { corps.x = VIEUX.x - Math.round(1.4 * Math.sin(Math.PI * k)); }); corps.x = VIEUX.x; })()); } if (c) cote = c;
       if ((souffle -= dt) <= 0) { souffle = 11 + 7 * Math.random(); if (q.x > queue(m.index) && veille === 'non' && !p.frozen) son('breath_giant', { x: q.x + (Math.random() - .5) * 200, y: 206 }, .5, .9); }
-      if (!sorti && !p.frozen && Math.abs(q.x - PASSAGE.x) < PASSAGE.l + 4 && q.y < crete(q.x) + 3) w.run(sortir());
+      if (!sorti && !p.frozen && Math.abs(q.x - PASSAGE.x) < PASSAGE.l + 4 && q.y < crete(q.x) + 12) w.run(sortir());
     },
     onCall(_, how, at) { if (how !== 'bell' || veille === 'finie') return; if (auChevet() && (w.flags.at_roule ?? 0) >= 3) return adieu(); renoncer(); m.pull(); w.run(sonner(at)); },
-    onUse(_, id) { if (occupe) return; if (id === 'levier') w.run(basculer()); else if (id === 'cloche') w.run(rouler()); else if (id === 'bois') { attente = 0; debut = t; w.run(toc()); } },
+    onUse(_, id) { if (occupe) return; if (id === 'levier') w.run(basculer()); else if (id === 'cloche') { debut = t; w.run(rouler()); } else if (id === 'bois') { attente = 0; debut = t; w.run(toc()); } },
     onSnuffed() { if (w.shade(w.player.pos) < .95) { replacer(); w.player.pos = { ...room.spawn[zone]! }; } },
   };
 }
