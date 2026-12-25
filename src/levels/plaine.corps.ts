@@ -61,9 +61,9 @@ export type Chose = keyof typeof CHOSES;
 export function profil(d: Decoupe, n = 9): (readonly [number, number, number])[] {
   return Array.from({ length: n }, (_, i) => { const y0 = d.h - 1 - Math.floor((d.h - 1) * i / (n - 1)); let g = 0, r = 0; for (let y = Math.max(0, y0 - 2); y <= Math.min(d.h - 1, y0 + 2); y++) for (let x = 0; x < d.w; x++) if (d.noir[y * d.w + x]) { g = Math.max(g, d.ax - x); r = Math.max(r, x - d.ax + 1); } return [i / (n - 1), g, r] as const; });
 }
-/** L'image d'un corps, avec ce qu'il porte dans le dos : `chose`, dont le haut est au point (u, v) depuis ses pieds. `bas` : autant de lignes déjà passées sous le sol (il s'assied). */
-export function corps(d0: Decoupe, o: { chose?: Chose; u?: number; v?: number; bas?: number } = {}): Frame {
-  const d = o.bas ? { ...d0, h: d0.h - Math.round(o.bas) } : d0, m = 14, w = d.w + m * 2, h = d.h + 6, n = w * h * 4, s: Surface = { albedo: { w, h, data: new Uint8ClampedArray(n) }, geo: { w, h, data: new Uint8ClampedArray(n) }, mat: { w, h, data: new Uint8ClampedArray(n) } }, ax = d.ax + m, ay = h;
+/** L'image d'un corps, avec ce qu'il porte dans le dos : `chose`, dont le haut est au point (u, v) depuis ses pieds. */
+export function corps(d: Decoupe, o: { chose?: Chose; u?: number; v?: number; /** 0..1 : largeur apparente de la chose, quand il tourne */ large?: number } = {}): Frame {
+  const m = 14, w = d.w + m * 2, h = d.h + 6, n = w * h * 4, s: Surface = { albedo: { w, h, data: new Uint8ClampedArray(n) }, geo: { w, h, data: new Uint8ClampedArray(n) }, mat: { w, h, data: new Uint8ClampedArray(n) } }, ax = d.ax + m, ay = h;
   const la = (x: number, y: number) => x >= 0 && y >= 0 && x < d.w && y < d.h && d.noir[y * d.w + x] === 1;
   // un jour entre deux bretelles n'est pas un trou : on ne voit pas au travers de lui
   const jour = (x: number, y: number) => !la(x, y) && y < d.h * .5 && (la(x - 1, y) || la(x - 2, y)) && (la(x + 1, y) || la(x + 2, y));
@@ -72,6 +72,11 @@ export function corps(d0: Decoupe, o: { chose?: Chose; u?: number; v?: number; b
     if (!la(x, y)) continue; const i = ((y + 6) * w + x + m) * 4, e = d.oeil[y * d.w + x]!; let g = 0, r = 0, t = 0; while (g < 5 && la(x - g - 1, y)) g++; while (r < 5 && la(x + r + 1, y)) r++; while (t < 3 && la(x, y - t - 1)) t++;
     s.albedo.data.set(e > .15 ? [98 + 80 * e, 200 + 40 * e, 214 + 30 * e, 255] : [20, 13, 30, 255], i); s.geo.data.set([128 + 118 * Math.max(-1, Math.min(1, (g < r ? -(1 - g / 5) : r < g ? 1 - r / 5 : 0))), 128 + 100 * (1 - t / 3), Math.min(255, d.h - y), 255], i); s.mat.data.set([e > .15 ? 255 * e : 0, 0, 0, 255], i);
   }
-  if (o.chose) CHOSES[o.chose].forEach((l, j) => { for (let k = 0; k < l.length; k++) { const c = TEINTES[l[k]!]; if (!c) continue; const x = ax + Math.round(o.u ?? 0) - (l.length >> 1) + k, y = ay - Math.round(o.v ?? 24) + j, i = (y * w + x) * 4; if (x < 0 || y < 0 || x >= w || y >= h) continue; s.albedo.data.set([c[0], c[1], c[2], 255], i); s.geo.data.set([128 + (k < 2 ? -50 : k > l.length - 3 ? 50 : 0), j < 2 ? 210 : 150, h - y, 255], i); s.mat.data.set([(c[3] ?? .16) * 200, 0, 0, 255], i); } });
+  if (o.chose) CHOSES[o.chose].forEach((l, j) => {
+    const W = Math.max(1, Math.round(l.length * (o.large ?? 1))); for (let k = 0; k < W; k++) {
+      const c = TEINTES[l[Math.floor((k + .5) / W * l.length)]!]; if (!c) continue; const x = ax + Math.round(o.u ?? 0) - (W >> 1) + k, y = ay - Math.round(o.v ?? 24) + j, i = (y * w + x) * 4; if (x < 0 || y < 0 || x >= w || y >= h) continue;
+      s.albedo.data.set([c[0], c[1], c[2], 255], i); s.geo.data.set([128 + (k < 2 ? -50 : k > W - 3 ? 50 : 0), j < 2 ? 210 : 150, h - y, 255], i); s.mat.data.set([(c[3] ?? .16) * 200, 0, 0, 255], i);
+    }
+  });
   return { surface: s, ax, ay };
 }

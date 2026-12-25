@@ -185,6 +185,16 @@ N = 152, le mur. Places de la lampe posée ; ce qui compte est la flamme, 6 px p
 - **Arrivée** : `flags.salle = 1`, la lanterne est éteinte, posée à ses pieds ; la reprendre la rallume.
 - `tests/dessous.test.ts` ; `FINIR=1 npx tsx tools/singe.ts dessous 0-9 3`.
 
+### Épisode 5, lieu 1, le Grenier (`src/levels/grenier.ts`)
+Aucune silhouette à composer : des lampes à remettre à leur place, puis une allure à suivre. Cotes : `grenier.room.ts` (`place(n)`, y 630, une tous les 44 px depuis x 80) ; allure de la ronde : `grenier.allure.ts` (40 px/s).
+
+- **Une place est juste** à 9 px près dans chaque sens ; entre 9 et 24 px la personne remue sans se lever. Notre lanterne à sa place : elle remue aussi, rien de plus.
+- **La file** : il manque n = 4 (sa lampe est contre la banquette, x 256, y 613) et n = 7 (roulée dans l'allée, x 366, y 666). Les deux remises, la file ne s'interrompt plus.
+- **Passer** : suivre la lampe sur la bande, de 24 px devant à 90 px derrière (à 190 on tombe). Au retour de la lampe, on revient avec elle. La cloche la rappelle au début.
+- **Le porteur** (place (796, 630)) : sa lampe est tombée sur la bande, (606, 576), à prendre en passant ; ou n'importe quelle autre. Il tend les mains 7 s quand la ronde s'arrête devant lui : monter vers lui ou « agir ». Trop tard, il recommence au passage suivant.
+- **Les deux issues** : la lampe de chacun rendue, `weigh(+.1)` ; -.1 par personne laissée sans la sienne, deux au plus. La sortie est la même, `atelier/start`, sac vide.
+- `tests/grenier.test.ts` ; `FINIR=1 npx tsx tools/singe.ts grenier 0-9 3`. Le joueur fou signale la lampe tombée sur la bande « hors de portée » : c'est voulu, on ne l'atteint qu'en passant.
+
 ### Épisode 5, lieu 2, l'Atelier (`src/levels/atelier.ts`)
 Aucune silhouette à composer : une main à tenir. Cotes : `atelier.room.ts` ; personnage : `atelier.petite.ts`.
 
@@ -195,6 +205,21 @@ Aucune silhouette à composer : une main à tenir. Cotes : `atelier.room.ts` ; p
 - **Le coup** (`camp`) : 2,6 s après le fil rendu si l'on tient encore, sinon dès que la porte est libre.
 - Près de trois minutes après l'endormissement, si l'on est toujours là, il n'y a plus personne ; la porte s'ouvre toujours.
 - Option « un appui » : un appui tient, le suivant ou un pas lâche (`src/world/hand.ts`).
+
+### Épisode 6, lieu 1, la Route (`src/levels/route.ts`)
+Quatre plis dans une seule image, un point de reprise à chacun (`start`, `faille`, `arbre`, `champ`), plus `portes`. Coordonnées du pli (`PLIS` de `route.room.ts`). Au soleil, il se défait en 3,5 s ; à l'ombre, 1,6 s le remettent d'aplomb.
+
+| Pli | Ce qu'il faut | Qui | Geste | Marge |
+|---|---|---|---|---|
+| `start` | aller d'ombre en ombre : (118, 420), (258, 400), (406, 372), (572, 330), (700, 232), puis la crête en x 608 | personne | marcher | trous de lumière de 1 à 1,7 s en marchant |
+| `faille` | un pont : l'ombre de celui qui se retourne | `lampe1` (356, 178) ou `banc1` (284, 174) | lever la lanterne, ou sonner | à 130 px ; 2,8 s pour se retourner, il regarde 12 s, et tant qu'on est dessus |
+| `arbre` | l'ombre du tronc (x 350) va d'une rive à l'autre ; les spectateurs s'assoient, la dégagent et la regardent | `banc2` à `banc6` | sonner, de n'importe où | trois assis suffisent ; 5 s environ |
+| `champ` | 340 px sans abri (315 en courant) : le géant nous couvre de sa cloche | `geant` (276, 216) | voiler, dans son ombre, à moins de 150 px | sous la cloche on marche où l'on veut, il suit ; il la lève devant les portes (x 712 à 812) |
+| `portes` | une porte s'ouvre, le passage est derrière | `porteur0` à `porteur2` | frapper sur la porte | les trois mènent à la crête |
+
+- **Fausses pistes voulues** : `lampe2` (462, 150) se retourne si on lève la lanterne, son ombre porte, mais elle s'arrête au milieu de la faille. Un mauvais geste fait rentrer la tête 2,4 s, l'ombre se tasse d'un tiers.
+- **Grâce** : craint (`grace` < -.15), ils se retournent en 1,8 s et personne ne voyage dans notre ombre (`equipage`, `plaine.ts`) ; aimé, ils regardent jusqu'à 16 s.
+- `tests/route.test.ts` ; `FINIR=1 npx tsx tools/singe.ts route 0-9 3`.
 
 ## Seuils (`src/world/templates.ts`)
 disque .78, échelle .60, coupe .82, cloche .86, enfant .88, enfant sans tête .84, démon .72, passeur .90, homme .925, père et enfant .84. Les bonnes constructions notent .89 à 1.00.

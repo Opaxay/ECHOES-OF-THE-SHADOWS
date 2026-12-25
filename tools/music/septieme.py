@@ -32,4 +32,5 @@ def cherche(nom,tol=1):
                 aut=sorted({(round(t-fin[0],1),T2,nm(m),round(max(v,-1),2)) for T2,E in p['ev'].items() for t0,d,m,v in E for t in(t0,t0+B) if m%12==ton and fin[0]+.15<t<max(t1,suite[0] if suite else 0)+.6})
                 print(f"{nom:20s} {tr:12s}{k:5s} {mm(s[0][0])} -> {mm(fin[0])}  {' '.join(nm(x[1]) for x in s[:6])} | écart {sum(map(abs,e))} | puis {nm(suite[1])+' à +%.1f s'%(suite[0]-fin[0]) if suite else '-'}{'  <<< ARRIVE' if suite and suite[1]%12==ton else ''}{' (boucle)' if suite and suite[0]>=B else ''}")
                 if aut: print('      ailleurs :',' '.join(f'+{a}s {b}:{c}({d})' for a,b,c,d in aut[:14]))
-for n in sys.argv[1:]: cherche(n)
+if __name__=="__main__":
+    for n in sys.argv[1:]: cherche(n)

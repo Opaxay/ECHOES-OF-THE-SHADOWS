@@ -35,3 +35,7 @@ const TORSO = [62, 34, -9, -34, -62, -128, -188, -232].map(d => (d * Math.PI) / 
 export function torsoYaw(a: number) {
   const u = ((((a / (Math.PI / 4)) % 8) + 8) % 8), i = Math.floor(u), p = TORSO[i]!, q = i === 7 ? TORSO[0]! - 2 * Math.PI : TORSO[i + 1]!; return p + (q - p) * (u - i);
 }
+/** LE HALAGE : la masse tirée d'un pas (s, px). `avance` : où elle en est, 0..1, `k` allant de 0 à 1 une fois les chaînes tendues. */
+export const HALAGE = { duree: 1.85, tend: .35, pas: 56, images: 25, avance: (k: number) => k * k * (2.2 - 1.2 * k) };
+/** Un attelé, corps et jambes, n'est qu'une image : elle ne se déplace qu'en changeant, et de pixels entiers. Sinon ses pieds glisseraient. Px parcourus depuis le début du pas, image par image. */
+export const HALAGE_BONDS: readonly number[] = Array.from({ length: HALAGE.images }, (_, i) => Math.round(HALAGE.pas * HALAGE.avance(Math.max(0, Math.min(1, (i / (HALAGE.images - 1) * HALAGE.duree - HALAGE.tend) / (HALAGE.duree - HALAGE.tend))))));

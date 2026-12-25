@@ -89,12 +89,12 @@ export function* faireCouverture(S = 1): Ouvrage<Buf> {
  */
 export function plier(b: Buf, gx: number, front: Buf, back: Buf, y0: number, t: number) {
   const e = t * t * (3 - 2 * t), th = e * Math.PI, bend = Math.sin(e * Math.PI) * 1.05; let x = 0, z = 0; const cols: [number, number, number][] = [];
-  for (let u = 0; u < PAGE_W; u++) { const a = clamp(th + bend * (.42 - u / PAGE_W), 0, Math.PI); x += Math.cos(a); z += Math.sin(a); cols.push([x, z, Math.cos(a)]); }
+  for (let u = 0; u < PAGE_W; u++) { const a = clamp(th + bend * (.42 - u / PAGE_W), 0, Math.PI); const c = Math.cos(a), h = Math.sin(a); cols.push([x + c / 2, z + h / 2, c]); x += c; z += h; } // le milieu de chaque colonne : à plat, d'un côté comme de l'autre, elle tombe au pixel de la page posée
   // ombre portée sur la page du dessous
   const tip = cols[PAGE_W - 1]!, dir = Math.sign(tip[0]) || 1; for (let i = 0; i < 26; i++) for (let y = 2; y < PAGE_H - 2; y++) { const X = Math.round(gx + tip[0] + dir * i); if (Math.abs(X - gx) < PAGE_W) b.blend(X, y0 + y, hex('1c1636'), .4 * (1 - i / 26) * Math.min(1, tip[1] / 60)); }
   let px = 9999; for (let u = 0; u < PAGE_W; u++) {
-    const [cx, cz, c] = cols[u]!, X = Math.round(gx + cx - (cx < 0 ? 1 : 0)); if (X === px) continue; px = X;
-    const up = c > 0, src = up ? front : back, su = up ? u : PAGE_W - 1 - u, s = 1 + cz / 900, h = PAGE_H * s, y1 = y0 - cz * .16 - (h - PAGE_H) / 2, dark = up ? .34 * (1 - c) : .1 + .3 * (1 + c);
+    const [cx, cz, c] = cols[u]!, X = Math.floor(gx + cx); if (X === px) continue; px = X;
+    const up = c > 0, src = up ? front : back, su = up ? u : PAGE_W - 1 - u, s = 1 + cz / 900, h = PAGE_H * s, y1 = y0 - cz * .16 - (h - PAGE_H) / 2, dark = up ? .34 * (1 - c) : Math.min(.1 + .3 * (1 + c), 1.2 * (1 + c));
     for (let y = Math.floor(y1); y < y1 + h; y++) { const p = src.get(su, clamp(Math.floor((y - y1) / s), 0, PAGE_H - 1)); if (p) b.set(X, y, dark > .02 ? over(p, hex('3a2030'), dark > bayer(X, y) * .8 ? dark : dark * .4) : p); }
   }
 }

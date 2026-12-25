@@ -115,7 +115,7 @@ const ACTS: Record<string, [readonly Dir[], Act]> = {
 };
 
 /** Ombre de contact d'un pied posé dans ce cap : sans elle il flotte. Un pied levé n'en a pas, et c'est ce qui donne son poids à l'appui. */
-function shade(cap: number): Shot {
+export function shade(cap: number): Shot {
   const s = makeSurface(40, 24), c = Math.cos(yawOf(cap)), n = Math.sin(yawOf(cap));
   for (let y = 0; y < 24; y++) for (let x = 0; x < 40; x++) {
     const i = (y * 40 + x) * 4, dx = x - 20, dy = (y - 12) / SQUASH, e = Math.hypot((dx * n + dy * c - 1) / 9.5, (dx * c - dy * n) / 6.6); if (e > 1.35 || (e > 1 && (x + y) & 1)) continue;

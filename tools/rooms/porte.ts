@@ -122,7 +122,7 @@ C.x.forEach((x, i) => {
     const v = Math.round(y + s * ecart), joint = (x - x0) % 58 < 1; for (const [k, t] of [[-1, .28], [0, .74], [1, .5], [2, .16]] as const) d.put(x, v + k, k === 0 || k === 1 ? M.fer : m.dalle, joint ? .12 : t + (noise(x * .13, s, 4) - .5) * .3 * (k === 0 ? 1 : .3), 0, k === 1 ? -.3 : .1, 0);
     if (P.cloche.crans.some(c => Math.abs(Math.abs(x - c) - 15) < 5)) d.shade(x, v - 1, .8);
   }
-  for (const x of [x0 - 3, x1]) d.box(x, x + 4, y - 14, y + 14, 0, 5, m.vieux, { t: .5, seed: x });
+  for (const x of [x0 - 3, x1]) d.box(x, x + 4, y - 13, y + 13, 0, 4, m.vieux, { t: .3, seed: x });
 }
 
 // ───── le pupitre et ses registres ─────

@@ -1,61 +1,71 @@
 /** Ceux de la route qu'on peut appeler : leur corps (une image), leur ombre (une marionnette couchée au sol), et l'abri qu'elle fait. Rien ici ne sait à quoi ils servent : voir route.ts. */
 import type { DrawSprite, Frame, Puppet, PuppetKind, Vec2 } from '../core/types';
-import { setAnim } from '../puppets/index';
+import { attache, setAnim, tournure } from '../puppets/index';
 import type { Appel, Marcheur, World } from './api';
 import { ALLONGE, couche, type Foyer, ombre } from './plaine';
 import { BATTANT } from './route.room';
-import { type Chose, corps, type Decoupe, decouper, enMarche, naitre, profil, vierge } from './plaine.corps';
+import { type Chose, corps, type Decoupe, decouper, naitre, profil } from './plaine.corps';
 
 const borne = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lisse = (k: number) => k * k * (3 - 2 * k);
-/** Images par seconde d'un corps qui bouge ; et la boucle de celui qui attend, s. */
-const CADENCE = 10, REPOS = 4.8;
+/** Images par seconde d'un corps qui bouge ; la boucle de celui qui attend, s ; et la durée des gestes de la marionnette (src/puppets/marcheur.ts). */
+const CADENCE = 12, REPOS = 4.8, TOUR = 2.8, ASSIED = 1, REFUS = 2.4;
+/** Les instants du retournement qui s'entendent : le talon levé depuis mille ans qui se pose, puis deux pas. */
+const TALON = .3, PAS = [1.54, 2.1];
 
 export interface VivantDef {
-  id: string; at: Vec2; foyer: Foyer; call: Appel; f?: number; kind?: PuppetKind; taille?: number; chose?: Chose; u?: number; v?: number;
-  /** ce qu'il fait une fois retourné : le geste de chez lui (nom, durée), puis il regarde */ geste?: readonly [string, number]; /** ... ou bien il s'assied */ assis?: boolean;
-  hold?: number; reach?: number; tourne?: number; onTurn?(): void; onMiss?(): void;
+  id: string; at: Vec2; foyer: Foyer; call: Appel; f?: number; kind?: PuppetKind; taille?: number; face?: 1 | -1; chose?: Chose;
+  /** ce qu'il fait une fois retourné : le geste de chez lui (nom, durée), puis il regarde */ geste?: readonly [string, number]; /** ... ou bien il s'assied */ assis?: boolean; /** ... ou il porte une porte */ porte?: boolean;
+  hold?: number; reach?: number; tourne?: number; muet?: boolean; onTurn?(): void;
 }
 export class Vivant {
-  readonly m: Marcheur; readonly sprite: DrawSprite; readonly puppet: Puppet; readonly h: number; at: Vec2;
-  private dos: Decoupe; private profil: ReturnType<typeof profil>; private vues = new Map<string, Frame>(); private depuis = 0; private assis = 0; private refus = 0; private de: Vec2[]; private modele: Puppet; /** où il regarde, une fois retourné */ cap: 1 | -1 = 1;
-  constructor(private w: World, readonly def: VivantDef, private abris: Vec2[][]) {
-    const kind = def.kind ?? 'voisin', s = (def.taille ?? 1) * 1.25; this.at = { ...def.at }; this.modele = naitre(kind, def.f ?? 0, s, kind === 'voisin' ? 'ecoute' : 'debout');
-    const d = decouper(this.modele); this.dos = kind === 'voisin' ? enMarche(d, { talon: (def.f ?? 0) % 2 ? 1 : -1 }) : d; this.h = d.h; this.profil = profil(d); this.de = []; abris.push(this.de);
-    this.sprite = { frame: this.vue(0), x: this.at.x, y: this.at.y }; w.extraSprites.push(this.sprite);
-    this.puppet = w.puppet(def.id, { kind, x: this.at.x, screenId: '', scale: s, facing: 1, anim: this.modele.anim, eyes: 0, alpha: .82, forme: def.f ?? 0, floor: { y: this.at.y, dx: 0, dy: 1 } });
-    this.m = w.marcheur({ id: def.id, at: this.at, call: def.call, reach: def.reach ?? 130, turn: def.tourne ?? 1.2, hold: def.hold ?? 12, onTurn: () => { this.refus = 0; def.onTurn?.(); }, onMiss: () => { if (this.refus <= 0) { this.refus = 1; def.onMiss?.(); } } });
-    this.update(0);
+  readonly m: Marcheur; readonly sprite: DrawSprite; readonly puppet: Puppet; at: Vec2; /** quelqu'un croit à cette ombre : son bord s'allume */ cru = false; /** où regarde le géant, une fois retourné */ cap: 1 | -1 = 1;
+  /** 0 de dos .. 1 face à nous, au rythme de son propre corps : assis, il se relève d'abord */ tour = 0;
+  /** 0 debout .. 1 assis */ assis = 0;
+  private modele: Puppet; private vues = new Map<string, { f: Frame; d: Decoupe }>(); private d!: Decoupe; private depuis = 0; private refus = 0; private de: Vec2[] = [];
+  constructor(private w: World, readonly def: VivantDef, abris: Vec2[][]) {
+    const kind = def.kind ?? 'marcheur', s = (def.taille ?? 1) * 1.25; this.at = { ...def.at }; this.modele = naitre(kind, def.f ?? 0, s, this.dos, 0, { facing: def.face ?? 1, eyes: 1 }); abris.push(this.de);
+    this.sprite = { frame: null as unknown as Frame, x: this.at.x, y: this.at.y }; this.puppet = w.puppet(def.id, { kind, x: this.at.x, screenId: '', scale: s, facing: def.face ?? 1, anim: this.dos, eyes: 0, alpha: .82, forme: def.f ?? 0, floor: { y: this.at.y, dx: 0, dy: 1 } });
+    this.m = w.marcheur({ id: def.id, at: this.at, call: def.call, reach: def.reach ?? 130, turn: def.tourne ?? TOUR, hold: def.hold ?? 12, onTurn: () => { this.refus = 0; def.onTurn?.(); }, onMiss: () => { if (this.refus <= 0 && this.tour <= 0) this.refus = REFUS; } });
+    this.update(0); w.extraSprites.push(this.sprite);
   }
-  /** quelqu'un croit à cette ombre : son bord s'allume */ cru = false;
-  get face() { return this.m.facing; }
-  /** 0 debout .. 1 assis */ get bas() { return this.assis; }
-  /** jusqu'où va son ombre, px au sud de ses pieds */ get portee() { return this.h * ALLONGE * this.long; }
-  private get long() { return (1 - .62 * lisse(this.assis)) * (1 - .3 * Math.sin(Math.PI * borne(this.refus)) ** .6); }
+  private get geant() { return this.def.kind !== undefined; }
+  private get dos() { return this.def.kind ? 'debout' : this.def.porte ? 'dos_porte' : 'de_dos'; }
+  get face() { return this.m.facing && this.tour >= 1; }
+  /** jusqu'où va son ombre, px au sud de ses pieds */ get portee() { return this.d.h * ALLONGE * this.tasse; }
+  /** celui qu'on a mal appelé rentre la tête : son ombre aussi */ private get tasse() { return 1 - .3 * Math.sin(Math.PI * borne(this.refus / REFUS)) ** .6; }
 
-  /** L'image de ce corps à cet instant : de dos avec sa chose, de tranche, puis de face avec ses yeux. */
-  private vue(k: number): Frame {
-    const c = this.def, d = c.kind === undefined, serre = Math.max(.24, Math.round(Math.abs(Math.cos(Math.PI * k)) * 6) / 6), bas = Math.round(lisse(this.assis) * this.h * .52), t = this.modele.anim === 'ecoute' ? this.modele.animTime % REPOS : this.modele.animTime, n = k < .5 ? 0 : Math.floor(t * CADENCE), baisse = this.refus > 0 ? Math.round(5 * Math.sin(Math.PI * borne(this.refus)) ** .6) : 0;
-    const cle = `${k < .5}|${serre}|${bas}|${k < .5 ? '' : this.modele.anim + this.cap}|${n}|${baisse}`; let f = this.vues.get(cle); if (f) return f;
-    if (!d) { const q = decouper({ ...this.modele, facing: k < .5 ? 1 : this.cap, eyes: borne((k - .5) * 3) }, serre), porte = this.modele.anim === 'debout' || this.modele.anim === 'marche'; f = corps(q, porte ? { chose: c.chose!, u: (c.u ?? 0) * serre * (k < .5 ? 1 : this.cap), v: c.v! } : {}); }
-    else if (k < .5) f = corps(serre < 1 ? etroit(this.dos, serre) : this.dos, { ...(c.chose && { chose: c.chose }), u: (c.u ?? 0) * serre, v: (c.v ?? 0) - baisse, bas: baisse });
-    else f = corps(decouper({ ...this.modele, eyes: borne((k - .5) * 3) }, serre), bas > 4 ? { chose: 'assise', u: 0, v: Math.min(5, bas / 4), bas } : {});
-    if (this.vues.size > 160) this.vues.clear(); this.vues.set(cle, f); return f;
+  /** Quel geste, à quelle seconde. */
+  private pose(dt: number): [string, number] {
+    const d = this.def; if (this.refus > 0 && !this.geant) return ['refuse', REFUS - this.refus]; if (this.tour <= 0) return [this.dos, 0]; if (this.tour < 1) return [d.porte ? 'se_retourne_porte' : 'se_retourne', TOUR * this.tour];
+    this.depuis += dt; if (d.assis) return this.assis < 1 ? ['s_assied', ASSIED * this.assis] : ['assis', this.depuis % REPOS]; if (d.geste && this.depuis < d.geste[1]) return [d.geste[0], this.depuis]; return [d.porte ? 'face_porte' : 'face', this.depuis % REPOS];
+  }
+  /** L'image de ce corps dans cette pose, avec sa chose là où la main ou le dos la tient. */
+  private vue(anim: string, t: number): { f: Frame; d: Decoupe } {
+    const n = Math.floor(t * CADENCE), cle = `${anim}|${n}|${this.cap}`; let v = this.vues.get(cle); if (v) return v; const p = this.modele, c = this.def.chose;
+    Object.assign(p, { anim, animTime: n / CADENCE, allure: 0 }); const q = { ...p }, d = decouper(p), a = tournure(q), at = attache(q, c === 'coussin' ? 'dos' : 'main'), large = c === 'coussin' ? Math.abs(Math.cos(a * Math.PI / 180)) : 1;
+    // le coussin se voit tant que le dos est vers nous ; puis il passe derrière, et c'est sur lui qu'on s'assied
+    const o = c === 'coussin' && (anim === 'assis' || anim === 's_assied' && t > .5) ? { chose: 'assise' as const, u: 0, v: 4 } : c && at && (c !== 'coussin' || a > 92) ? { chose: c, u: at.x - q.x, v: at.z + (c === 'coussin' ? 6 : 1), large } : {};
+    v = { f: corps(d, o), d }; if (this.vues.size > 200) this.vues.clear(); this.vues.set(cle, v); return v;
+  }
+  /** Le géant n'a pas de dos : il regarde la lumière, puis nous. */
+  private vueGeant(): { f: Frame; d: Decoupe } {
+    const k = this.tour, serre = Math.max(.24, Math.round(Math.abs(Math.cos(Math.PI * k)) * 6) / 6), cote = k < .5 ? 1 : this.cap, p = this.modele, n = k <= 0 ? 0 : Math.floor(p.animTime * CADENCE), cle = `${serre}|${cote}|${p.anim}|${n}`; let v = this.vues.get(cle); if (v) return v;
+    const d = decouper({ ...p, facing: cote, eyes: borne((k - .5) * 3) }, serre), porte = p.anim === 'debout' || p.anim === 'marche'; v = { f: corps(d, porte ? { chose: 'cloche', u: 18 * serre * cote, v: 82 } : {}), d }; if (this.vues.size > 200) this.vues.clear(); this.vues.set(cle, v); return v;
   }
   update(dt: number) {
-    const k = this.m.turned, p = this.puppet, d = this.def; if (this.refus > 0) this.refus -= dt / 2.4;
-    if (k >= .5) { if (this.depuis === 0 && d.geste) this.joue(d.geste[0]); this.depuis += dt; this.modele.animTime += dt; if (d.geste && this.modele.anim === d.geste[0] && this.depuis > d.geste[1]) this.joue(d.kind ? 'debout' : 'ecoute'); }
-    else if (this.depuis) { this.depuis = 0; this.joue(d.kind ? 'debout' : 'ecoute'); }
-    if (d.assis) this.assis = borne(this.assis + (k > .7 ? dt : -dt) / .9);
-    this.m.at = this.at; this.sprite.x = this.at.x; this.sprite.y = this.at.y; this.sprite.frame = this.vue(k);
-    p.x = this.at.x; p.facing = k < .5 ? 1 : this.cap; p.echo = this.cru; const o = couche(d.foyer, this.at.x, this.at.y, this.h * this.long); p.floor = { y: this.at.y + 1, dx: o.x, dy: o.y };
-    this.de.splice(0, this.de.length, ...ombre(d.foyer, this.at.x, this.at.y, this.h * this.long, this.profil));
+    const d = this.def, vers = this.m.turned > 0 && (this.m.facing || this.monte), avant = this.tour * TOUR; this.monte = this.m.turned > this.avantM || this.m.facing; this.avantM = this.m.turned; if (this.refus > 0) this.refus = Math.max(0, this.refus - dt);
+    if (vers) this.tour = Math.min(1, this.tour + dt / (d.tourne ?? TOUR)); else if (this.assis > 0) this.assis = Math.max(0, this.assis - dt / ASSIED); else this.tour = Math.max(0, this.tour - dt / (d.tourne ?? TOUR));
+    if (vers && this.tour >= 1 && d.assis) this.assis = Math.min(1, this.assis + dt / ASSIED); if (this.tour <= 0) this.depuis = 0;
+    const apres = this.tour * TOUR; if (!d.muet && !this.geant && apres > avant) { if (avant < TALON && apres >= TALON) this.son(.55, 1.3); for (const s of PAS) if (avant < s && apres >= s) this.son(.4, 1); }
+    let v: { f: Frame; d: Decoupe }; const p = this.puppet;
+    if (this.geant) { this.modele.animTime += dt; v = this.vueGeant(); p.facing = this.tour < .5 ? 1 : this.cap; } else { const [anim, t] = this.pose(dt); v = this.vue(anim, t); Object.assign(p, { anim, animTime: t, allure: 0 }); }
+    this.d = v.d; Object.assign(this.sprite, { frame: v.f, x: this.at.x, y: this.at.y }); this.m.at = this.at; const h = v.d.h * this.tasse, o = couche(d.foyer, this.at.x, this.at.y, 48 * p.scale * (this.geant ? 70 / 48 : 1) * this.tasse); // l'étirement se compte sur l'homme debout : assis, la marionnette est déjà plus basse
+    p.x = this.at.x; p.echo = this.cru; p.floor = { y: this.at.y + 1, dx: o.x, dy: o.y }; this.de.splice(0, this.de.length, ...ombre(d.foyer, this.at.x, this.at.y, h, profil(v.d)));
   }
-  /** Son corps et son ombre font le même geste. */
+  private monte = false; private avantM = 0;
+  private son(gain: number, rate: number) { this.w.audio.sfx('step_dirt', { x: this.at.x, y: this.at.y, gain, rate }); }
+  /** Le géant : son corps et son ombre font le même geste. */
   joue(anim: string) { setAnim(this.modele, anim, { fondu: 0 }); setAnim(this.puppet, anim); }
-}
-/** Une découpe vue de tranche. */
-function etroit(d: Decoupe, k: number): Decoupe {
-  const g = Math.max(1, Math.ceil(d.ax * k)), w = g + Math.max(1, Math.ceil((d.w - d.ax) * k)), o = vierge(w, d.h, g); for (let y = 0; y < d.h; y++) for (let x = 0; x < w; x++) { const X = Math.floor(d.ax + (x + .5 - g) / k); if (X >= 0 && X < d.w && d.noir[y * d.w + X]) o.noir[y * w + x] = 1; } return o;
 }
 
 // ───────────────────────── LES PORTES ─────────────────────────
@@ -81,7 +91,7 @@ export function battant(i: number, w: number): Frame {
 export class Porteur {
   readonly v: Vivant; readonly sprite: DrawSprite; private vues = new Map<number, Frame>(); private x: number; k = 0; private get b() { return BATTANT[this.i]!; }
   constructor(private w: World, readonly i: number, at: Vec2, f: number, foyer: Foyer, abris: Vec2[][], onTurn: () => void) {
-    this.x = at.x; this.v = new Vivant(w, { id: 'porteur' + i, at, foyer, call: 'knock', f, taille: 1.06, hold: 0, reach: 19, tourne: 1.5, onTurn }, abris); this.sprite = { frame: this.vue(this.b.w), x: at.x, y: at.y + 1, z: this.b.z }; w.extraSprites.push(this.sprite); this.pose();
+    this.x = at.x; this.v = new Vivant(w, { id: 'porteur' + i, at, foyer, call: 'knock', f, taille: .92, porte: true, hold: 0, reach: 19, onTurn }, abris); this.sprite = { frame: this.vue(this.b.w), x: at.x, y: at.y + 1, z: this.b.z }; w.extraSprites.push(this.sprite); this.pose();
   }
   get ouvert() { return this.k > .9; }
   private vue(w: number) { let f = this.vues.get(w); if (!f) this.vues.set(w, f = battant(this.i, w)); return f; }
@@ -89,7 +99,7 @@ export class Porteur {
     const l = Math.max(4, Math.round(this.b.w * Math.cos(this.k * Math.PI / 2))), g = this.x - this.b.w / 2, y = this.v.at.y; this.sprite.frame = this.vue(l); this.sprite.x = g + (l >> 1);
     this.w.setBlock('porte' + this.i, { kind: 'box', x0: g - .5, x1: g + l + .5, y0: y - 3, y1: y + 1, z0: 0, z1: this.b.z + this.b.h }, this.k < .8);
   }
-  update(dt: number) { this.k = lisse(borne(this.v.m.turned)); this.v.at.x = this.x - 13 * this.k; this.v.update(dt); this.pose(); }
+  update(dt: number) { this.k = lisse(borne((this.v.tour - .35) / .65)); this.v.at.x = this.x - 13 * this.k; this.v.update(dt); this.pose(); }
 }
 /** Un petit papillon de nuit, deux images. */
 export const PHALENE: readonly Frame[] = [['bb.....bb', 'bBb...bBb', '.bBb.bBb.', '..bnnnb..', '.bB.n.Bb.', '.b..n..b.'], ['.........', '....n....', '..bbnbb..', '..bBnBb..', '...bnb...', '....n....']].map(l => {

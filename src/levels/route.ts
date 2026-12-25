@@ -31,7 +31,7 @@ export default function route(): Level {
   function* franchir(): Script {
     passe = true; w.post.fadeColor = BLANC; yield* w.fade(1, .9); const p = w.player, n = PLIS.findIndex(q => q.id === ici.id) + 1;
     if (n >= PLIS.length) { w.goto('attelage', 'start'); return; }
-    const id = PLIS[n]!.id; p.pos = { ...S[id]! }; p.vel = { x: 0, y: 0 }; p.facing = 'n'; entrer(id); w.checkpoint(id); yield .35; yield* w.fade(0, 1.4); passe = false;
+    const id = PLIS[n]!.id; p.pos = { ...S[id]! }; p.vel = { x: 0, y: 0 }; p.facing = 'n'; w.lantern.carried = w.lantern.lit = true; entrer(id); w.checkpoint(id); yield .35; yield* w.fade(0, 1.4); passe = false;
   }
 
   // ───── le début ─────
@@ -52,7 +52,7 @@ export default function route(): Level {
   function pont(id: string, tient: boolean, r: Rect, qui: readonly Vivant[]) { if (qui.length === 1) qui[0]!.cru = tient; if (tient && dans(r, w.player.pos, 12)) for (const v of qui) v.m.stay(2.5); w.setSolidShadow(id, tient, r, true); }
   function ponts() {
     for (const v of [gens.lampe1, gens.banc1]) { const r = rives(pli('faille'), v.at.x)!; pont(v.def.id, v.face, { x: v.at.x - 12 + (v === gens.banc1 ? -5 : 5), y: r.n - 6, w: 24, h: r.s - r.n + 14 }, [v]); }
-    const r = rives(pli('arbre'), ARBRE.x)!, assis = bancs.filter(b => b.bas > .85); const cru = assis.length > 2; bord.frame = bords[Math.floor(w.time * 7) % 3]!; bord.y = r.n + 1; bord.alpha = Math.max(0, Math.min(1, (bord.alpha ?? 0) + (cru ? .02 : -.05))); pont('arbre', cru, { x: ARBRE.x - 8, y: r.n - 6, w: 16, h: r.s - r.n + 14 }, assis);
+    const r = rives(pli('arbre'), ARBRE.x)!, assis = bancs.filter(b => b.assis >= 1); const cru = assis.length > 2; bord.frame = bords[Math.floor(w.time * 7) % 3]!; bord.y = r.n + 1; bord.alpha = Math.max(0, Math.min(1, (bord.alpha ?? 0) + (cru ? .02 : -.05))); pont('arbre', cru, { x: ARBRE.x - 8, y: r.n - 6, w: 16, h: r.s - r.n + 14 }, assis);
     const l = gens.lampe2, q = rives(pli('arbre'), l.at.x)!; pont('lampe2', l.face, { x: l.at.x - 6, y: q.n - 6, w: 26, h: l.at.y + l.portee - q.n - 6 }, [l]);
   }
 
@@ -85,21 +85,22 @@ export default function route(): Level {
     id: 'route', room: salle, echoes: [],
     init(world, point) {
       w = world; const loin = point === 'portes', f = (id: PliId) => foyer(pli(id)), a = salle.shades, p = w.player; p.hasLantern = p.hasBell = true; w.unload(true); w.sunHurts = SOLEIL; w.ownShadow = 1; w.crew = equipage(w); passe = false; abri = loin ? 'fini' : 'non';
-      const hold = 12 + 4 * w.grace, tourne = w.grace < -.15 ? .75 : 1.2, commun = { hold, tourne };
+      const hold = 12 + 4 * w.grace, tourne = w.grace < -.15 ? 1.8 : 2.8, commun = { hold, tourne }; // qui a peur de nous se retourne plus vite
       gens = {
-        lampe1: new Vivant(w, { id: 'lampe1', at: V.lampe1, f: V.lampe1.f, foyer: f('faille'), call: 'raise', chose: 'lampe', u: 12, v: 32, geste: ['leve_lampe', 4.6], ...commun, onTurn: () => son('lantern_raise', V.lampe1, .4) }, a),
-        banc1: new Vivant(w, { id: 'banc1', at: V.banc1, f: V.banc1.f, foyer: f('faille'), call: 'bell', chose: 'coussin', u: 0, v: 46, geste: ['montre_du_doigt', 2.4], ...commun }, a),
-        lampe2: new Vivant(w, { id: 'lampe2', at: V.lampe2, f: V.lampe2.f, foyer: f('arbre'), call: 'raise', taille: TAILLE, chose: 'lampe', u: -9, v: 28, geste: ['leve_lampe', 4.6], ...commun, reach: 170, onTurn: () => son('lantern_raise', V.lampe2, .4) }, a),
-        geant: new Vivant(w, { id: 'geant', kind: 'eteigneur', at: loin ? { x: SEUIL.x - 66, y: SEUIL.y + 116 } : V.geant, foyer: f('champ'), call: 'veil', taille: .96, chose: 'cloche', u: 18, v: 82, hold: 0, reach: 150, onTurn: () => { if (abri === 'non') w.run(couvrir()); } }, a),
+        lampe1: new Vivant(w, { id: 'lampe1', at: V.lampe1, f: V.lampe1.f, foyer: f('faille'), call: 'raise', chose: 'lampe', geste: ['leve_lampe', 4], ...commun, onTurn: () => son('lantern_raise', V.lampe1, .4) }, a),
+        banc1: new Vivant(w, { id: 'banc1', at: V.banc1, f: V.banc1.f, foyer: f('faille'), call: 'bell', chose: 'coussin', geste: ['montre_ombre', 2.4], ...commun }, a),
+        lampe2: new Vivant(w, { id: 'lampe2', at: V.lampe2, f: V.lampe2.f, foyer: f('arbre'), call: 'raise', taille: TAILLE, face: -1, chose: 'lampe', geste: ['leve_lampe', 4], ...commun, reach: 260, onTurn: () => son('lantern_raise', V.lampe2, .4) }, a),
+        geant: new Vivant(w, { id: 'geant', kind: 'eteigneur', at: loin ? { x: SEUIL.x - 66, y: SEUIL.y + 116 } : V.geant, foyer: f('champ'), call: 'veil', taille: .96, hold: 0, reach: 150, tourne: 1.6, onTurn: () => { if (abri === 'non') w.run(couvrir()); } }, a),
       };
-      bancs = V.bancs.map((b, i) => new Vivant(w, { id: 'banc' + (i + 2), at: b, f: b.f, foyer: f('arbre'), call: 'bell', taille: TAILLE, chose: 'coussin', u: 0, v: 38, assis: true, hold: hold + i * .3, tourne: tourne + i * .22, reach: 330, onTurn: () => { if (i === 2) son('crumple', b, .5); } }, a));
+      bancs = V.bancs.map((b, i) => new Vivant(w, { id: 'banc' + (i + 2), at: b, f: b.f, foyer: f('arbre'), call: 'bell', taille: TAILLE, chose: 'coussin', assis: true, muet: i !== 2, hold: hold + i * .3, tourne: tourne * (1 + [.16, 0, .3, .08, .4][i]!), reach: 330, }, a));
       portes = V.portes.map((q, i) => new Porteur(w, i, q, q.f, f('champ'), a, () => { w.run(ouvrir(q)); }));
       w.hotspots.push(...V.portes.map((q, i) => ({ id: 'porte' + i, x: q.x, y: q.y + 6, r: 15, enabled: true })));
       w.extraSprites.push(bord); entrer(loin ? 'champ' : (PLIS.find(q => q.id === point)?.id ?? 'start')); w.ambience.sunDir = versSoleil(foyer(ici), p.pos);
       w.audio.music('route', 4); w.audio.loop('vent', 'wind', { gain: .3 }); if (point === 'start' && !w.flags.route_vu) { w.flags.route_vu = 1; w.run(arrivee()); }
     },
     update(_, dt) {
-      const p = w.player.pos; for (const v of Object.values(gens)) v.update(dt); for (const v of bancs) v.update(dt); for (const q of portes) q.update(dt); ponts();
+      const p = w.player.pos; // seuls bougent ceux du pli où l'on est
+      for (const v of [...Object.values(gens), ...bancs]) if (dans(ici, v.at)) v.update(dt); if (ici.id === 'champ') for (const q of portes) q.update(dt); ponts();
       if (abri === 'dessous') dessous(dt);
       // ses rayons s'ouvrent en éventail : notre ombre aussi
       w.ambience.sunDir = versSoleil(foyer(ici), p);

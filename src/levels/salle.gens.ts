@@ -56,11 +56,11 @@ export class Salle {
     else { this.bas = this.salve ? Math.min(this.bas, a) : 0; if (a > this.bas + .14) { this.salve = 1; this.haut = a; } else if (a <= 0) this.salve = 0; }
     this.bravo += ((this.salve === 1 ? a : 0) - this.bravo) * Math.min(1, dt * (this.salve === 1 ? 2.4 : 6)); const dit = this.bravo < .015 ? 0 : this.bravo ** 1.2;
     if (Math.abs(dit - this.dit) > .015 || (!dit && this.dit > 0)) { this.dit = dit; audio.loop('bravo', 'applause', dit ? { ...at, gain: dit } : null); }
-    if (a > .02 && this.salve !== 2 && (this.clap -= dt) <= 0) { const p = this.gens[Math.floor(bruit(this.t * 13) * this.gens.length)]!; this.clap = .1 + .2 * (1 - a) + .08 * p.q; audio.sfx('clap', { x: p.s.x, y: p.s.y, gain: .35 + .5 * bruit(this.t) }); }
+    if (a > .02 && this.salve !== 2 && (this.clap -= dt) <= 0) { const p = this.gens[Math.floor(bruit(this.t * 13) * this.gens.length)]!; /* la salle partie, on ne distingue plus que le voisin, de temps en temps */ this.clap = .1 + .2 * (1 - a) + .08 * p.q + (this.bravo > .5 ? .5 + .9 * p.q : 0); audio.sfx('clap', { x: p.s.x, y: p.s.y, gain: .35 + .5 * bruit(this.t) }); }
   }
   /** Le reste du temps, ils sont là : une masse qui respire, et très rarement quelqu'un qui n'en peut plus de retenir sa toux. Jamais pendant qu'il se passe quelque chose. */
   private vivre(dt: number, a: number) {
-    const la = this.gens.some(p => p.la), vise = la ? (.45 + .55 * Math.min(1, this.agitation)) * (1 - .7 * a) : 0; if (Math.abs(vise - this.assis) > .03) { this.assis = vise; this.w.audio.loop('assis', 'audience', vise ? { x: G.axe, y: G.sud + 40, gain: vise } : null); }
+    const la = this.gens.some(p => p.la), vise = la ? (this.agitation > .7 ? .3 : .45 + .55 * this.agitation) * (1 - .7 * a) : 0; /* tant qu'ils bavardent, leur souffle se perd dans le murmure */ if (Math.abs(vise - this.assis) > .03) { this.assis = vise; this.w.audio.loop('assis', 'audience', vise ? { x: G.axe, y: G.sud + 40, gain: vise } : null); }
     if (!la || (this.toux -= dt) > 0) return; if (this.w.inEcho || a > 0 || this.agitation < .2 || this.gens.some(p => p.dans > 0)) { this.toux = 4; return; }
     const p = this.gens[Math.floor(bruit(this.t * 5) * this.gens.length)]!; if (!p.la || p.petite) { this.toux = .5; return; } this.tousse(p); this.toux = 45 + 55 * p.q;
   }

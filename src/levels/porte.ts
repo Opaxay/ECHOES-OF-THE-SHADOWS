@@ -20,9 +20,9 @@ const MUR = P.mur, C = P.cloche, LAMPE = 'ronde:lui', PORTEE = 260, SOLEIL_PLEIN
 /** On juge l'ombre pendant que sa lampe passe devant l'objet : de tant avant à tant après, px ; on peut déjà y croire à `sur`. */
 const PASSE = { avant: 85, apres: 45, sur: 10, tous: .2 };
 /** `vol` : ce qui suffit (voir flight) ; `presque` : il a cru voir quelque chose ; `pale` : notre lumière, en part de la sienne, au-delà de laquelle elle efface l'ombre */
-const SEUIL = { vol: .6, presque: .2, pale: .8 };
-/** L'ombre de la cloche sur la sienne : part couverte, et combien de temps, s. */
-const PEUR = { part: .5, temps: .7 };
+const SEUIL = { vol: .6, presque: .2, pale: .34 };
+/** L'ombre de la cloche sur la sienne : part couverte, combien de temps, s ; `fois` : il recule d'abord, le temps qu'on y change quelque chose. Tant qu'on n'a pas touché à la cloche, il ne fait que reculer : ne rien faire ne décide rien. */
+const PEUR = { part: .5, temps: .7, fois: 2 };
 const borne = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)), ecart = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y), milieu = (r: Rect) => ({ x: r.x + r.w / 2, z: r.y + r.h / 2 });
 const commun = (a: Rect, b: Rect) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 
@@ -30,7 +30,7 @@ export default function porte(): Level {
   let w!: World, lui: Ronde | null = null, livre!: Registre, cerf: PlacedObject | null = null, bobine: PlacedObject | null = null, cloche!: PlacedObject, t = 0, occupe = false, regard: Vec2 | null = null, haut = 0, clarte = 0, fini = false, serie = 0, gros = -1;
   const pas = new Empreinte(), brins: DrawSprite[] = [], cadre = caisse(C.crans[C.depart]!);
   /** la cloche roule ; un appui donné pendant ce temps compte pour le cran d'après */
-  let pousse = false, encore = false;
+  let pousse = false, encore = false, elan = 0;
   /** ce passage-ci : lectures de l'ombre, prochaine lecture, déjà jugé ; secondes sous l'ombre de la cloche */
   let vues: ({ x: number; z: number; h: number } | null)[] = [], lire = 0, juge = false, couvert = 0;
   let vantaux!: DrawSprite, lien: DrawSprite | null = null, lueur!: Light, reve!: Light, coup = 3, plume = 1.4, jeu = 0;
@@ -66,7 +66,7 @@ export default function porte(): Level {
   const SENS: Record<string, 1 | -1> = { cloche_e: 1, cloche_o: -1 }, rang = () => w.flags.porte_cloche ?? C.depart;
   function rouler(x: number) { cloche.pos.x = x; const n = caisse(x); cadre.forEach((q, i) => { q.x = n[i]!.x; }); }
   function* pousser(d: 1 | -1): Script {
-    const p = w.player; pousse = encore = p.frozen = true; p.vel = { x: 0, y: 0 }; prises();
+    const p = w.player; pousse = encore = p.frozen = true; elan = t; p.vel = { x: 0, y: 0 }; prises();
     while (encore) {
       encore = false; const x0 = C.crans[rang()]!, x1 = C.crans[rang() + d]; if (x1 === undefined) break; const s = Math.sign(x1 - x0), bx = x0 - s * (C.demi.x + 8), dy = p.pos.y - C.y;
       if (Math.abs(dy) > C.demi.y && (bx - p.pos.x) * s < -2) yield* mener({ x: bx, y: C.y + Math.sign(dy) * (C.demi.y + 8) }); yield* mener({ x: bx, y: borne(p.pos.y, C.y - 5, C.y + 5) }); p.facing = s < 0 ? 'w' : 'e'; p.anim = 'push_rotate';
@@ -89,11 +89,11 @@ export default function porte(): Level {
   function* aller(path: readonly Vec2[], speed: number): Script {
     let la = false; const l = lui = w.ronde({ ...ALLURE, id: 'lui', radius: PORTEE, speed, path: [{ ...lui!.at }, ...path], from: 0, stay: true, loop: false, bell: false, onEnd: () => { la = true; } }); yield () => la || lui !== l;
   }
-  /** Au repos, le mur et le sol à moitié ; quand l'ombre monte, la vue lui fait de la place. */
+  /** Au repos, le mur et le sol à moitié ; quand l'ombre monte, la vue lui fait de la place, sans perdre le héros. */
   function cadrer(dt: number) {
     const p = w.player, c = w.camera; if (gros >= 0) { c.bounds = { x: 0, y: 0, w: P.w, h: P.h }; c.focus = { x: 240, y: 135 }; pas.poser(w, gros, { x: 0, y: 0 }); return; }
     const r = cerf && lui && lui.power > .5 && !occupe ? w.shadowRect(cerf, LAMPE, 'mur') : null; haut += ((r && r.y + r.h > 130 ? 1 : 0) - haut) * Math.min(1, dt * 1.6);
-    c.focus = regard; c.bounds = { x: 0, y: 0, w: P.w, h: Math.min(P.h, 398 + borne(p.pos.y - 384, 0, 34)) - 30 * haut };
+    c.focus = regard; c.bounds = { x: 0, y: 0, w: P.w, h: Math.max(Math.min(P.h, 398 + borne(p.pos.y - 384, 0, 34)) - 44 * haut, regard ? 0 : Math.min(P.h, p.pos.y + 6)) };
   }
   const oublier = () => { vues = []; lire = 0; juge = false; couvert = 0; };
   /** Où est l'ombre, et y croit-on ? null : ce n'est qu'une tache. */
@@ -111,7 +111,12 @@ export default function porte(): Level {
   function* hesiter(): Script { const l = lui!; l.halted = true; yield 1.5; if (lui === l) l.halted = false; }
   /** La même lampe porte aussi l'ombre de la grande cloche ; elle peut avaler l'autre. */
   function couvrir(r: Rect, dt: number) {
-    const b = w.shadowRect(cloche, LAMPE, 'mur'); couvert = b && commun(r, b) >= PEUR.part * r.w * r.h ? couvert + dt : 0; if (couvert >= PEUR.temps) w.run(effroi());
+    const b = w.shadowRect(cloche, LAMPE, 'mur'); couvert = b && commun(r, b) >= PEUR.part * r.w * r.h ? couvert + dt : 0; if (couvert < PEUR.temps) return;
+    const voulu = w.flags.porte_cloche !== undefined, n = voulu ? w.flags.porte_recul ?? 0 : 0; if (n >= PEUR.fois) { w.run(effroi()); return; } if (voulu) w.flags.porte_recul = n + 1; juge = true; w.run(reculer(n));
+  }
+  /** Un géant avale l'enfant et son cerf-volant. Il s'arrête net, et il retourne près de sa page. Derrière la porte, on a entendu. */
+  function* reculer(n: number): Script {
+    const l = lui!; l.halted = true; son('gasp', l.at, .4 + .2 * n, .9); yield .7; for (let k = 0; k <= n; k++) { frapper(.6); yield .3; } if (lui !== l || occupe) return; l.halted = false; l.restart();
   }
 
   // ───── l'ombre s'en va ─────
@@ -170,7 +175,7 @@ export default function porte(): Level {
     const s: DrawSprite = { frame: LOIN[0]!, x: 0, y: MUR - 40, z: 0 }; w.extraSprites.push(s); yield* pendant(4.6, k => { s.frame = LOIN[Math.min(3, Math.floor(k * 4))]!; s.x = Math.round(P.plaine.x + 34 - 50 * k + Math.sin(k * 14) * 3 * (1 - k)); s.z = Math.round(18 + 58 * Math.sqrt(k) + Math.sin(k * 11) * 3 * (1 - k)); }); w.extraSprites = w.extraSprites.filter(q => q !== s);
   }
   /** Plus rien ne sonne ici, sauf ses pas à lui. */
-  function rendre() { w.audio.hush?.({ depth: 1, fade: 0, keep: ['corps'] }); regard = null; occupe = false; w.player.frozen = false; w.unload(true); }
+  function rendre() { w.audio.hush?.({ depth: 1, fade: 0, keep: ['corps'] }); regard = null; occupe = false; w.player.frozen = false; prises(); w.unload(true); }
 
   // ───── au début, à la fin ─────
   /** Il fait la page, comme pour les autres. */
@@ -217,7 +222,7 @@ export default function porte(): Level {
       cadrer(9);
     },
     update(_, dt) {
-      t += dt; const p = w.player; if (pousse && w.input.pressed('use')) encore = true; if (!occupe && !fini) juger(dt); if (!fini) prises(); eclairer(dt); trainer(); if (fini) pas.preparer();
+      t += dt; const p = w.player; if (pousse && t > elan + .1 && w.input.pressed('use')) encore = true; if (!occupe && !fini) juger(dt); if (!fini) prises(); eclairer(dt); trainer(); if (fini) pas.preparer();
       if (cerf && !occupe && !fini) { const but = pied(), z = cerf.pos.z; if (z !== but) { cerf.pos.z = Math.abs(but - z) < .4 ? but : z + (but - z) * Math.min(1, dt * 7); tendre(); } }
       cadrer(dt);
       if (cerf && ecart(p.pos, P.bobine) < 30 && !occupe && !pousse && !fini) { const d = (w.input.pressed('rotR') ? 1 : 0) - (w.input.pressed('rotL') ? 1 : 0); if (d) lever(d, false); }

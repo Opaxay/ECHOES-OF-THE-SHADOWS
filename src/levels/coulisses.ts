@@ -94,7 +94,7 @@ export default function coulisses(): Level {
   }
   /** Personne n'est parti. On les entend respirer ; un coup de cloche les fait taire, et rien ne vient. */
   function salleComble(dt: number) {
-    calme = Math.max(0, calme - dt); const pleine = (w.flags.salle ?? 0) <= 0, vise = !pleine || calme > 0 || w.inEcho ? 0 : .1 + .1 * haut; foule += borne(vise - foule, -dt * .3, dt * .06); w.audio.loop('salle', 'crowd', { x: T.x, y: N - 40, gain: foule });
+    calme = Math.max(0, calme - dt); const pleine = (w.flags.salle ?? 0) <= 0, vise = !pleine || calme > 0 || w.inEcho ? 0 : .1 + .1 * haut; foule += borne(vise - foule, -dt * .3, dt * .06); /* sonnés une fois pour toutes dans la salle, ils ne parlent plus : il ne reste que leur souffle */ const tus = (w.flags.sl_etape ?? 0) > 0; w.audio.loop('salle', tus ? 'audience' : 'crowd', { x: T.x, y: N - 40, gain: foule * (tus ? 4 : 1) });
     peur = Math.max(0, peur - dt); voile = w.player.veiled ? voile + dt : 0; if (voile > .7 && peur <= 0 && pleine && foule > .04) { peur = 25; son('gasp', { x: T.x, y: N - 40 }, .4); }
   }
 

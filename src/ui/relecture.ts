@@ -97,15 +97,17 @@ export class Relecture {
     // ───── la première page ─────
     const F = FIN, ouvre = smooth(F.ouvre, F.ouvert, v), pose = smooth(F.pose, F.tenue, v), vient = clamp((v - F.vient) / (F.bord - F.vient)), loin = (1 - vient) ** 2.6, pres = smooth(F.approche, F.pres, v), doux = pres * pres * (3 - 2 * pres), y = v - F.yeux, bas = clamp((v - F.bas) / (F.parti - F.bas)), lueur = smooth(.2, 2.6, v);
     L.couture.effacer(L.pages[0]!.vu ? PREMIER : null, smooth(F.ouvre, F.ouvre + .8, v), Math.round(24 * smooth(mix(F.ouvre, F.ouvert, .7), F.ouvert, v)) / 24); L.couture.regard(paupiere(y), paupiere(y - .16));
-    const souffle = calme ? 0 : Math.sin(v * 1.5) * .025 * smooth(F.yeux, F.yeux + 3, v), feu = (1 + souffle + this.tremble(calme)) * (1 - smooth(F.nuit, F.bas + 1.1, v)) * (1 - .12 * smooth(F.yeux + 2, F.yeux + 4, v));
+    const souffle = calme ? 0 : Math.sin(v * 1.5) * .025 * smooth(F.yeux, F.yeux + 3, v), feu = (1 + souffle + mix(this.basse(calme), this.tremble(calme), smooth(0, .8, v))) * (1 - smooth(F.nuit, F.bas + 1.1, v)) * (1 - .12 * smooth(F.yeux + 2, F.yeux + 4, v));
     // elle arrive de côté, s'arrête à trois points de la couture, puis se pose
     const feuille = v < F.vient ? null : { x: 3 * (1 - pose) + loin * 196, y: 1.4 * (1 - pose) + loin * 62, a: pose >= 1 ? 0 : .012 * (1 - pose) + loin * .2, fente: pose < 1 ? pose : 1 - .9 * smooth(F.tenue, F.tenue + 1.8, v) };
     this.vue = { x: POSE.x + 96 * doux, y: POSE.y + 8 * doux, z: 1 + doux, bas: Math.round(bas * bas * 300), lx: COTE + (108 - COTE) * lueur, ly: POSE.y + 8 * lueur, feu, ouvre, feuille, voile: VOILE * (1 - smooth(.1, 1, bas)) }; L.couture.peindre(b, this.vue);
   }
   private tremble(calme: boolean) { return calme ? 0 : (noise(this.temps * 5.5, 2, 9) - .5) * .09; }
+  /** pages imprimées d'avance : on peut les assombrir, pas les éclairer */
+  private basse(calme: boolean) { return Math.min(0, this.tremble(calme) - .04); }
   /** Le livre monte, ses pages retournent d'où elles viennent. `k` : on le referme, 0..1. */
   private feuilleter(b: Buf, L: Livre, u: number, k: number, calme: boolean) {
-    const m = clamp(u / MONTE), dy = Math.round((1 - easeOut(m)) * 250 + k * k * 290), voile = VOILE * smooth(0, .9, m) * (1 - k), nuit = ((Math.round(255 * voile) << 24) | (NUIT & 0xffffff)) >>> 0, feu = smooth(LAMPE.de, LAMPE.a, u) * clamp(1 - k * 2.2) * (1 + Math.min(0, this.tremble(calme) - .04)), { px } = b, y0 = TOP + dy;
+    const m = clamp(u / MONTE), dy = Math.round((1 - easeOut(m)) * 250 + k * k * 290), voile = VOILE * smooth(0, .9, m) * (1 - k), nuit = ((Math.round(255 * voile) << 24) | (NUIT & 0xffffff)) >>> 0, feu = smooth(LAMPE.de, LAMPE.a, u) * clamp(1 - k * 2.2) * (1 + this.basse(calme)), { px } = b, y0 = TOP + dy;
     // le cuir et la garde, dans le noir ; autour, la nuit laisse encore voir le mur
     for (let y = 0, i = 0; y < 270; y++) { const s = (y - dy) * 480; for (let x = 0; x < 480; x++, i++) px[i] = s >= 0 && L.fond.px[s + x]! || nuit; }
     const n = L.tours.length, vol = L.tours.map((q, i) => ({ s: n - i, t: (u - q.de) / q.dure })).filter(q => q.t > 0 && q.t < 1), faits = L.tours.filter(q => u >= q.de + q.dure).length, partis = faits + vol.length, gauche = 2 * (n - partis) - 1, droite = 2 * (n - faits);

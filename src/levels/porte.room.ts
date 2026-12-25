@@ -22,8 +22,8 @@ export const PLAN = {
   pupitre: { x: 190, y: MUR + 128 },
   /** le chemin de sa lampe : du pupitre, tout droit le long du mur, puis il se décide et va vers la porte ; il passe devant la cloche */
   chemin: [{ x: 214, y: MUR + 130 }, { x: 345, y: MUR + 130 }, { x: 449, y: MUR + 80 }, { x: 608, y: MUR + 80 }, { x: 632, y: MUR + 22 }] as readonly Vec2[],
-  /** la grande cloche et sa robe, amenées là pour lui, sur leurs rails : entre sa lampe et les crochets. Crans d'est en ouest, chacun entre deux crochets */
-  cloche: { y: MUR + 60, crans: [586, 526, 466, 406, 346] as readonly number[], depart: 2, demi: { x: 20, y: 11 } }, rails: { x0: 318, x1: 614, ecart: 9.6 },
+  /** la grande cloche et sa robe, amenées là pour lui, sur leurs rails : entre sa lampe et les crochets. Crans d'est en ouest, chacun entre deux crochets ; au départ, elle mange l'ombre du crochet au fil rouge */
+  cloche: { y: MUR + 60, crans: [586, 526, 466, 406, 346] as readonly number[], depart: 3, demi: { x: 20, y: 11 } }, rails: { x0: 318, x1: 614, ecart: 9.6 },
   /** ses pas dans le sable, du plus proche au dernier : pied gauche ou droit, et leur cap */
   pas: [{ x: 214, y: MUR + 82 }, { x: 190, y: MUR + 66 }, { x: 171, y: MUR + 46 }, { x: 148, y: MUR + 30 }, { x: 130, y: MUR + 10 }, { x: 112, y: MUR - 6 }] as readonly Vec2[],
 } as const;

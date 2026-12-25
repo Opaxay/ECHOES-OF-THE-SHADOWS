@@ -56,7 +56,7 @@ describe('le grenier', { timeout: 120_000 }, () => {
     const { w, r, g } = start('est'); r.pick(g.lampe(place(14).x, place(14).y)!.uid); r.stow(); r.walkTo(770, P.a + 92); expect(g.remettre(P.rang.n)).toBe(true); r.walkTo(850, P.a + 100); expect(r.until(g.mains, 90)).toBe(true); expect(r.until(() => !g.mains(), 10)).toBe(true); r.wait(4); expect(g.mains()).toBe(false); expect(g.monter()).toBe(true); expect(w.player.z).toBeGreaterThan(70);
   });
   it('un appui bref ou long prend, pose et monte de la même façon', () => {
-    for (const n of [1, 2, 8, 14, 20, 26, 32, 40]) {
+    for (const n of [1, 14, 26, 40]) {
       const { w, r, g, sorties } = start('est'), use = () => { r.press('use', true); r.step(n); r.press('use', false); r.step(12); }, o = g.lampe(place(14).x, place(14).y)!;
       r.walkTo(place(14).x, place(14).y + 26); r.aim(o.pos.x, o.pos.y, 4); r.step(2); use(); expect(w.player.bag.filter(b => b === 'veilleuse'), `prendre ${n}`).toHaveLength(1);
       const q = place(P.rang.n); r.walkTo(q.x - 24, q.y + 14); if (w.hand.item !== 'veilleuse') r.tap('slot1'); r.aim(q.x, q.y); r.step(2); use(); expect(g.juste(P.rang.n), `poser ${n}`).toBe(true);

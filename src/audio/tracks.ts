@@ -73,8 +73,8 @@ export const PROPOSITIONS = {
   /** ronde à sept croches, un pas long et un pas court ; des voix passent d'une oreille à l'autre */
   grenier: { file: music('grenier'), gain: -5.8, root: 2, exact: 153.738118 },
   /** presque rien : vers -28 LUFS */
-  atelier: { file: music('atelier'), gain: -5.6, root: 5, exact: 162.986757 },
-  /** couplet 0 : l'élan, plein dès la première seconde, à couper net n'importe où. Couplet 1 (`musicPart(1)`) : le même air, patient, 6 dB plus bas, qui peut tourner longtemps */
+  atelier: { file: music('atelier'), gain: -5.6, root: 5, exact: 154.89678 },
+  /** couplet 0 : l'élan, plein dès la première seconde, à couper net n'importe où. Couplet 1 (`musicPart(1)`) : le même air, patient, 5 dB plus bas, qui peut tourner longtemps */
   porte: { file: music('porte'), gain: -5, root: -3, exact: 124.4, phrases: [{ part: 0, at: 0, len: 8 }, { part: 0, at: 11.6, len: 8 }, { part: 0, at: 23.2, len: 8 }, { part: 0, at: 34.8, len: 8 }, { part: 1, at: 46.4, len: 12 }, { part: 1, at: 62, len: 12 }, { part: 1, at: 77.6, len: 12 }, { part: 1, at: 93.2, len: 12 }, { part: 1, at: 108.8, len: 12 }] },
   /** 26 s, puis du silence. Tout y est réglé sur la seconde 11,5 */
   matin: { file: music('matin'), gain: -7, root: 2, exact: 38.743333, once: true },

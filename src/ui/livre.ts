@@ -23,7 +23,7 @@ const tracer = (l: Lignes) => l.flatMap(q => q.slice(1).flatMap(([x1, y1], i): [
 const points = tracer(TRAIT), avant = new Set(tracer(AVANT).map(([x, y]) => x + y * W));
 
 export class Livre {
-  private time = 0; private up = 0; private pen = Infinity; private pages = -1; private waiting = false; private hidden = false;
+  private time = 0; private up = 0; private pen = Infinity; private pages = -1; private waiting = false; private hidden = false; private appele = false;
   private readonly layer = new Buf(W * 2 + 14, H + 14);
   constructor(private readonly input: GameInput, private readonly options: Options, private readonly unread: (sketches: readonly string[]) => boolean, private readonly learned: () => boolean) {}
 
@@ -33,16 +33,16 @@ export class Livre {
     this.pages = n; this.waiting = n > 0 && this.unread(sketches); this.hidden = busy || echo; if (echo) this.pen = Infinity;
   }
   /** Le joueur l'a ouvert : il n'a plus rien à montrer. */
-  opened() { this.pen = Infinity; this.up = 0; this.waiting = false; }
-  /** Il remonte tout seul, comme chaque fois qu'un dessin l'attend ; puis il s'en va (relecture.ts). */
-  appeler() { this.pen = 0; }
+  opened() { this.pen = Infinity; this.up = 0; this.waiting = this.appele = false; }
+  /** Il remonte tout seul et reste ouvert, sans montrer de touche : on n'attend rien du joueur. Puis il s'en va (relecture.ts). */
+  appeler() { this.pen = 0; this.appele = true; }
   rendre() { this.pen = Infinity; this.waiting = false; this.hidden = true; }
   /** Autre lieu, autre partie : ce qui est déjà dessiné ne se rejoue pas. */
-  forget() { this.pages = -1; this.pen = Infinity; this.up = 0; }
+  forget() { this.pages = -1; this.pen = Infinity; this.up = 0; this.appele = false; }
 
   update(dt: number) {
-    this.time += dt; this.pen += dt; const to = this.pen < RESTE ? 1 : this.waiting && !this.hidden ? GUETTE / (H + 8) : 0, v = dt / (this.pen < 1 ? .32 : .6);
-    this.up = this.up < to ? Math.min(to, this.up + v) : Math.max(to, this.up - v);
+    this.time += dt; this.pen += dt; if (this.appele && this.pen < Infinity) this.pen = Math.min(this.pen, FERME - .4); const to = this.pen < RESTE ? 1 : this.waiting && !this.hidden ? GUETTE / (H + 8) : 0, v = dt / (this.pen < 1 ? .32 : .6);
+    this.up = this.up < to ? Math.min(to, this.up + v) : Math.max(to, this.up - v); if (!this.up && this.pen === Infinity) this.appele = false;
   }
 
   draw(b: Buf) {
@@ -52,7 +52,7 @@ export class Livre {
     const y = 270 - Math.round((270 - FOOT + H) * (wide ? easeOut(this.up) : this.up)) - bump, x = X - W - 5;
     // un cerne d'encre : il se lit sur la pierre comme dans la lumière
     for (let j = 0; j < l.h; j++) for (let i = 0; i < l.w; i++) { const c = l.get(i, j); if (c) b.set(x + i, y - 8 + j, c); else if (l.get(i - 1, j) || l.get(i + 1, j) || l.get(i, j - 1) || l.get(i, j + 1)) b.set(x + i, y - 8 + j, INK); }
-    if (wide ? t < CLOS - .3 : this.learned()) return;
+    if (this.appele || (wide ? t < CLOS - .3 : this.learned())) return;
     const { input } = this, pad = input.device === 'pad', code = codeFor('journal', input, pad ? 'pad' : 'kbm'); if (!code) return;
     const kind = this.options.pad === 'auto' ? input.padKind : this.options.pad, w = iconWidth(code, input, kind), k = wide ? smooth(CLOS - .3, CLOS, t) * (1 - smooth(RESTE - .3, RESTE, t)) : clamp(this.up * (H + 8) / GUETTE), beat = this.time % 1.5;
     const key = this.key; key.clear(); drawIcon(key, code, 2, 2, input, { down: beat > .9 && beat < 1.15 }, kind); const X0 = X - 9 - w, Y0 = wide ? FOOT - ICON_H - 2 : 268 - ICON_H;

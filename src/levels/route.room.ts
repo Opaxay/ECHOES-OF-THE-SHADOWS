@@ -39,10 +39,10 @@ export const PASSANTS: readonly Passant[] = [
   // la faille : ceux qui l'ont passée
   un('faille', 434, 152, 13, 1, 'ballot'), un('faille', 462, 160, 14, -1), un('faille', 560, 166, 16, 1), un('faille', 590, 156, 10, 1, 'valise'), un('faille', 96, 152, 17, -1), un('faille', 58, 160, 12, 1, 'cage'),
   // l'arbre : deux qui n'ont pas pu passer, et les autres, de l'autre côté
-  un('arbre', 194, 324, 13, 1, 'chaise'), un('arbre', 220, 331, 10, -1), un('arbre', 170, 146, 17, 1), un('arbre', 196, 150, 12, 1), un('arbre', 566, 146, 11, -1, 'baton'), un('arbre', 592, 152, 15), un('arbre', 648, 148, 18, -1),
+  un('arbre', 194, 324, 13, 1, 'chaise'), un('arbre', 220, 331, 10, -1), un('arbre', 170, 146, 17, 1), un('arbre', 214, 148, 10, 1), un('arbre', 566, 146, 11, -1, 'baton'), un('arbre', 592, 152, 15), un('arbre', 648, 148, 18, -1),
   // le champ nu : trois retardataires, plus personne, et ceux qui se serrent au passage
-  un('champ', 92, 262, 16, 1, 'ballot'), un('champ', 122, 270, 17, 1), un('champ', 58, 268, 12),
-  un('champ', 698, 144, 10, -1, 'cage'), un('champ', 676, 149, 11, 1), un('champ', 652, 143, 14, 1), un('champ', 826, 145, 13, 1, 'ballot'), un('champ', 850, 150, 17, -1), un('champ', 874, 144, 16, 1), un('champ', 898, 152, 12, 1),
+  un('champ', 118, 240, 10, 1, 'ballot'), un('champ', 147, 250, 17, 1), un('champ', 80, 247, 12),
+  un('champ', 698, 144, 10, -1, 'cage'), un('champ', 676, 149, 11, 1), un('champ', 826, 145, 13, 1, 'ballot'), un('champ', 850, 150, 17, -1), un('champ', 874, 144, 16, 1), un('champ', 898, 152, 12, 1), un('champ', 918, 145, 14, 1),
 ];
 /** Les grandes choses, peintes elles aussi. */
 export const CHOSES_AU_SOL = [
@@ -109,7 +109,7 @@ export const ROUTE: RoomDef = {
   screens: [], occluders: [], solids: solides, voids: vides, shades: OMBRES,
   ambience: { ...air(P0.k), sunDir: versSoleil(foyer(P0), { x: 118, y: 420 }), shafts: [], disc: soleil(P0.k), echo: 0 },
   lights: [],
-  spawn: { start: la('start', 118, 424), faille: la('faille', 86, 306), arbre: la('arbre', 74, 338), champ: la('champ', 76, 294), portes: la('champ', 762, 214) },
+  spawn: { start: la('start', 118, 424), faille: la('faille', 86, 306), arbre: la('arbre', 74, 338), champ: la('champ', 81, 292), portes: la('champ', 762, 214) },
   guet: { ...la('arbre', 380, 171), z: 98 }, motes: 70, floors: [{ poly: quad(0, 0, LARGE.w, LARGE.h), mat: 'dirt' }],
 };
 export { couche };

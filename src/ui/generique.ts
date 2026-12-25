@@ -149,7 +149,7 @@ export class Generique {
   private *tirer(): Ouvrage {
     const avant = yield* this.cumuler(); const { suite, rang } = this.l.trace; for (let o = 0; o < suite.length; o++) { if (rang[suite[o]!] === o) this.encre[suite[o]!] = 1; if (o % 30000 === 29999) yield; } this.mouille.fill(1); this.sommes = [avant, yield* this.cumuler(true)];
     // le recul, répété à blanc : sa première image ne coûte alors pas plus que les autres
-    for (let k = 0; k <= 6; k++) { yield; this.loin(k / 6, k / 6); }
+    for (let k = 0; k < 24; k++) { yield; this.loin(k / 23, k / 23, k % 4 * VUE.h / 4, VUE.h / 4); }
   }
   /** Sommes cumulées, par paires : la clarté, et le nombre de points de fil (rouge + noir × 65536). La moyenne de n'importe quel rectangle en quatre lectures. */
   private *cumuler(finie = false): Ouvrage<Uint32Array> {
@@ -206,11 +206,11 @@ export class Generique {
     for (let j = -30; j <= 30; j++) for (let i = -30; i <= 30; i++) { const X = x + i, Y = y + j; if (X < VUE.x || Y < VUE.y || X >= VUE.x + VUE.w || Y >= VUE.y + VUE.h) continue; const q = (1 - Math.hypot(i, j) / 30) * k, o = Y * b.w + X, c = b.px[o]!; if (q > 0 && (c >>> 8 & 255) > 130) b.px[o] = blendOpaque(c, FLAMME[0]!, Math.floor(q * 5 + bayer(X, Y)) * 24); }
     if (force > .4) for (const [i, j] of [[0, 0], [1, 0], [0, 1], [0, -1]] as const) b.set(x + i, y + j, FLAMME[j < 0 ? 1 : 2]!);
   }
-  /** On s'éloigne : la planche entière tient à la fin dans le cadre. `k` 0..1 ; `f` : la plume finit la ville, en cercle, à partir du puits. */
-  private loin(k: number, f: number) {
+  /** On s'éloigne : la planche entière tient à la fin dans le cadre. `k` 0..1 ; `f` : la plume finit la ville, en cercle, à partir du puits. `de`, `haut` : seulement ces rangées. */
+  private loin(k: number, f: number, de = 0, haut = VUE.h) {
     const { x: X, y: Y, w, h } = VUE, px = this.buf.px, z = Math.exp(Math.log(CITE_W / w) * k), q = (z - 1) / (CITE_W / w - 1), x0 = mix(clamp(this.cam.x - w / 2, 0, CITE_W - w), 0, q), y0 = mix(clamp(this.cam.y - h / 2, 0, CITE_H - h), 0, q), [av, ap] = this.sommes!.map(s => new Int32Array(s.buffer)) as [Int32Array, Int32Array], out = new Int32Array(px.buffer), L = (CITE_W + 1) * 2, R = f >= 1 ? 1e6 : f * 1500, force = 1 + .5 * q, fondu = Math.min(1, q * 8) * 4, seuil = .5 - .24 * q;
     const cols = Array.from({ length: w + 1 }, (_, i) => Math.min(CITE_W, Math.round(x0 + i * z))), rows = Array.from({ length: h + 1 }, (_, i) => Math.min(CITE_H, Math.round(y0 + i * z)));
-    for (let j = 0; j < h; j++) {
+    for (let j = de; j < de + haut; j++) {
       const ya = rows[j]!, yb = Math.max(ya + 1, rows[j + 1]!), dy2 = ((ya - TAS.y) * 1.4) ** 2, ha = ya * L, hb = yb * L; let bord = -1, s = ap, g0 = 0, f0 = 0;
       for (let i = 0; i < w; i++) {
         const xa = cols[i]!, xb = Math.max(xa + 1, cols[i + 1]!), dx = xa - TAS.x, d = R - this.l.voile[j * w + i]!, ici = d > 0 && dx * dx + dy2 < d * d ? ap : av, n = (xb - xa) * (yb - ya), o = (Y + j) * VIEW_W + X + i;
