@@ -14,9 +14,10 @@ import { PHALENE } from './route.gens';
  * px/s. `suivi` : un peu moins vite que nous à pas de loup (31) ; `retour` : celui qu'on ne suit pas ne traîne pas ; `vient` : bien moins vite que nous en marchant ; `accourt` : tant qu'il est loin.
  * px. `ouie` : 100 = un veilleur ordinaire ; `nuit` : ce qu'il sent d'une lanterne, en plein jour ; `loin` : jamais celui qu'on touche ; `flanc` : ceux qui viennent à deux ; `tend` : d'où il nous entend marcher pendant qu'il se détache.
  * `bras` : il s'arrête à cette distance de l'endroit où l'on a sonné ; `frole` : au plus près de quelqu'un d'immobile et sans flamme ; au-delà de `bouge` px/s, on bouge.
+ * `court` : ce qu'il lui faut pour que sa course (2,7 fois, watcher.ts) vaille juste la nôtre, 90 px/s, jamais plus.
  * `haut`, `bas` : les deux chemins, le long du rail et au bord de l'ombre ; entre l'un et l'autre mur, on passe à pas de loup. `h` : ce qui fait son ombre. `fouille` : s à tâter le vide.
  */
-const K = { suivi: 28, retour: 58, vient: 36, accourt: 46, ouie: 100, nuit: 58, loin: 104, flanc: 150, tend: 130, haut: 248, bas: 290, max: 2, ombre: 15, h: 78, detele: 2.2, fouille: 1.4, bras: 22, frole: 15, bouge: 14 };
+const K = { suivi: 28, retour: 58, vient: 36, accourt: 46, court: 33.3, ouie: 100, nuit: 58, loin: 104, flanc: 150, tend: 130, haut: 248, bas: 290, max: 2, ombre: 15, h: 78, detele: 2.2, fouille: 1.4, bras: 22, frole: 15, bouge: 14 };
 export type Affaire = 'suivi' | 'seul' | 'levier' | 'deux' | 'poste' | 'regard';
 export interface Garde {
   h: Homme; v: Watcher | null; t: number; /** ce qu'il a entendu */ ou: Vec2; /** il y va d'abord */ via: Vec2 | null; suivi: boolean; /** il barre le chemin */ poste: boolean; /** nos pas l'attirent pendant qu'il se détache */ tend: boolean;
@@ -61,23 +62,23 @@ export class Gardes {
   /** Quelqu'un est là, immobile, sans flamme : il ne le sent pas. Il passe autour, tout près ; s'il cherchait juste là, il renonce. */
   private esquiver(g: Garde, dt: number) {
     const w = this.w, p = w.player, v = g.v!, dx = v.pos.x - p.pos.x, dy = v.pos.y - p.pos.y, d = Math.hypot(dx, dy); if (d > K.frole + 4) { g.colle = 0; return; } if ((w.lantern.carried && w.lantern.lit && !p.veiled) || p.frozen || Math.hypot(p.vel.x, p.vel.y) > K.bouge || v.state === 'dort') return;
-    if (v.state === 'cherche' && (g.colle += dt) > K.fouille) v.state = 'retour'; if (d >= K.frole) return; const but = v.state === 'cherche' && v.target ? v.target : g.poste ? v.path[Math.abs(v.pos.y - POSTE.haut) < Math.abs(v.pos.y - POSTE.bas) ? 1 : 0]! : v.path[0]!;
+    if ((v.state === 'cherche' || v.state === 'charge') && (g.colle += dt) > K.fouille) v.state = 'retour'; if (d >= K.frole) return; const but = v.state === 'cherche' && v.target ? v.target : g.poste ? v.path[Math.abs(v.pos.y - POSTE.haut) < Math.abs(v.pos.y - POSTE.bas) ? 1 : 0]! : v.path[0]!;
     let a = Math.atan2(dy, dx), e = Math.atan2(but.y - p.pos.y, but.x - p.pos.x) - a; e -= Math.PI * 2 * Math.round(e / (Math.PI * 2)); a += Math.sign(e || 1) * Math.min(Math.abs(e), v.speed * dt / K.frole); v.pos.x = p.pos.x + Math.cos(a) * K.frole; v.pos.y = Math.max(217, p.pos.y + Math.sin(a) * K.frole);
   }
   update(dt: number) {
     const w = this.w, p = w.player;
     for (const g of [...this.dehors]) {
       g.t += dt; if (!g.v) { const h = this.file.place(g.h.i); if (g.tend && !p.frozen && Math.hypot(p.vel.x, p.vel.y) > 40 && Math.hypot(p.pos.x - h.x, p.pos.y - h.y) < K.tend) g.ou.x = p.pos.x; if (g.t > K.detele) this.lacher(g); continue; }
-      const v = g.v, a = this.file.attache(g.h.i); v.hearing = g.sourd-- > 0 ? 0 : K.ouie;
+      const v = g.v, a = this.file.attache(g.h.i); v.hearing = g.sourd-- > 0 ? 0 : K.ouie; v.heat = p.veiled ? 0 : K.nuit; // sous la cape, rien : même tout contre lui, il ne reste pas à tourner autour
       if (g.poste && p.pos.x > POSTE.x + 64 && (v.state === 'ronde' || v.state === 'retour')) { g.poste = false; v.state = 'retour'; } // on est passé : il n'a plus rien à garder
-      if (!g.poste) {
+      if (g.poste) v.speed = K.vient; else {
         for (const q of v.path) { q.x = a.x; q.y = a.y; }
         v.speed = v.state === 'retour' || v.state === 'script' ? (g.suivi ? K.suivi : K.retour) : g.suivi && Math.hypot(v.pos.x - g.ou.x, v.pos.y - g.ou.y) > 120 ? K.accourt : K.vient;
         if (g.via && v.state === 'cherche' && Math.hypot(v.pos.x - g.via.x, v.pos.y - g.via.y) < 40) { g.via = null; this.appeler(g, g.ou); }
         if (v.state === 'cherche' && v.anim === 'search' && v.animTime > K.fouille) v.state = 'retour';
         if (v.state === 'script' || ((v.state === 'retour' || v.state === 'dort') && Math.abs(v.pos.x - a.x) < 9 && Math.abs(v.pos.y - a.y) < 26)) this.reprendre(g, a, dt); else if (v.state === 'dort') v.state = 'retour';
       }
-      if (!g.v || !this.dehors.includes(g)) continue; if (v.state !== 'script') this.esquiver(g, dt); w.setBlock('garde' + g.h.i, { kind: 'box', x0: v.pos.x - K.ombre, x1: v.pos.x + K.ombre, y0: v.pos.y - 3, y1: v.pos.y, z0: 0, z1: K.h });
+      if (!g.v || !this.dehors.includes(g)) continue; if (v.anim === 'charge') v.speed = Math.min(v.speed, K.court); if (v.state !== 'script') this.esquiver(g, dt); w.setBlock('garde' + g.h.i, { kind: 'box', x0: v.pos.x - K.ombre, x1: v.pos.x + K.ombre, y0: v.pos.y - 3, y1: v.pos.y, z0: 0, z1: K.h });
       if (g.suivi) this.voleter(g, dt);
     }
   }

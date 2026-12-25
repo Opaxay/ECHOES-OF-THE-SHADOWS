@@ -63,6 +63,13 @@ function rendre(o3: Place3, r: number, cote: number, S: number, suit = false): P
     }
     if (plein < S * S / 2) continue; const i = (y * cote + x) * 4; im.data[i] = clamp(fil / plein) * 255; im.data[i + 1] = clamp(lum / plein) * 255; im.data[i + 2] = n.indexOf(Math.max(...n)) * 16; im.data[i + 3] = 255;
   }
+  return boucher(im);
+}
+/** Un pixel que les rayons ont manqué laisserait voir une pointe de ciel au milieu du bronze : il prend la valeur d'un voisin. */
+export function boucher(im: Pixels): Pixels {
+  const { w, h, data: d } = im, plein = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3]! > 0, trous: [number, number][] = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (plein(x, y)) continue; const v = [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]].filter(q => plein(q[0]!, q[1]!)); if (v.length >= 3) trous.push([(y * w + x) * 4, (v[0]![1]! * w + v[0]![0]!) * 4]); }
+  for (const [i, j] of trous) d.copyWithin(i, j, j + 4);
   return im;
 }
 if (process.argv[1]?.endsWith('rond.cloche.ts')) {

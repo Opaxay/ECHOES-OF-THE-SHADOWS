@@ -3,8 +3,10 @@ import { MODELS } from '../src/art/models/index';
 import type { AudioEngine, SfxOpts, Silence } from '../src/core/types';
 import { createInput } from '../src/input/input';
 import type { World } from '../src/levels/api';
-import rond, { AUBE, ECLIPSE, ETOILES, NOIR } from '../src/levels/rond';
+import rond, { AUBE, DORMEURS, ECLIPSE, ETOILES, NOIR } from '../src/levels/rond';
+import { enTrain, occupe, PLACES, SALUT, VEILLE, VEILLEE } from '../src/levels/rond.gens';
 import { cielOuverture } from '../src/levels/rond.image';
+import { MATIN } from '../src/levels/rond.toile';
 import { createWorld } from '../src/world/index';
 import { quietAudio } from '../src/world/quiet';
 import { room } from './world.kit';
@@ -31,16 +33,35 @@ describe('le rond', () => {
     const q = jouer('eclipse', { rond_mur: 1 }); while (q.l.etat.gant < .9) q.pas(.1); const b = q.l.etat.bronze; q.input.injectMove({ x: 1, y: 0 }); q.pas(12); expect(q.l.etat.gant).toBeGreaterThan(.99); expect(q.l.etat.bronze - b).toBeLessThan(.01);
     q.input.injectMove({ x: 0, y: 0 }); q.pas(8); expect(q.l.etat.gant).toBe(0); expect(q.l.etat.bronze).toBeGreaterThan(b);
   });
-  it('noir : la note se tait, deux secondes de rien, puis le bronze, puis les souffles ; l\'écran est entièrement noir', () => {
-    const q = jouer('noir'); q.pas(NOIR.note + .1); expect(q.boucles.get('soleil')?.gain).toBe(0); expect(q.hush).toMatchObject({ depth: 1, fade: 0 }); expect(q.w.post).toMatchObject({ fade: 1, fadeColor: [0, 0, 0], vignette: 0 }); expect(q.sons).toEqual([]);
-    q.pas(NOIR.cloche - NOIR.note - .2); expect(q.sons).toEqual([]); q.pas(.2); expect(q.sons).toEqual(['great_bell']); expect(q.hush).toMatchObject({ depth: 1, fade: 0, keep: ['great_bell', 'breaths_out'] }); q.pas(NOIR.souffles - NOIR.cloche); expect(q.sons).toEqual(['great_bell', 'breaths_out']); expect(q.w.post.fade).toBe(1); expect(NOIR.souffles - NOIR.cloche).toBeGreaterThan(16);
-    // l'air du lieu ne revient qu'avec les étoiles
-    q.pas(NOIR.fin - NOIR.souffles - .5); expect(q.hush).not.toBeNull(); expect(q.w.post.fade).toBe(1); q.pas(1); expect(q.l.etat.vue).toBe('haut'); expect(q.hush).toBeNull(); q.pas(1); expect(q.boucles.has('bronze')).toBe(true); expect(q.sons).toEqual(['great_bell', 'breaths_out']);
+  it('noir : la note se tait, puis le bronze ; une vingtaine de secondes au plus, l\'écran entièrement noir, et jamais deux secondes sans une respiration', () => {
+    for (const chien of [0, 1]) {
+      const q = jouer('noir', { puits_chien: chien }), heures: [string, number][] = []; let n = 0, t = 0; q.pas(NOIR.note + .1); t = NOIR.note + .1; expect(q.boucles.get('soleil')?.gain).toBe(0); expect(q.hush).toMatchObject({ depth: 1, fade: 0 }); for (const d of [...DORMEURS.map(k => k.son), 'great_bell', 'breaths_out']) expect(q.hush!.keep).toContain(d);
+      while (q.l.etat.vue === 'bas' && t < 40) { q.pas(.05); t += .05; for (; n < q.sons.length; n++) heures.push([q.sons[n]!, t]); if (q.l.etat.vue === 'bas') expect(q.w.post).toMatchObject({ fade: 1, fadeColor: [0, 0, 0], vignette: 0 }); }
+      expect(t).toBeGreaterThan(17); expect(t).toBeLessThan(20); expect(q.hush).toBeNull(); expect(heures.find(h => h[0] === 'great_bell')![1]).toBeCloseTo(NOIR.cloche, 0);
+      // du premier souffle à la fin, quelqu'un respire toujours, chien ou pas
+      let fini = NOIR.note + .2; for (const [s, h] of heures) { const d = DORMEURS.find(k => k.son === s); if (!d) continue; expect(h - fini).toBeLessThan(2); fini = Math.max(fini, h + d.dure); } expect(NOIR.fin - fini).toBeLessThan(2);
+      expect(new Set(heures.map(h => h[0])).has('prompter_breath')).toBe(!!chien); q.pas(1); expect(q.boucles.has('bronze')).toBe(true);
+    }
   });
   it('étoiles : le ciel seul, puis eux, puis leurs visages ; tout le monde est resté quand l\'aube vient', () => {
     const q = jouer('etoiles'), E = ETOILES; q.pas(E.venus - .5); expect(q.l.etat).toMatchObject({ tetes: true, venus: 0, visages: 0 }); expect(q.sons).toContain('bells_down'); q.pas(E.tous - E.venus + .6); expect(q.l.etat.venus).toBe(1); expect(q.l.etat.visages).toBeLessThan(.1); expect(q.boucles.has('bronze')).toBe(false);
     q.pas(E.vus - E.tous); expect(q.l.etat).toMatchObject({ visages: 1, partis: 0, nuit: 1, bronze: 0, treuil: false }); expect(q.boucles.get('soleil')?.gain).toBe(0);
     q.pas(E.fin - E.vus + 10); expect(q.w.checkpointId).toBe('aube'); expect(q.l.etat).toMatchObject({ venus: 1, visages: 1, partis: 0 });
+  });
+  it('la veillée : un seul geste à la fois, et chacun est revenu à sa place avant l\'aube', () => {
+    let fin = 0; for (const g of VEILLEE) { expect(g.de).toBeGreaterThanOrEqual(fin); expect(PLACES.some(p => p.id === g.id)).toBe(true); fin = g.de + g.suite.reduce((a, [, d]) => a + d, 0); for (const [im] of g.suite) expect(im).toBeLessThan(SALUT); } expect(fin).toBeLessThan(ETOILES.fin);
+    expect(MATIN - ETOILES.fin).toBe(VEILLE);
+  });
+  it('un geste pendant la veillée a sa réponse aussitôt, les étoiles ; puis quelqu\'un dont on voit le visage, si personne ne bougeait ; sans geste, rien', () => {
+    const q = jouer('etoiles'), appuie = () => { q.input.inject('bell', true); q.pas(1 / 60); q.input.inject('bell', false); q.pas(1 / 60); t += 1 / 30; }; let t = 0; const vus = new Set<number>(), pas = (s: number) => { q.pas(s); t += s; };
+    // deux moments où personne ne bouge de lui-même, puis tout au long de la veillée
+    for (const h of [5, 11, 20, 27.2, 36.6, 39.5, 43, 48, 51.6, 55.3, 60, 63.5, 67]) {
+      pas(h - t);
+      expect(q.l.etat).toMatchObject({ salue: -1, ravive: 0 }); const n = q.sons.length; appuie(); expect(q.l.etat.ravive).toBeGreaterThan(.9); expect(q.sons.slice(n)).toContain('ping'); const s = q.l.etat.salue, m = q.sons.length;
+      if (s >= 0) { vus.add(s); expect(q.l.etat.visages).toBeGreaterThan(PLACES[s]!.vu); expect(occupe(t, t + 1.9)).toBe(false); expect(enTrain(PLACES[s]!.id, t)).toBe(false); }
+      appuie(); expect(q.l.etat.salue).toBe(s); expect(q.sons.length).toBe(m);
+    }
+    expect(vus.size).toBeGreaterThan(3);
   });
   it('aube : on les voit à la lumière avant qu\'ils partent, et le jour finit de se lever sans eux', () => {
     const q = jouer('aube'); q.pas(AUBE.part); expect(q.l.etat.partis).toBeLessThan(.01); expect(q.l.etat.aube).toBeGreaterThan(.45); q.pas(AUBE.fin - AUBE.part - 1); expect(q.l.etat.partis).toBe(1); expect(q.l.etat.aube).toBeGreaterThan(.99); expect(q.sons).toContain('dawn_bird'); expect(q.boucles.get('soleil')?.gain).toBe(0);

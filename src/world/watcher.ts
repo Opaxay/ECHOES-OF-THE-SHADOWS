@@ -14,7 +14,7 @@ import { Nav } from './nav';
 import { SPEED } from './player';
 import type { GameWorld } from './index';
 
-const K = { listenNoise: .85, listenLight: .6, search: 3.4, walk: 1, seek: 1.6, grope: .8, near: 54, charge: 2.7, alert: .5, turn: 1.25, look: .5, wake: 3.3, slamAt: .5, bowAt: 1.6, done: 4.2, touch: 26, bump: 8, wade: .62, body: 11 };
+const K = { listenNoise: .85, listenLight: .6, search: 3.4, walk: 1, seek: 1.6, grope: .8, near: 54, alert: .5, turn: 1.25, look: .5, wake: 3.3, slamAt: .5, bowAt: 1.6, done: 4.2, touch: 26, bump: 8, wade: .62, body: 11 };
 /** Où la cloche touche le sol quand il frappe, depuis ses pieds, tourné vers l'est (point `bell` de l'image d'impact). */
 export const BLOW: Vec2 = { x: 28, y: 9 };
 /** Ce qu'un dormeur debout peut faire sans s'éveiller, quand le niveau le lui demande ; et le temps qu'il met à s'éveiller pour de bon, s. */
@@ -199,7 +199,7 @@ export class Watchers {
     return true;                                              // l'arrivée peut être dans un mur : au plus près suffit
   }
   /** Sa course vaut celle du héros : fuir en courant garde l'écart, sans jamais le creuser. */
-  private gallop(v: Watcher) { return Math.max(K.charge, SPEED.run / Math.max(1, v.speed)); }
+  private gallop(v: Watcher) { return SPEED.run / Math.max(1, v.speed); }
   private felt = -9;
   /** Un pied touche. Celui qu'il ramène sous lui à l'arrêt est posé, pas jeté : un bruit sourd, sans secousse. */
   private footfall(v: Watcher, wet: boolean, foot: Landing) {

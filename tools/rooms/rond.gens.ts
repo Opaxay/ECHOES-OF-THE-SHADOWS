@@ -33,7 +33,7 @@ export interface Pose { tete: V; lacet: number; tangage: number; roulis: number;
 export interface Gens { v: Visage; p: Pose; /** quelqu'un qu'on tient devant soi : où est la margelle pour lui, et sa taille */ avec?: { v: Visage; p: Pose; ou: V; ech: number } }
 
 /** distance, matière, et ton propre de la matière à cet endroit (mèches, filets, usure) */
-interface Touche { d: number; q: number; t: number }
+interface Touche { d: number; q: number; t: number; /** c'est celui qu'on tient */ k?: boolean }
 interface Axes { x: V; y: V; z: V }
 const axes = (lacet: number, tangage: number, roulis: number): Axes => {
   const cy = Math.cos(lacet), sy = Math.sin(lacet), cp = Math.cos(tangage), sp = Math.sin(tangage), cr = Math.cos(roulis), sr = Math.sin(roulis);
@@ -112,7 +112,7 @@ function bras(b: Bras, gr: number, x: number, y: number, z: number, o: Touche) {
 }
 
 export function scene(q: Gens): (x: number, y: number, z: number, o: Touche) => void {
-  if (q.avec) { const { ou, ech } = q.avec, F = scene({ v: q.v, p: q.p }), G = scene({ v: q.avec.v, p: q.avec.p }); return (x, y, z, o) => { F(x, y, z, o); const d = o.d, m = o.q, t = o.t, l = Math.sqrt((x - ou[0]) ** 2 + (y - ou[1] - .4) ** 2 + (z - ou[2]) ** 2) - 1.5 * ech; if (l > .3) { if (l < d) o.d = l; return; } G((x - ou[0]) / ech, (y - ou[1]) / ech, (z - ou[2]) / ech, o); o.d *= ech; if (d < o.d) { o.d = d; o.q = m; o.t = t; } }; }
+  if (q.avec) { const { ou, ech } = q.avec, F = scene({ v: q.v, p: q.p }), G = scene({ v: q.avec.v, p: q.avec.p }); return (x, y, z, o) => { F(x, y, z, o); o.k = false; const d = o.d, m = o.q, t = o.t, l = Math.sqrt((x - ou[0]) ** 2 + (y - ou[1] - .4) ** 2 + (z - ou[2]) ** 2) - 1.5 * ech; if (l > .3) { if (l < d) o.d = l; return; } G((x - ou[0]) / ech, (y - ou[1]) / ech, (z - ou[2]) / ech, o); o.d *= ech; if (d < o.d) { o.d = d; o.q = m; o.t = t; } else o.k = true; }; }
   const { v, p } = q, A = axes(p.lacet, p.tangage, p.roulis), T = p.tete, coiffe: Cloche | null = p.coiffe ? { p: [T[0] - A.y[0] * .52, T[1] - A.y[1] * .52, T[2] - A.y[2] * .52 - .02], axe: A.y, h: 1.24, felee: p.coiffe === 'fele' } : null;
   return (x: number, y: number, z: number, o: Touche) => {
     o.d = 9; o.q = 0; o.t = 1; corps(p, v.graine, x, y, z, o); if (p.g) bras(p.g, v.graine, x, y, z, o); if (p.d) bras(p.d, v.graine + 1, x, y, z, o);
@@ -137,10 +137,10 @@ export function cuire(q: Gens, rot: number, ech: number, S: number, cote: number
     if (!gros[(y >> 1) * m2 + (x >> 1)]) continue;
     for (const k of n) k.fill(0); for (let s = 0; s < S * S; s++) {
       const [X, Y] = versLocal(x + ((s % S) + .5) / S, y + (Math.floor(s / S) + .5) / S), z = lancer(X, Y); if (z === 9) continue;
-      const mat = o.q, d0 = o.d, ton = o.t, N = norm([D(X + E, Y, z) - d0, D(X, Y + E, z) - d0, D(X, Y, z + E) - d0]); let ao = 0; for (const h of [.05, .14, .3]) ao += Math.max(0, h - D(X + N[0] * h, Y + N[1] * h, z + N[2] * h)) / h; ao = clamp(1 - ao * .3, .12);
+      const mat = o.q, d0 = o.d, ton = o.t, monte = !!o.k && q.avec!.ou[1] < 0, N = norm([D(X + E, Y, z) - d0, D(X, Y + E, z) - d0, D(X, Y, z + E) - d0]); let ao = 0; for (const h of [.05, .14, .3]) ao += Math.max(0, h - D(X + N[0] * h, Y + N[1] * h, z + N[2] * h)) / h; ao = clamp(1 - ao * .3, .12);
       let om = 1; { let r = .05; for (let k = 0; k < 12 && r < 1.4; k++) { const d = D(X + ETOILES[0] * r + N[0] * .02, Y + ETOILES[1] * r + N[1] * .02, z + ETOILES[2] * r + N[2] * .02); om = Math.min(om, 8 * d / r); r += Math.max(.04, d); } om = clamp(om); }
       const lis = Math.max(0, dot(N, ETOILES)) * om * (1 - smooth(.3, .72, N[2])), plan = ton * ao * (.14 + .86 * Math.max(0, dot(N, RESTE)) ** 1.6), jour = (.6 + .4 * ton) * ao * (.3 + .2 * Math.max(0, N[1])) + .75 * Math.max(0, dot(N, MATIN)) * (.4 + .6 * om), k = n[mat]!;
-      k[0]!++; k[1] += lis * (mat === Q.cape || mat === Q.manche ? .72 : 1); k[2] += plan; k[3] += jour; if (devant(mat, Y)) n[0]![0]!++;
+      k[0]!++; k[1] += lis * (mat === Q.cape || mat === Q.manche ? .72 : 1); k[2] += plan; k[3] += jour; if (!monte && devant(mat, Y)) n[0]![0]!++;
     }
     let tot = 0, best = 1; for (let q = 1; q < 11; q++) { tot += n[q]![0]!; if (n[q]![0]! > n[best]![0]!) best = q; } if (tot < S * S * .5) continue; const b = n[best]!, k = (y * cote + x) * 4;
     im.data[k] = Math.round(clamp(b[1]! / b[0]!) * 15) << 4 | Math.round(clamp(b[2]! / b[0]!) * 15); im.data[k + 1] = Math.round(clamp(b[3]! / b[0]!) * 63) * 4; im.data[k + 2] = best * 8; im.data[k + 3] = n[0]![0]! > S * S * .4 ? 192 : 255;

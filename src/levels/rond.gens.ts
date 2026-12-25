@@ -38,7 +38,7 @@ export const VEILLE = 60;
  * CE QUI SE PASSE pendant la veillée : un seul mouvement à la fois, et l'oeil sait toujours où aller. `de` : secondes depuis que la nuit s'est ouverte ; `suite` : image, durée.
  * `avant` : l'image tenue jusque-là, et à combien de px de sa place (vers sa droite) ; il la rejoint pendant le premier temps. Quand l'aube vient, tout le monde est au repos, à sa place.
  */
-export interface Geste { id: string; de: number; suite: readonly (readonly [number, number])[]; avant?: { image: number; px: number; marche: number } }
+export interface Geste { id: string; de: number; suite: readonly (readonly [number, number])[]; avant?: { image: number; px: number; marche: number }; /** même quand il se tient immobile, personne d'autre ne bouge */ seul?: boolean }
 export const VEILLEE: readonly Geste[] = [
   // elle s'essuie la joue
   { id: 'vieille', de: 30.5, suite: [[2, .22], [3, .3], [4, 1.1], [5, .5], [6, .9], [3, .3], [2, .25]] },
@@ -51,10 +51,14 @@ export const VEILLEE: readonly Geste[] = [
   // une étoile file : un seul la voit
   { id: 'jeune', de: 54.4, suite: [[2, .2], [3, .2], [4, .3], [5, 2.6], [4, .35], [3, .35], [2, .35]] },
   // on soulève un petit pour qu'il voie ; il regarde le ciel, puis le fond
-  { id: 'maigre', de: 59.4, suite: [[2, .7], [3, .45], [4, .45], [5, .5], [6, 1.5], [7, 2.6], [5, .4], [4, .45], [3, .45], [2, .6]] },
+  { id: 'nu', de: 59.2, suite: [[3, .55], [4, .3], [5, .3], [6, 2], [7, 3.4], [5, .35], [4, .3], [3, .45]], seul: true },
 ];
+/** Quelqu'un fait-il déjà quelque chose de lui-même entre `a` et `b` ? Une pose tenue ne compte pas. */
+export const occupe = (a: number, b: number) => VEILLEE.some(g => { let u = g.de; const change = [u, ...g.suite.map(([, d]) => (u += d))]; return g.seul || g.avant ? a < u && b > g.de : change.some(q => q > a && q < b); });
+/** Est-ce lui ? On ne lui demande rien de plus. */
+export const enTrain = (id: string, t: number) => VEILLEE.some(g => g.id === id && t > g.de - 3 && t < g.de + g.suite.reduce((s, [, d]) => s + d, 0));
 /** À qui de répondre quand on fait un geste : de ceux qu'on voit le mieux, chacun son tour. */
-export const REPONDENT = ['chignon', 'vieille', 'nu', 'barbu', 'ciel', 'ronde', 'profil', 'maigre', 'jeune'] as const;
+export const REPONDENT = ['chignon', 'vieille', 'nu', 'barbu', 'ciel', 'profil', 'maigre', 'jeune'] as const;
 /** Ceux du soir, qui tirent le bronze : on ne voit d'eux que le contre-jour. À la suite dans la même planche, au bord de l'autre vue. */
 export const GUETTEURS: { id: string; a: number; recul: number; px: number; rot?: number; vient: number }[] = [
   { id: 'fele', a: -106, recul: 0, px: 12.5, vient: 0 }, { id: 'guet1', a: -17, recul: 0, px: 11.5, vient: .2 }, { id: 'guet2', a: 33, recul: 0, px: 12, vient: .35 },

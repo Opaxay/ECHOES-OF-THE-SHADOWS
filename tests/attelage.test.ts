@@ -62,6 +62,26 @@ describe('le Grand Éteignoir', { timeout: 180_000 }, () => {
       r.tap('bell'); let pres = 99; for (let i = 0; i < 24 * 60; i++) { r.step(); for (const v of w.watchers) if (v.state !== 'script') pres = Math.min(pres, Math.hypot(v.pos.x - w.player.pos.x, v.pos.y - w.player.pos.y)); } expect(pris() + defaits(), `${c} ${y} ${mode}`).toBe(0); if (c !== BUTE || at_aig) expect(pres, 'il passe tout près').toBeLessThan(c === 4 ? 400 : 90);
     }
   });
+  it('chargé, on se voile et on ne bouge plus : il renonce vite', () => {
+    let charges = 0;
+    for (const cran of [1, 4]) for (const y of [226, 250, 275, 300]) {
+      const { w, r, gardes, pris } = start('file', { at_cran: cran, at_vu: 1, at_ou: 400, at_bute: 1, ...(cran > 1 ? { at_aig: 1 } : {}) }); w.hero.teleport({ x: Math.min(queue(suivant(cran)) + 260, queue(cran) + 620), y }); r.wait(.3); r.tap('bell'); r.until(() => gardes().length > 0, 16);
+      let cape = 0, contre = 0;
+      for (let i = 0; i < 22 * 60; i++) {
+        const p = w.player.pos, d = Math.min(...gardes().map(v => Math.hypot(v.pos.x - p.x, v.pos.y - p.y))); if (!cape && gardes().some(v => v.state === 'charge') && d < 70) { cape = 1; charges++; } r.press('veil', !!cape); r.step(); if (cape && d < 24 && gardes().some(v => v.state === 'charge' || v.state === 'cherche')) contre++;
+      }
+      expect(cape && pris(), `arrêt ${cran}, y ${y}`).toBe(0); expect(contre / 60, `arrêt ${cran}, y ${y}`).toBeLessThan(3);
+    }
+    expect(charges).toBeGreaterThan(2);
+  }, 60000);
+  it('il court aussi vite que nous quand il nous entend courir, jamais plus : celui qu’on suit comme celui qui barre le chemin', () => {
+    for (const cran of [1, 4]) {
+      const { w, r, input, gardes } = start('file', { at_cran: cran, at_vu: 1, at_ou: 400, at_bute: 1, ...(cran > 1 ? { at_aig: 1 } : {}) }); w.lantern.lit = w.lantern.carried = false; w.lantern.pos = { x: 60, y: 300, z: 0 };
+      r.tap('bell'); expect(r.until(() => gardes().some(v => v.state === 'cherche' || v.state === 'ronde'), 24)).toBe(true); r.wait(.3); const v = gardes()[0]!; w.hero.teleport({ x: queue(w.flags.at_cran!) + 60, y: 280 }); v.pos = { x: w.player.pos.x + 330, y: 250 };
+      const l: { x: number; y: number }[] = []; let vite = 0; for (let i = 0; i < 260; i++) { w.noise({ ...w.player.pos }, 400); r.press('sprint', true); input.injectMove({ x: i % 40 < 20 ? 1 : -1, y: 0 }); r.step(); l.push({ ...v.pos }); if (l.length > 60) { const q = l.shift()!; vite = Math.max(vite, Math.hypot(v.pos.x - q.x, v.pos.y - q.y)); } }
+      expect(vite, `arrêt ${cran}`).toBeGreaterThan(80); expect(vite, `arrêt ${cran}`).toBeLessThan(93);
+    }
+  });
   it('un coup pour rien ne fait attendre personne', () => {
     { const { w, r, gardes } = start('file', { at_cran: BUTE, at_vu: 1, at_ou: 260 }); r.ring(); expect(r.until(() => gardes().length > 0, 8)).toBe(true); r.press('veil', true); expect(r.until(() => !gardes().length, 20)).toBe(true); for (let i = 0; i < 3; i++) { r.ring(); r.wait(5); expect(gardes().length).toBe(0); } expect(w.player.frozen).toBe(false); }
     { const { r, gardes } = start('tete', FIN); for (let i = 0; i < 3; i++) { r.ring(); r.wait(5); expect(gardes().length).toBe(0); } }
