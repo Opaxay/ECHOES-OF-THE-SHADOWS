@@ -62,8 +62,8 @@ export type ItemId = 'balle' | 'chaise' | 'cerfvolant' | 'manteau' | 'seau' | 'p
   | 'habit'
   // épisode 4, tous plats, à poser de face : pantin sur sa tige, lune de papier, cape ouverte, perche et sa frise
   | 'mannequin' | 'cerceau' | 'cape_theatre' | 'perche'
-  // épisode 5 : grand cerf-volant (à pendre de face), bobine de fil
-  | 'grand_cerfvolant' | 'bobine';
+  // épisode 5 : grand cerf-volant (à pendre de face), bobine de fil, petite lampe de veillée
+  | 'grand_cerfvolant' | 'bobine' | 'veilleuse';
 export type PropId = 'poupee' | 'panier' | 'patere' | 'tas_puits' | 'brasero' | 'roue' | 'cruche' | 'bougie'
   // épisode 2 : échelle de couvreur ; barque sur ses tréteaux ; les affaires d'un homme, assemblées debout ; lampe à huile d'appui de fenêtre
   | 'echelle_toit' | 'barque' | 'tas_barque' | 'lampe_fenetre'
@@ -137,6 +137,8 @@ export interface RoomDef {
   solids: Vec2[][];
   /** zones de vide / eau noire : infranchissables sauf si une ombre crue les couvre */
   voids: Vec2[][];
+  /** ses vides sont profonds et à sec : rien n'éclabousse, la chute s'entend plus tard, loin dessous */
+  profond?: boolean;
   ambience: Ambience;
   lights: Light[];
   spawn: Record<string, Vec2>;
@@ -168,7 +170,11 @@ export type PuppetKind = 'chien' | 'enfant' | 'mere' | 'gisant' | 'eteigneur' | 
   /** épisode 3 : un très vieil homme couché, le bras sur les yeux. `facing` : le côté de sa tête */
   | 'souffrant'
   /** épisode 4 : `forme` = la somme des morceaux qu'on lui a pris (1 tête, 2 bras, 4 cape, 8 canne) */
-  | 'acteur' | 'machiniste' | 'souffleuse';
+  | 'acteur' | 'machiniste' | 'souffleuse'
+  /** épisode 5 : une petite fille couchée. `facing` : le côté de sa tête ; `forme` 1 : sans le lit */
+  | 'derniere' | 'porteur' | 'garcon' | 'ancien'
+  /** l'ombre du grand cerf-volant, qui s'envole seule. Origine : le noeud du fil, en l'air ; `lookAt` : l'autre bout du fil ; `patron` : sa forme au départ */
+  | 'cerfvolant';
 export interface PuppetPose { [joint: string]: number }
 export interface Puppet {
   kind: PuppetKind;
@@ -193,6 +199,8 @@ export interface Puppet {
   forme?: number;
   /** ce que notre ombre porte sur la tête ou au dos, -1 (cornes) .. +1 (ailes), et qui tombe en cendre quand on revient à 0 */
   mue?: number;
+  /** ses points exacts au départ, (u, v, grossissement) à la suite, à l'échelle 1 : pour prendre sans couture la place de l'ombre d'un vrai objet */
+  patron?: readonly number[];
   /** allure du geste : 1 = normale, 0 = arrêté. Les étoffes, elles, gardent leur temps */
   allure?: number;
   /** la vue suit cette ombre (src/levels/mur.ts, qui tient `player.pos` sur elle) : elle avance au même pixel et à la même image que le décor, sans trembler */
@@ -324,7 +332,11 @@ export type SfxId =
   // fer qu'on tord (1-2 effort sans effet, 3 il cède à .6 s) ; lampe froide (1-6 une seule, 7-8 tout le mur en cinq secondes)
   | 'helm_on' | 'helm_off' | 'ping' | 'hour' | 'coals' | 'bronze_push' | 'iron_bend' | 'lamp_tick'
   // le rond : coeur et sommeil (boucles : `rate` change le pas, pas la hauteur ; trois battements par souffle quand le coeur est à .7), bronze qui glisse (boucle), grande cloche (trois prises, une seule sert), souffles, cloches posées, oiseau, manteau qui s'affaisse
-  | 'heart' | 'sleep_breath' | 'bronze_slide' | 'great_bell' | 'breaths_out' | 'bells_down' | 'dawn_bird' | 'crumple';
+  | 'heart' | 'sleep_breath' | 'bronze_slide' | 'great_bell' | 'breaths_out' | 'bells_down' | 'dawn_bird' | 'crumple'
+  // la plume et le grand livre : trait (1-4 bref, 5-9 moyen, 10-12 long), encrier, goutte sur la feuille, bec qui appuie, plume qui tombe ; page déchirée (1 elle résiste, 2 elle reprend, 3 elle vient), page tournée, livre soulevé. À jouer avec `dry`
+  | 'plume_trait' | 'plume_trempe' | 'plume_goutte' | 'plume_gratte' | 'plume_tombe' | 'page_dechire' | 'page_tourne' | 'livre_leve'
+  // le plein soleil (src/world/jour.ts) : il pâlit (boucle : `gain` et `rate` suivent le danger), il se défait en cendre claire, il revient à l'ombre
+  | 'sun_pale' | 'sun_fade' | 'sun_wake';
 /**
  * SILENCE VOULU : le monde se coupe pour faire ressentir. `depth` 1 = plus rien du tout. `fade` en s, 0 = coupure nette, queue de réverbération comprise.
  * `keep` : ce qui reste audible ; 'corps' = pas, manteau, anse de la lanterne, gestes des mains.
@@ -342,6 +354,8 @@ export interface AudioEngine {
   musicTime?(): number | null;
   /** morceau à couplets : quitte le couplet en cours pour le couplet `n` (0 au départ) à la fin de la phrase qui sonne. Sans effet sur les autres morceaux */
   musicPart?(n: number): void;
+  /** le jeu est arrêté (menu de pause, carnet) : un morceau calé sur l'image (`Track.once`) s'arrête avec elle et reprend à la même seconde ; tout le reste continue */
+  pause?(v: boolean): void;
   /** tension 0..1 : ajoute les couches de danger par-dessus la musique du lieu ; `from` = le veilleur éveillé le plus proche, d'où vient le battement */
   tension(v: number, from?: Vec2 | null): void;
   /** silence voulu ; null = le monde revient en `back` secondes. Passe au-dessus de la musique, des fonds, des boucles et des effets. */

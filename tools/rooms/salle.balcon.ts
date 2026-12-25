@@ -14,7 +14,7 @@ export function balcon(d: Deco) {
     if (p === plaf) { const q = Math.hypot(dx / 1.7, (y + 26) * 1.6), cercle = Math.abs(q - 62) < 1.4 || Math.abs(q - 92) < 1.1; put(x, y, cercle ? M.dorure : M.ciel, cercle ? .34 : .24 + (fbm(x * .03, y * .05, 6, 3) - .5) * .3 + (noise(x * 1.7, y * 1.9, 3) > .93 ? .5 : 0) - smooth(.3, 1, k) * .04, .55); continue; }
     // les loges : deux étages d'arches, leurs garde-corps dorés, une veilleuse au fond de quelques-unes
     const prof = Math.log(k) * 5.2, u = prof - Math.floor(prof), n = Math.floor(prof), haut = -dy * k, arche = (z0: number) => { const v = haut - z0, c = (u - .5) * 2; return v > 0 && v < 20 - 9 * c * c && Math.abs(c) < .74; }, main = (z0: number) => haut > z0 - 6 && haut <= z0;
-    const e = [-14, 16].find(z0 => arche(z0)), g = [-14, 16].some(main); if (e !== undefined) { const lampe = noise(n * 3.7, e, dx > 0 ? 5 : 9) > .62 && Math.hypot((u - .5) * 16, haut - e - 5) < 1.1; put(x, y, lampe ? { ...M.or, emit: .55 } : M.suie, lampe ? .62 : .16 + (haut - e) * .004, .2); continue; }
+    const e = [-14, 16].find(z0 => arche(z0)), g = [-14, 16].some(main); if (e !== undefined) { const lampe = noise(n * 3.7, e, dx > 0 ? 5 : 9) > .62 && Math.hypot((u - .5) * 16, haut - e - 5) < 1.1; put(x, y, lampe ? M.or : M.suie, lampe ? .62 : .16 + (haut - e) * .004, .2); continue; }
     if (g) { put(x, y, haut % 6 > -1.4 || (haut + 60) % 6 < 1.2 ? M.dorure : M.velours, .42 + (u < .12 ? .16 : 0), .75, dx > 0 ? -.5 : .5); continue; }
     put(x, y, u < .13 || u > .87 ? M.dorure : M.siege, (u < .13 || u > .87 ? .3 : .34) + (noise(x * .2, y * .2, 7) - .5) * .12, .55, dx > 0 ? -.6 : .6);
   }
@@ -32,9 +32,9 @@ export function balcon(d: Deco) {
   for (let x = cadre.x0 + 8; x < cadre.x1 - 8; x++) { const u = (((x - A) % 14) + 21) % 14 / 7 - 1, bas = T.y0 + 2 - 4 * u * u, dx = (x + .5 - A) / ((cadre.x1 - cadre.x0) / 2); for (let y = Math.ceil(cadre.y0 + 16 * dx * dx + 1); y < bas; y++) put(x, y, bas - y < 2 ? M.dorure : M.velours, bas - y < 2 ? .8 : .46 + Math.sin(x * 1.1) * .16 - smooth(20, 0, y - 28) * .16, .5); }
   for (let y = T.y0; y < T.y1; y++) for (let x = T.x0; x < T.x1; x++) if (y > T.y0 + 1) put(x, y, M.lin, .62 + (noise(x * .1, y * .1, 4) - .5) * .1 - ((x - T.x0) % 28 === 0 ? .06 : 0), .6);
   for (const x of [T.x0 - 2, T.x1]) for (let y = T.y0 - 2; y < T.y1 + 1; y++) for (let i = 0; i < 2; i++) put(x + i, y, M.dorure, .56 + (y % 4 < 2 ? .2 : -.12), .7);
-  // le jonc de cuivre, et au milieu un trou de souris éclairé
+  // le jonc de cuivre, et au milieu un trou de souris ; ce qui l'éclaire est dans salle.loin.ts, comme les petites lampes des loges
   for (let x = cadre.x0 - 12; x < cadre.x1 + 12; x++) for (let y = L.scene.y1; y < L.scene.y1 + 8; y++) put(x, y, y === L.scene.y1 ? M.cuivre : M.chene, y === L.scene.y1 ? .8 : .3 + ((x - A + 200) % 16 < 1 ? .2 : 0), y === L.scene.y1 ? 1 : .2);
-  for (let y = L.scene.y1 - 7; y < L.scene.y1; y++) for (let x = A - 9; x < A + 9; x++) put(x, y, { ...M.or, emit: .62 }, x === A - 9 || x === A + 8 || y === L.scene.y1 - 7 ? .3 : .56 - Math.abs(x - A) * .02, .4);
+  for (let y = L.scene.y1 - 7; y < L.scene.y1; y++) for (let x = A - 9; x < A + 9; x++) put(x, y, M.or, x === A - 9 || x === A + 8 || y === L.scene.y1 - 7 ? .3 : .56 - Math.abs(x - A) * .02, .4);
   lustre(d); sieges(d);
   // tout se perd vers les bords
   for (let y = 0; y < L.h; y++) for (let x = X0; x < X1; x++) d.shade(x, y, 1 - .55 * smooth(150, 300, Math.hypot(x - A, (y - 110) * 1.2)));

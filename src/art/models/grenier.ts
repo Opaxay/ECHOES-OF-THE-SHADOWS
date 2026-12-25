@@ -42,3 +42,14 @@ export function bobine(): VoxelModel {
   s.tube([[4.6, 4.6, 12], [7.4, 6, 8], [8.4, 7.4, 3], [11, 8, .8], [13.6, 5, .7], [12, 1, .7]], .7, fil, .66);
   return { ...s.build(), scale: .5 };
 }
+/** Une petite lampe de veillée, éteinte : coupelle d'étain, col, mèche noire, une anse ronde. 10 px ; voxels d'un demi-px. La même pour tout le monde. */
+export function veilleuse(): VoxelModel {
+  const s = new Sculpt('veilleuse', 171);
+  const etain = s.material('241f3c 4a4a6c 7e8298 b4b8bc e0dcc8 fff8e0', { grain: .06, wear: .24, dirt: .24 }), suie = s.material('0c0a1c 1c182c 34283a', { grain: .1 });
+  // un pied, un ventre plat, un col : la taille se resserre deux fois, c'est ce qui la fait lire à dix pixels
+  const R = (w: number) => w < 1.6 ? 7 : w < 3 ? 4.4 : w < 9.4 ? 4.6 + 4.6 * Math.sin((w - 3) / 6.4 * Math.PI * .82 + .2) : w < 12 ? 3.4 : 4.4;
+  s.lathe(0, 0, 0, 14, R, etain, (u, v, w) => .52 - u * .02 + v * .012 + (w > 12 ? .24 : w > 5.4 && w < 7 ? .14 : 0));
+  const anse: P3[] = []; for (let i = 0; i <= 9; i++) { const a = 2 + i * .29; anse.push([-8 + Math.cos(a) * 4, 0, 7.4 + Math.sin(a) * 4]); } s.tube(anse, 1, etain, .6);
+  s.lathe(0, 0, 13, 18, w => w < 14 ? 3 : 1.1, suie, .5);
+  return { ...s.build(), scale: .5 };
+}

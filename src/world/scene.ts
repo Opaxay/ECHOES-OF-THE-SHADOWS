@@ -30,6 +30,14 @@ function rim(f: Frame): Frame {
   r = { surface: s, ax: f.ax + 1, ay: f.ay + 1 }; rims.set(f, r); return r;
 }
 
+const mortes = new WeakMap<Frame, Frame>();
+/** Le même héros, sa lanterne éteinte à la main : ce qui brillait n'est plus que du verre froid. */
+function morte(f: Frame): Frame {
+  let r = mortes.get(f); if (r) return r; const o = f.surface, mat = { ...o.mat, data: o.mat.data.slice() }, albedo = { ...o.albedo, data: o.albedo.data.slice() };
+  for (let i = 0; i < mat.data.length; i += 4) if (mat.data[i]! > 12) { const v = Math.max(albedo.data[i]!, albedo.data[i + 1]!) / 255; albedo.data.set([44 * v + 10, 46 * v + 10, 62 * v + 12], i); mat.data[i] = 0; }
+  r = { ...f, surface: { albedo, geo: o.geo, mat } }; mortes.set(f, r); return r;
+}
+
 /** Image d'un clip orienté. `cycle` : avancée dans la boucle (pas calés sur la distance) ; sinon `seconds` depuis le début. */
 function clipFrame(set: CharSet, name: string, cycle: number | null, seconds: number): CharFrame | null {
   const c = set[name], len = c?.frames.length; if (!c || !len) return null;
@@ -100,7 +108,7 @@ export function buildScene(w: GameWorld, a: number): Scene {
 
   // ── personnages ──
   if (c) {
-    if (p.visible) { const stride = h.clip.startsWith('run') && c.hero.leg_run_0 ? 'leg_run_' : 'leg_'; for (const l of h.legs) { const f = clipFrame(c.hero, `${stride}${l.heading}`, l.cycle, 0); if (f) sprites.push({ frame: f, ...l.at, z, flipX: l.flip, mute: true, ...w.jour.paleur }); } const clip = c.hero[h.clip], n = clip?.frames.length ?? 0, fr = clip?.frames[Math.max(0, Math.min(n - 1, h.frame))]; if (fr) sprites.push({ frame: fr, x: on.x, y: on.y, z, through: true, mute: true, ...w.jour.paleur }); }
+    if (p.visible) { const stride = h.clip.startsWith('run') && c.hero.leg_run_0 ? 'leg_run_' : 'leg_'; for (const l of h.legs) { const f = clipFrame(c.hero, `${stride}${l.heading}`, l.cycle, 0); if (f) sprites.push({ frame: f, ...l.at, z, flipX: l.flip, mute: true, ...w.jour.paleur }); } const clip = c.hero[h.clip], n = clip?.frames.length ?? 0, fr = clip?.frames[Math.max(0, Math.min(n - 1, h.frame))]; if (fr) sprites.push({ frame: p.hasLantern && w.lantern.carried && !w.lantern.lit && !w.inSnuff && w.lamp.power < .1 ? morte(fr) : fr, x: on.x, y: on.y, z, through: true, mute: true, ...w.jour.paleur }); }
     const l = w.lantern; if (!l.carried && !h.letting) { const f = clipFrame(c.hero, l.lit ? 'lantern_lit' : 'lantern_out', null, w.time); if (f) sprites.push({ frame: f, ...l.pos }); }
     // une lanterne que personne ne tient : la nôtre, un peu passée
     for (const q of w.rondes) { const f = q.power > .02 ? clipFrame(c.hero, 'lantern_lit', null, w.time) : null; if (f) sprites.push({ frame: f, ...mix2(q.prevShown, q.shown, a), z: lerp(q.prevShown.z, q.shown.z, a) - 10, alpha: q.power * .9, tint: [.95, .9, .82], mute: true }); }

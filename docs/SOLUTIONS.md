@@ -150,6 +150,41 @@ Une seule silhouette, et une seconde issue sans silhouette. Cotes : `lampes.room
 - **Ce qui sort du lieu** : `mannequin`, `cape_theatre`, `perche`, dans le sac. Le `cerceau` et la lampe sont posés au bord du passage à la sortie. État des choses : `cl_<objet>` 0 à sa place, 1 pris, 2 par terre (`_x _y _z _r`) ; lampe `cl_lx cl_ly cl_ln cl_le` ; `cl_vu` : on est déjà allé sur la scène.
 - `tests/coulisses.test.ts` ; `FINIR=1 npx tsx tools/singe.ts coulisses 0-9 3`.
 
+### Épisode 4, lieu 2, la Salle (`src/levels/salle.ts`)
+Distances en px au sud de la toile (d) ; `rampe` = la lampe à pied au cran 2 (flamme à z 62). Une image tenue 1,3 s est crue. Étape : `flags.sl_etape`, 0 à 9, un point de reprise à chacune (`ETAPES`).
+
+| Point atteint | Ce qu'il faut | Rampe | Lanterne | Marge |
+|---|---|---|---|---|
+| `epaules` | sonner : la salle se tait | | | |
+| `perdu` | `sur_les_epaules`, `mannequin` à d 26 | même x, d 49 | même x, d 116 | lanterne d 80 à 130, à 40 px de côté |
+| `fenetre` | `grand_et_petit`, on ne bouge que la lanterne | même x, d 49 | 80 px sur le côté, d 92 | 75 à 110 px sur le côté, d 80 à 100 ; plus loin (d 120), 110 à 130 px |
+| `soir` | `fenetre_allumee`, `cape_theatre` d 42 et `perche` d 46 | même x, d 24 (la flamme se voit dans le trou) | même x, d 116 | lanterne d 90 à 120, à 20 px de côté |
+| `revient` | sonner : le premier souvenir, vu ou quitté | | | |
+| `deux` | `mannequin` d 26 à côté de la fenêtre, avancer sans à-coup, lanterne en main, de d 120 à d 60 | | portée | à 34 px du bord du cadre ; un saut, un voile ou une pose, et on recommence |
+| `signe` | lever deux fois (la gauche) et frapper deux fois à la porte (la droite), dans l'ordre qu'on veut | | portée | 2,2 s entre deux levers, 1,6 s entre deux coups |
+| `souffle` | sonner, puis lever deux fois **pendant** le souvenir | | portée | 2,6 s entre les deux ; quitté avant, il se redemande |
+
+- **Première issue** (`flags.salle = 1`, `weigh(+.35)`) : poser la lanterne au bord du trou (22 px de côté au plus, moins de 24 px au nord). 1,7 s pour la reprendre. Une lanterne déjà là quand le tableau commence ne compte pas. Elle reste éteinte jusqu'au dessous.
+- **Seconde issue** (`flags.salle = -1`, `weigh(-.3)`) : descendre par la trappe, lanterne en main. Sans la lanterne, ou si le `mannequin` est resté sur scène, il refuse et regarde ce qu'il oublie. `cape_theatre` et `perche` restent au bord. On ne remonte pas.
+- **L'ouest** reste ouvert tant qu'une des trois choses manque, puis de nouveau quand la salle est vide (pour aller les rendre). État : `sl_<objet>`, `sl_rampe`, et la place des ombres gardées `sl_pere sl_fen sl_enf`.
+- **Ce que la salle a cru** reste sur la toile et l'objet n'a plus d'ombre (`Conte.sans`) ; le pantin retrouve la sienne après le premier souvenir.
+- `tests/salle.test.ts` ; `FINIR=1 npx tsx tools/singe.ts salle 0-9 3`.
+
+### Épisode 4, lieu 3, le Dessous (`src/levels/dessous.ts`)
+N = 152, le mur. Places de la lampe posée ; ce qui compte est la flamme, 6 px plus au sud.
+
+| Point atteint | Ce qu'il faut | Lanterne | Marge |
+|---|---|---|---|
+| `pont` | l'ombre des ailes sur les épaules de celle du géant, 0,9 s (1,3 s lampe en main, sans bouger) | (166, 242) | le boulon à 17 px en x, 22 en z de l'épaule : x 140 à 198 à y 248, x 162 à 192 à y 236 |
+| `loge` | la petite maison à taille d'homme au mur, 0,8 s, lampe posée | (640, 232), dans les ronds brûlés | agrandie de 2,1 à 4,3 fois, sans couvrir la porte : x 616 à 670 à y 236 |
+
+- **Première issue** (`flags.dessous = 1`, `weigh(+.3)`) : la famille là, se tenir près du bout de l'établi, vers (676, 206) : notre ombre tombe sur la porte (à 32 px en x, tête entre z 56 et 132), 1 s sans bouger, 2,6 s en bougeant. Partout où la maison est juste, il existe une place juste.
+- **Seconde issue** (`flags.dessous = -1`, `weigh(-.2)`) : la famille là, frapper deux fois à la porte (1,6 s entre deux coups au plus) ; ou poser le `mannequin` à notre place, vers (706, 182), de face ou presque, 1,2 s.
+- **Ce qui rate** : frapper quand la maison est vide, un seul coup, passer devant la porte sans s'arrêter, emporter la lampe (ils s'effacent, on recommence).
+- **Sortie** : par la porte, lanterne allumée en main ; sinon il s'arrête et la regarde. Du sac, seul le `mannequin` passe la trappe (`ds_pantin`), et il disparaît avec l'issue.
+- **Arrivée** : `flags.salle = 1`, la lanterne est éteinte, posée à ses pieds ; la reprendre la rallume.
+- `tests/dessous.test.ts` ; `FINIR=1 npx tsx tools/singe.ts dessous 0-9 3`.
+
 ## Seuils (`src/world/templates.ts`)
 disque .78, échelle .60, coupe .82, cloche .86, enfant .88, enfant sans tête .84, démon .72, passeur .90, homme .925, père et enfant .84. Les bonnes constructions notent .89 à 1.00.
 

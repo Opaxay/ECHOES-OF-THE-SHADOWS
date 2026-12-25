@@ -10,7 +10,11 @@ import type { SceneId, SceneMatch } from '../world/shadowscene';
 
 export type LevelId = 'puits' | 'lavoir' | 'seuil' | 'dehors' | 'toits' | 'cour' | 'arche' | 'dortoir' | 'fonderie' | 'lampes' | 'coulisses' | 'salle' | 'dessous'
   // aucun chapitre ni aucun lieu n'y mène encore : `?level=fond&at=start`
-  | 'fond' | 'frise' | 'rond';
+  | 'fond' | 'frise' | 'rond'
+  // épisode 5, en chantier
+  | 'grenier' | 'atelier' | 'porte'
+  // épisode 6, en chantier
+  | 'route' | 'attelage' | 'fenetre';
 /** Silhouettes que quelqu'un sait reconnaître (gabarits dans src/world/templates.ts). */
 export type ShapeId = 'disque' | 'echelle' | 'coupe' | 'cloche' | 'enfant' | 'enfant_sans_tete' | 'demon' | 'passeur'
   // épisode 2 : un homme en manteau et chapeau ; un homme portant un enfant sur ses épaules

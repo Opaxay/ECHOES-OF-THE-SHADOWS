@@ -54,6 +54,7 @@ import { Enseigne, flammeche } from './enseigne';
 import { CartonDeFin } from './fin';
 import { Coups } from './coups';
 import { Generique } from './generique';
+import { Relecture } from './relecture';
 import { RegistrePlein, type Registre, type ScenarioRegistre } from './registre';
 import { ACCUEIL, DOS } from '../levels/accueil.room';
 export { SKETCH_IDS } from './sketches';
@@ -66,7 +67,7 @@ export type HintId = Action | 'move' | 'aim' | 'helmet' | 'notch';
 export type TitleChoice = 'continue' | 'new' | 'quit' | { chapter: number };
 export type OverlayChoice = 'resume' | 'title' | 'next';
 /** Ce que l'interface lit du monde : `World` convient tel quel. `hand` : objet sorti du sac et son orientation, par emplacement. */
-export interface HudWorld { player: { pos: Vec2; z: number; bag: (ItemId | null)[]; slot: number; frozen?: boolean }; hand?: { out: boolean; pose?: { yaw: number; flip: Flip }[] }; /** croquis du carnet, dans l'ordre */ journal?: readonly string[]; inEcho?: boolean }
+export interface HudWorld { player: { pos: Vec2; z: number; bag: (ItemId | null)[]; slot: number; frozen?: boolean }; hand?: { out: boolean; pose?: { yaw: number; flip: Flip }[] }; /** croquis du carnet, dans l'ordre */ journal?: readonly string[]; inEcho?: boolean; /** `fond_livre` : le lieu demande au livre de s'ouvrir seul (src/ui/relecture.ts) ; l'interface y répond */ flags?: Record<string, number> }
 
 export interface UI {
   readonly options: Options;
@@ -134,6 +135,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
     // ces gestes ont changé de touche : on les remontre une fois à qui les avait appris avant
     m.hints?.forEach(h => { if (m.keys === 2 || !['use', 'veil', 'rotR'].includes(h)) hud.learned.add(h); }); m.seen?.forEach(x => journal.known.add(x)); known = hud.learned.size; } catch { /* abîmée : on réapprend */ }
   const apply = () => { audio.volumes({ master: options.master, music: options.music, sfx: options.sfx }); input.rumbleOn = options.rumble; input.latch = options.latch; };
+  const relecture = new Relecture(audio, { appeler: () => { hud.livre.appeler(); }, rendre: () => { hud.livre.rendre(); for (const s of drawn) journal.known.add(sketchId(s) ?? s); } });
   const changed = () => {
     apply(); saveOptions(options);
     const full = !!document.fullscreenElement;
@@ -267,7 +269,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
 
     openPause() { if (screen) return; screen = 'pause'; menus.push('pause'); audio.sfx('ui_ok', { rate: .8 }); },
     openRegistre(s = {}) { return registre = new RegistrePlein(audio, input, s, () => journal.premiere(drawn)); },
-    openJournal(sketches) { if (screen || registre?.visible) return; screen = 'journal'; input.unlatch(); hud.livre.opened(); hud.learned.add('journal'); journal.show(sketches); },
+    openJournal(sketches) { if (screen || registre?.visible || relecture.visible) return; screen = 'journal'; input.unlatch(); hud.livre.opened(); hud.learned.add('journal'); journal.show(sketches); },
     endCard({ episode = 1, next = false } = {}) { final ??= new CartonDeFin(); final.reset(); end = { scene: final, t: 0, episode, next, vers: null, noir: 0 }; screen = 'end'; },
 
     openCredits(traces) { finir('1'); menus.close(); generique = new Generique({ ...traces }, T); screen = 'credits'; input.unlatch(); cache(true); sonne = false; audio.musicReady?.('generique'); },
@@ -292,19 +294,19 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
         }
         const on = input.pressed('confirm') || input.pointer.click, sortir = input.pressed('cancel') || input.pressed('pause'); if (t > 6 && (on || sortir)) { audio.sfx('ui_ok'); end.vers = end.next && !sortir ? 'next' : 'title'; }
       }
-      if (!screen) registre?.update(dt); if (!screen && !registre?.visible) { hud.update(dt); if (hud.learned.size !== known) { known = hud.learned.size; remember(); } }
+      if (!screen) { registre?.update(dt); relecture.update(dt); } if (!screen && !registre?.visible) { hud.update(dt); if (hud.learned.size !== known) { known = hud.learned.size; remember(); } }
       return null;
     },
 
     drawHud(world, cam = { x: 0, y: 0 }) {
-      if (world?.journal) drawn = world.journal;
+      if (world?.journal) drawn = world.journal; if (world?.flags) { const v = world.flags.fond_livre ?? 0, r = relecture.suivre(v, drawn); if (r !== v) world.flags.fond_livre = r; }
       if (screen && !stale) return; // écran fixe ou navigateur plus rapide que le pas du jeu : l'image est déjà là
       if (generique) { generique.draw(); buf.px.set(generique.buf.px); if (montre > .4 && generique.visible) { const code = input.device === 'pad' ? 'Pad1' : 'Escape', kind = options.pad === 'auto' ? input.padKind : options.pad; drawIcon(buf, code, 458 - iconWidth(code, input, kind), 244, input, { down: montre % 1.2 > .9 }, kind); } flush(); return; }
       buf.clear();
-      if (end) drawEnd(end); else if (journal.visible) journal.draw(buf, options.reduceFlash); else if (registre?.visible) { registre.draw(buf); if (menus.visible) menus.draw(buf, false); } else { hud.draw(buf, world, cam, menus.visible); if (menus.visible) menus.draw(buf, false); }
+      if (end) drawEnd(end); else if (journal.visible) journal.draw(buf, options.reduceFlash); else if (registre?.visible) { registre.draw(buf); if (menus.visible) menus.draw(buf, false); } else if (relecture.visible) { relecture.draw(buf, options.reduceFlash); hud.livre.draw(buf); if (menus.visible) menus.draw(buf, false); } else { hud.draw(buf, world, cam, menus.visible); if (menus.visible) menus.draw(buf, false); }
       flush();
     },
-    showBag: full => hud.showBag(full), shed: gone => hud.shed(gone), showHint: (id, at) => hud.show(id, at ?? null), hideHint: id => hud.hide(id), get hints() { return [...hud.learned]; }, set hints(done) { hud.learned.clear(); for (const h of done) hud.learned.add(h); }, settle: () => { hud.forget(); if (registre?.visible) registre = null; /* celui du lieu qu'on quitte ; le nouveau n'a encore rien montré */ },
+    showBag: full => hud.showBag(full), shed: gone => hud.shed(gone), showHint: (id, at) => hud.show(id, at ?? null), hideHint: id => hud.hide(id), get hints() { return [...hud.learned]; }, set hints(done) { hud.learned.clear(); for (const h of done) hud.learned.add(h); }, settle: () => { hud.forget(); relecture.oublier(); if (registre?.visible) registre = null; /* celui du lieu qu'on quitte ; le nouveau n'a encore rien montré */ },
 
     fit(winW, winH, dpr) {
       const r = fitView(winW, winH, dpr || 1, options.scale), whole = Number.isInteger(r.scale), z = whole ? 1 : Math.ceil(r.scale);

@@ -83,7 +83,9 @@ Les fichiers d'OpenGameArt sont pris dans la copie CC0 [zuujis-cc0](https://gith
 | [25 CC0 mud sfx](https://opengameart.org/content/25-cc0-mud-sfx) | rubberduck | CC0 1.0 | `step_dirt`, `sur_terre` |
 | [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | rubberduck | CC0 1.0 | `sur_eau` |
 | [8am.wav](https://freesound.org/s/204618/) | jareilly | CC0 1.0 | `gue` |
+| [adding salt](https://opengameart.org/content/adding-salt) | TinyWorlds | CC0 1.0 | `sun_fade`, `sun_pale`, `sun_wake` |
 | [Baoding Balls](https://opengameart.org/content/baoding-balls) | OO | CC0 1.0 | `arbre`, `lampions` |
+| [Book Flip Sounds](https://opengameart.org/content/book-flip-sounds) | Voltiment555 | CC0 1.0 | `livre_leve`, `page_dechire`, `page_tourne` |
 | [Chain winch sounds](https://opengameart.org/content/chain-winch-sounds) | bart | CC0 1.0 | `chainon` |
 | [Creaking pier](https://freesound.org/s/191497/) | morosopher | CC0 1.0 | `poulie` |
 | [creaking-wood-screws.AIF](https://freesound.org/s/123712/) | alienistcog | CC0 1.0 | `poutre` |
@@ -100,8 +102,10 @@ Les fichiers d'OpenGameArt sont pris dans la copie CC0 [zuujis-cc0](https://gith
 | [roaring wind.aiff](https://freesound.org/s/117773/) | klangfabrik | CC0 1.0 | `arbre`, `corde_linge`, `courant` |
 | [Scorchers Foley Sounds](https://opengameart.org/content/scorchers-foley-sounds) | scorcher24 | CC0 1.0 | `papier_mobile`, `vaisselle` |
 | [Sea and river wave sounds](https://opengameart.org/content/sea-and-river-wave-sounds) | RandomMind | CC0 1.0 | `eau_noire`, `fond_lavoir`, `water` |
+| [Sound Effects Pack](https://opengameart.org/content/sound-effects-pack) | OwlishMedia | CC0 1.0 | `plume_gratte`, `plume_trait` |
 | [Storm Arwen 2022](https://opengameart.org/content/storm-arwen-2022) | Tsorthan Grove | CC0 1.0 | `conduit`, `fond_dehors`, `fond_maison` |
 | [Swamp Environment Audio](https://opengameart.org/content/swamp-environment-audio) | LokiF | CC0 1.0 | `bonde` |
+| [Various Paper Sound Effects](https://opengameart.org/content/various-paper-sound-effects) | Luckius | CC0 1.0 | `page_dechire` |
 | [Water dripping on metal.wav](https://freesound.org/s/166324/) | Adam_N | CC0 1.0 | `cuve` |
 | [Water drop](https://freesound.org/s/156907/) | Elfman-Rox | CC0 1.0 | `linge_goutte` |
 | [Water droplets](https://freesound.org/s/212604/) | l3ardoc | CC0 1.0 | `linge_goutte` |

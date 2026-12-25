@@ -24,6 +24,10 @@ const PETIT: readonly Frame[] = [0, 1].map(n => { const l = ['..kk....', '.kkkk.
 
 /** Une étoile, de si loin : un point, ou une petite croix. */
 const POINT: readonly Frame[] = [0, 1].map(n => ({ ...lueur(3, 3, (x, y) => (x === 1 && y === 1 ? [[255, 246, 222], 1] : n && (x === 1 || y === 1) ? [[150, 160, 210], .5] : null)), ax: 1, ay: 1 }));
+/** Les petites lampes des loges et le trou de la souffleuse : [x, y de la base, largeur, hauteur]. Ils s'éteignent avec le reste. */
+const VEILLE = [[35, 48, 4, 4], [35, 107, 4, 5], [100, 60, 3, 3], [100, 100, 3, 2], [354, 98, 3, 2], [407, 55, 4, 4], [407, 103, 4, 3], [443, 48, 5, 4], [443, 107, 5, 5]] as const;
+const LAMPION = (w: number, h: number): Frame => ({ ...lueur(w, h, (x, y) => { const d = Math.hypot((x - (w - 1) / 2) / w, (y - (h - 1) / 2) / h); return d > .56 ? null : d < .3 ? [[255, 226, 140], .62] : [[214, 142, 62], .45]; }), ax: w >> 1, ay: h - 1 });
+const TROU: Frame = { ...lueur(18, 7, (x, y) => (x === 0 || x === 17 || y === 0 ? [[150, 92, 44], .3] : [[255 - Math.abs(x - 9) * 5, 176 - Math.abs(x - 9) * 5, 84], .5])), ax: 9, ay: 6 };
 /** Ce qui coupe la salle en deux, vu dans l'axe : une arête qui fuit vers la scène, et le bout, tout près. */
 const CLOISON: Frame = (() => {
   const w = 15, y0 = 136, h = L.h - y0, s = { albedo: toile(w, h), geo: toile(w, h), mat: toile(w, h) }, fin = 124 + 4.6 * 13.5;
@@ -31,17 +35,28 @@ const CLOISON: Frame = (() => {
   return { surface: s, ax: 7, ay: h - 1 };
 })();
 
+type Trois = readonly [Frame, Frame, Frame];
+const DOS = new Map<string, Trois>(), RANGEES = new Map<Place, Trois>();
+/** Un groupe vu de dos, de face à la scène et tourné d'un côté ou de l'autre. Peint une fois pour toutes : la fin n'attend pas. */
+function vus(l: Place[]): Trois {
+  let q = RANGEES.get(l[0]!); if (q) return q;
+  const de = (r: number, n: number) => { const id = r.toFixed(2) + ':' + n; let d = DOS.get(id); if (!d) DOS.set(id, d = [0, -1, 1].map(tour => dos(GENS[n]!, r, tour, 4.6, n)) as unknown as Trois); return d; };
+  const gens = l.map(g => ({ g, f: de(g.r, qui(g.cote, bruit(g.rang * 31 + g.k * 7 + g.cote * 3))) })); q = l.length > 1 ? [0, 1, 2].map(i => paquet(gens.map(g => ({ f: g.f[i]!, x: g.g.x })))) as unknown as Trois : gens[0]!.f; RANGEES.set(l[0]!, q); return q;
+}
+/** Les groupes : cinq par cinq au loin, un par un devant. */
+const GROUPES: readonly Place[][] = L.rangs.flatMap((_, rang) => [-1, 1].flatMap(cote => { const l = PLACES_LOIN.filter(p => p.rang === rang && p.cote === cote), n = rang < 6 ? 5 : 1; return Array.from({ length: Math.ceil(l.length / n) }, (_, i) => l.slice(i * n, i * n + n)); }));
+/** À appeler pendant un chargement. */
+export const preparer = () => { for (const l of GROUPES) vus(l); };
 export class Loin {
-  readonly groupes: Groupe[] = []; readonly heros: DrawSprite; private ecran: DrawSprite; private cloison: DrawSprite | null = null; private jour: Light; private t = 0; /** clarté de la toile, 0..1 */ clarte = 0; marche = false; /** ils l'ont vu entrer */ vus = false; private noir = false; private etoiles: DrawSprite[] = [];
+  readonly groupes: Groupe[] = []; readonly heros: DrawSprite; private ecran: DrawSprite; private cloison: DrawSprite | null = null; private jour: Light; private t = 0; /** clarté de la toile, 0..1 */ clarte = 0; marche = false; /** ils l'ont vu entrer */ vus = false; private noir = false; private etoiles: DrawSprite[] = []; private veille: DrawSprite[] = [];
   constructor(private w: World, plein: boolean, cloison = plein) {
-    const parQui = new Map<string, readonly [Frame, Frame, Frame]>(), de = (r: number, n: number) => { const id = r.toFixed(2) + ':' + n; let q = parQui.get(id); if (!q) parQui.set(id, q = [0, -1, 1].map(tour => dos(GENS[n]!, r, tour, 4.6, n)) as unknown as readonly [Frame, Frame, Frame]); return q; };
-    const poser = (l: Place[]) => { const p = l[0]!, gens = l.map(q => ({ q, f: de(q.r, qui(q.cote, bruit(q.rang * 31 + q.k * 7 + q.cote * 3))) })), images = l.length > 1 ? [0, 1, 2].map(i => paquet(gens.map(g => ({ f: g.f[i]!, x: g.q.x })))) as unknown as readonly [Frame, Frame, Frame] : gens[0]!.f, u = bruit(p.rang * 13 + p.k * 5 + p.cote);
+    const poser = (l: Place[]) => { const p = l[0]!, images = vus(l), u = bruit(p.rang * 13 + p.k * 5 + p.cote);
       const sprite: DrawSprite = { frame: images[0], x: l.length > 1 ? 0 : Math.round(p.x), y: Math.round(p.y + p.r * 2.3) }; this.groupes.push({ sprite, images, rang: p.rang, cote: p.cote, q: u, vers: 0, dans: 0, envie: 1 + u * 7 }); w.extraSprites.push(sprite); };
-    if (plein) for (let rang = 0; rang < L.rangs.length; rang++) for (const cote of [-1, 1]) { const l = PLACES_LOIN.filter(p => p.rang === rang && p.cote === cote), n = rang < 6 ? 5 : 1; for (let i = 0; i < l.length; i += n) poser(l.slice(i, i + n)); }
+    if (plein) for (const l of GROUPES) poser(l);
     if (cloison) w.extraSprites.push(this.cloison = { frame: CLOISON, x: L.axe, y: L.h - 1 });
-    this.ecran = { frame: lesToiles()[0]!, x: T.x0, y: T.y1 - 1, alpha: 0 }; this.heros = { frame: PETIT[0]!, x: L.axe - 74, y: L.scene.y1 - 5, alpha: 0 }; w.extraSprites.push(this.ecran, this.heros); this.jour = { ...LUMIERE_LOIN, pos: { ...LUMIERE_LOIN.pos } }; w.lights.push(this.jour); this.eclaire();
+    this.ecran = { frame: lesToiles()[0]!, x: T.x0, y: T.y1 - 1, alpha: 0 }; this.heros = { frame: PETIT[0]!, x: L.axe - 74, y: L.scene.y1 - 5, alpha: 0 }; w.extraSprites.push(this.ecran, this.heros); this.jour = { ...LUMIERE_LOIN, pos: { ...LUMIERE_LOIN.pos } }; w.lights.push(this.jour); this.veille = [...VEILLE.map(([x, y, a, b]) => ({ frame: LAMPION(a, b), x: L.x0 + x, y: y + .5 })), { frame: TROU, x: L.axe, y: L.scene.y1 - .5 }]; w.extraSprites.push(...this.veille); this.eclaire();
   }
-  private eclaire() { const k = this.clarte; this.ecran.frame = lesToiles()[Math.round(k * 8)]!; this.ecran.alpha = k > .02 ? 1 : 0; const j = this.jour; if (this.noir) { j.color = [.42, .52, .95]; j.intensity = .16 + .75 * this.etoiles.length / ETOILES.length; j.pos.x = L.axe; } else { j.intensity = 1.5 * k; j.pos.x = L.axe - 40 * (1 - k); } }
+  private eclaire() { const k = this.clarte; this.ecran.frame = lesToiles()[Math.round(k * 8)]!; this.ecran.alpha = k > .02 ? 1 : 0; const j = this.jour; if (this.noir) { j.color = [.42, .52, .95]; j.intensity = .4 + .6 * this.etoiles.length / ETOILES.length; j.pos.x = L.axe; } else { j.intensity = 1.5 * k; j.pos.x = L.axe - 40 * (1 - k); } }
   /** Une vague : ceux que la toile éclaire les premiers se redressent les premiers. */
   regarder(vers: 0 | 1 | 2 | ((g: Groupe) => 0 | 1 | 2), retard: (g: Groupe) => number = g => g.q * .6) { for (const g of this.groupes) { g.vers = typeof vers === 'function' ? vers(g) : vers; g.dans = retard(g); } }
   update(dt: number, inquiet = 1) {
@@ -52,7 +67,7 @@ export class Loin {
     }
   }
   /** Plus une flamme. On ne voit d'abord que des bords de chapeaux, d'un bleu qui est à peine une couleur. */
-  nocturne() { this.noir = true; this.clarte = 0; this.heros.alpha = 0; this.w.extraSprites = this.w.extraSprites.filter(q => q !== this.heros); }
+  nocturne() { this.noir = true; this.clarte = 0; this.heros.alpha = 0; this.w.extraSprites = this.w.extraSprites.filter(q => q !== this.heros && !this.veille.includes(q)); }
   /**
    * Un siège se relève. Il n'y a plus personne dedans. Une étoile s'allume dans la toile. Puis un autre siège.
    * De plus en plus vite, comme la pluie ; à la fin il n'en reste qu'un, au premier rang à gauche, qui prend son temps.
@@ -65,5 +80,5 @@ export class Loin {
     for (let n = 0; n < N; n++) { oter(l[n]!, n); yield n === 0 ? 2.6 : n === 1 ? 1.7 : n < 5 ? 1.1 - n * .1 : n > N - 5 ? .5 + (n - N + 5) * .28 : .05 + .3 * Math.exp(-(n - 5) * .16) + bruit(n) * .05; }
     yield 1.6; derniere.sprite.frame = derniere.images[2]; yield 1.8; derniere.sprite.frame = derniere.images[0]; yield 1.4; oter(derniere, N); this.groupes.length = 0;
   }
-  vider() { const s = new Set<DrawSprite>([this.ecran, this.heros, ...(this.cloison ? [this.cloison] : []), ...this.groupes.map(g => g.sprite)]); this.w.extraSprites = this.w.extraSprites.filter(q => !s.has(q) && !this.etoiles.includes(q)); this.w.lights = this.w.lights.filter(q => q !== this.jour); }
+  vider() { const s = new Set<DrawSprite>([this.ecran, this.heros, ...(this.cloison ? [this.cloison] : []), ...this.groupes.map(g => g.sprite)]); this.w.extraSprites = this.w.extraSprites.filter(q => !s.has(q) && !this.etoiles.includes(q) && !this.veille.includes(q)); this.w.lights = this.w.lights.filter(q => q !== this.jour); }
 }

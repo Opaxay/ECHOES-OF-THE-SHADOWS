@@ -11,14 +11,17 @@ import { MODELS } from '../src/art/models/index';
 import { createInput } from '../src/input/input';
 import type { Level } from '../src/levels/api';
 import arche from '../src/levels/arche';
+import atelier from '../src/levels/atelier';
 import coulisses from '../src/levels/coulisses';
 import cour from '../src/levels/cour';
 import dehors from '../src/levels/dehors';
+import dessous from '../src/levels/dessous';
 import dortoir from '../src/levels/dortoir';
 import fonderie from '../src/levels/fonderie';
 import lampes from '../src/levels/lampes';
 import lavoir from '../src/levels/lavoir';
 import puits from '../src/levels/puits';
+import salle from '../src/levels/salle';
 import seuil from '../src/levels/seuil';
 import toits from '../src/levels/toits';
 import { inPoly } from '../src/world/geom';
@@ -31,7 +34,7 @@ import { dormeur } from '../tests/dortoir.robot';
 import { bodies } from '../tests/world.kit';
 
 /** `vent` : ce que le vent balance, et qui a le droit de bouger seul. `tendu` : ce qu'un lieu garde sans que ce soit un objet posé. */
-const LIEUX: Record<string, { make: () => Level; bag: ItemId[]; vent?: string[]; tendu?: (w: GameWorld) => string[] }> = { coulisses: { make: coulisses, bag: [] }, fonderie: { make: fonderie, bag: ['habit'], tendu: w => w.flags.fonderie ? ['habit', 'seau'] : [] }, cour: { make: cour, bag: [], tendu: w => w.objects.some(o => o.model === 'grand_manteau' && !w.pickable(o)) ? ['grand_manteau'] : [], vent: ['grand_manteau', 'barque', 'tas_barque', 'lampe_fenetre'] }, puits: { make: puits, bag: [] }, lavoir: { make: lavoir, bag: ['balle', 'chaise', 'manteau'] }, seuil: { make: seuil, bag: ['seau', 'manteau', 'chaise', 'balle'] }, dehors: { make: dehors, bag: ['manteau'] }, arche: { make: arche, bag: ['manteau', 'chaise'] }, toits: { make: toits, bag: [], vent: ['cage'], tendu: w => w.flags.toits_drap ? ['drap'] : [] }, dortoir: { make: dortoir, bag: [] }, lampes: { make: lampes, bag: [] } };
+const LIEUX: Record<string, { make: () => Level; bag: ItemId[]; vent?: string[]; tendu?: (w: GameWorld) => string[] }> = { coulisses: { make: coulisses, bag: [] }, dessous: { make: dessous, bag: ['mannequin'], tendu: w => w.checkpointId === 'porte' ? ['mannequin'] : [] }, fonderie: { make: fonderie, bag: ['habit'], tendu: w => w.flags.fonderie ? ['habit', 'seau'] : [] }, cour: { make: cour, bag: [], tendu: w => w.objects.some(o => o.model === 'grand_manteau' && !w.pickable(o)) ? ['grand_manteau'] : [], vent: ['grand_manteau', 'barque', 'tas_barque', 'lampe_fenetre'] }, puits: { make: puits, bag: [] }, lavoir: { make: lavoir, bag: ['balle', 'chaise', 'manteau'] }, seuil: { make: seuil, bag: ['seau', 'manteau', 'chaise', 'balle'] }, dehors: { make: dehors, bag: ['manteau'] }, arche: { make: arche, bag: ['manteau', 'chaise'] }, toits: { make: toits, bag: [], vent: ['cage'], tendu: w => w.flags.toits_drap ? ['drap'] : [] }, dortoir: { make: dortoir, bag: [] }, atelier: { make: atelier, bag: [], vent: ['grand_cerfvolant'], tendu: w => w.objects.filter(o => !w.pickable(o)).map(o => o.model) }, lampes: { make: lampes, bag: [] }, salle: { make: salle, bag: ['mannequin', 'cape_theatre', 'perche'] } };
 const ACTIONS = ['use', 'lantern', 'bell', 'veil', 'raise', 'sprint', 'rotR', 'rotL', 'flip', 'slot1', 'slot2', 'slot3', 'slot4', 'cancel'] as const;
 
 type Aide = (r: Robot, w: GameWorld, input: ReturnType<typeof createInput>, libre: () => void) => void;
@@ -46,6 +49,11 @@ const SOLUTION: Record<string, Aide> = {
       prend(r, w, 'cerceau'); r.stow(); r.place('cerceau', 640, 296); r.stow(); r.putLantern(596, 360); r.takeLamp('rampe'); r.putLamp(686, 360); r.notch('rampe', 0); r.until(() => w.checkpointId !== 'start', 16); libre();
     }
     r.stow(); r.walkTo(836, 278, { seconds: 20 }); pousse(r, input, -1, () => w.player.frozen, 3); libre();
+  },
+  dessous: (r, w, input, libre) => {
+    r.stow(); const lampe = (x: number, y: number) => { r.takeLantern(); if (x > 420 && w.player.pos.x < 420) r.walkTo(460, 200); r.putLantern(x, y); }, au = (c: string) => w.checkpointId === c; if (au('start')) { lampe(166, 248); r.until(() => au('pont'), 12); libre(); }
+    if (!w.flags.dessous) { const m = w.objects.find(o => o.model === 'mannequin' && o.pos.x > 560); if (m) { r.pick(m.uid); r.stow(); } lampe(640, 232); r.wait(1.6); r.walkTo(676, 206); r.until(() => au('porte'), 16); libre(); }
+    r.takeLantern(); r.walkTo(744, 184); pousse(r, input, -1, () => w.player.frozen, 3); libre();
   },
   fonderie: (r, w, _input, libre) => {
     r.stow(); const dorment = () => r.until(() => w.watchers.every(v => v.state === 'dort'), 30);
@@ -68,6 +76,10 @@ const SOLUTION: Record<string, Aide> = {
     if (!w.flags.arche_porte) { if (w.player.pos.y < 250) r.walkTo(w.player.pos.x, 300); for (const id of ['m2', 'm4', 'm1', 'm5']) { r.use(id); for (const g of coups[id]!) { r.wait(g - 3 / 60); r.tap('use'); } r.wait(3); } r.until(() => !!w.flags.arche_porte, 6); r.wait(5); libre(); }
     if (w.player.pos.x < 1200) { r.walkTo(1044, 253, { near: 3 }); pousse(r, input, -1, () => w.checkpointId === 'place', 8); r.wait(1.2); }
     r.walkTo(1462, 262, { seconds: 40 }); r.wait(40); libre();
+  },
+  atelier: (r, w, _, libre) => {
+    r.stow(); r.takeLantern(); if (!w.flags.derniere) { r.walkTo(232, 200); r.use('main'); r.press('use', true); r.wait(1.4); r.press('use', false); r.wait(1); r.aim(252, 180); r.press('use', true); r.wait(6); r.press('use', false); r.wait(1); }
+    prend(r, w, 'grand_cerfvolant', 'bobine'); r.stow(); r.walkTo(150, 174); r.use('porte'); r.wait(4); libre();
   },
   puits: (r, w, input, libre) => {
     r.stow(); const haut = () => { r.walkTo(572, w.room.screens.find(s => s.id === 'mur')!.y + 10); pousse(r, input, -1, () => w.player.z >= 95.9); };
@@ -104,6 +116,16 @@ const SOLUTION: Record<string, Aide> = {
     if (!coin() && w.flags.souffrant !== 1) { if (w.player.z > 0) { input.injectMove({ x: 0, y: 1 }); r.until(() => w.player.z === 0 || w.player.frozen, 6); input.injectMove({ x: 0, y: 0 }); libre(); } lampe(); r.walkTo(724, 342, { near: 6, seconds: 24 }); r.walkTo(724, 286, { near: 6 }); r.walkTo(842, 236, { near: 6 }); r.press('veil', true); r.until(() => w.flags.souffrant === 1, 40); r.press('veil', false); libre(); }
     if (!coin() && w.flags.souffrant === 1) { r.wait(22); r.walkTo(860, 344, { near: 6, seconds: 16 }); lampe(); r.walkTo(66, 350, { seconds: 24 }); r.until(coin, 10); libre(); }
     if (coin()) { r.wait(2); if (!w.lantern.carried) r.takeLantern(); r.use('flaque'); libre(); }
+  },
+  salle: (r, w, _, libre) => {
+    const N = 216, etape = () => w.flags.sl_etape ?? 0, suivre = (n: number, s = 40) => { r.until(() => etape() > n, s); libre(); }, tout = () => { for (const id of ['mannequin', 'cape_theatre', 'perche'] as const) if (!w.player.bag.includes(id)) r.pick(id); }, prends = () => { if (!w.lantern.carried) r.takeLantern(); };
+    const lampes = (rampe: [number, number], lanterne: [number, number]) => { prends(); if (w.lamps[0]!.carried) r.putLamp(...rampe); r.putLantern(130, N + 118); r.takeLamp('rampe'); r.putLamp(...rampe); r.notch('rampe', 2); prends(); r.putLantern(...lanterne); }, signe = () => { for (let i = 0; i < 2; i++) { r.hold('raise', 14); r.step(16); } };
+    for (let k = 0; k < 12; k++) {
+      const n = etape(); if (w.lamps[0]!.carried && n !== 1 && n !== 3) r.putLamp(396, N + 122); if (n > 0 && n !== 2 && n !== 9) tout();
+      if (n === 0 || n === 4) { r.ring(); r.wait(1); libre(); suivre(n, 20); } else if (n === 1) { r.place('mannequin', 170, N + 26); lampes([170, N + 49], [172, N + 116]); suivre(n); } else if (n === 2) { prends(); r.putLantern(250, N + 92); suivre(n, 12); if (etape() === 2) { tout(); r.place('mannequin', 170, N + 26); lampes([170, N + 49], [250, N + 92]); suivre(n); } }
+      else if (n === 3) { r.place('cape_theatre', 300, N + 42); r.place('perche', 300, N + 46); lampes([300, N + 24], [300, N + 116]); suivre(n); } else if (n === 5) { prends(); r.place('mannequin', 352, N + 26); r.walkTo(352, N + 124); r.walkTo(352, N + 60, { seconds: 8 }); suivre(n, 14); }
+      else if (n === 6) { prends(); signe(); r.wait(1); r.use('porte'); r.step(20); r.tap('use'); suivre(n); } else if (n === 7) { prends(); r.ring(); r.wait(5); signe(); libre(); suivre(n, 20); } else { prends(); tout(); r.use('trappe'); r.wait(12); libre(); return; }
+    }
   },
 };
 

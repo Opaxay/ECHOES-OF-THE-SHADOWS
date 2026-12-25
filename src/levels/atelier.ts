@@ -1,0 +1,154 @@
+/**
+ * L'ATELIER. Une petite pièce où quelqu'un veillait, et où l'on fait semblant de dormir.
+ * Rien n'y presse, rien n'y juge : lâcher, partir, rester, se retourner sont des façons d'être là, et aucune n'est la bonne.
+ * Points : `start` ; `main` (elle a rendu le fil) ; `sommeil` (elle dort).
+ * `flags.derniere` : 1 elle a rendu le fil, 2 on est resté jusqu'à ce qu'elle dorme. Vérité : docs/SPOILERS_HISTOIRE.md, épisode 5, lieu 2. Cotes : atelier.room.ts.
+ */
+import type { PlacedObject, SfxId, Vec2 } from '../core/types';
+import { VOL } from '../art/models/grenier';
+import type { Level, Ronde, Script, World } from './api';
+import { Bras, Fil, Porte } from './atelier.dessins';
+import { Petite } from './atelier.petite';
+import { ATELIER, PLAN as P } from './atelier.room';
+import { ALLURE } from './grenier.allure';
+import { pendant } from './seuil.echos';
+
+const S = ATELIER.spawn;
+/** Sa lampe : le même pas que partout. La pièce est petite et blanche, elle y éclaire moins fort et porte jusqu'au fond. */
+const LAMPE = { ...ALLURE, id: 'lui', radius: 320, intensity: .7 };
+/** Sa tête, sur l'oreiller : c'est là que la lumière compte. */
+const VISAGE = { x: P.couche.x + 18, y: P.mur, z: 26 };
+/** Un soir, sans fin : il est assis, il se lève, il s'arrête au seuil, il sort. Il revient. */
+const ALLER = P.chemin, TOUR = [...ALLER, ...ALLER.slice(0, -1).reverse()], ASSIS = TOUR.length - 1;
+/** `assis` : ce qu'il reste au chevet, `seuil` : devant la porte, `dehors`, s. `cuillere` : quand elle tinte, une fois assis. */
+const SOIR = { assis: 9, seuil: 1.9, dehors: 5, cuillere: [2.2, 3.7, 5.6] };
+/** Main tenue depuis tant de secondes, le fil rendu : on frappe, une fois. `silence` : ce que dure le vrai sommeil sans un son ; `souffle` : quand il n'y en a plus, si l'on est toujours là. `bref` : un simple appui. */
+const K = { coup: 2.6, silence: 8, pas: 26, souffle: 170, bref: .9 };
+const loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
+
+export default function atelier(): Level {
+  let w!: World, elle!: Petite, fil!: Fil, porte!: Porte, bras!: Bras, lui: Ronde | null = null, cerf: PlacedObject | null = null, bobine: PlacedObject | null = null, bref = 0, parti = false, assis = 0, tinte = 0;
+  /** ce qui se passe une fois qu'elle dort : silence, il se lève, elle appelle, il revient ; puis plus rien ne bouge */
+  let nuit: 'non' | 'silence' | 'part' | 'appel' | 'reste' | 'vide' = 'non', t = 0, la: Vec2 = { x: 0, y: 0 };
+  /** le cerf-volant au bout de son fil : écart et vitesse, px */
+  const vol = { z: 0, vz: 0, x: 0, vx: 0, haut: P.cerf.haut as number };
+
+  const son = (id: SfxId, at: Vec2, gain = 1, o: { rate?: number; takes?: number[] } = {}) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, ...o }); };
+  const point = (id: string) => w.hotspots.find(h => h.id === id)!;
+  const bouge = () => Math.hypot(w.input.move.x, w.input.move.y) > .3;
+  const lit: Vec2 = { x: P.couche.x, y: P.lit.y1 };
+
+  /** Le même objet, qu'on peut prendre désormais, ou plus. */
+  const refaire = (o: PlacedObject, pickable: boolean) => { w.removeObject(o.uid); return w.addObject(o.model, o.pos, o.yaw, o.flip, { pickable }); };
+
+  // ───── sa lampe ─────
+  const ronde = () => {
+    lui = w.ronde({ ...LAMPE, path: TOUR, from: 0, pauses: [{ at: P.seuil, seconds: SOIR.seuil }, { at: P.chemin.length - 1, seconds: SOIR.dehors }, { at: TOUR.length - 1 - P.seuil, seconds: .5 }, { at: ASSIS, seconds: SOIR.assis, bend: true }],
+      onReach: i => { if (i === ASSIS) asseoir(); }, onEnd: () => { assis = 0; lui!.seek(0); }, onRestart: () => { assis = 0; } }); lui.seek(lui.length - 1);
+  };
+  const asseoir = () => { assis = .001; tinte = 0; };
+  /** Il s'est rassis, et cette fois il ne se relèvera pas. */
+  function rester(path: readonly Vec2[], depuis?: number) { assis = 0; lui = w.ronde({ ...LAMPE, path: [...path], bell: false, ...(depuis !== undefined ? { from: depuis } : {}), pauses: [{ at: path.length - 1, seconds: 1e6, bend: true }], onReach: i => { if (i === path.length - 1) asseoir(); } }); }
+  function chevet(dt: number) {
+    if (!assis) return; assis += dt; if (tinte < SOIR.cuillere.length && assis > SOIR.cuillere[tinte]!) { tinte++; son('spoon', { x: P.caisse.x0 + 6, y: P.caisse.y1 }, .3, { rate: 1 - .03 * tinte }); }
+  }
+  /** Ce qu'il y a de lampe sur son visage : la nôtre ou la sienne, elle ne fait pas la différence. */
+  function clarte() {
+    const l = w.allLights().find(q => q.id === 'lanterne'), d = (p: { x: number; y: number }) => Math.hypot(p.x - VISAGE.x, p.y - VISAGE.y - 40);
+    return Math.max(l && !w.player.veiled ? 1 - d(l.pos) / 150 : 0, lui ? lui.power * (1 - d(lui.at) / 250) : 0);
+  }
+
+  // ───── le cerf-volant ─────
+  function pendre(dt: number) {
+    if (!cerf) return; const v = vol, raide = 90, mou = 3.2; v.vz += (-v.z * raide - v.vz * mou) * dt; v.z += v.vz * dt; v.vx += (-v.x * 26 - v.vx * 1.1) * dt; v.x += v.vx * dt;
+    if (elle.donne && v.haut > 0) { v.haut = Math.max(0, v.haut - (30 + (P.cerf.haut - v.haut) * 16) * dt); if (!v.haut) { son('item_put', P.cerf, .5, { rate: .8 }); w.burst('dust', { ...P.cerf, z: 1 }, 4); } }
+    cerf.pos.x = P.cerf.x + v.x; cerf.pos.z = Math.max(0, v.haut + (elle.donne ? 0 : v.z));
+  }
+  /** On tire dessus : il plie, le fil se raidit, et à l'autre bout un petit poing se serre. */
+  function tirer() { const p = w.player; vol.vz -= 46; vol.vx += p.pos.x < P.cerf.x ? 9 : -9; son('rope', P.cerf, .3, { rate: 1.5 }); w.input.rumble(0, .2, 90); w.run((function* (): Script { yield .22; elle.sursauter(); son('step_cloth', lit, .3, { rate: 1.3 }); })()); }
+  function* rouler(): Script {
+    const b = bobine!, de = { ...b.pos }, a = P.roule; w.audio.sfx('item_drop', { ...lit, gain: .4, rate: 1.3, delay: .3, of: 'bobine' });
+    yield* pendant(.34, k => { b.pos = { x: de.x - 12 * k, y: de.y + (P.lit.y1 + 6 - de.y) * k, z: de.z * (1 - k * k) }; b.yaw = Math.floor(k * 5); });
+    const x = b.pos.x, y = b.pos.y; let n = 0; yield* pendant(1.5, k => { const u = k * (2 - k); b.pos = { x: x + (a.x - x) * u, y: y + (a.y - y) * u, z: Math.max(0, 4 * Math.sin(k * 9) * (1 - k * 3)) }; b.yaw = (5 + Math.floor(u * 17)) % 16; if (u * 5 > n) { n++; son('item_rotate', b.pos, .22, { rate: 1.3 - .05 * n }); } });
+    if (bobine === b) bobine = refaire(b, true);
+  }
+  /** Le fil est rendu. Dans la même seconde, elle referme les doigts sur nous. */
+  function rendre() {
+    w.flags.derniere = 1; fil.lacher(); son('step_cloth', lit, .4, { rate: 1.4 }); w.run(rouler()); if (cerf) cerf = refaire(cerf, true); point('cerf').enabled = false; w.sketch('main_tenue'); w.checkpoint('main');
+  }
+  /** On ramasse l'un des deux bouts ; l'autre vient avec, s'il traîne encore. */
+  function* enrouler(o: PlacedObject): Script {
+    const p = w.player, de = { ...o.pos }, b = refaire(o, false); yield .25;
+    yield* pendant(Math.max(.3, loin(de, p.pos) / 130), k => { b.pos = { x: de.x + (p.pos.x - de.x) * k, y: de.y + (p.pos.y + 2 - de.y) * k, z: 0 }; b.yaw = Math.floor(k * 20) % 16; }); w.removeObject(b.uid); const i = p.bag.indexOf(null); if (i >= 0) p.bag[i] = 'bobine'; son('item_take', p.pos, .7);
+  }
+
+  // ───── le chevet ─────
+  /** À genoux sur le tapis usé, à la place de quelqu'un. */
+  function* glisser(): Script { const p = w.player, de = { ...p.pos }; yield* pendant(.3, k => { if (!w.holding && !bref) return; p.pos.x = de.x + (P.genoux.x - de.x) * k; p.pos.y = de.y + (P.genoux.y - de.y) * k; p.facing = 'e'; }); }
+  function* relever(): Script { const p = w.player; p.anim = 'rise'; for (let s = 0; s < .5 && !bouge(); s += 1 / 60) yield 0; if (p.anim === 'rise') p.anim = null; }
+  function lacher() { bref = 0; elle.lacher(); w.run(relever()); }
+  function tenir(dt: number) {
+    const p = w.player; if (w.holding) { bref = 0; p.facing = 'e'; } else if (bref > 0) { p.anim = 'kneel'; if ((bref -= dt) <= 0 || bouge()) lacher(); }
+    // un coup, un seul, dans notre dos. Elle l'a entendu aussi
+    if (elle.etat === 'tient' && elle.calme > K.coup && !w.flags.dos_camp) { w.behind('camp', { knocks: 1, at: P.dos }); w.run((function* (): Script { yield 1.1; elle.serrer(); })()); }
+  }
+
+  // ───── elle dort ─────
+  /** Deux notes, dans son sommeil. Ce n'est pas nous qu'elle appelle. */
+  function* appeler(): Script { w.run(elle.appeler()); yield .8; son('child_two', lit, .6, { takes: [5, 6] }); }
+  function dormir() { w.flags.derniere = 2; nuit = 'silence'; t = 0; la = { ...w.player.pos }; w.audio.loop('souffle', 'sleep_breath', null); w.audio.hush?.({ depth: 1, fade: 2.6 }); w.checkpoint('sommeil'); }
+  function veiller(dt: number) {
+    t += dt; if (nuit === 'silence' && (t > K.silence || (t > 2 && loin(w.player.pos, la) > K.pas))) { nuit = 'part'; t = 0; w.audio.hush?.(null, 5); assis = 0;
+      // elle dort : il peut rentrer
+      lui = w.ronde({ ...LAMPE, path: [...ALLER], speed: 30, from: 0, loop: false, bell: false, sound: false, onReach: i => { if (i !== P.seuil) return; nuit = 'appel'; t = 0; lui!.halted = true; w.run(appeler()); } }); }
+    else if (nuit === 'appel' && t > 6.2) { nuit = 'reste'; t = 0; rester(ALLER.slice(0, P.seuil + 1).reverse(), 0); }
+    else if (nuit === 'reste' && t > K.souffle) { nuit = 'vide'; t = 0; point('main').enabled = false; w.audio.loop('souffle', 'sleep_breath', null); w.run(elle.partir()); w.run((function* (): Script { yield 16; const q = P.porte; lui = w.ronde({ ...LAMPE, path: [ALLER[0]!, ALLER[1]!, { x: q.x, y: 190 }, { x: q.x, y: P.mur + 2 }], from: 0, loop: false, bell: false, sound: false }); })()); }
+  }
+  /** Son souffle. Trop régulier tant qu'elle fait semblant, retenu quand elle regarde, lent et profond à la fin. */
+  function souffler() {
+    if (nuit === 'silence' || nuit === 'vide') return; const p = w.player.pos, pres = Math.max(0, 1 - loin(p, lit) / 130), k = elle.repos; w.audio.loop('souffle', 'sleep_breath', elle.regarde || pres <= 0 ? null : { gain: (.1 + .14 * k) * pres, rate: 1.3 - .5 * k });
+  }
+
+  // ───── partir ─────
+  const degagee = () => !w.objects.some(o => o.model === 'grand_cerfvolant' && Math.abs(o.pos.x - P.porte.x) < 26 && o.pos.y < P.mur + 40);
+  function* sortir(): Script {
+    parti = true; const p = w.player, x = P.porte.x, aller = function* (x1: number, y1: number, s: number): Script { const de = { ...p.pos }; p.anim = 'walk'; yield* pendant(s, k => { p.pos.x = de.x + (x1 - de.x) * k; p.pos.y = de.y + (y1 - de.y) * k; }); p.anim = null; };
+    p.frozen = true; p.vel = { x: 0, y: 0 }; if (loin(p.pos, { x, y: P.mur + 14 }) > 3) { p.facing = p.pos.x < x ? 'e' : 'w'; yield* aller(x, P.mur + 14, .3); } p.facing = 'n'; p.anim = 'push_rotate'; son('door_open', { x, y: P.mur }, .7); yield .3; yield* pendant(.7, k => { porte.ouvrir(k * (2 - k)); }); p.anim = null; yield .5;
+    w.run(w.fade(1, .95)); yield* aller(x, P.mur - 8, 1); yield .4; w.audio.loop('souffle', 'sleep_breath', null); w.goto('porte', 'start');
+  }
+
+  return {
+    id: 'atelier', room: ATELIER, echoes: [],
+    init(world, cp) {
+      w = world; const p = w.player, f = w.flags, dort = cp === 'sommeil', donne = dort || cp === 'main', a = (id: 'grand_cerfvolant' | 'bobine') => p.bag.includes(id); if (!donne) { p.bag = [null, null, null, null]; delete f.derniere; delete f.dos_camp; }
+      p.pos = { ...(S[cp] ?? S.start!) }; p.facing = donne ? 'e' : 'n'; w.camera.bounds = { x: 0, y: 0, w: P.w, h: P.h }; vol.haut = donne ? 0 : P.cerf.haut;
+      if (!a('grand_cerfvolant')) cerf = w.addObject('grand_cerfvolant', { ...P.cerf, z: vol.haut }, 0, 0, { pickable: donne }); if (!a('bobine')) bobine = w.addObject('bobine', donne ? { ...P.roule, z: 0 } : { x: P.crochets[1]!.x + 1, y: P.lit.y1 - 4, z: P.lit.z + 1 }, 4, 0, { pickable: donne });
+      if (bobine && !donne) bobine.castsShadow = false; // posée là, son ombre tomberait pile sur la main qui la tient
+      w.hotspots.push({ id: 'main', x: 252, y: 180, r: 34, enabled: true, hint: true, hold: 'kneel' }, { id: 'cerf', x: P.cerf.x, y: P.cerf.y + 4, r: 34, enabled: !donne }, { id: 'porte', x: P.porte.x, y: P.mur + 6, r: 34, enabled: false });
+      elle = new Petite(w, { donne, dort }, { donne: rendre, dort: dormir }); fil = new Fil(w, !donne, !!cerf && !!bobine); porte = new Porte(w); bras = new Bras(w); if (dort) { nuit = 'reste'; rester([ALLER[1]!, ALLER[0]!], 30); } else ronde();
+      w.audio.music('atelier', 5);
+    },
+    update(_, dt) {
+      if (parti) return; const p = w.player, l = lui; chevet(dt); tenir(dt); bras.update(dt, (!!w.holding || bref > 0) && loin(p.pos, P.genoux) < 2); elle.update(dt, clarte(), !!l && assis > 0, { x: p.pos.x, z: Math.max(0, 40 - (p.pos.y - P.mur) * .4) }); pendre(dt); fil.mou += ((elle.regarde ? .3 : .5) - vol.z * .06 - fil.mou) * Math.min(1, dt * 9);
+      fil.update(dt, (cerf?.pos.z ?? 0) + VOL.z, elle.main, P.lit.z + 10); souffler(); if (nuit !== 'non' && nuit !== 'vide') veiller(dt);
+      // il l'a vue lutter : tant qu'elle ne dort pas vraiment, il ne se relève plus
+      if (l && assis > 0 && nuit === 'non') { l.halted = elle.etat === 'tient' && elle.repos > .45; }
+      const libre = elle.donne && degagee(), q = point('porte'); if (libre && !q.enabled && !w.flags.dos_camp && !elle.tenue) w.behind('camp', { knocks: 1 }); q.enabled = libre;
+    },
+    onUse(_, id) {
+      if (id === 'main') { bref = K.bref; w.player.anim = null; w.run(glisser()); elle.prendre(); son('step_cloth', lit, .35); }
+      else if (id === 'cerf') tirer(); else if (id === 'porte' && !parti) w.run(sortir());
+    },
+    onRelease(_, id, s) { if (id !== 'main') return; if (s < K.bref && !bouge()) bref = K.bref - s; else lacher(); },
+    onPick(_, o) {
+      if (o === cerf) { cerf = null; w.sketch('cerfvolant_pas_fini'); fil.ramasser(); if (bobine) { const b = bobine; bobine = null; w.run(enrouler(b)); } }
+      else if (o === bobine) { bobine = null; fil.ramasser(); }
+    },
+    onBell() { if (elle.dort && nuit === 'reste') w.run(appeler()); else elle.sursauter(); },
+    onSignal() { elle.repondre(); },
+    onPuppetEvent(_, id, e) {
+      if (id !== 'petite') return;
+      if (e === 'tire') { vol.vz += 34; vol.vx += 3; son('step_cloth', P.cerf, .16, { rate: 1.6 }); } else if (e === 'prise') w.input.rumble(0, .16, 90); else if (e === 'yeux') w.audio.loop('souffle', 'sleep_breath', null);
+    },
+  };
+}

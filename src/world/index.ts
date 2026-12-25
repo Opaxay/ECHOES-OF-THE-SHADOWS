@@ -530,7 +530,7 @@ const PUT_DOWN = 6;
 const CARRY = 14;
 /** Dans son ombre, au plus : ce que le rendu dessine. */
 const PASSAGERS = 8;
-const STEP = new Set<ItemId | PropId>(['balle', 'manteau', 'cerfvolant', 'poupee', 'tas_puits', 'bougie', 'drap', 'grand_manteau', 'chapeau', 'lampe_fenetre', 'cloche_petite', 'habit', 'chale', 'bobine']);
+const STEP = new Set<ItemId | PropId>(['balle', 'manteau', 'cerfvolant', 'poupee', 'tas_puits', 'bougie', 'drap', 'grand_manteau', 'chapeau', 'lampe_fenetre', 'cloche_petite', 'habit', 'chale', 'bobine', 'veilleuse']);
 const SOFT = new Set<ItemId | PropId>(['manteau', 'poupee', 'cerfvolant', 'tas_puits', 'drap', 'grand_manteau', 'chapeau', 'habit', 'chale', 'cape_theatre', 'grand_cerfvolant']), HARD = new Set<ItemId | PropId>(['seau', 'cruche', 'pot', 'cage']);
 const PROPS = new Set<ItemId | PropId>(['poupee', 'panier', 'patere', 'tas_puits', 'brasero', 'roue', 'cruche', 'bougie', 'echelle_toit', 'barque', 'tas_barque', 'lampe_fenetre', 'tas_niche', 'cloche_petite', 'chale', 'chariot', 'ratelier', 'grille', 'grille_trou', 'grille_tordue', 'tas_lampiste', 'tas_fondeur', 'lampe_rampe', 'lampe_rampe_mi', 'lampe_rampe_haut', 'geant_bois', 'ailes_bois', 'maison_poupee', 'maison_sans_enfant', 'maison_ombre', 'maison_murs']);
 

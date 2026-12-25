@@ -10,12 +10,16 @@ const VOULU: Record<PuppetKind, string> = {
   enfant: 'marche court lance_balle ramasse rit cerf_volant tousse mains se_cache dort pousse_dehors frappe_porte descend_echelle s_allonge donne_main leve_bras_deux ecoute frappe_bas baisse_tete marche_lent_main_au_mur visage_mur tousse_mur releve_tete un_pas_hesite regarde_mains mains_dos recule approche tend_main prend_main saute_au_cou sur_epaules descend_epaules tourne_autour cerfvolant court_cerfvolant baille trebuche lutte_sommeil paupieres s_assoit_contre dort_genoux reveil_sourit',
   mere: 'tient_porte sert_table recule veille_assise berce cache jette ramasse brule pousse_enfant sanglote se_fige tourne_tete caresse detourne_visage pousse_fort ouvre_porte prend_main marche hurle fuit glisse_au_sol leve_lampe_deux va_aux_volets sursaute_regarde',
   acteur: 'pose attend salue salue_bas se_tate retrouve s_etonne montre', machiniste: 'treuil attend attend_main cherche compte pese tourne tient leve_deux treuille s_efface marche', souffleuse: 'retient sonne mime_epaules mime_perdu mime_fenetre mime_revient mime_deux mime_souffle non oui souffle soulagee s_efface',
+  derniere: 'fait_semblant ouvre_yeux regarde ferme_yeux main_prise tient ouvre_main lachee seule s_endort dort appelle s_efface tire offre cligne cligne_tient dort_lachee',
+  garcon: 'debout marche leve_bras_deux tend_main baisse_tete', ancien: 'debout couvre_flamme',
+  porteur: 'couche se_leve regarde courte_echelle souleve se_recouche',
   gisant: 'respire tourne_tete tend_main boit terreur lache se_detend retient_chaine',
   balle: 'roule', laveuse: 'lave porte_eau donne_boire montre_du_doigt recule cuillere', eteigneur: 'marche couvre_flamme incline_tete emporte civiere non_de_la_tete penche_ecoute voile saluer',
   vieille: 'attend main_en_visiere leve_lampe_deux tire_rideau souffle se_redresse rit tend_les_bras s_en_va',
   fils: 'fige leve_bras_deux ote_chapeau marche rame_sur_epaule tend_la_main',
   voisin: 'accoude cherche montre_du_doigt cache_yeux se_retire leve_lampe pose_affaires sonne frappe_trois ecoute baisse_tete', souffrant: 'bras_sur_yeux detourne regarde_oblige sursaut se_detend s_efface', lampe: 'portee posee levee deux_fois au_visage s_eteint',
   passeur: 'tas debout marche court leve leve_deux prend_lampe s_assoit_lit cuillere cuillere_arret tressaille tressaille_debout se_leve_penche_lampe frappe_deux front_porte grimpe tombe se_tourne_ventre rampe rampe_faible ne_bouge_plus se_penche prend_manteau se_retourne s_agenouille a_genoux recoit_main se_releve marche_main debout_main recoit_saut epaules epaules_marche epaules_court pose_a_terre cerfvolant s_assoit assis assis_enfant leve_les_yeux',
+  cerfvolant: 'pend vole tire file tombe',
 };
 const TOUS = Object.keys(VOULU) as PuppetKind[], NEZ = 4, DT = 1 / 60;
 const naitre = (kind: PuppetKind, anim: string, o: Partial<Puppet> = {}): Puppet => ({ kind, anim, x: 200, z: 0, screenId: 'mur', scale: 1, facing: 1, animTime: 0, alpha: 1, eyes: 0, dread: 0, ...o });

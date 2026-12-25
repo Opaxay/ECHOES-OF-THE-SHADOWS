@@ -218,9 +218,33 @@
  "5-191497-A-33": [
   "poulie"
  ],
+ "adding-salt/adding_salt_01.ogg": [
+  "sun_fade",
+  "sun_pale",
+  "sun_wake"
+ ],
  "baoding-balls/Baoding.wav": [
   "arbre",
   "lampions"
+ ],
+ "book-flip-sounds/BookFlip_SFX/BookFlip1.wav": [
+  "page_dechire",
+  "page_tourne"
+ ],
+ "book-flip-sounds/BookFlip_SFX/BookFlip10.wav": [
+  "page_tourne"
+ ],
+ "book-flip-sounds/BookFlip_SFX/BookFlip13.wav": [
+  "livre_leve"
+ ],
+ "book-flip-sounds/BookFlip_SFX/BookFlip5.wav": [
+  "page_tourne"
+ ],
+ "book-flip-sounds/BookFlip_SFX/BookFlip6.wav": [
+  "page_tourne"
+ ],
+ "book-flip-sounds/BookFlip_SFX/BookFlip8.wav": [
+  "page_tourne"
  ],
  "chain-winch-sounds/winch/winch - Marker #8.wav": [
   "chainon"
@@ -273,6 +297,10 @@
   "fond_lavoir",
   "water"
  ],
+ "sound-effects-pack/Owlish Media Sound Effects/Paper/pencil-scratch-1.wav": [
+  "plume_gratte",
+  "plume_trait"
+ ],
  "storm-arwen-2022/storm_arwen_2022.flac": [
   "conduit",
   "fond_dehors",
@@ -289,6 +317,9 @@
  ],
  "swamp-environment-audio/swamp_sounds/bubbling_4.ogg": [
   "bonde"
+ ],
+ "various-paper-sound-effects/paper_ripped_-_1.mp3": [
+  "page_dechire"
  ],
  "water-waves/wave_01_cc0-11505__transitking__wavesound.flac": [
   "bassin",

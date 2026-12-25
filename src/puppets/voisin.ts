@@ -39,7 +39,7 @@ const anims: Record<string, Anim> = {
   // Le corps sursaute avant les mains. Ensuite il se fait le plus petit possible.
   cache_yeux: cles(6, false, [
     [0, {}], [0.09, { py: 2.6, ty: 0.8, pitch: -0.35 }], [0.16, { yeux: 0 }], [0.34, { yeux: 1, py: 0.6, pitch: 0.5, ty: -0.6 }, 'choc'], [0.8, { py: -1.6, pitch: 0.75, ty: -1.6, roll: -3 }], [2.8, { py: -1.2, roll: -4 }], [4.4, { py: -1.8, roll: 2, pitch: 0.8 }], [6, { yeux: 1, py: -1.4, roll: -3, pitch: 0.75, ty: -1.6 }],
-  ], { reprise: 0.9, fondu: 0.12, plus: (t, q) => { q.trem = 0.7 * lisse(0.2, 0.7, t); q.rf = 0.75; q.ra = 1.5; } }),
+  ], { reprise: 0.9, fondu: 0.16, plus: (t, q) => { q.trem = 0.7 * lisse(0.2, 0.7, t); q.rf = 0.75; q.ra = 1.5; } }),
   // Il se redresse, les mains quittent la pierre, et l'appui le mange.
   se_retire: cles(1.5, false, [
     [0, {}], [0.3, { py: 3.4, pitch: 0.1, gw: 0, dw: 0, yaw: 0 }], [0.5, { yaw: -0.8, gw: 1, dw: 1, gx: -1.6, dx: 1.6, gy: -14, dy: -14, px: 0, recul: 0 }], [1.5, { yaw: -0.95, recul: 1, px: -3.4, pen: -5, py: 3 }],

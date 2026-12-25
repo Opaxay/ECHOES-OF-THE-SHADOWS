@@ -6,6 +6,8 @@ import { TRACKS, type Track } from './tracks';
 
 /** dB au-dessus du niveau d'écoute commun : l'ambiance s'est faite discrète, la musique porte le lieu */
 const LIFT = 2;
+/** s pour lâcher ou reprendre une musique mise en pause : assez court pour rester sur l'image, assez long pour ne pas claquer */
+const LACHE = .08;
 
 /**
  * Un morceau, en mémoire, qui tourne sans fin au sample près. Un fichier plus long que sa boucle porte en queue la reprise de son début :
@@ -13,7 +15,7 @@ const LIFT = 2;
  */
 class Deck {
   readonly out: GainNode; idle = 0; private on = false; private bend = 1; private fade = 0; private level = 0;
-  private src: AudioBufferSourceNode | null = null; private buffer: AudioBuffer | null = null; private loading = false; private ride: GainNode; private shelf: BiquadFilterNode; private curve: Float32Array | null = null; private at = 0; private began = 0; private loop = 1; private held = false;
+  private src: AudioBufferSourceNode | null = null; private buffer: AudioBuffer | null = null; private loading = false; private ride: GainNode; private shelf: BiquadFilterNode; private curve: Float32Array | null = null; private at = 0; private began = 0; private loop = 1; private held = false; /** le robinet de la source en cours ; fin du fondu d'entrée, ce qu'il en reste pendant une pause */ private tap: GainNode | null = null; private rise = 0; private left: number | null = null;
   /** morceau à couplets : les phrases lancées (la dernière peut attendre son heure), l'heure de la suivante, et où reprendre après un silence */
   private row: { src: AudioBufferSourceNode; i: number; /** seconde de la phrase où l'on était à l'instant `from` */ off: number; from: number }[] = []; private due = 0; private mark: { i: number; off: number } | null = null; /** couplet demandé */ part = 0;
   constructor(private g: Graph, public track: Track) { this.out = g.ctx.createGain(); this.out.gain.value = 0; this.out.connect(track.past ? g.musicPast : g.music.in); this.ride = g.ctx.createGain(); this.shelf = g.ctx.createBiquadFilter(); this.shelf.type = 'lowshelf'; this.shelf.frequency.value = track.thump?.below ?? 200; this.shelf.gain.value = track.thump?.rest ?? 0; this.ride.connect(this.shelf).connect(this.out); void this.load(); }
@@ -25,14 +27,14 @@ class Deck {
     } catch { /* format refusé ou réseau coupé : au suivant, sinon musique muette */ }
     this.loading = false; this.loop = this.track.exact ?? this.buffer?.duration ?? 1; if (this.track.even && this.buffer) this.curve = evenness(this.buffer, this.track.even); if (!this.on) return;
     // arrivé après coup : le fondu d'entrée repart avec lui, sinon il éclaterait en plein niveau
-    this.play(); const g = this.out.gain, t = this.g.now; g.cancelScheduledValues(t); g.setValueAtTime(0, t); if (this.idle === 0) glide(g, this.level, Math.max(.4, this.fade), t);
+    this.play(); const g = this.out.gain, t = this.g.now; g.cancelScheduledValues(t); g.setValueAtTime(0, t); if (this.idle === 0) { glide(g, this.level, Math.max(.4, this.fade), t); this.rise = t + Math.max(.4, this.fade); }
   }
   /** position dans le morceau (s), null si rien ne sonne */
-  get time() { if (this.track.phrases) { const r = this.spoken; return r ? this.track.phrases[r.i]!.at + r.off + Math.max(0, this.g.now - r.from) * this.bend : null; } return this.src ? (this.at + (this.g.now - this.began) * this.bend) % this.loop : null; }
+  get time() { if (this.track.phrases) { const r = this.spoken; return r ? this.track.phrases[r.i]!.at + r.off + Math.max(0, this.g.now - r.from) * this.bend : null; } if (!this.src) return this.left !== null && this.on ? this.at : null; const t = this.at + (this.g.now - this.began) * this.bend; return this.track.once ? t : t % this.loop; }
   private play() {
-    if (!this.buffer || this.src || this.held) return; if (this.track.phrases) { const m = this.mark ?? { i: Math.max(0, this.track.phrases.findIndex(p => p.part === this.part)), off: 0 }; this.say(m.i, m.off, this.g.now + .01); return; }
+    if (!this.buffer || this.src || this.held || this.left !== null) return; if (this.track.phrases) { const m = this.mark ?? { i: Math.max(0, this.track.phrases.findIndex(p => p.part === this.part)), off: 0 }; this.say(m.i, m.off, this.g.now + .01); return; }
     const s = this.src = this.g.ctx.createBufferSource(), over = this.buffer.duration - this.loop, start = over > .5 ? over / 4 : 0;
-    s.buffer = this.buffer; s.loop = true; s.loopStart = start; s.loopEnd = start + this.loop; s.playbackRate.value = this.bend; s.connect(this.ride); s.start(0, this.at); this.began = this.g.now;
+    s.buffer = this.buffer; s.loop = !this.track.once; s.loopStart = start; s.loopEnd = start + this.loop; s.playbackRate.value = this.bend; this.tap = this.g.ctx.createGain(); s.connect(this.tap).connect(this.ride); s.start(0, this.at); this.began = this.g.now;
   }
   private get spoken() { return this.row.filter(r => r.from <= this.g.now).pop() ?? this.row[0] ?? null; }
   /** une phrase et sa résonance, qui déborde sur la suivante */
@@ -49,12 +51,20 @@ class Deck {
     if (this.track.phrases) { const r = this.spoken; if (r) this.mark = { i: r.i, off: Math.min(this.track.phrases[r.i]!.len - .05, r.off + Math.max(0, this.g.now - r.from) * this.bend) }; for (const { src } of this.row) try { src.stop(); } catch { /* finie */ } this.row = []; this.src = null; return; }
     this.at = this.time ?? this.at; this.src?.stop(); this.src = null; }
   up(fade: number, level = 1, restart = false) {
-    // rappelé avant 45 s, il reprend où il en était
-    if (!this.on) { this.on = true; if (restart || this.idle > 45) { this.at = 0; this.mark = null; } if (this.buffer) this.play(); else void this.load(); } this.idle = 0; this.fade = fade; this.level = db(this.track.gain + LIFT) * level; glide(this.out.gain, this.level, fade, this.g.now);
+    // rappelé avant 45 s, il reprend où il en était ; sauf celui sur lequel l'image se cale (`once`)
+    if (!this.on) { this.on = true; if (restart || this.track.once || this.idle > 45) { this.at = 0; this.mark = null; } if (this.buffer) this.play(); else void this.load(); } this.idle = 0; this.fade = fade; this.level = db(this.track.gain + LIFT) * level; glide(this.out.gain, this.level, fade, this.g.now); this.rise = this.g.now + fade; if (this.left !== null) this.left = fade;
   }
   down(fade: number) { if (!this.on || this.idle > 0) return; this.idle = 1e-3; this.fade = fade; glide(this.out.gain, 0, fade, this.g.now); }
   /** silence voulu : la musique s'arrête sur place et repartira de là */
   hold(v: boolean) { if (v === this.held) return; this.held = v; if (v) this.pause(); else if (this.on) this.play(); }
+  /** Jeu en pause sous un morceau calé sur l'image : il s'arrête là où l'image s'arrête, sans claquer, et reprend à la même seconde, au même point de son fondu. */
+  still(v: boolean) {
+    if (v === (this.left !== null)) return; const g = this.out.gain, t = this.g.now;
+    if (v) {
+      this.left = Math.max(0, this.rise - t); if (this.idle === 0) { const now = g.value; g.cancelScheduledValues(t); g.setValueAtTime(now, t); }
+      const { src, tap } = this; if (!src || !tap) return; this.at = this.time ?? this.at; this.src = null; glide(tap.gain, 0, LACHE, t); src.stop(t + LACHE * 4);
+    } else { const left = this.left!; this.left = null; if (!this.on) return; this.play(); if (this.tap) { this.tap.gain.setValueAtTime(0, t); glide(this.tap.gain, 1, LACHE, t); } if (this.idle === 0) glide(g, this.level, Math.max(.05, left), t); this.rise = t + left; }
+  }
   /** octets décodés ; `rested` : fondu fini, plus rien ne sonne */
   get size() { return this.buffer ? this.buffer.length * this.buffer.numberOfChannels * 4 : 0; }
   get rested() { return !this.on; }
@@ -94,12 +104,12 @@ const BUDGET = 190e6;
 
 export class Music {
   // une platine par fichier : deux moments qui partagent un morceau se le passent sans le relancer
-  private decks = new Map<string, Deck>(); private now: Deck | null = null; private last: Deck | null = null; private next: Deck | null = null; private hunt = false; private since = 0; private held = false; private chore = 0;
+  private decks = new Map<string, Deck>(); private now: Deck | null = null; private last: Deck | null = null; private next: Deck | null = null; private hunt = false; private since = 0; private held = false; private frozen = false; private chore = 0;
   constructor(private g: Graph) {}
   private deck(t: Track): Deck {
     let d = this.decks.get(t.file);
     // la place se fait avant le décodage, pas après : sinon les deux morceaux pèsent ensemble un instant
-    if (!d?.size) this.tidy((t.exact ?? 60) * this.g.ctx.sampleRate * 8, t.file); if (!d) { this.decks.set(t.file, d = new Deck(this.g, t)); d.hold(this.held); d.part = this.couplet; } return d;
+    if (!d?.size) this.tidy((t.exact ?? 60) * this.g.ctx.sampleRate * 8, t.file); if (!d) { this.decks.set(t.file, d = new Deck(this.g, t)); d.hold(this.held); d.part = this.couplet; if (this.frozen && t.once) d.still(true); } return d;
   }
 
   /** le morceau d'un lieu où l'on entre se prépare avant d'être demandé */
@@ -127,6 +137,8 @@ export class Music {
   get pulse(): Beat | null { const d = this.front, p = d?.track.pulse, t = d?.time; return p && t != null ? beatAt(p, t) : null; }
   /** silence voulu : tout s'arrête sur place */
   hold(v: boolean) { if (v === this.held) return; this.held = v; for (const d of this.decks.values()) d.hold(v); }
+  /** le jeu est en pause : seuls s'arrêtent les morceaux calés sur l'image, partout ailleurs la musique continue */
+  pause(v: boolean) { if (v === this.frozen) return; this.frozen = v; for (const d of this.decks.values()) if (d.track.once || !v) d.still(v); }
 
   update(dt: number, tension: number, echo: number) {
     const chase = TRACKS.veilleur, d = chase && this.now?.track.file !== chase.file ? this.decks.get(chase.file) : null; this.since += dt;

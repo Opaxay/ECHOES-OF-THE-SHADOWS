@@ -27,6 +27,9 @@ export class Plume {
   /** dessine `f` sans sol : ce qui passe dessous est coupé par le bord de l'écran, pas aplati */
   plonger(f: () => void) { const b = this.bas, l = this.c.fond; this.bas = -1e3; if (!this.v.uy) this.c.fond = Math.min(l, Math.ceil(this.v.y) - 1); f(); this.bas = b; this.c.fond = l; }
 
+  /** dessine `f` sans sol du tout : une chose qui vole, dont l'origine est en l'air */
+  voler(f: () => void) { const b = this.bas; this.bas = -1e3; f(); this.bas = b; }
+
   /** dessine `f` décalé de `u` : le second d'une paire */
   decaler(u: number, f: () => void) { const v = this.v; this.v = { ...v, x: v.x + u * v.ux, y: v.y + u * v.uy }; f(); this.v = v; }
 

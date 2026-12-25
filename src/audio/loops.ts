@@ -63,7 +63,7 @@ export const takes = (name: string): string[] => Array.from({ length: TAKES[name
 
 /** Boucles demandées par le jeu, une par clé. */
 export class Loops {
-  private live = new Map<string, { v: Loop; id: LoopId; o: SfxOpts }>(); private place: PlaceId | null = null;
+  private live = new Map<string, { v: Loop; id: LoopId; o: SfxOpts }>(); private place: PlaceId | null = null; /** jeu en pause : un danger qui n'avance plus ne sonne plus */ paused = false;
   constructor(private g: Graph, private loader: Loader, private voices: Voices) {}
   private files(id: LoopId, placed: boolean): string[] { const p = PLACES[this.place ?? 'puits']; return takes(id === 'wind' ? placed ? p.draft : p.wind : id); }
 
@@ -84,5 +84,5 @@ export class Loops {
   /** la flamme tenue en main, à portée de bras de l'oreille ; null si la lanterne est posée, éteinte ou loin */
   get flame(): SfxOpts | null { const l = this.live.get('lanterne'), e = this.voices.ear; return l && l.v.placed && Math.hypot(l.o.x! - e.x, l.o.y! - e.y) < 34 ? l.o : null; }
   /** `air` : place laissée à l'eau et au vent (0..1) ; une flamme, elle, reste un repère */
-  update(air: number) { const ear = this.voices.ear; for (const { v, id, o } of this.live.values()) { v.set(id === 'water' || id === 'wind' ? { ...o, gain: (o.gain ?? 1) * air } : o, ear); v.feed(); } }
+  update(air: number) { const ear = this.voices.ear; for (const { v, id, o } of this.live.values()) { v.set(id === 'water' || id === 'wind' ? { ...o, gain: (o.gain ?? 1) * air } : id === 'sun_pale' && this.paused ? { ...o, gain: 0 } : o, ear); v.feed(); } }
 }

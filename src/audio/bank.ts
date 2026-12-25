@@ -83,6 +83,11 @@ export const BANK: Record<SfxId, Mix> = {
   heart: m('devant', -1), sleep_breath: m('devant', 6, { reach: 160 }), bronze_slide: m('devant', 2, { poly: 1 }), great_bell: m('devant', 0, { usual: [3], poly: 1, rank: 2 }), breaths_out: m('devant', 0, { poly: 1 }), bells_down: m('devant', -1, { poly: 1 }), dawn_bird: m('devant', 0, { poly: 1 }),
   crumple: m('monde', 1, { poly: 1, wet: .25, reach: 260, rank: 2 }),
   ui_move: m('menu', -5, { vary: .8, poly: 3 }), ui_ok: m('menu', -5, { vary: .4, poly: 2 }), ui_back: m('menu', -5, { vary: .5, poly: 2 }),
+  // des dizaines de traits à la suite, tout contre l'oreille : plus bas que tout le reste du carnet
+  plume_trait: m('menu', -5, { vary: .9, poly: 2 }), plume_gratte: m('menu', -4, { vary: .8, poly: 2 }), plume_trempe: m('menu', -6, { vary: .8, poly: 1 }), plume_goutte: m('menu', -3, { vary: 1, poly: 1 }), plume_tombe: m('menu', -4, { vary: .4, poly: 1 }),
+  page_dechire: m('menu', -2, { vary: .2, poly: 2 }), page_tourne: m('menu', -4, { vary: .5, poly: 2 }), livre_leve: m('menu', -4, { vary: .4, poly: 1 }),
+  // le soleil prévient sans couvrir les pas, qui disent où l'on est
+  sun_pale: m('devant', -1), sun_fade: m('devant', -2, { vary: .4, poly: 1, rank: 2 }), sun_wake: m('devant', -5, { vary: .4, poly: 1 }),
 };
 
 /** Le corps du héros : ce que `keep: ['corps']` laisse entendre pendant un silence voulu. */
@@ -113,7 +118,7 @@ export const MATTER: Record<ItemId | PropId, Matter> = {
   poupee: 'tissu', panier: 'bois', patere: 'bois', tas_puits: 'bois', brasero: 'metal', roue: 'bois', cruche: 'terre', bougie: 'cuir',
   drap: 'tissu', grand_manteau: 'tissu', chapeau: 'tissu', echelle_toit: 'bois', barque: 'bois', tas_barque: 'bois', lampe_fenetre: 'metal', tas_niche: 'tissu',
   habit: 'tissu', cloche_petite: 'metal', chale: 'tissu', chariot: 'bois', ratelier: 'bois', grille: 'metal', grille_trou: 'metal', grille_tordue: 'metal', tas_lampiste: 'cuir', tas_fondeur: 'cuir',
-  mannequin: 'bois', cerceau: 'bois', cape_theatre: 'tissu', perche: 'bois', lampe_rampe: 'metal', lampe_rampe_mi: 'metal', lampe_rampe_haut: 'metal', grand_cerfvolant: 'tissu', bobine: 'bois',
+  mannequin: 'bois', cerceau: 'bois', cape_theatre: 'tissu', perche: 'bois', lampe_rampe: 'metal', lampe_rampe_mi: 'metal', lampe_rampe_haut: 'metal', grand_cerfvolant: 'tissu', bobine: 'bois', veilleuse: 'metal', geant_bois: 'bois', ailes_bois: 'bois', maison_poupee: 'bois', maison_sans_enfant: 'bois', maison_ombre: 'bois', maison_murs: 'bois',
 };
 /** gestes déclinés par matière, et matière supposée quand le jeu ne la dit pas */
 export const BY_MATTER: Partial<Record<SfxId, Matter>> = { item_take: 'cuir', item_put: 'bois', item_rotate: 'bois', item_flip: 'bois', item_drop: 'metal' };

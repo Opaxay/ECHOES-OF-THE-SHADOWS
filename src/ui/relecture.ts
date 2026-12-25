@@ -1,0 +1,118 @@
+/**
+ * LA RELECTURE. On ne touche plus à rien : le livre s'ouvre seul, de la dernière page à la première, une lampe derrière lui (docs/SPOILERS_HISTOIRE.md §7 I, §9).
+ * Le lieu demande par `flags.fond_livre` : -1, prépare-toi ; 1, commence. On y répond : 1.5, c'est parti ; 2, le livre est redescendu et le mur est revenu.
+ * Le drapeau disparaît : le livre se referme aussitôt, et tout recommencera au prochain silence.
+ */
+import type { AudioEngine } from '../core/types';
+import { blendOpaque, Buf, clamp, easeOut, noise, smooth, type Ouvrage } from './gfx';
+import { ContreJour, LUEURS, NUIT, type Page } from './contrejour';
+import { Couture, POSE, type Vue } from './couture';
+import { PAGE_H, PAGE_W } from './ink';
+import { faireFeuille, plier } from './reliure';
+import { drawnYet, SKETCH_IDS, sketch, sketchId } from './sketches';
+
+/** `COTE` : la lampe éclaire les deux pages, à cette distance de la couture */
+const GX = 240, TOP = 25, COTE = 46;
+/** [s] le petit livre remonte ; le grand le suit ; la lampe passe derrière */
+const APPEL = 1.25, MONTE = 1.7, LAMPE = { de: 1.1, a: 2.7 };
+/** [s] à partir de la première page : le trait s'ouvre ; la feuille vient, s'arrête au bord, se pose ; on s'approche ; les yeux ; le livre redescend ; le mur, encore un peu */
+const FIN = { ouvre: .9, ouvert: 3.2, vient: 3.6, bord: 6, pose: 6.5, tenue: 7, approche: 6.7, pres: 10.9, yeux: 10.7, nuit: 15.6, bas: 16, parti: 17.9, fini: 19.4 };
+/** la nuit autour du livre : le mur s'y devine encore */
+const VOILE = .95;
+/** la première page du jeu est aussi celle qui tenait à celle qui manque */
+const PREMIER = 'chien_balle';
+
+/** Tout le livre, dans l'ordre de l'histoire. `vus` : ce qu'on a au carnet. Les autres pages ne manquent pas toutes : celles où il y avait quelqu'un sont là, blanches. */
+export function pagesRelues(vus: readonly string[]): { id: string; vu: boolean }[] {
+  const la = new Set(vus.map(sketchId)), ordre = SKETCH_IDS.filter(i => i !== PREMIER && i !== 'temoin'); ordre.splice(ordre.indexOf('echelle_cassee') + 1, 0, 'temoin');
+  return [PREMIER, ...ordre.filter(i => la.has(i) || LUEURS[i])].map(id => ({ id, vu: la.has(id) }));
+}
+/** Les instants où chaque feuille quitte la gauche, et ce qu'elle met à tomber à droite : lent, puis de plus en plus vite, puis lent. `riche` : il y a quelqu'un sur ces pages-là, on les tient un peu plus. */
+export function cadence(n: number, riche: (tour: number) => boolean): { de: number; dure: number }[] {
+  let t = 0; return Array.from({ length: n }, (_, i) => { const j = n - 1 - i, g = Math.max(.3, i ? .95 * .66 ** (i - 1) : 1.5, [.85, .6, .44][j] ?? 0) * (i && j > 2 ? (riche(i) ? 1.2 : .85) : 1); t += g; return { de: t, dure: clamp(g * 1.05, .34, .6) }; });
+}
+
+interface Livre { cle: string; pages: { id: string; vu: boolean }[]; images: Buf[]; couture: Couture; fond: Buf; tours: { de: number; dure: number }[]; arrive: number }
+
+export class Relecture {
+  private demande = 0; private vus: readonly string[] = []; private livre: Livre | null = null; private chantier: { cle: string; l: Ouvrage<Livre> } | null = null; /** images à laisser passer avant le prochain gros morceau */ private souffle = 0;
+  /** s depuis l'appel ; -1 : rien */
+  private t = -1; private ferme = -1; private temps = 0; private image = new Buf(); private vue: Vue | null = null;
+  constructor(private readonly audio: AudioEngine, /** le petit livre, en bas : il remonte ; puis il laisse la place */ private readonly petit: { appeler(): void; rendre(): void }) {}
+  /** le grand livre est à l'écran */
+  get visible() { return this.t >= APPEL && this.t < APPEL + this.total && !(this.ferme >= .5); }
+  private get total() { return this.livre ? this.livre.arrive + FIN.parti : Infinity; }
+
+  /** À chaque image. Rend ce que le drapeau doit devenir. */
+  suivre(drapeau: number, vus: readonly string[]): number {
+    this.vus = vus; const avant = this.demande; this.demande = drapeau;
+    if (!drapeau) { if (avant >= 1 && this.t >= 0 && this.ferme < 0) { if (this.visible) { this.ferme = 0; this.audio.sfx('journal_close', { gain: .5 }); } else { this.t = -1; this.petit.rendre(); } } return drapeau; }
+    if (drapeau === 1) { this.t = 0; this.ferme = -1; this.petit.appeler(); return this.demande = 1.5; }
+    return drapeau === 1.5 && this.livre && this.t >= APPEL + this.livre.arrive + FIN.fini ? this.demande = 2 : drapeau;
+  }
+  /** On a quitté le lieu : tout peut s'oublier. */
+  oublier() { this.t = this.ferme = -1; this.demande = 0; this.livre = this.chantier = this.vue = null; }
+
+  update(dt: number) {
+    this.temps += dt; if (this.demande) this.preparer(this.demande < 1 ? 2.4 : 6);
+    if (this.t < 0) return; if (this.ferme >= 0) { if ((this.ferme += dt) >= .5) { this.t = this.ferme = -1; this.vue = null; } return; }
+    // il n'est pas prêt : le petit livre attend, ouvert
+    const pret = !!this.livre && this.livre.cle === this.cle, avant = this.t; this.t = pret ? this.t + dt : Math.min(APPEL - .02, this.t + dt); if (!pret) return;
+    const L = this.livre!, u = this.t - APPEL, passe = (a: number) => u >= a && avant - APPEL < a; if (passe(0)) { this.petit.rendre(); L.couture.remettre(); this.audio.sfx('journal_open', { gain: .7 }); }
+    // les pages rapides n'ont pas toutes leur bruit : ce serait une crécelle
+    L.tours.forEach((q, i) => { const vite = q.dure < .4; if (passe(q.de) && !(vite && i % 2)) this.audio.sfx('journal_page', { gain: vite ? .3 : .5, rate: .92 + (i % 5) * .04 }); });
+    if (passe(L.arrive + FIN.vient + .2)) this.audio.sfx('journal_page', { gain: .42, rate: .72 }); if (passe(L.arrive + FIN.bas)) this.audio.sfx('journal_close', { gain: .4, rate: .9 });
+  }
+  private get cle() { return this.vus.join(); }
+
+  private preparer(ms: number) {
+    const cle = this.cle; if (this.livre?.cle === cle) return; if (this.chantier?.cle !== cle) this.chantier = { cle, l: this.relier(cle, this.vus) };
+    if (this.demande < 1 && this.souffle > 0) { this.souffle--; return; } const fin = performance.now() + ms; do { const r = this.chantier!.l.next(); if (r.done) { this.livre = r.value; this.chantier = null; return; } } while (performance.now() < fin && !this.souffle);
+  }
+  /** Un croquis ne se coupe pas en morceaux : après chacun, on laisse respirer le jeu. */
+  private *croquis(id: string): Ouvrage { if (!drawnYet(id, 0)) { sketch(id, 0); this.souffle = 9; yield; } }
+  private *relier(cle: string, vus: readonly string[]): Ouvrage<Livre> {
+    const pages = pagesRelues(vus), images: Buf[] = [], jour = new ContreJour(), papiers: Buf[] = [], n = pages.length, tours0 = Math.ceil((n - 1) / 2), couture = new Couture(), une = pages[0]!.vu ? PREMIER : null;
+    if (une) yield* this.croquis(une); yield* couture.preparer(une);
+    // six papiers pour tout le livre : à cette allure, personne ne reconnaît une tache
+    for (let i = 0; i < 6; i++) { papiers.push(yield* faireFeuille(i + 1, 1, true)); yield* jour.papier(i + 1); }
+    if (n % 2 === 0) images[n] = jour.imprimer({ n: 2, id: null, dos: null, trace: 0, face: papiers[1]!, cache: () => false }, COTE, POSE.y);
+    for (let i = 1; i < n; i++) {
+      const p = pages[i]!, dos = pages[i % 2 ? i - 1 : i + 1], k = (i - 1) % 6; if (p.vu) yield* this.croquis(p.id); if (dos?.vu) yield* this.croquis(dos.id);
+      const page: Page = { n: k + 1, id: p.id, dos: dos?.vu ? dos.id : null, trace: p.vu ? Infinity : 0, face: papiers[k]!, cache: () => false }; images[i] = jour.imprimer(page, i % 2 ? PAGE_W - COTE : COTE, POSE.y); yield;
+    }
+    // la première double page, telle que la couture la montrera : rien ne doit sauter quand elle prend le relais
+    const fond = new Buf(); couture.peindre(fond, { ...POSE, bas: 0, lx: COTE, ly: POSE.y, feu: 1, ouvre: 0, feuille: null, voile: 0 }); images[0] = new Buf(PAGE_W, PAGE_H); for (let y = 0; y < PAGE_H; y++) images[0].px.set(fond.px.subarray((y + TOP) * 480 + GX, (y + TOP) * 480 + GX + PAGE_W), y * PAGE_W); yield;
+    const quelquun = (i: number) => !!LUEURS[pages[i]?.id ?? ''], tours = cadence(tours0, i => { const s = tours0 - i; return quelquun(2 * s - 1) || quelquun(2 * s); }).map(q => ({ de: q.de + MONTE + .7, dure: q.dure })), d = tours.at(-1);
+    return { cle, pages, images, couture, fond, tours, arrive: d ? d.de + d.dure : MONTE + 1.5 };
+  }
+
+  /** Le tampon est vide : le monde est dessous. `calme` : rien ne tremble. */
+  draw(b: Buf, calme: boolean) {
+    const L = this.livre; if (!L || !this.visible) return; const u = this.t - APPEL, v = u - L.arrive;
+    if (this.ferme >= 0) { const k = this.ferme / .5, o = this.vue; if (o) L.couture.peindre(b, { ...o, feu: o.feu * clamp(1 - k * 2.2), bas: o.bas + k * k * 290, voile: o.voile * (1 - k) }); else this.feuilleter(b, L, u, k, calme); return; }
+    if (v < 0) { this.vue = null; this.feuilleter(b, L, u, 0, calme); return; }
+    // ───── la première page ─────
+    const F = FIN, ouvre = smooth(F.ouvre, F.ouvert, v), pose = smooth(F.pose, F.tenue, v), vient = clamp((v - F.vient) / (F.bord - F.vient)), loin = (1 - vient) ** 2.6, pres = smooth(F.approche, F.pres, v), doux = pres * pres * (3 - 2 * pres), y = v - F.yeux, bas = clamp((v - F.bas) / (F.parti - F.bas)), lueur = smooth(.2, 2.6, v);
+    L.couture.effacer(L.pages[0]!.vu ? PREMIER : null, smooth(F.ouvre, F.ouvre + .8, v)); L.couture.regard(paupiere(y), paupiere(y - .16));
+    const souffle = calme ? 0 : Math.sin(v * 1.5) * .025 * smooth(F.yeux, F.yeux + 3, v), feu = (1 + .16 * lueur + souffle + this.tremble(calme)) * (1 - smooth(F.nuit, F.bas + 1.1, v)) * (1 - .12 * smooth(F.yeux + 2, F.yeux + 4, v));
+    // elle arrive de côté, s'arrête à trois points de la couture, puis se pose
+    const feuille = v < F.vient ? null : { x: 3 * (1 - pose) + loin * 196, y: 1.4 * (1 - pose) + loin * 62, a: pose >= 1 ? 0 : .012 * (1 - pose) + loin * .2, fente: pose < 1 ? pose : 1 - .9 * smooth(F.tenue, F.tenue + 1.8, v) };
+    this.vue = { x: POSE.x + 96 * doux, y: POSE.y + 8 * doux, z: 1 + doux, bas: Math.round(bas * bas * 300), lx: COTE + (108 - COTE) * lueur, ly: POSE.y + 8 * lueur, feu, ouvre, feuille, voile: VOILE * (1 - smooth(.1, 1, bas)) }; L.couture.peindre(b, this.vue);
+  }
+  private tremble(calme: boolean) { return calme ? 0 : (noise(this.temps * 5.5, 2, 9) - .5) * .09; }
+  /** Le livre monte, ses pages retournent d'où elles viennent. `k` : on le referme, 0..1. */
+  private feuilleter(b: Buf, L: Livre, u: number, k: number, calme: boolean) {
+    const m = clamp(u / MONTE), dy = Math.round((1 - easeOut(m)) * 250 + k * k * 290), voile = VOILE * smooth(0, .9, m) * (1 - k), nuit = ((Math.round(255 * voile) << 24) | (NUIT & 0xffffff)) >>> 0, feu = smooth(LAMPE.de, LAMPE.a, u) * clamp(1 - k * 2.2) * (1 + Math.min(0, this.tremble(calme) - .04)), { px } = b, y0 = TOP + dy;
+    // le cuir et la garde, dans le noir ; autour, la nuit laisse encore voir le mur
+    for (let y = 0, i = 0; y < 270; y++) { const s = (y - dy) * 480; for (let x = 0; x < 480; x++, i++) px[i] = s >= 0 && L.fond.px[s + x]! || nuit; }
+    const n = L.tours.length, vol = L.tours.map((q, i) => ({ s: n - i, t: (u - q.de) / q.dure })).filter(q => q.t > 0 && q.t < 1), faits = L.tours.filter(q => u >= q.de + q.dure).length, partis = faits + vol.length, gauche = 2 * (n - partis) - 1, droite = 2 * (n - faits);
+    if (feu > 0) {
+      const G = gauche > 0 ? L.images[gauche] : null, D = L.images[droite]; if (G) b.blit(G, GX - PAGE_W, y0); if (D) b.blit(D, GX, y0);
+      vol.sort((p, q) => Math.abs(q.t - .5) - Math.abs(p.t - .5)); for (const q of vol) plier(b, GX, L.images[2 * q.s - 2]!, L.images[2 * q.s - 1]!, y0, 1 - q.t);
+    }
+    const q = Math.round(256 * (1 - clamp(feu))); if (q > 3) for (let y = Math.max(0, y0 - 26); y < Math.min(270, y0 + PAGE_H + 6); y++) for (let i = y * 480 + GX - PAGE_W; i < y * 480 + GX + PAGE_W; i++) if (px[i]! >>> 24 === 255) px[i] = blendOpaque(px[i]!, NUIT, q);
+  }
+}
+/** Il lutte encore un peu : elle tombe à moitié, remonte, puis ne remonte plus. */
+const paupiere = (t: number) => t <= 0 ? 0 : t < .75 ? .6 * smooth(0, .75, t) : t < 1.35 ? .6 - .32 * smooth(.75, 1.35, t) : .28 + .72 * smooth(1.5, 2.7, t);

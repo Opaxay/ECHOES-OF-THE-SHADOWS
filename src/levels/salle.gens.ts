@@ -5,7 +5,7 @@
 import type { DrawSprite, Frame } from '../core/types';
 import { chargerPublic, type PosePublic } from '../art/public';
 import type { World } from './api';
-import { SIEGES, type Siege } from './salle.room';
+import { SALLE_GEO as G, SIEGES, type Siege } from './salle.room';
 
 export type Pose = PosePublic;
 export interface Personne { s: Siege; rang: number; /** 0..1, sa nature : toujours la même */ q: number; petite: boolean; sprite: DrawSprite | null; pose: Pose | 'petite_retournee' | 'petite_signe_1' | 'petite_signe_2'; /** pose qui vient, et dans combien de temps */ vers: Pose; dans: number; /** prochaine petite envie */ envie: number; la: boolean }
@@ -17,7 +17,7 @@ export const PETITE = SIEGES.findIndex(s => s.rang === 0 && s.cote < 0 && s.x < 
 
 /** Ils ont payé leur place, ils sont venus voir ça. */
 export class Salle {
-  readonly gens: Personne[]; private images: Record<string, Frame[]> | null = null; private t = 0; private clap = 0;
+  readonly gens: Personne[]; private images: Record<string, Frame[]> | null = null; private t = 0; private clap = 0; private bravo = 0;
   /** 0 : ils n'osent pas bouger .. 1 : ils s'ennuient */ agitation = .6;
   /** assis de biais, pour ne pas voir l'autre moitié */ biais = true;
   /** 0..1 : combien applaudissent */ applaudit = 0;
@@ -45,7 +45,8 @@ export class Salle {
       // chacun a ses fourmis : un cou qui penche, un voisin qu'on regarde
       if (this.agitation > 0 && (p.vers === 'droit' || p.vers === 'penche') && (p.envie -= dt * this.agitation) <= 0) { if (p.pose === p.vers) { const r = this.repos(p); this.montre(p, r !== 'droit' && p.vers === 'droit' ? r : (['penche', 'gauche', 'droite', 'droit'] as const)[Math.floor(bruit(this.t * 3 + p.s.i) * 4)]!); p.envie = .6 + bruit(this.t + p.s.i) * 2.6; } else { this.montre(p, p.vers); p.envie = 2 + bruit(this.t * 7 + p.s.i) * 8; } }
     }
-    if (a > 0 && (this.clap -= dt) <= 0) { const p = this.gens[Math.floor(bruit(this.t * 13) * this.gens.length)]!; this.clap = .012 + .05 * (1 - a); this.w.audio.sfx('item_put', { x: p.s.x, y: p.s.y, gain: .1 + .16 * bruit(this.t), rate: 1.8 + bruit(this.t * 5) * .7 }); }
+    if (Math.abs(a - this.bravo) > .03 || (a === 0 && this.bravo)) { this.bravo = a; this.w.audio.loop('bravo', 'crowd', a > 0 ? { x: G.axe, y: G.sud + 40, gain: .34 * a, rate: 1.25 } : null); }
+    if (a > 0 && (this.clap -= dt) <= 0) { const p = this.gens[Math.floor(bruit(this.t * 13) * this.gens.length)]!; this.clap = .1 + .16 * (1 - a) + .06 * p.q; this.w.audio.sfx('item_put', { x: p.s.x, y: p.s.y, gain: .1 + .16 * bruit(this.t), rate: 1.8 + bruit(this.t * 5) * .7 }); }
   }
   /** Quelqu'un s'en va. Le strapontin se relève. */
   partir(p: Personne) { if (!p.la) return; p.la = false; const s = p.sprite; this.w.extraSprites = this.w.extraSprites.filter(q => q !== s); p.sprite = null; }

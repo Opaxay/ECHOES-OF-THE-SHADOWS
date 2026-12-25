@@ -1,0 +1,70 @@
+/**
+ * CELLE QUI FAIT SEMBLANT. Elle ne sait qu'une chose : y a-t-il une lampe près d'elle. S'il y en a une, elle dort, trop bien ; sinon, elle regarde.
+ * Une main dans la sienne, elle rend ce qu'elle tenait, tout de suite. Et si la main reste, elle finit par s'endormir pour de bon.
+ * Vérité : docs/SPOILERS_HISTOIRE.md, épisode 5, lieu 2.
+ */
+import type { Puppet } from '../core/types';
+import { attache, setAnim } from '../puppets/index';
+import type { Script, World } from './api';
+import { PLAN as P } from './atelier.room';
+
+/**
+ * Clarté sur son visage, 0..1 : au-dessus de `ferme` elle dort, au-dessous d'`ouvre` elle regarde ; `tard` : elle ferme les yeux un peu trop tard, `ose` : elle attend avant de les rouvrir.
+ * `semblant` : ce qu'elle tient encore à faire semblant, main tenue, s ; `duree` : ce qu'il lui faut ensuite pour s'endormir ; `recul` : ce qu'elle en perd si on la lâche. `tire` : entre deux coups sur le fil.
+ */
+const K = { ferme: .42, ouvre: .3, tard: .45, ose: .9, prise: 3, donne: 1.6, semblant: 12, duree: 30, recul: 3, lachee: 5.2, tire: [5, 6.5, 8] };
+/** Son dernier geste d'éveillée, parcouru par nous : sa longueur, et jusqu'où il va tant que personne n'est assis là. */
+const SOMMEIL = { fin: 16, attend: 12.4 };
+type Etat = 'clos' | 'ouvert' | 'prise' | 'donne' | 'tient' | 'lachee' | 'dort';
+
+export class Petite {
+  readonly p: Puppet; etat: Etat; /** s de main tenue, une fois le fil rendu */ calme = 0; /** elle a rendu le fil */ donne: boolean; partie = false;
+  /** s dans cet état ; s à hésiter avant d'en changer ; coups sur le fil */ private t = 0; private hesite = 0; private coups = 0;
+  constructor(private w: World, o: { donne: boolean; dort: boolean }, private quand: { donne(): void; dort(): void }) {
+    this.donne = o.donne; this.etat = o.dort ? 'dort' : 'clos';
+    this.p = w.puppet('petite', { kind: 'derniere', x: P.couche.x, z: 0, scale: P.couche.scale, screenId: 'chevet', facing: 1, eyes: .8, anim: o.dort ? 'dort_lachee' : this.semblant });
+  }
+  private get semblant() { return this.donne ? 'offre' : 'fait_semblant'; }
+  get dort() { return this.etat === 'dort'; } get tenue() { return this.etat === 'prise' || this.etat === 'donne' || this.etat === 'tient'; } get regarde() { return this.etat === 'ouvert'; }
+  /** 0 elle fait semblant .. 1 elle dort */
+  get repos() { return this.dort ? 1 : Math.max(0, Math.min(1, (this.calme - K.semblant) / K.duree)); }
+  get main() { return attache(this.p, 'main') ?? { x: P.couche.x, z: 33 }; }
+  private va(e: Etat, anim: string, o?: { fondu?: number; relance?: boolean }) { this.etat = e; this.t = this.hesite = 0; this.p.allure = 1; setAnim(this.p, anim, o); }
+
+  /** `clarte` : ce qu'il y a de lampe sur son visage. `veille` : une autre lampe est posée là, elle peut lâcher. `ou` : ce qu'elle regarde. */
+  update(dt: number, clarte: number, veille: boolean, ou: { x: number; z: number }) {
+    if (this.partie) return; const p = this.p; this.t += dt; p.lookAt = this.regarde ? ou : undefined;
+    switch (this.etat) {
+      case 'clos': this.hesite = clarte < K.ouvre ? this.hesite + dt : 0; if (this.hesite > K.ose) this.ouvrir(); else if (p.anim === 'ferme_yeux' && this.t > 1.8) setAnim(p, this.semblant); break;
+      case 'ouvert': this.hesite = clarte > K.ferme ? this.hesite + dt : 0; if (this.hesite > K.tard) this.fermer(); else this.veiller(); break;
+      case 'prise': if (this.t < K.prise) break; if (this.donne) this.va('tient', 'tient'); else { this.va('donne', 'ouvre_main'); this.donne = true; this.quand.donne(); } break;
+      case 'donne': if (this.t >= K.donne) this.va('tient', 'tient'); break;
+      case 'tient': this.glisser(dt, veille); break;
+      case 'lachee': if (this.t > K.lachee) { if (clarte > K.ouvre) this.va('clos', this.semblant, { fondu: .8 }); else this.ouvrir(); } break;
+    }
+  }
+  /** Seule. Elle s'ennuie : elle tire un peu sur le fil, et le cerf-volant hoche la tête. */
+  private veiller() {
+    const a = this.p.anim, fini = { ouvre_yeux: 5.5, tire: 3.2, cligne: 1.4, cligne_tient: 1.4 }[a]; if (fini) { if (this.t > fini) { setAnim(this.p, this.donne ? 'seule' : 'regarde'); this.t = 0; } return; }
+    if (!this.donne && this.t > K.tire[this.coups % K.tire.length]!) { this.coups++; this.t = 0; setAnim(this.p, 'tire', { relance: true }); }
+  }
+  private glisser(dt: number, veille: boolean) {
+    const p = this.p; this.calme += dt; if (this.calme < K.semblant) return; const max = K.semblant + SOMMEIL.attend / SOMMEIL.fin * K.duree; if (!veille) this.calme = Math.min(this.calme, max);
+    const t = this.repos * SOMMEIL.fin; if (p.anim !== 's_endort') setAnim(p, 's_endort', { depuis: t }); p.allure = 0; p.animTime = t; if (t >= SOMMEIL.fin) { this.va('dort', 'dort'); this.quand.dort(); }
+  }
+  private ouvrir() { this.va('ouvert', this.donne ? 'seule' : 'ouvre_yeux'); }
+  private fermer() { if (this.donne) this.va('clos', 'offre', { fondu: .16 }); else this.va('clos', 'ferme_yeux'); }
+
+  /** Une main dans la sienne. */
+  prendre() { if (this.partie) return; if (this.dort) { setAnim(this.p, 'dort', { fondu: 1.2 }); return; } if (this.calme > K.semblant) this.calme = Math.max(K.semblant, this.calme - K.recul); this.va('prise', 'main_prise', { relance: true }); }
+  lacher() { if (this.partie) return; if (this.dort) setAnim(this.p, 'dort_lachee'); else if (this.tenue) this.va('lachee', 'lachee'); }
+  /** On a tiré sur le fil, ou sonné. Qui dort vraiment ne serre pas les yeux si fort. */
+  sursauter() { if (this.etat === 'clos' && !this.donne) { setAnim(this.p, 'ferme_yeux', { relance: true }); this.t = 0; } }
+  /** Quelqu'un a levé sa lampe deux fois, de loin. */
+  repondre() { if (this.regarde) { setAnim(this.p, this.donne ? 'cligne' : 'cligne_tient', { relance: true }); this.t = 0; } }
+  /** Elle a entendu, elle aussi. */
+  serrer() { if (this.p.anim === 'tient') setAnim(this.p, 'tient', { depuis: 3, fondu: .3 }); }
+  *appeler(): Script { const tenue = this.p.anim === 'dort'; setAnim(this.p, 'appelle'); yield 5; if (this.p.anim === 'appelle') setAnim(this.p, tenue ? 'dort' : 'dort_lachee'); }
+  /** Entre deux souffles, il n'y en a plus. */
+  *partir(): Script { this.partie = true; const p = this.p; setAnim(p, 's_efface'); yield 2.4; for (let k = 0; k < 1; k += 1 / 300) { p.alpha = 1 - k; yield 0; } this.w.removePuppet('petite'); }
+}

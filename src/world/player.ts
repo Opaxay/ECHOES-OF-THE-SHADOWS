@@ -187,7 +187,8 @@ export class Hero {
   // ── eau noire ──
   private startPlunge() {
     const w = this.w, p = this.p; this.mode = 'plunge'; this.modeT = 0; this.coyote = 0; p.vel = { x: 0, y: 0 };
-    w.burst('splash', { ...p.pos, z: 2 }, 22); w.ripple(p.pos); w.sfx('splash', p.pos); w.noise(p.pos, 260); w.input.rumble(.6, .5, 220); w.shakeAt(3, .3);
+    if (w.room.profond) { w.burst('dust', { ...p.pos, z: 2 }, 10); w.sfx('cape', p.pos); w.sfx('splash', p.pos, { gain: .16, rate: .7, delay: .6 }); } else { w.burst('splash', { ...p.pos, z: 2 }, 22); w.ripple(p.pos); w.sfx('splash', p.pos); }
+    w.noise(p.pos, 260); w.input.rumble(.6, .5, 220); w.shakeAt(3, .3);
   }
   private plunge() {
     const w = this.w, p = this.p, t = this.modeT;
@@ -195,7 +196,7 @@ export class Hero {
     if (t < 1.15) return;
     // on ressort par la berge quittée, ruisselant
     const back = this.shore; p.visible = true; this.teleport(back); this.mode = 'walk'; this.stunned = .45; this.wet = 5; w.camera.snap(); w.releaseHeroFade();
-    w.burst('splash', { ...p.pos, z: 6 }, 10); w.sfx('step_water', p.pos); this.play('land', .45);
+    w.burst(w.room.profond ? 'drop' : 'splash', { ...p.pos, z: 6 }, 10); w.sfx('step_water', p.pos); this.play('land', .45);
   }
 
   // ── animation et pas ──

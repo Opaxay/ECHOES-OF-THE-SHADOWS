@@ -34,6 +34,9 @@ export class Livre {
   }
   /** Le joueur l'a ouvert : il n'a plus rien à montrer. */
   opened() { this.pen = Infinity; this.up = 0; this.waiting = false; }
+  /** Il remonte tout seul, comme chaque fois qu'un dessin l'attend ; puis il s'en va (relecture.ts). */
+  appeler() { this.pen = 0; }
+  rendre() { this.pen = Infinity; this.waiting = false; this.hidden = true; }
   /** Autre lieu, autre partie : ce qui est déjà dessiné ne se rejoue pas. */
   forget() { this.pages = -1; this.pen = Infinity; this.up = 0; }
 

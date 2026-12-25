@@ -30,6 +30,8 @@ export interface Track {
    * on lance la phrase d'après pile à `len` sans couper la première. Un couplet répète ses phrases en rond tant qu'on ne demande pas le suivant.
    */
   phrases?: readonly { part: number; at: number; len: number }[];
+  /** ne se joue qu'une fois : part toujours de sa première seconde, même rappelée peu après, et ne tourne pas */
+  once?: boolean;
   /** cette musique appartient au souvenir : l'écho ne l'étouffe pas */
   past?: boolean;
 }
@@ -62,6 +64,14 @@ export const PROPOSITIONS = {
   fonderie: { file: music('fonderie'), gain: -8.3, root: -3, exact: 203.080172 },
   /** ralentit et se vide peu à peu ; vers -28 LUFS. Peut être coupée n'importe quand */
   lampes: { file: music('lampes'), gain: -7.5, root: 0, exact: 210.534498 },
+  /** une boîte à musique qui ralentit et s'arrête, qu'on remonte ; tempo libre, trois courts silences voulus */
+  coulisses: { file: music('coulisses'), gain: -5.7, root: 4, exact: 155.386009 },
+  /** quatre couplets (0 à 3) de phrases d'une dizaine de secondes : `musicPart(n)` demande le suivant, qui entre à la fin de la phrase en cours. Le dernier s'interrompt exprès */
+  salle: { file: music('salle'), gain: -5.8, root: 4, exact: 237.2, phrases: [{ part: 0, at: 0, len: 11 }, { part: 0, at: 14.2, len: 11 }, { part: 0, at: 28.4, len: 11 }, { part: 0, at: 42.6, len: 11 }, { part: 0, at: 56.8, len: 11 }, { part: 1, at: 71, len: 13 }, { part: 1, at: 87.2, len: 13 }, { part: 1, at: 103.4, len: 13 }, { part: 1, at: 119.6, len: 13 }, { part: 2, at: 135.8, len: 10.4 }, { part: 2, at: 149.4, len: 10.4 }, { part: 2, at: 163, len: 10.4 }, { part: 2, at: 176.6, len: 10.4 }, { part: 2, at: 190.2, len: 10.4 }, { part: 3, at: 203.8, len: 13.5 }, { part: 3, at: 220.5, len: 13.5 }] },
+  /** 26 s, puis du silence. Tout y est réglé sur la seconde 11,5 */
+  matin: { file: music('matin'), gain: -7, root: 2, exact: 38.743333, once: true },
+  /** 95 s, puis du silence. L'image se cale sur la seconde 72,73 */
+  generique: { file: music('generique'), gain: -5, root: 2, exact: 121.102426, once: true },
   ciel: { file: music('premier_ciel'), gain: -9.9, root: 2, exact: 64.439025 },
   // premières versions, gardées tant que le choix n'est pas fait
   puits_court: { file: music('le_puits'), gain: -8.4, root: 2, exact: 59.694785, pulse: { beats: [[0, 0], [1, 1.124], [3, 3.275], [5, 5.479], [7, 7.63], [9, 9.888], [11, 12.113], [13, 14.429], [15, 16.654], [17, 18.911], [19, 21.046], [21, 23.218], [23, 25.322], [25, 27.515], [27, 29.661], [29, 31.878], [33, 36.127], [35, 38.143], [38, 41.23], [40, 43.393], [43, 46.784], [45, 49.158], [47, 51.469], [49, 53.845], [51, 56.137], [54, 59.695]] } },
@@ -80,18 +90,17 @@ export const TRACKS: Record<Exclude<MusicId, 'silence'>, Track | null> = {
   veilleur: { ...PROPOSITIONS.poursuite, gain: -6.6 },
   echo: PROPOSITIONS.echo,
   ciel: PROPOSITIONS.ville,
-  /** le seul vrai matin */
-  matin: PROPOSITIONS.ciel,
+  matin: PROPOSITIONS.matin,
   toits: PROPOSITIONS.toits,
   cour: PROPOSITIONS.cour,
   arche: PROPOSITIONS.arche,
   dortoir: PROPOSITIONS.dortoir,
   fonderie: PROPOSITIONS.fonderie,
   lampes: PROPOSITIONS.lampes,
+  generique: PROPOSITIONS.generique,
+  coulisses: PROPOSITIONS.coulisses,
+  salle: PROPOSITIONS.salle,
   // en cours d'écriture : tant qu'il n'y a rien, la musique d'avant continue
-  generique: null,
-  coulisses: null,
-  salle: null,
   dessous: null,
   grenier: null,
   atelier: null,

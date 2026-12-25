@@ -5,7 +5,7 @@
 import type { PuppetPose } from '../core/types';
 import { atelier, TAU, type Anim } from './pose';
 import { enveloppe, robe, type Plume } from './plume';
-import { buste, humain, pas, vitesse } from './humain';
+import { buste, humain, pas, vitesse, type DefHumain } from './humain';
 import { dans, dir, entre, p, REPOS, surTete, va, type Corps, type Gabarit, type P } from './squelette';
 import type { Instant } from './personnage';
 import { CONTACT } from './contacts';
@@ -59,15 +59,16 @@ const CIVIERE = 24;
 
 // ───────────────────────── COUPE ─────────────────────────
 function dessiner(pl: Plume, c: Corps, i: Instant) {
-  if (i.q.civiere! < 0.5) { officiant(pl, c, i); return; }
+  if (i.q.civiere! < 0.5) { officiant(pl, c, i, capuche); return; }
   const m = c.po1.v + 0.4, s = i.c.ourlet!.pts[1]!.u - c.bassin.u;
-  pl.decaler(-CIVIERE, () => officiant(pl, c, i));
+  pl.decaler(-CIVIERE, () => officiant(pl, c, i, capuche));
   const g = p(c.po1.u - CIVIERE - 5, m), d = p(c.po1.u + CIVIERE + 6, m), l = (k: number, v = 0) => p(g.u + (d.u - g.u) * k, m - v);
   pl.doux([l(0.2, -0.4), l(0.8, -0.4), l(0.77, 2), l(0.5, 3.2), l(0.23, 2)]); pl.membre(g, 0.85, d, 0.85);
   for (const k of [0.4, 0.6]) pl.ligne([l(k, 2.6), p(l(k).u + s * 0.4, m - 6), p(l(k).u + s, m - 9)]);
-  pl.decaler(CIVIERE, () => officiant(pl, c, i));
+  pl.decaler(CIVIERE, () => officiant(pl, c, i, capuche));
 }
-function officiant(pl: Plume, c: Corps, i: Instant) {
+/** la robe, l'étole, la hampe ; `tete` : ce qu'il a sur les épaules (l'ancien, lui, a rejeté son capuchon) */
+export function officiant(pl: Plume, c: Corps, i: Instant, tete: (pl: Plume, c: Corps, i: Instant) => void) {
   const q = i.q, ch = i.c, lag = ch.ourlet!.pts[1]!.u - c.bassin.u, haut = va(p(q.hx!, q.hy!), dir(q.ha!), HAUT);
   if (q.cierge! > 0.5) cierge(pl, q.flamme!, i.t);
   if (q.hampe! > 0.5) {
@@ -83,13 +84,16 @@ function officiant(pl: Plume, c: Corps, i: Instant) {
   buste(pl, c, { hanche: 4.6, taille: 3.8, poitrine: 4, dos: 3.6, epaule: 3.4 });
   // étole : deux pans de jours en croix, de la gorge aux genoux
   for (let k = 0; k < 5; k++) { const o = entre(dans(c.nuque, c.aBuste, 1.6, -6), dans(c.bassin, c.aBassin, 2, -12), k / 4); pl.ajour(o); pl.ajour(va(o, p(0, 1))); }
-  // pèlerine évasée et capuche à pointe : dessous, un creux, pas de visage
-  const n = (x: number, y: number) => dans(c.nuque, c.aBuste, x, y), h = (x: number, y: number) => dans(c.crane, c.aTete, x, y, c.tf);
+  const n = (x: number, y: number) => dans(c.nuque, c.aBuste, x, y); // une pèlerine évasée
   pl.plein([n(1.8, 1.4), n(-2.6, 1.4), n(-4.8, -1.4), n(-5.6, -4.6), n(-6.2, -9), n(5, -8.4), n(4.8, -3.6), n(3.8, -0.6)], 60); pl.galon(n(-5.4, -7.4), n(4.6, -6.8), 2);
-  const pt = surTete(c, ch.pointe!.pts);
-  pl.plein([h(3.9, 1), h(3.6, 2.8), h(2.2, 4.4), h(0, 5.2), h(-2.4, 4.8), pt[1]!, h(-4.4, 1.2), n(-4.6, 0), n(-5, -2.6), n(3.8, -2), h(3.2, -4), h(2.2, -2), h(2.4, -0.4)]);
+  tete(pl, c, i);
   if (q.sac! > 0.5) corpsPorte(pl, c, ch.brasMort!.pts, ch.jambes!.pts);
   manche(pl, c, 1, 80, ch.manche1!.pts);
+}
+/** une capuche à pointe : dessous, un creux, pas de visage */
+function capuche(pl: Plume, c: Corps, i: Instant) {
+  const n = (x: number, y: number) => dans(c.nuque, c.aBuste, x, y), h = (x: number, y: number) => dans(c.crane, c.aTete, x, y, c.tf), pt = surTete(c, i.c.pointe!.pts);
+  pl.plein([h(3.9, 1), h(3.6, 2.8), h(2.2, 4.4), h(0, 5.2), h(-2.4, 4.8), pt[1]!, h(-4.4, 1.2), n(-4.6, 0), n(-5, -2.6), n(3.8, -2), h(3.2, -4), h(2.2, -2), h(2.4, -0.4)]);
 }
 /** manche large : elle pend du poignet comme un drapeau sans vent */
 function manche(pl: Plume, c: Corps, n: 1 | 2, l: number, pend: P[]) {
@@ -110,7 +114,7 @@ function corpsPorte(pl: Plume, c: Corps, bras: P[], jambes: P[]) {
   pl.rond(t, 3.7, 80);
 }
 
-export const eteigneur = humain({
+export const DEF_ETEIGNEUR: DefHumain = {
   hauteur: 70, base, anims, gabarit,
   liens: {
     ourlet: { n: 1, l: 24, a: 180, suit: 0, hz: 1.2, z: 0.5 }, traine: { n: 2, l: 6.6, a: -118, suit: 0, courbe: -8, hz: 1.4, z: 0.55 }, cloche: { n: 1, l: 7, a: 180, suit: 0, hz: 1, z: 0.09 },
@@ -130,4 +134,5 @@ export const eteigneur = humain({
   },
   oeil: (c, i) => { const o = dans(c.crane, c.aTete, 2.2, 0.4, c.tf); return i.q.civiere! < 0.5 ? [o] : [va(o, p(-CIVIERE, 0)), va(o, p(CIVIERE, 0))]; },
   dessiner,
-});
+};
+export const eteigneur = humain(DEF_ETEIGNEUR);

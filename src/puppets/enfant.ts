@@ -10,7 +10,7 @@ import { corps, dans, dir, entre, p, REPOS, surTete, va, type Corps, type Gabari
 import type { Instant } from './personnage';
 import { CONTACT } from './contacts';
 
-const gabarit: Gabarit = { cuisse: 5.3, tibia: 5, reins: 3, buste: 5.6, cou: 1.4, crane: 4.3, bras: 6, avant: 5.6, carrure: 0.5 };
+export const GABARIT_ENFANT: Gabarit = { cuisse: 5.3, tibia: 5, reins: 3, buste: 5.6, cou: 1.4, crane: 4.3, bras: 6, avant: 5.6, carrure: 0.5 };
 const base: PuppetPose = {
   ...REPOS, by: 11.9, bust: 1, dos: 3, cou: 6, tete: 0, m1x: 1.6, m1y: -10.6, m2x: 2.4, m2y: -10.4, f1x: 2.2, f2x: -2, o1: 0, o2: 0, rf: 0.34, ra: 0.7,
   bouche: 0, balle: 0, jx: 0, jy: 0, jl: 0, cerf: 0,
@@ -281,13 +281,13 @@ anims.cerfvolant = anims.cerf_volant!;
 
 /** Penche le dos et glisse le bassin jusqu'à ce que la tête repose en `o`. */
 function poserTete(q: PuppetPose, o: P, k: number) {
-  const avant = q.bust!, essai = (b: number) => { q.bust = b; return corps(q, gabarit, 0.5).crane; }; let b = avant, c = essai(b);
+  const avant = q.bust!, essai = (b: number) => { q.bust = b; return corps(q, GABARIT_ENFANT, 0.5).crane; }; let b = avant, c = essai(b);
   for (let n = 0; n < 5 && Math.abs(c.v - o.v) > 0.05; n++) { const d = essai(b + 1).v - c.v; if (Math.abs(d) < 0.02) break; b = borne(b + borne((o.v - c.v) / d, -14, 14), 5, 100); c = essai(b); }
   c = essai(mel(avant, b, k)); q.bx = q.bx! + (o.u - c.u) * k;
 }
 
 export const enfant = humain({
-  hauteur: 32, base, anims, gabarit,
+  hauteur: 32, base, anims, gabarit: GABARIT_ENFANT,
   liens: {
     ourlet: { n: 1, l: 12, a: 180, suit: 0, hz: 2.3, z: 0.38 }, meche: { n: 2, l: 1.7, a: 0, suit: 1, courbe: 52, hz: 4.2, z: 0.22 },
     traine: { n: 7, l: 3, a: 200, suit: 0, courbe: -5, hz: 1.5, z: 0.24 },

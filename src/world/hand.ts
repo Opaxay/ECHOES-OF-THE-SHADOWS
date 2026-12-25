@@ -3,6 +3,7 @@
  * Règle de lecture, sans exception : un fantôme visible = « use » pose ici ; une lisière visible = « use » agit là. Jamais les deux.
  */
 import type { Flip, ItemId, PlacedObject, PropId, Vec2, Vec3 } from '../core/types';
+import type { GameInput } from '../input/input';
 import { voxelFrame } from '../art/voxsprite';
 import { damp, dist, inPoly, inRect, polyDist } from './geom';
 import { isFlat, shapeOf } from './items';
@@ -215,12 +216,16 @@ export class Hand {
   }
   // ── un geste qui dure : tant que la touche est gardée, il reste ──
   holding: { id: string; seconds: number; /** clip tenu */ pose: string } | null = null;
+  /** Option « gestes maintenus : un appui ». L'appui tient, le suivant lâche ; marcher aussi. */
+  private get latch() { return (this.w.input as Partial<GameInput>).latch ?? false; }
   private grasp(id: string) {
-    const w = this.w, h = w.hotspots.find(q => q.id === id), p = w.player; if (!h?.hold || !h.enabled || !w.input.held('use') || !w.hero.canAct) return;
+    const w = this.w, h = w.hotspots.find(q => q.id === id), p = w.player; if (!h?.hold || !h.enabled || !(w.input.held('use') || this.latch) || !w.hero.canAct) return;
     const dx = h.x - p.pos.x, dy = h.y - p.pos.y; p.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'e' : 'w') : dy > 0 ? 's' : 'n'; p.vel = { x: 0, y: 0 }; this.holding = { id, seconds: 0, pose: h.hold };
   }
   private keep(dt: number) {
-    const w = this.w, h = this.holding!; h.seconds += dt; if (w.input.held('use') && !w.player.frozen && !w.hero.busy && !w.inSnuff && w.hotspots.some(q => q.id === h.id && q.enabled)) return;
+    const w = this.w, h = this.holding!, m = w.input.move; h.seconds += dt;
+    const kept = this.latch ? h.seconds < .5 || !(w.input.pressed('use') || Math.hypot(m.x, m.y) > .5) : w.input.held('use');
+    if (kept && !w.player.frozen && !w.hero.busy && !w.inSnuff && w.hotspots.some(q => q.id === h.id && q.enabled)) return;
     this.holding = null; w.level.onRelease?.(w, h.id, h.seconds);
   }
   take(o: PlacedObject): boolean {

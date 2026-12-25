@@ -2,7 +2,7 @@
  * LES DEUX SOUVENIRS DE LA SALLE (docs/SPOILERS_HISTOIRE.md, épisode 4).
  * Le premier va jusqu'à la porte, et le conte s'arrête là. Le second ne finit pas : il attend qu'on lui réponde.
  */
-import type { Puppet, SfxId, Vec2 } from '../core/types';
+import type { Light, Puppet, SfxId, Vec2 } from '../core/types';
 import type { EchoScene, Script, World } from './api';
 import type { Salle } from './salle.gens';
 import { SALLE_GEO as G } from './salle.room';
@@ -12,7 +12,7 @@ const N = G.nord, A = G.axe, PORTE: Vec2 = { x: G.porte.x, y: N + 4 };
 export interface Regie { gens(): Salle; /** le conte d'aujourd'hui s'efface pendant qu'on se souvient, 0..1 */ present(k: number): void; /** le souvenir est vu, ou quitté */ fini(id: 'dernier_soir' | 'signe', entier: boolean): void }
 
 export function dernierSoir(r: Regie): EchoScene {
-  return { id: 'dernier_soir', at: { x: A, y: N + 70 }, r: 420, sketches: ['theatre_rideau'],
+  return { id: 'dernier_soir', at: { x: A, y: N + 70 }, r: 420, sketches: ['lampe_scene'],
     *play(w) {
       const son = (id: SfxId, at: Vec2, gain = 1, rate = 1) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); }, g = r.gens(), foule = { ...w.lights.find(l => l.id === 'reflet')! }; let entier = false, lampe: ReturnType<World['ronde']> | null = null;
       try {
@@ -33,27 +33,31 @@ export function dernierSoir(r: Regie): EchoScene {
         yield () => lampe!.waiting && lampe!.travelled > lampe!.length - 2; son('door_open', PORTE, .8, .9); yield .9; lampe.remove(); lampe = null; son('watcher_slam', PORTE, .35, .7);
         // sans lampe, plus d'ombres : le père et le petit, à un pas l'un de l'autre
         yield* pendant(.8, k => { p.alpha = cri.alpha = 1 - k; }); g.tous('droit', q => q.q * 2); yield 2.4; entier = true;
-      } finally { lampe?.remove(); const l = w.lights.find(q => q.id === 'reflet'); if (l) l.intensity = foule.intensity; w.camera.focus = null; r.present(1); g.agitation = .4; r.fini('dernier_soir', entier); }
+      } finally { lampe?.remove(); for (const id of ['s_pere', 's_petit', 's_loin']) w.removePuppet(id); const l = w.lights.find(q => q.id === 'reflet'); if (l) l.intensity = foule.intensity; w.camera.focus = null; r.present(1); g.agitation = .4; r.fini('dernier_soir', entier); }
     } };
 }
 
 /** Elle se retourne sur son siège. Ce n'est pas à la lampe d'alors qu'elle fait signe. */
 export function signe(r: Regie): EchoScene {
-  return { id: 'signe', at: { x: A, y: N + 70 }, r: 420, sketches: ['trappe_ouverte'],
+  return { id: 'signe', at: { x: A, y: N + 70 }, r: 420,
     *play(w) {
       const g = r.gens(), petite = g.petite, son = (id: SfxId, at: Vec2, gain = 1, rate = 1) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); }, tr = { x: (G.trappe.x0 + G.trappe.x1) / 2, y: (G.trappe.y0 + G.trappe.y1) / 2 }; let entier = false;
       const m = w.puppet('machiniste', { kind: 'machiniste', x: G.treuil.x - 15, screenId: 'treuil', anim: 'attend_main', facing: 1, alpha: 0, echo: true, forme: 1 });
+      // deux lanternes levées coup sur coup : on regarde dès la première image, un geste trop tôt compte quand même
+      let fait = false, fini = false, haut = false, leve = -9; w.run((function* (): Script { while (!fait && !fini) { const k = w.raise; if (!haut && k > .7) { haut = true; if (w.time - leve < 2.6) fait = true; leve = w.time; } else if (haut && k < .45) haut = false; yield 0; } })());
+      // le peu de clarté qu'il y avait autour d'elle, ce soir-là
+      const pres: Light = { id: 'petite', pos: { x: petite.s.x + 4, y: petite.s.y + 16, z: 34 }, radius: 46, color: [1, .86, .6], intensity: 0, flicker: .1, castsShadow: false }; w.lights.push(pres);
       try {
-        g.agitation = 0; g.regarder(); w.camera.focus = { x: A, y: N + 34 }; yield* pendant(1, k => { m.alpha = k; r.present(1 - .8 * k); }); yield 1.4;
+        g.agitation = 0; g.regarder(); w.camera.focus = { x: A, y: N + 90 }; yield* pendant(1, k => { m.alpha = k; pres.intensity = .8 * k; r.present(1 - k); }); yield 1.4;
         g.montre(petite, 'petite_retournee'); son('child_two', petite.s, .4, 1.06); yield 1.6;
-        // deux lanternes levées coup sur coup : c'est ce qu'ils attendent, elle et lui
-        let leve = 0, haut = false, depuis = 9, tour = 0, fait = false; const lire = () => { depuis += 1 / 60; const k = w.raise; if (!haut && k > .7) { haut = true; leve = depuis < 2.6 ? leve + 1 : 1; depuis = 0; if (leve >= 2) fait = true; } else if (haut && k < .45) haut = false; return fait; };
+        // elle recommence tant qu'on ne lui a pas répondu ; lui attend, la main sur la roue
+        let tour = 0;
         while (!fait) {
-          for (const [pose, s] of [['petite_signe_1', .45], ['petite_signe_2', .4], ['petite_signe_1', .4], ['petite_signe_2', .45], ['petite_retournee', 2.4]] as const) { g.montre(petite, pose); let t = 0; yield () => (t += 1 / 60) >= s || lire(); if (fait) break; }
-          if (fait) break; tour++; if (tour % 2 === 1) joue(m, 'cherche'); else { joue(m, 'attend_main'); son('child_cough', petite.s, .25, 1.2); } let t = 0; yield () => (t += 1 / 60) >= 1.6 || lire();
+          for (const [pose, s] of [['petite_signe_1', .45], ['petite_signe_2', .4], ['petite_signe_1', .4], ['petite_signe_2', .45], ['petite_retournee', 2.4]] as const) { g.montre(petite, pose); let t = 0; yield () => (t += 1 / 60) >= s || fait; if (fait) break; }
+          if (fait) break; tour++; if (tour % 2 === 1) joue(m, 'cherche'); else { joue(m, 'attend_main'); son('child_cough', petite.s, .25, 1.2); } let t = 0; yield () => (t += 1 / 60) >= 1.6 || fait;
         }
         g.montre(petite, 'petite_signe_2'); son('child_laugh', petite.s, .5, 1.1); yield .7; g.montre(petite, 'petite_retournee'); joue(m, 'treuille'); yield 1; g.montre(petite, 'droit'); w.camera.focus = { x: 140, y: N + 60 };
         for (const s of [2.5, 1.6, 1.8]) { yield s; son('wheel', { x: G.treuil.x, y: N + 4 }, .5, 1); son('chain', { x: G.treuil.x, y: N + 40 }, .3, 1.1); } yield .45; son('gate', tr, .8, 1.1); w.camera.shake(1, .2); w.burst('dust', { ...tr, z: 2 }, 16); entier = true; yield 1.6;
-      } finally { g.montre(petite, 'droit'); petite.vers = 'droit'; g.agitation = .3; w.camera.focus = null; r.present(1); r.fini('signe', entier); }
+      } finally { fini = true; w.removePuppet('machiniste'); w.lights = w.lights.filter(l => l !== pres); g.montre(petite, 'droit'); petite.vers = 'droit'; g.agitation = .3; w.camera.focus = null; r.present(1); r.fini('signe', entier); }
     } };
 }

@@ -172,6 +172,7 @@ export class Beliefs {
     const w = this.w, was = this.solids.get(id), y = floor ? 0 : (screenId ? w.screen(screenId) : this.screenFor(rect))?.y ?? 0;
     this.solids.set(id, { id, rect, floor, y, shadow, on });
     if (was?.on && on && floor && moved(was.rect, rect)) { const p = w.player; if (w.hero.mode === 'walk' && !p.z && w.overVoidRaw(p.pos.x, p.pos.y) && inRect(was.rect, p.pos.x, p.pos.y, 3)) w.carry(was.rect, rect); }
+    const lisiere = on ? this.glows.get('matiere:' + id) : null; if (lisiere) lisiere.rect = rect; // elle avance avec l'ombre
     if (!shadow || (was?.on ?? false) === on) return;
     this.glow('matiere:' + id, on ? 1 : 0, rect, floor); const at = { x: rect.x + rect.w / 2, y: floor ? rect.y + rect.h / 2 : y };
     w.sfx(on ? 'shadow_solid' : 'belief_break', at); if (on) w.input.rumble(.15, .4, 180);

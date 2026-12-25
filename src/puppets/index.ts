@@ -22,30 +22,36 @@ import { Calque, hacher, poser, type Decoupe } from './raster';
 import { Chaine, type P } from './squelette';
 import { DUOS, type Accord, type Duo, type Lien2, type Points } from './duo';
 import { acteur } from './acteur';
+import { ancien } from './ancien';
 import { balle } from './balle';
+import { cerfvolant } from './cerfvolant';
 import { chien } from './chien';
 import { enfant } from './enfant';
 import { eteigneur } from './eteigneur';
 import { fils } from './fils';
+import { garcon } from './garcon';
 import { gisant } from './gisant';
 import { lampe } from './lampe';
 import { laveuse } from './laveuse';
 import { machiniste } from './machiniste';
 import { mere } from './mere';
 import { passeur } from './passeur';
+import { derniere } from './derniere';
+import { porteur } from './porteur';
 import { souffleuse } from './souffleuse';
 import { souffrant } from './souffrant';
 import { vieille } from './vieille';
 import { voisin } from './voisin';
 
 export { CONTACT } from './contacts';
+export { mainsPorteur } from './porteur';
 export type { Duo } from './duo';
 export type { Anim, Evenement } from './pose';
 
-const TROUPE: Record<PuppetKind, Personnage<any>> = { chien, enfant, mere, gisant, eteigneur, laveuse, balle, vieille, fils, voisin, lampe, passeur, souffrant, acteur, machiniste, souffleuse };
-export const PUPPET_ANIMS: Record<PuppetKind, Record<string, Anim>> = { chien: chien.anims, enfant: enfant.anims, mere: mere.anims, gisant: gisant.anims, eteigneur: eteigneur.anims, laveuse: laveuse.anims, balle: balle.anims, vieille: vieille.anims, fils: fils.anims, voisin: voisin.anims, lampe: lampe.anims, passeur: passeur.anims, souffrant: souffrant.anims, acteur: acteur.anims, machiniste: machiniste.anims, souffleuse: souffleuse.anims };
+const TROUPE: Record<PuppetKind, Personnage<any>> = { chien, enfant, mere, gisant, eteigneur, laveuse, balle, vieille, fils, voisin, lampe, passeur, souffrant, acteur, machiniste, souffleuse, derniere, porteur, garcon, ancien, cerfvolant };
+export const PUPPET_ANIMS: Record<PuppetKind, Record<string, Anim>> = { chien: chien.anims, enfant: enfant.anims, mere: mere.anims, gisant: gisant.anims, eteigneur: eteigneur.anims, laveuse: laveuse.anims, balle: balle.anims, vieille: vieille.anims, fils: fils.anims, voisin: voisin.anims, lampe: lampe.anims, passeur: passeur.anims, souffrant: souffrant.anims, acteur: acteur.anims, machiniste: machiniste.anims, souffleuse: souffleuse.anims, derniere: derniere.anims, porteur: porteur.anims, garcon: garcon.anims, ancien: ancien.anims, cerfvolant: cerfvolant.anims };
 /** hauteur debout de chacun, à l'échelle 1 */
-export const PUPPET_HEIGHT: Record<PuppetKind, number> = { chien: chien.hauteur, enfant: enfant.hauteur, mere: mere.hauteur, gisant: gisant.hauteur, eteigneur: eteigneur.hauteur, laveuse: laveuse.hauteur, balle: balle.hauteur, vieille: vieille.hauteur, fils: fils.hauteur, voisin: voisin.hauteur, lampe: lampe.hauteur, passeur: passeur.hauteur, souffrant: souffrant.hauteur, acteur: acteur.hauteur, machiniste: machiniste.hauteur, souffleuse: souffleuse.hauteur };
+export const PUPPET_HEIGHT: Record<PuppetKind, number> = { chien: chien.hauteur, enfant: enfant.hauteur, mere: mere.hauteur, gisant: gisant.hauteur, eteigneur: eteigneur.hauteur, laveuse: laveuse.hauteur, balle: balle.hauteur, vieille: vieille.hauteur, fils: fils.hauteur, voisin: voisin.hauteur, lampe: lampe.hauteur, passeur: passeur.hauteur, souffrant: souffrant.hauteur, acteur: acteur.hauteur, machiniste: machiniste.hauteur, souffleuse: souffleuse.hauteur, derniere: derniere.hauteur, porteur: porteur.hauteur, garcon: garcon.hauteur, ancien: ancien.hauteur, cerfvolant: cerfvolant.hauteur };
 
 interface Etat {
   kind: PuppetKind; anim: string; t: number;
@@ -167,7 +173,7 @@ export function updatePuppet(p: Puppet, dt: number): string[] {
   if (L) { const c = { u: (L.x - p.x) / ec * sens, v: (L.z - p.z) / ec }; e.vise = e.vise && e.regard > 0.02 ? { u: mel(e.vise.u, c.u, kk), v: mel(e.vise.v, c.v, kk) } : c; }
   e.regard += ((L ? 1 : 0) - e.regard) * kk;
   if (p.tour !== undefined) q.tour = p.tour;
-  const inst: Instant = { q, air, t: h, dt, du, dv, cible: e.regard > 0.02 ? e.vise : null, c: e.c, forme: p.forme, avant: e.avant, depuis: e.depuis, echelle: p.scale, mueVoulue: p.mue, laisse: e.i.laisse, autre: l && points(l.autre, p) };
+  const inst: Instant = { q, air, t: h, dt, du, dv, cible: e.regard > 0.02 ? e.vise : null, c: e.c, forme: p.forme, avant: e.avant, depuis: e.depuis, echelle: p.scale, mueVoulue: p.mue, patron: p.patron, laisse: e.i.laisse, autre: l && points(l.autre, p) };
   if (inst.cible) {
     const tete = def.tete(e.s ?? def.poser({ ...inst, dt: 0 }));
     const arr = inst.cible.u < tete.u - 5 ? -1 : inst.cible.u > tete.u - 1 ? 1 : Math.sign(e.dos); e.dos += Math.max(-dt * 9, Math.min(dt * 9, arr - e.dos));

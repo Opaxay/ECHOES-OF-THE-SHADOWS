@@ -2,7 +2,7 @@
  * LA RELIURE. Un seul livre : même cuir, même garde, même papier, qu'on l'ouvre dans le carnet (journal.ts) ou sur un pupitre (registre.ts).
  * `S` : pixels par point de page. Les formes et les fibres sont les mêmes à toutes les tailles ; la trame, elle, suit toujours l'écran.
  */
-import { bayer, Buf, clamp, dUnCoup, fbm, hash, hex, noise, RAMP, rng, type Color, type Ouvrage } from './gfx';
+import { bayer, Buf, clamp, dUnCoup, fbm, hash, hex, noise, over, RAMP, rng, type Color, type Ouvrage } from './gfx';
 import { PAGE_H, PAGE_W } from './ink';
 
 /** encre (4 tons), sanguine (2 tons) */
@@ -82,4 +82,19 @@ export function* faireCouverture(S = 1): Ouvrage<Buf> {
   }
   for (let i = 5; i > 0; i--) for (let y = 8; y < PAGE_H + i + 6; y++) { const c = (y + i) % 3 === 0 ? W[1]! : W[i % 2 ? 2 : 3]!; b.rect((9 - i) * S, y * S, S, S, c); b.rect((w - 10 + i) * S, y * S, S, S, c); if (y >= PAGE_H + 7) for (let x = 9 - i; x < w - 9 + i; x++) b.rect(x * S, y * S, S, S, (x * 7 + i) % 19 === 0 ? W[1]! : W[i % 2 ? 2 : 3]!); }
   return b;
+}
+
+/**
+ * Page en train de tourner autour de la couture `gx`. t 0 -> 1 : de la droite vers la gauche. Le papier plie : le bord libre traîne derrière.
+ */
+export function plier(b: Buf, gx: number, front: Buf, back: Buf, y0: number, t: number) {
+  const e = t * t * (3 - 2 * t), th = e * Math.PI, bend = Math.sin(e * Math.PI) * 1.05; let x = 0, z = 0; const cols: [number, number, number][] = [];
+  for (let u = 0; u < PAGE_W; u++) { const a = clamp(th + bend * (.42 - u / PAGE_W), 0, Math.PI); x += Math.cos(a); z += Math.sin(a); cols.push([x, z, Math.cos(a)]); }
+  // ombre portée sur la page du dessous
+  const tip = cols[PAGE_W - 1]!, dir = Math.sign(tip[0]) || 1; for (let i = 0; i < 26; i++) for (let y = 2; y < PAGE_H - 2; y++) { const X = Math.round(gx + tip[0] + dir * i); if (Math.abs(X - gx) < PAGE_W) b.blend(X, y0 + y, hex('1c1636'), .4 * (1 - i / 26) * Math.min(1, tip[1] / 60)); }
+  let px = 9999; for (let u = 0; u < PAGE_W; u++) {
+    const [cx, cz, c] = cols[u]!, X = Math.round(gx + cx - (cx < 0 ? 1 : 0)); if (X === px) continue; px = X;
+    const up = c > 0, src = up ? front : back, su = up ? u : PAGE_W - 1 - u, s = 1 + cz / 900, h = PAGE_H * s, y1 = y0 - cz * .16 - (h - PAGE_H) / 2, dark = up ? .34 * (1 - c) : .1 + .3 * (1 + c);
+    for (let y = Math.floor(y1); y < y1 + h; y++) { const p = src.get(su, clamp(Math.floor((y - y1) / s), 0, PAGE_H - 1)); if (p) b.set(X, y, dark > .02 ? over(p, hex('3a2030'), dark > bayer(X, y) * .8 ? dark : dark * .4) : p); }
+  }
 }

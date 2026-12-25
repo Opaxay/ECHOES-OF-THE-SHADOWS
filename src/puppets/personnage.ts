@@ -22,6 +22,8 @@ export interface Instant {
   brut?: PuppetPose;
   /** ce qu'il a posé par terre y reste, même quand il fait autre chose */
   laisse?: P;
+  /** les points à prendre au départ, quand elle quitte l'ombre d'un vrai objet (`Puppet.patron`) */
+  patron?: readonly number[];
   /** taille à laquelle on la montre (`Puppet.scale`) : la carrure peut en dépendre, pas seulement la grandeur */
   echelle?: number;
   /** ce que l'ombre porte malgré elle (`Puppet.mue`) : grandeur voulue, et ce qui en est montré */

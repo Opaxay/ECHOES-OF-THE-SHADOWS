@@ -6,7 +6,7 @@ import type { AudioEngine } from '../core/types';
 import type { GameInput } from '../input/input';
 import { bayer, blendOpaque, Buf, clamp, easeOut, hash, hex, over, RAMP, smooth } from './gfx';
 import { ContreJour, type Page } from './contrejour';
-import { couverture, dechirure, feuille, garde, INKS, lambeau } from './reliure';
+import { couverture, dechirure, feuille, garde, INKS, lambeau, plier } from './reliure';
 import { drawnYet, PAGE_H, PAGE_W, sketch, sketchId } from './sketches';
 
 const GX = 240, TOP = 25;
@@ -106,8 +106,8 @@ export class Journal {
     const leaf = (n: number) => this.leaf(n, life, this.fresh.has(this.pages[n] ?? '') ? Math.max(0, this.fresh.get(this.pages[n]!)!) : null);
     const [L, R] = this.ids(this.spread), [l0, r0] = T ? this.ids(T.from) : [L, R];
     if (!T) { b.blit(leaf(L), GX - PAGE_W, y0); b.blit(leaf(R), GX, y0); }
-    else if (T.dir > 0) { b.blit(leaf(l0), GX - PAGE_W, y0); b.blit(leaf(R), GX, y0); this.fold(b, leaf(r0), leaf(L), y0, T.t); }
-    else { b.blit(leaf(L), GX - PAGE_W, y0); b.blit(leaf(r0), GX, y0); this.fold(b, leaf(R), leaf(l0), y0, 1 - T.t); }
+    else if (T.dir > 0) { b.blit(leaf(l0), GX - PAGE_W, y0); b.blit(leaf(R), GX, y0); plier(b, GX, leaf(r0), leaf(L), y0, T.t); }
+    else { b.blit(leaf(L), GX - PAGE_W, y0); b.blit(leaf(r0), GX, y0); plier(b, GX, leaf(R), leaf(l0), y0, 1 - T.t); }
     if (!T && !J.actif) this.corners(b, y0);
     this.light(b, y0); if (!J.actif) return; J.eteindre(b); if (pose) this.eteint = px.slice(); if (!T) dessous();
   }
@@ -129,20 +129,6 @@ export class Journal {
   private book: Buf | null = null;
   /** Signet taillé dans l'écharpe. */
   private ribbon(b: Buf, y0: number) { const sw = Math.sin(this.time * 1.2) * 1.2; for (let j = 0; j < 23; j++) for (let i = 0; i < 6; i++) { if (j > 18 && Math.abs(i - 2.5) < (j - 18) * .7) continue; b.set(GX + 16 + i + Math.round(j * .16 + Math.sin(j * .3) * 1.2 + sw * j / 22), y0 + PAGE_H + j - 2, hex(i === 0 ? '5c1430' : i > 3 ? 'e04440' : 'a02438')); } }
-  /**
-   * Page en train de tourner. t 0 -> 1 : de la droite vers la gauche. Le papier plie : le bord libre traîne derrière.
-   */
-  private fold(b: Buf, front: Buf, back: Buf, y0: number, t: number) {
-    const e = t * t * (3 - 2 * t), th = e * Math.PI, bend = Math.sin(e * Math.PI) * 1.05; let x = 0, z = 0; const cols: [number, number, number][] = [];
-    for (let u = 0; u < PAGE_W; u++) { const a = clamp(th + bend * (.42 - u / PAGE_W), 0, Math.PI); x += Math.cos(a); z += Math.sin(a); cols.push([x, z, Math.cos(a)]); }
-    // ombre portée sur la page du dessous
-    const tip = cols[PAGE_W - 1]!, dir = Math.sign(tip[0]) || 1; for (let i = 0; i < 26; i++) for (let y = 2; y < PAGE_H - 2; y++) { const X = Math.round(GX + tip[0] + dir * i); if (Math.abs(X - GX) < PAGE_W) b.blend(X, y0 + y, hex('1c1636'), .4 * (1 - i / 26) * Math.min(1, tip[1] / 60)); }
-    let px = 9999; for (let u = 0; u < PAGE_W; u++) {
-      const [cx, cz, c] = cols[u]!, X = Math.round(GX + cx - (cx < 0 ? 1 : 0)); if (X === px) continue; px = X;
-      const up = c > 0, src = up ? front : back, su = up ? u : PAGE_W - 1 - u, s = 1 + cz / 900, h = PAGE_H * s, y1 = y0 - cz * .16 - (h - PAGE_H) / 2, dark = up ? .34 * (1 - c) : .1 + .3 * (1 + c);
-      for (let y = Math.floor(y1); y < y1 + h; y++) { const p = src.get(su, clamp(Math.floor((y - y1) / s), 0, PAGE_H - 1)); if (p) b.set(X, y, dark > .02 ? over(p, hex('3a2030'), dark > bayer(X, y) * .8 ? dark : dark * .4) : p); }
-    }
-  }
   private corner(b: Buf, y0: number, s: number, side: 1 | -1) {
     s = Math.round(s); const X = side > 0 ? GX + PAGE_W - 1 : GX - PAGE_W, Y = y0 + PAGE_H - 1;
     for (let j = 0; j <= s; j++) for (let i = 0; i <= s - j; i++) { b.set(X - side * i, Y - j, i + j === s ? RAMP.papier[1]! : RAMP.papier[3]!); if (i + j < s) b.set(X - side * (s - i), Y - (s - j), i + j < 2 ? RAMP.papier[2]! : RAMP.papier[6]!); }

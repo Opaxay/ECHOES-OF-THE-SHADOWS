@@ -128,7 +128,7 @@ class Game {
     try {
       this.renderer.pace(this.phase === 'load' ? 0 : ms);
       this.acc += dt; let n = 0; while (this.acc >= DT - 1e-4 && n++ < 6) { this.tick(); this.acc -= DT; } if (n >= 6) this.acc = 0;
-      this.audio.update(dt); this.draw(Math.min(1, Math.max(0, this.acc / DT)));
+      this.audio.pause?.(this.phase === 'play' && (this.ui.screen === 'pause' || this.ui.screen === 'journal')); this.audio.update(dt); this.draw(Math.min(1, Math.max(0, this.acc / DT)));
       // la souris s'efface quand elle ne sert pas
       this.idle = this.input.pointer.moved || this.input.pointer.down ? 0 : this.idle + dt; overlay.classList.toggle('still', this.input.device === 'pad' || this.idle > 3);
     } catch (e) { fail(e); }

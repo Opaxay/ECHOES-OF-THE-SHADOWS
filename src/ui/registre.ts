@@ -83,11 +83,13 @@ function* faireFonds(): Ouvrage<Fonds> {
 }
 
 type Son = 'court' | 'moyen' | 'long' | 'trempe' | 'goutte' | 'gratte' | 'amorce' | 'reprise' | 'dechire' | 'tombe' | 'monte' | 'page';
-/** en attendant les sons de plume : ceux du carnet */
+/** prises rangées par longueur de trait ; `rate` sous 1 = la main va plus lentement */
 const SONS: Record<Son, [SfxId, SfxOpts]> = {
-  court: ['touch', { gain: .18, rate: 1.7 }], moyen: ['journal_sketch', { gain: .5, rate: 1.25 }], long: ['journal_sketch', { gain: .6, rate: .95 }], trempe: ['drip', { gain: .25, rate: .8 }], goutte: ['drip', { gain: .5, rate: 1.2 }], gratte: ['journal_sketch', { gain: .7, rate: 1.6 }],
-  amorce: ['journal_page', { gain: .8, rate: .7 }], reprise: ['journal_page', { gain: 1, rate: .85 }], dechire: ['journal_page', { gain: 1.4, rate: .6 }], tombe: ['touch', { gain: .3, rate: 1.2 }], monte: ['journal_open', {}], page: ['journal_page', { gain: .5 }],
+  court: ['plume_trait', { gain: .6, takes: [1, 2, 3, 4] }], moyen: ['plume_trait', { gain: .8, takes: [5, 6, 7, 8, 9] }], long: ['plume_trait', { takes: [10, 11, 12] }], trempe: ['plume_trempe', {}], goutte: ['plume_goutte', {}], gratte: ['plume_gratte', {}],
+  amorce: ['page_dechire', { gain: .7, takes: [1] }], reprise: ['page_dechire', { gain: .85, takes: [2] }], dechire: ['page_dechire', { takes: [3] }], tombe: ['plume_tombe', {}], monte: ['livre_leve', {}], page: ['page_tourne', { gain: .8 }],
 };
+/** s que durent en moyenne les prises de trait : le son est tiré à la longueur du geste */
+const DUREE = { court: .23, moyen: .48, long: 1.25 };
 
 export class RegistrePlein implements Registre {
   readonly buf = new Buf(); peur: boolean;
@@ -181,8 +183,8 @@ export class RegistrePlein implements Registre {
     const va = .85, h = 7.5 + 2 * n(1), u = clamp(a / va), e = smooth(0, 1, u), bas = smooth(d - .3, d, a); m.x = mix(A.x, B.x, e) + n(2) * 1.6 * e * (1 - bas); m.y = mix(A.y, B.y, e) + n(3) * 1.2 * e * (1 - bas); m.z = (u < 1 ? mix(0, h, smooth(0, .6, u)) : h) * (1 - bas); m.a += (-.95 + n(4) * .05 - m.a) * .06;
   }
   private entendre(c: Coulee) {
-    const g = c.g; if (g.vide) { this.son('court', { gain: .12 }); return; } if (g.goutte) { this.son('goutte'); return; } if (g.gratte) { this.son('gratte'); return; }
-    this.son(c.dt < .3 ? 'court' : c.dt < .9 ? 'moyen' : 'long');
+    const g = c.g; if (g.vide) { this.son('moyen', { gain: .4, rate: 1.2 }); return; } if (g.goutte) { this.son('goutte'); return; } if (g.gratte) { this.son('gratte'); return; }
+    const s = c.dt < .3 ? 'court' : c.dt < .9 ? 'moyen' : 'long'; this.son(s, { rate: clamp(DUREE[s] / c.dt, .78, 1.25) });
   }
   /** Un point du trait, sur les deux vues du pupitre. */
   private poser(c: Coulee, i: number, dos = NEUF) {
@@ -239,7 +241,7 @@ export class RegistrePlein implements Registre {
 
   // ───── les deux livres ─────
   private livres(): boolean {
-    const t = this.t, C = LIVRES, passe = (a: number) => t >= a && this.dernier < a; if (passe(C.part)) this.son('page', { gain: .25, rate: .7 }); if (passe(C.monte)) this.son('monte'); if (passe(C.rejoint)) this.son('page', { gain: .4, rate: .55 }); this.dernier = t; this.cam.z = 2; return t > C.fin;
+    const t = this.t, C = LIVRES, passe = (a: number) => t >= a && this.dernier < a; if (passe(C.part)) this.son('page', { gain: .45, rate: .92 }); if (passe(C.monte)) this.son('monte'); if (passe(C.rejoint)) this.son('page', { gain: .7, rate: .84 }); this.dernier = t; this.cam.z = 2; return t > C.fin;
   }
   private dessinerLivres(b: Buf) {
     const t = this.tl, C = LIVRES, lui = Math.round(mix(240, 124, smooth(C.part, C.glisse, t)) + (366 - 124) * smooth(C.rejoint, C.un, t)), nous = Math.round((1 - easeOut((t - C.monte) / (C.monte2 - C.monte))) * 262), part = 1 - smooth(C.un - .7, C.un, t), { px } = b; px.set(this.f.table.px);
