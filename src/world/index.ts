@@ -36,8 +36,12 @@ export interface WorldDeps {
   onEnd?: () => void;
   /** le sac déborde : l'interface le secoue */
   onFull?: () => void;
+  /** ces objets viennent de quitter le sac pour toujours : l'interface les montre tomber en cendre */
+  onShed?: (gone: Shed[]) => void;
 }
 export type HintId = Action | 'move' | 'aim';
+/** Objet qui a quitté le sac : sa poche, et comment il y était tourné. */
+export interface Shed { pocket: number; id: ItemId; yaw: number; flip: Flip }
 /** Progression passée d'un lieu à l'autre. */
 export type Progress = Pick<SaveData, 'bag' | 'grace' | 'flags' | 'journal' | 'playSeconds'>;
 interface Meta { pickable: boolean; top?: number }
@@ -74,7 +78,7 @@ export class GameWorld implements World {
   /** ceux qui tombent pour de bon, au lieu d'être posés */
   private falling = new Set<number>();
   private meta = new Map<number, Meta>(); private uid = 1; private fires = new Map<string, number>(); private fireProps = new Map<BrazierState, PlacedObject>();
-  private echoOf: { scene: EchoScene; stop: () => void } | null = null; private echoOwn = new Set<string>(); private echoScripting = false; private echoGone = new Map<string, number>(); echoAmount = 0;
+  private echoOf: { scene: EchoScene; stop: () => void; vignette: number } | null = null; private echoRuns: (() => void)[] = []; private echoOwn = new Set<string>(); private echoScripting = false; private echoGone = new Map<string, number>(); echoAmount = 0;
   private bellCool = 0; private heavy = 0; private leaving: { level: LevelId; checkpoint: string } | null = null; private fadeRuns = 0; private heroGlow = 0;
   private musicId: MusicId = 'silence'; private hushed = false; private lightsCache: Light[] | null = null; private castersCache: PlacedObject[] | null = null; private loops = new Map<string, LoopId>();
 
@@ -90,7 +94,7 @@ export class GameWorld implements World {
     this.system.clear(); this.scripts.clear(); this.snuffing.clear(); this.beliefs.clear(); this.watcherAI.clear(); this.hand.reset(); this.dots.clear(); this.crowBird.clear();
     this.quiet();
     if (keep) { this.player.bag = [0, 1, 2, 3].map(i => keep.bag[i] ?? null); this.grace = keep.grace; this.flags = { ...keep.flags }; this.journal = [...keep.journal]; this.playSeconds = keep.playSeconds; }
-    this.leans.clear(); this.level = level; this.room = level.room; this.checkpointId = checkpoint; this.leaving = null; this.echoOf = null; this.echoOwn.clear(); this.echoGone.clear(); this.echoAmount = 0; this.sleeping = false; this.heroFade = 0; this.heavy = 0; this.hushed = false;
+    this.leans.clear(); this.level = level; this.room = level.room; this.checkpointId = checkpoint; this.leaving = null; this.echoOf = null; this.echoRuns = []; this.left = false; this.echoOwn.clear(); this.echoGone.clear(); this.echoAmount = 0; this.sleeping = false; this.heroFade = 0; this.heavy = 0; this.hushed = false;
     this.objects = []; this.platforms.clear(); this.meta.clear(); this.lifts.clear(); this.falling.clear(); this.puppets.clear(); this.watchers = []; this.braziers = []; this.fires.clear(); this.fireProps.clear(); this.hotspots = []; this.extraSprites = [];
     // copies : un niveau peut moduler lumières et ambiance sans abîmer la définition de la salle
     this.lights = structuredClone(this.room.lights); this.ambience = structuredClone(this.room.ambience); this.post = newPost(); this.lightsCache = this.castersCache = null;
@@ -122,6 +126,7 @@ export class GameWorld implements World {
     this.system.update(DT);
     const dt = DT * this.timeScale(); this.time += dt; if (!this.snuffing.freeze || this.post.snuff > 0) this.clock += DT;
     if (dt > 0) {
+      this.left = this.inEcho && this.input.pressed('cancel'); if (this.left) this.leaveEcho();
       this.bellCool = Math.max(0, this.bellCool - dt); if (this.input.pressed('bell')) this.ring();
       this.hero.update(dt); this.lightsCache = null; this.lamp.update(dt); this.lightsCache = null;
       this.hand.update(dt); this.castersCache = null; this.syncFires(dt);
@@ -135,6 +140,8 @@ export class GameWorld implements World {
     this.camera.update(DT, this.player.pos, this.player.z, this.snuffing.active ? { x: 0, y: 0 } : this.player.vel, { x: 0, y: 0 });
     this.hushes.update(DT); this.teach(); this.audio.listener(this.player.pos.x, this.player.pos.y); this.syncLoops();
   }
+  /** le joueur vient de sortir d'un souvenir : ce même appui ne range pas en plus ce qu'il tient */
+  left = false;
   /** Toutes les gouttes se voient, quelques-unes s'entendent : une proche, et pas avant que la précédente soit oubliée. */
   private drip(at: Vec2, mat: FloorMat) {
     if (this.time < this.dripAt || dist(at, this.player.pos) > 170) return; this.dripAt = this.time + this.rand.range(7, 15); this.sfx('drip', at, { gain: mat === 'water' ? .9 : .6 });
@@ -267,7 +274,12 @@ export class GameWorld implements World {
   get cameraPos(): Vec2 { return this.camera.pos; }
   get objectInHand() { return this.hand.item ? this.hand.pose[this.player.slot]! : undefined; }
   get leavingTo() { return this.leaving; }
-  run(script: Script) { return this.scripts.run(script); }
+  /** Un geste lancé par un souvenir lui appartient : il s'arrête avec lui si le joueur en sort. */
+  run(script: Script) { if (!this.echoScripting) return this.scripts.run(script); const stop = this.scripts.run(this.echoed(script)); this.echoRuns.push(stop); return stop; }
+  /** Déroule une part de souvenir : ce qu'elle crée est à lui, et ce qu'elle a emprunté est rendu même si on l'interrompt. */
+  private *echoed(gen: Script): Script {
+    try { for (;;) { const was = this.echoScripting; this.echoScripting = true; let n; try { n = gen.next(); } finally { this.echoScripting = was; } if (n.done) return; yield n.value; } } finally { gen.return(); }
+  }
   /** Le dernier fondu demandé l'emporte sur celui en cours. */
   *fade(to: number, seconds: number): Script { const run = ++this.fadeRuns, from = this.post.fade, n = Math.max(1, Math.round(seconds / DT)); for (let i = 1; i <= n && run === this.fadeRuns; i++) { this.post.fade = from + (to - from) * (i / n); yield 0; } }
   sfx(id: SfxId, at?: Vec2, o: SfxOpts = {}) { this.audio.sfx(id, at ? { x: at.x, y: at.y, ...o } : o); }
@@ -291,19 +303,31 @@ export class GameWorld implements World {
   playEcho(scene: EchoScene) {
     if (this.inEcho || this.inSnuff) return;
     const w = this, gen = scene.play(this); this.hushes.lift();
-    this.echoOf = { scene, stop: () => {} }; this.sfx('echo_in', this.player.pos); this.post.echoWave = .001;
+    this.echoOf = { scene, stop: () => {}, vignette: this.post.vignette }; this.sfx('echo_in', this.player.pos); this.post.echoWave = .001;
     // tout ce que l'écho crée lui appartient : contour doré, et disparition avec lui
     const body = (function* (): Script {
-      yield .5;
-      for (;;) { w.echoScripting = true; let n; try { n = gen.next(); } finally { w.echoScripting = false; } if (n.done) break; yield n.value; }
+      yield .5; yield* w.echoed(gen);
       for (const s of scene.sketches ?? []) w.sketch(s);
       w.flags['echo_' + scene.id] = 1; w.endEcho();
     })();
     this.echoOf.stop = this.scripts.run(body);
   }
-  private endEcho() { if (!this.echoOf) return; this.echoOf = null; this.sfx('echo_out', this.player.pos); this.post.echoWave = 0; for (const id of this.echoOwn) this.echoGone.set(id, 1); this.echoOwn.clear(); }
+  private endEcho() { if (!this.echoOf) return; this.echoOf = null; this.sfx('echo_out', this.player.pos); this.post.echoWave = 0; for (const id of this.echoOwn) this.echoGone.set(id, 1); this.echoOwn.clear(); this.echoRuns = []; }
+  /** Arrête la scène et tous les gestes qu'elle avait lancés. Chacun rend ce qu'il avait emprunté au lieu. */
+  private haltEcho() { this.echoOf!.stop(); for (const stop of this.echoRuns) stop(); this.camera.focus = null; }
+  /**
+   * Le joueur sort du souvenir avant la fin : l'image se dissipe comme à la fin, rien ne se dessine dans le carnet,
+   * et le même coup de cloche le rappellera, depuis le début, quand il voudra.
+   */
+  leaveEcho() {
+    const e = this.echoOf; if (!e) return; const w = this, had = [...this.extraSprites], dark = this.post.vignette; this.echoAmount = Math.max(this.echoAmount, this.post.echoWave * .8);
+    this.haltEcho(); this.endEcho();
+    // les petits dessins posés au mur s'en vont avec les ombres, sans sauter
+    const left = had.filter(s => !this.extraSprites.includes(s)).map(s => ({ s: { ...s }, a: s.alpha ?? 1 })); this.extraSprites.push(...left.map(q => q.s));
+    this.system.run((function* (): Script { for (let t = 0; t < 1; t += DT / .6) { for (const q of left) q.s.alpha = q.a * (1 - t); w.post.vignette = dark + (e.vignette - dark) * t; yield 0; } w.post.vignette = e.vignette; w.extraSprites = w.extraSprites.filter(s => !left.some(q => q.s === s)); })());
+  }
   /** Coupe net un souvenir en cours (extinction, changement de lieu). */
-  cancelEcho() { const e = this.echoOf; if (!e) return; e.stop(); this.endEcho(); for (const id of this.echoGone.keys()) this.puppets.delete(id); this.echoGone.clear(); this.echoAmount = 0; this.ambience.echo = 0; this.audio.echo(0); }
+  cancelEcho() { const e = this.echoOf; if (!e) return; this.haltEcho(); this.endEcho(); this.post.vignette = e.vignette; for (const id of this.echoGone.keys()) this.puppets.delete(id); this.echoGone.clear(); this.echoAmount = 0; this.ambience.echo = 0; this.audio.echo(0); }
   private updateEcho(dt: number) {
     const p = this.post; if (p.echoWave > 0) { p.echoWave += dt / 1.05; if (p.echoWave >= 1) { p.echoWave = 0; if (this.inEcho) this.echoAmount = 1; } }
     if (!this.inEcho && this.echoAmount > 0) this.echoAmount = Math.max(0, this.echoAmount - dt / .9);
@@ -331,7 +355,9 @@ export class GameWorld implements World {
   /** Gestes de base, chacun à sa première utilité. L'interface n'en montre qu'un à la fois et oublie ceux déjà faits. */
   private teach() {
     const p = this.player, h = this.hand, l = this.lantern;
-    if (this.hero.speed > 30) this.did('move'); if (p.veiled) this.did('veil'); if (p.raised) this.did('raise'); if (p.frozen || this.inEcho || this.inSnuff || this.hero.busy) return;
+    if (this.hero.speed > 30) this.did('move'); if (p.veiled) this.did('veil'); if (p.raised) this.did('raise');
+    if (this.echoOf && this.post.echoWave > 0 && this.flags['echo_' + this.echoOf.scene.id]) this.hint('cancel'); // un souvenir déjà vu en entier : on montre comment en sortir
+    if (p.frozen || this.inEcho || this.inSnuff || this.hero.busy) return;
     if (this.time > 1.5 && this.hero.speed < 1) this.hint('move');
     if (!l.carried && this.lamp.near && this.hero.speed < 40) this.hint('lantern', { ...l.pos, z: l.pos.z + 18 });
     if (h.item && h.ghost?.ok) { const g = { ...h.ghost, z: h.ghost.z + 34 };
@@ -345,6 +371,17 @@ export class GameWorld implements World {
   }
   crow(at: Vec2, opts: Parameters<World['crow']>[1] = {}) { this.crowBird.summon(at, opts); }
   sketch(id: string) { if (this.journal.includes(id)) return; this.journal.push(id); this.sfx('journal_sketch', undefined, { gain: .6 }); }
+  /**
+   * Plus rien de ce qu'il porte ne servira : le sac se vide, et ce qui reste dans le lieu n'est plus que du décor.
+   * La suite se souvient de ce qu'il avait gardé jusque-là (`kept`). `quiet` : sans rien montrer, pour une partie qu'on reprend.
+   */
+  unload(quiet = false) {
+    const p = this.player, gone = p.bag.flatMap((id, pocket): Shed[] => id ? [{ pocket, id, ...this.hand.pose[pocket]! }] : []), held = this.hand.carried();
+    for (const m of this.meta.values()) m.pickable = false; this.hand.reset(); if (!gone.length) return;
+    for (const g of gone) { this.flags['garde_' + g.id] = 1; p.bag[g.pocket] = null; }
+    if (quiet) return; this.deps.onShed?.(gone); this.sfx('bag_open', p.pos, { gain: .8 }); this.sfx('cape', p.pos, { gain: .5, rate: .8, delay: .7 }); if (held) this.burst('ash', held.pos, 10);
+  }
+  kept(id: ItemId) { return this.player.bag.includes(id) || !!this.flags['garde_' + id]; }
   checkpoint(id: string) { this.checkpointId = id; this.deps.onSave?.({ version: 1, level: this.level.id, checkpoint: id, ...this.progress() }); }
   snuff(by?: Watcher) { this.snuffing.start(by); }
   releaseHeroFade() { const w = this; this.system.run((function* (): Script { while (w.heroFade > 0) { w.heroFade = Math.max(0, w.heroFade - DT / .5); yield 0; } })()); }

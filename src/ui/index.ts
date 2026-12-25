@@ -20,6 +20,8 @@
  *                 tant que c'est utile ; un seul appel tient 7 s. 'move' et 'aim' dessinent les touches de marche et de visée.
  *   FIN           ui.endCard()                             carton de fin d'épisode, puis ui.update rend 'title'
  *   CONFORT       ui.options.reduceShake / reduceFlash : à respecter dans post.shake / post.flash.
+ *   LIVRE         ui.drawHud(world) lit world.journal : à chaque croquis ajouté, le livre monte seul au bord de l'image avec sa touche,
+ *                 puis son signet dépasse tant qu'un dessin n'a pas été regardé. On l'ouvre aussi depuis la pause.
  *   ROBOTS        input.inject('confirm' | 'up' | 'down' | 'cancel', ...) pilote tous les menus.
  *
  * L'interface s'occupe seule : des volumes audio, du plein écran, de la vibration, de l'enregistrement des options et des touches,
@@ -32,6 +34,7 @@
  */
 import type { Action, AudioEngine, Flip, ItemId, Scene, Vec2, Vec3 } from '../core/types';
 import type { CharId, CharSet } from '../art/chars';
+import type { Shed } from '../world/index';
 import { VIEW_H, VIEW_W } from '../core/types';
 import { ACTIONS, type GameInput } from '../input/input';
 import { bayer, Buf, clamp, easeOut, hex, INK, IVORY, smooth } from './gfx';
@@ -42,6 +45,7 @@ import { Journal } from './journal';
 import { Menus } from './menus';
 import { canFull, fitView, lastFull, loadOptions, saveOptions, type Fit, type Options } from './options';
 import { tr, type Key } from './strings';
+import { sketchId } from './sketches';
 import { Accueil, type Acte } from './accueil';
 import { Enseigne, flammeche } from './enseigne';
 import { CartonDeFin } from './fin';
@@ -53,7 +57,7 @@ export type HintId = Action | 'move' | 'aim';
 export type TitleChoice = 'continue' | 'new' | 'quit';
 export type OverlayChoice = 'resume' | 'title';
 /** Ce que l'interface lit du monde : `World` convient tel quel. `hand` : objet sorti du sac et son orientation, par emplacement. */
-export interface HudWorld { player: { pos: Vec2; z: number; bag: (ItemId | null)[]; slot: number }; hand?: { out: boolean; pose?: { yaw: number; flip: Flip }[] } }
+export interface HudWorld { player: { pos: Vec2; z: number; bag: (ItemId | null)[]; slot: number; frozen?: boolean }; hand?: { out: boolean; pose?: { yaw: number; flip: Flip }[] }; /** croquis du carnet, dans l'ordre */ journal?: readonly string[]; inEcho?: boolean }
 
 export interface UI {
   readonly options: Options;
@@ -73,6 +77,10 @@ export interface UI {
   update(dt: number): OverlayChoice | null;
   drawHud(world: HudWorld | null, cam?: Vec2): void;
   showBag(full?: boolean): void;
+  /** ces objets ont quitté le sac pour toujours : ils y tombent en cendre */
+  shed(gone: readonly Shed[]): void;
+  /** Échap a fait sortir du plein écran sans passer par le jeu : rendre vrai si le jeu s'en sert, sinon c'est la pause */
+  onEscape: (() => boolean) | null;
   showHint(id: HintId, at?: Vec3): void;
   hideHint(id: HintId): void;
   /** gestes appris ; l'interface les garde seule, on ne les change que pour les essais */
@@ -97,7 +105,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
   canvas.width = VIEW_W; canvas.height = VIEW_H; canvas.style.imageRendering = 'pixelated';
 
   // ───── mémoire et réglages ─────
-  const hud = new Hud(input, options);
+  const hud = new Hud(input, options, all => all.some(s => { const id = sketchId(s); return !!id && !journal.known.has(id); }));
   const remember = () => { try { localStorage.setItem(MEMORY, JSON.stringify({ hints: [...hud.learned], seen: [...journal.known] })); } catch { /* navigation privée */ } };
   const journal = new Journal(input, audio, remember); let known = 0;
   try { const m = JSON.parse(localStorage.getItem(MEMORY) ?? '{}') as { hints?: HintId[]; seen?: string[] }; m.hints?.forEach(h => hud.learned.add(h)); m.seen?.forEach(x => journal.known.add(x)); known = hud.learned.size; } catch { /* abîmée : on réapprend */ }
@@ -116,7 +124,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
   document.addEventListener('fullscreenchange', () => {
     const on = !!document.fullscreenElement, left = !on && options.fullscreen; options.fullscreen = on; saveOptions(options); onOptions?.(options);
     // Échap a fait sortir du plein écran sans prévenir le jeu : le joueur voulait la pause, il l'a
-    if (left && screen === null) { ui.openPause(); input.clear(); }
+    if (left && screen === null) { if (!ui.onEscape?.()) ui.openPause(); input.clear(); }
   });
   // il jouait en plein écran la dernière fois : son premier geste l'y ramène
   const back = () => { for (const g of ['pointerdown', 'keydown']) window.removeEventListener(g, back); if (again) { options.fullscreen = true; changed(); } again = false; };
@@ -147,8 +155,11 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
   // ───── carton de fin ─────
   let end: { scene: CartonDeFin; t: number } | null = null, final: CartonDeFin | null = null;
 
+  /** ce que le joueur a déjà dans le carnet, pour l'ouvrir depuis la pause */
+  let drawn: readonly string[] = [];
+
   const ui: UI = {
-    options,
+    options, onEscape: null,
     get onOptions() { return onOptions; }, set onOptions(f) { onOptions = f; f?.(options); },
     get screen() { return screen; }, get blocking() { return screen !== null; },
 
@@ -202,13 +213,14 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
     },
 
     openPause() { if (screen) return; screen = 'pause'; menus.push('pause'); audio.sfx('ui_ok', { rate: .8 }); },
-    openJournal(sketches) { if (screen) return; screen = 'journal'; journal.show(sketches); },
+    openJournal(sketches) { if (screen) return; screen = 'journal'; hud.livre.opened(); hud.learned.add('journal'); journal.show(sketches); },
     endCard() { final ??= new CartonDeFin(); final.reset(); end = { scene: final, t: 0 }; screen = 'end'; },
 
     update(dt) {
       stale = true; padWake();
       if (screen === 'pause') {
         const r = menus.update(dt); if (r === 'resume' || r === 'title') { menus.close(); screen = null; input.clear(); return r; }
+        if (r === 'journal') { menus.close(); screen = null; input.clear(); ui.openJournal(drawn); }
       } else menus.update(dt);
       const shut = journal.update(dt); if (screen === 'journal' && shut) { journal.close(); screen = null; input.clear(); return 'resume'; }
       if (screen === 'end' && end) {
@@ -220,12 +232,13 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
     },
 
     drawHud(world, cam = { x: 0, y: 0 }) {
+      if (world?.journal) drawn = world.journal;
       if (screen && !stale) return; // écran fixe ou navigateur plus rapide que le pas du jeu : l'image est déjà là
       buf.clear();
       if (end) drawEnd(end); else if (journal.visible) journal.draw(buf, options.reduceFlash); else { hud.draw(buf, world, cam); if (menus.visible) menus.draw(buf, false); }
       flush();
     },
-    showBag: full => hud.showBag(full), showHint: (id, at) => hud.show(id, at ?? null), hideHint: id => hud.hide(id), get hints() { return [...hud.learned]; }, set hints(done) { hud.learned.clear(); for (const h of done) hud.learned.add(h); }, settle: () => hud.forget(),
+    showBag: full => hud.showBag(full), shed: gone => hud.shed(gone), showHint: (id, at) => hud.show(id, at ?? null), hideHint: id => hud.hide(id), get hints() { return [...hud.learned]; }, set hints(done) { hud.learned.clear(); for (const h of done) hud.learned.add(h); }, settle: () => hud.forget(),
 
     fit(winW, winH, dpr) {
       const r = fitView(winW, winH, dpr || 1, options.scale), whole = Number.isInteger(r.scale), z = whole ? 1 : Math.ceil(r.scale);

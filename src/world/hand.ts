@@ -73,7 +73,7 @@ export class Hand {
     // préférence au dernier objet manié, pour défaire d'un geste ; elle tombe dès qu'on s'en éloigne
     const last = this.last === null ? null : w.object(this.last); if (!last || dist(last.pos, p.pos) > REACH) this.last = null;
     if (this.out && !p.bag[p.slot]) this.out = false;
-    if (this.out && inp.pressed('cancel')) this.stow();
+    if (this.out && inp.pressed('cancel') && !w.left) this.stow();
 
     const ptr = this.pointer(dt), turn = (inp.pressed('rotR') ? 1 : 0) - (inp.pressed('rotL') ? 1 : 0), flip = inp.pressed('flip');
     if (turn && (this.item || this.target)) w.did('rotR'); if (flip && (this.item || this.target)) w.did('flip');

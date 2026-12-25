@@ -19,7 +19,7 @@ interface Row {
 }
 const act = (id: string, label: Key): Row => ({ id, label });
 const ROWS: Record<PageId, Row[]> = {
-  pause: [act('resume', 'resume'), ...(canFull() ? [{ id: 'fullscreen', label: 'fullscreen', toggle: 'fullscreen' } satisfies Row] : []), act('options', 'options'), act('title', 'toTitle')],
+  pause: [act('resume', 'resume'), act('journal', 'journal'), ...(canFull() ? [{ id: 'fullscreen', label: 'fullscreen', toggle: 'fullscreen' } satisfies Row] : []), act('options', 'options'), act('title', 'toTitle')],
   options: [
     { id: 'lang', label: 'lang', choice: 'lang' }, { id: 'master', label: 'master', slider: 'master' }, { id: 'music', label: 'music', slider: 'music' }, { id: 'sfx', label: 'sfx', slider: 'sfx' },
     { id: 'fullscreen', label: 'fullscreen', toggle: 'fullscreen' }, { id: 'scale', label: 'scale', choice: 'scale' }, { id: 'bright', label: 'bright', slider: 'bright' },
@@ -69,7 +69,7 @@ export class Menus {
 
   private rowY(p: PageId, i: number) { const l = LAYOUT[p], rows = ROWS[p]; return l.y + i * l.pitch + (rows[i]?.id === 'back' && rows.length > 2 ? (p === 'keys' ? 1 : 6) : 0) + (p === 'keys' && i >= REMAPPABLE.length ? 4 : 0); }
 
-  /** Renvoie l'identifiant de la ligne activée quand elle concerne l'extérieur : resume, title, yes, no, closed. */
+  /** Renvoie l'identifiant de la ligne activée quand elle concerne l'extérieur : resume, journal, title, yes, no, closed. */
   update(dt: number): string | null {
     this.time += dt; this.a = clamp(this.a + (this.open ? dt / .22 : -dt / .16)); this.pageT = Math.min(1, this.pageT + dt / .28); this.refused = Math.max(0, this.refused - dt * 4);
     const top = this.stack[this.stack.length - 1]; if (!top) { this.lamp.k = Math.max(0, this.lamp.k - dt / .12); return null; }

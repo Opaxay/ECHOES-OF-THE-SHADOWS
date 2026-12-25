@@ -38,7 +38,8 @@ class Game {
     await this.renderer.init(canvas); this.renderer.registerModels(Object.values(MODELS)); prepareShapes();
     this.ui = createUI({ canvas: overlay, input: this.input, audio, chars }); this.input.attach(overlay, this.ui.toView);
     this.world = createWorld({ audio, input: this.input, models: MODELS, chars,
-      onGoto: (l, c) => { void this.open(l, c); }, onSave: d => { if (!params.has('level')) saveGame(d); }, onHint: (id, at) => { if (!this.ui.blocking) this.ui.showHint(id, at); }, onDid: id => { this.ui.hints = [...this.ui.hints, id]; }, onEnd: () => { this.ui.endCard(); }, onFull: () => { this.ui.showBag(true); } });
+      onGoto: (l, c) => { void this.open(l, c); }, onSave: d => { if (!params.has('level')) saveGame(d); }, onHint: (id, at) => { if (!this.ui.blocking) this.ui.showHint(id, at); }, onDid: id => { this.ui.hints = [...this.ui.hints, id]; }, onEnd: () => { this.ui.endCard(); }, onFull: () => { this.ui.showBag(true); }, onShed: gone => { this.ui.shed(gone); } });
+    this.ui.onEscape = () => { if (this.phase !== 'play' || !this.world.inEcho) return false; this.world.leaveEcho(); return true; };
     this.ui.onOptions = () => { this.layout(); };
     addEventListener('resize', () => { this.layout(); });
     // lien direct vers un lieu, pour les essais : ?level=lavoir&at=start
@@ -70,8 +71,8 @@ class Game {
     const c = ui.update(DT); if (c === 'title') { void this.title(); return; }
     // un lieu ouvert directement (essais) laisse le titre ouvert derrière lui : il ne fige rien
     if (ui.blocking && ui.screen !== 'title') return;
-    // Échap range d'abord l'objet en main ; la pause vient au second appui
-    const handy = world.hand.item !== null && input.pressed('cancel'), lost = input.takeBlur();
+    // Échap fait d'abord sortir d'un souvenir, puis range l'objet en main ; la pause vient à l'appui suivant
+    const handy = (world.inEcho || world.hand.item !== null) && input.pressed('cancel'), lost = input.takeBlur();
     if ((input.pressed('pause') && !handy) || (lost && !this.manual)) { ui.openPause(); return; }
     if (input.pressed('journal') && !world.player.frozen && !world.inSnuff) { ui.openJournal(world.journal); return; }
     world.step(); if (world.inSnuff !== this.dark) { this.dark = world.inSnuff; if (this.dark) ui.settle(); } // rien ne se lit par-dessus l'extinction

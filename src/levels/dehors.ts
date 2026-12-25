@@ -68,7 +68,7 @@ export default function dehors(): Level {
     for (let i = 1; i < VACILLE.length; i++) { const [t0, k0] = VACILLE[i - 1]!, [t1, k1] = VACILLE[i]!; yield* pendant(t1 - t0, k => { soleil = k0 + (k1 - k0) * k; }); }
     yield 2.2; souffler(vent); yield .5; envol(); jouer('ciel', 5); p.frozen = true; p.facing = 'n'; yield 1.6; p.anim = 'look_up'; yield 5.2; jouer('silence', 1.6); yield 1.5; w.endEpisode();
   }
-  function objet(): ItemId { const b = w.player.bag; return BUTIN.find(i => !b.includes(i) && !(i === 'balle' && w.flags.puits_chien === 1)) ?? 'cerfvolant'; }
+  function objet(): ItemId { return BUTIN.find(i => !w.kept(i) && !(i === 'balle' && w.flags.puits_chien === 1)) ?? 'cerfvolant'; }
   /** Il était là depuis un moment, sur l'arbre aux lampes. */
   function poser() { corbeau = 1; w.crow(S.corbeau_arbre!, { carrying: objet(), z: PERCHOIR, seconds: 1e4 }); }
   function envol() { if (corbeau !== 1) return; corbeau = 2; w.crow(S.corbeau_arbre!, { carrying: objet(), z: PERCHOIR, perched: true, seconds: .05 }); w.audio.sfx('crow', { ...S.corbeau_arbre!, gain: .7 }); w.sketch('corbeau'); }
@@ -76,7 +76,7 @@ export default function dehors(): Level {
   return {
     id: 'dehors', room: DEHORS, echoes: [],
     init(monde, point) {
-      w = monde; const p = w.player; juste = (w.flags.seuil ?? 1) >= 0; p.facing = 'n'; p.frozen = true; w.audio.hush?.({ depth: 1, fade: 0 }); jouer('silence', .1); vent = juste ? .4 : .55; souffler(1.3); w.checkpoint(point);
+      w = monde; const p = w.player; juste = (w.flags.seuil ?? 1) >= 0; p.facing = 'n'; p.frozen = true; w.unload(true); w.audio.hush?.({ depth: 1, fade: 0 }); jouer('silence', .1); vent = juste ? .4 : .55; souffler(1.3); w.checkpoint(point);
       w.puppet('voisine', { kind: 'mere', x: 582, screenId: 'facade', anim: 'debout', facing: -1, eyes: .35, scale: .9 }); w.puppet('petit', { kind: 'enfant', x: 597, screenId: 'facade', anim: 'debout', facing: -1, eyes: .35, scale: .94 });
       w.run((function* (): Script {
         // mille ans de nuit, puis ça : les yeux mettent du temps à voir la ville

@@ -82,3 +82,6 @@ Outil : `Silence`, `SilenceZone` (types.ts). Un silence ne vaut que s'il est rar
 | Seuil | elle le reconnaît et ne pousse plus ; jusqu'à la porte | retrait partiel, `corps` + `knock` | la porte |
 | Dehors | la porte s'ouvre sur la lumière | total, court | le vent, qui se lève en 3,5 s |
 | Partout | capture : la lanterne éteinte | total, 2 s | le monde revient seul |
+
+## Ce que la partie retient des objets
+Dès que la chambre est jouée (porte ouverte ou fuite), le sac se vide (`World.unload`) et chaque objet qu'il contenait laisse un drapeau `garde_<objet>`. L'épilogue lit `w.kept(objet)`, jamais le sac : ce que le corbeau rapporte est donc le même qu'avant. Un prochain épisode qui veut savoir ce que le joueur avait gardé lit ces drapeaux.

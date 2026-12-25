@@ -1,5 +1,5 @@
 /**
- * EN JEU : le sac et les touches, et rien d'autre. Jamais un mot, jamais une jauge.
+ * EN JEU : le sac, le livre et les touches, et rien d'autre. Jamais un mot, jamais une jauge.
  * Le sac est un pan de la cape du héros : quatre poches cousues qui se déroulent quand on s'en sert, puis s'en vont.
  * L'objet choisi est vu à contre-jour, comme tout ce qui compte dans ce monde.
  */
@@ -10,10 +10,14 @@ import type { GameInput } from '../input/input';
 import { bayer, Buf, clamp, easeOut, hash, hex, RAMP, smooth } from './gfx';
 import { codeFor, drawIcon, ICON_H, iconWidth } from './icons';
 import type { Options } from './options';
+import { Livre } from './livre';
 import type { HintId, HudWorld } from './index';
+import type { Shed } from '../world/index';
 
 const POCKET = 32, BAG_W = POCKET * 4 + 9, BAG_H = 37;
 const STAY = 2.1;
+/** Un objet devenu inutile s'effrite dans sa poche : attente, écart d'une poche à l'autre, durée. */
+const ASH = { wait: .55, gap: .22, last: 1.1 };
 /** Gestes que l'on maintient : l'icône reste enfoncée plus longtemps. */
 const HELD = new Set<HintId>(['veil', 'raise']);
 
@@ -21,16 +25,19 @@ interface Hint { id: HintId; at: Vec3 | null; ttl: number; age: number; done: bo
 
 export class Hud {
   private time = 0; private bagT = 0; private stay = 0; private sel = 0; private shake = 0;
-  private seen = ''; private readonly bump = [0, 0, 0, 0];
+  private seen = ''; private readonly bump = [0, 0, 0, 0]; private ash: (Shed & { t: number })[] = [];
   private hint: Hint | null = null; readonly learned = new Set<string>();
   private readonly cloth = this.weave();
-  constructor(private readonly input: GameInput, private readonly options: Options) {}
+  readonly livre: Livre;
+  constructor(private readonly input: GameInput, private readonly options: Options, unread: (sketches: readonly string[]) => boolean) { this.livre = new Livre(input, options, unread, () => this.learned.has('journal')); }
 
   // ───── sac ─────
   showBag(full = false) { this.stay = STAY; if (full) this.shake = 1; }
+  /** Ces objets ne serviront plus : le sac se déroule et ils y tombent en cendre, l'un après l'autre. */
+  shed(gone: readonly Shed[]) { this.ash = gone.map((g, n) => ({ ...g, t: -(ASH.wait + n * ASH.gap) / ASH.last })); this.stay = ASH.wait + gone.length * ASH.gap + ASH.last + .6; }
   private watch(w: HudWorld) {
     const p = w.player, h = w.hand, pose = h?.out ? h.pose?.[p.slot] : undefined, key = `${p.bag.join()}|${p.slot}|${h?.out ? 1 : 0}|${pose ? `${pose.yaw},${pose.flip}` : ''}`;
-    if (key === this.seen) return; const first = this.seen === ''; if (!first) { const was = this.seen.split('|')[0]!.split(','); p.bag.forEach((it, i) => { if ((it ?? '') !== was[i]) this.bump[i] = 1; }); this.stay = STAY; } this.seen = key;
+    if (key === this.seen) return; const first = this.seen === ''; if (!first) { const was = this.seen.split('|')[0]!.split(','); p.bag.forEach((it, i) => { if ((it ?? '') !== was[i]) this.bump[i] = 1; }); this.stay = Math.max(this.stay, STAY); } this.seen = key;
   }
   /** Le pan d'étoffe, tissé une fois : bords effilochés, coutures, plis. */
   private weave() {
@@ -52,13 +59,23 @@ export class Hud {
     const p = w.player, out = !!w.hand?.out, x0 = 240 - (this.cloth.w >> 1) + (this.shake > 0 ? Math.round(Math.sin(this.shake * 22) * 3 * this.shake) : 0), y0 = 270 - Math.round((BAG_H - 1) * k) - 3;
     b.blit(this.cloth, x0, y0);
     for (let i = 0; i < 4; i++) {
-      const px = x0 + 9 + i * POCKET, py = y0 + 6 - Math.round(Math.sin(this.bump[i]! * Math.PI) * 3), near = clamp(1 - Math.abs(this.sel - i)), it = p.bag[i] ?? null, glow = near * (it ? (out && i === p.slot ? 1 : .72) : .3);
+      const px = x0 + 9 + i * POCKET, py = y0 + 6 - Math.round(Math.sin(this.bump[i]! * Math.PI) * 3), near = clamp(1 - Math.abs(this.sel - i)), it = p.bag[i] ?? null, dust = this.ash.find(a => a.pocket === i), glow = dust ? .3 + .42 * (1 - clamp(dust.t)) : near * (it ? (out && i === p.slot ? 1 : .72) : .3);
       if (glow > .02) for (let y = 1; y < POCKET - 5; y++) for (let x = 1; x < POCKET - 3; x++) {
         const r = Math.hypot(x - 14.5, (y - 17) * 1.05) / 19, t = glow * (1.02 - r * r * .85) + (bayer(x, y) - .5) * .16; if (t > .12) b.set(px + x, py + y, RAMP.pierre[Math.round(clamp(t) * 7)]!);
       }
+      if (dust) this.crumble(b, dust, px, py);
       if (!it) continue;
       const pose = w.hand?.pose?.[i] ?? { yaw: 0, flip: 0 as Flip }, s = icon(it, pose.yaw, pose.flip), dark = hex('0d0b1e'), X = px + 14 - (s.w >> 1), Y = py + 27 - s.h - Math.max(0, (24 - s.h) >> 1);
       for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.on[y * s.w + x]) b.set(X + x, Y + y, near > .4 ? dark : (y === 0 || !s.on[(y - 1) * s.w + x]) ? hex('a8b8e0') : hex('5f7cc8'));
+    }
+  }
+
+  /** La silhouette se défait du haut vers le bas ; chaque grain tombe au fond de la poche et s'éteint. */
+  private crumble(b: Buf, a: Shed & { t: number }, px: number, py: number) {
+    const s = icon(a.id, a.yaw, a.flip), X = px + 14 - (s.w >> 1), Y = py + 27 - s.h - Math.max(0, (24 - s.h) >> 1), t = clamp(a.t);
+    for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+      if (!s.on[y * s.w + x]) continue; const go = .62 * (y / s.h) * .7 + hash(x, y, 3) * .26, f = t - go; if (f <= 0) { b.set(X + x, Y + y, hex('0d0b1e')); continue; }
+      if (hash(x, y, 9) > .5) continue; const Y1 = Y + y + f * f * 90, X1 = X + x + (hash(x, y, 4) - .5) * f * 14; if (Y1 < py + 27 && f < .42 && X1 > px + 1 && X1 < px + POCKET - 4) b.set(X1, Y1, f < .12 ? hex('0d0b1e') : f < .26 ? hex('5a3560') : hex('8f4a5c'));
     }
   }
 
@@ -98,16 +115,17 @@ export class Hud {
   update(dt: number) {
     this.time += dt; this.stay = Math.max(0, this.stay - dt); this.shake = Math.max(0, this.shake - dt * 2.6); this.bagT = clamp(this.bagT + (this.stay > 0 ? dt / .2 : -dt / .32));
     for (let i = 0; i < 4; i++) this.bump[i] = Math.max(0, this.bump[i]! - dt / .3);
+    for (const a of this.ash) a.t += dt / ASH.last; this.ash = this.ash.filter(a => a.t < 1); this.livre.update(dt);
     const h = this.hint; if (!h) return; h.age += dt; h.ttl -= dt;
     if (!h.done && this.performed(h.id)) { h.done = true; this.learned.add(h.id); }
     if (h.done || h.ttl <= 0) { h.out += dt / .35; if (h.out >= 1) this.hint = null; }
   }
   draw(b: Buf, w: HudWorld | null, cam: Vec2) {
-    if (w) { this.watch(w); this.sel += (w.player.slot - this.sel) * .3; if (Math.abs(w.player.slot - this.sel) < .02) this.sel = w.player.slot; this.drawBag(b, w); }
+    if (w) { this.watch(w); this.sel += (w.player.slot - this.sel) * .3; if (Math.abs(w.player.slot - this.sel) < .02) this.sel = w.player.slot; this.drawBag(b, w); this.livre.watch(w.journal ?? [], !!w.player.frozen, !!w.inEcho); this.livre.draw(b); }
     this.drawHint(b, w, cam);
   }
   /** Oublie l'état du sac (changement de lieu) : il ne doit pas surgir tout seul. */
-  forget() { this.seen = ''; this.stay = 0; this.hint = null; }
+  forget() { this.seen = ''; this.stay = 0; this.hint = null; this.ash = []; this.livre.forget(); }
 }
 
 interface Icon { w: number; h: number; on: Uint8Array }

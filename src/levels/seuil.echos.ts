@@ -26,6 +26,8 @@ export interface Regie {
   jour(k: number): void;
   /** le monde se tait ; null : un son précis vient de le rouvrir */
   silence(q: Silence | null): void;
+  /** le souvenir s'arrête avant sa fin : le lieu revient en douceur à ce qu'il était */
+  coupe(): void;
 }
 
 export function* pendant(s: number, f: (k: number) => void): Script { for (let t = 0; t < s; t += PAS) { f(t / s); yield 0; } f(1); }
@@ -46,7 +48,7 @@ export function echos(r: Regie): EchoScene[] {
   const scene = (id: string, r0: number, sketches: string[], x: number, jeu: (o: Outils) => Script): EchoScene => ({
     id, at: S[id]!, r: r0, sketches,
     *play(w) {
-      const prets: DrawSprite[] = []; r.musique('echo', 1.2); r.presente(.35); cadrer(w, x);
+      const prets: DrawSprite[] = []; let fini = false; r.musique('echo', 1.2); r.presente(.35); cadrer(w, x);
       try {
         yield* jeu({
           w,
@@ -54,8 +56,8 @@ export function echos(r: Regie): EchoScene[] {
           dessin: (frame, q, z = 0, alpha = 0) => { const d: DrawSprite = { frame, x: Math.round(q), y: MUR + 1, z, alpha }; prets.push(d); w.extraSprites.push(d); return d; },
           paraitre: (s, ...l) => pendant(s, k => { for (const p of l) p.alpha = k; }),
           partir: (s, ...l) => { const a = l.map(p => p.alpha ?? 1); return pendant(s, k => { l.forEach((p, i) => { p.alpha = a[i]! * (1 - k); }); }); },
-        });
-      } finally { r.silence(null); w.extraSprites = w.extraSprites.filter(d => !prets.includes(d)); r.presente(1); r.feu(0); r.jour(1); w.camera.focus = null; }
+        }); fini = true;
+      } finally { r.silence(null); w.extraSprites = w.extraSprites.filter(d => !prets.includes(d)); r.presente(1); if (fini) { r.feu(0); r.jour(1); } else r.coupe(); w.camera.focus = null; }
     },
   });
 

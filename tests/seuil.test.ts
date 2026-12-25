@@ -48,6 +48,19 @@ describe('le seuil', { timeout: 60_000 }, () => {
       const q = start(seuil(), 'fuite', [], { ...w.flags }); expect(q.r.use('porte')).toBe(true); expect(q.r.until(() => q.w.flags.seuil === -1 && !q.w.player.frozen, 30)).toBe(true); q.sort(); expect(q.gone).toEqual(['dehors:porte']);
     }
   });
+  it('la porte ouverte, le sac se vide : rien d\'inutile ne reste ni ne se reprend, et la suite sait ce qu\'il avait gardé', () => {
+    const p = start(seuil(), 'start', ['manteau', 'balle', 'cerfvolant'], ferme), { w, r, son } = p; expect(r.pick('pot')).toBe(true); p.pose('manteau'); p.pose('balle'); r.putLantern(716, 252); r.wait(8); p.frappe(); expect(w.flags.seuil).toBe(1);
+    // tant qu'elle n'a pas ouvert, il porte encore tout ; la main pleine n'y change rien
+    expect(w.player.bag.filter(Boolean).sort()).toEqual(['cerfvolant', 'pot']); expect(p.libre()).toBe(true); expect(w.player.bag).toEqual([null, null, null, null]); expect(w.hand.item).toBeNull(); expect(son.tu).toBeNull();
+    expect(w.kept('pot') && w.kept('cerfvolant')).toBe(true); expect(w.kept('manteau')).toBe(false); expect(w.objects.filter(o => w.pickable(o))).toEqual([]); expect(r.pick('balle')).toBe(false); expect(w.hotspots.filter(h => h.enabled)).toEqual([]);
+    const s = p.saves.at(-1)!; expect(s.checkpoint).toBe('ouverte'); expect(s.bag).toEqual([]); expect(s.flags.garde_pot).toBe(1);
+    // une partie d'avant, sac encore plein : il se vide sans rien montrer
+    const q = start(seuil(), 'ouverte', ['pot', 'balle'], { ...ferme, seuil: 1 }); expect(q.w.player.bag).toEqual([null, null, null, null]); expect(q.w.kept('balle')).toBe(true); expect(q.w.objects.filter(o => q.w.pickable(o))).toEqual([]);
+  });
+  it('elle s\'est enfuie : plus rien à composer, plus rien à prendre, seulement la porte', () => {
+    const p = start(seuil(), 'start', ['seau', 'balle'], ferme), { w, r } = p; p.pose('seau', { x: 658, y: 206 }, 8, 1); r.putLantern(662, 238); expect(r.until(() => !!w.flags.seuil_fuite, 14)).toBe(true); expect(p.libre()).toBe(true); r.wait(.5);
+    expect(w.player.bag).toEqual([null, null, null, null]); expect(w.objects.filter(o => w.pickable(o))).toEqual([]); expect(w.hotspots.filter(h => h.enabled).map(h => h.id).sort()).toEqual(['porte', 'porte_e', 'volets']); expect(p.saves.at(-1)?.checkpoint).toBe('fuite');
+  });
   it('les quatre souvenirs, dans le désordre : rien ne reste fermé, ni l\'image ni le son', () => {
     const p = start(seuil(), 'start', ['manteau', 'balle', 'seau', 'chaise']), { w, r, son } = p;
     for (const [x, y] of [[715, 196], [118, 210], [500, 192], [398, 266]] as const) { r.walkTo(x, y, { near: 5 }); expect(r.echo(80), String(x)).toBe(true); r.wait(1); expect(son.tu).toBeNull(); expect(w.player.frozen).toBe(false); }
@@ -63,6 +76,10 @@ describe('le seuil', { timeout: 60_000 }, () => {
 });
 
 describe('dehors', { timeout: 60_000 }, () => {
+  it('ce que l\'oiseau rapporte dépend de ce qu\'on avait gardé, sac vidé ou non', () => {
+    const bec = (sac: ItemId[], plus: Record<string, number>) => { const { w, r } = start(dehors(), 'porte', sac, { seuil: 1, ...plus }); expect(w.player.bag).toEqual([null, null, null, null]); r.wait(5); r.walkTo(740, 236, { near: 6, seconds: 60 }); r.wait(3); return w.crowAt?.carrying; };
+    expect(bec([], {})).toBe('cerfvolant'); expect(bec(['cerfvolant'], {})).toBe('balle'); expect(bec([], { garde_cerfvolant: 1 })).toBe('balle'); expect(bec([], { garde_cerfvolant: 1, garde_balle: 1 })).toBe('manteau');
+  });
   it('les deux façons d\'y arriver finissent une seule fois, même en revenant sur ses pas', () => {
     for (const issue of [1, -1]) {
       const { r, son, log } = start(dehors(), 'porte', ['seau'], { seuil: issue }); expect(son.tu?.depth).toBe(1); r.wait(4.5); expect(son.tu).toBeNull(); expect(son.fins).toBe(0);

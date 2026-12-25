@@ -29,7 +29,9 @@ L'ombre dépend vraiment de la 3D : tourner l'objet, déplacer la lanterne, la p
 Verbes : marcher, porter/poser/lever/voiler la lanterne, ramasser (sac de **4** objets), poser, tourner (16 crans), basculer (debout, envers, couché), sonner la cloche, ouvrir le carnet.
 - **Lanterne** : portée ~150 px. Posée, elle reste allumée et te laisse dans le noir. Voilée, elle n'éclaire presque plus et ne se voit plus.
 - **Cloche** : réveille l'écho du lieu (scène du passé jouée par les ombres) et s'entend de loin.
-- **Carnet** : le héros y dessine seul des croquis de ce qu'il a vu. Aucun mot, aucune solution.
+- **Livre des souvenirs** : le héros y dessine seul des croquis de ce qu'il a vu. Aucun mot, aucune solution. À chaque nouveau dessin, un petit livre monte en bas à droite, avec la touche ; son signet dépasse tant que le dessin n'a pas été regardé. On l'ouvre aussi depuis la pause.
+- **Sac** : ce qui ne sert plus à rien le quitte tout seul et tombe en cendre. Aucun objet ramassable ne reste sans usage.
+- **Souvenirs** : on peut en sortir à tout moment. La cloche les rejoue depuis le début.
 - **Veilleurs** : géants aveugles, une cloche de bronze à la place de la tête. Ils sentent la lumière (chaleur) et le bruit, pas les ombres. S'ils t'atteignent, ils éteignent ta lanterne, avec une violence d'exécution. Tu te réveilles un peu plus tôt, l'énigme garde son état.
 
 ## Contrôles
@@ -45,7 +47,8 @@ Verbes : marcher, porter/poser/lever/voiler la lanterne, ramasser (sac de **4** 
 | Tourner l'objet | molette, ou R / Maj+R | LB / RB |
 | Basculer l'objet | T | clic stick droit |
 | Emplacements du sac | 1-4 | croix gauche/droite |
-| Carnet | Tab | Select |
+| Livre des souvenirs | Tab | Select |
+| Sortir d'un souvenir, ranger l'objet tenu | Échap | B |
 | Pause | Échap | Start |
 
 ## Rythme de l'épisode 1

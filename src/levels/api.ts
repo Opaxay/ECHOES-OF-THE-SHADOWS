@@ -65,6 +65,10 @@ export interface World {
   // objets
   addObject(model: ItemId | PropId, pos: Vec3, yaw?: number, flip?: Flip, opts?: { pickable?: boolean; /** surface d'appui : hauteur du dessus */ top?: number }): PlacedObject;
   removeObject(uid: number): void;
+  /** l'énigme est finie et plus aucun objet ne servira, ni ici ni plus loin : le sac se vide sous les yeux du joueur (`quiet` : sans rien montrer), et rien dans le lieu ne se ramasse plus */
+  unload(quiet?: boolean): void;
+  /** a-t-il encore cet objet, ou l'avait-il gardé jusqu'à ce que le sac se vide ? */
+  kept(id: ItemId): boolean;
   /** hauteur de l'appui le plus haut sous (x, y) : sol, table, objet plat */
   supportAt(x: number, y: number): number;
 
@@ -85,6 +89,7 @@ export interface World {
 
   // mise en scène
   run(script: Script): () => void;         // renvoie l'arrêt
+  /** Échap (ou B) fait sortir le joueur d'un souvenir à tout instant : une scène rend dans un `finally` tout ce qu'elle emprunte au lieu */
   playEcho(scene: EchoScene): void; readonly inEcho: boolean;
   puppet(id: string, init: Partial<Puppet> & Pick<Puppet, 'kind' | 'x' | 'screenId'>): Puppet;
   removePuppet(id: string): void;
