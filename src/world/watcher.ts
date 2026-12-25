@@ -11,6 +11,7 @@ import { swing } from './feet';
 import { clamp, damp, dist } from './geom';
 import { LANTERN } from './lantern';
 import { Nav } from './nav';
+import { SPEED } from './player';
 import type { GameWorld } from './index';
 
 const K = { listenNoise: .85, listenLight: .6, search: 3.4, walk: 1, seek: 1.6, grope: .8, near: 54, charge: 2.7, alert: .5, turn: 1.25, look: .5, wake: 3.3, slamAt: .5, bowAt: 1.6, done: 4.2, touch: 26, bump: 8, wade: .62, body: 11 };
@@ -28,6 +29,7 @@ interface Brain {
   aim: { kind: 'noise' | 'light'; at: Vec2; id: string } | null; searching: boolean; /** cap autour duquel il tâtonne */ sweep: number;
   waking: boolean; route: Vec2[]; to: Vec2 | null; repath: number; prev: Vec2; struck: boolean; body: Body;
   /** ce qu'il fixe en marchant, au lieu de regarder devant lui */ gaze: number | null;
+  /** il a entendu courir : il court aussi, tant que les pas de course continuent */ rush: boolean;
 }
 
 export class Watchers {
@@ -41,11 +43,11 @@ export class Watchers {
 
   private brain(v: Watcher): Brain {
     let b = this.brains.get(v);
-    if (!b) { let i = 0; v.path.forEach((q, k) => { if (dist(q, v.pos) < dist(v.path[i]!, v.pos)) i = k; }); b = { state: v.state, t: 0, idx: i, pause: 0, attention: 0, speed: 0, aim: null, searching: false, sweep: 0, waking: false, route: [], to: null, repath: 0, prev: { ...v.pos }, struck: false, body: new Body(v), gaze: null }; this.brains.set(v, b); }
+    if (!b) { let i = 0; v.path.forEach((q, k) => { if (dist(q, v.pos) < dist(v.path[i]!, v.pos)) i = k; }); b = { state: v.state, t: 0, idx: i, pause: 0, attention: 0, speed: 0, aim: null, searching: false, sweep: 0, waking: false, route: [], to: null, repath: 0, prev: { ...v.pos }, struck: false, body: new Body(v), gaze: null, rush: false }; this.brains.set(v, b); }
     if (b.state !== v.state) { b.state = v.state; b.t = 0; b.searching = false; b.struck = false; b.route = []; b.to = null; b.waking = false; } // le niveau a repris la main
     return b;
   }
-  private set(v: Watcher, b: Brain, s: Watcher['state']) { v.state = b.state = s; b.t = 0; b.searching = false; b.struck = false; b.route = []; b.to = null; }
+  private set(v: Watcher, b: Brain, s: Watcher['state']) { if (s === 'retour' || s === 'ronde' || s === 'dort') b.rush = false; v.state = b.state = s; b.t = 0; b.searching = false; b.struck = false; b.route = []; b.to = null; }
 
   /** Ce qu'il sent de plus chaud. Une lanterne voilée ne rayonne presque plus. */
   sense(v: Watcher): Heat | null {
@@ -89,7 +91,7 @@ export class Watchers {
 
   private think(v: Watcher, b: Brain, dt: number) {
     const w = this.w, heat = v.state === 'dort' ? null : this.sense(v), noise = this.hears(v, v.state === 'dort' ? .5 : 1), hero = w.player.pos, dh = dist(v.pos, hero);
-    v.target = b.aim?.at ?? null;
+    v.target = b.aim?.at ?? null; if (noise) b.rush = w.hero.running && dist(noise, hero) < 12;
     if (v.state !== 'dort' && v.state !== 'eteint' && this.touches(v, dh)) { v.facing = hero.x < v.pos.x ? -1 : 1; w.snuff(v); return; }
     const listen = (kind: 'noise' | 'light', at: Vec2, id: string) => { b.aim = { kind, at: { ...at }, id }; this.set(v, b, 'ecoute'); this.face(v, b, at, K.look); if (this.cri <= 0) { this.cri = 1.4; w.sfx('watcher_alert', v.pos, { gain: kind === 'noise' ? .55 : .7 }); } };
 
@@ -114,7 +116,7 @@ export class Watchers {
       case 'ecoute': {
         this.stand(v, b, dt, 'listen');
         if (noise) { b.aim = { kind: 'noise', at: { ...noise }, id: '' }; this.face(v, b, noise, K.look); }
-        if (b.t < (b.aim?.kind === 'light' ? K.listenLight : K.listenNoise)) return;
+        if (b.t < (b.rush ? K.look : b.aim?.kind === 'light' ? K.listenLight : K.listenNoise)) return;
         return this.set(v, b, 'cherche');
       }
       case 'cherche': {
@@ -129,7 +131,8 @@ export class Watchers {
           this.set(v, b, 'eteint'); this.turn(v, aim.at); return;
         }
         // près du but il ralentit et tâte le vide : c'est le moment de s'écarter
-        if (this.walk(v, b, aim.at, dist(v.pos, aim.at) < K.near ? K.grope : K.seek, dt, 7)) { b.searching = true; b.sweep = b.body.cap; b.t = 0; b.route = []; }
+        const fuit = b.rush && w.hero.running;
+        if (this.walk(v, b, aim.at, fuit ? this.gallop(v) : dist(v.pos, aim.at) < K.near ? K.grope : b.rush ? this.gallop(v) : K.seek, dt, 7)) { if (fuit) return; b.searching = true; b.sweep = b.body.cap; b.t = 0; b.route = []; }
         return;
       }
       case 'charge': {
@@ -138,7 +141,7 @@ export class Watchers {
         else if (heat && !b.searching) { b.aim = { kind: 'light', at: heat.at, id: heat.id }; return this.set(v, b, 'cherche'); }
         if (noise && dh > 60 && b.aim && dist(noise, b.aim.at) > 40) { b.aim = { kind: 'noise', at: { ...noise }, id: '' }; return this.set(v, b, 'cherche'); }
         // la lumière a disparu : il termine sa course là où elle était, puis cherche
-        if (!b.aim || this.walk(v, b, b.aim.at, K.charge, dt, 6)) { this.set(v, b, 'cherche'); b.searching = true; b.sweep = b.body.cap; }
+        if (!b.aim || this.walk(v, b, b.aim.at, this.gallop(v), dt, 6)) { this.set(v, b, 'cherche'); b.searching = true; b.sweep = b.body.cap; }
         return;
       }
       case 'eteint': {
@@ -195,6 +198,8 @@ export class Watchers {
     if (dist(b.to, to) > 10) { b.repath = 0; return false; }  // le but a bougé entre-temps
     return true;                                              // l'arrivée peut être dans un mur : au plus près suffit
   }
+  /** Sa course vaut celle du héros : fuir en courant garde l'écart, sans jamais le creuser. */
+  private gallop(v: Watcher) { return Math.max(K.charge, SPEED.run / Math.max(1, v.speed)); }
   private felt = -9;
   /** Un pied touche. Celui qu'il ramène sous lui à l'arrêt est posé, pas jeté : un bruit sourd, sans secousse. */
   private footfall(v: Watcher, wet: boolean, foot: Landing) {

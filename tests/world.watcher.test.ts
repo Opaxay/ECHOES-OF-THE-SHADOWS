@@ -17,6 +17,13 @@ describe('veilleurs', () => {
   it('dans le noir, bouger à moins de 26 px le condamne', () => {
     const { world: w, robot: r, input } = play({ room: hall, init: q => { q.player.pos = { x: 400, y: 200 }; q.lantern.lit = false; q.watchers.push(watcher({ pos: { x: 420, y: 200 }, path: [{ x: 420, y: 200 }] })); } }); r.step(120); expect(w.inSnuff).toBe(false); input.injectMove({ x: 0, y: 1 }); r.step(10); expect(w.inSnuff).toBe(true);
   });
+  it('courir ne le sème pas : il garde l\'écart ; se cacher sous la cape, si', () => {
+    for (const lit of [true, false]) {
+      const { world: w, robot: r, input } = play({ room: { ...hall, art: { ...hall.art, w: 2600 } }, init: q => { q.player.pos = { x: 300, y: 200 }; q.lantern.lit = lit; q.watchers.push(watcher({ pos: { x: 215, y: 200 }, path: [{ x: 215, y: 200 }], speed: 30 })); } }); const v = w.watchers[0]!, ecart = () => dist(v.pos, w.player.pos);
+      r.press('sprint', true); input.injectMove({ x: 1, y: 0 }); r.wait(4); const a = ecart(); r.wait(8); expect(w.inSnuff).toBe(false); expect(Math.abs(ecart() - a), `lampe ${lit}`).toBeLessThan(16); expect(a).toBeLessThan(260);
+      input.injectMove({ x: 0, y: 0 }); r.press('sprint', false); r.press('veil', true); expect(r.until(() => v.state === 'retour', 20)).toBe(true); expect(w.inSnuff).toBe(false);
+    }
+  });
   it('le bruit passe avant la lumière', () => {
     const { world: w, robot: r } = play({ room: hall, init: q => { q.player.pos = { x: 60, y: 260 }; q.braziers.push({ id: 'b', pos: { x: 640, y: 150 }, lit: true, radius: 150 }); q.watchers.push(watcher({ pos: { x: 540, y: 150 }, path: [{ x: 540, y: 150 }] })); } }); r.step(3); w.noise({ x: 440, y: 150 }, 200); r.step(130); expect(w.watchers[0]!.pos.x).toBeLessThan(530); expect(w.braziers[0]!.lit).toBe(true);
   });

@@ -107,7 +107,7 @@ export default function puits(): Level {
     w.crow({ x: t.x + 4, y: t.y + 1 }, { z: haut, seconds: 5.2 }); w.extraSprites.push(tinte);
     const porte = () => { const c = w.crowAt; if (c) Object.assign(tinte, { x: Math.round(c.x + c.facing * 6), y: c.y + 2, z: Math.round(c.z + 4), alpha: 1 }); };
     yield* jusque(() => { porte(); const c = w.crowAt; return !c || (c.z <= haut + .5 && Math.abs(c.x - t.x - 4) < 1); }, 5); yield* pendant(1.5, porte);
-    const z0 = tinte.z!; yield* pendant(.22, k => { tinte.z = z0 - 8 * k * k; }); w.audio.sfx('bell', { ...t, gain: .22, rate: 1.7 }); w.extraSprites = w.extraSprites.filter(q => q !== tinte);
+    const z0 = tinte.z!; yield* pendant(.22, k => { tinte.z = z0 - 8 * k * k; }); w.audio.sfx('bell', { ...t, gain: .8, rate: 1.7 }); w.audio.sfx('bell', { ...t, gain: .2, rate: 1.7, delay: .46 }); w.extraSprites = w.extraSprites.filter(q => q !== tinte);
     // il regarde ce qu'il a fait. Il s'en va. Plus rien.
     yield* jusque(() => !w.crowAlive, 9); yield 2.8;
     p.animSpeed = 1; yield 6.7; p.anim = 'look_up'; yield 1.5; p.anim = null; yield .4;

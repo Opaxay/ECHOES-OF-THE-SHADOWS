@@ -27,7 +27,7 @@ L'ombre dépend vraiment de la 3D : tourner l'objet, déplacer la lanterne, la p
 
 ## Le joueur
 Verbes : marcher, porter/poser/lever/voiler la lanterne, ramasser (sac de **4** objets), poser, tourner (16 crans), basculer (debout, envers, couché), sonner la cloche, ouvrir le carnet.
-- **Courir** : à peine plus vite qu'un Veilleur lancé, et chaque pas s'entend presque deux fois plus loin. Impossible lanterne voilée ou levée.
+- **Courir** : aussi vite qu'un Veilleur lancé, pas plus : on garde l'écart, on ne le creuse pas. Et chaque pas s'entend presque deux fois plus loin. Impossible lanterne voilée ou levée.
 - **Lanterne** : portée ~150 px. Posée, elle reste allumée et te laisse dans le noir. Voilée, elle n'éclaire presque plus et ne se voit plus.
 - **Cloche** : réveille l'écho du lieu (scène du passé jouée par les ombres) et s'entend de loin.
 - **Livre des souvenirs** : le héros y dessine seul des croquis de ce qu'il a vu. Aucun mot, aucune solution. À chaque nouveau dessin, un petit livre monte en bas à droite, avec la touche ; son signet dépasse tant que le dessin n'a pas été regardé. On l'ouvre aussi depuis la pause.
