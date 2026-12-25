@@ -14,6 +14,8 @@ import arche from '../src/levels/arche';
 import atelier from '../src/levels/atelier';
 import murs from '../src/levels/murs';
 import coulisses from '../src/levels/coulisses';
+import attelage from '../src/levels/attelage';
+import { AIGUILLE, BUTE, CRANS, PASSAGE, queue } from '../src/levels/attelage.room';
 import route from '../src/levels/route';
 import { crete, pli } from '../src/levels/route.room';
 import cour from '../src/levels/cour';
@@ -41,7 +43,7 @@ import { rang } from '../tests/grenier.robot';
 import { bodies } from '../tests/world.kit';
 
 /** `vent` : ce que le vent balance, et qui a le droit de bouger seul. `tendu` : ce qu'un lieu garde sans que ce soit un objet posé. */
-const LIEUX: Record<string, { make: () => Level; bag: ItemId[]; vent?: string[]; tendu?: (w: GameWorld) => string[] }> = { coulisses: { make: coulisses, bag: [] }, route: { make: route, bag: [] }, grenier: { make: grenier, bag: [] }, dessous: { make: dessous, bag: ['mannequin'], tendu: w => w.checkpointId === 'porte' ? ['mannequin'] : [] }, fonderie: { make: fonderie, bag: ['habit'], tendu: w => w.flags.fonderie ? ['habit', 'seau'] : [] }, cour: { make: cour, bag: [], tendu: w => w.objects.some(o => o.model === 'grand_manteau' && !w.pickable(o)) ? ['grand_manteau'] : [], vent: ['grand_manteau', 'barque', 'tas_barque', 'lampe_fenetre'] }, puits: { make: puits, bag: [] }, lavoir: { make: lavoir, bag: ['balle', 'chaise', 'manteau'] }, seuil: { make: seuil, bag: ['seau', 'manteau', 'chaise', 'balle'] }, dehors: { make: dehors, bag: ['manteau'] }, arche: { make: arche, bag: ['manteau', 'chaise'] }, toits: { make: toits, bag: [], vent: ['cage'], tendu: w => w.flags.toits_drap ? ['drap'] : [] }, dortoir: { make: dortoir, bag: [] }, murs: { make: murs, bag: [] }, atelier: { make: atelier, bag: [], vent: ['grand_cerfvolant'], tendu: w => w.objects.filter(o => !w.pickable(o)).map(o => o.model) }, porte: { make: porte, bag: ['grand_cerfvolant', 'bobine'], vent: ['grand_cerfvolant'], tendu: w => w.objects.filter(o => !w.pickable(o)).map(o => o.model) }, lampes: { make: lampes, bag: [] }, salle: { make: salle, bag: ['mannequin', 'cape_theatre', 'perche'] } };
+const LIEUX: Record<string, { make: () => Level; bag: ItemId[]; vent?: string[]; tendu?: (w: GameWorld) => string[] }> = { coulisses: { make: coulisses, bag: [] }, route: { make: route, bag: [] }, attelage: { make: attelage, bag: [] }, grenier: { make: grenier, bag: [] }, dessous: { make: dessous, bag: ['mannequin'], tendu: w => w.checkpointId === 'porte' ? ['mannequin'] : [] }, fonderie: { make: fonderie, bag: ['habit'], tendu: w => w.flags.fonderie ? ['habit', 'seau'] : [] }, cour: { make: cour, bag: [], tendu: w => w.objects.some(o => o.model === 'grand_manteau' && !w.pickable(o)) ? ['grand_manteau'] : [], vent: ['grand_manteau', 'barque', 'tas_barque', 'lampe_fenetre'] }, puits: { make: puits, bag: [] }, lavoir: { make: lavoir, bag: ['balle', 'chaise', 'manteau'] }, seuil: { make: seuil, bag: ['seau', 'manteau', 'chaise', 'balle'] }, dehors: { make: dehors, bag: ['manteau'] }, arche: { make: arche, bag: ['manteau', 'chaise'] }, toits: { make: toits, bag: [], vent: ['cage'], tendu: w => w.flags.toits_drap ? ['drap'] : [] }, dortoir: { make: dortoir, bag: [] }, murs: { make: murs, bag: [] }, atelier: { make: atelier, bag: [], vent: ['grand_cerfvolant'], tendu: w => w.objects.filter(o => !w.pickable(o)).map(o => o.model) }, porte: { make: porte, bag: ['grand_cerfvolant', 'bobine'], vent: ['grand_cerfvolant'], tendu: w => w.objects.filter(o => !w.pickable(o)).map(o => o.model) }, lampes: { make: lampes, bag: [] }, salle: { make: salle, bag: ['mannequin', 'cape_theatre', 'perche'] } };
 const ACTIONS = ['use', 'lantern', 'bell', 'veil', 'raise', 'sprint', 'rotR', 'rotL', 'flip', 'slot1', 'slot2', 'slot3', 'slot4', 'cancel'] as const;
 
 type Aide = (r: Robot, w: GameWorld, input: ReturnType<typeof createInput>, libre: () => void) => void;
@@ -64,6 +66,18 @@ const SOLUTION: Record<string, Aide> = {
     else if (c === 'faille') { if (w.player.pos.y > 250) { va('faille', [276, 300], [362, 300]); tient('raise'); va('faille', [358, 192]); } crete2('faille'); }
     else if (c === 'arbre') { if (w.player.pos.y > 700) { va('arbre', [186, 344], [350, 336]); r.ring(); r.wait(7); va('arbre', [350, 180]); } va('arbre', [207, 170]); crete2('arbre'); }
     else { if (c === 'champ') { va('champ', [118, 290], [262, 240]); tient('veil'); r.until(() => !w.player.frozen, 14); input.injectMove({ x: 1, y: 0 }); r.until(() => w.checkpointId === 'portes', 14); input.injectMove({ x: 0, y: 0 }); r.wait(2); } va('champ', [762, 160]); r.use('porte1'); r.wait(4.4); r.walkTo(pli('champ').x + 766, 634, { seconds: 4 }); input.injectMove({ x: .1, y: -1 }); r.wait(3); input.injectMove({ x: 0, y: 0 }); libre(); }
+  },
+  attelage: (r, w, input, libre) => {
+    r.stow(); r.takeLantern(); const f = w.flags, c = () => f.at_cran ?? 0, l = () => w.watchers.filter(v => v.id.startsWith('haleur')), calme = () => { if (!l().length) return; r.press('veil', true); r.until(() => !l().length, 40); r.press('veil', false); r.wait(.2); };
+    r.press('veil', false); libre();
+    if (w.player.pos.y > 330) { r.walkTo(230, 470, { near: 6, seconds: 8 }); } if (w.player.pos.x < queue(c()) - 20) {
+      calme(); const m = 330 + 56 * c(); r.walkTo(m, 262, { near: 5, seconds: 12 }); libre(); if (w.player.pos.x > queue(c()) - 20) return; r.ring(); r.wait(2.2); r.walkTo(330 + 56 * c() - 8, 304, { near: 4 }); r.press('veil', true); r.until(() => l()[0]?.state === 'retour', 40); let n = 0;
+      while (l()[0] && w.player.pos.x < queue(c()) + 4 && n++ < 2400) { const v = l()[0]!, s = w.ambience.sunDir, p = w.player.pos, x = v.pos.x + s.x / s.y * 48 - p.x, y = Math.min(306, v.pos.y + 48) - p.y, d = Math.hypot(x, y); input.injectMove(d < 2 ? { x: 0, y: 0 } : { x: x / d * Math.min(1, d / 6), y: y / d * Math.min(1, d / 6) }); r.step(); }
+      input.injectMove({ x: 0, y: 0 }); r.press('veil', false); r.wait(.3); libre(); if (w.player.pos.x < queue(c()) - 30) return;
+    }
+    if (!f.at_aig && c() <= BUTE) { calme(); r.walkTo(Math.max(queue(c()) + 20, AIGUILLE.levier.x), AIGUILLE.levier.y + 18, { near: 5 }); r.use('levier'); r.wait(1.4); libre(); }
+    for (let i = 0; i < 12 && c() < CRANS; i++) { calme(); r.walkTo(queue(Math.min(CRANS, c() + 1)) + 300, 270, { near: 5 }); r.ring(); r.wait(2.4); const x = w.player.pos.x; r.until(() => l().length > 0, 5); r.walkTo(x + (l()[0] && l()[0]!.pos.x > x ? -74 : 74), 298, { near: 5 }); calme(); libre(); }
+    calme(); r.walkTo(1790, 236, { near: 4 }); r.walkTo(PASSAGE.x - 6, 190, { near: 4, seconds: 6 }); pousse(r, input, -1, () => w.player.frozen, 4); r.wait(4); libre();
   },
   dessous: (r, w, input, libre) => {
     r.stow(); const lampe = (x: number, y: number) => { r.takeLantern(); if (x > 420 && w.player.pos.x < 420) r.walkTo(460, 200); r.putLantern(x, y); }, au = (c: string) => w.checkpointId === c; if (au('start')) { lampe(166, 248); r.until(() => au('pont'), 12); libre(); }

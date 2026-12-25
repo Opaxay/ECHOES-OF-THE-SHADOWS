@@ -36,9 +36,9 @@ export const CHIFFON: readonly Frame[] = Array.from({ length: 16 }, (_, n) => {
 // ───────────────────────── DANS L'HERBE ─────────────────────────
 /** L'ombre du dessin, tant que la feuille est là. Dessous, l'herbe est verte. */
 export const OMBRE: Frame = image(150, 124, (x, y) => (petite(CADRE.x - 75 + x, CADRE.y + 5 + y) ? { c: bruit(x, y) > .8 ? [16, 50, 62] : [9, 30, 46] } : null), 'sol', 75);
-/** L'herbe sous quelqu'un, de l'instant où il s'assoit à celui où il est resté trop longtemps ; les brins s'y couchent tous du même côté. */
+/** Un souvenir garde leur couleur aux figures et la retire au décor : ces verts gris, sous une lampe chaude, redeviennent l'herbe d'autour. L'herbe sous quelqu'un, de l'instant où il s'assoit à celui où il est resté trop longtemps ; les brins s'y couchent tous du même côté. */
 export const COUCHEE: readonly Frame[] = Array.from({ length: 7 }, (_, n) => { const k = (n + 1) / 7; return image(58, 26, (x, y) => {
   const d = Math.hypot((x - 29) / (17 + 11 * k), (y - 13) / (6 + 6 * k)) + (bruit(x >> 2, y >> 1, 3) - .5) * .28; if (d > 1 || bruit(x, y, 9) > .45 + .75 * k - d * .4) return null;
-  const l = Math.floor(x + y * 2.2) % 5; return { c: d > .86 ? [250, 226, 168] : l === 0 ? [122, 78, 58] : l < 3 ? [214, 170, 112] : [238, 206, 146] }; }, 'sol', 29); });
+  const l = Math.floor(x + y * 2.2) % 5; return { c: d > .84 ? [190, 240, 216] : l === 0 ? [74, 94, 98] : l < 3 ? [118, 146, 130] : [150, 188, 168] }; }, 'sol', 29); });
 /** Un pied, puis l'autre : ils ne pèsent presque rien. */
-export const PAS: Frame = image(6, 4, (x, y) => (Math.hypot((x - 2.5) / 3, (y - 1.5) / 2) < 1 ? { c: y < 2 ? [96, 58, 52] : [150, 104, 74] } : null), 'sol', 3);
+export const PAS: Frame = image(6, 4, (x, y) => (Math.hypot((x - 2.5) / 3, (y - 1.5) / 2) < 1 ? { c: y < 2 ? [48, 60, 66] : [92, 114, 110] } : null), 'sol', 3);

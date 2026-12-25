@@ -57,7 +57,7 @@ describe('le fond', { timeout: 60_000 }, () => {
     p.va(1, .1); p.r.wait(1); expect(p.petit().anim).toBe('reveil_sourit'); p.r.wait(6); expect(['reveil_sourit', 'dort_genoux', 'paupieres']).not.toContain(p.petit().anim); expect(p.boucles.has('sommeil')).toBe(false);
     p.input.injectMove({ x: 0, y: 0 }); p.repos(REPOS.fin + 14, () => p.gone.at(-1) === '(rond:eclipse)' && p.w.flags.fond_cote === 0); expect(p.w.flags.fond_cote).toBe(0); expect(p.boucles.get('coeur')!.gain).toBeCloseTo(.5); expect(p.boucles.get('sommeil')!.gain).toBeCloseTo(.4);
   });
-  it('sans « deux fois », en posant la manette quand même : l\'autre fin', () => { const p = start('retour'); p.r.wait(3); p.va(-1, 1.4); p.input.injectMove({ x: 0, y: 0 }); p.repos(80); expect(p.w.flags.fond_cote).toBeUndefined(); p.repos(16); expect(p.w.flags.fond_cote).toBe(1); expect(p.gone).toContain('(rond:eclipse)'); });
+  it('sans « deux fois », en posant la manette quand même : l\'autre fin', () => { const p = start('retour'); p.r.wait(3); p.va(-1, 1.4); p.input.injectMove({ x: 0, y: 0 }); p.repos(80); expect(p.w.flags.fond_cote).toBeUndefined(); expect(p.gone).toContain('(rond:eclipse)'); p.repos(16); expect(p.w.flags.fond_cote).toBe(1); expect(p.gone).toContain('(rond:eclipse)'); });
   it('au milieu de l\'éclipse, il lève les yeux et l\'on repart ; au matin, le générique', () => {
     for (const cote of [0, 1]) {
       const e = start('eclipse', { fond_px: 320, fond_sens: 1, fond_cote: cote }); e.repos(5); expect(e.nous().anim).toBe('leve_les_yeux'); if (!cote) expect(e.petit().anim).toBe('dort_genoux'); e.repos(4); expect(e.gone).toContain('(rond:eclipse)');

@@ -3,12 +3,12 @@
  * Points : `start`, `plaine` ; puis `fenetre`, `page`, `echo`. Aucune musique, d'un bout à l'autre.
  */
 import type { DrawSprite, Frame, Light, Puppet, RGB, SfxId, Vec2 } from '../core/types';
-import { setAnim, updatePuppet } from '../puppets/index';
+import { setAnim } from '../puppets/index';
 import type { Hotspot, Level, Script, World } from './api';
 import { CHIFFON, FEUILLE, NUE, OMBRE } from './fenetre.dessins';
 import { souvenir } from './fenetre.echo';
 import { AXE, BANDE, BORDS, CADRE, FENETRE, FLAMME, FOULE, LAMPE_FOULE, SOIR } from './fenetre.room';
-import { corps, decouper, naitre } from './plaine.corps';
+import { corps, decouper } from './plaine.corps';
 import { air, equipage, soleil } from './plaine';
 import { pendant } from './seuil.echos';
 
@@ -28,7 +28,7 @@ export default function fenetre(): Level {
   /** la flamme, quand il ne reste qu'elle */
   const elle: Vec2 = { x: 0, y: 0 };
   let feu!: Light, lampe: DrawSprite | null = null, feuille!: DrawSprite, nue!: DrawSprite, ombre!: DrawSprite, chiffon!: DrawSprite, lanterne: DrawSprite | null = null, vent = 0, souffle = 9;
-  let livre!: ReturnType<World['feuille']>, lue = false, vu = false, occupe = false, dans = false, oiseau = 0, appui!: Hotspot, mere: { p: Puppet; s: DrawSprite; vues: Map<string, Frame>; fini: boolean } | null = null;
+  let livre!: ReturnType<World['feuille']>, lue = false, vu = false, occupe = false, dans = false, oiseau = 0, appui!: Hotspot, mere: { p: Puppet; s: DrawSprite; vues: Map<string, Frame> } | null = null;
   /** ce qui est posé sur l'appui, 0..1 : le souvenir en dispose */
   const a = { flamme: 1, feuille: 1, chiffon: 1, lanterne: 1 }, memoire = souvenir(a, () => { vent = .001; son('chiffon', FLAMME, .8); });
   const son = (id: SfxId, at: Vec2, gain = 1, rate = 1) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); }, retirer = (s: DrawSprite) => { w.extraSprites = w.extraSprites.filter(q => q !== s); };
@@ -65,12 +65,14 @@ export default function fenetre(): Level {
 
   // ───── ce que c'était ─────
   function entrerSoir() {
-    const p = w.player; ou = 'soir'; bords(false); fonds[0]!.x = 600; fonds[1]!.x = 0; w.endless = null; w.sunHurts = 0; w.warm = null; Object.assign(w.ambience, SOIREE); delete w.ambience.disc; delete w.ambience.crest; w.crew = []; w.ownShadow = null;
+    const p = w.player; ou = 'soir'; bords(false); w.room.motes = 0; /* une poussière dans ce ciel serait une étoile */ fonds[0]!.x = 600; fonds[1]!.x = 0; w.endless = null; w.sunHurts = 0; w.warm = null; Object.assign(w.ambience, SOIREE); delete w.ambience.disc; delete w.ambience.crest;
     w.camera.bounds = { x: SOIR.x, y: 0, w: SOIR.w, h: SOIR.h }; w.camera.focus = { x: CADRE.x, y: 135 }; w.camera.snap(); p.hasLantern = false; w.lantern.carried = true; oublier(); vent = 0; souffle = 3.4;
     const f = w.heroFrame('lantern_lit'); if (f) w.extraSprites.push(lampe = { frame: f, x: CADRE.x, y: CADRE.y + 2, z: CADRE.appui }); w.lights.push(feu); w.extraSprites.push(ombre, nue, feuille, chiffon); w.hotspots.push(appui);
     // elle n'est là que si elle a ouvert d'elle-même, le premier soir
-    if (w.flags.seuil === 1) { const q = naitre('mere', 0, .72, 'bras_leve', 1, { facing: -1, eyes: .3 }); mere = { p: q, s: { frame: corps(decouper(q)), x: CADRE.x + 92, y: CADRE.y + 34 }, vues: new Map(), fini: false }; w.extraSprites.push(mere.s); }
+    if (w.flags.seuil === 1) { const x = CADRE.x + 92, y = CADRE.y + 34, q = w.puppet('mere', { kind: 'mere', x, screenId: '', anim: 'bras_leve', scale: .72, facing: -1, eyes: .3, floor: { y, dx: 150, dy: 50 } }); mere = { p: q, s: { frame: image(q), x, y }, vues: new Map() }; w.extraSprites.push(mere.s); }
   }
+  /** Son corps, découpé dans son ombre : l'une et l'autre font le même geste. */
+  const image = (q: Puppet) => corps(decouper({ ...q, floor: undefined, alpha: 1 }));
   function* decouvrir(): Script { const p = w.player; p.frozen = true; yield 2.6; p.hasHelmet = false; p.frozen = false; w.checkpoint('fenetre'); }
   /** Le chiffon : 0 pendu, 1 couché dans le vent. Il cache la flamme au milieu de sa course, donc deux fois. */
   const passe = () => (vent <= 0 ? 0 : Math.sin(Math.min(1, vent / 1.5) * Math.PI) ** 1.3), cache = () => Math.exp(-(((passe() - .52) / .16) ** 2));
@@ -78,7 +80,7 @@ export default function fenetre(): Level {
   function soir(dt: number) {
     const c = a.chiffon * cache(), vif = .86 + .08 * Math.sin(t * 7.3) + .06 * Math.sin(t * 11.9 + 1), f = a.flamme; feu.intensity = 1.2 * f * (1 - .66 * c); chiffon.frame = CHIFFON[Math.round(borne(passe() + .05 * (1 + Math.sin(t * 1.7))) * 15)]!; chiffon.alpha = a.chiffon;
     feuille.frame = FEUILLE[Math.round(borne(vif * f * (1 - .75 * c)) * 7)]!; feuille.alpha = ombre.alpha = a.feuille; feuille.z = CADRE.appui - 1 + 9 * (1 - a.feuille); nue.frame = NUE[Math.floor(t * 9) % 3]!; nue.alpha = f * (1 - a.feuille); if (lampe) lampe.alpha = a.lanterne;
-    if (mere) { const q = mere; updatePuppet(q.p, dt); const n = Math.round(q.p.animTime * 10), cle = q.p.anim + n; let v = q.vues.get(cle); if (!v) q.vues.set(cle, v = corps(decouper(q.p))); q.s.frame = v; q.s.alpha = w.inEcho ? 0 : 1; }
+    if (mere) { const { p, s, vues } = mere, cle = p.anim + Math.round(p.animTime * 10); let v = vues.get(cle); if (!v) vues.set(cle, v = image(p)); s.frame = v; s.alpha = p.alpha = w.inEcho ? 0 : 1; }
     if (dans && !w.inEcho) { dans = false; vu = true; w.checkpoint('echo'); } if (w.inEcho) dans = true;
     appui.enabled = !occupe && !w.inEcho && !w.player.frozen; if (!occupe && !w.inEcho && oiseau >= 0 && (oiseau += dt) > 9) { oiseau = -1; w.crow({ x: CADRE.x + 24, y: CADRE.y }, { z: CADRE.h, seconds: 1e4 }); }
   }
@@ -94,22 +96,22 @@ export default function fenetre(): Level {
   function* prendre(): Script {
     const p = w.player; occupe = p.frozen = true; w.audio.hush?.({ depth: 1, fade: 1.2, keep: ['heart', 'lantern_take', 'foule_ombres'] }); yield* aller({ x: CADRE.x - 2, y: CADRE.y + 8 }, 30); yield .8; p.anim = 'saisit'; yield MAIN; son('lantern_take', FLAMME, .5, .9);
     // elle a vu la lampe ; elle voit qui la porte
-    if (mere) { yield .9; setAnim(mere.p, 'detourne_tete', { fondu: .2 }); mere.p.animTime = 0; yield 3.4; } else yield 2;
+    if (mere) { yield .9; setAnim(mere.p, 'detourne_tete', { fondu: .2, depuis: 0 }); yield 3.4; } else yield 2;
     w.audio.sfx('heart', { gain: 1 }); w.input.rumble(.35, .1, 130); yield .34; yield* foule();
   }
   /** Toutes les ombres du monde, d'un seul coup. */
   function* foule(): Script {
-    const p = w.player, k0 = .3, grand: Light = { id: 'grand', pos: { ...LAMPE_FOULE }, radius: 900, color: [1.25, .86, .5], intensity: 1.5, flicker: 0, castsShadow: true, relief: true }; ou = 'foule'; p.visible = false; w.lights = [grand]; w.extraSprites = []; w.hotspots = []; fonds[0]!.x = 0; fonds[1]!.x = 600;
-    const { sunColor: _, ...l } = air(k0); Object.assign(w.ambience, l, { sunColor: NOIR }); const d = w.ambience.disc = { ...soleil(k0), y: 84 }; w.camera.bounds = { x: FOULE.x, y: FOULE.y, w: FOULE.w, h: FOULE.h }; w.camera.focus = { x: FOULE.x + 280, y: FOULE.y + 135 }; w.camera.snap(); w.audio.sfx('foule_ombres');
+    const p = w.player, k0 = .3, grand: Light = { id: 'grand', pos: { ...LAMPE_FOULE }, radius: 900, color: [1.25, .86, .5], intensity: 1.5, flicker: 0, castsShadow: true, relief: true }; ou = 'foule'; p.visible = false; w.lights = [grand]; w.extraSprites = []; w.hotspots = []; if (mere) w.removePuppet('mere'); mere = null; fonds[0]!.x = 0; fonds[1]!.x = 600;
+    Object.assign(w.ambience, air(k0)); /* le peintre n'a pas mis de soleil sur ce sol-là : seule la lampe y fait des ombres */ const d = w.ambience.disc = { ...soleil(k0), y: 84 }; w.camera.bounds = { x: FOULE.x, y: FOULE.y, w: FOULE.w, h: FOULE.h }; w.camera.focus = { x: FOULE.x + 280, y: FOULE.y + 135 }; w.camera.snap(); w.audio.sfx('foule_ombres');
     yield* pendant(4.9, k => { const s = k * 4.9, q = doux(borne((s - .9) / 1.1)), x = q * (-150 * Math.sin((s - .9) * 1.15)) + 210 * doux(borne((s - 2.6) / 2)); grand.pos = { x: LAMPE_FOULE.x + x, y: LAMPE_FOULE.y, z: LAMPE_FOULE.z + 46 * q }; d.x = 240 + x * .62; d.y = 84 - 16 * q; });
     w.post.fadeColor = NOIR; w.post.fade = 1; yield 1.9; w.audio.hush?.(null, 2); w.endEpisode({ level: 'murs', checkpoint: 'start' });
   }
 
   return {
-    id: 'fenetre', room: salle, echoes: [memoire],
+    id: 'fenetre', room: salle, echoes: [memoire], get sansAide() { return ou === 'soir' || ou === 'foule'; },
     init(world, point) {
       w = world; const p = w.player; p.hasLantern = p.hasBell = p.hasHelmet = true; w.unload(true); w.ownShadow = 1; w.crew = equipage(w); p.facing = 'n'; livre = w.feuille(); corpsVu = point !== 'start'; lue = point === 'page' || point === 'echo'; vu = point === 'echo';
-      feu = { id: 'fenetre', pos: { ...FLAMME }, radius: 430, color: [1, .72, .38], intensity: 1.2, flicker: .22, castsShadow: true, relief: true }; appui = { id: 'appui', x: CADRE.x, y: CADRE.y + 12, r: 34, enabled: false, hint: true };
+      feu = { id: 'fenetre', pos: { ...FLAMME }, radius: 430, color: [1, .72, .38], intensity: 1.2, flicker: .22, castsShadow: true, relief: true }; appui = { id: 'appui', x: CADRE.x, y: CADRE.y + 12, r: 34, enabled: false };
       ombre = { frame: OMBRE, x: CADRE.x, y: CADRE.y + 5 }; nue = { frame: NUE[0]!, x: CADRE.x, y: CADRE.y + 3, z: CADRE.appui + 4, alpha: 0 }; feuille = { frame: FEUILLE[7]!, x: CADRE.x, y: CADRE.y + 3, z: CADRE.appui - 1 }; chiffon = { frame: CHIFFON[0]!, x: CADRE.x - 14, y: CADRE.y + 5, z: CADRE.haut + 1 };
       w.audio.music('silence', 2); w.audio.loop('vent', 'wind', { gain: .2 });
       if (point === 'start' || point === 'plaine') { entrerPlaine(); if (point === 'start') { w.post.fadeColor = BLANC; blanc = true; } plaine(); w.camera.snap(); } else { p.hasHelmet = p.helmet = false; entrerSoir(); if (point !== 'fenetre') { oiseau = -1; w.crow({ x: CADRE.x + 24, y: CADRE.y }, { z: CADRE.h, seconds: 1e4, perched: true }); } }

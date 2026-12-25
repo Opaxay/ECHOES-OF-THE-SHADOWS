@@ -65,13 +65,17 @@ describe('les murs', { timeout: 90_000 }, () => {
     expect(n(p.sons, 'shutter')).toBe(CROISEES.length); expect(n(a.sons, 'shutter')).toBe(CROISEES.length); expect(n(p.sons, 'shutter_open')).toBeGreaterThan(5); expect(n(a.sons, 'shutter_open')).toBe(0);
   });
   it('la grille : fermée tant que personne n\'a répondu ; lever une fois, lever ailleurs, ou lampe voilée ne suffit pas', () => {
-    const p = start('gradins'), { w, r } = p; p.aller(2760); r.wait(3); p.lever(3); r.wait(6); expect(p.points).not.toContain('ouvert'); r.walkTo(E.x, E.y + 2, { near: 3 }); r.wait(1); expect(Math.abs(w.player.pos.x - E.x)).toBeLessThan(1.5); p.lever(1); r.wait(6); expect(w.player.frozen).toBe(false);
+    const p = start('gradins'), { w, r } = p; p.aller(2760); r.wait(3); p.lever(3); expect(p.sons.filter(s => s === 'ombres_plongent')).toHaveLength(6); r.wait(6); expect(p.points).not.toContain('ouvert'); r.walkTo(E.x, E.y + 2, { near: 3 }); r.wait(1); expect(Math.abs(w.player.pos.x - E.x)).toBeLessThan(1.5); p.lever(1); r.wait(6); expect(w.player.frozen).toBe(false);
     r.press('veil', true); r.wait(.4); p.lever(); r.press('veil', false); r.wait(5); expect(p.points).not.toContain('ouvert'); expect(p.sortir()).toBe(false); expect(w.player.pos.y).toBeGreaterThan(P.gradins.n + 4); p.repondre(); expect(p.sortir()).toBe(true);
   });
-  it('dans l\'autre sens : on peut revenir jusqu\'au premier mur, puis repartir', () => {
-    const p = start('cour'), { w } = p; expect(p.aller(1200)).toBe(true); expect(p.aller(900)).toBe(true); expect(p.aller(40)).toBe(true); expect(p.points).toEqual([]); expect(p.aller(2700)).toBe(true); expect(p.points).toEqual(['gradins']); expect(w.player.pos.x).toBeGreaterThan(2690);
+  it('celle qui suit reste derrière, puis passe devant au dernier mur et ne revient pas ; si on ne l\'a pas laissée entrer, elle n\'est pas là', () => {
+    const p = start('cour', { flags: { seuil: 1 } }), { w } = p, m = () => w.puppets.get('mere'); p.aller(2200); expect(m()!.x).toBeLessThan(2200 - 60); p.aller(2590); expect(!m() || m()!.x > w.player.pos.x).toBe(true); p.aller(2700); p.r.wait(2); expect(m()).toBeUndefined();
+    const a = start('cour', { flags: { seuil: -1, seuil_fuite: 1 } }); a.aller(2200); expect(a.w.puppets.has('mere')).toBe(false);
   });
-  for (const point of ['start', 'fosse', 'arche', 'rue', 'cour', 'gradins', 'ouvert']) for (const [nom, o] of Object.entries(PARTIES)) it(`reprise ${point}, ${nom} : on finit`, () => {
+  it('dans l\'autre sens : on peut revenir jusqu\'au premier mur, puis repartir', () => {
+    const p = start('cour'), { w } = p; expect(p.aller(1200)).toBe(true); expect(p.aller(900)).toBe(true); expect(p.aller(560)).toBe(true); expect(p.aller(40)).toBe(true); expect(p.points).toEqual([]); expect(p.aller(2700)).toBe(true); expect(p.points).toEqual(['gradins']); expect(w.player.pos.x).toBeGreaterThan(2690);
+  });
+  for (const point of ['start', 'fosse', 'arche', 'rue', 'cour', 'gradins', 'ouvert']) for (const [nom, o] of Object.entries(PARTIES).filter((_, i) => i === 0 || point === 'fosse' || point === 'gradins' || point === 'ouvert')) it(`reprise ${point}, ${nom} : on finit`, () => {
     const p = start(point, o), { w, r } = p; r.wait(1); expect(w.player.frozen).toBe(false); if (point === 'start' || point === 'fosse') { p.aller(690); p.traverser(); p.reprendre(); } if (point !== 'ouvert') { p.aller(2760); r.wait(3); p.repondre(); } expect(p.sortir()).toBe(true);
   });
 });

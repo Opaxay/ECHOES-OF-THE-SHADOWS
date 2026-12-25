@@ -5,8 +5,8 @@ import type { File, Homme } from './attelage.file';
 import { FILE, PAS } from './attelage.room';
 import { PHALENE } from './route.gens';
 
-/** `retour` : un peu moins vite que nous à pas de loup (31) ; `vient` : bien moins vite que nous en marchant. `loin` : jamais celui qu'on touche ; `nuit` : ce qu'il sent d'une lanterne, en plein jour ; `h` : ce qui fait son ombre. */
-const K = { retour: 28, vient: 36, ouie: 100, nuit: 58, loin: 104, max: 2, ombre: 15, h: 78, detele: 3 };
+/** `retour` : un peu moins vite que nous à pas de loup (31) ; `vient` : bien moins vite que nous en marchant. `loin` : jamais celui qu'on touche ; `nuit` : ce qu'il sent d'une lanterne, en plein jour ; `h` : ce qui fait son ombre ; `bas` : il reste près du rail, et son ombre couvre tout le passage. */
+const K = { retour: 28, bas: 248, vient: 36, ouie: 100, nuit: 58, loin: 104, max: 2, ombre: 15, h: 78, detele: 3 };
 export interface Garde { h: Homme; v: Watcher | null; t: number; ou: Vec2; mites: DrawSprite[]; k: number; /** s passées à reprendre sa place, une fois devant */ rentre: number }
 
 export class Gardes {
@@ -21,7 +21,7 @@ export class Gardes {
   /** Tous rentrent, sans plus rien chercher. */
   rappeler() { for (const g of this.dehors) if (g.v && g.v.state !== 'dort' && g.v.state !== 'script') g.v.state = 'retour'; }
   private lacher(g: Garde) {
-    const w = this.w, a = this.file.place(g.h.i); g.h.parti = true; g.v = { id: 'haleur' + g.h.i, pos: { ...a }, facing: 1, state: 'ronde', path: [{ ...a }], speed: K.vient, hearing: K.ouie, heat: K.nuit, target: null, anim: 'idle', animTime: 0, standing: true, cap: 0 };
+    const w = this.w, a = this.file.place(g.h.i); g.ou.y = Math.min(g.ou.y, K.bas); g.h.parti = true; g.v = { id: 'haleur' + g.h.i, pos: { ...a }, facing: 1, state: 'ronde', path: [{ ...a }], speed: K.vient, hearing: K.ouie, heat: K.nuit, target: null, anim: 'idle', animTime: 0, standing: true, cap: 0 };
     w.watchers.push(g.v); w.noise(g.ou, Math.hypot(g.ou.x - a.x, g.ou.y - a.y) + 60);
   }
   private rentrer(g: Garde) {

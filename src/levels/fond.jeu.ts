@@ -44,6 +44,8 @@ export class Jeu {
   private get loin() { return Math.abs(this.nous.x - this.petit.x); }
   private get las() { return this.t > FATIGUE; }
   /** il est temps de laisser faire le sommeil */
+  /** la suite est demandée */
+  private appele = false;
   private get sommeil() { return this.las && this.calme >= REPOS.paupieres; }
   /** de plus en plus lent, à mesure qu'on le réveille */
   private get lent() { return (this.las ? .82 : 1) / (1 + .2 * this.reveils); }
@@ -56,6 +58,7 @@ export class Jeu {
     if (this.nous.scale > 1) this.nous.scale = Math.max(1, this.nous.scale - dt * .1);
     const h = this.halo, mi = this.nous.x + m.vue!.vers!; h.pos.x += (mi - h.pos.x) * (1 - Math.exp(-dt * 2)); h.intensity += ((vu ? .2 + .55 * Math.min(1, Math.abs(PLACE.lampe.x - mi) / 220) : 0) - h.intensity) * (1 - Math.exp(-dt * .8));
     m.update(dt); if (this.acte === 'joue') this.t += dt * (this.calme > 5 ? 2.5 : 1);
+    if (this.acte === 'pierre' && this.calme >= LOIN.aCote - 20 && !this.appele) { this.appele = true; this.w.prepare('rond', 'eclipse'); } // d'avance : le passage reste sans noir
     if (this.acte === 'pierre' && this.calme >= LOIN.aCote && !this.fini) { this.fini = true; this.o.fini(true); }
     if (this.acte === 'dort' && this.calme < this.vieux) this.lancer(this.eveiller()); this.vieux = this.calme;
     if (this.chien) this.suivreChien(dt);

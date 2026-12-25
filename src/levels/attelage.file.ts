@@ -11,9 +11,9 @@ import { met, rampe, ton, vide } from './attelage.masse';
 import { FILE, homme, masse, PAS, petit } from './attelage.room';
 
 const FER = rampe('0e0a18 221c2c 3e3444 685860 a08878'), CORDE = [[52, 34, 40], [122, 86, 66], [186, 140, 96]] as const;
-/** Les poses : [clip, clip de secours, combien de s il dure ici]. Tirer va un rien moins vite que l'atlas : un pas de la masse dure 2,05 s. */
+/** Les poses : [clip de `veilleur3`, combien de s il dure ici]. Tirer va un rien moins vite que l'atlas : un pas de la masse dure 2,05 s. */
 type Pose = 'repos' | 'repos2' | 'tire' | 'force' | 'detele' | 'rattele' | 'incline';
-const CLIPS: Record<Pose, readonly [string, string, number]> = { repos: ['attele_e', 'dort_debout_e', 4.6], repos2: ['attele2_e', 'dort_debout_e', 4.6], tire: ['tire_e', 'dort_debout_e', 2.05], force: ['force_e', 'dort_debout_e', 2.05], detele: ['detele_e', 'reveil_debout_e', 3], rattele: ['rattele_e', 'dort_debout_e', 3.2], incline: ['incline_e', 'salue_e', 3.4] };
+const CLIPS: Record<Pose, readonly [string, number]> = { repos: ['attele_e', 4.6], repos2: ['attele2_e', 4.6], tire: ['tire_e', 2.05], force: ['force_e', 2.05], detele: ['detele_e', 3], rattele: ['rattele_e', 3.2], incline: ['incline_e', 3.4] };
 /** Quand la sangle quitte son dos, quand sa main la lâche ; quand il la prend, quand elle est sur lui. */
 export const SANGLE = { quitte: 1.2, lache: 2.08, prend: .72, porte: 1.8 };
 /** Hauteur de la chaîne maîtresse, entre les deux rangs. */
@@ -30,17 +30,14 @@ export const corpsDe = (w: World): CharSet | null => (w as unknown as { chars?: 
 const pretes = new WeakMap<CharSet, Record<Pose, Frame[]>>();
 /** Toutes les images de la foule, une fois pour toutes. */
 function images(set: CharSet | null): Record<Pose, Frame[]> {
-  if (!set) { const f: Frame = { surface: vide(1, 1), ax: 0, ay: 0 }; return Object.fromEntries(Object.keys(CLIPS).map(k => [k, [f]])) as unknown as Record<Pose, Frame[]>; }
-  let r = pretes.get(set); if (r) return r; const jambe = (n: number) => set.leg_walk_0!.frames[n]!;
-  const entier = (f: CharFrame): CharFrame => ({ ...compose(compose({ ...jambe(12), ax: jambe(12).ax - 5 }, jambe(4)), f), hand: undefined });
-  const mou = (p: Pose, k: number) => (p === 'tire' || p === 'force' ? 6 * Math.min(1, Math.abs(1 - 2 * k) ** 2 * 1.4) : p === 'incline' ? 9 : 6);
-  r = Object.fromEntries((Object.entries(CLIPS) as [Pose, readonly [string, string, number]][]).map(([p, [veut, sinon, s]]) => { const c = set[veut], l = c ? c.frames : set[sinon]!.frames.filter((_, i) => !(i % 2)).map(entier); return [p, l.map((f, i) => { const k = i / Math.max(1, l.length - 1), t = k * s; return (p === 'detele' && t > SANGLE.quitte) || (p === 'rattele' && t < SANGLE.porte) ? f : encorder(f, mou(p, k)); })]; })) as Record<Pose, Frame[]>;
-  pretes.set(set, r); return r;
+  let r = set && pretes.get(set); if (r) return r; const rien: Frame = { surface: vide(1, 1), ax: 0, ay: 0 }, mou = (p: Pose, k: number) => (p === 'tire' || p === 'force' ? 6 * Math.min(1, Math.abs(1 - 2 * k) ** 2 * 1.4) : p === 'incline' ? 9 : 6);
+  r = Object.fromEntries((Object.entries(CLIPS) as [Pose, readonly [string, number]][]).map(([p, [clip, s]]) => { const l = set?.[clip]?.frames ?? []; return [p, !l[0]?.surface ? [rien] : l.map((f, i) => { const k = i / Math.max(1, l.length - 1), t = k * s; return (p === 'detele' && t > SANGLE.quitte) || (p === 'rattele' && t < SANGLE.porte) ? f : encorder(f, mou(p, k)); })]; })) as Record<Pose, Frame[]>;
+  if (set) pretes.set(set, r); return r;
 }
 
 /** `pas` : ce qu'il a marché depuis le départ, px. Il n'avance qu'en changeant d'image : ses pieds ne glissent pas. */
 export interface Homme { readonly i: number; readonly sprite: DrawSprite; pose: Pose; t: number; pas: number; /** il n'est pas à sa place : le jeu montre un vrai veilleur */ parti: boolean }
-const SOUFFLE = CLIPS.repos[2];
+const SOUFFLE = CLIPS.repos[1];
 export class File {
   readonly hommes: Homme[]; /** de combien la masse a avancé depuis le départ, px */ dx = 0; /** où ils en seront quand ils auront fini de tirer */ private but = 0;
   private liens: DrawSprite[]; private cables: DrawSprite; private maillons = chaine(); private tendu = tenture(); private vues: Record<Pose, Frame[]>;
@@ -63,7 +60,7 @@ export class File {
     this.cables.x = m; this.cables.frame = this.tendu[c]!; const x0 = m + FILE.corde - 40, x1 = petit(0).x + dx + 10; this.liens.forEach((s, k) => { const base = Math.max(x0, x0 + Math.floor((cam - 40 - x0) / 72) * 72); s.x = base + k * 72; s.alpha = s.x < x1 - 70 ? 1 : 0; s.z = CHAINE.z - 4; });
     for (const h of this.hommes) {
       h.t += dt; const s = h.sprite; s.alpha = h.parti ? 0 : 1; if (h.parti) continue;
-      const l = this.vues[h.pose], d = CLIPS[h.pose][2], t = Math.max(0, h.t), boucle = h.pose === 'repos' || h.pose === 'repos2', i = boucle ? Math.floor(t / SOUFFLE * l.length) % l.length : Math.min(l.length - 1, Math.floor(t / d * (l.length - 1)));
+      const l = this.vues[h.pose], d = CLIPS[h.pose][1], t = Math.max(0, h.t), boucle = h.pose === 'repos' || h.pose === 'repos2', i = boucle ? Math.floor(t / SOUFFLE * l.length) % l.length : Math.min(l.length - 1, Math.floor(t / d * (l.length - 1)));
       const p = homme(0, h.i); s.frame = l[i]!; s.y = p.y - (h.i >> 1) * .02; s.x = p.x + h.pas + (h.pose === 'tire' ? HALAGE_BONDS[Math.min(HALAGE.images - 1, Math.floor(t / d * (HALAGE.images - 1)))]! : 0);
       if (t < d || boucle || h.pose === 'incline' || h.pose === 'detele') { if (boucle && h.pas < this.but - 1) this.joue(h, 'tire'); continue; } // en retard d'un pas : il le rattrape
       if (h.pose === 'tire') h.pas += PAS; this.reposer(h);

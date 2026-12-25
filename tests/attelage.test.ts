@@ -54,6 +54,9 @@ describe('le Grand Éteignoir', { timeout: 180_000 }, () => {
   it('on reprend la partie là où elle a été gardée', () => {
     const j = start('file', { at_cran: 1, at_vu: 1, at_ou: 300, at_aig: 1 }); j.r.ring(); j.r.wait(2.6); const s = j.saves.at(-1)!; expect(s.flags.at_cran).toBe(2); const k = start(s.checkpoint, s.flags); expect(k.cran()).toBe(2); expect(Math.abs(k.w.player.pos.x - j.w.player.pos.x)).toBeLessThan(80); expect(k.w.shade(k.w.player.pos)).toBeGreaterThan(.95);
   });
+  it('sonner trop tôt, au bout de l’ombre, n’enferme personne au soleil', () => {
+    const { w, r, defaits, cran } = start('start'); for (let i = 0; i < 3; i++) { r.ring(); r.wait(2.4); } expect(cran()).toBeGreaterThan(1); r.wait(14); expect(w.shade(w.player.pos)).toBeGreaterThan(.95); expect(w.player.frozen).toBe(false); expect(defaits()).toBeLessThan(3);
+  });
   it('pris, on se relève à l’ombre et rien n’est perdu', () => {
     for (const [id, x] of [['masse', masse(1).x], ['file', queue(1) + 300]] as const) { const j = start(id, { at_cran: 1, at_vu: 1, at_ou: 300 }); j.r.walkTo(x, 268, { near: 4 }); j.r.ring(); expect(j.r.until(() => j.pris() > 0, 30), id).toBe(true); j.r.wait(5); expect(j.w.player.frozen).toBe(false); expect(j.w.shade(j.w.player.pos), id).toBeGreaterThan(.95); expect(j.cran()).toBe(2); expect(j.gardes().length).toBe(0); }
   });

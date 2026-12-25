@@ -13,7 +13,7 @@ const BAYER = Float32Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 
 /** Matières, dans l'ordre de RAMPES. */
 export const Q = { ciel: 0, ocre: 1, rose: 2, bleu: 3, orange: 4, pierre: 5, tuile: 6, ardoise: 7, bois: 8, volet: 9, marche: 10, noir: 11, verre: 12, linge: 13, feuille: 14, vide: 15 } as const;
 const RAMPES = [
-  '06050f 0a0818 100c22 180f2c 221436 30193e 422044 582a48 70364a 8a464c a65c4e c07650 d49458 e4b066 f0cc80 f8e2a4',
+  '08071a 0b0920 100c26 180f2c 221436 30193e 422044 582a48 70364a 8a464c a65c4e c07650 d49458 e4b066 f0cc80 f8e2a4',
   '0b0818 130e26 1c1534 281c42 38264e 4c3258 644060 7e5062 9a6262 b87a62 d09462 e4ae68 f0c678 f8da90 fcecb4 fff8d8',
   '0b0818 130d26 1d1334 2a1942 3c204e 522a56 6c365c 88445e a4545e c0685e d47e62 e4986c f0b27e f8ca98 fce0b8 fff4d8',
   '090818 100e28 181638 222048 2e2c58 3e3c66 525072 6a667e 847e88 a0968e baae94 d0c49c e2d6a8 f0e4ba f8f0d0 fffae8',

@@ -31,7 +31,7 @@ export default function attelage(): Level {
 
   // ───── les reprises : toujours à l'ombre de la masse ou de la file, où qu'elles en soient ─────
   function replacer() {
-    const c = masse(w.flags.at_cran ?? 0), pente = (c.x - FOYER.x) / (c.y - FOYER.y); room.spawn.masse = { x: c.x + 58 * pente, y: 266 };
+    const c = masse(w.flags.at_cran ?? 0), pente = (c.x - FOYER.x) / (c.y - FOYER.y); room.spawn.masse = { x: c.x + 58 * pente, y: 266 }; room.spawn.start = w.flags.at_cran ? room.spawn.masse : ATTELAGE.spawn.start!;
     const q = queue(w.flags.at_cran ?? 0); room.spawn.file = { x: q + borne(w.flags.at_ou ?? 60, 40, 600), y: 276 }; room.spawn.tete = { x: Math.min(VIEUX.x - 66, q + 600), y: 284 };
   }
   function reprise(id: string) { const p = w.player.pos; zone = id; w.flags.at_ou = Math.round(p.x - queue(m.index)); replacer(); w.checkpoint(id); }
@@ -54,7 +54,7 @@ export default function attelage(): Level {
     yield* pendant(.9, k => { const x = AIGUILLE.x + 26 + (AIGUILLE.levier.x - AIGUILLE.x - 26) * k; if (Math.random() < .55) w.burst('spark', { x, y: AIGUILLE.tringle, z: 4 }, 1); }); son('gate', AIGUILLE.levier, .6, 1.5); yield* pendant(.5, k => { levier.x = AIGUILLE.levier.x + Math.sin(k * 40) * 1.6 * (1 - k); }); levier.x = AIGUILLE.levier.x; if (loin) { yield 1; w.camera.focus = null; }
   }
   function* sonner(ou: Vec2): Script {
-    if (!w.flags.at_vu) { w.flags.at_vu = 1; const p = w.player.pos; if (p.x < m.at.x + 240) { w.camera.focus = { x: p.x + 172, y: BANDE.vue + 135 }; yield 3; w.camera.focus = null; } } else yield PAS_S + .4;
+    if (!w.flags.at_vu) { w.flags.at_vu = 1; const p = w.player.pos; if (p.x < m.at.x + 240 && p.y < BANDE.y1) { w.camera.focus = { x: p.x + 172, y: BANDE.vue + 135 }; yield 3; w.camera.focus = null; } else yield PAS_S + .4; } else yield PAS_S + .4;
     yield () => !m.moving; if (veille === 'non') gardes.reveiller(ou);
   }
   /** La première fois qu'on arrive à ses pieds : la vue recule jusqu'à la voir entière. Le joueur garde la main ; s'il s'éloigne ou s'il sonne, on revient à lui. */
@@ -97,7 +97,7 @@ export default function attelage(): Level {
   function adieu() { veille = 'sonne'; coups = leves = voile = 0; gardes.rappeler(); w.audio.music('silence', 1.5); w.audio.hush?.({ depth: .8, fade: 1.6, keep: ['corps', 'knock', 'bells_down', 'lantern_raise', 'lantern_veil', 'bell'] }); w.run((function* (): Script { yield .9; if (loin(w.player.pos, CHEVET) < 130) son('bells_down', { x: VIEUX.x - 160, y: 206 }, .5, .8); })()); }
   function renoncer() { if (veille === 'non' || veille === 'finie') return; veille = 'non'; w.audio.hush?.(null, 2); w.audio.music('attelage', 4); }
   function veiller(dt: number) {
-    if (veille === 'non' || veille === 'finie') return; if (loin(w.player.pos, CHEVET) > 130) return renoncer(); const p = w.player;
+    if (veille === 'non' || veille === 'finie') return; if (loin(w.player.pos, CHEVET) > 130) return renoncer(); const p = w.player; gardes.rappeler();
     if (veille === 'frappe') { const haut = leva ? w.raise > .35 : w.raise > .75; if (haut && !leva && w.lantern.lit) leves++; leva = haut; if (leves >= 2) { veille = 'leve'; voile = 0; } }
     else if (veille === 'leve') { voile = p.veiled ? voile + dt : 0; if (voile > .7 && auChevet()) { veille = 'finie'; w.run(partir()); } }
   }
@@ -112,13 +112,12 @@ export default function attelage(): Level {
     const p = w.player; sorti = p.frozen = true; if (!w.flags.vieil_eteigneur) { w.flags.vieil_eteigneur = -1; w.weigh(-.25); yield 1.4; } w.post.fadeColor = BLANC; w.audio.hush?.(null, 2); yield* w.fade(1, 1.6); w.goto('fenetre', 'start');
   }
 
-  function regarder(dt: number) {
+  function regarder() {
     const p = w.player.pos, x = p.x, k = grosseur(x); Object.assign(w.ambience, air(k)); w.ambience.disc = soleil(k); for (const l of room.art.layers) l.sun = w.ambience.sunColor[0]; /* pris, tout s'éteint : le ciel aussi */ w.ambience.sunDir = versSoleil(FOYER, p); w.warm = w.player.helmet ? { pos: { x, y: crete(x) - 2, z: 30 }, r: 22 + 12 * k, k: .8 } : null;
     // d'en bas, on lève les yeux jusqu'au sommet ; en approchant, il sort de l'image
     const haut = Math.round(BANDE.vue * lisse(borne((372 - p.y) / 86))) * (x < COULOIR.w ? 1 : 0) + (x < COULOIR.w ? 0 : BANDE.vue); if (haute) { bande.bounds.y = -26; bande.bounds.h = BANDE.vue + 306; } else { bande.bounds.y = haut; bande.bounds.h = BANDE.vue + 280 - haut; }
     // le rang d'après la crête : une bande par pose, et le même pas que les nôtres
     const e = m.effort, pose = salut > .5 ? 5 : e > .62 ? 4 : e > .12 ? 3 : [0, 1, 2, 1][Math.floor(t / 1.3) % 4]!; rang.y = -270 * pose; rang.x = Math.round(-360 + dx() * .69); if (sursaut > .1 && !m.moving) rang.y = -270 * 3;
-    void dt;
   }
 
   return {
@@ -138,7 +137,7 @@ export default function attelage(): Level {
     update(_, dt) {
       t += dt; const p = w.player, q = p.pos; if (blanc && w.post.fade <= 0) { blanc = false; w.post.fadeColor = NOIR; } if (frappe && w.input.pressed('use') && attente < 4 && t - debut > .03) attente++; if (occupe && w.input.pressed('use') && t - debut > .03) pousse = true;
       m.held = bute(); sprite.x = m.at.x + (m.effort > .3 && (m.held || bout()) ? Math.round(Math.sin(t * 60) * .6) : 0); sprite.y = m.at.y; sursaut = Math.max(0, sursaut - dt); file.update(dt, Math.max(m.effort, sursaut * .6), dx()); w.setBlock('file', ombreFile(dx(), n)); gardes.update(dt); place.x = petit(0).x + dx(); place.y = petit(0).y;
-      vides.forEach((s, i) => { const h = file.hommes[i]!, a = file.attache(i); s.x = a.x - 14; s.alpha = h.parti || (h.pose === 'detele' && h.t > SANGLE.lache) || (h.pose === 'rattele' && h.t < SANGLE.prend) ? 1 : 0; }); regarder(dt); veiller(dt);
+      vides.forEach((s, i) => { const h = file.hommes[i]!, a = file.attache(i); s.x = a.x - 14; s.alpha = h.parti || (h.pose === 'detele' && h.t > SANGLE.lache) || (h.pose === 'rattele' && h.t < SANGLE.prend) ? 1 : 0; }); regarder(); veiller(dt);
       // en haut pour la première fois : personne ne tire. Une écaille tombe du sommet, le bronze tinte à peine, et mille chaînes se tendent
       if (!w.flags.at_vu && q.y < 340 && !p.frozen && (eclat -= dt) <= 0) { eclat = 15; w.run((function* (): Script { const x = m.at.x + 34; yield* pendant(.75, k => { w.burst('ash', { x: x + 34 * k, y: 208, z: 190 - 172 * k * k }, 1); }); son('touch', { x, y: 206 }, .9, 1.5); son('watcher_toll', { x, y: 206 }, .5, 1.7); w.ping({ x, y: 208, z: 18 }, .5); if (m.moving) return; yield .15; file.tous('force', .3); son('chain', { x: x + 90, y: 206 }, .6, .8); yield* pendant(1.1, k => { sursaut = Math.sin(Math.PI * k) * .9; }); })()); }
       if (zone === 'start' && q.y < 300 && !p.frozen) { reprise('masse'); if (!w.flags.at_vu) w.run(grandeur()); } if (zone === 'masse' && q.x > queue(m.index) + 26 && w.shade(q) > .95 && !p.frozen) reprise('file');
@@ -147,6 +146,8 @@ export default function attelage(): Level {
       if ((souffle -= dt) <= 0) { souffle = 11 + 7 * Math.random(); if (q.x > queue(m.index) && veille === 'non' && !p.frozen) son('breath_giant', { x: q.x + (Math.random() - .5) * 200, y: 206 }, .5, .9); }
       if (!sorti && !p.frozen && Math.abs(q.x - PASSAGE.x) < PASSAGE.l + 4 && q.y < crete(q.x) + 12) w.run(sortir());
     },
+    // les mains prises, il attend : jamais deux gestes à la fois
+    onCaught() { return occupe || frappe; },
     onCall(_, how, at) { if (how !== 'bell' || veille === 'finie') return; if (auChevet() && (w.flags.at_roule ?? 0) >= 3) return adieu(); renoncer(); m.pull(); w.run(sonner(at)); },
     onUse(_, id) { if (occupe) return; if (id === 'levier') w.run(basculer()); else if (id === 'cloche') { debut = t; w.run(rouler()); } else if (id === 'bois') { attente = 0; debut = t; w.run(toc()); } },
     onSnuffed() { if (w.shade(w.player.pos) < .95) { replacer(); w.player.pos = { ...room.spawn[zone]! }; } },
