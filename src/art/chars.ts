@@ -11,12 +11,23 @@
  *   fall land(_l) refuse(_l) (non de la tête) | knock_n(_l) un seul coup, évènement 'knock' | climb_n | wake_s (6,6 s)
  *   lantern_lit (4 images), lantern_out : la lanterne seule, posée au sol.
  *   walk run raisewalk veilwalk (et `_l`) sont peints sans les bottes : `leg_0..15` = botte droite, une tous les 22,5°, sens des aiguilles depuis l'est ; `leg_run_0..15` à la course.
+ *   Planche 2 :
+ *   `<anim>_c_<dir>` : la petite cloche sur la tête, sans lanterne (tout sauf wake et snuffed). Livrée en calque : la cloche seule, recomposée ici sur l'image nue.
+ *   helm_on helm_off (0,36 s) : 'helm' = l'instant où elle touche la tête (0,18 s), où elle la quitte (0,09 s).
+ *   lit_dort_s (boucle) -> lit_reveil_s (7,7 s : 'retient' 'tire' 'rejette' 'pieds' 'pas') ; lit_vide_s : la couverture là où il l'a laissée.
+ *     Ancre = DORTOIR_SPRITES.couverture.at ; drap et couverture compris. Il finit debout, de face, en (+2, +7) de l'ancre.
+ *   s_affaisse (1,7 s) : part de l'idle. 'lache' -> 'sol' -> 'clochette' -> 'pose'. Se tient sur le tas.
  * VEILLEUR, sans ses jambes. Huit directions (e se s sw w nw n ne) :
  *   idle listen search alert | go (se met en marche) walk halt (finit son pas) | grope (cherche en marchant) charge
  *   spin_cw spin_ccw : tour complet sur lui-même, 32 images depuis l'est. bow_e bow_w.
  *   leg_walk_0..15 leg_charge_0..15 : jambe droite (la gauche est le miroir) ; shade : ombre de contact de chaque cap.
  *   Jambes comprises, e et w seulement : sleep wake slam.
  *   slam : 'swing' -> 'impact' (la cloche touche le sol au point `bell` de cette image) -> 'snuffed'.
+ *   Planche 2, sans ses jambes : dort_debout (boucle, 5 s) remue (2,2 s, 'toll' 0,5 s) reveil_debout (1,6 s, 'toll' 0,4 s ; finit dans idle) : e se s sw w n.
+ *     salue : n s e w ('main' 'salue' 'releve', 4,5 s) | penche_ecoute : n e w ('main' 'contact' 1,5 s, reste contre le mur ; pieds à 17 px d'un mur au nord, 33 px sur les côtés)
+ *     tend_n (boucle, 6 s) | tord_n (4 s : 'prise' 'force' 'cede' 2,7 s 'lache') : `hand` = main droite, la gauche est en face ; barreaux à 10 px au nord, de ±8 à ±21,6.
+ *   sonneur_attend (boucle) sonneur_sonne (2,2 s, 'toll' 0,5 s) sonneur_s_endort sonneur_dort (boucle) sonneur_se_reveille : d'un bloc, sans direction, corde comprise.
+ *     Ancre au sol, sous le milieu du bord avant de sa pierre (assise à z 29, estrade à z 9).
  * CORBEAU (e w ; vol aussi n s). Suffixe `_item` = tient un éclat de bronze au bec ; `hand` = bout du bec.
  *   idle look (tourne la tête vers nous) stare (nous regarde, en boucle) croak hop takeoff fly glide land drop
  *
@@ -33,10 +44,10 @@ export type CharId = 'hero' | 'veilleur' | 'corbeau';
 
 type Point = [number, number, number] | 0;
 export interface AtlasJson {
-  clips: Record<string, { fps: number; loop: boolean; stride?: number; events?: Record<number, string>; /** x, y, w, h, ax, ay */ frames: [number, number, number, number, number, number][]; pts: { flame?: Point[]; hand?: Point[]; bell?: Point[] } }>;
+  clips: Record<string, { fps: number; loop: boolean; stride?: number; /** calque : clip que ces images complètent */ over?: string; events?: Record<number, string>; /** x, y, w, h, ax, ay */ frames: [number, number, number, number, number, number][]; pts: { flame?: Point[]; hand?: Point[]; bell?: Point[] } }>;
 }
 
-const url = (id: CharId, ext: string) => `${import.meta.env.BASE_URL}art/chars/${id}.${ext}`;
+const url = (id: string, ext: string) => `${import.meta.env.BASE_URL}art/chars/${id}.${ext}`;
 const get = async (u: string) => { const r = await fetch(u); if (!r.ok) throw new Error(`Personnage introuvable : ${u}`); return r; };
 
 async function pixels(u: string): Promise<Pixels> {
@@ -54,22 +65,31 @@ export function compose(base: Frame, over: Frame): Frame {
   for (const f of [base, over]) { const a = f.surface.albedo; for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) { const i = (y * a.w + x) * 4, q = ((y + ay - f.ay) * w + x + ax - f.ax) * 4; if (a.data[i + 3]) for (const c of ['albedo', 'geo', 'mat'] as const) s[c].data.set(f.surface[c].data.subarray(i, i + 4), q); } }
   return { surface: s, ax, ay };
 }
-/** Transforme un atlas décodé en clips. Les images ne sont découpées qu'à leur première utilisation. */
-export function sliceAtlas(atlas: Surface, json: AtlasJson): CharSet {
+/** Un calque posé sur son image, à la première utilisation ; toujours le même objet ensuite, la carte graphique le reconnaît. */
+function layered(base: CharFrame, over: CharFrame): CharFrame {
+  let f: Frame | null = null; const get = () => (f ??= compose(base, over)); return { get surface() { return get().surface; }, get ax() { return get().ax; }, get ay() { return get().ay; }, flame: base.flame, hand: base.hand, bell: base.bell };
+}
+/** Transforme un atlas décodé en clips. Les images ne sont découpées qu'à leur première utilisation. `base` : les clips que ses calques complètent. */
+export function sliceAtlas(atlas: Surface, json: AtlasJson, base: CharSet = {}): CharSet {
   const pt = (l: Point[] | undefined, i: number): Vec3 | undefined => { const p = l?.[i]; return p ? { x: p[0], y: p[1], z: p[2] } : undefined; }, seen = new Map<string, Surface>();
   return Object.fromEntries(Object.entries(json.clips).map(([name, c]) => [name, {
     fps: c.fps, loop: c.loop, stride: c.stride, events: c.events,
-    frames: c.frames.map(([x, y, w, h, ax, ay], i): CharFrame => ({
+    frames: c.frames.map(([x, y, w, h, ax, ay], i): CharFrame => { const under = c.over ? base[c.over]?.frames[i] : undefined, f: CharFrame = {
       get surface() { const k = `${x},${y}`; let s = seen.get(k); if (!s) { s = { albedo: cut(atlas.albedo, x, y, w, h), geo: cut(atlas.geo, x, y, w, h), mat: cut(atlas.mat, x, y, w, h) }; seen.set(k, s); } return s; },
       ax, ay, flame: pt(c.pts.flame, i), hand: pt(c.pts.hand, i), bell: pt(c.pts.bell, i),
-    })),
+    }; return under ? layered(under, f) : f; }),
   }]));
 }
-async function load(id: CharId): Promise<CharSet> {
+async function load(id: string, base?: CharSet): Promise<CharSet> {
   const [json, albedo, geo, mat] = await Promise.all([get(url(id, 'json')).then(r => r.json() as Promise<AtlasJson>), pixels(url(id, 'albedo.png')), pixels(url(id, 'geo.png')), pixels(url(id, 'mat.png'))]);
-  return sliceAtlas({ albedo, geo, mat }, json);
+  return sliceAtlas({ albedo, geo, mat }, json, base);
 }
 let once: Promise<Record<CharId, CharSet>> | null = null;
 export function loadChars(): Promise<Record<CharId, CharSet>> {
   return (once ??= Promise.all([load('hero'), load('veilleur'), load('corbeau')]).then(([hero, veilleur, corbeau]) => ({ hero, veilleur, corbeau })));
+}
+let late: Promise<void> | null = null;
+/** Les planches de l'épisode 3, fondues dans les mêmes clips : on les attend devant un écran noir, avant d'entrer dans un lieu. Sans elles le jeu tourne : il se rabat sur les poses communes. */
+export function lateChars(): Promise<void> {
+  return (late ??= loadChars().then(c => Promise.all((['hero', 'veilleur'] as const).map(async id => { Object.assign(c[id], await load(`${id}2`, c[id])); }))).then(() => undefined, e => { console.warn(e); late = null; }));
 }

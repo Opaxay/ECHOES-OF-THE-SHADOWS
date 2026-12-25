@@ -12,7 +12,11 @@ export type LevelId = 'puits' | 'lavoir' | 'seuil' | 'dehors' | 'toits' | 'cour'
 /** Silhouettes que quelqu'un sait reconnaître (gabarits dans src/world/templates.ts). */
 export type ShapeId = 'disque' | 'echelle' | 'coupe' | 'cloche' | 'enfant' | 'enfant_sans_tete' | 'demon' | 'passeur'
   // épisode 2 : un homme en manteau et chapeau ; un homme portant un enfant sur ses épaules
-  | 'homme' | 'pere_enfant';
+  | 'homme' | 'pere_enfant'
+  // épisode 3 : une petite robe sous une cloche ; la grande cloche et sa robe
+  | 'petit_cloche' | 'ancien'
+  // épisodes 4 et 5 : le pantin (sa tige ne compte pas) ; le cerf-volant en vol
+  | 'marionnette' | 'cerf_volant';
 
 export interface Player {
   pos: Vec2; vel: Vec2; facing: 'n' | 's' | 'e' | 'w'; radius: number;
@@ -46,7 +50,7 @@ export interface Watcher {
   hearing: number; heat: number;
   target: Vec2 | null; anim: string; animTime: number;
   /**
-   * Dort debout. En état 'dort' : `dort_debout`, ou la pose que le niveau lui donne (remue, salue, penche_ecoute, sonneur_…) ; `animTime` règle sa phase.
+   * Dort debout. En état 'dort' : `dort_debout`, ou la pose que le niveau lui donne (remue, salue, penche_ecoute, tord, sonneur_…) ; `animTime` règle sa phase.
    * On bute contre lui. Réveillé, il cherche, et s'il n'a qu'un point de ronde il y retourne et se rendort. Le coeur fait entendre les souffles.
    */
   standing?: boolean;
@@ -165,8 +169,9 @@ export interface World {
   trace(name: string, values: number[]): void;
   // ── épisode 3 ──
   /** un bruit qui dessine, sous la cloche : le monde s'y trace depuis ce point. `power` 0..1 : .2 un pas, 1 la cloche (toute la salle). N'alerte personne : voir `noise`.
-   * Inutile après `noise` ou `audio.sfx(id, { x, y })` : pas, chocs, portes, chaînes, voix et veilleurs dessinent déjà (src/world/bruits.ts) ; au même endroit au même instant, une seule onde, la plus forte */
-  ping(at: Vec3, power: number): void;
+   * Inutile après `noise` ou `audio.sfx(id, { x, y })` : pas, chocs, portes, chaînes, voix et veilleurs dessinent déjà (src/world/bruits.ts) ; au même endroit au même instant, une seule onde, celle qui va le plus loin.
+   * Sous .35, un bruit ne remplit pas les surfaces : il souligne. `o` : portée (px) et vitesse (px/s) à la main, pour une salle plus longue que ce que porte la cloche (560 px, 480 px/s) */
+  ping(at: Vec3, power: number, o?: { reach?: number; speed?: number }): void;
   /** pendant ce temps, un bruit plus fort couvre tous les autres : aucun veilleur n'entend rien. Appelé dans onBell, il couvre aussi ce coup de cloche */
   cover(seconds: number): void;
 

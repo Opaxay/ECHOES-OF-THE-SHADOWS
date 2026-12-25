@@ -182,12 +182,15 @@ export const DORTOIR: RoomDef = {
   spawn: {
     // la rampe
     start: { x: 530, y: 208 }, rampe: { x: 530, y: 208 }, barrage: { x: 884, y: 222 }, prise: { x: 960, y: 236 }, bouche: { x: 1046, y: 198 },
-    // la nef, du sud au nord (`lit` : couché, dans le meuble ; il en descend à `reveil`)
-    lit: { x: 90, y: 1482 }, reveil: { x: 128, y: 1500 }, casque: { x: 134, y: 1488 }, chambre: { x: 296, y: 1500 }, seuil: { x: 290, y: 1436 }, jour: { x: 240, y: 1300 }, rangs: { x: 240, y: 1200 },
+    // la nef, du sud au nord (`lit` : couché, dans le meuble ; il en descend à `leve`)
+    lit: { x: 90, y: 1482 }, leve: { x: 92, y: 1498 }, reveil: { x: 128, y: 1500 }, casque: { x: 134, y: 1488 }, chambre: { x: 296, y: 1500 }, seuil: { x: 290, y: 1436 }, jour: { x: 240, y: 1300 }, rangs: { x: 240, y: 1200 },
     poele: { x: 240, y: 968 }, chaines: { x: 240, y: 838 }, gamelles: { x: 240, y: 650 }, parvis: { x: 240, y: 300 }, sonneur: { x: P.axe, y: 234 }, porte: { x: 382, y: 194 }, passage: { x: 382, y: 160 },
     // le vestiaire
     vestiaire: { x: V.axe, y: 870 }, arche: { x: V.axe, y: 462 },
   },
+  frames: [
+    { id: 'rampe', rect: RAMPE, bounds: RAMPE, ambience: AMBIANCE_RAMPE }, { id: 'vestiaire', rect: VESTIAIRE, bounds: VESTIAIRE, ambience: AMBIANCE_VESTIAIRE }, { id: 'nef', rect: NEF, bounds: NEF, ambience: AMBIANCE_NEF },
+  ],
   // un poteau d'arc, tout en haut, dans le coin le plus noir
   guet: { x: 448, y: 838, z: 98 },
   drips: [{ x: 262, y: 1390, z: 150 }, { x: 206, y: 1541, z: 120 }, { x: 212, y: 868, z: 160 }, { x: 300, y: 512, z: 150 }, { x: 700, y: 706, z: 140 }], motes: 34,

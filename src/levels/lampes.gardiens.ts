@@ -1,0 +1,76 @@
+/**
+ * CEUX DE LA GRILLE. Mille ans à tendre le bras vers une lampe. Ils ne nous veulent rien : ils ne savent même pas que nous sommes là.
+ * Ils sentent la chaleur. Leur bras dit ce qu'ils veulent, leur cloche dit ce qui brûle. Un script les tient : rien ici ne chasse.
+ */
+import type { SfxId, Vec2 } from '../core/types';
+import type { Script, Watcher, World } from './api';
+import { LAMPES_GEO as G, RANGS } from './lampes.room';
+
+const N = -Math.PI / 2, S = Math.PI / 2, PAS = 1 / 60, N0 = G.nord;
+/** Le salut (clip `salue`, s) : tête en bas, tête qui se relève, fin. */
+const SALUT = { bas: 1.5, haut: 2.9, fin: 4.5 };
+/**
+ * Celui qui tord : [instant du geste, écart des mains en px], dans le clip `tord`. Il essaie, ça bouge, ça revient ; puis ça cède d'un coup.
+ */
+const EFFORT: readonly (readonly [number, number])[] = [[0, 8], [.8, 8], [1.3, 11.2], [1.8, 11.2], [2.1, 9.4], [2.7, 9.4], [2.82, 21.6]];
+const DROITS = 8, OUVERTS = 21.6;
+/** Rangs (indices de RANGS) : le premier a 6 hommes, le deuxième 7, le troisième 6. */
+const PREMIER = 6, PASSEUR = 6, FORT = 2;
+/** Où vont ceux qui barraient l'allée : contre la grille ou au pied du grand mur, tournés vers nous. */
+const HAIE: readonly (readonly [number, Vec2])[] = [[13, { x: 690, y: N0 + 11 }], [7, { x: 612, y: N0 + 23 }], [14, { x: 556, y: N0 + 23 }], [8, { x: 500, y: N0 + 23 }], [15, { x: 444, y: N0 + 23 }], [FORT, { x: 896, y: N0 + 10 }]];
+const loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
+
+interface Homme { v: Watcher; i: number; /** chacun son temps pour sentir la chaleur */ lent: number; chaud: number; /** 0 debout .. 1 tête en bas */ salut: number; pris: boolean; haie: boolean }
+export class Gardiens {
+  readonly tous: Homme[]; private signe = 0; private t = 0; barre = false; private heure = -1;
+  constructor(private w: World, points: readonly Vec2[] = RANGS, private cap = N, /** ils tendent le bras vers la loge */ private bras = true) {
+    this.tous = points.map((q, i) => {
+      const v: Watcher = { id: 'g' + i, pos: { ...q }, facing: 1, state: 'dort', path: [{ ...q }], speed: 30, hearing: 1, heat: 0, target: null, anim: 'dort_debout', animTime: (i * 1.37) % 5, standing: true, cap };
+      w.watchers.push(v); return { v, i, lent: .25 + (i * .53) % .9, chaud: 0, salut: 0, pris: false, haie: false };
+    });
+  }
+  vider() { for (const h of this.tous) { const i = this.w.watchers.indexOf(h.v); if (i >= 0) this.w.watchers.splice(i, 1); } this.tous.length = 0; }
+  private son(id: SfxId, at: Vec2, gain: number, rate = 1) { this.w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); }
+
+  /** `flamme` : la nôtre, si elle brûle à découvert. `repos` 0..1 : ce que devient celui qu'ils attendent. */
+  update(dt: number, flamme: Vec2 | null, repos: number) {
+    this.t += dt; this.signe = Math.max(0, this.signe - dt); if (this.heure >= 0) this.heure += dt; const p = this.w.player.pos;
+    for (const h of this.tous) {
+      if (h.pris) continue; const v = h.v, pres = flamme && loin(flamme, v.pos) < (this.signe > 0 ? 260 : 120);
+      h.chaud += Math.max(-dt / (h.lent + .5), Math.min(dt / h.lent, (pres ? 1 : 0) - h.chaud));
+      // toutes les cloches s'inclinent, pas ensemble : chacun quand il a compris
+      let bas = 0; if (this.heure >= 0) { const u = this.heure - (h.i * .37) % 1.1; bas = u < 0 ? 0 : u < SALUT.haut + 1.2 ? 1 : 0; if (h.haie) bas = loin(p, v.pos) < 74 ? 1 : 0; }
+      const tend = this.bras && h.i < PREMIER && !this.fini && (repos < (h.i * 5 % PREMIER + 1.5) / (PREMIER + 2)) && h.chaud < .5;
+      v.cap = h.haie ? S : h.chaud > .5 && flamme ? Math.atan2(flamme.y - v.pos.y, flamme.x - v.pos.x) : h.chaud > .5 ? v.cap! : this.cap;
+      h.salut += Math.max(-dt / (SALUT.fin - SALUT.haut), Math.min(dt / SALUT.bas, bas - h.salut));
+      if (h.salut > 0) { this.pose(v, 'salue', 'script'); v.animTime = bas ? SALUT.bas * h.salut : SALUT.fin - (SALUT.fin - SALUT.haut) * h.salut; }
+      else if (tend) this.pose(v, 'tend', 'script', h.i * 1.1); else this.pose(v, 'dort_debout', 'dort', (h.i * 1.37) % 5);
+    }
+  }
+  private pose(v: Watcher, anim: string, state: 'dort' | 'script', phase = 0) { v.state = state; if (v.anim !== anim) { v.anim = anim; v.animTime = phase; } }
+  /** On nous a vus saluer, à leur façon de voir : toutes les cloches se tournent. */
+  signal() { this.signe = 3.2; }
+  get fini() { return this.heure >= 0; }
+
+  /** Il s'éveille à peine, fait les pas qu'il faut, et reprend sa place dans le sommeil. */
+  *aller(i: number, to: Vec2, cap: number, vite = 34): Script {
+    const h = this.tous[i]; if (!h) return; const v = h.v; h.pris = true; v.state = 'script'; v.anim = 'walk'; let pas = .3;
+    while (loin(v.pos, to) > 1) { const d = loin(v.pos, to), k = Math.min(1, vite * PAS / d); v.cap = Math.atan2(to.y - v.pos.y, to.x - v.pos.x); v.pos.x += (to.x - v.pos.x) * k; v.pos.y += (to.y - v.pos.y) * k; if ((pas += PAS) > .56) { pas = 0; this.son('watcher_step', v.pos, .5); } yield 0; }
+    v.path = [{ ...to }]; v.cap = cap; v.anim = 'idle'; yield .5; h.pris = false;
+  }
+  /** Un feu est entré : l'un d'eux vient au trou, et le bouche. */
+  barrer() { if (this.barre) return; this.barre = true; this.w.run(this.aller(PASSEUR, { x: G.grille.manque, y: N0 + 10 }, N)); }
+  /** Quarante cloches. Personne ne l'a demandé. */
+  incliner() { this.heure = 0; }
+
+  /** `ecarte` : écart des barreaux, 0 droits .. 1 ouverts. Rend la main quand ils ont lâché. */
+  *tordre(ecarte: (k: number) => void): Script {
+    const v = this.tous[FORT]!.v, h = this.tous[FORT]!; yield* this.aller(FORT, { x: 860, y: N0 + 10 }, N, 20); h.pris = true; v.state = 'script'; v.anim = 'tord'; v.animTime = 0; v.cap = N;
+    let t = 0, i = 0; const bruits: [number, () => void][] = [[.7, () => { this.son('chain', v.pos, .25, .7); }], [.85, () => { this.son('iron_bend', { x: 860, y: N0 }, .45, 1.15); }], [2.7, () => { this.son('iron_bend', { x: 860, y: N0 }, 1.1, .92); this.w.camera.shake(1.8, .3); this.w.input.rumble(.5, .3, 260); this.w.burst('dust', { x: 860, y: N0 + 2, z: 60 }, 12); this.w.ping({ x: 860, y: N0, z: 50 }, .9); }]];
+    while (t < 4) { t += PAS; while (bruits[i] && t >= bruits[i]![0]) bruits[i++]![1](); const n = EFFORT.findIndex(e => e[0] > t), a = EFFORT[n < 0 ? EFFORT.length - 1 : n - 1]!, b = EFFORT[n < 0 ? EFFORT.length - 1 : n]!, x = a[1] + (b[1] - a[1]) * (b[0] > a[0] ? (t - a[0]) / (b[0] - a[0]) : 0); ecarte((x - DROITS) / (OUVERTS - DROITS)); yield 0; }
+    h.pris = false;
+  }
+  /** Ils nous laissent le passage. */
+  ecarter() { for (const h of this.tous) if (h.v.pos.x < 905 && !HAIE.some(q => q[0] === h.i)) h.haie = true; HAIE.forEach(([i, to], n) => { const h = this.tous[i]; if (h) this.w.run(this.escorte(h, to, n * .45)); }); }
+  private *escorte(h: Homme, to: Vec2, retard: number): Script { h.pris = true; yield retard; yield* this.aller(h.i, to, S, 40); h.haie = true; }
+}

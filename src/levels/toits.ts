@@ -9,7 +9,7 @@ import { Foule } from './foule';
 import { pendant } from './seuil.echos';
 import { CAGE, COQS, GIROUETTE, OMBRES, etendue, fentes, fil } from './toits.dessins';
 import { echo } from './toits.echos';
-import { BAIES, CORDES, PLAN, TOITS, basCamera, bord, type Baie } from './toits.room';
+import { BAIES, CORDES, PLAN, TOITS, basCamera, bord, type Baie, type Corde } from './toits.room';
 
 const P = PLAN, HAUT = P.coursive.z;
 /** Où le drap se tend : la corde du passage, puis les trois du toit. */
@@ -62,6 +62,8 @@ export default function toits(): Level {
   function lueur(): { x: number; y: number; z: number } | null {
     const l = w.allLights().find(q => q.id === 'lanterne'), s = TENDU[ou]; if (!l || !s || l.intensity < .3 || l.pos.y < s.y || l.pos.y > s.y + 74 || l.pos.x < s.x0 - 8 || l.pos.x > s.x1 + 8) return null; return { x: l.pos.x, y: s.y, z: l.pos.z };
   }
+  /** L'ombre d'une échelle se lit-elle sur le drap tendu à cette corde ? */
+  const dessinee = ({ drap: d }: Corde) => !!w.findShape('echelle', 'drap', { x: d.x0, y: d.z0, w: d.x1 - d.x0, h: d.z1 - d.z0 }, { sun: true, strict: w.threshold(1, 'confiance') });
   const montants = (i: number): Rect => { const { z0, z1 } = etendue(i); return { x: CORDES[i]!.axe - 9, y: z0, w: 18, h: z1 - z0 }; };
   function croire() { cru = true; foi = 1; w.setSolidShadow('echelle', true, montants(ou - 1), false, 'drap'); }
   function douter() { if (cru) w.setSolidShadow('echelle', false, montants(ou - 1), false, 'drap'); cru = false; foi = perdu = vuDepuis = 0; }
@@ -75,7 +77,7 @@ export default function toits(): Level {
     else {
       vuDepuis = 0; const l = cru ? null : lueur(); if (l) { perdu = 0; point = l; }
       else {
-        perdu += dt; ombre = !!c && (cru || (perdu > RUE.cherche && !!w.findShape('echelle', 'drap', { x: c.drap.x0, y: c.drap.z0, w: c.drap.x1 - c.drap.x0, h: c.drap.z1 - c.drap.z0 }, { sun: true, strict: w.threshold(1, 'confiance') })));
+        perdu += dt; ombre = !!c && (cru || (perdu > RUE.cherche && dessinee(c)));
         if (ombre) { point = { x: c!.axe, y: c!.y, z: rects!.y + rects!.h / 2 }; if (!cru && rue.voit(point) >= .5) foi += 2 * dt / RUE.croit; }
       }
     }
@@ -99,9 +101,10 @@ export default function toits(): Level {
   }
 
   // ───── le haut ─────
-  /** Le plancher où il se tient : la coursive suit le soleil, et ses paliers s'avancent. On le retaille sous ses pas. */
+  /** Le plancher où il se tient : la coursive suit le soleil, et ses paliers s'avancent. On le retaille sous ses pas.
+   * Hors de la coursive il ne peut être que sur un palier, ou encore sur l'échelle, 2 px devant lui : le palier doit l'attendre là aussi. */
   function plancher() {
-    const p = w.player, b = bord(p.pos.y), palier = p.z < HAUT - 1 ? (ou > 0 ? CORDES[ou - 1] : undefined) : P.paliers.map(i => CORDES[i]!).find(c => p.pos.y > c.y - P.palier - .5 && p.pos.y < c.y + .5), dessus = !!palier && (p.z < HAUT - 1 || p.pos.x < b + p.radius), x0 = palier ? palier.axe - P.palier : b;
+    const p = w.player, b = bord(p.pos.y), palier = p.z < HAUT - 1 ? (ou > 0 ? CORDES[ou - 1] : undefined) : P.paliers.map(i => CORDES[i]!).find(c => p.pos.y > c.y - P.palier - .5 && p.pos.y < c.y + (p.pos.x < b - 2 ? 4 : .5)), dessus = !!palier && (p.z < HAUT - 1 || p.pos.x < b + p.radius), x0 = palier ? palier.axe - P.palier : b;
     w.setPlatform('coursive', true, dessus ? { x: x0, y: palier.y - P.palier, w: b + P.coursive.large - x0, h: P.palier } : { x: x0, y: P.coursive.y0 + 4, w: b + P.coursive.large - x0, h: P.coursive.y1 - P.coursive.y0 - 8 }, HAUT);
     // on ne redescend que par où l'on est monté
     const c = CORDES[1]!; w.setLadder('bout', cru && ou === 2 && Math.abs(p.pos.y - c.y) < 24, { x: c.axe - 9, y: P.scie, w: 18, h: HAUT - P.scie }, 'bout1');
@@ -132,7 +135,9 @@ export default function toits(): Level {
       rue = new Foule(w, BAIES.map((b, i) => ({ x: Math.round((b.x0 + b.x1) / 2) + [0, 1, 0, -1, 0, 0, 1, -1, 0][i]!, z: b.z0 + 1, screen: b.mur, forme: GENS[i]!, facing: (b.x0 > 500 ? -1 : 1) as 1 | -1 })));
       P.portes.forEach((d, i) => { w.hotspots.push({ id: 'porte' + i, x: (d.x0 + d.x1) / 2, y: P.ruelle.y + 8, r: 28, enabled: true }); });
       TENDU.forEach((_, i) => { w.hotspots.push({ id: 'corde' + i, ...milieu(i), r: 46, enabled: false }); }); w.hotspots.push({ id: 'drap', x: 0, y: 0, r: 44, enabled: false, hint: true });
-      if (debut) { f.toits_vu = f.toits_haut = 0; tendre(0, true); } else if (point === 'coursive') { tendre(2, true); croire(); haut = true; p.z = HAUT; f.toits_haut = 1; } else if (f.toits_drap && !garde) tendre(f.toits_drap - 1, true); else p.bag[0] = 'drap';
+      // la première lecture d'une échelle prend un dixième de seconde : elle se fait ici, dans le noir du chargement
+      w.setScreen('drap', CORDES[1]!.drap); dessinee(CORDES[1]!); w.setScreen('drap', null);
+      if (debut) { f.toits_vu = f.toits_haut = 0; tendre(0, true); } else if (point === 'coursive') { tendre(2, true); croire(); haut = true; p.z = HAUT; f.toits_haut = 1; } else if (f.toits_drap && !garde) tendre(f.toits_drap - 1, true); else { p.bag[0] = 'drap'; f.toits_drap = 0; }
       if (!debut) { corbeau = haut ? 2 : 1; if (!haut) w.crow({ x: P.echelle.x, y: P.echelle.y }, { z: P.echelle.z + P.echelle.h, perched: true, seconds: 1e4 }); }
       bas = basCamera(p.pos.y); w.camera.bounds = { x: 0, y: 0, w: P.w, h: haut ? P.h : bas }; w.audio.music('toits', 3); plancher(); lumiere(); w.checkpoint(point);
     },

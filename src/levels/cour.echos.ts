@@ -15,6 +15,8 @@ export interface Regie {
   lampe(k: number): void;
   /** les onze fenêtres se ferment (`pas` : secondes de l'une à l'autre) ou se rouvrent ; null : tout de suite, sans bruit */
   volets(fermes: boolean, pas: number | null): void;
+  /** une nuit d'avant : 0 le soir figé, 1 le noir */
+  nuit(k: number): void;
   cadre(p: Vec2 | null): void;
   /** le géant attend la fin du souvenir */
   geant(tenu: boolean): void;
@@ -29,7 +31,7 @@ export function echos(r: Regie): [EchoScene, EchoScene] {
     *play(w) {
       r.geant(true); r.musique('echo', 1.2); r.presente(.12); r.cadre(cadre); let fini = false;
       try { yield* jeu(w, (s, x, y, gain = 1, rate = 1) => { w.audio.sfx(s, { x, y, gain, rate }); }); fini = true; w.flags['cour_' + id] = 1; }
-      finally { for (const g of gens) w.removePuppet(g); r.silence(null, .8); r.presente(1); r.lampe(1); r.volets(false, fini ? .05 : null); r.cadre(null); r.geant(false); }
+      finally { for (const g of gens) w.removePuppet(g); r.silence(null, .8); r.presente(1); r.lampe(1); r.nuit(0); r.volets(false, fini ? .05 : null); r.cadre(null); r.geant(false); }
     },
   });
   const fenetre = (w: World) => w.puppet('echo_vieille', { kind: 'vieille', x: V.x, z: L.baie.z0, screenId: 'loge', scale: V.scale, forme: 1, anim: 'attend', animTime: 3, alpha: 0, echo: true });
@@ -48,12 +50,13 @@ export function echos(r: Regie): [EchoScene, EchoScene] {
 
   // ───── une autre nuit : une seule fenêtre ─────
   const enfant = scene('E2', { x: 226, y: 268 }, 78, { x: 262, y: 175 }, function* (w, son) {
-    r.volets(true, null); r.silence({ depth: .7, fade: 1, keep: ['corps', 'child_cough', 'sheet_on'] });
-    const elle = fenetre(w), e = w.puppet('echo_enfant', { kind: 'enfant', x: 92, screenId: 'aile_ouest', anim: 'court', facing: 1, alpha: 0, echo: true }); w.run(pendant(1, k => { elle.alpha = e.alpha = k; }));
-    yield* va(e, 226, 'court'); joue(e, 'tousse', .2); son('child_cough', e.x, P.ouest.y, .6); yield 2.3; e.lookAt = { x: P.lampe.x, z: 60 }; joue(e, 'leve_bras_deux'); yield 2.2;
+    r.volets(true, null); r.nuit(1); r.silence({ depth: .7, fade: 1, keep: ['corps', 'child_cough', 'sheet_on'] });
+    // il s'arrête à côté de nous, jamais derrière : c'est tout ce qu'il y a à voir
+    const x = [216, 188, 264].find(x => Math.abs(x - w.player.pos.x) > 23) ?? 188, elle = fenetre(w), e = w.puppet('echo_enfant', { kind: 'enfant', x: 92, screenId: 'aile_ouest', anim: 'court', facing: 1, alpha: 0, echo: true }); w.run(pendant(1, k => { elle.alpha = e.alpha = k; }));
+    yield* va(e, x, 'court'); joue(e, 'tousse', .2); son('child_cough', e.x, P.ouest.y, .6); yield 2.3; e.lookAt = { x: P.lampe.x, z: 60 }; joue(e, 'leve_bras_deux'); yield 2.2;
     joue(elle, 'main_en_visiere'); yield 4.6; joue(elle, 'tire_rideau'); yield 1; son('sheet_on', V.x, L.y, .5, 1.3); yield 1.1; son('sheet_on', V.x, L.y, .4, 1.1); yield 3.6;
     // elle n'a pas soufflé la lampe
-    e.lookAt = undefined; joue(e, 'debout'); yield 2.2; yield* va(e, 262, 'marche_lent_main_au_mur'); yield* pendant(1.2, k => { e.alpha = 1 - k; }); yield 1.8; yield* pendant(.8, k => { elle.alpha = 1 - k; });
+    e.lookAt = undefined; joue(e, 'debout'); yield 2.2; yield* va(e, x + 32, 'marche_lent_main_au_mur'); yield* pendant(1.2, k => { e.alpha = 1 - k; }); yield 1.8; yield* pendant(.8, k => { elle.alpha = 1 - k; });
   }, ['echo_vieille', 'echo_enfant']);
   return [usage, enfant];
 }

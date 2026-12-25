@@ -218,6 +218,11 @@ function enFace(d: Deco) {
 // ───────────────────────── CORDES ET LINGE ─────────────────────────
 const flechi = (x: number, x0: number, z0: number, x1: number, z1: number, s: number) => { const u = (x - x0) / (x1 - x0); return z0 + (z1 - z0) * u - Math.sin(u * Math.PI) * s; };
 function corde(d: Deco, y: number, x0: number, z0: number, x1: number, z1: number, s: number) { for (let x = x0; x <= x1; x++) { const z = Math.round(flechi(x, x0, z0, x1, z1, s)); d.put(x, y - z, M.paille, .5 + (x % 3 === 0 ? .14 : 0), 0, .5, z); } }
+/** Une corde nue, bien tendue, où il ne reste que des pinces : claire dessus, sombre dessous, pour qu'on la voie sur les tuiles en plein soleil. */
+function nue(d: Deco, y: number, x0: number, x1: number, z: number, R: Rng) {
+  corde(d, y, x0, z, x1, z, .8); for (let x = x0; x <= x1; x++) { const q = Math.round(flechi(x, x0, z, x1, z, .8)); d.put(x, y - q, M.lin, .84 - (x % 4 === 0 ? .2 : 0), 0, .8, q); d.put(x, y - q + 1, M.poutre, .16, 0, 0, q - 1); }
+  for (let x = x0 + R.int(5, 9); x < x1 - 4; x += R.int(7, 17)) { const q = Math.round(flechi(x, x0, z, x1, z, .8)); for (let k = -1; k < 4; k++) d.put(x, y - q + k, M.bois, k < 0 ? .95 : .78 - k * .1, 0, .3, q - k); d.put(x + 1, y - q + 1, M.poutre, .1, 0, 0, q - 1); d.put(x + 1, y - q + 2, M.poutre, .1, 0, 0, q - 2); }
+}
 /** À contre-jour, le tissu devient une lanterne : la face visible n'a pas de soleil direct, elle luit d'elle-même. */
 const jour = (c: string, emit = .82): Mat => ({ ramp: ramp(c), dither: .3, emit });
 const L = { drap: jour('74404c a8604c d8905c f4c080 ffe4ae'), bleu: jour('242046 40406c 6a6484 a0888e d8b49c'), rouge: jour('5a1a30 a02e38 dc5438 ff8a50'), vert: jour('1c2c38 34504c 688058 b0a860 e4cc7c'), ocre: jour('5c3034 98543c cc8444 f4b65c') };
@@ -235,10 +240,10 @@ function linges(d: Deco, y: number, x0: number, x1: number, fl: (x: number) => n
   for (const [x, nom] of l) { if (x < x0 - 2 || x > x1 + 2) continue; const c = COUPES[nom]!, w = c.r[0]!.length, z = Math.round(fl(x + (w >> 1))) - 1; c.r.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] !== '.') d.put(x + i, y - z + j, c.m, c.t - (r[i] === 'o' ? .24 : 0) - ((i * 2 + (j >> 1) + x) % 7 === 0 ? .1 : 0) - j / c.r.length * .1, 0, 0, z - j); }); for (const i of [1, w - 2]) for (let k = -1; k < 2; k++) d.put(x + i, y - z + k, M.bois, .6 - k * .1, 0, .2, z - k); }
 }
 function piquet(d: Deco, x: number, y: number, h: number) { d.under(x - 3, x + 4, y - 3, y + 2, .5, 3); d.box(x - 1, x + 2, y - 2, y, 0, h, M.poutre, { t: .52, vert: true }); d.box(x - 5, x + 6, y - 2, y, h - 7, h - 4, M.poutre, { t: .56 }); for (let i = 0; i < 5; i++) d.box(x - 3 + (i & 1), x + 4 - (i & 1), y - 1, y + 1, i, i + 1, M.gris, { t: .4 }); }
-function cordes(d: Deco) {
+function cordes(d: Deco, R: Rng) {
   const c = P.corde, z = c.z;
   CORDES.forEach((r, i) => {
-    const x1 = Math.round(bord(r.y)) + 1, m = r.mat; piquet(d, m, r.y, z + 9); corde(d, r.y - 1, m, z + 1, x1, z + 1, .8);
+    const x1 = Math.round(bord(r.y)) + 1, m = r.mat; piquet(d, m, r.y, z + 9); nue(d, r.y - 1, m, x1, z + 1, R);
     // plus loin vers l'ouest, la même corde porte encore la lessive de quelqu'un
     const fin = [500, 498, 498][i]!; piquet(d, fin, r.y, z + 5); corde(d, r.y - 1, fin, z, m, z + 1, 5);
   });
@@ -249,7 +254,7 @@ function cordes(d: Deco) {
   // la potence du passage : une poutre scellée dans la dernière maison, et son aisselier
   const g = P.potence; for (let i = 0; i < 16; i++) d.box(RU.x1 + i, RU.x1 + i + 3, g.y - 1, g.y + 1, g.z - 16 + i, g.z - 15 + i, M.poutre, { t: .42 }); d.box(RU.x1, g.x + 5, g.y - 2, g.y + 2, g.z, g.z + 4, M.poutre, { t: .5 }); d.put(g.x, g.y + 2 - g.z, M.fer, .7, 0, 0, g.z);
   // le mât du passage et sa corde nue
-  const q = P.corde0; piquet(d, P.passage.mat, q.y, z + 11); corde(d, q.y - 1, RU.x1 - 1, z + 1, P.passage.mat, z + 1, .6); d.put(RU.x1 - 1, q.y - z - 1, M.fer, .7, 0, 0, z + 1);
+  const q = P.corde0; piquet(d, P.passage.mat, q.y, z + 11); nue(d, q.y - 1, RU.x1 - 1, P.passage.mat, z + 1, R); d.put(RU.x1 - 1, q.y - z - 1, M.fer, .7, 0, 0, z + 1);
 }
 
 // ───────────────────────── LA TROUÉE, LA TOUR, LA COURSIVE ─────────────────────────
@@ -367,7 +372,7 @@ function masque(d: Deco, bords: Set<number>): Pixels {
   return out;
 }
 
-export function toits(): Deco { const d = new Deco(P.w, P.h); sols(d, rng(31)); vide(d); venelle(d); tapis(d); ruelle(d, rng(19)); enFace(d); trouee(d); tour(d); voisin(d, rng(57)); coursive(d, rng(45)); passerelleTombee(d); cordes(d); vie(d, rng(66)); return d; }
+export function toits(): Deco { const d = new Deco(P.w, P.h); sols(d, rng(31)); vide(d); venelle(d); tapis(d); ruelle(d, rng(19)); enFace(d); trouee(d); tour(d); voisin(d, rng(57)); coursive(d, rng(45)); passerelleTombee(d); cordes(d, rng(83)); vie(d, rng(66)); return d; }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!process.argv.includes('--decor')) { savePng(ciel(), join(OUT, 'toits.sky.png')); savePng(disque(), join(OUT, 'toits.sun_disc.png')); savePng(loin(), join(OUT, 'toits.far.png')); savePng(milieu(), join(OUT, 'toits.mid.png')); savePng(proche(), join(OUT, 'toits.near.png')); }

@@ -54,7 +54,9 @@ def child_call(rng,k):
     return chez(_derriere(echo_avant(fade(y,.02,.12),.16,.11)),part=.035)
 # Le fa puis le la : jamais le ré, que tout le thème du jeu attend. Le la est aussi la note tenue sous le jeu entier : c'est vers elle qu'il appelle.
 PA,PA_=349.23,440.
-def _deux(rng,d1,creux,d2,B=(5.94,6.065),souffle=1.,clair=9000,fort=1.,retombe=3.,sur=.12,flou=(0,0,0),**k):
+# tôt dans le jeu, on doit reconnaître les deux hauteurs, pas y lire un mot
+FLOU=(1.6,.7,.3,9)
+def _deux(rng,d1,creux,d2,B=(5.94,6.065),souffle=1.,clair=9000,fort=1.,retombe=3.,sur=.12,flou=(0,0,0,0),**k):
     """Ses deux notes : deux syllabes ouvertes d'une phrase retournée, dont les lèvres se referment avant et entre. Durées des syllabes et du creux ; rend la voix et l'instant où les lèvres se rouvrent.
     Les hauteurs glissent comme en parlant et ne se posent qu'au milieu : chantées droit, l'oreille entend un jouet."""
     m=.03; A=(.62,.79); l=lambda v: v[1]-v[0]+2*m; x=np.r_[retourne(26,A[0]-m,A[1]+m),retourne(26,B[0]-m,B[1]+m)]; t1=m+d1; t2=t1+creux; L=t2+d2
@@ -62,23 +64,24 @@ def _deux(rng,d1,creux,d2,B=(5.94,6.065),souffle=1.,clair=9000,fort=1.,retombe=3
     arc=lambda h,t0,d,bas,fin,haut: [(t0+u*d,h*2**((q+rng.normal(0,sur))/12)) for u,q in ((0,-bas),(.22,-.5+haut),(.40,.1+haut),(.58,.05+haut),(.78,-.35*fin),(1,-fin))]
     y,_=intonation(x,[(0,PA*.8)]+arc(PA,m*.7,d1+.01,4,2.5,.55)+arc(PA_,t2-.02,d2+.03,4,retombe,.05)+[(L+m,PA_*2**(-(retombe+.5)/12))],[(0,0),(m,m),(l(A)-m,t1),(l(A)+m,t2),(l(A)+l(B)-m,L),(l(A)+l(B),L+m)],PETIT['corps'],souffle,rng=rng,micro=0,**k)
     n=len(y); t=T(n); y=rms(y); e=np.sqrt(_sm(y*y,.02))+1e-3; y=y*(e/e.max())**-.25; y=rms(lp(peak(shelf(peak(peak(y,1350,1.3,-9),480,1,3),2000,5),2800,1,4),clair));      # une seule harmonique portait tout : un sifflet
-    # flou : (attaque molle, bouche à moitié fermée, souffle dessus). Le mot se perd, les deux hauteurs et le rythme restent
-    mou,mi,air=flou; o=.045+.07*mou; w=np.interp(t,[m*.5,m+o,t1-.015-.02*mou,t1+.02,t2-.012,t2+o,L,L+m],[0,1,1,0,0,1,1,.6]); ferme=lp(y,420)*np.interp(t,[0,m,t1,t1+.05,t2-.012,t2+.01],[0,.5,.5,.04+.2*mou,.04+.2*mou,.5]); y=lp(y,1000)*mi+y*(1-mi)
+    # flou : (attaque molle, bouche à moitié fermée, souffle dessus, voyelle arrondie en dB). Le mot se perd, les deux hauteurs et le rythme restent
+    mou,mi,air,rond=flou; o=.045+.07*mou; ferme=t1-.015-.02*mou; w=np.interp(t,[m*.5,min(m+o,ferme-.005),ferme,t1+.02,t2-.012,t2+min(o,.6*d2),L,L+m],[0,1,1,0,0,1,1,.6]); clos=lp(y,420)*np.interp(t,[0,m,t1,t1+.05,t2-.012,t2+.01],[0,.5,.5,.04+.2*mou,.04+.2*mou,.5]); y=lp(y,1000)*mi+y*(1-mi)
+    if rond: y=peak(peak(y,1050,.9,-rond),520,1,4)
     if air: h=rms(lp(bouche(noise(n/SR+.01,rng)[:n],y),5200)); y=y*(1-.3*air)+h*air*np.interp(t,[0,.03,L-.05,L+m],[0,1,1,0])*.6
-    y=(y*w+ferme*(1-w))*np.interp(t,[0,t1,t2,L],[.8,.8,fort,fort])
+    y=(y*w+clos*(1-w))*np.interp(t,[0,t1,t2,L],[.8,.8,fort,fort])
     if not mou:
         for a in (m-.006,t2-.010): p=rms(bp(noise(.012,rng),250,1500))*np.hanning(N(.012)); y[N(a):N(a)+len(p)]+=p*.08      # l'air qui décolle les lèvres
     return fade(y,.010,.05),t2-.01
 def child_two(rng,k):
     """Il n'appelle qu'une personne comme ça, et toujours sur les mêmes deux notes.  0-1 joyeux, il bondit  2-3 derrière la porte, il espère  4-5 tout bas, après une toux  6-7 dehors, plus rien entre lui et nous"""
-    if k<2: y=shelf(_deux(rng,*[(.14,.05,.21),(.13,.06,.26)][k],fort=1.15)[0],2500,3); return chez(_derriere(echo_avant(y,.09,.05),.2),part=.03)
-    if k<4: y=_deux(rng,*[(.15,.09,.24),(.17,.12,.28)][k-2],souffle=[1.,1.05][k-2],retombe=2)[0]; return chez(_derriere(echo_avant(y,.12,.05)),part=.03)
-    if k<6: s=lp(_halete('souffle_f2',.05,.30,1.15),4200); y=_deux(rng,*[(.16,.12,.24),(.18,.14,.27)][k-4],souffle=[1.05,1.1][k-4],clair=3400,fort=[.9,.75][k-4],brise=[.08,.18][k-4])[0]; return chez(_derriere(colle((0,s,.20),(.26,y,1)),.5),part=.03)
-    # ni bois, ni écho, ni lieu : la voix nue. La première note tremble, la seconde éclate.
-    g=(.16,.10,.42) if k==6 else (.15,.08,.46); a,c=_deux(rng,*g,souffle=1.1,clair=5200,brise=.18,tremble=(.018,6.4)); b,_=_deux(rng,*g,retombe=2.5,tremble=(.010,5.6)); b=shelf(peak(b,3000,.9,3),2200,2); w=np.clip((T(len(b))-c+.03)/.03,0,1); cri=rms(a)*(1-w)*.42+rms(b)*w
-    air=_halete('souffle_f2',.02,.38,1.12); air*=1-.35*(.5+.5*np.sin(2*np.pi*7*T(len(air))))
-    if k==6: y=colle((0,air,.16),(.42,rms(cri),1))
-    else: bas=_deux(rng,.15,.10,.26,souffle=1.08,clair=4200,brise=.12,fort=.85)[0]; rire=vitesse(debruite(hp(prend('rire_fille'),230),5,1.1,.2),1.)[N(1.02):N(1.55)]; y=colle((0,rms(bas),.30),(.62,air,.15),(1.02,rms(cri),1),(1.02+len(cri)/SR+.02,fade(rms(rire),.02,.16),.34))
+    if k<2: y=shelf(_deux(rng,*[(.14,.05,.21),(.13,.06,.26)][k],fort=1.15,flou=FLOU)[0],2500,3); return chez(_derriere(echo_avant(y,.09,.05),.2),part=.03)
+    if k<4: y=_deux(rng,*[(.15,.09,.24),(.17,.12,.28)][k-2],souffle=[1.,1.05][k-2],retombe=2,flou=FLOU)[0]; return chez(_derriere(echo_avant(y,.12,.05)),part=.03)
+    if k<6: s=lp(_halete('souffle_f2',.05,.30,1.15),4200); y=_deux(rng,*[(.16,.12,.24),(.18,.14,.27)][k-4],souffle=[1.05,1.1][k-4],clair=3400,fort=[.9,.75][k-4],brise=[.08,.18][k-4],flou=FLOU)[0]; return chez(_derriere(colle((0,s,.20),(.26,y,1)),.5),part=.03)
+    # ni bois, ni écho, ni lieu : la voix nue. En 6 la première note tremble et la seconde éclate ; en 7 il est déjà tout entier dans la joie, et il rit.
+    if k==6:
+        g=(.16,.10,.42); a,c=_deux(rng,*g,souffle=1.1,clair=5200,brise=.18,tremble=(.018,6.4)); b,_=_deux(rng,*g,retombe=2.5,tremble=(.010,5.6)); b=shelf(peak(b,3000,.9,3),2200,2); w=np.clip((T(len(b))-c+.03)/.03,0,1); cri=rms(a)*(1-w)*.42+rms(b)*w
+        air=_halete('souffle_f2',.02,.38,1.12); air*=1-.35*(.5+.5*np.sin(2*np.pi*7*T(len(air)))); y=colle((0,air,.16),(.42,rms(cri),1))
+    else: y=rms(shelf(_deux(rng,.14,.06,.34,fort=1.2)[0],2500,2)); rire=vitesse(debruite(hp(prend('rire_fille'),230),5,1.1,.2),1.)[N(1.02):N(1.55)]; y=colle((0,y,1),(len(y)/SR+.03,fade(rms(rire),.02,.16),.45))
     return fade(peak(y,240,.8,2),.01,.12)
 def child_laugh(rng,k):
     """0 et 1 retournés : le rire est aspiré au lieu d'être lancé  2 et 3 à l'endroit, précédés de leur écho : il est tout près"""

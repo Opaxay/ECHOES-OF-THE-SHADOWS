@@ -15,6 +15,7 @@ import dehors from '../src/levels/dehors';
 import lavoir from '../src/levels/lavoir';
 import puits from '../src/levels/puits';
 import seuil from '../src/levels/seuil';
+import toits from '../src/levels/toits';
 import { inPoly } from '../src/world/geom';
 import { REACH } from '../src/world/hand';
 import { createWorld, type GameWorld } from '../src/world/index';
@@ -23,7 +24,8 @@ import { quietAudio } from '../src/world/quiet';
 import { Robot } from '../src/world/robot';
 import { bodies } from '../tests/world.kit';
 
-const LIEUX: Record<string, { make: () => Level; bag: ItemId[] }> = { puits: { make: puits, bag: [] }, lavoir: { make: lavoir, bag: ['balle', 'chaise', 'manteau'] }, seuil: { make: seuil, bag: ['seau', 'manteau', 'chaise', 'balle'] }, dehors: { make: dehors, bag: ['manteau'] }, arche: { make: arche, bag: ['manteau', 'chaise'] } };
+/** `vent` : ce que le vent balance, et qui a le droit de bouger seul. `tendu` : ce qu'un lieu garde sans que ce soit un objet posé. */
+const LIEUX: Record<string, { make: () => Level; bag: ItemId[]; vent?: string[]; tendu?: (w: GameWorld) => string[] }> = { puits: { make: puits, bag: [] }, lavoir: { make: lavoir, bag: ['balle', 'chaise', 'manteau'] }, seuil: { make: seuil, bag: ['seau', 'manteau', 'chaise', 'balle'] }, dehors: { make: dehors, bag: ['manteau'] }, arche: { make: arche, bag: ['manteau', 'chaise'] }, toits: { make: toits, bag: [], vent: ['cage'], tendu: w => w.flags.toits_drap ? ['drap'] : [] } };
 const ACTIONS = ['use', 'lantern', 'bell', 'veil', 'raise', 'sprint', 'rotR', 'rotL', 'flip', 'slot1', 'slot2', 'slot3', 'slot4', 'cancel'] as const;
 
 type Aide = (r: Robot, w: GameWorld, input: ReturnType<typeof createInput>, libre: () => void) => void;
@@ -51,6 +53,11 @@ const SOLUTION: Record<string, Aide> = {
     if (w.flags.seuil_fuite && !w.flags.seuil) { r.use('porte'); r.until(() => !!w.flags.seuil, 30); libre(); }
     r.takeLantern(); r.walkTo(715, 176, { near: 5 }); pousse(r, input, -1, () => w.player.frozen, 3); r.wait(3); libre();
   },
+  toits: (r, w, input, libre) => {
+    r.stow(); r.takeLantern(); const d = w.flags.toits_drap; if (w.player.z > 60) { input.injectMove({ x: .8, y: 0 }); r.wait(.8); r.until(() => { const x = w.player.pos.x; input.injectMove({ x: x < 709 ? .5 : x > 719 ? -.5 : 0, y: -1 }); return w.player.frozen; }, 9); input.injectMove({ x: 0, y: 0 }); r.wait(2); return; }
+    if (d && d !== 3) { r.use('drap'); r.wait(1); } if (!w.flags.toits_drap) { prend(r, w, 'drap'); r.stow(); r.use('corde2'); r.wait(1); }
+    r.walkTo(658, 265); r.press('veil', true); r.until(() => r.state().solids.includes('echelle'), 25); r.press('veil', false); r.walkTo(664, 263, { near: 1 }); pousse(r, input, -1, () => w.player.z >= 87.9, 8); libre();
+  },
 };
 
 export function singe(lieu: string, graine: number, minutes: number, depart?: SaveData) {
@@ -60,7 +67,7 @@ export function singe(lieu: string, graine: number, minutes: number, depart?: Sa
   const audio = { ...quietAudio(), sfx: (id: string, o: SfxOpts = {}) => { if (/^step_|cape|lantern_swing|drip|ui_|watcher_step/.test(id) || (id === 'item_rotate' && (geste === 'tourne' || geste === 'pose'))) return; if (process.env.SON === id) console.log(t.toFixed(2), geste, w.inEcho ? 'souvenir' : '', id, JSON.stringify(o)); const k = `${id}${o.of ? ' ' + String(o.of) : ''}`, l = sons.get(k) ?? []; l.push(t); while (l.length && l[0]! < t - 6) l.shift(); sons.set(k, l); if (l.length === 13 && l[0]! > t - 6) dis(`son répété : ${k}`, `13 fois en ${(t - l[0]!).toFixed(1)} s${repos ? ', sans rien toucher' : ''}`); }, hush: (q: Silence | null) => { tu = q; tuT = 0; } };
   const w = createWorld({ audio, input, models: MODELS, chars: bodies(), onSave: d => { saves.push(structuredClone(d)); }, onGoto: () => { fini = true; }, onEnd: () => { fini = true; } });
   if (depart) { saves.push(depart); w.enter(ici.make(), depart.checkpoint, structuredClone(depart)); } else w.enter(ici.make(), 'start', { bag: [...ici.bag], grace: 0, flags: {}, journal: [], playSeconds: 0 });
-  const tout = () => [...w.player.bag.filter(Boolean), ...w.objects.filter(o => w.pickable(o)).map(o => o.model)].sort().join(' '); let inventaire = '', pris = false;
+  const tout = () => [...w.player.bag.filter(Boolean), ...w.objects.filter(o => w.pickable(o)).map(o => o.model), ...(ici.tendu?.(w) ?? [])].sort().join(' '); let inventaire = '', pris = false;
   const step = () => {
     input.update(); w.step(); t += 1 / 60; const p = w.player, c = w.camera.pos;
     for (const [n, v] of Object.entries({ x: p.pos.x, y: p.pos.y, z: p.z, cx: c.x, cy: c.y, lx: w.lantern.pos.x, ly: w.lantern.pos.y, lz: w.lantern.pos.z })) if (!Number.isFinite(v)) dis('valeur folle : ' + n);
@@ -84,7 +91,7 @@ export function singe(lieu: string, graine: number, minutes: number, depart?: Sa
     lanterne: () => { if (w.lantern.carried) { const p = w.player.pos; r.putLantern(p.x + entre(-40, 40), p.y + entre(-40, 40)); } else r.takeLantern(); },
     cloche: () => { r.ring(); r.wait(1); if (rnd() < .5) libre(); }, touche: () => { const l = w.hotspots.filter(h => h.enabled); if (l.length) r.use(pick(l).id); }, feu: () => { if (w.braziers.length) r.kindle(pick(w.braziers).id); },
     pianote: () => { for (let k = 0; k < 14; k++) { const a = pick(ACTIONS); input.injectMove({ x: entre(-1, 1), y: entre(-1, 1) }); r.aim(w.player.pos.x + entre(-60, 60), w.player.pos.y + entre(-60, 60)); r.hold(a, 1 + Math.floor(rnd() * 24)); } input.injectMove({ x: 0, y: 0 }); coince(); },
-    repos: () => { libre(); if (fini) return; r.stow(); r.wait(3); repos = true; pris = false; sons.clear(); const o = w.objects.map(q => [q.uid, q.model, q.pos.x, q.pos.y, q.pos.z] as const), l = { ...w.lantern.pos }, porte = w.lantern.carried, de = { ...w.player.pos }; r.wait(8); repos = false; if (w.player.frozen || w.inEcho || pris) return;
+    repos: () => { libre(); if (fini) return; r.stow(); r.wait(3); repos = true; pris = false; sons.clear(); const o = w.objects.filter(q => !ici.vent?.includes(q.model)).map(q => [q.uid, q.model, q.pos.x, q.pos.y, q.pos.z] as const), l = { ...w.lantern.pos }, porte = w.lantern.carried, de = { ...w.player.pos }; r.wait(8); repos = false; if (w.player.frozen || w.inEcho || pris) return;
       for (const [uid, m, x, y, z] of o) { const q = w.object(uid); if (q && Math.hypot(q.pos.x - x, q.pos.y - y, q.pos.z - z) > .3) dis(`objet qui bouge seul : ${m}`, `${x.toFixed(1)},${y.toFixed(1)} vers ${q.pos.x.toFixed(1)},${q.pos.y.toFixed(1)}`); } if (!porte && !w.lantern.carried && Math.hypot(w.lantern.pos.x - l.x, w.lantern.pos.y - l.y) > .3) dis('lanterne qui bouge seule'); if (Math.hypot(w.player.pos.x - de.x, w.player.pos.y - de.y) > .3) dis('héros qui glisse à l\'arrêt'); },
     reprend: () => { const d = saves.at(-1); if (!d || d.level !== lieu) return; w.enter(ici.make(), d.checkpoint, structuredClone(d)); inventaire = ''; r.wait(2); },
   };

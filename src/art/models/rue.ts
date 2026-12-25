@@ -154,14 +154,17 @@ export function chapeau(): VoxelModel {
 function lampeAs(lit: boolean): VoxelModel {
   const s = new Sculpt('lampe_fenetre', 103);
   const cuivre = s.material('2c1428 5c2838 94443a c87444 f0b060 fff0b8', { grain: 0, wear: .2, dirt: .1 });
-  // soucoupe, tige fine, petite cuve : trois formes nettes, rien d'autre à cette taille
-  const R = (w: number) => w < 1 ? 5.4 : w < 2 ? 2.4 : w < 5 ? 1.2 : w < 6 ? 2.8 : w < 9 ? 4.1 : w < 10 ? 2.6 : 1.4;
-  s.lathe(0, 0, 0, 11, R, cuivre, (u, v, w) => w < 1 ? .66 : w < 5 ? .4 : w < 6 ? .34 : w < 8 ? .56 : w < 9 ? .8 : .6);
-  const arc: P3[] = []; for (let i = 0; i <= 8; i++) { const a = -1.9 + i * .44; arc.push([4.6 + Math.cos(a) * 2, 0, 6.4 + Math.sin(a) * 2.2]); } s.tube(arc, .55, cuivre, .5);      // anse
-  s.lathe(0, 0, 11, 12.6, () => .8, s.material(lit ? 'ff9030 ffd070' : '0d0b1e 2a2030', lit ? { emissive: 1 } : {}), .3);
-  if (lit) s.lathe(0, 0, 12, 18, w => w < 14 ? 1.2 + (w - 12) * .25 : 1.75 * Math.sqrt(Math.max(0, (18 - w) / 4)), s.material('ff8a2c ffc04c fff0a8', { emissive: 1, grain: 0, wear: 0, dirt: 0 }), (u, v, w) => w < 15 ? .9 : .3);
+  // soucoupe relevée, tige à bague, cuve ventrue, col : la taille se resserre deux fois, c'est ce qui la dessine de loin
+  const R = (w: number) => w < 1 ? 6.4 : w < 2.2 ? 7.4 : w < 3.2 ? 3.4 : w < 5 ? 1.7 : w < 6 ? 2.6 : w < 7.4 ? 1.7 : w < 9 ? 4.4 : w < 13 ? 6.2 : w < 14.2 ? 5 : w < 15.2 ? 3 : w < 16.4 ? 1.8 : 2.6;
+  s.lathe(0, 0, 0, 17.4, R, cuivre, (u, v, w) => {
+    const eclat = Math.exp(-(((Math.atan2(v, u) - 2.3) / .34) ** 2)) * .34;       // le jour glisse sur la cuve, à gauche
+    return (w < 1 ? .4 : w < 2.2 ? .7 : w < 3.2 ? .36 : w < 7.4 ? .46 : w < 9 ? .3 : w < 13 ? .5 : w < 14.2 ? .72 : w < 16.4 ? .4 : .76) + (w > 9 && w < 14.2 ? eclat - Math.max(0, u) * .03 : 0);
+  }, w => w > 1 && w < 2.2 ? 5.4 : -1);
+  const arc: P3[] = []; for (let i = 0; i <= 10; i++) { const a = -2 + i * .4; arc.push([7.4 + Math.cos(a) * 3, 0, 10 + Math.sin(a) * 3.2]); } s.tube(arc, .8, cuivre, .56);      // anse : un vrai jour dedans
+  s.lathe(0, 0, 17, 19, () => .9, s.material(lit ? 'ff9030 ffd070' : '0d0b1e 2a2030', lit ? { emissive: 1 } : {}), .3);
+  if (lit) s.lathe(0, 0, 18, 27, w => w < 20.6 ? 1.6 + (w - 18) * .34 : 2.5 * Math.sqrt(Math.max(0, (27 - w) / 6.4)), s.material('ff8a2c ffc04c fff0a8', { emissive: 1, grain: 0, wear: 0, dirt: 0 }), (u, v, w) => w < 22.6 ? .9 : .3);
   return s.build();
 }
-/** Petite lampe à huile de cuivre, flamme nue : elle attend sur un appui de fenêtre. Flamme à 13 px (FIRE_Z). */
+/** Petite lampe à huile de cuivre, flamme nue : elle attend sur un appui de fenêtre. Flamme à 21 px (FIRE_Z). */
 export const lampe_fenetre = () => lampeAs(false);
 export const lampeAllumee = () => lampeAs(true);

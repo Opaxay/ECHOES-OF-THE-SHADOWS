@@ -12,8 +12,8 @@ const REACH = SUN_REACH.toFixed(1);
 export const SHADOW_FS = HEAD + GB_READ + /* glsl */ `
 uniform vec4 u_light;  // xyz + portée ; portée < 0 : lumière directionnelle, xyz = direction
 uniform sampler3D u_vox; uniform float u_soft;
-uniform int u_nObj; uniform vec4 u_r0[16], u_r1[16], u_r2[16], u_min[16], u_max[16];
-uniform int u_nOcc; uniform vec4 u_occA[16], u_occB[16];
+uniform int u_nObj; uniform vec4 u_r0[16], u_r1[16], u_r2[16], u_min[16], u_max[16], u_ball[16]; // u_ball et u_occC : ce qui l'entoure vu de dessus, centre et rayon
+uniform int u_nOcc; uniform vec4 u_occA[16], u_occB[16], u_occC[16];
 uniform int u_nCloth; uniform vec4 u_cloth[8]; uniform vec4 u_clothY[8]; // y ; 1 : son ombre au sol est déjà dans le masque peint du soleil
 out vec4 o;
 
@@ -48,15 +48,12 @@ bool hitOccluder(int i, vec3 P, vec3 D) {
   }
   return t1 - t0 > 1e-4;
 }
-float trace(vec3 P, vec3 N, vec3 L, int self, int sift) { // sift : 0 aucun drap ne tamise, 1 seulement ceux qui bougent, 2 tous
-  vec3 D = L - P; float len = length(D);
-  for (int i = 0; i < u_nOcc; i++) if (hitOccluder(i, P, D)) return 0.;
-  for (int i = 0; i < u_nObj; i++) {
-    bool own = int(u_max[i].w) == self; // sur son propre corps : décoller du voxel de départ
-    if (hitVoxels(i, own ? P + N * 1.1 : P, own ? L - P - N * 1.1 : D, own ? 1.6 / len : 0.)) return 0.;
-  }
+/** Le rayon (vu de dessus) passe-t-il à moins de r du point c ? Refus sûr, cinq à dix fois moins cher que le vrai test : presque tout s'arrête là. */
+bool near(vec2 P, vec2 D, float dd, vec3 c) { vec2 q = c.xy - P; float k = q.x * D.y - q.y * D.x; return k * k <= c.z * c.z * dd; }
+/** Ce que les draps entre P et L laissent passer. */
+float sifted(vec3 P, vec3 D, vec3 L, int sift) { // sift : 1 seulement ceux qui bougent, 2 tous
   float v = 1.;
-  if (sift > 0) for (int i = 0; i < u_nCloth; i++) {
+  for (int i = 0; i < u_nCloth; i++) {
     if (sift == 1 && u_clothY[i].y > .5) continue;
     float Y = u_clothY[i].x, a = P.y - Y, b = L.y - Y; if (abs(a) < 2.6 || a * b >= 0.) continue;
     vec3 q = P + D * (a / (a - b)); vec4 c = u_cloth[i]; if (q.x > c.x && q.x < c.y && q.z > c.z && q.z < c.w) v *= ${SIFT};
@@ -70,12 +67,22 @@ void main() {
   bool sun = u_light.w < 0.; int sift = !sun ? 2 : kind == CLOTH && g2.a > 0. ? 0 : 1; // deux draps l'un derrière l'autre : seul ce qui les sépare du soleil compte
   vec3 L = sun ? P + u_light.xyz * ${REACH} : u_light.xyz, D = L - P;
   if (!sun && dot(D, D) > u_light.w * u_light.w) { o = vec4(1); return; }
-  float a = trace(P, N, L, self, sift);
-  if (u_soft > 0.) { // flamme de rayon non nul : deux points de part et d'autre, soit un seul ton de pénombre qui s'élargit avec la distance
-    vec3 s = normalize(cross(D, vec3(0, 0, 1)) + 1e-4) * u_soft * (sun ? 6. : 1.);
-    a = (a * 2. + trace(P, N, L + s, self, sift) + trace(P, N, L - s, self, sift)) * .25;
+  // flamme de rayon non nul : deux points de part et d'autre, soit un seul ton de pénombre qui s'élargit avec la distance
+  vec3 s = u_soft > 0. ? normalize(cross(D, vec3(0, 0, 1)) + 1e-4) * u_soft * (sun ? 6. : 1.) : vec3(0), La = L + s, Lb = L - s, Da = La - P, Db = Lb - P;
+  vec3 a = u_soft > 0. ? vec3(1) : vec3(1, 0, 0); float dd = dot(D.xy, D.xy);
+  for (int i = 0; i < u_nOcc; i++) {
+    if (!near(P.xy, D.xy, dd, u_occC[i].xyz)) continue;
+    if (a.x > 0. && hitOccluder(i, P, D)) a.x = 0.; if (a.y > 0. && hitOccluder(i, P, Da)) a.y = 0.; if (a.z > 0. && hitOccluder(i, P, Db)) a.z = 0.;
+    if (a == vec3(0)) { o = vec4(0); return; }
   }
-  o = vec4(a);
+  for (int i = 0; i < u_nObj; i++) {
+    bool own = int(u_max[i].w) == self; if (!own && !near(P.xy, D.xy, dd, u_ball[i].xyz)) continue;
+    vec3 off = own ? N * 1.1 : vec3(0), Q = P + off, e = own ? 1.6 / vec3(length(D), length(Da), length(Db)) : vec3(0); // sur son propre corps : décoller du voxel de départ
+    if (a.x > 0. && hitVoxels(i, Q, D - off, e.x)) a.x = 0.; if (a.y > 0. && hitVoxels(i, Q, Da - off, e.y)) a.y = 0.; if (a.z > 0. && hitVoxels(i, Q, Db - off, e.z)) a.z = 0.;
+    if (a == vec3(0)) { o = vec4(0); return; }
+  }
+  if (sift > 0 && u_nCloth > 0) { a.x *= sifted(P, D, L, sift); if (u_soft > 0.) a.yz *= vec2(sifted(P, Da, La, sift), sifted(P, Db, Lb, sift)); }
+  o = vec4(u_soft > 0. ? (a.x * 2. + a.y + a.z) * .25 : a.x);
 }`;
 
 /** Ombre naissante du héros : une silhouette plate dressée face à chaque lumière. Passe absente quand strength = 0. */

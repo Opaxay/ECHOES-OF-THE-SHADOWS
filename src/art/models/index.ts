@@ -1,8 +1,12 @@
 import type { ItemId, PropId, VoxelModel } from '../../core/types';
+import * as cloches from './cloches';
+import * as grenier from './grenier';
 import * as items from './items';
+import * as lampes from './lampes';
 import * as props from './props';
 import * as rue from './rue';
-import { tas_barque, tas_niche, tas_puits } from './tas';
+import { tas_barque, tas_fondeur, tas_lampiste, tas_niche, tas_puits } from './tas';
+import * as theatre from './theatre';
 
 /** Tous les modèles, sculptés une seule fois au chargement. */
 export const MODELS: Record<ItemId | PropId, VoxelModel> = {
@@ -10,6 +14,11 @@ export const MODELS: Record<ItemId | PropId, VoxelModel> = {
   pot: items.pot(), bois_cerf: items.bois_cerf(), cage: items.cage(), chandelier: items.chandelier(), branche: items.branche(),
   poupee: props.poupee(), panier: props.panier(), patere: props.patere(), tas_puits: tas_puits(), brasero: props.brasero(),
   roue: props.roue(), cruche: props.cruche(), bougie: props.bougie(),
-  echelle_toit: rue.echelle_toit(), tas_barque: tas_barque(), tas_niche: tas_niche(),
+  echelle_toit: rue.echelle_toit(), tas_barque: tas_barque(), tas_niche: tas_niche(), tas_lampiste: tas_lampiste(), tas_fondeur: tas_fondeur(),
   barque: rue.barque(), drap: rue.drap(), grand_manteau: rue.grand_manteau(), chapeau: rue.chapeau(), lampe_fenetre: rue.lampe_fenetre(),
+  cloche_petite: cloches.cloche_petite(), habit: cloches.habit(), chale: cloches.chale(), chariot: cloches.chariot(),
+  ratelier: lampes.ratelier(), grille: lampes.grille(), grille_trou: lampes.grille_trou(), grille_tordue: lampes.grille_tordue(),
+  mannequin: theatre.mannequin(), cerceau: theatre.cerceau(), cape_theatre: theatre.cape_theatre(), perche: theatre.perche(),
+  lampe_rampe: theatre.rampe(0, false), lampe_rampe_mi: theatre.rampe(1, false), lampe_rampe_haut: theatre.rampe(2, false),
+  grand_cerfvolant: grenier.grand_cerfvolant(), bobine: grenier.bobine(),
 };

@@ -83,6 +83,30 @@ Tout est mesuré dans les vraies salles (`src/levels/*.room.ts`) par `npx tsx to
 - Niveau : `addObject('tas_niche', { x: 403, y: 153, z: 48 }, 0)`, puis `findShape('pere_enfant', 'niche', { x: 382, y: 58, w: 32, h: 40 })` et une distance de 12 px au plus à la place juste, comme `guetter()` dans `puits.ts`. Lanterne posée en (427, 183).
 - Si ces cotes changent, seule la constante `NICHE` de `src/art/models/tas.ts` est à suivre.
 
+### Lieu 1, les Toits (`src/levels/toits.ts`)
+| Corde (y) | Pied et tête de l'ombre (z) | Bout d'échelle réel | Ce qu'on peut monter |
+|---|---|---|---|
+| 1 (178) | 20 à 82, coupée à 70 par le haut du drap | aucun | rien : le pied est hors d'atteinte |
+| **2 (252)** | 1,6 à 63,6 | 63 à 88 | tout, jusqu'à la coursive (z 88) |
+| 3 (368) | -27 à 34,8 | 63 à 88 | jusqu'à z 34,8, il manque 28 px |
+
+- **Le drap** se prend au passage (`use`), se tend sur une corde (`use`, ou posé à moins de 30 px d'elle), se reprend autant qu'on veut.
+- **Être cru** : drap tendu, deux fenêtres sur neuf au plus nous voient (derrière le drap, contre la coursive ; à la corde 2, x 640 à 690, à moins de 50 px du drap), lanterne voilée ou laissée ailleurs. La rue cherche 2,4 s, puis croit en 1 à 3 s. Vu plus de ,45 s, tout est à refaire.
+- **Frapper à une porte** vide la rue pendant 9 s : la croyance tombe. Rien d'autre ne la chasse.
+- La lampe portée n'efface l'ombre que de près (`sunWash` .27 dans l'ambiance de la salle).
+- Un nouveau plan des cordes se vérifie en relançant `tests/toits.test.ts` : les cordes 1 et 3 ne doivent pas mener en haut.
+
+### Lieu 3, l'Arche (`src/levels/arche.ts`)
+| Silhouette | Lampe | Objets | Marge | À la main | Bric-à-brac |
+|---|---|---|---|---|---|
+| **Un enfant**, planches de la dernière porte | posée ou portée (1128, 302) | `manteau` (1128, 260) cran 0 + `pot` (1128, 260) cran 4 | objets y 254 à 270, flamme y 296 à 308 ; milieu de l'ombre entre 1119 et 1160, haute de 24 à 62 px | .92 à .97 | 0 % |
+
+- **Les portes, dans l'ordre** : la 2e maison (3 coups), la 4e (3), la 1re (2), la 5e (1). Une suite se ferme 1,25 s après le dernier coup ; une faute ne rouvre que la dernière maison.
+- **Raccourci** : « deux, deux » à n'importe quelle porte (moins de .62 s entre deux coups, une pause franche entre les paires).
+- **Deux sorties** : passer (`rue = -1`, grâce -.1) ou montrer l'enfant à la dernière porte et tenir 1,2 s (`rue = 1`, grâce +.3). Le manteau et le pot sont apportés en (1093, 251) et (1104, 255) quand la porte n'est plus là.
+- Pire coin accepté : objets à y 270 et flamme à y 296, note .82.
+- **Dernière place** : lever deux fois raccourcit l'attente ; rien n'y bloque.
+
 ## Seuils (`src/world/templates.ts`)
 disque .78, échelle .60, coupe .82, cloche .86, enfant .88, enfant sans tête .84, démon .72, passeur .90, homme .925, père et enfant .84. Les bonnes constructions notent .89 à 1.00.
 

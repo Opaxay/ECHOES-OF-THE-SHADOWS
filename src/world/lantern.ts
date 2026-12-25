@@ -11,7 +11,7 @@ export const LANTERN = { radius: 150, color: [1, .7, .36] as [number, number, nu
 /** Levée deux fois en moins de ce temps, s : c'est un signe. `up`, `down` : jusqu'où elle doit monter et redescendre pour que ce soient bien deux montées. */
 const SIGN = { within: 2.2, up: .7, down: .45 };
 /** hauteur de flamme des feux fixes */
-const FIRE_Z: Partial<Record<PropId, number>> = { brasero: 21, bougie: 11, lampe_fenetre: 14 };
+const FIRE_Z: Partial<Record<PropId, number>> = { brasero: 21, bougie: 11, lampe_fenetre: 21, lampe_rampe: 14, lampe_rampe_mi: 38, lampe_rampe_haut: 62 };
 export const fireZ = (b: BrazierState) => (b.z ?? 0) + (b.flameZ ?? FIRE_Z[b.model ?? 'brasero'] ?? 20);
 
 export class LanternCtl {
@@ -93,7 +93,7 @@ export class LanternCtl {
   lightOf(shown: boolean): Light | null {
     if (this.power < .012) return null;
     const p = this.w.player;
-    return { id: 'lanterne', pos: shown ? this.shown : this.at, radius: LANTERN.radius * (.45 + .55 * this.power) * (1 + .12 * this.raise), color: LANTERN.color, intensity: this.power * (p.veiled && this.w.lantern.carried ? .7 : 1), flicker: .35, castsShadow: true };
+    return { id: 'lanterne', pos: shown ? this.shown : this.at, radius: (this.w.room.reach ?? LANTERN.radius) * (.45 + .55 * this.power) * (1 + .12 * this.raise), color: LANTERN.color, intensity: this.power * (p.veiled && this.w.lantern.carried ? .7 : 1), flicker: .35, castsShadow: true };
   }
 }
 

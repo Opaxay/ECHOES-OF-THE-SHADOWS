@@ -82,6 +82,30 @@ export const SHAPES: Record<ShapeId, SilhouetteDef | DiscDef | LadderDef> = {
     kind: 'silhouette', threshold: .84, slack: .035, clip: .16, minPx: 22, grounded: false, company: .1, bands: [0, .42, .7, 1],
     scenes: [{ lamp: [24, 36 + NICHE.wall, 10 - NICHE.z - NICHE_FOOT.z], objects: [['tas_niche', 0, NICHE.wall, -NICHE_FOOT.z, 0, 0]] }],
   },
+  // la lampe est un coup de cloche donné par le héros (z = 26), d'où qu'il soit : la robe et le seau sont ronds, la même ombre de tous les côtés
+  petit_cloche: {
+    kind: 'silhouette', threshold: .885, slack: .035, clip: .26, minPx: 30, grounded: false, company: .1, bands: [0, .25, .5, .72, 1],
+    scenes: [
+      ...([[0, 100, 38, 15], [0, 110, 20, 0], [55, 100, 38, 15], [-55, 100, 38, 15]] as const).map(([x, d, y, z]): Scene3 => ({ lamp: [x, d, 26], objects: [['habit', 0, y, z, 0, 0], ['seau', 0, y, z + 19, 0, 1]] })),
+      // le seau de travers, jusqu'au bord de l'épaule
+      ...[-4, -2, 2, 4].map((x): Scene3 => ({ lamp: [0, 100, 26], objects: [['habit', 0, 38, 15, 0, 0], ['seau', x, 38, 34, 0, 1]] })),
+    ],
+  },
+  // de face ou de biais ; le sol lui mange les roues, parfois le bas de la robe
+  ancien: {
+    kind: 'silhouette', threshold: .84, slack: .035, clip: .3, minPx: 60, grounded: false, company: .12, bands: [0, .35, .6, 1],
+    scenes: ([[0, 126, 28], [0, 96, 52], [50, 126, 28], [-50, 126, 28]] as const).map(([x, d, y]): Scene3 => ({ lamp: [x, d, 26], objects: [['chariot', 0, y, 0, 0, 0]] })),
+  },
+  // lampe réglée pour que la tige tombe juste sous le sol : le gabarit est le pantin seul. Plat et de face, il fait la même ombre à toutes les tailles
+  marionnette: {
+    kind: 'silhouette', threshold: .86, slack: .035, clip: .12, minPx: 30, grounded: false, company: .12, bands: [0, .3, .6, .75, 1],
+    scenes: [{ lamp: [0, 52, 66], objects: [['mannequin', 0, 26, 0, 0, 0]] }],
+  },
+  // vu d'une lampe qui passe : de face, puis sous trois angles de chaque côté. Assez haut pour voler, plus grand que lui
+  cerf_volant: {
+    kind: 'silhouette', threshold: .84, slack: .04, clip: .06, minPx: 60, grounded: false, company: .2, bands: [0, .3, .6, 1],
+    scenes: [-90, -60, -30, 0, 30, 60, 90].map((x): Scene3 => ({ lamp: [x, 110, 18], objects: [['grand_cerfvolant', 0, 34, 14, 0, 0]] })),
+  },
   passeur: {
     kind: 'silhouette', threshold: .9, slack: .03, clip: .15, minPx: 26, grounded: true, company: .06, bands: [0, .4, .64, 1],
     scenes: [{ lamp: [24, 56, 10], objects: [['tas_puits', 0, 20, 0, 0, 0]] }],

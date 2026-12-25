@@ -16,6 +16,7 @@ import { createInput } from '/src/input/input.ts';
 import { createUI, SKETCH_IDS } from '/src/ui/index.ts';
 import { quietAudio } from '/src/world/quiet.ts';
 import { DT } from '/src/core/types.ts';
+import { PARTIE_COURTE, PARTIE_ENTIERE } from './partie.ts';
 
 // ?seul cache le panneau ; ?muet coupe le vrai moteur audio s'il existe
 const q = new URLSearchParams(location.search), $ = id => document.getElementById(id); if (q.has('seul')) document.body.classList.add('seul');
@@ -54,6 +55,8 @@ const boutons = {
   'Titre': () => titre(), 'Titre, première fois': () => titre(false), 'Titre, cinq chapitres': () => titre(true, [true, true, true, false, false]), 'En jeu': () => { phase = 'jeu'; }, 'Pause': () => { phase = 'jeu'; ui.openPause(); },
   'Carnet (5)': () => { phase = 'jeu'; monde.journal = SKETCH_IDS.slice(0, 5); ui.openJournal(monde.journal); }, 'Carnet (tous)': () => { phase = 'jeu'; monde.journal = [...SKETCH_IDS]; ui.openJournal(monde.journal); }, 'Carnet vide': () => { phase = 'jeu'; ui.openJournal([]); },
   'Croquis à redessiner': () => { localStorage.removeItem('echoes.interface'); location.reload(); }, 'Sac plein': () => { ui.showBag(true); }, 'Fin d\'épisode': () => { phase = 'jeu'; ui.endCard(); }, 'Fin, avec une suite': () => { phase = 'jeu'; ui.endCard({ episode: 2, next: true }); },
+  'Générique, tout joué': () => { phase = 'jeu'; ui.openCredits(PARTIE_ENTIERE); }, 'Générique, début seul': () => { phase = 'jeu'; ui.openCredits(PARTIE_COURTE); }, 'Générique, sans trace': () => { phase = 'jeu'; ui.openCredits({}); },
+  'Oublier echoes.fini': () => { localStorage.removeItem('echoes.fini'); location.reload(); },
 };
 for (const [n, f] of Object.entries(boutons)) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { f(); $('ui').focus(); }; $('actions').append(b); }
 $('actions').append(Object.assign(document.createElement('h2'), { textContent: 'Touches montrées une fois' }));

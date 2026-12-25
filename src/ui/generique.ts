@@ -13,11 +13,11 @@ import { VIEW_W } from '../core/types';
 type Traces = Record<string, number[]>;
 /** Un fil : un point par pixel, et l'instant (s) où il y passe. */
 export interface Brin { x: Float32Array; y: Float32Array; t: Float32Array }
-export interface Fils { rouge: Brin; noir: Brin; /** rangs, dans le rouge, où l'on s'arrête un moment */ haltes: number[] }
+export interface Fils { rouge: Brin; noir: Brin; /** rangs, dans le rouge, où l'on s'arrête un moment */ haltes: number[]; /** rang où il quitte le premier lieu */ aller: number }
 
 // ───── les fils ─────
-/** s : trajet entier, arrêt, retard du second fil, temps qu'il met à rejoindre le premier quand celui-ci s'arrête, et temps qu'il reste là */
-const PAS = { min: 56, max: 78, allure: 74, halte: 3.1, retard: 1.5, vient: 1, reste: .9 };
+/** s : instant où le second fil se noue, le même pour toutes les parties (la dernière note du morceau tombe là) ; puis arrêt, retard du second fil, et temps qu'il reste là quand il a rejoint le premier */
+const PAS = { noeud: 72.03, halte: 3.1, retard: 1.4, reste: 1 };
 const PLI = 5;
 
 /** Allège une ligne brisée jusqu'à n points au plus, en gardant ses vrais coudes. */
@@ -47,32 +47,39 @@ export function tisser(traces: Traces = {}): Fils {
   const haltes: number[] = []; ETAPES.forEach((e, i) => { if (!e.dos) return; const d = traces['dos_' + e.id], lieu = d && d.length > 1 && e.carte ? e.carte(d[0]!, d[1]!) : e.dos; let m = 1e9, q = 0; for (let k = rang[bornes[i]![0]]! + 12; k < rang[bornes[i]![1]]!; k++) { const u = Math.hypot(X[k]! - lieu[0], Y[k]! - lieu[1]); if (u < m) { m = u; q = k; } } if (q) haltes.push(q); });
   // l'allure : plus vive là où l'on tourne en rond, plus lente autour des arrêts et au retour
   const poids = Float32Array.from({ length: N }, (_, i) => (dans[i] ? .62 : 1) * (1 + 1.6 * Math.exp(-(((N - i) / 26) ** 2)) + .8 * Math.exp(-((i / 20) ** 2)))); for (const h of haltes) for (let i = Math.max(0, h - 16); i < Math.min(N, h + 12); i++) poids[i]! *= 1 + 2 * (1 - Math.abs(i - h) / 17);
-  const somme = poids.reduce((a, b) => a + b, 0), duree = clamp(N / PAS.allure, PAS.min, PAS.max) - haltes.length * PAS.halte, T = new Float32Array(N); { let t = 0; for (let i = 0; i < N; i++) { T[i] = t; t += poids[i]! * duree / somme; if (haltes.includes(i)) t += PAS.halte; } }
+  const somme = poids.reduce((a, b) => a + b, 0), T = new Float32Array(N), marcher = (duree: number) => { let t = 0; for (let i = 0; i < N; i++) { T[i] = t; t += poids[i]! * duree / somme; if (haltes.includes(i)) t += PAS.halte; } };
 
   // ── le noir : le même chemin, arrondi, un peu à côté, toujours en retard ──
-  const sx = lisser(Float32Array.from(X), 9), sy = lisser(Float32Array.from(Y), 9), bx: number[] = [], by: number[] = [], bt: number[] = [], pose = (x: number, y: number, t: number) => { bx.push(x); by.push(y); bt.push(Math.max(t, bt.at(-1) ?? 0)); };
+  const sx = lisser(Float32Array.from(X), 9), sy = lisser(Float32Array.from(Y), 9), bx: number[] = [], by: number[] = [], bt: number[] = [], pose = (x: number, y: number, t: number) => {
+    // dans un coude serré il change de côté d'un coup : on relie
+    const ax = bx.at(-1) ?? x, ay = by.at(-1) ?? y, at = bt.at(-1) ?? t, n = Math.max(1, Math.ceil(Math.hypot(x - ax, y - ay) / 1.4)); t = Math.max(t, at); for (let k = 1; k <= n; k++) { bx.push(ax + (x - ax) * k / n); by.push(ay + (y - ay) * k / n); bt.push(at + (t - at) * k / n); }
+  };
   const cote = (i: number): Pt => { const a = Math.max(0, i - 4), b = Math.min(N - 1, i + 4), dx = sx[b]! - sx[a]!, dy = sy[b]! - sy[a]!, m = Math.hypot(dx, dy) || 1, k = 2.4 + 2.2 * noise(i * .03, 7, 3); return [sx[i]! - dy / m * k, sy[i]! + dx / m * k]; };
   const vers = (p: Pt, t: number) => { const ax = bx.at(-1)!, ay = by.at(-1)!, t0 = bt.at(-1)!, d = Math.max(1, Math.ceil(Math.hypot(p[0] - ax, p[1] - ay))); for (let k = 1; k <= d; k++) pose(ax + (p[0] - ax) * k / d, ay + (p[1] - ay) * k / d, mix(t0, Math.max(t, t0 + .1), smooth(0, 1, k / d))); };
   let part = 0; for (let i = 0; i < rang[bornes[0]![1]]!; i++) if (Math.hypot(X[i]! - PETIT.x, Y[i]! - PETIT.y) < 5) { part = i; break; } if (!part) part = Math.round(rang[bornes[0]![1]]! * .4);
-  const file: Pt[] = []; pose(PETIT.x, PETIT.y, T[part]! + PAS.retard); let i = part + 24; vers(cote(i), T[i]! + PAS.retard);
-  for (const h of [...haltes, N - 34]) {
-    const fin = h === N - 34 ? h : h - PLI; for (; i < fin; i++) { const [x, y] = cote(i), presse = T[h]! + PAS.vient - (fin - i) * .012; pose(x, y, h === N - 34 ? T[i]! + PAS.retard : Math.min(T[i]! + PAS.retard, Math.max(presse, bt.at(-1)!))); }
-    if (h === N - 34) break;
-    // tout près, il attend ; puis il recule d'un petit pas, et laisse filer
-    const ax = bx.at(-1)!, ay = by.at(-1)!, dx = X[h]! - X[h - 9]!, dy = Y[h]! - Y[h - 9]!, m = Math.hypot(dx, dy) || 1, t = T[h]! + PAS.vient + PAS.reste; pose(ax, ay, t); file.splice(0, file.length, [ax, ay], [ax - dx / m * 4 - dy / m * 5, ay - dy / m * 4 + dx / m * 5], [ax - dx / m * 12 - dy / m * 8, ay - dy / m * 12 + dx / m * 8]); curve(file, 5).forEach(([x, y], k) => { if (k) vers([x, y], t + k * .09); });
-    i = Math.min(N - 40, h + 26); pose(bx.at(-1)!, by.at(-1)!, T[h + 8]! + PAS.retard); vers(cote(i), T[i]! + PAS.retard); i++;
-  }
-  // au bout, il passe derrière, et va s'arrêter à sa place à lui
-  { const x = bx.at(-1)!, y = by.at(-1)!, t = bt.at(-1)!, l = curve([[x, y], [TAS.x + 5, TAS.y - 9], [TAS.x - 8, TAS.y - 11], [PETIT.x + 7, PETIT.y - 8], [PETIT.x, PETIT.y]], 5); l.forEach((p, k) => { if (k) vers(p, t + (k / (l.length - 1)) * 3); }); }
-  return { rouge: { x: Float32Array.from(X), y: Float32Array.from(Y), t: T }, noir: { x: Float32Array.from(bx), y: Float32Array.from(by), t: Float32Array.from(bt) }, haltes };
+  const suivre = () => {
+    bx.length = by.length = bt.length = 0; const file: Pt[] = []; pose(PETIT.x, PETIT.y, T[part]! + PAS.retard); let i = part + 24; vers(cote(i), T[i]! + PAS.retard);
+    for (const h of [...haltes, N - 34]) {
+      const fin = h === N - 34 ? h : h - PLI; for (; i < fin; i++) { const [x, y] = cote(i); pose(x, y, T[i]! + PAS.retard); }
+      if (h === N - 34) break;
+      // tout près, il attend ; puis il recule d'un petit pas, et laisse filer
+      const ax = bx.at(-1)!, ay = by.at(-1)!, dx = X[h]! - X[h - 9]!, dy = Y[h]! - Y[h - 9]!, m = Math.hypot(dx, dy) || 1, t = T[h]! + PAS.retard + PAS.reste; pose(ax, ay, t); file.splice(0, file.length, [ax, ay], [ax - dx / m * 4 - dy / m * 5, ay - dy / m * 4 + dx / m * 5], [ax - dx / m * 12 - dy / m * 8, ay - dy / m * 12 + dx / m * 8]); curve(file, 5).forEach(([x, y], k) => { if (k) vers([x, y], t + k * .09); });
+      i = Math.min(N - 40, h + 26); pose(bx.at(-1)!, by.at(-1)!, T[h + 8]! + PAS.retard); vers(cote(i), T[i]! + PAS.retard); i++;
+    }
+    // au bout, il passe derrière, et va s'arrêter à sa place à lui
+    { const x = bx.at(-1)!, y = by.at(-1)!, t = bt.at(-1)!, l = curve([[x, y], [TAS.x + 5, TAS.y - 9], [TAS.x - 8, TAS.y - 11], [PETIT.x + 7, PETIT.y - 8], [PETIT.x, PETIT.y]], 5); l.forEach((p, k) => { if (k) vers(p, t + (k / (l.length - 1)) * 3); }); }
+  };
+  // l'allure se règle sur la fin : on tisse, on lit l'heure du nœud, on corrige
+  let duree = PAS.noeud - 6 - haltes.length * PAS.halte; for (let n = 0; n < 4; n++) { marcher(duree); suivre(); const e = PAS.noeud - bt.at(-1)!; if (Math.abs(e) < .005) break; duree += e; }
+  return { rouge: { x: Float32Array.from(X), y: Float32Array.from(Y), t: T }, noir: { x: Float32Array.from(bx), y: Float32Array.from(by), t: Float32Array.from(bt) }, haltes, aller: rang[bornes[0]![1]]! };
 }
 
 // ───── la page ─────
 /** la planche dans l'image, et ses temps en s : le papier paraît, la plume commence, le fil part ; puis il est rentré, on s'éloigne, on regarde, on éteint */
-const VUE = { x: 14, y: 12, w: 452, h: 208 }, TEMPS = { plume: 1.2, fil: 4.4, rentre: 4, recul: 5.2, regard: 9, nuit: 4.2, noir: .9 };
+const VUE = { x: 14, y: 12, w: 452, h: 208 }, TEMPS = { plume: 1.2, musique: 3.7, fil: 4.4, rentre: 4, recul: 5.2, regard: 9, nuit: 4.2, noir: .9 };
 const INKS: Color[] = ['1c1636', '3a2c50', '5c4a62', '9a8270', 'b04438', 'cc8058'].map(h => hex(h)), PAPIER = RAMP.papier, NUIT = hex('05040b');
-/** ce qui est posé sur le papier, par point : rien, lisière claire, ombre, fil noir, puis les tons du fil rouge */
-const FIL = { lisiere: 1, ombre: 2, noir: 3, rouge: 4 }, ROUGE = ['5c1430', 'a02438', 'e04440', 'ff8a58'].map(h => hex(h));
+/** ce qui est posé sur le papier, par point : rien, fil passé, lisière claire, ombre, fil noir, puis les tons du fil rouge */
+const FIL = { passe: 1, lisiere: 2, ombre: 3, noir: 4, rouge: 5 }, ROUGE = ['5c1430', 'a02438', 'e04440', 'ff8a58'].map(h => hex(h));
 /** du noir de l'encre au blanc du papier, par vert croissant */
 const GRIS: Color[] = (() => { const t = [INKS[0]!, INKS[1]!, INKS[2]!, ...PAPIER.filter(c => (c >>> 8 & 255) > (INKS[2]! >>> 8 & 255) + 12)], v = t.map(c => c >>> 8 & 255); return Array.from({ length: 64 }, (_, i) => { const w = (i + .5) * 4.048; let k = 0; while (k + 1 < v.length && w >= (v[k]! + v[k + 1]!) / 2) k++; return t[k]!; }); })();
 const FLAMME = ['fff2c4', 'ffd08a', 'fff8e0'].map(h => hex(h));
@@ -111,6 +118,7 @@ export class Generique {
   private couleur(i: number): Color {
     const x = i % CITE_W, y = (i - x) / CITE_W, f = this.fil[i]!; if (f === FIL.noir) return INKS[0]!; if (f >= FIL.rouge) return ROUGE[f - FIL.rouge]!;
     const v = clamp((this.grain[i]! - (this.mouille[i] ? this.p.lavis[i]! : 0) - (f === FIL.ombre ? 78 : 0) + (f === FIL.lisiere ? 40 : 0)) / 255) * 6 + (bayer(x, y) - .5) * .7, c = PAPIER[Math.round(clamp(v, 0, 6))]!, e = this.encre[i] ? this.p.encre[i]! : 0;
+    if (f === FIL.passe) return blendOpaque(c, ROUGE[1]!, 120);
     return e ? blendOpaque(c, INKS[e - 1]!, f === FIL.lisiere ? 60 : 240) : c;
   }
   private poser(x: number, y: number, f: number) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= CITE_W || y >= CITE_H) return; const i = y * CITE_W + x; if (this.p.encre[i] === 1 && (Math.hypot(x - TAS.x, y - TAS.y + 1) < 7 || Math.hypot(x - PETIT.x, y - PETIT.y + 1) < 5)) return; if (this.fil[i]! >= f && !(f === FIL.noir && this.fil[i]! < FIL.noir)) return; this.fil[i] = f; this.px[i] = this.couleur(i); }
@@ -130,20 +138,30 @@ export class Generique {
     const L = (CITE_W + 1) * 2, s = new Uint32Array(L * (CITE_H + 1)); for (let y = 0; y < CITE_H; y++) { let g = 0, n = 0, o = (y + 1) * L + 2; for (let x = 0; x < CITE_W; x++, o += 2) { const i = y * CITE_W + x, f = this.fil[i]!; g += (finie ? this.couleur(i) : this.px[i]!) >>> 8 & 255; n += f >= FIL.rouge ? 1 : f === FIL.noir ? 65536 : 0; s[o] = s[o - L]! + g; s[o + 1] = s[o + 1 - L]! + n; } if (y % 8 === 7) yield; } return s;
   }
 
+  /** la page est là, et personne ne l'a encore refermée */
+  get visible() { return this.pret && this.sorti < 0 && this.t > 1.5; }
+  /** le morceau peut partir */
+  get musique() { return this.pret && this.sorti < 0 && this.t >= TEMPS.musique; }
   /** On n'en veut pas : un court noir, et c'est fini. */
   passer() { if (this.sorti < 0) this.sorti = 0; }
   /** Fin du trajet, puis du recul, puis du dernier regard, s. */
   private get jalons() { const a = TEMPS.fil + this.fils.noir.t.at(-1)! + TEMPS.rentre, b = a + TEMPS.recul, c = b + TEMPS.regard; return [a, b, c] as const; }
 
-  update(dt: number) {
+  /** `son` : où en est le morceau, s ; null s'il ne sonne pas. L'image le rattrape en douceur, jamais l'inverse. */
+  update(dt: number, son: number | null = null) {
     if (this.sorti >= 0) { this.sorti += dt; if (this.sorti > .8) this.fini = true; } if (!this.preparer() || this.fini) return;
-    this.t += dt; const t = this.t, [a, , c] = this.jalons, { rouge: R, noir: B } = this.fils, u = t - TEMPS.fil; if (t > c + TEMPS.nuit + TEMPS.noir) { this.fini = true; return; }
-    for (; this.nr < R.t.length && R.t[this.nr]! <= u; this.nr++) { this.coudre(R, this.nr); if (this.nr === R.t.length - 1) this.nouer(TAS, FIL.rouge + 2); }
+    if (son !== null && this.t > TEMPS.musique) dt *= 1 + clamp((TEMPS.musique + son - this.t) * .8, -.6, 3); this.t += dt; const t = this.t, [a, , c] = this.jalons, { rouge: R, noir: B } = this.fils, u = t - TEMPS.fil; if (t > c + TEMPS.nuit + TEMPS.noir) { this.fini = true; return; }
+    for (; this.nr < R.t.length && R.t[this.nr]! <= u; this.nr++) { this.coudre(R, this.nr); this.palir(this.nr - R.t.length + 120); if (this.nr === R.t.length - 1) this.nouer(TAS, FIL.rouge + 2); }
     for (; this.nn < B.t.length && B.t[this.nn]! <= u; this.nn++) { const x = B.x[this.nn]!, y = B.y[this.nn]!; this.poser(x, y, FIL.noir); for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) this.poser(x + i, y + j, FIL.lisiere); if (this.nn === B.t.length - 1) this.nouer(PETIT, FIL.noir); }
     const n = clamp(this.nr + 18, 0, R.t.length - 1), h = Math.max(0, this.nr - 1); this.but.x += ((R.x[h]! + R.x[n]!) / 2 - this.but.x) * Math.min(1, dt * 1.9); this.but.y += ((R.y[h]! + R.y[n]!) / 2 - this.but.y) * Math.min(1, dt * 1.9); this.cam.x += (this.but.x - this.cam.x) * Math.min(1, dt * 2.4); this.cam.y += (this.but.y - this.cam.y) * Math.min(1, dt * 2.4);
     if (this.sommes) return;
     if (u > B.t.at(-1)! + .4) { this.tirage ??= this.tirer(); const t0 = performance.now(); do { const q = this.tirage.next(); if (q.done) { this.sommes = q.value; break; } } while (t >= a || performance.now() - t0 < 5); return; }
     if (t > TEMPS.plume) this.travailler(this.cam.x, this.cam.y, Math.min(196, 30 + (t - TEMPS.plume) * 46), dt);
+  }
+  /** De retour au premier lieu, le fil du premier passage a eu le temps de passer : on ne voit bien que le dernier. `k` : 0..60. */
+  private palir(k: number) {
+    if (k < 0 || k >= 60) return; const { x: X, y: Y } = this.fils.rouge, n = this.fils.aller; for (let i = Math.floor(n * (59 - k) / 60); i < n * (60 - k) / 60; i++) {
+      const x = Math.round(X[i]!), y = Math.round(Y[i]!); for (let j = 0; j < 4; j++) for (let u = 0; u < 4; u++) { const o = (y + j) * CITE_W + x + u, f = this.fil[o]!; if (f >= FIL.rouge || f === FIL.ombre) { this.fil[o] = j || u ? 0 : FIL.passe; this.px[o] = this.couleur(o); } } }
   }
   /** Le bout d'un fil : un nœud, au pied de ce qu'il a rejoint. */
   private nouer(p: { x: number; y: number }, f: number) { for (let j = -2; j <= 3; j++) for (let i = -3; i <= 3; i++) { const d = Math.hypot(i, j * 1.15), y = p.y + 5 + j; if (d > 2.9) continue; const k = y * CITE_W + p.x + i; this.fil[k] = d > 2 ? FIL.lisiere : f === FIL.noir ? f : d > 1.1 ? f - 1 : f; this.px[k] = this.couleur(k); } }
@@ -184,7 +202,7 @@ export class Generique {
   }
   private legende() {
     const b = this.buf, t = this.t, [a, r, c] = this.jalons, dit = (de: number, jusqu: number, f: (k: number) => void) => { const k = Math.min(smooth(de, de + 1.4, t), 1 - smooth(jusqu, jusqu + 1, t)); if (k > 0) f(k); }, T = this.mots, mid = VIEW_W / 2, ligne = (font: typeof TEXT, s: string, y: number, k: number, ton: 0 | 2 = 0) => { drawText(b, font, s, mid, y, INKS[ton]!, { align: 'center', k }); };
-    dit(2.6, 10, k => { ligne(TEXT, T('idea'), 230, k, 2); ligne(DISPLAY, T('people'), 241, k); }); dit(12, 19, k => { ligne(TEXT, T('from'), 238, k); });
+    dit(2.6, 10, k => { ligne(TEXT, T('idea'), 229, k, 2); ligne(DISPLAY, T('people'), 243, k); }); dit(12, 19, k => { ligne(TEXT, T('from'), 238, k); });
     dit(27, 37, k => { ligne(TEXT, T('made'), 231, k, 2); ligne(TEXT, T('madeBy'), 244, k); }); dit(a - 15, a - 4, k => { ligne(TEXT, T('thanks'), 238, k); }); dit(r - .6, c + TEMPS.nuit, k => { ligne(DISPLAY, T('game'), 235, k); });
   }
   /** `k` : tout s'assombrit. `f` : la lumière se referme sur l'endroit d'où l'on est parti. */

@@ -5,11 +5,12 @@
 import type { Light, Particle, Puppet, RGB, Scene, Vec2 } from '../core/types';
 import type { CharFrame, CharId, CharSet } from '../art/chars';
 import { HERO, heroReach } from '../art/stride';
-import { ACCUEIL, ACCUEIL_GEO as G, crete } from '../levels/accueil.room';
+import { ACCUEIL, ACCUEIL_DOS, ACCUEIL_GEO as G, crete, DOS } from '../levels/accueil.room';
 import { lookAt, setAnim, updatePuppet } from '../puppets/index';
 import { legOf, march, type Foot } from '../world/feet';
 import { clamp, easeOut, hash, mix, noise, smooth } from './gfx';
 
+type Depart = 'new' | 'continue' | 'quit' | 'nuit';
 export type Acte = 'continue' | 'new' | 'chapters' | 'options' | 'credits' | 'quit';
 interface Figure { acte: Acte | 'passant'; troupe: Puppet[]; k: number; sort: boolean; t: number }
 
@@ -39,11 +40,13 @@ export class Accueil {
   power = 0; choc = 0;
   reduceFlash = false;
   chapitres = 1;
+  /** l'autre décor (DOS) */
+  dos = false;
   /** chapitre désigné : les ombres des autres pâlissent */
   choix: number | null = null;
   private allumee = false; private figures: Figure[] = []; private acte: Acte | null = null;
   private vue: Vec2 = { x: 0, y: 0 }; private oeil: Vec2 | null = null; private calme = 0;
-  private depart: { vers: 'new' | 'continue' | 'quit'; t: number } | null = null; private corbeau = { x: 0, y: 0, t: -1 };
+  private depart: { vers: Depart; t: number } | null = null; private corbeau = { x: 0, y: 0, t: -1 };
   private hero = { x: 0, y: 0, dir: 'n' as 'n' | 'e', pas: 0 }; private pieds: [Foot, Foot] | null = null;
   constructor(private readonly chars: Record<CharId, CharSet> | null) { this.reset(false); }
 
@@ -55,11 +58,12 @@ export class Accueil {
   passer() { this.intro = 1; }
   allumer() { if (this.allumee) return; this.allumee = true; this.choc = 1; this.corbeau.t = 0; }
   montrer(a: Acte) {
-    if (this.acte === a) return; this.acte = a; for (const f of this.figures) if (f.acte !== 'passant') f.sort = true;
+    if (this.acte === a || this.dos) return; this.acte = a; for (const f of this.figures) if (f.acte !== 'passant') f.sort = true;
     const encore = this.figures.find(f => f.acte === a); if (encore) { encore.sort = false; return; }
     this.figures.push({ acte: a, troupe: TROUPES[a](this.chapitres), k: 0, sort: false, t: 0 });
   }
-  partir(vers: 'new' | 'continue' | 'quit') { this.depart = { vers, t: 0 }; }
+  /** 'nuit' : la flamme baisse, et c'est tout */
+  partir(vers: Depart) { this.depart = { vers, t: 0 }; }
 
   /** `pointeur` : la souris en pixels internes quand elle bouge ; `geste` : le joueur a fait quelque chose. */
   update(dt: number, pointeur: Vec2 | null, geste: boolean) {
@@ -82,9 +86,9 @@ export class Accueil {
     }
     this.figures = this.figures.filter(f => f.k > 0 || !f.sort);
     // personne ne touche à rien : quelqu'un d'autre passe
-    if (geste) for (const f of this.figures) { if (f.acte === 'passant') f.sort = true; } else if (!d && this.allumee && this.calme > 24 && !this.figures.some(f => f.acte === 'passant')) { this.calme = -30; this.figures.push({ acte: 'passant', troupe: [ombre({ kind: 'eteigneur', x: G.axe - 320, scale: 1.7, facing: 1, anim: 'marche' })], k: 0, sort: false, t: 0 }); }
+    if (geste) for (const f of this.figures) { if (f.acte === 'passant') f.sort = true; } else if (!d && !this.dos && this.allumee && this.calme > 24 && !this.figures.some(f => f.acte === 'passant')) { this.calme = -30; this.figures.push({ acte: 'passant', troupe: [ombre({ kind: 'eteigneur', x: G.axe - 320, scale: 1.7, facing: 1, anim: 'marche' })], k: 0, sort: false, t: 0 }); }
 
-    const c = this.corbeau; if (c.t >= 0) { c.t += dt; if (c.t > .75) { c.x -= dt * 96; c.y -= dt * (30 + 26 * smooth(.75, 2, c.t)); } }
+    const c = this.corbeau; if (c.t >= 0 && !this.dos) { c.t += dt; if (c.t > .75) { c.x -= dt * 96; c.y -= dt * (30 + 26 * smooth(.75, 2, c.t)); } }
     if (!d) return; d.t += dt; const h = this.hero;
     if (d.vers === 'new') { this.marcher(-Math.PI / 2, 26, dt); for (const f of this.figures) for (const p of f.troupe) { p.scale *= 1 + dt * 1.5 * d.t; p.dread = Math.min(1, d.t * .7); } }
     if (d.vers === 'continue') { h.dir = 'e'; this.marcher(0, 44, dt); for (const f of this.figures) for (const p of f.troupe) if (p.kind === 'chien') { if (d.t > .15) setAnim(p, 'trotte'); lookAt(p, null); p.x += dt * 40 * p.scale * smooth(.2, .7, d.t); } }
@@ -100,14 +104,15 @@ export class Accueil {
   /** coin haut gauche de la vue, en px monde */
   get cam(): Vec2 { return { x: Math.round(G.cam.x + this.vue.x), y: Math.round(mix(G.camHaut, G.cam.y + this.vue.y, smooth(0, 1, this.intro))) }; }
   /** la flamme à l'écran, et sa force : c'est elle qui éclaire aussi le titre */
-  get flamme() { const f = this.image().flame ?? { x: 9, y: 0, z: 13 }, c = this.cam; return { x: this.hero.x + f.x - c.x, y: this.hero.y + f.y - f.z - c.y, k: this.force }; }
-  private get force() { const v = this.reduceFlash ? 0 : (noise(this.time * 7, 3, 2) - .5) * .14, d = this.depart; return clamp(this.power * (1 + v) * (d ? d.vers === 'quit' ? 1 : 1 - .8 * smooth(.5, 1.6, d.t) : 1), 0, 1.2); }
+  get flamme() { if (this.dos) return { x: 300, y: -60, k: 1 }; const f = this.image().flame ?? { x: 9, y: 0, z: 13 }, c = this.cam; return { x: this.hero.x + f.x - c.x, y: this.hero.y + f.y - f.z - c.y, k: this.force }; }
+  private get force() { const v = this.reduceFlash ? 0 : (noise(this.time * 7, 3, 2) - .5) * .14, d = this.depart; return clamp(this.power * (1 + v) * (d ? d.vers === 'quit' ? 1 : d.vers === 'nuit' ? 1 - smooth(0, 1.3, d.t) : 1 - .8 * smooth(.5, 1.6, d.t) : 1), 0, 1.2); }
   private image(): CharFrame {
     const s = this.chars?.hero, h = this.hero, on = this.power > .15 ? '_l' : '', nom = `${h.pas > 0 ? 'walk' : 'idle'}${on}_${h.dir}`, c = s?.[nom]; if (!c?.frames.length) return { surface: null!, ax: 0, ay: 0 };
     const n = c.frames.length; return c.frames[h.pas > 0 ? Math.floor(h.pas * n) % n : Math.floor(this.time * c.fps) % n]!;
   }
 
   scene(): Scene {
+    if (this.dos) return this.matin();
     const cam = this.cam, t = this.time, h = this.hero, f = this.image(), fl = f.flame ?? { x: 9, y: 0, z: 13 }, k = this.force, d = this.depart, sprites: Scene['sprites'] = [], lights: Light[] = [], particles: Particle[] = [], flicker = this.reduceFlash ? .06 : .3;
     if (this.chars) {
       if (f.surface) {
@@ -135,6 +140,21 @@ export class Accueil {
       roomId: ACCUEIL.id, cam, time: t, ambience: { ...ACCUEIL.ambience, ambient: soir(ACCUEIL.ambience.ambient, this.power), ambientGround: soir(ACCUEIL.ambience.ambientGround, this.power) }, lights: snuff > .34 ? [] : lights, objects: [], occluders: [], screens: ACCUEIL.screens, sprites, puppets: this.figures.flatMap(q => q.troupe), particles: snuff > .34 ? [] : particles, belief: [],
       heroShadow: { pos: { x: h.x, y: h.y }, strength: 0, nature: 0 },
       post: { fade: snuff >= 1 ? 1 : noir, fadeColor: [.02, .016, .045], shake: snuff > .34 && !this.reduceFlash ? 7 * Math.max(0, 1 - (snuff - .34) * 5) : 0, flash: 0, vignette: .62, snuff, echoWave: 0, desat: 0 },
+    };
+  }
+  /** L'autre côté : une scène à part, sans ombres ni flamme. */
+  private matin(): Scene {
+    const cam = this.cam, t = this.time, a = DOS.ambience, sprites: Scene['sprites'] = [], particles: Particle[] = [], d = this.depart, L = ACCUEIL_DOS.lanterne, passe = this.reduceFlash ? 1 : .88 + .24 * smooth(.3, .62, noise(t * .045, 4, 8));
+    if (this.chars) {
+      const l = this.chars.hero.lantern_out?.frames[0]; if (l) sprites.push({ frame: l, x: L.x, y: L.y });
+      const b = this.chars.corbeau.idle_w ?? this.chars.corbeau.idle_e, x = ACCUEIL_DOS.perchoir.x; if (b) sprites.push({ frame: b.frames[Math.floor(t * b.fps) % b.frames.length]!, x, y: G.wallY + 1, z: crete(G.perchoir.x) + 1 });
+    }
+    for (let i = 0; i < 26; i++) { const u = hash(i, 1), v = hash(i, 2), w = hash(i, 3), T = (t * (.014 + .02 * w) + u) % 1, x = 290 + (v * 230 + t * 5 * (w + .3)) % 230, z = 4 + 120 * T; particles.push({ x: x - z * .1, y: G.wallY + 12 + 52 * w, z, size: 1, color: [1, .96, .84], alpha: Math.sin(Math.PI * T) * .55, glow: .3 }); }
+    // trois oiseaux, un trait qui plie : toujours au-dessus de la crête
+    for (let i = 0; i < 3; i++) { const T = (t + 9 + i * 1.7 + (i === 2 ? 3 : 0)) % 46, x = cam.x - 20 + T * 19, y = 82 - i * 5 - T * .35 + Math.sin(t * .8 + i) * 2, bat = Math.sin(t * 9 + i * 2) > -.2 && Math.sin(t * .9 + i) > -.3 ? 0 : 1; for (const [u, h] of [[-2, bat], [-1, 0], [0, 1], [1, 0], [2, bat]] as const) particles.push({ x: x + u, y: G.wallY - 2, z: G.wallY - 2 - y - h, size: 1, color: [.24, .2, .36], alpha: .9, glow: 1 }); }
+    return {
+      roomId: DOS.id, cam, time: t, ambience: { ...a, sunColor: [a.sunColor[0] * passe, a.sunColor[1] * passe, a.sunColor[2] * passe] }, lights: [], objects: [], occluders: [], screens: [], sprites, puppets: [], particles, belief: [], heroShadow: { pos: { ...L }, strength: 0, nature: 0 },
+      post: { fade: Math.max(1 - smooth(0, .4, this.time / 3.4), d ? smooth(.3, 1.5, d.t) : 0), fadeColor: [.02, .016, .045], shake: 0, flash: 0, vignette: .2, snuff: 0, echoWave: 0, desat: 0 },
     };
   }
 }

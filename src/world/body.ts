@@ -11,8 +11,13 @@ import { clamp, dist } from './geom';
 const TAU = Math.PI * 2, EIGHTH = TAU / 8;
 /** durées : mise en route, arrêt, un pas sur place ; profondeur du gué et vitesse à laquelle il s'y enfonce */
 const GO = .5, HALT = .66, STEP = .3, FORD = 20, SINK = 70;
-/** Poses peintes d'un bloc, pieds compris, et seulement de côté. */
-const WHOLE = new Set(['sleep', 'wake', 'slam']);
+/** Poses peintes d'un bloc, pieds compris : de côté seulement, ou d'un seul point de vue (le sonneur, assis). */
+const WHOLE = new Set(['sleep', 'wake', 'slam']), seated = (a: string) => a.startsWith('sonneur_'), whole = (a: string) => WHOLE.has(a) || seated(a);
+/** Poses sur place, sans les jambes, et les caps où elles sont peintes ; leur instant est celui du veilleur (`animTime`), pour que chacun ait sa phase. */
+const RANG = [0, 1, 2, 3, 4, 6], POSES: Record<string, readonly number[]> = { dort_debout: RANG, remue: RANG, reveil_debout: RANG, salue: [0, 2, 4, 6], penche_ecoute: [0, 4, 6], tend: [6], tord: [6] };
+const ASLEEP = new Set(['dort_debout', 'remue', 'reveil_debout']);
+/** Ce qu'on quitte en repassant les mêmes images à l'envers : [pose, instant d'où l'on part, durée], s. Il se rendort comme il s'éveille ; il décolle sa cloche du mur comme il l'y a posée. */
+const NOD = ['reveil_debout', 1.5, 2.2] as const, PEEL = ['penche_ecoute', 1.5, .9] as const;
 const treadOf = (g: Gait, cap: number): Tread => { const stride = strideOf(g, cap); return { stride, stance: STANCE, reach: stride * STANCE / 2, wide: 5.4, drawn: STANCE }; };
 /** `stride` : pied qui porte pendant la marche, `step` : pied qu'il ramène sous lui */
 export type Landing = { at: Vec2; kind: 'stride' | 'step' };
@@ -25,9 +30,17 @@ export interface Look {
 export class Body {
   cap: number; phase = 0; sink = 0;
   private dir: number; private want: number; private rate = 3.5; private last: Vec2; private side: 1 | -1; private feet: [Foot, Foot];
+  /** pose qu'il est en train de quitter, et le temps qu'il lui reste */ private undo: { clip: string; from: number; long: number; left: number } | null = null; private was = ''; /** instant où sa pose commence vraiment, une fois l'autre défaite */ private zero = 0;
+  /** il va s'endormir, mais finit d'abord son pas et son demi-tour */ private drowsy = false;
   private striding = false; private short = 0; private since = 9; private shown = ''; private clock = 0; private still = 0;
-  constructor(private v: Watcher) { this.cap = this.want = v.facing === 1 ? 0 : Math.PI; this.dir = v.facing === 1 ? 0 : 4; this.last = { ...v.pos }; this.side = v.facing; this.feet = [this.rest(0), this.rest(1)]; }
+  constructor(private v: Watcher) { this.cap = this.want = v.facing === 1 ? 0 : Math.PI; this.cap = this.want = this.asked() ?? this.cap; this.dir = this.eighth(); this.last = { ...v.pos }; this.side = v.facing; this.feet = [this.rest(0), this.rest(1)]; }
 
+  private eighth() { return ((Math.round(this.cap / EIGHTH) % 8) + 8) % 8; }
+  /** Le cap qu'un script ou son sommeil lui donne. Une pose n'est peinte que dans certains caps : il prend le plus proche. */
+  private asked(): number | null {
+    const v = this.v, held = v.cap !== undefined && (v.state === 'script' || v.state === 'dort') ? v.cap : null, dirs = POSES[v.anim]; if (!dirs) return held;
+    const to = held ?? this.want, near = (d: number) => Math.abs(swing(to, d * EIGHTH)); return dirs.reduce((a, b) => (near(b) < near(a) ? b : a)) * EIGHTH;
+  }
   /** Se tourne vers ce cap en `seconds`. */
   face(cap: number, seconds: number) { this.want = cap; this.rate = Math.max(1.5, Math.abs(swing(this.cap, cap)) / seconds); }
   get turning() { return Math.abs(swing(this.cap, this.want)) > .12; }
@@ -36,14 +49,20 @@ export class Body {
   update(dt: number, wet: boolean, gaze: number | null): Landing[] {
     const v = this.v, d = { x: v.pos.x - this.last.x, y: v.pos.y - this.last.y }, m = Math.hypot(d.x, d.y), out: Landing[] = []; this.last = { ...v.pos };
     this.sink = wet ? Math.min(FORD, this.sink + SINK * dt) : Math.max(0, this.sink - SINK * dt); this.since += dt;
+    if (v.anim !== this.was) this.change();
+    else if (this.undo) { if ((this.undo.left -= dt) <= 0) { this.undo = null; this.zero = Math.max(0, v.animTime); } }
+    else if (this.drowsy && !this.striding && this.since >= HALT && !this.turning) { this.drowsy = false; this.undo = this.back(NOD); }
+    const asked = this.asked();
     // un script l'a tourné, il a été déplacé d'un coup, ou sa pose peint déjà ses pieds : tout repart de là
-    if (v.facing !== this.side || WHOLE.has(v.anim)) { this.cap = this.want = v.facing === 1 ? 0 : Math.PI; this.dir = v.facing === 1 ? 0 : 4; }
-    if (m > 14 || WHOLE.has(v.anim) || v.facing !== this.side) { this.feet = [this.rest(0), this.rest(1)]; this.striding = false; this.since = 9; }
+    if (asked === null && (v.facing !== this.side || whole(v.anim))) { this.cap = this.want = v.facing === 1 ? 0 : Math.PI; this.dir = v.facing === 1 ? 0 : 4; }
+    // une pose se prend dans son cap tout de suite : ce sont les pieds qui suivent, l'un après l'autre
+    if (asked !== null) { this.want = asked; if (this.posed) { this.cap = asked; this.dir = this.eighth(); } }
+    if (m > 14 || whole(v.anim) || (asked === null && v.facing !== this.side)) { this.feet = [this.rest(0), this.rest(1)]; this.striding = false; this.since = 9; }
     else {
       const g = GAITS[v.anim as keyof typeof GAITS] as Gait | undefined;
       if (g && m > 1e-4) this.stride(g, d, m, gaze, out); else this.stand(dt, out);
       const left = swing(this.cap, this.want), rate = this.striding ? Math.max(3.4, Math.abs(left) * 4) : this.rate * clamp(Math.abs(left) * 2.4, .3, 1); this.cap += clamp(left, -rate * dt, rate * dt);
-      if (Math.abs(swing(this.dir * EIGHTH, this.cap)) > EIGHTH * .66) this.dir = ((Math.round(this.cap / EIGHTH) % 8) + 8) % 8;
+      if (Math.abs(swing(this.dir * EIGHTH, this.cap)) > EIGHTH * .66) this.dir = this.eighth();
       if (Math.abs(Math.cos(this.cap)) > .35) v.facing = Math.cos(this.cap) > 0 ? 1 : -1;
     }
     this.side = v.facing; const clip = this.pick(); if (clip !== this.shown) { this.shown = clip; this.clock = 0; } else this.clock += dt;
@@ -70,9 +89,17 @@ export class Body {
     }
   }
 
+  /** Il change de pose : il défait d'abord la précédente, ou se prépare à dormir. */
+  private change() {
+    const a = this.v.anim, was = this.was; this.was = a; this.zero = 0; this.drowsy = a === 'dort_debout' && was !== '' && !ASLEEP.has(was);
+    this.undo = was === 'penche_ecoute' && !(a in GAITS) ? this.back(PEEL) : null;
+  }
+  private back([pose, from, long]: typeof NOD | typeof PEEL) { return { clip: `${pose}_${DIRS[this.dir]!}`, from, long, left: long }; }
+  private get posed() { return this.v.anim in POSES && !this.drowsy && !this.undo; }
   /** Clip du corps à montrer. */
   private pick(): string {
     const v = this.v, d = DIRS[this.dir]!, a = v.anim;
+    if (seated(a)) return a; if (this.undo && !this.striding) return this.undo.clip; if (this.posed) return `${a}_${d}`;
     if (WHOLE.has(a) || a === 'bow') return `${a}_${v.facing === 1 ? 'e' : 'w'}`;
     if (this.striding) return `${a === 'walk' && this.since < GO ? 'go' : a === 'wade' ? 'walk' : a}_${d}`;
     if (a === 'search' || a === 'alert') return `${a}_${d}`;
@@ -83,7 +110,8 @@ export class Body {
   }
   look(): Look {
     const v = this.v, clip = this.shown, loops = this.striding && !clip.startsWith('go'), cycle = loops ? this.phase : clip.startsWith('spin') ? (clip === 'spin_cw' ? 1 : -1) * this.cap / TAU : null;
-    return { clip, cycle, time: WHOLE.has(v.anim) ? v.animTime : this.clock, legs: WHOLE.has(v.anim) ? [] : [this.leg(0), this.leg(1)], sink: this.sink, cap: this.cap };
+    const u = clip === this.undo?.clip ? this.undo : null, time = u ? u.from * Math.max(0, u.left) / u.long : whole(v.anim) || this.posed ? Math.max(0, v.animTime - this.zero) : this.clock;
+    return { clip, cycle, time, legs: whole(v.anim) ? [] : [this.leg(0), this.leg(1)], sink: this.sink, cap: this.cap };
   }
   private leg(i: 0 | 1): Look['legs'][number] {
     const rush = this.v.anim === 'charge', f = this.feet[i], l = legOf(f, i, this.v.pos, treadOf(GAITS[this.v.anim as keyof typeof GAITS] ?? GAITS.walk, f.cap), !this.striding); return { ...l, clip: `leg_${rush ? 'charge' : 'walk'}_${l.heading}` };

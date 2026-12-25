@@ -90,6 +90,23 @@ const THIRST: EchoScene = {
     });
   },
 };
+/** Au bord d'un lit, entre l'enfant et le doigt : `seat` où quelqu'un se tient, `lamp` où il la pose, `bed` celui qu'on fait manger. La fin du jeu rejoue cet instant (frise.ts). */
+const BEDSIDE = { seat: 407, lamp: 415, bed: 441 };
+/** La cuillère, trois coups par bouchée (instants, s) ; à la toux elle s'arrête deux temps, puis reprend. */
+const SPOON = [3, 3.5, 4, 5.5, 6, 6.5, 7.5, 8, 8.5, 9.5], COUGH = 4.5, CALL = 5;
+/** Une lampe que personne ne tient. Le corps passe : elle monte au visage, redescend. Puis on fait manger quelqu'un, et rien ne l'en détourne. */
+function* vigil(w: World, screenId: string, z: number, y: number, man: Puppet): Script {
+  const sick = w.puppet('peur_b', { kind: 'gisant', x: BEDSIDE.bed, z, screenId, facing: 1, anim: 'respire', alpha: 0, animTime: 6 }), v = w.puppet('peur_v', { kind: 'lampe', x: BEDSIDE.seat, z, screenId, facing: 1, anim: 'au_visage', alpha: 0, animTime: 1.2 });
+  w.run(show(sick, 1, .5)); w.run(show(v, 1, .5)); v.allure = 1.9; let t = 0, n = 0, coughed = false, called = false;
+  for (; ; t += STEP) {
+    if (t < 1.9) v.lookAt = { x: man.x + 13, z: z + 38 }; else if (v.anim === 'au_visage' && v.animTime > 5.5) { v.lookAt = undefined; act(v, 'se_pose'); v.allure = 1.6; act(sick, 'boit_aide'); }
+    if (v.anim === 'se_pose' && v.animTime > 2.2) { act(v, 'posee'); v.allure = 1; }
+    if (n < SPOON.length && t >= SPOON[n]!) { n++; w.audio.sfx('spoon', { x: BEDSIDE.lamp, y, gain: .4 }); }
+    if (!coughed && t >= COUGH) { coughed = true; w.audio.sfx('child_cough', { x: 370, y, gain: .4 }); }
+    if (!called && t >= CALL) { called = true; w.audio.sfx('child_two', { x: 380, y, gain: .3, takes: [5, 6] }); }
+    yield 0;
+  }
+}
 /** Ce qu'ils redoutent. Il ne tue personne : il éteint la bougie de ceux qui vont mourir. Et on accuse l'enfant. */
 const DREAD: EchoScene = {
   id: 'lavoir_eteigneur', at: { x: 402, y: 190 }, r: 118, sketches: ['eteigneur_bougie', 'enfant_doigt'],
@@ -103,13 +120,13 @@ const DREAD: EchoScene = {
       bed.lookAt = undefined; act(bed, 'terreur'); bed.dread = .8; w.audio.sfx('dying_terror', { x: bed.x, y, gain: .7 }); w.post.vignette = .75; yield 2.7;
       w.run(each(1.4, k => { w.post.vignette = .75 - .4 * k; })); act(bed, 'se_detend'); bed.dread = 0; act(man, 'incline_tete'); yield 2.6;
       // il emporte le corps : un battement de noir cache le fardeau qu'il charge
-      w.run(show(bed, 0, .5)); yield* show(man, 0, .5); man.x = 398; act(man, 'emporte'); w.run(show(man, 1, .5)); const gone = w.run(stroll(man, 'emporte', 470));
+      w.run(show(bed, 0, .5)); yield* show(man, 0, .5); man.x = 398; act(man, 'emporte'); w.run(show(man, 1, .5)); const gone = w.run(stroll(man, 'emporte', 470)), lamp = w.run(vigil(w, on, z, y, man));
       const kid = w.puppet('peur_k', { kind: 'enfant', x: 342, z, screenId: on, facing: 1, anim: 'marche', alpha: 0 }), dog = w.puppet('peur_c', { kind: 'chien', x: 342, z, screenId: on, facing: 1, anim: 'marche', alpha: 0 });
-      yield 2.2; w.run(show(kid, 1, .5)); const heel = w.run(stroll(dog, 'marche', 364)); w.run(show(dog, 1, .9)); w.run(show(man, 0, 1.6)); yield* stroll(kid, 'marche', 384); gone();
-      act(kid, 'debout'); const nurse = w.puppet('peur_l', { kind: 'laveuse', x: 442, z, screenId: on, facing: -1, anim: 'debout', alpha: 0 }); yield* show(nurse, 1, .6); heel(); act(dog, 'debout');
-      act(nurse, 'montre_du_doigt'); yield .45; w.audio.sfx('mother_scream', { x: nurse.x, y, gain: .45, rate: 1.2 }); yield .55; act(kid, 'se_cache'); act(dog, 'gemit'); w.audio.sfx('dog_whine', { x: dog.x, y, gain: .6 }); yield 1.7;
+      dog.lookAt = { x: BEDSIDE.lamp, z: z + 12 }; yield 2.2; w.run(show(kid, 1, .5)); const heel = w.run(stroll(dog, 'marche', 364)); w.run(show(dog, 1, .9)); w.run(show(man, 0, 1.6)); yield* stroll(kid, 'marche', 384); gone();
+      act(kid, 'tousse', .4); const nurse = w.puppet('peur_l', { kind: 'laveuse', x: 442, z, screenId: on, facing: -1, anim: 'debout', alpha: 0 }); yield* show(nurse, 1, .6); heel(); act(dog, 'debout');
+      act(nurse, 'montre_du_doigt'); yield .45; w.audio.sfx('washer_scream', { x: nurse.x, y, gain: .45 }); yield .55; act(kid, 'se_cache'); dog.lookAt = undefined; act(dog, 'gemit'); w.audio.sfx('dog_whine', { x: dog.x, y, gain: .6 }); yield 1.7;
       w.run(stroll(dog, 'court', 326)); w.run(show(dog, 0, .45)); w.run(show(kid, 0, .7)); yield* stroll(kid, 'court', 330);
-      yield 1.2; yield* show(nurse, 0, .8);
+      yield 1.2; lamp(); for (const id of ['peur_v', 'peur_b']) { const p = w.puppets.get(id); if (p) w.run(show(p, 0, .8)); } yield* show(nurse, 0, .8);
     });
   },
 };
@@ -140,14 +157,14 @@ export default function lavoir(): Level {
   }
   /** On le voit avant de le craindre : le regard glisse sur l'autre rive, où un feu éclaire ce qui dort à genoux. */
   function* reveal(w: World): Script {
-    w.camera.focus = { x: Math.max(556, w.player.pos.x + 150), y: 214 }; yield 1.4; w.audio.sfx('watcher_toll', { x: giant.pos.x, y: giant.pos.y, gain: .3, rate: .7 });
+    w.camera.focus = { x: Math.max(556, w.player.pos.x + 150), y: 214 }; yield 1.4; w.audio.sfx('watcher_toll', { x: giant.pos.x, y: giant.pos.y, gain: .3, rate: .7 }); w.audio.sfx('bell_cracked', { ...giant.pos, gain: .25 });
     let t = 0; yield () => (t += STEP) > 3.2 || !asleep || w.player.pos.x < 300; if (asleep) { w.camera.focus = null; w.sketch('veilleur'); }
   }
   /** Il répond à la cloche. Puis on le laisse à ses sens : c'est sa vraie conduite qui fait la leçon. */
   function* wake(w: World): Script {
     asleep = false; giant.state = 'script'; giant.anim = 'sleep'; yield .6; yield () => !w.inEcho; yield .9; const calm = snuffs;
     const p = w.player, far = p.pos.x < 372 || p.pos.y > 372; if (far) { p.frozen = true; p.vel = { x: 0, y: 0 }; }
-    w.camera.focus = { x: 612, y: 220 }; yield 1.1; giant.facing = -1; giant.anim = 'wake'; giant.animTime = 0; w.audio.sfx('watcher_toll', { ...giant.pos, gain: 1 }); w.camera.shake(1.5, .8); yield 3.3;
+    w.camera.focus = { x: 612, y: 220 }; yield 1.1; giant.facing = -1; giant.anim = 'wake'; giant.animTime = 0; w.audio.sfx('watcher_toll', { ...giant.pos, gain: 1 }); w.audio.sfx('bell_cracked', { ...giant.pos, gain: .6 }); w.camera.shake(1.5, .8); yield 3.3;
     giant.state = 'ronde'; let t = 0; yield () => (t += STEP) > 14 || snuffs !== calm || (giant.state === 'retour' && !fire(w, 'B0')) || (!far && giant.pos.x < 560);
     w.camera.focus = null; if (far) p.frozen = false; w.sketch('veilleur'); if (reached === 'start') save(w, 'draps');
   }

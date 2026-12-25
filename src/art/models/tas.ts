@@ -271,3 +271,97 @@ export function tas_niche(): VoxelModel {
   });
   return s.build(.5);
 }
+
+// ───────────────────────── LES AFFAIRES DU LAMPISTE ─────────────────────────
+/**
+ * 36 px de large, 14 de haut, étendu d'ouest en est. Lui ne projette rien : c'est une marionnette qui se lève au mur (`castsShadow = false`).
+ * Mais il est rangé comme elle : une pelote à l'est pour la tête, le tablier roulé pour le corps, deux burettes au long bec pour les jambes.
+ */
+export function tas_lampiste(): VoxelModel {
+  const s = new Sculpt('tas_lampiste', 167, 64);
+  const cuir = s.material('1c1220 3c2430 6c4038 a06a4c d0a070', { grain: .16, wear: .3, dirt: .4 }), lien = s.material('8c6c50 d4b484', { grain: .1, wear: 0 }), coton = s.material('54485c 8c7c80 c8b8a4 f0e4c8', { grain: .14, wear: 0, dirt: .3 });
+  const cuivre = s.material('2c1420 6c3030 b05c3c e89c5c ffd894', { grain: .06, wear: .3, dirt: .3 }), fer = s.material('141828 2c3448 4c5a68 7c8c88 b8bc9c', { grain: .2, wear: .5 }), verre = s.material('1c3040 4c7c84 a4d4cc f4fcec', { grain: 0, wear: 0, dirt: 0 });
+  const laine = s.material('142c38 285058 4c8080 8cb8a8', { grain: .2, wear: .1 }), suie = s.material('0a0814 1c1624', { grain: .3, wear: 0, dirt: 0 });
+  // le chiffon noir de suie sur lequel tout est posé
+  s.fill([-19, -7, 0], [19, 8, 1], suie, (u, v) => Math.abs(v - .5 + Math.sin(u * .5) * .8) < 6.4 - Math.max(0, Math.abs(u) - 13) * .9 ? .6 : -1);
+  // le tablier, roulé serré autour de son cordon ; un pan s'est rouvert devant
+  s.fill([-5, -5, .6], [9, 6, 11], cuir, (u, v, w) => { const d = Math.hypot(v, (w - 5.6) * 1.05), r = 4.9 + Math.sin(u * .6) * .2; return d < r ? .54 + (Math.sin(d * 2.6 + Math.atan2(w - 5.6, v)) > .5 ? .16 : 0) : v > 2 && w < 2 && v < 5.8 + Math.sin(u) * .3 ? .5 : -1; });
+  s.paint((u, v, w, m) => m === cuir && Math.hypot(v, w - 5.6) > 3.4 && (Math.abs(u + 1.4) < .7 || Math.abs(u - 5.6) < .7) ? [lien, .7] : null);
+  // la mèche en pelote, et ses lunettes posées dessus, tournées vers le ciel
+  s.ball([13, 0, 5], 4.6, coton, .62); s.paint((u, v, w, m, t) => { if (m !== coton) return null; const q = (u - 13) * .8 + (w - 5) * .9 + Math.sin(v * .7) * 1.4; return [coton, t + ((q + 40) % 2.2 < .9 ? -.24 : .08)]; });
+  s.tube([[15.4, 3.6, 2.4], [17.4, 5, 1.2], [15.6, 6.6, .8], [12.6, 6, .8]], .7, coton, .8);
+  for (const x of [11, 15.4]) s.fill([x - 3, 2.4, 5], [x + 3, 5.6, 11], fer, (u, v, w) => { const d = Math.hypot(u - x, w - 7.2); return Math.abs(v - 4 + (w - 7.2) * .3) < .7 && d < 2.3 && d > 1.3 ? .86 : -1; });
+  for (const x of [11, 15.4]) s.fill([x - 2, 2.4, 5], [x + 2, 5.6, 10], verre, (u, v, w) => Math.abs(v - 3.8 + (w - 7.2) * .3) < .6 && Math.hypot(u - x, w - 7.2) < 1.4 ? .6 + (u < x && w > 7 ? .4 : 0) : -1);
+  s.tube([[12.6, 4.2, 7.4], [13.8, 4.2, 7.4]], .6, fer, .9);
+  // deux burettes couchées, bec vers l'ouest ; la troisième debout derrière
+  for (const [v0, z0, m] of [[2.6, 3, cuivre], [-3, 2.8, fer]] as const) {
+    s.fill([-13, v0 - 4, 0], [-5, v0 + 4, 8], m, (u, v, w) => { const r = u > -7 ? 3 : 3 - (-7 - u) * .4; return Math.hypot(v - v0, w - z0) < r ? .56 + (Math.abs(u + 7) < .5 ? .24 : 0) : -1; });
+    s.tube([[-12, v0, z0], [-16, v0 + .4, z0 - .4], [-18.6, v0 + .8, z0 + 1]], .8, m, .7);
+  }
+  s.lathe(1, -6, 0, 9, w => w < 5 ? 3.4 : Math.max(.9, 3.4 - (w - 5) * .9), cuivre, .5); s.tube([[1, -6, 8], [2, -6, 11.4], [4.6, -5.6, 14]], .7, cuivre, .7); s.tube([[-2, -6, 2], [-4.6, -6, 4], [-3, -6, 6.4], [0, -6, 6.6]], .6, cuivre, .6);
+  // le gant, paume ouverte, sur le tablier
+  s.fill([-2, -1, 9], [6, 5, 13], laine, (u, v, w) => { const top = 10.7 - Math.max(0, v) * .16, q = v - 1.4; if (Math.abs(w - top - .7) > .8) return -1; return (u < 2.4 && Math.abs(q) < 1.9) || (u >= 2.4 && u < 5.4 - Math.abs(q) * .5 && ((q + 8) % 1.3) < .9 && Math.abs(q) < 2) ? .6 : -1; });
+  s.tube([[.2, 3, 11], [1, 4.8, 9.8]], .8, laine, .6);
+  // le trousseau : trois petites clés sur leur anneau, mangées par le chiffon
+  for (let a = 0; a < 6.28; a += .5) s.ball([-1.6 + Math.cos(a) * 1.7, 6.6 + Math.sin(a) * 1, 1.2], .5, fer, .8);
+  for (const [x, y] of [[-6.4, 6], [-5.6, 7.4], [-4, 8]] as const) s.tube([[-3, 6.8, 1.2], [x, y, 1]], .5, fer, .7);
+  return s.build();
+}
+
+// ───────────────────────── LE TAS DU FONDEUR ─────────────────────────
+/** Même place juste que le tas du puits (TAS_LAMP) ; ici le mur est à 22 px. */
+export const FONDEUR_WALL = 22;
+const FK = (TAS_LAMP.y + FONDEUR_WALL) / TAS_LAMP.y, FF = TAS_LAMP.x - TAS_LAMP.x * FK;
+/** La silhouette voulue, en px au mur : un vieil homme de face, 46 px, la tête dans les épaules, de grands gants, une canne. x depuis l'axe, z depuis le sol. */
+export function FONDEUR_FIGURE(x: number, z: number): boolean {
+  if (z < 0) return false; const seg = (ax: number, az: number, bx: number, bz: number, r: number) => toSeg(x, z, ax, az, bx, bz) <= r, q = x + 1.4;
+  // bonnet mou et son revers, joues, barbe qui descend sur la poitrine
+  if (z > 40 && Math.hypot(q / 4.7, (z - 40) / 6.2) < 1) return true; if (Math.abs(z - 39.6) < 1.3 && Math.abs(q) < 5.6) return true;
+  if (z > 31 && z <= 40 && Math.abs(q) < 4.5 - Math.max(0, 34 - z) * .3) return true;
+  // dos rond : les épaules montent de chaque côté de la barbe, puis le tablier tombe droit
+  if (z > 26 && z < 35 && Math.abs(x) < 10.6 * Math.sqrt(1 - ((z - 26) / 9) ** 2)) return true;
+  if (z > 5 && z <= 27 && Math.abs(x) < (z > 17 ? 7.6 + (z - 17) * .1 : 7.6 + (17 - z) * .16)) return true;
+  // bras écartés, un jour entre eux et le corps ; gants de fondeur
+  if (seg(-9, 27.6, -13.4, 20, 2.2) || seg(9, 27.6, 13.2, 21, 2.2) || seg(-13.4, 20, -13, 13, 2) || seg(13.2, 21, 13.8, 15, 2)) return true;
+  if (Math.hypot((x + 13) / 2.9, (z - 11) / 3.6) < 1 || Math.hypot((x - 13.9) / 2.9, (z - 13) / 3.2) < 1) return true;
+  if (Math.abs(x - 14.2) < 1.15 && z < 13) return true;
+  // jambes courtes, sabots tournés vers dehors
+  return Math.abs(Math.abs(x) - 4.3) < 2.6 && z <= 6 || (Math.abs(x) > 1.8 && Math.abs(x) < 8.8 - z * .5 && z < 3.4);
+}
+
+/** Tablier de cuir sur sa potence, louche debout coiffée du bonnet, tenailles, gants, sabots : le coin d'un vieux fondeur. */
+export function tas_fondeur(): VoxelModel {
+  const s = new Sculpt('tas_fondeur', 173);
+  const L = TAS_LAMP, len = Math.hypot(L.x, L.y), qx = L.x / len, qy = L.y / len;
+  // repère de la lampe, comme pour le tas du puits : e = vers la droite vue de la flamme, q = vers la flamme
+  const P = (e: number, q: number, w: number): P3 => [e * qy + q * qx, -e * qx + q * qy, w], E = (u: number, v: number) => u * qy - v * qx, Q = (u: number, v: number) => u * qx + v * qy;
+  const cast = (u: number, v: number, w: number): [number, number] => { const k = (L.y + FONDEUR_WALL) / (L.y - v); return [L.x + (u - L.x) * k - FF, L.z + (w - L.z) * k]; };
+  const cuir = s.material('1a1018 32202a 563a38 7c5a4e a48470 ccb098', { grain: .14, wear: .3, dirt: .5 }), gant = s.material('34262c 64504a 9c8068 d0b48c', { grain: .16, wear: .3, dirt: .3 });
+  const fer = s.material('10121e 242a36 424c58 6c7880 a0a8a0 d0ccb8', { grain: .2, wear: .5, dirt: .3 }), rouille = s.material('28142c 5c2834 944430 c87444', { grain: .3, wear: .3 });
+  const bois = s.material('1c1420 362630 583c3e 7e5c4c a88464 d0b088', { grain: .3, fiber: [.6, .6, .2], wear: .4 }), laine = s.material('1c1c34 34385c 585c84 8c8cac', { grain: .18, wear: .1, dirt: .3 }), braise = s.material('1a1018 34242c 5c4c4c', { grain: .5, wear: 0 });
+  const all: [P3, P3] = [[-16, -16, 0], [16, 16, 32]];
+  // fond : la potence, et le tablier pendu par ses bretelles, raide de brûlures
+  s.tube([P(0, -10, 0), P(0, -10, 27)], .95, bois, .5, .8); s.tube([P(-5.6, -10, 24.6), P(5.6, -10, 24.6)], .9, bois, .66);
+  s.fill(...all, cuir, (u, v, w) => { const e = E(u, v), q = Q(u, v) + 9, pli = Math.sin(e * 1.1 + .6), h = w > 19 ? 5.4 - (w - 19) * .34 : 6.6; return Math.abs(e) < h && w > 3 + Math.abs(e) * .1 && w < 25 && Math.abs(q - pli * .5) < .95 ? .54 + pli * .16 + (w < 5 ? .12 : 0) : -1; });
+  s.paint((u, v, w, m, t) => m === cuir && noise3(u * .5, v * .5, w * .4, 7) > .7 ? t - .34 : null);
+  // les tenailles, ouvertes, appuyées à gauche ; un gant enfilé sur une branche
+  s.tube([P(-9.4, -5, 0), P(-8.6, -5.6, 12), P(-6.6, -6.4, 23)], .9, fer, .6); s.tube([P(-7, -4, 0), P(-8.6, -5.4, 12), P(-9.8, -6.2, 19)], .9, fer, .7); s.ball(P(-8.6, -5, 12), 1.5, rouille, .8);
+  s.ellipsoid(P(-8.8, -4, 11), [2.2, 2.2, 3.4], gant, .64);
+  // milieu : un billot, la louche à long manche plantée dedans, le bonnet jeté dessus
+  s.fill(...all, bois, (u, v, w) => { const d = Math.hypot(E(u, v) - .4, Q(u, v) - 1.6); return d < 4.2 && w < 9.4 ? (w > 8.6 ? .84 - (d % 1.6 < .5 ? .2 : 0) : .42 + Math.sin(Math.atan2(Q(u, v) - 1.6, E(u, v) - .4) * 7) * .1) : -1; });
+  s.tube([P(-.4, 4.6, 7), P(-.8, 5.2, 27)], .95, fer, .62); s.fill(...all, fer, (u, v, w) => { const d = Math.hypot(E(u, v) - 1.4, Q(u, v) - 5.4, (w - 15) * 1.1); return d < 3.6 && w < 16.4 ? (d < 2.6 && w > 14.6 ? .1 : .6) : -1; });
+  s.fill(...all, laine, (u, v, w) => { const d = Math.hypot(E(u, v) + .8, Q(u, v) - 5.2), h = w - 22.6; return h > 0 && h < 7 && d < (h < 1.6 ? 3.4 : 2.9 - Math.max(0, h - 3) * .4) ? (h < 1.6 ? .8 : .5 + Math.sin(Math.atan2(v, u) * 8) * .12) : -1; });
+  s.fill(...all, gant, (u, v, w) => { const e = E(u, v) + .6, q = Q(u, v) - 5.4; return w > 17 && w < 23 && Math.hypot(e, q) < 2.6 - (w - 17) * .05 ? .5 : -1; });
+  // devant : un sabot debout, l'autre couché au fond, un creuset de scories, le second gant sur un ringard
+  for (const [e0, q0] of [[-1.8, 10.4], [2.6, -5.6]] as const) s.fill(...all, bois, (u, v, w) => { const e = E(u, v) - e0, q = Q(u, v) - q0, d = Math.hypot(e, q * .62); return d < 2.5 && w < (q > 0 ? 3.4 : 4.4) ? (d < 1.5 && w > 2.6 && q < .6 ? .06 : .74) : -1; });
+  s.lathe(...(([a, b]) => [a, b] as const)(P(2.6, 9, 0)), 0, 6, w => 2.4 + w * .26, rouille, (_u, _v, w) => w > 5 ? .8 : .44); s.ellipsoid(P(2.6, 9, 5.6), [3, 3, 1.4], braise, .6);
+  s.tube([P(6.6, 9.8, 0), P(6.4, 10, 15.4)], .9, fer, .7); s.ellipsoid(P(6.4, 10, 12.4), [2, 2, 2.6], gant, .7); s.tube([P(5, 8, 17), P(6.4, 9.6, 14.6)], 1.2, gant, .6);
+  // une couverture roulée entre la potence et le billot : de face, elle fait un dos
+  s.tube([P(-5.4, -2.6, 20), P(0, -2.2, 21.6), P(5.6, -2.6, 20)], 2.2, laine, .6);  s.paint((u, v, w, m, t) => m === laine && Q(u, v) < 0 && (E(u, v) + 20) % 3.4 < .8 ? [gant, t] : null);
+
+  viser(s, {
+    cast, allowed: (x, z) => z < .5 ? Math.abs(x) <= 15.4 : FONDEUR_FIGURE(x, z), wanted: FONDEUR_FIGURE, x0: -17, x1: 18, z1: 47, step: .012 / FK,
+    ray: (x, z, t) => [L.x + (x + FF - L.x) * t, L.y + (-FONDEUR_WALL - L.y) * t, L.z + (z - L.z) * t],
+  });
+  return s.build();
+}

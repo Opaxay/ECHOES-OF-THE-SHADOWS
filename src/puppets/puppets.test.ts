@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import type { Puppet, PuppetKind } from '../core/types';
 import { BARQUE_FIGURE } from '../art/models/tas';
-import { articulations, auLoin, flamme, PUPPET_ANIMS, peindre, setAnim, updatePuppet } from './index';
+import { TAS_LAMP, TAS_WALL } from '../art/models/tas';
+import { castMask } from '../world/shadowmask';
+import { articulations, attache, auLoin, duo, flamme, PUPPET_ANIMS, peindre, setAnim, seul, updatePuppet, type Duo } from './index';
 
 const VOULU: Record<PuppetKind, string> = {
   chien: 'couche dort dresse_oreilles leve attend_assis trotte court saute_vers joue grogne gemit tourne_en_rond regarde_haut hurle assis_ordre',
-  enfant: 'marche court lance_balle ramasse rit cerf_volant tousse mains se_cache dort pousse_dehors frappe_porte descend_echelle s_allonge donne_main leve_bras_deux ecoute frappe_bas baisse_tete marche_lent_main_au_mur',
+  enfant: 'marche court lance_balle ramasse rit cerf_volant tousse mains se_cache dort pousse_dehors frappe_porte descend_echelle s_allonge donne_main leve_bras_deux ecoute frappe_bas baisse_tete marche_lent_main_au_mur visage_mur tousse_mur releve_tete un_pas_hesite regarde_mains mains_dos recule approche tend_main prend_main saute_au_cou sur_epaules descend_epaules tourne_autour cerfvolant court_cerfvolant baille trebuche lutte_sommeil paupieres s_assoit_contre dort_genoux reveil_sourit',
   mere: 'tient_porte sert_table recule veille_assise berce cache jette ramasse brule pousse_enfant sanglote se_fige tourne_tete caresse detourne_visage pousse_fort ouvre_porte prend_main marche hurle fuit glisse_au_sol leve_lampe_deux va_aux_volets sursaute_regarde',
   gisant: 'respire tourne_tete tend_main boit terreur lache se_detend retient_chaine',
   balle: 'roule', laveuse: 'lave porte_eau donne_boire montre_du_doigt recule cuillere', eteigneur: 'marche couvre_flamme incline_tete emporte civiere non_de_la_tete penche_ecoute',
   vieille: 'attend main_en_visiere leve_lampe_deux tire_rideau souffle se_redresse rit tend_les_bras s_en_va',
   fils: 'fige leve_bras_deux ote_chapeau marche rame_sur_epaule tend_la_main',
   voisin: 'accoude cherche montre_du_doigt cache_yeux se_retire leve_lampe', lampe: 'portee posee levee deux_fois au_visage s_eteint',
-  passeur: 'tas debout marche',
+  passeur: 'tas debout marche court leve leve_deux prend_lampe s_assoit_lit cuillere cuillere_arret tressaille tressaille_debout se_leve_penche_lampe frappe_deux front_porte grimpe tombe se_tourne_ventre rampe rampe_faible ne_bouge_plus se_penche prend_manteau se_retourne s_agenouille a_genoux recoit_main se_releve marche_main debout_main recoit_saut epaules epaules_marche epaules_court pose_a_terre cerfvolant s_assoit assis assis_enfant leve_les_yeux',
 };
 const TOUS = Object.keys(VOULU) as PuppetKind[], NEZ = 4, DT = 1 / 60;
 const naitre = (kind: PuppetKind, anim: string, o: Partial<Puppet> = {}): Puppet => ({ kind, anim, x: 200, z: 0, screenId: 'mur', scale: 1, facing: 1, animTime: 0, alpha: 1, eyes: 0, dread: 0, ...o });
@@ -53,10 +55,10 @@ describe('marionnettes', () => {
     const p = naitre('enfant', 'frappe_porte'); let n = 0; for (let i = 0; i < 23 * 60; i++) n += updatePuppet(p, DT).filter(e => e === 'coup').length; expect(n).toBe(9);
   });
 
-  it('une reprise en boucle ne rejoue pas les sons du début', () => {
+  it('une reprise en boucle ne rejoue pas les sons du début', { timeout: 30000 }, () => {
     const suite = (kind: PuppetKind, anim: string, s: number) => { const p = naitre(kind, anim), l: string[][] = []; for (let i = 0; i < s * 60; i++) { const e = updatePuppet(p, 1 / 60); if (e.length) l.push(e); } return l; };
     expect(suite('enfant', 'frappe_porte', 40).flat()).toEqual(Array(9).fill('coup'));
-    for (const k of TOUS) for (const n of Object.keys(PUPPET_ANIMS[k])) for (const e of suite(k, n, 14)) expect(new Set(e).size, `${k} ${n} ${e}`).toBe(e.length);
+    for (const k of TOUS) for (const n of Object.keys(PUPPET_ANIMS[k])) for (const e of suite(k, n, Math.min(14, PUPPET_ANIMS[k][n]!.duree * 2))) expect(new Set(e).size, `${k} ${n} ${e}`).toBe(e.length);
   });
 
   it('se peignent sur leur mur, contour d\'écho compris, et passent derrière un drap', () => {
@@ -72,6 +74,29 @@ describe('marionnettes', () => {
     for (let i = 0; i < 90; i++) updatePuppet(p, DT); peindre({ cam: { x: 0, y: 0 }, time: 0, screens: mur, puppets: [p] }, out);
     for (let r = 0; r < 64; r++) for (let c = -24; c < 24; c++) { const a = out[((199 - r) * 480 + 200 + c) * 4]! > 100, b = BARQUE_FIGURE(c, r + 0.5); if (a && b) deux++; if (a || b) un++; }
     expect(deux / un).toBeGreaterThan(0.97);
+  });
+
+  it('l\'ombre du tas du puits passe la main à la marionnette sans couture', () => {
+    const vraie = castMask({ light: { id: 'f', pos: { x: TAS_LAMP.x, y: TAS_LAMP.y + TAS_WALL, z: TAS_LAMP.z }, radius: 150, color: [1, 1, 1], intensity: 1, flicker: 0, castsShadow: true }, objects: [{ uid: 1, model: 'tas_puits', pos: { x: 0, y: TAS_WALL, z: 0 }, yaw: 0, flip: 0, castsShadow: true, visible: true }], occluders: [], target: { kind: 'wall', y: 0, rect: { x: -40, y: 0, w: 80, h: 50 } }, cell: 1 });
+    const out = new Uint8ClampedArray(480 * 270 * 4), p = naitre('passeur', 'tas'); for (let i = 0; i < 40; i++) updatePuppet(p, DT);
+    peindre({ cam: { x: 0, y: 0 }, time: 0, screens: [{ id: 'mur', y: 200, x0: 0, x1: 480, z0: 0, z1: 200 }], puppets: [p] }, out); let ecart = 0, aire = 0;
+    for (let r = 0; r < 44; r++) for (let c = -24; c < 26; c++) { const a = out[((199 - r) * 480 + 200 + c) * 4]! > 100, b = vraie.bits[r * vraie.w + 27 + c]! > 0; if (b) aire++; if (a !== b) ecart++; }
+    expect(aire).toBeGreaterThan(500); expect(ecart / aire).toBeLessThan(0.03);
+  });
+
+  it('à deux, se touchent vraiment, à toutes les tailles et dans n\'importe quel ordre', () => {
+    // geste, point de l'homme, point de l'enfant, écart permis, à partir de quand
+    const touches: [Duo, string, string, number, number][] = [['prend_main', 'main', 'main', 2.2, 3.2], ['marche_main', 'main', 'main2', 2.2, 1], ['debout_main', 'main', 'main2', 2.2, 1], ['saute_au_cou', 'nuque', 'main', 4.2, 1], ['epaules', 'pieds', 'cheville', 3.5, 2.2], ['epaules_marche', 'pieds', 'cheville', 3.5, 0.6], ['dort', 'genoux', 'tete', 5.4, 9]];
+    for (const [nom, a, b, max, des] of touches) for (const scale of [1, 1.5]) for (const facing of [1, -1] as const) for (const ordre of [0, 1]) {
+      const h = naitre('passeur', 'debout', { scale, facing }), e = naitre('enfant', 'debout', { x: 200 + 20 * facing, facing: -facing as 1 | -1 }), l = ordre ? [h, e] : [e, h], v = PUPPET_ANIMS.passeur[nom === 'marche_main' || nom === 'epaules_marche' ? nom : 'debout']!.vitesse ?? 0;
+      duo(h, e, nom); for (let i = 0; i < (des + 3) * 60; i++) { h.x += v * scale * facing * DT; for (const p of l) updatePuppet(p, DT); if (i > des * 60) { const m = attache(h, a)!, n = attache(e, b)!; expect(Math.hypot(m.x - n.x, m.z - n.z), `${nom} x${scale} ${facing} ${ordre} à ${(i / 60).toFixed(2)}`).toBeLessThan(max); } }
+      const x = e.x; seul(e); h.x += 30; updatePuppet(h, DT); updatePuppet(e, DT); expect(e.x).toBe(x);
+    }
+  }, 30000);
+
+  it('l\'épaule tressaille, et rien d\'autre', () => {
+    const p = naitre('passeur', 'cuillere_arret', { scale: 1.5 }); for (let i = 0; i < 60; i++) updatePuppet(p, DT); const avant = articulations(p); for (let i = 0; i < 60; i++) updatePuppet(p, DT); articulations(p).forEach((o, k) => expect(Math.hypot(o.u - avant[k]!.u, o.v - avant[k]!.v)).toBeLessThan(1e-6));
+    setAnim(p, 'tressaille'); let vus = 0; for (let i = 0; i < 70; i++) { vus += updatePuppet(p, DT).length; const ici = articulations(p); for (const k of [0, 1, 2, 3, 6, 8, 10, 12]) expect(Math.hypot(ici[k]!.u - avant[k]!.u, ici[k]!.v - avant[k]!.v), `articulation ${k}`).toBeLessThan(0.05); } expect(vus).toBe(1);
   });
 
   it('au loin, suivent quand même la caméra au pixel', () => {

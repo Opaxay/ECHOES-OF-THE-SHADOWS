@@ -76,8 +76,8 @@ export function jour(d: Pinceau): Pixels {
 }
 /** Une latte détachée, avec un seul dessin. Le niveau la pose, et quelqu'un l'emporte. */
 export function latte() {
-  const s = LAMPES_SPRITES.latte, d = new Pinceau(s.w, s.h); const R = rng(3);
+  const s = LAMPES_SPRITES.latte, d = new Pinceau(s.w, s.h);
   for (let j = 0; j < 7; j++) for (let i = 0; i < 18; i++) if (!((i === 0 && j % 3 === 0) || (i === 17 && j % 2))) d.put(1 + i, s.ay - 6 + j, M.bois, .46 + (noise(i * .1, j * .9, 3) - .5) * .24 + (j === 0 ? -.2 : j === 6 ? .16 : 0), 0, .95, 1);
-  for (const [x, y] of [[4, 3], [5, 2], [6, 2], [7, 3], [8, 4], [9, 3], [10, 2], [11, 1], [12, 2], [13, 3], [8, 5], [9, 5]] as const) d.tint(1 + x, s.ay - 6 + y, M.paille.ramp[7]!, .95); void R;
+  for (const [x, y] of [[4, 3], [5, 2], [6, 2], [7, 3], [8, 4], [9, 3], [10, 2], [11, 1], [12, 2], [13, 3], [8, 5], [9, 5]] as const) d.tint(1 + x, s.ay - 6 + y, M.paille.ramp[7]!, .95);
   return d.s;
 }

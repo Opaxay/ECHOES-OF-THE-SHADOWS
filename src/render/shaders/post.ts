@@ -17,13 +17,25 @@ void main() {
   o = vec4(c / 12., 1);
 }`;
 
+/** Dernières retouches, communes à l'image et aux braises qui tombent par-dessus. */
+const FINISH = /* glsl */ `
+uniform vec4 u_fx;     // fondu, éclair, vignettage, désaturation
+uniform vec3 u_fadeCol;
+vec3 finish(vec3 c, vec2 p, float dz, float s) {
+  if (s > 0.) c *= 1. - smoothstep(.93, 1., s);
+  vec2 n = (p - vec2(240., 135.)) / vec2(240., 135.); float vg = u_fx.z * smoothstep(.35, 1.75, dot(n, n) + dz * .06); c = mix(c, INDIGO * .28, clamp(vg, 0., 1.));
+  c = mix(c, vec3(lum(c)) * vec3(.92, .96, 1.08), u_fx.w);
+  c = mix(c, vec3(1., .95, .82), clamp(floor(u_fx.y * 8. + .5 + dz * .8) / 8., 0., 1.));
+  float fd = clamp(floor(u_fx.x * 12. + .5 + dz * .9 * step(.001, u_fx.x) * step(u_fx.x, .999)) / 12., 0., 1.); c = mix(c, u_fadeCol, fd);
+  return clamp(c, 0., 1.) + dz * .010; // juste de quoi lier les dégradés sombres ; les paliers viennent de la lumière
+}
+`;
+
 /** Étalonnage, écho, extinction, fondu. Travaille en 480x270 : tout effet reste fait de pixels du jeu. */
-export const POST_FS = HEAD + /* glsl */ `
+export const POST_FS = HEAD + FINISH + /* glsl */ `
 uniform sampler2D u_scene, u_bloom; uniform ivec2 u_cam; uniform float u_time;
 uniform vec4 u_echo;   // écho global, rayon de l'onde (0 = pas d'onde), centre
 uniform vec3 u_snuff;  // avancement, x et y de la flamme
-uniform vec4 u_fx;     // fondu, éclair, vignettage, désaturation
-uniform vec3 u_fadeCol;
 out vec4 o;
 
 vec4 sceneAt(vec2 p) { return p.x < 0. || p.y < 0. || p.x >= 480. || p.y >= 270. ? vec4(INDIGO * .2, 0) : texelFetch(u_scene, ivec2(p), 0); }
@@ -95,21 +107,26 @@ void main() {
       c = mix(c, INDIGO * .20, after);
       c += vec3(1., .86, .60) * leak * (smoothstep(2.6, 0., abs(g)) * smoothstep(100. + hit * 3200., 60., abs(x)) * 1.5 + .55 * floor(smoothstep(46., 0., g) * step(0., g) * exp(-x * x / 9000.) * 5. + .5 + dz) / 5.);
       float ghost = exp(-dot(f, f) / 90.) * smoothstep(.05, .14, hit) * (1. - smoothstep(.20, .58, hit)); c += vec3(.16, .40, .52) * floor(ghost * 5. + .5 + dz) / 5. * .42; // la flamme reste imprimée sur la rétine
-      for (int i = 0; i < 34; i++) {
-        float a = float(i), r0 = hash(vec2(a, 3.7)), r1 = hash(vec2(a, 9.1)), r2 = hash(vec2(a, 15.3)), T = hit * 1.7, end = .35 + .70 * hash(vec2(a, 5.3)), t = T / end; if (t > 1.) continue;
-        float side = r0 < .5 ? -1. : 1.; vec2 e = vec2(side * (70. + 34. * r2 + (30. + 230. * r1) * (1. - exp(-T * 2.4)) * .42), 12. + 9. * r2 - (30. + 170. * r0 * r1 + 60. * r2) * T + 210. * T * T);
-        e.y = min(e.y, 20. + 30. * r2); e.x += sin(T * 11. + a) * 2. * t; vec2 z = floor(p - F - e); float sz = r2 > .6 && t < .45 ? 2. : 1.;
-        if (z.x >= 0. && z.y >= 0. && z.x < sz && z.y < sz) c = mix(mix(vec3(1., .94, .66), vec3(1., .46, .16), smoothstep(0., .35, t)), vec3(.40, .07, .16), smoothstep(.45, 1., t)) * (1. - t * t * .7);
-      }
     }
-    c *= 1. - smoothstep(.93, 1., s);
   }
+  o = vec4(finish(c, p, dz, s), 1);
+}`;
 
-  vec2 n = (p - vec2(240., 135.)) / vec2(240., 135.); float vg = u_fx.z * smoothstep(.35, 1.75, dot(n, n) + dz * .06); c = mix(c, INDIGO * .28, clamp(vg, 0., 1.));
-  c = mix(c, vec3(lum(c)) * vec3(.92, .96, 1.08), u_fx.w);
-  c = mix(c, vec3(1., .95, .82), clamp(floor(u_fx.y * 8. + .5 + dz * .8) / 8., 0., 1.));
-  float fd = clamp(floor(u_fx.x * 12. + .5 + dz * .9 * step(.001, u_fx.x) * step(u_fx.x, .999)) / 12., 0., 1.); c = mix(c, u_fadeCol, fd);
-  o = vec4(clamp(c, 0., 1.) + dz * .010, 1); // juste de quoi lier les dégradés sombres ; les paliers viennent de la lumière
+/** Les braises que l'éteignoir fait jaillir, un petit carré chacune : les chercher à chaque pixel coûtait le prix de toutes les ombres. */
+export const EMBERS = 34;
+export const EMBER_VS = HEAD + /* glsl */ `
+uniform vec3 u_snuff; flat out vec4 v_e; // position, taille, âge
+void main() {
+  float hit = u_snuff.x - .34, a = float(gl_InstanceID), r0 = hash(vec2(a, 3.7)), r1 = hash(vec2(a, 9.1)), r2 = hash(vec2(a, 15.3)), T = hit * 1.7, end = .35 + .70 * hash(vec2(a, 5.3)), t = T / end;
+  float side = r0 < .5 ? -1. : 1.; vec2 e = vec2(side * (70. + 34. * r2 + (30. + 230. * r1) * (1. - exp(-T * 2.4)) * .42), 12. + 9. * r2 - (30. + 170. * r0 * r1 + 60. * r2) * T + 210. * T * T);
+  e.y = min(e.y, 20. + 30. * r2); e.x += sin(T * 11. + a) * 2. * t; float sz = t > 1. ? 0. : r2 > .6 && t < .45 ? 2. : 1.;
+  v_e = vec4(ceil(u_snuff.yz + e - .5), sz, t); gl_Position = vec4((v_e.xy + vec2(gl_VertexID & 1, gl_VertexID >> 1) * sz) / vec2(240., 135.) - 1., 0., 1.);
+}`;
+export const EMBER_FS = HEAD + FINISH + /* glsl */ `
+uniform vec3 u_snuff; uniform ivec2 u_cam; flat in vec4 v_e; out vec4 o;
+void main() {
+  float t = v_e.w; ivec2 v = ivec2(gl_FragCoord.xy);
+  o = vec4(finish(mix(mix(vec3(1., .94, .66), vec3(1., .46, .16), smoothstep(0., .35, t)), vec3(.40, .07, .16), smoothstep(.45, 1., t)) * (1. - t * t * .7), vec2(v) + .5, bayer(v + u_cam), u_snuff.x), 1);
 }`;
 
 export const BLIT_FS = HEAD + /* glsl */ `

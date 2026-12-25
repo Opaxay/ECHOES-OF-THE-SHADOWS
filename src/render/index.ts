@@ -6,6 +6,7 @@
 import { VIEW_H, VIEW_W, type DrawSprite, type Frame, type Light, type Occluder, type PlacedObject, type RoomArt, type Renderer, type Scene, type Screen, type Sonar, type Vec2, type VoxelModel } from '../core/types';
 import { braseroAllume, bougieAllumee } from '../art/models/props';
 import { lampeAllumee } from '../art/models/rue';
+import { rampe } from '../art/models/theatre';
 import { depthFactor, voxelFrame } from '../art/voxsprite';
 import { paintShade } from '../puppets';
 import { SpriteAtlas } from './atlas';
@@ -14,7 +15,7 @@ import { AIR_FS, PARTICLE_FS, PARTICLE_VS } from './shaders/air';
 import { QUAD } from './shaders/common';
 import { DECOR_FS, SPRITE_FS, SPRITE_VS } from './shaders/gbuffer';
 import { LAYER_FS, LAYER_VS, LIGHT_FS } from './shaders/light';
-import { BLIT_FS, DOWN_FS, POST_FS, UP_FS } from './shaders/post';
+import { BLIT_FS, DOWN_FS, EMBER_FS, EMBER_VS, EMBERS, POST_FS, UP_FS } from './shaders/post';
 import { HERO_SHADOW_FS, SHADOW_FS } from './shaders/shadow';
 import { HELMET_FS, SOUND_FS } from './shaders/son';
 import { letsOut, madeBy, MAX_WAVES } from '../world/son';
@@ -23,9 +24,9 @@ import { PosedVoxels, shadowModel, VoxelAtlas } from './voxels';
 
 const MAX_LIGHTS = 6, MAX_OBJ = 16, MAX_OCC = 16, MAX_CLOTH = 8, MAX_SCREEN = 16, MAX_BELIEF = 8, MAX_SHAFT = 8, MAX_SPRITES = 256, MAX_PART = 2048, MAX_HEAT = 12;
 /** Mêmes formes, braises en plus : l'image change quand une flamme brûle là, l'ombre non. */
-const LIT: Partial<Record<VoxelModel['id'], VoxelModel>> = { brasero: braseroAllume(), bougie: bougieAllumee(), lampe_fenetre: lampeAllumee() };
+const LIT: Partial<Record<VoxelModel['id'], VoxelModel>> = { brasero: braseroAllume(), bougie: bougieAllumee(), lampe_fenetre: lampeAllumee(), lampe_rampe: rampe(0, true), lampe_rampe_mi: rampe(1, true), lampe_rampe_haut: rampe(2, true) };
 /** Ce que le son en dit : le métal répond longtemps et serré, l'étoffe presque pas, le reste entre les deux. */
-const METAL = new Set<string>(['cage', 'seau', 'chandelier', 'brasero', 'lampe_fenetre', 'patere']), SOFT = new Set<string>(['manteau', 'grand_manteau', 'drap', 'chapeau', 'poupee', 'cerfvolant']);
+const METAL = new Set<string>(['cage', 'seau', 'chandelier', 'brasero', 'lampe_fenetre', 'patere', 'cloche_petite', 'lampe_rampe', 'lampe_rampe_mi', 'lampe_rampe_haut', 'chariot', 'tas_lampiste']), SOFT = new Set<string>(['manteau', 'grand_manteau', 'drap', 'chapeau', 'poupee', 'cerfvolant', 'habit', 'chale', 'cape_theatre', 'grand_cerfvolant']);
 const KIND_CLOTH = 2, KIND_SPRITE = 3, KIND_VOXEL = 4, /** drap mobile : au soleil partout */ LOOSE = 2, /** corps que le son ne dessine pas */ MUTE = 1, SPRITE_STRIDE = 16, PART_STRIDE = 9;
 
 /** Masque du soleil réduit par carreaux de 8 px : dit si une flamme se trouve en plein jour. */
@@ -39,7 +40,7 @@ class Gpu {
   /** sous la cloche : ombres des ondes (8 canaux), traits, image finale */
   readonly sw0: Target; readonly sw1: Target; readonly lines: Target; readonly helm: Target; readonly pSound: Program; readonly pHelm: Program;
   readonly pDecor: Program; readonly pSprite: Program; readonly pShadow: Program; readonly pHero: Program; readonly pLight: Program; readonly pLayer: Program;
-  readonly pAir: Program; readonly pPart: Program; readonly pDown: Program; readonly pUp: Program; readonly pPost: Program; readonly pBlit: Program;
+  readonly pAir: Program; readonly pPart: Program; readonly pDown: Program; readonly pUp: Program; readonly pPost: Program; readonly pEmber: Program; readonly pBlit: Program;
   readonly empty: WebGLVertexArrayObject; readonly vaoSprite: WebGLVertexArrayObject; readonly vaoPart: WebGLVertexArrayObject; readonly bufSprite: WebGLBuffer; readonly bufPart: WebGLBuffer;
   readonly atlas: SpriteAtlas; readonly shade: WebGLTexture; vox: VoxelAtlas; shadeClean = false;
   readonly rooms = new Map<string, RoomTextures>();
@@ -57,8 +58,8 @@ class Gpu {
     this.pShadow = new Program(gl, 'ombre', QUAD, SHADOW_FS); this.pHero = new Program(gl, 'heros', QUAD, HERO_SHADOW_FS);
     this.pLight = new Program(gl, 'lumiere', QUAD, LIGHT_FS); this.pLayer = new Program(gl, 'lointain', LAYER_VS, LAYER_FS); this.pAir = new Program(gl, 'air', QUAD, AIR_FS);
     this.pPart = new Program(gl, 'particules', PARTICLE_VS, PARTICLE_FS); this.pDown = new Program(gl, 'descente', QUAD, DOWN_FS);
-    this.pUp = new Program(gl, 'montee', QUAD, UP_FS); this.pPost = new Program(gl, 'etalonnage', QUAD, POST_FS); this.pBlit = new Program(gl, 'ecran', QUAD, BLIT_FS);
-    for (const p of [this.pDecor, this.pSprite, this.pShadow, this.pHero, this.pLight, this.pLayer, this.pAir, this.pPart, this.pDown, this.pUp, this.pPost, this.pBlit, this.pSound, this.pHelm]) p.check();
+    this.pUp = new Program(gl, 'montee', QUAD, UP_FS); this.pPost = new Program(gl, 'etalonnage', QUAD, POST_FS); this.pEmber = new Program(gl, 'braises', EMBER_VS, EMBER_FS); this.pBlit = new Program(gl, 'ecran', QUAD, BLIT_FS);
+    for (const p of [this.pDecor, this.pSprite, this.pShadow, this.pHero, this.pLight, this.pLayer, this.pAir, this.pPart, this.pDown, this.pUp, this.pPost, this.pEmber, this.pBlit, this.pSound, this.pHelm]) p.check();
     this.empty = gl.createVertexArray()!;
     const instanced = (stride: number, sizes: number[], count: number): [WebGLVertexArrayObject, WebGLBuffer] => {
       const vao = gl.createVertexArray()!, buf = gl.createBuffer()!; gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, count * stride * 4, gl.DYNAMIC_DRAW);
@@ -120,9 +121,9 @@ class GameRenderer implements Renderer {
   // tampons réutilisés à chaque image
   private readonly posed = Array.from({ length: MAX_OBJ }, () => new PosedVoxels()); private nPosed = 0;
   private readonly lp = new Float32Array(28); private readonly lc = new Float32Array(28); private readonly front = new Float32Array(28); private nL = 0; private nLSun = 0;
-  private readonly rows = [0, 1, 2, 3, 4].map(() => new Float32Array(MAX_OBJ * 4));
+  private readonly rows = [0, 1, 2, 3, 4, 5].map(() => new Float32Array(MAX_OBJ * 4));
   private readonly base = new Float32Array(MAX_OBJ * 4); private nBase = 0;
-  private readonly occA = new Float32Array(MAX_OCC * 4); private readonly occB = new Float32Array(MAX_OCC * 4); private nOcc = 0;
+  private readonly occA = new Float32Array(MAX_OCC * 4); private readonly occB = new Float32Array(MAX_OCC * 4); private readonly occC = new Float32Array(MAX_OCC * 4);
   private readonly cloth = new Float32Array(MAX_CLOTH * 4); private readonly clothY = new Float32Array(MAX_CLOTH * 4); private nCloth = 0;
   private readonly scr = new Float32Array(MAX_SCREEN * 4); private readonly scrY = new Float32Array(MAX_SCREEN * 4); private nScr = 0;
   private readonly contact = new Float32Array(MAX_OBJ * 4); private readonly contactLow = new Float32Array(MAX_OBJ * 4);
@@ -201,7 +202,7 @@ class GameRenderer implements Renderer {
       const p = this.posed[this.nPosed]!, q = this.nPosed++ * 4; p.set(o, shadowModel(m.model), this.gpu!.vox.tile[m.tile]!, i + 1);
       this.contact[q] = p.cx; this.contact[q + 1] = p.cy; this.contact[q + 2] = o.visible ? Math.max(3, p.foot + 2.5) : .01; this.contactLow[q] = p.low;
     }
-    this.putOccluders(s.occluders); let c = 0;
+    let c = 0;
     // les plus proches de l'image d'abord : une rue peut avoir vingt fenêtres
     const off = (e: Screen) => Math.max(e.x0 - this.camX - VIEW_W, this.camX - e.x1, 0) + Math.max(e.y - e.z1 - this.camY - VIEW_H, this.camY - e.y + e.z0, 0), near = [...s.screens].sort((a, b) => off(a) - off(b));
     const loose = (e: Screen) => s.sprites.some(d => d.cloth && Math.abs(d.y - e.y) < 1.5 && d.x < e.x1 && d.x >= e.x0 - d.frame.surface.albedo.w);
@@ -210,10 +211,6 @@ class GameRenderer implements Renderer {
     this.nCloth = c; c = 0;
     for (const e of near) if (c < MAX_SCREEN && off(e) < 40) { const q = c++ * 4; this.scr[q] = e.x0; this.scr[q + 1] = e.x1; this.scr[q + 2] = e.z0; this.scr[q + 3] = e.z1; this.scrY[q] = e.y; this.scrY[q + 1] = e.cloth ? 1 : 0; this.scrY[q + 2] = e.sunny ? 1 : 0; }
     this.nScr = c;
-  }
-  private putOccluders(l: readonly Occluder[]) {
-    let c = 0; for (const o of l) if (c < MAX_OCC) { const q = c++ * 4, A = this.occA, B = this.occB; if (o.kind === 'box') { A[q] = o.x0; A[q + 1] = o.y0; A[q + 2] = o.x1; A[q + 3] = o.y1; B[q + 2] = 0; } else { A[q] = o.x; A[q + 1] = o.y; A[q + 2] = o.r; A[q + 3] = 0; B[q + 2] = 1; } B[q] = o.z0; B[q + 1] = o.z1; }
-    return (this.nOcc = c);
   }
   private putLight(i: number, l: Light, s: Scene) {
     const t = s.time * 9 + i * 7.31, w = Math.sin(t) * .5 + Math.sin(t * 2.17 + 1.3) * .3 + Math.sin(t * .37) * .2; // la flamme respire ; sa position ne bouge pas, les ombres du joueur doivent rester fiables
@@ -279,7 +276,7 @@ class GameRenderer implements Renderer {
     gl.enable(gl.SCISSOR_TEST);
     for (let i = 0; i < this.nLSun; i++) {
       const o = i * 4, sun = i === this.nL, x = this.lp[o]!, y = this.lp[o + 1]!, z = this.lp[o + 2]!, r = this.lp[o + 3]!; if (!sun && !this.lc[o + 3]) continue;
-      const ch = sun ? 6 : i; this.cast(p, x, y, z, r, ch < 4 ? gpu.sh0 : gpu.sh1, ch & 3);
+      const ch = sun ? 6 : i; this.cast(p, x, y, z, r, ch < 4 ? gpu.sh0 : gpu.sh1, ch & 3, s.occluders);
     }
     gl.disable(gl.SCISSOR_TEST);
     this.heroOn = s.heroShadow.strength > 0 && this.nLSun > 0;
@@ -289,25 +286,35 @@ class GameRenderer implements Renderer {
     }
     gl.colorMask(true, true, true, true);
   }
+  /** Lisières des formes reconnues, vues à la lumière comme au son. */
+  private putBeliefs(s: Scene) {
+    let n = 0; for (const b of s.belief) if (b.amount > 0 && n < MAX_BELIEF) { const o = n++ * 4, r = b.rect; this.bRect[o] = r.x; this.bRect[o + 1] = r.y; this.bRect[o + 2] = r.w; this.bRect[o + 3] = r.h; this.bAmt[o] = Math.min(1, b.amount); this.bAmt[o + 1] = b.onFloor ? 1 : 0; }
+    return n;
+  }
   private shadowPass(gpu: Gpu, soft: number) {
     return this.gread(gpu.pShadow, gpu).tex('u_vox', 3, gpu.vox.tex, this.gl.TEXTURE_3D).f('u_soft', soft)
-      .i('u_nOcc', this.nOcc).v4('u_occA', this.occA, this.nOcc).v4('u_occB', this.occB, this.nOcc)
       .i('u_nCloth', this.nCloth).v4('u_cloth', this.cloth, this.nCloth).v4('u_clothY', this.clothY, this.nCloth);
   }
   /** Visibilité d'une source (r < 0 : le soleil), dans un canal de `to`. */
-  private cast(p: Program, x: number, y: number, z: number, r: number, to: Target, c: number, skip?: (k: number) => boolean) {
-    const gl = this.gl, sun = r < 0;
+  private cast(p: Program, x: number, y: number, z: number, r: number, to: Target, c: number, occluders: readonly Occluder[], skip?: (k: number) => boolean) {
+    const gl = this.gl, sun = r < 0, wide = sun ? 3.5 : .7; // marge des tests de rejet : l'écart des rayons de pénombre
     if (sun) gl.scissor(0, 0, VIEW_W, VIEW_H);
     else { // rectangle d'écran de la sphère éclairée : sy = y - z, d'où √2 en vertical
       const x0 = Math.max(0, Math.floor(x - r - this.camX)), x1 = Math.min(VIEW_W, Math.ceil(x + r - this.camX)), y0 = Math.max(0, Math.floor(y - z - r * 1.4143 - this.camY)), y1 = Math.min(VIEW_H, Math.ceil(y - z + r * 1.4143 - this.camY));
       if (x1 <= x0 || y1 <= y0) return; gl.scissor(x0, y0, x1 - x0, y1 - y0);
     }
-    let n = 0; // seuls les objets assez proches de cette lumière entrent dans la boucle
+    let n = 0, m = 0; // seul ce qui est assez proche de cette lumière entre dans les boucles
     for (let k = 0; k < this.nPosed; k++) {
       const v = this.posed[k]!; if ((!sun && Math.hypot(v.cx - x, v.cy - y, v.cz - z) > r + v.rad) || skip?.(k)) continue;
-      this.rows[0]!.set(v.r0, n * 4); this.rows[1]!.set(v.r1, n * 4); this.rows[2]!.set(v.r2, n * 4); this.rows[3]!.set(v.min, n * 4); this.rows[4]!.set(v.max, n * 4); n++;
+      const R = this.rows, q = n++ * 4, b = R[5]!; R[0]!.set(v.r0, q); R[1]!.set(v.r1, q); R[2]!.set(v.r2, q); R[3]!.set(v.min, q); R[4]!.set(v.max, q); b[q] = v.cx; b[q + 1] = v.cy; b[q + 2] = v.rad + wide;
     }
-    p.i('u_nObj', n).v4('u_r0', this.rows[0]!, n).v4('u_r1', this.rows[1]!, n).v4('u_r2', this.rows[2]!, n).v4('u_min', this.rows[3]!, n).v4('u_max', this.rows[4]!, n).f4('u_light', x, y, z, r);
+    for (const o of occluders) if (m < MAX_OCC) {
+      const box = o.kind === 'box', cx = box ? (o.x0 + o.x1) / 2 : o.x, cy = box ? (o.y0 + o.y1) / 2 : o.y, w = box ? (o.x1 - o.x0) / 2 : o.r, h = box ? (o.y1 - o.y0) / 2 : o.r;
+      if (!sun && Math.hypot(Math.max(0, Math.abs(cx - x) - w), Math.max(0, Math.abs(cy - y) - h), Math.max(0, o.z0 - z, z - o.z1)) > r) continue;
+      const q = m++ * 4, A = this.occA, B = this.occB, C = this.occC; A[q] = box ? o.x0 : cx; A[q + 1] = box ? o.y0 : cy; A[q + 2] = box ? o.x1 : w; A[q + 3] = box ? o.y1 : 0; B[q] = o.z0; B[q + 1] = o.z1; B[q + 2] = box ? 0 : 1; C[q] = cx; C[q + 1] = cy; C[q + 2] = (box ? Math.hypot(w, h) : w) + wide;
+    }
+    const R = this.rows; p.i('u_nObj', n).v4('u_r0', R[0]!, n).v4('u_r1', R[1]!, n).v4('u_r2', R[2]!, n).v4('u_min', R[3]!, n).v4('u_max', R[4]!, n).v4('u_ball', R[5]!, n).f4('u_light', x, y, z, r)
+      .i('u_nOcc', m).v4('u_occA', this.occA, m).v4('u_occB', this.occB, m).v4('u_occC', this.occC, m);
     bindTarget(gl, to); gl.colorMask(c === 0, c === 1, c === 2, c === 3); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
@@ -316,18 +323,16 @@ class GameRenderer implements Renderer {
     const gl = this.gl, n = Math.min(MAX_WAVES, son.waves.length), casters = s.objects.filter(o => this.models.has(o.model) && o.castsShadow);
     gl.bindVertexArray(gpu.empty); gl.clearColor(1, 1, 1, 1); for (const t of [gpu.sw0, gpu.sw1]) { bindTarget(gl, t); gl.clear(gl.COLOR_BUFFER_BIT); }
     const p = this.shadowPass(gpu, 0); gl.enable(gl.SCISSOR_TEST); // un trou net : le son part d'un point
-    const block = (l: readonly Occluder[]) => { const c = this.putOccluders(l); p.i('u_nOcc', c).v4('u_occA', this.occA, c).v4('u_occB', this.occB, c); };
     for (let i = 0; i < n; i++) {
       const w = son.waves[i]!, o = i * 4, P = w.pos; this.wave[o] = P.x; this.wave[o + 1] = P.y; this.wave[o + 2] = P.z; this.wave[o + 3] = w.reach; this.waveAt[o] = w.r; this.waveAt[o + 1] = w.age; this.waveAt[o + 2] = w.power;
-      const open = s.occluders.filter(q => !letsOut(q, P)), inside = open.length < s.occluders.length; if (inside) block(open);
-      this.cast(p, P.x, P.y, P.z, w.reach, i < 4 ? gpu.sw0 : gpu.sw1, i & 3, k => madeBy(casters[k]!, P)); if (inside) block(s.occluders);
+      this.cast(p, P.x, P.y, P.z, w.reach, i < 4 ? gpu.sw0 : gpu.sw1, i & 3, s.occluders.filter(q => !letsOut(q, P)), k => madeBy(casters[k]!, P));
     }
     gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true);
     for (let i = 0; i < MAX_OBJ && i < s.objects.length; i++) { const m = s.objects[i]!.model; this.hard[i] = SOFT.has(m) ? .05 : METAL.has(m) ? 1 : .5; }
-    let shade = 0; for (const q of s.puppets) shade |= q.floor ? 3 : 1;
+    let shade = 0; for (const q of s.puppets) shade |= q.floor ? 3 : 1; const nB = this.putBeliefs(s);
     bindTarget(gl, gpu.lines);
     this.gread(gpu.pSound, gpu).tex('u_sw0', 3, gpu.sw0.tex[0]!).tex('u_sw1', 4, gpu.sw1.tex[0]!).tex('u_shade', 5, gpu.shade).i('u_shadeOn', shade).i2('u_shake', this.shakeX, this.shakeY).f('u_time', s.time).f('u_soft', son.soft ? 1 : 0)
-      .i('u_nW', n).v4('u_w', this.wave, n).v4('u_wv', this.waveAt, n).fv('u_hard', this.hard);
+      .i('u_nW', n).v4('u_w', this.wave, n).v4('u_wv', this.waveAt, n).fv('u_hard', this.hard).i('u_nB', nB).v4('u_bRect', this.bRect, nB).v4('u_bA', this.bAmt, nB);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.blur(gpu, gpu.lines);
     let h = 0; for (const q of son.heat) if (h < MAX_HEAT && q.k > 0) { const o = h++ * 4; this.heat[o] = Math.round(q.pos.x) - this.camX; this.heat[o + 1] = Math.round(q.pos.y - q.pos.z) - this.camY; this.heat[o + 2] = q.r; this.heat[o + 3] = q.k; }
@@ -360,7 +365,7 @@ class GameRenderer implements Renderer {
     if (sun) p.f3('u_sunDir', this.lp[this.nL * 4]!, this.lp[this.nL * 4 + 1]!, this.lp[this.nL * 4 + 2]!);
     p.i('u_nCt', this.nPosed).v4('u_ct', this.contact, this.nPosed).v4('u_ctLow', this.contactLow, this.nPosed);
     let shade = 0; for (const q of s.puppets) shade |= q.floor ? 3 : 1; p.i('u_shadeOn', shade).i2('u_shake', this.shakeX, this.shakeY);
-    let n = 0; for (const b of s.belief) if (b.amount > 0 && n < MAX_BELIEF) { const o = n++ * 4, r = b.rect; this.bRect[o] = r.x; this.bRect[o + 1] = r.y; this.bRect[o + 2] = r.w; this.bRect[o + 3] = r.h; this.bAmt[o] = Math.min(1, b.amount); this.bAmt[o + 1] = b.onFloor ? 1 : 0; }
+    const n = this.putBeliefs(s);
     p.i('u_nB', n).v4('u_bRect', this.bRect, n).v4('u_bA', this.bAmt, n).f4('u_hero', this.heroOn ? s.heroShadow.strength : 0, s.heroShadow.nature, 0, 0);
     this.echo(p, s); gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (!room?.layers.length) return;
@@ -406,7 +411,9 @@ class GameRenderer implements Renderer {
     bindTarget(gl, gpu.post); const m = this.lamp;
     this.echo(gpu.pPost.use(), s).tex('u_scene', 0, gpu.air.tex[0]!).tex('u_bloom', 1, gpu.bloom[0]!.tex[0]!).i2('u_cam', this.camX, this.camY).f('u_time', s.time)
       .f3('u_snuff', Math.min(1, f.snuff), Math.round(m.x) - this.camX, Math.round(m.y - m.z) - this.camY).f4('u_fx', f.fade, f.flash, f.vignette, f.desat).rgb('u_fadeCol', f.fadeColor);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.drawArrays(gl.TRIANGLES, 0, 3); if (f.snuff <= .34) return;
+    gpu.pEmber.use().i2('u_cam', this.camX, this.camY).f3('u_snuff', Math.min(1, f.snuff), Math.round(m.x) - this.camX, Math.round(m.y - m.z) - this.camY).f4('u_fx', f.fade, f.flash, f.vignette, f.desat).rgb('u_fadeCol', f.fadeColor);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, EMBERS);
   }
   private present(t: Target) {
     const gl = this.gl, v = this.view; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);

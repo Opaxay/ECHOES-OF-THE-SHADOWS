@@ -41,7 +41,7 @@ function sol(p: Atelier) {
     for (let y = W + 6; y < fin(x0) - 14; y += s === 0 ? 13 : 19) { const w = large + R.int(-2, 2); p.flat(0, x0 - w, x0 + w, y, y + (s === 0 ? 6 : 7), s === 0 ? M.bois : M.pierre, (x, q) => ({ t: .34 + (fbm(x * .06, q * .8, y) - .5) * .5 + (q === y ? .2 : q === y + (s === 0 ? 5 : 6) ? -.22 : 0) - (x === x0 - w || x === x0 + w - 1 ? .16 : 0), nz: q === y + (s === 0 ? 5 : 6) ? .45 : 1 })); }
     for (const q of s === 0 ? [-1, 1] : [0]) { const c = x0 + q * k * (s === 0 ? 1 : 0), end = fin(c) - 8; for (let y = W; y < end; y++) for (let i = -2; i <= 2; i++) p.put(c + i, y, i === 2 || i === -2 ? M.fer : { ...M.fer, wet: .4 }, i === -2 ? .5 : i === 2 ? .08 : i === -1 ? .95 : .7 - (noise(y * .3, c, 3) > .7 ? .2 : 0), i === -2 ? -.75 : i === 2 ? .75 : 0, i === 2 || i === -2 ? .5 : 1, 0); p.shade(c + 3, end, .6); for (let i = -4; i <= 4; i++) for (let j = 0; j < 3; j++) p.put(c + i, end + j, M.fer, j === 0 ? .8 : .3, 0, j === 0 ? .9 : .1, 0); }
   }
-  epure(p); adieu(p);
+  epure(p); adieu(p); flaque(p);
   // aire de terre : ratissée en longues vagues, piétinée
   for (let y = 260; y < G.h; y++) for (let x = 0; x < 600; x++) {
     if (!terre(x, y)) { if (terre(x, y + 3) && tram(x, y, .5)) p.shade(x, y, .6); continue; }
@@ -59,6 +59,13 @@ function epure(p: Atelier) {
   for (let a = 200; a < 340; a += .5) { const c = Math.cos(a * TAU / 360), s = Math.sin(a * TAU / 360); trait(cx + c * 118, bas + s * 118, .1); }
   for (const z of [.12, .45, .82]) ligne(cx - h * .62, bas - z * h, cx + h * .62, bas - z * h, .15, 5);
   coupe(404, bas, 24, 1); ligne(404, bas - 32, 404, bas + 5, .4, 5);
+}
+/** Là où tombe l'autre goutte : une flaque dans le creux d'une dalle. */
+function flaque(p: Atelier) {
+  const f = G.goutte2; for (let y = f.y - 9; y <= f.y + 9; y++) for (let x = f.x - 19; x <= f.x + 19; x++) {
+    const d = Math.hypot((x - f.x) / 16, (y - f.y) / 6.6) + (fbm(x * .12, y * .2, 41) - .5) * .5; if (d > 1.12) continue;
+    if (d > 1) { p.shade(x, y, .7); continue; } p.put(x, y, { ...M.dalle, wet: 1 }, d > .86 ? .62 : .2 + (Math.sin(d * 21) > .8 ? .16 : 0) + noise(x * .2, y * .4, 6) * .08, 0, .9, 0);
+  }
 }
 /** La place des adieux : une dalle polie par les genoux, un petit rond brûlé. */
 function adieu(p: Atelier) {
@@ -81,6 +88,11 @@ function moule(p: Atelier) {
     const s = anneau(x, y), d = (s - 1) * Math.min(Q.yc - Q.y0, 400); if (s < 1 || s > 1.13) continue;
     const n = 64, a = (ang(x, y) / TAU + .5) * n, k = Math.floor(a), f = a - k, sd = hash(k, 1, 33), ext = s > 1.118, joint = f < .07;
     p.put(x, y, M.pierre, ext ? .16 : joint ? .12 : .58 + (sd - .5) * .16 + (fbm(x * .13, y * .16, 40 + k) - .5) * .3 + (d < 1.6 ? .22 : d > 7 ? -.06 : 0), (k & 1 ? .26 : -.26), ext ? .5 : .95, 0);
+  }
+  // la lèvre, polie par mille cordes, prend le feu le plus proche : un fil de lueur, coupé par les joints
+  for (let y = 262; y < 452; y++) for (let x = 545; x < 1036; x++) {
+    const e = anneau(x, y); if (e < 1 || e > 1.05) continue; const bord = anneau(x, y + 1) < 1 || anneau(x, y - 1) < 1 || anneau(x + 1, y) < 1 || anneau(x - 1, y) < 1, f = ((ang(x, y) / TAU + .5) * 64) % 1; if (f < .07) continue;
+    let k = 0; for (const b of G.braises) k = Math.max(k, smooth(250, 40, Math.hypot(x - b.x, (y - b.y) * 1.25))); if (bord ? k > .12 && noise(x * .3, y * .3, 44) > .28 : tram(x, y, k * .75)) p.put(x, y, bord ? { ...M.braise, emit: .2 + k * .5, wet: .5 } : { ...M.bronze, emit: .05 + k * .12, wet: .6 }, bord ? .5 + k * .24 : .5 + k * .24, 0, .7, 0);
   }
   for (let y = Q.y0 - 1; y < Q.y1 + 2; y++) for (let x = Q.x0 - 1; x <= Q.x1; x++) {
     if (anneau(x, y) >= 1) continue;
@@ -222,7 +234,8 @@ function soleil(p: Atelier) {
   const s = { w: G.w, h: G.h, data: new Uint8ClampedArray(G.w * G.h * 4) };
   const rond = (x: number, y: number, cx: number, cy: number, rx: number, ry: number, sd: number) => smooth(1.06, .86, Math.hypot((x - cx) / rx, (y - cy) / ry) + (fbm(x * .07, y * .1, sd) - .5) * .5);
   for (let y = 0; y < G.h; y++) for (let x = 0; x < G.w; x++) {
-    let k = 0, doux = 0; if (y > W + 20) { k = anneau(x, y) < 1 ? rond(x, y, JOUR.x, JOUR.y, JOUR.rx, JOUR.ry, 3) : 0; const traine = Math.max(0, 1 - Math.hypot((x - JOUR.x) / 210, (y - JOUR.y + 16) / 105)), autour = Math.max(0, 1 - Math.hypot((x - G.goutte.x) / 90, (y - G.goutte.y) / 48)), voie = Math.max(0, 1 - Math.hypot((x - Q.cx - 6) / 86, (y - 232) / 62)); doux = Math.max(traine ** 1.5 * .46, voie * .42) + autour ** 1.5 * .3; if (Math.abs(x - Q.cx - 9 - (Q.yc + FOND - y) * .28) < 3 && y < Q.yc + FOND) k *= .2; if (p.zAt(x, y) < 1) k = Math.max(k, rond(x, y, G.goutte.x, G.goutte.y + 2, 27, 13, 8) * .8); }
+    let k = 0, doux = 0; if (y > W + 20) { k = anneau(x, y) < 1 ? rond(x, y, JOUR.x, JOUR.y, JOUR.rx, JOUR.ry, 3) : 0; const traine = Math.max(0, 1 - Math.hypot((x - JOUR.x) / 210, (y - JOUR.y + 16) / 105)), autour = Math.max(0, 1 - Math.hypot((x - G.goutte.x) / 90, (y - G.goutte.y) / 48)), voie = Math.max(0, 1 - Math.hypot((x - Q.cx - 6) / 86, (y - 232) / 62)); doux = Math.max(traine ** 1.5 * .46, voie * .42) + autour ** 1.5 * .3; doux = Math.max(doux, Math.max(0, 1 - Math.hypot((x - 400) / 190, (y - 318) / 92)) ** 1.3 * .4); if (Math.abs(x - Q.cx - 9 - (Q.yc + FOND - y) * .28) < 3 && y < Q.yc + FOND) k *= .2; if (p.zAt(x, y) < 1) k = Math.max(k, Math.max(rond(x, y, G.goutte.x, G.goutte.y + 2, 27, 13, 8), rond(x, y, G.goutte2.x, G.goutte2.y, 21, 9, 9) * .8) * .8); }
+    if (y < W) doux = Math.max(0, 1 - Math.hypot((x - G.porte.petit.x) / 30, (y - W + 20) / 30)) ** 1.2 * .8; // un peu de jour jusqu'au petit anneau
     const i = (y * G.w + x) * 4, q = k > .9 ? 1 : (Math.floor(k * 4) + (tram(x, y, (k * 4) % 1) ? 1 : 0)) / 4; s.data[i] = s.data[i + 1] = s.data[i + 2] = Math.min(1, Math.max(q, doux)) * 255; s.data[i + 3] = 255;
   }
   savePng(s, join(OUT, 'fonderie.sun.png'));

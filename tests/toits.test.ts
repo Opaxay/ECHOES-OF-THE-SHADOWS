@@ -1,0 +1,76 @@
+/** Les Toits joués par de vraies entrées : le chemin entier, ce qui ne doit pas marcher, et tout ce qui pourrait y enfermer quelqu'un. */
+import { describe, expect, it } from 'vitest';
+import type { ItemId, SaveData } from '../src/core/types';
+import { MODELS } from '../src/art/models/index';
+import { createInput } from '../src/input/input';
+import toits from '../src/levels/toits';
+import { CORDES, PLAN } from '../src/levels/toits.room';
+import { createWorld } from '../src/world/index';
+import { quietAudio } from '../src/world/quiet';
+import { Robot } from '../src/world/robot';
+import { singe } from '../tools/singe';
+
+const HAUT = PLAN.coursive.z;
+function start(point = 'start', bag: ItemId[] = [], flags: Record<string, number> = {}) {
+  const log: string[] = [], saves: SaveData[] = [], gone: string[] = [], input = createInput(), w = createWorld({ audio: quietAudio(log), input, models: MODELS, onSave: d => { saves.push(structuredClone(d)); }, onGoto: (l, c) => { gone.push(`${l}:${c}`); } });
+  w.enter(toits(), point, { bag, grace: 0, flags, journal: [], playSeconds: 0 }); const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); } }); r.wait(.3);
+  const pousse = (x: number, y: number, s: number, f = () => false) => { input.injectMove({ x, y }); const ok = r.until(f, s); input.injectMove({ x: 0, y: 0 }); return ok; };
+  const croit = () => r.state().solids.includes('echelle');
+  /** se tient derrière le drap tendu à la corde `i`, lanterne voilée ou non */
+  const cache = (i: number, voile = true) => { const c = CORDES[i - 1]!; r.walkTo(c.axe - 6, c.y + 12, { near: 3 }); if (voile) r.press('veil', true); const ok = r.until(croit, 14); r.press('veil', false); return ok; };
+  /** monte droit devant, et dit jusqu'où */
+  const monte = (i: number) => { const c = CORDES[i - 1]!; r.walkTo(c.axe, c.y + 10, { near: 1 }); let z = 0; pousse(0, -1, 7, () => { z = Math.max(z, w.player.z); return z >= HAUT - .1; }); return z; };
+  const sort = () => { pousse(.8, 0, .8); return r.until(() => { const x = w.player.pos.x; input.injectMove({ x: x < 709 ? .5 : x > 719 ? -.5 : 0, y: -1 }); return gone.length > 0; }, 9); };
+  return { w, r, log, saves, gone, input, pousse, croit, cache, monte, sort, vide: () => w.player.bag.every(b => !b) };
+}
+
+describe('les toits', { timeout: 120_000 }, () => {
+  it('le chemin entier', () => {
+    const { w, r, saves, gone, cache, monte, sort, vide } = start(); expect(w.player.bag).not.toContain('drap'); expect(r.use('drap')).toBe(true); r.wait(5); expect(w.player.bag).toContain('drap'); expect(w.player.frozen).toBe(false);
+    r.walkTo(392, 250); r.walkTo(520, 250); expect(w.checkpointId).toBe('toit'); expect(r.use('corde2')).toBe(true); r.wait(1); expect(vide()).toBe(true);
+    expect(cache(2)).toBe(true); expect(monte(2)).toBeCloseTo(HAUT, 0); r.wait(.3); expect(w.checkpointId).toBe('coursive'); expect(sort()).toBe(true); expect(gone).toEqual(['cour:start']); expect(vide()).toBe(true); expect(saves.map(s => s.checkpoint)).toEqual(['start', 'toit', 'coursive']);
+  });
+  it('les deux autres cordes ne mènent pas en haut', () => {
+    for (const i of [1, 3]) { const { r, w, cache, monte } = start('toit', ['drap']); expect(r.use('corde' + i)).toBe(true); r.wait(1); expect(cache(i), `corde ${i}`).toBe(true); const z = monte(i); expect(z, `corde ${i}`).toBeLessThan(i === 1 ? 4 : 45); if (i === 3) expect(z).toBeGreaterThan(25); r.wait(1); expect(w.checkpointId).toBe('toit'); expect(w.player.z).toBeLessThan(HAUT - 20); }
+  });
+  it('on redescend et on remonte, et le dernier pas ne rate jamais', () => {
+    const { w, pousse } = start('coursive', [], { toits_vu: 2, toits_drap: 3, toits_haut: 1 }); pousse(-1, 0, 1); const rate: number[] = [];
+    // une image avance d'environ un pixel : on essaie toutes les fractions, dont celles où il s'arrête juste sous le bord
+    for (let k = 0; k < 40; k++) { pousse(0, 1, 4, () => w.player.z < 84); expect(w.hero.mode).toBe('climb'); const z = w.player.z = 84 + k * .05; if (!pousse(0, -1, 2, () => w.hero.mode === 'walk' && w.player.z === HAUT)) rate.push(z); } expect(rate).toEqual([]);
+  });
+  it('vu, ou trahi par sa flamme, il ne se passe rien', () => {
+    const { r, croit, cache } = start('toit', ['drap']); r.use('corde2'); r.wait(1); const x = CORDES[1]!.axe;
+    r.walkTo(x - 100, CORDES[1]!.y + 14); r.press('veil', true); expect(r.until(croit, 12)).toBe(false); r.press('veil', false); expect(cache(2, false)).toBe(false); expect(cache(2)).toBe(true);
+    r.walkTo(x - 110, CORDES[1]!.y + 14); r.wait(1); expect(croit()).toBe(false); expect(cache(2)).toBe(true);
+  });
+  it('un bruit vide la rue, puis elle revient', () => {
+    const { r, w, log, croit, cache } = start('toit', ['drap']); expect(r.use('corde0')).toBe(true); r.wait(1); expect(r.use('drap')).toBe(true); r.wait(1); r.use('corde2'); r.wait(1); expect(cache(2)).toBe(true);
+    r.walkTo(392, 250); r.walkTo(376, 312); r.walkTo(250, 316); expect(r.use('porte1')).toBe(true); r.wait(3); expect(log.filter(l => l.startsWith('knock')).length).toBe(2); expect(w.player.frozen).toBe(false); expect(croit()).toBe(false); r.wait(4); r.walkTo(376, 312); r.walkTo(392, 250); expect(cache(2)).toBe(true);
+  });
+  it('posé au pied d\'une corde, le drap s\'y tend ; ailleurs, il se reprend', () => {
+    const { r, w } = start('toit', ['drap']), c = CORDES[2]!; r.walkTo(c.axe - 40, c.y + 16); r.place('drap', c.axe - 20, c.y + 10); r.wait(1); expect(w.flags.toits_drap).toBe(4); expect(w.objects.some(o => o.model === 'drap')).toBe(false);
+    expect(r.use('drap')).toBe(true); r.wait(1); r.walkTo(530, 300); r.place('drap', 530, 322); r.wait(1); expect(w.objects.some(o => o.model === 'drap')).toBe(true); expect(w.flags.toits_drap).toBe(0); r.walkTo(560, 240); expect(r.pick('drap')).toBe(true);
+  });
+  it('on salue, on nous répond', () => {
+    const { r, w } = start('toit', ['drap']); r.walkTo(530, 250); r.wait(1); const lampe = () => [...w.puppets.values()].filter(p => p.anim === 'leve_lampe').length; expect(lampe()).toBe(0);
+    for (let i = 0; i < 2; i++) { r.press('raise', true); r.wait(.45); r.press('raise', false); r.wait(.4); } expect(r.until(() => lampe() === 1, 4)).toBe(true); expect(r.until(() => lampe() === 0, 8)).toBe(true);
+  });
+  it('chaque reprise, avec n\'importe quel sac, laisse de quoi finir', () => {
+    for (const bag of [[], ['drap'], ['chaise', 'balle', 'seau', 'pot'], ['pot', 'drap', 'seau']] as ItemId[][]) for (const drap of [0, 1, 2, 3, 4]) {
+      const p = start('toit', [...bag], { toits_vu: 2, toits_drap: drap }), pris = p.w.player.bag.filter(Boolean); expect(pris.length + (p.w.flags.toits_drap ? 1 : 0), `${bag} ${drap}`).toBe(1); expect(pris.every(b => b === 'drap')).toBe(true);
+    }
+    const p = start('toit', [], { toits_vu: 2, toits_drap: 4 }); expect(p.r.use('drap')).toBe(true); p.r.wait(1); p.r.use('corde2'); p.r.wait(1); expect(p.cache(2)).toBe(true); expect(p.monte(2)).toBeCloseTo(HAUT, 0);
+    for (const bag of [[], ['chaise', 'drap']] as ItemId[][]) { const q = start('coursive', bag, { toits_vu: 2, toits_drap: 3, toits_haut: 1 }); expect(q.vide()).toBe(true); expect(q.w.player.z).toBe(HAUT); expect(q.sort()).toBe(true); }
+  });
+  it('un souvenir quitté en route rend tout ce qu\'il a emprunté', () => {
+    for (const s of [3, 14, 27, null]) {
+      const { w, r } = start(), jour = w.ambience.sunColor[0], lampes = () => w.lights.filter(l => l.id.startsWith('volet')).map(l => l.intensity > .3); r.walkTo(160, 335); r.ring(); expect(r.until(() => w.inEcho, 2)).toBe(true); if (s) { r.wait(s); r.tap('cancel'); }
+      expect(r.until(() => !w.inEcho, 70)).toBe(true); r.wait(6); expect(w.ambience.sunColor[0], `${s} s`).toBeCloseTo(jour); expect(lampes(), `${s} s`).toEqual([true, true]); expect(w.player.frozen).toBe(false); expect([...w.puppets.keys()].filter(k => k.startsWith('echo'))).toEqual([]);
+    }
+  });
+  it('n\'importe quoi, de chaque reprise, puis on finit', () => {
+    process.env.FINIR = '1'; try { for (const [point, bag, flags] of [['start', [], {}], ['toit', ['drap'], { toits_vu: 2, toits_drap: 0 }], ['coursive', [], { toits_vu: 2, toits_drap: 3, toits_haut: 1 }]] as [string, ItemId[], Record<string, number>][]) {
+      const q = singe('toits', 7, 1, { version: 1, level: 'toits', checkpoint: point, bag, grace: 0, flags, journal: [], playSeconds: 0 }); expect([...q.trouve].map(([genre, v]) => `${genre} (${v.quand})`)).toEqual([]); expect(q.fini).toBe(true);
+    } } finally { delete process.env.FINIR; }
+  });
+});

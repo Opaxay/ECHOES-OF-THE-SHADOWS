@@ -2,7 +2,7 @@
  * LE CIRCUIT. musique ───────── rideau ┐                              ┌ réverbe du lieu (deux cases, fondues au changement)
  *             fonds, boucles ── rideau ┤                       effets ┤
  *             effets, réverbes ─ rideau ┼ volumes ─ limiteur ─ sortie  └ réverbe du souvenir
- *             gestes épargnés, menus ───┘
+ *             gestes épargnés, menus ───┘   (sous la petite cloche, tout ce qui n'est ni menu ni musique passe en plus par `Relief`)
  * Trois familles traversent le « présent » (filtre, flottement de bande) que l'écho étouffe : la musique, les effets du monde, les fonds.
  * Les rideaux ne servent qu'aux silences voulus (`hush`). Ils sont plusieurs parce qu'ils ne se rouvrent pas ensemble : le son précis qui rend la vie au monde passe tout de suite, le reste suit.
  */
@@ -13,13 +13,51 @@ export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a
 /** va vers v en `s` secondes environ, sans clic, quoi qu'il se passe avant */
 export function glide(p: AudioParam, v: number, s: number, at: number) { p.cancelScheduledValues(at); p.setTargetAtTime(v, at, Math.max(.004, s / 3)); }
 
+/** Le bronze entre un bruit et l'oreille : l'aigu s'arrête à `floor` (Hz), le niveau change de `gain` (dB). Tête nue, il laisse tout passer. */
+class Muffle {
+  readonly node: GainNode; private lp: BiquadFilterNode;
+  constructor(ctx: BaseAudioContext, to: AudioNode, private floor: number, private gain: number) { this.node = ctx.createGain(); this.lp = ctx.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 20000; this.lp.Q.value = .4; this.node.connect(this.lp).connect(to); }
+  helm(k: number, t: number) { glide(this.lp.frequency, 20000 * (this.floor / 20000) ** k, SWING, t); glide(this.node.gain, db(this.gain * k), SWING, t); }
+}
+/** le jeu donne l'avancée du geste à chaque image ; ceci n'arrondit que d'une image à l'autre */
+const SWING = .05;
+
+/**
+ * SOUS LA PETITE CLOCHE. Le dehors perd son aigu et sa salle (`Muffle`, `room`) ; ce qui reste se rapproche, s'écarte d'une oreille à l'autre, et répond contre le bronze.
+ * Tête nue, l'étage est transparent et sa réverbération débranchée.
+ */
+class Relief {
+  readonly in: GainNode; private wide: [GainNode, number][] = []; private bronze: ConvolverNode; private wet: GainNode; private worn = false; private unplug: ReturnType<typeof setTimeout> | 0 = 0;
+  constructor(ctx: BaseAudioContext, to: AudioNode) {
+    this.in = ctx.createGain(); this.in.channelCount = 2; this.in.channelCountMode = 'explicit'; const cut = ctx.createChannelSplitter(2), join = ctx.createChannelMerger(2); this.in.connect(cut);
+    // chaque oreille retranche un peu de ce que l'autre entend : le milieu ne bouge pas, les côtés s'ouvrent
+    for (const from of [0, 1]) for (const ear of [0, 1]) { const g = ctx.createGain(); g.gain.value = from === ear ? 1 : 0; cut.connect(g, from).connect(join, 0, ear); this.wide.push([g, from === ear ? .3 : -.3]); } join.connect(to);
+    this.bronze = ctx.createConvolver(); this.bronze.normalize = false; this.bronze.buffer = shell(ctx); this.wet = ctx.createGain(); this.wet.gain.value = 0; this.bronze.connect(this.wet).connect(to);
+  }
+  helm(k: number, t: number) {
+    for (const [g, side] of this.wide) glide(g.gain, (side > 0 ? 1 : 0) + side * k, SWING, t); glide(this.wet.gain, .42 * k, SWING, t);
+    if (k > 0 && !this.worn) { this.worn = true; clearTimeout(this.unplug); this.in.connect(this.bronze); } else if (!k && this.worn) { this.worn = false; this.unplug = setTimeout(() => { this.in.disconnect(this.bronze); }, 600); }
+  }
+}
+/** L'intérieur d'une cloche à notre taille : des parois à un doigt de l'oreille, puis un bronze que le cuir étouffe. Accordé à la musique : la, do, mi. */
+function shell(ctx: BaseAudioContext): AudioBuffer {
+  const r = ctx.sampleRate, n = Math.round(r * .32), b = ctx.createBuffer(2, n, r);
+  for (let c = 0; c < 2; c++) {
+    const d = b.getChannelData(c); [[.0008, .5], [.0019, -.36], [.0034, .27], [.0052, -.2], [.0071, .14]].forEach(([t, g], i) => { d[Math.round(t! * (c ? 1.17 + .05 * i : 1) * r)]! += g!; });
+    [[220, .30, .20], [261.6, .16, .17], [329.6, .20, .15], [443, .13, .12], [748, .07, .08]].forEach(([f, g, t60], i) => { for (let j = 0; j < n; j++) d[j]! += g! * .12 * Math.exp(-6.9 * j / r / t60!) * Math.sin(6.2832 * f! * (c ? 1.004 : 1) * j / r + (c && i % 2 ? 1.5 : 0)); });
+    let e = 0; for (const v of d) e += v * v; const k = 1 / Math.sqrt(e); for (let j = 0; j < n; j++) d[j]! *= k * Math.min(1, (n - j) / 400);
+  }
+  return b;
+}
+
 /** Un filtre et un léger flottement, posés sur ce qui appartient au présent. */
 class Veil {
-  readonly in: GainNode; readonly duck: GainNode; private shiver: GainNode; private lp: BiquadFilterNode; private tape: DelayNode; private depth: GainNode;
-  constructor(ctx: BaseAudioContext, wow: AudioNode, to: AudioNode) {
-    this.in = ctx.createGain(); this.lp = ctx.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 20000; this.lp.Q.value = .4;
+  readonly in: GainNode; readonly muffle: Muffle; readonly duck: GainNode; private shiver: GainNode; private lp: BiquadFilterNode; private tape: DelayNode; private depth: GainNode;
+  /** `floor`, `gain` : ce que la petite cloche laisse passer de cette famille */
+  constructor(ctx: BaseAudioContext, wow: AudioNode, to: AudioNode, floor: number, gain: number) {
+    this.lp = ctx.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 20000; this.lp.Q.value = .4;
     this.tape = ctx.createDelay(.1); this.tape.delayTime.value = 0; this.depth = ctx.createGain(); this.depth.gain.value = 0; wow.connect(this.depth).connect(this.tape.delayTime); this.shiver = ctx.createGain(); this.duck = ctx.createGain();
-    this.in.connect(this.lp).connect(this.tape).connect(this.shiver).connect(this.duck).connect(to);
+    this.muffle = new Muffle(ctx, this.lp, floor, gain); this.in = this.muffle.node; this.lp.connect(this.tape).connect(this.shiver).connect(this.duck).connect(to);
   }
   /** creux bref et frémissant : ce que fait à l'air un poids énorme qui tombe */
   shake(depth: number, at: number) { const p = this.shiver.gain; p.cancelScheduledValues(at); for (let k = 0; k < 6; k++) p.setTargetAtTime(1 - depth * .72 ** k * (k % 2 ? .35 : 1), at + k * .052, .013); p.setTargetAtTime(1, at + .31, .14); }
@@ -44,6 +82,8 @@ export class Graph {
   /** entrées des familles */
   readonly music: Veil; readonly world: Veil; readonly beds: Veil;
   readonly musicPast: GainNode; readonly past: GainNode; readonly front: GainNode; readonly menu: GainNode;
+  /** ce que le corps du héros transmet par les os, quand la petite cloche ferme le reste : ses pas y sont énormes */
+  readonly bone: GainNode; private relief: Relief; private muffles: Muffle[]; private room: GainNode; private helmed = 0;
   /** boucles situées, et leur départ vers la réverbération : elles se taisent avec les fonds */
   readonly loops: GainNode; readonly loopSend: GainNode;
   /** à côté des rideaux. `near` : gestes du héros pendant un silence, secs, tout contre l'oreille ; `kept` : les autres sons épargnés */
@@ -65,20 +105,21 @@ export class Graph {
     const trim = g(db(-2.7)), clip = ctx.createWaveShaper(), c = new Float32Array(2049); for (let i = 0; i < c.length; i++) { const x = i / 1024 - 1, a = Math.abs(x); c[i] = a < .8 ? x : Math.sign(x) * (.8 + .17 * Math.tanh((a - .8) / .17)); } clip.curve = c;
     this.master = g(); this.master.connect(lim).connect(trim).connect(clip).connect(ctx.destination);
     this.musicVol = g(); this.sfxVol = g(); this.musicVol.connect(this.master); this.sfxVol.connect(this.master);
-    const score = this.score = new Curtain(ctx, this.musicVol), fx = this.fx = new Curtain(ctx, this.sfxVol), hush = new Curtain(ctx, fx.in);
+    const near = this.relief = new Relief(ctx, this.sfxVol), score = this.score = new Curtain(ctx, this.musicVol), fx = this.fx = new Curtain(ctx, near.in), hush = new Curtain(ctx, fx.in);
     const lfo = ctx.createOscillator(), lfo2 = ctx.createOscillator(), wow = g(); lfo.frequency.value = .43; lfo2.frequency.value = .171; lfo.connect(wow); lfo2.connect(wow); lfo.start(); lfo2.start();
-    this.music = new Veil(ctx, wow, score.in); this.world = new Veil(ctx, wow, fx.in); this.beds = new Veil(ctx, wow, hush.in);
-    this.musicPast = g(); this.musicPast.connect(score.in); this.front = g(); this.front.connect(fx.in); this.menu = g(); this.menu.connect(this.sfxVol);
+    this.music = new Veil(ctx, wow, score.in, 720, -1.5); this.world = new Veil(ctx, wow, fx.in, 900, 2); this.beds = new Veil(ctx, wow, hush.in, 520, -4);
+    this.musicPast = g(); this.musicPast.connect(score.in); const ahead = new Muffle(ctx, fx.in, 1900, 0), aside = new Muffle(ctx, near.in, 1900, 0); this.front = ahead.node; this.menu = g(); this.menu.connect(this.sfxVol);
     // le souvenir : rien de sourd ni de criard, comme à travers une mémoire propre
     this.past = g(); const lo = ctx.createBiquadFilter(), hi = ctx.createBiquadFilter(); lo.type = 'highpass'; lo.frequency.value = 110; hi.type = 'highshelf'; hi.frequency.value = 6500; hi.gain.value = -4; this.past.connect(lo).connect(hi).connect(fx.in);
-    this.roomSend = g(); this.pastSend = g();
+    this.roomSend = g(); this.pastSend = g(); this.room = g(); this.room.connect(this.world.in); this.muffles = [this.music.muffle, this.world.muffle, this.beds.muffle, ahead, aside];
+    this.bone = g(0); const heavy = ctx.createBiquadFilter(), soft = ctx.createBiquadFilter(); heavy.type = 'lowshelf'; heavy.frequency.value = 190; heavy.gain.value = 7; soft.type = 'lowpass'; soft.frequency.value = 1500; this.bone.connect(heavy).connect(soft).connect(near.in);
     const placed = new Curtain(ctx, this.world.in), wet = new Curtain(ctx, this.roomSend); this.loops = g(); this.loops.connect(placed.in); this.loopSend = g(); this.loopSend.connect(wet.in); this.air = [hush, placed, wet];
-    this.kept = g(1.12); this.kept.connect(this.sfxVol); const close = ctx.createBiquadFilter(); close.type = 'highshelf'; close.frequency.value = 3200; close.gain.value = 3; close.connect(g(1.3)).connect(this.kept); this.near = close;
+    this.kept = g(1.12); this.kept.connect(aside.node); const close = ctx.createBiquadFilter(); close.type = 'highshelf'; close.frequency.value = 3200; close.gain.value = 3; close.connect(g(1.3)).connect(this.kept); this.near = close;
     // le sol : le grave tel quel, plus ses harmoniques (saturation douce) pour que la lourdeur s'entende aussi sur un ordinateur portable
     this.ground = g(); const deep = ctx.createBiquadFilter(), bite = ctx.createWaveShaper(), low = ctx.createBiquadFilter(), top = ctx.createBiquadFilter(), k = new Float32Array(1025); deep.type = 'lowpass'; deep.frequency.value = 150; low.type = 'highpass'; low.frequency.value = 115; top.type = 'lowpass'; top.frequency.value = 520;
     for (let i = 0; i < k.length; i++) { const x = i / 512 - 1; k[i] = Math.tanh(4.5 * x + 1.1 * Math.abs(x)) * .5; } bite.curve = k; bite.oversample = '2x'; const thud = g(.8), growl = g(1); this.ground.connect(deep); deep.connect(thud).connect(this.world.in); deep.connect(bite).connect(low).connect(top).connect(growl).connect(this.world.in); growl.connect(this.roomSend);
     this.groundKept = g(0); thud.connect(this.groundKept); growl.connect(this.groundKept); this.groundKept.connect(this.kept);
-    for (let i = 0; i < 2; i++) { const conv = ctx.createConvolver(), gain = g(0); conv.normalize = false; conv.connect(gain).connect(this.world.in); this.slots.push({ conv, gain, unplug: 0 }); }
+    for (let i = 0; i < 2; i++) { const conv = ctx.createConvolver(), gain = g(0); conv.normalize = false; conv.connect(gain).connect(this.room); this.slots.push({ conv, gain, unplug: 0 }); }
     this.memory = ctx.createConvolver(); this.memory.normalize = false; this.memory.connect(fx.in); this.pastSend.connect(this.memory); this.linger = g(0); this.roomSend.connect(this.linger).connect(this.memory);
     void this.ir('souvenir').then(b => { this.memory.buffer = b; }).catch(() => {});
   }
@@ -103,6 +144,9 @@ export class Graph {
     if (Math.abs(v - this.echoed) < .004 && v !== 0 && v !== 1 || v === this.echoed) return; this.echoed = v; const t = this.now;
     this.music.set(v, 420, t); this.world.set(v, 640, t); this.beds.set(v, 260, t); this.linger.gain.setTargetAtTime(v * .55, t, .1);
   }
+  /** la petite cloche : 0 tête nue, 1 dessous */
+  setHelm(k: number) { if (k === this.helmed) return; this.helmed = k; const t = this.now; for (const m of this.muffles) m.helm(k, t); this.relief.helm(k, t); glide(this.room.gain, 1 - .6 * k, SWING, t); glide(this.bone.gain, 1.5 * k, SWING, t); }
+  get helm() { return this.helmed; }
   quake(depth: number, at: number) { this.music.shake(depth, at); this.beds.shake(Math.min(.95, depth * 1.2), at); }
   /** Le reste s'efface devant un son important. Un effacement plus faible n'interrompt pas un plus fort. `soft` : temps mis à s'effacer (s) */
   duck(nodes: GainNode[], to: number, hold: number, back: number, wait = 0, soft = .025) {

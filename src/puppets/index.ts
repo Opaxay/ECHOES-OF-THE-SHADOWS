@@ -7,6 +7,8 @@
  *   paintShade(ctx, scene)     R = noirceur, G = lueur des yeux, B = contour d'écho
  *   auLoin(p, cadence)         même jeu, presque gratuit : pour les foules
  *   flamme(p)                  ce qu'elle a d'allumé en main, pour y poser une vraie lumière
+ *   duo(homme, enfant, 'marche_main'), seul(enfant)   deux personnages qui se touchent, au pixel (voir duo.ts) ; `attache(p, 'main')` : où est cette main sur le mur
+ *   l'évènement 'tourne' (`se_retourne`, `releve_tete`) a déjà retourné `p.facing` quand il est rendu
  *   PUPPET_ANIMS[kind][nom]    durée, boucle, vitesse de marche, évènements
  *   drawPuppetIcon(ctx, kind, x, y, h, {anim, t, facing, encre})   croquis à l'encre du carnet, pieds en (x, y) ; à garder en cache
  *
@@ -18,6 +20,7 @@ import type { Instant, Personnage } from './personnage';
 import { Plume } from './plume';
 import { Calque, hacher, poser, type Decoupe } from './raster';
 import { Chaine, type P } from './squelette';
+import { DUOS, type Accord, type Duo, type Lien2, type Points } from './duo';
 import { balle } from './balle';
 import { chien } from './chien';
 import { enfant } from './enfant';
@@ -32,6 +35,7 @@ import { vieille } from './vieille';
 import { voisin } from './voisin';
 
 export { CONTACT } from './contacts';
+export type { Duo } from './duo';
 export type { Anim, Evenement } from './pose';
 
 const TROUPE: Record<PuppetKind, Personnage<any>> = { chien, enfant, mere, gisant, eteigneur, laveuse, balle, vieille, fils, voisin, lampe, passeur };
@@ -76,9 +80,44 @@ export function setAnim(p: Puppet, nom: string, o: { fondu?: number; depuis?: nu
 /** Regarde (ou vise, selon l'animation) un point du mur. null : le regard retourne au jeu. */
 export function lookAt(p: Puppet, cible: { x: number; z: number } | null) { p.lookAt = cible ?? undefined; }
 
+// ───── gestes à deux ─────
+const liens = new WeakMap<Puppet, Lien2>();
+const place = (b: Puppet, l: Lien2) => l.autre.x + l.accord.ecart(l.autre.scale, b.scale) * l.autre.facing + l.reste * (1 - lisse(0, l.accord.glisse ?? 0.35, l.t));
+/** Met `b` à sa place auprès de `a` et lance leurs deux gestes ensemble. Ensuite, ne bouger que `a`. */
+export function duo(a: Puppet, b: Puppet, nom: Duo, o: { fondu?: number } = {}) {
+  const accord: Accord = DUOS[nom], l: Lien2 = { autre: a, accord, mene: false, reste: 0, t: 0 }; l.reste = b.x - place(b, l);
+  liens.set(b, l); liens.set(a, { autre: b, accord, mene: true, reste: 0, t: 0 });
+  if (a.anim !== accord.a) setAnim(a, accord.a, o); if (b.anim !== accord.b) setAnim(b, accord.b, { ...o, depuis: accord.depuis });
+}
+/** Chacun redevient libre, là où il est. */
+export function seul(p: Puppet) { const l = liens.get(p); if (l && liens.get(l.autre)?.autre === p) liens.delete(l.autre); liens.delete(p); }
+/** l'enfant suit : même mur, même hauteur, même demi-tour, et ses pas à la mesure de ceux de l'homme */
+function suivre(b: Puppet, l: Lien2) {
+  const a = l.autre; b.x = place(b, l); b.z = a.z; b.screenId = a.screenId; b.facing = (a.facing * l.accord.sens) as 1 | -1;
+  if (l.accord.pas) b.allure = (a.allure ?? 1) * (TROUPE[a.kind].anims[a.anim]?.vitesse ?? 0) * a.scale / ((TROUPE[b.kind].anims[b.anim]?.vitesse ?? 1) * b.scale);
+}
+/** les points de `de`, dans le repère de `vers` */
+function points(de: Puppet, vers: Puppet): Points | undefined {
+  const e = etats.get(de), pts = e?.s ? TROUPE[de.kind].points?.(e.s, e.i) : undefined; if (!pts) return;
+  const ea = de.scale * (e!.i.q.ech ?? 1), eb = vers.scale, out: Points = {};
+  for (const k in pts) { const o = pts[k]!; out[k] = { u: (de.x + ((e!.i.q.x ?? 0) + o.u) * de.facing * ea - vers.x) * vers.facing / eb, v: (de.z + ((e!.i.q.dz ?? 0) + o.v) * ea - vers.z) / eb }; }
+  return out;
+}
+/** Au moment de peindre, les deux se retouchent l'un l'autre : quel que soit l'ordre où ils ont été mis à jour, les mains se rejoignent. */
+function accorder(p: Puppet) {
+  const l = liens.get(p); if (!l) return; const a = l.mene ? p : l.autre, b = l.mene ? l.autre : p, lb = liens.get(b), ea = etats.get(a), eb = etats.get(b); if (!lb || !ea?.s || !eb?.s) return;
+  suivre(b, lb); eb.cap = ea.cap * lb.accord.sens; eb.x = b.x; eb.z = b.z;
+  for (const [q, e, autre] of [[b, eb, a], [a, ea, b], [b, eb, a]] as const) { e.i.autre = points(autre, q); e.i.dt = 0; e.s = TROUPE[q.kind].poser(e.i); }
+}
+/** Où se trouve, sur le mur, ce point d'une marionnette : 'main', 'tete', 'epaule'... Pour y poser un objet, une lumière, un bruit. */
+export function attache(p: Puppet, nom: string): { x: number; z: number } | null {
+  const e = voir(p); accorder(p); const o = TROUPE[p.kind].points?.(e.s, e.i)[nom], ec = p.scale * (e.i.q.ech ?? 1);
+  return o ? { x: p.x + ((e.i.q.x ?? 0) + o.u) * p.facing * ec, z: p.z + ((e.i.q.dz ?? 0) + o.v) * ec } : null;
+}
+
 export function updatePuppet(p: Puppet, dt: number): string[] {
   let e = etats.get(p); if (!e || e.kind !== p.kind) e = naitre(p);
-  const def = TROUPE[p.kind], anim = def.anims[p.anim], evts: string[] = [];
+  const def = TROUPE[p.kind], anim = def.anims[p.anim], evts: string[] = [], l = liens.get(p); if (l) { l.t += dt; if (!l.mene) suivre(p, l); }
   if (!anim && import.meta.env?.DEV) console.warn(`marionnette ${p.kind} : animation inconnue « ${p.anim} »`);
 
   // bascule d'animation ou retour en arrière du temps : on raccorde depuis la pose affichée
@@ -91,6 +130,8 @@ export function updatePuppet(p: Puppet, dt: number): string[] {
     const a = temps(anim, av), b = temps(anim, p.animTime); // b < a : on vient de boucler, et la boucle ne repart pas toujours du début
     if (b < a ? v.t >= a || (v.t >= (anim.reprise ?? 0) && v.t < b) : v.t >= a && v.t < b) evts.push(v.nom);
   }
+
+  if (evts.includes('tourne')) p.facing = -p.facing as 1 | -1; // le geste fait lui-même son demi-tour
 
   // la pose jouée, avant les ajouts du vivant (c'est elle que les raccords prolongent)
   const q = cru(def, anim, p.animTime); e.inertie.avancer(dt); e.inertie.ajouter(q);
@@ -115,7 +156,7 @@ export function updatePuppet(p: Puppet, dt: number): string[] {
   if (L) { const c = { u: (L.x - p.x) / ec * sens, v: (L.z - p.z) / ec }; e.vise = e.vise && e.regard > 0.02 ? { u: mel(e.vise.u, c.u, kk), v: mel(e.vise.v, c.v, kk) } : c; }
   e.regard += ((L ? 1 : 0) - e.regard) * kk;
   if (p.tour !== undefined) q.tour = p.tour;
-  const inst: Instant = { q, air, t: h, dt, du, dv, cible: e.regard > 0.02 ? e.vise : null, c: e.c, forme: p.forme, echelle: p.scale, mueVoulue: p.mue };
+  const inst: Instant = { q, air, t: h, dt, du, dv, cible: e.regard > 0.02 ? e.vise : null, c: e.c, forme: p.forme, echelle: p.scale, mueVoulue: p.mue, autre: l && points(l.autre, p) };
   if (inst.cible) {
     const tete = def.tete(e.s ?? def.poser({ ...inst, dt: 0 }));
     const arr = inst.cible.u < tete.u - 5 ? -1 : inst.cible.u > tete.u - 1 ? 1 : Math.sign(e.dos); e.dos += Math.max(-dt * 9, Math.min(dt * 9, arr - e.dos));
@@ -135,6 +176,7 @@ export function auLoin(p: Puppet, cadence = 9) { const e = etats.get(p) ?? naitr
 export function peindre(scene: Pick<Scene, 'cam' | 'puppets' | 'screens' | 'time'>, out: Uint8ClampedArray) {
   new Uint32Array(out.buffer, out.byteOffset, out.length >> 2).fill(0xff000000); // noir opaque
   const cx = Math.round(scene.cam.x), cy = Math.round(scene.cam.y);
+  for (const p of scene.puppets) if (liens.has(p)) { voir(p); accorder(p); }
   for (const p of scene.puppets) {
     if (p.alpha <= 0.004) continue;
     const ecran = scene.screens.find(s => s.id === p.screenId); if (!ecran && !p.floor) continue;
@@ -174,7 +216,7 @@ export function flamme(p: Puppet): { x: number; z: number; v: number } | null {
 }
 
 /** Positions des articulations, pour mesurer la continuité du mouvement. */
-export function articulations(p: Puppet): P[] { const e = voir(p); return TROUPE[p.kind].articulations(e.s); }
+export function articulations(p: Puppet): P[] { const e = voir(p); accorder(p); return TROUPE[p.kind].articulations(e.s); }
 
 /** Croquis du carnet : le contour repassé à la plume sèche, l'ombre rendue par des hachures, les jours laissés blancs. */
 export function drawPuppetIcon(ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D, kind: PuppetKind, x: number, y: number, h: number, o: { anim?: string; t?: number; facing?: 1 | -1; encre?: string } = {}) {

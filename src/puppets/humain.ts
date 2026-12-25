@@ -22,6 +22,7 @@ export interface DefHumain {
   preparer?(q: PuppetPose, i: Instant): void;
   /** corrige la pose selon la cible avant le calcul des os (main tendue, etc.) */
   viser?(q: PuppetPose, cible: P, k: number): void;
+  points?: Personnage<Corps>['points'];
 }
 
 /**
@@ -30,7 +31,7 @@ export interface DefHumain {
  */
 const COUDE = 330;
 function coudes(c: Corps, av: Corps | undefined, dt: number) {
-  if (av) for (const [e, k] of [['ep1', 'co1'], ['ep2', 'co2']] as const) {
+  if (av && dt > 0) for (const [e, k] of [['ep1', 'co1'], ['ep2', 'co2']] as const) {
     const du = av[k].u - av[e].u, dv = av[k].v - av[e].v, x = c[k].u - c[e].u - du, y = c[k].v - c[e].v - dv, l = Math.hypot(x, y), m = COUDE * dt;
     if (l > m) c[k] = { u: c[e].u + du + x / l * m, v: c[e].v + dv + y / l * m };
   }
@@ -47,13 +48,14 @@ export function humain(d: DefHumain): Personnage<Corps> {
       d.viser?.(q, cible, k);
     },
     poser(i) {
-      d.preparer?.(i.q, i);
+      if (d.muer) { i.mue = mues.get(i.c); if (!i.mue) mues.set(i.c, i.mue = d.muer()); }
+      if (d.preparer) { i.brut ??= i.q; i.q = { ...i.brut }; d.preparer(i.q, i); }
       const c = corps(i.q, d.carrure?.(i) ?? d.gabarit, i.air), a = d.attaches(c, i); coudes(c, avant.get(i.c), i.dt); avant.set(i.c, c);
       for (const k in a) { const x = a[k]!; i.c[k]!.suivre(x.o, x.parent ?? 0, i.dt, i.du, i.dv, x); }
-      if (d.muer) { i.mue = mues.get(i.c); if (!i.mue) mues.set(i.c, i.mue = d.muer()); i.mue.avancer(i.mueVoulue ?? 0, c, i.dt, i.du, i.dv); }
+      i.mue?.avancer(i.mueVoulue ?? 0, c, i.dt, i.du, i.dv);
       return c;
     },
-    tete: c => c.crane, oeil: d.oeil, flamme: d.flamme, dessiner: d.dessiner,
+    tete: c => c.crane, points: d.points, oeil: d.oeil, flamme: d.flamme, dessiner: d.dessiner,
     articulations: c => [c.bassin, c.taille, c.nuque, c.crane, dans(c.crane, c.aTete, 4 * c.tf, 0), c.co1, c.po1, c.co2, c.po2, c.ge1, c.ch1, c.ge2, c.ch2],
   };
 }

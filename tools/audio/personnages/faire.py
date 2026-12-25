@@ -6,7 +6,7 @@ import sys,os,json; sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspa
 from concurrent.futures import ProcessPoolExecutor
 import livrer,sources
 def sons():
-    import voix,chien,veilleur,rue; return {**voix.SONS,**chien.SONS,**veilleur.SONS,**rue.SONS}
+    import voix,chien,veilleur,rue,dormeurs; return {**voix.SONS,**chien.SONS,**veilleur.SONS,**rue.SONS,**dormeurs.SONS}
 def un(a):
     id,k,ou=a; livrer.SFX=ou; fn,n,r=sons()[id]; sources.SERVIS.clear(); nom=f'{id}_{k+1}'; c=r['cible']      # une même voix ne chuchote pas aussi fort qu'elle crie : `cible` peut donner un niveau par prise
     livrer.livre(fn(livrer.graine(nom),k),nom,3,**{**r,'cible':c[k] if isinstance(c,tuple) else c}); return id,sorted(sources.SERVIS)

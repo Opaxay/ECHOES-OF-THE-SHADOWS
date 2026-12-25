@@ -17,6 +17,6 @@ const SONS: Partial<Record<SfxId, readonly [power: number, z: number]>> = {
   dying_murmur: [.16, 14], dying_terror: [.35, 14], dying_relief: [.2, 14], old_voice: [.25, 34], old_joy: [.3, 34], man_call: [.45, 34], washer_scream: [.6, 34], gasp: [.3, 34],
 };
 /** Ce que dessine ce son ; null s'il ne dessine rien. */
-export function drawn(id: SfxId, gain = 1): { power: number; z: number } | null { const s = SONS[id]; return s && gain > 0 ? { power: s[0] * Math.sqrt(Math.min(1.3, gain)), z: s[1] } : null; }
+export function dessin(id: SfxId, gain = 1): { power: number; z: number } | null { const s = SONS[id]; return s && gain > 0 ? { power: s[0] * Math.sqrt(Math.min(1.3, gain)), z: s[1] } : null; }
 /** Portée de `World.noise` (100 = un pas sur la pierre, 520 = la cloche) en force d'onde. Même un pas voilé montre où l'on met les pieds. */
 export const powerOf = (radius: number) => clamp(radius / 520, .1, 1);

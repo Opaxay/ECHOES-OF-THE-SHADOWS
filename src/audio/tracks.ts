@@ -25,6 +25,11 @@ export interface Track {
   even?: number;
   /** coup grave du morceau : baissé de `rest` dB sous `below` Hz, et presque effacé dès qu'un veilleur est éveillé, pour que ses pas et son battement soient les seuls coups sourds */
   thump?: { below: number; rest: number };
+  /**
+   * morceau à couplets : les phrases rangées bout à bout dans le fichier. Chacune commence à `at`, dure `len`, et sa résonance se prolonge dans le fichier jusqu'au `at` de la suivante :
+   * on lance la phrase d'après pile à `len` sans couper la première. Un couplet répète ses phrases en rond tant qu'on ne demande pas le suivant.
+   */
+  phrases?: readonly { part: number; at: number; len: number }[];
   /** cette musique appartient au souvenir : l'écho ne l'étouffe pas */
   past?: boolean;
 }
@@ -51,6 +56,12 @@ export const PROPOSITIONS = {
   cour: { file: music('cour'), gain: -8.2, root: 5, exact: 194.285714, pulse: { every: 2.857143, at: 0, split: [1, 2, 6] } },
   /** le tambour s'allège dès qu'un veilleur est éveillé, pour ne pas passer pour ses pas */
   arche: { file: music('arche'), gain: -7, root: -3, exact: 145.454545, thump: { below: 210, rest: 0 }, pulse: { every: 3.636364, at: 0, split: [1, 2, 4] } },
+  /** sans mesure, exprès : la cloche du lieu (mi3) sonne à son pas, la musique n'en suggère aucun. Plus basse que les autres, vers -28 LUFS */
+  dortoir: { file: music('dortoir'), gain: -8.3, root: -3, exact: 211.3 },
+  /** tempo à peine souple, aucun coup */
+  fonderie: { file: music('fonderie'), gain: -8.3, root: -3, exact: 203.080172 },
+  /** ralentit et se vide peu à peu ; vers -28 LUFS. Peut être coupée n'importe quand */
+  lampes: { file: music('lampes'), gain: -7.5, root: 0, exact: 210.534498 },
   ciel: { file: music('premier_ciel'), gain: -9.9, root: 2, exact: 64.439025 },
   // premières versions, gardées tant que le choix n'est pas fait
   puits_court: { file: music('le_puits'), gain: -8.4, root: 2, exact: 59.694785, pulse: { beats: [[0, 0], [1, 1.124], [3, 3.275], [5, 5.479], [7, 7.63], [9, 9.888], [11, 12.113], [13, 14.429], [15, 16.654], [17, 18.911], [19, 21.046], [21, 23.218], [23, 25.322], [25, 27.515], [27, 29.661], [29, 31.878], [33, 36.127], [35, 38.143], [38, 41.23], [40, 43.393], [43, 46.784], [45, 49.158], [47, 51.469], [49, 53.845], [51, 56.137], [54, 59.695]] } },
@@ -74,4 +85,17 @@ export const TRACKS: Record<Exclude<MusicId, 'silence'>, Track | null> = {
   toits: PROPOSITIONS.toits,
   cour: PROPOSITIONS.cour,
   arche: PROPOSITIONS.arche,
+  dortoir: PROPOSITIONS.dortoir,
+  fonderie: PROPOSITIONS.fonderie,
+  lampes: PROPOSITIONS.lampes,
+  // en cours d'écriture : tant qu'il n'y a rien, la musique d'avant continue
+  generique: null,
+  coulisses: null,
+  salle: null,
+  dessous: null,
+  grenier: null,
+  atelier: null,
+  porte: null,
+  route: null,
+  attelage: null,
 };

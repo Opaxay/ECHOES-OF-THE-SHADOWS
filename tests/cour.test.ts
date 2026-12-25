@@ -8,19 +8,59 @@ import { createWorld } from '../src/world/index';
 import { quietAudio } from '../src/world/quiet';
 import { Robot } from '../src/world/robot';
 
+const SAC: (ItemId | null)[] = [null, null, null, null];
 function start(point: string, bag: ItemId[] = [], flags: Record<string, number> = {}) {
-  const log: string[] = [], saves: SaveData[] = [], gone: string[] = [], input = createInput(), w = createWorld({ audio: quietAudio(log), input, models: MODELS, onSave: d => { saves.push(d); }, onGoto: l => { gone.push(l); } });
+  const log: string[] = [], saves: SaveData[] = [], gone: string[] = [], input = createInput(), w = createWorld({ audio: quietAudio(log), input, models: MODELS, onSave: d => { saves.push(structuredClone(d)); }, onGoto: l => { gone.push(l); } });
   w.enter(cour(), point, { bag, grace: 0, flags, journal: [], playSeconds: 0 }); const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); } }), v = w.watchers[0]!; r.wait(.3);
-  const signe = () => { for (let i = 0; i < 2; i++) { r.press('raise', true); r.wait(.45); r.press('raise', false); r.wait(.4); } }, loin = () => { v.state = 'script'; v.pos = { x: 60, y: 284 }; }, obj = (m: string) => w.objects.find(o => o.model === m)!;
-  /** tient la manivelle jusqu'à ce que la barque s'arrête */
-  const moudre = (s = 20) => { r.use('treuil'); r.press('use', true); let x = 0; for (let i = 0; i < s; i++) { x = obj('barque').pos.x; r.wait(1); if (obj('barque').pos.x === x) break; } r.press('use', false); r.wait(.2); return obj('barque').pos.x; };
-  return { w, r, v, log, saves, gone, input, signe, loin, obj, moudre };
+  const loin = () => { v.state = 'script'; v.pos = { x: 60, y: 284 }; }, obj = (m: string) => w.objects.find(o => o.model === m)!, lampe = () => w.lights.find(l => l.id === 'vieille')!.intensity;
+  const signe = () => { for (let i = 0; i < 2; i++) { r.press('raise', true); r.wait(.45); r.press('raise', false); r.wait(.4); } };
+  /** tient la manivelle jusqu'à ce que la barque s'arrête ; rend sa place */
+  const moudre = () => { r.use('treuil'); r.press('use', true); let x = -1; for (let i = 0; i < 20 && obj('barque').pos.x !== x; i++) { x = obj('barque').pos.x; r.wait(1); } r.press('use', false); r.wait(.2); return obj('barque').pos.x; };
+  const avancer = () => { moudre(); r.use('taquet'); r.wait(2); return moudre(); };
+  /** le manteau et le chapeau, debout devant le grand mur, la lanterne derrière */
+  const dresser = () => { r.use('manteau'); r.wait(1); expect(r.pick('grand_manteau')).toBe(true); expect(r.pick('chapeau')).toBe(true); expect(r.place('grand_manteau', 744, 252)).not.toBeNull(); expect(r.place('chapeau', 744, 252)).not.toBeNull(); r.stow(); r.walkTo(742, 291); w.player.facing = 'n'; r.wait(.4); };
+  const sortir = () => { r.walkTo(470, 236); r.walkTo(470, 180); r.walkTo(661, 128); r.wait(3); };
+  return { w, r, v, log, saves, gone, input, signe, loin, obj, lampe, moudre, avancer, dresser, sortir };
 }
 
 describe('la cour', { timeout: 120_000 }, () => {
-  it('essai', () => {
-    const { w, r, loin, obj, moudre, signe, gone, log } = start('cour'); loin(); expect(moudre()).toBe(630); expect(r.use('taquet')).toBe(true); r.wait(2); expect(moudre()).toBe(470);
-    r.wait(2); expect(r.use('corde')).toBe(true); const t = [];
-    for (let x = 500; x < 640; x += 8) { r.walkTo(x, 262); r.wait(.8); t.push(`${x}:${obj('grand_manteau').pos.x.toFixed(0)}:${(w.level as any).vu?.() ?? ''}`); } console.log(t.join(' '));
+  it('se traverse de la ruelle à l\'arche, souvenirs compris', () => {
+    const c = start('start'), { w, r, v } = c; expect(v.pos.x).toBeGreaterThan(200);
+    r.walkTo(162, 232, { veiled: true }); r.press('veil', true); expect(r.until(() => v.pos.x < 110, 60)).toBe(true); r.press('veil', false); r.walkTo(424, 262); expect(w.inSnuff).toBe(false); expect(w.checkpointId).toBe('cour');
+    c.loin(); expect(r.echo(60)).toBe(true); expect(w.flags.cour_E1).toBe(1); c.loin(); r.walkTo(226, 264); expect(r.echo(60)).toBe(true); expect(w.flags.cour_E2).toBe(1); r.wait(2); expect(c.lampe()).toBeGreaterThan(.8); expect(w.puppets.get('vieille')!.alpha).toBe(1); expect(w.ambience.sunColor).toEqual(w.room.ambience.sunColor);
+    c.loin(); expect(c.moudre()).toBe(630); expect(c.moudre()).toBe(630); expect(r.use('taquet')).toBe(true); r.wait(2); expect(c.moudre()).toBe(470); expect(w.checkpointId).toBe('barque');
+    r.walkTo(488, 246); c.signe(); expect(w.player.frozen).toBe(false); // on ne répond pas à quelqu'un qu'elle ne voit pas
+    expect(r.use('corde')).toBe(true); r.walkTo(572, 262); r.wait(.6); c.signe(); expect(w.player.frozen).toBe(true); expect(r.until(() => !w.player.frozen, 70)).toBe(true);
+    expect(w.flags.cour).toBe(1); expect(w.grace).toBeCloseTo(.3); expect(c.lampe()).toBeLessThan(.02); expect(w.room.screens.some(s => s.id === 'grand_drap')).toBe(false); expect(w.puppets.has('lui')).toBe(false); expect(w.checkpointId).toBe('quai');
+    c.sortir(); expect(c.gone).toEqual(['arche']); expect(w.player.bag).toEqual(SAC);
+  });
+
+  it('se laisse tromper, la barque en place ou non', () => {
+    const a = start('cour'); a.loin(); a.dresser(); a.signe(); expect(a.w.player.frozen).toBe(true); expect(a.r.until(() => !a.w.player.frozen, 60)).toBe(true);
+    expect(a.w.flags.cour).toBeUndefined(); expect(a.w.flags.cour_lampe).toBe(-1); expect(a.w.puppets.has('vieille')).toBe(false); expect(a.w.grace).toBeCloseTo(-.3); expect(a.w.checkpointId).toBe('cour');
+    expect(a.avancer()).toBe(470); expect(a.r.until(() => a.w.flags.cour === -1, 60)).toBe(true); expect(a.r.until(() => !a.w.player.frozen, 30)).toBe(true); expect(a.w.grace).toBeCloseTo(-.3); a.sortir(); expect(a.gone).toEqual(['arche']);
+    const b = start('barque'); b.loin(); b.dresser(); b.signe(); expect(b.r.until(() => b.w.flags.cour === -1, 90)).toBe(true); expect(b.r.until(() => !b.w.player.frozen, 30)).toBe(true); b.sortir(); expect(b.gone).toEqual(['arche']); expect(b.w.player.bag).toEqual(SAC);
+  });
+
+  it('ne se contente pas d\'un manteau', () => {
+    const c = start('barque'), { r } = c; c.loin(); r.use('manteau'); r.wait(1); r.pick('grand_manteau'); r.place('grand_manteau', 744, 252); r.stow(); r.walkTo(742, 291); r.wait(.4); c.signe(); expect(c.w.player.frozen).toBe(false);
+    r.pick('grand_manteau'); expect(r.use('corde')).toBe(true); r.wait(.5); expect(c.w.player.bag).not.toContain('grand_manteau'); // on peut toujours le rependre
+    expect(r.use('corde')).toBe(true); r.walkTo(572, 262); r.wait(.6); c.signe(); expect(c.w.player.frozen).toBe(true);
+  });
+
+  it('frappe trois fois derrière nous pendant qu\'on tient la corde', () => {
+    const { w, r, log, loin } = start('barque'); loin(); r.use('corde'); r.walkTo(572, 262); r.wait(9); expect(w.flags.dos_cour).toBeDefined(); expect(log.filter(l => l.includes('knock')).length).toBeGreaterThan(0);
+  });
+
+  it('rend tout ce qu\'un souvenir a pris, même quitté en route', () => {
+    const c = start('cour', [], { cour_E1: 1 }), { w, r } = c; c.loin(); r.walkTo(226, 264); r.ring(); r.wait(6); expect(w.inEcho).toBe(true); w.cancelEcho(); r.wait(3);
+    expect(w.puppets.has('echo_enfant')).toBe(false); expect(w.puppets.get('vieille')!.alpha).toBe(1); expect(w.ambience.sunColor).toEqual(w.room.ambience.sunColor); expect(w.flags.cour_E2).toBeUndefined(); expect(w.camera.focus).toBeNull();
+  });
+
+  it('reprend à chaque point, dans l\'état où on l\'a laissé', () => {
+    for (const cour of [1, -1]) { const c = start('quai', [], { cour }); expect(c.r.state().solids).toEqual(['coque']); expect(c.w.puppets.has('vieille')).toBe(cour === 1); expect(c.w.hotspots.some(h => h.enabled)).toBe(false); c.sortir(); expect(c.gone).toEqual(['arche']); }
+    const s = start('cour', ['grand_manteau', 'chapeau']); expect(s.w.objects.some(o => o.model === 'grand_manteau')).toBe(false); expect(s.r.use('corde')).toBe(true); s.r.wait(.4); expect(s.obj('grand_manteau').pos.z).toBeGreaterThan(20);
+    const t = start('barque', [], { cour_lampe: -1 }); expect(t.r.until(() => t.w.flags.cour === -1, 60)).toBe(true); // elle était déjà partie quand on a quitté le jeu
+    const neuf = start('start', [], { cour: 1, cour_barque: 1, cour_barricade: 1, cour_lampe: -1, cour_vue: 1 }); expect(neuf.obj('barque').pos.x).toBe(664); expect(neuf.lampe()).toBeGreaterThan(.8);
   });
 });

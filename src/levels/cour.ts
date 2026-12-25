@@ -7,7 +7,7 @@ import { hang } from '../art/drap';
 import { flamme, setAnim } from '../puppets/index';
 import { ERASE, frontLight } from '../world/soleil';
 import type { Level, Script, Watcher, World } from './api';
-import { BARRICADE_A_TERRE, BRIN, DRAP_A_TERRE, MANIVELLE, VOLET, cable, lampion, volet } from './cour.dessins';
+import { BARRICADE_A_TERRE, BRIN, DRAP_A_TERRE, MANIVELLE, PIECE_VIDE, VOLET, cable, lampion, volet } from './cour.dessins';
 import { echos } from './cour.echos';
 import { BARRICADE, COUR, FENETRES, PLAN as P, SOLEIL } from './cour.room';
 import { Foule } from './foule';
@@ -26,7 +26,7 @@ const PONT: Rect = { x: 441, y: 178, w: 48, h: 54 };
 const HAUBAN = [P.mat.x + 5 - P.taquet.x, P.taquet.y - 9 - (P.mat.y - D.z1)] as const;
 const FLAIR = 130, CADRE = { x: 500, y: 165 }, SOUVIENT = 2.8;
 /** Le lampion en tranches : demi-largeur, bas, haut. */
-const LAMPION = [[.6, 0, 1], [1.7, 1, 2.2], [2.6, 2.2, 5], [1.6, 5, 6.2], [.3, 6.2, 44]] as const;
+const LAMPION = [[.9, 0, .7], [1.8, .7, 1.5], [2.4, 1.5, 2.5], [2.7, 2.5, 4.4], [2.4, 4.4, 5.4], [1.7, 5.4, 6.3], [.3, 6.3, 44]] as const;
 /** Quatre draps cousus bout à bout : graine, teinte. */
 const LES = [[7, [1, 1, 1]], [23, [.95, .97, 1]], [41, [1, .98, .94]], [58, [.96, .95, .97]]] as const;
 const borne = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)), ecart = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -36,15 +36,19 @@ export default function cour(): Level {
   /** la cale : barque, ce qui la barre, le treuil */
   let barque!: PlacedObject, tas!: PlacedObject, bx: number = B.depart, vb = 0, dresse = 1, tourne = false, angle = 0, tic = 0, bute = false; let manivelle!: DrawSprite, retenue: DrawSprite | null = null, tremble = 0;
   /** la fenêtre : elle, sa lampe (l'objet, la lumière, son éclat aujourd'hui et dans le souvenir), son geste en cours */
-  let elle!: Puppet, lampe!: PlacedObject, feu!: Light, eclat = 1, jadis = 1, gesteT = 0, coutume = 5;
+  let elle!: Puppet, piece!: DrawSprite, lampe!: PlacedObject, feu!: Light, lueur!: Light, eclat = 1, jadis = 1, gesteT = 0, coutume = 5;
   /** lui, sur le drap ; ce qu'on en voit, 0..1, et depuis quand on ne le voit plus */
   let lui: Puppet | null = null, vu = 0, vuA = -99, fauxA = -99, tendu = true; let les: DrawSprite[] = [];
   /** la corde à linge */
-  let manteau: PlacedObject | null = null, q = CORDE.repos, tenue = false, neuf = false, d0 = 0, tenueT = 0; const brins: DrawSprite[] = [];
+  let manteau: PlacedObject | null = null, q = CORDE.repos, tenue = false, neuf = false, d0 = 0, tenueT = 0, grince = 0; const brins: DrawSprite[] = [];
   /** le vent */
   let rafale = 9, souffle = 99, dx = 0; let pendu!: DrawSprite;
   /** secondes avant que les volets se rouvrent ; secondes où le géant, au sortir d'un souvenir, ne nous cherche pas encore */
   let peur = 0, sourd = 0;
+  /** 0 aujourd'hui, 1 dans un souvenir : personne n'avait encore barré la cale */
+  let passe = 0;
+  /** la nuit voulue par un souvenir, et celle qu'il fait déjà */
+  let noir = 0, nuit = 0;
   const vols = FENETRES.map(f => ({ f, k: 0, but: 0, dans: 0, s: { frame: volet(f.x1 - f.x0, f.z1 - f.z0, 1), x: f.x0, y: 0, z: f.z0, alpha: 0 } as DrawSprite }));
 
   const jouer = (id: MusicId, fondu: number) => { if (musique !== id) { musique = id; w.audio.music(id, fondu); } };
@@ -71,15 +75,17 @@ export default function cour(): Level {
     dx = 1.2 * Math.sin(t * 1.3) + 10 * Math.exp(-souffle / 3.4) * Math.sin(Math.min(souffle, 20) * 2.75) * borne(souffle * 2, 0, 1); const n = Math.round(dx); pendu.frame = lampion(n, P.lampion.fil);
   }
   function eclairer(dt: number) {
-    const porte = elle.anim === 'leve_lampe_deux' || elle.anim === 'souffle', f = porte && !w.inEcho ? flamme(elle) : null, k = Math.min(1, dt * 10); lampe.visible = !f;
-    // la main monte, l'ombre de tout ce qui est devant descend : à moitié seulement, le drap ne doit pas danser
-    const x = L.x + (f ? (f.x - L.x) * .5 : 0), z = L.z + (f ? (f.z - 53) * .55 : 0); feu.pos.x += (x - feu.pos.x) * k; feu.pos.z += (z - feu.pos.z) * k;
-    feu.intensity = w.inEcho ? jadis : eclat * (elle.anim === 'souffle' && f ? f.v : 1);
+    const qui = w.puppets.get('echo_vieille') ?? elle, porte = qui.anim === 'leve_lampe_deux' || qui.anim === 'souffle', f = porte ? flamme(qui) : null, k = Math.min(1, dt * 10);
+    // la main monte, l'ombre de tout ce qui est devant descend : à peine, sinon c'est sa propre réponse qui lui couperait la tête, à lui
+    const z = L.z + (f ? (f.z - 52.75) * .12 : 0); feu.pos.z += (z - feu.pos.z) * k;
+    // la vraie lampe est dans sa main, avec sa lueur à elle
+    const u = f ? borne((f.z - 52.75) / 12, 0, 1) : 0; lampe.pos.x = f ? f.x + 3 * u : L.x; lampe.pos.z = L.pied + (f ? (f.z - 52.75) * .6 : 0); Object.assign(lueur.pos, { x: lampe.pos.x, z: lampe.pos.z + 21 });
+    feu.intensity = w.inEcho ? jadis : eclat * (elle.anim === 'souffle' && f ? f.v : 1); lueur.intensity = f ? feu.intensity * .4 : 0;
   }
   /** Ce qui arrête la lumière, là, maintenant. */
   function obstacles() {
     const l: Occluder[] = [...COUR.occluders], x = P.lampion.x + dx, z = P.lampion.z - P.lampion.fil - 4;
-    if (dresse > .03) for (const b of BARRICADE) l.push({ kind: 'box', x0: b.x0 + tremble, x1: b.x1 + tremble, y0: P.panneaux.y - 1, y1: P.panneaux.y + 1, z0: b.z0 * dresse, z1: b.z1 * dresse, noSupport: true });
+    const h = dresse * (1 - passe); if (h > .03) for (const b of BARRICADE) l.push({ kind: 'box', x0: b.x0 + tremble, x1: b.x1 + tremble, y0: P.panneaux.y - 1, y1: P.panneaux.y + 1, z0: b.z0 * h, z1: b.z1 * h, noSupport: true });
     // son fil aussi : une tache qui pend à quelque chose se comprend
     if (feu.intensity > .02) for (const [r, a, b] of LAMPION) l.push({ kind: 'box', x0: x - r, x1: x + r, y0: P.lampion.y - .6, y1: P.lampion.y + .6, z0: z + a, z1: z + b, noSupport: true }); w.room.occluders = l;
   }
@@ -90,7 +96,7 @@ export default function cour(): Level {
   function veiller(dt: number) {
     if (occupe || w.inEcho || eclat <= 0) return; if (gesteT > 0 && (gesteT -= dt) <= 0) setAnim(elle, 'attend', { fondu: .8 });
     if (vu >= .55 && gesteT < .5) geste('main_en_visiere', 2.2, elle.anim === 'main_en_visiere' ? elle.animTime : 0);
-    if (dedans && gesteT <= 0 && (coutume -= dt) <= 0) { coutume = 40 + 14 * Math.abs(Math.sin(t * 3)); geste('leve_lampe_deux', 7.6); }
+    if (dedans && !tenue && gesteT <= 0 && (coutume -= dt) <= 0) { coutume = 40 + 14 * Math.abs(Math.sin(t * 3)); geste('leve_lampe_deux', 7.6); }
   }
 
   // ───── lui ─────
@@ -119,9 +125,9 @@ export default function cour(): Level {
       const v = Math.hypot(p.vel.x, p.vel.y); if (v > 46) { p.vel.x *= 46 / v; p.vel.y *= 46 / v; }
       if (tenueT > 7 && vu > .15) w.behind('cour', { knocks: 3 });
     }
-    if (!occupe) { const but = tenue ? borne(CORDE.repos + (d - d0) * CORDE.pas, CORDE.repos, .94) : CORDE.repos, dq = (but - q) * Math.min(1, dt * (tenue ? 6 : 2.4)); q += dq; if ((tic -= Math.abs(dq) * LONG) <= 0 && Math.abs(dq) > 1e-4) { tic = 26; son('rope', place(q), .22, 1.2); } }
+    if (!occupe) { const but = tenue ? borne(CORDE.repos + (d - d0) * CORDE.pas, CORDE.repos, .94) : tendu ? CORDE.repos : .93, dq = (but - q) * Math.min(1, dt * (tenue ? 6 : 2.4)); q += dq; if ((grince -= Math.abs(dq) * LONG) <= 0) { grince = 26; son('rope', place(q), .22, 1.2); } }
     if (manteau) Object.assign(manteau.pos, place(q));
-    actif('corde', !tenue && !occupe); actif('manteau', !!manteau && !tenue && !occupe && Math.abs(q - CORDE.repos) < .03);
+    actif('corde', tendu && !tenue && !occupe); actif('manteau', tendu && !!manteau && !tenue && !occupe && Math.abs(q - CORDE.repos) < .03);
     // de la poulie à la main
     const n = tenue ? Math.min(40, Math.ceil(d / 5)) : 0, main = { x: p.pos.x + (p.pos.x < POULIE.x ? 4 : -4), y: p.pos.y + 1, z: 14 };
     for (let i = 0; i < Math.max(n, brins.length); i++) { const b = brins[i] ?? (brins[i] = dessine({ frame: BRIN[i % 2]!, x: 0, y: 0 })), u = (i + .5) / Math.max(1, n); b.alpha = i < n ? 1 : 0; b.x = Math.round(POULIE.x + (main.x - POULIE.x) * u); b.y = POULIE.y + 1 + (main.y - POULIE.y) * u; b.z = Math.round(24 + (main.z - 24) * u - Math.sin(Math.PI * u) * Math.max(1, 9 - d / 22)); }
@@ -142,12 +148,12 @@ export default function cour(): Level {
   /** Ce que la rue avait dressé en travers. Un nœud suffit, et tout le monde l'entend. */
   function* renverser(): Script {
     const p = w.player; actif('taquet', false); w.flags.cour_barricade = 1; p.frozen = true; p.facing = 'n'; p.anim = 'pick'; son('grip', P.taquet, .7); yield .35; son('rope', P.taquet, .9, 1.1);
-    if (retenue) { const r = retenue; w.run(pendant(.3, k => { r.frame = cable(...HAUBAN, Math.round(5 * Math.sin(k * 9))); r.z = 9 + 40 * k * k; r.alpha = k < .8 ? 1 : 0; })); } yield .3; p.anim = null; p.frozen = false;
+    if (retenue) { const r = retenue; retenue = null; w.run(pendant(.3, k => { r.frame = cable(...HAUBAN, Math.round(5 * Math.sin(k * 9))); r.z = 9 + 40 * k * k; r.alpha = k < .8 ? 1 : 0; })); } yield .3; p.anim = null; p.frozen = false;
     yield* pendant(.62, k => { dresse = 1 - k * k; }); dresse = 0; dessine({ frame: BARRICADE_A_TERRE, x: 528, y: 171, z: 0 }); const at = { x: 566, y: 160 };
     son('beam', at, 1.1, .8); son('knock_loud', at, .9, .6); w.camera.shake(3, .3); w.input.rumble(.5, .4, 200); w.burst('dust', { ...at, z: 10 }, 26); w.noise(at, 640); yield .16;
     // un bruit dans la rue : personne n'a rien vu, personne n'est là. Une seule fenêtre reste ouverte
     son('shutters', at, .9); rue.effraie(at); fermer(true, .045, at.x); if (eclat > 0) geste('se_redresse', 4); yield .7;
-    w.audio.hush?.({ depth: .85, fade: .5, keep: ['corps', 'watcher_step', 'watcher_toll', 'watcher_alert', 'watcher_slam', 'lantern_veil'] }); yield 4.5; w.audio.hush?.(null, 5); w.checkpoint('cour'); peur = 11;
+    w.audio.hush?.({ depth: .85, fade: .5, keep: ['corps', 'watcher_step', 'watcher_toll', 'watcher_alert', 'watcher_slam', 'lantern_veil'] }); yield 4.5; peur = 11; if (occupe) return; w.audio.hush?.(null, 5); w.checkpoint('cour');
   }
   function* arriver(): Script {
     actif('treuil', false); w.flags.cour_barque = 1; son('beam', { x: bx, y: P.rail.y }, .7, .7); w.camera.shake(1.2, .2); w.checkpoint('barque'); rafale = 5; yield 1.2;
@@ -193,7 +199,7 @@ export default function cour(): Level {
   /** Un manteau, un chapeau. Elle y croit ; c'est même pour ça que ça marche. */
   function* mentir(): Script {
     yield* prendre({ x: 540, y: 165 }, ['blow_out', 'lantern_raise', 'old_joy']); yield 1; regard = { x: 380, y: 165 }; yield 1.2; yield* repondre(); w.flags.cour_lampe = -1; w.weigh(-.3); yield 1.6;
-    son('old_joy', { x: V.x, y: P.loge.y }, .8, 1.05); geste('rit', 99); yield 4.4; geste('s_en_va', 99); yield 6.7; w.removePuppet('vieille'); yield 1.4;
+    son('old_joy', { x: V.x, y: P.loge.y }, .8, 1.05); geste('rit', 99); yield 4.4; geste('s_en_va', 99); yield 6.7; w.removePuppet('vieille'); yield .8; son('shutter', L, .4, .8); yield* pendant(1.2, k => { piece.alpha = k; }); yield .8;
     if (bx === B.place) { yield* seul(); return; } w.audio.hush?.(null, 4); regard = null; w.player.frozen = false; occupe = false; for (const h of w.hotspots) h.enabled = (h.id === 'treuil' && bx > B.place) || (h.id === 'taquet' && dresse > 0); w.checkpoint('cour');
   }
   function* tropTard(): Script { yield* prendre({ x: 440, y: 160 }, []); yield* seul(); }
@@ -208,6 +214,10 @@ export default function cour(): Level {
     const m = w.findShape('homme', 'aile_est', MUR, { strict: w.threshold(1, 'peur'), minH: 42, maxH: 112 }); if (m) { fauxA = w.time; if (gesteT < .4) geste('main_en_visiere', 2.2, elle.anim === 'main_en_visiere' ? elle.animTime : 0); } w.setBelief('faux', m ? .55 : 0, m ? { x: m.x - 18, y: 0, w: 36, h: m.heightPx + 4 } : MUR);
   }
 
+  function assombrir(dt: number) {
+    if (nuit === noir) return; nuit = noir > nuit ? Math.min(noir, nuit + dt * 1.4) : Math.max(noir, nuit - dt * .8); const a = w.ambience, r = COUR.ambience, x = (c: RGB, k: number) => c.map(v => v * k) as RGB;
+    a.sunColor = x(r.sunColor, 1 - .86 * nuit); a.ambient = x(r.ambient, 1 - .4 * nuit); a.ambientGround = x(r.ambientGround, 1 - .4 * nuit);
+  }
   function regarder() {
     const x = w.player.pos.x, p = w.player.pos; dedans = dedans ? x > 298 : x > 338;
     if (dedans && !w.flags.cour_vue) { w.flags.cour_vue = 1; w.checkpoint('cour'); }
@@ -215,7 +225,7 @@ export default function cour(): Level {
     if (occupe || w.inEcho) return; rue.regarde(vb > 2 ? { x: bx, y: P.rail.y, z: 40 } : x > 30 ? { x: p.x, y: p.y, z: 20 } : null);
   }
   const souvenirs = echos({
-    presente: a => { elle.alpha = a; for (const g of rue.gens) g.p.alpha = g.parti ? 0 : a; }, lampe: k => { jadis = k; }, volets: (f, pas) => { fermer(f || peur > 0, pas); }, cadre: c => { regard = c; },
+    presente: a => { elle.alpha = a; for (const g of rue.gens) g.p.alpha = g.parti ? 0 : a; }, lampe: k => { jadis = k; }, nuit: k => { noir = k; }, volets: (f, pas) => { fermer(f || peur > 0, pas); }, cadre: c => { regard = c; },
     geant: on => { const v = geant(); if (!v) return; if (on) { v.state = 'script'; v.anim = 'listen'; return; } v.state = 'retour'; sourd = 4; },
     musique: (id, f) => { musique = ''; w.audio.music(id, f); }, silence: (s, retour) => { w.audio.hush?.(s, retour); },
   });
@@ -226,7 +236,7 @@ export default function cour(): Level {
       w = monde; const f = w.flags, p = w.player, fini = point === 'quai' || point === 'sortie'; if (point === 'start') for (const k of ['cour', 'cour_vue', 'cour_barricade', 'cour_barque', 'cour_lampe']) delete f[k]; if (point === 'barque') f.cour_barricade = f.cour_barque = 1; if (fini) f.cour ??= 1; p.facing = fini ? 'n' : 'e';
       dresse = f.cour_barricade || fini ? 0 : 1; bx = f.cour_barque || fini ? B.place : B.depart; eclat = f.cour_lampe || fini ? 0 : 1;
       barque = w.addObject('barque', { x: bx, y: P.rail.y, z: B.z }, 8); tas = w.addObject('tas_barque', { x: bx, y: P.rail.y, z: B.z + B.pont }); tas.castsShadow = false;
-      lampe = w.addObject('lampe_fenetre', { x: L.x, y: L.y - 2, z: L.pied }); lampe.castsShadow = false; feu = { id: 'vieille', pos: { x: L.x, y: L.y, z: L.z }, radius: L.portee, color: [1, .74, .4] as RGB, intensity: eclat, flicker: .12, castsShadow: true }; w.lights.push(feu);
+      lampe = w.addObject('lampe_fenetre', { x: L.x, y: L.y - 2, z: L.pied }); lampe.castsShadow = false; feu = { id: 'vieille', pos: { x: L.x, y: L.y, z: L.z }, radius: L.portee, color: [1, .74, .4] as RGB, intensity: eclat, flicker: .12, castsShadow: true }; lueur = { id: 'lueur', pos: { ...feu.pos }, radius: 44, color: [...feu.color], intensity: 0, flicker: .12, castsShadow: false }; w.lights.push(feu, lueur);
       elle = w.puppet('vieille', { kind: 'vieille', x: V.x, z: P.loge.baie.z0, screenId: 'loge', scale: V.scale, anim: 'attend', facing: 1 });
       rue = new Foule(w, FENETRES.map((a, i) => ({ x: (a.x0 + a.x1) / 2, z: a.z0 + 1, screen: a.mur, forme: [4, 0, 9, 1, 8, 5, 2, 7, 6, 7, 4][i]!, facing: (i % 2 ? -1 : 1) as 1 | -1, scale: a.x1 - a.x0 < 18 ? .8 : .92 })));
       for (const v of vols) { v.s.y = w.room.screens.find(s => s.id === v.f.mur)!.y + 1; dessine(v.s); }
@@ -234,17 +244,17 @@ export default function cour(): Level {
       if (dresse) retenue = dessine({ frame: cable(...HAUBAN, 0), x: P.taquet.x, y: P.taquet.y, z: 9 }); else dessine({ frame: BARRICADE_A_TERRE, x: 528, y: 171, z: 0 });
       if (!w.player.bag.includes('grand_manteau')) suspendre(); if (!w.player.bag.includes('chapeau')) w.addObject('chapeau', { x: 787, y: 275, z: P.pierre.z });
       w.hotspots.push({ id: 'taquet', ...P.taquet, r: 26, enabled: dresse > 0 }, { id: 'treuil', x: P.treuil.x, y: P.treuil.y + 6, r: 28, enabled: bx > B.place, hint: true }, { id: 'corde', x: C.ax + 10, y: C.ay + 5, r: 26, enabled: true }, { id: 'manteau', x: place(CORDE.repos).x - 4, y: C.ay + 2, r: 24, enabled: true });
-      if (f.cour_lampe || f.cour === -1) w.removePuppet('vieille');
+      piece = dessine({ frame: PIECE_VIDE, x: P.loge.baie.x0, y: P.loge.y + 1, z: P.loge.baie.z0, alpha: 0 }); if (f.cour_lampe || f.cour === -1) { w.removePuppet('vieille'); piece.alpha = 1; }
       if (fini) { ouvrir(); w.unload(true); for (const h of w.hotspots) h.enabled = false; if (f.cour === 1) { geste('rit', 99, 4); w.puppet('rentre', { kind: 'voisin', forme: 3, x: 323, z: P.loge.baie.z0, screenId: 'loge', facing: -1, scale: 1.05, anim: 'accoude' }); } }
       else {
         const e = D.x0 + (D.x1 - D.x0) / LES.length; w.setScreen('grand_drap', { ...D }); les = LES.map(([g, c], i) => { const x0 = Math.round(D.x0 + i * (e - D.x0)), x1 = Math.round(D.x0 + (i + 1) * (e - D.x0)); return dessine({ ...hang({ ...D, x0, x1: Math.min(D.x1, x1 + 3) }, g), tint: [...c] as RGB }); });
         lui = w.puppet('lui', { kind: 'fils', x: bx + OMBRE.dx, z: OMBRE.z, screenId: 'grand_drap', anim: 'fige', facing: 1, eyes: 0 });
       }
       const r0 = S.ronde0!, r1 = S.ronde1!; w.watchers.push({ id: 'ruelle', pos: { ...(point === 'start' ? r1 : r0) }, facing: -1, state: 'ronde', path: [{ ...r0 }, { ...r1 }], speed: 26, hearing: 100, heat: FLAIR, target: null, anim: 'idle', animTime: 0 });
-      jouer('cour', 5); obstacles(); regarder(); w.checkpoint(point);
+      jouer('cour', 5); obstacles(); regarder(); w.checkpoint(point); if (!fini && f.cour_lampe && f.cour_barque) w.run(tropTard());
     },
     update(_, dt) {
-      t += dt; const p = w.player, v = geant(), f = w.flags; volets(dt); venter(dt); veiller(dt); eclairer(dt); mouliner(dt); tirer(dt); suivre(); obstacles(); rue.update(dt); if (w.inEcho) for (const g of rue.gens) g.p.alpha = Math.min(g.p.alpha, .12);
+      t += dt; const p = w.player, v = geant(), f = w.flags; volets(dt); assombrir(dt); venter(dt); veiller(dt); eclairer(dt); mouliner(dt); tirer(dt); suivre(); passe = borne(passe + (w.inEcho ? dt : -dt) * 1.1, 0, 1); if (retenue && dresse === 1) retenue.alpha = 1 - passe; obstacles(); rue.update(dt); if (w.inEcho) for (const g of rue.gens) g.p.alpha = Math.min(g.p.alpha, .12);
       if (!w.inEcho && musique !== 'cour') jouer('cour', 4);
       if (Math.floor(t * 20) !== Math.floor((t - dt) * 20)) vu = occupe ? 0 : lire(); if (vu >= w.threshold(.8, 'confiance')) vuA = w.time;
       chercher(); regarder(); if (peur > 0 && !w.inEcho && (peur -= dt) <= 0) { son('shutter_open', { x: 640, y: P.nord }, .35); fermer(false, .5); rue.rassure(); }

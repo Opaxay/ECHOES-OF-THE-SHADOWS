@@ -15,7 +15,7 @@ import type { ItemId } from '../core/types';
 import { dist } from './geom';
 import type { GameWorld } from './index';
 
-export const OBJETS: readonly ItemId[] = ['balle', 'chaise', 'cerfvolant', 'manteau', 'seau', 'pot', 'bois_cerf', 'cage', 'chandelier', 'branche', 'drap', 'grand_manteau', 'chapeau'];
+export const OBJETS: readonly ItemId[] = ['balle', 'chaise', 'cerfvolant', 'manteau', 'seau', 'pot', 'bois_cerf', 'cage', 'chandelier', 'branche', 'drap', 'grand_manteau', 'chapeau', 'habit'];
 export const GESTES: readonly string[] = ['put', 'take', 'pick', 'place', 'push_rotate', 'use', 'bell', 'veil', 'raise', 'refuse', 'land'];
 /** Nombres gardés au plus sous un même nom. */
 export const PLEIN = 1500;

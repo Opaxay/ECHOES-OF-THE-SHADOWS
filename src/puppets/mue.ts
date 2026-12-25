@@ -16,7 +16,12 @@ const courbe = (a: P, b: P, c: P, t: number) => entre(entre(a, b, t), entre(b, c
 
 export class Mue {
   /** grandeur montrée, signée */
-  k = 0; private grains: Grain[] = []; private t = 0; private corps: Corps | null = null;
+  k = 0;
+  /** taille de la tête qui la porte */
+  tete = 1;
+  /** ce que le manteau ajoute dans son dos : l'aile naît par-dessus */
+  dos = 0;
+  private grains: Grain[] = []; private t = 0; private corps: Corps | null = null;
   /** `du`, `dv` : ce que la marionnette a bougé, que la cendre ne suit pas */
   avancer(voulu: number, c: Corps, dt: number, du: number, dv: number) {
     this.corps = c; if (dt <= 0) { if (!this.k) this.k = voulu; return; }
@@ -43,13 +48,13 @@ export class Mue {
     if (this.k < 0) return CORNES.map((_, n) => { const l: P[] = []; for (let t = 0; t <= 1; t += 0.07) { const o = this.corne(c, n, t); l.push(o, va(o, p(0.7 * (1 - t), 0.3))); } return l; });
     const l: P[] = []; const [e, f] = this.aile(c); for (let j = 0; j < f.length; j++) for (let t = 0; t <= 1; t += 0.09) l.push(entre(e[Math.min(3, j)]!, f[j]!, t), va(entre(e[Math.min(3, j)]!, f[j]!, t), p(0.9, 0.5))); return [l];
   }
-  private corne(c: Corps, n: number, t: number): P { const [a, b, d] = CORNES[n]!, k = Math.abs(this.k), q = courbe(a, b, d, t * k); return dans(c.crane, c.aTete, q.u, q.v, c.tf); }
-  private aile(c: Corps): [P[], P[]] { const k = lisse(0, 1, this.k), f = (o: P) => dans(c.nuque, c.aBuste * 0.7, mel(-3, o.u, k), mel(-3, o.v, k)); return [EPAULURE.map(f), PENNES.map(f)]; }
+  private corne(c: Corps, n: number, t: number): P { const [a, b, d] = CORNES[n]!, k = Math.abs(this.k), q = courbe(a, b, d, t * k), g = this.tete; return dans(c.crane, c.aTete, q.u * g, q.v * g, c.tf); }
+  private aile(c: Corps): [P[], P[]] { const k = lisse(0, 1, this.k), d = this.dos, f = (o: P) => dans(c.nuque, c.aBuste * 0.7, mel(-3, o.u - d, k), mel(-3, o.v + d * 0.9, k)); return [EPAULURE.map(f), PENNES.map(f)]; }
 
   /** à peindre avant la capuche */
   dessous(pl: Plume, c: Corps) {
     if (this.k < -0.03) for (let n = 0; n < 2; n++) for (let j = 0; j < 6; j++) { const a = j / 6, b = (j + 1) / 6; pl.membre(this.corne(c, n, a), mel(1.25, 0.5, a), this.corne(c, n, b), mel(1.25, 0.5, b)); }
-    if (this.k > 0.03) { const [e, f] = this.aile(c); pl.plein([...e, f[0]!, entre(f[0]!, e[2]!, 0.42), f[1]!, entre(f[1]!, e[1]!, 0.36), f[2]!, entre(f[2]!, e[1]!, 0.32), f[3]!, va(e[0]!, p(0.4, -5))]); }
+    if (this.k > 0.03) { const [e, f] = this.aile(c); pl.plein([...e, f[0]!, entre(f[0]!, e[2]!, 0.42), f[1]!, entre(f[1]!, e[1]!, 0.36), f[2]!, entre(f[2]!, e[1]!, 0.32), f[3]!, va(e[0]!, p(0.4 + this.dos, -5))]); if (this.k > 0.5) for (const [j, m] of [[0, 0.5], [1, 0.44], [2, 0.4]] as const) for (const t of [0.55, 0.7, 0.85]) pl.ajour(entre(entre(e[2 - (j > 1 ? 1 : 0)]!, e[1]!, m), entre(f[j]!, f[j + 1]!, 0.5), t), 150); }
     for (const g of this.grains) if (this.t <= g.part) pl.rond(g.o, 0.75); else pl.point(g.o);
   }
 }

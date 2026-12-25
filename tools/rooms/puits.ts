@@ -13,7 +13,7 @@ const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / 
 const inPoly = (l: readonly Vec2[], x: number, y: number) => { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const a = l[i]!, b = l[j]!; if ((a.y > y) !== (b.y > y) && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) c = !c; } return c; };
 
 /** Rampes propres au lieu : mur lilas froid et lisse, sol d'argile chaude et d'algue, pour ne jamais les confondre. */
-const C = {
+export const C = {
   mur: ramp('25213c 3a3556 544d72 71688c 8f84a0 b3a6b0 d8c8bc'),
   haut: ramp('100d20 1a1630 272142 383056 4a406a'),
   dalle: ramp('1f1a2c 372f3e 554a50 776a66 9a8a7c c0ae94 e2d2b0'),
@@ -166,7 +166,7 @@ const wood = (o: { planks?: number; seed?: number; burn?: number; cross?: boolea
 const flat = (d = .1, seed = 1) => (tone: number, face: number): Shader => (a, b, la, lb) => ({ t: tone + patch(a, b, .16, seed + face) * d * .6 + (b > lb - 1.1 ? .14 : b < 1 ? -.12 : 0) });
 
 /** Appareil de pierre : assises et blocs précalculés, consultables par (longueur, hauteur). */
-class Courses {
+export class Courses {
   private rows: { z: number; h: number; id: Int32Array }[] = []; private rowOf: Int16Array; private b: { u: number; w: number; t: number; seed: number; bulge: number; soft: number }[] = [];
   constructor(R: Rng, readonly len: number, height: number, hOf: (z: number) => number, ratio: [number, number] = [1.7, 3.1], vary = .075) {
     this.rowOf = new Int16Array(height + 1); len = Math.ceil(len) + 2; this.len = len;

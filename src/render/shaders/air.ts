@@ -19,6 +19,7 @@ vec3 mirror(ivec2 v, vec3 P, float wet, out float hit) {
   }
   return u_amb * .25;
 }
+float fogStep(float low, float n, float dz) { return max(0., floor(u_fogAmt * (low * smoothstep(.34, .68, n) + .05) * 11. + .5 + dz * .8)); }
 void main() {
   ivec2 v = ivec2(gl_FragCoord.xy), r = v + u_cam; vec4 g2 = texelFetch(u_g2, v, 0), g1 = texelFetch(u_g1, v, 0), lit = texelFetch(u_lit, v, 0); int kind = kindOf(g2);
   vec3 col = lit.rgb, P = posOf(v, g2), N = normalOf(g1); float dz = bayer(r);
@@ -31,9 +32,9 @@ void main() {
     float line = noise(vec2(P.x * .05 + sin(P.y * .3) * .4 + u_time * .12, P.y * .62 - u_time * .35)); // rides lentes : l'eau noire ne dort jamais tout à fait
     col += u_amb * smoothstep(.72, .95, wet) * (step(.80 + dz * .05, line) * .34 - step(line, .16) * .10);
     // éclats de la flamme brisés par les rides
+    vec3 n = normalize(vec3((noise(vec2(P.x * .33, P.y * .9 + u_time * .8)) - .5) * .5, (noise(vec2(P.x * .21 + 9., P.y * .7 - u_time * .6)) - .5) * .34, 1.));
     for (int i = 0; i < u_nL; i++) {
       vec3 d = u_lp[i].xyz - P; float D = length(d); if (D > u_lp[i].w || u_lp[i].w < 0.) continue; d /= D;
-      vec3 n = normalize(vec3((noise(vec2(P.x * .33, P.y * .9 + u_time * .8)) - .5) * .5, (noise(vec2(P.x * .21 + 9., P.y * .7 - u_time * .6)) - .5) * .34, 1.));
       float s = pow(max(0., dot(reflect(vec3(0, -.7071, -.7071), n), d)), 46.), sh = i < 4 ? texelFetch(u_sh0, v, 0)[i] : texelFetch(u_sh1, v, 0)[i - 4], a = 1. - D / u_lp[i].w;
       col += u_lc[i].rgb * floor(s * 3. + .5 + dz * .5) / 3. * a * sh * wet * .95;
     }
@@ -61,8 +62,10 @@ void main() {
     halo += u_lc[i].rgb * front * (exp(-h * h / 26.) * .55 + exp(-h / 15.) * .20 + .05 * max(0., 1. - h / (u_lp[i].w * .8)));
   }
   if (u_fogAmt > 0. && kind != VOID) {
-    vec2 w = P.xy * vec2(.016, .030); float n = fbm(w + vec2(u_time * .055, u_time * .012)) * .6 + fbm(w * 1.9 - vec2(u_time * .035, -u_time * .02) + 7.) * .4;
-    float low = exp(-max(0., P.z) / 15.), k = u_fogAmt * (low * smoothstep(.34, .68, n) + .05); k = clamp(floor(k * 11. + .5 + dz * .8) / 11., 0., .85);
+    // la brume va par paliers : le bruit, cher, n'est calculé que là où il peut en faire changer
+    vec2 w = P.xy * vec2(.016, .030); float low = exp(-max(0., P.z) / 15.), k = fogStep(low, 0., dz);
+    if (fogStep(low, 1., dz) > k) { float n = fbm(w + vec2(u_time * .055, u_time * .012)) * .6; k = fogStep(low, n, dz); if (fogStep(low, n + .4, dz) > k) k = fogStep(low, n + fbm(w * 1.9 - vec2(u_time * .035, -u_time * .02) + 7.) * .4, dz); }
+    k = min(k / 11., .85);
     col = mix(col, u_fog * (.55 + 1.1 * u_amb) + u_fog * air * 1.15 + air * .10, k);
   }
   for (int i = 0; i < u_nS; i++) {

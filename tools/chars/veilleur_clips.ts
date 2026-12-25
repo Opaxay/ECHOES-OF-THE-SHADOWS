@@ -1,5 +1,5 @@
 /** LE VEILLEUR : jeu d'acteur. Lent, lourd, liturgique ; puis, une fois, d'une violence totale. */
-import { STAND, VPose, VSim, buildLeg, buildVeilleur, vrig } from './veilleur';
+import { STAND, VPose, VSim, buildLeg, buildVeilleur, vrig, type Peau, type VRig } from './veilleur';
 import { Mesh } from './mesh';
 import { shoot, trim } from './pixel';
 import { V, add, clamp, deg, keys, lerp, mul, smooth, TAU, type Ease } from './math';
@@ -8,10 +8,10 @@ import type { Frame } from '../../src/core/types';
 import { DIRS, GAITS, LEG_DIRS, SPIN, SQUASH, STANCE, linger, strideOf, torsoYaw, yawOf, type Dir, type Gait } from '../../src/art/stride';
 import { makeSurface } from '../paint/kit';
 
-const capOf = (d: Dir) => DIRS.indexOf(d) * Math.PI / 4;
+export const capOf = (d: Dir) => DIRS.indexOf(d) * Math.PI / 4;
 /** un pixel d'écran parcouru dans ce cap, en unités du modèle */
 const ahead = (cap: number): V => [Math.cos(cap), Math.sin(cap) / SQUASH, 0];
-interface Act { n: number; fps: number; loop?: boolean; events?: Record<number, string>; pose: (t: number, cap: number) => VPose; ring?: (i: number) => number; gust?: number; lead?: number;
+export interface Act { n: number; fps: number; loop?: boolean; events?: Record<number, string>; pose: (t: number, cap: number) => VPose; ring?: (i: number) => number; gust?: number; lead?: number;
   /** allure qui défile sous le corps, et sa vitesse en px d'écran par seconde */
   gait?: Gait; speed?: number;
   /** jambes peintes avec le corps ; sinon le jeu pose les pieds lui-même */
@@ -21,14 +21,17 @@ interface Act { n: number; fps: number; loop?: boolean; events?: Record<number, 
   /** tour complet sur lui-même : 1 dans le sens des aiguilles, -1 dans l'autre */
   spin?: 1 | -1;
   /** souffle vers l'arrière, par image : le linceul suit le geste au lieu de retomber devant */
-  air?: (i: number) => number; grip?: number }
+  air?: (i: number) => number; grip?: number;
+  /** ce qui n'est pas lui (une corde), peint avec lui ; t : avancée dans le clip */ plus?: (m: Mesh, r: VRig, t: number, sim: VSim) => void;
+  /** ses étoffes, s'il est assis sur quelque chose ; sa pierre, s'il est plus vieux ; cadre plus grand que celui de tous */ sim?: typeof VSim; /** d'où il vient quand on l'habille : k = 0, l'étoffe tombe droit ; 1, il a pris sa pose */ habille?: (p: VPose, k: number) => VPose; peau?: Peau; cadre?: { w: number; h: number; ax: number; ay: number };
+  /** livre la main droite, pour y accrocher ce qu'elle tient */ tient?: boolean }
 
-function bake(a: Act, cap: number): Baked {
+export function bake(a: Act, cap: number): Baked {
   const N = a.loop ? a.n : Math.max(1, a.n - 1), T = a.gait ? strideOf(a.gait, cap) / a.speed! : N / a.fps, DT = 1 / 240, f = ahead(cap), still = { grip: a.grip, gust: a.gust ?? 5, period: a.loop ? T : 4, wind: [0, 0, 0] as V, ground: [0, 0, 0] as V };
   const capAt = (t: number) => cap + (a.spin ?? 0) * TAU * t, yawAt = (t: number) => torsoYaw(capAt(t)) / deg - (a.spin ? 360 * Math.floor(capAt(t) / TAU) : 0), way = a.gait ? yawOf(cap) / deg : undefined;
   // on l'habille debout, puis il se voûte : posé d'emblée sur un dos courbé, le linceul naîtrait du mauvais côté de la pierre
-  const p0 = a.pose(0, cap), upright = (k: number): VPose => ({ ...p0, hpitch: p0.hpitch * k, lean: p0.lean * k });
-  const flow = (v: number) => Object.assign(sim.env, { wind: mul(f, -v * .55), ground: mul(f, -v) }), sim = new VSim(upright(0), yawAt(0), { ...still }), step = (t: number) => sim.step(a.pose(t, cap), yawAt(t), DT, way), hold = (s: number) => { for (let k = 0; k < s / DT; k++) step(0); };
+  const p0 = a.pose(0, cap), upright = (k: number): VPose => a.habille?.(p0, k) ?? { ...p0, hpitch: p0.hpitch * k, lean: p0.lean * k };
+  const flow = (v: number) => Object.assign(sim.env, { wind: mul(f, -v * .55), ground: mul(f, -v) }), sim = new (a.sim ?? VSim)(upright(0), yawAt(0), { ...still }), step = (t: number) => sim.step(a.pose(t, cap), yawAt(t), DT, way), hold = (s: number) => { for (let k = 0; k < s / DT; k++) step(0); };
   /** de l'instant t0 à t1 du clip ; en marche, le temps s'étire quand il se hisse et file quand il tombe */
   const run = (t0: number, t1: number) => { for (let t = t0; t < t1;) { const w = a.gait ? linger(a.gait, t) : 1; if (a.gait) flow(a.speed! / w); t += DT / T / w; step(t); } };
   for (let k = 0; k < 1; k += DT / .6) sim.step(upright(k), yawAt(0), DT, way);
@@ -37,17 +40,17 @@ function bake(a: Act, cap: number): Baked {
   const shots: Shot[] = [];
   for (let i = 0; i < a.n; i++) {
     if (a.air) sim.env.wind = mul(f, -a.air(i)); if (a.flow) flow(a.flow(i));
-    const p = a.pose(i / N, cap), m = new Mesh(), b = buildVeilleur(m, vrig(p, yawAt(i / N), way), sim, p, a.ring?.(i) ?? 0, a.legs ?? false);
-    shots.push({ frame: shoot(m, { w: 230, h: 160, ax: 115, ay: 120, ss: 4, crumb: 30 }), bell: [b.o[0], b.o[1] * SQUASH, b.o[2]] });
+    const p = a.pose(i / N, cap), m = new Mesh(), r = vrig(p, yawAt(i / N), way), b = buildVeilleur(m, r, sim, p, a.ring?.(i) ?? 0, a.legs ?? false, a.peau); a.plus?.(m, r, i / N, sim);
+    shots.push({ frame: shoot(m, { w: 230, h: 160, ax: 115, ay: 120, ss: 4, crumb: 30, ...a.cadre }), ...(a.tient ? { hand: [r.ha[0][0], r.ha[0][1] * SQUASH, r.ha[0][2]] as V } : {}), bell: [b.o[0], b.o[1] * SQUASH, b.o[2]] });
     if (i < a.n - 1) run(i / N, (i + 1) / N);
   }
   return { fps: a.fps, loop: !!a.loop, shots, events: a.events };
 }
 
 type K = [number, Partial<VPose>, Ease?][];
-const seq = (n: number, base: VPose, list: K) => { const k = keys<VPose>(base, [[0, {}], ...list]); return (t: number) => k(t * (n - 1)); };
-const P = (o: Partial<VPose>, b: VPose = STAND): VPose => ({ ...b, ...o });
-const wave = (t: number, ph = 0, k = 1) => Math.sin(TAU * (k * t + ph));
+export const seq = (n: number, base: VPose, list: K) => { const k = keys<VPose>(base, [[0, {}], ...list]); return (t: number) => k(t * (n - 1)); };
+export const P = (o: Partial<VPose>, b: VPose = STAND): VPose => ({ ...b, ...o });
+export const wave = (t: number, ph = 0, k = 1) => Math.sin(TAU * (k * t + ph));
 
 /** Un pas pesant : le corps TOMBE sur la jambe (vite), puis se hisse (lentement). */
 const fall = (u: number) => { u = ((u % 1) + 1) % 1; return u < .2 ? smooth(0, .2, u) : 1 - smooth(.2, 1, u); };
@@ -93,7 +96,8 @@ function mirror(b: Baked): Baked {
   const pt = (v?: V): V | undefined => v && [-v[0], v[1], v[2]]; return { ...b, shots: b.shots.map(s => ({ frame: flip(s.frame), bell: pt(s.bell) })) };
 }
 
-const ALL = DIRS, SIDES = ['e', 'w'] as const, breath = (t: number) => P({ hz: 33 + .5 * wave(t), lean: 18 - 1.2 * wave(t), bp: 9 + 1.6 * wave(t, -.12), br: 1.2 * wave(t, .2), rz: 27 + .6 * wave(t, -.1), lz: 24.5 + .6 * wave(t, -.1), rc: .35 + .06 * wave(t, .3) });
+const ALL = DIRS, SIDES = ['e', 'w'] as const;
+export const breath = (t: number) => P({ hz: 33 + .5 * wave(t), lean: 18 - 1.2 * wave(t), bp: 9 + 1.6 * wave(t, -.12), br: 1.2 * wave(t, .2), rz: 27 + .6 * wave(t, -.1), lz: 24.5 + .6 * wave(t, -.1), rc: .35 + .06 * wave(t, .3) });
 const ACTS: Record<string, [readonly Dir[], Act]> = {
   idle: [ALL, { n: 12, fps: 4.5, loop: true, pose: breath }],
   listen: [ALL, { n: 18, fps: 6, loop: true, pose: listen }],

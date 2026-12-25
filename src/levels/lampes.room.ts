@@ -140,16 +140,22 @@ export const LAMPES: RoomDef = {
     /** la seule encore tiède : posée sur la banquette, dans l'axe */
     lanterne: { x: G.rose.x, y: N + 4 }, devant: { x: G.rose.x, y: N + 22 },
     /** reprises : la lanterne en main, au pied du mur ; de l'autre côté de la grille */
-    lueur: { x: G.rose.x, y: N + 26 }, loge: { x: 724, y: 286 },
+    lueur: { x: G.rose.x, y: N + 22 }, loge: { x: 724, y: 286 }, nuit: { x: 812, y: 262 },
     passage: { x: 724, y: N + 10 }, ouverture: { x: 860, y: N - 12 }, tas: TAS, veilleuse: G.lampe, chevet: { x: G.lampe.x + 14, y: G.lampe.y + 4 },
     chaise: { x: G.chaise.x, y: G.chaise.y }, ratelier: { x: G.ratelier.x, y: G.ratelier.y },
-    /** une place juste pour la lanterne, au milieu de la bonne zone (voir docs/SOLUTIONS.md quand la logique sera écrite) */
+    /** une place juste pour la lanterne, au milieu de la bonne zone (voir docs/SOLUTIONS.md) */
     juste: { x: LIT_X - 3, y: MUR + 68 }, trappe: { x: G.trappe.x, y: MUR + 12 },
     /** par où ils nous raccompagnent */
     retour: { x: 60, y: 346 },
     /** le coin : on sort de dessous le lit ; devant la flaque, à la distance où l'on s'y voit la tête */
     coin: { x: DX + 150, y: DY + 1500 }, miroir: { x: G.flaque.x, y: G.flaque.y - 36 },
   },
+  /** L'allée regarde le mur ; dans la loge, l'image remonte et la grille passe au premier plan. */
+  frames: [
+    { id: 'loge', rect: { x: G.loge.x0, y: MUR - 4, w: G.loge.x1 - G.loge.x0, h: N - MUR + 2 }, bounds: LOGE },
+    { id: 'nef', rect: { x: 0, y: N - 2, w: NEF.w, h: S + 4 - N }, bounds: NEF },
+    { id: 'coin', rect: COIN, bounds: COIN, ambience: AMBIANCE_COIN },
+  ],
   guet: { x: 604, y: N + 12, z: 196 } satisfies Vec3,
   floors: [{ poly: box(G.loge.x0, MUR, G.loge.x1, N), mat: 'dirt' }],
   drips: [], motes: 34,

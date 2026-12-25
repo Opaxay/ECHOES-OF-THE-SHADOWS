@@ -64,6 +64,8 @@ export const DEHORS: RoomDef = {
     // d'où la mère et l'enfant partent, et où l'autre enfant attend
     adieu: { x: 126, y: 253 }, attente: { x: 148, y: 212 },
   },
+  // une fenêtre ouverte et noire, à l'étage
+  guet: { x: 627, y: 207, z: 106 },
   floors: [{ poly: quad(P.seuil.x0, P.sud - 12, P.seuil.x1, P.sud), mat: 'wood' }], motes: 60,
 };
 /** Hauteur de la branche où l'oiseau se pose. */

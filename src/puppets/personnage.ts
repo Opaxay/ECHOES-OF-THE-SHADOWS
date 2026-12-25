@@ -14,6 +14,10 @@ export interface Instant {
   c: Record<string, Chaine>;
   /** variante du personnage, quand il en a (`Puppet.forme`) */
   forme?: number;
+  /** les points de l'autre, dans un geste à deux, vus de mon repère */
+  autre?: Record<string, P>;
+  /** la pose avant ses dernières retouches : elles se refont à chaque calcul */
+  brut?: PuppetPose;
   /** taille à laquelle on la montre (`Puppet.scale`) : la carrure peut en dépendre, pas seulement la grandeur */
   echelle?: number;
   /** ce que l'ombre porte malgré elle (`Puppet.mue`) : grandeur voulue, et ce qui en est montré */
@@ -35,6 +39,8 @@ export interface Personnage<S = unknown> {
   /** ce qui brûle dans ses mains, et avec quelle force (0..1) */
   flamme?(s: S, i: Instant): { o: P; v: number } | null;
   articulations(s: S): P[];
+  /** ce qu'un autre peut toucher ou tenir (gestes à deux) */
+  points?(s: S, i: Instant): Record<string, P>;
   /** éclat du contour dans un souvenir, 0..1. Défaut 1 */
   contour?: number;
 }

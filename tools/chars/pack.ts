@@ -19,7 +19,7 @@ export function pack(clips: Record<string, Baked>, base: string) {
   const r1 = (v?: V) => (v ? (v.map(q => Math.round(q * 10) / 10) as V) : 0), json: AtlasJson = { clips: {} };
   for (const { n, c, keys } of refs) {
     const pts: AtlasJson['clips'][string]['pts'] = {}; for (const k of ['flame', 'hand', 'bell'] as const) if (c.shots.some(q => q[k])) pts[k] = c.shots.map(q => r1(q[k]));
-    json.clips[n] = { fps: c.fps, loop: c.loop, ...(c.stride ? { stride: Math.round(c.stride * 10) / 10 } : {}), ...(c.events ? { events: c.events } : {}), frames: keys.map((k, i) => { const u = uniq.get(k)!, f = c.shots[i]!.frame; return [u.x, u.y, f.surface.albedo.w, f.surface.albedo.h, f.ax, f.ay]; }), pts };
+    json.clips[n] = { fps: c.fps, loop: c.loop, ...(c.over ? { over: c.over } : {}), ...(c.stride ? { stride: Math.round(c.stride * 10) / 10 } : {}), ...(c.events ? { events: c.events } : {}), frames: keys.map((k, i) => { const u = uniq.get(k)!, f = c.shots[i]!.frame; return [u.x, u.y, f.surface.albedo.w, f.surface.albedo.h, f.ax, f.ay]; }), pts };
   }
   // aplats : sans filtre, les répétitions se compressent deux à trois fois mieux ; les reliefs, eux, varient d'une ligne à l'autre
   mkdirSync(base.replace(/\/[^/]*$/, ''), { recursive: true }); for (const [c, filterType] of [['albedo', 0], ['geo', 2], ['mat', 0]] as const) savePng(s[c], `${base}.${c}.png`, 1, { filterType, deflateLevel: 9, deflateStrategy: 0 }); writeFileSync(`${base}.json`, JSON.stringify(json));

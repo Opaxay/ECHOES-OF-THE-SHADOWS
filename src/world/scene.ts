@@ -2,6 +2,7 @@
 import { VIEW_H, VIEW_W, type DrawSprite, type Frame, type Light, type Occluder, type PlacedObject, type RGB, type Scene, type Sonar, type Surface, type Vec2 } from '../core/types';
 import type { CharFrame, CharSet } from '../art/chars';
 import { voxelFrame } from '../art/voxsprite';
+import { MAX_BLOCKS, still } from './choix';
 import { clamp, lerp } from './geom';
 import { shapeOf } from './items';
 import { fireZ, smallFire } from './lantern';
@@ -34,8 +35,6 @@ function clipFrame(set: CharSet, name: string, cycle: number | null, seconds: nu
   const c = set[name], len = c?.frames.length; if (!c || !len) return null;
   return c.frames[cycle !== null ? ((Math.round(cycle * len) % len) + len) % len : c.loop ? Math.floor(seconds * c.fps) % len : Math.min(len - 1, Math.floor(seconds * c.fps))]!;
 }
-/** Il dort debout : un seul bloc suffit, ils peuvent être vingt dans la salle. */
-const still = (v: Watcher) => v.standing && v.state === 'dort';
 /** Points tièdes sous la cloche : au plus douze, les plus près du milieu de l'image. */
 function heat(w: GameWorld, mid: Vec2): Sonar['heat'] {
   const l = w.lamp, out: Sonar['heat'] = w.braziers.flatMap(b => (b.lit ? [{ pos: { ...b.pos, z: fireZ(b) }, r: smallFire(b) ? 9 : 17, k: smallFire(b) ? .7 : .95 }] : []));
@@ -45,7 +44,7 @@ function heat(w: GameWorld, mid: Vec2): Sonar['heat'] {
   return out.map(q => ({ q, d: Math.hypot(q.pos.x - mid.x, q.pos.y - q.pos.z - mid.y) })).sort((a, b) => a.d - b.d).slice(0, 12).map(o => o.q);
 }
 /** Le géant en trois cylindres (robe, épaules, cloche) : les sprites n'ont pas d'ombre, et la sienne doit se voir venir sur les murs. */
-const giant = (v: Watcher, at: Vec2, cap: number): Occluder[] => { const x = Math.cos(cap), y = Math.sin(cap) * .5; return still(v) ? [{ kind: 'cyl', x: at.x, y: at.y, r: 10, z0: 0, z1: v.anim.startsWith('sonneur') ? 46 : 60 }] : v.anim === 'sleep' ? [{ kind: 'cyl', x: at.x, y: at.y, r: 12, z0: 0, z1: 32 }] : [
+const giant = (v: Watcher, at: Vec2, cap: number): Occluder[] => { const x = Math.cos(cap), y = Math.sin(cap) * .5; return v.anim === 'sleep' ? [{ kind: 'cyl', x: at.x, y: at.y, r: 12, z0: 0, z1: 32 }] : [
   { kind: 'cyl', x: at.x, y: at.y, r: 8, z0: 0, z1: 40 }, { kind: 'cyl', x: at.x + x * 3, y: at.y + y * 3, r: 10, z0: 34, z1: 48 }, { kind: 'cyl', x: at.x + x * 9, y: at.y + y * 9, r: 7, z0: 46, z1: 66 },
 ]; };
 const sunken = new WeakMap<Frame, Frame[]>();
@@ -111,9 +110,8 @@ export function buildScene(w: GameWorld, a: number): Scene {
   }
   sprites.push(...w.extraSprites);
 
-  // ── lumières : la lanterne, puis ce qui éclaire le plus l'image ──
-  let lights = w.collectLights(true).map((l): Light => (l.id === 'lanterne' ? { ...l, pos: { ...mix2(w.lamp.prevShown, w.lamp.shown, a), z: lerp(w.lamp.prevShown.z, w.lamp.shown.z, a) } } : dark ? { ...l, intensity: l.intensity * (1 - dark) } : l));
-  if (lights.length > 6) { const out = (l: Light) => (l.id === 'lanterne' ? -1e9 : Math.hypot(Math.max(cam.x - l.pos.x, 0, l.pos.x - cam.x - VIEW_W), Math.max(cam.y - l.pos.y + l.pos.z, 0, l.pos.y - l.pos.z - cam.y - VIEW_H)) - l.radius * l.intensity + Math.hypot(l.pos.x - mid.x, l.pos.y - mid.y) * .1); lights = lights.sort((u, v) => out(u) - out(v)).slice(0, 6); }
+  // ── lumières : la lanterne, puis ce qui éclaire le plus l'image (choix.ts) ──
+  let lights = w.choix.lights(w.collectLights(true)).map((l): Light => (l.id === 'lanterne' ? { ...l, pos: { ...mix2(w.lamp.prevShown, w.lamp.shown, a), z: lerp(w.lamp.prevShown.z, w.lamp.shown.z, a) } } : dark ? { ...l, intensity: l.intensity * (1 - dark) } : l));
   const ember = w.snuffing.ember, particles = [...w.particles];
   if (ember > .02) { const e = w.lamp.shown; particles.push({ x: e.x, y: e.y, z: e.z, size: ember > .5 ? 2 : 1, color: [1, .5, .16], alpha: ember, glow: 1 }); const glow: Light = { id: 'braise', pos: e, radius: 22, color: [1, .42, .14], intensity: ember * .55, flicker: 1, castsShadow: false }; lights = [glow, ...lights].slice(0, 6); }
 
@@ -122,10 +120,8 @@ export function buildScene(w: GameWorld, a: number): Scene {
   const lit = w.ambience, day = w.semis.day, am = day < 1 ? { ...lit, sunColor: lit.sunColor.map(c => c * day) as RGB, shafts: lit.shafts.map(s => ({ ...s, strength: s.strength * day })) } : lit, k = 1 - dark, dim = (c3: RGB): RGB => [c3[0] * k, c3[1] * k, c3[2] * k];
   const ambience = dark ? { ...am, ambient: dim(am.ambient), ambientGround: dim(am.ambientGround), sunColor: dim(am.sunColor), fog: dim(am.fog), shafts: am.shafts.map(s => ({ ...s, strength: s.strength * k })) } : am;
   const post = { ...w.post, fade: Math.max(w.post.fade, w.heroFade), shake: w.post.shake + w.camera.shakePower, jolt: w.camera.jolt };
-  // seize blocs au plus : ceux qui touchent l'image
-  const far = (o: Occluder) => (o.kind === 'box' ? Math.hypot(Math.max(o.x0 - at.x, 0, at.x - o.x1), Math.max(o.y0 - at.y, 0, at.y - o.y1)) : Math.hypot(o.x - at.x, o.y - at.y) - o.r);
-  const near = c && !dark ? w.watchers.filter(v => v.pos.x > cam.x - 60 && v.pos.x < cam.x + VIEW_W + 60 && v.pos.y > cam.y - 60 && v.pos.y < cam.y + VIEW_H + 90) : [], shape = (v: Watcher) => giant(v, mix2(w.watcherAI.prevOf(v), v.pos, a), w.watcherAI.look(v).cap);
-  const giants = near.filter(v => !still(v)).slice(0, 3).flatMap(shape), rows = near.filter(still).flatMap(shape); // les dormeurs passent avec le décor : les plus proches d'abord
-  let occluders = rows.length ? [...w.room.occluders, ...rows] : w.room.occluders; const room = 16 - giants.length; if (occluders.length > room) occluders = [...occluders].sort((u, v) => far(u) - far(v)).slice(0, room); if (giants.length) occluders = [...occluders, ...giants];
+  // seize blocs au plus : les géants éveillés, puis ceux dont l'ombre compte (choix.ts)
+  const giants = c && !dark ? w.watchers.filter(v => !still(v) && v.pos.x > cam.x - 60 && v.pos.x < cam.x + VIEW_W + 60 && v.pos.y > cam.y - 60 && v.pos.y < cam.y + VIEW_H + 90).slice(0, 3).flatMap(v => giant(v, mix2(w.watcherAI.prevOf(v), v.pos, a), w.watcherAI.look(v).cap)) : [];
+  const occluders = [...w.choix.blocks(MAX_BLOCKS - giants.length), ...giants];
   return { roomId: w.room.id, cam, time: w.clock, ambience, lights, objects, occluders, screens: w.room.screens, sprites, puppets: dark > .98 ? [] : [...w.puppets.values()], particles, belief: w.beliefs.scene().slice(0, 8), heroShadow: { ...w.heroShadow(), pos: at }, post, ...(helm > 0 ? { sonar: { k: helm, waves: w.sons.waves, heat: heat(w, mid) } } : {}) };
 }

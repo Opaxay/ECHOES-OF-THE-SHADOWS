@@ -1,5 +1,5 @@
 import { VIEW_H, VIEW_W, type Rect, type Vec2 } from '../core/types';
-import { clamp, damp } from './geom';
+import { clamp, damp, smooth } from './geom';
 
 /** Avance un pixel entier vers sa vraie position. Il profite du pas des autres (`n` pixels dans le sens `dir`) et n'avance seul que s'il prend trop de retard. */
 function follow(px: number, real: number, n: number, dir: number, late: number): number {
@@ -15,6 +15,12 @@ export class Camera {
   /** coin haut-gauche, et sa valeur au pas précédent (interpolation) */
   pos: Vec2 = { x: 0, y: 0 }; prev: Vec2 = { x: 0, y: 0 };
   shakePower = 0;
+  /** cadrage demandé par la zone où se tient le héros ; `focus` passe avant */
+  private zone: { focus?: Partial<Vec2>; bounds?: Rect } | null = null; private gentle = 9; private slide = { x: 0, y: 0, t: 1, d: 1, on: false };
+  /** Change de cadre sans saut : l'écart entre les deux images se résorbe en `seconds`. */
+  frame(z: { focus?: Partial<Vec2>; bounds?: Rect } | null, seconds: number) { if (z?.bounds || this.zone?.bounds) Object.assign(this.slide, { t: 0, d: Math.max(.01, seconds), on: true }); this.zone = z; this.gentle = 0; }
+  get snapping() { return this.snapNext; }
+  private get frameBounds() { return this.zone?.bounds ?? this.bounds; }
   private lead: Vec2 = { x: 0, y: 0 }; private center: Vec2 = { x: 0, y: 0 }; private vel: Vec2 = { x: 0, y: 0 };
   private shakeT = 0; private shakeD = 1; private shakeP = 0; private snapNext = true;
 
@@ -32,7 +38,7 @@ export class Camera {
     // l'axe le plus rapide donne le pas, l'autre avance avec lui : une diagonale, pas un escalier
     const a = q.lead, b = a === 'x' ? 'y' : 'x'; if (Math.abs(d[b]) > Math.abs(d[a]) * 1.15) q.lead = b; const u = q.lead, v = u === 'x' ? 'y' : 'x', way = (n: number) => (Math.abs(n) > .01 ? Math.sign(n) : 0);
     h[u] = follow(h[u], at[u], 0, 0, .6); h[v] = follow(h[v], at[v], Math.abs(h[u] - old[u]), way(d[v]), 1.1); q.at = { ...at };
-    const top = h.y - up, sx = h.x - old.x, sy = top - q.top, B = this.bounds, hold = (n: number, lo: number, size: number, view: number, real: number) => (size <= view ? Math.round(real) : clamp(n, Math.round(lo), Math.round(lo + size - view))); q.top = top;
+    const top = h.y - up, sx = h.x - old.x, sy = top - q.top, B = this.frameBounds, free = this.slide.t < 1, hold = (n: number, lo: number, size: number, view: number, real: number) => (free ? n : size <= view ? Math.round(real) : clamp(n, Math.round(lo), Math.round(lo + size - view))); q.top = top;
     q.cam = { x: hold(follow(q.cam.x, cam.x, Math.abs(sx), Math.sign(sx), 1.25), B.x, B.w, VIEW_W, cam.x), y: hold(follow(q.cam.y, cam.y, Math.abs(sy), Math.sign(sy), 1.25), B.y, B.h, VIEW_H, cam.y) };
     return { cam: { ...q.cam }, hero: { ...h } };
   }
@@ -44,15 +50,16 @@ export class Camera {
     this.prev = { ...this.pos };
     // on regarde un peu plus haut que les pieds : ce sont les murs qui parlent
     this.lead.x = damp(this.lead.x, clamp(vel.x * .42, -36, 36) + look.x, 2.2, dt); this.lead.y = damp(this.lead.y, clamp(vel.y * .3, -20, 20) + look.y, 2.2, dt);
-    const want = this.focus ?? { x: hero.x + this.lead.x, y: hero.y - z * .8 - 34 + this.lead.y };
+    const f = this.zone?.focus, want = this.focus ?? { x: f?.x ?? hero.x + this.lead.x, y: f?.y ?? hero.y - z * .8 - 34 + this.lead.y }; this.gentle += dt;
     if (this.snapNext) { this.center = { ...want }; this.vel = { x: 0, y: 0 }; }
     else {
       // ressort critique : départ et arrivée doux ; plus lent quand la mise en scène guide le regard
-      const w = this.focus ? 3.2 : 6, e = Math.exp(-w * dt);
-      for (const k of ['x', 'y'] as const) { const d = this.center[k] - want[k], t = (this.vel[k] + w * d) * dt; this.vel[k] = (this.vel[k] - w * t) * e; this.center[k] = want[k] + (d + t) * e; }
+      for (const k of ['x', 'y'] as const) { const w = this.focus || f?.[k] !== undefined ? 3.2 : 3.2 + 2.8 * clamp(this.gentle / 1.5, 0, 1), e = Math.exp(-w * dt), d = this.center[k] - want[k], t = (this.vel[k] + w * d) * dt; this.vel[k] = (this.vel[k] - w * t) * e; this.center[k] = want[k] + (d + t) * e; }
     }
-    const b = this.bounds, fit = (c: number, lo: number, size: number, view: number) => (size <= view ? lo + (size - view) / 2 : clamp(c - view / 2, lo, lo + size - view));
+    const b = this.frameBounds, s = this.slide, fit = (c: number, lo: number, size: number, view: number) => (size <= view ? lo + (size - view) / 2 : clamp(c - view / 2, lo, lo + size - view));
     this.pos = { x: fit(this.center.x, b.x, b.w, VIEW_W), y: fit(this.center.y, b.y, b.h, VIEW_H) };
+    // les bornes ont changé d'un coup : l'image y va en glissant
+    if (this.snapNext) s.t = 1; if (s.t < 1) { if (s.on) { s.on = false; s.x = this.prev.x - this.pos.x; s.y = this.prev.y - this.pos.y; } s.t = Math.min(1, s.t + dt / s.d); const k = 1 - smooth(s.t); this.pos.x += s.x * k; this.pos.y += s.y * k; }
     // la cible ne s'éloigne pas au-delà des bornes, sinon la caméra « colle » au bord en revenant
     this.center.x = clamp(this.center.x, b.x + Math.min(b.w, VIEW_W) / 2, Math.max(b.x + b.w / 2, b.x + b.w - VIEW_W / 2)); this.center.y = clamp(this.center.y, b.y + Math.min(b.h, VIEW_H) / 2, Math.max(b.y + b.h / 2, b.y + b.h - VIEW_H / 2));
     if (this.snapNext) { this.prev = { ...this.pos }; this.snapNext = false; this.px.fresh = true; }

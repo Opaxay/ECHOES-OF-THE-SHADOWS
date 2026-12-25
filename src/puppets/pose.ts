@@ -22,6 +22,8 @@ export interface Anim {
   reprise?: number;
   /** px par seconde (échelle 1) à donner à `x` pour que les pieds ne glissent pas */
   vitesse?: number;
+  /** px par seconde (échelle 1) à donner à `z` : grimper */
+  monte?: number;
   /** raccord par défaut en secondes : court pour un sursaut, long pour un abandon */
   fondu?: number;
   evts?: Evenement[];

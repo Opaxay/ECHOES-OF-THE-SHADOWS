@@ -14,7 +14,7 @@ const rampe = (t: string): RGB[] => t.split(' ').map(h => [0, 2, 4].map(i => par
 const ton = (r: RGB[], t: number): RGB => r[Math.max(0, Math.min(r.length - 1, Math.floor(t * r.length)))]!;
 const hacher = (x: number, y: number, s: number) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s + 7, 2246822519); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const lisse = (x: number, y: number, s: number) => { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b); return (hacher(i, j, s) * (1 - u) + hacher(i + 1, j, s) * u) * (1 - v) + (hacher(i, j + 1, s) * (1 - u) + hacher(i + 1, j + 1, s) * u) * v; };
-const VERT = rampe('101c2c 1c3440 305450 507c5c 84a470'), CORDE = rampe('2a1c28 50383a 80604c b08c62 dcbc84'), FER = rampe('17142a 2c2a42 4a4a62 74768a a8a8b0'), BOIS = rampe('2a1a2c 4c2e3a 744a48 9c6c58 c4946c'), TOILE = rampe('4a4868 686582 878296 a59fa6 beb6b2 d3c9bb e4d9c4');
+const NUIT = rampe('0c0a1c 14102a 1c1838 262248'), VERT = rampe('101c2c 1c3440 305450 507c5c 84a470'), CORDE = rampe('2a1c28 50383a 80604c b08c62 dcbc84'), FER = rampe('17142a 2c2a42 4a4a62 74768a a8a8b0'), BOIS = rampe('2a1a2c 4c2e3a 744a48 9c6c58 c4946c'), TOILE = rampe('4a4868 686582 878296 a59fa6 beb6b2 d3c9bb e4d9c4');
 
 /** Étapes d'un volet qui se rabat. */
 export const VOLET = 4;
@@ -32,12 +32,18 @@ export function lampion(dx: number, fil: number): Frame {
   lampions.set(dx, f = image(w, h, (x, z) => { const i = x - m - dx + 2; if (z < 7 && i >= 0 && i < 5) { const c = FORME[6 - z]![i]!; return c === '.' ? null : { c: ton(FER, c === 'f' ? .6 : .2), nz: .3 }; } const v = (h - 1 - z) / fil; return z >= 7 && x === m + Math.round(dx * v) ? { c: ton(CORDE, z % 3 ? .45 : .25) } : null; })); return f;
 }
 
+/** La pièce derrière la fenêtre en saillie quand il n'y a plus personne : volets tirés au fond, un reste de bleu sur la croisée. Même arc que le décor peint. Ancre en bas à gauche. */
+export const PIECE_VIDE = image(53, 52, (x, z) => {
+  const u = x - 26, haut = 51.5 - (1 - Math.sqrt(Math.max(0, 1 - (u / 27) ** 2))) * 14.6; if (z < 1 || z > haut) return null; const lame = z % 5 === 0 ? .1 : 0, croisee = Math.abs(x - 23) < .8 && z > 6 || Math.abs(z - 24) < .7 && Math.abs(x - 23) < 12;
+  return { c: ton(NUIT, .34 + z / 50 * .3 - lame - (croisee ? .3 : 0) + (lisse(x * .12, z * .1, 12) - .5) * .3), nz: .1 };
+}, 0);
+
 /** Un brin de corde vu de loin : deux pixels. */
 export const BRIN = [0, 1].map(k => image(2, 1, x => ({ c: ton(CORDE, k ^ x ? .75 : .4), nz: .4 }), 0));
 /** La corde qui retient la barricade : du taquet, en bas (l'ancre), jusqu'à `w` px de côté et `h` px plus haut. `fleche` : elle tremble. */
 const cables = new Map<number, Frame>();
 export function cable(w: number, h: number, fleche: number): Frame {
-  let f = cables.get(fleche); if (f) return f; const m = 6 + Math.max(0, -w); f = image(Math.abs(w) + 12, h, (x, z) => { const u = z / (h - 1), X = m + w * u + Math.sin(u * Math.PI) * fleche; return Math.abs(x - X) < 1 ? { c: ton(CORDE, (z + (x > X ? 1 : 0)) % 3 ? .66 : .36), nz: .3 } : null; }, m); cables.set(fleche, f); return f;
+  let f = cables.get(fleche); if (f) return f; const m = 6 + Math.max(0, -w); f = image(Math.abs(w) + 12, h, (x, z) => { const u = z / (h - 1), X = m + w * u + Math.sin(u * Math.PI) * fleche; return Math.abs(x - X) < 1 ? { c: ton(CORDE, x > X ? .2 : z % 4 ? .46 : .32), nz: .1 } : null; }, m); cables.set(fleche, f); return f;
 }
 
 /** Manivelle du treuil, huit positions. */

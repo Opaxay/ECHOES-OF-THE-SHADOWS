@@ -57,12 +57,22 @@ export interface VoxelModel {
 }
 export type ItemId = 'balle' | 'chaise' | 'cerfvolant' | 'manteau' | 'seau' | 'pot' | 'bois_cerf' | 'cage' | 'chandelier' | 'branche'
   // épisode 2 : drap plié (il se tend sur une corde), manteau d'homme, chapeau à large bord
-  | 'drap' | 'grand_manteau' | 'chapeau';
+  | 'drap' | 'grand_manteau' | 'chapeau'
+  // épisode 3 : petite robe sur un manche de balai
+  | 'habit'
+  // épisode 4, tous plats, à poser de face : pantin sur sa tige, lune de papier, cape ouverte, perche et sa frise
+  | 'mannequin' | 'cerceau' | 'cape_theatre' | 'perche'
+  // épisode 5 : grand cerf-volant (à pendre de face), bobine de fil
+  | 'grand_cerfvolant' | 'bobine';
 export type PropId = 'poupee' | 'panier' | 'patere' | 'tas_puits' | 'brasero' | 'roue' | 'cruche' | 'bougie'
   // épisode 2 : échelle de couvreur ; barque sur ses tréteaux ; les affaires d'un homme, assemblées debout ; lampe à huile d'appui de fenêtre
   | 'echelle_toit' | 'barque' | 'tas_barque' | 'lampe_fenetre'
   // le petit tas de la niche, dans la maison
-  | 'tas_niche';
+  | 'tas_niche'
+  // épisode 3 : la petite cloche ; châle sur un dossier (même place, même cran que la chaise) ; robe et cloche sur leur chariot ; râtelier à éteignoirs ; pans de grille (128 px, pour l'ombre seule)
+  | 'cloche_petite' | 'chale' | 'chariot' | 'ratelier' | 'grille' | 'grille_trou' | 'grille_tordue'
+  // deux tas : les affaires d'un lampiste (sans ombre à elles), celles d'un fondeur (place juste du tas du puits, mur à 22 px) ; épisode 4 : la lampe de rampe à ses trois hauteurs (flamme à 14, 38, 62)
+  | 'tas_lampiste' | 'tas_fondeur' | 'lampe_rampe' | 'lampe_rampe_mi' | 'lampe_rampe_haut';
 /** 0 = debout, 1 = à l'envers, 2 = couché (haut du modèle vers +x local) */
 export type Flip = 0 | 1 | 2;
 /** Orientation : 16 pas de 22,5°, sens horaire vu de dessus. */
@@ -127,9 +137,18 @@ export interface RoomDef {
   /** matière du sol pour les pas, par polygone ; sinon 'stone' */
   floors?: { poly: Vec2[]; mat: FloorMat }[];
   drips?: Vec3[]; motes?: number;
+  /** portée de la lanterne dans ce lieu, px (défaut 150) : une scène a besoin de plus, l'ombre s'y écarte loin de la lampe */
+  reach?: number;
   /** zones de silence : voir SilenceZone. Rares, sinon elles ne disent plus rien. */
   silences?: SilenceZone[];
+  /** zones de cadrage : voir FrameZone. La première qui contient le héros l'emporte */
+  frames?: FrameZone[];
 }
+/**
+ * Tant que le héros est dans `rect`, la caméra vise `focus` (un seul axe donné : elle le suit sur l'autre) sans sortir de `bounds`, et l'air glisse vers `ambience`
+ * (ce qui n'y est pas vient du lieu), le tout en `seconds` (défaut 1,4). `camera.focus` écrit par le niveau ou un souvenir passe avant ; `camera.snap()` après une téléportation tranche net.
+ */
+export interface FrameZone { id: string; rect: Rect; focus?: Partial<Vec2>; bounds?: Rect; ambience?: Partial<Omit<Ambience, 'echo'>>; seconds?: number }
 export type FloorMat = 'stone' | 'water' | 'wood' | 'cloth' | 'dirt' | 'shadow';
 
 // ───────────────────────── HABITANTS-OMBRES (marionnettes articulées) ─────────────────────────
@@ -251,7 +270,7 @@ export interface Input extends InputState {
 }
 
 // ───────────────────────── AUDIO ─────────────────────────
-export type MusicId = 'toits' | 'cour' | 'arche' | 'matin' | 'menu' | 'puits' | 'lavoir' | 'maison' | 'theatre' | 'veilleur' | 'echo' | 'ciel' | 'silence';
+export type MusicId = 'generique' | 'coulisses' | 'salle' | 'dessous' | 'grenier' | 'atelier' | 'porte' | 'route' | 'attelage' | 'dortoir' | 'fonderie' | 'lampes' | 'toits' | 'cour' | 'arche' | 'matin' | 'menu' | 'puits' | 'lavoir' | 'maison' | 'theatre' | 'veilleur' | 'echo' | 'ciel' | 'silence';
 export type SfxId =
   | 'step_stone' | 'step_water' | 'step_wood' | 'step_cloth' | 'step_dirt' | 'step_shadow'
   | 'lantern_light' | 'lantern_put' | 'lantern_take' | 'lantern_veil' | 'lantern_snuff'
@@ -277,7 +296,15 @@ export type SfxId =
   // la laveuse du souvenir : un cri à elle
   | 'washer_scream'
   // l'enfant appelle, toujours les deux mêmes notes. Prises 1-2 joyeux, 3-4 derrière une porte, 5-6 tout bas, 7-8 dehors, tout près : choisir avec `takes`
-  | 'child_two';
+  | 'child_two'
+  // l'étage : jeune garçon (souffle retenu : 1-2 il attend, 3 deux prises d'air, 4 il lâche tout ; rire étouffé ; cri : 1 bref, 2 long), celui qui souffre (souffle : 1-2 qui coûte, 3-4 apaisé ; plainte ; soulagement),
+  // l'ancien (toux ; grognement : 1 « va, va », 2 il approuve, 3 il réfléchit), une respiration entière de géant endormi
+  | 'boy_breath' | 'boy_laugh' | 'boy_cry' | 'sufferer_breath' | 'sufferer_moan' | 'sufferer_relief' | 'elder_cough' | 'elder_grunt' | 'breath_giant'
+  // le bronze : mettre et ôter la petite cloche ; l'onde qui revient de la pierre ; la cloche de l'heure (couvre tout 1,7 s, puis une main l'étouffe) ; braises (boucle) ; porte de bronze poussée (1-2 elle cède d'un pas, 3 elle va au bout) ;
+  // fer qu'on tord (1-2 effort sans effet, 3 il cède à .6 s) ; lampe froide (1-6 une seule, 7-8 tout le mur en cinq secondes)
+  | 'helm_on' | 'helm_off' | 'ping' | 'hour' | 'coals' | 'bronze_push' | 'iron_bend' | 'lamp_tick'
+  // le rond : coeur et sommeil (boucles : `rate` change le pas, pas la hauteur ; trois battements par souffle quand le coeur est à .7), bronze qui glisse (boucle), grande cloche (trois prises, une seule sert), souffles, cloches posées, oiseau, manteau qui s'affaisse
+  | 'heart' | 'sleep_breath' | 'bronze_slide' | 'great_bell' | 'breaths_out' | 'bells_down' | 'dawn_bird' | 'crumple';
 /**
  * SILENCE VOULU : le monde se coupe pour faire ressentir. `depth` 1 = plus rien du tout. `fade` en s, 0 = coupure nette, queue de réverbération comprise.
  * `keep` : ce qui reste audible ; 'corps' = pas, manteau, anse de la lanterne, gestes des mains.
@@ -289,6 +316,12 @@ export interface SfxOpts { /** surface touchée : un objet posé ou lâché sonn
 export interface AudioEngine {
   unlock(): Promise<void>;     // au premier geste du joueur
   music(id: MusicId, fade?: number): void;
+  /** prépare un morceau (chargé, décodé) sans le jouer, pour qu'il parte à l'instant où on le demandera */
+  musicReady?(id: MusicId): void;
+  /** secondes écoulées dans le morceau en cours, null si rien ne sonne */
+  musicTime?(): number | null;
+  /** morceau à couplets : quitte le couplet en cours pour le couplet `n` (0 au départ) à la fin de la phrase qui sonne. Sans effet sur les autres morceaux */
+  musicPart?(n: number): void;
   /** tension 0..1 : ajoute les couches de danger par-dessus la musique du lieu ; `from` = le veilleur éveillé le plus proche, d'où vient le battement */
   tension(v: number, from?: Vec2 | null): void;
   /** silence voulu ; null = le monde revient en `back` secondes. Passe au-dessus de la musique, des fonds, des boucles et des effets. */
@@ -303,7 +336,10 @@ export interface AudioEngine {
   listener(x: number, y: number): void;
   volumes(v: { master: number; music: number; sfx: number }): void;
   update(dt: number): void;
-  /** entrée dans un lieu (LevelId) : réverbération et fonds sonores. Sans cet appel, le lieu se devine à la musique demandée. */
+  /**
+   * entrée dans un lieu (LevelId) : réverbération et fonds sonores. Sans cet appel, le lieu se devine à la musique demandée.
+   * `place('frise/lavoir')` : un pan de décor qui a l'air d'un autre lieu. L'air y glisse en quatre secondes ; silences, boucles et musique ne bougent pas.
+   */
   place?(level: string): void;
 }
 

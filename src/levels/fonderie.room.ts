@@ -32,7 +32,8 @@ export const FONDERIE_GEO = {
   gabarits: [[166, 46], [202, 45], [238, 46], [274, 44], [310, 45], [342, 38], [366, 20]] as [number, number][],
   relief: { x0: 416, x1: 546, z0: 20, z1: 122 },
   /** les deux battants coulissent de `course` px chacun, derrière les jambages */
-  porte: { cx: CX, x0: 575, x1: 1005, course: 42, anneaux: [CX - 128, CX + 128] },
+  porte: { cx: CX, x0: 575, x1: 1005, course: 42, anneaux: [CX - 128, CX + 128],
+    /** le troisième, à hauteur d'enfant */ petit: { x: CX - 20, z: 27 } },
   /** le moule : contour du puits x K */
   moule: { cx: CX, y0: NORD, k: K, x0: CX + (PUITS_GEO.rim.x0 - PUITS_GEO.cx) * K, x1: CX + (PUITS_GEO.rim.x1 - PUITS_GEO.cx) * K, yc: NORD + (PUITS_GEO.rim.y - PUITS_GEO.wallY) * K, y1: NORD + (PUITS_GEO.rim.south - PUITS_GEO.wallY) * K,
     /** tache de jour froid : la même que dans la première salle du jeu */
@@ -56,7 +57,9 @@ export const FONDERIE_GEO = {
   /** chapes de terre enterrées à mi-corps le long de la rigole : x, y, rayon, hauteur ; la dernière, petite, est cassée et vide : on l'enjambe */
   chapes: [{ x: 300, y: 362, r: 17, h: 30 }, { x: 356, y: 362, r: 17, h: 30 }, { x: 412, y: 362, r: 17, h: 30 }, { x: 468, y: 362, r: 17, h: 30 }, { x: 514, y: 360, r: 9, h: 5 }],
   /** la goutte tombe du haut sur le seau retourné ; entre elle et le bas-relief pend la poche de coulée */
-  goutte: { x: 482, y: 262, z: 210 }, poche: { x: 482, y: 196, z0: 40, z1: 58, r: 9 },
+  goutte: { x: 482, y: 262, z: 210 },
+  /** une autre, juste après, tombe ailleurs, dans une flaque : le trou noir de la poche saute d'une place à l'autre */
+  goutte2: { x: 436, y: 252, z: 210 }, poche: { x: 482, y: 196, z0: 40, z1: 58, r: 9 },
 } as const;
 const G = FONDERIE_GEO, M = G.moule;
 
@@ -127,10 +130,16 @@ export const FONDERIE: RoomDef = {
     seau: { x: G.goutte.x, y: G.goutte.y }, chariot: { x: G.chariot.x, y: G.chariot.crans[G.chariot.depart] },
     /** les deux qui tiennent la porte */
     geant_o: { x: G.porte.anneaux[0], y: 166 }, geant_e: { x: G.porte.anneaux[1], y: 166 },
-    sortie: { x: CX, y: 156 },
+    /** reprises, la porte une fois ouverte */
+    ouverte: { x: 756, y: 232 }, chasse: { x: 506, y: 268 },
   },
   floors: [
     { poly: box(26, 270, 560, 478), mat: 'dirt' }, { poly: ring(M.jour.x, 452, 300, 24, 16), mat: 'dirt' },
+  ],
+  frames: [
+    // toute la porte à la fois, tant qu'on est devant ; puis le bas-relief et ce qui goutte devant lui
+    { id: 'porte', rect: { x: 632, y: 130, w: 330, h: 158 }, focus: { x: CX, y: 143 }, seconds: 1.8 },
+    { id: 'relief', rect: { x: 408, y: 130, w: 160, h: 152 }, focus: { y: 152 } },
   ],
   drips: [{ x: 700, y: 420, z: 220 }, { x: 206, y: 440, z: 200 }, { x: 1036, y: 260, z: 200 }],
   motes: 30,

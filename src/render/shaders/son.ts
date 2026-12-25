@@ -12,7 +12,7 @@ const vec3 ETHER[7] = vec3[7](vec3(0), vec3(.070, .098, .240), vec3(.110, .225, 
 export const SOUND_FS = HEAD + GB_READ + TONES + /* glsl */ `
 uniform sampler2D u_sw0, u_sw1, u_shade; uniform ivec2 u_shake; uniform int u_shadeOn; uniform float u_time, u_soft;
 uniform int u_nW; uniform vec4 u_w[8], u_wv[8]; // source et portée ; chemin du front, âge, force
-uniform float u_hard[17];
+uniform float u_hard[17]; uniform int u_nB; uniform vec4 u_bRect[8], u_bA[8];
 out vec4 o;
 #define SW(t, o) texelFetch(t, clamp(v + (o), ivec2(0), ivec2(479, 269)), 0)
 const ivec2 E = ivec2(1, 0), S = ivec2(0, 1);
@@ -20,14 +20,14 @@ bool mute(vec4 g) { return kindOf(g) == SPRITE && g.a > 0.; }
 vec4 g2At(ivec2 v) { return texelFetch(u_g2, clamp(v, ivec2(0), ivec2(479, 269)), 0); }
 vec3 nAt(ivec2 v) { return normalOf(texelFetch(u_g1, clamp(v, ivec2(0), ivec2(479, 269)), 0)); }
 /** Écart entre deux pixels voisins : > 0, une surface passe devant l'autre (a devant : 1, b devant : 2). */
-int cut(ivec2 a, ivec2 b, vec4 ga, vec4 gb) {
+int cut(ivec2 a, ivec2 b, vec4 ga, vec4 gb, vec3 na, vec3 nb) {
   int ka = kindOf(ga), kb = kindOf(gb); if (kb == VOID) return ka == VOID ? 0 : 1; if (ka == VOID) return 2;
-  vec3 A = worldOf(a, zOf(ga)), B = worldOf(b, zOf(gb)), D = B - A;
-  bool same = ka == kb && ga.a == gb.a; if (same && min(abs(dot(nAt(a), D)), abs(dot(nAt(b), D))) < (ka >= SPRITE ? 3.6 : 2.2)) return 0;
-  if (!same && ka < SPRITE && kb < SPRITE && min(abs(dot(nAt(a), D)), abs(dot(nAt(b), D))) < 2.2) return 0;
+  vec3 A = worldOf(a, zOf(ga)), B = worldOf(b, zOf(gb)), D = B - A; float off = min(abs(dot(na, D)), abs(dot(nb, D)));
+  bool same = ka == kb && ga.a == gb.a; if (same && off < (ka >= SPRITE ? 3.6 : 2.2)) return 0;
+  if (!same && ka < SPRITE && kb < SPRITE && off < 2.2) return 0;
   return ka >= SPRITE && kb < SPRITE ? 1 : kb >= SPRITE && ka < SPRITE ? 2 : A.y >= B.y ? 1 : 2;
 }
-float fold(ivec2 a, ivec2 b) { vec4 ga = g2At(a), gb = g2At(b); return cut(a, b, ga, gb) > 0 ? 0. : 1. - dot(nAt(a), nAt(b)); }
+float fold(ivec2 a, ivec2 b) { vec3 na = nAt(a), nb = nAt(b); return cut(a, b, g2At(a), g2At(b), na, nb) > 0 ? 0. : 1. - dot(na, nb); }
 /** Pli le long d'un axe : le plus fort de trois écarts qui se suivent, pour qu'un joint d'un pixel ne fasse pas deux traits. */
 float crease(ivec2 v, ivec2 d) { float m = fold(v - d, v); if (m < .02) return 0.; return m > fold(v - 2 * d, v - d) && m >= fold(v, v + d) ? m : 0.; }
 /** De combien avance-t-on dans la direction u quand on glisse d'un pixel d'écran sur une surface de normale N ? Un trait d'un pixel en dépend. */
@@ -42,21 +42,19 @@ void main() {
   // matière : ce qui brille sonne, le tissu étouffe
   float wet = g1.b, hard = kind == CLOTH ? 0. : kind == VOXEL ? u_hard[int(g2.a * 255. + .5) - 1] : kind == SPRITE ? (wet > .1 ? 1. : .15) : .5 + .5 * smoothstep(.1, .3, wet) * (1. - smoothstep(.62, .8, wet)); bool water = wet > .75 && N.z > .5;
 
-  float edge = 0.;
-  if (cut(v, v - E, g2, gw) == 1 || cut(v, v + E, g2, ge) == 1 || cut(v, v - S, g2, gn) == 1 || cut(v, v + S, g2, gs) == 1) edge = 1.;
-  else if (!water) {
-    float c = max(crease(v, E), crease(v, S)); float lo = kind == CLOTH ? .03 : kind >= SPRITE ? .22 : .035;
-    if (c > lo) edge = kind >= SPRITE ? .62 : mix(.55, .95, smoothstep(.06, .5, c));
-  }
-
   // habitants-ombres : le son les traverse sans rien y trouver ; leur bord tremble au passage
   float shade = 0.; bool wall = u_shadeOn > 0 && kind < SPRITE && (g1.a > .5 || (u_shadeOn > 1 && N.z > .6 && P.z < 3.));
 
+  vec4 s0 = SW(u_sw0, 0), s1 = SW(u_sw1, 0), hole0 = vec4(1), hole1 = vec4(1); bool heard = false;
+  for (int i = 0; i < u_nW; i++) { float d = length(P - u_w[i].xyz) + 1e-3; heard = heard || (d <= u_w[i].w && u_wv[i].x > d && (i < 4 ? s0[i] : s1[i - 4]) >= .5); }
+  if (!heard) return; // aucun bruit n'est arrivé jusqu'ici : rien à chercher
+
   // une même surface continue-t-elle dans les quatre directions ? Sinon son bord n'est pas celui d'un trou.
-  bvec4 on = bvec4(cut(v, v - E, g2, gw) == 0, cut(v, v + E, g2, ge) == 0, cut(v, v - S, g2, gn) == 0, cut(v, v + S, g2, gs) == 0);
-  vec4 s0 = SW(u_sw0, 0), s1 = SW(u_sw1, 0), hole0 = vec4(1), hole1 = vec4(1);
+  ivec4 near = ivec4(cut(v, v - E, g2, gw, N, nAt(v - E)), cut(v, v + E, g2, ge, N, nAt(v + E)), cut(v, v - S, g2, gn, N, nAt(v - S)), cut(v, v + S, g2, gs, N, nAt(v + S))); bvec4 on = equal(near, ivec4(0));
   #define HOLE(b, o) if (b) { hole0 = min(hole0, SW(u_sw0, o)); hole1 = min(hole1, SW(u_sw1, o)); }
   if (kind < SPRITE) { HOLE(on.x, -E) HOLE(on.y, E) HOLE(on.z, -S) HOLE(on.w, S) }
+  float known = 0.; // dans une forme reconnue, le bord du trou reste vif tant que le dessin vit
+  for (int i = 0; i < u_nB; i++) { vec4 b = u_bRect[i]; bool ground = u_bA[i].y > .5; vec2 p = abs((ground ? P.xy : P.xz) - b.xy - b.zw * .5) - b.zw * .5; if ((ground ? N.z : N.y) > .5 && max(p.x, p.y) < 3.) known = max(known, u_bA[i].x); }
   float line = 0., fill = 0., shiver = 0.; vec3 F = N.z > .78 ? vec3(0, 0, 1) : N.y > .78 ? vec3(0, 1, 0) : N; // l'usure de la pierre ne doit pas hacher les cercles
   for (int i = 0; i < u_nW; i++) {
     vec3 L = P - u_w[i].xyz; float d = length(L) + 1e-3, reach = u_w[i].w, R = u_wv[i].x, age = u_wv[i].y, pw = u_wv[i].z; if (d > reach || R <= d) continue;
@@ -64,24 +62,30 @@ void main() {
     float t = age * (1. - d / R), fall = 1. - smoothstep(.45, 1., d / reach), big = smoothstep(.35, .8, pw); // t : depuis quand le front est passé ici
     float rem = max(0., 1. - t / ((.62 + .78 * sqrt(pw)) * mix(.6, 1.45, hard))), hit = u_soft > 0. ? smoothstep(0., .12, t) * exp(-t / .2) * .3 : exp(-t / (.045 + .05 * pw));
     float k = fall * (.2 + .8 * smoothstep(-.18, .05, dot(N, -L / d))) * (.66 + .34 * sqrt(pw));
-    line = max(line, k * (rem * .72 + hit * .6));
+    line = max(line, k * (rem * .72 + hit * mix(.16, .6, big))); // un pas ne claque pas : il y en a quatre par seconde
     // un grand bruit remplit aussi les surfaces : cercles à pas égal (chacun à même distance de la source), semis, et le bord net des trous
     float body = 0.;
     if (kind < SPRITE) {
       float gap = water ? 7. : kind == CLOTH ? 12. : hard > .8 && F.z < .9 ? 5. : 9.; vec3 T = L - F * dot(L, F); float rho = length(T) + 1e-3, f = (rho + (water ? 1.5 * sin(P.x * .21 + P.y * .3) : 0.)) / gap;
       body = max(step(abs(f - floor(f + .5)) * gap, .5 * slide(T / rho, F)) * .56, step(.42, dz) * .34); if (hole < .5) body = 1.;
     } else if (hard > .6) { float f = d / 4.; body = step(abs(f - floor(f + .5)) * 4., .5 * slide(L / d, N)) * .56; }
-    fill = max(fill, big * k * body * (rem * .72 + hit * .8));
+    fill = max(fill, big * k * body * (max(rem * .72, hole < .5 ? known * .9 * smoothstep(0., .25, rem) : 0.) + hit * .8));
     // le front lui-même, un fil qui balaie sols et murs
     fill = max(fill, step(abs(R - d - .5), .5 * slide(L / d, N) + .5) * fall * mix(.34, .8, big) * (u_soft > 0. ? .5 : 1.));
     shiver = max(shiver, (1. - smoothstep(.3, .55, t)) * fall);
+  }
+  float edge = 0.;
+  if (any(equal(near, ivec4(1)))) edge = 1.;
+  else if (!water && line > fill) {
+    float c = max(crease(v, E), crease(v, S)); float lo = kind == CLOTH ? .03 : kind >= SPRITE ? .22 : .035;
+    if (c > lo) edge = kind >= SPRITE ? .62 : mix(.55, .95, smoothstep(.06, .5, c));
   }
   float val = max(line * edge, fill);
   if (wall) {
     float w = floor(u_time * 24.), a = 3.2 * shiver * shiver; ivec2 off = ivec2(int(floor((hash(vec2(float(r.y >> 1), w)) - .5) * 2. * a + .5)), int(floor((hash(vec2(float(r.x >> 2), w + 7.)) - .5) * a + .5)));
     #define SH(d) step(.4, texelFetch(u_shade, clamp(v + u_shake + off + (d), ivec2(0), ivec2(479, 269)), 0).r)
     shade = SH(ivec2(0)); float rim = shade < .5 ? max(max(SH(E), SH(-E)), max(SH(S), SH(-S))) : 0.;
-    val = max(val * (1. - shade), rim * shiver * .95);
+    val = max(val * (1. - shade), rim * shiver * .82);
   }
   int tone = int(clamp(floor(val * 6.4 + .5 + dz * .9 * step(.01, val)), 0., 6.));
   o = vec4(ETHER[tone], val);

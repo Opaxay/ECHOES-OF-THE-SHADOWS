@@ -6,10 +6,13 @@ import { impact, sfxPath, type Clip, type Loader } from './loader';
 import { TAKES } from './manifest';
 
 export type ClipId = SfxId | keyof typeof EXTRA;
-/** Où l'oreille place un son, `dx, dy` en px depuis le héros. La distance retire de la force, puis de la clarté, et laisse la réverbération. */
-export function hear(dx: number, dy: number, reach = 150) {
-  const d = Math.hypot(dx, dy * 1.25), g = 1 / (1 + (d / reach) ** 1.7);
-  return { gain: d > reach * 7 ? 0 : g, wet: Math.sqrt(g), pan: .8 * Math.tanh(dx / 150), cutoff: clamp(19000 * Math.exp(-Math.max(0, d - 50) / (reach * 1.7)), 700, 19000) };
+/**
+ * Où l'oreille place un son, `dx, dy` en px depuis le héros. La distance retire de la force, puis de la clarté, et laisse la réverbération.
+ * `helm` : sous la petite cloche on ne se fie plus qu'à cela, tout porte plus loin et le côté se dit plus nettement.
+ */
+export function hear(dx: number, dy: number, reach = 150, helm = 0) {
+  reach *= 1 + .35 * helm; const d = Math.hypot(dx, dy * 1.25), g = 1 / (1 + (d / reach) ** 1.7);
+  return { gain: d > reach * 7 ? 0 : g, wet: Math.sqrt(g), pan: (.8 + .15 * helm) * Math.tanh(dx / (150 - 40 * helm)), cutoff: clamp(19000 * Math.exp(-Math.max(0, d - 50) / (reach * 1.7)), 700, 19000) };
 }
 interface Voice { id: string; rank: number; bus: Mix['bus']; src: AudioBufferSourceNode; out: GainNode; tail: AudioNode; end: number; /** passage à côté du rideau, pour un son qu'un silence épargne */ aside: GainNode | null }
 /** Voix à la fois. Au-delà, la moins importante cède ; et le décor n'entre plus dès que la scène est occupée. */
@@ -67,9 +70,11 @@ export class Voices {
     const under = o.on && LANDS.has(id) ? SURFACE[o.on] : undefined; if (under) this.play(under.layer, { x: o.x, y: o.y, gain: (o.gain ?? 1) * under.gain, delay: o.delay });
     if (id.startsWith('step_') || id === 'splash') this.walk(id, o);
   }
+  /** fait par le héros lui-même */
+  private own(o: SfxOpts) { return o.x === undefined || Math.hypot(o.x - this.ear.x, (o.y ?? this.ear.y) - this.ear.y) < 30; }
   /** Ce qui accompagne parfois un pas : manteau, anse, bois qui cède, semelle qui rend l'eau. */
   private walk(id: ClipId, o: SfxOpts) {
-    const own = o.x === undefined || Math.hypot(o.x - this.ear.x, (o.y ?? this.ear.y) - this.ear.y) < 30, now = this.g.now, add = (what: ClipId, gain: number, late = 0) => this.play(what, { x: o.x, y: o.y, gain: (o.gain ?? 1) * gain, delay: (o.delay ?? 0) + Math.random() * late }), wet = this.soaked - now;
+    const own = this.own(o), now = this.g.now, add = (what: ClipId, gain: number, late = 0) => this.play(what, { x: o.x, y: o.y, gain: (o.gain ?? 1) * gain, delay: (o.delay ?? 0) + Math.random() * late }), wet = this.soaked - now;
     if (own && (id === 'step_water' || id === 'splash')) this.soaked = Math.max(this.soaked, now + (id === 'splash' ? 7 : 4)); if (id === 'splash' || !own || id === 'step_shadow') return;
     // un seul de ces compagnons à la fois, et le plus souvent aucun : un pas sur sept
     const r = Math.random(); if (wet > 0 && id !== 'step_water') { if (r < .5) add('pas_mouille', .3 + .7 * Math.min(1, wet / 6)); } else if (r < .08) add('cape', .6 + Math.random() * .4, .05); else if (r < .12 && this.carrying) add('lantern_swing', .6, .12); else if (r > .97 && id === 'step_wood') add('fond_craque', .5, .06);
@@ -91,7 +96,7 @@ export class Voices {
 
   private start(id: ClipId, mix: Mix, clip: Clip, o: SfxOpts, at: number, spared: boolean) {
     const { g } = this, ctx = g.ctx, bus = mix.bus === 'passe' ? (this.echo > .35 ? 'souvenir' : 'monde') : mix.bus, now = g.now;
-    const spot = o.x !== undefined && o.y !== undefined && bus !== 'menu' && bus !== 'devant' ? hear(o.x - this.ear.x, o.y - this.ear.y, mix.reach) : null; if (spot?.gain === 0) return;
+    const spot = o.x !== undefined && o.y !== undefined && bus !== 'menu' && bus !== 'devant' ? hear(o.x - this.ear.x, o.y - this.ear.y, mix.reach, g.helm) : null; if (spot?.gain === 0) return;
     this.live = this.live.filter(v => v.end > now); const same = this.live.filter(v => v.id === id); if (same.length >= (mix.poly ?? 4)) this.cut(same[0]!); if (this.live.length >= MAX) { const least = this.live.reduce((a, b) => b.rank < a.rank ? b : a); if (least.rank > (mix.rank ?? 1)) return; this.cut(least); }
     const vary = mix.vary ?? 0, rate = (o.rate ?? 1) * 2 ** ((Math.random() * 2 - 1) * vary / 12) * (bus === 'monde' ? 1 - .035 * this.echo : 1), level = db(mix.gain + (vary ? (Math.random() * 2 - 1) * 1.2 : 0)) * (o.gain ?? 1);
     const src = ctx.createBufferSource(), out = ctx.createGain(); src.buffer = clip.buffer; src.playbackRate.value = rate; out.gain.value = level * (spot?.gain ?? 1); let tail: AudioNode = src;
@@ -100,6 +105,8 @@ export class Voices {
     tail = tail.connect(out); if (spot) { const p = ctx.createStereoPanner(); p.pan.value = spot.pan; tail = tail.connect(p); }
     tail.connect(bus === 'menu' ? g.menu : bus === 'devant' ? g.front : bus === 'souvenir' ? g.past : g.world.in);
     if (mix.wet && !(spared && BODY.has(id))) { const s = ctx.createGain(); s.gain.value = mix.wet * (spot ? spot.wet / Math.max(spot.gain, .02) : 1); out.connect(s).connect(bus === 'souvenir' ? g.pastSend : g.roomSend); }
+    // ses propres gestes lui arrivent aussi par les os
+    if (g.helm && BODY.has(id) && this.own(o)) tail.connect(g.bone);
     const lead = clip.lead; src.start(at, lead); const voice: Voice = { id, bus: mix.bus, rank: mix.rank ?? 1, src, out, tail, end: at + (clip.buffer.duration - lead) / rate, aside: null }; this.live.push(voice); if (spared) this.pass(voice);
     if (mix.quake) {
       const far = spot ? hear(o.x! - this.ear.x, o.y! - this.ear.y, mix.reach).gain : 1, s = ctx.createGain(), hit = at + Math.max(0, impact(clip.buffer) - lead) / rate;

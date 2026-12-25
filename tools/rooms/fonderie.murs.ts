@@ -142,14 +142,18 @@ function porte(p: Atelier) {
   for (let z = 1; z <= W; z++) for (let x = P.x0; x < P.x1; x++) { const b = battant(x, z); p.pose(x, W, z, b.m, b.t, b.nx, b.nz); }
   // coulures de vert-de-gris
   for (let z = 10; z <= W; z++) for (let x = P.x0 + 5; x < P.x1 - 5; x++) { const n = fbm(x * .11, z * .022, 63); if (n > .6 && tram(x, z, (n - .6) * 7)) p.tint(x, W - z, VERDIGRIS, .28); }
-  // les deux anneaux, à hauteur de géant
-  for (const ax of P.anneaux) {
-    const az = 62, ro = 13;
-    for (let z = az - 22; z <= az + 10; z++) for (let x = ax - 18; x <= ax + 18; x++) {
-      const d = Math.hypot(x + .5 - ax, z - .5 - az), a = Math.hypot(x + .5 - ax, z - .5 - (az - ro + 1)) - ro;
-      if (d > 8 && d < 11 || Math.abs(a - 1) < 2.6 && z < az - 1) p.shade(x + 1, W - z + 2, .55);
-      if (d < 8) { const nx = (x + .5 - ax) / 8.5, nz = (z - .5 - az) / 8.5; p.pose(x, W + 1, z, M.bronze, .5 + nz * .3 - nx * .2 + (d < 3 ? .2 : 0) - (d > 6.5 ? .1 : 0), nx, nz); }
-      if (Math.abs(a) < 2 && z < az + 1) { const k = a / 2, nx = (x + .5 - ax) / ro * k, nz = (z - .5 - az + ro - 1) / ro * k; p.pose(x, W + 2, z, M.fer, .62 - Math.abs(k) * .3 + nz * .3 - nx * .15 + (z < az - ro - 6 ? .2 : 0), nx * .95, nz * .95); }
+  anneaux(p, 0, 0);
+}
+/** Deux anneaux à hauteur de géant. Un troisième, tout petit et tout bas, usé jusqu'à l'or : il manque quelqu'un à cette porte. `ox` : bord ouest de l'image, `d` : course des battants. */
+function anneaux(p: Atelier, ox: number, d: number) {
+  const P = G.porte;
+  for (const [cx, az, ro, use] of [...P.anneaux.map(x => [x, 62, 13, 0]), [P.petit.x, P.petit.z, 5.4, 1]] as [number, number, number, number][]) {
+    const ax = ox + cx + (cx < P.cx ? -d : d), k0 = ro / 13, R = 8 * (use ? .5 : 1), e = use ? 1.5 : 2;
+    for (let z = Math.floor(az - 22 * k0); z <= az + 10 * k0 + 1; z++) for (let x = Math.floor(ax - 18 * k0 - 1); x <= ax + 18 * k0 + 1; x++) {
+      const c = Math.hypot(x + .5 - ax, z - .5 - az), a = Math.hypot(x + .5 - ax, z - .5 - (az - ro + 1)) - ro;
+      if (c > R && c < R * 1.38 || Math.abs(a - 1) < e + .6 && z < az - 1) p.shade(x + 1, W - z + 2, .55);
+      if (c < R) { const nx = (x + .5 - ax) / (R + .5), nz = (z - .5 - az) / (R + .5); p.pose(x, W + 1, z, M.bronze, .5 + use * .2 + nz * .3 - nx * .2 + (c < 3 ? .2 : 0) - (c > R - 1.5 ? .1 : 0), nx, nz); }
+      if (Math.abs(a) < e && z < az + 1) { const k = a / e, nx = (x + .5 - ax) / ro * k, nz = (z - .5 - az + ro - 1) / ro * k; p.pose(x, W + 2, z, use ? { ...M.bronze, wet: .6 } : M.fer, .62 + use * .2 - Math.abs(k) * .3 + nz * .3 - nx * .15 + (z < az - ro * 1.45 ? .2 : 0), nx * .95, nz * .95); }
     }
   }
 }
@@ -169,6 +173,7 @@ export function ouverture(frames: number): Atelier {
       } else b = battant(x + (dx < 0 ? d : -d), z);
       p.pose(f * w + i, W, z, b.m, b.t, b.nx, b.nz);
     }
+    anneaux(p, f * w - P.x0, d);
   }
   return p;
 }

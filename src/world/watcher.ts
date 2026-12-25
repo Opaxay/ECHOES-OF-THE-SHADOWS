@@ -6,6 +6,7 @@ import type { Vec2 } from '../core/types';
 import type { Watcher } from '../levels/api';
 import { GAITS, linger } from '../art/stride';
 import { Body, type Landing, type Look } from './body';
+import { still } from './choix';
 import { swing } from './feet';
 import { clamp, damp, dist } from './geom';
 import { LANTERN } from './lantern';
@@ -16,7 +17,7 @@ const K = { listenNoise: .85, listenLight: .6, search: 3.4, walk: 1, seek: 1.6, 
 /** Où la cloche touche le sol quand il frappe, depuis ses pieds, tourné vers l'est (point `bell` de l'image d'impact). */
 export const BLOW: Vec2 = { x: 28, y: 9 };
 /** Ce qu'un dormeur debout peut faire sans s'éveiller, quand le niveau le lui demande ; et le temps qu'il met à s'éveiller pour de bon, s. */
-const ASLEEP = /^(dort_debout|remue|salue|penche_ecoute|sonneur_)/, STIR = 1.6;
+const ASLEEP = /^(dort_debout|remue|salue|penche_ecoute|tord|sonneur_)/, STIR = 1.6;
 /** Souffles des dormeurs debout : un à la fois, à portée d'oreille (px), et le temps entre deux, s. */
 const BREATH = { near: 170, every: [1.3, 2.6], power: .15, z: 44 } as const;
 /** Bruits de ses poses sur place : seconde du clip où cela arrive. */
@@ -41,7 +42,7 @@ export class Watchers {
   private brain(v: Watcher): Brain {
     let b = this.brains.get(v);
     if (!b) { let i = 0; v.path.forEach((q, k) => { if (dist(q, v.pos) < dist(v.path[i]!, v.pos)) i = k; }); b = { state: v.state, t: 0, idx: i, pause: 0, attention: 0, speed: 0, aim: null, searching: false, sweep: 0, waking: false, route: [], to: null, repath: 0, prev: { ...v.pos }, struck: false, body: new Body(v), gaze: null }; this.brains.set(v, b); }
-    if (b.state !== v.state) { b.state = v.state; b.t = 0; b.searching = false; b.struck = false; b.route = []; b.to = null; } // le niveau a repris la main
+    if (b.state !== v.state) { b.state = v.state; b.t = 0; b.searching = false; b.struck = false; b.route = []; b.to = null; b.waking = false; } // le niveau a repris la main
     return b;
   }
   private set(v: Watcher, b: Brain, s: Watcher['state']) { v.state = b.state = s; b.t = 0; b.searching = false; b.struck = false; b.route = []; b.to = null; }
@@ -69,8 +70,8 @@ export class Watchers {
         b.gaze = null; this.think(v, b, slow);
       }
       const wet = w.overVoid(v.pos.x, v.pos.y); for (const foot of b.body.update(slow, wet, b.gaze)) if (v.state !== 'script' && !w.inSnuff) this.footfall(v, wet, foot);
-      const d = dist(v.pos, w.player.pos); if (v.state !== 'dort' && d < gap) { gap = d; near = v.pos; }
-      const base = { dort: .04, ronde: .3, retour: .32, ecoute: .55, cherche: .7, eteint: .6, charge: 1, script: .3 }[v.state];
+      const d = dist(v.pos, w.player.pos), calm = still(v); if (v.state !== 'dort' && !calm && d < gap) { gap = d; near = v.pos; }
+      const base = { dort: .04, ronde: .3, retour: .32, ecoute: .55, cherche: .7, eteint: .6, charge: 1, script: .3 }[calm ? 'dort' : v.state];
       tense = Math.max(tense, base * clamp(1.35 - d / 300, v.state === 'charge' ? .8 : 0, 1));
     }
     this.noises.length = 0; this.breathe(dt);

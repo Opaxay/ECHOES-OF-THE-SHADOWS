@@ -99,8 +99,8 @@ function dort(): Baked {
   return { fps, loop: true, shots };
 }
 
-/** rejetée, elle garde du gonflant : ce que des plis pressés les uns contre les autres auraient d'épaisseur */
-const BOUCHON: [V, V, number][] = [[[19, -33, H + 1], [18, -20, H + 2], 3.6], [[15.5, -22, H + 1.5], [20, -9, H + 1], 3.4]];
+/** rejetée, elle garde du gonflant : ce que des plis pressés les uns contre les autres auraient d'épaisseur. Centres sous le drap : la laine s'y pose, elle n'en est pas chassée */
+const BOUCHON: [V, V, number][] = [[[17, -30, H - 2], [19, -18, H - 1.4], 6.4], [[14, -19, H - 2.4], [18.5, -8, H - 2.6], 5.8]];
 const FPS = 13, N = 100;
 type Cle = [number, Partial<Pose>, Ease?];
 const ASSIS: Partial<Pose> = { hpitch: -8, lean: 14, npitch: 4, hz: H + 2.9, hy: 1.6, nyaw: 0, rx: -4.6, ry: 7, rz: H + 6, lx: 4.6, ly: 7, lz: H + 6 };

@@ -50,6 +50,10 @@ describe('les bruits dessinent', () => {
     w.sfx('chain', { x: 200, y: 200 }); w.audio.sfx('door_open', { x: 300, y: 120 }); expect(w.sons.waves.length).toBe(3); w.sfx('ui_move'); w.sfx('cape', { x: 10, y: 10 }); expect(w.sons.waves.length).toBe(3);
     w.sons.ring({ x: 90, y: 190, z: 26 }); for (let i = 0; i < 20; i++) w.ping({ x: i * 18, y: 280, z: 1 }, .2); expect(w.sons.waves.length).toBe(8); expect(w.sons.waves).toContain(w.sons.bell);
   });
+  it('un bruit plus grand que nature traverse une salle de 1400 px d\'un pas égal ; joué deux fois au même point, il n\'y en a qu\'un', () => {
+    const { world: w, robot: r } = play({ init: nu, room: hall }), at = { x: 240, y: 100, z: 60 }; w.sfx('bell', at); w.ping(at, .9, { reach: 1900, speed: 1600 }); w.sfx('knock', at); expect(w.sons.waves.length).toBe(1); const q = w.sons.waves[0]!; expect(q.reach).toBe(1900);
+    r.step(30); expect(q.r).toBeCloseTo(800, -1); r.step(30); expect(q.r).toBeGreaterThan(1500); r.wait(4); expect(w.sons.waves).not.toContain(q);
+  });
   it('un son né dans un mur en sort', () => { const { world: w } = start(); w.sfx('knock', { x: 200, y: 96 }); expect(w.sons.waves[0]!.pos.y).toBeGreaterThanOrEqual(100); });
   it('les gouttes, un objet qui tombe, un géant qui frappe : tout dessine', () => {
     const { world: w, robot: r } = start({ room: { drips: [{ x: 120, y: 150, z: 60 }] } }); r.helmet(true); w.sons.clear(); let drops = 0; for (let i = 0; i < 60 * 30; i++) { r.step(); if (w.sons.waves.some(q => q.age === 0 && q.pos.x === 120)) drops++; } expect(drops).toBeGreaterThan(2);
@@ -101,6 +105,11 @@ describe('vingt-quatre dormeurs debout', () => {
   it('ils respirent chacun leur tour, gardent leur phase, et on bute contre eux', () => {
     const { world: w, robot: r } = hallOf(), who = new Set<number>(); let n = 0; for (let i = 0; i < 60 * 30; i++) { r.step(); for (const q of w.sons.waves) if (q.age === 0 && q.pos.z === 44) { n++; who.add(q.pos.y * 1000 + q.pos.x); } } expect(n).toBeGreaterThan(9); expect(n).toBeLessThan(25); expect(who.size).toBeGreaterThan(3);
     const v = w.watchers; expect(v[1]!.animTime - v[0]!.animTime).toBeCloseTo(.37); expect(v.every(q => q.state === 'dort' && q.anim === 'dort_debout')).toBe(true); r.walkTo(146, 678, { seconds: 4 }); expect(Math.hypot(w.player.pos.x - 146, w.player.pos.y - 678)).toBeGreaterThan(14);
+  });
+  it('une pose donnée par le niveau tient ; déplacé par un script, il reste un dormeur : ni menace, ni saut de son ombre', () => {
+    const { world: w, robot: r } = hallOf(), v = w.watchers[0]!; v.anim = 'tord'; v.animTime = 0; r.wait(4); expect(v.anim).toBe('tord'); expect(v.animTime).toBeGreaterThan(3.9); w.player.pos = { x: v.pos.x + 60, y: v.pos.y }; v.state = 'script'; v.anim = 'walk';
+    const block = () => w.scene().occluders.filter(o => o.kind === 'cyl' && Math.hypot(o.x - v.pos.x, o.y - v.pos.y) < 1.5).length; for (let i = 0; i < 90; i++) { v.pos = { x: v.pos.x, y: v.pos.y + .4 }; r.step(); expect(block()).toBe(1); } expect(w.watcherAI.tension).toBeLessThan(.06); expect(w.bodies().some(b => b.r === 9 && b.y === v.pos.y)).toBe(true); expect(w.inSnuff).toBe(false);
+    v.state = 'dort'; r.step(2); expect(v.anim).toBe('dort_debout');
   });
   it('un bruit n\'éveille que les plus proches ; ils cherchent, reviennent et se rendorment à leur place', () => {
     const { world: w, robot: r } = hallOf(); w.noise({ x: 146, y: 700 }, 100); r.step(2); const up = w.watchers.filter(v => v.anim === 'reveil_debout'); expect(up.length).toBeGreaterThan(0); expect(up.length).toBeLessThan(4); w.player.pos = { x: 240, y: 1500 };

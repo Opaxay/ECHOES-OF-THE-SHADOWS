@@ -71,12 +71,23 @@ export const BANK: Record<SfxId, Mix> = {
   old_voice: m('passe', 2, { usual: [1, 2], vary: .2, poly: 1, wet: .45, reach: 260, rank: 2 }), old_joy: m('passe', 2, { vary: .2, poly: 1, wet: .45, reach: 300, rank: 2 }), man_call: m('passe', 1, { usual: [1, 2], vary: .2, poly: 1, wet: .5, reach: 420, rank: 2 }), washer_scream: m('passe', -3, { vary: .2, poly: 1, wet: .5, reach: 340, rank: 2 }),
   // sans variation de hauteur : c'est à ses deux notes qu'on le reconnaît. 1-2 joyeux, 3-4 derrière une porte, 5-6 tout bas, 7-8 dehors, tout près
   child_two: m('passe', 1, { usual: [1, 2], poly: 1, wet: .35, reach: 300, rank: 2 }),
+  // l'étage (dosages de départ). boy_breath 1-3 retenu, 4 lâché ; sufferer_breath 1-2 qui coûte, 3-4 apaisé
+  boy_breath: m('passe', 0, { usual: [1, 2, 3], vary: .3, poly: 1, wet: .25, reach: 200, rank: 2 }), boy_laugh: m('passe', 0, { vary: .2, poly: 1, wet: .3, reach: 240, rank: 2 }), boy_cry: m('passe', 0, { vary: .2, poly: 1, wet: .5, reach: 360, rank: 2 }),
+  sufferer_breath: m('passe', 0, { usual: [1, 2], vary: .3, poly: 1, wet: .3, reach: 220, rank: 1 }), sufferer_moan: m('passe', 0, { vary: .3, poly: 1, wet: .4, reach: 280, rank: 2 }), sufferer_relief: m('passe', 0, { vary: .2, poly: 1, wet: .4, reach: 260, rank: 2 }),
+  elder_cough: m('passe', -1, { vary: .3, poly: 1, wet: .35, reach: 300, rank: 2 }), elder_grunt: m('passe', 0, { vary: .2, poly: 1, wet: .3, reach: 240, rank: 2 }),
+  breath_giant: m('monde', -1, { vary: .4, poly: 3, wet: .35, reach: 200 }),
+  // le bronze. La cloche de l'heure porte d'un bout à l'autre de la nef sans jamais écraser qui est à côté
+  helm_on: m('devant', -5, { vary: .3, poly: 1 }), helm_off: m('devant', -6, { vary: .3, poly: 1 }), ping: m('devant', -7, { vary: 1, poly: 2 }), hour: m('monde', -3, { poly: 2, wet: .3, reach: 1100 }), coals: m('monde', -8, { reach: 80 }),
+  bronze_push: m('passe', -2, { poly: 1, wet: .4, reach: 420, rank: 2 }), iron_bend: m('monde', -2, { usual: [3], vary: .3, poly: 1, wet: .4, reach: 320, rank: 2 }), lamp_tick: m('monde', -3, { usual: [1, 2, 3, 4, 5, 6], vary: 1.5, poly: 4, wet: .5, reach: 220 }),
+  // le rond : ces sons sont seuls, rien ne les couvre. great_bell : 1 la plus cloche, 2 la plus ouverte, 3 du dedans ; une seule est chargée
+  heart: m('devant', -1), sleep_breath: m('devant', 6, { reach: 160 }), bronze_slide: m('devant', 2, { poly: 1 }), great_bell: m('devant', 0, { usual: [3], poly: 1, rank: 2 }), breaths_out: m('devant', 0, { poly: 1 }), bells_down: m('devant', -1, { poly: 1 }), dawn_bird: m('devant', 0, { poly: 1 }),
+  crumple: m('monde', 1, { poly: 1, wet: .25, reach: 260, rank: 2 }),
   ui_move: m('menu', -5, { vary: .8, poly: 3 }), ui_ok: m('menu', -5, { vary: .4, poly: 2 }), ui_back: m('menu', -5, { vary: .5, poly: 2 }),
 };
 
 /** Le corps du héros : ce que `keep: ['corps']` laisse entendre pendant un silence voulu. */
 export const BODY: ReadonlySet<string> = new Set<SfxId | ExtraId>(['step_stone', 'step_water', 'step_wood', 'step_cloth', 'step_dirt', 'step_shadow', 'cape', 'lantern_swing', 'lantern_raise', 'lantern_lower', 'lantern_take', 'lantern_put', 'lantern_veil',
-  'touch', 'grip', 'kneel', 'rise', 'land', 'item_take', 'item_put', 'item_rotate', 'item_flip', 'item_refuse', 'item_drop', 'bag_open', 'bag_close', 'bag_full', 'sur_bois', 'sur_tissu', 'sur_terre', 'sur_eau', 'pas_mouille']);
+  'touch', 'grip', 'kneel', 'rise', 'land', 'item_take', 'item_put', 'item_rotate', 'item_flip', 'item_refuse', 'item_drop', 'bag_open', 'bag_close', 'bag_full', 'helm_on', 'helm_off', 'sur_bois', 'sur_tissu', 'sur_terre', 'sur_eau', 'pas_mouille']);
 
 /** Sons semés par le moteur, sans identifiant de jeu. */
 export const EXTRA = {
@@ -90,6 +101,7 @@ export const EXTRA = {
   poutre: m('monde', -1, { vary: 1.2, poly: 1, rank: 0, wet: .3, reach: 230 }), volet: m('monde', -2, { vary: .8, poly: 1, rank: 0, wet: .3, reach: 240 }), vrillette: m('monde', 0, { vary: .5, poly: 1, rank: 0, wet: .18, reach: 110 }), vaisselle: m('monde', 4, { vary: 1.5, poly: 1, rank: 0, wet: .24, reach: 130 }), suie: m('monde', 2, { vary: 1.2, poly: 1, rank: 0, wet: .24, reach: 150 }), papier_mobile: m('monde', 5, { vary: 1, poly: 1, rank: 0, wet: .18, reach: 110 }),
   planches: m('monde', 3, { vary: 1.2, poly: 1, rank: 0, wet: .24, reach: 260 }), lampions: m('monde', 2, { vary: 1.5, poly: 1, rank: 0, wet: .24, reach: 240 }), ruban: m('monde', 4, { vary: 1.5, poly: 1, rank: 0, wet: .12, reach: 150 }), pierre_travaille: m('monde', 2, { vary: 1, poly: 1, rank: 0, wet: .48, reach: 280 }), au_loin: m('monde', 2, { vary: .8, poly: 1, rank: 0, wet: .18, reach: 900 }),
   drap_claque: m('monde', 0, { vary: 1.5, poly: 1, rank: 0, wet: .24, reach: 220 }), corde_tendue: m('monde', -2, { vary: 1.2, poly: 1, rank: 0, wet: .24, reach: 170 }), tuile: m('monde', -2, { vary: 1.5, poly: 1, rank: 0, wet: .36, reach: 220 }), coque: m('monde', -1, { vary: 1, poly: 1, rank: 0, wet: .3, reach: 220 }),
+  braise_tombe: m('monde', -3, { vary: 1.5, poly: 1, rank: 0, wet: .3, reach: 170 }), bronze_froid: m('monde', -1, { vary: .3, poly: 1, rank: 0, wet: .48, reach: 420 }), eteignoir: m('monde', -7, { vary: 2, poly: 1, rank: 0, wet: .42, reach: 170 }), poele_tic: m('monde', -5, { vary: 1.5, poly: 1, rank: 0, wet: .3, reach: 190 }),
   pas_mouille: m('monde', -11, { vary: 1, poly: 1, wet: .2, rank: 0 }),
 } satisfies Record<string, Mix>;
 
@@ -100,6 +112,8 @@ export const MATTER: Record<ItemId | PropId, Matter> = {
   balle: 'cuir', chaise: 'bois', cerfvolant: 'tissu', manteau: 'tissu', seau: 'metal', pot: 'terre', bois_cerf: 'bois', cage: 'metal', chandelier: 'metal', branche: 'bois',
   poupee: 'tissu', panier: 'bois', patere: 'bois', tas_puits: 'bois', brasero: 'metal', roue: 'bois', cruche: 'terre', bougie: 'cuir',
   drap: 'tissu', grand_manteau: 'tissu', chapeau: 'tissu', echelle_toit: 'bois', barque: 'bois', tas_barque: 'bois', lampe_fenetre: 'metal', tas_niche: 'tissu',
+  habit: 'tissu', cloche_petite: 'metal', chale: 'tissu', chariot: 'bois', ratelier: 'bois', grille: 'metal', grille_trou: 'metal', grille_tordue: 'metal', tas_lampiste: 'cuir', tas_fondeur: 'cuir',
+  mannequin: 'bois', cerceau: 'bois', cape_theatre: 'tissu', perche: 'bois', lampe_rampe: 'metal', lampe_rampe_mi: 'metal', lampe_rampe_haut: 'metal', grand_cerfvolant: 'tissu', bobine: 'bois',
 };
 /** gestes déclinés par matière, et matière supposée quand le jeu ne la dit pas */
 export const BY_MATTER: Partial<Record<SfxId, Matter>> = { item_take: 'cuir', item_put: 'bois', item_rotate: 'bois', item_flip: 'bois', item_drop: 'metal' };

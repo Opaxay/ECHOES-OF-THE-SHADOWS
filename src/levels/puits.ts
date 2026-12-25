@@ -2,7 +2,7 @@
  * LE PUITS. Réveil, premier témoin, remonter. Aucun mot : la règle du jeu s'apprend en regardant un chien.
  * La vérité du lieu est dans docs/SPOILERS.md §3 ; rien ici ne doit la souligner.
  */
-import type { DrawSprite, Light, PlacedObject, Rect, RGB, Vec2 } from '../core/types';
+import type { DrawSprite, Light, PlacedObject, Rect, Vec2 } from '../core/types';
 import type { Level, Script, World } from './api';
 import { Chien, type Disque } from './puits.chien';
 import { CLOCHETTE, echelle } from './puits.dessins';
@@ -27,7 +27,7 @@ const serre = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const TIENT = 8;
 
 export default function puits(): Level {
-  let chien!: Chien, silences!: Silences, w!: World, musique = '', compose = 0, solide = false, nord = 0, intro = false, tenue = 0, partir = false, vacille = 12, vu = 0, voit = false, arrete = () => {};
+  let chien!: Chien, silences!: Silences, w!: World, musique = '', compose = 0, solide = false, nord = 0, intro = false, tenue = 0, partir = false, vu = 0, voit = false, arrete = () => {};
   /** secondes pendant lesquelles un geste se laisse encore souffler : après la première morsure, au pied de l'échelle */
   let cloche = 0, lever = 7;
   /** quelle ombre de balle il suit, et pour combien de temps encore il en est sûr */
@@ -169,9 +169,6 @@ export default function puits(): Level {
       if (compose > 1.6 && musique !== 'theatre') compose = TIENT;
       if (w.inEcho) jouer('echo', 1.8); else { w.camera.focus = null; if (compose > (musique === 'theatre' ? .1 : 1.6)) jouer('theatre', 5); else jouer('puits', musique === 'silence' ? 9 : 6); }
     }
-    // tout là-haut, la lumière hésite parfois, à peine, comme ferait une flamme
-    vacille -= dt; if (vacille < -.5) vacille = 14 + 20 * Math.abs(Math.sin(w.time));
-    const k = vacille < 0 ? 1 - .16 * Math.sin(-vacille * 2 * Math.PI) ** 2 : 1, a = w.ambience, r = PUITS.ambience; a.sunColor = r.sunColor.map(c => c * k) as RGB; a.shafts.forEach((s, i) => { s.strength = r.shafts[i]!.strength * k; });
   }
 
   return {

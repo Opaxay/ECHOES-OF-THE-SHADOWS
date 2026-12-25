@@ -44,9 +44,9 @@ export class Held {
   }
   /** ordre du jeu ; null = elle retourne à sa place */
   ask(o: SfxOpts | null) { this.asked = o; }
-  /** `music` : un morceau s'entend */
-  update(music: boolean, ear: Vec2) {
-    const a = this.asked, t = this.g.now, h = a?.x !== undefined && a.y !== undefined ? hear(a.x - ear.x, a.y - ear.y, REACH) : null, total = (a?.gain ?? 1) * (h?.gain ?? 1), state = `${music} ${total.toFixed(3)} ${h?.pan.toFixed(2)}`;
+  /** `music` : un morceau s'entend ; `alone` : il doit être seul */
+  update(music: boolean, ear: Vec2, alone = false) {
+    const a = this.asked, t = this.g.now, h = a?.x !== undefined && a.y !== undefined ? hear(a.x - ear.x, a.y - ear.y, REACH) : null, total = alone ? 0 : (a?.gain ?? 1) * (h?.gain ?? 1), state = `${music} ${total.toFixed(3)} ${h?.pan.toFixed(2)}`;
     if (state === this.was) return; const first = !this.was; this.was = state;
     glide(this.out.gain, total, first ? 14 : total < .02 ? .25 : 1.2, t); glide(this.side.pan, h ? h.pan : SUNWARD, .3, t);
     PARTIALS.forEach(([, level, under], i) => glide(this.parts[i]!.gain, db(level) * (music ? under : 1), first ? .1 : 5, t));

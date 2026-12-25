@@ -1,9 +1,8 @@
 /** ASSEMBLAGE : chargement, titre, jeu, pause, erreurs. Tout le jeu vit dans World ; ici on ne fait que brancher. */
 import { DT, type AudioEngine, type ItemId, type SaveData } from './core/types';
 import type { Level, LevelId } from './levels/api';
-import { ACCUEIL } from './levels/accueil.room';
 import { EPISODES, episodeOf, loadLevel, written, type Episode } from './levels/registry';
-import { loadChars } from './art/chars';
+import { lateChars, loadChars } from './art/chars';
 import { MODELS } from './art/models/index';
 import { createInput } from './input/input';
 import { createRenderer } from './render/index';
@@ -39,11 +38,11 @@ class Game {
   private visit: Episode | null = null;
 
   async boot() {
-    const [audio, chars] = await Promise.all([loadAudio(), loadChars()]); this.audio = audio;
+    const [audio, chars] = await Promise.all([loadAudio(), loadChars()]); this.audio = audio; void lateChars(); // elles arrivent derrière le titre
     await this.renderer.init(canvas); this.renderer.registerModels(Object.values(MODELS)); prepareShapes();
     this.ui = createUI({ canvas: overlay, input: this.input, audio, chars }); this.input.attach(overlay, this.ui.toView);
     this.world = createWorld({ audio, input: this.input, models: MODELS, chars,
-      onGoto: (l, c) => { void this.open(l, c); }, onPrepare: (l, c) => { this.prepare(l, c); }, ready: l => this.take(l), onSave: d => { this.save(d); }, onHint: (id, at) => { if (!this.ui.blocking) this.ui.showHint(id, at); }, onDid: id => { this.ui.hints = [...this.ui.hints, id]; }, onEnd: next => { this.end(next); }, onFull: () => { this.ui.showBag(true); }, onShed: gone => { this.ui.shed(gone); } });
+      onGoto: (l, c) => { void this.open(l, c); }, onPrepare: (l, c) => { this.prepare(l, c); }, ready: l => this.take(l), onSave: d => { this.save(d); }, onHint: (id, at) => { if (!this.ui.blocking) this.ui.showHint(id, at); }, onDid: id => { this.ui.hints = [...this.ui.hints, id]; }, onEnd: next => { this.end(next); }, onFull: () => { this.ui.showBag(true); }, onShed: gone => { this.ui.shed(gone); }, onCredits: t => { this.ui.openCredits(t); } });
     this.ui.onEscape = () => { if (this.phase !== 'play' || !this.world.inEcho) return false; this.world.leaveEcho(); return true; };
     this.ui.onOptions = () => { this.layout(); };
     addEventListener('resize', () => { this.layout(); });
@@ -58,7 +57,7 @@ class Game {
 
   // ───── parties ─────
   private async title() {
-    this.phase = 'load'; this.world.quiet(); await this.renderer.loadRoom(ACCUEIL.art); const d = loadGame(), far = Math.max(reached(), d ? episodeOf(d.level) : 0);
+    this.phase = 'load'; this.world.quiet(); for (const a of this.ui.titleArt()) await this.renderer.loadRoom(a); const d = loadGame(), far = Math.max(reached(), d ? episodeOf(d.level) : 0);
     this.ui.openTitle({ canContinue: d !== null, chapters: EPISODES.map((_, i) => i <= far) }); this.phase = 'title';
   }
   private async start(d: SaveData | null) {
@@ -82,7 +81,7 @@ class Game {
   private prepare(id: LevelId, checkpoint: string) {
     if (this.early?.id === id) return; const e: { id: LevelId; level: Level | null } = this.early = { id, level: null };
     this.loading = this.loading.then(async () => {
-      if (this.early !== e) return; const l = await loadLevel(id); await this.renderer.loadRoom(l.room.art);
+      if (this.early !== e) return; const l = await loadLevel(id); await this.renderer.loadRoom(l.room.art); await lateChars();
       await this.warm(id, checkpoint); await this.renderer.loadRoom(this.world.room.art); if (this.phase === 'play') this.draw(1); e.level = l; // celle qu'on voit redevient la courante : rien ne la jettera
     }).catch(() => { if (this.early === e) this.early = null; }); // le monde renoncera au passage net et le rechargera derrière un noir
   }
@@ -98,7 +97,7 @@ class Game {
   private take(id: LevelId): Level | null { const l = this.early?.id === id ? this.early.level : null; if (l) { this.early = null; void this.renderer.loadRoom(l.room.art); } return l; }
   /** Charge un lieu pendant que l'écran est noir, puis y entre. Sans `keep`, la progression en cours continue. */
   async open(id: string, checkpoint: string, keep?: Progress) {
-    this.phase = 'load'; this.early = null; const level = await loadLevel(id); await this.renderer.loadRoom(level.room.art);
+    this.phase = 'load'; this.early = null; const level = await loadLevel(id); await this.renderer.loadRoom(level.room.art); await lateChars();
     this.world.enter(level, checkpoint, keep ?? this.world.progress()); this.ui.settle(); this.input.clear(); this.phase = 'play'; this.acc = 0;
   }
 
