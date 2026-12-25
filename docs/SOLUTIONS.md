@@ -119,6 +119,8 @@ Ici la lampe est un bruit : la place qui compte est celle du **héros quand il s
 - **Première issue** (`fonderie = 1`, grâce +.3) : le petit reconnu, puis 5 s sans un geste (2,5 px de tolérance, .9 s pour finir le sien ; poser, sonner, déplacer un objet rompent). Rompu : ils rentrent, on recommence. Mettre ou ôter la cloche reste permis.
 - **Seconde issue** (`fonderie = -1`, grâce -.3) : l'Ancien reconnu, la porte s'ouvre d'un coup et ils viennent où l'on a sonné. S'écarter, puis passer par le sud à pas de loup quand les deux sont à plus de 120 px de l'axe. Pris : reporté près de la goutte, porte toujours ouverte.
 - **Si les deux ombres sont au mur**, c'est le petit qui compte.
+- **Deux lectures du petit** : tout le mur, puis une fenêtre de 80 px autour de la figure. Sans elle, au cran 178, l'ombre basse de la pierre relie la figure au chariot et la moitié de la zone est refusée.
+- Fausse figure admise : la robe posée SUR le seau passe (.888) d'un seul endroit, à y 234.
 - **Sonner à moins de 70 px d'un géant endormi** le réveille. Trop loin à l'ouest (x < 560), ils n'entendent rien.
 - Le chariot se pousse d'un cran par appui, des deux côtés ; un appui donné pendant qu'il roule compte pour le cran suivant.
 - Un nouveau plan des pierres, des crans ou de la porte se vérifie en relançant `tests/fonderie.test.ts`.

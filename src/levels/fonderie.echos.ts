@@ -17,7 +17,7 @@ export interface Regie {
 }
 const T = G.adieu.tas, L = G.adieu.lampe, MUR = G.wallY;
 /** Au mur, de gauche à droite. Entre le mort et l'éteigneur il reste une place : celle d'où part la lampe. */
-const X = { sonneur: 148, frappeur: 184, poseuse: 217, mort: 247, eteigneur: L.x + CONTACT.flamme, leveur: 366 };
+const X = { sonneur: 145, frappeur: 179, poseuse: 214, mort: 247, eteigneur: L.x + CONTACT.flamme, leveur: 366 };
 /** La flamme portée, à hauteur de main ; posée ; où elle attend, contre le tas. */
 const MAIN = 15, POSEE = 10, DEPART = { x: T.x + 13, y: T.y + 7 };
 type Chars = { chars: { hero: Record<string, { frames: Frame[]; fps: number }> } | null };

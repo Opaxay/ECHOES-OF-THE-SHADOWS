@@ -29,6 +29,6 @@ export class Casque {
     }
     if ((this.wait -= dt) > 0) return; const goal = this.on ? 1 : 0; if (this.k === goal) return;
     const was = this.k; this.k = clamp(was + Math.sign(goal - was) * dt / SWING, 0, 1); this.engine.helm?.(this.k);
-    if ((was < .5) !== (this.k < .5)) w.sfx('item_put', p.pos, { of: 'cage', gain: this.on ? .7 : .5, rate: this.on ? .62 : .8 });
+    if ((was < .5) !== (this.k < .5)) w.sfx(this.on ? 'helm_on' : 'helm_off', p.pos);
   }
 }

@@ -48,7 +48,7 @@ export default function fonderie(): Level {
   let w!: World, etape: 'tient' | 'epreuve' | 'ouverte' | 'chasse' = 'tient', t = 0, cran: number = C.depart, musique = '', occupe = false, sorti = false, encore = false;
   let ouest!: Watcher, est!: Watcher, chariot!: PlacedObject;
   /** ce qu'on guette après un coup de cloche */
-  const guet = { reste: 0, agi: false };
+  const guet = { reste: 0, agi: false, de: { x: 0, y: 0 } as Vec2 };
   /** les cinq secondes */
   const calme = { t: 0, bruit: { x: 0, y: 0 } as Vec2, ancre: { x: 0, y: 0 } as Vec2, figure: '', echo: 0, ombre: { x: 0, y: 0, w: 0, h: 0 }, fin: null as (() => void) | null };
   const porte = { k: 0, images: null as Frame[] | null, s: null as DrawSprite | null }, balance = { i: 4, elan: 0, images: null as Frame[] | null, s: null as DrawSprite | null };
@@ -77,16 +77,21 @@ export default function fonderie(): Level {
   }
 
   // ───── ce que le coup de cloche a dessiné ─────
+  /** Tout le mur d'abord, puis autour de la figure seule : l'ombre basse d'une pierre la relie parfois à celle du chariot, et les deux ne feraient qu'une tache. */
+  function petit(h: PlacedObject, o: { maxH: number; loose?: boolean }) {
+    const q = { sound: true, ...o }, tout = w.findShape('petit_cloche', 'porte', MUR, q); if (tout && Math.abs(tout.x - projete(h.pos, tout.light.pos)) <= K.ecart) return tout;
+    const x = projete(h.pos, guet.de), x0 = Math.max(P.x0, x - 40), x1 = Math.min(P.x1, x + 40), pres = x1 - x0 < 40 ? null : w.findShape('petit_cloche', 'porte', { ...MUR, x: x0, w: x1 - x0 }, q); return pres && Math.abs(pres.x - x) <= K.ecart ? pres : null;
+  }
   function lire(dt: number) {
     if (guet.reste <= 0) return; guet.reste -= dt; if (etape !== 'tient' || occupe) { guet.reste = 0; return; }
     const libres = geants().every(v => (v.state === 'dort' && v.anim !== 'reveil_debout') || v.state === 'retour'), h = chose('habit');
     // le petit, d'abord : si les deux ombres sont au mur, c'est lui qu'ils cherchent
     if (h) {
-      const m = w.findShape('petit_cloche', 'porte', MUR, { sound: true, maxH: K.petit }); if (m && libres && Math.abs(m.x - projete(h.pos, m.light.pos)) <= K.ecart) { guet.reste = 0; commencer(m.light.pos, m.x, m.heightPx, m.widthPx); return; }
+      const m = petit(h, { maxH: K.petit }); if (m && libres) { guet.reste = 0; commencer(m.light.pos, m.x, m.heightPx, m.widthPx); return; }
     }
     const a = w.findShape('ancien', 'porte', MUR, { sound: true, minH: K.ancien }); if (a && Math.abs(a.x - projete(chariot.pos, a.light.pos)) <= K.ecart * 1.5) { guet.reste = 0; w.run(obeir(a.light.pos)); return; }
     if (guet.agi || guet.reste > .9) return; guet.agi = true; if (w.player.pos.x < 560) return;
-    const q = h ? w.findShape('petit_cloche', 'porte', MUR, { sound: true, maxH: K.petit * 1.3, loose: true }) : null, presque = !!q && q.score >= K.presque && Math.abs(q.x - projete(h!.pos, q.light.pos)) <= K.ecart; reagir(presque, q ? q.x : w.player.pos.x);
+    const q = h ? petit(h, { maxH: K.petit * 1.3, loose: true }) : null, presque = !!q && q.score >= K.presque; reagir(presque, q ? q.x : w.player.pos.x);
   }
 
   // ───── la première issue ─────
@@ -198,7 +203,7 @@ export default function fonderie(): Level {
       for (const m of GARDE) { if (p.bag.includes(m)) continue; const v = f[case_(m)], q = v ? sors(v) : m === 'seau' ? { ...S.seau!, z: 0, yaw: 0, flip: 1 as Flip } : { x: 112, y: 186, z: 0, yaw: 0, flip: 0 as Flip }; w.addObject(m, { x: q.x, y: q.y, z: q.z }, q.yaw, q.flip, { pickable: !issue }); }
       for (const id of ['chariot_s', 'chariot_n']) w.hotspots.push({ id, x: C.x, y: C.crans[cran]!, r: 38, enabled: false, hint: true }); prises();
       if (issue > 0) { tirage.k = tirage.vers = .3; feu(); } if (issue) { porte.k = 1; degager(); w.unload(true); for (const v of geants()) { v.pos = poste(v); v.path = [poste(v)]; v.hearing = 1; } if (issue < 0) lacher(); }
-      p.facing = point === 'start' || point === 'dortoir' || point === 'chasse' ? 'e' : 'n'; jouer(issue < 0 ? 'veilleur' : 'fonderie', 4); if (etape === 'tient') w.crow({ x: 152, y: 340 }, { perched: true, z: 84, seconds: 90 });
+      p.facing = point === 'start' || point === 'dortoir' || point === 'chasse' ? 'e' : 'n'; jouer(issue < 0 ? 'veilleur' : 'fonderie', 4); if (etape === 'tient') w.crow({ x: 378, y: 152 }, { perched: true, z: 93, seconds: 90 });
       if (typeof createImageBitmap === 'function') for (const id of ['porte', 'poche'] as const) void bande(id).then(images => { if (w.level !== this) return; if (id === 'porte') porte.images = images; else { balance.images = images; w.extraSprites.push(balance.s = { frame: images[4]!, ...SPRITES.poche.at }); } });
     },
     update(_, dt) {
@@ -213,7 +218,7 @@ export default function fonderie(): Level {
       if (!sorti && porte.k >= 1 && !occupe && p.pos.y < G.wallY + 1 && Math.abs(p.pos.x - P.cx) < P.course) { sorti = true; w.run(sortir()); }
     },
     onUse(_, id) { if (occupe) encore = true; else if (!w.inEcho && etape === 'tient' && id in sens) w.run(pousser(sens[id as keyof typeof sens])); },
-    onBell() { if (etape === 'epreuve') rompre(); else if (etape === 'tient' && !occupe) { guet.reste = K.ecoute; guet.agi = false; } },
+    onBell() { if (etape === 'epreuve') rompre(); else if (etape === 'tient' && !occupe) { guet.reste = K.ecoute; guet.agi = false; guet.de = { ...w.player.pos }; } },
     onCaught(_, v) { if (occupe || w.player.frozen || etape === 'ouverte' || etape === 'epreuve') return true; occupe = w.player.frozen = true; w.run(prendre(v)); return true; },
   };
   function* sortir(): Script { const p = w.player, y = p.pos.y; occupe = p.frozen = true; p.facing = 'n'; p.anim = 'walk'; w.run(pendant(.9, k => { p.pos.y = y - 22 * k; })); w.goto('lampes', 'start'); }

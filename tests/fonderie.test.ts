@@ -62,6 +62,10 @@ describe('la fonderie', { timeout: 120_000 }, () => {
     for (const [x, y, hx, hy] of [[851, 190, 870, 262], [731, 190, 664, 256], [660, 204, 668, 276]] as const) { const { w, r, composer, sonner } = start('porte'); composer(x, y); sonner(hx, hy); expect(r.until(() => w.flags.fonderie === 1, 16), `${x},${y}`).toBe(true); }
   });
 
+  it('où que soit le chariot, la bonne figure reste la bonne', () => {
+    for (const cran of [0, 1, 2]) for (const [x, hx] of [[731, 690], [851, 892]] as const) { const { w, r, composer, sonner } = start('porte', { flags: { fonderie_porte: 1, fonderie_cran: cran } }); composer(x); sonner(hx, 262); expect(r.until(() => w.flags.fonderie === 1, 16), `cran ${cran}, pierre ${x}`).toBe(true); }
+  });
+
   it('le souvenir se joue en entier, rend tout, et se quitte', () => {
     const { w, r, log } = start(), feux = w.lights.map(l => l.intensity), n = w.objects.length; r.walkTo(250, 210); r.helmet(true); expect(r.echo(70)).toBe(true); expect(w.flags.echo_veillee).toBe(1); r.wait(1); expect(w.puppets.size).toBe(0); expect(w.lights.map(l => l.intensity)).toEqual(feux); expect(w.objects.length).toBe(n); expect(log.filter(l => /knock/.test(l)).length).toBeGreaterThanOrEqual(3);
     r.ring(); r.until(() => w.inEcho, 2); r.wait(12); r.tap('cancel'); r.wait(2); expect(w.inEcho).toBe(false); expect(w.lights.map(l => l.intensity)).toEqual(feux); expect(w.player.frozen).toBe(false);

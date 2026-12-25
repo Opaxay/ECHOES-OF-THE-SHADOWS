@@ -106,6 +106,8 @@ export const FONDERIE: RoomDef = {
     ...G.pilastres.map(x => box(x - G.pilastreHalf, G.wallY - 4, x + G.pilastreHalf, G.wallY + 7)),
     ...G.braises.map(b => ring(b.x, b.y, b.r, b.r * .62)),
     ...G.pierres.map(b => box(b.x0, b.y0, b.x1, b.y1)),
+    // le four est haut : l'obstacle monte derrière lui, sinon on y disparaîtrait tout entier
+    [{ x: 66, y: 222 }, { x: 152, y: 222 }, { x: 163, y: 240 }, { x: 170, y: 275 }, { x: 174, y: G.four.y0 + 1 }, { x: 44, y: G.four.y0 + 1 }, { x: 48, y: 275 }, { x: 55, y: 240 }],
     box(G.four.x0, G.four.y0, G.four.x1, G.four.y1), box(G.four.gueule.x - 13, G.four.y1, G.four.gueule.x + 13, G.four.y1 + 18), box(G.soufflet.x0, G.soufflet.y0, G.soufflet.x1, G.soufflet.y1),
     ...G.chapes.slice(0, 4).map(c => ring(c.x, c.y, c.r, c.r * .6)),
   ],

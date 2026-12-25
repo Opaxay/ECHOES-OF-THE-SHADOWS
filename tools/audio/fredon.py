@@ -1,7 +1,7 @@
 """LA MÈRE FREDONNE. La même gorge que `mother_voice` (personnages/voix.py), la bouche presque fermée : cinq notes de l'air du jeu, puis elle s'arrête.
   python3 fredon.py [dossier]     livre mother_hum dans public/audio/sfx (ou ailleurs, pour mesurer avant de livrer)
 Prérequis et enregistrements : ceux de personnages/. Une vraie phrase retournée, choisie parce qu'elle ne s'interrompt jamais : on en garde les mouvements, à peine étirés.
-Aucun souffle ajouté : sur une voix si basse, le moindre bruit de synthèse s'entendrait plus qu'elle."""
+Aucun souffle posé par-dessus : sur une voix si basse, le moindre bruit de synthèse s'entendrait plus qu'elle."""
 import os,sys; sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'personnages'))
 from base import *
 from base import _gorge,_plein,_sm
@@ -12,12 +12,12 @@ PLI=.955; TEMPS=60/90/PLI
 AIR=[(0,1,'F3'),(1,.5,'C4'),(1.5,1,'Bb3'),(2.5,.5,'G3'),(3,1.35,'A3')]
 DEMI=dict(C=0,D=2,E=4,F=5,G=7,A=9,B=11)
 def hz(n): return 440*2**((DEMI[n[0]]+('b' in n)*-1+12*(int(n[-1])+1)-69)/12)*PLI
-def _creux(x,k):
-    """les `k` meilleurs passages d'une syllabe à l'autre, à peu près où les notes changent"""
-    e=_sm(np.abs(lp(x,1200)),.05); b=np.array([a for a,_,_ in AIR[1:]])/(AIR[-1][0]+AIR[-1][1])*len(x); return [int(c-N(.12)+np.argmin(e[int(c)-N(.12):int(c)+N(.12)])) for c in b[:k]]
+def _creux(x):
+    """les meilleurs passages d'une syllabe à l'autre, à peu près où les notes changent"""
+    e=_sm(np.abs(lp(x,1200)),.05); b=np.array([a for a,_,_ in AIR[1:]])/(AIR[-1][0]+AIR[-1][1])*len(x); return [int(c-N(.12)+np.argmin(e[int(c)-N(.12):int(c)+N(.12)])) for c in b]
 def fredonne(x,rng,ferme=.72):
     f0,sp,ap=analyse(x,110,380); n=len(f0); fin=AIR[-1][0]+AIR[-1][1]; L=int(fin*TEMPS/.005)
-    cs=[0]+[c/SR for c in _creux(x,4)]+[len(x)/SR]; cd=[a*TEMPS for a,_,_ in AIR]+[fin*TEMPS]; i=np.clip(np.interp(np.arange(L)*.005,cd,cs)/.005,0,n-1).astype(int); w=lambda a: np.array([gaussian_filter1d(c,2) for c in a.T]).T
+    cs=[0]+[c/SR for c in _creux(x)]+[len(x)/SR]; cd=[a*TEMPS for a,_,_ in AIR]+[fin*TEMPS]; i=np.clip(np.interp(np.arange(L)*.005,cd,cs)/.005,0,n-1).astype(int); w=lambda a: np.array([gaussian_filter1d(c,2) for c in a.T]).T
     # bouche fermée : l'enveloppe se rapproche de celle de ses propres m et n, pris là où presque rien ne passe au-dessus de 600 Hz
     q=np.arange(sp.shape[1])*SR/2/(sp.shape[1]-1); bande=lambda a,b: sp[:,(q>=a)&(q<b)].sum(1); p=bande(80,5000); r=np.where((f0>0)&(p>np.percentile(p,30)),bande(600,3000)/bande(80,450),9.); m=np.argsort(r)[:max(8,n//14)]
     ls=np.log(sp+1e-16); nez=ls[m].mean(0); nez-=np.log(np.exp(nez).sum()); u=ls-np.log(sp.sum(1)+1e-16)[:,None]; niv=np.log(p+1e-16); niv=gaussian_filter1d(niv,5); niv=np.maximum(niv,np.percentile(niv,70)-1.6)*.55     # une voix qui fredonne ne retombe pas entre deux syllabes
