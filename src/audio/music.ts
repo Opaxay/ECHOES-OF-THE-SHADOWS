@@ -14,6 +14,8 @@ const LIFT = 2;
 class Deck {
   readonly out: GainNode; idle = 0; private on = false; private bend = 1; private fade = 0; private level = 0;
   private src: AudioBufferSourceNode | null = null; private buffer: AudioBuffer | null = null; private loading = false; private ride: GainNode; private shelf: BiquadFilterNode; private curve: Float32Array | null = null; private at = 0; private began = 0; private loop = 1; private held = false;
+  /** morceau à couplets : les phrases lancées (la dernière peut attendre son heure), l'heure de la suivante, et où reprendre après un silence */
+  private row: { src: AudioBufferSourceNode; i: number; /** seconde de la phrase où l'on était à l'instant `from` */ off: number; from: number }[] = []; private due = 0; private mark: { i: number; off: number } | null = null; /** couplet demandé */ part = 0;
   constructor(private g: Graph, public track: Track) { this.out = g.ctx.createGain(); this.out.gain.value = 0; this.out.connect(track.past ? g.musicPast : g.music.in); this.ride = g.ctx.createGain(); this.shelf = g.ctx.createBiquadFilter(); this.shelf.type = 'lowshelf'; this.shelf.frequency.value = track.thump?.below ?? 200; this.shelf.gain.value = track.thump?.rest ?? 0; this.ride.connect(this.shelf).connect(this.out); void this.load(); }
   private async load() {
     if (this.loading || this.buffer) return; this.loading = true;
@@ -26,15 +28,29 @@ class Deck {
     this.play(); const g = this.out.gain, t = this.g.now; g.cancelScheduledValues(t); g.setValueAtTime(0, t); if (this.idle === 0) glide(g, this.level, Math.max(.4, this.fade), t);
   }
   /** position dans le morceau (s), null si rien ne sonne */
-  get time() { return this.src ? (this.at + (this.g.now - this.began) * this.bend) % this.loop : null; }
+  get time() { if (this.track.phrases) { const r = this.spoken; return r ? this.track.phrases[r.i]!.at + r.off + Math.max(0, this.g.now - r.from) * this.bend : null; } return this.src ? (this.at + (this.g.now - this.began) * this.bend) % this.loop : null; }
   private play() {
-    if (!this.buffer || this.src || this.held) return; const s = this.src = this.g.ctx.createBufferSource(), over = this.buffer.duration - this.loop, start = over > .5 ? over / 4 : 0;
+    if (!this.buffer || this.src || this.held) return; if (this.track.phrases) { const m = this.mark ?? { i: Math.max(0, this.track.phrases.findIndex(p => p.part === this.part)), off: 0 }; this.say(m.i, m.off, this.g.now + .01); return; }
+    const s = this.src = this.g.ctx.createBufferSource(), over = this.buffer.duration - this.loop, start = over > .5 ? over / 4 : 0;
     s.buffer = this.buffer; s.loop = true; s.loopStart = start; s.loopEnd = start + this.loop; s.playbackRate.value = this.bend; s.connect(this.ride); s.start(0, this.at); this.began = this.g.now;
   }
-  private pause() { this.at = this.time ?? this.at; this.src?.stop(); this.src = null; }
+  private get spoken() { return this.row.filter(r => r.from <= this.g.now).pop() ?? this.row[0] ?? null; }
+  /** une phrase et sa résonance, qui déborde sur la suivante */
+  private say(i: number, off: number, when: number) {
+    const all = this.track.phrases!, p = all[i]!, end = all[i + 1]?.at ?? this.buffer!.duration, src = this.src = this.g.ctx.createBufferSource(); src.buffer = this.buffer; src.playbackRate.value = this.bend; src.connect(this.ride); src.start(when, p.at + off, Math.max(p.len, end - p.at) - off);
+    this.row = [...this.row.slice(-2), { src, i, off, from: when }]; this.due = when + (p.len - off) / this.bend;
+  }
+  /** la suivante du couplet, en rond, ou la première du couplet demandé entre-temps */
+  private get following() {
+    const all = this.track.phrases!, i = this.row[this.row.length - 1]!.i, here = all[i]!.part, other = this.part === here ? -1 : all.findIndex(p => p.part === this.part); if (other >= 0) return other;
+    const same = all.flatMap((p, k) => p.part === here ? [k] : []); return same[(same.indexOf(i) + 1) % same.length]!;
+  }
+  private pause() {
+    if (this.track.phrases) { const r = this.spoken; if (r) this.mark = { i: r.i, off: Math.min(this.track.phrases[r.i]!.len - .05, r.off + Math.max(0, this.g.now - r.from) * this.bend) }; for (const { src } of this.row) try { src.stop(); } catch { /* finie */ } this.row = []; this.src = null; return; }
+    this.at = this.time ?? this.at; this.src?.stop(); this.src = null; }
   up(fade: number, level = 1, restart = false) {
     // rappelé avant 45 s, il reprend où il en était
-    if (!this.on) { this.on = true; if (restart || this.idle > 45) this.at = 0; if (this.buffer) this.play(); else void this.load(); } this.idle = 0; this.fade = fade; this.level = db(this.track.gain + LIFT) * level; glide(this.out.gain, this.level, fade, this.g.now);
+    if (!this.on) { this.on = true; if (restart || this.idle > 45) { this.at = 0; this.mark = null; } if (this.buffer) this.play(); else void this.load(); } this.idle = 0; this.fade = fade; this.level = db(this.track.gain + LIFT) * level; glide(this.out.gain, this.level, fade, this.g.now);
   }
   down(fade: number) { if (!this.on || this.idle > 0) return; this.idle = 1e-3; this.fade = fade; glide(this.out.gain, 0, fade, this.g.now); }
   /** silence voulu : la musique s'arrête sur place et repartira de là */
@@ -48,6 +64,10 @@ class Deck {
     if (this.on && this.track.thump) this.shelf.gain.setTargetAtTime(this.track.thump.rest - 17 * clamp(tension / .25, 0, 1), this.g.now, .35);
     if (this.on && this.curve) this.ride.gain.setTargetAtTime(this.curve[Math.floor(this.time ?? 0) % this.curve.length]!, this.g.now, .4);
     if (this.idle > 0 || !this.on) this.idle += dt; if (this.on && this.idle > this.fade * 2 + .2) { this.on = false; this.pause(); }
+    if (this.row.length) {
+      const t = this.g.now; if (Math.abs(bend - this.bend) > .0005) { for (const r of this.row) { if (r.from < t) { r.off += (t - r.from) * this.bend; r.from = t; } r.src.playbackRate.setValueAtTime(bend, t); } this.due = t + (this.due - t) * this.bend / bend; this.bend = bend; }
+      while (this.due < t + .3) this.say(this.following, 0, Math.max(t, this.due)); return;
+    }
     if (this.on && Math.abs(bend - this.bend) > .0005) { this.at = this.time ?? this.at; this.began = this.g.now; this.bend = bend; this.src?.playbackRate.setValueAtTime(bend, this.g.now); }
   }
 }
@@ -79,7 +99,7 @@ export class Music {
   private deck(t: Track): Deck {
     let d = this.decks.get(t.file);
     // la place se fait avant le décodage, pas après : sinon les deux morceaux pèsent ensemble un instant
-    if (!d?.size) this.tidy((t.exact ?? 60) * this.g.ctx.sampleRate * 8, t.file); if (!d) { this.decks.set(t.file, d = new Deck(this.g, t)); d.hold(this.held); } return d;
+    if (!d?.size) this.tidy((t.exact ?? 60) * this.g.ctx.sampleRate * 8, t.file); if (!d) { this.decks.set(t.file, d = new Deck(this.g, t)); d.hold(this.held); d.part = this.couplet; } return d;
   }
 
   /** le morceau d'un lieu où l'on entre se prépare avant d'être demandé */
@@ -96,6 +116,11 @@ export class Music {
   /** celui qu'on entend devant */
   private get front(): Deck | null { return this.hunt ? this.decks.get(TRACKS.veilleur?.file ?? '') ?? null : this.now; }
   get playing(): Track | null { return this.front?.track ?? null; }
+  /** secondes écoulées dans le morceau de devant */
+  get time(): number | null { return this.front?.time ?? null; }
+  private couplet = 0;
+  /** couplet demandé : on y passe à la fin de la phrase en cours, ou on commence par lui */
+  part(n: number) { this.couplet = n; for (const d of this.decks.values()) d.part = n; }
   /** un morceau s'entend vraiment : ni silence voulu, ni fichier encore en route */
   get sounding(): boolean { return this.front?.time != null; }
   /** Le battement du danger se cale sur le temps fort du morceau : même quand il bat plus vite que lui. */

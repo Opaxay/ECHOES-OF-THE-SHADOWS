@@ -11,8 +11,12 @@ export const LEVELS: LevelId[] = ['puits', 'lavoir', 'seuil', 'dehors', 'toits',
 export const written = (id: string) => `./${id}.ts` in found;
 export interface Episode { level: LevelId; checkpoint: string }
 const STARTS: Episode[] = [{ level: 'puits', checkpoint: 'start' }, { level: 'toits', checkpoint: 'start' }, { level: 'dortoir', checkpoint: 'start' }];
-/** Où commence chaque épisode déjà écrit. */
-export const EPISODES = STARTS.filter(e => written(e.level));
+/** Nombre d'épisodes finis, qu'on peut jouer d'un bout à l'autre. Les autres restent invisibles, même si leurs lieux sont commencés. */
+const FINIS = 2;
+/** Où commence chaque épisode fini. */
+export const EPISODES = STARTS.slice(0, FINIS).filter(e => written(e.level));
+/** Peut-on y envoyer le joueur de lui-même, à la fin d'un épisode ? */
+export const opened = (id: string) => EPISODES.some(e => e.level === id);
 /** Épisode (depuis 0) auquel appartient un lieu. */
 export const episodeOf = (id: string) => Math.max(0, EPISODES.filter(e => LEVELS.indexOf(e.level) <= LEVELS.indexOf(id as LevelId)).length - 1);
 export const isLevel = (id: string): id is LevelId => (LEVELS as string[]).includes(id);

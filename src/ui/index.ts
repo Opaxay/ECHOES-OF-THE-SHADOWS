@@ -59,7 +59,8 @@ export { SKETCH_IDS } from './sketches';
 export type { Fit, Options };
 
 /** Action montrée au joueur ; 'move' et 'aim' dessinent l'ensemble de touches ou le stick. */
-export type HintId = Action | 'move' | 'aim';
+/** 'helmet' : la touche de la lanterne, quand elle met la petite cloche ; elle s'apprend à part */
+export type HintId = Action | 'move' | 'aim' | 'helmet';
 /** `chapter` : rang dans la liste donnée à openTitle */
 export type TitleChoice = 'continue' | 'new' | 'quit' | { chapter: number };
 export type OverlayChoice = 'resume' | 'title' | 'next';

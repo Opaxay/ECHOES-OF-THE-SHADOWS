@@ -76,7 +76,7 @@ export class Air {
     }
     // 2. les sources : seules les plus présentes existent, les autres leur laissent la place
     const spot = (s: Source): Vec2 | null => s.id === 'drap_vent' && this.sheet !== undefined ? this.sheet : s, loud = (s: Source) => { const q = spot(s), g = q ? db(s.gain) * hear(q.x - ear.x, q.y - ear.y, s.reach).gain : 0; return this.sources.has(s) ? g * KEEP : g; }, chosen = new Set((this.bare ? [] : p.sources).map(s => [s, loud(s)] as const).filter(([, g]) => g > .012).sort((a, b) => b[1] - a[1]).slice(0, NEAR).map(([s]) => s));
-    for (const s of this.sources.size || !this.bare ? p.sources : []) {
+    for (const s of this.bare ? [] : p.sources) {
       let v = this.sources.get(s); if (!chosen.has(s)) { if (v) { v.stop(1.2); this.sources.delete(s); } continue; }
       if (!v) { const f = takes(s.id); if (!f.length) continue; this.sources.set(s, v = new Loop('', true, this.g, f, this.loader, .8, s.reach)); }
       const q = spot(s)!; v.set({ x: q.x, y: q.y, rate: s.rate, gain: db(s.gain) * here * (s.wind ? (.3 + .95 * gust) * wind : 1) }, ear); v.feed();

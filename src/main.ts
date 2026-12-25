@@ -1,7 +1,7 @@
 /** ASSEMBLAGE : chargement, titre, jeu, pause, erreurs. Tout le jeu vit dans World ; ici on ne fait que brancher. */
 import { DT, type AudioEngine, type ItemId, type SaveData } from './core/types';
 import type { Level, LevelId } from './levels/api';
-import { EPISODES, episodeOf, loadLevel, written, type Episode } from './levels/registry';
+import { EPISODES, episodeOf, loadLevel, opened, type Episode } from './levels/registry';
 import { lateChars, loadChars } from './art/chars';
 import { MODELS } from './art/models/index';
 import { createInput } from './input/input';
@@ -72,7 +72,7 @@ class Game {
   }
   /** Fin d'un épisode. Le début du suivant est enregistré tout de suite : fermer l'onglet devant le carton ne perd rien. */
   private end(next?: Episode) {
-    this.next = next && written(next.level) ? next : null; const n = this.next;
+    this.next = next && opened(next.level) ? next : null; const n = this.next;
     if (n) { this.save({ version: 1, ...n, ...this.world.progress() }); loadLevel(n.level).then(l => this.renderer.loadRoom(l.room.art)).catch(() => { /* open() réessaiera, et le dira */ }); } // le décor se charge derrière le carton : le noir sera court
     this.ui.endCard({ episode: episodeOf(this.world.level.id) + 1, next: n !== null });
   }

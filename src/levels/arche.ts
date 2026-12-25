@@ -130,7 +130,7 @@ export default function arche(): Level {
   }
   function* regarder(): Script {
     const p = w.player; fini = occupe = true; yield signal ? 1.6 : 0; p.frozen = true; p.facing = 'n'; p.anim = 'look_up'; w.audio.hush?.({ depth: 1, fade: 2.4 }); yield 3.2; yield* baisser(); yield 5.4;
-    w.audio.hush?.(null, 3); oiseau.vx = 3; oiseau.vy = -2; w.audio.sfx('crow_wings', { x: CADRE.x + 446, y: 30, gain: .16, rate: 1.1 }); yield 7.5; w.endEpisode();
+    w.audio.hush?.(null, 3); oiseau.vx = 3; oiseau.vy = -2; w.audio.sfx('crow_wings', { x: CADRE.x + 446, y: 30, gain: .16, rate: 1.1 }); yield 7.5; w.endEpisode({ level: 'dortoir', checkpoint: 'start' });
   }
   function place(dt: number) {
     const p = w.player, y = p.pos.y, k = borne(1 - (y - 266) / 116, 0, 1); w.camera.bounds = PLACE; w.camera.focus = { x: p.pos.x + (CADRE.x + 240 - p.pos.x) * k, y: borne((y - 266) * 1.12, 0, PLACE.h - 270) + 135 };

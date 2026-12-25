@@ -26,8 +26,8 @@ export interface Regie {
 const V = P.vieille, L = P.loge, D = P.drap;
 
 export function echos(r: Regie): [EchoScene, EchoScene] {
-  const scene = (id: string, at: Vec2, rayon: number, cadre: Vec2, jeu: (w: World, son: (s: SfxId, x: number, y: number, gain?: number, rate?: number) => void) => Script, gens: string[]): EchoScene => ({
-    id, at, r: rayon,
+  const scene = (id: string, at: Vec2, rayon: number, cadre: Vec2, jeu: (w: World, son: (s: SfxId, x: number, y: number, gain?: number, rate?: number) => void) => Script, gens: string[], croquis: string): EchoScene => ({
+    id, at, r: rayon, sketches: [croquis],
     *play(w) {
       r.geant(true); r.musique('echo', 1.2); r.presente(.12); r.cadre(cadre); let fini = false;
       try { yield* jeu(w, (s, x, y, gain = 1, rate = 1) => { w.audio.sfx(s, { x, y, gain, rate }); }); fini = true; w.flags['cour_' + id] = 1; }
@@ -46,7 +46,7 @@ export function echos(r: Regie): [EchoScene, EchoScene] {
     joue(lui, 'rame_sur_epaule'); yield* va(lui, 560, 'rame_sur_epaule'); joue(lui, 'leve_bras_deux'); yield 3.3; joue(elle, 'leve_lampe_deux', .5); yield 4.6; joue(elle, 'souffle', .4); yield 1.8;
     son('blow_out', P.lampe.x, L.y, .8); yield* pendant(.16, k => { r.lampe(1 - k); }); yield 1.1; r.volets(true, .34); yield FENETRES.length * .34 + 2.4;
     yield* pendant(.9, k => { elle.alpha = lui.alpha = 1 - k; });
-  }, ['echo_vieille', 'echo_fils']);
+  }, ['echo_vieille', 'echo_fils'], 'deux_lampes');
 
   // ───── une autre nuit : une seule fenêtre ─────
   const enfant = scene('E2', { x: 226, y: 268 }, 78, { x: 262, y: 175 }, function* (w, son) {
@@ -57,6 +57,6 @@ export function echos(r: Regie): [EchoScene, EchoScene] {
     joue(elle, 'main_en_visiere'); yield 4.6; joue(elle, 'tire_rideau'); yield 1; son('sheet_on', V.x, L.y, .5, 1.3); yield 1.1; son('sheet_on', V.x, L.y, .4, 1.1); yield 3.6;
     // elle n'a pas soufflé la lampe
     e.lookAt = undefined; joue(e, 'debout'); yield 2.2; yield* va(e, x + 32, 'marche_lent_main_au_mur'); yield* pendant(1.2, k => { e.alpha = 1 - k; }); yield 1.8; yield* pendant(.8, k => { elle.alpha = 1 - k; });
-  }, ['echo_vieille', 'echo_enfant']);
+  }, ['echo_vieille', 'echo_enfant'], 'rideau_tire');
   return [usage, enfant];
 }

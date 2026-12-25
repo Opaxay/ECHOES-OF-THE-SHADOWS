@@ -22,8 +22,8 @@ export const watcher = (o: Partial<Watcher> = {}): Watcher => ({ id: 'v', pos: {
 
 /** Les vrais corps sans leurs pixels : durées, évènements et points d'attache, tels que livrés. */
 export function bodies(): Record<CharId, CharSet> {
-  const read = (id: CharId): CharSet => { const j = JSON.parse(readFileSync(new URL(`../public/art/chars/${id}.json`, import.meta.url), 'utf8')) as AtlasJson; return Object.fromEntries(Object.entries(j.clips).map(([k, c]) => [k, { ...c, frames: c.frames.map(() => ({})) }])) as unknown as CharSet; };
-  return { hero: read('hero'), veilleur: read('veilleur'), corbeau: read('corbeau') };
+  const read = (id: string): CharSet => { const j = JSON.parse(readFileSync(new URL(`../public/art/chars/${id}.json`, import.meta.url), 'utf8')) as AtlasJson; return Object.fromEntries(Object.entries(j.clips).map(([k, c]) => [k, { ...c, frames: c.frames.map(() => ({})) }])) as unknown as CharSet; };
+  return { hero: { ...read('hero'), ...read('hero2') }, veilleur: { ...read('veilleur'), ...read('veilleur2') }, corbeau: read('corbeau') };
 }
 
 export function play(o: { chars?: Record<CharId, CharSet>; room?: Partial<RoomDef>; echoes?: EchoScene[]; init?: (w: GameWorld) => void; level?: Partial<Level>; checkpoint?: string; keep?: Progress; onHint?: (id: string) => void } = {}) {

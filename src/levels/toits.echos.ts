@@ -22,7 +22,7 @@ const Y = PLAN.ruelle.y, milieu = (i: number) => { const p = PLAN.portes[i]!; re
 
 export function echo(r: Regie): EchoScene {
   return {
-    id: 'toits_rue', at: { x: 172, y: 338 }, r: 176,
+    id: 'toits_rue', at: { x: 172, y: 338 }, r: 176, sketches: ['portes_eteintes'],
     *play(w: World) {
       const son = (id: Parameters<World['audio']['sfx']>[0], x: number, gain = 1, rate = 1) => { w.audio.sfx(id, { x, y: Y, gain, rate }); };
       const souffler = (i: number): Script => (function* () { son('blow_out', PLAN.volets[i]!.x0 + 12, .8); yield .12; yield* pendant(.3, k => { r.lampe(i, 1 - k); }); })();

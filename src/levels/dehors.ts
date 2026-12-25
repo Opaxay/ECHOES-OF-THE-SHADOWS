@@ -66,7 +66,7 @@ export default function dehors(): Level {
   function* vaciller(): Script {
     const p = w.player; jouer('silence', .9); w.audio.loop('vent', 'wind', null); w.audio.loop('ville', 'crowd', null); yield 1.7; w.audio.sfx('lantern_snuff', { gain: .5, rate: .5 }); w.camera.shake(1.4, .5); w.input.rumble(.25, .1, 420);
     for (let i = 1; i < VACILLE.length; i++) { const [t0, k0] = VACILLE[i - 1]!, [t1, k1] = VACILLE[i]!; yield* pendant(t1 - t0, k => { soleil = k0 + (k1 - k0) * k; }); }
-    yield 2.2; souffler(vent); yield .5; envol(); jouer('ciel', 5); p.frozen = true; p.facing = 'n'; yield 1.6; p.anim = 'look_up'; yield 5.2; jouer('silence', 1.6); yield 1.5; w.endEpisode();
+    yield 2.2; souffler(vent); yield .5; envol(); jouer('ciel', 5); p.frozen = true; p.facing = 'n'; yield 1.6; p.anim = 'look_up'; yield 5.2; jouer('silence', 1.6); yield 1.5; w.endEpisode({ level: 'toits', checkpoint: 'start' });
   }
   function objet(): ItemId { return BUTIN.find(i => !w.kept(i) && !(i === 'balle' && w.flags.puits_chien === 1)) ?? 'cerfvolant'; }
   /** Il était là depuis un moment, sur l'arbre aux lampes. */
