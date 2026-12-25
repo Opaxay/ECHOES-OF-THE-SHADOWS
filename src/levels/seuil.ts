@@ -11,7 +11,7 @@ import { HAUTEURS, LUMIERES_VOLETS, PLAN, SEUIL, SOLEIL_PORTE } from './seuil.ro
 
 const S = SEUIL.spawn, MUR = PLAN.mur, PAS = 1 / 60, HAUT = PLAN.murHaut;
 /** Hauteur debout des objets, à plat dans la lumière ; suffit pour savoir où tombe leur ombre. */
-const TAILLE: Record<ItemId, number> = { balle: 10, chaise: 26, cerfvolant: 31, manteau: 20, seau: 18, pot: 13, bois_cerf: 26, cage: 28, chandelier: 27, branche: 31 };
+const TAILLE: Record<ItemId, number> = { balle: 10, chaise: 26, cerfvolant: 31, manteau: 20, seau: 18, pot: 13, bois_cerf: 26, cage: 28, chandelier: 27, branche: 31, drap: 12, grand_manteau: 40, chapeau: 9 };
 /** Pan de mur que la mère a sous les yeux. */
 const CHAMP = { x0: 604, x1: 806 };
 /** Taille de l'enfant au mur, en px. */

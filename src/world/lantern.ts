@@ -8,8 +8,10 @@ import { facingVec } from './player';
 /** Hauteurs de flamme. `south` : posée, la flamme éclaire de 10 px de haut mais on la voit à 4 ; ce décalage au sud ramène le halo sur le dessin. */
 export const FLAME = { put: 10, carried: 18, raised: 36, south: 6 } as const;
 export const LANTERN = { radius: 150, color: [1, .7, .36] as [number, number, number], takeReach: 34 };
+/** Levée deux fois en moins de ce temps, s : c'est un signe. `up`, `down` : jusqu'où elle doit monter et redescendre pour que ce soient bien deux montées. */
+const SIGN = { within: 2.2, up: .7, down: .45 };
 /** hauteur de flamme des feux fixes */
-const FIRE_Z: Partial<Record<PropId, number>> = { brasero: 21, bougie: 11 };
+const FIRE_Z: Partial<Record<PropId, number>> = { brasero: 21, bougie: 11, lampe_fenetre: 14 };
 export const fireZ = (b: BrazierState) => (b.z ?? 0) + (b.flameZ ?? FIRE_Z[b.model ?? 'brasero'] ?? 20);
 
 export class LanternCtl {
@@ -49,7 +51,15 @@ export class LanternCtl {
     const w = this.w, p = w.player, l = w.lantern, hero = w.hero, inp = w.input;
     if (hero.canAct && inp.pressed('lantern') && !w.inSnuff) { if (l.carried && p.hasLantern) this.put(); else if (this.near) this.take(); }
     this.creak(dt);
-    this.place(dt);
+    this.place(dt); this.sign();
+  }
+  private high = false; private rose = -9;
+  /** Le niveau l'apprend ; le joueur, lui, n'en voit que la lumière qui monte. */
+  private sign() {
+    const w = this.w, k = this.raise; if (!w.canKindle) { this.high = false; this.rose = -9; return; }
+    if (this.high) { if (k < SIGN.down) this.high = false; return; } if (k < SIGN.up) return; this.high = true;
+    if (w.time - this.rose > SIGN.within) { this.rose = w.time; return; }
+    this.rose = -9; if (!w.inEcho && !w.inSnuff) w.level.onSignal?.(w, { ...w.player.pos });
   }
   /** L'anse grince quand on se met en route et quand on s'arrête, jamais entre les deux. */
   private creak(dt: number) {
@@ -63,7 +73,7 @@ export class LanternCtl {
     this.h = damp(this.h, p.raised ? FLAME.raised : FLAME.carried, 9, dt);
     // sous l'eau noire, plus rien ne brille ; elle se ranime avec lui en remontant
     const drowned = l.carried && hero.mode === 'plunge';
-    this.power = damp(this.power, l.lit && !drowned ? (l.carried && p.veiled ? .1 : 1) : 0, drowned || !l.lit ? 26 : 9, dt);
+    this.power = damp(this.power, l.lit && !drowned && !w.bare ? (l.carried && p.veiled ? .1 : 1) : 0, drowned || !l.lit || w.bare ? 26 : 9, dt);
     // bras levé, la main se rapproche de l'axe du corps
     const near = 1 - .4 * this.raise;
     const goal: Vec3 = l.carried ? { x: p.pos.x + hero.hand.x * near, y: p.pos.y + hero.hand.y, z: p.z + this.h } : { x: l.pos.x, y: l.pos.y + FLAME.south, z: l.pos.z + FLAME.put };
@@ -78,7 +88,7 @@ export class LanternCtl {
   }
 
   /** 0 portée .. 1 levée à bout de bras */
-  private get raise() { return Math.min(1, Math.max(0, (this.h - FLAME.carried) / (FLAME.raised - FLAME.carried))); }
+  get raise() { return Math.min(1, Math.max(0, (this.h - FLAME.carried) / (FLAME.raised - FLAME.carried))); }
   /** Lumière de la lanterne ; null si éteinte. `shown` : version qui bouge, pour l'image. */
   lightOf(shown: boolean): Light | null {
     if (this.power < .012) return null;
@@ -87,4 +97,6 @@ export class LanternCtl {
   }
 }
 
-export const brazierLight = (b: BrazierState, power: number): Light => ({ id: 'feu:' + b.id, pos: { x: b.pos.x, y: b.pos.y, z: fireZ(b) }, radius: b.radius, color: b.model === 'bougie' ? [1, .74, .42] : [1, .6, .28], intensity: power * (b.model === 'bougie' ? .8 : 1.1), flicker: .5, castsShadow: true });
+/** Petite flamme nue : lumière plus jaune et plus douce qu'un brasero, presque pas de braises, feu discret. */
+export const smallFire = (b: BrazierState) => b.model === 'bougie' || b.model === 'lampe_fenetre';
+export const brazierLight = (b: BrazierState, power: number): Light => ({ id: 'feu:' + b.id, pos: { x: b.pos.x, y: b.pos.y, z: fireZ(b) }, radius: b.radius, color: smallFire(b) ? [1, .74, .42] : [1, .6, .28], intensity: power * (smallFire(b) ? .8 : 1.1), flicker: .5, castsShadow: true });

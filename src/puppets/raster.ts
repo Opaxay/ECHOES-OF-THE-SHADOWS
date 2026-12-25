@@ -9,7 +9,7 @@ import { VIEW_H, VIEW_W } from '../core/types';
 const W = VIEW_W, H = VIEW_H, N = W * H;
 const BITS = new Uint8Array(65536);
 for (let i = 1; i < 65536; i++) BITS[i] = BITS[i >> 1]! + (i & 1);
-const PLEIN = 8;
+const PLEIN = 8, BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 export class Calque {
   /** couverture cumulée de la marionnette en cours */
@@ -19,6 +19,8 @@ export class Calque {
   /** 0 = noir plein, 255 = jour complet */
   private jour = new Uint8Array(N);
   private lueur = new Uint8Array(N);
+  /** clarté d'or d'une flamme : le contour d'écho et elle partagent le même canal, donc la même encre */
+  private or = new Uint8Array(N);
   private x0 = W; private y0 = H; private x1 = -1; private y1 = -1;
   private croix: { x: number; s: number }[] = [];
 
@@ -92,6 +94,26 @@ export class Calque {
     this.lueur[y * W + x] = Math.max(this.lueur[y * W + x]!, v * 255); this.etendre(x, y);
   }
 
+  /** Une flamme et son halo : des paliers francs, tramés seulement aux passages. `r` rayon, `v` 0..1 éclat du premier palier. */
+  halo(xf: number, yf: number, r: number, v: number) {
+    if (r < 1 || v < 0.02) return; const cx = Math.floor(xf), cy = Math.floor(yf), R = Math.ceil(r);
+    for (let y = Math.max(0, cy - R); y <= Math.min(H - 1, cy + R); y++) for (let x = Math.max(0, cx - R); x <= Math.min(W - 1, cx + R); x++) {
+      const d = Math.hypot(x - cx, y - cy) / r, k = Math.ceil((1 - d) * 3 - 0.5 + (BAYER[(y & 3) * 4 + (x & 3)]! / 16 - 0.5) * 0.7); if (k < 1) continue;
+      const i = y * W + x; this.or[i] = Math.max(this.or[i]!, 255 * v * k / 3); this.etendre(x, y);
+    }
+  }
+  /** un pixel de feu, à travers tout */
+  feu(xf: number, yf: number, v: number) {
+    const x = Math.floor(xf), y = Math.floor(yf); if (x < 0 || y < 0 || x >= W || y >= H) return;
+    const i = y * W + x; this.or[i] = Math.max(this.or[i]!, v * 255); this.jour[i] = 255; this.etendre(x, y);
+  }
+
+  /** un pixel d'étoffe mince, seulement là où rien n'est déjà peint : qui se tient derrière se devine */
+  voile(x: number, y: number, jour: number) {
+    if (x < 0 || y < 0 || x >= W || y >= H || this.noir(x, y)) return;
+    const i = y * W + x; this.masque[i] = 65535; this.jour[i] = jour; this.etendre(x, y);
+  }
+
   /** Bords hérissés : des épines d'un pixel poussent hors du contour, surtout vers le haut et l'arrière. */
   herisser(force: number, graine: number, ox: number, oy: number, arriere: number) {
     if (force <= 0.02) return;
@@ -107,31 +129,41 @@ export class Calque {
     for (let i = 0; i < pousses.length; i += 4) this.trait(pousses[i]!, pousses[i + 1]!, pousses[i + 2]!, pousses[i + 3]!);
   }
 
-  /** Verse la marionnette dans l'image finale puis vide le calque. `cache` dit si un pixel est hors de l'écran ou derrière un autre. */
-  verser(out: Uint8ClampedArray, alpha: number, echo: boolean, cache: (x: number, y: number) => boolean) {
-    const { masque, jour, lueur } = this;
+  /** Rend ce qui est peint, relatif à (ox, oy), puis vide le calque. `echo` : éclat du contour (0 = au présent). */
+  detacher(ox: number, oy: number, echo: number): Decoupe {
+    const { masque, jour, lueur, or } = this, d: number[] = [];
     if (this.x1 >= 0) {
       const X0 = Math.max(0, this.x0 - 1), Y0 = Math.max(0, this.y0 - 1), X1 = Math.min(W - 1, this.x1 + 1), Y1 = Math.min(H - 1, this.y1 + 1);
       for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
-        const i = y * W + x, o = i * 4; if (cache(x, y)) continue;
-        if (this.noir(x, y)) {
-          const v = (255 - jour[i]!) * alpha; if (v > out[o]!) out[o] = v;
-          const l = lueur[i]! * alpha; if (l > out[o + 1]!) out[o + 1] = l;
-          if (!jour[i]) out[o + 2] = 0;
-        } else if (echo && out[o]! < 128 && (this.noir(x - 1, y) || this.noir(x + 1, y) || this.noir(x, y - 1) || this.noir(x, y + 1))) {
-          out[o + 2] = Math.max(out[o + 2]!, 255 * alpha);
-        }
+        const i = y * W + x; let b = 0;
+        if (BITS[masque[i]!]! >= PLEIN) { d.push(x - ox, y - oy, 255 - jour[i]!, lueur[i]!, jour[i] && echo ? or[i]! : 0); continue; }
+        if (!echo) continue; b = or[i]!;
+        if (this.noir(x - 1, y) || this.noir(x + 1, y) || this.noir(x, y - 1) || this.noir(x, y + 1)) b = Math.max(b, 255 * echo);
+        if (b) d.push(x - ox, y - oy, -1, 0, b);
       }
     }
-    this.vider();
+    this.vider(); return Int16Array.from(d);
   }
   /** Copie le contour et la matière pour qui veut redessiner la silhouette autrement (croquis du carnet). */
   silhouette(): { x: number; y: number; w: number; h: number; plein: (x: number, y: number) => boolean; perce: (x: number, y: number) => boolean } {
     return { x: this.x0, y: this.y0, w: this.x1 - this.x0 + 1, h: this.y1 - this.y0 + 1, plein: (x, y) => this.noir(x, y), perce: (x, y) => x >= 0 && y >= 0 && x < W && y < H && this.jour[y * W + x]! > 0 };
   }
   vider() {
-    for (let y = this.y0; y <= this.y1; y++) { const a = y * W + this.x0, b = y * W + this.x1 + 1; this.masque.fill(0, a, b); this.jour.fill(0, a, b); this.lueur.fill(0, a, b); }
+    for (let y = this.y0; y <= this.y1; y++) { const a = y * W + this.x0, b = y * W + this.x1 + 1; this.masque.fill(0, a, b); this.jour.fill(0, a, b); this.lueur.fill(0, a, b); this.or.fill(0, a, b); }
     this.x0 = W; this.y0 = H; this.x1 = -1; this.y1 = -1;
+  }
+}
+
+/** Marionnette découpée, prête à poser : x, y, noirceur (-1 : hors du corps, contour ou halo), yeux, or. */
+export type Decoupe = Int16Array;
+/** Pose une découpe dans l'image. `cache` dit si un pixel est hors de l'écran ou derrière un autre. */
+export function poser(out: Uint8ClampedArray, d: Decoupe, ox: number, oy: number, alpha: number, cache: (x: number, y: number) => boolean) {
+  for (let k = 0; k < d.length; k += 5) {
+    const x = d[k]! + ox, y = d[k + 1]! + oy; if (x < 0 || y < 0 || x >= W || y >= H || cache(x, y)) continue;
+    const o = (y * W + x) * 4, n = d[k + 2]!, b = d[k + 4]! * alpha;
+    if (n < 0) { if (out[o]! < 128 && b > out[o + 2]!) out[o + 2] = b; continue; } // les corps restent noirs devant la lumière
+    const v = n * alpha, l = d[k + 3]! * alpha; if (v > out[o]!) out[o] = v; if (l > out[o + 1]!) out[o + 1] = l;
+    if (n === 255) out[o + 2] = 0; else if (b > out[o + 2]!) out[o + 2] = b;
   }
 }
 

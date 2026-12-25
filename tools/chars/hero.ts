@@ -19,7 +19,7 @@ const R = {
 const hemNoise = (u: number) => noise(u * 1.1, 3.3, 41) * .6 + noise(u * 3.1, 1.7, 7) * .4;
 /** u = angle (0 au dos, ± vers l'avant), v = 0 épaule .. 1 ourlet */
 const torn = (u: number, v: number) => v > 1 - .16 * hemNoise(u * 2.2 + 5) - (Math.abs(((u * 1.9 + 9.3) % 1.7) - .85) < .1 ? .16 : 0);
-const M: Record<string, CMat> = {
+export const M: Record<string, CMat> = {
   cape: { ramp: R.cape, base: .54, form: 1.1, cut: (u, v) => torn(u, v), tex: (u, v) => -.2 * smooth(.72, 1, v) + (noise(u * 3, v * 9, 5) - .5) * .06, back: { ramp: R.revers, base: .5 } },
   capuche: { ramp: R.cape, base: .55, form: 1.1, back: { ramp: R.vide, base: .4 } },
   camail: { ramp: R.cape, base: .56, form: 1.1, cut: (u, v) => v < 1.1 + 1.7 * noise(u * 2.4, 2, 77), back: { ramp: R.revers, base: .4 } },
@@ -79,11 +79,11 @@ export function rig(p: HeroPose, yaw: number, way?: number): Rig {
 }
 
 // ── étoffes ──
-const NU = 46, NV = 21, LEN = 21.5;
+export const NU = 46, NV = 21; const LEN = 21.5;
 /** angle autour du corps : 0 = dos, +π = devant par la gauche, -π = devant par la droite */
 const capeAngle = (j: number, p: HeroPose) => lerp(-(Math.PI - .12 - 1.5 * p.openR), Math.PI - .12 - 1.5 * p.openL, j / (NU - 1));
 const back = (j: number) => .5 + .5 * Math.cos((j / (NU - 1) - .5) * TAU);   // 1 au dos, 0 devant
-const pinAt = (r: Rig, p: HeroPose, j: number): V => { const a = capeAngle(j, p); return at(r.chest, [Math.sin(a) * 5.1, -Math.cos(a) * 3.3, 8.7 - .7 * Math.abs(Math.sin(a))]); };
+export const pinAt = (r: Rig, p: HeroPose, j: number): V => { const a = capeAngle(j, p); return at(r.chest, [Math.sin(a) * 5.1, -Math.cos(a) * 3.3, 8.7 - .7 * Math.abs(Math.sin(a))]); };
 
 export class HeroSim {
   cape: Cloth; tails: Cloth[]; t = 0;
@@ -119,23 +119,28 @@ export class HeroSim {
 }
 
 // ── maillage ──
-function hood(m: Mesh, h: Bone) {
-  const c: V = [0, 0, 3.7], f = norm([0, 1, .1]), up: V = [0, 0, 1], pts: V[][] = [], A = 12, B = 26;
+const HA = 12, HB = 26;
+/** Forme de la capuche, en anneaux autour de l'ouverture : du bord (ligne 0) à la nuque. */
+export function hoodShape(h: Bone): V[][] {
+  const c: V = [0, 0, 3.7], f = norm([0, 1, .1]), up: V = [0, 0, 1], pts: V[][] = [], A = HA, B = HB;
   for (let i = 0; i <= A; i++) { const row: V[] = [], k = i / A, al = lerp(58 * deg, Math.PI, k); for (let j = 0; j <= B; j++) {
     const b = j / B * TAU, s = Math.sin(al); const d: V = [Math.sin(b) * s, f[1] * Math.cos(al) + up[1] * Math.cos(b) * s, f[2] * Math.cos(al) + up[2] * Math.cos(b) * s];
     // faîte pincé, pointe qui retombe dans le dos, nuque tendue vers les épaules : une étoffe usée, ni casque ni cône
     const ridge = Math.max(0, d[2]) ** 3, tip = Math.max(0, d[2] * .72 - d[1] * .69) ** 6, brow = Math.max(0, Math.cos(b)) ** 2 * (1 - k) ** 4, nape = Math.max(0, -d[1]) * Math.max(0, -d[2] + .2), chin = Math.max(0, -Math.cos(b)) * (1 - k) ** 3;
     row.push(at(h, [c[0] + d[0] * (3.9 - .75 * ridge), c[1] + d[1] * 3.7 - tip * 2 + brow * .9 + nape * 1.5, c[2] + d[2] * 4.1 * (1 - .24 * Math.max(0, d[1]) * Math.max(0, d[2])) + tip * .45 - brow * .7 - chin * .8 - nape * 1.2]));
-  } pts.push(row); }
-  m.grid(pts, M.capuche!, (i, j) => [j / B, i / A, 0], (i, j) => (i === 0 ? .24 : i === 1 ? .08 : 0) + (i > 5 && (j < 2 || j > B - 2) ? .06 : 0));
+  } pts.push(row); } return pts;
+}
+export const hoodMesh = (m: Mesh, pts: V[][], mat: CMat = M.capuche!) => { m.grid(pts, mat, (i, j) => [j / HB, i / HA, 0], (i, j) => (i === 0 ? .24 : i === 1 ? .08 : 0) + (i > 5 && (j < 2 || j > HB - 2) ? .06 : 0)); };
+function hood(m: Mesh, h: Bone) {
+  hoodMesh(m, hoodShape(h));
   m.ell(h, [0, .5, 3.6], [3.5, 3, 3.6], M.vide!, 14);
 }
-const cavity = (g: V[][], i: number, j: number, k: number) => { // creux sombres, crêtes claires
+export const cavity = (g: V[][], i: number, j: number, k: number) => { // creux sombres, crêtes claires
   const C = g[0]!.length, a = g[i]![Math.max(0, j - 2)]!, b = g[i]![Math.min(C - 1, j + 2)]!, c = g[i]![j]!, mid = mix(a, b, .5), o = sub(c, mid), out = Math.sign(o[0] * c[0] + o[1] * c[1]);
   return clamp(len(o) * out * k, -.3, .13);
 };
 /** Un ruban vu de profil perd son relief : on éclaire selon la pente, crête claire et creux sombre. */
-const ribbonLight = (q: V[][], i: number) => { const a = q[Math.max(0, i - 2)]![1]!, b = q[Math.min(q.length - 1, i + 2)]![1]!, c = q[i]![1]!; return clamp((c[2] - (a[2] + b[2]) / 2) * 1.4, -1, 1); };
+export const ribbonLight = (q: V[][], i: number) => { const a = q[Math.max(0, i - 2)]![1]!, b = q[Math.min(q.length - 1, i + 2)]![1]!, c = q[i]![1]!; return clamp((c[2] - (a[2] + b[2]) / 2) * 1.4, -1, 1); };
 /** Jambe et botte. En marche elles sont peintes à part du corps : le jeu les pose lui-même sur le sol. */
 export function buildLeg(m: Mesh, h: V, k: V, a: V, f: Bone) {
   m.limb(h, k, 1.9, 1.5, M.tunique!); m.limb(k, a, 1.5, 1.2, M.tunique!);

@@ -4,26 +4,36 @@
  * se règlent donc en un seul endroit.
  */
 import { Calque } from './raster';
-import { dans, dir, entre, p, va, type Corps, type P } from './squelette';
+import { dans, dir, entre, p, RAD, va, type Corps, type P } from './squelette';
 
 export interface Visee { x: number; y: number; ux: number; uy: number; vx: number; vy: number; peur: number; t: number; h: number }
 
 export class Plume {
   private v: Visee = { x: 0, y: 0, ux: 1, uy: 0, vx: 0, vy: -1, peur: 0, t: 0, h: 50 };
-  private tampon: number[] = [];
+  private pts: number[] = [];
+  /** hauteur du sol dans le repère en cours */
+  private bas = 0;
   constructor(readonly c: Calque) {}
   viser(v: Visee) { this.v = v; }
   private U(a: P) { const { peur, t, h } = this.v; return peur ? a.u * (1 - 0.1 * peur) + Math.sin(a.v * 0.33 + t * 7) * peur * 1.1 * Math.min(1, Math.max(0, a.v / h)) : a.u; }
   /** rien ne passe sous le sol : ce qui s'y enfonce s'y aplatit */
-  private V(a: P) { const v = Math.max(0, a.v); return this.v.peur ? v * (1 + 0.2 * this.v.peur) : v; }
+  private V(a: P) { const v = Math.max(this.bas, a.v); return this.v.peur ? v * (1 + 0.2 * this.v.peur) : v; }
   X(a: P) { const v = this.v; return v.x + this.U(a) * v.ux + this.V(a) * v.vx; }
   Y(a: P) { const v = this.v; return v.y + this.U(a) * v.uy + this.V(a) * v.vy; }
 
+  /** dessine `f` décalé de `u` : le second d'une paire */
+  decaler(u: number, f: () => void) { const v = this.v; this.v = { ...v, x: v.x + u * v.ux, y: v.y + u * v.uy }; f(); this.v = v; }
+
+  /** `f` dessine autour de `o` à la taille d'un objet réel (1 px pour 1), quelle que soit l'échelle de la marionnette ; `k` 1 : à l'échelle de la marionnette, comme le reste */
+  reel(o: P, k: number, f: () => void) {
+    const v = this.v, s = Math.hypot(v.vx, v.vy) || 1, r = (1 - k) / s + k; this.v = { ...v, x: this.X(o), y: this.Y(o), ux: v.ux * r, uy: v.uy * r, vx: v.vx * r, vy: v.vy * r }; this.bas = -this.V(o) / r; f(); this.v = v; this.bas = 0;
+  }
+
   /** Polygone à arêtes vives. `lisere` 0..255 : jour laissé au bord de la pièce quand elle passe devant une autre. */
-  plein(pts: P[], lisere = 0) { const b = this.tampon; b.length = 0; for (const a of pts) b.push(this.X(a), this.Y(a)); this.c.remplir(b, lisere); }
+  plein(pts: P[], lisere = 0) { const b = this.pts; b.length = 0; for (const a of pts) b.push(this.X(a), this.Y(a)); this.c.remplir(b, lisere); }
   /** contour adouci passant par les points (Catmull-Rom fermé) */
   doux(pts: P[], lisere = 0, pas = 4) {
-    const n = pts.length, b = this.tampon; b.length = 0;
+    const n = pts.length, b = this.pts; b.length = 0;
     for (let i = 0; i < n; i++) {
       const p0 = pts[(i + n - 1) % n]!, p1 = pts[i]!, p2 = pts[(i + 1) % n]!, p3 = pts[(i + 2) % n]!;
       for (let k = 0; k < pas; k++) {
@@ -42,6 +52,27 @@ export class Plume {
   ajour(a: P, v = 255) { this.c.ajour(this.X(a), this.Y(a), v); }
   /** dentelle entre deux points */
   galon(a: P, b: P, pas = 2, v = 255) { this.c.galon(this.X(a), this.Y(a), this.X(b), this.Y(b), pas, v); }
+  /**
+   * Petit objet dessiné au pixel (lanterne, coupe) : une découpe de polygones y bave à chaque demi-pixel. `o` tombe sur (ox, dernière ligne) ;
+   * il penche par glissement des lignes, jamais par rotation. Rend le point visé, pour ce qui doit s'y accrocher. '#' noir, 'o' ce que `clair` y met.
+   */
+  tampon(o: P, a: number, lignes: readonly string[], ox: number, clair: (x: number, y: number) => number) {
+    const v = this.v, s = Math.hypot(v.vx, v.vy), X = Math.floor(this.X(o)), Y = Math.floor(this.Y(o)) - 1, n = lignes.length, t = Math.tan(a * RAD) * Math.sign(v.ux || 1), l = lignes[0]!.length, k = Math.sign(v.ux || 1);
+    for (let j = 0; j < Math.round(n * s); j++) {
+      const y = Math.min(n - 1, Math.floor(j / s)), d = Math.round(j * t);
+      for (let i = -Math.ceil(l * s); i <= Math.ceil(l * s); i++) {
+        const x = Math.round(i / s) * k + ox, c = lignes[n - 1 - y]![x]; if (!c || c === '.') continue;
+        this.c.pixel(X + i + d, Y - j); if (c === 'o') this.c.feu(X + i + d + 0.5, Y - j + 0.5, clair(x, y));
+      }
+    }
+  }
+  /** étoffe mince entre deux coins ; `jour` 0..255 selon la distance (px) aux bords gauche et bas. À peindre en dernier : elle passe derrière. */
+  voile(a: P, b: P, jour: (x: number, y: number) => number) {
+    const x0 = Math.round(Math.min(this.X(a), this.X(b))), x1 = Math.round(Math.max(this.X(a), this.X(b))), y0 = Math.round(Math.min(this.Y(a), this.Y(b))), y1 = Math.round(Math.max(this.Y(a), this.Y(b)));
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) this.c.voile(x, y, jour(x - x0, y1 - y));
+  }
+  halo(a: P, r: number, v: number) { this.c.halo(this.X(a), this.Y(a), r * Math.hypot(this.v.vx, this.v.vy), v); }
+  feu(a: P, v: number) { this.c.feu(this.X(a), this.Y(a), v); }
   oeil(a: P, v: number) { if (v > 0.02) this.c.oeil(this.X(a), this.Y(a), v); }
 
   /** Main vue de profil : paume et doigts. ouverte 0 = poing, 1 = doigts écartés. */

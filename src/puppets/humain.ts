@@ -1,6 +1,7 @@
 /** Socle commun des marionnettes humaines : pose, regard, ressorts. Chaque personnage n'apporte que sa coupe et son jeu. */
 import type { PuppetPose } from '../core/types';
 import type { Instant, Personnage } from './personnage';
+import type { Mue } from './mue';
 import type { Anim } from './pose';
 import { borne, lisse, mel, plus, TAU } from './pose';
 import type { Plume } from './plume';
@@ -11,7 +12,12 @@ export interface DefHumain {
   hauteur: number; gabarit: Gabarit; base: PuppetPose; anims: Record<string, Anim>; liens: Record<string, Lien>;
   attaches(c: Corps, i: Instant): Record<string, Attache>;
   dessiner(pl: Plume, c: Corps, i: Instant): void;
-  oeil(c: Corps): P[];
+  oeil(c: Corps, i: Instant): P[];
+  flamme?: Personnage<Corps>['flamme'];
+  /** carrure du moment, quand elle change */
+  carrure?(i: Instant): Gabarit;
+  /** pour qui porte des cornes ou des ailes */
+  muer?(): Mue;
   /** dernière retouche de la pose avant le calcul des os (outil tenu à deux mains...) */
   preparer?(q: PuppetPose, i: Instant): void;
   /** corrige la pose selon la cible avant le calcul des os (main tendue, etc.) */
@@ -31,7 +37,7 @@ function coudes(c: Corps, av: Corps | undefined, dt: number) {
 }
 
 export function humain(d: DefHumain): Personnage<Corps> {
-  const avant = new WeakMap<object, Corps>(); // clé : les ressorts de la marionnette, propres à chacune
+  const avant = new WeakMap<object, Corps>(), mues = new WeakMap<object, Mue>(); // clé : les ressorts de la marionnette, propres à chacune
   return {
     base: d.base, anims: d.anims, liens: d.liens, hauteur: d.hauteur,
     tremble: { bust: 1.5, dos: 1.2, tete: 3, m1x: 0.9, m1y: 0.7, m2x: 0.9, m2y: 0.7, ep: 0.4 },
@@ -42,11 +48,12 @@ export function humain(d: DefHumain): Personnage<Corps> {
     },
     poser(i) {
       d.preparer?.(i.q, i);
-      const c = corps(i.q, d.gabarit, i.air), a = d.attaches(c, i); coudes(c, avant.get(i.c), i.dt); avant.set(i.c, c);
+      const c = corps(i.q, d.carrure?.(i) ?? d.gabarit, i.air), a = d.attaches(c, i); coudes(c, avant.get(i.c), i.dt); avant.set(i.c, c);
       for (const k in a) { const x = a[k]!; i.c[k]!.suivre(x.o, x.parent ?? 0, i.dt, i.du, i.dv, x); }
+      if (d.muer) { i.mue = mues.get(i.c); if (!i.mue) mues.set(i.c, i.mue = d.muer()); i.mue.avancer(i.mueVoulue ?? 0, c, i.dt, i.du, i.dv); }
       return c;
     },
-    tete: c => c.crane, oeil: d.oeil, dessiner: d.dessiner,
+    tete: c => c.crane, oeil: d.oeil, flamme: d.flamme, dessiner: d.dessiner,
     articulations: c => [c.bassin, c.taille, c.nuque, c.crane, dans(c.crane, c.aTete, 4 * c.tf, 0), c.co1, c.po1, c.co2, c.po2, c.ge1, c.ch1, c.ge2, c.ch2],
   };
 }

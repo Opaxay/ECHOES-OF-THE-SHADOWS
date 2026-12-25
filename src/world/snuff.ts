@@ -41,7 +41,7 @@ export class Snuff {
 
   private *play(by?: Watcher): Script {
     const w = this.w, p = w.player, post = w.post, a = w.audio, had = w.lantern.carried && p.hasLantern;
-    w.cancelEcho(); w.hand.reset(); p.frozen = true; p.vel = { x: 0, y: 0 };
+    w.cancelEcho(); w.hand.reset(); p.helmet = false; w.casque.snap(); w.sons.clear(); p.frozen = true; p.vel = { x: 0, y: 0 };
     w.hushes.reset(); w.hero.gesture = null; const side = by && p.pos.x < by.pos.x ? 1 : -1, near = by ? { ...by.pos } : p.pos;
     if (by) { by.anim = 'slam'; by.animTime = 0; by.facing = side === 1 ? -1 : 1; }
     this.freeze = true; w.hushMusic(.05); a.tension(0); post.flash = .3; w.input.rumble(.2, 1, 120);

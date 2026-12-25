@@ -4,8 +4,10 @@
  * Les résultats retenus sont recopiés dans docs/SOLUTIONS.md.
  */
 import { MODELS } from '../src/art/models';
+import { NICHE, TAS_LAMP } from '../src/art/models/tas';
 import type { Flip, ItemId, Light, PlacedObject, PropId, Rect, RoomDef, ShadowMask } from '../src/core/types';
 import type { ShapeId } from '../src/levels/api';
+import { COUR, PLAN as COUR_PLAN } from '../src/levels/cour.room';
 import { LAVOIR, LAVOIR_GEO } from '../src/levels/lavoir.room';
 import { PUITS, PUITS_GEO } from '../src/levels/puits.room';
 import { PLAN, SEUIL } from '../src/levels/seuil.room';
@@ -58,6 +60,8 @@ const onFloor = (room: RoomDef, rect: Rect, dir: 'x' | 'y') => (b: Build): Verdi
 };
 
 // ───────────── énigmes ─────────────
+/** le tas sur la tablette de la niche ; NICHE.wall px derrière lui, le fond */
+const TAS = { x: 403, y: PLAN.niche.fond + NICHE.wall, z: NICHE.z };
 const L = PUITS_GEO.ladder, W = PUITS_GEO.wallY, C = LAVOIR_GEO.canal, D = PLAN.porte, S = PLAN.tabouret, put = FLAME.put;
 const door: Rect = { x: D.x0 - 22, y: 0, w: D.x1 - D.x0 + 44, h: PLAN.murHaut }, doorX = (D.x0 + D.x1) / 2;
 /** Au seuil, le cadre suit l'ombre de la dernière pièce, par pas de 16 px : la mère regarde ce qu'on lui montre, où que ce soit. */
@@ -126,6 +130,16 @@ export const PUZZLES: Puzzle[] = [
     id: 'passeur', title: 'Puits, réveil : le tas ordinaire', room: PUITS, zone: { x: 340, y: 222, w: 100, h: 60 }, kit: [],
     judge: onWall(PUITS, 'passeur', W, { x: 330, y: 0, w: 110, h: 60 }),
     best: [{ lamp: { x: PUITS.spawn.tas_puits!.x + 24, y: PUITS.spawn.tas_puits!.y + 36, h: put }, on: [{ m: 'tas_puits', ...PUITS.spawn.tas_puits!, yaw: 0 }] }],
+  },
+  {
+    id: 'homme', title: 'Cour : un homme au mur de l\'aile est', room: COUR, zone: { x: 720, y: 244, w: 100, h: 54 }, kit: ['grand_manteau', 'chapeau', 'drap', 'manteau', 'seau'],
+    judge: onWall(COUR, 'homme', COUR_PLAN.est.y, { x: 706, y: 0, w: 132, h: 132 }),
+    best: [{ lamp: { x: 750, y: 294, h: put }, on: [{ m: 'grand_manteau', x: 750, y: 258, yaw: 0 }, { m: 'chapeau', x: 750, y: 258, yaw: 0 }] }],
+  },
+  {
+    id: 'niche', title: 'Seuil : le petit tas de la niche', room: SEUIL, zone: { x: 400, y: 160, w: 60, h: 44 }, kit: [],
+    judge: onWall(SEUIL, 'pere_enfant', TAS.y - NICHE.wall, { x: 382, y: 58, w: 32, h: 40 }),
+    best: [{ lamp: { x: TAS.x + TAS_LAMP.x, y: TAS.y + TAS_LAMP.y, h: put }, on: [{ m: 'tas_niche', ...TAS, yaw: 0 }] }],
   },
 ];
 

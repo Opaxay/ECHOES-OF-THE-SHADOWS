@@ -9,6 +9,10 @@ import type { GameWorld } from './index';
 /** `run` : à peine plus vite que le veilleur qui charge. On gagne du terrain, pas la partie : chaque pas s'entend bien plus loin. */
 export const SPEED = { walk: 70, run: 90, veil: 31, raise: 47, climb: 38 };
 const RUN_LOUD = 1.7;
+/** Un appui bref lève quand même la lanterne pour de bon : elle reste en haut et en bas le temps, en s, que la flamme y arrive. Deux appuis brefs la lèvent donc deux fois. */
+const LIFT = { up: .24, down: .15 };
+/** Son talon gauche claque un peu plus sec que l'autre. */
+const HEEL = { rate: 1.05, gain: 1.12 };
 /** Portée du bruit d'un pas : 100 = pas normal sur la pierre (voir World.noise). */
 const LOUD: Record<FloorMat, number> = { stone: 100, water: 165, wood: 125, cloth: 25, dirt: 55, shadow: 0 };
 const VEC = { n: { x: 0, y: -1 }, s: { x: 0, y: 1 }, e: { x: 1, y: 0 }, w: { x: -1, y: 0 } } as const;
@@ -17,7 +21,7 @@ export const facingVec = (f: Player['facing']): Vec2 => VEC[f];
 /** La main droite, qui tient la lanterne, par direction (mesurée sur les sprites) : c'est de là que partent toutes les ombres. */
 export const HAND = { e: { x: 8, y: 3 }, w: { x: -10, y: 1 }, s: { x: -10, y: 2 }, n: { x: 10, y: -1 } } as const;
 /** Images d'élan gardées avant l'instant utile d'un geste : le reste du clip est sauté, la main répond tout de suite. */
-const WINDUP: Record<string, number> = { put: 2, take: 0, pick: 2, place: 1, push_rotate: 1, bell: 1, use: 2, veil: 2 };
+const WINDUP: Record<string, number> = { put: 2, take: 0, pick: 2, place: 1, push_rotate: 1, bell: 1, use: 2, veil: 2, helm_on: 3, helm_off: 2 };
 /** Contacts dans les poses jouées par un script : image, son, force. Le métal qui roule est la lanterne arrachée. */
 const CUES: Record<string, [number, SfxId, number][]> = {
   kneel: [[6, 'kneel', 1]], rise: [[1, 'rise', 1]], wake: [[14, 'cape', .6], [27, 'kneel', .5], [41, 'kneel', 1], [63, 'rise', 1]], snuffed: [[2, 'cape', 1], [8, 'item_drop', .9]],
@@ -42,10 +46,12 @@ export class Hero {
   gesture: { name: string; t: number; dur: number; /** première image jouée */ from: number; /** image où la chose se fait (main au sol, objet saisi) */ hit: number; /** instant de ce contact, et ce qu'il déclenche */ at: number; act: (() => void) | null } | null = null;
   /** secondes d'eau restant dans les bottes */
   wet = 0;
-  prints: { x: number; y: number; t: number; side: number; facing: Player['facing'] }[] = [];
+  prints: { x: number; y: number; t: number; /** pied gauche */ left: boolean; facing: Player['facing'] }[] = [];
   /** dernier appui sûr, pour ressortir de l'eau noire */
   shore: Vec2 = { x: 0, y: 0 };
   private fallV = 0; private stunned = 0; private side = 1; private coyote = 0;
+  /** lanterne levée ou baissée depuis tant de s ; un appui venu trop tôt attend son tour */
+  private lift = { t: 9, again: false };
 
   constructor(private w: GameWorld) {}
   get p() { return this.w.player; }
@@ -62,7 +68,7 @@ export class Hero {
    */
   play(name: string, dur = .35, act?: () => void) {
     this.touchdown();
-    const c = this.clipOf(resolveClip(this.w.chars?.hero ?? null, name, this.p.facing, this.p.hasLantern)), hit = c?.events && name in WINDUP ? Math.min(...Object.keys(c.events).map(Number)) : 0, from = Math.max(0, hit - (WINDUP[name] ?? 0));
+    const c = this.clipOf(resolveClip(this.w.chars?.hero ?? null, name, this.p.facing, this.p.hasLantern, this.w.casque.worn)), hit = c?.events && name in WINDUP ? Math.min(...Object.keys(c.events).map(Number)) : 0, from = Math.max(0, hit - (WINDUP[name] ?? 0));
     const at = c ? (hit - from) / c.fps : 0; this.gesture = { name, t: 0, dur: c ? (c.frames.length - from) / c.fps : dur, from, hit, at, act: act ?? null }; this.clip = '';
     if (at <= 0) this.touchdown();
   }
@@ -76,7 +82,7 @@ export class Hero {
     const p = this.p, w = this.w, inp = w.input;
     this.prev = { ...p.pos }; this.prevZ = p.z; this.modeT += dt; this.stunned = Math.max(0, this.stunned - dt);
     const can = !p.frozen && !this.busy;
-    const veiled = p.veiled, raised = p.raised; p.veiled = can && inp.held('veil'); p.raised = can && !p.veiled && p.hasLantern && inp.held('raise');
+    const veiled = p.veiled, raised = p.raised; p.veiled = can && inp.held('veil'); p.raised = this.lifted(dt, can && !p.veiled && p.hasLantern);
     if (p.hasLantern) {
       const soft = w.lantern.lit ? 1 : .6;
       if (p.veiled && !veiled) this.play('veil', .4, () => { w.sfx('lantern_veil', p.pos, { gain: soft }); }); else if (veiled && !p.veiled) w.sfx('lantern_veil', p.pos, { rate: 1.25, gain: .6 * soft });
@@ -93,6 +99,15 @@ export class Hero {
     const g = this.gesture; if (g) { g.t += dt; if ((g.name === 'veil' && !p.veiled) || (g.name === 'raise' && !p.raised)) this.gesture = null; else { if (g.t >= g.at) this.touchdown(); if (g.t >= g.dur && this.gesture === g) this.gesture = null; } }
     this.animate(dt); this.wet = Math.max(0, this.wet - dt);
     for (const q of this.prints) q.t += dt; this.prints = this.prints.filter(q => q.t < 5);
+  }
+
+  /** Tient-il la lanterne levée ? */
+  private lifted(dt: number, can: boolean): boolean {
+    const l = this.lift, inp = this.w.input, up = this.p.raised, want = inp.held('raise') || inp.pressed('raise'); l.t += dt;
+    if (!can) { if (up) l.t = 0; l.again = false; return false; }
+    if (inp.pressed('raise') && (up || l.t < LIFT.down)) l.again = true;
+    const now = up ? l.t < LIFT.up || (want && !l.again) : l.t >= LIFT.down && (want || l.again);
+    if (now !== up) { l.t = 0; if (now) l.again = false; } return now;
   }
 
   private walk(dt: number, m: Vec2) {
@@ -190,7 +205,7 @@ export class Hero {
     else if (this.speed > 7 && this.mode === 'walk') { name = p.veiled ? 'veilwalk' : p.raised ? 'raisewalk' : this.running ? 'run' : 'walk'; travel = true; }
     else if (this.gesture) name = this.gesture.name;
     else name = p.veiled ? 'veiled' : p.raised ? 'raised' : 'idle';
-    const clip = resolveClip(this.w.chars?.hero ?? null, name, p.facing, p.hasLantern), c = this.clipOf(clip), n = c?.frames.length ?? 10, fps = c?.fps ?? 12;
+    const clip = resolveClip(this.w.chars?.hero ?? null, name, p.facing, p.hasLantern, this.w.casque.worn), c = this.clipOf(clip), n = c?.frames.length ?? 10, fps = c?.fps ?? 12;
     if (clip !== this.clip) {
       // marche <-> marche voilée, ou course : on garde le pied levé ; départ arrêté : le premier pas vient tout de suite
       const w1 = /walk|run/.test(this.clip), w2 = /walk|run/.test(clip); if (!(w1 && w2)) { this.phase = w2 ? .02 : this.gesture?.name === name ? this.gesture.from / n : 0; this.frame = -1; }
@@ -204,7 +219,7 @@ export class Hero {
     if (p.anim) this.cues(name, was, f);
     const half = Math.max(1, n >> 1);
     // le pied touche juste après le passage : une image après le début de chaque demi-cycle
-    if (travel ? f % half === 1 : this.mode === 'climb' && f % half === 0 && this.speed > 5) this.step();
+    if (travel ? f % half === 1 : this.mode === 'climb' && f % half === 0 && this.speed > 5) this.step(f >= half);
   }
   /** Pose les bottes. Un pied reste où il est tant qu'il porte ; s'il fait volte-face, il les relève toutes les deux. */
   private tread(stride: number) {
@@ -220,23 +235,28 @@ export class Hero {
     for (const [k, id, gain] of CUES[name] ?? []) if (f === k || (was >= 0 && was < k && k < f)) w.sfx(id, p.pos, { gain, on, of: id === 'item_drop' ? 'cage' : undefined });
   }
   /** Une main se referme sur un barreau ; sur une échelle d'ombre, on entend aussi ce qu'elle est. */
-  private rung(gain: number) { const w = this.w, p = this.p; w.sfx('grip', p.pos, { gain: gain * (p.veiled ? .6 : 1) }); if (w.onShadowLadder(p.z)) w.sfx('step_shadow', p.pos, { gain: gain * .5 }); }
-  private step() {
-    const p = this.p, w = this.w, mat = w.floorAt(p.pos.x, p.pos.y), hush = p.veiled; this.side = -this.side;
-    if (this.mode === 'climb') { if (this.side > 0) this.rung(.7); return; } // une prise sur deux : six par seconde, c'est une crécelle
-    w.sfx(this.stepSfx(), p.pos, { gain: hush ? .3 : p.raised ? .6 : this.running ? .9 : .75, rate: .94 + w.rand.next() * .12 });
+  private rung(gain: number) { const w = this.w, p = this.p; w.sfx('grip', p.pos, { gain: gain * (p.veiled ? .6 : 1) }); if (w.onShadowLadder(p.z)) w.sfx('step_shadow', p.pos, { gain: gain * .5 }); w.ping({ ...p.pos, z: p.z + 20 }, .1); }
+  /** `left` : c'est le pied gauche qui se pose (le droit ouvre le cycle, voir feet.ts). */
+  private step(left: boolean) {
+    const p = this.p, w = this.w, mat = w.floorAt(p.pos.x, p.pos.y), hush = p.veiled;
+    if (this.mode === 'climb') { this.side = -this.side; if (this.side > 0) this.rung(.7); return; } // une prise sur deux : six par seconde, c'est une crécelle
+    w.sfx(this.stepSfx(), p.pos, { gain: (hush ? .3 : p.raised ? .6 : this.running ? .9 : .75) * (left ? HEEL.gain : 1), rate: (.94 + w.rand.next() * .12) * (left ? HEEL.rate : 1) });
     w.noise(p.pos, LOUD[mat] * (hush ? .25 : this.running ? RUN_LOUD : 1) * clamp(this.speed / SPEED.walk, .5, 1));
     if (mat === 'water') { this.wet = 5; w.ripple(p.pos); w.burst('splash', { ...p.pos, z: 1 }, hush ? 1 : 4); }
-    else if (this.wet > 0) { if (this.prints.length < 40) this.prints.push({ x: Math.round(p.pos.x) + (p.facing === 'n' || p.facing === 's' ? this.side * 3 : 0), y: Math.round(p.pos.y) + (p.facing === 'e' || p.facing === 'w' ? this.side * 1.5 : 0), t: 5 - this.wet, side: this.side, facing: p.facing }); if (this.wet > 3) w.burst('splash', { ...p.pos, z: 2 }, 1); }
+    else if (this.wet > 0) {
+      // sa gauche est à l'ouest quand il monte, au nord quand il va vers l'est
+      const s = left === (p.facing === 'n' || p.facing === 'e') ? -1 : 1, tall = p.facing === 'n' || p.facing === 's';
+      if (this.prints.length < 40) this.prints.push({ x: Math.round(p.pos.x) + (tall ? s * 3 : 0), y: Math.round(p.pos.y) + (tall ? 0 : s * 1.5), t: 5 - this.wet, left, facing: p.facing }); if (this.wet > 3) w.burst('splash', { ...p.pos, z: 2 }, 1);
+    }
     else if (!hush && (mat === 'stone' || mat === 'dirt')) w.burst('dust', { x: p.pos.x, y: p.pos.y, z: 1 }, this.running ? 3 : 1);
   }
 }
 
 /** Gestes voisins quand un clip manque (les noms sont ceux de tools/chars/hero_clips.ts). */
 const NEAR: Record<string, string[]> = { run: ['walk'], veilwalk: ['walk'], raisewalk: ['walk'], veiled: ['idle'], raised: ['idle'], put: ['place'], take: ['pick'], use: ['push_rotate'], refuse: ['look_up'], land: ['rise', 'kneel'], fall: ['climb'] };
-/** `<geste>_l_<dir>` avec la lanterne en main, `<geste>_<dir>` sans ; certains gestes n'existent que dans une direction. */
-export function resolveClip(set: SpriteSet | null, name: string, facing: string, lantern: boolean): string {
+/** `<geste>_l_<dir>` avec la lanterne en main, `<geste>_c_<dir>` la petite cloche sur la tête, `<geste>_<dir>` sinon ; certains gestes n'existent que dans une direction. */
+export function resolveClip(set: SpriteSet | null, name: string, facing: string, lantern: boolean, helmet = false): string {
   if (!set) return `${name}_${facing}`;
-  for (const g of [name, ...(NEAR[name] ?? []), 'idle']) for (const k of lantern ? [g + '_l', g] : [g, g + '_l']) for (const d of [facing, 's', 'n', 'e']) if (set[`${k}_${d}`]) return `${k}_${d}`;
+  for (const g of [name, ...(NEAR[name] ?? []), 'idle']) for (const k of lantern ? [g + '_l', g] : helmet ? [g + '_c', g] : [g, g + '_l']) for (const d of [facing, 's', 'n', 'e']) if (set[`${k}_${d}`]) return `${k}_${d}`;
   return set[name] ? name : Object.keys(set)[0]!;
 }

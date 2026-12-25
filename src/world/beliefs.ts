@@ -8,14 +8,16 @@ import type { ShapeId } from '../levels/api';
 import { clamp, damp, inRect } from './geom';
 import { bridgeCoverage, castMask, matchShape, rateShape, type MatchOptions } from './shadowmask';
 import type { Match } from './shadowmatch';
+import { eraseBy, erasers, sunLight } from './soleil';
+import { drawn, letsOut, madeBy, soundLight } from './son';
 import type { GameWorld } from './index';
 
 export type Found = Match & { light: Light };
-/** Exigences d'une reconnaissance : tailles, sévérité, raccord à une échelle réelle. `loose` : rend aussi ce que personne ne reconnaîtrait (réactions intermédiaires) ; `aimed` : compte aussi l'objet encore en l'air, là où on le poserait. */
-export type ShapeOptions = MatchOptions & { loose?: boolean; aimed?: boolean };
+/** Exigences d'une reconnaissance : tailles, sévérité, raccord à une échelle réelle. `loose` : rend aussi ce que personne ne reconnaîtrait (réactions intermédiaires) ; `aimed` : compte aussi l'objet encore en l'air, là où on le poserait ; `sun` : l'ombre du soleil sur un écran `sunny`, moins ce que les lampes effacent ; `sound` : le trou laissé dans le dessin du dernier coup de cloche. */
+export type ShapeOptions = MatchOptions & { loose?: boolean; aimed?: boolean; sun?: boolean; sound?: boolean };
 interface Best { score: number; m: Found | null }
 /** Travail découpé en petites étapes : pour chaque lampe, projeter puis reconnaître. Chaque étape rend son coût estimé, en µs. */
-interface Job { key: string; aimed: boolean; used: number; sig: number; steps: (best: Best) => (() => number)[]; queue: (() => number)[] | null; run: Best; runSig: number; out: Best }
+interface Job { key: string; /** ce qui la périme, voir signature() */ kind: number; used: number; sig: number; steps: (best: Best) => (() => number)[]; queue: (() => number)[] | null; run: Best; runSig: number; out: Best }
 interface Solid { id: string; rect: Rect; floor: boolean; y: number; shadow: boolean; on: boolean }
 const CELL = 2;
 /** Budget moyen par pas, en µs. Une étape plus chère passe quand même, puis les pas suivants remboursent. */
@@ -25,41 +27,75 @@ const MATCH_COST: Partial<Record<ShapeId, number>> = { echelle: 500 }, READ = 90
 /** Une question qu'on n'a pas posée depuis ce nombre de pas n'est plus tenue à jour. */
 const ASKED = 12;
 
-/** Empreinte d'une ombre ; 0 = rien d'ombré. */
-function printOf(m: ShadowMask): number { let h = 0; for (let i = 0; i < m.bits.length; i++) if (m.bits[i]) h = (Math.imul(h ^ i, 16777619) ^ (h >>> 9)) + 1 | 0; return h; }
+/** Ce dont dépend une réponse, en plus des lampes et des objets : l'objet encore en l'air, le soleil, le coup de cloche (qui, lui, ignore les lampes). */
+const AIMED = 1, SUN = 2, SOUND = 4;
+
+/** Empreinte d'une ombre, et de ce qu'on n'en voit pas ; 0 = rien d'ombré. */
+function printOf(m: ShadowMask): number { let h = 0; const F = m.faded; for (let i = 0; i < m.bits.length; i++) if (m.bits[i] || (F && F[i])) h = (Math.imul(h ^ (i * 2 + m.bits[i]!), 16777619) ^ (h >>> 9)) + 1 | 0; return h; }
 
 export class Beliefs {
   /** dernière lecture par question et par lampe : empreinte de l'ombre et ce qu'on y a vu */
   private read = new Map<string, { h: number; r: Match | null }>();
-  private jobs = new Map<string, Job>(); private cursor = 0; private sigs = [0, 0]; private credit = 0;
+  private jobs = new Map<string, Job>(); private cursor = 0; private sigs: number[] = []; private credit = 0;
   private glows = new Map<string, { amount: number; want: number; rect: Rect; onFloor: boolean }>();
   readonly solids = new Map<string, Solid>();
+  /** compte les écrans déplacés : une ombre lue sur l'un d'eux est à relire */
+  moves = 0;
   constructor(private w: GameWorld) {}
-  clear() { this.jobs.clear(); this.read.clear(); this.glows.clear(); this.solids.clear(); }
+  clear() { this.jobs.clear(); this.read.clear(); this.glows.clear(); this.solids.clear(); this.moves = 0; }
 
   // ── calcul étalé ──
   mask(q: Omit<ShadowQuery, 'objects' | 'occluders'>, aimed = false): ShadowMask { return castMask({ ...q, objects: this.w.casters(aimed), occluders: this.w.room.occluders }); }
   private castCost(r: Rect) { return 60 + ((r.w * r.h) / (CELL * CELL)) * .05; }
 
   shape(shape: ShapeId, screenId: string, rect: Rect, o: ShapeOptions = {}): Found | null {
-    const s = this.w.screen(screenId); if (!s) return null;
+    const s = this.w.screen(screenId), bell = o.sound ? this.w.sons.bell : null; if (!s || (o.sun && !this.sunOn(s)) || (o.sound && !bell)) return null;
     // le niveau parle en coordonnées du monde, le gabarit depuis le coin du rectangle
     const local = o.fit ? { ...o, fit: { ...o.fit, x0: o.fit.x0 - rect.x, x1: o.fit.x1 - rect.x, top: o.fit.top - rect.y } } : o;
-    return this.ask(`${shape}|${screenId}|${rect.x},${rect.y},${rect.w},${rect.h}|${JSON.stringify(o)}`, best => this.lightsOn(s, rect).flatMap(light => {
-      let m: ShadowMask, h = 0, hit = false; const id = `${shape}|${screenId}|${rect.x},${rect.y}|${JSON.stringify(o)}|${light.id}`;
-      const keep = (r: Match | null) => { if (r && r.score > best.score) { best.score = r.score; best.m = { ...r, x: rect.x + r.x, z: rect.y + r.z, light }; } };
-      return [
-        () => {
-          m = this.mask({ light, target: { kind: 'wall', y: s.y, rect }, cell: CELL }, o.aimed);
-          // même ombre que la dernière fois (ou aucune) : inutile de la relire
-          h = printOf(m); const old = this.read.get(id); hit = h === 0 || old?.h === h; if (hit && h) keep(old!.r);
-          return this.castCost(rect);
-        },
-        () => {
-          if (hit) return 0; const r = (o.loose ? rateShape : matchShape)(m, shape, CELL, local); this.read.set(id, { h, r }); keep(r); return MATCH_COST[shape] ?? READ;
-        },
-      ];
-    }), o.aimed).m;
+    const found = this.ask(`${shape}|${screenId}|${rect.x},${rect.y},${rect.w},${rect.h}|${JSON.stringify(o)}`, best => {
+      const read = (light: Light, project: (() => number)[], mask: () => ShadowMask) => {
+        let h = 0, hit = false; const id = `${shape}|${screenId}|${rect.x},${rect.y}|${JSON.stringify(o)}|${light.id}`, last = project.pop()!;
+        const keep = (r: Match | null) => { if (r && r.score > best.score) { best.score = r.score; best.m = { ...r, x: rect.x + r.x, z: rect.y + r.z, light }; } };
+        return [...project,
+          () => { const c = last(); // même ombre que la dernière fois (ou aucune) : inutile de la relire
+            h = printOf(mask()); const old = this.read.get(id); hit = h === 0 || old?.h === h; if (hit && h) keep(old!.r); return c; },
+          () => { if (hit) return 0; const r = (o.loose ? rateShape : matchShape)(mask(), shape, CELL, local); this.read.set(id, { h, r }); keep(r); return MATCH_COST[shape] ?? READ; },
+        ];
+      };
+      if (o.sun) { const q = this.sunOnto(s, rect, o.aimed); return read(q.light, q.steps, () => q.mask!); }
+      if (o.sound) { let m: ShadowMask; const q = this.soundOnto(s, rect, o.aimed); return q ? read(q.light, [() => { m = castMask(q); return this.castCost(rect); }], () => m) : []; }
+      return this.lightsOn(s, rect).flatMap(light => { let m: ShadowMask; return read(light, [() => { m = this.mask({ light, target: { kind: 'wall', y: s.y, rect }, cell: CELL }, o.aimed); return this.castCost(rect); }], () => m); });
+    }, (o.aimed ? AIMED : 0) | (o.sun ? SUN : 0) | (o.sound ? SOUND : 0)).m;
+    // on ne lit que ce qui est dessiné : le front est arrivé, le trait n'est pas mort, et la réponse est bien celle de ce coup-ci
+    return !bell || (found && found.light.pos === bell.pos && drawn(bell, found.x, s.y, found.z)) ? found : null;
+  }
+
+  // ── son ──
+  /** Ce que le dernier coup de cloche projette sur cet écran, s'il l'atteint. */
+  private soundOnto(s: Screen, rect: Rect, aimed = false): ShadowQuery | null {
+    const w = this.w, b = w.sons.bell; if (!b) return null; const light = soundLight(b);
+    return this.reaches(light, s, rect) ? { light, objects: w.casters(aimed).filter(o => !madeBy(o, b.pos)), occluders: w.room.occluders.filter(o => !letsOut(o, b.pos)), target: { kind: 'wall', y: s.y, rect }, cell: CELL } : null;
+  }
+
+  // ── soleil ──
+  /** Le soleil frappe-t-il cet écran par derrière ? */
+  private sunOn(s: Screen) { const { sunDir: d, sunColor: c } = this.w.ambience; return !!s.sunny && d.y < 0 && c[0] + c[1] + c[2] > .001; }
+  /** Projection de l'ombre du soleil, puis une étape par lampe qui en efface. */
+  private sunOnto(s: Screen, rect: Rect, aimed = false) {
+    const w = this.w, q: { light: Light; mask: ShadowMask | null; whole: number; steps: (() => number)[] } = { light: sunLight(w.ambience.sunDir, s.y, rect), mask: null, whole: 0, steps: [] };
+    q.steps = [
+      () => { q.mask = this.mask({ light: q.light, target: { kind: 'wall', y: s.y, rect }, cell: CELL }, aimed); for (const b of q.mask.bits) q.whole += b; return this.castCost(rect); },
+      ...erasers(w.allLights().map(l => ({ ...l, intensity: l.intensity * (w.ambience.sunWash ?? 1) })), s, rect).map(l => () => { if (q.whole) eraseBy(q.mask!, l, s.y, rect, CELL, w.casters(aimed), w.room.occluders, w.room.screens); return q.whole ? this.castCost(rect) : 0; }),
+    ];
+    return q;
+  }
+  /** Part de l'ombre du soleil tombée dans ce rectangle qu'aucune lampe n'efface ; 0 s'il n'y en a pas. */
+  sunSeen(screenId: string, rect: Rect): number {
+    const s = this.w.screen(screenId); if (!s || !this.sunOn(s)) return 0;
+    return this.ask(`soleil|${screenId}|${rect.x},${rect.y},${rect.w},${rect.h}`, best => {
+      const q = this.sunOnto(s, rect);
+      return [...q.steps, () => { let n = 0; for (const b of q.mask!.bits) n += b; best.score = q.whole ? n / q.whole : 0; return 20; }];
+    }, SUN).score;
   }
   bridge(rect: Rect, dir: 'x' | 'y'): number {
     const at = { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 }, far = Math.max(rect.w, rect.h) / 2;
@@ -68,31 +104,35 @@ export class Beliefs {
   }
   /** Lampes au sud de l'écran, assez proches pour y porter une ombre. */
   private lightsOn(s: Screen, r: Rect) {
-    return this.w.allLights().filter(l => { if (!l.castsShadow || l.intensity < .15 || l.pos.y <= s.y + 4) return false; const dx = Math.max(r.x - l.pos.x, 0, l.pos.x - r.x - r.w), dz = Math.max(r.y - l.pos.z, 0, l.pos.z - r.y - r.h); return Math.hypot(dx, dz, l.pos.y - s.y) < l.radius; });
+    return this.w.allLights().filter(l => l.castsShadow && l.intensity >= .15 && this.reaches(l, s, r));
   }
-  private ask(key: string, steps: Job['steps'], aimed = false): Best {
+  private reaches(l: Light, s: Screen, r: Rect) { const dx = Math.max(r.x - l.pos.x, 0, l.pos.x - r.x - r.w), dz = Math.max(r.y - l.pos.z, 0, l.pos.z - r.y - r.h); return l.pos.y > s.y + 4 && Math.hypot(dx, dz, l.pos.y - s.y) < l.radius; }
+  private ask(key: string, steps: Job['steps'], kind = 0): Best {
     const w = this.w; let j = this.jobs.get(key); const alone = !j || w.tick - j.used > 30;
-    if (!j) { j = { key, aimed, used: 0, sig: NaN, steps, queue: null, run: { score: 0, m: null }, runSig: 0, out: { score: 0, m: null } }; this.jobs.set(key, j); }
-    j.used = w.tick;
+    if (!j) { j = { key, kind, used: 0, sig: NaN, steps, queue: null, run: { score: 0, m: null }, runSig: 0, out: { score: 0, m: null } }; this.jobs.set(key, j); }
+    j.used = w.tick; j.steps = steps; // l'écran a pu être décroché puis retendu ailleurs
     // question isolée (dans onPlace par exemple) : réponse exacte tout de suite ; question répétée à chaque pas : étalée
-    if (alone) { this.sigs = [0, 0]; j.queue = null; if (j.sig !== this.signature(aimed)) while (this.advance(j) >= 0); }
+    if (alone) { this.sigs = []; j.queue = null; if (j.sig !== this.signature(kind)) while (this.advance(j) >= 0); }
     return j.out;
   }
   /** Fait une étape ; rend son coût, ou -1 quand la réponse est prête. */
   private advance(j: Job): number {
-    if (!j.queue) { j.run = { score: 0, m: null }; j.runSig = this.signature(j.aimed); j.queue = j.steps(j.run); }
+    if (!j.queue) { j.run = { score: 0, m: null }; j.runSig = this.signature(j.kind); j.queue = j.steps(j.run); }
     const f = j.queue.shift(); if (f) return f();
     j.out = j.run; j.sig = j.runSig; j.queue = null; return -1;
   }
   /** Empreinte de tout ce qui peut changer une ombre. Le fantôme a la sienne : le bouger ne relance pas les questions qui l'ignorent. */
-  private signature(aimed: boolean): number {
-    const k = aimed ? 1 : 0; if (this.sigs[k]) return this.sigs[k]!; let h = 17; const add = (v: number) => { h = Math.imul(h ^ Math.round(v * 2), 16777619) ^ (h >>> 11); };
-    for (const l of this.w.allLights()) if (l.castsShadow) { add(l.pos.x); add(l.pos.y); add(l.pos.z); add(l.intensity > .15 ? l.radius / 8 : 0); }
+  private signature(k: number): number {
+    const aimed = (k & AIMED) > 0, sun = (k & SUN) > 0, bell = k & SOUND ? this.w.sons.bell : null; if (this.sigs[k]) return this.sigs[k]!; let h = 17; const add = (v: number) => { h = Math.imul(h ^ Math.round(v * 2), 16777619) ^ (h >>> 11); };
+    if (bell) { add(bell.pos.x); add(bell.pos.y); add(bell.pos.z); add(this.w.sons.strikes); }
+    else for (const l of this.w.allLights()) if (l.castsShadow) { add(l.pos.x); add(l.pos.y); add(l.pos.z); add(l.intensity > .15 ? l.radius / 8 : 0); if (sun) { add(l.intensity * 10); add(l.radius / 2); } }
+    if (sun) { const d = this.w.ambience.sunDir; add(d.x * 2e3); add(d.y * 2e3); add(d.z * 2e3); }
+    add(this.moves);
     for (const o of this.w.casters(aimed)) { add(o.uid); add(o.pos.x); add(o.pos.y); add(o.pos.z); add(o.yaw * 3 + o.flip); }
     return (this.sigs[k] = h || 1);
   }
   update(dt: number) {
-    this.sigs = [0, 0]; const list = [...this.jobs.values()].filter(j => { const idle = this.w.tick - j.used; if (idle > 90) this.jobs.delete(j.key); return idle <= ASKED && (j.queue !== null || j.sig !== this.signature(j.aimed)); });
+    this.sigs = []; const list = [...this.jobs.values()].filter(j => { const idle = this.w.tick - j.used; if (idle > 90) this.jobs.delete(j.key); return idle <= ASKED && (j.queue !== null || j.sig !== this.signature(j.kind)); });
     this.credit = Math.min(BUDGET, this.credit + BUDGET);
     for (let n = list.length; n > 0 && this.credit > 0; n--) {
       const j = list[this.cursor % list.length]!; let c = 0; while (c >= 0 && this.credit > 0) { c = this.advance(j); this.credit -= Math.max(20, c); } if (c < 0) this.cursor++;

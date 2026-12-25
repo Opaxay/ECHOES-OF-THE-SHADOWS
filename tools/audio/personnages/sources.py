@@ -8,7 +8,7 @@ PAGE={'oga':'https://opengameart.org/content/{}','esc':'https://freesound.org/s/
 # dossier du miroir : (numéro du miroir, titre, auteur)
 OGA={
  'creepy-incoherent-chanting':(10,'Creepy Incoherent Chanting','OwlishMedia'),'voice-clip-packs-for-visual-novels-and-rpgs':(10,'Voice Clip Packs for Visual Novels and RPGs','cicifyre'),'sound-effects-pack':(10,'Sound Effects Pack','OwlishMedia'),
- '80-cc0-creture-sfx-2':(10,'80 CC0 creture SFX #2','rubberduck'),'female-scream-1':(8,'Female Scream 1','Nocturnal_Vanguard'),
+ 'proto-germanic-voices':(11,'Proto-Germanic Voices','Andrettin'),'80-cc0-creture-sfx-2':(10,'80 CC0 creture SFX #2','rubberduck'),'female-scream-1':(8,'Female Scream 1','Nocturnal_Vanguard'),
  'female-hurt-grunts-groans':(8,'Female Hurt Grunts & Groans','Nocturnal_Vanguard'),'girly-scream':(12,'Girly Scream','Ferk'),'undead-moans':(10,'Undead Moans','AntumDeluge'),
  'dog-sounds':(11,'Dog sounds','pauliuw'),'dog-snarl-grunt-grumble':(11,'Dog Snarl Grunt Grumble','qubodup'),'dog-grunt':(11,'Dog Grunt','qubodup'),
  'breaking-rock':(9,'Breaking Rock','themightyglider'),'moving-boulder':(9,'Moving Boulder','themightyglider'),'stone-door':(8,'Stone Door','bonebrah'),'stone-rock-or-wood-moved-sound':(12,'Stone, rock or wood moved sound','pauliuw'),
@@ -24,6 +24,7 @@ CV='voice-clip-packs-for-visual-novels-and-rpgs/Free Voice Clips Pack - Mature F
 FICHIER={
  **{f'lj{i}':('lj',f'LJ001-{i:04d}.wav') for i in range(1,33)}, **{f'psalmodie{i}':('oga',f'creepy-incoherent-chanting/Creepychanting/chant{i}.wav') for i in range(1,17)}, **{f'rale{i}':('oga',f'undead-moans/undead-moans/undead-{i}.ogg') for i in range(1,5)}, **{f'gorge{i}':('oga',f'80-cc0-creture-sfx-2/80-CC0-creature-sfx-2/human_0{i}.ogg') for i in range(1,9)},
  **{k:('oga',v) for k,v in {
+  'homme1':'proto-germanic-voices/work_complete.wav','homme2':'proto-germanic-voices/acknowledge_03.wav','homme3':'proto-germanic-voices/acknowledge_02.wav',
   'soupir1':CV+'sigh1.wav','soupir2':CV+'sigh2.wav','cri':'female-scream-1/female_scream_1.ogg',
   'souffle_f':HU+'breath-female.wav','souffle_f2':HU+'breath-female2.wav','souffle_h':HU+'breath-male.wav','gorgee':HU+'drink-sip-and-swallow.wav',
   'plaintes':'female-hurt-grunts-groans/female_hurt_grunts_groans_1.ogg','strident':'girly-scream/wscream_2_0.wav',

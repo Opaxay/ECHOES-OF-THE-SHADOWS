@@ -16,20 +16,27 @@ export class Hushes {
   /** la zone est-elle ce que le moteur applique en ce moment ? */
   private held = false;
   /** silence demandé par le niveau : il passe avant toute zone */
-  private asked = false;
+  private asked: Silence | null = null;
   private wait = 0;
   /** temps passé dans la zone */
   private inside = 0;
   constructor(private w: GameWorld, private engine: AudioEngine) {}
 
+  /** À quel point le monde se tait en ce moment, 0..1. */
+  get depth() { return this.asked ? this.asked.depth : this.held && this.zone ? this.zone.depth : 0; }
   /** Le monde entier revient, tout de suite : changement de lieu, capture, retour au titre. */
-  reset() { this.zone = null; this.held = this.asked = false; this.wait = this.inside = 0; this.engine.hush?.(null, 0); }
+  reset() { this.zone = null; this.held = false; this.asked = null; this.wait = this.inside = 0; this.engine.hush?.(null, 0); }
+
+  /** Passage sans noir : la zone reste là-bas, le silence qu'un niveau a demandé continue. */
+  cross() { if (this.held) this.engine.hush?.(null, this.zone?.back); this.zone = null; this.held = false; this.wait = this.inside = 0; }
+  /** Le moteur rend le son à chaque changement de lieu : on reprend le silence au même instant. */
+  settle() { if (this.asked) this.engine.hush?.({ ...this.asked, fade: 0 }); }
 
   /** Demande d'un niveau. `null` rend la main à la zone, si le héros y est encore. */
   ask(s: Silence | null, back?: number) {
     if (this.w.inSnuff) return; // rien ne couvre l'extinction
-    if (s) { this.asked = true; this.held = false; this.engine.hush?.(s); return; }
-    if (!this.asked) return; this.asked = false; const z = this.zone;
+    if (s) { this.asked = s; this.held = false; this.engine.hush?.(s); return; }
+    if (!this.asked) return; this.asked = null; const z = this.zone;
     if (z && this.due(z)) this.hold(z); else this.engine.hush?.(null, back);
   }
   /** Une cloche ou un souvenir : il faut l'entendre. Une zone à usage unique ne revient plus. */

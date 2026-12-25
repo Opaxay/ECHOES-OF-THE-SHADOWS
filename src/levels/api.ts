@@ -3,21 +3,30 @@
  * Le coeur implémente World ; chaque niveau implémente Level et ne touche qu'à World.
  */
 import type {
-  Action, AudioEngine, Flip, Input, ItemId, Light, PlacedObject, PropId, Puppet, Rect, RoomDef, Scene, ShapeMatch, Vec2, Vec3, ShadowQuery, ShadowMask, Particle, DrawSprite,
+  Action, AudioEngine, Flip, Input, ItemId, Light, PlacedObject, PropId, Puppet, Rect, RoomDef, Scene, ShapeMatch, Vec2, Vec3, ShadowQuery, ShadowMask, Particle, DrawSprite, Screen,
 } from '../core/types';
 
-export type LevelId = 'puits' | 'lavoir' | 'seuil' | 'dehors';
+export type LevelId = 'puits' | 'lavoir' | 'seuil' | 'dehors' | 'toits' | 'cour' | 'arche' | 'dortoir' | 'fonderie' | 'lampes'
+  // aucun chapitre ni aucun lieu n'y mène encore : `?level=fond&at=start`
+  | 'fond' | 'frise' | 'rond';
 /** Silhouettes que quelqu'un sait reconnaître (gabarits dans src/world/templates.ts). */
-export type ShapeId = 'disque' | 'echelle' | 'coupe' | 'cloche' | 'enfant' | 'enfant_sans_tete' | 'demon' | 'passeur';
+export type ShapeId = 'disque' | 'echelle' | 'coupe' | 'cloche' | 'enfant' | 'enfant_sans_tete' | 'demon' | 'passeur'
+  // épisode 2 : un homme en manteau et chapeau ; un homme portant un enfant sur ses épaules
+  | 'homme' | 'pere_enfant';
 
 export interface Player {
   pos: Vec2; vel: Vec2; facing: 'n' | 's' | 'e' | 'w'; radius: number;
   /** z du sol sous le héros (échelle, plateforme) */
   z: number;
   bag: (ItemId | null)[]; slot: number;   // 4 emplacements
-  hasLantern: boolean;                     // la porte sur lui
+  /** la porte sur lui. Faux avec `lantern.carried` vrai (sa valeur à l'entrée) : il n'a plus de lanterne du tout, ni lumière, ni son, ni touche. À redire dans init(), reprises comprises */
+  hasLantern: boolean;
   hasBell: boolean;
   veiled: boolean; raised: boolean;
+  /** la petite cloche est sur sa tête : noir complet, chaque bruit dessine (Scene.sonar) */
+  helmet: boolean;
+  /** il a cette cloche avec lui : sans lanterne du tout, la touche de la lanterne la met et l'ôte. Faux à l'entrée d'un lieu : à redire dans init(). `helmet` passe d'un lieu à l'autre, pas d'une partie à l'autre */
+  hasHelmet: boolean;
   frozen: boolean;                         // cinématique
   /** force une animation (ex. 'wake', 'climb', 'kneel', 'knock') ; null = automatique */
   anim: string | null;
@@ -36,6 +45,13 @@ export interface Watcher {
   /** ouïe et sensibilité à la lumière : rayons en px */
   hearing: number; heat: number;
   target: Vec2 | null; anim: string; animTime: number;
+  /**
+   * Dort debout. En état 'dort' : `dort_debout`, ou la pose que le niveau lui donne (remue, salue, penche_ecoute, sonneur_…) ; `animTime` règle sa phase.
+   * On bute contre lui. Réveillé, il cherche, et s'il n'a qu'un point de ronde il y retourne et se rendort. Le coeur fait entendre les souffles.
+   */
+  standing?: boolean;
+  /** où il regarde quand il dort debout ou qu'un script le tient, rad : 0 = est, puis dans le sens des aiguilles */
+  cap?: number;
 }
 /** Brasero (ou bougie). Le coeur pose l'objet, la flamme et la lumière ; « use » avec la lanterne allumée l'allume, un veilleur l'éteint. */
 export interface BrazierState { id: string; pos: Vec2; lit: boolean; radius: number; /** défaut 'brasero' */ model?: PropId; /** hauteur de flamme, défaut selon le modèle */ flameZ?: number; /** hauteur de l'appui, défaut 0 */ z?: number }
@@ -80,7 +96,7 @@ export interface World {
   mask(q: Omit<ShadowQuery, 'objects' | 'occluders'>, aimed?: boolean): ShadowMask;
   /** meilleure correspondance d'une silhouette dans un rectangle d'écran (x, z), toutes lumières confondues. null si rien. x = milieu, z = pied, en coordonnées du monde. */
   findShape(shape: ShapeId, screenId: string, rect: Rect, /** tailles imposées, sévérité, raccord à une échelle réelle (bords des montants et bas, coordonnées du monde) ; loose : sans seuil, pour les réactions intermédiaires */
-    o?: { minH?: number; maxH?: number; strict?: number; fit?: { x0: number; x1: number; top: number; tol?: number }; loose?: boolean; /** compte aussi l'objet encore en l'air, là où on le poserait (défaut : non) */ aimed?: boolean }): (ShapeMatch & { widthPx: number; light: Light }) | null;
+    o?: { minH?: number; maxH?: number; strict?: number; fit?: { x0: number; x1: number; top: number; tol?: number }; loose?: boolean; /** compte aussi l'objet encore en l'air, là où on le poserait (défaut : non) */ aimed?: boolean; /** lit l'ombre du SOLEIL sur un écran `sunny`, moins ce qu'une lampe efface en éclairant le tissu de face */ sun?: boolean; /** lit le trou que l'objet laisse dans le dessin du dernier coup de cloche du héros (origine : sa tête, là où il était). null tant que le son n'a pas atteint l'écran, et quand le dessin s'est effacé */ sound?: boolean }): (ShapeMatch & { widthPx: number; light: Light }) | null;
   /** part 0..1 du polygone de vide couverte de bord à bord par une ombre portée au sol, dans la direction dir */
   bridgeCoverage(corridor: Rect, dir: 'x' | 'y'): number;
   /** rend un corridor (sol) ou une échelle (mur) praticable tant que c'est vrai ; affiche la lisière et joue shadow_solid */
@@ -95,14 +111,25 @@ export interface World {
   removePuppet(id: string): void;
   camera: { focus: Vec2 | null; bounds: Rect; shake(power: number, seconds: number): void; snap(): void };
   fade(to: number, seconds: number): Script;
-  noise(at: Vec2, radius: number): void;   // bruit entendu par les veilleurs
+  noise(at: Vec2, radius: number): void;   // bruit entendu par les veilleurs ; sous la cloche, il dessine aussi
   /** l'instant compte : silence de la musique, note grave, léger ralenti. Le jeu n'en dit pas plus. */
   weigh(delta: number): void;              // modifie grace de delta
   crow(at: Vec2, opts?: { /** 'bronze' : un éclat au bec, peint avec lui */ carrying?: ItemId | 'bronze'; seconds?: number; /** hauteur du perchoir */ z?: number; /** déjà posé, sans arrivée */ perched?: boolean; /** lâche l'objet en se posant */ drop?: boolean }): void;
   sketch(id: string): void;                // ajoute un croquis au carnet
   checkpoint(id: string): void;
   snuff(by?: Watcher): void;               // mise à mort de la lanterne
-  goto(level: LevelId, checkpoint: string): void;
+  /**
+   * Un fondu au noir, puis l'autre lieu. `net` : pas de noir, pas une image perdue. Le lieu a été préparé avant (`prepare`), on y entre entre deux images ;
+   * la musique, le silence demandé et les boucles continuent (celles que son init() ou son premier update() ne redemande pas sous la même clé s'éloignent en une seconde),
+   * et c'est à init() de placer la caméra (`camera.focus`) et de reprendre `arrival`. `post` n'est pas remis à zéro.
+   */
+  goto(level: LevelId, checkpoint: string, o?: { net?: boolean }): void;
+  /** charge un lieu et son décor pendant qu'on joue ici, et dessine d'avance son image de départ, pour un `goto(…, { net: true })`. Un seul lieu d'avance à la fois. Appelle-le plusieurs secondes avant, à un moment calme ; son init() est jouée une première fois à blanc, `arrival` à null */
+  prepare(level: LevelId, checkpoint?: string): void;
+  /** pendant l'init() d'une arrivée `net`, et seulement là : le lieu quitté, ses marionnettes telles qu'elles étaient, le coin haut-gauche de sa caméra */
+  readonly arrival: { level: LevelId; puppets: ReadonlyMap<string, Puppet>; camera: Vec2 } | null;
+  /** le générique, avec les traces de la partie, puis le titre */
+  credits(): void;
 
   // ── outils ajoutés par le coeur ──
   /** vraie prise d'escalade : grimpable, sans lisière ni son d'ombre. Se raccorde bout à bout avec une échelle d'ombre (rect en x, z). */
@@ -121,8 +148,28 @@ export interface World {
   threshold(base: number, feeling: 'peur' | 'confiance'): number;
   /** montre l'icône de la touche au-dessus d'un point (défaut : le héros). Une seule fois par partie : sans effet dès que le geste a été fait. Le coeur montre déjà marcher, prendre, tourner, basculer, poser et reprendre la lanterne. */
   hint(id: Action | 'move' | 'aim', at?: Vec3): void;
-  /** fin de l'épisode : carton de fin, puis retour au titre */
-  endEpisode(): void;
+  /** fin de l'épisode : carton de fin, puis l'épisode suivant (`next`), ou le titre s'il n'y en a pas encore */
+  endEpisode(next?: { level: LevelId; checkpoint: string }): void;
+
+  // ── épisode 2 et suivants ──
+  /** ajoute (un drap au soleil par défaut), déplace (partiel) ou retire (null) un écran, pour cette partie seulement ; le drap qu'on voit est un DrawSprite `cloth` ajouté à `extraSprites` (images toutes faites : src/art/drap.ts) */
+  setScreen(id: string, s: Partial<Screen> | null): void;
+  /** de l'ombre du soleil tombée dans ce rectangle (x, z) d'un écran `sunny`, la part 0..1 qui se voit encore, aucune lampe ne l'effaçant de face ; 0 s'il n'y tombe aucune ombre */
+  sunSeen(screenId: string, rect: Rect): number;
+  /**
+   * « Derrière toi » (docs/SPOILERS_HISTOIRE.md) : de petits coups sur du bois dans le dos du héros, une ombre d'enfant au bord de la lumière.
+   * Une seule fois par `id` et par partie. Rien ne le signale. Ce que faisait le joueur est gardé dans les traces. Laisse `flags['dos_' + id]` : 1 s'il s'est approché, -1 sinon.
+   */
+  behind(id: string, o: { knocks: number; /** où se tient l'enfant ; défaut : au sud du héros, au bord de l'image */ at?: Vec2 }): void;
+  /** ajoute des nombres à la suite de ce nom (positions, instants) : ils partent dans la sauvegarde, donc courts */
+  trace(name: string, values: number[]): void;
+  // ── épisode 3 ──
+  /** un bruit qui dessine, sous la cloche : le monde s'y trace depuis ce point. `power` 0..1 : .2 un pas, 1 la cloche (toute la salle). N'alerte personne : voir `noise`.
+   * Inutile après `noise` ou `audio.sfx(id, { x, y })` : pas, chocs, portes, chaînes, voix et veilleurs dessinent déjà (src/world/bruits.ts) ; au même endroit au même instant, une seule onde, la plus forte */
+  ping(at: Vec3, power: number): void;
+  /** pendant ce temps, un bruit plus fort couvre tous les autres : aucun veilleur n'entend rien. Appelé dans onBell, il couvre aussi ce coup de cloche */
+  cover(seconds: number): void;
+
   /** le corbeau est-il encore là ? */
   readonly crowAlive: boolean;
   /** où il est en ce moment, en vol ou posé ; null s'il n'est pas là */
@@ -152,7 +199,11 @@ export interface Level {
   onBell?(w: World, at: Vec2): void;
   onPick?(w: World, o: PlacedObject): void;
   onPlace?(w: World, o: PlacedObject): void;
+  /** le joueur a levé la lanterne deux fois de suite, lanterne en main, allumée et non voilée ; jamais pendant un souvenir. `at` : ses pieds */
+  onSignal?(w: World, at: Vec2): void;
   /** évènement franchi par l'animation d'une marionnette (voir PUPPET_ANIMS) : à caler avec les sons */
   onPuppetEvent?(w: World, id: string, event: string): void;
+  /** un veilleur vient de le toucher. Rendre `true` : le niveau s'en charge (geler le héros tout de suite), pas d'extinction */
+  onCaught?(w: World, by: Watcher): boolean;
   onSnuffed?(w: World): void;              // après le noir : remettre veilleurs et héros à une position juste
 }

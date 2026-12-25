@@ -39,6 +39,17 @@ void main() {
     }
   }
 
+  // bronze poli : hors du sol, un canal « mouillé » >= .8 n'est pas de l'eau mais du métal (chambre des lampes). Chaque flamme y pose un point selon la normale du pixel :
+  // il court quand elle bouge, et répond de bien plus loin que là où elle éclaire. Derrière le mur, rien.
+  if (kind == DECOR && wet > .79 && N.z <= .5) {
+    float poli = clamp((wet - .8) * 5., 0., 1.);
+    for (int i = 0; i < u_nL; i++) {
+      vec3 d = u_lp[i].xyz - P; float D = length(d), a = 1. - D / (u_lp[i].w * 2.3); if (a <= 0. || u_lp[i].w < 0. || d.y < -2.) continue; d /= D;
+      float s = pow(max(0., dot(N, normalize(d + vec3(0, .7071, .7071)))), mix(12., 40., poli)), sh = i < 4 ? texelFetch(u_sh0, v, 0)[i] : texelFetch(u_sh1, v, 0)[i - 4];
+      col += u_lc[i].rgb * floor(s * 4. + .5 + dz * .4) / 4. * (.7 + 1.5 * a) * mix(.55, 2.6, poli * poli) * sh;
+    }
+  }
+
   // éclairement de l'air devant ce pixel : la brume et la poussière prennent la couleur de la flamme
   vec3 air = vec3(0), halo = vec3(0);
   for (int i = 0; i < u_nL; i++) {

@@ -24,6 +24,10 @@ export interface GameInput extends Input {
   readonly padKind: PadKind;
   readonly bindings: Readonly<Bindings>;
   rumbleOn: boolean;
+  /** Gestes maintenus : un appui les tient, le suivant les lâche. Ce second appui ne donne que `released`, jamais `pressed` : il ne compte pas pour un nouveau geste. */
+  latch: boolean;
+  /** Lâche ce qu'un appui tenait. */
+  unlatch(): void;
   /** Vrai si l'action a été pressée il y a moins de `seconds` ; consomme l'appui. Pour pardonner un appui un peu trop tôt. */
   recent(a: Action, seconds?: number): boolean;
   /** Prochaine touche pressée, offerte à l'écran de réglage au lieu du jeu. */
@@ -45,10 +49,14 @@ export const ACTIONS: Action[] = ['use', 'lantern', 'bell', 'veil', 'raise', 'sp
 const REPEAT: Partial<Record<Action, [number, number]>> = {
   up: [.36, .1], down: [.36, .1], left: [.36, .1], right: [.36, .1], rotL: [.3, .11], rotR: [.3, .11],
 };
+/** Gestes maintenus, que l'option « un appui » transforme en bascules. */
+const HELD: Action[] = ['veil', 'raise'];
+/** Ce qui passe pour un vrai geste : stick au-delà de ce seuil, souris déplacée d'autant de px en une seconde. */
+const STILL = { stick: .28, mouse: 6 };
 /** Répétitions possibles en file : la molette peut donner plusieurs crans d'un coup. */
 const QUEUE_MAX = 4;
 
-interface ActState { holders: Set<string>; queue: number; held: boolean; pressed: boolean; released: boolean; time: number; since: number }
+interface ActState { holders: Set<string>; queue: number; held: boolean; /** tenu par un appui déjà relâché */ latched: boolean; pressed: boolean; released: boolean; time: number; since: number }
 
 /** Zone morte ronde (jamais en croix : les diagonales restent franches), puis courbe douce au centre. */
 function stick(x: number, y: number, inner: number, curve: number): Vec2 {
@@ -74,7 +82,7 @@ export function createInput(): GameInput {
   };
   index();
 
-  const st = Object.fromEntries(ACTIONS.map(a => [a, { holders: new Set<string>(), queue: 0, held: false, pressed: false, released: false, time: 0, since: 99 }])) as unknown as Record<Action, ActState>;
+  const st = Object.fromEntries(ACTIONS.map(a => [a, { holders: new Set<string>(), queue: 0, held: false, latched: false, pressed: false, released: false, time: 0, since: 99 }])) as unknown as Record<Action, ActState>;
   /** source enfoncée -> actions qu'elle a déclenchées, figées à l'appui */
   const sources = new Map<string, Action[]>();
   const move: Vec2 = { x: 0, y: 0 }, aimStick: Vec2 = { x: 0, y: 0 };
@@ -84,13 +92,15 @@ export function createInput(): GameInput {
   let capturing: ((code: string) => void) | null = null;
   let injMove: Vec2 | null = null, injAim: Vec2 | null = null;
   let canvas: HTMLElement | null = null, toView: (x: number, y: number) => Vec2 = (x, y) => ({ x, y });
-  let wheelAcc = 0;
+  let wheelAcc = 0, latch = false, idle = 0;
+  /** d'où part la souris, et depuis quand */
+  const rest = { x: 240, y: 135, t: 0 };
 
   const hold = (a: Action, src: string) => { const s = st[a]; if (s.holders.has(src)) return; s.holders.add(src); s.queue = Math.min(QUEUE_MAX, s.queue + 1); };
   const drop = (a: Action, src: string) => { st[a].holders.delete(src); };
 
   function down(code: string) {
-    if (sources.has(code)) return;
+    idle = 0; if (sources.has(code)) return;
     if (capturing) { const f = capturing; capturing = null; sources.set(code, []); f(code); return; }
     const acts = byCode.get(code) ?? [];
     sources.set(code, acts);
@@ -173,13 +183,20 @@ export function createInput(): GameInput {
     }
     return pad;
   }
+  /** Une touche gardée enfoncée est un geste qui dure. */
+  function rested(pad: Gamepad | null) {
+    idle += DT; rest.t += DT; const far = Math.hypot(pointer.x - rest.x, pointer.y - rest.y) > STILL.mouse, a = pad?.axes ?? [];
+    if (far || rest.t >= 1) Object.assign(rest, { x: pointer.x, y: pointer.y, t: 0 });
+    if (far || sources.size || injMove || Math.hypot(a[0] ?? 0, a[1] ?? 0) > STILL.stick || Math.hypot(a[2] ?? 0, a[3] ?? 0) > STILL.stick) idle = 0;
+  }
 
   const input: GameInput = {
     move, aimStick, pointer,
     get aim() { return injAim ?? (device === 'pad' ? null : aim); }, set aim(_v) { /* lecture seule pour le jeu */ },
     get device() { return device; }, set device(v) { device = v; },
     get padKind() { return padKind; }, get bindings() { return binds; },
-    get rumbleOn() { return rumbleOn; }, set rumbleOn(v) { rumbleOn = v; },
+    get rumbleOn() { return rumbleOn; }, set rumbleOn(v) { rumbleOn = v; }, get idle() { return idle; },
+    get latch() { return latch; }, set latch(v) { latch = v; if (!v) input.unlatch(); }, unlatch() { for (const a of HELD) st[a].latched = false; },
     held: a => st[a].held, pressed: a => st[a].pressed, released: a => st[a].released,
     recent(a, seconds = .12) { if (st[a].since > seconds) return false; st[a].since = 99; return true; },
 
@@ -205,11 +222,12 @@ export function createInput(): GameInput {
     },
 
     update() {
-      const pad = typeof navigator !== 'undefined' ? pollPads() : null;
+      const pad = typeof navigator !== 'undefined' ? pollPads() : null; rested(pad);
       for (const a of ACTIONS) {
         const s = st[a], rep = REPEAT[a]; s.pressed = s.released = false; s.since += DT;
-        if (s.queue > 0) { s.queue--; s.pressed = true; s.held = true; s.time = 0; s.since = 0; }
-        else if (s.held && !s.holders.size) { s.held = false; s.released = true; }
+        if (s.queue > 0 && s.latched) { s.queue--; s.latched = s.held = false; s.released = true; }
+        else if (s.queue > 0) { s.queue--; s.pressed = true; s.held = true; s.time = 0; s.since = 0; if (latch && HELD.includes(a) && !s.holders.has('robot')) { input.unlatch(); s.latched = true; } }
+        else if (s.held && !s.holders.size && !s.latched) { s.held = false; s.released = true; }
         else if (s.held && rep) { s.time += DT; if (s.time >= rep[0]) { s.time -= rep[1]; s.pressed = true; } }
       }
       // déplacement : clavier (jamais la croix, qui sert au sac), puis stick, puis robot
@@ -230,9 +248,9 @@ export function createInput(): GameInput {
       else void p?.hapticActuators?.[0]?.pulse?.(k(Math.max(strong, weak)), ms);
     },
 
-    inject(a, isDown) { if (isDown) hold(a, 'robot'); else drop(a, 'robot'); },
-    injectMove(v) { injMove = v.x || v.y ? { x: v.x, y: v.y } : null; },
-    injectAim(v) { injAim = v ? { ...v } : null; if (v) { pointer.x = v.x; pointer.y = v.y; next.moved = true; } },
+    inject(a, isDown) { idle = 0; if (isDown) hold(a, 'robot'); else drop(a, 'robot'); },
+    injectMove(v) { idle = 0; injMove = v.x || v.y ? { x: v.x, y: v.y } : null; },
+    injectAim(v) { idle = 0; injAim = v ? { ...v } : null; if (v) { pointer.x = v.x; pointer.y = v.y; next.moved = true; } },
 
     capture(done) { capturing = done; },
     rebind(a, code) { const ok = assign(binds, a, code); if (ok) { saveBindings(binds); index(); } return ok; },
@@ -243,8 +261,8 @@ export function createInput(): GameInput {
     },
     takeBlur() { const b = blurred; blurred = false; return b; },
     clear() {
-      releaseAll(); injMove = null; injAim = null; pointer.down = false; next.moved = next.click = next.back = false; next.wheel = 0;
-      for (const a of ACTIONS) Object.assign(st[a], { queue: 0, held: false, pressed: false, released: false, time: 0, since: 99 }), st[a].holders.clear();
+      releaseAll(); idle = 0; injMove = null; injAim = null; pointer.down = false; next.moved = next.click = next.back = false; next.wheel = 0;
+      for (const a of ACTIONS) Object.assign(st[a], { queue: 0, held: false, latched: false, pressed: false, released: false, time: 0, since: 99 }), st[a].holders.clear();
     },
   };
   return input;

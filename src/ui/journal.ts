@@ -5,6 +5,7 @@
 import type { AudioEngine } from '../core/types';
 import type { GameInput } from '../input/input';
 import { bayer, blendOpaque, Buf, clamp, easeOut, fbm, hash, hex, noise, over, RAMP, rng, smooth, type Color } from './gfx';
+import { ContreJour, type Page } from './contrejour';
 import { drawnYet, PAGE_H, PAGE_W, sketch, sketchId } from './sketches';
 
 const GX = 240, TOP = 25;
@@ -15,6 +16,8 @@ const TURN = .52;
 export class Journal {
   private pages: string[] = []; private spread = 0; private a = 0; private open_ = false; private time = 0;
   private turn: { dir: 1 | -1; t: number; from: number } | null = null; private nudge = 0;
+  /** la lampe passée derrière la feuille ; la page à tourner attend qu'elle s'écarte */
+  private readonly jour = new ContreJour(); private attend: 1 | -1 | 0 = 0; private eteint: Uint32Array | null = null;
   /** croquis déjà vus se dessiner ; tenu par l'interface, qui l'enregistre */
   readonly known = new Set<string>();
   /** dessins en train d'apparaître : identifiant -> secondes */
@@ -31,7 +34,7 @@ export class Journal {
   private ids(s: number): [number, number] { return [2 * s - 1, 2 * s]; }
 
   show(sketches: readonly string[]) {
-    this.pages = [...new Set(sketches.map(sketchId).filter((s): s is string => !!s))]; this.open_ = true; this.turn = null; this.fresh.clear(); this.live.clear(); this.nudge = 0;
+    this.pages = [...new Set(sketches.map(sketchId).filter((s): s is string => !!s))]; this.open_ = true; this.turn = null; this.fresh.clear(); this.live.clear(); this.nudge = 0; this.attend = 0;
     // on ouvre sur le premier dessin que l'on n'a pas encore vu, sinon là où l'on s'était arrêté
     const n = this.pages.findIndex(p => !this.known.has(p)); if (n >= 0) this.spread = Math.ceil(n / 2); this.spread = Math.min(this.spread, this.last);
     this.audio.sfx('journal_open'); this.reveal(.55);
@@ -41,19 +44,22 @@ export class Journal {
     let d = delay; for (const p of this.ids(this.spread)) { const id = this.pages[p]; if (id && !this.known.has(id) && !this.fresh.has(id)) { this.fresh.set(id, -d); this.audio.sfx('journal_sketch', { delay: d }); d += 2.2; } }
   }
   private go(dir: 1 | -1) {
-    if (this.turn) return; const to = this.spread + dir; if (to < 0 || to > this.last) { this.nudge = dir; return; }
+    if (this.turn) return; const to = this.spread + dir; if (to < 0 || to > this.last) { this.nudge = dir; return; } if (this.jour.actif) { this.attend = dir; return; }
     for (const [id] of this.fresh) this.known.add(id); this.fresh.clear(); this.learned();
     this.turn = { dir, t: 0, from: this.spread }; this.spread = to; this.audio.sfx('journal_page', { rate: .94 + Math.random() * .12 }); this.reveal(TURN);
   }
 
   /** Renvoie vrai quand le joueur referme le carnet. */
   update(dt: number): boolean {
-    this.time += dt; this.a = clamp(this.a + (this.open_ ? dt / .34 : -dt / .22)); this.nudge *= Math.exp(-dt * 9); if (!this.open_) return false;
+    this.time += dt; this.a = clamp(this.a + (this.open_ ? dt / .34 : -dt / .22)); this.nudge *= Math.exp(-dt * 9);
+    const leve = this.open_ && this.a >= 1 && !this.turn && !this.attend && this.input.held('raise'), was = this.jour.actif; this.jour.update(dt, leve, !!this.attend, this.input, TOP, this.ids(this.spread).map(n => this.pages[n] ?? null));
+    if (this.jour.actif !== was) this.audio.sfx(was ? 'lantern_lower' : 'lantern_raise'); if (!this.open_) return false; if (this.attend && !this.jour.actif) { const d = this.attend; this.attend = 0; this.go(d); }
     if (this.turn && (this.turn.t += dt / TURN) >= 1) this.turn = null;
     for (const [id, t] of this.fresh) { const n = t + dt; if (n > this.length(id)) { this.fresh.delete(id); this.known.add(id); this.learned(); } else this.fresh.set(id, n); }
     const i = this.input, p = i.pointer, w = Math.sign(p.wheel);
     if (i.pressed('journal') || i.pressed('cancel') || i.pressed('pause') || p.back) return true;
     if (p.click) { if (p.x < GX - PAGE_W - 12 || p.x > GX + PAGE_W + 12 || p.y < 12 || p.y > 254) return true; this.go(p.x < GX ? -1 : 1); }
+    else if (leve && this.jour.tenue && (i.pressed('right') || i.pressed('left')) && !w) return false;
     else if (i.pressed('right') || i.pressed('rotR') && !w || i.pressed('slotNext') || w > 0) this.go(1); else if (i.pressed('left') || i.pressed('rotL') && !w || i.pressed('slotPrev') || w < 0) this.go(-1);
     return false;
   }
@@ -120,6 +126,11 @@ export class Journal {
     for (let i = L ? L.n : 0; i < end; i++) { const x = d.x[i]!, y = d.y[i]!; if (page === 0 && x < this.torn(y) + 2) continue; const c = b.get(x, y); if (c) b.set(x, y, over(c, INKS[d.tone[i]!]!, d.tone[i]! < 4 ? .94 : .85)); }
     if (L) L.n = Math.max(L.n, end); return b;
   }
+  /** La même page, pour la lampe qui passe derrière. La garde du livre est un carton : rien ne la traverse. */
+  private page_(n: number): Page | null {
+    if (n < 0) return null; const id = this.pages[n] ?? null, dos = this.pages[n % 2 ? n - 1 : n + 1];
+    return { n, id, dos: dos && this.known.has(dos) ? dos : null, trace: id && this.fresh.has(id) ? this.live.get(id)?.n ?? 0 : Infinity, face: this.sheet(n), cache: n === 0 ? (x, y) => x < this.torn(y) : () => false };
+  }
   /** Largeur du lambeau de la page arrachée, à cette hauteur. */
   private torn(y: number) { return 9 + (noise(y * .045, 1, 77) - .4) * 15 + (noise(y * .3, 2, 77) - .5) * 4 + (y > 150 ? (y - 150) * .11 : 0); }
   private stub(b: Buf) {
@@ -133,24 +144,28 @@ export class Journal {
 
   /** Le tampon `b` est vide sous le carnet : on y pose un voile plus sombre vers les bords, puis le livre. */
   draw(b: Buf, still: boolean) {
-    if (this.a <= 0) return; const k = easeOut(this.a), y0 = TOP + Math.round((1 - k) * 250), { px } = b;
+    if (this.a <= 0) return; const k = easeOut(this.a), y0 = TOP + Math.round((1 - k) * 250), { px } = b, J = this.jour;
+    // lampe derrière, plus rien ne bouge devant : on garde le livre éteint tel quel, seule la lumière est repeinte
+    const pose = J.plein && !this.turn && this.a >= 1 && !this.fresh.size, dessous = () => { J.traverser(b, y0, this.ids(this.spread).map(n => this.page_(n)), still); };
+    if (!pose) this.eteint = null; else if (this.eteint) { px.set(this.eteint); dessous(); return; }
     const veil = this.veil; for (let i = 0; i < px.length; i++) px[i] = ((Math.round(veil[i]! * k) << 24) | 0x1e0b0d) >>> 0;
     this.book ??= this.bind(); b.blit(this.book, GX - PAGE_W - 9, y0 - 7); this.ribbon(b, y0);
     // le trait respire : trois dessins presque pareils, l'un après l'autre
-    const T = this.turn, life = still || !this.prepare() ? 0 : [0, 1, 2, 1][Math.floor(this.time * 3.2) % 4] as 0 | 1 | 2;
+    const T = this.turn, ready = this.prepare(), life = still || !ready || J.actif ? 0 : [0, 1, 2, 1][Math.floor(this.time * 3.2) % 4] as 0 | 1 | 2;
     const leaf = (n: number) => this.leaf(n, life, this.fresh.has(this.pages[n] ?? '') ? Math.max(0, this.fresh.get(this.pages[n]!)!) : null);
     const [L, R] = this.ids(this.spread), [l0, r0] = T ? this.ids(T.from) : [L, R];
     if (!T) { b.blit(leaf(L), GX - PAGE_W, y0); b.blit(leaf(R), GX, y0); }
     else if (T.dir > 0) { b.blit(leaf(l0), GX - PAGE_W, y0); b.blit(leaf(R), GX, y0); this.fold(b, leaf(r0), leaf(L), y0, T.t); }
     else { b.blit(leaf(L), GX - PAGE_W, y0); b.blit(leaf(r0), GX, y0); this.fold(b, leaf(R), leaf(l0), y0, 1 - T.t); }
-    if (!T) this.corners(b, y0);
-    this.light(b, y0);
+    if (!T && !J.actif) this.corners(b, y0);
+    this.light(b, y0); if (!J.actif) return; J.eteindre(b); if (pose) this.eteint = px.slice(); if (!T) dessous();
   }
   /** Au repos, un seul gros travail par image : les variantes du trait, puis les pages voisines. Vrai quand le trait peut trembler. */
   private prepare(): boolean {
     if (this.turn || this.a < 1) return false; const ids = (s: number) => this.ids(s).filter(n => n >= 0), here = ids(this.spread).map(n => this.pages[n]).filter(p => p !== undefined);
     for (const l of [1, 2] as const) for (const p of here) if (!drawnYet(p, l)) { sketch(p, l); return false; }
     for (const s of [this.spread + 1, this.spread - 1]) if (s >= 0 && s <= this.last) for (const n of ids(s)) { if (!this.paper.has(n)) { this.sheet(n); return true; } const p = this.pages[n]; if (p && !drawnYet(p, 0)) { sketch(p, 0); return true; } }
+    for (const n of ids(this.spread)) if (this.jour.preparer(this.page_(n)!)) return true;
     return true;
   }
   private readonly veil = Uint8Array.from({ length: 480 * 270 }, (_, i) => Math.round(255 * clamp(.62 + Math.hypot((i % 480 - 240) / 300, (i / 480 - 130) / 190) * .3)));

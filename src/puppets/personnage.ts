@@ -2,6 +2,7 @@
 import type { PuppetPose } from '../core/types';
 import type { Anim } from './pose';
 import type { Chaine, Lien, P } from './squelette';
+import type { Mue } from './mue';
 import type { Plume } from './plume';
 
 export interface Instant {
@@ -11,6 +12,12 @@ export interface Instant {
   /** cible du regard et des gestes (`lookAt`), en repère local ; null si aucune */
   cible: P | null;
   c: Record<string, Chaine>;
+  /** variante du personnage, quand il en a (`Puppet.forme`) */
+  forme?: number;
+  /** taille à laquelle on la montre (`Puppet.scale`) : la carrure peut en dépendre, pas seulement la grandeur */
+  echelle?: number;
+  /** ce que l'ombre porte malgré elle (`Puppet.mue`) : grandeur voulue, et ce qui en est montré */
+  mueVoulue?: number; mue?: Mue;
 }
 export interface Personnage<S = unknown> {
   base: PuppetPose; anims: Record<string, Anim>; liens: Record<string, Lien>;
@@ -24,6 +31,10 @@ export interface Personnage<S = unknown> {
   tete(s: S): P;
   dessiner(pl: Plume, s: S, i: Instant): void;
   /** où luit l'oeil */
-  oeil(s: S): P[];
+  oeil(s: S, i: Instant): P[];
+  /** ce qui brûle dans ses mains, et avec quelle force (0..1) */
+  flamme?(s: S, i: Instant): { o: P; v: number } | null;
   articulations(s: S): P[];
+  /** éclat du contour dans un souvenir, 0..1. Défaut 1 */
+  contour?: number;
 }

@@ -41,7 +41,7 @@ export class Hand {
   get item(): ItemId | null { return this.out ? this.w.player.bag[this.w.player.slot] ?? null : null; }
   /** L'objet tel qu'on le voit, à hauteur de main. Lanterne en main, il reste sous la cape : seul le fantôme se voit. */
   carried(): PlacedObject | null {
-    const { w } = this, p = w.player, model = this.item; if (!model || w.lantern.carried || w.hero.mode !== 'walk' || w.inSnuff) return null; const { yaw, flip } = this.pose[p.slot]!;
+    const { w } = this, p = w.player, model = this.item; if (!model || (w.lantern.carried && !w.bare) || w.hero.mode !== 'walk' || w.inSnuff) return null; const { yaw, flip } = this.pose[p.slot]!;
     return { uid: -2, model, yaw, flip, pos: { x: p.pos.x + this.grip.x, y: p.pos.y + this.grip.y, z: p.z + Math.max(4, 19 - shapeOf(w.models, model, flip).height / 2) }, castsShadow: true, visible: true };
   }
   /**

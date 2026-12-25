@@ -96,6 +96,8 @@ export class Music {
   /** celui qu'on entend devant */
   private get front(): Deck | null { return this.hunt ? this.decks.get(TRACKS.veilleur?.file ?? '') ?? null : this.now; }
   get playing(): Track | null { return this.front?.track ?? null; }
+  /** un morceau s'entend vraiment : ni silence voulu, ni fichier encore en route */
+  get sounding(): boolean { return this.front?.time != null; }
   /** Le battement du danger se cale sur le temps fort du morceau : même quand il bat plus vite que lui. */
   get pulse(): Beat | null { const d = this.front, p = d?.track.pulse, t = d?.time; return p && t != null ? beatAt(p, t) : null; }
   /** silence voulu : tout s'arrête sur place */

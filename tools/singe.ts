@@ -10,6 +10,7 @@ import { VIEW_H, VIEW_W } from '../src/core/types';
 import { MODELS } from '../src/art/models/index';
 import { createInput } from '../src/input/input';
 import type { Level } from '../src/levels/api';
+import arche from '../src/levels/arche';
 import dehors from '../src/levels/dehors';
 import lavoir from '../src/levels/lavoir';
 import puits from '../src/levels/puits';
@@ -22,7 +23,7 @@ import { quietAudio } from '../src/world/quiet';
 import { Robot } from '../src/world/robot';
 import { bodies } from '../tests/world.kit';
 
-const LIEUX: Record<string, { make: () => Level; bag: ItemId[] }> = { puits: { make: puits, bag: [] }, lavoir: { make: lavoir, bag: ['balle', 'chaise', 'manteau'] }, seuil: { make: seuil, bag: ['seau', 'manteau', 'chaise', 'balle'] }, dehors: { make: dehors, bag: ['manteau'] } };
+const LIEUX: Record<string, { make: () => Level; bag: ItemId[] }> = { puits: { make: puits, bag: [] }, lavoir: { make: lavoir, bag: ['balle', 'chaise', 'manteau'] }, seuil: { make: seuil, bag: ['seau', 'manteau', 'chaise', 'balle'] }, dehors: { make: dehors, bag: ['manteau'] }, arche: { make: arche, bag: ['manteau', 'chaise'] } };
 const ACTIONS = ['use', 'lantern', 'bell', 'veil', 'raise', 'sprint', 'rotR', 'rotL', 'flip', 'slot1', 'slot2', 'slot3', 'slot4', 'cancel'] as const;
 
 type Aide = (r: Robot, w: GameWorld, input: ReturnType<typeof createInput>, libre: () => void) => void;

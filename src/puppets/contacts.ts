@@ -12,4 +12,6 @@ export const CONTACT = {
   malade: 21,
   /** rayon de la balle ; où elle touche le sol quand la mère ou l'enfant se baisse pour la prendre (ramasse) */
   balle: 2.9, ramasseMere: 13, ramasseEnfant: 8,
+  /** la vieille femme, depuis le milieu de l'appui : pied de la lampe sur l'appui ; tringle de son rideau (demi-largeur, hauteur) */
+  lampeVieille: 17, rideau: 20, rideauHaut: 40,
 } as const;

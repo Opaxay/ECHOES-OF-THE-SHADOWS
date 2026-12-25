@@ -11,8 +11,8 @@ import type { Instant } from './personnage';
 import { CONTACT } from './contacts';
 
 const gabarit: Gabarit = { cuisse: 16.8, tibia: 16.2, reins: 7, buste: 13.4, cou: 2.4, crane: 4.6, bras: 12, avant: 11, carrure: 1.2 };
-/** hampe : (hx, hy) milieu de prise, ha inclinaison, hb écart des deux mains ; sac : corps porté dans les bras ; cierge, flamme */
-const base: PuppetPose = { ...REPOS, by: 34.6, bust: 1, dos: 9, cou: 17, tete: 24, f1x: 2, f2x: -2.4, m1x: 3, m1y: -21, m2x: 5, m2y: -20, hampe: 1, hx: 12, hy: 40, ha: 2, hb: 5, sac: 0, cierge: 0, flamme: 0, rf: 0.18, ra: 0.8 };
+/** civiere : il est deux, et rien entre eux. hampe : (hx, hy) milieu de prise, ha inclinaison, hb écart des deux mains ; sac : corps porté dans les bras ; cierge, flamme */
+const base: PuppetPose = { ...REPOS, by: 34.6, bust: 1, dos: 9, cou: 17, tete: 24, f1x: 2, f2x: -2.4, m1x: 3, m1y: -21, m2x: 5, m2y: -20, hampe: 1, hx: 12, hy: 40, ha: 2, hb: 5, sac: 0, civiere: 0, cierge: 0, flamme: 0, rf: 0.18, ra: 0.8 };
 const { cles } = atelier(base), F = CONTACT.flamme, FH = CONTACT.flammeHaut, HAUT = 26, BAS = 34;
 const porteur: PuppetPose = { hampe: 0, sac: 1, bust: -5, dos: 6, cou: 18, tete: 30, m1x: 15, m1y: -10.6, m2x: 10, m2y: -13, a1: -30, a2: -30, o1: 0.4, o2: 0.4 };
 
@@ -28,14 +28,36 @@ const anims: Record<string, Anim> = {
     [4.2, { hx: 10.6, hy: 30.6, ha: 80, bust: 13, tete: 38, flamme: 1 }], [4.26, { flamme: 0 }], [5.2, { hx: 10.6, hy: 30.6, ha: 80, bust: 13, tete: 38, cou: 17, dos: 9 }], [5.8, { tete: 50, cou: 24, dos: 14 }], [6.8, { tete: 51, cou: 24, dos: 14, hx: 10.6, hy: 30.8, ha: 79 }], [7.6, { hx: 12, hy: 37, ha: 58, tete: 34, cou: 17, bust: 6 }],
   ], { evts: [{ t: 4.22, nom: 'eteint' }] }),
   incline_tete: cles(4, false, [[0, {}], [1.2, { tete: 54, cou: 28, dos: 15, bust: 5, hx: 14.4, hy: 37, ha: 17 }], [2.6, { tete: 56, cou: 29, dos: 15, bust: 5, hx: 14.4, hy: 37, ha: 17.6 }], [4, { tete: 24, cou: 17, dos: 9, bust: 1, hx: 12, hy: 40, ha: 2 }]]),
+  // Non. Une seule fois, et sans hâte. Il ne refuse rien, il constate.
+  non_de_la_tete: cles(4.4, false, [
+    [0, {}], [0.7, { tete: 14, cou: 13, tf: 1 }], [1.4, { tf: 0.26, tete: 10, hx: 12.6 }], [2.15, { tf: 1, tete: 12 }], [2.8, { tf: 0.26, tete: 10 }], [3.4, { tf: 1, tete: 16, hx: 12 }], [4.4, { tete: 30, cou: 18, dos: 10 }],
+  ], { fondu: 0.5 }),
+  // La cloche s'écarte, la capuche s'approche. Il écoute s'il reste un souffle, comme on écoute à une porte.
+  penche_ecoute: cles(6, true, [
+    [0, { hx: 17.4, hy: 37, ha: 13, hb: 5, bust: 21, dos: 18, cou: 24, tete: 48, bx: -6.4, by: 32.6, f1x: 4.4, f2x: -6 }], [1.8, { bust: 23, tete: 52 }], [2.6, { tete: 52, bust: 23 }], [3.1, { tete: 38, cou: 20 }], [4, { tete: 37, cou: 20, bust: 22 }], [4.8, { tete: 47, cou: 24 }],
+  ], { fondu: 1.1 }),
+  // Deux officiants au même pas, une toile tendue entre eux, vide. Les sangles pendent.
+  civiere: { duree: 2, boucle: true, vitesse: vitesse(6, 0.66, 2), jeu: (t, q) => { const f = t / 2, c = Math.cos(f * TAU * 2); Object.assign(q, { hampe: 0, civiere: 1, bust: 1, tete: 26 + 2 * c, m1x: 2.6, m1y: -21.4 + 0.5 * c, m2x: 3.4, m2y: -21 + 0.5 * c, o1: 0, o2: 0 }); pas(f, q, 6, 1.8, { bob: 1.4, appui: 0.66 }); } },
   // Il le porte comme on porte un enfant endormi. Un bras a glissé du linceul.
   emporte: { duree: 2, boucle: true, vitesse: vitesse(6, 0.66, 2), jeu: (t, q) => { const f = t / 2, c = Math.cos(f * TAU * 2); Object.assign(q, porteur); q.tete = 30 + 2 * c; q.m1y! += 0.5 * c; q.m2y! += 0.5 * c; pas(f, q, 6, 1.8, { bob: 1.4, appui: 0.66 }); } },
 };
 
 const cloche = (o: P, a: number, k = 1) => { const h = (x: number, y: number) => dans(o, a, x * k, y * k); return [h(0, 0.6), h(1.6, 0), h(2.5, -1.6), h(2.9, -4), h(4.4, -6.4), h(4.4, -7.2), h(-4.4, -7.2), h(-4.4, -6.4), h(-2.9, -4), h(-2.5, -1.6), h(-1.6, 0)]; };
 
+/** demi-écart des deux porteurs */
+const CIVIERE = 24;
+
 // ───────────────────────── COUPE ─────────────────────────
 function dessiner(pl: Plume, c: Corps, i: Instant) {
+  if (i.q.civiere! < 0.5) { officiant(pl, c, i); return; }
+  const m = c.po1.v + 0.4, s = i.c.ourlet!.pts[1]!.u - c.bassin.u;
+  pl.decaler(-CIVIERE, () => officiant(pl, c, i));
+  const g = p(c.po1.u - CIVIERE - 5, m), d = p(c.po1.u + CIVIERE + 6, m), l = (k: number, v = 0) => p(g.u + (d.u - g.u) * k, m - v);
+  pl.doux([l(0.2, -0.4), l(0.8, -0.4), l(0.77, 2), l(0.5, 3.2), l(0.23, 2)]); pl.membre(g, 0.85, d, 0.85);
+  for (const k of [0.4, 0.6]) pl.ligne([l(k, 2.6), p(l(k).u + s * 0.4, m - 6), p(l(k).u + s, m - 9)]);
+  pl.decaler(CIVIERE, () => officiant(pl, c, i));
+}
+function officiant(pl: Plume, c: Corps, i: Instant) {
   const q = i.q, ch = i.c, lag = ch.ourlet!.pts[1]!.u - c.bassin.u, haut = va(p(q.hx!, q.hy!), dir(q.ha!), HAUT);
   if (q.cierge! > 0.5) cierge(pl, q.flamme!, i.t);
   if (q.hampe! > 0.5) {
@@ -96,6 +118,6 @@ export const eteigneur = humain({
       brasMort: { o: dans(c.nuque, c.aBuste, 8.6, -8) }, jambes: { o: va(c.po1, p(2, 3.8)) },
     };
   },
-  oeil: c => [dans(c.crane, c.aTete, 2.2, 0.4, c.tf)],
+  oeil: (c, i) => { const o = dans(c.crane, c.aTete, 2.2, 0.4, c.tf); return i.q.civiere! < 0.5 ? [o] : [va(o, p(-CIVIERE, 0)), va(o, p(CIVIERE, 0))]; },
   dessiner,
 });

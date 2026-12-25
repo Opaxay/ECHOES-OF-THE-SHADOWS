@@ -10,13 +10,15 @@ import { lookAt, setAnim, updatePuppet } from '../puppets/index';
 import { legOf, march, type Foot } from '../world/feet';
 import { clamp, easeOut, hash, mix, noise, smooth } from './gfx';
 
-export type Acte = 'continue' | 'new' | 'options' | 'credits' | 'quit';
+export type Acte = 'continue' | 'new' | 'chapters' | 'options' | 'credits' | 'quit';
 interface Figure { acte: Acte | 'passant'; troupe: Puppet[]; k: number; sort: boolean; t: number }
 
 const ombre = (o: Pick<Puppet, 'kind' | 'x' | 'scale' | 'facing' | 'anim'> & Partial<Puppet>): Puppet => ({ z: 0, screenId: 'mur', animTime: 0, alpha: 0, eyes: 0, dread: 0, ...o });
-const TROUPES: Record<Acte, () => Puppet[]> = {
+const TROUPES: Record<Acte, (chapitres: number) => Puppet[]> = {
   new: () => [ombre({ kind: 'enfant', x: G.axe + 26, scale: 2.35, facing: -1, anim: 'cerf_volant' })],
   continue: () => [ombre({ kind: 'chien', x: G.axe - 14, scale: 4.6, facing: 1, anim: 'attend_assis', eyes: .5 })],
+  // autant que de chapitres, chacun un peu plus grand que le précédent
+  chapters: n => { const pas = Math.min(48, 116 / n); return Array.from({ length: n }, (_, i) => ombre({ kind: 'enfant', x: G.axe + (i - (n - 1) / 2) * pas, scale: 2 + 1.5 * (i + 1) / n, facing: 1, anim: 'debout', animTime: i * 1.3 })); },
   options: () => [ombre({ kind: 'enfant', x: G.axe - 12, scale: 3.4, facing: 1, anim: 'mains' })],
   credits: () => [ombre({ kind: 'enfant', x: G.axe - 34, scale: 3.2, facing: 1, anim: 'rit' }), ombre({ kind: 'enfant', x: G.axe + 48, scale: 2.7, facing: -1, anim: 'rit', animTime: .9 })],
   quit: () => [ombre({ kind: 'eteigneur', x: G.axe + 48, scale: 2.25, facing: -1, anim: 'incline_tete', eyes: .6 })],
@@ -36,6 +38,9 @@ export class Accueil {
   /** la flamme : 0 éteinte, 1 pleine ; `choc` retombe de 1 à 0 après l'allumage */
   power = 0; choc = 0;
   reduceFlash = false;
+  chapitres = 1;
+  /** chapitre désigné : les ombres des autres pâlissent */
+  choix: number | null = null;
   private allumee = false; private figures: Figure[] = []; private acte: Acte | null = null;
   private vue: Vec2 = { x: 0, y: 0 }; private oeil: Vec2 | null = null; private calme = 0;
   private depart: { vers: 'new' | 'continue' | 'quit'; t: number } | null = null; private corbeau = { x: 0, y: 0, t: -1 };
@@ -44,7 +49,7 @@ export class Accueil {
 
   /** `allumee` : la lanterne se rallume seule (retour au titre), sinon elle attend un geste. */
   reset(allumee: boolean) {
-    this.time = 0; this.intro = allumee ? .55 : 0; this.power = this.choc = 0; this.allumee = false; this.figures = []; this.acte = null; this.depart = null; this.vue = { x: 0, y: 0 }; this.oeil = null; this.calme = 0;
+    this.time = 0; this.intro = allumee ? .55 : 0; this.power = this.choc = 0; this.allumee = false; this.figures = []; this.acte = null; this.depart = null; this.vue = { x: 0, y: 0 }; this.oeil = null; this.calme = 0; this.choix = null;
     this.hero = { ...G.hero, dir: 'n', pas: 0 }; this.pieds = null; this.corbeau = { x: G.perchoir.x, y: G.wallY - crete(G.perchoir.x), t: -1 };
   }
   passer() { this.intro = 1; }
@@ -52,7 +57,7 @@ export class Accueil {
   montrer(a: Acte) {
     if (this.acte === a) return; this.acte = a; for (const f of this.figures) if (f.acte !== 'passant') f.sort = true;
     const encore = this.figures.find(f => f.acte === a); if (encore) { encore.sort = false; return; }
-    this.figures.push({ acte: a, troupe: TROUPES[a](), k: 0, sort: false, t: 0 });
+    this.figures.push({ acte: a, troupe: TROUPES[a](this.chapitres), k: 0, sort: false, t: 0 });
   }
   partir(vers: 'new' | 'continue' | 'quit') { this.depart = { vers, t: 0 }; }
 
@@ -67,10 +72,10 @@ export class Accueil {
     const cam = this.cam, regard = this.oeil ? { x: this.oeil.x + cam.x, z: G.wallY - this.oeil.y - cam.y } : { x: G.hero.x + 4, z: 6 };
     for (const f of this.figures) {
       f.t += dt; f.k = clamp(f.k + (f.sort ? -dt / EFFACE : this.power > .35 ? dt / LEVE : 0));
-      for (const p of f.troupe) {
-        updatePuppet(p, dt); p.alpha = easeOut(f.k) * .96; p.dread = (1 - f.k) * .8;
+      for (const [i, p] of f.troupe.entries()) {
+        const but = easeOut(f.k) * .96; updatePuppet(p, dt); p.alpha = f.acte === 'chapters' && this.choix !== null && this.choix !== i ? Math.max(but * .3, p.alpha - dt * 2.4) : Math.min(but, p.alpha + dt * 6); p.dread = (1 - f.k) * .8;
         if (f.acte === 'passant') { p.x += p.facing * 9.24 * p.scale * dt; if (Math.abs(p.x - G.axe) > 330) f.sort = true; continue; }
-        lookAt(p, !this.oeil && (f.acte === 'credits' || f.acte === 'new' || f.acte === 'options') ? null : regard);
+        lookAt(p, !this.oeil && (f.acte === 'credits' || f.acte === 'new' || f.acte === 'options' || f.acte === 'chapters') ? null : regard);
         if (f.acte === 'options' && p.animTime > 6.4) setAnim(p, 'mains', { relance: true });
         if (f.acte === 'quit' && p.animTime > 4) setAnim(p, 'debout');
       }

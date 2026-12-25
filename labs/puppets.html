@@ -14,11 +14,12 @@
 <aside><h1>Banc des marionnettes</h1><p>Survol : la marionnette suit la souris du regard. Clic : elle se retourne. Espace : pause.</p>
 <div id="qui"></div><h2>Gestes</h2><div id="gestes"></div><h2>À plusieurs</h2><div id="scenes"></div><h2>Réglages</h2><div id="reglages"></div><p id="mesure"></p></aside>
 <script type="module">
+import { Foule } from '/src/levels/foule.ts';
 import { CONTACT, drawPuppetIcon, paintShade, PUPPET_ANIMS, PUPPET_HEIGHT, setAnim, updatePuppet } from '/src/puppets/index.ts';
 
 const $ = id => document.getElementById(id), W = 480, H = 270, SOL = 214, NOMS = Object.keys(PUPPET_ANIMS);
 const ombre = new OffscreenCanvas(W, H), oc = ombre.getContext('2d', { willReadFrequently: true }), vue = $('vue'), vc = vue.getContext('2d');
-const reg = { zoom: 2, echelle: 1, vitesse: 1, peur: 0, yeux: 0.8, opacite: 1, echo: false, regard: false, avance: false, planche: false, mur: true };
+const reg = { zoom: 2, echelle: 1, vitesse: 1, peur: 0, yeux: 0.8, opacite: 1, forme: 0, echo: false, regard: false, avance: false, planche: false, mur: true };
 let puppets = [], qui = 'mere', souris = null, pause = false, temps = 0, scenario = null, dernier = '';
 
 /** Mur de pierre éclairé d'une lampe : assez neutre pour juger la silhouette, assez chaud pour ressembler au jeu. */
@@ -32,7 +33,10 @@ const pierre = SOL => {
   }
   return px;
 };
-const mur = pierre(SOL), dallage = pierre(64);
+/** ceux qu'on ne voit qu'à leur fenêtre : hauteur de l'appui au banc */
+const APPUI = { voisin: 60, vieille: 60 }, fenetre = (x, z, l = 22, h = 40) => ({ x: x - l, y: SOL - z - h, l: l * 2, h });
+let fenetres = [];
+const murPlein = pierre(SOL), mur = murPlein.slice(), dallage = pierre(64);
 /** pose l'ombre sur le mur comme le fait le vrai rendu : R assombrit, G luit, B dore */
 function composer(c) {
   const s = oc.getImageData(0, 0, W, H).data, fond = scenario?.sol ? dallage : mur, im = c.createImageData(W, H), o = im.data;
@@ -42,6 +46,8 @@ function composer(c) {
   }
   return im;
 }
+/** l'or du soleil derrière les fenêtres */
+function percer(l) { fenetres = l; mur.set(murPlein); for (const q of l) for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.l; x++) mur.set([255, 190, 104], (y * W + x) * 4); }
 const scene = () => ({ cam: { x: 0, y: 0 }, time: temps, puppets, screens: [{ id: 'mur', y: SOL, x0: 0, x1: W, z0: -40, z1: SOL }] });
 const naitre = (kind, anim, x, o = {}) => ({ kind, anim, x, z: 0, screenId: 'mur', scale: 1, facing: 1, animTime: 0, alpha: 1, eyes: 0, dread: 0, ...o });
 
@@ -58,31 +64,45 @@ const SCENES = {
   'la ronde': () => ({ p: [naitre('eteigneur', 'couvre_flamme', 170), naitre('gisant', 'respire', 290)], suite: [[3.2, 1, 'terreur'], [7.6, 0, 'incline_tete']], duree: 12 }),
   'le jeu': () => ({ p: [naitre('enfant', 'lance_balle', 190), naitre('chien', 'joue', 250, { facing: -1 })], suite: [[1.2, 1, 'saute_vers'], [2.9, 0, 'rit']], duree: 6 }),
 };
-function charger(nom) { const s = scenario = { ...SCENES[nom](), nom }; temps = 0; dernier = ''; puppets = s.p; s.reste = [...(s.suite ?? [])]; }
+/** le strict nécessaire d'un monde, pour essayer la foule ici */
+function laFoule() {
+  const places = Array.from({ length: 16 }, (_, i) => ({ x: 48 + (i % 8) * 55, z: 40 + (i >> 3) * 70, screen: 'mur', forme: i % 10 })), l = [];
+  const foule = new Foule({ room: { screens: scene().screens }, puppet: (_, o) => { const p = naitre(o.kind, o.anim, o.x, o); l.push(p); return p; }, removePuppet() {} }, places);
+  // la souris est ce qu'ils regardent ; sortie du cadre, ils la perdent ; un clic les fait rentrer, un autre revenir
+  return { p: l, foule, fenetres: places.map(p => fenetre(p.x, p.z, 20)), apres: (_, dt, t) => { foule.regarde(souris ?? (t % 16 < 9 ? { x: 240 + 150 * Math.sin(t * 0.4), y: 240 } : null)); foule.update(dt); }, duree: 1e9 };
+}
+SCENES['la foule'] = laFoule;
+SCENES['le salut'] = () => ({ p: [naitre('vieille', 'attend', 120, { z: 90, forme: 1 }), naitre('fils', 'rame_sur_epaule', 250, { forme: 1 })], fenetres: [fenetre(120, 90, 24, 44)], suite: [[3, 1, 'leve_bras_deux'], [6.4, 0, 'leve_lampe_deux'], [12, 1, 'rame_sur_epaule'], [13, 0, 'souffle'], [18, 0, 's_en_va']], duree: 25 });
+SCENES['la lampe'] = () => ({ p: [naitre('lampe', 'portee', 120), naitre('mere', 'se_fige', 292, { facing: -1 })], suite: [[4.4, 0, 'au_visage'], [10, 0, 'se_pose']], marche: 0, marcheur: 0, jusque: 4.4, duree: 14 });
+function charger(nom) { const s = scenario = { ...SCENES[nom](), nom }; temps = 0; dernier = ''; puppets = s.p; s.reste = [...(s.suite ?? [])]; percer(s.fenetres ?? []); }
 function jouer(kind, anim) {
   scenario = null;
-  if (puppets.length !== 1 || puppets[0].kind !== kind) puppets = [naitre(kind, anim, 240)]; else setAnim(puppets[0], anim, { relance: true });
+  if (puppets.length !== 1 || puppets[0].kind !== kind) puppets = [naitre(kind, anim, 240, { z: APPUI[kind] ?? 0, forme: reg.forme })]; else setAnim(puppets[0], anim, { relance: true });
+  percer(APPUI[kind] && reg.forme < 10 ? [fenetre(240, APPUI[kind])] : []); if (kind === 'voisin') puppets[0].z = reg.forme < 10 ? APPUI.voisin : 0;
   qui = kind; boutons();
 }
 function avancer(dt) {
   temps += dt;
   if (scenario) {
     while (scenario.reste.length && scenario.reste[0][0] <= temps) { const [, i, a] = scenario.reste.shift(); setAnim(puppets[i], a); }
-    scenario.apres?.(puppets, dt, temps); if (scenario.marche && temps > scenario.marche) for (const p of puppets) p.x += PUPPET_ANIMS[p.kind][p.anim].vitesse * dt;
+    scenario.apres?.(puppets, dt, temps); if (temps < scenario.jusque) puppets[scenario.marcheur].x += PUPPET_ANIMS[puppets[scenario.marcheur].kind][puppets[scenario.marcheur].anim].vitesse * dt;
+    if (scenario.marche && temps > scenario.marche) for (const p of puppets) p.x += PUPPET_ANIMS[p.kind][p.anim].vitesse * dt;
     if (temps > scenario.duree) charger(scenario.nom);
   }
   for (const p of puppets) {
-    p.dread = reg.peur; p.eyes = reg.yeux; p.echo = reg.echo; p.scale = reg.echelle; if (!scenario) p.alpha = reg.opacite;
-    if (reg.regard && souris) p.lookAt = { x: souris.x, z: SOL - souris.y }; else delete p.lookAt;
+    p.dread = reg.peur; p.echo = reg.echo; p.scale = reg.echelle; if (!scenario) { p.alpha = reg.opacite; p.forme = reg.forme; }
+    if (scenario?.foule) { updatePuppet(p, dt); continue; }
+    p.eyes = reg.yeux; if (reg.regard && souris) p.lookAt = { x: souris.x, z: SOL - souris.y }; else delete p.lookAt;
     const v = PUPPET_ANIMS[p.kind][p.anim]?.vitesse; if (reg.avance && !scenario && v > 0) { p.x += v * p.facing * p.scale * dt; if (p.x > W + 30) p.x = -30; if (p.x < -30) p.x = W + 30; }
     const e = updatePuppet(p, dt); if (e.length) dernier = `${p.kind}.${p.anim} : ${e.join(', ')} à ${(p.animTime % 1000).toFixed(2)} s`;
   }
 }
 /** toutes les poses d'un personnage : une ligne par geste, huit instants */
 function planche() {
+  percer([]);
   const l = Object.keys(PUPPET_ANIMS[qui]), cw = 68, ch = Math.max(46, PUPPET_HEIGHT[qui] + 18), z = reg.zoom; vue.width = cw * 8 * z; vue.height = l.length * ch * z; vc.imageSmoothingEnabled = false; vc.font = `${6 * z}px system-ui`;
   const garde = puppets, tampon = new OffscreenCanvas(W, H), tc = tampon.getContext('2d');
-  l.forEach((n, r) => { const a = PUPPET_ANIMS[qui][n], p = naitre(qui, n, 240, { eyes: reg.yeux, dread: reg.peur, echo: reg.echo }); puppets = [p];
+  l.forEach((n, r) => { const a = PUPPET_ANIMS[qui][n], p = naitre(qui, n, 240, { eyes: reg.yeux, dread: reg.peur, echo: reg.echo, forme: reg.forme }); puppets = [p];
     for (let c = 0; c < 8; c++) { const cible = a.duree * c / (a.boucle ? 8 : 7); while (p.animTime < cible - 1e-6) updatePuppet(p, 1 / 60); updatePuppet(p, 0); paintShade(oc, scene()); tc.putImageData(composer(tc), 0, 0); vc.drawImage(tampon, 240 - cw / 2, SOL + 6 - ch, cw, ch, c * cw * z, r * ch * z, cw * z, ch * z); }
     vc.fillStyle = '#160f28'; vc.fillText(n, 3 * z, (r * ch + 8) * z); });
   puppets = garde;
@@ -101,12 +121,13 @@ function boutons() {
   for (const n in PUPPET_ANIMS[qui]) bouton($('gestes'), n, seul && puppets[0]?.anim === n, () => jouer(qui, n));
   for (const n in SCENES) bouton($('scenes'), n, scenario?.nom === n, () => { charger(n); boutons(); });
 }
-for (const [k, nom, a, b, pas] of [['zoom', 'zoom', 1, 5, 1], ['echelle', 'échelle', 0.5, 2.5, 0.1], ['vitesse', 'ralenti', 0, 2, 0.05], ['peur', 'peur', 0, 1, 0.05], ['yeux', 'yeux', 0, 1, 0.05], ['opacite', 'opacité', 0, 1, 0.05]]) {
+for (const [k, nom, a, b, pas] of [['zoom', 'zoom', 1, 5, 1], ['echelle', 'échelle', 0.5, 2.5, 0.1], ['vitesse', 'ralenti', 0, 2, 0.05], ['peur', 'peur', 0, 1, 0.05], ['yeux', 'yeux', 0, 1, 0.05], ['opacite', 'opacité', 0, 1, 0.05], ['forme', 'forme', 0, 19, 1]]) {
   const l = document.createElement('label'), r = Object.assign(document.createElement('input'), { type: 'range', min: a, max: b, step: pas, value: reg[k] }), o = document.createElement('output'); o.value = reg[k]; r.oninput = () => { reg[k] = +r.value; o.value = r.value; if (reg.planche) planche(); }; l.append(nom, r, o); $('reglages').append(l);
 }
 for (const [k, nom] of [['regard', 'suit la souris'], ['avance', 'avance'], ['echo', 'écho'], ['mur', 'pierre'], ['planche', 'planche de 8 poses']]) { const b = bouton($('reglages'), nom, reg[k], () => { reg[k] = !reg[k]; b.setAttribute('aria-pressed', reg[k]); if (reg.planche) planche(); }); }
 vue.onpointermove = e => { const r = vue.getBoundingClientRect(); souris = { x: (e.clientX - r.left) / reg.zoom, y: (e.clientY - r.top) / reg.zoom }; };
-vue.onpointerdown = () => { if (!scenario) puppets.forEach(p => p.facing *= -1); };
+vue.onpointerleave = () => { souris = null; };
+vue.onpointerdown = () => { const f = scenario?.foule; if (f) { f.gens.some(q => q.parti) ? f.rassure() : f.effraie(souris); } else if (!scenario) puppets.forEach(p => p.facing *= -1); };
 addEventListener('keydown', e => { if (e.code === 'Space') { pause = !pause; e.preventDefault(); } });
 jouer('mere', 'tient_porte');
 let avant = performance.now(); const image = n => { const dt = Math.min(0.05, (n - avant) / 1000); avant = n; if (!pause && !reg.planche) avancer(dt * reg.vitesse); dessiner(); requestAnimationFrame(image); }; requestAnimationFrame(image);

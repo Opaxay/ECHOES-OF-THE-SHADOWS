@@ -1,0 +1,177 @@
+/**
+ * LES GENS DE LA RUE. Accoudés à leur fenêtre, tournés vers nous : on ne voit d'eux que la découpe et, parfois, deux yeux.
+ * `Puppet.forme` choisit qui : 0 fichu · 1 moustache · 2 enfant, le menton sur l'appui · 3 chapeau · 4 bossue · 5 deux enfants ·
+ * 6 gros homme · 7 femme au bébé · 8 vieux à la canne · 9 jeune. Ajouter 10 : la même personne debout, de la tête aux pieds.
+ *
+ * Origine : le bord de l'appui (debout : le sol). Rien ne se peint dessous : celui qui recule s'enfonce derrière l'appui.
+ * Repère de face : u vers la droite de la marionnette (`facing` la retourne), et la tête tourne de -1 (profil gauche) à 1 (profil droit).
+ */
+import type { PuppetPose } from '../core/types';
+import { atelier, borne, lisse, mel, type Anim } from './pose';
+import { enveloppe, type Plume } from './plume';
+import type { Instant, Personnage } from './personnage';
+import { lampeHuile } from './lampe';
+import { angle, dans, deuxOs, entre, p, RAD, va, type P } from './squelette';
+
+/**
+ * px py le buste (py : se redresse) · pen penché de côté · tx ty la tête · yaw pitch roll son regard · g_ d_ mains gauche et droite :
+ * poids 0 = là où cette personne pose ses mains, 1 = (x, y) depuis l'épaule · yeux 1 = les deux mains dessus · recul 1 = rentré
+ */
+const base: PuppetPose = { px: 0, py: 0, pen: 0, tx: 0, ty: 0, yaw: 0, pitch: 0.12, roll: 0, gw: 0, gx: -6, gy: -8, dw: 0, dx: 6, dy: -8, od: 0.2, doigt: 0, yeux: 0, recul: 0, lampe: 0, lx: 6, fl: 1, trem: 0, rf: 0.25, ra: 1 };
+const { cles } = atelier(base);
+
+const anims: Record<string, Anim> = {
+  // Le poids passe d'un coude sur l'autre. On n'attend rien, on regarde.
+  accoude: cles(11, true, [
+    [0, {}], [2.6, { px: 0, pen: 0 }], [3.4, { px: 1.4, pen: 3, py: 0.5 }], [3.7, { roll: 0, yaw: 0 }], [4.6, { roll: 5, yaw: 0.16, pitch: 0.2 }], [7, { roll: 4, yaw: 0.1, pitch: 0.16 }], [7.6, { px: 1.2, pen: 2.6, py: 0.4 }], [8.5, { px: -0.6, pen: -1.6, py: 0 }], [8.9, { roll: -3, yaw: -0.14 }], [10, { roll: -2, yaw: -0.1, pitch: 0.12 }],
+  ]),
+  // Les yeux d'abord, la tête ensuite, le buste en dernier. À gauche, à droite, en l'air. Rien.
+  cherche: cles(7.2, true, [
+    [0, { yaw: 0 }], [0.45, { yaw: -0.8, pitch: 0.1 }], [0.7, { px: -1.6, pen: -4, py: 1 }], [1.5, { yaw: -0.72, pitch: 0.42 }], [1.9, { yaw: -0.95, pitch: 0.2 }], [2.3, { px: -1.8, pen: -4 }], [2.75, { yaw: 0.7, pitch: 0 }], [3, { px: 1.8, pen: 4.4, py: 2 }],
+    [3.7, { yaw: 0.92, pitch: 0.4 }], [4.3, { yaw: 0.8, pitch: -0.1 }], [4.6, { px: 1.6, pen: 4 }], [5, { yaw: 0.3, pitch: -0.6, py: 2.4 }], [5.8, { yaw: 0.1, pitch: -0.66, roll: 3 }], [6.4, { yaw: 0, pitch: 0.3, px: 0, pen: 0, roll: 0 }], [7.2, { py: 0 }],
+  ], { fondu: 0.35 }),
+  // Il cherche ensuite un voisin des yeux : on ne montre jamais du doigt pour soi seul.
+  montre_du_doigt: cles(6, false, [
+    [0, {}], [0.2, { py: -0.6, dw: 0 }], [0.55, { py: 2.4, pen: 5, px: 1.4, dw: 1, dx: 14.2, dy: 2.4, doigt: 1, yaw: 0.85, pitch: 0.1 }, 'choc'], [1.2, { dx: 13, dy: 1.6 }], [1.45, { dx: 14.4, dy: 2.8 }, 'choc'], [2, { yaw: 0.8 }], [2.3, { yaw: -0.7, pitch: 0.2 }], [3, { yaw: -0.72, dx: 13.2, dy: 1.8 }], [3.35, { yaw: 0.85, pitch: 0.1 }], [3.6, { dx: 14.4, dy: 2.6 }], [6, { dw: 1, yaw: 0.8, py: 2, dx: 13.4, dy: 2, doigt: 1 }],
+  ], { reprise: 1.2, fondu: 0.22, evts: [{ t: 0.52, nom: 'montre' }] }),
+  // Le corps sursaute avant les mains. Ensuite il se fait le plus petit possible.
+  cache_yeux: cles(6, false, [
+    [0, {}], [0.09, { py: 2.6, ty: 0.8, pitch: -0.35 }], [0.16, { yeux: 0 }], [0.34, { yeux: 1, py: 0.6, pitch: 0.5, ty: -0.6 }, 'choc'], [0.8, { py: -1.6, pitch: 0.75, ty: -1.6, roll: -3 }], [2.8, { py: -1.2, roll: -4 }], [4.4, { py: -1.8, roll: 2, pitch: 0.8 }], [6, { yeux: 1, py: -1.4, roll: -3, pitch: 0.75, ty: -1.6 }],
+  ], { reprise: 0.9, fondu: 0.12, plus: (t, q) => { q.trem = 0.7 * lisse(0.2, 0.7, t); q.rf = 0.75; q.ra = 1.5; } }),
+  // Il se redresse, les mains quittent la pierre, et l'appui le mange.
+  se_retire: cles(1.5, false, [
+    [0, {}], [0.3, { py: 3.4, pitch: 0.1, gw: 0, dw: 0, yaw: 0 }], [0.5, { yaw: -0.8, gw: 1, dw: 1, gx: -1.6, dx: 1.6, gy: -14, dy: -14, px: 0, recul: 0 }], [1.5, { yaw: -0.95, recul: 1, px: -3.4, pen: -5, py: 3 }],
+  ], { fondu: 0.2, evts: [{ t: 1.44, nom: 'parti' }] }),
+  // Il remonte jusqu'aux yeux, s'arrête, vérifie. Alors seulement il se montre.
+  revient: cles(2.2, false, [
+    [0, { recul: 1, px: 3, pen: 2, yaw: 0.6, gw: 1, dw: 1, gx: -1.6, dx: 1.6, gy: -14, dy: -14 }], [0.9, { recul: 0.45, yaw: 0.7 }], [1.15, { recul: 0.42, yaw: -0.4 }], [1.6, { recul: 0, gw: 1, dw: 1, py: 2.6, px: 0.6 }], [2.2, { gw: 0, dw: 0, py: 0, px: 0, pen: 0, yaw: 0 }],
+  ], { fondu: 0.35 }),
+  // Le salut de la rue : la lampe monte, redescend, remonte. Puis on la repose.
+  leve_lampe: cles(4.6, false, [
+    [0, { lampe: 1, lx: 7 }], [0.3, { py: -0.8, dw: 0 }], [0.45, { dw: 1, dx: 3, dy: -3 }], [0.95, { dx: 6.4, dy: 14, py: 2.6, pen: -3, yaw: 0.1, pitch: -0.2 }], [1.25, { dx: 6.2, dy: 13.6 }], [1.7, { dx: 6.6, dy: 3, py: 1.6 }], [1.82, { dx: 6.6, dy: 3 }], [2.3, { dx: 6.4, dy: 14.6, py: 3, pen: -3 }], [3.1, { dx: 6.2, dy: 13.6, py: 2.4, pitch: -0.1 }], [3.9, { dx: 4, dy: -4, dw: 1, pen: 0 }], [4.3, { dw: 0, py: 0 }], [4.6, { lampe: 1 }],
+  ], { fondu: 0.3, evts: [{ t: 0.85, nom: 'leve' }, { t: 2.2, nom: 'leve' }, { t: 4.3, nom: 'pose' }] }),
+  // Tout le monde est rentré. Il se penche, et la nuit peut venir.
+  souffle: cles(3.4, false, [
+    [0, { lampe: 1, lx: 7 }], [0.9, { py: 1.6, ty: 0.6, pitch: -0.1 }], [1.5, { yaw: 0.72, pitch: 0.7, px: 2.4, pen: 8, py: -1, tx: 1.6, ty: -1.6 }], [1.62, { fl: 1 }], [1.74, { fl: 0.4, tx: 2.4 }], [1.84, { fl: 0.7 }], [2, { fl: 0 }], [2.4, { tx: 2, pen: 8, px: 2.4 }], [3.4, { yaw: 0.1, pitch: 0.2, px: 0, pen: 0, py: 0, tx: 0, ty: 0 }],
+  ], { evts: [{ t: 1.58, nom: 'souffle' }, { t: 1.96, nom: 'eteint' }] }),
+};
+
+// ───────────────────────── QUI ─────────────────────────
+interface Tete { o: P; r: number; yaw: number; pitch: number; k: number }
+type Trait = (a: number, b: number) => P;
+type Coiffe = (pl: Plume, t: Tete, x: Trait, pan: P[]) => void;
+interface Gens {
+  /** épaules : demi-largeur, hauteur accoudé, pente ; ventre : demi-largeur à l'appui ; tête : taille, cou, avancée ; bras : longueur d'un os, épaisseur */
+  ep: number; h: number; pente: number; ventre: number; k: number; cou: number; tx?: number; bras: number; gros: number;
+  /** où il pose ses mains, depuis le milieu de l'appui ; `menton` : la droite sous le menton */
+  g: P; d: P; menton?: boolean; jupe: boolean;
+  tete: Coiffe; corps?: (pl: Plume, s: Voisin) => void; devant?: (pl: Plume, s: Voisin) => void;
+}
+interface Voisin { gens: Gens; sol: number; cache: boolean; t: Tete; t2?: Tete; eg: P; ed: P; cg: P; cd: P; mg: P; md: P; ag: number; ad: number; nuque: P; bas: Trait; pan: P[]; lampe: P | null; yeux: number }
+
+const visage = (pl: Plume, t: Tete, x: Trait, lisere = 0) => {
+  // de face un ovale ; de profil un nez, une lèvre, un menton : on passe de l'un à l'autre sans rupture
+  const s = t.yaw < 0 ? -1 : 1, e = lisse(0.2, 0.85, Math.abs(t.yaw)), d = -t.pitch * 1.1, m = (fx: number, fy: number, px: number, py: number) => x(mel(fx, px, e) * s, mel(fy, py, e));
+  pl.plein([m(0, 4.6, 0, 4.7), m(2.6, 3.7, 2.7, 3.7), m(3.7, 1.4, 3.7, 1.6 + d * 0.5), m(3.7, 0.2, 3.5, 0.5 + d), m(3.6, -0.8, 5.3, -0.9 + d), m(3.3, -1.8, 3.9, -1.4 + d), m(2.7, -2.9, 3.9, -2.6 + d), m(1.4, -4.4, 3, -4.3 + d * 0.8), m(-1.4, -4.4, 0.2, -3.6), m(-2.7, -2.9, -2.2, -2.8), m(-3.6, -0.6, -4, -0.4), m(-3.7, 1.4, -4.3, 1.7), m(-2.6, 3.7, -2.8, 3.8)], lisere);
+};
+const oreilles = (pl: Plume, t: Tete, x: Trait) => { for (const s of [-1, 1]) pl.rond(x(borne(s * 4 - t.yaw * 3.4, -4.3, 4.3), -0.2), 1.15 * t.k); };
+
+const TETES: Coiffe[] = [
+  // fichu : une cloche de toile, de la tête aux épaules, nouée sous le menton
+  (pl, t, x, pan) => { const w = t.yaw; pl.doux([x(-w * 0.9, 6), x(3.7 - w, 4.7), x(5 - w, 1), x(5.5 - w * 0.5, -3), x(5.2 + w * 0.6, -6.4), x(-5.2 + w * 0.6, -6.4), x(-5.5 - w * 0.5, -3), x(-5 - w, 1), x(-3.7 - w, 4.7)]); visage(pl, { ...t, k: t.k }, (a, b) => x(a * 0.9 + w * 0.5, b * 0.9 - 0.5), 90); pl.membre(pan[0]!, 1.2, pan[1]!, 0.9, 90); pl.membre(pan[1]!, 0.8, pan[2]!, 0.5); pl.membre(pan[0]!, 1, va(pan[1]!, p(-1.8 - w, 0.5)), 0.6); },
+  // casquette, et une moustache qui dépasse des joues
+  (pl, t, x) => { visage(pl, t, x); const w = t.yaw * 2.4, y = -2.3 - t.pitch, a = 1 - 0.3 * Math.abs(t.yaw), v = t.yaw * 1.6; for (const s of [-1, 1]) pl.plein([x(w, y + 0.8), x(w + s * 2.6 * a, y + 0.5), x(w + s * 5 * a, y - 0.5), x(w + s * 6.6 * a, y + 1.4), x(w + s * 6.2 * a, y - 1), x(w + s * 4.6 * a, y - 2.2), x(w + s * 1.6 * a, y - 1.4), x(w, y - 0.7)]); pl.plein([x(-4.6 - v * 0.3, 2), x(-4.9 - v * 0.4, 4.4), x(-2 - v * 0.3, 5.9), x(2.6 - v * 0.3, 5.9), x(4.9 - v * 0.4, 4.4), x(4.6 - v * 0.3, 2)]); pl.plein([x(v * 1.1 - 3.4, 2.9), x(v * 1.1 + 3.4, 2.9), x(v * 2.2 + 3.8, 1.5 - t.pitch * 0.6), x(v * 2.2 - 3.8, 1.5 - t.pitch * 0.6)]); },
+  (pl, t, x) => { visage(pl, t, x); oreilles(pl, t, x); pl.plein([x(-2.8, 3.4), x(-2.2, 5.6), x(-0.8, 4.6), x(0.6, 6.4), x(1.2, 4.7), x(2.8, 5.4), x(2.8, 3.2)]); },
+  // chapeau de feutre, un peu trop grand
+  (pl, t, x) => { visage(pl, t, x); const w = -t.yaw * 0.7, d = -t.pitch; pl.plein([x(-8.4 + w, 2.3 + d), x(-7.4 + w, 3.4 + d), x(7.4 + w, 3.4 + d), x(8.4 + w, 2.3 + d), x(4, 1.4 + d * 0.6), x(-4, 1.4 + d * 0.6)]); pl.plein([x(-4.2 + w, 2.8), x(-3.6 + w, 7.2), x(-1 + w, 7.9), x(0.6 + w, 7.1), x(2 + w, 7.9), x(3.8 + w, 7), x(4.2 + w, 2.8)]); },
+  // bossue : un chignon maigre
+  (pl, t, x) => { visage(pl, t, x); const w = -t.yaw * 3.4; pl.plein([x(-3.9 + w * 0.2, 1), x(-3.4 + w * 0.2, 4.4), x(w * 0.3, 5.5), x(3.4 + w * 0.2, 4.4), x(3.9 + w * 0.2, 1)]); pl.rond(x(w * 1.1, 5.4 - Math.abs(w) * 0.5), 1.9 * t.k); },
+  // deux enfants : l'aîné en bonnet
+  (pl, t, x) => { visage(pl, t, x); pl.doux([x(-4.4, 0.8), x(-3.9, 3.8), x(-1, 6), x(2.2, 5.6), x(4.1, 3.4), x(4.4, 0.8)]); pl.rond(x(-2.6 - t.yaw * 1.4, 6.5), 1.2 * t.k); },
+  // gros homme : la nuque et le menton ne font qu'un
+  (pl, t, x) => { visage(pl, t, x); oreilles(pl, t, x); const w = t.yaw; pl.doux([x(-3.8, 0), x(3.8, 0), x(5 + w * 0.6, -2.8), x(4 + w * 0.8, -5.6), x(-4 + w * 0.8, -5.6), x(-5 + w * 0.6, -2.8)]); pl.plein([x(-3.6, 2.4), x(-2, 5.2), x(2.4, 5.1), x(3.6, 2.4)]); },
+  // chignon haut, une mèche défaite
+  (pl, t, x, pan) => { visage(pl, t, x); const w = -t.yaw * 2.6; pl.doux([x(-4.1 + w * 0.2, 0), x(-3.9 + w * 0.2, 3.6), x(w * 0.2, 5.7), x(3.9 + w * 0.2, 3.6), x(4.1 + w * 0.2, 0), x(3 + w * 0.5, 2), x(-3 + w * 0.5, 2)]); pl.rond(x(w * 0.8, 6.9 - Math.abs(w) * 0.4), 2.5 * t.k); pl.trait(pan[0]!, pan[1]!); pl.trait(pan[1]!, pan[2]!); },
+  // vieux : le crâne nu, deux touffes, une barbe qui a vécu
+  (pl, t, x, pan) => { visage(pl, t, x); const w = t.yaw * 2.6; for (const s of [-1, 1]) { const u = borne(s * 4 - w * 1.2, -4.6, 4.6); pl.plein([x(u, 1.6), x(u + s * 1.7, 1.2), x(u + s * 2.1, -0.6), x(u + s * 1.2, -2.4), x(u - s * 0.6, -1.6)]); } pl.plein([x(w - 3, -1.8), x(w + 3, -1.8), x(w + 2.4, -4.4), pan[1]!, va(pan[2]!, p(0.5, 0)), va(pan[2]!, p(-0.5, 0)), va(pan[1]!, p(-2.2, 0.4)), x(w - 2.6, -4)]); },
+  // jeune : tout en épis
+  (pl, t, x) => { visage(pl, t, x); oreilles(pl, t, x); const w = -t.yaw; pl.plein([x(-4.2 + w, 0.4), x(-5.2 + w, 3.2), x(-3.8 + w, 3.6), x(-3.9 + w, 5.9), x(-1.8 + w, 5), x(-0.4 + w, 7), x(1.2 + w, 5.2), x(3.6 + w, 6), x(3.4 + w, 4), x(5 + w * 0.4, 3), x(3.8 + w * 0.4, 1.8), x(1.4, 3), x(-2.6, 2.4)]); },
+];
+/** la cadette, dont les nattes partent de travers */
+const nattes: Coiffe = (pl, t, x) => { visage(pl, t, x); const w = -t.yaw * 1.6; pl.plein([x(-4, 0), x(-3.6, 3.8), x(0, 5.4), x(3.6, 3.8), x(4, 0)]); for (const s of [-1, 1]) { pl.membre(x(s * 3.9 + w, 0.4), 1, x(s * 5.8 + w, -1.8), 0.9); pl.rond(x(s * 6 + w, -2.4), 0.9); } };
+/** Il dort contre l'épaule. Un petit poing dépasse du lange. */
+const bebe = (pl: Plume, s: Voisin) => { pl.plein(enveloppe([[s.bas(-6.4, 7.4), 3.4], [s.bas(-3.8, 4.8), 3]]), 110); pl.rond(s.bas(-7.2, 12.2), 3, 110); pl.point(s.bas(-7.8, 15.4)); pl.membre(s.bas(-9, 8.4), 0.9, s.bas(-10.4, 9.8), 0.8); };
+const canne = (pl: Plume, s: Voisin) => { const o = s.bas(6.4, 6.6); pl.membre(va(o, p(0.2, 0.6)), 0.85, p(o.u + 0.8, 0), 0.75); pl.ligne([va(o, p(0, 1.4)), va(o, p(-0.6, 2.8)), va(o, p(-2, 3.4)), va(o, p(-3.4, 2.6)), va(o, p(-3.6, 1.2))]); };
+
+const FICHU = 0, DEUX = 5, BEBE = 7, VIEUX = 8;
+const GENS: Gens[] = [
+  { ep: 5.2, h: 8.6, pente: 1.8, ventre: 5.6, k: 1, cou: 1, bras: 7, gros: 2, g: p(-2, 1.4), d: p(2.4, 1.6), jupe: true, tete: TETES[FICHU]! },
+  { ep: 7, h: 10, pente: 0.9, ventre: 5.8, k: 1.04, cou: 1.4, bras: 8.2, gros: 2.4, g: p(-3, 1.6), d: p(2, 1.4), jupe: false, tete: TETES[1]!, corps: (pl, s) => { for (const u of [-2.6, 2.6]) pl.galon(s.bas(u, 1.6), s.bas(u * 0.9, 9), 2, 170); } },
+  { ep: 3.6, h: -0.3, pente: 0.8, ventre: 3.4, k: 0.86, cou: 0.2, bras: 6, gros: 1.4, g: p(-6, 1.1), d: p(6, 1.1), jupe: false, tete: TETES[2]! },
+  { ep: 6.6, h: 9.8, pente: 1, ventre: 5.6, k: 1, cou: 1.2, bras: 8, gros: 2.2, g: p(-1.4, 1.5), d: p(3, 1.5), jupe: false, tete: TETES[3]! },
+  { ep: 5, h: 7.4, pente: 1.6, ventre: 5.8, k: 0.95, cou: -1.6, tx: 3.6, bras: 6.8, gros: 1.8, g: p(0.4, 1.4), d: p(4.2, 1.5), jupe: true, tete: TETES[4]!, corps: (pl, s) => pl.plein(enveloppe([[s.bas(-3.4, 8), 4.6], [s.bas(1, 5.4), 4], [s.bas(-4.6, 2), 3]])) },
+  { ep: 3.6, h: 2.6, pente: 0.8, ventre: 3.4, k: 0.86, cou: 0.4, bras: 6, gros: 1.4, g: p(-3.4, 1.1), d: p(5.8, 1.1), jupe: false, tete: TETES[DEUX]! },
+  { ep: 8.4, h: 9, pente: 1.4, ventre: 10.4, k: 1.06, cou: 0.6, bras: 8.4, gros: 3, g: p(-4, 1.8), d: p(4, 1.8), jupe: false, tete: TETES[6]! },
+  { ep: 5, h: 9.4, pente: 1.6, ventre: 5.2, k: 0.97, cou: 1.6, bras: 7.2, gros: 1.9, g: p(-7.4, 5.4), d: p(-2.6, 5), jupe: true, tete: TETES[BEBE]!, devant: bebe },
+  { ep: 4.6, h: 9, pente: 1.8, ventre: 4.4, k: 0.98, cou: 0.6, bras: 7.2, gros: 1.7, g: p(6, 6), d: p(6.8, 7.4), jupe: false, tete: TETES[VIEUX]!, devant: canne },
+  { ep: 5, h: 8.4, pente: 1, ventre: 4.2, k: 0.96, cou: 1.4, tx: 1.4, bras: 7.6, gros: 1.6, g: p(-3, 1.3), d: p(3, 0), menton: true, jupe: false, tete: TETES[9]! },
+];
+
+export const voisin: Personnage<Voisin> = {
+  base, anims, hauteur: 48, tremble: { px: 0.5, pen: 0.9, yaw: 0.07, roll: 1.6, pitch: 0.1, dx: 0.5, dy: 0.5 },
+  liens: { pan: { n: 2, l: 2, a: 180, suit: 0, hz: 2.4, z: 0.32 }, suite: { n: 1, l: 6, a: 0, suit: 1, hz: 1.1, z: 0.8 } },
+  // la tête est de face : elle tourne vers la cible, elle ne se retourne pas. Le doigt, lui, prend le bras qui est du bon côté.
+  regarder(q, cible, tete, k) {
+    const du = cible.u - tete.u, dv = cible.v - tete.v, loin = Math.hypot(du, dv);
+    q.yaw = mel(q.yaw!, borne(du / (18 + loin * 0.35), -1, 1), k); q.pitch = mel(q.pitch!, borne(-dv / (14 + loin * 0.5), -0.8, 1), k); q.px = q.px! + k * q.yaw!; q.pen = q.pen! + k * q.yaw! * 2;
+    if (q.doigt! > 0.02 && loin > 1) { const w = q.dw!, x = du / loin * 14.4, y = dv / loin * 14.4 + 1.6, g = lisse(3, -3, du) * k; q.dx = mel(q.dx!, x, k); q.dy = mel(q.dy!, y, k); q.gx = mel(q.gx!, x, k); q.gy = mel(q.gy!, y, k); q.gw = Math.max(q.gw!, w * g); q.dw = w * (1 - g); }
+  },
+  poser(i) {
+    const { q, dt, du, dv, c } = i, f = i.forme ?? 0, n = f % 10, gens = GENS[n]!, debout = f >= 10, petit = gens.h < 5, air = (i.air - 0.5) * q.ra!;
+    // debout, il n'a plus d'appui : il se tient droit, et l'enfant a la taille d'un enfant
+    const sol = debout ? petit ? 14 : 25 : 0, leve = debout ? petit ? 9 : 5 : 0, berce = n === BEBE ? Math.sin(i.t * 1.7) : 0, rec = debout ? 0 : q.recul!;
+    const py = q.py! * (petit ? 0.4 : 1), h = gens.h + leve + py + air * 0.8, fond = p(q.px! + berce * 0.7, sol - rec * (h + 13)), pen = q.pen! + berce * 1.6, bas: Trait = (x, y) => dans(fond, pen, x, y + (y > 0 ? leve : 0));
+    const nuque = dans(fond, pen, (gens.tx ?? 0) * 0.6, h + 0.6), k = gens.k;
+    const t: Tete = { o: va(nuque, p((gens.tx ?? 0) * 0.6 + q.tx! + q.yaw! * 0.9, gens.cou + 4.2 * k + q.ty! - Math.max(0, q.pitch!) * 1.1)), r: q.roll! + pen * 0.5, yaw: borne(q.yaw!, -1, 1), pitch: q.pitch!, k };
+    // le cadet regarde là où l'aîné regarde, un temps après
+    let t2: Tete | undefined;
+    if (n === DEUX) { c.suite!.suivre(p(0, 0), t.yaw * 70, dt, 0, 0); const r = c.suite!.pts[1]!; t2 = { o: va(t.o, p(-8.6 + q.px! * 0.4, -2.6 - q.py! * 0.3 - (debout ? 3 : 0))), r: 3 - t.r * 0.6, yaw: borne(Math.atan2(r.u, r.v) / RAD / 70, -1, 1), pitch: t.pitch * 0.8, k: k * 0.92 }; t.o = va(t.o, p(2.4, 0)); }
+    const x: Trait = (a, b) => dans(t.o, t.r, a * k, b * k), eg = dans(fond, pen, -gens.ep, h - gens.pente), ed = dans(fond, pen, gens.ep, h - gens.pente);
+    c.pan!.suivre(x(n === VIEUX ? t.yaw * 2 : n === BEBE ? -3.6 : t.yaw * 2.4, n === BEBE ? -1 : -5), 0, dt, du, dv);
+    // mains : chez elles, au bout d'un geste, ou sur les yeux
+    const chez = (m: P, s: number): P => gens.devant && m.v > 3 ? bas(m.u, m.v) : debout ? gens.jupe ? bas(s * 1.4, -0.4 + s * 0.4) : bas(s * (gens.ep + 1.2), -3.4) : va(m, p(0, -rec * 12));
+    const main = (e: P, m: P, w: number, gx: number, gy: number, s: number) => {
+      const l = gens.bras, o = entre(entre(m, va(e, p(gx * l / 7.6, gy * l / 7.6)), w), x(t.yaw * 2.2 + s * 2.5, 0.1 - t.pitch), q.yeux!), haut = lisse(-0.4, 0.5, (o.v - e.v) / l);
+      // main en bas, le coude s'écarte sur l'appui ; main levée, il s'ouvre ; sur les yeux, il s'ouvre et pend
+      const r = deuxOs(e, o, l, l, s * (2 * haut - 1)), c = entre(r.coude, p(e.u + s * 3.4, Math.min(e.v, r.bout.v) - 2.2), q.yeux!);
+      return { c, m: r.bout, a: angle(c, r.bout) };
+    };
+    const g = main(eg, chez(gens.g, -1), q.gw!, q.gx!, q.gy!, -1), d = main(ed, q.lampe! > 0.5 ? p(q.lx!, sol + 2.2) : gens.menton && !debout ? x(1.6, -5.4) : chez(gens.d, 1), q.dw!, q.dx!, q.dy!, 1);
+    return { gens, sol, cache: rec > 0.985, t, t2, eg, ed, cg: g.c, cd: d.c, mg: g.m, md: d.m, ag: g.a, ad: d.a, nuque, bas, pan: c.pan!.pts, lampe: q.lampe! > 0.5 ? entre(p(q.lx!, sol), va(d.m, p(0, 1)), lisse(0, 0.4, q.dw!)) : null, yeux: q.yeux! };
+  },
+  tete: s => s.t.o,
+  oeil: s => s.cache || s.yeux > 0.5 ? [] : [...regards(s.t), ...(s.t2 ? regards(s.t2) : [])], // les mains sur les yeux les éteignent
+  flamme: (s, i) => s.lampe && i.q.fl! > 0.05 ? { o: va(s.lampe, p(0, 5)), v: i.q.fl! } : null,
+  articulations: s => [s.nuque, s.t.o, s.eg, s.ed, dans(s.t.o, s.t.r, 4 * s.t.yaw, 0), s.cg, s.mg, s.cd, s.md],
+  dessiner(pl, s, i) {
+    if (s.cache) return; const { gens, bas, nuque: n } = s, q = i.q, coiffe = (t: Tete, f: Coiffe) => f(pl, t, (a, b) => dans(t.o, t.r, a * t.k, b * t.k), s.pan);
+    if (s.sol) jambes(pl, s);
+    if (s.t2) { const e = s.t2.o; pl.plein([va(e, p(-1.4, -2)), va(e, p(1.4, -2)), va(e, p(3.4, -5)), va(e, p(3.4, -10)), p(e.u + 5, 2.4), p(e.u - 5, 2.4), va(e, p(-3.4, -10)), va(e, p(-3.4, -5))]); if (s.sol) for (const u of [-2, 2]) pl.membre(p(e.u + u, 3), 0.9, p(e.u + u, 0.6), 1.1); coiffe(s.t2, nattes); if (!s.sol) for (const u of [-5, 4]) pl.membre(p(e.u + u, 0), 0.9, p(e.u + u, 1.5), 1); }
+    const y0 = s.sol ? -1 : -30, v = gens.ventre;
+    pl.doux([bas(-v, y0), bas(-v * 1.02, gens.h * 0.35), va(s.eg, p(-gens.gros * 0.7, 0)), va(n, p(-2.2, 0.4)), va(n, p(2.2, 0.4)), va(s.ed, p(gens.gros * 0.7, 0)), bas(v * 1.02, gens.h * 0.35), bas(v, y0)]);
+    gens.corps?.(pl, s); pl.membre(va(n, p(0, -1)), 2.1 * gens.k, entre(n, s.t.o, 0.6), 1.9 * gens.k);
+    const bras = (gauche: boolean) => {
+      const [e, c, m, a] = gauche ? [s.eg, s.cg, s.mg, s.ag] : [s.ed, s.cd, s.md, s.ad], l = 100; pl.membre(e, gens.gros, c, gens.gros * 0.9, l); pl.membre(c, gens.gros * 0.85, m, gens.gros * 0.62, l); pl.main(m, a, q.yeux! > 0.3 ? 0.7 : gauche ? 0.2 : q.od!, gens.k * 0.95, l);
+      if (q.doigt! > 0.3 && (q.gw! > q.dw!) === gauche) pl.membre(m, 0.8, dans(m, a, 0, 5.6), 0.55);
+    };
+    // sous le menton ou sur les yeux, les mains passent devant le visage
+    const devant = s.yeux > 0.3; if (!devant) { bras(true); bras(false); } coiffe(s.t, gens.tete); if (devant) { bras(true); bras(false); }
+    gens.devant?.(pl, s); if (s.lampe) lampeHuile(pl, s.lampe, q.fl!, i.t);
+  },
+};
+const regards = (t: Tete): P[] => { const a = Math.abs(t.yaw), x = (u: number) => dans(t.o, t.r, u * t.k, (0.5 - t.pitch * 1.3) * t.k), e = 1.7 * (1 - a * 0.45); return a > 0.62 ? [x(t.yaw * 2.5)] : [x(t.yaw * 2.3 - e), x(t.yaw * 2.3 + e)]; };
+function jambes(pl: Plume, s: Voisin) {
+  const u0 = s.bas(0, 0).u, v = s.gens.ventre, h = s.sol + 1;
+  if (s.gens.jupe) { pl.plein([p(u0 - v, h), p(u0 + v, h), p(v + 2.6, 3), p(-v - 2.6, 3)]); for (const u of [-2.6, 2.6]) pl.plein([p(u - 1.6, 3), p(u + 1.6, 3), p(u + 2, 0), p(u - 2, 0)]); return; }
+  const w = Math.min(v * 0.5, 3.6); for (const c of [-1, 1]) { const u = c * (w + 0.9); pl.plein([p(u0 + c * w - w, h), p(u0 + c * w + w, h), p(u + w * 0.62, 1), p(u - w * 0.62, 1)]); pl.plein([p(u - 1.8, 2), p(u + 1.8, 2), p(u + c * 0.4 + 2, 0), p(u + c * 0.4 - 2, 0)]); }
+}

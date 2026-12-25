@@ -26,7 +26,7 @@ const ROOM: RoomDef = {
   lights: [], spawn: { start: { x: 60, y: 200 }, est: { x: 470, y: 260 } },
   floors: [{ poly: box(300, 300, 66, 34), mat: 'water' }], drips: [{ x: 330, y: 316, z: 120 }, { x: 408, y: 200, z: 130 }, { x: 540, y: 300, z: 130 }], motes: 26,
 };
-const NEXT: Record<LevelId, LevelId> = { puits: 'lavoir', lavoir: 'seuil', seuil: 'dehors', dehors: 'puits' };
+const NEXT: Partial<Record<LevelId, LevelId>> = { puits: 'lavoir', lavoir: 'seuil', seuil: 'dehors', dehors: 'toits', toits: 'cour', cour: 'arche', arche: 'puits' };
 
 export default function sandbox(id: LevelId = 'puits'): Level {
   const bridge = { x: G.canal.x0, y: G.bridge.y0, w: G.canal.x1 - G.canal.x0, h: G.bridge.y1 - G.bridge.y0 };
@@ -81,7 +81,7 @@ export default function sandbox(id: LevelId = 'puits'): Level {
     onUse(w, h) {
       if (h === 'roue' && !w.flags.roue) { w.flags.roue = 1; w.hotspots.find(q => q.id === 'roue')!.enabled = false; w.audio.sfx('wheel', G.wheel); w.noise(G.wheel, 360); w.camera.shake(2, 1.2); w.run((function* () { yield 1.2; w.setWalkway('passerelle', true, bridge); w.checkpoint('est'); })()); }
       if (h === 'crochet') { w.flags.crochet = 1; w.hotspots.find(q => q.id === 'crochet')!.enabled = false; w.setLadder('echelle', true, rungs, 'mur_ouest'); w.audio.sfx('chain', { x: G.ladder.x, y: G.wallY }); w.crow({ x: 300, y: 200 }, { carrying: 'branche', drop: true }); }
-      if (h === 'porte') w.goto(NEXT[id], 'start');
+      if (h === 'porte') w.goto(NEXT[id] ?? 'puits', 'start');
     },
     onSnuffed(w) { if (w.player.pos.x > G.canal.x1) w.player.pos = { x: 470, y: 260 }; },
   };

@@ -27,11 +27,11 @@ export function bodies(): Record<CharId, CharSet> {
 }
 
 export function play(o: { chars?: Record<CharId, CharSet>; room?: Partial<RoomDef>; echoes?: EchoScene[]; init?: (w: GameWorld) => void; level?: Partial<Level>; checkpoint?: string; keep?: Progress; onHint?: (id: string) => void } = {}) {
-  const log: string[] = [], saves: SaveData[] = [], gone: string[] = [], input = createInput();
-  const world = createWorld({ audio: quietAudio(log), input, models: MODELS, chars: o.chars, onSave: d => { saves.push(d); }, onGoto: (l, c) => { gone.push(`${l}:${c}`); }, ...(o.onHint ? { onHint: o.onHint } : {}) });
+  const log: string[] = [], saves: SaveData[] = [], gone: string[] = [], ends: ({ level: string; checkpoint: string } | undefined)[] = [], input = createInput();
+  const world = createWorld({ audio: quietAudio(log), input, models: MODELS, chars: o.chars, onSave: d => { saves.push(d); }, onGoto: (l, c) => { gone.push(`${l}:${c}`); }, onEnd: n => { ends.push(n); }, ...(o.onHint ? { onHint: o.onHint } : {}) });
   const level: Level = { id: 'puits', room: room(o.room), echoes: o.echoes ?? [], init: w => o.init?.(w as GameWorld), update: () => {}, ...o.level };
   world.enter(level, o.checkpoint ?? 'start', o.keep);
   const step = () => { input.update(); world.step(); };
   const robot = new Robot({ world, input, step }); robot.step(2);
-  return { world, input, robot, log, saves, gone, lamp };
+  return { world, input, robot, log, saves, gone, ends, lamp };
 }

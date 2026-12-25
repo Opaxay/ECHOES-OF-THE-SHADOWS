@@ -14,18 +14,19 @@ interface Row {
   id: string; label: Key;
   /** curseur : 0..1 par dixièmes */ slider?: 'master' | 'music' | 'sfx' | 'bright';
   toggle?: 'fullscreen' | 'rumble' | 'reduceShake' | 'reduceFlash';
-  choice?: 'lang' | 'scale' | 'pad';
+  choice?: 'lang' | 'scale' | 'pad' | 'latch';
   bind?: Action;
   /** touche montrée mais jamais changée : la molette tourne les objets, un point c'est tout */ fixed?: boolean;
 }
 const act = (id: string, label: Key): Row => ({ id, label });
-const ROWS: Record<PageId, Row[]> = {
+/** Lues aussi par le banc d'essai, qui retrouve ainsi une ligne par son nom. */
+export const ROWS: Record<PageId, Row[]> = {
   pause: [act('resume', 'resume'), act('journal', 'journal'), ...(canFull() ? [{ id: 'fullscreen', label: 'fullscreen', toggle: 'fullscreen' } satisfies Row] : []), act('options', 'options'), act('title', 'toTitle')],
   options: [
     { id: 'lang', label: 'lang', choice: 'lang' }, { id: 'master', label: 'master', slider: 'master' }, { id: 'music', label: 'music', slider: 'music' }, { id: 'sfx', label: 'sfx', slider: 'sfx' },
     { id: 'fullscreen', label: 'fullscreen', toggle: 'fullscreen' }, { id: 'scale', label: 'scale', choice: 'scale' }, { id: 'bright', label: 'bright', slider: 'bright' },
     { id: 'shake', label: 'shake', toggle: 'reduceShake' }, { id: 'flash', label: 'flash', toggle: 'reduceFlash' },
-    { id: 'rumble', label: 'rumble', toggle: 'rumble' }, { id: 'pad', label: 'pad', choice: 'pad' }, act('keys', 'keys'), act('back', 'back'),
+    { id: 'latch', label: 'latch', choice: 'latch' }, { id: 'rumble', label: 'rumble', toggle: 'rumble' }, { id: 'pad', label: 'pad', choice: 'pad' }, act('keys', 'keys'), act('back', 'back'),
   ],
   keys: [...REMAPPABLE.flatMap((a): Row[] => { const row: Row = { id: 'bind', label: a as Key, bind: a }; return a === 'flip' ? [{ id: 'bind', label: 'rotR', bind: 'rotR', fixed: true }, row] : [row]; }), act('reset', 'reset'), act('back', 'back')],
   credits: [act('back', 'back')],
@@ -34,11 +35,13 @@ const ROWS: Record<PageId, Row[]> = {
 interface Layout { title?: Key; y: number; pitch: number; axis: number; lampX: number; r: number; centered: boolean }
 const LAYOUT: Record<PageId, Layout> = {
   pause: { title: 'pause', y: 116, pitch: 21, axis: 240, lampX: 160, r: 170, centered: true },
-  options: { title: 'options', y: 57, pitch: 16, axis: 238, lampX: 58, r: 190, centered: false },
+  options: { title: 'options', y: 52, pitch: 15, axis: 238, lampX: 58, r: 190, centered: false },
   keys: { title: 'keys', y: 35, pitch: 14, axis: 196, lampX: 52, r: 180, centered: false },
   credits: { title: 'credits', y: 232, pitch: 16, axis: 240, lampX: 96, r: 215, centered: true },
   confirm: { y: 146, pitch: 20, axis: 240, lampX: 192, r: 150, centered: true },
 };
+/** hauteur de la ligne `i` d'une page */
+export const rowY = (p: PageId, i: number) => { const l = LAYOUT[p], rows = ROWS[p]; return l.y + i * l.pitch + (rows[i]?.id === 'back' && rows.length > 2 ? (p === 'keys' ? 1 : 6) : 0) + (p === 'keys' && !rows[i]?.bind ? 4 : 0); };
 /** Tom et Théo, le bras de l'un sur l'épaule de l'autre */
 const PAIR = [{ x: 0, s: { w: 88, add: [limb(16, 0, 21, 24, 4, 5), limb(34, 0, 29, 24, 4, 5), ...robe(25, 53, 16, 17, 21, 6), limb(34, 36, 52, 38, 3, 2.2), limb(52, 38, 62, 35, 2.2, 2), limb(16, 36, 11, 18, 3, 2),
   limb(50, 0, 54, 22, 3.6, 4.6), limb(67, 0, 62, 22, 3.6, 4.6), ...robe(58, 47, 14, 15, 19, 6), limb(66, 32, 74, 24, 2.8, 2), limb(74, 24, 82, 31, 2, 1.6)] } }];
@@ -50,6 +53,7 @@ export class Menus {
   /** 0 = fermé, 1 = ouvert ; reste > 0 le temps de se dissiper */
   private a = 0; private pageT = 0; private time = 0;
   private readonly lamp: Lamp & { vy: number; swing: number } = { x: 240, y: -30, r: 170, k: 0, vy: 0, swing: 0 };
+  private question: Key = 'overwrite';
   private capturing: Action | null = null; private drag: string | null = null; private refused = 0;
   private wall: Wall | null = null; private pair: { big: Field; small: Field } | null = null;
   constructor(private readonly input: GameInput, private readonly audio: AudioEngine, readonly options: Options, private readonly changed: () => void) {}
@@ -61,6 +65,8 @@ export class Menus {
   get open() { return this.stack.length > 0; }
   get visible() { return this.a > 0; }
   get page() { return this.stack[this.stack.length - 1]?.id ?? null; }
+  /** Une question sur le mur, oui ou non ; la réponse sort de `update`. */
+  ask(question: Key) { this.question = question; this.push('confirm'); }
   push(id: PageId) {
     if (!this.stack.length) { this.lamp.y = -30; this.lamp.k = 0; this.lamp.vy = 0; }
     this.stack.push({ id, sel: id === 'confirm' ? 1 : 0 }); this.shown = id; this.pageT = 0; this.lamp.x = LAYOUT[id].lampX;
@@ -68,20 +74,18 @@ export class Menus {
   close() { this.stack = []; this.input.capture(null); this.capturing = null; }
   private pop() { this.stack.pop(); this.audio.sfx('ui_back'); if (this.page) { this.shown = this.page; this.pageT = 0; this.lamp.x = LAYOUT[this.page].lampX; } }
 
-  private rowY(p: PageId, i: number) { const l = LAYOUT[p], rows = ROWS[p]; return l.y + i * l.pitch + (rows[i]?.id === 'back' && rows.length > 2 ? (p === 'keys' ? 1 : 6) : 0) + (p === 'keys' && !rows[i]?.bind ? 4 : 0); }
-
   /** Renvoie l'identifiant de la ligne activée quand elle concerne l'extérieur : resume, journal, title, yes, no, closed. */
   update(dt: number): string | null {
     this.time += dt; this.a = clamp(this.a + (this.open ? dt / .22 : -dt / .16)); this.pageT = Math.min(1, this.pageT + dt / .28); this.refused = Math.max(0, this.refused - dt * 4);
     const top = this.stack[this.stack.length - 1]; if (!top) { this.lamp.k = Math.max(0, this.lamp.k - dt / .12); return null; }
     const { input } = this, rows = ROWS[top.id], l = LAYOUT[top.id];
     // la lanterne descend jusqu'à la ligne : ressort un peu mou, la chaîne grince presque
-    const ty = this.rowY(top.id, top.sel) + 5, L = this.lamp; L.vy += ((ty - L.y) * 170 - L.vy * 21) * dt; L.y += L.vy * dt; L.swing = Math.sin(this.time * 1.5) * .8 + clamp(L.vy * .012, -2, 2);
+    const ty = rowY(top.id, top.sel) + 5, L = this.lamp; L.vy += ((ty - L.y) * 170 - L.vy * 21) * dt; L.y += L.vy * dt; L.swing = Math.sin(this.time * 1.5) * .8 + clamp(L.vy * .012, -2, 2);
     L.k = Math.min(1, L.k + dt / .3); L.r = l.r;
     if (this.capturing) return null;
 
     let hit = false; const p = input.pointer;
-    if (p.moved || p.click) for (let i = 0; i < rows.length; i++) { const y = this.rowY(top.id, i); if (p.y >= y - 3 && p.y < y + l.pitch - 3 && Math.abs(p.x - 240) < (l.centered ? 110 : 200)) { if (i !== top.sel && !this.drag) { top.sel = i; this.audio.sfx('ui_move', { gain: .6 }); } hit = i === top.sel; } }
+    if (p.moved || p.click) for (let i = 0; i < rows.length; i++) { const y = rowY(top.id, i); if (p.y >= y - 3 && p.y < y + l.pitch - 3 && Math.abs(p.x - 240) < (l.centered ? 110 : 200)) { if (i !== top.sel && !this.drag) { top.sel = i; this.audio.sfx('ui_move', { gain: .6 }); } hit = i === top.sel; } }
     if (!p.down) this.drag = null;
     const step = (input.pressed('down') ? 1 : 0) - (input.pressed('up') ? 1 : 0);
     if (step) { top.sel = (top.sel + step + rows.length) % rows.length; this.audio.sfx('ui_move'); }
@@ -119,9 +123,10 @@ export class Menus {
     this.capturing = null; if (code === 'Escape' || code === 'Pad9') { this.audio.sfx('ui_back'); return; }
     if (this.input.rebind(a, code)) this.audio.sfx('ui_ok'); else { this.refused = 1; this.audio.sfx('ui_back'); }
   }
-  private cycle(c: 'lang' | 'scale' | 'pad', d: number) {
+  private cycle(c: NonNullable<Row['choice']>, d: number) {
     const o = this.options, spin = <T>(list: T[], v: T) => list[(list.indexOf(v) + d + list.length) % list.length]!;
     if (c === 'lang') o.lang = o.lang === 'fr' ? 'en' : 'fr';
+    else if (c === 'latch') o.latch = !o.latch;
     else if (c === 'pad') o.pad = spin(['auto', 'xbox', 'ps', 'switch'], o.pad);
     else { const max = maxScale(innerWidth, innerHeight, devicePixelRatio || 1); o.scale = spin<Options['scale']>(['auto', ...Array.from({ length: max }, (_, i) => i + 1)], typeof o.scale === 'number' ? Math.min(o.scale, max) : 'auto'); }
   }
@@ -134,14 +139,14 @@ export class Menus {
     const lamps: Lamp[] = [lamp];
     // chaque bougie allumée éclaire un peu la pierre autour d'elle
     if (id === 'credits') lamps.push({ x: 402, y: 188, r: 180, k: this.lamp.k * 1.35 * flick });
-    rows.forEach((r, i) => { if (r.slider) { const n = Math.round(o[r.slider] * 10); if (n) lamps.push({ x: l.axis + CANDLE_X + n * CANDLE_STEP / 2, y: this.rowY(id, i), r: 26 + n * 4, k: .14 + n * .012 }); } });
+    rows.forEach((r, i) => { if (r.slider) { const n = Math.round(o[r.slider] * 10); if (n) lamps.push({ x: l.axis + CANDLE_X + n * CANDLE_STEP / 2, y: rowY(id, i), r: 26 + n * 4, k: .14 + n * .012 }); } });
     wall.draw(b, lamps, .8 * easeOut(this.a), opaque, this.a);
     if (l.title) wall.write(b, DISPLAY, T(l.title), 240, id === 'pause' ? 72 : id === 'keys' ? 9 : 20, lamp, { align: 'center', hot: true, k });
     if (id === 'credits') this.credits(b, lamp, k);
-    if (id === 'confirm') wall.write(b, TEXT, T('overwrite'), 240, 102, lamp, { align: 'center', hot: true, k });
+    if (id === 'confirm') wall.write(b, TEXT, T(this.question), 240, 102, lamp, { align: 'center', hot: true, k });
 
     rows.forEach((r, i) => {
-      const y = this.rowY(id, i), hot = i === sel, text = T(r.label);
+      const y = rowY(id, i), hot = i === sel, text = T(r.label).replace('{}', o.latch ? '' : T('hold'));
       if (l.centered || r.id === 'back' || r.id === 'reset') { wall.write(b, TEXT, text, 240, y, lamp, { align: 'center', hot, k }); return; }
       if (r.id === 'keys') { wall.write(b, TEXT, text, l.axis, y, lamp, { align: 'right', hot, k }); if (hot) this.arrow(b, l.axis + CANDLE_X, y, k); return; }
       wall.write(b, TEXT, text, l.axis, y, lamp, { align: 'right', hot, k });
@@ -149,7 +154,7 @@ export class Menus {
       if (r.slider) { const n = Math.round(o[r.slider] * 10); for (let c = 0; c < 10; c++) drawCandle(b, x + c * CANDLE_STEP, y + 8, c < n, this.time, c + i * 13); }
       else if (r.toggle) { drawCandle(b, x, y + 8, o[r.toggle], this.time, i * 7); wall.write(b, TEXT, T(o[r.toggle] ? 'yes' : 'no'), x + 12, y, lamp, { hot, k }); }
       else if (r.choice) {
-        const v = r.choice === 'lang' ? T('langName') : r.choice === 'scale' ? (o.scale === 'auto' ? T('auto') : `× ${o.scale}`) : { auto: T('auto'), xbox: 'Xbox', ps: 'PlayStation', switch: 'Switch' }[o.pad];
+        const v = r.choice === 'lang' ? T('langName') : r.choice === 'latch' ? T(o.latch ? 'once' : 'keep') : r.choice === 'scale' ? (o.scale === 'auto' ? T('auto') : `× ${o.scale}`) : { auto: T('auto'), xbox: 'Xbox', ps: 'PlayStation', switch: 'Switch' }[o.pad];
         const w = wall.write(b, TEXT, v, x, y, lamp, { hot, k }); if (hot) this.arrow(b, x + w + 5, y, k);
         if (r.choice === 'pad') { const kind = o.pad === 'auto' ? input.padKind : o.pad; ['Pad0', 'Pad2', 'Pad3'].forEach((c, n) => drawIcon(b, c, l.axis + 128 + n * 17, y - 3, input, {}, kind)); }
       } else if (r.bind) this.bindings(b, r.bind, x, y, lamp, hot, k);

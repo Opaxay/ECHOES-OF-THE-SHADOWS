@@ -13,15 +13,15 @@ import type { Col, Mat, Rng } from '../paint/kit';
 import { Deco, R2, RAMPS, clamp01, fbm, grain, noise, rng, smooth } from './seuil.brushes';
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '../../public/art/rooms');
-const CIEL = ramp('150d32 25144a 431c5c 6e265e a0364f d0503f f07a38 ffa844 ffd070 ffeeb0 fffbe6');
-const VILLE = ramp('140c28 2a1540 4a1f52 74305a a2465a cc6450 ec8a50 ffb566 ffdc94 fff4cc');
-const PLAINE = ramp('2a1440 4c1f4e 7c3050 b04c48 dc7440 f8a04a ffcc70 fff0b4');
-const OMBRE: Col = hex('100a22'), OEIL: Col = hex('62c8d6');
+export const CIEL = ramp('150d32 25144a 431c5c 6e265e a0364f d0503f f07a38 ffa844 ffd070 ffeeb0 fffbe6');
+export const VILLE = ramp('140c28 2a1540 4a1f52 74305a a2465a cc6450 ec8a50 ffb566 ffdc94 fff4cc');
+export const PLAINE = ramp('2a1440 4c1f4e 7c3050 b04c48 dc7440 f8a04a ffcc70 fff0b4');
+export const OMBRE: Col = hex('100a22'), OEIL: Col = hex('62c8d6');
 
 // ───────────────────────── COUCHES PEINTES ─────────────────────────
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16 - .5);
+export const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16 - .5);
 /** Toile RGBA en couleurs finales, à palette courte et tramée. */
-class Toile implements Pixels {
+export class Toile implements Pixels {
   readonly data: Uint8ClampedArray;
   constructor(readonly w: number, readonly h: number) { this.data = new Uint8ClampedArray(w * h * 4); }
   px(x: number, y: number, c: Col, a = 255) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= this.w || y >= this.h) return; const i = (y * this.w + x) * 4; this.data[i] = c[0]; this.data[i + 1] = c[1]; this.data[i + 2] = c[2]; this.data[i + 3] = a; }
@@ -49,7 +49,7 @@ export function corps(g: Genre, u: number, v: number, h: number): boolean {
   const bras = lar * (1.02 + (1 - w) * .3), ep2 = Math.max(.55, h * .024); return w > .44 && Math.abs(a - bras) < ep2;
 }
 /** Les gens de la ville, dessinés un par un. x = ombre, e = là où l'oeil peut luire. */
-const GENS: readonly (readonly string[])[] = [
+export const GENS: readonly (readonly string[])[] = [
   ['...xxx...', '..xxxxx..', '..xexex..', '..xxxxx..', '...xxx...', '...xxx...', '.xxxxxxx.', 'xxxxxxxxx', 'xxxxxxxxx', 'xx.xxx.xx', 'xx.xxx.xx', 'xx.xxx.xx', 'xx.xxx.xx', 'xx.xxx.xx', 'x.xxxxx.x', '..xx.xx..', '..xx.xx..', '..xx.xx..', '..xx.xx..', '.xxx.xxx.'],
   ['...xxx...', '..xxxxx..', '..xexex..', '..xxxxx..', '.xxxxxxx.', '...xxx...', '..xxxxx..', '.xxxxxxx.', '.xxxxxxx.', 'xx.xxx.xx', 'xx.xxx.xx', 'x.xxxxx.x', 'x.xxxxx.x', '..xxxxx..', '.xxxxxxx.', '.xxxxxxx.', '.xxxxxxx.', 'xxxxxxxxx'],
   ['...xxx...', '..xxxxx..', '.xxexexx.', '.xxxxxxx.', '.xxxxxxx.', '..xxxxx..', '.xxxxxxx.', 'xxxxxxxxx', 'xxxxxxxxx', 'xxxxxxxxx', '.xxxxxxx.', '.xxxxxxx.', '.xxxxxxx.', '.xxxxxxx.', '.xxxxxxx.', 'xxxxxxxxx'],
@@ -60,17 +60,17 @@ const GENS: readonly (readonly string[])[] = [
   ['...xxx.........', '..xxxxx........', '..xexex........', '..xxxxx........', '...xxx.........', '..xxxxxx..xxx..', '.xxxxxxxxxxxxx.', '.xxxxxxx.xexex.', 'xx.xxx.xxxxxxx.', 'xx.xxx..x.xxx..', 'x.xxxxx.xxxxxx.', '..xxxxx...xxxxx', '.xxxxxxx..xxx.x', '.xxxxxxx..xxx..', '.xxxxxxx..x.x..', 'xxxxxxxxx.x.xx.'],
   ['....xxx....', '...xxxxx...', '...xexex...', '...xxxxx...', '..xxxxxxx..', '.xxxxxxxxx.', 'xxxxxxxxxxx', 'xxxxxxxxxxx', 'xxxxxxxxxxx', 'xx.xxxxx.xx', 'xx.xxxxx.xx', 'xx.xxxxx.xx', '.x.xxxxx.x.', '...xx.xx...', '...xx.xx...', '...xx.xx...', '..xxx.xxx..'],
 ];
-const GENS_LOIN: readonly (readonly string[])[] = [
+export const GENS_LOIN: readonly (readonly string[])[] = [
   ['.xxx.', '.exe.', '.xxx.', '..x..', 'xxxxx', 'xxxxx', 'x.x.x', 'xxxxx', '.xxx.', '.x.x.', '.x.x.', '.x.x.'], ['.xxx.', '.exe.', '.xxx.', '..x..', '.xxx.', 'xxxxx', 'xxxxx', '.xxx.', '.xxx.', 'xxxxx', 'xxxxx'], ['..x..', '.xxx.', 'xxxxx', '.exe.', '.xxx.', 'xxxxx', 'xxxxx', 'xxxxx', '.xxx.', '.xxx.', '.x.x.', '.x.x.', '.x.x.'],
   ['xxx', 'exe', 'xxx', '.x.', 'xxx', 'xxx', 'x.x'], ['.xxx.', 'xexex', 'xxxxx', '.xxx.', 'xxxxx', 'xxxxx', 'xxxxx', '.xxx.', '.xxx.', 'xxxxx'], ['.xxx....', '.exe....', '.xxx....', '..x..xxx', '.xxx.exe', 'xxxxxxxx', 'xxxxx.x.', '.xxx.xxx', '.xxx.xxx', 'xxxxxx.x', 'xxxxxx.x'],
 ];
 /** Une ombre debout sur un mur. Elle ne déborde pas du mur : sans mur, pas d'ombre. Rend sa largeur. */
-function debout(t: Toile, x: number, y: number, rows: readonly string[], yeux: boolean, flip: boolean) {
+export function debout(t: Toile, x: number, y: number, rows: readonly string[], yeux: boolean, flip: boolean) {
   rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const c = row[flip ? row.length - 1 - i : i]!, Y = y - rows.length + 1 + j; if (c !== '.' && t.plein(x + i, Y)) t.px(x + i, Y, c === 'e' && yeux ? OEIL : OMBRE); } });
 }
 /** Foule minuscule : trois ou quatre pixels suffisent à faire quelqu'un. */
 const FOURMIS = [['.x.', 'xxx', 'xxx', '.x.', '.x.'], ['x.', 'xx', 'xx', 'xx'], ['.x.', '.x.', 'xxx', 'xxx'], ['x', 'x', 'x'], ['.x.', 'xxx', '.x.', 'xxx', 'xxx'], ['x', 'x', 'x', 'x']];
-function fourmi(t: Toile, x: number, y: number, R: Rng, c: Col, oeil: number) { const f = R.pick(FOURMIS); f.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === 'x' && t.plein(x + i, y - f.length + 1 + j)) t.px(x + i, y - f.length + 1 + j, c); }); if (R.chance(oeil)) t.px(x + (f[0]!.indexOf('x')), y - f.length + 1, OEIL); }
+export function fourmi(t: Toile, x: number, y: number, R: Rng, c: Col, oeil: number) { const f = R.pick(FOURMIS); f.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === 'x' && t.plein(x + i, y - f.length + 1 + j)) t.px(x + i, y - f.length + 1 + j, c); }); if (R.chance(oeil)) t.px(x + (f[0]!.indexOf('x')), y - f.length + 1, OEIL); }
 
 // ───────────────────────── CIEL ET PLAINE ─────────────────────────
 function ciel(): Toile {
@@ -119,11 +119,11 @@ function disque(): Toile {
 }
 
 // ───────────────────────── LA VILLE ─────────────────────────
-interface Quartier { t: Toile; R: Rng; /** x du soleil dans cette couche */ sx: number; /** 0 proche .. 1 noyé dans la brume */ brume: number; ech: number }
+export interface Quartier { t: Toile; R: Rng; /** x du soleil dans cette couche */ sx: number; /** 0 proche .. 1 noyé dans la brume */ brume: number; ech: number }
 /** Lumière reçue : feu près du soleil, prune au loin. */
-const feu = (q: Quartier, x: number, y: number) => { const d = Math.hypot((x - q.sx) * .8, (y - HORIZON) * .7); return .2 + .56 * Math.exp(-d / (150 + q.brume * 60)) + q.brume * .14; };
+export const feu = (q: Quartier, x: number, y: number) => { const d = Math.hypot((x - q.sx) * .8, (y - HORIZON) * .7); return .2 + .56 * Math.exp(-d / (150 + q.brume * 60)) + q.brume * .14; };
 
-function maison(q: Quartier, x: number, yb: number, w: number, h: number, o: { toit?: 'plat' | 'tuile' | 'dome'; foule?: number } = {}) {
+export function maison(q: Quartier, x: number, yb: number, w: number, h: number, o: { toit?: 'plat' | 'tuile' | 'dome'; foule?: number } = {}) {
   const { t, R } = q, s = R.int(0, 999), y0 = yb - h, cote = x + w / 2 < q.sx ? 1 : -1, ch = R.range(-.07, .07), k = q.ech, mur = (X: number, Y: number) => feu(q, X, Y) + ch;
   for (let y = Math.round(y0); y < yb; y++) for (let i = 0; i < w; i++) {
     const X = x + i, b = cote > 0 ? w - 1 - i : i; // distance au flanc qui voit le soleil
@@ -136,14 +136,14 @@ function maison(q: Quartier, x: number, yb: number, w: number, h: number, o: { t
   if (toit === 'dome') { const r = w * .42, c = x + w / 2 - .5; for (let j = 0; j <= r; j++) for (let i = -Math.ceil(r); i <= r; i++) if (Math.hypot(i, j * 1.06) <= r) t.ton(c + i, y0 - j, VILLE, mur(c + i, y0) - .02 + cote * i / r * .2 + (Math.hypot(i, j * 1.06) > r - 1.2 && cote * i > -r * .3 ? .26 : 0), .5); }
   return { y0, cote, mur };
 }
-function baie(q: Quartier, x: number, y: number, w: number, h: number, genre: 0 | 1 | 2 | 3) { // 0 noire, 1 volets, 2 planches, 3 arche vide
+export function baie(q: Quartier, x: number, y: number, w: number, h: number, genre: 0 | 1 | 2 | 3) { // 0 noire, 1 volets, 2 planches, 3 arche vide
   const { t } = q, f = feu(q, x, y); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     if (genre === 3 && j < w / 2 && Math.hypot(i - (w - 1) / 2, j - w / 2 + .5) > w / 2) continue;
     const e = i === 0 || i === w - 1 || j === 0; t.ton(x + i, y + j, VILLE, genre === 1 ? f - .16 - (i === w >> 1 ? .2 : 0) - (j % 2 ? .03 : 0) : genre === 2 && j % 3 !== 1 ? f - .1 : .07, .3); if (e && genre !== 3) t.ton(x + i, y + j, VILLE, f - .24, .2);
   }
   if (w > 3) { for (let i = -1; i <= w; i++) t.ton(x + i, y + h, VILLE, f + .2, .3); }
 }
-function clocher(q: Quartier, x: number, yb: number, w: number, h: number) { // un clocher : la charpente, l'arche, et rien dedans
+export function clocher(q: Quartier, x: number, yb: number, w: number, h: number) { // un clocher : la charpente, l'arche, et rien dedans
   const { t } = q, c = maison(q, x, yb, w, h, { toit: 'plat' }), k = w / 16, ar = Math.round(w * .56), ax = x + Math.round((w - ar) / 2), H = Math.round(w * .95), top = c.y0 + Math.round(5 * k);
   for (let j = 0; j < H; j++) for (let i = 0; i < ar; i++) if (j > ar / 2 || Math.hypot(i - (ar - 1) / 2, j - ar / 2) <= ar / 2) { const X = Math.round(ax + i), Y = Math.round(top + j); if (X >= 0 && X < t.w && Y >= 0) t.data[(Y * t.w + X) * 4 + 3] = 0; }
   for (let i = 0; i < ar; i++) t.px(ax + i, top + Math.round(ar * .32), OMBRE); t.trait(ax + ar / 2, top + ar * .32, ax + ar / 2, top + H * .52, OMBRE); // la poutre, un bout de corde
@@ -151,12 +151,12 @@ function clocher(q: Quartier, x: number, yb: number, w: number, h: number) { // 
   for (const z of [.32, .4]) for (let i = -1; i <= w; i++) t.ton(x + i, c.y0 + h * z, VILLE, c.mur(x + i, c.y0) + (z < .35 ? .2 : -.12), .3);
 }
 /** Linge oublié entre deux maisons : la lumière passe au travers. */
-function linge(q: Quartier, x0: number, y0: number, x1: number, y1: number, k: number) {
+export function linge(q: Quartier, x0: number, y0: number, x1: number, y1: number, k: number) {
   const { t, R } = q, fl = (x: number) => { const u = (x - x0) / (x1 - x0); return y0 + (y1 - y0) * u + Math.sin(u * Math.PI) * (x1 - x0) * .1; };
   for (let x = x0; x <= x1; x++) t.px(x, fl(x), VILLE[1]!);
   for (let x = x0 + R.int(1, 4); x < x1 - 4 * k;) { const w = Math.round(R.range(3, 7) * k), h = Math.round(R.range(4, 9) * k), f = R.range(.0, .22); for (let i = 0; i < w; i++) for (let j = 1; j <= h - (i % 3 === 0 ? 1 : 0); j++) t.ton(x + i, fl(x + i) + j, VILLE, feu(q, x, y0) + .2 + f - (i === 0 ? .1 : 0) - (i % 3 === 1 ? .05 : 0), .3); x += w + R.int(1, 5); }
 }
-function passerelle(q: Quartier, x0: number, x1: number, y: number, k: number) {
+export function passerelle(q: Quartier, x0: number, x1: number, y: number, k: number) {
   const { t } = q; for (let x = x0; x <= x1; x++) { const a = Math.round(Math.sin((x - x0) / (x1 - x0) * Math.PI) * -2 * k); t.ton(x, y + a, VILLE, feu(q, x, y) + .26, .2); for (let j = 1; j <= 2 * k; j++) t.px(x, y + a + j, VILLE[1]!); if ((x - x0) % Math.round(5 * k) === 0) for (let j = 1; j <= 5 * k; j++) t.px(x, y + a - j, VILLE[1]!); t.px(x, y + a - Math.round(5 * k), VILLE[1]!); }
   for (const s of [0, 1]) for (let j = 0; j < 7 * k; j++) t.px(s ? x1 - j : x0 + j, y + 7 * k - j, VILLE[1]!);
 }

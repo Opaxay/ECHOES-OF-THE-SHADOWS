@@ -9,13 +9,14 @@ import { buste, humain, pas, tabouret, vitesse } from './humain';
 import { corps, dans, entre, p, REPOS, surTete, va, type Corps, type Gabarit, type P } from './squelette';
 import type { Instant } from './personnage';
 import { CONTACT } from './contacts';
+import { lampeHuile } from './lampe';
 
 const gabarit: Gabarit = { cuisse: 13.6, tibia: 13, reins: 6, buste: 11.5, cou: 2.6, crane: 4.2, bras: 10, avant: 9.2, carrure: 1 };
 const base: PuppetPose = {
   ...REPOS, by: 28.1, bust: 1, dos: 7, cou: 10, tete: 6, m1x: 5.6, m1y: -15.2, m2x: 6.8, m2y: -14.8, a1: 30, a2: 14, o1: 0.1, o2: 0.1, f1x: 1.5, f2x: -1.6,
   bouche: 0,
   // accessoires : 0 = absent. (jx, jy) et jl décrochent l'objet de la main.
-  bol: 0, balle: 0, jx: 0, jy: 0, jl: 0, drap: 0, enfant: 0, tabouret: 0,
+  bol: 0, balle: 0, jx: 0, jy: 0, jl: 0, drap: 0, enfant: 0, tabouret: 0, lampe: 0,
 };
 const { cles } = atelier(base);
 const D = CONTACT.porteMere;
@@ -29,6 +30,8 @@ const porte: PuppetPose = {
 /** la même pose, mais le bassin tient seul : pour décoller le front sans que le corps glisse */
 const decolle: PuppetPose = { ...porte, front: 0, frontx: 0, bx: corps({ ...base, ...porte }, gabarit, 0.5).bassin.u };
 const assise: PuppetPose = { tabouret: 1, by: 16.4, bx: -3, bust: 10, dos: 14, cou: 12, tete: 20, f1x: 11.5, f2x: 8.5, m1x: 8, m1y: -13.5, a1: 20 };
+/** la lampe devant elle, l'autre main serre le châle */
+const lampe: PuppetPose = { lampe: 1, m1x: 13.4, m1y: -4.6, a1: 0, o1: 0, m2x: 4.6, m2y: -4.6, a2: -40, o2: 0, k1: 1, k2: 1, bust: 0, dos: 6, tete: 10, cou: 10 };
 /** sanglots posés par-dessus n'importe quel geste */
 const pleure = (k: number, periode = 2.6) => (t: number, q: PuppetPose) => { const s = sanglot(t, periode) * k; plus(q, 'ep', 2 * s); plus(q, 'dos', -5 * s); plus(q, 'tete', -7 * s); plus(q, 'by', 0.5 * s); };
 
@@ -50,6 +53,19 @@ const anims: Record<string, Anim> = {
     [1.3, { f2x: -33, f2y: 0 }], [1.45, { f2x: -36 }, 'choc'], [1.6, { by: 22, bx: -14.8 }], [1.85, { f2x: -36, by: 24, bust: 42, ep: 0 }], [2, { f2y: 1.8, f2x: -34 }], [2.15, { f2y: 0, f2x: -32 }, 'choc'],
     [2.45, { by: 22.8, bx: -12.4, bust: 49, tete: 114, ep: 2 }], [2.95, { by: 23, bx: -12.8, bust: 48, tete: 108, ep: 1.6 }],
   ], { fondu: 0.3 }),
+
+  // Le soir, la lampe à la main. Elle marche doucement pour la flamme, pas pour le bruit.
+  va_aux_volets: { duree: 1.24, boucle: true, vitesse: vitesse(6.4, 0.62, 1.24), jeu: (t, q) => { const f = t / 1.24, c = Math.cos(f * TAU * 2 - 0.5), s = Math.sin(f * TAU); Object.assign(q, lampe, { m1y: lampe.m1y! + 0.6 * c, m1x: lampe.m1x! + 0.3 * s, tete: 10 + 2 * c }); pas(f, q, 6.4, 2, { bob: 0.8, appui: 0.62 }); } },
+  // Une fois. Deux fois. Puis elle se penche et elle attend : elle sait exactement où regarder, et combien de temps.
+  leve_lampe_deux: cles(9, false, [
+    [0, lampe], [0.3, { by: 27.4, m1y: -9, bust: 3 }], [0.85, { by: 28.4, bust: -3, m1x: 10.6, m1y: 14.4, k1: 0.5, tete: -12, cou: 4 }], [1.15, { m1x: 10.8, m1y: 13.8 }], [1.62, { m1x: 13.4, m1y: 3, bust: 1, tete: -4 }], [1.74, { m1x: 13.2, m1y: 3 }],
+    [2.25, { m1x: 10.4, m1y: 15, bust: -4, tete: -12, by: 28.6 }], [3, { m1x: 10.8, m1y: 14, by: 28.3 }], [3.9, { m1x: 13, m1y: -2, bust: 7, bx: 1.4, tete: 4, cou: 14 }], [4.6, { bust: 10, tete: 2 }], [6.4, { m1x: 13, m1y: -3, bust: 11, tete: 4 }], [7.2, { tete: -2, bust: 9 }], [9, { m1x: 13, m1y: -2.4, bust: 10, tete: 3, bx: 1.4 }],
+  ], { reprise: 4.6, fondu: 0.4, evts: [{ t: 0.75, nom: 'leve' }, { t: 2.15, nom: 'leve' }] }),
+  // À la porte. Un signal qu'elle connaît. Tout s'arrête, le souffle aussi ; elle ne se retourne pas tout de suite, parce qu'elle sait que ce n'est pas possible.
+  sursaute_regarde: cles(4.4, false, [
+    [0, decolle], [0.1, { by: 25.2, ep: 2.6, tete: 6, bust: 19 }, 'choc'], [0.5, { ep: 1.6, tete: 4, by: 26.4, bust: 17, dos: 5 }], [1.15, { tf: 1, tete: 6, ra: 0, c1: 1, t1x: D - 1.2, t1y: 30, m1x: 4, m1y: -3 }], [1.45, { tf: -1, tete: 4, bust: 12, dos: 2, cou: 0 }], [1.7, { c1: 0.6 }],
+    [2.1, { c1: 0, m1x: 4.2, m1y: -3.4, a1: -50, o1: 0.4, ep: 1 }], [2.8, { tete: 0, bust: 11 }], [4.4, { tete: 1, bust: 11.5, ra: 0.3 }],
+  ], { reprise: 2.8, fondu: 0.2, evts: [{ t: 0.08, nom: 'sursaut' }] }),
 
   sert_table: cles(5.2, false, [
     [0, { bol: 1, m1x: 9.5, m1y: -10, m2x: 10.5, m2y: -9.4, a1: -4, a2: -4, o1: 0.4, o2: 0.4, tete: 22, bust: -1, t1x: 17, t1y: 24.6, t2x: 18, t2y: 25, jx: 19.6, jy: 25 }],
@@ -207,7 +223,10 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
   const main = entre(c.po1, c.po2, 0.5), libre = p(q.jx!, q.jy!);
   if (q.bol! > 0.5) { const b = entre(dans(main, 0, 4.4, 0.6), libre, q.jl!); pl.plein([p(b.u - 3.8, b.v + 0.6), p(b.u + 3.8, b.v + 0.6), p(b.u + 2.2, b.v - 2.8), p(b.u - 2.2, b.v - 2.8)]); }
   if (q.balle! > 0.5) { const b = entre(va(c.po1, { u: 1.4, v: 2.4 }), libre, q.jl!); pl.rond(b, CONTACT.balle, 90); pl.ajour(b); }
+  if (q.lampe! > 0.5) lampeHuile(pl, enMain(c), 1, i.t);
 }
+/** la coupe repose sur ses doigts */
+const enMain = (c: Corps): P => va(c.po1, p(1.4, 0.8));
 function bras(pl: Plume, c: Corps, n: 1 | 2, l: number) {
   const e = n === 1 ? c.ep1 : c.ep2, k = n === 1 ? c.co1 : c.co2, m = n === 1 ? c.po1 : c.po2;
   pl.membre(e, 1.9, k, 1.6); pl.membre(k, 1.45, m, 0.95, l); pl.main(m, n === 1 ? c.am1 : c.am2, n === 1 ? c.o1 : c.o2, 1, l);
@@ -252,5 +271,6 @@ export const mere = humain({
     const f = k * (q.c1 ?? 0) * (q.front ? 0 : 1) * lisse(20, 14, q.by!); plus(q, 't1x', (cible.u - 19) * f); plus(q, 't1y', (cible.v - 25) * f);
   },
   oeil: c => [dans(c.crane, c.aTete, 2, 0.6, c.tf)],
+  flamme: (c, i) => i.q.lampe! > 0.5 ? { o: va(enMain(c), p(0, 5)), v: 1 } : null,
   dessiner,
 });

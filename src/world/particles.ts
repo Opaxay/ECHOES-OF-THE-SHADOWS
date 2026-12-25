@@ -19,6 +19,8 @@ export class Particles {
   private live = new Set<Live>(); private drips: number[] = [];
   constructor(private rnd: Rand) {}
   clear() { this.list.length = 0; this.live.clear(); this.drips = []; }
+  /** Le lieu a changé sous l'image : tout suit, sauf les gouttes, qui appartiennent à leur plafond. */
+  shift(dx: number, dy: number) { this.drips = []; for (const p of this.list) { p.x += dx; p.y += dy; } }
 
   burst(kind: BurstKind, at: Vec3, n = KINDS[kind].n) {
     const k = KINDS[kind], R = this.rnd;

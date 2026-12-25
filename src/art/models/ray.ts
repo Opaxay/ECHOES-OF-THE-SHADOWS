@@ -1,35 +1,29 @@
 /** Lancer de rayon exact dans une grille de voxels, accéléré par un champ de distance. Commun aux sprites et aux ombres. */
 import { VOX, type VoxelModel } from '../../core/types';
 
-const N = VOX, N2 = N * N, fields = new WeakMap<VoxelModel, Uint8Array>();
+const fields = new WeakMap<VoxelModel, Uint8Array>();
 
 /** Distance de Tchebychev au voxel plein le plus proche (0 = plein) : dit de combien un rayon peut sauter sans rien rater. */
 export function distanceField(m: VoxelModel): Uint8Array {
-  let d = fields.get(m); if (d) return d;
-  d = new Uint8Array(N * N2);
-  for (let n = 0; n < d.length; n++) d[n] = m.voxels[n] ? 0 : N;
+  let d = fields.get(m); if (d) return d; const N = m.size ?? VOX, P = N + 2, g = new Uint8Array(P * P * P).fill(N); // une marge vide autour : aucun bord à tester
+  d = new Uint8Array(N * N * N); const row = (j: number, k: number) => 1 + P * (j + 1 + P * (k + 1));
+  for (let k = 0, n = 0; k < N; k++) for (let j = 0; j < N; j++) for (let i = 0, o = row(j, k); i < N; i++, n++, o++) if (m.voxels[n]) g[o] = 0;
   // la distance de Tchebychev est le min, axe par axe, de max(pas, distance) : deux balayages en chanfrein 3x3x3 suffisent
-  const relax = (dir: 1 | -1) => {
-    const a = dir === 1 ? 0 : N - 1, end = dir === 1 ? N : -1;
-    for (let k = a; k !== end; k += dir) for (let j = a; j !== end; j += dir) for (let i = a; i !== end; i += dir) {
-      const n = i + N * j + N2 * k; let v = d![n]!; if (!v) continue;
-      for (let c = -1; c <= 1; c++) for (let b = -1; b <= 1; b++) for (let e = -1; e <= 1; e++) {
-        if ((c * N2 + b * N + e) * dir >= 0) continue;
-        const I = i + e, J = j + b, K = k + c; if (I < 0 || J < 0 || K < 0 || I >= N || J >= N || K >= N) continue;
-        const q = d![I + N * J + N2 * K]! + 1; if (q < v) v = q;
-      }
-      d![n] = v;
-    }
-  };
-  relax(1); relax(-1);
+  const before: number[] = []; for (let c = -1; c <= 1; c++) for (let b = -1; b <= 1; b++) for (let e = -1; e <= 1; e++) { const q = e + P * (b + P * c); if (q < 0) before.push(q); }
+  for (const dir of [1, -1]) for (let k = 0; k < N; k++) for (let j = 0; j < N; j++) {
+    let o = dir > 0 ? row(j, k) : row(N - 1 - j, N - 1 - k) + N - 1;
+    for (let i = 0; i < N; i++, o += dir) { let v = g[o]!; if (v < 2) continue; for (let q = 0; q < 13; q++) { const u = g[o + before[q]! * dir]! + 1; if (u < v) v = u; } g[o] = v; }
+  }
+  for (let k = 0; k < N; k++) for (let j = 0; j < N; j++) { const o = row(j, k); d.set(g.subarray(o, o + N), N * (j + N * k)); }
   fields.set(m, d); return d;
 }
 
 /**
  * Premier voxel plein sur o + t·d, t dans [t0, t1], coordonnées de grille continues. Renvoie t, ou -1.
- * Le segment doit déjà être rogné à la grille.
+ * Le segment doit déjà être rogné à la grille, dont le côté se lit dans la taille du champ.
  */
 export function trace(dist: Uint8Array, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, t0: number, t1: number): number {
+  const N = dist.length > VOX ** 3 ? VOX * 2 : VOX, N2 = N * N;
   const ix = dx !== 0 ? 1 / dx : 0, iy = dy !== 0 ? 1 / dy : 0, iz = dz !== 0 ? 1 / dz : 0;
   let t = t0 + 1e-5;
   for (let guard = 0; guard < 200 && t < t1; guard++) {

@@ -27,6 +27,11 @@ const coup = (t: number, h: number, f: number): [number, PuppetPose, ('choc' | '
 const couche: PuppetPose = { by: 4.4, bx: -5, bust: 50, dos: 50, cou: 14, tete: 98, m1x: 1, m1y: -3.6, m2x: 3, m2y: -3.4, a1: -40, a2: -40, k1: 0.6, f1x: -5, f2x: -8.5, f1a: -40, f2a: -50, g1: 0.8, g2: 0.7, ra: 1.6, rf: 0.22 };
 const assis: PuppetPose = { by: 3.8, bx: D - 12, bust: 14, dos: 18, cou: 12, tete: 40, c1: 0, c2: 0, m1x: 5.4, m1y: -5, m2x: 6, m2y: -5, a1: 20, f1x: D - 5.5, f2x: D - 4, f1a: 0, f2a: 0, front: 0 };
 
+/** le poing prêt, plus haut que la tête : couché au sol, c'est ce qui dépasse de l'ombre */
+const POING: PuppetPose = { by: 11.9, bust: -1, dos: 3, cou: 4, tete: -10, m1x: 9.4, m1y: 5.8, k1: 1, a1: 10, o1: 0, m2x: 0.6, m2y: -10.4, f1x: 2.6, f2x: -2.2 };
+/** durée de deux pas, et d'une prise de main, quand il n'en peut plus */
+const LENT = 1.2;
+
 const anims: Record<string, Anim> = {
   debout: cles(6, true, [[0, {}], [1.6, { bx: 0.6, tete: -6 }], [2.4, { tete: 8, f1a: 0 }], [3, { f1a: 20, tete: 12 }], [3.3, { f1a: 0 }], [3.6, { f1a: 20 }], [3.9, { f1a: 0 }], [4.8, { bx: -0.5, tete: 2 }]]),
   marche: { duree: 0.72, boucle: true, vitesse: vitesse(4.3, 0.6, 0.72), jeu: (t, q) => { const f = t / 0.72, s = Math.sin(f * TAU); Object.assign(q, { bust: 4, tete: 3, m1x: 1 - 4 * s, m2x: 2 + 4 * s, m1y: -9.3, m2y: -9.3, by: 11.9 }); pas(f, q, 4.3, 2.2, { bob: 0.7 }); } },
@@ -115,6 +120,26 @@ const anims: Record<string, Anim> = {
     [0, { bust: 6, tete: 20 }], [0.9, { by: 9, bust: 22, dos: 12, tete: 34, m1x: 5.4, m1y: -9, a1: 0 }], [1.6, { by: 4.2, bx: -3, bust: 28, dos: 14, tete: 40, c1: 1, t1x: 7, t1y: 2, f1x: 0.5, f2x: -1.5, f1a: 0, f2a: 0, g1: 1, g2: 1, m1x: 5.4, m1y: -9 }, 'choc'], [2.3, { bust: 30, t1x: 7, tete: 42, bx: -3, by: 4.2, c1: 1 }],
     [3.7, { ...couche, dos: 34, tete: 66, c1: 1, t1x: 9, t1y: 1.6 }], [4.3, { dos: 34, tete: 66, c1: 0, m1x: 3, m1y: -4 }], [5, { m1x: 3.4, m1y: 1, k1: 0.6, tete: 70 }], [5.5, { m1x: 4.6, m1y: 2, dos: 38 }], [6.3, { m1x: 1, m1y: -3.6 }], [7, { tete: 98, dos: 50, bust: 50 }],
   ]),
+
+  // Le salut de la rue, tel que les grands le font. La seconde fois sur la pointe des pieds. Puis il laisse son bras à moitié levé : on va lui répondre.
+  leve_bras_deux: cles(6.4, false, [
+    [0, { tete: -14 }], [0.18, { by: 11, bust: 6, m1x: 2.6, m1y: -9 }], [0.55, { by: 12.2, bust: -4, m1x: 7.6, m1y: 8.6, k1: 0.5, a1: 0, tete: -20, o1: 1 }], [0.82, { m1x: 7.8, m1y: 8, by: 12 }], [1.16, { m1x: 8.4, m1y: -1, bust: 0, by: 11.8 }], [1.24, { m1x: 8.2, m1y: -1 }], [1.34, { by: 11.2, f1a: 0, f2a: 0 }],
+    [1.66, { by: 13.2, bust: -5, m1x: 7.2, m1y: 9.2, tete: -22, f1a: -30, f2a: -30, o1: 1, m2x: -3, m2y: -8 }], [2.5, { m1x: 7.6, m1y: 8.6, by: 13, f1a: -28, f2a: -28 }], [3.1, { by: 11.9, f1a: 0, f2a: 0, m1x: 9.4, m1y: 3, bust: -3, m2x: 2, m2y: -10 }], [4.6, { m1x: 9.6, m1y: 1.8, tete: -24, o1: 0.8 }], [5.5, { m1x: 9.4, m1y: 3 }], [6.4, { m1x: 9.4, m1y: 2.4, tete: -22, bust: -3 }],
+  ], { reprise: 3.1, fondu: 0.25, evts: [{ t: 0.48, nom: 'leve' }, { t: 1.6, nom: 'leve' }] }),
+  // Un pied en l'air, plus un souffle, l'oreille avant les yeux.
+  ecoute: cles(5, false, [
+    [0, {}], [0.12, { by: 11.4 }], [0.34, { bust: 7, dos: 1, cou: 2, tete: 14, f2x: -4, f2a: -34, m1x: 4.6, m1y: -7.4, m2x: -2.4, m2y: -8.6, by: 11.8, o1: 0.4 }, 'choc'], [1.9, { bust: 8, tete: 16, tf: 1 }], [2.2, { tf: -1, tete: 6, bust: 4 }], [3.6, { tf: -1, tete: 2, bust: 3 }], [3.9, { tf: 1, tete: 12, bust: 8 }], [5, { bust: 8, f2x: -4, f2a: -34, m1x: 4.6, m1y: -7.4, m2x: -2.4, m2y: -8.6, tete: 15, tf: 1 }],
+  ], { reprise: 1.2, fondu: 0.1, plus: (_, q) => { q.ra = 0.12; } }),
+  // Pour une ombre couchée au sol (`floor`) : le poing reste en l'air entre deux coups, et c'est cette attente qu'on verra. Un coup par lecture.
+  frappe_bas: cles(0.4, false, [[0, POING], [0.07, { m1x: 7.8, m1y: 7.6, bust: -4 }], [0.17, { m1x: 11, m1y: -1.4, a1: 40, bust: 8, tete: -2, by: 11.7 }, 'choc'], [0.23, { m1x: 10.2, m1y: -0.8 }], [0.36, POING], [0.4, POING]], { fondu: 0.18, evts: [{ t: 0.165, nom: 'coup' }] }),
+  // Personne. Le bras tombe tout seul, la tête le suit, et les épaules en dernier.
+  baisse_tete: cles(1.3, false, [[0, POING], [0.2, { m1x: 9, m1y: 4 }], [0.55, { m1x: 2.4, m1y: -10.4, a1: 0, bust: 3 }], [0.7, { m1x: 1, m1y: -10.4 }], [0.35, { tete: -8 }], [1.05, { tete: 44, cou: 14 }], [0.8, { dos: 3, by: 11.9 }], [1.3, { m1x: 1.4, m1y: -10.4, dos: 13, bust: 5, by: 11.6, tete: 46, cou: 15 }]], { fondu: 0.12 }),
+  // La main reste collée au mur pendant que le corps avance. Il la décolle, la repose un peu plus loin, un peu plus bas.
+  marche_lent_main_au_mur: { duree: LENT * 6, boucle: true, vitesse: vitesse(3.1, 0.66, LENT), jeu: (t, q) => {
+    const V = vitesse(3.1, 0.66, LENT), T = LENT, n = Math.floor(t / T), u = t / T - n, pose = 0.74, f = (t / LENT + 0.04 * Math.sin(t / LENT * TAU)) % 1, s = Math.sin(f * TAU), bas = (n % 3) * 1.1;
+    const x = u < pose ? 12.4 - V * T * u : mel(12.4 - V * T * pose, 12.4, lisse(pose, 1, u)), y = u < pose ? 22 - bas - 1.5 * lisse(0, pose, u) : mel(20.5 - bas, 22 - ((n + 1) % 3) * 1.1, lisse(pose, 1, u)) + 1.1 * Math.sin((u - pose) / (1 - pose) * Math.PI);
+    Object.assign(q, { by: 11.3, bust: 1 + 1.4 * s, dos: 6, cou: 2, tete: 26 + 4 * Math.sin(t / LENT * TAU + 1), c1: 1, t1x: x, t1y: y, a1: 24, k1: 1, o1: u < pose ? 0.75 : 0.3, m2x: 3 + 1.4 * s, m2y: -9.6, rf: 0.6, ra: 1.4 }); pas(f, q, 3.1, 1.2, { bob: 1.2, appui: 0.66 });
+  } },
 
   donne_main: cles(2.8, false, [
     [0, { tete: 4 }], [0.4, { tf: 1, tete: 6 }], [0.7, { tf: -1, tete: -28 }], [1.1, { c2: 1, t2x: -6, t2y: 21.4, a2: -40, o2: 0.8, bust: -3, k2: 0.2, by: 11.9 }], [1.7, { t2x: -6.4, t2y: 22 }], [1.95, { t2x: -8, t2y: 23, o2: 0, by: 12.2, tete: -34 }], [2.8, { bust: -1, tete: -24 }],

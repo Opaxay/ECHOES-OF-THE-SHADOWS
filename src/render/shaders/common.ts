@@ -31,6 +31,8 @@ void writeG(vec3 alb, float em, vec2 n, float wet, float scr, float z, int kind,
 `;
 export const KINDS = /* glsl */ `
 const int VOID = 0, DECOR = 1, CLOTH = 2, SPRITE = 3, VOXEL = 4;
+// identifiant d'un drap : le soleil le traverse ; un drap mobile ignore en plus le masque peint, il est au soleil partout
+const int SUNNY = 1, LOOSE = 2;
 `;
 export const GB_READ = KINDS + /* glsl */ `
 uniform sampler2D u_g0, u_g1, u_g2; uniform ivec2 u_cam;

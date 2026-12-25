@@ -21,7 +21,7 @@ export class Cloth {
   // liens à plat (a, b, longueur, raideur) : la boucle chaude tourne des millions de fois
   private la: Int32Array; private lb: Int32Array; private ll: Float64Array; private lk: Float64Array;
   /** cols x rows points ; rest(i ligne, j colonne) = position initiale, len = longueurs au repos */
-  constructor(readonly rows: number, readonly cols: number, init: (i: number, j: number) => V, o: { width: (i: number) => number; height: (j: number) => number; stiff?: number; bend?: number; thick?: number }) {
+  constructor(readonly rows: number, readonly cols: number, init: (i: number, j: number) => V, o: { width: (i: number) => number; height: (j: number) => number; stiff?: number; bend?: number; thick?: number; /** taillé sur mesure : les longueurs au repos sont celles de départ */ own?: boolean }) {
     this.n = rows * cols; this.p = new Float64Array(this.n * 3); this.q = new Float64Array(this.n * 3); this.v = new Float64Array(this.n * 3); this.inv = new Float64Array(this.n).fill(1);
     for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) { const c = init(i, j), k = this.id(i, j) * 3; this.p[k] = c[0]; this.p[k + 1] = c[1]; this.p[k + 2] = c[2]; }
     const L: [number, number, number, number][] = [];
@@ -32,6 +32,7 @@ export class Cloth {
       link(i, j, i, j + 1, w, s); link(i, j, i + 1, j, h, s); link(i, j, i + 1, j + 1, d, s * .25); link(i, j, i + 1, j - 1, d, s * .25);
       link(i, j, i + 2, j, h * 2, bd); link(i, j, i, j + 2, w * 2, bd);
     }
+    if (o.own) for (const l of L) l[2] = Math.hypot(this.p[l[1]]! - this.p[l[0]]!, this.p[l[1] + 1]! - this.p[l[0] + 1]!, this.p[l[1] + 2]! - this.p[l[0] + 2]!);
     this.la = Int32Array.from(L, l => l[0]); this.lb = Int32Array.from(L, l => l[1]); this.ll = Float64Array.from(L, l => l[2]); this.lk = Float64Array.from(L, l => l[3]);
   }
   id(i: number, j: number) { return i * this.cols + j; }

@@ -33,7 +33,7 @@ def caisse(f0,d=.13):
 FIG=[['D4','A4','F4','G4','E4','C5','F4','A4'],['D4','G4','E4','A4','F4','C5','G4','A4'],['D4','A4','E4','F4','D5','A4','G4','C5'],['C4','A4','F4','G4','E4','A4','F4','C5'],
      ['D4','A4','F4','Bb4','G4','D5','F4','A4'],['C4','G4','E4','A4','G4','C5','E4','G4'],['Bb3','A4','F4','G4','D4','C5','F4','A4'],['C4','A4','F4','C5','G4','A4','E4','F4']]
 #        intro nu                         houle            retour                                         thème grave                          fondu
-ORD=[None,None]+[0,1,0,2,0,1,3,2]+[0,2,4,6,4,6]+[0,1,0,2,0,3,1,2,0,1,4,2]+[0,2,7,3,4,6,5,1,3,7,5,3]+[0,1,0,2,0,1,0,None]
+ORD=[None,None]+[0,1,0,2,0,1,3,2]+[0,2,4,6,4,6]+[0,1,0,2,0,3,1,2,0,1,4,2]+[0,2,7,3,4,6,5,1,3,7,5,3]+[3,7,3,7,3,7,3,None]  # après le do de la basse, plus aucun ré jusqu'à la fin
 assert len(ORD)==NB
 LV=[(2,.58),(10,.62),(13,.66),(16,.62),(18,.60),(28,.64),(30,.68),(39,.70),(40.5,.58),(42,.32),(44,.08),(46,-.14),(47.5,-.26)]
 ACC=[.09,0,-.05,.02,.04,.05,-.05,-.01]
@@ -51,8 +51,8 @@ def nap(b,d,n,dy,att=1.6,rel=2.2):
     lo,m,h,hh=n
     va.note(b*4,d*4,lo,[(q,z-.06) for q,z in dy],att=att,rel=rel,ens=2); v2.note(b*4,d*4,m,dy,att=att,rel=rel,ens=2); v1.note(b*4,d*4,h,dy,att=att,rel=rel,ens=2); oo.note(b*4,d*4,h,[(q,z-.08) for q,z in dy],att=att,rel=rel); aa.note(b*4,d*4,m,[(q,z-.12) for q,z in dy],att=att,rel=rel)
     if hh: sv.note(b*4,d*4,hh,dy,att=att,rel=rel,ens=2)
-nap(.0,2.6,(['D4','A4'],['C5','F5'],['A5'],'E6'),f(.52,.80,.76,.40),att=1.0)
-cb.note(.2*4,3*4,'D2',f(.1,.36,.2),att=1.5,rel=2.)
+nap(.0,2.6,(['C4','A4'],['C5','F5'],['A5'],'E6'),f(.52,.80,.76,.40),att=1.0)
+cb.note(.2*4,3*4,'A1',f(.1,.36,.2),att=1.5,rel=2.)
 nap(2.6,6.8,(['F4','A4'],['C5'],['A5'],None),f(.18,.30,.28,.10),att=2.,rel=3.)
 vc.note(6*4,4*4,'D3',f(.05,.38,.42),att=3,rel=2,ens=2)
 # --- houle (mes. 10-17) : sib maj9 / sol m9 / fa add9 / mi m7b5 ; ligne haute en valeurs longues
@@ -76,7 +76,7 @@ for b,d,x,a,m,h,g in TH:
     sv.note(b*4,d*4,h[1],[(q,z-.05) for q,z in e],att=.8,rel=1.4,ens=2)
 def low(b,p,g):
     t=S.t(b*4); sb.add(t,sy.heart(1.,80,fq(p),.6,1.),.6*g)
-for b,p,g in((2,'D1',.5),(10,'D1',.6),(11.8,'Bb1',.8),(18,'D1',.5),(29,'D1',.7),(33,'G1',.6),(38,'C2',.6)): low(b,p,g)
+for b,p,g in((2,'A1',.4),(10,'D1',.6),(11.8,'Bb1',.8),(18,'D1',.5),(29,'D1',.7),(33,'G1',.6),(38,'C2',.6)): low(b,p,g)
 nap(41,2.6,(['F4','A4'],['C5'],['E5'],None),f(.30,.24,.05),att=.8,rel=2.5)
 # --- souffle de bande, large, constant ; il suit le niveau
 n=int((S.body+4)*SR); nz=np.stack([np.random.default_rng(71).standard_normal(n),np.random.default_rng(72).standard_normal(n)],1); nz=.75*nz+.25*nz[:,::-1]; nz=ss.sosfilt(ss.butter(1,3500,'hp',fs=SR,output='sos'),nz,axis=0); nz=ss.sosfilt(ss.butter(3,15500,fs=SR,output='sos'),nz,axis=0)

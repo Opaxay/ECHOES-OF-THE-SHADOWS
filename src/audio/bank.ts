@@ -51,7 +51,7 @@ export const BANK: Record<SfxId, Mix> = {
   dying_murmur: m('passe', 1, { usual: [2, 3, 4], vary: .6, poly: 1, wet: .5, reach: 200, rank: 2 }), dying_terror: m('passe', 0, { vary: .3, poly: 2, wet: .6, reach: 380, rank: 2 }), dying_relief: m('passe', 0, { vary: .3, poly: 2, wet: .5, reach: 240, rank: 2 }),
   knock: m('passe', -2, { vary: .35, poly: 3, wet: .35, reach: 260, rank: 2 }),
   // loin, on le devine ; à vingt pas, on ne doit plus entendre que lui
-  watcher_step: m('monde', -5, { vary: .3, poly: 2, wet: .25, reach: 130, quake: .3 }), watcher_toll: m('monde', -1, { vary: .15, poly: 1, wet: .6, reach: 420, rank: 2 }), watcher_alert: m('monde', 0, { vary: .3, poly: 1, wet: .45, reach: 420, rank: 2 }), watcher_slam: m('monde', 2, { vary: .3, poly: 1, wet: .1, reach: 420, quake: .85, rank: 2 }),
+  watcher_step: m('monde', -5, { vary: .3, poly: 2, wet: .25, reach: 130, quake: .3 }), watcher_toll: m('monde', -1, { vary: .15, poly: 1, wet: .6, reach: 420, rank: 2 }), watcher_alert: m('monde', 0, { vary: .3, poly: 1, wet: .45, reach: 420, rank: 2 }), watcher_slam: m('monde', -3, { vary: .3, poly: 1, wet: .1, reach: 420, quake: .85, rank: 2 }),
   crow: m('monde', -3, { vary: .5, poly: 1, wet: .7, reach: 420, rank: 2 }), crow_wings: m('monde', -7, { vary: .8, poly: 1, wet: .3, reach: 220 }),
   splash: m('monde', -2, { vary: .4, poly: 1, wet: .45, reach: 300 }), drip: m('monde', -8, { vary: 2.2, poly: 2, wet: .9 }),
   wheel: m('passe', -3, { poly: 1, wet: .35, reach: 420, rank: 2 }), chain: m('passe', -3, { vary: .4, poly: 1, wet: .35, reach: 320, rank: 2 }), gate: m('passe', -3, { poly: 1, wet: .4, reach: 520, rank: 2 }), shutter: m('passe', -3, { vary: .3, poly: 1, wet: .3, reach: 300, rank: 2 }), door_open: m('passe', -3, { poly: 1, wet: .35, reach: 420, rank: 2 }),
@@ -62,6 +62,15 @@ export const BANK: Record<SfxId, Mix> = {
   touch: m('monde', -8, { vary: .8, poly: 2, wet: .25 }), grip: m('monde', -9, { vary: .8, poly: 2, wet: .2 }), kneel: m('monde', -6, { vary: .5, poly: 1, wet: .25 }), rise: m('monde', -7, { vary: .5, poly: 1, wet: .25 }), land: m('monde', -1, { vary: .4, poly: 2, wet: .5 }),
   item_refuse: m('monde', -6, { vary: .5, poly: 1, wet: .2 }), item_drop: m('monde', 0, { vary: .5, poly: 3, wet: .5 }),
   cape: m('monde', -10, { vary: 1.2, poly: 1, wet: .1, rank: 0 }), lantern_swing: m('monde', -12, { vary: .8, poly: 1, wet: .15, rank: 0 }),
+  // épisode 2
+  spoon: m('passe', -1, { vary: .2, poly: 1, wet: .4, reach: 200, rank: 2 }), bell_cracked: m('passe', -1, { poly: 1, wet: .6, reach: 380, rank: 2 }), knock_loud: m('passe', 0, { vary: .2, poly: 2, wet: .4, reach: 300, rank: 2 }),
+  sheet_on: m('monde', -4, { vary: .5, poly: 1, wet: .2 }), sheet_off: m('monde', -5, { vary: .5, poly: 1, wet: .2 }), rope: m('monde', -6, { vary: .6, poly: 1, wet: .2, reach: 240 }), shutters: m('monde', -2, { vary: .2, poly: 1, wet: .45, reach: 520, rank: 2 }),
+  shutter_open: m('monde', -4, { vary: .4, poly: 2, wet: .4, reach: 320 }), blow_out: m('passe', -2, { vary: .3, poly: 1, wet: .35, reach: 300, rank: 2 }), beam: m('monde', -2, { vary: .3, poly: 1, wet: .4, reach: 340 }), vane: m('monde', -8, { vary: .8, poly: 1, wet: .3, reach: 200 }),
+  pebbles: m('monde', -8, { vary: 1, poly: 1, wet: .2, rank: 0 }), gasp: m('passe', -3, { vary: .3, poly: 1, wet: .5, reach: 420, rank: 2 }),
+  // old_voice : 1-2 attente, 3 surprise, 4 inquiète ; man_call : 1-2 appel, 3 content
+  old_voice: m('passe', 2, { usual: [1, 2], vary: .2, poly: 1, wet: .45, reach: 260, rank: 2 }), old_joy: m('passe', 2, { vary: .2, poly: 1, wet: .45, reach: 300, rank: 2 }), man_call: m('passe', 1, { usual: [1, 2], vary: .2, poly: 1, wet: .5, reach: 420, rank: 2 }), washer_scream: m('passe', -3, { vary: .2, poly: 1, wet: .5, reach: 340, rank: 2 }),
+  // sans variation de hauteur : c'est à ses deux notes qu'on le reconnaît. 1-2 joyeux, 3-4 derrière une porte, 5-6 tout bas, 7-8 dehors, tout près
+  child_two: m('passe', 1, { usual: [1, 2], poly: 1, wet: .35, reach: 300, rank: 2 }),
   ui_move: m('menu', -5, { vary: .8, poly: 3 }), ui_ok: m('menu', -5, { vary: .4, poly: 2 }), ui_back: m('menu', -5, { vary: .5, poly: 2 }),
 };
 
@@ -80,6 +89,7 @@ export const EXTRA = {
   linge_lourd: m('monde', -2, { vary: 1.5, poly: 1, rank: 0, wet: .42, reach: 200 }), roue_bois: m('monde', -1, { vary: 1.2, poly: 1, rank: 0, wet: .42, reach: 200 }), bonde: m('monde', 0, { vary: 1.5, poly: 1, rank: 0, wet: .42, reach: 160 }), bronze_loin: m('monde', -2, { vary: .4, poly: 1, rank: 0, wet: .3, reach: 300 }), clapot_pierre: m('monde', -1, { vary: 1.5, poly: 1, rank: 0, wet: .48, reach: 170 }),
   poutre: m('monde', -1, { vary: 1.2, poly: 1, rank: 0, wet: .3, reach: 230 }), volet: m('monde', -2, { vary: .8, poly: 1, rank: 0, wet: .3, reach: 240 }), vrillette: m('monde', 0, { vary: .5, poly: 1, rank: 0, wet: .18, reach: 110 }), vaisselle: m('monde', 4, { vary: 1.5, poly: 1, rank: 0, wet: .24, reach: 130 }), suie: m('monde', 2, { vary: 1.2, poly: 1, rank: 0, wet: .24, reach: 150 }), papier_mobile: m('monde', 5, { vary: 1, poly: 1, rank: 0, wet: .18, reach: 110 }),
   planches: m('monde', 3, { vary: 1.2, poly: 1, rank: 0, wet: .24, reach: 260 }), lampions: m('monde', 2, { vary: 1.5, poly: 1, rank: 0, wet: .24, reach: 240 }), ruban: m('monde', 4, { vary: 1.5, poly: 1, rank: 0, wet: .12, reach: 150 }), pierre_travaille: m('monde', 2, { vary: 1, poly: 1, rank: 0, wet: .48, reach: 280 }), au_loin: m('monde', 2, { vary: .8, poly: 1, rank: 0, wet: .18, reach: 900 }),
+  drap_claque: m('monde', 0, { vary: 1.5, poly: 1, rank: 0, wet: .24, reach: 220 }), corde_tendue: m('monde', -2, { vary: 1.2, poly: 1, rank: 0, wet: .24, reach: 170 }), tuile: m('monde', -2, { vary: 1.5, poly: 1, rank: 0, wet: .36, reach: 220 }), coque: m('monde', -1, { vary: 1, poly: 1, rank: 0, wet: .3, reach: 220 }),
   pas_mouille: m('monde', -11, { vary: 1, poly: 1, wet: .2, rank: 0 }),
 } satisfies Record<string, Mix>;
 
@@ -89,6 +99,7 @@ export type Matter = 'cuir' | 'bois' | 'metal' | 'terre' | 'tissu';
 export const MATTER: Record<ItemId | PropId, Matter> = {
   balle: 'cuir', chaise: 'bois', cerfvolant: 'tissu', manteau: 'tissu', seau: 'metal', pot: 'terre', bois_cerf: 'bois', cage: 'metal', chandelier: 'metal', branche: 'bois',
   poupee: 'tissu', panier: 'bois', patere: 'bois', tas_puits: 'bois', brasero: 'metal', roue: 'bois', cruche: 'terre', bougie: 'cuir',
+  drap: 'tissu', grand_manteau: 'tissu', chapeau: 'tissu', echelle_toit: 'bois', barque: 'bois', tas_barque: 'bois', lampe_fenetre: 'metal', tas_niche: 'tissu',
 };
 /** gestes déclinés par matière, et matière supposée quand le jeu ne la dit pas */
 export const BY_MATTER: Partial<Record<SfxId, Matter>> = { item_take: 'cuir', item_put: 'bois', item_rotate: 'bois', item_flip: 'bois', item_drop: 'metal' };

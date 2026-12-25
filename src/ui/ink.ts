@@ -16,7 +16,7 @@ export const PAGE_W = 178, PAGE_H = 216;
 export interface Drawing { x: Uint8Array; y: Uint8Array; tone: Uint8Array; n: number }
 export interface PenOpts { w?: number; tone?: Tone; /** tremblement en px */ j?: number; /** 0..1 : le trait lâche par endroits */ dry?: number; /** pointes fines aux deux bouts */ taper?: boolean; straight?: boolean }
 
-const cross = (poly: Pt[], y: number) => { const xs: number[] = []; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i]!, b = poly[j]!; if (a[1] > y !== b[1] > y) xs.push((b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]); } return xs.sort((a, b) => a - b); };
+export const cross = (poly: Pt[], y: number) => { const xs: number[] = []; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i]!, b = poly[j]!; if (a[1] > y !== b[1] > y) xs.push((b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]); } return xs.sort((a, b) => a - b); };
 export const inPoly = (poly: Pt[], x: number, y: number) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i]!, b = poly[j]!; if (a[1] > y !== b[1] > y && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
 export const soft = (p: Pt[], n = 6) => curve(p, n);
 /** contour fermé et souple */
@@ -32,10 +32,11 @@ export class Ink {
   rand(lo = 0, hi = 1) { return lo + (hi - lo) * this.R(); }
 
   private put(x: number, y: number, t: Tone) {
-    x = Math.round(x); y = Math.round(y); if (x < 1 || y < 1 || x >= PAGE_W - 1 || y >= PAGE_H - 1) return;
-    for (const m of this.masks) if (inPoly(m.poly, x, y) === m.out) return;
-    this.xs.push(x); this.ys.push(y); this.ts.push(t);
+    x = Math.round(x); y = Math.round(y); for (const m of this.masks) if (inPoly(m.poly, x, y) === m.out) return;
+    this.point(x, y, t);
   }
+  /** Un point d'encre arrive sur le papier. Une autre feuille (cite.ts) le reçoit à sa façon. */
+  protected point(x: number, y: number, t: Tone) { if (x < 1 || y < 1 || x >= PAGE_W - 1 || y >= PAGE_H - 1) return; this.xs.push(x); this.ys.push(y); this.ts.push(t); }
   /** Tout ce que dessine `f` reste dans la forme (ou en dehors, si `out`) : ce qui est devant cache ce qui est derrière. */
   clip(poly: Pt[], f: () => void, out = false) { this.masks.push({ poly, out }); f(); this.masks.pop(); return this; }
   outside(polys: Pt[][], f: () => void) { for (const p of polys) this.masks.push({ poly: p, out: true }); f(); this.masks.length -= polys.length; return this; }
@@ -61,7 +62,7 @@ export class Ink {
   line(x0: number, y0: number, x1: number, y1: number, o: PenOpts = {}) { return this.pen([[x0, y0], [x1, y1]], o); }
   /** Contour d'une forme fermée. */
   edge(poly: Pt[], o: PenOpts = {}) { return this.pen([...poly, poly[0]!], { straight: true, taper: false, ...o }); }
-  private nib(x: number, y: number, w: number, t: Tone) {
+  protected nib(x: number, y: number, w: number, t: Tone) {
     if (w < 1.35) { this.put(x, y, t); return; }
     if (w < 2.2) { this.put(x, y, t); this.put(x + 1, y, t); this.put(x, y + 1, t); if (w > 1.8) this.put(x + 1, y + 1, t); return; }
     const r = w / 2, k = Math.ceil(r); for (let j = -k; j <= k; j++) for (let i = -k; i <= k; i++) if (i * i + j * j <= r * r + .3) this.put(x + i, y + j, t);

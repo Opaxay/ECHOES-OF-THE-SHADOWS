@@ -9,7 +9,7 @@
   body.seul aside{display:none} body.seul #vue{right:0}
 </style>
 <div id="vue"><canvas id="jeu" width="480" height="270"></canvas><canvas id="ui" tabindex="0"></canvas></div>
-<aside><h1>Banc d'interface</h1><p>Clavier, souris ou manette. En jeu : marche, sac, C pour sortir l'objet, Tab le carnet, Échap la pause.</p>
+<aside><h1>Banc d'interface</h1><p>Clavier, souris ou manette. En jeu : marche, sac, C pour sortir l'objet, Tab le carnet, Échap la pause. Carnet ouvert, garder C : la lampe passe derrière la page.</p>
 <div id="actions"></div><pre id="etat"></pre></aside>
 <script type="module">
 import { createInput } from '/src/input/input.ts';
@@ -29,15 +29,15 @@ const cadrer = () => { const v = $('vue'), r = ui.fit(v.clientWidth, v.clientHei
 ui.onOptions = cadrer; addEventListener('resize', cadrer);
 
 const monde = { player: { pos: { x: 240, y: 150 }, z: 0, bag: ['chaise', 'cerfvolant', 'balle', null], slot: 0 }, hand: { out: false, pose: [0, 1, 2, 3].map(() => ({ yaw: 0, flip: 0 })) }, journal: SKETCH_IDS.slice(0, 5) };
-let phase = 'jeu', temps = 0, manuel = q.has('manuel'), cout = 0;
+let phase = 'jeu', choix = null, temps = 0, manuel = q.has('manuel'), cout = 0;
 /** Sol de crépuscule provisoire : assez de contraste pour juger les icônes par-dessus. */
 const g = $('jeu').getContext('2d'), fond = document.createElement('canvas'); fond.width = 480; fond.height = 270;
 { const f = fond.getContext('2d'), tons = ['#1c1636', '#2a2148', '#35244f', '#5c3a5e', '#8f5a5c', '#c98a5c']; for (let y = 0; y < 270; y += 18) for (let x = -(y / 18 % 2) * 14; x < 480; x += 28) { const k = Math.max(0, Math.min(5, Math.round(5 - Math.hypot(x - 300, y - 60) / 62 + Math.sin(x * 9 + y * 5) * .6))); f.fillStyle = tons[k]; f.fillRect(x, y, 28, 18); f.fillStyle = '#0d0b1e55'; f.fillRect(x, y + 17, 28, 1); f.fillRect(x + 27, y, 1, 18); } }
 
 function pas() {
   input.update(); temps += DT;
-  if (phase === 'titre') { const c = ui.updateTitle(DT); if (c && c !== 'quit') { phase = 'jeu'; } return; }
-  const c = ui.update(DT); if (c === 'title') { titre(); return; } if (ui.blocking) return;
+  if (phase === 'titre') { const c = ui.updateTitle(DT); if (c && c !== 'quit') { phase = 'jeu'; choix = c; } return; }
+  const c = ui.update(DT); if (c === 'next' || c === 'title') choix = c; if (c === 'title') { titre(); return; } if (ui.blocking) return;
   const p = monde.player; p.pos.x += input.move.x * 72 * DT; p.pos.y += input.move.y * 72 * DT;
   if (input.pressed('slotNext')) p.slot = (p.slot + 1) % 4; if (input.pressed('slotPrev')) p.slot = (p.slot + 3) % 4; [1, 2, 3, 4].forEach(n => { if (input.pressed('slot' + n)) p.slot = n - 1; });
   if (input.pressed('raise')) monde.hand.out = !monde.hand.out; const pose = monde.hand.pose[p.slot]; if (input.pressed('rotR')) pose.yaw = (pose.yaw + 1) % 16; if (input.pressed('rotL')) pose.yaw = (pose.yaw + 15) % 16; if (input.pressed('flip')) pose.flip = (pose.flip + 1) % 4;
@@ -49,11 +49,11 @@ function dessiner() {
   else { g.drawImage(fond, 0, 0); const { x, y } = monde.player.pos; g.fillStyle = '#0d0b1e'; g.fillRect(Math.round(x) - 6, Math.round(y) - 26, 12, 26); g.fillStyle = '#a02438'; g.fillRect(Math.round(x) - 6, Math.round(y) - 17, 12, 3); ui.drawHud(monde, { x: 0, y: 0 }); }
   cout += (performance.now() - t - cout) * .05;
 }
-const titre = (suite = true) => { phase = 'titre'; ui.openTitle({ canContinue: suite }); };
+const titre = (suite = true, chapters = [true, false]) => { phase = 'titre'; ui.openTitle({ canContinue: suite, chapters }); };
 const boutons = {
-  'Titre': () => titre(), 'Titre, première fois': () => titre(false), 'En jeu': () => { phase = 'jeu'; }, 'Pause': () => { phase = 'jeu'; ui.openPause(); },
+  'Titre': () => titre(), 'Titre, première fois': () => titre(false), 'Titre, cinq chapitres': () => titre(true, [true, true, true, false, false]), 'En jeu': () => { phase = 'jeu'; }, 'Pause': () => { phase = 'jeu'; ui.openPause(); },
   'Carnet (5)': () => { phase = 'jeu'; monde.journal = SKETCH_IDS.slice(0, 5); ui.openJournal(monde.journal); }, 'Carnet (tous)': () => { phase = 'jeu'; monde.journal = [...SKETCH_IDS]; ui.openJournal(monde.journal); }, 'Carnet vide': () => { phase = 'jeu'; ui.openJournal([]); },
-  'Croquis à redessiner': () => { localStorage.removeItem('echoes.interface'); location.reload(); }, 'Sac plein': () => { ui.showBag(true); }, 'Fin d\'épisode': () => { phase = 'jeu'; ui.endCard(); },
+  'Croquis à redessiner': () => { localStorage.removeItem('echoes.interface'); location.reload(); }, 'Sac plein': () => { ui.showBag(true); }, 'Fin d\'épisode': () => { phase = 'jeu'; ui.endCard(); }, 'Fin, avec une suite': () => { phase = 'jeu'; ui.endCard({ episode: 2, next: true }); },
 };
 for (const [n, f] of Object.entries(boutons)) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { f(); $('ui').focus(); }; $('actions').append(b); }
 $('actions').append(Object.assign(document.createElement('h2'), { textContent: 'Touches montrées une fois' }));
@@ -66,5 +66,5 @@ const image = t => {
 };
 if (!q.has('jeu')) titre(!q.has('premiere')); requestAnimationFrame(image);
 // pour les captures : on tient l'horloge depuis l'extérieur (?manuel)
-window.__ui = { ui, input, monde, sons, boutons, avancer(s) { for (let n = Math.round(s / DT); n > 0; n--) pas(); dessiner(); }, get cout() { return cout; }, set manuel(v) { manuel = v; }, get phase() { return phase; } };
+window.__ui = { ui, input, monde, sons, boutons, avancer(s) { for (let n = Math.round(s / DT); n > 0; n--) pas(); dessiner(); }, get cout() { return cout; }, set manuel(v) { manuel = v; }, get phase() { return phase; }, get choix() { return choix; } };
 </script>

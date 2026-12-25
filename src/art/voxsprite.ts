@@ -22,13 +22,13 @@ const normals = new WeakMap<VoxelModel, Float32Array>();
 /** Normales lissées : gradient de la matière dans un voisinage 5^3, pondéré par la distance. */
 function smoothNormals(m: VoxelModel): Float32Array {
   let out = normals.get(m); if (out) return out;
-  out = new Float32Array(VOX ** 3 * 3);
-  for (let k = 0, n = 0; k < VOX; k++) for (let j = 0; j < VOX; j++) for (let i = 0; i < VOX; i++, n++) {
+  const N = m.size ?? VOX; out = new Float32Array(N ** 3 * 3);
+  for (let k = 0, n = 0; k < N; k++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++, n++) {
     if (!m.voxels[n]) continue;
     let x = 0, y = 0, z = 0;
     for (let c = -2; c <= 2; c++) for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) {
       const d2 = a * a + b * b + c * c, I = i + a, J = j + b, K = k + c; if (!d2 || d2 > 6) continue;
-      if (I >= 0 && J >= 0 && K >= 0 && I < VOX && J < VOX && K < VOX && m.voxels[I + VOX * (J + VOX * K)]) { const g = 1 / d2; x -= a * g; y -= b * g; z -= c * g; }
+      if (I >= 0 && J >= 0 && K >= 0 && I < N && J < N && K < N && m.voxels[I + N * (J + N * K)]) { const g = 1 / d2; x -= a * g; y -= b * g; z -= c * g; }
     }
     const l = Math.hypot(x, y, z) || 1; out[n * 3] = x / l; out[n * 3 + 1] = y / l; out[n * 3 + 2] = z / l;
   }
@@ -40,12 +40,12 @@ const blank = (w: number, h: number): Pixels => ({ w, h, data: new Uint8ClampedA
 export function voxelFrame(model: VoxelModel, yaw: number, flip: Flip): Frame {
   let byPose = cache.get(model); if (!byPose) cache.set(model, byPose = new Map());
   const key = (((yaw % 16) + 16) % 16) * 3 + flip; let frame = byPose.get(key);
-  if (!frame) byPose.set(key, frame = render(model, yaw * YAW_STEP, flip));
+  if (!frame) byPose.set(key, frame = render(model.fine ?? model, yaw * YAW_STEP, flip));
   return frame;
 }
 
 function render(model: VoxelModel, angle: number, flip: Flip): Frame {
-  const S = model.scale ?? 1, B = posedBounds(model, flip), G = toGrid(model, flip), dist = distanceField(model), nrm = smoothNormals(model);
+  const S = model.scale ?? 1, N = model.size ?? VOX, B = posedBounds(model, flip), G = toGrid(model, flip), dist = distanceField(model), nrm = smoothNormals(model);
   const cs = Math.cos(angle), sn = Math.sin(angle), F = depthFactor(model);
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
   for (const a of [B.a0, B.a1]) for (const b of [B.b0, B.b1]) { const x = (a * cs - b * sn) * S, y = (a * sn + b * cs) * S; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
@@ -60,9 +60,9 @@ function render(model: VoxelModel, angle: number, flip: Flip): Frame {
     for (let q = 0; q < SUB * SUB; q++) {
       const X = left + px + ((q % SUB) + .5) / SUB, sy = top + py + ((q / SUB | 0) + .5) / SUB;
       const Y = y1 + 1, Z = Y * F - sy, o = back(X, Y, Z), ox = o[0] + G.ox, oy = o[1] + G.oy, oz = o[2] + G.oz;
-      const clip = clipGrid(ox, oy, oz, D[0], D[1], D[2]); if (!clip) continue;
+      const clip = clipGrid(N, ox, oy, oz, D[0], D[1], D[2]); if (!clip) continue;
       const t = trace(dist, ox, oy, oz, D[0], D[1], D[2], clip[0], clip[1]); if (t < 0) continue;
-      const n = Math.min(31, Math.max(0, (ox + D[0] * t) | 0)) + VOX * (Math.min(31, Math.max(0, (oy + D[1] * t) | 0)) + VOX * Math.min(31, Math.max(0, (oz + D[2] * t) | 0)));
+      const n = Math.min(N - 1, Math.max(0, (ox + D[0] * t) | 0)) + N * (Math.min(N - 1, Math.max(0, (oy + D[1] * t) | 0)) + N * Math.min(N - 1, Math.max(0, (oz + D[2] * t) | 0)));
       const v = model.voxels[n]!; hits++; count.set(v, (count.get(v) ?? 0) + 1); samples.push(v, n, Y - t, Z - t * F);
     }
     if (hits < COVER) continue;
@@ -102,11 +102,11 @@ function render(model: VoxelModel, angle: number, flip: Flip): Frame {
 }
 
 /** Rogne le rayon à la grille ; renvoie [t0, t1] ou null. */
-function clipGrid(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): [number, number] | null {
+function clipGrid(N: number, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): [number, number] | null {
   let a = 0, b = 1e9;
   for (const [o, d] of [[ox, dx], [oy, dy], [oz, dz]] as const) {
-    if (Math.abs(d) < 1e-9) { if (o < 0 || o >= VOX) return null; continue; }
-    const p = -o / d, q = (VOX - o) / d; a = Math.max(a, Math.min(p, q)); b = Math.min(b, Math.max(p, q));
+    if (Math.abs(d) < 1e-9) { if (o < 0 || o >= N) return null; continue; }
+    const p = -o / d, q = (N - o) / d; a = Math.max(a, Math.min(p, q)); b = Math.min(b, Math.max(p, q));
   }
   return a < b ? [a, b] : null;
 }

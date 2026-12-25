@@ -54,6 +54,10 @@ const anims: Record<string, Anim> = {
   ]),
 
   // Assis droit, comme on le lui a appris. Il soulève une patte, la repose. Personne.
+  // On lui a demandé. Il comprend, il hésite, il s'assoit. La queue dit le reste.
+  assis_ordre: cles(4.2, false, [
+    [0, {}], [0.16, { cou: 34, tete: -8, o1: 1, o2: 0.9, qa: -96 }], [0.7, { cou: 32, tete: -10 }], [0.9, { hy: 12.6, py: 12, hx: -6.4 }], [1.35, { ...assis, hy: 4, cou: 24, tete: -10, o1: 1, o2: 0.9 }, 'choc'], [1.6, { hy: 4.4 }], [2, { a1x: 5.6, a1y: 1 }], [2.2, { a1x: 5, a1y: 0 }], [2.8, { cou: 22, tete: -12, o1: 0.9, o2: 0.7 }], [4.2, { cou: 22, tete: -11, o1: 0.9, o2: 0.7 }],
+  ], { fondu: 0.15, evts: [{ t: 1.32, nom: 'assis' }], plus: (t, q) => { q.qc = q.qc! + 9 * Math.sin(t * 15) * lisse(1.5, 1.9, t) * (1 - lisse(3, 4, t)); } }),
   attend_assis: cles(9, true, [
     [0, { ...assis, o1: 0.8, o2: 0.4 }], [1.4, { tete: 2 }], [2.2, { cou: 22, tete: -8 }], [3.4, { cou: 22, tete: -8 }], [3.8, { cou: 30, tete: 12, o1: 0.2 }], [4.6, { a1y: 0, a1x: 5, px: 2.8 }], [4.95, { a1y: 2.6, a1x: 6.6, px: 2.4 }], [5.3, { a1y: 2, a1x: 6.2 }], [5.6, { a1y: 0, a1x: 5, px: 2.8 }], [6.6, { cou: 32, tete: 14, o1: 0.1 }], [7.4, { cou: 26, tete: 4, o1: 0.8 }],
   ], { plus: (t, q) => { plus(q, 'qa', 7 * Math.sin(t * TAU / 9 * 14) * lisse(1.8, 2.4, t) * (1 - lisse(3.4, 4, t))); } }),

@@ -28,6 +28,7 @@ export class Program {
   f4(n: string, x: number, y: number, z: number, w: number) { this.gl.uniform4f(this.loc(n), x, y, z, w); return this; }
   /** tableau de vec4, `count` éléments utiles */
   v4(n: string, a: Float32Array, count: number) { if (count > 0) this.gl.uniform4fv(this.loc(n), a, 0, count * 4); return this; }
+  fv(n: string, a: Float32Array) { this.gl.uniform1fv(this.loc(n), a); return this; }
   tex(n: string, unit: number, t: WebGLTexture | null, target = 0x0de1 /* TEXTURE_2D */) {
     const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(target, t); gl.uniform1i(this.loc(n), unit); return this;
   }

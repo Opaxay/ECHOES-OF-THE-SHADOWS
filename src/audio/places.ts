@@ -1,12 +1,15 @@
 /** LIEUX : l'écho de chaque espace (réponses impulsionnelles calculées, aucun fichier) et ce qu'on y entend quand rien ne se passe : un fond, des sources posées dans le décor, des évènements rares. */
 import type { MusicId, SfxId } from '../core/types';
+import { MAISONS, PLAN as ARCHE_PLAN } from '../levels/arche.room';
+import { PLAN as COUR_PLAN } from '../levels/cour.room';
 import { PLAN as DEHORS_PLAN, RESTES } from '../levels/dehors.room';
 import { LAVOIR_GEO } from '../levels/lavoir.room';
 import { PUITS_GEO } from '../levels/puits.room';
 import { PLAN as SEUIL_PLAN } from '../levels/seuil.room';
+import { CORDES, PLAN as TOITS_PLAN } from '../levels/toits.room';
 import type { ExtraId } from './bank';
 
-export type PlaceId = 'puits' | 'lavoir' | 'maison' | 'dehors';
+export type PlaceId = 'puits' | 'lavoir' | 'maison' | 'dehors' | 'toits' | 'cour' | 'arche';
 export type SpaceId = PlaceId | 'souvenir';
 export type BedId = 'fire' | 'water' | 'wind' | 'hum' | 'crowd';
 
@@ -35,6 +38,13 @@ export const SPACES: Record<SpaceId, Space> = {
   maison: { rt: [.6, .52, .42, .32, .23, .14], pre: .002, build: .004, edge: 1.1, wet: .7, early: flock(9, .004, .028, .6, 4200, 1337) },
   // rien ne renvoie le son, sauf la ville en gradins, très loin
   dehors: { rt: [.9, 1.3, 1.2, .8, .4, .2], pre: .26, build: .12, edge: 1., wet: .34, early: [[.29, .55, -.6, 2100], [.43, .42, .7, 1700], [.71, .30, -.2, 1200], [1.02, .18, .5, 900]] },
+  // en l'air entre les cheminées : quelques pans de mur répondent, chacun à sa distance, puis plus rien
+  toits: { rt: [.7, 1., .9, .6, .35, .2], pre: .11, build: .09, edge: .95, wet: .3, early: [[.061, .5, .5, 2600], [.13, .42, -.6, 2200], [.24, .32, .35, 1700], [.41, .24, -.4, 1200], [.78, .13, .2, 900]] },
+  // quatre murs de pierre, un puits de ciel : le son rebondit de l'un à l'autre et s'échappe par le haut
+  cour: { rt: [1.1, 1.3, 1.25, 1., .65, .35], pre: .02, build: .03, edge: .9, wet: .48,
+    early: [...Array.from({ length: 6 }, (_, i): Space['early'][number] => [.0352 * (i + 1), .66 ** (i + 1), i % 2 ? .65 : -.65, 5200 / (i + 1) ** .6]), ...Array.from({ length: 5 }, (_, i): Space['early'][number] => [.0229 * (i + 1), .55 * .6 ** i, i % 2 ? .15 : -.15, 5600 / (i + 1) ** .5])] },
+  // un couloir de façades qui monte : des claquements serrés d'un mur à l'autre, une traîne qui file dans la longueur
+  arche: { rt: [1.1, 1.5, 1.5, 1.2, .75, .4], pre: .014, build: .06, edge: .8, wet: .44, early: [...Array.from({ length: 8 }, (_, i): Space['early'][number] => [.0187 * (i + 1), .72 ** (i + 1), i % 2 ? .3 : -.3, 4800 / (i + 1) ** .5]), [.23, .22, -.7, 1600], [.38, .15, .7, 1200]] },
   // un souvenir n'a pas de murs
   souvenir: { rt: [4.6, 5.4, 5.2, 4.1, 2.5, 1.1], pre: .03, build: .13, edge: .25, wet: 1, early: flock(7, .03, .16, .7, 5000, 99) },
 };
@@ -53,7 +63,7 @@ export interface Place {
 }
 const s = (id: string, x: number, y: number, reach: number, gain: number, o: Partial<Source> = {}): Source => ({ id, x, y, reach, gain, ...o });
 const e = (id: ExtraId, weight: number, at: readonly Spot[], o: Partial<Happening> = {}): Happening => ({ id, weight, at, ...o });
-const P = PUITS_GEO, L = LAVOIR_GEO, M = SEUIL_PLAN, D = DEHORS_PLAN, mid = (b: { x0: number; x1: number }) => (b.x0 + b.x1) / 2;
+const P = PUITS_GEO, L = LAVOIR_GEO, M = SEUIL_PLAN, D = DEHORS_PLAN, T = TOITS_PLAN, C = COUR_PLAN, A = ARCHE_PLAN, mid = (b: { x0: number; x1: number }) => (b.x0 + b.x1) / 2;
 /**
  * Les positions viennent des plans des salles : si un décor bouge, son bruit le suit.
  * Règle : rien ne sonne qui ne soit visible (ou juste derrière un mur), et rien n'insiste sur ce qui résout une énigme.
@@ -89,12 +99,33 @@ export const PLACES: Record<PlaceId, Place> = {
     sources: [s('arbre', D.arbre.x, D.arbre.y - 60, 110, 0, { wind: true }), s('corde_linge', 500, D.nord, 90, -1, { wind: true }), ...D.breches.map((b, i) => s('breche', mid(b), D.nord - 14, 100, -2, { wind: true, rate: [1, .84][i] })), ...RESTES.map((r, i) => s('fire', r.x + 8, r.y, 22, -17, { rate: 1.5 + (i % 3) * .12 }))],
     events: [e('planches', 2, [{ x: mid(D.facade.porte), y: D.nord }], { wind: true }), e('lampions', 3, [{ x: D.arbre.x, y: D.arbre.y - 50 }], { wind: true }), e('ruban', 2, [{ x: D.arbre.x + 14, y: D.arbre.y - 40 }, { x: 470, y: D.nord }], { wind: true }), e('pierre_travaille', 1.5, [{ x: 560, y: 190 }, { x: 690, y: 190 }, { x: D.pilier.x1, y: 214 }]), e('au_loin', 1, [{ x: 260, y: -120 }, { x: 820, y: -120 }], { rare: 45 })],
   },
+  // un drap respire dans le passage, le vent siffle au coin de la tour, et la ville parle en dessous
+  toits: {
+    wind: 'fond_toits', draft: 'faitage', beds: { wind: -11 }, every: [13, 28],
+    sources: [s('drap_vent', mid(T.corde0), T.corde0.y, 120, -7, { wind: true }), s('faitage', T.tour.x0, T.nord, 150, -9, { wind: true }), s('ruelle', 10, T.ruelle.y + 30, 130, -9, { wind: true })],
+    events: [e('drap_claque', 2, [{ x: mid(T.corde0), y: T.corde0.y }], { wind: true }), e('corde_tendue', 2, CORDES.map(c => ({ x: c.mat, y: c.y }))), e('volet', 1, T.volets.map(v => ({ x: mid(v), y: T.ruelle.y })), { wind: true }), e('tuile', 1.5, [{ x: 90, y: T.ruelle.faite.y - 40 }, { x: 420, y: T.nord - 30 }, { x: 560, y: T.nord - 30 }]),
+      e('au_loin', 1, [{ x: 200, y: -120 }, { x: 700, y: -120 }], { rare: 90 })],
+  },
+  // tout le vent de la cour passe par le grand drap ; l'eau n'est plus là, son lit résonne encore
+  cour: {
+    wind: 'fond_cour', draft: 'ruelle', beds: { wind: -13 }, every: [15, 32],
+    sources: [s('drap_vent', mid(C.drap), C.drap.y, 150, -8, { wind: true, rate: .84 }), s('canal_sec', mid(C.canal), mid({ x0: C.canal.y0, x1: C.canal.y1 }), 120, -10), s('ruelle', 30, C.ouest.y + 24, 130, -9, { wind: true })],
+    events: [e('drap_claque', 2, [{ x: C.drap.x0 + 30, y: C.drap.y }, { x: C.drap.x1 - 20, y: C.drap.y }], { wind: true }), e('corde_tendue', 2, [C.mat, { x: C.corde.ax, y: C.corde.ay }]), e('coque', 1, [{ x: (C.barque.depart + C.barque.place) / 2, y: C.rail.y }], { still: true, rare: 60 }),
+      e('volet', 1, [{ x: 240, y: C.ouest.y }, { x: 774, y: C.est.y }], { wind: true }), e('tuile', 1, [{ x: 200, y: 40 }, { x: 660, y: 10 }])],
+  },
+  // la rue tire son air par le passage, près de l'arche ; derrière, la place n'a plus que le ciel
+  arche: {
+    wind: 'fond_arche', draft: 'sous_arche', beds: { wind: -13 }, every: [15, 32],
+    sources: [s('sous_arche', mid(A.passage), A.arche.n - 10, 150, -7, { wind: true }), ...MAISONS.slice(1, 5).map((m, i) => s('ruelle', m.x0 - 22, m.n + 10, 95, -11, { wind: true, rate: [1, .9, 1.08, .84][i] })), s('faitage', A.oculus.x, A.place.n - 60, 300, -9, { wind: true, rate: .8 })],
+    // ici, des coups se comptent aux portes : rien, dans le décor, ne doit frapper
+    events: [e('tuile', 2, MAISONS.map(m => ({ x: m.x1 - 20, y: m.n - 60 }))), e('pierre_travaille', 1.5, MAISONS.map(m => ({ x: m.x0 + 8, y: m.n }))), e('fond_gravats', 1, [{ x: 1350, y: 262 }, { x: 1600, y: 262 }], { rare: 50 }), e('au_loin', 1, [{ x: 300, y: -120 }, { x: 900, y: -120 }, { x: 1500, y: -120 }], { rare: 90 })],
+  },
 };
 /** Le lieu se devine à la musique demandée, à moins que le jeu ne l'annonce par `place()`. */
-export const PLACE_OF: Partial<Record<MusicId, PlaceId>> = { menu: 'puits', puits: 'puits', lavoir: 'lavoir', maison: 'maison', ciel: 'dehors' };
+export const PLACE_OF: Partial<Record<MusicId, PlaceId>> = { menu: 'puits', puits: 'puits', lavoir: 'lavoir', maison: 'maison', ciel: 'dehors', toits: 'toits', cour: 'cour', arche: 'arche' };
 /** morceau attendu dans chaque lieu, à préparer dès l'entrée */
-export const THEME: Record<PlaceId, MusicId> = { puits: 'puits', lavoir: 'lavoir', maison: 'maison', dehors: 'ciel' };
-export const placeOf = (level: string): PlaceId | null => ({ puits: 'puits', lavoir: 'lavoir', seuil: 'maison', maison: 'maison', dehors: 'dehors' } as Record<string, PlaceId>)[level] ?? null;
+export const THEME: Record<PlaceId, MusicId> = { puits: 'puits', lavoir: 'lavoir', maison: 'maison', dehors: 'ciel', toits: 'toits', cour: 'cour', arche: 'arche' };
+export const placeOf = (level: string): PlaceId | null => ({ puits: 'puits', lavoir: 'lavoir', seuil: 'maison', maison: 'maison', dehors: 'dehors', toits: 'toits', cour: 'cour', arche: 'arche' } as Record<string, PlaceId>)[level] ?? null;
 
 const BANDS = [90, 250, 600, 1400, 3200, 7500];
 /** Rendu hors ligne, sur le fil audio : le jeu ne saute pas une image. Énergie ramenée à 1. */

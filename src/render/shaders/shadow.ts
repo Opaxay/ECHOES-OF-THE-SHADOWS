@@ -1,4 +1,8 @@
+import { SUN_REACH } from '../../world/shadowcast';
+import { SIFT } from '../../world/soleil';
 import { GB_READ, HEAD } from './common';
+
+const REACH = SUN_REACH.toFixed(1);
 
 /**
  * OMBRES EXACTES. Une passe par lumière, limitée au rectangle éclairé, écrit sa visibilité dans un canal.
@@ -10,7 +14,7 @@ uniform vec4 u_light;  // xyz + portée ; portée < 0 : lumière directionnelle,
 uniform sampler3D u_vox; uniform float u_soft;
 uniform int u_nObj; uniform vec4 u_r0[16], u_r1[16], u_r2[16], u_min[16], u_max[16];
 uniform int u_nOcc; uniform vec4 u_occA[16], u_occB[16];
-uniform int u_nCloth; uniform vec4 u_cloth[8]; uniform vec4 u_clothY[8];
+uniform int u_nCloth; uniform vec4 u_cloth[8]; uniform vec4 u_clothY[8]; // y ; 1 : son ombre au sol est déjà dans le masque peint du soleil
 out vec4 o;
 
 /** Rayon p + d·t, t dans [t0, 1], dans la grille d'un modèle. */
@@ -20,9 +24,9 @@ bool hitVoxels(int i, vec3 P, vec3 D, float t0) {
   d += vec3(equal(d, vec3(0))) * 1e-6; vec3 inv = 1. / d;
   vec3 a = (u_min[i].xyz - p) * inv, b = (u_max[i].xyz - p) * inv, lo = min(a, b), hi = max(a, b);
   float t = max(t0, max(lo.x, max(lo.y, lo.z))), t1 = min(1., min(hi.x, min(hi.y, hi.z))); if (t >= t1) return false;
-  int n = int(u_min[i].w); ivec3 base = ivec3(n & 3, (n >> 2) & 3, n >> 4) * 32; vec3 up = step(0., d); float e = 1e-3 / length(d); t += e;
-  for (int k = 0; k < 72 && t < t1; k++) {
-    vec3 c = clamp(floor(p + d * t), 0., 31.); float q = floor(texelFetch(u_vox, base + ivec3(c), 0).r * 255. + .5);
+  int n = int(u_min[i].w); float top = n >= 1024 ? 63. : 31.; n &= 1023; ivec3 base = ivec3(n & 7, (n >> 3) & 7, n >> 6) * 32; vec3 up = step(0., d); float e = 1e-3 / length(d); t += e;
+  for (int k = 0; k < 130 && t < t1; k++) {
+    vec3 c = clamp(floor(p + d * t), 0., top); float q = floor(texelFetch(u_vox, base + ivec3(c), 0).r * 255. + .5);
     if (q < .5) return true;
     vec3 x = (mix(c + 1. - q, c + q, up) - p) * inv; t = max(min(x.x, min(x.y, x.z)), t) + e;
   }
@@ -44,7 +48,7 @@ bool hitOccluder(int i, vec3 P, vec3 D) {
   }
   return t1 - t0 > 1e-4;
 }
-float trace(vec3 P, vec3 N, vec3 L, int self) {
+float trace(vec3 P, vec3 N, vec3 L, int self, int sift) { // sift : 0 aucun drap ne tamise, 1 seulement ceux qui bougent, 2 tous
   vec3 D = L - P; float len = length(D);
   for (int i = 0; i < u_nOcc; i++) if (hitOccluder(i, P, D)) return 0.;
   for (int i = 0; i < u_nObj; i++) {
@@ -52,9 +56,10 @@ float trace(vec3 P, vec3 N, vec3 L, int self) {
     if (hitVoxels(i, own ? P + N * 1.1 : P, own ? L - P - N * 1.1 : D, own ? 1.6 / len : 0.)) return 0.;
   }
   float v = 1.;
-  for (int i = 0; i < u_nCloth; i++) {
+  if (sift > 0) for (int i = 0; i < u_nCloth; i++) {
+    if (sift == 1 && u_clothY[i].y > .5) continue;
     float Y = u_clothY[i].x, a = P.y - Y, b = L.y - Y; if (abs(a) < 2.6 || a * b >= 0.) continue;
-    vec3 q = P + D * (a / (a - b)); vec4 c = u_cloth[i]; if (q.x > c.x && q.x < c.y && q.z > c.z && q.z < c.w) v *= .42;
+    vec3 q = P + D * (a / (a - b)); vec4 c = u_cloth[i]; if (q.x > c.x && q.x < c.y && q.z > c.z && q.z < c.w) v *= ${SIFT};
   }
   return v;
 }
@@ -62,12 +67,13 @@ void main() {
   ivec2 v = ivec2(gl_FragCoord.xy); vec4 g2 = texelFetch(u_g2, v, 0); int kind = kindOf(g2);
   if (kind == VOID) { o = vec4(1); return; }
   vec3 P = posOf(v, g2), N = normalOf(texelFetch(u_g1, v, 0)); int self = kind == VOXEL ? int(g2.a * 255. + .5) : -1;
-  vec3 L = u_light.w < 0. ? P + u_light.xyz * 900. : u_light.xyz, D = L - P;
-  if (u_light.w > 0. && dot(D, D) > u_light.w * u_light.w) { o = vec4(1); return; }
-  float a = trace(P, N, L, self);
+  bool sun = u_light.w < 0.; int sift = !sun ? 2 : kind == CLOTH && g2.a > 0. ? 0 : 1; // deux draps l'un derrière l'autre : seul ce qui les sépare du soleil compte
+  vec3 L = sun ? P + u_light.xyz * ${REACH} : u_light.xyz, D = L - P;
+  if (!sun && dot(D, D) > u_light.w * u_light.w) { o = vec4(1); return; }
+  float a = trace(P, N, L, self, sift);
   if (u_soft > 0.) { // flamme de rayon non nul : deux points de part et d'autre, soit un seul ton de pénombre qui s'élargit avec la distance
-    vec3 s = normalize(cross(D, vec3(0, 0, 1)) + 1e-4) * u_soft * (u_light.w < 0. ? 6. : 1.);
-    a = (a * 2. + trace(P, N, L + s, self) + trace(P, N, L - s, self)) * .25;
+    vec3 s = normalize(cross(D, vec3(0, 0, 1)) + 1e-4) * u_soft * (sun ? 6. : 1.);
+    a = (a * 2. + trace(P, N, L + s, self, sift) + trace(P, N, L - s, self, sift)) * .25;
   }
   o = vec4(a);
 }`;

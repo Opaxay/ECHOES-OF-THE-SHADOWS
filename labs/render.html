@@ -17,6 +17,9 @@
 import { createRenderer } from '/src/render/index.ts';
 import { MODELS } from '/src/art/models/index.ts';
 import { castMask } from '/src/world/shadowmask.ts';
+import { ERASE, ERASE_SOFT, eraseBy, erasers, frontLight, sunLight } from '/src/world/soleil.ts';
+import { hang } from '/src/art/drap.ts';
+import { audible, soundLight, soundWave } from '/src/world/son.ts';
 import { PUPPET_ANIMS, updatePuppet } from '/src/puppets/index.ts';
 
 const $ = id => document.getElementById(id), canvas = $('vue');
@@ -59,6 +62,7 @@ const heros = { x: 420, y: 300 }, lanterne = { x: 430, y: 304, z: 18, on: 1, lib
 const obj = (uid, model, x, y, z = 0, yaw = 0, flip = 0) => ({ uid, model, pos: { x, y, z }, yaw, flip, castsShadow: true, visible: true });
 const brasero = (id, x, y, z = 26) => ({ id, pos: { x, y, z }, radius: 170, color: [1, .56, .26], intensity: 1.05, flicker: .6, castsShadow: true });
 
+const labo = { screens: scene.screens, occluders: scene.occluders, ambience: scene.ambience };
 /** Scènes nommées : chacune isole un effet à juger. */
 const SCENES = {
   chaise() { heros.x = 470; heros.y = 300; Object.assign(lanterne, { x: 470, y: 268, z: 10 }); scene.objects = [obj(1, 'chaise', 470, 232)]; scene.cam = { x: 230, y: 90 }; },
@@ -68,21 +72,29 @@ const SCENES = {
   braseros() { scene.lights = [brasero('b1', 200, 250), brasero('b2', 520, 230)]; heros.x = 360; heros.y = 300; Object.assign(lanterne, { x: 366, y: 303, z: 18 }); scene.objects = [obj(1, 'chaise', 260, 222, 0, 3), obj(2, 'bois_cerf', 470, 210), obj(3, 'cage', 566, 214)]; scene.cam = { x: 120, y: 80 }; },
   habitants() { heros.x = 190; heros.y = 262; Object.assign(lanterne, { x: 200, y: 262, z: 18 }); scene.cam = { x: 20, y: 30 }; scene.puppets = [marionnette('mere', 236), marionnette('enfant', 204), marionnette('chien', 160)]; },
   theatre() { heros.x = 440; heros.y = 268; Object.assign(lanterne, { x: 380, y: 292, z: 12 }); scene.objects = [obj(1, 'chaise', 386, 252, 0, 1)]; scene.puppets = [marionnette('mere', 160, { facing: 1 }), marionnette('enfant', 470, { facing: -1 }), marionnette('chien', 505, { facing: -1 }), marionnette('gisant', 350, { screenId: 'drap', z: 12 })]; scene.cam = { x: 130, y: 60 }; },
+  cordes() { contreJour(); scene.objects = [obj(1, 'echelle_toit', 360, 196, 16), obj(2, 'cage', 300, 198, 30)]; tendre({ y: 270, x0: 268, x1: 420, z0: 2, z1: 92 }); heros.x = 452; heros.y = 296; Object.assign(lanterne, { x: 461, y: 299, z: 18 }); },
+  effacement() { contreJour(); scene.objects = [obj(1, 'echelle_toit', 396, 196, 16), obj(2, 'chaise', 330, 236, 12), obj(3, 'manteau', 382, 292, 14)]; tendre({ y: 262, x0: 262, x1: 490, z0: 3, z1: 100 }, 5); scene.puppets = [marionnette('enfant', 288, { screenId: 'toile' })]; heros.x = 480; heros.y = 322; Object.assign(lanterne, { x: 376, y: 326, z: 26 }); },
   eau() { heros.x = 300; heros.y = 326; Object.assign(lanterne, { x: 312, y: 328, z: 18 }); scene.objects = [obj(1, 'chaise', 250, 326, 0, 1)]; scene.cam = { x: 60, y: 150 }; },
 };
+/** Le soleil de l'autre côté : très bas, au nord. Un drap mobile en travers. */
+function contreJour() { Object.assign(scene.ambience, { ambient: [.62, .4, .5], ambientGround: [.5, .32, .46], sunDir: { x: .1, y: -.965, z: .24 }, sunColor: [1.5, .82, .38], fog: [.9, .5, .3], fogAmount: .12 }); scene.cam = { x: 120, y: 90 }; scene.occluders = []; }
+let toile = null; function tendre(s, graine = 1) { toile = hang(s, graine); scene.screens = [...labo.screens.filter(e => e.id !== 'drap'), { id: 'toile', cloth: true, sunny: true, ...s }]; }
 const ANIMS = Object.fromEntries(Object.entries(PUPPET_ANIMS).map(([k, v]) => [k, Object.keys(v)[0]]));
 const marionnette = (kind, x, o = {}) => ({ kind, x, z: 0, screenId: 'mur', scale: 1, facing: 1, anim: ANIMS[kind], animTime: 1, alpha: 1, eyes: .8, dread: 0, ...o });
 function charger(nom) {
   Object.assign(scene, { lights: [], objects: [], puppets: [], belief: [], particles: [], time: 3, post: post(), heroShadow: { pos: heros, strength: 0, nature: 0 } });
-  Object.assign(scene.ambience, { ambient: [.24, .20, .42], ambientGround: [.15, .11, .27], sunColor: [0, 0, 0], fogAmount: 0, shafts: [], echo: 0 }); lanterne.on = 1; if (scene.roomId !== 'labo') { scene.roomId = 'labo'; Object.assign(scene, labo); R.loadRoom(LABO); } SCENES[nom]();
+  Object.assign(scene.ambience, { ambient: [.24, .20, .42], ambientGround: [.15, .11, .27], sunColor: [0, 0, 0], fogAmount: 0, shafts: [], echo: 0 }); lanterne.on = 1; toile = null; delete scene.sonar; Object.assign(scene, labo, { ambience: scene.ambience }); scene.ambience.sunDir = { x: .62, y: .30, z: .30 }; if (scene.roomId !== 'labo') { scene.roomId = 'labo'; Object.assign(scene, labo); R.loadRoom(LABO); } SCENES[nom]();
 }
 function composer() {
   const base = scene.lights.filter(l => l.id !== 'lantern');
   scene.lights = [{ id: 'lantern', pos: { x: lanterne.x, y: lanterne.y, z: lanterne.z }, radius: 165, color: [1, .72, .40], intensity: lanterne.on, flicker: .35, castsShadow: true }, ...base];
   scene.heroShadow.pos = heros; const clip = SETS?.hero?.idle_s, f = clip ? clip.frames[Math.floor(scene.time * clip.fps) % clip.frames.length] : HEROS;
   scene.sprites = [{ frame: f, x: heros.x, y: heros.y }]; if (Math.hypot(lanterne.x - heros.x, lanterne.y - heros.y) > 24 || !clip) scene.sprites.push({ frame: LAMPE, x: lanterne.x, y: lanterne.y, z: Math.max(0, lanterne.z - 6) });
+  if (toile) scene.sprites.push(toile);
 }
-function dessiner(dt = 0) { composer(); for (const p of scene.puppets) updatePuppet(p, dt); R.render(scene); }
+/** Sous la cloche : `bruits` = [x, y, z, force, âge]. Le héros n'a plus de lanterne, et le son ne le dessine pas. */
+function sonar(bruits, chaleur = [], k = 1, o = {}) { scene.sonar = { k, waves: bruits.map(([x, y, z, p, t]) => soundWave({ x, y, z }, p, t)).filter(audible), heat: chaleur.map(([x, y, z, r, f = 1]) => ({ pos: { x, y, z }, r, k: f })), ...o }; }
+function dessiner(dt = 0) { composer(); if (scene.sonar) { scene.sprites[0].mute = true; if (scene.sonar.k === 1) scene.sprites = scene.sprites.filter(f => f.frame !== LAMPE); } for (const p of scene.puppets) updatePuppet(p, dt); R.render(scene); }
 
 await R.init(canvas);
 const LABO = { id: 'labo', w: 720, h: 430, albedo: 'labs/assets/render.albedo.png', geo: 'labs/assets/render.geo.png', mat: 'labs/assets/render.mat.png', sun: 'labs/assets/render.sun.png' };
@@ -90,7 +102,6 @@ await R.loadRoom(LABO);
 const taille = () => R.resize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio); addEventListener('resize', taille); taille();
 /** Les vraies salles du jeu, dès qu'elles existent. */
 const SALLES = {}; for (const [f, m] of Object.entries(import.meta.glob('/src/levels/*.room.ts'))) for (const v of Object.values(await m())) if (v?.art && v.ambience) SALLES[v.id] = v;
-const labo = { screens: scene.screens, occluders: scene.occluders, ambience: scene.ambience };
 async function salle(id, x, y, cam) {
   const d = SALLES[id]; await R.loadRoom(d.art); charger('chaise'); Object.assign(scene, { roomId: id, screens: d.screens, occluders: d.occluders.slice(0, 16), objects: [], lights: d.lights.map(l => ({ ...l })), ambience: structuredClone(d.ambience) });
   heros.x = x; heros.y = y; Object.assign(lanterne, { x: x + 9, y: y + 3, z: 18, on: 1 }); scene.cam = cam ?? { x: Math.max(0, Math.min(d.art.w - 480, x - 240)), y: Math.max(0, Math.min(d.art.h - 270, y - 160)) };
@@ -136,5 +147,18 @@ function mesurer(o, L, cible, cam) {
   }
   return { image: g, calcul: c, pixels: vus, ombre: plein, ecarts: faux, lampe: lum };
 }
-window.__lab = { mesurer, salle, SALLES, scene, heros, lanterne, charger, dessiner, R, obj, marionnette, SCENES, MODELS, SETS, PUPPET_ANIMS };
+/** Même contrôle pour l'ombre du soleil sur la toile : ce que l'image montre de noir contre ce que le jeu y lit, lampes comprises. Le bord effacé a un fondu : il est compté à part. */
+function mesurerSoleil(cell = 1) {
+  const e = scene.screens.find(q => q.id === 'toile'), rect = { x: e.x0 + 4, y: e.z0 + 6, w: e.x1 - e.x0 - 8, h: e.z1 - e.z0 - 12 }, objects = scene.objects, vide = objects.map(o => ({ ...o, castsShadow: false }));
+  const avec = lire(); const lampes = scene.lights.filter(l => l.id === 'lantern'); scene.objects = vide; scene.occluders = []; const sans = lire(); scene.objects = objects;
+  const m = castMask({ light: sunLight(scene.ambience.sunDir, e.y, rect), objects, occluders: [], target: { kind: 'wall', y: e.y, rect }, cell }), tout = m.bits.slice(); for (const l of erasers(lampes, e, rect)) eraseBy(m, l, e.y, rect, cell, objects, []);
+  let faux = 0, fondu = 0, bord = 0, vus = 0, noir = 0; const at = (b, c, r) => c >= 0 && r >= 0 && c < m.w && r < m.h && b[r * m.w + c], lisiere = (b, c, r) => [-1, 0, 1].some(i => [-1, 0, 1].some(j => at(b, c + i, r + j) !== at(b, c, r)));
+  for (let r = 0; r < m.h; r++) for (let c = 0; c < m.w; c++) {
+    const n = r * m.w + c, sx = rect.x + c - scene.cam.x, sy = e.y - rect.y - r - 1 - scene.cam.y, i = (sy * 480 + sx) * 4, a = avec[i] + avec[i + 1] + avec[i + 2], b = sans[i] + sans[i + 1] + sans[i + 2];
+    if (tout[n]) vus++; if (m.bits[n]) noir++; if (a < b * .5 === (m.bits[n] === 1)) continue;
+    if (lampes.some(l => Math.abs(frontLight(l, rect.x + c + .5, e.y, rect.y + r + .5) - ERASE) <= ERASE_SOFT)) fondu++; else if (lisiere(m.bits, c, r) || lisiere(tout, c, r)) bord++; else faux++;
+  }
+  return { ombre: vus, visible: noir, ecartsDansLeFondu: fondu, ecartsAuBord: bord, ecartsFrancs: faux };
+}
+window.__lab = { sonar, soundWave, soundLight, mesurerSoleil, tendre, contreJour, hang, mesurer, salle, SALLES, scene, heros, lanterne, charger, dessiner, R, obj, marionnette, SCENES, MODELS, SETS, PUPPET_ANIMS };
 </script></html>

@@ -10,6 +10,8 @@ export interface Options {
   bright: number;
   fullscreen: boolean;
   rumble: boolean;
+  /** gestes maintenus (voiler, lever) : un appui les tient, le suivant les lâche */
+  latch: boolean;
   /** secousses de caméra coupées */
   reduceShake: boolean;
   /** éclairs, battements et scintillements adoucis */
@@ -22,7 +24,7 @@ export interface Options {
 const STORE = 'echoes.options';
 const defaults = (): Options => ({
   lang: typeof navigator !== 'undefined' && /^fr/i.test(navigator.language) ? 'fr' : 'en',
-  master: .8, music: .8, sfx: .9, bright: .5, fullscreen: false, rumble: true, reduceShake: false,
+  master: .8, music: .8, sfx: .9, bright: .5, fullscreen: false, rumble: true, latch: false, reduceShake: false,
   reduceFlash: typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches, scale: 'auto', pad: 'auto',
 });
 export function loadOptions(): Options {

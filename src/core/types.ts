@@ -50,9 +50,19 @@ export interface VoxelModel {
   emissive?: Record<number, number>;
   /** taille d'un voxel en px du monde. Défaut 1. */
   scale?: number;
+  /** côté de la grille, défaut VOX */
+  size?: number;
+  /** le même objet deux fois plus fin (grille double, voxels de moitié), pour ceux de plus de 32 px : images et ombres le prennent, la physique se contente du gros */
+  fine?: VoxelModel;
 }
-export type ItemId = 'balle' | 'chaise' | 'cerfvolant' | 'manteau' | 'seau' | 'pot' | 'bois_cerf' | 'cage' | 'chandelier' | 'branche';
-export type PropId = 'poupee' | 'panier' | 'patere' | 'tas_puits' | 'brasero' | 'roue' | 'cruche' | 'bougie';
+export type ItemId = 'balle' | 'chaise' | 'cerfvolant' | 'manteau' | 'seau' | 'pot' | 'bois_cerf' | 'cage' | 'chandelier' | 'branche'
+  // épisode 2 : drap plié (il se tend sur une corde), manteau d'homme, chapeau à large bord
+  | 'drap' | 'grand_manteau' | 'chapeau';
+export type PropId = 'poupee' | 'panier' | 'patere' | 'tas_puits' | 'brasero' | 'roue' | 'cruche' | 'bougie'
+  // épisode 2 : échelle de couvreur ; barque sur ses tréteaux ; les affaires d'un homme, assemblées debout ; lampe à huile d'appui de fenêtre
+  | 'echelle_toit' | 'barque' | 'tas_barque' | 'lampe_fenetre'
+  // le petit tas de la niche, dans la maison
+  | 'tas_niche';
 /** 0 = debout, 1 = à l'envers, 2 = couché (haut du modèle vers +x local) */
 export type Flip = 0 | 1 | 2;
 /** Orientation : 16 pas de 22,5°, sens horaire vu de dessus. */
@@ -74,13 +84,15 @@ export type Occluder =
   | { kind: 'cyl'; x: number; y: number; r: number; z0: number; z1: number; noSupport?: boolean };
 
 /** Plan de projection : mur ou drap tendu. Les habitants-ombres y vivent, les ombres composées s'y lisent. */
-export interface Screen { id: string; y: number; x0: number; x1: number; z0: number; z1: number; cloth?: boolean }
+export interface Screen { id: string; y: number; x0: number; x1: number; z0: number; z1: number; cloth?: boolean; /** le soleil le frappe par derrière : les ombres du soleil s'y lisent (findShape avec `sun`) */ sunny?: boolean }
 
 export interface Ambience {
   ambient: RGB; ambientGround: RGB;
   sunDir: Vec3; sunColor: RGB;         // sunDir pointe VERS le soleil
   /** canal du masque `sun` à lire (défaut 'r') : une salle peut peindre deux états de son soleil */
   sunChannel?: 'r' | 'g';
+  /** force d'une lampe de face contre l'ombre que le soleil pose sur un drap (défaut 1) ; moins : en plein jour, elle ne l'efface que de tout près */
+  sunWash?: number;
   fog: RGB; fogAmount: number;
   shafts: Shaft[];
   /** étalonnage : 0 = présent, 1 = écho (passé) */
@@ -110,6 +122,8 @@ export interface RoomDef {
   ambience: Ambience;
   lights: Light[];
   spawn: Record<string, Vec2>;
+  /** un coin noir et perché (y : devant le mur, z : hauteur) où quelqu'un se tient sans jamais se montrer ; absent, le coeur en choisit un */
+  guet?: Vec3;
   /** matière du sol pour les pas, par polygone ; sinon 'stone' */
   floors?: { poly: Vec2[]; mat: FloorMat }[];
   drips?: Vec3[]; motes?: number;
@@ -119,7 +133,11 @@ export interface RoomDef {
 export type FloorMat = 'stone' | 'water' | 'wood' | 'cloth' | 'dirt' | 'shadow';
 
 // ───────────────────────── HABITANTS-OMBRES (marionnettes articulées) ─────────────────────────
-export type PuppetKind = 'chien' | 'enfant' | 'mere' | 'gisant' | 'eteigneur' | 'laveuse' | 'balle';
+export type PuppetKind = 'chien' | 'enfant' | 'mere' | 'gisant' | 'eteigneur' | 'laveuse' | 'balle'
+  // épisode 2 : la femme à la fenêtre, son fils, les gens de la rue (`forme` choisit lequel), une petite lampe que personne ne tient
+  | 'vieille' | 'fils' | 'voisin' | 'lampe'
+  // l'ombre de celui qui marchait la lampe à la main (`forme` : ce qu'il porte)
+  | 'passeur';
 export interface PuppetPose { [joint: string]: number }
 export interface Puppet {
   kind: PuppetKind;
@@ -140,11 +158,32 @@ export interface Puppet {
   lookAt?: { x: number; z: number };
   /** angle (rad) de ce qui roule */
   tour?: number;
+  /** variante d'un personnage qui en a plusieurs (voisin) */
+  forme?: number;
+  /** ce que notre ombre porte sur la tête ou au dos, -1 (cornes) .. +1 (ailes), et qui tombe en cendre quand on revient à 0 */
+  mue?: number;
+  /** allure du geste : 1 = normale, 0 = arrêté. Les étoffes, elles, gardent leur temps */
+  allure?: number;
 }
 
 // ───────────────────────── CE QUE LE RENDU REÇOIT CHAQUE IMAGE ─────────────────────────
-export interface DrawSprite { frame: Frame; x: number; y: number; z?: number; flipX?: boolean; tint?: RGB; alpha?: number; /** caché par un pilier ou un drap, il se devine en trame au travers */ through?: boolean }
+export interface DrawSprite { frame: Frame; x: number; y: number; z?: number; flipX?: boolean; tint?: RGB; alpha?: number; /** caché par un pilier ou un drap, il se devine en trame au travers */ through?: boolean; /** drap tendu qu'on peut déplacer : sa matière est du tissu, les ombres s'y lisent comme sur un drap peint ; poser l'écran du même endroit avec World.setScreen */ cloth?: boolean; /** le son ne le dessine pas : sous la cloche, un vide à sa place (le héros) */ mute?: boolean }
 export interface Particle { x: number; y: number; z: number; size: number; color: RGB; alpha: number; glow: number }
+/** Un bruit qui dessine. `pos` : d'où il part (jamais dans un mur). `r` : chemin fait par le front en px, sans plafond (r / age = sa vitesse). `power` 0..1. Rien au-delà de `reach` px. Voir src/world/son.ts, qui les fabrique. */
+export interface SoundWave { pos: Vec3; r: number; power: number; age: number; reach: number }
+/**
+ * La vue sous la cloche : noir complet, et chaque bruit y trace les arêtes qu'il touche. Un bruit est une lampe : ce qui se dresse sur son chemin laisse un trou noir derrière lui.
+ * `k` : 0 vue normale, 1 vue sous la cloche ; entre les deux, le bord du bronze passe devant les yeux.
+ */
+export interface Sonar {
+  k: number;
+  waves: SoundWave[];          // 8 au maximum
+  /** points tièdes et flous, vus à travers tout : braises, lampes, géants */
+  heat: { pos: Vec3; r: number; k: number }[]; // 12 au maximum
+  /** « réduire les flashs » : le front ne claque plus, il monte */
+  soft?: boolean;
+}
+
 export interface Scene {
   roomId: string;
   cam: Vec2;                   // coin haut-gauche, en px monde (peut être fractionnaire, le rendu arrondit)
@@ -159,6 +198,8 @@ export interface Scene {
   particles: Particle[];
   /** silhouette attendue qui « prend vie » : contour lumineux sur un écran ou au sol, 0..1 */
   belief: { amount: number; rect: Rect; onFloor: boolean }[];
+  /** absent : on ne porte pas la cloche */
+  sonar?: Sonar;
   /** l'ombre naissante du héros : voir docs/SPOILERS.md. strength ~0..0.2, nature -1 (cornes) .. +1 (ailes) */
   heroShadow: { pos: Vec2; strength: number; nature: number };
   post: { fade: number; fadeColor: RGB; shake: number; jolt?: number; flash: number; vignette: number; snuff: number; echoWave: number; desat: number };
@@ -198,6 +239,8 @@ export interface InputState {
   pressed(a: Action): boolean; // vrai une seule mise à jour
   released(a: Action): boolean;
   device: 'kbm' | 'pad';
+  /** secondes depuis le dernier vrai geste ; un stick qui dérive ou une souris qui tremble sur la table n'en sont pas */
+  readonly idle: number;
 }
 export interface Input extends InputState {
   attach(canvas: HTMLElement, toView: (x: number, y: number) => Vec2): void;
@@ -208,7 +251,7 @@ export interface Input extends InputState {
 }
 
 // ───────────────────────── AUDIO ─────────────────────────
-export type MusicId = 'menu' | 'puits' | 'lavoir' | 'maison' | 'theatre' | 'veilleur' | 'echo' | 'ciel' | 'silence';
+export type MusicId = 'toits' | 'cour' | 'arche' | 'matin' | 'menu' | 'puits' | 'lavoir' | 'maison' | 'theatre' | 'veilleur' | 'echo' | 'ciel' | 'silence';
 export type SfxId =
   | 'step_stone' | 'step_water' | 'step_wood' | 'step_cloth' | 'step_dirt' | 'step_shadow'
   | 'lantern_light' | 'lantern_put' | 'lantern_take' | 'lantern_veil' | 'lantern_snuff'
@@ -224,7 +267,17 @@ export type SfxId =
   // gestes du héros : lever et baisser la lanterne, sac, carnet, main posée sur une chose, prise d'un barreau, genou, relevé, réception, objet refusé ou lâché
   | 'lantern_raise' | 'lantern_lower' | 'bag_open' | 'bag_close' | 'journal_close' | 'touch' | 'grip' | 'kneel' | 'rise' | 'land' | 'item_refuse' | 'item_drop'
   // manteau d'un demi-tour vif ; anse et verre qui balancent au départ et à l'arrêt de la marche
-  | 'cape' | 'lantern_swing';
+  | 'cape' | 'lantern_swing'
+  // cuillère contre un bol ; cloche fêlée, une note fausse ; coup d'adulte sur du bois
+  | 'spoon' | 'bell_cracked' | 'knock_loud'
+  // la rue : drap qu'on tend et qu'on décroche, corde qui file, volets qui claquent de proche en proche, volet qui s'ouvre, lampe qu'on souffle, poutre qu'on lève, girouette, pierres sous le pied, foule qui retient son souffle
+  | 'sheet_on' | 'sheet_off' | 'rope' | 'shutters' | 'shutter_open' | 'blow_out' | 'beam' | 'vane' | 'pebbles' | 'gasp'
+  // la femme à la fenêtre (1-2 attente, 3 surprise, 4 inquiète) et son fils (1-2 appel, 3 content) : choisir avec `takes`
+  | 'old_voice' | 'old_joy' | 'man_call'
+  // la laveuse du souvenir : un cri à elle
+  | 'washer_scream'
+  // l'enfant appelle, toujours les deux mêmes notes. Prises 1-2 joyeux, 3-4 derrière une porte, 5-6 tout bas, 7-8 dehors, tout près : choisir avec `takes`
+  | 'child_two';
 /**
  * SILENCE VOULU : le monde se coupe pour faire ressentir. `depth` 1 = plus rien du tout. `fade` en s, 0 = coupure nette, queue de réverbération comprise.
  * `keep` : ce qui reste audible ; 'corps' = pas, manteau, anse de la lanterne, gestes des mains.
@@ -232,7 +285,7 @@ export type SfxId =
 export interface Silence { depth: number; fade: number; keep?: readonly (SfxId | 'corps')[] }
 /** Le silence tient tant que le héros est dans `rect` ; `back` = temps du retour des sons (s) ; `once` : ne sert qu'une fois par partie ; `after` : secondes à y rester d'abord, pour qu'un simple passage n'éteigne rien. */
 export interface SilenceZone extends Silence { id: string; rect: Rect; back: number; once?: boolean; after?: number }
-export interface SfxOpts { /** surface touchée : un objet posé ou lâché sonne aussi selon elle */ on?: FloorMat; x?: number; y?: number; gain?: number; rate?: number; delay?: number; /** prises permises (1..n), quand elles n'ont pas toutes la même humeur : mother_voice 1-2 tendre, 3-4 inquiète, 5-6 suppliante */ takes?: readonly number[]; /** objet manipulé : item_take, item_put, item_rotate, item_flip sonnent selon sa matière */ of?: ItemId | PropId }
+export interface SfxOpts { /** surface touchée : un objet posé ou lâché sonne aussi selon elle */ on?: FloorMat; x?: number; y?: number; gain?: number; rate?: number; delay?: number; /** prises permises (1..n), quand elles n'ont pas toutes la même humeur : mother_voice 1-2 tendre, 3-4 inquiète, 5-6 suppliante */ takes?: readonly number[]; /** tel quel, contre l'oreille : ni salle, ni souvenir, ni distance ; aucun silence voulu ne le retient */ dry?: boolean; /** objet manipulé : item_take, item_put, item_rotate, item_flip sonnent selon sa matière */ of?: ItemId | PropId }
 export interface AudioEngine {
   unlock(): Promise<void>;     // au premier geste du joueur
   music(id: MusicId, fade?: number): void;
@@ -242,9 +295,11 @@ export interface AudioEngine {
   hush?(s: Silence | null, back?: number): void;
   /** 0 = présent, 1 = souvenir : étouffe et désaccorde le présent */
   echo(v: number): void;
+  /** la petite cloche sur la tête : 0 tête nue, 1 dessous. Appelé seulement quand il change ; de l'un à l'autre en 0,35 s */
+  helm?(k: number): void;
   sfx(id: SfxId, o?: SfxOpts): void;
   /** boucles spatialisées : flamme, eau, vent, souffle... */
-  loop(key: string, id: SfxId | 'fire' | 'water' | 'wind' | 'hum' | 'crowd', o: SfxOpts | null): void;
+  loop(key: string, id: SfxId | 'fire' | 'water' | 'wind' | 'hum' | 'crowd' | 'note', o: SfxOpts | null): void;
   listener(x: number, y: number): void;
   volumes(v: { master: number; music: number; sfx: number }): void;
   update(dt: number): void;
@@ -255,11 +310,13 @@ export interface AudioEngine {
 // ───────────────────────── RECONNAISSANCE DES OMBRES (CPU) ─────────────────────────
 /** Masque binaire d'ombre échantillonné sur un rectangle d'un écran ou du sol. */
 export interface ShadowMask { w: number; h: number; bits: Uint8Array; /** 1 = ombre effacée parce que la lampe ne porte pas jusque-là ; absent si rien n'est coupé */ faded?: Uint8Array }
-export interface ShadowQuery { light: Light; objects: PlacedObject[]; occluders: Occluder[];
+export interface ShadowQuery { /** portée infinie (radius: Infinity) : le soleil, posé très loin dans sa direction */ light: Light; objects: PlacedObject[]; occluders: Occluder[];
   /** mur : rect en (x, z) avec y = plan ; sol : rect en (x, y) avec z = 0 */
   target: { kind: 'wall'; y: number; rect: Rect } | { kind: 'floor'; rect: Rect }; cell: number }
 /** x = milieu, z = pied visible (relatifs au rectangle dans matchShape, au monde dans World.findShape) ; tailles visibles en px */
 export interface ShapeMatch { score: number; scale: number; x: number; z: number; heightPx: number; widthPx?: number }
 
 // ───────────────────────── NIVEAUX ─────────────────────────
-export interface SaveData { version: 1; level: string; checkpoint: string; bag: ItemId[]; grace: number; flags: Record<string, number>; journal: string[]; playSeconds: number }
+export interface SaveData { version: 1; level: string; checkpoint: string; bag: ItemId[]; grace: number; flags: Record<string, number>; journal: string[]; playSeconds: number;
+  /** petits enregistrements de la partie, relus bien plus tard : suites de nombres, une par nom. Voir src/world/traces.ts */
+  traces?: Record<string, number[]> }

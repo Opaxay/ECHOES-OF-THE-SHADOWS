@@ -3,18 +3,43 @@ import { posedBounds, toGrid, YAW_STEP } from '../art/models/pose';
 import { distanceField } from '../art/models/ray';
 import type { GL } from './gl';
 
-const TX = 4, TY = 4, TZ = 2; // 32 modèles au plus, texture 128x128x64 (sous le minimum garanti de 256)
+/** Côté de l'atlas, en tuiles de VOX voxels : 256 texels, ce que toute carte WebGL2 accepte. En hauteur, il ne prend que ce qu'il faut (4 Mo par double étage). */
+const T = 8;
+export const ATLAS_TILES = T * T * T;
+/** Ajouté au numéro de tuile d'un modèle fin, deux fois plus grand dans les trois sens. */
+const FINE = 1024;
+/** L'ombre se lit dans le double fin quand il existe : même objet, bords au pixel près. */
+export const shadowModel = (m: VoxelModel): VoxelModel => m.fine ?? m;
+
+/** Place de chaque modèle : numéro de sa première tuile. Les grands d'abord, sur les coins pairs ; les petits bouchent les tuiles restantes. */
+export function packModels(models: readonly VoxelModel[]): { at: number[]; big: boolean[]; tiles: number; floors: number } {
+  const used = new Set<number>(), big = models.map(m => (shadowModel(m).size ?? VOX) > VOX), at: number[] = []; let floors = 0;
+  for (const n of models.map((_, i) => i).sort((a, b) => Number(big[b]) - Number(big[a]))) {
+    const k = big[n] ? 2 : 1; let p = -1;
+    for (let z = 0; z < T && p < 0; z += k) for (let y = 0; y < T && p < 0; y += k) for (let x = 0; x < T && p < 0; x += k) if (!used.has(x + T * (y + T * z))) p = x + T * (y + T * z);
+    if (p < 0) throw new Error('trop de modèles voxel');
+    for (let c = 0; c < k; c++) for (let b = 0; b < k; b++) for (let a = 0; a < k; a++) used.add(p + a + T * (b + T * c));
+    at[n] = p; floors = Math.max(floors, Math.floor(p / (T * T)) + k);
+  }
+  return { at, big, tiles: used.size, floors };
+}
 
 /** Modèles rangés dans une texture 3D : chaque texel porte la distance au voxel plein le plus proche (0 = plein). */
 export class VoxelAtlas {
   readonly tex: WebGLTexture;
+  /** par modèle : le numéro de sa première tuile, à donner au shader */
+  readonly tile: number[] = [];
   constructor(gl: GL, models: readonly VoxelModel[]) {
-    if (models.length > TX * TY * TZ) throw new Error('trop de modèles voxel');
+    const { at, big, floors } = packModels(models);
     this.tex = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_3D, this.tex);
-    gl.texStorage3D(gl.TEXTURE_3D, 1, gl.R8, TX * VOX, TY * VOX, TZ * VOX);
+    gl.texStorage3D(gl.TEXTURE_3D, 1, gl.R8, T * VOX, T * VOX, Math.max(1, floors) * VOX);
     for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D, p, gl.NEAREST);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    models.forEach((m, n) => gl.texSubImage3D(gl.TEXTURE_3D, 0, (n % TX) * VOX, (Math.floor(n / TX) % TY) * VOX, Math.floor(n / (TX * TY)) * VOX, VOX, VOX, VOX, gl.RED, gl.UNSIGNED_BYTE, distanceField(m)));
+    models.forEach((m, n) => {
+      const p = at[n]!, span = big[n] ? 2 * VOX : VOX;
+      gl.texSubImage3D(gl.TEXTURE_3D, 0, (p % T) * VOX, (Math.floor(p / T) % T) * VOX, Math.floor(p / (T * T)) * VOX, span, span, span, gl.RED, gl.UNSIGNED_BYTE, distanceField(shadowModel(m)));
+      this.tile[n] = p + (big[n] ? FINE : 0);
+    });
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
   }
 }

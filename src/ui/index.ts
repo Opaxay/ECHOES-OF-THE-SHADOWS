@@ -7,18 +7,18 @@
  *   CADRAGE       ui.onOptions = layout (appelé aussitôt, puis à chaque réglage), et layout au redimensionnement de la fenêtre :
  *                 const r = ui.fit(innerWidth, innerHeight, devicePixelRatio)            place uiCanvas (en position: fixed) et rend
  *                 { x, y, w, h } en px CSS : donner la même place et la même taille au canvas du jeu, puis renderer.resize(r.w, r.h, dpr)
- *   ÉCRAN TITRE   ui.openTitle({ canContinue })            une fois
- *                 à chaque pas : input.update(); const c = ui.updateTitle(DT)            -> 'continue' | 'new' | 'quit' | null
+ *   ÉCRAN TITRE   ui.openTitle({ canContinue, chapters })  une fois ; chapters : un booléen par épisode écrit, vrai s'il a déjà été atteint
+ *                 à chaque pas : input.update(); const c = ui.updateTitle(DT)            -> 'continue' | 'new' | 'quit' | { chapter } | null
  *                 à chaque image : ui.drawTitle()          opaque : inutile de rendre le monde derrière
  *                 La réponse arrive quand l'écran est NOIR : charger alors le niveau, le jeu ouvre son propre fondu.
- *   EN JEU        à chaque pas : input.update(); const c = ui.update(DT)                 -> 'resume' | 'title' | null
+ *   EN JEU        à chaque pas : input.update(); const c = ui.update(DT)                 -> 'resume' | 'title' | 'next' | null
  *                 if (!ui.blocking) { world.update(DT); if (input.pressed('pause') || input.takeBlur()) ui.openPause();
  *                                     else if (input.pressed('journal')) ui.openJournal(journal); }
  *                 à chaque image : renderer.render(scene); ui.drawHud(world, scene.cam)  dessine aussi pause, carnet, carton de fin
  *   TOUCHES       ui.showHint('lantern', { x, y, z })      l'icône apparaît au-dessus du point (défaut : au-dessus du héros) et reste
  *                 jusqu'à ce que le joueur fasse le geste ; ensuite l'action n'est plus jamais montrée. Peut être appelé à chaque pas
  *                 tant que c'est utile ; un seul appel tient 7 s. 'move' et 'aim' dessinent les touches de marche et de visée.
- *   FIN           ui.endCard()                             carton de fin d'épisode, puis ui.update rend 'title'
+ *   FIN           ui.endCard({ episode, next })            carton de fin, un geste, un court noir, puis ui.update rend 'next' (il y a une suite) ou 'title'
  *   CONFORT       ui.options.reduceShake / reduceFlash : à respecter dans post.shake / post.flash.
  *   LIVRE         ui.drawHud(world) lit world.journal : à chaque croquis ajouté, le livre monte seul au bord de l'image avec sa touche,
  *                 puis son signet dépasse tant qu'un dessin n'a pas été regardé. On l'ouvre aussi depuis la pause.
@@ -44,7 +44,7 @@ import { drawIcon, iconWidth } from './icons';
 import { Journal } from './journal';
 import { Menus } from './menus';
 import { canFull, fitView, lastFull, loadOptions, saveOptions, type Fit, type Options } from './options';
-import { tr, type Key } from './strings';
+import { endOf, ROMAN, tr, type Key } from './strings';
 import { sketchId } from './sketches';
 import { Accueil, type Acte } from './accueil';
 import { Enseigne, flammeche } from './enseigne';
@@ -54,8 +54,9 @@ export type { Fit, Options };
 
 /** Action montrée au joueur ; 'move' et 'aim' dessinent l'ensemble de touches ou le stick. */
 export type HintId = Action | 'move' | 'aim';
-export type TitleChoice = 'continue' | 'new' | 'quit';
-export type OverlayChoice = 'resume' | 'title';
+/** `chapter` : rang dans la liste donnée à openTitle */
+export type TitleChoice = 'continue' | 'new' | 'quit' | { chapter: number };
+export type OverlayChoice = 'resume' | 'title' | 'next';
 /** Ce que l'interface lit du monde : `World` convient tel quel. `hand` : objet sorti du sac et son orientation, par emplacement. */
 export interface HudWorld { player: { pos: Vec2; z: number; bag: (ItemId | null)[]; slot: number; frozen?: boolean }; hand?: { out: boolean; pose?: { yaw: number; flip: Flip }[] }; /** croquis du carnet, dans l'ordre */ journal?: readonly string[]; inEcho?: boolean }
 
@@ -66,14 +67,15 @@ export interface UI {
   readonly screen: 'title' | 'pause' | 'journal' | 'end' | null;
   /** en jeu, tout écran ouvert fige le monde */
   readonly blocking: boolean;
-  openTitle(o: { canContinue: boolean }): void;
+  openTitle(o: { canContinue: boolean; /** un par épisode écrit : déjà atteint ? */ chapters?: readonly boolean[] }): void;
   updateTitle(dt: number): TitleChoice | null;
   /** ce que le moteur doit peindre derrière l'accueil ; null quand un menu couvre tout */
   titleScene(): Scene | null;
   drawTitle(): void;
   openPause(): void;
   openJournal(sketches: readonly string[]): void;
-  endCard(): void;
+  /** `episode` : 1, 2… ; `next` : la suite existe */
+  endCard(o?: { episode?: number; next?: boolean }): void;
   update(dt: number): OverlayChoice | null;
   drawHud(world: HudWorld | null, cam?: Vec2): void;
   showBag(full?: boolean): void;
@@ -96,6 +98,8 @@ export interface UIDeps { canvas: HTMLCanvasElement; input: GameInput; audio: Au
 const MEMORY = 'echoes.interface';
 /** Accueil : le titre et le menu à gauche, dans l'ombre du mur ; la scène vit à droite */
 const TITRE = { x: 30, y: 44 }, MENU = { x: 47, y: 160, pitch: 17 };
+/** noir du jeu, le même que ses fondus */
+const NOIR = hex('05040b');
 
 export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
   let again = lastFull() && canFull();
@@ -111,7 +115,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
   try { const m = JSON.parse(localStorage.getItem(MEMORY) ?? '{}') as { keys?: number; hints?: HintId[]; seen?: string[] };
     // ces gestes ont changé de touche : on les remontre une fois à qui les avait appris avant
     m.hints?.forEach(h => { if (m.keys === 2 || !['use', 'veil', 'rotR'].includes(h)) hud.learned.add(h); }); m.seen?.forEach(x => journal.known.add(x)); known = hud.learned.size; } catch { /* abîmée : on réapprend */ }
-  const apply = () => { audio.volumes({ master: options.master, music: options.music, sfx: options.sfx }); input.rumbleOn = options.rumble; };
+  const apply = () => { audio.volumes({ master: options.master, music: options.music, sfx: options.sfx }); input.rumbleOn = options.rumble; input.latch = options.latch; };
   const changed = () => {
     apply(); saveOptions(options);
     const full = !!document.fullscreenElement;
@@ -151,11 +155,18 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
   const accueil = new Accueil(chars ?? null), enseigne = new Enseigne();
   let scene: Accueil | null = null, items: Key[] = [], sel = 0, leaving: TitleChoice | null = null, dark = 0, struck = false, waiting = true;
   /** la braise qui marque la ligne choisie : elle glisse d'une ligne à l'autre */
-  const braise = { y: MENU.y, k: 0 };
-  const leave = (c: TitleChoice) => { leaving = c; dark = 0; accueil.partir(c); if (c !== 'quit') audio.sfx('title_hit'); audio.music('silence', c === 'quit' ? .3 : 1.2); };
+  const braise = { x: MENU.x, y: MENU.y, k: 0 };
+  // six lignes : on serre un peu
+  const rowY = (i: number) => items.length > 5 ? MENU.y - 8 + i * (MENU.pitch - 1) : MENU.y + i * MENU.pitch;
+  /** Chapitres : leurs numéros sur une ligne, à la place du menu ; la braise se pose sur celui qu'on désigne, comme sur une bougie. `k` 0..1 : le menu lui cède la place. */
+  let chapters: readonly boolean[] = [], asked: TitleChoice = 'new';
+  const liste = { on: false, k: 0, n: 0, back: false }, numeros = () => { let x = MENU.x; const gap = chapters.length > 5 ? 13 : 20; return chapters.map((_, i) => { const w = textWidth(DISPLAY, ROMAN[i]!), q = { x, w }; x += w + gap; return q; }); };
+  const NUM = MENU.y + 27, RETOUR = MENU.y + 62;
+  const ask = (q: Key, c: TitleChoice) => { audio.sfx('ui_ok'); asked = c; menus.ask(q); };
+  const leave = (c: TitleChoice) => { leaving = c; dark = 0; accueil.partir(typeof c === 'string' ? c : 'continue'); if (c !== 'quit') audio.sfx('title_hit'); audio.music('silence', c === 'quit' ? .3 : 1.2); };
 
   // ───── carton de fin ─────
-  let end: { scene: CartonDeFin; t: number } | null = null, final: CartonDeFin | null = null;
+  let end: { scene: CartonDeFin; t: number; episode: number; next: boolean; /** le geste est fait : vers où, et part de noir 0..1 */ vers: 'next' | 'title' | null; noir: number } | null = null, final: CartonDeFin | null = null;
 
   /** ce que le joueur a déjà dans le carnet, pour l'ouvrir depuis la pause */
   let drawn: readonly string[] = [];
@@ -165,9 +176,10 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
     get onOptions() { return onOptions; }, set onOptions(f) { onOptions = f; f?.(options); },
     get screen() { return screen; }, get blocking() { return screen !== null; },
 
-    openTitle({ canContinue }) {
-      scene = accueil; scene.reset(begun); items = [...(canContinue ? ['continue' as const] : []), 'new', 'options', 'credits', 'quit']; sel = 0; leaving = null; dark = 0; struck = false; waiting = !begun; end = null; screen = 'title';
-      menus.close(); menus.warm(); hud.forget(); stale = true; braise.y = MENU.y; braise.k = 0; audio.music('menu', 1.5); audio.tension(0); audio.echo(0);
+    openTitle({ canContinue, chapters: list = [] }) {
+      chapters = list; Object.assign(liste, { on: false, k: 0, n: Math.max(0, list.lastIndexOf(true)), back: false }); accueil.chapitres = list.length;
+      scene = accueil; scene.reset(begun); items = [...(canContinue ? ['continue' as const] : []), 'new', ...(list.length > 1 ? ['chapters' as const] : []), 'options', 'credits', 'quit']; sel = 0; leaving = null; dark = 0; struck = false; waiting = !begun; end = null; screen = 'title';
+      menus.close(); menus.warm(); hud.forget(); stale = true; braise.x = MENU.x; braise.y = rowY(0); braise.k = 0; audio.music('menu', 1.5); audio.tension(0); audio.echo(0);
     },
     updateTitle(dt) {
       if (!scene) return null; const s = scene, p = input.pointer; stale = true; padWake(); s.reduceFlash = options.reduceFlash;
@@ -178,7 +190,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
         const was = dark; menus.update(dt); dark += dt / 1.7;
         if (leaving === 'quit' && was < .5 / 1.7 && dark >= .5 / 1.7) { audio.sfx('watcher_slam', { gain: 1.1 }); audio.sfx('lantern_snuff'); input.rumble(1, 1, 420); }
         if (dark < 1.02) return null;
-        const c = leaving; if (c === 'quit') { if (dark < 9) { dark = 9; window.close(); return 'quit'; } if ((any && !p.moved) || dark > 10.2) ui.openTitle({ canContinue: items.includes('continue') }); return null; } // l'onglet est resté ouvert : un geste, ou deux secondes de noir, et tout se rallume
+        const c = leaving; if (c === 'quit') { if (dark < 9) { dark = 9; window.close(); return 'quit'; } if ((any && !p.moved) || dark > 10.2) ui.openTitle({ canContinue: items.includes('continue'), chapters }); return null; } // l'onglet est resté ouvert : un geste, ou deux secondes de noir, et tout se rallume
         if (c === 'new') { hud.learned.clear(); journal.known.clear(); known = 0; remember(); }
         leaving = null; screen = null; scene = null; input.clear(); journal.warm(); return c;
       }
@@ -188,35 +200,44 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
       if (!struck) { if (s.time > .7 || (any && !p.moved)) lit(); return null; }
 
       braise.k = Math.min(1, braise.k + dt / .5);
-      if (menus.open) { const r = menus.update(dt); if (r === 'yes') { menus.close(); leave('new'); } else if (r === 'no') menus.close(); }
+      liste.k = clamp(liste.k + (liste.on ? dt : -dt) / .24);
+      if (menus.open) { const r = menus.update(dt); if (r === 'yes') { menus.close(); leave(asked); } else if (r === 'no') menus.close(); }
+      else if (liste.on) { menus.update(dt); choisir(p); }
       else {
         menus.update(dt); const n = items.length, step = (input.pressed('down') ? 1 : 0) - (input.pressed('up') ? 1 : 0); let hit = -1;
-        if (p.moved || p.click) items.forEach((it, i) => { if (p.x >= MENU.x - 16 && p.x < MENU.x + Math.max(96, textWidth(TEXT, T(it)) + 10) && p.y >= MENU.y - 4 + i * MENU.pitch && p.y < MENU.y - 4 + (i + 1) * MENU.pitch) hit = i; });
+        if (p.moved || p.click) items.forEach((it, i) => { if (p.x >= MENU.x - 16 && p.x < MENU.x + Math.max(96, textWidth(TEXT, T(it)) + 10) && p.y >= rowY(i) - 4 && p.y < rowY(i + 1) - 4) hit = i; });
         if (step) { sel = (sel + step + n) % n; audio.sfx('ui_move'); } else if (hit >= 0 && hit !== sel) { sel = hit; audio.sfx('ui_move', { gain: .6 }); }
         if (input.pressed('confirm') || (p.click && hit === sel)) {
-          const k = items[sel]!; if (k === 'options' || k === 'credits') { audio.sfx('ui_ok'); menus.push(k); } else if (k === 'new' && items.includes('continue')) { audio.sfx('ui_ok'); menus.push('confirm'); } else leave(k as TitleChoice);
+          const k = items[sel]!; if (k === 'options' || k === 'credits') { audio.sfx('ui_ok'); menus.push(k); } else if (k === 'chapters') { audio.sfx('ui_ok'); liste.on = true; liste.back = false; } else if (k === 'new' && items.includes('continue')) ask('overwrite', 'new'); else leave(k as TitleChoice);
         }
       }
-      s.montrer(items[sel] as Acte); braise.y += (MENU.y + sel * MENU.pitch - braise.y) * Math.min(1, dt * 16); return null;
+      s.montrer(items[sel] as Acte); s.choix = liste.on && !liste.back ? liste.n : null;
+      const num = liste.on && !liste.back ? numeros()[liste.n]! : null, bx = num ? num.x + (num.w >> 1) + 9 : MENU.x, by = !liste.on ? rowY(sel) : num ? NUM - 11 : RETOUR, q = Math.min(1, dt * 16); braise.x += (bx - braise.x) * q; braise.y += (by - braise.y) * q; return null;
     },
     titleScene() { return scene && !(menus.open && menus.full) ? scene.scene() : null; },
     drawTitle() {
       const s = scene; if (!s || !stale) return; if (menus.open && menus.full) { menus.draw(buf, true); flush(); return; }
       buf.clear(); const f = s.flamme, out = leaving ? clamp(1 - dark * (leaving === 'quit' ? 3.6 : 1.9)) : 1;
       enseigne.draw(buf, TITRE.x, TITRE.y + Math.round((1 - smooth(.35, 1, s.intro)) * 14), s.time, smooth(.45, .95, s.intro) * out, f, s.choc);
-      const line = (text: string, x: number, y: number, col: number, k: number) => { for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]] as const) drawText(buf, TEXT, text, x + dx, y + dy, INK, { k: k * .8 }); drawText(buf, TEXT, text, x, y, col, { k }); };
-      if (waiting) line(T('begin'), TITRE.x + 1, MENU.y, IVORY, smooth(.9, 1, s.intro) * out * (.82 + .18 * Math.sin(s.time * 2.4)));
+      const line = (font: typeof TEXT, text: string, x: number, y: number, col: number, k: number) => { if (k <= 0) return; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]] as const) drawText(buf, font, text, x + dx, y + dy, INK, { k: k * .8 }); drawText(buf, font, text, x, y, col, { k }); };
+      if (waiting) line(TEXT, T('begin'), TITRE.x + 1, MENU.y, IVORY, smooth(.9, 1, s.intro) * out * (.82 + .18 * Math.sin(s.time * 2.4)));
       else {
-        items.forEach((it, i) => { const hot = i === sel, a = smooth(.12 * i, .5 + .12 * i, braise.k) * out; line(T(it), MENU.x + (hot ? 3 : 0) - Math.round((1 - a) * 8), MENU.y + i * MENU.pitch, hot ? IVORY : hex('a08c98'), a); });
-        flammeche(buf, MENU.x - 9, Math.round(braise.y) + 9, s.time, braise.k * out);
+        const L = liste, cede = 1 - smooth(0, .6, L.k), vient = smooth(.4, 1, L.k) * out;
+        items.forEach((it, i) => { const hot = i === sel, a = smooth(.12 * i, .5 + .12 * i, braise.k) * out * cede; line(TEXT, T(it), MENU.x + (hot ? 3 : 0) - Math.round((1 - a) * 8), rowY(i), hot ? IVORY : hex('a08c98'), a); });
+        if (vient > 0) {
+          // un chapitre jamais atteint reste dans la pierre : on le devine, on peut quand même l'ouvrir
+          line(TEXT, T('chapters'), MENU.x, MENU.y, hex('a08c98'), vient); line(TEXT, T('back'), MENU.x + (L.back ? 3 : 0), RETOUR, L.back ? IVORY : hex('a08c98'), vient);
+          numeros().forEach((q, i) => { const hot = i === L.n && !L.back; line(DISPLAY, ROMAN[i]!, q.x, NUM, chapters[i] ? hot ? IVORY : hex('b89a90') : hex(hot ? '947a90' : '62506a'), vient); });
+        }
+        flammeche(buf, Math.round(braise.x) - 9, Math.round(braise.y) + 9, s.time, braise.k * out);
       }
       if (menus.visible) menus.draw(buf, true);
       flush();
     },
 
     openPause() { if (screen) return; screen = 'pause'; menus.push('pause'); audio.sfx('ui_ok', { rate: .8 }); },
-    openJournal(sketches) { if (screen) return; screen = 'journal'; hud.livre.opened(); hud.learned.add('journal'); journal.show(sketches); },
-    endCard() { final ??= new CartonDeFin(); final.reset(); end = { scene: final, t: 0 }; screen = 'end'; },
+    openJournal(sketches) { if (screen) return; screen = 'journal'; input.unlatch(); hud.livre.opened(); hud.learned.add('journal'); journal.show(sketches); },
+    endCard({ episode = 1, next = false } = {}) { final ??= new CartonDeFin(); final.reset(); end = { scene: final, t: 0, episode, next, vers: null, noir: 0 }; screen = 'end'; },
 
     update(dt) {
       stale = true; padWake();
@@ -227,7 +248,11 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
       const shut = journal.update(dt); if (screen === 'journal' && shut) { journal.close(); screen = null; input.clear(); return 'resume'; }
       if (screen === 'end' && end) {
         end.t += dt; end.scene.reduceFlash = options.reduceFlash; end.scene.update(dt); const t = end.t; if (t > 4.2 && t - dt <= 4.2) audio.sfx('title_hit', { gain: .6 });
-        if (t > 6 && (input.pressed('confirm') || input.pressed('cancel') || input.pressed('pause') || input.pointer.click)) { audio.sfx('ui_ok'); screen = null; end = null; input.clear(); return 'title'; }
+        if (end.vers) {
+          // un court noir ; il reste sur l'écran pendant que la suite se charge
+          end.noir += dt / .7; if (end.noir < 1) return null; const vers = end.vers; screen = null; end = null; buf.clear(NOIR); flush(); input.clear(); return vers;
+        }
+        const on = input.pressed('confirm') || input.pointer.click, sortir = input.pressed('cancel') || input.pressed('pause'); if (t > 6 && (on || sortir)) { audio.sfx('ui_ok'); end.vers = end.next && !sortir ? 'next' : 'title'; }
       }
       if (!screen) { hud.update(dt); if (hud.learned.size !== known) { known = hud.learned.size; remember(); } }
       return null;
@@ -251,11 +276,22 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
     toView(x, y) { const r = canvas.getBoundingClientRect(); return { x: x * VIEW_W / (r.width || VIEW_W), y: y * VIEW_H / (r.height || VIEW_H) }; },
   };
 
-  function drawEnd(e: { scene: CartonDeFin; t: number }) {
+  /** Dans la liste des chapitres : gauche et droite d'un numéro à l'autre, bas et haut vers Retour, Échap referme. */
+  function choisir(p: GameInput['pointer']) {
+    const L = liste, was = L.back ? -1 : L.n, side = (input.pressed('right') ? 1 : 0) - (input.pressed('left') ? 1 : 0); let hit = false;
+    if (p.moved || p.click) { numeros().forEach((q, i) => { if (p.x >= q.x - 9 && p.x < q.x + q.w + 9 && p.y >= NUM - 6 && p.y < NUM + 26) { L.n = i; L.back = false; hit = true; } }); if (p.x >= MENU.x - 16 && p.x < MENU.x + 96 && p.y >= RETOUR - 5 && p.y < RETOUR + 15) L.back = hit = true; }
+    if (input.pressed('up') || input.pressed('down')) L.back = !L.back; else if (side) { if (L.back) L.back = false; else L.n = clamp(L.n + side, 0, chapters.length - 1); }
+    if ((L.back ? -1 : L.n) !== was) audio.sfx('ui_move', { gain: hit ? .6 : 1 });
+    const ok = input.pressed('confirm') || (p.click && hit);
+    if (input.pressed('cancel') || p.back || (ok && L.back)) { audio.sfx('ui_back'); L.on = false; }
+    else if (ok) { const c = { chapter: L.n }; if (items.includes('continue')) ask('replace', c); else if (!chapters[L.n]) ask('unseen', c); else leave(c); }
+  }
+  function drawEnd(e: NonNullable<typeof end>) {
     e.scene.draw(); const k = smooth(0, 2.2, e.t), a = smooth(2.6, 3.8, e.t), z = smooth(4.2, 5.4, e.t), px = e.scene.buf.px;
     for (let y = 0; y < VIEW_H; y++) for (let x = 0; x < VIEW_W; x++) { const i = y * VIEW_W + x; if (k > bayer(x, y) * .98) buf.px[i] = px[i]!; }
-    drawText(buf, TEXT, T('end'), 240, 199, hex('e6d6b8'), { align: 'center', k: a, shadow: hex('0d0b1e') }); drawText(buf, DISPLAY, T('soon'), 240, 216, hex('ffe0a0'), { align: 'center', k: easeOut(z), shadow: hex('0d0b1e') });
-    if (e.t > 6) { const code = input.device === 'pad' ? 'Pad0' : 'Enter', kind = options.pad === 'auto' ? input.padKind : options.pad, w = iconWidth(code, input, kind), l = T('toTitle'), W = w + 6 + textWidth(TEXT, l), q = smooth(6, 6.6, e.t); if (q >= 1) drawIcon(buf, code, 240 - (W >> 1), 246, input, { down: e.t % 1.6 > 1.2 }, kind); drawText(buf, TEXT, l, 240 - (W >> 1) + w + 6, 249, hex('b0a0a4'), { shadow: hex('0d0b1e'), k: q }); }
+    drawText(buf, TEXT, endOf(options.lang, e.episode), 240, 199, hex('e6d6b8'), { align: 'center', k: a, shadow: hex('0d0b1e') }); drawText(buf, DISPLAY, T('soon'), 240, 216, hex('ffe0a0'), { align: 'center', k: easeOut(z), shadow: hex('0d0b1e') });
+    if (e.t > 6) { const code = input.device === 'pad' ? 'Pad0' : 'Enter', kind = options.pad === 'auto' ? input.padKind : options.pad, w = iconWidth(code, input, kind), l = T(e.next ? 'next' : 'toTitle'), W = w + 6 + textWidth(TEXT, l), q = smooth(6, 6.6, e.t); if (q >= 1) drawIcon(buf, code, 240 - (W >> 1), 246, input, { down: e.t % 1.6 > 1.2 }, kind); drawText(buf, TEXT, l, 240 - (W >> 1) + w + 6, 249, hex('b0a0a4'), { shadow: hex('0d0b1e'), k: q }); }
+    if (e.noir > 0) buf.veil(NOIR, smooth(0, 1, e.noir));
   }
   return ui;
 }

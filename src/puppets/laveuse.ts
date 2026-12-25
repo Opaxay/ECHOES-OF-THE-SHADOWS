@@ -10,7 +10,7 @@ import type { Instant } from './personnage';
 import { CONTACT } from './contacts';
 
 const gabarit: Gabarit = { cuisse: 12.2, tibia: 11.6, reins: 5.5, buste: 10.6, cou: 1.6, crane: 4.1, bras: 9.2, avant: 8.6, carrure: 1.2 };
-const base: PuppetPose = { ...REPOS, by: 25.2, bust: 3, dos: 9, cou: 8, tete: 6, m1x: 2.6, m1y: -16.4, m2x: 5, m2y: -15.6, f1x: 2, f2x: -2.4, bouche: 0, planche: 0, linge: 0, seau: 0, coupe: 0 };
+const base: PuppetPose = { ...REPOS, by: 25.2, bust: 3, dos: 9, cou: 8, tete: 6, m1x: 2.6, m1y: -16.4, m2x: 5, m2y: -15.6, f1x: 2, f2x: -2.4, bouche: 0, planche: 0, linge: 0, seau: 0, coupe: 0, bol: 0, cuil: 0 };
 const { cles } = atelier(base), M = CONTACT.malade + 5;
 const genoux: PuppetPose = { by: 10, bx: -6, bust: 34, dos: 18, cou: 4, tete: 40, f1x: -9, f2x: -11, f1a: -60, f2a: -60, planche: 1, linge: 1, c1: 1, c2: 1, a1: 130, a2: 130, o1: 0.2, o2: 0.2 };
 
@@ -28,6 +28,11 @@ const anims: Record<string, Anim> = {
     [0, { coupe: 1, m1x: 8, m1y: -8, a1: -20, o1: 0.4, bust: 8, tete: 20 }], [1.1, { by: 13.4, bx: -2, bust: 36, dos: 14, cou: 4, tete: 34, f1x: 7, f2x: -10, f2a: -56, m1x: 11, m1y: -8, c2: 1, t2x: M - 6, t2y: 12, a2: 60, o2: 0.5 }], [2.1, { c1: 1, t1x: M - 4, t1y: 19.4, a1: 30, bust: 36, tete: 30, t2x: M - 3.4, t2y: 16 }],
     [2.6, { t1x: M - 2.4, t1y: 20.2, a1: 62, t2x: M - 2.6, t2y: 17 }], [3.4, { tete: 23, t1y: 20 }], [4.4, { a1: 50, t1y: 19.8, tete: 30, t2y: 16.6 }], [5.2, { a1: 66, t1y: 20.4 }], [6, { a1: 62, t1x: M - 2.4, t1y: 20.2, tete: 30, t2x: M - 2.6, t2y: 17, bust: 36 }],
   ], { reprise: 2.6 }),
+  // Au chevet, tournée vers le malade (CONTACT.malade). La cuillère prend, monte, attend qu'on avale. Elle avale en même temps que lui.
+  cuillere: cles(4.6, true, [
+    [0, { by: 13.4, bx: -3, bust: 14, dos: 14, cou: 6, tete: 36, f1x: 6, f2x: -10, f2a: -56, bol: 1, cuil: 1, c2: 1, t2x: 13, t2y: 19.4, a2: 70, o2: 0.5, c1: 1, t1x: 11.4, t1y: 27, a1: 152, o1: 0 }], [0.22, { t1y: 25.8, t1x: 12.4 }, 'choc'], [0.42, { t1y: 27, t1x: 11 }], [0.62, { t1y: 25.8, t1x: 11.8 }, 'choc'], [0.9, { t1y: 28, tete: 33 }],
+    [1.7, { t1x: M - 8.4, t1y: 25, a1: 100, bust: 26, tete: 26, t2x: 14, t2y: 18.4 }], [2.1, { t1x: M - 7, t1y: 23.4, a1: 106, bust: 29 }], [2.5, { t1x: M - 7, t1y: 23.8, a1: 92, tete: 20 }], [2.75, { t1x: M - 8.2, t1y: 24.8, a1: 82 }], [3.1, { tete: 26, bust: 26 }], [3.7, { t1x: 12.4, t1y: 29, a1: 142, bust: 15, tete: 36, t2x: 13, t2y: 19.4 }], [4.25, { t1x: 11.4, t1y: 27.4, a1: 152 }],
+  ], { fondu: 0.6, evts: [{ t: 0.21, nom: 'cuillere' }, { t: 0.61, nom: 'cuillere' }, { t: 4.36, nom: 'cuillere' }] }),
   // Le bras accuse avant que la bouche n'ose. L'autre main ferme le châle sur la gorge.
   montre_du_doigt: cles(4, false, [
     [0, { tete: 6 }], [0.2, { bust: -6, tete: 0, ep: 1.6, m2x: 6, m2y: -6 }], [0.5, { bust: 9, by: 24.8, m1x: 15, m1y: -8, a1: 0, k1: 0.3, o1: 0.13, doigt: 1, tete: 16, m2x: 3.4, m2y: -6, a2: -70, o2: 0.1, ep: 1, f1x: 5, f2x: -4.6 }, 'choc'], [1.4, { bust: 7, m1x: 14.2, m1y: -8.8 }], [1.7, { bust: 13, m1x: 15.6, m1y: -7.6 }, 'choc'], [2.4, { bust: 5, m1x: 14 }], [2.62, { bust: 14, m1x: 15.8, m1y: -7.4 }, 'choc'], [4, { bust: 1, m1x: 14, m1y: -9, tete: 16, bx: -1.4 }],
@@ -55,6 +60,8 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
   if (q.seau! > 0.5) seau(pl, va(c.po1, p(0.8, -1.6)), ch.seau!.pts[1]!);
   bras(pl, c, 1, 90, q.doigt ?? 0);
   if (q.linge! > 0.5) { const o = p((q.t1x! + q.t2x!) / 2 + 1.6, (q.t1y! + q.t2y!) / 2 - 1.6); pl.doux([va(o, p(-3, 1.4)), va(o, p(0, 2 + bruit(i.t * 5, 1) * 0.5)), va(o, p(3.4, 0.4)), va(o, p(4.4, -2)), va(o, p(0, -1.4)), va(o, p(-3.6, 0.2))], 60); }
+  if (q.bol! > 0.5) { const o = va(c.po2, p(1.8, 1.4)); pl.plein([va(o, p(-3.8, 1.4)), va(o, p(3.8, 1.4)), va(o, p(1.8, -2)), va(o, p(-1.8, -2))], 90); }
+  if (q.cuil! > 0.5) { const o = c.po1, f = dans(o, q.a1!, 0, 6.2); pl.trait(dans(o, q.a1!, 0, -1.4), f); pl.membre(f, 0.9, dans(f, q.a1!, 0, 0.9), 0.8); }
   if (q.coupe! > 0.5) { const o = va(c.po1, p(2.2, 1.8)), a = q.c1! > 0.5 ? q.a1! * 0.6 : 0, k = (x: number, y: number) => dans(o, a, x, y); pl.plein([k(-2.6, 1.6), k(2.6, 1.6), k(1.4, -1.5), k(-1.4, -1.5)]); }
 }
 function bras(pl: Plume, c: Corps, n: 1 | 2, l: number, doigt: number) {

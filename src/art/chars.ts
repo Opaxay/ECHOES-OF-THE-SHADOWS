@@ -48,6 +48,12 @@ async function pixels(u: string): Promise<Pixels> {
 function cut(a: Pixels, x: number, y: number, w: number, h: number): Pixels {
   const data = new Uint8ClampedArray(w * h * 4); for (let j = 0; j < h; j++) data.set(a.data.subarray(((y + j) * a.w + x) * 4, ((y + j) * a.w + x + w) * 4), j * w * 4); return { w, h, data };
 }
+/** Pose un calque sur l'image qu'il complète, ancres confondues. */
+export function compose(base: Frame, over: Frame): Frame {
+  const b = base.surface.albedo, o = over.surface.albedo, ax = Math.max(base.ax, over.ax), ay = Math.max(base.ay, over.ay), w = ax + Math.max(b.w - base.ax, o.w - over.ax), h = ay + Math.max(b.h - base.ay, o.h - over.ay), blank = (): Pixels => ({ w, h, data: new Uint8ClampedArray(w * h * 4) }), s: Surface = { albedo: blank(), geo: blank(), mat: blank() };
+  for (const f of [base, over]) { const a = f.surface.albedo; for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) { const i = (y * a.w + x) * 4, q = ((y + ay - f.ay) * w + x + ax - f.ax) * 4; if (a.data[i + 3]) for (const c of ['albedo', 'geo', 'mat'] as const) s[c].data.set(f.surface[c].data.subarray(i, i + 4), q); } }
+  return { surface: s, ax, ay };
+}
 /** Transforme un atlas décodé en clips. Les images ne sont découpées qu'à leur première utilisation. */
 export function sliceAtlas(atlas: Surface, json: AtlasJson): CharSet {
   const pt = (l: Point[] | undefined, i: number): Vec3 | undefined => { const p = l?.[i]; return p ? { x: p[0], y: p[1], z: p[2] } : undefined; }, seen = new Map<string, Surface>();

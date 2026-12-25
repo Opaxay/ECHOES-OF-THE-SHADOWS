@@ -5,9 +5,9 @@
 import { blob, Ink, oval, PAGE_H, PAGE_W, rect, soft, type Drawing, type Pt } from './ink';
 
 /** Place une forme : échelle, rotation (degrés), miroir. */
-const at = (p: Pt[], x: number, y: number, s = 1, r = 0, flip = false): Pt[] => { const a = r * Math.PI / 180, c = Math.cos(a) * s, n = Math.sin(a) * s; return p.map(([u, v]) => { const X = flip ? -u : u; return [x + X * c - v * n, y + X * n + v * c]; }); };
+export const at = (p: Pt[], x: number, y: number, s = 1, r = 0, flip = false): Pt[] => { const a = r * Math.PI / 180, c = Math.cos(a) * s, n = Math.sin(a) * s; return p.map(([u, v]) => { const X = flip ? -u : u; return [x + X * c - v * n, y + X * n + v * c]; }); };
 /** bras ou membre : bande dont l'épaisseur change le long d'une ligne souple */
-const limb = (pts: Pt[], w0: number, w1: number): Pt[] => {
+export const limb = (pts: Pt[], w0: number, w1: number): Pt[] => {
   const p = soft(pts, 5), l: Pt[] = [], r: Pt[] = [];
   p.forEach(([x, y], i) => { const a = p[Math.max(0, i - 1)]!, b = p[Math.min(p.length - 1, i + 1)]!, dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1, w = (w0 + (w1 - w0) * i / (p.length - 1)) / 2; l.push([x - dy / m * w, y + dx / m * w]); r.push([x + dy / m * w, y - dx / m * w]); });
   return [...l, ...r.reverse()];
@@ -21,6 +21,11 @@ const POINTING: Pt[] = [...soft([[-150, -13], [-80, -10], [-46, -9], [-38, -11],
 const BELL: Pt[] = [...soft([[-34, 0], [-31, -5], [-26, -14], [-23, -30], [-19, -42], [-11, -50], [-4, -53]], 5), [-4, -58], [4, -58], ...soft([[4, -53], [11, -50], [19, -42], [23, -30], [26, -14], [31, -5], [34, 0]], 5), ...soft([[34, 0], [20, 5], [0, 7], [-20, 5], [-34, 0]], 5)];
 const PERSON = (h: number, w: number): Pt[] => blob([[0, -h], [h * .07, -h * .97], [h * .08, -h * .9], [h * .045, -h * .85], [w * .5, -h * .8], [w * .56, -h * .6], [w * .42, -h * .4], [w * .55, 0], [-w * .55, 0], [-w * .42, -h * .4], [-w * .56, -h * .6], [-w * .5, -h * .8], [-h * .045, -h * .85], [-h * .08, -h * .9], [-h * .07, -h * .97]], 3);
 
+/** Là où il s'est repris : x0, y0, x1, y1, nombre d'allers et retours. Le papier y a été gratté (contrejour.ts). */
+export const RATURES: Record<string, readonly [number, number, number, number, number]> = {
+  chien_balle: [108, 186, 128, 190, 9], enfant_tousse: [92, 186, 112, 192, 8], temoin: [136, 188, 158, 194, 9], laveuses: [103, 180, 123, 187, 8], enfant_doigt: [96, 88, 110, 94, 7], coups_porte: [81, 52, 103, 58, 9],
+};
+const rature = (k: Ink, id: string) => { const [x0, y0, x1, y1, n] = RATURES[id]!; k.scrub(x0, y0, x1, y1, n, { tone: 3 }); };
 const ground = (k: Ink, y: number, x0 = 16, x1 = 162) => { k.pen([[x0, y + 1], [(x0 + x1) / 2, y - 1], [x1, y + 1]], { j: 1, dry: .3 }); return k; };
 /** quelques briques seulement : l'oeil finit le mur */
 const bricks = (k: Ink, x: number, y: number, cols: number, rows: number, keep = .5) => { for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { if (k.rand() > keep) continue; const X = x + c * 17 + (r % 2) * 8, Y = y + r * 8; k.pen([[X, Y], [X + k.rand(9, 15), Y + k.rand(-.6, .6)]], { tone: 3, j: .5 }); if (k.rand() > .5) k.line(X, Y, X + .5, Y + 7, { tone: 3, j: .4 }); } };
@@ -40,7 +45,7 @@ const SKETCH: Record<string, Draw> = {
     k.pen([[62, 98], [60, 94], [66, 97], [65, 93], [72, 97]], { tone: 0 }); k.pen([[24, 104], [20, 99], [26, 101]], { tone: 0 });
     const ball = oval(153, 146, 10, 10); k.edge(ball, { w: 1.4, tone: 0 }); k.pen([[144, 142], [152, 146], [162, 142]]); k.pen([[143, 148], [152, 152], [163, 148]]); k.hatch(oval(156, 150, 6, 5), 35, 2, { tone: 1 });
     ground(k, 156, 14, 168); k.hatch([[20, 158], [118, 158], [96, 172], [6, 172]], 4, 3, { rag: 8, tone: 2 }); k.hatch([[146, 158], [165, 158], [156, 165], [138, 165]], 4, 2.6, { rag: 2, tone: 1 });
-    k.scrub(108, 186, 128, 190, 9, { tone: 3 }); k.blot(36, 190, 2.4);
+    rature(k, 'chien_balle'); k.blot(36, 190, 2.4);
   },
 
   // l'enfant descend vers le chien, le jour est loin
@@ -85,7 +90,7 @@ const SKETCH: Record<string, Draw> = {
     k.fill(wash, { rough: .6 }); k.fill(limb([[44, 104], [54, 114], [66, 114]], 8, 4), { rough: .4 }); const bowl: Pt[] = [[64, 110], [82, 110], [79, 117], [73, 119], [67, 117]]; k.fill(bowl); k.line(63, 109, 83, 109, { tone: 0, w: 1.4, j: .2 });
     k.pen([[48, 84], [56, 88], [66, 86]], { tone: 3 }); for (let i = 0; i < 4; i++) k.line(80 + i, 121 + i * 5, 80 + i, 123 + i * 5, { tone: 2, j: 0 });
     // une autre, plus loin, déjà repartie
-    k.hatch(at(PERSON(56, 24), 146, 134, 1, 8), 68, 2.2, { tone: 1, rag: .6 }); ground(k, 194, 8, 170);
+    k.hatch(at(PERSON(56, 24), 146, 134, 1, 8), 68, 2.2, { tone: 1, rag: .6 }); ground(k, 194, 8, 170); rature(k, 'laveuses');
   },
 
   // il passe de lit en lit, il couvre les flammes
@@ -109,7 +114,7 @@ const SKETCH: Record<string, Draw> = {
     k.outside([clear, ...hands], () => { k.hatch(rect(8, 10, 170, 206), 38, 4.4, { rag: 12, tone: 2 }); k.hatch(rect(8, 10, 170, 206), -34, 6.4, { rag: 14, tone: 2, keep: .75 }); });
     for (const h of hands) { k.edge(h, { tone: 0, w: 1.4, j: .5 }); k.fill(h, { rough: .5 }); }
     k.edge(at(PERSON(36, 16), 86, 125), { tone: 3, j: 1.2 }); k.outside([oval(84.4, 94, .9, 1), oval(88, 94, .9, 1)], () => k.fill(child, { rough: .3 })); k.fill(dog, { rough: .3 }); k.pen([[90, 112], [97, 108]], { w: 2, tone: 0 }); k.pen([[72, 126], [92, 127], [116, 126]], { tone: 1, dry: .2 });
-    k.blot(146, 186, 3);
+    k.blot(146, 186, 3); rature(k, 'enfant_doigt');
   },
 
   // une cloche à la place du visage ; après, elle s'incline
@@ -157,7 +162,7 @@ const SKETCH: Record<string, Draw> = {
     // elle
     const mother = blob([[176, 204], [122, 204], [128, 170], [136, 140], [140, 112], [146, 88], [150, 72], [146, 62], [143, 48], [148, 36], [160, 31], [172, 36], [176, 48]], 4); k.outside([oval(151, 49, 1.6, 2)], () => k.fill(mother, { rough: .7 }));
     k.fill(limb([[146, 96], [132, 84], [138, 64], [146, 58]], 11, 5), { rough: .4 }); k.fill(limb([[142, 128], [128, 140], [122, 154]], 10, 5), { rough: .4 }); for (const d of [-3, 0, 3]) k.line(122 + d * .4, 154, 118 + d, 163, { w: 1.6, tone: 0, j: .3 });
-    ground(k, 202, 8, 172); k.scrub(92, 186, 112, 192, 8, { tone: 3 });
+    ground(k, 202, 8, 172); rature(k, 'enfant_tousse');
   },
 
   // le noir est monté des ongles
@@ -233,7 +238,7 @@ const SKETCH: Record<string, Draw> = {
     for (const [x, y] of [[62, 74], [92, 70], [121, 76]] as const) knock(x, y, 1); for (const [x, y] of [[66, 103], [93, 100], [118, 105]] as const) knock(x, y, .82); for (const [x, y] of [[80, 129], [104, 131]] as const) knock(x, y, .64); knock(93, 153, .46);
     // le jour sous la porte, et deux petits pieds qui l'arrêtent
     k.pen([[12, 179], [90, 180], [168, 178]], { w: 2, tone: 0 }); const gap: Pt[] = [[12, 182], [168, 181], [168, 189], [12, 190]], feet = [rect(76, 180, 86, 191), rect(97, 180, 107, 191)]; k.outside(feet, () => k.chalk(gap, .95)); feet.forEach(f => k.fill(f, { rough: .5 }));
-    k.outside(feet, () => k.chalk([[14, 191], [166, 190], [174, 210], [4, 210]], .3, 5)); k.fill([[76, 190], [86, 190], [84, 210], [70, 210]], { rough: .6, holes: .2 }); k.fill([[97, 190], [107, 190], [113, 210], [99, 210]], { rough: .6, holes: .2 });
+    k.outside(feet, () => k.chalk([[14, 191], [166, 190], [174, 210], [4, 210]], .3, 5)); k.fill([[76, 190], [86, 190], [84, 210], [70, 210]], { rough: .6, holes: .2 }); k.fill([[97, 190], [107, 190], [113, 210], [99, 210]], { rough: .6, holes: .2 }); rature(k, 'coups_porte');
   },
 
   // il était déjà là
@@ -283,7 +288,7 @@ const SKETCH: Record<string, Draw> = {
     k.edge(rect(97, 181, 111, 198), { w: 1.4, tone: 0 }); k.line(96, 199, 112, 199, { tone: 0, w: 1.6, j: .3 }); k.pen([[98, 181], [104, 173], [110, 181]], { tone: 0, w: 1.3 }); k.chalk(blob([[104, 195], [107, 190], [104, 183], [101, 190]]), 1); k.glow(104, 188, 24, .55);
     // lui, il ne la quitte pas des yeux : c'est de là que tout vient
     k.outside([eye], () => k.fill(dog, { rough: .5 })); k.pen([[69, 76], [80, 74], [91, 72]], { tone: 1, dry: .45, j: .3 }); k.pen([[24, 112], [18, 106], [24, 104]], { tone: 1 }); k.pen([[14, 118], [9, 110], [15, 106]], { tone: 2 });
-    k.hatch([[14, 129], [66, 129], [56, 138], [6, 138]], 4, 2.8, { rag: 6, tone: 2 }); k.scrub(136, 188, 158, 194, 9, { tone: 3 });
+    k.hatch([[14, 129], [66, 129], [56, 138], [6, 138]], 4, 2.8, { rag: 6, tone: 2 }); rature(k, 'temoin');
   },
 };
 

@@ -3,7 +3,7 @@
  * Il s'incline devant ce qui compte (voix, veilleur, ombre qui prend), se retient quand un veilleur écoute, et passe derrière le rideau avec tout le reste pendant un silence voulu.
  * Il ne baisse jamais de lui-même : un creux que rien n'explique à l'image passe pour une panne.
  */
-import type { SfxId, Vec2 } from '../core/types';
+import type { SfxId, SfxOpts, Vec2 } from '../core/types';
 import { EXTRA } from './bank';
 import { clamp, db, type Graph } from './graph';
 import type { Loader } from './loader';
@@ -25,21 +25,27 @@ export class Air {
   // périodes sans rapport entre elles : l'ensemble ne repasse jamais par le même état
   private clock = Math.random() * 900; private phase = Array.from({ length: 5 }, () => Math.random() * 6.3) as [number, number, number, number, number];
   private due = 6; private bag: Happening[] = []; private last = ''; private when = new Map<Happening, number>();
+  /** le drap du lieu : `null` une fois décroché, ailleurs si on l'a retendu ; sinon là où dit places.ts */
+  private sheet: Vec2 | null | undefined;
   private held = 1; private dip = 1; private dead = 1; private speed = 0; private still = 0; private was: Vec2 | null = null;
   /** évènements joués, pour le labo */
   onEvent: ((id: string, at: Vec2) => void) | null = null;
   constructor(private g: Graph, private loader: Loader, private voices: Voices, private loops: Loops) {}
 
   setPlace(p: PlaceId) {
-    if (p === this.place) return; const old = this.place; this.place = p; for (const v of [...this.beds.values(), ...this.sources.values()]) v.stop(1.6);
+    this.sheet = undefined; if (p === this.place) return; const old = this.place; this.place = p; for (const v of [...this.beds.values(), ...this.sources.values()]) v.stop(1.6);
     this.beds.clear(); this.sources.clear(); this.claimed.clear(); this.bag = []; this.when.clear(); this.due = between(9, 16); this.was = null; this.dip = this.dead = 1;
     // les longs fichiers de l'ancien lieu rendent leur mémoire
     const here = localFiles(p); if (old) for (const f of localFiles(old)) if (!here.includes(f)) this.loader.drop(f); for (const f of here) void this.loader.load(f);
   }
   /** la lanterne vient de mourir : le lieu retient son souffle avec elle */
   gasp() { this.dip = 0; }
-  /** ce que le décor répond à un geste */
-  answer(id: SfxId) { const a = this.place && PLACES[this.place].answer; if (a && a.to === id && this.held > .6) this.voices.play(a.id, { x: a.x, y: a.y, gain: a.gain, delay: .3 }, true); }
+  /** ce que le décor répond à un geste, et ce qu'un geste change au décor */
+  answer(id: SfxId, o?: SfxOpts) {
+    const cloth = this.place && PLACES[this.place].sources.find(s => s.id === 'drap_vent'), at = { x: o?.x ?? this.voices.ear.x, y: o?.y ?? this.voices.ear.y };
+    if (cloth && id === 'sheet_on' && this.sheet === null) this.sheet = at; else if (cloth && id === 'sheet_off') { const c = this.sheet ?? cloth; if (Math.hypot(c.x - at.x, c.y - at.y) < 160) this.sheet = null; }
+    const a = this.place && PLACES[this.place].answer; if (a && a.to === id && this.held > .6) this.voices.play(a.id, { x: a.x, y: a.y, gain: a.gain, delay: .3 }, true);
+  }
   /** 0..1 : force du vent à cet instant */
   get gust(): number { const t = this.clock, [a, b, c] = this.phase; return .5 + .5 * Math.tanh(1.1 * (Math.sin(t * .113 + a) + Math.sin(t * .177 + b) + .6 * Math.sin(t * .43 + c))); }
   /** nombre de boucles qui sonnent vraiment */
@@ -62,11 +68,11 @@ export class Air {
       const drift = 2.4 * Math.sin(this.clock * (id === 'wind' ? .031 : .0427) + d) + (id === 'wind' ? 2.4 * (gust - .5) : 0); v.set({ gain: db(level + drift) * here }, ear, 2600 * 2 ** (1.6 + 1.6 * Math.sin(this.clock * .0229 + e))); v.feed();
     }
     // 2. les sources : seules les plus présentes existent, les autres leur laissent la place
-    const loud = (s: Source) => { const g = db(s.gain) * hear(s.x - ear.x, s.y - ear.y, s.reach).gain; return this.sources.has(s) ? g * KEEP : g; }, chosen = new Set(p.sources.map(s => [s, loud(s)] as const).filter(([, g]) => g > .012).sort((a, b) => b[1] - a[1]).slice(0, NEAR).map(([s]) => s));
+    const spot = (s: Source): Vec2 | null => s.id === 'drap_vent' && this.sheet !== undefined ? this.sheet : s, loud = (s: Source) => { const q = spot(s), g = q ? db(s.gain) * hear(q.x - ear.x, q.y - ear.y, s.reach).gain : 0; return this.sources.has(s) ? g * KEEP : g; }, chosen = new Set(p.sources.map(s => [s, loud(s)] as const).filter(([, g]) => g > .012).sort((a, b) => b[1] - a[1]).slice(0, NEAR).map(([s]) => s));
     for (const s of p.sources) {
       let v = this.sources.get(s); if (!chosen.has(s)) { if (v) { v.stop(1.2); this.sources.delete(s); } continue; }
       if (!v) { const f = takes(s.id); if (!f.length) continue; this.sources.set(s, v = new Loop('', true, this.g, f, this.loader, .8, s.reach)); }
-      v.set({ x: s.x, y: s.y, rate: s.rate, gain: db(s.gain) * here * (s.wind ? (.3 + .95 * gust) * wind : 1) }, ear); v.feed();
+      const q = spot(s)!; v.set({ x: q.x, y: q.y, rate: s.rate, gain: db(s.gain) * here * (s.wind ? (.3 + .95 * gust) * wind : 1) }, ear); v.feed();
     }
     const v = this.was && dt > 0 ? Math.hypot(ear.x - this.was.x, ear.y - this.was.y) / dt : 0; this.was = { x: ear.x, y: ear.y }; this.speed = slow(this.speed, v > 400 ? 0 : v, .12); this.still = this.speed > 6 ? 0 : this.still + dt;
     this.voices.carrying = !!this.loops.flame;
@@ -78,7 +84,7 @@ export class Air {
   private happen(all: readonly Happening[], gust: number) {
     if (!this.bag.length) this.bag = all.flatMap(h => Array<Happening>(Math.max(1, Math.round(h.weight * 2))).fill(h)).sort(() => Math.random() - .5);
     const ear = this.voices.ear, i = this.bag.findIndex(h => h.id !== this.last && (!h.still || this.still > 5) && (!h.wind || gust > .45) && !(h.rare && this.clock - (this.when.get(h) ?? -1e3) < h.rare)); if (i < 0) { this.bag = []; return; }
-    const h = this.bag.splice(i, 1)[0]!, reach = EXTRA[h.id].reach ?? 150, near = h.at.filter(s => Math.hypot(s.x - ear.x, (s.y - ear.y) * 1.25) < reach * 2.4); if (!near.length) { this.due = .5; return; } const s = near[Math.floor(Math.random() * near.length)]!, at = { x: s.x + between(-8, 8), y: s.y + between(-4, 4) };
+    const h = this.bag.splice(i, 1)[0]!, spots = h.id === 'drap_claque' && this.sheet !== undefined ? this.sheet ? [this.sheet] : [] : h.at, reach = EXTRA[h.id].reach ?? 150, near = spots.filter(s => Math.hypot(s.x - ear.x, (s.y - ear.y) * 1.25) < reach * 2.4); if (!near.length) { this.due = .5; return; } const s = near[Math.floor(Math.random() * near.length)]!, at = { x: s.x + between(-8, 8), y: s.y + between(-4, 4) };
     this.last = h.id; this.when.set(h, this.clock); this.voices.play(h.id, { ...at, gain: between(.5, 1.1) }); this.onEvent?.(h.id, at);
   }
 }

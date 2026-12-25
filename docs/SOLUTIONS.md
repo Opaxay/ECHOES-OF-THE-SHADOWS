@@ -67,8 +67,24 @@ Tout est mesuré dans les vraies salles (`src/levels/*.room.ts`) par `npx tsx to
 - Cloche et démon : la mère fuit quand le **sommet** de l'ombre atteint 72 px (`PLAN.terreur`, src/levels/seuil.room.ts) ; le mur s'arrête à 108. Sur le tabouret, la lampe a une course de 14 px (y 228 à 242). L'ombre grandit à vue d'oeil quand on approche : cela se cherche bien.
 - Pour une cloche posée sur un meuble, se fier au **sommet** (`z + heightPx`), pas à `heightPx` seul : l'ombre du meuble cache le pied, et la hauteur visible saute de 10 à 20 px d'un cran à l'autre alors que le sommet reste stable.
 
+## Épisode 2 : silhouettes prêtes, à remesurer quand les lieux seront finis
+| Silhouette | Lampe | Objets | Marge | À la main | Bric-à-brac |
+|---|---|---|---|---|---|
+| **Un homme**, mur de l'aile est de la cour | posée (750, 294) | `grand_manteau` (750, 258) cran 0 + `chapeau` au même point | x -12/+8, y -16/+11, ±2 crans, chapeau -3/+4 px | 98 % | 0 % |
+| **Le tas de la niche** (maison) | posée, flamme en (427, 189) | `tas_niche` (403, 153), tablette à 48 | lampe x -10/+8 px, -10/+20 % | fixe | sans objet |
+
+- Un homme : note .94 à .99. Au plus près sans en être un : manteau à l'envers et chapeau .90, petit manteau et balle .90, chapeau retourné .88.
+- Tas de la niche : la flamme est plus basse que lui, son ombre monte. Il lui faut la niche retouchée (tablette à 48, voûte à 88, fond en 143) ; dans la niche d'origine, trop basse, la voûte lui coupe la tête.
+- Tas de la barque au soleil : `BARQUE_FIGURE` (src/art/models/tas.ts), exacte à 1 px près (mesurée à 20 et 60 px du mur), au cran 0 seulement.
+
+**Pose du tas de la niche** (essayée dans une copie du jeu, note .93 par `findShape` ; pas encore appliquée à la maison) :
+- `src/levels/seuil.room.ts` : `niche: { x: 398, r: 14, z0: 48, z1: 88, fond: 143 }` ; écran `{ id: 'niche', y: PLAN.niche.fond, x0: 384, x1: 412, z0: 48, z1: 97 }` ; tablette en occulteur : x 380 à 417, y 150 à 157, z 45 à 48, sans appui.
+- `tools/rooms/seuil.ts`, `niche()` : profondeur de la tablette `Y + 7` au lieu de `Y + 5`, retirer le tas peint et le petit pot tourné, repeindre la salle.
+- Niveau : `addObject('tas_niche', { x: 403, y: 153, z: 48 }, 0)`, puis `findShape('pere_enfant', 'niche', { x: 382, y: 58, w: 32, h: 40 })` et une distance de 12 px au plus à la place juste, comme `guetter()` dans `puits.ts`. Lanterne posée en (427, 183).
+- Si ces cotes changent, seule la constante `NICHE` de `src/art/models/tas.ts` est à suivre.
+
 ## Seuils (`src/world/templates.ts`)
-disque .78, échelle .60, coupe .82, cloche .86, enfant .88, enfant sans tête .84, démon .72, passeur .90. Les bonnes constructions notent .89 à 1.00.
+disque .78, échelle .60, coupe .82, cloche .86, enfant .88, enfant sans tête .84, démon .72, passeur .90, homme .925, père et enfant .84. Les bonnes constructions notent .89 à 1.00.
 
 ## Fausses solutions connues, laissées en l'état
 - **Pont** : une cage éclairée de haut (flamme levée) ou mêlée à d'autres objets donne parfois une ombre à barreaux acceptée : 3 assemblages sur 3000 tirages. L'image s'y prête.

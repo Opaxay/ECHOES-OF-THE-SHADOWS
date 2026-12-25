@@ -12,7 +12,8 @@ import { Loader, sfxPath } from './loader';
 import { Loops } from './loops';
 import { TAKES } from './manifest';
 import { Music } from './music';
-import { PLACE_OF, PLACES, THEME, placeOf, type PlaceId } from './places';
+import { Held } from './note';
+import { PLACE_OF, PLACES, THEME, placeOf, type BedId, type PlaceId } from './places';
 import { Voices } from './voices';
 
 const RATE = 44100;
@@ -24,9 +25,9 @@ export interface Studio extends AudioEngine { /** octets de musique décodée */
 
 /** `ctx` : contexte imposé (labo, rendu hors ligne des essais). Le jeu n'en donne pas. */
 export function createAudio(ctx?: BaseAudioContext): Studio {
-  const loader = new Loader(ctx?.sampleRate ?? RATE); let g: Graph | null = null, voices: Voices | null = null, loops: Loops | null = null, music: Music | null = null, danger: Danger | null = null, air: Air | null = null;
+  const loader = new Loader(ctx?.sampleRate ?? RATE); let g: Graph | null = null, voices: Voices | null = null, loops: Loops | null = null, music: Music | null = null, danger: Danger | null = null, air: Air | null = null, held: Held | null = null;
   // ce que le jeu a demandé, à appliquer dès que le son s'ouvre
-  const want = { music: 'silence' as MusicId, place: 'puits' as PlaceId, told: false, tension: 0, echo: 0, vol: { master: 1, music: 1, sfx: 1 }, hush: null as Silence | null, loops: new Map<string, [Parameters<AudioEngine['loop']>[1], SfxOpts]>() };
+  const want = { music: 'silence' as MusicId, place: 'puits' as PlaceId, told: false, tension: 0, echo: 0, vol: { master: 1, music: 1, sfx: 1 }, hush: null as Silence | null, note: null as SfxOpts | null, loops: new Map<string, [SfxId | BedId, SfxOpts]>() };
   let ear = { x: 0, y: 0 };
 
   const order = (n: string) => { const i = FIRST.findIndex(p => n.startsWith(p)); return i < 0 ? 99 : i; };
@@ -43,9 +44,11 @@ export function createAudio(ctx?: BaseAudioContext): Studio {
   };
 
   const open = (c: BaseAudioContext) => {
-    g = new Graph(c); voices = new Voices(g, loader); loops = new Loops(g, loader, voices); air = new Air(g, loader, voices, loops); music = new Music(g); danger = new Danger(g, loader, music, voices); Object.assign(voices.ear, ear); ear = voices.ear;
+    g = new Graph(c); voices = new Voices(g, loader); loops = new Loops(g, loader, voices); air = new Air(g, loader, voices, loops); music = new Music(g); danger = new Danger(g, loader, music, voices); held = new Held(g); held.ask(want.note); Object.assign(voices.ear, ear); ear = voices.ear;
     volumes(); settle(want.place); music.play(want.music, 1.2); for (const [k, [id, o]] of want.loops) loops.set(k, id, o); if (want.hush) hush({ ...want.hush, fade: 0 }, 0);
-    if (typeof document !== 'undefined' && c instanceof AudioContext) document.addEventListener('visibilitychange', () => { void (document.hidden ? c.suspend() : c.resume()).catch(() => {}); });
+    if (typeof document === 'undefined' || !(c instanceof AudioContext)) return; const awake = () => { if (!document.hidden && c.state !== 'running' && c.state !== 'closed') void c.resume().catch(() => {}); };
+    // un système qui reprend la sortie (casque débranché, appel) suspend le son sans prévenir : il repart dès que possible, au plus tard au geste suivant
+    document.addEventListener('visibilitychange', () => { if (document.hidden) void c.suspend().catch(() => {}); else awake(); }); c.addEventListener('statechange', awake); for (const e of ['pointerdown', 'keydown']) window.addEventListener(e, awake);
   };
   if (ctx) safe(() => open(ctx));
 
@@ -53,7 +56,7 @@ export function createAudio(ctx?: BaseAudioContext): Studio {
     get graph() { return g; }, get voices() { return voices; }, loader, get air() { return air; }, get chasing() { return music?.chasing ?? false; }, get weight() { return music?.weight ?? 0; },
     async unlock() {
       try {
-        if (!g) { if (typeof AudioContext === 'undefined') return; let c: AudioContext; try { c = new AudioContext({ latencyHint: 'interactive', sampleRate: RATE }); } catch { c = new AudioContext(); } open(c); }
+        if (!g) { if (typeof AudioContext === 'undefined') return; let c: AudioContext; /* 30 ms d'avance : trop peu pour se voir, assez pour qu'une image lourde ne troue pas le son */ try { c = new AudioContext({ latencyHint: .03, sampleRate: RATE }); } catch { c = new AudioContext(); } open(c); }
         const c = g!.ctx; if (c instanceof AudioContext && c.state !== 'running' && !document.hidden) await c.resume();
       } catch (e) { console.warn('son indisponible :', e); }
     },
@@ -62,10 +65,14 @@ export function createAudio(ctx?: BaseAudioContext): Studio {
     tension(v, from) { want.tension = clamp(v, 0, 1); if (danger) danger.from = from ?? null; },
     hush(s, back = 1.5) { safe(() => hush(s, Math.max(0, back))); },
     echo(v) { want.echo = clamp(v, 0, 1); if (voices) voices.echo = want.echo; safe(() => g?.setEcho(want.echo)); },
-    sfx(id: SfxId, o?: SfxOpts) { if (g && (g.ctx.state === 'running' || !(g.ctx instanceof AudioContext))) safe(() => { if (id === 'lantern_snuff' && voices!.taken(o)) { danger!.still(); air!.gasp(); if (want.hush) hush(null, 0); } voices!.play(id, o); air!.answer(id); }); },
-    loop(key, id, o) { if (o) want.loops.set(key, [id, o]); else want.loops.delete(key); safe(() => loops?.set(key, id, o)); },
+    sfx(id: SfxId, o?: SfxOpts) { if (g && (g.ctx.state === 'running' || !(g.ctx instanceof AudioContext))) safe(() => { if (id === 'lantern_snuff' && voices!.taken(o)) { danger!.still(); air!.gasp(); if (want.hush) hush(null, 0); } voices!.play(id, o); air!.answer(id, o); }); },
+    loop(key, id, o) {
+      // la note tenue sonne d'elle-même partout : cet appel la baisse, la pose ou la coupe, null la rend
+      if (id === 'note') { want.note = o; held?.ask(o); return; }
+      if (o) want.loops.set(key, [id, o]); else want.loops.delete(key); safe(() => loops?.set(key, id, o));
+    },
     listener(x, y) { ear.x = x; ear.y = y; },
     volumes(v) { want.vol = { ...v }; safe(volumes); },
-    update(dt) { if (g) safe(() => { music!.hold(voices!.sealed()); loops!.update(air!.update(dt, want.tension)); danger!.update(want.tension, dt); music!.update(dt, want.tension, want.echo); }); },
+    update(dt) { if (g) safe(() => { music!.hold(voices!.sealed()); loops!.update(air!.update(dt, want.tension)); danger!.update(want.tension, dt); music!.update(dt, want.tension, want.echo); held!.update(music!.sounding && !want.hush, ear); }); },
   };
 }

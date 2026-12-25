@@ -79,7 +79,7 @@ export class Robot {
   }
   /** Va poser la lanterne pour que la flamme soit en (x, y). Rend l'écart. */
   putLantern(x: number, y: number): number {
-    const w = this.w; if (!w.lantern.carried && !this.takeLantern()) return Infinity; this.host.input.injectAim(null);
+    const w = this.w; if (!w.player.hasLantern && !this.takeLantern()) return Infinity; this.host.input.injectAim(null);
     const nav = new Nav({ w: w.room.art.w, h: w.room.art.h, solids: w.room.solids, voids: w.room.voids, r: w.player.radius + 1, voidCost: Infinity, circles: w.bodies() }); let best = Infinity;
     for (const f of ['n', 'e', 'w', 's'] as const) {
       const h = HAND[f];
@@ -89,7 +89,9 @@ export class Robot {
     }
     this.tap('lantern'); this.step(12); return Math.hypot(w.lamp.at.x - x, w.lamp.at.y - y);
   }
-  takeLantern(): boolean { const w = this.w; if (w.lantern.carried) return true; if (!this.approach(w.lantern.pos.x, w.lantern.pos.y, 26)) return false; this.tap('lantern'); this.step(10); return w.lantern.carried; }
+  takeLantern(): boolean { const w = this.w; if (w.lantern.carried) return w.player.hasLantern; if (!this.approach(w.lantern.pos.x, w.lantern.pos.y, 26)) return false; this.tap('lantern'); this.step(10); return w.lantern.carried; }
+  /** Met ou ôte la petite cloche. */
+  helmet(on: boolean): boolean { const p = this.w.player; if (p.helmet !== on) { this.tap('lantern'); this.step(30); } return p.helmet === on; }
   use(hotspot: string): boolean {
     const w = this.w, h = w.hotspots.find(q => q.id === hotspot); if (!h?.enabled) return false; this.stow(); const r = Math.max(MIN_R, h.r);
     if (dist(w.player.pos, h) > r * .8) this.approach(h.x, h.y, r * .8); if (dist(w.player.pos, h) > r) this.walkTo(h.x, h.y, { near: r * .7 });
@@ -105,7 +107,7 @@ export class Robot {
   state() {
     const w = this.w, p = w.player, r = (v: number) => Math.round(v * 10) / 10;
     return {
-      level: w.level.id, checkpoint: w.checkpointId, time: r(w.time), player: { x: r(p.pos.x), y: r(p.pos.y), z: r(p.z), facing: p.facing, mode: w.hero.mode, clip: w.hero.clip, frozen: p.frozen, veiled: p.veiled, raised: p.raised, bag: [...p.bag], slot: p.slot },
+      level: w.level.id, checkpoint: w.checkpointId, time: r(w.time), player: { x: r(p.pos.x), y: r(p.pos.y), z: r(p.z), facing: p.facing, mode: w.hero.mode, clip: w.hero.clip, frozen: p.frozen, veiled: p.veiled, raised: p.raised, helmet: p.helmet, bag: [...p.bag], slot: p.slot },
       hand: { item: w.hand.item, ghost: w.hand.ghost, target: w.hand.target, pose: w.hand.item ? { ...w.hand.pose[p.slot]! } : null },
       lantern: { ...w.lantern, flame: { x: r(w.lamp.at.x), y: r(w.lamp.at.y), z: r(w.lamp.at.z) } }, objects: w.objects.map(o => ({ uid: o.uid, model: o.model, x: r(o.pos.x), y: r(o.pos.y), z: r(o.pos.z), yaw: o.yaw, flip: o.flip, pickable: w.pickable(o) })),
       watchers: w.watchers.map(v => ({ id: v.id, state: v.state, x: r(v.pos.x), y: r(v.pos.y), anim: v.anim })), braziers: w.braziers.map(b => ({ id: b.id, lit: b.lit })), puppets: [...w.puppets].map(([id, q]) => ({ id, kind: q.kind, x: r(q.x), anim: q.anim, echo: !!q.echo })),

@@ -11,7 +11,7 @@ export function hear(dx: number, dy: number, reach = 150) {
   const d = Math.hypot(dx, dy * 1.25), g = 1 / (1 + (d / reach) ** 1.7);
   return { gain: d > reach * 7 ? 0 : g, wet: Math.sqrt(g), pan: .8 * Math.tanh(dx / 150), cutoff: clamp(19000 * Math.exp(-Math.max(0, d - 50) / (reach * 1.7)), 700, 19000) };
 }
-interface Voice { id: string; rank: number; src: AudioBufferSourceNode; out: GainNode; tail: AudioNode; end: number; /** passage à côté du rideau, pour un son qu'un silence épargne */ aside: GainNode | null }
+interface Voice { id: string; rank: number; bus: Mix['bus']; src: AudioBufferSourceNode; out: GainNode; tail: AudioNode; end: number; /** passage à côté du rideau, pour un son qu'un silence épargne */ aside: GainNode | null }
 /** Voix à la fois. Au-delà, la moins importante cède ; et le décor n'entre plus dès que la scène est occupée. */
 const MAX = 14, BUSY = 6;
 /** Au-delà de ce retard de chargement, un son ne correspond plus à rien à l'image. */
@@ -43,7 +43,7 @@ export class Voices {
   /** Plus aucun son derrière le rideau : ce qui y sonnait encore s'arrête, la musique peut attendre sur place. */
   sealed(): boolean {
     const q = this.quiet; if (!q || q.depth < 1 || this.g.now < q.at + .06) return false;
-    if (!this.clear) { this.clear = true; for (const v of [...this.live]) if (!v.aside && BANK[v.id as SfxId]?.bus !== 'menu') this.cut(v); } return true;
+    if (!this.clear) { this.clear = true; for (const v of [...this.live]) if (!v.aside && v.bus !== 'menu') this.cut(v); } return true;
   }
   /** Le son longe le rideau, d'autant plus fort que celui-ci est fermé. Un geste se rapproche de l'oreille. */
   private pass(v: Voice) {
@@ -57,7 +57,7 @@ export class Voices {
   /** `sure` : passe même si la scène est occupée (réponse du décor à un geste) */
   play(id: ClipId, o: SfxOpts = {}, sure = false) {
     // une lanterne posée qu'on éteint à l'autre bout de la salle n'est qu'un bruit au loin
-    const away = id === 'lantern_snuff' && !this.taken(o), mix: Mix = away ? { ...BANK.lantern_snuff, bus: 'monde', gain: -4, wet: .4, reach: 260 } : id in BANK ? BANK[id as SfxId] : EXTRA[id as keyof typeof EXTRA], name = this.file(id, o), path = this.take(name, o.takes ?? (this.echo > .35 && mix.recalled || mix.usual)); if (!path) return;
+    const away = id === 'lantern_snuff' && !this.taken(o), base: Mix = away ? { ...BANK.lantern_snuff, bus: 'monde', gain: -4, wet: .4, reach: 260 } : id in BANK ? BANK[id as SfxId] : EXTRA[id as keyof typeof EXTRA], mix: Mix = o.dry ? { ...base, bus: 'menu', wet: 0 } : base, name = this.file(id, o), path = this.take(name, o.takes ?? (this.echo > .35 && mix.recalled || mix.usual)); if (!path) return;
     if (mix.rank === 0 && !sure && this.live.filter(v => v.end > this.g.now).length >= BUSY) return;
     // rideau fermé : ce qui n'est pas épargné au moment de l'appel est perdu, pas remis à plus tard
     if (id.startsWith('watcher_') && o.x !== undefined && o.y !== undefined) this.giant = { x: o.x, y: o.y };
@@ -100,7 +100,7 @@ export class Voices {
     tail = tail.connect(out); if (spot) { const p = ctx.createStereoPanner(); p.pan.value = spot.pan; tail = tail.connect(p); }
     tail.connect(bus === 'menu' ? g.menu : bus === 'devant' ? g.front : bus === 'souvenir' ? g.past : g.world.in);
     if (mix.wet && !(spared && BODY.has(id))) { const s = ctx.createGain(); s.gain.value = mix.wet * (spot ? spot.wet / Math.max(spot.gain, .02) : 1); out.connect(s).connect(bus === 'souvenir' ? g.pastSend : g.roomSend); }
-    const lead = clip.lead; src.start(at, lead); const voice: Voice = { id, rank: mix.rank ?? 1, src, out, tail, end: at + (clip.buffer.duration - lead) / rate, aside: null }; this.live.push(voice); if (spared) this.pass(voice);
+    const lead = clip.lead; src.start(at, lead); const voice: Voice = { id, bus: mix.bus, rank: mix.rank ?? 1, src, out, tail, end: at + (clip.buffer.duration - lead) / rate, aside: null }; this.live.push(voice); if (spared) this.pass(voice);
     if (mix.quake) {
       const far = spot ? hear(o.x! - this.ear.x, o.y! - this.ear.y, mix.reach).gain : 1, s = ctx.createGain(), hit = at + Math.max(0, impact(clip.buffer) - lead) / rate;
       // seul le choc passe dans le sol, pas la chaîne qui traîne : des graves qui se recouvrent ne pèsent plus rien
@@ -108,8 +108,8 @@ export class Voices {
       // la musique frémit à un pas isolé ; des pas de course la feraient trembler sans arrêt
       if (hit - this.quaked > .9) g.quake(mix.quake * far * Math.min(1, level), hit); this.quaked = hit;
     }
-    // l'avant-plan : le décor s'incline le temps qu'il parle, la musique un peu
-    if (mix.rank === 2 && level * (spot?.gain ?? 1) > .1) { const hold = Math.min(3, voice.end - at); this.leadEnd = Math.max(this.leadEnd, at + hold); if (!mix.duck && id !== 'lantern_snuff') { g.duck(g.decor, db(-6), hold, 3, at - now, .09); g.duck([g.music.duck], db(-2.5), hold, 3, at - now, .12); } }
+    // l'avant-plan : le décor s'incline le temps qu'il parle, la musique un peu. Assez doucement pour qu'on ne l'entende pas reculer
+    if (mix.rank === 2 && level * (spot?.gain ?? 1) > .1) { const hold = Math.min(3, voice.end - at); this.leadEnd = Math.max(this.leadEnd, at + hold); if (!mix.duck && id !== 'lantern_snuff') { g.duck(g.decor, db(-4.5), hold, 3, at - now, .2); g.duck([g.music.duck], db(-2.5), hold, 3, at - now, .2); } }
     if (mix.duck) g.duck([g.music.duck, ...g.decor], db(mix.duck.db), mix.duck.hold, mix.duck.back, at - now);
     // l'exécution de la lanterne : le choc, sec, puis deux secondes sans rien. Les effets se rouvrent un peu avant la cloche lointaine qui rend le monde ; l'air du lieu, lui, revient lentement (Air.gasp)
     if (id === 'lantern_snuff' && bus === 'devant') { g.duck([g.music.duck, g.beds.duck], 0, 1.7, 3, at - now); g.duck([g.world.duck], 0, 1.4, .2, at - now + .56); }

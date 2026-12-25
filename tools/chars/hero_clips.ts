@@ -1,8 +1,9 @@
 /** LE HÉROS : jeu d'acteur. Chaque action est une fonction du temps vers une pose ; l'étoffe et la lanterne suivent par simulation. */
-import { HeroPose, HeroSim, REST, buildHero, buildLeg, rig } from './hero';
+import { HeroPose, HeroSim, REST, buildHero, buildLeg, rig, type Rig } from './hero';
 import { DROP, lanternStamp } from './lantern';
 import { Mesh } from './mesh';
 import { KD, shoot, type Stamp } from './pixel';
+import { patch } from './patch';
 import { V, add, at, clamp, deg, dir, keys, lerp, mul, norm, smooth, sub, TAU, type Ease } from './math';
 import type { Baked, Jobs, Shot } from './types';
 import { HERO, LEG_DIRS, SQUASH, heroReach, yawOf } from '../../src/art/stride';
@@ -10,16 +11,16 @@ import { hex } from '../paint/kit';
 
 export type Dir = 'n' | 's' | 'e' | 'w';
 /** Jamais de face ni de profil strict : le trois-quarts garde la capuche lisible. */
-const YAW: Record<Dir, number> = { s: -14, e: 68, n: 168, w: -68 };
-const FWD: Record<Dir, V> = { s: [0, 1, 0], n: [0, -1, 0], e: [1, 0, 0], w: [-1, 0, 0] };
-const SIDE: Record<Dir, V> = { s: [.8, -.35, 0], n: [-.8, .2, .1], e: [-1, -.15, 0], w: [1, -.15, 0] };
+export const YAW: Record<Dir, number> = { s: -14, e: 68, n: 168, w: -68 };
+export const FWD: Record<Dir, V> = { s: [0, 1, 0], n: [0, -1, 0], e: [1, 0, 0], w: [-1, 0, 0] };
+export const SIDE: Record<Dir, V> = { s: [.8, -.35, 0], n: [-.8, .2, .1], e: [-1, -.15, 0], w: [1, -.15, 0] };
 /** Main de la lanterne : assez loin du corps pour que la flamme découpe la silhouette. */
 const HOLD: Record<Dir, Partial<HeroPose>> = { s: { rx: -8.8, ry: 6, rz: 23.6 }, n: { rx: -9.6, ry: 4.5, rz: 24 }, e: { rx: -3.4, ry: 10.6, rz: 24 }, w: { rx: -2.4, ry: 10.8, rz: 24 } };
 const HIGH: Record<Dir, Partial<HeroPose>> = { s: { rx: -8.4, ry: 3.6, rz: 40.5 }, n: { rx: -8.6, ry: 3, rz: 40.5 }, e: { rx: -3.2, ry: 9, rz: 40 }, w: { rx: -2.6, ry: 9.2, rz: 40 } };
 const HID: Partial<HeroPose> = { rx: -1.6, ry: 4.4, rz: 18.8, lx: -3.4, ly: 7.6, lz: 16.5, openR: .1, openL: -.05, lean: 10, npitch: 14, grab: 1 };
 
 type Lan = 0 | 1 | 2; // absente, tenue, voilée
-interface Act {
+export interface Act {
   n: number; fps: number; loop?: boolean; events?: Record<number, string>; stride?: number;
   /** en marche, le jeu pose les bottes lui-même : elles ne sont pas peintes avec le corps */ afoot?: boolean;
   pose: (t: number, d: Dir) => HeroPose; lan?: (t: number) => Lan; bell?: (t: number) => number | null;
@@ -28,24 +29,26 @@ interface Act {
   /** lanterne arrachée : son anneau, image par image, dans le repère du héros */
   torn?: (i: number) => { at: V; fallen: boolean } | null;
 }
+/** Ce qu'il porte en plus. Suit la simulation, puis s'ajoute au maillage. `apart` : ne garder que les pixels qu'il change, à recomposer au chargement. */
+export interface Extra { apart: boolean; step(r: Rig, dt: number, t: number): void; mesh(m: Mesh, r: Rig, t: number): void }
 
-function bake(a: Act, d: Dir): Baked {
+export function bake(a: Act, d: Dir, extra?: Extra): Baked {
   const yaw = YAW[d], T = a.n / a.fps, HZ = 260, f = FWD[d], mv = a.move ?? 0, p0 = a.pose(0, d);
   const still = { gust: a.gust ?? 9, period: a.loop ? T : 3, wind: [0, 0, 0] as V, ground: [0, 0, 0] as V, tail: mul(SIDE[d], 26), tailGust: 11 };
-  const way = a.afoot ? yawOf(CAP[d]) / deg : undefined, sim = new HeroSim(p0, yaw, { ...still }, way); const run = (s: number, pose: (k: number) => HeroPose) => { const k = Math.round(s * HZ); for (let i = 0; i < k; i++) { const p = pose(i / k); sim.step(p, yaw, 1 / HZ, p.grab > .5 ? [{ a: add(sim.bob, [0, 0, 3]), b: add(sim.bob, [0, 0, -4]), ra: 3.4, rb: 3.6 }] : []); } };
+  const way = a.afoot ? yawOf(CAP[d]) / deg : undefined, sim = new HeroSim(p0, yaw, { ...still }, way); const run = (s: number, pose: (k: number) => HeroPose, time: (k: number) => number = () => 0) => { const k = Math.round(s * HZ); for (let i = 0; i < k; i++) { const p = pose(i / k), r = sim.step(p, yaw, 1 / HZ, p.grab > .5 ? [{ a: add(sim.bob, [0, 0, 3]), b: add(sim.bob, [0, 0, -4]), ra: 3.4, rb: 3.6 }] : []); extra?.step(r, 1 / HZ, time(i / k)); } };
   // on arrive toujours en marchant : la traîne se couche derrière
   Object.assign(sim.env, { wind: mul(f, -(mv || 40) * .5), ground: mul(f, -(mv || 40)), tail: add(mul(SIDE[d], 34), mul(f, -(mv || 40) * .6)) });
   if (!mv) { run(a.lead ?? .7, () => p0); Object.assign(sim.env, still); }
   if (a.loop) { sim.t = 0; for (let c = 0; c < Math.max(2, Math.ceil(1.6 / T)); c++) run(T, k => a.pose(k, d)); } else run(1.4, () => p0);
   const shots: Shot[] = [];
   for (let i = 0; i < a.n; i++) {
-    const t = i / (a.loop ? a.n : Math.max(1, a.n - 1)); shots.push(snap(sim, a.pose(t, d), yaw, way, a.lan?.(t) ?? 0, i, a.bell?.(t) ?? null, a.torn?.(i) ?? null));
-    const t1 = (i + 1) / (a.loop ? a.n : Math.max(1, a.n - 1)); if (i < a.n - 1) run(1 / a.fps, k => a.pose(lerp(t, t1, k), d));
+    const t = i / (a.loop ? a.n : Math.max(1, a.n - 1)); shots.push(snap(sim, a.pose(t, d), yaw, way, a.lan?.(t) ?? 0, i, a.bell?.(t) ?? null, a.torn?.(i) ?? null, extra, t));
+    const t1 = (i + 1) / (a.loop ? a.n : Math.max(1, a.n - 1)); if (i < a.n - 1) run(1 / a.fps, k => a.pose(lerp(t, t1, k), d), k => lerp(t, t1, k));
   }
   return { fps: a.fps, loop: !!a.loop, shots, events: a.events, stride: a.stride };
 }
 const BELL: Stamp['key'] = { d: { c: hex('3a2420') }, b: { c: hex('8a5c34') }, B: { c: hex('d09a48'), nz: .3 }, H: { c: hex('fff0b0'), nz: .6 } };
-function snap(sim: HeroSim, p: HeroPose, yaw: number, way: number | undefined, lan: Lan, i: number, bell: number | null, torn: { at: V; fallen: boolean } | null): Shot {
+function snap(sim: HeroSim, p: HeroPose, yaw: number, way: number | undefined, lan: Lan, i: number, bell: number | null, torn: { at: V; fallen: boolean } | null, extra?: Extra, t = 0): Shot {
   const r = rig(p, yaw, way), m = new Mesh(); buildHero(m, r, sim, way === undefined); const stamps: Stamp[] = [], W = (q: V): V => [q[0], q[1] * KD, q[2]];
   const flame = add(r.haR, mul(norm(sub(sim.bob, r.haR)), DROP));
   if (lan === 1) stamps.push(lanternStamp(r.haR, { lit: true, flick: i, lean: clamp((sim.bob[0] - r.haR[0]) * 1.5, -3, 3) }));
@@ -53,7 +56,8 @@ function snap(sim: HeroSim, p: HeroPose, yaw: number, way: number | undefined, l
   const hip = add(r.hip.o, dir(r.hip, [-2.4, 3.6, .6]));
   if (bell === null) stamps.push({ rows: ['.d.', 'dHb', 'dBb'], key: BELL, at: hip, ax: 1, ay: 0, bias: .9 });
   else stamps.push({ rows: bell === 0 ? ['..d..', '.dHd.', '.dBb.', 'dBBbd'] : bell < 0 ? ['...d.', '.dHBd', '.dBBd', 'dbd..'] : ['.d...', 'dHBd.', 'dBBd.', '..dbd'], key: BELL, at: r.haL, ax: 2, ay: 0, bias: 1.5 });
-  const frame = shoot(m, { w: 96, h: 84, ax: 48, ay: 62, stamps, glow: lan === 2 && Math.abs(yaw) < 90 ? { at: add(flame, [0, 6, 0]), r: 5.4, c: hex('c8562e') } : undefined });
+  const lens = { w: 96, h: 84, ax: 48, ay: 62, stamps, glow: lan === 2 && Math.abs(yaw) < 90 ? { at: add(flame, [0, 6, 0]), r: 5.4, c: hex('c8562e') } : undefined }, bare = extra && !extra.apart ? null : shoot(m, lens);
+  extra?.mesh(m, r, t); const frame = extra ? (bare ? patch(bare, shoot(m, lens)) : shoot(m, lens)) : bare!;
   return { frame, hand: W(r.haR), ...(lan ? { flame: W(flame) } : {}), ...(bell !== null ? { bell: W(r.haL) } : {}) };
 }
 
@@ -74,7 +78,7 @@ function gait(t: number, base: HeroPose, d: Dir, o: { slow?: number; lift?: numb
   return { ...base, hz: base.hz - .5 + .65 * up - (o.low ?? 0), hx: -.55 * Math.sin(TAU * (t - .05)), hyaw: -7 * c, twist: 11 * c, hroll: 2.4 * Math.sin(TAU * t), lean: base.lean + 5 + 1.2 * up, npitch: base.npitch - 2 - 1.6 * Math.cos(2 * TAU * (t - .4)), nyaw: -3 * c, frx: -HERO.wide, fry: R.y, frz: R.z, frp: R.p, flx: HERO.wide, fly: L.y, flz: L.z, flp: L.p,
     ...(o.arms === false ? {} : { ly: base.ly + 4 * c, lz: base.lz + .8 * Math.abs(c), ry: base.ry - 4 * c, rz: base.rz + .8 * Math.abs(c) }) };
 }
-const breath = (t: number, p: HeroPose, k = 1): HeroPose => { const s = Math.sin(TAU * t - 1.2); return { ...p, hz: p.hz + .32 * s * k, lean: p.lean - 1.4 * s * k, npitch: p.npitch + 2.2 * Math.sin(TAU * t - 2) * k, rz: p.rz + .55 * s, lz: p.lz + .4 * s, hx: p.hx + .3 * Math.sin(TAU * t) }; };
+export const breath = (t: number, p: HeroPose, k = 1): HeroPose => { const s = Math.sin(TAU * t - 1.2); return { ...p, hz: p.hz + .32 * s * k, lean: p.lean - 1.4 * s * k, npitch: p.npitch + 2.2 * Math.sin(TAU * t - 2) * k, rz: p.rz + .55 * s, lz: p.lz + .4 * s, hx: p.hx + .3 * Math.sin(TAU * t) }; };
 const held = (d: Dir): HeroPose => ({ ...REST, openR: .95, ...HOLD[d] });
 const walkL = (t: number, d: Dir, base: HeroPose, slow = 1): HeroPose => { const g = gait(t, base, d, { arms: false, slow }), up = Math.cos(2 * TAU * (t - .44)); return { ...g, rz: base.rz + .75 * up, ry: base.ry + .7 * Math.sin(TAU * t), ly: base.ly + 3.4 * Math.cos(TAU * t) }; };
 
@@ -93,10 +97,10 @@ const run = (t: number, d: Dir, base: HeroPose, lantern: boolean): HeroPose => {
 };
 
 /** Séquence en images : [image, pose, courbe]. */
-const seq = (n: number, base: HeroPose, list: [number, Partial<HeroPose>, Ease?][]) => { const k = keys<HeroPose>(base, [[0, {}], ...list]); return (t: number) => k(t * (n - 1)); };
+export const seq = (n: number, base: HeroPose, list: [number, Partial<HeroPose>, Ease?][]) => { const k = keys<HeroPose>(base, [[0, {}], ...list]); return (t: number) => k(t * (n - 1)); };
 const on = () => 1 as Lan;
 /** Accroupi pour saisir ou poser devant soi : la main descend, le dos suit. */
-const CROUCH: Partial<HeroPose> = { hz: 9.2, hy: -1.6, hpitch: 10, lean: 30, npitch: 10, fry: 3.2, fly: -3.6, flp: 28, flz: .6 };
+export const CROUCH: Partial<HeroPose> = { hz: 9.2, hy: -1.6, hpitch: 10, lean: 30, npitch: 10, fry: 3.2, fly: -3.6, flp: 28, flz: .6 };
 const KNEEL: Partial<HeroPose> = { hz: 7.6, hy: -.6, lean: 12, npitch: 30, frx: -2.4, fry: -5.6, frz: .6, frp: 58, flx: 2.6, fly: 3.4, rx: -3.4, ry: 3.6, rz: 8.4, lx: 3.2, ly: 4.6, lz: 9.4 };
 /** À plat ventre, puis à plat dos : les mains et les pieds restent en repère sol. */
 const PRONE: Partial<HeroPose> = { hx: 0, hy: -3, hz: 2.6, hpitch: 82, lean: 5, side: 0, twist: 0, npitch: 6, nyaw: 24, rx: -4.6, ry: 15, rz: .9, lx: 6, ly: 3, lz: .9, frx: -2.6, fry: -16.4, frz: .8, frp: 72, flx: 2.8, fly: -15, flz: .8, flp: 72, openR: .2, openL: .15 };
@@ -153,7 +157,7 @@ const creep = (): HeroPose => low(low({ ...REST, rx: -5.2, ry: 8.2, rz: 17.4, lx
 const hid = (): HeroPose => low({ ...REST, ...HID }), high = (d: Dir): HeroPose => ({ ...held(d), ...HIGH[d], lean: -3, npitch: -16 });
 const put = (d: Dir): Partial<HeroPose> => ({ ...CROUCH, fry: -3.6, frp: 28, frz: .6, fly: 3.2, flp: 0, flz: 0, rx: side(d) ? -4.5 : -2, ry: side(d) ? 9 : 11, rz: 11, openR: .95 });
 
-const ACTS: Record<string, { dirs?: Dir[]; act: (d: Dir) => Act }> = {
+export const ACTS: Record<string, { dirs?: Dir[]; act: (d: Dir) => Act }> = {
   idle: { act: () => ({ n: 20, fps: 7, loop: true, pose: t => breath(t, REST) }) },
   idle_l: { act: d => ({ n: 20, fps: 7, loop: true, lan: on, pose: t => breath(t, held(d)) }) },
   walk: { act: d => ({ n: 10, fps: 20, loop: true, afoot: true, stride: span(d), move: 50, gust: 12, pose: t => gait(t, REST, d) }) },
