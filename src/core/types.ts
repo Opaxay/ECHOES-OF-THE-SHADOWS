@@ -107,6 +107,8 @@ export interface Ambience {
   sunWash?: number;
   fog: RGB; fogAmount: number;
   shafts: Shaft[];
+  /** le grand soleil peint, en px d'ÉCRAN : il ne bouge pas quand on marche, sa taille est libre. Posé juste après le premier lointain (le ciel), derrière les autres. `horizon` : ligne d'écran sous laquelle on ne le voit plus. `spot` 0..1 : la tache, un neuvième de son rayon, d'un flou à une silhouette nette */
+  disc?: { x: number; y: number; r: number; horizon?: number; spot?: number };
   /** étalonnage : 0 = présent, 1 = écho (passé) */
   echo: number;
 }
@@ -164,7 +166,7 @@ export type PuppetKind = 'chien' | 'enfant' | 'mere' | 'gisant' | 'eteigneur' | 
   /** épisode 3 : un très vieil homme couché, le bras sur les yeux. `facing` : le côté de sa tête */
   | 'souffrant'
   /** épisode 4 : `forme` = la somme des morceaux qu'on lui a pris (1 tête, 2 bras, 4 cape, 8 canne) */
-  | 'acteur';
+  | 'acteur' | 'machiniste' | 'souffleuse';
 export interface PuppetPose { [joint: string]: number }
 export interface Puppet {
   kind: PuppetKind;
@@ -231,7 +233,7 @@ export interface Scene {
   belief: { amount: number; rect: Rect; onFloor: boolean }[];
   /** absent : on ne porte pas la cloche */
   sonar?: Sonar;
-  /** l'ombre du héros : voir docs/SPOILERS.md. strength : ~0..0.2 naissante, au-delà franche et noire jusqu'au bout ; nature -1 (cornes) .. +1 (ailes). `crew` : ceux qui voyagent dedans, au soleil ; un par entrée, sa taille (1 = adulte), 8 au maximum */
+  /** l'ombre du héros : voir docs/SPOILERS.md. strength : ~0..0.2 naissante, .5 à .9 elle devient franche, noire jusqu'au bout, ses cornes ou ses ailes grandes ouvertes ; nature -1 (cornes) .. +1 (ailes). `crew` : ceux qui voyagent dedans, au soleil ; un par entrée, sa taille (1 = adulte), 8 au maximum */
   heroShadow: { pos: Vec2; strength: number; nature: number; crew?: readonly number[] };
   post: { fade: number; fadeColor: RGB; shake: number; jolt?: number; flash: number; vignette: number; snuff: number; echoWave: number; desat: number };
 }

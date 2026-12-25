@@ -192,7 +192,7 @@ function bras(pl: Plume, c: Corps, i: Instant, n: 1 | 2) {
 function tete(pl: Plume, c: Corps) {
   const h = (x: number, y: number) => dans(c.crane, c.aTete, x, y, c.tf);
   pl.membre(c.nuque, 1.7, c.crane, 2.2);
-  pl.plein([h(0, 4.4), h(3, 3.4), h(3.7, 1.6), h(7.8, 0.3), h(7.6, -0.9), h(3.6, -1.4), h(3.2, -3), h(5.4, -4.6), h(6.8, -6.8), h(4, -6), h(1, -4.2), h(-1.6, -4), h(-3.8, -2.2), h(-4.6, 0.6), h(-3.2, 3.4)]); // le nez, puis la barbiche en virgule
+  pl.plein([h(0, 4.4), h(3, 3.4), h(3.7, 1.6), h(7.8, 0.3), h(7.6, -0.9), h(3.6, -1.4), h(3.2, -3), h(5, -4.2), h(6.4, -5.6), h(3.8, -5.4), h(1, -4.2), h(-1.6, -4), h(-3.8, -2.2), h(-4.6, 0.6), h(-3.2, 3.4)]); // le nez, puis la barbiche en virgule
   pl.membre(h(-3.4, -1), 1.7, h(-4.8, -4), 1.1); // les cheveux sur la nuque
 }
 function chapeau(pl: Plume, ch: { o: P; a: number; s: number }, i: Instant) {

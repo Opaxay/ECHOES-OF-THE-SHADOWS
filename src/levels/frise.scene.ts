@@ -11,7 +11,7 @@ import { Mur } from './mur';
 
 export const PAS = 1 / 60, HOMME = 1.5;
 /** px/s à l'échelle 1 : d'un pas égal, sans pouvoir courir */
-const VITESSE = 29;
+const NATUREL = 15, VITESSE = 29;
 export const doux = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 export function* pendant(s: number, f: (k: number) => void): Script { for (let t = 0; t < s; t += PAS) { f(t / s); yield 0; } f(1); }
 
@@ -36,6 +36,8 @@ export class Frise {
   private allure: { vraie: number; dite: number } | null = null;
   /** l'air impose sa couleur au lieu de suivre le mur (le mur du bas) ; null : il le suit */
   air: Air | null = null;
+  /** faux : le pas qu'il a au puits, pour en partir et y revenir sans à-coup */
+  pressee = true;
   /** notre lueur reste là au lieu de nous suivre */
   clarte: number | null = null;
   /** ce qu'un tableau refait à chaque pas, juste après nous */
@@ -89,7 +91,7 @@ export class Frise {
   update(dt: number) {
     const w = this.w, n = this.nous, m = this.mur, glisse = (a: number, b: number, v: number) => a + Math.max(-v * dt, Math.min(v * dt, b - a)), suit = (a: number, b: number, k: number) => a + (b - a) * (1 - Math.exp(-dt * k));
     if (this.allure && n.allure === this.allure.dite) n.allure = this.allure.vraie; this.allure = null;
-    m.vitesse = VITESSE * n.scale; m.vue!.y = this.pied - 61; m.vue!.vers = this.vers = suit(this.vers, this.vaVers, 1.1); m.update(dt); this.pas?.();
+    m.vitesse = (this.pressee ? NATUREL + (VITESSE - NATUREL) * (n.screenId === 'bas' ? 1 : doux(290, 430, n.x)) : NATUREL) * n.scale; m.vue!.y = this.pied - 61; m.vue!.vers = this.vers = suit(this.vers, this.vaVers, 1.1); m.update(dt); this.pas?.();
     this.jour = glisse(this.jour, this.vaJour, this.vJour); this.flamme = glisse(this.flamme, this.vaFlamme, .9); this.lueur = glisse(this.lueur, this.vaLueur, .5); this.passe = glisse(this.passe, this.vaPasse, .45);
     const bas = n.screenId === 'bas', x = n.x, nuit = bas ? 1 : 1 - Math.max(...NUITS.map(([q, r]) => 1 - doux(r * .3, r * 1.5, Math.abs(x - q)))), k = this.jour * nuit, air = this.air ?? airDe(x), a = w.ambience;
     a.ambient = air.mur.map(v => v * k) as RGB; a.ambientGround = air.sol.map(v => v * k) as RGB; a.fogAmount = air.brume * Math.min(1, k * 1.4);

@@ -118,7 +118,7 @@ out vec4 o;
 float body(float u, float v) {
   float a = abs(u), w = mix(8.6, 5.2, smoothstep(0., 23., v)) + 1.4 * smoothstep(5., 0., v), up = max(0., u_nature);
   w += up * (11. * smoothstep(8., 23., v) - 2.2 * abs(fract(v / 5.) - .5) * step(v, 20.)) * smoothstep(26.5, 23., v) * step(8., v); // épaules qui s'évasent, bas découpé en plumes
-  w -= u_big * 2.4 * smoothstep(18., 23., v) * (1. - up); // franche, elle a un cou
+  if (u_nCrew > 0) w += 3.; w -= u_big * 2.4 * smoothstep(18., 23., v) * (1. - up); // franche, elle a un cou ; habitée, elle s'élargit
   float d = v < 24. ? w - a : -9.;
   d = max(d, 6.6 - length(vec2(u, max(0., v - 27.) * .78 + min(0., v - 27.))) * 1.12);
   float k = max(0., -u_nature); // deux pointes à la capuche
@@ -126,23 +126,23 @@ float body(float u, float v) {
   if (u_big > 0.) {
     if (k > 0.) { float h = (v - 27.) / (6. + 11. * k * u_big); if (h > 0. && h < 1.) d = max(d, 3. * (1. - h * h) + .4 - abs(a - 3.5 - 9. * sin(h * 2.5) * k * u_big)); } // de vraies cornes : elles s'écartent puis se redressent
     if (up > 0.) { // de vraies ailes : elles montent jusqu'au poignet, puis la pointe retombe loin sur le côté ; le bas se découpe en longues plumes
-float x = (a - 3.) / (4. + 34. * up * u_big), y = max(0., x - .32) / .68; if (x > 0. && x < 1.) { float top = 22. + 13. * sin(min(x / .32, 1.) * 1.57) - 23. * pow(y, 1.4), low = 10. + 9. * smoothstep(.16, 0., x) + 7. * fract(x * 5.) * (1. - .5 * y); d = max(d, min(top - v, v - low)); }
+      float x = (a - 3.) / (4. + 42. * up * u_big), y = max(0., x - .3) / .7; if (x > 0. && x < 1.) { float top = 22. + 9. * sin(min(x / .3, 1.) * 1.57) - 14. * pow(y, 1.7), low = 14. + 6. * smoothstep(.14, 0., x) - 2. * x + 5.5 * fract(x * 6.) * (1. - .6 * y); d = max(d, min(top - v, v - low)); }
     }
   }
   return smoothstep(-.5, .5, d) * step(0., v);
 }
-/** Les passagers, vus au sol : a en travers, b le long de l'ombre, px. Eux sont noirs, l'ombre qui les porte s'éclaircit un peu autour d'eux ; ceux du bord dépassent. Deux points clairs pour les yeux. */
+/** Les passagers, vus au sol : a en travers, b le long de l'ombre, px. L'ombre reste noire, eux y sont à peine plus clairs, serrés, chacun à son pas ; ceux du bord dépassent. Deux points clairs pour les yeux. */
 float crew(float a, float b, float inside, float len) {
-  float step_ = min(24., (len - 34.) / max(1., float((u_nCrew - 1) / 2)));
-  float best = -9., eyes = 0., room = 0.;
-  for (int i = 0; i < u_nCrew; i++) {
+  float step_ = min(24., (len - 21.) / max(1., float((u_nCrew - 1) / 2)));
+  float v = -1.;
+  for (int i = u_nCrew - 1; i >= 0; i--) { // le plus proche de nous passe devant
     float k = u_crew[i]; if (k < .05) continue;
-    float f = float(i), side = (i & 1) == 0 ? -1. : 1., pas = sin(u_time * (3.4 + .5 * fract(f * .37)) + f * 2.1);
-    vec2 q = vec2(a - side * (5.6 + .6 * sin(f * 1.7)) - .5 * pas, b - 13. - (floor(f * .5) + (side > 0. ? .45 : 0.)) * step_ - .7 * abs(pas)) / k; // chacun a son pas
-    float d = q.y < 0. || q.y > 14. ? -9. : mix(4.4, 2.2, q.y / 14.) - abs(q.x); d = max(d, 3.1 - length(q - vec2(0, 17.))); best = max(best, d * k); room = max(room, min(1., k * 1.5));
-    if (sin(u_time * .8 + f * 3.) > -.9 && abs(q.y - 17.) * k < .5 && abs(abs(q.x) * k - 1.5) < .5) eyes = 1.;
+    float f = float(i), side = (i & 1) == 0 ? -1. : 1., pas = sin(u_time * (3.4 + .5 * fract(f * .37)) + f * 2.1); // chacun a son pas
+    vec2 q = vec2(a - side * (5.4 + .6 * sin(f * 1.7)) - .4 * pas, b - 12. - (floor(f * .5) + (side > 0. ? .45 : 0.)) * step_) / k; float u = abs(q.x);
+    float legs = min(min(q.y - max(0., pas * sign(q.x)) * 1.6, 7. - q.y), 1.35 - abs(u - 1.7)), trunk = min(min(q.y - 5., 14.4 - q.y), mix(2.9, 3.6, smoothstep(6., 11., q.y)) - 2.4 * smoothstep(11.5, 14.4, q.y) - u), d = max(max(legs, trunk), 2.8 - length(q - vec2(0, 16.8))) * k;
+    if (d > 0.) v = sin(u_time * .8 + f * 3.) > -.9 && abs(q.y - 16.8) * k < .5 && abs(u * k - 1.5) < .5 ? .1 : .4; else if (d > -1.) v = 1.; // cerné de noir : on les compte
   }
-  return best > 0. ? 1. - .8 * eyes : inside * (1. - .66 * room);
+  return v < 0. ? inside : v;
 }
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy); vec4 g2 = texelFetch(u_g2, p, 0); int kind = kindOf(g2); o = vec4(0);

@@ -24,7 +24,7 @@ const marche = (u: number) => (u <= S.marches.x ? 0 : Math.min(S.palier, S.march
 /** Le bras levé, deux fois. S'il n'y pense pas, le bras s'en souvient. */
 function* deuxFois(f: Frise): Script {
   const m = f.mur, n = f.nous; let fait = false; m.surSignal = () => { fait = true; }; m.bras = true; m.x1 = n.x; m.x0 = n.x - 24; m.reprend('debout');
-  for (let t = 0; t < SEUL && !fait;) { if (!m.leve && !m.v) t += PAS; yield 0; }
+  for (let t = 0, long = 0; t < SEUL && !fait && long < 4 * SEUL; long += PAS) { if (!m.leve && !m.v) t += PAS; yield 0; }
   m.surSignal = null; if (!fait) { m.lache(); setAnim(n, 'leve_deux', { relance: true }); yield 3.4; }
 }
 
@@ -52,7 +52,7 @@ function* attendu(f: Frise): Script {
   // elle souffle la sienne : tout le monde est rentré
   const elle = w.puppets.get('elle')!; f.son('blow_out', PORTE, { gain: .55 }); yield* pendant(.3, k => { l.intensity = 1.05 * (1 - k); elle.alpha = 1 - k; }); porte.alpha = 0; f.retire('elle', 'la_haut'); w.lights.splice(w.lights.indexOf(l), 1);
   // trois pas, lui là-haut ; puis le même mur, un autre soir
-  m.marche = 'epaules_marche'; m.reprend('epaules', .3); m.x0 = n.x; f.cadre(60); f.eclaire(.62); court = false; 
+  m.marche = 'epaules_marche'; m.reprend('epaules', .3); m.x0 = n.x; f.cadre(60); f.eclaire(.62); court = false;
   let geste = ''; f.pas = () => { const a = n.anim === 'epaules_marche' ? 'epaules_marche' : 'epaules'; if (a !== geste) duo(n, e, (geste = a)); if (a === 'epaules' && n.animTime < 2.4) n.animTime = 2.4; };
   w.run((function* (): Script { yield () => n.x > X + 70; f.son('child_laugh', n.x, { gain: .7 }); setAnim(c, 'trotte'); yield* f.va(c, X + 230, 34, 'trotte', 40); })());
   m.x1 = PLAN.w; yield () => n.x > X + 128; f.apparait(c, 0, 1.2); f.brule(0); yield () => n.x > S.x[1] - 40;
@@ -115,7 +115,7 @@ export function* porte(f: Frise): Script {
   f.son('mother_sob', elle.x, { gain: .75 }); setAnim(n, 'front_porte', { fondu: .8 }); setAnim(elle, 'tient_porte', { fondu: 1.2 }); yield 4.6;
   // il s'en va. Le bois n'en finit pas, puis il n'y a plus rien
   m.x0 = n.x; m.x1 = PLAN.w; m.reprend('debout', .8); f.eclaire(.42); f.cadre(30); yield () => n.x > X + 26; f.apparait(elle, 0, 2); w.run(pendant(2.4, k => { sous.alpha = 1 - k; l.intensity = .6 * (1 - k); })); f.brule(.4); yield () => n.x > 1925; f.brule(0); f.eclaire(0); m.x1 = 1992; yield* f.jusqua(1990);
-  f.retire('elle', 'lampe'); f.lampe = null; w.lights.splice(w.lights.indexOf(l), 1); w.extraSprites = [];
+  f.retire('elle', 'lampe', 'malade'); f.lampe = null; w.lights.splice(w.lights.indexOf(l), 1); w.extraSprites = [];
 }
 
 /** L'échelle. En bas, dans le noir, quelqu'un aboie. */

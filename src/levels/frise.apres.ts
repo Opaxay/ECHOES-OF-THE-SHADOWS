@@ -19,12 +19,12 @@ const R = PLAN.retour, N = PLAN.nuit;
 // ───── la première marche ─────
 /** Un bout de chemin : jusqu'où, puis combien de temps il hésite. */
 export interface Bout { x: number; pause: number }
-const CORPS = 191, DEVANT = CORPS + 21, MARCHE = { vite: 44, total: 8, hesite: 14 };
+const CORPS = 191, DEVANT = CORPS + 21, MARCHE = { vite: 44, total: 8 };
 /** Sans trace, un homme qui se réveille : il cherche la sortie, puis il voit. */
 const SECOURS: Bout[] = [{ x: 402, pause: .6 }, { x: 352, pause: .3 }, { x: 372, pause: .7 }, { x: DEVANT, pause: 0 }];
 /**
  * Des relevés de l'éveil (ms, puis x, y, état) aux allers et retours qu'il a faits, assez courts pour qu'on les regarde : on garde ses demi-tours et ses arrêts,
- * et quand il a trop erré, on oublie les plus petits d'abord. Il finit toujours devant celui qui est couché.
+ * et quand il a trop erré, on oublie les plus petits d'abord ; le plus grand reste toujours. Il finit toujours devant celui qui est couché.
  */
 export function chemin(trace: readonly number[] | undefined, x0: number): Bout[] {
   if (!trace || trace.length < 10) return SECOURS; const ms = trace[0]!, xs: number[] = []; for (let i = 1; i + 2 < trace.length; i += 3) xs.push(trace[i]!);
@@ -33,11 +33,11 @@ export function chemin(trace: readonly number[] | undefined, x0: number): Bout[]
     const d = x - ici; if (Math.abs(d) < 3) { arret += ms / 1000; continue; } const s = Math.sign(d);
     if ((s !== sens || arret > .7) && sens) l.push({ x: ici, pause: Math.min(.8, arret * .5) }); sens = s; arret = 0; ici = x;
   }
-  l = l.map(b => ({ ...b, x: Math.max(130, Math.min(600, b.x)) })); const dure = () => { let q = x0, t = 0; for (const b of [...l, { x: DEVANT, pause: 0 }]) { t += Math.abs(b.x - q) / MARCHE.vite + b.pause; q = b.x; } return t; };
+  l = l.map(b => ({ ...b, x: Math.max(130, Math.min(500, b.x)) })); const dure = () => { let q = x0, t = 0; for (const b of [...l, { x: DEVANT, pause: 0 }]) { t += Math.abs(b.x - q) / MARCHE.vite + b.pause; q = b.x; } return t; };
   /** ce que coûte un détour : le chemin qu'on gagne en l'oubliant */
   const gain = (i: number) => { const a = l[i - 1]?.x ?? x0, b = l[i]!, c = l[i + 1]?.x ?? DEVANT; return (Math.abs(b.x - a) + Math.abs(c - b.x) - Math.abs(c - a)) / MARCHE.vite + b.pause; };
   const oublie = (seuil: number) => { let k = -1, m = seuil; l.forEach((_, i) => { const g = gain(i); if (g < m) { m = g; k = i; } }); if (k < 0) return false; l.splice(k, 1); return true; };
-  while (oublie(.3)); while (dure() > MARCHE.total && oublie(1e9)); return [...l, { x: DEVANT, pause: 0 }];
+  while (oublie(.3)); while (l.length > 1 && dure() > MARCHE.total && oublie(1e9)); return [...l, { x: DEVANT, pause: 0 }];
 }
 
 export function* reveil(f: Frise): Script {
@@ -70,7 +70,7 @@ export const TABLEAUX: Tableau[] = [{ id: 'cour', coups: 3, secours: 'chapeau', 
 export interface Pose { objet: ItemId; flip: Flip; yaw: number; t: number }
 /** Ce qu'il avait en main pendant ces dix secondes. Trop de tours : seulement les derniers. Rien en main : rien. */
 export function gestes(trace: readonly number[] | undefined, secours: ItemId): Pose[] {
-  if (!trace || trace.length < 11) return [{ objet: secours, flip: 0, yaw: 2, t: 1.4 }, { objet: secours, flip: 0, yaw: 3, t: 1 }];
+  if (!trace || trace.length < 11) return [{ objet: secours, flip: 0, yaw: 0, t: 1.4 }, { objet: secours, flip: 0, yaw: 1, t: 1 }];
   const l: Pose[] = []; for (let i = 10; i < trace.length; i += 4) { const m = trace[i]!, objet = OBJETS[Math.floor(m / 48) - 1], d = l.at(-1); if (!objet) continue; const flip = (Math.floor(m / 16) % 3) as Flip, yaw = m % 16; if (d && d.objet === objet && d.flip === flip && d.yaw === yaw) d.t += .25; else l.push({ objet, flip, yaw, t: .25 }); }
   return l.slice(-6);
 }
@@ -89,7 +89,7 @@ function* tableau(f: Frise, q: Tableau, X: number): Script {
   // la lampe devant, l'objet devant la lampe ; et derrière, dans la lumière cette fois, celui qu'on n'a pas vu
   const poses = gestes(w.traces.data['dos_' + q.id], q.secours), objet: DrawSprite | null = poses.length ? f.dessin({ frame: voxelFrame(MODELS[poses[0]!.objet]!, poses[0]!.yaw, poses[0]!.flip), x: X + 17, y: PLAN.bas + 1, z: 17, alpha: 0, tint: [0, 0, 0] }) : null, total = poses.reduce((s, p) => s + p.t, 0);
   if (objet) f.apparait(objet, 1, .3); f.clarte = X - 58; f.eclaire(.8); const e = f.quelquun('petit', 'enfant', X - 49, { facing: 1, anim: 'debout', alpha: 0 }); f.apparait(e, 1, .7); lookAt(e, { x: X, z: 44 });
-  const tourne = (function* (): Script { for (const [k, p] of poses.entries()) { if (k) { objet!.frame = voxelFrame(MODELS[p.objet]!, p.yaw, p.flip); f.son('item_rotate', X + 17, { of: p.objet, gain: .5 }); } yield Math.max(.16, p.t * Math.min(1, GESTES / Math.max(.1, total))); } })(); w.run(tourne);
+  w.run((function* (): Script { for (const [k, p] of poses.entries()) { if (k) { objet!.frame = voxelFrame(MODELS[p.objet]!, p.yaw, p.flip); f.son('item_rotate', X + 17, { of: p.objet, gain: .5 }); } yield Math.max(.16, p.t * Math.min(1, GESTES / Math.max(.1, total))); } })());
   yield .75; lookAt(e, null); for (let k = 0; k < q.coups; k++) { setAnim(e, 'frappe_bas', { relance: true, fondu: .06 }); yield .165; f.son('knock', e.x, { gain: .85, rate: 1.18 + .05 * Math.sin((k + 1) * 4) }); yield TEMPO(q.coups) - .165; }
   if (vu) {
     // cette fois-là, on s'était retourné : on se voit le faire
@@ -103,7 +103,7 @@ function* tableau(f: Frise, q: Tableau, X: number): Script {
 
 /** Le mur du fond, encore. Tout y est comme on l'a laissé. */
 export function* retour(f: Frise): Script {
-  const { w, nous: n, mur: m } = f, dx = R.dx; w.post.fade = 1; f.saute(174 + dx, { vers: 22, bords: [PLAN.vue.retour[0] + dx, PLAN.vue.retour[1] + dx + 480] }); f.vent('fond'); f.eauVers(R); f.air = { mur: FOND.ambience.ambient, sol: FOND.ambience.ambientGround, brume: FOND.ambience.fogAmount }; f.eclaire(0); f.tombe(1, .01); f.souvenir(0);
+  const { w, nous: n, mur: m } = f, dx = R.dx; w.post.fade = 1; f.pressee = false; f.saute(216 + dx, { vers: 22, bords: [PLAN.vue.retour[0] + dx, PLAN.vue.retour[1] + dx + 480] }); f.vent('fond'); f.eauVers(R); f.air = { mur: FOND.ambience.ambient, sol: FOND.ambience.ambientGround, brume: FOND.ambience.fogAmount }; f.eclaire(0); f.tombe(1, .01); f.souvenir(0);
   setAnim(n, 'debout', { fondu: 0 }); n.forme = 0; n.scale = HOMME; decor(w, { dx: R.dx, dy: R.dy, ombres: false }); yield .4; m.reprend('debout'); m.x1 = 300 + dx; w.run(w.fade(0, 1.7));
   let calme = 0; while (n.x < 262 + dx || w.post.fade > 0) { if (m.libre) { calme = m.pousse ? 0 : calme + PAS; if (calme > 5) { m.lache(); yield* f.va(n, 263 + dx, 22, 'marche', 15); m.reprend('debout'); } } yield 0; }
   w.goto('fond', 'retour', { net: true });

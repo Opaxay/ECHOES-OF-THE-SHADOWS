@@ -104,6 +104,8 @@ const PLATEAU = { id: 'plateau', w: 1300, h: 560, albedo: 'labs/assets/plateau.a
 let attente = null;
 function plateau(cam, ambient) { attente = R.loadRoom(PLATEAU); scene.roomId = 'plateau'; scene.cam = cam; scene.occluders = []; scene.screens = [{ id: 'mur', y: 200, x0: 0, x1: 1300, z0: 0, z1: 200 }]; Object.assign(scene.ambience, { ambient, ambientGround: ambient.map(c => c * .75) }); }
 const soleilPorte = (x, y, z) => ({ id: 'lanterne', pos: { x, y, z }, radius: 900, color: [1, .80, .50], intensity: 1.25, flicker: .12, castsShadow: true, relief: true });
+/** Le grand soleil : fixe à l'écran quoi qu'on marche, il grossit et sa tache se précise. `k` 0..1 : du début à la fin de la route. */
+const grandSoleil = k => { scene.ambience.disc = { x: 240, y: 92 - 10 * k, r: 40 + 240 * k * k, spot: k, horizon: 270 }; };
 /** Ce qui bouge dans une scène, fonction de son heure : on peut la regarder à n'importe quel instant. */
 let mouvement = null;
 let toile = null; function tendre(s, graine = 1) { toile = hang(s, graine); scene.screens = [...labo.screens.filter(e => e.id !== 'drap'), { id: 'toile', cloth: true, sunny: true, ...s }]; }
@@ -131,6 +133,8 @@ await R.loadRoom(LABO);
 const taille = () => R.resize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio); addEventListener('resize', taille); taille();
 /** Les vraies salles du jeu, dès qu'elles existent. */
 const SALLES = {}; for (const [f, m] of Object.entries(import.meta.glob('/src/levels/*.room.ts'))) for (const v of Object.values(await m())) if (v?.art && v.ambience) SALLES[v.id] = v;
+/** La terrasse sans son soleil peint, pour y poser le grand (`grandSoleil`). */
+SALLES.route = { ...SALLES.dehors, art: { ...SALLES.dehors.art, id: 'route', layers: SALLES.dehors.art.layers.filter(l => !l.image.includes('sun_disc')) } }; SALLES.route.id = 'route';
 async function salle(id, x, y, cam) {
   const d = SALLES[id]; await R.loadRoom(d.art); charger('chaise'); Object.assign(scene, { roomId: id, screens: d.screens, occluders: d.occluders.slice(0, 16), objects: [], lights: d.lights.map(l => ({ ...l })), ambience: structuredClone(d.ambience) });
   heros.x = x; heros.y = y; Object.assign(lanterne, { x: x + 9, y: y + 3, z: 18, on: 1 }); scene.cam = cam ?? { x: Math.max(0, Math.min(d.art.w - 480, x - 240)), y: Math.max(0, Math.min(d.art.h - 270, y - 160)) };
@@ -189,5 +193,5 @@ function mesurerSoleil(cell = 1) {
   }
   return { ombre: vus, visible: noir, ecartsDansLeFondu: fondu, ecartsAuBord: bord, ecartsFrancs: faux };
 }
-window.__lab = { extras, soleilPorte, sonar, soundWave, soundLight, mesurerSoleil, tendre, contreJour, hang, mesurer, salle, SALLES, scene, heros, lanterne, charger, dessiner, R, obj, marionnette, SCENES, MODELS, SETS, PUPPET_ANIMS };
+window.__lab = { extras, grandSoleil, soleilPorte, sonar, soundWave, soundLight, mesurerSoleil, tendre, contreJour, hang, mesurer, salle, SALLES, scene, heros, lanterne, charger, dessiner, R, obj, marionnette, SCENES, MODELS, SETS, PUPPET_ANIMS };
 </script></html>

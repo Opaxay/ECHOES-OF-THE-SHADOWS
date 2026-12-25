@@ -59,7 +59,10 @@ export class Watchers {
     let best: Vec2 | null = null, bs = 0; for (const n of this.noises) { const s = 1 - dist(n.at, v.pos) / Math.max(1, (n.r * v.hearing * k) / 100); if (s > bs) { bs = s; best = n.at; } } return best;
   }
 
+  /** Quand tout un rang s'éveille, une seule voix à la fois : les cris hachés fatiguaient l'oreille. */
+  private cri = 0;
   update(dt: number) {
+    this.cri -= dt;
     const w = this.w; if (w.covered > 0) this.noises.length = 0; let tense = 0, near: Vec2 | null = null, gap = Infinity;
     // le souvenir étouffe le présent : le géant y marche comme dans l'eau
     const slow = dt * (1 - .75 * w.echoAmount);
@@ -88,7 +91,7 @@ export class Watchers {
     const w = this.w, heat = v.state === 'dort' ? null : this.sense(v), noise = this.hears(v, v.state === 'dort' ? .5 : 1), hero = w.player.pos, dh = dist(v.pos, hero);
     v.target = b.aim?.at ?? null;
     if (v.state !== 'dort' && v.state !== 'eteint' && this.touches(v, dh)) { v.facing = hero.x < v.pos.x ? -1 : 1; w.snuff(v); return; }
-    const listen = (kind: 'noise' | 'light', at: Vec2, id: string) => { b.aim = { kind, at: { ...at }, id }; this.set(v, b, 'ecoute'); this.face(v, b, at, K.look); w.sfx('watcher_alert', v.pos, { gain: kind === 'noise' ? .55 : .7 }); };
+    const listen = (kind: 'noise' | 'light', at: Vec2, id: string) => { b.aim = { kind, at: { ...at }, id }; this.set(v, b, 'ecoute'); this.face(v, b, at, K.look); if (this.cri <= 0) { this.cri = 1.4; w.sfx('watcher_alert', v.pos, { gain: kind === 'noise' ? .55 : .7 }); } };
 
     switch (v.state) {
       case 'dort':

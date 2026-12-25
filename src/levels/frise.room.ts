@@ -40,6 +40,7 @@ export const FRISE: RoomDef = {
   art: { id: 'frise', w: PLAN.w, h: PLAN.h, albedo: 'art/rooms/frise.albedo.png', geo: 'art/rooms/frise.geo.png', mat: 'art/rooms/frise.mat.png' },
   screens: [{ id: 'haut', y: HAUT, x0: 0, x1: PLAN.w, z0: 0, z1: 196 }, { id: 'bas', y: BAS, x0: 0, x1: PLAN.w, z0: 0, z1: 196 }],
   occluders: [...reliefs(PLAN.depart), ...reliefs(PLAN.retour)], solids: [], voids: [], motes: FOND.motes,
+  drips: [PLAN.depart, PLAN.chute, PLAN.retour].flatMap(({ dx, dy, x0, x1 }) => FOND.drips!.filter(d => d.x > x0 && d.x < x1).map(d => ({ ...d, x: d.x + dx, y: d.y + dy }))),
   // l'air et l'eau noire du fond, à l'instant où l'on en part ; le niveau les fait glisser d'un mur à l'autre
   ambience: FOND.ambience, lights: FOND.lights.map(l => ({ ...l, pos: { ...l.pos, x: l.pos.x + PLAN.depart.dx } })),
   spawn: { start: { x: 284, y: HAUT + 40 }, soirs: { x: 640, y: HAUT + 40 }, lavoir: { x: 1300, y: HAUT + 40 }, porte: { x: 1700, y: HAUT + 40 }, chute: { x: 578, y: BAS + 40 }, reveil: { x: PLAN.retour.dx + 371, y: BAS + 40 }, dos: { x: 766, y: BAS + 40 }, retour: { x: PLAN.retour.dx + 190, y: BAS + 40 } },

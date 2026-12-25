@@ -1,7 +1,7 @@
 /**
  * LES COULISSES : définition de salle. Le peintre (tools/rooms/coulisses.ts), les collisions et la logique lisent CETTE géométrie.
  * Deux images de 480 px qui se recouvrent sur le magasin des décors :
- *  - à l'ouest, le mur de lattes et le tas d'accessoires, avec sa lampe à la place juste (24 px à droite, 36 devant) ;
+ *  - à l'ouest, le mur de lattes et le tas d'accessoires, avec sa lampe à la place juste (30 px à droite, 38 devant) ;
  *  - à l'est, le mur du treuil, ses deux crochets, et la toile de nuit qui bouche le passage vers la scène.
  * Au-dessus du cadre ordinaire (z > 142), les cintres : on ne les voit qu'en entrant, et quand la toile monte.
  */
@@ -12,7 +12,7 @@ const N = 264, S = 376;
 /** milieu des deux crochets : tout le compte du treuil s'en déduit */
 const X0 = 640;
 /** le tas : le milieu du corps de l'Acteur */
-const TAS: Vec2 = { x: 232, y: N + 22 };
+const TAS: Vec2 = { x: 236, y: N + 36 };
 
 export const COULISSES_GEO = {
   w: 960, h: 392, nord: N, sud: S, ouest: 14, est: 926,
@@ -20,7 +20,7 @@ export const COULISSES_GEO = {
   cadre: 122,
   velours: { x0: 0, x1: 46 },
   lattes: { x0: 92, x1: 352, h: 146 },
-  tas: TAS, lampe: { x: TAS.x + 24, y: TAS.y + 36 } as Vec2,
+  tas: TAS, lampe: { x: TAS.x + 30, y: TAS.y + 38 } as Vec2,
   /** châssis rangés debout, vus de dos ; la malle aux étoffes ; le tableau où chaque chose avait sa place */
   chassis: { x0: 366, x1: 468, y1: N + 24, h: 132 },
   malle: { x0: 488, x1: 548, y1: N + 20, h: 26 },
@@ -30,7 +30,7 @@ export const COULISSES_GEO = {
   crochets: { x: X0, ecart: 22, z: 70, r: 13.5 },
   /** la poutre des poulies : les cordes vont d'elle aux crochets et à la toile */
   poutre: { x0: 566, x1: 926, z0: 127, z1: 137 },
-  tambour: { x: 734, y: N + 19, z: 27, r: 17, x0: 712, x1: 756, y1: N + 18 },
+  tambour: { x: 742, y: N + 19, z: 27, r: 17, x0: 720, x1: 764, y1: N + 18 },
   /** le passage, et la toile peinte qui le bouche */
   passage: { x0: 784, x1: 888, h: 116, fond: N - 44 },
   toile: { x: 836, y: N + 4, w: 108, h: 120, monte: 104 },
@@ -39,7 +39,7 @@ const G = COULISSES_GEO;
 
 /**
  * Les quatre morceaux de l'Acteur, à leur place : la craie autour de leurs pieds est au sol. Tous de face.
- * `bit` : ce qu'ils sont dans son corps, voir Puppet.forme (coulisses.acteur.ts).
+ * `bit` : ce qu'ils sont dans son corps, voir Puppet.forme (src/puppets/acteur.ts).
  */
 export const PLACES: readonly { id: ItemId; x: number; y: number; bit: number }[] = [
   { id: 'cerceau', x: TAS.x, y: TAS.y - 7, bit: 1 }, { id: 'mannequin', x: TAS.x + 37, y: TAS.y - 2, bit: 2 },
@@ -94,5 +94,6 @@ export const COULISSES: RoomDef = {
   },
   guet: { x: 452, y: N + 8, z: G.chassis.h + 1 },
   floors: [{ poly: box(0, 0, G.w, G.h), mat: 'wood' }],
-  drips: [], motes: 60,
+  // les deux lampes doivent porter jusqu'au mur quand on recule pour comparer leurs ombres
+  reach: 215, drips: [], motes: 60,
 };

@@ -1,0 +1,210 @@
+/**
+ * LA SOUFFLEUSE. En buste au bord de son trou, une charlotte, les joues gonflées : elle retient son souffle.
+ * Ses mains font des ombres chinoises : la petite image de ce qu'il faudra composer en grand. Tout son jeu tient dans 84 px de large, 40 de haut.
+ *
+ * De face ; `facing` 1 : la place de ses mains est à droite. Chaque mime commence et finit les mains sous le bord : on peut les enchaîner.
+ * Évènements : 'inspire', 'souffle', 'vide' (`souffle`) ; 'cling' (`sonne`) ; 'leve', 'toc' (`mime_deux`) ; 'perche', 'pose'.
+ */
+import type { PuppetPose } from '../core/types';
+import { atelier, borne, bruit, lisse, mel, TAU, type Anim, type Cle } from './pose';
+import type { Plume } from './plume';
+import type { Personnage } from './personnage';
+import { angle, dans, deuxOs, dir, entre, p, va, type P } from './squelette';
+
+/** les figures d'une main, par ordre d'essai */
+const FIGURES = ['pan', 'poi', 'ind', 'ouv', 'cad', 'pou'] as const; type Figure = typeof FIGURES[number];
+/**
+ * px py pen : le buste, où il se penche · yaw pitch roll : la tête · jo : les joues, 1 pleines ; lev : les lèvres en avant · suit : ce que son regard obéit à lookAt
+ * main n : nx ny le poignet · ns sa grandeur · na son inclinaison · nw 1 le bras part de l'épaule, 0 il monte de sous le bord · la figure qu'elle fait est le plus grand des poids :
+ * pan un bonhomme (l'index est la tête, le pouce et le majeur les bras), nb ses bras levés · poi le poing · ind l'index · ouv la main ouverte · cad un cadre, no son ouverture · pou le pouce levé, une flamme
+ */
+const main = (n: 1 | 2, o: PuppetPose): PuppetPose => { const r: PuppetPose = {}; for (const k in o) r[n + k] = o[k]!; return r; };
+const fig = (n: 1 | 2, f: Figure): PuppetPose => main(n, Object.fromEntries(FIGURES.map(k => [k, k === f ? 1 : 0])));
+const base: PuppetPose = {
+  px: 0, py: 0, pen: 0, ep: 0, yaw: 0, pitch: 0, roll: 0, jo: 1, lev: 0, suit: 0.2, lampe: 0, lx: 14, ly: 0, rf: 0, ra: 0, trem: 0, vif: 1,
+  ...main(1, { x: 17, y: 1.4, s: 1, a: -20, w: 1, b: 0, o: 1 }), ...fig(1, 'poi'), ...main(2, { x: -17, y: 1.4, s: 1, a: 20, w: 1, b: 0, o: 1 }), ...fig(2, 'poi'),
+};
+const { cles } = atelier(base);
+
+// ───────────────────────── JEU ─────────────────────────
+/** les mains au bord du trou ; et cachées dessous, avant et après chaque figure */
+const BORD = { ...main(1, { x: 17, y: 1.4, s: 1, a: -20, w: 1 }), ...main(2, { x: -17, y: 1.4, s: 1, a: 20, w: 1 }) };
+const SOUS1 = main(1, { y: -14 }), SOUS2 = main(2, { y: -14 });
+/** elle s'écarte pour laisser la place à ses mains */
+const COIN: PuppetPose = { px: -27, pen: -7, yaw: 0.75, roll: -4 };
+/** Un mime : elle s'écarte, ses mains jouent, puis elle nous regarde : « tu vois ? » `depart` : où sont ses mains, encore cachées ; `noue` : ce qui se passe ensuite. */
+const mime = (duree: number, f1: Figure, f2: Figure, depart: PuppetPose, noue: Cle[], o: Partial<Anim> & { plus?: (t: number, q: PuppetPose) => void } = {}): Anim => cles(duree, true, [
+  [0, { ...COIN, pitch: 0, suit: 0.2, ...fig(1, f1), ...fig(2, f2), ...main(1, { w: 0, a: 0, b: 0 }), ...main(2, { w: 0, a: 0, b: 0 }), ...SOUS1, ...SOUS2, ...depart }],
+  ...noue,
+  [duree - 1.5, { yaw: 0.75, pitch: 0, roll: -4, py: 0 }], [duree - 1.15, { yaw: 0, roll: 3 }], [duree - 0.95, { pitch: 0.35, py: -0.8 }], [duree - 0.7, { pitch: 0, py: 0 }], [duree - 0.4, { yaw: 0.05, roll: 2 }],
+], { fondu: 0.45, ...o });
+/** le petit pas d'un bonhomme : il se dandine d'autant plus qu'il avance vite */
+const dandine = (q: PuppetPose, n: 1 | 2, t: number, k: number) => { q[n + 'a'] = q[n + 'a']! + 9 * k * Math.sin(t * 9); q[n + 'y'] = q[n + 'y']! + 1.6 * k * Math.abs(Math.sin(t * 9)) * q[n + 's']!; };
+
+const anims: Record<string, Anim> = {
+  // Elle attend. Les joues tremblent. Un doigt après l'autre se resserre sur le bord.
+  retient: cles(7, true, [
+    [0, { suit: 1, ...BORD, ep: 0 }], [1.6, { ep: 0.8, jo: 1 }], [2.6, { jo: 1.12, ep: 1.6, trem: 0 }], [3, { trem: 0.8, roll: 2 }], [3.8, { trem: 0.8 }], [4.3, { jo: 0.96, ep: 0, trem: 0 }], [5.4, { roll: -2, jo: 1 }],
+  ], { fondu: 0.5 }),
+  // Une clochette qu'on ne voit pas. Puis un doigt sur les lèvres : tout le monde se tait.
+  sonne: cles(6, false, [
+    [0, { ...BORD, ...fig(1, 'poi') }], [0.6, { '1x': 19, '1y': 20, '1a': 0, yaw: 0.5 }], [0.8, { '1a': -26, '1x': 17 }], [1, { '1a': 26, '1x': 22 }], [1.2, { '1a': -26, '1x': 17 }], [1.4, { '1a': 26, '1x': 22 }], [1.6, { '1a': -20, '1x': 17.4 }], [1.8, { '1a': 14, '1x': 21 }], [2.1, { '1a': 0, '1x': 19, '1y': 20, roll: 4 }], [2.9, { '1x': 19, '1y': 19, yaw: 0.4, ...fig(1, 'poi') }],
+    [3.1, fig(1, 'ind')], [3.7, { '1x': 2, '1y': 8, '1a': -4, yaw: 0, roll: 0, pitch: 0.2, ep: 0 }], [4, { ep: 1.4, '1y': 8.4 }], [6, { '1x': 2, '1y': 8.4, '1a': -4, yaw: 0, pitch: 0.1, ep: 1 }],
+  ], { reprise: 4, fondu: 0.4, evts: [{ t: 0.9, nom: 'cling' }, { t: 1.3, nom: 'cling' }, { t: 1.7, nom: 'cling' }] }),
+
+  // Un grand se présente. Un petit arrive en trois bonds, le regarde d'en bas, et grimpe. Ils restent là, l'un sur l'autre.
+  mime_epaules: mime(8.4, 'pan', 'pan', { '1x': 9, '1s': 1.06, '2x': 34, '2s': 0.7 }, [
+    [0.5, SOUS1], [1.05, { '1y': 11, '1b': 0.2 }], [1.25, { '1y': 10.4 }], [1.5, { '1a': 9 }], [1.8, { '1a': 0 }],
+    [1.6, SOUS2], [1.95, { '2y': 5, '2x': 34 }], [2.1, { '2x': 34, '2y': 5 }], [2.25, { '2y': 9, '2x': 31 }], [2.4, { '2y': 5, '2x': 28 }], [2.55, { '2y': 9, '2x': 25.4 }], [2.7, { '2y': 5, '2x': 23, '2a': 0 }],
+    // l'un regarde en haut, l'autre en bas
+    [3, { '2a': -14, '1a': 0, '1b': 0.2 }], [3.2, { '1a': 12, '1b': 0 }], [3.6, { '2y': 5, '2x': 23, '2a': -14 }], [3.75, { '2y': 3.6, '1a': 12 }], [4.05, { '2x': 17, '2y': 21, '2a': 4 }], [4.35, { '2x': 9, '2y': 25.6, '1a': 0, '1y': 10.4 }], [4.5, { '2y': 22.8, '2a': 0, '1y': 9.2, '1b': 0.7 }], [4.8, { '1y': 10.4, '2y': 24, '2b': 0 }], [5.1, { '2b': 1 }],
+    [6.6, { '1y': 10.4, '2y': 24, '2x': 9, '1b': 1, '2b': 1, '1a': 0, '2a': 0 }], [7.3, { '1y': 10.4, '2y': 24, '2x': 9 }], [7.95, { ...SOUS1, ...SOUS2, '2x': 9 }], [8, { '2x': 10 }],
+  ], { evts: [{ t: 4.45, nom: 'perche' }], plus: (t, q) => { const k = lisse(5, 5.4, t) * (1 - lisse(6.3, 6.7, t)), a = 5 * k * Math.sin((t - 5) * 5); q['1a'] = q['1a']! + a; q['2a'] = q['2a']! + a; q['2x'] = q['2x']! + a * 0.24; } }),
+
+  // Côte à côte. Le petit s'en va, de plus en plus petit. Il se retourne une fois. Puis il n'y en a plus qu'un.
+  mime_perdu: mime(8.8, 'pan', 'pan', { '1x': 4, '1s': 1.06, '2x': 15.6, '2s': 0.62 }, [
+    [0.5, { ...SOUS1, ...SOUS2 }], [1.05, { '1y': 11, '2y': 6.4, '1b': 0.2 }], [1.3, { '1y': 10.4, '2y': 6 }], [1.7, { '1a': 7, '2a': -7 }], [2.2, { '1a': 0, '2a': 0, '2x': 15.6, '2s': 0.62, '2y': 6 }],
+    [3.6, { '2x': 27, '2s': 0.42, '2y': 5 }], [3.9, { '2x': 28, '2s': 0.41, '2b': 0 }], [4.2, { '2b': 1 }], [4.5, { '2b': 0, '2x': 28.4, '2s': 0.4, '2y': 5 }], [5.8, { '2x': 40, '2s': 0.16, '2y': 3.4 }], [6.2, { '2x': 45, '2s': 0.1 }], [8, { '2x': 45, '2s': 0.1, '2y': 3.4 }],
+    [3.4, { '1a': 0 }], [4.4, { '1a': 6 }], [5.8, { '1a': 12, '1b': 0.2 }], [6.3, { '1b': 1, '1a': 14, roll: -9, pitch: 0.3 }], [7.2, { '1a': 9, '1b': 0, '1y': 9.6 }], [7.9, { '1a': 9, '1y': 9.4 }], [8.4, { ...SOUS1, ...SOUS2 }], [8.8, { '1a': 0 }],
+  ], { plus: (t, q) => { const k = lisse(2.2, 2.5, t) * (1 - lisse(3.6, 3.8, t)) + lisse(4.5, 4.8, t) * (1 - lisse(6, 6.2, t)); dandine(q, 2, t, k); } }),
+
+  // Quatre doigts : une fenêtre. Derrière, un pouce qui tremble.
+  mime_fenetre: mime(8, 'cad', 'pou', { '1x': 11, '1s': 1, '1o': 0, '2x': 12, '2s': 1 }, [
+    [0.5, SOUS1], [1, { '1y': 17, '1o': 0 }], [1.5, { '1o': 1.06 }], [1.7, { '1o': 1, '1y': 17 }], [2.5, SOUS2], [3.2, { '2y': 9.4, pitch: -0.1 }], [3.4, { '2y': 8.8 }], [3.6, { py: 0 }], [4, { py: 1, roll: -8, ep: 1 }], [5.4, { roll: -6 }], [6.6, { '1y': 17, '1o': 1, '2y': 8.8 }], [6.9, { '2y': -14 }], [7, { '1y': 17, '1o': 1 }], [7.4, { ...SOUS1, '1o': 0.2 }],
+  ]),
+
+  // La fenêtre d'une main. Tout au bout, un point. Il vient. Il ne s'arrête pas.
+  mime_revient: mime(9.6, 'cad', 'pan', { '1x': -5, '1s': 0.84, '1o': 0, '2x': 39, '2s': 0.18 }, [
+    [0.5, SOUS1], [1, { '1y': 17 }], [1.4, { '1o': 1 }], [1.6, SOUS2], [2, { '2y': 5, '2s': 0.18, '2x': 39 }, 'lin'], [7, { '2x': 14.4, '2s': 1.06, '2y': 11 }, 'lin'], [7.3, { '2x': 13.4, '2s': 1.08, '2y': 10.4 }],
+    [5, { roll: -4, py: 0 }], [6.6, { roll: -9, py: 1.6, ep: 1.4 }], [7.3, { '2b': 0, '2a': 0 }], [7.7, { '2b': 1, '2a': -8 }], [8.3, { '1y': 17, '1o': 1, '2y': 10.4, '2b': 1, ep: 0 }], [8.95, { ...SOUS1, ...SOUS2, '1o': 0.2, '2x': 13.4, '2s': 1.08 }],
+  ], { plus: (t, q) => dandine(q, 2, t * 0.8, 0.8 * lisse(1.9, 2.3, t) * (1 - lisse(6.7, 7.1, t))) }),
+
+  // À ceux de gauche, on lève le bras, deux fois. À ceux de droite, on frappe, deux fois.
+  mime_deux: cles(8, true, [
+    [0, { ...BORD, ...fig(1, 'poi'), ...fig(2, 'ouv'), yaw: 0, roll: 0, pen: 0 }], [0.5, { yaw: -1, px: 2, '2x': -17, '2y': 1.4, '2a': 20 }], [1, { '2x': -22, '2y': 25, '2a': -8, pen: 4, pitch: -0.3 }, 'choc'], [1.25, { '2y': 24 }], [1.65, { '2x': -23, '2y': 11 }], [2.1, { '2x': -22, '2y': 25.6, pen: 5 }, 'choc'], [2.9, { '2x': -22, '2y': 24.6, yaw: -1, pen: 5, '2a': -8 }],
+    [3.5, { '2x': -17, '2y': 1.4, '2a': 20, yaw: 0, pen: 0, pitch: 0, px: 0 }], [4, { yaw: 1, px: -2, '1x': 17, '1y': 1.4, '1a': -20 }], [4.5, { '1x': 20, '1y': 16, '1a': 40, pen: -4 }], [4.75, { '1x': 18, '1y': 17 }], [4.92, { '1x': 27, '1a': 78, pen: 3 }, 'choc'], [5.3, { '1x': 18, '1a': 44, pen: -4 }], [5.48, { '1x': 27, '1y': 16, '1a': 78, pen: 3 }, 'choc'], [6.2, { '1x': 26.4, '1y': 16, '1a': 76, yaw: 1 }], [6.8, { '1x': 17, '1y': 1.4, '1a': -20, yaw: 0.1, px: 0, pen: 0 }], [7.4, { pitch: 0 }], [7.6, { pitch: 0.3 }], [7.8, { pitch: 0 }],
+  ], { fondu: 0.45, evts: [{ t: 0.95, nom: 'leve' }, { t: 2.05, nom: 'leve' }, { t: 4.92, nom: 'toc' }, { t: 5.48, nom: 'toc' }] }),
+
+  // Une petite lampe qu'elle pose devant elle. Ses joues. La lampe. Ses joues. Et rien ne sort.
+  mime_souffle: cles(9, true, [
+    [0, { ...COIN, px: -15, ...fig(1, 'poi'), ...fig(2, 'poi'), ...main(1, { x: 20, y: -14, w: 0, a: 0 }), ...main(2, { x: 10, y: -14, w: 0, a: 0 }), lampe: 1, ly: -16, lx: 15 }],
+    [0.9, { '1y': 6, '2y': 6, ly: 6.4, '1a': -20, '2a': 20, '1x': 21, '2x': 9 }], [1.4, { '1y': 5, '2y': 5, ly: 5, pitch: 0.4 }], [1.9, { '1y': 1.6, '2y': 1.6, ly: 0, '1x': 21, '2x': 9 }], [2.4, { '1x': 23, '2x': 7, ...SOUS1, ...SOUS2, '1w': 0, '2w': 0 }], [2.5, { '1w': 1, '2w': 1, ...fig(1, 'poi'), ...fig(2, 'poi') }], [2.51, { ...fig(1, 'ind'), ...fig(2, 'ind') }],
+    // deux doigts qui s'enfoncent dans deux joues
+    [2.6, { '1x': 4, '2x': -34, yaw: 0.8, pitch: 0.4 }], [3.3, { '1x': 0.6, '1y': 12, '1a': -62, '2x': -30.6, '2y': 12, '2a': 62, yaw: 0, pitch: 0, jo: 1 }], [3.6, { '1x': -1, '2x': -29, jo: 0.92 }], [3.85, { '1x': 0.6, '2x': -30.6, jo: 1.12 }], [4.1, { '1x': -1, '2x': -29, jo: 0.94 }], [4.5, { '1x': 1, '2x': -31, jo: 1.05, yaw: 0 }],
+    // elle se penche sur la flamme, elle y est presque ; non
+    [5.2, { yaw: 1, pen: 6, px: -13, pitch: 0.3, lev: 0.5 }], [5.8, { pen: 10, lev: 0.8, jo: 1.2, trem: 0.6, '1y': 11, '2y': 11 }], [6.5, { pen: 10, trem: 0.9, jo: 1.2, lev: 0.8 }], [7, { pen: -6, lev: 0, yaw: 0, trem: 0, jo: 1, px: -15, pitch: 0 }], [7.4, { '1x': 1, '1y': 11, '2x': -31, '2y': 11, ly: 0, roll: 5 }], [8, { ...SOUS1, ...SOUS2 }], [8.2, { ly: 0, '1w': 1, '2w': 1, ...fig(1, 'ind'), ...fig(2, 'ind') }], [8.7, { ly: -16 }], [8.9, { ...fig(1, 'poi'), ...fig(2, 'poi'), '1w': 0, '2w': 0 }],
+  ], { fondu: 0.45, evts: [{ t: 1.9, nom: 'pose' }] }),
+
+  // Pas encore. Le doigt, la tête, et les yeux qui supplient un peu.
+  non: cles(1.9, false, [
+    [0, { ...BORD, ...fig(1, 'ind') }], [0.3, { '1x': 17, '1y': 17, '1a': 14, yaw: 0.5 }], [0.5, { yaw: -0.6, '1a': -14 }], [0.75, { yaw: 0.6, '1a': 16 }], [1, { yaw: -0.5, '1a': -12 }], [1.3, { yaw: 0, '1a': 4 }], [1.9, { yaw: 0, '1x': 17, '1y': 16.6, '1a': 2, roll: 3 }],
+  ], { fondu: 0.22 }),
+  // Oui ! Elle a failli tout lâcher.
+  oui: cles(1.9, false, [
+    [0, { ...BORD, ...fig(1, 'poi'), ...fig(2, 'poi') }], [0.18, { py: -2.4, pitch: 0.5, ep: -1 }], [0.4, { py: 2.6, pitch: -0.4, ep: 2.4, '1x': 15, '1y': 19, '2x': -15, '2y': 19, '1a': 10, '2a': -10, jo: 1.16 }], [0.6, { py: 0.6, pitch: 0.3 }], [0.8, { py: 2.4, pitch: -0.3, '1y': 20, '2y': 20 }], [1.05, { py: 0, pitch: 0.2, '1y': 17, '2y': 17 }], [1.3, { jo: 1 }], [1.9, { py: 0, pitch: 0, ep: 0.6, '1x': 14, '1y': 16, '2x': -14, '2y': 16, '1a': 6, '2a': -6 }],
+  ], { fondu: 0.2 }),
+
+  // Elle regarde la lampe. Elle nous regarde. Mille ans. Et puis elle souffle.
+  souffle: cles(8.4, false, [
+    [0, { ...BORD, ...fig(1, 'poi'), ...fig(2, 'poi'), suit: 0 }], [0.7, { yaw: 1, pitch: 0.2 }], [1.7, { yaw: 1, pen: 2 }], [2.3, { yaw: 0, roll: -3, pen: 0 }], [3.1, { yaw: 0, roll: -4, trem: 0 }], [3.3, { trem: 0.6 }], [3.7, { yaw: 0.9, roll: 0, trem: 0.5 }],
+    [4, { pen: 0, ep: 0, jo: 1 }], [4.7, { pen: -9, ep: 3.4, jo: 1.3, pitch: -0.5, py: 1.6, lev: 0 }], [4.9, { pen: -10, trem: 0.9 }], [5.15, { pen: 9, lev: 1, pitch: 0.2, jo: 1.24, trem: 0 }], [5.4, { ep: 3 }],
+    // tout l'air s'en va, longtemps ; les joues, les épaules, puis le dos
+    [6.7, { jo: 0.2, lev: 1, pen: 13, ep: -1 }], [7, { jo: 0, lev: 0.6, py: -1.6, yaw: 1 }], [7.5, { lev: 0, pen: 11, ep: -2.4, py: -2.6 }], [8.4, { pen: 6, yaw: 0.5, pitch: 0.4, ep: -2.4, py: -2.4, jo: 0, trem: 0 }],
+  ], { fondu: 0.6, evts: [{ t: 4.1, nom: 'inspire' }, { t: 5.1, nom: 'souffle' }, { t: 7, nom: 'vide' }] }),
+  // Les joues sont plates. Elle les touche, pour être sûre. Elle respire, comme si c'était un plat rare.
+  soulagee: cles(8, false, [
+    [0, { ...BORD, ...fig(1, 'ouv'), ...fig(2, 'poi'), jo: 0, ep: -2.4, suit: 0.3, rf: 0.2, ra: 1.8 }], [0.8, { '1x': 9, '1y': 8, '1a': -24 }], [1.4, { '1x': 7, '1y': 9.4, '1a': -20, roll: 6 }], [2.4, { '1x': 7.4, '1y': 9 }], [3.2, { '1x': 6, '1y': 4.4, '1a': -52, roll: 0 }], [4.4, { pitch: -0.4, roll: -3 }], [6, { pitch: -0.3 }], [7, { pitch: 0, roll: 2 }], [8, { '1x': 6, '1y': 4.4, '1a': -52, jo: 0, ep: -2.4, pitch: -0.1, roll: 0, suit: 0.3, rf: 0.2, ra: 1.8 }],
+  ], { reprise: 3.2, fondu: 0.8 }),
+  // La tête descend sur l'épaule. Il n'y a plus rien à retenir.
+  s_efface: cles(5, false, [
+    [0, { ...BORD, ...fig(1, 'poi'), ...fig(2, 'poi'), jo: 0, ep: -2.4, rf: 0.14, ra: 1.4 }], [1.4, { roll: 7, pitch: 0.2 }], [3, { roll: 13, pitch: 0.5, py: -2, ep: -3 }], [5, { roll: 15, pitch: 0.6, py: -4, ep: -3.4, jo: 0, rf: 0.14, ra: 0.6 }],
+  ], { fondu: 1.2 }),
+};
+
+// ───────────────────────── COUPE ─────────────────────────
+interface Main { m: P; c: P; a: number; s: number; w: number; f: Figure; b: number; o: number; e: P }
+interface Corps { sol: P; cou: P; o: P; r: number; yaw: number; pitch: number; ep: P[]; mains: Main[]; ruban: P[] }
+type Trait = (x: number, y: number) => P;
+const H = 9.4;
+
+/** une main dans la figure qu'elle fait ; `h` : son repère, l'origine au poignet */
+const FAIRE: Record<Figure, (pl: Plume, h: Trait, m: Main, t: number) => void> = {
+  // l'index replié fait la tête, le pouce et le majeur les bras ; les deux autres doigts, le manteau
+  pan(pl, h, { s, b }) {
+    pl.plein([h(-2.2, -3), h(-3.4, 1), h(-3.2, 5.4), h(-1.4, 7.2), h(1.4, 7.2), h(3.2, 5.4), h(3.4, 1), h(2.2, -3)]); pl.membre(h(0, 6), 1.3 * s, h(0, 8.4), 1.2 * s); pl.rond(h(0.2, 10.2), 2.9 * s);
+    const l = 0.7 + 3.6 * b; pl.membre(h(-2.4, 5), 1.35 * s, h(-6.2, 2.2 + l * 1.4), 1.05 * s); pl.membre(h(2.4, 5), 1.35 * s, h(6.2, 2 + l * 1.5), 1 * s);
+  },
+  poi(pl, h, { s }) { pl.plein([h(-2, -1), h(-3.2, 1.4), h(-3, 4.8), h(-1.4, 6), h(2.2, 5.8), h(3.4, 4), h(3.2, 1.2), h(2, -1)], 90); for (const x of [-1.4, 0.3, 2]) pl.ajour(h(x, 4.4), 90 * s); },
+  ind(pl, h, { s }) { FAIRE.poi(pl, h, { s } as Main, 0); pl.membre(h(-1.2, 4), 1.15 * s, h(-1.4, 11.6), 0.85 * s, 100); pl.membre(h(-2.2, 1.6), 1.1 * s, h(-5.4, 4.6), 0.85 * s); },
+  ouv(pl, h, { s }) { pl.plein([h(-2, -1), h(-2.9, 4), h(2.9, 4), h(2, -1)], 80); for (const [x, u, v] of [[-2.2, -4, 9], [-0.8, -1.4, 10.8], [0.8, 1.2, 10.8], [2.2, 3.6, 9.2]] as const) pl.membre(h(x, 3.4), 0.95 * s, h(u, v), 0.75 * s); pl.membre(h(-2, 1), 1.1 * s, h(-5.6, 4.4), 0.8 * s); },
+  // la paume à gauche, l'index en haut, le majeur qui redescend, le pouce en bas
+  cad(pl, h, { s, o }) {
+    const x = 8.4 * mel(0.35, 1, o), y = 7.6 * mel(0.3, 1, o), z = (u: number, v: number) => h(u * x, v * y), l = 1.45 * s;
+    pl.membre(z(-1, -1), 2.5 * s, z(-1, 0.9), 2.2 * s); pl.membre(z(-1, 1), 1.8 * s, z(0.1, 1.06), l); pl.membre(z(0.1, 1.06), l, z(1.14, 0.96), 1.15 * s); pl.membre(z(1, 1), 1.3 * s, z(1.03, 0.1), l); pl.membre(z(1.03, 0.1), l, z(0.97, -1.16), 1.1 * s); pl.membre(z(-1, -1), 1.9 * s, z(-0.1, -1.04), l); pl.membre(z(-0.1, -1.04), l, z(1.1, -0.94), 1.15 * s);
+    if (o > 0.7) { pl.trait(z(0.14, 1.06 + 0.16), z(0.14, 1.06 - 0.16)); pl.ajour(z(-0.98, 0.94), 110); pl.ajour(z(1, -0.94), 120); pl.ajour(z(1, 0.98), 120); }
+  },
+  pou(pl, h, { s }, t) {
+    pl.plein([h(-2.6, -2), h(-2.8, 1.6), h(-1.6, 2.6), h(1.8, 2.6), h(2.8, 1.4), h(2.6, -2)]);
+    const x = 0.9 * bruit(t * 5, 3) + 0.5 * bruit(t * 11, 4), y = 11 + 0.8 * bruit(t * 7, 5); pl.doux([h(-1.5, 2), h(-2.1 + x * 0.2, 4.8), h(-1.1 + x * 0.6, 7.8), h(x, y), h(1.2 + x * 0.5, 7.4), h(2 + x * 0.2, 4.6), h(1.5, 2)]); pl.halo(h(x * 0.4, 5.6), 5 * s, 44);
+  },
+};
+
+function bras(pl: Plume, m: Main, t: number) {
+  if (m.m.v < -13) return;
+  const h: Trait = (x, y) => dans(m.m, m.a, x * m.s, y * m.s), g = angle(m.c, m.m), l = m.w > 0.5 ? 80 : 0, bout = va(m.m, dir(g), -2.6 * m.s);
+  if (m.w > 0.5) pl.membre(m.e, 3, m.c, 2.7, l); if (m.f !== 'cad') pl.membre(m.c, 2.6 * m.s, m.m, 1.7 * m.s, l); else pl.membre(m.c, 2.8 * m.s, h(-8.4 * mel(0.35, 1, m.o), -7.6 * mel(0.3, 1, m.o)), 2.4 * m.s);
+  if (m.f !== 'cad') pl.membre(m.c, 3 * m.s, bout, 2.6 * m.s, l); // la manche
+  FAIRE[m.f](pl, h, m, t);
+}
+/** la charlotte et ses fronces, le ruban ; dessous, deux joues comme deux pommes */
+function tete(pl: Plume, c: Corps, jo: number, lev: number) {
+  const h: Trait = (x, y) => dans(c.o, c.r, x, y), y = c.yaw, a = Math.abs(y), s = Math.sign(y) || 1, k = -c.pitch * 1.6;
+  pl.doux([h(-6, 3), h(-5.6 + y, -2 + k), h(-3 + y * 1.6, -5.6 + k * 1.2), h(y * 1.8, -6.6 + k * 1.2), h(3 + y * 1.6, -5.6 + k * 1.2), h(5.6 + y, -2 + k), h(6, 3), h(0, 6)]);
+  // deux joues comme deux pommes, collées l'une à l'autre ; entre les deux, une bouche toute petite
+  const r = 2.6 + 2.7 * jo, u = (n: number) => h(n * (3 + 1.1 * jo - 1.4 * a) + y * 2.4, -3.4 + k); for (const n of [-s, s]) pl.rond(u(n), r * (n === s ? 1 : 1 - 0.3 * a), jo > 0.1 ? 60 : 0);
+  if (a > 0.3) pl.membre(h(y * 5, 0.8 + k), 1.3, h(y * 8.4, 0.4 + k), 0.8);
+  if (lev > 0.05) pl.membre(h(y * 6, -2.6 + k), 1.7, h(s * (6.4 + a * (2.4 + 2.6 * lev)), -2.6 + k), 1.1); else if (a < 0.5) for (const [x, v] of [[0, 0], [-1, 1], [1, 1], [0, -1]] as const) pl.ajour(h(y * 3 + x, -4 + k + v), (x || v ? 70 : 150) * jo);
+  const f: P[] = []; for (let j = 0; j <= 8; j++) { const x = -8.4 + 2.1 * j; f.push(h(x, 2.4 + (j % 2 ? 0.2 : -1.2) + 0.03 * x * x * 0.4)); }
+  pl.plein([...f, h(8.8, 3.6), h(6.9, 5.2), h(7 - y, 8), h(4 - y * 1.6, 10.6), h(-y * 2, 11.4), h(-4 - y * 1.6, 10.6), h(-7 - y, 8), h(-6.9, 5.2), h(-8.8, 3.6)]); pl.galon(h(-6.4, 4.4), h(6.4, 4.4), 2, 120);
+  pl.membre(c.ruban[0]!, 1, c.ruban[1]!, 1.3); pl.membre(c.ruban[1]!, 1.2, c.ruban[2]!, 0.7);
+}
+/** une toute petite lampe, un jour au milieu */
+function lampe(pl: Plume, o: P, t: number) {
+  const h: Trait = (x, y) => va(o, p(x, y)); pl.plein([h(-3, 0), h(3, 0), h(3, 1.4), h(2.2, 2), h(2.6, 7), h(1.4, 8.6), h(-1.4, 8.6), h(-2.6, 7), h(-2.2, 2), h(-3, 1.4)]); pl.ligne([h(-1.6, 8.6), h(-1.6, 10.4), h(0, 11.4), h(1.6, 10.4), h(1.6, 8.6)]);
+  for (let y = 3; y < 7; y++) for (const x of [-1, 0, 1]) pl.ajour(h(x, y), 200 + 40 * bruit(t * 6, x + y)); pl.halo(h(0, 5), 6, 40);
+}
+
+export const souffleuse: Personnage<Corps> = {
+  base, anims, hauteur: 32, tremble: { px: 0.3, pen: 0.8, yaw: 0.05, roll: 1.2, pitch: 0.06, jo: 0.05, '1x': 0.4, '1y': 0.3, '1a': 2, '2x': 0.4, '2y': 0.3, '2a': 2 },
+  liens: { ruban: { n: 2, l: 3.6, a: 150, suit: 0.4, courbe: 14, hz: 1.8, z: 0.2 } },
+  // elle joue pour nous, mais ne quitte pas ses mains des yeux ; quand elle attend, elle ne regarde que toi
+  regarder(q, cible, tete, k) {
+    const du = cible.u - tete.u, dv = cible.v - tete.v, loin = Math.hypot(du, dv), w = k * q.suit!;
+    q.yaw = mel(q.yaw!, borne(du / (18 + loin * 0.35), -1, 1), w); q.pitch = mel(q.pitch!, borne(-dv / (14 + loin * 0.5), -0.8, 0.8), w); q.pen = q.pen! + w * q.yaw! * 3;
+  },
+  poser(i) {
+    const { q, c } = i, sol = p(q.px!, 0), air = (i.air - 0.5) * q.ra!, ep = q.ep! + air, cou = dans(sol, q.pen!, 0, H + 3 + ep * 0.4 + q.py!), yaw = borne(q.yaw!, -1, 1);
+    const o = va(dans(cou, q.pen! * 0.6, yaw * 1.4, 8 - 0.5 * Math.max(0, q.pitch!) + air * 0.3), p(0, 0)), r = q.roll! + q.pen! * 0.6;
+    const epaules = [1, -1].map(s => dans(sol, q.pen!, s * 8.4, H + ep + q.py!));
+    const mains = ([1, 2] as const).map((n, j): Main => {
+      const v = (k: string) => q[n + k]!, m = p(v('x'), v('y')), e = epaules[j]!, w = borne(v('w')), os = deuxOs(e, m, 11, 11, j ? -0.8 : 0.8), bout = entre(m, os.bout, w), f = FIGURES.reduce((a, b) => v(b) > v(a) ? b : a);
+      return { m: bout, c: entre(p(m.u - v('a') * 0.05, -4), os.coude, w), a: v('a'), s: Math.max(0.05, v('s')), w, f, b: borne(v('b')), o: borne(v('o'), 0, 1.1), e };
+    });
+    // le ruban vole quand elle souffle
+    c.ruban!.suivre(dans(o, r, -6.4 - yaw * 1.4, 5), r, i.dt, i.du, i.dv, { vent: -yaw * 1.6 * borne(q.lev!) + 0.1 * bruit(i.t * 0.5, 2) });
+    return { sol, cou, o, r, yaw, pitch: q.pitch!, ep: epaules, mains, ruban: c.ruban!.pts };
+  },
+  tete: c => c.o,
+  oeil: c => { const a = Math.abs(c.yaw), h = (x: number) => dans(c.o, c.r, x, 1 - c.pitch * 1.6), e = 2 * (1 - a * 0.45); return a > 0.7 ? [h(c.yaw * 4)] : [h(c.yaw * 3 - e), h(c.yaw * 3 + e)]; },
+  points: c => ({ main: c.mains[0]!.m, main2: c.mains[1]!.m, bouche: dans(c.o, c.r, c.yaw * 9, -2.6) }),
+  articulations: c => [c.sol, c.cou, c.ep[0]!, c.o, dans(c.o, c.r, 4 * c.yaw, 0), c.ep[1]!, c.mains[0]!.m, c.mains[1]!.m],
+  dessiner(pl, c, i) {
+    const q = i.q, b: Trait = (x, y) => dans(c.sol, q.pen!, x, y), [e1, e2] = c.ep as [P, P], [m1, m2] = c.mains as [Main, Main];
+    // le châle, croisé sur la poitrine
+    pl.doux([b(-11, -6), b(-11.4, 3), va(e2, p(-2, -0.6)), va(e2, p(1.6, 2)), va(c.cou, p(-2.6, 1)), va(c.cou, p(2.6, 1)), va(e1, p(-1.6, 2)), va(e1, p(2, -0.6)), b(11.4, 3), b(11, -6)]); pl.galon(va(c.cou, p(-3, -0.6)), b(3.4, 3), 2, 90); pl.galon(va(c.cou, p(3, -0.6)), b(-1, 4.4), 2, 90);
+    pl.membre(c.cou, 2.6, entre(c.cou, c.o, 0.5), 2.6); tete(pl, c, borne(q.jo!, 0, 1.4), q.lev!);
+    if (q.lampe! > 0.5 && q.ly! > -12) pl.plonger(() => lampe(pl, p(q.lx!, q.ly!), i.t));
+    // la seconde main passe derrière la première : le petit monte dans le dos du grand, la flamme est derrière la fenêtre
+    pl.plonger(() => { bras(pl, m2, i.t); bras(pl, m1, i.t); });
+  },
+};

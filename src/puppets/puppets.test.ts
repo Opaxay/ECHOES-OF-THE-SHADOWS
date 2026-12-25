@@ -9,7 +9,7 @@ const VOULU: Record<PuppetKind, string> = {
   chien: 'couche dort dresse_oreilles leve attend_assis trotte court saute_vers joue grogne gemit tourne_en_rond regarde_haut hurle assis_ordre',
   enfant: 'marche court lance_balle ramasse rit cerf_volant tousse mains se_cache dort pousse_dehors frappe_porte descend_echelle s_allonge donne_main leve_bras_deux ecoute frappe_bas baisse_tete marche_lent_main_au_mur visage_mur tousse_mur releve_tete un_pas_hesite regarde_mains mains_dos recule approche tend_main prend_main saute_au_cou sur_epaules descend_epaules tourne_autour cerfvolant court_cerfvolant baille trebuche lutte_sommeil paupieres s_assoit_contre dort_genoux reveil_sourit',
   mere: 'tient_porte sert_table recule veille_assise berce cache jette ramasse brule pousse_enfant sanglote se_fige tourne_tete caresse detourne_visage pousse_fort ouvre_porte prend_main marche hurle fuit glisse_au_sol leve_lampe_deux va_aux_volets sursaute_regarde',
-  acteur: 'pose attend salue salue_bas se_tate retrouve s_etonne montre',
+  acteur: 'pose attend salue salue_bas se_tate retrouve s_etonne montre', machiniste: 'treuil attend attend_main cherche compte pese tourne tient leve_deux treuille s_efface marche', souffleuse: 'retient sonne mime_epaules mime_perdu mime_fenetre mime_revient mime_deux mime_souffle non oui souffle soulagee s_efface',
   gisant: 'respire tourne_tete tend_main boit terreur lache se_detend retient_chaine',
   balle: 'roule', laveuse: 'lave porte_eau donne_boire montre_du_doigt recule cuillere', eteigneur: 'marche couvre_flamme incline_tete emporte civiere non_de_la_tete penche_ecoute voile saluer',
   vieille: 'attend main_en_visiere leve_lampe_deux tire_rideau souffle se_redresse rit tend_les_bras s_en_va',

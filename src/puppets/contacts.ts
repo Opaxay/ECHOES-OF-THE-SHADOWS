@@ -18,4 +18,6 @@ export const CONTACT = {
   balle: 2.9, ramasseMere: 13, ramasseEnfant: 8,
   /** la vieille femme, depuis le milieu de l'appui : pied de la lampe sur l'appui ; tringle de son rideau (demi-largeur, hauteur) */
   lampeVieille: 17, rideau: 20, rideauHaut: 40,
+  /** l'axe du treuil du machiniste, et le rayon de sa manivelle */
+  treuil: { x: 15, z: 24, r: 6.4 },
 } as const;

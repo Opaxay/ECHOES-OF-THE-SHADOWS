@@ -137,7 +137,7 @@ export default function lampes(): Level {
     w.crow({ x: LATTE.x - 9, y: LATTE.y - 2 }, { seconds: 3.4 }); yield () => !w.crowAlive || (!!w.crowAt && w.crowAt.z < 1); yield 2.2;
     // il a ce qu'il venait chercher
     if (w.crowAlive && latte) son('item_take', LATTE, .3, 1.5); yield () => { const c = w.crowAt; if (c && latte) { latte.x = c.x + c.facing * 9; latte.y = c.y + 2; latte.z = c.z + 5; } return !c || Math.abs(c.x - G.flaque.x) > 290; };
-    oter(latte); latte = null; w.sketch('petite_cloche'); yield 3.4; w.endEpisode();
+    oter(latte); latte = null; w.sketch('petite_cloche'); yield 3.4; w.endEpisode({ level: 'coulisses', checkpoint: 'start' });
   }
 
   return {

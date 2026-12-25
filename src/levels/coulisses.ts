@@ -1,9 +1,141 @@
-import type { DrawSprite } from '../core/types';
-import type { Level, World } from './api';
-import { laRoue, toile } from './coulisses.dessins';
-import { CADRE, COULISSES, COULISSES_GEO as G, FERME, PLACES } from './coulisses.room';
+/**
+ * LES COULISSES. Quelqu'un salue au mur, et il est fait de ce qu'il nous faut.
+ * Solution et vérité du lieu : docs/SPOILERS_HISTOIRE.md, épisode 4, lieu 1. Cotes : coulisses.room.ts.
+ */
+import type { DrawSprite, ItemId, PlacedObject, RGB, Rect, Vec2 } from '../core/types';
+import type { Lamp, Level, Script, World } from './api';
+import { laRoue, poids, roue, toile } from './coulisses.dessins';
+import { Acteur, Machiniste, TREUILLE, enTours } from './coulisses.gens';
+import { echos } from './coulisses.echos';
+import { AMBIANCE, CADRE, COULISSES, COULISSES_GEO as G, FERME, LUMIERES, PLACES } from './coulisses.room';
+import { pendant } from './seuil.echos';
+
+const N = G.nord, C = G.crochets, T = G.toile, LAMPE = 'lampe:rampe';
+/** Les deux marques pâles, et ce qui les entoure : c'est là qu'on compte. */
+const MARQUES: readonly Vec2[] = [{ x: C.x - C.ecart, y: C.z }, { x: C.x + C.ecart, y: C.z }], ZONE: Rect = { x: C.x - 66, y: 8, w: 132, h: 118 };
+/** Ce qu'on pardonne à un poids mal pendu, px ; et le temps qu'il faut au machiniste pour y croire, s. */
+const JUSTE = { dx: 10, dz: 12, croit: 1.1 };
+/** Rendu à sa place : à tant de px de sa craie, de face ou de dos. */
+const RENDU = 11;
+const lisse = (k: number) => k * k * (3 - 2 * k), borne = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
 export default function coulisses(): Level {
-  const salle = { ...COULISSES, solids: [...COULISSES.solids, FERME] }; let nuit!: DrawSprite, w!: World;
-  return { id: 'coulisses', room: salle, echoes: [], init(m) { w = m; w.camera.bounds = { ...CADRE }; nuit = toile(); w.extraSprites.push(nuit, laRoue()); for (const p of PLACES) w.addObject(p.id, { x: p.x, y: p.y, z: 0 }).castsShadow = false; w.lamps.push({ id: 'rampe', pos: { ...G.lampe, z: 0 }, carried: false, lit: true, notch: 1 }); }, update() { /* */ } };
+  const salle = { ...COULISSES, solids: [...COULISSES.solids] };
+  let w!: World, acteur!: Acteur, mach!: Machiniste, lampe!: Lamp, nuit!: DrawSprite, volant!: DrawSprite, lests: DrawSprite[] = [];
+  let haut = 0, fuite = 0, present = 1, ouvert = false, foi = 0, parti = false, fin = false, y0 = CADRE.y, calme = 0, foule = 0, voile = 0, peur = 0;
+
+  const son = (id: Parameters<World['audio']['sfx']>[0], at: Vec2, gain = 1, rate = 1) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); };
+  const drapeau = (id: string, v: number) => { w.flags['cl_' + id] = v; }, lu = (id: string) => w.flags['cl_' + id] ?? 0;
+
+  // ───── le tas ─────
+  const place = (id: ItemId | string) => PLACES.find(p => p.id === id);
+  /** Remet une chose à sa craie : elle n'a plus d'ombre à elle, son ombre est quelqu'un. */
+  function rendre(id: ItemId, garde = true) { const p = place(id)!; w.addObject(id, { x: p.x, y: p.y, z: 0 }, 0, 0, { pickable: garde }).castsShadow = false; drapeau(id, 0); }
+  /** Ce qui lui manque : la somme des morceaux partis. */
+  const manque = () => PLACES.reduce((s, p) => s + (lu(p.id) ? p.bit : 0), 0);
+  const aSaPlace = (o: PlacedObject) => { const p = place(o.model); return !!p && Math.hypot(o.pos.x - p.x, o.pos.y - p.y) <= RENDU && o.pos.z < 2 && o.flip === 0 && Math.min(o.yaw % 8, 8 - o.yaw % 8) <= 1; };
+  const lampeChezElle = () => !lampe.carried && lampe.lit && Math.hypot(lampe.pos.x - G.lampe.x, lampe.pos.y - G.lampe.y) < 13;
+  function noter(o: PlacedObject) { drapeau(o.model, 2); drapeau(o.model + '_x', Math.round(o.pos.x)); drapeau(o.model + '_y', Math.round(o.pos.y)); drapeau(o.model + '_z', o.pos.z); drapeau(o.model + '_r', o.yaw + 16 * o.flip); }
+
+  /** Tout est rendu, la représentation est finie : il entre, enfin. */
+  function* entier(): Script {
+    fin = true; w.flags.acteur = 1; for (const p of PLACES) { const o = w.objects.find(q => q.model === p.id); if (o) w.removeObject(o.uid); rendre(p.id, false); }
+    yield 4.2; w.audio.hush?.({ depth: .9, fade: 1.2, keep: ['corps', 'cape'] }); yield 1.4; acteur.joue('salue_bas'); yield 4.2; w.weigh(.3); w.audio.hush?.(null, 2.4); w.checkpoint('retour');
+  }
+
+  // ───── le treuil ─────
+  /** Ce que le machiniste voit pendre au mur : l'ombre du même rond, une fois par lampe. */
+  function pendus() {
+    const o = w.held?.model === 'cerceau' ? w.held : w.objects.find(q => q.model === 'cerceau' && q.castsShadow && q.pos.y < N + 90); if (!o) return [];
+    const l: { x: number; z: number; r: number }[] = []; for (const id of ['lanterne', LAMPE]) {
+      if (!w.allLights().some(q => q.id === id && q.intensity > .3)) continue; const r = w.shadowRect(o, id, 'treuil'); if (!r || r.w < 12) continue;
+      const d = { x: r.x + r.w / 2, z: r.y + r.h - r.w / 2, r: r.w / 2 }; if (d.x > ZONE.x && d.x < ZONE.x + ZONE.w && d.z > 24 && d.z < 118) l.push(d);
+    } return l;
+  }
+  /** Ses yeux vont aux poids, ses mains disent le compte. */
+  function compter(dt: number) {
+    const l = pendus(), m = l.length > 1 ? w.findScene('deux_pareils', 'treuil', ZONE, { strict: w.threshold(1, 'confiance') }) : null; let ok = false;
+    if (!l.length) mach.fait('treuil'); else if (l.length < 2) mach.fait('compte', l[0]!);
+    else if (!m) { const [a, b] = l as [typeof l[0], typeof l[0]], lourd = a.r === b.r ? (a.z < b.z ? a : b) : a.r > b.r ? a : b; mach.fait('pese', lourd); }
+    else {
+      const [g, d] = [m.a, m.b].sort((a, b) => a.x - b.x) as [typeof m.a, typeof m.a], pend = (q: typeof m.a, i: number) => Math.abs(q.x - MARQUES[i]!.x) <= JUSTE.dx && Math.abs(q.z + q.h / 2 - MARQUES[i]!.y) <= JUSTE.dz;
+      ok = pend(g, 0) && pend(d, 1); mach.fait('leve_deux', ok ? undefined : { x: MARQUES[pend(g, 0) ? 1 : 0]!.x, z: C.z });
+    }
+    foi = borne(foi + (ok ? dt / JUSTE.croit : -dt * 1.6)); MARQUES.forEach((q, i) => { w.setBelief('poids' + i, foi > 0 ? .2 + .7 * foi : 0, { x: q.x - C.r, y: q.y - C.r, w: C.r * 2, h: C.r * 2 }); });
+    if (foi >= 1) { MARQUES.forEach((q, i) => { w.setBelief('poids' + i, 0, { x: q.x - C.r, y: q.y - C.r, w: C.r * 2, h: C.r * 2 }); }); w.run(lever()); }
+  }
+  function pendre(k: number) { lests.forEach((s, i) => { s.x = MARQUES[i]!.x; s.z = Math.round(C.z - C.r - 1 - 46 * k); s.alpha = 1; }); }
+  /** Les ombres pèsent. Il crache dans ses mains : trois tours, chacun plus lourd, et la nuit s'envole dans les cintres. */
+  function* lever(): Script {
+    ouvert = true; son('belief_lock', { x: C.x, y: N }, .8); mach.fait('treuille'); yield* pendant(.35, k => { for (const s of lests) s.alpha = k; }); son('shadow_solid', { x: C.x, y: N }); w.camera.shake(1, .12);
+    const T0 = TREUILLE.tours; let cran = -1, s = .35; calme = T0[3]! + 1;
+    yield* pendant(TREUILLE.fin - .35, k => {
+      s = .35 + k * (TREUILLE.fin - .35); const n = T0.filter(q => s >= q).length - 1; if (n > cran) { cran = n; if (n < 3) { son('chain', G.tambour, .5, .98 - n * .07); son('rope', { x: C.x, y: N }, .3 + .1 * n); } else { son('wheel', G.tambour, .8, 1.15); son('beam', { x: T.x, y: T.y }, .7); w.camera.shake(1.4, .16); } }
+      // chaque tour ne gagne qu'une main ; le dernier lâche tout
+      const lache = borne((s - T0[3]!) / 1.5); poser(.15 * enTours(s) / 3 * (1 + enTours(s) / 3) + .7 * lisse(lache), enTours(s) + 2.4 * lache * (2 - lache));
+      // la vue suit la toile, sans jamais perdre le héros de vue
+      w.camera.bounds.y = Math.max(CADRE.y - 56 * Math.sin(Math.PI * borne((s - 6.6) / 2.8)), Math.min(CADRE.y, w.player.pos.y + 12 - CADRE.h));
+    });
+    w.camera.bounds.y = CADRE.y; mach.fait('tient'); yield .3; garder(); w.checkpoint('ouvert');
+  }
+  /** `k` : 0 la toile touche le plancher, 1 elle est dans les cintres ; `tours` de la roue. */
+  function poser(k: number, tours = 0) {
+    haut = k; nuit.z = Math.round(T.monte * k); volant.frame = roue(.12 - tours); pendre(k); const i = salle.solids.indexOf(FERME); if (k > .34 && i >= 0) salle.solids.splice(i, 1);
+  }
+
+  // ───── la lumière, et ceux qui attendent derrière la toile ─────
+  function lumiere() {
+    const a = w.ambience, c = AMBIANCE.sunColor!, bas = haut < .16, k = bas ? 1 - haut / .16 : lisse((haut - .16) / .84); a.sunChannel = bas ? 'r' : 'g'; a.sunColor = c.map(v => v * k * (bas ? 1 + 1.6 * fuite : 1.1)) as RGB;
+    const l = w.lights.find(q => q.id === 'toile'); if (l) { const d = LUMIERES[0]!; l.intensity = d.intensity * (1 + 1.3 * Math.max(haut, fuite)); l.radius = d.radius + 70 * haut; l.pos.z = d.pos.z + 26 * haut; }
+  }
+  /** Personne n'est parti. On les entend respirer ; un coup de cloche les fait taire, et rien ne vient. */
+  function salleComble(dt: number) {
+    calme = Math.max(0, calme - dt); const pleine = (w.flags.salle ?? 0) <= 0, vise = !pleine || calme > 0 || w.inEcho ? 0 : .1 + .1 * haut; foule += borne(vise - foule, -dt * .3, dt * .06); w.audio.loop('salle', 'crowd', { x: T.x, y: N - 40, gain: foule });
+    peur = Math.max(0, peur - dt); voile = w.player.veiled ? voile + dt : 0; if (voile > .7 && peur <= 0 && pleine && foule > .04) { peur = 25; son('gasp', { x: T.x, y: N - 40 }, .4); }
+  }
+
+  // ───── entrer, sortir ─────
+  /** La vue descend des cintres. En bas, quelqu'un finissait son salut. */
+  function* entree(): Script {
+    const p = w.player; p.frozen = true; p.pos.x = 8; p.facing = 'e'; w.lantern.carried = w.lantern.lit = true; y0 = 0; w.camera.bounds = { ...CADRE, y: 0 }; w.camera.snap(); acteur.joue('pose'); yield* w.fade(1, 0); yield .5; w.run(w.fade(0, 2.2)); yield 1.5;
+    yield* pendant(3, k => { if (k > .25 && acteur.jeu === 'pose') acteur.joue('salue'); w.camera.bounds.y = Math.round(CADRE.y * lisse(k)); }); w.camera.bounds.y = CADRE.y;
+    p.anim = 'walk_l'; const x = p.pos.x; yield* pendant(.95, k => { p.pos.x = x + (COULISSES.spawn.start!.x - x) * k; }); p.anim = null; p.frozen = false; w.checkpoint('start');
+  }
+  function* sortir(): Script {
+    const p = w.player; parti = true; p.frozen = true; p.facing = 'n'; const bord = { x: G.passage.x1 + 14, y: N + 24, z: 0 };
+    // la lampe d'ici et le rond ne servent plus de l'autre côté : il les laisse au bord du passage
+    if (lampe.carried) { lampe.carried = false; lampe.pos = { ...bord, x: G.passage.x0 - 12 }; } const i = p.bag.indexOf('cerceau'); if (i >= 0) { p.bag[i] = null; noter(w.addObject('cerceau', bord)); }
+    garder(); const deja = lu('vu'); drapeau('vu', 1); w.goto('salle', deja ? 'retour' : 'start'); const y = p.pos.y; p.anim = 'walk'; yield* pendant(.7, k => { p.pos.y = y - 10 * k; });
+  }
+  /** Où est la lampe : le reste se note au moment où l'on pose ou prend. */
+  function garder() { drapeau('lx', Math.round(lampe.pos.x)); drapeau('ly', Math.round(lampe.pos.y)); drapeau('ln', lampe.notch); drapeau('le', lampe.lit ? 1 : 0); }
+
+  return {
+    id: 'coulisses', room: salle,
+    echoes: echos({ presents(k) { present = k; }, jour(k) { fuite = k; }, rendre() { const f = fuite, q = present; w.run(pendant(1.2, k => { present = q + (1 - q) * k; fuite = f * (1 - k); })); } }),
+    init(monde, point) {
+      w = monde; const p = w.player, debut = point !== 'ouvert' && point !== 'retour', sac = debut ? [] : p.bag.filter(b => !!b && !!place(b)); w.unload(true); if (debut) for (const k of Object.keys(w.flags)) if (k.startsWith('cl_') || k === 'acteur' || k === 'salle') delete w.flags[k];
+      sac.forEach((b, i) => { p.bag[i] = b!; }); p.facing = point === 'retour' ? 's' : 'e';
+      for (const { id } of PLACES) {
+        if (sac.includes(id)) { drapeau(id, 1); continue; } const ou = lu(id);
+        // parti, et pas dans le sac : il est resté sur la scène ; si l'on n'y est jamais allé, il n'a pas pu partir
+        if (ou === 0 || ou === 1 && !lu('vu')) rendre(id, !w.flags.acteur); else if (ou === 2) { const r = lu(id + '_r'); w.addObject(id, { x: lu(id + '_x'), y: lu(id + '_y'), z: lu(id + '_z') }, r % 16, r >> 4 as 0 | 1 | 2); }
+      }
+      lampe = debut || !lu('lx') ? { id: 'rampe', pos: { ...G.lampe, z: 0 }, carried: false, lit: true, notch: 1, intensity: 1.05 } : { id: 'rampe', pos: { x: lu('lx'), y: lu('ly'), z: 0 }, carried: false, lit: lu('le') > 0, notch: borne(lu('ln'), 0, 2) as Lamp['notch'], intensity: 1.05 }; w.lamps.push(lampe);
+      nuit = toile(); volant = laRoue(); lests = [poids(C.r), poids(C.r)]; w.extraSprites.push(nuit, volant, ...lests); acteur = new Acteur(w, manque()); mach = new Machiniste(w); w.camera.bounds = { ...CADRE }; w.audio.music('coulisses', 3); fin = !!w.flags.acteur;
+      if (debut) { salle.solids.push(FERME); w.run(entree()); } else { ouvert = true; poser(1); mach.fait('tient'); acteur.habitue(); w.checkpoint(point); } lumiere();
+    },
+    update(_, dt) {
+      const p = w.player; lumiere(); salleComble(dt); const flamme = (id: string): Vec2 | null => { const l = w.allLights().find(q => q.id === id); return l && l.intensity > .3 ? l.pos : null; };
+      acteur.update(dt, flamme(LAMPE), flamme('lanterne')); acteur.presence = present; mach.p.alpha = present; if (ouvert && lests[0]!.alpha! > .4) for (const q of lests) q.alpha = Math.max(.5, present); if (!ouvert && !w.inEcho) compter(dt);
+      if (!fin && !p.frozen && (w.flags.salle ?? 0) !== 0 && !manque() && lampeChezElle()) w.run(entier());
+      if (ouvert && !parti && haut >= 1 && !p.frozen && p.pos.y < N - 12) w.run(sortir());
+    },
+    onPick(_, o) { if (!place(o.model)) return; const chez = !lu(o.model); drapeau(o.model, 1); if (chez) { acteur.change(manque()); if (manque() === 15) w.run((function* (): Script { yield 1; w.audio.hush?.({ depth: .8, fade: .9, keep: ['corps'] }); yield 3.2; w.audio.hush?.(null, 1.6); })()); } },
+    onPlace(_, o) {
+      if (!place(o.model)) return; if (!aSaPlace(o)) { noter(o); return; } w.removeObject(o.uid); rendre(o.model as ItemId); acteur.change(manque());
+    },
+    onBell() { calme = 6; acteur.joue('salue'); w.run((function* (): Script { yield 4.6; if (calme > 0 && (w.flags.salle ?? 0) <= 0) son('elder_cough', { x: T.x - 30, y: N - 40 }, .22, 1.1); })()); },
+    onSignal(_, at) { if (at.x > 540) { if (ouvert) return; mach.fait('leve_deux'); } else if (!acteur.occupe) acteur.joue('salue'); },
+  };
 }

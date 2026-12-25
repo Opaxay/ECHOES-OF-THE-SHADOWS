@@ -47,7 +47,7 @@ export default function fond(): Level {
     const m = pere && !w.held ? w.findShape('enfant', 'mur', PETIT, { strict: .8, minH: 25, maxH: 42 }) : null; vuPetit = m ? vuPetit + dt : 0; w.setBelief('petit', m ? .3 + .5 * doux(0, .8, vuPetit) : 0, PETIT);
     if (vuPetit > .35) caler(dt); if (vuPetit < 1.1) return;
     const manteau = w.objects.find(o => o.model === 'manteau')!, tete = coiffe(manteau), k = w.objects.find(o => o.model === 'cerfvolant'); if (!tete) return;
-    Object.assign(w.flags, { fond_tete: Math.max(0, tetes.indexOf(tete.model as 'balle')) }); if (k && Math.hypot(k.pos.x - 400, k.pos.y - 214) < 90) Object.assign(w.flags, { fond_cerf: 1, fond_kx: Math.round(k.pos.x), fond_ky: Math.round(k.pos.y) });
+    Object.assign(w.flags, { fond_tete: Math.max(0, tetes.indexOf(tete.model as 'balle')) }); if (k) Object.assign(w.flags, { fond_kx: Math.round(k.pos.x), fond_ky: Math.round(k.pos.y) }, Math.hypot(k.pos.x - 400, k.pos.y - 214) < 90 ? { fond_cerf: 1 } : {});
     w.checkpoint('pret'); crier(.7, 1); w.crow({ x: 631, y: 224 }, { z: G.butR.z1, seconds: 1e4 }); w.setBelief('pere', 0, PERE); w.setBelief('petit', 0, PETIT); w.audio.sfx('belief_lock', { x: 390, y: MUR, gain: .6 }); if (written('frise')) w.prepare('frise', 'start'); passer('pret');
   }
   const crier = (gain: number, rate: number) => { const c = w.crowAt ?? { x: 420, y: 60 }; w.audio.sfx('crow', { x: c.x, y: c.y, gain, rate }); };

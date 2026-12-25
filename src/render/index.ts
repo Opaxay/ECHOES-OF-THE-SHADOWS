@@ -16,7 +16,7 @@ import { bindTarget, Program, target, texture, type GL, type Target } from './gl
 import { AIR_FS, PARTICLE_FS, PARTICLE_VS } from './shaders/air';
 import { QUAD } from './shaders/common';
 import { DECOR_FS, SPRITE_FS, SPRITE_VS } from './shaders/gbuffer';
-import { LAYER_FS, LAYER_VS, LIGHT_FS } from './shaders/light';
+import { DISC_FS, LAYER_FS, LAYER_VS, LIGHT_FS } from './shaders/light';
 import { BLIT_FS, DOWN_FS, EMBER_FS, EMBER_VS, EMBERS, POST_FS, UP_FS } from './shaders/post';
 import { HERO_SHADOW_FS, SHADOW_FS } from './shaders/shadow';
 import { HELMET_FS, SOUND_FS } from './shaders/son';
@@ -41,7 +41,7 @@ class Gpu {
   readonly gbuf: Target; readonly sh0: Target; readonly sh1: Target; readonly lit: Target; readonly air: Target; readonly post: Target; readonly bloom: Target[];
   /** sous la cloche : ombres des ondes (8 canaux), traits, image finale */
   readonly sw0: Target; readonly sw1: Target; readonly lines: Target; readonly helm: Target; readonly pSound: Program; readonly pHelm: Program;
-  readonly pDecor: Program; readonly pSprite: Program; readonly pShadow: Program; readonly pHero: Program; readonly pLight: Program; readonly pLayer: Program;
+  readonly pDecor: Program; readonly pSprite: Program; readonly pShadow: Program; readonly pHero: Program; readonly pLight: Program; readonly pLayer: Program; readonly pDisc: Program;
   readonly pAir: Program; readonly pPart: Program; readonly pDown: Program; readonly pUp: Program; readonly pPost: Program; readonly pEmber: Program; readonly pBlit: Program;
   readonly empty: WebGLVertexArrayObject; readonly vaoSprite: WebGLVertexArrayObject; readonly vaoPart: WebGLVertexArrayObject; readonly bufSprite: WebGLBuffer; readonly bufPart: WebGLBuffer;
   readonly atlas: SpriteAtlas; readonly shade: WebGLTexture; vox: VoxelAtlas; shadeClean = false;
@@ -58,10 +58,10 @@ class Gpu {
     this.pSound = new Program(gl, 'son', QUAD, SOUND_FS); this.pHelm = new Program(gl, 'cloche', QUAD, HELMET_FS);
     this.pDecor = new Program(gl, 'decor', QUAD, DECOR_FS); this.pSprite = new Program(gl, 'sprite', SPRITE_VS, SPRITE_FS);
     this.pShadow = new Program(gl, 'ombre', QUAD, SHADOW_FS); this.pHero = new Program(gl, 'heros', QUAD, HERO_SHADOW_FS);
-    this.pLight = new Program(gl, 'lumiere', QUAD, LIGHT_FS); this.pLayer = new Program(gl, 'lointain', LAYER_VS, LAYER_FS); this.pAir = new Program(gl, 'air', QUAD, AIR_FS);
+    this.pLight = new Program(gl, 'lumiere', QUAD, LIGHT_FS); this.pLayer = new Program(gl, 'lointain', LAYER_VS, LAYER_FS); this.pDisc = new Program(gl, 'grand soleil', QUAD, DISC_FS); this.pAir = new Program(gl, 'air', QUAD, AIR_FS);
     this.pPart = new Program(gl, 'particules', PARTICLE_VS, PARTICLE_FS); this.pDown = new Program(gl, 'descente', QUAD, DOWN_FS);
     this.pUp = new Program(gl, 'montee', QUAD, UP_FS); this.pPost = new Program(gl, 'etalonnage', QUAD, POST_FS); this.pEmber = new Program(gl, 'braises', EMBER_VS, EMBER_FS); this.pBlit = new Program(gl, 'ecran', QUAD, BLIT_FS);
-    for (const p of [this.pDecor, this.pSprite, this.pShadow, this.pHero, this.pLight, this.pLayer, this.pAir, this.pPart, this.pDown, this.pUp, this.pPost, this.pEmber, this.pBlit, this.pSound, this.pHelm]) p.check();
+    for (const p of [this.pDecor, this.pSprite, this.pShadow, this.pHero, this.pLight, this.pLayer, this.pDisc, this.pAir, this.pPart, this.pDown, this.pUp, this.pPost, this.pEmber, this.pBlit, this.pSound, this.pHelm]) p.check();
     this.empty = gl.createVertexArray()!;
     const instanced = (stride: number, sizes: number[], count: number): [WebGLVertexArrayObject, WebGLBuffer] => {
       const vao = gl.createVertexArray()!, buf = gl.createBuffer()!; gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, count * stride * 4, gl.DYNAMIC_DRAW);
@@ -296,7 +296,7 @@ class GameRenderer implements Renderer {
     gl.disable(gl.SCISSOR_TEST);
     this.heroOn = s.heroShadow.strength > 0 && this.nLSun > 0;
     if (this.heroOn) {
-      const crew = Float32Array.from((s.heroShadow.crew ?? []).slice(0, 8)), ease = (k: number) => { const t = Math.min(1, Math.max(0, (k - .2) / .4)); return t * t * (3 - 2 * t); }; // même seuil que `big` dans light.ts
+      const crew = Float32Array.from((s.heroShadow.crew ?? []).slice(0, 8)), ease = (k: number) => { const t = Math.min(1, Math.max(0, (k - .5) / .4)); return t * t * (3 - 2 * t); }; // même seuil que `big` dans light.ts
       bindTarget(gl, gpu.sh1); gl.colorMask(false, false, false, true);
       this.lights(this.gread(gpu.pHero, gpu), this.nLSun).f2('u_hero', s.heroShadow.pos.x, s.heroShadow.pos.y).f('u_nature', s.heroShadow.nature).f('u_big', ease(s.heroShadow.strength)).f('u_time', s.time).i('u_nCrew', crew.length); if (crew.length) gpu.pHero.fv('u_crew', crew); gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
@@ -384,13 +384,21 @@ class GameRenderer implements Renderer {
     const n = this.putBeliefs(s);
     p.i('u_nB', n).v4('u_bRect', this.bRect, n).v4('u_bA', this.bAmt, n).f4('u_hero', this.heroOn ? s.heroShadow.strength : 0, s.heroShadow.nature, 0, 0);
     this.echo(p, s); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (!room?.layers.length) return;
-    this.gread(gpu.pLayer, gpu); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.colorMask(true, true, true, false); // alpha = « corps réel », à préserver
-    for (let i = 0; i < room.layers.length; i++) {
-      const l = room.layers[i]!, d = room.art.layers![i]!, gain = d.sun ? Math.min(2, Math.max(a.sunColor[0], a.sunColor[1], a.sunColor[2]) / d.sun) : 1;
-      gpu.pLayer.tex('u_img', 3, l.tex).f4('u_rect', Math.round(d.x - (this.camX - this.shakeX) * d.vitesse) - this.shakeX, d.y - this.shakeY, l.w, l.h).f('u_gain', gain).f('u_burn', d.sun ? .8 : 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    const layers = room?.layers ?? []; if (!layers.length && !a.disc) return;
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.colorMask(true, true, true, false); // alpha = « corps réel », à préserver
+    const shine = Math.max(a.sunColor[0], a.sunColor[1], a.sunColor[2]);
+    if (!layers.length) this.drawDisc(gpu, a.disc!, shine, s.time);
+    for (let i = 0; i < layers.length; i++) {
+      const l = layers[i]!, d = room!.art.layers![i]!, gain = d.sun ? Math.min(2, shine / d.sun) : 1;
+      this.gread(gpu.pLayer, gpu).tex('u_img', 3, l.tex).f4('u_rect', Math.round(d.x - (this.camX - this.shakeX) * d.vitesse) - this.shakeX, d.y - this.shakeY, l.w, l.h).f('u_gain', gain).f('u_burn', d.sun ? .8 : 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      if (i === 0 && a.disc) this.drawDisc(gpu, a.disc, shine, s.time);
     }
     gl.colorMask(true, true, true, true); gl.disable(gl.BLEND);
+  }
+
+  /** 1.5 : l'éclat pour lequel les soleils des salles sont peints. */
+  private drawDisc(gpu: Gpu, d: NonNullable<Scene['ambience']['disc']>, sun: number, time: number) {
+    this.gread(gpu.pDisc, gpu).f4('u_disc', d.x - this.shakeX, d.y - this.shakeY, d.r, d.horizon ?? VIEW_H).f('u_spot', Math.min(1, d.spot ?? 0)).f('u_time', time).f('u_gain', Math.min(2, sun / 1.5)).f('u_burn', .8); this.gl.drawArrays(this.gl.TRIANGLES, 0, 3);
   }
 
   private drawAir(gpu: Gpu, s: Scene) {

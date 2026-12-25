@@ -62,6 +62,11 @@ describe('le dortoir', { timeout: 120_000 }, () => {
       expect([...w.puppets.keys()].filter(k => k.startsWith('voeu'))).toEqual([]); expect(w.extraSprites.length).toBe(n); expect(w.camera.focus).toBeNull(); expect(log.filter(l => l.startsWith('music:')).at(-1)).toBe('music:dortoir'); expect(w.player.frozen).toBe(false); expect(d.aller(290, 1436)).toBe(true);
     }
   });
+  it('tout un rang s\'éveille : un seul glas à la fois', () => {
+    const { w, r, log } = start('jour', CLOCHE), glas: number[] = []; let n = 0; r.press('sprint', true);
+    while (w.time < 25) { r.walkTo(240, 330, { near: 5, seconds: .05 }); const m = log.filter(l => l.includes('watcher_toll')).length; for (; n < m; n++) glas.push(w.time); }
+    expect(glas.length).toBeGreaterThan(3); expect(Math.min(...glas.slice(1).map((q, i) => q - glas[i]!))).toBeGreaterThan(1);
+  });
   it('chaque reprise mène à la fin', () => {
     for (const point of ['casque', 'seuil', 'jour', 'poele', 'gamelles', 'parvis', 'vestiaire']) {
       const { w, d, sorties, pris } = start(point, point === 'vestiaire' ? { ...CLOCHE, dortoir_porte: 1 } : CLOCHE); expect(w.player.hasHelmet && !w.player.hasLantern && w.lantern.carried, point).toBe(true); if (point !== 'vestiaire') expect(d.nef() && d.porte() && d.passer(), point).toBe(true); d.vestiaire(); expect(sorties, point).toEqual(['fonderie:start']); expect(pris(), point).toBe(0);

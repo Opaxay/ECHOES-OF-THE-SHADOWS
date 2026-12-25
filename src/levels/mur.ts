@@ -50,6 +50,8 @@ export class Mur {
 
   constructor(private w: World, readonly p: Puppet, o: MurOptions) {
     this.x0 = o.x0; this.x1 = o.x1; this.vitesse = o.vitesse; this.course = o.course; this.marche = o.marche ?? 'marche'; this.repos = o.repos ?? 'debout'; this.vue = o.vue === undefined ? { y: this.pied - 61 } : o.vue; this.regard = p.facing;
+    // elle marchait déjà dans le lieu d'avant : elle est lancée, le passage ne la fait pas hésiter
+    if (p.anim === this.marche) this.v = p.facing * (this.vitesse ?? (PUPPET_ANIMS[p.kind][this.marche]!.vitesse ?? 15) * p.scale);
     w.player.frozen = true; this.suivre();
   }
   private get pied() { return this.w.room.screens.find(s => s.id === this.p.screenId)?.y ?? 0; }

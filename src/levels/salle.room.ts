@@ -1,34 +1,45 @@
 /**
  * LA SALLE : définition de salle. Le peintre (tools/rooms/salle*.ts), les collisions et la logique lisent CETTE géométrie.
- * Une seule colonne de 480 px, trois hauteurs d'image :
- *  - en haut, la toile tendue au fond de la scène : tout s'y joue ; on ne voit son cadre qu'en arrivant ;
+ * À gauche, une colonne de 480 px, trois hauteurs d'image :
+ *  - en haut, la toile tendue au fond de la scène : tout s'y joue ; on ne voit son cadre que lorsqu'on lève les yeux ;
  *  - au milieu, le plancher, sa trappe, et le trou de la souffleuse, éclairé, au bord ;
  *  - en bas, la salle : des rangs de nuques. En jeu on n'en voit que le premier, qui mord sur l'image.
+ * À droite, un tableau à part (LOIN) : le même théâtre vu du dernier balcon. On ne le voit que deux fois : plein, puis vide.
  * Tous les tableaux se composent n'importe où devant la toile : rien n'y est marqué, sauf ce que mille soirs ont usé.
  */
 import type { Ambience, Light, Rect, RoomDef, Vec2, Vec3 } from '../core/types';
 
 /** Pied de la toile ; bord sud du plancher ; bas de l'image */
-const N = 216, S = N + 150, H = 724, AXE = 240;
+const N = 216, S = N + 150, H = 584, AXE = 240;
 
 export const SALLE_GEO = {
   w: 480, h: H, nord: N, sud: S, axe: AXE,
   /** la toile, ses montants, et le bas du lambrequin rouge */
   toile: { x0: 94, x1: 386, h: 152, cadre: 8 }, lambrequin: { z: 114, pas: 36, creux: 9 },
   /** le treuil et son panneau (ouest) ; la porte des artistes (est) */
-  treuil: { x0: 30, x1: 78, x: 58, z: 26, r: 11, h: 74 }, porte: { x: 426, half: 15, h: 62 },
+  treuil: { x0: 30, x1: 78, x: 58, z: 24, r: 11, h: 74 }, porte: { x: 426, half: 15, h: 62 },
   /** la trappe, sous le treuil */
   trappe: { x0: 44, x1: 100, y0: N + 108, y1: N + 144 },
   /** le trou de la souffleuse : l'ouverture dans le plancher. Sa paroi nord est l'écran `trou`, debout au bord sud de l'ouverture (c'est la même image) */
-  trou: { x0: AXE - 42, x1: AXE + 42, y0: N + 112, y1: N + 152, h: 40 },
+  trou: { x0: AXE - 42, x1: AXE + 42, y0: N + 108, y1: N + 148, h: 40 },
   /** ce que mille soirs ont usé : le pied du pantin, l'anneau de cire de chaque lampe */
   usure: { pied: { x: AXE - 40, y: N + 26 }, haute: { x: AXE - 40, y: N + 49 }, basse: { x: AXE - 40, y: N + 100 } },
   /** la salle : premier rang, écart des rangs, écart des sièges ; la cloison au milieu */
-  rangs: { y0: S + 18, pas: 21, n: 14, siege: 27 }, cloison: { x: AXE, y0: S + 40, y1: H - 40, h: 34 },
-  /** la rambarde du balcon, d'où la vue part */
-  balcon: { y: H - 6, h: 22 },
+  rangs: { y0: S + 18, pas: 21, n: 8, siege: 27 }, cloison: { x: AXE, y0: S + 40, y1: H - 30, h: 34 },
 } as const;
 const G = SALLE_GEO;
+
+/**
+ * LE DERNIER BALCON. Même théâtre, en vraie perspective : `x0` est le bord gauche du tableau, les autres cotes sont en px d'image.
+ * Un rang est dit par `r`, le rayon d'une tête : tout le reste (hauteur à l'image, écart des sièges) en découle.
+ */
+export const LOIN = {
+  x0: 504, w: 480, h: 270, axe: 504 + 240, toile: { x0: 504 + 184, x1: 504 + 296, y0: 58, y1: 112 }, scene: { y0: 112, y1: 130 },
+  rangs: Array.from({ length: 11 }, (_, k) => 1 / (.476 - k * .042)), pied: (r: number) => 124 + 9.4 * r, ecart: 4.5, sieges: 13,
+} as const;
+/** Une place vue du balcon ; les rangs lointains se tiennent par petits paquets. */
+export interface Place { x: number; y: number; r: number; rang: number; cote: -1 | 1; k: number }
+export const PLACES_LOIN: readonly Place[] = LOIN.rangs.flatMap((r, rang) => ([-1, 1] as const).flatMap(cote => Array.from({ length: LOIN.sieges }, (_, k) => ({ x: LOIN.axe + cote * r * (3.1 + (rang % 2) * 1.6 + k * LOIN.ecart), y: LOIN.pied(r), r, rang, cote, k })).filter(p => p.x > LOIN.x0 - 3 * r && p.x < LOIN.x0 + LOIN.w + 3 * r)));
 
 /** Où est assis chacun : un rang sur deux décalé, un couloir au milieu, plus large devant pour la souffleuse. Rang 0 au bord de la scène. */
 export interface Siege extends Vec2 { rang: number; /** -1 : côté des fenêtres ; 1 : côté des portes */ cote: -1 | 1; i: number }
@@ -37,6 +48,16 @@ export const SIEGES: readonly Siege[] = Array.from({ length: G.rangs.n }, (_, ra
   for (const cote of [-1, 1] as const) for (let k = 0; k < 9; k++) { const x = AXE + cote * (trou + (rang % 2) * 9 + k * G.rangs.siege); if (x > 12 && x < 468) l.push({ x, y, rang, cote }); }
   return l;
 }).flat().map((s, i) => ({ ...s, i }));
+
+/** Trous d'épingle de la toile, usée par mille décors : (x depuis l'axe, z, rayon). Rien, tant que la lumière vient de devant ; un ciel, dès qu'elle vient de derrière. */
+export const ETOILES: readonly { x: number; z: number; r: number }[] = (() => {
+  const h = (n: number) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); }, l: { x: number; z: number; r: number }[] = [];
+  for (let n = 0; l.length < 84 && n < 4000; n++) {
+    const x = Math.round((h(n) - .5) * 276), z = Math.round(10 + h(n + .37) * 98), voie = Math.abs(z - 62 - x * .24) < 20;
+    if (!voie && h(n + .71) < .55) continue; if (l.some(e => Math.hypot(e.x - x, e.z - z) < (voie ? 6 : 13))) continue; l.push({ x, z, r: h(n + .13) > .82 ? 1.1 : .5 });
+  }
+  return l;
+})();
 
 /** Le soir est derrière la toile, au nord, bas. Il n'a rien à y faire tant que des lampes brûlent. */
 export const JOUR: Vec3 = { x: .1, y: -.8, z: .6 };
@@ -47,13 +68,14 @@ export const AMBIANCE: Ambience = {
 };
 export const LUMIERES: readonly Light[] = [
   // la chandelle de la souffleuse, au fond de son trou
-  { id: 'chandelle', pos: { x: AXE + 4, y: G.trou.y1 + 16, z: 17 }, radius: 74, color: [1, .66, .32], intensity: .95, flicker: .35, castsShadow: false },
-  // ce que la toile renvoie sur les premiers rangs : un liseré sur les nuques
-  { id: 'reflet', pos: { x: AXE, y: N + 96, z: 172 }, radius: 330, color: [1, .7, .46], intensity: .42, flicker: .06, castsShadow: false },
-  { id: 'cintres', pos: { x: AXE, y: H - 170, z: 230 }, radius: 420, color: [.36, .42, .95], intensity: .3, flicker: 0, castsShadow: false },
+  { id: 'chandelle', pos: { x: AXE + 3, y: G.trou.y1 + 24, z: 19 }, radius: 84, color: [1, .66, .32], intensity: .85, flicker: .35, castsShadow: false },
+  // ce que la toile renvoie : la lampe est DERRIÈRE elle, donc elle n'éclaire que le plancher et le dessus des têtes
+  { id: 'reflet', pos: { x: AXE, y: N - 34, z: 190 }, radius: 560, color: [1, .7, .44], intensity: .8, flicker: .06, castsShadow: false },
+  // le tableau du balcon : la même toile, de très loin
+  { id: 'loin', pos: { x: LOIN.axe, y: 86, z: 120 }, radius: 340, color: [1, .68, .4], intensity: 1, flicker: .06, castsShadow: false },
 ];
 /** Le cadre où l'on joue ; la salle entière, où la vue descend quand il faut regarder ceux qui regardent. */
-export const JEU: Rect = { x: 0, y: N - 118, w: G.w, h: 290 }, TOUT: Rect = { x: 0, y: 0, w: G.w, h: H };
+export const JEU: Rect = { x: 0, y: N - 118, w: G.w, h: 290 }, TOUT: Rect = { x: 0, y: 0, w: G.w, h: H }, BALCON: Rect = { x: LOIN.x0, y: 0, w: LOIN.w, h: LOIN.h };
 
 const box = (x0: number, y0: number, x1: number, y1: number): Vec2[] => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
 /** La trappe, une fois ouverte : on y descend, on n'y tombe pas. */
@@ -61,7 +83,7 @@ export const TRAPPE: Vec2[] = box(G.trappe.x0, G.trappe.y0, G.trappe.x1, G.trapp
 
 export const SALLE: RoomDef = {
   id: 'salle',
-  art: { id: 'salle', w: G.w, h: G.h, albedo: 'art/rooms/salle.albedo.png', geo: 'art/rooms/salle.geo.png', mat: 'art/rooms/salle.mat.png', sun: 'art/rooms/salle.sun.png' },
+  art: { id: 'salle', w: LOIN.x0 + LOIN.w, h: G.h, albedo: 'art/rooms/salle.albedo.png', geo: 'art/rooms/salle.geo.png', mat: 'art/rooms/salle.mat.png', sun: 'art/rooms/salle.sun.png' },
   screens: [
     { id: 'ecran', y: N, x0: G.toile.x0, x1: G.toile.x1, z0: 0, z1: G.toile.h },
     { id: 'treuil', y: N, x0: G.treuil.x0, x1: G.treuil.x1, z0: 0, z1: G.treuil.h },
@@ -69,7 +91,7 @@ export const SALLE: RoomDef = {
   ],
   occluders: [],
   solids: [
-    box(-20, 0, G.w + 20, N + 5), box(-20, S - 9, G.w + 20, H), box(468, 0, 520, H),
+    box(-20, 0, G.w + 20, N + 5), box(-20, S - 9, G.w + 20, H), box(468, 0, LOIN.x0 + LOIN.w, H),
     box(G.trou.x0 - 4, G.trou.y0 - 3, G.trou.x1 + 4, S),
   ],
   voids: [],

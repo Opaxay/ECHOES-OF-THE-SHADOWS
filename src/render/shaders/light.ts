@@ -71,7 +71,7 @@ void main() {
   L *= 1. - (sunny ? 1. : .95) * swallow;
   float m = max3(L), dz = bayer(r), q = floor(m * 10. + .5 + dz * .5) / 10.; // paliers francs, tramage réservé aux passages
   if (m > 1e-3) L *= q / m; L *= ember(q);
-  float mine = min(1., s1.a * u_hero.x * 1.7), big = smoothstep(.2, .6, u_hero.x); // notre ombre, après les paliers : trop ténue, ils l'avaleraient ; franche, elle perd sa teinte et devient la plus noire de toutes
+  float mine = min(1., s1.a * u_hero.x * 1.7), big = smoothstep(.5, .9, u_hero.x); // notre ombre, après les paliers : trop ténue, ils l'avaleraient ; franche, elle perd sa teinte et devient la plus noire de toutes
   if (u_hero.x > 0.) L *= max(vec3(0), 1. - mine * mix(u_hero.y < 0. ? vec3(.72, 1.25, 1.2) : vec3(1.1, .98, .75), vec3(1), big));
 
   vec3 A = mix(u_ambG, u_amb, N.z * .5 + .5); A = mix(A, A * 1.1 + vec3(.16, .15, .13), past * .8); L *= 1. - .3 * past;
@@ -114,15 +114,45 @@ void main() {
   o = vec4(col, figure ? 1. : 0.); // alpha = être réel : dans le souvenir, lui seul garde ses couleurs
 }`;
 
+const GLOW = /* glsl */ `
+vec4 glow(vec4 c) {
+  c.rgb *= u_gain * (1. + u_burn * smoothstep(.80, 1., max3(c.rgb)));
+  c.rgb *= mix(vec3(1.45, .62, .34), vec3(1), smoothstep(.2, .75, u_gain)); // un soleil qui faiblit vire à la braise, jamais au gris
+  return vec4(c.rgb * c.a, c.a);
+}`;
 /** Lointains déjà peints en lumière : posés derrière tout, là où le décor est percé. */
 export const LAYER_VS = /* glsl */ `#version 300 es
 precision highp float; uniform vec4 u_rect; out vec2 v_uv;
 void main() { vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); v_uv = c * u_rect.zw; gl_Position = vec4((u_rect.xy + v_uv) / vec2(240., 135.) - 1., 0., 1.); }`;
 export const LAYER_FS = HEAD + GB_READ + /* glsl */ `
 in vec2 v_uv; uniform sampler2D u_img; uniform float u_gain, u_burn; out vec4 o;
+${GLOW}
 void main() {
   if (kindOf(texelFetch(u_g2, ivec2(gl_FragCoord.xy), 0)) != VOID) discard;
-  vec4 c = texelFetch(u_img, ivec2(v_uv), 0); c.rgb *= u_gain * (1. + u_burn * smoothstep(.80, 1., max3(c.rgb)));
-  c.rgb *= mix(vec3(1.45, .62, .34), vec3(1), smoothstep(.2, .75, u_gain)); // un soleil qui faiblit vire à la braise, jamais au gris
-  o = vec4(c.rgb * c.a, c.a);
+  vec4 c = texelFetch(u_img, ivec2(v_uv), 0);
+  o = glow(c);
+}`;
+/** Le grand soleil : le même dessin que les disques peints des salles, à n'importe quelle taille (mêmes bandes, même tramage au pixel). */
+export const DISC_FS = HEAD + GB_READ + /* glsl */ `
+uniform float u_gain, u_burn, u_spot, u_time; uniform vec4 u_disc; // centre, rayon, ligne d'horizon
+out vec4 o;
+${GLOW}
+/** Quelqu'un debout, de face ; q en demi-corps, y vers le bas. > 0 dedans */
+float someone(vec2 q) {
+  float y = q.y, x = q.x, u = abs(x), hip = .05 * smoothstep(.9, .1, abs(y - .1)); // un peu de poids sur une jambe
+  float legs = min(min(y - .1, .99 - y), .085 - .02 * y - min(abs(x - .10 - .02 * y), abs(x + .10 + .05 * y)));
+  float coat = min(min(y + .64, .44 - y), mix(.06, .245, smoothstep(-.66, -.47, y)) - .065 * smoothstep(-.42, -.12, y) + .045 * smoothstep(-.1, .42, y) - abs(x + hip * .5));
+  float arms = min(min(y + .5, .12 - y), .052 - abs(u - .235 - .05 * smoothstep(-.5, -.1, y) + .03 * smoothstep(-.1, .12, y)));
+  return max(max(legs, max(coat, arms)), .135 - length((q - vec2(-.01, -.78)) * vec2(1.12, .92)));
+}
+void main() {
+  ivec2 v = ivec2(gl_FragCoord.xy); if (float(v.y) >= u_disc.w || kindOf(texelFetch(u_g2, v, 0)) != VOID) discard;
+  vec2 p = vec2(v) + .5 - u_disc.xy; float r = u_disc.z, d = length(p) - r, dz = bayer(v), near = length((p - vec2(0, r * .13)) * vec2(1.08, 1.)) / r; vec4 c;
+  if (d < 0.) {
+    c = vec4(d > -max(1.6, r * .016) ? vec3(1., .70, .31) : d > -max(4., r * .075) * (1. + dz * .3) ? vec3(1., .84, .45) : near > .62 + dz * .16 ? vec3(1., .94, .745) : vec3(1., .965, .82), 1.);
+    if (u_spot > 0.) { vec2 q = (p - r * vec2(.055, .035)) * 9. / r; q.x += .022 * sin(q.y * 8. + u_time * 1.6) + .012 * sin(q.y * 19. - u_time * 2.7); float w = mix(.55, .02, sqrt(u_spot)), f = mix(.62 - length(q * vec2(1.5, .85)), someone(q), smoothstep(.15, .6, u_spot));
+      c.rgb = mix(c.rgb, vec3(.20, .07, .11), floor(smoothstep(-w, w, f + dz * w * .4) * 4. + .5) / 4. * mix(.35, .95, u_spot) * smoothstep(0., .08, u_spot)); }
+  } else c = vec4(1., .753, .376, floor(max(0., 1. - d / (r * .28 + 11.)) * 5. + .5 + dz) / 9.);
+  if (c.a <= 0.) discard;
+  o = glow(c);
 }`;
