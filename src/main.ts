@@ -1,6 +1,7 @@
 /** ASSEMBLAGE : chargement, titre, jeu, pause, erreurs. Tout le jeu vit dans World ; ici on ne fait que brancher. */
 import { DT, type AudioEngine, type ItemId, type SaveData } from './core/types';
 import type { LevelId } from './levels/api';
+import { ACCUEIL } from './levels/accueil.room';
 import { loadLevel } from './levels/registry';
 import { loadChars } from './art/chars';
 import { MODELS } from './art/models/index';
@@ -35,13 +36,13 @@ class Game {
   async boot() {
     const [audio, chars] = await Promise.all([loadAudio(), loadChars()]); this.audio = audio;
     await this.renderer.init(canvas); this.renderer.registerModels(Object.values(MODELS)); prepareShapes();
-    this.ui = createUI({ canvas: overlay, input: this.input, audio }); this.input.attach(overlay, this.ui.toView);
+    this.ui = createUI({ canvas: overlay, input: this.input, audio, chars }); this.input.attach(overlay, this.ui.toView);
     this.world = createWorld({ audio, input: this.input, models: MODELS, chars,
       onGoto: (l, c) => { void this.open(l, c); }, onSave: d => { if (!params.has('level')) saveGame(d); }, onHint: (id, at) => { if (!this.ui.blocking) this.ui.showHint(id, at); }, onDid: id => { this.ui.hints = [...this.ui.hints, id]; }, onEnd: () => { this.ui.endCard(); }, onFull: () => { this.ui.showBag(true); } });
     this.ui.onOptions = () => { this.layout(); };
     addEventListener('resize', () => { this.layout(); });
     // lien direct vers un lieu, pour les essais : ?level=lavoir&at=start
-    const direct = params.get('level'); if (direct) await this.open(direct, params.get('at') ?? 'start', { bag: (params.get('bag')?.split(',') ?? []) as ItemId[], grace: 0, flags: {}, journal: [], playSeconds: 0 }); else this.title();
+    const direct = params.get('level'); if (direct) await this.open(direct, params.get('at') ?? 'start', { bag: (params.get('bag')?.split(',') ?? []) as ItemId[], grace: 0, flags: {}, journal: [], playSeconds: 0 }); else await this.title();
     ember.classList.add('gone'); setTimeout(() => ember.remove(), 600); this.ready = true; requestAnimationFrame(t => { this.last = t; this.frame(t); });
   }
   private layout() {
@@ -50,7 +51,7 @@ class Game {
   }
 
   // ───── parties ─────
-  private title() { this.phase = 'title'; this.world.quiet(); this.ui.openTitle({ canContinue: loadGame() !== null }); }
+  private async title() { this.phase = 'load'; this.world.quiet(); await this.renderer.loadRoom(ACCUEIL.art); this.ui.openTitle({ canContinue: loadGame() !== null }); this.phase = 'title'; }
   private async start(d: SaveData | null) {
     if (!d) clearGame();
     await this.open(d?.level ?? 'puits', d?.checkpoint ?? 'start', d ?? { bag: [], grace: 0, flags: {}, journal: [], playSeconds: 0 });
@@ -66,7 +67,7 @@ class Game {
     const { input, ui, world } = this; input.update();
     if (this.phase === 'title') { const c = ui.updateTitle(DT); if (c === 'new') void this.start(null); else if (c === 'continue') void this.start(loadGame()); else if (c === 'quit') window.close(); return; }
     if (this.phase !== 'play') return;
-    const c = ui.update(DT); if (c === 'title') { this.title(); return; }
+    const c = ui.update(DT); if (c === 'title') { void this.title(); return; }
     // un lieu ouvert directement (essais) laisse le titre ouvert derrière lui : il ne fige rien
     if (ui.blocking && ui.screen !== 'title') return;
     // Échap range d'abord l'objet en main ; la pause vient au second appui
@@ -77,7 +78,7 @@ class Game {
   }
   draw(alpha = 1) {
     const { ui, world } = this;
-    if (this.phase === 'title') { ui.drawTitle(); return; }
+    if (this.phase === 'title') { const s = ui.titleScene(); if (s) this.renderer.render(s); ui.drawTitle(); return; }
     if (this.phase !== 'play') return;
     const s = world.scene(alpha), o = ui.options; if (o.reduceShake) s.post.shake = s.post.jolt = 0; if (o.reduceFlash) { s.post.flash = 0; s.lights = s.lights.map(l => ({ ...l, flicker: l.flicker * .25 })); }
     this.renderer.render(s); ui.drawHud(world, s.cam);
