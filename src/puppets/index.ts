@@ -21,6 +21,7 @@ import { Plume } from './plume';
 import { Calque, hacher, poser, type Decoupe } from './raster';
 import { Chaine, type P } from './squelette';
 import { DUOS, type Accord, type Duo, type Lien2, type Points } from './duo';
+import { acteur } from './acteur';
 import { balle } from './balle';
 import { chien } from './chien';
 import { enfant } from './enfant';
@@ -39,16 +40,18 @@ export { CONTACT } from './contacts';
 export type { Duo } from './duo';
 export type { Anim, Evenement } from './pose';
 
-const TROUPE: Record<PuppetKind, Personnage<any>> = { chien, enfant, mere, gisant, eteigneur, laveuse, balle, vieille, fils, voisin, lampe, passeur, souffrant };
-export const PUPPET_ANIMS: Record<PuppetKind, Record<string, Anim>> = { chien: chien.anims, enfant: enfant.anims, mere: mere.anims, gisant: gisant.anims, eteigneur: eteigneur.anims, laveuse: laveuse.anims, balle: balle.anims, vieille: vieille.anims, fils: fils.anims, voisin: voisin.anims, lampe: lampe.anims, passeur: passeur.anims, souffrant: souffrant.anims };
+const TROUPE: Record<PuppetKind, Personnage<any>> = { chien, enfant, mere, gisant, eteigneur, laveuse, balle, vieille, fils, voisin, lampe, passeur, souffrant, acteur };
+export const PUPPET_ANIMS: Record<PuppetKind, Record<string, Anim>> = { chien: chien.anims, enfant: enfant.anims, mere: mere.anims, gisant: gisant.anims, eteigneur: eteigneur.anims, laveuse: laveuse.anims, balle: balle.anims, vieille: vieille.anims, fils: fils.anims, voisin: voisin.anims, lampe: lampe.anims, passeur: passeur.anims, souffrant: souffrant.anims, acteur: acteur.anims };
 /** hauteur debout de chacun, à l'échelle 1 */
-export const PUPPET_HEIGHT: Record<PuppetKind, number> = { chien: chien.hauteur, enfant: enfant.hauteur, mere: mere.hauteur, gisant: gisant.hauteur, eteigneur: eteigneur.hauteur, laveuse: laveuse.hauteur, balle: balle.hauteur, vieille: vieille.hauteur, fils: fils.hauteur, voisin: voisin.hauteur, lampe: lampe.hauteur, passeur: passeur.hauteur, souffrant: souffrant.hauteur };
+export const PUPPET_HEIGHT: Record<PuppetKind, number> = { chien: chien.hauteur, enfant: enfant.hauteur, mere: mere.hauteur, gisant: gisant.hauteur, eteigneur: eteigneur.hauteur, laveuse: laveuse.hauteur, balle: balle.hauteur, vieille: vieille.hauteur, fils: fils.hauteur, voisin: voisin.hauteur, lampe: lampe.hauteur, passeur: passeur.hauteur, souffrant: souffrant.hauteur, acteur: acteur.hauteur };
 
 interface Etat {
   kind: PuppetKind; anim: string; t: number;
   q: PuppetPose; vit: PuppetPose; cru: PuppetPose;
   inertie: Inertie; fondu?: number;
   souffle: number; horloge: number; graine: number;
+  /** `Puppet.forme`, celle d'avant, et depuis quand elle a changé */
+  forme: number; avant: number; depuis: number;
   /** demi-tour de carton : -1..1 */
   cap: number;
   regard: number; dos: number; vise: P | null;
@@ -60,6 +63,7 @@ interface Etat {
 const etats = new WeakMap<Puppet, Etat>();
 /** le côté vers lequel il est découpé */
 const cote = (p: Puppet) => TROUPE[p.kind].envers ? -p.facing : p.facing;
+const geste = (p: Puppet, avant: number) => TROUPE[p.kind].variante?.(p.anim, p.forme ?? 0, avant) ?? p.anim;
 let naissances = 0;
 
 function cru(def: Personnage, anim: Anim | undefined, t: number): PuppetPose {
@@ -67,9 +71,9 @@ function cru(def: Personnage, anim: Anim | undefined, t: number): PuppetPose {
 }
 function naitre(p: Puppet): Etat {
   const def = TROUPE[p.kind], c: Record<string, Chaine> = {}; for (const k in def.liens) c[k] = new Chaine(def.liens[k]!);
-  const q = cru(def, def.anims[p.anim], p.animTime), graine = ++naissances;
+  const forme = p.forme ?? 0, nom = geste(p, forme), q = cru(def, def.anims[nom], p.animTime), graine = ++naissances;
   const e: Etat = {
-    kind: p.kind, anim: p.anim, t: p.animTime, q, vit: {}, cru: q, inertie: new Inertie(), souffle: hacher(graine, 1, 1), horloge: graine * 3.7, graine,
+    kind: p.kind, anim: nom, t: p.animTime, forme, avant: forme, depuis: 99, q, vit: {}, cru: q, inertie: new Inertie(), souffle: hacher(graine, 1, 1), horloge: graine * 3.7, graine,
     cap: cote(p), regard: 0, dos: 1, vise: null, x: p.x, z: p.z, c, i: { q, air: 0, t: 0, dt: 0, du: 0, dv: 0, cible: null, c }, s: null, cadence: 0, quand: 0, ou: 0, d: null,
   };
   etats.set(p, e); return e;
@@ -120,13 +124,15 @@ export function attache(p: Puppet, nom: string): { x: number; z: number } | null
 
 export function updatePuppet(p: Puppet, dt: number): string[] {
   let e = etats.get(p); if (!e || e.kind !== p.kind) e = naitre(p);
-  const def = TROUPE[p.kind], anim = def.anims[p.anim], evts: string[] = [], l = liens.get(p); if (l) { l.t += dt; if (!l.mene) suivre(p, l); }
+  const def = TROUPE[p.kind], evts: string[] = [], l = liens.get(p); if (l) { l.t += dt; if (!l.mene) suivre(p, l); }
+  e.depuis += dt; if ((p.forme ?? 0) !== e.forme) { e.avant = e.forme; e.forme = p.forme ?? 0; e.depuis = 0; }
+  const nom = geste(p, e.avant), anim = def.anims[nom]; if (nom !== e.anim && geste(p, e.forme) !== p.anim && p.animTime > 0 && e.depuis === 0) p.animTime = 0; // un autre morceau part pendant qu'il cherche le premier : il recommence
   if (!anim && import.meta.env?.DEV) console.warn(`marionnette ${p.kind} : animation inconnue « ${p.anim} »`);
 
   // bascule d'animation ou retour en arrière du temps : on raccorde depuis la pose affichée
-  if (e.anim !== p.anim || p.animTime < e.t - (p.allure === 0 ? 0.5 : 1e-6)) { // à l'arrêt, on peut le parcourir à la main dans les deux sens
+  if (e.anim !== nom || p.animTime < e.t - (p.allure === 0 ? 0.5 : 1e-6)) { // à l'arrêt, on peut le parcourir à la main dans les deux sens
     const n = cru(def, anim, p.animTime), n2 = cru(def, anim, p.animTime + 1 / 120), nv: PuppetPose = {}; for (const k in n) nv[k] = (n2[k]! - n[k]!) * 120;
-    e.inertie.lancer(e.q, e.vit, n, nv, e.fondu ?? anim?.fondu ?? 0.4); e.fondu = undefined; e.anim = p.anim;
+    e.inertie.lancer(e.q, e.vit, n, nv, e.fondu ?? anim?.fondu ?? 0.4); e.fondu = undefined; e.anim = nom;
   }
   const av = p.animTime; p.animTime += dt * (p.allure ?? 1); e.t = p.animTime;
   if (anim?.evts && dt > 0) for (const v of anim.evts) {
@@ -159,7 +165,7 @@ export function updatePuppet(p: Puppet, dt: number): string[] {
   if (L) { const c = { u: (L.x - p.x) / ec * sens, v: (L.z - p.z) / ec }; e.vise = e.vise && e.regard > 0.02 ? { u: mel(e.vise.u, c.u, kk), v: mel(e.vise.v, c.v, kk) } : c; }
   e.regard += ((L ? 1 : 0) - e.regard) * kk;
   if (p.tour !== undefined) q.tour = p.tour;
-  const inst: Instant = { q, air, t: h, dt, du, dv, cible: e.regard > 0.02 ? e.vise : null, c: e.c, forme: p.forme, echelle: p.scale, mueVoulue: p.mue, laisse: e.i.laisse, autre: l && points(l.autre, p) };
+  const inst: Instant = { q, air, t: h, dt, du, dv, cible: e.regard > 0.02 ? e.vise : null, c: e.c, forme: p.forme, avant: e.avant, depuis: e.depuis, echelle: p.scale, mueVoulue: p.mue, laisse: e.i.laisse, autre: l && points(l.autre, p) };
   if (inst.cible) {
     const tete = def.tete(e.s ?? def.poser({ ...inst, dt: 0 }));
     const arr = inst.cible.u < tete.u - 5 ? -1 : inst.cible.u > tete.u - 1 ? 1 : Math.sign(e.dos); e.dos += Math.max(-dt * 9, Math.min(dt * 9, arr - e.dos));
@@ -175,6 +181,8 @@ const largeur = (c: number) => { const s = Math.sin(c * Math.PI / 2); return Mat
 /** Pour qui est loin ou nombreux : son découpage n'est refait que `cadence` fois par seconde. Le geste reste entier, l'image saute un peu, comme un dessin animé. */
 export function auLoin(p: Puppet, cadence = 9) { const e = etats.get(p) ?? naitre(p); e.cadence = cadence; e.quand = e.horloge + hacher(e.graine, 5, 2) / cadence; }
 
+/** Deux corps qui se touchent ne font qu'une tache : un fil de jour les sépare, comme deux papiers posés l'un sur l'autre. */
+const FIL = 84;
 /** Celle que la vue suit a déjà son pixel ; qui lui donne la main garde ses distances avec ce pixel-là. */
 const colonne = (p: Puppet) => { const a = liens.get(p)?.autre; return p.px ?? (a?.px !== undefined ? a.px + Math.round(p.x - a.x) : Math.round(p.x)); };
 
@@ -183,7 +191,9 @@ export function peindre(scene: Pick<Scene, 'cam' | 'puppets' | 'screens' | 'time
   new Uint32Array(out.buffer, out.byteOffset, out.length >> 2).fill(0xff000000); // noir opaque
   const cx = Math.round(scene.cam.x), cy = Math.round(scene.cam.y);
   for (const p of scene.puppets) if (liens.has(p)) { voir(p); accorder(p); }
-  for (const p of scene.puppets) {
+  // qui monte sur des épaules passe derrière la tête qui le porte
+  const suite = scene.puppets.flatMap(p => { const l = liens.get(p); return !l?.accord.derriere || !scene.puppets.includes(l.autre) ? p : l.mene ? [l.autre, p] : []; });
+  for (const p of suite) {
     if (p.alpha <= 0.004) continue;
     const ecran = scene.screens.find(s => s.id === p.screenId); if (!ecran && !p.floor) continue;
     const e = voir(p), def = TROUPE[p.kind], q = e.i.q, ec = p.scale * (q.ech ?? 1), cap = largeur(e.cap * (q.cap ?? 1)) * ec;
@@ -197,7 +207,7 @@ export function peindre(scene: Pick<Scene, 'cam' | 'puppets' | 'screens' | 'time
       def.dessiner(plume, e.s, e.i);
       for (const o of def.oeil(e.s, e.i)) plume.oeil(o, p.eyes);
       calque.herisser(p.dread, Math.floor(e.horloge * 11), Math.floor(X), Y, -Math.sign(cap));
-      e.d = calque.detacher(O, Y, p.echo ? def.contour ?? 1 : 0); e.quand = e.horloge + 1 / (e.cadence || 1); e.ou = ou;
+      e.d = calque.detacher(O, Y, p.echo ? def.contour ?? 1 : 0, liens.has(p) ? liens.get(p)!.accord.fil ?? FIL : 0); e.quand = e.horloge + 1 / (e.cadence || 1); e.ou = ou;
     }
     // un écran plus proche de nous (drap tendu devant le mur) masque la marionnette du fond
     const devant = sol ? [] : scene.screens.filter(s => s.y > ecran!.y), E = ecran;

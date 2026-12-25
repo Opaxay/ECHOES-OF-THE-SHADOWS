@@ -17,6 +17,10 @@ export interface Accord {
   pas?: boolean;
   /** s'il n'y est pas déjà, l'enfant prend son geste à cet instant-là */
   depuis?: number;
+  /** l'enfant se peint derrière l'homme */
+  derriere?: boolean;
+  /** jour laissé entre eux, 0..255 */
+  fil?: number;
   /** durée du rattrapage quand il n'était pas exactement à sa place */
   glisse?: number;
 }
@@ -30,10 +34,10 @@ export const DUOS = {
   debout_main: { a: 'debout_main', b: 'debout_main', ecart: cote(5.6, 9.8), sens: 1, glisse: 0.8 },
   marche_main: { a: 'marche_main', b: 'marche_papa', ecart: cote(5.6, 9.8), sens: 1, pas: true, glisse: 0.8 },
   saute_au_cou: { a: 'recoit_saut', b: 'saute_au_cou', ecart: cote(4, 6), sens: -1, glisse: 0.5 },
-  epaules: { a: 'epaules', b: 'sur_epaules', ecart: cote(0, 0), sens: 1 },
-  epaules_marche: { a: 'epaules_marche', b: 'sur_epaules', ecart: cote(0, 0), sens: 1, depuis: 2.4 },
-  epaules_court: { a: 'epaules_court', b: 'sur_epaules', ecart: cote(0, 0), sens: 1, depuis: 2.4 },
-  pose_a_terre: { a: 'pose_a_terre', b: 'descend_epaules', ecart: cote(10, 0), sens: 1 },
+  epaules: { a: 'epaules', b: 'sur_epaules', ecart: cote(0, 0), sens: 1, derriere: true, fil: 150 },
+  epaules_marche: { a: 'epaules_marche', b: 'sur_epaules', ecart: cote(0, 0), sens: 1, depuis: 2.4, derriere: true, fil: 150 },
+  epaules_court: { a: 'epaules_court', b: 'sur_epaules', ecart: cote(0, 0), sens: 1, depuis: 2.4, derriere: true, fil: 150 },
+  pose_a_terre: { a: 'pose_a_terre', b: 'descend_epaules', ecart: cote(10, 0), sens: 1, derriere: true, fil: 150 },
   tourne_autour: { a: 'debout', b: 'tourne_autour', ecart: cote(0, 0), sens: 1 },
   // par terre, l'un devant l'autre : la tête n'a plus qu'à tomber
   assis: { a: 'assis', b: 's_assoit_contre', ecart: cote(4, 13), sens: -1, glisse: 0.9 },

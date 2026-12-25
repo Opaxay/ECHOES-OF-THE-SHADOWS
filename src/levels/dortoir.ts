@@ -119,7 +119,7 @@ export default function dortoir(): Level {
   }
   function rampe(dt: number) {
     const p = w.player, v = barrage!; attente += dt; if (occupe) return;
-    if (v.state === 'dort') { if (v.anim === 'salue' && heure.depuis > 4) v.anim = 'penche_ecoute'; if (loin(p.pos, v.pos) < 22 || attente > 75) w.run(approcher(v)); }
+    if (v.state === 'dort') { if (v.anim === 'salue' && heure.depuis > 4) v.anim = 'penche_ecoute'; /* le long du mur d'en face, on passe entre 18 et 21 */ if (loin(p.pos, v.pos) < 17 || attente > 75) w.run(approcher(v)); }
     // il y en avait un autre, dans le noir
     if (p.pos.x > 948 && v.id === 'barrage') { barrage = geant('bouche', { x: RAMPE_GEO.portail.axe, y: 172 }, Math.PI / 2); w.run(approcher(barrage)); }
   }

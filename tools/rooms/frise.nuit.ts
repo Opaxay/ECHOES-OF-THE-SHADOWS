@@ -28,15 +28,22 @@ function cour(d: Bande, c: number, src: Surface) {
 function eteint(d: Bande, c: number) {
   const m = d.s.mat.data, a = d.s.albedo.data; for (let y = Y - 196; y < Y; y++) for (let x = Math.round(c - D); x < c + D; x++) { const i = (y * d.w + x) * 4; if (m[i]! > 40) { const k = (a[i]! + a[i + 1]!) / 510; d.couleur(x, y, [38 + 46 * k, 34 + 52 * k, 62 + 56 * k].map(Math.round) as Col); } m[i] = 0; }
 }
-/** La chambre des lampes : ses arcs de clochettes. */
-function lampes(d: Bande, c: number, src: Surface) { d.colle(src, 236, 146, 172, 149, c - 86, Y - 149, { ecran: true, ok: (x, y, p) => p.a > 0 && dedans(x - 236 + c - 86, 295 - y, c, 72) }); eteint(d, c); }
+/** La chambre des lampes : ses arcs de clochettes, et dessous un soubassement de chaux. C'est là-dessus que se lisent l'homme et l'enfant : une niche avale les ombres. */
+function lampes(d: Bande, c: number, src: Surface) {
+  d.colle(src, 236, 146, 172, 149, c - 86, Y - 149, { ecran: true, ok: (x, y, p) => p.a > 0 && dedans(x - 236 + c - 86, 295 - y, c, 72) }); eteint(d, c);
+  d.face(Y, c - 92, c + 92, 0, 76, E.platre, (x, z) => {
+    if (!dedans(x, z, c, 74) || z > 74) return null; if (z > 69) return { m: E.pierre, t: (z === 74 ? .86 : z === 70 ? .24 : .62) + grain(x, z, 21) - ((x - c + 200) % 31 === 0 ? .3 : 0), nz: z === 74 ? .8 : 0 };
+    const sale = smooth(16, 0, z + 5 * fbm(x * .09, 2, 8)), coule = Math.max(0, noise(x * .21, 4, 12) - .62) * smooth(30, 69, z); return { t: .6 + (fbm(x * .05, z * .06, 14) - .5) * .3 + grain(x, z, 22) - sale * .28 - coule * .7 - (z === 69 ? .3 : 0) };
+  });
+}
 /** La salle : le grand rideau, ses embrasses, et le bord de la scène. */
 function theatre(d: Bande, c: number) {
-  const velours: Mat = { ramp: ramp('1c0820 380f2c 5e1a34 8a2a3a b04640 d27652'), dither: .3, screen: 1 }, or: Mat = { ramp: R2.cuivre, dither: .3, screen: 1 };
+  const velours: Mat = { ramp: ramp('1c0820 380f2c 5e1a34 8a2a3a b04640 d27652'), dither: .3, screen: 1 }, or: Mat = { ramp: R2.cuivre, dither: .3, screen: 1 }, toile: Mat = { ramp: R2.lin, dither: .35, screen: 1 };
   d.face(Y, c - 92, c + 92, 0, 170, velours, (x, z) => {
-    if (!dedans(x, z, c, 76)) return null; const u = x - c, s = Math.sign(u) || 1, a = Math.abs(u), ouvert = z > 128 ? 0 : 13 * smooth(128, 60, z) + 4 * smooth(60, 0, z); // les deux pans s'écartent à peine
+    if (!dedans(x, z, c, 76)) return null; const u = x - c, s = Math.sign(u) || 1, a = Math.abs(u), ouvert = z > 128 ? 0 : 24 * smooth(128, 56, z) + 6 * smooth(60, 0, z);
     if (z < 15) { const l = (x + (z > 7 ? 9 : 0)) % 23 === 0 || z === 7; return { m: E.bois, t: (l ? .16 : .5) + grain(x, z, 12) + (z === 14 ? .3 : 0) + (z === 13 ? .12 : 0), nz: z === 14 ? .8 : 0 }; }
-    if (a < ouvert) return { m: E.noir, t: .12 }; const f = (a - ouvert) * (1 + .26 * smooth(128, 40, z)) * .4, pli = Math.sin(f + s * .6), t = .5 + pli * .28 + Math.sin(f * 2.3) * .06 - (a < ouvert + 2 ? .2 : 0) - smooth(120, 168, z) * .3;
+    // entre les pans, le grand drap où l'on jouait
+    if (a < ouvert) return { m: toile, t: .56 + (fbm(x * .06, z * .05, 9) - .5) * .16 - smooth(7, 0, ouvert - a) * .34 - smooth(70, 124, z) * .3 }; const f = (a - ouvert) * (1 + .26 * smooth(128, 40, z)) * .4, pli = Math.sin(f + s * .6), t = .5 + pli * .28 + Math.sin(f * 2.3) * .06 - (a < ouvert + 2 ? .2 : 0) - smooth(120, 168, z) * .3;
     if (z < 22) return { m: or, t: .5 + pli * .24 + ((x + z) % 3 === 0 ? -.2 : 0) }; if (z > 128) { const g = Math.sin(u * .21), feston = 134 + 9 * Math.abs(g); return z < feston ? { t: t - .24, nx: Math.cos(f) * .4 } : { m: z < feston + 3 ? or : velours, t: z < feston + 3 ? .7 + ((x & 1) ? .12 : 0) : .52 + Math.sin(z * .55 + Math.abs(g) * 5) * .2 - smooth(140, 170, z) * .3 }; }
     return { t, nx: Math.cos(f) * s * .5 };
   });

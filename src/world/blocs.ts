@@ -15,6 +15,8 @@ export function contour(o: Occluder): Vec2[] {
 export class Blocs {
   private tous = new Map<string, { bloc: Occluder; corps: Vec2[] | null; chez: Vec2[][] }>();
   private liste: Occluder[] | null = null; private base: readonly Occluder[] | null = null;
+  /** change dès qu'un bloc bouge : les questions d'ombre se reposent */
+  moves = 0;
   constructor(private w: GameWorld) {}
   get size() { return this.tous.size; }
   clear() { for (const id of [...this.tous.keys()]) this.set(id, null); }
@@ -22,7 +24,7 @@ export class Blocs {
   /** ceux du lieu, puis les mobiles */
   get all(): Occluder[] { const base = this.w.room.occluders; if (!this.tous.size) return base; if (!this.liste || this.base !== base) { this.base = base; this.liste = [...base, ...[...this.tous.values()].map(q => q.bloc)]; } return this.liste; }
   set(id: string, o: Occluder | null, solid = false) {
-    const q = this.tous.get(id), sols = this.w.room.solids; this.liste = null;
+    const q = this.tous.get(id), sols = this.w.room.solids; if (o && q && !!q.corps === solid && Object.entries(o).every(([k, v]) => (q.bloc as unknown as Record<string, unknown>)[k] === v)) return; this.liste = null; this.moves++;
     if (!o || (q?.corps && !solid)) { if (q?.corps) q.chez.splice(q.chez.indexOf(q.corps), 1); if (!o) { this.tous.delete(id); return; } }
     const corps = solid ? q?.corps ?? [] : null; if (corps) { corps.splice(0, corps.length, ...contour(o)); if (!q?.corps) sols.push(corps); }
     this.tous.set(id, { bloc: q ? Object.assign(q.bloc, o) : { ...o }, corps, chez: q?.chez ?? sols });

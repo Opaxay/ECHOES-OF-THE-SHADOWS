@@ -119,7 +119,7 @@ export class Robot {
       hand: { item: w.hand.item, ghost: w.hand.ghost, target: w.hand.target, pose: w.hand.item ? { ...w.hand.pose[p.slot]! } : null },
       lantern: { ...w.lantern, flame: { x: r(w.lamp.at.x), y: r(w.lamp.at.y), z: r(w.lamp.at.z) } }, lamps: w.lampes.all.map(({ state: s, at }) => ({ id: s.id, carried: s.carried, lit: s.lit, notch: s.notch, flame: { x: r(at.x), y: r(at.y), z: r(at.z) } })), objects: w.objects.map(o => ({ uid: o.uid, model: o.model, x: r(o.pos.x), y: r(o.pos.y), z: r(o.pos.z), yaw: o.yaw, flip: o.flip, pickable: w.pickable(o) })),
       watchers: w.watchers.map(v => ({ id: v.id, state: v.state, x: r(v.pos.x), y: r(v.pos.y), anim: v.anim })), braziers: w.braziers.map(b => ({ id: b.id, lit: b.lit })), puppets: [...w.puppets].map(([id, q]) => ({ id, kind: q.kind, x: r(q.x), anim: q.anim, echo: !!q.echo })),
-      hotspots: w.hotspots.filter(h => h.enabled).map(h => h.id), solids: [...w.beliefs.solids.values()].filter(s => s.on).map(s => s.id), inEcho: w.inEcho, inSnuff: w.inSnuff, tension: r(w.watcherAI.tension), flags: { ...w.flags }, journal: [...w.journal], camera: { x: r(w.camera.pos.x), y: r(w.camera.pos.y) }, fade: r(w.post.fade),
+      hotspots: w.hotspots.filter(h => h.enabled).map(h => h.id), solids: [...w.beliefs.solids.values()].filter(s => s.on).map(s => s.id), inEcho: w.inEcho, inSnuff: w.inSnuff, /** part du plein soleil déjà prise, 0..1 */ sun: r(w.jour.k), faded: w.jour.active, tension: r(w.watcherAI.tension), flags: { ...w.flags }, journal: [...w.journal], camera: { x: r(w.camera.pos.x), y: r(w.camera.pos.y) }, fade: r(w.post.fade),
     };
   }
 }

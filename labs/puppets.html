@@ -15,11 +15,11 @@
 <div id="qui"></div><h2>Gestes</h2><div id="gestes"></div><h2>À plusieurs</h2><div id="scenes"></div><h2>Réglages</h2><div id="reglages"></div><p id="mesure"></p></aside>
 <script type="module">
 import { Foule } from '/src/levels/foule.ts';
-import { CONTACT, drawPuppetIcon, paintShade, PUPPET_ANIMS, PUPPET_HEIGHT, setAnim, updatePuppet } from '/src/puppets/index.ts';
+import { duo, seul as delier, CONTACT, drawPuppetIcon, paintShade, PUPPET_ANIMS, PUPPET_HEIGHT, setAnim, updatePuppet } from '/src/puppets/index.ts';
 
 const $ = id => document.getElementById(id), W = 480, H = 270, SOL = 214, NOMS = Object.keys(PUPPET_ANIMS);
 const ombre = new OffscreenCanvas(W, H), oc = ombre.getContext('2d', { willReadFrequently: true }), vue = $('vue'), vc = vue.getContext('2d');
-const reg = { zoom: 2, echelle: 1, vitesse: 1, peur: 0, yeux: 0.8, opacite: 1, forme: 0, echo: false, regard: false, avance: false, planche: false, mur: true };
+const reg = { zoom: 2, echelle: 1, vitesse: 1, peur: 0, yeux: 0.8, opacite: 1, forme: 0, mue: 0, echo: false, regard: false, avance: false, planche: false, mur: true };
 let puppets = [], qui = 'mere', souris = null, pause = false, temps = 0, scenario = null, dernier = '';
 
 /** Mur de pierre éclairé d'une lampe : assez neutre pour juger la silhouette, assez chaud pour ressembler au jeu. */
@@ -78,6 +78,11 @@ SCENES['la veillée'] = () => ({ p: [naitre('voisin', 'ecoute', 60, { forme: 16 
   suite: [[3.6, 2, 'ecoute'], [4.4, 0, 'sonne'], [7.6, 0, 'ecoute'], [8.6, 1, 'frappe_trois'], [13, 1, 'ecoute'], [13.8, 4, 'leve_lampe'], [18.4, 4, 'ecoute'], [19, 0, 'baisse_tete'], [19.2, 1, 'baisse_tete'], [19.4, 2, 'baisse_tete'], [19.6, 4, 'baisse_tete'], [22.5, 3, 'voile'], [29.7, 3, 'incline_tete'], [34, 3, 'saluer']], duree: 40 });
 // vingt-huit secondes que le lieu peut parcourir dans les deux sens
 SCENES['le vieux'] = () => ({ p: [naitre('souffrant', 'bras_sur_yeux', 240)], suite: [[8, 0, 'detourne'], [14, 0, 'regarde_oblige'], [21, 0, 'se_detend'], [44, 0, 'sursaut'], [46, 0, 'se_detend'], [74.5, 0, 's_efface']], duree: 80 });
+/** les gestes à deux, l'un après l'autre : l'homme mène, à la taille du curseur ; l'enfant garde la sienne */
+const adeux = (...l) => () => ({ p: [naitre('passeur', 'debout', 200), naitre('enfant', 'debout', 222, { facing: -1, fixe: 33 / 32 })], suite: l.map(([t, n]) => [t, 0, p => { n ? duo(p[0], p[1], n) : delier(p[1]); }]), apres: (p, dt) => { if (/^(epaules_(marche|court)|marche_main)$/.test(p[0].anim)) p[0].x += PUPPET_ANIMS.passeur[p[0].anim].vitesse * p[0].scale * dt; }, duree: l.at(-1)[0] + 4 });
+SCENES['par la main'] = adeux([0.1, 'prend_main'], [6.5, 'se_releve_main'], [9, 'marche_main'], [15, 'debout_main']);
+SCENES['sur les épaules'] = adeux([0.5, 'saute_au_cou'], [4, 'epaules'], [8, 'epaules_marche'], [12, 'epaules_court'], [14, 'epaules'], [17, 'pose_a_terre']);
+SCENES['le sommeil'] = adeux([0.1, 'assis'], [4, 'paupieres'], [12, 'dort'], [28, 'regard'], [33, 'reveil']);
 function charger(nom) { const s = scenario = { ...SCENES[nom](), nom }; temps = 0; dernier = ''; puppets = s.p; s.reste = [...(s.suite ?? [])]; percer(s.fenetres ?? []); }
 function jouer(kind, anim) {
   scenario = null;
@@ -88,13 +93,13 @@ function jouer(kind, anim) {
 function avancer(dt) {
   temps += dt;
   if (scenario) {
-    while (scenario.reste.length && scenario.reste[0][0] <= temps) { const [, i, a] = scenario.reste.shift(); setAnim(puppets[i], a); }
+    while (scenario.reste.length && scenario.reste[0][0] <= temps) { const [, i, a] = scenario.reste.shift(); if (typeof a === 'string') setAnim(puppets[i], a); else a(puppets); }
     scenario.apres?.(puppets, dt, temps); if (temps < scenario.jusque) puppets[scenario.marcheur].x += PUPPET_ANIMS[puppets[scenario.marcheur].kind][puppets[scenario.marcheur].anim].vitesse * dt;
     if (scenario.marche && temps > scenario.marche) for (const p of puppets) p.x += PUPPET_ANIMS[p.kind][p.anim].vitesse * dt;
     if (temps > scenario.duree) charger(scenario.nom);
   }
   for (const p of puppets) {
-    p.dread = reg.peur; p.echo = reg.echo; p.scale = reg.echelle; if (!scenario) { p.alpha = reg.opacite; p.forme = reg.forme; }
+    p.dread = reg.peur; p.echo = reg.echo; p.scale = p.fixe ?? reg.echelle; if (p.kind === 'passeur') p.mue = reg.mue; if (!scenario) { p.alpha = reg.opacite; p.forme = reg.forme; }
     if (scenario?.foule) { updatePuppet(p, dt); continue; }
     p.eyes = reg.yeux; if (reg.regard && souris) p.lookAt = { x: souris.x, z: SOL - souris.y }; else delete p.lookAt;
     const v = PUPPET_ANIMS[p.kind][p.anim]?.vitesse; if (reg.avance && !scenario && v > 0) { p.x += v * p.facing * p.scale * dt; if (p.x > W + 30) p.x = -30; if (p.x < -30) p.x = W + 30; }
@@ -125,7 +130,7 @@ function boutons() {
   for (const n in PUPPET_ANIMS[qui]) bouton($('gestes'), n, seul && puppets[0]?.anim === n, () => jouer(qui, n));
   for (const n in SCENES) bouton($('scenes'), n, scenario?.nom === n, () => { charger(n); boutons(); });
 }
-for (const [k, nom, a, b, pas] of [['zoom', 'zoom', 1, 5, 1], ['echelle', 'échelle', 0.5, 2.5, 0.1], ['vitesse', 'ralenti', 0, 2, 0.05], ['peur', 'peur', 0, 1, 0.05], ['yeux', 'yeux', 0, 1, 0.05], ['opacite', 'opacité', 0, 1, 0.05], ['forme', 'forme', 0, 19, 1]]) {
+for (const [k, nom, a, b, pas] of [['zoom', 'zoom', 1, 5, 1], ['echelle', 'échelle', 0.5, 2.5, 0.1], ['vitesse', 'ralenti', 0, 2, 0.05], ['peur', 'peur', 0, 1, 0.05], ['yeux', 'yeux', 0, 1, 0.05], ['opacite', 'opacité', 0, 1, 0.05], ['forme', 'forme', 0, 19, 1], ['mue', 'mue', -1, 1, 0.1]]) {
   const l = document.createElement('label'), r = Object.assign(document.createElement('input'), { type: 'range', min: a, max: b, step: pas, value: reg[k] }), o = document.createElement('output'); o.value = reg[k]; r.oninput = () => { reg[k] = +r.value; o.value = r.value; if (reg.planche) planche(); }; l.append(nom, r, o); $('reglages').append(l);
 }
 for (const [k, nom] of [['regard', 'suit la souris'], ['avance', 'avance'], ['echo', 'écho'], ['mur', 'pierre'], ['planche', 'planche de 8 poses']]) { const b = bouton($('reglages'), nom, reg[k], () => { reg[k] = !reg[k]; b.setAttribute('aria-pressed', reg[k]); if (reg.planche) planche(); }); }

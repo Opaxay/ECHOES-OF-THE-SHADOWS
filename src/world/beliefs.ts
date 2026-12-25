@@ -149,7 +149,7 @@ export class Beliefs {
     if (!h) {
       h = 17; if (bell) { add(bell.pos.x); add(bell.pos.y); add(bell.pos.z); add(w.sons.strikes); }
       if (sun) { const d = w.ambience.sunDir; add(d.x * 2e3); add(d.y * 2e3); add(d.z * 2e3); }
-      add(this.moves); for (const o of w.casters((k & AIMED) > 0)) { add(o.uid); add(o.pos.x); add(o.pos.y); add(o.pos.z); add(o.yaw * 3 + o.flip); } this.sigs[k] = h ||= 1;
+      add(this.moves); add(w.blocs.moves); for (const o of w.casters((k & AIMED) > 0)) { add(o.uid); add(o.pos.x); add(o.pos.y); add(o.pos.z); add(o.yaw * 3 + o.flip); } this.sigs[k] = h ||= 1;
     }
     if (!bell) for (const l of w.allLights()) if (l.castsShadow && (!near || near(l))) { add(l.pos.x); add(l.pos.y); add(l.pos.z); add(l.intensity > .15 ? l.radius / 8 : 0); if (sun) { add(l.intensity * 10); add(l.radius / 2); } }
     if (salt) add(salt); return h || 1;

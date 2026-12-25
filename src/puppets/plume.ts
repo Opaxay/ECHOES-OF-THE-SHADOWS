@@ -21,6 +21,9 @@ export class Plume {
   X(a: P) { const v = this.v; return v.x + this.U(a) * v.ux + this.V(a) * v.vx; }
   Y(a: P) { const v = this.v; return v.y + this.U(a) * v.uy + this.V(a) * v.vy; }
 
+  /** dessine `f` affaissé sur le sol : 1 debout, 0 à plat */
+  tasser(k: number, f: () => void) { const v = this.v; this.v = { ...v, vx: v.vx * k, vy: v.vy * k }; f(); this.v = v; }
+
   /** dessine `f` décalé de `u` : le second d'une paire */
   decaler(u: number, f: () => void) { const v = this.v; this.v = { ...v, x: v.x + u * v.ux, y: v.y + u * v.uy }; f(); this.v = v; }
 

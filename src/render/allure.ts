@@ -16,7 +16,7 @@ export class Allure {
   image = 0; carte = 0;
   private bloc: number[] = []; private late = 0; private calm = 0; private wait = CALME; private since = Infinity;
   /** temps d'image au moment où l'on a commencé à alléger ; au-dessus de `vain`, alléger n'a déjà servi à rien */
-  private depart = 0; private vain = 0;
+  private depart = 0; private vain = 0; private utile = false;
 
   /** Une image de plus, `ms` après la précédente ; `carte` : ce que la carte y a passé, si on le sait. */
   pas(ms: number, carte = 0) {
@@ -25,6 +25,7 @@ export class Allure {
     if (this.bloc.push(ms) < BLOC) return;
     const l = this.bloc.sort((a, b) => a - b).slice(0, BLOC - 3), all = this.bloc.reduce((a, b) => a + b, 0) / 1000; this.bloc = []; // trois hoquets sur trente ne sont pas une allure
     this.image = l.reduce((a, b) => a + b, 0) / l.length; this.since += all;
+    if (this.palier === PALIERS && this.image < this.depart * .9) this.utile = true;
     if (this.image > TARD) { this.calm = 0; if ((this.late += all) >= PATIENCE) { this.late = 0; this.moins(); } return; }
     this.late = 0; this.calm += all; if (this.calm >= CALME) this.vain = 0;
     if (this.palier > 0 && this.calm >= this.wait && (!this.carte || this.carte < LARGE)) this.vers(this.palier - 1, 0);
@@ -33,9 +34,9 @@ export class Allure {
     if (this.carte > 0 && this.carte < CARTE * .5) return; // la carte se repose : le retard vient d'ailleurs
     if (this.since < ESSAI) this.wait = Math.min(RAREMENT, this.wait * 2); // on venait de remonter, c'était trop tôt
     if (this.vain && this.image < this.vain) return;
-    if (this.palier === 0) this.depart = this.image;
+    if (this.palier === 0) { this.depart = this.image; this.utile = false; }
     if (this.palier < PALIERS) { this.vers(this.palier + 1, Infinity); return; }
-    if (this.image > this.depart * .9) { this.vain = this.depart * 1.3; this.vers(0, Infinity); } // un écran à 30 ou 50 Hz, une économie d'énergie : autant rendre l'image entière
+    if (!this.utile) { this.vain = this.depart * 1.3; this.vers(0, Infinity); } // un écran à 30 ou 50 Hz, une économie d'énergie : autant rendre l'image entière
   }
   private vers(palier: number, since: number) { this.palier = palier; this.since = since; this.late = this.calm = 0; this.carte = 0; }
 }

@@ -3,8 +3,9 @@
  * Deux bandes dans la même image : celle du haut va de gauche à droite et s'éteint ; celle du bas la reprend dans le noir.
  * Le peintre (tools/rooms/frise*.ts), le niveau et les essais lisent CETTE géométrie.
  */
-import type { RoomDef } from '../core/types';
-import { PUITS, PUITS_GEO } from './puits.room';
+import type { Occluder, RoomDef } from '../core/types';
+import { FOND } from './fond.room';
+import { PUITS_GEO } from './puits.room';
 
 /** pied du mur de chaque bande ; sur l'écran il tombe où il tombe au puits quand la vue est tout en haut */
 const HAUT = PUITS_GEO.wallY, BAS = HAUT + 366;
@@ -30,12 +31,16 @@ export const PLAN = {
   nuit: { x0: 760, x1: 1486, pas: 178, x: [812, 990, 1168, 1346] },
 } as const;
 
+/** Ce qui arrête une lampe au puits l'arrête aussi dans ses copies : à cheval sur le passage, les ombres du sol ne doivent pas bouger. */
+const reliefs = ({ dx, dy, x0, x1 }: { dx: number; dy: number; x0: number; x1: number }): Occluder[] => FOND.occluders.flatMap((o): Occluder[] =>
+  o.kind === 'box' ? (o.x0 > x0 - 40 && o.x1 < x1 + 40 && o.y0 < 300 ? [{ ...o, x0: o.x0 + dx, x1: o.x1 + dx, y0: o.y0 + dy, y1: o.y1 + dy }] : []) : []);
+
 export const FRISE: RoomDef = {
-  id: 'frise',
+  id: 'frise', reach: FOND.reach,
   art: { id: 'frise', w: PLAN.w, h: PLAN.h, albedo: 'art/rooms/frise.albedo.png', geo: 'art/rooms/frise.geo.png', mat: 'art/rooms/frise.mat.png' },
   screens: [{ id: 'haut', y: HAUT, x0: 0, x1: PLAN.w, z0: 0, z1: 196 }, { id: 'bas', y: BAS, x0: 0, x1: PLAN.w, z0: 0, z1: 196 }],
-  occluders: [], solids: [], voids: [], lights: [], motes: 0,
-  // l'air du puits au moment où l'on en part : le niveau le fait glisser d'un mur à l'autre
-  ambience: { ...PUITS.ambience, sunDir: { x: 0, y: 0, z: 1 }, sunColor: [0, 0, 0], shafts: [] },
-  spawn: { start: { x: 284, y: HAUT + 40 }, soirs: { x: 700, y: HAUT + 40 }, lavoir: { x: 1330, y: HAUT + 40 }, porte: { x: 1720, y: HAUT + 40 }, chute: { x: 572, y: BAS + 40 }, reveil: { x: 384, y: BAS + 40 }, dos: { x: 800, y: BAS + 40 } },
+  occluders: [...reliefs(PLAN.depart), ...reliefs(PLAN.retour)], solids: [], voids: [], motes: FOND.motes,
+  // l'air et l'eau noire du fond, à l'instant où l'on en part ; le niveau les fait glisser d'un mur à l'autre
+  ambience: FOND.ambience, lights: FOND.lights.map(l => ({ ...l, pos: { ...l.pos, x: l.pos.x + PLAN.depart.dx } })),
+  spawn: { start: { x: 284, y: HAUT + 40 }, soirs: { x: 640, y: HAUT + 40 }, lavoir: { x: 1300, y: HAUT + 40 }, porte: { x: 1700, y: HAUT + 40 }, chute: { x: 578, y: BAS + 40 }, reveil: { x: PLAN.retour.dx + 371, y: BAS + 40 }, dos: { x: 766, y: BAS + 40 }, retour: { x: PLAN.retour.dx + 190, y: BAS + 40 } },
 };

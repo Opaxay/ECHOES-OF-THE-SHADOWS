@@ -129,17 +129,16 @@ export class Calque {
     for (let i = 0; i < pousses.length; i += 4) this.trait(pousses[i]!, pousses[i + 1]!, pousses[i + 2]!, pousses[i + 3]!);
   }
 
-  /** Rend ce qui est peint, relatif à (ox, oy), puis vide le calque. `echo` : éclat du contour (0 = au présent). */
-  detacher(ox: number, oy: number, echo: number): Decoupe {
+  /** Rend ce qui est peint, relatif à (ox, oy), puis vide le calque. `echo` : éclat du contour (0 = au présent). `fil` : jour laissé tout autour, là où il passe devant celui qu'il touche. */
+  detacher(ox: number, oy: number, echo: number, fil = 0): Decoupe {
     const { masque, jour, lueur, or } = this, d: number[] = [];
     if (this.x1 >= 0) {
       const X0 = Math.max(0, this.x0 - 1), Y0 = Math.max(0, this.y0 - 1), X1 = Math.min(W - 1, this.x1 + 1), Y1 = Math.min(H - 1, this.y1 + 1);
       for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
         const i = y * W + x; let b = 0;
         if (BITS[masque[i]!]! >= PLEIN) { d.push(x - ox, y - oy, 255 - jour[i]!, lueur[i]!, jour[i] && echo ? or[i]! : 0); continue; }
-        if (!echo) continue; b = or[i]!;
-        if (this.noir(x - 1, y) || this.noir(x + 1, y) || this.noir(x, y - 1) || this.noir(x, y + 1)) b = Math.max(b, 255 * echo);
-        if (b) d.push(x - ox, y - oy, -1, 0, b);
+        if (!echo && !fil) continue; const bord = this.noir(x - 1, y) || this.noir(x + 1, y) || this.noir(x, y - 1) || this.noir(x, y + 1); if (echo) b = Math.max(or[i]!, bord ? 255 * echo : 0);
+        if (b || (bord && fil)) d.push(x - ox, y - oy, -1, bord ? fil : 0, b);
       }
     }
     this.vider(); return Int16Array.from(d);
@@ -154,14 +153,14 @@ export class Calque {
   }
 }
 
-/** Marionnette découpée, prête à poser : x, y, noirceur (-1 : hors du corps, contour ou halo), yeux, or. */
+/** Marionnette découpée, prête à poser : x, y, noirceur (-1 : hors du corps, contour ou halo), yeux (hors du corps : le fil de jour), or. */
 export type Decoupe = Int16Array;
 /** Pose une découpe dans l'image. `cache` dit si un pixel est hors de l'écran ou derrière un autre. */
 export function poser(out: Uint8ClampedArray, d: Decoupe, ox: number, oy: number, alpha: number, cache: (x: number, y: number) => boolean) {
   for (let k = 0; k < d.length; k += 5) {
     const x = d[k]! + ox, y = d[k + 1]! + oy; if (x < 0 || y < 0 || x >= W || y >= H || cache(x, y)) continue;
     const o = (y * W + x) * 4, n = d[k + 2]!, b = d[k + 4]! * alpha;
-    if (n < 0) { if (out[o]! < 128 && b > out[o + 2]!) out[o + 2] = b; continue; } // les corps restent noirs devant la lumière
+    if (n < 0) { if (out[o]! >= 128) out[o] = Math.min(out[o]!, 255 - d[k + 3]! * alpha); else if (b > out[o + 2]!) out[o + 2] = b; continue; } // les corps restent noirs devant la lumière
     const v = n * alpha, l = d[k + 3]! * alpha; if (v > out[o]!) out[o] = v; if (l > out[o + 1]!) out[o + 1] = l;
     if (n === 255) out[o + 2] = 0; else if (b > out[o + 2]!) out[o + 2] = b;
   }

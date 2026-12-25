@@ -109,7 +109,7 @@ export const AMBIANCE_NEF: Ambience = {
   ambient: [.092, .118, .19], ambientGround: [.046, .06, .114], sunDir: JOUR, sunColor: [.44, .68, 1.12],
   fog: [.05, .08, .16], fogAmount: .2, shafts: TACHES.map(faisceau), echo: 0,
 };
-export const AMBIANCE_VESTIAIRE: Ambience = { ...AMBIANCE_NEF, ambient: [.088, .1, .172], ambientGround: [.05, .058, .11], sunColor: [0, 0, 0], shafts: [], fogAmount: .24 };
+export const AMBIANCE_VESTIAIRE: Ambience = { ...AMBIANCE_NEF, ambient: [.118, .132, .216], ambientGround: [.058, .068, .124], sunColor: [0, 0, 0], shafts: [], fogAmount: .24 };
 /** Dehors, encore un instant : la même lumière qu'à la rue. */
 const ECLAT = 1.5;
 export const AMBIANCE_RAMPE: Ambience = { ambient: [.5, .33, .47], ambientGround: [.4, .27, .43], sunDir: SOLEIL_DEHORS, sunColor: [ECLAT, .82, .38], fog: [.9, .5, .3], fogAmount: .1, shafts: [], echo: 0 };

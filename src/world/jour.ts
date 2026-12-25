@@ -12,7 +12,7 @@ import { sunLight } from './soleil';
 /** Ce que ses bottes couvrent de sol, px, et la finesse de lecture. */
 const PIEDS = { w: 10, h: 5, cell: 2.5 };
 /** s pour redevenir tout entier à l'ombre ; en dessous de `seuil` on ne voit encore rien ; pâleur juste avant de se défaire */
-const REPOS = 1.6, SEUIL = .1, FIN = .82;
+const REPOS = 1.6, SEUIL = .1, FIN = .56;
 
 export class Jour {
   /** 0 entier .. 1 il se défait */
@@ -38,7 +38,7 @@ export class Jour {
     const s = w.sunHurts && p.z <= 0 ? this.shade(p.pos) : 1, libre = !p.frozen && !w.inEcho && !w.inSnuff;
     // dans une scène, le soleil attend ; l'ombre, elle, repose toujours
     if (s < .5) { if (libre) this.k = Math.min(1, this.k + dt * (1 - s) / w.sunHurts); } else this.k = Math.max(0, this.k - dt * s / REPOS);
-    this.pale = clamp((this.k - SEUIL) / (1 - SEUIL), 0, 1) * FIN;
+    this.pale = clamp((this.k - SEUIL) / (1 - SEUIL), 0, 1) ** 1.3 * FIN;
     if ((this.tic -= dt) <= 0 && s > .95 && w.hero.canAct && p.z <= 0 && !w.nearVoid(p.pos.x, p.pos.y, 6)) { this.tic = .2; this.pas.push({ ...p.pos }); if (this.pas.length > 60) this.pas.shift(); }
     if (this.k >= 1 && libre) { this.active = true; w.system.run(this.defait()); }
   }
@@ -49,7 +49,7 @@ export class Jour {
   private *defait(): Script {
     const w = this.w, p = w.player, post = w.post, encre = post.fadeColor;
     w.hand.reset(); w.hero.gesture = null; p.frozen = true; p.vel = { x: 0, y: 0 }; p.helmet = false;
-    for (let t = 0, n = 0; t < .9; t += DT, n++) { this.pale = FIN + (1 - FIN) * smooth(t / .9); if (n % 5 === 0) w.burst('ash', { x: p.pos.x, y: p.pos.y, z: p.z + 6 + n * .4 }, 1); yield 0; }
+    for (let t = 0, n = 0; t < .9; t += DT, n++) { this.pale = FIN + (1 - FIN) * smooth(t / .9); if (n % 5 === 0) w.burst('pale', { x: p.pos.x, y: p.pos.y, z: p.z + 6 + n * .4 }, 1); yield 0; }
     p.visible = false; post.fadeColor = CENDRE; for (let t = 0; t < .7; t += DT) { w.heroFade = smooth(t / .7); yield 0; } w.heroFade = 1; yield .35;
     w.hero.teleport(this.abri()); w.watcherAI.resetFar(p.pos); w.level.onFaded?.(w); w.hero.teleport(p.pos, p.z); w.inHand?.settleIn(); w.camera.snap();
     p.visible = true; p.anim = 'kneel'; w.hero.animate(0); w.hero.phase = .99; this.k = 0; yield .1; p.anim = 'rise';

@@ -23,7 +23,8 @@ export function chargerRond(): Promise<Toile | null> {
 /** Un quart d'image par pas de jeu, donc quinze images par seconde : c'est la cadence de l'eau et des nuages peints, et jamais un pas trop long. */
 export class ImageRond {
   readonly etat: Etat; private suite: Generator<void, void, void> | null = null; private sprite: DrawSprite | null = null;
-  constructor(private readonly w: World, vue: Etat['vue']) { this.etat = ETAT(vue); }
+  /** `coin` : celui de la caméra quand on le connaît d'avance. En arrivant sans noir, elle est encore dans le lieu quitté au moment où l'on peint la première image. */
+  constructor(private readonly w: World, vue: Etat['vue'], private readonly coin?: Vec2) { this.etat = ETAT(vue); }
   /** Tout de suite et en entier : à l'arrivée, et quand on change de vue. */
   net() { if (!prete) return; this.suite = null; prete.composer(this.etat); this.montrer(); }
   maj(dt: number) {
@@ -31,7 +32,7 @@ export class ImageRond {
     const s = this.sprite, c = this.camera(); if (s) { s.x = c.x; s.y = c.y + DEVANT; }
   }
   ranger() { this.suite = null; this.oter(); }
-  private camera(): Vec2 { return (this.w.camera as { pos?: Vec2 }).pos ?? { x: 0, y: 0 }; }
+  private camera(): Vec2 { return this.coin ?? (this.w.camera as { pos?: Vec2 }).pos ?? { x: 0, y: 0 }; }
   private oter() { const s = this.sprite; if (s) this.w.extraSprites = this.w.extraSprites.filter(q => q !== s); this.sprite = null; }
   private montrer() { const c = this.camera(); this.oter(); this.sprite = { ...prete!.sprite({ x: c.x, y: c.y + DEVANT }), z: DEVANT }; this.w.extraSprites.push(this.sprite); }
 }

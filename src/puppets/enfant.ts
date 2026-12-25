@@ -192,14 +192,14 @@ const anims: Record<string, Anim> = {
   ], { reprise: 2, fondu: 0.16, evts: [{ t: 0.24, nom: 'saute' }, { t: 0.5, nom: 'serre' }] }),
   // Là-haut. On voit tout.
   sur_epaules: cles(8, false, [
-    [0, { lsiege: 1, pend: 1, p1x: 3, p1y: -8.6, p2x: 4, p2y: -8, bust: 6, tete: -8, m1x: 5, m1y: 6, m2x: 6, m2y: 7, o1: 0.8, o2: 0.8 }], [0.85, { m1x: 6, m1y: 8, m2x: -2, m2y: 9.6, p1x: 0, p2x: 1.4, bust: -4, tete: -14 }], [1.5, { lpieds: 0 }], [1.75, { lpieds: 1, lcapuche: 0, bust: 8 }, 'choc'], [2.1, { lcapuche: 1, bust: -6, dos: 6, tete: -2, m2x: 9, m2y: 3 }],
-    [2.4, { bust: -5, tete: -6 }], [3.8, { m2x: 9.8, m2y: 0.6, tete: -12 }], [5, { m2x: 3, m2y: 9, bust: -8 }], [6.6, { bust: -3, tete: 2 }], [8, { bust: -5, dos: 6, tete: -6, m2x: 9, m2y: 3 }],
+    [0, { lsiege: 1, pend: 1, p1x: 3, p1y: -8.6, p2x: 4, p2y: -8, bust: 6, tete: -8, m1x: 5, m1y: 6, m2x: 6, m2y: 7, o1: 0.8, o2: 0.8 }], [0.85, { m1x: 6, m1y: 8, m2x: -2, m2y: 9.6, p1x: 0, p2x: 1.4, bust: -4, tete: -14 }], [1.5, { lpieds: 0 }], [1.75, { lpieds: 1, lcapuche: 0, bust: 8 }, 'choc'], [2.1, { lcapuche: 1, bust: -6, dos: 6, tete: -2, m2x: 6, m2y: -6 }],
+    [2.4, { bust: -5, tete: -6 }], [3, { m2x: 6, m2y: -6 }], [3.5, { m2x: 11, m2y: 2.6, tete: -12, bust: -2 }], [4.8, { m2x: 11.2, m2y: 1.6 }], [5.6, { m2x: 6, m2y: -6, bust: -8 }], [6.6, { bust: -3, tete: 4 }], [8, { bust: -5, dos: 6, tete: -6, m2x: 6, m2y: -6 }],
   ], { reprise: 2.4, fondu: 0.35 }),
   descend_epaules: cles(1.7, false, [[0, { lsiege: 1, pend: 1, lpieds: 1, lcapuche: 1, bust: -5, tete: 0 }], [0.3, { lcapuche: 0, lpieds: 0.2, m1x: 6, m1y: -1, m2x: 6.6, m2y: 1 }], [0.7, { lpieds: 0, lsiege: 1, p1x: 1.6, p2x: 0, bust: 4, tete: 18 }], [0.96, { pend: 1 }], [1.16, { lsiege: 0, pend: 0, by: 9.8, bust: 14 }, 'choc'], [1.7, { by: 11.9, bust: 1, tete: 0, m1x: 1.6, m1y: -10.6, m2x: 2.4, m2y: -10.4 }]]),
   // Il fait le tour de lui en courant. Quand il passe derrière, on ne voit plus qu'un homme.
   tourne_autour: { duree: 2.4, boucle: true, fondu: 0.3, jeu: (t, q) => { const a = t / 2.4 * TAU; anims.court!.jeu(t % 0.4, q); q.x = 17 * Math.sin(a); q.cap = Math.cos(a); q.bust = q.bust! - 3; q.tete = -8 + 6 * Math.sin(a * 2); } },
   // Le cerf-volant ne vole que parce qu'il court.
-  court_cerfvolant: { duree: 0.4, boucle: true, vitesse: vitesse(6.4, 0.42, 0.4), fondu: 0.3, jeu: (t, q) => { anims.court!.jeu(t, q); const s = Math.sin(t / 0.4 * TAU * 2); Object.assign(q, { cerf: 1, m1x: -3.4, m1y: 9.4, k1: -0.4, bust: 12, tete: -14, jx: -21 + 0.8 * s, jy: 49 + 1.4 * s }); } },
+  court_cerfvolant: { duree: 0.4, boucle: true, vitesse: vitesse(6.4, 0.42, 0.4), fondu: 0.3, jeu: (t, q) => { anims.court!.jeu(t, q); const s = Math.sin(t / 0.4 * TAU * 2); Object.assign(q, { cerf: 1, m1x: -8.6, m1y: 6, k1: -0.4, bust: 12, tete: -14, jx: -21 + 0.8 * s, jy: 49 + 1.4 * s }); } },
   // Tout le visage s'y met, et les bras ne savent plus quoi faire.
   baille: cles(3.4, false, [
     [0, {}], [0.4, { ep: 0.8, tete: 4 }], [1.1, { bouche: 1, tete: -24, bust: -7, dos: -2, ep: 2, m1x: 6, m1y: 1.6, a1: -40, k1: 1, m2x: -4, m2y: -8, k2: -1 }], [1.9, { bouche: 1, tete: -28, ep: 2.2, m1x: 6.2, m1y: 3 }], [2.4, { bouche: 0, tete: 16, ep: 0, bust: 5, dos: 9, by: 11.5, m1x: 5, m1y: -2 }], [3.4, { bouche: 0, tete: 22, m1x: 1.6, m1y: -10.6, a1: 0, m2x: 2.4, m2y: -10.4, k2: 1, by: 11.6, bust: 4, dos: 8 }],

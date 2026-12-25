@@ -55,13 +55,13 @@ const NUIT: Jeu = {
   nuage: rampe('030309 05060f 080a1a 0c0f26 121634 1a1e42 242850'),
 };
 /** Le premier matin : la pierre rosit, le ciel passe du bleu au pêche. */
-const MATIN: Jeu = {
+const JOUR: Jeu = {
   pierre: rampe('0c0a1c 14122a 1e1a3a 2c244a 3c305a 50406a 685276 82667f 9c7c88 b69690 cfb09c e4ccae f4e4c8'), mousse: rampe('0a0c1c 101828 182838 223c44 30524c 466a54 648460 8a9e70 b4b888 dcd4a4'),
   bois: rampe('0c0a1a 181428 281e36 3c2c44 54404f 70565a 8e7066 ae8e76 cfae8a eccfa4'), fer: rampe('0c0a1a 181a2c 283044 404c60 60707c 8898a0 b4c0bc e0e4d4'), trou: rampe('080714 0e0c20 16142e 201c3c 2c264a'), eau: rampe('0c0a1c 1c2040 3c4470 706c94 b08ca0 e8b4a0 ffd8ac fff4d8'),
   ciel: rampe('2c5c9c 3a70ae 4e88be 6aa0ca 8cb6d2 aec8d4 ccd4d0 e4dac8 f4e0c0 fcecca fff8e0'), bronze: rampe('08070f 0e0c1a 161424 201e30 2e2a3a 443a40 645240 8c7044 bc9850 e4c46c fff0b0'),
-  peau: rampe('141028 241c3c 3a2c50 563f60 765468 966c6c b48872 d0a480 e8c298 f8dcb8 fff0d8'), cheveu: rampe('0c0a1c 161228 241c36 382a42 50404e 6e5858 907460 b4946e d8b884'), clair: rampe('1a1a34 2c2c4a 464664 646480 86869a a8a8ac c8c6ba e6decc fff4e0'),
-  cape: rampe('0a0a1c 141228 201c38 302a4a 443a5c 5c4e6c 78667a 968088 b89e98'), bande: rampe('161630 2a2844 444058 625c6e 847c84 a89c94 c8b8a4 e6d4b8 fcecd0'), cloche: rampe('0a121e 12242e 1c3a40 2a5450 407060 608c70 8ca878 bcc284 ecdc98'), creux: rampe('05060f 0a0c1a 121628 1e2438'),
-  oeil: rampe('2c2036 4a3c50 7a6a72 b8a898 e8dcc8'), cil: rampe('0c0818 180f24 281a34 3e2a44'), lisere: rampe('24304e 3e4e6a 647084 9a9290 cfb08e f4d49c ffedbe'),
+  peau: rampe('141028 241c3c 3a2c50 563f60 765468 966c6c b48872 d0a480 e8c298 f8dcb8 fff0d8'), cheveu: rampe('0c0a1c 1a1228 2c1a32 462a3c 683c42 8a5248 aa6e52 ca9064 e6b888'), clair: rampe('1a1a34 2c2c4a 464664 646480 86869a a8a8ac c8c6ba e6decc fff4e0'),
+  cape: rampe('0a0a1c 141228 201c38 302a4a 443a5c 5c4e6c 78667a 968088 b89e98'), bande: rampe('161630 2a2844 444058 625c6e 847c84 a89c94 c8b8a4 e6d4b8 fcecd0'), cloche: rampe('0a121e 122430 1e3a44 2e5254 4a6c66 6e887c 9ca48a c8c09c f0dcac'), creux: rampe('05060f 0a0c1a 121628 1e2438'),
+  oeil: rampe('2c2036 4a3c50 7a6a72 b8a898 e8dcc8'), cil: rampe('0c0818 180f24 281a34 3e2a44'), lisere: rampe('3a2e58 6c4468 a86470 dc9078 f8bc88 ffdca4 fff0c8'),
   nuage: rampe('4a5888 66709c 8a86ac b498b4 d8acb4 f0c4b4 fbdcc0 fff0d8 fffcf0'),
 };
 /** Entre les deux, le quart d'heure rose : seulement ce qui ne passe pas en droite ligne de la nuit au jour. */
@@ -81,9 +81,6 @@ function avant(r: number, g: number, b: number): C3 {
   for (let n = 0; n < 18; n++) { const v = etalonne(x); for (let i = 0; i < 3; i++) x[i] = serre(x[i]! + (but[i]! - v[i]!) * .7); }
   return x;
 }
-
-/** Couleurs vues des vivants, pour les planches de critique. */
-export function palette(matin = 0): Float32Array { const o = new Float32Array(NR * TONS * 3); for (const [n, r] of Object.entries(R) as [keyof typeof R, number][]) { const x = commun[n] ?? (matin ? MATIN : NUIT)[n]; if (x) o.set(x, r * TONS * 3); } return o; }
 
 // ───────────────────────── ÉTAT ─────────────────────────
 /** Tout ce que l'image montre à un instant. Le niveau l'écrit, le compositeur le lit. */
@@ -113,6 +110,8 @@ export interface Etat {
   soleil: { a: number; k: number };
 }
 export const ETAT = (vue: Vue['id'] = 'bas'): Etat => ({ vue, t: 0, jour: vue === 'bas' ? 1 : 0, treuil: false, corbeau: -1, cloches: 0, gant: 0, bronze: 0, nuit: 0, tetes: false, venus: 1, visages: 0, partis: 0, filante: -1, aube: 0, soleil: { a: 0, k: 0 } });
+/** L'heure (`t`) où le matin commence : les nuages partent de là. */
+export const MATIN = 129;
 /** Images cuites, l'une sous l'autre dans chaque planche. */
 export interface Planches { bas: Pixels; haut: Pixels; treuil: Pixels; /** le même, d'aussi près que la vue `haut` */ treuilh: Pixels; ciel: Pixels; nuages: Pixels; gens: Pixels }
 
@@ -175,14 +174,15 @@ export class Toile {
   composer(e: Etat): void { for (const _ of this.etapes(e)) void _; }
   /** La même en quatre morceaux, un par pas de jeu : jamais un pas trop long. `e` est lu au départ. */
   *etapes(e0: Etat): Generator<void, void, void> {
-    const e: Etat = { ...e0, soleil: { ...e0.soleil } }, v = this.vues[e.vue], im = ((Math.floor(e.t * PAS / 21) % PAS) + PAS) % PAS, src = this.p[e.vue].data, base = im * N * 4 % src.length, tr = (e.vue === 'bas' ? this.p.treuil : this.p.treuilh).data, o = souffle(VUES[e.vue], im), rm = VUES[e.vue].r / (1 - o.h);
+    // le souffle remonte le long du puits : chaque anneau glisse à son tour, du plus proche au plus haut, au lieu que toute l'image saute d'un coup
+    const e: Etat = { ...e0, soleil: { ...e0.soleil } }, v = this.vues[e.vue], phase = e.t * PAS / 21, reste = phase - Math.floor(phase), tourne = (k: number) => ((k % PAS) + PAS) % PAS, im = tourne(Math.floor(phase) - 1), src = this.p[e.vue].data, n0 = src.length / (N * 4), apres = tourne(Math.floor(phase)) % n0 * N * 4, avant_ = im % n0 * N * 4, tr = (e.vue === 'bas' ? this.p.treuil : this.p.treuilh).data, rm = VUES[e.vue].r / (1 - souffle(VUES[e.vue], phase - 1).h);
     this.melanger(e); this.rb = -1; this.ciel(e, rm); yield;
     this.herbes(e, rm); if (e.tetes && e.vue === 'haut') this.gens(e, rm, false); if (e.bronze > 0) this.bronze(e, rm);
     if (e.vue === 'bas' && e.cloches > 0) this.guetteurs(e, rm); yield;
     // la pierre recouvre tout ce qui se tient derrière la margelle
     const jour = e.jour * (.06 + .94 * (1 - doux(0, 1, e.bronze))), nuit = e.nuit, { a: sa, k: sk } = e.soleil, csa = Math.cos(sa), ssa = Math.sin(sa);
-    for (let i = 0, k = base; i < N; i++, k += 4) {
-      const m = src[k + 2]! >> 4; if (!m) continue;
+    for (let i = 0; i < N; i++) {
+      const k = (v.z[i]! < reste ? apres : avant_) + i * 4, m = src[k + 2]! >> 4; if (!m) continue;
       const l = src[k]! / 252, w = src[k + 1]! / 240, s = v.s[i]!; let t = jour * (l * 1.75 * v.j[i]! + .02) + nuit * (l * (.18 + .62 * s) + .02) + e.aube * (l * (.2 + .85 * s) + .03), r: number = m;
       if (w > .2) { const g = Math.max(0, Math.sin(e.t * (.5 + v.h[i]! * .9) + v.h[i]! * 40)), b = w * (.25 + .75 * g * g * g) * (jour * .5 + nuit * .3 + e.aube * .34) * s * (l > .2 ? 1 : .3); if (b > .05) { t += b; if (b > .13 && w > .5) r = R.eau; } }
       // la tache du soleil : un croissant sous la margelle, en face de lui
@@ -214,7 +214,7 @@ export class Toile {
         const i = y * W + x, X0 = x - cx, Y0 = y - cy, d2 = X0 * X0 + Y0 * Y0; if (d2 > r2) continue; if (refaire || (y & 7) === tour) { const X = X0 - POLE.x, Y = Y0 - POLE.y; [this.voieL[i], this.voieT[i]] = this.trainee(X * ca + Y * sa, Y * ca - X * sa); } const l = this.voieL[i]!, h = this.voieT[i]!, d = Math.sqrt(d2) / rm;
         const n = (.07 + l * .8 + .05 * d) * e.nuit, vers = -(X0 * csa + Y0 * ssa) / rm;
         // au matin les deux teintes de la nuit deviennent la même : le jour vient d'un côté, et le bleu tient de l'autre
-        this.pose(i, h + TRAME[i]! * .3 > .55 ? R.ciel2 : R.ciel, n * (1 - pale) + pale * serre(.36 + .4 * vers + .1 * (d * d - .4) + .16 * montee, .02, .98), .9);
+        this.pose(i, h + TRAME[i]! * .3 > .55 ? R.ciel2 : R.ciel, n * (1 - pale) + pale * serre(.36 + .4 * vers + .1 * (d * d - .4) + .08 * montee, .02, .98), .9);
       }
       const seuil = 1 - e.nuit; for (const s of this.etoiles) {
         // les plus fortes percent d'abord ; le jour les reprend dans l'ordre inverse
@@ -233,14 +233,13 @@ export class Toile {
   private nuages(e: Etat, rm: number) {
     const c = this.p.nuages, S = c.w, d = c.data, R1 = Math.ceil(rm * 1.02), la = doux(0, .22, e.aube), bas = doux(2.75, 1.7, e.soleil.a), csa = Math.cos(e.soleil.a), ssa = Math.sin(e.soleil.a), feu = doux(.16, .62, e.aube);
     for (let n = 0; n < 2; n++) {
-      const v = n ? .62 : .2, ox = Math.round(160 - (e.t - this.t0) * v * .9), oy = Math.round(160 + (e.t - this.t0) * v * .36), force = n ? 1 : .92, premier = doux(n ? .24 : .1, n ? .72 : .5, e.aube);
+      const v = n ? .62 : .2, ox = Math.round(160 - (e.t - MATIN) * v * .9), oy = Math.round(160 + (e.t - MATIN) * v * .36), force = n ? 1 : .92, premier = doux(n ? .24 : .1, n ? .72 : .5, e.aube);
       for (let Y = -R1; Y <= R1; Y++) { const y = CENTRE.y + Y, V = Y + oy; if (y < 0 || y >= H || V < 0 || V >= S) continue; for (let X = -R1; X <= R1; X++) {
         const U = X + ox; if (U < 0 || U >= S || X * X + Y * Y > R1 * R1) continue; const k = ((n * S + V) * S + U) * 4, m = d[k]! / 255; if (m < .1) continue; const i = y * W + CENTRE.x + X, tr = TRAME[i]!; if (m * force * la < .34 + tr * (.08 + .4 * (1 - la))) continue;
         const l = (d[k + 1]! * (1 - bas) + d[k + 2]! * bas) / 255, vers = -(X * csa + Y * ssa) / rm; this.pose(i, R.nuage, serre((.1 + .16 * feu) + premier * (l ** .8 * (.62 + .16 * vers) + .1 * vers + (1 - m) * .12) - (n ? .05 : 0), .02, 1), .5);
       } }
     }
   }
-  private t0 = 60;
   /** Une seule étoile qui file, longue et fine, et la trace qu'elle laisse un instant. */
   private filer(k: number) {
     const u = Math.min(1, k * 1.7), mort = doux(.55, 1, k); for (let q = 0; q < 46; q++) { const s = u - q / 74; if (s < 0) break; const x = Math.round(CENTRE.x - 34 + 74 * s), y = Math.round(CENTRE.y - 71 + 27 * s); this.eclat(y * W + x, q < 2 ? R.blanche : R.bleue, (1 - q / 46) ** 1.3 * (1 - mort) * (q < 2 ? 1 : .82), 0); }
@@ -251,20 +250,20 @@ export class Toile {
   // ───── ceux qui sont venus ─────
   /** Les corps sont derrière la margelle ; les avant-bras, les mains et les cloches posées, dessus. */
   private gens(e: Etat, rm: number, dessus: boolean) {
-    const au = e.aube, g = rm / VUES.haut.r, bords = this.bords.haut, nu = 1 - au, lis = (.3 + .5 * e.nuit) * nu;
+    const au = e.aube, g = rm / VUES.haut.r, bords = this.bords.haut, nu = 1 - au, clarte = .94 * doux(.08, .72, au);
     for (let n = 0; n < PLACES.length; n++) {
       // ils arrivent et repartent chacun à son tour, en se redressant, donc vers le bord
       const q = PLACES[n]!, h = (n * .618034) % 1, ote = Math.max(1 - doux(q.vient * .78, q.vient * .78 + .22, e.venus), doux(q.part * .76, q.part * .76 + .24, e.partis)); if (ote >= 1 || (dessus && ote > .45)) continue;
       const an = q.a * Math.PI / 180, rot = sens(q), haut = PIED * q.px, bord = bords[((Math.round(q.a) % 360) + 360) % 360]! * g + 1, ray = bord + q.recul + ote * q.px * 2.4, x0 = Math.round(CENTRE.x + Math.cos(an) * ray + Math.sin(rot) * haut) - CASE / 2, y0 = Math.round(CENTRE.y + Math.sin(an) * ray - Math.cos(rot) * haut) - CASE / 2;
       // l'oeil trouve d'abord le bronze, puis les visages l'un après l'autre, et jamais tout à fait
       const k = doux(q.vu * .62, q.vu * .62 + .38, e.visages) * q.fond, kc = doux(q.vu * .3, q.vu * .3 + .3, e.visages) * q.fond, T = 3.4 + h * 1.3, im = this.geste(q.geste, e.t, h) || (Math.sin(e.t * TAU / T + h * 9) > .25 ? 1 : 0), vue = this.pleins[n * IMAGES + im]!, o = vue.length ? vue : this.pleins[n * IMAGES]!, clos = (e.t / (8.5 + 4 * h) + h * 5) % 1 < .018;
-      // ce qui dépasse sur la pierre se retire avant le corps
-      const retrait = bord + 18 * (1 - doux(0, .3, ote)), o0 = .05 + .1 * e.nuit;
+      // ce qui dépasse sur la pierre se retire avant le corps ; le liseré vient des étoiles, puis du côté d'où monte le jour
+      const retrait = bord + 18 * (1 - doux(0, .3, ote)), lis = Math.max((.3 + .5 * e.nuit) * (1 - doux(0, .5, au)), (.3 + .62 * doux(-.7, .9, Math.cos(an - e.soleil.a))) * doux(.22, .55, au)), o0 = .05 + .1 * e.nuit;
       for (let j = 0; j < o.length; j += 6) {
         if (dessus && o[j + 5] !== 1) continue; const x = x0 + o[j]!, y = y0 + o[j + 1]!; if (x < 0 || y < 0 || x >= W || y >= H) continue; if (dessus && Math.hypot(x - CENTRE.x, y - CENTRE.y) > retrait) continue;
         let r = o[j + 2]!; const li = (o[j + 3]! >> 4) / 15, pl = (o[j + 3]! & 15) / 15, ma = o[j + 4]! / 252; if (r === R.oeil && (clos || k < .35)) r = R.cil;
-        const froid = doux(.12, .75, li) * lis, t = r === R.oeil ? (.35 + .4 * k) * (1 - .5 * au) : pl * (o0 + .54 * (r === R.cloche ? kc : k)) * nu + ma * .95 * au;
-        if (froid > .16 && froid > t * .9 && r !== R.oeil && r !== R.creux) this.pose(y * W + x, R.lisere, froid, .5); else this.pose(y * W + x, r, t, .4);
+        const froid = doux(.12, .75, li) * lis, t = r === R.oeil ? (.35 + .4 * k) * (1 - .5 * au) : pl * (o0 + .54 * (r === R.cloche ? kc : k)) * nu + Math.min(ma * clarte, r === R.peau ? .8 : 1);
+        if (froid > .16 && froid > t * (.9 - .5 * au) && r !== R.oeil && r !== R.creux) this.pose(y * W + x, R.lisere, froid, .5); else this.pose(y * W + x, r, t, .4);
       }
       const b = this.bouches[n]; if (dessus && q.buee && ote <= 0 && b) this.buee(e, x0 + b[0], y0 + b[1], rot, h);
     }
@@ -355,7 +354,7 @@ export class Toile {
   /** Palette de l'instant : les états glissent l'un dans l'autre, le tramage ne bouge pas. */
   private melanger(e: Etat) {
     const q = (v: number) => Math.round(v * 60) / 60, cle = `${e.vue}${q(e.aube)}`; if (cle === this.cle) return; this.cle = cle;
-    const a = e.vue === 'bas' ? SOIR : NUIT, b = MATIN, au = e.vue === 'bas' ? 0 : q(e.aube), k = doux(0, .9, au), pal = this.pal, k1 = doux(.04, .5, au), k2 = doux(.55, 1, au);
+    const a = e.vue === 'bas' ? SOIR : NUIT, b = JOUR, au = e.vue === 'bas' ? 0 : q(e.aube), k = doux(0, .9, au), pal = this.pal, k1 = doux(.04, .5, au), k2 = doux(.55, 1, au);
     for (const [n, r] of Object.entries(R) as [keyof typeof R, number][]) {
       const x = a[n] ?? commun[n] ?? NUIT[n], n2 = n === 'ciel2' ? 'ciel' : n, y = b[n2] ?? commun[n] ?? x, m = ROSE[n2]; if (!x || !y) continue;
       for (let i = 0; i < TONS * 3; i++) pal[r * TONS * 3 + i] = m ? x[i]! + (m[i]! - x[i]!) * k1 + (y[i]! - m[i]!) * k2 : x[i]! + (y[i]! - x[i]!) * k;

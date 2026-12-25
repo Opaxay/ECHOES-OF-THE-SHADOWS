@@ -82,7 +82,7 @@ export class GameWorld implements World {
   player: Player = { pos: { x: 0, y: 0 }, vel: { x: 0, y: 0 }, facing: 's', radius: 6, z: 0, bag: [null, null, null, null], slot: 0, hasLantern: true, hasBell: true, veiled: false, raised: false, helmet: false, hasHelmet: false, frozen: false, anim: null, visible: true };
   lantern: Lantern = { lit: true, carried: true, pos: { x: 0, y: 0, z: 0 } };
   objects: PlacedObject[] = []; puppets = new Map<string, Puppet>(); watchers: Watcher[] = []; braziers: BrazierState[] = []; lights: Light[] = []; lamps: Lamp[] = []; rondes: Ronde[] = []; private attelages: Attelage[] = []; private marcheurs: Marcheur[] = [];
-  sunHurts = 0; ownShadow: number | null = null; endless: World['endless'] = null; warm: World['warm'] = null;
+  sunHurts = 0; ownShadow: number | null = null; endless: World['endless'] = null; carriedSun: World['carriedSun'] = null; warm: World['warm'] = null;
   hotspots: Hotspot[] = []; extraSprites: DrawSprite[] = []; flags: Record<string, number> = {};
   grace = 0; post = newPost(); ambience!: RoomDef['ambience'];
   readonly audio: AudioEngine; readonly input: Input; readonly models: Models; readonly chars: Chars | null;
@@ -123,7 +123,7 @@ export class GameWorld implements World {
     this.forget(); this.system.clear(); this.scripts.clear(); this.snuffing.clear(); this.beliefs.clear(); this.watcherAI.clear(); this.hand.reset(); if (!net) this.dots.clear(); this.crowBird.clear(); this.back.clear(); this.sons.clear(); this.covered = 0;
     if (net) { this.hushes.cross(); this.loops.clear(); } else this.quiet();
     if (keep) { this.player.bag = [0, 1, 2, 3].map(i => keep.bag[i] ?? null); this.grace = keep.grace; this.flags = { ...keep.flags }; this.journal = [...keep.journal]; this.playSeconds = keep.playSeconds; this.traces.load(keep.traces); this.player.helmet = !!keep.helmet; }
-    this.blocs.clear(); this.attelages = []; this.marcheurs = []; this.jour.clear(); this.appels.clear(); this.sunHurts = 0; this.ownShadow = this.endless = this.warm = null; this.laps = 0;
+    this.blocs.clear(); this.attelages = []; this.marcheurs = []; this.jour.clear(); this.appels.clear(); this.sunHurts = 0; this.ownShadow = this.endless = this.warm = this.carriedSun = null; this.laps = 0;
     this.leans.clear(); this.level = level; this.room = { ...level.room, screens: level.room.screens.map(q => ({ ...q })), ...(level.room.frames ? { frames: level.room.frames.map(q => ({ ...q })) } : {}) }; this.checkpointId = checkpoint; this.leaving = null; this.echoOf = null; this.echoRuns = []; this.left = false; this.echoOwn.clear(); this.echoGone.clear(); this.echoAmount = 0; this.sleeping = false; this.heroFade = 0; this.heavy = 0; if (!net) this.hushed = false;
     this.objects = []; this.platforms.clear(); this.meta.clear(); this.lifts.clear(); this.falling.clear(); this.puppets.clear(); this.watchers = []; this.braziers = []; this.lamps = []; this.rondes = []; this.lampes.clear(); this.fires.clear(); this.fireProps.clear(); this.hotspots = []; this.extraSprites = [];
     // copies : un niveau peut moduler lumières et ambiance sans abîmer la définition de la salle
@@ -181,6 +181,7 @@ export class GameWorld implements World {
   }
   // ═════════ plein soleil, foule en marche ═════════
   get occluders() { return this.blocs.all; }
+  get raise() { return this.inHand?.raise ?? 0; }
   shade(at: Vec2) { return this.jour.shade(at); }
   setBlock(id: string, o: Occluder | null, solid = false) { this.blocs.set(id, o, solid); }
   attelage(def: AttelageDef) { this.attelages.find(q => q.id === def.id)?.remove(); const a = new Attelage(this, def); this.attelages = [...this.attelages.filter(q => !q.dead), a]; return a; }

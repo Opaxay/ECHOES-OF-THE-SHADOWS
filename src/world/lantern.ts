@@ -30,6 +30,9 @@ export abstract class Flamme {
   abstract get state(): Lantern;
   /** où est la flamme une fois posée */
   protected abstract foot(): Vec3;
+  /** hauteurs de la flamme : posée, portée, levée ; et la vitesse du bras */
+  protected get heights(): readonly [number, number, number] { return [FLAME.put, FLAME.carried, FLAME.raised]; }
+  protected get arm() { return 9; }
   /** peut-elle briller du tout ? */
   protected get fed() { return true; }
   /** place qu'il lui faut autour d'elle, px */
@@ -54,14 +57,14 @@ export abstract class Flamme {
   protected glide() { this.from = { ...this.at }; this.slide = 0; }
 
   /** Après un saut (réveil, chargement) : la flamme est déjà à sa place, sans glissade. */
-  settleIn() { this.slide = 1; this.swing = this.swingV = 0; this.place(0); this.prevShown = this.shown; }
+  settleIn() { this.h = this.heights[this.state.carried && this.w.player.raised ? 2 : 1]; this.slide = 1; this.swing = this.swingV = 0; this.place(0); this.prevShown = this.shown; }
 
   /** Le monde a glissé de `dy` : elle aussi, posée ou portée. */
   shift(dy: number) { const l = this.state; if (!l.carried) l.pos = { ...l.pos, y: l.pos.y + dy }; for (const k of ['at', 'shown', 'prevShown', 'from'] as const) this[k] = { ...this[k], y: this[k].y + dy }; }
 
   protected place(dt: number) {
     const w = this.w, p = w.player, l = this.state, hero = w.hero;
-    this.h = damp(this.h, l.carried && p.raised ? FLAME.raised : FLAME.carried, 9, dt);
+    this.h = damp(this.h, this.heights[l.carried && p.raised ? 2 : 1], this.arm, dt);
     // sous l'eau noire, plus rien ne brille ; elle se ranime avec lui en remontant
     const drowned = l.carried && hero.mode === 'plunge', off = drowned || !l.lit || !this.fed;
     this.power = damp(this.power, off ? 0 : l.carried && p.veiled ? .1 : 1, off ? 26 : 9, dt);
@@ -79,21 +82,24 @@ export abstract class Flamme {
   }
 
   /** 0 portée .. 1 levée à bout de bras */
-  get raise() { return Math.min(1, Math.max(0, (this.h - FLAME.carried) / (FLAME.raised - FLAME.carried))); }
+  get raise() { const [, bas, haut] = this.heights; return Math.min(1, Math.max(0, (this.h - bas) / (haut - bas))); }
   /** Sa lumière ; null si éteinte. `shown` : version qui bouge, pour l'image. */
   lightOf(shown: boolean): Light | null {
-    if (this.power < .012) return null; const { radius, color, intensity } = this.glow();
-    return { id: this.id, pos: shown ? this.shown : this.at, radius: radius * (.45 + .55 * this.power) * (1 + .12 * this.raise), color, intensity: this.power * intensity * (this.w.player.veiled && this.state.carried ? .7 : 1), flicker: .35, castsShadow: true };
+    if (this.power < .012) return null; const { radius, color, intensity, flicker = .35 } = this.glow();
+    return { id: this.id, pos: shown ? this.shown : this.at, radius: radius * (.45 + .55 * this.power) * (1 + .12 * this.raise), color, intensity: this.power * intensity * (this.w.player.veiled && this.state.carried ? .7 : 1), flicker, castsShadow: true };
   }
-  protected abstract glow(): { radius: number; color: RGB; intensity: number };
+  protected abstract glow(): { radius: number; color: RGB; intensity: number; flicker?: number };
 }
 
 export class LanternCtl extends Flamme {
   readonly id = 'lanterne';
   get state() { return this.w.lantern; }
-  protected foot(): Vec3 { const l = this.w.lantern.pos; return { x: l.x, y: l.y + FLAME.south, z: l.z + FLAME.put }; }
+  protected foot(): Vec3 { const l = this.w.lantern.pos; return { x: l.x, y: l.y + FLAME.south, z: l.z + this.heights[0] }; }
+  protected override get heights() { return this.w.carriedSun?.heights ?? super.heights; }
+  /** le soleil est lourd au bout du bras : on voit les ombres partir */
+  protected override get arm() { return this.w.carriedSun ? 5.5 : 9; }
   protected override get fed() { return !this.w.bare; }
-  protected glow() { return { radius: this.w.room.reach ?? LANTERN.radius, color: LANTERN.color, intensity: 1 }; }
+  protected glow() { return this.w.carriedSun ? { flicker: .12, ...this.w.carriedSun } : { radius: this.w.room.reach ?? LANTERN.radius, color: LANTERN.color, intensity: 1 }; }
   override put() { super.put(); this.w.player.hasLantern = false; }
   override take() { this.w.player.hasLantern = true; super.take(); }
 

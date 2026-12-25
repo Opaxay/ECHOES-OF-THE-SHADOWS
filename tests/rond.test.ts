@@ -33,11 +33,17 @@ describe('le rond', () => {
   });
   it('noir : la note se tait, deux secondes de rien, puis le bronze, puis les souffles ; l\'écran est entièrement noir', () => {
     const q = jouer('noir'); q.pas(NOIR.note + .1); expect(q.boucles.get('soleil')?.gain).toBe(0); expect(q.hush).toMatchObject({ depth: 1, fade: 0 }); expect(q.w.post).toMatchObject({ fade: 1, fadeColor: [0, 0, 0], vignette: 0 }); expect(q.sons).toEqual([]);
-    q.pas(NOIR.cloche - NOIR.note - .2); expect(q.sons).toEqual([]); q.pas(.2); expect(q.sons).toEqual(['great_bell']); expect(q.hush).toBeNull(); q.pas(NOIR.souffles - NOIR.cloche); expect(q.sons).toEqual(['great_bell', 'breaths_out']); expect(q.w.post.fade).toBe(1); expect(NOIR.souffles - NOIR.cloche).toBeGreaterThan(11);
+    q.pas(NOIR.cloche - NOIR.note - .2); expect(q.sons).toEqual([]); q.pas(.2); expect(q.sons).toEqual(['great_bell']); expect(q.hush).toMatchObject({ depth: 1, fade: 0, keep: ['great_bell', 'breaths_out'] }); q.pas(NOIR.souffles - NOIR.cloche); expect(q.sons).toEqual(['great_bell', 'breaths_out']); expect(q.w.post.fade).toBe(1); expect(NOIR.souffles - NOIR.cloche).toBeGreaterThan(16);
+    // l'air du lieu ne revient qu'avec les étoiles
+    q.pas(NOIR.fin - NOIR.souffles - .5); expect(q.hush).not.toBeNull(); expect(q.w.post.fade).toBe(1); q.pas(1); expect(q.l.etat.vue).toBe('haut'); expect(q.hush).toBeNull(); q.pas(1); expect(q.boucles.has('bronze')).toBe(true); expect(q.sons).toEqual(['great_bell', 'breaths_out']);
   });
-  it('étoiles puis aube : tout le monde est vu avant de partir, et la note ne revient pas', () => {
-    const q = jouer('etoiles'); q.pas(ETOILES.vus + 1); expect(q.l.etat).toMatchObject({ tetes: true, visages: 1, partis: 0, nuit: 1, bronze: 0, treuil: false }); expect(q.sons).toContain('bells_down'); expect(q.boucles.get('soleil')?.gain).toBe(0);
-    q.pas(ETOILES.fin - ETOILES.vus - 1 + AUBE.fin - .5); expect(q.l.etat.partis).toBe(1); expect(q.l.etat.aube).toBeGreaterThan(.95); expect(q.sons).toContain('dawn_bird'); expect(q.w.checkpointId).toBe('aube');
+  it('étoiles : le ciel seul, puis eux, puis leurs visages ; tout le monde est resté quand l\'aube vient', () => {
+    const q = jouer('etoiles'), E = ETOILES; q.pas(E.venus - .5); expect(q.l.etat).toMatchObject({ tetes: true, venus: 0, visages: 0 }); expect(q.sons).toContain('bells_down'); q.pas(E.tous - E.venus + .6); expect(q.l.etat.venus).toBe(1); expect(q.l.etat.visages).toBeLessThan(.1); expect(q.boucles.has('bronze')).toBe(false);
+    q.pas(E.vus - E.tous); expect(q.l.etat).toMatchObject({ visages: 1, partis: 0, nuit: 1, bronze: 0, treuil: false }); expect(q.boucles.get('soleil')?.gain).toBe(0);
+    q.pas(E.fin - E.vus + 10); expect(q.w.checkpointId).toBe('aube'); expect(q.l.etat).toMatchObject({ venus: 1, visages: 1, partis: 0 });
+  });
+  it('aube : on les voit à la lumière avant qu\'ils partent, et le jour finit de se lever sans eux', () => {
+    const q = jouer('aube'); q.pas(AUBE.part); expect(q.l.etat.partis).toBeLessThan(.01); expect(q.l.etat.aube).toBeGreaterThan(.45); q.pas(AUBE.fin - AUBE.part - 1); expect(q.l.etat.partis).toBe(1); expect(q.l.etat.aube).toBeGreaterThan(.99); expect(q.sons).toContain('dawn_bird'); expect(q.boucles.get('soleil')?.gain).toBe(0);
   });
   it('seul : personne au bord, et le treuil est encore là, même après une reprise', () => {
     const q = jouer('seul'); q.pas(NOIR.fin + 10); expect(q.l.etat).toMatchObject({ vue: 'haut', tetes: false, treuil: true, bronze: 0 }); const r = jouer('aube', q.w.flags); expect(r.l.etat).toMatchObject({ tetes: false, treuil: true });

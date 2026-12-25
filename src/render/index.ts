@@ -10,6 +10,7 @@ import { rampe } from '../art/models/theatre';
 import { depthFactor, voxelFrame } from '../art/voxsprite';
 import { paintShade } from '../puppets';
 import { Allure, Montre } from './allure';
+import { type TallMap, reliefOf, reliefTexture } from './relief';
 import { SpriteAtlas } from './atlas';
 import { bindTarget, Program, target, texture, type GL, type Target } from './gl';
 import { AIR_FS, PARTICLE_FS, PARTICLE_VS } from './shaders/air';
@@ -34,7 +35,7 @@ const KIND_CLOTH = 2, KIND_SPRITE = 3, KIND_VOXEL = 4, /** drap mobile : au sole
 interface DayMap { w: number; h: number; r: Float32Array; g: Float32Array }
 /** Images d'une salle, gardées en mémoire pour survivre à une perte de contexte. */
 interface RoomImages { art: RoomArt; albedo: ImageBitmap; geo: ImageBitmap; mat: ImageBitmap; sun: ImageBitmap | null; layers: ImageBitmap[]; day: DayMap | null; tall: TallMap }
-interface RoomTextures { w: number; h: number; albedo: WebGLTexture; geo: WebGLTexture; mat: WebGLTexture; sun: WebGLTexture | null; noon: WebGLTexture | null; art: RoomArt; layers: { tex: WebGLTexture; w: number; h: number }[] }
+interface RoomTextures { w: number; h: number; albedo: WebGLTexture; geo: WebGLTexture; mat: WebGLTexture; sun: WebGLTexture | null; noon: WebGLTexture | null; tall: TallMap; relief: WebGLTexture | null; art: RoomArt; layers: { tex: WebGLTexture; w: number; h: number }[] }
 
 class Gpu {
   readonly gbuf: Target; readonly sh0: Target; readonly sh1: Target; readonly lit: Target; readonly air: Target; readonly post: Target; readonly bloom: Target[];
@@ -75,9 +76,9 @@ class Gpu {
   addRoom(r: RoomImages) {
     const gl = this.gl, up = (b: ImageBitmap) => { const t = texture(gl, b.width, b.height, gl.RGBA8); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, b); return t; };
     this.dropRoom(r.art.id);
-    this.rooms.set(r.art.id, { w: r.albedo.width, h: r.albedo.height, albedo: up(r.albedo), geo: up(r.geo), mat: up(r.mat), sun: r.sun ? up(r.sun) : null, noon: r.day && noonMap(gl, r.day), art: r.art, layers: r.layers.map(b => ({ tex: up(b), w: b.width, h: b.height })) });
+    this.rooms.set(r.art.id, { w: r.albedo.width, h: r.albedo.height, albedo: up(r.albedo), geo: up(r.geo), mat: up(r.mat), sun: r.sun ? up(r.sun) : null, noon: r.day && noonMap(gl, r.day), tall: r.tall, relief: null, art: r.art, layers: r.layers.map(b => ({ tex: up(b), w: b.width, h: b.height })) });
   }
-  dropRoom(id: string) { const t = this.rooms.get(id); if (!t) return; for (const x of [t.albedo, t.geo, t.mat, t.sun, t.noon, ...t.layers.map(l => l.tex)]) this.gl.deleteTexture(x); this.rooms.delete(id); }
+  dropRoom(id: string) { const t = this.rooms.get(id); if (!t) return; for (const x of [t.albedo, t.geo, t.mat, t.sun, t.noon, t.relief, ...t.layers.map(l => l.tex)]) this.gl.deleteTexture(x); this.rooms.delete(id); }
 }
 
 async function loadImage(path: string): Promise<ImageBitmap> {
@@ -98,7 +99,6 @@ function noonMap(gl: GL, d: DayMap): WebGLTexture {
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, d.w, d.h, gl.RG, gl.UNSIGNED_BYTE, out); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); return t;
 }
 /** Hauteur de chaque pixel du décor : de quoi savoir ce qui passe devant le héros. */
-interface TallMap { w: number; h: number; z: Uint8Array }
 function tallMap(geo: ImageBitmap): TallMap {
   const w = geo.width, h = geo.height, c = new OffscreenCanvas(w, h).getContext('2d')!; c.drawImage(geo, 0, 0); const px = c.getImageData(0, 0, w, h).data, z = new Uint8Array(w * h);
   for (let i = 0; i < z.length; i++) z[i] = px[i * 4 + 2]!; return { w, h, z };
@@ -140,7 +140,7 @@ class GameRenderer implements Renderer {
   private readonly inst = new Float32Array(MAX_SPRITES * SPRITE_STRIDE); private nInst = 0; private readonly part = new Float32Array(MAX_PART * PART_STRIDE);
   /** ce que la cloche écrase : la lanterne près du héros telle qu'on l'a vue brûler (le jeu l'a peut-être déjà coupée), sinon lui */
   private readonly lamp = { x: 0, y: 0, z: 0, radius: 150, r: 1, g: .7, b: .4, lit: false };
-  private readonly carried: boolean[] = [];
+  private readonly carried: boolean[] = []; private readonly relief: boolean[] = [];
   private camX = 0; private camY = 0; private shakeX = 0; private shakeY = 0; private heroOn = false; private ghost = 0;
 
   async init(canvas: HTMLCanvasElement) {
@@ -231,7 +231,7 @@ class GameRenderer implements Renderer {
     const c = s.ambience.sunColor, room = this.rooms.get(s.roomId), day = room?.day ? dayAt(room.day, s.ambience.sunChannel ?? 'r', l.pos.x, l.pos.y) * Math.min(1, Math.max(c[0], c[1], c[2])) : 0;
     const k = l.intensity * (1 + l.flicker * .16 * w) * (1 - .62 * day), o = i * 4;
     this.lp[o] = l.pos.x; this.lp[o + 1] = l.pos.y; this.lp[o + 2] = l.pos.z; this.lp[o + 3] = l.radius * (1 + l.flicker * .025 * w);
-    this.lc[o] = l.color[0] * k; this.lc[o + 1] = l.color[1] * k; this.lc[o + 2] = l.color[2] * k; this.lc[o + 3] = l.castsShadow ? 1 : 0; this.front[o] = l.intensity * (s.ambience.sunWash ?? 1); this.front[o + 1] = l.radius; this.carried[i] = isLantern(l) || l.id.startsWith('lampe:');
+    this.lc[o] = l.color[0] * k; this.lc[o + 1] = l.color[1] * k; this.lc[o + 2] = l.color[2] * k; this.lc[o + 3] = l.castsShadow ? 1 : 0; this.front[o] = l.intensity * (s.ambience.sunWash ?? 1); this.front[o + 1] = l.radius; this.carried[i] = isLantern(l) || l.id.startsWith('lampe:'); this.relief[i] = !!l.relief;
   }
 
   // ───────────── passes ─────────────
@@ -285,18 +285,20 @@ class GameRenderer implements Renderer {
   private drawShadows(gpu: Gpu, room: RoomTextures | null, s: Scene) {
     const gl = this.gl; gl.bindVertexArray(gpu.empty); gl.clearColor(1, 1, 1, 1);
     bindTarget(gl, gpu.sh1); gl.clear(gl.COLOR_BUFFER_BIT); bindTarget(gl, gpu.sh0); gl.clear(gl.COLOR_BUFFER_BIT);
-    const p = this.shadowPass(gpu, 0).tex('u_noon', 4, room?.noon ?? null).i('u_noonCh', !room?.noon ? -1 : s.ambience.sunChannel === 'g' ? 1 : 0), ease = this.allure.palier;
+    const p = this.shadowPass(gpu, 0).tex('u_noon', 4, room?.noon ?? null).i('u_noonCh', !room?.noon ? -1 : s.ambience.sunChannel === 'g' ? 1 : 0), level = this.allure.palier;
     gl.enable(gl.SCISSOR_TEST);
     for (let i = 0; i < this.nLSun; i++) {
       const o = i * 4, sun = i === this.nL, x = this.lp[o]!, y = this.lp[o + 1]!, z = this.lp[o + 2]!, r = this.lp[o + 3]!; if (!sun && !this.lc[o + 3]) continue;
-      const ch = sun ? 6 : i; p.f('u_soft', ease < 1 || (ease < 2 && (sun || this.carried[i])) ? .55 : 0); // pénombre : d'abord ôtée aux lampes fixes, puis à toutes
+      const ch = sun ? 6 : i; p.f('u_soft', level < 1 || (level < 2 && (sun || this.carried[i])) ? .55 : 0); // pénombre : d'abord ôtée aux lampes fixes, puis à toutes
+      const rel = !sun && room !== null && this.relief[i] === true; if (rel) p.tex('u_relief', 5, room.relief ??= reliefTexture(gl, reliefOf(room.tall))); p.i('u_rel', rel ? 1 : 0); // la carte se fait la première fois qu'une lumière la demande
       this.cast(p, x, y, z, r, ch < 4 ? gpu.sh0 : gpu.sh1, ch & 3, s.occluders);
     }
     gl.disable(gl.SCISSOR_TEST);
     this.heroOn = s.heroShadow.strength > 0 && this.nLSun > 0;
     if (this.heroOn) {
+      const crew = Float32Array.from((s.heroShadow.crew ?? []).slice(0, 8)), ease = (k: number) => { const t = Math.min(1, Math.max(0, (k - .2) / .4)); return t * t * (3 - 2 * t); }; // même seuil que `big` dans light.ts
       bindTarget(gl, gpu.sh1); gl.colorMask(false, false, false, true);
-      this.lights(this.gread(gpu.pHero, gpu), this.nLSun).f2('u_hero', s.heroShadow.pos.x, s.heroShadow.pos.y).f('u_nature', s.heroShadow.nature); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      this.lights(this.gread(gpu.pHero, gpu), this.nLSun).f2('u_hero', s.heroShadow.pos.x, s.heroShadow.pos.y).f('u_nature', s.heroShadow.nature).f('u_big', ease(s.heroShadow.strength)).f('u_time', s.time).i('u_nCrew', crew.length); if (crew.length) gpu.pHero.fv('u_crew', crew); gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     gl.colorMask(true, true, true, true);
   }
@@ -306,7 +308,7 @@ class GameRenderer implements Renderer {
     return n;
   }
   private shadowPass(gpu: Gpu, soft: number) {
-    return this.gread(gpu.pShadow, gpu).tex('u_vox', 3, gpu.vox.tex, this.gl.TEXTURE_3D).f('u_soft', soft)
+    return this.gread(gpu.pShadow, gpu).tex('u_vox', 3, gpu.vox.tex, this.gl.TEXTURE_3D).f('u_soft', soft).i('u_rel', 0)
       .i('u_nCloth', this.nCloth).v4('u_cloth', this.cloth, this.nCloth).v4('u_clothY', this.clothY, this.nCloth);
   }
   /** Visibilité d'une source (r < 0 : le soleil), dans un canal de `to`. */

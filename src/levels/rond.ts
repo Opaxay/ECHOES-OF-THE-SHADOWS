@@ -7,16 +7,18 @@ import type { Level, World } from './api';
 import { written } from './registry';
 import { ROND } from './rond.room';
 import { ImageRond, baisse, chargerRond } from './rond.image';
-import type { Etat } from './rond.toile';
+import { MATIN, type Etat } from './rond.toile';
 
 const doux = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 type Acte = 'ciel' | 'eclipse' | 'noir' | 'etoiles' | 'aube';
 /** Éclipse : durée si l'on vient de lâcher la manette (s), avancée où un gant se lève, durées de son geste, avancée où l'on regarde le mur, et quand on prépare ce passage. */
 export const ECLIPSE = { duree: 40, gant: .36, leve: 1, tient: 3.4, baisse: 1.3, prepare: .4, mur: .6 };
-/** Noir : la note se tait, deux secondes de rien, le bronze touche la pierre et sonne douze secondes, les souffles, puis encore du noir. */
-export const NOIR = { note: .9, cloche: 2.9, souffles: 14.4, fin: 19.5 };
-export const ETOILES = { cloches: 7, tetes: 9.5, visages: 14, vus: 27, fin: 37, seul: 20 };
-export const AUBE = { oiseau: 6.5, partis: 11, lueur: 8, fin: 24 };
+/** Noir : la note se tait, deux secondes de rien, le bronze touche la pierre ; quand il n'en reste presque plus, les souffles, par-dessus sa queue (elle dure vingt-cinq secondes) ; puis dix secondes de noir. */
+export const NOIR = { note: .9, cloche: 2.9, souffles: 19.5, fin: 39 };
+/** Étoiles : on pose les cloches, quelqu'un, puis les autres, puis l'oeil trouve les visages ; une étoile file ; on reste. `seul` : la fin courte, sans personne. */
+export const ETOILES = { ouvert: 11, cloches: 8, venus: 10, tous: 25, visages: 24, vus: 44, file: 54, fin: 69, seul: 27 };
+/** Matin : le bleu, le rose (ils sont encore là, on les voit enfin à la lumière), ils s'en vont, l'or tourne sur la pierre, l'oiseau passe. */
+export const AUBE = { oiseau: 12, rose: 23, part: 21, partis: 36, lueur: 25, vol: 36.5, fin: 46 };
 
 // les images d'abord : le lieu n'est « chargé » que lorsqu'on peut le peindre
 await chargerRond();
@@ -31,13 +33,13 @@ export default function rond(): Level & { readonly etat: Etat } {
   const seul = () => !!w.flags.rond_seul;
 
   function entrer(q: Acte) {
-    acte = q; t = 0; faits.clear(); const vue = q === 'etoiles' || q === 'aube' ? 'haut' : 'bas'; if (!image || image.etat.vue !== vue) { image?.ranger(); image = new ImageRond(w, vue); }
+    acte = q; t = 0; faits.clear(); const vue = q === 'etoiles' || q === 'aube' ? 'haut' : 'bas'; if (!image || image.etat.vue !== vue) { image?.ranger(); image = new ImageRond(w, vue, { x: 0, y: 0 }); }
     const e = image.etat; w.post.vignette = 0; w.post.fadeColor = [0, 0, 0];
     if (q === 'ciel') { e.treuil = true; e.t = 3; w.post.fade = 1; }
     if (q === 'eclipse') { avance = w.flags.rond_avance ?? 0; e.bronze = avance; e.cloches = doux(.12, .24, avance); e.t = 40; w.post.fade = 0; }
     if (q === 'noir') { for (const f of ['rond_avance', 'rond_gant', 'rond_mur']) delete w.flags[f]; w.checkpoint(seul() ? 'seul' : 'noir'); w.post.fade = Math.max(w.post.fade, seul() ? 1 : 0); e.bronze = 1; e.cloches = 0; e.treuil = seul(); }
-    if (q === 'etoiles') { w.checkpoint('etoiles'); e.jour = 0; e.t = 60; e.treuil = seul(); e.bronze = seul() ? 0 : 1; e.nuit = .3; e.tetes = !seul(); e.partis = 1; w.post.fade = 1; }
-    if (q === 'aube') { w.checkpoint('aube'); e.jour = 0; e.t = Math.max(e.t, 60); e.treuil = seul(); e.nuit = 1; e.tetes = !seul(); e.visages = 1; e.partis = 0; w.post.fade = 0; if (written('fond')) w.prepare('fond', 'matin'); }
+    if (q === 'etoiles') { w.checkpoint('etoiles'); e.jour = 0; e.t = MATIN - (seul() ? ETOILES.seul : ETOILES.fin); e.treuil = seul(); e.bronze = seul() ? 0 : 1; e.nuit = .3; e.tetes = !seul(); e.venus = 0; w.post.fade = 1; w.audio.hush?.(null, 3); }
+    if (q === 'aube') { w.checkpoint('aube'); e.jour = 0; e.t = MATIN; e.treuil = seul(); e.nuit = 1; e.tetes = !seul(); e.venus = e.visages = 1; e.partis = 0; e.filante = -1; w.post.fade = 0; if (written('fond')) w.prepare('fond', 'matin'); }
     if (q === 'noir' || q === 'etoiles' || q === 'aube') { boucle('coeur', 'heart', null); boucle('sommeil', 'sleep_breath', null); if (q !== 'noir') boucle('soleil', 'note', { gain: 0 }); }
     image.net();
   }
@@ -46,8 +48,8 @@ export default function rond(): Level & { readonly etat: Etat } {
   const JOUER: Record<Acte, (dt: number) => void> = {
     ciel() { const e = image.etat; w.post.fade = 1 - doux(0, .7, t); e.jour = baisse(t % 14); e.corbeau = (t % 14) / 4 * 1.25 - .14; },
     eclipse(dt) {
-      // elle n'avance que si l'on ne touche à rien ; elle ne recule jamais
-      const e = image.etat, calme = w.input.idle, vite = calme > .8 ? 1 + .5 * doux(10, 26, calme) : 0, G = ECLIPSE; let bloque = false;
+      // elle n'avance que si l'on ne touche à rien ; elle ne recule jamais ; et si l'on part voir le mur, elle attend le départ, même s'il tarde
+      const e = image.etat, calme = w.input.idle, vite = calme > .8 && !parti ? 1 + .5 * doux(10, 26, calme) : 0, G = ECLIPSE; let bloque = false;
       if (avance >= G.gant && !w.flags.rond_gant) {
         // un gant se lève et les autres s'arrêtent. Il attend que nous aussi nous soyons immobiles
         bloque = true; if (geste < G.leve || geste >= G.leve + G.tient || vite > 0) geste += dt; if (geste >= G.leve + G.tient + G.baisse) w.flags.rond_gant = 1;
@@ -63,17 +65,17 @@ export default function rond(): Level & { readonly etat: Etat } {
     noir() {
       w.post.fade = Math.max(w.post.fade, doux(.15, NOIR.note - .1, t)); if (t > NOIR.note) image.ranger();
       a(NOIR.note, 'note', () => { boucle('soleil', 'note', { gain: 0 }); w.audio.music('silence', .05); w.audio.hush?.({ depth: 1, fade: 0 }); });
-      a(NOIR.cloche, 'cloche', () => { w.audio.hush?.(null, 0); son('great_bell'); }); a(NOIR.souffles, 'souffles', () => { son('breaths_out'); }); a(NOIR.fin, 'fin', () => { entrer('etoiles'); });
+      a(NOIR.cloche, 'cloche', () => { w.audio.hush?.({ depth: 1, fade: 0, keep: ['great_bell', 'breaths_out'] }); son('great_bell'); }); a(NOIR.souffles, 'souffles', () => { son('breaths_out'); }); a(NOIR.fin, 'fin', () => { entrer('etoiles'); });
     },
     etoiles() {
-      const e = image.etat, E = ETOILES, s = seul(); w.post.fade = 1 - doux(0, 2.6, t); if (!s) { e.bronze = 1 - doux(.4, 9.5, t); a(.4, 'glisse', () => { son('bronze_slide', { gain: .25 }); }); }
-      e.nuit = .3 + .7 * doux(1, s ? 14 : 16, t); if (s) { a(E.seul, 'fin', () => { entrer('aube'); }); return; }
-      a(E.cloches, 'cloches', () => { son('bells_down'); }); e.partis = 1 - doux(E.tetes, E.visages + 1, t); e.visages = Math.max(0, Math.min(1, (t - E.visages) / (E.vus - E.visages))); a(E.fin, 'fin', () => { entrer('aube'); });
+      const e = image.etat, E = ETOILES, s = seul(); w.post.fade = 1 - doux(0, 2.6, t); if (!s) { e.bronze = 1 - doux(.4, E.ouvert, t); boucle('bronze', 'bronze_slide', t < E.ouvert ? { gain: .25 * doux(.2, 1.4, t) * (1 - doux(E.ouvert - 1.5, E.ouvert, t)) } : null); }
+      e.nuit = .3 + .7 * doux(1, s ? 14 : 18, t); e.filante = (t - (s ? 17 : E.file)) / 1.1; if (s) { a(E.seul, 'fin', () => { entrer('aube'); }); return; }
+      a(E.cloches, 'cloches', () => { son('bells_down'); }); e.venus = Math.max(0, Math.min(1, (t - E.venus) / (E.tous - E.venus))); e.visages = Math.max(0, Math.min(1, (t - E.visages) / (E.vus - E.visages))); a(E.fin, 'fin', () => { entrer('aube'); });
     },
     aube() {
-      const e = image.etat, A = AUBE; e.partis = doux(1.5, A.partis, t); e.aube = .16 * doux(1, 9, t) + .84 * doux(7, A.fin - 1, t); e.nuit = 1 - .75 * doux(6, A.fin - 3, t);
-      e.soleil.k = doux(A.lueur, A.lueur + 5, t); e.soleil.a = 2.85 - 1.25 * Math.max(0, t - A.lueur) / (A.fin - A.lueur); e.corbeau = (t - A.fin + 8) / 5;
-      a(A.oiseau, 'oiseau', () => { son('dawn_bird', { gain: .8 }); }); a(A.fin, 'fin', () => { partir('matin'); }); // pas encore de matin où aller : l'image reste là, elle est belle
+      const e = image.etat, A = AUBE; e.partis = Math.max(0, Math.min(1, (t - A.part) / (A.partis - A.part))); e.aube = .28 * doux(1, 15, t) + .27 * doux(11, A.rose, t) + .45 * doux(A.rose + 1, A.fin - 4, t); e.nuit = 1 - .75 * doux(5, A.fin - 12, t);
+      e.soleil.k = doux(A.lueur, A.lueur + 7, t); e.soleil.a = 2.85 - 1.25 * Math.max(0, t - A.lueur) / (A.fin - A.lueur); e.corbeau = (t - A.vol) / 7;
+      a(A.oiseau, 'oiseau', () => { son('dawn_bird', { gain: .8 }); }); a(A.vol, 'vol', () => { son('dawn_bird', { gain: .6 }); }); a(A.fin, 'fin', () => { partir('matin'); });
     },
   };
 

@@ -12,6 +12,7 @@ const REACH = SUN_REACH.toFixed(1);
 export const SHADOW_FS = HEAD + GB_READ + /* glsl */ `
 uniform vec4 u_light;  // xyz + portée ; portée < 0 : lumière directionnelle, xyz = direction
 uniform sampler3D u_vox; uniform float u_soft;
+uniform sampler2D u_relief; uniform int u_rel; // décor peint vu de dessus (src/render/relief.ts), et si cette lumière-ci le traverse
 uniform sampler2D u_noon; uniform int u_noonCh; // au huitième : 0 là où le soleil peint n'arrive nulle part alentour ; canal lu, -1 sans soleil peint
 uniform int u_nObj; uniform vec4 u_r0[16], u_r1[16], u_r2[16], u_min[16], u_max[16], u_ball[16]; // u_ball : ce qui l'entoure vu de dessus, centre et rayon
 uniform int u_nOcc; uniform vec4 u_occA[32], u_occB[32]; // boîte x0 y0 x1 y1 ou cylindre x y r ; z0, z1, 1 si cylindre, rayon de ce qui l'entoure
@@ -51,6 +52,19 @@ bool hitOccluder(int i, vec3 P, vec3 D) {
 }
 /** Le rayon (vu de dessus) passe-t-il à moins de r du point c ? Refus sûr, cinq à dix fois moins cher que le vrai test : presque tout s'arrête là. */
 bool near(vec2 P, vec2 D, float dd, vec3 c) { vec2 q = c.xy - P; float k = q.x * D.y - q.y * D.x; return k * k <= c.z * c.z * dd; }
+/** Quelque chose de peint se dresse-t-il entre P et P + D ? On monte d'un étage dans le vide, on redescend devant un obstacle. Une pente est peinte en marches d'un pixel : plus basses que 1,3, elles ne comptent pas. */
+bool hitRelief(vec3 P, vec3 D) {
+  vec2 inv = 1. / (D.xy + vec2(equal(D.xy, vec2(0))) * 1e-4), up = step(0., D.xy), size = vec2(textureSize(u_relief, 0)); float len = length(D.xy) + 1e-3, e = .02 / len, t = 0.; int k = 0; bool inside = true;
+  for (int i = 0; i < 120 && t < 1.; i++) {
+    vec2 p = P.xy + D.xy * t; float s = float(1 << k); vec2 c = floor(p / s), x = ((c + up) * s - P.xy) * inv; float t1 = max(t, min(1., min(x.x, x.y))) + e, za = P.z + D.z * t, zb = P.z + D.z * t1;
+    vec2 h = any(lessThan(p, vec2(0))) || any(greaterThanEqual(p, size)) ? vec2(255, 0) : texelFetch(u_relief, ivec2(c), k).rg * 255.;
+    if (h.y <= min(za, zb) + 1.3 || h.x >= max(za, zb) + .5) { inside = false; t = t1; k = min(k + 1, 5); }
+    else if (k > 0) k--;
+    else if (inside && t * len < 10.) t = t1; // il part de l'intérieur d'une chose peinte : il en sort d'abord
+    else return true;
+  }
+  return false;
+}
 /** Ce que les draps entre P et L laissent passer. */
 float sifted(vec3 P, vec3 D, vec3 L, int sift) { // sift : 1 seulement ceux qui bougent, 2 tous
   float v = 1.;
@@ -85,33 +99,62 @@ void main() {
     if (a.x > 0. && hitVoxels(i, Q, D - off, e.x)) a.x = 0.; if (a.y > 0. && hitVoxels(i, Q, Da - off, e.y)) a.y = 0.; if (a.z > 0. && hitVoxels(i, Q, Db - off, e.z)) a.z = 0.;
     if (a == vec3(0)) { o = vec4(0); return; }
   }
+  if (u_rel > 0) {
+    vec3 off = N * 1.5, Q = P + off; if (a.x > 0. && hitRelief(Q, D - off)) a.x = 0.; if (a.y > 0. && hitRelief(Q, Da - off)) a.y = 0.; if (a.z > 0. && hitRelief(Q, Db - off)) a.z = 0.;
+    if (a == vec3(0)) { o = vec4(0); return; }
+  }
   if (sift > 0 && u_nCloth > 0) { a.x *= sifted(P, D, L, sift); if (u_soft > 0.) a.yz *= vec2(sifted(P, Da, La, sift), sifted(P, Db, Lb, sift)); }
   o = vec4(u_soft > 0. ? (a.x * 2. + a.y + a.z) * .25 : a.x);
 }`;
 
-/** Ombre naissante du héros : une silhouette plate dressée face à chaque lumière. Passe absente quand strength = 0. */
+/**
+ * Ombre du héros : une silhouette plate dressée face à chaque lumière. Passe absente quand strength = 0. Naissante, elle s'efface en s'éloignant ;
+ * franche (u_big), elle file jusqu'à sa tête, ses cornes ou ses ailes s'ouvrent, et des gens peuvent y voyager.
+ */
 export const HERO_SHADOW_FS = HEAD + GB_READ + /* glsl */ `
-uniform vec2 u_hero; uniform float u_nature; uniform int u_nL; uniform vec4 u_lp[7]; uniform vec4 u_lc[7];
+uniform vec2 u_hero; uniform float u_nature, u_big, u_time; uniform int u_nL; uniform vec4 u_lp[7]; uniform vec4 u_lc[7];
+uniform int u_nCrew; uniform float u_crew[8];
 out vec4 o;
 float body(float u, float v) {
-  float a = abs(u), w = mix(8.6, 5.2, smoothstep(0., 23., v)) + 1.4 * smoothstep(5., 0., v);
-  w += max(0., u_nature) * (11. * smoothstep(8., 23., v) - 2.2 * abs(fract(v / 5.) - .5) * step(v, 20.)) * smoothstep(26.5, 23., v) * step(8., v); // épaules qui s'évasent, bas découpé en plumes
+  float a = abs(u), w = mix(8.6, 5.2, smoothstep(0., 23., v)) + 1.4 * smoothstep(5., 0., v), up = max(0., u_nature);
+  w += up * (11. * smoothstep(8., 23., v) - 2.2 * abs(fract(v / 5.) - .5) * step(v, 20.)) * smoothstep(26.5, 23., v) * step(8., v); // épaules qui s'évasent, bas découpé en plumes
+  w -= u_big * 2.4 * smoothstep(18., 23., v) * (1. - up); // franche, elle a un cou
   float d = v < 24. ? w - a : -9.;
   d = max(d, 6.6 - length(vec2(u, max(0., v - 27.) * .78 + min(0., v - 27.))) * 1.12);
   float k = max(0., -u_nature); // deux pointes à la capuche
-  if (k > 0. && v > 29.) { float h = (v - 29.) / (3. + 8. * k); if (h < 1.) d = max(d, 1.7 * (1. - h) + .35 - abs(a - 3.2 - 1.6 * h * h)); }
+  if (k > 0. && v > 29. && u_big < .5) { float h = (v - 29.) / (3. + 8. * k); if (h < 1.) d = max(d, 1.7 * (1. - h) + .35 - abs(a - 3.2 - 1.6 * h * h)); }
+  if (u_big > 0.) {
+    if (k > 0.) { float h = (v - 27.) / (6. + 11. * k * u_big); if (h > 0. && h < 1.) d = max(d, 3. * (1. - h * h) + .4 - abs(a - 3.5 - 9. * sin(h * 2.5) * k * u_big)); } // de vraies cornes : elles s'écartent puis se redressent
+    if (up > 0.) { // de vraies ailes : elles montent jusqu'au poignet, puis la pointe retombe loin sur le côté ; le bas se découpe en longues plumes
+float x = (a - 3.) / (4. + 34. * up * u_big), y = max(0., x - .32) / .68; if (x > 0. && x < 1.) { float top = 22. + 13. * sin(min(x / .32, 1.) * 1.57) - 23. * pow(y, 1.4), low = 10. + 9. * smoothstep(.16, 0., x) + 7. * fract(x * 5.) * (1. - .5 * y); d = max(d, min(top - v, v - low)); }
+    }
+  }
   return smoothstep(-.5, .5, d) * step(0., v);
+}
+/** Les passagers, vus au sol : a en travers, b le long de l'ombre, px. Eux sont noirs, l'ombre qui les porte s'éclaircit un peu autour d'eux ; ceux du bord dépassent. Deux points clairs pour les yeux. */
+float crew(float a, float b, float inside, float len) {
+  float step_ = min(24., (len - 34.) / max(1., float((u_nCrew - 1) / 2)));
+  float best = -9., eyes = 0., room = 0.;
+  for (int i = 0; i < u_nCrew; i++) {
+    float k = u_crew[i]; if (k < .05) continue;
+    float f = float(i), side = (i & 1) == 0 ? -1. : 1., pas = sin(u_time * (3.4 + .5 * fract(f * .37)) + f * 2.1);
+    vec2 q = vec2(a - side * (5.6 + .6 * sin(f * 1.7)) - .5 * pas, b - 13. - (floor(f * .5) + (side > 0. ? .45 : 0.)) * step_ - .7 * abs(pas)) / k; // chacun a son pas
+    float d = q.y < 0. || q.y > 14. ? -9. : mix(4.4, 2.2, q.y / 14.) - abs(q.x); d = max(d, 3.1 - length(q - vec2(0, 17.))); best = max(best, d * k); room = max(room, min(1., k * 1.5));
+    if (sin(u_time * .8 + f * 3.) > -.9 && abs(q.y - 17.) * k < .5 && abs(abs(q.x) * k - 1.5) < .5) eyes = 1.;
+  }
+  return best > 0. ? 1. - .8 * eyes : inside * (1. - .66 * room);
 }
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy); vec4 g2 = texelFetch(u_g2, p, 0); int kind = kindOf(g2); o = vec4(0);
   if (kind == VOID || kind == SPRITE) return;
-  vec3 P = posOf(p, g2); float sum = 0., all = 1e-3;
+  vec3 P = posOf(p, g2); float sum = 0., all = 1e-3; bool flat_ = P.z < 2.;
   for (int i = 0; i < u_nL; i++) {
     bool sun = u_lp[i].w < 0.; vec3 L = sun ? vec3(u_hero, 0.) + u_lp[i].xyz * 900. : u_lp[i].xyz;
     vec3 D = L - P; float e = sun ? .8 : max(0., 1. - length(D) / u_lp[i].w); e *= e * max3(u_lc[i].rgb); if (e <= 0.) continue; all += e;
     vec2 n = L.xy - u_hero; float dl = length(n); n /= dl + 1e-4; float s = dot(P.xy - u_hero, n); if (s >= -.5) continue;
     vec3 Q = P + D * (-s / (dl - s)); // il faut une vraie distance à la flamme : jamais la lanterne qu'il porte
-    sum += e * body(dot(Q.xy - u_hero, vec2(-n.y, n.x)), Q.z) * smoothstep(18., 40., dl) * exp(s / 110.);
+    float a = dot(P.xy - u_hero, vec2(-n.y, n.x)), k = body(dot(Q.xy - u_hero, vec2(-n.y, n.x)), Q.z); if (sun && flat_ && u_nCrew > 0) k = crew(a, -s, k, 33. * length(u_lp[i].xy) / max(.05, u_lp[i].z));
+    sum += e * k * smoothstep(18., 40., dl) * mix(exp(s / 110.), 1., u_big);
   }
   o = vec4(sum / all * min(1., all * 3.));
 }`;

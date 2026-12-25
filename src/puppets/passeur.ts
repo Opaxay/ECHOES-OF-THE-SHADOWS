@@ -3,7 +3,7 @@
  * Il n'a jamais été qu'une ombre : ni souffle, ni visage. Tout ce qu'il ressent passe par les épaules.
  * À l'échelle 1 (37 px) c'est l'ombre exacte du tas du puits (`tas`) ; à 1,5 (56 px) c'est un homme.
  *
- * `forme` : ce qu'il porte. 0 rien, 1 la lanterne éteinte, 2 la lanterne d'un souvenir (allumée).
+ * `forme` : ce qu'il porte. 0 rien, 1 la lanterne éteinte, 2 la lanterne d'un souvenir (allumée). 3 : la main tient, mais c'est la marionnette `lampe` qu'on voit dedans.
  * `mue`   : -1 cornes .. +1 ailes. Quand elle retombe à 0, elles se détachent et tombent en cendre.
  */
 import type { PuppetPose } from '../core/types';
@@ -188,11 +188,11 @@ const anims: Record<string, Anim> = {
   ], { reprise: 2, fondu: 0.2, evts: [{ t: 0.55, nom: 'serre' }] }),
   // Il plie, il le hisse, et une fois là-haut il se redresse en deux fois, comme un homme fier.
   epaules: cles(8, false, [
-    [0, { tient: 0, sol: 1, lx: -13, sx: 8, sy: 13 }], [0.3, { by: 10.6, bust: 14, dos: 12, tete: 16, sx: 8.4, sy: 10.6, f1x: 3.4, f2x: -3.6, perche: 0, ldos: 1 }], [0.85, { by: 14, bust: -6, dos: 2, tete: 2, sx: 8, sy: 25 }], [1.2, { by: 14.2, bust: -4, sx: 2.6, sy: 32, tete: 16, cou: 14 }], [1.3, { perche: 0, ldos: 1 }], [1.6, { perche: 1, ldos: 0, by: 12.6, bust: 6 }, 'choc'], [2.1, { by: 14.2, bust: 0, dos: 5, tete: 2, cou: 6 }],
-    [2.4, { by: 13.8, bust: 1 }], [4.6, { bx: 0.8, tete: -4 }], [6.4, { bx: 0, tete: 4 }], [8, { bust: 1, by: 13.8, dos: 5, tete: 2, cou: 6 }],
+    [0, { tient: 0, sol: 1, lx: -13, sx: 8, sy: 13 }], [0.3, { by: 10.6, bust: 14, dos: 12, tete: 16, sx: 8.4, sy: 10.6, f1x: 3.4, f2x: -3.6, perche: 0, ldos: 1 }], [0.85, { by: 14, bust: -6, dos: 2, tete: 2, sx: 8, sy: 25 }], [1.2, { by: 14.2, bust: -4, sx: 2.6, sy: 32, tete: 16, cou: 14 }], [1.3, { perche: 0, ldos: 1 }], [1.6, { perche: 1, ldos: 0, by: 12.6, bust: 6 }, 'choc'], [2.1, { by: 14.2, bust: 0, dos: 7, tete: -4, cou: 10 }],
+    [2.4, { by: 13.8, bust: 1 }], [4.6, { bx: 0.8, tete: -12 }], [6.4, { bx: 0, tete: -1 }], [8, { bust: 1, by: 13.8, dos: 7, tete: -4, cou: 10 }],
   ], { reprise: 2.4, fondu: 0.35, evts: [{ t: 1.58, nom: 'perche' }] }),
-  epaules_marche: { duree: CYCLE, boucle: true, vitesse: ALLURE, evts: PAS, jeu: (t, q) => { boiter(t, q); Object.assign(q, { perche: 1, tient: 0, sol: 0, bust: q.bust! - 3, dos: 5, tete: q.tete! - 4 }); } },
-  epaules_court: { duree: 0.62, boucle: true, vitesse: 33, fondu: 0.3, evts: [{ t: 0.03, nom: 'pas' }, { t: 0.36, nom: 'pas_court' }], jeu: (t, q) => { anims.court!.jeu(t, q); Object.assign(q, { perche: 1, tient: 0, bust: q.bust! - 10 }); } },
+  epaules_marche: { duree: CYCLE, boucle: true, vitesse: ALLURE, evts: PAS, jeu: (t, q) => { boiter(t, q); Object.assign(q, { perche: 1, tient: 0, sol: 0, bust: q.bust! - 3, dos: 7, cou: 14, tete: q.tete! + -4 }); } },
+  epaules_court: { duree: 0.62, boucle: true, vitesse: 33, fondu: 0.3, evts: [{ t: 0.03, nom: 'pas' }, { t: 0.36, nom: 'pas_court' }], jeu: (t, q) => { anims.court!.jeu(t, q); Object.assign(q, { perche: 1, tient: 0, bust: q.bust! - 10, cou: 12 }); } },
   pose_a_terre: cles(1.7, false, [[0, { tient: 0, sol: 1, lx: -13, perche: 1, sx: 2, sy: 31 }], [0.35, { perche: 0, ldos: 1, by: 14.2, bust: -2, tete: 12 }], [0.75, { sx: 9, sy: 22, bust: 6, by: 13.4 }], [1.15, { ldos: 1, sx: 10, sy: 12, by: 11, bust: 20, dos: 14, tete: 26 }], [1.7, { ldos: 0, sx: 10, sy: 12, by: 13.6, bust: 6, dos: 9, tete: 20, sol: 1 }]], { evts: [{ t: 1.14, nom: 'sol' }] }),
   cerfvolant: cles(6, true, [
     [0, { tient: 0, sol: 1, lx: -13, cerf: 1, bust: -10, dos: 2, cou: -4, tete: -26, m1x: 9, m1y: 3.4, m2x: 6, m2y: -2, o1: 0, o2: 0, f1x: 4, f2x: -3.4, bx: -0.8, by: 13.6, jx: 32, jy: 62 }], [1.7, { jx: 38, jy: 57, bust: -13, m1y: 1.4 }], [2.8, { jx: 30, jy: 67, bust: -5, m1x: 10, m1y: 6.4, bx: 0.4 }], [3.6, { m1x: 7, m1y: 1, bust: -14, bx: -1.6, by: 13 }], [4.6, { jx: 34, jy: 60, m1x: 9.4, m1y: 4 }],
@@ -211,8 +211,8 @@ const anims: Record<string, Anim> = {
   leve_les_yeux: cles(7, false, [[0, VEILLE], [0.6, { tete: 33, face: 0 }], [1.7, { tete: -4, cou: 6, face: 1, dos: 13 }], [2, { yeux: 0 }], [2.12, { yeux: 1 }], [3.1, { yeux: 1 }], [3.3, { yeux: 0 }], [4, { tete: -4, face: 1, cou: 6, dos: 13 }], [5.6, { tete: 32, face: 0, cou: 16, dos: 15 }], [7, { tete: 34 }]], { fondu: 0.6, evts: [{ t: 2.06, nom: 'regard' }] }),
 };
 /** la main du devant descend à la hauteur de la sienne */
-/** où pendent les chevilles de l'enfant, depuis la nuque : ses jambes ont leur longueur, quelle que soit la carrure qu'elles enjambent */
-const pendent = (i: Instant): P => { const k = Math.min(1, 1 / (i.echelle ?? 1)); return p(mel(-4.6, 3.8, k), mel(0.6, -6.6, k)); };
+/** Où il est assis et où pendent ses chevilles, depuis la nuque. En pixels d'enfant : il est le même, quelle que soit la carrure qu'il enjambe. Assez haut pour qu'on compte deux têtes. */
+const juche = (i: Instant) => { const k = 1 / (i.echelle ?? 1); return { siege: p(-5.4 * k, 6 * k), pieds: p(3 * k, 0 * k) }; };
 function mainTenue(q: PuppetPose) { Object.assign(q, { tient: 0, sol: 0, c1: 1, t1x: 7, t1y: 11.6, a1: 130, o1: 0, ep: -0.6 }); }
 /** `deux` 1 : les deux coudes et une jambe ; 0 : un seul bras, et de longs arrêts */
 function ramper(t: number, q: PuppetPose, T: number, v: number, deux: number) {
@@ -252,9 +252,14 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
   capuche(pl, c, i, 255 * vif);
   if (q.petit! > 0.5) petitManteau(pl, c, i);
   manche(pl, c, 1, 26 * vif, tas);
+  // l'enfant est peint derrière cette tête-ci ; sa jambe, elle, pend devant
+  if (q.perche! > 0.6) {
+    const k = 1.03 / (i.echelle ?? 1), v = angle(ch.pend!.pts[1]!, c.po1) * 0.5, g = dos(3.6, -0.4), m = va(g, dir(170 - v), 5.8 * k), s = (x: number, y: number) => dans(m, -10 - v, x * k, y * k);
+    pl.membre(dos(-1, 0.4), 1.6 * k, g, 1.6 * k, 150); pl.membre(g, 1.6 * k, m, 1.4 * k, 150); pl.plein([s(-1.7, 1), s(1.5, 1), s(1.8, -0.2), s(4.2, -1), s(4.6, -2.8), s(-1.7, -2.8)], 150);
+  }
   if (q.bol! > 0.5) pl.reel(va(c.po2, p(1.2, 0.8)), 0, () => pl.plein([p(-3.8, 1.4), p(3.8, 1.4), p(1.8, -2), p(-1.8, -2)], 70));
   if (q.cuil! > 0.5) pl.reel(c.po1, 0, () => { const d = dir(c.am1), f = va(p(0, 0), d, 6.4); pl.trait(va(p(0, 0), d, -1.4), f); pl.membre(f, 0.9, va(f, d, 0.9), 0.8); });
-  if (tas > 0.01 || (i.forme ?? 0) > 0) porte(pl, c, i, tas);
+  if (tas > 0.01 || i.forme === 1 || i.forme === 2) porte(pl, c, i, tas);
 }
 function capuche(pl: Plume, c: Corps, i: Instant, jour: number) {
   const q = i.q, g = 1 - CAPUCHE * homme(i), h = (a: P) => dans(c.crane, c.aTete, a.u * g, a.v * g, c.tf), f = lisse(0, 1, q.face!), forme = lie(lie(PROFIL, TAS, borne(q.tas!)), FACE, f);
@@ -308,15 +313,15 @@ export const passeur = humain({
     const k = borne(Math.max(q.poing!, (i.forme ?? 0) > 0 ? q.tient! : 0)), y = q.hy! / 1.5, prend = (n: 1 | 2, o: P, k: number, a: number, ou: number) => { const c = q[`c${n}`]!, t = c + (1 - c) * k; if (t <= 0) return; const w = k / t; q[`t${n}x`] = mel(q[`t${n}x`]!, o.u, w); q[`t${n}y`] = mel(q[`t${n}y`]!, o.v, w); q[`a${n}`] = mel(q[`a${n}`]!, a, k); q[`o${n}`] = mel(q[`o${n}`]!, ou, k); q[`c${n}`] = t; };
     if (k > 0) prend(1, p((q.hx! + CONTACT.lampe) / 1.5 + 1.4 * (1 - H) * lisse(20.7, 30, y), mel(y > 20.7 ? 17.3 + (y - 20.7) * 0.735 : y - 3.4, y, H)), k, 90, 0);
     // l'enfant sur les épaules : les deux mains tiennent ses chevilles, contre la poitrine
-    if (q.perche! > 0) for (const n of [1, 2] as const) { const o = dans(p(0, 0), q.bust! + q.dos!, pendent(i).u + 0.6, pendent(i).v + 2.2 - q.ep!), w = q.perche!; q[`m${n}x`] = mel(q[`m${n}x`]!, o.u, w); q[`m${n}y`] = mel(q[`m${n}y`]!, o.v, w); q[`o${n}`] = mel(q[`o${n}`]!, 0, w); }
+    if (q.perche! > 0) for (const n of [1, 2] as const) { const { pieds } = juche(i), o = dans(p(0, 0), q.bust! + q.dos!, pieds.u + 0.6, pieds.v + 1 - q.ep!), w = q.perche!; q[`m${n}x`] = mel(q[`m${n}x`]!, o.u, w); q[`m${n}y`] = mel(q[`m${n}y`]!, o.v, w); q[`o${n}`] = mel(q[`o${n}`]!, 0, w); }
     const e = i.autre; if (!e) return;
     if (q.ldos! > 0 && e.dos) { prend(1, e.fesse!, q.ldos!, 150, 0.1); prend(2, e.dos, q.ldos!, -10, 0.1); }
     if (q.ltete! > 0 && e.cheveux) prend(1, e.cheveux, q.ltete!, 105, 0.2);
   },
   points: (c, i) => {
-    const q = i.q, s = entre(p(q.sx!, q.sy!), dans(c.nuque, c.aBuste, -4.6, 0.6), borne(q.perche!)), tibia = entre(c.ge1, c.ch1, mel(0.85, 0.45, homme(i)));
+    const q = i.q, j = juche(i), s = entre(p(q.sx!, q.sy!), dans(c.nuque, c.aBuste, j.siege.u, j.siege.v), borne(q.perche!)), tibia = entre(c.ge1, c.ch1, mel(0.85, 0.45, homme(i)));
     return {
-      main: va(c.po1, dir(c.am1), 1.2), main2: va(c.po2, dir(c.am2), 1.2), tete: c.crane, epaule: c.ep1, siege: s, pieds: dans(c.nuque, c.aBuste, pendent(i).u, pendent(i).v), capuche: dans(c.crane, c.aTete, 1, 5.4 * (1 - CAPUCHE * homme(i)), c.tf),
+      main: va(c.po1, dir(c.am1), 1.2), main2: va(c.po2, dir(c.am2), 1.2), tete: c.crane, epaule: c.ep1, siege: s, pieds: dans(c.nuque, c.aBuste, j.pieds.u, j.pieds.v), capuche: dans(c.crane, c.aTete, 1, 5.4 * (1 - CAPUCHE * homme(i)), c.tf),
       nuque: dans(c.nuque, c.aBuste, -0.4, 0.4), poitrine: dans(c.nuque, c.aBuste, 4.6, -9 / (i.echelle ?? 1)), genoux: va(tibia, p(0, 2.7)), genou: va(c.ge1, p(0, 3)),
     };
   },

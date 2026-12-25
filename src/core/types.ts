@@ -80,6 +80,8 @@ export interface PlacedObject { uid: number; model: ItemId | PropId; pos: Vec3; 
 
 // ───────────────────────── LUMIÈRES ─────────────────────────
 export interface Light {
+  /** le décor peint lui-même fait de l'ombre à cette lumière : tas, maisons, poteaux, sans rien déclarer. Pour l'image seulement : les formes à reconnaître n'en savent rien, ne pas s'en servir devant un écran où l'on compose */
+  relief?: boolean;
   id: string;
   pos: Vec3;               // z = hauteur de la flamme
   radius: number;          // portée en px
@@ -160,7 +162,9 @@ export type PuppetKind = 'chien' | 'enfant' | 'mere' | 'gisant' | 'eteigneur' | 
   // l'ombre de celui qui marchait la lampe à la main (`forme` : ce qu'il porte)
   | 'passeur'
   /** épisode 3 : un très vieil homme couché, le bras sur les yeux. `facing` : le côté de sa tête */
-  | 'souffrant';
+  | 'souffrant'
+  /** épisode 4 : `forme` = la somme des morceaux qu'on lui a pris (1 tête, 2 bras, 4 cape, 8 canne) */
+  | 'acteur';
 export interface PuppetPose { [joint: string]: number }
 export interface Puppet {
   kind: PuppetKind;
@@ -227,8 +231,8 @@ export interface Scene {
   belief: { amount: number; rect: Rect; onFloor: boolean }[];
   /** absent : on ne porte pas la cloche */
   sonar?: Sonar;
-  /** l'ombre naissante du héros : voir docs/SPOILERS.md. strength ~0..0.2, nature -1 (cornes) .. +1 (ailes) */
-  heroShadow: { pos: Vec2; strength: number; nature: number };
+  /** l'ombre du héros : voir docs/SPOILERS.md. strength : ~0..0.2 naissante, au-delà franche et noire jusqu'au bout ; nature -1 (cornes) .. +1 (ailes). `crew` : ceux qui voyagent dedans, au soleil ; un par entrée, sa taille (1 = adulte), 8 au maximum */
+  heroShadow: { pos: Vec2; strength: number; nature: number; crew?: readonly number[] };
   post: { fade: number; fadeColor: RGB; shake: number; jolt?: number; flash: number; vignette: number; snuff: number; echoWave: number; desat: number };
 }
 

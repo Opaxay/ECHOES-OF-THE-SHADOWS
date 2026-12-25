@@ -8,9 +8,9 @@ import type { Watcher, World } from './api';
 
 /**
  * portee : d'où un pas s'entend, px. Le tapage est du temps passé à faire du bruit (s, au pas de marche) : il fait remuer, éveille, puis donne l'alarme ; il s'oublie de `oubli` par seconde.
- * bras : un géant réveillé attrape ce qui fait du bruit à moins de cette part de la portée. `appel` : une fois debout il tend l'oreille, même un pas glissé le guide, toutes les tant de secondes.
+ * bras : un géant réveillé attrape ce qui fait du bruit à moins de cette part de la portée. `appel` : une fois debout il tend l'oreille, même un pas glissé le guide, toutes les tant de secondes. `relais` : ceux qui se passent le mot le font un par un, et jamais juste après qu'un pas en a éveillé un.
  */
-const K = { portee: 104, remue: .1, eveil: .6, encore: .45, alarme: 1.7, oubli: .22, bras: .6, loin: 330, debout: 4, eveille: 380, appel: .7, relais: .55 };
+const K = { portee: 104, remue: .1, eveil: .6, encore: .45, alarme: 1.7, oubli: .22, bras: .6, loin: 330, debout: 4, eveille: 380, appel: .7, relais: .5 };
 /** Ce que pèse un pas selon l'allure. Voilé, on glisse : ça ne suffit pas à traverser, ça permet de se reprendre. */
 const PAS = { voile: .3, marche: 1, course: 2 };
 /** Le salut dans le clip `salue` (s) : quand il est en bas, quand il se relève, la fin ; et ce qu'on en fait pendant un coup : on plonge, on se redresse. */
@@ -54,8 +54,8 @@ export class Dormeurs {
   agiter(at: Vec2) { const l = this.endormis(at, 280).filter(v => v !== this.averti && v.anim !== 'remue').slice(0, 5), v = l[(this.tour += 2) % Math.max(1, l.length)]; this.remuer(v); this.averti = v ?? null; }
   /** Celui-là, et lui seul, entend ce bruit. */
   eveiller(v: Watcher, bruit: Vec2) { v.hearing = loin(v.pos, bruit) * 2 + 60; this.appeles.set(v, .1); this.w.noise(bruit, 100); }
-  /** Un choc : `n` dormeurs au plus s'éveillent pour de bon, deux autres remuent. */
-  choc(at: Vec2, portee: number, n: number) { this.endormis(at, portee).slice(0, n + 2).forEach((v, i) => { if (i < n) this.eveiller(v, at); else this.remuer(v); }); this.tapage = Math.max(this.tapage, K.remue); }
+  /** Un choc : `n` dormeurs au plus s'éveillent pour de bon, deux autres remuent ; sauf si l'alarme court déjà, elle n'a plus besoin d'avertir. */
+  choc(at: Vec2, portee: number, n: number) { const autres = this.debout.length < 2 ? 2 : 0; this.endormis(at, portee).slice(0, n + autres).forEach((v, i) => { if (i < n) this.eveiller(v, at); else this.remuer(v); }); this.tapage = Math.max(this.tapage, K.remue); }
 
   /** `couvert` : l'heure résonne. Rend celui qui vient de mettre la main sur nous. */
   update(dt: number, couvert: boolean): Watcher | null {
@@ -69,10 +69,10 @@ export class Dormeurs {
     if (pres.length || (force && leves.length)) this.tapage += dt * force * this.leger; else this.tapage = Math.max(0, this.tapage - dt * K.oubli);
     if (this.tapage < K.remue) this.seuil = K.eveil;
     if (pres.length && leves.length < 2 && this.tapage > K.remue && this.depuis > .9) { this.depuis = 0; const q = pres.find(o => o !== this.averti) ?? pres[0]!; this.averti = q; this.remuer(q); }
-    if (pres.length && this.tapage > this.seuil && libres > 0) { this.seuil = this.tapage + K.encore; this.eveiller(pres[0]!, at); }
+    this.relais -= dt; if (pres.length && this.tapage > this.seuil && libres > 0) { this.relais = K.relais; this.seuil = this.tapage + K.encore; this.eveiller(pres[0]!, at); }
     if (!force || !leves.length) return null; if ((this.appel -= dt) < 0) { this.appel = K.appel; w.noise(at, 60); }
     // on ne se cache plus : devant, assez loin pour avoir le temps de se lever, ils se passent le mot un par un
-    if (this.tapage > K.alarme && libres > 0 && (this.relais -= dt) < 0) { const l = this.endormis(at, K.loin).filter(devant), q = l.find(o => loin(o.pos, at) > K.portee) ?? l[0]; if (q) { this.relais = K.relais; this.eveiller(q, at); } }
+    if (this.tapage > K.alarme && libres > 0 && this.relais < 0) { const l = this.endormis(at, K.loin).filter(devant), q = l.find(o => loin(o.pos, at) > K.portee) ?? l[0]; if (q) { this.relais = K.relais; this.eveiller(q, at); } }
     return leves.find(q => q.state !== 'dort' && loin(q.pos, at) < K.portee * K.bras * force) ?? null;
   }
   /** Ils respirent, chacun à son pas, et l'on n'entend que les deux plus proches. */

@@ -65,11 +65,11 @@ export class Choix {
     let o = this.bodies.get(v); if (!o) this.bodies.set(v, o = { kind: 'cyl', x: 0, y: 0, r: 10, z0: 0, z1: 60 }); o.x = v.pos.x; o.y = v.pos.y; o.z1 = v.anim.startsWith('sonneur') ? 46 : 60; return o; // le même bloc quand il se déplace : il garde sa place
   }
   /** en plein soleil tout fait de l'ombre, et loin : le rendu en accepte le double */
-  get max() { return this.w.sunHurts ? MAX_BLOCKS * 2 : MAX_BLOCKS; }
+  get max() { return this.w.sunHurts || this.w.carriedSun ? MAX_BLOCKS * 2 : MAX_BLOCKS; }
   private block(cam: Vec2) {
     const w = this.w, max = this.max, all: Occluder[] = [...w.occluders, ...w.watchers.filter(still).map(v => this.body(v))]; if (all.length <= max) { this.kept = new Set(all); return; }
     const p = w.player.pos, sound = w.casque.k > 0, from = w.collectLights(true).flatMap(l => (l.castsShadow && (this.lamps.size === 0 || worth(l, cam) > 0) ? [{ at: l.pos, r: l.radius, k: l.intensity }] : []));
-    const d = w.ambience.sunDir, plein = max > MAX_BLOCKS && d.z > 0;
+    const d = w.ambience.sunDir, plein = w.sunHurts > 0 && d.z > 0;
     /** au soleil : la bande de sol que ce bloc assombrit, si une part en est dans l'image */
     const couche = (o: Occluder) => { const c = heart(o), l = Math.min(900, o.z1 / d.z * Math.hypot(d.x, d.y)), n = Math.hypot(d.x, d.y) || 1; for (const k of [0, .25, .5, .75, 1]) if (off(cam, c.x - d.x / n * l * k, c.y - d.y / n * l * k) < 30) return .3 + Math.min(.6, l / 600); return 0; };
     // sous la cloche, la lampe c'est lui ; et les derniers bruits

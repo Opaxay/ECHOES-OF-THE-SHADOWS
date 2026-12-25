@@ -8,6 +8,7 @@ const KINDS: Record<BurstKind, { n: number; life: [number, number]; v: number; u
   ember:   { n: 4, life: [.5, 1.3], v: 9, up: [18, 40], g: -10, drag: 1.2, size: [1, 1], color: [[1, .55, .15], [1, .8, .35], [1, .3, .1]], a: 1, glow: 1, wob: 16 },
   drop:    { n: 1, life: [2, 2], v: 0, up: [0, 0], g: 520, drag: 0, size: [1, 1], color: [[.6, .82, .9]], a: .8, glow: .15, wob: 0 },
   splash:  { n: 12, life: [.35, .75], v: 46, up: [50, 110], g: 330, drag: .5, size: [1, 2], color: [[.5, .68, .78], [.78, .9, .95]], a: .85, glow: .05, wob: 0 },
+  pale:    { n: 10, life: [1.4, 3], v: 14, up: [10, 30], g: -4, drag: 1.5, size: [1, 2], color: [[.86, .78, .64], [1, .95, .82]], a: .9, glow: .12, wob: 12 },
   ash:     { n: 10, life: [1.2, 2.8], v: 16, up: [6, 26], g: 5, drag: 1.6, size: [1, 2], color: [[.2, .17, .26], [.42, .36, .42]], a: .75, glow: 0, wob: 10 },
   feather: { n: 2, life: [1.6, 2.6], v: 12, up: [2, 10], g: 16, drag: 2.4, size: [2, 2], color: [[.08, .09, .16]], a: .95, glow: 0, wob: 26 },
   spark:   { n: 6, life: [.12, .4], v: 60, up: [10, 60], g: 160, drag: 2, size: [1, 1], color: [[1, .92, .6], [.6, .95, 1]], a: 1, glow: 1, wob: 0 },

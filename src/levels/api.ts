@@ -8,7 +8,7 @@ import type {
 import type { Registre, ScenarioRegistre } from '../ui/registre';
 import type { SceneId, SceneMatch } from '../world/shadowscene';
 
-export type LevelId = 'puits' | 'lavoir' | 'seuil' | 'dehors' | 'toits' | 'cour' | 'arche' | 'dortoir' | 'fonderie' | 'lampes'
+export type LevelId = 'puits' | 'lavoir' | 'seuil' | 'dehors' | 'toits' | 'cour' | 'arche' | 'dortoir' | 'fonderie' | 'lampes' | 'coulisses' | 'salle' | 'dessous'
   // aucun chapitre ni aucun lieu n'y mène encore : `?level=fond&at=start`
   | 'fond' | 'frise' | 'rond';
 /** Silhouettes que quelqu'un sait reconnaître (gabarits dans src/world/templates.ts). */
@@ -87,7 +87,7 @@ export interface Watcher {
 }
 /** Brasero (ou bougie). Le coeur pose l'objet, la flamme et la lumière ; « use » avec la lanterne allumée l'allume, un veilleur l'éteint. */
 export interface BrazierState { id: string; pos: Vec2; lit: boolean; radius: number; /** défaut 'brasero' */ model?: PropId; /** hauteur de flamme, défaut selon le modèle */ flameZ?: number; /** hauteur de l'appui, défaut 0 */ z?: number }
-export type BurstKind = 'dust' | 'ember' | 'drop' | 'splash' | 'ash' | 'feather' | 'spark';
+export type BurstKind = 'dust' | 'ember' | 'drop' | 'splash' | 'ash' | /** cendre claire, qui monte */ 'pale' | 'feather' | 'spark';
 
 /** Script en générateur : `yield 1.5` attend 1,5 s ; `yield () => cond` attend une condition ; `yield* autre()` enchaîne. */
 export type Script = Generator<number | (() => boolean), void, void>;
@@ -184,6 +184,8 @@ export interface World {
   heroFrame(clip: string): Frame | null;
   /** le générique, avec les traces de la partie, puis le titre */
   credits(): void;
+  /** 0..1 : le grain et l'or d'un souvenir, sans en ouvrir un. Il se perd en une seconde : à redonner à chaque update */
+  echoAmount: number;
 
   // ── outils ajoutés par le coeur ──
   /** vraie prise d'escalade : grimpable, sans lisière ni son d'ombre. Se raccorde bout à bout avec une échelle d'ombre (rect en x, z). */
@@ -217,6 +219,8 @@ export interface World {
   behind(id: string, o: { knocks: number; /** où se tient l'enfant ; défaut : au sud du héros, au bord de l'image */ at?: Vec2 }): void;
   /** ajoute des nombres à la suite de ce nom (positions, instants) : ils partent dans la sauvegarde, donc courts */
   trace(name: string, values: number[]): void;
+  /** celles de la partie, à relire : formats dans src/world/traces.ts */
+  readonly traces: { readonly data: Readonly<Record<string, number[]>> };
   // ── épisode 3 ──
   /** un bruit qui dessine, sous la cloche : le monde s'y trace depuis ce point. `power` 0..1 : .2 un pas, 1 la cloche (toute la salle). N'alerte personne : voir `noise`.
    * Inutile après `noise` ou `audio.sfx(id, { x, y })` : pas, chocs, portes, chaînes, voix et veilleurs dessinent déjà (src/world/bruits.ts) ; au même endroit au même instant, une seule onde, celle qui va le plus loin.
@@ -234,7 +238,7 @@ export interface World {
   registre(s?: ScenarioRegistre): Registre;
 
   // ── épisode 6 ──
-  /** s de plein soleil avant qu'il ne se défasse (l'idée : 3,5) ; 0, par défaut : le soleil ne lui fait rien. À poser dans init(). La petite cloche n'en protège pas : c'est au lieu de remettre 0 s'il le veut */
+  /** s de plein soleil avant qu'il ne se défasse (l'idée : 3,5) ; 0, par défaut : le soleil ne lui fait rien. À poser dans init(). La petite cloche n'en protège pas : c'est au lieu de remettre 0 s'il le veut. Chaque point de reprise doit être à l'ombre : c'est là qu'il revient si plus aucun abri ne tient */
   sunHurts: number;
   /** part 0..1 du soleil cachée au sol à cet endroit : blocs, objets, blocs mobiles, et ombres peintes (`RoomDef.shades`). 1 sans soleil */
   shade(at: Vec2): number;
@@ -252,6 +256,12 @@ export interface World {
   endless: { y: number; by: number } | null;
   /** un point tiède de plus sous la cloche, jamais écarté faute de place */
   warm: { pos: Vec3; r: number; k: number } | null;
+
+  // ── épisode 7 ──
+  /** la lanterne EST le soleil : portée, posée, voilée, levée et reprise comme d'habitude, mais sa lumière emplit la ville (rayon 900 : les ombres vont jusque-là). null, par défaut : la lanterne de toujours. À poser dans init(), avec `ambience.sunColor` à 0 */
+  carriedSun: { radius: number; color: RGB; intensity: number; /** 0..1 ; défaut .12 */ flicker?: number; /** hauteurs de la lumière, px : posée, portée, levée ; défaut 10, 18, 36. Plus l'écart est grand, plus les ombres plongent quand on la lève */ heights?: readonly [number, number, number] } | null;
+  /** 0 portée .. 1 levée à bout de bras : ce que les lointains peints doivent suivre */
+  readonly raise: number;
 
   /** le corbeau est-il encore là ? */
   readonly crowAlive: boolean;

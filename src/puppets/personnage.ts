@@ -14,6 +14,8 @@ export interface Instant {
   c: Record<string, Chaine>;
   /** variante du personnage, quand il en a (`Puppet.forme`) */
   forme?: number;
+  /** celle d'avant, et depuis combien de secondes elle a changé */
+  avant?: number; depuis?: number;
   /** les points de l'autre, dans un geste à deux, vus de mon repère */
   autre?: Record<string, P>;
   /** la pose avant ses dernières retouches : elles se refont à chaque calcul */
@@ -43,6 +45,8 @@ export interface Personnage<S = unknown> {
   articulations(s: S): P[];
   /** ce qu'un autre peut toucher ou tenir (gestes à deux) */
   points?(s: S, i: Instant): Record<string, P>;
+  /** le geste joué pour de bon quand il dépend de `forme` ; `avant` : la forme d'avant */
+  variante?(nom: string, forme: number, avant: number): string;
   /** dessiné couché, la tête derrière : `facing` dit alors de quel côté est la tête */
   envers?: boolean;
   /** rend l'évènement 'souffle' au début de chaque expiration */

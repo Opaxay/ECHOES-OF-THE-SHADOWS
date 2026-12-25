@@ -24,8 +24,8 @@ describe('le dortoir', { timeout: 120_000 }, () => {
   it('la rampe : il salue, et on vient le chercher', () => {
     const p = start(), { w, r } = p; r.walkTo(640, 212); for (let i = 0; i < 2; i++) { r.press('raise', true); r.wait(.45); r.press('raise', false); r.wait(.4); } expect(w.watchers[0]!.state).toBe('script'); reveille(p);
   });
-  it('la rampe : il passe sans saluer', () => { const p = start(), { r, w } = p; r.walkTo(850, 240); r.walkTo(930, 252, { near: 4 }); expect(w.player.frozen).toBe(false); r.walkTo(1000, 236, { seconds: 6 }); reveille(p); });
-  it('la rampe : il le touche, ou il attend', () => { const p = start(); p.r.walkTo(872, 236, { near: 2, seconds: 9 }); reveille(p); const q = start(); q.r.wait(70); reveille(q); });
+  it('la rampe : il passe sans saluer', () => { const p = start(), { r, w } = p; r.walkTo(850, 240); r.walkTo(930, 245, { near: 4, seconds: 9 }); expect(w.player.frozen).toBe(false); r.walkTo(1000, 236, { seconds: 6 }); reveille(p); });
+  it('la rampe : il le touche, ou il attend', () => { const p = start(); p.r.walkTo(884, 224, { near: 2, seconds: 9 }); reveille(p); const q = start(); q.r.wait(70); reveille(q); });
 
   it('attentif, il passe du premier coup, de la rampe à l\'arche', () => {
     for (const o of [{}, { reflexe: .55, audace: 1.25 }, { reflexe: .2, audace: 1.6, court: true }]) {

@@ -71,9 +71,11 @@ void main() {
   L *= 1. - (sunny ? 1. : .95) * swallow;
   float m = max3(L), dz = bayer(r), q = floor(m * 10. + .5 + dz * .5) / 10.; // paliers francs, tramage réservé aux passages
   if (m > 1e-3) L *= q / m; L *= ember(q);
-  if (u_hero.x > 0.) L *= 1. - min(1., s1.a * u_hero.x * 1.7) * (u_hero.y < 0. ? vec3(.72, 1.25, 1.2) : vec3(1.1, .98, .75)); // après les paliers : trop ténue, ils l'avaleraient
+  float mine = min(1., s1.a * u_hero.x * 1.7), big = smoothstep(.2, .6, u_hero.x); // notre ombre, après les paliers : trop ténue, ils l'avaleraient ; franche, elle perd sa teinte et devient la plus noire de toutes
+  if (u_hero.x > 0.) L *= max(vec3(0), 1. - mine * mix(u_hero.y < 0. ? vec3(.72, 1.25, 1.2) : vec3(1.1, .98, .75), vec3(1), big));
 
   vec3 A = mix(u_ambG, u_amb, N.z * .5 + .5); A = mix(A, A * 1.1 + vec3(.16, .15, .13), past * .8); L *= 1. - .3 * past;
+  if (big > 0.) A *= 1. - .45 * mine * big * (u_sun > 0 ? s1.b : 1.);
   float ao = 0.; // contact au pied des objets ; le héros n'en a pas, et c'est voulu
   for (int i = 0; i < u_nCt; i++) { vec4 c = u_ct[i]; float h = P.z - u_ctLow[i].x; if (kind == DECOR && abs(h + .75) < 2.25) ao = max(ao, 1. - distance(P.xy * vec2(1., 1.3), c.xy * vec2(1., 1.3)) / c.z); }
   ao = floor(clamp(ao * 1.6, 0., 1.) * 3. + .5 + dz * .6) / 3.; A *= 1. - .42 * ao; L *= 1. - .22 * ao;

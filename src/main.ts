@@ -113,7 +113,7 @@ class Game {
     const handy = (world.inEcho || world.hand.item !== null) && input.pressed('cancel'), lost = input.takeBlur();
     if ((input.pressed('pause') && !handy) || (lost && !this.manual)) { ui.openPause(); return; }
     if (input.pressed('journal') && !world.player.frozen && !world.inSnuff) { ui.openJournal(world.journal); return; }
-    world.step(); if (world.inSnuff !== this.dark) { this.dark = world.inSnuff; if (this.dark) ui.settle(); } // rien ne se lit par-dessus l'extinction
+    world.step(); const parti = world.inSnuff || world.jour.active; if (parti !== this.dark) { this.dark = parti; if (this.dark) ui.settle(); } // rien ne se lit par-dessus une extinction, ni quand il se défait
   }
   draw(alpha = 1) {
     const { ui, world } = this;
