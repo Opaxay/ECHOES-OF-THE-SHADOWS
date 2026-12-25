@@ -69,7 +69,7 @@ export type HintId = Action | 'move' | 'aim' | 'helmet' | 'notch';
 export type TitleChoice = 'continue' | 'new' | 'quit' | { chapter: number };
 export type OverlayChoice = 'resume' | 'title' | 'next';
 /** Ce que l'interface lit du monde : `World` convient tel quel. `hand` : objet sorti du sac et son orientation, par emplacement. */
-export interface HudWorld { player: { pos: Vec2; z: number; bag: (ItemId | null)[]; slot: number; frozen?: boolean }; hand?: { out: boolean; pose?: { yaw: number; flip: Flip }[] }; /** croquis du carnet, dans l'ordre */ journal?: readonly string[]; inEcho?: boolean; /** `fond_livre` : le lieu demande au livre de s'ouvrir seul (src/ui/relecture.ts) ; l'interface y répond */ flags?: Record<string, number> }
+export interface HudWorld { player: { pos: Vec2; z: number; bag: (ItemId | null)[]; slot: number; frozen?: boolean }; hand?: { out: boolean; pose?: { yaw: number; flip: Flip }[] }; /** croquis du carnet, dans l'ordre */ journal?: readonly string[]; inEcho?: boolean; /** dans les derniers lieux, le livre qui attend ne dépasse plus du bord */ level?: { id: string }; /** `fond_livre` : le lieu demande au livre de s'ouvrir seul (src/ui/relecture.ts) ; l'interface y répond */ flags?: Record<string, number> }
 
 export interface UI {
   readonly options: Options;

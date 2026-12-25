@@ -29,7 +29,7 @@ const MAX_LIGHTS = 6, MAX_OBJ = 16, MAX_OCC = 32, MAX_CLOTH = 8, MAX_SCREEN = 16
 /** Mêmes formes, braises en plus : l'image change quand une flamme brûle là, l'ombre non. */
 const LIT: Partial<Record<VoxelModel['id'], VoxelModel>> = { brasero: braseroAllume(), bougie: bougieAllumee(), lampe_fenetre: lampeAllumee(), lampe_rampe: rampe(0, true), lampe_rampe_mi: rampe(1, true), lampe_rampe_haut: rampe(2, true) };
 /** Ce que le son en dit : le métal répond longtemps et serré, l'étoffe presque pas, le reste entre les deux. */
-const METAL = new Set<string>(['cage', 'seau', 'chandelier', 'brasero', 'lampe_fenetre', 'patere', 'cloche_petite', 'lampe_rampe', 'lampe_rampe_mi', 'lampe_rampe_haut', 'chariot', 'tas_lampiste']), SOFT = new Set<string>(['manteau', 'grand_manteau', 'manteau_linge', 'drap', 'chapeau', 'poupee', 'cerfvolant', 'habit', 'chale', 'cape_theatre', 'grand_cerfvolant']);
+const METAL = new Set<string>(['cage', 'poisson_tole', 'seau', 'chandelier', 'brasero', 'lampe_fenetre', 'patere', 'cloche_petite', 'lampe_rampe', 'lampe_rampe_mi', 'lampe_rampe_haut', 'chariot', 'tas_lampiste']), SOFT = new Set<string>(['manteau', 'grand_manteau', 'manteau_linge', 'drap', 'chapeau', 'poupee', 'cerfvolant', 'habit', 'chale', 'cape_theatre', 'grand_cerfvolant']);
 const KIND_CLOTH = 2, KIND_SPRITE = 3, KIND_VOXEL = 4, /** drap mobile : au soleil partout */ LOOSE = 2, /** corps que le son ne dessine pas */ MUTE = 1, SPRITE_STRIDE = 16, PART_STRIDE = 9;
 
 /** Masque du soleil réduit par carreaux de 8 px : dit si une flamme se trouve en plein jour. */
@@ -82,9 +82,15 @@ class Gpu {
   dropRoom(id: string) { const t = this.rooms.get(id); if (!t) return; for (const x of [t.albedo, t.geo, t.mat, t.sun, t.noon, t.relief, ...t.layers.map(l => l.tex)]) this.gl.deleteTexture(x); this.rooms.delete(id); }
 }
 
+/** Images du lieu suivant, demandées pendant qu'on joue : le noir entre deux lieux n'attend plus le réseau. */
+const avance = new Map<string, Promise<Blob>>();
+async function demander(path: string, priority: RequestPriority = 'auto'): Promise<Blob> { const res = await fetch(import.meta.env.BASE_URL + path, { priority }); if (!res.ok) throw new Error(`image introuvable : ${path}`); return res.blob(); }
+export function devancer(art: RoomArt): void {
+  avance.clear(); for (const p of [art.albedo, art.geo, art.mat, art.sun, ...(art.layers ?? []).map(l => l.image)]) if (p) { const q = demander(p, 'low'); q.catch(() => { avance.delete(p); }); avance.set(p, q); }
+}
 async function loadImage(path: string): Promise<ImageBitmap> {
-  const res = await fetch(import.meta.env.BASE_URL + path); if (!res.ok) throw new Error(`image introuvable : ${path}`);
-  return createImageBitmap(await res.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); // ce sont des données, pas une photo
+  const q = avance.get(path); avance.delete(path);
+  return createImageBitmap(await (q ? q.catch(() => demander(path)) : demander(path)), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); // ce sont des données, pas une photo
 }
 
 function dayMap(sun: ImageBitmap): DayMap {

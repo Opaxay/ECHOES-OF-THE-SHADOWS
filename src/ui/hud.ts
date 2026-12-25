@@ -26,6 +26,8 @@ interface Hint { id: HintId; at: Vec3 | null; ttl: number; age: number; done: bo
 /** La touche d'une invite, quand ce n'est ni la marche ni la visée. */
 const geste = (id: Exclude<HintId, 'move' | 'aim'>) => id === 'helmet' ? 'lantern' : id === 'notch' ? 'rotR' : id;
 
+/** Là, plus rien n'appelle le joueur ailleurs que devant lui. */
+const DERNIERS = new Set(['fond', 'frise', 'rond']);
 export class Hud {
   private time = 0; private bagT = 0; private stay = 0; private sel = 0; private shake = 0;
   private seen = ''; private readonly bump = [0, 0, 0, 0]; private ash: (Shed & { t: number })[] = [];
@@ -126,7 +128,7 @@ export class Hud {
   }
   /** `bare` : un menu est ouvert par-dessus, aucune touche ne doit se deviner derrière. */
   draw(b: Buf, w: HudWorld | null, cam: Vec2, bare = false) {
-    if (w) { this.watch(w); this.sel += (w.player.slot - this.sel) * .3; if (Math.abs(w.player.slot - this.sel) < .02) this.sel = w.player.slot; this.drawBag(b, w); this.livre.watch(w.journal ?? [], !!w.player.frozen, !!w.inEcho); this.livre.draw(b); }
+    if (w) { this.watch(w); this.sel += (w.player.slot - this.sel) * .3; if (Math.abs(w.player.slot - this.sel) < .02) this.sel = w.player.slot; this.drawBag(b, w); this.livre.watch(w.journal ?? [], !!w.player.frozen || DERNIERS.has(w.level?.id ?? ''), !!w.inEcho); this.livre.draw(b); }
     if (!bare) this.drawHint(b, w, cam);
   }
   /** Oublie l'état du sac (changement de lieu) : il ne doit pas surgir tout seul. */

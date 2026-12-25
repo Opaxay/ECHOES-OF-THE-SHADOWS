@@ -1,11 +1,12 @@
 /** ASSEMBLAGE : chargement, titre, jeu, pause, erreurs. Tout le jeu vit dans World ; ici on ne fait que brancher. */
 import { DT, type AudioEngine, type ItemId, type SaveData } from './core/types';
 import type { Level, LevelId } from './levels/api';
-import { EPISODES, episodeOf, loadLevel, opened, type Episode } from './levels/registry';
+import { CACHES } from './levels/episodes';
+import { EPISODES, episodeOf, LEVELS, loadLevel, opened, type Episode } from './levels/registry';
 import { lateChars, loadChars } from './art/chars';
 import { MODELS } from './art/models/index';
 import { createInput } from './input/input';
-import { createRenderer } from './render/index';
+import { createRenderer, devancer } from './render/index';
 import { createUI, type UI } from './ui/index';
 import { brightGain } from './ui/options';
 import { createWorld, type GameWorld, type Progress } from './world/index';
@@ -99,7 +100,10 @@ class Game {
   async open(id: string, checkpoint: string, keep?: Progress) {
     this.phase = 'load'; this.early = null; const level = await loadLevel(id); await this.renderer.loadRoom(level.room.art); await lateChars();
     this.world.enter(level, checkpoint, keep ?? this.world.progress()); this.ui.settle(); this.input.clear(); this.phase = 'play'; this.acc = 0;
+    // une fois installé, les images du lieu suivant arrivent en douce
+    clearTimeout(this.suite); const n = LEVELS[LEVELS.indexOf(id as LevelId) + 1]; if (n && !CACHES.includes(n)) this.suite = window.setTimeout(() => { loadLevel(n).then(l => { devancer(l.room.art); }).catch(() => { /* open() réessaiera, et le dira */ }); }, 6000);
   }
+  private suite = 0;
 
   // ───── temps ─────
   tick() {
