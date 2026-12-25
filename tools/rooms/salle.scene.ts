@@ -126,12 +126,12 @@ function trappeFermee(d: Deco) {
   }
   for (const s of [-1, 1]) { const cx = (x0 + x1) / 2 + s * 7, cy = (y0 + y1) / 2; for (let a = 0; a < 26; a++) { const g = a / 26 * 6.283, X = Math.round(cx + Math.cos(g) * 3.4), Y = Math.round(cy + Math.sin(g) * 2.6); d.put(X, Y + 1, M.suie, .1, 0, .9, 0); d.put(X, Y, M.cuivre, .74 - Math.sin(g) * .16, 0, .9, 1); } }
 }
-/** Le trou de la souffleuse : quatre planches de fond, un banc, la marque de son dos. Sa paroi est chaulée : c'est un écran. */
+/** Le trou de la souffleuse, ouvert dans le plancher et dans la face de la scène. Sa paroi est chaulée de frais, presque unie : c'est un écran, et ce qu'on y montre est petit. */
 export function trou(d: Deco) {
-  const { x0, x1, y0, y1, h } = G.trou, m = mur(M.chaux);
+  const { x0, x1, y0, y1, h } = G.trou, m = mur(M.chaux), cuivre = (x: number, y: number, b: number) => d.put(x, y, M.cuivre, (b === 0 ? .8 : b === 2 ? .24 : .5) + (noise(x * .4, y * .4, 9) - .5) * .3 - ((x + y) % 17 === 0 ? .25 : 0), 0, .95, 0);
   d.carve(x0 - 4, y0 - 4, x1 + 4, S);
-  for (let y = y0 - 3; y < S; y++) for (let x = x0 - 4; x < x1 + 4; x++) { const b = Math.min(x - x0 + 4, x1 + 3 - x, y - y0 + 3); if (x < x0 || x >= x1 || y < y0 || y >= y1) d.put(x, y, M.cuivre, (b === 0 ? .8 : b === 2 || y === y0 - 1 ? .24 : .5) + (noise(x * .4, y * .4, 9) - .5) * .3 - ((x + y) % 17 === 0 ? .25 : 0), 0, .95, 0); }
-  d.face(y1, x0, x1, 0, h, m, (x, z) => { const u = (x - x0) % 21, v = z / 13 | 0, j = z % 13 === 0, coin = Math.min(x - x0, x1 - 1 - x); return { t: .66 + grain(x, z, v * 7) * .4 - (j ? .16 : 0) - smooth(9, 0, coin) * .16 - smooth(34, 40, z) * .3 - (u === 3 && z % 13 === 6 ? .2 : 0), nx: coin < 3 ? (x < A ? .5 : -.5) : 0 }; });
+  for (let y = y0 - 3; y < y1 + 3; y++) for (let x = x0 - 4; x < x1 + 4; x++) if (x < x0 || x >= x1 || y < y0 || y >= y1) cuivre(x, y, y === y0 - 1 ? 2 : Math.min(x - x0 + 4, x1 + 3 - x, y - y0 + 3, y1 + 2 - y));
+  d.face(y1, x0, x1, 0, h, m, (x, z) => { const u = (x - x0) % 28, v = z / 18 | 0, j = z % 18 === 0, coin = Math.min(x - x0, x1 - 1 - x); return { t: .8 + grain(x, z, v * 7) * .2 - (j ? .07 : 0) - smooth(7, 0, coin) * .12 - smooth(h - 7, h, z) * .2 - (u === 3 && z % 18 === 8 ? .1 : 0), nx: coin < 3 ? (x < A ? .5 : -.5) : 0 }; });
 }
 /** Le bord de la scène : un jonc de cuivre, et les coquilles de rampe, vues de dos, éteintes depuis longtemps. */
 export function rampe(d: Deco) {

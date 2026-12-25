@@ -114,7 +114,7 @@ export default function cour(): Level {
 
   // ───── la corde à linge ─────
   const place = (u: number) => ({ x: C.ax + (C.bx - C.ax) * u, y: C.ay + (C.by - C.ay) * u, z: C.z - 43 - Math.sin(Math.PI * u) * 4 });
-  function suspendre() { const c = place(q = CORDE.repos); manteau = w.addObject('grand_manteau', c, 0, 0, { pickable: false }); }
+  function suspendre() { const c = place(q = CORDE.repos); manteau = w.addObject('manteau_linge', c, 1, 0, { pickable: false }); }
   function lacher() { if (!tenue) return; tenue = false; tenueT = 0; for (const b of brins) b.alpha = 0; son('rope', POULIE, .5, .8); }
   function tirer(dt: number) {
     const p = w.player, d = ecart(p.pos, POULIE);

@@ -23,7 +23,7 @@ const ETAPES = [[1190, 'rue'], [1836, 'cour'], [2494, 'gradins']] as const;
 
 export default (): Level => {
   const room = { ...MURS, solids: [...MURS.solids], voids: MURS.voids, spawn: { ...MURS.spawn, ouvert: { x: G.empreintes.x, y: G.empreintes.y } } };
-  let w!: World, t = 0, mains: Mains, gens: Gens, ville: ImageVille, grille: DrawSprite, occupe = false, parti = false, ouvert = false, coeur = 0, perche = -1, rails = 6, nonNoir = 0, debout = 0, hesite = 0, ferme = false, haute = false, avant = 0, place = 0, vuFosse = false, mere: Puppet | null = null, presse = false, chien: Puppet | null = null;
+  let w!: World, t = 0, mains: Mains, gens: Gens, ville: ImageVille, grille: DrawSprite, occupe = false, parti = false, ouvert = false, coeur = 0, perche = -1, rails = 6, nonNoir = 0, debout = 0, ferme = false, haute = false, avant = 0, place = 0, vuFosse = false, mere: Puppet | null = null, presse = false, chien: Puppet | null = null;
   interface Volet { c: Croisee; s: DrawSprite | null; etat: 'ouvert' | 'claque' | 'clos' | 'filet' | 'veille' | 'eteint'; dans: number }
   /** La lampe qu'on n'a pas su éteindre, à l'épisode 3 : elle ne se cache pas, elle attend. Notre passage suffit. Si elle dort déjà, il n'y a pas de fenêtre. */
   const SOUFFRANTE = 'e3';
@@ -111,8 +111,6 @@ export default (): Level => {
       // sans la lampe, passé la porte, il n'y a plus de monde : il s'arrête, et se retourne vers elle
       if (!l.carried && !occupe && x > NOIR && lampe.x < NOIR) { p.pos.x = NOIR; p.vel.x = Math.min(0, p.vel.x); if ((nonNoir -= dt) <= 0) { nonNoir = 9; w.run((function* () { p.frozen = occupe = true; p.facing = 'w'; w.camera.focus = { x: (x + lampe.x) / 2, y: hautCamera(x) + 135 }; yield 1.5; w.camera.focus = null; p.frozen = occupe = false; })()); } } else nonNoir = Math.max(0, nonNoir - dt * .5);
       if (!place && !vuFosse && !w.flags.murs_pont && x > 610 && x < F.x0) { vuFosse = true; w.checkpoint('fosse'); }
-      // qui n'a jamais posé sa lampe voit la touche, une fois
-      if (!mains.tient && l.carried && x > 640 && x < F.x0 && (hesite += dt) > 12) w.hint('lantern');
       for (let i = 0; i < ETAPES.length; i++) if (x > ETAPES[i]![0] && place < i + 2 && l.carried) { place = i + 2; w.checkpoint(ETAPES[i]![1]); }
       voletsBouger(dt);
       // ── ceux qui rentrent avec nous ──
@@ -130,7 +128,7 @@ export default (): Level => {
       // la lampe monte, toutes les ombres de la ville descendent ; elle redescend, elles se relèvent
       const monte = l.carried && l.lit && !p.veiled ? w.raise : 0; if (x > G.x0 + 60 && !haute && monte > .16 && monte > avant) { haute = true; w.audio.sfx('ombres_plongent', { takes: [1] }); } else if (haute && monte < .86 && monte < avant) { haute = false; if (x > G.x0 + 60) w.audio.sfx('ombres_plongent', { takes: [2] }); } avant = monte;
       if (!ferme && x > G.x0 + 104) w.run(fermer());
-      if (ferme && !ouvert && !occupe && loin(p.pos, G.empreintes) < 14 && !w.input.move.x && !w.input.move.y) { if ((debout += dt) > .35 && loin(p.pos, G.empreintes) > .8) w.run((function* () { occupe = p.frozen = true; yield* aller(G.empreintes.x, G.empreintes.y, 40); p.facing = 'n'; son('step_stone', p.pos, .5, .7); coeur = 1.25; p.frozen = occupe = false; })()); if (debout > 9) w.hint('raise'); } else debout = 0;
+      if (ferme && !ouvert && !occupe && loin(p.pos, G.empreintes) < 14 && !w.input.move.x && !w.input.move.y) { if ((debout += dt) > .35 && loin(p.pos, G.empreintes) > .8) w.run((function* () { occupe = p.frozen = true; yield* aller(G.empreintes.x, G.empreintes.y, 40); p.facing = 'n'; son('step_stone', p.pos, .5, .7); coeur = 1.25; p.frozen = occupe = false; })()); } else debout = 0;
       if (ouvert && !occupe && !parti && Math.abs(x - G.grille.x) < 24 && p.pos.y < G.n + 17 && w.input.move.y < -.3) w.run(partir());
     },
     onUse(_, id) { if (!occupe && id.startsWith('pied')) w.run(seTenir(+id.slice(4))); },

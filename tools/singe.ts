@@ -12,6 +12,7 @@ import { createInput } from '../src/input/input';
 import type { Level } from '../src/levels/api';
 import arche from '../src/levels/arche';
 import atelier from '../src/levels/atelier';
+import foyer from '../src/levels/foyer';
 import murs from '../src/levels/murs';
 import coulisses from '../src/levels/coulisses';
 import attelage from '../src/levels/attelage';
@@ -44,7 +45,7 @@ import { rang } from '../tests/grenier.robot';
 import { bodies } from '../tests/world.kit';
 
 /** `vent` : ce que le vent balance, et qui a le droit de bouger seul. `tendu` : ce qu'un lieu garde sans que ce soit un objet posé. */
-const LIEUX: Record<string, { make: () => Level; bag: ItemId[]; vent?: string[]; tendu?: (w: GameWorld) => string[] }> = { coulisses: { make: coulisses, bag: [] }, route: { make: route, bag: [] }, attelage: { make: attelage, bag: [] }, fenetre: { make: fenetre, bag: [] }, grenier: { make: grenier, bag: [] }, dessous: { make: dessous, bag: ['mannequin'], tendu: w => w.checkpointId === 'porte' ? ['mannequin'] : [] }, fonderie: { make: fonderie, bag: ['habit'], tendu: w => w.flags.fonderie ? ['habit', 'seau'] : [] }, cour: { make: cour, bag: [], tendu: w => w.objects.some(o => o.model === 'grand_manteau' && !w.pickable(o)) ? ['grand_manteau'] : [], vent: ['grand_manteau', 'barque', 'tas_barque', 'lampe_fenetre'] }, puits: { make: puits, bag: [] }, lavoir: { make: lavoir, bag: ['balle', 'chaise', 'manteau'] }, seuil: { make: seuil, bag: ['seau', 'manteau', 'chaise', 'balle'] }, dehors: { make: dehors, bag: ['manteau'] }, arche: { make: arche, bag: ['manteau', 'chaise'] }, toits: { make: toits, bag: [], vent: ['cage'], tendu: w => w.flags.toits_drap ? ['drap'] : [] }, dortoir: { make: dortoir, bag: [] }, murs: { make: murs, bag: [] }, atelier: { make: atelier, bag: [], vent: ['grand_cerfvolant'], tendu: w => w.objects.filter(o => !w.pickable(o)).map(o => o.model) }, porte: { make: porte, bag: ['grand_cerfvolant', 'bobine'], vent: ['grand_cerfvolant'], tendu: w => w.objects.filter(o => !w.pickable(o)).map(o => o.model) }, lampes: { make: lampes, bag: [] }, salle: { make: salle, bag: ['mannequin', 'cape_theatre', 'perche'] } };
+const LIEUX: Record<string, { make: () => Level; bag: ItemId[]; vent?: string[]; tendu?: (w: GameWorld) => string[] }> = { foyer: { make: foyer, bag: [] }, coulisses: { make: coulisses, bag: [] }, route: { make: route, bag: [] }, attelage: { make: attelage, bag: [] }, fenetre: { make: fenetre, bag: [] }, grenier: { make: grenier, bag: [] }, dessous: { make: dessous, bag: ['mannequin'], tendu: w => w.checkpointId === 'porte' ? ['mannequin'] : [] }, fonderie: { make: fonderie, bag: ['habit'], tendu: w => w.flags.fonderie ? ['habit', 'seau'] : [] }, cour: { make: cour, bag: [], tendu: w => w.objects.some(o => o.model === 'grand_manteau' && !w.pickable(o)) ? ['grand_manteau'] : [], vent: ['grand_manteau', 'barque', 'tas_barque', 'lampe_fenetre'] }, puits: { make: puits, bag: [] }, lavoir: { make: lavoir, bag: ['balle', 'chaise', 'manteau'] }, seuil: { make: seuil, bag: ['seau', 'manteau', 'chaise', 'balle'] }, dehors: { make: dehors, bag: ['manteau'] }, arche: { make: arche, bag: ['manteau', 'chaise'] }, toits: { make: toits, bag: [], vent: ['cage'], tendu: w => w.flags.toits_drap ? ['drap'] : [] }, dortoir: { make: dortoir, bag: [] }, murs: { make: murs, bag: [] }, atelier: { make: atelier, bag: [], vent: ['grand_cerfvolant'], tendu: w => w.objects.filter(o => !w.pickable(o)).map(o => o.model) }, porte: { make: porte, bag: ['grand_cerfvolant', 'bobine'], vent: ['grand_cerfvolant'], tendu: w => w.objects.filter(o => !w.pickable(o)).map(o => o.model) }, lampes: { make: lampes, bag: [] }, salle: { make: salle, bag: ['mannequin', 'cape_theatre', 'perche'] } };
 const ACTIONS = ['use', 'lantern', 'bell', 'veil', 'raise', 'sprint', 'rotR', 'rotL', 'flip', 'slot1', 'slot2', 'slot3', 'slot4', 'cancel'] as const;
 
 type Aide = (r: Robot, w: GameWorld, input: ReturnType<typeof createInput>, libre: () => void) => void;
@@ -130,8 +131,15 @@ const SOLUTION: Record<string, Aide> = {
     }
     for (let k = 0; k < 3; k++) { r.tap('use'); r.wait(2); libre(); r.wait(.5); }
   },
+  foyer: (r, w, input, libre) => {
+    r.stow(); const dehors = () => w.player.pos.y > 400;
+    if (dehors() && w.checkpointId === 'start') { r.until(() => w.puppets.has('elle') || !!w.hotspots.find(h => h.id === 'porte')?.enabled, 12); if (!w.puppets.has('elle')) { r.walkTo(408, 588, { near: 5 }); r.use('porte'); r.until(() => w.puppets.has('elle') && !w.player.frozen, 25); } r.walkTo(380, 580, { near: 4 }); r.until(() => w.checkpointId === 'ouverte', 60); libre(); }
+    if (dehors()) { r.walkTo(408, 582, { near: 4 }); pousse(r, input, -1, () => !dehors(), 14); libre(); r.wait(2); }
+    if (!w.lantern.carried) r.takeLantern(); r.walkTo(309, 302, { near: 6 }); if (w.checkpointId !== 'trappe') { r.use('trappe'); r.until(() => w.checkpointId === 'trappe' && !w.player.frozen, 60); } r.walkTo(309, 300, { near: 5 }); pousse(r, input, -1, () => w.player.frozen, 4); r.wait(6); libre();
+  },
   murs: (r, w, input, libre) => {
-    r.stow(); const n = (x: number) => w.room.screens.find(q => x < q.x1 + 20)?.y ?? 286, va = (x: number) => { const s = Math.sign(x - w.player.pos.x); for (let q = w.player.pos.x; Math.abs(x - q) > 60;) { q += 60 * s; r.walkTo(q, n(q) + 24, { near: 6 }); } r.walkTo(x, n(x) + 24, { near: 4 }); };
+    // tout droit, au joystick : chercher son chemin dans une image aussi longue coûte trop cher
+    r.stow(); const n = (x: number) => w.room.screens.find(q => x < q.x1 + 20)?.y ?? 286, va = (x: number) => { for (let k = Math.abs(x - w.player.pos.x) * 3 + 300; k > 0 && Math.abs(x - w.player.pos.x) > 3; k--) { const q = w.player.pos; input.injectMove({ x: Math.sign(x - q.x), y: Math.max(-1, Math.min(1, (n(q.x) + 26 - q.y) / 12)) }); r.step(1); } input.injectMove({ x: 0, y: 0 }); r.step(1); };
     const f = w.flags, seul = () => !f.murs_pont && w.player.pos.x < 800; if (seul()) { r.takeLantern(); va(690); r.putLantern(704, 268); r.wait(1); r.walkTo(740, 246, { near: 3 }); r.wait(1); r.walkTo(880, 246, { near: 4 }); }
     if (!w.lantern.carried) { va(w.lantern.pos.x); r.takeLantern(); } va(2760); r.wait(3); if (w.checkpointId !== 'ouvert') { r.walkTo(2840, 308, { near: 3 }); r.wait(1); for (let i = 0; i < 2; i++) { r.press('raise', true); r.wait(.7); r.press('raise', false); r.wait(.5); } r.until(() => w.checkpointId === 'ouvert', 40); r.wait(1); }
     r.walkTo(2840, 300, { near: 3 }); pousse(r, input, -1, () => w.player.frozen, 4); r.wait(3); libre();

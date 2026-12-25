@@ -96,6 +96,7 @@ export function buildScene(w: GameWorld, a: number): Scene {
   if (t && !w.inSnuff && !under) {
     const o = t.kind === 'object' ? w.object(t.uid) : t.kind === 'lamp' ? w.lampes.get(t.id)?.prop : t.kind === 'brazier' ? w.objects.find(q => { const b = w.braziers.find(k => k.id === t.id); return b && q.model === (b.model ?? 'brasero') && q.pos.x === b.pos.x && q.pos.y === b.pos.y; }) : null;
     const f = o && vox(o); if (o && f) sprites.push({ frame: rim(f), x: o.pos.x, y: o.pos.y, z: o.pos.z + (w.lifts.get(o.uid) ?? 0), alpha: .8 + .2 * Math.sin(w.time * 5) });
+    if (t.kind === 'lantern' && c) { const f = clipFrame(c.hero, w.lantern.lit ? 'lantern_lit' : 'lantern_out', null, w.time); if (f) sprites.push({ frame: rim(f), ...w.lantern.pos, alpha: .8 }); }
     if (t.kind === 'hotspot') { const k = w.hotspots.find(q => q.id === t.id); if (k) sprites.push({ frame: SPARK, x: k.x, y: k.y + 1, z: p.z + 34 + Math.round(Math.sin(w.time * 3)) }); }
   }
   // ── deux flammes à portée de main : celle que la touche prendrait se devine ──

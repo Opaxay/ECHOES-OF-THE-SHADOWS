@@ -267,7 +267,7 @@ De gauche à droite, la lampe à la main. Cotes : `murs.room.ts` ; la ville : `m
   Un vide de 7 px au mur ou un recouvrement de 12 px sont acceptés (`TOUCHE`). Partie de peur (`rue` < 0 ou grâce < -.2) : elles ne se tendent que si la lampe est posée et qu'on s'en écarte de 30 px. Lampe reprise avant d'avoir traversé : tout se défait.
 - **Sans la lampe** on ne passe pas x 966.
 - **Les dessins** : « agir » sur les deux pieds au sol. Facultatif, ne change rien.
-- **La grille** : se tenir sur la dalle (2840, 306), il s'y cale seul ; lever la lampe deux fois de suite. Voilée, ou depuis un autre endroit, la ville bouge mais ne répond pas. Icône de la touche après 9 s sur la dalle.
+- **La grille** : se tenir sur la dalle (2840, 306), il s'y cale seul ; lever la lampe deux fois de suite. Voilée, ou depuis un autre endroit, la ville bouge mais ne répond pas.
 - **Qui est là** (`murs.gens.ts`, `murs.ts`) : `rue`, `cour`, `acteur`, `salle`, `souffrant`, `puits_chien`, `seuil`. Aucun ne ferme le passage ; sans aucun drapeau, quatre passants au fossé.
 - `tests/murs.test.ts` ; `FINIR=1 npx tsx tools/singe.ts murs 0-9 3`. Le joueur fou signale `shutter_open` répété : c'est la réponse de la ville.
 

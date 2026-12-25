@@ -91,13 +91,13 @@ export class Hero {
       if (p.veiled && !veiled) this.play('veil', .4, () => { w.sfx('lantern_veil', p.pos, { gain: soft }); }); else if (veiled && !p.veiled) w.sfx('lantern_veil', p.pos, { rate: 1.25, gain: .6 * soft });
       if (p.raised && !raised) { this.play('raise', .35); w.sfx('lantern_raise', p.pos); } else if (raised && !p.raised) w.sfx('lantern_lower', p.pos);
     }
-    const m = can ? inp.move : { x: 0, y: 0 }, push = Math.hypot(m.x, m.y);
+    const m = can ? inp.move : { x: 0, y: 0 }, push = Math.hypot(m.x, m.y), lead = can && push < .15 && this.mode === 'walk' ? w.hand.lead : null;
     if (push < .3 || inp.device !== 'pad') this.dash = false; else if (inp.pressed('sprint')) this.dash = !this.dash;
     this.running = push > .5 && !p.veiled && !p.raised && (this.dash || (inp.device !== 'pad' && inp.held('sprint')));
     if (this.mode === 'plunge') this.plunge();
     else if (this.mode === 'fall') this.fall(dt);
     else if (this.mode === 'climb') this.climb(dt, m);
-    else this.walk(dt, m);
+    else this.walk(dt, lead ?? m, !!lead);
     const h = HAND[p.facing]; this.hand.x = damp(this.hand.x, h.x, 14, dt); this.hand.y = damp(this.hand.y, h.y, 14, dt);
     const g = this.gesture; if (g) { g.t += dt; if ((g.name === 'veil' && !p.veiled) || (g.name === 'raise' && !p.raised)) this.gesture = null; else { if (g.t >= g.at) this.touchdown(); if (g.t >= g.dur && this.gesture === g) this.gesture = null; } }
     this.animate(dt); this.wet = Math.max(0, this.wet - dt);
@@ -113,9 +113,10 @@ export class Hero {
     if (now !== up) { l.t = 0; if (now) l.again = false; } return now;
   }
 
-  private walk(dt: number, m: Vec2) {
+  /** `led` : la main l'emmène d'un pas vers ce qu'on a montré ; il ne monte à rien de lui-même */
+  private walk(dt: number, m: Vec2, led: boolean) {
     const p = this.p, w = this.w, mag = Math.min(1, Math.hypot(m.x, m.y));
-    if (mag > .05 && this.grabLadder(m)) return;
+    if (mag > .05 && !led && this.grabLadder(m)) return;
     const mat = w.floorAt(p.pos.x, p.pos.y);
     const top = (p.veiled ? SPEED.veil : p.raised ? SPEED.raise : this.running ? SPEED.run : SPEED.walk) * (mat === 'water' ? .82 : 1);
     // la profondeur est raccourcie par la vue 3/4 : à vitesse égale, monter semblerait courir

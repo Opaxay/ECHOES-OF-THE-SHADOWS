@@ -59,6 +59,11 @@ export class Plume {
   ligne(pts: P[]) { for (let i = 1; i < pts.length; i++) this.trait(pts[i - 1]!, pts[i]!); }
   point(a: P) { this.c.pixel(Math.floor(this.X(a)), Math.floor(this.Y(a))); }
   ajour(a: P, v = 255) { this.c.ajour(this.X(a), this.Y(a), v); }
+  /** un grand jour rectangulaire découpé dans une pièce déjà peinte : `f` rend sa clarté 0..255, (u, v) de 0 à 1 depuis le coin `a` */
+  jour(a: P, b: P, f: (u: number, v: number) => number) {
+    const x0 = Math.round(Math.min(this.X(a), this.X(b))), x1 = Math.round(Math.max(this.X(a), this.X(b))), y0 = Math.round(Math.min(this.Y(a), this.Y(b))), y1 = Math.round(Math.max(this.Y(a), this.Y(b)));
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) this.c.ajour(x, y, f((x - x0 + 0.5) / (x1 - x0), (y1 - y - 0.5) / (y1 - y0)));
+  }
   /** dentelle entre deux points */
   galon(a: P, b: P, pas = 2, v = 255) { this.c.galon(this.X(a), this.Y(a), this.X(b), this.Y(b), pas, v); }
   /**

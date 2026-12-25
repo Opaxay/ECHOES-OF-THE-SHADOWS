@@ -4,7 +4,7 @@ import type { SaveData } from '../src/core/types';
 import { MODELS } from '../src/art/models/index';
 import { createInput } from '../src/input/input';
 import attelage from '../src/levels/attelage';
-import { AIGUILLE, BUTE, CHEVET, CLOCHE, CRANS, masse, PASSAGE, queue, TRAVERSE } from '../src/levels/attelage.room';
+import { AIGUILLE, arret, ARRETS, BUTE, CHEVET, CLOCHE, CRANS, masse, PASSAGE, POSTE, queue, suivant, TRAVERSE } from '../src/levels/attelage.room';
 import { createWorld } from '../src/world/index';
 import { quietAudio } from '../src/world/quiet';
 import { Robot } from '../src/world/robot';
@@ -15,8 +15,13 @@ function start(point = 'start', flags: Record<string, number> = {}, grace = 0) {
   const w = createWorld({ audio, input, models: MODELS, onSave: d => { saves.push(structuredClone(d)); }, onGoto: (l, c) => { gone.push(`${l}:${c}`); } }), niveau = attelage(), fin = niveau.onSnuffed; let defaits = 0, pris = 0; niveau.onFaded = () => { defaits++; }; niveau.onSnuffed = q => { fin?.(q); pris++; };
   w.enter(niveau, point, { bag: [], grace, flags: { ...flags }, journal: [], playSeconds: 0 }); const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); } }); r.wait(.4);
   const cran = () => w.flags.at_cran ?? 0, gardes = () => w.watchers.filter(v => v.id.startsWith('haleur'));
-  /** Se cacher : à l'écart, voilé, sans un bruit, tant que quelqu'un cherche. */
-  const cache = () => { r.until(() => gardes().length > 0, 7); const p = w.player.pos, v = gardes()[0], s = v && v.pos.x > p.x ? -1 : 1; r.walkTo(p.x + s * 74, 298, { near: 4 }); r.press('veil', true); const t0 = w.time; r.until(() => !gardes().length, 45); r.press('veil', false); r.wait(.2); return w.time - t0; };
+  /** Laisser passer ce que le coup a réveillé : un, on s'écarte ; deux, on passe sous celui du rail pendant que l'autre longe le bord ; un en travers, on passe quand il est de l'autre côté. Rend le temps resté caché sans rien faire. */
+  const cache = () => {
+    if (!r.until(() => gardes().length > 0, 8)) return 0; const p = w.player.pos, v = gardes()[0]!;
+    if (v.path.length > 1) { r.walkTo(POSTE.x - 92, 304, { near: 4 }); r.until(() => v.anim === 'listen' && v.pos.y < 250, 12); r.walkTo(POSTE.x + 80, 306, { near: 5 }); return 0; }
+    if (gardes().length > 1) { r.wait(1.6); const [bas, haut] = [...gardes()].sort((a, b) => b.pos.y - a.pos.y) as [typeof v, typeof v], s = Math.sign(haut.pos.x - bas.pos.x); r.walkTo(p.x + s * 130, 306, { near: 4 }); } else r.walkTo(p.x + (v.pos.x > p.x ? -74 : 74), 298, { near: 4 });
+    r.press('veil', true); const t0 = w.time; r.until(() => gardes().every(q => q.state === 'retour' || q.state === 'script'), 45); const seul = w.time - t0; r.until(() => !gardes().length, 20); r.press('veil', false); r.wait(.2); return seul;
+  };
   /** Dans l'ombre de celui qui rentre, à pas de loup. */
   const suivre = (d = 48) => {
     r.press('veil', true); const vu = r.until(() => gardes()[0]?.state === 'retour', 45); let n = 0;
@@ -25,7 +30,7 @@ function start(point = 'start', flags: Record<string, number> = {}, grace = 0) {
   };
   const sortir = () => { r.walkTo(1790, 236, { near: 4 }); r.walkTo(PASSAGE.x - 6, 190, { near: 4, seconds: 6 }); input.injectMove({ x: .1, y: -1 }); const ok = r.until(() => gone.length > 0, 6); input.injectMove({ x: 0, y: 0 }); return ok; };
   /** Tous les pas qui restent, en marchant avec eux. */
-  const mener = () => { let n = 0; while (cran() < CRANS && n++ < 12) { r.walkTo(queue(Math.min(CRANS, cran() + 1)) + 300, 270, { near: 4 }); r.ring(); r.wait(2.4); cache(); } };
+  const mener = () => { const l: number[] = []; let n = 0; while (cran() < CRANS && n++ < 12) { const vers = suivant(cran()); r.walkTo(queue(vers) + 300, 270, { near: 4 }); r.ring(); r.until(() => cran() === vers, 9); expect(cran()).toBe(vers); l.push(cache()); } return l; };
   const lever = (n = 2, s = .8) => { for (let i = 0; i < n; i++) { r.press('raise', true); r.wait(s); r.press('raise', false); r.wait(.5); } }, voiler = (s = 1.1) => { r.press('veil', true); r.wait(s); r.press('veil', false); r.wait(.1); };
   const rendre = () => { for (let i = 0; i < 3; i++) { r.use('cloche'); r.wait(1.2); } r.walkTo(CHEVET.x + 4, CHEVET.y, { near: 3 }); }, toc = (n = 3, f = 24) => { r.use('bois'); for (let i = 1; i < n; i++) { r.step(f - 2); r.tap('use'); } r.wait(.9); };
   return { w, r, sons, saves, gone, input, cran, gardes, cache, suivre, sortir, mener, lever, voiler, rendre, toc, defaits: () => defaits, pris: () => pris };
@@ -36,7 +41,7 @@ describe('le Grand Éteignoir', { timeout: 180_000 }, () => {
   it('le chemin entier', () => {
     const j = start(), { w, r } = j, t0 = w.time; r.walkTo(230, 470, { near: 4 }); r.walkTo(340, 262, { near: 4 }); expect(w.checkpointId).toBe('masse'); r.ring(); r.wait(2.4); expect(j.cran()).toBe(1); r.walkTo(330, 304, { near: 3 });
     expect(j.suivre()).toBe(true); expect(w.shade(w.player.pos)).toBeGreaterThan(.95); expect(w.player.pos.x).toBeGreaterThan(queue(1) - 30); r.walkTo(queue(1) + 70, 280, { near: 4 }); expect(w.checkpointId).toBe('file');
-    expect(r.use('levier')).toBe(true); r.wait(1.4); expect(w.flags.at_aig).toBe(1); j.mener(); expect(j.cran()).toBe(CRANS); expect(j.sortir()).toBe(true); expect(j.gone).toEqual(['fenetre:start']); expect([j.defaits(), j.pris()]).toEqual([0, 0]); expect(w.flags.vieil_eteigneur).toBe(-1); expect(w.grace).toBeLessThan(0); console.log('durée du robot', Math.round(w.time - t0), 's');
+    expect(r.use('levier')).toBe(true); r.wait(1.4); expect(w.flags.at_aig).toBe(1); const seul = j.mener(); expect(seul.length).toBe(ARRETS.length - 2); for (const s of seul) expect(s, 'attente, caché').toBeLessThan(8.5); expect(j.cran()).toBe(CRANS); expect(j.sortir()).toBe(true); expect(j.gone).toEqual(['fenetre:start']); expect([j.defaits(), j.pris()]).toEqual([0, 0]); expect(w.flags.vieil_eteigneur).toBe(-1); expect(w.grace).toBeLessThan(0); console.log('durée du robot', Math.round(w.time - t0), 's ; caché', seul.map(s => s.toFixed(1)).join(' '));
     // aucun son du lieu ne se répète à moins de deux secondes (les pas, la cloche et les gestes sont au joueur)
     const mien = /^(step_|bell$|lantern_|knock|watcher_|sun_|cape|crow|ping|choice_low|breath|item_)/, vus = new Map<string, number>(); for (const s of j.sons) if (!mien.test(s.id)) { const a = vus.get(s.id); if (a !== undefined) expect(s.t - a, s.id + ' à ' + s.t.toFixed(1)).toBeGreaterThan(1.9); vus.set(s.id, s.t); }
   });

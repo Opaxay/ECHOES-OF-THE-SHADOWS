@@ -94,7 +94,8 @@ export class Hud {
   private performed(id: HintId) { const i = this.input; return id === 'move' ? Math.hypot(i.move.x, i.move.y) > .3 : id === 'aim' ? Math.hypot(i.aimStick.x, i.aimStick.y) > .3 || i.pointer.moved : i.pressed(geste(id)) || id === 'notch' && i.pressed('rotL') || (id === 'slotNext' || id === 'slotPrev') && (['slot1', 'slot2', 'slot3', 'slot4', 'slotNext', 'slotPrev'] as const).some(a => i.pressed(a)); }
 
   private drawHint(b: Buf, w: HudWorld | null, cam: Vec2) {
-    const h = this.hint; if (!h) return; const { input } = this, pad = input.device === 'pad', kind = this.options.pad === 'auto' ? input.padKind : this.options.pad, t = h.age;
+    const h = this.hint; if (!h) return; if (h.id === 'cancel' && !h.done && w && !w.inEcho && !w.hand?.out) h.ttl = 0; // main vide, plus rien à ranger
+    const { input } = this, pad = input.device === 'pad', kind = this.options.pad === 'auto' ? input.padKind : this.options.pad, t = h.age;
     const at = h.at ?? (w ? { x: w.player.pos.x, y: w.player.pos.y, z: w.player.z + 36 } : null), sx = at ? at.x - cam.x : 240, sy = at ? at.y - at.z - cam.y : 230;
     const k = easeOut(t / .3) * (1 - smooth(0, 1, h.out)), rise = h.done ? Math.round(h.out * 5) : 0, bob = Math.sin(t * 2.4) > .3 ? 1 : 0;
     // appui, relâche : une respiration, tenue longue pour les gestes maintenus

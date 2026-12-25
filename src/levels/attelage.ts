@@ -1,21 +1,22 @@
 /**
  * LE GRAND ÉTEIGNOIR. Solution et vérité du lieu : docs/SPOILERS_HISTOIRE.md, épisode 6, lieu 2. Cotes : attelage.room.ts ; pays : plaine.ts ; la foule : attelage.file.ts ; ceux qui se réveillent : attelage.gardes.ts.
- * Tout découle de trois règles, sans étape ni verrou : un coup fait avancer d'un pas la masse, la file et leurs ombres ; il réveille quelqu'un ; au soleil on ne tient pas plus de SOLEIL secondes.
+ * Tout découle de trois règles, sans étape ni verrou : un coup fait avancer jusqu'au prochain arrêt la masse, la file et leurs ombres ; il réveille quelqu'un ; au soleil on ne tient pas plus de SOLEIL secondes.
+ * Les pas vont croissant (1, 2, 1, 3 tirées), et aucun ne ressemble au précédent : `reveil` choisit qui se détache.
  */
 import type { DrawSprite, Frame, RGB, Vec2 } from '../core/types';
 import type { Attelage, Level, Script, World } from './api';
 import { corde, ECRASES, LAMES, LEVIER } from './attelage.dessins';
-import { corpsDe, File, SANGLE } from './attelage.file';
+import { corpsDe, DEBOUT, File, SANGLE } from './attelage.file';
 import { Gardes } from './attelage.gardes';
 import { imageMasse } from './attelage.masse';
-import { AIGUILLE, ATTELAGE, BANDE, BUTE, CHEVET, CLOCHE, COULOIR, CRANS, crete, FILE, FOYER, grosseur, LONGE, masse, MAT, ombreFile, PASSAGE, petit, queue, TRANCHES, TRAVERSE, VIEUX } from './attelage.room';
+import { AIGUILLE, arret, ARRETS, ATTELAGE, BANDE, BUTE, CHEVET, CLOCHE, COULOIR, CRANS, crete, FILE, FOYER, grosseur, LONGE, masse, MAT, ombreFile, PAS, PASSAGE, petit, POSTE, queue, suivant, TRANCHES, TRAVERSE, VIEUX } from './attelage.room';
 import { air, equipage, soleil, versSoleil } from './plaine';
 import { pendant } from './seuil.echos';
 
 const BLANC: RGB = [.93, .87, .76], NOIR: RGB = [0, 0, 0];
 /** Moins que sur la route : il a grossi. À la course, 207 px ; de la masse à la file il y en a 270. */
 const SOLEIL = 2.3;
-/** Un pas : les chaînes se tendent (0,35), puis la masse glisse. */
+/** Une tirée : les chaînes se tendent (0,35), puis la masse glisse. */
 const PAS_S = 1.7;
 /** Ce qu'il reste à faire à son chevet. */
 type Veille = 'non' | 'sonne' | 'frappe' | 'leve' | 'finie';
@@ -24,7 +25,7 @@ const borne = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lisse = 
 export default function attelage(): Level {
   const bande = { ...ATTELAGE.frames![0]!, bounds: { ...ATTELAGE.frames![0]!.bounds! } }, room = { ...ATTELAGE, art: { ...ATTELAGE.art, layers: ATTELAGE.art.layers!.map(l => ({ ...l })) }, solids: [...ATTELAGE.solids], spawn: { ...ATTELAGE.spawn }, frames: [bande, ...ATTELAGE.frames!.slice(1)] }, rang = room.art.layers[2]!;
   let w!: World, m!: Attelage, file!: File, gardes!: Gardes, sprite!: DrawSprite, levier!: DrawSprite, lames!: DrawSprite, place!: DrawSprite, vides: DrawSprite[] = [], choses: DrawSprite[] = [], corps!: DrawSprite, sienne!: DrawSprite, vieux: Record<'gisant' | 'part' | 'roule' | 'debout', readonly Frame[]>;
-  let t = 0, n = FILE.sures as number, sursaut = 0, eclat = 9, occupe = false, sorti = false, cote = 0, longe = -9, salut = 0, veille: Veille = 'non', coups = 0, leves = 0, leva = false, voile = 0, attente = 0, pousse = false, debut = 0, frappe = false, haute = false, zone = 'start', souffle = 6, blanc = false;
+  let t = 0, n = FILE.sures as number, sursaut = 0, eclat = 9, occupe = false, sorti = false, cote = 0, longe = -9, salut = 0, veille: Veille = 'non', coups = 0, leves = 0, leva = false, voile = 0, attente = 0, pousse = false, debut = 0, frappe = false, haute = false, zone = 'start', souffle = 6, blanc = false, sonne: Vec2 | null = null, dresses = -9;
 
   const auRang = (): Vec2 => ({ x: borne(w.player.pos.x, queue(m.index), m.at.x + 1100), y: 206 }); // là où la file passe au plus près de lui
   const son = (id: Parameters<World['audio']['sfx']>[0], at: Vec2, gain = 1, rate = 1) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); };
@@ -32,20 +33,24 @@ export default function attelage(): Level {
 
   // ───── les reprises : toujours à l'ombre de la masse ou de la file, où qu'elles en soient ─────
   function replacer() {
-    const c = masse(w.flags.at_cran ?? 0), pente = (c.x - FOYER.x) / (c.y - FOYER.y); room.spawn.masse = { x: c.x + 58 * pente, y: 266 }; room.spawn.start = w.flags.at_cran ? room.spawn.masse : ATTELAGE.spawn.start!;
-    const q = queue(w.flags.at_cran ?? 0); room.spawn.file = { x: q + borne(w.flags.at_ou ?? 60, 40, 600), y: 276 }; room.spawn.tete = { x: Math.min(VIEUX.x - 66, q + 600), y: 284 };
+    // en plein pas, l'abri est celui d'après : on se relève là où l'ombre arrive, pas là d'où elle part
+    const la = m ? m.index : w.flags.at_cran ?? 0, va = m?.moving && !m.held ? suivant(la) : la, c = m ? m.at : masse(la), pente = (c.x - FOYER.x) / (c.y - FOYER.y); room.spawn.masse = { x: c.x + 58 * pente + (va > la ? 30 : 0), y: 266 }; room.spawn.start = va ? room.spawn.masse : ATTELAGE.spawn.start!;
+    const q = queue(va); room.spawn.file = { x: q + borne(w.flags.at_ou ?? 60, 40, 600 - PAS * (va - la)), y: 276 }; room.spawn.tete = { x: Math.min(VIEUX.x - 66, q + 600), y: 284 };
   }
   function reprise(id: string) { const p = w.player.pos; zone = id; w.flags.at_ou = Math.round(p.x - queue(m.index)); replacer(); w.checkpoint(id); }
   /** Là où l'on se tient, à l'ombre : ce que la partie gardera. */
   const ici = () => { const p = w.player.pos, q = queue(m.index); return p.y > 340 && !m.index ? 'start' : p.x > q - 20 && p.y < 340 ? 'file' : 'masse'; };
 
-  // ───── un pas ─────
+  // ───── un pas : une tirée, ou plusieurs d'affilée ─────
+  /** une tirée qui prolonge la précédente : tout est déjà lancé */
+  const suite = () => !ARRETS.includes(m.index);
   function tendre() {
-    file.tous(m.held || bout() ? 'force' : 'tire'); sursaut = 0; son('chaines_tendues', { x: borne(w.player.pos.x, m.at.x + 90, m.at.x + 900), y: 206 });
+    file.tous(m.held || bout() ? 'force' : 'tire'); sursaut = 0; son('chaines_tendues', { x: borne(w.player.pos.x, m.at.x + 90, m.at.x + 900), y: 206 }, suite() ? .5 : 1);
   }
-  function glisser() { son('masse_glisse', m.at); son('foule_pas', auRang()); w.camera.shake(1.6, PAS_S); w.input.rumble(.35, 0, 900); }
+  function glisser() { son('masse_glisse', m.at, suite() ? .9 : 1); son('foule_pas', auRang()); w.camera.shake(1.6, PAS_S); w.input.rumble(.35, 0, 900); }
   function arreter(i: number) {
-    w.flags.at_cran = i; son('masse_arrete', m.at); if (loin(m.at, w.player.pos) < 380) w.camera.shake(3, .3); for (let k = -4; k <= 4; k++) w.burst('dust', { x: m.at.x + k * 22, y: m.at.y + 2, z: 2 }, 2); ecraser(); if (w.shade(w.player.pos) > .9) reprise(ici()); else replacer();
+    for (let k = -4; k <= 4; k++) w.burst('dust', { x: m.at.x + k * 22, y: m.at.y + 2, z: 2 }, 2); ecraser(); if (!ARRETS.includes(i)) return m.pull();
+    w.flags.at_cran = i; son('masse_arrete', m.at); if (loin(m.at, w.player.pos) < 380) w.camera.shake(3, .3); if (w.shade(w.player.pos) > .9) reprise(ici()); else replacer();
   }
   /** Rien ne bouge. Si c'est l'aiguille, la tringle en tremble jusqu'au levier. */
   function* buter(): Script {
@@ -54,9 +59,21 @@ export default function attelage(): Level {
     const loin = !w.flags.at_bute && Math.abs(w.player.pos.x - AIGUILLE.levier.x) > 150; w.flags.at_bute = 1; if (loin) { w.camera.focus = { x: AIGUILLE.x + 150, y: BANDE.vue + 135 }; yield .5; }
     yield* pendant(.9, k => { const x = AIGUILLE.x + 26 + (AIGUILLE.levier.x - AIGUILLE.x - 26) * k; if (Math.random() < .55) w.burst('spark', { x, y: AIGUILLE.tringle, z: 4 }, 1); }); son('gate', AIGUILLE.levier, .6, 1.5); yield* pendant(.5, k => { levier.x = AIGUILLE.levier.x + Math.sin(k * 40) * 1.6 * (1 - k); }); levier.x = AIGUILLE.levier.x; if (loin) { yield 1; w.camera.focus = null; }
   }
+  /** Du coup à ce qu'il réveille. Plusieurs coups avant qu'elle ne se repose n'en font qu'un : le dernier entendu. */
   function* sonner(ou: Vec2): Script {
-    if (!w.flags.at_vu) { w.flags.at_vu = 1; const p = w.player.pos; if (p.x < m.at.x + 240 && p.y < BANDE.y1) { w.camera.focus = { x: p.x + 172, y: BANDE.vue + 135 }; yield 3; w.camera.focus = null; } else yield PAS_S + .4; } else yield PAS_S + .4;
-    yield () => !m.moving; if (veille === 'non') gardes.reveiller(ou);
+    if (sonne) { sonne = ou; return; } sonne = ou; const avant = m.index;
+    if (!w.flags.at_vu) { w.flags.at_vu = 1; const p = w.player.pos; if (p.x < m.at.x + 240 && p.y < BANDE.y1) { w.camera.focus = { x: p.x + 172, y: BANDE.vue + 135 }; yield 3; w.camera.focus = null; } }
+    yield () => !m.moving; const grand = bout() && avant < CRANS; if (grand) { yield 1.1; if (veille === 'non') lever(); }
+    const la = sonne; sonne = null; if (veille === 'non') reveil(la, avant); if (grand && !occupe) yield* suivreFoule();
+  }
+  /** Le dernier pas est fait, le plus grand. Tous se redressent d'un coup, jusqu'à l'horizon, puis se remettent à la sangle ; un seul ne s'y remet pas. */
+  function lever() { dresses = t; souffle = 14; file.tous('dresse', .1); son('foule_souffle', auRang()); }
+  /** La vue se porte un peu en avant, sans prendre la main : le joueur reste dans l'image. */
+  function* suivreFoule(): Script { const p = w.player.pos; if (p.x < queue(CRANS) || p.x > POSTE.x) return; const f = w.camera.focus = { x: p.x, y: BANDE.vue + 135 }; yield* pendant(DEBOUT.baisse + .5, k => { f.x = p.x + 130 * lisse(borne(k * 4)); }); if (w.camera.focus === f) w.camera.focus = null; }
+  /** Qui se détache. De l'ombre de la masse : quelqu'un qu'on peut suivre, toujours. Dans la file, chaque arrêt a le sien. */
+  function reveil(ou: Vec2, avant: number) {
+    const x = w.player.pos.x, c = m.index; if (x < queue(c) - 20) return gardes.reveiller(ou, 'suivi'); if (c === avant) return gardes.reveiller(ou, bute() && Math.abs(x - AIGUILLE.levier.x) > 150 ? 'levier' : 'seul');
+    gardes.reveiller(ou, c === BUTE + 1 ? 'deux' : c === CRANS && x < POSTE.x - 150 ? 'poste' : 'seul');
   }
   /** La première fois qu'on arrive à ses pieds : la vue recule jusqu'à la voir entière. Le joueur garde la main ; s'il s'éloigne ou s'il sonne, on revient à lui. */
   function* grandeur(): Script {
@@ -118,14 +135,14 @@ export default function attelage(): Level {
     // d'en bas, on lève les yeux jusqu'au sommet ; en approchant, il sort de l'image
     const haut = Math.round(BANDE.vue * lisse(borne((372 - p.y) / 86))) * (x < COULOIR.w ? 1 : 0) + (x < COULOIR.w ? 0 : BANDE.vue); if (haute) { bande.bounds.y = -26; bande.bounds.h = BANDE.vue + 306; } else { bande.bounds.y = haut; bande.bounds.h = BANDE.vue + 280 - haut; }
     // le rang d'après la crête : une bande par pose, et le même pas que les nôtres
-    const e = m.effort, pose = salut > .5 ? 5 : e > .62 ? 4 : e > .12 ? 3 : [0, 1, 2, 1][Math.floor(t / 1.3) % 4]!; rang.y = -270 * pose; rang.x = Math.round(-360 + dx() * .69); if (sursaut > .1 && !m.moving) rang.y = -270 * 3;
+    const e = m.effort, debout = t - dresses, pose = salut > .5 ? 5 : debout > .4 && debout < DEBOUT.baisse + .3 ? 6 : e > .62 ? 4 : e > .12 ? 3 : [0, 1, 2, 1][Math.floor(t / 1.3) % 4]!; rang.y = -270 * pose; rang.x = Math.round(-360 + dx() * .69); if (sursaut > .1 && !m.moving) rang.y = -270 * 3;
   }
 
   return {
     id: 'attelage', room, echoes: [],
     init(world, point) {
       w = world; const p = w.player, f = w.flags, set = corpsDe(w); p.hasLantern = p.hasBell = p.hasHelmet = true; w.unload(true); w.sunHurts = SOLEIL; w.ownShadow = 1; w.crew = equipage(w); if (point === 'start') { w.post.fadeColor = BLANC; blanc = true; } zone = point;
-      n = (f.fonderie ?? 0) > 0 ? FILE.n : FILE.sures; const au = f.at_cran ?? 0; replacer(); if (point !== 'start') p.pos = { ...(room.spawn[point] ?? room.spawn.masse!) }; p.facing = 'n';
+      n = (f.fonderie ?? 0) > 0 ? FILE.n : FILE.sures; const au = arret(f.at_cran ?? 0, !!f.at_aig); if (f.at_cran) f.at_cran = au; replacer(); if (point !== 'start') p.pos = { ...(room.spawn[point] ?? room.spawn.masse!) }; p.facing = 'n';
       m = w.attelage({ id: 'masse', from: au, stops: Array.from({ length: CRANS + 1 }, (_, i) => masse(i)), blocks: TRANCHES, solid: false, seconds: PAS_S, bell: false, onStrain: tendre, onMove: glisser, onStop: i => { arreter(i); m.held = bute(); }, onHeld: () => { w.run(buter()); } });
       sprite = { frame: imageMasse(), ...masse(au) }; choses = ECRASES.map(e => ({ frame: au >= e.cran ? e.plat : e.debout, x: e.x, y: 208 }));
       levier = { frame: LEVIER[0]!, x: AIGUILLE.levier.x, y: AIGUILLE.levier.y }; lames = { frame: LAMES[0]!, x: AIGUILLE.x - 4, y: 207 }; w.extraSprites.push(lames, sprite, ...choses, levier); file = new File(w, set, dx()); gardes = new Gardes(w, file);

@@ -37,7 +37,7 @@ export interface EtatVille {
   x: number; leve: number; force: number;
   /** la grille : 1 fermée, 0 grande ouverte */
   grille: number;
-  /** clarté 0..1 de chaque groupe de fenêtres, dans l'ordre où elles répondent ; 255, tout en haut, n'en est pas : dans `murs` elle ne répond jamais, il faut attendre `foyer` */
+  /** clarté 0..1 de chaque groupe de fenêtres, dans l'ordre où elles répondent ; 255 n'en est pas : celle-là ne répond pas */
   fenetres: Float32Array;
   /** braises d'avant, derrière les volets pas encore tirés : 0..1 par rang */
   veille: Float32Array;
@@ -91,7 +91,7 @@ export class Ville {
         const c = (y * W + x) * 4, q = a[c + 1]!, tr = BAYER[(y & 3) * 4 + (x & 3)]!; let mat = q & 15, t: number; const r = q >> 4;
         if (mat === Q.ciel) t = .05 + b[c + 2]! / 255 * haut * (x < 70 ? x / 70 : 1) + tr * .075; // à gauche, l'image finit au bord de la nuit du lieu
         else {
-          const f = a[c + 2]!, genre = b[c + 1]!; let w = e.fenetres[f]!; if (f !== 255 && f % 5 < 2 && veille[r]! > w) w = veille[r]!;
+          const f = a[c + 2]!, genre = b[c + 1]!; let w = f === 255 ? 0 : e.fenetres[f]!; if (f !== 255 && f % 5 < 2 && veille[r]! > w) w = veille[r]!;
           let l = (1.6 - (y - this.bord[r]![x]! + tr * 1.5)) / 3.2; l = l < 0 ? 0 : l > 1 ? 1 : l; if (l > 0) { const s = (y - this.barre[r]![x]! + 2) / 4; if (s > 0) l *= s > 1 ? 0 : 1 - s; } l *= clair[r]!;
           if (genre === 255) { mat = Q.verre; t = w > 0 ? .12 + w * (.4 + .24 * a[c]! / 255) + tr * .05 : l * .24; }
           else if (genre === 128) { mat = w > .12 ? Q.noir : Q.verre; t = w > .12 ? .14 : l * .24; }

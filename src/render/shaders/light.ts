@@ -4,7 +4,7 @@ import { GB_READ, HEAD } from './common';
 /** Éclairage : lumières + soleil + ambiant, ombres-habitants, lisières. Sortie HDR, alpha = corps réel. */
 export const LIGHT_FS = HEAD + GB_READ + /* glsl */ `
 uniform sampler2D u_sh0, u_sh1, u_shade, u_sunMask; uniform float u_time; uniform ivec2 u_size;
-uniform int u_nL; uniform vec4 u_lp[7]; uniform vec4 u_lc[7]; uniform vec4 u_front[7]; // force et portée vraies, sans vacillement
+uniform int u_nL; uniform vec4 u_lp[7]; uniform vec4 u_lc[7]; uniform vec4 u_front[7]; uniform float u_lampShade; // force et portée vraies, sans vacillement
 uniform vec3 u_amb, u_ambG, u_sunDir, u_sunCol; uniform int u_sun, u_sunCh; // 0 absent, 1 partout, 2 masque ; canal du masque
 uniform int u_nCt; uniform vec4 u_ct[16]; uniform vec4 u_ctLow[16];
 uniform int u_shadeOn; uniform ivec2 u_shake; // bit 0 : murs, bit 1 : sol
@@ -15,9 +15,9 @@ out vec4 o;
 
 float vis(int i, vec4 a, vec4 b) { return i < 4 ? a[i] : b[i - 4]; }
 /** Ce qu'une lampe donne à un drap de face : même formule et même seuil que frontLight (src/world/soleil.ts), pour que l'image dise ce que le jeu lit. */
-float washed(int i, vec3 P, float s) {
+float front(int i, vec3 P) {
   vec3 d = u_lp[i].xyz - P; if (d.y <= 0. || u_lc[i].a < .5) return 0.;
-  float D = length(d), a = max(0., 1. - D / u_front[i].y); return smoothstep(${(ERASE - ERASE_SOFT).toFixed(4)}, ${(ERASE + ERASE_SOFT).toFixed(4)}, s * u_front[i].x * a * sqrt(a) * (${FACING.toFixed(3)} + ${(1 - FACING).toFixed(3)} * d.y / D));
+  float D = length(d), a = max(0., 1. - D / u_front[i].y); return u_front[i].x * a * sqrt(a) * (${FACING.toFixed(3)} + ${(1 - FACING).toFixed(3)} * d.y / D);
 }
 /** La lumière qui faiblit vire de l'or au braise puis au prune : c'est la rampe maîtresse de docs/ART.md. */
 vec3 ember(float q) { return mix(mix(mix(vec3(.72, .40, 1.10), vec3(1.02, .64, .74), smoothstep(.03, .24, q)), vec3(1.13, .91, .58), smoothstep(.20, .55, q)), vec3(1.12, 1.05, .76), smoothstep(.6, 1.5, q)); }
@@ -39,7 +39,7 @@ void main() {
   }
 
   vec3 L = vec3(0), R = vec3(0); float best = 1e-4; vec4 w0 = vec4(0), w1 = vec4(0); // w = part de chaque lumière, sans ombre
-  if (sunny) for (int i = 0; i < u_nL; i++) wash = max(wash, washed(i, P, vis(i, s0, s1)));
+  float gap = 0.; if (sunny) { for (int i = 0; i < u_nL; i++) { float f = front(i, P), s = vis(i, s0, s1); wash = max(wash, smoothstep(${(ERASE - ERASE_SOFT).toFixed(4)}, ${(ERASE + ERASE_SOFT).toFixed(4)}, s * f)); gap = max(gap, smoothstep(.01, .08, f) * (1. - s)); } gap *= u_lampShade * (1. - .7 * wash); } // une chose dressée devant une lampe : sans cela, orange sur orange, on croirait qu'il ne se passe rien
   for (int i = 0; i < u_nL; i++) {
     vec3 d = u_lp[i].xyz - P; float D = length(d), a = 1. - D / u_lp[i].w; if (a <= 0.) continue; d /= D + 1e-3;
     float nl = dot(N, d), base = .24 + .30 * max(0., N.z), w = nl > 0. ? base + (1. - base) * nl : base * max(0., 1. + nl * 4.); vec3 c = u_lc[i].rgb;
@@ -69,7 +69,7 @@ void main() {
   if (sunny) { float gone = sh.b > .002 ? 0. : wash; swallow = max(swallow * (1. - gone), (1. - s1.b) * (1. - wash)); sh.g *= 1. - gone; } // sur ce tissu l'ombre d'une chose et celle d'un habitant sont la même nuit : le soleil les pose, une lampe les efface ; un souvenir (canal bleu, voir drawShade) n'a pas besoin de lumière
   float past = u_echo.x; if (u_echo.y > 0.) past = max(past, step(distance(vec2(v), u_echo.zw), u_echo.y));
 
-  L *= 1. - (sunny ? 1. : .95) * swallow;
+  L *= (1. - (sunny ? 1. : .95) * swallow) * (1. - gap);
   float m = max3(L), dz = bayer(r), q = floor(m * 10. + .5 + dz * .5) / 10.; // paliers francs, tramage réservé aux passages
   if (m > 1e-3) L *= q / m; L *= ember(q);
   float mine = min(1., s1.a * u_hero.x * 1.7), big = smoothstep(.5, .9, u_hero.x); // notre ombre, après les paliers : trop ténue, ils l'avaleraient ; franche, elle perd sa teinte et devient la plus noire de toutes

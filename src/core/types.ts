@@ -65,8 +65,8 @@ export type ItemId = 'balle' | 'chaise' | 'cerfvolant' | 'manteau' | 'seau' | 'p
   // épisode 5 : grand cerf-volant (à pendre de face), bobine de fil, petite lampe de veillée
   | 'grand_cerfvolant' | 'bobine' | 'veilleuse';
 export type PropId = 'poupee' | 'panier' | 'patere' | 'tas_puits' | 'brasero' | 'roue' | 'cruche' | 'bougie'
-  // épisode 2 : échelle de couvreur ; barque sur ses tréteaux ; les affaires d'un homme, assemblées debout ; lampe à huile d'appui de fenêtre
-  | 'echelle_toit' | 'barque' | 'tas_barque' | 'lampe_fenetre'
+  // épisode 2 : échelle de couvreur ; barque sur ses tréteaux ; les affaires d'un homme, assemblées debout ; lampe à huile d'appui de fenêtre ; grand manteau et écharpe à la corde à linge
+  | 'echelle_toit' | 'barque' | 'tas_barque' | 'lampe_fenetre' | 'manteau_linge'
   // le petit tas de la niche, dans la maison
   | 'tas_niche'
   // épisode 3 : la petite cloche ; châle sur un dossier (même place, même cran que la chaise) ; robe et cloche sur leur chariot ; râtelier à éteignoirs ; pans de grille (128 px, pour l'ombre seule)
@@ -107,6 +107,8 @@ export interface Ambience {
   sunChannel?: 'r' | 'g';
   /** force d'une lampe de face contre l'ombre que le soleil pose sur un drap (défaut 1) ; moins : en plein jour, elle ne l'efface que de tout près */
   sunWash?: number;
+  /** ce que l'ombre d'une lampe de face retire au soleil sur un drap (défaut 0 : elle n'y laisse qu'un trou dans sa propre lumière) ; vers 1 : une ombre franche, qu'on lit comme celle d'une chose */
+  lampShade?: number;
   fog: RGB; fogAmount: number;
   shafts: Shaft[];
   /** le grand soleil peint, en px d'ÉCRAN : il ne bouge pas quand on marche, sa taille est libre. Posé juste après le premier lointain (le ciel), derrière les autres. `horizon` : ligne d'écran sous laquelle on ne le voit plus. `spot` 0..1 : la tache, un neuvième de son rayon, d'un flou à une silhouette nette */

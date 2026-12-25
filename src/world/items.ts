@@ -1,5 +1,5 @@
 /** Propriétés physiques des objets, lues dans leurs voxels : emprise au sol, hauteur, surfaces d'appui. */
-import { VOX, type Flip, type ItemId, type PlacedObject, type PropId, type VoxelModel } from '../core/types';
+import { VOX, type Flip, type ItemId, type PlacedObject, type PropId, type Vec3, type VoxelModel } from '../core/types';
 import { voxelBounds } from '../art/models/pose';
 import { clamp } from './geom';
 
@@ -36,6 +36,13 @@ export function shapeOf(models: Models, id: ItemId | PropId, flip: Flip): Shape 
 /** Rayon de l'obstacle que l'objet oppose au héros : nul pour ce qui est plat. */
 export const bodyRadius = (models: Models, o: PlacedObject) => { const s = shapeOf(models, o.model, o.flip); return s.height <= FLAT || !o.visible ? 0 : clamp(s.r * .72, 3, 9); };
 export const isFlat = (s: Shape) => s.height <= FLAT;
+
+const flats = new Map<string, Vec3[]>();
+/** Tous les points de son dessus où quelque chose tient, autour de son pied. */
+export function topsOf(models: Models, o: PlacedObject): Vec3[] {
+  const key = `${o.model}|${o.flip}|${o.yaw}`; let l = flats.get(key); if (l) return l; flats.set(key, (l = [])); if (!models[o.model]) return l;
+  const r = Math.ceil(shapeOf(models, o.model, o.flip).reach); for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const z = topAt(models, o, o.pos.x + x, o.pos.y + y); if (z) l.push({ x, y, z }); } return l;
+}
 
 /** Hauteur de la surface d'appui de l'objet sous (x, y), 0 s'il n'y en a pas d'assez plane pour y poser quelque chose. */
 export function topAt(models: Models, o: PlacedObject, x: number, y: number): number {

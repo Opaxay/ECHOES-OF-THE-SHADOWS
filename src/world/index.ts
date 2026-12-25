@@ -23,7 +23,7 @@ import { emprise } from './emprise';
 import { Rand, clamp, damp, dist, inPoly, inRect, polyDist, pushOut, toward } from './geom';
 import { Hushes } from './hushes';
 import { Hand } from './hand';
-import { bodyRadius, shapeOf, topAt, type Models } from './items';
+import { bodyRadius, shapeOf, topAt, topsOf, type Models } from './items';
 import { Jour } from './jour';
 import { Lampes } from './lampes';
 import { LanternCtl, brazierLight, fireZ, smallFire, type Flamme } from './lantern';
@@ -269,6 +269,11 @@ export class GameWorld implements World {
     }
     return Math.round(z);
   }
+  /** Points du dessus de cet objet où l'on peut en poser un autre, en coordonnées du monde. */
+  tops(o: PlacedObject): Vec3[] {
+    const top = this.meta.get(o.uid)?.top, { x, y, z } = o.pos; if (top === undefined) return topsOf(this.models, o).map(q => ({ x: x + q.x, y: y + q.y, z: z + q.z }));
+    const r = Math.floor(shapeOf(this.models, o.model, o.flip).r - .1), l: Vec3[] = []; for (let b = -r; b <= r; b += 2) for (let a = -r; a <= r; a += 2) if (Math.hypot(a, b) <= r) l.push({ x: x + a, y: y + b, z: z + top }); return l;
+  }
   /** hauteurs d'appui à portée de regard autour d'un point de l'écran */
   supportHeights(v: Vec2): number[] {
     const s = new Set<number>(); for (const o of this.occluders) if (this.low(o)) s.add(o.z1);
@@ -471,9 +476,9 @@ export class GameWorld implements World {
     if (p.hasHelmet && this.bare && !p.helmet && this.hero.speed < 40) this.hint('helmet');
     if (h.target?.kind === 'lamp') { const q = this.lampes.get(h.target.id)!; this.hint('notch', { ...q.at, z: q.at.z + 14 }); }
     if (!l.carried && this.lamp.near && this.hero.speed < 40) this.hint('lantern', { ...l.pos, z: l.pos.z + 18 });
+    // main pleine contre un objet où rien ne se pose : on montre comment ranger pour pouvoir le prendre. Si la pose est bonne, il compose : on se tait
+    if (h.item && h.ghost && !h.ghost.ok && p.bag.includes(null) && this.objects.some(o => this.pickable(o) && dist(o.pos, h.ghost!) < 16)) this.hint('cancel');
     if (h.item && h.ghost?.ok) { const g = { ...h.ghost, z: h.ghost.z + 34 };
-      // main pleine devant un autre objet : on montre comment ranger, sinon « use » poserait au lieu de prendre
-      if (p.bag.includes(null) && this.objects.some(o => this.pickable(o) && dist(o.pos, g) < 16)) this.hint('cancel', g);
       this.hint('rotR', g); this.hint('flip', g); this.hint('use', g); return; }
     const t = h.target, o = t?.kind === 'object' ? this.object(t.uid) : null; if (o) this.hint('use', { ...o.pos, z: o.pos.z + shapeOf(this.models, o.model, o.flip).height + 4 });
     if (t?.kind === 'hotspot') { const k = this.hotspots.find(q => q.id === t.id); if (k?.hint) this.hint('use', { x: k.x, y: k.y, z: p.z + 40 }); }

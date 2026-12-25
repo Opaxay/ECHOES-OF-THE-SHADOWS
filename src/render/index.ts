@@ -28,7 +28,7 @@ const MAX_LIGHTS = 6, MAX_OBJ = 16, MAX_OCC = 32, MAX_CLOTH = 8, MAX_SCREEN = 16
 /** Mêmes formes, braises en plus : l'image change quand une flamme brûle là, l'ombre non. */
 const LIT: Partial<Record<VoxelModel['id'], VoxelModel>> = { brasero: braseroAllume(), bougie: bougieAllumee(), lampe_fenetre: lampeAllumee(), lampe_rampe: rampe(0, true), lampe_rampe_mi: rampe(1, true), lampe_rampe_haut: rampe(2, true) };
 /** Ce que le son en dit : le métal répond longtemps et serré, l'étoffe presque pas, le reste entre les deux. */
-const METAL = new Set<string>(['cage', 'seau', 'chandelier', 'brasero', 'lampe_fenetre', 'patere', 'cloche_petite', 'lampe_rampe', 'lampe_rampe_mi', 'lampe_rampe_haut', 'chariot', 'tas_lampiste']), SOFT = new Set<string>(['manteau', 'grand_manteau', 'drap', 'chapeau', 'poupee', 'cerfvolant', 'habit', 'chale', 'cape_theatre', 'grand_cerfvolant']);
+const METAL = new Set<string>(['cage', 'seau', 'chandelier', 'brasero', 'lampe_fenetre', 'patere', 'cloche_petite', 'lampe_rampe', 'lampe_rampe_mi', 'lampe_rampe_haut', 'chariot', 'tas_lampiste']), SOFT = new Set<string>(['manteau', 'grand_manteau', 'manteau_linge', 'drap', 'chapeau', 'poupee', 'cerfvolant', 'habit', 'chale', 'cape_theatre', 'grand_cerfvolant']);
 const KIND_CLOTH = 2, KIND_SPRITE = 3, KIND_VOXEL = 4, /** drap mobile : au soleil partout */ LOOSE = 2, /** corps que le son ne dessine pas */ MUTE = 1, SPRITE_STRIDE = 16, PART_STRIDE = 9;
 
 /** Masque du soleil réduit par carreaux de 8 px : dit si une flamme se trouve en plein jour. */
@@ -380,7 +380,7 @@ class GameRenderer implements Renderer {
   private drawLight(gpu: Gpu, room: RoomTextures | null, s: Scene) {
     const gl = this.gl, a = s.ambience, sun = this.nLSun > this.nL; bindTarget(gl, gpu.lit);
     const p = this.lights(this.gread(gpu.pLight, gpu), this.nL).tex('u_sh0', 3, gpu.sh0.tex[0]!).tex('u_sh1', 4, gpu.sh1.tex[0]!).tex('u_shade', 5, gpu.shade).tex('u_sunMask', 6, room?.sun ?? null);
-    p.v4('u_front', this.front, this.nL).i2('u_size', room?.w ?? 0, room?.h ?? 0).f('u_time', s.time).rgb('u_amb', a.ambient).rgb('u_ambG', a.ambientGround).rgb('u_sunCol', a.sunColor).i('u_sun', sun ? (room?.sun ? 2 : 1) : 0).i('u_sunCh', a.sunChannel === 'g' ? 1 : 0);
+    p.v4('u_front', this.front, this.nL).i2('u_size', room?.w ?? 0, room?.h ?? 0).f('u_time', s.time).rgb('u_amb', a.ambient).rgb('u_ambG', a.ambientGround).rgb('u_sunCol', a.sunColor).i('u_sun', sun ? (room?.sun ? 2 : 1) : 0).i('u_sunCh', a.sunChannel === 'g' ? 1 : 0).f('u_lampShade', a.lampShade ?? 0);
     if (sun) p.f3('u_sunDir', this.lp[this.nL * 4]!, this.lp[this.nL * 4 + 1]!, this.lp[this.nL * 4 + 2]!);
     p.i('u_nCt', this.nPosed).v4('u_ct', this.contact, this.nPosed).v4('u_ctLow', this.contactLow, this.nPosed);
     let shade = 0; for (const q of s.puppets) shade |= q.floor ? 3 : 1; p.i('u_shadeOn', shade).i2('u_shake', this.shakeX, this.shakeY);

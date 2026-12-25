@@ -20,10 +20,10 @@ export const SALLE_GEO = {
   treuil: { x0: 30, x1: 78, x: 58, z: 24, r: 11, h: 74 }, porte: { x: 426, half: 15, h: 62 },
   /** la trappe, sous le treuil */
   trappe: { x0: 44, x1: 100, y0: N + 108, y1: N + 144 },
-  /** le trou de la souffleuse : l'ouverture dans le plancher. Sa paroi nord est l'écran `trou`, debout au bord sud de l'ouverture (c'est la même image) */
-  trou: { x0: AXE - 42, x1: AXE + 42, y0: N + 108, y1: N + 148, h: 40 },
+  /** le trou de la souffleuse : l'ouverture dans le plancher, qui mord sur la face de la scène. Sa paroi est l'écran `trou`, debout au bord sud de l'ouverture (c'est la même image). Ce qu'on y montre doit se lire du fond de la salle : large, clair, et rien devant */
+  trou: { x0: AXE - 56, x1: AXE + 56, y0: N + 104, y1: N + 158, h: 54 },
   /** ce que mille soirs ont usé : le pied du pantin, l'anneau de cire de chaque lampe */
-  usure: { pied: { x: AXE - 40, y: N + 26 }, haute: { x: AXE - 40, y: N + 49 }, basse: { x: AXE - 40, y: N + 100 } },
+  usure: { pied: { x: AXE - 40, y: N + 26 }, haute: { x: AXE - 40, y: N + 49 }, basse: { x: AXE - 40, y: N + 94 } },
   /** la salle : premier rang, écart des rangs, écart des sièges ; la cloison au milieu */
   rangs: { y0: S + 18, pas: 21, n: 8, siege: 27 }, cloison: { x: AXE, y0: S + 40, y1: H - 30, h: 34 },
 } as const;
@@ -44,7 +44,7 @@ export const PLACES_LOIN: readonly Place[] = LOIN.rangs.flatMap((r, rang) => ([-
 /** Où est assis chacun : un rang sur deux décalé, un couloir au milieu, plus large devant pour la souffleuse. Rang 0 au bord de la scène. */
 export interface Siege extends Vec2 { rang: number; /** -1 : côté des fenêtres ; 1 : côté des portes */ cote: -1 | 1; i: number }
 export const SIEGES: readonly Siege[] = Array.from({ length: G.rangs.n }, (_, rang) => {
-  const l: Omit<Siege, 'i'>[] = [], y = G.rangs.y0 + rang * G.rangs.pas, trou = rang === 0 ? 62 : rang === 1 ? 34 : 20;
+  const l: Omit<Siege, 'i'>[] = [], y = G.rangs.y0 + rang * G.rangs.pas, trou = rang === 0 ? 76 : rang === 1 ? 34 : 20;
   for (const cote of [-1, 1] as const) for (let k = 0; k < 9; k++) { const x = AXE + cote * (trou + (rang % 2) * 9 + k * G.rangs.siege); if (x > 12 && x < 468) l.push({ x, y, rang, cote }); }
   return l;
 }).flat().map((s, i) => ({ ...s, i }));
@@ -68,7 +68,7 @@ export const AMBIANCE: Ambience = {
 };
 export const LUMIERES: readonly Light[] = [
   // la chandelle de la souffleuse, au fond de son trou
-  { id: 'chandelle', pos: { x: AXE + 3, y: G.trou.y1 + 26, z: 8 }, radius: 92, color: [1, .66, .32], intensity: .85, flicker: .35, castsShadow: false },
+  { id: 'chandelle', pos: { x: AXE + 3, y: G.trou.y1 + 34, z: 14 }, radius: 124, color: [1, .74, .42], intensity: 1, flicker: .2, castsShadow: false },
   // ce que la toile renvoie : la lampe est DERRIÈRE elle, donc elle n'éclaire que le plancher et le dessus des têtes
   { id: 'reflet', pos: { x: AXE, y: N - 34, z: 190 }, radius: 560, color: [1, .7, .44], intensity: .55, flicker: .06, castsShadow: false },
 ];
@@ -77,7 +77,7 @@ export const LUMIERE_LOIN: Light = { id: 'loin', pos: { x: LOIN.axe, y: 86, z: 1
 /** Le jour des coulisses, par le côté ouest, tant qu'on peut encore aller y chercher quelque chose. */
 export const PASSAGE = { x: 13, y0: N + 34, y1: N + 104, lumiere: { id: 'coulisse', pos: { x: -14, y: N + 68, z: 30 }, radius: 104, color: [1, .74, .36], intensity: .95, flicker: .08, castsShadow: false } as Light };
 /** Le cadre où l'on joue ; la salle entière, où la vue descend quand il faut regarder ceux qui regardent. */
-export const JEU: Rect = { x: 0, y: N - 118, w: G.w, h: 290 }, TOUT: Rect = { x: 0, y: 0, w: G.w, h: H }, BALCON: Rect = { x: LOIN.x0, y: 0, w: LOIN.w, h: LOIN.h };
+export const JEU: Rect = { x: 0, y: N - 112, w: G.w, h: 284 }, TOUT: Rect = { x: 0, y: 0, w: G.w, h: H }, BALCON: Rect = { x: LOIN.x0, y: 0, w: LOIN.w, h: LOIN.h };
 
 const SCENE: Vec2 = { x: 150, y: N + 92 };
 const box = (x0: number, y0: number, x1: number, y1: number): Vec2[] => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];

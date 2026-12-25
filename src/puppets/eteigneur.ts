@@ -127,7 +127,7 @@ export function officiant(pl: Plume, c: Corps, i: Instant, tete: (pl: Plume, c: 
 /** ce qui tourne ; de l'autre bord, le même angle se compte à l'envers */
 const ANGLES = ['yt', 'yb', 'yr', 'yq', 'yh', 'yc', 'y1', 'y2'] as const;
 /** De combien pend la cloche hors de l'aplomb, en degrés, vers l'avant. Lourde : passé un certain élan, elle ne monte plus. */
-const penche = (ch: Instant['c']) => { const [o, b] = ch.cloche!.pts as [P, P]; return 36 * Math.tanh(Math.atan2(b.u - o.u, o.v - b.v) / RAD / 36); };
+const penche = (ch: Instant['c']) => { const [o, b] = ch.cloche!.pts as [P, P]; return 27 * Math.tanh(Math.atan2(b.u - o.u, o.v - b.v) / RAD / 27); };
 const moule = new Moule(), sin = (y: number) => Math.sin(y * RAD);
 /** Le même officiant, entre deux profils. */
 function tournant(pl: Plume, c: Corps, i: Instant) {
@@ -145,17 +145,17 @@ function tournant(pl: Plume, c: Corps, i: Instant) {
   // étole : de face, ses deux pans s'écartent
   const pans: P[] = []; for (let k = 0; k < 5; k++) { const o = entre(dans(c.nuque, c.aBuste, 1.6, -6), dans(c.bassin, c.aBassin, 2, -12), k / 4), y = vrille(o.v), s = Math.max(0, sin(y)); for (const r of s > 0.25 ? [-1.9, 1.9] : [0]) pans.push(en(p(mel(o.u, m.avant(o.v) - 1, s), o.v), y, r)); }
   const [g3, d3] = m.bords(3.5), [g5, d5] = m.bords(5.5);
-  const tr = ch.traine!.pts, T = m.vider(); T.plein(enveloppe([[c.ge1, 2], [c.ge2, 2], [tr[1]!, 0.8], [tr[2]!, 0.5], [p(ar.u + 3, 0), 0]])); m.peindre(pl, { angle: () => yq, large: v => 6.8 * borne(1 - v / 17) ** 0.7, leve });
+  const tr = ch.traine!.pts, T = m.vider(), g = c.ge1.u < c.ge2.u ? c.ge1 : c.ge2; T.plein(enveloppe([[p(Math.min(0, g.u), g.v), 2], [tr[1]!, 0.8], [tr[2]!, 0.5], [p(ar.u + 3, 0), 0]])); m.peindre(pl, { angle: () => yq, large: v => 6.8 * borne(1 - v / 17) ** 0.7, leve });
   pl.galon(p(g3 + 1, 3.4), p(d3 - 1.4, 3.4)); pl.galon(p(g5 + 2, 5.4), p(d5 - 2, 5.4), 4);
   for (const o of pans) { pl.ajour(o); pl.ajour(va(o, p(0, 1))); }
   const n = (x: number, y: number) => dans(c.nuque, c.aBuste, x, y), h = (x: number, y: number) => dans(c.crane, c.aTete, x, y, c.tf);
   m.vider().plein([n(1.8, 1.4), n(-2.6, 1.4), n(-4.8, -1.4), n(-5.6, -4.6), n(-6.2, -9), n(5, -8.4), n(4.8, -3.6), n(3.8, -0.6)]); m.peindre(pl, { angle: () => yb, large: v => 2.6 + 6.6 * Math.sqrt(borne((c.nuque.v + 1.6 - v) / 11)), cote }, 60);
   const [gp, dp] = m.bords(c.nuque.v - 7); pl.galon(p(gp + 1, c.nuque.v - 7), p(dp - 1, c.nuque.v - 7), 2);
   capuche(m.vider(), c, i); m.peindre(pl, { angle: () => yt, large: v => v > c.crane.v ? 4.5 * Math.sqrt(borne(1 - ((v - c.crane.v) / 6.2) ** 2, 0.04)) : mel(4.5, 5.2, borne((c.crane.v - v) / 7)), cote });
-  // l'ouverture de la capuche : un creux, un simple bord de jour
-  const s = sin(yt); if (s > 0.3) { const o = en(h(2.6, 0.2), yt), l = 2.9 * s; pl.plein(Array.from({ length: 12 }, (_, k) => p(o.u + l * Math.cos(k / 12 * TAU), o.v - 0.4 + 3.6 * Math.sin(k / 12 * TAU))), 150 + 80 * s); }
+  // l'ouverture de la capuche : un creux. Le bord reste discret, sans quoi il lui fait une bouche
+  const s = sin(yt); if (s > 0.3) { const o = en(h(2.6, 0.2), yt), l = 2.9 * s; pl.plein(Array.from({ length: 12 }, (_, k) => p(o.u + l * Math.cos(k / 12 * TAU), o.v - 0.4 + 3.6 * Math.sin(k / 12 * TAU))), 100 * s); }
   if (devant) hampe();
-  const bras = (k: 1 | 2) => { const r = k === 1 ? 1 : -1, y = mel(yb, yh, 0.5), C = { ...c } as Corps, e = k === 1 ? 'ep1' : 'ep2', d = k === 1 ? 'co1' : 'co2', o = k === 1 ? 'po1' : 'po2'; C[e] = en(c[e], yb, 5 * r); C[d] = en(c[d], y, 6.2 * r); C[o] = en(c[o], yh, 0.6 * r); manche(pl, C, k, Math.round((k === 1 ? 80 : 0) + 90 * Math.max(0, sin(y))), ch[k === 1 ? 'manche1' : 'manche2']!.pts.map(a => en(a, yh, 2.2 * r))); };
+  const bras = (k: 1 | 2) => { const r = k === 1 ? 1 : -1, y = mel(yb, yh, 0.5), C = { ...c } as Corps, e = k === 1 ? 'ep1' : 'ep2', d = k === 1 ? 'co1' : 'co2', o = k === 1 ? 'po1' : 'po2'; C[e] = en(c[e], yb, 5 * r); C[d] = en(c[d], y, 6.2 * r); C[o] = en(c[o], yh, 0.6 * r); const a = c[k === 1 ? 'am1' : 'am2']; C[k === 1 ? 'am1' : 'am2'] = Math.atan2(sin(a) * Math.cos(yh * RAD), Math.cos(a * RAD)) / RAD; manche(pl, C, k, 80 + 30 * Math.max(0, sin(y)), ch[k === 1 ? 'manche1' : 'manche2']!.pts.map(a => en(a, yh, 2.2 * r))); };
   bras(2); bras(1);
 }
 /** une capuche à pointe : dessous, un creux, pas de visage */

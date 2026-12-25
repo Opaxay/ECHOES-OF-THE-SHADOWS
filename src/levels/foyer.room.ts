@@ -19,8 +19,6 @@ export const PLAN = {
   fin: 566,
   /** les poings : à hauteur d'homme, de part et d'autre du joint */
   coups: [[-13, 37], [-7, 39], [2, 40], [8, 42]] as readonly (readonly [number, number])[],
-  /** par où regarder la ville, une fois les volets rouverts : une image placée loin de tout, voir `foyer.ville.ts` */
-  ville: { x: 0, y: 2000 },
 } as const;
 const P = PLAN;
 const quad = (x0: number, y0: number, x1: number, y1: number): Vec2[] => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];

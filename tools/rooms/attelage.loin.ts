@@ -7,7 +7,7 @@ import { clamp01, fbm, noise, smooth } from './seuil.brushes';
 
 const NUIT: Col = hex('180c22'), FEU: Col = hex('ffc070'), CHAINE: Col = hex('241026');
 const mele = (a: readonly number[], b: readonly number[], k: number): Col => [a[0]! + (b[0]! - a[0]!) * k, a[1]! + (b[1]! - a[1]!) * k, a[2]! + (b[2]! - a[2]!) * k];
-export const LOIN = { w: 600, sx: 262, fuite: 114 }, RANG = { w: 1700, pas: 270, poses: 6 };
+export const LOIN = { w: 600, sx: 262, fuite: 114 }, RANG = { w: 1700, pas: 270, poses: 7 };
 const VERSANT = ramp('2c1238 4a1c44 742e4a a44848 cc6c44 ee9c50 ffcc78');
 
 /** La hauteur d'écran du sol lointain, à l'écart `u` du soleil : un col très bas au milieu, deux pentes qui montent. */
@@ -36,11 +36,11 @@ export function peindreLoin(): Toile {
   for (const g of gens.sort((a, b) => a.y - b.y)) { const u = g.x - sx, pr = Math.exp(-Math.abs(u) / 90), brume = clamp01(.62 - g.h / 38 + .1 * pr); for (let j = 1; j < g.h * 1.1; j++) for (let i = -g.h * .16; i < g.h * .16; i++) { const X = g.x + i + j * u / 260, Y = g.y + j; if (t.plein(X, Y)) { const o = (Math.round(Y) * t.w + Math.round(X)) * 4; if (((Math.round(X) + Math.round(Y)) & 1) || j < g.h * .5) for (let b = 0; b < 3; b++) t.data[o + b] = t.data[o + b]! * [.72, .66, .82][b]!; } } petit(t, vue(g.n, g.h, g.s), Math.round(g.x), Math.round(g.y), brume, g.s > 0, .55 + .45 * pr); }
   return t;
 }
-/** Le rang d'après la crête : des hommes de 58 px, dont le sol nous cache les pieds. Une bande par pose : 0, 1, 2 au repos, 3, 4 ils tirent, 5 ils saluent. */
+/** Le rang d'après la crête : des hommes de 58 px, dont le sol nous cache les pieds. Une bande par pose : 0, 1, 2 au repos, 3, 4 ils tirent, 5 ils saluent, 6 ils sont debout. */
 export function peindreRang(): Toile {
   const t = new Toile(RANG.w, RANG.pas * RANG.poses), R0 = 77;
   for (let p = 0; p < RANG.poses; p++) {
-    const R: Rng = rng(R0), oy = p * RANG.pas, f: Homme[] = p < 3 ? [0, .33, .66].map(k => haleur('attele_e', (k + p / 3) % 1)) : p === 5 ? [1, 1, 1].map(k => haleur('incline_e', k)) : [0, .1, .2].map(k => haleur('tire_e', (p === 3 ? .22 : .5) + k * .6)), v = f.map(q => reduire(q, 58 / 84));
+    const R: Rng = rng(R0), oy = p * RANG.pas, f: Homme[] = p < 3 ? [0, .33, .66].map(k => haleur('attele_e', (k + p / 3) % 1)) : p > 4 ? [0, .02, .04].map(k => haleur('incline_e', p === 5 ? 1 : .48 + k)) : [0, .1, .2].map(k => haleur('tire_e', (p === 3 ? .22 : .5) + k * .6)), v = f.map(q => reduire(q, 58 / 84));
     for (let x = 14, i = 0; x < RANG.w - 20; i++) {
       const trou = R.chance(.07), y = 138 + Math.round(3 * Math.sin(x * .013) + R.range(-1.5, 1.5)), q = v[i % 3]!; x += trou ? 44 : R.range(22, 27);
       const X = Math.round(x), on = (a: number, b: number) => a >= 0 && b >= 0 && a < q.w && b < q.h && q.c[b * q.w + a]! > .4;

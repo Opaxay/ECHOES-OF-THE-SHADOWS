@@ -1,6 +1,7 @@
 /**
  * LE THÉÂTRE D'OMBRES. Les habitants sont des marionnettes plates articulées, posées sur un mur, un drap ou le sol.
  *
+ *   p.facing = -p.facing; setAnim(p, 'volte')   l'éteigneur se retourne de tout son corps (volte.ts) ; aussi 'volte_voile' et, sans changer de côté, 'fait_face'
  *   updatePuppet(p, dt)   fait vivre la marionnette ; rend les évènements franchis ('coup', 'lache'...) pour caler les sons
  *   setAnim(p, nom, {fondu, depuis})
  *   lookAt(p, {x, z} | null)   regard et gestes dirigés (aussi : champ facultatif `p.lookAt`)

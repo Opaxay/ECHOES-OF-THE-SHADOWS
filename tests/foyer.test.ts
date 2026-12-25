@@ -37,7 +37,7 @@ const PARTIES: Record<string, { flags: Flags; grace: number }> = {
 describe('le foyer', { timeout: 120_000 }, () => {
   for (const [nom, o] of Object.entries(PARTIES)) it(`d'un bout à l'autre : ${nom}`, () => {
     const p = start('start', { ...o, bag: ['pot'] }), { w } = p; expect(w.player.bag.every(b => !b)).toBe(true); expect(w.carriedSun).toBeTruthy();
-    p.frapper(); expect(p.n('knock')).toBe(4); p.rester(); expect(p.n('door_push')).toBe((o.flags.seuil ?? 0) < 0 ? 4 : 3); expect(p.silences).toContain(1); expect(w.puppets.has('nous')).toBe(false);
+    p.frapper(); expect(p.n('knock')).toBe(4); p.rester(); expect(p.n('door_push')).toBe((o.flags.seuil ?? 0) < 0 ? 4 : 3); expect(p.silences).toContain(1); expect(w.puppets.has('elle')).toBe(false);
     p.entrer(); expect(w.lantern.carried).toBe(true); expect(w.player.pos.y).toBeLessThan(S.y1); expect(p.airs).toEqual(['foyer', 'foyer/maison']); expect(p.silences.at(-1)).toBeNull(); p.r.wait(20); expect(w.puppets.get('mere')!.anim).toBe('caresse'); expect(w.puppets.get('mere')!.x).toBeCloseTo(S.place.x + 17, 0);
     p.volets(); expect(p.silences.at(-1)).toBeNull(); expect(p.gone).toEqual([]); p.trappe(); expect(p.descendre()).toBe(true); expect(p.gone).toEqual(['fond:start']); expect(p.points).toEqual(['ouverte', 'dedans', 'volets', 'trappe']); expect(w.grace).toBeCloseTo(o.grace);
   });

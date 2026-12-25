@@ -20,7 +20,7 @@ const CALME = [3.2, 3.9, 4.6, 5.4], POUSSEE = 2.3, FORCE = [1, .78, .55, .4];
 
 export class Porte {
   etat: 'close' | 'frappe' | 'tient' | 'cede' | 'ouverte' = 'close';
-  private nous: Puppet | null = null; private elle: Puppet | null = null; private vague = 0; private calme = 0; private elan = 0; private presence = 0; private la = true; private veut = false; private depuis = 0;
+  private nous: Puppet | null = null; private elle: Puppet | null = null; private vague = 0; private calme = 0; private elan = 0; private presence = 0; private la = true; private veut = false; private depuis = 0; private tu = false; private loin = 0;
   constructor(private readonly l: Lieu) {}
   private get w() { return this.l.w; }
   /** Elle nous a suivis, elle nous a dépassés : elle est rentrée la première, et elle a refermé. */
@@ -28,6 +28,10 @@ export class Porte {
     const w = this.w, m = w.puppet('devant', { kind: 'mere', x: P.fenetre.x0 - 8, screenId: 'facade', anim: 'marche', facing: 1, alpha: 0, eyes: .5 }); m.allure = 1.9; yield .5; w.run(pendant(.7, k => { m.alpha = k; }));
     while (m.x < C - 4) { m.x += 40 / 60; if (m.x > C - 34) this.l.piece('ouverte', 1); yield 0; }
     this.l.son('door_open', { x: C, y: N }, .7, 1.1); yield* pendant(.5, k => { m.alpha = 1 - k; m.x += .2; }); w.removePuppet('devant'); yield .7; this.l.piece('ouverte', 0); this.l.son('beam', { x: C, y: N }, .8, .9); w.burst('dust', { x: C, y: N + 2, z: 70 }, 5); yield .3; this.l.son('chain', { x: C, y: N }, .4, 1.2);
+  }
+  /** Le monde baisse tant qu'on est devant elle ; qu'on s'éloigne, il revient. */
+  private taire(oui = true) {
+    if (oui === this.tu) return; this.tu = oui; const a = this.w.audio; if (oui) a.hush?.({ depth: .9, fade: 2, keep: ['corps', 'heart', 'knock', 'knock_loud', 'door_push', 'mother_breath', 'mother_sob', 'touch', 'chain', 'door_open', 'lantern_put', 'lantern_take', 'step_stone'] }); else a.hush?.(null, 3);
   }
   /** Il s'installe : la lampe dans son dos, et devant lui, sur le bois, quelqu'un de sa taille. */
   private *placer(): Script {
@@ -41,7 +45,7 @@ export class Porte {
   /** Deux, et deux. Le second geste est au joueur ; s'il ne vient pas, la main se lève quand même : elle sait. */
   *frapper(): Script {
     const w = this.w, p = w.player; this.etat = 'frappe'; this.l.occupe = p.frozen = true; this.veut = false; this.depuis = Infinity;
-    w.audio.hush?.({ depth: .9, fade: 2, keep: ['corps', 'heart', 'knock', 'knock_loud', 'door_push', 'mother_breath', 'mother_sob', 'touch', 'chain', 'door_open', 'lantern_put', 'lantern_take', 'step_stone'] });
+    this.taire();
     w.camera.focus = { x: C - 26, y: N - 34 }; yield* this.placer(); this.ombre(); yield 1.5; this.depuis = this.l.t; yield* this.deux(); let a = 0; yield () => (a += 1 / 60) > 5 || (this.veut && a > .45); this.depuis = Infinity; yield* this.deux(); yield 2.1;
     this.elle = w.puppet('elle', { kind: 'mere', x: C + CONTACT.porteMere, screenId: 'facade', anim: 'tient_porte', facing: -1, alpha: 0, eyes: 0 }); this.pousser(0); yield 1.3; this.etat = 'tient'; this.vague = 1; this.calme = 0; this.l.occupe = p.frozen = false;
   }
@@ -52,13 +56,18 @@ export class Porte {
     if ((w.flags.seuil ?? 0) < 0 && i === 2) w.audio.sfx('mother_sob', { x: C + 14, y: N, gain: .5, delay: .9 });
     if (!this.la) return; if (i === 0) w.input.rumble(.3 * force, .3 * force, 180); w.run((function* (n: Puppet): Script { yield .1; setAnim(n, 'repousse', { relance: true }); })(this.nous!)); const y = p.pos.y; w.run(pendant(.35, k => { if (p.pos.y < N + 26) p.pos.y = Math.max(p.pos.y, y + 2.4 * force * k); }));
   }
+  /** La porte n'est plus là pour la porter : son ombre passe sur le mur, à côté, tant que la lampe est par terre. */
+  private suivre(n: Puppet, dt: number) {
+    const w = this.w, p = w.player.pos, q = w.lantern.pos, d = q.y + 6 - p.y; this.la = !w.lantern.carried && d > 8 && p.y > N + 6; if (!this.la) return;
+    const x = p.x - (q.x - p.x) * (p.y - N) / d, but = Math.min(C - 37, x); this.la = Math.abs(x - but) < 30; n.x += (but - n.x) * Math.min(1, dt * 5);
+  }
   update(dt: number) {
     const w = this.w, p = w.player, l = this.l; if (l.t > this.depuis + .1 && w.input.pressed('use')) this.veut = true;
-    const n = this.nous, e = this.elle; this.presence = borne(this.presence + (n && this.la && this.etat !== 'ouverte' ? dt : -dt) / .9); if (n) n.alpha = this.presence; w.ownShadow = 1 - this.presence;
+    const n = this.nous, e = this.elle; if (n && this.etat === 'ouverte') this.suivre(n, dt); this.presence = borne(this.presence + (n && this.la ? dt : -dt) / .9); if (n) n.alpha = this.presence; w.ownShadow = 1 - this.presence;
     if (e && this.etat !== 'ouverte') e.alpha = borne(e.alpha + dt / .35); l.coeur = this.etat === 'close' ? 1 : this.etat === 'cede' ? 1.25 : 1 + .06 * this.vague;
     if (this.elan > 0 && (this.elan -= dt) <= 0 && this.etat !== 'cede' && e && n) { e.allure = 1; setAnim(e, 'tient_porte', { fondu: .7 }); if (this.etat === 'tient') setAnim(n, 'front_porte'); }
     if (this.etat !== 'tient' || l.occupe) return;
-    this.la = Math.abs(p.pos.x - PLACE.x) < 30 && p.pos.y < N + 34; const m = w.input.move, bouge = Math.hypot(m.x, m.y) > .25 || Math.hypot(p.vel.x, p.vel.y) > 6;
+    this.la = Math.abs(p.pos.x - C + 12) < 46 && p.pos.y < N + 38; this.loin = this.la ? 0 : this.loin + dt; this.taire(this.loin < 2.5); const m = w.input.move, bouge = Math.hypot(m.x, m.y) > .25 || Math.hypot(p.vel.x, p.vel.y) > 6;
     // pousser, c'est lui donner raison : elle pousse aussi, et on attend d'autant plus
     if (this.la && m.y < -.4 && this.elan <= 0) { this.calme = 0; this.pousser(this.vague); return; }
     if (this.elan > 0) return; this.calme = this.la && !bouge ? this.calme + dt : 0; const vagues = (w.flags.seuil ?? 0) < 0 ? 4 : 3;
@@ -69,7 +78,7 @@ export class Porte {
     const w = this.w, p = w.player, n = this.nous!, e = this.elle!, l = this.l; this.etat = 'cede'; l.occupe = p.frozen = true; p.vel = { x: 0, y: 0 }; p.facing = 'n'; w.camera.focus = { x: C - 8, y: N - 42 };
     w.audio.hush?.({ depth: 1, fade: 2.5, keep: ['corps', 'heart', 'mother_breath', 'touch', 'chain', 'door_open', 'step_stone', 'lantern_take'] }); setAnim(n, 'front_porte'); setAnim(e, 'etreinte', { fondu: .8 }); yield () => e.animTime > 7.7; setAnim(n, 'tenu'); w.input.rumble(0, .16, 500); yield 7.6;
     // ce n'est qu'après qu'elle pense au loquet
-    setAnim(e, 'desserre_ouvre'); yield 2.2; setAnim(n, 'debout', { fondu: .9 }); yield () => e.anim !== 'desserre_ouvre' || e.animTime > 4.65; this.ouvrir(); w.run(pendant(1.1, k => { e.alpha = 1 - k; })); yield 1.6; w.removePuppet('elle'); w.removePuppet('nous'); this.elle = this.nous = null;
+    setAnim(e, 'desserre_ouvre'); yield 2.2; setAnim(n, 'debout', { fondu: .9 }); yield () => e.anim !== 'desserre_ouvre' || e.animTime > 4.65; this.ouvrir(); w.run(pendant(1.1, k => { e.alpha = 1 - k; })); yield 1.6; w.removePuppet('elle'); this.elle = null;
     w.camera.focus = null; w.audio.hush?.(null, 3); w.checkpoint('ouverte'); l.occupe = p.frozen = false;
   }
   ouvrir(muet = false) { this.etat = 'ouverte'; this.l.piece('ouverte', 1); if (!muet) { this.l.son('door_open', { x: C, y: N }, 1, .85); this.w.burst('dust', { x: C, y: N + 2, z: 70 }, 6); } }

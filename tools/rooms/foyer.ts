@@ -20,6 +20,8 @@ const OUT = join(dirname(fileURLToPath(import.meta.url)), '../../public/art/room
 const N = P.nord, C = P.porte, V = P.fenetre, Q = P.parapet;
 /** la nuit sans étoiles, et l'or des fenêtres d'en bas */
 const NUIT: Mat = { ramp: ramp('05040e 0a0819 100d24 181433'), dither: .5 }, OR: Mat = { ramp: ramp('4a2430 8c4830 d8843c ffc468 ffeeb0'), dither: .3 };
+/** l'embrasure ouverte */
+const NOIR: Mat = { ramp: ramp('0a0712 0a0712'), dither: 0 };
 const chene: Mat = { ramp: R2.chene, dither: .5 }, fer: Mat = { ramp: R2.fer, dither: .3, wet: .25 }, suie: Mat = { ramp: R2.suie, dither: .5 };
 
 // ───────────────────────── DEDANS ─────────────────────────
@@ -72,7 +74,7 @@ function maison(d: Bande) {
 }
 /** Appui, cadre, lierre et mousse rentrent dans le plan du mur : vu de dessus, le moteur les confondrait avec l'avant-toit et en ferait des colonnes d'ombre (src/render/relief.ts). */
 function aplanir(d: Bande) {
-  const g = d.s.geo.data; for (let y = N - P.toit; y < N + 2; y++) for (let x = 0; x < P.w; x++) { const i = (y * d.w + x) * 4 + 2, z = g[i]!, dy = y + z - N; if (z > 2 && z < (x < P.angle ? 37 : P.toit - 4) && dy > 0 && dy < 7) g[i] = Math.max(0, z - dy); }
+  const g = d.s.geo.data; for (let y = N - P.toit; y < N + 2; y++) for (let x = 0; x < P.w; x++) { const i = (y * d.w + x) * 4 + 2, z = g[i]!, dy = y + z - N; if (z > 2 && z < (x < P.angle ? 44 : P.toit - 4) && dy > 0 && dy < 7) g[i] = Math.max(0, z - dy); }
 }
 /** Ce que la porte a reçu, vu du côté où l'on frappe. */
 function coups(d: Bande) {
@@ -94,8 +96,8 @@ function terrasse(d: Bande) {
   for (const [x, y, rx, ry] of [[120, N + 34, 40, 8], [300, N + 46, 50, 9]] as const) d.stain(x, y, rx, ry, hex('3a2444'), .35, x);
   const R = rng(12); for (let i = 0; i < 26; i++) { const x = R.int(8, P.voisin - 20), y = R.chance(.5) ? N + R.int(2, 5) : R.int(N + 10, Q.y - 12); if (Math.abs(x - C) > 40) d.tuft(x, y, R, R.int(2, 4), R.int(2, 4), { ramp: R2.paille }); }
   // la pierre du seuil, usée au milieu ; les petites mains, là où il est resté
-  for (let y = N; y < N + 11; y++) for (let x = C - 31; x < C + 31; x++) d.put(x, y - 2, E.pierre, .62 + smooth(26, 0, Math.abs(x - C)) * .14 + (fbm(x * .12, y * .2, 8) - .5) * .3 - (y === N + 10 ? .3 : 0) - (x === C - 31 || x === C + 30 ? .2 : 0), 0, .95, 2);
-  for (let x = C - 31; x < C + 31; x++) for (let q = 0; q < 2; q++) d.put(x, N + 9 + q, E.pierre, .4 - q * .1, 0, 0, 1 - q);
+  for (let y = N; y < N + 11; y++) for (let x = C - 31; x < C + 31; x++) d.put(x, y - 1, E.pierre, .62 + smooth(26, 0, Math.abs(x - C)) * .14 + (fbm(x * .12, y * .2, 8) - .5) * .3 - (y === N + 10 ? .3 : 0) - (x === C - 31 || x === C + 30 ? .2 : 0), 0, .95, 1);
+  for (let x = C - 31; x < C + 31; x++) d.put(x, N + 10, E.pierre, .34, 0, 0, 0);
   const main = ['k.k.k', 'kkkkk', '.kkkk', '.kkk.']; for (const [x, y, k, f] of [[-13, 4, .8, 0], [-4, 2, .85, 1], [8, 5, .8, 0], [15, 3, .7, 1]] as const) main.forEach((r, j) => { for (let i = 0; i < 5; i++) if (r[f ? 4 - i : i] === 'k') d.tint(C + x + i, N - 2 + y + j, hex('120a18'), k); });
   // la terrasse de l'épisode 1, prise à l'envers : ce qu'on y avait laissé contre le parapet, et le parapet, de l'autre côté
   const W = T0.w, objets = new Deco(W, T0.h), mur = new Deco(W, T0.h); restes(objets); balustrade(mur, rng(8)); const seuil = (T0.seuil.x0 + T0.seuil.x1) / 2, dx = C + seuil - W;
@@ -112,7 +114,7 @@ function terrasse(d: Bande) {
 /** La porte rabattue vers l'intérieur : du noir, le bord du battant, et le plancher où notre lampe entre avant nous. */
 function ouverte(d: Bande) {
   const x0 = C - 23, x1 = C + 23, h = 70; d.carve(x0, N - h - 1, x1, N + 1);
-  d.face(N - 3, x0, x1, 0, h + 3, suie, (x, z) => { const fond = z < 22, l = (z - 1) % 9; return fond ? { m: { ramp: R2.plancher, dither: .35 }, t: .5 - z * .016 + grain(x, z, 40) * .6 - (l === 0 ? .26 : 0), nz: .95 } : { t: .12 + (z > h - 6 ? -.08 : 0) }; });
+  d.face(N - 3, x0, x1, 0, h + 3, suie, (x, z) => { const fond = z < 22, l = (z - 1) % 9; return fond ? { m: { ramp: R2.plancher, dither: .35 }, t: .5 - z * .016 + grain(x, z, 40) * .6 - (l === 0 ? .26 : 0), nz: .95 } : { m: NOIR, t: .5 }; });
   d.face(N - 2, x0, x0 + 7, 0, h, chene, (x, z) => ({ t: .5 + grain(z, x, 77) - (x === x0 + 6 ? .3 : 0) + (x === x0 + 5 ? .16 : 0), nx: .5 }));
   for (const z of [14, 58]) d.face(N - 1, x0 + 1, x0 + 6, z, z + 3, fer, () => .5);
 }

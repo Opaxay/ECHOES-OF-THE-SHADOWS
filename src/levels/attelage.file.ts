@@ -12,8 +12,11 @@ import { FILE, homme, masse, PAS, petit } from './attelage.room';
 
 const FER = rampe('0e0a18 221c2c 3e3444 685860 a08878'), CORDE = [[52, 34, 40], [122, 86, 66], [186, 140, 96]] as const;
 /** Les poses : [clip de `veilleur3`, combien de s il dure ici]. Tirer va un rien moins vite que l'atlas : un pas de la masse dure 2,05 s. */
-type Pose = 'repos' | 'repos2' | 'tire' | 'force' | 'detele' | 'rattele' | 'incline';
-const CLIPS: Record<Pose, readonly [string, number]> = { repos: ['attele_e', 4.6], repos2: ['attele2_e', 4.6], tire: ['tire_e', 2.05], force: ['force_e', 2.05], detele: ['detele_e', 3], rattele: ['rattele_e', 3.2], incline: ['incline_e', 3.4] };
+type Pose = 'repos' | 'repos2' | 'tire' | 'force' | 'detele' | 'rattele' | 'incline' | 'dresse';
+const CLIPS: Record<Pose, readonly [string, number]> = { repos: ['attele_e', 4.6], repos2: ['attele2_e', 4.6], tire: ['tire_e', 2.05], force: ['force_e', 2.05], detele: ['detele_e', 3], rattele: ['rattele_e', 3.2], incline: ['incline_e', 3.4], dresse: ['incline_e', 4] };
+/** Debout, un instant, puis de nouveau dans la sangle : les images d'`incline_e` prises jusqu'à la plus haute, une par dixième de seconde. */
+export const DEBOUT = { leve: .8, baisse: 3.1 };
+const DRESSE = [0, 3, 6, 8, 10, 12, 14, 16, 16, 16, 16, 17, 17, 17, 18, 18, 18, 18, 18, 18, 18, 18, 18, 17, 17, 17, 17, 16, 16, 16, 16, 14, 12, 10, 8, 7, 5, 4, 2, 1, 0];
 /** Quand la sangle quitte son dos, quand sa main la lâche ; quand il la prend, quand elle est sur lui. */
 export const SANGLE = { quitte: 1.2, lache: 2.08, prend: .72, porte: 1.8 };
 /** Hauteur de la chaîne maîtresse, entre les deux rangs. */
@@ -31,8 +34,8 @@ const pretes = new WeakMap<CharSet, Record<Pose, Frame[]>>();
 /** Toutes les images de la foule, une fois pour toutes. */
 function images(set: CharSet | null): Record<Pose, Frame[]> {
   let r = set && pretes.get(set); if (r) return r; const rien: Frame = { surface: vide(1, 1), ax: 0, ay: 0 }, mou = (p: Pose, k: number) => (p === 'tire' || p === 'force' ? 6 * Math.min(1, Math.abs(1 - 2 * k) ** 2 * 1.4) : p === 'incline' ? 9 : 6);
-  r = Object.fromEntries((Object.entries(CLIPS) as [Pose, readonly [string, number]][]).map(([p, [clip, s]]) => { const l = set?.[clip]?.frames ?? []; return [p, !l[0]?.surface ? [rien] : l.map((f, i) => { const k = i / Math.max(1, l.length - 1), t = k * s; return (p === 'detele' && t > SANGLE.quitte) || (p === 'rattele' && t < SANGLE.porte) ? f : encorder(f, mou(p, k)); })]; })) as Record<Pose, Frame[]>;
-  if (set) pretes.set(set, r); return r;
+  r = Object.fromEntries((Object.entries(CLIPS) as [Pose, readonly [string, number]][]).map(([p, [clip, s]]) => { const l = set?.[clip]?.frames ?? []; return [p, p === 'dresse' || !l[0]?.surface ? [rien] : l.map((f, i) => { const k = i / Math.max(1, l.length - 1), t = k * s; return (p === 'detele' && t > SANGLE.quitte) || (p === 'rattele' && t < SANGLE.porte) ? f : encorder(f, mou(p, k)); })]; })) as Record<Pose, Frame[]>;
+  r.dresse = DRESSE.map(i => r!.incline[i] ?? rien); if (set) pretes.set(set, r); return r;
 }
 
 /** `pas` : ce qu'il a marché depuis le départ, px. Il n'avance qu'en changeant d'image : ses pieds ne glissent pas. */
@@ -52,8 +55,8 @@ export class File {
   attache(i: number): Vec2 { const p = homme(0, i); return { x: p.x + this.dx, y: p.y }; }
   joue(h: Homme, pose: Pose, retard = 0) { h.pose = pose; h.t = -retard; }
   private reposer(h: Homme) { this.joue(h, h.i % 3 ? 'repos' : 'repos2'); h.t = (h.i * 1.37 + h.pas * .1) % SOUFFLE; }
-  /** Tous à la fois, à un souffle près. Chacun passe devant celui qui le précède : on voit toutes les cloches. */
-  tous(pose: Pose, etale = .12) { if (pose === 'tire') this.but += PAS; for (const h of this.hommes) if (!h.parti && h.pose !== 'detele' && h.pose !== 'rattele') { if (h.pose === 'tire') h.pas += PAS; this.joue(h, pose, etale * (((h.i * 7) % 11) / 11)); } }
+  /** Tous à la fois, à un souffle près. Celui qui finit une tirée enchaîne de lui-même. Chacun passe devant celui qui le précède : on voit toutes les cloches. */
+  tous(pose: Pose, etale = .12) { if (pose === 'tire') this.but += PAS; for (const h of this.hommes) if (!h.parti && h.pose !== 'detele' && h.pose !== 'rattele') { if (h.pose === 'tire') { if (pose === 'tire' && h.t > CLIPS.tire[1] - .4) continue; h.pas += PAS; } this.joue(h, pose, etale * (((h.i * 7) % 11) / 11)); } }
   /** `effort` 0..1 : ce que disent les chaînes ; `dx` : où en est la masse. */
   update(dt: number, effort: number, dx = this.dx) {
     this.dx = dx; const cam = this.w.player.pos.x - 276, m = masse(0).x + dx, c = Math.min(this.tendu.length - 1, Math.round(effort * 1.6 * (this.tendu.length - 1)));
@@ -63,7 +66,7 @@ export class File {
       const l = this.vues[h.pose], d = CLIPS[h.pose][1], t = Math.max(0, h.t), boucle = h.pose === 'repos' || h.pose === 'repos2', i = boucle ? Math.floor(t / SOUFFLE * l.length) % l.length : Math.min(l.length - 1, Math.floor(t / d * (l.length - 1)));
       const p = homme(0, h.i); s.frame = l[i]!; s.y = p.y - (h.i >> 1) * .02; s.x = p.x + h.pas + (h.pose === 'tire' ? HALAGE_BONDS[Math.min(HALAGE.images - 1, Math.floor(t / d * (HALAGE.images - 1)))]! : 0);
       if (t < d || boucle || h.pose === 'incline' || h.pose === 'detele') { if (boucle && h.pas < this.but - 1) this.joue(h, 'tire'); continue; } // en retard d'un pas : il le rattrape
-      if (h.pose === 'tire') h.pas += PAS; this.reposer(h);
+      if (h.pose === 'tire' && (h.pas += PAS) < this.but - 1) this.joue(h, 'tire'); else this.reposer(h);
     }
   }
 }

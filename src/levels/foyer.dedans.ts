@@ -4,10 +4,11 @@ import { setAnim } from '../puppets/index';
 import { OBJETS } from '../world/traces';
 import type { Script } from './api';
 import type { Lieu } from './foyer';
-import { pas } from './foyer.dessins';
+import { ciel, croisee, pas } from './foyer.dessins';
 import { TROU, VUES } from './foyer.room';
 import { GROUPES, ImageVille } from './murs.image';
 import { PLAN as MURS } from './murs.room';
+import { VILLE } from './murs.ville';
 import { PORTE_X, empreinte } from './seuil.dessins';
 import { pendant } from './seuil.echos';
 import { HAUTEURS, PLAN as P, SEUIL } from './seuil.room';
@@ -18,12 +19,14 @@ const AILLEURS = ['balle', 'cerfvolant', 'manteau', 'chaise'];
 
 export class Dedans {
   volets = false; trappe = false;
-  private mere: Puppet | null = null; private ville: ImageVille | null = null; private jour: Light | null = null; private vue = 0; private signal = 9; private part = false; private traces: DrawSprite[] = [];
+  private mere: Puppet | null = null; private ville: ImageVille | null = null; private jour: Light | null = null; private absent: Light | null = null; private dessus: DrawSprite[] = []; private vue = 0; private signal = 9; private part = false; private traces: DrawSprite[] = [];
   constructor(private readonly l: Lieu) {}
   private get w() { return this.l.w; }
   /** `ou` : en passant la porte, ou plus tard, si l'on reprend sa partie. */
   entrer(ou: 'dedans' | 'volets' | 'trappe') {
     const w = this.w, f = w.flags, p = w.player; w.ownShadow = 1; w.camera.bounds = { ...VUES.dedans }; w.audio.place?.('foyer/maison'); this.l.prendre(true);
+    // chez lui, la lumière se tient comme la première fois : le décor peint n'y fait pas d'ombre, seuls les meubles
+    w.carriedSun = { ...w.carriedSun!, relief: false };
     p.pos = ou === 'dedans' ? { x: PORTE_X, y: MUR + 30 } : ou === 'volets' ? { x: V.x - 4, y: MUR + 24 } : { ...BORD }; p.vel = { x: 0, y: 0 }; p.facing = ou === 'dedans' ? 's' : 'n';
     for (const [id, z] of [['patere', 0], ['panier', 0], ['tas_niche', P.niche.z0]] as const) w.addObject(id, { ...S[id]!, z }, 0, 0, { pickable: false });
     // `reste_seuil` : ce qui traînait quand on est parti ; le dernier relevé de chaque chose est le bon
@@ -32,7 +35,7 @@ export class Dedans {
     for (const [id, [x, y, z, yaw, flip]] of reste) if (OBJETS.includes(id as never) && !AILLEURS.includes(id)) w.addObject(id as 'pot', { x: x!, y: y!, z: z! }, yaw!, flip as 0, { pickable: false });
     this.traces = pas(w.traces.data.pas_seuil); w.extraSprites.push(...this.traces);
     // la troisième place : ce que notre lampe n'éclaire pas
-    w.lights.push({ id: 'absent', pos: { x: P.place.x, y: P.place.y - 6, z: 14 }, radius: 40, color: [-1, -.9, -.75], intensity: 1.5, flicker: 0, castsShadow: false }, this.jour = { id: 'ville', pos: { x: 818, y: MUR + 12, z: 62 }, radius: 120, color: [1, .64, .28], intensity: 0, flicker: .06, castsShadow: false });
+    w.lights.push(this.absent = { id: 'absent', pos: { x: P.place.x, y: P.place.y - 4, z: 12 }, radius: 56, color: [-1, -.86, -.62], intensity: 0, flicker: 0, castsShadow: false }, this.jour = { id: 'ville', pos: { x: 818, y: MUR + 12, z: 62 }, radius: 120, color: [1, .64, .28], intensity: 0, flicker: .06, castsShadow: false });
     w.hotspots.push({ id: 'volets', x: V.x, y: V.y - 2, r: 32, enabled: true, hint: true }, { id: 'trappe', x: BORD.x, y: BORD.y - 6, r: 30, enabled: true, hint: true });
     if ((f.seuil ?? 0) < 0) this.suie(); const table = P.place.x + 17;
     this.mere = w.puppet('mere', { kind: 'mere', x: ou === 'dedans' ? PORTE_X - 26 : table, screenId: 'mur', anim: 'marche', facing: -1, alpha: ou === 'dedans' ? 0 : 1, eyes: .5 });
@@ -61,8 +64,8 @@ export class Dedans {
   /** Vu de tout en bas : la seule qui restait noire. Toute la ville attendait ça ; et personne ne souffle. */
   private *regarder(): Script {
     const w = this.w, v = this.ville!, l = this.l, part = (w.flags.rue ?? 0) < 0 ? .72 : 1; w.audio.hush?.({ depth: 1, fade: 1.2, keep: ['corps', 'heart', 'shutter_open'] }); yield* w.fade(1, .8); const avant = { ...w.camera.bounds }; w.camera.focus = null;
-    for (let i = 0; i < GROUPES; i++) v.heure[i] = i < 11 || (i * 61 % 100) / 100 < part ? -9 : Infinity; Object.assign(v.etat, { grille: 0, air: part }); this.vue = 1; w.camera.bounds = { x: G.x, y: G.y - 32, w: 480, h: 270 }; w.camera.focus = { x: G.x + 240, y: G.y + 103 }; w.camera.snap(); yield .5; yield* w.fade(0, 1.4);
-    yield 1.6; v.heure[255] = v.t; w.audio.sfx('shutter_open', { gain: .22, rate: 1.05 }); l.coeur = 0; yield 7; yield* w.fade(1, 1.1); this.vue = 0; v.montrer(false); w.camera.bounds = avant; w.camera.focus = { x: P.place.x, y: 176 }; w.camera.snap(); l.coeur = 1; yield .3; yield* w.fade(0, 1.3); yield 2.6; w.camera.focus = null; w.audio.hush?.(null, 3);
+    for (let i = 0; i < GROUPES; i++) v.heure[i] = i < 11 || (i * 61 % 100) / 100 < part ? -9 : Infinity; Object.assign(v.etat, { grille: 0, air: part }); this.vue = 1; w.camera.bounds = { x: G.x, y: G.y + VILLE.h - 270, w: 480, h: 270 }; w.camera.focus = { x: G.x + 240, y: G.y + VILLE.h - 135 }; w.camera.snap(); yield .5; yield* w.fade(0, 1.4);
+    yield 1.8; const [, volets, lueur] = this.dessus; if (volets) volets.alpha = 1; w.audio.sfx('shutter_open', { gain: .22, rate: 1.05 }); yield .35; l.coeur = 0; yield* pendant(1.1, k => { if (lueur) lueur.alpha = k; }); yield 6.5; yield* w.fade(1, 1.1); this.vue = 0; v.montrer(false); w.extraSprites = w.extraSprites.filter(s => !this.dessus.includes(s)); this.dessus = []; w.camera.bounds = avant; w.camera.focus = { x: P.place.x, y: 176 }; w.camera.snap(); l.coeur = 1; yield .3; yield* w.fade(0, 1.3); yield 2.6; w.camera.focus = null; w.audio.hush?.(null, 3);
   }
 
   // ───── la trappe ─────
@@ -82,7 +85,8 @@ export class Dedans {
   /** Lever deux fois à cette fenêtre : cette fois, c'est à nous qu'on répond. */
   signe(x: number, y: number) { if (this.volets && !this.l.occupe && x > 740 && y < 230) { this.signal = -.7; } }
   update(dt: number) {
-    const w = this.w, p = w.player, m = w.input.move; if (this.vue) this.ville!.update(dt, G.x + 240, 0, .1);
+    const w = this.w, p = w.player, m = w.input.move; if (this.vue) { const v = this.ville!; v.update(dt, G.x + 240, 0, .1); if (!this.dessus.length && v.image) { const c = croisee(v.image); this.dessus = [ciel(v.image, 270 - VILLE.h), c.volets, c.lueur]; } for (const s of this.dessus) if (!w.extraSprites.includes(s)) w.extraSprites.push(s); }
+    const a = this.absent!, q = w.lantern.carried ? p.pos : w.lantern.pos; a.intensity = .74 * Math.max(.15, 1 - Math.hypot(q.x - a.pos.x, q.y - a.pos.y) / 420);
     this.signal += dt; const s = this.signal, creux = s > 0 && s < 1.8 ? Math.max(Math.exp(-(((s - .4) / .17) ** 2)), Math.exp(-(((s - 1.2) / .17) ** 2))) : 0; this.jour!.intensity += ((this.volets ? .75 * (1 - .8 * creux) : 0) - this.jour!.intensity) * Math.min(1, dt * 14);
     if (this.trappe && !this.l.occupe && Math.abs(p.pos.x - BORD.x) < 17 && p.pos.y > T.y1 - 2 && p.pos.y < T.y1 + 12 && m.y < -.3) this.descendre();
   }

@@ -58,6 +58,8 @@ export const voieMorte = (x: number): number | null => { const u = (x - AIGUILLE
 export const BUTOIR: Vec2 = { x: AIGUILLE.x + 206, y: 322 };
 /** Un grand mât de voie, derrière la file : quelqu'un aime s'y percher. */
 export const MAT = { x: 1002, y: 181, h: 112 };
+/** Au dernier arrêt, l'un d'eux va et vient en travers du chemin, bien avant celui qui est tombé : quand il est d'un côté, on passe de l'autre. */
+export const POSTE = { x: 1594, haut: 236, bas: 292 };
 /** Là où les rails passent la crête, et où l'on sort. */
 export const PASSAGE = { x: 1896, l: 34 };
 /** Les rails, vus d'en haut : tout droit, puis ils montent et passent la crête. */

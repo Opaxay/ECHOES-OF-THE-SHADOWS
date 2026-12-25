@@ -89,7 +89,7 @@ export const COUR: RoomDef = {
   ],
   voids: [quad(P.canal.x0, P.canal.y0, P.canal.x1, P.canal.y1)],
   ambience: {
-    ambient: [.3, .235, .39], ambientGround: [.235, .185, .34], sunDir: SOLEIL, sunColor: [ECLAT, .82, .38], sunChannel: 'r',
+    ambient: [.3, .235, .39], ambientGround: [.235, .185, .34], sunDir: SOLEIL, sunColor: [ECLAT, .82, .38], sunChannel: 'r', lampShade: .62,
     fog: [.62, .34, .3], fogAmount: .16, shafts: [], echo: 0,
   },
   lights: [],
