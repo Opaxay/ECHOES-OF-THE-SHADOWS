@@ -18,8 +18,8 @@ function start(point = 'start', flags: Record<string, number> = {}, grace = 0) {
   /** Laisser passer ce que le coup a réveillé : un, on s'écarte ; deux, on passe sous celui du rail pendant que l'autre longe le bord ; un en travers, on passe quand il est de l'autre côté. Rend le temps resté caché sans rien faire. */
   const cache = () => {
     if (!r.until(() => gardes().length > 0, 8)) return 0; const p = w.player.pos, v = gardes()[0]!;
-    if (v.path.length > 1) { r.walkTo(POSTE.x - 92, 304, { near: 4 }); r.until(() => v.anim === 'listen' && v.pos.y < 250, 12); r.walkTo(POSTE.x + 80, 306, { near: 5 }); return 0; }
-    if (gardes().length > 1) { r.wait(1.6); const [bas, haut] = [...gardes()].sort((a, b) => b.pos.y - a.pos.y) as [typeof v, typeof v], s = Math.sign(haut.pos.x - bas.pos.x); r.walkTo(p.x + s * 130, 306, { near: 4 }); } else r.walkTo(p.x + (v.pos.x > p.x ? -74 : 74), 298, { near: 4 });
+    if (v.path.length > 1) { r.walkTo(POSTE.x - 92, 300, { near: 6 }); r.until(() => v.anim === 'listen' && v.pos.y < 250, 12); r.walkTo(POSTE.x + 76, 300, { near: 6 }); r.until(() => !gardes().length, 12); return 0; }
+    if (gardes().length > 1) { r.wait(1.6); const [bas, haut] = [...gardes()].sort((a, b) => b.pos.y - a.pos.y) as [typeof v, typeof v], s = Math.sign(haut.pos.x - bas.pos.x); r.walkTo(p.x + s * 130, 300, { near: 6 }); } else r.walkTo(p.x + (v.pos.x > p.x ? -74 : 74), 298, { near: 4 });
     r.press('veil', true); const t0 = w.time; r.until(() => gardes().every(q => q.state === 'retour' || q.state === 'script'), 45); const seul = w.time - t0; r.until(() => !gardes().length, 20); r.press('veil', false); r.wait(.2); return seul;
   };
   /** Dans l'ombre de celui qui rentre, à pas de loup. */
@@ -57,13 +57,26 @@ describe('le Grand Éteignoir', { timeout: 180_000 }, () => {
     { const j = start('tete', FIN); expect(j.sortir()).toBe(true); expect(j.defaits()).toBe(0); }
   });
   it('on reprend la partie là où elle a été gardée', () => {
-    const j = start('file', { at_cran: 1, at_vu: 1, at_ou: 300, at_aig: 1 }); j.r.ring(); j.r.wait(2.6); const s = j.saves.at(-1)!; expect(s.flags.at_cran).toBe(2); const k = start(s.checkpoint, s.flags); expect(k.cran()).toBe(2); expect(Math.abs(k.w.player.pos.x - j.w.player.pos.x)).toBeLessThan(80); expect(k.w.shade(k.w.player.pos)).toBeGreaterThan(.95);
+    const j = start('file', { at_cran: 1, at_vu: 1, at_ou: 300, at_aig: 1 }); j.r.ring(); j.r.wait(4.6); const s = j.saves.at(-1)!; expect(s.flags.at_cran).toBe(3); const k = start(s.checkpoint, s.flags); expect(k.cran()).toBe(3); expect(Math.abs(k.w.player.pos.x - j.w.player.pos.x)).toBeLessThan(80); expect(k.w.shade(k.w.player.pos)).toBeGreaterThan(.95);
+  });
+  it('une partie gardée quand elle s’arrêtait partout reste bonne', () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 7, 9, NaN, -2].map(c => arret(c, true))).toEqual([0, 1, 1, 3, 4, 4, 4, 7, 7, 0, 0]); expect([4, 7].map(c => arret(c, false))).toEqual([BUTE, BUTE]);
+    const j = start('file', { at_cran: 6, at_vu: 1, at_ou: 600, at_aig: 1 }); expect(j.cran()).toBe(4); expect(j.w.shade(j.w.player.pos)).toBeGreaterThan(.95); j.mener(); expect(j.sortir()).toBe(true); expect(j.pris() + j.defaits()).toBe(0);
+  });
+  it('chaque arrêt réveille autre chose', () => {
+    const qui = (at_cran: number, at_aig: number, at_ou = 380) => { const j = start('file', { at_cran, at_vu: 1, at_ou, ...(at_aig ? { at_aig } : {}) }), x = j.w.player.pos.x; j.r.ring(); expect(j.r.until(() => j.gardes().length > 0, 14)).toBe(true); j.r.wait(1.8); return { x, j, l: j.gardes().map(v => ({ x: v.pos.x, y: v.pos.y, points: v.path.length })).sort((a, b) => a.x - b.x) }; };
+    { const { x, l } = qui(1, 0); expect(l.length).toBe(1); expect(l[0]!.x).toBeLessThan(x); } // un, qui vient de derrière
+    { const { j, l } = qui(BUTE, 0); expect(j.cran()).toBe(BUTE); expect(l.length).toBe(1); expect(Math.abs(l[0]!.x - AIGUILLE.levier.x)).toBeLessThan(40); } // retenue : le bruit du levier l'attire
+    { const { x, l } = qui(BUTE, 1); expect(l.length).toBe(2); expect(l[0]!.x).toBeLessThan(x); expect(l[1]!.x).toBeGreaterThan(x); expect(l[1]!.y - l[0]!.y).toBeGreaterThan(20); } // deux, un de chaque côté, chacun son chemin
+    { const { j, l } = qui(4, 1); expect(j.cran()).toBe(CRANS); expect(l.length).toBe(1); expect(l[0]!.points).toBe(2); expect(Math.abs(l[0]!.x - POSTE.x)).toBeLessThan(30); } // le plus grand pas, puis un en travers
+    // de l'ombre de la masse, il y a toujours quelqu'un à suivre ; elle, on marche avec
+    for (const c of ARRETS.filter(a => a !== BUTE)) { const j = start('masse', { at_cran: c, at_vu: 1, at_aig: c > BUTE ? 1 : 0 }); j.r.ring(); for (let k = c + 1; k <= suivant(c); k++) { j.r.wait(.9); j.r.walkTo(masse(k).x - 10, 290, { near: 6 }); j.r.wait(.3); } j.r.until(() => j.w.flags.at_cran === suivant(c), 9); j.r.walkTo(masse(suivant(c)).x - 10, 300, { near: 6 }); expect(j.suivre(), 'suivre ' + c).toBe(true); expect(j.w.player.pos.x, 'suivre ' + c).toBeGreaterThan(queue(suivant(c)) - 30); expect(j.defaits() + j.pris(), 'suivre ' + c).toBe(0); }
   });
   it('sonner trop tôt, au bout de l’ombre, n’enferme personne au soleil', () => {
     const { w, r, defaits, cran } = start('start'); for (let i = 0; i < 3; i++) { r.ring(); r.wait(2.4); } expect(cran()).toBeGreaterThan(1); r.wait(14); expect(w.shade(w.player.pos)).toBeGreaterThan(.95); expect(w.player.frozen).toBe(false); expect(defaits()).toBeLessThan(3);
   });
   it('pris, on se relève à l’ombre et rien n’est perdu', () => {
-    for (const [id, x] of [['masse', masse(1).x], ['file', queue(1) + 300]] as const) { const j = start(id, { at_cran: 1, at_vu: 1, at_ou: 300 }); j.r.walkTo(x, 268, { near: 4 }); j.r.ring(); expect(j.r.until(() => j.pris() > 0, 30), id).toBe(true); j.r.wait(5); expect(j.w.player.frozen).toBe(false); expect(j.w.shade(j.w.player.pos), id).toBeGreaterThan(.95); expect(j.cran()).toBe(2); expect(j.gardes().length).toBe(0); }
+    for (const [id, x] of [['masse', masse(1).x], ['file', queue(1) + 300]] as const) { const j = start(id, { at_cran: 1, at_vu: 1, at_ou: 300 }); j.r.walkTo(x, 268, { near: 4 }); j.r.ring(); expect(j.r.until(() => j.pris() > 0, 30), id).toBe(true); j.r.wait(5); expect(j.w.player.frozen).toBe(false); expect(j.w.shade(j.w.player.pos), id).toBeGreaterThan(.95); expect(j.cran()).toBe(3); expect(j.gardes().length).toBe(0); }
   });
   it('ce que personne ne demande', () => {
     const j = start('tete', FIN), { w, r } = j; j.rendre(); expect(w.flags.at_roule).toBe(3); expect(Math.abs(w.player.pos.x - CLOCHE.a.x)).toBeLessThan(40); r.ring(); r.wait(2.4); j.toc(); j.lever(); j.voiler(); expect(w.flags.vieil_eteigneur).toBe(1); expect(w.grace).toBeCloseTo(.35); expect(r.until(() => !w.player.frozen, 20)).toBe(true); expect(j.gardes().length).toBe(0); expect(w.checkpointId).toBe('tete'); expect(j.sortir()).toBe(true); expect(w.grace).toBeCloseTo(.35);

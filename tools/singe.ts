@@ -16,7 +16,7 @@ import foyer from '../src/levels/foyer';
 import murs from '../src/levels/murs';
 import coulisses from '../src/levels/coulisses';
 import attelage from '../src/levels/attelage';
-import { AIGUILLE, BUTE, CRANS, PASSAGE, queue } from '../src/levels/attelage.room';
+import { AIGUILLE, BUTE, CRANS, PASSAGE, POSTE, queue, suivant } from '../src/levels/attelage.room';
 import fenetre from '../src/levels/fenetre';
 import route from '../src/levels/route';
 import { crete, pli } from '../src/levels/route.room';
@@ -78,7 +78,11 @@ const SOLUTION: Record<string, Aide> = {
       input.injectMove({ x: 0, y: 0 }); r.press('veil', false); r.wait(.3); libre(); if (w.player.pos.x < queue(c()) - 30) return;
     }
     if (!f.at_aig && c() <= BUTE) { calme(); r.walkTo(Math.max(queue(c()) + 20, AIGUILLE.levier.x), AIGUILLE.levier.y + 18, { near: 5 }); r.use('levier'); r.wait(1.4); libre(); }
-    for (let i = 0; i < 12 && c() < CRANS; i++) { calme(); r.walkTo(queue(Math.min(CRANS, c() + 1)) + 300, 270, { near: 5 }); r.ring(); r.wait(2.4); const x = w.player.pos.x; r.until(() => l().length > 0, 5); r.walkTo(x + (l()[0] && l()[0]!.pos.x > x ? -74 : 74), 298, { near: 5 }); calme(); libre(); }
+    // un seul : on s'écarte ; deux : on passe sous celui du rail ; un en travers : on passe quand il est de l'autre côté
+    const passer = () => { const v = l()[0]; if (!v) return; const x = w.player.pos.x; if (v.path.length > 1) { if (x > POSTE.x + 40) return; r.walkTo(POSTE.x - 92, 300, { near: 6 }); r.until(() => v.anim === 'listen' && v.pos.y < 250, 14); r.walkTo(POSTE.x + 76, 300, { near: 6 }); }
+      else if (l().length > 1) { r.wait(1.6); const [bas, haut] = [...l()].sort((a, b) => b.pos.y - a.pos.y); if (bas && haut) r.walkTo(x + Math.sign(haut.pos.x - bas.pos.x) * 130, 300, { near: 6 }); } else r.walkTo(x + (v.pos.x > x ? -74 : 74), 298, { near: 6 }); };
+    for (let i = 0; i < 12 && c() < CRANS; i++) { passer(); calme(); const vers = suivant(c()); r.walkTo(queue(vers) + 300, 270, { near: 6 }); r.ring(); r.until(() => c() === vers, 9); r.until(() => l().length > 0, 8); passer(); calme(); libre(); }
+    if (w.player.pos.x < POSTE.x) passer();
     calme(); r.walkTo(1790, 236, { near: 4 }); r.walkTo(PASSAGE.x - 6, 190, { near: 4, seconds: 6 }); pousse(r, input, -1, () => w.player.frozen, 4); r.wait(4); libre();
   },
   dessous: (r, w, input, libre) => {

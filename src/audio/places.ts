@@ -167,7 +167,7 @@ export const PLACES: Record<PlaceId, Place> = {
   porte: { wind: 'fond_dehors', draft: 'breche', beds: { wind: -13 }, every: [60, 90], sources: [], events: [], own: ['plume_trait', 'plume_gratte', 'plume_trempe', 'plume_goutte', 'plume_tombe', 'page_dechire', 'page_tourne', 'livre_leve'] },
   route: { wind: 'fond_dehors', draft: 'breche', beds: { wind: -11 }, every: [60, 90], sources: [], events: [], own: ['sun_pale', 'sun_fade', 'sun_wake', 'chiffon', 'foule_ombres', 'page_tourne', 'livre_leve', 'bronze_push', 'iron_bend', 'bells_down', 'chaines_tendues', 'masse_glisse', 'masse_arrete', 'masse_retenue', 'foule_pas', 'foule_souffle'] },
   // la nuit, sans musique : l'air tient seul. L'eau ne s'entend qu'au bord du fossé. Aucun évènement : le décor ne parle pas à la place des gens
-  murs: { wind: 'fond_murs', draft: 'ruelle', beds: { wind: -11 }, every: [60, 90], sources: [s('eau_noire', mid(MURS_PLAN.fosse), pan('rempart').n + 24, 105, -5)], events: [], own: ['rails_loin', 'mille_volets', 'grille_claque', 'craie', 'ombres_plongent', 'mains_prises', 'door_push', 'breaths_out'] },
+  murs: { wind: 'fond_murs', draft: 'ruelle', beds: { wind: -11 }, every: [60, 90], sources: [s('eau_noire', mid(MURS_PLAN.fosse), pan('rempart').n + 24, 105, -5)], events: [], own: ['rails_loin', 'mille_volets', 'grille_claque', 'craie', 'ombres_plongent', 'mains_prises', 'breaths_out'] },
   // le puits encore, sans musique : ce qu'on y entend est nu, et plus rare
   fond: {
     wind: 'fond_puits', draft: 'margelle', beds: { wind: -11 }, every: [30, 60], own: ROND,

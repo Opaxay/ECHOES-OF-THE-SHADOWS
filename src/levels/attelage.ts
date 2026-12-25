@@ -18,14 +18,16 @@ const BLANC: RGB = [.93, .87, .76], NOIR: RGB = [0, 0, 0];
 const SOLEIL = 2.3;
 /** Une tirée : les chaînes se tendent (0,35), puis la masse glisse. */
 const PAS_S = 1.7;
+/** Le bas de l'image, une fois en haut. */
+const SOL = BANDE.vue + 280;
 /** Ce qu'il reste à faire à son chevet. */
 type Veille = 'non' | 'sonne' | 'frappe' | 'leve' | 'finie';
-const borne = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lisse = (k: number) => k * k * (3 - 2 * k), loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
+const borne = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lisse = (k: number) => k * k * (3 - 2 * k), lerp = (a: number, b: number, k: number) => a + (b - a) * k, loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export default function attelage(): Level {
   const bande = { ...ATTELAGE.frames![0]!, bounds: { ...ATTELAGE.frames![0]!.bounds! } }, room = { ...ATTELAGE, art: { ...ATTELAGE.art, layers: ATTELAGE.art.layers!.map(l => ({ ...l })) }, solids: [...ATTELAGE.solids], spawn: { ...ATTELAGE.spawn }, frames: [bande, ...ATTELAGE.frames!.slice(1)] }, rang = room.art.layers[2]!;
   let w!: World, m!: Attelage, file!: File, gardes!: Gardes, sprite!: DrawSprite, levier!: DrawSprite, lames!: DrawSprite, place!: DrawSprite, vides: DrawSprite[] = [], choses: DrawSprite[] = [], corps!: DrawSprite, sienne!: DrawSprite, vieux: Record<'gisant' | 'part' | 'roule' | 'debout', readonly Frame[]>;
-  let t = 0, n = FILE.sures as number, sursaut = 0, eclat = 9, occupe = false, sorti = false, cote = 0, longe = -9, salut = 0, veille: Veille = 'non', coups = 0, leves = 0, leva = false, voile = 0, attente = 0, pousse = false, debut = 0, frappe = false, haute = false, zone = 'start', souffle = 6, blanc = false, sonne: Vec2 | null = null, dresses = -9;
+  let t = 0, n = FILE.sures as number, sursaut = 0, eclat = 9, occupe = false, sorti = false, cote = 0, longe = -9, salut = 0, veille: Veille = 'non', coups = 0, leves = 0, leva = false, voile = 0, attente = 0, pousse = false, debut = 0, frappe = false, haute = false, zone = 'start', souffle = 6, blanc = false, sonne: Vec2 | null = null, dresses = -9, bas = SOL;
 
   const auRang = (): Vec2 => ({ x: borne(w.player.pos.x, queue(m.index), m.at.x + 1100), y: 206 }); // là où la file passe au plus près de lui
   const son = (id: Parameters<World['audio']['sfx']>[0], at: Vec2, gain = 1, rate = 1) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); };
@@ -62,9 +64,11 @@ export default function attelage(): Level {
   /** Du coup à ce qu'il réveille. Plusieurs coups avant qu'elle ne se repose n'en font qu'un : le dernier entendu. */
   function* sonner(ou: Vec2): Script {
     if (sonne) { sonne = ou; return; } sonne = ou; const avant = m.index;
+    // de l'ombre de la masse, pour un pas court : l'un d'eux lâche au lieu de tirer, et la première fois on le voit
+    const lache = veille === 'non' && !m.held && w.player.pos.x < queue(avant) - 20 && suivant(avant) - avant === 1; if (lache) reveil(ou, avant);
     if (!w.flags.at_vu) { w.flags.at_vu = 1; const p = w.player.pos; if (p.x < m.at.x + 240 && p.y < BANDE.y1) { w.camera.focus = { x: p.x + 172, y: BANDE.vue + 135 }; yield 3; w.camera.focus = null; } }
     yield () => !m.moving; const grand = bout() && avant < CRANS; if (grand) { yield 1.1; if (veille === 'non') lever(); }
-    const la = sonne; sonne = null; if (veille === 'non') reveil(la, avant); if (grand && !occupe) yield* suivreFoule();
+    const la = sonne; sonne = null; if (veille === 'non' && !lache) reveil(la, avant); if (grand && !occupe) yield* suivreFoule();
   }
   /** Le dernier pas est fait, le plus grand. Tous se redressent d'un coup, jusqu'à l'horizon, puis se remettent à la sangle ; un seul ne s'y remet pas. */
   function lever() { dresses = t; souffle = 14; file.tous('dresse', .1); son('foule_souffle', auRang()); }
@@ -73,7 +77,7 @@ export default function attelage(): Level {
   /** Qui se détache. De l'ombre de la masse : quelqu'un qu'on peut suivre, toujours. Dans la file, chaque arrêt a le sien. */
   function reveil(ou: Vec2, avant: number) {
     const x = w.player.pos.x, c = m.index; if (x < queue(c) - 20) return gardes.reveiller(ou, 'suivi'); if (c === avant) return gardes.reveiller(ou, bute() && Math.abs(x - AIGUILLE.levier.x) > 150 ? 'levier' : 'seul');
-    gardes.reveiller(ou, c === BUTE + 1 ? 'deux' : c === CRANS && x < POSTE.x - 150 ? 'poste' : 'seul');
+    gardes.reveiller(ou, c === BUTE + 1 ? 'deux' : c === CRANS && x < POSTE.x - 120 ? 'poste' : 'seul');
   }
   /** La première fois qu'on arrive à ses pieds : la vue recule jusqu'à la voir entière. Le joueur garde la main ; s'il s'éloigne ou s'il sonne, on revient à lui. */
   function* grandeur(): Script {
@@ -130,10 +134,12 @@ export default function attelage(): Level {
     const p = w.player; sorti = p.frozen = true; if (!w.flags.vieil_eteigneur) { w.flags.vieil_eteigneur = -1; w.weigh(-.25); yield 1.4; } w.post.fadeColor = BLANC; w.audio.hush?.(null, 2); yield* w.fade(1, 1.6); w.goto('fenetre', 'start');
   }
 
-  function regarder() {
+  function regarder(dt: number) {
     const p = w.player.pos, x = p.x, k = grosseur(x); Object.assign(w.ambience, air(k)); w.ambience.disc = soleil(k); for (const l of room.art.layers) l.sun = w.ambience.sunColor[0]; /* pris, tout s'éteint : le ciel aussi */ w.ambience.sunDir = versSoleil(FOYER, p); w.warm = w.player.helmet ? { pos: { x, y: crete(x) - 2, z: 30 }, r: 22 + 12 * k, k: .8 } : null;
     // d'en bas, on lève les yeux jusqu'au sommet ; en approchant, il sort de l'image
-    const haut = Math.round(BANDE.vue * lisse(borne((372 - p.y) / 86))) * (x < COULOIR.w ? 1 : 0) + (x < COULOIR.w ? 0 : BANDE.vue); if (haute) { bande.bounds.y = -26; bande.bounds.h = BANDE.vue + 306; } else { bande.bounds.y = haut; bande.bounds.h = BANDE.vue + 280 - haut; }
+    const haut = Math.round(BANDE.vue * lisse(borne((372 - p.y) / 86))) * (x < COULOIR.w ? 1 : 0) + (x < COULOIR.w ? 0 : BANDE.vue); if (haute) { bande.bounds.y = -26; bande.bounds.h = BANDE.vue + 306; } else { bande.bounds.y = haut; bande.bounds.h = bas - haut; }
+    // qui redescend dans le couloir reste dans l'image : elle le suit vite, et remonte sans hâte
+    const but = lerp(SOL, p.y + 101, x < COULOIR.w ? lisse(borne((p.y - 306) / 22)) : 0); bas += (but - bas) * (1 - Math.exp(-dt * (but > bas ? 3.5 : 1.4)));
     // le rang d'après la crête : une bande par pose, et le même pas que les nôtres
     const e = m.effort, debout = t - dresses, pose = salut > .5 ? 5 : debout > .4 && debout < DEBOUT.baisse + .3 ? 6 : e > .62 ? 4 : e > .12 ? 3 : [0, 1, 2, 1][Math.floor(t / 1.3) % 4]!; rang.y = -270 * pose; rang.x = Math.round(-360 + dx() * .69); if (sursaut > .1 && !m.moving) rang.y = -270 * 3;
   }
@@ -155,7 +161,7 @@ export default function attelage(): Level {
     update(_, dt) {
       t += dt; const p = w.player, q = p.pos; if (blanc && w.post.fade <= 0) { blanc = false; w.post.fadeColor = NOIR; } if (frappe && w.input.pressed('use') && attente < 4 && t - debut > .03) attente++; if (occupe && w.input.pressed('use') && t - debut > .03) pousse = true;
       m.held = bute(); sprite.x = m.at.x + (m.effort > .3 && (m.held || bout()) ? Math.round(Math.sin(t * 60) * .6) : 0); sprite.y = m.at.y; sursaut = Math.max(0, sursaut - dt); file.update(dt, Math.max(m.effort, sursaut * .6), dx()); w.setBlock('file', ombreFile(dx(), n)); gardes.update(dt); place.x = petit(0).x + dx(); place.y = petit(0).y;
-      vides.forEach((s, i) => { const h = file.hommes[i]!, a = file.attache(i); s.x = a.x - 14; s.alpha = h.parti || (h.pose === 'detele' && h.t > SANGLE.lache) || (h.pose === 'rattele' && h.t < SANGLE.prend) ? 1 : 0; }); regarder(); veiller(dt);
+      vides.forEach((s, i) => { const h = file.hommes[i]!, a = file.attache(i); s.x = a.x - 14; s.alpha = h.parti || (h.pose === 'detele' && h.t > SANGLE.lache) || (h.pose === 'rattele' && h.t < SANGLE.prend) ? 1 : 0; }); regarder(dt); veiller(dt);
       // en haut pour la première fois : personne ne tire. Une écaille tombe du sommet, le bronze tinte à peine, et mille chaînes se tendent
       if (!w.flags.at_vu && q.y < 340 && !p.frozen && (eclat -= dt) <= 0) { eclat = 15; w.run((function* (): Script { const x = m.at.x + 34; yield* pendant(.75, k => { w.burst('ash', { x: x + 34 * k, y: 208, z: 190 - 172 * k * k }, 1); }); son('touch', { x, y: 206 }, .9, 1.5); son('watcher_toll', { x, y: 206 }, .5, 1.7); w.ping({ x, y: 208, z: 18 }, .5); if (m.moving) return; yield .15; file.tous('force', .3); son('chaines_tendues', { x: x + 90, y: 206 }, .5, .94); yield* pendant(1.1, k => { sursaut = Math.sin(Math.PI * k) * .9; }); })()); }
       if (zone === 'start' && q.y < 300 && !p.frozen) { reprise('masse'); if (!w.flags.at_vu) w.run(grandeur()); } if (zone === 'masse' && q.x > queue(m.index) + 26 && w.shade(q) > .95 && !p.frozen) reprise('file');
