@@ -34,6 +34,10 @@ describe('l\'arche', { timeout: 120_000 }, () => {
     const q = start('placette', [], { ...w.flags }, w.grace); expect(q.w.objects.length).toBe(0); expect(q.w.lights.filter(l => l.id.startsWith('clair_')).length).toBe(2);
     expect(r.takeLantern()).toBe(true); expect(passer(p)).toBe(true); expect(w.flags.rue).toBe(1); expect(w.grace).toBeCloseTo(.3); expect(finir(p)).toBe(true);
   });
+  it('aucun appui ne se perd, à n\'importe quel rythme', () => {
+    const rate: string[] = []; for (let g = 14; g <= 40; g += 1) { const { r, log } = start(); expect(r.use('m2')).toBe(true); for (let k = 0; k < 2; k++) { r.step(g - 3); r.tap('use'); } r.wait(3); const n = log.filter(l => l.startsWith('knock') && !l.startsWith('knock_loud')).length; if (n !== 3) rate.push(`${g} images : ${n}`); }
+    expect(rate).toEqual([]);
+  });
   it('deux, deux : à la première porte venue', () => { for (const id of ['m1', 'm3', 'm6']) { const p = start(); p.coups(id, [.5, 1.2, .5]); expect(p.r.until(p.libre, 5), id).toBe(true); p.r.wait(5); expect(p.w.checkpointId).toBe('placette'); } });
   it('une erreur ne reprend que la dernière maison', () => {
     const { coups, caches, libre } = start(); coups('m2', [.55, .55]); coups('m4', [.55, .55]); expect(caches()).toBe(4); coups('m5', []); expect(caches()).toBe(2); coups('m4', [.55]); expect(caches()).toBeLessThanOrEqual(1); expect(libre()).toBe(false);

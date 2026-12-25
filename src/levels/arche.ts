@@ -57,11 +57,13 @@ export default function arche(): Level {
     const p = w.player, d = seuilDe(id); occupe = true; p.frozen = true; p.facing = 'n'; let premier = true;
     // il s'approche du bois : on ne frappe pas dans le vide
     const x0 = p.pos.x, y0 = p.pos.y, dx = borne(borne(x0, d.x - 9, d.x + 9) - x0, -13, 13), dy = borne(d.y + 13 - y0, -13, 0);
-    do {
+    for (;;) {
       if (!premier) attente--; p.anim = null; yield 0; p.anim = 'knock'; if (premier) yield* pendant(.2, k => { p.pos.x = x0 + dx * k; p.pos.y = y0 + dy * k; }); else yield .13; premier = false;
       son('knock', d, 1, id === 'm3' ? .74 : .88 + .03 * Math.sin(w.time * 7)); w.camera.shake(.6, .08); w.noise(d, 160); yield .13;
-    } while (attente > 0);
-    yield .1; p.anim = null; p.frozen = false; occupe = false;
+      // un appui dans les dernières images du geste compte encore, même pendant celle où il finit
+      const fin = t + .1; yield () => attente > 0 || t >= fin; if (attente <= 0 && !w.input.pressed('use')) break;
+    }
+    p.anim = null; p.frozen = false; occupe = false;
   }
   /** Deux coups, un temps, deux coups : pas les siens. Ceux de quelqu'un d'autre. */
   function deuxDeux(at: readonly number[]) { if (at.length !== 4) return false; const [a, b, c] = [at[1]! - at[0]!, at[2]! - at[1]!, at[3]! - at[2]!]; return a < COUPS.paire && c < COUPS.paire && b > COUPS.pause * Math.max(a, c); }
