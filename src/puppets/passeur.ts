@@ -83,10 +83,16 @@ const VEILLE: PuppetPose = { ...TERRE, dos: 15, cou: 16, tete: 34, ltete: 1, t1x
 /** Sur le ventre. Les coudes portent tout. */
 const VENTRE: PuppetPose = { by: 3, bx: -4, bust: 76, dos: 0, cou: -26, tete: 44, f1x: -17, f2x: -18, f1a: -80, f2a: -80, g1: 0.4, g2: 0.4, c1: 1, c2: 1, t1x: 12, t1y: 1, t2x: 9, t2y: 1, a1: 90, a2: 90, o1: 0.4, o2: 0.4, tient: 0, sol: 1, lx: -30 };
 const RAMPE = 2.1, POUSSE = 6.6;
+const DU_TAS: PuppetPose = { tas: 1, vif: 0, tient: 0, bx: 0, by: 14, ep: 0, bust: 0, dos: 0, cou: 0, tete: 0, m1x: 14, m1y: -1.7, a1: 0, k1: 0.15, o1: 0, m2x: 0, m2y: -8, f1x: 1.4, f2x: -2.4 };
 
 const anims: Record<string, Anim> = {
   // L'ombre du tas, au pixel près. Elle ne bouge pas : ce n'est pas encore quelqu'un.
-  tas: cles(4, true, [[0, { tas: 1, vif: 0, tient: 0, bust: 0, dos: 0, cou: 0, tete: 0, m1x: 14, m1y: -1.7, a1: 0, k1: 0.15, o1: 0, m2x: 0, m2y: -8, f1x: 1.4, f2x: -2.4 }]]),
+  tas: cles(4, true, [[0, DU_TAS]]),
+  // Et puis si : elle respire. Elle part de l'image exacte, sans saut. À la première touche, l'épaule.
+  tas_vit: cles(3.8, true, [[0, DU_TAS], [1.5, { by: 16, bust: -5, dos: -3, tete: -5, m1y: -0.6, m2y: -7 }], [1.95, { by: 15.8, bust: -5, tete: -4 }], [3.8, DU_TAS]], { fondu: 0.35 }),
+  tas_frisson: cles(1.1, false, [[0, DU_TAS], [0.13, { by: 12, bx: 2.4, bust: 11, dos: 6, tete: 12, m1x: 11.4, m1y: 1 }, 'choc'], [0.24, { bx: -1.6, bust: -4, m1x: 15 }], [0.35, { bx: 1.4, bust: 6, m1x: 12.6, by: 12.8 }], [0.48, { bx: -0.6, bust: -1, tete: 6 }], [1.1, DU_TAS]], { fondu: 0.12, evts: [{ t: 0.13, nom: 'tressaille' }] }),
+  // Debout, essoufflé, la main cherchée du côté où l'on peut aller.
+  respire: cles(2.8, true, [[0, { by: 13.6, bust: 4, tete: 6 }], [1.1, { by: 14.5, ep: 1.7, bust: 0, tete: -2 }], [1.4, { by: 14.4, ep: 1.6 }], [2.8, { by: 13.6, ep: 0, bust: 4, tete: 6 }]], { fondu: 0.4, plus: (t, q) => { comme('tenue', t, q); } }),
   debout: cles(7.4, true, [[0, {}], [2.9, { bx: 0 }], [3.5, { bx: 1, by: 13.7, bust: 2, tete: 4 }], [6.2, { bx: 0.9, by: 13.8, bust: 2, tete: 8 }]], { plus: (t, q) => { comme('tenue', t, q); } }),
   marche: { duree: CYCLE, boucle: true, vitesse: ALLURE, evts: PAS, jeu: boiter },
   // Il court comme il marche : mal, et de tout son coeur.
@@ -103,6 +109,14 @@ const anims: Record<string, Anim> = {
   leve_deux: cles(9.4, false, [
     [0, {}], [0.22, { by: 13.2, bust: 6, tete: 8 }], [0.72, { by: 14.3, bust: -3, dos: 4, tete: -8, cou: 4 }], [1.5, { by: 13.6, bust: 2, tete: -2 }], [1.62, { by: 13.4 }], [2.08, { by: 14.4, bust: -4, tete: -10 }], [2.62, { by: 14.2 }], [3.5, { by: 14, bust: 0, tete: -10, cou: 4, dos: 4 }], [5.2, { bust: 2, tete: -12 }], [6.2, { bust: 5, bx: 1 }], [7.6, { bust: 2, bx: 0.4 }], [9.4, { bust: 0, bx: 0, tete: -10, cou: 4, dos: 4, by: 14 }],
   ], { reprise: 3.5, fondu: 0.3, evts: [{ t: 0.6, nom: 'leve' }, { t: 1.96, nom: 'leve' }], plus: (t, q) => { comme('deux_fois', t, q); q.poing = lisse(0, 0.3, t); } }),
+  // Le bras part, s'arrête à mi-chemin, n'ose pas, retombe. Le geste est là : il manque quelqu'un pour le finir.
+  amorce: cles(2.3, false, [
+    [0, { hx: 8, hy: 31 }], [0.24, { hy: 28.6, hx: 7.2, by: 13.2, bust: 5, tete: 8 }], [0.8, { hy: 46.6, hx: 10.8, by: 14.2, bust: -2, dos: 4, cou: 4, tete: -7 }], [1.12, { hy: 48, hx: 11 }], [1.26, { hy: 47.4, tete: -7 }], [1.58, { hy: 30, hx: 9 }], [1.7, { hy: 28.4, hx: 8.4, by: 13.4, bust: 5, tete: 10 }, 'choc'], [2.3, { hy: 31, hx: 8, by: 14, bust: 3, dos: 5, cou: 6, tete: 5 }],
+  ], { fondu: 0.35, plus: (t, q) => { q.trem = 0.3 * lisse(0.6, 1, t) * (1 - lisse(1.25, 1.4, t)); } }),
+  // Il a attendu assez longtemps. Le bras descend tout seul, s'arrête encore une fois au cas où, puis la tête comprend.
+  baisse_bras: cles(4.2, false, [
+    [0, { hx: 10.8, hy: 58, by: 14, bust: -2, dos: 4, cou: 4, tete: -8, m2x: 1, m2y: -13 }], [0.3, { hy: 57.4 }], [1.35, { hy: 46.6, hx: 11.4, tete: -9 }], [1.95, { hy: 46.8, hx: 11.4, bust: -1, by: 14, tete: -9 }], [3.1, { hy: 29.4, hx: 8, by: 13.3, bust: 5, dos: 9, tete: 18, cou: 10 }], [3.5, { tete: 24 }], [4.2, { hy: 30.2, hx: 8, bust: 5, dos: 9, tete: 24, cou: 10, m2x: 0.6, m2y: -13 }],
+  ], { fondu: 0.35 }),
   // Elle flotte, elle attend. La main s'ouvre avant d'arriver, et l'épaule ne prend le poids qu'une fois les doigts fermés.
   prend_lampe: cles(1.7, false, [
     [0, { tient: 0 }], [0.5, { o1: 0.9, bust: 5 }], [0.8, { o1: 0.8 }], [0.98, { o1: 0, tient: 1 }, 'choc'], [1.1, { ep: 0, by: 14, bust: 5 }], [1.26, { ep: -1, by: 13.5, bust: 7, tete: 12 }], [1.7, { ep: 0, by: 14, bust: 3, tete: 6 }],

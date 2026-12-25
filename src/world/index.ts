@@ -482,7 +482,7 @@ export class GameWorld implements World {
     if (p.frozen || this.inEcho || this.inSnuff || this.hero.busy) return;
     if (this.time > 1.5 && this.hero.speed < 1) this.hint('move');
     if (p.hasHelmet && this.bare && !p.helmet && this.hero.speed < 40) this.hint('helmet');
-    if (h.target?.kind === 'lamp') { const q = this.lampes.get(h.target.id)!; this.hint('notch', { ...q.at, z: q.at.z + 14 }); }
+    if (h.target?.kind === 'lamp') { const q = this.lampes.get(h.target.id)!; this.hint('notch', { ...q.at, z: q.at.z + 14 }); } else if (this.lampes.held && !h.item) this.hint('notch');
     if (!l.carried && this.lamp.near && this.hero.speed < 40) this.hint('lantern', { ...l.pos, z: l.pos.z + 18 });
     if (h.item && h.ghost?.ok) { const g = { ...h.ghost, z: h.ghost.z + 34 };
       this.hint('rotR', g); this.hint('flip', g); this.hint('use', g); return; }

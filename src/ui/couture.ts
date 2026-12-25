@@ -3,11 +3,11 @@
  * Rien ici n'est une image : seulement ce que chaque feuille laisse passer, à deux pixels par point. La lumière se calcule à l'écran, on peut donc s'approcher.
  */
 import { VIEW_H, VIEW_W } from '../core/types';
-import { BAYER, blendOpaque, Buf, clamp, hex, mix, noise, smooth, type Ouvrage } from './gfx';
+import { BAYER, blendOpaque, Buf, clamp, hex, mix, noise, RAMP, smooth, type Color, type Ouvrage } from './gfx';
 import { HALO, NUIT, PASSANT, pate, TRAVERSE } from './contrejour';
 import { inPoly, PAGE_H, PAGE_W } from './ink';
 import { bec, couler, ENFANT, fairePeindre, YEUX, type Geste } from './page';
-import { dechirure, faireCouverture, faireFeuille, faireGarde } from './reliure';
+import { dechirure, faireCouverture, faireFeuille, faireGarde, INKS } from './reliure';
 import { RATURES, sketch } from './sketches';
 
 const S = 2, W = PAGE_W * S, H = PAGE_H * S, N = W * H, HAUT = TRAVERSE.length - 1;
@@ -39,13 +39,18 @@ const LUI: (Geste & Trait)[] = ([
 
 /** Où l'on est : `x`, `y` le point du livre au milieu de l'écran (couture = 0, haut des pages = 0), `z` l'approche, `bas` ce que le livre a descendu, px. */
 export interface Vue { x: number; y: number; z: number; bas: number; lx: number; ly: number; /** la lampe, 0..1 */ feu: number; /** ce que le trait a déjà ouvert, 0..1 */ ouvre: number;
-  /** la feuille volante ; null : pas encore là */ feuille: { x: number; y: number; a: number; /** jour qui passe entre les deux lèvres, 0..1 */ fente: number } | null; /** nuit autour du livre, 0..1 */ voile: number }
+  /** la feuille volante ; null : pas encore là */ feuille: { x: number; y: number; a: number; /** jour qui passe entre les deux lèvres, 0..1 */ fente: number } | null; /** nuit autour du livre, 0..1 */ voile: number; /** ce que la pièce éclaire encore de son cuir et de son papier, 0..1 */ jour: number }
+/** Le cuir et le papier dans la lumière de la pièce : à 0, presque la nuit ; à 1, le reflet chaud des murs. Rend de quoi teinter une couleur. */
+export function eclairer(jour: number): (c: Color) => Color {
+  const a = 1 - mix(225, 44, jour) / 256, canal = (s: number, k: number) => Uint8Array.from({ length: 256 }, (_, v) => Math.round(v * a * mix(1, k, Math.min(1, jour * 4)) + (NUIT >>> s & 255) * (1 - a))), R = canal(0, 1), G = canal(8, .86), B = canal(16, .66);
+  return c => (0xff000000 | (B[c >>> 16 & 255]! << 16) | (G[c >>> 8 & 255]! << 8) | R[c & 255]!) >>> 0;
+}
 /** le livre bien à plat au milieu de l'écran, comme le carnet */
 export const POSE = { x: 0, y: 110, z: 1 };
 
 /** Ce que laissent passer les deux feuilles, à deux pixels par point. Rien que des nombres : cela peut se préparer ailleurs (ailleurs.ts). */
 export interface Tissu {
-  /** cuir et garde, dans le noir */ cuir: Uint32Array; /** le papier nu ; la première page, seule ou sous l'autre ; la page arrachée, avec et sans ses yeux */ nu: Uint8Array; dessous: Uint8Array; couvert: Uint8Array; page: Uint8Array; sans: Uint8Array;
+  /** cuir et garde, tels quels, puis dans le noir */ clair: Uint32Array; cuir: Uint32Array; /** le papier nu ; la première page, seule ou sous l'autre ; la page arrachée, avec et sans ses yeux */ nu: Uint8Array; dessous: Uint8Array; couvert: Uint8Array; page: Uint8Array; sans: Uint8Array;
   /** le trait de lumière, et quand il s'ouvre */ lueur: Uint8Array; ordre: Uint8Array; /** les points du visage qu'on ne voit pas, et leur ombre */ visage: number[]; fonce: number[];
 }
 const BORD = Float32Array.from({ length: H }, (_, Y) => dechirure(Y / S) * S);
@@ -55,12 +60,12 @@ const raturee = (id: string, x: number, y: number) => { const r = RATURES[id]; r
 export function* superposer(encre: string | null): Ouvrage<Tissu> {
   const cuir = new Buf(CW, CH), lueur = new Uint8Array(N), ordre = new Uint8Array(N).fill(255), visage: number[] = [], fonce: number[] = [], poser = (x: number, y: number, v: number, o: number) => { if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) return; const i = y * W + x; if (v > lueur[i]!) { lueur[i] = v; ordre[i] = o; } };
   const c = yield* faireCouverture(S), g = yield* faireGarde(S), forme = yield* faireFeuille(0, S, true); cuir.blit(c, 0, 0); cuir.blit(g, CX * S, CY * S); yield; for (let i = 0; i < N; i++) if (forme.px[i]! >>> 24) cuir.px[(((i / W) | 0) + CY * S) * CW + (i % W) + (CX + PAGE_W) * S] = NUIT; yield;
-  for (let i = 0; i < cuir.px.length; i++) { cuir.px[i] = cuir.px[i]! >>> 24 === 255 ? blendOpaque(cuir.px[i]!, NUIT, 225) : 0; if (i % 40000 === 0) yield; }
+  const clair = cuir.px.slice(), nuit0 = eclairer(0); for (let i = 0; i < cuir.px.length; i++) { if (clair[i]! >>> 24 !== 255) clair[i] = 0; cuir.px[i] = clair[i] ? nuit0(clair[i]!) : 0; if (i % 40000 === 0) yield; }
   // le papier des deux feuilles : la seconde a passé si longtemps devant une flamme qu'elle est plus mince
   const nu = yield* pate(0, S), page = yield* pate(8, S); for (let i = 0; i < N; i++) if (!(forme.px[i]! >>> 24)) nu[i] = page[i] = 0; else page[i] = Math.min(255, page[i]! * 1.12 + 12); yield;
   // l'enfant, trait pour trait ; là où il a été gratté, on verra plus clair
-  const b = new Buf(W, H), GRIS = hex('b8a888'), sombre = hex('1c1636') & 255, clair = (GRIS & 255) - sombre; b.clear(GRIS); yield* fairePeindre(b, S, [...ENFANT.trace, ...ENFANT.yeux.slice(0, 6)], 1);
-  for (let i = 0; i < N; i++) { const f = ((b.px[i]! & 255) - sombre) / clair, x = i % W, w = BORD[(i / W) | 0]!; page[i] = clamp(page[i]! * (PASSANT[0]! + (1 - PASSANT[0]!) * clamp(f, 0, 1.4)) * (x >= w && x < w + 2 * S ? 1.22 : 1), 0, 255); if (i % 30000 === 0) yield; }
+  const b = new Buf(W, H), GRIS = hex('b8a888'), sombre = hex('1c1636') & 255, ecart = (GRIS & 255) - sombre; b.clear(GRIS); yield* fairePeindre(b, S, [...ENFANT.trace, ...ENFANT.yeux.slice(0, 6)], 1);
+  for (let i = 0; i < N; i++) { const f = ((b.px[i]! & 255) - sombre) / ecart, x = i % W, w = BORD[(i / W) | 0]!; page[i] = clamp(page[i]! * (PASSANT[0]! + (1 - PASSANT[0]!) * clamp(f, 0, 1.4)) * (x >= w && x < w + 2 * S ? 1.22 : 1), 0, 255); if (i % 30000 === 0) yield; }
   const dessous = nu.slice(), couvert = nu.slice(); if (encre) { const d = sketch(encre, 0); yield; for (let i = 0; i < d.n; i++) for (let k = 0; k < S * S; k++) { const j = (d.y[i]! * S + (k >> 1)) * W + d.x[i]! * S + (k & 1), t = d.tone[i]!, p = t === 3 && raturee(encre, d.x[i]!, d.y[i]!) ? .04 : PASSANT[t]!; dessous[j] = nu[j]! * p; couvert[j] = nu[j]! * (.72 + .28 * p); } yield; }
   for (let Y = 0; Y < H; Y++) for (let X = 0; X < BORD[Y]!; X++) { const j = Y * W + X; dessous[j] = couvert[j] = nu[j]! * page[j]! / 215; } yield;
   const l = LUI.map((q, i) => couler(q, 700 + i)), tout = l.reduce((a, q) => a + q.n, 0); let fait = 0; for (const q of l) {
@@ -68,7 +73,7 @@ export function* superposer(encre: string | null): Ouvrage<Tissu> {
     fait += q.n; yield;
   }
   const creux = LUI.find(q => q.creux)!.p; for (let Y = 74 * S; Y < 104 * S; Y++) for (let X = 132 * S; X < 156 * S; X++) if (inPoly(creux, X / S, Y / S)) { visage.push(Y * W + X); fonce.push(.66 + .3 * noise(X * .16 + Y * .3, Y * .1 - X * .22, 5)); }
-  return { cuir: cuir.px, nu, dessous, couvert, page, sans: page.slice(), lueur, ordre, visage, fonce };
+  return { clair, cuir: cuir.px, nu, dessous, couvert, page, sans: page.slice(), lueur, ordre, visage, fonce };
 }
 
 export class Couture {
@@ -102,18 +107,18 @@ export class Couture {
   private joindre(x0 = 0, y0 = 0, x1 = W, y1 = H) { const e = this.ensemble!; for (let y = y0; y < y1; y++) for (let x = x0, i = y * W + x0; x < x1; x++, i++) e[i] = x < BORD[y]! - .5 ? this.o.couvert[i]! : Math.min(255, this.o.couvert[i]! * this.o.page[i]! * DOUBLE / 255); }
 
   peindre(b: Buf, o: Vue) {
-    const { lueur, ordre, cuir } = this.o, { px } = b, F = o.feuille, vole = !!F && (F.a !== 0 || F.x !== 0 || F.y !== 0), front = o.ouvre * 275, nuit = o.voile > 0 ? ((Math.round(255 * o.voile) << 24) | (NUIT & 0xffffff)) >>> 0 : 0, pas = S / o.z, amp = o.feu / 65025, tout = o.ouvre >= 1;
+    const { lueur, ordre } = this.o, jour = o.jour > 0, cuir = jour ? this.o.clair : this.o.cuir, teinte = eclairer(o.jour), peau = (c: Color) => (c && jour ? teinte(c) : c), feuille = Uint32Array.from([INKS[0]!, INKS[1]!, ...RAMP.papier], teinte), clairs = feuille.length - 2, { px } = b, F = o.feuille, vole = !!F && (F.a !== 0 || F.x !== 0 || F.y !== 0), front = o.ouvre * 275, nuit = o.voile > 0 ? ((Math.round(255 * o.voile) << 24) | (NUIT & 0xffffff)) >>> 0 : 0, pas = S / o.z, amp = o.feu / 65025, tout = o.ouvre >= 1;
     if (F && !vole) { if (!this.ensemble) { this.ensemble = new Uint8Array(N); this.joindre(); } } else this.ensemble = null;
     const t0 = this.ensemble ?? this.o.dessous, cos = vole ? Math.cos(F!.a) : 1, sin = vole ? Math.sin(F!.a) : 0, u0 = ((.5 - VIEW_W / 2) / o.z + o.x) * S - .5, xa = clamp(Math.ceil(-u0 / pas), 0, VIEW_W), xb = clamp(Math.ceil((W - 1 - u0) / pas), 0, VIEW_W);
     for (let Y = 0, i = 0; Y < VIEW_H; Y++) {
       const v = ((Y + .5 - VIEW_H / 2 - o.bas) / o.z + o.y) * S - .5, py = (v + .5) / S, dv = (py - o.ly) * (py - o.ly), dans = v >= 0 && v < H - 1, cy = Math.round(v) + CY * S, rang = cy >= 0 && cy < CH ? cy * CW + (CX + PAGE_W) * S : -1, V = v | 0, fv = v - V, R = V * W, trame = (Y & 7) << 3, lim = dans ? BORD[V]! : 0;
       for (let X = 0; X < VIEW_W; X++, i++) {
         const u = u0 + X * pas, page = dans && X >= xa && X < xb;
-        if (!page && !vole) { const cx = Math.round(u); px[i] = (rang >= 0 && cx >= -(CX + PAGE_W) * S && cx < (CX + PAGE_W) * S && cuir[rang + cx]) || nuit; continue; }
+        if (!page && !vole) { const cx = Math.round(u); px[i] = (rang >= 0 && cx >= -(CX + PAGE_W) * S && cx < (CX + PAGE_W) * S && peau(cuir[rang + cx]!)) || nuit; continue; }
         const qx = (u + .5) / S - o.lx, q = (qx * qx + dv) >> 4, h = q < 16384 ? HALO[q]! : 0, U = u | 0, fu = u - U, j = R + U; let t = 0, dessus = 0;
         if (vole) {
           const x = (u + .5) / S - F!.x - PAGE_W / 2, y = py - F!.y - PAGE_H / 2, pu = (x * cos + y * sin + PAGE_W / 2) * S - .5, pv = (y * cos - x * sin + PAGE_H / 2) * S - .5; if (pv >= 0 && pv < H - 1 && pu < W - 1 && pu >= BORD[pv | 0]! - .5) dessus = lire(this.o.page, pu, pv);
-          if (!page && !dessus) { const cx = Math.round(u); px[i] = (rang >= 0 && cx >= -(CX + PAGE_W) * S && cx < (CX + PAGE_W) * S && cuir[rang + cx]) || nuit; continue; }
+          if (!page && !dessus) { const cx = Math.round(u); px[i] = (rang >= 0 && cx >= -(CX + PAGE_W) * S && cx < (CX + PAGE_W) * S && peau(cuir[rang + cx]!)) || nuit; continue; }
           if (dessus) t = (page ? lire(this.o.couvert, u, v) : 235) * dessus * DOUBLE / 255;
         }
         if (!dessus) { const a = t0[j]! + (t0[j + 1]! - t0[j]!) * fu, c = t0[j + W]! + (t0[j + W + 1]! - t0[j + W]!) * fu; t = a + (c - a) * fv; }
@@ -121,7 +126,8 @@ export class Couture {
         if (page && front) { const a = lueur[j]! + (lueur[j + 1]! - lueur[j]!) * fu, c = lueur[j + W]! + (lueur[j + W + 1]! - lueur[j + W]!) * fu, m = a + (c - a) * fv; if (m > 1) { const s = tout ? 1 : clamp((front - ordre[(fv > .5 ? j + W : j) + (fu > .5 ? 1 : 0)]!) / 16); if (s) l += m / 255 * s * (.2 + .8 * h / 180) * o.feu * (F ? .85 : 1) * (1 - l * .35); } }
         // un fil de jour entre les deux lèvres, tant qu'elles n'ont pas repris
         if (!vole && F && F.fente) { const d = u - lim; if (d > -2 && d < 3) l += F.fente * .34 * (1 - Math.abs(d - .6) / 2.6) * o.feu * h / 150; }
-        const a = l * 3.4; if (a < .03) { px[i] = NUIT; continue; } let k = Math.round(l * HAUT * .98 + (BAYER[trame | (X & 7)]! - .5) * 1.2); k = k < 0 ? 0 : k > HAUT ? HAUT : k; px[i] = a >= 1 ? TRAVERSE[k]! : blendOpaque(NUIT, TRAVERSE[k]!, Math.round(a * 256));
+        // sans lampe derrière, ce n'est plus que du papier : on ne voit que la feuille du dessus, et son encre
+        const a = l * 3.4; let fond = NUIT; if (jour && a < 1) { const p = dessus || (F && !vole && u >= lim ? this.o.page[j]! : t); fond = feuille[(clamp(p / 150 - .42) * clairs + (BAYER[trame | (X & 7)]! - .5) * .7 + 1) | 0]!; } if (a < .03) { px[i] = fond; continue; } let k = Math.round(l * HAUT * .98 + (BAYER[trame | (X & 7)]! - .5) * 1.2); k = k < 0 ? 0 : k > HAUT ? HAUT : k; px[i] = a >= 1 ? TRAVERSE[k]! : blendOpaque(fond, TRAVERSE[k]!, Math.round(a * 256));
       }
     }
   }

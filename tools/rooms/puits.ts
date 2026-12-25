@@ -411,11 +411,11 @@ function bedding(p: Stage, x: number, y: number, seed: number) {
     (X, Y) => { const [a, c] = rot(X - x - dx, Y - y - dy, -yaw), f = fbm(a * .08 + s, c * .1, seed, 3), st = ((a + 90) % 7) < 2; return f > .66 ? { m: mat(C.dalle), t: .55 + (noise(X, Y * 1.3, 3) - .5) * .5 } : f > .55 ? { m: mat(C.brule), t: .12 + .35 * noise(X * .5, Y * .5, s) } : { m: st ? m2 : m, t: .56 + (noise(a * .25, c * .3, s) - .5) * .24 }; }, m); };
   lay(3, -4, 0, .2, 50, 25, mat(C.drap), mat(C.laine), 2); lay(-4, 1, 6, -.25, 44, 22, mat(C.laine), mat(C.drap), 5); lay(4, 0, 12.5, .5, 34, 19, mat(C.drap), mat(C.rouge), 8); p.end();
 }
-/** Vaisselle : piles, bols, cruche fendue, tessons. */
+/** Vaisselle : piles, bols, cruche fendue, tessons. La pile est sale, donc sombre : blanche, elle brûle comme un globe dès qu'une lampe approche. */
 function crockery(p: Stage, x: number, y: number, R: Rng) {
   const f = mat(C.faience), blue = (z: number, k: number) => Math.abs(z - k) < .6 ? -.34 : 0;
   p.begin(.5);
-  for (let k = 0; k < 6; k++) p.piece().lathe(x + [0, 1, 0, -1, 1, 0][k]!, y, k * 2, [[0, 5], [1.9, 8.5]], f, .46, { tex: (_a, z) => z < 1 ? -.36 : 0 });
+  for (let k = 0; k < 6; k++) p.piece().lathe(x + [0, 1, 0, -1, 1, 0][k]!, y, k * 2, [[0, 5], [1.9, 8.5]], f, .14, { ...(k === 5 ? { open: mat(C.brule) } : {}), tex: (_a, z) => z < 1 ? -.36 : 0 });
   p.piece().lathe(x + 15, y + 5, 0, [[0, 2.5], [2, 5], [5, 6]], f, .58, { open: mat(C.laine), tex: (_a, z) => blue(z, 3.5) });
   p.begin(.5).piece().lathe(x - 15, y + 2, 0, [[0, 4], [5, 7], [9, 6], [12, 3.4], [15, 4.2]], mat(C.rouille), .6, { open: mat(C.brule), tex: (_a, z) => z > 7.4 && z < 8.6 ? .16 : 0 });
   const S = [['ab', 'bbc'], ['.ab', 'abb', '.c'], ['abb', '.bc'], ['a', 'bb']], key: Record<string, [Mat, number]> = { a: [f, .9], b: [f, .7], c: [f, .4] };

@@ -6,7 +6,7 @@ import type { PuppetPose } from '../core/types';
 import { atelier, bruit, lisse, plus, type Anim } from './pose';
 import type { Plume } from './plume';
 import { humain } from './humain';
-import { dans, entre, p, REPOS, va, type Corps, type Gabarit } from './squelette';
+import { dans, entre, p, REPOS, va, type Corps, type Gabarit, type P } from './squelette';
 import type { Instant } from './personnage';
 import { CONTACT } from './contacts';
 
@@ -67,7 +67,7 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
   pl.plein([p(-25, 0), p(-24.4, 1.9), p(-19.6, 1.9), p(-19, 0)]);
   if (q.b2! > 0.05) bras(pl, c, 2, q.b2!, 0);
   pl.membre(c.taille, 3, c.nuque, 2.3); pl.membre(n(0, -1), 1.3, entre(c.nuque, c.crane, 0.7), 1.1);
-  tete(pl, c, q.bouche!);
+  tete(pl, c, q.bouche!); if (i.forme === 1) barbe(pl, c, n, q.bouche!);
   // le drap : un seul relief, de la poitrine aux orteils
   const pied = p(Math.max(c.ch1.u, c.ch2.u) + 0.6, 0), g = c.ge1.v > c.ge2.v ? c.ge1 : c.ge2;
   pl.doux([n(2.6 + a * 0.4, -0.6), n(3.5 + a, -4), t(3 + a * 0.7, 1), dans(c.bassin, c.aBassin, 3, -1), p(g.u, g.v + 2.4), p((g.u + pied.u) / 2, (g.v + 7) / 2 + 0.6), p(pied.u - 1.4, 7), p(pied.u + 1.6, 6.2), p(pied.u + 2.2, 2.4), p(pied.u + 3.4, 0), p(g.u, -0.6), p(c.bassin.u, -0.6), p(Math.min(c.bassin.u - 3, n(-2, -3).u), Math.max(0, n(-2, -3).v - 1)), n(-1.8, -1)], 0, 5);
@@ -86,6 +86,10 @@ function bras(pl: Plume, c: Corps, n: 1 | 2, k: number, l: number) {
 function tete(pl: Plume, c: Corps, m: number) {
   const h = (x: number, y: number) => dans(c.crane, c.aTete, x, y, c.tf);
   pl.plein([h(0.6, 4), h(2.4, 3.2), h(3.3, 1.7), h(3, 0.7), h(4.5, -0.6), h(3.4, -1.1), h(3.5, -1.7 + m * 0.6), h(2 - m * 1.4, -1.9 - m * 0.4), h(3 - m * 0.4, -2.5 - m * 2.4), h(2.5 - m * 0.6, -3.7 - m * 2), h(0.8 - m * 0.4, -3 - m * 1.4), h(-1.2, -2.2), h(-3, -0.8), h(-3.7, 1), h(-2.9, 3), h(-1.1, 4)]);
+}
+/** `forme` 1 : un vieil homme. La barbe part des joues et s'étale sur la poitrine. */
+function barbe(pl: Plume, c: Corps, n: (x: number, y: number) => P, m: number) {
+  const h = (x: number, y: number) => dans(c.crane, c.aTete, x, y, c.tf); pl.plein([h(3.6 - m * 0.4, -2.4 - m * 2), h(4.2, -5.2 - m * 2), n(7.4, -4), n(6.8, -9.4), n(5.4, -12.4), n(4, -9), n(2.8, -4), h(-1.6, -2.6)], 40);
 }
 /** `bas` : la chaîne lâchée remonte d'elle-même hors de vue */
 function chaine(pl: Plume, t: number, bas: number) {

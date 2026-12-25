@@ -33,6 +33,7 @@ const assis: PuppetPose = { by: 3.8, bx: D - 12, bust: 14, dos: 18, cou: 12, tet
 
 /** le poing prêt, plus haut que la tête : couché au sol, c'est ce qui dépasse de l'ombre */
 const POING: PuppetPose = { by: 11.9, bust: -1, dos: 3, cou: 4, tete: -10, m1x: 9.4, m1y: 5.8, k1: 1, a1: 10, o1: 0, m2x: 0.6, m2y: -10.4, f1x: 2.6, f2x: -2.2 };
+const LAS: PuppetPose = { by: 11.7, bust: 3, dos: 9, cou: 10, tete: 24, m1x: 9.8, m1y: 0.4, k1: 1, a1: 20, o1: 0, m2x: 1, m2y: -10.4, f1x: 2.4, f2x: -2.2 };
 /** le front sur les avant-bras, contre une pierre */
 const R = CONTACT.pierreEnfant, MUR: PuppetPose = { front: 1, frontx: R - 1.4, bust: 13, dos: 10, cou: 8, tete: 30, by: 11.5, f1x: -0.4, f2x: -4.4, c1: 1, t1x: R - 1, t1y: 22.6, a1: -40, k1: 1, o1: 0, c2: 1, t2x: R - 1, t2y: 24.6, a2: -40, k2: 1, o2: 0, rf: 0.3, ra: 0.9 };
 /** un pied devant, le poids resté derrière */
@@ -145,6 +146,11 @@ const anims: Record<string, Anim> = {
   ], { reprise: 1.2, fondu: 0.1, plus: (_, q) => { q.ra = 0.12; } }),
   // Pour une ombre couchée au sol (`floor`) : le poing reste en l'air entre deux coups, et c'est cette attente qu'on verra. Un coup par lecture.
   frappe_bas: cles(0.4, false, [[0, POING], [0.07, { m1x: 7.8, m1y: 7.6, bust: -4 }], [0.17, { m1x: 11, m1y: -1.4, a1: 40, bust: 8, tete: -2, by: 11.7 }, 'choc'], [0.23, { m1x: 10.2, m1y: -0.8 }], [0.36, POING], [0.4, POING]], { fondu: 0.18, evts: [{ t: 0.165, nom: 'coup' }] }),
+  // Il y croit moins : le front bas, trois doigts repliés, à peine levés. Mêmes instants que `frappe_bas`.
+  frappe_las: cles(0.4, false, [[0, LAS], [0.07, { m1x: 9.6, m1y: 1.4 }], [0.17, { m1x: 11.4, m1y: -2.2, bust: 5 }, 'choc'], [0.24, { m1x: 11, m1y: -1.8 }], [0.4, LAS]], { fondu: 0.25, evts: [{ t: 0.165, nom: 'coup' }] }),
+  // Assis dos au mur, il attend. Du dos de la main, à côté de lui, sans regarder.
+  attend_assis: cles(7, true, [[0, POSE], [2.4, { tete: 20 }], [3, { tete: 2, dos: 11 }], [4.4, { tete: 0, dos: 11 }], [5.2, { tete: 18, dos: 15 }]]),
+  frappe_assis: cles(0.4, false, [[0, { ...POSE, tete: 6, m1x: 9.4, m1y: -3.4, a1: 30 }], [0.07, { m1x: 9.8, m1y: -1 }], [0.17, { m1x: 10.8, m1y: -9 }, 'choc'], [0.24, { m1x: 10.6, m1y: -8.4 }], [0.4, { m1x: 9.4, m1y: -3.4 }]], { fondu: 0.25, evts: [{ t: 0.165, nom: 'coup' }] }),
   // Personne. Le bras tombe tout seul, la tête le suit, et les épaules en dernier.
   baisse_tete: cles(1.3, false, [[0, POING], [0.2, { m1x: 9, m1y: 4 }], [0.55, { m1x: 2.4, m1y: -10.4, a1: 0, bust: 3 }], [0.7, { m1x: 1, m1y: -10.4 }], [0.35, { tete: -8 }], [1.05, { tete: 44, cou: 14 }], [0.8, { dos: 3, by: 11.9 }], [1.3, { m1x: 1.4, m1y: -10.4, dos: 13, bust: 5, by: 11.6, tete: 46, cou: 15 }]], { fondu: 0.12 }),
   // La main reste collée au mur pendant que le corps avance. Il la décolle, la repose un peu plus loin, un peu plus bas.
@@ -158,6 +164,16 @@ const anims: Record<string, Anim> = {
   // Comme à cache-cache, le front sur les bras. Sauf que personne n'est parti se cacher.
   visage_mur: cles(9, true, [[0, MUR], [2.6, { bust: 15, dos: 12 }], [4.4, { by: 11.2, tete: 34 }], [5, { f2x: -5, f2y: 0 }], [5.3, { f2y: 0.8 }], [5.6, { f2x: -4.4, f2y: 0 }], [7, { by: 11.5, tete: 31 }]], { fondu: 0.5 }),
   tousse_mur: cles(2.6, false, [[0, MUR], [0.3, { bust: 9, ep: 1.6, tete: 24 }], [0.42, { bust: 21, dos: 20, ep: 0, by: 11, tete: 40 }, 'choc'], [0.66, { bust: 13, dos: 14 }], [0.76, { bust: 22, dos: 22, by: 10.9, tete: 42 }, 'choc'], [1.5, { bust: 16, dos: 15, by: 11.2 }], [2.6, MUR]], { fondu: 0.2, evts: [{ t: 0.4, nom: 'toux' }, { t: 0.74, nom: 'toux' }] }),
+  // Quelqu'un a levé la main, une fois. La toux s'arrête, le front quitte la pierre, l'oreille se tourne ; il retient son souffle. Les bras n'osent pas encore.
+  ecoute_mur: cles(6, false, [
+    [0, MUR], [0.16, { ep: 1.4, ra: 0, bust: 12 }], [0.62, { front: 0, bx: -1.4, bust: 3, dos: 3, cou: 1, tete: 2, by: 12, ep: 0.9 }], [1.5, { tete: -4 }], [2.1, { bx: -1.8, tete: -12, bust: 1, ep: 0.6 }], [3.6, { bx: -1.6, tete: -6 }], [4.6, { tete: -14, bx: -1.9 }], [6, { bx: -1.8, tete: -12, bust: 1, dos: 3, cou: 1, by: 12, ep: 0.6 }],
+  ], { reprise: 2.1, fondu: 0.12 }),
+  // La clochette. La tête rentre d'un coup entre les épaules et n'en ressort qu'à moitié.
+  rentre_tete: cles(2.6, false, [
+    [0, MUR], [0.13, { ep: 3, by: 7.6, bx: -4.4, front: 0, bust: 20, dos: 20, cou: 8, tete: 48, c1: 0, c2: 0, m1x: 5.6, m1y: 3.4, m2x: 6.4, m2y: 2.6, a1: -60, a2: -50, k1: 1, k2: 1, g1: 0.5, g2: 0.5, trem: 0.5 }, 'choc'], [1.7, { by: 7.8, trem: 0.4, tete: 46 }], [2.6, { by: 8.6, ep: 2.4, tete: 38, trem: 0.2 }],
+  ], { reprise: 1.7, fondu: 0.16 }),
+  // On vient. Il se fait plat contre la pierre, le plus petit possible.
+  serre_mur: cles(3, true, [[0, { ...MUR, bx: 2.6, by: 11.2, bust: 5, dos: 5, cou: 4, tete: 20, ep: 2.4, trem: 0.3, f1x: 2, f2x: 0.4 }], [1.4, { by: 11, ep: 2.8, tete: 22 }]], { fondu: 0.35 }),
   // Le souffle s'arrête d'abord. Le front quitte la pierre. Il regarde par-dessus son épaule avant d'oser tourner les pieds.
   releve_tete: cles(4.6, false, [
     [0, MUR], [0.12, { ep: 1.2, ra: 0 }], [0.9, { front: 1, tete: 31, ep: 1 }], [1.5, { front: 0, bx: -1, tete: 2, cou: 4, bust: 8, dos: 6, ep: 0.4 }], [1.9, { tf: 1, tete: 0 }], [2.3, { tf: -1, tete: 4, cou: 0 }], [3.2, { tf: -1, tete: 2, c1: 1, c2: 1, bust: 6 }], [3.44, { tf: -1 }], [3.49, { tf: 1 }], [3.7, { c1: 0, c2: 0, m1x: 2, m1y: -10.2, m2x: 1, m2y: -10.4, a1: 0, a2: 0, bust: 0, dos: 4, f1x: 2.2, f2x: -2 }], [3.8, { ra: 0.4 }], [4.6, { tete: -5, cou: 2, bx: 0, by: 11.9, ep: 0, ra: 0.7 }],
@@ -179,6 +195,10 @@ const anims: Record<string, Anim> = {
   tend_main: cles(5, false, [
     [0, DOS], [0.7, { m1x: -2, m1y: -10, a1: 0, o1: 0.2 }], [1.3, { m1x: 4, m1y: -9.4, o1: 0.4, tete: 20 }], [2.2, { m1x: 4.6, m1y: -9 }], [3.4, { m1x: 7.8, m1y: -7, a1: -6, o1: 0.75, tete: 16, bust: 5, ep: 0 }], [4.2, { m1x: 7.4, m1y: -7.4 }], [5, { m1x: 7.8, m1y: -7, tete: 16, bust: 5 }],
   ], { reprise: 3.4, fondu: 0.3 }),
+  // Sa main cherche plus haut que lui, sur la pointe des pieds. Elle ne trouve rien, elle retombe un peu, elle y retourne.
+  cherche_main: cles(4.6, true, [
+    [0, { m1x: 5.4, m1y: -6, o1: 0.3, tete: -4 }], [0.8, { m1x: 7.8, m1y: 2.4, a1: 34, o1: 0.9, bust: -3, by: 12, tete: -22 }], [1.3, { m1x: 8, m1y: 4, by: 12.9, f1a: -24, f2a: -24 }], [2.2, { m1x: 8, m1y: 3.6, by: 12.8, f1a: -22, f2a: -22 }], [2.6, { m1x: 7.8, m1y: 1.4, by: 11.9, f1a: 0, f2a: 0, tete: -18 }], [3.6, { m1x: 6, m1y: -4.6, o1: 0.4, bust: 0, tete: 2 }], [4.6, { m1x: 5.4, m1y: -6, o1: 0.3, tete: -4 }],
+  ], { fondu: 0.4 }),
   // Tout près, elle s'arrête. Puis un bout de doigt. Puis la main.
   prend_main: cles(9, false, [
     [0, { ...DOS, lmain: 0 }], [0.9, { m1x: 2.6, m1y: -9.6, k1: 0, a1: 0, o1: 0.3, tete: 20 }], [1.7, { m1x: 4.6, m1y: -9, k1: 1, lmain: 0, o1: 0.75, bx: 0.6, bust: 5, dos: 7, tete: 24, ep: 0.4 }], [2.4, { lmain: 0, m1x: 4.4, bx: 0.4 }], [3, { lmain: 1, bx: 1.7, bust: 8, tete: 27 }], [3.5, { o1: 0.7 }], [4, { o1: 0, lmain: 1, ep: 0 }], [5.2, { tete: 26, cou: 8, bx: 1.7 }], [6, { tete: -8, cou: 2, bust: 5, bx: 1 }], [6.2, { m2x: -4, m2y: -8, k2: -1 }], [7.4, { m2x: 1.6, m2y: -10.4, k2: 0.4, a2: 0 }], [9, { tete: -10, bust: 4 }],

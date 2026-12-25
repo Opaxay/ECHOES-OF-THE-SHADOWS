@@ -9,15 +9,15 @@ type Load = ItemId | 'bronze';
 export class Crow {
   alive = false; state: 'in' | 'sit' | 'out' = 'in'; t = 0; phase = 0;
   x = 0; y = 0; z = 0; facing: 1 | -1 = 1; carrying: Load | null = null; clip = 'fly';
-  private from = { x: 0, y: 0, z: 0 }; private to = { x: 0, y: 0, z: 0 }; private stay = 4; private flap = 0; private look = 0; private drop = false; private vanish = false; private fly = 1.6;
+  private from = { x: 0, y: 0, z: 0 }; private to = { x: 0, y: 0, z: 0 }; private stay = 4; private flap = 0; private look = 0; private drop = false; private vanish = false; private fly = 1.6; private stare: Vec2 | null = null;
   constructor(private w: GameWorld) {}
   clear() { this.alive = false; }
 
-  summon(at: Vec2, o: { carrying?: Load; seconds?: number; z?: number; perched?: boolean; drop?: boolean; vanish?: boolean }) {
-    const c = this.w.cameraPos, left = at.x - c.x > 240; this.alive = true; this.t = 0; this.phase = 0; this.carrying = o.carrying ?? null; this.stay = o.seconds ?? 4; this.drop = o.drop ?? false; this.vanish = o.vanish ?? false;
+  summon(at: Vec2, o: { carrying?: Load; seconds?: number; z?: number; perched?: boolean; drop?: boolean; vanish?: boolean; stare?: Vec2; hop?: boolean }) {
+    const c = this.w.cameraPos, hop = !!o.hop && this.alive, left = hop ? this.x > at.x : at.x - c.x > 240; this.alive = true; this.stare = o.stare ?? null; this.t = 0; this.phase = 0; this.carrying = o.carrying ?? null; this.stay = o.seconds ?? 4; this.drop = o.drop ?? false; this.vanish = o.vanish ?? false;
     this.to = { x: at.x, y: at.y, z: o.z ?? 0 };
     // il vient du côté le plus proche du bord : le trajet reste court et bien visible
-    this.from = { x: left ? c.x + 510 : c.x - 30, y: at.y + 6, z: this.to.z + 120 }; this.fly = Math.max(1, Math.hypot(this.from.x - at.x, 120) / 190);
+    this.from = hop ? { x: this.x, y: this.y, z: this.z } : { x: left ? c.x + 510 : c.x - 30, y: at.y + 6, z: this.to.z + 120 }; this.fly = Math.max(1, Math.hypot(this.from.x - at.x, hop ? this.z - this.to.z : 120) / 190);
     this.facing = left ? -1 : 1; Object.assign(this, o.perched ? this.to : this.from); this.state = o.perched ? 'sit' : 'in'; if (!o.perched) this.w.sfx('crow_wings', this);
   }
   update(dt: number) {
@@ -28,7 +28,7 @@ export class Crow {
         if (id === 'bronze') { w.sfx('item_drop', tip, { of: 'cage', on: w.floorAt(tip.x, tip.y), gain: .4, rate: 1.3 }); w.burst('spark', { ...tip, z: tip.z + 2 }, 2); }
         else w.drop(w.addObject(id, tip, 0, 0), 8);
       }
-      const letting = this.drop && this.t < T.dropEnd; this.look -= dt;
+      const letting = this.drop && this.t < T.dropEnd; this.look -= dt; if (this.stare) { this.look = 0; this.facing = this.stare.x < this.x ? -1 : 1; }
       show(letting ? 'drop' : this.look > T.stare ? 'look' : this.look > 0 ? 'stare' : 'idle');
       // de temps en temps il tourne la tête et nous regarde, sans bouger, un peu trop longtemps
       if (!letting && this.look < -1.6 && w.rand.chance(dt * .6)) this.look = T.stare + T.look;

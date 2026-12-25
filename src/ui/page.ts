@@ -128,7 +128,10 @@ const OUVERTS: Geste[] = [...gratter(YEUX[0], 1.5), ...gratter(YEUX[1], .55), ..
 /** La même chose, quand on frappe à la porte : la main tremble, et n'attend plus. */
 const pressee = (l: Geste[]): Geste[] => l.map(g => ({ ...g, v: g.v * 1.9, avant: Math.min(.34, (g.avant ?? 0) * .4), j: (g.j ?? .32) * 2.4 }));
 
-export const ENFANT = { trace: [...VETEMENT, ...CERF, ...TETE, ...FERMES], yeux: OUVERTS, peur: pressee(OUVERTS) };
+/** Une fois lancée, la main court : le milieu de la page va plus vite que ses bords. Elle garde le temps d'aller à l'encrier. */
+const courir = (l: Geste[]): Geste[] => l.map((g, i) => (i < 3 ? g : { ...g, v: g.v * 1.5, avant: g.trempe ? g.avant! : (g.avant ?? 0) * .6 }));
+
+export const ENFANT = { trace: [...VETEMENT, ...courir(CERF), ...TETE, ...FERMES], yeux: OUVERTS, peur: pressee(OUVERTS) };
 
 /** Deux pages d'avant : les yeux fermés, eux aussi, et un coin de papier usé. */
 const tete = (x: number, y: number, rx: number, ry: number): Geste => ({ p: rond(x, y, rx, ry), w: [1.6, 2, 1.4], v: 60 });

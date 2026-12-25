@@ -31,8 +31,31 @@ describe('la porte de la plaine', { timeout: 60_000 }, () => {
     const q = partie('pendu', { flags: { porte_clou: 4, porte_cran: 2, porte_cloche: 0 } }); q.r.walkTo(440, 326); q.r.press('veil', true); expect(fini(q)).toBe(true); // cachée, elle ne pâlit plus rien
   });
   it('on décroche, on change de crochet, on tourne la bobine dans les deux sens : le sac s\'y retrouve toujours', () => {
-    const p = partie(); p.page(); for (const i of [0, 2, 4, 1]) { expect(p.accrocher(i, 1)).toBe(true); expect(p.sac()).toEqual([]); expect(p.w.objects.filter(o => o.model === 'bobine')).toHaveLength(1); p.r.stow(); expect(p.r.use('clou' + i)).toBe(true); expect(p.sac().sort()).toEqual([...SAC].sort()); expect(p.cerf()).toBeUndefined(); }
+    const p = partie(); p.page(); for (const i of [0, 2, 4, 1]) { expect(p.accrocher(i, 1)).toBe(true); expect(p.sac()).toEqual([]); expect(p.w.objects.filter(o => o.model === 'bobine')).toHaveLength(1); p.r.stow(); p.r.wait(1.2); expect(p.r.use('clou' + i)).toBe(true); expect(p.sac().sort()).toEqual([...SAC].sort()); expect(p.cerf()).toBeUndefined(); }
     p.accrocher(3, 4); p.r.use('bobine'); expect(p.w.flags.porte_cran).toBe(0); p.r.tap('rotL'); p.r.wait(.3); expect(p.w.flags.porte_cran).toBe(0); for (let k = 0; k < 7; k++) { p.r.tap('rotR'); p.r.wait(.1); } expect(p.w.flags.porte_cran).toBe(4); p.r.wait(1); expect(p.cerf()!.pos.z).toBe(48);
+  });
+  it('montrer le crochet là-haut suffit, le cerf-volant en main ; et le clic de trop le balance sans le décrocher', () => {
+    const p = partie(); p.page(); p.r.walkTo(420, 292, { near: 3 }); p.r.tap('slot1'); p.r.wait(.2); expect(p.w.hand.item).toBe('grand_cerfvolant');
+    p.r.aim(430 + 14, P.crocs.y - P.crocs.z); p.r.step(3); p.r.tap('use'); p.r.wait(.9); expect(p.w.flags.porte_clou).toBe(4); expect(p.cerf()!.pos.y).toBe(P.crocs.y + 2); expect(p.w.player.frozen).toBe(false); expect(p.sac()).toEqual([]);
+    expect(p.r.use('clou3')).toBe(true); expect(p.w.flags.porte_clou).toBe(4); expect(p.cerf()).toBeTruthy(); p.r.wait(1.4); expect(p.r.use('clou3')).toBe(true); expect(p.cerf()).toBeUndefined(); expect(p.sac()).toHaveLength(2);
+  });
+  it('deux passages pour rien, et l\'on y travaille : il revient sur ses pas au lieu de finir son tour ; personne n\'y touche, il le finit', () => {
+    const p = partie('page', { flags: {} }), l = () => p.w.rondes[0]!, passage = () => { p.r.until(() => l().at.x < P.crocs.x[3]!, 20); const ok = p.r.until(() => l().at.x > P.crocs.x[3]! + 40, 20); expect(ok).toBe(true); }; for (let k = 0; k < 3; k++) { p.r.use('cloche_o'); p.libre(5); } p.accrocher(3, 1); recule(p);
+    passage(); expect(p.r.until(() => l().at.x > 600, 8)).toBe(true); passage(); expect(p.r.use('bobine')).toBe(true); for (let k = 0; k < 4; k++) p.r.use('bobine'); expect(p.w.flags.porte_cran).toBe(1); recule(p); const t = p.w.time; passage(); passage(); expect(p.w.time - t).toBeLessThan(15); expect(p.w.flags.porte_fin).toBeUndefined();
+    p.r.wait(26); passage(); expect(p.r.until(() => l().at.x > 600, 8)).toBe(true);
+  });
+  it('tant qu\'on n\'y a pas touché, la grande cloche roule d\'elle-même quand on cogne, et ce qu\'elle cachait se découvre un peu', () => {
+    const p = partie(); p.page(); p.accrocher(3, 2); recule(p); const c = () => p.w.objects.find(o => o.model === 'chariot')!, part = () => { const a = p.w.shadowRect(p.cerf()!, 'ronde:lui', 'mur')!, b = p.w.shadowRect(c(), 'ronde:lui', 'mur')!; return Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) / a.w; };
+    expect(p.r.until(() => p.w.rondes[0]!.halted, 30)).toBe(true); const x = c().pos.x; expect(part()).toBe(1); expect(p.r.until(() => Math.abs(c().pos.x - x) > 20, 4)).toBe(true); expect(p.w.rondes[0]!.halted).toBe(true); expect(part()).toBeLessThan(.8); p.r.wait(3); expect(c().pos.x).toBe(x); expect(p.w.flags.porte_cloche).toBeUndefined();
+  });
+  it('la porte de la ville est barrée : on force, rien ne bouge, et de l\'autre côté on répond', () => {
+    const p = partie('page'); p.r.walkTo(620, 296); p.r.stow(); const n = p.sons.length; expect(p.r.use('ville2')).toBe(true); p.r.wait(.8); expect(p.sons.slice(n)).toContain('beam'); expect(p.r.until(() => p.sons.slice(n).includes('knock_loud'), 3)).toBe(true); p.r.wait(1); expect(p.w.player.frozen).toBe(false); expect(p.w.player.anim).toBeNull(); expect(p.w.flags.porte_fin).toBeUndefined();
+  });
+  it('la porte ouverte : s\'avancer vers la lumière suffit, d\'où qu\'on vienne ; la page neuve ne s\'annonce qu\'avec le carton', () => {
+    for (const [x, y] of [[60, 360], [92, 356], [150, 360], [250, 300]] as const) {
+      const p = partie('ouverte'); p.r.wait(.5); p.r.walkTo(x, y); p.r.wait(1); expect(p.w.player.frozen, `${x},${y}`).toBe(false); const c = { x: 92, y: 222 }, q = p.w.player.pos, d = Math.hypot(c.x - q.x, c.y - q.y); p.input.injectMove({ x: (c.x - q.x) / d, y: (c.y - q.y) / d });
+      expect(p.r.until(() => p.w.player.frozen, 4), `${x},${y}`).toBe(true); p.input.injectMove({ x: 0, y: 0 }); while (!p.fins.length) { expect(p.w.journal).not.toContain('pas_sable'); p.r.wait(1); } expect(p.w.journal).toContain('pas_sable'); expect(p.w.player.anim).toBeNull();
+    }
   });
   it('la cloche va d\'un bout à l\'autre de ses rails, garde l\'appui donné en route, et ne passe pas sur une lanterne', () => {
     const p = partie('page'), chariot = () => p.w.objects.find(o => o.model === 'chariot')!; for (let k = 0; k < 6 && p.w.hotspots.find(h => h.id === 'cloche_o')!.enabled; k++) { expect(p.r.use('cloche_o')).toBe(true); p.r.wait(.5); p.r.tap('use'); expect(p.libre(6)).toBe(true); }

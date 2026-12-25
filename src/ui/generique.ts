@@ -4,7 +4,7 @@
  */
 import type { Faire } from './ailleurs';
 import { bayer, BAYER, blendOpaque, Buf, clamp, dUnCoup, hash, hex, ici, mix, noise, RAMP, smooth, type Color, type Ouvrage, type Tache } from './gfx';
-import { CITE_H, CITE_W, dessiner, ETAPES, fibre, PETIT, Planche, TAS, type Etape } from './cite';
+import { CITE_H, CITE_W, dessiner, DEVANT, ETAPES, fibre, PETIT, Planche, TAS, type Etape } from './cite';
 import { DISPLAY, drawText, TEXT } from './font';
 import { curve } from './lettering';
 import type { Pt } from './ink';
@@ -135,7 +135,7 @@ export class Generique {
     if (f === FIL.passe) return blendOpaque(c, ROUGE[1]!, 120);
     return e ? blendOpaque(c, INKS[e - 1]!, f === FIL.lisiere ? 60 : 240) : c;
   }
-  private poser(x: number, y: number, f: number) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= CITE_W || y >= CITE_H) return; const i = y * CITE_W + x; if (this.l.trace.encre[i] === 1 && (Math.hypot(x - TAS.x, y - TAS.y + 1) < 7 || Math.hypot(x - PETIT.x, y - PETIT.y + 1) < 5)) return; if (this.fil[i]! >= f && !(f === FIL.noir && this.fil[i]! < FIL.noir)) return; this.fil[i] = f; this.l.px[i] = this.couleur(i); }
+  private poser(x: number, y: number, f: number) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= CITE_W || y >= CITE_H) return; const i = y * CITE_W + x; if (DEVANT.has(i)) return; if (this.fil[i]! >= f && !(f === FIL.noir && this.fil[i]! < FIL.noir)) return; this.fil[i] = f; this.l.px[i] = this.couleur(i); }
 
   /** La plume va partout où le regard va : rayon en px autour d'un point. */
   private travailler(x: number, y: number, r: number, dt: number) {

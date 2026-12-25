@@ -3,66 +3,41 @@
  * Points : `start` ; `pret` (tout est en place, il ne reste qu'à marcher) ; `retour` (on revient de la frise) ; `jeu` ; `eclipse` ; `matin`.
  * La main reste au joueur : aucun de ces moments n'avance sans lui, ou sans qu'il ait cessé d'agir.
  */
-import type { Light, PlacedObject, Puppet, Rect } from '../core/types';
+import type { Light } from '../core/types';
 import { duo, setAnim } from '../puppets/index';
 import type { Level, World } from './api';
 import { Echarpe, Jeu } from './fond.jeu';
 import { cercle, decor, tetes, type Decor } from './fond.image';
+import { Porter } from './fond.porter';
 import { FOND, PLACE as P } from './fond.room';
 import { Mur } from './mur';
 import { PLAN } from './frise.room';
 import { PUITS_GEO as G } from './puits.room';
-import { written } from './registry';
 
 const S = FOND.spawn, MUR = G.wallY, HAUTEUR = 135;
 const doux = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-/** Où l'on lit l'homme, où l'on lit le petit : de l'autre côté de la lampe qu'il tend. */
-const PERE: Rect = { x: 336, y: 0, w: 64, h: 48 }, PETIT: Rect = { x: 387, y: 0, w: 46, h: 48 };
-/** La place juste se laisse trouver : dans ce rayon, la lampe finit d'elle-même les derniers pixels. Pareil pour le petit manteau. */
-const AIMANT = { lampe: 14, manteau: 13 };
 /** Gestes du vêtement qui tombe, s : il lâche, touche le sol, la clochette, il ne bouge plus. */
 const CHUTE = { lache: .33, sol: .87, clochette: .93, pose: 1.9 };
+/** Entre le premier appui et le premier pas, s : on voit d'abord que c'est elle qui a senti. */
+const FRISSON = .45;
 /** Le matin : la lueur, le soleil dans l'éclat, la lumière qui avance d'une main, puis il passe. */
 export const MATIN = { lueur: 3, plein: 7, avance: 9, arrive: 14.5, passe: 18.5, noir: 21.5, fin: 24.5 };
 
 type Acte = 'porter' | 'pret' | 'bascule' | 'jeu' | 'eclipse' | 'matin';
 
 export default function fond(): Level {
-  let w!: World, acte: Acte = 'porter', t = 0, mur: Mur | null = null, jeu: Jeu | null = null, scene: Decor | null = null, chien: Puppet | null = null, soleil: Light | null = null, parti = false;
-  /** depuis quand on voit l'homme, le petit ; ils tiennent */
-  let vuPere = 0, vuPetit = 0, pere = false, pas = 0, arme = false, fige = 0, laine: Echarpe | null = null, balle: PlacedObject | null = null, roule = 0;
+  let w!: World, acte: Acte = 'porter', t = 0, mur: Mur | null = null, jeu: Jeu | null = null, scene: Decor | null = null, porteur: Porter | null = null, soleil: Light | null = null, parti = false;
+  let pas = 0, arme = false, fige = 0, tire = 0, laine: Echarpe | null = null;
   const passer = (a: Acte) => { acte = a; t = 0; };
-  const partir = (level: 'frise' | 'rond', point: string) => { if (parti) return; parti = true; if (written(level)) w.goto(level, point, { net: true }); else if (level === 'frise') w.goto('fond', 'retour', { net: true }); };
+  const partir = (level: 'frise' | 'rond', point: string) => { if (parti) return; parti = true; w.goto(level, point, { net: true }); };
   const cadre = (x: number) => { w.camera.bounds = { x: 0, y: 0, w: G.w, h: 270 }; w.camera.focus = { x, y: HAUTEUR }; };
 
   // ───── (A) (B) (C) porter, poser, composer ─────
   function porter(dt: number) {
-    const p = w.player, l = w.lantern, posee = !l.carried && l.lit; w.camera.bounds = { x: 0, y: 0, w: G.w, h: Math.max(270, Math.min(G.h, 367 + (p.pos.y - 330) * 1.1)) };
-    apporter(dt);
-    // la lampe : à la bonne place, elle glisse les derniers pixels
-    const d = posee ? Math.hypot(l.pos.x - P.lampe.x, l.pos.y - P.lampe.y) : 99;
-    if (d < AIMANT.lampe && d > .01) { const k = 1 - Math.exp(-7 * dt); l.pos = d < .3 ? { ...P.lampe, z: 0 } : { x: l.pos.x + (P.lampe.x - l.pos.x) * k, y: l.pos.y + (P.lampe.y - l.pos.y) * k, z: 0 }; }
-    const lui = d < .5 && (pere || !!w.findShape('passeur', 'mur', PERE)); vuPere = lui ? vuPere + dt : 0; w.setBelief('pere', lui ? .3 + .4 * doux(0, 1.4, vuPere) : 0, PERE);
-    if (!lui) pere = false; if (lui && !pere && vuPere > 1) { pere = true; if (!w.flags.fond_cri) { w.flags.fond_cri = 1; crier(.5, .92); } }
-    const m = pere && !w.held ? w.findShape('enfant', 'mur', PETIT, { strict: .8, minH: 25, maxH: 42 }) : null; vuPetit = m ? vuPetit + dt : 0; w.setBelief('petit', m ? .3 + .5 * doux(0, .8, vuPetit) : 0, PETIT);
-    if (vuPetit > .35) caler(dt); if (vuPetit < 1.1) return;
-    const manteau = w.objects.find(o => o.model === 'manteau')!, tete = coiffe(manteau), k = w.objects.find(o => o.model === 'cerfvolant'); if (!tete) return;
+    const p = w.player; w.camera.bounds = { x: 0, y: 0, w: G.w, h: Math.max(270, Math.min(G.h, 367 + (p.pos.y - 330) * 1.1)) };
+    if (!porteur!.update(dt)) return; const q = porteur!, manteau = w.objects.find(o => o.model === 'manteau')!, tete = w.objects.find(o => o !== manteau && o.pos.z > 12 && Math.hypot(o.pos.x - manteau.pos.x, o.pos.y - manteau.pos.y) < 9)!, k = w.objects.find(o => o.model === 'cerfvolant');
     Object.assign(w.flags, { fond_tete: Math.max(0, tetes.indexOf(tete.model as 'balle')) }); if (k) Object.assign(w.flags, { fond_kx: Math.round(k.pos.x), fond_ky: Math.round(k.pos.y) }, Math.hypot(k.pos.x - 400, k.pos.y - 214) < 90 ? { fond_cerf: 1 } : {});
-    w.checkpoint('pret'); crier(.7, 1); w.crow({ x: 631, y: 224 }, { z: G.butR.z1, seconds: 1e4 }); w.setBelief('pere', 0, PERE); w.setBelief('petit', 0, PETIT); w.audio.sfx('belief_lock', { x: 390, y: MUR, gain: .6 }); if (written('frise')) w.prepare('frise', 'start'); passer('pret');
-  }
-  const crier = (gain: number, rate: number) => { const c = w.crowAt ?? { x: 420, y: 60 }; w.audio.sfx('crow', { x: c.x, y: c.y, gain, rate }); };
-  const coiffe = (m: PlacedObject) => w.objects.find(o => o !== m && o.pos.z > 12 && Math.hypot(o.pos.x - m.pos.x, o.pos.y - m.pos.y) < 9);
-  /** Le petit manteau rejoint sa place, et ce qu'il porte avec lui. */
-  function caler(dt: number) {
-    const m = w.objects.find(o => o.model === 'manteau'), k = 1 - Math.exp(-6 * dt); if (!m) return; const tete = coiffe(m), dx = P.enfant.x - m.pos.x, dy = P.enfant.y - m.pos.y, d = Math.hypot(dx, dy); if (d < .02 || d > AIMANT.manteau) return;
-    const u = d < .3 ? 1 : k; m.pos.x += dx * u; m.pos.y += dy * u; if (tete) { tete.pos.x += (P.enfant.x - tete.pos.x) * u; tete.pos.y += (P.enfant.y - tete.pos.y) * u; }
-  }
-  /** S'il avait gardé sa balle, c'est lui qui l'apporte : il trotte le long du mur, elle roule devant lui jusqu'au tas. */
-  function apporter(dt: number) {
-    if (!chien || !balle || roule >= 1) return; const p = w.player; if (!roule && (p.z > 4 || Math.hypot(p.pos.x - 300, p.pos.y - 240) > 130)) return;
-    if (!roule) { setAnim(chien, 'trotte'); chien.facing = 1; w.audio.sfx('dog_happy', { x: chien.x, y: MUR, gain: .6 }); }
-    roule = Math.min(1, roule + dt / 2.6); const u = 1 - (1 - roule) ** 1.8, x = 246 + 78 * u; balle.yaw = Math.floor((x - 246) / 3) % 16; balle.pos.x = x; balle.pos.y = 214 + 12 * u; chien.x = 232 + 74 * roule;
-    if (roule >= 1) { setAnim(chien, 'attend_assis'); w.removeObject(balle.uid); balle = w.addObject('balle', balle.pos, balle.yaw); }
+    q.fini(); w.checkpoint('pret'); q.crier(.7, 1); w.crow({ x: 631, y: 224 }, { z: G.butR.z1, seconds: 1e4, hop: true }); w.audio.sfx('belief_lock', { x: 390, y: MUR, gain: .6 }); w.prepare('frise', 'start'); passer('pret');
   }
 
   // ───── (D) on appuie, et c'est l'autre qui marche ─────
@@ -70,14 +45,18 @@ export default function fond(): Level {
     // la main se lève une seconde : la direction suivante sera pour l'ombre. Qui n'arrête pas de marcher y vient aussi
     const p = w.player, m = w.input.move, pousse = Math.hypot(m.x, m.y) > .3;
     if (!p.frozen) { if (t > .5 && (!pousse || t > 2.4)) { p.frozen = true; p.vel = { x: 0, y: 0 }; arme = !pousse; fige = t; cadre(P.pere + 13); } return; }
-    if (!pousse) arme = true; else if (t > 1.4 && (arme || t > fige + .6)) basculer();
+    if (!mur) naitre(); if (!pousse) arme = true; else if (!tire && t > 1.4 && (arme || t > fige + .6)) tire = t;
+    if (tire && t > tire + FRISSON) basculer();
+  }
+  /** Dans la même image, l'ombre du tas s'en va et celle-ci est là, au pixel près. Puis elle respire ; n'importe quelle touche la fait tressaillir. C'est elle qui répond, plus lui. */
+  function naitre() {
+    for (const o of w.objects) if (o.model === 'tas_puits') o.castsShadow = false;
+    const nous = w.puppet('nous', { kind: 'passeur', x: P.pere, screenId: 'mur', anim: 'tas_vit', facing: 1, mue: Math.max(-1, Math.min(1, w.grace * 1.3)) });
+    mur = new Mur(w, nous, { x0: P.pere, x1: P.pere, repos: 'tas_vit', vue: null }); mur.bras = false; mur.autres = true; mur.sursaut = 'tas_frisson';
   }
   function basculer() {
     const p = w.player, f = w.flags; f.fond_hx = Math.round(p.pos.x); f.fond_hy = Math.round(p.pos.y); f.fond_hf = ['s', 'n', 'e', 'w'].indexOf(p.facing); p.anim = 's_affaisse'; p.animSpeed = 1;
-    // dans la même image : l'ombre du tas s'en va, celle-ci est là, au pixel près
-    for (const o of w.objects) if (o.model === 'tas_puits') o.castsShadow = false;
-    const nous = w.puppet('nous', { kind: 'passeur', x: P.pere, screenId: 'mur', anim: 'tas', facing: 1, mue: Math.max(-1, Math.min(1, w.grace * 1.3)) });
-    mur = new Mur(w, nous, { x0: P.pere - 12, x1: 560, vue: null }); mur.bras = false; w.audio.music('silence', .4); w.audio.hush?.({ depth: .9, fade: .5 }); pas = 0; passer('bascule');
+    Object.assign(mur!, { x0: P.pere - 12, x1: 560, repos: 'respire', sursaut: 'tressaille_debout' }); w.audio.music('silence', .4); w.audio.hush?.({ depth: .9, fade: .5 }); pas = 0; passer('bascule');
   }
   function tomber() {
     const p = w.player, f = w.flags, at = { x: f.fond_hx!, y: f.fond_hy! };
@@ -108,12 +87,10 @@ export default function fond(): Level {
     init(monde, point) {
       w = monde; const f = w.flags, p = w.player, came = w.arrival, joue = point === 'retour' || point === 'jeu'; w.audio.music('silence', 1.5);
       if (point === 'start') {
-        cercle(w); w.addObject('tas_puits', { ...P.tas, z: 0 }); w.setPlatform('galerie', true, { x: G.gallery.x - G.gallery.half, y: 180, w: G.gallery.half * 2, h: MUR - 180 }, G.gallery.z);
-        w.setLadder('reste', true, { x: G.ladder.x - G.ladder.half, y: 0, w: G.ladder.half * 2, h: G.gallery.z }, 'mur'); p.z = G.gallery.z; p.facing = 's'; for (const k of ['fond_cri', 'fond_cerf', 'fond_cote', 'fond_mains']) delete f[k];
+        cercle(w); p.z = G.gallery.z; p.facing = 's'; for (const k of ['fond_cri', 'fond_cerf', 'fond_cote', 'fond_mains']) delete f[k];
         // rien de ce qu'il a ramassé ailleurs ne sert ici : seulement ce qui est au petit
-        p.bag = [null, null, null, null]; const garde = f.puits_chien === 1; w.addObject('manteau', { ...S.manteau!, z: 0 }, 0, 2); w.addObject('cerfvolant', { ...S.cerfvolant!, z: 0 }, 0, 2);
-        if (garde) { chien = w.puppet('chien', { kind: 'chien', x: 232, screenId: 'mur', anim: 'attend_assis' }); balle = w.addObject('balle', { x: 246, y: 214, z: 0 }, 0, 0, { pickable: false }); } else w.addObject('balle', { ...S.tete!, z: 0 });
-        w.crow(S.corbeau!, { z: G.butL.z1, perched: true, seconds: 1e4 }); w.checkpoint('start'); passer('porter'); return;
+        p.bag = [null, null, null, null]; porteur = new Porter(w, f.puits_chien === 1);
+        w.crow(S.corbeau!, { z: G.butL.z1, perched: true, seconds: 1e4, stare: P.tas }); w.checkpoint('start'); passer('porter'); return;
       }
       // le sac se vide ici, pas à la bascule : il surgirait devant celui qui tombe
       p.bag = [null, null, null, null]; p.frozen = true; const ombres = point === 'pret'; scene = decor(w, { ombres }); w.camera.bounds = { x: 0, y: 0, w: G.w, h: 270 };
@@ -141,8 +118,9 @@ export default function fond(): Level {
       t += dt; mur?.update(dt);
       if (acte === 'porter') porter(dt); else if (acte === 'pret') attendre(); else if (acte === 'bascule') tomber(); else if (acte === 'jeu') jeu!.update(dt); else if (acte === 'eclipse') eclipse(); else matin();
     },
-    onSignal() { if (chien && acte === 'porter' && roule >= 1) setAnim(chien, 'assis_ordre', { relance: true }); },
-    onPuppetEvent(_, id, e) { if (jeu) jeu.bruit(id, e); else mur?.entendre(id, e); },
+    onUse(_, id) { if (acte === 'porter') porteur!.utiliser(id); },
+    onSignal() { if (acte === 'porter') porteur!.signal(); },
+    onPuppetEvent(_, id, e) { if (jeu) jeu.bruit(id, e); else if (acte === 'porter') porteur!.entendre(id, e); else mur?.entendre(id, e); },
   };
 }
 /** le petit fait 33 px ici ; debout, sa marionnette en fait 32 */

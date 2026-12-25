@@ -68,8 +68,9 @@ export class Robot {
     for (let k = 0; k < 3 && !(w.hand.item === item && w.player.slot === i); k++) this.tap((['slot1', 'slot2', 'slot3', 'slot4'] as const)[i]!);
     if (w.hand.item !== item) return null; const pose = w.hand.pose[i]!;
     for (let k = 0; k < 3 && pose.flip !== flip; k++) this.tap('flip'); this.turnBy(() => pose.yaw, yaw);
-    this.aim(x, y, w.supportAt(x, y)); this.step(2); const g = w.hand.ghost; if (!g?.ok) return null;
-    const before = new Set(w.objects.map(o => o.uid)); this.tap('use'); this.step(10); return w.objects.find(o => !before.has(o.uid)) ?? null;
+    this.aim(x, y, w.supportAt(x, y)); this.step(2); const lieu = w.hand.target?.kind === 'hotspot'; if (!lieu && !w.hand.ghost?.ok) return null;
+    // un lieu d'action qui l'attend juste là le prend lui-même, au bout du geste
+    const before = new Set(w.objects.map(o => o.uid)), neuf = () => w.objects.find(o => !before.has(o.uid)) ?? null; this.tap('use'); this.step(10); if (lieu) this.until(() => !!neuf(), .6); return neuf();
   }
   private turnBy(now: () => number, want: number) { for (let k = 0; k < 16 && now() !== want; k++) this.tap(((want - now() + 16) % 16) <= 8 ? 'rotR' : 'rotL'); }
   /** Tourne et bascule un objet déjà posé. */

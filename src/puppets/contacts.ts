@@ -2,6 +2,8 @@
 export const CONTACT = {
   /** plan vertical de la porte : mère qui la tient, enfant qui y frappe */
   porteMere: 17, porteEnfant: 13, /** à 56 px */ porteHomme: 19,
+  /** la mère à une fenêtre (`forme` 1) : hauteur où l'appui la coupe, depuis ses pieds */
+  appuiMere: 25,
   /** l'enfant, le front contre une pierre (visage_mur) : distance de la pierre */
   pierreEnfant: 9,
   /** celui qui prend la lampe que personne ne tient se place à `lampe` px derrière l'origine de celle-ci : elle passe devant son manteau */

@@ -29,6 +29,10 @@ describe('le plein soleil', () => {
     const { world: w, robot: r } = dehors(); r.wait(2); expect(w.jour.k).toBe(0); w.hero.teleport({ x: 220, y: 150 }); r.wait(.25); expect(pale(w)).toBe(0); r.wait(1.75); expect(w.jour.k).toBeCloseTo(2 / 3.5, 1); expect(pale(w)).toBeGreaterThan(.2); r.wait(1); expect(pale(w)).toBeGreaterThan(.42); expect(w.player.frozen).toBe(false);
     w.hero.teleport({ x: 120, y: 150 }); r.wait(1.7); expect(w.jour.k).toBe(0); expect(pale(w)).toBe(0);
   });
+  it('au ras de l\'ombre, le doute est au joueur', () => {
+    const { world: w, robot: r } = dehors(); r.wait(.6); w.hero.teleport({ x: 146, y: 150 }); expect(w.shade(w.player.pos)).toBeLessThan(.5); r.wait(9); expect(w.jour.k).toBe(0); expect(w.player.frozen).toBe(false);
+    w.hero.teleport({ x: 220, y: 150 }); r.wait(2); const k = w.jour.k; expect(k).toBeGreaterThan(.4); w.hero.teleport({ x: 146, y: 150 }); r.wait(4); expect(w.jour.k).toBeCloseTo(k, 2); w.hero.teleport({ x: 158, y: 150 }); r.wait(3); expect(w.jour.active).toBe(true);
+  });
   it('au bout de trois secondes et demie il se défait, et se retrouve à la dernière ombre', () => {
     let fois = 0; const { world: w, robot: r } = dehors(() => {}, { onFaded: () => { fois++; } }); r.wait(.6); r.walkTo(120, 185); r.wait(.5); const la = { ...w.player.pos }; r.walkTo(240, 185); let t = 0; while (!w.jour.active && t < 5) { r.step(); t += 1 / 60; } expect(w.player.frozen).toBe(true);
     let voile = 0; const total = 5; for (let i = 0; i < total * 60 && w.player.frozen; i++) { r.step(); voile = Math.max(voile, w.scene(1).post.fade); } expect(voile).toBe(1); expect(fois).toBe(1); expect(w.player.frozen).toBe(false); expect(w.shade(w.player.pos)).toBeGreaterThan(.9); expect(Math.hypot(w.player.pos.x - la.x, w.player.pos.y - la.y)).toBeLessThan(30);

@@ -2,6 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Action } from '../src/core/types';
 import { createInput, type GameInput } from '../src/input/input';
+import { Buf } from '../src/ui/gfx';
+import { Livre } from '../src/ui/livre';
 import { Menus, ROWS, rowY, type PageId } from '../src/ui/menus';
 import { loadOptions, type Options } from '../src/ui/options';
 import { tr } from '../src/ui/strings';
@@ -20,6 +22,16 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); });
 const brancher = (): GameInput => { const i = createInput(); i.attach(toile as unknown as HTMLElement, (x, y) => ({ x, y })); return i; };
+
+describe('le petit livre', () => {
+  it('sa touche ne se montre que lorsqu\'elle peut l\'ouvrir', () => {
+    const l = new Livre(brancher(), loadOptions(), () => true, () => true); let pris = true, pages: string[] = [], b = new Buf(); const va = (s: number) => { for (let i = 0; i < s * 60; i++) { l.watch(pages, pris, false); l.update(1 / 60); b.clear(); l.draw(b); } };
+    /** ce qui est peint dans cette bande : le livre fermé est à droite, sa touche à gauche */
+    const peint = (de: number, a: number) => { let n = 0; for (let y = 200; y < 270; y++) for (let x = de; x < a; x++) if (b.get(x, y)) n++; return n; };
+    va(.1); pages = ['a']; va(1.6); expect(peint(442, 470)).toBeGreaterThan(200); va(3); expect(peint(400, 480)).toBe(0); va(20); expect(peint(400, 480)).toBe(0);
+    pris = false; va(2); expect(peint(442, 470)).toBeGreaterThan(200); expect(peint(400, 438)).toBeGreaterThan(40); va(9); expect(peint(400, 438)).toBe(0); expect(peint(442, 470)).toBeGreaterThan(20);
+  });
+});
 
 describe('les menus', () => {
   const ouvrir = (id: PageId) => {

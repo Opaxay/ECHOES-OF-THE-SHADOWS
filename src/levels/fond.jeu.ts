@@ -34,7 +34,7 @@ export class Jeu {
   constructor(private w: World, private nous: Puppet, private o: { point: string; cerf: boolean; chien: boolean; fini: (aCote: boolean) => void }) {
     const joue = o.point === 'jeu'; w.lights.push(this.halo); this.halo.pos.x = nous.x; this.mur = new Mur(w, nous, { x0: joue ? X0 : nous.x - 10, x1: joue ? X1 : nous.x + 46, vue: { y: 135, vers: 22 } }); this.mur.bras = joue;
     this.petit = w.puppet('petit', { kind: 'enfant', x: joue ? nous.x + 40 : PLACE.pierre, screenId: 'mur', scale: TAILLE, anim: joue ? 'debout' : 'visage_mur', facing: -1, alpha: joue ? 1 : 0 });
-    this.laine = new Echarpe(w, this.petit); this.mur.surSignal = () => { if (this.acte === 'pierre' && nous.x - this.petit.x < 210) this.lancer(this.repondre()); };
+    this.laine = new Echarpe(w, this.petit); this.mur.autres = !joue; this.mur.surSignal = () => { if (this.acte === 'pierre') this.lancer(this.repondre()); };
     if (joue) { this.t = FATIGUE; this.lancer(this.jouer()); } else this.lancer(this.dos());
   }
   private lancer(s: Script) { this.regle(); this.regle = this.w.run(s); }
@@ -53,7 +53,8 @@ export class Jeu {
   update(dt: number) {
     const m = this.mur, w = this.w, vu = this.acte !== 'dos' && this.petit.alpha > .5;
     // la vue garde les deux : elle se pose entre eux, sans jamais quitter l'homme de trop loin
-    const vers = vu ? Math.max(-90, Math.min(90, (this.petit.x - this.nous.x) / 2)) : 22; m.vue!.vers = m.vue!.vers! + (vers - m.vue!.vers!) * (1 - Math.exp(-dt * 1.6));
+    // devant la pierre il n'y a pas de trop loin : où qu'on soit sur ce mur, on les voit tous les deux
+    const loin = this.acte === 'pierre' || this.acte === 'attend' ? 230 : 90, vers = vu ? Math.max(-loin, Math.min(loin, (this.petit.x - this.nous.x) / 2)) : 22; m.vue!.vers = m.vue!.vers! + (vers - m.vue!.vers!) * (1 - Math.exp(-dt * 1.6));
     // il revient à la taille de son ombre, celle du premier jour
     if (this.nous.scale > 1) this.nous.scale = Math.max(1, this.nous.scale - dt * .1);
     const h = this.halo, mi = this.nous.x + m.vue!.vers!; h.pos.x += (mi - h.pos.x) * (1 - Math.exp(-dt * 2)); h.intensity += ((vu ? .2 + .55 * Math.min(1, Math.abs(PLACE.lampe.x - mi) / 220) : 0) - h.intensity) * (1 - Math.exp(-dt * .8));
@@ -62,12 +63,12 @@ export class Jeu {
     if (this.acte === 'pierre' && this.calme >= LOIN.aCote && !this.fini) { this.fini = true; this.o.fini(true); }
     if (this.acte === 'dort' && this.calme < this.vieux) this.lancer(this.eveiller()); this.vieux = this.calme;
     if (this.chien) this.suivreChien(dt);
-    const nuit = this.acte === 'dort'; w.audio.loop('coeur', 'heart', { gain: nuit ? .5 : .34, rate: nuit ? 1 : 1.06 }); if (nuit) w.audio.loop('sommeil', 'sleep_breath', { gain: .4 * Math.min(1, Math.max(0, (this.calme - 9) / 6)) }); else w.audio.loop('sommeil', 'sleep_breath', null);
+    const nuit = this.acte === 'dort'; w.audio.loop('coeur', 'heart', { gain: nuit ? .5 : this.acte === 'pierre' && m.espere ? .56 : .34, rate: nuit ? 1 : 1.06 }); if (nuit) w.audio.loop('sommeil', 'sleep_breath', { gain: .4 * Math.min(1, Math.max(0, (this.calme - 9) / 6)) }); else w.audio.loop('sommeil', 'sleep_breath', null);
     this.kLaine = Math.max(0, Math.min(1, this.kLaine + (nuit && this.calme > REPOS.laine ? dt / 6 : -dt / 1.2))); this.laine.poser(this.kLaine);
   }
   bruit(id: string, e: string) {
     if (this.mur.entendre(id, e)) return; const p = id === 'petit' ? this.petit : id === 'chien' ? this.chien : id === 'nous' ? this.nous : null; if (!p) return;
-    if (e === 'toux') this.son('child_cough', p, { gain: .75 }); else if (e === 'aboie') this.son('dog_happy', p, { gain: .5 }); else if (e === 'pas') this.son('step_shadow', p, { gain: .26, rate: 1.3 }); else if (e === 'genou') this.son('kneel', p, { gain: .5 });
+    if (e === 'toux') this.son('child_cough', p, { gain: .75 * this.toux }); else if (e === 'aboie') this.son('dog_happy', p, { gain: .5 }); else if (e === 'pas') this.son('step_shadow', p, { gain: .26, rate: 1.3 }); else if (e === 'genou') this.son('kneel', p, { gain: .5 });
     else if (e === 'touche') this.son('touch', p, { gain: .5 }); else if (e === 'baille') this.son('child_laugh', p, { gain: .18, rate: .7 }); else if (e === 'trebuche' || e === 'sol') this.son('step_shadow', p, { gain: .4, rate: 1.1 }); else if (e === 'serre') this.son('cape', p, { gain: .35 });
   }
 
@@ -95,12 +96,29 @@ export class Jeu {
     let rappel = 0; while (m.pousse > -.3 || m.leve) { if ((rappel += PAS) > 8) { rappel = 0; this.son('child_cough', this.petit, { gain: .5 }); } yield 0; }
     yield .9; m.refuse(null); m.lache(); n.facing = 1; setAnim(n, 'se_retourne'); m.vue!.vers = 22; yield* this.attendre(1.2);
     this.acte = 'pierre'; for (let q = 0; q < 2.2; q += PAS) { this.petit.alpha = Math.min(1, q / 1.8); yield 0; }
-    this.petit.alpha = 1; m.reprend('debout'); m.bras = true; m.x1 = X1;
-    while (true) { m.x0 = this.petit.x + LOIN.garde; for (let q = 0; q < 6.5; q += PAS) yield 0; this.geste('tousse_mur'); yield 2.6; this.geste('visage_mur'); }
+    this.petit.alpha = 1; m.reprend('debout'); m.bras = true; m.x1 = X1; yield* this.pierre();
+  }
+  /** ce qui reste de la toux : 1, puis elle s'apaise tant qu'on se tient tranquille */
+  private toux = 1;
+  /**
+   * Rien n'est muet ici : chaque geste a sa réponse, tout de suite. Un bras levé, et le front quitte la pierre tant qu'un second compterait (`Mur.espere`) :
+   * ce qu'on voit est exactement la règle. La clochette lui fait rentrer la tête, un pas vers lui le plaque à la pierre, ne rien faire l'apaise.
+   */
+  private *pierre(): Script {
+    const m = this.mur, p = this.petit, w = this.w; let attend = 5, quinte = 0, peur = 0, serre = 0;
+    while (true) {
+      m.x0 = p.x + LOIN.garde; peur -= PAS; quinte -= PAS; serre = m.pousse < 0 ? .9 : serre - PAS; this.toux = Math.max(0, 1 - Math.max(0, this.calme - 4) / 26);
+      if (w.input.pressed('bell') && peur < 1.4) { peur = 2.4; w.audio.sfx('bell', { x: w.flags.fond_hx ?? 430, y: w.flags.fond_hy ?? 236, gain: .4, rate: 1.7 }); this.geste('rentre_tete', { relance: true }); }
+      if (peur > 0 || m.espere || serre > 0) { attend = 3; quinte = 0; } else if (quinte <= 0 && (attend -= PAS) < 0 && this.toux > .15) { quinte = 2.6; attend = 5 + 5 * (1 - this.toux); }
+      const pose = peur > 0 ? 'rentre_tete' : m.espere ? 'ecoute_mur' : serre > 0 ? 'serre_mur' : quinte > 0 ? 'tousse_mur' : 'visage_mur';
+      if (m.leve) this.nous.facing = -1; // c'est à lui qu'on fait signe
+      // déçu, il ne retombe pas : il y revient
+      if (p.anim !== pose) this.geste(pose, pose === 'visage_mur' && p.anim === 'ecoute_mur' ? { fondu: 2.4 } : {}); yield 0;
+    }
   }
   // ───── (H) deux fois ─────
   private *repondre(): Script {
-    const m = this.mur, n = this.nous, p = this.petit; this.acte = 'attend'; this.w.audio.hush?.({ depth: 1, fade: .4 }); m.x0 = p.x + LOIN.garde; yield .7; this.geste('releve_tete'); yield 4.3; this.geste('leve_bras_deux'); yield 1.7;
+    const m = this.mur, n = this.nous, p = this.petit; this.acte = 'attend'; this.w.audio.hush?.({ depth: 1, fade: .4 }); m.x0 = p.x + LOIN.garde; m.autres = false; this.toux = 1; const leve = p.anim === 'ecoute_mur' ? 1.9 : 0; yield .7 + leve; this.geste('releve_tete', { depuis: leve }); yield 4.3 - leve; this.geste('leve_bras_deux'); yield 1.7;
     // ce qu'on portait tombe : dessous, il n'y avait qu'un homme
     n.mue = 0; this.w.flags.fond_mains = 1; yield 1.1; m.lache(); n.facing = p.x < n.x ? -1 : 1; setAnim(n, 's_agenouille'); yield 2.5; setAnim(n, 'a_genoux');
     this.geste('un_pas_hesite'); yield* this.attendre(3); this.geste('regarde_mains'); yield* this.attendre(4.2); this.geste('mains_dos');
@@ -112,7 +130,9 @@ export class Jeu {
       if (trop > .5 && !mur) { const v = Math.min(26, Math.max(8, Math.abs(m.v))); p.x = Math.max(PLACE.pierre, p.x - v * PAS); p.facing = 1; if (p.anim !== 'recule') this.geste('recule'); p.allure = v / 12.4; }
       else if (p.anim === 'recule') this.geste('mains_dos');
       if (!genou) { m.x0 = Math.max(m.x0, p.x + (mur ? LOIN.garde - 12 : 20)); debout = m.v || m.pousse || m.leve ? 0 : debout + PAS; if (debout > 1.1) { genou = true; m.lache(); n.facing = -1; setAnim(n, 's_agenouille'); yield 2.2; setAnim(n, 'a_genoux'); } }
-      else if (this.calme >= LOIN.patience && n.x - p.x < 240) {
+      else if (this.calme >= LOIN.patience) {
+        // de l'autre bout du mur, il marche d'abord ; les derniers pas sont les mêmes
+        if (n.x - p.x > 130) { yield* this.va(() => n.x - 110, { anim: 'marche', v: 25, pres: 4, s: 30, stop: () => m.pousse !== 0 }); if (m.pousse) { this.geste('mains_dos'); yield 0; continue; } }
         p.facing = 1; yield* this.va(() => n.x - 21, { anim: 'approche', v: 11, pres: 1, s: 30, stop: () => m.pousse !== 0 }); if (n.x - 21 - p.x <= 1.5) break; this.geste('mains_dos');
       }
       yield 0;

@@ -36,7 +36,7 @@ export class Hud {
   private time = 0; private bagT = 0; private stay = 0; private sel = 0; private shake = 0;
   /** 1 : le sac s'efface, quelque chose qui compte est dessous */
   private voile = 0; private dessous = false;
-  private seen = ''; private readonly bump = [0, 0, 0, 0]; private ash: (Shed & { t: number })[] = [];
+  private seen = ''; private readonly bump = [0, 0, 0, 0]; /** s où une poche qui vient de se remplir reste nette, même sac effacé */ private readonly frais = [0, 0, 0, 0]; private ash: (Shed & { t: number })[] = [];
   private hint: Hint | null = null; private lecons = new Map<HintId, Lecon>();
   /** ce que la dernière image montrait : noir ou prise, scène, cadre et héros */
   private noir = false; private scene = false; private cadre: { cam: Vec2; tete: Vec3 } | null = null;
@@ -51,7 +51,7 @@ export class Hud {
   shed(gone: readonly Shed[]) { this.ash = gone.map((g, n) => ({ ...g, t: -(ASH.wait + n * ASH.gap) / ASH.last })); this.stay = ASH.wait + gone.length * ASH.gap + ASH.last + .6; }
   private watch(w: HudWorld) {
     const p = w.player, h = w.hand, pose = h?.out ? h.pose?.[p.slot] : undefined, key = `${p.bag.join()}|${p.slot}|${h?.out ? 1 : 0}|${pose ? `${pose.yaw},${pose.flip}` : ''}`;
-    if (key === this.seen) return; const first = this.seen === ''; if (!first) { const was = this.seen.split('|')[0]!.split(','); p.bag.forEach((it, i) => { if ((it ?? '') !== was[i]) this.bump[i] = 1; }); this.stay = Math.max(this.stay, STAY); } this.seen = key;
+    if (key === this.seen) return; const first = this.seen === ''; if (!first) { const was = this.seen.split('|')[0]!.split(','); p.bag.forEach((it, i) => { if ((it ?? '') !== was[i]) { this.bump[i] = 1; this.frais[i] = it ? 1.6 : 0; } }); this.stay = Math.max(this.stay, STAY); } this.seen = key;
   }
   /** Le pan d'étoffe, tissé une fois : bords effilochés, coutures, plis. */
   private weave() {
@@ -77,7 +77,7 @@ export class Hud {
     const k = easeOut(this.bagT); this.dessous = this.sous(w, cam) && !this.ash.length; if (k <= 0) return; if (this.voile <= 0) { this.sac(b, w, k); return; }
     // tramé comme tout ce qui s'efface ici : on devine encore les poches, on voit à travers
     const c = this.calque; c.clear(); this.sac(c, w, k); const reste = 1 - .8 * easeOut(this.voile), x0 = 240 - (c.w >> 1);
-    for (let y = 270 - c.h; y < 270; y++) for (let x = 0; x < c.w; x++) { const q = c.get(x, y - 270 + c.h); if (q && reste > bayer(x, y) * .98) b.set(x0 + x, y, q); }
+    for (let y = 270 - c.h; y < 270; y++) for (let x = 0; x < c.w; x++) { const q = c.get(x, y - 270 + c.h); if (q && (reste > bayer(x, y) * .98 || this.frais[Math.floor((x - 17) / POCKET)]! > 0)) b.set(x0 + x, y, q); }
   }
   private readonly calque = new Buf(BAG_W + 24, BAG_H + 12);
   private sac(b: Buf, w: HudWorld, k: number) {
@@ -147,7 +147,7 @@ export class Hud {
 
   update(dt: number) {
     this.time += dt; this.stay = Math.max(0, this.stay - dt); this.shake = Math.max(0, this.shake - dt * 2.6); this.bagT = clamp(this.bagT + (this.stay > 0 ? dt / .2 : -dt / .32)); this.voile = clamp(this.voile + (this.dessous ? dt : -dt) / .16);
-    for (let i = 0; i < 4; i++) this.bump[i] = Math.max(0, this.bump[i]! - dt / .3);
+    for (let i = 0; i < 4; i++) { this.bump[i] = Math.max(0, this.bump[i]! - dt / .3); this.frais[i] = Math.max(0, this.frais[i]! - dt); }
     for (const a of this.ash) a.t += dt / ASH.last; this.ash = this.ash.filter(a => a.t < 1); this.livre.update(dt);
     const h = this.hint; if (!h) return; h.age += dt; h.ttl -= dt;
     if (!h.done && this.performed(h.id)) { h.done = true; this.learned.add(h.id); }
@@ -164,10 +164,16 @@ export class Hud {
 }
 
 interface Icon { w: number; h: number; on: Uint8Array }
+/** Étoffes : leur silhouette ne dit rien (le drap plié passait pour un pain, le manteau pour une tache). Dessinées comme on s'en sert, tant qu'on ne les a pas tournées : un linge sur sa corde, un habit ouvert. Une ligne par nombre. */
+const DESSINS: Partial<Record<ItemId, { w: number; l: string }>> = {
+  drap: { w: 26, l: '180060 180060 3ffffff 7ffff8 7ffff8 7feff8 7feff8 7deff8 7deff8 7def78 7def78 7def78 7def78 7def78 7def78 7ef7b8 7effb8 7effb8 7effb8 468f18 60e18 0' },
+  grand_manteau: { w: 22, l: '3f00 7f80 7380 1e1e0 7f3f8 ff3fc 1ff3fe 1ff7fe 1ff7fe 3df7ef 3df6ef 3df7ef 3df7ef 3df7ef 3df6ef 3df7ef 3df7ef 3df7ef 1df6ee 1df7ee 3f7f0 3f7f0 3f7f0 3e7f0 3e3f0 3c3f0' },
+};
+const dessin = (w: number, l: string): Icon => { const n = l.split(' ').map(v => parseInt(v, 16)), on = new Uint8Array(w * n.length); n.forEach((v, y) => { for (let x = 0; x < w; x++) on[y * w + x] = v >> (w - 1 - x) & 1; }); return { w, h: n.length, on }; };
 const icons = new Map<string, Icon>();
 /** Silhouette de l'objet réduite pour tenir dans une poche, par vote de surface : les barreaux restent des barreaux. */
 export function icon(id: ItemId, yaw: number, flip: Flip, max = 24): Icon {
-  const key = `${id},${yaw},${flip},${max}`; let r = icons.get(key); if (r) return r;
+  const key = `${id},${yaw},${flip},${max}`; let r = icons.get(key); if (r) return r; const d = yaw === 0 && flip === 0 ? DESSINS[id] : undefined; if (d) { icons.set(key, r = dessin(d.w, d.l)); return r; }
   const s: Pixels = silhouette(MODELS[id], yaw, flip), k = Math.max(1, s.w / (max + 2), s.h / max), w = Math.max(1, Math.round(s.w / k)), h = Math.max(1, Math.round(s.h / k)), on = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let n = 0; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const X = Math.min(s.w - 1, Math.floor((x + (i + .5) / 4) * s.w / w)), Y = Math.min(s.h - 1, Math.floor((y + (j + .5) / 4) * s.h / h)); if (s.data[(Y * s.w + X) * 4 + 3]) n++; } on[y * w + x] = n >= 7 ? 1 : 0; }
   icons.set(key, r = { w, h, on }); return r;

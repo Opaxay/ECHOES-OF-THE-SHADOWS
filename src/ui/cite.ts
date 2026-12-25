@@ -81,6 +81,13 @@ export class Planche extends Ink {
   private brin = 0;
 }
 
+/** Les deux du fond, tournés l'un vers l'autre. `[image, colonne et rang qui tombent sur son point]` */
+const GRAND = ['..........###', '........######', '.......########', '.......#..#####', '.......#...####', '.......##.#####', '........######', '.......#######', '..#############', '#####..########', '##.....########', '.......########', '......#########', '......##########', '......##########', '.....###########', '.....####.######', '......###..###', '.....####.####'];
+const MENU = ['..#.#', '.####', '######', '######', '.####', '..##..##', '.######', '.####', '.####', '######', '.#..#', '##..#'];
+const DEUX = ([[GRAND, TAS, 10], [MENU, PETIT, 3]] as const).flatMap(([l, q, c]) => l.flatMap((r, j) => [...r].flatMap((s, i): Pt[] => (s === '#' ? [[q.x + i - c, q.y + 3 + j - l.length]] : []))));
+/** ce qu'aucun fil ne recouvre */
+export const DEVANT: ReadonlySet<number> = new Set(DEUX.map(([x, y]) => y * CITE_W + x));
+
 /** direction de l'ombre en un point : à l'opposé du foyer */
 const ombre = (x: number, y: number): Pt => { const d = Math.hypot(x - F.x, y - F.y) || 1; return [(x - F.x) / d, (y - F.y) / d]; };
 const FIN: PenOpts = { j: .22, straight: true, taper: false };
@@ -128,8 +135,9 @@ function puits(p: Planche) {
     if (k < N) for (let i = 0; i < 26 - k; i++) { const a = (i + (k % 2) * .5) / (26 - k) * 6.283, q2 = 1 - .38 * ((k + 1) / N) ** .85, d2 = (k + 1) / N * 3; trait(p, [[x + Math.cos(a) * RX * q, y + dy + Math.sin(a) * RY * q], [x + Math.cos(a) * RX * q2, y + d2 + Math.sin(a) * RY * q2]], { tone: k > 3 ? 1 : 2, dry: .15 }); } }
   const fond = oval(x, y + 3, RX * .62, RY * .62); p.gomme(fond); p.pen(fond, { j: .3, straight: true, tone: 0, w: 1.5 }); p.laver(oval(x - ox * 4, y + 3 - 3, RX * .62, RY * .36, 0, Math.PI, Math.PI * 2), .3);
   for (let i = 0; i < 22; i++) { const a = p.rand(0, 6.283), d = p.rand(.5, .95); p.line(x + Math.cos(a) * RX * .56 * d, y + 3 + Math.sin(a) * RY * .5 * d, x + Math.cos(a) * RX * .56 * d + p.rand(2, 5), y + 3 + Math.sin(a) * RY * .5 * d, { ...FIN, tone: 3 }); }
-  // deux petits tas, l'un contre l'autre ou presque
-  for (const [q, k] of [[TAS, 1], [PETIT, .7]] as const) { p.laver(oval(q.x + ox * 3, q.y + 1, 6 * k, 2.4 * k), .24); p.fill([[q.x - 4 * k, q.y + 1], [q.x - 2.4 * k, q.y - 3 * k], [q.x + .5, q.y - 5 * k], [q.x + 3 * k, q.y - 2 * k], [q.x + 4.6 * k, q.y + 1]], { rough: .3, tone: 0, holes: .2 }); }
+  // un grand, un petit, l'un contre l'autre ou presque. Point par point : à cette taille, un trait de plume ne ferait qu'une tache
+  for (const [q, k] of [[TAS, 1], [PETIT, .6]] as const) p.laver(oval(q.x + 2 + ox * 5 * k, q.y + 2, 10 * k, 2.6 * k), .3);
+  for (const o of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) for (const [x, y] of DEUX) p.gomme(rect(x + o[0], y + o[1], x + o[0] + 1, y + o[1] + 1)); for (const [x, y] of DEUX) p.point(x, y, 0);
   // l'échelle à laquelle il manque un barreau
   const e: Pt = [x + 36, y - 22]; trait(p, [[e[0], e[1] - 6], [e[0] - 7, e[1] + 12]], { tone: 0 }); trait(p, [[e[0] + 5, e[1] - 5], [e[0] - 3, e[1] + 14]], { tone: 0 }); for (let k = 0; k < 5; k++) if (k !== 2) trait(p, [[e[0] - k * 1.5, e[1] - 4 + k * 3.8], [e[0] + 4.6 - k * 1.5, e[1] - 3 + k * 3.8]], { tone: 0 });
 }

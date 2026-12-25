@@ -179,7 +179,7 @@ export interface World {
   noise(at: Vec2, radius: number): void;   // bruit entendu par les veilleurs ; sous la cloche, il dessine aussi
   /** l'instant compte : silence de la musique, note grave, léger ralenti. Le jeu n'en dit pas plus. */
   weigh(delta: number): void;              // modifie grace de delta
-  crow(at: Vec2, opts?: { /** 'bronze' : un éclat au bec, peint avec lui */ carrying?: ItemId | 'bronze'; seconds?: number; /** hauteur du perchoir */ z?: number; /** déjà posé, sans arrivée */ perched?: boolean; /** lâche l'objet en se posant */ drop?: boolean; /** il ne se pose pas : arrivé là, on ne le voit plus (un trou noir) */ vanish?: boolean }): void;
+  crow(at: Vec2, opts?: { /** 'bronze' : un éclat au bec, peint avec lui */ carrying?: ItemId | 'bronze'; seconds?: number; /** hauteur du perchoir */ z?: number; /** déjà posé, sans arrivée */ perched?: boolean; /** lâche l'objet en se posant */ drop?: boolean; /** il ne se pose pas : arrivé là, on ne le voit plus (un trou noir) */ vanish?: boolean; /** posé, il fixe ce point et plus jamais nous */ stare?: Vec2; /** il y vole de là où il est, au lieu d'entrer par le bord */ hop?: boolean }): void;
   sketch(id: string): void;                // ajoute un croquis au carnet
   checkpoint(id: string): void;
   snuff(by?: Watcher): void;               // mise à mort de la lanterne
@@ -321,6 +321,8 @@ export interface Level {
   onCaught?(w: World, by: Watcher): boolean;
   /** un appel vient de partir (voir World.call), que quelqu'un l'ait entendu ou non */
   onCall?(w: World, how: Appel, at: Vec2): void;
+  /** il vient d'ouvrir son livre. Le lieu ne bouge plus tant qu'il lit : ce qu'on y change se voit quand il relève la tête */
+  onBook?(w: World): void;
   /** le soleil l'a défait : il est déjà à la dernière ombre, l'image est encore blanche. Le lieu peut le déplacer, ou remettre un abri */
   onFaded?(w: World): void;
   /** `endless` : la bande vient de repasser (`laps` fois en tout) ; à lui de faire glisser ses propres figurants de `by` px */

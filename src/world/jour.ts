@@ -12,7 +12,7 @@ import { sunLight } from './soleil';
 /** Ce que ses bottes couvrent de sol, px, et la finesse de lecture. */
 const PIEDS = { w: 10, h: 5, cell: 2.5 };
 /** À moins de tant de px d'une ombre franche, on n'est pas perdu : le doute est au joueur. */
-const DOUTE = 7, AUTOUR: readonly (readonly [number, number])[] = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+const DOUTE = 7, AUTOUR: readonly (readonly [number, number])[] = [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([x, y]) => [x! * (DOUTE + PIEDS.w / 2), y! * (DOUTE + PIEDS.h / 2)]);
 /** s pour redevenir tout entier à l'ombre ; en dessous de `seuil` on ne voit encore rien ; pâleur juste avant de se défaire */
 const REPOS = 1.6, SEUIL = .1, FIN = .56;
 
@@ -47,7 +47,7 @@ export class Jour {
   }
 
   /** L'ombre est-elle à portée de botte ? */
-  private frole(at: Vec2) { return AUTOUR.some(([x, y]) => this.shade({ x: at.x + x * DOUTE, y: at.y + y * DOUTE }) > .95); }
+  private frole(at: Vec2) { return AUTOUR.some(([x, y]) => this.shade({ x: at.x + x, y: at.y + y }) > .95); }
 
   update(dt: number) {
     const w = this.w, p = w.player; if (this.active) return; if (!w.sunHurts && this.k <= 0) { this.pale = 0; if (this.dit >= 0) this.entend(-1); return; }

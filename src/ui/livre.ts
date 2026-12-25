@@ -23,22 +23,23 @@ const tracer = (l: Lignes) => l.flatMap(q => q.slice(1).flatMap(([x1, y1], i): [
 const points = tracer(TRAIT), avant = new Set(tracer(AVANT).map(([x, y]) => x + y * W));
 
 export class Livre {
-  private time = 0; private up = 0; private pen = Infinity; private pages = -1; private waiting = false; private hidden = false; private appele = false;
+  private time = 0; private up = 0; private pen = Infinity; private pages = -1; private waiting = false; private hidden = false; private appele = false; private du = false;
   private readonly layer = new Buf(W * 2 + 14, H + 14);
   constructor(private readonly input: GameInput, private readonly options: Options, private readonly unread: (sketches: readonly string[]) => boolean, private readonly learned: () => boolean) {}
 
-  /** Lu à chaque image. Pendant une scène (`busy`), le livre qui attend s'efface ; pendant un souvenir (`echo`), rien ne se met devant. */
+  /** Lu à chaque image. Pendant une scène (`busy`), le dessin se trace, puis le livre s'efface : il ne revient avec sa touche qu'une fois qu'elle peut l'ouvrir. Pendant un souvenir (`echo`), rien ne se met devant. */
   watch(sketches: readonly string[], busy: boolean, echo: boolean) {
     const n = sketches.length; if (this.pages >= 0 && n > this.pages) { if (this.pen > CLOS) this.pen = this.up > .5 ? OUVRE : 0; }
-    this.pages = n; this.waiting = n > 0 && this.unread(sketches); this.hidden = busy || echo; if (echo) this.pen = Infinity;
+    this.pages = n; this.waiting = n > 0 && this.unread(sketches); this.hidden = busy || echo;
+    if (this.hidden && this.pen < RESTE && (echo || (!this.appele && this.pen >= CLOS - .3))) { this.du = !this.appele; this.pen = Infinity; } else if (this.du && !this.hidden) { this.du = false; if (this.waiting) this.pen = CLOS - .3; }
   }
   /** Le joueur l'a ouvert : il n'a plus rien à montrer. */
-  opened() { this.pen = Infinity; this.up = 0; this.waiting = this.appele = false; }
+  opened() { this.pen = Infinity; this.up = 0; this.waiting = this.appele = this.du = false; }
   /** Il remonte tout seul et reste ouvert, sans montrer de touche : on n'attend rien du joueur. Puis il s'en va (relecture.ts). */
   appeler() { this.pen = 0; this.appele = true; }
-  rendre() { this.pen = Infinity; this.waiting = false; this.hidden = true; }
+  rendre() { this.pen = Infinity; this.waiting = this.du = false; this.hidden = true; }
   /** Autre lieu, autre partie : ce qui est déjà dessiné ne se rejoue pas. */
-  forget() { this.pages = -1; this.pen = Infinity; this.up = 0; this.appele = false; }
+  forget() { this.pages = -1; this.pen = Infinity; this.up = 0; this.appele = this.du = false; }
 
   update(dt: number) {
     this.time += dt; this.pen += dt; if (this.appele && this.pen < Infinity) this.pen = Math.min(this.pen, FERME - .4); const to = this.pen < RESTE ? 1 : this.waiting && !this.hidden ? GUETTE / (H + 8) : 0, v = dt / (this.pen < 1 ? .32 : .6);

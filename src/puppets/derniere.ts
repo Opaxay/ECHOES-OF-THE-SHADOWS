@@ -3,7 +3,7 @@
  * Elle fait semblant de dormir : un souffle trop régulier, des paupières trop serrées. Presque rien d'autre ne bouge ; tout se joue dans deux yeux et cinq doigts.
  *
  * `facing` : le côté de sa tête. `x` : le milieu du lit. `forme` 1 : sans le lit (le décor a déjà le sien).
- * Les yeux fermés sont deux petits traits ; ouverts, deux points que `eyes` fait luire. `s_endort` se parcourt aussi : `allure: 0`, puis `animTime` de 0 à 16.
+ * Les yeux fermés sont deux petits traits ; ouverts, deux points que `eyes` fait luire. `s_endort` se parcourt aussi : `allure: 0`, puis `animTime` de 0 à 16 ; `cede`, de 0 à 3.
  * Sa main en l'air peut tenir un fil : `attache(p, 'main')` ; elle le lâche à 'ouvre'. `cligne` : la main posée ; `cligne_tient` : la main en l'air.
  * Évènements : 'yeux' (ils s'ouvrent), 'clos' (ils se ferment), 'prise', 'ouvre' (la main s'ouvre), 'retombe', 'dort', 'note' (deux fois, dans son sommeil), 'tire' et 'cligne' (deux fois).
  */
@@ -49,6 +49,8 @@ const anims: Record<string, Anim> = {
 
   // Une main dans la sienne. Une autre. Les doigts s'ouvrent, comparent, et se referment quand même.
   main_prise: cles(3, false, [[0, { ...CLOS, tenu: 1, mo: 0.25 }], [0.14, { mo: 1, my: 28.6, ser: 1.2 }, 'choc'], [0.9, { mo: 0.9, my: 28.2 }], [1.3, { mo: 0.7 }], [1.6, { mo: 0.8 }], [2.5, { mo: 0, my: 27.4, ser: 0.7 }], [3, { mo: 0.05, ser: 0.6 }]], { fondu: 0.16, evts: [{ t: 0.1, nom: 'prise' }] }),
+  // La même main, tant qu'elle tient encore le fil : les doigts cèdent par trois fois, un peu plus à chaque fois. Se parcourt dans les deux sens, `allure: 0`.
+  cede: cles(3, false, [[0, { ...CLOS, tenu: 1, mo: 0.05, my: 27.4, ma: -96, ser: 0.6, gen: 0.5 }], [0.16, { ser: 1.4, my: 28.2 }], [0.5, { mo: 0.05, my: 27.6 }], [0.9, { mo: 0.42, my: 28.4 }], [1.2, { ser: 1 }], [1.4, { mo: 0.34 }], [1.8, { mo: 0.72, my: 29.2, ma: -92 }], [2.1, { ser: 0.6 }], [2.4, { mo: 0.64 }], [2.8, { mo: 1, my: 30, ma: -88 }], [3, { ser: 0.3, mo: 1 }]], { fondu: 0.16, evts: [{ t: 0.1, nom: 'prise' }] }),
   // Elle tient. De temps en temps elle vérifie, en serrant un peu, que c'est toujours là.
   tient: cles(7.4, true, [[0, { ...CLOS, ser: 0.5, mo: 0.05, my: 27.4 }], [3.1, { mo: 0.05, my: 27.4 }], [3.4, { mo: -0.2, my: 27 }], [4.1, { mo: -0.2 }], [4.7, { mo: 0.05, my: 27.4 }]], { fondu: 0.4 }),
   // Elle donne. Vite. Trop vite : quelqu'un qui dort ne fait pas ça.

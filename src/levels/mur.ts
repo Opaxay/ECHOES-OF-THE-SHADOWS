@@ -10,11 +10,13 @@
  *   m.lache() / m.reprend()   le script joue la marionnette / il la rend au joueur, là où elle est
  *   m.marche, m.repos         gestes du moment (`rampe` et `ne_bouge_plus`, par exemple)
  *   m.surSignal               appelé quand le bras est en haut pour la deuxième fois de suite
+ *   m.espere                  vrai tant qu'un second lever ferait « deux fois » : bras encore en l'air la première fois, ou redescendu depuis peu
+ *   m.autres = true           une touche sans geste, ou marcher contre une borne, lui fait frissonner l'épaule (`m.frisson()`) : rien n'est muet
  *   m.pousse, m.calme         ce que le joueur demande, même refusé ; secondes sans le moindre geste
  *
  * Il fige le héros. Tant que `vue` n'est pas null, il le cache, le garde sous l'ombre, et la caméra suit l'ombre.
  */
-import type { Puppet } from '../core/types';
+import type { Action, Puppet } from '../core/types';
 import { PUPPET_ANIMS, setAnim } from '../puppets/index';
 import type { World } from './api';
 
@@ -30,8 +32,13 @@ export interface MurOptions {
   /** cadre : milieu de l'image, y du monde ; `devant` : ce qu'on voit de plus du côté où il va ; `vers` : ou bien un décalage choisi. null : le niveau tient la caméra et le héros */
   vue?: { y: number; devant?: number; vers?: number } | null;
 }
-/** Bras levé : temps le plus court en haut, puis en bas (deux appuis très vifs font quand même deux gestes entiers) ; écart au-delà duquel ce ne sont plus « deux fois ». */
-const BRAS = { haut: .5, bas: .3, deux: 2.4, atteint: .3 };
+/**
+ * Bras levé : temps le plus court en haut, puis en bas (deux appuis très vifs font quand même deux gestes entiers) ;
+ * écart au-delà duquel ce ne sont plus « deux fois », compté du bras qui redescend : on peut l'avoir tenu aussi longtemps qu'on veut.
+ */
+export const BRAS = { haut: .5, bas: .3, deux: 7, atteint: .3 };
+/** Ce qui n'a pas de geste au mur. */
+const AUTRES: readonly Action[] = ['use', 'lantern', 'veil', 'rotL', 'rotR', 'flip', 'bell'];
 /** Secondes entre deux tressaillements quand on pousse sans relâche, et entre deux poussées distinctes. */
 const TRESSAILLE = { encore: 2.6, neuf: .5 };
 
@@ -43,9 +50,9 @@ export class Mur {
   /** px/s, signée ; ce que le joueur demande (-1..1), même refusé ; bras levé ; combien de refus depuis `refuse()` */
   v = 0; pousse = 0; leve = false; refus = 0;
   /** faux : `lever` ne répond pas */
-  bras = true;
+  bras = true; autres = false;
   private refuseSens: Sens | null = null; private force = 1; private k = 1; private kVoulu = 1; private tenu = true;
-  private tBras = 9; private encore = false; private dernier = -9; private attend = false; private t = 0;
+  private tBras = 9; private encore = false; private premier = false; private dernier = -99; private attend = false; private t = 0;
   private tSursaut = 9; private poussait = false; private elan = 0; private regard: number;
 
   constructor(private w: World, readonly p: Puppet, o: MurOptions) {
@@ -60,15 +67,17 @@ export class Mur {
   refuse(sens: Sens | null, force = 1) { if (sens !== this.refuseSens) { this.refus = 0; this.tSursaut = 9; } this.refuseSens = sens; this.force = force; }
   faiblit(k: number) { this.kVoulu = Math.max(0, Math.min(1, k)); }
   /** Le script a la main : ni marche ni bras. La vue suit toujours, l'immobilité se compte toujours. */
-  lache() { this.tenu = false; this.v = 0; this.leve = false; this.attend = false; this.p.allure = undefined; }
+  lache() { this.tenu = false; this.v = 0; this.leve = this.attend = this.premier = false; this.p.allure = undefined; }
   reprend(repos = this.repos, fondu?: number) { this.tenu = true; this.repos = repos; this.tBras = 9; this.poussait = false; setAnim(this.p, repos, { fondu }); }
   get libre() { return this.tenu; }
+  get espere() { return this.premier && (this.leve || this.t - this.dernier < BRAS.deux); }
+  frisson() { if (!this.leve && this.tSursaut > TRESSAILLE.neuf) { this.tSursaut = 0; setAnim(this.p, this.sursaut, { relance: true, fondu: .12 }); } }
   /** secondes depuis le dernier vrai geste du joueur, quel qu'il soit */
   get calme() { return this.w.input.idle; }
 
   update(dt: number) {
     const x = this.w.input.move.x; this.t += dt; this.tSursaut += dt; this.pousse = Math.abs(x) > .25 ? x : 0; this.k += Math.max(-dt * .8, Math.min(dt * .8, this.kVoulu - this.k));
-    if (this.tenu) { this.lever(dt); this.marcher(dt); }
+    if (this.tenu) { this.lever(dt); this.marcher(dt); if (this.autres && (AUTRES.some(a => this.w.input.pressed(a)) || (!this.bras && this.w.input.pressed('raise')))) this.frisson(); }
     this.regard += (this.p.facing - this.regard) * (1 - Math.exp(-dt * 1.4)); this.suivre();
   }
   /** Rend vrai si c'était un bruit de pas, et le joue : un pas long, un pas court qui claque un peu. */
@@ -83,16 +92,16 @@ export class Mur {
     if (this.bras && i.pressed('raise') && (this.leve || this.tBras < BRAS.bas)) this.encore = true; if (!this.bras) this.encore = false;
     const haut = this.leve ? this.tBras < BRAS.haut || (veut && !this.encore) : this.tBras >= BRAS.bas && (veut || this.encore);
     if (haut !== this.leve) {
-      this.leve = haut; this.tBras = 0;
-      if (haut) { this.encore = false; this.attend = this.t - this.dernier < BRAS.deux; this.dernier = this.attend ? -9 : this.t; setAnim(this.p, 'leve', { relance: true, depuis: .3, fondu: .26 }); this.p.allure = 1; }
-      else setAnim(this.p, this.repos, { fondu: .3 });
+      const deux = this.espere; this.leve = haut; this.tBras = 0;
+      if (haut) { this.encore = false; this.attend = deux; this.premier = !deux; setAnim(this.p, 'leve', { relance: true, depuis: .3, fondu: .26 }); this.p.allure = 1; }
+      else { this.dernier = this.t; setAnim(this.p, this.repos, { fondu: .3 }); }
     }
     if (this.attend && this.leve && this.tBras >= BRAS.atteint) { this.attend = false; this.surSignal?.(); }
   }
   private marcher(dt: number) {
-    const p = this.p, anims = PUPPET_ANIMS[p.kind], a = anims[this.marche]!, naturel = (a.vitesse ?? 15) * p.scale, plein = this.vitesse ?? naturel, s = Math.sign(this.pousse), non = this.refuser(s), k = this.k * (non ? 1 - this.force : 1);
+    const p = this.p, anims = PUPPET_ANIMS[p.kind], a = anims[this.marche]!, naturel = (a.vitesse ?? 15) * p.scale, plein = this.vitesse ?? naturel, s = Math.sign(this.pousse), non = this.refuser(s), bute = this.autres && s !== 0 && (s > 0 ? p.x >= this.x1 : p.x <= this.x0), k = this.k * (non ? 1 - this.force : 1);
     // un refus : l'épaule, rien d'autre. Elle répond à chaque poussée, puis de loin en loin tant qu'on insiste
-    if (non && !this.leve && this.k > .05 && this.tSursaut > (this.poussait ? TRESSAILLE.encore : TRESSAILLE.neuf)) { this.tSursaut = 0; this.refus++; this.surRefus?.(this.refus); if (this.force >= 1) setAnim(p, this.sursaut, { relance: true, fondu: .12 }); }
+    if ((non || bute) && !this.leve && this.k > .05 && this.tSursaut > (this.poussait ? TRESSAILLE.encore : TRESSAILLE.neuf)) { if (non) { this.refus++; this.surRefus?.(this.refus); } this.tSursaut = 0; if (!non || this.force >= 1) setAnim(p, this.sursaut, { relance: true, fondu: .12 }); }
     this.poussait = s !== 0;
     // tenir la même direction, c'est vouloir courir
     this.elan = s && s === Math.sign(this.v || s) ? this.elan + dt : 0; const court = this.course !== undefined && !non && k > .8 && (this.w.input.held('sprint') || this.elan > .9);

@@ -14,6 +14,8 @@ const TALON = .3, PAS = [1.54, 2.1];
 
 /** Le géant tourne en `tourne` s, puis ses étoffes le rejoignent : jusque-là, son corps est redessiné plus souvent. */
 const ENTIER = 2.4;
+/** Redessins par seconde quand notre lumière le fait bouger, et de combien il faut avoir changé de bord pour qu'il se tourne de l'autre, px. */
+const VIF = 16, BORD = 14;
 
 export interface VivantDef {
   id: string; at: Vec2; foyer: Foyer; call: Appel; f?: number; kind?: PuppetKind; taille?: number; face?: 1 | -1; chose?: Chose;
@@ -24,8 +26,9 @@ export class Vivant {
   readonly m: Marcheur; readonly sprite: DrawSprite; readonly puppet: Puppet; at: Vec2; /** quelqu'un croit à cette ombre : son bord s'allume */ cru = false; /** de quel côté est le géant */ cap: 1 | -1 = 1;
   /** 0 de dos .. 1 face à nous, au rythme de son propre corps : assis, il se relève d'abord */ tour = 0;
   /** 0 debout .. 1 assis */ assis = 0;
+  /** ce que notre lumière fait au géant : 0 ébloui .. 1 rien .. 2 penché sur nous (route.geant.ts) */ balance = 1;
   private modele: Puppet; private vues = new Map<string, { f: Frame; d: Decoupe }>(); private d!: Decoupe; private depuis = 0; private refus = 0; private lu = 0; private de: Vec2[] = [];
-  /** le tour que fait le géant ; sa dernière image, et l'instant qu'on en a entendu */ private volte = ''; private cle = ''; private image?: { f: Frame; d: Decoupe }; private vu = { anim: '', t: 0 };
+  /** le tour que fait le géant ; sa dernière image, et l'instant qu'on en a entendu */ private volte = ''; /** où son tour commence, s : déjà tourné vers nous, il n'en a plus que la fin à faire */ private elan = 0; private bord: 'balance_dos' | 'balance_face' = 'balance_dos'; private cle = ''; private image?: { f: Frame; d: Decoupe }; private vu = { anim: '', t: 0 };
   constructor(private w: World, readonly def: VivantDef, abris: Vec2[][]) {
     const kind = def.kind ?? 'marcheur', s = (def.taille ?? 1) * 1.25; this.at = { ...def.at }; this.modele = naitre(kind, def.f ?? 0, s, this.dos, 0, { facing: def.face ?? 1, eyes: 1 }); abris.push(this.de);
     this.sprite = { frame: null as unknown as Frame, x: this.at.x, y: this.at.y }; this.puppet = w.puppet(def.id, { kind, x: this.at.x, screenId: '', scale: s, facing: def.face ?? 1, anim: this.dos, eyes: 0, alpha: .82, forme: def.f ?? 0, floor: { y: this.at.y, dx: 0, dy: 1 } });
@@ -51,17 +54,30 @@ export class Vivant {
     const o = c === 'coussin' && (anim === 'assis' || anim === 's_assied' && t > .5) ? { chose: 'assise' as const, u: 0, v: 4 } : c && at && (c !== 'coussin' || a > 92) ? { chose: c, u: at.x - q.x, v: at.z + (c === 'coussin' ? 6 : 1), large } : {};
     v = { f: corps(d, o), d }; if (this.vues.size > 200) this.vues.clear(); this.vues.set(cle, v); return v;
   }
-  /** Le géant : un seul corps, celui dont l'ombre est l'ombre. Il se retourne du côté où nous sommes ; tant qu'on ne l'a pas appelé, il ne bouge pas. */
+  /** Le géant : un seul corps, celui dont l'ombre est l'ombre. Il se retourne du côté où nous sommes ; tant qu'on ne l'a pas appelé, seule notre lumière le fait bouger. */
   private vueGeant(): { f: Frame; d: Decoupe } {
     const p = this.puppet, k = this.tour, t = this.def.tourne ?? TOUR; if (k <= 0 && this.volte) { this.volte = ''; this.joue(this.dos, 1); }
-    if (k > 0 && !this.volte) { const la = this.w.player.pos.x - 37 < this.at.x; this.volte = la ? 'volte' : 'fait_face'; this.joue(this.volte, la ? -1 : 1); }
-    const tourne = p.anim === this.volte && k < 1, avant = this.vu; p.allure = tourne ? 0 : 1; if (tourne) p.animTime = t * k;
+    if (k > 0 && !this.volte) { const la = this.w.player.pos.x - 37 < this.at.x; const u = borne(this.balance - 1); this.volte = la ? 'volte' : 'fait_face'; this.elan = la ? .95 * (1 - (1 - u) ** 2) : .6 * u; this.joue(this.volte, la ? -1 : 1, this.elan); }
+    const pese = !this.volte && Math.abs(this.balance - 1) > .01; if (pese) this.pencher(); else if (!this.volte && p.anim !== this.dos) this.joue(this.dos, 1);
+    const tourne = p.anim === this.volte && k < 1, avant = this.vu; p.allure = tourne || pese ? 0 : 1; if (tourne) p.animTime = this.elan + (t - this.elan) * k;
     // un pied par appui, à l'instant où il touche
     if (p.anim === avant.anim) for (const e of PUPPET_ANIMS.eteigneur[p.anim]?.evts ?? []) if (e.nom === 'pas' && avant.t < e.t && p.animTime >= e.t) this.w.audio.sfx('watcher_step', { x: this.at.x, y: this.at.y, gain: .34, rate: .94 }); this.vu = { anim: p.anim, t: p.animTime };
+    if (pese) return this.balancer();
     const vite = PUPPET_ANIMS.eteigneur[p.anim]?.evts?.some(e => e.nom === 'pas') && p.animTime < ENTIER, cle = this.volte ? `${p.anim}|${Math.floor(p.animTime * (vite ? 30 : CADENCE))}` : 'dos'; if (cle === this.cle) return this.image!;
-    const m = this.volte ? p : this.modele, d = this.volte ? saisir(p, borne((k - .3) * 3)) : decouper({ ...m, eyes: 0 }), c = attache(m, 'cloche')!, b = attache(m, 'battant')!, h = Math.max(1, c.z - b.z); this.cle = cle;
-    return this.image = { f: corps(d, { chose: 'cloche', u: c.x - m.x, v: c.z + 2.3, penche: (b.x - c.x) / h }), d };
+    const m = this.volte ? p : this.modele, d = this.volte ? saisir(p, borne((k - .3) * 3)) : decouper({ ...m, eyes: 0 }); this.cle = cle; return this.image = this.avecCloche(m, d);
   }
+  private avecCloche(m: Puppet, d: Decoupe) { const c = attache(m, 'cloche')!, b = attache(m, 'battant')!, h = Math.max(1, c.z - b.z); return { f: corps(d, { chose: 'cloche', u: c.x - m.x, v: c.z + 2.3, penche: (b.x - c.x) / h }), d }; }
+  /** Il est sur la balance : la pose est l'endroit où elle en est. */
+  private pencher() {
+    const p = this.puppet, dx = this.w.player.pos.x - this.at.x; if (Math.abs(dx) > BORD) this.bord = dx < 0 ? 'balance_dos' : 'balance_face';
+    if (p.anim !== this.bord) setAnim(p, this.bord, { fondu: p.anim === this.dos ? .3 : .8, depuis: this.balance }); p.animTime = this.balance; this.vu = { anim: p.anim, t: 0 };
+  }
+  /** On ne le redessine que s'il a bougé, ou si sa cloche bat encore. */
+  private balancer() {
+    const p = this.puppet, c = attache(p, 'cloche')!, b = attache(p, 'battant')!, o = attache(p, 'tete')!, cle = `${this.bord}|${[o.x - p.x, o.z, c.x - p.x, c.z, b.x - c.x].map(v => Math.round(v * 1.5)).join()}|${Math.round(this.balance * 30)}`;
+    if (cle !== this.cle && this.w.time - this.peint >= 1 / VIF - 1e-6) { this.cle = cle; this.peint = this.w.time; this.image = this.avecCloche(p, saisir(p, borne((this.balance - 1.12) * 5))); } return this.image!;
+  }
+  private peint = -9;
   update(dt: number) {
     const d = this.def, vers = this.m.facing || this.m.turned > this.lu, avant = this.tour * TOUR; this.lu = this.m.turned; if (this.refus > 0) this.refus = Math.max(0, this.refus - dt);
     if (vers) this.tour = Math.min(1, this.tour + dt / (d.tourne ?? TOUR)); else if (this.assis > 0) this.assis = Math.max(0, this.assis - dt / ASSIED); else this.tour = Math.max(0, this.tour - dt / (d.tourne ?? TOUR));
@@ -74,7 +90,7 @@ export class Vivant {
   }
   private son(gain: number, rate: number) { this.w.audio.sfx('step_dirt', { x: this.at.x, y: this.at.y, gain, rate }); }
   /** Un geste du géant, tourné vers `cap`. */
-  joue(anim: string, cap = this.cap) { this.cap = this.puppet.facing = cap; this.puppet.allure = 1; setAnim(this.puppet, anim); updatePuppet(this.puppet, 0); }
+  joue(anim: string, cap = this.cap, depuis = 0) { this.cap = this.puppet.facing = cap; this.puppet.allure = 1; setAnim(this.puppet, anim, depuis ? { depuis } : {}); updatePuppet(this.puppet, 0); }
 }
 
 // ───────────────────────── LES PORTES ─────────────────────────

@@ -36,6 +36,11 @@ describe('les pages', () => {
     const duree = (n: number) => { const l = cadence(n, () => false); for (let i = 1; i < l.length; i++) expect(l[i]!.de).toBeGreaterThan(l[i - 1]!.de); const d = l.at(-1); return d ? d.de + d.dure : 0; };
     expect(duree(0)).toBe(0); expect(duree(1)).toBeGreaterThan(1); expect(duree(19)).toBeLessThan(duree(6) + 6);
   });
+  it('un souffle sur celles qui comptent, et la dernière avant la première garde son temps', () => {
+    const libre = cadence(20, () => false), l = cadence(20, i => [0, 2, 6, 10, 18, 19].includes(i)), nette = (i: number) => l[i]!.de - l[i - 1]!.de - l[i - 1]!.dure, tient = (q: typeof l, i: number) => q[i]!.de - q[i - 1]!.de;
+    for (const i of [2, 6, 10, 18]) expect(nette(i)).toBeGreaterThan(.9); for (const i of [4, 8, 14]) expect(tient(l, i)).toBeLessThan(.45);
+    expect(l[0]).toEqual(libre[0]); expect(tient(l, 19)).toBeCloseTo(tient(libre, 19)); expect(l[19]!.dure).toBeCloseTo(libre[19]!.dure);
+  });
 });
 
 it('une page à peine levée, ou presque posée, est déjà à sa place au pixel près', () => {

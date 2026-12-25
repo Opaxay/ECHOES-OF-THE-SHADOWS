@@ -6,6 +6,7 @@
  */
 import type { PlacedObject, SfxId, Vec2 } from '../core/types';
 import { VOL } from '../art/models/grenier';
+import { lisse } from '../puppets/pose';
 import type { Level, Ronde, RondeDef, Script, World } from './api';
 import { Bras, Fil, Porte } from './atelier.dessins';
 import { Petite } from './atelier.petite';
@@ -24,6 +25,11 @@ const ALLER = P.chemin, TOUR = [...ALLER, ...ALLER.slice(0, -1).reverse()], ASSI
 const SOIR = { assis: 9, seuil: 1.9, dehors: 5, cuillere: [2.2, 3.7, 5.6] };
 /** Main tenue depuis tant de secondes, le fil rendu : on frappe, une fois. `silence` : ce que dure le vrai sommeil sans un son ; `souffle` : quand il n'y en a plus, si l'on est toujours là. `bref` : un simple appui. */
 const K = { coup: 2.6, silence: 8, pas: 26, souffle: 170, bref: .9 };
+/** Quand elle cède, le fil file par trois fois : où en est sa main, et ce que chaque fois dure. */
+const CRANS = { a: [.17, .47, .8], dure: .13 };
+const file = (k: number) => CRANS.a.reduce((n, a) => n + lisse(a, a + CRANS.dure, k), 0) / CRANS.a.length;
+/** Une belle ombre de cerf-volant que notre lampe tient sur le mur : au bout de `tenue` s il se met de profil, y reste `profil` s, puis revient. */
+const PISTE = { tenue: 1.2, profil: 2.4, repos: 3 };
 const loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export default function atelier(): Level {
@@ -34,6 +40,8 @@ export default function atelier(): Level {
   let nuit: 'non' | 'silence' | 'part' | 'appel' | 'reste' | 'vide' = 'non', t = 0, la: Vec2 = { x: 0, y: 0 };
   /** le cerf-volant au bout de son fil : écart et vitesse, px */
   const vol = { z: 0, vz: 0, x: 0, vx: 0, haut: P.cerf.haut as number };
+  /** crans de fil qu'elle a laissés filer ; son souffle, 0 trop régulier .. 1 lent ; s qu'une belle ombre tient sur le mur, et s'il est en train de s'y dérober */
+  let crans = 0, aise = 0, belle = 0, tourne = false;
 
   const son = (id: SfxId, at: Vec2, gain = 1, o: { rate?: number; takes?: number[] } = {}) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, ...o }); };
   const point = (id: string) => w.hotspots.find(h => h.id === id)!;
@@ -65,15 +73,32 @@ export default function atelier(): Level {
   // ───── le cerf-volant ─────
   function pendre(dt: number) {
     if (!cerf) return; const v = vol, raide = 90, mou = 3.2; v.vz += (-v.z * raide - v.vz * mou) * dt; v.z += v.vz * dt; v.vx += (-v.x * 26 - v.vx * 1.1) * dt; v.x += v.vx * dt;
-    if (elle.donne && v.haut > 0) { v.haut = Math.max(0, v.haut - (30 + (P.cerf.haut - v.haut) * 16) * dt); if (!v.haut) { son('item_put', P.cerf, .5, { rate: .8 }); w.burst('dust', { ...P.cerf, z: 1 }, 4); } }
+    if (!elle.donne) {
+      const k = elle.gagne, n = CRANS.a.filter(a => k > a).length; v.haut = P.cerf.haut - P.cerf.cede * file(k); if (bobine) bobine.yaw = (16 + Math.round(1.4 * Math.sin(file(k) * CRANS.a.length * 2 * Math.PI))) % 16; // elle dodeline quand le fil en sort
+      // un cran de plus : il descend d'une secousse. Un cran repris : il remonte, et le fil grince plus haut
+      if (n !== crans) { son('rope', P.cerf, n > crans ? .34 : .22, { rate: n > crans ? 1.2 - .12 * n : 1.7 }); v.vz += n > crans ? -30 : 26; v.vx += n > crans ? 5 : -4; crans = n; }
+    } else if (v.haut > 0) { v.haut = Math.max(0, v.haut - (46 + (P.cerf.haut - P.cerf.cede - v.haut) * 16) * dt); if (!v.haut) { son('item_put', P.cerf, .5, { rate: .8 }); w.burst('dust', { ...P.cerf, z: 1 }, 4); } }
     cerf.pos.x = P.cerf.x + v.x; cerf.pos.z = Math.max(0, v.haut + (elle.donne ? 0 : v.z));
   }
   /** On tire dessus : il plie, le fil se raidit, et à l'autre bout un petit poing se serre. */
   function tirer() { const p = w.player; vol.vz -= 46; vol.vx += p.pos.x < P.cerf.x ? 9 : -9; son('rope', P.cerf, .3, { rate: 1.5 }); w.input.rumble(0, .2, 90); w.run((function* (): Script { yield .22; elle.sursauter(); son('step_cloth', lit, .3, { rate: 1.3 }); })()); }
+  /**
+   * L'ombre du cerf-volant, nette et immobile sur ce mur, ne sert à rien : personne ici ne la regarde. Il tourne au bout de son fil et elle se referme ;
+   * et si le fil a bougé, c'est que quelqu'un le tient.
+   */
+  function piste(dt: number) {
+    if (!cerf || elle.donne || elle.tenue || tourne) { belle = 0; return; } const r = w.player.vel.x || w.player.vel.y ? null : w.shadowRect(cerf, 'lanterne', 'chevet');
+    const m = r && w.findShape('cerf_volant', 'chevet', { x: r.x - 12, y: Math.max(0, r.y - 8), w: r.w + 24, h: r.h + 16 }, { quiet: true }); belle = m ? belle + dt : Math.max(0, belle - dt * 2); if (belle > PISTE.tenue) w.run(derober());
+  }
+  function* derober(): Script {
+    tourne = true; belle = 0; const profil = (k: number) => { if (cerf) cerf.yaw = Math.round(4 * k); }; elle.sursauter(); son('step_cloth', lit, .34, { rate: 1.3 }); yield .15; vol.vz += 34; son('rope', P.cerf, .24, { rate: 1.4 });
+    yield* pendant(.8, k => { profil(k * (2 - k)); }); yield PISTE.profil; yield* pendant(1.4, k => { profil(1 - lisse(0, 1, k)); }); yield PISTE.repos; tourne = false;
+  }
   function* rouler(): Script {
     const b = bobine!, de = { ...b.pos }, a = P.roule; w.audio.sfx('item_drop', { ...lit, gain: .4, rate: 1.3, delay: .3, of: 'bobine' });
-    yield* pendant(.34, k => { b.pos = { x: de.x - 12 * k, y: de.y + (P.lit.y1 + 6 - de.y) * k, z: de.z * (1 - k * k) }; b.yaw = Math.floor(k * 5); });
-    const x = b.pos.x, y = b.pos.y; let n = 0; yield* pendant(1.5, k => { const u = k * (2 - k); b.pos = { x: x + (a.x - x) * u, y: y + (a.y - y) * u, z: Math.max(0, 4 * Math.sin(k * 9) * (1 - k * 3)) }; b.yaw = (5 + Math.floor(u * 17)) % 16; if (u * 5 > n) { n++; son('item_rotate', b.pos, .22, { rate: 1.3 - .05 * n }); } });
+    yield* pendant(.34, k => { b.pos = { x: de.x - 12 * k, y: de.y + (P.lit.y1 + 6 - de.y) * k, z: de.z * (1 - k * k) }; b.yaw = 1 + Math.floor(k * 4); });
+    // elle roule sur ses joues, puis pivote et se couche en travers
+    const x = b.pos.x, y = b.pos.y; let n = 0; yield* pendant(1.5, k => { const u = k * (2 - k); b.pos = { x: x + (a.x - x) * u, y: y + (a.y - y) * u, z: Math.max(0, 4 * Math.sin(k * 9) * (1 - k * 3)) }; b.yaw = u < .9 ? 4 + Math.round(Math.sin(k * 16)) : Math.round(40 * (1 - u)); if (u * 5 > n) { n++; son('item_rotate', b.pos, .22, { rate: 1.3 - .05 * n }); } });
     if (bobine === b) bobine = refaire(b, true);
   }
   /** Le fil est rendu. Dans la même seconde, elle referme les doigts sur nous. */
@@ -86,8 +111,8 @@ export default function atelier(): Level {
     yield* pendant(Math.max(.3, loin(de, p.pos) / 130), k => { b.pos = { x: de.x + (p.pos.x - de.x) * k, y: de.y + (p.pos.y + 2 - de.y) * k, z: 0 }; b.yaw = Math.floor(k * 20) % 16; }); w.removeObject(b.uid); const i = p.bag.indexOf(null); if (i >= 0) p.bag[i] = 'bobine'; son('item_take', p.pos, .7);
   }
 
-  /** Le fil enroulé, tout rentre au sac : les mains libres, on ouvre la porte au lieu de la boucher. */
-  function* ranger(b: PlacedObject | null): Script { if (b) yield* enrouler(b); yield .5; const m = (w as unknown as { hand: { item: string | null; stow(): boolean } }).hand; if (m.item === 'grand_cerfvolant') m.stow(); }
+  /** Le fil enroulé, tout rentre au sac : les mains libres, on ouvre la porte au lieu de la boucher ; et rien de ce qu'on vient de prendre ne semble encore traîner par terre. */
+  function* ranger(b: PlacedObject | null): Script { if (b) yield* enrouler(b); yield .5; const m = (w as unknown as { hand: { item: string | null; stow(): boolean } }).hand; if (m.item === 'grand_cerfvolant' || m.item === 'bobine') m.stow(); }
 
   // ───── le chevet ─────
   /** On vient au bord du lit, sur le tapis usé, à la place de quelqu'un ; puis à genoux. Changer d'avis en chemin suffit. */
@@ -115,9 +140,9 @@ export default function atelier(): Level {
     else if (nuit === 'appel' && t > 6.2) { nuit = 'reste'; t = 0; rester(ALLER.slice(0, P.seuil + 1).reverse(), 0); }
     else if (nuit === 'reste' && t > K.souffle) { nuit = 'vide'; t = 0; point('main').enabled = false; w.audio.loop('souffle', 'sleep_breath', null); w.run(elle.partir()); w.run((function* (): Script { yield 16; const q = P.porte; lui = w.ronde({ ...LAMPE, path: [ALLER[0]!, ALLER[1]!, { x: q.x, y: 190 }, { x: q.x, y: P.mur + 2 }], from: 0, loop: false, bell: false, sound: false }); })()); }
   }
-  /** Son souffle. Trop régulier tant qu'elle fait semblant, retenu quand elle regarde, lent et profond à la fin. */
-  function souffler() {
-    if (nuit === 'silence' || nuit === 'vide') return; const p = w.player.pos, pres = Math.max(0, 1 - loin(p, lit) / 130), k = elle.repos; w.audio.loop('souffle', 'sleep_breath', elle.regarde || pres <= 0 ? null : { gain: (.1 + .14 * k) * pres, rate: 1.3 - .5 * k });
+  /** Son souffle. Trop régulier tant qu'elle fait semblant, retenu quand elle regarde, plus lent à mesure que sa main cède, lent et profond à la fin. */
+  function souffler(dt: number) {
+    if (nuit === 'silence' || nuit === 'vide') return; const p = w.player.pos, pres = Math.max(0, 1 - loin(p, lit) / 130), k = aise += (Math.max(elle.repos, elle.donne ? 0 : elle.gagne) - aise) * Math.min(1, dt * 2.5); w.audio.loop('souffle', 'sleep_breath', elle.regarde || pres <= 0 ? null : { gain: (.1 + .16 * k) * pres, rate: 1.3 - .5 * k });
   }
 
   // ───── partir ─────
@@ -133,15 +158,15 @@ export default function atelier(): Level {
     init(world, cp) {
       w = world; const p = w.player, f = w.flags, dort = cp === 'sommeil', donne = dort || cp === 'main', a = (id: 'grand_cerfvolant' | 'bobine') => p.bag.includes(id); if (!donne) { w.unload(true); delete f.derniere; delete f.dos_camp; }
       p.pos = { ...(S[cp] ?? S.start!) }; p.facing = donne ? 'e' : 'n'; w.camera.bounds = { x: 0, y: 0, w: P.w, h: P.h }; vol.haut = donne ? 0 : P.cerf.haut;
-      if (!a('grand_cerfvolant')) cerf = w.addObject('grand_cerfvolant', { ...P.cerf, z: vol.haut }, 0, 0, { pickable: donne }); if (!a('bobine')) bobine = w.addObject('bobine', donne ? { ...P.roule, z: 0 } : { x: P.crochets[1]!.x + 1, y: P.lit.y1 - 4, z: P.lit.z + 1 }, 4, 0, { pickable: donne });
+      if (!a('grand_cerfvolant')) cerf = w.addObject('grand_cerfvolant', { ...P.cerf, z: vol.haut }, 0, 0, { pickable: donne }); if (!a('bobine')) bobine = w.addObject('bobine', donne ? { ...P.roule, z: 0 } : { x: P.crochets[1]!.x, y: P.lit.y1 - 4, z: P.lit.z + 1 }, 0, 2, { pickable: donne });
       if (bobine && !donne) bobine.castsShadow = false; // posée là, son ombre tomberait pile sur la main qui la tient
       w.hotspots.push({ id: 'main', x: 250, y: 180, r: 52, enabled: true, hint: true, hold: 'kneel' }, { id: 'cerf', x: P.cerf.x, y: P.cerf.y + 4, r: 34, enabled: !donne }, { id: 'porte', x: P.porte.x, y: P.mur + 6, r: 34, enabled: false }, { id: 'flamme', x: 0, y: 0, r: 20, enabled: false });
       elle = new Petite(w, { donne, dort }, { donne: rendre, dort: dormir }); fil = new Fil(w, !donne, !!cerf && !!bobine); porte = new Porte(w); bras = new Bras(w); if (dort) { nuit = 'reste'; rester([ALLER[1]!, ALLER[0]!], 30); } else ronde();
       w.audio.music('atelier', 5);
     },
     update(_, dt) {
-      if (parti) return; const p = w.player, l = lui; chevet(dt); tenir(dt); bras.update(dt, (!!w.holding || bref > 0) && loin(p.pos, P.genoux) < 2); elle.update(dt, clarte(), !!l && assis > 0, { x: p.pos.x, z: Math.max(0, 40 - (p.pos.y - P.mur) * .4) }); pendre(dt); fil.mou += ((elle.regarde ? .3 : .5) - vol.z * .06 - fil.mou) * Math.min(1, dt * 9);
-      fil.update(dt, (cerf?.pos.z ?? 0) + VOL.z, elle.main, P.lit.z + 10); souffler(); if (nuit !== 'non' && nuit !== 'vide') veiller(dt);
+      if (parti) return; const p = w.player, l = lui; chevet(dt); tenir(dt); bras.update(dt, (!!w.holding || bref > 0) && loin(p.pos, P.genoux) < 2); elle.update(dt, clarte(), !!l && assis > 0, { x: p.pos.x, z: Math.max(0, 40 - (p.pos.y - P.mur) * .4) }); pendre(dt); piste(dt); fil.mou += ((elle.donne ? .5 : (elle.regarde ? .3 : .6) * (1 - elle.gagne)) - vol.z * .06 - fil.mou) * Math.min(1, dt * 9);
+      fil.update(dt, (cerf?.pos.z ?? 0) + VOL.z, elle.main, P.lit.z + 8); souffler(dt); if (nuit !== 'non' && nuit !== 'vide') veiller(dt);
       // il l'a vue lutter : tant qu'elle ne dort pas vraiment, il ne se relève plus
       if (l && assis > 0 && nuit === 'non') { l.halted = elle.etat === 'tient' && elle.repos > .45; }
       const f = point('flamme'); f.enabled = !!l && nuit === 'non' && !assis && !penche && l.power > .6 && loin(l.at, lit) > 60; if (l) { f.x = l.at.x; f.y = l.at.y; }
@@ -154,7 +179,7 @@ export default function atelier(): Level {
     onRelease(_, id) { if (id !== 'main' || vient) return; if (genou < K.bref && !bouge()) bref = K.bref - genou; else lacher(); },
     onPick(_, o) {
       if (o === cerf) { cerf = null; w.sketch('cerfvolant_pas_fini'); fil.ramasser(); const b = bobine; bobine = null; w.run(ranger(b)); }
-      else if (o === bobine) { bobine = null; fil.ramasser(); }
+      else if (o === bobine) { bobine = null; fil.ramasser(); w.run(ranger(null)); }
     },
     onBell() { if (elle.dort && nuit === 'reste') w.run(appeler()); else elle.sursauter(); },
     onSignal() { elle.repondre(); },

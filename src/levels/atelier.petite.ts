@@ -1,6 +1,6 @@
 /**
  * CELLE QUI FAIT SEMBLANT. Elle ne sait qu'une chose : y a-t-il une lampe près d'elle. S'il y en a une, elle dort, trop bien ; sinon, elle regarde.
- * Une main dans la sienne, elle rend ce qu'elle tenait, tout de suite. Et si la main reste, elle finit par s'endormir pour de bon.
+ * Une main dans la sienne, elle rend ce qu'elle tenait : ses doigts cèdent l'un après l'autre, et se referment si l'on s'en va trop tôt. Et si la main reste, elle finit par s'endormir pour de bon.
  * Vérité : docs/SPOILERS_HISTOIRE.md, épisode 5, lieu 2.
  */
 import type { Puppet } from '../core/types';
@@ -10,22 +10,26 @@ import { PLAN as P } from './atelier.room';
 
 /**
  * Clarté sur son visage, 0..1 : au-dessus de `ferme` elle dort, au-dessous d'`ouvre` elle regarde ; `tard` : elle ferme les yeux un peu trop tard, `ose` : elle attend avant de les rouvrir.
+ * `prise` : ce qu'il lui faut pour céder, main tenue, s ; `reprise` : pour tout reprendre, si on la lâche avant.
  * `semblant` : ce qu'elle tient encore à faire semblant, main tenue, s ; `duree` : ce qu'il lui faut ensuite pour s'endormir ; `recul` : ce qu'elle en perd si on la lâche. `tire` : entre deux coups sur le fil.
  */
-const K = { ferme: .42, ouvre: .3, tard: .45, ose: .9, prise: 3, donne: 1.6, semblant: 12, duree: 30, recul: 3, lachee: 5.2, tire: [5, 6.5, 8] };
+const K = { ferme: .42, ouvre: .3, tard: .45, ose: .9, prise: 3, reprise: 2.6, donne: 1.6, semblant: 12, duree: 30, recul: 3, lachee: 5.2, tire: [5, 6.5, 8] };
 /** Son dernier geste d'éveillée, parcouru par nous : sa longueur, et jusqu'où il va tant que personne n'est assis là. */
 const SOMMEIL = { fin: 16, attend: 12.4 };
-type Etat = 'clos' | 'ouvert' | 'prise' | 'donne' | 'tient' | 'lachee' | 'dort';
+/** Longueur du geste qui cède, parcouru par nous lui aussi, dans les deux sens. */
+const CEDE = 3;
+type Etat = 'clos' | 'ouvert' | 'cede' | 'reprend' | 'prise' | 'donne' | 'tient' | 'lachee' | 'dort';
 
 export class Petite {
   readonly p: Puppet; etat: Etat; /** s de main tenue, une fois le fil rendu */ calme = 0; /** elle a rendu le fil */ donne: boolean; partie = false;
+  /** 0 le poing fermé sur le fil .. 1 il s'ouvre : ce que notre main a obtenu d'elle jusqu'ici */ gagne = 0;
   /** s dans cet état ; s à hésiter avant d'en changer ; coups sur le fil */ private t = 0; private hesite = 0; private coups = 0;
   constructor(private w: World, o: { donne: boolean; dort: boolean }, private quand: { donne(): void; dort(): void }) {
     this.donne = o.donne; this.etat = o.dort ? 'dort' : 'clos';
     this.p = w.puppet('petite', { kind: 'derniere', x: P.couche.x, z: 0, scale: P.couche.scale, screenId: 'chevet', facing: 1, eyes: .8, anim: o.dort ? 'dort_lachee' : this.semblant });
   }
   private get semblant() { return this.donne ? 'offre' : 'fait_semblant'; }
-  get dort() { return this.etat === 'dort'; } get tenue() { return this.etat === 'prise' || this.etat === 'donne' || this.etat === 'tient'; } get regarde() { return this.etat === 'ouvert'; }
+  get dort() { return this.etat === 'dort'; } get tenue() { return this.etat === 'cede' || this.etat === 'prise' || this.etat === 'donne' || this.etat === 'tient'; } get regarde() { return this.etat === 'ouvert'; }
   /** 0 elle fait semblant .. 1 elle dort */
   get repos() { return this.dort ? 1 : Math.max(0, Math.min(1, (this.calme - K.semblant) / K.duree)); }
   get main() { return attache(this.p, 'main') ?? { x: P.couche.x, z: 33 }; }
@@ -37,7 +41,9 @@ export class Petite {
     switch (this.etat) {
       case 'clos': this.hesite = clarte < K.ouvre ? this.hesite + dt : 0; if (this.hesite > K.ose) this.ouvrir(); else if (p.anim === 'ferme_yeux' && this.t > 1.8) setAnim(p, this.semblant); break;
       case 'ouvert': this.hesite = clarte > K.ferme ? this.hesite + dt : 0; if (this.hesite > K.tard) this.fermer(); else this.veiller(); break;
-      case 'prise': if (this.t < K.prise) break; if (this.donne) this.va('tient', 'tient'); else { this.va('donne', 'ouvre_main'); this.donne = true; this.quand.donne(); } break;
+      case 'cede': this.ceder(dt / K.prise); if (this.gagne >= 1) { this.va('donne', 'ouvre_main'); this.donne = true; this.quand.donne(); } break;
+      case 'reprend': this.ceder(-dt / K.reprise); if (this.gagne <= 0) { if (clarte > K.ouvre) this.va('clos', this.semblant); else this.ouvrir(); } break;
+      case 'prise': if (this.t >= K.prise) this.va('tient', 'tient'); break;
       case 'donne': if (this.t >= K.donne) this.va('tient', 'tient'); break;
       case 'tient': this.glisser(dt, veille); break;
       case 'lachee': if (this.t > K.lachee) { if (clarte > K.ouvre) this.va('clos', this.semblant, { fondu: .8 }); else this.ouvrir(); } break;
@@ -52,12 +58,13 @@ export class Petite {
     const p = this.p; this.calme += dt; if (this.calme < K.semblant) return; const max = K.semblant + SOMMEIL.attend / SOMMEIL.fin * K.duree; if (!veille) this.calme = Math.min(this.calme, max);
     const t = this.repos * SOMMEIL.fin; if (p.anim !== 's_endort') setAnim(p, 's_endort', { depuis: t }); p.allure = 0; p.animTime = t; if (t >= SOMMEIL.fin) { this.va('dort', 'dort'); this.quand.dort(); }
   }
+  private ceder(d: number) { this.gagne = Math.max(0, Math.min(1, this.gagne + d)); this.p.allure = 0; this.p.animTime = this.gagne * CEDE; }
   private ouvrir() { this.va('ouvert', this.donne ? 'seule' : 'ouvre_yeux'); }
   private fermer() { if (this.donne) this.va('clos', 'offre', { fondu: .16 }); else this.va('clos', 'ferme_yeux'); }
 
   /** Une main dans la sienne. */
-  prendre() { if (this.partie) return; if (this.dort) { setAnim(this.p, 'dort', { fondu: 1.2 }); return; } if (this.calme > K.semblant) this.calme = Math.max(K.semblant, this.calme - K.recul); this.va('prise', 'main_prise', { relance: true }); }
-  lacher() { if (this.partie) return; if (this.dort) setAnim(this.p, 'dort_lachee'); else if (this.tenue) this.va('lachee', 'lachee'); }
+  prendre() { if (this.partie) return; if (this.dort) { setAnim(this.p, 'dort', { fondu: 1.2 }); return; } if (this.calme > K.semblant) this.calme = Math.max(K.semblant, this.calme - K.recul); if (this.donne) this.va('prise', 'main_prise', { relance: true }); else this.va('cede', 'cede'); }
+  lacher() { if (this.partie) return; if (this.dort) setAnim(this.p, 'dort_lachee'); else if (this.etat === 'cede') this.va('reprend', 'cede'); else if (this.tenue) this.va('lachee', 'lachee'); }
   /** On a tiré sur le fil, ou sonné. Qui dort vraiment ne serre pas les yeux si fort. */
   sursauter() { if (this.etat === 'clos' && !this.donne) { setAnim(this.p, 'ferme_yeux', { relance: true }); this.t = 0; } }
   /** Quelqu'un a levé sa lampe deux fois, de loin. */

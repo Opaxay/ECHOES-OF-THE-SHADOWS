@@ -17,6 +17,8 @@ const image = (id: string, clip: string, i: number): Homme | null => {
 };
 const poser = (l: (readonly [Homme | null, number])[]): Homme => { const o: Homme = { w: 120, h: 130, ax: 60, ay: 112, data: new Uint8ClampedArray(120 * 130 * 4) }; for (const [f, dx] of l) if (f) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) { const i = (y * f.w + x) * 4; if (!f.data[i + 3]) continue; const X = o.ax - f.ax + x + dx, Y = o.ay - f.ay + y; if (X >= 0 && Y >= 0 && X < o.w && Y < o.h) o.data.set(f.data.subarray(i, i + 4), (Y * o.w + X) * 4); } return o; };
 /** Les poses de la foule : au repos, et les temps de la traction. `k` 0..1 dans le clip. */
+/** De face, tourné vers nous : debout (`k` 0) ou penché, la main sur le coeur (1). */
+export const deFace = (k: number): Homme => { const g = image('veilleur', 'leg_walk_4', 4), m = g && { ...g, ax: g.w - 1 - g.ax, data: g.data.slice() }; if (g && m) for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) m.data.set(g.data.subarray((y * g.w + x) * 4, (y * g.w + x + 1) * 4), (y * g.w + g.w - 1 - x) * 4); return poser([[g, -6], [m, 6], [image('veilleur2', 'salue_s', Math.round(k * 23)), 0]]); };
 export function haleur(clip: 'attele_e' | 'tire_e' | 'incline_e', k = 0): Homme {
   const c = atlas('veilleur3')?.clips[clip]; if (c) return poser([[image('veilleur3', clip, Math.floor(k * (c.frames.length - .01))), 0]]);
   return poser([[image('veilleur', 'leg_walk_0', 12), 4], [clip === 'incline_e' ? image('veilleur2', 'salue_e', 22) : clip === 'tire_e' ? image('veilleur', 'charge_e', Math.floor(k * 11)) : image('veilleur2', 'dort_debout_e', Math.floor(k * 15)), 0], [image('veilleur', 'leg_walk_0', 4), 0]]);

@@ -25,25 +25,72 @@ type Partie = ReturnType<typeof start>;
 /** ce qui est sombre au mur, dans le rectangle où l'on reconnaît l'homme */
 const COIN = { x: 346, y: 0, w: 46, h: 48 };
 function peinte({ w }: Partie) { const out = new Uint8ClampedArray(480 * 270 * 4), s = w.scene(); peindre(s, out); return Array.from({ length: COIN.w * COIN.h }, (_, i) => +(out[((196 - s.cam.y - 1 - Math.floor(i / COIN.w)) * 480 + COIN.x + i % COIN.w - s.cam.x) * 4]! > 90)); }
+function descendre(p: Partie) { p.input.injectMove({ x: 0, y: 1 }); expect(p.r.until(() => p.w.player.z < .1, 9)).toBe(true); p.input.injectMove({ x: 0, y: 0 }); }
 function composer(p: Partie, tete = 'balle') {
-  const { r, w } = p; p.input.injectMove({ x: 0, y: 1 }); expect(r.until(() => w.player.z < .1, 9)).toBe(true); p.input.injectMove({ x: 0, y: 0 });
+  const { r, w } = p; descendre(p);
   expect(r.putLantern(412, 251)).toBeLessThan(6); r.wait(2.2); expect(w.lantern.pos.x).toBeCloseTo(PLACE.lampe.x, 1); expect(p.sons.filter(s => s === 'crow')).toHaveLength(1);
   expect(r.pick('manteau')).toBe(true); expect(r.pick(tete as 'balle')).toBe(true); expect(r.place('manteau', 406, 206)).not.toBeNull(); expect(r.place(tete as 'balle', 406, 206)).not.toBeNull();
 }
 
 describe('le fond', { timeout: 60_000 }, () => {
   it('porter, poser, composer ; puis on appuie, et c\'est l\'autre qui marche, sans couture', () => {
-    const p = start('start'), { w, r, input } = p; composer(p); r.wait(2.4); expect(p.sons.filter(s => s === 'crow')).toHaveLength(2); expect(w.player.frozen).toBe(true); expect(w.player.bag.every(b => !b)).toBe(true); expect(w.objects.find(o => o.model === 'manteau')!.pos.x).toBeCloseTo(PLACE.enfant.x, 1); r.wait(1.5);
-    const l = w.allLights().find(q => q.id === 'lanterne')!, mur = () => [...w.mask({ light: l, target: { kind: 'wall', y: 196, rect: COIN }, cell: 1 }).bits], vraie = mur(); expect(p.nous()).toBeUndefined();
-    const hero = { ...w.player.pos }; input.injectMove({ x: 1, y: 0 }); r.step(1); expect(w.player.pos).toEqual(hero); const petit = mur(), elle = peinte(p).map((v, i) => v || petit[i]); let ecart = 0; vraie.forEach((v, i) => { if (!!v !== !!elle[i]) ecart++; }); expect(ecart / vraie.filter(Boolean).length).toBeLessThan(.03);
+    const p = start('start'), { w, r, input } = p; composer(p); expect(r.until(() => !!p.nous(), 6)).toBe(true); expect(p.sons.filter(s => s === 'crow')).toHaveLength(2); expect(w.player.frozen).toBe(true); expect(w.player.bag.every(b => !b)).toBe(true); expect(w.objects.find(o => o.model === 'manteau')!.pos.x).toBeCloseTo(PLACE.enfant.x, 1);
+    // l'ombre qui respire recouvre celle du tas au pixel près, puis c'est elle qui tressaille, et enfin seulement qui marche
+    const l = w.allLights().find(q => q.id === 'lanterne')!, tas = w.objects.find(o => o.model === 'tas_puits')!, mur = () => [...w.mask({ light: l, target: { kind: 'wall', y: 196, rect: COIN }, cell: 1 }).bits]; expect(p.nous().anim).toBe('tas_vit'); expect(tas.castsShadow).toBe(false);
+    const elle0 = peinte(p), petit = mur(); tas.castsShadow = true; r.step(1); const vraie = mur(); tas.castsShadow = false; const elle = elle0.map((v, i) => v || petit[i]); let ecart = 0; vraie.forEach((v, i) => { if (!!v !== !!elle[i]) ecart++; }); expect(ecart / vraie.filter(Boolean).length).toBeLessThan(.03);
+    const hero = { ...w.player.pos }, sent = () => { r.wait(.3); expect(p.nous().anim).toBe('tas_frisson'); expect(p.sons).not.toContain('crumple'); expect(p.nous().x).toBe(PLACE.pere); }; r.wait(1); input.inject('use', true); r.wait(.05); input.inject('use', false); sent(); r.wait(2); expect(p.nous().anim).toBe('tas_vit'); input.injectMove({ x: 1, y: 0 }); sent(); expect(w.player.pos).toEqual(hero);
     expect(w.scene().objects.find(o => o.model === 'tas_puits')!.castsShadow).toBe(false); r.wait(4); expect(w.player.pos).toEqual(hero); expect(p.sons).toEqual(expect.arrayContaining(['crumple', 'bell'])); expect(p.nous().x).toBeGreaterThan(PLACE.pere + 14); expect(p.gone.at(-1)).toMatch(/^\((frise:start|fond:retour)\)$/);
   });
   it('la balle que le chien avait gardée : il l\'apporte, et elle se ramasse', () => { const p = start('start', { puits_chien: 1 }); composer(p); p.r.wait(2.4); expect(p.w.player.frozen).toBe(true); });
+  /** le petit posé loin de sa place, la lampe à côté : reconnu, seul, et rien d'autre n'avance */
+  const seul = (p: Partie, x = 268, y = 214) => {
+    descendre(p); expect(p.r.putLantern(x + 8, y + 46)).toBeLessThan(8); expect(p.r.pick('manteau')).toBe(true); expect(p.r.pick('balle')).toBe(true); expect(p.r.place('manteau', x, y)).not.toBeNull(); expect(p.r.place('balle', x, y)).not.toBeNull(); p.r.wait(2.5);
+  };
+  it('le petit d\'abord, loin de sa place : il est là, il cherche ; la lampe ensuite, et il court à lui', () => {
+    const p = start('start'), { w, r } = p; seul(p); expect(p.petit()?.kind).toBe('enfant'); r.wait(3); expect(p.petit().anim).toBe('cherche_main'); expect(p.petit().facing).toBe(1); expect(Math.hypot(w.crowAt!.x - 352, w.crowAt!.y - 224)).toBeLessThan(4); expect(w.crowAt!.facing).toBe(1); expect(p.gone).toEqual([]); expect(p.sons).not.toContain('crow');
+    expect(r.takeLantern()).toBe(true); expect(r.putLantern(426, 262)).toBeLessThan(8); r.wait(1.4); expect(w.lantern.pos).toEqual({ ...PLACE.lampe, z: 0 }); r.wait(6); expect(p.gone).toContain('(frise:start)'); expect(p.petit()).toBeUndefined(); const m = w.objects.find(o => o.model === 'manteau')!; expect(m.pos.x).toBeCloseTo(PLACE.enfant.x, 1); expect(m.pos.y).toBeCloseTo(PLACE.enfant.y, 1); expect(m.castsShadow).toBe(true); expect(w.player.frozen).toBe(true);
+  });
+  it('la lampe d\'abord, le petit n\'importe où au mur ; et le cerf-volant contre lui ne gêne pas', () => {
+    for (const [x, y, dx] of [[300, 212, 0], [470, 210, 0], [452, 214, 20], [383, 213, 0]] as const) {
+      const p = start('start'), { w, r } = p; descendre(p); expect(r.putLantern(400, 236)).toBeLessThan(8); r.wait(2.2); expect(p.sons.filter(s => s === 'crow')).toHaveLength(1); if (dx) { expect(r.pick('cerfvolant')).toBe(true); expect(r.place('cerfvolant', x + dx, y)).not.toBeNull(); }
+      expect(r.pick('manteau')).toBe(true); expect(r.pick('balle')).toBe(true); expect(r.place('manteau', x, y)).not.toBeNull(); expect(r.place('balle', x, y)).not.toBeNull(); r.wait(6.5); expect(p.gone, `${x},${y}`).toContain('(frise:start)'); const m = w.objects.find(o => o.model === 'manteau')!.pos; expect(m.x).toBeCloseTo(PLACE.enfant.x, 1); expect(m.z).toBeCloseTo(0, 1);
+    }
+  });
+  it('on défait ce qu\'on a composé : les objets reprennent leur ombre, et l\'on peut recommencer', () => {
+    const p = start('start'), { w, r } = p; seul(p); expect(p.petit()).toBeDefined(); expect(r.pick('balle')).toBe(true); r.wait(.3); expect(p.petit()).toBeUndefined(); expect(w.objects.find(o => o.model === 'manteau')!.castsShadow).toBe(true); expect(r.place('balle', 268, 214)).not.toBeNull(); r.wait(2.5); expect(p.petit()).toBeDefined(); expect(p.gone).toEqual([]);
+  });
+  it('sous l\'arche, on ne repart pas sans lui : il se retourne, et la main revient', () => {
+    const p = start('start'), { w, r, input } = p; input.injectMove({ x: 0, y: -1 }); expect(r.until(() => w.player.frozen, 3)).toBe(true); input.injectMove({ x: 0, y: 0 }); r.wait(1.2); expect(w.player.facing).toBe('s'); expect(w.camera.focus!.x).toBeLessThan(330); r.wait(3); expect(w.player.frozen).toBe(false); expect(w.camera.focus).toBeNull(); expect(p.gone).toEqual([]); composer(p); r.wait(2.4); expect(w.player.frozen).toBe(true);
+  });
+  it('la vaisselle et la cuve répondent, et rendent la main', () => { for (const [id, son] of [['vaisselle', 'spoon'], ['cuve', 'drip']] as const) { const p = start('start'); p.w.level.onUse!(p.w, id); p.r.wait(3); expect(p.sons).toContain(son); expect(p.w.player.frozen).toBe(false); } });
   it('on se retourne, deux fois, on attend : c\'est lui qui vient. Avancer le fait reculer', () => {
     const p = start('retour', {}, -.6), { w, r } = p; r.wait(3); expect(p.sons).toContain('child_cough'); expect(p.petit().alpha).toBe(0); expect(p.nous().mue).toBeLessThan(-.5);
     p.va(-1, 1.4); r.wait(4); expect(p.nous().facing).toBe(-1); expect(p.petit().alpha).toBe(1); p.va(-1, 8); expect(p.nous().x - p.petit().x).toBeGreaterThan(44); expect(w.flags.fond_mains).toBeUndefined();
     p.bras(); r.wait(10.6); expect(p.nous().mue).toBe(0); expect(p.nous().anim).toBe('a_genoux'); p.repos(8); const x = p.petit().x; p.va(-1, 2.6); expect(p.petit().x).toBeLessThanOrEqual(x); expect(p.petit().anim).not.toBe('prend_main');
     p.repos(26, () => p.petit().anim === 'prend_main'); expect(p.petit().anim).toBe('prend_main'); p.repos(9.5); expect(p.sons).toContain('child_two'); expect(p.nous().anim).toMatch(/_main$/);
+  });
+  /** retourné vers lui, à `d` px au plus près de ce qu'on demande */
+  function devant(d = 0) { const p = start('retour'), { r } = p; r.wait(3); p.va(-1, 1.4); r.wait(4); expect(p.petit().anim).toBe('visage_mur'); if (d) { p.input.injectMove({ x: Math.sign(d - (p.nous().x - p.petit().x)), y: 0 }); r.until(() => Math.abs(p.nous().x - p.petit().x - d) < 1.5, 40); p.input.injectMove({ x: 0, y: 0 }); r.wait(1); } return p; }
+  const leve = (p: Partie, s: number) => { p.input.inject('raise', true); p.r.wait(s); p.input.inject('raise', false); };
+  it('dès le premier bras levé, bref ou long, il répond ; puis il revient lentement à la pierre', () => {
+    for (const s of [.1, 1, 12]) {
+      const p = devant(), { r } = p; r.until(() => p.petit().anim === 'tousse_mur', 9); r.wait(.1); expect(p.petit().anim).toBe('tousse_mur'); const n = p.sons.length; leve(p, s); r.wait(.2); expect(p.petit().anim, `${s} s`).toBe('ecoute_mur'); expect(p.sons.slice(n)).not.toContain('child_cough');
+      r.wait(5.5); expect(p.petit().anim).toBe('ecoute_mur'); r.wait(2); expect(p.petit().anim).toBe('visage_mur'); expect(p.w.flags.fond_mains).toBeUndefined(); leve(p, s); r.wait(.2); expect(p.petit().anim).toBe('ecoute_mur');
+    }
+  });
+  it('deux levers suffisent, quelle que soit leur durée et le temps qu\'on met entre les deux', () => {
+    for (const [a, b, entre] of [[.05, .05, .1], [1, 12, 3], [12, 1, 6.3], [8, 8, 5]] as const) { const p = devant(); leve(p, a); p.r.wait(entre); leve(p, b); p.r.wait(1); p.input.injectMove({ x: 0, y: 0 }); p.r.until(() => !!p.w.flags.fond_mains, 12); expect(p.w.flags.fond_mains, `${a} ${b} ${entre}`).toBe(1); }
+  });
+  it('de n\'importe où sur ce mur : on les voit tous les deux, il répond, et il vient', () => {
+    for (const d of [48, 150, 260, 440]) {
+      const p = devant(d), { w } = p; const cam = () => w.scene().cam.x; for (const q of [p.nous().x, p.petit().x]) { expect(q - cam(), `${d}`).toBeGreaterThan(8); expect(q - cam(), `${d}`).toBeLessThan(472); }
+      leve(p, 2); p.r.wait(.2); expect(p.petit().anim).toBe('ecoute_mur'); leve(p, .5); p.r.wait(12); expect(w.flags.fond_mains).toBe(1); p.repos(40, () => p.petit().anim === 'prend_main'); expect(p.petit().anim, `${d}`).toBe('prend_main');
+    }
+  });
+  it('les autres gestes répondent aussi : la clochette, un pas vers lui, ne rien faire', () => {
+    const p = devant(120), { r, input } = p; input.inject('bell', true); r.wait(.1); input.inject('bell', false); expect(p.petit().anim).toBe('rentre_tete'); expect(p.sons).toContain('bell'); expect(p.nous().anim).toBe('tressaille_debout'); r.wait(3); expect(p.petit().anim).not.toBe('rentre_tete');
+    input.injectMove({ x: -1, y: 0 }); r.wait(.2); expect(p.petit().anim).toBe('serre_mur'); input.injectMove({ x: 1, y: 0 }); r.wait(1.4); expect(p.petit().anim).not.toBe('serre_mur'); input.injectMove({ x: 0, y: 0 });
+    const toux = (s: number) => { const n = p.sons.length; p.repos(s); return p.sons.slice(n).filter(q => q === 'child_cough').length; }; expect(toux(20)).toBeGreaterThan(1); toux(12); expect(toux(20)).toBe(0); expect(p.petit().anim).toBe('visage_mur');
   });
   it('jouer ne casse rien, quoi qu\'on fasse, et ne finit jamais tout seul', () => {
     for (const graine of [1, 2, 3]) {

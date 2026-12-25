@@ -3,9 +3,9 @@
  * `npx tsx tools/rooms/rond.monde.ts [0-18]` cuit une plage de PLACES puis GUETTEURS et la recolle dans public/art/rooms/rond.gens.png.
  */
 import fs from 'node:fs';
-import { CASE, GUETTEURS, IMAGES, PIED, PLACES, sens } from '../../src/levels/rond.gens';
+import { CASE, GUETTEURS, IMAGES, PIED, PLACES, SALUT, sens } from '../../src/levels/rond.gens';
 import { loadPng, savePng } from '../paint/kit';
-import { cuire, VISAGE, type Bras, type Cloche, type Pose, type V, type Visage } from './rond.gens';
+import { cuire, VISAGE, type Bras, type Cloche, type Gens, type Pose, type V, type Visage } from './rond.gens';
 
 const v = (o: Partial<Visage>): Visage => ({ ...VISAGE, ...o });
 /** Accoudé, la tête à la hauteur donnée. */
@@ -18,7 +18,26 @@ const tient = (e: number, c: V, m: V, d: V, haut = .3): Bras => ({ e: [e, haut -
 const posee = (x: number, h = .95, z = .3, pli = 0): Cloche => ({ p: [x, .02, z], axe: [pli, 1, 0], h });
 const serree = (x: number, pli: number, h = .95, y = -.12, z = .32): Cloche => ({ p: [x, y, z], axe: [pli, 1, .12], h });
 
-export interface Personne { id: string; v: Visage; repos: Pose; geste?: Pose[] }
+/** Une image d'un geste : la pose, ce que le visage change, et qui l'on tient. */
+interface Image { p: Pose; v?: Partial<Visage>; avec?: Gens['avec'] }
+export interface Personne { id: string; v: Visage; repos: Pose; geste?: Image[] }
+/** De la pose `a` à la pose `b`, tout ensemble. */
+function vers(a: Pose, b: Pose, u: number): Pose {
+  const n = (x: number, y: number) => x + (y - x) * u, l = (x: V, y: V): V => [n(x[0], y[0]), n(x[1], y[1]), n(x[2], y[2])], br = (x: Bras | null, y: Bras | null) => x && y ? { e: l(x.e, y.e), c: l(x.c, y.c), m: l(x.m, y.m), d: l(x.d, y.d) } : u < .5 ? x : y, cl = (x: Cloche | null, y: Cloche | null) => x && y ? { ...x, p: l(x.p, y.p), axe: l(x.axe, y.axe), h: n(x.h, y.h) } : u < .5 ? x : y;
+  return { tete: l(a.tete, b.tete), lacet: n(a.lacet, b.lacet), tangage: n(a.tangage, b.tangage), roulis: n(a.roulis, b.roulis), ep: n(a.ep, b.ep), haut: n(a.haut, b.haut), penche: n(a.penche, b.penche), tour: n(a.tour, b.tour), g: br(a.g, b.g), d: br(a.d, b.d), cloche: cl(a.cloche, b.cloche) };
+}
+/** S'incliner un peu, les yeux fermés : la tête descend vers la pierre, les épaules suivent à peine. */
+const salue = (a: Pose, u: number): Pose => ({ ...a, tete: [a.tete[0] * (1 - .3 * u), a.tete[1] - .15 * u, a.tete[2] + .1 * u], lacet: a.lacet * (1 - .6 * u), tangage: a.tangage + (.42 - Math.min(.3, a.tangage) * .3) * u, haut: a.haut - .03 * u });
+// ───── ce qu'ils font, une fois chacun ─────
+const NUE: Pose['d'] = null;
+const SERRE = p({ tete: [.05, 1.02, .24], roulis: .34, lacet: -.1, tangage: .5, ep: 1.16, haut: .54, penche: .02, cloche: serree(.1, .22, 1.02, .02, .36), g: tient(-.74, [-.84, .16, .34], [.12, .32, .84], [.8, .2, 0], .54), d: tient(.74, [.9, .2, .3], [.3, .52, .8], [-.8, .3, .1], .54) });
+const FOND = p({ tete: [.0, .98, .2], lacet: -.06, tangage: .36, roulis: -.06, haut: .38, ep: .9, cloche: serree(-.06, -.05, .9, -.2, .3), g: tient(-.58, [-.74, 0, .24], [-.14, .08, .76], [.8, .1, 0], .38), d: tient(.58, [.74, 0, .24], [.2, .02, .76], [-.8, .1, 0], .38) });
+const DEBOUT = p({ tete: [.04, 1.12, .06], roulis: .02, lacet: -.5, tangage: .2, ep: .92, haut: .42, g: couche(-.58, -.7, -.06, .42), cloche: posee(.62, .84, .3, .06) });
+/** le petit qu'on soulève */
+const PETIT = v({ fonce: .95, hale: 1.06, large: 1.04, crane: 1.1, machoire: .8, menton: .72, creux: 0, arcade: .5, nez: .4, nezLong: .75, nezLarge: .8, levre: 1.05, bouche: .8, oreilles: .9, coupe: 'court', epais: .9, meche: .8, cote: -1, oeil: .9, lueur: [false, true], graine: 21 });
+const porte = (y: number, u: number): NonNullable<Gens['avec']> => ({ v: PETIT, ou: [-.92, y, .34], ech: .76, p: p({ tete: [.02, 1.16 - .06 * u, .1 + .1 * u], lacet: .5 - .62 * u, tangage: -.2 + .56 * u, roulis: -.05 + .1 * u, ep: .72, haut: .5, g: couche(-.42, -.6, -.34, .5, .1), d: couche(.42, .56, .3, .5, .1) }) });
+/** celui qui le soulève : sa cloche posée à côté, les mains sous les bras du petit */
+const leve = (y: number, u: number): Pose => p({ tete: [.1, 1.22, 0], roulis: .12 - .06 * u, lacet: -.55, tangage: .3, haut: .54, ep: .95, penche: .04, cloche: posee(.86, .88, .1, .08), g: tient(-.6, [-1.12, .16 + y * .5, .16], [-1.24, .36 + y, .5], [.35, .3, .5], .54), d: tient(.6, [.28, .2 + y * .5, .42], [-.52, .36 + y, .6], [-.5, .2, .3], .54) });
 export const MONDE: Personne[] = [
   // la femme au chignon : elle nous regarde, sa cloche dans les bras
   { id: 'chignon', v: v({ fonce: .8, large: .95, machoire: .88, coupe: 'noue', cote: -1, nez: .8, levre: 1.15, oeil: .65, lueur: [true, false], graine: 2 }), repos: p({ tete: [.1, 1.08, .16], roulis: -.12, lacet: .1, haut: .42, cloche: serree(-.32, -.2, .92), g: tient(-.62, [-.86, .04, .2], [-.38, .22, .74], [.7, .15, .1], .42), d: tient(.62, [.72, .02, .3], [-.02, .02, .74], [-.8, .12, 0], .42) }) },
@@ -31,7 +50,7 @@ export const MONDE: Personne[] = [
 
   // l'homme au crâne nu : il se frotte la tête, là où le bronze appuyait
   { id: 'nu', v: v({ large: 1, crane: 1.05, machoire: 1, creux: .6, arcade: 1.1, nez: 1.1, coupe: 'couronne', oreilles: .9, oeil: .55, lueur: [true, false], graine: 5 }), repos: p({ tete: [.02, 1.02, .16], roulis: .1, tangage: .4, haut: .34, g: couche(-.6, -.78, -.1, .34), d: tient(.62, [1.05, .62, .1], [.5, 1.3, .22], [-.8, .3, -.1], .34), cloche: posee(-.95, .9, .24) }),
-    geste: [p({ tete: [.02, 1, .17], roulis: .13, tangage: .46, haut: .34, g: couche(-.6, -.78, -.1, .34), d: tient(.62, [1.02, .7, .1], [.42, 1.4, .14], [-.9, .05, -.1], .34), cloche: posee(-.95, .9, .24) })] },
+    geste: [{ p: p({ tete: [.02, 1, .17], roulis: .13, tangage: .46, haut: .34, g: couche(-.6, -.78, -.1, .34), d: tient(.62, [1.02, .7, .1], [.42, 1.4, .14], [-.9, .05, -.1], .34), cloche: posee(-.95, .9, .24) }) }] },
   // la vieille : elle nous regarde ; elle s'essuie la joue, une fois
   { id: 'vieille', v: v({ large: .94, machoire: .86, creux: .7, arcade: .8, nez: .95, levre: .7, coupe: 'recul', longs: .35, blanc: true, epais: .8, oeil: .5, lueur: [true, false], graine: 6 }), repos: p({ tete: [0, .84, .2], roulis: -.08, tangage: .22, ep: .82, haut: .22, g: tient(-.5, [-.66, .02, .28], [-.2, .1, .72], [.7, .1, 0], .22), d: tient(.5, [.66, .02, .28], [.24, .1, .74], [-.7, .1, 0], .22), cloche: null }),
     geste: [p({ tete: [.02, .83, .2], roulis: -.02, tangage: .26, ep: .82, haut: .22, g: tient(-.5, [-.66, .02, .28], [-.2, .1, .72], [.7, .1, 0], .22), d: tient(.5, [.74, .02, .32], [.46, .24, .62], [-.45, .8, -.1], .22) }), p({ tete: [.03, .84, .2], roulis: .03, tangage: .24, ep: .82, haut: .22, g: tient(-.5, [-.66, .02, .28], [-.2, .1, .72], [.7, .1, 0], .22), d: tient(.5, [.78, .06, .32], [.4, .42, .56], [-.5, .8, -.12], .22) })] },
@@ -53,10 +72,10 @@ export const MONDE: Personne[] = [
   // les derniers venus : un seul, à l'écart, et un tout au fond
   { id: 'seul', v: v({ fonce: .7, large: 1, machoire: .95, coupe: 'court', creux: .5, oeil: .45, lueur: [false, false], graine: 16 }), repos: p({ tete: [.02, .96, .14], roulis: .06, lacet: -.14, haut: .34, g: tient(-.62, [-.8, .02, .26], [-.3, .32, .7], [.7, .5, 0], .34), d: tient(.62, [.8, .02, .26], [.28, .3, .72], [-.7, .4, 0], .34), cloche: serree(0, -.1, .9, -.14) }) },
   { id: 'loin', v: v({ fonce: .75, large: .98, machoire: .92, coupe: 'noue', cote: 1, creux: .2, oeil: .5, lueur: [false, false], graine: 17 }), repos: p({ tete: [0, 1.1, -.1], roulis: -.1, lacet: .3, haut: .44, ep: .9, cloche: serree(-.1, -.15, .9, -.1, .2), g: tient(-.6, [-.8, .04, .16], [-.2, .16, .66], [.8, .1, 0], .44) }) },
-  // ceux du soir : la cloche encore sur la tête, penchés, on n'en voit que l'ombre
-  { id: 'fele', v: VISAGE, repos: p({ tete: [.02, 1.5, .1], roulis: .1, tangage: .08, ep: 1.12, haut: .82, coiffe: 'fele', g: { e: [-.66, .74, -.2], c: [-1.02, .3, .2], m: [-.8, -.1, .4], d: [.3, -1, 0] } }) },
-  { id: 'guet1', v: VISAGE, repos: p({ tete: [-.06, 1.38, .1], roulis: -.16, tangage: .08, ep: 1.08, haut: .7, penche: -.06, coiffe: true, g: { e: [-.66, .62, -.2], c: [-1, .2, .2], m: [-.7, -.1, .4], d: [.3, -1, 0] }, d: { e: [.66, .62, -.2], c: [1, .2, .2], m: [.7, -.1, .4], d: [-.3, -1, 0] } }) },
-  { id: 'guet2', v: VISAGE, repos: p({ tete: [.08, 1.56, .1], roulis: .08, tangage: .08, ep: 1.12, haut: .88, penche: .05, coiffe: true, d: { e: [.66, .8, -.2], c: [1.02, .3, .2], m: [.7, -.1, .4], d: [-.3, -1, 0] } }) },
+  // ceux du soir : la cloche encore sur la tête, penchés ; leurs bras sont peints en jeu, ils tirent
+  { id: 'fele', v: VISAGE, repos: p({ tete: [.02, 1.5, .1], roulis: .1, tangage: .08, ep: 1.12, haut: .82, coiffe: 'fele' }) },
+  { id: 'guet1', v: VISAGE, repos: p({ tete: [-.06, 1.38, .1], roulis: -.16, tangage: .08, ep: 1.08, haut: .7, penche: -.06, coiffe: true }) },
+  { id: 'guet2', v: VISAGE, repos: p({ tete: [.08, 1.56, .1], roulis: .08, tangage: .08, ep: 1.12, haut: .88, penche: .05, coiffe: true }) },
 ];
 
 /** La même, la poitrine pleine. */

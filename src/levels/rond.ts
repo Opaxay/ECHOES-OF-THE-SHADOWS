@@ -10,11 +10,23 @@ import { ImageRond, baisse, chargerRond } from './rond.image';
 import { MATIN, type Etat } from './rond.toile';
 
 const doux = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** Ceux qui la tirent se penchent d'abord, et s'écartent quand sa lèvre arrive : il ne reste que leurs mains. */
+const penches = (k: number) => doux(0, .06, k) * (1 - doux(.62, .78, k));
 type Acte = 'ciel' | 'eclipse' | 'noir' | 'etoiles' | 'aube';
-/** Éclipse : durée si l'on vient de lâcher la manette (s), avancée où un gant se lève, durées de son geste, avancée où l'on regarde le mur, et quand on prépare ce passage. */
-export const ECLIPSE = { duree: 40, gant: .36, leve: 1, tient: 3.4, baisse: 1.3, prepare: .4, mur: .6 };
-/** Noir : la note se tait, deux secondes de rien, le bronze touche la pierre ; quand il n'en reste presque plus, les souffles, par-dessus sa queue (elle dure vingt-cinq secondes) ; puis dix secondes de noir. */
-export const NOIR = { note: .9, cloche: 2.9, souffles: 19.5, fin: 39 };
+/** Éclipse : durée si l'on vient de lâcher la manette (s), avancée où un gant se lève (on voit alors la cloche presque entière), durées de son geste, avancée où l'on regarde le mur, et quand on prépare ce passage. */
+export const ECLIPSE = { duree: 40, gant: .42, leve: 1, tient: 3.4, baisse: 1.3, prepare: .4, mur: .6 };
+/** Noir : la note se tait, le bronze touche la pierre deux secondes plus tard ; à la fin, par toute la ville, on souffle les lampes, et ce souffle-là ouvre les étoiles. */
+export const NOIR = { note: .9, cloche: 2.9, souffles: 15.8, fin: 18.3 };
+/**
+ * Ce qui respire dans le noir, du début à la fin : premier souffle, puis tous les `pas` secondes ; `dure` : longueur d'un souffle une fois joué. Chacun a son pas, sa hauteur et son côté :
+ * le petit, celui qu'on entend depuis qu'il s'est endormi ; lui, long et grave ; le chien, court et par le nez, et qui rêve une fois ou deux. Jamais deux secondes sans l'un d'eux, même quand le chien n'est pas là.
+ */
+export const DORMEURS = [
+  { qui: 'petit', son: 'sleep_breath', de: 1, pas: 4.1, dure: 2.75, gain: .72, rate: 1, cote: 0 },
+  { qui: 'lui', son: 'sufferer_breath', de: 3.7, pas: 5.9, dure: 3.4, gain: 1.35, rate: .8, cote: -70, takes: [3, 4] },
+  { qui: 'chien', son: 'prompter_breath', de: 4.5, pas: 3.1, dure: 1.55, gain: .8, rate: 1.9, cote: 80 },
+] as const;
+const REVES = [8.9, 15.1];
 /** Étoiles : on pose les cloches, quelqu'un, puis les autres, puis l'oeil trouve les visages ; une étoile file ; on reste. `seul` : la fin courte, sans personne. */
 export const ETOILES = { ouvert: 11, cloches: 8, venus: 10, tous: 25, visages: 24, vus: 44, file: 54, fin: 69, seul: 27 };
 /** Matin : le bleu, le rose (ils sont encore là, on les voit enfin à la lumière), ils s'en vont, l'or tourne sur la pierre, l'oiseau passe. */
@@ -25,7 +37,7 @@ await chargerRond();
 
 /** `etat` : ce que l'image montre en ce moment, pour les essais. */
 export default function rond(): Level & { readonly etat: Etat } {
-  let w!: World, image!: ImageRond, acte: Acte = 'ciel', t = 0, avance = 0, elan = 0, geste = 0, parti = false, reste = false; const faits = new Set<string>();
+  let w!: World, image!: ImageRond, acte: Acte = 'ciel', t = 0, avance = 0, elan = 0, geste = 0, parti = false, reste = false; const faits = new Set<string>(), souffles = [0, 0, 0];
   // sons de la fin : pas tous écrits au moment où ces lignes le sont ; un nom inconnu ne sonne pas, et rien ne casse
   const son = (id: string, o?: SfxOpts) => { w.audio.sfx(id as SfxId, o); }, boucle = (cle: string, id: string, o: SfxOpts | null) => { w.audio.loop(cle, id as SfxId, o); };
   /** une fois par acte, quand `t` passe l'instant dit */
@@ -33,10 +45,10 @@ export default function rond(): Level & { readonly etat: Etat } {
   const seul = () => !!w.flags.rond_seul;
 
   function entrer(q: Acte) {
-    acte = q; t = 0; faits.clear(); const vue = q === 'etoiles' || q === 'aube' ? 'haut' : 'bas'; if (!image || image.etat.vue !== vue) { image?.ranger(); image = new ImageRond(w, vue, { x: 0, y: 0 }); }
+    acte = q; t = 0; faits.clear(); souffles.fill(0); const vue = q === 'etoiles' || q === 'aube' ? 'haut' : 'bas'; if (!image || image.etat.vue !== vue) { image?.ranger(); image = new ImageRond(w, vue, { x: 0, y: 0 }); }
     const e = image.etat; w.post.vignette = 0; w.post.fadeColor = [0, 0, 0];
     if (q === 'ciel') { e.treuil = true; e.t = 3; w.post.fade = 1; }
-    if (q === 'eclipse') { avance = w.flags.rond_avance ?? 0; e.bronze = avance; e.cloches = doux(.12, .24, avance); e.t = 40; w.post.fade = 0; }
+    if (q === 'eclipse') { avance = w.flags.rond_avance ?? 0; e.bronze = avance; e.cloches = penches(avance); e.t = 40; w.post.fade = 0; }
     if (q === 'noir') { for (const f of ['rond_avance', 'rond_gant', 'rond_mur']) delete w.flags[f]; w.checkpoint(seul() ? 'seul' : 'noir'); w.post.fade = Math.max(w.post.fade, seul() ? 1 : 0); e.bronze = 1; e.cloches = 0; e.treuil = seul(); }
     if (q === 'etoiles') { w.checkpoint('etoiles'); e.jour = 0; e.t = MATIN - (seul() ? ETOILES.seul : ETOILES.fin); e.treuil = seul(); e.bronze = seul() ? 0 : 1; e.nuit = .3; e.tetes = !seul(); e.venus = 0; w.post.fade = 1; w.audio.hush?.(null, 3); }
     if (q === 'aube') { w.checkpoint('aube'); e.jour = 0; e.t = MATIN; e.treuil = seul(); e.nuit = 1; e.tetes = !seul(); e.venus = e.visages = 1; e.partis = 0; e.filante = -1; w.post.fade = 0; if (written('fond')) w.prepare('fond', 'matin'); }
@@ -55,7 +67,7 @@ export default function rond(): Level & { readonly etat: Etat } {
         bloque = true; if (geste < G.leve || geste >= G.leve + G.tient || vite > 0) geste += dt; if (geste >= G.leve + G.tient + G.baisse) w.flags.rond_gant = 1;
         e.gant = doux(0, G.leve, geste) * (1 - doux(G.leve + G.tient, G.leve + G.tient + G.baisse, geste));
       } else e.gant = 0;
-      const but = bloque ? 0 : vite; elan += (but - elan) * Math.min(1, dt * (but > elan ? 1.1 : 5)); avance = Math.min(1, avance + elan * dt / G.duree); e.bronze = avance; e.cloches = doux(.1, .22, avance) * (1 - doux(.78, .92, avance));
+      const but = bloque ? 0 : vite; elan += (but - elan) * Math.min(1, dt * (but > elan ? 1.1 : 5)); avance = Math.min(1, avance + elan * dt / G.duree); e.bronze = avance; e.cloches = penches(avance);
       boucle('bronze', 'bronze_slide', elan > .04 ? { gain: .34 * Math.min(1, elan), rate: .92 + .08 * elan } : null);
       boucle('coeur', 'heart', { gain: .5 * (1 - .5 * avance), rate: 1 - .3 * avance }); boucle('sommeil', 'sleep_breath', { gain: .4 });
       if (avance >= G.prepare && !w.flags.rond_mur) a(0, 'prepare', () => { if (written('fond')) w.prepare('fond', 'eclipse'); });
@@ -66,8 +78,11 @@ export default function rond(): Level & { readonly etat: Etat } {
       w.post.fade = Math.max(w.post.fade, doux(.15, NOIR.note - .1, t)); if (t > NOIR.note) image.ranger();
       // ce qui sonnait encore s'éteint avec l'image : un arrêt net s'entendrait comme une coupure
       if (reste) { const k = 1 - doux(0, NOIR.note - .1, t), fini = t >= NOIR.note; boucle('bronze', 'bronze_slide', fini ? null : { gain: .34 * k }); boucle('coeur', 'heart', fini ? null : { gain: .25 * k, rate: .7 }); boucle('sommeil', 'sleep_breath', fini ? null : { gain: .4 * k }); reste = !fini; }
-      a(NOIR.note, 'note', () => { boucle('soleil', 'note', { gain: 0 }); w.audio.music('silence', .05); w.audio.hush?.({ depth: 1, fade: 0 }); });
-      a(NOIR.cloche, 'cloche', () => { w.audio.hush?.({ depth: 1, fade: 0, keep: ['great_bell', 'breaths_out'] }); son('great_bell'); }); a(NOIR.souffles, 'souffles', () => { son('breaths_out'); }); a(NOIR.fin, 'fin', () => { entrer('etoiles'); });
+      a(NOIR.note, 'note', () => { boucle('soleil', 'note', { gain: 0 }); w.audio.music('silence', .05); w.audio.hush?.({ depth: 1, fade: 0, keep: ['great_bell', 'breaths_out', 'dog_whine', ...DORMEURS.map(q => q.son)] }); });
+      const x = w.player.pos.x, y = w.player.pos.y, chien = w.flags.puits_chien === 1 || seul();
+      DORMEURS.forEach((q, n) => { if (q.qui === 'chien' && !chien || t < q.de + q.pas * souffles[n]!) return; souffles[n]!++; son(q.son, { x: x + q.cote, y, gain: q.gain, rate: q.rate, ...('takes' in q ? { takes: q.takes } : {}) }); });
+      if (chien) REVES.forEach((r, n) => { a(r, `reve${n}`, () => { son('dog_whine', { x: x + 80, y, gain: .22, rate: .92, takes: [3] }); }); });
+      a(NOIR.cloche, 'cloche', () => { son('great_bell'); }); a(NOIR.souffles, 'souffles', () => { son('breaths_out', { gain: .8 }); }); a(NOIR.fin, 'fin', () => { entrer('etoiles'); });
     },
     etoiles() {
       const e = image.etat, E = ETOILES, s = seul(); w.post.fade = 1 - doux(0, 2.6, t); if (!s) { e.bronze = 1 - doux(.4, E.ouvert, t); boucle('bronze', 'bronze_slide', t < E.ouvert ? { gain: .25 * doux(.2, 1.4, t) * (1 - doux(E.ouvert - 1.5, E.ouvert, t)) } : null); }

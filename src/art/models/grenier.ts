@@ -32,14 +32,15 @@ export function grand_cerfvolant(): VoxelModel {
   return s.build();
 }
 
-/** La bobine de fil rouge : deux joues de bois, une brassée de fil, un bout qui s'échappe. 10 px ; voxels d'un demi-px. */
+/** La bobine de fil rouge : deux larges joues de bois clair, une taille étroite de fil en tours bien rangés, un bout qui s'échappe. Couchée (`flip` 2) on la reconnaît d'un coup d'oeil ; debout, elle tient sur un piquet. 13 px ; voxels d'un demi-px. */
 export function bobine(): VoxelModel {
   const s = new Sculpt('bobine', 163);
-  const bois = s.material(BOIS, { grain: .2, wear: .3 }), fil = s.material('4c0c24 8c1c30 cc3038 f45c4c ffa080', { grain: .04, wear: .1, dirt: .3 });
-  const R = (w: number) => w < 2.6 || w > 16.4 ? 7.6 - (w < .8 || w > 18.2 ? .8 : 0) : 5.4 + Math.sin((w - 2.6) / 13.8 * Math.PI) * 1.1;
-  s.lathe(0, 0, 0, 19, R, bois, (u, _v, w) => w > 18 ? .8 : .58 - u * .01);
-  s.paint((u, v, w) => { if (w < 2.6 || w > 16.4) return Math.hypot(u, v) < 1.7 && w > 17 ? [bois, 0] : null; return [fil, .5 + ((w + Math.atan2(v, u) * .3 + 20) % 2 < .9 ? .24 : -.06) - u * .012]; });
-  s.tube([[4.6, 4.6, 12], [7.4, 6, 8], [8.4, 7.4, 3], [11, 8, .8], [13.6, 5, .7], [12, 1, .7]], .7, fil, .66);
+  const bois = s.material('5a3440 946050 cc9468 f0c890 ffecc0', { grain: .1, wear: .14, dirt: .2 }), trou = s.material('1e1220 3a2030', { grain: 0, wear: 0 }), fil = s.material('4c0c24 8c1c30 cc3038 f45c4c ffa080', { grain: 0, wear: 0, dirt: .1 });
+  const joue = (w: number) => w < 3 || w >= 23;
+  s.lathe(0, 0, 0, 26, w => joue(w) ? 9 : 5.6, bois, (u, _v, w) => w >= 25 ? .86 : .66 - u * .016);
+  // les tours de fil : deux voxels clairs, deux voxels sombres, donc un pixel de chaque ; le trou se voit d'en haut
+  s.paint((u, v, w) => { if (joue(w)) return w >= 24 && Math.hypot(u, v) < 2.6 ? [trou, .2] : null; return [fil, (Math.floor(w) % 4 < 2 ? .74 : .3) - u * .02]; });
+  s.tube([[6, 3, 5], [9.5, 7, 1.4], [14, 9, .8], [17.5, 6, .7], [16, 2, .7]], .8, fil, .66);
   return { ...s.build(), scale: .5 };
 }
 /** Une petite lampe de veillée, éteinte : coupelle d'étain, col, mèche noire, une anse ronde. 10 px ; voxels d'un demi-px. La même pour tout le monde. */

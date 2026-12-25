@@ -107,6 +107,17 @@ Tout est mesuré dans les vraies salles (`src/levels/*.room.ts`) par `npx tsx to
 - Pire coin accepté : objets à y 270 et flamme à y 296, note .82.
 - **Dernière place** : lever deux fois raccourcit l'attente ; rien n'y bloque.
 
+### Épisode 3, lieu 1, le Dortoir (`src/levels/dortoir.ts`)
+Aucune silhouette ici : tout se joue au rythme de l'heure. Cotes : `dortoir.room.ts` ; réglages : `HEURE` (dortoir.ts), `PAS` et `K` (dortoir.dormeurs.ts), `CAPE` (cape.ts).
+
+- **L'heure** tombe toutes les 5,4 s et couvre nos pas 1,95 s : avancer tant que les têtes sont baissées, se figer ensuite. Un faux pas se pardonne à qui se fige.
+- **La cape, une seule règle dans tout l'épisode** (`src/levels/cape.ts`) : voilé ET immobile (moins de 14 px/s), on n'est plus là ; un géant qui cherche vient à 42 px, se penche 2,7 s et rentre. Un pas ou la cape lâchée sous sa main : pris. Voilé en marchant, le pas pèse trois fois moins, dans les deux salles ; on n'est pris qu'au contact (26 px). Elle se montre une fois, toute seule, à la sortie de la chambre (`dortoir_cape`).
+- **La porte** : trois poussées, chacune pendant l'heure. Tenir le clic : elle cède toute seule à chaque heure, ouverte en 14 s au plus. À contretemps : elle retombe, et on réveille. Marcher contre elle ne fait que la faire geindre.
+- **Le vestiaire** (après la porte) : l'heure y sonne une dernière fois, puis plus. À 5,4 s, toutes les têtes la guettent et se relèvent ; à 7,4 s ils remuent ; à 17 s l'un d'eux se lève. Il faut sonner soi-même, au même rythme.
+- **L'arche de la forge** : un géant y dort debout. Il pose la main sur la tête de qui vient (à 66 px du mur, si personne n'est levé) ; il ne s'écarte que si l'on porte la petite cloche (`dortoir_tete`). C'est le seul endroit du lieu où elle est obligatoire : la nef et le vestiaire se finissent tête nue.
+- **Sans effet sur la suite** : le vieux poêle fendu (le toucher, ou sonner à moins de 130 px), les deux bouts de chaîne. Ils répondent, et font remuer les plus proches si l'heure ne couvre pas.
+- Un nouveau plan se vérifie en relançant `tests/dortoir.test.ts`.
+
 ### Épisode 3, lieu 2, la Fonderie (`src/levels/fonderie.ts`)
 Ici la lampe est un bruit : la place qui compte est celle du **héros quand il sonne**. L'ombre se lit sur la grande porte (x 575 à 1005), tant que le son la dessine (1,4 s).
 
@@ -122,6 +133,7 @@ Ici la lampe est un bruit : la place qui compte est celle du **héros quand il s
 - **Deux lectures du petit** : tout le mur, puis une fenêtre de 80 px autour de la figure. Sans elle, au cran 178, l'ombre basse de la pierre relie la figure au chariot et la moitié de la zone est refusée.
 - Fausse figure admise : la robe posée SUR le seau passe (.888) d'un seul endroit, à y 234.
 - **Sonner à moins de 70 px d'un géant endormi** le réveille. Trop loin à l'ouest (x < 560), ils n'entendent rien.
+- **La cape** : la règle du dortoir, à l'identique, porte fermée ou pendant la chasse. Voilé et immobile, même la ronde s'arrête, se penche et repart.
 - Le chariot se pousse d'un cran par appui, des deux côtés ; un appui donné pendant qu'il roule compte pour le cran suivant.
 - Un nouveau plan des pierres, des crans ou de la porte se vérifie en relançant `tests/fonderie.test.ts`.
 
@@ -207,9 +219,10 @@ Aucune silhouette à composer : des lampes à remettre à leur place, puis une a
 ### Épisode 5, lieu 2, l'Atelier (`src/levels/atelier.ts`)
 Aucune silhouette à composer : une main à tenir. Cotes : `atelier.room.ts` ; personnage : `atelier.petite.ts`.
 
-- **Passer** (`derniere = 1`) : « agir » au bord du lit, la touche gardée 3 s. Elle rend le fil, le cerf-volant descend et se ramasse, la bobine vient avec. La porte du fond s'ouvre dès que rien n'est devant.
+- **Passer** (`derniere = 1`) : « agir » au bord du lit, la touche gardée 3 s en tout. Le fil file par trois crans (à .24, .54 et .87 du geste), le cerf-volant descend de 15 px, le souffle ralentit ; lâchée avant, tout remonte en 2,6 s, et reprendre en route repart de là. Il n'y a pas de mauvais moment, seule la durée compte. Elle rend le fil, le cerf-volant tombe et se ramasse, la bobine vient avec. La porte du fond s'ouvre dès que rien n'est devant.
 - **Rester** (`derniere = 2`) : la main tenue 42 s de plus, en une ou plusieurs fois (lâcher ne coûte que 3 s). Le dernier quart n'avance que si sa lampe à lui est au chevet ; dès la moitié, elle n'en repart plus.
 - Aucune des deux ne change la grâce ni la suite. Tirer sur le cerf-volant avant : rien ne cède. Toucher sa lampe quand il passe : elle s'arrête et se penche, comme au grenier.
+- **Fausse piste refermée** : l'ombre du cerf-volant ne sert à rien ici. Nette et immobile 1,2 s sous notre lanterne, il se met de profil 2,4 s et elle se défait (`piste`, `derober`).
 - **Ses yeux** : clarté sur l'oreiller, `clarte()` ; fermés au-dessus de .42, ouverts au-dessous de .30. Notre lanterne voilée ne compte pas, la sienne compte.
 - **Le coup** (`camp`) : 2,6 s après le fil rendu si l'on tient encore, sinon dès que la porte est libre.
 - Près de trois minutes après l'endormissement, si l'on est toujours là, il n'y a plus personne ; la porte s'ouvre toujours.
@@ -228,22 +241,28 @@ Quatre plis dans une seule image, un point de reprise à chacun (`start`, `faill
 
 - **Fausses pistes voulues** : `lampe2` (462, 150) se retourne si on lève la lanterne, son ombre porte, mais elle s'arrête au milieu de la faille. Un mauvais geste fait rentrer la tête 2,4 s, l'ombre se tasse d'un tiers.
 - **Grâce** : craint (`grace` < -.15), ils se retournent en 1,8 s et personne ne voyage dans notre ombre (`equipage`, `plaine.ts`) ; aimé, ils regardent jusqu'à 16 s.
+- **Le géant répond avant qu'on ait trouvé** (`route.geant.ts`, marionnette `balance_dos` et `balance_face`) : une seule balance, 0 ébloui, 1 rien, 2 penché sur nous. Lanterne levée : 0. Portée : il se penche, notre lumière l'arrête, il se couvre, et il réessaie toutes les 5,5 s. Posée à ses pieds : 1,5 ; posée à 180 px de lui : 1,8. Voilée trop loin : presque 2. Sonner, le toucher, ouvrir le livre : il se penche, puis la lumière décide. Rien de tout cela ne l'appelle ; son ombre garde au moins les trois quarts de sa surface.
+- **Arriver déjà voilé** à moins de 150 px de lui vaut le geste fait sur place.
+- **La petite cloche** (`plaine.cloche.ts`, partagé avec le Grand Éteignoir) : lanterne posée et hors de portée, sa touche la fait lever jusqu'au visage, regarder ceux qui en portent une, puis rendre à la ceinture, en 2,55 s. Un pas l'interrompt. Aucun effet, ni bruit pour les autres. Le geste entier ne se fait que dans la Fenêtre.
 - `tests/route.test.ts` ; `FINIR=1 npx tsx tools/singe.ts route 0-9 3`.
 
 ### Épisode 6, lieu 2, le Grand Éteignoir (`src/levels/attelage.ts`)
-Une masse, une file attachée devant elle, et leurs ombres. Un coup de cloche les fait avancer jusqu'au prochain arrêt (`ARRETS`), de n'importe où, par tirées de 56 px (0,35 s de tension, 1,7 s de glissade) : 1, 2, 1, puis 3 d'affilée. Quatre pas en tout, 392 px ; un coup donné pendant un pas en vaut un de plus. Au soleil, il se défait en 2,3 s. Cotes : `attelage.room.ts` (tout se compte en tirées, depuis `masse(cran)`).
+Une masse, une file attachée devant elle, et leurs ombres. Un coup de cloche les fait avancer jusqu'au prochain arrêt (`ARRETS`), de n'importe où, par tirées de 56 px (0,35 s de tension, 1,7 s de glissade) : 1, 2, 1, puis 3 d'affilée. Quatre pas en tout, 392 px ; un coup donné pendant un pas en vaut un de plus. Au soleil, il se défait en 1,5 s. À moins de 7 px d'une ombre franche, le compte s'arrête (`world/jour.ts`, les trois lieux). Cotes : `attelage.room.ts` (tout se compte en tirées, depuis `masse(cran)`).
 
 | Moment | Ce qu'il faut | Marge |
 |---|---|---|
-| de l'ombre de la masse à celle de la file | sonner, se cacher voilé sans bouger, puis suivre à pas de loup, dans son ombre, celui qui rentre | 270 px sans abri, on en court 207. Il rentre à 28 px/s, on va à 31 ; se tenir de 36 à 70 px au sud de lui ; son ombre fait 30 px de large |
-| 2e pas, deux tirées | avancer avec l'ombre ; un seul se détache, plutôt derrière nous : s'écarter | il part de plus de 104 px ; caché, moins de 4 s à attendre |
-| l'aiguille (`BUTE`, 3 tirées) | elle retient la masse tant que le levier (884, 246) n'est pas basculé | le levier est dans l'ombre de la file jusque-là ; on peut le basculer dès qu'on y est. Sonner quand même : rien n'avance, et celui qui se détache va fouiller au levier |
+| de l'ombre de la masse à celle de la file | sonner, se cacher voilé sans bouger, puis suivre à pas de loup, dans son ombre, celui qui rentre | 270 px sans abri, on en court 135 : on se défait à mi-chemin, bien en vue. Il rentre à 28 px/s, on va à 31 ; se tenir de 36 à 70 px au sud de lui ; son ombre fait 30 px de large |
+| 2e pas, deux tirées | avancer avec l'ombre ; un seul se détache, plutôt derrière nous : s'écarter | il ôte sa sangle pendant la dernière tirée, à plus de 104 px ; une fois l'ombre posée, il s'en retourne 4 s plus tard |
+| l'aiguille (`BUTE`, 3 tirées) | elle retient la masse tant que le levier (884, 246) n'est pas basculé | le levier est dans l'ombre de la file jusque-là ; on peut le basculer dès qu'on y est. Sonner quand même : rien n'avance ; la première fois, quelqu'un va fouiller au levier |
 | 3e pas, une tirée | deux se détachent, un de chaque côté : l'un vient le long du rail (y 248), l'autre au bord de l'ombre (y 290). Passer sous le premier, ou au-dessus du second | ils partent de plus de 150 px ; ne pas rester entre les deux |
 | 4e pas, trois tirées | toute la foule se redresse d'un coup ; un homme va et vient en travers du chemin (`POSTE`, x 1560, de y 236 à 292). Passer d'un côté quand il est de l'autre | il s'arrête 1,9 s à chaque bout ; à 64 px, même un pas normal ne s'entend pas. Une fois dépassé, il rentre. Personne en travers si l'on est déjà au-delà de x 1440 |
-| la sortie | la crête, x 1862 à 1930 | 1,4 s de soleil en marchant depuis le dernier arrêt |
+| la sortie | la tranchée où la voie passe la crête, x 1862 à 1930, y < 201 | 35 px de soleil, puis l'ombre du premier talus (`TALUS`), qui mène au passage |
 
-- **Celui qui se détache** (`attelage.gardes.ts`) va où l'on a sonné, cherche 1,9 s, rentre. Pendant qu'il ôte sa sangle (3 s), un pas à moins de 130 px l'attire là où il l'entend. De l'ombre de la masse, c'est toujours quelqu'un qu'on peut suivre : lui seul rentre lentement, trois phalènes dans son ombre. Jamais plus de deux dehors. Il sent une lanterne levée ou nue à 58 px, entend un pas à 55 px, un pas de loup à 25. Pris : on se relève à l'ombre, la masse ne recule pas.
+- **Celui qui se détache** (`attelage.gardes.ts`) va à un bras (22 px) de l'endroit où l'on a sonné, cherche 1,4 s, rentre. Pendant qu'il ôte sa sangle (2,2 s), un pas à moins de 130 px l'attire là où il l'entend. De l'ombre de la masse, c'est toujours quelqu'un qu'on peut suivre : lui seul rentre lentement, trois phalènes dans son ombre. Jamais plus de deux dehors. Il sent une lanterne levée ou nue à 58 px, entend un pas à 55 px, un pas de loup à 25. **Immobile et sans flamme (posée, éteinte ou voilée), on n'est jamais pris**, où qu'on soit : il passe autour, à 15 px. Un coup qui ne fait rien avancer ne détache personne (sauf la première fois à l'aiguille) : l'un d'eux se redresse, écoute, et se remet. Pris : on se relève à l'ombre, la masse ne recule pas.
 - **Facultatif** (`flags.vieil_eteigneur = 1`, `weigh(+.35)`), au dernier arrêt, à moins de 50 px de (1776, 292) : pousser sa cloche trois fois (`at_roule`), sonner, frapper trois fois sur les traverses (1782, 271), lever la lanterne deux fois, voiler 0,7 s. Un autre ordre ne fait rien ; s'éloigner de 130 px ou resonner recommence. Passer sans le faire : `-1`, `weigh(-.25)`, au moment de sortir.
+- **Ce que les autres répondent** (`File.tourner`, `saluer`, `retourner`) : à la cloche, tous laissent la sangle et se tournent vers lui, jusqu'au rang d'après la crête ; aux trois coups, la main sur le coeur ; à la lanterne, les cloches se penchent ; au voile, ils s'inclinent et ne se relèvent plus. Si l'on s'éloigne, ils reprennent la sangle.
+- **Par où l'on sort** (`attelage.sortie.ts`) : dès le dernier arrêt, un filet de phalènes longe la file et sort par la tranchée ; passé x 1640, la vue s'y porte 4 s et le corbeau s'y pose. Après l'adieu, ou si on laisse celui qui est tombé, il y en a deux fois et demie plus et il appelle toutes les 7,5 s, cinq fois.
+- **On passe partout** autour de celui qui est tombé, et par-dessus les traverses. Pousser droit contre lui mène de côté (`contourner`).
 - **Rien ne le demande** : l'ordre des gestes est la frise de la masse, de gauche à droite.
 - État : `at_cran` (en tirées, 0 à 7 ; une valeur d'une ancienne partie est ramenée à l'arrêt juste avant, `arret()`), `at_aig`, `at_bute`, `at_vu`, `at_ou` (place dans la file), `at_roule`. Points `start`, `masse`, `file`, `tete` : gardés après chaque pas si l'on est à l'ombre, et recalculés d'après `at_cran`.
 - `flags.fonderie` > 0 : deux de plus au premier rang ; sinon leurs sangles pendent, vides.

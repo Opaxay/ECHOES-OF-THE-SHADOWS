@@ -16,7 +16,7 @@ async function planche(nom: string): Promise<Pixels> {
 let toile: Promise<Toile | null> | null = null, prete: Toile | null = null;
 /** À appeler tôt. Rend null là où il n'y a pas d'images (essais sans navigateur) : la scène se joue quand même, sans rien montrer. */
 export function chargerRond(): Promise<Toile | null> {
-  const noms = ['bas', 'haut', 'treuil', 'treuilh', 'ciel', 'nuages', 'gens'] as const;
+  const noms = ['bas', 'haut', 'treuil', 'treuilh', 'ciel', 'nuages', 'gens', 'cloche', 'clocheh', 'mains'] as const;
   return toile ??= typeof OffscreenCanvas === 'undefined' ? Promise.resolve(null) : Promise.all(noms.map(planche)).then(l => prete = new Toile(Object.fromEntries(noms.map((n, i) => [n, l[i]!])) as unknown as Planches)).catch((e: unknown) => { console.warn(e); toile = null; return null; });
 }
 

@@ -20,7 +20,7 @@ export class Gens {
     // la ruine : ceux qu'on a laissés dans la salle attendent encore quelque chose
     if (f.salle === -1) this.foule('m3', [[1534, 4, 12], [1546, 7, 15], [1558, 3, 10], [1570, 6, 17], [1582, 4, 11], [1594, 8, 14], [1606, 3, 19], [1614, 6, 13]]);
     // la cour : elle à sa fenêtre du bas et lui contre l'appui, ou lui seul, le bras en l'air
-    if (f.cour === 1) { this.seul('vieille', 'vieille', 1870, 2, 'cour', 'attend', 1).z = 25; this.seul('fils', 'fils', 1892, 3, 'cour', 'debout', -1); } else if (f.cour === -1) this.seul('fils', 'fils', 1880, 6, 'cour', 'leve_bras_deux', 1);
+    if (f.cour === 1) { this.seul('vieille', 'vieille', 1870, 2, 'cour', 'attend', 1).z = 25; this.seul('fils', 'fils', 1902, 3, 'cour', 'debout', -1); } else if (f.cour === -1) this.seul('fils', 'fils', 1880, 6, 'cour', 'leve_bras_deux', 1);
     if (f.acteur === 1 || f.salle !== undefined) { const entier = f.acteur === 1; this.acteur = { p: this.seul('acteur', 'acteur', 2018, 7, 'cour', 'attend', 1, entier ? undefined : SANS_TETE), joue: entier ? 'salue_bas' : 'salue_aveugle', dit: false }; }
     if ((f.puits_chien ?? 0) < 0) this.chien = this.seul('couche', 'chien', 408, 3, 'place', 'couche', -1);
   }

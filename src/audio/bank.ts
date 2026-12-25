@@ -125,7 +125,7 @@ export type Matter = 'cuir' | 'bois' | 'metal' | 'terre' | 'tissu';
 export const MATTER: Record<ItemId | PropId, Matter> = {
   balle: 'cuir', chaise: 'bois', cerfvolant: 'tissu', manteau: 'tissu', seau: 'metal', pot: 'terre', bois_cerf: 'bois', cage: 'metal', chandelier: 'metal', branche: 'bois',
   poupee: 'tissu', panier: 'bois', patere: 'bois', tas_puits: 'bois', brasero: 'metal', roue: 'bois', cruche: 'terre', bougie: 'cuir',
-  drap: 'tissu', grand_manteau: 'tissu', manteau_linge: 'tissu', poisson_tole: 'metal', chapeau: 'tissu', echelle_toit: 'bois', barque: 'bois', tas_barque: 'bois', lampe_fenetre: 'metal', tas_niche: 'tissu',
+  drap: 'tissu', grand_manteau: 'tissu', manteau_linge: 'tissu', poisson_tole: 'metal', valet: 'bois', chapeau: 'tissu', echelle_toit: 'bois', barque: 'bois', tas_barque: 'bois', lampe_fenetre: 'metal', tas_niche: 'tissu',
   habit: 'tissu', cloche_petite: 'metal', chale: 'tissu', chariot: 'bois', ratelier: 'bois', grille: 'metal', grille_trou: 'metal', grille_tordue: 'metal', tas_lampiste: 'cuir', tas_fondeur: 'cuir',
   mannequin: 'bois', cerceau: 'bois', cape_theatre: 'tissu', perche: 'bois', lampe_rampe: 'metal', lampe_rampe_mi: 'metal', lampe_rampe_haut: 'metal', grand_cerfvolant: 'tissu', bobine: 'bois', veilleuse: 'metal', geant_bois: 'bois', ailes_bois: 'bois', maison_poupee: 'bois', maison_sans_enfant: 'bois', maison_ombre: 'bois', maison_murs: 'bois',
 };

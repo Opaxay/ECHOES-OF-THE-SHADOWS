@@ -5,7 +5,7 @@
  */
 import type { DrawSprite, SfxId, SfxOpts, Vec2 } from '../core/types';
 import type { Level, Script, World } from './api';
-import { Dedans } from './foyer.dedans';
+import { Dedans, type Touche } from './foyer.dedans';
 import { chargerPieces, type Piece } from './foyer.dessins';
 import { Porte } from './foyer.porte';
 import { FOYER, PLAN as P, VUES } from './foyer.room';
@@ -55,7 +55,7 @@ export default (): Level => {
       if (porte.etat === 'ouverte' && !l.occupe && Math.abs(p.pos.x - P.porte) < 22 && p.pos.y < P.nord + 17 && w.input.move.y < -.3) w.run(entrer());
     },
     onUse(w, id) {
-      if (l.occupe) return; if (id === 'porte') w.run(porte.frapper()); else if (id === 'volets') w.run(dedans!.ouvrir()); else if (id === 'trappe') { if (dedans!.trappe) dedans!.descendre(); else w.run(dedans!.lever()); }
+      if (l.occupe) return; if (id === 'porte') w.run(porte.frapper()); else if (id === 'volets') w.run(dedans!.ouvrir()); else if (id === 'trappe') { if (dedans!.trappe) dedans!.descendre(); else w.run(dedans!.lever()); } else dedans?.toucher(id as Touche);
     },
     onSignal(_, at) { dedans?.signe(at.x, at.y); },
     onPuppetEvent(_, id, ev) { porte.evenement(id, ev); },

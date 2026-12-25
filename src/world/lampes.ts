@@ -1,5 +1,5 @@
 /**
- * LES LAMPES À PIED : on les prend et on les pose comme la lanterne, avec la même touche, et on règle la hauteur de leur flamme.
+ * LES LAMPES À PIED : on les prend et on les pose comme la lanterne, avec la même touche, et on règle la hauteur de leur flamme, posées ou en main.
  * Une seule flamme dans la main. Une main pleine pose ; une main vide prend celle qui est cernée, sinon celle qu'il a devant lui.
  */
 import type { PlacedObject, PropId, RGB, Vec2, Vec3 } from '../core/types';
@@ -18,10 +18,14 @@ const GLOW: { color: RGB; intensity: number } = { color: [1, .76, .46], intensit
 export class Lampe extends Flamme {
   readonly id: string; /** hauteur du mât, qui coulisse */ mast: number = NOTCH[0]; /** l'objet dans le lieu ; null dans la main */ prop: PlacedObject | null = null;
   protected override readonly room = 6;
-  constructor(w: GameWorld, readonly state: Lamp) { super(w); this.id = 'lampe:' + state.id; this.mast = state.carried ? NOTCH[0] : NOTCH[state.notch]; this.power = state.lit ? 1 : 0; this.settleIn(); this.sync(); }
+  constructor(w: GameWorld, readonly state: Lamp) { super(w); this.id = 'lampe:' + state.id; this.mast = NOTCH[state.notch]; this.power = state.lit ? 1 : 0; this.settleIn(); this.sync(); }
+  /** En main elle garde sa hauteur : l'ombre qu'on voit en la portant est celle qu'elle fera posée. */
+  protected override get lift() { return this.mast - NOTCH[0]; }
+  /** le modèle du cran où elle est, même pendant que le mât coulisse */
+  get model(): PropId { return MODEL[this.state.notch]!; }
   protected foot(): Vec3 { const { x, y, z } = this.state.pos; return { x, y, z: z + this.mast }; }
   protected glow() { const l = this.state; return { radius: l.radius ?? this.w.room.reach ?? LANTERN.radius, color: l.color ?? GLOW.color, intensity: l.intensity ?? GLOW.intensity }; }
-  update(dt: number) { this.mast = damp(this.mast, this.state.carried ? NOTCH[0] : NOTCH[this.state.notch], 11, dt); this.place(dt); this.sync(); }
+  update(dt: number) { this.mast = damp(this.mast, NOTCH[this.state.notch], 11, dt); this.place(dt); this.sync(); }
   /** Le pied suit la flamme : il descend de la main au sol avec elle. */
   body(at: Vec3 = this.shown): Omit<PlacedObject, 'uid'> { const m = this.mast, i = NOTCH.reduce((b, h, k) => (Math.abs(h - m) < Math.abs(NOTCH[b]! - m) ? k : b), 0); return { model: MODEL[i]!, pos: { x: at.x, y: at.y, z: Math.max(0, at.z - m) }, yaw: 0, flip: 0, castsShadow: false, visible: true }; }
   private sync() {
@@ -54,9 +58,9 @@ export class Lampes {
   key() { const had = this.w.inHand; if (had) had.put(); else this.next?.take(); }
   /** « Use » sur une lampe cernée : on la prend, en posant d'abord ce qu'on tient ; éteinte, on l'allume à la flamme qu'on porte. */
   use(id: string) { const w = this.w, c = this.get(id); if (!c) return; if (!c.state.lit && w.canKindle) { w.hero.play('use', .35, () => { c.light(); }); return; } w.inHand?.put(); c.take(); }
-  /** Un cran de manivelle, vers le haut ou vers le bas. */
+  /** Un cran de manivelle, vers le haut ou vers le bas ; en main aussi, d'un tour de poignet. */
   turn(id: string, d: number) {
-    const w = this.w, c = this.get(id); if (!c) return; const n = c.state.notch + d, at = c.state.pos; w.hero.play('push_rotate', .25);
+    const w = this.w, c = this.get(id); if (!c) return; const n = c.state.notch + d, at = c.state.carried ? w.player.pos : c.state.pos; if (!c.state.carried) w.hero.play('push_rotate', .25);
     if (n < 0 || n > 2) { w.sfx('item_refuse', at, { of: 'lampe_rampe', gain: .4 }); return; } c.state.notch = n as Lamp['notch']; w.sfx('item_rotate', at, { of: 'lampe_rampe', rate: .9 + n * .12 }); w.noise(at, 18);
   }
 }

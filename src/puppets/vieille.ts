@@ -46,6 +46,11 @@ const anims: Record<string, Anim> = {
     [1.75, { ...tient, m1x: 12, m1y: 11.4, tete: -10, cou: 6, k1: 0.3 }], [2.05, { m1y: 11 }], [2.5, { m1x: 12, m1y: 2.6, by: -0.4, bust: 4, tete: -4 }], [2.62, { m1x: 12, m1y: 2.6 }], [3.15, { m1x: 11.6, m1y: 12.4, by: 1.2, bust: -1, tete: -12 }],
     [4.6, { m1x: 12, m1y: 11.6, by: 0.8 }], [7, { m1x: 13, m1y: 8, bust: 3, dos: 13, tete: -9 }], [7.5, { m1x: 12.4, m1y: 10.4, bust: 1, dos: 11, tete: -11 }], [10, { m1x: 13, m1y: 8, bust: 3, dos: 13, tete: -8, prise: 1, by: 0.4 }],
   ], { reprise: 5, fondu: 0.4, evts: [{ t: 0.66, nom: 'prend' }, { t: 1.65, nom: 'leve' }, { t: 3.05, nom: 'leve' }], plus: (t, q) => { q.trem = 0.5 * lisse(4.4, 7, t); q.rf = 0.5; } }),
+  // On touche à sa lampe : les deux mains autour, elle la garde contre elle. Puis elle regarde là-bas, comme pour dire à qui elle est.
+  garde_lampe: cles(5.4, false, [
+    [0, accoudee], [0.12, { ep: 1.4, tete: -2 }, 'choc'], [0.6, { c1: 1, c2: 1, t1x: L + 2.6, t1y: 6.6, a1: -14, o1: 0.36, t2x: L - 3, t2y: 4, a2: 60, o2: 0.24, bust: 22, dos: 21, by: -1.4, bx: -5.6, cou: 17, tete: 14, ep: 0.6 }], [1.9, { tete: 17, bust: 23 }],
+    [2.5, { tete: -8, cou: 10, bust: 17, dos: 15, by: -0.6, ep: 0 }], [4.2, { tete: -6, bust: 16.4 }], [4.7, { c1: 1, t1x: 9, t1y: 1.6, t2x: 5, t2y: 1.6, a1: 88, a2: 92, tete: 0 }], [5.4, accoudee],
+  ], { fondu: 0.25 }),
   // Elle n'attend plus, ou bien elle rentre se coucher : le geste est le même. Il accroche au milieu, elle finit d'un coup sec.
   tire_rideau: cles(3.4, false, [
     [0, accoudee], [0.2, { rid: 0 }], [0.6, { ...droite, bust: 5, c1: 1, t1x: 11, t1y: 23, a1: 40, k1: 0.4, tete: 0, rid: 0.09 }], [0.95, { t1x: R - 3.4, t1y: 25.6, a1: 70, o1: 0.5, bust: 15, bx: -1.6, tete: -6, rid: 0.09 }], [1, { bord: 0 }], [1.1, { o1: 0, bord: 1, t1x: R - 3.6, rid: 0.09 }], [1.75, { t1x: 7.4, t1y: 25, bust: 0, bx: -4.6, a1: 20, tete: 4 }], [2.05, { t1x: 7, t1y: 25, k1: 0.4 }], [2.2, { bord: 1, rid: 0.5 }],

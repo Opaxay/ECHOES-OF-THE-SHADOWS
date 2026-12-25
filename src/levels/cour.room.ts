@@ -25,11 +25,11 @@ export const PLAN = {
   /** `z` : d'où part sa lumière, un peu sous la flamme dessinée ; toutes les taches du drap sont réglées sur cette hauteur */
   vieille: { x: 309, scale: 1.15 }, lampe: { x: 328.5, y: 266, z: 61, pied: 47, portee: 330 },
   /** enseigne de tôle sur le flanc de la loge, sous son milieu : le vent la fait passer devant la flamme. Au repos son ombre s'arrête juste avant celle de l'homme */
-  enseigne: { x: 349, y: 245, z: 55 },
+  enseigne: { x: 348, y: 245, z: 55 },
   /** aile est : un grand mur nu à l'ombre, face à la loge */
   est: { x0: 704, y: 240, z: 134 },
   /** la cale : la barque glisse d'est en ouest, derrière le drap */
-  rail: { y: 148, x0: 402, x1: 696 }, barque: { depart: 664, butee: 630, place: 470, /** sur ses rouleaux */ z: 5, pont: 14 },
+  rail: { y: 148, x0: 402, x1: 696 }, barque: { depart: 664, butee: 630, place: 470, /** la cale descend à partir de là : lâchée plus près de sa place, elle y roule toute seule */ pente: 560, /** sur ses rouleaux */ z: 5, pont: 14 },
   /** ce que la rue a dressé en travers de la cale, retenu par une corde passée sur le mât */
   panneaux: { x0: 534, x1: 598, y: 156, z: 80 },
   treuil: { x: 652, y: 234 }, taquet: { x: 641, y: 275 },
@@ -37,6 +37,8 @@ export const PLAN = {
   corde: { ax: 474, ay: 236, bx: 342, by: 188, z: 71 },
   /** passage voûté de la maison du fond, à l'est : on sort par là */
   voute: { x0: 641, x1: 681, z: 45 },
+  /** portemanteau nu devant le grand mur, le chapeau dessus. `z` : son sommet, la hauteur du col du manteau */
+  valet: { x: 748, y: 254, z: 40 },
   /** pierre basse au pied du mur de l'aile est */
   pierre: { x0: 772, x1: 806, y0: 266, y1: 284, z: 16 },
 } as const;

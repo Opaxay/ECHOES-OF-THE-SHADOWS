@@ -9,6 +9,7 @@ import { TROU, VUES } from './foyer.room';
 import { GROUPES, ImageVille } from './murs.image';
 import { PLAN as MURS } from './murs.room';
 import { VILLE } from './murs.ville';
+import { image } from './puits.dessins';
 import { PORTE_X, empreinte } from './seuil.dessins';
 import { pendant } from './seuil.echos';
 import { HAUTEURS, PLAN as P, SEUIL } from './seuil.room';
@@ -16,6 +17,14 @@ import { HAUTEURS, PLAN as P, SEUIL } from './seuil.room';
 const S = SEUIL.spawn, MUR = P.mur, T = P.trappe, V = S.volets!, BORD = { x: (T.x0 + T.x1) / 2, y: T.y1 + 10 }, G = MURS.gradins.ville;
 /** Ce que le corbeau a pris, ou qui attend plus bas : jamais ici. */
 const AILLEURS = ['balle', 'cerfvolant', 'manteau', 'chaise'];
+/** Le petit théâtre, son lit, la niche : on y pose la main, et la maison se souvient de quelque chose, une fois. */
+const SCENE = { y: P.theatre.y1 - 5, z: P.theatre.z + 7, x0: 193, x1: 224 }, TOUCHES = { theatre: { x: 208, y: P.theatre.y1 + 6, r: 24 }, lit: { x: P.lit.x1 + 4, y: 176, r: 22 }, niche: { x: P.niche.x, y: MUR + 16, r: 22 } } as const;
+/** D'où sa lampe, tenue, dessine la bonne ombre au fond de la niche. */
+const JUSTE = { x: 420, y: 190 };
+export type Touche = keyof typeof TOUCHES;
+/** Deux figures de carton noir sur leur tige. `n` : ce qui en dépasse encore du rideau. */
+const carton = (l: string[], n = 9) => image(l[0]!.length, l.length, (x, z) => { const c = l[l.length - 1 - z]![x]; return x < n && c !== '.' ? { c: c === 'b' ? [120, 74, 60] : [26, 16, 34] } : null; });
+const GRAND = ['..kkk..', '..kkk..', '...kk..', '.kkkkk.', 'kkkkkk.', 'k.kkk.k', 'k.kkk.k', '..kkkk.', '..kkkk.', '..k..k.', '...b...', '...b...'], PETIT = ['.kkk.', '.kkk.', '..k..', 'kkkk.', '.kk.k', '.kk..', '.k.k.', '..b..', '..b..'], TEND = ['.kkk.', '.kkk.', '..k.k', '.kkk.', 'k.k..', '.kk..', '.k.k.', '..b..', '..b..'];
 
 export class Dedans {
   volets = false; trappe = false;
@@ -36,7 +45,7 @@ export class Dedans {
     this.traces = pas(w.traces.data.pas_seuil); w.extraSprites.push(...this.traces);
     // la troisième place : ce que notre lampe n'éclaire pas
     w.lights.push(this.absent = { id: 'absent', pos: { x: P.place.x, y: P.place.y - 4, z: 12 }, radius: 56, color: [-1, -.86, -.62], intensity: 0, flicker: 0, castsShadow: false }, this.jour = { id: 'ville', pos: { x: 818, y: MUR + 12, z: 62 }, radius: 120, color: [1, .64, .28], intensity: 0, flicker: .06, castsShadow: false });
-    w.hotspots.push({ id: 'volets', x: V.x, y: V.y - 2, r: 32, enabled: true, hint: true }, { id: 'trappe', x: BORD.x, y: BORD.y - 6, r: 30, enabled: true, hint: true });
+    w.hotspots.push({ id: 'volets', x: V.x, y: V.y - 2, r: 32, enabled: true, hint: true }, { id: 'trappe', x: BORD.x, y: BORD.y - 6, r: 30, enabled: true, hint: true }, ...(Object.keys(TOUCHES) as Touche[]).map(id => ({ id, ...TOUCHES[id], enabled: true })));
     if ((f.seuil ?? 0) < 0) this.suie(); const table = P.place.x + 17;
     this.mere = w.puppet('mere', { kind: 'mere', x: ou === 'dedans' ? PORTE_X - 26 : table, screenId: 'mur', anim: 'marche', facing: -1, alpha: ou === 'dedans' ? 0 : 1, eyes: .5 });
     if (ou === 'dedans') w.run(this.rentrer(table)); else this.asseoir(); if (ou !== 'dedans') this.rouvrir(); if (ou === 'trappe') this.trou(); this.ville = new ImageVille(w);
@@ -47,10 +56,34 @@ export class Dedans {
     for (const x of but) { setAnim(m, 'marche'); m.allure = 1.4; while (m.x > x) { m.x -= 29 / 60; if ((foulee -= 1 / 60) < 0) { foulee = .44; this.l.son('step_cloth', { x: m.x, y: MUR }, .3, 1.1); } yield 0; } m.allure = 1; if (x !== table) { setAnim(m, 'debout'); m.lookAt = { x: x - 12, z: 26 }; yield 1.6; this.l.son('mother_breath', { x: m.x, y: MUR }, .6, .85); yield 2.4; m.lookAt = undefined; } }
     this.asseoir();
   }
-  private asseoir() { const m = this.mere!; m.facing = -1; setAnim(m, 'caresse'); m.lookAt = { x: P.place.x, z: 24 }; }
+  private asseoir() { const m = this.mere!; m.facing = -1; setAnim(m, 'caresse'); this.regarde(P.place.x, 24); }
+  /** Assise, elle lève les yeux vers ce qu'on touche ; ailleurs dans son histoire, elle a mieux à faire. */
+  private regarde(x: number, z: number) { const m = this.mere!; if (m.anim === 'caresse') m.lookAt = { x, z }; }
   /** Ce qui est resté d'elle au fond du foyer, le jour où elle a fui. */
   private suie() {
     const w = this.w, q = w.puppet('suie', { kind: 'mere', x: S.mere_atre!.x - 6, z: 8, screenId: 'mur', anim: 'glisse_au_sol', facing: 1, scale: .78, alpha: 1, eyes: 0, dread: .8 }); q.animTime = 4.9; const r = typeof createImageBitmap === 'undefined' ? null : empreinte(q); w.removePuppet('suie'); if (r) w.extraSprites.push(r);
+  }
+
+  // ───── ce qu'on touche ─────
+  toucher(id: Touche) { const m = { theatre: this.jouer, lit: this.border, niche: this.porter }[id]; this.w.run(m.call(this)); }
+  /** Deux figures montent sur la scène. La grande s'en va. La petite tend la main vers le rideau, puis plus rien. */
+  private *jouer(): Script {
+    const w = this.w, p = w.player, l = this.l; l.occupe = p.frozen = true; yield* l.aller(P.theatre.x0 + 24, P.theatre.y1 + 12); p.facing = 'n'; p.anim = 'push_rotate'; yield .35; l.son('touch', p.pos, .7);
+    const g: DrawSprite = { frame: carton(GRAND), x: 204, y: SCENE.y, z: SCENE.z - 12 }, e: DrawSprite = { frame: carton(PETIT), x: 213, y: SCENE.y, z: SCENE.z - 9 }; const tic = (r = 1) => l.son('item_rotate', { x: g.x, y: MUR }, .22, r); w.extraSprites.push(g, e);
+    yield* pendant(.4, k => { g.z = SCENE.z - Math.round(12 * (1 - k)); e.z = SCENE.z - Math.round(9 * (1 - k)); }); tic(); p.anim = null; yield .9; e.x = 207; g.x = 212; tic(1.1); yield .5;
+    for (let x = 212; x < SCENE.x1 + 4; x++) { g.x = x; g.z = SCENE.z + (x & 1); g.frame = carton(GRAND, SCENE.x1 + 4 - x); if (x % 3 === 0) tic(.9 + .02 * (x % 5)); yield .11; } g.alpha = 0; yield .5; e.frame = carton(TEND); tic(1.3); yield 1.9; e.frame = carton(PETIT); yield .7;
+    yield* pendant(.6, k => { e.z = SCENE.z - Math.round(9 * k); }); w.extraSprites = w.extraSprites.filter(q => q !== g && q !== e); l.occupe = p.frozen = false;
+  }
+  /** La main sur la couverture : elle fredonne ; au mur, il se couche, tire la couverture, et s'endort. */
+  private *border(): Script {
+    const w = this.w, p = w.player, l = this.l, m = this.mere!; l.occupe = p.frozen = true; yield* l.aller(P.lit.x1 + 9, 178); p.facing = 'w'; p.anim = 'kneel'; yield .7; l.son('sheet_off', { x: 70, y: 176 }, .35, .8);
+    const q = w.puppet('dormeur', { kind: 'enfant', x: 74, z: P.lit.z, screenId: 'mur', anim: 's_allonge', animTime: .7, facing: -1, alpha: 0, eyes: 0 }); l.son('mother_hum', { x: m.x, y: MUR }, .8); this.regarde(90, 24); yield* pendant(.6, k => { q.alpha = k; }); yield .6; l.son('sheet_off', { x: 70, y: 176 }, .25, .7); yield 4.4;
+    yield* pendant(1.8, k => { q.alpha = 1 - k; }); w.removePuppet('dormeur'); this.regarde(P.place.x, 24); p.anim = 'rise'; yield .7; p.anim = null; l.occupe = p.frozen = false;
+  }
+  /** Les figures de la niche : il recule d'un pas, sa lampe à la main, et leur ombre se met en place toute seule. Elle la voit aussi. */
+  private *porter(): Script {
+    const w = this.w, p = w.player, l = this.l, m = this.mere!; l.occupe = p.frozen = true; yield* l.aller(JUSTE.x, JUSTE.y); p.facing = 'n'; yield .8;
+    this.regarde(P.niche.x, P.niche.z0 + 18); l.son('mother_breath', { x: m.x, y: MUR }, .45, .85); yield 1.1; l.son('child_laugh', { x: P.niche.x, y: MUR }, .22, .94); yield 2; this.regarde(P.place.x, 24); yield .4; l.occupe = p.frozen = false;
   }
 
   // ───── les volets ─────

@@ -2,12 +2,13 @@
  * LA PORTE, VUE DE DEHORS (docs/SPOILERS_HISTOIRE.md §6, épisode 7). Frapper, puis rester.
  * Ce n'est pas une énigme : rien n'est à trouver, rien n'est puni. Bouger ne fait que remettre à plus tard.
  */
-import type { Puppet } from '../core/types';
+import type { DrawSprite, Puppet } from '../core/types';
 import { CONTACT } from '../puppets/contacts';
 import { setAnim } from '../puppets/index';
 import type { Script } from './api';
 import type { Lieu } from './foyer';
 import { PLAN as P } from './foyer.room';
+import { image } from './puits.dessins';
 import { pendant } from './seuil.echos';
 
 const N = P.nord, C = P.porte, borne = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -17,10 +18,21 @@ const PLACE = { x: C - 30, y: N + 17 }, LAMPE = { x: C - 12, y: N + 42 };
 export const HOMME = 1.5;
 /** Secondes sans bouger avant chaque poussée ; la dernière attente est celle où rien ne vient. */
 const CALME = [3.2, 3.9, 4.6, 5.4], POUSSEE = 2.3, FORCE = [1, .78, .55, .4];
+/** Lui et elle, chacun un peu en deçà du bois : entre les deux, le jour de la porte. */
+const ECART = 5;
+/**
+ * LE JOUR DE LA PORTE, 0..1 : un fil quand on la serre, une main de lumière quand plus personne ne pousse. C'est lui qui dit pourquoi elle s'ouvre :
+ * il s'élargit tant qu'on ne bouge pas, il se pince dès que l'un des deux pousse.
+ */
+const JOURS = Array.from({ length: 8 }, (_, i) => image(9, 68, (x, z) => {
+  // les planches ne joignent pas droit : le bord du jour suit leurs défauts, et il meurt en haut et en bas
+  const demi = (i / 2 + .5) * Math.sqrt(borne(Math.min(z + 1, 68 - z) / 14)) + (i > 1 ? .5 * Math.sin(z * .21 + 2 * Math.sin(z * .09)) : 0), d = Math.abs(x - 4); if (d > demi || (!i && z * 7 % 11 < 3)) return null;
+  return { c: !i ? [226, 138, 70] : d > demi - 1 && i > 1 ? [238, 156, 78] : d > demi - 2 && i > 4 ? [255, 214, 140] : [255, 244, 210], e: 1 };
+}));
 
 export class Porte {
   etat: 'close' | 'frappe' | 'tient' | 'cede' | 'ouverte' = 'close';
-  private nous: Puppet | null = null; private elle: Puppet | null = null; private vague = 0; private calme = 0; private elan = 0; private presence = 0; private la = true; private veut = false; private depuis = 0; private tu = false; private loin = 0;
+  private nous: Puppet | null = null; private elle: Puppet | null = null; private vague = 0; private calme = 0; private elan = 0; private presence = 0; private la = true; private veut = false; private depuis = 0; private tu = false; private loin = 0; private jour = 0; private fil: DrawSprite = { frame: JOURS[0]!, x: C, y: N + 1, z: 1, alpha: 0 };
   constructor(private readonly l: Lieu) {}
   private get w() { return this.l.w; }
   /** Elle nous a suivis, elle nous a dépassés : elle est rentrée la première, et elle a refermé. */
@@ -39,7 +51,7 @@ export class Porte {
     yield* this.l.aller(PLACE.x, PLACE.y); p.facing = 'n';
   }
   private ombre() {
-    const w = this.w; this.nous ??= w.puppet('nous', { kind: 'passeur', x: C - CONTACT.porteHomme, screenId: 'facade', anim: 'debout', facing: 1, scale: HOMME, alpha: 0, eyes: 0 }); this.nous.mue = borne(w.grace * 1.3, -1, 1); this.la = true;
+    const w = this.w; this.nous ??= w.puppet('nous', { kind: 'passeur', x: C - CONTACT.porteHomme - ECART, screenId: 'facade', anim: 'debout', facing: 1, scale: HOMME, alpha: 0, eyes: 0 }); this.nous.mue = borne(w.grace * 1.3, -1, 1); this.la = true;
   }
   private *deux(): Script { const p = this.w.player; p.anim = null; yield 0; p.anim = 'knock'; setAnim(this.nous!, 'frappe_deux', { relance: true }); yield 1.5; p.anim = null; }
   /** Deux, et deux. Le second geste est au joueur ; s'il ne vient pas, la main se lève quand même : elle sait. */
@@ -47,7 +59,7 @@ export class Porte {
     const w = this.w, p = w.player; this.etat = 'frappe'; this.l.occupe = p.frozen = true; this.veut = false; this.depuis = Infinity;
     this.taire();
     w.camera.focus = { x: C - 26, y: N - 34 }; yield* this.placer(); this.ombre(); yield 1.5; this.depuis = this.l.t; yield* this.deux(); let a = 0; yield () => (a += 1 / 60) > 5 || (this.veut && a > .45); this.depuis = Infinity; yield* this.deux(); yield 2.1;
-    this.elle = w.puppet('elle', { kind: 'mere', x: C + CONTACT.porteMere, screenId: 'facade', anim: 'tient_porte', facing: -1, alpha: 0, eyes: 0 }); this.pousser(0); yield 1.3; this.etat = 'tient'; this.vague = 1; this.calme = 0; this.l.occupe = p.frozen = false;
+    this.elle = w.puppet('elle', { kind: 'mere', x: C + CONTACT.porteMere + ECART, screenId: 'facade', anim: 'tient_porte', facing: -1, alpha: 0, eyes: 0 }); this.pousser(0); yield 1.3; this.etat = 'tient'; this.vague = 1; this.calme = 0; this.l.occupe = p.frozen = false;
   }
   /** Tout son poids, de l'autre côté. Il glisse d'un rien. */
   private pousser(i: number) {
@@ -61,8 +73,14 @@ export class Porte {
     const w = this.w, p = w.player.pos, q = w.lantern.pos, d = q.y + 6 - p.y; this.la = !w.lantern.carried && d > 8 && p.y > N + 6; if (!this.la) return;
     const x = p.x - (q.x - p.x) * (p.y - N) / d, but = Math.min(C - 37, x); this.la = Math.abs(x - but) < 30; n.x += (but - n.x) * Math.min(1, dt * 5);
   }
+  private eclairer(dt: number) {
+    const e = this.elle, n = this.vagues, base = (this.vague - 1) / n, k = !e || this.etat === 'ouverte' ? 0 : this.etat === 'cede' ? e.anim === 'desserre_ouvre' ? 1 : .8 : this.elan > 0 || this.etat !== 'tient' ? .02 : .14 + .62 * (base + borne(this.calme / CALME[Math.min(this.vague - 1, 3)]!) / n);
+    this.jour += (k - this.jour) * Math.min(1, dt * (k < this.jour ? 12 : 3.5)); if (this.etat === 'ouverte') this.jour = 0; const i = Math.round(this.jour * 7), f = this.fil; f.frame = JOURS[Math.max(0, i)]!; f.alpha = e && this.jour > .005 ? 1 : 0;
+    if (!this.w.extraSprites.includes(f)) this.w.extraSprites.push(f);
+  }
+  private get vagues() { return (this.w.flags.seuil ?? 0) < 0 ? 4 : 3; }
   update(dt: number) {
-    const w = this.w, p = w.player, l = this.l; if (l.t > this.depuis + .1 && w.input.pressed('use')) this.veut = true;
+    this.eclairer(dt); const w = this.w, p = w.player, l = this.l; if (l.t > this.depuis + .1 && w.input.pressed('use')) this.veut = true;
     const n = this.nous, e = this.elle; if (n && this.etat === 'ouverte') this.suivre(n, dt); this.presence = borne(this.presence + (n && this.la ? dt : -dt) / .9); if (n) n.alpha = this.presence; w.ownShadow = 1 - this.presence;
     if (e && this.etat !== 'ouverte') e.alpha = borne(e.alpha + dt / .35); l.coeur = this.etat === 'close' ? 1 : this.etat === 'cede' ? 1.25 : 1 + .06 * this.vague;
     if (this.elan > 0 && (this.elan -= dt) <= 0 && this.etat !== 'cede' && e && n) { e.allure = 1; setAnim(e, 'tient_porte', { fondu: .7 }); if (this.etat === 'tient') setAnim(n, 'front_porte'); }
@@ -70,8 +88,8 @@ export class Porte {
     this.la = Math.abs(p.pos.x - C + 12) < 46 && p.pos.y < N + 38; this.loin = this.la ? 0 : this.loin + dt; this.taire(this.loin < 2.5); const m = w.input.move, bouge = Math.hypot(m.x, m.y) > .25 || Math.hypot(p.vel.x, p.vel.y) > 6;
     // pousser, c'est lui donner raison : elle pousse aussi, et on attend d'autant plus
     if (this.la && m.y < -.4 && this.elan <= 0) { this.calme = 0; this.pousser(this.vague); return; }
-    if (this.elan > 0) return; this.calme = this.la && !bouge ? this.calme + dt : 0; const vagues = (w.flags.seuil ?? 0) < 0 ? 4 : 3;
-    if (this.calme < CALME[Math.min(this.vague - 1, 3)]!) return; this.calme = 0; if (this.vague < vagues) this.pousser(this.vague++); else w.run(this.ceder());
+    if (this.elan > 0) return; this.calme = this.la && !bouge ? this.calme + dt : 0;
+    if (this.calme < CALME[Math.min(this.vague - 1, 3)]!) return; this.calme = 0; if (this.vague < this.vagues) this.pousser(this.vague++); else w.run(this.ceder());
   }
   /** Elle ne pousse plus. */
   private *ceder(): Script {

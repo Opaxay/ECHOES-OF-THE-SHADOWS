@@ -30,7 +30,7 @@ export interface Cloche { p: V; /** axe, de la lèvre vers l'anse */ axe: V; h: 
 export interface Bras { e: V; c: V; m: V; /** où vont les doigts */ d: V }
 /** Une pose. Tête : place, puis tourné de côté, penché vers nous, incliné sur l'épaule. */
 export interface Pose { tete: V; lacet: number; tangage: number; roulis: number; /** épaules : largeur, hauteur, inclinaison, tour du buste */ ep: number; haut: number; penche: number; tour: number; g: Bras | null; d: Bras | null; cloche: Cloche | null; /** la cloche est encore sur sa tête */ coiffe?: boolean | 'fele' }
-export interface Gens { v: Visage; p: Pose }
+export interface Gens { v: Visage; p: Pose; /** quelqu'un qu'on tient devant soi : où est la margelle pour lui, et sa taille */ avec?: { v: Visage; p: Pose; ou: V; ech: number } }
 
 /** distance, matière, et ton propre de la matière à cet endroit (mèches, filets, usure) */
 interface Touche { d: number; q: number; t: number }
@@ -111,7 +111,8 @@ function bras(b: Bras, gr: number, x: number, y: number, z: number, o: Touche) {
   const D = norm(b.d), k = (u: number, l: number): V => [b.m[0] + D[0] * l + u * D[1], b.m[1] + D[1] * l - u * D[0], b.m[2] + D[2] * l]; let h = cap(x, y, z, k(0, .02), k(0, .16), .1, .1); for (const [u, l] of [[-.085, .33], [-.03, .38], [.03, .37], [.08, .31]] as const) h = uni(h, cap(x, y, z, k(u * .8, .15), k(u, l), .036, .03), .02); if (h < o.d) { o.d = h; o.q = Q.peau; o.t = 1; }
 }
 
-export function scene(q: Gens) {
+export function scene(q: Gens): (x: number, y: number, z: number, o: Touche) => void {
+  if (q.avec) { const { ou, ech } = q.avec, F = scene({ v: q.v, p: q.p }), G = scene({ v: q.avec.v, p: q.avec.p }); return (x, y, z, o) => { F(x, y, z, o); const d = o.d, m = o.q, t = o.t, l = Math.sqrt((x - ou[0]) ** 2 + (y - ou[1] - .4) ** 2 + (z - ou[2]) ** 2) - 1.5 * ech; if (l > .3) { if (l < d) o.d = l; return; } G((x - ou[0]) / ech, (y - ou[1]) / ech, (z - ou[2]) / ech, o); o.d *= ech; if (d < o.d) { o.d = d; o.q = m; o.t = t; } }; }
   const { v, p } = q, A = axes(p.lacet, p.tangage, p.roulis), T = p.tete, coiffe: Cloche | null = p.coiffe ? { p: [T[0] - A.y[0] * .52, T[1] - A.y[1] * .52, T[2] - A.y[2] * .52 - .02], axe: A.y, h: 1.24, felee: p.coiffe === 'fele' } : null;
   return (x: number, y: number, z: number, o: Touche) => {
     o.d = 9; o.q = 0; o.t = 1; corps(p, v.graine, x, y, z, o); if (p.g) bras(p.g, v.graine, x, y, z, o); if (p.d) bras(p.d, v.graine + 1, x, y, z, o);
@@ -144,7 +145,7 @@ export function cuire(q: Gens, rot: number, ech: number, S: number, cote: number
     let tot = 0, best = 1; for (let q = 1; q < 11; q++) { tot += n[q]![0]!; if (n[q]![0]! > n[best]![0]!) best = q; } if (tot < S * S * .5) continue; const b = n[best]!, k = (y * cote + x) * 4;
     im.data[k] = Math.round(clamp(b[1]! / b[0]!) * 15) << 4 | Math.round(clamp(b[2]! / b[0]!) * 15); im.data[k + 1] = Math.round(clamp(b[3]! / b[0]!) * 63) * 4; im.data[k + 2] = best * 8; im.data[k + 3] = n[0]![0]! > S * S * .4 ? 192 : 255;
   }
-  masses(im); if (!q.p.coiffe) yeux(im, q, cr, sr, ech, pied); return im;
+  masses(im); if (!q.p.coiffe) yeux(im, q, cr, sr, ech, pied); if (q.avec) yeux(im, q.avec, cr, sr, ech * q.avec.ech, (pied - q.avec.ou[1]) / q.avec.ech, -q.avec.ou[0] / q.avec.ech, false); return im;
 }
 /** Ce qui déborde sur la pierre au lieu de passer derrière : bras, mains, cloche posée. */
 const devant = (mat: number, y: number) => mat === Q.bande || mat === Q.peau && y < .4 || (mat === Q.cloche || mat === Q.creux) && y < .7 || mat === Q.manche && y < .2;
@@ -159,11 +160,11 @@ function masses(im: Pixels) {
   const s = d.slice(); for (let y = 1; y < im.h - 1; y++) for (let x = 1; x < w - 1; x++) { const k = (y * w + x) * 4; if (s[k]! >> 4 < 4) continue; let n = 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) if ((a || b) && s[k + (b * w + a) * 4]! >> 4 >= 4) n++; if (n < 2) d[k] = d[k]! & 15 | 1 << 4; }
 }
 /** Un trait d'ombre sous la paupière lourde, et parfois, d'un côté, une lueur. Rien de blanc. */
-function yeux(im: Pixels, q: Gens, cr: number, sr: number, ech: number, pied: number) {
+function yeux(im: Pixels, q: Gens, cr: number, sr: number, ech: number, pied: number, cote = 0, bouche = true) {
   const { v, p } = q, A = axes(p.lacet, p.tangage, p.roulis), c = im.w / 2; for (const s of [-1, 1]) {
     const e: V = [s * .135, .008 - .022 * (1 - v.oeil), .285]; if (dot(e, [A.x[2], A.y[2], A.z[2]]) < .1) continue; const P = [0, 1].map(i => p.tete[i]! + A.x[i]! * e[0] + A.y[i]! * e[1] + A.z[i]! * e[2]), U = [A.x[0], A.x[1]] as const, l = Math.hypot(...U) || 1;
-    const put = (a: number, b: number, mat: number) => { const X = P[0]! + (U[0] / l * a - U[1] / l * b) / ech, Y = P[1]! + (U[1] / l * a + U[0] / l * b) / ech - pied, x = Math.floor(c + (X * cr + Y * sr) * ech), y = Math.floor(c - (-X * sr + Y * cr) * ech), k = (y * im.w + x) * 4; if (im.data[k + 3] && (im.data[k + 2] === Q.peau * 8 || im.data[k + 2] === Q.cil * 8)) im.data[k + 2] = mat * 8; };
+    const put = (a: number, b: number, mat: number) => { const X = P[0]! - cote + (U[0] / l * a - U[1] / l * b) / ech, Y = P[1]! + (U[1] / l * a + U[0] / l * b) / ech - pied, x = Math.floor(c + (X * cr + Y * sr) * ech), y = Math.floor(c - (-X * sr + Y * cr) * ech), k = (y * im.w + x) * 4; if (im.data[k + 3] && (im.data[k + 2] === Q.peau * 8 || im.data[k + 2] === Q.cil * 8)) im.data[k + 2] = mat * 8; };
     const w = ech > 40 ? ech * .07 : 1; for (let a = -w; a <= w; a += .5) put(a, a * s > .6 * w ? -.6 : 0, Q.cil); if (v.oeil > .3 && v.lueur[s < 0 ? 0 : 1]) put(s * -.2, 0, Q.oeil);
   }
-  const B = [0, 1].map(i => p.tete[i]! - A.y[i]! * .24 + A.z[i]! * .3), X = B[0]!, Y = B[1]! - pied, k = (Math.floor(c - (-X * sr + Y * cr) * ech) * im.w + Math.floor(c + (X * cr + Y * sr) * ech)) * 4; if (im.data[k + 3]) im.data[k + 3] = im.data[k + 3] === 255 ? 254 : 193;
+  if (!bouche) return; const B = [0, 1].map(i => p.tete[i]! - A.y[i]! * .24 + A.z[i]! * .3), X = B[0]!, Y = B[1]! - pied, k = (Math.floor(c - (-X * sr + Y * cr) * ech) * im.w + Math.floor(c + (X * cr + Y * sr) * ech)) * 4; if (im.data[k + 3]) im.data[k + 3] = im.data[k + 3] === 255 ? 254 : 193;
 }

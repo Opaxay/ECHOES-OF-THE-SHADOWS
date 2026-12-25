@@ -116,7 +116,7 @@ class Game {
     // Échap fait d'abord sortir d'un souvenir, puis range l'objet en main ; la pause vient à l'appui suivant
     const handy = (world.inEcho || world.hand.item !== null) && input.pressed('cancel'), lost = input.takeBlur();
     if ((input.pressed('pause') && !handy) || (lost && !this.manual)) { ui.openPause(); return; }
-    if (input.pressed('journal') && !world.player.frozen && !world.inSnuff) { ui.openJournal(world.journal); return; }
+    if (input.pressed('journal') && !world.player.frozen && !world.inSnuff) { world.level.onBook?.(world); ui.openJournal(world.journal); return; }
     world.step(); const parti = world.inSnuff || world.jour.active; if (parti !== this.dark) { this.dark = parti; if (this.dark) ui.settle(); } // rien ne se lit par-dessus une extinction, ni quand il se défait
   }
   draw(alpha = 1) {

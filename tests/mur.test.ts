@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MODELS } from '../src/art/models/index';
 import { createInput } from '../src/input/input';
 import type { Level } from '../src/levels/api';
-import { Mur, type MurOptions } from '../src/levels/mur';
+import { BRAS, Mur, type MurOptions } from '../src/levels/mur';
 import { rectPoly } from '../src/world/geom';
 import { createWorld } from '../src/world/index';
 import { quietAudio } from '../src/world/quiet';
@@ -38,11 +38,16 @@ describe('au mur', () => {
   it('faiblir : il répond de moins en moins, puis plus du tout', () => {
     const { mur: m, pas, va } = scene(); va(1); pas(1); m.faiblit(.4); pas(1); expect(m.v).toBeLessThan(11); expect(m.v).toBeGreaterThan(5); m.faiblit(0); pas(1.5); const x = m.p.x; pas(2); expect(m.p.x).toBe(x); expect(m.p.anim).toBe('debout');
   });
-  it('deux fois : même très vite, deux gestes entiers et un seul signal ; une fois, ou deux fois trop loin, rien', () => {
+  it('deux fois : très vite, ou tenu longtemps, ou de loin en loin, un seul signal ; un seul lever, si long soit-il, n\'en vaut qu\'un', () => {
     const { mur: m, pas, bras } = scene(); let n = 0; m.surSignal = () => { n++; };
-    bras(.05); pas(.05); bras(.05); pas(1.6); expect(n).toBe(1); expect(m.leve).toBe(false); expect(m.p.anim).toBe('debout');
-    pas(3); bras(.6); pas(3); bras(.6); pas(1); expect(n).toBe(1); pas(2); bras(.7); pas(.4); bras(.7); pas(.5); expect(n).toBe(2);
-    pas(3); m.bras = false; bras(.4); pas(.4); bras(.4); pas(1); expect(n).toBe(2);
+    bras(.05); pas(.05); bras(.05); pas(1.6); expect(n).toBe(1); expect(m.leve).toBe(false); expect(m.espere).toBe(false); expect(m.p.anim).toBe('debout');
+    bras(12); expect(n).toBe(1); expect(m.espere).toBe(true); pas(6); expect(m.espere).toBe(true); bras(8); expect(n).toBe(2);
+    pas(1); bras(.6); pas(BRAS.deux + .5); expect(m.espere).toBe(false); bras(.6); pas(1); expect(n).toBe(2); expect(m.espere).toBe(true); bras(.6); expect(n).toBe(3);
+    pas(9); m.bras = false; bras(.4); pas(.4); bras(.4); pas(1); expect(n).toBe(3);
+  });
+  it('là où rien ne doit être muet : une touche sans geste, une borne, et l\'épaule frissonne', () => {
+    const { mur: m, input, pas, va } = scene({ x1: 400 }); const touche = () => { input.inject('use', true); pas(.1); input.inject('use', false); }; touche(); expect(m.p.anim).toBe('debout'); va(1); pas(.3); expect(m.p.anim).toBe('debout'); va(0); pas(1);
+    m.autres = true; touche(); expect(m.p.anim).toBe('tressaille_debout'); pas(2); expect(m.p.anim).toBe('debout'); va(1); pas(.3); expect(m.p.anim).toBe('tressaille_debout'); expect(m.refus).toBe(0); expect(m.p.x).toBe(400);
   });
   it('le script le prend et le rend', () => { const { mur: m, pas, va } = scene(); m.lache(); va(1); pas(1); expect(m.p.x).toBe(400); expect(m.pousse).toBe(1); m.reprend(); pas(1); expect(m.p.x).toBeGreaterThan(410); });
 });

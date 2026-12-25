@@ -37,6 +37,14 @@ const anims: Record<string, Anim> = {
   montre_du_doigt: cles(4, false, [
     [0, { tete: 6 }], [0.2, { bust: -6, tete: 0, ep: 1.6, m2x: 6, m2y: -6 }], [0.5, { bust: 9, by: 24.8, m1x: 15, m1y: -8, a1: 0, k1: 0.3, o1: 0.13, doigt: 1, tete: 16, m2x: 3.4, m2y: -6, a2: -70, o2: 0.1, ep: 1, f1x: 5, f2x: -4.6 }, 'choc'], [1.4, { bust: 7, m1x: 14.2, m1y: -8.8 }], [1.7, { bust: 13, m1x: 15.6, m1y: -7.6 }, 'choc'], [2.4, { bust: 5, m1x: 14 }], [2.62, { bust: 14, m1x: 15.8, m1y: -7.4 }, 'choc'], [4, { bust: 1, m1x: 14, m1y: -9, tete: 16, bx: -1.4 }],
   ], { fondu: 0.2, evts: [{ t: 0.45, nom: 'crie' }] }),
+  // Elle ne chasse personne : elle dit « derrière toi ». La main à la bouche, puis le bras par-dessus lui, et la tête qui va de l'un à l'autre ; l'autre main l'appelle, paume ouverte. Il ne se tourne pas : le bras retombe.
+  previent: cles(7.6, false, [
+    [0, { tete: 10 }], [0.3, { bust: -7, dos: 4, cou: 2, tete: -4, ep: 2, m2x: 4.4, m2y: 3.4, a2: -150, o2: 0.5, k2: 1, by: 25.2 }, 'choc'], [0.95, { bust: -5, tete: -3, ep: 1.4, m2x: 4.4, m2y: 3.4, m1x: 2.6, m1y: -16.4 }],
+    [1.35, { m2x: 10.4, m2y: -12.4, a2: 20, o2: 1, k2: 0.4, bust: 14, dos: 9, tete: 22, ep: 0, f1x: 2, f1y: 1.6 }], [1.5, { f1x: 6.4, f1y: 0, bx: 2, by: 24.6 }], [1.55, { m1x: 8, m1y: -4, a1: -10, k1: 0.6, o1: 0.13 }], [1.85, { m1x: 16.4, m1y: -2.6, a1: 24, k1: 0.2, o1: 0.13, doigt: 1, tete: 6, bust: 17 }, 'choc'],
+    [2.5, { m1x: 16, m1y: -3, tete: 7 }], [2.75, { tete: 28, m2x: 9.6, m2y: -11 }], [2.95, { m2x: 10.4, m2y: -14 }, 'choc'], [3.15, { m2y: -11 }], [3.35, { m2x: 10.4, m2y: -14, tete: 29 }, 'choc'], [3.5, { m1x: 15, m1y: -3.4 }],
+    [3.75, { tete: 5, m1x: 17, m1y: -2, bust: 21, bx: 3 }, 'choc'], [4.6, { tete: 5, m1x: 16.6, m1y: -2.6, bust: 20 }], [4.9, { tete: 28, doigt: 1 }], [5.2, { m1x: 15, m1y: -5, a1: 24, m2x: 10.4, m2y: -13, o2: 1 }],
+    [6.3, { m1x: 5, m1y: -15.4, a1: 20, k1: 1, o1: 0.4, doigt: 0, m2x: 5, m2y: -15, a2: 10, o2: 0.3, k2: 1, bust: 8, bx: 1, tete: 26 }], [7.6, { bust: 6, dos: 12, tete: 31, cou: 11, bx: 1, by: 24.8, f1x: 6.4 }],
+  ], { fondu: 0.25, evts: [{ t: 0.28, nom: 'voit' }, { t: 1.8, nom: 'montre' }] }),
   recule: cles(2.6, false, [
     [0, { tete: 10 }], [0.12, { bust: 8, by: 24.6 }], [0.36, { bust: -14, dos: -2, tete: 12, ep: 2, m1x: 13, m1y: 1, a1: -50, o1: 1, k1: 0.4, m2x: 8, m2y: -1, a2: -50, o2: 0.8, by: 24.6 }], [0.3, { f2x: -5, f2y: 1.6 }], [0.44, { f2x: -9, f2y: 0 }, 'choc'], [0.56, { f1x: 2, f1y: 0 }], [0.7, { f1x: -1.4, f1y: 1.6 }], [0.84, { f1x: -4.4, f1y: 0 }, 'choc'], [0.9, { bx: -6 }],
     [1, { m2x: 4.4, m2y: 1.4, a2: -30, o2: 0.2, tete: 26, ep: 1 }], [1.6, { bust: -10, m1x: 12.4, m1y: -1, tete: 26 }], [2.6, { bust: -8, m1x: 12, m1y: -3.4, a1: -40, o1: 0.7, m2x: 4.4, m2y: 1.4, tete: 28, bx: -6.4 }],

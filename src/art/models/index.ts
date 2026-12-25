@@ -16,7 +16,7 @@ export const MODELS: Record<ItemId | PropId, VoxelModel> = {
   poupee: props.poupee(), panier: props.panier(), patere: props.patere(), tas_puits: tas_puits(), brasero: props.brasero(),
   roue: props.roue(), cruche: props.cruche(), bougie: props.bougie(),
   echelle_toit: rue.echelle_toit(), tas_barque: tas_barque(), tas_niche: tas_niche(), tas_lampiste: tas_lampiste(), tas_fondeur: tas_fondeur(),
-  barque: rue.barque(), drap: rue.drap(), grand_manteau: rue.grand_manteau(), manteau_linge: rue.manteau_linge(), poisson_tole: rue.poisson_tole(), chapeau: rue.chapeau(), lampe_fenetre: rue.lampe_fenetre(),
+  barque: rue.barque(), drap: rue.drap(), grand_manteau: rue.grand_manteau(), manteau_linge: rue.manteau_linge(), poisson_tole: rue.poisson_tole(), valet: rue.valet(), chapeau: rue.chapeau(), lampe_fenetre: rue.lampe_fenetre(),
   cloche_petite: cloches.cloche_petite(), habit: cloches.habit(), chale: cloches.chale(), chariot: cloches.chariot(),
   ratelier: lampes.ratelier(), grille: lampes.grille(), grille_trou: lampes.grille_trou(), grille_tordue: lampes.grille_tordue(),
   mannequin: theatre.mannequin(), cerceau: theatre.cerceau(), cape_theatre: theatre.cape_theatre(), perche: theatre.perche(),

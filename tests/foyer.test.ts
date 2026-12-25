@@ -72,5 +72,17 @@ describe('le foyer', { timeout: 120_000 }, () => {
     const ici = start('dedans', { traces: { ...w.traces.data } }).w.objects.map(o => o.model as string); for (const id of la) expect(ici.includes(id)).toBe(!['balle', 'cerfvolant', 'manteau', 'chaise'].includes(id));
   });
   it('à la fenêtre rouverte, lever deux fois : on nous répond', () => { const p = start('volets'), { r, w } = p; r.wait(1.5); for (let i = 0; i < 2; i++) { r.press('raise', true); r.wait(.7); r.press('raise', false); r.wait(.5); } const l = w.lights.find(q => q.id === 'ville')!; let bas = 9; for (let i = 0; i < 150; i++) { r.step(1); bas = Math.min(bas, l.intensity); } expect(bas).toBeLessThan(.35); r.wait(2); expect(l.intensity).toBeGreaterThan(.7); });
+  it('entre les deux mains, le jour de la porte : il s\'ouvre quand on ne pousse plus, il se pince dès qu\'on pousse, et c\'est grand ouvert qu\'elle cède', () => {
+    const p = start(), { w, input, r } = p; p.frapper(); const fil = () => { const f = w.extraSprites.find(s => s.frame.surface.albedo.w === 9 && s.frame.surface.albedo.h === 68)!, a = f.frame.surface.albedo.data; let n = 0; for (let y = 30; y < 38; y++) n = Math.max(n, [...a.slice(y * 36, y * 36 + 36)].filter((v, i) => i % 4 === 3 && v).length); return f.alpha ? n : 0; }, x = (id: string) => w.puppets.get(id)!.x;
+    expect(x('elle') - x('nous')).toBeGreaterThan(20); input.injectMove({ x: 0, y: 0 }); r.wait(2.6); const calme = fil(); expect(calme).toBeGreaterThan(1); input.injectMove({ x: 0, y: -1 }); r.wait(.5); expect(fil()).toBe(1); input.injectMove({ x: 0, y: 0 });
+    let large = 0; expect(r.until(() => { const e = w.puppets.get('elle'); if (e?.anim === 'desserre_ouvre') large = Math.max(large, fil()); return p.points.includes('ouverte'); }, 110)).toBe(true); expect(large).toBeGreaterThan(calme + 1);
+  });
+  it('le théâtre, le lit, la niche : chacun répond, autant de fois qu\'on veut, et rend la main', () => {
+    const p = start('dedans'), { w, r } = p; p.libre(); r.until(() => w.puppets.get('mere')!.anim === 'caresse', 20); const niche = () => w.findShape('pere_enfant', 'niche', { x: 382, y: 58, w: 32, h: 40 }), mere = () => w.puppets.get('mere')!;
+    for (const [id, x, y, vu] of [['theatre', 208, 188, () => w.extraSprites.filter(s => s.y === S.theatre.y1 - 5).length === 2], ['lit', 107, 184, () => w.puppets.get('dormeur')?.anim === 's_allonge'], ['niche', 398, 176, () => !!niche() && mere().lookAt?.x === S.niche.x], ['theatre', 208, 188, () => w.extraSprites.filter(s => s.y === S.theatre.y1 - 5).length === 2]] as const) {
+      const n = w.extraSprites.length, regard = mere().lookAt; r.walkTo(x, y, { near: 7 }); r.wait(.3); r.use(id); expect(r.until(vu, 8), id).toBe(true); expect(w.player.frozen, id).toBe(true); expect(p.libre(12), id).toBe(true); expect(w.extraSprites.length).toBe(n); expect(w.puppets.has('dormeur')).toBe(false); expect(mere().lookAt).toEqual(regard);
+    }
+    p.volets(); p.trappe(); expect(p.descendre()).toBe(true);
+  });
   it('la salle est bien celle du premier épisode', () => { const w = start('dedans').w; expect(w.room.screens.slice(0, 2)).toEqual(SEUIL.screens); expect(w.room.solids.length).toBeGreaterThan(SEUIL.solids.length); });
 });

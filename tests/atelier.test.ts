@@ -30,12 +30,23 @@ describe('l\'atelier', { timeout: 60_000 }, () => {
     expect(r.pick('grand_cerfvolant')).toBe(true); r.wait(2); expect(p.sac().sort()).toEqual(['bobine', 'grand_cerfvolant']); expect(p.sortir()).toBe(true); expect(p.gone).toEqual(['porte:start']); expect(w.flags.derniere).toBe(1); expect(w.grace).toBeCloseTo(.2);
   });
   it('un appui bref ne casse rien et n\'enlève rien : sa main cherche, puis on revient', () => {
-    const p = start(), { w, r } = p; r.walkTo(232, 200); for (let i = 0; i < 4; i++) { expect(r.use('main')).toBe(true); r.wait(2); expect(['main_prise', 'lachee', 'fait_semblant']).toContain(p.elle()!.anim); expect(w.player.frozen).toBe(false); }
+    const p = start(), { w, r } = p; r.walkTo(232, 200); for (let i = 0; i < 4; i++) { expect(r.use('main')).toBe(true); r.wait(2); expect(['cede', 'fait_semblant']).toContain(p.elle()!.anim); expect(w.player.frozen).toBe(false); }
     expect(w.flags.derniere).toBeUndefined(); p.prendre(); r.wait(5); expect(w.flags.derniere).toBe(1); p.lacher(); p.prendre(); r.wait(3.4); expect(p.elle()!.anim).toBe('tient');
   });
+  it('la main tenue : le cerf-volant descend cran après cran, le souffle change ; lâchée trop tôt, tout remonte ; reprise en route, on repart de là', () => {
+    const p = start(), { w, r } = p, z = () => w.objects.find(o => o.model === 'grand_cerfvolant')!.pos.z, haut = z(); p.prendre(); r.until(() => p.elle()!.anim === 'cede', 2); const vus = [z()], air = [p.boucles.get('souffle')!.rate!]; for (let i = 0; i < 3; i++) { r.wait(.9); vus.push(z()); air.push(p.boucles.get('souffle')!.rate!); }
+    for (let i = 1; i < 4; i++) { expect(vus[i]!).toBeLessThan(vus[i - 1]! - 2); expect(air[i]!).toBeLessThan(air[i - 1]!); } expect(p.sons.filter(x => x === 'rope')).toHaveLength(3); expect(w.flags.derniere).toBeUndefined();
+    p.lacher(); r.wait(1); const milieu = z(); expect(milieu).toBeGreaterThan(vus[3]! + 3); expect(milieu).toBeLessThan(haut - 2); r.wait(3); expect(z()).toBeCloseTo(haut, 0); expect(p.elle()!.anim).toBe('fait_semblant'); expect(p.sons.filter(x => x === 'rope')).toHaveLength(6);
+    p.prendre(); r.wait(2.2); p.lacher(); r.wait(.4); r.press('use', true); r.wait(2.3); expect(w.flags.derniere).toBe(1); r.wait(1); expect(z()).toBe(0);
+  });
+  it('son ombre bien nette sur le mur, et rien d\'autre : il se met de profil et elle se referme ; ailleurs, il ne bouge pas', () => {
+    const p = start(), { w, r } = p, yaw = () => w.objects.find(o => o.model === 'grand_cerfvolant')!.yaw; r.walkTo(230, 214); expect(r.until(() => yaw() !== 0, 6)).toBe(false); r.walkTo(150, 210, { near: 2 }); expect(r.until(() => yaw() === 4, 6)).toBe(true); expect(w.findShape('cerf_volant', 'chevet', { x: 90, y: 0, w: 120, h: 112 })).toBeNull();
+    expect(r.until(() => yaw() === 0, 6)).toBe(true); expect(w.flags.derniere).toBeUndefined(); r.walkTo(232, 214); p.prendre(); r.wait(5); expect(w.flags.derniere).toBe(1);
+  });
+  it('la bobine ramassée rentre toute seule au sac : rien ne semble encore traîner', () => { const p = start('main'), { w, r } = p; expect(r.pick('bobine')).toBe(true); r.wait(1); expect(w.hand.item).toBeNull(); expect(p.sac()).toEqual(['bobine']); expect(r.pick('grand_cerfvolant')).toBe(true); r.wait(2); expect(p.sac()).toHaveLength(2); expect(p.sortir()).toBe(true); });
   it('d\'où que l\'on vienne au bord du lit, un même appui : on vient s\'agenouiller ; bouger en chemin suffit à renoncer', () => {
     for (const [x, y] of [[214, 200], [223, 200], [250, 204], [262, 184], [292, 192]] as const) {
-      const p = start(), { w, r, input } = p; r.walkTo(x, y, { near: 2 }); input.injectAim(null); r.wait(.5); r.tap('use'); expect(r.until(() => p.elle()!.anim === 'main_prise', 1.6), `${x},${y}`).toBe(true); expect(Math.hypot(w.player.pos.x - P.genoux.x, w.player.pos.y - P.genoux.y)).toBeLessThan(3.1); r.wait(2.4); expect(w.player.anim).toBeNull();
+      const p = start(), { w, r, input } = p; r.walkTo(x, y, { near: 2 }); input.injectAim(null); r.wait(.5); r.tap('use'); expect(r.until(() => p.elle()!.anim === 'cede', 1.6), `${x},${y}`).toBe(true); expect(Math.hypot(w.player.pos.x - P.genoux.x, w.player.pos.y - P.genoux.y)).toBeLessThan(3.1); r.wait(2.4); expect(w.player.anim).toBeNull();
     }
     const p = start(), { w, r, input } = p; r.walkTo(290, 196, { near: 2 }); expect(r.use('main')).toBe(true); r.wait(.4); input.injectMove({ x: 1, y: 0 }); r.wait(.8); input.injectMove({ x: 0, y: 0 }); expect(w.player.pos.x).toBeGreaterThan(290); expect(w.player.anim).toBeNull(); expect(p.elle()!.anim).toBe('fait_semblant');
   });

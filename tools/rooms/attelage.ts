@@ -1,9 +1,10 @@
 /** Peintre du GRAND ÉTEIGNOIR. Cotes : src/levels/attelage.room.ts. Pays : plaine.ts. Lointains : attelage.loin.ts. La masse et la file sont des images du jeu : ici, seulement l'herbe qu'elles ont gardée verte. */
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AIGUILLE, BANDE, BUTOIR, COULOIR, crete, FILE, FOYER, galbe, homme, LARGE, masse, MASSE, MAT, PASSAGE, RAIL, TRAVERSE, voie, voieMorte } from '../../src/levels/attelage.room';
+import { AIGUILLE, BANDE, BUTOIR, COULOIR, crete, FILE, FOYER, galbe, homme, LARGE, masse, MASSE, MAT, PASSAGE, RAIL, TALUS, TOURNE, TRAVERSE, virage, voieMorte } from '../../src/levels/attelage.room';
 import type { Pixels } from '../../src/core/types';
 import { type Mat, Painter, ramp, rng, savePng, saveSurface } from '../paint/kit';
+import { inPoly } from '../../src/world/geom';
 import { haleur } from './attelage.gens';
 import { peindreCiel, peindreLoin, peindreRang } from './attelage.loin';
 import { brins, herbe, lisere, Nuit, TERRE } from './plaine';
@@ -20,6 +21,19 @@ function rails(d: Painter, x0: number, x1: number, f: (x: number) => number, o: 
   for (let x = Math.ceil(x0 / 13) * 13; x < x1; x += 13) { const dy = f(x), biais = (f(x + 6) - f(x - 6)) / 12, j0 = RAIL.nord - 6, j1 = RAIL.sud + 6, s = x * 7.1, court = noise(s, 1, 3) * 3; if (noise(s, 2, 8) < .06 + (o.mort?.(x) ?? 0) * .7) continue; for (let y = j0 + court; y < j1 - court * .5; y++) for (let k = -3; k <= 3; k++) { const X = x + k - (y - (j0 + j1) / 2) * biais * .7, Y = y + dy; pose(Math.round(X), Math.round(Y), { ramp: BOIS, dither: .4 }, k === -3 ? .85 : k === 3 ? .1 : .42 + (noise(k * .9, y * .16, s) - .5) * .5); } }
   for (const r of [RAIL.nord, RAIL.sud]) for (let x = x0; x < x1; x++) { const Y = Math.round(r + f(x)), t = .56 + (noise(x * .09, r, 6) - .5) * .5; pose(x, Y - 1, { ramp: FER, emit: .05 }, o.rouille ? .62 : 1, 2); pose(x, Y, { ramp: FER }, t, 1); pose(x, Y + 1, { ramp: FER }, .12, 0); }
 }
+/** La tranchée par où la voie passe la crête : deux talus de terre fraîche, sombres du côté du passage, un fil de lumière à l'arête. */
+function talus(d: Painter) {
+  const { x: cx, creux, loin } = PASSAGE; for (let x = cx - loin; x <= cx + loin; x++) { const u = Math.abs(x - cx), haut = crete(x), pied = 184 + 9 * smooth(creux, 46, u) + (noise(x * .3, 4, 7) - .5) * 5, flanc = 1 - smooth(52, loin, u); if (u < creux - 2) continue;
+    for (let y = haut; y < pied; y++) { const k = (y - haut) / Math.max(1, pied - haut), n = noise(x * .22 + y * .1, y * .5, 5) - .5, f = flanc * (1 - smooth(.55, 1, k)); if (f <= .04 || noise(x * .9, y * .9, 13) > f * 1.6) continue; d.put(x, y, { ramp: TERRE, dither: .7 }, clamp01(y - haut < 2 ? .95 : .10 + .30 * smooth(creux, 60, u) + .16 * k + n * .34), x < cx ? .5 : -.5, .3, Math.max(0, (pied - y) * .6)); } }
+}
+/** La voie s'en va : elle tourne, ses rails se rapprochent, et le ciel la prend. */
+function tournant(d: Painter) {
+  const pose = (x: number, y: number, m: Mat, t: number, z = 0) => { if (auSol(Math.round(x), Math.round(y))) d.put(Math.round(x), Math.round(y), m, clamp01(t), 0, 1, z); };
+  const loinDe = (u: number) => 1 - .45 * u, N = 900; // ce qui s'éloigne rapetisse
+  for (let i = 0; i <= N; i++) { const u = i / N, [a, b] = virage(u); for (let k = -.45; k < 1.45; k += .03) { const x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k, n = noise(x * .4, y * .4, 4); if (n * Math.min(1, (.95 - Math.abs(k - .5)) * 3) > .3) pose(x, y, { ramp: BALLAST, dither: .7 }, .3 + (noise(x * .7, y * .7, 9) - .4) * .8); } }
+  for (let u = .02; u < 1; u += .078) for (let k = -.34; k <= 1.34; k += .02) { const L = 3 * loinDe(u); for (let e = -L; e <= L; e += .5) { const [a, b] = virage(Math.min(1, Math.max(0, u + e / 120))); pose(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, { ramp: BOIS, dither: .4 }, e < -L + .8 ? .85 : e > L - .8 ? .1 : .38 + (noise(e, k * 9, u * 90) - .5) * .5); } }
+  for (const q of [0, 1] as const) for (let i = 0; i <= N; i++) { const p = virage(i / N)[q]; pose(p.x, p.y + 1, { ramp: FER }, .12); pose(p.x, p.y, { ramp: FER }, .6, 1); pose(p.x, p.y - 1, { ramp: FER, emit: .12 }, 1, 2); }
+}
 export function peindreAttelage() {
   const d = new Painter(LARGE.w, LARGE.h), nuit = new Nuit(LARGE.w, LARGE.h), R = rng(606), dans = (x: number, y: number) => auSol(x, y);
   // 1. le vert : mille ans d'ombre au même endroit
@@ -27,13 +41,14 @@ export function peindreAttelage() {
   const h = haleur('attele_e'); for (let i = 0; i < FILE.n; i++) { const p = homme(0, i); nuit.couche(FOYER, p.x, p.y, 88, 30, (u, z) => { const x = h.ax + Math.round(u), y = h.ay - Math.floor(z); return z < 62 ? Math.abs(u) <= 23 : x >= 0 && y >= 0 && h.data[(y * h.w + x) * 4 + 3]! > 0; }, dans, nuit.mobile); }
   const mat = (u: number, z: number) => Math.abs(u) <= 2.4 || Math.hypot(u, z - MAT.h + 23) < 12.5 || (Math.abs(z - MAT.h + 44) < 1.6 && Math.abs(u) < 9); nuit.couche(FOYER, MAT.x, MAT.y, MAT.h, 14, mat, dans);
   const butoir = (u: number, z: number) => (Math.abs(Math.abs(u) - 11) < 3 && z < 30) || (z > 17 && z < 27 && Math.abs(u) < 17); nuit.couche(FOYER, BUTOIR.x, BUTOIR.y, 30, 18, butoir, dans);
+  for (const t of TALUS) for (let y = 160; y < 270; y++) for (let x = PASSAGE.x - 120; x < PASSAGE.x + 140; x++) if (inPoly(t, x + .5, y + .5) && dans(x, y)) nuit.m[y * LARGE.w + x] = 1;
   // 2. le sol. Derrière la file, la terre : ils sont venus de l'ouest ; devant, personne n'est jamais passé
-  const passe = (x: number, y: number) => { if (y > 250) return 0; const v = voie(x, 200), l = 1 - smooth(homme(0, FILE.n - 1).x - 30, homme(0, FILE.n - 1).x + 40, x); return l <= 0 ? 0 : clamp01((1.25 - Math.abs(y - v - 4) / (25 + 9 * fbm(x * .02, 3, 5))) * 1.5 + (noise(x * .3, y * .3, 12) - .5) * .8) * l; };
+  const passe = (x: number, y: number) => { if (y > 250) return 0; const v = 200, l = 1 - smooth(homme(0, FILE.n - 1).x - 30, homme(0, FILE.n - 1).x + 40, x); return l <= 0 ? 0 : clamp01((1.25 - Math.abs(y - v - 4) / (25 + 9 * fbm(x * .02, 3, 5))) * 1.5 + (noise(x * .3, y * .3, 12) - .5) * .8) * l; };
   herbe(d, { x: 0, y: 0, w: LARGE.w, h: BANDE.y1 }, FOYER, crete, nuit, R, 640, dans, passe); herbe(d, { x: 0, y: BANDE.y1, w: COULOIR.w, h: LARGE.h - BANDE.y1 }, FOYER, () => crete(200), nuit, R, 640, dans, passe);
   // 3. la voie morte, puis la bonne par-dessus, l'aiguille, la tringle
-  const jeune = (x: number) => smooth(1100, 1500, x) * .25;
+  const jeune = (x: number) => smooth(1100, 1500, x) * .25 * (1 - smooth(1560, 1700, x)); // au bout, la voie est entière : c'est par là
   rails(d, AIGUILLE.x, AIGUILLE.x + 200, x => (voieMorte(x) ?? RAIL.sud) - RAIL.sud, { rouille: true, mort: x => .35 + .5 * smooth(AIGUILLE.x + 60, AIGUILLE.x + 200, x) });
-  rails(d, 0, PASSAGE.x + 48, x => voie(x, 0), { mort: jeune });
+  talus(d); rails(d, 0, TOURNE, () => 0, { mort: jeune }); tournant(d);
   for (let x = AIGUILLE.x + 26; x < AIGUILLE.levier.x; x++) { const y = AIGUILLE.tringle; d.put(x, y, { ramp: FER, emit: .04 }, .95, 0, 1, 3); d.put(x, y + 1, { ramp: FER }, .3, 0, .4, 2); if (((x - AIGUILLE.x) % 42) < 5) for (let k = 0; k < 7; k++) d.put(x, y - 2 + k, { ramp: BOIS }, k < 3 ? .8 : .3, 0, .8, Math.max(0, 4 - k)); }
   for (let y = RAIL.sud; y < AIGUILLE.tringle + 1; y++) for (let k = 0; k < 2; k++) d.put(AIGUILLE.x + 26 + k, y, { ramp: FER, emit: .04 }, k ? .3 : .9, 0, 1, 3);
   brins(d, 0, LARGE.w, crete, R);

@@ -33,6 +33,8 @@ export abstract class Flamme {
   /** hauteurs de la flamme : posée, portée, levée ; et la vitesse du bras */
   protected get heights(): readonly [number, number, number] { return [FLAME.put, FLAME.carried, FLAME.raised]; }
   protected get arm() { return 9; }
+  /** ce qu'un mât ajoute sous la flamme, dans la main */
+  protected get lift() { return 0; }
   /** peut-elle briller du tout ? */
   protected get fed() { return true; }
   /** place qu'il lui faut autour d'elle, px */
@@ -47,8 +49,8 @@ export abstract class Flamme {
     for (const d of [6, 12, 18]) { const q = w.supportAt(x + f.x * d, y + f.y * d); if (q > 2 && q < 40) { x = Math.round(x + f.x * d); y = Math.round(y + f.y * d); z = Math.max(z, q); break; } }
     if (z === p.z) { const q = w.clearSpot({ x, y }, this.room, w.lampes.feet(this)); x = q.x; y = q.y; z = p.z + (p.z ? 0 : w.supportAt(x, y)); } return { x, y, z };
   }
-  put() {
-    const w = this.w, l = this.state; this.glide(); const { x, y, z } = l.pos = this.spot(); w.did('lantern'); w.noise(l.pos, 45);
+  put(at?: Vec3) {
+    const w = this.w, l = this.state; this.glide(); const { x, y, z } = l.pos = at ? { ...at } : this.spot(); w.did('lantern'); w.noise(l.pos, 45);
     w.hero.play('put', .3, () => { w.sfx('lantern_put', { x, y }, { on: w.surfaceUnder({ uid: 0, pos: { x, y, z } }) }); w.burst('dust', { x, y, z: z + 1 }, 3); });
     l.carried = false;
   }
@@ -70,7 +72,7 @@ export abstract class Flamme {
     this.power = damp(this.power, off ? 0 : l.carried && p.veiled ? .1 : 1, off ? 26 : 9, dt);
     // bras levé, la main se rapproche de l'axe du corps
     const near = 1 - .4 * this.raise;
-    const goal: Vec3 = l.carried ? { x: p.pos.x + hero.hand.x * near, y: p.pos.y + hero.hand.y, z: p.z + this.h } : this.foot();
+    const goal: Vec3 = l.carried ? { x: p.pos.x + hero.hand.x * near, y: p.pos.y + hero.hand.y, z: p.z + this.h + this.lift } : this.foot();
     this.slide = Math.min(1, this.slide + dt / .16); const k = this.slide * this.slide * (3 - 2 * this.slide);
     this.at = k >= 1 ? goal : { x: this.from.x + (goal.x - this.from.x) * k, y: this.from.y + (goal.y - this.from.y) * k, z: this.from.z + (goal.z - this.from.z) * k };
     // pendule : l'anse retarde sur la main, la flamme finit de se balancer après l'arrêt
@@ -100,7 +102,7 @@ export class LanternCtl extends Flamme {
   protected override get arm() { return this.w.carriedSun ? 5.5 : 9; }
   protected override get fed() { return !this.w.bare; }
   protected glow() { return this.w.carriedSun ? { flicker: .12, relief: true, ...this.w.carriedSun } : { radius: this.w.room.reach ?? LANTERN.radius, color: LANTERN.color, intensity: 1 }; }
-  override put() { super.put(); this.w.player.hasLantern = false; }
+  override put(at?: Vec3) { super.put(at); this.w.player.hasLantern = false; }
   override take() { this.w.player.hasLantern = true; super.take(); }
 
   update(dt: number) {

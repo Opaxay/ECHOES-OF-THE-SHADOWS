@@ -43,7 +43,7 @@ describe('la cour', { timeout: 120_000 }, () => {
   });
 
   it('ne se contente pas d\'un manteau', () => {
-    const c = start('barque'), { r } = c; c.loin(); r.use('manteau'); r.wait(1); r.pick('grand_manteau'); r.place('grand_manteau', 744, 252); r.stow(); r.walkTo(742, 291); r.wait(.4); c.signe(); expect(c.w.player.frozen).toBe(false);
+    const c = start('barque'), { r } = c; c.loin(); r.use('manteau'); r.wait(1); r.pick('grand_manteau'); r.pick('chapeau'); r.place('grand_manteau', 744, 252); r.stow(); r.walkTo(742, 291); r.wait(.4); c.signe(); expect(c.w.player.frozen).toBe(false);
     r.pick('grand_manteau'); expect(r.use('corde')).toBe(true); r.wait(.5); expect(c.w.player.bag).not.toContain('grand_manteau'); // on peut toujours le rependre
     expect(r.use('corde')).toBe(true); r.walkTo(572, 262); r.wait(.6); c.signe(); expect(c.w.player.frozen).toBe(true);
   });
@@ -61,7 +61,7 @@ describe('la cour', { timeout: 120_000 }, () => {
     for (const [x, y, id] of [[424, 262, 'E1'], [226, 264, 'E2']] as const) {
       const c = start('cour', [], { cour_vue: 1, cour_E1: 1 }), { w, r } = c; c.loin(); r.walkTo(x, y); r.wait(9); const avant = [w.extraSprites.length, w.objects.length, w.lights.length, c.obj('barque').pos.x]; r.ring(); expect(r.until(() => w.inEcho, 2)).toBe(true); r.wait(2);
       for (const [a, b] of [[641, 284], [652, 248], [490, 246], [462, 246]] as const) { r.walkTo(a, b, { seconds: 8 }); w.player.facing = 'n'; for (let i = 0; i < 4; i++) { r.tap('use'); r.wait(.4); } expect(w.hotspots.some(h => h.enabled), id).toBe(false); expect(w.inEcho).toBe(true); if (id === 'E2') break; }
-      expect(r.until(() => !w.inEcho, 70)).toBe(true); r.wait(8); expect(w.flags.cour_barricade).toBeUndefined(); expect([w.extraSprites.length, w.objects.length, w.lights.length, c.obj('barque').pos.x], id).toEqual(avant); expect(w.player.frozen).toBe(false); expect(w.hotspots.every(h => h.enabled)).toBe(true); expect(c.obj('manteau_linge')).toBeDefined();
+      expect(r.until(() => !w.inEcho, 70)).toBe(true); r.wait(8); expect(w.flags.cour_barricade).toBeUndefined(); expect([w.extraSprites.length, w.objects.length, w.lights.length, c.obj('barque').pos.x], id).toEqual(avant); expect(w.player.frozen).toBe(false); expect(w.hotspots.every(h => h.enabled || h.id === 'valet')).toBe(true); expect(c.obj('manteau_linge')).toBeDefined();
     }
   });
 

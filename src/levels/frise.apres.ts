@@ -63,9 +63,18 @@ function* marcheVers(f: Frise, x: number): Script {
 }
 
 // ───── nos dos ─────
-interface Tableau { id: string; coups: number; /** sans trace, ce qu'il tenait */ secours: ItemId; air: string }
+interface Tableau {
+  id: string; coups: number; /** sans trace, ce qu'il tenait */ secours: ItemId; air: string;
+  /** Jamais deux fois la même image : il frappe ; il frappe à peine ; il attend assis ; il s'en va. */
+  petit: 'frappe' | 'espere' | 'attend' | 'part';
+  /** combien de pas avant la lampe, px ; ce qu'il attend avant de frapper, s ; combien l'image tient après, s. De moins en moins : on a compris */
+  pas: number; avant: number; apres: number;
+}
 /** Dans l'ordre où l'enfant est venu. Un épisode de plus : une ligne ici, et `World.behind(id, …)` là-bas. */
-export const TABLEAUX: Tableau[] = [{ id: 'cour', coups: 3, secours: 'chapeau', air: 'cour' }, { id: 'lampes', coups: 3, secours: 'cage', air: 'lampes' }, { id: 'salle', coups: 2, secours: 'chandelier', air: 'salle' }, { id: 'camp', coups: 1, secours: 'cerfvolant', air: 'grenier' }];
+export const TABLEAUX: Tableau[] = [
+  { id: 'cour', coups: 3, secours: 'chapeau', air: 'cour', petit: 'frappe', pas: 52, avant: .75, apres: 2 }, { id: 'lampes', coups: 3, secours: 'cage', air: 'lampes', petit: 'espere', pas: 38, avant: .5, apres: 1.3 },
+  { id: 'salle', coups: 2, secours: 'chandelier', air: 'salle', petit: 'attend', pas: 26, avant: .45, apres: .8 }, { id: 'camp', coups: 1, secours: 'cerfvolant', air: 'grenier', petit: 'part', pas: 14, avant: .3, apres: 1.1 },
+];
 /** Une pose de l'objet, et combien de temps on l'a gardée, s. */
 export interface Pose { objet: ItemId; flip: Flip; yaw: number; t: number }
 /** Ce qu'il avait en main pendant ces dix secondes. Trop de tours : seulement les derniers. Rien en main : rien. */
@@ -74,7 +83,7 @@ export function gestes(trace: readonly number[] | undefined, secours: ItemId): P
   const l: Pose[] = []; for (let i = 10; i < trace.length; i += 4) { const m = trace[i]!, objet = OBJETS[Math.floor(m / 48) - 1], d = l.at(-1); if (!objet) continue; const flip = (Math.floor(m / 16) % 3) as Flip, yaw = m % 16; if (d && d.objet === objet && d.flip === flip && d.yaw === yaw) d.t += .25; else l.push({ objet, flip, yaw, t: .25 }); }
   return l.slice(-6);
 }
-const TEMPO = (n: number) => (n > 2 ? .38 : .7), GESTES = 2.6;
+const TEMPO = (n: number) => (n > 2 ? .38 : .5), GESTE = { frappe: 'frappe_bas', espere: 'frappe_las', attend: 'frappe_assis', part: 'frappe_las' };
 
 export function* dos(f: Frise): Script {
   const { w, nous: n, mur: m } = f; w.post.fade = 1; f.tombe(0, .01); f.air = { mur: [.05, .045, .1], sol: [.04, .035, .08], brume: 0 }; f.souvenir(0); f.eclaire(0); n.scale = HOMME; n.alpha = 1; n.forme = 0; f.halo.radius = 150; yield .5; w.audio.hush?.(null, 1);
@@ -82,21 +91,22 @@ export function* dos(f: Frise): Script {
   w.post.fade = 1; f.halo.radius = 230; m.lache();
 }
 function* tableau(f: Frise, q: Tableau, X: number): Script {
-  const { w, nous: n, mur: m } = f, vu = w.flags['dos_' + q.id] === 1; f.saute(X - 52, { vers: 40 }); f.vent(q.air); setAnim(n, 'debout', { fondu: 0 }); f.pose(X + 27, 'posee'); f.brule(1, true); f.feu.radius = 172; f.tombe(1, .9); w.run(w.fade(0, .5)); f.cadre(-4);
+  const { w, nous: n, mur: m } = f, vu = w.flags['dos_' + q.id] === 1; f.saute(X - q.pas, { vers: q.pas - 12 }); f.vent(q.air); setAnim(n, 'debout', { fondu: 0 }); f.pose(X + 27, 'posee'); f.brule(1, true); f.feu.radius = 172; f.tombe(1, .9); w.run(w.fade(0, .5)); f.cadre(-4);
   // on arrive ; si l'on ne pousse plus, les pas viennent tout seuls : il fait noir, il n'y a rien d'autre à voir
   m.reprend('debout'); m.x1 = X; let calme = 0; while (n.x < X - .5) { if (m.libre) { calme = m.pousse ? 0 : calme + PAS; if (calme > 1.6) { m.lache(); yield* f.va(n, X, 34, 'marche', 15); } } yield 0; }
   m.reprend('debout'); m.refuse('partout');
   // la lampe devant, l'objet devant la lampe ; et derrière, dans la lumière cette fois, celui qu'on n'a pas vu
-  const poses = gestes(w.traces.data['dos_' + q.id], q.secours), objet: DrawSprite | null = poses.length ? f.dessin({ frame: voxelFrame(MODELS[poses[0]!.objet]!, poses[0]!.yaw, poses[0]!.flip), x: X + 17, y: PLAN.bas + 1, z: 17, alpha: 0, tint: [0, 0, 0] }) : null, total = poses.reduce((s, p) => s + p.t, 0);
-  if (objet) f.apparait(objet, 1, .3); f.clarte = X - 58; f.eclaire(.8); const e = f.quelquun('petit', 'enfant', X - 49, { facing: 1, anim: 'debout', alpha: 0 }); f.apparait(e, 1, .7); lookAt(e, { x: X, z: 44 });
-  w.run((function* (): Script { for (const [k, p] of poses.entries()) { if (k) { objet!.frame = voxelFrame(MODELS[p.objet]!, p.yaw, p.flip); f.son('item_rotate', X + 17, { of: p.objet, gain: .5 }); } yield Math.max(.16, p.t * Math.min(1, GESTES / Math.max(.1, total))); } })());
-  yield .75; lookAt(e, null); for (let k = 0; k < q.coups; k++) { setAnim(e, 'frappe_bas', { relance: true, fondu: .06 }); yield .165; f.son('knock', e.x, { gain: .85, rate: 1.18 + .05 * Math.sin((k + 1) * 4) }); yield TEMPO(q.coups) - .165; }
+  const poses = gestes(w.traces.data['dos_' + q.id], q.secours), tempo = TEMPO(q.coups), dure = q.avant + q.coups * tempo, objet: DrawSprite | null = poses.length ? f.dessin({ frame: voxelFrame(MODELS[poses[0]!.objet]!, poses[0]!.yaw, poses[0]!.flip), x: X + 17, y: PLAN.bas + 1, z: 17, alpha: 0, tint: [0, 0, 0] }) : null, total = poses.reduce((s, p) => s + p.t, 0);
+  if (objet) f.apparait(objet, 1, .3); f.clarte = X - 58; f.eclaire(.8); const deja = q.petit === 'attend' || q.petit === 'part', e = f.quelquun('petit', 'enfant', X - 49, { facing: 1, anim: q.petit === 'attend' ? 'attend_assis' : 'debout', alpha: 0 }); f.apparait(e, 1, deja ? .2 : .6); if (!deja) lookAt(e, { x: X, z: 44 });
+  w.run((function* (): Script { for (const [k, p] of poses.entries()) { if (k) { objet!.frame = voxelFrame(MODELS[p.objet]!, p.yaw, p.flip); f.son('item_rotate', X + 17, { of: p.objet, gain: .5 }); } yield Math.max(.16, p.t * Math.min(1, dure / Math.max(.1, total))); } })());
+  yield q.avant; lookAt(e, null); for (let k = 0; k < q.coups; k++) { setAnim(e, GESTE[q.petit], { relance: true, fondu: k ? .06 : .16 }); yield .165; f.son('knock', e.x, { gain: q.petit === 'frappe' ? .85 : .6, rate: 1.18 + .05 * Math.sin((k + 1) * 4) }); yield tempo - .165; }
   if (vu) {
     // cette fois-là, on s'était retourné : on se voit le faire
     m.lache(); m.refuse(null); yield .3; if (objet) f.apparait(objet, 0, .3); setAnim(n, 'se_retourne'); yield 2.2; lookAt(e, { x: X, z: 40 }); setAnim(e, 'assis', { fondu: .8 }); yield 1.9;
   } else {
-    // on tourne l'objet encore d'un cran. Il s'en va
-    const p = poses.at(-1); yield .55; if (objet && p) { objet.frame = voxelFrame(MODELS[p.objet]!, (p.yaw + 1) % 16, p.flip); f.son('item_rotate', X + 17, { of: p.objet, gain: .55 }); } yield .5; setAnim(e, 'baisse_tete', { fondu: .4 }); yield 1; w.run(f.va(e, X - 90, 21)); yield .3; f.apparait(e, 0, .8);
+    // on tourne l'objet encore d'un cran. Lui, le poing reste en l'air ; ou la tête tombe ; ou il la pose sur ses genoux ; ou il n'est plus là
+    if (q.petit === 'espere') setAnim(e, 'baisse_tete', { fondu: .3 }); else if (q.petit === 'attend') setAnim(e, 'assis', { fondu: .5 }); else if (q.petit === 'part') w.run((function* (): Script { w.run((function* (): Script { yield .9; f.apparait(e, 0, .6); })()); yield* f.va(e, X - 96, 27); })());
+    yield q.apres * .3; const p = poses.at(-1); if (objet && p) { objet.frame = voxelFrame(MODELS[p.objet]!, (p.yaw + 1) % 16, p.flip); f.son('item_rotate', X + 17, { of: p.objet, gain: .55 }); } yield q.apres * .7;
   }
   f.tombe(0, .55); yield* w.fade(1, .6); m.lache(); m.refuse(null); w.extraSprites = w.extraSprites.filter(s => s !== objet); f.retire('petit', 'lampe'); f.lampe = null; f.feu.radius = 240; f.clarte = null; f.eclaire(0);
 }

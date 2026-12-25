@@ -85,6 +85,8 @@ export function buildScene(w: GameWorld, a: number): Scene {
     const aimed = w.hand.aimed(); if (aimed) objects.push({ ...aimed, pos, visible: false });
     if (f) { sprites.push({ frame: f, x: pos.x, y: pos.y, z: pos.z, alpha: under ? 1 : ghost.ok ? .72 : .3, tint: ghost.ok ? [1, 1, 1] : [1.3, .45, .45] }); if (ghost.ok && !under) sprites.push({ frame: rim(f), x: pos.x, y: pos.y, z: pos.z, alpha: .8 }); }
   }
+  // ── la lampe à pied qu'il tient, là où un clic la poserait : elle n'éclaire que dans sa main ──
+  else if (ghost && w.lampes.held) { const f = vox({ model: w.lampes.held.model, yaw: 0, flip: 0 }), s = w.hand.shown ?? ghost; if (f) { sprites.push({ frame: f, x: s.x, y: s.y, z: s.z, alpha: ghost.ok ? .5 : .3, tint: ghost.ok ? [1, 1, 1] : [1.3, .45, .45] }); if (ghost.ok && !under) sprites.push({ frame: rim(f), x: s.x, y: s.y, z: s.z, alpha: .6 }); } }
   // ── objet tenu : il se voit dans la main, son ombre est celle du fantôme quand il y en a un ──
   const held = w.hand.carried();
   if (held) { const pos = { x: at.x + held.pos.x - p.pos.x, y: at.y + held.pos.y - p.pos.y, z: held.pos.z }, f = vox(held); if (f) sprites.push({ frame: f, x: on.x + Math.round(held.pos.x - p.pos.x), y: on.y + Math.round(held.pos.y - p.pos.y), z: held.pos.z }); if (!ghost?.ok && !w.inHand) objects.push({ ...held, pos, visible: false }); }

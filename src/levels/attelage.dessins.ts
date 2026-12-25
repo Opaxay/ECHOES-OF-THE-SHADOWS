@@ -15,6 +15,12 @@ export const LEVIER: readonly Frame[] = Array.from({ length: 5 }, (_, k) => {
 /** Les lames de l'aiguille, à plat : 0 = vers la voie morte, 1 = tout droit. `ax, ay` : la pointe, sur le rail sud. */
 export const LAMES: readonly Frame[] = [0, 1].map(droit => { const w = 56, h = 34, s = vide(w, h); for (const [oy, pas] of [[4, 0], [22, 1]] as const) for (let x = 0; x < 52; x++) { const y = oy + (droit ? 0 : x * x * .0036); for (let k = 0; k < 3; k++) met(s, x, y + k, k === 0 ? OR : ton(FER, .8 - k * .3, x, k), 0, k ? .3 : 1, 3 - k, k ? 0 : .12); void pas; } return { surface: s, ax: 0, ay: 22 }; });
 
+/** Le jour qui passe par la tranchée : tout ce que les talus n'arrêtent pas, plein au fond, tramé en montant. `haut(u)` : la ligne du sol, à `u` px du milieu ; ancre au fond. */
+export function jour(haut: (u: number) => number, l: number, fond: number): Frame {
+  const H = 74, w = l * 2 + 1, s = vide(w, H); for (let i = 0; i < w; i++) for (let j = 0; j < H; j++) { const u = i - l, y = fond - (H - 1 - j); if (y >= haut(u)) continue; const z = H - 1 - j, k = 1.16 - Math.hypot(u / (l + 5), Math.max(0, z - 12) / 46) ** 1.3 * 1.1 + (z < 24 ? 1 : 0), tr = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]][j & 3]![i & 3]! / 16; if (k > tr + .02) met(s, i, j, [255, 236, 160], 0, .2, z, .95); }
+  return { surface: s, ax: l, ay: H - 1 };
+}
+
 const dessin = (l: readonly string[], T: Record<string, readonly number[]>, plat = false): Frame => { const w = l[0]!.length, h = l.length, s = vide(w, h); l.forEach((r, y) => { for (let x = 0; x < w; x++) { const c = T[r[x]!]; if (c) met(s, x, y, c, 0, plat ? .9 : .2, plat ? 2 : h - y, c[3] ?? 0); } }); return { surface: s, ax: w >> 1, ay: h - 1 }; };
 const B = { b: [40, 24, 36], m: [92, 56, 52], M: [140, 92, 66], o: [255, 190, 100, .5] };
 /** Ce que quelqu'un avait posé là, et ce qu'il en reste. */

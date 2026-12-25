@@ -26,10 +26,10 @@ export function volet(w: number, h: number, k: number): Frame {
 }
 
 /** La potence scellée dans le flanc de la loge, et les deux chaînes de l'enseigne : sans ombre, deux barres sur le drap ne diraient rien. Le poisson, lui, est un vrai objet (`poisson_tole`). */
-const ENSEIGNE = { h: 8, chaine: 10, l: 14 } as const;
+const ENSEIGNE = { h: 8, /** longues : poussée par le vent, elle va loin sans presque monter */ chaine: 22, l: 14 } as const;
 const BRAS = ENSEIGNE.chaine + 4, potences = new Map<number, Frame>();
-/** De combien l'enseigne remonte quand le vent l'a poussée de `dx` px. */
-export const monte = (dx: number) => BRAS - Math.sqrt(BRAS * BRAS - dx * dx);
+/** De combien l'enseigne remonte quand le vent l'a poussée de `dx` px : moins que des chaînes raides, son ombre doit rester sur le buste de l'homme, chapeau compris. */
+export const monte = (dx: number) => .44 * (BRAS - Math.sqrt(BRAS * BRAS - dx * dx));
 /** Ancre : sous le milieu du poisson au repos ; le mur est à `mur` px à gauche. */
 export function potence(dx: number, mur: number): Frame {
   let f = potences.get(dx); if (f) return f; const { h, chaine, l } = ENSEIGNE, z0 = h + chaine, bas = h - 1 + Math.round(monte(dx)), bout = l / 2 - 1;

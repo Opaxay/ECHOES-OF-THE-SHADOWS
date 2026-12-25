@@ -15,8 +15,8 @@ export const PLAN = {
   entree: { x0: 30, x1: 74 },
   /** la porte du fond, celle qu'on prendra */
   porte: { x: 150, demi: 17, z: 62 },
-  /** le grand cerf-volant, pendu devant elle ; `haut` : de combien le fil le tient au-dessus du sol */
-  cerf: { x: 150, y: 174, haut: 6 }, /** où passe le fil, sous la poutre */ crochets: [{ x: 152, z: 97 }, { x: 251, z: 97 }] as readonly { x: number; z: number }[],
+  /** le grand cerf-volant, pendu devant elle ; `haut` : de combien le fil le tient au-dessus du sol, `cede` : ce qu'il en descend avant qu'elle ouvre la main */
+  cerf: { x: 150, y: 174, haut: 20, cede: 15 }, /** où passe le fil, sous la poutre */ crochets: [{ x: 152, z: 97 }, { x: 251, z: 97 }] as readonly { x: number; z: number }[],
   lit: { x0: 222, x1: 278, y0: 156, y1: 172, z: 12 }, /** elle, sur le mur */ couche: { x: 250, scale: 1.2 },
   /** le tapis usé par deux genoux, et le rond que la lampe a laissé */
   genoux: { x: 237, y: 190 }, rond: { x: 252, y: 190 }, tapis: { x: 246, y: 190, rx: 35, ry: 13 },

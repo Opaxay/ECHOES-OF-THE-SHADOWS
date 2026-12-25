@@ -63,6 +63,17 @@ const anims: Record<string, Anim> = {
     [11, { f2x: -16.5, f2y: 0 }], [11.3, { f2y: 0.8, f2x: -15 }],
   ], { plus: (t, q) => { if (t > 3 && t < 5.6) pleure(0.8)(t - 3, q); } }),
 
+  // On a frappé. Elle est debout, une femme entière, et elle n'ose plus respirer. Puis un pas, et les deux paumes à plat sur le bois : elle le retient, et elle pleure.
+  accourt_retient: cles(8.6, false, [
+    [0, { bx: -10, by: 28.1, bust: -1, dos: 4, cou: 5, tete: -2, f1x: -8.4, f2x: -11.8, m1x: 5, m1y: -4.6, a1: -70, o1: 0.2, m2x: 4.2, m2y: -3, a2: -80, o2: 0.2, c1: 0, c2: 0, ra: 0.1 }], [1.15, { bust: -1, bx: -10, tete: -2, m1x: 5, m1y: -4.6, m2x: 4.2, m2y: -3 }], [1.3, { f1x: -8.4, f1y: 0 }], [1.45, { bust: 6, m1x: 11, m1y: -1, a1: 0, m2x: 11, m2y: 3, a2: 0, o1: 0.7, o2: 0.7, f1y: 2.4, f1x: -3 }],
+    [1.62, { c1: 0, c2: 0 }], [1.7, { f1x: 1, f1y: 0, bx: -3.4, by: 27.4 }], [1.84, { c1: 1, c2: 1, t1x: D - 1.2, t1y: 35, t2x: D - 1.2, t2y: 41.5, a1: 4, a2: -4, bust: 12, tete: 4 }, 'choc'], [2.2, { f2x: -11.8, f2y: 0 }], [2.5, { tete: 24, cou: 12, dos: 9, bust: 13, ra: 1.2, f2x: -10.6 }], [3, { t1x: D - 1.2, t1y: 35, tete: 28, cou: 14, bust: 13, dos: 10, bx: -3.4, by: 27.2 }],
+    [5.1, { c1: 1, t1x: D - 1.2, t1y: 35, m1x: 11, m1y: -1 }], [5.6, { c1: 0, m1x: 4.6, m1y: 4.2, a1: -150, o1: 0.4, tete: 34, bust: 11 }], [6.7, { c1: 0, m1x: 4.8, m1y: 3.6, a1: -150, tete: 35 }], [7.1, { c1: 1, a1: 4, o1: 0.7, t1y: 35, tete: 27, bust: 14 }, 'choc'], [8.6, { tete: 28, bust: 13, m1x: 11, m1y: -1, t1x: D - 1.2, t1y: 35 }],
+  ], { reprise: 3, fondu: 0.3, evts: [{ t: 1.82, nom: 'paumes' }], plus: (t, q) => { if (t > 2.4) pleure(0.9 * lisse(2.4, 3, t))(t, q); } }),
+  // On frappe encore : le bois la repousse. Elle y remet tout son poids, l'épaule d'abord, debout, sans regarder.
+  resiste: cles(5.6, false, [
+    [0, { bx: -3.4, by: 27.2, bust: 13, dos: 10, cou: 14, tete: 28, c1: 1, c2: 1, t1x: D - 1.2, t1y: 35, t2x: D - 1.2, t2y: 41.5, a1: 4, a2: -4, o1: 0.7, o2: 0.7, f1x: 1, f2x: -10.6, ra: 0.3 }], [0.1, { t1x: D - 3.6, t2x: D - 3.6, bust: 5, tete: -4, bx: -5 }, 'choc'], [0.42, { t1x: D - 3.2, t2x: D - 3.2, bust: 5, tete: 0, f2x: -10.6, f2y: 0 }],
+    [0.6, { f2x: -14, f2y: 2 }], [0.78, { f2x: -16.6, f2y: 0, f2a: -14 }], [0.95, { t1x: D - 1.2, t2x: D - 1.2, bust: 20, bx: -4.6, by: 26.2, tete: 34, cou: 18, ep: 1.6 }, 'choc'], [2.2, { bust: 21.5, tete: 38, by: 26, ra: 1.3 }], [3.4, { bust: 19, tete: 34, by: 26.3, ep: 1 }], [5.6, { bust: 20, tete: 34, cou: 18, by: 26.2, bx: -4.6, ep: 1.6 }],
+  ], { reprise: 1.2, fondu: 0.18, evts: [{ t: 0.95, nom: 'repousse' }], plus: (t, q) => { if (t > 1) { pleure(1.1 * lisse(1, 1.5, t))(t, q); q.trem = 0.25; } } }),
   // Elle ne pousse plus. Le bois n'est plus là pour tenir quelqu'un dehors : la main monte, hésite, et passe.
   etreinte: cles(16, false, [
     [0, porte], [0.7, { ep: 0.8, tete: 18 }], [1.5, { ep: -0.6, bust: 20, tete: 22 }], [2.3, { ep: -2.2, bust: 13, dos: 10, cou: 14, tete: 27, by: 27.4 }], [2.9, { tete: 28, by: 27.2 }],
@@ -93,6 +104,10 @@ const anims: Record<string, Anim> = {
     [0, lampe], [0.3, { by: 27.4, m1y: -9, bust: 3 }], [0.85, { by: 28.4, bust: -3, m1x: 10.6, m1y: 14.4, k1: 0.5, tete: -12, cou: 4 }], [1.15, { m1x: 10.8, m1y: 13.8 }], [1.62, { m1x: 13.4, m1y: 3, bust: 1, tete: -4 }], [1.74, { m1x: 13.2, m1y: 3 }],
     [2.25, { m1x: 10.4, m1y: 15, bust: -4, tete: -12, by: 28.6 }], [3, { m1x: 10.8, m1y: 14, by: 28.3 }], [3.9, { m1x: 13, m1y: -2, bust: 7, bx: 1.4, tete: 4, cou: 14 }], [4.6, { bust: 10, tete: 2 }], [6.4, { m1x: 13, m1y: -3, bust: 11, tete: 4 }], [7.2, { tete: -2, bust: 9 }], [9, { m1x: 13, m1y: -2.4, bust: 10, tete: 3, bx: 1.4 }],
   ], { reprise: 4.6, fondu: 0.4, evts: [{ t: 0.75, nom: 'leve' }, { t: 2.15, nom: 'leve' }] }),
+  // On l'a vue d'en bas : elle répond d'un trait, le même geste que lui, puis se penche au carreau, la lampe à mi-hauteur. Encore ?
+  repond_lampe: cles(7, false, [
+    [0, lampe], [0.1, { by: 27.6, m1y: -7, bust: 2 }], [0.42, { by: 28.5, bust: -4, m1x: 10.4, m1y: 15, k1: 0.5, tete: -10, cou: 4 }, 'choc'], [1.05, { m1x: 10.8, m1y: 14.2, tete: -6 }], [1.7, { m1x: 13, m1y: -1, bust: 7, tete: 8, cou: 12, by: 28.2 }], [3.4, { bust: 9, tete: 10, m1x: 13, m1y: -2 }], [4.6, { bust: 6, tete: 6 }], [7, { bust: 7, tete: 8, cou: 12, m1x: 13, m1y: -1 }],
+  ], { reprise: 1.7, fondu: 0.14, evts: [{ t: 0.36, nom: 'leve' }] }),
   // À la porte. Un signal qu'elle connaît. Tout s'arrête, le souffle aussi ; elle ne se retourne pas tout de suite, parce qu'elle sait que ce n'est pas possible.
   sursaute_regarde: cles(4.4, false, [
     [0, decolle], [0.1, { by: 25.2, ep: 2.6, tete: 6, bust: 19 }, 'choc'], [0.5, { ep: 1.6, tete: 4, by: 26.4, bust: 17, dos: 5 }], [1.15, { tf: 1, tete: 6, ra: 0, c1: 1, t1x: D - 1.2, t1y: 30, m1x: 4, m1y: -3 }], [1.45, { tf: -1, tete: 4, bust: 12, dos: 2, cou: 0 }], [1.7, { c1: 0.6 }],
@@ -245,15 +260,20 @@ const anims: Record<string, Anim> = {
 };
 
 // ───────────────────────── COUPE ─────────────────────────
+const APPUI = CONTACT.appuiMere;
 function dessiner(pl: Plume, c: Corps, i: Instant) {
   const q = i.q, ch = i.c, lag = ch.ourlet!.pts[1]!.u - c.bassin.u, pt = ch.chale!.pts;
   if (q.tabouret! > 0.5) tabouret(pl, c.bassin.u - 0.5, c.bassin.v - 3.6);
   bras(pl, c, 2, 0);
   if (q.drap! > 0.02) drap(pl, entre(c.po1, c.po2, 0.5), ch.drap!.pts, q.drap!, i.t);
-  chaussure(pl, c.ch2, c.pi2); chaussure(pl, c.ch1, c.pi1);
-  const [ar, av] = robe(pl, c, { hanche: 4.3, genou: 3.4, ourlet: 7.4, sol: 2, tombe: 0.9 }, lag);
-  pl.galon(p(ar.u + 1, ar.v + 3), p(av.u - 1, av.v + 3));
-  buste(pl, c, { hanche: 3.8, taille: 2.4, poitrine: 3.6, dos: 2.6, epaule: 2.6 });
+  // `forme` 1 : à une fenêtre, coupée net à l'appui, APPUI px au-dessus de ses pieds
+  if (i.forme === 1) pl.plein([p(c.bassin.u - 4.6, APPUI), p(c.bassin.u + 4.4, APPUI), va(c.taille, p(2.6, 0)), va(c.taille, p(-2.6, 0))]);
+  else {
+    chaussure(pl, c.ch2, c.pi2); chaussure(pl, c.ch1, c.pi1);
+    const [ar, av] = robe(pl, c, { hanche: 4.3, genou: 3.4, ourlet: 7.4, sol: 2, tombe: 0.9 }, lag);
+    pl.galon(p(ar.u + 1, ar.v + 3), p(av.u - 1, av.v + 3));
+  }
+  buste(pl, c, { hanche: i.forme === 1 ? 2.4 : 3.8, taille: 2.4, poitrine: 3.6, dos: 2.6, epaule: 2.6 });
   pl.membre(dans(c.nuque, c.aBuste, 0, -1), 1.6, entre(c.nuque, c.crane, 0.7), 1.2);
   if (q.enfant! > 0.5) petit(pl, c);
   tete(pl, c, q.bouche!, ch);

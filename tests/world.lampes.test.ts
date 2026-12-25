@@ -30,8 +30,23 @@ describe('prendre et poser', () => {
     const { world: w, robot: r } = play({ init: q => { q.lamps.push(ramp()); q.addObject('chaise', { x: 120, y: 220, z: 0 }); } });
     expect(r.notch('a', 2)).toBe(true); expect(light(w)!.pos.z).toBeCloseTo(62, 0); expect(model(w)!.model).toBe('lampe_rampe_haut'); expect(r.notch('a', 1)).toBe(true); expect(light(w)!.pos.z).toBeCloseTo(38, 0);
     expect(r.orient('chaise', 3)).toBe(true); expect(w.lamps[0]!.notch).toBe(1);
-    r.putLantern(150, 220); expect(r.takeLamp('a')).toBe(true); r.wait(.5); expect(light(w)!.pos.z).toBeCloseTo(18, 0); r.putLamp(200, 230); r.wait(.5); expect(light(w)!.pos.z).toBeCloseTo(38, 0);
+    r.putLantern(150, 220); expect(r.takeLamp('a')).toBe(true); r.wait(.5); expect(light(w)!.pos.z).toBeCloseTo(42, 0); r.putLamp(200, 230); r.wait(.5); expect(light(w)!.pos.z).toBeCloseTo(38, 0);
   });
+  it('en main, la molette la règle aussi, et chaque cran s\'entend ; il n\'en appelle personne', () => {
+    let calls = 0; const { world: w, robot: r, log } = play({ init: q => { q.lamps.push(ramp({ notch: 1 })); }, level: { onSignal: () => { calls++; } } }); r.putLantern(230, 230); r.takeLamp('a'); r.walkTo(120, 240); log.length = 0;
+    for (const [k, n, son] of [['rotR', 2, 'item_rotate'], ['rotR', 2, 'item_refuse'], ['rotL', 1, 'item_rotate'], ['rotL', 0, 'item_rotate'], ['rotL', 0, 'item_refuse']] as const) { log.length = 0; r.tap(k); r.wait(.4); expect(w.lamps[0]!.notch).toBe(n); expect(log, `${k} vers ${n}`).toContain(son); expect(w.lamps[0]!.carried).toBe(true); }
+    expect(light(w)!.pos.z).toBeCloseTo(18, 0); r.tap('rotR'); r.tap('rotR'); r.wait(.2); r.tap('rotL'); r.tap('rotL'); r.wait(.8); expect(calls).toBe(0);
+  });
+  it('en main, un clic la pose là où l\'on montre, un fantôme le dit avant ; ce qu\'on touche en plein passe d\'abord', () => {
+    const { world: w, robot: r } = play({ init: q => { q.lamps.push(ramp({ notch: 2 })); q.addObject('mannequin', { x: 150, y: 250, z: 0 }); } }), l = w.lamps[0]!; r.putLantern(230, 230); r.takeLamp('a'); r.walkTo(120, 230);
+    r.aim(90, 210); r.step(3); expect(w.hand.ghost).toMatchObject({ x: 90, y: 210, z: 0, ok: true }); expect(w.hand.target).toBeNull(); expect(w.hand.held()).toBeNull(); expect(w.objects.filter(o => o.model !== 'mannequin')).toEqual([]);
+    r.tap('use'); r.wait(.5); expect(l.carried).toBe(false); expect(l.pos).toMatchObject({ x: 90, y: 210, z: 0 }); expect(l.notch).toBe(2); expect(light(w)!.pos).toMatchObject({ x: 90, y: 210 });
+    // reprise du même clic, reposée tout contre le pantin sans qu'il parte dans le sac
+    r.tap('use'); r.wait(.5); expect(l.carried).toBe(true); r.aim(150, 268); r.step(3); expect(w.hand.ghost?.ok).toBe(true); r.tap('use'); r.wait(.5); expect(l.carried).toBe(false); expect(w.objects.some(o => o.model === 'mannequin')).toBe(true);
+    // le pantin montré en plein : la lisière est sur lui, le fantôme se tait
+    r.takeLamp('a'); r.walkTo(130, 236); r.aim(150, 250, 40); r.step(3); expect(w.hand.ghost).toBeNull(); expect(w.hand.target?.kind).toBe('object');
+  });
+  it('en main et sans rien montrer, « use » la pose sous la main : au clavier et à la manette aussi', () => { const { world: w, robot: r } = play({ init: q => { q.lamps.push(ramp()); } }); r.putLantern(230, 230); r.takeLamp('a'); r.walkTo(110, 240); w.input.injectAim(null); r.wait(5); r.tap('use'); r.wait(.5); expect(w.lamps[0]!.carried).toBe(false); expect(Math.hypot(w.lamps[0]!.pos.x - w.player.pos.x, w.lamps[0]!.pos.y - w.player.pos.y)).toBeLessThan(58); });
   it('posée où l\'on veut, à une main près', () => { const { world: w, robot: r } = play({ init: q => { q.lamps.push(ramp()); } }); r.putLantern(230, 230); r.takeLamp('a'); expect(r.putLamp(120, 240)).toBeLessThan(4); expect(w.lamps[0]!.pos.z).toBe(0); });
   it('un objet se pose quand la main est libre, pas dans la main qui tient', () => {
     const { world: w, robot: r } = play({ init: q => { q.lamps.push(ramp()); q.player.bag[0] = 'chaise'; } }); r.putLantern(230, 230); r.tap('slot1'); expect(w.hand.ghost).not.toBeNull(); expect(w.hand.item).toBe('chaise'); r.stow(); r.takeLamp('a'); r.tap('slot1'); r.step(3); expect(w.hand.held()).toBeNull();
@@ -77,6 +92,7 @@ describe('l\'image que deux lampes composent', () => {
 // l'interface tait un geste déjà fait : elle l'apprend par onDid
 it('les touches se montrent à leur première utilité, et s\'apprennent sous leur propre nom', () => {
   const asked: string[] = [], did: string[] = [], { world: w, robot: r } = play({ onHint: id => { asked.push(id); }, onDid: id => { did.push(id); }, init: q => { q.lamps.push(ramp()); } });
+  r.putLantern(230, 230); r.takeLamp('a'); r.walkTo(120, 240); asked.length = 0; r.wait(1); expect(asked, 'en main aussi').toContain('notch'); expect(did).not.toContain('notch'); r.putLamp(160, 190); r.takeLantern(); asked.length = 0;
   r.walkTo(150, 196); r.wait(2); expect(asked).toContain('notch'); expect(did).not.toContain('notch'); r.notch('a', 1); expect(did).toContain('notch'); expect(asked).not.toContain('helmet');
   w.lamps.length = 0; w.player.hasLantern = false; w.lantern.carried = true; w.player.hasHelmet = true; r.wait(2); expect(asked).toContain('helmet'); expect(did).not.toContain('helmet'); r.helmet(true); expect(did).toContain('helmet'); asked.length = 0; r.wait(2); expect(asked).not.toContain('helmet');
 });

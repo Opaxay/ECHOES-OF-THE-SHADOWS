@@ -171,6 +171,17 @@ export function poisson_tole(): VoxelModel {
   return s.build();
 }
 
+/** Portemanteau nu, à la taille du grand manteau : trois pieds, une perche, des épaules, une boule pour le chapeau (posé à 40). On doit voir tout de suite ce qui y manque. */
+export function valet(): VoxelModel {
+  const s = new Sculpt('valet', 109, 64), bois = s.material('3a2034 6a4038 9c6848 cc9860 f0c88c', { fiber: [.8, .8, .25], grain: .24, wear: .3 });
+  for (const [x, y] of [[-6, 2.6], [6, 2.6], [0, -5]] as const) s.tube([[0, 0, 6], [x * .6, y * .6, 2.6], [x, y, .6]], 1, bois, .5);
+  s.lathe(0, 0, 3, 35, w => w > 20 && w < 21.4 ? 1.9 : 1.15, bois, .56);
+  // les épaules, d'une seule pièce cintrée : le bout tombe, comme sous un habit
+  s.tube([[-6.6, 0, 29.2], [-4.4, 0, 31.4], [0, 0, 32.4], [4.4, 0, 31.4], [6.6, 0, 29.2]], 1.35, bois, .7);
+  s.ellipsoid([0, 0, 37], [2.9, 2.7, 3], bois, (u, v, w) => .62 + (w - 37) * .06);
+  return s.build();
+}
+
 /** Chapeau de paille à large bord, galon passé, un accroc dans le bord. Calotte basse, bord qui retombe devant et derrière. */
 export function chapeau(): VoxelModel {
   const s = new Sculpt('chapeau', 101);

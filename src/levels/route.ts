@@ -2,6 +2,8 @@
 import type { DrawSprite, RGB, Rect, Vec2 } from '../core/types';
 import type { Level, Script, World } from './api';
 import { air, equipage, soleil, versSoleil } from './plaine';
+import { Clochette } from './plaine.cloche';
+import { Humeur } from './route.geant';
 import { lisiere, PHALENE, Porteur, Vivant } from './route.gens';
 import { chose, crete, foyer, type Pli, PLIS, pli, type PliId, rives, ROUTE, TAILLE, VIVANTS as V } from './route.room';
 import { pendant } from './seuil.echos';
@@ -15,7 +17,7 @@ const dans = (r: Rect, p: Vec2, m = 0) => p.x > r.x - m && p.x < r.x + r.w + m &
 
 export default function route(): Level {
   const salle = { ...ROUTE, art: { ...ROUTE.art, layers: ROUTE.art.layers!.map(l => ({ ...l })) }, shades: [...ROUTE.shades!], solids: [...ROUTE.solids] }, fonds = salle.art.layers;
-  let w!: World, ici: Pli = PLIS[0], passe = false, gens: Record<'lampe1' | 'banc1' | 'lampe2' | 'geant', Vivant>, bancs: Vivant[] = [], portes: Porteur[] = [], abri: 'non' | 'vient' | 'dessous' | 'fini' = 'non', pas = 0, appel = 0, dernier: Vec2 = { x: 0, y: 0 };
+  let w!: World, ici: Pli = PLIS[0], passe = false, gens: Record<'lampe1' | 'banc1' | 'lampe2' | 'geant', Vivant>, bancs: Vivant[] = [], portes: Porteur[] = [], abri: 'non' | 'vient' | 'dessous' | 'fini' = 'non', pas = 0, appel = 0, dernier: Vec2 = { x: 0, y: 0 }, humeur: Humeur, cloche: Clochette;
   const RIVE = rives(pli('arbre'), ARBRE.x)!, bords = lisiere(13, RIVE.s - RIVE.n - 2), bord: DrawSprite = { frame: bords[0]!, x: ARBRE.x, y: RIVE.n + 1, alpha: 0 };
 
   const son = (id: Parameters<World['audio']['sfx']>[0], at: Vec2, gain = 1, rate = 1) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); };
@@ -57,11 +59,16 @@ export default function route(): Level {
   }
 
   // ───── le champ nu ─────
+  /** Tant qu'il ne vient pas : il répond à notre lumière et à nos gestes. Déjà dans le noir en arrivant près de lui, c'est le même appel. */
+  function attirer(dt: number) {
+    const p = w.player, g = gens.geant, d = Math.hypot(p.pos.x - g.at.x, p.pos.y - g.at.y); humeur.update(dt); if (p.frozen) return;
+    if (p.veiled && w.lantern.carried && w.lantern.lit && d < g.def.reach!) w.call('veil'); else if (d < 30 && w.input.pressed('use')) humeur.dit('touche');
+  }
   function* couvrir(): Script {
-    const p = w.player, g = gens.geant; abri = 'vient'; p.frozen = true; yield () => g.face; yield .5;
+    const p = w.player, g = gens.geant; abri = 'vient'; p.frozen = true; p.anim = 'veiled'; /* sa main reste sur la flamme : c'est pour cela qu'il vient */ yield () => g.face; yield .5;
     const de = { ...g.at }, a = { x: p.pos.x - 37, y: p.pos.y - 3 }, l = Math.hypot(a.x - de.x, a.y - de.y), n = Math.max(1, Math.round(l / 40)); g.joue('marche');
     for (let i = 0; i < n; i++) { yield* pendant(.9, k => { g.at.x = de.x + (a.x - de.x) * (i + lisse(k)) / n; g.at.y = de.y + (a.y - de.y) * (i + lisse(k)) / n; }); son('watcher_step', g.at, .5); }
-    if (g.cap < 0) g.joue('volte_voile', 1); else g.joue('voile'); yield 2.4; p.helmet = true; yield .7; w.sunHurts = 0; abri = 'dessous'; dernier = { ...g.at }; pas = 0; appel = 1.4; p.frozen = false;
+    if (g.cap < 0) g.joue('volte_voile', 1); else g.joue('voile'); yield 2.4; p.anim = null; p.helmet = true; yield .7; w.sunHurts = 0; abri = 'dessous'; dernier = { ...g.at }; pas = 0; appel = 1.4; p.frozen = false;
   }
   function dessous(dt: number) {
     const p = w.player.pos, g = gens.geant, x = g.at.x, y = g.at.y, k = 1 - Math.exp(-5 * dt); g.at.x += (p.x - 37 - x) * k; g.at.y += (p.y - 4 - y) * k; const v = Math.hypot(g.at.x - x, g.at.y - y) / dt, anim = v > 14 ? 'marche' : 'debout'; if (g.puppet.anim !== anim) g.joue(anim);
@@ -92,6 +99,7 @@ export default function route(): Level {
         lampe2: new Vivant(w, { id: 'lampe2', at: V.lampe2, f: V.lampe2.f, foyer: f('arbre'), call: 'raise', taille: TAILLE, face: -1, chose: 'lampe', geste: ['leve_lampe', 4], ...commun, reach: 260, onTurn: () => son('lantern_raise', V.lampe2, .4) }, a),
         geant: new Vivant(w, { id: 'geant', kind: 'eteigneur', at: loin ? { x: SEUIL.x - 66, y: SEUIL.y + 116 } : V.geant, foyer: f('champ'), call: 'veil', taille: .96, hold: 0, reach: 150, tourne: 1.6, onTurn: () => { if (abri === 'non') w.run(couvrir()); } }, a),
       };
+      humeur = new Humeur(w, gens.geant); cloche = new Clochette(w, () => (ici.id === 'champ' ? [gens.geant.at] : []), () => passe || abri === 'vient' || abri === 'dessous', () => { if (abri === 'non') humeur.dit('cloche'); });
       bancs = V.bancs.map((b, i) => new Vivant(w, { id: 'banc' + (i + 2), at: b, f: b.f, foyer: f('arbre'), call: 'bell', taille: TAILLE, chose: 'coussin', assis: true, muet: i !== 2, hold: hold + i * .3, tourne: tourne * (1 + [.16, 0, .3, .08, .4][i]!), reach: 330, }, a));
       portes = V.portes.map((q, i) => new Porteur(w, i, q, q.f, f('champ'), a, () => { w.run(ouvrir(q)); }));
       w.hotspots.push(...V.portes.map((q, i) => ({ id: 'porte' + i, x: q.x, y: q.y + 6, r: 15, enabled: true })));
@@ -101,11 +109,14 @@ export default function route(): Level {
     update(_, dt) {
       const p = w.player.pos; // seuls bougent ceux du pli où l'on est
       for (const v of [...Object.values(gens), ...bancs]) if (dans(ici, v.at)) v.update(dt); if (ici.id === 'champ') for (const q of portes) q.update(dt); ponts();
+      if (ici.id === 'champ' && abri === 'non' && !passe) attirer(dt); cloche.update(dt);
       if (abri === 'dessous') dessous(dt);
       // ses rayons s'ouvrent en éventail : notre ombre aussi
       w.ambience.sunDir = versSoleil(foyer(ici), p);
       if (!passe && !w.player.frozen && Math.abs(p.x - ici.x - ici.passe) < ici.large + 4 && p.y < crete(ici, p.x) + 4) w.run(franchir());
     },
+    onCall(_, how) { if (ici.id === 'champ' && abri === 'non') humeur.dit(how); },
+    onBook() { if (ici.id === 'champ' && abri === 'non') humeur.dit('livre'); },
     onUse(_, id) { if (id.startsWith('porte')) w.run(frapper(+id.slice(5))); },
   };
 }
