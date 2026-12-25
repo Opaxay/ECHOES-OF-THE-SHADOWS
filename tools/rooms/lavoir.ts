@@ -593,6 +593,17 @@ function kite() {
   line(-22, -4, -22, -14, ink); line(-22, -7, -18, -8, ink); line(-22, -8, -25, -11, ink); line(-22, -8, -19, -14, ink, .5); line(-22, -8, -25, -14, ink, .5); for (const [i, j] of [[-23, -2], [-22, -1], [-21, -2], [-22, -3]] as const) at(i, j, ink);
   line(-9, -12, -5, -12, ink); at(-9, -13, ink); at(-9, -14, ink); at(-5, -13, ink); at(-5, -14, ink); at(-4, -11, ink); at(-4, -10, ink);
 }
+/** Marelle à la craie, tracée par quelqu'un de petit : elle va jusqu'au bord, et reprend en face. Au-dessus de l'eau, il n'y a rien à dessiner sur quoi. */
+function hopscotch() {
+  const craie = hex('d8d4c6'), brique = hex('a8584c'), y0 = 286, y1 = 310, R = rng(417);
+  const at = (x: number, y: number, c: Col, k: number) => { const u = noise(x * .55, y * .55, 21); if (u > .2 && P.zAt(x, y) < 12) P.tint(x, y, c, k * (.55 + .5 * u)); };
+  const line = (ax: number, ay: number, bx: number, by: number, c: Col, k = .8) => { const n = Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay))), a = R.range(-.8, .8), f = R.range(0, 6); for (let q = 0; q <= n; q++) { const t = q / n, w = Math.sin(t * 5 + f) * .9 + a, h = Math.abs(bx - ax) > Math.abs(by - ay), x = Math.round(ax + (bx - ax) * t + (h ? 0 : w)), y = Math.round(ay + (by - ay) * t + (h ? w : 0)); at(x, y, c, k); if (noise(q * .3, f, 5) > .45) at(x + (h ? 0 : 1), y + (h ? 1 : 0), c, k * .5); } };
+  const arc = (cx: number, r: number, side: number) => { for (let k = 0; k <= 40; k++) { const a = (k / 40 - .5) * Math.PI; at(Math.round(cx + side * Math.cos(a) * r), Math.round((y0 + y1) / 2 + Math.sin(a) * (y1 - y0) / 2), brique, .9); } };
+  // la terre, les cases, le bord
+  arc(424, 12, -1); for (const x of [424, 440, 456, 472, 487]) line(x, y0, x, y1, craie); line(440, 298, 456, 298, craie, .6); line(424, y0, 497, y0, craie); line(424, y1, 497, y1, craie);
+  // l'autre rive, et le ciel
+  for (const y of [y0, y1]) { line(555, y, 569, y, craie); line(580, y, 596, y, craie); } for (const x of [564, 580, 596]) line(x, y0, x, y1, craie); arc(596, 12, 1);
+}
 /** Mains noires : ceux qu'on a enfermés ici ont essayé de lever la herse. */
 function hands() {
   const R = rng(88), shape = ['.x.x.', 'xx.x.', '.xxxx', '.xxx.', '..xx.'];
@@ -663,7 +674,7 @@ for (const [x, y, rx, ry, k] of [[250, 220, 60, 22, .3], [404, 270, 44, 16, .22]
 gutter(150, G.canal.x0 - 8, 342); gutterV(152, 300, 346); gutter(G.canal.x1 + 8, 969, 354); gutterV(966, 332, 358);
 puddle(178, 300, 40, 15, 3); puddle(446, 392, 38, 17, 6); puddle(604, 378, 40, 14, 9); puddle(350, 222, 20, 9, 12); puddle(900, 300, 17, 8, 14); puddle(706, 200, 19, 8, 17);
 wheelBase(); for (const b of Object.values(G.braziers)) hearth(b.x, b.y);
-canal(); curb();
+canal(); curb(); hopscotch();
 northWall(); plaster(340, 466, 8, 128, 40, .5, .7); plaster(736, 902, 8, 146, 60, .62, .78); plaster(584, 606, 8, 100, 70, .44, .7);
 vaultCut(); for (const x of G.pilasters) pilaster(x); corbel(910); plinth();
 gallery(); alcove(); stairs(); grille(); chain(); candleWall(); altar(98, 34); kite(); hands();

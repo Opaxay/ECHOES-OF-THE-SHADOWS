@@ -504,8 +504,10 @@ function exit(p: Stage, R: Rng) {
   for (const s of [-1, 1]) { p.piece(); for (let i = 0; i < 5; i++) { const cut = L.z0 + [2, 0, 1, 3, 6][s < 0 ? i : 4 - i]! + (s > 0 ? 2 : 0); for (let z = cut; z < L.z1 + 5; z++) p.dot(L.x + (s < 0 ? -w + i : w - 5 + i), y + 2 - z, z + 1, b, [.64, .58, .52, .44, .32][i]! + (noise(i * 2, z * .12, 5 + s) - .5) * .2 + (z > L.z1 + 3 ? .2 : 0) + (z < cut + 2 ? .24 : 0), [-.6, -.2, 0, .2, .6][i]!, z > L.z1 + 3 ? .7 : 0); }
     for (let i = -1; i < 6; i++) for (const z of [L.z1 - 3, L.z1 - 4]) p.dot(L.x + (s < 0 ? -w + i : w - 5 + i), y + 3 - z, z + 2, mat(C.rouille), z === L.z1 - 3 ? .6 : .36, 0, .2); }
   p.begin(.4).pix(['.pp..', '.pH..', '.aa..', '..a..', '..a.a', '..a.b', '..abb', '...b.'], { p: [mat(C.rouille), .4], H: [mat(C.fer), .8], a: [mat(C.fer), .7], b: [mat(C.fer), .45] }, cx + hw + 10, G.wallY + 2, { lift: 112 });
-  // des ongles, plusieurs fois, plus haut chaque fois, puis plus bas
-  for (const [gx, gz, n, k] of [[-7, 34, 13, .62], [4, 27, 15, .5], [-4, 15, 10, .4]] as const) for (let f = 0; f < 4; f++) scratch(p, [[[gx + f * 3, gz - [2, 0, 1, 4][f]!], [gx + f * 3 + 1, gz - n + [1, -2, 0, 3][f]!]]], L.x, 0, C.os[4]!, k, f + gx + 30);
+  // il a dessiné les barreaux qui manquaient, à la pierre blanche, au pas des vrais, jusqu'où montait son bras ; repassés souvent
+  for (const [n, z, a, b, d] of [[0, 4, -10, 10, 1], [1, 16, -11, 10, -1], [2, 29, -10, 11, 1], [3, 41, -9, 8, 2]] as const) { scratch(p, [[[a, z], [-1, z + d], [b, z - d * .5]]], L.x, 0, C.os[5]!, .92, n * 7 + 3); scratch(p, [[[a + 2, z + 1], [2, z + d + .6], [b - 1, z + 1]]], L.x, 0, C.os[5]!, .6, n * 7 + 5); if (n < 2) scratch(p, [[[a - 1, z - 1], [3, z - 1]]], L.x, 0, C.os[4]!, .4, n + 40); }
+  // au-dessus du dernier, il n'y a plus que des ongles
+  for (const [gx, gz, n, k] of [[-7, 57, 10, .62], [3, 54, 8, .5]] as const) for (let f = 0; f < 4; f++) scratch(p, [[[gx + f * 3, gz - [2, 0, 1, 4][f]!], [gx + f * 3 + 1, gz - n + [1, -2, 0, 3][f]!]]], L.x, 0, C.os[4]!, k, f + gx + 30);
   p.end();
 }
 /** Le mur ouest : ce qu'un enfant y a laissé. */

@@ -109,6 +109,8 @@ export interface World {
   /** allume ou éteint un brasero avec son, braises et bruit */
   setBrazier(id: string, lit: boolean, loud?: boolean): void;
   burst(kind: BurstKind, at: Vec3, n?: number): void;
+  /** rond dans l'eau */
+  ripple(at: Vec2, k?: number): void;
   /** seuil de reconnaissance corrigé par la nature du héros (docs/SPOILERS.md §4) : à utiliser pour tout seuil de score,
    *  et comme sévérité : findShape('coupe', id, rect, { strict: w.threshold(1, 'confiance') }) */
   threshold(base: number, feeling: 'peur' | 'confiance'): number;

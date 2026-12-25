@@ -42,7 +42,7 @@ export class Chien {
   private v = 0; private excite = 0;
   /** ce qu'il a compris du disque, un peu en retard sur l'image */
   private vu = { x: 0, z: 0, v: 0 }; private perdu = 0;
-  private geste: { anim: string; reste: number } | null = null; private calme = 0; private pressent = 0;
+  private oreille = 0; private geste: { anim: string; reste: number } | null = null; private calme = 0; private pressent = 0;
   private graine = 7;
 
   constructor(private w: World, private o: { foyer: number; echelle: number; x: number; ami: boolean; onAmi: () => void; onChasse: () => void }) {
@@ -83,6 +83,7 @@ export class Chien {
     const visible = r.disque; this.perdu = visible ? 0 : this.perdu + dt; if (visible) this.percevoir(visible, dt); else this.vu.v *= Math.exp(-4 * dt);
     if (this.etat !== 'garde') { this.colere = vers(this.colere, 0, dt * 1.5); p.scale = 1 + 1.15 * doux(this.colere); p.dread = vers(p.dread, 0, dt * .6); }
     if (this.etat !== 'suit') this.croit = vers(this.croit, 0, dt * 1.8);
+    if ((this.oreille -= dt) > 0 && !visible && this.colere < .02 && (this.etat === 'garde' || this.etat === 'repos')) { this.anim('dresse_oreilles'); this.regarde(this.o.echelle, 20); this.p.facing = 1; this.yeux(1, dt); return; }
     switch (this.etat) {
       case 'garde': if (visible?.vrai && this.colere < .5) { this.va('eveil'); this.w.audio.sfx('dog_whine', { x: p.x, y: MUR.y, gain: .7 }); } else this.garder(dt, visible); break;
       case 'eveil': this.eveil(dt); break;
@@ -186,6 +187,8 @@ export class Chien {
   /** On touche au manteau : il lève la tête, il se lève presque. */
   tressaillir() { if (this.etat === 'repos') { this.p.anim = 'dresse_oreilles'; this.p.animTime = 0; this.w.audio.sfx('dog_whine', { x: this.p.x, y: MUR.y, gain: .5 }); this.va('cherche'); } }
   hurler() { this.va('hurle'); }
+  /** Un bruit au pied de l'échelle : il lève la tête un instant, puis la repose. */
+  entendre() { this.oreille = 2.4; }
 
   /** Sons calés sur ses gestes. */
   bruit(ev: string) {

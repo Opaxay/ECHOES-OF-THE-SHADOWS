@@ -270,6 +270,21 @@ const SKETCH: Record<string, Draw> = {
     }
     k.outside(front, () => { k.chalk([[80, 74], [100, 74], [122, 212], [58, 212]], .3, 5); for (const y of [84, 97, 114, 136, 164, 198]) k.pen([[90 - street(y), y], [90, y + 1], [90 + street(y), y]], { tone: 3, dry: .3 }); });
   },
+
+  // ce qu'il vient de vivre, dans l'ordre : une flamme, une chose, son ombre, et quelqu'un pour la regarder
+  temoin(k) {
+    const disc = oval(124, 70, 29, 29), ball = oval(112, 156, 8, 8), dog = at(DOG_SIT, 60, 126, .88, 0, true), eye = oval(53, 79, 1.3, 1.4);
+    bricks(k, 20, 22, 8, 12, .3); ground(k, 127, 8, 172);
+    // la lumière passe de chaque côté de la balle et s'ouvre jusqu'au mur
+    k.outside([ball, disc], () => { k.chalk([[101, 190], [104, 157], [95, 72], [153, 70], [120, 156], [106, 190]], .16, 5); k.pen([[102, 184], [98, 128], [95, 76]], { tone: 3, dry: .42, j: .5 }); k.pen([[106, 184], [129, 128], [152, 76]], { tone: 3, dry: .42, j: .5 }); });
+    k.fill(disc, { rough: .7 }); k.pen([[108, 60], [124, 66], [140, 60]], { tone: 3, dry: .5, j: .4 });
+    k.edge(ball, { w: 1.4, tone: 0 }); k.pen([[105, 152], [112, 156], [119, 152]]); k.pen([[104, 158], [112, 161], [119, 158]]); k.hatch(oval(114, 151, 5, 4), 35, 2, { tone: 1 });
+    // la lanterne, à même le sol
+    k.edge(rect(97, 181, 111, 198), { w: 1.4, tone: 0 }); k.line(96, 199, 112, 199, { tone: 0, w: 1.6, j: .3 }); k.pen([[98, 181], [104, 173], [110, 181]], { tone: 0, w: 1.3 }); k.chalk(blob([[104, 195], [107, 190], [104, 183], [101, 190]]), 1); k.glow(104, 188, 24, .55);
+    // lui, il ne la quitte pas des yeux : c'est de là que tout vient
+    k.outside([eye], () => k.fill(dog, { rough: .5 })); k.pen([[69, 76], [80, 74], [91, 72]], { tone: 1, dry: .45, j: .3 }); k.pen([[24, 112], [18, 106], [24, 104]], { tone: 1 }); k.pen([[14, 118], [9, 110], [15, 106]], { tone: 2 });
+    k.hatch([[14, 129], [66, 129], [56, 138], [6, 138]], 4, 2.8, { rag: 6, tone: 2 }); k.scrub(136, 188, 158, 194, 9, { tone: 3 });
+  },
 };
 
 /** Noms que les niveaux peuvent employer aussi. */

@@ -33,6 +33,13 @@ describe('le lavoir', { timeout: 120_000 }, () => {
     expect(r.place('seau', 832, 231)).not.toBeNull(); r.kindle('B3'); expect(r.until(() => !!w.flags.lavoir_herse, 12)).toBe(true); expect(w.flags.lavoir_herse).toBe(1); expect(w.grace).toBeCloseTo(.3);
     r.wait(6); r.walkTo(950, 142, { seconds: 12 }); r.wait(3); expect(gone).toEqual(['seuil']); expect(Object.keys(w.flags).some(k => k.startsWith('lavoir_pose'))).toBe(false);
   });
+  it('l\'ombre entière sans personne pour la voir : la main s\'enfonce, le regard va aux gisants une seule fois, et rien ne porte', () => {
+    const { w, r, input, v, pont, away } = start('draps'); away(); v.state = 'ronde'; r.pick('chaise'); r.place('chaise', 486, 298, 12); r.putLantern(456, 298); r.wait(1.5); expect(pont()).toBe(false);
+    for (const [fois, montre] of [[1, true], [2, false]] as const) {
+      v.pos = { x: 200, y: 300 }; r.walkTo(484, 284, { near: 2 }); r.wait(1.8); let vers = false, tenu = 0; input.injectMove({ x: 1, y: 0 }); for (let i = 0; i < 90 && !w.player.frozen; i++) r.step(1); input.injectMove({ x: 0, y: 0 }); expect(w.player.frozen, `essai ${fois}`).toBe(true);
+      while (w.player.frozen && tenu++ < 400) { r.step(1); if (w.camera.focus) vers = true; } expect(w.player.frozen).toBe(false); expect(vers).toBe(montre); expect(w.camera.focus).toBeNull(); expect(w.player.pos.x).toBeLessThan(498); expect(w.hero.mode).toBe('walk'); expect(pont()).toBe(false);
+    }
+  });
   it('la cloche : ils lâchent de terreur, et leurs cris l\'appellent', () => {
     const { w, r, v, gone, away } = start('passerelle', ['seau']); away(); r.walkTo(800, 268); expect(r.place('seau', 836, 231, 0, 1)).not.toBeNull(); r.putLantern(836, 262); v.state = 'ronde'; expect(r.until(() => !!w.flags.lavoir_herse, 12)).toBe(true);
     expect(w.flags.lavoir_herse).toBe(2); expect(w.grace).toBeCloseTo(-.3); expect(r.until(() => v.state === 'ecoute' || v.state === 'cherche', 3)).toBe(true); r.wait(1.5); r.takeLantern(); r.walkTo(950, 142, { seconds: 12 }); r.wait(3); expect(gone).toEqual(['seuil']);

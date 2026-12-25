@@ -19,7 +19,7 @@ function start(point: string) {
   const { o: son, audio } = oreille(), saves: SaveData[] = [], gone: string[] = [], input = createInput(), w = createWorld({ audio, input, models: MODELS, onSave: d => { saves.push(d); }, onGoto: l => { gone.push(l); } });
   w.enter(puits(), point); const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); audio.update(1 / 60); } }); r.wait(1);
   const pousse = (y: number, f: () => boolean, s = 12) => { input.injectMove({ x: 0, y }); const ok = r.until(f, s); input.injectMove({ x: 0, y: 0 }); r.wait(.2); return ok; };
-  return { w, r, son, saves, gone, pousse, chien: () => w.puppets.get('chien')!, monte: () => { r.walkTo(G.ladder.x, G.wallY + 10); return pousse(-1, () => w.player.z >= G.gallery.z - .1); }, sort: () => { pousse(-1, () => w.player.frozen, 3); return r.until(() => gone.length > 0, 12); } };
+  return { w, r, input, son, saves, gone, pousse, chien: () => w.puppets.get('chien')!, monte: () => { r.walkTo(G.ladder.x, G.wallY + 10); return pousse(-1, () => w.player.z >= G.gallery.z - .1); }, sort: () => { pousse(-1, () => w.player.frozen, 3); return r.until(() => gone.length > 0, 12); } };
 }
 type Partie = ReturnType<typeof start>;
 const compose = ({ r }: Partie) => { expect(r.pick('balle') && r.pick('chaise')).toBe(true); expect(r.putLantern(572, 298)).toBeLessThan(3); expect(r.place('chaise', 572, 262, 8)).not.toBeNull(); expect(r.place('balle', 542, 224)).not.toBeNull(); r.walkTo(600, 300); r.wait(7); };
@@ -68,7 +68,20 @@ describe('le puits', { timeout: 60_000 }, () => {
     const p = start('remonte'); expect(p.r.pick('balle')).toBe(true); expect(p.monte()).toBe(true); expect(p.sort()).toBe(true); expect(p.w.grace).toBeCloseTo(-.3); expect(p.chien().anim).toBe('hurle'); expect(p.chien().x).toBeGreaterThan(530);
   });
   it('sans chien, la même ombre n\'est qu\'une ombre', () => {
-    const p = start('ami'), { r, w } = p; r.pick('chaise'); r.putLantern(572, 298); r.place('chaise', 572, 262, 8); r.wait(6); expect(r.state().solids).not.toContain('echelle'); p.monte(); expect(w.player.z).toBe(0);
+    const p = start('ami'), { r, w } = p; r.pick('chaise'); r.putLantern(572, 298); r.place('chaise', 572, 262, 8); r.wait(6); expect(r.state().solids).not.toContain('echelle');
+    // il se hisse d'un pas, elle cède ; la première fois l'image va jusqu'à celui qui manque, ensuite elle ne quitte plus le héros
+    for (const [fois, montre] of [[1, true], [2, false]] as const) {
+      r.walkTo(G.ladder.x, G.wallY + 10); r.wait(1); let haut = 0, vers = false, tenu = 0; p.input.injectMove({ x: 0, y: -1 });
+      for (let i = 0; i < 90 && !w.player.frozen; i++) r.step(1); p.input.injectMove({ x: 0, y: 0 }); expect(w.player.frozen, `essai ${fois}`).toBe(true);
+      while (w.player.frozen && tenu++ < 360) { r.step(1); haut = Math.max(haut, w.player.z); if (w.camera.focus) vers = true; }
+      expect(haut).toBeGreaterThan(6); expect(haut).toBeLessThan(10); expect(w.player.z).toBe(0); expect(w.player.frozen).toBe(false); expect(vers).toBe(montre); expect(w.camera.focus).toBeNull(); expect(r.state().solids).not.toContain('echelle');
+    }
+    expect(p.chien().x).toBeLessThan(300);
+  });
+  it('la chaise là où l\'enfant l\'a laissée : son ombre passe sur le mur, elle ne fait pas une échelle', () => {
+    const p = start('ami'), { r, w } = p; r.takeLantern(); let vue = 0; expect(w.objects.find(o => o.model === 'chaise')!.pos).toMatchObject(PUITS.spawn.chaise!);
+    for (let x = 470; x <= 600; x += 10) { r.walkTo(x, 252, { near: 3 }); r.wait(.3); const m = w.findShape('echelle', 'mur', { x: 470, y: 0, w: 200, h: 100 }, { loose: true }); if (m) vue = Math.max(vue, m.score); expect(r.state().solids).not.toContain('echelle'); }
+    expect(vue).toBeGreaterThan(.5);
   });
   it('la flamme meurt en pleine montée : on tombe, on se relève, on recommence', () => {
     const p = start('ami'), { r, w } = p; compose(p); r.walkTo(G.ladder.x, G.wallY + 10); p.pousse(-1, () => w.player.z > 40); w.lantern.lit = false; r.wait(2); expect(w.player.z).toBe(0); expect(w.player.frozen).toBe(false); w.lantern.lit = true; r.wait(4); expect(p.monte()).toBe(true);

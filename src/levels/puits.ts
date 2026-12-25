@@ -20,7 +20,7 @@ const GALERIE: Rect = { x: G.gallery.x - G.gallery.half, y: 180, w: G.gallery.ha
 /** Rien d'autre ne se ramasse ici : chacun sert, dans ce lieu ou plus loin, et le sac les contient tous. */
 const OBJETS = ['balle', 'chaise', 'manteau', 'cerfvolant'] as const;
 const GARDES: readonly string[] = ['manteau', 'cerfvolant'];
-const POSE: Partial<Record<(typeof OBJETS)[number], [yaw: number, flip: 0 | 1 | 2]>> = { chaise: [3, 0], manteau: [0, 2], cerfvolant: [0, 2] };
+const POSE: Partial<Record<(typeof OBJETS)[number], [yaw: number, flip: 0 | 1 | 2]>> = { chaise: [9, 0], manteau: [0, 2], cerfvolant: [0, 2] };
 const serre = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /** réserve de la musique du théâtre : elle met vingt secondes à lâcher */
@@ -33,7 +33,7 @@ export default function puits(): Level {
   /** quelle ombre de balle il suit, et pour combien de temps encore il en est sûr */
   let vue = '', sur = 0, rond: Rect = CADRE;
   /** là où l'ombre tire la chaise ; dernier réglage déjà calé ; approche déjà saluée d'un souffle */
-  let tire: Vec2 | null = null, cale = '', enPlace = '', finie = '', reprises = 0, pose = 0, approche = 0;
+  let tire: Vec2 | null = null, essai = 0, cale = '', enPlace = '', finie = '', reprises = 0, pose = 0, approche = 0;
   /** objets posés par le joueur : autour d'eux, la musique devient celle du théâtre */
   const poses = new Set<number>(), vraie: DrawSprite = { frame: echelle(98), x: G.ladder.x, y: MUR - 3, z: 98 };
   const jouer = (id: 'puits' | 'theatre' | 'echo' | 'silence', fondu: number) => { if (musique !== id) { musique = id; w.audio.music(id, fondu); } };
@@ -118,6 +118,18 @@ export default function puits(): Level {
     intro = false; arrete(); w.run((function* (): Script { yield* w.fade(1, .25); w.post.vignette = .35; debout(); w.camera.snap(); yield* w.fade(0, 1); })());
   }
 
+  /**
+   * L'ombre est à sa place, et personne ne la regarde : elle porte une seconde, puis il ne reste qu'une image.
+   * La première fois, le regard va d'où vient le silence.
+   */
+  function* ceder(): Script {
+    const p = w.player, at = { x: G.ladder.x, y: MUR }, x0 = p.pos.x; p.frozen = true; p.vel = { x: 0, y: 0 }; p.facing = 'n'; p.anim = 'climb'; w.audio.sfx('grip', p.pos); w.audio.sfx('step_shadow', { ...at, gain: .6 });
+    yield* pendant(.42, k => { p.z = 9 * Math.sin(k * Math.PI / 2); p.pos.x = x0 + (G.ladder.x - x0) * k; }); yield .12;
+    w.audio.sfx('belief_break', at); w.burst('ash', { ...at, y: MUR + 3, z: 22 }, 12); yield* pendant(.15, k => { p.z = 9 * (1 - k * k); }); p.z = 0; p.anim = 'land'; w.audio.sfx('land', { ...p.pos, gain: .5 }); w.burst('dust', { ...p.pos, z: 1 }, 5); yield .4; p.anim = null;
+    if (!w.flags.puits_seul) { w.flags.puits_seul = 1; yield .25; chien.entendre(); w.camera.focus = { x: chien.p.x + 30, y: 184 }; yield 2.7; w.camera.focus = null; }
+    p.frozen = false;
+  }
+
   // ───── la vraie échelle ─────
   function poserEchelle(z: number) { const q = Math.round(z / 2) * 2; vraie.frame = echelle(q); vraie.z = q; vraie.y = q > 90 ? MUR - 3 : MUR + 1; }
   function* liberer(): Script {
@@ -174,7 +186,7 @@ export default function puits(): Level {
         foyer: S.chien!.x, echelle: G.ladder.x, x: S.chien!.x, ami,
         onChasse: () => { cloche = 9; },
         // il ne garde plus rien contre nous : on peut toucher à ce qu'il gardait
-        onAmi: () => { f.puits_ami = 1; silences.ouvrir(); rendre(GARDES); w.checkpoint('ami'); },
+        onAmi: () => { f.puits_ami = 1; silences.ouvrir(); rendre(GARDES); w.sketch('temoin'); w.checkpoint('ami'); },
       });
       w.hotspots.push({ id: 'crochet', x: 590, y: MUR - 6, r: 26, enabled: false, hint: true });
       w.setLadder('reste', true, { x: BARREAUX.x, y: G.ladder.z0, w: BARREAUX.w, h: G.gallery.z - G.ladder.z0 }, 'mur'); w.setPlatform('galerie', true, GALERIE, G.gallery.z);
@@ -193,6 +205,7 @@ export default function puits(): Level {
       if (!enMain && !libre) emboiter(dt, ici); else tire = null;
       // la lisière s'éveille de loin, s'affermit à mesure qu'on approche ; elle ne tient que par le regard du chien
       solide = note >= 1 && chien.croit >= (solide ? .35 : 1); w.setSolidShadow('echelle', solide, BARREAUX, false, 'mur');
+      if (note >= 1 && !solide && !libre && chien.croit < .05 && !p.frozen && !w.inEcho && !p.z && pied < 14 && w.input.move.y < -.5) { if ((essai += dt) > .14) { essai = -1; w.run(ceder()); } } else essai = 0;
       const pres = serre((presque - .12) / .83, 0, 1); w.setBelief('presque', solide || libre ? 0 : chien.croit > 0 ? .5 + .4 * chien.croit : pres > 0 ? .1 + pres ** 1.4 * (.42 + .1 * Math.sin(w.time * (3 + 4 * pres))) : 0, BARREAUX);
       approche = Math.max(0, approche - dt); if (pres > .8 && !solide && !libre) { if (!approche) w.audio.sfx('belief_rise', { x: G.ladder.x, y: MUR, gain: .45 }); approche = 3; }
       w.hotspots[0]!.enabled = !libre && p.z >= G.gallery.z - 1;

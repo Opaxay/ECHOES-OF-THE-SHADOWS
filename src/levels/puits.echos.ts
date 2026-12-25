@@ -3,7 +3,7 @@ import type { DrawSprite } from '../core/types';
 import type { EchoScene, Script, World } from './api';
 import { CONTACT } from '../puppets/index';
 import { Balle, LACHER, SUR_TERRE } from './balle';
-import { ECHELLE_OMBRE } from './puits.dessins';
+import { ECHELLE_OMBRE, TRAITS } from './puits.dessins';
 import { PUITS, PUITS_GEO as G } from './puits.room';
 
 const S = PUITS.spawn, MUR = G.wallY, PAS = 1 / 60;
@@ -54,7 +54,7 @@ export const ECHO_BALLE: EchoScene = {
   },
 };
 
-/** L'échelle entière, l'enfant qui descend rejoindre son chien, l'échelle qui lâche. */
+/** L'échelle entière, l'enfant qui descend rejoindre son chien, l'échelle qui lâche. Puis il la dessine ; une image ne porte personne tant qu'on ne regarde que lui. */
 export const ECHO_ECHELLE: EchoScene = {
   id: 'echelle', at: { x: 566, y: 262 }, r: 210, sketches: ['enfant_echelle', 'echelle_cassee'],
   play(w) {
@@ -72,7 +72,18 @@ export const ECHO_ECHELLE: EchoScene = {
       yield* pendant(.45, k => { v += 620 * PAS; z -= v * PAS; e.z = Math.max(0, 17 + z); bas.alpha = 1 - k; bas.z = Math.max(-30, z); }); w.camera.shake(3, .3); w.burst('dust', { x, y: MUR + 6, z: 2 }, 14); son('step_wood', 1, .6);
       c.lookAt = undefined; c.anim = 'debout'; yield .8; c.anim = 'marche'; yield* pendant(.6, () => { c.x += 14 * PAS; }); c.anim = 'gemit'; c.animTime = 2.2; son('dog_whine', .7); yield 1.3;
       // il regarde en haut, puis ses mains
-      e.anim = 'mains'; e.animTime = 0; c.anim = 'regarde_haut'; c.lookAt = { x: e.x, z: 26 }; yield 5.2;
+      e.anim = 'mains'; e.animTime = 0; c.anim = 'regarde_haut'; c.lookAt = { x: e.x, z: 26 }; yield 2.2;
+      // il ramasse un caillou blanc et trace les barreaux, l'un après l'autre
+      e.anim = 'ramasse'; e.animTime = 0; yield 1.1; const traits: DrawSprite[] = [];
+      try {
+        for (const [n, h] of [16, 29, 41].entries()) {
+          const s: DrawSprite = { frame: TRAITS[0]!, x, y: MUR + .6, z: h }; traits.push(s); w.extraSprites.push(s); e.anim = 'frappe_porte'; e.animTime = 0; w.audio.sfx('journal_sketch', { x, y: MUR, gain: .9, rate: 1.1 - n * .06 });
+          yield* pendant(.72, k => { s.frame = TRAITS[Math.round(k * 21)]!; e.x = x - 15 + 9 * k; e.z = n === 2 ? 2 : 0; e.animTime = .1 + .5 * (.5 + .5 * Math.sin(k * 14)); }); e.z = 0; yield .16;
+        }
+        // il monte ; ça ne tient pas. Le chien, lui, n'a regardé que l'enfant
+        e.anim = 'debout'; yield .8; e.x = x - 5; e.anim = 'descend_echelle'; yield* pendant(.5, k => { e.z = 8 * k; }); yield .2; for (const s of traits) s.alpha = .45; w.audio.sfx('belief_break', { x, y: MUR, gain: .5 });
+        yield* pendant(.16, k => { e.z = 8 * (1 - k * k); }); son('step_wood', .7, .6); w.burst('dust', { x, y: MUR + 5, z: 1 }, 6); e.anim = 'assis'; e.animTime = 0; c.anim = 'gemit'; c.animTime = 2.2; son('dog_whine', .6); yield 2.4;
+      } finally { w.extraSprites = w.extraSprites.filter(q => !traits.includes(q)); }
       c.lookAt = undefined; e.facing = c.facing = -1; e.anim = c.anim = 'marche'; yield* pendant(2.8, k => { e.x -= 19.9 * PAS; c.x -= 16 * PAS; e.alpha = c.alpha = Math.min(1, (1 - k) * 2); });
     })());
   },

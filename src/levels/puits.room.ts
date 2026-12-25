@@ -127,7 +127,9 @@ export const PUITS: RoomDef = {
     // mur ouest
     corps: { x: 191, y: 213 }, manteau: { x: 190, y: 213 }, cerfvolant: { x: 214, y: 217 }, chien: { x: 192, y: G.wallY }, bougie: { x: 236, y: 262 },
     // à trouver
-    balle: { x: 252, y: 318 }, chaise: { x: 412, y: 394 },
+    balle: { x: 252, y: 318 },
+    // il l'avait tirée sous l'échelle : qui vient de l'ouest la lanterne en main voit son ombre traverser les barreaux dessinés
+    chaise: { x: 548, y: 218 },
     // sortie : pied de l'échelle, seuil de la galerie (z = PUITS_GEO.gallery.z), crochet au mur
     echelle: { x: G.ladder.x, y: 204 }, galerie: { x: G.gallery.x, y: 188 }, crochet: { x: 609, y: G.wallY },
     // perchoirs du corbeau : larmiers des contreforts (z = butL.z1 / butR.z1)

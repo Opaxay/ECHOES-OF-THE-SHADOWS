@@ -37,5 +37,8 @@ function souvenir(w: number, h: number, plein: (x: number, z: number) => boolean
 /** L'échelle d'autrefois : montants d'ombre, barreaux d'un seul trait, pour voir l'enfant passer derrière eux. */
 export const ECHELLE_OMBRE = image(LARGE, HAUT, (x, z) => { const m = Math.min(x, LARGE - 1 - x); return m > 0 && m < 3 ? { c: [8, 6, 20] } : m === 0 || m === 3 || (z + 11) % 13 === 1 ? { c: [255, 190, 96], e: .5 } : null; });
 
+/** Un trait à la pierre blanche, tracé d'une main d'enfant, de plus en plus long. */
+export const TRAITS = Array.from({ length: 22 }, (_, n) => image(22, 3, (x, z) => (x <= n && Math.abs(z - 1 + Math.sin(x * .32) * .9) < .8 ? { c: [255, 226, 170], e: .7 } : null)));
+
 const CUIVRE: Record<string, RGB> = { f: [255, 236, 170], c: [214, 160, 76], d: [128, 78, 52] }, FORME = ['..d..', '.cdd.', '.fcd.', '.fcd.', '..c..'];
 export const CLOCHETTE = image(5, 5, (x, z) => { const c = CUIVRE[FORME[z]![x]!]; return c ? { c, e: .3 } : null; });

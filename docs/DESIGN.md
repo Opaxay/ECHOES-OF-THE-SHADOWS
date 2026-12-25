@@ -20,6 +20,7 @@ L'ombre dépend vraiment de la 3D : tourner l'objet, déplacer la lanterne, la p
 - **Zéro texte en jeu.** Aucun dialogue, aucune légende, aucun nom. Seuls les menus ont du texte (FR/EN). Les touches s'affichent en icône, une seule fois, à la première utilité.
 - **Le monde valide.** Jamais de « bravo », de jauge ou de coche. L'habitant tourne la tête, retient son souffle, agit.
 - **Difficile dès que la règle est comprise.** Seule la découverte est simple. Aucun indice, aucune aide si on bloque. Équitable : tout ce qu'il faut est visible ou audible.
+- **L'idée se voit, jamais la réponse.** Avant d'exiger une idée neuve, le décor, un souvenir ou un geste manqué du héros la montre. Le monde montre ce qui manque, et qui manque ; ni l'objet, ni la place, ni le sens.
 - **Adulte et frontal.** Mort, maladie, culpabilité, montrées sans détour, jamais gratuites. Pas de gore spectacle.
 - **Tout par l'image et le son.** Le lore est dans le décor, les objets, les gestes, les sons.
 - **Des choix qu'on sent.** Chaque lieu a au moins deux résolutions. Un silence, un regard, une note grave disent que l'instant compte, jamais ce qu'il change. Conséquences subtiles : confiance ou peur.

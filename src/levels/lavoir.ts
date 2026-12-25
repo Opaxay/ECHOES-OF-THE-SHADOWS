@@ -124,6 +124,8 @@ export default function lavoir(): Level {
   let giant: Watcher, silences: Silences, asleep = true, seen = false, leaving = false, choosing = false, reached = 'start', snuffs = 0;
   /** éveil des gisants du canal, leur peur, et tenue du pont (positif : il porte) */
   let thirst = 0, fright = 0, firm = 0, cupHeld = 0, bellHeld = 0, murmur = 5, score: MusicId = 'silence', scoreWait = 0, sound = false, grazed = 0, staged = false, reaching = false, shown = '', stir = 0;
+  /** le héros éprouve une ombre que personne ne regarde ; la soif qu'on voit alors aux gisants */
+  let essai = 0, appel = 0;
 
   const save = (w: World, id: string) => { reached = id; note(w); w.checkpoint(id); };
   const dead = (w: World) => ['noye_o', 'noye_e', 'nord', 'sud', 'est'].map(id => w.puppets.get(id)!);
@@ -194,6 +196,20 @@ export default function lavoir(): Level {
   const unbar = () => { open.herse = 1; const i = room.solids.indexOf(gate); if (i >= 0) room.solids.splice(i, 1); };
 
   // ── présence des gisants ──
+  /**
+   * L'ombre va d'une rive à l'autre et personne ne la regarde : il y pose la main, elle s'enfonce dans l'eau.
+   * La première fois, si rien ne le menace, son regard remonte vers ceux qui ont les yeux fermés.
+   */
+  function* sonder(w: World): Script {
+    const p = w.player, at = { x: BRIDGE.x + 9, y: Math.min(BRIDGE.y + BRIDGE.h - 5, Math.max(BRIDGE.y + 5, p.pos.y)) }, seul = !w.flags['lavoir_seul'] && (asleep || giant.state === 'ronde') && heroNear(w, giant.pos) > 190;
+    p.frozen = true; p.vel = { x: 0, y: 0 }; p.facing = 'e'; p.anim = 'kneel'; yield .72; w.audio.sfx('step_shadow', { ...at, gain: .6 }); yield .3;
+    w.audio.sfx('belief_break', { ...at, gain: .8 }); w.audio.sfx('step_water', { ...at, gain: .7 }); w.ripple(at, 1.4); w.burst('splash', { ...at, z: 1 }, 5); yield .3; w.ripple({ x: at.x + 14, y: at.y }, 1); yield .45;
+    if (seul) { w.flags['lavoir_seul'] = 1; appel = 3; w.camera.focus = { x: 424, y: 244 }; yield .5; w.audio.sfx('dying_murmur', { x: 392, y: 231, gain: .8 }); 
+      // si le grand approche, on rend la main tout de suite
+      for (let t = 0; t < 2.1 && (asleep || giant.state === 'ronde') && heroNear(w, giant.pos) > 150; t += .1) yield .1;
+      w.camera.focus = null; }
+    p.anim = 'rise'; yield .5; p.anim = null; p.frozen = false;
+  }
   function* moan(w: World): Script { const near = dead(w).filter(p => heroNear(w, { x: p.x, y: screenY(p) }) < 210); const p = near[Math.floor(w.time * 7) % Math.max(1, near.length)]; if (p) w.audio.sfx('dying_murmur', { x: p.x, y: screenY(p), gain: silences.on ? .13 : .32, rate: .9 + (w.time % 1) * .2 }); }
   const screenY = (p: Puppet) => room.screens.find(s => s.id === p.screenId)!.y;
   /** Sans rien à désirer, ils tournent la tête vers la flamme la plus proche. */
@@ -212,13 +228,15 @@ export default function lavoir(): Level {
     const spans = w.flags['lavoir_roue'] ? 0 : w.bridgeCoverage(BRIDGE, 'x'), eager = thirst > .85;
     for (const p of [o, e]) {
       p.dread = fright; p.eyes = ease(p.eyes, silences.on ? .7 : thirst * (eager && spans > .4 ? 1 : .7), 1.6, dt);
-      if (fright > .15) { act(p, 'terreur'); p.lookAt = undefined; } else if (thirst > .15) { act(p, 'tend_main'); /* la main suit le regard : assez haut pour qu'on la voie au-dessus du corps */ p.lookAt = eager && spans > .4 ? { x: G.canal.x0 + 20, z: 18 + (G.canal.x0 + 20 - p.x) * .6 } : cup ? { x: cup.x, z: 74 } : p.lookAt; } else idle(w, p);
+      if (fright > .15) { act(p, 'terreur'); p.lookAt = undefined; } else if (appel > 0 && thirst <= .15) { act(p, 'tend_main'); p.lookAt = { x: p.x + 10, z: 62 }; } else if (thirst > .15) { act(p, 'tend_main'); /* la main suit le regard : assez haut pour qu'on la voie au-dessus du corps */ p.lookAt = eager && spans > .4 ? { x: G.canal.x0 + 20, z: 18 + (G.canal.x0 + 20 - p.x) * .6 } : cup ? { x: cup.x, z: 74 } : p.lookAt; } else idle(w, p);
     }
     if (cup) w.setBelief('coupe', thirst * .8, { x: cup.x - cup.widthPx / 2 - 2, y: cup.z, w: cup.widthPx + 4, h: cup.heightPx + 3 }); else w.setBelief('coupe', 0, LINEN);
     if (w.flags['lavoir_roue']) return;
     // un instant d'avance pour naître, un instant de sursis pour mourir : on a le temps de le sentir céder
     firm = eager && spans >= .98 ? Math.min(.5, Math.max(0, firm) + dt) : Math.max(0, firm - dt); const solid = w.player.pos.x > BRIDGE.x && w.player.pos.x < BRIDGE.x + BRIDGE.w ? firm > 0 : firm > .3;
     w.setSolidShadow('pont', solid, LANE, true);
+    const q = w.player; appel -= dt;
+    if (spans >= .98 && !solid && thirst < .05 && fright < .05 && !q.frozen && !q.veiled && !w.inEcho && w.input.move.x > .5 && q.pos.x > BRIDGE.x - 18 && q.pos.x < BRIDGE.x && q.pos.y > BRIDGE.y - 2 && q.pos.y < BRIDGE.y + BRIDGE.h + 2) { if ((essai += dt) > .16) { essai = -1.5; w.run(sonder(w)); } } else essai = 0;
     // sans témoin, l'ombre complète frissonne à peine : il lui manque quelqu'un
     w.setBelief('pont', solid || spans < .35 ? 0 : spans * (eager ? .7 : .26 + .24 * thirst), LANE, true);
   }
