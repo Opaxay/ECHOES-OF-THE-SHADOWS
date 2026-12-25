@@ -9,6 +9,13 @@ const LIFT = 2;
 /** s pour lâcher ou reprendre une musique mise en pause : assez court pour rester sur l'image, assez long pour ne pas claquer */
 const LACHE = .08;
 
+/** `later` : phrase d'accompagnement seul, gardée pour qui reste longtemps */
+type Phrase = NonNullable<Track['phrases']>[number] & { later?: boolean };
+/** Où en est un couplet, après la phrase `i` : combien de phrases ordinaires il a déjà dites, et la dernière d'entre elles. */
+interface Tour { i: number; said: number; last: number }
+/** tours joués en entier ; ensuite le couplet s'allège */
+const PLEINS = 2;
+
 /**
  * Un morceau, en mémoire, qui tourne sans fin au sample près. Un fichier plus long que sa boucle porte en queue la reprise de son début :
  * le point de bouclage s'éloigne alors des bords, où un codeur mp3 ajoute du silence et abîme le son.
@@ -17,7 +24,7 @@ class Deck {
   readonly out: GainNode; idle = 0; private on = false; private bend = 1; private fade = 0; private level = 0;
   private src: AudioBufferSourceNode | null = null; private buffer: AudioBuffer | null = null; private loading = false; private ride: GainNode; private shelf: BiquadFilterNode; private curve: Float32Array | null = null; private at = 0; private began = 0; private loop = 1; private held = false; /** le robinet de la source en cours ; fin du fondu d'entrée, ce qu'il en reste pendant une pause */ private tap: GainNode | null = null; private rise = 0; private left: number | null = null;
   /** morceau à couplets : les phrases lancées (la dernière peut attendre son heure), l'heure de la suivante, et où reprendre après un silence */
-  private row: { src: AudioBufferSourceNode; i: number; /** seconde de la phrase où l'on était à l'instant `from` */ off: number; from: number }[] = []; private due = 0; private mark: { i: number; off: number } | null = null; /** couplet demandé */ part = 0;
+  private row: (Tour & { src: AudioBufferSourceNode; /** seconde de la phrase où l'on était à l'instant `from` */ off: number; from: number })[] = []; private due = 0; private mark: Tour & { off: number } | null = null; /** couplet demandé */ part = 0;
   constructor(private g: Graph, public track: Track) { this.out = g.ctx.createGain(); this.out.gain.value = 0; this.out.connect(track.past ? g.musicPast : g.music.in); this.ride = g.ctx.createGain(); this.shelf = g.ctx.createBiquadFilter(); this.shelf.type = 'lowshelf'; this.shelf.frequency.value = track.thump?.below ?? 200; this.shelf.gain.value = track.thump?.rest ?? 0; this.ride.connect(this.shelf).connect(this.out); void this.load(); }
   private async load() {
     if (this.loading || this.buffer) return; this.loading = true;
@@ -32,23 +39,27 @@ class Deck {
   /** position dans le morceau (s), null si rien ne sonne */
   get time() { if (this.track.phrases) { const r = this.spoken; return r ? this.track.phrases[r.i]!.at + r.off + Math.max(0, this.g.now - r.from) * this.bend : null; } if (!this.src) return this.left !== null && this.on ? this.at : null; const t = this.at + (this.g.now - this.began) * this.bend; return this.track.once ? t : t % this.loop; }
   private play() {
-    if (!this.buffer || this.src || this.held || this.left !== null) return; if (this.track.phrases) { /* un autre couplet demandé pendant qu'il se taisait : il y entre tout de suite */ const m = this.mark && this.track.phrases[this.mark.i]!.part === this.part ? this.mark : { i: Math.max(0, this.track.phrases.findIndex(p => p.part === this.part)), off: 0 }; this.say(m.i, m.off, this.g.now + .01); return; }
+    if (!this.buffer || this.src || this.held || this.left !== null) return; if (this.track.phrases) { /* un autre couplet demandé pendant qu'il se taisait : il y entre tout de suite */ const m = this.mark && this.track.phrases[this.mark.i]!.part === this.part ? this.mark : null; this.say(m ?? this.opening(this.part) ?? this.opening(0)!, m?.off ?? 0, this.g.now + .01); return; }
     const s = this.src = this.g.ctx.createBufferSource(), over = this.buffer.duration - this.loop, start = over > .5 ? over / 4 : 0;
     s.buffer = this.buffer; s.loop = !this.track.once; s.loopStart = start; s.loopEnd = start + this.loop; s.playbackRate.value = this.bend; this.tap = this.g.ctx.createGain(); s.connect(this.tap).connect(this.ride); s.start(0, this.at); this.began = this.g.now;
   }
   private get spoken() { return this.row.filter(r => r.from <= this.g.now).pop() ?? this.row[0] ?? null; }
   /** une phrase et sa résonance, qui déborde sur la suivante */
-  private say(i: number, off: number, when: number) {
+  private say({ i, said, last }: Tour, off: number, when: number) {
     const all = this.track.phrases!, p = all[i]!, end = all[i + 1]?.at ?? this.buffer!.duration, src = this.src = this.g.ctx.createBufferSource(); src.buffer = this.buffer; src.playbackRate.value = this.bend; src.connect(this.ride); src.start(when, p.at + off, Math.max(p.len, end - p.at) - off);
-    this.row = [...this.row.slice(-2), { src, i, off, from: when }]; this.due = when + (p.len - off) / this.bend;
+    this.row = [...this.row.slice(-2), { src, i, said, last, off, from: when }]; this.due = when + (p.len - off) / this.bend;
   }
+  /** la première phrase d'un couplet ; son compte repart de zéro */
+  private opening(part: number): Tour | null { const all: readonly Phrase[] = this.track.phrases!, i = all.findIndex(p => p.part === part && !p.later); return i < 0 ? null : { i, said: 1, last: i }; }
   /** la suivante du couplet, en rond, ou la première du couplet demandé entre-temps */
-  private get following() {
-    const all = this.track.phrases!, i = this.row[this.row.length - 1]!.i, here = all[i]!.part, other = this.part === here ? -1 : all.findIndex(p => p.part === this.part); if (other >= 0) return other;
-    const same = all.flatMap((p, k) => p.part === here ? [k] : []); return same[(same.indexOf(i) + 1) % same.length]!;
+  private get following(): Tour {
+    const all: readonly Phrase[] = this.track.phrases!, { i, said, last } = this.row[this.row.length - 1]!, here = all[i]!.part, other = this.part === here ? null : this.opening(this.part); if (other) return other;
+    // on reste longtemps : la mélodie se fait attendre, une phrase d'accompagnement seul entre deux phrases
+    const same = all.flatMap((p, k) => p.part === here && !p.later ? [k] : []), light = all.findIndex(p => p.part === here && p.later); if (light >= 0 && !all[i]!.later && said >= PLEINS * same.length) return { i: light, said, last };
+    const n = same[(same.indexOf(last) + 1) % same.length]!; return { i: n, said: said + 1, last: n };
   }
   private pause() {
-    if (this.track.phrases) { const r = this.spoken; if (r) this.mark = { i: r.i, off: Math.min(this.track.phrases[r.i]!.len - .05, r.off + Math.max(0, this.g.now - r.from) * this.bend) }; for (const { src } of this.row) try { src.stop(); } catch { /* finie */ } this.row = []; this.src = null; return; }
+    if (this.track.phrases) { const r = this.spoken; if (r) this.mark = { i: r.i, said: r.said, last: r.last, off: Math.min(this.track.phrases[r.i]!.len - .05, r.off + Math.max(0, this.g.now - r.from) * this.bend) }; for (const { src } of this.row) try { src.stop(); } catch { /* finie */ } this.row = []; this.src = null; return; }
     this.at = this.time ?? this.at; this.src?.stop(); this.src = null; }
   up(fade: number, level = 1, restart = false) {
     // rappelé avant 45 s, il reprend où il en était ; sauf celui sur lequel l'image se cale (`once`)

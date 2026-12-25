@@ -111,6 +111,8 @@ export interface Ambience {
   shafts: Shaft[];
   /** le grand soleil peint, en px d'ÉCRAN : il ne bouge pas quand on marche, sa taille est libre. Posé juste après le premier lointain (le ciel), derrière les autres. `horizon` : ligne d'écran sous laquelle on ne le voit plus. `spot` 0..1 : la tache, un neuvième de son rayon, d'un flou à une silhouette nette */
   disc?: { x: number; y: number; r: number; horizon?: number; spot?: number };
+  /** ligne d'ÉCRAN où le sol s'arrête : au-dessus, le décor n'est plus là et l'on voit les lointains. Pour une plaine sans bout : la crête ne se rapproche jamais, l'herbe naît sur elle et vient vers nous */
+  crest?: number;
   /** étalonnage : 0 = présent, 1 = écho (passé) */
   echo: number;
 }

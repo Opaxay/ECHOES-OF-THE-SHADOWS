@@ -16,6 +16,7 @@
  *   helm_on helm_off (0,36 s) : 'helm' = l'instant où elle touche la tête (0,18 s), où elle la quitte (0,09 s).
  *   lit_dort_s (boucle) -> lit_reveil_s (7,7 s : 'retient' 'tire' 'rejette' 'pieds' 'pas') ; lit_vide_s : la couverture là où il l'a laissée.
  *     Ancre = DORTOIR_SPRITES.couverture.at ; drap et couverture compris. Il finit debout, de face, en (+2, +7) de l'ancre.
+ *   saisit_n (1,9 s, mains vides) : la main droite monte (0,9 s), s'ouvre au-dessus d'une anse, se referme ('main' 1,27 s ; `hand` = (1,7 ; -5,4 ; 34)). Se tient sur sa dernière image.
  *   s_affaisse (1,7 s) : part de l'idle. 'lache' -> 'sol' -> 'clochette' -> 'pose'. Se tient sur le tas.
  * VEILLEUR, sans ses jambes. Huit directions (e se s sw w nw n ne) :
  *   idle listen search alert | go (se met en marche) walk halt (finit son pas) | grope (cherche en marchant) charge
@@ -33,6 +34,8 @@
  *     tire_e (1,85 s : 'toll' 'tend' 0,4 s 'pas') : l'image `i` se pose à HALAGE_BONDS[i] px du départ (src/art/stride.ts), jamais entre deux, sinon les pieds glissent. force_e : même durée, sur place ('lache').
  *     detele_e (3 s : 'toll' 0,5 'main' 1,1 'lache' 2,1 = la sangle quitte sa main) -> libre_e (boucle ; c'est `idle_e`, avec ses jambes). rattele_e (3,2 s : 'main' 0,8 'epaule' 1,8) : l'inverse.
  *     incline_e (3,4 s : 'main' 1,3 'salue' 2,4) : se tient sur sa dernière image.
+ *     vieux_gisant (une image) -> vieux_part (3 s : 'cendre' 0,5 'etoffe' 1,8 ; il ne reste que l'étoffe). Ancre au sol, au milieu du corps, tête à l'est.
+ *     vieux_cloche_roule (12 images pour un tour, vers l'est ; à l'envers vers l'ouest ; `stride` = px par tour), vieux_cloche_debout. bricole_vide bricole_petite : pendues, l'ancre au sol dessous, `hand` = le crochet, à z 33.
  * CORBEAU (e w ; vol aussi n s). Suffixe `_item` = tient un éclat de bronze au bec ; `hand` = bout du bec.
  *   idle look (tourne la tête vers nous) stare (nous regarde, en boucle) croak hop takeoff fly glide land drop
  *

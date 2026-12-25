@@ -1,9 +1,8 @@
-/** Petites choses du Grand Éteignoir : le levier et l'aiguille, les sangles vides, ce que la masse écrase, et l'image de secours du vieil homme. */
-import type { CharSet } from '../art/chars';
-import type { Frame, RGB } from '../core/types';
+/** Petites choses du Grand Éteignoir : le levier et l'aiguille, ce que la masse écrase, une corde au sol. */
+import type { DrawSprite, Frame, RGB, Vec2 } from '../core/types';
 import { met, rampe, ton, vide } from './attelage.masse';
 
-const FER = rampe('120c1c 282234 4a3e50 7c6a6c c0a48c'), CUIR = rampe('1c1020 3c2028 6c3c34 a4684a d8a878'), NEUF = rampe('3a1c24 7c4430 b87848 e4b478 fce0b0'), BOIS = rampe('1a1020 3a2430 64403c 966448 c89868'), OR: RGB = [250, 188, 104];
+const FER = rampe('120c1c 282234 4a3e50 7c6a6c c0a48c'), CORDE = [[52, 34, 40], [122, 86, 66], [186, 140, 96]] as const, BOIS = rampe('1a1020 3a2430 64403c 966448 c89868'), OR: RGB = [250, 188, 104];
 const segment = (s: ReturnType<typeof vide>, x0: number, y0: number, x1: number, y1: number, r: number, c: readonly RGB[], z: (y: number) => number, t = .55) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 1.6) + 1; for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (a * a + b * b <= r * r + .4) met(s, x + a, y + b, ton(c, t - (a + b) * .12, Math.round(x + a), Math.round(y + b)), a * .4, .3 - b * .3, z(y + b)); } };
 
 /** Le levier : 0 = penché vers la voie morte, 4 = basculé. Un contrepoids rond, une poignée usée. */
@@ -16,24 +15,15 @@ export const LEVIER: readonly Frame[] = Array.from({ length: 5 }, (_, k) => {
 /** Les lames de l'aiguille, à plat : 0 = vers la voie morte, 1 = tout droit. `ax, ay` : la pointe, sur le rail sud. */
 export const LAMES: readonly Frame[] = [0, 1].map(droit => { const w = 56, h = 34, s = vide(w, h); for (const [oy, pas] of [[4, 0], [22, 1]] as const) for (let x = 0; x < 52; x++) { const y = oy + (droit ? 0 : x * x * .0036); for (let k = 0; k < 3; k++) met(s, x, y + k, k === 0 ? OR : ton(FER, .8 - k * .3, x, k), 0, k ? .3 : 1, 3 - k, k ? 0 : .12); void pas; } return { surface: s, ax: 0, ay: 22 }; });
 
-/** Une sangle vide, qui pend à la chaîne : `petite` = neuve, à la taille d'un garçon. */
-export function bricole(petite: boolean): Frame {
-  const w = 40, h = 46, s = vide(w, h), c = petite ? NEUF : CUIR, r = petite ? 6.5 : 10, H = petite ? 19 : 25, z = (v: number) => h - 1 - v, x = 24, y = h - 1 - H;
-  for (let a = 0; a < 7; a += .08) { const px = x + Math.cos(a) * r * .62, py = y + Math.sin(a) * r * 1.15 + 3; segment(s, px, py, px, py + .1, 1, c, z, .56 + .2 * Math.sin(a * 3)); }
-  for (let i = -3; i <= 3; i++) for (let j = 0; j < 4; j++) met(s, x + i, y - r * 1.15 + 1 + j, ton(c, j === 0 ? 1 : .7, i + 8, j), 0, j === 0 ? .9 : .2, h - 1 - (y - r * 1.15 + j)); // l'épaulière
-  segment(s, x - r * .5, y - 1, 0, h - 1 - 33, 1, c, z, .4); met(s, x + r * .55, y + 5, OR, 0, .5, 14, .3); met(s, x + r * .55, y + 6, OR, 0, .5, 13, .3);
-  return { surface: s, ax: x, ay: h - 1 };
-}
 const dessin = (l: readonly string[], T: Record<string, readonly number[]>, plat = false): Frame => { const w = l[0]!.length, h = l.length, s = vide(w, h); l.forEach((r, y) => { for (let x = 0; x < w; x++) { const c = T[r[x]!]; if (c) met(s, x, y, c, 0, plat ? .9 : .2, plat ? 2 : h - y, c[3] ?? 0); } }); return { surface: s, ax: w >> 1, ay: h - 1 }; };
 const B = { b: [40, 24, 36], m: [92, 56, 52], M: [140, 92, 66], o: [255, 190, 100, .5] };
 /** Ce que quelqu'un avait posé là, et ce qu'il en reste. */
 export const ECRASES: readonly { x: number; cran: number; debout: Frame; plat: Frame }[] = [
   { x: 452, cran: 1, debout: dessin(['oooooooo....', 'mbbbbbbm....', 'mbmmmmbm....', 'mb....bm....', 'mbbbbbbm....', 'mbmmmmbm....', 'mb....bm....', 'mb....bm....', 'oooooooooooo', 'mMMMMMMMMMMb', 'mbbbbbbbbbbb', 'mb....bm..mb', 'mb....bm..mb', 'mb....bm..mb', 'mb....bm..mb', 'mb....bm..mb', 'mb........mb', 'mb........mb'], B), plat: dessin(['..o.....oo......o...', 'mMMb.mMMMMMb..mMb.mb', '.bmMMMb.bmMMMMb.bMMb', 'bb..bbbb....bbbbb...'], B, true) },
 ];
-/** En attendant l'atlas : un veilleur couché, la tête à l'est. */
-export function gisant(set: CharSet | null): { corps: readonly Frame[]; roule: readonly Frame[]; debout: Frame } | null {
-  if (!set) return null; const pris = (c: string) => set[c]?.frames, g = pris('vieux_gisant'), part = pris('vieux_part'), r = pris('vieux_cloche_roule'), d = pris('vieux_cloche_debout');
-  const couche = (f: Frame): Frame => { const a = f.surface.albedo, s = vide(a.h, a.w); for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) { const i = (y * a.w + x) * 4; if (!a.data[i + 3] || y < 34) continue; met(s, a.h - 1 - y, x, [a.data[i]!, a.data[i + 1]!, a.data[i + 2]!], 0, .6, Math.max(1, a.w - x)); } return { surface: s, ax: a.h >> 1, ay: a.w - 8 }; };
-  const tete = (rot: number): Frame => { const f = set.idle_e!.frames[0]!, a = f.surface.albedo, R = 18, s = vide(R * 2, R * 2); for (let y = 0; y < R * 2; y++) for (let x = 0; x < R * 2; x++) { const u = x - R, v = y - R, X = Math.round(24 + u * Math.cos(rot) - v * Math.sin(rot)), Y = Math.round(16 + u * Math.sin(rot) + v * Math.cos(rot)); if (X < 10 || Y < 0 || X >= a.w || Y >= 32) continue; const i = (Y * a.w + X) * 4; if (a.data[i + 3]) met(s, x, y, [a.data[i]!, a.data[i + 1]!, a.data[i + 2]!], u / R, -v / R, R * 2 - y); } return { surface: s, ax: R, ay: R * 2 - 4 }; };
-  return { corps: g ? [...g, ...(part ?? [])] : [couche(set.idle_e!.frames[0]!)], roule: r ?? Array.from({ length: 8 }, (_, i) => tete(i * Math.PI / 4)), debout: d?.[0] ?? tete(0) };
+/** Une corde au sol, en petits bouts : chacun se range à sa place, on marche dessus. */
+export function corde(l: readonly Vec2[]): DrawSprite[] {
+  const pts: Vec2[] = []; for (let i = 1; i < l.length; i++) { const a = l[i - 1]!, b = l[i]!, n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) * 1.5); for (let k = 0; k < n; k++) pts.push({ x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n }); }
+  const out: DrawSprite[] = [], N = 14; for (let i = 0; i < pts.length; i += N) { const q = pts.slice(i, i + N + 2), x0 = Math.min(...q.map(p => p.x)) - 2, y0 = Math.min(...q.map(p => p.y)) - 2, s = vide(Math.ceil(Math.max(...q.map(p => p.x)) - x0) + 4, Math.ceil(Math.max(...q.map(p => p.y)) - y0) + 5); for (const p of q) for (const e of [0, 1]) met(s, p.x - x0 + 1 + e, p.y - y0 + 2, [34, 20, 34], 0, .9, 0); q.forEach((p, k) => { const c = CORDE[(i + k) % 5 < 2 ? 1 : 2]!; met(s, p.x - x0 + 1, p.y - y0, CORDE[0]!, .4, .7, 1); met(s, p.x - x0, p.y - y0 + 1, CORDE[0]!, 0, .7, 1); met(s, p.x - x0, p.y - y0, c, -.2, .9, 2); }); out.push({ frame: { surface: s, ax: 0, ay: 0 }, x: x0, y: y0 }); }
+  return out;
 }

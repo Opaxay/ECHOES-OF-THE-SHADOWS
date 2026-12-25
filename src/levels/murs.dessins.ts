@@ -6,13 +6,13 @@ import type { Croisee } from './murs.room';
 
 const bruit = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5; return s - Math.floor(s); };
 const BOIS: Record<Croisee['bois'], readonly [RGB, RGB, RGB]> = { bleu: [[34, 48, 80], [62, 88, 126], [108, 138, 170]], rouge: [[66, 26, 46], [126, 52, 62], [186, 92, 72]], brun: [[62, 36, 66], [112, 66, 80], [164, 110, 88]], vert: [[30, 56, 66], [52, 88, 84], [92, 136, 98]] };
-/** Une fenêtre : `o` 1 grande ouverte, une lampe et une tête derrière ; .5 les battants reviennent ; .2 un filet de jour entre les deux. */
-export function fenetre(c: Croisee, o: number, tete: boolean): Frame {
+/** Une fenêtre : `o` 1 grande ouverte, une lampe et une tête derrière ; .5 les battants reviennent ; .2 un filet de jour entre les deux ; `noire` : ouverte, et plus rien derrière. */
+export function fenetre(c: Croisee, o: number, tete: boolean, noire = false): Frame {
   const l = c.x1 - c.x0, h = c.z1 - c.z0, m = Math.ceil(l / 2), W = l + 2 * m + 1, vu = Math.round(l / 2 * (1 - o)), plis = Math.max(2, Math.round(m * (.4 + .5 * (o === 1 ? 1 : .3)))), B = BOIS[c.bois];
   return image(W, h, (X, z) => {
     const x = X - m; if (x < 0 || x >= l) { if (o < .5) return null; const u = x < 0 ? -1 - x : x - l; if (u >= plis) return null; return { c: B[u % 4 === 3 || z % 9 === 4 ? 0 : z > h - 3 ? 2 : 1], nx: x < 0 ? -.4 : .4 }; }
     const b = Math.min(x, l - 1 - x); if (b < vu) return { c: B[(b % 4 === 0 ? 0 : z === h - 1 ? 0 : 1)] };
-    if (Math.abs(x - l / 2 + .5) < 1 && o > .5) return { c: [70, 36, 40], e: .1 }; if (tete && o > .3) { const u = x - l * .34, v = z - 7; if (u * u + v * v < 16 || (z < 5 && Math.abs(u) < 5.5)) return { c: Math.abs(v) < 1 && (Math.abs(u - 1.5) < 1 || Math.abs(u + 1.5) < 1) ? [98, 200, 214] : [22, 14, 34], e: Math.abs(v) < 1 ? .5 : 0 }; }
+    if (noire) return { c: Math.abs(x - l / 2 + .5) < 1 ? [40, 26, 44] : [14, 10, 26] }; if (Math.abs(x - l / 2 + .5) < 1 && o > .5) return { c: [70, 36, 40], e: .1 }; if (tete && o > .3) { const u = x - l * .34, v = z - 7; if (u * u + v * v < 16 || (z < 5 && Math.abs(u) < 5.5)) return { c: Math.abs(v) < 1 && (Math.abs(u - 1.5) < 1 || Math.abs(u + 1.5) < 1) ? [98, 200, 214] : [22, 14, 34], e: Math.abs(v) < 1 ? .5 : 0 }; }
     const d = 1 - Math.hypot((x - l * .6) / l, (z - h * .45) / h) * .9; return { c: [255, 150 + 70 * d + (z % 2) * 6, 60 + 80 * d], e: .3 + .55 * d };
   });
 }

@@ -5,12 +5,19 @@ const DEPTH = /* glsl */ `uniform ivec2 u_cam; float depthOf(float y) { return c
 export const DECOR_FS = HEAD + GB_WRITE + KINDS + DEPTH + /* glsl */ `
 uniform sampler2D u_alb, u_geo, u_mat; uniform ivec2 u_size;
 uniform int u_nScr; uniform vec4 u_scr[16]; uniform vec4 u_scrY[16]; // x0 x1 z0 z1 ; y, drap, au soleil
+uniform float u_crest; // voir Ambience.crest
 void main() {
   ivec2 r = ivec2(gl_FragCoord.xy) + u_cam;
   o0 = o1 = o2 = vec4(0); gl_FragDepth = 1.;
   if (r.x < 0 || r.y < 0 || r.x >= u_size.x || r.y >= u_size.y) return;
   vec4 a = texelFetch(u_alb, r, 0); if (a.a < .5) return;
   vec4 g = texelFetch(u_geo, r, 0), m = texelFetch(u_mat, r, 0);
+  if (u_crest > 0.) {
+    // les brins de la crête tiennent au sol, pas à l'image : ils avancent avec lui, et la ligne reste
+    float X = float(r.x), d = gl_FragCoord.y - u_crest - 4.5 * sin(X * .0105 + 1.7) - 2.4 * sin(X * .031 + 1.), brin = hash(vec2(X, floor(mod(float(r.y), 420.) / 7.))); // 420 : la bande de `endless` repasse sans que rien ne saute
+    if (d < (brin > .58 ? -4. * (brin - .58) / .42 : 0.)) return;
+    float feu = d < 1. ? .5 : .30 * exp(-d / 9.); m.r = max(m.r, feu); a.rgb = mix(a.rgb, vec3(1., .86, .58), min(1., feu * 1.5));
+  }
   vec2 n = clamp((g.rg * 255. - 128.) / 127., -1., 1.);
   // le texel de hauteur Z d'un mur couvre [Z-1, Z] : on vise son centre, et le plan du mur retombe pile sur y = Y
   float z = max(0., g.b * 255. - .5 * (1. - clamp(n.y, 0., 1.))), y = float(r.y) + .5 + z; int kind = DECOR, id = 0;

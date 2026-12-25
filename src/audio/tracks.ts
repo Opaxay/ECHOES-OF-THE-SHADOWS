@@ -76,6 +76,10 @@ export const PROPOSITIONS = {
   atelier: { file: music('atelier'), gain: -5.6, root: 5, exact: 154.89678 },
   /** couplet 0 : l'élan, plein dès la première seconde, à couper net n'importe où. Couplet 1 (`musicPart(1)`) : le même air, patient, 5 dB plus bas, qui peut tourner longtemps */
   porte: { file: music('porte'), gain: -5, root: -3, exact: 124.4, phrases: [{ part: 0, at: 0, len: 8 }, { part: 0, at: 11.6, len: 8 }, { part: 0, at: 23.2, len: 8 }, { part: 0, at: 34.8, len: 8 }, { part: 1, at: 46.4, len: 12 }, { part: 1, at: 62, len: 12 }, { part: 1, at: 77.6, len: 12 }, { part: 1, at: 93.2, len: 12 }, { part: 1, at: 108.8, len: 12 }] },
+  /** deux balancements d'archets, à gauche puis à droite, sans aucune attaque ; un choeur au loin. Trois vrais silences ; la dernière mesure est vide, exprès */
+  route: { file: music('route'), gain: -5.5, root: 5, exact: 162.051474 },
+  /** une mesure vaut deux pas de la masse (2,05 s chacun) : on tire, puis on souffle. Ni cloche, ni chaîne, ni tambour */
+  attelage: { file: music('attelage'), gain: -5.6, root: -3, exact: 163.999977, pulse: { every: 4.1, at: 0, split: [1, 2, 4] } },
   /** 26 s, puis du silence. Tout y est réglé sur la seconde 11,5 */
   matin: { file: music('matin'), gain: -7, root: 2, exact: 38.743333, once: true },
   /** 95 s, puis du silence. L'image se cale sur la seconde 72,73 */
@@ -112,7 +116,6 @@ export const TRACKS: Record<Exclude<MusicId, 'silence'>, Track | null> = {
   grenier: PROPOSITIONS.grenier,
   atelier: PROPOSITIONS.atelier,
   porte: PROPOSITIONS.porte,
-  // en cours d'écriture : tant qu'il n'y a rien, la musique d'avant continue
-  route: null,
-  attelage: null,
+  route: PROPOSITIONS.route,
+  attelage: PROPOSITIONS.attelage,
 };

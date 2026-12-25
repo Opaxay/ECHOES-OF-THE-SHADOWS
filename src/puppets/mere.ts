@@ -35,6 +35,9 @@ const lampe: PuppetPose = { lampe: 1, m1x: 13.4, m1y: -4.6, a1: 0, o1: 0, m2x: 4
 /** sanglots posés par-dessus n'importe quel geste */
 const pleure = (k: number, periode = 2.6) => (t: number, q: PuppetPose) => { const s = sanglot(t, periode) * k; plus(q, 'ep', 2 * s); plus(q, 'dos', -5 * s); plus(q, 'tete', -7 * s); plus(q, 'by', 0.5 * s); };
 
+/** Debout devant une lumière trop forte. L'autre main pend derrière elle, ouverte, à la hauteur où quelqu'un la tenait. */
+const eblouie: PuppetPose = { by: 28, bust: 2, dos: 4, cou: 6, tete: -3, m1x: 15.4, m1y: 8.2, a1: -52, o1: 0.9, k1: 1, m2x: -8.6, m2y: -16.4, k2: -0.4, a2: 24, o2: 0.6, f1x: 3.4, f2x: -3 };
+
 const anims: Record<string, Anim> = {
   debout: cles(8, true, [[0, {}], [3.5, { bust: 2.5, tete: 10, bx: 0.7 }], [5, { tete: 3 }]]),
 
@@ -118,6 +121,16 @@ const anims: Record<string, Anim> = {
     [1.3, { by: 13.2, bx: -4, bust: 35, tete: 44, c1: 1, o1: 0.4, t1x: CONTACT.ramasseMere - 0.4, t1y: 5.4 }],
     [2.3, { by: 28.1, bx: 0, bust: 4, dos: 12, cou: 16, tete: 32, f1x: 1.5, f2x: -1.6, f2a: 0, c1: 0, m1x: 8.4, m1y: -7.5, a1: -20, m2x: 9.4, m2y: -8, o2: 0.4 }],
   ], { fondu: 0.35, evts: [{ t: 1.1, nom: 'prend' }], plus: (t, q) => { q.balle = t > 1.1 ? 1 : 0; } }),
+
+  // La lumière lui prend les yeux ; ses doigts, derrière, cherchent encore une main plus petite.
+  bras_leve: cles(7.2, true, [
+    [0, eblouie], [1.6, { by: 28.3, bust: 1.2, m1y: 9, m1x: 15 }], [2.2, { o2: 0.6, m2x: -8.6 }], [2.9, { o2: 0.22, m2x: -7.8 }], [3.6, { by: 27.9, bust: 2.6, tete: -5, m1y: 7.8 }], [4.3, { o2: 0.24, m2x: -7.8 }], [5, { o2: 0.62, m2x: -9 }], [5.6, { tete: -2, m1x: 15.6 }],
+  ]),
+  // Elle voit la lampe. Puis qui la porte. Le bras oublie de redescendre jusqu'en bas.
+  detourne_tete: cles(2.5, false, [
+    [0, eblouie], [0.32, { tete: -9, cou: 3, bust: 0.4, ep: 1.2, o1: 1, o2: 0.6 }], [0.85, { tete: -8, cou: 3, ep: 1.4, tf: 1, bust: 0.4, m1x: 15.4, m1y: 8.6, a1: -52, o1: 1 }],
+    [1.3, { tf: -1, tete: 8, cou: -2, bust: -2 }], [1.5, { m1x: 15.2, m1y: 4, a1: -30, o1: 0.7 }], [1.95, { m1x: 12.8, m1y: -4.4, a1: 14, o1: 0.3, tete: 23, bust: -2.6, dos: 7, by: 27.5 }], [2.05, { o2: 0.6 }], [2.4, { m1y: -3.8, o2: 0.1, tete: 22, ep: 1 }], [2.5, {}],
+  ], { fondu: 0.25, plus: (t, q) => { q.ra = 1 - 0.8 * lisse(0.1, 0.4, t); } }),
 
   // Du bout des doigts, le visage de côté. La fumée la fait tousser. Elle se baisse, elle recommence.
   brule: cles(6.4, true, [

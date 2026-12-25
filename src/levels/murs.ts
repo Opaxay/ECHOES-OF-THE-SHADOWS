@@ -9,6 +9,7 @@ import type { Level, Script, World } from './api';
 import { CADRE, CROISEES, DESSINS, MURS, PLAN as P, hautCamera, nord, type Croisee } from './murs.room';
 import { GRILLE, fenetre } from './murs.dessins';
 import { GROUPES, ImageVille, chargerVille } from './murs.image';
+import { Gens } from './murs.gens';
 import { Mains } from './murs.mains';
 import { pendant } from './seuil.echos';
 
@@ -22,8 +23,10 @@ const ETAPES = [[1190, 'rue'], [1836, 'cour'], [2494, 'gradins']] as const;
 
 export default (): Level => {
   const room = { ...MURS, solids: [...MURS.solids], voids: MURS.voids, spawn: { ...MURS.spawn, ouvert: { x: G.empreintes.x, y: G.empreintes.y } } };
-  let w!: World, t = 0, mains: Mains, ville: ImageVille, grille: DrawSprite, occupe = false, parti = false, ouvert = false, coeur = 0, perche = -1, rails = 6, nonNoir = 0, debout = 0, ferme = false, place = 0, vuFosse = false, mere: Puppet | null = null, chien: Puppet | null = null;
-  interface Volet { c: Croisee; s: DrawSprite | null; etat: 'ouvert' | 'claque' | 'clos' | 'filet'; dans: number }
+  let w!: World, t = 0, mains: Mains, gens: Gens, ville: ImageVille, grille: DrawSprite, occupe = false, parti = false, ouvert = false, coeur = 0, perche = -1, rails = 6, nonNoir = 0, debout = 0, ferme = false, place = 0, vuFosse = false, mere: Puppet | null = null, chien: Puppet | null = null;
+  interface Volet { c: Croisee; s: DrawSprite | null; etat: 'ouvert' | 'claque' | 'clos' | 'filet' | 'veille' | 'eteint'; dans: number }
+  /** La lampe qu'on n'a pas su éteindre, à l'épisode 3 : elle ne se cache pas, elle attend. Notre passage suffit. Si elle dort déjà, il n'y a pas de fenêtre. */
+  const SOUFFRANTE = 'e3';
   let volets: Volet[] = [];
   const son = (id: SfxId, at: Vec2, gain = 1, rate = 1, o: SfxOpts = {}) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate, ...o }); };
   const oter = (s: DrawSprite | null) => { if (s) w.extraSprites = w.extraSprites.filter(q => q !== s); };
@@ -36,13 +39,14 @@ export default (): Level => {
 
   // ── les fenêtres du chemin : pour la rue, c'est le géant de suie qui revient ──
   function poserVolets() {
-    volets = CROISEES.filter(c => c.x0 > w.player.pos.x + 60).map(c => { const s = { frame: fenetreDe(c, 1), x: (c.x0 + c.x1) / 2 - .5, y: c.n + 1, z: c.z0 }; w.extraSprites.push(s); return { c, s, etat: 'ouvert', dans: 0 }; });
+    const sf = w.flags.souffrant ?? 0; volets = CROISEES.filter(c => c.x0 > w.player.pos.x + 60 && !(c.id === SOUFFRANTE && sf > 0)).map(c => { const veille = c.id === SOUFFRANTE && sf < 0, s = { frame: veille ? fenetre(c, 1, false) : fenetreDe(c, 1), x: (c.x0 + c.x1) / 2 - .5, y: c.n + 1, z: c.z0 }; w.extraSprites.push(s); return { c, s, etat: veille ? 'veille' : 'ouvert', dans: 0 }; });
   }
   function voletsBouger(dt: number) {
     const x = w.player.pos.x; for (const v of volets) {
       const m = (v.c.x0 + v.c.x1) / 2;
       if (v.etat === 'ouvert' && w.lantern.carried && m - x < 132) { v.etat = 'claque'; v.dans = .06 + .05 * (v.c.x0 % 5); }
       else if (v.etat === 'claque' && (v.dans -= dt) <= 0) { if (v.s!.frame === fenetreDe(v.c, 1)) { v.s!.frame = fenetreDe(v.c, .5); v.dans = .07; } else { oter(v.s); v.s = null; v.etat = 'clos'; son('shutter', { x: m, y: v.c.n }, .75, .92 + .03 * (v.c.x0 % 7)); w.burst('dust', { x: m, y: v.c.n + 3, z: v.c.z0 }, 4); } }
+      else if (v.etat === 'veille' && Math.abs(m - x) < 12) { v.etat = 'eteint'; v.s!.frame = fenetre(v.c, 1, false, true); son('blow_out', { x: m, y: v.c.n }, .5, .8); w.burst('pale', { x: m, y: v.c.n + 3, z: v.c.z0 + 12 }, 5); }
       // passé le danger, ceux qui nous avaient ouvert une fois rouvrent d'un doigt
       else if (v.etat === 'clos' && (w.flags.rue ?? 0) > 0 && x - m > 96) { v.etat = 'filet'; v.s = { frame: fenetreDe(v.c, .2), x: m - .5, y: v.c.n + 1, z: v.c.z0 }; w.extraSprites.push(v.s); son('shutter_open', { x: m, y: v.c.n }, .22, 1.1); }
     }
@@ -87,7 +91,7 @@ export default (): Level => {
     init(monde, point) {
       w = monde; const f = w.flags, p = w.player; void chargerVille(); p.hasLantern = p.hasBell = true; p.hasHelmet = false; Object.assign(w.lantern, { lit: true, carried: true }); w.unload(true); w.ownShadow = 1; w.carriedSun = { radius: 900, color: [1, .8, .5], intensity: 1.2, heights: [10, 18, 46] };
       w.audio.music('silence', 3); coeur = 0; perche = -1; const passe = point !== 'start' && point !== 'fosse', peur = w.grace < -.2 || (f.rue ?? 0) < 0;
-      mains = new Mains(w, peur, passe || !!f.murs_pont, { rue: (f.rue ?? 0) > 0, vieille: f.cour ?? 0 }); if (passe) f.murs_pont = 1;
+      mains = new Mains(w, peur, passe || !!f.murs_pont); gens = new Gens(w, peur); if (passe) f.murs_pont = 1;
       ville = new ImageVille(w); ville.etat.veille.fill(1); vuFosse = point === 'fosse'; place = passe ? 1 + ['arche', 'rue', 'cour', 'gradins', 'ouvert'].indexOf(point) : 0; grille = { frame: GRILLE[0]!, x: G.grille.x, y: G.n + 2, z: 0 }; w.extraSprites.push(grille); poserGrille(0); poserVolets();
       w.hotspots.push(...DESSINS.map((q, i) => ({ id: `pied${i}`, x: q.x + 1, y: q.n + 16, r: 26, enabled: true, hint: i === 0 })));
       if ((f.seuil ?? 0) > 0) mere = w.puppet('mere', { kind: 'mere', x: p.pos.x - 110, screenId: 'place', anim: 'marche', facing: 1, eyes: .5, alpha: 0 });
@@ -101,7 +105,7 @@ export default (): Level => {
       t += dt; const p = w.player, x = p.pos.x, l = w.lantern, lampe = l.carried ? { x: x + (p.facing === 'w' ? -5 : 5), y: p.pos.y } : { x: l.pos.x, y: l.pos.y };
       if (!parti) w.camera.bounds = cadre();
       // ── le fossé ──
-      const ev = mains.update(dt, p.pos); if (ev === 'prises') { son('belief_lock', { x: mains.mi, y: 230 }, .8); w.input.rumble(.12, .25, 120); } else if (ev === 'lachees') son('belief_break', { x: mains.mi, y: 230 }, .5);
+      const ev = mains.update(dt, p.pos); gens.update(dt, lampe, p.pos, mains.spectacle); if (ev === 'prises') { son('belief_lock', { x: mains.mi, y: 230 }, .8); w.input.rumble(.12, .25, 120); } else if (ev === 'lachees') son('belief_break', { x: mains.mi, y: 230 }, .5);
       if (!mains.serrees && mains.tient && !l.carried && x > (F.x0 + F.x1) / 2 + 26) { mains.serrer(); w.flags.murs_pont = 1; son('shadow_solid', { x: mains.mi, y: 230 }, .9, .8); w.input.rumble(.3, .4, 260); }
       if (mains.serrees && l.carried && x > F.x1 + 16 && place === 0) { place = 1; w.checkpoint('arche'); }
       // sans la lampe, passé la porte, il n'y a plus de monde : il s'arrête, et se retourne vers elle

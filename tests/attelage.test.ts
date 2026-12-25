@@ -1,0 +1,77 @@
+/** Le Grand Éteignoir joué par de vraies entrées, gardiens éveillés : le chemin entier, ce qui est facultatif, les erreurs, et chaque reprise. */
+import { describe, expect, it } from 'vitest';
+import type { SaveData } from '../src/core/types';
+import { MODELS } from '../src/art/models/index';
+import { createInput } from '../src/input/input';
+import attelage from '../src/levels/attelage';
+import { AIGUILLE, BUTE, CHEVET, CLOCHE, CRANS, masse, PASSAGE, queue, TRAVERSE } from '../src/levels/attelage.room';
+import { createWorld } from '../src/world/index';
+import { quietAudio } from '../src/world/quiet';
+import { Robot } from '../src/world/robot';
+
+function start(point = 'start', flags: Record<string, number> = {}, grace = 0) {
+  const log: string[] = [], sons: { id: string; t: number }[] = [], saves: SaveData[] = [], gone: string[] = [], input = createInput(), audio = quietAudio(log), sfx = audio.sfx.bind(audio);
+  audio.sfx = (id, o) => { sons.push({ id, t: w.time }); sfx(id, o); };
+  const w = createWorld({ audio, input, models: MODELS, onSave: d => { saves.push(structuredClone(d)); }, onGoto: (l, c) => { gone.push(`${l}:${c}`); } }), niveau = attelage(), fin = niveau.onSnuffed; let defaits = 0, pris = 0; niveau.onFaded = () => { defaits++; }; niveau.onSnuffed = q => { fin?.(q); pris++; };
+  w.enter(niveau, point, { bag: [], grace, flags: { ...flags }, journal: [], playSeconds: 0 }); const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); } }); r.wait(.4);
+  const cran = () => w.flags.at_cran ?? 0, gardes = () => w.watchers.filter(v => v.id.startsWith('haleur'));
+  /** Se cacher : à l'écart, voilé, sans un bruit, tant que quelqu'un cherche. */
+  const cache = () => { r.until(() => gardes().length > 0, 7); const p = w.player.pos, v = gardes()[0], s = v && v.pos.x > p.x ? -1 : 1; r.walkTo(p.x + s * 74, 298, { near: 4 }); r.press('veil', true); const t0 = w.time; r.until(() => !gardes().length, 45); r.press('veil', false); r.wait(.2); return w.time - t0; };
+  /** Dans l'ombre de celui qui rentre, à pas de loup. */
+  const suivre = (d = 48) => {
+    r.press('veil', true); const vu = r.until(() => gardes()[0]?.state === 'retour', 45); let n = 0;
+    while (gardes()[0] && w.player.pos.x < queue(cran()) + 4 && n++ < 3000) { const v = gardes()[0]!, s = w.ambience.sunDir, p = w.player.pos, tx = v.pos.x + s.x / s.y * d - p.x, ty = Math.min(306, v.pos.y + d) - p.y, l = Math.hypot(tx, ty); input.injectMove(l < 2 ? { x: 0, y: 0 } : { x: tx / l * Math.min(1, l / 6), y: ty / l * Math.min(1, l / 6) }); r.step(); }
+    input.injectMove({ x: 0, y: 0 }); r.press('veil', false); r.wait(.4); return vu;
+  };
+  const sortir = () => { r.walkTo(1826, 236, { near: 4 }); r.walkTo(PASSAGE.x - 6, 190, { near: 4, seconds: 6 }); input.injectMove({ x: .1, y: -1 }); const ok = r.until(() => gone.length > 0, 6); input.injectMove({ x: 0, y: 0 }); return ok; };
+  /** Tous les pas qui restent, en marchant avec eux. */
+  const mener = () => { let n = 0; while (cran() < CRANS && n++ < 12) { r.walkTo(queue(Math.min(CRANS, cran() + 1)) + 300, 270, { near: 4 }); r.ring(); r.wait(2.4); cache(); } };
+  const lever = (n = 2, s = .8) => { for (let i = 0; i < n; i++) { r.press('raise', true); r.wait(s); r.press('raise', false); r.wait(.5); } }, voiler = (s = 1.1) => { r.press('veil', true); r.wait(s); r.press('veil', false); r.wait(.1); };
+  const rendre = () => { for (let i = 0; i < 3; i++) { r.use('cloche'); r.wait(1.2); } r.walkTo(CHEVET.x + 4, CHEVET.y, { near: 3 }); }, toc = (n = 3, f = 24) => { r.use('bois'); for (let i = 1; i < n; i++) { r.step(f - 2); r.tap('use'); } r.wait(.9); };
+  return { w, r, sons, saves, gone, input, cran, gardes, cache, suivre, sortir, mener, lever, voiler, rendre, toc, defaits: () => defaits, pris: () => pris };
+}
+const FIN = { at_cran: CRANS, at_aig: 1, at_vu: 1, at_ou: 600 };
+
+describe('le Grand Éteignoir', { timeout: 180_000 }, () => {
+  it('le chemin entier', () => {
+    const j = start(), { w, r } = j, t0 = w.time; r.walkTo(230, 470, { near: 4 }); r.walkTo(340, 262, { near: 4 }); expect(w.checkpointId).toBe('masse'); r.ring(); r.wait(2.4); expect(j.cran()).toBe(1); r.walkTo(330, 304, { near: 3 });
+    expect(j.suivre()).toBe(true); expect(w.shade(w.player.pos)).toBeGreaterThan(.95); expect(w.player.pos.x).toBeGreaterThan(queue(1) - 30); r.walkTo(queue(1) + 70, 280, { near: 4 }); expect(w.checkpointId).toBe('file');
+    expect(r.use('levier')).toBe(true); r.wait(1.4); expect(w.flags.at_aig).toBe(1); j.mener(); expect(j.cran()).toBe(CRANS); expect(j.sortir()).toBe(true); expect(j.gone).toEqual(['fenetre:start']); expect([j.defaits(), j.pris()]).toEqual([0, 0]); expect(w.flags.vieil_eteigneur).toBe(-1); expect(w.grace).toBeLessThan(0); console.log('durée du robot', Math.round(w.time - t0), 's');
+    // aucun son du lieu ne se répète à moins de deux secondes (les pas, la cloche et les gestes sont au joueur)
+    const mien = /^(step_|bell$|lantern_|knock|watcher_|sun_|cape|crow|ping|choice_low|breath|item_)/, vus = new Map<string, number>(); for (const s of j.sons) if (!mien.test(s.id)) { const a = vus.get(s.id); if (a !== undefined) expect(s.t - a, s.id + ' à ' + s.t.toFixed(1)).toBeGreaterThan(1.9); vus.set(s.id, s.t); }
+  });
+  it('sans personne à suivre, le soleil ne se traverse pas', () => {
+    for (const dy of [-.12, 0, .1]) { const { r, input, defaits, w } = start('masse', { at_cran: 1, at_vu: 1 }); r.walkTo(masse(1).x + 40, 250, { near: 3 }); r.wait(2); r.press('sprint', true); input.injectMove({ x: 1, y: dy }); r.wait(5); r.press('sprint', false); input.injectMove({ x: 0, y: 0 }); expect(defaits(), 'pente ' + dy).toBe(1); expect(w.player.pos.x).toBeLessThan(queue(1) - 40); expect(w.shade(w.player.pos)).toBeGreaterThan(.95); }
+  });
+  it('l’aiguille arrête la masse, le levier la libère', () => {
+    const { w, r, cran, cache } = start('file', { at_cran: BUTE, at_vu: 1, at_ou: 260 }); for (let i = 0; i < 2; i++) { r.ring(); r.wait(2.6); expect(cran()).toBe(BUTE); cache(); } r.walkTo(AIGUILLE.levier.x + 10, AIGUILLE.levier.y + 20, { near: 4 }); expect(r.use('levier')).toBe(true); r.wait(1.4); r.walkTo(queue(BUTE + 1) + 120, 270, { near: 4 }); r.ring(); r.wait(2.6); expect(cran()).toBe(BUTE + 1);
+  });
+  it('chaque reprise est à l’ombre, où qu’en soit la masse, et tout y est encore à faire', () => {
+    for (let c = 0; c <= CRANS; c++) for (const id of ['masse', 'file', ...(c === CRANS ? ['tete'] : []), ...(c ? [] : ['start'])]) for (const at_ou of [40, 300, 600]) { const { w, r } = start(id, { at_cran: c, at_vu: 1, at_ou, at_aig: c > BUTE ? 1 : 0 }); expect(w.shade(w.player.pos), `${id} ${c}`).toBeGreaterThan(.95); expect(w.player.frozen).toBe(false); const x = w.player.pos.x; input(w, r); expect(Math.abs(w.player.pos.x - x), `${id} ${c} libre`).toBeGreaterThan(3); }
+    function input(_: unknown, r: Robot) { const p = start; void p; r.walkTo(0, 0, { seconds: .2 }); }
+    { const j = start('masse', { at_cran: 3, at_vu: 1 }); j.r.ring(); j.r.wait(2.4); j.r.walkTo(masse(3).x - 10, 304, { near: 3 }); expect(j.suivre()).toBe(true); expect(j.w.player.pos.x).toBeGreaterThan(queue(3) - 30); expect(j.defaits() + j.pris()).toBe(0); }
+    { const j = start('tete', FIN); expect(j.sortir()).toBe(true); expect(j.defaits()).toBe(0); }
+  });
+  it('on reprend la partie là où elle a été gardée', () => {
+    const j = start('file', { at_cran: 1, at_vu: 1, at_ou: 300, at_aig: 1 }); j.r.ring(); j.r.wait(2.6); const s = j.saves.at(-1)!; expect(s.flags.at_cran).toBe(2); const k = start(s.checkpoint, s.flags); expect(k.cran()).toBe(2); expect(Math.abs(k.w.player.pos.x - j.w.player.pos.x)).toBeLessThan(80); expect(k.w.shade(k.w.player.pos)).toBeGreaterThan(.95);
+  });
+  it('pris, on se relève à l’ombre et rien n’est perdu', () => {
+    for (const [id, x] of [['masse', masse(1).x], ['file', queue(1) + 300]] as const) { const j = start(id, { at_cran: 1, at_vu: 1, at_ou: 300 }); j.r.walkTo(x, 268, { near: 4 }); j.r.ring(); expect(j.r.until(() => j.pris() > 0, 30), id).toBe(true); j.r.wait(5); expect(j.w.player.frozen).toBe(false); expect(j.w.shade(j.w.player.pos), id).toBeGreaterThan(.95); expect(j.cran()).toBe(2); expect(j.gardes().length).toBe(0); }
+  });
+  it('ce que personne ne demande', () => {
+    const j = start('tete', FIN), { w, r } = j; j.rendre(); expect(w.flags.at_roule).toBe(3); expect(Math.abs(w.player.pos.x - CLOCHE.a.x)).toBeLessThan(40); r.ring(); r.wait(2.4); j.toc(); j.lever(); j.voiler(); expect(w.flags.vieil_eteigneur).toBe(1); expect(w.grace).toBeCloseTo(.35); expect(r.until(() => !w.player.frozen, 20)).toBe(true); expect(j.gardes().length).toBe(0); expect(w.checkpointId).toBe('tete'); expect(j.sortir()).toBe(true); expect(w.grace).toBeCloseTo(.35);
+    // gardé, puis repris
+    const s = j.saves.at(-1)!, k = start(s.checkpoint, s.flags, .35); expect(k.w.flags.vieil_eteigneur).toBe(1); expect(k.sortir()).toBe(true); expect(k.w.grace).toBeCloseTo(.35);
+  });
+  it('un autre ordre ne donne rien, et l’on peut recommencer', () => {
+    const j = start('tete', { ...FIN, at_roule: 3 }), { w, r } = j; r.walkTo(CHEVET.x + 4, CHEVET.y, { near: 3 }); j.toc(); j.lever(); j.voiler(); expect(w.flags.vieil_eteigneur).toBeUndefined(); r.ring(); r.wait(2); j.lever(); j.voiler(); expect(w.flags.vieil_eteigneur).toBeUndefined(); j.toc(2); j.lever(); j.voiler(); expect(w.flags.vieil_eteigneur).toBeUndefined(); j.toc(1); j.lever(); j.voiler(); expect(w.flags.vieil_eteigneur).toBe(1);
+  });
+  it('tous les rythmes d’appui', () => {
+    for (const f of [14, 18, 22, 26, 30, 36, 40]) {
+      { const j = start('tete', { ...FIN, at_roule: 3 }), { w, r } = j; r.walkTo(CHEVET.x + 4, CHEVET.y, { near: 3 }); r.ring(); r.wait(2); j.toc(3, f); j.lever(2, Math.max(.45, f / 60)); j.voiler(); expect(w.flags.vieil_eteigneur, 'frapper ' + f).toBe(1); }
+      { const { w, r, cran } = start('file', { at_cran: 1, at_vu: 1, at_ou: 300, at_aig: 1 }); for (let i = 0; i < 4; i++) { r.tap('bell'); r.step(f - 3); } r.until(() => w.player.frozen, 4); expect(cran(), 'sonner ' + f).toBeGreaterThanOrEqual(2); expect(w.shade(w.player.pos)).toBeGreaterThan(.95); }
+      { const { w, r } = start('tete', FIN); r.use('cloche'); for (let i = 0; i < 9; i++) { r.step(f - 3); r.tap('use'); } r.wait(1.5); expect(w.flags.at_roule, 'pousser ' + f).toBe(3); expect(w.player.frozen).toBe(false); expect(w.player.anim).toBe(null); }
+    }
+  });
+  it('dans le bois comme ailleurs, frapper rend toujours la main', () => { const { w, r } = start('tete', FIN); r.walkTo(TRAVERSE.x, TRAVERSE.y + 14, { near: 3 }); for (let i = 0; i < 7; i++) { r.tap('use'); r.step(5); } r.wait(4); expect(w.player.frozen).toBe(false); expect(w.player.anim).toBe(null); });
+});

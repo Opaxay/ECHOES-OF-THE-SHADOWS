@@ -120,7 +120,7 @@ export default function salle(): Level {
   function* tomber(): Script {
     tenir(); if (conte.fenetre) conte.fenetre.sure = true; yield 1.5; w.audio.hush?.({ depth: .8, fade: .8, keep: ['corps', 'beam', 'crumple', 'gasp'] }); w.camera.bounds = TOUT; w.camera.focus = { x: A, y: 449 }; gens.agitation = 0; yield 2.3; son('beam', { x: A, y: G.cloison.y0 }, .6, .8); yield .7;
     for (const [i, s] of [...pans].entries()) { w.run((function* (): Script { const z0 = 0; yield* pendant(.42, k => { s.z = z0 - 34 * k * k; s.alpha = 1 - k * k * .9; }); w.extraSprites = w.extraSprites.filter(q => q !== s); son('crumple', { x: A, y: s.y }, .6, .9 + .05 * (i % 3)); w.camera.shake(1.2, .12); for (const c of [-1, 1]) w.burst('dust', { x: A + c * 6, y: s.y - 8, z: 6 }, 7); })()); yield .2; } pans = [];
-    w.flags.sl_cloison = 1; gens.biais = false; w.run(pendant(3, k => { partage = k * k * (3 - 2 * k); })); w.audio.hush?.({ depth: 1, fade: .5, keep: ['corps'] }); yield 2.2;
+    w.flags.sl_cloison = 1; gens.biais = false; w.run(pendant(3, k => { partage = k * k * (3 - 2 * k); })); /* les deux dernières planches touchent encore le sol */ w.audio.hush?.({ depth: 1, fade: .5, keep: ['corps', 'crumple'] }); yield 2.2;
     // une nuque pivote. Puis deux cents.
     const p0 = gens.gens.find(p => p.s.rang === 3 && p.s.cote < 0)!; gens.montre(p0, 'droite'); yield 1.5; gens.tous(p => (p.s.cote < 0 ? 'droite' : 'gauche'), p => .1 + loin(p.s, p0.s) * .006 + p.q * .8); yield 5.2;
     w.weigh(.05); w.camera.focus = { x: A, y: N + 20 }; yield 2.6; w.camera.focus = null; w.camera.bounds = JEU; w.audio.hush?.(null, 4); gens.regarder(); gens.agitation = .4; w.sketch('deux_moities'); rendre(); avancer(E.signe);

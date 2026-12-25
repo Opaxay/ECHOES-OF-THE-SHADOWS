@@ -197,6 +197,13 @@ function boot(cap: number, running = false): Baked {
     for (let k = 2; k < g.length; k += 4) g[k]! -= Math.round(.8 * Math.max(0, g[k]! - 5)); return { frame };
   }) };
 }
+/** Il prend quelque chose de posé sur un appui, au nord. De dos : tout se dit par l'épaule, la cape et la tête. La main hésite au-dessus de l'anse, se referme, et il reste là. */
+const saisit = (): Act => ({ n: 28, fps: 15, events: { 19: 'main' }, pose: seq(28, REST, [
+  [2, { npitch: 9, lean: 4.5, hz: 13.9 }], [3, { rx: -4.8, ry: 2.4, rz: 14 }], [8, { rx: -6.4, ry: 7.6, rz: 24.4, openR: .7, side: -2, twist: 4, npitch: 1, hz: 14.3 }, 'lin'], [14, { rx: -.4, ry: 10.6, rz: 36.8, side: -5, twist: 9, npitch: -13, lean: 2, hz: 14.9 }],
+  [17, { rz: 36.4, npitch: -10 }], [19, { rx: .6, ry: 11, rz: 34, npitch: -4, lean: 5, side: -3.4 }, 'in'], [20, { rz: 34 }], [22, { hz: 14.1, lean: 6.4, npitch: 2, side: -2.6, rx: .6, ry: 11 }], [27, { lean: 5.6, npitch: -2, hz: 14.3 }]]) });
+/** Gestes d'un seul lieu : dans la planche 2, avec ce que l'écran titre n'attend pas. */
+export const gestesJobs = (): Jobs => ({ saisit_n: () => bake(saisit(), 'n') });
+
 export function heroJobs(): Jobs {
   const out: Jobs = {}; for (let h = 0; h < LEG_DIRS; h++) { out[`leg_${h}`] = () => boot(h / LEG_DIRS * TAU); out[`leg_run_${h}`] = () => boot(h / LEG_DIRS * TAU, true); }
   for (const [name, { dirs, act }] of Object.entries(ACTS)) for (const d of dirs ?? (['s', 'n', 'e', 'w'] as Dir[])) out[`${name}_${d}`] = () => bake(act(d), d);

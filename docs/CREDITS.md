@@ -80,7 +80,7 @@ Les fichiers d'OpenGameArt sont pris dans la copie CC0 [zuujis-cc0](https://gith
 | [1125coughing.wav](https://freesound.org/s/63679/) | sagetyrtle | CC0 1.0 | `audience_cough` |
 | [12 wet towel hitting/falling/punching floor sounds](https://opengameart.org/content/12-wet-towel-hittingfallingpunching-floor-sounds) | qubodup | CC0 1.0 | `linge_lourd` |
 | [20 Rustles of dry leaves](https://opengameart.org/content/20-rustles-dry-leaves) | qubodup | CC0 1.0 | `ruban` |
-| [202 More Sound Effects](https://opengameart.org/content/202-more-sound-effects) | OwlishMedia | CC0 1.0 | `bag_close`, `bag_open`, `curtain_fall`, `grip`, `item_drop_tissu`, `land`, `sur_tissu` |
+| [202 More Sound Effects](https://opengameart.org/content/202-more-sound-effects) | OwlishMedia | CC0 1.0 | `bag_close`, `bag_open`, `chiffon`, `curtain_fall`, `foule_ombres`, `grip`, `item_drop_tissu`, `land`, `sur_tissu` |
 | [25 CC0 mud sfx](https://opengameart.org/content/25-cc0-mud-sfx) | rubberduck | CC0 1.0 | `step_dirt`, `sur_terre` |
 | [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | rubberduck | CC0 1.0 | `sur_eau` |
 | [80 CC0 creature SFX](https://opengameart.org/content/80-cc0-creature-sfx) | rubberduck | CC0 1.0 | `audience_cough` |

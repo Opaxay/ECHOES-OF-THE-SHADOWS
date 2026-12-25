@@ -8,7 +8,7 @@ import { HALAGE, HALAGE_BONDS } from '../art/stride';
 import type { DrawSprite, Frame, Vec2 } from '../core/types';
 import type { World } from './api';
 import { met, rampe, ton, vide } from './attelage.masse';
-import { FILE, homme, masse, PAS } from './attelage.room';
+import { FILE, homme, masse, PAS, petit } from './attelage.room';
 
 const FER = rampe('0e0a18 221c2c 3e3444 685860 a08878'), CORDE = [[52, 34, 40], [122, 86, 66], [186, 140, 96]] as const;
 /** Les poses : [clip, clip de secours, combien de s il dure ici]. Tirer va un rien moins vite que l'atlas : un pas de la masse dure 2,05 s. */
@@ -60,7 +60,7 @@ export class File {
   /** `effort` 0..1 : ce que disent les chaînes ; `dx` : où en est la masse. */
   update(dt: number, effort: number, dx = this.dx) {
     this.dx = dx; const cam = this.w.player.pos.x - 276, m = masse(0).x + dx, c = Math.min(this.tendu.length - 1, Math.round(effort * 1.6 * (this.tendu.length - 1)));
-    this.cables.x = m; this.cables.frame = this.tendu[c]!; const x0 = m + FILE.corde - 40, x1 = m + FILE.corde + (FILE.n / 2 - 1) * FILE.ecart; this.liens.forEach((s, k) => { const base = Math.max(x0, x0 + Math.floor((cam - 40 - x0) / 72) * 72); s.x = base + k * 72; s.alpha = s.x < x1 - 60 ? 1 : 0; s.z = CHAINE.z - 4; });
+    this.cables.x = m; this.cables.frame = this.tendu[c]!; const x0 = m + FILE.corde - 40, x1 = petit(0).x + dx + 10; this.liens.forEach((s, k) => { const base = Math.max(x0, x0 + Math.floor((cam - 40 - x0) / 72) * 72); s.x = base + k * 72; s.alpha = s.x < x1 - 70 ? 1 : 0; s.z = CHAINE.z - 4; });
     for (const h of this.hommes) {
       h.t += dt; const s = h.sprite; s.alpha = h.parti ? 0 : 1; if (h.parti) continue;
       const l = this.vues[h.pose], d = CLIPS[h.pose][2], t = Math.max(0, h.t), boucle = h.pose === 'repos' || h.pose === 'repos2', i = boucle ? Math.floor(t / SOUFFLE * l.length) % l.length : Math.min(l.length - 1, Math.floor(t / d * (l.length - 1)));

@@ -159,21 +159,25 @@
  "202-more-sound-effects/MoreSounds/Cloth/Cloth_01.wav": [
   "bag_open",
   "chiffon",
+  "foule_ombres",
   "grip",
   "item_drop_tissu",
   "land",
   "sur_tissu"
  ],
  "202-more-sound-effects/MoreSounds/Cloth/Cloth_02.wav": [
-  "curtain_fall"
+  "curtain_fall",
+  "foule_ombres"
  ],
  "202-more-sound-effects/MoreSounds/Cloth/Cloth_03.wav": [
-  "curtain_fall"
+  "curtain_fall",
+  "foule_ombres"
  ],
  "202-more-sound-effects/MoreSounds/Cloth/Cloth_04.wav": [
   "bag_close",
   "bag_open",
   "chiffon",
+  "foule_ombres",
   "grip",
   "item_drop_tissu",
   "land",
@@ -182,16 +186,19 @@
  "202-more-sound-effects/MoreSounds/Cloth/Cloth_05.wav": [
   "bag_close",
   "bag_open",
+  "foule_ombres",
   "grip",
   "item_drop_tissu",
   "land",
   "sur_tissu"
  ],
  "202-more-sound-effects/MoreSounds/Cloth/Cloth_06.wav": [
-  "chiffon"
+  "chiffon",
+  "foule_ombres"
  ],
  "202-more-sound-effects/MoreSounds/Cloth/Cloth_07.wav": [
   "bag_close",
+  "foule_ombres",
   "grip"
  ],
  "25-cc0-mud-sfx/25-CC0-mud-sfx/mud_01.ogg": [

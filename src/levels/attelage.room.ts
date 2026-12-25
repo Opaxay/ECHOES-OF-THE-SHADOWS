@@ -41,7 +41,7 @@ export const FILE = { n: 34, sures: 32, corde: 366, ecart: 44, sud: 214, nord: 1
 export const homme = (cran: number, i: number): Vec2 => ({ x: masse(cran).x + FILE.corde + (i >> 1) * FILE.ecart + (i & 1 ? FILE.ecart / 2 : 0), y: i & 1 ? FILE.nord : FILE.sud });
 export const queue = (cran: number) => homme(cran, 0).x;
 /** La place vide, au premier rang, à la hauteur d'un garçon. */
-export const petit = (cran: number): Vec2 => ({ x: homme(cran, FILE.n - 2).x + 34, y: FILE.sud - 2 });
+export const petit = (cran: number): Vec2 => ({ x: homme(cran, FILE.n - 2).x + 38, y: 204 });
 /** L'ombre de la file, d'un seul tenant ; `dx` : ce que la masse a parcouru, `n` : combien ils sont. */
 export const ombreFile = (dx = 0, n = FILE.sures): Occluder & { kind: 'box' } => ({ kind: 'box', x0: queue(0) - FILE.demi + dx, x1: homme(0, n - 1).x + FILE.demi - 2 + dx, y0: FILE.nord - 4, y1: FILE.sud, z0: 0, z1: FILE.h - 6 });
 
@@ -52,16 +52,16 @@ export const AIGUILLE = { x: masse(BUTE).x + 118, levier: { x: 884, y: 246 }, tr
 export const voieMorte = (x: number): number | null => { const u = (x - AIGUILLE.x) / 200; return u < 0 || u > 1 ? null : RAIL.sud + 112 * u * u * (1.45 - .45 * u); };
 export const BUTOIR: Vec2 = { x: AIGUILLE.x + 206, y: 322 };
 /** Un grand mât de voie, derrière la file : quelqu'un aime s'y percher. */
-export const MAT = { x: 1002, y: 181, h: 128 };
+export const MAT = { x: 1002, y: 181, h: 112 };
 /** Là où les rails passent la crête, et où l'on sort. */
 export const PASSAGE = { x: 1908, l: 34 };
 /** Les rails, vus d'en haut : tout droit, puis ils montent et passent la crête. */
 export const voie = (x: number, y: number) => { const u = Math.max(0, (x - PASSAGE.x + 88) / 88); return y - 62 * u * u; };
-/** Celui qui est tombé, un pas devant le dernier arrêt ; la traverse où sa tête a porté ; sa cloche, là où elle a roulé, et là où elle revient ; sa longe, en travers de tout le passage. */
-export const VIEUX = { x: 1740, y: 288 }, TRAVERSE = { x: 1790, y: 291, l: 24 }, CLOCHE = { de: { x: 1864, y: 310 }, a: { x: 1814, y: 307 } };
-export const LONGE: readonly Vec2[] = [{ x: 1681, y: 214 }, { x: 1686, y: 232 }, { x: 1697, y: 252 }, { x: 1704, y: 270 }, { x: 1701, y: 286 }, { x: 1692, y: 300 }, { x: 1696, y: 316 }];
+/** Celui qui est tombé, sous l'ombre du dernier arrêt : la tête à l'est, la main tendue. La traverse où l'on frappe ; sa cloche, là où elle a roulé, et là où elle revient ; sa longe, du rail à son dos : on marche dessus pour passer. */
+export const VIEUX = { x: 1722, y: 288 }, TRAVERSE = { x: 1782, y: 271, l: 26 }, CLOCHE = { de: { x: 1848, y: 309 }, a: { x: 1794, y: 307 }, tour: 81 };
+export const LONGE: readonly Vec2[] = [{ x: 1690, y: 214 }, { x: 1692, y: 224 }, { x: 1700, y: 235 }, { x: 1713, y: 244 }, { x: 1721, y: 254 }, { x: 1722, y: 262 }, { x: 1729, y: 268 }, { x: 1730, y: 272 }];
 /** Où l'on se tient à son chevet. */
-export const CHEVET = { x: 1778, y: 306, r: 62 };
+export const CHEVET = { x: 1776, y: 292, r: 50 };
 
 const quad = (x0: number, y0: number, x1: number, y1: number): Vec2[] => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
 const bandeau = (x0: number, x1: number, bas: (x: number) => number): Vec2[] => { const l: Vec2[] = [{ x: x1, y: -30 }, { x: x0, y: -30 }]; for (let x = x0; x < x1; x += 12) l.push({ x, y: bas(x) }); l.push({ x: x1, y: bas(x1) }); return l; };
@@ -77,12 +77,12 @@ export const ATTELAGE: RoomDef = {
   solids: [
     bandeau(0, PASSAGE.x - PASSAGE.l, lisiere), bandeau(PASSAGE.x + PASSAGE.l, LARGE.w, x => crete(x) + 7), quad(PASSAGE.x - PASSAGE.l, -30, PASSAGE.x + PASSAGE.l, crete(PASSAGE.x) - 10),
     quad(-14, -30, 10, LARGE.h + 14), quad(LARGE.w - 10, -30, LARGE.w + 14, BANDE.y1), quad(COULOIR.w - 16, BANDE.bas, LARGE.w + 14, BANDE.y1 + 14), quad(COULOIR.w - 16, BANDE.bas, COULOIR.w + 4, LARGE.h), quad(-14, LARGE.h - 8, COULOIR.w, LARGE.h + 14),
-    quad(BUTOIR.x - 16, BUTOIR.y - 10, BUTOIR.x + 16, BUTOIR.y + 1),
+    quad(VIEUX.x - 46, VIEUX.y - 12, VIEUX.x + 40, 330), quad(TRAVERSE.x - TRAVERSE.l, TRAVERSE.y - 9, TRAVERSE.x + TRAVERSE.l, TRAVERSE.y), quad(BUTOIR.x - 16, BUTOIR.y - 10, BUTOIR.x + 16, BUTOIR.y + 1),
   ],
   shades: [],
   ambience: { ...air(.46), sunDir: versSoleil(FOYER, { x: 150, y: 690 }), shafts: [], disc: soleil(.46), echo: 0 },
   lights: [],
-  spawn: { start: { x: 154, y: 676 }, masse: { x: 310, y: 266 }, file: { x: 890, y: 276 }, tete: { x: 1640, y: 292 } }, // les trois derniers suivent la masse : attelage.ts
+  spawn: { start: { x: 154, y: 676 }, masse: { x: 310, y: 266 }, file: { x: 890, y: 276 }, tete: { x: 1650, y: 292 } }, // les trois derniers suivent la masse : attelage.ts
   frames: [
     { id: 'bande', rect: { x: 0, y: 0, w: LARGE.w, h: 330 }, bounds: { x: 0, y: BANDE.vue, w: LARGE.w, h: 280 }, seconds: 2.6 },
     { id: 'couloir', rect: { x: 0, y: 330, w: COULOIR.w, h: LARGE.h - 330 }, bounds: { x: 0, y: BANDE.vue, w: COULOIR.w, h: LARGE.h - BANDE.vue }, seconds: 2.6 },

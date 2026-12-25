@@ -237,7 +237,7 @@ class GameRenderer implements Renderer {
   // ───────────── passes ─────────────
   private drawGBuffer(gpu: Gpu, room: RoomTextures | null, s: Scene) {
     const gl = this.gl; bindTarget(gl, gpu.gbuf); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.ALWAYS); gl.bindVertexArray(gpu.empty);
-    gpu.pDecor.use().i2('u_cam', this.camX, this.camY).tex('u_alb', 0, room?.albedo ?? null).tex('u_geo', 1, room?.geo ?? null).tex('u_mat', 2, room?.mat ?? null).i2('u_size', room?.w ?? 0, room?.h ?? 0)
+    gpu.pDecor.use().i2('u_cam', this.camX, this.camY).tex('u_alb', 0, room?.albedo ?? null).tex('u_geo', 1, room?.geo ?? null).tex('u_mat', 2, room?.mat ?? null).i2('u_size', room?.w ?? 0, room?.h ?? 0).f('u_crest', s.ambience.crest ?? 0)
       .i('u_nScr', this.nScr).v4('u_scr', this.scr, this.nScr).v4('u_scrY', this.scrY, this.nScr);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.depthFunc(gl.LEQUAL);

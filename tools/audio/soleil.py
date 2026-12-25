@@ -47,11 +47,11 @@ def bout_de_toile(rng,k):
 @son('foule_ombres',1,cible=-29,plafond=-14,stereo=True,fin=1.1)
 def lieues(rng,k):
     # il n'y a pas de premier : ça a déjà commencé quand on l'entend. L'herbe se couche au loin, passe sur toute la largeur, s'en va derrière la hauteur
-    D=6.; u=T(N(D)); e=env([(0,0),(.7,.16),(2.7,1),(3.5,.92),(4.7,.34),(D,0)],D); f=env([(0,520),(2.8,1500),(3.6,1350),(D,480)],D); x=np.zeros((N(D),2))
+    D=6.; u=T(N(D)); e=env([(0,0),(.7,.24),(1.8,.66),(2.8,1),(3.6,.92),(4.8,.36),(D,0)],D); f=env([(0,520),(2.8,1500),(3.6,1350),(D,480)],D); x=np.zeros((N(D),2))
     n=noise(D,rng,-1.7,ch=2); x+=normal(svf(n,f,.7,'bp')*np.stack([.62+.38*rnd(D,2.6,rng),.62+.38*rnd(D,2.6,rng)],1))*e[:,None]*.60
     n=noise(D,rng,-1.,ch=2); h=bp(n,1500,3600,1)*np.stack([np.clip(.4+.6*rnd(D,23,rng),.04,None) for _ in(0,1)],1); x+=normal(h)*(e**1.8)[:,None]*.16      # les tiges
     b=noise(D,rng,-2.8,ch=2); x+=normal(lp(hp(b,70),260))*(e**1.2)[:,None]*.34      # le nombre
     for i in range(110):
-        t=float(np.clip(rng.normal(2.95,1.05),.2,4.9)); v=rng.uniform(.5,.85); a=rng.uniform(0,.5); y=prise(TOILE.format(rng.integers(1,8)),a,a+rng.uniform(.4,.8),180,rng.uniform(900,2100),v,None,.12,.25)
+        t=float(np.clip(rng.normal(2.9,1.25),.2,4.9)); v=rng.uniform(.5,.85); y=prise(TOILE.format(rng.integers(1,8)),0,None,180,rng.uniform(900,2100),v,None,.10,.22)
         put(x,pan(normal(y)*e[N(t)]*rng.uniform(.03,.12),float(np.clip((t-2.95)*.35+rng.normal(0,.5),-.95,.95))),t)
     return rev(x,'nef',.18,1.,wlp=1500)

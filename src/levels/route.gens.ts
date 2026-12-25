@@ -12,6 +12,12 @@ const CADENCE = 12, REPOS = 4.8, TOUR = 2.8, ASSIED = 1, REFUS = 2.4;
 /** Les instants du retournement qui s'entendent : le talon levé depuis mille ans qui se pose, puis deux pas. */
 const TALON = .3, PAS = [1.54, 2.1];
 
+/** Où pend la cloche du géant dans cette image : au bout de sa hampe, donc ce qu'il a de plus loin devant lui, à hauteur d'épaule ou plus haut. */
+function cloche(d: Decoupe, cote: 1 | -1): { u: number; v: number } {
+  const la = (u: number, y: number) => { const x = d.ax + u; return x >= 0 && x < d.w && d.noir[y * d.w + x] === 1; }, bas = Math.floor(d.h * .55); let bout = 0; for (let y = 0; y < bas; y++) for (let u = 0; u < d.w; u++) if (la(u * cote, y)) bout = Math.max(bout, u);
+  const c = Math.max(0, bout - 5); let haut = 0; while (haut < bas && !la(c * cote, haut)) haut++; return { u: c * cote, v: d.h - haut + 1 };
+}
+
 export interface VivantDef {
   id: string; at: Vec2; foyer: Foyer; call: Appel; f?: number; kind?: PuppetKind; taille?: number; face?: 1 | -1; chose?: Chose;
   /** ce qu'il fait une fois retourné : le geste de chez lui (nom, durée), puis il regarde */ geste?: readonly [string, number]; /** ... ou bien il s'assied */ assis?: boolean; /** ... ou il porte une porte */ porte?: boolean;
@@ -50,7 +56,7 @@ export class Vivant {
   /** Le géant n'a pas de dos : il regarde la lumière, puis nous. */
   private vueGeant(): { f: Frame; d: Decoupe } {
     const k = this.tour, serre = Math.max(.24, Math.round(Math.abs(Math.cos(Math.PI * k)) * 6) / 6), cote = k < .5 ? 1 : this.cap, p = this.modele, n = k <= 0 ? 0 : Math.floor(p.animTime * CADENCE), cle = `${serre}|${cote}|${p.anim}|${n}`; let v = this.vues.get(cle); if (v) return v;
-    const d = decouper({ ...p, facing: cote, eyes: borne((k - .5) * 3) }, serre), porte = p.anim === 'debout' || p.anim === 'marche'; v = { f: corps(d, porte ? { chose: 'cloche', u: 18 * serre * cote, v: 82 } : {}), d }; if (this.vues.size > 200) this.vues.clear(); this.vues.set(cle, v); return v;
+    const d = decouper({ ...p, facing: cote, eyes: borne((k - .5) * 3) }, serre); v = { f: corps(d, { chose: 'cloche', ...cloche(d, cote) }), d }; if (this.vues.size > 200) this.vues.clear(); this.vues.set(cle, v); return v;
   }
   update(dt: number) {
     const d = this.def, vers = this.m.facing || this.m.turned > this.lu, avant = this.tour * TOUR; this.lu = this.m.turned; if (this.refus > 0) this.refus = Math.max(0, this.refus - dt);
