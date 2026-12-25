@@ -246,11 +246,11 @@ export default function lavoir(): Level {
     const p = w.player, v = giant, de = vu ?? v.pos, m = Math.hypot(v.pos.x - de.x, v.pos.y - de.y), rx = p.pos.x - de.x, ry = p.pos.y - de.y, d = Math.hypot(rx, ry); vu = v.pos;
     if (d > 60) { grazed = bord = 0; return; } if (m < .01 || m > 4 || d < 1) return;
     const hidden = Math.hypot(p.vel.x, p.vel.y) < 6 && !(p.hasLantern && w.lantern.lit && !p.veiled), calm = v.state === 'ronde' || v.state === 'retour' || (v.state === 'cherche' && v.heat === 0); if (!hidden || !calm) return;
-    const ux = (v.pos.x - de.x) / m, uy = (v.pos.y - de.y) / m, cote = ux * ry - uy * rx; if (rx * ux + ry * uy <= 0 || Math.abs(cote) >= LARGE) return;
+    const ux = (v.pos.x - de.x) / m, uy = (v.pos.y - de.y) / m, cote = ux * ry - uy * rx, large = LARGE - 8 * Math.min(1, Math.max(0, (grazed - 1.8) / 1.2)); if (rx * ux + ry * uy <= 0 || Math.abs(cote) >= large) return; // là où il va est peut-être tout contre nous : il se rapproche en tournant, sans nous toucher
     if (v.target && Math.hypot(v.target.x - p.pos.x, v.target.y - p.pos.y) >= 17 && Math.hypot(v.target.x - de.x, v.target.y - de.y) <= d) return; // il s'arrêtera avant nous
     if ((grazed += dt) > 4) return; bord ||= cote > 0 ? -1 : 1;
-    for (const s of [bord, -bord]) {
-      const a = Math.atan2(ry, rx) + s * (Math.asin(Math.min(1, LARGE / d)) + Math.max(0, LARGE - d) * .06), q = { x: de.x + Math.cos(a) * m, y: de.y + Math.sin(a) * m }, libre = pushOut(q, 11, room.solids);
+    for (const s of grazed < .3 ? [bord, -bord] : [bord]) {
+      const a = Math.atan2(ry, rx) + s * (Math.asin(Math.min(1, large / d)) + Math.max(0, large - d) * .06), q = { x: de.x + Math.cos(a) * m, y: de.y + Math.sin(a) * m }, libre = pushOut(q, 11, room.solids);
       if (Math.hypot(libre.x - q.x, libre.y - q.y) < .2 && eau(q.x) === eau(v.pos.x)) { bord = s; vu = v.pos = q; return; }
     }
   }

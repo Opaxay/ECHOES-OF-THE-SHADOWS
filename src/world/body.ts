@@ -60,8 +60,9 @@ export class Body {
   update(dt: number, wet: boolean, gaze: number | null): Landing[] {
     const v = this.v, d = { x: v.pos.x - this.last.x, y: v.pos.y - this.last.y }, m = Math.hypot(d.x, d.y), out: Landing[] = []; this.last = { ...v.pos };
     this.sink = wet ? Math.min(FORD, this.sink + SINK * dt) : Math.max(0, this.sink - SINK * dt); this.since += dt; this.lance += dt;
-    if (v.anim !== this.was) this.change();
-    else if (this.undo) { if ((this.undo.left -= dt) <= 0) { this.undo = null; this.zero = Math.max(0, v.animTime); } }
+    const neuf = v.anim !== this.was; if (neuf) this.change();
+    if (m > 14) { this.undo = null; this.drowsy = this.plie = false; this.volte = -1; this.zero = 0; const la = this.asked(); if (la !== null) this.cap = this.want = la; } // replacé d'un coup : il y est déjà, tourné et posé
+    else if (this.undo && !neuf) { if ((this.undo.left -= dt) <= 0) { this.undo = null; this.zero = Math.max(0, v.animTime); } }
     else if (this.zero > 0 && !ASLEEP.has(v.anim)) this.zero = Math.max(0, this.zero - dt * RATTRAPE);
     const asked = this.asked(), tourne = Math.abs(swing(this.cap, asked ?? this.want)) > .12;
     if (this.drowsy && !this.striding && this.since >= HALT && !tourne) { this.drowsy = false; this.undo = this.back(NOD); }
@@ -75,7 +76,7 @@ export class Body {
     else {
       const g = GAITS[v.anim as keyof typeof GAITS] as Gait | undefined;
       if (g && m > 1e-4) { this.stride(g, d, m, gaze, out); this.suspend = false; } else if (g && this.striding && !this.suspend) this.suspend = true; else { this.stand(dt, out); this.suspend = false; }
-      const left = swing(this.cap, this.want), rate = this.striding ? Math.max(3.4, Math.abs(left) * 4) : this.rate * clamp(Math.abs(left) * 2.4, .3, 1); this.cap += clamp(left, -rate * dt, rate * dt);
+      const left = swing(this.cap, this.want), rate = this.striding ? Math.max(3.4, Math.abs(left) * 4) : this.rate * clamp(Math.abs(left) * 2.4, .3, 1); if (!this.undo || this.striding) this.cap += clamp(left, -rate * dt, rate * dt); // il finit de quitter sa pose avant de se tourner
       if (Math.abs(swing(this.dir * EIGHTH, this.cap)) > EIGHTH * .66) this.dir = this.eighth();
       if (Math.abs(Math.cos(this.cap)) > .35) v.facing = Math.cos(this.cap) > 0 ? 1 : -1;
     }
@@ -111,6 +112,7 @@ export class Body {
     this.plie = was === 'search' && (a === 'idle' || a === 'listen') && !this.striding;
     this.drowsy = a === 'dort_debout' && was !== '' && !ASLEEP.has(was);
     this.undo = was === 'penche_ecoute' && !(a in GAITS) ? this.back(PEEL) : null;
+    if (a === 'penche_ecoute' && was !== '' && this.v.animTime > 1.5) this.zero = this.v.animTime; // il se penche, il ne se trouve pas penché
     const tour = Math.abs(swing(this.cap, this.asked() ?? this.cap)); this.volte = -1;
     if (a in POSES && was !== '' && !this.drowsy && !this.undo && this.v.animTime < .5 && (this.striding || tour > EIGHTH * 1.2)) { this.volte = this.v.animTime; this.rate = Math.max(1.5, tour / VOLTE); }
   }

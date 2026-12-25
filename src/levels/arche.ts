@@ -8,6 +8,7 @@ import { fremir, maison, oiseauLoin, porteOmbre, vitreNoire, voletsClairs } from
 import { ARCHE, CADRE, MAISONS, PLACE, PLAN, RUE, bordCamera } from './arche.room';
 import { Foule } from './foule';
 import { joue, pendant } from './seuil.echos';
+import { aPortee } from './bloque';
 
 const S = ARCHE.spawn, PAS = 1 / 60, P = PLAN, V = P.passage, PIED = P.arche.n, AXE = (V.x0 + V.x1) / 2;
 /** L'ordre où il est passé, et combien de fois il a frappé. */
@@ -58,7 +59,7 @@ export default function arche(): Level {
     // il s'approche du bois : on ne frappe pas dans le vide
     const x0 = p.pos.x, y0 = p.pos.y, dx = borne(borne(x0, d.x - 9, d.x + 9) - x0, -13, 13), dy = borne(d.y + 13 - y0, -13, 0);
     for (;;) {
-      if (!premier) attente--; p.anim = null; yield 0; p.anim = 'knock'; if (premier) yield* pendant(.2, k => { p.pos.x = x0 + dx * k; p.pos.y = y0 + dy * k; }); else yield .13; premier = false;
+      if (!premier) attente--; p.anim = null; yield 0; yield* aPortee(w, premier ? x0 + dx : p.pos.x, premier ? y0 + dy : p.pos.y, 'knock', .13); premier = false;
       son('knock', d, 1, id === 'm3' ? .74 : .88 + .03 * Math.sin(w.time * 7)); w.camera.shake(.6, .08); w.noise(d, 160); yield .13;
       // un appui dans les dernières images du geste compte encore, même pendant celle où il finit
       const fin = t + .1; yield () => attente > 0 || t >= fin; if (attente <= 0 && !w.input.pressed('use')) break;

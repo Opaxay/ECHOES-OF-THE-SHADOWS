@@ -10,6 +10,7 @@ import { BATTANTS, FIGURINE, FLAMME, YEUX, laPorte, oeil, ombreAilee, ombreDebou
 import { Famille, image, vraie, type Image } from './dessous.gens';
 import { DESSOUS, DESSOUS_GEO as G, PONT, RUELLE } from './dessous.room';
 import { pendant } from './seuil.echos';
+import { aPortee } from './bloque';
 
 const N = G.nord, P = G.porte;
 /** Le milieu du géant au mur, une fois éveillé : son aile tombe juste sur la fosse. */
@@ -83,7 +84,7 @@ export default function dessous(): Level {
   function* toc(): Script {
     const p = w.player; frappe = true; p.frozen = true; p.facing = 'n'; const x0 = p.pos.x, y0 = p.pos.y; let premier = true;
     for (;;) {
-      if (!premier) attente--; p.anim = null; yield 0; p.anim = 'knock'; if (premier) yield* pendant(.2, k => { p.pos.x = x0 + borne(P.x - x0, -14, 14) * k; p.pos.y = y0 + borne(N + 13 - y0, -14, 6) * k; }); else yield .13; premier = false; son('knock', { x: P.x, y: N }, 1, .84); w.camera.shake(.5, .08); w.call('knock');
+      if (!premier) attente--; p.anim = null; yield 0; yield* aPortee(w, premier ? x0 + borne(P.x - x0, -14, 14) : p.pos.x, premier ? y0 + borne(N + 13 - y0, -14, 6) : p.pos.y, 'knock', .13); premier = false; son('knock', { x: P.x, y: N }, 1, .84); w.camera.shake(.5, .08); w.call('knock');
       coups = t - coups.at < 1.6 ? { at: t, n: coups.n + 1 } : { at: t, n: 1 }; yield .13; const fin = t + .12; yield () => attente > 0 || t >= fin; if (attente <= 0) break;
     }
     p.anim = null; frappe = false; if (coups.n >= 2 && gens.la && !occupe) { coups.n = 0; w.run(rentrer(-1, null)); } else if (!occupe) p.frozen = false;

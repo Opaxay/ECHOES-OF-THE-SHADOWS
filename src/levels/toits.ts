@@ -12,6 +12,7 @@ import { pendant } from './seuil.echos';
 import { BASCULE, CAGE, COQS, GIROUETTE, OMBRES, etendue, fentes, fil } from './toits.dessins';
 import { echo } from './toits.echos';
 import { BAIES, CORDES, PLAN, TOITS, basCamera, bord, type Baie, type Corde } from './toits.room';
+import { aPortee } from './bloque';
 
 const P = PLAN, HAUT = P.coursive.z;
 /** Où le drap se tend : la corde du passage, puis les trois du toit. */
@@ -144,8 +145,8 @@ export default function toits(): Level {
 
   // ───── les portes ─────
   function* frapper(i: number): Script {
-    const p = w.player, d = P.portes[i]!, x = (d.x0 + d.x1) / 2, y = P.ruelle.y, x0 = p.pos.x, y0 = p.pos.y, dx = borne(x0, x - 8, x + 8) - x0, dy = Math.min(0, y + 14 - y0); occupe = true; p.frozen = true; p.facing = 'n'; p.anim = 'knock';
-    yield* pendant(.2, k => { p.pos.x = x0 + dx * k; p.pos.y = y0 + dy * k; }); son('knock', { x, y }, 1, i ? .92 : .86); yield .26; p.anim = null; yield 0; p.anim = 'knock'; yield .2; son('knock', { x, y }, .9, i ? .9 : .84); yield .34; p.anim = null; p.frozen = false; occupe = false;
+    const p = w.player, d = P.portes[i]!, x = (d.x0 + d.x1) / 2, y = P.ruelle.y, x0 = p.pos.x, y0 = p.pos.y, dx = borne(x0, x - 8, x + 8) - x0, dy = Math.min(0, y + 14 - y0); occupe = true; p.frozen = true; p.facing = 'n';
+    yield* aPortee(w, x0 + dx, y0 + dy, 'knock', .13); son('knock', { x, y }, 1, i ? .92 : .86); yield .26; p.anim = null; yield 0; p.anim = 'knock'; yield .2; son('knock', { x, y }, .9, i ? .9 : .84); yield .34; p.anim = null; p.frozen = false; occupe = false;
     if (allumee[i]) { yield .5; retour[i] = 26; son('blow_out', { x: P.volets[i]!.x0 + 12, y }, .7); yield .1; yield* pendant(.3, k => { allumee[i] = 1 - k; }); } if (decouvert) effrayer({ x, y });
   }
 

@@ -37,6 +37,8 @@ const PIED = { abat: .07, revient: .13, pivote: .045, cale: .15, lance: .14, fou
 const BORD = .26;
 /** Gestes de marche, avec ou sans lanterne, nommés par un script. */
 const ALLURE = /^(walk|run|veilwalk|raisewalk)(_|$)/;
+/** px/s : au-delà, qui pousse une chose l'accompagne en marchant, les mains dessus */
+const ROULE = 14;
 
 export type Mode = 'walk' | 'climb' | 'fall' | 'plunge';
 
@@ -57,7 +59,7 @@ export class Hero {
   /** en marche, ses bottes restent où elles se posent ; à l'arrêt elles sont peintes avec le corps */
   private feet: [Foot, Foot] | null = null; /** elles portent sans marcher */ private plante = false;
   /** Un script le déplace : ce sont quand même ses jambes qui le portent. Où il était au pas d'avant, le chemin fait depuis sans lui, l'allure (px/s), et s'il va à reculons. */
-  private neuf = false; private fin: Vec2 | null = null; private mene: Vec2 = { x: 0, y: 0 }; private train = 0; private dos = false;
+  private neuf = false; /** un script lui tient la pose */ private pris = false; private fin: Vec2 | null = null; private mene: Vec2 = { x: 0, y: 0 }; private train = 0; private dos = false;
   gesture: { name: string; t: number; dur: number; /** première image jouée */ from: number; /** image où la chose se fait (main au sol, objet saisi) */ hit: number; /** instant de ce contact, et ce qu'il déclenche */ at: number; act: (() => void) | null; /** commencé une lampe à pied dans la main */ lampe: boolean } | null = null;
   /** secondes d'eau restant dans les bottes */
   wet = 0;
@@ -96,7 +98,7 @@ export class Hero {
   /** Vrai tant que la lanterne n'a pas encore quitté sa main : elle est peinte dans le geste, pas encore au sol. */
   get letting() { const g = this.gesture; return g?.name === 'put' && !g.lampe && this.frame < g.hit && this.image.clip.startsWith('put'); }
   /** Vrai tant qu'il se penche pour la reprendre : elle éclaire encore d'où elle est. */
-  get taking() { const g = this.gesture; return g?.name === 'take' && this.frame < g.hit && this.image.clip.startsWith('take'); }
+  get taking() { const g = this.gesture; return g?.name === 'take' && (this.neuf || (this.frame < g.hit && this.image.clip.startsWith('take'))); }
   /** Le côté que montre l'image. */
   get cote(): Cote { return this.raccords.regard(this.p.facing); }
   /** Le point que serrent ses deux mains, depuis ses pieds, quand l'image le montre porter, prendre ou poser. */
@@ -237,7 +239,12 @@ export class Hero {
   animate(dt: number) {
     const p = this.p, was0 = { clip: this.clip, frame: this.frame }; let name: string, travel = false, mene = this.train > 0;
     // un script qui dit « marche » ne donne que l'allure : le pas vient du chemin fait, et sans chemin il attend, debout
-    if (p.anim && !ALLURE.test(p.anim)) { name = p.anim; mene = false; }
+    // un script qui redonne le même geste le lâche un pas : l'image d'avant reste, et le geste repart du début sans passer par « debout »
+    if (!p.anim && this.pris && !mene) { this.pris = false; this.neuf = true; return; }
+    const relance = !this.pris && !!p.anim && this.neuf; this.pris = !!p.anim;
+    const roule = p.anim === 'push_rotate' && this.train > ROULE;
+    if (roule) { name = 'walk'; travel = true; }
+    else if (p.anim && !ALLURE.test(p.anim)) { name = p.anim; mene = false; }
     else if (p.anim) { name = mene ? p.anim : p.anim.startsWith('veil') || p.veiled ? 'veiled' : p.raised ? 'raised' : 'idle'; travel = mene; }
     else if (this.mode === 'climb') name = this.coyote > .04 ? 'fall' : 'climb'; // plus de barreau sous ses mains : il tombe déjà
     else if (this.mode === 'fall') name = 'fall';
@@ -247,9 +254,9 @@ export class Hero {
     else if (this.mode === 'walk' && (mene || (this.speed > 7 && (this.pousse || p.veiled || p.raised || !this.trouve({ nom: 'arret', de: p.facing, tour: false }))))) { name = p.veiled ? 'veilwalk' : p.raised ? 'raisewalk' : this.running ? 'run' : 'walk'; travel = true; }
     else if (this.gesture) name = this.gesture.name;
     else name = p.veiled ? 'veiled' : p.raised ? 'raised' : 'idle';
-    const clip = resolveClip(this.w.chars?.hero ?? null, this.through(name), p.facing, this.gesture?.lampe && name === this.gesture.name ? 'lampe' : this.holds, this.w.casque.worn), c = this.clipOf(clip), n = c?.frames.length ?? 10, fps = c?.fps ?? 12;
+    const clip = resolveClip(this.w.chars?.hero ?? null, this.through(name), p.facing, this.gesture?.lampe && name === this.gesture.name ? 'lampe' : this.holds || (roule && 'objet'), this.w.casque.worn), c = this.clipOf(clip), n = c?.frames.length ?? 10, fps = c?.fps ?? 12;
     // le même geste redemandé repart du début ; d'ici là l'image d'avant reste : un corps n'est jamais sans image
-    if (clip !== this.clip || (this.neuf && this.gesture?.name === name)) {
+    if (clip !== this.clip || relance || (this.neuf && this.gesture?.name === name)) {
       // marche <-> marche voilée, ou course : on garde le pied levé ; départ arrêté : le premier pas vient tout de suite
       const w1 = /walk|run/.test(this.clip), w2 = /walk|run/.test(clip); if (!(w1 && w2)) { this.phase = w2 ? .02 : this.gesture?.name === name ? this.gesture.from / n : this.pass ? this.midway : 0; this.frame = -1; }
       this.clip = clip;

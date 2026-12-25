@@ -304,18 +304,18 @@ const anims: Record<string, Anim> = {
   // Il se ramasse sous elle, la tête dans les épaules, tout petit.
   se_tapit: cles(3.4, false, [
     [0, GENOUX], [0.12, { ep: 2, by: 5.6, tete: -14 }], [0.46, { ...TAPI, by: 3.6, bust: 23 }, 'choc'], [0.7, TAPI], [2.2, { bust: 15, tete: 68, trem: 0.3 }], [3.4, TAPI],
-  ], { fondu: 0.15, reprise: 0.7 }),
+  ], { fondu: 0.3, reprise: 0.7 }),
   // Le pire moment. La première lui échappe ; la seconde se casse dans une main qui n'est pas la sienne.
   tousse_tapi: cles(3.6, false, [
     [0, TAPI], [0.1, { ep: 0.6, bust: 8, dos: 30, tete: 52 }], [0.2, { ep: 2, bust: 25, dos: 50, by: 5, tete: 82 }, 'choc'], [0.42, { bust: 14, dos: 38, tete: 64, by: 4.4 }], [0.54, { bust: 22, dos: 46, by: 4.8, tete: 74 }, 'choc'], [0.74, { bust: 16, dos: 40, trem: 0.7 }], [0.92, { bust: 20, by: 4.5 }], [1.3, { ...TAPI, trem: 0.6, ra: 0.2 }], [3.6, { ...TAPI, trem: 0.3, ra: 0.4 }],
-  ], { fondu: 0.1, reprise: 1.3, evts: [{ t: 0.18, nom: 'toux' }, { t: 0.52, nom: 'toux' }] }),
+  ], { fondu: 0.25, reprise: 1.3, evts: [{ t: 0.18, nom: 'toux' }, { t: 0.52, nom: 'toux' }] }),
   // C'est passé. Il relève la tête, il la regarde, et il va se mettre dans ses bras.
   se_blottit_lit: cles(4.4, false, [
     [0, TAPI], [0.5, { ...GENOUX, bust: 6, tete: -16, m1x: 4, m1y: -5, m2x: 5, m2y: -4 }], [0.72, { bust: 7, tete: -18 }], [1.15, { ...BLOTTI, by: 5.6, bust: 13 }], [1.4, BLOTTI], [2.9, { bust: 12, bx: 1.4 }], [4.4, BLOTTI],
   ], { fondu: 0.2, reprise: 1.4 }),
   tousse_blotti: cles(2, false, [
     [0, BLOTTI], [0.16, { ep: 1.4, bust: 4 }], [0.28, { ep: 0, bust: 17, dos: 18, tete: 32 }, 'choc'], [0.5, { bust: 9, dos: 10 }], [0.62, { bust: 18, dos: 19, tete: 34 }, 'choc'], [1.2, { bust: 9, dos: 9, tete: 18 }], [2, BLOTTI],
-  ], { fondu: 0.15, evts: [{ t: 0.26, nom: 'toux' }, { t: 0.6, nom: 'toux' }] }),
+  ], { fondu: 0.25, evts: [{ t: 0.26, nom: 'toux' }, { t: 0.6, nom: 'toux' }] }),
   // Les bras sont partis. Il ne comprend pas ; il en tend un, la main ouverte, et il attend.
   tend_main_lit: cles(3.4, false, [
     [0, BLOTTI], [0.5, { ...GENOUX, bust: 0, tete: -8 }], [0.9, { bust: 1, tete: -14 }], [1.3, { m1x: 4, m1y: -4, a1: 20 }], [1.75, { bust: 9, bx: 1.4, m1x: 10.8, m1y: 0.6, a1: -14, o1: 1, k1: 0.6, tete: -16 }], [2.4, { m1x: 11, m1y: 1.4 }], [3.4, { m1x: 10.4, m1y: -0.8, bust: 8, tete: -12, o1: 0.8 }],

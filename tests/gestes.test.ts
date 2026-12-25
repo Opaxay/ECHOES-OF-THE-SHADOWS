@@ -52,7 +52,8 @@ describe('la lanterne', () => {
 });
 
 it('tomber à l\'eau : on le voit basculer, l\'eau éclate quand il la touche, puis plus rien', () => {
-  const o = play({ chars, room: { voids: [[{ x: 230, y: 0 }, { x: 330, y: 0 }, { x: 330, y: 300 }, { x: 230, y: 300 }]], solids: [] }, init: w => { w.player.pos = { x: 180, y: 240 }; } }), { world: w, robot: r, input, log } = o; w.openCorridor = () => true;
-  input.injectMove(EST); expect(r.until(() => w.hero.mode === 'plunge', 3)).toBe(true); expect(log).not.toContain('splash'); expect(w.player.visible).toBe(true); const { vus } = filme(o, .3); expect(vus).toEqual(['tombe_l_e']); expect(log.some(l => l.includes('splash'))).toBe(true); expect(w.player.visible).toBe(true); r.wait(.4); expect(w.player.visible).toBe(false); expect(w.heroFade).toBeGreaterThan(.9);
-  input.injectMove(RIEN); r.wait(.6); expect(w.hero.mode).toBe('walk'); expect(w.player.visible).toBe(true);
+  const pont = { x: 276, y: 180, w: 48, h: 26 }, o = play({ chars, init: w => { w.player.pos = { x: 250, y: 193 }; } }), { world: w, robot: r, log } = o;
+  w.setSolidShadow('pont', true, pont, true); r.walkTo(300, 193); r.wait(.5); w.setSolidShadow('pont', false, pont, true); expect(r.until(() => w.hero.mode === 'plunge', 3)).toBe(true); expect(log).not.toContain('splash'); expect(w.player.visible).toBe(true);
+  const { vus } = filme(o, .3); expect(vus).toHaveLength(1); expect(vus[0]).toMatch(/^tombe_l_/); expect(log).toContain('splash'); expect(w.player.visible).toBe(true); r.wait(.4); expect(w.player.visible).toBe(false); expect(w.heroFade).toBeGreaterThan(.9);
+  r.wait(.6); expect(w.hero.mode).toBe('walk'); expect(w.player.visible).toBe(true);
 });

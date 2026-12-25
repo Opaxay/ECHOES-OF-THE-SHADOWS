@@ -14,6 +14,7 @@ import { Sortie } from './attelage.sortie';
 import { air, equipage, soleil, versSoleil } from './plaine';
 import { Clochette } from './plaine.cloche';
 import { pendant } from './seuil.echos';
+import { aPortee } from './bloque';
 
 const BLANC: RGB = [.93, .87, .76], NOIR: RGB = [0, 0, 0];
 /** Bien moins que sur la route : il a grossi. À la course on fait 135 px, la moitié de ce qui sépare la masse de la file : on voit tout de suite que ce n'est pas une affaire de vitesse. */
@@ -91,7 +92,7 @@ export default function attelage(): Level {
 
   // ───── l'aiguille ─────
   function* basculer(): Script {
-    const p = w.player, a = AIGUILLE.levier; occupe = p.frozen = true; p.facing = 'n'; const x0 = p.pos.x, y0 = p.pos.y; p.anim = 'push_rotate'; yield* pendant(.22, k => { p.pos.x = x0 + (borne(x0, a.x - 12, a.x + 12) - x0) * k; p.pos.y = y0 + (a.y + 13 - y0) * k; });
+    const p = w.player, a = AIGUILLE.levier; occupe = p.frozen = true; p.facing = 'n'; yield* aPortee(w, borne(p.pos.x, a.x - 12, a.x + 12), a.y + 13, 'push_rotate', .12);
     son('iron_bend', a, .8, 1.1); yield* pendant(.5, k => { levier.frame = LEVIER[Math.min(4, Math.floor(lisse(k) * 5))]!; }); w.flags.at_aig = 1; son('gate', a, .9, 1.2); w.noise(a, 190); poserAiguille(); w.burst('dust', { x: AIGUILLE.x + 20, y: 207, z: 2 }, 6); yield .16; p.anim = null; p.frozen = occupe = false; if (w.shade(p.pos) > .9) reprise(ici());
   }
   const poserAiguille = () => { const f = w.flags.at_aig ? 1 : 0; levier.frame = LEVIER[f * 4]!; lames.frame = LAMES[f]!; w.hotspots.find(h => h.id === 'levier')!.enabled = !f; m.held = bute(); };
@@ -101,7 +102,7 @@ export default function attelage(): Level {
   function* rouler(): Script {
     const p = w.player, h = w.hotspots.find(q => q.id === 'cloche')!, { de, a } = CLOCHE, dl = (a.x - de.x) / 3, dy = (a.y - de.y) / 3, est = p.pos.x > sienne.x - 4; occupe = p.frozen = true; h.enabled = false;
     do {
-      const i = (w.flags.at_roule ?? 0) + 1, x0 = p.pos.x, y0 = p.pos.y, vx = sienne.x + (est ? 21 : -21), vy = sienne.y + 1; pousse = false; p.facing = est ? 'w' : 'e'; p.anim = 'push_rotate'; yield* pendant(.2, k => { p.pos.x = x0 + (vx - x0) * k; p.pos.y = y0 + (vy - y0) * k; }); son('bronze_push', sienne, .55, 1.6 - .12 * i);
+      const i = (w.flags.at_roule ?? 0) + 1, vx = sienne.x + (est ? 21 : -21), vy = sienne.y + 1; pousse = false; p.facing = est ? 'w' : 'e'; yield* aPortee(w, vx, vy, 'push_rotate', .12); son('bronze_push', sienne, .55, 1.6 - .12 * i);
       yield* pendant(.8, k => { const u = 1 - (1 - k) ** 2; poserCloche((i - 1 + u) / 3); p.pos.x = vx + dl * u; p.pos.y = vy + dy * u; }); w.flags.at_roule = i; p.anim = null;
     } while (pousse && (w.flags.at_roule ?? 0) < 3);
     if (w.flags.at_roule === 3) { son('watcher_toll', sienne, .7, 1.25); w.burst('dust', { x: sienne.x, y: sienne.y + 1, z: 2 }, 5); if (w.shade(p.pos) > .9) reprise('tete'); else { replacer(); w.checkpoint('tete'); } } else h.enabled = true; p.frozen = occupe = false;
@@ -117,9 +118,9 @@ export default function attelage(): Level {
   const auChevet = () => loin(w.player.pos, CHEVET) < CHEVET.r && bout();
   /** Un coup sur la traverse, tant qu'on frappe. */
   function* toc(): Script {
-    const p = w.player; frappe = p.frozen = true; let premier = true; const x0 = p.pos.x, y0 = p.pos.y, vx = borne(x0, TRAVERSE.x - 14, TRAVERSE.x + 14), vy = TRAVERSE.y + 13; p.facing = 'n';
+    const p = w.player; frappe = p.frozen = true; let premier = true; const vx = borne(p.pos.x, TRAVERSE.x - 14, TRAVERSE.x + 14), vy = TRAVERSE.y + 13; p.facing = 'n';
     for (;;) {
-      if (!premier) attente--; p.anim = null; yield 0; p.anim = 'knock'; if (premier) yield* pendant(.2, k => { p.pos.x = x0 + (vx - x0) * k; p.pos.y = y0 + (vy - y0) * k; }); else yield .13; premier = false; son('knock', TRAVERSE, 1, .8); w.camera.shake(.5, .08); w.call('knock'); if (veille === 'sonne' && ++coups >= 3) { veille = 'frappe'; leves = 0; leva = w.raise > .3; file.saluer(SALUT.coeur); }
+      if (!premier) attente--; p.anim = null; yield 0; yield* aPortee(w, premier ? vx : p.pos.x, premier ? vy : p.pos.y, 'knock', .13); premier = false; son('knock', TRAVERSE, 1, .8); w.camera.shake(.5, .08); w.call('knock'); if (veille === 'sonne' && ++coups >= 3) { veille = 'frappe'; leves = 0; leva = w.raise > .3; file.saluer(SALUT.coeur); }
       yield .13; const fin = t + .1; yield () => attente > 0 || t >= fin; if (attente <= 0 && !w.input.pressed('use')) break;
     }
     p.anim = null; frappe = false; if (!occupe) p.frozen = false;

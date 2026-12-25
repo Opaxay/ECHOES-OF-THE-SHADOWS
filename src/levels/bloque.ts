@@ -6,6 +6,13 @@ import type { Vec2 } from '../core/types';
 import type { Player, Script, World } from './api';
 import { pendant } from './seuil.echos';
 
+/** Un pas ou deux pour se mettre à portée, puis le geste, jusqu'à l'instant où la main touche. */
+export function* aPortee(w: World, x: number, y: number, geste: string, touche: number): Script {
+  const p = w.player, de = { ...p.pos }, d = Math.hypot(x - de.x, y - de.y);
+  if (d > 2) { p.anim = 'walk'; yield* pendant(d / 80, k => { p.pos.x = de.x + (x - de.x) * k; p.pos.y = de.y + (y - de.y) * k; }); }
+  p.anim = geste; yield touche;
+}
+
 export class Bloque {
   private attente = 0; private t = 0; /** il force en ce moment */ actif = false;
   constructor(private w: World) {}
@@ -14,8 +21,7 @@ export class Bloque {
   /** `heurte` : l'instant où la chose résiste. `pied` : là où l'on se met pour l'empoigner. `libre` : faux si une autre scène tient déjà le héros. */
   *forcer(anim: string, facing: Player['facing'], heurte: () => void, pied: Vec2 | null = null, libre: () => boolean = () => true): Script {
     const p = this.w.player; this.actif = p.frozen = true; this.attente = this.t = 0; p.facing = facing; p.vel.x = p.vel.y = 0;
-    const de = { ...p.pos }, d = pied ? Math.hypot(pied.x - de.x, pied.y - de.y) : 0; if (pied && d > 2) { p.anim = 'walk'; yield* pendant(d / 80, k => { p.pos.x = de.x + (pied.x - de.x) * k; p.pos.y = de.y + (pied.y - de.y) * k; }); }
-    for (let premier = true; premier || this.attente > 0 || this.w.input.pressed('use'); premier = false) { if (!premier && this.attente > 0) this.attente--; p.anim = null; yield 0; p.anim = anim; yield .18; heurte(); yield .36; }
+    for (let premier = true; premier || this.attente > 0 || this.w.input.pressed('use'); premier = false) { if (!premier && this.attente > 0) this.attente--; p.anim = null; yield 0; yield* aPortee(this.w, (premier && pied || p.pos).x, (premier && pied || p.pos).y, anim, .18); heurte(); yield .36; }
     p.anim = null; this.actif = false; if (libre()) p.frozen = false;
   }
 }

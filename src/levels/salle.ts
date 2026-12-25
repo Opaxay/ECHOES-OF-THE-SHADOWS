@@ -6,7 +6,7 @@
 import type { DrawSprite, ItemId, Light, MusicId, Puppet, SfxId, Vec2 } from '../core/types';
 import { attache, setAnim } from '../puppets/index';
 import type { EchoScene, Level, Script, World } from './api';
-import { Bloque } from './bloque';
+import { aPortee, Bloque } from './bloque';
 import { Conte } from './salle.conte';
 import { CLOISON, CORDE, ETOILE, FLAMMES, RIDEAU, roueScene, SOULEVE, TRAPPE_OUVERTE } from './salle.dessins';
 import { dernierSoir, signe, type Regie } from './salle.echos';
@@ -203,7 +203,7 @@ export default function salle(): Level {
   function* toc(): Script {
     const p = w.player; frappe = true; p.frozen = true; p.facing = 'n'; let premier = true; const x0 = p.pos.x, y0 = p.pos.y, dx = borne(borne(x0, PORTE.x - 9, PORTE.x + 9) - x0, -13, 13), dy = borne(N + 14 - y0, -14, 0);
     for (;;) {
-      if (!premier) attente--; p.anim = null; yield 0; p.anim = 'knock'; if (premier) yield* pendant(.2, k => { p.pos.x = x0 + dx * k; p.pos.y = y0 + dy * k; }); else yield .13; premier = false; son('knock', PORTE, 1, .84); w.camera.shake(.5, .08); w.call('knock');
+      if (!premier) attente--; p.anim = null; yield 0; yield* aPortee(w, premier ? x0 + dx : p.pos.x, premier ? y0 + dy : p.pos.y, 'knock', .13); premier = false; son('knock', PORTE, 1, .84); w.camera.shake(.5, .08); w.call('knock');
       coups = coups && t - coups.at < 1.6 ? { at: t, n: coups.n + 1 } : { at: t, n: 1 }; if (coups.n === 1) entendre(); else if (coups.n === 2) repondre(1); yield .13; const fin = t + .1; yield () => attente > 0 || t >= fin; if (attente <= 0 && !w.input.pressed('use')) break;
     }
     p.anim = null; frappe = false; if (!fige) p.frozen = false;
