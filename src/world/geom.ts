@@ -57,9 +57,9 @@ export function pushOut(pos: Vec2, r: number, polys: readonly Vec2[][], circles:
       if (d < 1e-6) y += m; else { x += (dx / d) * (m - d); y += (dy / d) * (m - d); }
       moved = true;
     }
-    if (!moved) break;
+    if (!moved) return { x, y };
   }
-  return { x, y };
+  return circles.length ? pushOut({ x, y }, r, polys) : { x, y }; // coincé entre un objet et un mur : le mur a toujours le dernier mot
 }
 
 export function segCrossesPoly(a: Vec2, b: Vec2, p: Vec2[]): boolean {
