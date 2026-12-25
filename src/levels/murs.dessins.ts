@@ -50,7 +50,11 @@ export function tendue(qui: 0 | 1, k: number, tendu: number): Frame {
 const F = P.fosse, LP = F.x1 - F.x0;
 /** Le chemin que font les deux bras une fois les mains prises : il gagne les deux rives depuis l'endroit où elles se sont touchées. `k` 0..1. */
 export function chemin(mi: number, k: number): Frame {
-  const h = P.pont.y1 - P.pont.y0 + 5, w = LP + 9; return image(w, h, (X, z) => { const x = X - 4 + F.x0, d = Math.abs(x - mi), max = (x < mi ? mi - F.x0 : F.x1 - mi) + 6, v = (z - h / 2) / (h / 2), bord = 1 - .16 * bruit(Math.floor(X / 3), z > h / 2 ? 1 : 2) - .5 * Math.max(0, d / max - k * 1.1 + .1); if (d > max * k * 1.12 || Math.abs(v) > bord) return null;
-    // les doigts, croisés : quatre traits à peine moins noirs
-    return { c: d < 9 && (z + (x > mi ? 3 : 0)) % 6 < 1 ? [40, 30, 58] : NOIR }; });
+  const h = P.pont.y1 - P.pont.y0 + 5, w = LP + 9, m = (h - 1) / 2; return image(w, h, (X, z) => {
+    const x = X - 4 + F.x0, u = x - mi, d = Math.abs(u), max = (u < 0 ? mi - F.x0 : F.x1 - mi) + 6; if (d > max * k * 1.12) return null;
+    // deux avant-bras qui s'amincissent au poignet, puis les mains : quatre doigts de l'une entre les quatre doigts de l'autre
+    const v = z - m, bras = m * (d < 20 ? 1 - .06 * Math.cos(d * .5) : d < 30 ? .86 : .88 + .12 * Math.min(1, (d - 30) / 24)); if (Math.abs(v) > bras + (bruit(X >> 1, v > 0 ? 1 : 2) > .7 ? .5 : 0)) return null;
+    const doigt = Math.floor(z / (h / 8)), trait = d < 15 && z % (h / 8) < 1, ongle = d < 15 && d > 12 && (u > 0) === (doigt % 2 === 0) && z % (h / 8) >= 1, manche = d > 33 && d < 35, lisere = v > bras - 1.2;
+    return { c: ongle || trait ? [58, 42, 84] : manche ? [40, 28, 58] : lisere ? [30, 20, 46] : NOIR };
+  });
 }

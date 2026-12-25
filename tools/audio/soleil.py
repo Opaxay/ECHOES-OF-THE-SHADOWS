@@ -36,3 +36,22 @@ def revient(rng,k):
     D=1.7; x=vide(D); d=.42; pose(x,sel(rng,d,env([(0,.0),(.10,1),(d,0)],d),.62,3800)*.030,0); t=.10+.02*k
     pose(x,E(masse(rng,[88,96,82][k],.05,.35,.35),.060),t); pose(x,E(etoffe(rng,.55,env([(0,.3),(.07,1),(.55,0)],.55),140,1300,10,.6),.050),t); pose(x,E(lp(souffle(rng,.3,90,620,.012,.06,-2.5),700),.050),t)
     pose(x,E(etoffe(rng,.7,env([(0,0),(.3,1),(.7,0)],.7),160,1700,8,.6),.030),.72); pose(x,E(poussiere(rng,.5,env([(0,1),(.5,0)],.5),40,(900,2600)),.008),.80); return lp(x,4200,1)
+
+# ═════════ LA PLAINE ═════════ herbe et tissu, sans une seule hauteur
+TOILE='202-more-sound-effects/MoreSounds/Cloth/Cloth_0{}.wav'
+@son('chiffon',3,cible=-27,plafond=-11,fin=.2)
+def bout_de_toile(rng,k):
+    # un carré de toile légère, tenu par un coin : le vent le gonfle, il claque sans force, il retombe
+    x=vide(.95); t=[.13,.17,.10][k]; pose(x,E(etoffe(rng,t+.06,env([(0,0),(t,1),(t+.06,0)],t+.06),380,2200,14,.6),.016),0); c=prise(TOILE.format([1,4,6][k]),.05,.5,240,3400,[1.15,1.3,1.22][k],None,.004,.2)
+    pose(x,E(c,.034),t); pose(x,E(lp(souffle(rng,.09,220,1500,.004,.020,-1.6),1700),.036),t); pose(x,E(lp(souffle(rng,.08,260,1700,.004,.016,-1.6),1900),.015),t+[.11,.09,.13][k]); pose(x,E(etoffe(rng,.45,env([(0,.7),(.12,.4),(.45,0)],.45),340,2000,17,.6),.013),t+.03); return lp(x,4200,1)
+@son('foule_ombres',1,cible=-29,plafond=-14,stereo=True,fin=1.1)
+def lieues(rng,k):
+    # il n'y a pas de premier : ça a déjà commencé quand on l'entend. L'herbe se couche au loin, passe sur toute la largeur, s'en va derrière la hauteur
+    D=6.; u=T(N(D)); e=env([(0,0),(.7,.16),(2.7,1),(3.5,.92),(4.7,.34),(D,0)],D); f=env([(0,520),(2.8,1500),(3.6,1350),(D,480)],D); x=np.zeros((N(D),2))
+    n=noise(D,rng,-1.7,ch=2); x+=normal(svf(n,f,.7,'bp')*np.stack([.62+.38*rnd(D,2.6,rng),.62+.38*rnd(D,2.6,rng)],1))*e[:,None]*.60
+    n=noise(D,rng,-1.,ch=2); h=bp(n,1500,3600,1)*np.stack([np.clip(.4+.6*rnd(D,23,rng),.04,None) for _ in(0,1)],1); x+=normal(h)*(e**1.8)[:,None]*.16      # les tiges
+    b=noise(D,rng,-2.8,ch=2); x+=normal(lp(hp(b,70),260))*(e**1.2)[:,None]*.34      # le nombre
+    for i in range(110):
+        t=float(np.clip(rng.normal(2.95,1.05),.2,4.9)); v=rng.uniform(.5,.85); a=rng.uniform(0,.5); y=prise(TOILE.format(rng.integers(1,8)),a,a+rng.uniform(.4,.8),180,rng.uniform(900,2100),v,None,.12,.25)
+        put(x,pan(normal(y)*e[N(t)]*rng.uniform(.03,.12),float(np.clip((t-2.95)*.35+rng.normal(0,.5),-.95,.95))),t)
+    return rev(x,'nef',.18,1.,wlp=1500)

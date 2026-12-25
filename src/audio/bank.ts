@@ -91,6 +91,7 @@ export const BANK: Record<SfxId, Mix> = {
   seat_up: m('monde', -2, { vary: 1.6, poly: 6, wet: .5, reach: 420 }), curtain_fall: m('monde', -2, { vary: .3, poly: 1, wet: .4, reach: 320 }), curtain_rise: m('monde', -4, { vary: .3, poly: 1, wet: .35, reach: 320 }), prompter_breath: m('monde', 3, { vary: .3, poly: 1, wet: .25, reach: 260, rank: 2 }),
   // le soleil prévient sans couvrir les pas, qui disent où l'on est
   sun_pale: m('devant', -1), sun_fade: m('devant', -2, { vary: .4, poly: 1, rank: 2 }), sun_wake: m('devant', -5, { vary: .4, poly: 1 }),
+  chiffon: m('monde', 0, { vary: 1, poly: 1, wet: .1, reach: 190 }), foule_ombres: m('devant', 0, { poly: 1, rank: 2 }),
 };
 
 /** Le corps du héros : ce que `keep: ['corps']` laisse entendre pendant un silence voulu. */

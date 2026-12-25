@@ -11,8 +11,8 @@ import { PLAN as P, pan } from './murs.room';
 const N = pan('rempart').n, F = P.fosse, R = P.pont;
 /** Genoux au sol, et de combien chacun est devant le mur. */
 export const RIVES = [{ x: 735, d: 20, s: 1 }, { x: 861, d: 4, s: -1 }] as const;
-/** Écart toléré entre les deux bouts de doigts, px au mur ; il en faut un peu plus pour les séparer. */
-export const TOUCHE = 7;
+/** Écart toléré entre les deux bouts de doigts, px au mur : un vide se voit, des doigts qui se recouvrent se touchent encore. */
+export const TOUCHE = { vide: 7, plein: 12 } as const;
 /** Une lampe à (x, y) : où tombe au mur l'ombre de ce qui se tient en `X`, à `d` px devant lui, et combien de fois plus grande. */
 export function porte(l: Vec2, X: number, d: number): { x: number; k: number } { const e = Math.max(4, l.y - N), k = Math.min(3.2, e / Math.max(1.5, e - Math.min(d, e * .69))); return { x: l.x + (X - l.x) * k, k }; }
 /** Les deux bouts de doigts, au mur : ils se touchent quand le premier rejoint le second. */
@@ -44,7 +44,7 @@ export class Mains {
     for (const q of this.temoins) { const o = porte(ou, q.X, q.d); q.p.x = o.x; q.p.scale = q.s * Math.min(1.7, o.k); } this.foule?.regarde(posee ? { x: this.mi, y: N, z: 14 } : hero); this.foule?.update(dt);
     if (!this.serrees) {
       const loin = Math.hypot(hero.x - ou.x, hero.y - ou.y), veut = !this.peur || (posee && loin > 30) ? 1 : l.carried && Math.abs(hero.x - RIVES[0].x) < 170 ? 0 : .35; this.tendu += Math.max(-dt * 2.4, Math.min(dt * .9, veut - this.tendu));
-      const e = this.placer(ou), bon = posee && this.tendu > .95 && Math.abs(e) < TOUCHE + (this.touche >= 1 ? 3 : 0) && ou.x < F.x0 + 4, avant = this.touche >= 1; this.touche = Math.max(0, Math.min(1, this.touche + (bon ? dt / .5 : -dt * 5))); if (!bon && avant) this.touche = 0;
+      const e = this.placer(ou), marge = this.touche >= 1 ? 3 : 0, bon = posee && this.tendu > .95 && e < TOUCHE.vide + marge && -e < TOUCHE.plein + marge && ou.x < F.x0 + 4, avant = this.touche >= 1; this.touche = Math.max(0, Math.min(1, this.touche + (bon ? dt / .5 : -dt * 5))); if (!bon && avant) this.touche = 0;
       w.setBelief('mains', posee || l.carried ? Math.max(0, 1 - Math.abs(e) / 34) * .7 : 0, { x: this.mi - 13, y: 2, w: 26, h: 20 }); if (this.touche >= 1 !== avant) { ev = this.touche >= 1 ? 'prises' : 'lachees'; this.porter(!avant); }
     } else w.setBelief('mains', 0, { x: this.mi - 13, y: 2, w: 26, h: 20 });
     const p = this.tient ? Math.min(1, this.pousse + dt * 1.5) : Math.max(0, this.pousse - dt * 5); if (p !== this.pousse || (p > 0 && !this.pont)) { this.pousse = p; if (this.pont) w.extraSprites = w.extraSprites.filter(s => s !== this.pont); this.pont = p > 0 ? { frame: chemin(this.mi, Math.ceil(p * 8) / 8), x: (F.x0 + F.x1) >> 1, y: N + 3, z: -(R.y1 - 1) } : null; if (this.pont) w.extraSprites.push(this.pont); }

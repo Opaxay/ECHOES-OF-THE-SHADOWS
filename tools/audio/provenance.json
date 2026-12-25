@@ -158,6 +158,7 @@
  ],
  "202-more-sound-effects/MoreSounds/Cloth/Cloth_01.wav": [
   "bag_open",
+  "chiffon",
   "grip",
   "item_drop_tissu",
   "land",
@@ -172,6 +173,7 @@
  "202-more-sound-effects/MoreSounds/Cloth/Cloth_04.wav": [
   "bag_close",
   "bag_open",
+  "chiffon",
   "grip",
   "item_drop_tissu",
   "land",
@@ -184,6 +186,9 @@
   "item_drop_tissu",
   "land",
   "sur_tissu"
+ ],
+ "202-more-sound-effects/MoreSounds/Cloth/Cloth_06.wav": [
+  "chiffon"
  ],
  "202-more-sound-effects/MoreSounds/Cloth/Cloth_07.wav": [
   "bag_close",

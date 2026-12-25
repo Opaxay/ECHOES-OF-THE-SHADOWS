@@ -159,12 +159,12 @@ function allonge(): Gisant {
 /** Ce qui fut pierre se défait en cendre ; le tissu, lui, reste. */
 const cendre = (c: CMat, k: number, seed: number): CMat => ({ ...c, cut: (u, v, w) => noise(u * 2.4 + w * .3, v * .5, seed) * .7 + noise(u * 6, v * 1.3 + w, seed + 1) * .3 < k * 1.15 - .1, alt: undefined });
 const CRANE = stone(1.6, .3, 47);
-const pierre = (c: CMat) => c.ramp === CRANE.ramp || c === M.bande;
+const pierre = (c: CMat) => c.ramp === CRANE.ramp || c.pri === M.bande.pri;
 const defaire = (m: Mesh, k: number) => { if (k <= 0) return; const l = new Map([...new Set(m.M)].filter(pierre).map((c, i) => [c, cendre(c, k, 3 + i * 2)])); m.M = m.M.map(c => l.get(c) ?? c); };
 /** L'ombre de contact de ce qui touche le sol, à sa forme ; tramée au bord comme celle des pieds. */
 function auSol(m: Mesh, bas = 9, sauf: (c: CMat) => boolean = () => false): ReturnType<typeof trim> {
   const w = 230, h = 90, ax = 115, ay = 45, s = makeSurface(w, h), d = new Float32Array(w * h).fill(99);
-  for (let t = 0; t < m.I.length; t++) { const k = m.I[t]!; if (m.P[k * 3 + 2]! > bas || sauf(m.M[Math.floor(t / 3)]!)) continue; const x = Math.round(m.P[k * 3]! + ax), y = Math.round(m.P[k * 3 + 1]! * SQUASH + ay); for (let v = -3; v <= 3; v++) for (let u = -5; u <= 5; u++) { const X = x + u, Y = y + v; if (X >= 0 && X < w && Y >= 0 && Y < h) d[Y * w + X] = Math.min(d[Y * w + X]!, Math.hypot(u, v * 1.7)); } }
+  for (let t = 0; t < m.I.length; t++) { const k = m.I[t]!, c = m.M[Math.floor(t / 3)]!; if (m.P[k * 3 + 2]! > bas || sauf(c) || c.cut?.(m.T[k * 3]!, m.T[k * 3 + 1]!, m.T[k * 3 + 2]!)) continue; const x = Math.round(m.P[k * 3]! + ax), y = Math.round(m.P[k * 3 + 1]! * SQUASH + ay); for (let v = -3; v <= 3; v++) for (let u = -5; u <= 5; u++) { const X = x + u, Y = y + v; if (X >= 0 && X < w && Y >= 0 && Y < h) d[Y * w + X] = Math.min(d[Y * w + X]!, Math.hypot(u, v * 1.7)); } }
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const e = d[y * w + x]!; if (e > 4.6 || (e > 2.4 && (x + y) & 1)) continue; const i = (y * w + x) * 4; s.albedo.data.set([14, 16, 34, 255], i); s.geo.data.set([128, 255, 0, 255], i); s.mat.data[i + 3] = 255; }
   return trim({ surface: s, ax, ay });
 }
