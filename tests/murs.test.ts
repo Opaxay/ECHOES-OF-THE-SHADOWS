@@ -19,7 +19,8 @@ function start(point = 'start', o: { bag?: ItemId[]; flags?: Flags; grace?: numb
   const w = createWorld({ audio, input, models: MODELS, onGoto: (l, c) => { gone.push(`${l}:${c}`); }, onSave: d => { points.push(d.checkpoint); } });
   const bag = [0, 1, 2, 3].map(i => o.bag?.[i] ?? null); w.enter(murs(), point, { bag, grace: o.grace ?? 0, flags: { ...o.flags }, journal: [], playSeconds: 0, traces: {} } as never);
   const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); audio.update(1 / 60); } }); r.step(2);
-  const aller = (x: number, dy = 0): boolean => { const de = w.player.pos.x, s = Math.sign(x - de); for (let q = de; Math.abs(x - q) > 60;) { q += 60 * s; r.walkTo(q, milieu(q) + dy, { near: 6 }); } return va(x, milieu(x) + dy); }, va = (x: number, y: number) => r.walkTo(x, y, { near: 4 }) < 8;
+  /** le joystick, tout droit, en restant au milieu du chemin */
+  const aller = (x: number): boolean => { for (let n = Math.abs(x - w.player.pos.x) * 3 + 300; n > 0 && Math.abs(x - w.player.pos.x) > 3; n--) { const q = w.player.pos; input.injectMove({ x: Math.sign(x - q.x), y: Math.max(-1, Math.min(1, (milieu(q.x) - q.y) / 12)) }); r.step(1); } input.injectMove({ x: 0, y: 0 }); r.step(1); return Math.abs(x - w.player.pos.x) < 8; }, va = (x: number, y: number) => r.walkTo(x, y, { near: 4 }) < 8;
   const poser = (x: number, y: number) => { expect(r.putLantern(x, y), 'la lampe est là').toBeLessThan(4); r.wait(.4); };
   const lever = (n = 2) => { for (let i = 0; i < n; i++) { r.press('raise', true); r.wait(.7); r.press('raise', false); r.wait(.5); } };
   const traverser = () => { poser(704, 268); r.wait(1); r.walkTo(740, 246, { near: 3 }); expect(va(880, 246), 'sur les mains').toBe(true); r.wait(.3); };
@@ -38,7 +39,7 @@ describe('les murs', { timeout: 90_000 }, () => {
     const p = start('start', { ...o, bag: ['pierre' as ItemId] }), { w, r } = p; expect(w.player.bag.every(b => !b)).toBe(true); expect(w.carriedSun).toBeTruthy(); r.wait(1);
     p.aller(690); expect(p.points).toEqual(['fosse']); p.traverser(); expect(w.flags.murs_pont).toBe(1); p.reprendre(); expect(p.points).toEqual(['fosse', 'arche']);
     expect(p.aller(1300)).toBe(true); expect(p.aller(1900)).toBe(true); expect(p.aller(2540)).toBe(true); expect(p.points).toEqual(['fosse', 'arche', 'rue', 'cour', 'gradins']); expect(p.aller(2760)).toBe(true); r.wait(3); expect(w.camera.bounds).toEqual(CADRE);
-    p.repondre(); expect(p.silences).toContain(1); expect(p.silences.at(-1)).toBeNull(); expect(p.gone).toEqual([]); expect(p.sortir()).toBe(true); expect(p.gone).toEqual(['maison:start']); expect(w.grace).toBeCloseTo(o.grace);
+    p.repondre(); expect(p.silences).toContain(1); expect(p.silences.at(-1)).toBeNull(); expect(p.gone).toEqual([]); expect(p.sortir()).toBe(true); expect(p.gone).toEqual(['foyer:start']); expect(w.grace).toBeCloseTo(o.grace);
   });
   it('les deux ombres ne se touchent que pour certaines places de la lampe, et il y en a une large bande', () => {
     let bon = 0; const n = nord(700); for (let x = 620; x < F.x0 - 2; x += 2) for (let y = n + 16; y < sud(700) - 4; y += 2) { const [a, b] = doigts({ x, y: y + 6 }); if (b - a < TOUCHE.vide && a - b < TOUCHE.plein) bon++; } expect(bon).toBeGreaterThan(60); expect(bon).toBeLessThan(420);

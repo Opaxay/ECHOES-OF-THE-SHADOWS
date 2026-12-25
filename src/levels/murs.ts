@@ -84,7 +84,7 @@ export default (): Level => {
   function ouvrir() { ouvert = true; poserGrille(0); }
   /** Elle nous suivait depuis la plaine, la tête détournée. Elle passe devant, et monte. */
   function* depasser(m: Puppet): Script { setAnim(m, 'detourne_visage'); yield .9; m.facing = 1; setAnim(m, 'marche'); const x = m.x; yield* pendant(Math.abs(G.grille.x - 20 - x) / 34, k => { m.x = x + (G.grille.x - 20 - x) * k; }); yield* pendant(1, k => { m.alpha = 1 - k; }); w.removePuppet('mere'); mere = null; }
-  function* partir(): Script { const p = w.player; parti = occupe = p.frozen = true; w.run(w.fade(1, 1.8)); p.anim = 'walk_n'; const y = p.pos.y, x = p.pos.x; yield* pendant(1.9, k => { p.pos.x = x + (G.grille.x - x) * Math.min(1, k * 2); p.pos.y = y - 26 * k; }); w.goto('maison', 'start'); }
+  function* partir(): Script { const p = w.player; parti = occupe = p.frozen = true; w.run(w.fade(1, 1.8)); p.anim = 'walk_n'; const y = p.pos.y, x = p.pos.x; yield* pendant(1.9, k => { p.pos.x = x + (G.grille.x - x) * Math.min(1, k * 2); p.pos.y = y - 26 * k; }); w.goto('foyer', 'start'); }
 
   return {
     id: 'murs', room, echoes: [],

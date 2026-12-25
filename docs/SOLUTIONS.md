@@ -221,6 +221,22 @@ Quatre plis dans une seule image, un point de reprise à chacun (`start`, `faill
 - **Grâce** : craint (`grace` < -.15), ils se retournent en 1,8 s et personne ne voyage dans notre ombre (`equipage`, `plaine.ts`) ; aimé, ils regardent jusqu'à 16 s.
 - `tests/route.test.ts` ; `FINIR=1 npx tsx tools/singe.ts route 0-9 3`.
 
+### Épisode 7, lieu 1, les Murs (`src/levels/murs.ts`)
+De gauche à droite, la lampe à la main. Cotes : `murs.room.ts` ; la ville : `murs.ville.ts` (image), `murs.image.ts` (quand elle change). Points : `start`, `fosse`, `arche`, `rue`, `cour`, `gradins`, `ouvert`.
+
+- **Le fossé** (`murs.mains.ts`) : poser la lampe sur la première rive, là où les deux bouts de doigts se touchent sur le mur, puis traverser sans elle. Passé le milieu, elles se tiennent (`murs_pont`) : revenir prendre la lampe, traverser de nouveau.
+
+| Flamme en y | 260 | 264 | 268 | 272 | 276 | 280 |
+|---|---|---|---|---|---|---|
+| x bons | 726 à 740 | 712 à 730 | 697 à 720 | 683 à 710 | 669 à 700 | 654 à 691 |
+
+  Un vide de 7 px au mur ou un recouvrement de 12 px sont acceptés (`TOUCHE`). Partie de peur (`rue` < 0 ou grâce < -.2) : elles ne se tendent que si la lampe est posée et qu'on s'en écarte de 30 px. Lampe reprise avant d'avoir traversé : tout se défait.
+- **Sans la lampe** on ne passe pas x 966.
+- **Les dessins** : « agir » sur les deux pieds au sol. Facultatif, ne change rien.
+- **La grille** : se tenir sur la dalle (2840, 306), il s'y cale seul ; lever la lampe deux fois de suite. Voilée, ou depuis un autre endroit, la ville bouge mais ne répond pas. Icône de la touche après 9 s sur la dalle.
+- **Qui est là** (`murs.gens.ts`, `murs.ts`) : `rue`, `cour`, `acteur`, `salle`, `souffrant`, `puits_chien`, `seuil`. Aucun ne ferme le passage ; sans aucun drapeau, quatre passants au fossé.
+- `tests/murs.test.ts` ; `FINIR=1 npx tsx tools/singe.ts murs 0-9 3`. Le joueur fou signale `shutter_open` répété : c'est la réponse de la ville.
+
 ## Seuils (`src/world/templates.ts`)
 disque .78, échelle .60, coupe .82, cloche .86, enfant .88, enfant sans tête .84, démon .72, passeur .90, homme .925, père et enfant .84. Les bonnes constructions notent .89 à 1.00.
 

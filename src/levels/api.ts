@@ -16,7 +16,7 @@ export type LevelId = 'puits' | 'lavoir' | 'seuil' | 'dehors' | 'toits' | 'cour'
   // épisode 6, en chantier
   | 'route' | 'attelage' | 'fenetre'
   // épisode 7, en chantier
-  | 'murs' | 'maison';
+  | 'murs' | 'foyer';
 /** Silhouettes que quelqu'un sait reconnaître (gabarits dans src/world/templates.ts). */
 export type ShapeId = 'disque' | 'echelle' | 'coupe' | 'cloche' | 'enfant' | 'enfant_sans_tete' | 'demon' | 'passeur'
   // épisode 2 : un homme en manteau et chapeau ; un homme portant un enfant sur ses épaules

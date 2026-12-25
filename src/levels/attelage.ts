@@ -8,7 +8,7 @@ import { corde, ECRASES, LAMES, LEVIER } from './attelage.dessins';
 import { corpsDe, File, SANGLE } from './attelage.file';
 import { Gardes } from './attelage.gardes';
 import { imageMasse } from './attelage.masse';
-import { AIGUILLE, ATTELAGE, BANDE, BUTE, CHEVET, CLOCHE, COULOIR, CRANS, crete, FILE, FOYER, grosseur, homme, LONGE, masse, MAT, ombreFile, PASSAGE, petit, queue, TRANCHES, TRAVERSE, VIEUX } from './attelage.room';
+import { AIGUILLE, ATTELAGE, BANDE, BUTE, CHEVET, CLOCHE, COULOIR, CRANS, crete, FILE, FOYER, grosseur, LONGE, masse, MAT, ombreFile, PASSAGE, petit, queue, TRANCHES, TRAVERSE, VIEUX } from './attelage.room';
 import { air, equipage, soleil, versSoleil } from './plaine';
 import { pendant } from './seuil.echos';
 
@@ -32,7 +32,7 @@ export default function attelage(): Level {
   // ───── les reprises : toujours à l'ombre de la masse ou de la file, où qu'elles en soient ─────
   function replacer() {
     const c = masse(w.flags.at_cran ?? 0), pente = (c.x - FOYER.x) / (c.y - FOYER.y); room.spawn.masse = { x: c.x + 58 * pente, y: 266 };
-    const q = queue(w.flags.at_cran ?? 0); room.spawn.file = { x: q + borne(w.flags.at_ou ?? 60, 40, 600), y: 276 }; room.spawn.tete = { x: homme(w.flags.at_cran ?? 0, FILE.sures - 1).x - 88, y: 290 };
+    const q = queue(w.flags.at_cran ?? 0); room.spawn.file = { x: q + borne(w.flags.at_ou ?? 60, 40, 600), y: 276 }; room.spawn.tete = { x: Math.min(VIEUX.x - 66, q + 600), y: 284 };
   }
   function reprise(id: string) { const p = w.player.pos; zone = id; w.flags.at_ou = Math.round(p.x - queue(m.index)); replacer(); w.checkpoint(id); }
   /** Là où l'on se tient, à l'ombre : ce que la partie gardera. */

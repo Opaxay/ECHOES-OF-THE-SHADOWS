@@ -4,9 +4,10 @@ from conte import *
 # salle : un petit orchestre de fosse, dans un vieux théâtre de bois, joue une chanson à trois temps. Mi dorien. Quatre couplets, chacun en phrases de huit mesures.
 # Les phrases sont rangées bout à bout, chacune suivie de sa résonance (QUEUE) : le jeu les enchaîne lui-même et change de couplet à la fin d'une phrase (Track.phrases).
 # La chanson part du motif de `theatre` (si mi fa# sol mi) ; le deuxième air est celui du jeu, un ton plus haut, et il s'arrête toujours à sa sixième note.
-AVANT,QUEUE=.08,3.2
+AVANT,QUEUE=.08,1.8
 #      couplet, durée de la phrase
-PH=[(0,11.),(0,11.),(0,11.),(0,11.),(0,11.), (1,13.),(1,13.),(1,13.),(1,13.), (2,10.4),(2,10.4),(2,10.4),(2,10.4),(2,10.4), (3,13.5),(3,13.5)]
+PH=[(0,11.),(0,11.),(0,11.),(0,11.),(0,11.), (1,13.),(1,13.),(1,13.),(1,13.), (2,10.4),(2,10.4),(2,10.4),(2,10.4),(2,10.4), (3,13.5),(3,13.5), (0,5.5),(1,6.5),(2,5.2)]
+MOITIE={16,17,18}      # quatre mesures d'accompagnement seul : le jeu les glisse avant chaque phrase quand le couplet tourne depuis longtemps
 AT=[0.]
 for _,l in PH: AT.append(round(AT[-1]+l+QUEUE,3))
 S=Song('21_salle',[(0,60)],AT[-1],tail=.5,seed=2121)          # un temps = une seconde : chaque phrase a son propre souple
@@ -15,11 +16,12 @@ f=lambda *a:[(i/(len(a)-1),v) for i,v in enumerate(a)]
 def larg(k): return lambda x:(lambda m:m+(x-m)*k)(x.mean(1,keepdims=True))
 _g=np.linspace(0,24,24*32+1)
 def horloge(k,rit=.10):
+    if k in MOITIE: v=1+.035*np.sin(2*np.pi*_g[:385]/12-1.2)-rit*.5*np.clip((_g[:385]-9.5)/2.5,0,1)**1.5; t=np.concatenate([[0],np.cumsum(1/v)[:-1]]); return t/t[-1]*PH[k][1]
     v=1+.035*np.sin(2*np.pi*_g/12-1.2)-rit*np.clip((_g-20.5)/3.5,0,1)**1.5; t=np.concatenate([[0],np.cumsum(1/v)[:-1]]); t/=t[-1]; return t*PH[k][1]
 class Ph:
     """une phrase : note(piste, temps, durée, hauteur, nuance) en noires"""
-    def __init__(s,k,rit=.10): s.k=k; s.c=horloge(k,rit); s.a=AT[k]+AVANT
-    def t(s,b): return s.a+(float(np.interp(b,_g,s.c)) if b<=24 else PH[s.k][1]+(b-24)*PH[s.k][1]/24)
+    def __init__(s,k,rit=.10): s.k=k; s.c=horloge(k,rit); s.a=AT[k]+AVANT; s.m=12 if k in MOITIE else 24
+    def t(s,b): return s.a+(float(np.interp(b,_g[:len(s.c)],s.c)) if b<=s.m else PH[s.k][1]+(b-s.m)*PH[s.k][1]/s.m)
     def n(s,trk,b,d,p,g,**k):
         a=s.t(b); jit=k.pop('jit',.012); a+=float(np.clip(rng.normal(0,jit),-.03,.03)); trk.note(a,max(.06,s.t(b+d)-a),p,g,jit=0,**k)
 pn=S.track('piano','upright',gain=8,pan=-.16,width=.8,hall=.35,room=.5,lp=3000,hp=45)
@@ -104,12 +106,16 @@ def seul(q,L,C,g,bars):
     for m in bars: x,c=C[m]; r=P(x)+12 if P(x)<33 else P(x); q.n(pn,m*3,2.9,r,g-.16,rel=.8); q.n(pn,m*3+1,1.8,c[0],g-.22,rel=.6)
 q=Ph(14,.16); seul(q,A1,CA1,.65,range(8))
 q=Ph(15,0.); seul(q,AIR[:5],CB,.64,(0,1,2)); q.n(pn,9.1,6.5,'D4',.59,rel=1.6); q.n(pn,9.1,6.5,'G2',.46,rel=1.6)
+# ═════ et quand on reste longtemps : l'accompagnement seul, plus maigre, quatre mesures qui ramènent au mi
+q=Ph(16); valse(q,CA1[:3]+CA1[7:],.58,bar=range(4),temps=(1,))
+q=Ph(17); V=[CC[0],CC[2],CC[4],CC[6]]; bercer(q,V,.52,bars=range(4),plein=False); lampe(q,.45,bars=(0,2))
+q=Ph(18); valse(q,[CC[0],CC[2],CC[4],CC[6]],.56,bar=range(4),basse=(('pn',-.02),),haut=(('vp',-.02),),court=.5,temps=(1,))
 if __name__=='__main__':
     def bords(x):
         # chaque résonance s'éteint tout à fait avant la phrase suivante
-        n=int(.5*SR); w=(.5+.5*np.cos(np.linspace(0,np.pi,n)))[:,None].astype('f4')
+        n=int(.4*SR); w=(.5+.5*np.cos(np.linspace(0,np.pi,n)))[:,None].astype('f4')
         for k in range(1,len(PH)):
             i=int(AT[k]*SR); x[i-n:i]*=w; m=int(.012*SR); x[i:i+m]*=np.linspace(0,1,m)[:,None].astype('f4')
         return x
     render(S,hall=ir(2.1,.014,seed=211,bright=.8,early=1.2),room=ir(.7,.004,seed=212,bright=.8,length=.9),target=-19,comp_kw=dict(thr=-24,ratio=1.35,att=.08,rel=.5),width=.95,table=4,wetg=.75,post=bords)
-    print('phrases: ['+', '.join(f'{{ part: {c}, at: {a:g}, len: {l:g} }}' for (c,l),a in zip(PH,AT))+']')
+    print('phrases: ['+', '.join(f'{{ part: {c}, at: {a:g}, len: {l:g}'+(', later: true' if k in MOITIE else '')+' }' for k,((c,l),a) in enumerate(zip(PH,AT)))+']')
