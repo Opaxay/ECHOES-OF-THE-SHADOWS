@@ -128,11 +128,11 @@ export const LAYER_VS = /* glsl */ `#version 300 es
 precision highp float; uniform vec4 u_rect; out vec2 v_uv;
 void main() { vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); v_uv = c * u_rect.zw; gl_Position = vec4((u_rect.xy + v_uv) / vec2(240., 135.) - 1., 0., 1.); }`;
 export const LAYER_FS = HEAD + GB_READ + /* glsl */ `
-in vec2 v_uv; uniform sampler2D u_img; uniform float u_gain, u_burn; out vec4 o;
+in vec2 v_uv; uniform sampler2D u_img; uniform vec3 u_src; uniform float u_gain, u_burn; out vec4 o;
 ${GLOW}
 void main() {
   if (kindOf(texelFetch(u_g2, ivec2(gl_FragCoord.xy), 0)) != VOID) discard;
-  vec4 c = texelFetch(u_img, ivec2(v_uv), 0);
+  vec4 c = texelFetch(u_img, ivec2(v_uv + u_src.xy), 0); c.a *= u_src.z;
   o = glow(c);
 }`;
 /** Le grand soleil : le même dessin que les disques peints des salles, à n'importe quelle taille (mêmes bandes, même tramage au pixel). */

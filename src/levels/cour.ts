@@ -11,6 +11,7 @@ import { BARRICADE_A_TERRE, BRIN, DRAP_A_TERRE, MANIVELLE, PIECE_VIDE, VOLET, ca
 import { echos } from './cour.echos';
 import { BARRICADE, COUR, FENETRES, PLAN as P, SOLEIL } from './cour.room';
 import { Foule } from './foule';
+import { sortirAvecElle } from './oubli';
 import { joue, pendant, va } from './seuil.echos';
 
 const S = COUR.spawn, D = P.drap, L = P.lampe, B = P.barque, H = P.valet, C = P.corde, V = P.vieille, POULIE = { x: C.ax, y: C.ay }, LONG = Math.hypot(C.bx - C.ax, C.by - C.ay);
@@ -157,6 +158,8 @@ export default function cour(): Level {
     if (!tendu || bx > B.place) return 0; const pas = 3, feux = w.allLights().filter(l => l.castsShadow && l.pos.y > D.y).map(l => ({ l, m: w.mask({ light: l, target: { kind: 'wall', y: D.y, rect: CORPS }, cell: pas }) })); let n = 0, ok = 0;
     for (let z = pas / 2; z < CORPS.h; z += pas) for (let x = pas / 2; x < CORPS.w; x += pas) { n++; if (feux.every(({ l, m }) => frontLight(l, CORPS.x + x, D.y, CORPS.y + z) <= ERASE || m.bits[Math.floor(z / pas) * m.w + Math.floor(x / pas)])) ok++; } return ok / n;
   }
+  /** La même, l'enseigne à sa place : la rafale le laisse entrevoir, elle ne le montre à personne. */
+  function sansVent(): number { const q = poisson.pos, { x, z } = q; q.x = E.x; q.z = E.z; const v = lire(); q.x = x; q.z = z; return v; }
 
   // ───── la corde à linge ─────
   const place = (u: number) => ({ x: C.ax + (C.bx - C.ax) * u, y: C.ay + (C.by - C.ay) * u, z: C.z - 43 - Math.sin(Math.PI * u) * 4 });
@@ -313,13 +316,13 @@ export default function cour(): Level {
     update(_, dt) {
       t += dt; const p = w.player, v = geant(), f = w.flags; volets(dt); assombrir(dt); venter(dt); veiller(dt); eclairer(dt); mouliner(dt); tirer(dt); suivre(); passe = borne(passe + (w.inEcho ? dt : -dt) * 1.1, 0, 1); if (retenue && dresse === 1) retenue.alpha = 1 - passe; obstacles(); rue.update(dt); if (w.inEcho) for (const g of rue.gens) g.p.alpha = Math.min(g.p.alpha, .12);
       if (!w.inEcho && musique !== 'cour') jouer('cour', 4);
-      if (Math.floor(t * 20) !== Math.floor((t - dt) * 20)) vu = occupe ? 0 : lire(); if (vu >= w.threshold(.8, 'confiance')) vuA = w.time;
+      if (Math.floor(t * 20) !== Math.floor((t - dt) * 20)) { const assez = w.threshold(.8, 'confiance'); vu = occupe ? 0 : lire(); if (vu >= assez && (Math.abs(dx) < 1.5 || sansVent() >= assez)) vuA = w.time; }
       chercher(); guetter(dt); prises(); regarder(); if (peur > 0 && !w.inEcho && (peur -= dt) <= 0) { son('shutter_open', { x: 640, y: P.nord }, .35); fermer(false, .5); rue.rassure(); }
       souvenirs[0].r = tendu ? 118 : 0; souvenirs[1].r = f.cour_E1 ? 78 : 0;
       // près de sa lampe, la nôtre ne se remarque pas ; en plein soleil, aucune flamme ne chauffe
       if (sourd > 0 && !w.inEcho && (sourd -= dt) <= 0 && v && ecart(v.pos, p.pos) > 150) w.noise(p.pos, 520);
       if (v) { v.heat = occupe || sourd > 0 || (!tendu && p.pos.x > 350) ? 0 : eclat > .5 && ecart(p.pos, L) < 100 ? 62 : FLAIR; v.hearing = occupe || sourd > 0 ? 0 : 100; }
-      if (!tendu && !occupe && p.pos.y < P.nord + 13 && Math.abs(p.pos.x - S.sortie!.x) < 20) { occupe = true; w.goto('arche', 'start'); }
+      if (!tendu && !occupe && p.pos.y < P.nord + 13 && Math.abs(p.pos.x - S.sortie!.x) < 20) { occupe = true; w.run(sortirAvecElle(w, () => w.goto('arche', 'start'), f => { regard = f; })); }
     },
     onUse(_, id) {
       const p = w.player; if (occupe || w.inEcho || !tendu) return; // la main partie juste avant un souvenir arrive pendant : elle ne prend rien

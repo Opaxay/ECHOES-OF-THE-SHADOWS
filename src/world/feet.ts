@@ -16,16 +16,16 @@ export interface Leg { heading: number; cycle: number; at: Vec2; z: number; flip
 export const plant = (f: Foot, to: Vec2, cap: number) => { f.at = { x: Math.round(to.x), y: Math.round(to.y) }; f.cap = cap; f.k = 1; };
 /** Avance un pied en l'air vers sa place, qui peut encore changer. */
 export function carry(f: Foot, to: Vec2, cap: number, k: number) { const e0 = smooth(f.k), t = clamp((smooth(k) - e0) / Math.max(1e-3, 1 - e0), 0, 1); f.at = { x: f.at.x + (to.x - f.at.x) * t, y: f.at.y + (to.y - f.at.y) * t }; f.cap += swing(f.cap, cap) * t; f.k = k; }
-/** Où en est chaque pied à cet instant du cycle (0 : le droit touche). Rend ceux qui viennent de se poser. */
-export function march(feet: readonly [Foot, Foot], phase: number, pos: Vec2, cap: number, t: Tread): Foot[] {
+/** Où en est chaque pied à cet instant du cycle (0 : le droit touche). Rend ceux qui viennent de se poser. `orteils` : où il regarde, s'il ne va pas devant lui. */
+export function march(feet: readonly [Foot, Foot], phase: number, pos: Vec2, cap: number, t: Tread, orteils = cap): Foot[] {
   const down: Foot[] = [];
   for (const i of [0, 1] as const) {
-    const f = feet[i], s = (((phase + i * .5) % 1) + 1) % 1, air = s >= t.stance, side = onGround(yawOf(cap), i ? t.wide : -t.wide, 0), ahead = t.reach + (air ? t.stride * (1 - s) : 0), to = { x: pos.x + side.x + Math.cos(cap) * ahead, y: pos.y + side.y + Math.sin(cap) * ahead };
-    if (air) { if (f.k === 1) f.k = 0; carry(f, to, cap, Math.min(.999, (s - t.stance) / (1 - t.stance))); } else if (f.k < 1) { plant(f, to, cap); down.push(f); }
+    const f = feet[i], s = (((phase + i * .5) % 1) + 1) % 1, air = s >= t.stance, side = onGround(yawOf(orteils), i ? t.wide : -t.wide, 0), ahead = t.reach + (air ? t.stride * (1 - s) : 0), to = { x: pos.x + side.x + Math.cos(cap) * ahead, y: pos.y + side.y + Math.sin(cap) * ahead };
+    if (air) { if (f.k === 1) f.k = 0; carry(f, to, orteils, Math.min(.999, (s - t.stance) / (1 - t.stance))); } else if (f.k < 1) { plant(f, to, orteils); down.push(f); }
   } return down;
 }
-/** Image d'une jambe : celle dont la hanche tombe sous le corps, vu l'endroit où porte le pied. La gauche est le miroir de la droite. `still` : à l'arrêt, les pieds restent à plat. */
-export function legOf(f: Foot, i: 0 | 1, pos: Vec2, t: Pick<Tread, 'reach' | 'drawn'>, still = false): Leg {
+/** Image d'une jambe : celle dont la hanche tombe sous le corps, vu l'endroit où porte le pied. La gauche est le miroir de la droite. `still` : à l'arrêt, les pieds restent à plat. `dos` : il recule, la jambe refait son chemin à l'envers. */
+export function legOf(f: Foot, i: 0 | 1, pos: Vec2, t: Pick<Tread, 'reach' | 'drawn'>, still = false, dos = false): Leg {
   const up = f.k < 1, ahead = ((f.at.x - pos.x) * Math.cos(f.cap) + (f.at.y - pos.y) * Math.sin(f.cap)) / t.reach, h = ((Math.round(f.cap / TAU * LEG_DIRS) % LEG_DIRS) + LEG_DIRS) % LEG_DIRS, bear = still ? clamp((1 - ahead) / 2, .1, .8) : clamp((1 - ahead) / 2, 0, 1);
-  return { heading: i ? (LEG_DIRS * 1.5 - h) % LEG_DIRS : h, cycle: up && !still ? clamp(t.drawn + (1 - t.drawn) * f.k, t.drawn + .025, .94) : bear * (t.drawn - .02), at: f.at, z: up && still ? Math.sin(f.k * Math.PI) * 3.5 : 0, flip: i === 1, sole: up ? null : h };
+  return { heading: i ? (LEG_DIRS * 1.5 - h) % LEG_DIRS : h, cycle: up && !still ? clamp(t.drawn + (1 - t.drawn) * (dos ? 1 - f.k : f.k), t.drawn + .025, .94) : bear * (t.drawn - .02), at: f.at, z: up && still ? Math.sin(f.k * Math.PI) * 3.5 : 0, flip: i === 1, sole: up ? null : h };
 }

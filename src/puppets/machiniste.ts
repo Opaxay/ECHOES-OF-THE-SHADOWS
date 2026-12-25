@@ -1,7 +1,8 @@
 /**
  * LE MACHINISTE. Casquette, gros avant-bras, un rouleau de corde à la ceinture. Il ne regarde jamais la scène : il attend le signe.
  * Son treuil fait partie de lui (`forme` 1 : sans le treuil, pour le montrer ailleurs). Il est devant lui, du côté `facing` ; axe en CONTACT.treuil.
- * 'cran' : la roue a fait un tour. 'ouvert' : ce qu'elle retenait s'est ouvert.
+ * `regle` : une lampe sur pied est derrière lui ; il en fait coulisser le mât, deux crans vers le bas.
+ * 'cran' : la roue a fait un tour. 'ouvert' : ce qu'elle retenait s'est ouvert. 'mat' : le mât a descendu d'un cran.
  */
 import type { PuppetPose } from '../core/types';
 import { atelier, borne, lisse, mel, TAU, type Anim } from './pose';
@@ -12,10 +13,10 @@ import type { Instant, Personnage } from './personnage';
 import { CONTACT } from './contacts';
 
 const gabarit: Gabarit = { cuisse: 10.8, tibia: 10.6, reins: 6.8, buste: 10.4, cou: 1.8, crane: 4.4, bras: 9.6, avant: 9.4, carrure: 1.6 }, T = CONTACT.treuil, AXE = p(T.x, T.z);
-/** doigt : l'index tendu · fc : la tête de face · tr : la manivelle, en degrés (rot 1 : elle tourne, en trs et trc) ; man, man2 : ce que chaque main y tient · fr : le frein, 0 lâché, 1 tiré ; mfr : les mains dessus · bal : -1..1, la main basse d'une balance, +1 devant · cq : la casquette dans la main */
+/** doigt : l'index tendu · fc : la tête de face · tr : la manivelle, en degrés (rot 1 : elle tourne, en trs et trc) ; man, man2 : ce que chaque main y tient · fr : le frein, 0 lâché, 1 tiré ; mfr : les mains dessus · bal : -1..1, la main basse d'une balance, +1 devant · lp : la lampe sur pied est là ; mat : son mât, 1 déplié, 0 replié ; mma : ses mains dessus · cq : la casquette dans la main */
 const base: PuppetPose = {
   ...REPOS, by: 21.6, bx: -1, bust: 2, dos: 6, cou: 8, tete: 4, f1x: 4, f2x: -4, g1: 0.5, g2: 0.5, m1x: 2, m1y: -17.4, m2x: 1, m2y: -17.4, o1: 0.2, o2: 0.2, rf: 0.24, ra: 1.2,
-  doigt: 0, vise: 0, fc: 0, rot: 0, tr: 120, trs: 0, trc: 1, man: 0, man2: 0, fr: 0, mfr: 0, bal: 0, cq: 0,
+  doigt: 0, vise: 0, fc: 0, rot: 0, tr: 120, trs: 0, trc: 1, man: 0, man2: 0, fr: 0, mfr: 0, bal: 0, cq: 0, lp: 0, mat: 1, mma: 0,
 };
 const { cles } = atelier(base);
 
@@ -51,6 +52,12 @@ const anims: Record<string, Anim> = {
   pese: cles(6, true, [
     [0, { m1x: -13, m1y: -5, k1: -0.8, o1: 0.7, m2x: 13, m2y: -5, k2: 0.8, o2: 0.7, bal: 0.1, bust: 0, tete: 0 }], [0.9, { bal: -0.5 }], [1.7, { bal: 0.7 }], [2.4, { bal: -0.1 }], [3.4, { bal: 1, by: 21, ep: 0 }], [4, { ep: 1.2 }], [4.8, { bal: 0.94, ep: 0, by: 21 }], [5.3, { bal: 0.9 }],
   ], { fondu: 0.5 }),
+  // L'un pend plus bas que l'autre. Il se retourne, prend le mât de la lampe à deux mains, et le rentre : un cran, puis l'autre. Un coup d'oeil là-haut, à chaque fois.
+  regle: cles(5.4, true, [
+    [0, { lp: 1, mat: 1, mma: 0, tf: 1, bust: 0, tete: -14 }], [0.5, { tete: -12, tf: 1, mma: 0 }], [0.62, { tf: -1, tete: 0 }], [1, { mma: 1, bx: -2.6, bust: -7, by: 21.4, f2x: -6 }], [1.5, { mat: 1, by: 21.8, bust: -5, tete: -8 }],
+    [1.72, { mat: 0.5, by: 20.2, bust: -10, tete: 2 }, 'choc'], [2.2, { tf: -1, by: 20.8 }], [2.3, { tf: 1, tete: -16, mat: 0.5 }], [2.75, { tf: 1, tete: -16 }], [2.85, { tf: -1, tete: 0 }], [3, { mat: 0.5, by: 21, bust: -7 }],
+    [3.22, { mat: 0, by: 18.6, bust: -13, tete: 4, bx: -3 }, 'choc'], [3.6, { tf: -1, by: 19 }], [3.7, { tf: 1, tete: -18, bust: -8, by: 20.4 }], [4.6, { mma: 1, tete: -18 }], [5, { mma: 0, bust: 0, bx: -1, by: 21.6, f2x: -4 }], [5.3, { mat: 0, lp: 1 }], [5.36, { lp: 0 }], [5.39, { mat: 1, lp: 0 }],
+  ], { fondu: 0.4, evts: [{ t: 1.7, nom: 'mat' }, { t: 3.2, nom: 'mat' }] }),
   tourne: { duree: CRAN, boucle: true, fondu: 0.45, evts: [{ t: 0.42, nom: 'cran' }], jeu: (t, q) => { const u = t / CRAN, a = 360 * (u + 0.07 * Math.sin(u * TAU)); Object.assign(q, POSTE, { man2: 1, f1x: 7, f2x: -7, trs: Math.sin(a * TAU / 360), trc: Math.cos(a * TAU / 360), rot: 1 }); effort(q, a, 1); } },
   // Le frein tenu. Il souffle. Il pourrait rester là mille ans.
   tient: cles(9, true, [
@@ -79,6 +86,8 @@ const anims: Record<string, Anim> = {
 // ───────────────────────── COUPE ─────────────────────────
 /** la manivelle est gardée en sinus et cosinus quand elle tourne : un angle qui repasse par zéro ferait un tour à l'envers dans les raccords */
 const poignee = (q: PuppetPose) => { const r = borne(q.rot!), d = dir(q.tr!), x = mel(d.u, q.trs!, r), y = mel(d.v, q.trc!, r), l = Math.hypot(x, y) || 1; return va(AXE, p(x / l, y / l), T.r); };
+/** la lampe sur pied, derrière lui : son axe, et la hauteur de sa flamme */
+const PIED = -19, tige = (q: PuppetPose) => 24 + 21 * borne(q.mat!);
 const levier = (q: PuppetPose) => { const o = p(T.x + 3, 4), a = -12 - 26 * q.fr!; return { o, bout: va(o, dir(a), 25) }; };
 
 function dessiner(pl: Plume, c: Corps, i: Instant) {
@@ -88,6 +97,7 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
     // une roue à six bras, une poignée sur la jante
     const g = angle(AXE, h), j = Array.from({ length: 18 }, (_, k) => va(AXE, dir(g + k * 20), T.r + 0.8)); j.forEach((o, k) => pl.membre(o, 0.7, j[(k + 1) % 18]!, 0.7)); for (const k of [0, 3, 6]) pl.trait(j[k]!, j[k + 9]!); pl.rond(AXE, 1.8); pl.membre(va(h, p(-1, 0)), 1.3, va(h, p(1.6, 0)), 1.2);
   }
+  if (q.lp! > 0.5) pl.plonger(() => perche(pl, tige(q)));
   bras(pl, c, 2, 0, 0);
   // des jambes de pantalon trop larges, cassées sur des brodequins
   for (const [g, h, f, l] of [[c.ge2, c.ch2, c.pi2, 0], [c.ge1, c.ch1, c.pi1, 60]] as const) {
@@ -98,6 +108,11 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
   buste(pl, c, { hanche: 4.4, taille: 4.4, poitrine: 4.4, dos: 3.8, epaule: 4 }); pl.doux([b(3.6, -1), t(6 + r, 0.6), t(6 + r, 3.4), n(4.8 + r, -5), n(2.4, -1), t(0, 2)]);
   pl.galon(n(2.6, -1), t(3.4, -2), 2, 120); const k = i.c.corde!.pts[1]!; pl.rond(k, 5, 60); for (let x = -2; x < 3; x++) for (let y = -2; y < 3; y++) if (x * x + y * y < 6) pl.ajour(va(k, p(x, y)));
   tete(pl, c, i); bras(pl, c, 1, q.doigt!, 100);
+}
+/** Un pied, un fourreau, la tige qui en sort ; en haut la lampe, le jour de sa flamme au milieu. */
+function perche(pl: Plume, h: number) {
+  const o = (x: number, y: number) => p(PIED + x, y); pl.plein([o(-5, 0), o(5, 0), o(3.6, 1.8), o(1, 2.6), o(-1, 2.6), o(-3.6, 1.8)]); pl.membre(o(0, 2), 1.1, o(0, 15), 1.1); pl.membre(o(0, 14), 1.7, o(0, 15.4), 1.7); pl.membre(o(0, 15), 0.55, o(0, h - 3), 0.55);
+  pl.plein([o(-3.4, h - 3.6), o(3.4, h - 3.6), o(2.8, h - 2.2), o(3, h + 3.4), o(1.4, h + 5.6), o(-1.4, h + 5.6), o(-3, h + 3.4), o(-2.8, h - 2.2)]); for (let y = -1; y < 3; y++) for (const x of [-1, 0, 1]) pl.ajour(o(x, h + y), 235); pl.halo(o(0, h + 1), 7, 50);
 }
 /** la manche roulée au coude, l'avant-bras nu */
 function bras(pl: Plume, c: Corps, n: 1 | 2, doigt: number, l: number) {
@@ -119,8 +134,12 @@ const corps = humain({
   attaches: c => ({ corde: { o: dans(c.bassin, c.aBassin, -4.6, 0) } }),
   preparer(q) {
     // ses mains suivent la manivelle, le frein, ou la balance
-    const h = poignee(q), l = levier(q).bout, f = borne(q.mfr!), m = Math.max(borne(q.man!), f), n = Math.max(borne(q.man2!), f), a1 = entre(va(h, p(-1, 0)), va(l, p(-0.6, -0.6)), f), a2 = entre(va(h, p(1.2, 0)), va(l, p(0.4, -3.6)), f);
-    if (m > 0) { q.c1 = m; q.t1x = a1.u; q.t1y = a1.v; q.a1 = mel(q.a1!, 60, m); q.o1 = q.o1! * (1 - m); } if (n > 0) { q.c2 = n; q.t2x = a2.u; q.t2y = a2.v; q.a2 = mel(q.a2!, 60, n); q.o2 = q.o2! * (1 - n); }
+    const h = poignee(q), l = levier(q).bout, f = borne(q.mfr!), m = Math.max(borne(q.man!), f), n0 = Math.max(borne(q.man2!), f), a1 = entre(va(h, p(-1, 0)), va(l, p(-0.6, -0.6)), f), a2 = entre(va(h, p(1.2, 0)), va(l, p(0.4, -3.6)), f);
+    if (m > 0) { q.c1 = m; q.t1x = a1.u; q.t1y = a1.v; q.a1 = mel(q.a1!, 60, m); q.o1 = q.o1! * (1 - m); } if (n0 > 0) { q.c2 = n0; q.t2x = a2.u; q.t2y = a2.v; q.a2 = mel(q.a2!, 60, n0); q.o2 = q.o2! * (1 - n0); }
+    // le mât, derrière lui. En passant de l'un à l'autre les mains vont du mât à la manivelle : chacun tire selon ce qu'il tient encore, aucun ne lâche d'un coup
+    const k = borne(q.mma!); if (k > 0) {
+      const t = tige(q); for (const [n, tenu, u, v] of [['1', m, PIED + 1, t - 6], ['2', n0, PIED + 1.4, Math.min(t - 9, 21)]] as const) { const g = k / (k + tenu); q['c' + n] = Math.max(k, tenu); q[`t${n}x`] = tenu ? mel(q[`t${n}x`]!, u, g) : u; q[`t${n}y`] = tenu ? mel(q[`t${n}y`]!, v, g) : v; q['a' + n] = mel(q['a' + n]!, -80, k); q['o' + n] = q['o' + n]! * (1 - k); }
+    }
     const b = q.bal!; if (b) { q.m1y = q.m1y! + 6.4 * b; q.m2y = q.m2y! - 6.4 * b; q.bust = q.bust! + 7 * b; q.tete = q.tete! + 9 * Math.abs(b); q.bx = q.bx! + 0.8 * b; }
   },
   viser(q, cible, k) { const w = k * q.vise!, d = Math.max(0.1, Math.hypot(cible.u, cible.v - 36)); q.m1x = mel(q.m1x!, cible.u / d * 17, w); q.m1y = mel(q.m1y!, (cible.v - 36) / d * 17, w); },

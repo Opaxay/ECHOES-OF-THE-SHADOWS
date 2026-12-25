@@ -89,8 +89,15 @@ export default function arche(): Level {
 
   // ───── la dernière maison ─────
   const caisse = P.offrande.marche;
-  function deposer(tombe: boolean) { if (!w.objects.some(o => o.model === 'pot') && !w.player.bag.includes('pot')) { const o = w.addObject('pot', { x: caisse.x + 11, y: caisse.y + 4, z: 0 }, 4); if (tombe) son('item_put', o.pos, .5, 1.3); } }
-  function* offrir(): Script { corbeau = 1; yield 1.1; if (w.flags.rue || devant) return; w.crow({ x: caisse.x + 7, y: caisse.y + 2 }, { carrying: 'manteau', drop: true, seconds: 5.5 }); yield () => w.objects.some(o => o.model === 'manteau') || w.player.bag.includes('manteau'); yield .22; deposer(true); yield 1.6; if (w.crowAlive) son('crow', caisse, .5); }
+  const manteau = { x: caisse.x - 4, y: caisse.y + 2 }, POT = { x: caisse.x + 11, y: caisse.y + 4, z: 0 };
+  const sansPot = () => !w.objects.some(o => o.model === 'pot') && !w.player.bag.includes('pot');
+  /** Le pot était dans le manteau : il en tombe par-derrière quand les bottines touchent, et roule jusqu'à nous. */
+  function* verser(): Script {
+    if (!sansPot()) return; yield .16; const o = w.addObject('pot', { x: manteau.x + 1, y: manteau.y - 4, z: 5 }, 4), de = { ...o.pos };
+    for (const [d, haut, k0, k1] of [[.24, 5, 0, .62], [.14, 2, .62, .86], [.2, 0, .86, 1]] as const) { yield* pendant(d, k => { const q = k0 + (k1 - k0) * k; o.pos = { x: de.x + (POT.x - de.x) * q, y: de.y + (POT.y - de.y) * q * q, z: (k0 ? 0 : 5 * (1 - k)) + 4 * haut * k * (1 - k) * .6 }; }); if (haut) son('item_put', o.pos, k0 ? .25 : .5, k0 ? 1.45 : 1.3); } o.pos = { ...POT };
+  }
+  /** Il rend ce qu'il avait pris, puis se perche au crochet de la porte et attend qu'on ait vu. */
+  function* offrir(): Script { corbeau = 1; yield 1.1; if (w.flags.rue || devant) return; let rendu = false; w.crow(manteau, { carrying: 'manteau', drop: true, seconds: 3.2, onDrop: () => { rendu = true; w.run(verser()); }, then: { x: P.offrande.crochet.x + 1, y: maison('m6').n + 2, z: P.offrande.crochet.z + 3 } }); yield () => rendu; yield 2.2; if (w.crowAlive) son('crow', manteau, .5); }
   /** Il n'a jamais frappé à celle-ci : elle bâillait. */
   function* entrer(x: number, h: number): Script {
     const p = w.player, m6 = maison('m6'); occupe = true; p.frozen = true; w.flags.rue = 1; w.camera.focus = { x: 1010, y: 175 }; w.audio.hush?.({ depth: .75, fade: 1.2, keep: ['corps', 'choice_low', 'step_stone', 'shutter_open'] }); w.setBelief('lui', 1, { x: x - 13, y: 0, w: 26, h: h + 3 }); w.weigh(.3); yield 1.5;
@@ -167,7 +174,7 @@ export default function arche(): Level {
       for (const m of MAISONS) { if (m.baie) { const s = vitreNoire(m); vitres.set(m.id, s); w.extraSprites.push(s); } if (m.volets) { const s = voletsClairs(m); clairs.set(m.id, s); w.extraSprites.push(s); } w.hotspots.push({ id: m.id, x: seuilDe(m.id).x, y: m.n + 8, r: 30, enabled: true, hint: m.id === 'm1' }); }
       porte = porteOmbre(); w.extraSprites.push(porte); jouer(la ? 'silence' : 'arche', la ? .5 : 5);
       if (la) { degager(); f.rue ??= -1; arriver(); return; }
-      if (f.arche_porte) { for (const [id] of CHEMIN) { if (f.rue !== 1) { cachees.add(id); for (const i of famille(id)) rue.geste(i, 'cache_yeux'); } } degager(); corbeau = 1; if (f.rue === 1) for (const m of MAISONS) { if (m.volets) allumer(m.id, true); } else { w.addObject('manteau', { x: caisse.x - 4, y: caisse.y + 2, z: 0 }); deposer(false); } }
+      if (f.arche_porte) { for (const [id] of CHEMIN) { if (f.rue !== 1) { cachees.add(id); for (const i of famille(id)) rue.geste(i, 'cache_yeux'); } } degager(); corbeau = 1; if (f.rue === 1) for (const m of MAISONS) { if (m.volets) allumer(m.id, true); } else { w.addObject('manteau', { ...manteau, z: 0 }); if (sansPot()) w.addObject('pot', { ...POT }, 4); } }
       w.checkpoint(point);
     },
     update(_, dt) {

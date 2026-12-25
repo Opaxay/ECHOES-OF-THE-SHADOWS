@@ -54,6 +54,6 @@ void main() {
   }
   vec4 g = texelFetch(u_geo, p, 0), m = texelFetch(u_mat, p, 0);
   vec2 n = clamp((g.rg * 255. - 128.) / 127., -1., 1.); if (v_flip > .5) n.x = -n.x;
-  bool cloth = int(v_misc.x) == CLOTH; float z = max(0., v_misc.z + g.b * 255. - (cloth ? .5 : 0.)), y = float(r.y) + .5 + z; // un drap est un plan, comme un mur : voir DECOR_FS
-  writeG(a.rgb * v_tint.rgb, m.r, n, m.g, cloth ? 1. : 0., z, int(v_misc.x), int(v_misc.y)); gl_FragDepth = depthOf(y + v_misc.w);
+  bool cloth = int(v_misc.x) == CLOTH, wall = int(v_misc.x) == DECOR; float z = max(0., v_misc.z + g.b * 255. - (cloth ? .5 : wall ? .5 * (1. - clamp(n.y, 0., 1.)) : 0.)), y = float(r.y) + .5 + z; // un drap est un plan, comme un mur, ou une pièce qu'on y a découpée : voir DECOR_FS
+  writeG(a.rgb * v_tint.rgb, m.r, n, m.g, cloth ? 1. : wall ? m.b : 0., z, int(v_misc.x), int(v_misc.y)); gl_FragDepth = depthOf(y + v_misc.w);
 }`;

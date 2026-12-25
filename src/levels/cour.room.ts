@@ -96,7 +96,7 @@ export const COUR: RoomDef = {
   },
   lights: [],
   spawn: {
-    start: { x: 40, y: 278 }, porche: { x: 162, y: 240 }, cour: { x: 420, y: 262 }, treuil: { x: P.treuil.x, y: P.treuil.y + 12 }, corde: { x: P.corde.ax + 14, y: P.corde.ay + 10 },
+    start: { x: 40, y: 278 }, porche: { x: 162, y: 240 }, cour: { x: 420, y: 262 }, treuil: { x: P.treuil.x, y: P.treuil.y + 12 }, /** la barque arrivée, on se réveille près du treuil */ barque: { x: P.treuil.x, y: P.treuil.y + 12 }, corde: { x: P.corde.ax + 14, y: P.corde.ay + 10 },
     mur_est: { x: 760, y: 276 }, quai: { x: 470, y: 180 }, sortie: { x: 661, y: 124 }, loge: { x: 360, y: 276 },
     ronde0: { x: 96, y: 284 }, ronde1: { x: 236, y: 284 }, pont: { x: 560, y: 262 },
   },

@@ -7,6 +7,8 @@ import { facingVec } from './player';
 
 /** Hauteurs de flamme. `south` : posée, la flamme éclaire de 10 px de haut mais on la voit à 4 ; ce décalage au sud ramène le halo sur le dessin. */
 export const FLAME = { put: 10, carried: 18, raised: 36, south: 6 } as const;
+/** Hauteur où la main l'atteint encore : plus haut, posée, il ne la reprendrait jamais. */
+const PORTEE = 40;
 export const LANTERN = { radius: 150, color: [1, .7, .36] as [number, number, number], takeReach: 34 };
 /** Levée deux fois en moins de ce temps, s : c'est un signe. `up`, `down` : jusqu'où elle doit monter et redescendre pour que ce soient bien deux montées. */
 const SIGN = { within: 2.2, up: .7, down: .45 };
@@ -39,15 +41,15 @@ export abstract class Flamme {
   protected get fed() { return true; }
   /** place qu'il lui faut autour d'elle, px */
   protected readonly room: number = 3;
-  get near() { const l = this.state, p = this.w.player; return !l.carried && dist(l.pos, p.pos) < LANTERN.takeReach && Math.abs(l.pos.z - p.z) < 40; }
+  get near() { const l = this.state, p = this.w.player; return !l.carried && dist(l.pos, p.pos) < LANTERN.takeReach && Math.abs(l.pos.z - p.z) < PORTEE; }
 
   /** Où elle se pose : exactement sous la main. L'ombre au mur ne saute pas, elle se couche. */
   protected spot(): Vec3 {
     const w = this.w, p = w.player, f = facingVec(p.facing);
     let x = Math.round(p.pos.x + w.hero.hand.x), y = Math.round(p.pos.y + w.hero.hand.y), z = p.z;
     // face à une table ou une chaise : elle se pose dessus
-    for (const d of [6, 12, 18]) { const q = w.supportAt(x + f.x * d, y + f.y * d); if (q > 2 && q < 40) { x = Math.round(x + f.x * d); y = Math.round(y + f.y * d); z = Math.max(z, q); break; } }
-    if (z === p.z) { const q = w.clearSpot({ x, y }, this.room, w.lampes.feet(this)); x = q.x; y = q.y; z = p.z + (p.z ? 0 : w.supportAt(x, y)); } return { x, y, z };
+    for (const d of [6, 12, 18]) { const q = w.supportAt(x + f.x * d, y + f.y * d); if (q > 2 && q < PORTEE) { x = Math.round(x + f.x * d); y = Math.round(y + f.y * d); z = Math.max(z, q); break; } }
+    if (z === p.z) { const q = w.clearSpot({ x, y }, this.room, w.lampes.feet(this)); x = q.x; y = q.y; const h = p.z ? 0 : w.supportAt(x, y); z = p.z + (h < PORTEE ? h : 0); } return { x, y, z };
   }
   put(at?: Vec3) {
     const w = this.w, l = this.state; this.glide(); const { x, y, z } = l.pos = at ? { ...at } : this.spot(); w.did('lantern'); w.noise(l.pos, 45);

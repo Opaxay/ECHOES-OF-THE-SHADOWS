@@ -5,7 +5,8 @@ import type { Pixels, Surface } from '../../src/core/types';
 import { corps, type Decoupe, decouper, enMarche, naitre } from '../../src/levels/plaine.corps';
 import { ALLONGE, couche, type Foyer, soleil } from '../../src/levels/plaine';
 import { type Col, hex, type Painter, ramp, type Rng } from '../paint/kit';
-import { CIEL, GENS, GENS_LOIN, Toile } from './dehors';
+import { CIEL, Toile } from './dehors';
+import { deDos } from './dehors.gens';
 import { clamp01, fbm, noise, smooth } from './seuil.brushes';
 
 export const MORTE = ramp('3c2430 62403c 8a6048 b48658 d8ae74 f4d8a0'), VERTE = ramp('0c2c3c 124450 1c6460 2c8a70 5cb482 b4e098'), TERRE = ramp('341c2c 542e34 784840 9c6a50 c0926a e2bc8c');
@@ -27,13 +28,13 @@ export function ciel(t: Toile, ox: number, w: number, k: number, graine: number)
 
 // ───────────────────────── LES LOINTAINS ─────────────────────────
 const plate = (c: Toile, x: number, y: number, r: readonly Col[], v: number, d = .6) => c.ton(x, y, r, clamp01(v), d);
-/** Quelqu'un de loin : deux ou trois tailles de découpage, dos à nous, et son ombre qui vient. */
+/** Quelqu'un de loin, dos à nous, et son ombre qui vient. */
 export function loinDit(t: Toile, x: number, y: number, h: number, R: Rng, sx: number) {
-  const l = h > 13 ? GENS : GENS_LOIN, g = R.pick(l), q = h / g.length, flip = R.chance(.5), w = g[0]!.length;
-  const plein = (i: number, j: number) => { const row = g[Math.floor(j / q)]; if (!row) return false; const c = Math.floor(i / q), e = row[flip ? row.length - 1 - c : c]; return e !== undefined && e !== '.'; };
-  const W = Math.max(1, Math.round(w * q)), H = Math.round(h), p = (x - sx) / 420;
+  const g = deDos(R.int(0, 9), h), flip = R.chance(.5), W = g[0]!.length, H = g.length;
+  const plein = (i: number, j: number) => g[Math.floor(j)]?.[flip ? W - 1 - i : i] === 'x';
+  const p = (x - sx) / 420, c = x > sx ? -1 : 1;
   for (let j = 0; j < H * 2.4; j++) for (let i = 0; i < W; i++) if (plein(i, H - 1 - j / 2.4)) { const X = Math.round(x - W / 2 + i + p * j), Y = y + 1 + j; if (t.plein(X, Y)) { const o = (Math.round(Y) * t.w + X) * 4; for (let b = 0; b < 3; b++) t.data[o + b] = t.data[o + b]! * [.42, .36, .56][b]!; } }
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (plein(i, j)) t.px(x - W / 2 + i, y - H + 1 + j, !plein(i, j - 1) || (!plein(i - 1, j) && x > sx) || (!plein(i + 1, j) && x < sx) ? [226, 128, 62] : NOIR);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (plein(i, j)) t.px(x - W / 2 + i, y - H + 1 + j, (!plein(i, j - 1) && plein(i, j + 1)) || (!plein(i + c, j) && plein(i - c, j) && plein(i - 2 * c, j)) ? [226, 128, 62] : NOIR); // un membre fin reste noir : tout en feu, il se perd dans le ciel
 }
 /** La plaine jusqu'au bout : des plis de plus en plus serrés, et des files de gens qui vont toutes au même endroit. */
 export function lointain(t: Toile, ox: number, w: number, sx: number, horizon: number, k: number, R: Rng, graine: number) {
@@ -48,7 +49,7 @@ export function lointain(t: Toile, ox: number, w: number, sx: number, horizon: n
 export function pres(t: Toile, ox: number, w: number, sx: number, haut: number, k: number, R: Rng, graine: number, gens: readonly (readonly [number, number])[]) {
   const ligne = (x: number) => haut + 4 * Math.sin(x * .013 + graine * 2.1) + 2 * Math.sin(x * .05 + graine);
   for (let x = 0; x < w; x++) { const y0 = Math.round(ligne(x)), pr = Math.exp(-Math.abs(x - sx) / (120 + 80 * k)); for (let y = y0; y < t.h; y++) { const q = y - y0; plate(t, ox + x, y, PLAT, .40 + .34 * pr + (q < 1 ? .26 : 0) - Math.min(.2, q * .02) + (noise(x * .3 + q * (x - sx) * .002, y * .11, graine) - .5) * .22, .7); } }
-  for (const [x, h] of gens) loinDit(t, ox + x, Math.round(ligne(x) + 2 + R() * 4), h, R, ox + sx);
+  const pris: number[] = []; for (const [x, h] of gens) if (pris.every(o => Math.abs(o - x) > 10) && pris.push(x)) loinDit(t, ox + x, Math.round(ligne(x) + 2 + R() * 4), h, R, ox + sx);
 }
 
 // ───────────────────────── LES CORPS ─────────────────────────

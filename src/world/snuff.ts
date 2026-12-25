@@ -11,9 +11,12 @@
  */
 import { DT } from '../core/types';
 import type { Script, Watcher } from '../levels/api';
-import { dist, lerp, smooth } from './geom';
+import { clamp, dist, smooth } from './geom';
 import { BLOW } from './watcher';
 import type { GameWorld } from './index';
+
+/** Son pas pour se placer, s ; la part du chemin que fait celui qu'il a saisi, et l'instant où ses pieds quittent le sol. */
+const PAS = .22, TIRE = .4, LEVE = .14;
 
 export class Snuff {
   active = false;
@@ -42,19 +45,23 @@ export class Snuff {
   private *play(by?: Watcher): Script {
     const w = this.w, p = w.player, post = w.post, a = w.audio, lamp = w.inHand ?? w.lamp, had = w.inHand !== null;
     w.cancelEcho(); w.hand.reset(); p.helmet = false; w.casque.snap(); w.sons.clear(); p.frozen = true; p.vel = { x: 0, y: 0 };
-    w.hushes.reset(); w.hero.gesture = null; const side = by && p.pos.x < by.pos.x ? 1 : -1, near = by ? { ...by.pos } : p.pos;
-    if (by) { by.anim = 'slam'; by.animTime = 0; by.facing = side === 1 ? -1 : 1; }
+    w.hushes.reset(); w.hero.gesture = null; const side = by && p.pos.x < by.pos.x ? 1 : -1, near = by ? { ...by.pos } : p.pos, ici = { ...p.pos };
+    // sa cloche tombe à côté de sa proie : pour s'y placer il fait un vrai pas, et la main qui l'a saisie l'amène d'autant
+    const ecart = by ? { x: ici.x + side * BLOW.x - near.x, y: ici.y - BLOW.y - near.y } : { x: 0, y: 0 }, vers = (k: number) => ({ x: near.x + ecart.x * k, y: near.y + ecart.y * k }), tire = (k: number) => ({ x: ici.x - ecart.x * k, y: ici.y - ecart.y * k });
+    const part = w.watcherAI.libre(tire(TIRE)) ? TIRE : 0, pas = Math.hypot(ecart.x, ecart.y) > 3 ? PAS : 0;
     this.freeze = true; w.hushMusic(.05); a.tension(0); post.flash = .3; w.input.rumble(.2, 1, 120);
     yield .13; w.sfx('watcher_alert', p.pos, { gain: 1.2 }); // son choc arrive 0,5 s plus tard, avec celui du bronze
     // la cloche du veilleur et le héros touchent le sol 0,5 s après le début de leur geste : tout tombe ensemble, au même endroit
     // seuls lui et le veilleur bougent encore : saisi, soulevé, puis le bronze
-    p.anim = 'snuffed'; let k = 0; const act = () => {
-      w.hero.animate(DT); if (!by) return; by.animTime += DT; k = Math.min(1, k + DT / .4);
-      w.watcherAI.shift(by, { x: lerp(near.x, p.pos.x + side * BLOW.x, smooth(k)), y: lerp(near.y, p.pos.y - BLOW.y, smooth(k)) });
+    p.anim = 'snuffed'; let t0 = 0; const act = () => {
+      w.hero.animate(DT); if (!by) return; t0 += DT; by.animTime += DT; const cap = side === 1 ? Math.PI : 0;
+      p.pos = tire(part * smooth(clamp((t0 - LEVE) / .3, 0, 1)));
+      if (t0 < pas) { by.anim = 'charge'; w.watcherAI.shift(by, vers((1 - part) * smooth(t0 / pas)), cap, DT); }
+      else if (by.anim !== 'slam') { by.anim = 'slam'; by.animTime = t0; by.facing = side === 1 ? -1 : 1; w.watcherAI.shift(by, pas ? vers(1 - part) : near, cap, DT); }
     };
     for (let i = 0; i < 12; i++) { act(); yield 0; }
     for (let t = 0; t < 1; t += 1 / 18) { act(); post.snuff = Math.max(.001, .34 * t); yield 0; }
-    post.snuff = .341; w.sfx('watcher_slam', p.pos, { gain: 1.5 }); w.sfx('lantern_snuff', p.pos, { gain: 1.3 }); w.input.rumble(1, 1, 520); w.camera.shake(12, .55); const far = w.haltLoops();
+    post.snuff = .341; w.sfx('watcher_slam', p.pos, { gain: 1.5 }); w.sfx('lantern_snuff', p.pos, { gain: had && lamp.state.lit ? 1.3 : 0 }); /* sans flamme, rien ne s'éteint : il ne reste que le souffle coupé */ w.input.rumble(1, 1, 520); w.camera.shake(12, .55); const far = w.haltLoops();
     if (had) { lamp.state.lit = false; lamp.power = 0; }
     for (let t = 0; t < 1; t += 1 / 80) { yield 0; act(); post.snuff = .341 + .659 * t; }
     // tout se remet en place dans le noir

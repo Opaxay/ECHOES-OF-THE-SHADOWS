@@ -92,7 +92,7 @@ export class Watchers {
   private think(v: Watcher, b: Brain, dt: number) {
     const w = this.w, heat = v.state === 'dort' ? null : this.sense(v), noise = this.hears(v, v.state === 'dort' ? .5 : 1), hero = w.player.pos, dh = dist(v.pos, hero);
     v.target = b.aim?.at ?? null; if (noise) b.rush = w.hero.running && dist(noise, hero) < 12;
-    if (v.state !== 'dort' && v.state !== 'eteint' && this.touches(v, dh)) { v.facing = hero.x < v.pos.x ? -1 : 1; w.snuff(v); return; }
+    if (v.state !== 'dort' && v.state !== 'eteint' && this.touches(v, dh)) { w.snuff(v); return; }
     const listen = (kind: 'noise' | 'light', at: Vec2, id: string) => { b.aim = { kind, at: { ...at }, id }; this.set(v, b, 'ecoute'); this.face(v, b, at, K.look); if (this.cri <= 0) { this.cri = 1.4; w.sfx('watcher_alert', v.pos, { gain: kind === 'noise' ? .55 : .7 }); } };
 
     switch (v.state) {
@@ -165,11 +165,13 @@ export class Watchers {
   }
   /** Où se tenir pour frapper ce point : du côté où il est déjà, sinon de l'autre ; null si le décor l'interdit. */
   private stance(v: Watcher, at: Vec2): Vec2 | null {
-    const side = v.pos.x < at.x ? -1 : 1, grid = this.grid();
-    for (const s of [side, -side]) { const q = { x: at.x + s * BLOW.x, y: at.y - BLOW.y }; if (grid.free(q.x, q.y) && !this.w.overVoid(q.x, q.y)) return q; } return null;
+    const side = v.pos.x < at.x ? -1 : 1;
+    for (const s of [side, -side]) { const q = { x: at.x + s * BLOW.x, y: at.y - BLOW.y }; if (this.libre(q)) return q; } return null;
   }
-  /** Pendant l'extinction le monde est figé : lui seul se déplace, pour frapper juste. */
-  shift(v: Watcher, to: Vec2) { v.pos = { ...to }; this.brain(v).prev = { ...to }; }
+  /** Pendant l'extinction le monde est figé : lui seul se déplace, sur ses jambes, tourné vers `cap`, pour frapper juste. */
+  shift(v: Watcher, to: Vec2, cap: number, dt: number) { const b = this.brain(v); v.pos = { ...to }; b.prev = { ...to }; b.body.update(dt, this.w.overVoid(to.x, to.y), cap); }
+  /** Peut-on se tenir là ? */
+  libre(at: Vec2) { return this.grid().free(at.x, at.y) && !this.w.overVoid(at.x, at.y); }
   private fire(id: string) { const w = this.w, f = w.flames.find(q => q.id === id); return f ? !f.state.carried && f.state.lit : w.braziers.some(b => b.id === id && b.lit); }
   private home(v: Watcher, b: Brain) { b.aim = null; this.set(v, b, 'retour'); b.pause = 0; b.attention = 0; let i = 0; v.path.forEach((q, k) => { if (dist(q, v.pos) < dist(v.path[i]!, v.pos)) i = k; }); b.idx = i; }
   /** Après une extinction : il repart de l'endroit de sa ronde le plus éloigné du réveil. */

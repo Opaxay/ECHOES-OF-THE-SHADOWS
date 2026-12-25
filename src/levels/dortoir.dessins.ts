@@ -37,6 +37,14 @@ const px = (w: number, h: number): Pixels => ({ w, h, data: new Uint8ClampedArra
 const met = (s: Surface, x: number, y: number, c: RGB, n: readonly [number, number], z: number, lueur = 0) => { const i = (y * s.albedo.w + x) * 4; s.albedo.data.set([...c, 255], i); s.geo.data.set([128 + n[0] * 127, 128 + n[1] * 127, z, 255], i); s.mat.data.set([lueur * 255, 60, 0, 255], i); };
 const mele = (a: RGB, b: RGB, k: number): RGB => [0, 1, 2].map(i => a[i]! + (b[i]! - a[i]!) * k) as RGB;
 
+/** Un rond dans la poussière, à plat sur la dalle : jusqu'où un pas s'entend. */
+const ronds = new Map<number, Frame>();
+export function rond(r: number): Frame {
+  let f = ronds.get(r); if (f) return f; const h = Math.round(r * .8), w = 2 * r + 1, s = vide(w, 2 * h + 1);
+  for (let k = 0, n = Math.ceil(r * 7); k < n; k++) { const a = k / n * Math.PI * 2, x = Math.round(r + Math.cos(a) * r), y = Math.round(h + Math.sin(a) * h); met(s, x, y, [196, 218, 248], [0, 1], 0, .32); } // plus clair que la dalle sous la lune, sans quoi il s'y perd
+  ronds.set(r, f = { surface: s, ax: r, ay: h }); return f;
+}
+
 /** De sa vraie taille, dans ses mains, à deux fois plus grande ; puis elle se balance et tinte. */
 export const enMains: Frame[] = [1, 1.3, 1.6, 1.9, 2.2].map(e => montree(e, 0)), tinte: Frame[] = [-3, -2, 0, 2, 3].map(b => montree(2.2, b));
 

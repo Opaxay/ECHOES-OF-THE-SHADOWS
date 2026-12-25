@@ -5,7 +5,8 @@
  * De face ; `facing` 1 : la place de ses mains est à droite. Chaque mime commence et finit les mains sous le bord : on peut les enchaîner.
  * `forme` 1 : la moitié est déjà faite en grand. Sa première découpe reste en l'air et ne bouge plus ; l'autre continue de venir.
  * Point 'flamme' : le jour de la fenêtre, quand il est éclairé.
- * Évènements : 'inspire', 'souffle', 'vide' (`souffle`) ; 'cling' (`sonne`) ; 'leve', 'toc' (`mime_deux`) ; 'perche', 'pose', 'noir' (la petite lampe de `mime_souffle` s'éteint).
+ * `mime_hausse`, `mime_baisse`, `mime_grandit`, `mime_allume` : ce qu'il reste à faire, quand il ne reste qu'une chose.
+ * Évènements : 'cran' (le mât d'une lampe passe un cran) ; 'inspire', 'souffle', 'vide' (`souffle`) ; 'cling' (`sonne`) ; 'leve', 'toc' (`mime_deux`) ; 'perche', 'pose', 'noir' (la petite lampe de `mime_souffle` s'éteint).
  */
 import type { PuppetPose } from '../core/types';
 import { atelier, borne, bruit, lisse, mel, TAU, type Anim, type Cle } from './pose';
@@ -19,12 +20,12 @@ const FIGURES = ['pan', 'poi', 'ind', 'ouv', 'cad'] as const; type Figure = type
  * px py pen : le buste, où il se penche · yaw pitch roll : la tête · jo : les joues, 1 pleines ; lev : les lèvres en avant · suit : ce que son regard obéit à lookAt
  * main n : nx ny le poignet · ns sa grandeur · na son inclinaison · nw 1 le bras part de l'épaule, 0 il monte de sous le bord · la figure qu'elle fait est le plus grand des poids :
  * pan un pantin de carton au bout d'une tige, nb ses bras levés · poi le poing · ind l'index · ouv la main ouverte · cad un petit théâtre et sa fenêtre, no 1 elle est éclairée
- * ty : la hauteur où sa première découpe s'arrête, quand elle reste
+ * ty : la hauteur où sa première découpe s'arrête, quand elle reste · mt 1 : la petite lampe est sur un mât · fx fy fs fb : un pantin planté là, que personne ne bouge ; fs 0, il n'y en a pas
  */
 const main = (n: 1 | 2, o: PuppetPose): PuppetPose => { const r: PuppetPose = {}; for (const k in o) r[n + k] = o[k]!; return r; };
 const fig = (n: 1 | 2, f: Figure): PuppetPose => main(n, Object.fromEntries(FIGURES.map(k => [k, k === f ? 1 : 0])));
 const base: PuppetPose = {
-  px: 0, py: 0, pen: 0, ep: 0, yaw: 0, pitch: 0, roll: 0, jo: 1, lev: 0, suit: 0.2, lampe: 0, lx: 14, ly: 0, feu: 1, ty: 0, rf: 0, ra: 0, trem: 0, vif: 1,
+  px: 0, py: 0, pen: 0, ep: 0, yaw: 0, pitch: 0, roll: 0, jo: 1, lev: 0, suit: 0.2, lampe: 0, lx: 14, ly: 0, feu: 1, ty: 0, mt: 0, fx: 0, fy: 0, fs: 0, fb: 0, rf: 0, ra: 0, trem: 0, vif: 1,
   ...main(1, { x: 17, y: 1.4, s: 1, a: -20, w: 1, b: 0, o: 1 }), ...fig(1, 'poi'), ...main(2, { x: -17, y: 1.4, s: 1, a: 20, w: 1, b: 0, o: 1 }), ...fig(2, 'poi'),
 };
 const { cles } = atelier(base);
@@ -41,6 +42,16 @@ const mime = (duree: number, f1: Figure, f2: Figure, depart: PuppetPose, noue: C
   ...noue,
   [duree - 1.5, { yaw: 0.75, pitch: 0, roll: -4, py: 0 }], [duree - 1.15, { yaw: 0, roll: 3 }], [duree - 0.95, { pitch: 0.35, py: -0.8 }], [duree - 0.7, { pitch: 0, py: 0 }], [duree - 0.4, { yaw: 0.05, roll: 2 }],
 ], { fondu: 0.45, ...o });
+/** Le petit est en l'air, là où il doit être. Le grand, lui, est trop haut (`sens` 1) ou trop bas : on lève, ou on baisse, la lampe sur son mât, et il va de l'autre côté. Un cran, puis l'autre : ils se touchent. */
+const mat = (sens: 1 | -1): Anim => {
+  const l = (n: number) => 10 + sens * (n - 1) * 7, g = (n: number) => 7 + sens * (2 - n) * 4.6, crans = (n: number): PuppetPose => ({ ly: l(n), '2y': l(n) - 4, '1y': g(n) });
+  return cles(8, true, [
+    [0, { ...COIN, pitch: 0, suit: 0.2, ...fig(1, 'pan'), ...fig(2, 'poi'), ...main(1, { x: 4, y: -20, s: 1.26, w: 0, a: 0, b: 0 }), ...main(2, { x: 32, y: -20, s: 0.6, w: 0, a: 40 }), lampe: 1, mt: 1, feu: 1, lx: 27, ly: -20, fx: 4, fy: -20, fs: 0.62, fb: 0.1 }],
+    [0.4, { fy: -20, '1y': -20, ly: -20, '2y': -20 }], [1, { fy: 28.2 }], [1.3, { ...crans(0), yaw: 0.6 }], [2.2, { ...crans(0), pitch: -0.2, yaw: 1 }],
+    [2.45, { ...crans(1), py: 1 }, 'choc'], [3.3, { ...crans(1), py: 0 }], [3.55, { ...crans(2), py: 1.6 }, 'choc'], [3.8, { '1b': 0.1, fb: 0.1, py: 0 }], [4.1, { '1b': 1, fb: 0.8, ep: 1.4 }], [5.4, { '1b': 1, fb: 0.8, yaw: 0.75 }], [5.7, { '1b': 0.1, fb: 0.1, yaw: 0, roll: 3, ep: 0 }], [6, { pitch: 0.35 }], [6.3, { pitch: 0 }],
+    [6.9, { ...crans(2), fy: 28.2, roll: 0 }], [7.6, { fy: -20, '1y': -20, ly: -20, '2y': -20, yaw: 0.5 }],
+  ], { fondu: 0.45, evts: [{ t: 2.4, nom: 'cran' }, { t: 3.5, nom: 'cran' }] });
+};
 /** le petit pas d'un bonhomme : il se dandine d'autant plus qu'il avance vite */
 const dandine = (q: PuppetPose, n: 1 | 2, t: number, k: number) => { q[n + 'a'] = q[n + 'a']! + 9 * k * Math.sin(t * 9); q[n + 'y'] = q[n + 'y']! + 1.6 * k * Math.abs(Math.sin(t * 9)) * q[n + 's']!; };
 
@@ -56,12 +67,12 @@ const anims: Record<string, Anim> = {
   ], { reprise: 4, fondu: 0.4, evts: [{ t: 0.9, nom: 'cling' }, { t: 1.3, nom: 'cling' }, { t: 1.7, nom: 'cling' }] }),
 
   // Un grand se présente. Un petit arrive en trois bonds, le regarde d'en bas, et grimpe. Ils restent là, l'un sur l'autre, longtemps.
-  mime_epaules: mime(11, 'pan', 'pan', { '1x': 9, '1s': 1.12, '2x': 34, '2s': 0.76, ty: 7 }, [
+  mime_epaules: mime(11, 'pan', 'pan', { '1x': 9, '1s': 1.26, '2x': 34, '2s': 0.62, ty: 7 }, [
     [0.5, SOUS1], [1.05, { '1y': 7.6, '1b': 0.2 }], [1.25, { '1y': 7 }], [1.5, { '1a': 9 }], [1.8, { '1a': 0 }],
     [1.6, SOUS2], [1.95, { '2y': 4, '2x': 34 }], [2.1, { '2x': 34, '2y': 4 }], [2.25, { '2y': 8, '2x': 31 }], [2.4, { '2y': 4, '2x': 28 }], [2.55, { '2y': 8, '2x': 26 }], [2.7, { '2y': 4, '2x': 24, '2a': 0 }],
     // l'un regarde en haut, l'autre en bas
-    [3, { '2a': -14, '1a': 0, '1b': 0.2 }], [3.2, { '1a': 12, '1b': 0 }], [3.6, { '2y': 4, '2x': 24, '2a': -14 }], [3.75, { '2y': 2.6, '1a': 12 }], [4.05, { '2x': 18, '2y': 19, '2a': 4 }], [4.35, { '2x': 9, '2y': 27.6, '1a': 0, '1y': 7 }], [4.5, { '2y': 24.8, '2a': 0, '1y': 6, '1b': 0.7 }], [4.8, { '1y': 7, '2y': 25.6, '2b': 0 }], [5.1, { '1b': 1, '2b': 0.7 }], [6.4, { '1b': 1, '2b': 0.7 }], [6.8, { '1b': 0.1, '2b': 0.1 }],
-    [9.2, { '1y': 7, '2y': 25.6, '2x': 9, '1b': 0.1, '2b': 0.1, '1a': 0, '2a': 0 }], [9.9, { '1y': 7, '2y': 25.6, '2x': 9 }], [10.55, { ...SOUS1, ...SOUS2, '2x': 9 }], [10.6, { '2x': 10 }],
+    [3, { '2a': -14, '1a': 0, '1b': 0.2 }], [3.2, { '1a': 12, '1b': 0 }], [3.6, { '2y': 4, '2x': 24, '2a': -14 }], [3.75, { '2y': 2.6, '1a': 12 }], [4.05, { '2x': 18, '2y': 21, '2a': 4 }], [4.35, { '2x': 9, '2y': 29.4, '1a': 0, '1y': 7 }], [4.5, { '2y': 27.4, '2a': 0, '1y': 6, '1b': 0.7 }], [4.8, { '1y': 7, '2y': 28.2, '2b': 0 }], [5.1, { '1b': 1, '2b': 0.7 }], [6.4, { '1b': 1, '2b': 0.7 }], [6.8, { '1b': 0.1, '2b': 0.1 }],
+    [9.2, { '1y': 7, '2y': 28.2, '2x': 9, '1b': 0.1, '2b': 0.1, '1a': 0, '2a': 0 }], [9.9, { '1y': 7, '2y': 28.2, '2x': 9 }], [10.55, { ...SOUS1, ...SOUS2, '2x': 9 }], [10.6, { '2x': 10 }],
   ], { evts: [{ t: 4.45, nom: 'perche' }], plus: (t, q) => { const k = lisse(5, 5.4, t) * (1 - lisse(6.3, 6.7, t)), a = 5 * k * Math.sin((t - 5) * 5); q['1a'] = q['1a']! + a; q['2a'] = q['2a']! + a; q['2x'] = q['2x']! + a * 0.24; } }),
 
   // Côte à côte. Le petit s'en va, de plus en plus petit. Il se retourne une fois. Il est tout petit, là-bas, et il y reste. Puis il n'y en a plus qu'un.
@@ -76,6 +87,21 @@ const anims: Record<string, Anim> = {
     [0.5, SOUS1], [1.1, { '1y': 5 }], [1.4, { '1y': 4, '1o': 0 }], [1.9, { pen: -9, roll: -10 }], [2.4, { '1o': 0 }], [2.7, { '1o': 1, py: 0 }], [2.95, { py: 2, roll: 2, ep: 1.6, pitch: -0.2 }], [3.6, { py: 0, ep: 0.6 }],
     [8.6, { '1y': 4, '1o': 1, roll: -4 }], [8.9, { '1o': 0 }], [9.2, { '1y': 4 }], [9.9, { ...SOUS1, '1o': 0 }],
   ], { evts: [{ t: 2.5, nom: 'allume' }] }),
+
+  mime_hausse: mat(1),
+  mime_baisse: mat(-1),
+  // Le petit théâtre, loin, tout petit : un doigt sur sa fenêtre. Puis elle le tire vers nous, une fois, deux fois ; et la fenêtre est grande.
+  mime_grandit: cles(7.6, true, [
+    [0, { ...COIN, pitch: 0, suit: 0.2, ...fig(1, 'cad'), ...fig(2, 'ind'), ...main(1, { x: 15, y: -20, s: 0.52, w: 0, a: 0, o: 0 }), ...main(2, { x: 36, y: -20, w: 0, a: -74 }) }],
+    [0.4, { '1y': -20, '2y': -20 }], [1, { '1y': 14 }], [1.3, { '2y': 20, '2x': 42 }], [1.55, { '2x': 37 }, 'choc'], [1.75, { '2x': 41 }], [1.95, { '2x': 37, pitch: 0.1 }, 'choc'], [2.3, { '2x': 41, '2y': 20 }], [2.7, { '2y': -20, '2x': 40 }],
+    [2.6, { '1s': 0.52, '1y': 14, px: -27, pen: -7 }], [3.1, { '1s': 0.9, '1y': 9, px: -29, pen: -10 }, 'choc'], [3.6, { '1s': 0.9, '1y': 9 }], [4.1, { '1s': 1.34, '1y': 4, px: -31, pen: -13, ep: 1.4 }, 'choc'], [4.6, { px: -28, pen: -8, ep: 0, yaw: 0.75 }], [5.2, { yaw: 0, roll: 3 }], [5.5, { pitch: 0.35 }], [5.8, { pitch: 0 }], [6.4, { '1s': 1.34, '1y': 4 }], [7.2, { '1y': -20, yaw: 0.5, roll: 0, px: -27, pen: -7 }], [7.25, { '1s': 1.34 }], [7.3, { '1s': 0.52 }],
+  ], { fondu: 0.45 }),
+  // Il est là, entier, et noir. Une lampe arrive par le côté, passe derrière, monte sur son mât jusqu'à la fenêtre : tout s'allume. Elle repart, et il fait noir.
+  mime_allume: cles(7.4, true, [
+    [0, { ...COIN, pitch: 0, suit: 0.2, ...fig(1, 'cad'), ...fig(2, 'poi'), ...main(1, { x: 13, y: 4, s: 1.34, w: 0, a: 0, o: 0 }), ...main(2, { x: 44, y: -20, s: 0.9, w: 0, a: 0 }), lampe: 1, mt: 1, feu: 1, lx: 44, ly: -20 }],
+    [0.9, { ly: 1, '2y': -6, lx: 44, '2x': 44, yaw: 0.9 }], [1.3, { lx: 44, '2x': 44 }], [2.2, { lx: 13, '2x': 13, yaw: 0.6 }], [2.5, { ly: 1, '2y': -6 }], [2.75, { ly: 7, '2y': 0 }, 'choc'], [3.1, { ly: 7, '2y': 0, '1o': 0 }], [3.35, { ly: 13, '2y': 6 }, 'choc'], [3.4, { '1o': 0 }], [3.6, { '1o': 1, py: 2, roll: 2, ep: 1.6, pitch: -0.2 }], [4.2, { py: 0, ep: 0.6, pitch: 0 }],
+    [5.6, { '1o': 1, ly: 13, '2y': 6, lx: 13, '2x': 13, roll: -4 }], [5.9, { '1o': 0 }], [6, { ly: 13 }], [6.3, { ly: 1, '2y': -6, lx: 13, '2x': 13 }], [7, { lx: 44, '2x': 44, ly: 1, '2y': -6 }], [7.3, { ly: -20, '2y': -20, '1y': 4, '1o': 0, yaw: 0.75 }],
+  ], { fondu: 0.45, evts: [{ t: 2.7, nom: 'cran' }, { t: 3.3, nom: 'cran' }] }),
 
   // La fenêtre, toujours éclairée. Tout au bout, un point. Il vient. Il ne s'arrête pas.
   mime_revient: mime(10.6, 'cad', 'pan', { '1x': -1, '1s': 0.86, '1o': 0, '2x': 39, '2s': 0.18, ty: 4 }, [
@@ -176,8 +202,8 @@ function tete(pl: Plume, c: Corps, jo: number, lev: number) {
   pl.membre(c.ruban[0]!, 1, c.ruban[1]!, 1.3); pl.membre(c.ruban[1]!, 1.2, c.ruban[2]!, 0.7);
 }
 /** une petite lampe, un grand jour au milieu ; soufflée, elle est aussi noire que le reste, et il en monte un fil */
-function lampe(pl: Plume, o: P, t: number, feu: number) {
-  const h: Trait = (x, y) => va(o, p(x, y)); pl.plein([h(-4.5, 0), h(4.5, 0), h(4.5, 1.6), h(3.4, 2.4), h(3.8, 10), h(2, 12.4), h(-2, 12.4), h(-3.8, 10), h(-3.4, 2.4), h(-4.5, 1.6)]); pl.ligne([h(-2.4, 12), h(-2.4, 14.6), h(-1, 16), h(1, 16), h(2.4, 14.6), h(2.4, 12)]);
+function lampe(pl: Plume, o: P, t: number, feu: number, mat: boolean) {
+  const h: Trait = (x, y) => va(o, p(x, y)); if (mat) { pl.membre(p(o.u, -4), 1.3, p(o.u, Math.min(4, o.v)), 1.3); pl.membre(p(o.u, -4), 0.6, o, 0.6); } pl.plein([h(-4.5, 0), h(4.5, 0), h(4.5, 1.6), h(3.4, 2.4), h(3.8, 10), h(2, 12.4), h(-2, 12.4), h(-3.8, 10), h(-3.4, 2.4), h(-4.5, 1.6)]); pl.ligne([h(-2.4, 12), h(-2.4, 14.6), h(-1, 16), h(1, 16), h(2.4, 14.6), h(2.4, 12)]);
   if (feu > 0.5) { for (let y = 4; y < 10; y++) for (const x of [-2, -1, 0, 1, 2]) if (Math.abs(x) < 2 || y < 9) pl.ajour(h(x, y), 205 + 45 * bruit(t * 6, x + y)); pl.halo(h(0, 7), 9, 60); }
   else pl.ligne([0, 1, 2, 3, 4].map(k => h(0.3 + 0.5 * k * Math.sin(t * 2.4 + k * 1.1), 17.4 + 2 * k)));
 }
@@ -217,7 +243,8 @@ export const souffleuse: Personnage<Corps> = {
     // le châle, croisé sur la poitrine
     pl.doux([b(-11, -6), b(-11.4, 3), va(e2, p(-2, -0.6)), va(e2, p(1.6, 2)), va(c.cou, p(-2.6, 1)), va(c.cou, p(2.6, 1)), va(e1, p(-1.6, 2)), va(e1, p(2, -0.6)), b(11.4, 3), b(11, -6)]); pl.galon(va(c.cou, p(-3, -0.6)), b(3.4, 3), 2, 90); pl.galon(va(c.cou, p(3, -0.6)), b(-1, 4.4), 2, 90);
     pl.membre(c.cou, 2.6, entre(c.cou, c.o, 0.5), 2.6); tete(pl, c, borne(q.jo!, 0, 1.4), q.lev!);
-    if (q.lampe! > 0.5 && q.ly! > -12) pl.plonger(() => lampe(pl, p(q.lx!, q.ly!), i.t, borne(q.feu!)));
+    if (q.lampe! > 0.5 && q.ly! > -12) pl.plonger(() => lampe(pl, p(q.lx!, q.ly!), i.t, borne(q.feu!), q.mt! > 0.5));
+    if (q.fs! > 0.1 && q.fy! > -13) pl.plonger(() => { const o = p(q.fx!, q.fy!), s = q.fs!; pl.membre(p(o.u, -9), 0.7, o, 0.7); FAIRE.pan(pl, (x, y) => va(o, p(x * s, y * s)), { s, b: borne(q.fb!) } as Main); });
     // la seconde main passe derrière la première : le petit monte dans le dos du grand
     pl.plonger(() => { bras(pl, m2); bras(pl, m1); });
   },

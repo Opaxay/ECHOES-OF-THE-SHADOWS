@@ -110,4 +110,6 @@ export const SALLE: RoomDef = {
   guet: { x: 404, y: N + 4, z: 130 },
   floors: [{ poly: box(G.trappe.x0, G.trappe.y0, G.trappe.x1, G.trappe.y1), mat: 'shadow' }, { poly: box(-20, N, G.w + 20, S), mat: 'wood' }],
   drips: [], motes: 70,
+  // le trou de la souffleuse est au milieu du bord bas : le sac s'ouvre à sa droite, devant le public
+  sac: 388,
 };

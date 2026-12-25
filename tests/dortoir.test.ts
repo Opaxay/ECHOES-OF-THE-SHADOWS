@@ -11,10 +11,10 @@ import { singe } from '../tools/singe';
 import { dormeur } from './dortoir.robot';
 
 function start(point = 'start', flags: Record<string, number> = {}, o?: Parameters<typeof dormeur>[3]) {
-  const log: string[] = [], saves: SaveData[] = [], sorties: string[] = [], input = createInput(), w = createWorld({ audio: quietAudio(log), input, models: MODELS, onSave: d => { saves.push(d); }, onGoto: (l, c) => { sorties.push(`${l}:${c}`); } });
+  const log: string[] = [], saves: SaveData[] = [], sorties: string[] = [], conseils = new Set<string>(), input = createInput(), w = createWorld({ onHint: id => { conseils.add(id); }, audio: quietAudio(log), input, models: MODELS, onSave: d => { saves.push(d); }, onGoto: (l, c) => { sorties.push(`${l}:${c}`); } });
   w.enter(dortoir(), point, { bag: [], grace: 0, flags, journal: [], playSeconds: 0 }); let pris = 0, porte = false, eteint = false;
   const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); const l = w.player.frozen && w.player.anim === 'snuffed'; if (l && !porte) pris++; porte = l; eteint ||= w.inSnuff; } }); r.wait(.3);
-  return { w, r, log, saves, sorties, input, d: dormeur(r, w, input, o), pris: () => pris, eteint: () => eteint, debout: () => w.watchers.filter(v => v.standing && v.id !== 'sonneur' && (v.state !== 'dort' || v.anim === 'reveil_debout')).length };
+  return { w, r, log, saves, sorties, conseils, input, d: dormeur(r, w, input, o), pris: () => pris, eteint: () => eteint, debout: () => w.watchers.filter(v => v.standing && v.id !== 'sonneur' && (v.state !== 'dort' || v.anim === 'reveil_debout')).length };
 }
 type Partie = ReturnType<typeof start>;
 /** il a sa cloche, et on lui a déjà montré ce que fait la cape */
@@ -37,24 +37,51 @@ describe('le dortoir', { timeout: 120_000 }, () => {
   it('sous la cloche tout du long, c\'est le même chemin', () => { const { w, r, d, sorties, pris } = start('seuil', CLOCHE); expect(r.helmet(true)).toBe(true); expect(d.nef() && d.porte() && d.passer()).toBe(true); expect(w.player.helmet).toBe(true); d.vestiaire(); expect(sorties.length).toBe(1); expect(pris()).toBe(0); });
   it('qui se dépêche est repris, bordé, et n\'avance pas', () => {
     for (const allure of ['marche', 'court', 'voile']) {
-      const { w, r, pris } = start('seuil', CLOCHE); if (allure === 'court') r.press('sprint', true); let nord = 1600; for (let i = 0; i < 24; i++) { r.walkTo(240, 330, { near: 5, seconds: 2, veiled: allure === 'voile' }); if (!w.player.frozen) nord = Math.min(nord, w.player.pos.y); }
-      expect(pris(), allure).toBeGreaterThanOrEqual(1); expect(nord, allure).toBeGreaterThan(600); expect(w.player.hasHelmet).toBe(true);
+      const { w, r, pris, conseils } = start('seuil', CLOCHE); if (allure === 'court') r.press('sprint', true); let nord = 1600; for (let i = 0; i < 24; i++) { r.walkTo(240, 330, { near: 5, seconds: 2, veiled: allure === 'voile' }); if (!w.player.frozen) nord = Math.min(nord, w.player.pos.y); }
+      expect(pris(), allure).toBeGreaterThanOrEqual(1); expect(nord, allure).toBeGreaterThan(600); expect(w.player.hasHelmet).toBe(true); expect(conseils.has('sprint'), 'près d\'un géant, on ne souffle pas de courir').toBe(false);
     }
   });
   it('sans la cloche, on ne sort pas de la chambre', () => { const { w, r, pris } = start('reveil'); r.wait(24); r.walkTo(290, 1440, { seconds: 24 }); r.wait(6); expect(pris()).toBe(1); expect(r.until(() => !w.player.frozen, 30)).toBe(true); expect(w.player.hasHelmet).toBe(true); expect(w.objects.length).toBe(0); expect(w.hotspots.find(h => h.id === 'casque')!.enabled).toBe(false); });
   it('un faux pas se pardonne à qui se fige', () => { const { w, r, d, pris, debout } = start('jour', CLOCHE); d.aller(240, 1205); r.until(() => !w.watchers.some(v => v.anim === 'salue'), 3); r.walkTo(240, 1150, { near: 2, seconds: .9 }); expect(debout()).toBeGreaterThan(0); expect(r.until(() => debout() === 0, 16)).toBe(true); expect(pris()).toBe(0); });
 
-  it('la porte : à contretemps elle retombe, et quel que soit le rythme aucun appui ne se perd', () => {
-    const { w, r, d, debout, pris } = start('porte', CLOCHE); d.coup(); r.wait(2.4); r.use('porte'); r.wait(1); expect(w.flags.dortoir_porte).toBeUndefined(); expect(debout()).toBeGreaterThan(0); expect(pris()).toBe(0);
+  it('la porte : à contretemps il reste contre elle, et elle cède à l\'heure ; personne ne s\'éveille', () => {
+    const { w, r, d, log, input, debout, pris } = start('porte', CLOCHE), n = () => log.filter(s => s === 'bronze_push').length; d.coup(); r.wait(2.4); r.use('porte'); r.wait(1); expect(n()).toBe(0); expect(w.player.anim).toBe('push_rotate'); expect(debout()).toBe(0);
+    d.coup(); r.wait(.4); expect(n()).toBe(1); expect(r.until(() => !w.player.frozen, 3)).toBe(true); expect(w.flags.dortoir_porte).toBeUndefined(); expect(pris()).toBe(0);
+    // un pas de côté, et il la lâche ; un deuxième appui gronde encore
+    r.until(() => !w.watchers.some(v => v.anim === 'salue'), 3); r.wait(.5); r.use('porte'); r.wait(1); const g = log.filter(s => s === 'gate').length; r.tap('use'); r.wait(1); expect(log.filter(s => s === 'gate').length).toBeGreaterThan(g); input.injectMove({ x: -1, y: 0 }); expect(r.until(() => !w.player.frozen, 1)).toBe(true); input.injectMove({ x: 0, y: 0 }); expect(n()).toBe(1); expect(debout()).toBe(0);
+  });
+  it('la porte : s\'acharner entre deux coups finit par éveiller quelqu\'un', () => { const { r, d, debout } = start('porte', CLOCHE); d.coup(); r.wait(2.1); r.use('porte'); for (let i = 0; i < 9; i++) { r.wait(.3); r.tap('use'); } r.wait(.6); expect(debout()).toBeGreaterThan(0); });
+  it('la porte : quel que soit le rythme aucun appui ne se perd', () => {
     for (let gap = 14; gap <= 40; gap += 2) { const q = start('porte', CLOCHE); q.d.coup(); expect(q.r.use('porte')).toBe(true); const n = () => q.log.filter(s => s === 'bronze_push').length; q.r.step(gap - 3); q.r.tap('use'); q.r.wait(2.2); expect(n(), `${gap}`).toBe(2); expect(q.debout(), `${gap}`).toBe(0); }
   });
   it('un geste fait trop tôt, au lit, fait lever dès qu\'on le peut', () => { for (const s of [2.4, 3.5, 5]) { const { w, r } = start('reveil'); r.wait(s); r.tap('use'); expect(r.until(() => !w.player.frozen, 15), `${s}`).toBe(true); } });
-  it('le vestiaire : sans cloche ils s\'éveillent, trop tôt ils remuent, au bon moment ils dorment', () => {
-    const a = start('vestiaire'); a.r.wait(30); expect(a.debout()).toBeGreaterThan(0);
-    const b = start('vestiaire'); b.r.wait(5); b.r.ring(); b.r.wait(1.4); expect(b.debout()).toBe(0); b.r.ring(); b.r.wait(.6); expect(b.w.watchers.every(v => v.anim === 'salue' || v.id === 'portier')).toBe(true);
-    b.r.wait(2); b.r.ring(); b.r.wait(1); expect(b.debout()).toBeGreaterThan(0);
-    // repris là, on se réveille de l'autre côté ; la porte est restée ouverte et l'heure a repris
-    const c = start('vestiaire'); for (let i = 0; i < 12 && !c.pris(); i++) c.r.walkTo(736, 500, { seconds: 1 }); expect(c.pris()).toBe(1); expect(c.r.until(() => !c.w.player.frozen, 30)).toBe(true); expect(c.w.player.pos.x).toBeLessThan(480); expect(c.w.flags.dortoir_porte).toBe(1); expect(c.d.nef() && c.d.passer()).toBe(true);
+  it('le vestiaire : une réponse par coup, toujours la même', () => {
+    const dresses = (p: Partie) => p.w.watchers.filter(v => /^(reveil_debout|listen)$/.test(v.anim)).length, tetes = (p: Partie) => p.w.watchers.filter(v => /^v[oe]\d/.test(v.id) && v.anim === 'salue').length, coups = (p: Partie, l: readonly number[]) => { p.r.until(() => tetes(p) === 12, 4); return l.map(s => { p.r.wait(s); p.r.ring(); p.r.wait(.5); return [tetes(p), dresses(p)]; }); };
+    // du trois quarts au quart de trop, tous s'inclinent ensemble ; avant, un seul se redresse, et le coup juste d'après les rendort tous
+    for (const s of [3.7, 4.05, 5.4, 6.75, 7.4]) expect(coups(start('vestiaire', CLOCHE), [s, s]), `${s}`).toEqual([[12, 0], [12, 0]]);
+    expect(coups(start('vestiaire', CLOCHE), [2.4, 2.4, 4.5])).toEqual([[0, 1], [0, 2], [12, 0]]);
+    // ceux qu'un pas a redressés aussi, et même si l'on marche encore : jamais d'alerte après une bonne réponse
+    const m = start('vestiaire', CLOCHE); coups(m, []); m.r.wait(3); m.r.walkTo(736, 700, { seconds: 1.2 }); expect(dresses(m)).toBeGreaterThan(0); m.input.injectMove({ x: 0, y: 1 }); m.r.ring(); m.r.wait(.4); expect(tetes(m)).toBe(12); m.input.injectMove({ x: 0, y: 0 }); const n = m.log.filter(q => q.startsWith('watcher_')).length; m.r.wait(3); expect(m.log.filter(q => q.startsWith('watcher_')).length).toBe(n); expect(m.pris()).toBe(0);
+    // un coup dans le précédent se perd ; sonner sans compter ne mène nulle part
+    const c = start('vestiaire', CLOCHE); coups(c, [5.4]); c.r.wait(.8); c.r.ring(); c.r.wait(.3); expect(dresses(c)).toBe(0); for (const s of [1.15, 1.8, 2.6, 3.2]) { const q = start('vestiaire', CLOCHE); for (let i = 0; i < 30 && !q.pris(); i++) { const t = q.w.time; q.r.ring(); q.r.walkTo(736, 506, { near: 3, seconds: Math.min(s, 1.6) }); q.r.wait(Math.max(0, t + s - q.w.time)); } expect(q.w.flags.dortoir_tete, `${s}`).toBeUndefined(); expect(q.pris(), `${s}`).toBeGreaterThan(0); }
+  });
+  it('le vestiaire : dans le silence ils se redressent un à un, puis l\'un vient ; un bon coup l\'arrête en chemin', () => {
+    const p = start('vestiaire'), leves: number[] = []; let n = 0; p.r.until(() => { if (p.debout() > n) { n = p.debout(); leves.push(p.w.time); } return p.log.includes('watcher_alert'); }, 30); expect(leves.length).toBeGreaterThanOrEqual(3); expect(Math.min(...leves.slice(1).map((q, i) => q - leves[i]!))).toBeGreaterThan(1.5); expect(p.w.time).toBeGreaterThan(12);
+    p.r.wait(1.4); p.r.ring(); p.r.wait(6); expect(p.pris()).toBe(0); expect(p.debout()).toBe(0); expect(p.w.watchers.every(v => Math.hypot(v.pos.x - v.path[0]!.x, v.pos.y - v.path[0]!.y) < 3)).toBe(true);
+  });
+  it('repris au vestiaire, on y revient en deux ou trois secondes, et la salle dort', () => {
+    const { w, r, pris, debout, d, sorties } = start('vestiaire', CLOCHE), durees: number[] = []; for (let i = 0; i < 3; i++) { expect(r.until(() => pris() > i, 60)).toBe(true); const t = w.time; expect(r.until(() => !w.player.frozen, 12)).toBe(true); durees.push(w.time - t); expect(w.player.pos.y).toBeGreaterThan(850); expect(debout()).toBe(0); expect(w.checkpointId).not.toBe('reveil'); }
+    expect(Math.max(...durees.slice(1))).toBeLessThan(2.5); d.vestiaire(); expect(sorties).toEqual(['fonderie:start']);
+  });
+  it('un joueur maladroit, à un quart près, passe au premier ou au deuxième essai', () => {
+    for (let g = 1; g <= 8; g++) { let s = g * 7919; const { d, sorties, pris, w } = start('vestiaire', CLOCHE, { reflexe: .5, audace: 1.3 }); d.vestiaire(5.4, .25, () => (s = (s * 48271) % 2147483647) / 2147483647); expect(sorties, `${g}`).toEqual(['fonderie:start']); expect(pris(), `${g}`).toBeLessThanOrEqual(1); expect(w.time, `${g}`).toBeLessThan(120); }
+  });
+  it('repris dans la nef, la deuxième fois on est debout en trois secondes', () => {
+    const { w, r, pris } = start('jour', CLOCHE), t: number[] = []; for (let i = 0; i < 2; i++) { r.press('sprint', true); for (let k = 0; k < 60 && pris() <= i; k++) r.walkTo(240, 330, { near: 5, seconds: 1 }); r.press('sprint', false); expect(pris()).toBe(i + 1); const a = w.time; if (!i) { r.wait(6); r.tap('use'); } expect(r.until(() => !w.player.frozen, 20)).toBe(true); t.push(w.time - a); } expect(t[1]).toBeLessThan(3.4);
+  });
+  it('chaque appui répond : la lampe pressée trop tôt attend, la clochette tinte même tenue', () => {
+    const { w, r, log } = start('vestiaire', CLOCHE), n = () => log.filter(q => q === 'bell').length; r.wait(1); w.player.frozen = true; r.wait(.3); r.tap('lantern'); r.wait(.2); expect(w.player.helmet).toBe(false); w.player.frozen = false; r.wait(.2); expect(w.player.helmet).toBe(true);
+    const a = n(); w.player.frozen = true; r.tap('bell'); r.wait(.1); expect(n()).toBe(a + 1); w.player.frozen = false; r.wait(1.5); r.ring(); r.wait(.3); const b = n(); r.tap('bell'); r.wait(.1); expect(n()).toBe(b + 1);
   });
 
   // ───── ce qui a perdu le premier joueur ─────

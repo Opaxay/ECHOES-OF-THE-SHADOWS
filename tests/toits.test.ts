@@ -31,12 +31,32 @@ describe('les toits', { timeout: 120_000 }, () => {
     expect(cache(2)).toBe(true); expect(monte(2)).toBeCloseTo(HAUT, 0); r.wait(.3); expect(w.checkpointId).toBe('coursive'); expect(sort()).toBe(true); expect(gone).toEqual(['cour:start']); expect(vide()).toBe(true); expect(saves.map(s => s.checkpoint)).toEqual(['start', 'toit', 'coursive']);
   });
   it('les deux autres cordes ne mènent pas en haut', () => {
-    for (const i of [1, 3]) { const { r, w, cache, monte } = start('toit', ['drap']); expect(r.use('corde' + i)).toBe(true); r.wait(1); expect(cache(i), `corde ${i}`).toBe(i === 3); const z = monte(i); expect(z, `corde ${i}`).toBeLessThan(i === 1 ? 4 : 45); if (i === 3) expect(z).toBeGreaterThan(25); r.wait(1); expect(w.checkpointId).toBe('toit'); expect(w.player.z).toBeLessThan(HAUT - 20); }
+    for (const i of [1, 3]) { const { r, w, cache, monte } = start('toit', ['drap']); expect(r.use('corde' + i)).toBe(true); r.wait(1); expect(cache(i), `corde ${i}`).toBe(false); expect(monte(i), `corde ${i}`).toBeLessThan(4); r.wait(1); expect(w.checkpointId).toBe('toit'); expect(w.player.z).toBeLessThan(HAUT - 20); }
   });
   it('sous la corde du haut l\'ombre pend en l\'air : elle tombe et se défait, et on le voit chaque fois', () => {
     const { r, w, log, croit, pousse } = start('toit', ['drap']); r.use('corde1'); r.wait(1); const c = CORDES[0]!, o = w.extraSprites.find(s => s.x === Math.round(c.axe) && s.y === c.y + 2)!, z0 = o.z!, n = () => log.filter(l => l.includes('beam')).length;
     r.walkTo(c.axe - 6, c.y + 11, { near: 2 }); r.press('veil', true); for (let k = 0; k < 2; k++) { const a = n(); expect(r.until(() => n() > a, 12)).toBe(true); expect(o.z).toBe(0); expect(o.alpha).toBe(1); expect(croit()).toBe(false); r.wait(1); expect(o.alpha).toBe(0); expect(n()).toBe(a + 1); }
     r.press('veil', false); r.wait(4); expect(o.z).toBe(z0); pousse(0, -1, 2); expect(w.player.z).toBe(0);
+  });
+  it('sous la corde du bas l\'ombre s\'arrête trop court : elle bascule, sans jamais se laisser grimper', () => {
+    const { r, w, log, croit } = start('toit', ['drap']); r.use('corde3'); r.wait(1); const c = CORDES[2]!, o = w.extraSprites.find(s => s.y === c.y + 2 && s.x === Math.round(c.axe))!, debout = o.frame, n = () => log.filter(l => l.includes('beam')).length;
+    r.walkTo(c.axe - 6, c.y + 11, { near: 2 }); r.press('veil', true); for (let k = 0; k < 2; k++) { const a = n(); expect(r.until(() => n() > a, 12)).toBe(true); expect(o.frame).not.toBe(debout); expect(o.frame.surface.albedo.w).toBeGreaterThan(debout.surface.albedo.w); expect(croit()).toBe(false); r.wait(1); expect(o.alpha).toBe(0); expect(o.frame).toBe(debout); }
+  });
+  it('l\'ombre répond à la main dès qu\'il la touche, et sa lanterne trop près la fait pâlir', () => {
+    const { r, w, log, croit } = start('toit', ['drap']); r.use('corde2'); r.wait(1); const c = CORDES[1]!, o = w.extraSprites.find(s => s.y === c.y + 2 && s.x === Math.round(c.axe))!, n = () => log.filter(l => l.includes('belief_break')).length, bord = () => w.beliefs.scene().find(b => b.pale);
+    r.walkTo(c.axe, c.y + 13, { near: 2 }); expect(n()).toBe(1); r.wait(1.5); expect(o.alpha).toBe(0); expect(bord()?.pale?.k).toBeGreaterThan(.4); expect(w.flags.toits_drap).toBe(3);
+    for (let i = 0; i < 8; i++) { r.wait(.4); r.tap('use'); expect(r.until(() => o.alpha! > .5, .4)).toBe(true); } expect(w.flags.toits_drap).toBe(3); expect(n()).toBeLessThanOrEqual(3); expect(croit()).toBe(false); // au pied de l'échelle, on ne décroche jamais le drap par mégarde
+    r.press('veil', true); expect(r.until(croit, 2.5)).toBe(true); r.press('veil', false); expect(bord()).toBeUndefined();
+    r.tap('use'); r.wait(.8); expect(w.hero.mode).toBe('climb'); expect(w.flags.toits_drap).toBe(3); expect(w.player.frozen).toBe(false); // devenue bois, la main la prend
+  });
+  it('montrer les bûches ne touche pas au drap, montrer le drap d\'en haut non plus', () => {
+    const { r, w, cache, monte } = start('toit', ['drap']), c = CORDES[2]!, h = () => w.hotspots.find(q => q.id === 'buches')!; r.walkTo(650, 382);
+    for (const drap of [0, 4]) { if (drap) { r.use('corde3'); r.wait(1); r.walkTo(c.axe, 383); } for (const [x, y, z] of [[676, 385, 6], [688, 385, 4], [668, 385, 14]] as const) { r.aim(x, y, z); r.step(2); expect(w.hand.target).toEqual({ kind: 'hotspot', id: 'buches' }); const n = w.particles.length; r.tap('use'); r.wait(.4); expect(w.particles.length).toBeGreaterThan(n - 40); expect(w.flags.toits_drap).toBe(drap); expect(h().enabled).toBe(true); } }
+    expect(r.use('drap')).toBe(true); r.wait(1); r.use('corde2'); r.wait(1); expect(cache(2)).toBe(true); expect(monte(2)).toBeCloseTo(HAUT, 0); for (let i = 0; i < 4; i++) { r.aim(CORDES[1]!.drap.x0 + 30, CORDES[1]!.y, 30); r.tap('use'); r.wait(.4); } expect(w.flags.toits_drap).toBe(3); expect(r.state().solids).toContain('echelle'); expect(w.player.frozen).toBe(false);
+  });
+  it('parti sans sa lanterne, il se retourne et va la chercher', () => {
+    const { r, w, log, gone, croit, monte, sort } = start('toit', ['drap']); r.use('corde2'); r.wait(1); const c = CORDES[1]!; r.putLantern(560, 260); expect(w.lantern.carried).toBe(false); r.walkTo(c.axe - 4, c.y + 12); expect(r.until(croit, 3)).toBe(true); // posée assez loin, elle ne gêne plus
+    expect(monte(2)).toBeCloseTo(HAUT, 0); expect(sort()).toBe(true); expect(gone).toEqual(['cour:start']); expect(log.some(l => l.includes('lantern_take'))).toBe(true); expect(w.player.facing).toBe('s');
   });
   it('rien ne se prend, ne se tend ni ne se frappe pendant le souvenir', () => {
     for (const prend of [false, true]) { const { r, w, log } = start(); if (prend) { expect(r.use('drap')).toBe(true); r.wait(5); } r.walkTo(160, 335); r.ring(); expect(r.until(() => w.inEcho, 2)).toBe(true); r.wait(1);

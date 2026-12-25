@@ -77,6 +77,8 @@ export const VEST = {
   places: [540, 594, 648, 702, 756, 810].flatMap((y, i) => [{ id: `vo${i}`, x: 642, y, cote: -1 as const }, { id: `ve${i}`, x: 830, y: y + 6, cote: 1 as const }]),
 } as const;
 const V = VEST;
+/** Au vestiaire, dans le coin où l'on entre : la seconde cloche de l'heure, et celui qui la sonnait. `estrade` : ce qui bloque ; `corde` : là d'où on peut la toucher. */
+export const MUET = { sonneur: { x: 890, y: 856 }, cloche: { x: 890, y: 843 }, estrade: { x0: 852, x1: 928, y0: 822, y1: 873, h: 9 }, corde: { x: 858, y: 868 } } as const;
 
 /** La rampe, dehors : le bout du grand mur, une brèche pleine de soleil, puis la bouche noire où l'on descend. */
 export const RAMPE_GEO = {
@@ -132,6 +134,8 @@ const LUMIERES: Light[] = [
   { id: 'sous_porte', pos: { x: (P.porte.x0 + P.porte.x1) / 2, y: P.nord + 9, z: 3 }, radius: 62, color: [1, .36, .13], intensity: .62, flicker: .3, castsShadow: false },
   // la porte par où l'on vient d'entrer laisse passer un peu de la nuit bleue de la nef
   { id: 'seuil_nef', pos: { x: V.axe, y: V.sud + 8, z: 30 }, radius: 170, color: [.42, .68, 1], intensity: .5, flicker: 0, castsShadow: false },
+  // juste de quoi reconnaître, dès l'entrée, la grande cloche et celui qui dort dessous ; la source reste sous le bord de l'image, son halo se verrait
+  { id: 'muet', pos: { x: MUET.cloche.x - 10, y: V.sud + 62, z: 24 }, radius: 230, color: [.5, .72, 1], intensity: .85, flicker: 0, castsShadow: false },
   { id: 'fonderie', pos: { x: V.axe, y: V.nord + 6, z: 34 }, radius: 330, color: [1, .43, .17], intensity: .95, flicker: .2, castsShadow: true },
 ];
 
@@ -170,7 +174,7 @@ const solides = (): Vec2[][] => {
   }
   const q = R.portail; out.push(box(R.x0 - 16, 0, R.x0 + 12, 280), box(R.x1 - 12, 0, R.x1 + 8, 280), box(q.x0 + 24, 0, q.axe - q.r + 6, R.bas.n + m), box(q.axe + q.r - 6, 0, R.x1, R.bas.n + m), box(q.x0, 0, R.x1, R.bas.n - q.prof + 6));
   // le vestiaire
-  const a = V.arche, n = V.nord + 4; out.push(box(496, 280, a.x0 + 5, n), box(a.x1 - 5, 280, 976, n), box(496, 280, 976, V.nord - a.prof + 6), box(496, 280, V.ouest, 910), box(V.est, 280, 1152, 910), box(496, V.sud, 976, 920), ...V.bancs.map(b => box(b.x0, b.y0, b.x1, b.y1)));
+  const a = V.arche, n = V.nord + 4; out.push(box(496, 280, a.x0 + 5, n), box(a.x1 - 5, 280, 976, n), box(496, 280, 976, V.nord - a.prof + 6), box(496, 280, V.ouest, 910), box(V.est, 280, 1152, 910), box(496, V.sud, 976, 920), ...V.bancs.map(b => box(b.x0, b.y0, b.x1, b.y1)), box(MUET.estrade.x0 - 8, MUET.estrade.y0 + 8, MUET.estrade.x1 + 8, MUET.estrade.y1));
   return out;
 };
 

@@ -36,9 +36,9 @@ const COUCHES: BackLayer[] = [
 export const SOLEIL_DEHORS: Vec3 = { x: .1, y: -.965, z: .24 };
 
 const P = PLAN;
-/** Affaires laissées contre le parapet, chacune avec sa lampe (docs/SPOILERS.md §1). `s` = quel assemblage. */
-export const RESTES: readonly { x: number; y: number; s: number; g?: 'fichu' | 'homme' | 'enfant'; h?: number }[] = [
-  { x: 176, y: 212, s: 4 }, { x: 262, y: 211, s: 1 }, { x: 332, y: 213, g: 'fichu', h: 41, s: 2 }, { x: 376, y: 212, g: 'homme', h: 44, s: 0 }, { x: 488, y: 212, s: 5 }, { x: 728, y: 212, s: 3 }, { x: 838, y: 212, s: 1 }, { x: 902, y: 213, g: 'enfant', h: 28, s: 6 }, { x: 962, y: 211, s: 4 },
+/** Affaires laissées contre le parapet, chacune avec sa lampe (docs/SPOILERS.md §1). `s` = quel assemblage (tools/rooms/dehors.restes.ts) ; `de`, `a` : jusqu'où il va, à gauche et à droite de x ; `g`, `h` : l'ombre qu'il jette. */
+export const RESTES: readonly { x: number; y: number; s: number; de: number; a: number; g?: 'fichu' | 'homme' | 'enfant'; h?: number }[] = [
+  { x: 184, y: 213, s: 0, de: -15, a: 38 }, { x: 330, y: 213, s: 1, de: -30, a: 20, g: 'fichu', h: 41 }, { x: 388, y: 213, s: 2, de: -30, a: 32, g: 'homme', h: 46 }, { x: 494, y: 213, s: 3, de: -26, a: 27 }, { x: 738, y: 213, s: 4, de: -29, a: 27 }, { x: 900, y: 214, s: 5, de: -34, a: 31, g: 'enfant', h: 28 },
 ];
 const quad = (x0: number, y0: number, x1: number, y1: number): Vec2[] => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
 
@@ -58,7 +58,7 @@ export const DEHORS: RoomDef = {
   ambience: { ambient: [.62, .4, .5], ambientGround: [.5, .32, .46], sunDir: SOLEIL_DEHORS, sunColor: [ECLAT, .82, .38], fog: [.9, .5, .3], fogAmount: .12, shafts: [], echo: 0 },
   lights: [],
   spawn: {
-    porte: { x: 96, y: 248 }, corbeau_arbre: { x: 806, y: 216 },
+    porte: { x: 96, y: 248 }, corbeau_arbre: { x: 820, y: 216 },
     // là où l'on s'arrête, face au soleil
     breche: { x: 354, y: 230 }, belvedere: { x: 902, y: 230 },
     // d'où la mère et l'enfant partent, et où l'autre enfant attend
@@ -69,4 +69,4 @@ export const DEHORS: RoomDef = {
   floors: [{ poly: quad(P.seuil.x0, P.sud - 12, P.seuil.x1, P.sud), mat: 'wood' }], motes: 60,
 };
 /** Hauteur de la branche où l'oiseau se pose. */
-export const PERCHOIR = 92;
+export const PERCHOIR = 89;

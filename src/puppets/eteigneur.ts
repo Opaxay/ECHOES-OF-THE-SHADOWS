@@ -140,7 +140,7 @@ export function officiant(pl: Plume, c: Corps, i: Instant, tete: (pl: Plume, c: 
   const n = (x: number, y: number) => dans(c.nuque, c.aBuste, x, y); // une pèlerine évasée
   pl.plein([n(1.8, 1.4), n(-2.6, 1.4), n(-4.8, -1.4), n(-5.6, -4.6), n(-6.2, -9), n(5, -8.4), n(4.8, -3.6), n(3.8, -0.6)], 60); pl.galon(n(-5.4, -7.4), n(4.6, -6.8), 2);
   tete(pl, c, i);
-  if (q.sac! > 0.5) { if (i.forme === 1) fillePortee(pl, c, ch.brasMort!.pts, ch.cheveux!.pts); else corpsPorte(pl, c, ch.brasMort!.pts, ch.jambes!.pts); }
+  if (q.sac! > 0.5) { if (i.forme === 1) fillePortee(pl, c, ch.robe!.pts, ch.natte!.pts); else corpsPorte(pl, c, ch.brasMort!.pts, ch.jambes!.pts); }
   manche(pl, c, 1, 80, ch.manche1!.pts);
 }
 /** ce qui tourne ; de l'autre bord, le même angle se compte à l'envers */
@@ -204,24 +204,22 @@ function corpsPorte(pl: Plume, c: Corps, bras: P[], jambes: P[]) {
   pl.rond(t, 3.7, 80);
 }
 
-/** Une autre que lui, au premier regard : grande, maigre, couchée en travers des bras, les genoux hauts, et une longue chevelure qui pend. (`forme` 1) */
-const epaules = (c: Corps) => va(c.po1, p(6, 5)), visage = (c: Corps) => va(epaules(c), p(6.2, 0.6));
-function fillePortee(pl: Plume, c: Corps, bras: P[], cheveux: P[]) {
-  const s = epaules(c), t = visage(c), h = va(c.po1, p(-2.4, 2.4)), g = va(c.po1, p(-7.4, 9.4));
-  for (const d of [0, 1.8]) { const b = va(g, p(d - 1.6, -10.4 + d)); pl.membre(va(g, p(d, -0.4 * d)), 1.7, b, 1, 90); pl.membre(b, 0.9, va(b, p(2.4, -1.2)), 0.6, 90); }
-  pl.membre(va(s, p(-1, -0.6)), 1.1, bras[1]!, 0.85); pl.membre(bras[1]!, 0.85, bras[2]!, 0.65);
-  pl.plein(enveloppe([[g, 1.9], [h, 2.9]]), 80); pl.plein(enveloppe([[h, 2.9], [va(entre(h, s, 0.6), p(0, 0.6)), 2.7], [s, 2.1]]), 60); pl.membre(s, 1.2, t, 1.1);
-  // trois mèches : une seule masse se lisait comme une encolure
-  for (const [k, d] of [[1, 0], [0.86, 2.2], [0.7, -1.9]] as const) { const m = cheveux.map((q, i) => va(entre(cheveux[0]!, q, k), p(d * (1 - i * 0.16), 0))); pl.membre(m[0]!, 1.7, m[1]!, 1.25); pl.membre(m[1]!, 1.2, m[2]!, 0.8); pl.membre(m[2]!, 0.8, m[3]!, 0.4); }
-  // le visage vers le plafond : le front, le nez, la bouche, le menton
-  pl.plein([va(t, p(-3.4, -0.4)), va(t, p(-3.2, 1.8)), va(t, p(-2, 2.8)), va(t, p(-1, 2.4)), va(t, p(-0.2, 3.9)), va(t, p(0.9, 2.9)), va(t, p(2.8, 2.6)), va(t, p(4, 0.6)), va(t, p(3.7, -1.8)), va(t, p(1.8, -3.4)), va(t, p(-1, -3)), va(t, p(-2.4, -1.8))]);
+/** Une autre que lui, au premier regard : une grande fille, la tête lisse, une natte qui pend, de longues jambes et une robe qui pend dessous. (`forme` 1) */
+const couchee = (c: Corps) => { const t = dans(c.nuque, c.aBuste, 9, -1.2), f = va(entre(c.po2, c.po1, 0.5), p(0.4, 2.2)); return { t, f, g: va(f, p(9.4, 4)) }; };
+function fillePortee(pl: Plume, c: Corps, robe: P[], natte: P[]) {
+  const { t, f, g } = couchee(c), d = robe[2]!, sw = (d.u - robe[0]!.u) * 0.35, k = va(g, p(5.4 + sw, -7.4)), n = natte;
+  for (const [u, v] of [[-1.9, -0.5], [0, 0]] as const) { const o = va(k, p(u, v)); pl.plein([va(o, p(-1.1, 0.8)), va(o, p(0.9, 1.4)), va(o, p(3, -2)), va(o, p(2.4, -3)), va(o, p(-0.2, -1.6))], 70); }
+  // l'étoffe : sous les genoux elle pend toute seule, et suit le pas en retard
+  pl.plein([va(f, p(-1, -1)), va(f, p(1, 2.4)), va(g, p(-0.6, 2)), va(g, p(1.6, 0.9)), va(k, p(1.5, 1.2)), va(k, p(-2.6, -0.6)), va(d, p(3.4, 1.4)), va(d, p(-1.8, -0.6))], 60); pl.galon(va(k, p(-2.4, 0.8)), va(d, p(3, 2.4)));
+  pl.plein(enveloppe([[p(t.u + 0.2, t.v - 5.4), 2.1], [f, 2.8]]), 80); pl.membre(va(f, p(0.6, 0.4)), 2.5, g, 1.9, 60);
+  pl.rond(t, 3.6, 80); pl.membre(va(t, p(1.6, 2)), 1.5, n[0]!, 1.2); pl.membre(n[0]!, 1.2, n[1]!, 1.1); pl.membre(n[1]!, 1.1, n[2]!, 0.6, 110);
 }
 
 export const DEF_ETEIGNEUR: DefHumain = {
   hauteur: 70, base, anims, gabarit,
   liens: {
     ourlet: { n: 1, l: 24, a: 180, suit: 0, hz: 1.2, z: 0.5 }, traine: { n: 2, l: 6.6, a: -118, suit: 0, courbe: -8, hz: 1.4, z: 0.55 }, cloche: { n: 1, l: 7, a: 180, suit: 0, hz: 1, z: 0.09 },
-    manche1: { n: 2, l: 4.6, a: 180, suit: 0, hz: 1.4, z: 0.3 }, manche2: { n: 2, l: 4.6, a: 180, suit: 0, hz: 1.4, z: 0.3 }, pointe: { n: 1, l: 4.6, a: 0, suit: 0.7, hz: 1.8, z: 0.4 }, brasMort: { n: 2, l: 5.4, a: 180, suit: 0, hz: 1.2, z: 0.14 }, jambes: { n: 2, l: 4.2, a: 172, suit: 0, hz: 1.3, z: 0.16 }, cheveux: { n: 3, l: 5.4, a: 180, suit: 0, hz: 1, z: 0.12 },
+    manche1: { n: 2, l: 4.6, a: 180, suit: 0, hz: 1.4, z: 0.3 }, manche2: { n: 2, l: 4.6, a: 180, suit: 0, hz: 1.4, z: 0.3 }, pointe: { n: 1, l: 4.6, a: 0, suit: 0.7, hz: 1.8, z: 0.4 }, brasMort: { n: 2, l: 5.4, a: 180, suit: 0, hz: 1.2, z: 0.14 }, jambes: { n: 2, l: 4.2, a: 172, suit: 0, hz: 1.3, z: 0.16 }, robe: { n: 2, l: 6, a: 176, suit: 0, hz: 1.1, z: 0.3 }, natte: { n: 2, l: 4.6, a: 180, suit: 0, hz: 1.2, z: 0.16 },
   },
   preparer(q) {
     // les deux mains sont sur la hampe : c'est elle qui mène
@@ -232,11 +230,11 @@ export const DEF_ETEIGNEUR: DefHumain = {
     const q = i.q, haut = va(p(q.hx!, q.hy!), dir(q.ha!), HAUT), bout = tourner(va(haut, dir(q.ha! + 70), 4), q.yc ?? 0); bout.u += q.sx ?? 0; // la cloche pend dans l'image, pas dans son profil : quand il tourne, elle sent tout le chemin
     return {
       ourlet: { o: c.bassin }, pointe: { o: dans(c.crane, c.hoche, -2.6, 3), parent: c.hoche, a: -96 }, traine: { o: p(Math.min(c.ch1.u, c.ch2.u) - 3, 5) }, cloche: { o: bout }, manche1: { o: c.po1 }, manche2: { o: c.po2 },
-      brasMort: { o: i.forme === 1 ? epaules(c) : dans(c.nuque, c.aBuste, 8.6, -8) }, jambes: { o: va(c.po1, p(2, 3.8)) }, cheveux: { o: va(visage(c), p(1.6, -1.8)) },
+      brasMort: { o: dans(c.nuque, c.aBuste, 8.6, -8) }, jambes: { o: va(c.po1, p(2, 3.8)) }, robe: { o: va(couchee(c).f, p(3.6, 1)) }, natte: { o: va(couchee(c).t, p(4.6, 0.2)) },
     };
   },
   volte: { angles: ANGLES, cotes: ['sx'], chaines: ['cloche'] },
-  points: (c, i) => { const o = i.c.cloche!.pts[0]!; return { cloche: o, battant: dans(o, -penche(i.c), 0, -8), tete: tourner(c.crane, i.q.yt ?? 0), porte: visage(c) }; },
+  points: (c, i) => { const o = i.c.cloche!.pts[0]!; return { cloche: o, battant: dans(o, -penche(i.c), 0, -8), tete: tourner(c.crane, i.q.yt ?? 0), porte: entre(couchee(c).t, couchee(c).f, 0.4) }; },
   oeil: (c, i) => { const o = dans(c.crane, c.aTete, 2.2, 0.4, c.tf), y = i.q.yt ?? 0; if (y > 12) return [-1.5, 1.5].map(r => va(tourner(o, y, r), p(i.q.sx!, 0))); return i.q.civiere! < 0.5 ? [o] : [va(o, p(-CIVIERE, 0)), va(o, p(CIVIERE, 0))]; },
   dessiner,
 };

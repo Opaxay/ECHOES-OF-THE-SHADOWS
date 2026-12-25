@@ -1,5 +1,5 @@
 /** Le vestiaire : l'arche de braise au bout, les formes de bois au mur, deux bancs, un sol creusé par le même trajet. */
-import { VEST as V } from '../../src/levels/dortoir.room';
+import { MUET, VEST as V } from '../../src/levels/dortoir.room';
 import { M, clamp01, fbm, noise, rng, smooth, type Pinceau } from './dortoir.pinceaux';
 
 const X0 = 496, X1 = 976, Y0 = 300, Y1 = 904;
@@ -43,6 +43,17 @@ export function vestiaire(d: Pinceau) {
     d.face(b.y1, b.x0, b.x1, 0, 14, M.bois, (_x, z) => ({ t: .34 + (z > 11 ? .16 : 0), nz: z === 14 ? .5 : 0 })); for (let y = b.y1; y < b.y1 + 5; y++) for (let x = b.x0; x < b.x1; x++) if ((x + y) % 2) d.shade(x, y, .6);
     for (let y = b.y0; y < b.y1; y++) for (let k = 0; k < 5; k++) if ((y + k) % 2 || k < 2) d.shade(b.x0 < c ? b.x1 + k : b.x0 - 1 - k, y, .5 + k * .08);
   }
+  muet(d);
+}
+/** L'estrade et la pierre de celui qui sonnait l'heure ici, comme dans la nef ; sa cloche pend de la voûte par deux chaînes. */
+function muet(d: Pinceau) {
+  const e = MUET.estrade, x = MUET.sonneur.x, y = MUET.sonneur.y, yc = MUET.cloche.y, R = rng(919), pas = (X: number) => smooth(18, 4, Math.abs(Math.abs(X - x) - 15));
+  d.bloc(e.x0 - 8, e.x1 + 8, e.y0, e.y1, 0, 4, M.taille, R, { t: .46, use: pas }); d.bloc(e.x0, e.x1, e.y0 + 2, e.y1 - 9, 4, e.h, M.taille, R, { t: .54, pas: 47, use: pas });
+  for (let X = e.x0 - 8; X < e.x1 + 8; X++) for (let i = 0; i < 5; i++) if ((X + i) % 2) d.shade(X, e.y1 + i, .6);
+  for (let Y = e.y0 + 4; Y < e.y1; Y++) for (let i = 1; i < 6; i++) if ((Y + i) % 2 || i < 3) d.shade(e.x0 - 8 - i, Y, .5 + i * .08);
+  d.bloc(x - 24, x + 24, y - 32, y - 11, e.h, e.h + 20, M.taille, R, { t: .52, pas: 99, use: X => smooth(22, 8, Math.abs(X - x)) });
+  // chaque maillon, un de face, un de chant, se perd dans le noir de la voûte
+  for (const cx of [x - 7, x + 5]) for (let z = 144, m = 0; z < 300; z += 5, m++) for (let k = 0; k < 6; k++) for (let i = 0; i < 4; i++) { const plat = m % 2 === 0; if (plat ? !(k === 0 || k === 5 ? i === 1 || i === 2 : i === 0 || i === 3) : i !== 1 && i !== 2) continue; d.put(cx + i, yc - z - k, M.fer, .86 - (i > 1 ? .2 : 0) - smooth(190, 296, z) * .7, i < 2 ? -.5 : .5, .2, z + k); }
 }
 /** Une capote à sa patère : les épaules tombent, trois plis, l'ourlet lourd. */
 function capote(d: Pinceau, x: number, y: number, s: number) {

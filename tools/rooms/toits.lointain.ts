@@ -2,8 +2,9 @@
 import { hex } from '../paint/kit';
 import type { Col, Rng } from '../paint/kit';
 import { HORIZON, SOLEIL_ECRAN as S } from '../../src/levels/toits.room';
-import { BAYER, CIEL, GENS_LOIN, OEIL, OMBRE, PLAINE, Toile, VILLE, clocher, debout, feu, fourmi, linge, maison, passerelle } from './dehors';
+import { BAYER, CIEL, OEIL, OMBRE, PLAINE, Toile, VILLE, clocher, feu, linge, maison, passerelle } from './dehors';
 import type { Quartier } from './dehors';
+import { rue } from './dehors.gens';
 import { clamp01, fbm, noise, rng, smooth } from './seuil.brushes';
 
 /** L'or d'une fenêtre que le soleil traverse de part en part. */
@@ -72,7 +73,7 @@ export function loin(): Toile {
       maison(q, Math.round(x), yb, w, h, { toit: R.pick(['plat', 'plat', 'tuile', 'tuile', 'dome'] as const) });
       for (let i = 2; i < w - 3; i += R.int(3, 5)) for (const j of h > 15 ? [3, 9] : [3]) if (R.chance(.62)) { const o = R.chance(.45); for (let k = 0; k < 3; k++) { if (o) t.px(x + i, yb - h + j + k, OR[k ? 2 : 3]!); else t.ton(x + i, yb - h + j + k, VILLE, .16, .2); if (w > 10) { if (o) t.px(x + i + 1, yb - h + j + k, OR[2]!); else t.ton(x + i + 1, yb - h + j + k, VILLE, .16, .2); } } }
       if (R.chance(.3)) { const X = Math.round(x + w * .7); for (let k = 0; k < 4; k++) t.ton(X, yb - h - k, VILLE, feu(q, X, yb) - .16, .2); }
-      const c: Col = VILLE[n < 5 ? 1 : 0]!; for (let i = 1; i < w - 2; i += R.int(2, 5)) if (R.chance(.6)) fourmi(t, Math.round(x + i), yb - 1, R, c, .1); x += w;
+      x += w;
     }
     for (let x = Math.round(a); x < b; x++) for (let j = 0; j < 4; j++) t.ton(x, yb + j, VILLE, feu(q, x, yb) - .08 + (j === 0 ? .3 : 0) - ((x % 8 + 8) % 8 > 1 && j > 1 ? .2 : 0), .3);
   }
@@ -92,10 +93,10 @@ export function milieu(): Toile {
       for (let i = 4; i < w - 8; i += R.int(9, 12)) if (h > 26) doree(q, X + i, m.y0 + 6, 5, 7, R.pick([0, 1, 1, 2]), R);
       if (h > 42) for (let i = 5; i < w - 8; i += R.int(10, 14)) if (R.chance(.7)) doree(q, X + i, m.y0 + 20, 5, 7, R.pick([0, 0, 1, 2]), R);
       if (R.chance(.5)) { const cx = X + R.int(3, w - 6), ch = R.int(5, 9); for (let j = 0; j < ch; j++) for (let i = 0; i < 4; i++) t.ton(cx + i, m.y0 - 1 - j, VILLE, m.mur(cx, m.y0) - .12 + ((m.cote > 0 ? i === 3 : i === 0) ? .3 : 0) + (j === ch - 1 ? .26 : 0), .3); }
-      for (let i = R.int(3, 8); i < w - 6;) { const g = R.pick(GENS_LOIN), l = g[0]!.length; if (i + l > w - 1) break; if (R.chance(.55)) debout(t, X + i, yb - 1, g, R.chance(.4), R.chance(.5)); i += l + R.int(1, 8); }
       x += w;
     }
     for (let x = Math.round(a); x < b; x++) for (let j = 0; j < 8; j++) { const arc = ((x % 15) + 15) % 15; t.ton(x, yb + j, VILLE, feu(q, x, yb) - .06 + (j === 0 ? .32 : j === 1 ? .1 : 0) - (arc > 2 && arc < 12 && j > 2 ? .22 : 0), .3); }
+    rue(t, R, Math.max(0, a), Math.min(t.w, b), () => yb - 1, q.sx, 120);
   };
   clocher(q, 118, 66, 17, 60); rang(-1, 1, 62, 150, [28, 44], [20, 34]); rang(-1, 2, 98, 214, [30, 42], [22, 36]); rang(-1, 3, 136, 274, [30, 40], [26, 40]); rang(-1, 4, 176, 306, [30, 40], [28, 42]);
   clocher(q, 516, 60, 18, 56); rang(1, 11, 70, 512, [28, 42], [20, 32]); rang(1, 12, 104, 484, [28, 40], [22, 34]); rang(1, 13, 142, 462, [28, 38], [26, 40]); rang(1, 14, 182, 446, [30, 40], [28, 42]);

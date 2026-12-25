@@ -23,13 +23,15 @@ export const facingVec = (f: Player['facing']): Vec2 => VEC[f];
 /** La main droite, qui tient la lanterne, par direction (mesurée sur les sprites) : c'est de là que partent toutes les ombres. */
 export const HAND = { e: { x: 8, y: 3 }, w: { x: -10, y: 1 }, s: { x: -10, y: 2 }, n: { x: 10, y: -1 } } as const;
 /** Images d'élan gardées avant l'instant utile d'un geste : le reste du clip est sauté, la main répond tout de suite. */
-const WINDUP: Record<string, number> = { put: 2, take: 0, pick: 2, place: 1, push_rotate: 1, bell: 1, use: 2, veil: 2, helm_on: 3, helm_off: 2 };
+const WINDUP: Record<string, number> = { put: 2, take: 0, pick: 2, place: 2, push_rotate: 1, bell: 1, use: 2, veil: 2, helm_on: 3, helm_off: 2 };
 /** Contacts dans les poses jouées par un script : image, son, force. Le métal qui roule est la lanterne arrachée. */
 const CUES: Record<string, [number, SfxId, number][]> = {
   kneel: [[6, 'kneel', 1]], rise: [[1, 'rise', 1]], wake: [[14, 'cape', .6], [27, 'kneel', .5], [41, 'kneel', 1], [63, 'rise', 1]], snuffed: [[2, 'cape', 1], [8, 'item_drop', .9]],
 };
 /** Allonge d'un cycle de marche (deux pas), en px, quand le clip ne la donne pas. */
 const STRIDE = 31;
+/** Gestes de marche, avec ou sans lanterne, nommés par un script. */
+const ALLURE = /^(walk|run|veilwalk|raisewalk)(_|$)/;
 
 export type Mode = 'walk' | 'climb' | 'fall' | 'plunge';
 
@@ -47,6 +49,8 @@ export class Hero {
   /** pose voulue, et images de passage qui y mènent */ private pose = ''; private pass = ''; private midway = 0;
   /** en marche, ses bottes restent où elles se posent ; à l'arrêt elles sont peintes avec le corps */
   private feet: [Foot, Foot] | null = null;
+  /** Un script le déplace : ce sont quand même ses jambes qui le portent. Où il était au pas d'avant, le chemin fait depuis sans lui, l'allure (px/s), et s'il va à reculons. */
+  private neuf = false; private fin: Vec2 | null = null; private mene: Vec2 = { x: 0, y: 0 }; private train = 0; private dos = false;
   gesture: { name: string; t: number; dur: number; /** première image jouée */ from: number; /** image où la chose se fait (main au sol, objet saisi) */ hit: number; /** instant de ce contact, et ce qu'il déclenche */ at: number; act: (() => void) | null; /** commencé une lampe à pied dans la main */ lampe: boolean } | null = null;
   /** secondes d'eau restant dans les bottes */
   wet = 0;
@@ -63,11 +67,11 @@ export class Hero {
   get canAct() { return !this.p.frozen && !this.busy && this.mode === 'walk' && !this.w.hand.holding; }
 
   teleport(at: Vec2, z = 0) {
-    const p = this.p; p.pos = { ...at }; p.vel = { x: 0, y: 0 }; p.z = z; this.prev = { ...at }; this.prevZ = z; this.shore = { ...at };
+    const p = this.p; p.pos = { ...at }; p.vel = { x: 0, y: 0 }; p.z = z; this.prev = { ...at }; this.prevZ = z; this.shore = { ...at }; this.fin = { ...at }; this.train = 0;
     this.mode = 'walk'; this.gesture = null; this.running = this.dash = this.spent = false; this.breath = 1; this.stunned = 0; this.fallV = 0; this.prints = []; this.hand = { ...HAND[p.facing] };
   }
   /** Le monde a glissé de `dy` sous ses pieds sans qu'il le sente. */
-  shift(dy: number) { const p = this.p; p.pos = { x: p.pos.x, y: p.pos.y + dy }; for (const v of [this.prev, this.shore, ...this.prints, ...(this.feet ?? []).map(f => f.at)]) v.y += dy; }
+  shift(dy: number) { const p = this.p; p.pos = { x: p.pos.x, y: p.pos.y + dy }; for (const v of [this.prev, this.fin ?? this.prev, this.shore, ...this.prints, ...(this.feet ?? []).map(f => f.at)]) v.y += dy; }
   /**
    * Geste bref par-dessus la marche : ne bloque jamais les jambes. Durée du clip s'il existe, sinon `dur`.
    * `act` part à l'image du contact, pas à l'appui sur la touche : le son et l'effet tombent avec la main.
@@ -75,18 +79,19 @@ export class Hero {
   play(name: string, dur = .35, act?: () => void) {
     this.touchdown();
     const holds = this.holds, c = this.clipOf(resolveClip(this.w.chars?.hero ?? null, name, this.p.facing, holds, this.w.casque.worn)), hit = c?.events && name in WINDUP ? Math.min(...Object.keys(c.events).map(Number)) : 0, from = Math.max(0, hit - (WINDUP[name] ?? 0));
-    const at = c ? (hit - from) / c.fps : 0; this.gesture = { name, t: 0, dur: c ? (c.frames.length - from) / c.fps : dur, from, hit, at, act: act ?? null, lampe: holds === 'lampe' }; this.clip = '';
+    const at = c ? (hit - from) / c.fps : 0; this.gesture = { name, t: 0, dur: c ? (c.frames.length - from) / c.fps : dur, from, hit, at, act: act ?? null, lampe: holds === 'lampe' }; this.neuf = true;
     if (at <= 0) this.touchdown();
   }
   /** Le contact a lieu ; un geste interrompu par le suivant va quand même au bout de ce qu'il faisait. */
   private touchdown() { const g = this.gesture, f = g?.act; if (g && f) { g.act = null; f(); } }
   /** Vrai tant que la lanterne n'a pas encore quitté sa main : elle est peinte dans le geste, pas encore au sol. */
   get letting() { const g = this.gesture; return g?.name === 'put' && !g.lampe && this.frame < g.hit && this.speed <= 7; }
-  private get holds(): Tenue { return this.p.hasLantern || (this.w.lampes.held ? 'lampe' : false); }
+  private get holds(): Tenue { return this.p.hasLantern || (this.w.lampes.held ? 'lampe' : this.w.hand.porte ? 'objet' : false); }
   private clipOf(k: string): Clip | null { return this.w.chars?.hero[k] ?? null; }
 
   update(dt: number) {
     const p = this.p, w = this.w, inp = w.input;
+    const f = this.fin ?? p.pos, mx = p.pos.x - f.x, my = p.pos.y - f.y, m1 = Math.hypot(mx, my), va = this.mode === 'walk' && m1 < 14 && m1 / dt > (this.train ? 2 : 5); this.mene = va ? { x: mx, y: my } : { x: 0, y: 0 }; this.train = va ? (this.train ? damp(this.train, m1 / dt, 10, dt) : m1 / dt) : 0;
     this.prev = { ...p.pos }; this.prevZ = p.z; this.modeT += dt; this.stunned = Math.max(0, this.stunned - dt);
     const can = !p.frozen && !this.busy && !w.hand.holding;
     const veiled = p.veiled, raised = p.raised; p.veiled = can && inp.held('veil'); p.raised = this.lifted(dt, can && !p.veiled && !!w.inHand);
@@ -107,7 +112,7 @@ export class Hero {
     if (this.running && this.mode === 'walk' && this.speed > 20) { this.breath = Math.max(0, this.breath - dt / SOUFFLE.run); if (!this.breath) { this.spent = true; this.dash = false; } } else this.breath = Math.min(1, this.breath + dt / (this.speed > 7 ? SOUFFLE.walk : SOUFFLE.still));
     const h = HAND[p.facing]; this.hand.x = damp(this.hand.x, h.x, 14, dt); this.hand.y = damp(this.hand.y, h.y, 14, dt);
     const g = this.gesture; if (g) { g.t += dt; if ((g.name === 'veil' && !p.veiled) || (g.name === 'raise' && !p.raised)) this.gesture = null; else { if (g.t >= g.at) this.touchdown(); if (g.t >= g.dur && this.gesture === g) this.gesture = null; } }
-    this.animate(dt); this.wet = Math.max(0, this.wet - dt);
+    this.animate(dt); this.fin = { ...p.pos }; this.wet = Math.max(0, this.wet - dt);
     for (const q of this.prints) q.t += dt; this.prints = this.prints.filter(q => q.t < 5);
   }
 
@@ -175,7 +180,8 @@ export class Hero {
   private ladderY = 0; private ladderX = 0;
   private grip(y: number, x: number, dz: number) { const p = this.p; this.mode = 'climb'; this.modeT = 0; this.ladderY = y; this.ladderX = x; p.vel = { x: 0, y: 0 }; p.z = Math.max(0, p.z + dz); p.facing = 'n'; this.coyote = 0; this.rung(1); return true; }
   private climb(dt: number, m: Vec2) {
-    const p = this.p, w = this.w; p.pos.x = damp(p.pos.x, this.ladderX, 12, dt); p.pos.y = damp(p.pos.y, this.ladderY + 2, 14, dt);
+    // au dernier barreau il s'écarte déjà du mur : son pied trouve le sol là où il va se tenir
+    const p = this.p, w = this.w, sol = smooth(clamp(1 - p.z / 14, 0, 1)); p.pos.x = damp(p.pos.x, this.ladderX, 12, dt); p.pos.y = damp(p.pos.y, this.ladderY + 2 + p.radius * sol, 14 + 30 * sol, dt);
     const v = Math.abs(m.y) > .2 ? -m.y * SPEED.climb * (p.veiled ? .7 : this.running ? 1.25 : 1) : 0; this.speed = Math.abs(v);
     const z = p.z + v * dt, range = w.ladderAt(p.pos.x, this.ladderY, p.z, 12);
     if (range && Math.abs(range.cx - this.ladderX) < 8) this.ladderX = range.cx; // l'échelle d'ombre glisse au mur : il part avec
@@ -211,48 +217,56 @@ export class Hero {
   stepSfx(): SfxId { return `step_${this.p.z > 0 && this.w.platformUnder(this.p.pos, this.p.z) ? 'stone' : this.w.floorAt(this.p.pos.x, this.p.pos.y)}` as SfxId; }
   /** Image affichée. Public : l'extinction le fait jouer pendant que le reste du monde est figé. */
   animate(dt: number) {
-    const p = this.p; let name: string, travel = false;
-    if (p.anim) name = p.anim;
+    const p = this.p; let name: string, travel = false, mene = this.train > 0;
+    // un script qui dit « marche » ne donne que l'allure : le pas vient du chemin fait, et sans chemin il attend, debout
+    if (p.anim && !ALLURE.test(p.anim)) { name = p.anim; mene = false; }
+    else if (p.anim) { name = mene ? p.anim : p.anim.startsWith('veil') || p.veiled ? 'veiled' : p.raised ? 'raised' : 'idle'; travel = mene; }
     else if (this.mode === 'climb') name = 'climb';
     else if (this.mode === 'fall') name = 'fall';
     else if (this.w.hand.holding) name = this.w.hand.holding.pose;
-    else if (this.speed > 7 && this.mode === 'walk') { name = p.veiled ? 'veilwalk' : p.raised ? 'raisewalk' : this.running ? 'run' : 'walk'; travel = true; }
+    else if ((this.speed > 7 || mene) && this.mode === 'walk') { name = p.veiled ? 'veilwalk' : p.raised ? 'raisewalk' : this.running ? 'run' : 'walk'; travel = true; }
     else if (this.gesture) name = this.gesture.name;
     else name = p.veiled ? 'veiled' : p.raised ? 'raised' : 'idle';
     const clip = resolveClip(this.w.chars?.hero ?? null, this.through(name), p.facing, this.gesture?.lampe && name === this.gesture.name ? 'lampe' : this.holds, this.w.casque.worn), c = this.clipOf(clip), n = c?.frames.length ?? 10, fps = c?.fps ?? 12;
-    if (clip !== this.clip) {
+    // le même geste redemandé repart du début ; d'ici là l'image d'avant reste : un corps n'est jamais sans image
+    if (clip !== this.clip || (this.neuf && this.gesture?.name === name)) {
       // marche <-> marche voilée, ou course : on garde le pied levé ; départ arrêté : le premier pas vient tout de suite
       const w1 = /walk|run/.test(this.clip), w2 = /walk|run/.test(clip); if (!(w1 && w2)) { this.phase = w2 ? .02 : this.gesture?.name === name ? this.gesture.from / n : this.pass ? this.midway : 0; this.frame = -1; }
       this.clip = clip;
     }
-    const stride = (c as (Clip & { stride?: number }) | null)?.stride;
-    this.phase += travel ? (this.speed * dt) / (stride ?? STRIDE) : name === 'climb' && !p.anim ? (p.z - this.prevZ) / (stride ?? 12) : (dt * fps * (p.anim ? p.animSpeed ?? 1 : 1)) / n;
-    this.tread(travel ? stride ?? STRIDE : 0);
-    const loop = c?.loop ?? true, u = ((this.phase % 1) + 1) % 1, f = loop ? Math.floor(u * n + 1e-6) % n : Math.min(n - 1, Math.floor(this.phase * n + 1e-6));
+    this.neuf = false;
+    if (!travel || this.speed > 7) mene = false; // pressé, il allonge le pas ; lent, il fait de petits pas plutôt que des pas ralentis
+    // de côté, il fait de tout petits pas et garde les bottes devant lui
+    const v = VEC[p.facing], d = { x: p.pos.x - this.prev.x + this.mene.x, y: p.pos.y - this.prev.y + this.mene.y }, face = (d.x * v.x + d.y * v.y) / (Math.hypot(d.x, d.y) || 1), crabe = mene && Math.abs(face) < .5; this.dos = mene && face <= -.5;
+    const k = mene ? clamp(this.train / 52, .5, 1) * (crabe ? .55 : 1) : 1, stride = (c as (Clip & { stride?: number }) | null)?.stride;
+    this.phase += travel ? (mene ? Math.hypot(d.x, d.y) : this.speed * dt) / ((stride ?? STRIDE) * k) : name === 'climb' && !p.anim ? (p.z - this.prevZ) / (stride ?? 12) : (dt * fps * (p.anim && name === p.anim ? p.animSpeed ?? 1 : 1)) / n;
+    this.tread(travel ? (stride ?? STRIDE) * k : 0, d, k, crabe ? Math.atan2(v.y, v.x) : null);
+    const loop = c?.loop ?? true, u = (((this.dos ? -this.phase : this.phase) % 1) + 1) % 1, f = loop ? Math.floor(u * n + 1e-6) % n : Math.min(n - 1, Math.floor(this.phase * n + 1e-6));
     if (f === this.frame) return; const was = this.frame; this.frame = f;
     if (p.anim) this.cues(name, was, f);
     const half = Math.max(1, n >> 1);
     // le pied touche juste après le passage : une image après le début de chaque demi-cycle
+    if (mene) return; // ses pas, c'est le script qui les fait entendre
     if (travel ? f % half === 1 : this.mode === 'climb' && f % half === 0 && this.speed > 5) this.step(f >= half);
   }
   /** Sans lanterne, se cacher n'est pas un geste : il se ramasse sous sa cape, se redresse ou rouvre les bras par quelques images de passage, sans rien retenir du jeu. */
   private through(name: string): string {
     const was = this.pose, left = 1 - this.phase, old = this.pass; this.pose = name;
     if (name !== was) {
-      this.pass = this.holds ? '' : name === 'veiled' ? (was === 'veilwalk' ? 'veilhalt' : 'veil') : was !== 'veiled' ? '' : name === 'veilwalk' ? 'veilwalkgo' : name === 'idle' ? 'veilup' : '';
+      this.pass = this.holds && this.holds !== 'objet' ? '' : name === 'veiled' ? (was === 'veilwalk' ? 'veilhalt' : 'veil') : was !== 'veiled' ? '' : name === 'veilwalk' ? 'veilwalkgo' : name === 'idle' ? 'veilup' : '';
       // il change d'avis en route : il repart de là où il en est
       this.midway = old && this.pass && /^(veil|veilup)$/.test(old) && /^(veil|veilup)$/.test(this.pass) ? clamp(left, 0, 1) : 0;
     } else if (old && this.phase >= 1 && this.clip.startsWith(`${old}_`)) this.pass = '';
     return this.pass || name;
   }
   /** Pose les bottes. Un pied reste où il est tant qu'il porte ; s'il fait volte-face, il les relève toutes les deux. */
-  private tread(stride: number) {
-    const p = this.p, d = { x: p.pos.x - this.prev.x, y: p.pos.y - this.prev.y }; if (!stride) { this.feet = null; return; } if (Math.hypot(d.x, d.y) < .01) return;
-    const cap = Math.atan2(d.y, d.x), reach = heroReach(cap), up = (): Foot => ({ at: { ...p.pos }, cap, k: 0 }); if (!this.feet || this.feet.some(f => f.k === 1 && dist(f.at, p.pos) > reach * 1.7 + 3)) this.feet = [up(), up()];
-    march(this.feet, this.phase, p.pos, cap, { stride, stance: 2 * reach / stride, reach, ...HERO });
+  private tread(stride: number, d: Vec2, court: number, devant: number | null) {
+    const p = this.p; if (!stride) { this.feet = null; return; } if (Math.hypot(d.x, d.y) < .01) return;
+    const cap = Math.atan2(d.y, d.x), reach = heroReach(cap), orteils = devant ?? (this.dos ? cap + Math.PI : cap), up = (): Foot => ({ at: { ...p.pos }, cap: orteils, k: 0 }); if (!this.feet || this.feet.some(f => f.k === 1 && dist(f.at, p.pos) > reach * 1.7 + 3)) this.feet = [up(), up()];
+    march(this.feet, this.phase, p.pos, cap, { stride, stance: 2 * reach * court / stride, reach: reach * court, ...HERO }, orteils);
   }
   /** Bottes à dessiner sous le corps. */
-  get legs(): Leg[] { return (this.feet ?? []).map((f, i) => legOf(f, i as 0 | 1, this.p.pos, { ...HERO, reach: heroReach(f.cap) })); }
+  get legs(): Leg[] { return (this.feet ?? []).map((f, i) => legOf(f, i as 0 | 1, this.p.pos, { ...HERO, reach: heroReach(f.cap) }, false, this.dos)); }
   /** Bruits des poses tenues par un script, à l'image où le corps touche. */
   private cues(name: string, was: number, f: number) {
     const w = this.w, p = this.p, on = w.floorAt(p.pos.x, p.pos.y);
@@ -278,11 +292,11 @@ export class Hero {
 
 /** Gestes voisins quand un clip manque (les noms sont ceux de tools/chars/hero_clips.ts). */
 const NEAR: Record<string, string[]> = { run: ['walk'], veilwalk: ['walk'], raisewalk: ['walk'], veiled: ['idle'], raised: ['idle'], put: ['place'], take: ['pick'], use: ['push_rotate'], refuse: ['look_up'], land: ['rise', 'kneel'], fall: ['climb'] };
-/** ce qu'il a dans la main : la lanterne, peinte avec lui, ou une lampe à pied, que le moteur y dessine */
-type Tenue = boolean | 'lampe';
-/** `<geste>_l_<dir>` avec la lanterne en main, `<geste>_p_<dir>` le même bras sans elle, `<geste>_c_<dir>` la petite cloche sur la tête, `<geste>_<dir>` sinon ; certains gestes n'existent que dans une direction. */
+/** ce qu'il a dans la main : la lanterne, peinte avec lui, ou une lampe à pied ou un objet, que le moteur y dessine */
+type Tenue = boolean | 'lampe' | 'objet';
+/** `<geste>_l_<dir>` avec la lanterne en main, `<geste>_p_<dir>` le même bras sans elle, `<geste>_o_<dir>` les deux mains sur un objet, `<geste>_c_<dir>` la petite cloche sur la tête, `<geste>_<dir>` sinon ; certains gestes n'existent que dans une direction. */
 export function resolveClip(set: SpriteSet | null, name: string, facing: string, tient: Tenue, helmet = false): string {
   if (!set) return `${name}_${facing}`;
-  for (const g of [name, ...(NEAR[name] ?? []), 'idle']) for (const k of tient === 'lampe' ? [g + '_p', g] : tient ? [g + '_l', g] : helmet ? [g + '_c', g] : [g, g + '_l']) for (const d of [facing, 's', 'n', 'e']) if (set[`${k}_${d}`]) return `${k}_${d}`;
+  for (const g of [name, ...(NEAR[name] ?? []), 'idle']) for (const k of tient === 'lampe' ? [g + '_p', g] : tient === 'objet' ? [g + '_o', ...(helmet ? [g + '_c'] : []), g, g + '_l'] : tient ? [g + '_l', g] : helmet ? [g + '_c', g] : [g, g + '_l']) for (const d of [facing, 's', 'n', 'e']) if (set[`${k}_${d}`]) return `${k}_${d}`;
   return set[name] ? name : Object.keys(set)[0]!;
 }

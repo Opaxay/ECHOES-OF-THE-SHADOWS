@@ -30,8 +30,10 @@ export function echos(r: Regie): EchoScene[] {
     scene('coulisses_toile', { x: 706, y: 320 }, 128, 700, ['echo_machiniste', 'echo_petit'], function* (w, o) {
       const m = w.puppet('echo_machiniste', { kind: 'machiniste', x: POSTE, screenId: 'treuil', facing: -1, scale: 1.2, anim: 'treuil', alpha: 0, echo: true }), un = o.poids(-1), deux = o.poids(1); un.z = HAUT;
       yield* pendant(1, k => { m.alpha = k; un.alpha = k; }); m.lookAt = { x: C.x - C.ecart, z: C.z }; joue(m, 'compte', .5); yield 3.2;
-      // on hisse le second, du plancher jusqu'à sa marque
-      o.son('rope', C.x + C.ecart, .7); deux.z = -4; yield* pendant(2.1, k => { deux.alpha = Math.min(1, k * 5); deux.z = Math.round(-4 + (HAUT + 4) * k * (2 - k)); m.lookAt = { x: C.x + C.ecart, z: deux.z! + C.r }; }); o.son('belief_lock', C.x, .5); yield .5;
+      // on hisse le second, du plancher jusque sous sa marque. Il pend trop bas : ce n'est pas la corde, c'est la lampe. Deux crans de mât, et il monte d'autant
+      o.son('rope', C.x + C.ecart, .7); deux.z = -4; yield* pendant(2.1, k => { deux.alpha = Math.min(1, k * 5); deux.z = Math.round(-4 + (HAUT - 22) * k * (2 - k)); m.lookAt = { x: C.x + C.ecart, z: deux.z! + C.r }; }); yield .5; joue(m, 'regle'); yield 1.68;
+      for (const [n, de] of [HAUT - 26, HAUT - 13].entries()) { if (n) yield 1.3; w.audio.sfx('item_rotate', { x: POSTE + 20, y: N, of: 'lampe_rampe', gain: 1, rate: n ? .9 : 1.02 }); yield* pendant(.2, k => { deux.z = Math.round(de + 13 * k * (2 - k)); m.lookAt = { x: C.x + C.ecart, z: deux.z! + C.r }; }); }
+      yield .3; o.son('belief_lock', C.x, .5); yield 1;
       joue(m, 'treuille', .3); const t0 = .3, fin = TREUILLE.tours[3]; let n = 0;
       const petit = w.puppet('echo_petit', { kind: 'enfant', x: G.treuil.x0 + 12, screenId: 'treuil', facing: 1, anim: 'se_cache', alpha: 0, echo: true });
       w.run((function* (): Script { yield 1.8; yield* pendant(.7, k => { petit.alpha = k; }); })());

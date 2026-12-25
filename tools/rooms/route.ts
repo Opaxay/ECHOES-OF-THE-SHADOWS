@@ -90,7 +90,7 @@ export function peindreRoute() {
 /** Les lointains, un écran par pli. */
 export function peindreLoin() {
   const n = PLIS.length, c = new Toile(480 * n, 270), l = new Toile(520 * n, 270), q = new Toile(640 * n, 270);
-  PLIS.forEach((p, i) => { ciel(c, 480 * i, 480, p.k, p.graine); lointain(l, 520 * i, 520, 260, 101, p.k, rng(300 + p.graine), p.graine); const R = rng(400 + p.graine), gens = Array.from({ length: 34 - i * 4 }, () => [Math.round(320 + (R() - .5) * (R.chance(.5) ? 200 : 620)), R.int(11, 19)] as const).filter(([x]) => x > 6 && x < 634); pres(q, 640 * i, 640, 320, 118, p.k, R, p.graine, gens); });
+  PLIS.forEach((p, i) => { ciel(c, 480 * i, 480, p.k, p.graine); lointain(l, 520 * i, 520, 260, 101, p.k, rng(300 + p.graine), p.graine); const R = rng(400 + p.graine), gens = Array.from({ length: 34 - i * 4 }, () => [Math.round(320 + (R() - .5) * (R.chance(.5) ? 200 : 620)), R.int(17, 25)] as const).filter(([x]) => x > 6 && x < 634); pres(q, 640 * i, 640, 320, 118, p.k, R, p.graine, gens); });
   return { c, l, q };
 }
 

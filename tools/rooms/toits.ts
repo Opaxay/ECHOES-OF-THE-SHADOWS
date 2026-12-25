@@ -289,8 +289,9 @@ function coursive(d: Deco, R: Rng) {
   }
   // garde-corps côté vide, ouvert devant chaque palier ; il en manque un morceau
   const haut = P.paliers.map(i => CORDES[i]!), ouvert = (y: number) => haut.some(c => y > c.y - P.palier - 3 && y < c.y + 1) || y > 306 && y < 330; for (let y = CO.y0 + 2; y < CO.y1; y++) { const x = Math.round(bord(y)); if (!ouvert(y)) { const lz = z + 14; d.put(x, y - lz, M.bois, .7, 0, .7, lz); d.put(x + 1, y - lz, M.bois, .46, .5, .4, lz); if (y % 3) d.put(x, y - lz + 7, M.bois, .46, 0, .3, lz - 7); } if (y % 17 === 0 && !ouvert(y) || haut.some(c => y === c.y + 1 || y === c.y - P.palier - 3)) for (let k = 0; k < 16; k++) for (let i = 0; i < 2; i++) d.put(x + i, y - z - k, M.poutre, .54 - i * .16 + (k === 15 ? .2 : 0), i ? .4 : -.4, k === 15 ? .8 : 0, z + k); }
-  // sous la coursive : des échelles sciées en bûchettes, bien rangées, et la scie
-  d.under(662, 698, 378, 392, .5, 4); [[664, 390, 0, 30], [667, 390, 4, 27], [665, 390, 8, 31], [670, 390, 12, 22]].forEach(([x0, y, q, l], n) => { for (let x = 0; x < l!; x++) for (let k = 0; k < 4; k++) d.put(x0! + x, y! - q! - k - 1, M.bois, (x < 2 || x > l! - 3 ? .96 : .46 + grain(x, k, n + 70)) + (k === 3 ? .18 : k === 0 ? -.26 : 0) - (x > 3 && x < l! - 4 && x % 11 === 5 && k < 3 ? .3 : 0), 0, k === 3 ? .7 : 0, q! + k + 1); });
+  // sous la coursive : des échelles sciées en bûchettes, rangées bout vers nous (couchées, elles passaient pour des marches), et la scie
+  d.under(660, 700, 380, 393, .5, 4); const RONDIN = ['.oooo.', 'ollllo', 'olrrlo', 'olrllo', 'ollllo', '.oooo.'];
+  [[664, 0, 5], [667, 5, 4], [670, 10, 3]].forEach(([x0, q, n], r) => { for (let i = 0; i < n!; i++) RONDIN.forEach((l, j) => { [...l].forEach((c, k) => { if (c !== '.') d.put(x0! + i * 6 + k, 390 - q! - 5 + j, c === 'l' ? M.paille : M.bois, (c === 'o' ? .26 : c === 'r' ? .62 : .8) - (i * 7 + r * 5) % 3 * .07, 0, j === 0 ? .5 : .15, q! + 5 - j); }); }); });
   d.sprite(672, 391, 16, ['...........bb.', 'ffffffffffbbbb', '.fffffffffb..b', '..f.f.f.f.bbbb'], { f: [M.fer, .8], b: [M.bois, .66] });
   for (let i = 0; i < 40; i++) d.put(R.int(660, 700), R.int(385, 393), M.paille, R.range(.5, .9), 0, .95, 0);
 }

@@ -90,6 +90,11 @@ describe('main pleine', () => {
       expect(loin).toBeGreaterThan(repos + 5); expect(log).toContain('item_refuse'); r.wait(.6); if (lampe) expect(w.hand.carried()).toBeNull(); else expect(w.hand.carried()!.pos.x).toBeCloseTo(repos, 1); expect(w.player.bag[0]).toBe('chaise'); expect(vus).not.toContain('cancel');
     }
   });
+  it('deux choses se tiennent tout contre, dans les deux ordres, là où on les vise', () => {
+    for (const [un, deux, dy] of [['perche', 'cape_theatre', -4], ['cape_theatre', 'perche', 4]] as const) {
+      const { world: w, robot: r } = play({ init: q => { q.player.bag[0] = deux; q.addObject(un, { x: 110, y: 190, z: 0 }); } }); r.walkTo(110, 226); r.tap('slot1'); for (const d of [4, 6, 9, 14]) for (const dx of [-8, 0, 8]) { r.aim(110 + dx, 190 + Math.sign(dy) * d); r.step(3); expect(w.hand.ghost, `${deux} à ${dx},${d}`).toMatchObject({ x: 110 + dx, y: 190 + Math.sign(dy) * d, z: 0, ok: true }); }
+    }
+  });
   it('rien ne se pose à travers autre chose ; ce qui est prévu pour porter porte encore', () => {
     const { world: w, robot: r } = play({ init: q => { q.player.bag[0] = 'veilleuse'; q.addObject('veilleuse', { x: 140, y: 190, z: 0 }); q.addObject('veilleuse', { x: 190, y: 190, z: 0 }, 5, 1); } }); r.walkTo(165, 206); r.tap('slot1'); r.step(2);
     for (const [x, l] of [[140, 6.1], [190, 4]] as const) for (let dy = -6; dy <= 6; dy += 2) for (let dx = -6; dx <= 6; dx += 2) if (Math.hypot(dx, dy) <= l) expect(w.hand.fits(x + dx, 190 + dy, 'veilleuse', 0), `${dx},${dy}`).toBeNull(); expect(w.hand.fits(140, 201, 'veilleuse', 0)).toBe(0);
@@ -109,13 +114,21 @@ describe('main pleine, un lieu d\'action ou un feu hors de portée', () => {
   it('de très loin, autant de clics qu\'il faut sans bouger la souris ; arrivé, un clic de plus agit encore', () => {
     for (const d of [70, 130]) { const { world: w, robot: r, faits } = treuil(d); r.aim(230, 220, 18); let n = 0; while (!faits.length && n++ < 12) { r.tap('use'); r.wait(.8); tient(w); } expect(faits).toEqual(['treuil']); r.tap('use'); r.wait(.8); expect(faits).toEqual(['treuil', 'treuil']); tient(w); }
   });
+  it('dans un vrai lieu : une main occupée ne se vide plus en visant un peu trop loin', () => {
+    let vus = 0;
+    for (const [dx, dy] of [[45, 0], [-45, 0], [0, 45], [32, 32]] as const) for (const z of [6, 14, 24]) {
+      const { w, r } = lieu(cour(), 'cour', ['chapeau']), v = w.watchers[0]!; v.state = 'script'; v.pos = { x: 60, y: 284 }; r.wait(.3); const h = w.hotspots.find(q => q.id === 'treuil')!, faits: string[] = [], use = w.level.onUse!; w.level.onUse = (q, id) => { faits.push(id); use(q, id); };
+      if (!r.walkTo(h.x + dx, h.y + dy)) continue; vus++; r.tap('slot1'); expect(w.hand.item).toBe('chapeau'); const n = w.objects.length; r.aim(h.x, h.y, z); r.step(3); r.tap('use'); r.wait(1.2); expect([faits, w.hand.item, w.objects.length], `${dx},${dy} à ${z}`).toEqual([['treuil'], 'chapeau', n]);
+    }
+    expect(vus).toBeGreaterThan(5);
+  }, 60000);
   it('bouger la souris ou marcher rend la pose', () => {
     { const { world: w, robot: r, faits } = treuil(90); r.aim(230, 220, 18); r.tap('use'); r.wait(.8); const x = w.player.pos.x; r.aim(x + 24, 250); r.step(3); expect(w.hand.ghost?.ok).toBe(true); r.tap('use'); r.wait(.4); expect(w.objects).toHaveLength(1); expect(w.objects[0]!.pos).toMatchObject({ y: 250 }); expect(faits).toEqual([]); }
     { const { world: w, robot: r, input, faits } = treuil(90); r.aim(230, 220, 18); r.tap('use'); r.wait(.8); pas(r, input, -1, 0, .5); input.injectAim({ x: 6, y: 6 }); r.wait(.2); r.step(3); expect(w.hand.ghost?.ok).toBe(true); r.tap('use'); r.wait(.4); expect(w.objects).toHaveLength(1); expect(faits).toEqual([]); }
   });
   it('le sol devant lui, et ce qui est posé à portée, se visent comme avant', () => {
     const { world: w, robot: r, faits } = treuil(45);
-    for (const [x, y] of [[230, 230], [210, 210], [200, 200]] as const) { r.aim(x, y); r.step(3); expect(w.hand.ghost, `${x},${y}`).toMatchObject({ ok: true }); expect(dist(w.hand.ghost!, { x, y })).toBeLessThan(14); }
+    for (const [x, y] of [[230, 230], [230, 220], [228, 218], [210, 210], [200, 200]] as const) { r.aim(x, y); r.step(3); expect(w.hand.ghost, `${x},${y}`).toMatchObject({ ok: true }); expect(dist(w.hand.ghost!, { x, y })).toBeLessThan(14); }
     const haut = w.tops(w.addObject('chaise', { x: 224, y: 224, z: 0 }))[0]!; r.aim(haut.x, haut.y, haut.z); r.step(3); expect(w.hand.ghost).toMatchObject({ ok: true, z: haut.z }); expect(faits).toEqual([]);
   });
   it('un feu aussi ; et la manette pose devant elle tant qu\'elle ne montre rien', () => {

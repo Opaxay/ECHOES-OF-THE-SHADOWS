@@ -91,7 +91,7 @@ function coups(d: Bande) {
     const z = Math.round(h), l = i === 8 ? 7 : 4 + (i & 1); for (let q = 0; q < l; q++) if (noise(q * .9, z, 12) > .16) d.tint(px + q, N - z, CRAIE, i > 8 ? .92 : .74);
   }
 }
-function terrasse(d: Bande) {
+function terrasse(d: Bande, garnie: boolean) {
   dallage(d, rng(31), N, Q.y + 1, P.voisin + 30); d.contact(0, P.voisin, N, 6, .5);
   for (const [x, y, rx, ry] of [[120, N + 34, 40, 8], [300, N + 46, 50, 9]] as const) d.stain(x, y, rx, ry, hex('3a2444'), .35, x);
   const R = rng(12); for (let i = 0; i < 26; i++) { const x = R.int(8, P.voisin - 20), y = R.chance(.5) ? N + R.int(2, 5) : R.int(N + 10, Q.y - 12); if (Math.abs(x - C) > 40) d.tuft(x, y, R, R.int(2, 4), R.int(2, 4), { ramp: R2.paille }); }
@@ -101,7 +101,7 @@ function terrasse(d: Bande) {
   const main = ['k.k.k', 'kkkkk', '.kkkk', '.kkk.']; for (const [x, y, k, f] of [[-13, 4, .8, 0], [-4, 2, .85, 1], [8, 5, .8, 0], [15, 3, .7, 1]] as const) main.forEach((r, j) => { for (let i = 0; i < 5; i++) if (r[f ? 4 - i : i] === 'k') d.tint(C + x + i, N - 2 + y + j, hex('120a18'), k); });
   // la terrasse de l'épisode 1, prise à l'envers : ce qu'on y avait laissé contre le parapet, et le parapet, de l'autre côté
   const W = T0.w, objets = new Deco(W, T0.h), mur = new Deco(W, T0.h); restes(objets); balustrade(mur, rng(8)); const seuil = (T0.seuil.x0 + T0.seuil.x1) / 2, dx = C + seuil - W;
-  for (const r of RESTES) if (r.x < 520) d.colle(objets.s, r.x - 12, T0.nord - 30, 32, 40, dx + W - r.x - 20, Q.y - 7 - 6 - 30, { miroir: true });
+  if (garnie) for (const r of RESTES) if (r.x < 520) d.colle(objets.s, r.x + r.de, T0.nord - 46, r.a - r.de, 56, dx + W - r.x - r.a, Q.y - 7 - 6 - 46, { miroir: true });
   d.colle(mur.s, T0.x0, T0.nord - 26, 480, 40, dx + W - T0.x0 - 480, Q.y - 26, { miroir: true, ok: (_x, y) => y < T0.nord + 1 });
   d.colle(mur.s, T0.x0 + 72, T0.nord - 26, 52, 40, dx + W - T0.x0, Q.y - 26, { miroir: true, ok: (_x, y) => y < T0.nord + 1 });
   // en dessous : le mur qui porte la maison, et la ville qui l'éclaire
@@ -119,10 +119,11 @@ function ouverte(d: Bande) {
   for (const z of [14, 58]) d.face(N - 1, x0 + 1, x0 + 6, z, z + 3, fer, () => .5);
 }
 
-function composer(o: { volets?: boolean; trappe?: boolean; ouverte?: boolean } = {}): Bande {
+function composer(o: { volets?: boolean; trappe?: boolean; ouverte?: boolean; vide?: boolean } = {}): Bande {
   const d = new Bande(P.w, P.h), s = peindre({ voletsFermes: !o.volets }); salle(s, !!o.volets, !!o.trappe);
   for (let y = S.h; y < P.h; y++) for (let x = 0; x < P.w; x++) d.put(x, y, NUIT, .1, 0, 0, 0);
-  jardin(d); maison(d); aplanir(d); coups(d); terrasse(d); if (o.ouverte) ouverte(d); d.stamp(s.s, 0, 0); return d;
+  jardin(d); maison(d); aplanir(d); coups(d); terrasse(d, !o.vide); if (o.ouverte) ouverte(d); d.stamp(s.s, 0, 0); return d;
 }
 const base = composer(); saveSurface(base.s, join(OUT, 'foyer'));
-for (const nom of ['volets', 'trappe', 'ouverte'] as const) { const p = piece(base.s, composer({ [nom]: true }).s); saveSurface(p.surface, join(OUT, `foyer.${nom}`)); console.log(nom, p.x, p.y, p.surface.albedo.w, p.surface.albedo.h); }
+// leurs affaires, à part aussi : on passe derrière
+for (const nom of ['volets', 'trappe', 'ouverte', 'restes'] as const) { const p = nom === 'restes' ? piece(composer({ vide: true }).s, base.s) : piece(base.s, composer({ [nom]: true }).s); saveSurface(p.surface, join(OUT, `foyer.${nom}`)); console.log(nom, p.x, p.y, p.surface.albedo.w, p.surface.albedo.h); }

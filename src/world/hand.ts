@@ -9,9 +9,10 @@ import type { Flip, ItemId, PlacedObject, PropId, Vec2, Vec3 } from '../core/typ
 import type { GameInput } from '../input/input';
 import { voxelFrame } from '../art/voxsprite';
 import { damp, dist, inPoly, inRect, polyDist } from './geom';
-import { crosses, isFlat, shapeOf } from './items';
+import { crosses, shapeOf } from './items';
 import { front as ahead, NOTCH } from './lampes';
 import { fireZ, LANTERN } from './lantern';
+import { MAIN, Passages } from './passages';
 import { facingVec } from './player';
 import type { GameWorld } from './index';
 
@@ -22,6 +23,8 @@ export const MIN_R = 20;
 const LEAVES = 16;
 /** Trop loin, il s'avance d'autant de px au plus pour finir le geste ; au-delà, un seul pas de `un` px et la main tendue. */
 const PAS = { max: 26, un: 14 };
+/** De combien une chose hors de portée doit être mieux montrée qu'une proche. Main pleine, `lieu` laisse libre le sol à son pied, où l'on peut vouloir poser. */
+const LOIN = { tout: 7, lieu: 2.6, feu: 1 };
 /** Le dessus d'un objet attire celui qu'on tient : px à l'image, sur son dessin et à côté ; px au sol sans souris ; et ce qu'il faut de plus pour s'en détacher. */
 const AIMANT = { dessus: 16, autour: 8, sol: 8, pris: 14, garde: 3 };
 /** `lantern` : la nôtre, posée. On ne la prend ainsi qu'en la montrant. */
@@ -30,8 +33,9 @@ export type Target = { kind: 'object'; uid: number } | { kind: 'hotspot' | 'braz
 interface Chose { t: Target; at: Vec2; lack: number; gap: number; face: number }
 /** Vers quoi il s'avance, et ce qu'il y fera ; `left` : px qu'il s'accorde encore. */
 interface Elan { t: Target; use: boolean; turn: number; flip: boolean; left: number; slow: number }
+/** De quel côté du corps il tient un objet, selon où il regarde ; de face, un peu de côté : il ne doit pas disparaître derrière. */
+const COTE = { e: .15, s: .95, w: Math.PI - .15, n: -Math.PI / 2 } as const;
 export interface Ghost { x: number; y: number; z: number; ok: boolean }
-interface Flight { model: ItemId; yaw: number; flip: Flip; from: Vec3; t: number }
 
 const same = (a: Target | null, b: Target | null) => a?.kind === b?.kind && (a && b ? (a.kind === 'object' ? a.uid === (b as { uid: number }).uid : (a as { id: string }).id === (b as { id: string }).id) : a === b);
 /** Décalages triés par distance : du plus proche au plus lointain, pour glisser jusqu'à la première place libre. */
@@ -42,13 +46,15 @@ export class Hand {
   out = false;
   ghost: Ghost | null = null; target: Target | null = null;
   pose: { yaw: number; flip: Flip }[] = [0, 1, 2, 3].map(() => ({ yaw: 0, flip: 0 }));
-  flights: Flight[] = [];
+  /** ce que l'image montre pendant qu'un objet va de sa place à la main, de la main au sol, ou d'un cran à l'autre */
+  readonly passages = new Passages();
+  get flights() { return this.passages.vols; }
   /** la case où chaque objet était rangé : repris, il y retourne, la touche ne ment jamais */
   private cases = new Map<ItemId, number>();
   /** où l'image montre l'objet visé, et l'ombre qu'il porte : il glisse d'une place à l'autre, jamais il ne saute (l'ombre au mur agrandit chaque saut trois fois) */
   shown: Vec3 | null = null; prevShown: Vec3 | null = null;
-  /** place de l'objet tenu, relative au héros : elle glisse d'un côté à l'autre quand il se retourne */
-  private grip: Vec2 = { x: 0, y: 7 };
+  /** côté où il tient l'objet, en radians autour de lui : quand il se retourne, l'objet passe devant lui, jamais à travers */
+  private cap: number = COTE.s;
   /** visée relative au héros, pour la manette */
   private stick: Vec2 = { x: 0, y: 0 }; private stickIdle = 9;
   /** il choisit une place : il a bougé la souris ou le stick, ou vient de sortir l'objet, et n'est pas reparti depuis */
@@ -66,7 +72,7 @@ export class Hand {
   /** L'objet tel qu'on le voit, à hauteur de main. Lanterne en main, il reste sous la cape : seul le fantôme se voit. */
   carried(): PlacedObject | null {
     const { w } = this, p = w.player, model = this.item, m = this.montre, k = m.t > 0 ? Math.sin(m.t * Math.PI) : 0; if (!model || (w.inHand && !k) || w.hero.mode !== 'walk' || w.inSnuff) return null; const { yaw, flip } = this.pose[p.slot]!;
-    return { uid: -2, model, yaw, flip, pos: { x: p.pos.x + this.grip.x + m.x * k, y: p.pos.y + this.grip.y + m.y * k, z: p.z + 3 * k + Math.max(4, 19 - shapeOf(w.models, model, flip).height / 2) }, castsShadow: true, visible: true };
+    return { uid: -2, model, yaw, flip, pos: { x: p.pos.x + Math.cos(this.cap) * 10 + m.x * k, y: p.pos.y + Math.sin(this.cap) * 7 + m.y * k, z: p.z + 3 * k + Math.max(4, 19 - shapeOf(w.models, model, flip).height / 2) }, castsShadow: true, visible: true };
   }
   /**
    * L'objet là où il porte ombre devant une lanterne posée, et cette ombre compte. UN objet = UNE ombre :
@@ -78,20 +84,28 @@ export class Hand {
     const g = this.ghost, model = this.item; if (!model || !g?.ok) return null; const { yaw, flip } = this.pose[this.w.player.slot]!;
     return { uid: -1, model, yaw, flip, pos: { x: g.x, y: g.y, z: g.z }, castsShadow: true, visible: true };
   }
-  stow() { if (!this.out) return false; this.w.sfx('bag_close', this.w.player.pos, { of: this.item ?? undefined }); this.out = false; this.ghost = null; return true; }
-  reset() { this.holding = null; this.out = false; this.ghost = null; this.shown = this.prevShown = null; this.target = null; this.flights = []; this.last = null; this.aims = false; this.beyond = this.elan = this.envoi = null; this.montre.t = 0; }
+  /** L'objet se voit dans ses mains : il ne l'a pas sous la cape, et ne l'attend plus. */
+  get porte() { return this.carried() !== null && !this.passages.attend(this.item); }
+  /** Contre lui, sous la cape. */
+  corps(model: ItemId): Vec3 { const { w } = this, p = w.player; return { x: p.pos.x, y: p.pos.y - 1, z: p.z + Math.max(2, 18 - shapeOf(w.models, model, 0).height / 2) }; }
+  /** Où l'image montre en ce moment l'objet qu'il tient. */
+  private tenu(model: ItemId): Vec3 { const c = this.carried()?.pos ?? null, a = c ?? this.corps(model), v = this.passages.versMain(model); return v ? this.passages.ou(v, a, !c) : a; }
+  stow() { if (!this.out) return false; const id = this.item, c = id && this.carried(); if (id && c) { const de = this.tenu(id); this.passages.sac(id, c.yaw, c.flip, de, false); } this.w.sfx('bag_close', this.w.player.pos, { of: this.item ?? undefined }); this.out = false; this.ghost = null; return true; }
+  reset() { this.holding = null; this.out = false; this.ghost = null; this.shown = this.prevShown = null; this.target = null; this.passages.clear(); this.last = null; this.aims = false; this.beyond = this.elan = this.envoi = null; this.montre.t = 0; }
 
-  update(dt: number) { this.aimStep(dt); this.follow(dt); }
+  update(dt: number) { this.passages.update(dt); this.aimStep(dt); this.follow(dt); }
   /** L'image rattrape la visée : vite de loin, collée de près. */
   private follow(dt: number) {
     const g = this.ghost?.ok ? this.ghost : null, s = this.shown; this.prevShown = s; if (!g) { this.shown = this.prevShown = null; return; }
+    if (this.passages.attend(this.item)) return; // il est encore à sa place, son ombre avec lui
     if (!s) { const h = this.from ?? this.carried()?.pos ?? g; this.shown = this.prevShown = { x: h.x, y: h.y, z: h.z }; this.from = null; return; }
     const v = Math.hypot(g.x - s.x, g.y - s.y) < 5 ? 34 : 15; this.shown = { x: damp(s.x, g.x, v, dt), y: damp(s.y, g.y, v, dt), z: damp(s.z, g.z, v, dt) };
   }
   private aimStep(dt: number) {
     const w = this.w, inp = w.input, p = w.player;
-    for (const f of this.flights) f.t += dt / .16; this.flights = this.flights.filter(f => f.t < 1); this.montre.t = Math.max(0, this.montre.t - dt / .5);
-    const f = facingVec(p.facing); this.grip.x = damp(this.grip.x, f.x * 10, 16, dt); this.grip.y = damp(this.grip.y, f.x ? 1 : f.y * 7, 16, dt);
+    this.montre.t = Math.max(0, this.montre.t - dt / .5);
+    let tour = COTE[p.facing] - this.cap; tour = Math.atan2(Math.sin(tour), Math.cos(tour)); if (Math.abs(tour) > 2.6) tour = this.cap > 0 && this.cap < 1.57 ? Math.abs(tour) : -Math.abs(tour); // d'un flanc à l'autre, par devant
+    this.cap += tour * (1 - Math.exp(-15 * dt)); this.cap = Math.atan2(Math.sin(this.cap), Math.cos(this.cap));
     if (this.holding) { this.keep(dt); this.ghost = null; this.target = null; return; }
     if (!w.hero.canAct || w.inSnuff) { this.ghost = null; this.target = null; this.elan = null; return; }
     this.slots();
@@ -104,6 +118,7 @@ export class Hand {
     if (turn && (this.item || this.target)) w.did('rotR'); if (flip && (this.item || this.target)) w.did('flip');
     if (this.item) {
       const pose = this.pose[p.slot]!;
+      if (turn || flip) this.passages.tourne(MAIN, turn, flip);
       if (turn) { pose.yaw = (pose.yaw + turn + 16) % 16; w.sfx('item_rotate', p.pos, { of: this.item, gain: .5, rate: 1 + (pose.yaw % 4 === 0 ? .16 : 0) }); }
       if (flip) { pose.flip = ((pose.flip + 1) % 3) as Flip; w.sfx('item_flip', p.pos, { of: this.item, gain: .7 }); }
       if (this.envoi && (Math.hypot(inp.move.x, inp.move.y) > .15 || !this.chose(this.envoi))) this.envoi = null;
@@ -138,6 +153,8 @@ export class Hand {
   }
   private aimAt(t: Target | null) { if (!same(t, this.target)) this.target = t; }
 
+  /** Il regarde ce qu'il touche. Ce qui est déjà devant lui, même de biais, ne le fait pas pivoter : la lanterne qu'il tient bougerait pour rien. */
+  private regarde(q: Vec2) { const p = this.w.player, f = facingVec(p.facing), dx = q.x - p.pos.x, dy = q.y - p.pos.y, d = Math.hypot(dx, dy); if (this.w.hero.speed < 7 && d > 6 && dx * f.x + dy * f.y < d * .64) this.face(q); }
   private face(q: Vec2) { const p = this.w.player, dx = q.x - p.pos.x, dy = q.y - p.pos.y; p.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'e' : 'w') : dy > 0 ? 's' : 'n'; }
 
   /** Tourne, bascule, ou règle la flamme : ce que la molette fait à la chose. */
@@ -169,7 +186,7 @@ export class Hand {
   // ── sac ──
   private slots() {
     const w = this.w, p = w.player, inp = w.input;
-    const show = (i: number) => { p.slot = i; this.out = !!p.bag[i]; this.vise(); if (this.out) w.sfx('bag_open', p.pos, { of: p.bag[i] ?? undefined }); };
+    const show = (i: number) => { p.slot = i; this.out = !!p.bag[i]; this.vise(); const id = this.item; if (id) { w.sfx('bag_open', p.pos, { of: id }); const q = this.pose[i]!; this.passages.sac(id, q.yaw, q.flip, this.corps(id), true); } };
     (['slot1', 'slot2', 'slot3', 'slot4'] as const).forEach((a, i) => { if (inp.pressed(a)) { if (this.out && p.slot === i) this.stow(); else show(i); } });
     const d = (inp.pressed('slotNext') ? 1 : 0) - (inp.pressed('slotPrev') ? 1 : 0); if (!d) return;
     if (!this.out && p.bag[p.slot]) return show(p.slot);
@@ -231,7 +248,7 @@ export class Hand {
     for (const c of this.choses(ptr.view)) {
       const near = c.lack <= 0; if (mode !== 'any' && mode !== 'vu' && ((mode === 'near' && !near) || (c.t.kind !== 'hotspot' && c.t.kind !== 'brazier'))) continue;
       // le contour d'une chose lointaine n'est qu'une approximation : à montrer aussi bien, la plus proche l'emporte
-      const plein = mode === 'strict' || mode === 'vu'; let s = c.gap < (plein ? 5 : 15) - (near ? 0 : mode === 'strict' || (mode === 'vu' && (c.t.kind === 'hotspot' || c.t.kind === 'brazier')) ? 1 : 7) ? c.gap + (near ? 0 : 7) : !plein && near ? c.face : Infinity; if (same(c.t, this.target)) s -= 4; if (s < bs) { bs = s; best = c; }
+      const plein = mode === 'strict' || mode === 'vu'; let s = c.gap < (plein ? 5 : 15) - (near ? 0 : plein && c.t.kind === 'hotspot' ? LOIN.lieu : plein && c.t.kind === 'brazier' ? LOIN.feu : LOIN.tout) ? c.gap + (near ? 0 : LOIN.tout) : !plein && near ? c.face : Infinity; if (same(c.t, this.target)) s -= 4; if (s < bs) { bs = s; best = c; }
     }
     if (best && best.lack > 0) { this.beyond = best; return null; } return best?.t ?? null;
   }
@@ -270,11 +287,8 @@ export class Hand {
       for (const q of w.room.voids) if (inPoly(q, x, y) || polyDist(q, x, y) < Math.min(3, s.r * .6)) return null; // au bord du vide, il ne dépasse pas
       if (x < 4 || y < 4 || x > w.room.art.w - 4 || y > w.room.art.h - 2) return null;
     }
-    for (const o of w.objects) {
-      if (!o.visible) continue; if (crosses(w.models, { model: item, yaw, flip }, { x, y, z }, o)) return null; const t = shapeOf(w.models, o.model, o.flip); if (z >= o.pos.z + t.height - 2 || o.pos.z >= z + s.height) continue; // l'un au-dessus de l'autre
-      if (z > o.pos.z + 1 || isFlat(t) || isFlat(s)) continue;  // posé sur lui (assise), ou plat : on empile
-      if (Math.hypot(x - o.pos.x, y - o.pos.y) < (s.r + t.r) * .55) return null;
-    }
+    // rien ne traverse rien ; mais ce qui ne se touche pas peut se tenir tout contre : une arche juste derrière une table basse, dans les deux ordres
+    for (const o of w.objects) if (o.visible && crosses(w.models, { model: item, yaw, flip }, { x, y, z }, o)) return null;
     for (const b of w.braziers) if (Math.hypot(x - b.pos.x, y - b.pos.y) < 9 + s.r * .4 && z < fireZ(b)) return null;
     const l = w.lantern; if (!l.carried && Math.abs(l.pos.z - z) < 8 && Math.hypot(x - l.pos.x, y - l.pos.y) < 4 + s.r * .5) return null;
     for (const { state: q } of w.lampes.all) if (!q.carried && z < q.pos.z + NOTCH[q.notch] && Math.hypot(x - q.pos.x, y - q.pos.y) < 6 + s.r * .4) return null;
@@ -288,9 +302,9 @@ export class Hand {
   put(): PlacedObject | null {
     const w = this.w, p = w.player, item = this.item, g = this.ghost; if (!item || !g) return null;
     if (!g.ok) { this.refuse(g, item); return null; }
-    const { yaw, flip } = this.pose[p.slot]!, o = w.addObject(item, { x: g.x, y: g.y, z: g.z }, yaw, flip, { pickable: true });
+    const { yaw, flip } = this.pose[p.slot]!, de = this.tenu(item), cape = !this.carried(), o = w.addObject(item, { x: g.x, y: g.y, z: g.z }, yaw, flip, { pickable: true });
     this.cases.set(o.model as ItemId, p.slot); p.bag[p.slot] = null; this.out = false; this.ghost = null; this.last = o.uid; this.target = { kind: 'object', uid: o.uid };
-    w.did('use'); w.drop(o, 3); w.hero.play('place', .28); w.noise(o.pos, 40); w.level.onPlace?.(w, o); return o;
+    w.did('use'); this.regarde(o.pos); w.hero.play('place', .28, () => { if (w.object(o.uid)) w.landed(o); }); this.passages.pose(o, de, Math.max(.1, w.hero.gesture?.at ?? 0), cape); w.noise(o.pos, 40); w.level.onPlace?.(w, o); return o;
   }
 
   // ── agir ──
@@ -319,19 +333,20 @@ export class Hand {
   take(o: PlacedObject): boolean {
     const w = this.w, p = w.player, chez = this.cases.get(o.model as ItemId) ?? p.slot, i = p.bag[chez] === null ? chez : p.bag[p.slot] === null ? p.slot : p.bag.indexOf(null);
     if (i < 0) { w.bagFull(); w.hero.play('refuse', .3); return false; }
-    const id = o.model as ItemId; this.flights.push({ model: id, yaw: o.yaw, flip: o.flip, from: { ...o.pos }, t: 0 });
+    const id = o.model as ItemId;
     const on = w.surfaceUnder(o); w.removeObject(o.uid); p.bag[i] = id; p.slot = i; this.pose[i] = { yaw: o.yaw, flip: o.flip }; this.out = true; this.vise(); this.target = null; this.from = { ...o.pos };
-    w.hero.play('pick', .28, () => { w.sfx('item_take', o.pos, { of: id, on }); }); w.noise(o.pos, 25); w.burst('dust', { ...o.pos, z: o.pos.z + 1 }, 3); w.level.onPick?.(w, o); return true;
+    this.regarde(o.pos); w.hero.play('pick', .28, () => { w.sfx('item_take', o.pos, { of: id, on }); }); this.passages.prend(o, w.hero.gesture?.at ?? 0); w.noise(o.pos, 25); w.burst('dust', { ...o.pos, z: o.pos.z + 1 }, 3); w.level.onPick?.(w, o); return true;
   }
   /** Tourne ou bascule un objet posé, avec ce qu'il porte. */
   spin(o: PlacedObject, turn: number, flip: boolean) {
     const w = this.w; this.last = o.uid;
     if (turn) {
       const a = (turn * Math.PI) / 8, c = Math.cos(a), s = Math.sin(a);
-      for (const q of w.stackedOn(o)) { const dx = q.pos.x - o.pos.x, dy = q.pos.y - o.pos.y; q.pos.x = o.pos.x + dx * c - dy * s; q.pos.y = o.pos.y + dx * s + dy * c; q.yaw = (q.yaw + turn + 16) % 16; }
+      this.passages.tourne(o.uid, turn, false);
+      for (const q of w.stackedOn(o)) { this.passages.tourne(q.uid, turn, false, { ...o.pos }); const dx = q.pos.x - o.pos.x, dy = q.pos.y - o.pos.y; q.pos.x = o.pos.x + dx * c - dy * s; q.pos.y = o.pos.y + dx * s + dy * c; q.yaw = (q.yaw + turn + 16) % 16; }
       o.yaw = (o.yaw + turn + 16) % 16; w.sfx('item_rotate', o.pos, { of: o.model, on: w.surfaceUnder(o), rate: 1 + (o.yaw % 4 === 0 ? .16 : 0) }); w.noise(o.pos, 18);
     }
-    if (flip) { o.flip = ((o.flip + 1) % 3) as Flip; w.sfx('item_flip', o.pos, { of: o.model, on: w.surfaceUnder(o) }); w.noise(o.pos, 40); w.burst('dust', { ...o.pos, z: o.pos.z + 1 }, 3); }
-    w.hero.play('push_rotate', .25); w.settle();
+    if (flip) { this.passages.tourne(o.uid, 0, true); o.flip = ((o.flip + 1) % 3) as Flip; w.sfx('item_flip', o.pos, { of: o.model, on: w.surfaceUnder(o) }); w.noise(o.pos, 40); w.burst('dust', { ...o.pos, z: o.pos.z + 1 }, 3); }
+    this.regarde(o.pos); w.hero.play('push_rotate', .25); w.settle();
   }
 }

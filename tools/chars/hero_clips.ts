@@ -214,8 +214,23 @@ function boot(cap: number, running = false): Baked {
 const saisit = (): Act => ({ n: 28, fps: 15, events: { 19: 'main' }, pose: seq(28, REST, [
   [2, { npitch: 9, lean: 4.5, hz: 13.9 }], [3, { rx: -4.8, ry: 2.4, rz: 14 }], [8, { rx: -6.4, ry: 7.6, rz: 24.4, openR: .7, side: -2, twist: 4, npitch: 1, hz: 14.3 }, 'lin'], [14, { rx: -.4, ry: 10.6, rz: 36.8, side: -5, twist: 9, npitch: -13, lean: 2, hz: 14.9 }],
   [17, { rz: 36.4, npitch: -10 }], [19, { rx: .6, ry: 11, rz: 34, npitch: -4, lean: 5, side: -3.4 }, 'in'], [20, { rz: 34 }], [22, { hz: 14.1, lean: 6.4, npitch: 2, side: -2.6, rx: .6, ry: 11 }], [27, { lean: 5.6, npitch: -2, hz: 14.3 }]]) });
+/**
+ * La grande roue du lavoir, devant lui, au nord : elle le dépasse. La droite la tire vers le bas, la gauche la pousse vers le haut, et chacune revient en chercher un autre bout pendant que l'autre force.
+ * Une boucle = un demi-tour de roue (ROUE_PAR_BOUCLE) : c'est le lieu qui en règle la vitesse. Les mains sont calées pour un héros à 15 px devant le moyeu.
+ */
+const tourneRoue = (t: number): HeroPose => {
+  const main = (s: number, monte: boolean) => { s = ((s % 1) + 1) % 1; const k = s < .6 ? s / .6 : 1 - smooth(.6, 1, s), o = s < .6 ? 0 : Math.sin((s - .6) / .4 * Math.PI), a = lerp(66, -42, monte ? 1 - k : k) * deg; return { x: (11.4 - 2.4 * o) * Math.cos(a), y: 10 - 4 * o, z: 24 + (11.4 - 2 * o) * Math.sin(a) }; };
+  const D = main(t, false), G = main(t + .5, true), c = Math.cos(TAU * (t - .34)), late = Math.cos(TAU * (t - .44));
+  return { ...REST, hz: 12.8 - 1.1 * c, hx: -1.3 * c, hy: -.8, hroll: -5 * c, twist: 8 * Math.cos(TAU * (t - .1)), lean: 11 + 5 * c, side: -5 * c, npitch: -4 + 7 * late, nyaw: 6 * late, frx: -4.4, fry: -3.8, frp: 14, flx: 4, fly: 2.8, rx: -D.x, ry: D.y, rz: D.z, lx: G.x, ly: G.y, lz: G.z, openR: .95, openL: .95 };
+};
+/** Il lève les mains, elles se ferment sur le bois ; à la fin elles s'ouvrent, et la roue ne bouge plus sans lui. */
+const roue: Record<string, () => Act> = {
+  roue_prend: () => ({ n: 6, fps: 18, pose: seq(6, REST, [[2, { hz: 13.4, lean: -1, rx: -7.6, ry: 6, rz: 30, lx: 8.4, ly: 6, lz: 21, openR: .95, openL: .95 }], [5, tourneRoue(0), 'in']]) }),
+  roue_tourne: () => ({ n: 16, fps: 16, loop: true, gust: 8, pose: tourneRoue }),
+  roue_lache: () => ({ n: 10, fps: 15, pose: seq(10, tourneRoue(0), [[1, { hz: 12, lean: 15 }, 'out'], [3, { openR: .9, openL: .9, ry: 7, ly: 7, hz: 13.4, lean: 6 }], [6, { ...REST, lean: 7, hz: 13.8, npitch: 8 }], [9, REST]]) }),
+};
 /** Gestes d'un seul lieu : dans la planche 2, avec ce que l'écran titre n'attend pas. */
-export const gestesJobs = (): Jobs => ({ saisit_n: () => bake(saisit(), 'n') });
+export const gestesJobs = (): Jobs => ({ saisit_n: () => bake(saisit(), 'n'), ...Object.fromEntries(Object.entries(roue).flatMap(([k, a]) => [[`${k}_n`, () => bake(a(), 'n')], [`${k}_l_n`, () => bake(withL(a)('n'), 'n')]])) });
 
 export function heroJobs(): Jobs {
   const out: Jobs = {}; for (let h = 0; h < LEG_DIRS; h++) { out[`leg_${h}`] = () => boot(h / LEG_DIRS * TAU); out[`leg_run_${h}`] = () => boot(h / LEG_DIRS * TAU, true); }

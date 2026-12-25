@@ -54,8 +54,9 @@ export function TAS_FIGURE(x: number, z: number): boolean {
   return Math.abs(x - 14.4) < 3.9 && z > 3.4 && z <= 12.4;
 }
 
-export function tas_puits(): VoxelModel {
-  const s = new Sculpt('tas_puits', 71);
+/** Sans `cloche` : le même tas, juste avant que le corbeau y lâche la sienne (src/levels/puits.cloche.ts). */
+export function tas_puits(cloche = true): VoxelModel {
+  const s = new Sculpt(cloche ? 'tas_puits' : 'tas_puits_avant', 71);
   const L = TAS_LAMP, len = Math.hypot(L.x, L.y), qx = L.x / len, qy = L.y / len;
   // repère de la lampe : e = vers la droite vue de la flamme, q = vers la flamme
   const P = (e: number, q: number, w: number): P3 => [e * qy + q * qx, -e * qx + q * qy, w];
@@ -99,7 +100,11 @@ export function tas_puits(): VoxelModel {
   s.fill([-16, -16, 6], [16, 16, 10], verre, (u, v, w) => Math.max(Math.abs(E(u, v) - 6.6), Math.abs(Q(u, v) - 11)) < 1.8 ? .55 : -1);
   // un bout d'écharpe, et la clochette que le corbeau vient de lâcher
   s.tube([P(-2.6, -9, 19), P(-3.4, -7, 15), P(-3.2, -4, 12), P(-3, -1, 11)], 1.05, rouge, .6);
-  s.lathe(bu, bv, 8, 12, w => w > 11 ? .9 : 2.6 - (w - 8) * .4, or, .7);
+  if (cloche) {
+    // lèvre évasée, panse, épaule, et l'anse par où un bec la prend
+    s.lathe(bu - .6, bv, 8, 13.4, w => w < 9 ? 3 : w < 12 ? 2.3 - (w - 9) * .12 : w < 12.8 ? 1.7 : .9, or, (u, _v, w) => { const k = u - bu + .6; return w < 8.7 ? .1 : (w < 9.6 ? .5 : .62) + (k > -1.6 && k < -.4 ? .34 : k > 1 ? -.34 : 0) - (w > 12.4 ? .3 : 0); });
+    s.tube([[bu - 1.6, bv + .5, 13], [bu - 1.9, bv + .5, 14.6], [bu - .6, bv + .5, 15.8], [bu + .7, bv + .5, 14.6], [bu + .4, bv + .5, 13]], .5, or, .45);
+  }
 
   viser(s, {
     cast, allowed: (x, z) => z < .5 ? x >= -9.6 && x <= 9.2 : TAS_FIGURE(x, z), wanted: TAS_FIGURE, x0: -11, x1: 19, z1: 38, step: .012 / K,

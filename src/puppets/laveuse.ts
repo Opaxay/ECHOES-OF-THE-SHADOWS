@@ -40,9 +40,9 @@ const anims: Record<string, Anim> = {
   // Elle ne chasse personne : elle dit « derrière toi ». La main à la bouche, puis le bras par-dessus lui, et la tête qui va de l'un à l'autre ; l'autre main l'appelle, paume ouverte. Il ne se tourne pas : le bras retombe.
   previent: cles(7.6, false, [
     [0, { tete: 10 }], [0.3, { bust: -7, dos: 4, cou: 2, tete: -4, ep: 2, m2x: 4.4, m2y: 3.4, a2: -150, o2: 0.5, k2: 1, by: 25.2 }, 'choc'], [0.95, { bust: -5, tete: -3, ep: 1.4, m2x: 4.4, m2y: 3.4, m1x: 2.6, m1y: -16.4 }],
-    [1.35, { m2x: 10.4, m2y: -12.4, a2: 20, o2: 1, k2: 0.4, bust: 14, dos: 9, tete: 22, ep: 0, f1x: 2, f1y: 1.6 }], [1.5, { f1x: 6.4, f1y: 0, bx: 2, by: 24.6 }], [1.55, { m1x: 8, m1y: -4, a1: -10, k1: 0.6, o1: 0.13 }], [1.85, { m1x: 16.4, m1y: -2.6, a1: 24, k1: 0.2, o1: 0.13, doigt: 1, tete: 6, bust: 17 }, 'choc'],
-    [2.5, { m1x: 16, m1y: -3, tete: 7 }], [2.75, { tete: 28, m2x: 9.6, m2y: -11 }], [2.95, { m2x: 10.4, m2y: -14 }, 'choc'], [3.15, { m2y: -11 }], [3.35, { m2x: 10.4, m2y: -14, tete: 29 }, 'choc'], [3.5, { m1x: 15, m1y: -3.4 }],
-    [3.75, { tete: 5, m1x: 17, m1y: -2, bust: 21, bx: 3 }, 'choc'], [4.6, { tete: 5, m1x: 16.6, m1y: -2.6, bust: 20 }], [4.9, { tete: 28, doigt: 1 }], [5.2, { m1x: 15, m1y: -5, a1: 24, m2x: 10.4, m2y: -13, o2: 1 }],
+    [1.35, { m2x: 12, m2y: -10, a2: 20, o2: 1, k2: 0.4, bust: 9, dos: 8, tete: 20, ep: 0, f1x: 2, f1y: 1.6 }], [1.5, { f1x: 7, f1y: 0, bx: 3, by: 25 }], [1.55, { m1x: 8, m1y: -6, a1: -10, k1: 0.6, o1: 0.13 }], [1.85, { m1x: 17.6, m1y: 2.6, a1: 2, k1: 0.1, o1: 0.13, doigt: 1, tete: 0, bust: 3, dos: 5, cou: -4, bx: 4, by: 25.6 }, 'choc'],
+    [2.5, { m1x: 17.2, m1y: 2.2, tete: 1, cou: -4 }], [2.75, { tete: 26, cou: 8, m2x: 11, m2y: -10 }], [2.95, { m2x: 12, m2y: -13 }, 'choc'], [3.15, { m2y: -10 }], [3.35, { m2x: 12, m2y: -13, tete: 27 }, 'choc'], [3.5, { m1x: 16.4, m1y: 1.8, cou: 8 }],
+    [3.75, { tete: 0, cou: -4, m1x: 18, m1y: 3, bust: 6, bx: 5.4 }, 'choc'], [4.6, { tete: 0, cou: -4, m1x: 17.6, m1y: 2.6, bust: 5, dos: 5, k1: 0.1 }], [4.9, { tete: 26, cou: 8, doigt: 1 }], [5.2, { m1x: 15.6, m1y: 1, a1: 10, m2x: 12, m2y: -12, o2: 1 }],
     [6.3, { m1x: 5, m1y: -15.4, a1: 20, k1: 1, o1: 0.4, doigt: 0, m2x: 5, m2y: -15, a2: 10, o2: 0.3, k2: 1, bust: 8, bx: 1, tete: 26 }], [7.6, { bust: 6, dos: 12, tete: 31, cou: 11, bx: 1, by: 24.8, f1x: 6.4 }],
   ], { fondu: 0.25, evts: [{ t: 0.28, nom: 'voit' }, { t: 1.8, nom: 'montre' }] }),
   recule: cles(2.6, false, [

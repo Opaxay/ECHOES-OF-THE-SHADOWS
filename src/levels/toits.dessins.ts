@@ -51,8 +51,15 @@ export function fentes(i: number): DrawSprite {
 // ───── l'ombre devenue bois ─────
 /** Ce qu'il y a d'échelle sur le drap de la corde `i` : bas et haut, en px au-dessus du toit. */
 export const etendue = (i: number) => { const c = CORDES[i]!; return { z0: Math.max(0, c.pied), z1: Math.min(c.drap.z1, c.pied + P.echelle.h) }; };
+/** Est-ce du bois, `u` px à droite de l'axe et `z` px au-dessus de son bas ? */
+const LARGE = P.echelle.demi, bois = (i: number) => { const { z0, z1 } = etendue(i), bas = Math.round(z0), h = Math.round(z1) - bas, pied = CORDES[i]!.pied; return { bas, h, noir: (u: number, z: number) => { const a = Math.abs(u), q = ((z + bas - pied + 6) % 12 + 12) % 12; return z >= 0 && z < h && (a <= LARGE && a > LARGE - 4 || a <= LARGE && (q < 1.5 || q > 10.5)); } }; };
+const teinte = (ici: boolean, bord: boolean): Point | null => (ici ? { c: [9, 6, 20] } : bord ? { c: [255, 186, 92], e: .85 } : null);
 /** Noire et bordée d'or, un doigt en avant du tissu : elle ne tient plus à lui. */
 export const OMBRES: readonly DrawSprite[] = CORDES.map((c, i) => {
-  const { z0, z1 } = etendue(i), bas = Math.round(z0), h = Math.round(z1) - bas, large = P.echelle.demi, noir = (u: number, z: number) => { const a = Math.abs(u), q = ((z + bas - c.pied + 6) % 12 + 12) % 12; return z >= 0 && z < h && (a <= large && a > large - 4 || a <= large && (q < 1.5 || q > 10.5)); };
-  return { frame: image(large * 2 + 5, h, (x, z) => { const u = x - large - 2; if (noir(u, z)) return { c: [9, 6, 20] }; return noir(u - 1, z) || noir(u + 1, z) ? { c: [255, 186, 92], e: .85 } : null; }), x: Math.round(c.axe), y: c.y + 2, z: bas, alpha: 0 };
+  const { bas, h, noir } = bois(i); return { frame: image(LARGE * 2 + 5, h, (x, z) => { const u = x - LARGE - 2; return teinte(noir(u, z), noir(u - 1, z) || noir(u + 1, z)); }), x: Math.round(c.axe), y: c.y + 2, z: bas, alpha: 0 };
+});
+/** La dernière, trop courte : elle bascule sur son montant gauche et se couche au pied du drap. Même ancre que l'image debout. */
+export const BASCULE: readonly Frame[] = Array.from({ length: 7 }, (_, n) => {
+  const { h, noir } = bois(2), g = h + 6, a = (n + 1) / 7 * 1.5, c = Math.cos(a), s = Math.sin(a), ici = (X: number, z: number) => noir(X * c + z * s - LARGE, -X * s + z * c);
+  return image(g + LARGE * 2 + 4, h + 10, (x, z) => { const X = x - g; return teinte(ici(X, z), ici(X - 1, z) || ici(X + 1, z)); }, g + LARGE);
 });

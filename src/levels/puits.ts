@@ -5,7 +5,8 @@
 import type { DrawSprite, Light, PlacedObject, Rect, Vec2 } from '../core/types';
 import type { Level, Script, World } from './api';
 import { Chien, type Disque } from './puits.chien';
-import { CLOCHETTE, TACHE, echelle } from './puits.dessins';
+import { Clochette } from './puits.cloche';
+import { TACHE, echelle } from './puits.dessins';
 import { ECHO_BALLE, ECHO_ECHELLE, pendant } from './puits.echos';
 import { PUITS, PUITS_GEO as G } from './puits.room';
 import { Silences } from './puits.silences';
@@ -99,27 +100,30 @@ export default function puits(): Level {
   // ───── réveil ─────
   function* jusque(f: () => boolean, s: number): Script { for (let t = 0; t < s && !f(); t += PAS) yield 0; }
   function* reveil(): Script {
-    const p = w.player, t = S.tas_puits!, haut = 20, tinte: DrawSprite = { frame: CLOCHETTE, x: 0, y: 0, z: 0, alpha: 0 };
+    const p = w.player, t = S.tas_puits!;
     jouer('silence', .1); p.frozen = true; p.anim = 'wake'; p.animSpeed = 0; w.camera.focus = { x: 368, y: 60 }; w.camera.snap();
     yield 1.1; w.audio.sfx('drip', { x: 330, y: 250, gain: .9 }); yield 1.5; w.audio.sfx('drip', { x: 420, y: 270, gain: .7, rate: .85 }); yield 1.1; w.audio.sfx('drip', { ...S.hero!, gain: 1, rate: 1.1 }); yield .5;
     // du jour lointain jusqu'au fond
     w.run(w.fade(0, 4.5)); yield 2.2; yield* pendant(5.5, k => { w.camera.focus = { x: 368, y: 60 + 146 * k * k * (3 - 2 * k) }; }); yield .8;
-    w.crow({ x: t.x + 4, y: t.y + 1 }, { z: haut, seconds: 5.2 }); w.extraSprites.push(tinte);
-    const porte = () => { const c = w.crowAt; if (c) Object.assign(tinte, { x: Math.round(c.x + c.facing * 6), y: c.y + 2, z: Math.round(c.z + 4), alpha: 1 }); };
-    yield* jusque(() => { porte(); const c = w.crowAt; return !c || (c.z <= haut + .5 && Math.abs(c.x - t.x - 4) < 1); }, 5); yield* pendant(1.5, porte);
-    const z0 = tinte.z!; yield* pendant(.22, k => { tinte.z = z0 - 8 * k * k; }); w.audio.sfx('bell', { ...t, gain: .8, rate: 1.7 }); w.audio.sfx('bell', { ...t, gain: .2, rate: 1.7, delay: .46 }); w.extraSprites = w.extraSprites.filter(q => q !== tinte);
+    // il se pose sur la houlette de la vieille lanterne, le bec au-dessus du seau renversé
+    const cloche = new Clochette({ x: t.x + 4, y: t.y + 12, z: 15 }); let ouvert = false; w.crow({ x: t.x + 10, y: t.y + 11 }, { z: 25, facing: -1, seconds: 5.6, held: (bec, dt) => cloche.tenue(bec, dt), drop: 1.5, onDrop: () => { ouvert = true; cloche.lacher(); w.extraSprites.push(cloche.dessin); } });
+    yield* jusque(() => ouvert, 9);
+    while (ouvert && !cloche.posee) { if (cloche.step(PAS)) { w.audio.sfx('bell', { ...t, gain: .8, rate: 1.7 }); w.audio.sfx('bell', { ...t, gain: .2, rate: 1.7, delay: .46 }); } yield 0; }
+    tasser(); yield* pendant(.4, k => { cloche.dessin.alpha = 1 - k; }); w.extraSprites = w.extraSprites.filter(q => q !== cloche.dessin);
     // il regarde ce qu'il a fait. Il s'en va. Plus rien.
     yield* jusque(() => !w.crowAlive, 9); yield 2.8;
     p.animSpeed = 1; yield 6.7; p.anim = 'look_up'; yield 1.5; p.anim = null; yield .4;
   }
+  /** La clochette est sur le tas : elle n'en bougera plus. */
+  function tasser() { const o = w.objects.find(q => q.model === 'tas_puits_avant'); if (o) { w.removeObject(o.uid); w.addObject('tas_puits', o.pos); } }
   function debout() {
-    const p = w.player; intro = false; p.frozen = false; p.anim = null; p.animSpeed = 1; p.facing = 's'; w.camera.focus = null; w.extraSprites = [tache, vraie]; jouer('puits', 7); w.checkpoint('reveil');
+    const p = w.player; tasser(); intro = false; p.frozen = false; p.anim = null; p.animSpeed = 1; p.facing = 's'; w.camera.focus = null; w.extraSprites = [tache, vraie]; jouer('puits', 7); w.checkpoint('reveil');
   }
   /** Garder une touche enfoncée noircit l'image, puis saute au réveil. La relâcher rend la scène. */
   function passer(dt: number) {
     const tient = (['use', 'confirm', 'cancel', 'bell', 'lantern'] as const).some(a => w.input.held(a)); tenue = tient ? tenue + dt : Math.max(0, tenue - dt * 3);
     w.post.vignette = .35 + tenue * .6; if (tenue < 1) return;
-    intro = false; arrete(); w.run((function* (): Script { yield* w.fade(1, .25); w.post.vignette = .35; debout(); w.camera.snap(); yield* w.fade(0, 1); })());
+    intro = false; arrete(); w.run((function* (): Script { yield* w.fade(1, .25); w.post.vignette = .35; w.crow(null); debout(); w.camera.snap(); yield* w.fade(0, 1); })());
   }
 
   /**
@@ -186,7 +190,7 @@ export default function puits(): Level {
       w = monde; const p = w.player, f = w.flags; if (point === 'remonte') f.puits_echelle = f.puits_ami = 1; if (point === 'ami') f.puits_ami = 1;
       const ami = !!f.puits_ami, debut = point !== 'ami' && point !== 'remonte';
       for (const id of OBJETS) if (!p.bag.includes(id)) w.addObject(id, { ...S[id]!, z: 0 }, ...(POSE[id] ?? [0, 0]), { pickable: ami });
-      w.addObject('tas_puits', { ...S.tas_puits!, z: 0 }); w.braziers.push({ id: 'bougie', model: 'bougie', pos: { ...S.bougie! }, lit: false, radius: 112 });
+      w.addObject(point === 'start' ? 'tas_puits_avant' : 'tas_puits', { ...S.tas_puits!, z: 0 }); w.braziers.push({ id: 'bougie', model: 'bougie', pos: { ...S.bougie! }, lit: false, radius: 112 });
       silences = new Silences(w); if (!ami) silences.garder();
       chien = new Chien(w, {
         foyer: S.chien!.x, echelle: G.ladder.x, x: S.chien!.x, ami,

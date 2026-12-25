@@ -4,8 +4,9 @@
  */
 import { HORIZON, SOLEIL_ECRAN as S } from '../../src/levels/cour.room';
 import { hex } from '../paint/kit';
-import { BAYER, CIEL, GENS_LOIN, OMBRE, PLAINE, Toile, VILLE, baie, clocher, debout, feu, fourmi, linge, maison, passerelle } from './dehors';
+import { BAYER, CIEL, OEIL, OMBRE, PLAINE, Toile, VILLE, baie, clocher, feu, linge, maison, passerelle } from './dehors';
 import type { Quartier } from './dehors';
+import { rue, yeux } from './dehors.gens';
 import { clamp01, fbm, noise, rng, smooth } from './seuil.brushes';
 
 const HAUT = 170, MONTE = 134 - HORIZON;
@@ -51,8 +52,8 @@ export function loin(): Toile {
     for (let x = a; x < b;) {
       const w = R.int(9, 19), bout = cote < 0 ? smooth(44, 0, b - x) : smooth(44, 0, x - a), h = Math.round(R.range(13, 23) * (1 - bout * .45)); if (R.chance(.06)) { x += R.int(3, 6); continue; }
       maison(q, Math.round(x), yb, w, h, { toit: R.pick(['plat', 'tuile', 'plat', 'tuile', 'dome'] as const) });
-      for (let i = 2; i < w - 3; i += R.int(3, 5)) if (R.chance(.6)) for (let j = 0; j < 3; j++) t.ton(x + i, yb - h + 3 + j, VILLE, .16, .2);
-      for (let i = 1; i < w - 2; i += R.int(2, 5)) if (R.chance(.6)) fourmi(t, Math.round(x + i), yb - 1, R, VILLE[1]!, .08); x += w + (R.chance(.2) ? 1 : 0);
+      for (let i = 2; i < w - 3; i += R.int(3, 5)) if (R.chance(.7)) { for (let j = 0; j < 3; j++) t.ton(x + i, yb - h + 3 + j, VILLE, .16, .2); if (R.chance(.16)) t.px(x + i, yb - h + 4, OEIL); }
+      x += w + (R.chance(.2) ? 1 : 0);
     }
     for (let x = Math.round(a); x < b; x++) for (let j = 0; j < 5; j++) t.ton(x, yb + j, VILLE, feu(q, x, yb) - .08 + (j === 0 ? .3 : 0) - (x % 9 > 1 && x % 9 < 7 && j > 1 ? .2 : 0), .3);
   }
@@ -67,12 +68,13 @@ export function milieu(): Toile {
     const a = cote < 0 ? -10 : bout, b = cote < 0 ? bout : 640; let avant: { x: number; w: number; y0: number } | null = null;
     for (let x = a; x < b;) {
       const w = Math.min(R.int(24, 42), Math.max(18, b - x)), pres = cote < 0 ? smooth(80, 0, b - x - w) : smooth(80, 0, x - a), H = Math.round(R.int(h[0], h[1]) * (1 - pres * .35)), X = Math.round(x), m = maison(q, X, yb, w, H, { toit: R.pick(['plat', 'tuile', 'plat', 'dome', 'tuile'] as const) });
-      for (let i = 4; i < w - 8; i += R.int(9, 13)) baie(q, X + i, m.y0 + R.int(6, 9), 5, 7, R.pick([0, 1, 1, 2] as const));
+      for (let i = 4; i < w - 8; i += R.int(9, 13)) { const g = R.pick([0, 0, 1, 2] as const), Y = m.y0 + R.int(6, 9); baie(q, X + i, Y, 5, 7, g); if (g === 0 && R.chance(.6)) yeux(t, X + i + 1, Y + 3); }
       if (R.chance(.7)) { const c = X + R.int(4, w - 6), k = R.int(5, 10); for (let j = 0; j < k + 6; j++) for (let i = 0; i < 4; i++) t.ton(c + i, m.y0 - k + j - 4, VILLE, feu(q, c, m.y0) - .1 + (i === (m.cote > 0 ? 3 : 0) ? .3 : 0), .3); for (let i = -1; i < 5; i++) t.ton(c + i, m.y0 - k - 5, VILLE, feu(q, c, m.y0) + .2, .2); }
-      if (avant && Math.abs(avant.y0 - m.y0) < 14 && R.chance(.5)) linge(q, avant.x + (avant.w >> 1), avant.y0 - 5, X + (w >> 1), m.y0 - 5, 1); else if (avant && R.chance(.3)) passerelle(q, avant.x + avant.w - 3, X + 3, Math.max(avant.y0, m.y0) + 3, 1);
-      for (let i = R.int(2, 6); i < w - 8; i += R.int(7, 14)) debout(t, X + i, yb - 1, R.pick(GENS_LOIN), R.chance(.3), R.chance(.5)); avant = { x: X, w, y0: m.y0 }; x += w + (R.chance(.3) ? 2 : 0);
+      if (avant && Math.abs(avant.y0 - m.y0) < 14 && R.chance(.5)) linge(q, avant.x + (avant.w >> 1), avant.y0 - 5, X + (w >> 1), m.y0 - 5, 1); else if (avant && R.chance(.3)) passerelle(q, avant.x + avant.w - 8, X + 8, Math.max(avant.y0, m.y0) + 3, 1);
+      avant = { x: X, w, y0: m.y0 }; x += w + (R.chance(.3) ? 2 : 0);
     }
     for (let x = Math.round(a); x < b; x++) for (let j = 0; j < 9; j++) t.ton(x, yb + j, VILLE, feu(q, x, yb) - .06 + (j === 0 ? .32 : j === 1 ? .1 : 0) - (x % 17 > 2 && x % 17 < 14 && j > 2 ? .24 : 0), .3);
+    rue(t, R, Math.max(0, a), Math.min(t.w, b), () => yb - 1, q.sx, 130);
   };
   clocher(q, 176, 140, 20, 78); rang(-1, 134, 214, [34, 48]); rang(1, 130, 402, [32, 46]); clocher(q, 448, 150, 18, 70);
   rang(-1, 160, 268, [28, 36]); rang(1, 158, 352, [26, 36]); rang(-1, 196, 330, [26, 34]); rang(1, 196, 326, [26, 34]);

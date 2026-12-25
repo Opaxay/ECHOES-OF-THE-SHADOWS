@@ -3,7 +3,7 @@
  * Ce fichier tient l'état et l'ordre des choses ; chaque comportement vit dans son module.
  */
 import { DT, VIEW_H, VIEW_W, type Action, type AudioEngine, type DrawSprite, type Flip, type FloorMat, type Input, type ItemId, type Light, type MusicId, type Occluder, type PlacedObject, type PropId, type Puppet, type Rect, type RoomDef, type SaveData, type Scene, type Screen, type SfxId, type SfxOpts, type SpriteSet, type Vec2, type Vec3 } from '../core/types';
-import type { Appel, AttelageDef, BrazierState, BurstKind, EchoScene, Hotspot, Lamp, Lantern, Level, LevelId, MarcheurDef, Player, RondeDef, Script, ShapeId, Watcher, World } from '../levels/api';
+import type { Appel, AttelageDef, BrazierState, BurstKind, CrowOpts, EchoScene, Hotspot, Lamp, Lantern, Level, LevelId, MarcheurDef, Player, RondeDef, Script, ShapeId, Watcher, World } from '../levels/api';
 import type { CharId, CharSet } from '../art/chars';
 import { PUPPET_ANIMS, updatePuppet } from '../puppets/index';
 import { type Feuille, feuilleMuette } from '../ui/feuille';
@@ -306,7 +306,7 @@ export class GameWorld implements World {
     const block = this.occluders.find(q => this.low(q) && Math.abs(q.z1 - z) < 2 && (q.kind === 'box' ? x >= q.x0 && x <= q.x1 && y >= q.y0 && y <= q.y1 : Math.hypot(x - q.x, y - q.y) <= q.r));
     return block && block.z0 < 2 && floor !== 'wood' ? 'stone' : 'wood';
   }
-  private landed(o: PlacedObject) { this.sfx(this.falling.delete(o.uid) ? 'item_drop' : 'item_put', o.pos, { of: o.model, on: this.surfaceUnder(o) }); this.burst('dust', { ...o.pos, z: o.pos.z + 1 }, 4); }
+  landed(o: PlacedObject) { this.sfx(this.falling.delete(o.uid) ? 'item_drop' : 'item_put', o.pos, { of: o.model, on: this.surfaceUnder(o) }); this.burst('dust', { ...o.pos, z: o.pos.z + 1 }, 4); }
   stackedOn(o: PlacedObject) { const s = shapeOf(this.models, o.model, o.flip); return this.objects.filter(q => q !== o && q.pos.z > o.pos.z + 1 && q.pos.z <= o.pos.z + s.height + 1 && Math.hypot(q.pos.x - o.pos.x, q.pos.y - o.pos.y) < s.reach); }
   /** Ce qui n'est plus soutenu tombe, du plus bas au plus haut. */
   settle() { for (const o of [...this.objects].sort((a, b) => a.pos.z - b.pos.z)) { if (o.pos.z < 1 || !this.meta.get(o.uid)?.pickable) continue; const z = this.supportFor(o.pos.x, o.pos.y, o); if (z < o.pos.z - 1) { this.drop(o, o.pos.z - z); o.pos.z = z; } } }
@@ -369,7 +369,7 @@ export class GameWorld implements World {
   get inEcho() { return this.echoOf !== null; }
   get inSnuff() { return this.snuffing.active; }
   get crowAlive() { return this.crowBird.alive; }
-  get crowAt() { const { alive, x, y, z, facing, carrying } = this.crowBird; return alive ? { x, y, z, facing, carrying } : null; }
+  get crowAt() { const { alive, x, y, z, facing, carrying, bec } = this.crowBird; return alive ? { x, y, z, facing, carrying, bec } : null; }
   get held() { return this.hand.held(); }
   get aimed() { return this.hand.aimed(); }
   get aimedShown() { return this.hand.shown; }
@@ -404,7 +404,9 @@ export class GameWorld implements World {
   shakeAt(power: number, seconds: number, at?: Vec2) { const k = at ? clamp(1.15 - dist(at, this.player.pos) / 260, 0, 1) : 1; if (power * k > .3) this.camera.shake(power * k, seconds); }
 
   private ring() {
-    const p = this.player; if (!p.hasBell || p.frozen || this.bellCool > 0 || this.inEcho || this.inSnuff || this.hero.busy || this.hand.holding) return;
+    const p = this.player; if (!p.hasBell || p.frozen || this.inEcho || this.inSnuff || this.hero.busy || this.hand.holding) return;
+    // le bronze vibre encore : il ne donne qu'un tintement étouffé, que personne n'entend, mais l'appui a répondu
+    if (this.bellCool > 0) { this.sfx('bell', p.pos, { gain: .1, rate: 1.9 }); return; }
     this.did('bell'); this.bellCool = 1.1; const at = { ...p.pos }; this.watcherAI.hear(at, 520);
     this.hero.play('bell', .7, () => {
       this.hushes.lift(); this.sfx('bell', at); this.sons.ring({ ...p.pos, z: p.z + OREILLE }); for (const q of this.rondes) if (q.def.bell !== false) q.restart(); for (const q of this.attelages) if (q.def.bell !== false) q.hear(at); this.call('bell', at); this.input.rumble(0, .35, 160);
@@ -490,12 +492,13 @@ export class GameWorld implements World {
     if (t?.kind === 'hotspot') { const k = this.hotspots.find(q => q.id === t.id); if (k?.hint) this.hint('use', { x: k.x, y: k.y, z: p.z + 40 }); }
     if (t?.kind === 'brazier') { const b = this.braziers.find(q => q.id === t.id); if (b) this.hint('use', { x: b.pos.x, y: b.pos.y, z: fireZ(b) + 14 }); }
     if (p.hasLantern && l.lit && this.watchers.some(v => v.state !== 'dort' && v.state !== 'script' && dist(v.pos, p.pos) < 210)) { this.hint('veil'); return; }
-    // une longue marche tranquille : le moment de montrer qu'on peut courir. Deux fois au plus dans toute la partie.
+    // une longue marche tranquille : le moment de montrer qu'on peut courir. Deux fois au plus dans toute la partie ; jamais à portée d'un gardien, où l'on lirait « cours ! »
+    if (this.watchers.some(v => dist(v.pos, p.pos) < 280)) { this.stroll = this.nudge = 0; return; }
     if (this.hero.running) this.stroll = this.nudge = 0; else if (this.hero.speed > 60) this.stroll += DT;
     if (this.stroll > 9 && !this.done.has('sprint') && (this.flags.vu_course ?? 0) < 2) { this.stroll = 0; this.nudge = 5; this.flags.vu_course = (this.flags.vu_course ?? 0) + 1; }
     if (this.nudge > 0) { this.nudge -= DT; this.hint('sprint'); }
   }
-  crow(at: Vec2, opts: Parameters<World['crow']>[1] = {}) { this.crowBird.summon(at, opts); }
+  crow(at: Vec2 | null, opts: CrowOpts = {}) { if (at) this.crowBird.summon(at, opts); else this.crowBird.clear(); }
   sketch(id: string) { if (this.journal.includes(id)) return; this.journal.push(id); this.sfx('journal_sketch', undefined, { gain: .6 }); }
   /**
    * Plus rien de ce qu'il porte ne servira : le sac se vide, et ce qui reste dans le lieu n'est plus que du décor.
@@ -509,7 +512,7 @@ export class GameWorld implements World {
   }
   kept(id: ItemId) { return this.player.bag.includes(id) || !!this.flags['garde_' + id]; }
   checkpoint(id: string) { this.checkpointId = id; this.deps.onSave?.({ version: 1, level: this.level.id, checkpoint: id, ...this.progress() }); }
-  snuff(by?: Watcher) { if (by && this.level.onCaught?.(this, by)) return; this.snuffing.start(by); }
+  snuff(by?: Watcher) { if (by && this.level.onCaught) { by.facing = this.player.pos.x < by.pos.x ? -1 : 1; if (this.level.onCaught(this, by)) return; } this.snuffing.start(by); }
   releaseHeroFade() { const w = this; this.system.run((function* (): Script { while (w.heroFade > 0) { w.heroFade = Math.max(0, w.heroFade - DT / .5); yield 0; } })()); }
   prepare(level: LevelId, checkpoint = 'start') { this.deps.onPrepare?.(level, checkpoint); }
   heroFrame(clip: string) { const f = this.chars?.hero[clip]?.frames; return f?.[f.length - 1] ?? null; }
@@ -545,6 +548,6 @@ const CARRY = 14;
 const PASSAGERS = 8;
 const STEP = new Set<ItemId | PropId>(['balle', 'manteau', 'cerfvolant', 'poupee', 'tas_puits', 'bougie', 'drap', 'grand_manteau', 'chapeau', 'lampe_fenetre', 'cloche_petite', 'habit', 'chale', 'bobine', 'veilleuse']);
 const SOFT = new Set<ItemId | PropId>(['manteau', 'poupee', 'cerfvolant', 'tas_puits', 'drap', 'grand_manteau', 'chapeau', 'habit', 'chale', 'cape_theatre', 'grand_cerfvolant']), HARD = new Set<ItemId | PropId>(['seau', 'cruche', 'pot', 'cage']);
-const PROPS = new Set<ItemId | PropId>(['poupee', 'panier', 'patere', 'tas_puits', 'brasero', 'roue', 'cruche', 'bougie', 'echelle_toit', 'barque', 'tas_barque', 'lampe_fenetre', 'tas_niche', 'cloche_petite', 'chale', 'chariot', 'ratelier', 'grille', 'grille_trou', 'grille_tordue', 'tas_lampiste', 'tas_fondeur', 'lampe_rampe', 'lampe_rampe_mi', 'lampe_rampe_haut', 'geant_bois', 'ailes_bois', 'maison_poupee', 'maison_sans_enfant', 'maison_ombre', 'maison_murs']);
+const PROPS = new Set<ItemId | PropId>(['poupee', 'panier', 'patere', 'tas_puits', 'tas_puits_avant', 'brasero', 'roue', 'cruche', 'bougie', 'echelle_toit', 'barque', 'tas_barque', 'lampe_fenetre', 'tas_niche', 'cloche_petite', 'chale', 'chariot', 'ratelier', 'grille', 'grille_trou', 'grille_tordue', 'tas_lampiste', 'tas_fondeur', 'lampe_rampe', 'lampe_rampe_mi', 'lampe_rampe_haut', 'geant_bois', 'ailes_bois', 'maison_poupee', 'maison_sans_enfant', 'maison_ombre', 'maison_murs']);
 
 export const createWorld = (deps: WorldDeps) => new GameWorld(deps);

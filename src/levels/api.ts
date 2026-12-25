@@ -116,6 +116,19 @@ export interface Marcheur { readonly id: string; at: Vec2; /** 0 de dos .. 1 fac
 /** Scène d'écho : jouée par des marionnettes pendant que le présent s'étouffe. */
 export interface EchoScene { id: string; at: Vec2; r: number; once?: boolean; play(w: World): Script; /** croquis ajoutés au carnet à la fin */ sketches?: string[] }
 
+/** Ce que le lieu met lui-même au bec du corbeau : appelé après chaque pas de l'oiseau, avec la pointe du bec au pixel où elle est peinte. */
+export type Held = (bec: Vec3, dt: number) => DrawSprite | DrawSprite[] | null;
+/**
+ * LE CORBEAU. Il entre par le bord le plus proche, se pose là, reste `seconds`, repart droit devant lui. Rappelé pendant qu'il est là, il vole jusqu'à la nouvelle place ; à la même place, il change seulement d'avis (seconds: .05 = pars).
+ * 'manteau' est lourd : il vole plus lentement, et tout se fait avec de vrais gestes.
+ */
+export interface CrowOpts {
+  carrying?: ItemId; /** au bec, dessiné par le lieu */ held?: Held; seconds?: number; /** hauteur du perchoir */ z?: number; /** déjà posé, sans arrivée */ perched?: boolean; /** dans quel sens il arrive */ facing?: 1 | -1;
+  /** il vient le prendre par terre, en `at` : `carrying` ou `held` n'est à lui qu'à 'prise', où la chose doit quitter le monde (le manteau s'en va tout seul). Avant, pour le manteau : 'mord' la manche, 'cede' */ take?: (quand: 'mord' | 'cede' | 'prise') => void;
+  /** lâche ce qu'il tient, tout de suite ou tant de secondes après s'être posé. Le manteau, il le pose en vol, debout, en `at` */ drop?: boolean | number; /** le bec vient de s'ouvrir */ onDrop?: (bec: Vec3) => void; /** soulagé, il va se percher là */ then?: Vec3;
+  /** il ne se pose pas : arrivé là, on ne le voit plus (un trou noir) */ vanish?: boolean; /** posé, il fixe ce point et plus jamais nous */ stare?: Vec2; /** il y vole de là où il est (c'est aussi ce qu'il fait sans qu'on le dise) */ hop?: boolean;
+}
+
 export interface World {
   readonly level: Level; readonly room: RoomDef;
   readonly time: number;
@@ -179,7 +192,8 @@ export interface World {
   noise(at: Vec2, radius: number): void;   // bruit entendu par les veilleurs ; sous la cloche, il dessine aussi
   /** l'instant compte : silence de la musique, note grave, léger ralenti. Le jeu n'en dit pas plus. */
   weigh(delta: number): void;              // modifie grace de delta
-  crow(at: Vec2, opts?: { /** 'bronze' : un éclat au bec, peint avec lui */ carrying?: ItemId | 'bronze'; seconds?: number; /** hauteur du perchoir */ z?: number; /** déjà posé, sans arrivée */ perched?: boolean; /** lâche l'objet en se posant */ drop?: boolean; /** il ne se pose pas : arrivé là, on ne le voit plus (un trou noir) */ vanish?: boolean; /** posé, il fixe ce point et plus jamais nous */ stare?: Vec2; /** il y vole de là où il est, au lieu d'entrer par le bord */ hop?: boolean }): void;
+  /** null : il n'est plus là, d'un coup (écran noir, trou noir) */
+  crow(at: Vec2 | null, opts?: CrowOpts): void;
   sketch(id: string): void;                // ajoute un croquis au carnet
   checkpoint(id: string): void;
   snuff(by?: Watcher): void;               // mise à mort de la lanterne
@@ -283,7 +297,7 @@ export interface World {
   /** le corbeau est-il encore là ? */
   readonly crowAlive: boolean;
   /** où il est en ce moment, en vol ou posé ; null s'il n'est pas là */
-  readonly crowAt: (Vec3 & { facing: 1 | -1; /** ce qu'il a au bec */ carrying: ItemId | 'bronze' | null }) | null;
+  readonly crowAt: (Vec3 & { facing: 1 | -1; /** ce qu'il a au bec */ carrying: ItemId | null; /** la pointe de son bec, au pixel */ bec: Vec3 }) | null;
   /** objet tenu devant une lanterne posée : son ombre compte déjà dans la reconnaissance ; sert à cadrer un petit rectangle de recherche. null lanterne en main */
   readonly held: PlacedObject | null;
   /** l'objet là où « use » le poserait à cet instant (son fantôme), null si la place manque ou si rien n'est en main */
@@ -311,6 +325,8 @@ export interface Level {
   /** fin d'un geste qui dure (Hotspot.hold) : la touche est lâchée, ou le lieu l'a interrompu */
   onRelease?(w: World, hotspotId: string, seconds: number): void;
   onBell?(w: World, at: Vec2): void;
+  /** une de ses bottes vient de se poser ; `radius` : ce qu'on en entend, comme `noise` (100 : un pas, 25 : un pas voilé) */
+  onStep?(w: World, at: Vec2, radius: number): void;
   onPick?(w: World, o: PlacedObject): void;
   onPlace?(w: World, o: PlacedObject): void;
   /** le joueur a levé la lanterne deux fois de suite, lanterne en main, allumée et non voilée ; jamais pendant un souvenir. `at` : ses pieds */

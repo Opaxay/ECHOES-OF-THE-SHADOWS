@@ -47,6 +47,7 @@ import { voisin } from './voisin';
 
 export { CONTACT } from './contacts';
 export { instantDuTour } from './marcheur';
+export { TRAITS_ENFANT } from './enfant';
 export { mainsPorteur } from './porteur';
 export type { Duo } from './duo';
 export type { Anim, Evenement } from './pose';
@@ -114,6 +115,8 @@ function suivre(b: Puppet, l: Lien2) {
   const a = l.autre; b.x = place(b, l); b.z = a.z; b.screenId = a.screenId; b.facing = (a.facing * l.accord.sens) as 1 | -1;
   if (l.accord.pas) b.allure = (a.allure ?? 1) * (TROUPE[a.kind].anims[a.anim]?.vitesse ?? 0) * a.scale / ((TROUPE[b.kind].anims[b.anim]?.vitesse ?? 1) * b.scale);
 }
+/** Celui qui le mène, s'il suit quelqu'un : sa place et ses pas ne sont pas à lui. */
+export const suit = (p: Puppet): Puppet | null => { const l = liens.get(p); return l && !l.mene ? l.autre : null; };
 /** les points de `de`, dans le repère de `vers` */
 function points(de: Puppet, vers: Puppet): Points | undefined {
   const e = etats.get(de), pts = e?.s ? TROUPE[de.kind].points?.(e.s, e.i) : undefined; if (!pts) return;
@@ -137,7 +140,8 @@ export function attache(p: Puppet, nom: string): { x: number; z: number } | null
 
 /** Il a changé de côté, mais c'est encore la même image : on la redit depuis l'autre bord, et c'est le geste qui fera le tour. */
 function debord(e: Etat, v: NonNullable<Personnage['volte']>) {
-  e.cap = -Math.sign(e.cap); e.q = { ...e.q }; for (const k of v.angles) { e.q[k] = 180 - e.q[k]!; e.vit[k] = -(e.vit[k] ?? 0); } for (const k of v.cotes) { e.q[k] = -e.q[k]!; e.vit[k] = -(e.vit[k] ?? 0); } for (const k of v.chaines) e.c[k]!.miroir();
+  e.cap = -Math.sign(e.cap); e.q = { ...e.q }; if (v.cotes.includes('tf')) { e.dos = -e.dos; if (e.vise) e.vise = { u: -e.vise.u, v: e.vise.v }; } // le regard aussi change de bord
+  for (const k of v.angles) { e.q[k] = 180 - e.q[k]!; e.vit[k] = -(e.vit[k] ?? 0); } for (const k of v.cotes) { e.q[k] = -e.q[k]!; e.vit[k] = -(e.vit[k] ?? 0); } for (const k of v.chaines) e.c[k]!.miroir();
 }
 
 export function updatePuppet(p: Puppet, dt: number): string[] {
@@ -154,6 +158,10 @@ export function updatePuppet(p: Puppet, dt: number): string[] {
     e.inertie.lancer(e.q, e.vit, n, nv, e.fondu ?? anim?.fondu ?? 0.4); e.fondu = undefined; e.anim = nom;
   }
   const av = p.animTime; p.animTime += dt * (p.allure ?? 1); e.t = p.animTime;
+  if (anim && (anim.avance || anim.hausse)) {
+    const a = temps(anim, av), b = temps(anim, p.animTime), fait = (f?: (t: number) => number) => f ? (f(b) - f(a) + (b < a && anim.boucle ? f(anim.duree) : 0)) * p.scale : 0;
+    p.x += p.facing * fait(anim.avance); p.z += fait(anim.hausse);
+  }
   if (anim?.evts && dt > 0) for (const v of anim.evts) {
     const a = temps(anim, av), b = temps(anim, p.animTime); // b < a : on vient de boucler, et la boucle ne repart pas toujours du début
     if (b < a ? v.t >= a || (v.t >= (anim.reprise ?? 0) && v.t < b) : v.t >= a && v.t < b) evts.push(v.nom);
@@ -219,10 +227,11 @@ export function peindre(scene: Pick<Scene, 'cam' | 'puppets' | 'screens' | 'time
     const sol = p.floor, X = colonne(p) - cx + 0.5 + (q.x ?? 0) * cote(p) * ec, dz = (q.dz ?? 0) * ec, H = def.hauteur * p.scale;
     const Y = Math.round(sol ? sol.y : ecran!.y - p.z) - cy, monte = sol ? { x: sol.dx / H, y: sol.dy / H } : { x: 0, y: -1 };
     if (X < -140 || X > VIEW_W + 140 || Y < -140 || Y > VIEW_H + 180) continue;
+    const fx = p.fin ? p.x - Math.round(p.x) : 0, fy = p.fin && ecran ? ecran.y - p.z - cy - Y : 0;
     const O = colonne(p) - cx; // la découpe est relative à ce point entier : elle suit la caméra sans être refaite
     const ou = O * 1000 + Y, bord = X < 50 || X > VIEW_W - 50 || Y < 70 || Y > VIEW_H; // coupée par le bord de l'image, elle doit suivre la caméra pour de vrai
     if (!e.d || !e.cadence || e.horloge >= e.quand || (bord && ou !== e.ou)) {
-      plume.viser({ x: X + monte.x * dz, y: Y + monte.y * dz, ux: cap, uy: 0, vx: monte.x * ec, vy: monte.y * ec, peur: p.dread, t: e.horloge, h: def.hauteur });
+      plume.viser({ x: X + fx + monte.x * dz, y: Y + fy + monte.y * dz, ux: cap, uy: 0, vx: monte.x * ec, vy: monte.y * ec, peur: p.dread, t: e.horloge, h: def.hauteur });
       def.dessiner(plume, e.s, e.i);
       for (const o of def.oeil(e.s, e.i)) plume.oeil(o, p.eyes);
       calque.herisser(p.dread, Math.floor(e.horloge * 11), Math.floor(X), Y, -Math.sign(cap));
@@ -250,6 +259,10 @@ export function flamme(p: Puppet): { x: number; z: number; v: number } | null {
   const e = voir(p), f = TROUPE[p.kind].flamme?.(e.s, e.i), ec = p.scale * (e.i.q.ech ?? 1); return f ? { x: p.x + ((e.i.q.x ?? 0) + f.o.u) * cote(p) * ec, z: p.z + ((e.i.q.dz ?? 0) + f.o.v) * ec, v: f.v * p.alpha } : null;
 }
 
+/** Où ses articulations se voient sur le mur, chemin et demi-tour compris. */
+export function visibles(p: Puppet): { x: number; z: number }[] { const e = voir(p), ec = p.scale * (e.i.q.ech ?? 1), cap = largeur(e.cap * (e.i.q.cap ?? 1)) * ec; return TROUPE[p.kind].articulations(e.s).map(o => ({ x: p.x + (e.i.q.x ?? 0) * cote(p) * ec + o.u * cap, z: p.z + ((e.i.q.dz ?? 0) + o.v) * ec })); }
+/** Largeur montrée, 0..1 : sous 1, c'est un carton qu'on voit par la tranche. */
+export const tranche = (p: Puppet) => { const e = voir(p); return Math.abs(largeur(e.cap * (e.i.q.cap ?? 1))); };
 /** Positions des articulations, pour mesurer la continuité du mouvement. */
 export function articulations(p: Puppet): P[] { const e = voir(p); accorder(p); return TROUPE[p.kind].articulations(e.s); }
 

@@ -21,7 +21,7 @@ export interface Lieu {
 }
 
 export default (): Level => {
-  const room = { ...FOYER, solids: [...FOYER.solids], lights: FOYER.lights }, montre: Record<Piece, number> = { volets: 0, trappe: 0, ouverte: 0 }; let images: Record<Piece, DrawSprite> | null = null, porte!: Porte, dedans: Dedans | null = null, coeur = .4;
+  const room = { ...FOYER, solids: [...FOYER.solids], lights: FOYER.lights }, montre: Record<Piece, number> = { volets: 0, trappe: 0, ouverte: 0, restes: 1 }; let images: Record<Piece, DrawSprite> | null = null, porte!: Porte, dedans: Dedans | null = null, coeur = .4;
   const l: Lieu = {
     w: null!, t: 0, occupe: false, coeur: 1,
     son(id, at, gain = 1, rate = 1, o = {}) { l.w.audio.sfx(id, { x: at.x, y: at.y, gain, rate, ...o }); },

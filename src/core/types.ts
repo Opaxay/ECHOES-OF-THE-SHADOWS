@@ -64,7 +64,7 @@ export type ItemId = 'balle' | 'chaise' | 'cerfvolant' | 'manteau' | 'seau' | 'p
   | 'mannequin' | 'cerceau' | 'cape_theatre' | 'perche'
   // épisode 5 : grand cerf-volant (à pendre de face), bobine de fil, petite lampe de veillée
   | 'grand_cerfvolant' | 'bobine' | 'veilleuse';
-export type PropId = 'poupee' | 'panier' | 'patere' | 'tas_puits' | 'brasero' | 'roue' | 'cruche' | 'bougie'
+export type PropId = 'poupee' | 'panier' | 'patere' | 'tas_puits' | 'tas_puits_avant' | 'brasero' | 'roue' | 'cruche' | 'bougie'
   // épisode 2 : échelle de couvreur ; barque sur ses tréteaux ; les affaires d'un homme, assemblées debout ; lampe à huile d'appui de fenêtre ; grand manteau et écharpe à la corde à linge ; enseigne en forme de poisson ; portemanteau nu, à hauteur d'homme
   | 'echelle_toit' | 'barque' | 'tas_barque' | 'lampe_fenetre' | 'manteau_linge' | 'poisson_tole' | 'valet'
   // le petit tas de la niche, dans la maison
@@ -78,7 +78,7 @@ export type PropId = 'poupee' | 'panier' | 'patere' | 'tas_puits' | 'brasero' | 
 /** 0 = debout, 1 = à l'envers, 2 = couché (haut du modèle vers +x local) */
 export type Flip = 0 | 1 | 2;
 /** Orientation : 16 pas de 22,5°, sens horaire vu de dessus. */
-export interface PlacedObject { uid: number; model: ItemId | PropId; pos: Vec3; yaw: number; flip: Flip; castsShadow: boolean; visible: boolean }
+export interface PlacedObject { uid: number; model: ItemId | PropId; pos: Vec3; yaw: number; flip: Flip; castsShadow: boolean; visible: boolean; /** 0..1 : il laisse voir au travers ce qu'il cache, son ombre par exemple. Pour l'image seulement ; on le prend et on le pose comme avant */ trame?: number }
 
 // ───────────────────────── LUMIÈRES ─────────────────────────
 export interface Light {
@@ -161,6 +161,8 @@ export interface RoomDef {
   clarte?: number;
   /** tant qu'il n'a pas de lanterne, la petite cloche pend dans son dos même quand la touche ne la met pas (`hasHelmet` faux) */
   ceinture?: boolean;
+  /** x du milieu du sac ouvert, px à l'image (défaut 240) : là où il ne couvre rien de ce que le lieu montre au bord bas */
+  sac?: number;
 }
 /**
  * Tant que le héros est dans `rect`, la caméra vise `focus` (un seul axe donné : elle le suit sur l'autre) sans sortir de `bounds`, et l'air glisse vers `ambience`
@@ -217,10 +219,12 @@ export interface Puppet {
   guide?: boolean;
   /** colonne entière où la peindre ; posée par la scène pour `guide` */
   px?: number;
+  /** placée au quart de pixel : quand elle marche, le pied posé ne tremble plus sous elle */
+  fin?: boolean;
 }
 
 // ───────────────────────── CE QUE LE RENDU REÇOIT CHAQUE IMAGE ─────────────────────────
-export interface DrawSprite { frame: Frame; x: number; y: number; z?: number; flipX?: boolean; tint?: RGB; alpha?: number; /** caché par un pilier ou un drap, il se devine en trame au travers ; un nombre : la densité de cette trame, 0..1 (défaut .5) */ through?: boolean | number; /** drap tendu qu'on peut déplacer : sa matière est du tissu, les ombres s'y lisent comme sur un drap peint ; poser l'écran du même endroit avec World.setScreen */ cloth?: boolean; /** le son ne le dessine pas : sous la cloche, un vide à sa place (le héros) */ mute?: boolean; /** 0..1 : le plein soleil le mange. Il perd ses couleurs, se creuse jusqu'à son contour, et à 1 il n'en reste presque rien */ pale?: number }
+export interface DrawSprite { frame: Frame; x: number; y: number; z?: number; flipX?: boolean; tint?: RGB; alpha?: number; /** uid de l'objet (Scene.objects) dont cette image EST le corps, montré ailleurs ou en trame : il ne se fait pas d'ombre à lui-même */ corps?: number; /** rang d'une couche de lointain (RoomArt.layers) : l'image y est collée telle quelle, sans lumière, et avance avec elle ; x, y en px de cette couche */ loin?: number; /** caché par un pilier ou un drap, il se devine en trame au travers ; un nombre : la densité de cette trame, 0..1 (défaut .5) */ through?: boolean | number; /** drap tendu qu'on peut déplacer : sa matière est du tissu, les ombres s'y lisent comme sur un drap peint ; poser l'écran du même endroit avec World.setScreen */ cloth?: boolean; /** morceau du décor qui bouge (battant, volet) : éclairé comme le mur, et là où sa matière dit « écran » les ombres s'y lisent */ mur?: boolean; /** le son ne le dessine pas : sous la cloche, un vide à sa place (le héros) */ mute?: boolean; /** 0..1 : le plein soleil le mange. Il perd ses couleurs, se creuse jusqu'à son contour, et à 1 il n'en reste presque rien */ pale?: number }
 export interface Particle { x: number; y: number; z: number; size: number; color: RGB; alpha: number; glow: number }
 /** Un bruit qui dessine. `pos` : d'où il part (jamais dans un mur). `r` : chemin fait par le front en px, sans plafond (r / age = sa vitesse). `power` 0..1. Rien au-delà de `reach` px. Voir src/world/son.ts, qui les fabrique. */
 export interface SoundWave { pos: Vec3; r: number; power: number; age: number; reach: number }
@@ -231,8 +235,10 @@ export interface SoundWave { pos: Vec3; r: number; power: number; age: number; r
 export interface Sonar {
   k: number;
   waves: SoundWave[];          // 8 au maximum
-  /** points tièdes et flous, vus à travers tout : braises, lampes, géants */
-  heat: { pos: Vec3; r: number; k: number }[]; // 12 au maximum
+  /** points tièdes et flous, vus à travers tout : braises, lampes, géants. `plat` : une lueur au ras du sol, un trait couché qui ne bat pas */
+  heat: { pos: Vec3; r: number; k: number; plat?: boolean }[]; // 12 au maximum
+  /** nous : où sont nos pieds, et la force 0..1 de la marque froide qui nous suit, par-dessus tout. Autour, un fil de décor reste tracé dans le noir */
+  moi?: { pos: Vec3; k: number };
   /** « réduire les flashs » : le front ne claque plus, il monte */
   soft?: boolean;
 }

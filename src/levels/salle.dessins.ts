@@ -1,4 +1,4 @@
-/** Petites images de la salle : l'étoile, la cloison, le rideau de l'ouest, la trappe, la roue et sa corde, la flamme de la souffleuse. */
+/** Petites images de la salle : l'étoile, la cloison, le rideau de l'ouest, la trappe et ses battants, la roue et sa corde, la flamme de la souffleuse. */
 import type { Frame, Pixels, RGB, Surface } from '../core/types';
 
 const toile = (w: number, h: number): Pixels => ({ w, h, data: new Uint8ClampedArray(w * h * 4) });
@@ -36,8 +36,13 @@ export const TRAPPE_OUVERTE: Frame = (() => {
   for (const [cx, cy, dx, dy, n] of [[3, 3, 1, 1, 20], [3, h - 3, 1, -1, 15], [w - 22, 3, -1, 1, 11]] as const) { for (const a of [.1, .6, 1.1, 1.45]) for (let r = 0; r < n * (1.1 - Math.abs(a - .7) * .3); r++) fil(Math.round(cx + dx * Math.cos(a) * r), Math.round(cy + dy * Math.sin(a) * r), .8 - r * .018); for (let r = 4; r < n; r += 4) for (let a = .1; a < 1.45; a += .06) { const q = r - 1.3 * Math.sin(((a - .1) % .48) / .48 * Math.PI); fil(Math.round(cx + dx * Math.cos(a) * q), Math.round(cy + dy * Math.sin(a) * q), .62 - r * .012); } }
   return { surface: s, ax: 0, ay: 0 };
 })();
-/** Les battants fermés qui se soulèvent d'un doigt : on ne voit que le noir des joints. À plat sur la trappe peinte. */
-export const JOINTS: Frame = (() => { const w = 56, h = 36, s = vide(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const mi = Math.abs(x - 27.5) < 2, b = Math.min(x, w - 1 - x, y, h - 1 - y); if (mi || b < 1) met(s, x, y, [8, 5, 14], 0, .9, 0); else if (Math.abs(x - 27.5) < 3.2) met(s, x, y, [206, 142, 88], x < 28 ? .4 : -.4, .8, 1); } return { surface: s, ax: 0, ay: 0 }; })();
+/** Les battants qui se soulèvent, de un, deux, trois px au milieu : leurs bords remontent, le noir s'ouvre entre eux et dessous. À plat sur la trappe peinte. */
+export const SOULEVE: readonly Frame[] = [1, 2, 3].map(n => {
+  const w = 56, h = 36, haut = 4, s = vide(w, h + haut); for (let x = 0; x < w; x++) {
+    const u = Math.abs(x - 27.5), l = Math.round(n * (1 - u / 30)), noir = u < .6 + n * .8, bord = u < 2 + n * .8, y = (v: number) => v + haut;
+    for (let v = -l; v < h; v++) if (noir) met(s, x, y(v), [8, 5, 14], 0, .9, 0); else if (bord) met(s, x, y(v), [214, 148, 92], x < 28 ? .4 : -.4, .8, 1); else if (v < 1 - l) met(s, x, y(v), [198, 134, 84], 0, .9, 1); else if (v < 1) met(s, x, y(v), [140, 88, 60], 0, .9, 1); else if (v >= h - 1 - l) met(s, x, y(v), [8, 5, 14], 0, .9, 0);
+  } return { surface: s, ax: 0, ay: haut };
+});
 
 /** La roue du petit treuil, `a` en tours : jante, six rayons, la manivelle de cuivre sur l'un d'eux. */
 const CRANS = 72, roues: Frame[] = [];
@@ -51,8 +56,8 @@ export function roueScene(a: number): Frame {
   }
   return roues[n] = { surface: s, ax: L, ay: L };
 }
-/** La corde qui court du treuil à la trappe, quand on tire dessus : trois images d'une corde qui tremble. À plat sur le plancher. */
-export const CORDE: readonly Frame[] = [1, -1, .5].map(k => { const w = 7, h = 102, s = vide(w, h); for (let y = 0; y < h; y++) { const x = 3 + Math.round(k * 2 * Math.sin(y / h * Math.PI) * Math.cos(y / h * Math.PI * 3)); met(s, x, y, fois([206, 158, 104], y % 4 < 2 ? 1.1 : .8), 0, .9, 1); } return { surface: s, ax: 3, ay: 0 }; });
+/** La corde qui court du treuil à la trappe, quand on tire dessus : trois images d'une corde qui tremble, et une quatrième, tendue à se rompre. À plat sur le plancher. */
+export const CORDE: readonly Frame[] = [1, -1, .5, 0].map(k => { const w = 7, h = 102, s = vide(w, h); for (let y = 0; y < h; y++) { const x = 3 + Math.round(k * 2 * Math.sin(y / h * Math.PI) * Math.cos(y / h * Math.PI * 3)); met(s, x, y, fois([206, 158, 104], y % 4 < 2 ? 1.1 : .8), 0, .9, 1); if (!k) met(s, x + 1, y, fois([206, 158, 104], y % 4 < 2 ? .7 : 1.2), 0, .9, 1); } return { surface: s, ax: 3, ay: 0 }; });
 
 /** Ce qui brûle dans la petite fenêtre : la même flamme que sur la toile, de près. Grande, puis petite. */
 export const FLAMMES: Record<'grande' | 'petite', readonly Frame[]> = (() => {

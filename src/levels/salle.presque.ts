@@ -1,6 +1,6 @@
 /**
  * CE QUI EST PRESQUE JUSTE. Une salle ne dit pas seulement oui ou non : elle se penche, elle retombe.
- * Aucune progression n'en dépend. `Conte.lire` reste seul juge ; ici on mesure de combien on en est loin.
+ * Aucune progression n'en dépend. `Conte.lire` reste seul juge ; ici on mesure de combien on en est loin, et ce qui manque.
  * Un seul masque par lecture, et rien du tout tant que ni lampe ni objet n'ont bougé.
  */
 import type { Light, Rect, ShadowMask } from '../core/types';
@@ -8,10 +8,13 @@ import { rateShape } from '../world/shadowmask';
 import { matchScene, onScreen, SCENES } from '../world/shadowscene';
 import { SHAPES } from '../world/templates';
 import type { World } from './api';
-import { CADRE } from './salle.conte';
+import { NOTCH } from '../world/lampes';
+import { CADRE, JUSTE } from './salle.conte';
 import { SALLE_GEO as G } from './salle.room';
 
 export type Tableau = 'sur_les_epaules' | 'grand_et_petit' | 'fenetre_allumee';
+/** Ce qu'il reste à faire, quand il ne reste qu'une chose. `hausse`, `baisse` : le mât de la lampe à pied. `grandit` : la fenêtre se ferme, trop petite, l'arche est trop près de la toile. `allume` : elle est noire. */
+export type Reste = 'hausse' | 'baisse' | 'grandit' | 'allume';
 const CELL = 2, borne = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 /** de combien `v` sort de l'intervalle */
 const hors = (v: number, [a, b]: readonly [number, number]) => Math.max(0, a - v, v - b);
@@ -21,9 +24,10 @@ const RIEN = { net: 0, x: 0, z: 0, w: 0, h: 0 };
 
 export class Presque {
   /** 0 rien .. 1 l'image entière */ note = 0; /** la moitié qui est faite, et tient toute seule ; sur la toile, px */ moitie: Rect | null = null;
-  private lus = new Map<string, Lu>(); private t = 0; private id: Tableau | null = null;
+  /** voir Reste */ reste: Reste | null = null; /** le jour de l'arche, sur la toile, tel que la meilleure lampe le montre */ jour: Rect | null = null;
+  private lus = new Map<string, Lu>(); private t = 0; private id: Tableau | null = null; private essai = { cle: '', n: 0, vu: null as Reste | null };
   constructor(private w: World) {}
-  oublier() { this.note = 0; this.moitie = null; this.lus.clear(); this.id = null; }
+  oublier() { this.note = 0; this.moitie = this.reste = this.jour = null; this.essai.cle = ''; this.lus.clear(); this.id = null; }
   /** Vingt fois par seconde, une lampe à la fois : celle qui a changé. */
   lire(dt: number, id: Tableau) {
     if ((this.t -= dt) > 0) return; this.t = .05; const w = this.w; if (this.id !== id) { this.lus.clear(); this.id = id; }
@@ -33,25 +37,40 @@ export class Presque {
       const cle = `${Math.round(l.pos.x)},${Math.round(l.pos.y)},${Math.round(l.pos.z)}|${choses}`; if (this.lus.get(l.id)?.cle === cle) continue;
       const m = w.mask({ light: l, target: { kind: 'wall', y: G.nord, rect: CADRE }, cell: CELL }); this.lus.set(l.id, { cle, ...(id === 'fenetre_allumee' ? jour(m) : figure(m)) }); break;
     }
-    if (id === 'fenetre_allumee') this.fenetre(lampes); else this.paire(id);
+    this.reste = this.jour = null; if (id === 'fenetre_allumee') this.fenetre(lampes); else this.paire(id); this.reste ??= this.hauteur(id, lampes, choses);
   }
-  /** Deux figures : la première vaut la moitié ; la seconde, d'autant plus qu'elle est à sa place auprès de l'autre. */
+  /**
+   * Rien ne manque que la hauteur ? On la change en pensée, à cette place, puis les deux flammes échangées ; si l'image se fait, c'est le mât qu'il faut montrer.
+   * Un essai par lecture, et plus rien tant que rien ne bouge.
+   */
+  private hauteur(id: Tableau, lampes: readonly Light[], choses: string): Reste | null {
+    const w = this.w, l = w.lamps.find(q => !q.carried && q.lit), pied = l && lampes.find(q => q.id === 'lampe:' + l.id), autre = lampes.find(q => q !== pied), e = this.essai; if (!l || !pied || !autre || this.portee(autre.id)) { e.cle = ''; return null; }
+    const cle = `${id}|${[pied, autre].map(q => `${Math.round(q.pos.x)},${Math.round(q.pos.y)},${l.notch}`).join('|')}|${choses}`; if (e.cle !== cle) Object.assign(e, { cle, n: 0, vu: null });
+    const crans = ([0, 1, 2] as const).filter(n => n !== l.notch), n = crans[e.n % 2]!; if (e.vu || e.n >= 4) return e.vu; const change = e.n++ >= 2;
+    const a = { ...pied, pos: { x: (change ? autre : pied).pos.x, y: (change ? autre : pied).pos.y, z: pied.pos.z + NOTCH[n] - NOTCH[l.notch] } }, b = change ? { ...autre, pos: { x: pied.pos.x, y: pied.pos.y, z: autre.pos.z } } : autre;
+    const m = matchScene(id, { rect: CADRE, cell: CELL, lamps: [a, b].map(q => ({ id: q.id, mask: w.mask({ light: q, target: { kind: 'wall', y: G.nord, rect: CADRE }, cell: CELL }), flame: onScreen(q.pos, G.nord) })) }, w.threshold(id === 'grand_et_petit' ? .9 : 1, 'confiance'));
+    return (e.vu = m && m.score >= JUSTE && !(id === 'grand_et_petit' && m.b.x > m.a.x) ? (n > l.notch ? 'hausse' : 'baisse') : null);
+  }
+  /** Deux figures : la première compte pour un pas ; la seconde pour un autre, puis d'autant plus qu'elle est à sa place auprès de la première. */
   private paire(id: 'sur_les_epaules' | 'grand_et_petit') {
-    const d = SCENES[id], l = [...this.lus].map(([lampe, q]) => ({ lampe, ...q })).sort((a, b) => b.net - a.net || b.h - a.h), [a, b] = l; this.note = a ? .5 * borne((a.net - .5) * 2) : 0;
-    if (a && b && a.net >= 1 && b.net >= 1) { const [g, p] = a.h >= b.h ? [a, b] : [b, a], H = g.h; this.note = .7 + .3 * borne(1 - hors(p.h / H, d.size) / .4 - hors(Math.abs(p.x - g.x) / H, d.side) / .9 - hors((p.z - g.z) / H, d.foot) / .7); }
-    else if (a && b && a.net >= 1) this.note += .2 * b.net;
-    const pose = l.filter(q => q.net >= 1 && !this.portee(q.lampe)).sort((p, q) => q.h - p.h)[0]; this.moitie = pose ? { x: pose.x - pose.w / 2, y: pose.z, w: pose.w, h: pose.h } : null;
+    // la même exigence que le juge (`Conte.lire`) : une place qu'il accepte ne doit jamais faire retomber la salle
+    const net = this.w.threshold(id === 'grand_et_petit' ? .9 : 1, 'confiance'), d = SCENES[id], l = [...this.lus].map(([lampe, q]) => ({ lampe, ...q })).sort((a, b) => b.net - a.net || b.h - a.h), [a, b] = l; this.note = a ? .3 * borne((a.net - .5) * 2) : 0;
+    if (a && b && a.net >= net && b.net >= net) {
+      const [g, p] = a.h >= b.h ? [a, b] : [b, a], H = g.h; this.note = .45 + .55 * borne(1 - hors(p.h / H, d.size) / .4 - hors(Math.abs(p.x - g.x) / H, d.side) / .9 - hors((p.z - g.z) / H, d.foot) / .7);
+      if (id === 'grand_et_petit' && p.x > g.x) this.note = Math.min(this.note, .55); // du mauvais côté du grand : elle a montré l'autre
+    } else if (a && b && a.net >= net) this.note += .1 * b.net;
+    const pose = l.filter(q => q.net >= net && !this.portee(q.lampe)).sort((p, q) => q.h - p.h)[0]; this.moitie = pose ? { x: pose.x - pose.w / 2, y: pose.z, w: pose.w, h: pose.h } : null;
   }
-  /** Un jour bien fermé vaut la moitié, même éteint ; le reste, c'est la flamme qui s'en approche. */
+  /** Quatre pas qui s'ajoutent : l'arche debout, la table qui la ferme, le jour assez grand, et la flamme qui s'en approche. Aucun ne se perd quand on fait le suivant. */
   private fenetre(lampes: readonly Light[]) {
-    const debout = (id: string) => this.w.objects.find(o => o.model === id && o.castsShadow && o.flip === 0)?.pos, arche = debout('cape_theatre'), bas = debout('perche'), dans = (p: { x: number; y: number }, d: number) => !!arche && Math.abs(p.x - arche.x) < 16 && Math.abs(p.y - arche.y) < d;
-    // l'idée compte avant l'ombre : une flamme dans la baie, un bas qui la ferme
-    this.note = (lampes.some(l => dans(l.pos, 24)) ? .3 : 0) + (bas && dans(bas, 20) ? .12 : 0); this.moitie = null;
+    const debout = (id: string) => this.w.objects.find(o => o.model === id && o.castsShadow && o.flip === 0)?.pos, arche = debout('cape_theatre'), bas = debout('perche'), dans = (p: { x: number; y: number }, d: number) => !!arche && Math.abs(p.x - arche.x) < 16 && Math.abs(p.y - arche.y) < d, ferme = !!bas && dans(bas, 20);
+    let reste = lampes.some(l => dans(l.pos, 24)) ? .12 : 0; this.moitie = null;
     for (const [lampe, q] of this.lus) {
       if (q.net <= 0) continue; const loin = Math.min(99, ...lampes.filter(l => l.id !== lampe).map(l => { const f = onScreen(l.pos, G.nord); return Math.hypot(Math.max(0, Math.abs(f.x - q.x) - q.w / 2), Math.max(0, q.z - f.z, f.z - q.z - q.h)); }));
-      const n = .5 * q.net + (q.net >= 1 ? .5 : .25) * q.net * borne(1 - loin / 70); if (n > this.note) this.note = n;
-      if (q.net >= 1 && !this.portee(lampe)) this.moitie = { x: q.x - q.w / 2 - 12, y: 0, w: q.w + 24, h: q.z + q.h + 14 };
+      const n = .3 * q.net + (q.net >= 1 ? .35 : .12) * borne(1 - loin / 70); if (n > reste || !this.jour) { reste = Math.max(reste, n); this.jour = { x: q.x - q.w / 2, y: q.z, w: q.w, h: q.h }; }
+      if (this.portee(lampe)) continue; if (q.net >= 1) { this.moitie = { x: q.x - q.w / 2 - 12, y: 0, w: q.w + 24, h: q.z + q.h + 14 }; if (loin > 0) this.reste = 'allume'; } else if (ferme) this.reste ??= 'grandit';
     }
+    this.note = (arche && this.jour ? .15 : 0) + (ferme ? .15 : 0) + reste;
   }
   private portee(id: string) { const w = this.w; return id === 'lanterne' ? w.lantern.carried : w.lamps.some(l => l.carried && 'lampe:' + l.id === id); }
 }

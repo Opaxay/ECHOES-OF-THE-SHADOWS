@@ -4,14 +4,18 @@
  *  - décor principal éclairé par le moteur : dehors.{albedo,geo,mat,sun}.png (alpha 0 = on voit les couches)
  * `npx tsx tools/rooms/dehors.ts`
  */
+import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Pixels } from '../../src/core/types';
 import { HORIZON, PLAN as P, RESTES, SOLEIL_DEHORS, SOLEIL_ECRAN as S } from '../../src/levels/dehors.room';
 import { hex, ramp, savePng, saveSurface } from '../paint/kit';
 import type { Col, Mat, Rng } from '../paint/kit';
+import { planche, silhouette } from './dehors.gens';
+import { restes } from './dehors.restes';
 import { Deco, R2, RAMPS, clamp01, fbm, grain, noise, rng, smooth } from './seuil.brushes';
 
+export { restes };
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '../../public/art/rooms');
 export const CIEL = ramp('150d32 25144a 431c5c 6e265e a0364f d0503f f07a38 ffa844 ffd070 ffeeb0 fffbe6');
 export const VILLE = ramp('140c28 2a1540 4a1f52 74305a a2465a cc6450 ec8a50 ffb566 ffdc94 fff4cc');
@@ -29,48 +33,6 @@ export class Toile implements Pixels {
   plein(x: number, y: number) { return x >= 0 && y >= 0 && x < this.w && y < this.h && this.data[((y | 0) * this.w + (x | 0)) * 4 + 3]! > 0; }
   trait(x0: number, y0: number, x1: number, y1: number, c: Col) { const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))); for (let i = 0; i <= n; i++) this.px(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, c); }
 }
-
-/** Silhouettes humaines, de face, à toutes les tailles. u = écart à l'axe, v = hauteur depuis le sol, h = taille. */
-export type Genre = 'homme' | 'femme' | 'vieux' | 'enfant' | 'chapeau' | 'fichu' | 'mere';
-export function corps(g: Genre, u: number, v: number, h: number): boolean {
-  const a = Math.abs(u), q = v / h, r = h * (g === 'enfant' ? .105 : .078), cy = h - r - (g === 'chapeau' ? h * .05 : 0);
-  if (Math.hypot(u, (v - cy) * .9) < r + .1) return true;                                         // tête
-  if (g === 'chapeau' && ((v > cy + r * .35 && v < cy + r * .75 && a < r * 2.1) || (v >= cy + r * .5 && v <= h && a < r * .95))) return true;
-  if (g === 'fichu' && v < cy + r * .5 && v > cy - r * 1.9 && a < r * (1.05 + (cy - v) / r * .32)) return true;
-  if (g === 'femme' && v < cy + r * .3 && v > cy - r * 1.3 && a > r * .5 && a < r * 1.25) return true; // cheveux
-  const ep = cy - r * 1.35, lar = h * (g === 'enfant' ? .12 : g === 'vieux' ? .125 : .135); if (v > ep) return a < h * .03 && v < cy;
-  const robe = g === 'femme' || g === 'fichu' || g === 'mere' || g === 'vieux', w = v / ep;
-  if (w > .93) return a < lar * (1 - (w - .93) * 7);                                               // pente des épaules
-  if (g === 'vieux' && Math.abs(u - lar * 1.75) < Math.max(.5, h * .014) && q < .52) return true;    // canne
-  if (g === 'mere' && Math.hypot((u + lar * .35) / (lar * 1.02), (v - ep * .74) / (h * .085)) < 1) return true; // l'enfançon dans les bras
-  const taille = lar * (robe ? .74 : .8), jambe = robe ? taille + (1 - w / .62) * lar * (g === 'mere' ? .6 : .72) : lar * .86;
-  const torse = w > .62 ? taille + (w - .62) * lar * .5 : jambe; if (!robe && w < .5 && a < Math.max(.5, h * .016) && h > 9) return false; // entrejambe
-  if (a < torse) return true;
-  const bras = lar * (1.02 + (1 - w) * .3), ep2 = Math.max(.55, h * .024); return w > .44 && Math.abs(a - bras) < ep2;
-}
-/** Les gens de la ville, dessinés un par un. x = ombre, e = là où l'oeil peut luire. */
-export const GENS: readonly (readonly string[])[] = [
-  ['...xxx...', '..xxxxx..', '..xexex..', '..xxxxx..', '...xxx...', '...xxx...', '.xxxxxxx.', 'xxxxxxxxx', 'xxxxxxxxx', 'xx.xxx.xx', 'xx.xxx.xx', 'xx.xxx.xx', 'xx.xxx.xx', 'xx.xxx.xx', 'x.xxxxx.x', '..xx.xx..', '..xx.xx..', '..xx.xx..', '..xx.xx..', '.xxx.xxx.'],
-  ['...xxx...', '..xxxxx..', '..xexex..', '..xxxxx..', '.xxxxxxx.', '...xxx...', '..xxxxx..', '.xxxxxxx.', '.xxxxxxx.', 'xx.xxx.xx', 'xx.xxx.xx', 'x.xxxxx.x', 'x.xxxxx.x', '..xxxxx..', '.xxxxxxx.', '.xxxxxxx.', '.xxxxxxx.', 'xxxxxxxxx'],
-  ['...xxx...', '..xxxxx..', '.xxexexx.', '.xxxxxxx.', '.xxxxxxx.', '..xxxxx..', '.xxxxxxx.', 'xxxxxxxxx', 'xxxxxxxxx', 'xxxxxxxxx', '.xxxxxxx.', '.xxxxxxx.', '.xxxxxxx.', '.xxxxxxx.', '.xxxxxxx.', 'xxxxxxxxx'],
-  ['...xxx...', '..xxxxx..', 'xxxxxxxxx', '..xexex..', '..xxxxx..', '...xxx...', '.xxxxxxx.', 'xxxxxxxxx', 'xxxxxxxxx', 'xx.xxx.xx', 'xx.xxx.xx', 'xx.xxx.xx', 'xx.xxx.xx', 'x.xxxxx.x', '..xxxxx..', '..xx.xx..', '..xx.xx..', '..xx.xx..', '.xxx.xxx.'],
-  ['...xxx.....', '..xxxxx....', '..xexex....', '..xxxxx....', '.xxxxxx....', 'xxxxxxxx...', 'xxxxxxxxxx.', 'xxxxxxx..xx', 'xx.xxxx..x.', 'xx.xxxx..x.', 'x..xxxx..x.', '..xxxxx..x.', '..xx.xx..x.', '..xx.xx..x.', '.xxx.xxx.x.'],
-  ['..xxx..', '.xxxxx.', '.xexex.', '.xxxxx.', '..xxx..', '.xxxxx.', 'xxxxxxx', 'x.xxx.x', 'x.xxx.x', '..x.x..', '..x.x..', '.xx.xx.'],
-  ['...xxx....', '..xxxxx...', '..xexex...', '..xxxxx...', '.xxxxxx...', '.xxxxxxxx.', 'xxxxxxxxxx', 'xxxxxxxxxx', 'xxxxxxxxxx', '.xxxxxxx..', '..xxxxx...', '..xxxxx...', '.xxxxxxx..', '.xxxxxxx..', '.xxxxxxx..', '.xxxxxxx..', 'xxxxxxxxx.'],
-  ['...xxx.........', '..xxxxx........', '..xexex........', '..xxxxx........', '...xxx.........', '..xxxxxx..xxx..', '.xxxxxxxxxxxxx.', '.xxxxxxx.xexex.', 'xx.xxx.xxxxxxx.', 'xx.xxx..x.xxx..', 'x.xxxxx.xxxxxx.', '..xxxxx...xxxxx', '.xxxxxxx..xxx.x', '.xxxxxxx..xxx..', '.xxxxxxx..x.x..', 'xxxxxxxxx.x.xx.'],
-  ['....xxx....', '...xxxxx...', '...xexex...', '...xxxxx...', '..xxxxxxx..', '.xxxxxxxxx.', 'xxxxxxxxxxx', 'xxxxxxxxxxx', 'xxxxxxxxxxx', 'xx.xxxxx.xx', 'xx.xxxxx.xx', 'xx.xxxxx.xx', '.x.xxxxx.x.', '...xx.xx...', '...xx.xx...', '...xx.xx...', '..xxx.xxx..'],
-];
-export const GENS_LOIN: readonly (readonly string[])[] = [
-  ['.xxx.', '.exe.', '.xxx.', '..x..', 'xxxxx', 'xxxxx', 'x.x.x', 'xxxxx', '.xxx.', '.x.x.', '.x.x.', '.x.x.'], ['.xxx.', '.exe.', '.xxx.', '..x..', '.xxx.', 'xxxxx', 'xxxxx', '.xxx.', '.xxx.', 'xxxxx', 'xxxxx'], ['..x..', '.xxx.', 'xxxxx', '.exe.', '.xxx.', 'xxxxx', 'xxxxx', 'xxxxx', '.xxx.', '.xxx.', '.x.x.', '.x.x.', '.x.x.'],
-  ['xxx', 'exe', 'xxx', '.x.', 'xxx', 'xxx', 'x.x'], ['.xxx.', 'xexex', 'xxxxx', '.xxx.', 'xxxxx', 'xxxxx', 'xxxxx', '.xxx.', '.xxx.', 'xxxxx'], ['.xxx....', '.exe....', '.xxx....', '..x..xxx', '.xxx.exe', 'xxxxxxxx', 'xxxxx.x.', '.xxx.xxx', '.xxx.xxx', 'xxxxxx.x', 'xxxxxx.x'],
-];
-/** Une ombre debout sur un mur. Elle ne déborde pas du mur : sans mur, pas d'ombre. Rend sa largeur. */
-export function debout(t: Toile, x: number, y: number, rows: readonly string[], yeux: boolean, flip: boolean) {
-  rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const c = row[flip ? row.length - 1 - i : i]!, Y = y - rows.length + 1 + j; if (c !== '.' && t.plein(x + i, Y)) t.px(x + i, Y, c === 'e' && yeux ? OEIL : OMBRE); } });
-}
-/** Foule minuscule : trois ou quatre pixels suffisent à faire quelqu'un. */
-const FOURMIS = [['.x.', 'xxx', 'xxx', '.x.', '.x.'], ['x.', 'xx', 'xx', 'xx'], ['.x.', '.x.', 'xxx', 'xxx'], ['x', 'x', 'x'], ['.x.', 'xxx', '.x.', 'xxx', 'xxx'], ['x', 'x', 'x', 'x']];
-export function fourmi(t: Toile, x: number, y: number, R: Rng, c: Col, oeil: number) { const f = R.pick(FOURMIS); f.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === 'x' && t.plein(x + i, y - f.length + 1 + j)) t.px(x + i, y - f.length + 1 + j, c); }); if (R.chance(oeil)) t.px(x + (f[0]!.indexOf('x')), y - f.length + 1, OEIL); }
 
 // ───────────────────────── CIEL ET PLAINE ─────────────────────────
 function ciel(): Toile {
@@ -173,8 +135,7 @@ function loin(): Toile {
       for (let x = a; x < b;) {
         const w = R.int(8, 17), bordure = cote < 0 ? smooth(40, 0, b - x) : smooth(40, 0, x - a), h = Math.round(R.range(12, 21) * (1 - bordure * .45)); if (R.chance(.05)) { x += R.int(3, 6); continue; }
         maison(q, Math.round(x), yb, w, h, { toit: R.pick(['plat', 'plat', 'plat', 'tuile', 'dome'] as const) });
-        for (let i = 2; i < w - 3; i += R.int(3, 5)) if (R.chance(.6)) { for (let j = 0; j < 3; j++) { t.ton(x + i, yb - h + 3 + j, VILLE, .16, .2); if (w > 11) t.ton(x + i + 1, yb - h + 3 + j, VILLE, .16, .2); } }
-        const c: Col = VILLE[n < 5 ? 1 : 0]!; for (let i = 1; i < w - 2; i += R.int(2, 4)) if (R.chance(.82)) fourmi(t, Math.round(x + i), yb - 1, R, c, .09);
+        for (let i = 2; i < w - 3; i += R.int(3, 5)) if (R.chance(.75)) { const Y = yb - h + 3 + (h > 15 && R.chance(.4) ? 6 : 0); for (let j = 0; j < 3; j++) { t.ton(x + i, Y + j, VILLE, .12, .2); if (w > 11) t.ton(x + i + 1, Y + j, VILLE, .12, .2); } if (n > 1) NOIRES.push([0, Math.round(x + i), Y + 1]); }
         x += w + (R.chance(.2) ? 1 : 0);
       }
       // mur de soutènement du gradin
@@ -186,25 +147,41 @@ function loin(): Toile {
   return t;
 }
 
+/** Fenêtres noires où des yeux peuvent s'ouvrir : couche (0 loin, 1 près), puis l'oeil gauche. */
+const NOIRES: [number, number, number][] = [];
+/** Balcon, là où quelqu'un se tient ; et la corde de la lavandière. */
+const BALCON = { x0: 54, x1: 95, y: 146, h: 13 }, CORDE = { x0: 158, x1: 212, y: 140, pied: 168 };
+function balcon(q: Quartier, b: typeof BALCON) {
+  const { t } = q; for (let x = b.x0; x < b.x1; x++) { if ((x - b.x0) % 4 === 0) for (let j = 1; j < b.h; j++) t.px(x, b.y - j, VILLE[1]!); t.px(x, b.y - b.h + 1, VILLE[1]!); t.ton(x, b.y - b.h, VILLE, feu(q, x, b.y) + .24, .2); t.ton(x, b.y, VILLE, feu(q, x, b.y) + .32, .2); t.ton(x, b.y + 1, VILLE, feu(q, x, b.y) + .04, .2); t.px(x, b.y + 2, VILLE[1]!); }
+  for (const x of [b.x0 + 2, b.x1 - 4]) for (let j = 3; j < 6; j++) t.trait(x, b.y + j, x + 5 - j, b.y + j, VILLE[1]!); // les corbeaux
+}
+/** Une porte à la taille des gens. */
+function entree(q: Quartier, x: number, yb: number, w: number, h: number) { const { t } = q; for (let j = 0; j < h; j++) for (let i = -1; i <= w; i++) { const Y = yb - 1 - j, c = i - (w - 1) / 2, haut = j - (h - w / 2), dans = haut <= 0 ? i >= 0 && i < w : Math.hypot(c, haut) <= w / 2; if (dans) t.px(x + i, Y, VILLE[0]!); else if (haut <= 0 || Math.hypot(c, haut) <= w / 2 + 1.3) t.ton(x + i, Y, VILLE, feu(q, x, Y) + .14, .3); } }
+
 function milieu(): Toile {
   const t = new Toile(628, 270), q: Quartier = { t, R: rng(41), sx: S.x + 72, brume: .08, ech: 1 }, R = q.R;
-  const foule = (x: number, w: number, y: number, pop: 0 | 1) => { for (let i = R.int(2, 5); i < w - 5;) { const g = R.pick(pop ? GENS : GENS_LOIN), l = g[0]!.length; if (i + l > w - 1) break; debout(t, Math.round(x + i), y, R.chance(.35) && g.length > 14 ? g.filter((_, j) => j !== g.length - 4) : g, R.chance(.28), R.chance(.5)); i += l + R.int(0, 3); } };
   const toits: { x: number; w: number; y0: number; yb: number; cote: number; r: number }[] = []; let numero = 0;
-  const rang = (cote: 1 | -1, yb: number, bout: number, hs: [number, number], ws: [number, number], pop: 0 | 1) => {
-    numero++; const a = cote < 0 ? -10 : bout, b = cote < 0 ? bout : 640;
+  /** les gens d'ici font 27 px : une fenêtre en fait 11, une porte 25. Plus haut dans la ville, tout rapetisse. */
+  const rang = (cote: 1 | -1, yb: number, bout: number, hs: [number, number], ws: [number, number], pres: boolean) => {
+    numero++; const a = cote < 0 ? -10 : bout, b = cote < 0 ? bout : 640, fw = pres ? 7 : 5, fh = pres ? 10 : 7;
     for (let x = a; x < b;) {
-      const w = Math.min(R.int(ws[0], ws[1]), Math.max(18, b - x)), pres = cote < 0 ? smooth(70, 0, b - x - w) : smooth(70, 0, x - a), h = Math.round(R.int(hs[0], hs[1]) * (1 - pres * .3));
+      const w = Math.min(R.int(ws[0], ws[1]), Math.max(18, b - x)), bord = cote < 0 ? smooth(70, 0, b - x - w) : smooth(70, 0, x - a), h = Math.round(R.int(hs[0], hs[1]) * (1 - bord * .3));
       const m = maison(q, Math.round(x), yb, w, h, { toit: R.pick(['plat', 'plat', 'tuile', 'plat', 'dome'] as const) }), X = Math.round(x); toits.push({ x: X, w, y0: m.y0, yb, cote, r: numero });
-      // fenêtres hautes, porte murée, et tout le monde au pied des murs
-      for (let i = 4; i < w - 8; i += R.int(9, 13)) if (h > 34) baie(q, X + i, m.y0 + R.int(6, 8), 5, 7, R.pick([0, 1, 1, 2] as const));
-      if (w > 30 && R.chance(.6)) { const by = yb - Math.round(h * .5); for (let i = 2; i < w - 2; i++) { t.ton(X + i, by, VILLE, feu(q, X, by) + .24, .2); t.px(X + i, by + 1, VILLE[1]!); if (i % 3 === 0) for (let j = 1; j < 5; j++) t.px(X + i, by - j, VILLE[1]!); t.px(X + i, by - 5, VILLE[1]!); } }
-      foule(X, w, yb - 1, pop); x += w + (R.chance(.3) ? 1 : 0);
+      const Y = m.y0 + R.int(6, 8), n = Math.max(1, Math.floor((w - 6) / (fw + R.int(5, 7)))), pas = (w - n * fw) / (n + 1);
+      for (let i = 0; i < n; i++) { const g = R.pick([0, 0, 1, 2] as const), fx = Math.round(X + pas + i * (fw + pas)); baie(q, fx, Y, fw, fh, g); if (g === 0) NOIRES.push([1, fx + (pres ? 2 : 1), Y + (pres ? 4 : 3)]); }
+      if (w > 24 && h > (pres ? 44 : 30)) entree(q, X + R.int(5, w - (pres ? 18 : 13)), yb, pres ? 12 : 8, pres ? 25 : 17);
+      x += w + (R.chance(.3) ? 1 : 0);
     }
     for (let x = Math.round(a); x < b; x++) for (let j = 0; j < 9; j++) { const arc = ((x % 17) + 17) % 17; t.ton(x, yb + j, VILLE, feu(q, x, yb) - .06 + (j === 0 ? .32 : j === 1 ? .1 : 0) - (arc > 2 && arc < 14 && j > 2 + Math.abs(arc - 8) * .3 ? .24 : 0), .3); }
   };
-  // ouest : cinq gradins ; est : la même main qui se referme
-  clocher(q, 44, 92, 19, 72); rang(-1, 74, 78, [34, 50], [22, 36], 0); rang(-1, 112, 124, [36, 50], [24, 40], 0); rang(-1, 150, 164, [36, 46], [28, 42], 1); rang(-1, 192, 212, [40, 50], [30, 48], 1); rang(-1, 240, 260, [40, 50], [30, 50], 1);
-  numero = 10; clocher(q, 582, 84, 21, 74); rang(1, 82, 566, [36, 52], [22, 36], 0); rang(1, 118, 528, [34, 48], [24, 40], 0); rang(1, 156, 494, [36, 46], [28, 42], 1); rang(1, 198, 458, [40, 48], [30, 48], 1); rang(1, 244, 420, [38, 48], [30, 50], 1);
+  /** Une maison voulue, là où quelqu'un se tient : son mur est ce qui le fait voir. */
+  const voulue = (x: number, yb: number, w: number, h: number, fenetres: readonly number[], fy = 8) => { const m = maison(q, x, yb, w, h, { toit: 'plat' }); for (const i of fenetres) { baie(q, x + i, Math.round(m.y0) + fy, 7, 10, 0); NOIRES.push([1, x + i + 2, Math.round(m.y0) + fy + 4]); } };
+  // ouest : quatre gradins ; est : la même main qui se referme
+  clocher(q, 44, 92, 19, 72); rang(-1, 78, 78, [34, 50], [22, 36], false); rang(-1, 122, 126, [42, 54], [26, 40], false); rang(-1, 168, 168, [48, 60], [34, 48], true);
+  voulue(50, 168, 49, 62, [5, 37], 10); entree(q, BALCON.x0 + 12, BALCON.y, 12, 25); balcon(q, BALCON); voulue(158, 172, 55, 47, [8, 40], 6); rang(-1, 216, 156, [48, 56], [36, 54], true); voulue(156, 216, 62, 47, [10, 42]);
+  for (const x of [CORDE.x0, CORDE.x1]) { t.trait(x, CORDE.pied, x, CORDE.y - 1, VILLE[0]!); t.trait(x - 2, CORDE.y, x + 2, CORDE.y, VILLE[0]!); t.trait(x + 1, CORDE.pied, x + 1, CORDE.y + 1, VILLE[6]!); } for (let x = CORDE.x0; x <= CORDE.x1; x++) t.px(x, CORDE.y + Math.sin((x - CORDE.x0) / (CORDE.x1 - CORDE.x0) * Math.PI) * 1.4, VILLE[1]!);
+  numero = 10; clocher(q, 582, 84, 21, 74); rang(1, 84, 566, [36, 52], [22, 36], false); rang(1, 126, 526, [40, 54], [26, 40], false); rang(1, 172, 490, [48, 58], [34, 48], true); rang(1, 220, 440, [48, 56], [36, 54], true);
+  voulue(486, 220, 43, 52, [7, 28]);
   // cordes à linge et passerelles : toujours d'une maison à une autre
   let n = 0; for (const a of toits) for (const b of toits) {
     if (b.r !== a.r + 1 || b.cote !== a.cote) continue; const c = a.cote < 0 ? 1 : -1, ax = c > 0 ? a.x + a.w - 1 : a.x, bx = c > 0 ? b.x + 3 : b.x + b.w - 4, l = (bx - ax) * c;
@@ -316,32 +293,6 @@ export function balustrade(d: Deco, R: Rng) {
   for (const b of P.breches) for (let i = 0; i < 15; i++) { const x = R.int(b.x0 + 2, b.x1 - 10), y = N + R.int(1, 10) - (i % 3 === 0 ? 4 : 0), w = R.int(3, 9), h = R.int(2, 5); if (RESTES.some(r => Math.abs(r.x + 3 - x - w / 2) < 18)) continue; d.box(x, x + w, y - R.int(2, 4), y, 0, h, M.pierre, { t: .52, seed: i }); }
 }
 
-/** Une vie en quelques objets, et sa lampe éteinte. */
-export function restes(d: Deco) {
-  const L: Record<string, readonly [Mat, number, number?, number?]> = { b: [M.bois, .84], B: [M.bois, .5], l: [M.lin, .9], m: [M.lin, .6], i: [M.indigo, .72], I: [M.indigo, .45], g: [M.grenat, .72], G: [M.grenat, .45], c: [M.cuivre, .75], C: [M.cuivre, .45], f: [M.fer, .7], k: [M.fer, .32], t: [M.pierre, .85], T: [M.pierre, .55] };
-  const T: readonly (readonly string[])[] = [
-    // une chaise, un manteau, un chapeau, des bottes
-    ['......kkkkkk......', '.....kkkkkkkk.....', '.....gggggggg.....', '..kkkkkkkkkkkkkk..', '..................', '...bb........bb...', '...biiiiiiiiiib...', '..iiiIiiiiiIiiii..', '..iiiIiiiiiIiiii..', '.iiIiIiiiiiIiIiii.', '.iiIiiiiiiiiiIiii.', '.iiIiiiiiiiiiIiii.', '.iI.bbbbbbbbbb.Ii.', '.iI.bBBBBBBBBb.Ii.', '...bbbbbbbbbbbb...', '...bB........Bb...', '...bB.kk..kk.Bb...', '...bB.kk..kk.Bb...', '...bB.kkk.kkkBb...', '...bB........Bb...'],
-    // un tabouret, une marmite, une louche, un tablier
-    ['...........f......', '..........f.......', '....CCCCCfCCC.....', '...ccccccccccc....', '..cccccccccccCC...', '.ccccCccccccccCC..', '.cccccccccccccCC..', '.cccccccccccCCCC..', '..ccccccccccCCC...', '...cccccccCCCC....', '..llllllllllllll..', '..lmlllllmlllllm..', '..bbbbbbbbbbbbbb..', '...lmllb..bllml...', '...lmll....llml...', '...bB........Bb...', '...bB........Bb...', '...bB........Bb...'],
-    // un bâton dans un seau, un fichu, un châle
-    ['......llllll......', '.....llllllll.....', '.....llmmmmll.....', '.....llmmmmll.....', '......lllllll.....', '.......lbbl.......', '....gggggggggg....', '...gggGggggGggg...', '..ggGggggggggGgg..', '..gGgggggggggGGg..', '.ggGgGggggggGgGgg.', '.gG..ggGggGgg..Gg.', '.....gggggggg.....', '.....gG.bbGg......', '........bb........', '....ffffffffff....', '....fFfffffffF....', '.....fFffffff.....', '.....fffffFff.....', '.....ffffffff.....'],
-    // un coffre, un manteau de travail, une casquette, des outils
-    ['.....kkkkkk.......', '....kkkkkkkkkk....', '......bbbb........', '......bBBb........', '...iiiiiiiiiii....', '..iiiiIiiiIiiii...', '.iiIiiiiiiiiiIii..', '.iiIiiiIiiiiiIii..', '.iiIiiiIiiiiiIii..', '.iI.iiiIiiiii.Ii..', '.iI.iiiiiiiii.Ii..', '..bbbbbbbbbbbbbb..', '..bBBBBBBBBBBBBb..', '..bbbbbbffbbbbbb..', '..bBBBBBffBBBBBb..', '..bBBBBBBBBBBBBb..', '..bbbbbbbbbbbbbb..', '...kkkk....kkkk...', '..kkkkk...kkkkk...'],
-    // une cruche, des livres, une couverture pliée
-    ['....tttt..........', '...tttttt.........', '....tttT..........', '...ttttTT.........', '..ttttttTTtt......', '..tttttttTT.t.....', '..tttttttTT.t.....', '..ttttttTTTt......', '...tttttTT........', '....tttTT.gggggg..', '.iiiiiiiiigGGGGg..', '.iIIIIIIIIiiiiiii.', '.ggggggggggggggg..', '.gGGGGGGGGGGGGGg..', 'lllllllllllllllll.', 'lmmlllmmmlllmmmll.', 'llllllllllllllllll', 'mlllmmmlllmmmlllmm'],
-    // un établi miniature, un violon sans cordes
-    ['.........bb.......', '.........bb.......', '.........kk.......', '.........kk.......', '.......bbkkbb.....', '......bbbkkbbb....', '......bbbkkbbb....', '.......bbkkbb.....', '......bbbbbbbb....', '.....bbbbkkbbbb...', '.....bbbbffbbbb...', '......bbbbbbbb....', '..llllllllllllll..', '..lmllllllllllml..', '..bbbbbbbbbbbbbb..', '..bBBBbBBBBbBBBb..', '..bBBBbBBBBbBBBb..', '..bbbbbbbbbbbbbb..'],
-    // un petit tabouret, une petite veste, une balle
-    ['......ggg.........', '.....gglgg........', '.....glllg........', '......ggg.........', '....iiiiiii.......', '...iiIiiiIii......', '...iIiiiiiIi......', '...iIiiiiiIi......', '.....iiiii........', '....bbbbbbb.......', '....bB...Bb.......', '....bB...Bb.kk....', '....bB...Bb.kkk...'],
-  ];
-  const cerne = (x: number, y: number, rows: readonly string[]) => rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] !== '.') for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if ((rows[j + v]?.[i + u] ?? '.') === '.') { const z = rows.length - j - v; if (z > 0) d.put(x + i + u, y - z, M.suie, .2, 0, 0, z); } });
-  for (const r of RESTES) {
-    d.under(r.x - 10, r.x + 18, r.y - 3, r.y, .5, 3); cerne(r.x - 9, r.y, T[r.s]!); d.sprite(r.x - 9, r.y, 0, T[r.s]!, L);
-    d.lathe(r.x + 14, r.y + 1, 0, [4, 4, 3, 2, 1, 2, 3, 4, 4], M.cuivre, { t: .55, k: .5, open: M.suie }); // la lampe, toujours la même
-  }
-}
-
 function facades(d: Deco, R: Rng) {
   const mur = (x0: number, x1: number, h: number, sd: number, ok: (x: number, z: number) => boolean = () => true) => d.face(N, x0, x1, 0, h, M.crepi, (x, z) => {
     if (!ok(x, z)) return null; const q = Math.min(x - x0, x1 - 1 - x), chaine = q < 7 + ((z / 9 | 0) & 1) * 4;
@@ -366,9 +317,6 @@ function facades(d: Deco, R: Rng) {
   volet(566, 88, 20, 28, false); volet(612, 92, 18, 26, true); volet(662, 88, 20, 28, false); volet(12, 104, 18, 30, false);
   // la potence et sa lanterne morte
   for (let i = 0; i < 12; i++) { d.put(650 + i, N + 2 - 78, M.fer, .5, 0, .4, 78); if (i < 7) d.put(650 + i, N + 2 - 70 - i, M.fer, .4, 0, 0, 70 + i); } d.sprite(657, N + 3, 60, ['..f..', '.fff.', 'fkkkf', 'fkkkf', 'fkkkf', 'fkkkf', '.fff.'], { f: [M.fer, .7], k: [M.suie, .3] });
-  // ceux qui n'ont pas ouvert, grandeur nature, tournés vers nous ; la mère et l'enfant d'à côté bougent (src/levels/dehors.ts)
-  const vivant = (x: number, h: number, g: Genre, y = N) => { for (let z = 1; z <= h; z++) for (let u = -Math.ceil(h * .4); u <= h * .4; u++) if (corps(g, u, z - .5, h) && d.wyAt(x + u, y - z) < N + 1.5 && d.zAt(x + u, y - z) === z) d.put(x + u, y - z, M.ombre, 0, 0, 0, z); const r = h * (g === 'enfant' ? .105 : .078), ez = Math.round(h - r - (g === 'chapeau' ? h * .05 : 0)); for (const u of [-1, 1]) d.put(x + u * Math.max(1, Math.round(r * .42)), y - ez, { ramp: [OEIL, OEIL], emit: .35 }, 0, 0, 0, ez); };
-  vivant(563, 52, 'homme'); vivant(656, 48, 'mere'); vivant(674, 55, 'chapeau'); vivant(689, 44, 'vieux'); vivant(17, 50, 'femme');
 }
 
 function arbre(d: Deco) {
@@ -408,13 +356,15 @@ function lisere(d: Deco): Set<number> {
 /** Le soleil rase le sol : chaque pixel remonte son rayon jusqu'aux silhouettes qui le coupent. R = lumière directe. */
 function masque(d: Deco, bords: Set<number>): Pixels {
   const out: Pixels = { w: d.w, h: d.h, data: new Uint8ClampedArray(d.w * d.h * 4) }, s = SOLEIL_DEHORS;
+  // le soleil est si bas que la terrasse ne reçoit que les neuf premiers px de haut : on y couche quelqu'un en entier
+  const qui = RESTES.map(r => r.g ? silhouette(r.g, r.h!) : null);
   const plan = (y: number, x: number, wy: number, z: number, ok: (x: number, z: number) => boolean) => { const t = (wy - y) / -s.y; return t > 0 && ok(x + s.x * t, z + s.z * t); };
   const ombre = (x: number, y: number, z: number) => {
     if (y <= N - P.parapet.ep) return false;
     if (plan(N - 2, x, y, z, (a, b) => dansFacade(a) || a < P.x0 || (y > N + 1 && parapet(a, b) !== null))) return true;
     if (plan(P.arbre.y, x, y, z, (a, b) => ARBRE.some(q => surSeg(q, a, b)))) return true;
     if (plan(N + 2, x, y, z, a => a > 449 && a < 453)) return true;
-    return RESTES.some(r => { const k = (r.h ?? 0) / 9; return plan(r.y, x, y, z, (a, b) => r.g ? corps(r.g, a - r.x, b * k, r.h!) || Math.abs(a - r.x - 14) < 4 && b < 6 : Math.hypot((a - r.x) / 10, b / 14) < 1 || Math.abs(a - r.x - 14) < 4 && b < 8); });
+    return RESTES.some((r, n) => plan(r.y, x, y, z, (a, b) => qui[n] ? qui[n]!(a - r.x, b * r.h! / 9) : a > r.x + r.de && a < r.x + r.a && b < 12));
   };
   for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) { const i = (y * d.w + x) * 4; out.data[i + 3] = 255; if (!d.s.albedo.data[i + 3] || y >= P.sud + 2) continue; const z = d.zAt(x, y); if (bords.has(y * d.w + x)) { out.data[i] = 255; continue; } let n = 0; for (const [a, b] of [[-.3, -.3], [.3, -.3], [-.3, .3], [.3, .3]] as const) if (!ombre(x + a, d.wyAt(x, y) + b, z)) n++; const e = P.escalier; out.data[i] = 255 * n / 4 * (x > e.x0 ? Math.max(0, 1 - (x - e.x0) / 36) : 1); }
   return out;
@@ -423,6 +373,10 @@ function masque(d: Deco, bords: Set<number>): Pixels {
 export function terrasse(): Deco { const d = new Deco(P.w, P.h); sol(d, rng(31)); balustrade(d, rng(8)); facades(d, rng(19)); pas(d); lessive(d); arbre(d); restes(d); return d; }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  savePng(ciel(), join(OUT, 'dehors.sky.png')); savePng(disque(), join(OUT, 'dehors.sun_disc.png')); savePng(loin(), join(OUT, 'dehors.far.png')); savePng(milieu(), join(OUT, 'dehors.mid.png'));
+  savePng(ciel(), join(OUT, 'dehors.sky.png')); savePng(disque(), join(OUT, 'dehors.sun_disc.png')); const couches = [loin(), milieu()] as const; savePng(couches[0], join(OUT, 'dehors.far.png')); savePng(couches[1], join(OUT, 'dehors.mid.png')); savePng(planche(), join(OUT, 'dehors.gens.png'));
+  // les maisons peintes après ont pu murer une fenêtre : on ne garde que celles qui sont restées noires
+  const noir = (c: number, x: number, y: number) => { const t = couches[c]!, i = (y * t.w + x) * 4; return x >= 0 && x < t.w && t.data[i + 3]! > 0 && t.data[i]! <= VILLE[1]![0]; };
+  const yeux = NOIRES.filter(([c, x, y], n) => c ? noir(1, x, y) && noir(1, x + 2, y) : n % 3 === 0 && noir(0, x, y));
+  writeFileSync(join(OUT, '../../../src/levels/dehors.yeux.ts'), `/** Fenêtres noires de la ville : couche (0 loin, 1 près), puis le pixel de l'oeil gauche. Écrit par tools/rooms/dehors.ts, ne pas retoucher à la main. */\nexport const YEUX: readonly (readonly [number, number, number])[] = ${JSON.stringify(yeux)};\n`);
   const d = terrasse(), bords = lisere(d); saveSurface(d.s, join(OUT, 'dehors')); savePng(masque(d, bords), join(OUT, 'dehors.sun.png'));
 }

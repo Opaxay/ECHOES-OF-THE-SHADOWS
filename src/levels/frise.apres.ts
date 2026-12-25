@@ -46,7 +46,7 @@ export function* reveil(f: Frise): Script {
   const manteau = w.addObject('manteau', { x: FOND.spawn.corps!.x - 1 + dx, y: FOND.spawn.corps!.y + R.dy, z: 0 }, 0, 0, { pickable: false }), jour = J.shafts.map(s => ({ ...s, x0: s.x0 + dx, x1: s.x1 + dx, top: s.top + R.dy, bottom: s.bottom + R.dy })); manteau.castsShadow = false; let clair = 0; f.pas = () => { w.ambience.shafts = jour.map(s => ({ ...s, strength: s.strength * clair })); w.ambience.sunColor = J.sunColor.map(v => v * clair) as RGB; };
   yield .8; w.audio.hush?.(null, 2);
   // des années : le jour baisse, revient, et chaque fois il y a une chose de plus
-  for (const id of ['drap', 'branche'] as const) { clair = 1; w.crow(tas, { carrying: id, drop: true, seconds: 1.5 }); w.run(w.fade(0, .7)); yield 2.7; yield* w.fade(1, .6); for (const o of [...w.objects]) if (o !== manteau) w.removeObject(o.uid); }
+  for (const id of ['drap', 'branche'] as const) { clair = 1; w.crow(tas, { carrying: id, drop: .2, seconds: 1.5 }); yield .7; w.run(w.fade(0, .7)); yield 2.9; yield* w.fade(1, .6); w.crow(null); for (const o of [...w.objects]) if (o !== manteau) w.removeObject(o.uid); }
   w.addObject('tas_puits', { ...tas, z: 0 }).castsShadow = false; f.eclaire(.7); n.alpha = 1; setAnim(n, 'tas', { fondu: 0 }); yield .4; f.son('bell', tas.x, { gain: .45, rate: 1.7 }); yield* w.fade(0, .9); yield 1.1;
   // l'ombre du tas se lève. Et là, sans nous : ses pas, les vrais
   setAnim(n, 'debout', { fondu: 1.4 }); f.son('cape', n.x, { gain: .4 }); yield 1.3; f.cadre(-22);

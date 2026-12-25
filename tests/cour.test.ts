@@ -1,9 +1,11 @@
 /** La Cour jouée par de vraies entrées : les deux issues, dans un ordre et dans l'autre, et tout ce qui pourrait y enfermer quelqu'un. */
+import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { ItemId, SaveData } from '../src/core/types';
 import { MODELS } from '../src/art/models/index';
 import { createInput } from '../src/input/input';
 import cour from '../src/levels/cour';
+import { COUR, PLAN as P } from '../src/levels/cour.room';
 import { createWorld } from '../src/world/index';
 import { quietAudio } from '../src/world/quiet';
 import { Robot } from '../src/world/robot';
@@ -70,11 +72,61 @@ describe('la cour', { timeout: 120_000 }, () => {
     expect(c.moudre()).toBe(630); for (let i = 0; i < 2; i++) { r.wait(2.5); const n = log.filter(l => l.includes('beam')).length; r.use('treuil'); r.wait(.6); expect(log.filter(l => l.includes('beam')).length).toBe(n + 1); expect(x()).toBe(630); }
   });
 
+  it('se finit après vingt coups de treuil au hasard, et chaque appui a sa réponse', () => {
+    for (const graine of [3, 11]) {
+      let a = graine; const alea = () => (a = (a * 48271) % 2147483647) / 2147483647, c = start('barque'), { w, r, log } = c, x = () => c.obj('barque').pos.x; c.loin();
+      for (let i = 0; i < 20; i++) {
+        const x0 = x(), n = log.length, long = [.03, .12, .5, 1.4, 4, 7][Math.floor(alea() * 6)]!; expect(r.use('treuil')).toBe(true); r.press('use', true); r.wait(long); r.press('use', false); r.wait(.3);
+        expect(Math.abs(x() - x0) > 1 || log.length > n, `coup ${i}, ${long} s`).toBe(true); expect(x()).toBeGreaterThanOrEqual(470); expect(w.player.frozen).toBe(false); r.wait(alea() * 3);
+      }
+      expect(r.until(() => x() === 470, 12)).toBe(true); // elle est revenue seule à sa place
+      expect(r.use('corde')).toBe(true); r.walkTo(572, 262); r.wait(.6); c.signe(); expect(w.player.frozen).toBe(true); expect(r.until(() => !w.player.frozen, 70)).toBe(true); expect(w.flags.cour).toBe(1); c.sortir(); expect(c.gone).toEqual(['arche']);
+    }
+  });
+
+  it('se finit aussi quand on hisse la barque pendant qu\'elle s\'en va, elle', () => {
+    const c = start('cour'), { w, r } = c; c.loin(); c.dresser(); c.signe(); expect(r.until(() => !w.player.frozen, 60)).toBe(true); expect(w.flags.cour_lampe).toBe(-1);
+    c.moudre(); r.use('taquet'); r.wait(2); for (let i = 0; i < 12; i++) { r.use('treuil'); r.press('use', true); r.wait(i % 4 + .2); r.press('use', false); r.wait(.2); if (w.player.frozen) break; } expect(r.until(() => w.flags.cour === -1, 60)).toBe(true); expect(r.until(() => !w.player.frozen, 30)).toBe(true); c.sortir(); expect(c.gone).toEqual(['arche']);
+  });
+
+  it('répond quand on touche à la lampe, et habille le portemanteau', () => {
+    const c = start('cour'), { w, r, log } = c; c.loin(); const e = w.puppets.get('vieille')!, voix = () => log.filter(l => l.includes('old_voice')).length;
+    expect(r.use('lampe')).toBe(true); r.wait(.8); expect(e.anim).toBe('garde_lampe'); expect(voix()).toBe(1); expect(c.lampe()).toBeGreaterThan(.8); for (let i = 0; i < 6; i++) { r.tap('use'); r.wait(.3); } expect(voix()).toBe(1); r.wait(6); expect(w.puppets.get('vieille')!.anim).not.toBe('garde_lampe');
+    r.use('manteau'); r.wait(1); expect(r.pick('grand_manteau')).toBe(true); expect(r.pick('chapeau')).toBe(true); expect(w.player.bag.filter(Boolean)).toHaveLength(2);
+    r.tap('slot2'); expect(r.use('valet')).toBe(true); r.wait(1); expect(w.player.bag).toEqual(['grand_manteau', null, null, null]); expect(r.use('valet')).toBe(true); r.wait(1); expect(w.player.bag).toEqual(SAC); expect(w.hotspots.find(h => h.id === 'valet')!.enabled).toBe(false);
+    expect(c.obj('grand_manteau').pos).toMatchObject({ x: 748, y: 254, z: 0 }); expect(c.obj('chapeau').pos.z).toBeGreaterThan(30); r.walkTo(742, 291); w.player.facing = 'n'; r.wait(.4); c.signe(); expect(w.player.frozen).toBe(true);
+  });
+
+  it('posée tout contre le portemanteau, la lanterne se reprend toujours', () => {
+    for (const bag of [[], ['grand_manteau', 'chapeau']] as ItemId[][]) {
+      const c = start('cour', bag), { w, r } = c; c.loin(); for (let k = 0; k < 8; k++) { r.walkTo(748 + 12 * Math.cos(k * Math.PI / 4), 254 + 12 * Math.sin(k * Math.PI / 4), { seconds: 5 }); for (const f of ['n', 'e', 's', 'w'] as const) { w.player.facing = f; r.wait(.1); r.tap('lantern'); r.wait(.5); expect(w.lantern.carried).toBe(false); expect(w.lantern.pos.z, `${bag} ${k} ${f}`).toBeLessThan(40); r.tap('lantern'); r.wait(.5); expect(w.lantern.carried, `${bag} ${k} ${f}`).toBe(true); } }
+    }
+  });
+
+  it('la barque arrivée, on se réveille près du treuil, loin du gardien', () => {
+    const src = fs.readFileSync('src/levels/cour.ts', 'utf8'); for (const [, p] of src.matchAll(/checkpoint\('(\w+)'\)/g)) expect(COUR.spawn[p!], p).toBeTruthy();
+    const { w, r } = start('barque', [], { cour_vue: 1, cour_barricade: 1, cour_barque: 1 }); expect(Math.hypot(w.player.pos.x - P.treuil.x, w.player.pos.y - P.treuil.y)).toBeLessThan(20); expect(Math.hypot(w.player.pos.x - w.watchers[0]!.pos.x, w.player.pos.y - w.watchers[0]!.pos.y)).toBeGreaterThan(300);
+    for (let i = 0; i < 40; i++) { r.wait(.5); expect(w.inSnuff).toBe(false); }
+  });
+
+  it('la rafale le laisse entrevoir, mais ne répond pas à notre place', () => {
+    for (const [x, y] of [[560, 262], [640, 262], [720, 280]] as const) { const c = start('barque'), { w, r } = c; c.loin(); r.walkTo(x, y); for (let i = 0; i < 14; i++) { c.signe(); r.wait(.35); expect(w.player.frozen, `${x} ${w.time}`).toBe(false); } }
+  });
+
+  it('garde le chapeau en main quand on montre le treuil', () => {
+    const c = start('cour', ['chapeau']), { w, r } = c; c.loin(); r.walkTo(620, 262); r.tap('slot1'); expect(w.hand.item).toBe('chapeau'); const h = w.hotspots.find(q => q.id === 'treuil')!, x0 = c.obj('barque').pos.x;
+    r.aim(h.x, h.y, 12); r.step(2); r.press('use', true); r.wait(2); r.press('use', false); expect(c.obj('barque').pos.x).toBeLessThan(x0); expect(w.player.bag).toContain('chapeau'); expect(w.objects.some(o => o.model === 'chapeau')).toBe(false);
+  });
+
   it('voit la vieille dame réagir à mesure que ça ressemble, sans jamais prendre un à-peu-près pour lui', () => {
     const essai = (pose: (c: ReturnType<typeof start>) => void) => { const c = start('cour', ['grand_manteau', 'chapeau']); c.loin(); pose(c); const e = c.w.puppets.get('vieille')!, x0 = 309, vu = new Set<string>(); let pres = 0, retour = 9; for (let i = 0; i < 40; i++) { c.r.wait(.25); vu.add(e.anim); pres = Math.max(pres, e.x - x0); if (pres > 3) retour = Math.min(retour, e.x - x0); } c.signe(); expect(c.w.player.frozen).toBe(false); expect(vu).not.toContain('leve_lampe_deux'); return { vu, pres, retour }; };
     const poser = (l: [ItemId, number, number][], lx: number, ly: number) => (c: ReturnType<typeof start>) => { for (const [m, x, y] of l) c.r.place(m, x, y); c.r.stow(); c.r.putLantern(lx, ly); c.r.walkTo(lx - 40, ly - 2, { near: 4 }); };
     const manteau = essai(poser([['grand_manteau', 566, 234]], 566, 276)); expect(manteau.vu).toContain('se_redresse'); expect(manteau.vu).not.toContain('main_en_visiere');
     const deux = essai(poser([['grand_manteau', 566, 234], ['chapeau', 566, 236]], 566, 276)); expect(deux.vu).toContain('main_en_visiere'); expect(deux.pres).toBeGreaterThan(3); expect(manteau.pres).toBeLessThan(2.5); expect(deux.retour).toBeLessThan(2.5);
+  });
+
+  it('parti sans sa lanterne, il se retourne et va la chercher', () => {
+    const c = start('quai', [], { cour: 1 }), { w, r, log } = c; r.putLantern(510, 262); expect(w.lantern.carried).toBe(false); c.sortir(); expect(r.until(() => c.gone.length > 0, 3)).toBe(true); expect(c.gone).toEqual(['arche']); expect(log.some(l => l.includes('lantern_take'))).toBe(true); expect(w.player.facing).toBe('s');
   });
 
   it('reprend à chaque point, dans l\'état où on l\'a laissé', () => {

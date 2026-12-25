@@ -65,10 +65,11 @@ function lattes(d: Deco) {
 /** Le mur du treuil : planches chaulées, noires de mains. Deux ronds y sont restés propres, et le frottement de deux cordes. */
 function murTreuil(d: Deco) {
   const { x0, x1, h } = G.treuil, c = G.crochets, m = mur(M.chaux), sale = mur(M.crasse), lg = 12;
+  // les ronds : à peine plus clairs que la crasse, tenus par leur cercle. Trop pâles, l'ombre qui y tombe juste les remet au ton du mur : on ne la voit plus
   d.face(N, x0, x1, 0, h, m, (x, z) => {
     const b = (x - x0) / lg | 0, u = (x - x0) % lg, dx = Math.min(Math.abs(x - c.x + c.ecart), Math.abs(x - c.x - c.ecart)), q = Math.hypot(dx, z - c.z), rond = q < c.r, frotte = dx < 1.6 && z > c.z, j = u === 0;
     const crasse = fbm(x * .035, z * .03, 31, 3) + smooth(70, 0, Math.hypot((x - c.x) * .8, z - c.z)) * .34 + smooth(34, 0, z) * .12, noir = !rond && !frotte && crasse + (noise(x * .9, z * .35, 12) - .5) * .34 + (((x + z) & 1) - .5) * .06 > .66;
-    return { m: rond || frotte ? m : noir ? sale : m, t: (rond ? .7 : frotte ? .66 : noir ? .58 : .62 - smooth(.42, .66, crasse) * .16) + grain(z, u + b * 9, b * 13) * (rond ? .3 : .55) - (j ? .2 : u === 1 ? -.07 : 0) - (rond && q > c.r - 1.6 ? .06 : 0) - (!rond && q < c.r + 2 ? .22 : 0), nx: j ? .3 : 0 };
+    return { m: rond || frotte ? m : noir ? sale : m, t: (rond ? .56 : frotte ? .66 : noir ? .58 : .62 - smooth(.42, .66, crasse) * .16) + grain(z, u + b * 9, b * 13) * (rond ? .3 : .55) - (j ? .2 : u === 1 ? -.07 : 0) - (rond && q > c.r - 1.6 ? .06 : 0) - (!rond && q < c.r + 2 ? .22 : 0), nx: j ? .3 : 0 };
   });
   d.box(x0 - 4, x0 + 2, N - 2, N + 3, 0, h, M.pin, { t: .44, vert: true });
   for (const [x, z, l] of [[588, 104, 30], [600, 98, 24]] as const) glene(d, x, N + 3, z, l, x);

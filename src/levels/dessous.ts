@@ -5,6 +5,7 @@
 import { AILES, EPAULES } from '../art/models/dessous';
 import type { DrawSprite, Light, PlacedObject, RGB, Rect, Vec2, Vec3 } from '../core/types';
 import type { Level, Script, World } from './api';
+import { suspendre } from '../world/bec';
 import { BATTANTS, FIGURINE, FLAMME, YEUX, laPorte, oeil, ombreAilee, ombreDebout, porteOuverte, POSES } from './dessous.dessins';
 import { Famille, image, vraie, type Image } from './dessous.gens';
 import { DESSOUS, DESSOUS_GEO as G, PONT, RUELLE } from './dessous.room';
@@ -18,7 +19,6 @@ const JOINT = { dx: 17, dz: 22, pose: .9, main: 1.3 };
 /** Notre place : l'ombre sur la porte, à taille d'homme ; s'y tenir, s. */
 const PLACE = { dx: 32, bas: 56, haut: 132, tenir: 1, passer: 2.6 };
 const lisse = (k: number) => k * k * (3 - 2 * k), borne = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
-interface Coeur { crowBird: { clear(): void } }
 
 export default function dessous(): Level {
   const salle = { ...DESSOUS, solids: [...DESSOUS.solids], lights: DESSOUS.lights.map(l => ({ ...l })) };
@@ -101,13 +101,11 @@ export default function dessous(): Level {
     final = occupe = true; const p = w.player, C = { x: G.maison.x - 4, y: G.maison.y + 4 }; p.frozen = true; w.sketch('petite_maison'); w.camera.focus = { x: 640, y: 135 }; w.audio.hush?.({ depth: .8, fade: 1.2, keep: ['corps', 'crow_wings', 'crow', 'item_take'] }); 
     // le soir qui entre va jusqu'à l'établi : on doit voir qui s'y pose
     const soir: Light = { id: 'soir', pos: { x: G.maison.x + 26, y: G.maison.y + 22, z: 34 }, radius: 105, color: [1, .74, .44], intensity: 0, flicker: 0, castsShadow: false }; w.lights.push(soir); w.run(pendant(1.6, k => { soir.intensity = .95 * lisse(k); }));
-    yield .7; w.crow(C, { z: G.maison.z, seconds: 3.4 }); yield .4; p.facing = 's';
-    yield () => !w.crowAlive || (!!w.crowAt && w.crowAt.z < G.maison.z + 1); yield 2.1; const f: DrawSprite = { frame: FIGURINE, x: 0, y: 0, z: 0, alpha: 0 };
     // il n'en prend qu'une
-    son('item_take', C, .35, 1.5); w.removeObject(maison.uid); maison = w.addObject('maison_sans_enfant', { ...G.maison }); maison.castsShadow = false; const m = objet('maison_ombre'); if (m) w.removeObject(m.uid); meubler(false); w.extraSprites.push(f);
-    let parti = false; yield () => {
-      const c = w.crowAt; if (c) { f.x = c.x + c.facing * 9; f.y = c.y + 1.5; f.z = c.z + 6; f.alpha = 1; parti ||= c.z > G.maison.z + 4; } const s = G.soupirail; if (c && (c.x > s.x1 - 6 || c.x > s.x0 && c.z > s.z1 - 8)) { (w as unknown as Coeur).crowBird.clear(); return true; } return !c;
-    }; ote(f); w.burst('feather', { x: 812, y: N + 12, z: 98 }, 2); yield 2.6; p.facing = 'n'; yield .7; w.audio.hush?.(null, 2); p.anim = 'walk'; const y = p.pos.y; w.run(w.fade(1, 1.5)); yield* pendant(.5, k => { p.pos.y = y - 6 * k; }); p.anim = 'idle_n'; yield 1.6; w.endEpisode({ level: 'grenier', checkpoint: 'start' });
+    let prise = false; const S = G.soupirail, trou = { x: (S.x0 + S.x1) / 2, y: N + 12 }; yield .7; w.crow({ x: C.x + 6, y: C.y + 1 }, { z: G.maison.z, facing: 1, seconds: 9, held: suspendre(FIGURINE, 2, 0, 3), take: () => {
+      prise = true; son('item_take', C, .35, 1.5); w.removeObject(maison.uid); maison = w.addObject('maison_sans_enfant', { ...G.maison }); maison.castsShadow = false; const m = objet('maison_ombre'); if (m) w.removeObject(m.uid); meubler(false);
+    } });
+    yield .4; p.facing = 's'; yield () => prise; yield 1.5; w.crow(trou, { z: (S.z0 + S.z1) / 2 - 8, vanish: true }); yield 1; yield () => !w.crowAlive; w.burst('feather', { ...trou, z: 98 }, 2); yield 2.6; p.facing = 'n'; yield .7; w.audio.hush?.(null, 2); p.anim = 'walk'; const y = p.pos.y; w.run(w.fade(1, 1.5)); yield* pendant(.5, k => { p.pos.y = y - 6 * k; }); p.anim = 'idle_n'; yield 1.6; w.endEpisode({ level: 'grenier', checkpoint: 'start' });
   }
 
   return {

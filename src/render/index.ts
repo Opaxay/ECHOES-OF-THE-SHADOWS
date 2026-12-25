@@ -30,7 +30,7 @@ const MAX_LIGHTS = 6, MAX_OBJ = 16, MAX_OCC = 32, MAX_CLOTH = 8, MAX_SCREEN = 16
 const LIT: Partial<Record<VoxelModel['id'], VoxelModel>> = { brasero: braseroAllume(), bougie: bougieAllumee(), lampe_fenetre: lampeAllumee(), lampe_rampe: rampe(0, true), lampe_rampe_mi: rampe(1, true), lampe_rampe_haut: rampe(2, true) };
 /** Ce que le son en dit : le métal répond longtemps et serré, l'étoffe presque pas, le reste entre les deux. */
 const METAL = new Set<string>(['cage', 'poisson_tole', 'seau', 'chandelier', 'brasero', 'lampe_fenetre', 'patere', 'cloche_petite', 'lampe_rampe', 'lampe_rampe_mi', 'lampe_rampe_haut', 'chariot', 'tas_lampiste']), SOFT = new Set<string>(['manteau', 'grand_manteau', 'manteau_linge', 'drap', 'chapeau', 'poupee', 'cerfvolant', 'habit', 'chale', 'cape_theatre', 'grand_cerfvolant']);
-const KIND_CLOTH = 2, KIND_SPRITE = 3, KIND_VOXEL = 4, /** drap mobile : au soleil partout */ LOOSE = 2, /** corps que le son ne dessine pas */ MUTE = 1, SPRITE_STRIDE = 16, PART_STRIDE = 9;
+const KIND_DECOR = 1, KIND_CLOTH = 2, KIND_SPRITE = 3, KIND_VOXEL = 4, /** drap mobile : au soleil partout */ LOOSE = 2, /** corps que le son ne dessine pas */ MUTE = 1, SPRITE_STRIDE = 16, PART_STRIDE = 9;
 
 /** Masque du soleil réduit par carreaux de 8 px : dit si une flamme se trouve en plein jour. */
 interface DayMap { w: number; h: number; r: Float32Array; g: Float32Array }
@@ -272,9 +272,9 @@ class GameRenderer implements Renderer {
       const o: PlacedObject = s.objects[i]!, m = this.models.get(o.model); if (!o.visible || !m) continue;
       let model = m.model; const lit = LIT[o.model];
       if (lit) for (const l of s.lights) if (l.intensity > .05 && Math.abs(l.pos.x - o.pos.x) < 4 && Math.abs(l.pos.y - o.pos.y) < 4 && l.pos.z > o.pos.z + 6) model = lit;
-      if (!this.push(gpu, voxelFrame(model, o.yaw & 15, o.flip), o.pos.x, o.pos.y, o.pos.z, KIND_VOXEL, i + 1)) return false;
+      if (!this.push(gpu, voxelFrame(model, o.yaw, o.flip), o.pos.x, o.pos.y, o.pos.z, KIND_VOXEL, i + 1)) return false;
     }
-    for (const d of s.sprites) if (!this.push(gpu, d.frame, d.x, d.y, d.z ?? 0, d.cloth ? KIND_CLOTH : KIND_SPRITE, d.cloth ? LOOSE : d.mute ? MUTE : 0, d)) return false;
+    for (const d of s.sprites) if (d.loin !== undefined ? !gpu.atlas.get(d.frame) : !this.push(gpu, d.frame, d.x, d.y, d.z ?? 0, d.cloth ? KIND_CLOTH : d.mur ? KIND_DECOR : KIND_SPRITE, d.cloth ? LOOSE : d.mute ? MUTE : 0, d)) return false;
     return true;
   }
   private push(gpu: Gpu, f: Frame, x: number, y: number, z: number, kind: number, id: number, d?: DrawSprite): boolean {
@@ -355,16 +355,16 @@ class GameRenderer implements Renderer {
     }
     gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true);
     for (let i = 0; i < MAX_OBJ && i < s.objects.length; i++) { const m = s.objects[i]!.model; this.hard[i] = SOFT.has(m) ? .05 : METAL.has(m) ? 1 : .5; }
-    let shade = 0; for (const q of s.puppets) shade |= q.floor ? 3 : 1; const nB = this.putBeliefs(s);
+    let shade = 0; for (const q of s.puppets) shade |= q.floor ? 3 : 1; const nB = this.putBeliefs(s), moi = son.moi;
     bindTarget(gl, gpu.lines);
-    this.gread(gpu.pSound, gpu).tex('u_sw0', 3, gpu.sw0.tex[0]!).tex('u_sw1', 4, gpu.sw1.tex[0]!).tex('u_shade', 5, gpu.shade).i('u_shadeOn', shade).i2('u_shake', this.shakeX, this.shakeY).f('u_time', s.time).f('u_soft', son.soft ? 1 : 0)
+    this.gread(gpu.pSound, gpu).tex('u_sw0', 3, gpu.sw0.tex[0]!).tex('u_sw1', 4, gpu.sw1.tex[0]!).tex('u_shade', 5, gpu.shade).i('u_shadeOn', shade).i2('u_shake', this.shakeX, this.shakeY).f('u_time', s.time).f('u_soft', son.soft ? 1 : 0).f4('u_me', moi?.pos.x ?? 0, moi?.pos.y ?? 0, moi?.pos.z ?? 0, moi?.k ?? 0)
       .i('u_nW', n).v4('u_w', this.wave, n).v4('u_wv', this.waveAt, n).fv('u_hard', this.hard).i('u_nB', nB).v4('u_bRect', this.bRect, nB).v4('u_bA', this.bAmt, nB);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.blur(gpu, gpu.lines);
-    let h = 0; for (const q of son.heat) if (h < MAX_HEAT && q.k > 0) { const o = h++ * 4; this.heat[o] = Math.round(q.pos.x) - this.camX; this.heat[o + 1] = Math.round(q.pos.y - q.pos.z) - this.camY; this.heat[o + 2] = q.r; this.heat[o + 3] = q.k; }
+    let h = 0; for (const q of son.heat) if (h < MAX_HEAT && q.k > 0) { const o = h++ * 4; this.heat[o] = Math.round(q.pos.x) - this.camX; this.heat[o + 1] = Math.round(q.pos.y - q.pos.z) - this.camY; this.heat[o + 2] = q.plat ? -q.r : q.r; this.heat[o + 3] = q.k; }
     bindTarget(gl, gpu.helm);
     gpu.pHelm.use().tex('u_base', 0, gpu.post.tex[0]!).tex('u_lines', 1, gpu.lines.tex[0]!).tex('u_glow', 2, gpu.bloom[0]!.tex[0]!).i2('u_cam', this.camX, this.camY).f('u_k', son.k).f('u_time', s.time)
-      .i('u_nH', h).v4('u_heat', this.heat, h).f('u_fade', s.post.fade).rgb('u_fadeCol', s.post.fadeColor);
+      .i('u_nH', h).v4('u_heat', this.heat, h).f3('u_moi', moi ? Math.round(moi.pos.x) - this.camX : 0, moi ? Math.round(moi.pos.y - moi.pos.z) - this.camY : 0, moi?.k ?? 0).f('u_fade', s.post.fade).rgb('u_fadeCol', s.post.fadeColor);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   private lights(p: Program, n: number) { return p.i('u_nL', n).v4('u_lp', this.lp, n).v4('u_lc', this.lc, n); }
@@ -400,10 +400,21 @@ class GameRenderer implements Renderer {
     if (!layers.length) this.drawDisc(gpu, a.disc!, shine, s.time);
     for (let i = 0; i < layers.length; i++) {
       const l = layers[i]!, d = room!.art.layers![i]!, gain = d.sun ? Math.min(2, shine / d.sun) : 1;
-      this.gread(gpu.pLayer, gpu).tex('u_img', 3, l.tex).f4('u_rect', Math.round(d.x - (this.camX - this.shakeX) * d.vitesse) - this.shakeX, d.y - this.shakeY, l.w, l.h).f('u_gain', gain).f('u_burn', d.sun ? .8 : 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      this.gread(gpu.pLayer, gpu).tex('u_img', 3, l.tex).f4('u_rect', Math.round(d.x - (this.camX - this.shakeX) * d.vitesse) - this.shakeX, d.y - this.shakeY, l.w, l.h).f3('u_src', 0, 0, 1).f('u_gain', gain).f('u_burn', d.sun ? .8 : 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      this.drawFar(gpu, s, i, d);
       if (i === 0 && a.disc) this.drawDisc(gpu, a.disc, shine, s.time);
     }
     gl.colorMask(true, true, true, true); gl.disable(gl.BLEND);
+  }
+
+  /** Ce qui vit dans une couche de lointain : collé à elle, au pixel, donc jamais un tremblement entre les deux. */
+  private drawFar(gpu: Gpu, s: Scene, i: number, d: { vitesse: number; x: number; y: number }) {
+    let p: Program | null = null; const gl = this.gl, ox = Math.round(d.x - (this.camX - this.shakeX) * d.vitesse) - this.shakeX, oy = d.y - this.shakeY;
+    for (const q of s.sprites) {
+      if (q.loin !== i || q.alpha === 0) continue; const { w, h } = q.frame.surface.albedo, x = ox + Math.round(q.x) - q.frame.ax, y = oy + Math.round(q.y) - q.frame.ay; if (x >= VIEW_W || y >= VIEW_H || x + w <= 0 || y + h <= 0) continue;
+      const c = gpu.atlas.get(q.frame); if (!c) continue; p ??= this.gread(gpu.pLayer, gpu).tex('u_img', 3, gpu.atlas.tex[0]!).f('u_gain', 1).f('u_burn', 0);
+      p.f4('u_rect', x, y, w, h).f3('u_src', c.u, c.v, q.alpha ?? 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
   }
 
   /** 1.5 : l'éclat pour lequel les soleils des salles sont peints. */

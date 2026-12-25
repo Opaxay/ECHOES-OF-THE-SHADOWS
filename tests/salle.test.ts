@@ -91,10 +91,31 @@ describe('la salle', { timeout: 240_000 }, () => {
   it('la salle répond à ce qui est presque juste', async () => {
     const hausses = (p: Partie) => p.w.extraSprites.filter(s => s.y > G.sud && (s.z ?? 0) >= 3).length, forme = (p: Partie) => p.w.puppets.get('souffleuse')!.forme ?? 0;
     // une figure sur deux : la moitié se fige, se voit, et se défait avec elle
-    const p = await start('epaules', { bag: [...TOUT] }); p.r.wait(2); expect(hausses(p)).toBe(0); expect(forme(p)).toBe(0); p.r.place('mannequin', 170, N + 26); p.r.putLantern(172, N + 116); p.r.wait(3); expect(forme(p)).toBe(1); expect(hausses(p)).toBeGreaterThan(8); expect(p.w.scene(1).belief.length).toBe(1);
+    const p = await start('epaules', { bag: [...TOUT] }); p.r.wait(2); expect(hausses(p)).toBe(0); expect(forme(p)).toBe(0); p.r.place('mannequin', 170, N + 26); p.r.putLantern(172, N + 116); p.r.wait(3); expect(forme(p)).toBe(1); expect(hausses(p)).toBeGreaterThan(8); /* une moitié ne porte pas le liseré de ce qui est cru */ expect(p.w.scene(1).belief.length).toBe(0);
     p.r.takeLantern(); p.r.walkTo(330, N + 90); p.r.wait(4); expect(forme(p)).toBe(0); expect(p.w.checkpointId).toBe('epaules');
     // du plus loin au plus près
     const q = await start('fenetre', { bag: [...TOUT] }); q.r.wait(2); const n = [hausses(q)]; q.r.place('cape_theatre', 300, N + 42); q.r.putLantern(300, N + 116); q.r.wait(4); n.push(hausses(q)); q.r.place('perche', 300, N + 46); q.r.wait(4); n.push(hausses(q)); q.r.takeLamp('rampe'); q.r.putLamp(262, N + 24); q.r.wait(4); n.push(hausses(q)); expect(q.w.checkpointId).toBe('fenetre'); for (let i = 1; i < n.length; i++) expect(n[i], n.join(' ')).toBeGreaterThan(n[i - 1]!);
+  });
+  it('quand il ne manque que la hauteur, elle lève une lampe ; et la molette suffit', async () => {
+    const p = await start('epaules', { bag: [...TOUT] }), { w, r } = p, elle = w.puppets.get('souffleuse')!; r.place('mannequin', 200, N + 26); r.stow(); r.putLantern(200, N + 94); r.takeLamp('rampe'); r.putLamp(200, N + 49); expect(w.lamps[0]!.notch).toBe(0);
+    expect(r.until(() => elle.anim === 'mime_hausse', 5)).toBe(true); r.wait(6); expect(elle.anim).toBe('mime_hausse'); expect(w.checkpointId).toBe('epaules'); r.notch('rampe', 2); p.jusque('perdu');
+  });
+  it('une réussite est voulue : les flammes posées, le petit du côté qu\'elle a montré', async () => {
+    const p = await start('perdu', { bag: [...TOUT] }), { w, r } = p; r.place('mannequin', 170, N + 26); r.stow(); lampes(p, [170, N + 49], [172, N + 116]); r.wait(1); expect(w.checkpointId).toBe('perdu');
+    // à l'envers : elle fait non, la salle ne suit pas
+    r.takeLantern(); r.putLantern(90, N + 92); const elle = w.puppets.get('souffleuse')!; expect(r.until(() => elle.anim === 'non', 4)).toBe(true); r.wait(3); expect(w.checkpointId).toBe('perdu');
+    // à l'endroit, mais dans la main : tout le monde se penche, et attend qu'on la pose
+    r.takeLantern(); r.walkTo(250, N + 92); r.wait(4); expect(w.checkpointId).toBe('perdu'); r.takeLantern(); r.putLantern(250, N + 92); p.jusque('fenetre');
+  });
+  it('le troisième tableau, d\'une arche collée à la toile jusqu\'au bout : chaque pas lève plus de têtes, et elle montre ce qui reste', async () => {
+    const p = await start('fenetre', { bag: [...TOUT] }), { w, r, log } = p, elle = w.puppets.get('souffleuse')!, n: number[] = [], gasps = () => log.filter(l => /\bgasp\b/.test(l)).length, compte = () => { r.walkTo(120, N + 84); r.wait(4); n.push(w.extraSprites.filter(s => s.y > G.sud && (s.z ?? 0) >= 3).length); }, arche = () => w.objects.find(o => o.model === 'cape_theatre')!;
+    r.putLantern(200, N + 96); expect(w.lantern.pos.x).toBeCloseTo(200, 0); compte(); r.place('cape_theatre', 200, N + 10); r.stow(); compte(); expect(arche().trame).toBeGreaterThan(.9); r.walkTo(200, N + 30); r.wait(1); expect(arche().trame).toBeUndefined(); r.place('perche', 200, N + 26); r.stow(); compte();
+    expect(elle.anim).toBe('mime_grandit'); expect(gasps()).toBe(0); for (const id of ['perche', 'cape_theatre'] as const) { r.pick(id); r.stow(); } r.place('cape_theatre', 200, N + 42); r.stow(); r.place('perche', 200, N + 46); r.stow(); compte(); expect(elle.anim).toBe('mime_allume'); expect(arche().trame).toBeUndefined();
+    r.takeLamp('rampe'); r.putLamp(240, N + 24); r.notch('rampe', 2); compte(); expect(gasps()).toBeGreaterThan(0); for (let i = 1; i < n.length; i++) expect(n[i], n.join(' ')).toBeGreaterThan(n[i - 1]!); expect(w.checkpointId).toBe('fenetre'); r.takeLamp('rampe'); r.putLamp(200, N + 24); p.jusque('soir');
+  });
+  it('le treuil soulève la trappe d\'un doigt, et un seul coup à la porte retourne la moitié droite', async () => {
+    const p = await start('fenetre'), { w, r } = p, elle = w.puppets.get('souffleuse')!, joints = () => w.extraSprites.some(s => s.x === G.trappe.x0 && Math.abs(s.y - G.trappe.y0) < 1 && (s.alpha ?? 1) > 0); expect(joints()).toBe(false); r.use('treuil'); r.wait(.6); expect(joints()).toBe(true); r.wait(3); expect(joints()).toBe(false); expect(w.checkpointId).toBe('fenetre');
+    r.use('porte'); expect(r.until(() => elle.anim === 'non', 1.5)).toBe(true); r.wait(6); expect(w.checkpointId).toBe('fenetre');
   });
   it('elle recommence quand on sonne, et quand on s\'approche', async () => {
     const p = await start('fenetre'), { w, r } = p, elle = w.puppets.get('souffleuse')!; r.walkTo(60, N + 40); r.until(() => elle.anim === 'mime_fenetre' && elle.animTime > 4, 40); r.ring(); r.wait(.4); expect(elle.anim).toBe('mime_fenetre'); expect(elle.animTime).toBeLessThan(1);

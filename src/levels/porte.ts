@@ -11,6 +11,7 @@ import { frontLight } from '../world/soleil';
 import type { Hotspot, Level, Ronde, Script, World } from './api';
 import { Bloque } from './bloque';
 import { ALLURE, PENCHE } from './grenier.allure';
+import { cordon } from '../world/bec';
 import { BRIN, LOIN, fil, pan } from './porte.dessins';
 import { Empreinte } from './porte.pas';
 import { ECLAT, PASSAGE, PLAN as P, PORTE, caisse } from './porte.room';
@@ -37,7 +38,7 @@ const commun = (a: Rect, b: Rect) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) 
 
 export default function porte(): Level {
   let w!: World, lui: Ronde | null = null, livre!: Registre, cerf: PlacedObject | null = null, bobine: PlacedObject | null = null, cloche!: PlacedObject, t = 0, occupe = false, regard: Vec2 | null = null, haut = 0, clarte = 0, fini = false, serie = 0, gros = -1;
-  const pas = new Empreinte(), brins: DrawSprite[] = [], cadre = caisse(C.crans[C.depart]!);
+  const pas = new Empreinte(), cadre = caisse(C.crans[C.depart]!);
   /** la cloche roule ; un appui donné pendant ce temps compte pour le cran d'après */
   let pousse = false, encore = false, elan = 0;
   /** ce passage-ci : lectures de l'ombre, prochaine lecture, déjà jugé ; secondes sous l'ombre de la cloche */
@@ -236,14 +237,9 @@ export default function porte(): Level {
     w.post.fadeColor = [1, .8, .5]; yield* w.fade(1, 1.1); const c = w.camera; pas.ouvrir(w); gros = 0; c.snap(); yield .1; yield* w.fade(0, 1.6); yield 2.4;
     yield* pendant(3.4, k => { gros = k * k * (3 - 2 * k); }); w.audio.sfx('step_dirt', { x: p.pos.x, y: p.pos.y, dry: true, gain: .8, rate: .8 }); yield 4.4;
     yield* w.fade(1, 1.4); pas.fermer(w); gros = -1; regard = { x: 200, y: MUR + 20 }; c.snap(); yield .1; yield* w.fade(0, 1.4); w.post.fadeColor = [0, 0, 0]; yield .6;
-    // il vient de la salle, il passe la porte avant nous ; la vue lève les yeux derrière lui, jusqu'à la route
-    w.crow({ x: 492, y: MUR + 92 }, { perched: true, seconds: .05 }); yield 1.5; yield* pendant(4.6, k => { regard = { x: 200, y: MUR + 20 - 84 * k * k * (3 - 2 * k) }; }); yield 1.4;
+    // il vient de la salle, le fil rouge au bec, il passe la porte avant nous ; la vue lève les yeux derrière lui, jusqu'à la route
+    w.crow({ x: 492, y: MUR + 92 }, { perched: true, seconds: .05, held: cordon(BRIN, 12, 1.7) }); yield 1.5; yield* pendant(4.6, k => { regard = { x: 200, y: MUR + 20 - 84 * k * k * (3 - 2 * k) }; }); yield 1.4;
     w.sketch('pas_sable'); w.endEpisode({ level: 'route', checkpoint: 'start' }); // à la même image que le carton : la page neuve ne s'annonce qu'à l'épisode d'après, où l'on pourra l'ouvrir
-  }
-  /** le fil rouge, à son bec */
-  function trainer() {
-    const c = fini ? w.crowAt : null; while (c && brins.length < 9) { const b: DrawSprite = { frame: BRIN, x: 0, y: 0, z: 0 }; brins.push(b); w.extraSprites.push(b); }
-    brins.forEach((b, i) => { b.alpha = c ? 1 : 0; if (c) { b.x = Math.round(c.x + c.facing * (7 - i * .9) + Math.sin(t * 9 - i * .8) * i * .22); b.y = c.y + 1; b.z = Math.round(c.z + 1 - i * 1.7); } });
   }
   /** Le mur s'éclaire avec elle. Cette lampe-là est sous l'image : on ne voit que ce qu'elle fait. */
   const eclairer = (dt: number) => { const o = w.puppets.get('vol'); reve.intensity = Math.max(0, reve.intensity + ((o && !fini && w.flags.porte_fin === 1 ? clarte : 0) - reve.intensity) * Math.min(1, dt * 2.4)); if (o) reve.pos.x = o.x + 14; if (fini) Object.assign(reve, { pos: { x: -18, y: MUR + 74, z: 70 }, radius: 430, intensity: .6 }); };
@@ -271,7 +267,7 @@ export default function porte(): Level {
       cadrer(9);
     },
     update(_, dt) {
-      t += dt; const p = w.player; if (pousse && t > elan + .1 && w.input.pressed('use')) encore = true; bloque.update(dt); if (!occupe && !fini) { juger(dt); revenir(); } if (!fini) prises(); eclairer(dt); trainer(); if (fini) pas.preparer();
+      t += dt; const p = w.player; if (pousse && t > elan + .1 && w.input.pressed('use')) encore = true; bloque.update(dt); if (!occupe && !fini) { juger(dt); revenir(); } if (!fini) prises(); eclairer(dt); if (fini) pas.preparer();
       if (cerf && !occupe && !fini && balance > 0) { balance = Math.max(0, balance - dt * .9); cerf.pos.x = P.crocs.x[clou()]! + 3 * balance * balance * Math.sin(t * 9); }
       if (cerf && !occupe && !fini) { const but = pied(), z = cerf.pos.z; if (z !== but) { cerf.pos.z = Math.abs(but - z) < .4 ? but : z + (but - z) * Math.min(1, dt * 7); tendre(); } }
       cadrer(dt);

@@ -10,12 +10,17 @@ import { Acteur, Machiniste, TREUILLE, enTours } from './coulisses.gens';
 import { echos } from './coulisses.echos';
 import { AMBIANCE, CADRE, COULISSES, COULISSES_GEO as G, FERME, LUMIERES, PLACES } from './coulisses.room';
 import { pendant } from './seuil.echos';
+import { PUPPET_ANIMS } from '../puppets/index';
 
 const N = G.nord, C = G.crochets, T = G.toile, LAMPE = 'lampe:rampe', /** la porte barrée */ RUE: Vec2 = { x: 71, y: N + 8 };
 /** Les deux marques pâles, et ce qui les entoure : c'est là qu'on compte. */
 const MARQUES: readonly Vec2[] = [{ x: C.x - C.ecart, y: C.z }, { x: C.x + C.ecart, y: C.z }], ZONE: Rect = { x: C.x - 66, y: 8, w: 132, h: 118 };
 /** Ce qu'on pardonne à un poids mal pendu, px ; et le temps qu'il faut au machiniste pour y croire, s. */
 const JUSTE = { dx: 10, dz: 12, croit: 1.1 };
+/** Deux ronds de même taille, à tant de px de haut l'un de l'autre : ce n'est plus la place d'une lampe, c'est sa hauteur. `taille` : px de rayon ; `vu` : ce que mesure, bords compris, l'ombre d'un poids juste. */
+const NIVEAU = { taille: 2.6, haut: 7, vu: 19.7 }, /** ce que fonce une marque dont le poids pend bien, seul */ SEUL = .42;
+/** Le cran où l'on trouve la lampe : le plus haut. Le treuil la veut au plus bas : c'est ici, où rien ne presse, qu'on apprend à la régler. */
+const TROUVEE: Lamp['notch'] = 2;
 /** Rendu à sa place : à tant de px de sa craie, de face ou de dos. */
 const RENDU = 11;
 const lisse = (k: number) => k * k * (3 - 2 * k), borne = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -50,22 +55,26 @@ export default function coulisses(): Level {
   /** Ce que le machiniste voit pendre au mur : l'ombre du même rond, une fois par lampe. */
   function pendus() {
     const o = w.held?.model === 'cerceau' ? w.held : w.objects.find(q => q.model === 'cerceau' && q.castsShadow && q.pos.y < N + 90); if (!o) return [];
-    const l: { x: number; z: number; r: number }[] = []; for (const id of ['lanterne', LAMPE]) {
+    const l: { x: number; z: number; r: number; id: string }[] = []; for (const id of ['lanterne', LAMPE]) {
       if (!w.allLights().some(q => q.id === id && q.intensity > .3)) continue; const r = w.shadowRect(o, id, 'treuil'); if (!r || r.w < 12) continue;
-      const d = { x: r.x + r.w / 2, z: r.y + r.h - r.w / 2, r: r.w / 2 }; if (d.x > ZONE.x && d.x < ZONE.x + ZONE.w && d.z > 24 && d.z < 118) l.push(d);
+      const d = { x: r.x + r.w / 2, z: r.y + r.h - r.w / 2, r: r.w / 2, id }; if (d.x > ZONE.x && d.x < ZONE.x + ZONE.w && d.z > 24 && d.z < 118) l.push(d);
     } return l;
   }
+  /** Pareils, mais celui de la lampe à pied pend trop bas : elle éclaire de trop haut. */
+  const deNiveau = (l: ReturnType<typeof pendus>) => { const a = l.find(q => q.id === LAMPE), b = l.find(q => q.id !== LAMPE); return !!a && !!b && lampe.notch > 0 && Math.abs(a.r - b.r) < NIVEAU.taille && b.z - a.z > NIVEAU.haut; };
+  const pendu = [0, 0], marquer = (i: number, v: number) => { const q = MARQUES[i]!; w.setBelief('poids' + i, v, { x: q.x - C.r, y: q.y - C.r, w: C.r * 2, h: C.r * 2 }); };
   /** Ses yeux vont aux poids, ses mains disent le compte. */
   function compter(dt: number) {
     const l = pendus(), m = l.length > 1 ? w.findScene('deux_pareils', 'treuil', ZONE, { strict: w.threshold(1, 'confiance') }) : null; let ok = false;
     if (!l.length) mach.veut('treuil', dt); else if (l.length < 2) mach.veut('compte', dt, l[0]!);
-    else if (!m) { const [a, b] = l as [typeof l[0], typeof l[0]], lourd = a.r === b.r ? (a.z < b.z ? a : b) : a.r > b.r ? a : b; mach.veut('pese', dt, lourd); }
     else {
-      const [g, d] = [m.a, m.b].sort((a, b) => a.x - b.x) as [typeof m.a, typeof m.a], pend = (q: typeof m.a, i: number) => Math.abs(q.x - MARQUES[i]!.x) <= JUSTE.dx && Math.abs(q.z + q.h / 2 - MARQUES[i]!.y) <= JUSTE.dz;
-      ok = pend(g, 0) && pend(d, 1); mach.veut('leve_deux', dt, { x: MARQUES[pend(g, 0) ? 1 : 0]!.x, z: C.z });
+      const [g, d] = m ? [m.a, m.b].sort((a, b) => a.x - b.x) : [], pend = (q: typeof g, i: number) => !!q && Math.abs(q.x - MARQUES[i]!.x) <= JUSTE.dx && Math.abs(q.z + q.h / 2 - MARQUES[i]!.y) <= JUSTE.dz, [a, b] = l as [typeof l[0], typeof l[0]];
+      ok = pend(g, 0) && pend(d, 1); if (!ok && deNiveau(l)) mach.veut('regle', dt, l.find(q => q.id === LAMPE)!); else if (m) mach.veut('leve_deux', dt, { x: MARQUES[pend(g, 0) ? 1 : 0]!.x, z: C.z }); else mach.veut('pese', dt, a.r === b.r ? (a.z < b.z ? a : b) : a.r > b.r ? a : b);
     }
-    foi = borne(foi + (ok ? dt / JUSTE.croit : -dt * 1.6)); MARQUES.forEach((q, i) => { w.setBelief('poids' + i, foi > 0 ? .2 + .7 * foi : 0, { x: q.x - C.r, y: q.y - C.r, w: C.r * 2, h: C.r * 2 }); });
-    if (foi >= 1) { MARQUES.forEach((q, i) => { w.setBelief('poids' + i, 0, { x: q.x - C.r, y: q.y - C.r, w: C.r * 2, h: C.r * 2 }); }); w.run(lever()); }
+    foi = borne(foi + (ok ? dt / JUSTE.croit : -dt * 1.6));
+    // un poids bien pendu fonce sa marque, même seul : on voit lequel des deux reste à régler
+    MARQUES.forEach((q, i) => { const seul = l.some(p => Math.abs(p.x - q.x) <= JUSTE.dx && Math.abs(p.z - q.y) <= JUSTE.dz && Math.abs(p.r - NIVEAU.vu) <= NIVEAU.taille); pendu[i] = borne(pendu[i]! + (seul ? dt : -dt) * 1.6, 0, SEUL); marquer(i, Math.max(pendu[i]!, foi > 0 ? .2 + .7 * foi : 0)); });
+    if (foi >= 1) { MARQUES.forEach((_, i) => { pendu[i] = 0; marquer(i, 0); }); w.run(lever()); }
   }
   function pendre(k: number) { lests.forEach((s, i) => { s.x = MARQUES[i]!.x; s.z = Math.round(C.z - C.r - 1 - 46 * k); s.alpha = 1; }); }
   /** Les ombres pèsent. Il crache dans ses mains : trois tours, chacun plus lourd, et la nuit s'envole dans les cintres. */
@@ -136,7 +145,7 @@ export default function coulisses(): Level {
         // parti, et pas dans le sac : il est resté sur la scène ; si l'on n'y est jamais allé, il n'a pas pu partir
         if (ou === 0 || ou === 1 && !lu('vu')) rendre(id, !w.flags.acteur); else if (ou === 2) { const r = lu(id + '_r'); w.addObject(id, { x: lu(id + '_x'), y: lu(id + '_y'), z: lu(id + '_z') }, r % 16, r >> 4 as 0 | 1 | 2); }
       }
-      lampe = debut || !lu('lx') ? { id: 'rampe', pos: { ...G.lampe, z: 0 }, carried: false, lit: true, notch: 1 } : { id: 'rampe', pos: { x: lu('lx'), y: lu('ly'), z: 0 }, carried: false, lit: lu('le') > 0, notch: borne(lu('ln'), 0, 2) as Lamp['notch'] }; w.lamps.push(lampe);
+      lampe = debut || !lu('lx') ? { id: 'rampe', pos: { ...G.lampe, z: 0 }, carried: false, lit: true, notch: TROUVEE } : { id: 'rampe', pos: { x: lu('lx'), y: lu('ly'), z: 0 }, carried: false, lit: lu('le') > 0, notch: borne(lu('ln'), 0, 2) as Lamp['notch'] }; w.lamps.push(lampe);
       nuit = toile(); volant = laRoue(); lests = [poids(C.r), poids(C.r)]; w.extraSprites.push(nuit, volant, ...lests); acteur = new Acteur(w, manque()); mach = new Machiniste(w); w.camera.bounds = { ...CADRE }; w.audio.music('coulisses', 3); fin = !!w.flags.acteur;
       bloque = new Bloque(w); w.hotspots.push({ id: 'roue', x: G.tambour.x, y: N + 24, r: 24, enabled: debut }, { id: 'rue', x: RUE.x, y: RUE.y, r: 22, enabled: true });
       if (debut) { salle.solids.push(FERME); w.run(entree()); } else { ouvert = true; poser(1); mach.fait('tient'); acteur.habitue(); w.checkpoint(point); } lumiere();
@@ -152,6 +161,8 @@ export default function coulisses(): Level {
       if (!place(o.model)) return; if (!aSaPlace(o)) { noter(o); return; } w.removeObject(o.uid); rendre(o.model as ItemId); acteur.change(manque());
     },
     onBell() { if (w.inEcho) return; calme = 6; acteur.joue('salue', 'montre'); w.run((function* (): Script { yield 4.6; if (calme > 0 && (w.flags.salle ?? 0) <= 0) son('elder_cough', { x: T.x - 30, y: N - 40 }, .22, 1.1); })()); },
+    // le mât qu'il fait coulisser s'entend, les deux premières fois
+    onPuppetEvent(_, id, e) { const p = mach.p, d = PUPPET_ANIMS.machiniste.regle!.duree; if (id === 'machiniste' && e === 'mat' && p.animTime < 2 * d) w.audio.sfx('item_rotate', { x: p.x + 20, y: N, of: 'lampe_rampe', gain: .4, rate: p.animTime % d < d / 2 ? 1.02 : .9 }); },
     onUse(_, id) { if (id === 'rue' || id === 'roue' && !ouvert) w.run(forcer(id)); },
     onSignal(_, at) { if (at.x > 540) { if (!ouvert) mach.repond(); } else acteur.recoit(); },
   };

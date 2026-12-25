@@ -5,8 +5,8 @@ import { voxelFrame } from '../art/voxsprite';
 import { ceinture } from './ceinture';
 import { still } from './choix';
 import { clamp, lerp } from './geom';
-import { shapeOf } from './items';
 import { fireZ, smallFire } from './lantern';
+import { MAIN } from './passages';
 import type { GameWorld } from './index';
 import type { Watcher } from '../levels/api';
 
@@ -21,6 +21,8 @@ function glyph(rows: string[], pal: Record<string, RGB>, emit: number, o: { up?:
 const SPARK = glyph(['..a..', '.a.a.', 'a...a', '.a.a.', '..a..'], { a: [1, .72, .3] }, 1);
 /** Empreintes mouillées par direction : la droite entière, la gauche avec le talon entamé. */
 const print = (rows: string[]) => glyph(rows, { a: [.1, .12, .2] }, 0, { up: true, wet: 1 }), WIDE = print(['aaa', 'aaa']), TALL = print(['aa', 'aa', 'aa']);
+/** Sous l'oiseau : seul, puis chargé ; bas, puis haut. */
+const tache = (rows: string[]) => glyph(rows, { a: [.05, .05, .13] }, 0, { up: true }), TACHES = [[tache(['..aaaa..', 'aaaaaaaa', '..aaaa..']), tache(['.aaaa.', '.aaaa.'])], [tache(['..aaaaaaaa..', 'aaaaaaaaaaaa', 'aaaaaaaaaaaa', '..aaaaaaaa..']), tache(['.aaaaaaa.', 'aaaaaaaaa', '.aaaaaaa.'])]];
 const PRINTS = { e: [WIDE, print(['aaa', '.aa'])], w: [WIDE, print(['aa.', 'aaa'])], n: [TALL, print(['aa', 'aa', '.a'])], s: [TALL, print(['a.', 'aa', 'aa'])] } as const;
 
 const rims = new WeakMap<Frame, Frame>();
@@ -44,12 +46,26 @@ function clipFrame(set: CharSet, name: string, cycle: number | null, seconds: nu
   const c = set[name], len = c?.frames.length; if (!c || !len) return null;
   return c.frames[cycle !== null ? ((Math.round(cycle * len) % len) + len) % len : c.loop ? Math.floor(seconds * c.fps) % len : Math.min(len - 1, Math.floor(seconds * c.fps))]!;
 }
+const tiede = new WeakMap<Watcher, { t: number; k: number; r: number; z: number }>();
+/**
+ * Un géant sous la cloche n'est qu'une tiédeur : elle dit ce qu'il fait. Basse et sourde quand il dort, sa tête la baisse avec elle ; plus haute quand il se redresse ; elle palpite quand il vient ;
+ * large et brûlante quand il se penche sur nous ; et elle pâlit quand il s'en va.
+ */
+function tiedeur(w: GameWorld, v: Watcher): Sonar['heat'][number] {
+  const p = w.player.pos, cap = v.cap ?? (v.facing < 0 ? Math.PI : 0), a = v.anim, t = v.animTime, vient = Math.cos(cap) * (p.x - v.pos.x) + Math.sin(cap) * (p.y - v.pos.y) > 0, penche = a === 'penche_ecoute' && Math.hypot(p.x - v.pos.x, p.y - v.pos.y) < 90;
+  let k = .3, r = 13, z = a === 'sleep' ? 18 : 40;
+  if (a === 'salue') z -= 20 * (t < 1.9 ? t / 1.9 : t < 3.4 ? 1 : Math.max(0, 1 - (t - 3.4) / 1.1)); else if (penche) { k = 1; r = 21; z = 28; }
+  else if (a === 'remue') k = .42; else if (a === 'reveil_debout' || a === 'listen' || a === 'alert') { k = .64; r = 14; z = 50; }
+  else if (v.state === 'retour' || (v.state === 'script' && !vient)) { k = .24; r = 12; } else if (v.state !== 'dort' && a !== 'dort_debout') { k = .74 + .14 * Math.sin(w.time * 7); r = 17; z = 46; }
+  const l = tiede.get(v), e = l ? 1 - Math.exp(-Math.max(0, w.time - l.t) * 6) : 1, q = l ? { t: w.time, k: lerp(l.k, k, e), r: lerp(l.r, r, e), z: lerp(l.z, z, e) } : { t: w.time, k, r, z }; tiede.set(v, q);
+  return { pos: { x: v.pos.x + (penche ? Math.cos(cap) * 15 : 0), y: v.pos.y, z: q.z }, r: q.r, k: q.k };
+}
 /** Points tièdes sous la cloche : au plus douze, les plus près du milieu de l'image. */
 function heat(w: GameWorld, mid: Vec2): Sonar['heat'] {
   const loin = w.warm, out: Sonar['heat'] = w.braziers.flatMap(b => (b.lit ? [{ pos: { ...b.pos, z: fireZ(b) }, r: smallFire(b) ? 9 : 17, k: smallFire(b) ? .7 : .95 }] : []));
   for (const l of w.flames) if (l.power > .05) out.push({ pos: l.at, r: 10, k: l.power * .8 });
-  for (const q of w.lights) if (q.intensity > .05 && q.color[0] > q.color[2] * 1.3) out.push({ pos: q.pos, r: clamp(q.radius * .12, 6, 18), k: Math.min(.9, q.intensity * .7) }); // les lumières froides viennent du dehors : elles ne chauffent rien
-  for (const v of w.watchers) out.push({ pos: { ...v.pos, z: v.anim === 'sleep' ? 18 : 40 }, r: 14, k: still(v) ? .34 : .5 });
+  for (const q of w.lights) if (q.intensity > .05 && q.color[0] > q.color[2] * 1.3) out.push({ pos: q.pos, r: clamp(q.radius * .12, 6, 18), k: Math.min(.9, q.intensity * .7), plat: q.pos.z > 0 && q.pos.z < 4 }); // les lumières froides viennent du dehors : elles ne chauffent rien
+  for (const v of w.watchers) out.push(tiedeur(w, v));
   return out.map(q => ({ q, d: Math.hypot(q.pos.x - mid.x, q.pos.y - q.pos.z - mid.y) })).sort((a, b) => a.d - b.d).slice(0, loin ? 11 : 12).map(o => o.q).concat(loin ? [{ pos: loin.pos, r: loin.r, k: loin.k }] : []);
 }
 /** Le géant en trois cylindres (robe, épaules, cloche) : les sprites n'ont pas d'ombre, et la sienne doit se voir venir sur les murs. */
@@ -77,35 +93,44 @@ export function buildScene(w: GameWorld, a: number): Scene {
   const helm = lerp(w.casque.prev, w.casque.k, a), under = helm >= 1;
   let objects = w.objects.filter(o => o.visible || o.castsShadow);
   if (objects.length > 14) objects = objects.map(o => ({ o, d: Math.hypot(o.pos.x - mid.x, (o.pos.y - mid.y) * 1.3) })).sort((u, v) => u.d - v.d).slice(0, 14).map(q => q.o);
-  objects = objects.map(o => { const up = w.lifts.get(o.uid); return up ? { ...o, pos: { ...o.pos, z: o.pos.z + up } } : o; });
+  const passe = w.hand.passages; objects = objects.map(o => { const up = w.lifts.get(o.uid), q = passe.vu(o, o.uid), l = up ? { ...q, pos: { ...q.pos, z: q.pos.z + up } } : q; return passe.descend(o.uid) ? { ...l, visible: false } : l; }); // en route vers le sol, seule son ombre y est déjà
+
+  // ── ce qui cache sa propre ombre se laisse voir au travers, quand le lieu le demande ──
+  objects = objects.map(o => { const f = o.trame && o.visible && !under ? vox(o) : null; if (f) sprites.push({ frame: f, ...o.pos, corps: o.uid, alpha: 1 - .62 * o.trame! }); return f ? { ...o, visible: false } : o; });
 
   // ── fantôme : l'objet là où on le poserait. Devant une lanterne posée, c'est sa seule ombre, et elle compte (Hand.held) ──
-  if (ghost && item) {
-    const { yaw, flip } = w.hand.pose[p.slot]!, f = vox({ model: item, yaw, flip }), s = w.hand.shown, q = w.hand.prevShown ?? s, pos = s && q ? { ...mix2(q, s, a), z: lerp(q.z, s.z, a) } : { x: ghost.x, y: ghost.y, z: ghost.z };
-    const aimed = w.hand.aimed(); if (aimed) objects.push({ ...aimed, pos, visible: false });
-    if (f) { sprites.push({ frame: f, x: pos.x, y: pos.y, z: pos.z, alpha: under ? 1 : ghost.ok ? .72 : .3, tint: ghost.ok ? [1, 1, 1] : [1.3, .45, .45] }); if (ghost.ok && !under) sprites.push({ frame: rim(f), x: pos.x, y: pos.y, z: pos.z, alpha: .8 }); }
+  const enRoute = passe.versMain(item), attend = passe.attend(item), nait = enRoute ? clamp((enRoute.t - enRoute.attend) / .1, 0, 1) : 1;
+  if (ghost && item && !attend) {
+    const { yaw, flip, pos: saut } = passe.vu({ ...w.hand.pose[p.slot]!, pos: { x: 0, y: 0, z: 0 } }, MAIN), f = vox({ model: item, yaw, flip }), s = w.hand.shown, q = w.hand.prevShown ?? s, pos = s && q ? { ...mix2(q, s, a), z: lerp(q.z, s.z, a) + saut.z } : { x: ghost.x, y: ghost.y, z: ghost.z + saut.z };
+    const aimed = w.hand.aimed(); if (aimed) objects.push({ ...aimed, yaw, pos, visible: false });
+    if (f) { sprites.push({ frame: f, x: pos.x, y: pos.y, z: pos.z, corps: MAIN, alpha: under ? 1 : (ghost.ok ? .72 : .3) * nait, tint: ghost.ok ? [1, 1, 1] : [1.3, .45, .45] }); if (ghost.ok && !under) sprites.push({ frame: rim(f), x: pos.x, y: pos.y, z: pos.z, alpha: .8 * nait }); }
   }
   // ── la lampe à pied qu'il tient, là où un clic la poserait : elle n'éclaire que dans sa main ──
   else if (ghost && w.lampes.held) { const f = vox({ model: w.lampes.held.model, yaw: 0, flip: 0 }), s = w.hand.shown ?? ghost; if (f) { sprites.push({ frame: f, x: s.x, y: s.y, z: s.z, alpha: ghost.ok ? .5 : .3, tint: ghost.ok ? [1, 1, 1] : [1.3, .45, .45] }); if (ghost.ok && !under) sprites.push({ frame: rim(f), x: s.x, y: s.y, z: s.z, alpha: .6 }); } }
   // ── objet tenu : il se voit dans la main, son ombre est celle du fantôme quand il y en a un ──
-  const held = w.hand.carried();
-  if (held) { const pos = { x: at.x + held.pos.x - p.pos.x, y: at.y + held.pos.y - p.pos.y, z: held.pos.z }, f = vox(held); if (f) sprites.push({ frame: f, x: on.x + Math.round(held.pos.x - p.pos.x), y: on.y + Math.round(held.pos.y - p.pos.y), z: held.pos.z }); if (!ghost?.ok && !w.inHand) objects.push({ ...held, pos, visible: false }); }
+  // pris, il reste où il était, ombre comprise, jusqu'à ce que la main le touche ; et il n'est jamais montré à deux endroits à la fois
+  const held = w.hand.carried(), vu = held && passe.vu(held, MAIN), cadence = h.speed > 7 && h.mode === 'walk' ? Math.round(.7 * Math.cos(4 * Math.PI * (h.phase - .32))) : 0;
+  const main = vu && { x: on.x + Math.round(vu.pos.x - p.pos.x), y: on.y + Math.round(vu.pos.y - p.pos.y), z: vu.pos.z + cadence };
+  if (vu && main && !attend) { const f = vox(vu); if (f && !enRoute) sprites.push({ frame: f, ...main, corps: -2 }); if (!ghost?.ok && !w.inHand) objects.push({ ...vu, pos: { x: at.x + vu.pos.x - p.pos.x, y: at.y + vu.pos.y - p.pos.y, z: vu.pos.z }, visible: false }); }
+  passe.vols.forEach((v, i) => {
+    const tenu = v.uid === null && v.model === item, o = passe.vu({ model: v.model, ...(tenu ? w.hand.pose[p.slot]! : v), pos: v.de }, tenu ? MAIN : v.uid ?? MAIN - 1); if (v.t < v.attend) { objects.push({ uid: -10 - i, ...o, castsShadow: true, visible: true }); return; }
+    const sol = v.uid === null ? null : w.object(v.uid), f = vox(o); if (!f || (v.uid !== null && !sol)) return; const corps = w.hand.corps(v.model), q = passe.ou(v, sol ? sol.pos : tenu && main ? main : { x: on.x, y: on.y + corps.y - p.pos.y, z: corps.z }, !sol && !(tenu && main)); sprites.push({ frame: f, x: q.x, y: q.y, z: q.z, corps: v.uid ?? MAIN, alpha: under ? 1 : q.alpha });
+  });
   // ── une lampe à pied dans la main : elle avance avec lui, au pixel ; la cape la couvre ──
   const lampe = w.lampes.held; if (lampe && p.visible && !(p.veiled && lampe.power < .5)) { const b = lampe.body(); objects.push({ uid: -3, ...b, pos: { x: on.x + Math.round(b.pos.x - p.pos.x), y: on.y + Math.round(b.pos.y - p.pos.y), z: z + b.pos.z - p.z } }); }
   // ── ce qui se ramasse se distingue du décor peint : une lisière froide, à peine là, quand on passe à côté ──
-  if (!w.inSnuff && !w.inEcho && !p.frozen && !under) for (const o of w.objects) { if (!w.pickable(o)) continue; const d = Math.hypot(o.pos.x - p.pos.x, o.pos.y - p.pos.y), f = d < 92 && (w.hand.target?.kind !== 'object' || w.hand.target.uid !== o.uid) ? vox(o) : null; if (f) sprites.push({ frame: rim(f), x: o.pos.x, y: o.pos.y, z: o.pos.z + (w.lifts.get(o.uid) ?? 0), alpha: clamp((92 - d) / 40, 0, 1) * (.3 + .06 * Math.sin(w.time * 2.2 + o.uid)) }); }
+  if (!w.inSnuff && !w.inEcho && !p.frozen && !under) for (const brut of w.objects) { if (!w.pickable(brut) || passe.descend(brut.uid)) continue; const o = passe.vu(brut, brut.uid), d = Math.hypot(o.pos.x - p.pos.x, o.pos.y - p.pos.y), f = d < 92 && (w.hand.target?.kind !== 'object' || w.hand.target.uid !== o.uid) ? vox(o) : null; if (f) sprites.push({ frame: rim(f), x: o.pos.x, y: o.pos.y, z: o.pos.z + (w.lifts.get(o.uid) ?? 0), alpha: clamp((92 - d) / 40, 0, 1) * (.3 + .06 * Math.sin(w.time * 2.2 + o.uid)) }); }
   // ── cible ──
   const t = w.hand.target;
   if (t && !w.inSnuff && !under) {
     const o = t.kind === 'object' ? w.object(t.uid) : t.kind === 'lamp' ? w.lampes.get(t.id)?.prop : t.kind === 'brazier' ? w.objects.find(q => { const b = w.braziers.find(k => k.id === t.id); return b && q.model === (b.model ?? 'brasero') && q.pos.x === b.pos.x && q.pos.y === b.pos.y; }) : null;
-    const f = o && vox(o); if (o && f) sprites.push({ frame: rim(f), x: o.pos.x, y: o.pos.y, z: o.pos.z + (w.lifts.get(o.uid) ?? 0), alpha: .8 + .2 * Math.sin(w.time * 5) });
+    const q = o && !passe.descend(o.uid) ? passe.vu(o, o.uid) : null, f = q && vox(q); if (q && f) sprites.push({ frame: rim(f), x: q.pos.x, y: q.pos.y, z: q.pos.z + (w.lifts.get(q.uid) ?? 0), alpha: .8 + .2 * Math.sin(w.time * 5) });
     if (t.kind === 'lantern' && c) { const f = clipFrame(c.hero, w.lantern.lit ? 'lantern_lit' : 'lantern_out', null, w.time); if (f) sprites.push({ frame: rim(f), ...w.lantern.pos, alpha: .8 }); }
     if (t.kind === 'hotspot') { const k = w.hotspots.find(q => q.id === t.id); if (k) sprites.push({ frame: SPARK, x: k.x, y: k.y + 1, z: p.z + 34 + Math.round(Math.sin(w.time * 3)) }); }
   }
   // ── deux flammes à portée de main : celle que la touche prendrait se devine ──
   const next = w.lamps.length && !w.inHand && !w.inSnuff && !w.inEcho && !p.frozen && !under ? w.lampes.next : null, bord = next && (next === w.lamp ? c && clipFrame(c.hero, 'lantern_lit', null, w.time) : t?.kind === 'lamp' && next === w.lampes.get(t.id) ? null : vox(w.lampes.all.find(q => q === next)!.body()));
   if (next && bord) sprites.push({ frame: rim(bord), ...next.state.pos, alpha: .5 + .1 * Math.sin(w.time * 2.2) });
-  for (const f of w.hand.flights) { const k = f.t * f.t * (3 - 2 * f.t), fr = vox(f); if (fr) sprites.push({ frame: fr, x: lerp(f.from.x, at.x, k), y: lerp(f.from.y, at.y + 1, k), z: lerp(f.from.z, z + 12, k) + Math.sin(f.t * Math.PI) * 9, alpha: under ? 1 : 1 - k * .5 }); }
 
   // ── traces d'eau ──
   if (!under) for (const q of w.rondes.length ? [...h.prints, ...w.rondes.flatMap(r => r.prints)] : h.prints) sprites.push({ frame: PRINTS[q.facing][q.left ? 1 : 0], x: q.x, y: q.y, alpha: clamp((5 - q.t) / 1.6, 0, 1) }); // entières, puis bues d'un coup : tramées dès le début, on n'en lirait pas la forme
@@ -122,12 +147,11 @@ export function buildScene(w: GameWorld, a: number): Scene {
       for (const l of o.legs) { const f = clipFrame(c.veilleur, l.clip, l.cycle, 0), s = l.sole !== null && !wet ? c.veilleur.shade?.frames[l.sole] : null; if (s) sprites.push({ frame: s, ...l.at }); if (f) sprites.push({ frame: sunk(f, wet), ...l.at, z: l.z, flipX: l.flip }); }
       const f = clipFrame(c.veilleur, o.clip, o.cycle, o.time); if (f) sprites.push({ frame: sunk(f, wet), x: pos.x, y: pos.y });
     }
-    const k = w.crowBird;
-    if (k.alive) {
-      const f = clipFrame(c.corbeau, `${k.clip}${k.carrying === 'bronze' && k.clip !== 'drop' ? '_item' : ''}_${k.facing === 1 ? 'e' : 'w'}`, null, k.phase); if (f) sprites.push({ frame: f, x: k.x, y: k.y, z: k.z });
-      // au bec : l'objet pend sous la pointe
-      if (k.carrying && k.carrying !== 'bronze') { const g = vox({ model: k.carrying, yaw: 0, flip: 0 }), s = shapeOf(models, k.carrying, 0), b = f?.hand ?? { x: k.facing * 9, y: 1, z: 8 }; if (g) sprites.push({ frame: g, x: k.x + b.x, y: k.y + b.y + 1, z: Math.max(0, k.z + b.z - s.height * .7) }); }
-    }
+    // le corbeau, ce qui tient à son bec, et le manteau qu'il vient de lâcher
+    const k = w.crowBird, chute = k.chute, vu = k.alive ? k.image : null, o = k.alive && k.ombre;
+    if (o) sprites.push({ frame: TACHES[k.carrying === 'manteau' ? 1 : 0]![o.k > .7 ? 0 : 1]!, x: o.x, y: o.y, alpha: .6 * o.k }); if (chute) { const f = clipFrame(c.corbeau, `tombe_manteau_${chute.facing === 1 ? 'e' : 'w'}`, null, chute.t); if (f) sprites.push({ frame: f, x: chute.x, y: chute.y, z: chute.z, corps: chute.o.uid }); }
+    if (vu) sprites.push({ frame: vu, x: k.x, y: k.y, z: k.z, corps: k.tire }); if (k.alive) sprites.push(...k.tenu);
+    const fondu = k.fondu, sculpte = fondu && vox(fondu.o); if (sculpte) { const { pos, uid } = fondu.o; sprites.push({ frame: sculpte, x: pos.x, y: pos.y + 1, z: pos.z + 1, corps: uid, alpha: fondu.peint ? 1 - fondu.k : fondu.k }); }
   }
   sprites.push(...w.extraSprites);
 
@@ -145,5 +169,5 @@ export function buildScene(w: GameWorld, a: number): Scene {
   const giants = c && !dark ? w.watchers.filter(v => !still(v) && v.pos.x > cam.x - 60 && v.pos.x < cam.x + VIEW_W + 60 && v.pos.y > cam.y - 60 && v.pos.y < cam.y + VIEW_H + 90).slice(0, 3).flatMap(v => giant(v, mix2(w.watcherAI.prevOf(v), v.pos, a), w.watcherAI.look(v).cap)) : [];
   const occluders = [...w.choix.blocks(w.choix.max - giants.length), ...giants];
   // le rendu range ses images sous le nom du décor : un lieu peut reprendre celui d'un autre
-  return { roomId: w.room.art.id, cam, time: w.clock, ambience, lights, objects, occluders, screens: w.room.screens, sprites, puppets: dark > .98 ? [] : [...w.puppets.values()], particles, belief: w.beliefs.scene().slice(0, 8), heroShadow: { ...w.heroShadow(), pos: at }, post, ...(helm > 0 ? { sonar: { k: helm, waves: w.sons.waves, heat: heat(w, mid) } } : {}) };
+  return { roomId: w.room.art.id, cam, time: w.clock, ambience, lights, objects, occluders, screens: w.room.screens, sprites, puppets: dark > .98 ? [] : [...w.puppets.values()], particles, belief: w.beliefs.scene().slice(0, 8), heroShadow: { ...w.heroShadow(), pos: at }, post, ...(helm > 0 ? { sonar: { k: helm, waves: w.sons.waves, heat: heat(w, mid), moi: { pos: { ...on, z }, k: !p.visible ? 0 : p.veiled && h.speed < 7 ? .55 : 1 } } } : {}) };
 }

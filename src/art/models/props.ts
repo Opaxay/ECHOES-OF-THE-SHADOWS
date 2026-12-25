@@ -80,16 +80,16 @@ function braseroAs(lit: boolean): VoxelModel {
 export const brasero = () => braseroAs(false);
 export const braseroAllume = () => braseroAs(true);
 
-/** Grande roue de manoeuvre sur son bâti, un rayon cassé. */
-export function roue(): VoxelModel {
+/** Grande roue de manoeuvre sur son bâti, un rayon cassé. `tour` : de combien elle a tourné, en radians, dans le sens des aiguilles. */
+export function roue(tour = 0): VoxelModel {
   const s = new Sculpt('roue', 59);
   const bois = s.material(BOIS, { grain: .36, wear: .4 });
   const fer = s.material('141828 2c3448 4c5a68 7c8c88 b8bc9c f0ecc0', { grain: .3, wear: .4 });
   const Z = 17;
   s.fill([-14, 0, 3], [14, 3, 31], bois, (u, v, w) => { const d = Math.hypot(u, w - Z); return d < 13 && d > 10.6 ? (d > 12 ? .66 : .46) : -1; });
-  s.paint((u, v, w, m) => { const d = Math.hypot(u, w - Z), a = Math.atan2(w - Z, u) * 4 / Math.PI; return d > 10 && Math.abs(a - Math.round(a)) < .1 ? [fer, .55] : null; });
-  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + .2, r = i === 5 ? 5.4 : 11; s.tube([[0, 1.5, Z], [Math.cos(a) * r, 1.5, Z + Math.sin(a) * r]], .95, bois, .6); }
-  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .2; s.tube([[Math.cos(a) * 11.8, 2, Z + Math.sin(a) * 11.8], [Math.cos(a) * 11.8, 6.4, Z + Math.sin(a) * 11.8]], 1, bois, .8); }
+  s.paint((u, v, w, m) => { const d = Math.hypot(u, w - Z), a = (Math.atan2(w - Z, u) + tour) * 4 / Math.PI; return d > 10 && Math.abs(a - Math.round(a)) < .1 ? [fer, .55] : null; });
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + .2 - tour, r = i === 5 ? 5.4 : 11; s.tube([[0, 1.5, Z], [Math.cos(a) * r, 1.5, Z + Math.sin(a) * r]], .95, bois, .6); }
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .2 - tour; s.tube([[Math.cos(a) * 11.8, 2, Z + Math.sin(a) * 11.8], [Math.cos(a) * 11.8, 6.4, Z + Math.sin(a) * 11.8]], 1, bois, .8); }
   s.fill([-4, -4, Z - 4], [4, 5, Z + 4], fer, (u, v, w) => Math.hypot(u, w - Z) < (v > 3 ? 1.6 : 3) ? .6 : -1);
   for (const x of [-1, 1]) s.tube([[0, -3, Z], [x * 6.4, -3.4, 1]], 1.5, bois, .42);
   s.box([-9, -5, 0], [9, -1, 2], bois, .4); s.box([-1, -4, Z - 1], [1, 0, Z + 1], fer, .4);

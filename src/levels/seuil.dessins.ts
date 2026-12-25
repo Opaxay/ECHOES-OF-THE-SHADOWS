@@ -35,14 +35,67 @@ async function pixels(url: string): Promise<Pixels> {
   const b = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = new OffscreenCanvas(b.width, b.height).getContext('2d', { willReadFrequently: true })!; c.drawImage(b, 0, 0);
   return { w: b.width, h: b.height, data: c.getImageData(0, 0, b.width, b.height).data };
 }
-let pieces: Promise<Record<NomPiece, DrawSprite>> | null = null;
+const surface = async (base: string): Promise<Surface> => { const [albedo, geo, mat] = await Promise.all(['albedo', 'geo', 'mat'].map(c => pixels(`${base}.${c}.png`))) as [Pixels, Pixels, Pixels]; return { albedo, geo, mat }; };
+/** Ce que la lumière traverse ou que des mains déplacent, découpé dans le décor lui-même. */
+export interface Pieces extends Record<NomPiece, DrawSprite> {
+  /** la porte tournée de `deg` sur ses gonds (0 fermée, 90 contre le mur d'en face), et le montant où son verrou entrait ; le verrou lui-même, tiré de `k` px */
+  battant(deg: number): Frame; montant: DrawSprite; /** ce qu'on voit par la porte, sans son battant */ dehors: DrawSprite; verrou(k: number): Frame;
+  /** les volets en chemin : 0 ouverts .. 1 fermés */
+  volets(k: number): Frame;
+}
+let pieces: Promise<Pieces> | null = null;
 /** Volets et porte, chargés une fois. null hors navigateur : la simulation s'en passe. */
-export function chargerPieces(): Promise<Record<NomPiece, DrawSprite>> | null {
+export function chargerPieces(): Promise<Pieces> | null {
   if (typeof createImageBitmap === 'undefined') return null;
-  return (pieces ??= Promise.all((Object.keys(PIECES) as NomPiece[]).map(async n => {
-    const p = PIECES[n], [albedo, geo, mat] = await Promise.all([pixels(p.base + '.albedo.png'), pixels(p.base + '.geo.png'), pixels(p.base + '.mat.png')]);
-    return [n, { frame: { surface: { albedo, geo, mat }, ax: p.ax, ay: p.ay }, x: p.x, y: p.y }] as const;
-  })).then(l => Object.fromEntries(l) as Record<NomPiece, DrawSprite>));
+  return (pieces ??= (async () => {
+    const noms = Object.keys(PIECES) as NomPiece[], [mur, ...l] = await Promise.all([surface(SEUIL.art.albedo.replace('.albedo.png', '')), ...noms.map(n => surface(PIECES[n].base))]);
+    const poses = Object.fromEntries(noms.map((n, i) => { const p = PIECES[n]; return [n, { frame: { surface: l[i]!, ax: p.ax, ay: p.ay }, x: p.x, y: p.y, mur: true }]; })) as Record<NomPiece, DrawSprite>;
+    return { ...poses, ...porte(mur!, poses.porte_ouverte.frame.surface), volets: volets(mur!, poses.volets_fermes.frame.surface) };
+  })());
+}
+
+type Texel = readonly [albedo: readonly number[], geo: readonly number[], mat: readonly number[]];
+const lire = (s: Surface, x: number, y: number): Texel => { const i = (y * s.albedo.w + x) * 4; return [[...s.albedo.data.subarray(i, i + 4)], [...s.geo.data.subarray(i, i + 4)], [...s.mat.data.subarray(i, i + 4)]]; };
+const vide = (w: number, h: number): Surface => ({ albedo: toile(w, h), geo: toile(w, h), mat: toile(w, h) });
+/** `z` : hauteur au-dessus du sol ; `nx` : la face regarde de côté ; `mur` : une ombre s'y lit encore */
+const ecrire = (s: Surface, x: number, y: number, t: Texel, z: number, nx = 0, mur = true) => { if (x < 0 || y < 0 || x >= s.albedo.w || y >= s.albedo.h) return; const i = (y * s.albedo.w + x) * 4; s.albedo.data.set(t[0], i); s.geo.data.set([128 + 127 * nx, t[1][1]!, z, 255], i); s.mat.data.set([t[2][0]!, t[2][1]!, mur ? t[2][2]! : 0, 255], i); };
+
+/** La porte peinte, détachée de son mur : ses planches, ses ferrures, son verrou qui coulisse, et l'épaisseur du bois quand elle tourne. */
+function porte(mur: Surface, ouverte: Surface): Pick<Pieces, 'battant' | 'montant' | 'dehors' | 'verrou'> {
+  const { x0, x1, z1 } = PLAN.porte, Y = PLAN.mur, w = x1 - x0, COURSE = 8, X = x0 - 8, W = 60, H = z1 + w + 4, art = (x: number, z: number) => lire(mur, x, Y - z);
+  /** le verrou et sa poignée, où qu'ils soient ; ce qu'il y a de bois dessous */
+  const barre = (x: number, z: number) => (x >= x0 - 7 && x < x0 + 17 && z >= 36 && z <= 40) || (x >= x0 + 12 && x < x0 + 14 && z >= 30 && z < 36), boite = (x: number, z: number) => x >= x0 + 2 && x < x0 + 20 && z >= 33 && z <= 42;
+  const dessous = (x: number, z: number): Texel => !barre(x, z) ? art(x, z) : x < x0 ? art(x, x === x0 - 6 || x === x0 - 5 || x === x0 - 2 || x === x0 - 1 ? 42 : z + 9) : boite(x, z) && z < 41 ? art(x0 + 9, 34) : art(x, z - 9);
+  const planche = (x: number, z: number, k: number): Texel => z < 3 ? art(x, 3) : barre(x - k, z) ? art(x - k, z) : dessous(x, z), tous = new Map<string, Frame>();
+  const garde = (cle: string, f: () => Frame) => { let q = tous.get(cle); if (!q) tous.set(cle, q = f()); return q; }, montant = vide(8, 12); for (let z = 33; z < 45; z++) for (let x = 0; x < 8; x++) ecrire(montant, x, 44 - z, dessous(X + x, z), z);
+  const jour = vide(ouverte.albedo.w, ouverte.albedo.h); for (let y = 0; y < z1; y++) for (let x = 7; x < 52; x++) ecrire(jour, x, y, lire(ouverte, x, y), z1 - y);
+  return {
+    dehors: { frame: { surface: jour, ax: 0, ay: z1 }, x: PIECES.porte_ouverte.x, y: Y, mur: true }, montant: { frame: { surface: montant, ax: 0, ay: 44 }, x: X, y: Y, mur: true },
+    verrou: k => garde(`v${k}`, () => { const s = vide(34, 14); for (let z = 30; z < 44; z++) for (let x = 0; x < 34; x++) ecrire(s, x, 43 - z, barre(X + x - k, z) ? art(X + x - k, z) : dessous(X + x, z), z); return { surface: s, ax: 0, ay: 43 }; }),
+    battant: deg => garde(`b${deg}`, () => {
+      const a = deg * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), s = vide(W, H), long = w - 2 * n, gond = x1 + 5 * n, bout = gond - long * c, haut = (y: number, z: number) => Math.round(y) - z + z1, champ = (k: number, z: number) => lire(ouverte, 52 + Math.min(5, Math.floor(k * 6)), Math.min(ouverte.albedo.h - 1, 114 - z)); // haut : ligne de l'image pour un point à y px devant le mur
+      // le dessus d'abord, puis le chant, puis la face : chacun couvre le précédent
+      for (let r = 0; r < long; r += .4) for (let k = 0; k <= 1; k += .1) ecrire(s, Math.floor(gond - r * c - 6 * n * k) - X, haut(Math.max(0, r * n - 6 * c * k), z1), lire(ouverte, 52 + Math.min(5, Math.floor((1 - k) * 6)), Math.max(1, Math.round(r))), z1, 0, false);
+      for (let x = Math.floor(bout - 6 * n); x < bout; x++) for (let z = 1; z <= z1; z++) { const k = Math.max(0, Math.min(1, (bout - x - .5) / (6 * n))); ecrire(s, x - X, haut(Math.max(0, long * n - 6 * c * k), z), champ(1 - k, z), z, -c, false); }
+      if (c > .02) for (let x = Math.floor(bout); x < gond - .5; x++) { const r = Math.min(w - 1, Math.max(0, (gond - x - .5) / c * w / long)); for (let z = 1; z <= z1; z++) ecrire(s, x - X, haut(r / w * long * n, z), planche(x1 - 1 - Math.floor(r), z, COURSE), z, n, deg < 26); }
+      return { surface: s, ax: 0, ay: z1 };
+    }),
+  };
+}
+
+/** Deux volets, chacun sur son gond : celui de gauche quitte le mur où il était rabattu, celui de droite la tranche d'où il était parti. La barre ne tombe qu'une fois fermés. */
+function volets(mur: Surface, fermes: Surface): Pieces['volets'] {
+  const { x0, z0, z1 } = PLAN.volets, Y = PLAN.mur, X = PIECES.volets_fermes.x, haut = PIECES.volets_fermes.ay, W = 66, H = 78, x1 = PLAN.volets.x1 + 9, mid = Math.round((x0 + x1) / 2), G = x0 - 6, tous = new Map<number, Frame>();
+  const ferme = (x: number, z: number): Texel => lire(fermes, x - X, haut - (z > 58 && z < 74 && x > x0 + 5 && x < x1 - 5 ? 74 + z % 5 : z)); // sous la barre, les mêmes planches
+  return k => {
+    const cran = Math.round(k * 12), deja = tous.get(cran); if (deja) return deja; const s = vide(W, H), e = cran / 12;
+    for (let z = z0 - 1; z <= z1; z++) for (let x = X; x < G; x++) if (fermes.albedo.data[((haut - z) * fermes.albedo.w + x - X) * 4 + 3]) ecrire(s, x - X, haut - z, ferme(x, z), z); // le mur derrière celui de gauche
+    const pan = (gond: number, sens: number, long: number, a: number, dedans: (r: number, z: number) => Texel, dehors: (r: number, z: number) => Texel) => {
+      const c = Math.cos(a), n = Math.sin(a), l = Math.max(1, Math.round(long * Math.abs(c))); for (let i = 0; i < l; i++) { const r = Math.min(long - 1, Math.floor((i + .5) / l * long)), x = c > 0 ? gond + sens * i : gond - sens * (i + 1); for (let z = z0; z <= z1; z++) ecrire(s, (sens > 0 ? x : x - 1) - X, haut - z + Math.round(r * n), (c > 0 ? dedans : dehors)(r, z), z, -sens * n * Math.sign(c || 1)); }
+    };
+    pan(e > .5 ? x0 : G, 1, 20, Math.PI * (1 - e), (r, z) => ferme(Math.min(mid - 1, x0 + r), z), (r, z) => lire(mur, G - 1 - r, Y - z)); pan(x1, -1, x1 - mid, Math.PI * .34 * (1 - e), (r, z) => ferme(x1 - 1 - r, z), (r, z) => ferme(x1 - 1 - r, z));
+    const f = { surface: s, ax: 0, ay: haut }; tous.set(cran, f); return f;
+  };
 }
 
 // ───── la trace ─────

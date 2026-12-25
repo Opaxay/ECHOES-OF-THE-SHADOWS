@@ -14,7 +14,7 @@ const N = G.nord, T = G.toile;
 /** Là où l'on lit : toute la toile, sous le lambrequin. */
 export const CADRE: Rect = { x: T.x0, y: 0, w: T.x1 - T.x0, h: 112 };
 /** Le plus bas qu'une image composée puisse être et rester crue. */
-const JUSTE = .3;
+export const JUSTE = .3;
 const NOIR: RGB = [26, 17, 38], borne = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /** Une ombre gardée : des pixels noirs sur la toile, qui peuvent glisser, sautiller et s'éloigner. */

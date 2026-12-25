@@ -44,8 +44,11 @@ describe('presque', () => {
   it('aucun son, aucun geste du joueur : il n\'y a que l\'image', () => { const s = scene({ minH: 13 }); s.a(170); s.log.length = 0; s.robot.wait(6); expect(s.world.almost).not.toBeNull(); expect(s.log).toEqual([]); });
   it('la lanterne qui efface l\'ombre du soleil : le bord pâlit de son côté, et se calme quand on la voile', () => {
     const input = createInput(), w = createWorld({ audio: quietAudio(), input, models: MODELS }), c = CORDES[1]!, d = c.drap; let oui = false;
-    w.enter(toits(), 'toit', { bag: ['drap'], grace: 0, flags: {}, journal: [], playSeconds: 0 }); const r = new Robot({ world: w, input, step: () => { input.update(); if (w.screen('drap')) oui = !!w.findShape('echelle', 'drap', { x: d.x0, y: d.z0, w: d.x1 - d.x0, h: d.z1 - d.z0 }, { sun: true, strict: w.threshold(1, 'confiance') }); w.step(); } }); r.wait(.3); r.use('corde2'); r.wait(1);
-    r.walkTo(c.axe + 26, c.y + 14, { near: 3 }); r.wait(1.5); expect(oui).toBe(false); const e = w.almost!.dim!, l = w.allLights().find(q => q.id === 'lanterne')!; expect(e.k).toBeGreaterThan(.4); expect(e.x).toBeCloseTo(l.pos.x, 0); const b = w.scene(1).belief.find(q => q.pale)!; expect(b.pale!.u).toBeGreaterThan(.6);
-    r.press('veil', true); r.wait(1.5); expect(oui).toBe(true); expect(w.almost).toBeNull(); expect(w.scene(1).belief.some(q => q.pale)).toBe(false);
+    w.enter(toits(), 'toit', { bag: ['drap'], grace: 0, flags: {}, journal: [], playSeconds: 0 }); const r = new Robot({ world: w, input, step: () => { input.update(); if (w.screen('drap')) oui = !!w.findShape('echelle', 'drap', { x: d.x0, y: d.z0, w: d.x1 - d.x0, h: d.z1 - d.z0 }, { sun: true, strict: w.threshold(1, 'confiance') }); w.step(); } }), pale = () => w.scene(1).belief.find(q => q.pale)?.pale; r.wait(.3); r.use('corde2'); r.wait(1);
+    // caché derrière le drap, c'est le lieu qui la montre, et le coeur se tait
+    r.walkTo(c.axe + 26, c.y + 14, { near: 3 }); r.wait(1.5); expect(oui).toBe(false); expect(w.almost).toBeNull(); expect(pale()!.k).toBeGreaterThan(.4); expect(pale()!.u).toBeGreaterThan(.6);
+    r.press('veil', true); r.wait(1.5); expect(oui).toBe(true); expect(pale()).toBeUndefined(); r.press('veil', false);
+    // posée là, et lui parti à découvert : la rue le regarde, le lieu ne montre plus rien, le coeur prend le relais
+    r.tap('lantern'); r.wait(.6); expect(w.lantern.carried).toBe(false); r.walkTo(d.x1 + 60, c.y + 14, { near: 3 }); r.wait(1.5); expect(oui).toBe(false); const e = w.almost!.dim!; expect(e.k).toBeGreaterThan(.4); expect(e.x).toBeCloseTo(w.lantern.pos.x, 0); expect(pale()!.u).toBeGreaterThan(.6);
   }, 60000);
 });

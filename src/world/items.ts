@@ -37,7 +37,6 @@ export function shapeOf(models: Models, id: ItemId | PropId, flip: Flip): Shape 
 
 /** Rayon de l'obstacle que l'objet oppose au héros : nul pour ce qui est plat. */
 export const bodyRadius = (models: Models, o: PlacedObject) => { const s = shapeOf(models, o.model, o.flip); return s.height <= FLAT || !o.visible ? 0 : clamp(s.r * .72, 3, 9); };
-export const isFlat = (s: Shape) => s.height <= FLAT;
 
 const flats = new Map<string, Vec3[]>();
 /** Tous les points de son dessus où quelque chose tient, autour de son pied. */

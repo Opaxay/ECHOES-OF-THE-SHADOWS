@@ -70,13 +70,13 @@ export class Hud {
   }
   /** Le héros, sa lanterne posée ou ce qu'il vise passent-ils sous le sac ? */
   private sous(w: HudWorld, cam: Vec2) {
-    const p = w.player, g = w.hand?.ghost, l = w.lantern, a = this.input.aim, L = 240 - (BAG_W >> 1) - 4, R = 240 + (BAG_W >> 1) + 4, T = 270 - BAG_H - 6;
-    const sur = (x: number, bas: number, r: number) => x + r > L && x - r < R && bas > T; return sur(p.pos.x - cam.x, p.pos.y - p.z - cam.y, 9) || !!g && sur(g.x - cam.x, g.y - g.z - cam.y, 6) || !!l && !l.carried && sur(l.pos.x - cam.x, l.pos.y - l.pos.z - cam.y, 5) || !!a && sur(a.x, a.y, 2);
+    const p = w.player, g = w.hand?.ghost, l = w.lantern, a = this.input.aim, m = w.room?.sac ?? 240, L = m - (BAG_W >> 1) - 4, R = m + (BAG_W >> 1) + 4, T = 270 - BAG_H - 6;
+    const sur = (x: number, bas: number, r: number) => x + r > L && x - r < R && bas > T; return sur(p.pos.x - cam.x, p.pos.y - p.z - cam.y, 9) || !!g && sur(g.x - cam.x, g.y - g.z - cam.y, 6) || !!l && !l.carried && sur(l.pos.x - cam.x, l.pos.y - l.pos.z - cam.y, 5) || !!w.lamps?.some(q => !q.carried && sur(q.pos.x - cam.x, q.pos.y - q.pos.z - cam.y, 8)) || !!a && sur(a.x, a.y, 2);
   }
   private drawBag(b: Buf, w: HudWorld, cam: Vec2) {
-    const k = easeOut(this.bagT); this.dessous = this.sous(w, cam) && !this.ash.length; if (k <= 0) return; if (this.voile <= 0) { this.sac(b, w, k); return; }
+    const k = easeOut(this.bagT); this.dessous = this.sous(w, cam) && !this.ash.length; if (k <= 0) return; const m = w.room?.sac ?? 240; if (this.voile <= 0 && m === 240) { this.sac(b, w, k); return; }
     // tramé comme tout ce qui s'efface ici : on devine encore les poches, on voit à travers
-    const c = this.calque; c.clear(); this.sac(c, w, k); const reste = 1 - .8 * easeOut(this.voile), x0 = 240 - (c.w >> 1);
+    const c = this.calque; c.clear(); this.sac(c, w, k); const reste = 1 - .8 * easeOut(this.voile), x0 = m - (c.w >> 1);
     for (let y = 270 - c.h; y < 270; y++) for (let x = 0; x < c.w; x++) { const q = c.get(x, y - 270 + c.h); if (q && (reste > bayer(x, y) * .98 || this.frais[Math.floor((x - 17) / POCKET)]! > 0)) b.set(x0 + x, y, q); }
   }
   private readonly calque = new Buf(BAG_W + 24, BAG_H + 12);

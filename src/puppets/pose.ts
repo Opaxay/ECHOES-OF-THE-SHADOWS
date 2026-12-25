@@ -24,6 +24,10 @@ export interface Anim {
   vitesse?: number;
   /** px par seconde (échelle 1) à donner à `z` : grimper */
   monte?: number;
+  /** chemin que le geste fait lui-même, en px devant lui depuis son début : `x` suit tout seul (voir `enRoute`) */
+  avance?: (t: number) => number;
+  /** même chose en hauteur : tomber, sauter d'un barreau */
+  hausse?: (t: number) => number;
   /** raccord par défaut en secondes : court pour un sursaut, long pour un abandon */
   fondu?: number;
   evts?: Evenement[];
@@ -85,6 +89,33 @@ export function atelier(base: PuppetPose) {
       return { duree, boucle, jeu: plus ? (t, q) => { f(t, q); plus(t, q); } : f, ...reste };
     },
   };
+}
+
+/** Un pas : quand le pied quitte le sol, quand il s'y repose, où (px devant le départ du geste), et de combien il se lève. */
+export type Pas = readonly [part: number, pose: number, x: number, leve?: number];
+/** Une valeur qui file d'une clé à l'autre, comme une articulation. */
+export function courbe(cles: readonly (readonly [t: number, v: number, mode?: Mode])[], duree: number): (t: number) => number {
+  const f = pistes({ v: 0 }, cles.map(([t, v, m]) => [t, { v }, m] as Cle), duree, false), o: PuppetPose = {}; return t => { f(t, o); return o.v!; };
+}
+/**
+ * Un geste qui se déplace : le corps suit `route`, et chaque pied ne connaît que ses appuis. Entre deux pas il ne bouge plus, quoi que fasse le corps au-dessus.
+ * `pieds` : pour chacun, où il est au départ, puis ses pas. Écrit `<pied>x`, `<pied>y`, et ajoute le déroulé du talon (`f1a`) ou du jarret (`j1`).
+ */
+export function enRoute(a: Anim, route: readonly (readonly [t: number, x: number, mode?: Mode])[], pieds: Record<string, readonly [number, ...Pas[]]>): Anim {
+  const avance = courbe(route, a.duree);
+  return { ...a, avance, jeu: (t, q) => {
+    a.jeu(t, q); const r = avance(t);
+    for (const k in pieds) {
+      const [depart, ...pas] = pieds[k]!; let x = depart, y = 0, plie = 0, talon = 0;
+      for (const [part, pose, ou, leve = 2] of pas) {
+        talon += -26 * lisse(part - 0.14, part, t) * (1 - lisse(part, mel(part, pose, 0.6), t)) + 10 * lisse(mel(part, pose, 0.6), pose, t) * (1 - lisse(pose, pose + 0.08, t));
+        if (t < part) break; if (t >= pose) { x = ou; continue; }
+        const u = (t - part) / (pose - part); x = mel(x, ou, lisse(0, 1, u)); plie = Math.sin(u * Math.PI); y = plie * leve * (1.15 - 0.3 * u); break;
+      }
+      q[k + 'x'] = x - r; q[k + 'y'] = y;
+      if (k[0] === 'f') plus(q, k + 'a', talon); else if (k[0] === 'p') plus(q, 'j' + k[1], 26 * plie);
+    }
+  } };
 }
 
 /**

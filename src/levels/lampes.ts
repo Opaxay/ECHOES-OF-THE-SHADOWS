@@ -134,10 +134,10 @@ export default function lampes(): Level {
     yield* aller(S.miroir!, 34); p.facing = 's'; yield 1.1; w.audio.hush?.({ depth: 1, fade: 1.6, keep: ['corps', 'item_put', 'helm_on', 'crow_wings'] });
     p.anim = 'helm_on'; yield .18; son('helm_on', p.pos, .6); const r = reflet(G.flaque.x, S.miroir!.y + 25); w.extraSprites.push(r); w.run(pendant(1.4, k => { r.alpha = .92 * k; })); w.run((function* (): Script { while (coin) { r.frame = reflets[Math.floor(t * 4) % reflets.length]!; yield 0; } })()); w.ripple(G.flaque, .5);
     yield .18; p.anim = 'idle_c'; yield 2.4; rang?.incliner(); yield 2.4;
-    w.crow({ x: LATTE.x - 9, y: LATTE.y - 2 }, { seconds: 3.4 }); yield () => !w.crowAlive || (!!w.crowAt && w.crowAt.z < 1); yield 2.2;
     // il a ce qu'il venait chercher
-    if (w.crowAlive && latte) son('item_take', LATTE, .3, 1.5); yield () => { const c = w.crowAt; if (c && latte) { latte.x = c.x + c.facing * 9; latte.y = c.y + 2; latte.z = c.z + 5; } return !c || Math.abs(c.x - G.flaque.x) > 290; };
-    oter(latte); latte = null; w.sketch('petite_cloche'); yield 3.4; w.endEpisode({ level: 'coulisses', checkpoint: 'start' });
+    const bout = latte?.frame; w.crow(LATTE, { seconds: 4, take: () => { son('item_take', LATTE, .3, 1.5); oter(latte); latte = null; }, held: bec => bout ? { frame: bout, x: bec.x, y: bec.y, z: bec.z - 5 } : null });
+    yield () => !w.crowAt || Math.abs(w.crowAt.x - G.flaque.x) > 290 && !latte;
+    w.sketch('petite_cloche'); yield 3.4; w.endEpisode({ level: 'coulisses', checkpoint: 'start' });
   }
 
   return {

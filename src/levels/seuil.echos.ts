@@ -24,6 +24,8 @@ export interface Regie {
   feu(k: number): void;
   /** jour qui passe sous la porte : 1 = comme à l'instant, plus quand elle s'ouvre */
   jour(k: number): void;
+  /** la porte de ce soir-là : 1 grande ouverte, 0 close */
+  porte(k: 0 | 1): void;
   /** le monde se tait ; null : un son précis vient de le rouvrir */
   silence(q: Silence | null): void;
   /** le souvenir s'arrête avant sa fin : le lieu revient en douceur à ce qu'il était */
@@ -91,30 +93,33 @@ export function echos(r: Regie): EchoScene[] {
   });
 
   // ───── le lit : elle le veille, puis elle le cache ─────
-  /** assez loin de lui pour que leurs deux ombres se lisent : collées, il n'était plus qu'un pli de sa robe */
-  const CACHE = 125;
   const lit = scene('E2', 128, ['enfant_tousse', 'lit_ombre'], 128, function* (o) {
-    const { w, son, dessin, lumiere, paraitre, partir } = o, g = w.puppet('echo_passant', { kind: 'eteigneur', x: 230, screenId: 'mur', anim: 'marche', facing: -1, alpha: 0, scale: 1.2 });
-    const e = w.puppet('echo_enfant', { kind: 'enfant', x: 66, z: 17, screenId: 'mur', anim: 'dort', facing: -1, alpha: 0 }), m = w.puppet('echo_mere', { kind: 'mere', x: 108, screenId: 'mur', anim: 'veille_assise', facing: -1, alpha: 0 });
+    const { w, son, dessin, lumiere, paraitre, partir } = o, g = w.puppet('echo_passant', { kind: 'eteigneur', x: 230, screenId: 'mur', anim: 'marche', animTime: 1.2, facing: -1, alpha: 0, scale: 1.2 });
+    // il ne quittera pas ce lit ; elle, le tabouret et le bord du lit
+    const e = w.puppet('echo_enfant', { kind: 'enfant', x: 66, z: 17, screenId: 'mur', anim: 'dort', facing: -1, alpha: 0, fin: true }), m = w.puppet('echo_mere', { kind: 'mere', x: 108, screenId: 'mur', anim: 'veille_assise', facing: -1, alpha: 0, fin: true });
     // la petite lampe est là, tout près. Dehors on fait signe, deux fois ; personne ne regarde.
     const petite = dessin(LAMPE_OMBRE, 39, 18), l = lumiere('lampe', { x: 39, y: MUR + 12, z: 30 }, 84); w.run(pendant(1.7, k => { l.intensity = .5 * k; }));
-    son('mother_hum', m.x); yield* paraitre(1.7, m, e, petite); w.run(lueur(o, 168)); yield 1.6; son('child_cough', e.x, .3); yield 2.1; w.audio.sfx('mother_voice', { x: m.x, y: MUR, gain: .4, rate: .9, takes: [3, 4] }); yield 1.8;
+    son('mother_hum', m.x); yield* paraitre(1.7, m, e, petite); w.run(lueur(o, 168)); yield 1.4; joue(e, 'tousse_dort'); yield .2; son('child_cough', e.x, .3); yield 2; joue(e, 'dort'); w.audio.sfx('mother_voice', { x: m.x, y: MUR, gain: .4, rate: .9, takes: [3, 4] }); yield 1.3;
     // une cloche, loin, dans la rue
     son('bell_cracked', 420, .3); yield 1.2; r.musique('silence', 3); m.lookAt = { x: 300, z: 60 }; yield 1.4; son('bell_cracked', 330, .42); yield .35;
-    m.lookAt = undefined; m.facing = 1; joue(m, 'debout'); m.lookAt = { x: 300, z: 60 }; w.audio.sfx('item_rotate', { of: 'chaise', x: m.x, y: MUR, gain: .8, rate: .8 }); son('mother_breath', m.x, .7); yield .7;
-    e.z = 0; e.x = 96; e.facing = 1; joue(e, 'court'); e.alpha = .2; w.run(pendant(.3, k => { e.alpha = .2 + .8 * k; })); son('step_cloth', e.x, .9, .85); son('step_wood', e.x, .5, 1.3); son('step_wood', e.x, .4, 1.4, .16); m.x = CACHE; joue(m, 'cache'); yield* va(e, 101, 'court'); joue(e, 'se_cache'); m.lookAt = { x: 220, z: 60 };
+    // elle se met entre la porte et lui
+    m.lookAt = undefined; joue(m, 'se_leve_lit'); w.audio.sfx('item_rotate', { of: 'chaise', x: m.x, y: MUR, gain: .8, rate: .8 }); son('mother_breath', m.x, .7); yield .4; e.facing = 1; joue(e, 's_eveille'); son('step_cloth', e.x, .5, 1.2); yield 1.1;
     // il passe. Son ombre traverse le mur, et eux avec.
     const pas = (gain: number) => { son('watcher_step', g.x, gain); };
-    son('bell_cracked', 250, .62); w.run(pendant(1.8, k => { g.alpha = .62 * k; })); let foulee = 0; const avance = (x: number) => (function* (): Script { joue(g, 'marche', g.animTime); while (g.x > x) { g.x -= 15 * PAS; if ((foulee -= PAS) < 0) { foulee = 1.05; pas(.5); w.camera.shake(1, .12); } m.lookAt = { x: g.x, z: 66 }; yield 0; } })();
+    son('bell_cracked', 250, .62); w.run(pendant(1.8, k => { g.alpha = .62 * k; })); let foulee = 0; const avance = (x: number) => (function* (): Script { joue(g, 'marche', g.animTime); while (g.x > x) { g.x -= 15 * PAS; if ((foulee -= PAS) < 0) { foulee = 1.05; pas(.5); w.camera.shake(1, .12); } if (m.lookAt) m.lookAt = { x: g.x, z: 66 }; yield 0; } })();
+    // alors elle se referme sur lui
+    w.run((function* (): Script { yield .5; joue(m, 'couvre_lit'); yield .22; joue(e, 'se_tapit'); son('step_cloth', e.x, .9, .85); yield .66; son('step_wood', m.x, .5, .8); son('step_cloth', e.x, .8, .7); yield .7; m.lookAt = { x: g.x, z: 66 }; })());
     yield* avance(193); joue(g, 'penche_ecoute'); yield 1.7;
     // le pire moment
-    son('child_cough', e.x, .2, 1.1); m.dread = .5; m.lookAt = { x: e.x, z: 20 }; yield .5; m.lookAt = { x: g.x, z: 66 };
+    joue(e, 'tousse_tapi'); yield .16; son('child_cough', e.x, .2, 1.1); m.dread = .5; m.lookAt = undefined; joue(m, 'couvre_bouche'); yield .8; m.lookAt = { x: g.x, z: 66 };
     // il a entendu. Et il fait non.
-    yield .4; joue(g, 'non_de_la_tete'); yield 2.6;
-    son('bell_cracked', g.x, .75); yield .8; w.run(pendant(5, k => { g.alpha = .62 * (1 - k * k); })); yield* avance(112); son('bell_cracked', -60, .4); yield* pendant(1.6, k => { m.dread = .5 * (1 - k); });
+    yield .3; joue(g, 'non_de_la_tete'); yield 2.6;
+    son('bell_cracked', g.x, .75); yield .8; w.run(pendant(5, k => { g.alpha = .62 * (1 - k * k); })); yield* avance(112); son('bell_cracked', -60, .4); m.lookAt = undefined; yield* pendant(1.6, k => { m.dread = .5 * (1 - k); });
     // elle le serre contre elle ; puis elle regarde ses propres mains
-    son('mother_breath', m.x, .8, .85); e.x = 99; joue(e, 'debout'); e.facing = 1; m.facing = -1; joue(m, 'caresse', .3); w.run(pousse(m, 114 - CACHE, .5)); m.lookAt = { x: e.x + 4, z: 25 }; yield 3.2; son('child_cough', e.x, .4); yield 1.2;
-    joue(m, 'recule'); m.lookAt = { x: m.x - 8, z: 34 }; w.run(pousse(m, 9, .6)); yield 2.4; e.lookAt = { x: m.x, z: 48 }; joue(e, 'donne_main'); e.facing = 1; yield 2.6; w.run(pendant(1.5, k => { l.intensity = .5 * (1 - k); })); yield* partir(1.5, m, e, petite);
+    son('mother_breath', m.x, .8, .85); joue(m, 'serre_lit'); yield .3; joue(e, 'se_blottit_lit'); son('step_cloth', e.x, .6); yield 3.3; joue(e, 'tousse_blotti'); yield .25; son('child_cough', e.x, .4); yield .9;
+    joue(m, 'regarde_mains_lit'); yield 1.45; son('step_cloth', m.x, .7, 1.2); yield .55; son('step_wood', m.x, .6, .8); yield .6; w.audio.sfx('item_rotate', { of: 'chaise', x: m.x, y: MUR, gain: .6, rate: .7 });
+    // il lui tend la main, de là où il est
+    joue(e, 'tend_main_lit'); yield 2.6; w.run(pendant(1.5, k => { l.intensity = .5 * (1 - k); })); yield* partir(1.5, m, e, petite);
   });
 
   // ───── l'âtre : ce qu'elle brûle, ce qu'elle jette ─────
@@ -146,10 +151,10 @@ export function echos(r: Regie): EchoScene[] {
 
   // ───── la porte ─────
   const porte = scene('E4', 98, ['coups_porte'], PORTE_X, function* ({ w, son, paraitre }) {
-    r.presente(0); const m = w.puppet('echo_mere', { kind: 'mere', x: MERE_X - 14, screenId: 'mur', anim: 'pousse_enfant', facing: 1, alpha: 0 }), e = w.puppet('echo_enfant', { kind: 'enfant', x: MERE_X, screenId: 'mur', anim: 'pousse_dehors', facing: -1, alpha: 0 });
+    r.presente(0); r.porte(1); const m = w.puppet('echo_mere', { kind: 'mere', x: MERE_X - 14, screenId: 'mur', anim: 'pousse_enfant', facing: 1, alpha: 0 }), e = w.puppet('echo_enfant', { kind: 'enfant', x: MERE_X, screenId: 'mur', anim: 'pousse_dehors', facing: -1, alpha: 0 });
     son('door_open', PORTE_X, .45, 1.2); w.run(pendant(.8, k => { r.jour(1 + 3 * k); })); yield* paraitre(1.1, m, e); yield 1.22;
     // il est dehors avant d'avoir compris
-    yield .9; w.run(pendant(.35, k => { e.x = MERE_X + 13 * k; })); yield .5; son('gate', PORTE_X, .7, 1.25); son('knock', PORTE_X, .9, .55); w.camera.shake(2, .2); r.jour(1); r.musique('silence', 6);
+    yield .9; w.run(pendant(.35, k => { e.x = MERE_X + 13 * k; })); yield .5; son('gate', PORTE_X, .7, 1.25); son('knock', PORTE_X, .9, .55); w.camera.shake(2, .2); r.porte(0); r.jour(1); r.musique('silence', 6);
     e.x = ENFANT_X; joue(e, 'debout'); e.lookAt = { x: PORTE_X - 10, z: 46 }; joue(m, 'tient_porte'); yield* pendant(.45, k => { m.x = MERE_X - 14 + 14 * k * (2 - k); });
     son('mother_breath', m.x, .8); yield 2.6; e.lookAt = undefined; joue(e, 'frappe_porte'); const temps = (t: number) => () => e.animTime >= t;
     // trois

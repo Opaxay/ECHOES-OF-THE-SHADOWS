@@ -24,7 +24,9 @@ export interface Act { n: number; fps: number; loop?: boolean; events?: Record<n
   air?: (i: number) => number; grip?: number;
   /** ce qui n'est pas lui (une corde), peint avec lui ; t : avancée dans le clip */ plus?: (m: Mesh, r: VRig, t: number, sim: VSim) => void;
   /** ses étoffes, s'il est assis sur quelque chose ; sa pierre, s'il est plus vieux ; cadre plus grand que celui de tous */ sim?: typeof VSim; /** d'où il vient quand on l'habille : k = 0, l'étoffe tombe droit ; 1, il a pris sa pose */ habille?: (p: VPose, k: number) => VPose; peau?: Peau; cadre?: { w: number; h: number; ax: number; ay: number };
-  /** livre la main droite, pour y accrocher ce qu'elle tient */ tient?: boolean }
+  /** livre la main droite, pour y accrocher ce qu'elle tient */ tient?: boolean;
+  /** ce qu'il faisait juste avant : son étoffe et sa cloche en sortent, au lieu de repartir au repos */ apres?: Act;
+  /** les seuls instants peints, en images du clip (toutes, sinon) : ce qui manque entre deux gestes, ou au milieu d'un */ quand?: readonly number[] }
 
 export function bake(a: Act, cap: number): Baked {
   const N = a.loop ? a.n : Math.max(1, a.n - 1), T = a.gait ? strideOf(a.gait, cap) / a.speed! : N / a.fps, DT = 1 / 240, f = ahead(cap), still = { grip: a.grip, gust: a.gust ?? 5, period: a.loop ? T : 4, wind: [0, 0, 0] as V, ground: [0, 0, 0] as V };
@@ -37,12 +39,18 @@ export function bake(a: Act, cap: number): Baked {
   for (let k = 0; k < 1; k += DT / .6) sim.step(upright(k), yawAt(0), DT, way);
   flow(a.gait ? a.speed! : a.flow?.(0) ?? 26); if (!a.gait && !a.flow) { hold(a.lead ?? 1); Object.assign(sim.env, still); }
   if (a.loop) { sim.t = 0; const c = Math.max(2, Math.ceil(2.2 / T)); run(-c, 0); } else hold(1.4);
-  const shots: Shot[] = [];
-  for (let i = 0; i < a.n; i++) {
-    if (a.air) sim.env.wind = mul(f, -a.air(i)); if (a.flow) flow(a.flow(i));
+  const avant = a.apres; if (avant) {
+    const M = avant.n - 1; sim.env.grip = avant.grip;
+    for (let i = 0; i < M; i++) { if (avant.air) sim.env.wind = mul(f, -avant.air(i)); for (let u = 0; u < 1; u += DT * avant.fps) sim.step(avant.pose((i + u) / M, cap), yawAt(0), DT, way); } Object.assign(sim.env, still);
+  }
+  const shots: Shot[] = [], peint = (i: number) => {
     const p = a.pose(i / N, cap), m = new Mesh(), r = vrig(p, yawAt(i / N), way), b = buildVeilleur(m, r, sim, p, a.ring?.(i) ?? 0, a.legs ?? false, a.peau); a.plus?.(m, r, i / N, sim);
     shots.push({ frame: shoot(m, { w: 230, h: 160, ax: 115, ay: 120, ss: 4, crumb: 30, ...a.cadre }), ...(a.tient ? { hand: [r.ha[0][0], r.ha[0][1] * SQUASH, r.ha[0][2]] as V } : {}), bell: [b.o[0], b.o[1] * SQUASH, b.o[2]] });
-    if (i < a.n - 1) run(i / N, (i + 1) / N);
+  };
+  for (let i = 0; i < a.n; i++) {
+    if (a.air) sim.env.wind = mul(f, -a.air(i)); if (a.flow) flow(a.flow(i)); let u = i;
+    for (const q of a.quand?.filter(q => q >= i && q < i + 1) ?? [i]) { if (q > u) run(u / N, q / N); peint(q); u = q; }
+    if (i < a.n - 1) run(u / N, (i + 1) / N);
   }
   return { fps: a.fps, loop: !!a.loop, shots, events: a.events };
 }
@@ -85,17 +93,25 @@ const slam = seq(32, P({ hz: 31, lean: 22 }), [
   [27, { hz: 21, hpitch: 18, lean: 42, bz: 0, bp: 20, rx: -15, ry: 24, rz: 12, lx: 15, ly: 25, lz: 12, rb: -20, lb: -20, flp: 30, fry: 8, fly: -10 }], [31, STAND]]);
 const bow = seq(24, STAND, [[3, { bp: 5 }], [9, { lean: 31, bp: 40, rx: -4, ry: 19, rz: 45, rb: 30, rc: .3, elb: .6, lz: 19 }], [16, { lean: 31.6, bp: 41.5 }], [23, STAND]]);
 const alert = seq(8, P({ lean: 22 }), [[2, { hz: 30.6, bp: 16 }], [4, { hz: 35, lean: 4, bp: -9, up: 5, rx: -21, ry: 13, rz: 31, lx: 21, ly: 11, lz: 31, rc: 0, lc: 0, elb: 1 }, 'back'], [7, { hz: 34.4, lean: 7, bp: -4, up: 3.6 }]]);
+/** il plonge : la tête part, le reste suit ; la cloche, trop lourde, arrive après */
+const fond = seq(6, P({ hz: 34.4, lean: 7, bp: -4, up: 3.6, rx: -21, ry: 13, rz: 31, lx: 21, ly: 11, lz: 31, rc: 0, lc: 0, elb: 1 }), [
+  [1, { hz: 33, lean: 16, bp: 30, up: 2, ry: 18, ly: 16, rz: 32, lz: 31 }, 'lin'], [3, { hz: 27.6, hy: 2.5, hpitch: 12, lean: 37, bp: 62, up: 0, rx: -14, ry: 36, rz: 36, lx: 14, ly: 32, lz: 33, rb: -28, lb: -28, rc: .1, lc: .1, elb: .8 }, 'lin'], [5, { ...RUSH, hz: 28, bp: 44 }]]);
+/** de la course aux bras levés : il se cabre ; le pied avant porte tout */
+const elan = seq(9, P({ hz: 28, fry: 13, fly: -13, flp: 26, frp: 0 }, RUSH), [
+  [2, { hz: 28.6, hy: -1, hpitch: 6, lean: 20, bp: 0, rx: -20, ry: 33, rz: 55, lx: 17, ly: 34, lz: 54 }, 'lin'], [5, { hz: 33.6, hy: -4, hpitch: -3, lean: -7, bp: -54, up: 4, rx: -26, ry: 9, rz: 80, lx: 20, ly: 16, lz: 84, rc: 0, lc: 0, rb: -20, lb: -20, elb: 1, fry: 7, fly: -9, flp: 6 }, 'lin'],
+  [8, { hz: 35.6, lean: -15, bp: -58, up: 6, rx: -27, ry: -2, rz: 87, lx: 20, ly: 8, lz: 93, fry: 5, fly: -8, flp: 0 }]]);
 /** mise en route : il se tasse, la cloche part en arrière, puis tout le poids bascule en avant */
 const go = seq(6, STAND, [[1, { hz: 30.4, lean: 15, bp: 1, ry: 10, ly: 8 }], [3, { hz: 31.4, lean: 25, bp: 7, hy: 1.5, ry: 16, ly: 14 }, 'in'], [5, { hz: 32, lean: 21, bp: 15, hy: 0, ry: 14, ly: 12 }]]);
 /** arrêt : les pieds sont posés, mais la masse continue, la cloche surtout ; puis tout revient */
 const halt = seq(6, P({ hz: 31.4, lean: 21, bp: 13 }), [[1, { hz: 30, hy: 3, lean: 28, bp: 24, ry: 20, ly: 18, rz: 25, lz: 22 }, 'out'], [3, { hz: 32.4, hy: -1.2, lean: 13, bp: 1, ry: 9, ly: 7, rz: 27, lz: 24.5 }], [5, { ...STAND, bp: 11 }]]);
 
-/** Miroir : l'abattage n'est beau que vu du côté où le linceul se couche bien ; on retourne cette prise. */
-function mirror(b: Baked): Baked {
-  const flip = (f: Frame): Frame => { const { w, h } = f.surface.albedo, s = makeSurface(w, h); for (const c of ['albedo', 'geo', 'mat'] as const) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, o = (y * w + w - 1 - x) * 4; for (let k = 0; k < 4; k++) s[c].data[i + k] = f.surface[c].data[o + k]!; if (c === 'geo' && s.geo.data[i + 3]) s.geo.data[i] = 256 - s.geo.data[i]!; } return { surface: s, ax: w - 1 - f.ax, ay: f.ay }; };
-  const pt = (v?: V): V | undefined => v && [-v[0], v[1], v[2]]; return { ...b, shots: b.shots.map(s => ({ frame: flip(s.frame), bell: pt(s.bell) })) };
-}
+/** Le même geste de l'autre main : vers l'ouest il frappe comme vers l'est, vu du côté où le linceul se couche bien. */
+const envers = (p: VPose): VPose => ({ ...p, hx: -p.hx, hroll: -p.hroll, hyaw: -p.hyaw, side: -p.side, twist: -p.twist, br: -p.br, by: -p.by, rx: -p.lx, ry: p.ly, rz: p.lz, rc: p.lc, rb: p.lb, lx: -p.rx, ly: p.ry, lz: p.rz, lc: p.rc, lb: p.rb,
+  frx: -p.flx, fry: p.fly, frz: p.flz, frp: p.flp, flx: -p.frx, fly: p.fry, flz: p.frz, flp: p.frp });
+const cote = (pose: Act['pose']): Act['pose'] => (t, cap) => (Math.cos(cap) < 0 ? envers(pose(t, cap)) : pose(t, cap));
 
+/** Le coup. L'air le prend de face pendant qu'il tombe, et longtemps après : le linceul claque, puis glisse dans son dos au lieu de retomber sur la cloche. */
+const SLAM: Act = { n: 32, fps: 20, legs: true, events: { 8: 'swing', 10: 'impact', 14: 'snuffed' }, ring: i => (i < 10 || i > 14 ? 0 : (i & 1 ? 1 : -1) * (14.5 - i) * .3), air: i => (i < 5 ? 10 : i < 9 ? 30 : i < 10 ? 130 : i < 15 ? 420 : i < 24 ? 220 : 110), grip: .12, pose: cote(slam) };
 const ALL = DIRS, SIDES = ['e', 'w'] as const;
 export const breath = (t: number) => P({ hz: 33 + .5 * wave(t), lean: 18 - 1.2 * wave(t), bp: 9 + 1.6 * wave(t, -.12), br: 1.2 * wave(t, .2), rz: 27 + .6 * wave(t, -.1), lz: 24.5 + .6 * wave(t, -.1), rc: .35 + .06 * wave(t, .3) });
 const ACTS: Record<string, [readonly Dir[], Act]> = {
@@ -108,10 +124,17 @@ const ACTS: Record<string, [readonly Dir[], Act]> = {
   walk: [ALL, { n: 16, fps: 10, loop: true, gait: GAITS.walk, speed: 28, pose: (t, cap) => gait(t, STAND, GAITS.walk, cap) }],
   grope: [ALL, { n: 12, fps: 8, loop: true, gait: GAITS.grope, speed: 20, pose: grope }],
   charge: [ALL, { n: 12, fps: 15, loop: true, gait: GAITS.charge, speed: 78, pose: (t, cap) => gait(t, RUSH, GAITS.charge, cap, { drop: 4.4, lift: 7, swing: 4 }) }],
-  bow: [SIDES, { n: 24, fps: 9, events: { 9: 'bow' }, air: () => 10, pose: bow }],
+  bow: [SIDES, { n: 24, fps: 9, events: { 9: 'bow' }, air: () => 10, pose: bow, apres: SLAM }],
   sleep: [SIDES, { n: 12, fps: 4, loop: true, gust: 2, legs: true, pose: t => P({ lean: 40 - 1 * wave(t), hz: 14 + .35 * wave(t), bp: 30 + 1.3 * wave(t, -.1) }, PRAY) }],
   wake: [SIDES, { n: 34, fps: 10, legs: true, events: { 4: 'stir', 8: 'toll', 25: 'step', 31: 'step' }, air: i => (i > 16 ? 34 : 6), pose: wake }],
-  slam: [SIDES, { n: 32, fps: 20, legs: true, events: { 8: 'swing', 10: 'impact', 14: 'snuffed' }, ring: i => (i < 10 || i > 14 ? 0 : (i & 1 ? 1 : -1) * (14.5 - i) * .3), air: i => (i < 5 ? 10 : i < 9 ? 30 : i < 15 ? 130 : i < 22 ? 24 : 40), grip: .12, pose: slam }],
+  slam: [SIDES, SLAM],
+  // ── ce qui passe d'un geste à l'autre ──
+  // les bras au milieu de leur chute : 0,467 et 0,483 s du coup
+  chute: [SIDES, { ...SLAM, fps: 60, events: undefined, quand: [28 / 3, 29 / 3] }],
+  // de la course au coup : les mains tendues vers sa proie montent, et tout le corps avec elles
+  elan: [SIDES, { n: 9, fps: 20, legs: true, quand: [1, 2, 3, 4, 5, 6, 7], flow: i => Math.max(20, 78 - i * 14), grip: .12, pose: cote(elan) }],
+  // de l'alerte à la course : dressé, il se laisse tomber en avant
+  fond: [ALL, { n: 6, fps: 18, quand: [1, 2, 3, 4], flow: i => i * 15, pose: fond }],
 };
 
 /** Ombre de contact d'un pied posé dans ce cap : sans elle il flotte. Un pied levé n'en a pas, et c'est ce qui donne son poids à l'appui. */
@@ -133,10 +156,12 @@ function leg(a: Act, cap: number): Baked {
 }
 
 export function veilleurJobs(): Jobs {
-  const out: Jobs = {}; for (const [name, [dirs, act]] of Object.entries(ACTS)) for (const d of dirs) out[`${name}_${d}`] = name === 'slam' && d === 'w' ? () => mirror(bake(act, 0)) : () => bake(act, capOf(d));
+  const out: Jobs = {}; for (const [name, [dirs, act]] of Object.entries(ACTS)) for (const d of dirs) out[`${name}_${d}`] = () => bake(act, capOf(d));
   for (const k of ['walk', 'charge'] as const) for (let h = 0; h < LEG_DIRS; h++) out[`leg_${k}_${h}`] = () => leg(ACTS[k]![1], h / LEG_DIRS * TAU);
   out.shade = () => ({ fps: 1, loop: true, shots: Array.from({ length: LEG_DIRS }, (_, h) => shade(h / LEG_DIRS * TAU)) });
   // tour sur place : la cloche part devant, le linceul traîne derrière ; une image par cap
   for (const [n, s] of [['spin_cw', 1], ['spin_ccw', -1]] as const) out[n] = () => bake({ n: SPIN, fps: 12.8, loop: true, spin: s, pose: t => P({ hz: 32 + .8 * wave(t, 0, 6), by: -22 * s, twist: -9 * s, br: -5 * s, bp: 12, lean: 21 }) }, 0);
+  // le même tour, mais en tâtant : la cloche cherche la première, les mains suivent
+  for (const [n, s] of [['cherche_cw', 1], ['cherche_ccw', -1]] as const) out[n] = () => bake({ n: SPIN, fps: 18, loop: true, spin: s, pose: () => ({ ...search(0), by: -20 * s, br: 7 - 4 * s, twist: -8 * s }) }, 0);
   return out;
 }

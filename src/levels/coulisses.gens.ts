@@ -61,7 +61,7 @@ export class Acteur {
   habitue() { this.surpris = true; this.grand = 40; }
 }
 
-export type Geste = 'treuil' | 'compte' | 'pese' | 'leve_deux' | 'treuille' | 'tient';
+export type Geste = 'treuil' | 'compte' | 'pese' | 'regle' | 'leve_deux' | 'treuille' | 'tient';
 /** Place du machiniste : entre les crochets et la roue. L'ombre du treuil est devant lui, du côté des poids. */
 export const POSTE = 706;
 /** Son grand geste, `treuille` : trois tours, chacun plus lourd, puis tout cède. Instants en s, à lire avec src/puppets/machiniste.ts. */

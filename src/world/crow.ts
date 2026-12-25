@@ -1,49 +1,153 @@
-import type { ItemId, Vec2 } from '../core/types';
-import { lerp, smooth } from './geom';
+import { ALLURES, INSTANTS as I, SUSPENDU, duree, encore, parti, type Allure } from '../art/envol';
+import type { CharFrame } from '../art/chars';
+import type { CrowOpts, Held } from '../levels/api';
+import { VIEW_W, type DrawSprite, type ItemId, type PlacedObject, type Vec2, type Vec3 } from '../core/types';
+import { Balance, CHARGES, pendu } from './bec';
+import { clamp, lerp, smooth } from './geom';
 import type { GameWorld } from './index';
 
-/** Durées des gestes peints (src/art/chars.ts), en secondes. */
-const T = { land: .6, takeoff: .6, flap: .57, drop: .55, dropEnd: 1.27, look: .86, stare: 2.2 };
-type Load = ItemId | 'bronze';
-/** Le corbeau : arrive de hors-champ, se pose, regarde, repart. Rare, et presque toujours chargé. */
-export class Crow {
-  alive = false; state: 'in' | 'sit' | 'out' = 'in'; t = 0; phase = 0;
-  x = 0; y = 0; z = 0; facing: 1 | -1 = 1; carrying: Load | null = null; clip = 'fly';
-  private from = { x: 0, y: 0, z: 0 }; private to = { x: 0, y: 0, z: 0 }; private stay = 4; private flap = 0; private look = 0; private drop = false; private vanish = false; private fly = 1.6; private stare: Vec2 | null = null;
-  constructor(private w: GameWorld) {}
-  clear() { this.alive = false; }
+/** Durées des clips peints (tools/chars/corbeau.ts), en secondes ; et les coups d'aile qu'on y entend. */
+const D: Record<string, number> = { land: 17 / 15, takeoff: 10 / 15, plane: 8 / 15, turn: 8 / 15, look: 12 / 14, stare: 3, pince: 15 / 14, drop: 14 / 11, croak: 9 / 13, fly: 8 / 14, land_manteau: 30 / 15, takeoff_manteau: 29 / 15, emporte_manteau: 29 / 15, prend_manteau: 36 / 15, tombe_manteau: 18 / 15, fly_manteau: 16 / 15 };
+const AILES: Record<string, readonly number[]> = { fly: [1 / 14], land: [4 / 15, 8 / 15], takeoff: [6 / 15], fly_manteau: [1 / 15, 9 / 15], land_manteau: [2 / 15, 8 / 15, 12 / 15], depose_manteau: [2 / 15, 8 / 15, 14 / 15], takeoff_manteau: [13 / 15, 21 / 15], emporte_manteau: [13 / 15, 21 / 15], prend_manteau: [13 / 15, 17 / 15, 20 / 15] };
+/** Le bec quand aucune image n'est chargée ; le bec au sol, devant ses pattes, quand il prend une petite chose. */
+const BEC: Vec3 = { x: 6, y: 1, z: 8 }, DEVANT = 6;
+/** Temps que met le manteau sculpté à se fondre dans le manteau peint, et retour. */
+const FONDU = .24;
+/** Au-dessus de cette hauteur il arrive par dessous et repart en se laissant tomber. */
+const PERCHOIR = 26;
+/** Un trajet, de la poussée (t = 0) au contact (t = T). Sans départ, il vient de hors-champ ; sans arrivée, il y retourne. */
+interface Vol { a: Allure; t: number; T: number; sens: 1 | -1; de: Vec3 | null; a_: Vec3 | null; /** la poussée, dans le clip de départ */ pousse: number; depart: string; arrivee: string; plane: number; /** un trou noir : il ne freine pas */ plonge?: boolean }
+interface Geste { clip: string; dur: number; /** instants où il se passe quelque chose */ faits: [number, () => void][]; fin?: () => void }
 
-  summon(at: Vec2, o: { carrying?: Load; seconds?: number; z?: number; perched?: boolean; drop?: boolean; vanish?: boolean; stare?: Vec2; hop?: boolean }) {
-    const c = this.w.cameraPos, hop = !!o.hop && this.alive, left = hop ? this.x > at.x : at.x - c.x > 240; this.alive = true; this.stare = o.stare ?? null; this.t = 0; this.phase = 0; this.carrying = o.carrying ?? null; this.stay = o.seconds ?? 4; this.drop = o.drop ?? false; this.vanish = o.vanish ?? false;
-    this.to = { x: at.x, y: at.y, z: o.z ?? 0 };
-    // il vient du côté le plus proche du bord : le trajet reste court et bien visible
-    this.from = hop ? { x: this.x, y: this.y, z: this.z } : { x: left ? c.x + 510 : c.x - 30, y: at.y + 6, z: this.to.z + 120 }; this.fly = Math.max(1, Math.hypot(this.from.x - at.x, hop ? this.z - this.to.z : 120) / 190);
-    this.facing = left ? -1 : 1; Object.assign(this, o.perched ? this.to : this.from); this.state = o.perched ? 'sit' : 'in'; if (!o.perched) this.w.sfx('crow_wings', this);
+/** Le corbeau : arrive de hors-champ, se pose, regarde, repart. Rare, et presque toujours chargé. Le vol est écrit dans src/art/envol.ts ; ce qu'il porte tient à la pointe du bec de l'image montrée. */
+export class Crow {
+  alive = false; state: 'in' | 'sit' | 'out' = 'in'; t = 0; phase = 0; x = 0; y = 0; z = 0; facing: 1 | -1 = 1; carrying: ItemId | null = null; clip = 'fly';
+  /** ce que le lieu lui a mis au bec, à dessiner juste après lui */ tenu: DrawSprite[] = [];
+  /** le manteau sculpté qui cède la place au manteau peint, ou la reprend : un instant l'un sur l'autre, on ne voit pas l'échange */ fondu: { o: PlacedObject; peint: boolean; k: number } | null = null;
+  /** uid du manteau qu'il tire : l'image du corbeau le montre, l'objet ne fait plus que l'ombre */ tire: number | undefined = undefined;
+  /** le manteau qu'il a lâché, le temps qu'il tienne debout */ chute: { o: PlacedObject; x: number; y: number; z: number; facing: 1 | -1; t: number } | null = null;
+  private o: CrowOpts = {}; private vol: Vol | null = null; private geste: Geste | null = null; private suite: { at: Vec2; o: CrowOpts } | null = null; private stay = 4; private look = 0; private cede = false; private held: Held | null = null; private balance = new Balance();
+  constructor(private w: GameWorld) {}
+  clear() { this.fondu = null; this.tire = undefined; if (this.chute) this.chute.o.visible = true; this.alive = false; this.vol = this.geste = this.suite = this.held = null; this.tenu = []; this.chute = null; }
+
+  summon(at: Vec2, o: CrowOpts) {
+    const w = this.w, z = o.z ?? 0, la = this.alive && this.state === 'sit', ici = this.alive && (la ? this : this.vol?.a_);
+    // déjà là, ou en chemin pour y être : il n'arrive pas une seconde fois, il change seulement d'avis
+    if (ici && !o.take && Math.hypot(at.x - ici.x, at.y - ici.y) < 1.5 && Math.abs(z - ici.z) < 1) { this.t = 0; this.stay = o.seconds ?? 4; this.o = { ...this.o, stare: o.stare }; if (o.carrying) this.carrying = o.carrying; return; }
+    if (this.alive && !o.perched) { if (la && !this.geste) this.partirVers(at, o); else this.suite = { at, o }; return; }
+    this.clear(); this.alive = true; this.prendre(o); const c = w.cameraPos, sens = o.facing ?? (at.x - c.x > VIEW_W / 2 ? -1 : 1);
+    if (o.perched) { Object.assign(this, { x: at.x, y: at.y, z, facing: o.stare ? (o.stare.x < at.x ? -1 : 1) : sens, state: 'sit', t: 0 }); this.montre(this.repos, 0); this.porte(0); return; }
+    const but = this.but(at, z, sens), a = this.allure, bord = sens > 0 ? but.x - c.x : c.x + VIEW_W - but.x, T = duree(a, Math.max(bord + 64, 190)) - a.lance;
+    this.vol = { a, t: 0, T, sens, de: null, a_: but, pousse: 0, depart: '', arrivee: this.arrivee, plane: this.charge ? 0 : D.plane!, plonge: o.vanish }; this.facing = sens; this.state = 'in'; this.voler(0); this.porte(0); w.sfx('crow_wings', this);
   }
+  private get charge() { return this.carrying === 'manteau'; } // le seul fardeau qu'il ait du mal à porter
+  private get allure() { return ALLURES[this.charge ? 'charge' : 'leger']; }
+  private get repos() { return this.charge ? 'idle_manteau' : 'idle'; }
+  private get arrivee() { return this.charge ? (this.o.drop ? 'depose_manteau' : 'land_manteau') : 'land'; }
+  private prendre(o: CrowOpts) { this.o = o; this.stay = o.seconds ?? 4; this.look = 0; this.cede = !!o.drop; if (o.take) { this.carrying = null; this.held = null; } else { if (o.carrying) this.carrying = o.carrying; if (o.held) this.held = o.held; } }
+  /** Où vont ses pattes pour que son bec, ou les bottines du manteau, tombent au bon endroit. */
+  private but(at: Vec2, z: number, sens: 1 | -1): Vec3 {
+    if (this.o.take) return this.o.carrying === 'manteau' ? { x: at.x - sens * (this.manteau(at)?.flip ? I.couche : I.devant), y: at.y, z } : { x: at.x - sens * DEVANT, y: at.y - 1, z };
+    return this.charge && this.o.drop ? { x: at.x - sens * I.devantLache, y: at.y - 2, z: z + SUSPENDU } : { ...at, z };
+  }
+  private manteau(at: Vec2) { return this.w.objects.find(q => q.model === 'manteau' && Math.hypot(q.pos.x - at.x, q.pos.y - at.y) < 6); }
+  /** Il quitte sa place pour une autre, et se tourne d'abord s'il le faut. */
+  private partirVers(at: Vec2, o: CrowOpts) {
+    this.prendre(o); const sens = o.facing ?? (Math.abs(at.x - this.x) < 4 ? this.facing : at.x < this.x ? -1 : 1); this.tourner(sens, () => this.sauter(this.but(at, o.z ?? 0, sens)));
+  }
+  /** L'élan ramassé avant la poussée ; déjà en l'air, il n'en a pas besoin. */
+  private elan(enVol: boolean) { const lent = this.charge; return { t: enVol ? 0 : lent ? -I.pousseCharge : -I.pousse, pousse: enVol ? I.pousse + 1 / 15 : lent ? I.pousseCharge : I.pousse, depart: lent ? (this.z > PERCHOIR ? 'takeoff_manteau' : 'emporte_manteau') : 'takeoff' }; }
+  private sauter(but: Vec3, enVol = false) {
+    const a = this.allure, lent = this.charge, e = this.elan(enVol), d = Math.abs(but.x - this.x), L = D[lent ? 'fly_manteau' : 'fly']!, plane = lent ? 0 : D.plane!, court = D[e.depart]! - e.pousse + (lent ? I.toucheCharge : I.touche), moyen = court + plane;
+    // un petit trajet ne se fait pas à pleine vitesse : le temps des gestes d'abord, l'allure ensuite
+    let T = duree(a, d); if (T < moyen) T = lent || Math.hypot(d, but.z - this.z) > 60 ? moyen : court; const vite = T > duree(a, d) ? { ...a, vite: Math.max(1, d / Math.max(.3, T - a.lance - a.frein / 3)) } : a, reste = T - court;
+    this.vol = { a: vite, T, plonge: this.o.vanish, sens: this.facing, de: { x: this.x, y: this.y, z: this.z }, a_: but, ...e, arrivee: this.arrivee, plane: reste < plane - 1e-6 ? 0 : reste - Math.floor((reste - plane) / L + 1e-6) * L }; this.state = 'in'; this.geste = null;
+  }
+  private partir(enVol = false) { this.vol = { a: this.allure, T: Infinity, sens: this.facing, de: { x: this.x, y: this.y, z: this.z }, a_: null, ...this.elan(enVol), arrivee: '', plane: 0 }; this.state = 'out'; this.geste = null; this.t = 0; }
+  private tourner(sens: 1 | -1, fin: () => void) { if (sens === this.facing || this.charge) fin(); else this.joue('turn', () => { this.facing = sens; fin(); }); }
+  private joue(clip: string, fin?: () => void, faits: Geste['faits'] = [], de = 0) { this.geste = { clip, dur: D[clip]!, faits: faits.filter(f => f[0] >= de), fin }; this.montre(clip, de); }
+  private montre(clip: string, phase: number) { this.clip = clip; this.phase = Math.max(0, phase); }
+
   update(dt: number) {
-    if (!this.alive) return; const w = this.w; this.t += dt; this.phase += dt; const show = (c: string) => { if (this.clip !== c) { this.clip = c; this.phase = 0; } };
-    if (this.state === 'sit') {
-      if (this.drop && this.carrying && this.t > T.drop) {
-        const id = this.carrying, tip = { x: Math.round(this.x + this.facing * 8), y: Math.round(this.y + 2), z: this.z }; this.carrying = null;
-        if (id === 'bronze') { w.sfx('item_drop', tip, { of: 'cage', on: w.floorAt(tip.x, tip.y), gain: .4, rate: 1.3 }); w.burst('spark', { ...tip, z: tip.z + 2 }, 2); }
-        else w.drop(w.addObject(id, tip, 0, 0), 8);
-      }
-      const letting = this.drop && this.t < T.dropEnd; this.look -= dt; if (this.stare) { this.look = 0; this.facing = this.stare.x < this.x ? -1 : 1; }
-      show(letting ? 'drop' : this.look > T.stare ? 'look' : this.look > 0 ? 'stare' : 'idle');
-      // de temps en temps il tourne la tête et nous regarde, sans bouger, un peu trop longtemps
-      if (!letting && this.look < -1.6 && w.rand.chance(dt * .6)) this.look = T.stare + T.look;
-      // il ne se laisse pas approcher
-      const near = Math.hypot(w.player.pos.x - this.x, w.player.pos.y - this.y) < 34 && this.z < 60 && !w.player.frozen;
-      if (this.t > this.stay || (near && !letting)) { this.state = 'out'; this.t = 0; this.from = { x: this.x, y: this.y, z: this.z }; const s = near ? Math.sign(this.x - w.player.pos.x) || 1 : this.facing; this.facing = s as 1 | -1; this.to = { x: this.x + s * 420, y: this.y - 20, z: this.z + 210 }; this.fly = 2.4; w.sfx('crow_wings', this); w.burst('feather', { x: this.x, y: this.y, z: this.z + 6 }, 1); }
-      return;
-    }
-    const left = this.fly - this.t, k = Math.min(1, this.t / this.fly), e = this.state === 'in' ? 1 - (1 - k) * (1 - k) : k * k;
-    this.x = lerp(this.from.x, this.to.x, this.state === 'in' ? smooth(k) * .35 + e * .65 : e); this.y = lerp(this.from.y, this.to.y, e); this.z = lerp(this.from.z, this.to.z, e);
-    show(this.state === 'in' ? (left < T.land ? 'land' : left < T.land + .5 ? 'glide' : 'fly') : this.t < T.takeoff ? 'takeoff' : 'fly');
-    if (this.clip === 'fly') { this.flap -= dt; if (this.flap < 0) { this.flap = T.flap; w.sfx('crow_wings', this, { gain: .35 }); } }
-    if (k < 1) return;
-    if (this.state === 'out') { this.alive = false; return; }
-    if (this.vanish) { this.alive = false; return; }
-    this.state = 'sit'; this.t = 0; Object.assign(this, this.to); show('idle');
+    if (this.chute) { const c = this.chute, la = this.w.object(c.o.uid), reste = D.tombe_manteau! - (c.t += dt); if (la && !this.fondu && reste < FONDU) this.fondu = { o: c.o, peint: false, k: 0 }; if (reste <= 0 || !la) { c.o.visible = true; this.chute = null; } }
+    if (this.fondu && (this.fondu.k += dt / FONDU) >= 1) this.fondu = null;
+    if (!this.alive) return; const avant = this.clip, p0 = this.phase; this.t += dt;
+    if (this.vol) this.voler(dt); else if (this.geste) this.gestes(dt); else this.pose(dt);
+    if (!this.alive) return; const L = D[this.clip] ?? 1, boucle = this.clip.startsWith('fly'); for (const a of AILES[this.clip] ?? []) { const p = boucle ? this.phase % L : this.phase, q = this.clip === avant ? (boucle ? p0 % L : p0) : -1; if (q < a && p >= a || (boucle && p < q && p >= a)) this.w.sfx('crow_wings', this, { gain: .35 }); }
+    this.porte(dt);
+  }
+
+  // ───── en l'air ─────
+  private voler(dt: number) {
+    const v = this.vol!, w = this.w, t0 = v.t; v.t += dt; const t = v.t, u = Math.max(0, t), { a, de, a_: but, sens, T } = v, reste = Math.max(0, T - t);
+    if (de && t0 < 0 && t >= 0) { w.sfx('crow_wings', this); if (!this.charge) w.burst('feather', { x: this.x, y: this.y, z: this.z + 6 }, 1); }
+    const part = de && { x: de.x + sens * parti(a, u), z: de.z + (de.z > PERCHOIR ? a.plonge : a.monte)(u) }, vient = but && { x: but.x - sens * (v.plonge ? a.vite * reste : encore(a, reste)), z: but.z + (v.plonge ? (de ? (de.z - but.z) * reste / T : 60 * reste + 34 * reste * reste) : (but.z > PERCHOIR ? a.perchoir : a.sol)(reste)) };
+    if (part && vient) { const k = smooth(clamp((u / T - .2) / .6, 0, 1)), q = clamp(Math.hypot(but.x - de.x, but.z - de.z) / 150, .3, 1); this.x = lerp(part.x, vient.x, k); this.z = lerp(de.z + (part.z - de.z) * q, but.z + (vient.z - but.z) * q, k); this.y = lerp(de.y, but.y, smooth(u / T)); }
+    else if (part) { this.x = part.x; this.z = part.z; }
+    else if (vient) { this.x = vient.x; this.z = vient.z; this.y = but.y + 14 * smooth(clamp(reste / 1.6, 0, 1)); }
+    // le clip : l'essor, des battements entiers, le plané, le freinage ; chacun commence là où finit l'autre
+    const fin = v.depart ? D[v.depart]! - v.pousse : -Infinity, arr = this.charge ? I.toucheCharge : I.touche, pose = but && !v.plonge ? T - arr : Infinity, plane = pose - v.plane, L = D[this.charge ? 'fly_manteau' : 'fly']!, bat = this.charge ? 'fly_manteau' : 'fly';
+    if (de && t < Math.min(fin, pose)) this.montre(v.depart, t + v.pousse); else if (t >= pose) this.montre(v.arrivee, t - pose); else if (t >= plane && v.plane) this.montre('plane', t - plane); else { const f = de ? t - fin : (t - (Number.isFinite(plane) ? plane : T)) % L; this.montre(bat, f < 0 ? f + L : f); }
+    if (but && t >= T) { this.arriver(but, pose); return; }
+    if (!but && u > .5) { const c = w.cameraPos, m = 64; if (this.x < c.x - m || this.x > c.x + VIEW_W + m || this.y - this.z < c.y - 70 || u > 12) this.hors(); }
+  }
+  private hors() { const s = this.suite; this.clear(); if (s) this.summon(s.at, s.o); }
+  private arriver(but: Vec3, pose: number) {
+    const v = this.vol!, o = this.o; this.vol = null; Object.assign(this, { x: but.x, y: but.y, z: but.z }); if (v.plonge) { this.hors(); return; }
+    this.state = 'sit'; this.t = 0; const phase = v.t - pose;
+    // le manteau se dépose en vol : les bottines touchent, le bec s'ouvre, et lui, soudain léger, remonte
+    if (v.arrivee === 'depose_manteau') { this.geste = { clip: v.arrivee, dur: I.lacheCharge, faits: [], fin: () => this.lacheManteau() }; this.montre(v.arrivee, phase); return; }
+    this.geste = { clip: v.arrivee, dur: D[v.arrivee]!, faits: [], fin: () => { if (o.take) this.joue('look', () => this.saisir()); } }; this.montre(v.arrivee, phase);
+  }
+
+  // ───── posé ─────
+  private gestes(dt: number) { const g = this.geste!, p = this.phase; this.phase += dt; for (const [a, f] of g.faits) if (p < a && this.phase >= a) f(); if (this.phase >= g.dur && this.geste === g) { const reste = this.phase - g.dur; this.geste = null; g.fin?.(); if (!this.geste && !this.vol && this.clip === g.clip) this.montre(this.repos, reste); } }
+  private pose(dt: number) {
+    const w = this.w, o = this.o, stare = o.stare; this.phase += dt; const image = Math.floor(this.phase * (this.charge ? 15 : 9)) % (this.charge ? 40 : 28), calme = this.charge ? image < 13 || image >= 28 : this.clip !== 'idle' || image < 5 || image >= 22;
+    if (this.suite) { const s = this.suite; this.suite = null; this.summon(s.at, s.o); if (this.vol || this.geste) return; }
+    if (this.cede && !this.charge && (this.carrying || this.held) && this.t > (typeof o.drop === 'number' ? o.drop : .55)) { this.cede = false; const net = !!this.held; this.joue(net ? 'croak' : 'drop', undefined, [[net ? I.ouvre : I.lache, () => this.lacher()]]); return; }
+    // il ne se laisse pas approcher : il part à l'opposé, et s'il faut se retourner il s'y prend plus tôt
+    const p = w.player, dx = this.x - p.pos.x, d = Math.hypot(p.pos.y - this.y, dx), loin: 1 | -1 = dx < 0 ? -1 : 1, pres = !p.frozen && this.z < 60 && !this.charge && d < (loin === this.facing ? 34 : 48);
+    if (pres) { this.tourner(loin, () => this.partir()); return; }
+    if (this.t > this.stay && calme) { this.partir(); return; }
+    if (this.charge) { if (this.clip !== this.repos) this.montre(this.repos, 0); return; }
+    if (stare) { const s: 1 | -1 = stare.x < this.x ? -1 : 1; if (s !== this.facing) this.tourner(s, () => {}); else if (this.clip !== 'idle') this.montre('idle', 0); return; }
+    // de temps en temps il tourne la tête et nous regarde, sans bouger, un peu trop longtemps
+    if (this.clip === 'stare') { if (this.phase >= D.stare!) { this.look = 0; this.montre('idle', 0); } return; }
+    if (this.clip !== 'idle') this.montre('idle', 0); if ((this.look += dt) > 1.6 && calme && w.rand.chance(dt * .6)) this.joue('look', () => this.montre('stare', 0));
+  }
+  /** Le bec descend, se ferme dessus : à cet instant, et pas avant, la chose quitte le sol. */
+  private saisir() {
+    const o = this.o, w = this.w, prise = () => { o.take!('prise'); this.carrying = o.carrying ?? null; this.held = o.held ?? null; }; if (o.carrying !== 'manteau') { this.joue('pince', undefined, [[I.pince, prise]]); return; }
+    const f = this.facing, m = this.manteau({ x: this.x + f * I.devant, y: this.y }) ?? this.manteau({ x: this.x + f * I.couche, y: this.y }); if (!m) { this.stay = 0; return; } // on l'a pris avant lui
+    const tirer = () => {
+      const couche = m.flip !== 0, x = this.x; m.yaw = 0; m.visible = false; this.tire = m.uid; this.fondu = { o: { ...m }, peint: true, k: 0 }; if (couche) this.x += f * I.recul; // son ombre reste, l'image peinte prend sa place
+      o.take!('mord'); this.joue('prend_manteau', () => { this.x -= f * I.recul; this.partir(); }, [[I.mord, () => w.sfx('cape', this, { gain: .3, rate: 1.2 })], [I.cede - .27, () => { w.sfx('cape', this, { gain: .5, rate: .9 }); o.take!('cede'); }], [I.tombe, () => { if (!couche) { m.pos = { ...m.pos, x: x + f * (I.couche - I.recul) }; m.flip = 2; m.yaw = 4; } w.sfx('item_drop', m.pos, { of: 'manteau', on: w.floorAt(m.pos.x, m.pos.y) }); w.burst('dust', { ...m.pos, z: m.pos.z + 1 }, 6); }], [I.prise, () => { this.tire = undefined; w.removeObject(m.uid); prise(); w.sfx('cape', this, { gain: .6, rate: .85 }); }]], couche ? I.tombe + .01 : 0);
+    };
+    // de biais, il ne trouve pas la manche : il attrape l'ourlet et le fait pivoter sur ses bottines
+    const de = m.yaw & 15, tour = de > 8 ? 16 - de : -de; if (!de || m.flip) { tirer(); return; } const faits: Geste['faits'] = []; for (let i = 1, n = Math.abs(tour); i <= n; i++) faits.push([I.pince + .5 * i / n, () => { m.yaw = (de + Math.sign(tour) * i) & 15; }]); this.joue('pince', tirer, faits);
+  }
+  private lacher() {
+    const o = this.o, id = this.carrying, w = this.w, h = this.charge ? null : this.tenu[0]; if (id && h) { const z = Math.max(0, this.z), haut = (h.z ?? 0) - z; w.drop(w.addObject(id, { x: Math.round(h.x), y: Math.round(h.y), z }, CHARGES[id]?.yaw ?? 0, CHARGES[id]?.flip ?? 0), Math.max(2, haut)); }
+    this.carrying = null; this.held = null; o.onDrop?.(this.bec);
+  }
+  private lacheManteau() {
+    const w = this.w, o = this.o, f = this.facing, at = { x: this.x + f * I.devantLache, y: this.y + 2, z: this.z - SUSPENDU }, m = w.addObject('manteau', at); m.visible = false; this.chute = { o: m, x: at.x, y: this.y, z: at.z, facing: f, t: 0 }; this.carrying = null; this.cede = false; o.onDrop?.({ ...at });
+    w.sfx('item_put', at, { of: 'manteau', on: w.floorAt(at.x, at.y) }); w.burst('dust', { ...at, z: at.z + 1 }, 4); this.o = { ...o, drop: false }; if (o.then) this.sauter(o.then, true); else this.partir(true);
+  }
+
+  // ───── au bec ─────
+  /** L'image montrée en ce moment : la même pour le dessin et pour ce qui y pend. */
+  get image(): CharFrame | null { const c = this.w.chars?.corbeau[`${this.clip}_${this.facing === 1 ? 'e' : 'w'}`], n = c?.frames.length; if (!c || !n) return null; const i = Math.floor(this.phase * c.fps + 1e-4); return c.frames[c.loop ? i % n : Math.min(n - 1, i)]!; }
+  /** La pointe du bec, au pixel où elle est peinte ; `y` un cran devant lui, pour passer par-dessus. */
+  get bec(): Vec3 { const h = this.image?.hand ?? { ...BEC, x: BEC.x * this.facing }; return { x: Math.round(this.x) + Math.round(h.x), y: Math.round(this.y) + 1, z: Math.round(this.z) + Math.round(h.z - h.y) + 1 }; }
+  /** Son ombre au sol, sous lui : elle se resserre quand il descend, et disparaît quand il se pose ailleurs que par terre. */
+  get ombre(): { x: number; y: number; k: number } | null {
+    const v = this.vol, haut = v ? Math.max(v.a_ ? clamp((v.a_.z - 3) / 6, 0, 1) * (1 - clamp((v.T - v.t) / .4, 0, 1)) : 0, v.de ? clamp((v.de.z - 3) / 6, 0, 1) * (1 - clamp(v.t / .4, 0, 1)) : 0) : clamp((this.z - 3) / 6, 0, 1), k = (1 - Math.max(0, this.z) / 60) * (1 - haut); return k > .06 ? { x: Math.round(this.x), y: Math.round(this.y), k } : null;
+  }
+  private porte(dt: number) {
+    const b = this.bec; if (this.held) { const l = this.held(b, dt); this.tenu = l ? (Array.isArray(l) ? l : [l]) : []; return; }
+    const id = this.carrying; if (!id || this.charge) { this.tenu = []; this.balance = new Balance(); return; }
+    const f = pendu(this.w.models[id], this.facing, this.balance.step(this.x, dt)); this.tenu = f ? [{ frame: f.frame, x: b.x - f.x, y: b.y, z: b.z - f.z }] : [];
   }
 }

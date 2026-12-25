@@ -9,6 +9,8 @@ const PIECES = {
   volets: { x: 777, haut: 58, y: S.mur },
   trappe: { x: 287, haut: 231, y: 260 },
   ouverte: { x: 385, haut: 489, y: P.nord },
+  /** les affaires contre le parapet : toujours là, à part pour qu'on passe derrière */
+  restes: { x: 0, haut: 582, y: P.parapet.y - 13 },
 } as const;
 export type Piece = keyof typeof PIECES;
 async function pixels(url: string): Promise<Pixels> {

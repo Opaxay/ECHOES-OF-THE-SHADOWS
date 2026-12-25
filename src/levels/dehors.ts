@@ -5,6 +5,7 @@
 import type { DrawSprite, Frame, ItemId, MusicId, Puppet, RGB } from '../core/types';
 import type { Level, Script, World } from './api';
 import { guetteur } from './dehors.dessins';
+import { chargerGens, ville, type Ville } from './dehors.gens';
 import { DEHORS, PERCHOIR, PLAN } from './dehors.room';
 import { joue, pendant } from './seuil.echos';
 
@@ -18,7 +19,8 @@ const GUET = { x: 424, y: PLAN.nord - 8 };
 const borne = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 export default function dehors(): Level {
-  let w!: World, juste = true, vent = .4, musique = '', soleil = 1, allure = 34, vu = false, vacille = false, passe = false, corbeau = 0, clair = 0, vues: [Frame, Frame], guet: DrawSprite | null = null;
+  let w!: World, juste = true, vent = .4, musique = '', soleil = 1, allure = 34, vu = false, vacille = false, passe = false, corbeau = 0, clair = 0, vues: [Frame, Frame], guet: DrawSprite | null = null, gens: Ville | null = null;
+  let ici: object | null = null;
   const souffler = (gain: number) => { w.audio.loop('vent', 'wind', { gain }); };
   const jouer = (id: MusicId, fondu: number) => { if (musique !== id) { musique = id; w.audio.music(id, fondu); } };
   const allonger = (p: Puppet, long: number, biais: number) => { p.floor = { ...p.floor!, dx: biais, dy: long }; };
@@ -70,6 +72,11 @@ export default function dehors(): Level {
     else if (!passe && d < 118) { passe = true; w.audio.sfx('mother_breath', { x: m.x, y: PLAN.nord, gain: .7, rate: 1.1 }); m.facing = -1; m.dread = .25; joue(m, 'cache'); e.facing = -1; joue(e, 'se_cache'); w.run(pendant(.35, k => { e.x = 597 - 5 * k; })); }
   }
 
+  /** Ils étaient là tous les trois avant qu'on sorte. La tête nous suit ; quand on passe devant lui, l'homme au chapeau baisse la sienne. */
+  function passants(dt: number) {
+    const x = w.player.pos.x; for (const id of ['vieille', 'homme', 'femme']) { const q = w.puppets.get(id)!, d = Math.abs(x - q.x); q.eyes += ((d < 200 ? .9 : 0) - q.eyes) * Math.min(1, dt * 1.6); q.lookAt = d < 240 ? { x: q.x + borne((x - q.x) * .5, -46, 46), z: 30 } : undefined; if (id === 'homme' && d < 46 && q.anim !== 'baisse_tete') joue(q, 'baisse_tete'); }
+  }
+
   // ───── le soleil ─────
   /** Une fois. Tout s'arrête : le vent, la ville, la musique. Puis tout reprend, et personne n'en parlera. */
   function* vaciller(): Script {
@@ -77,7 +84,8 @@ export default function dehors(): Level {
     for (let i = 1; i < VACILLE.length; i++) { const [t0, k0] = VACILLE[i - 1]!, [t1, k1] = VACILLE[i]!; yield* pendant(t1 - t0, k => { soleil = k0 + (k1 - k0) * k; }); }
     yield 2.2; souffler(vent); yield .5; envol(); jouer('ciel', 5); p.frozen = true; p.facing = 'n'; yield 1.6; p.anim = 'look_up'; yield 5.2; jouer('silence', 1.6); yield 1.5; w.endEpisode({ level: 'toits', checkpoint: 'start' });
   }
-  function objet(): ItemId { return BUTIN.find(i => !w.kept(i) && !(i === 'balle' && w.flags.puits_chien === 1)) ?? 'cerfvolant'; }
+  /** Ce qu'il a emporté de la maison ; sinon, une chose qu'on n'a pas gardée. */
+  function objet(): ItemId { return w.flags.seuil_paquet ? 'manteau' : BUTIN.find(i => !w.kept(i) && !(i === 'balle' && w.flags.puits_chien === 1)) ?? 'cerfvolant'; }
   /** Il était là depuis un moment, sur l'arbre aux lampes. */
   function poser() { corbeau = 1; w.crow(S.corbeau_arbre!, { carrying: objet(), z: PERCHOIR, seconds: 1e4 }); }
   function envol() { if (corbeau !== 1) return; corbeau = 2; w.crow(S.corbeau_arbre!, { carrying: objet(), z: PERCHOIR, perched: true, seconds: .05 }); w.audio.sfx('crow', { ...S.corbeau_arbre!, gain: .7 }); w.sketch('corbeau'); }
@@ -87,6 +95,8 @@ export default function dehors(): Level {
     init(monde, point) {
       w = monde; const p = w.player; juste = (w.flags.seuil ?? 1) >= 0; p.facing = 'n'; p.frozen = true; w.unload(true); w.audio.hush?.({ depth: 1, fade: 0 }); jouer('silence', .1); vent = juste ? .4 : .55; souffler(1.3); w.checkpoint(point); if (juste) vues = [guetteur(-1), guetteur(1)];
       w.puppet('voisine', { kind: 'mere', x: 582, screenId: 'facade', anim: 'debout', facing: -1, eyes: .35, scale: .9 }); w.puppet('petit', { kind: 'enfant', x: 597, screenId: 'facade', anim: 'debout', facing: -1, eyes: .35, scale: .94 });
+      w.puppet('vieille', { kind: 'voisin', forme: 14, x: 651, screenId: 'facade', anim: 'accoude', animTime: 4, facing: -1, eyes: 0, scale: .92 }); w.puppet('homme', { kind: 'voisin', forme: 13, x: 682, screenId: 'facade', anim: 'ecoute', facing: 1, eyes: 0, scale: .96 }); w.puppet('femme', { kind: 'voisin', forme: 10, x: 20, screenId: 'pilier', anim: 'ecoute', animTime: 3, facing: 1, eyes: 0, scale: .96 });
+      gens = null; const entree = {}; ici = entree; void chargerGens()?.then(p => { if (ici === entree && w.level.id === 'dehors') { gens = ville(p); w.extraSprites.push(...gens.sprites); } });
       w.run((function* (): Script {
         // mille ans de nuit, puis ça : les yeux mettent du temps à voir la ville
         // Et presque pas un bruit : le vent hurlait à la porte, il n'y a plus de vent. Il se lève avec la ville qui sort du blanc.
@@ -96,7 +106,7 @@ export default function dehors(): Level {
       })());
     },
     update(_, dt) {
-      const p = w.player, x = p.pos.x, a = w.ambience, r = DEHORS.ambience; voisins(dt); if (clair > 0) w.post.flash = clair;
+      const p = w.player, x = p.pos.x, a = w.ambience, r = DEHORS.ambience; voisins(dt); passants(dt); gens?.avance(x, borne(x - 240, 0, PLAN.w - 480), borne((x - S.porte!.x) / (S.belvedere!.x - 60 - S.porte!.x), 0, 1), dt); if (clair > 0) w.post.flash = clair;
       a.sunColor = r.sunColor.map(c => c * soleil) as RGB; const s = .45 + .55 * Math.min(1, soleil); a.ambient = r.ambient.map(c => c * s) as RGB; a.ambientGround = r.ambientGround.map(c => c * s) as RGB;
       // le vent de la plaine de face : on n'avance pas ici comme dans une cave. Freiner l'élan garde les pas justes.
       const pres = Math.abs(x - 590) < 90 ? 20 : x > S.belvedere!.x - 60 ? 18 : 26; allure += (pres - allure) * Math.min(1, dt * 1.5); const v = Math.hypot(p.vel.x, p.vel.y); if (v > allure) { p.vel.x *= allure / v; p.vel.y *= allure / v; }

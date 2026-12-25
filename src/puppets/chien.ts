@@ -3,18 +3,20 @@
  * Ses oreilles et sa queue parlent avant lui.
  */
 import type { PuppetPose } from '../core/types';
-import { atelier, borne, bruit, lisse, mel, plus, TAU, type Anim } from './pose';
+import { atelier, borne, bruit, enRoute, lisse, mel, plus, TAU, type Anim, type Pas } from './pose';
 import { enveloppe, type Plume } from './plume';
 import type { Instant, Personnage } from './personnage';
+import { CONTACT } from './contacts';
 import { dans, deuxOs, dir, entre, p, RAD, va, type P } from './squelette';
 
 /**
  * px,py garrot · hx,hy croupe · arc dos rond · cou, tete angles · gueule 0..1 · o1 oreille droite, o2 cassée (-1 couchée, 1 dressée)
  * qa direction de la queue (-90 = derrière, 0 = en l'air), qc enroulement · a1/a2 pattes avant, p1/p2 arrière · j1/j2 canon couché au sol (90)
+ * ab de combien le corps se détourne : 0 de profil, 90 face à nous, 180 de l'autre côté. Les pattes, elles, restent où elles sont posées.
  */
 const base: PuppetPose = {
   px: 6.2, py: 12.2, hx: -6.4, hy: 12, arc: 0.3, cou: 46, tete: 10, tf: 1, gueule: 0, o1: 0.4, o2: 0.2, qa: -118, qc: -4, poil: 0,
-  a1x: 7, a1y: 0, a2x: 5, a2y: 0, p1x: -6.4, p1y: 0, p2x: -8.6, p2y: 0, j1: 14, j2: 14, rf: 0.42, ra: 1, trem: 0, ech: 1, x: 0, dz: 0, cap: 1,
+  a1x: 7, a1y: 0, a2x: 5, a2y: 0, p1x: -6.4, p1y: 0, p2x: -8.6, p2y: 0, j1: 14, j2: 14, rf: 0.42, ra: 1, trem: 0, ech: 1, x: 0, dz: 0, cap: 1, ab: 0,
 };
 const { cles } = atelier(base);
 
@@ -22,6 +24,10 @@ const { cles } = atelier(base);
 const sphinx: PuppetPose = { px: 5.4, py: 6.4, hx: -6, hy: 5, arc: 0.6, cou: 38, tete: 6, a1x: 13, a2x: 11, p1x: -1.4, p2x: -3.4, j1: 84, j2: 84, qa: -108, qc: 3, rf: 0.3, ra: 1.2 };
 const roule: PuppetPose = { ...sphinx, py: 5.4, hy: 5, px: 3.4, hx: -4.8, arc: 3.4, cou: 104, tete: 14, o1: -0.2, o2: -0.3, a1x: 11.6, a2x: 10, p1x: 0.6, p2x: -1, qa: -104, qc: -9, rf: 0.2, ra: 1.8 };
 const assis: PuppetPose = { px: 2.8, py: 12.8, hx: -5, hy: 4.4, arc: 1.2, cou: 26, tete: 4, a1x: 5, a2x: 3.4, p1x: -0.6, p2x: -2.4, j1: 82, j2: 82, qa: -100, qc: 0 };
+
+/** la révérence du jeu, et sa version prête à bondir */
+const REVERENCE: PuppetPose = { py: 5.6, px: 5, hy: 12.8, hx: -6, arc: -1.2, cou: 52, tete: -16, o1: 0.9, o2: 0.5, qa: -30, qc: 8, gueule: 0.35, rf: 1.4 };
+const GUETTE: PuppetPose = { ...REVERENCE, py: 8.2, px: 5.4, hy: 12.2, hx: -6.2, arc: -0.4, cou: 34, tete: -26, a1x: 13, a2x: 11, p1x: -6.4, p2x: -8.6, qa: -44, gueule: 0.2 };
 
 /** Allure : chaque patte a sa phase. */
 function allure(f: number, q: PuppetPose, ph: [number, number, number, number], demi: number, leve: number, appui: number) {
@@ -32,6 +38,27 @@ function allure(f: number, q: PuppetPose, ph: [number, number, number, number], 
     q[k + 'x'] = c[i]! + x; q[k + 'y'] = y; if (i > 1) q['j' + (i - 1)] = 14 + 26 * plie - x * 2.2;
   });
 }
+
+/** `tourne_en_rond` : une piste de `l` px, aller, demi-tour, retour, demi-tour. À `TOUR`, il est au bout et regarde de l'autre côté ; à `PIVOT`, il commence à se retourner. */
+export const TOUR = 2.2, PIVOT = 1.45, PISTE = 16;
+function piste(l: number) {
+  // l'ordre d'un chien qui marche : arrière, avant, l'autre arrière, l'autre avant
+  const rang: Record<string, number> = { p2: 0, a2: 0.25, p1: 0.5, a1: 0.75 }, pied: Record<string, number> = { a1: 7, a2: 5, p1: -6.4, p2: -8.6 };
+  const tour: Record<string, [number, number, number][]> = { a2: [[0.03, 0.17, 0], [0.26, 0.4, -5]], a1: [[0.12, 0.27, -2.4], [0.36, 0.5, -7]], p1: [[0.18, 0.33, 0], [0.45, 0.6, 6.4]], p2: [[0.24, 0.4, 4], [0.54, 0.68, 8.6]] };
+  const out: Record<string, [number, ...Pas[]]> = {};
+  for (const n in pied) {
+    const c = pied[n]!, l0: Pas[] = [];
+    for (const sens of [1, -1]) { // le retour est l'aller, vu dans une glace posée au bout de la piste
+      const t0 = sens > 0 ? 0 : TOUR, x = (v: number) => sens > 0 ? v : l - v;
+      for (const j of [0, 1]) l0.push([t0 + (j + rang[n]!) * 0.62, t0 + (j + rang[n]! + 0.42) * 0.62, x(c + l * (j + 1) / 2), 1.6]);
+      for (const [a, b, v] of tour[n]!) l0.push([t0 + PIVOT + a, t0 + PIVOT + b, x(l + v), 1.4]);
+    }
+    out[n] = [c, ...l0];
+  }
+  return out;
+}
+/** Il se jette et il revient sans quitter sa place : le chemin est dans le geste, et il grandit avec lui (`ech`). */
+function surPlace(a: Anim): Anim { const r = a.avance!, { avance: _, ...reste } = a; return { ...reste, jeu: (t, q) => { a.jeu(t, q); q.x = r(t); } }; }
 
 const anims: Record<string, Anim> = {
   debout: cles(5, true, [[0, {}], [1.6, { tete: 4, o1: 0.7 }], [2.8, { tete: 14, o1: 0.3 }], [3.4, { qa: -108 }]]),
@@ -83,7 +110,7 @@ const anims: Record<string, Anim> = {
 
   // La révérence du jeu : l'avant par terre, la croupe au ciel, et on recommence.
   joue: cles(2.6, true, [
-    [0, { py: 5.6, px: 5, hy: 12.8, hx: -6, arc: -1.2, cou: 52, tete: -16, a1x: 13, a2x: 11, o1: 0.9, o2: 0.5, qa: -30, qc: 8, gueule: 0.35, rf: 1.4 }], [0.75, { py: 5.2, tete: -20 }], [0.95, { py: 5.2, a1x: 13, a2x: 11, p1x: -6.4, p2x: -8.6, dz: 0, hy: 12.8 }],
+    [0, { ...REVERENCE, a1x: 13, a2x: 11 }], [0.75, { py: 5.2, tete: -20 }], [0.95, { py: 5.2, a1x: 13, a2x: 11, p1x: -6.4, p2x: -8.6, dz: 0, hy: 12.8 }],
     [1.15, { py: 13.4, hy: 11.4, a1x: 9.5, a1y: 4, a2x: 7, a2y: 5, dz: 2.4, cou: 32, tete: -10 }], [1.35, { a1x: 6, a1y: 0, a2x: 9.4, a2y: 0, dz: 0, py: 9.4 }, 'choc'], [1.55, { py: 6, a1x: 6.4, cou: 50 }], [1.72, { gueule: 0.1 }], [1.8, { gueule: 0.8, tete: -28, py: 6.6 }], [1.95, { gueule: 0.2, tete: -16 }],
     [2.1, { a1x: 6.4, a1y: 0, a2x: 9.4, a2y: 0 }], [2.3, { a1x: 11, a1y: 2.4, a2x: 10, a2y: 1.6 }], [2.5, { a1x: 13, a1y: 0, a2x: 11, a2y: 0 }],
   ], { evts: [{ t: 1.78, nom: 'aboie' }], plus: (t, q) => { plus(q, 'qa', 26 * Math.sin(t / 2.6 * TAU * 12)); } }),
@@ -95,18 +122,119 @@ const anims: Record<string, Anim> = {
     [1.8, { px: 7.6, py: 13.2, cou: 82, tete: 12, gueule: 0.32, ech: 1.9 }], [2.6, { px: 7.8, tete: 18, gueule: 0.36, ech: 1.92 }], [3.1, { px: 8.8, cou: 80, tete: 4, gueule: 0.85, ech: 2 }, 'choc'], [3.35, { px: 8.2, gueule: 0.4, tete: 14, ech: 1.94 }], [4.2, { px: 7.4, cou: 84, tete: 16, gueule: 0.3 }], [5, { px: 7.6, py: 13.2, cou: 82, tete: 12, gueule: 0.32, ech: 1.9 }],
   ], { reprise: 1.8, evts: [{ t: 0.6, nom: 'grogne' }, { t: 3.08, nom: 'claque' }, { t: 4.98, nom: 'grogne' }] }),
 
+  // Il ne grogne plus. Tout descend : le ventre au sol, les oreilles à plat, l'arrière chargé. C'est le moment de reculer.
+  tapi: cles(0.44, false, [
+    [0, { px: 6, py: 11, hx: -6.4, hy: 11, cou: 78, tete: 10, o1: -1, o2: -1, qa: -84, gueule: 0.3, poil: 0.8, arc: 1.6, ech: 1.4, trem: 0.2 }],
+    [0.3, { px: 3.8, py: 6.6, hx: -7.6, hy: 8.4, cou: 84, tete: -4, a1x: 9.6, a2x: 7.4, p1x: -6.4, p2x: -9.4, j1: 40, j2: 40, arc: 1.2, gueule: 0.1, qa: -104, ech: 1.36, poil: 1, trem: 0.5 }], [0.44, { px: 3.2, py: 6.2, hx: -8, hy: 8, ech: 1.34, trem: 0.7 }],
+  ], { fondu: 0.16 }),
+  // Et il se détend d'un coup, la gueule devant. Il retombe, il tient, puis il revient sur ce qu'il garde, sans tourner le dos.
+  bondit: surPlace(enRoute(cles(2.7, false, [
+    [0, { px: 3.2, py: 6.2, hx: -8, hy: 8, cou: 84, tete: -4, o1: -1, o2: -1, arc: 1.2, j1: 40, j2: 40, gueule: 0.2, qa: -104, ech: 1.34, poil: 1 }],
+    [0.1, { px: 7.4, py: 14.4, hx: -6.4, hy: 11.4, arc: -0.6, cou: 60, tete: -10, gueule: 0.9, ech: 1.8, qa: -96, dz: 1 }], [0.2, { px: 7.6, py: 14, hy: 13, cou: 66, tete: -2, gueule: 1, ech: 2, dz: 3.4 }], [0.3, { gueule: 0.1, tete: 10, cou: 78 }, 'choc'], [0.34, { dz: 0, py: 11.4, px: 6.4, hy: 13.4 }, 'choc'],
+    [0.5, { py: 9.4, hy: 12.4, arc: 1.4, cou: 80, tete: 6, gueule: 0.5, ech: 2 }], [0.95, { px: 7, py: 11.6, hy: 11.4, hx: -6.4, arc: 2.4, cou: 82, tete: 12, gueule: 0.34, qa: -72, ech: 1.94, trem: 0.3, rf: 1.1, ra: 2 }],
+    [1.8, { py: 11.4, gueule: 0.22, ech: 1.6, poil: 0.8, cou: 82 }], [2.7, { px: 6, py: 11.6, hy: 11.4, arc: 1, cou: 74, tete: 12, gueule: 0, ech: 1, poil: 0.1, o1: -0.4, o2: -0.4, qa: -100, trem: 0, rf: 0.7, ra: 1.2 }],
+  ], { fondu: 0.06, evts: [{ t: 0.26, nom: 'claque' }, { t: 0.34, nom: 'retombe' }, { t: 0.8, nom: 'grogne' }] }), [[0, 0], [0.04, 0], [0.34, 12], [0.44, 13], [1, 13], [2.35, 0], [2.7, 0]], {
+    a1: [9.6, [0.04, 0.34, 20, 4], [1.45, 1.7, 13.5, 1.6], [2.15, 2.4, 7, 1.6]], a2: [7.4, [0.02, 0.32, 18, 3.4], [1.2, 1.45, 11.5, 1.6], [1.9, 2.15, 5, 1.6]],
+    p1: [-6.4, [0.12, 0.4, 6.6, 3], [1.06, 1.3, 0.1, 1.6], [1.78, 2.02, -6.4, 1.6]], p2: [-9.4, [0.1, 0.38, 4.4, 3], [1.34, 1.58, -2.1, 1.6], [2.04, 2.28, -8.6, 1.6]],
+  })),
+
+  // Il était assis : l'avant glisse, le ventre suit.
+  s_allonge: enRoute(cles(0.95, false, [
+    [0, { ...assis, o1: 0.4, o2: 0.2 }], [0.3, { py: 11.4, px: 3.6, cou: 46, tete: 12 }], [0.7, { py: 6.8, px: 5.2, hy: 4.8, hx: -5.6, arc: 0.8, cou: 48, tete: 12 }], [0.95, { ...sphinx }],
+  ], { fondu: 0.25, evts: [{ t: 0.68, nom: 'couche' }] }), [[0, 0], [0.95, 0]], { a1: [5, [0.1, 0.32, 9, 1.4], [0.46, 0.64, 13, 1]], a2: [3.4, [0.26, 0.5, 11, 1.4]], p1: [-0.6, [0.6, 0.72, -1.4, 0.4]], p2: [-2.4, [0.66, 0.78, -3.4, 0.4]] }),
+
   // Tout rentre : la queue, les oreilles, le cou. Il voudrait suivre et n'ose pas.
   gemit: cles(5, true, [
     [0, { py: 10.6, hy: 9.6, hx: -5.6, px: 5.2, arc: 2.2, cou: 70, tete: 14, o1: -0.8, o2: -0.7, qa: -160, qc: -17, p1x: -4.6, p2x: -6.6, trem: 0.3, rf: 0.8 }], [0.9, { a1x: 7, a1y: 0 }], [1.2, { a1x: 9, a1y: 3 }], [1.9, { a1x: 9, a1y: 2.4, tete: 4, cou: 58 }], [2.15, { a1x: 7, a1y: 0 }],
     [2.5, { cou: 50, tete: -14, gueule: 0 }], [2.7, { gueule: 0.22 }], [3.2, { gueule: 0.18, tete: -18, cou: 48 }], [3.4, { gueule: 0 }], [4, { cou: 74, tete: 20, py: 10.2 }],
   ], { evts: [{ t: 2.68, nom: 'gemit' }] }),
 
-  // Le nez au sol, un tour, un autre : il cherche la place où l'odeur est encore là.
-  tourne_en_rond: { duree: 4.4, boucle: true, jeu: (t, q) => {
-    const f = t / 4.4 * 2, tour = f % 1, vers = f < 1 ? 1 : -1; allure(t / 0.55 % 1, q, [0, 0.5, 0.75, 0.25], 3, 1.6, 0.6);
-    q.x = vers * mel(-9, 9, lisse(0.02, 0.9, tour)); q.cap = vers * (1 - 2 * lisse(0.9, 1, tour)); // il pivote au bout de sa piste
-    Object.assign(q, { py: 11, hy: 11.6, cou: 104, tete: 40 + 5 * Math.sin(t * TAU / 4.4 * 6), o1: 0.1, o2: 0, qa: -96 + 8 * Math.sin(t * TAU / 4.4 * 4), arc: 1 });
-  } },
+  // Le nez au sol, il suit l'odeur, il pivote, il revient dessus. Lancé depuis un demi-tour, il en est à la moitié (`TOUR`).
+  tourne_en_rond: enRoute(cles(4.4, true, [
+    [0, { py: 11, hy: 11.6, cou: 100, tete: 34, o1: 0.1, o2: 0, qa: -96, arc: 1, ab: 0, tf: 1 }], [0.7, { cou: 104, tete: 42 }], [1.4, { cou: 98, tete: 34 }], [1.45, { ab: 0, tf: 1 }], [1.7, { cou: 76, tete: 16, tf: -1 }], [2.06, { ab: 180 }], [2.2, { cou: 100, tete: 34, ab: 180, tf: -1 }],
+    [2.9, { cou: 104, tete: 42 }], [3.6, { cou: 98, tete: 34 }], [3.65, { ab: 180, tf: -1 }], [3.9, { cou: 76, tete: 16, tf: 1 }], [4.26, { ab: 0 }],
+  ], { volte: true, fondu: 0.3, plus: (t, q) => { plus(q, 'tete', 5 * Math.sin(t * TAU / 4.4 * 6)); plus(q, 'qa', 8 * Math.sin(t * TAU / 4.4 * 4)); } }), [[0, 0], [0.14, 0], [1.34, 16], [1.5, 16], [2.34, 16], [3.54, 0], [4.4, 0]], piste(16)),
+
+  // ───── LA BALLE ─────
+  // Tassé, prêt à partir. Il ne quitte pas la main des yeux, et l'arrière-train n'en peut plus.
+  guette: cles(1.2, true, [
+    [0, GUETTE], [0.3, { hx: -7, hy: 12.8, py: 7.6 }], [0.6, { hx: -5.6, hy: 12, py: 8.2, cou: 32, tete: -28 }], [0.9, { hx: -6.8, hy: 12.9, py: 7.7 }],
+  ], { fondu: 0.3, plus: (t, q) => { plus(q, 'qa', 24 * Math.sin(t / 1.2 * TAU * 5)); } }),
+  // Elle est passée au-dessus de lui. La tête d'abord, puis l'avant, l'arrière dérape dessous, et tout se détend d'un coup.
+  volte_part: enRoute(cles(0.66, false, [
+    [0, { ...GUETTE, ab: 180, tf: -1 }], [0.13, { tf: 1, cou: 44, tete: -16 }], [0.05, { ab: 180, px: 5.4, hx: -6.2 }], [0.32, { ab: 0 }], [0.2, { py: 9, hy: 10 }], [0.38, { py: 8.6, hy: 7, px: 4.6, hx: -5, arc: 2, cou: 50, tete: -4, o1: -0.2, qa: -70, qc: 2 }], [0.5, { j1: 40, j2: 40 }],
+    [0.54, { py: 12.6, hy: 9.4, px: 6.6, hx: -6, arc: -0.6, gueule: 0.3 }], [0.66, { py: 12.4, hy: 11.2, px: 5.6, hx: -5.6, arc: 2.2, cou: 54, tete: 4, dz: 1.2, o1: -0.6, o2: -0.5, qa: -85 }], [0.48, { dz: 0 }],
+  ], { fondu: 0.12, volte: true, evts: [{ t: 0.5, nom: 'part' }] }), [[0, 0], [0.16, 0], [0.4, 3.4], [0.52, 12], [0.66, 27.5, 'lin']], {
+    a2: [-11, [0.03, 0.14, 0, 2.6], [0.2, 0.31, 9, 2.6], [0.44, 0.74, 41, 4]], a1: [-13, [0.09, 0.2, 2, 2.6], [0.25, 0.36, 12, 2.6], [0.47, 0.78, 40, 4]], p1: [6.4, [0.13, 0.25, -4, 2], [0.33, 0.43, 6, 1.6], [0.6, 0.9, 44, 3]], p2: [8.6, [0.08, 0.2, -7, 2], [0.29, 0.4, 4, 1.6], [0.57, 0.86, 41, 3]],
+  }),
+  // Trop vite. Les pattes de devant se plantent, l'arrière monte par-dessus, il dépasse ; elle roule dessous. Il recule, et il plonge.
+  freine_happe: enRoute(cles(1.2, false, [
+    [0, { px: 5.5, hx: -5.5, py: 12, hy: 11.2, arc: 2.4, cou: 54, tete: 4, o1: -0.6, o2: -0.5, qa: -85, gueule: 0.3, dz: 1.1 }], [0.08, { dz: 0, py: 10.8, arc: 0.6 }], [0.22, { py: 8.6, hy: 13.6, px: 4.4, hx: -5.4, arc: -0.6, cou: 42, tete: -8, qa: -46, o1: 0.2 }], [0.36, { py: 9.6, hy: 12.4, px: 5.6, hx: -6, cou: 58, tete: 14, o1: 1, qa: -80 }],
+    [0.46, { cou: 86, tete: 40, py: 11.6, hy: 11.4 }], [0.56, { py: 12.6, hy: 10.8, cou: 74, tete: 30, gueule: 0.6, arc: 1.4 }], [0.68, { py: 7.8, hy: 12.6, px: 6.2, hx: -6.2, cou: 105, tete: 42, gueule: 0.7, arc: 0.2, qa: -40 }, 'choc'], [0.74, { gueule: 0.42 }], [0.8, { py: 7.8, cou: 104, tete: 40 }],
+    [1.0, { py: 12.6, hy: 12, cou: 34, tete: -4, qa: -62, o2: 0.6 }], [1.2, { py: 12.2, px: 6.2, hx: -6.4, hy: 12, arc: 0.3, cou: 36, tete: 2, gueule: 0.42, qa: -66 }],
+  ], { fondu: 0.1, evts: [{ t: 0.07, nom: 'freine' }, { t: 0.68, nom: 'croc' }], plus: (t, q) => { plus(q, 'tete', 15 * Math.sin((t - 0.86) * 30) * lisse(0.86, 0.94, t) * (1 - lisse(1.06, 1.2, t))); } }), [[0, 0], [0.05, 5.4, 'lin'], [0.14, 13.4], [0.24, 18.6], [0.36, 20.4], [0.48, 19], [0.66, 15.6], [1.2, 15.6]], {
+    a2: [-6, [-0.1, 0.05, 18, 1.4]], a1: [-3, [-0.1, 0.08, 21, 2.8], [0.52, 0.67, 24.4, 3.4]], p1: [-13.6, [-0.02, 0.2, 8, 3.4]], p2: [-13.6, [0, 0.24, 6, 3]],
+  }),
+  // Le demi-tour ordinaire : la tête, les épaules, puis les hanches, une patte après l'autre.
+  volte: enRoute(cles(0.74, false, [
+    [0, { ab: 180, tf: -1, cou: 38, tete: 2, qa: -70, py: 12.2, hy: 12 }], [0.2, { tf: 1 }], [0.08, { ab: 180 }], [0.52, { ab: 0 }], [0.3, { py: 11.4, hy: 11.6 }], [0.74, { py: 12.2, hy: 12, qa: -70, cou: 36, tete: 2 }],
+  ], { fondu: 0.18, volte: true }), [[0, 0], [0.74, 0]], {
+    a2: [-5, [0.03, 0.17, 0], [0.26, 0.4, 5]], a1: [-7, [0.12, 0.27, 2.4], [0.36, 0.5, 7]], p1: [6.4, [0.18, 0.33, 0], [0.45, 0.6, -6.4]], p2: [8.6, [0.24, 0.4, -4], [0.54, 0.68, -8.6]],
+  }),
+  // Il la rapporte. Tête haute, queue haute, un temps en l'air à chaque foulée.
+  trotte_vif: { duree: 0.42, boucle: true, vitesse: 2 * 6.57 / (0.42 * 0.42), fondu: 0.2, jeu: (t, q) => { const f = t / 0.42; allure(f, q, [0, 0.5, 0.5, 0], 6.57, 3.6, 0.42); const c = Math.cos(f * TAU * 2 - 0.9); q.py = 12.6 - 0.9 * c; q.hy = 12.2 - 0.7 * c; q.cou = 32 + 4 * c; q.tete = -2 - 3 * c; q.o1 = 0.5; q.o2 = 0.3; q.qa = -56 + 12 * Math.sin(f * TAU); q.rf = 1.6; } },
+  // Il freine à petits pas, il la pose, et il recule aussitôt dans sa révérence : encore.
+  pose_balle: enRoute(cles(1.36, false, [
+    [0, { py: 12.2, hy: 12, cou: 34, tete: 0, qa: -58, o1: 0.5 }], [0.3, { py: 11.4, hy: 12.2, cou: 48, tete: 12 }], [0.62, { py: 8.6, hy: 12.6, cou: 102, tete: 38, gueule: 0.42, qa: -46 }], [0.7, { gueule: 0.42 }], [0.76, { gueule: 0.9 }], [0.86, { py: 8.8, cou: 98, tete: 34, gueule: 0.7 }],
+    [1.06, { py: 9.6, hy: 12.4, cou: 60, tete: 0, gueule: 0.3 }], [1.36, { ...REVERENCE }],
+  ], { fondu: 0.2, evts: [{ t: 0.74, nom: 'lache' }] }), [[0, 0], [0.1, 5, 'lin'], [0.3, 11.4], [0.46, 13], [0.84, 13], [1.24, 4]], {
+    a1: [12.8, [0.24, 0.38, 20]], a2: [-0.9, [-0.06, 0.14, 17], [0.9, 1.04, 13.4], [1.12, 1.24, 15]], p1: [-13, [-0.06, 0.16, 5.4], [0.92, 1.08, -2.4]], p2: [-1.4, [0.18, 0.34, 4], [1.02, 1.18, -4.6]],
+  }),
+  // On ne joue plus. Il s'assoit, une patte après l'autre, les oreilles hautes, et il cherche ce qui a changé.
+  assied: enRoute(cles(1.1, false, [
+    [0, { py: 10.4, hy: 12, cou: 40, tete: 0, o1: 1, o2: 0.8, qa: -80 }], [0.3, { py: 12, hy: 11, cou: 34, tete: -4 }], [0.74, { ...assis, o1: 1, o2: 0.8, hy: 4, cou: 24, tete: 2 }, 'choc'], [0.94, { hy: 4.4 }], [1.1, { ...assis, o1: 0.8, o2: 0.4 }],
+  ], { fondu: 0.2, evts: [{ t: 0.72, nom: 'assis' }] }), [[0, 0], [1.1, 0]], { a1: [6.2, [0.02, 0.18, 5, 1.4]], a2: [9.4, [0.14, 0.32, 3.4, 1.8]], p1: [-6.4, [0.28, 0.46, -0.6, 1.6]], p2: [-8.6, [0.42, 0.6, -2.4, 1.6]] }),
+  // Il s'était assis. Il se lève, il fait les deux pas, il la reprend.
+  reprend_balle: enRoute(cles(1.5, false, [
+    [0, { ...assis, o1: 0.8, o2: 0.4 }], [0.18, { px: 4.4, py: 12.2, cou: 40, tete: 10 }], [0.44, { hy: 11.6, hx: -6, j1: 20, j2: 20, arc: 0.6, qa: -112 }], [0.62, { hy: 12, hx: -6.4, py: 12, px: 6.2, cou: 62, tete: 20, arc: 0.3, j1: 14, j2: 14 }], [0.96, { py: 7.8, cou: 104, tete: 40, gueule: 0.7, hy: 12.4 }], [1.0, { gueule: 0.7 }], [1.06, { gueule: 0.42 }], [1.5, { py: 12.2, hy: 12, cou: 44, tete: 6, o1: 0.3, o2: 0.1, qa: -110 }],
+  ], { fondu: 0.25, evts: [{ t: 1.02, nom: 'croc' }] }), [[0, 0], [0.2, 0], [0.9, 12], [1.5, 12]], {
+    a1: [5, [0.2, 0.42, 14], [0.72, 0.9, 19]], a2: [3.4, [0.46, 0.68, 17]], p1: [-0.6, [0.34, 0.54, 0], [0.8, 1, 5.6]], p2: [-2.4, [0.58, 0.78, 3.4]],
+  }),
+  // Il la lui tend. Il la pose sur lui, tout doucement. Il attend.
+  offre_balle: enRoute(cles(2.2, false, [
+    [0, { py: 12.2, hy: 12, cou: 38, tete: 4, qa: -100 }], [0.34, { py: 12, cou: 50, tete: 14 }], [0.8, { py: 10.4, hy: 12.2, cou: 84, tete: 26, gueule: 0.42, o1: 0.2 }], [0.96, { gueule: 0.42 }], [1.06, { gueule: 0.8, py: 10.4, cou: 84, tete: 26 }], [1.42, { py: 11.8, cou: 44, tete: 22, gueule: 0.1, o1: 0.9, o2: 0.6 }], [2.2, { py: 11.4, cou: 58, tete: 14, o1: 0.7, o2: 0.4, qa: -112 }],
+  ], { fondu: 0.25, evts: [{ t: 1.02, nom: 'lache' }] }), [[0, 0], [0.12, 1], [0.6, 8], [0.8, 8.9], [2.2, 8.9]], {
+    a1: [7, [0.08, 0.34, 15.9, 1.8]], a2: [5, [0.44, 0.68, 13.9, 1.6]], p1: [-6.4, [0.24, 0.5, 2.5, 1.6]], p2: [-8.6, [0.56, 0.8, 0.3, 1.6]],
+  }),
+  // Il passe par-dessus lui sans le toucher, une patte après l'autre, très haut.
+  enjambe: enRoute(cles(1.95, false, [
+    [0, { py: 11.6, hy: 11.2, cou: 60, tete: 14, o1: 0.4, o2: 0.1, qa: -120, arc: 0.8 }], [0.5, { py: 12.8, hy: 11.8, cou: 66, tete: 20 }], [0.95, { py: 12, hy: 12.4 }], [1.4, { py: 12.8, hy: 12, cou: 62, tete: 18 }], [1.95, { py: 12.2, hy: 12, cou: 60, tete: 16, arc: 0.4, qa: -112 }],
+  ], { fondu: 0.36 }), [[0, 0], [0.2, 1.8], [0.9, 14.6], [1.6, 28.4], [1.95, 31.5]], {
+    p2: [-6.6, [0, 0.3, 3, 4], [0.86, 1.16, 18, 5], [1.62, 1.88, 22.9, 3]], a2: [5, [0.18, 0.48, 18, 6], [1.06, 1.36, 33.6, 5], [1.72, 1.93, 36.5, 2]], p1: [-4.6, [0.42, 0.72, 9.6, 5], [1.24, 1.54, 25.1, 4]], a1: [7, [0.62, 0.92, 26, 6], [1.44, 1.74, 38.5, 4]],
+  }),
+  // Il était assis, le nez en l'air. Tout tombe : il bondit en arrière, ramassé.
+  bondit_arriere: enRoute(cles(1, false, [
+    [0, { ...assis, cou: 20, tete: -20, o1: 1, o2: 0.9 }], [0.12, { hy: 6.4, py: 11, cou: 40, tete: -4 }], [0.26, { py: 11.6, hy: 9.6, px: 5.4, hx: -6, j1: 34, j2: 34, dz: 0 }], [0.46, { py: 9.4, hy: 8.6, px: 4.6, hx: -7, cou: 46, tete: -4, o1: -0.6, o2: -0.6, arc: 1.4, qa: -150, qc: -12, j1: 24, j2: 24 }, 'choc'], [1, { py: 10.4, hy: 10, px: 5.4, cou: 52, tete: 4, o1: 0.2, o2: 0, arc: 1, qa: -140 }],
+  ], { fondu: 0.12 }), [[0, 0], [0.1, 0], [0.24, -6], [0.44, -12], [1, -12]], { a1: [5, [0.08, 0.3, -5, 3]], a2: [3.4, [0.06, 0.26, -7, 3]], p1: [-0.6, [0.16, 0.4, -18.4, 2.6]], p2: [-2.4, [0.12, 0.34, -20.6, 2.6]] }),
+  // Il revient, à pas comptés, le cou tendu. Un coup de nez dans le dos.
+  approche_renifle: enRoute(cles(2.4, false, [
+    [0, { py: 10.4, hy: 10, cou: 60, tete: 6, o1: 0.2, o2: 0, arc: 1, qa: -140 }], [0.7, { py: 10.8, cou: 74, tete: 8, o1: 0.6 }], [1.3, { py: 11, hy: 11.4, cou: 78, tete: -6, px: 7, qa: -120 }], [1.6, { px: 8, cou: 74, tete: -10 }], [1.72, { px: 7.4, tete: -2 }], [1.86, { px: 8.2, tete: -12 }], [2.4, { px: 6.4, py: 12, hy: 12, cou: 50, tete: 0, arc: 0.3, o1: 0.9, qa: -96 }],
+  ], { fondu: 0.3, plus: (t, q) => { plus(q, 'qa', 16 * Math.sin(t * 22) * lisse(1.5, 1.8, t)); } }), [[0, 0], [0.2, 1.4], [1.1, 14.6], [1.35, 16], [2.4, 16]], {
+    p2: [-8.6, [0, 0.26, -3, 1.6], [0.74, 0.98, 7.4, 1.6]], a1: [7, [0.12, 0.38, 15.6, 2], [0.88, 1.12, 23, 1.6]], p1: [-6.4, [0.36, 0.62, 3.6, 1.6], [1.04, 1.26, 9.6, 1.4]], a2: [5, [0.5, 0.76, 21, 2]],
+  }),
+  // L'autre se lève : il lui fait de la place, deux pas en arrière, et il s'assoit pour regarder.
+  laisse_place: enRoute(cles(1.7, false, [
+    [0, { py: 12, hy: 12, cou: 48, tete: -4, o1: 0.9, qa: -96 }], [0.6, { py: 12, hy: 11.8, cou: 40, tete: -8 }], [0.86, { hy: 11 }], [1.32, { ...assis, hy: 4, cou: 22, tete: -10, o1: 0.9, o2: 0.6 }, 'choc'], [1.5, { hy: 4.4 }], [1.7, { ...assis, cou: 22, tete: -8, o1: 0.8, o2: 0.4 }],
+  ], { fondu: 0.25 }), [[0, 0], [0.1, 0], [0.72, -12], [1.7, -12]], { p1: [-6.4, [0.04, 0.26, -13, 1.6], [0.5, 0.7, -18.4, 1.4], [0.92, 1.08, -12.6, 1.2]], a2: [5, [0.14, 0.36, -2, 1.6], [0.6, 0.8, -8.6, 1.4]], p2: [-8.6, [0.26, 0.48, -17, 1.6], [0.7, 0.86, -20.6, 1.2], [1.04, 1.2, -14.4, 1.2]], a1: [7, [0.38, 0.6, -7, 1.6]] }),
+  // Il se relève, sans se presser.
+  se_dresse: enRoute(cles(0.8, false, [[0, { ...assis, o1: 0.6, o2: 0.3 }], [0.2, { px: 4.6, py: 12.4, cou: 40, tete: 8 }], [0.5, { hy: 11.6, hx: -6, j1: 20, j2: 20, arc: 0.6 }], [0.8, { py: 12.2, px: 6.2, hy: 12, hx: -6.4, arc: 0.3, j1: 14, j2: 14, cou: 48, tete: 12, qa: -116 }]], { fondu: 0.25 }), [[0, 0], [0.8, 0]], { p1: [-0.6, [0.22, 0.42, -6.4, 1.4]], p2: [-2.4, [0.34, 0.54, -8.6, 1.4]], a1: [5, [0.5, 0.66, 7, 1.2]], a2: [3.4, [0.6, 0.74, 5, 1.2]] }),
+  // Il cherche sa place contre lui, il plie l'avant, puis l'arrière. Il restera.
+  se_couche: enRoute(cles(1.7, false, [
+    [0, { cou: 70, tete: 22, o1: 0.1, o2: 0 }], [0.3, { cou: 86, tete: 30, py: 11.6 }], [0.72, { py: 7, px: 5.4, hy: 11.6, arc: 0.8, cou: 62, tete: 16 }], [0.8, { j1: 20, j2: 20 }], [1.24, { hy: 5, hx: -6, j1: 84, j2: 84, py: 6.2, arc: 0.9 }], [1.36, { ...sphinx, hy: 4.8, cou: 46, tete: 12 }], [1.7, { ...sphinx }],
+  ], { fondu: 0.25, evts: [{ t: 1.22, nom: 'couche' }] }), [[0, 0], [1.7, 0]], {
+    a1: [7, [0.34, 0.52, 13, 1.6]], a2: [5, [0.5, 0.68, 11, 1.4]], p1: [-6.4, [0.84, 1.06, -1.4, 1]], p2: [-8.6, [0.92, 1.14, -3.4, 1]],
+  }),
+  // ───── fin de la balle ─────
 
   // Une seule note, tenue jusqu'au bout du souffle.
   hurle: cles(6, false, [
@@ -116,15 +244,17 @@ const anims: Record<string, Anim> = {
 
 // ───────────────────────── OS ─────────────────────────
 interface Patte { h: P; m: P; b: P; /** jarret (arrière) */ j: P | null }
-interface Chien { g: P; h: P; crane: P; aTete: number; hoche: number; tf: number; nuque: P; pattes: Patte[]; air: number; pente: number }
+interface Chien { /** garrot et croupe de profil, avant que le corps se détourne ; `face` : ce qu'on voit de son poitrail */ G: P; H: P; vu(a: P, cote?: number): P; face: number; g: P; h: P; crane: P; aTete: number; hoche: number; tf: number; nuque: P; pattes: Patte[]; air: number; pente: number }
 
 function poser(i: Instant): Chien {
-  const q = i.q, v = (k: string) => q[k] ?? 0, a = (i.air - 0.5) * v('ra'), g = p(v('px'), v('py') + a * 0.5), h = p(v('hx'), v('hy') + a * 0.2), pente = Math.atan2(g.v - h.v, g.u - h.u) / RAD;
-  const avant = (n: string): Patte => { const s = dans(g, -pente * 0.6, 0.2, -1.6), c = p(v(n + 'x') - 0.4, v(n + 'y') + 0.9), r = deuxOs(s, c, 5.5, 5.6, 1); return { h: s, m: p(r.coude.u, Math.max(1, r.coude.v)), b: r.bout, j: null }; };
-  const arriere = (n: string, k: string): Patte => { const s = dans(h, -pente * 0.6, -0.3, -0.8), c = p(v(n + 'x') - 0.6, v(n + 'y') + 0.8), j = va(c, dir(-v(k)), 4.2), r = deuxOs(s, j, 6, 5.6, -1); return { h: s, m: r.coude, b: c, j: r.bout }; };
-  const nuque = va(p(g.u + 0.8, g.v + 0.8), dir(v('cou')), 6.4), t = v('tf'), tf = (t < 0 ? -1 : 1) * Math.max(0.5, Math.abs(t));
-  const s: Chien = { g, h, nuque, crane: nuque, aTete: v('tete') * tf, hoche: v('tete'), tf, pattes: [avant('a1'), avant('a2'), arriere('p1', 'j1'), arriere('p2', 'j2')], air: a, pente };
-  i.c.queue!.suivre(dans(h, -pente, -2.2, 1.2), -pente, i.dt, i.du, i.dv, { a: v('qa'), courbe: v('qc') });
+  const q = i.q, v = (k: string) => q[k] ?? 0, air = (i.air - 0.5) * v('ra'), g = p(v('px'), v('py') + air * 0.5), h = p(v('hx'), v('hy') + air * 0.2), pente = Math.atan2(g.v - h.v, g.u - h.u) / RAD;
+  const c0 = Math.cos(v('ab') * RAD), face = Math.sin(v('ab') * RAD), droit = c0 === 1, vu = (a: P, cote = 0): P => droit ? a : p(a.u * c0 + cote * face, a.v);
+  const avant = (n: string, cote: number): Patte => { const s = vu(dans(g, -pente * 0.6, 0.2, -1.6), cote), c = p(v(n + 'x') - 0.4 * c0, v(n + 'y') + 0.9), r = deuxOs(s, c, 5.5, 5.6, c0); return { h: s, m: p(r.coude.u, Math.max(1, r.coude.v)), b: r.bout, j: null }; };
+  const arriere = (n: string, k: string, cote: number): Patte => { const s = vu(dans(h, -pente * 0.6, -0.3, -0.8), cote), c = p(v(n + 'x') - 0.6 * c0, v(n + 'y') + 0.8), j = va(c, dir(-v(k) * c0), 4.2), r = deuxOs(s, j, 6, 5.6, -c0); return { h: s, m: r.coude, b: c, j: r.bout }; };
+  // la tête mène le demi-tour : `tf` dit seul où elle regarde, le cou la suit
+  const tf = v('tf'), o = vu(p(g.u + 0.8, g.v + 0.8)), b = dir(v('cou')), nuque = p(o.u + b.u * 6.4 * (droit ? 1 : mel(c0, tf, 0.45)), o.v + b.v * 6.4), a = v('qa') * RAD;
+  const s: Chien = { G: g, H: h, vu, face: Math.abs(face), g: vu(g), h: vu(h), nuque, crane: nuque, aTete: v('tete') * tf, hoche: v('tete'), tf, pattes: [avant('a1', 1.6), avant('a2', -1.6), arriere('p1', 'j1', 1.6), arriere('p2', 'j2', -1.6)], air, pente };
+  i.c.queue!.suivre(vu(dans(h, -pente, -2.2, 1.2)), -pente * c0, i.dt, i.du, i.dv, { a: droit ? v('qa') : Math.atan2(Math.sin(a) * c0, Math.cos(a)) / RAD, courbe: v('qc') * c0 });
   i.c.oreille!.suivre(dans(s.crane, v('tete'), -1.2, 2), v('tete'), i.dt, i.du, i.dv, { a: mel(-88, -12, borne(v('o1') * 0.5 + 0.5, 0, 1.2)) });
   i.c.cassee!.suivre(dans(s.crane, v('tete'), -0.2, 2.2), v('tete'), i.dt, i.du, i.dv, { a: mel(-84, 4, borne(v('o2') * 0.5 + 0.5, 0, 1.2)), courbe: 118 });
   return s;
@@ -132,19 +262,24 @@ function poser(i: Instant): Chien {
 
 // ───────────────────────── COUPE ─────────────────────────
 function dessiner(pl: Plume, s: Chien, i: Instant) {
-  const q = i.q, { g, h, crane, aTete, tf, nuque } = s, r = s.air * 0.5, dq = i.c.queue!.pts;
+  const q = i.q, { G: g, H: h, crane, aTete, tf, nuque } = s, r = s.air * 0.5, dq = i.c.queue!.pts;
   patte(pl, s.pattes[1]!, 0); patte(pl, s.pattes[3]!, 0);
   for (let k = 1; k < dq.length; k++) pl.membre(dq[k - 1]!, 1.2 - k * 0.1, dq[k]!, 1.1 - k * 0.1);
   // cage profonde, ventre creusé
-  const x = (o: P, a: number, b: number) => dans(o, -s.pente, a, b), m = entre(h, g, 0.45), arc = q.arc!;
+  const x = (o: P, a: number, b: number) => s.vu(dans(o, -s.pente, a, b)), m = entre(h, g, 0.45), arc = q.arc!;
+  if (s.face > 0.02) for (const o of [h, g]) pl.membre(s.vu(p(o.u, o.v + 0.4)), 3 * s.face, s.vu(p(o.u, o.v - 2.6)), 2.6 * s.face); // vu de face, il a une largeur
   pl.doux([x(g, 2.8, 1.4), x(g, 0, 3.1), x(m, 1, 2.7 + arc), x(h, 0.6, 2.7 + arc * 0.4), x(h, -2.7, 1.3), x(h, -2.6, -1.6), x(h, 0.4, -2.2), x(m, -0.6, -1.4 + arc * 0.6), x(g, -3.4, -3.4 - r), x(g, 0, -4 - r), x(g, 2.7, -2)]);
   // côtes : deux fentes, assez écartées pour ne jamais se rejoindre
   for (const k of [-1.4, -4.6]) for (const b of [0.6, -0.4, -1.4]) pl.ajour(x(g, k, b), 200);
   if (q.poil! > 0.05) poils(pl, s, q.poil!, i.t, arc);
-  pl.membre(p(g.u + 0.6, g.v + 0.3), 2.9, nuque, 1.9);
-  tete(pl, crane, aTete, tf, q.gueule!, i, s);
+  pl.membre(s.vu(p(g.u + 0.6, g.v + 0.3)), 2.9, nuque, 1.9);
+  if (Math.abs(tf) < 0.8) pl.rond(crane, 2.3); // de face, il reste un crâne
+  tete(pl, crane, aTete, tf, i.forme === 1 ? Math.max(0.42, q.gueule!) : q.gueule!, i, s);
+  if (i.forme === 1) { const b = bouche(s); pl.rond(b, CONTACT.balle, 90); pl.ajour(b); }
   patte(pl, s.pattes[0]!, 50); patte(pl, s.pattes[2]!, 50);
 }
+/** où il tient ce qu'il porte (`Puppet.forme` 1 : la balle) */
+const bouche = (s: Chien) => dans(s.crane, s.aTete, 5.6, -1.5, s.tf);
 function patte(pl: Plume, t: Patte, l: number) {
   if (t.j) { pl.membre(t.h, 2.5, t.m, 1.35, l); pl.membre(t.m, 1.3, t.j, 0.8, l); pl.membre(t.j, 0.8, t.b, 0.8, l); } else { pl.membre(t.h, 1.7, t.m, 1.1, l); pl.membre(t.m, 1.05, t.b, 0.8, l); }
   pl.membre(p(t.b.u - 0.2, t.b.v - 0.1), 0.85, p(t.b.u + 1.5, t.b.v - 0.2), 0.7, l);
@@ -178,7 +313,8 @@ export const chien: Personnage<Chien> = {
     q.tete = mel(q.tete!, vers, k * 0.9); q.tf = mel(q.tf!, dos, k); q.cou = mel(q.cou!, borne(q.cou! + vers * 0.35, 4, 104), k); q.o1 = mel(q.o1!, Math.max(q.o1!, 0.8), k);
     if (q.dz! > 0) q.dz = q.dz! * mel(1, borne((cible.v - 23) / 14.5, 0.25, 2.4), k); // la gueule arrive à hauteur du disque
   },
-  poser, dessiner, tete: s => s.crane,
+  poser, dessiner, tete: s => s.crane, points: s => ({ bouche: bouche(s), tete: s.crane }),
+  volte: { angles: ['ab'], cotes: ['a1x', 'a2x', 'p1x', 'p2x', 'tf'], chaines: ['queue'] },
   oeil: s => [dans(s.crane, s.aTete, 1.6, 0.7, s.tf)],
   articulations: s => [s.g, s.h, s.crane, dans(s.crane, s.aTete, 6, 0, s.tf), ...s.pattes.flatMap(t => [t.m, t.b])],
 };
