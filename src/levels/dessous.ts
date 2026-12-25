@@ -107,7 +107,7 @@ export default function dessous(): Level {
     son('item_take', C, .35, 1.5); w.removeObject(maison.uid); maison = w.addObject('maison_sans_enfant', { ...G.maison }); maison.castsShadow = false; const m = objet('maison_ombre'); if (m) w.removeObject(m.uid); meubler(false); w.extraSprites.push(f);
     let parti = false; yield () => {
       const c = w.crowAt; if (c) { f.x = c.x + c.facing * 9; f.y = c.y + 1.5; f.z = c.z + 6; f.alpha = 1; parti ||= c.z > G.maison.z + 4; } const s = G.soupirail; if (c && (c.x > s.x1 - 6 || c.x > s.x0 && c.z > s.z1 - 8)) { (w as unknown as Coeur).crowBird.clear(); return true; } return !c;
-    }; ote(f); w.burst('feather', { x: 812, y: N + 12, z: 98 }, 2); yield 2.6; p.facing = 'n'; yield .7; w.audio.hush?.(null, 2); p.anim = 'walk'; const y = p.pos.y; w.run(w.fade(1, 1.5)); yield* pendant(.5, k => { p.pos.y = y - 6 * k; }); p.anim = 'idle_n'; yield 1.6; w.endEpisode();
+    }; ote(f); w.burst('feather', { x: 812, y: N + 12, z: 98 }, 2); yield 2.6; p.facing = 'n'; yield .7; w.audio.hush?.(null, 2); p.anim = 'walk'; const y = p.pos.y; w.run(w.fade(1, 1.5)); yield* pendant(.5, k => { p.pos.y = y - 6 * k; }); p.anim = 'idle_n'; yield 1.6; w.endEpisode({ level: 'grenier', checkpoint: 'start' });
   }
 
   return {
