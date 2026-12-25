@@ -24,8 +24,8 @@ export const PLAN = {
   /** elle, le milieu de son appui ; la lampe est au bout, du côté du drap. `z` : la flamme. `portee` : sa lumière mange l'ombre du drap jusque vers x = 500 */
   /** `z` : d'où part sa lumière, un peu sous la flamme dessinée ; toutes les taches du drap sont réglées sur cette hauteur */
   vieille: { x: 309, scale: 1.15 }, lampe: { x: 328.5, y: 266, z: 61, pied: 47, portee: 330 },
-  /** enseigne de tôle sur le flanc de la loge, coin bas gauche : le vent la fait passer devant la flamme. Au repos son ombre s'arrête juste avant celle de l'homme */
-  enseigne: { x: 342, y: 245, z: 55 },
+  /** enseigne de tôle sur le flanc de la loge, sous son milieu : le vent la fait passer devant la flamme. Au repos son ombre s'arrête juste avant celle de l'homme */
+  enseigne: { x: 349, y: 245, z: 55 },
   /** aile est : un grand mur nu à l'ombre, face à la loge */
   est: { x0: 704, y: 240, z: 134 },
   /** la cale : la barque glisse d'est en ouest, derrière le drap */

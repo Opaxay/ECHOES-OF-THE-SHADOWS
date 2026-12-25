@@ -81,5 +81,30 @@ describe('la salle', { timeout: 240_000 }, () => {
   it('rien ne reste pris sous la trappe', async () => {
     const p = await start('signe', { bag: [...TOUT] }), { w, r } = p; r.place('mannequin', 70, N + 124); r.walkTo(60, N + 112); r.ring(); r.until(() => w.inEcho, 3); r.wait(4); p.signe(); p.jusque('souffle'); const o = w.objects.find(q => q.model === 'mannequin')!; expect(o.pos.x > G.trappe.x1 || o.pos.y < G.trappe.y0).toBe(true); expect(r.walkTo(180, N + 70, { seconds: 10 })).toBeLessThan(8); expect(r.pick('mannequin')).toBe(true);
   });
-  it('toute la scène se parcourt', async () => { const { r } = await start('souffle'); for (const [x, y] of [[24, N + 30], [440, N + 20], [440, N + 135], [300, N + 130], [240, N + 95], [120, N + 135], [26, N + 135], [72, N + 90], [240, N + 12]] as const) expect(r.walkTo(x, y, { seconds: 12, near: 6 }), `${x},${y}`).toBeLessThan(12); });
+  it('ce dont ce n\'est pas l\'heure répond à chaque appui, et ne cède pas', async () => {
+    for (const id of ['treuil', 'battants']) for (let n = 14; n <= 44; n += 6) {
+      const p = await start('fenetre'), { w, r, input } = p; let gestes = 0, av: string | null = null; const pas = (k: number) => { for (let i = 0; i < k; i++) { r.step(1); const a = w.player.anim; if (a && a !== av && (a === 'push_rotate' || a === 'pick')) gestes++; av = a; } };
+      expect(r.use(id)).toBe(true); for (let i = 0; i < 3; i++) { pas(n - 3); input.inject('use', true); pas(3); input.inject('use', false); } pas(200); expect(gestes, `${id}, ${n} images`).toBeGreaterThanOrEqual(4); expect(gestes).toBeLessThanOrEqual(5); expect(w.player.frozen).toBe(false); expect(w.checkpointId).toBe('fenetre'); expect(p.log.filter(l => /\bchain\b/.test(l)).length).toBeLessThanOrEqual(2);
+    }
+    const q = await start('souffle'); expect(q.r.use('treuil')).toBe(false); expect(q.r.use('battants')).toBe(false);
+  });
+  it('la salle répond à ce qui est presque juste', async () => {
+    const hausses = (p: Partie) => p.w.extraSprites.filter(s => s.y > G.sud && (s.z ?? 0) >= 3).length, forme = (p: Partie) => p.w.puppets.get('souffleuse')!.forme ?? 0;
+    // une figure sur deux : la moitié se fige, se voit, et se défait avec elle
+    const p = await start('epaules', { bag: [...TOUT] }); p.r.wait(2); expect(hausses(p)).toBe(0); expect(forme(p)).toBe(0); p.r.place('mannequin', 170, N + 26); p.r.putLantern(172, N + 116); p.r.wait(3); expect(forme(p)).toBe(1); expect(hausses(p)).toBeGreaterThan(8); expect(p.w.scene(1).belief.length).toBe(1);
+    p.r.takeLantern(); p.r.walkTo(330, N + 90); p.r.wait(4); expect(forme(p)).toBe(0); expect(p.w.checkpointId).toBe('epaules');
+    // du plus loin au plus près
+    const q = await start('fenetre', { bag: [...TOUT] }); q.r.wait(2); const n = [hausses(q)]; q.r.place('cape_theatre', 300, N + 42); q.r.putLantern(300, N + 116); q.r.wait(4); n.push(hausses(q)); q.r.place('perche', 300, N + 46); q.r.wait(4); n.push(hausses(q)); q.r.takeLamp('rampe'); q.r.putLamp(262, N + 24); q.r.wait(4); n.push(hausses(q)); expect(q.w.checkpointId).toBe('fenetre'); for (let i = 1; i < n.length; i++) expect(n[i], n.join(' ')).toBeGreaterThan(n[i - 1]!);
+  });
+  it('elle recommence quand on sonne, et quand on s\'approche', async () => {
+    const p = await start('fenetre'), { w, r } = p, elle = w.puppets.get('souffleuse')!; r.walkTo(60, N + 40); r.until(() => elle.anim === 'mime_fenetre' && elle.animTime > 4, 40); r.ring(); r.wait(.4); expect(elle.anim).toBe('mime_fenetre'); expect(elle.animTime).toBeLessThan(1);
+    expect(r.until(() => elle.anim === 'retient', 40)).toBe(true); r.walkTo(200, N + 88); expect(r.until(() => elle.anim === 'mime_fenetre', 1.5)).toBe(true);
+  });
+  it('le côté gauche refuse, et montre vers quoi se retourner', async () => {
+    for (const ouvert of [true, false]) for (const porte of [true, false]) {
+      if (ouvert && porte) continue; const p = await start('epaules', { bag: [...TOUT], flags: ouvert ? { sl_etape: 1, sl_vu: 1 } : {} }), { w, r, input } = p; if (ouvert) { w.player.bag.splice(0, 4, 'mannequin', null, null, null); r.wait(1); } if (!porte) r.putLantern(300, N + 80);
+      r.walkTo(40, N + 68); input.injectMove({ x: -1, y: 0 }); expect(r.until(() => w.player.anim === 'refuse', 3), `${ouvert} ${porte}`).toBe(true); input.injectMove({ x: 0, y: 0 }); expect(r.until(() => !!w.camera.focus, 2)).toBe(true); expect(w.player.facing).toBe('e'); expect(r.until(() => !w.player.frozen, 3)).toBe(true); expect(w.camera.focus).toBeNull(); expect(w.player.pos.x).toBeGreaterThan(24); expect(p.partis).toEqual([]);
+    }
+  });
+  it('toute la scène se parcourt', async () => { const { r } = await start('souffle'); for (const [x, y] of [[24, N + 30], [440, N + 20], [440, N + 135], [316, N + 130], [240, N + 95], [120, N + 135], [26, N + 135], [72, N + 90], [240, N + 12]] as const) expect(r.walkTo(x, y, { seconds: 12, near: 6 }), `${x},${y}`).toBeLessThan(12); });
 });

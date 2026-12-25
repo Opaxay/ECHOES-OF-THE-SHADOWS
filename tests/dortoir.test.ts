@@ -17,7 +17,8 @@ function start(point = 'start', flags: Record<string, number> = {}, o?: Paramete
   return { w, r, log, saves, sorties, input, d: dormeur(r, w, input, o), pris: () => pris, eteint: () => eteint, debout: () => w.watchers.filter(v => v.standing && v.id !== 'sonneur' && (v.state !== 'dort' || v.anim === 'reveil_debout')).length };
 }
 type Partie = ReturnType<typeof start>;
-const CLOCHE = { dortoir_cloche: 1 };
+/** il a sa cloche, et on lui a déjà montré ce que fait la cape */
+const CLOCHE = { dortoir_cloche: 1, dortoir_cape: 1 };
 const reveille = ({ w, r, pris, eteint, saves }: Partie) => { expect(r.until(() => w.player.anim === 'lit_dort', 30)).toBe(true); expect(pris()).toBe(1); expect(eteint()).toBe(false); expect(w.player.hasLantern).toBe(false); expect(w.checkpointId).toBe('reveil'); expect(saves.at(-1)?.checkpoint).toBe('reveil'); };
 
 describe('le dortoir', { timeout: 120_000 }, () => {
@@ -50,7 +51,7 @@ describe('le dortoir', { timeout: 120_000 }, () => {
   it('un geste fait trop tôt, au lit, fait lever dès qu\'on le peut', () => { for (const s of [2.4, 3.5, 5]) { const { w, r } = start('reveil'); r.wait(s); r.tap('use'); expect(r.until(() => !w.player.frozen, 15), `${s}`).toBe(true); } });
   it('le vestiaire : sans cloche ils s\'éveillent, trop tôt ils remuent, au bon moment ils dorment', () => {
     const a = start('vestiaire'); a.r.wait(30); expect(a.debout()).toBeGreaterThan(0);
-    const b = start('vestiaire'); b.r.wait(5); b.r.ring(); b.r.wait(1.4); expect(b.debout()).toBe(0); b.r.ring(); b.r.wait(.6); expect(b.w.watchers.every(v => v.anim === 'salue')).toBe(true);
+    const b = start('vestiaire'); b.r.wait(5); b.r.ring(); b.r.wait(1.4); expect(b.debout()).toBe(0); b.r.ring(); b.r.wait(.6); expect(b.w.watchers.every(v => v.anim === 'salue' || v.id === 'portier')).toBe(true);
     b.r.wait(2); b.r.ring(); b.r.wait(1); expect(b.debout()).toBeGreaterThan(0);
     // repris là, on se réveille de l'autre côté ; la porte est restée ouverte et l'heure a repris
     const c = start('vestiaire'); for (let i = 0; i < 12 && !c.pris(); i++) c.r.walkTo(736, 500, { seconds: 1 }); expect(c.pris()).toBe(1); expect(c.r.until(() => !c.w.player.frozen, 30)).toBe(true); expect(c.w.player.pos.x).toBeLessThan(480); expect(c.w.flags.dortoir_porte).toBe(1); expect(c.d.nef() && c.d.passer()).toBe(true);

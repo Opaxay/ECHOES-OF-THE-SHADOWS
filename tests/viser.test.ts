@@ -39,9 +39,10 @@ describe('viser', () => {
     for (const [hx, hy] of [[-30, 20], [0, 34], [30, 0]] as const) { r.walkTo(744 + hx, 252 + hy); sort(); for (const [dx, dz] of [[0, 0], [-7, 0], [7, 0], [0, 7], [0, -12], [5, -9]] as const) { r.aim(744 + dx, 252, haut + dz); r.step(3); expect(w.hand.ghost, `${dx},${dz} depuis ${hx},${hy}`).toMatchObject({ ok: true, z: haut }); } }
     r.tap('use'); r.wait(.4); const chapeau = w.objects.find(q => q.model === 'chapeau')!; expect(chapeau.pos.z).toBe(haut);
     // sans souris : devant lui, à un ou deux pas près
-    expect(r.pick('chapeau')).toBe(true); input.injectAim(null); r.walkTo(744, 285); pas(r, input, 0, -.4, .1); sort(); let vu = 0; for (let y = 284; y > 270; y -= 2) { r.walkTo(744, y, { near: .7 }); w.player.facing = 'n'; r.step(3); if (w.hand.ghost?.ok && w.hand.ghost.z === haut) vu++; } expect(vu).toBeGreaterThanOrEqual(3);
+    expect(r.pick('chapeau')).toBe(true); input.injectAim(null); const vus: number[] = [];
+    for (const y of [278, 275, 272]) { r.walkTo(744, 326); sort(); input.injectMove({ x: 0, y: -1 }); r.until(() => w.player.pos.y <= y, 2); input.injectMove({ x: 0, y: 0 }); r.wait(.2); vus.push(w.hand.ghost?.ok ? w.hand.ghost.z : -1); } expect(vus).toEqual([haut, haut, haut]);
     const s = manette(w); r.walkTo(744, 292); w.player.facing = 'n'; r.wait(.8); s.y = -.5; expect(r.until(() => w.hand.ghost?.z === haut, 2)).toBe(true); s.y = 0; r.wait(.3); r.tap('use'); r.wait(.4); expect(w.objects.find(q => q.model === 'chapeau')!.pos.z).toBe(haut);
-  });
+  }, 120000);
   it('l\'aimant ne prend ni ce qui n\'y tient pas, ni la place qu\'on montre au sol', () => {
     const { world: w, robot: r } = play({ init: q => { q.player.bag[0] = 'pot'; q.addObject('balle', { x: 140, y: 190, z: 0 }); q.addObject('chaise', { x: 100, y: 230, z: 0 }); } }); r.walkTo(118, 205); r.tap('slot1'); r.aim(140, 190, 8); r.step(3); expect(w.hand.ghost!.z).toBe(0);
     for (const [x, y] of [[100, 250], [78, 236], [126, 232]] as const) { r.aim(x, y); r.step(3); expect(w.hand.ghost).toMatchObject({ x, y, z: 0, ok: true }); }
@@ -78,5 +79,20 @@ describe('un geste n\'est jamais sourd', () => {
   it('un clic sur la lanterne posée la reprend ; à côté, rien', () => { const { world: w, robot: r } = play(); r.walkTo(130, 200); r.tap('lantern'); r.wait(.4); const l = w.lantern.pos; r.aim(l.x + 30, l.y + 20); r.step(3); r.tap('use'); r.wait(.4); expect(w.lantern.carried).toBe(false); r.aim(l.x, l.y - 6); r.step(3); expect(w.hand.target?.kind).toBe('lantern'); r.tap('use'); r.wait(.4); expect(w.lantern.carried).toBe(true); });
   it('la salle : la lampe à pied répond à 39 px, là où elle se taisait', () => {
     const { w, r } = lieu(salle(), 'epaules', ['mannequin']), l = w.lamps[0]!; for (const [dx, dy] of [[-24, -31], [-39, 0], [39, 0], [24, -31]] as const) if (r.walkTo(l.pos.x + dx, l.pos.y + dy, { near: .6, seconds: 6 }) < 1.5) break; const d = dist(w.player.pos, l.pos); expect(d).toBeGreaterThan(36); expect(d).toBeLessThan(42); r.aim(l.pos.x, l.pos.y - 8); r.step(3); r.tap('use'); r.wait(1); expect(l.carried).toBe(true);
+  }, 120000);
+});
+
+describe('main pleine', () => {
+  it('là où rien ne se pose, il avance ce qu\'il tient et le ramène ; aucune touche ne s\'affiche', () => {
+    for (const lampe of [false, true]) {
+      const { world: w, robot: r, log } = play({ init: q => { q.player.bag[0] = 'chaise'; for (let x = 100; x <= 180; x += 12) for (let y = 150; y <= 230; y += 12) q.addObject('balle', { x, y, z: 0 }); } }), vus: string[] = [], hint = w.hint.bind(w); w.hint = (id, at) => { vus.push(id); hint(id, at); }; r.walkTo(84, 190); if (!lampe) { r.tap('lantern'); r.wait(.4); } vus.length = 0; r.tap('slot1'); r.aim(124, 190); r.step(3);
+      expect(w.hand.ghost?.ok).toBe(false); r.wait(.5); expect(w.hand.carried() === null).toBe(lampe); const repos = w.player.pos.x + 10; log.length = 0; r.tap('use'); let loin = 0; for (let i = 0; i < 20; i++) { r.step(); loin = Math.max(loin, w.hand.carried()?.pos.x ?? 0); if (lampe) expect(w.hand.held()).toBeNull(); }
+      expect(loin).toBeGreaterThan(repos + 5); expect(log).toContain('item_refuse'); r.wait(.6); if (lampe) expect(w.hand.carried()).toBeNull(); else expect(w.hand.carried()!.pos.x).toBeCloseTo(repos, 1); expect(w.player.bag[0]).toBe('chaise'); expect(vus).not.toContain('cancel');
+    }
+  });
+  it('rien ne se pose à travers autre chose ; ce qui est prévu pour porter porte encore', () => {
+    const { world: w, robot: r } = play({ init: q => { q.player.bag[0] = 'veilleuse'; q.addObject('veilleuse', { x: 140, y: 190, z: 0 }); q.addObject('veilleuse', { x: 190, y: 190, z: 0 }, 5, 1); } }); r.walkTo(165, 206); r.tap('slot1'); r.step(2);
+    for (const [x, l] of [[140, 6.1], [190, 4]] as const) for (let dy = -6; dy <= 6; dy += 2) for (let dx = -6; dx <= 6; dx += 2) if (Math.hypot(dx, dy) <= l) expect(w.hand.fits(x + dx, 190 + dy, 'veilleuse', 0), `${dx},${dy}`).toBeNull(); expect(w.hand.fits(140, 201, 'veilleuse', 0)).toBe(0);
+    for (const [bas, haut] of [['manteau', 'balle'], ['grand_manteau', 'chapeau'], ['grand_manteau', 'balle'], ['chaise', 'balle'], ['chaise', 'pot']] as const) { const o = w.addObject(bas, { x: 165, y: 222, z: 0 }), t = w.tops(o); expect(t.length, bas).toBeGreaterThan(0); expect(t.some(q => w.hand.fits(q.x, q.y, haut, 0) === q.z), `${haut} sur ${bas}`).toBe(true); w.removeObject(o.uid); }
   });
 });

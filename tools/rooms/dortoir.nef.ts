@@ -237,6 +237,4 @@ export function nef(d: Pinceau) {
   for (const l of LITS) lit(d, l);
   P.arcs.forEach((y, k) => arc(d, y, k));
   for (const p of PIEGES) if (p.trace) chaine(d, p.trace);
-  // les chaînes tombent de l'arc : ce qui en pend encore
-  for (const [x, y, z0] of [[P.ouest + P.arc.pile + 3, 838, 0], [P.est - P.arc.pile - 5, 654, 0]] as const) for (let z = z0; z < 84; z += 5) { const plat = (z / 5) % 2 === 0; for (let k = 0; k < 6; k++) for (let i = 0; i < 4; i++) { const v = plat ? (k === 0 || k === 5 ? i === 1 || i === 2 : i === 0 || i === 3) : i === 1 || i === 2; if (v) d.put(x + i, y + 3 - z - k, M.fer, plat ? .6 - i * .1 : .4, i < 2 ? -.5 : .5, .1, z + k); } }
 }

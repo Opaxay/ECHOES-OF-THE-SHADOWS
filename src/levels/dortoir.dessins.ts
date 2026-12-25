@@ -1,6 +1,7 @@
 /** Pièces mobiles du dortoir : bandes d'images peintes avec le décor (tools/rooms/dortoir.objets.ts), et la cloche d'ombre du souvenir. */
 import { lateChars, loadChars } from '../art/chars';
-import type { DrawSprite, Frame, Pixels } from '../core/types';
+import type { Frame, Pixels, RGB, Surface } from '../core/types';
+import { montree } from '../world/ceinture';
 import { DORTOIR_SPRITES } from './dortoir.room';
 import { souvenir } from './seuil.dessins';
 
@@ -29,3 +30,33 @@ export function chargerPieces(): Promise<Pieces> | null {
 const PROFIL = [8, 7.6, 6.9, 6.3, 5.9, 5.7, 5.5, 5.4, 5.3, 5.1, 4.8, 4.1, 2.8, 1.2, 1.7, 1.7, .9];
 /** La cloche qu'on lui pose sur la tête, vue sur le mur : une ombre parmi les ombres. */
 export const CLOCHE_OMBRE: Frame = souvenir(17, 17, (x, z) => Math.abs(x - 8) <= PROFIL[z]! && !(z === 14 && x === 8));
+
+// ───── petites images faites par le code ─────
+const px = (w: number, h: number): Pixels => ({ w, h, data: new Uint8ClampedArray(w * h * 4) }), vide = (w: number, h: number): Surface => ({ albedo: px(w, h), geo: px(w, h), mat: px(w, h) });
+/** `n` : où regarde le pixel (x, haut), -1..1 ; `z` : sa hauteur ; `lueur` 0..1 : ce qu'il éclaire de lui-même. */
+const met = (s: Surface, x: number, y: number, c: RGB, n: readonly [number, number], z: number, lueur = 0) => { const i = (y * s.albedo.w + x) * 4; s.albedo.data.set([...c, 255], i); s.geo.data.set([128 + n[0] * 127, 128 + n[1] * 127, z, 255], i); s.mat.data.set([lueur * 255, 60, 0, 255], i); };
+const mele = (a: RGB, b: RGB, k: number): RGB => [0, 1, 2].map(i => a[i]! + (b[i]! - a[i]!) * k) as RGB;
+
+/** De sa vraie taille, dans ses mains, à deux fois plus grande ; puis elle se balance et tinte. */
+export const enMains: Frame[] = [1, 1.3, 1.6, 1.9, 2.2].map(e => montree(e, 0)), tinte: Frame[] = [-3, -2, 0, 2, 3].map(b => montree(2.2, b));
+
+/** Un bout de chaîne qui pend d'un arc, sa dernière maille à hauteur de main. Images : 0..8, le balancement (4 = au repos) ; 9, tirée. Ancre : au sol, sous l'attache. */
+export const CHAINE = { h: 84, repos: 4, tiree: 9 } as const;
+const FER: readonly RGB[] = [[38, 43, 62], [81, 88, 106], [111, 118, 128], [146, 151, 154]];
+export const chaine: Frame[] = Array.from({ length: 10 }, (_, n) => {
+  const w = 21, s = vide(w, CHAINE.h + 6), tire = n === CHAINE.tiree, va = tire ? 0 : (n - CHAINE.repos) / 4;
+  for (let m = 0, z = tire ? 0 : 3; z < CHAINE.h; m++, z += 5) {
+    const plat = m % 2 === 0, bas = 1 - z / CHAINE.h, x0 = 8 + Math.round(va * 6 * bas ** 1.4);
+    for (let k = 0; k < 6; k++) for (let i = 0; i < 4; i++) { const v = plat ? (k === 0 || k === 5 ? i === 1 || i === 2 : i === 0 || i === 3) : i === 1 || i === 2; if (v) met(s, x0 + i, CHAINE.h + 5 - z - k, FER[plat ? 3 - (i >> 1) : 1 + (k > 3 ? 1 : 0)]!, [i < 2 ? -.5 : .5, .2], z + k); }
+  }
+  return { surface: s, ax: 10, ay: CHAINE.h + 5 };
+});
+
+/** Sur la vieille cloche fendue qui leur sert de poêle, quelqu'un de petit a gravé deux bonshommes, de part et d'autre de la fente : un grand et un petit, chacun sa cloche, les mains tendues vers le feu. */
+const GRAND = ['...X.....', '..XXX....', '..X.X....', '.X...X...', '.XXXXX...', '..X.X....', '.XX.XXXX.', '.X...X..X', '.X...X...', 'X.....X..', 'X.....X..', 'XXXXXXX..', '..X.X....', '..X.X....'], PETIT = ['....X..', '...XXX.', '..X...X', '..XXXXX', '...X.X.', '.XXXXX.', 'X..X.X.', '..XXXXX', '...X.X.'];
+/** 0 : à peine visible dans la patine ; 5 : les braises passent au travers. Ancre : au sol, sous l'axe de la cloche. */
+export const gravure: Frame[] = Array.from({ length: 6 }, (_, n) => {
+  const w = 41, h = 40, s = vide(w, h), k = n / 5, trait = mele([26, 34, 38], [255, 176, 84], k);
+  for (const [dessin, x0, z0] of [[GRAND, 6, 12], [PETIT, 25, 12]] as const) dessin.forEach((l, y) => { for (let x = 0; x < l.length; x++) if (l[x] === 'X') { const X = x0 + x, z = z0 + dessin.length - 1 - y; met(s, X, h - 1 - z, trait, [(X - 20) / 18, .1], z, k * .95); } });
+  return { surface: s, ax: 20, ay: h - 1 };
+});

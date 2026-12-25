@@ -16,6 +16,8 @@ export function rang(r: Robot, w: GameWorld, input: Input) {
   const remettre = (n: number, de?: { x: number; y: number }) => {
     if (juste(n)) return true; const q = place(n), at = de ?? q, o = lampe(at.x, at.y); if (!w.player.bag.includes('veilleuse')) { if (!o) return false; r.pick(o.uid); } r.stow(); return !!r.place('veilleuse', q.x, q.y, 0, 0);
   };
+  /** la lampe de quelqu'un : on y touche, il lève la tête ; on insiste, elle est à nous */
+  const voler = (n: number) => { const q = place(n); r.stow(); r.walkTo(q.x, q.y + 24, { near: 3, seconds: 8 }); r.aim(q.x, q.y - 4, 4); r.step(2); r.tap('use'); r.wait(.45); return r.pick(lampe(q.x, q.y)!.uid); };
   /** marche avec la lampe jusqu'à l'autre bord ; `ramasse` ce qui est tombé en chemin. Faux s'il est tombé. */
   const traverser = (ramasse = true, ecart = -6): boolean => {
     auBord(); if (!r.until(() => { const f = flamme(); return !!f && f.x > 128 && f.x < 190 && dir() > 0; }, 70)) return false; let pris = !ramasse, x0 = w.player.pos.x;
@@ -37,5 +39,5 @@ export function rang(r: Robot, w: GameWorld, input: Input) {
   const monter = (): boolean => { r.stow(); r.walkTo(742, P.a + 20, { near: 5 }); r.walkTo(772, P.a + 12, { near: 3, seconds: 4 }); if (!r.until(mains, 100)) return false; vers(0, -1); r.until(() => w.player.frozen, 2); vers(0); return r.until(() => w.player.z > 70 && !w.player.frozen, 8); };
 /** il attend que l'image lui revienne, puis pousse vers la porte */
   const sortir = (): boolean => { const parti = () => w.player.frozen && !w.camera.focus; for (let k = 0; k < 8; k++) { r.until(() => !w.camera.focus && !w.player.frozen, 30); r.walkTo(P.mezza.porte.x, P.mezza.y0 + 12, { near: 4, seconds: 5 }); vers(0, -1); r.until(parti, 3); vers(0); r.wait(1.5); if (parti()) return true; } return false; };
-  return { flamme, juste, lampe, remettre, traverser, rentrer, monter, sortir, estLa, mains, auBord, dir };
+  return { flamme, juste, lampe, remettre, voler, traverser, rentrer, monter, sortir, estLa, mains, auBord, dir };
 }

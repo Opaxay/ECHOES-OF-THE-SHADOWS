@@ -16,9 +16,10 @@
  *                 if (!ui.blocking) { world.update(DT); if (input.pressed('pause') || input.takeBlur()) ui.openPause();
  *                                     else if (input.pressed('journal')) ui.openJournal(journal); }
  *                 à chaque image : renderer.render(scene); ui.drawHud(world, scene.cam)  dessine aussi pause, carnet, carton de fin
- *   TOUCHES       ui.showHint('lantern', { x, y, z })      l'icône apparaît au-dessus du point (défaut : au-dessus du héros) et reste
- *                 jusqu'à ce que le joueur fasse le geste ; ensuite l'action n'est plus jamais montrée. Peut être appelé à chaque pas
- *                 tant que c'est utile ; un seul appel tient 7 s. 'move' et 'aim' dessinent les touches de marche et de visée.
+ *   TOUCHES       ui.showHint('lantern', { x, y, z })      l'icône apparaît au-dessus du point (défaut : au-dessus du héros, qu'elle suit)
+ *                 jusqu'à ce que le joueur fasse le geste ; ensuite l'action n'est plus jamais montrée. S'appelle à chaque pas tant que
+ *                 c'est utile ; un seul appel tient 7 s. Vue 8 s en tout sans être suivie, elle se retire et attend une autre occasion.
+ *                 Un noir, une prise, une scène qui commence ou un point hors de l'image l'effacent. 'move' et 'aim' dessinent la marche et la visée.
  *   FIN           ui.endCard({ episode, next })            carton de fin, un geste, un court noir, puis ui.update rend 'next' (il y a une suite) ou 'title'
  *   GÉNÉRIQUE     ui.openCredits(world.traces.data)        plein écran, opaque ; Échap ou B le passe. ui.update rend 'title' quand il est fini : l'écran
  *                 est noir et la musique s'est tue. L'interface retient seule, dans le navigateur, qu'on est allé jusqu'au bout.
@@ -69,7 +70,7 @@ export type HintId = Action | 'move' | 'aim' | 'helmet' | 'notch';
 export type TitleChoice = 'continue' | 'new' | 'quit' | { chapter: number };
 export type OverlayChoice = 'resume' | 'title' | 'next';
 /** Ce que l'interface lit du monde : `World` convient tel quel. `hand` : objet sorti du sac et son orientation, par emplacement. */
-export interface HudWorld { player: { pos: Vec2; z: number; bag: (ItemId | null)[]; slot: number; frozen?: boolean }; hand?: { out: boolean; pose?: { yaw: number; flip: Flip }[] }; /** croquis du carnet, dans l'ordre */ journal?: readonly string[]; inEcho?: boolean; /** dans les derniers lieux, le livre qui attend ne dépasse plus du bord */ level?: { id: string }; /** `fond_livre` : le lieu demande au livre de s'ouvrir seul (src/ui/relecture.ts) ; l'interface y répond */ flags?: Record<string, number> }
+export interface HudWorld { player: { pos: Vec2; z: number; bag: (ItemId | null)[]; slot: number; frozen?: boolean }; hand?: { out: boolean; pose?: { yaw: number; flip: Flip }[]; ghost?: Vec3 | null }; /** le sac s'efface devant elle, comme devant lui */ lantern?: { pos: Vec3; carried: boolean }; /** écran pris, ou qui se ferme : aucune touche par-dessus */ inSnuff?: boolean; post?: { fade: number }; /** croquis du carnet, dans l'ordre */ journal?: readonly string[]; inEcho?: boolean; /** dans les derniers lieux, le livre qui attend ne dépasse plus du bord */ level?: { id: string }; /** `fond_livre` : le lieu demande au livre de s'ouvrir seul (src/ui/relecture.ts) ; l'interface y répond */ flags?: Record<string, number> }
 
 export interface UI {
   readonly options: Options;

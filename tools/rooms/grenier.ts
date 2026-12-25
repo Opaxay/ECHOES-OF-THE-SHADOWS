@@ -8,7 +8,7 @@ import type { Pixels } from '../../src/core/types';
 import { MODELS } from '../../src/art/models';
 import { voxelFrame } from '../../src/art/voxsprite';
 import { PAGE, page } from '../../src/levels/grenier.dessins';
-import { dormeur, GRENIER, LIGNE, MOIGNONS, place, PLAN as P } from '../../src/levels/grenier.room';
+import { dormeur, EGARES, GRENIER, LIGNE, MOIGNONS, place, PLAN as P } from '../../src/levels/grenier.room';
 import { savePng, saveSurface } from '../paint/kit';
 import { affaires, affairesPorteur, aplatir, type Quartier } from './grenier.affaires';
 import { M, Pinceau, calquer, clamp01, fbm, grain, noise, rng, smooth } from './grenier.pinceaux';
@@ -64,14 +64,17 @@ d.planks(X0, X1, P.pignon.y, P.travees[4]!, M.lame, R, () => -.12); d.face(P.mez
 for (let n = P.travees.length - 1; n >= 0; n--) { const y = P.travees[n]!; cloison(y, n); travee(y, n); }
 ferme(P.travees[3]!, [122, 386, 650], 150, true); ferme(P.travees[1]!, [34, 298, 562], 210, true); ferme(A, [122, 474], 298, false);
 
-// ── la bande levée : solives, plafond d'en dessous, ce qui en est tombé ──
-d.planks(X0, P.bande.x0 + 6, A, A + 45, M.lame, R, () => -.02);
+// ── la bande levée : un passage dont on a pris les planches. Il reste les solives, usées en leur milieu, et l'eau du lavoir en dessous ──
+d.planks(X0, P.bande.x0 + 6, A, A + 45, M.lame, R, (x, y) => .02 + .2 * Math.max(smooth(15, 4, Math.abs(y - A - 15)) * smooth(18, 40, x), smooth(13, 3, Math.abs(x - 28))));
+/** les deux trous plus grands que les autres : là, même la solive a cédé */
+const cede = (x: number) => EGARES.some(n => Math.abs(x - dormeur(n) - 2) < 18);
 for (let y = P.bande.y0; y < P.bande.y1; y++) for (let x = P.bande.x0 - 8; x < P.bande.x1 + 8; x++) {
-  if (x < P.bande.x0 + casse(y, 3) * .6 || x > P.bande.x1 + casse(y, 8) * .6) continue; const i = (y * d.w + x) * 4;
-  const u = ((x - 34) % 22 + 22) % 22, solive = u < 4, v = y - P.bande.y0, trou = fbm(x * .055, y * .09, 77, 3);
-  if (solive) d.put(x, y, M.poutre, .5 + grain(v, u, x >> 4) * .7 + (u === 0 ? .16 : u === 3 ? -.2 : 0) - (v < 5 ? .14 : 0), u === 0 ? -.4 : u === 3 ? .4 : 0, .9, 0);
-  else if (trou > .6 && u > 5 && u < 21) { d.s.albedo.data[i + 3] = 0; d.s.geo.data[i + 2] = 0; }
-  else d.put(x, y, M.platre, .54 + (fbm(x * .1, y * .14, 31, 3) - .5) * .4 - (u === 4 || u === 21 ? .24 : 0) - (trou > .57 ? .2 : 0) - smooth(6, 0, v) * .2 + (y % 6 === 0 ? -.08 : 0), 0, .95, 0);
+  const bord = Math.min(x - P.bande.x0 - casse(y, 3) * .6, P.bande.x1 + casse(y, 8) * .6 - x); const i = (y * d.w + x) * 4; if (bord < 0 || d.s.geo.data[i + 2]! > 0) continue; // la banquette et les affaires sont devant
+  const u = ((x - 34) % 22 + 22) % 22, v = y - P.bande.y0, bout = Math.min(v, P.bande.y1 - 1 - v), chicot = 3 + noise(x * 1.3, y > A + 14 ? 1 : 0, 9) * 5;
+  // une planche arrachée laisse un éclat contre la cloison, un autre contre la banquette
+  if (bord < 1.6 || (bout < chicot && noise(Math.floor(x / 7) * 2.7, y > A + 14 ? 4 : 8, 5) > .42)) d.put(x, y, M.lame, bord < 1.6 ? .92 : .36 + grain(x, y, 6) * .5 + (bout > chicot - 1.4 ? .3 : 0), 0, .9, 0);
+  else if (u < 4 && !(cede(x) && bout > 4 + noise(u, x >> 4, 3) * 3)) d.put(x, y, M.poutre, .5 + grain(v, u, x >> 4) * .6 + (u === 0 ? .2 : u === 3 ? -.2 : 0) + .24 * smooth(9, 2, Math.abs(v - 14)), u === 0 ? -.4 : u === 3 ? .4 : 0, .9, 0);
+  else { d.s.albedo.data[i + 3] = 0; d.s.geo.data[i + 2] = 0; }
 }
 
 // ── l'allée, puis ce qui s'est effondré ──
@@ -79,11 +82,14 @@ d.planks(X0, P.est, A + 45, P.h, M.lame, R, use(A + 74, P.h)); d.planks(P.bande.
 for (let y = P.trou.y0; y < P.h; y++) for (let x = P.trou.x0 - 16; x < P.trou.x1 + 16; x++) {
   const g = x - P.trou.x0 - casse(y, 21), dr = P.trou.x1 - x + casse(y, 24) * .6; if (g < 0 || dr < 0) continue; const i = (y * d.w + x) * 4;
   // la tranche du bois cassé, puis plus rien
-  if (g < 1.6 || dr < 1.6) d.put(x, y, M.lame, .9, 0, .8, 0); else if (y < P.trou.y0 + 9) d.put(x, y, M.poutre, .4 - (y - P.trou.y0) * .035 + grain(x, y, 5) * .4 + (x % 44 < 3 ? -.12 : 0), 0, 0, 0); else { d.s.albedo.data[i + 3] = 0; d.s.geo.data[i + 2] = 0; }
+  if (g < 1.6 || dr < 1.6) { d.put(x, y, M.lame, .9, 0, .8, 0); continue; } const v = y - P.trou.y0 - 9; if (v < 0) { d.put(x, y, M.poutre, .4 - (v + 9) * .035 + grain(x, y, 5) * .4 + (x % 44 < 3 ? -.12 : 0), 0, 0, 0); continue; }
+  // sous le plancher, le mur du dessous descend dans le noir : un à-pic, pas une mare
+  const lit = Math.floor(v / 7), joint = v % 7 === 0 || (x + lit * 9) % 19 === 0, fondu = v - 40 + (fbm(x * .07, y * .12, 12, 3) - .5) * 14; if (fondu > 0) { d.s.albedo.data[i + 3] = 0; d.s.geo.data[i + 2] = 0; }
+  else d.put(x, y, M.nuit, .62 * smooth(34, -4, v) - (joint ? .16 : 0) + (noise(x * .16, y * .3, 8) - .5) * .16, 0, 0, 0);
 }
 // les solives cassées court : il reste juste de quoi porter une lampe
 for (const n of MOIGNONS) { const x = place(n).x, l = LIGNE + 6 + Math.round(noise(n, 3, 3) * 5);
-  for (let y = P.trou.y0; y < l + 6; y++) for (let e = -5; e < 6; e++) { const bout = l + (noise(e * 1.7, n, 6) - .5) * 5; if (y < bout) d.put(x + e, y, M.lame, .5 + grain(y, e, n) * .8 + (e === -5 ? .16 : e === 5 ? -.2 : 0), e === -5 ? -.4 : e === 5 ? .4 : 0, .92, 0); else if (y < bout + 5) d.put(x + e, y, M.poutre, .34, 0, 0, 0); } }
+  for (let y = P.trou.y0; y < l + 6; y++) for (let e = -4; e < 5; e++) { const bout = l + (noise(e * 1.7, n, 6) - .5) * 5; if (y < bout) d.put(x + e, y, M.lame, .5 + grain(y, e, n) * .8 + (e === -4 ? .16 : e === 4 ? -.2 : 0) - .2 * smooth(P.trou.y0 + 4, l, y), e === -4 ? -.4 : e === 4 ? .4 : 0, .92, 0); else if (y < bout + 3) d.put(x + e, y, M.poutre, .2, 0, 0, 0); } }
 
 // ── la mezzanine ──
 const Z = P.mezza.z, my = P.mezza.y0, pt = P.mezza.porte;
@@ -112,6 +118,9 @@ affairesPorteur(d, P.porteur.x, P.porteur.y); aplatir(d, P.porteur.x - 26, P.por
 // ── les murs des côtés, vus par la tranche ──
 d.face(P.h, 0, X0, 0, P.h, M.poutre, (x, z) => ({ t: .3 + grain(z, x, 2) * .5 - (x === X0 - 1 ? .16 : 0) })); d.face(P.h, P.est, P.w, 0, P.h, M.poutre, (x, z) => ({ t: .3 + grain(z, x, 2) * .5 }));
 
+// ── une lampe posée mille ans au même endroit laisse un rond : clair dessous, gras autour ──
+for (const n of [0, 1, 2, 3, 4, 5, 6, 7, 8, 14, P.rang.n]) { const q = place(n); for (let y = -5; y <= 5; y++) for (let x = -8; x <= 8; x++) { const r = Math.hypot(x / 7.4, y / 4.4) + (noise(x * .6 + n * 9, y * .8, 4) - .5) * .16; if (r < 1.06) d.shade(q.x + x, q.y + y, r > .72 ? .58 : 1.18); } }
+
 // ── les lampes qu'on ne prendra jamais, sur leurs moignons ──
 const lampe = voxelFrame(MODELS.veilleuse, 0, 0); for (const n of [10, 11, 12]) calquer(d, lampe, place(n).x, LIGNE, 0);
 for (let n = 0; n < P.rang.n; n++) d.under(dormeur(n) - 12, dormeur(n) + 12, P.tas + 6, P.tas + 9, .7, 3);
@@ -119,7 +128,7 @@ for (let n = 0; n < P.rang.n; n++) d.under(dormeur(n) - 12, dormeur(n) + 12, P.t
 /** Le jour gris qui tombe par les ardoises manquantes : des taches molles, coupées par les chevrons. */
 function jour(): Pixels {
   const p: Pixels = { w: d.w, h: d.h, data: new Uint8ClampedArray(d.w * d.h * 4) }, s = GRENIER.ambience.sunDir, kx = s.x / s.z, ky = s.y / s.z;
-  const T = [[86, A + 100, 60, 34, .9], [236, A + 92, 74, 30, .62], [394, A + 104, 48, 34, .8], [752, A + 96, 80, 36, .95], [830, A + 40, 40, 30, .5], [300, A - 34, 90, 26, .42], [566, A - 30, 60, 30, .5], [150, A - 120, 80, 30, .5], [470, A - 126, 70, 26, .6], [640, A - 210, 60, 30, .5], [260, A - 214, 90, 26, .5], [420, A - 300, 80, 30, .6], [780, A - 30, 70, 40, .8]] as const;
+  const T = [[30, A + 40, 46, 84, .95], [104, A + 13, 84, 22, .8], [704, A + 22, 44, 40, .9], [86, A + 104, 52, 26, .5], [236, A + 92, 74, 30, .62], [394, A + 104, 48, 34, .8], [752, A + 96, 80, 36, .95], [830, A + 40, 40, 30, .5], [300, A - 34, 90, 26, .42], [566, A - 30, 60, 30, .5], [150, A - 120, 80, 30, .5], [470, A - 126, 70, 26, .6], [640, A - 210, 60, 30, .5], [260, A - 214, 90, 26, .5], [420, A - 300, 80, 30, .6], [780, A - 30, 70, 40, .8]] as const;
   for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) {
     const i = (y * d.w + x) * 4, z = d.zAt(x, y), wy = d.wyAt(x, y), fx = x - kx * z, fy = wy - ky * z; let v = 0; p.data[i + 3] = 255;
     for (const [tx, ty, w, h, f] of T) { const X = fx - tx - (fy - ty) * .4, a = Math.min(w / 2 - Math.abs(X), (h / 2 - Math.abs(fy - ty)) * 1.4) + (fbm(fx * .16, fy * .16, 3) - .5) * 5, b = Math.abs(((X + 200) % 26) - 13) < 2 ? .35 : 1; if (a > -5) v = Math.max(v, f * smooth(-5, 7, a) * b); }
@@ -127,14 +136,16 @@ function jour(): Pixels {
   }
   return p;
 }
-/** Très loin dessous, vu d'aplomb : les dalles du lavoir, son bassin, trois draps sur leur corde. Déjà éclairé, d'un reflet d'eau. L'image ne bouge pas de haut en bas. */
+/**
+ * Très loin dessous, vu d'aplomb. Derrière les dormeurs on est au-dessus du bassin : l'eau remue et prend le peu de jour. Devant, plus rien n'éclaire :
+ * le mur du dessous descend, et l'on ne devine qu'un peu d'eau tout au fond. L'image ne bouge pas de haut en bas, chaque bande a donc la sienne.
+ */
 function fond(): Pixels {
   const w = 760, h = 270, p: Pixels = { w, h, data: new Uint8ClampedArray(w * h * 4) };
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const i = (y * w + x) * 4, rg = Math.floor(y / 9), jx = (x + rg * 7) % 17, dalle = .2 + .1 * noise(Math.floor((x + rg * 7) / 17) * 3.3, rg * 2.7, 3) + (fbm(x * .08, y * .1, 4, 3) - .5) * .12 - (jx === 0 || y % 9 === 0 ? .08 : 0);
-    const b = 214 + Math.sin(x * .012) * 5, bassin = Math.abs(y - b) < 23, bord = Math.abs(Math.abs(y - b) - 24.5) < 1.6, onde = noise(x * .07, y * .42, 6), rai = smooth(150, 20, Math.abs(x - 380 + (y - 200) * .5));
-    let k = bassin ? .2 + .5 * smooth(.56, .84, onde) * (.35 + rai) : bord ? .5 : dalle + rai * .07; k *= .72 + rai * .5;
-    for (const [dx, l] of [[250, 34], [300, 26], [470, 38], [590, 30]] as const) { const u = x - dx, v = y - 178 - Math.sin((u / l) * Math.PI) * 2; if (u >= 0 && u < l && Math.abs(v) < 2.4 + Math.sin(u * .8) * .8) k = .62 + (v < 0 ? .14 : 0); else if (Math.abs(v + 1) < .7 && u > -14 && u < l + 14) k = .4; }
+    const i = (y * w + x) * 4, onde = noise(x * .06 + Math.sin(y * .5) * .3, y * .5, 6), pli = noise(x * .1, y * .9, 11), haut = y < 190; let k: number;
+    if (haut) k = .3 + .5 * smooth(.5, .8, onde) + .22 * smooth(.66, .86, pli) - .1 * smooth(168, 184, y);
+    else { const lueur = smooth(20, 3, Math.abs(y - 262 - Math.sin(x * .02) * 3)); k = .03 + lueur * (.06 + .3 * smooth(.6, .84, onde)); }
     const q = Math.round(clamp01(k) * 11 + ((x + y) & 1 ? .24 : -.24)) / 11; p.data[i] = 9 + q * 78; p.data[i + 1] = 11 + q * 150; p.data[i + 2] = 32 + q * 158; p.data[i + 3] = 255;
   }
   return p;

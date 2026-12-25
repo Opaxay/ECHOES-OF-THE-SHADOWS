@@ -83,4 +83,16 @@ describe('les coulisses', { timeout: 120_000 }, () => {
   it('tout prendre à la file, à tous les rythmes', () => {
     for (const pause of [0, 1, 4, 9, 17, 30]) { const { w, r, forme } = start(); for (const p of PLACES) { r.pick(p.id); r.step(pause); } expect(w.player.bag.filter(b => !!b).length, `${pause}`).toBe(4); expect(forme()).toBe(15); r.wait(1); expect(w.player.frozen).toBe(false); }
   });
+  it('la roue et la porte de la rue répondent à chaque appui, et ne cèdent pas', () => {
+    for (const id of ['roue', 'rue']) for (let n = 14; n <= 44; n += 6) {
+      const { w, r, input, log, gone } = start(); let gestes = 0, av: string | null = null; const pas = (k: number) => { for (let i = 0; i < k; i++) { r.step(1); const a = w.player.anim; if (a === 'push_rotate' && a !== av) gestes++; av = a; } };
+      expect(r.use(id)).toBe(true); for (let i = 0; i < 3; i++) { pas(n - 3); input.inject('use', true); pas(3); input.inject('use', false); } pas(240); expect(gestes, `${id}, ${n} images`).toBeGreaterThanOrEqual(4); expect(gestes).toBeLessThanOrEqual(5); expect(w.player.frozen).toBe(false); expect(gone).toEqual([]); expect(w.checkpointId).toBe('start'); expect(log.filter(l => /\b(chain|door_push)\b/.test(l)).length).toBeLessThanOrEqual(2);
+    }
+  });
+  it('salué, il salue, puis il montre le passage', () => {
+    const { w, r } = start(), a = w.puppets.get('acteur')!; r.walkTo(250, N + 60); r.until(() => a.anim === 'pose', 20); r.hold('raise', 14); r.step(16); r.hold('raise', 14); expect(r.until(() => a.anim === 'salue', 2)).toBe(true); expect(r.until(() => a.anim === 'montre', 9)).toBe(true); expect(a.facing).toBe(1); expect(r.until(() => a.anim === 'pose', 8)).toBe(true); expect(a.facing).toBe(-1);
+  });
+  it('dépouillé, son chapeau tombe, et salue encore', () => {
+    const { w, r } = start(), a = w.puppets.get('acteur')!; for (const p of PLACES) expect(r.pick(p.id as ItemId)).toBe(true); expect(a.forme).toBe(15); expect(r.until(() => a.anim === 'salue', 6)).toBe(true);
+  });
 });

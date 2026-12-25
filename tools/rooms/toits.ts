@@ -66,14 +66,14 @@ function sols(d: Deco, R: Rng) {
   for (let i = 0; i < 60; i++) { const c = i % 5, x = [R.int(8, 60), R.int(344, 372), R.int(646, 672), R.int(494, 520), R.int(150, 200)][c]!, y = [R.int(306, 318), R.int(176, 210), R.int(300, 370), R.int(302, 330), R.int(304, 312)][c]!; d.decal(x, y, 0, R.pick([['ab'], ['a', 'b'], ['.a', 'b.']]), { a: [M.paille, .6], b: [M.cuite, .5] }); }
 }
 
-/** La venelle entre les deux toits : le jour y entre par le nord et n'en touche jamais le fond. Des planches l'enjambent. */
+/** La venelle entre les deux toits : un vide, et il doit en avoir l'air de loin, sinon on croit pouvoir le sauter. Des planches l'enjambent, claires, en plein soleil : le seul passage est la seule chose qu'on y voie. */
 function venelle(d: Deco) {
   const { y0, y1 } = V.pont, mi = (V.x0 + V.x1) / 2; for (let y = N - 5; y < TR.y0; y++) for (let x = V.x0; x < V.x1; x++) {
-    const u = Math.abs(x - mi + .5) / 10, jour = smooth(92, -8, y - N) * (1 - u * .55), brique = (y % 6 === 0 || (x + (y / 6 | 0) * 5) % 11 === 0) && u > .55; d.put(x, y, jour > .5 ? M.cuite : M.moellon, .06 + jour * .62 - (brique ? .12 : 0) - (y > y1 && y < y1 + 22 ? .04 : 0) + (noise(x * .4, y * .2, 6) - .5) * .1, 0, .4, 0);
+    const u = Math.abs(x - mi + .5) / 10, jour = smooth(40, -8, y - N) * (1 - u * .55), brique = (y % 6 === 0 || (x + (y / 6 | 0) * 5) % 11 === 0) && u > .55; d.put(x, y, jour > .6 ? M.cuite : M.moellon, .04 + jour * .44 - (brique ? .12 : 0) - (y > y1 && y < y1 + 22 ? .04 : 0) + (noise(x * .4, y * .2, 6) - .5) * .1, 0, .4, 0);
   }
   for (const s of [0, 1]) for (let y = N - 4; y < TR.y0; y++) for (let i = 0; i < 3; i++) d.put(s ? V.x1 + i : V.x0 - 1 - i, y, M.pierre, .72 - i * .06 - (i === 0 ? s ? -.1 : .12 : 0) - ((y + s * 9) % 26 === 0 ? .3 : 0) + (noise(i, y * .3, 3) - .5) * .2, 0, .94, 0);
-  // six planches épaisses, une plus claire, posées à la va-vite
-  let sd = 0; for (let y = y0; y < y1;) { const h = 5 + (sd % 2), g = -4 - (sd * 5) % 4, dr = 4 + (sd * 7) % 5, t0 = .54 + ((sd * 3) % 4 - 1.5) * .06; sd++; for (let j = 0; j < h; j++, y++) for (let x = V.x0 + g; x < V.x1 + dr; x++) d.put(x, y - 2, sd === 3 ? M.bois : M.gris, t0 + grain(x, j, sd + 40) + (j === 0 ? .14 : j === h - 1 ? -.36 : 0) - ((x === V.x0 + g + 2 || x === V.x1 + dr - 3) && j === 2 ? .4 : 0), 0, .96, 2); }
+  // six planches épaisses, blanchies par le soleil et les pas, posées à la va-vite
+  let sd = 0; for (let y = y0; y < y1;) { const h = 5 + (sd % 2), g = -7 - (sd * 5) % 4, dr = 7 + (sd * 7) % 5, t0 = .74 + ((sd * 3) % 4 - 1.5) * .05; sd++; for (let j = 0; j < h; j++, y++) for (let x = V.x0 + g; x < V.x1 + dr; x++) d.put(x, y - 2, sd % 3 === 0 ? M.pale : M.gris, t0 + grain(x, j, sd + 40) + (j === 0 ? .2 : j === h - 1 ? -.5 : 0) - ((x === V.x0 + g + 2 || x === V.x1 + dr - 3) && j === 2 ? .4 : 0), 0, .96, 2); }
   for (let x = V.x0; x < V.x1; x++) for (let k = 0; k < 5; k++) d.shade(x, y1 - 1 + k, .4 + k * .1);
 }
 /** Un tapis mis à sécher : le seul endroit du toit où les pas ne s'entendent plus. */
@@ -341,7 +341,8 @@ function masque(d: Deco, bords: Set<number>): Pixels {
   type Ecran = readonly [number, (x: number, z: number) => boolean];
   const zv = P.voisin.z, vrai = EF.vrai, e = P.echelle, p = T.porte, axe = (p.x0 + p.x1 - 1) / 2, bois = (x0: number, x1: number, z1: number, z0 = 0) => (x: number, z: number) => x >= x0 && x <= x1 && z >= z0 && z <= z1, ecrans: Ecran[] = [
     // la silhouette des maisons d'en face est celle qu'on voit, à sa vraie distance
-    [vrai, (x, z) => x < P.trouee.x0 && x > 345 && (x < EF.a.x1 || x >= EF.b.x0) && plein(x, vrai - z) && vrai - z < N - 4],
+    // ; entre les deux, la brèche est un peu plus large qu'elle n'en a l'air : son rai de soleil tombe juste sur les planches de la venelle
+    [vrai, (x, z) => x < P.trouee.x0 && x > 345 && (x < EF.a.x1 || x >= EF.b.x0 + 27) && plein(x, vrai - z) && vrai - z < N - 4],
     [RU.y, bois(-99, RU.x1, RU.z)], [RU.faite.y, bois(-99, RU.mitoyen, RU.faite.z + 6)], [RU.faite.y, bois(RU.mitoyen, RU.x1 + 3, RU.faite.z - 4)],
     [T.y, (x, z) => x >= T.x0 && x < T.x1 && !(x >= p.x0 && x < p.x1 && z > CO.z && z < p.z1 - Math.max(0, Math.abs(x - axe) - 6) * .8) || x >= T.x1 && z < P.voisin.z + 9 || x >= T.x0 && z < CO.z],
     [e.y, (x, z) => x > P.trouee.x0 - 4 && x < P.trouee.x1 && z > e.z - 3 && z < e.z],
@@ -364,7 +365,7 @@ function masque(d: Deco, bords: Set<number>): Pixels {
     let v = 1; for (const [Y, ok] of linge) { const t = y - Y; if (t > .6 && ok(x + kx * t, z + kz * t)) v *= .4; } return v;
   };
   for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) {
-    const i = (y * d.w + x) * 4; out.data[i + 3] = 255; if (!d.s.albedo.data[i + 3]) continue; const z = d.zAt(x, y), wy = d.wyAt(x, y), trou = x >= TR.x0 && x < TR.x1 && y > TR.y0 + 1;
+    const i = (y * d.w + x) * 4; out.data[i + 3] = 255; if (!d.s.albedo.data[i + 3]) continue; const z = d.zAt(x, y), wy = d.wyAt(x, y), trou = x >= TR.x0 && x < TR.x1 && y > TR.y0 + 1 || x >= V.x0 && x < V.x1 && y >= N && y < TR.y0 && z < 1;
     if (bords.has(y * d.w + x)) { out.data[i] = x < RU.x1 && y > 160 || trou ? 0 : 255; continue; } if (trou || Math.abs(wy - N) < 3 && z > 0 && x < T.x0 && y < N - 6) continue; // en face, on ne voit que des murs à l'ombre
     if (d.s.geo.data[i + 1]! < 150 && wy > 0) continue; // face au sud : jamais éclairée
     let n = 0; for (const [a, b] of [[-.3, -.3], [.3, -.3], [-.3, .3], [.3, .3]] as const) n += lum(x + a, wy + b, z); out.data[i] = 255 * n / 4;

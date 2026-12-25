@@ -149,7 +149,7 @@ export interface World {
   mask(q: Omit<ShadowQuery, 'objects' | 'occluders'>, aimed?: boolean): ShadowMask;
   /** meilleure correspondance d'une silhouette dans un rectangle d'écran (x, z), toutes lumières confondues. null si rien. x = milieu, z = pied, en coordonnées du monde. */
   findShape(shape: ShapeId, screenId: string, rect: Rect, /** tailles imposées, sévérité, raccord à une échelle réelle (bords des montants et bas, coordonnées du monde) ; loose : sans seuil, pour les réactions intermédiaires */
-    o?: { minH?: number; maxH?: number; strict?: number; fit?: { x0: number; x1: number; top: number; tol?: number }; loose?: boolean; /** compte aussi l'objet encore en l'air, là où on le poserait (défaut : non) */ aimed?: boolean; /** lit l'ombre du SOLEIL sur un écran `sunny`, moins ce qu'une lampe efface en éclairant le tissu de face */ sun?: boolean; /** lit le trou que l'objet laisse dans le dessin du dernier coup de cloche du héros (origine : sa tête, là où il était). null tant que le son n'a pas atteint l'écran, et quand le dessin s'est effacé */ sound?: boolean }): (ShapeMatch & { widthPx: number; light: Light }) | null;
+    o?: { minH?: number; maxH?: number; strict?: number; fit?: { x0: number; x1: number; top: number; tol?: number }; loose?: boolean; /** ne rien montrer quand c'est presque ça (un secret) : voir `almost` */ quiet?: boolean; /** compte aussi l'objet encore en l'air, là où on le poserait (défaut : non) */ aimed?: boolean; /** lit l'ombre du SOLEIL sur un écran `sunny`, moins ce qu'une lampe efface en éclairant le tissu de face */ sun?: boolean; /** lit le trou que l'objet laisse dans le dessin du dernier coup de cloche du héros (origine : sa tête, là où il était). null tant que le son n'a pas atteint l'écran, et quand le dessin s'est effacé */ sound?: boolean }): (ShapeMatch & { widthPx: number; light: Light }) | null;
   /**
    * L'image que DEUX lampes composent sur un écran, ou null si on ne la verrait pas : `a` le grand (ou l'ouverture), `b` le petit (ou la flamme), en coordonnées du monde ; `lamp` : laquelle dessine quoi.
    * Lanterne posée ou portée, lampes à pied, feux : tout ce qui éclaire l'écran compte. Pour une ombre qui doit AVANCER ou VOLER, nourrir `Approche` et `flight` (world/shadowscene.ts) avec findShape à chaque update.
@@ -161,7 +161,12 @@ export interface World {
   shadowRect(o: PlacedObject, lightId: string, screenId?: string): Rect | null;
   /** rend un corridor (sol) ou une échelle (mur) praticable tant que c'est vrai ; affiche la lisière et joue shadow_solid. Le rectangle peut bouger à chaque update : l'ombre emporte alors le héros qui marche dessus, ou qui y grimpe */
   setSolidShadow(id: string, on: boolean, rect: Rect, onFloor: boolean, /** mur : écran porteur ; défaut, le plus proche du héros */ screenId?: string): void;
-  setBelief(id: string, amount: number, rect: Rect, onFloor?: boolean): void;
+  setBelief(id: string, amount: number, rect: Rect, onFloor?: boolean, /** le bord tremble (`trouble`), ou pâlit du côté d'une lumière qui gêne (`pale`) : voir Scene.belief */ edge?: { trouble?: number; pale?: { u: number; k: number } }): void;
+  /**
+   * L'ombre qui répond presque à une question `findShape` du lieu, posée à chaque update : `k` 0..1, `dim` la lampe qui l'efface. Le coeur en fait déjà trembler le bord, et regarder celui que le lieu ne fait rien regarder ; au lieu d'en faire plus, un geste, un regard de foule.
+   * null si rien n'en approche, si une lisière du lieu est déjà là, ou pendant une scène. Pas pour les questions `loose`, `aimed`, `sound` ou `quiet`.
+   */
+  readonly almost: { readonly shape: ShapeId; readonly screen: string; readonly x: number; readonly z: number; readonly w: number; readonly h: number; readonly k: number; readonly dim: { x: number; k: number } | null } | null;
 
   // mise en scène
   run(script: Script): () => void;         // renvoie l'arrêt

@@ -163,6 +163,14 @@ export function manteau_linge(): VoxelModel {
   return s.build();
 }
 
+/** Enseigne de tôle découpée : un poisson. Son contour compte plus que sa face : c'est son ombre, quatre fois plus grande, qu'on verra. L'oeil est un trou. */
+const POISSON = ['#......####....', '##...########..', '.##.###########', '..#########.###', '..############.', '.##.##########.', '##...########..', '#......####....'];
+export function poisson_tole(): VoxelModel {
+  const s = new Sculpt('poisson_tole', 107), tole = s.material('1c1c2c 39404c 5c6870 84928e b2bab0 d6d8c8', { grain: .14, wear: .3, dirt: .5 }), l = POISSON[0]!.length, h = POISSON.length;
+  s.fill([-l / 2, -1, 0], [l / 2, 1, h], tole, (u, v, w) => { const i = Math.floor(u + l / 2), j = Math.floor(w); return POISSON[h - 1 - j]?.[i] === '#' ? .5 + (j > 4 ? .16 : j < 2 ? -.16 : 0) + (i > 3 && i < 10 && (i + j) % 3 === 0 ? -.2 : 0) + (i < 2 ? .1 : 0) : -1; });
+  return s.build();
+}
+
 /** Chapeau de paille à large bord, galon passé, un accroc dans le bord. Calotte basse, bord qui retombe devant et derrière. */
 export function chapeau(): VoxelModel {
   const s = new Sculpt('chapeau', 101);

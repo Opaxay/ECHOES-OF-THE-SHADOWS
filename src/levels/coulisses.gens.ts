@@ -34,16 +34,18 @@ export class Acteur {
   /** Ce qu'il est en train de jouer, repos compris. */
   get jeu() { return this.p.anim as Jeu; }
   get occupe() { return this.reste > 0; }
-  joue(j: Jeu, puis: Jeu | null = null) { this.p.anim = j; this.p.animTime = 0; this.reste = DUREE[j]; this.suite = puis; }
+  joue(j: Jeu, puis: Jeu | null = null) { this.p.facing = j === 'montre' ? 1 : -1; this.p.anim = j; this.p.animTime = 0; this.reste = DUREE[j]; this.suite = puis; }
+  /** On le salue, on le sonne : il salue. Puis il se redresse, et son bras s'ouvre vers l'est : le spectacle, c'est par là. Tant qu'il s'incline, rien ne le relève. */
+  recoit() { if (!this.occupe || this.jeu === 'montre') this.joue('salue', 'montre'); }
   /** Un morceau part ou revient. Il finit par saluer : quoi qu'on lui prenne, il salue. */
-  change(forme: number) { const ote = (forme & ~this.forme) !== 0; this.forme = forme; this.p.forme = forme; this.joue(ote ? 'se_tate' : 'retrouve', ote ? 'salue' : null); }
+  change(forme: number) { const ote = (forme & ~this.forme) !== 0; this.forme = forme; this.p.forme = forme; this.joue(ote ? 'se_tate' : 'retrouve', ote ? 'salue' : null); if (forme === 15) this.reste = 4; /* plus de mains pour se tâter : le chapeau tombe, un temps, il salue */ }
   /** `lampe`, `lanterne` : leurs flammes, au sol ; null, éteintes ou voilées. */
   update(dt: number, lampe: Vec2 | null, lanterne: Vec2 | null) {
     const { p, double: d } = this, a = lampe && jette(lampe), b = lanterne && jette(lanterne), k = Math.min(1, dt * 9), vise = a ?? CHEZ;
     p.x += (vise.x - p.x) * k; p.scale += (vise.s - p.scale) * k; this.jour += ((a || b ? 1 : .5) - this.jour) * Math.min(1, dt * 2.4); p.alpha = this.jour * this.presence;
     // la deuxième lampe ne le dédouble que si la première tient déjà son ombre
     const la = a && b && this.presence > .9 ? 1 : 0; if (b) { if (d.alpha < .03) { d.x = b.x; d.scale = b.s; } d.x += (b.x - d.x) * k; d.scale += (b.s - d.scale) * k; } d.alpha += (la * .74 - d.alpha) * Math.min(1, dt * 5);
-    const loin = Math.abs(d.x - p.x), vu = d.alpha > .5 && loin > 26; p.lookAt = vu ? { x: d.x, z: 44 * d.scale } : { x: this.w.player.pos.x, z: 30 }; d.lookAt = { x: p.x, z: 44 * p.scale };
+    const loin = Math.abs(d.x - p.x), vu = d.alpha > .5 && loin > 26; p.lookAt = p.anim === 'montre' ? { x: G.toile.x, z: 40 } : vu ? { x: d.x, z: 44 * d.scale } : { x: this.w.player.pos.x, z: 30 }; d.lookAt = { x: p.x, z: 44 * p.scale };
     if (this.reste > 0) { if ((this.reste -= dt) <= 0) { const s = this.suite; if (s) this.joue(s); else this.joue(this.repos(!!a)); } }
     else {
       const r = this.repos(!!a); if (p.anim !== r) this.joue(r);

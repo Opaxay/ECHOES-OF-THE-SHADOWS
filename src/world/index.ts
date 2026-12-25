@@ -11,7 +11,7 @@ import { registreMuet, type Registre, type ScenarioRegistre } from '../ui/regist
 import { Appuis } from './appuis';
 import { Appels, Marcheur } from './appels';
 import { Attelage, Blocs } from './blocs';
-import { Beliefs, type SceneOptions, type ShapeOptions } from './beliefs';
+import { Beliefs, type Edge, type SceneOptions, type ShapeOptions } from './beliefs';
 import { dessin, powerOf } from './bruits';
 import { Camera } from './camera';
 import { Cadres } from './cadres';
@@ -23,7 +23,7 @@ import { emprise } from './emprise';
 import { Rand, clamp, damp, dist, inPoly, inRect, polyDist, pushOut, toward } from './geom';
 import { Hushes } from './hushes';
 import { Hand } from './hand';
-import { bodyRadius, shapeOf, topAt, topsOf, type Models } from './items';
+import { bears, bodyRadius, shapeOf, topAt, topsOf, type Models } from './items';
 import { Jour } from './jour';
 import { Lampes } from './lampes';
 import { LanternCtl, brazierLight, fireZ, smallFire, type Flamme } from './lantern';
@@ -54,7 +54,8 @@ export interface WorldDeps {
   onRegistre?: (s: ScenarioRegistre) => Registre; onFeuille?: () => Feuille;
   onSave?: (d: SaveData) => void;
   /** touche à montrer au joueur ; appelé à chaque pas tant que c'est utile */
-  onHint?: (id: HintId, at: Vec3) => void;
+  /** sans `at` : l'invite est au héros, elle le suit */
+  onHint?: (id: HintId, at?: Vec3) => void;
   /** geste réussi pour la première fois depuis le lancement : inutile de l'enseigner */
   onDid?: (id: HintId) => void;
   onEnd?: (next?: { level: LevelId; checkpoint: string }) => void;
@@ -265,13 +266,13 @@ export class GameWorld implements World {
     for (const o of this.occluders) if (this.low(o) && (o.kind === 'box' ? x >= o.x0 && x <= o.x1 && y >= o.y0 && y <= o.y1 : Math.hypot(x - o.x, y - o.y) <= o.r)) z = Math.max(z, o.z1);
     for (const o of this.objects) {
       if (o === skip || !o.visible || (skip && o.pos.z >= skip.pos.z + 1)) continue; const top = this.meta.get(o.uid)?.top, s = shapeOf(this.models, o.model, o.flip);
-      z = Math.max(z, top !== undefined ? (Math.hypot(x - o.pos.x, y - o.pos.y) < s.r ? o.pos.z + top : 0) : (h => (h ? o.pos.z + h : 0))(topAt(this.models, o, x, y)));
+      z = Math.max(z, top !== undefined ? (Math.hypot(x - o.pos.x, y - o.pos.y) < s.r ? o.pos.z + top : 0) : (h => (h ? o.pos.z + h : 0))(bears(this.models, o) ? topAt(this.models, o, x, y) : 0));
     }
     return Math.round(z);
   }
   /** Points du dessus de cet objet où l'on peut en poser un autre, en coordonnées du monde. */
   tops(o: PlacedObject): Vec3[] {
-    const top = this.meta.get(o.uid)?.top, { x, y, z } = o.pos; if (top === undefined) return topsOf(this.models, o).map(q => ({ x: x + q.x, y: y + q.y, z: z + q.z }));
+    const top = this.meta.get(o.uid)?.top, { x, y, z } = o.pos; if (top === undefined) return !bears(this.models, o) ? [] : topsOf(this.models, o).map(q => ({ x: x + q.x, y: y + q.y, z: z + q.z }));
     const r = Math.floor(shapeOf(this.models, o.model, o.flip).r - .1), l: Vec3[] = []; for (let b = -r; b <= r; b += 2) for (let a = -r; a <= r; a += 2) if (Math.hypot(a, b) <= r) l.push({ x: x + a, y: y + b, z: z + top }); return l;
   }
   /** hauteurs d'appui à portée de regard autour d'un point de l'écran */
@@ -359,7 +360,8 @@ export class GameWorld implements World {
   setSolidShadow(id: string, on: boolean, rect: Rect, onFloor: boolean, screenId?: string) { this.beliefs.solid(id, on, rect, onFloor, true, screenId); }
   setLadder(id: string, on: boolean, rect: Rect, screenId?: string) { this.beliefs.solid(id, on, rect, false, false, screenId); }
   setWalkway(id: string, on: boolean, rect: Rect) { this.beliefs.solid(id, on, rect, true, false); }
-  setBelief(id: string, amount: number, rect: Rect, onFloor = false) { this.beliefs.glow(id, amount, rect, onFloor); }
+  setBelief(id: string, amount: number, rect: Rect, onFloor = false, edge?: Edge) { this.beliefs.glow(id, amount, rect, onFloor, edge); }
+  get almost() { return this.beliefs.near.now; }
   threshold(base: number, feeling: 'peur' | 'confiance') { const g = this.grace; return base * (feeling === 'peur' ? 1 + (g < 0 ? .1 : .08) * g : 1 - (g < 0 ? .08 : .1) * g); }
 
   // ═════════ mise en scène ═════════
@@ -452,14 +454,20 @@ export class GameWorld implements World {
     this.puppets.set(id, p); return p;
   }
   removePuppet(id: string) { this.puppets.delete(id); this.echoOwn.delete(id); this.echoGone.delete(id); }
-  private updatePuppets(dt: number) { for (const [id, p] of this.puppets) for (const e of updatePuppet(p, p.echo ? dt : dt * (1 - .7 * this.echoAmount))) if (id !== DOS) this.level.onPuppetEvent?.(this, id, e); }
+  private updatePuppets(dt: number) {
+    for (const [id, p] of this.puppets) {
+      // le temps de ce pas seulement : le lieu reste maître de ses regards
+      const vers = this.beliefs.near.gaze(p); if (vers) p.lookAt = vers; const l = updatePuppet(p, p.echo ? dt : dt * (1 - .7 * this.echoAmount)); if (vers) p.lookAt = undefined;
+      for (const e of l) if (id !== DOS) this.level.onPuppetEvent?.(this, id, e);
+    }
+  }
 
   hushMusic(fade: number) { this.hushed = true; this.deps.audio.music('silence', fade); }
   wakeMusic(fade: number) { if (!this.hushed) return; this.hushed = false; this.deps.audio.music(this.musicId, fade); }
   weigh(delta: number) {
     this.grace = clamp(this.grace + delta, -1, 1); this.heavy = 1.6; this.sfx('choice_low'); this.input.rumble(.25, 0, 500);
   }
-  hint(id: HintId, at?: Vec3) { if (this.level.sansAide) return; const p = this.player; this.deps.onHint?.(id, at ?? { x: p.pos.x, y: p.pos.y, z: p.z + 38 }); }
+  hint(id: HintId, at?: Vec3) { if (!this.level.sansAide) this.deps.onHint?.(id, at); }
   endEpisode(next?: { level: LevelId; checkpoint: string }) { this.player.frozen = true; this.deps.onEnd?.(next); }
   behind(id: string, o: { knocks: number; at?: Vec2 }) { this.back.ask(id, o); }
   trace(name: string, values: number[]) { this.traces.add(name, values); }
@@ -476,8 +484,6 @@ export class GameWorld implements World {
     if (p.hasHelmet && this.bare && !p.helmet && this.hero.speed < 40) this.hint('helmet');
     if (h.target?.kind === 'lamp') { const q = this.lampes.get(h.target.id)!; this.hint('notch', { ...q.at, z: q.at.z + 14 }); }
     if (!l.carried && this.lamp.near && this.hero.speed < 40) this.hint('lantern', { ...l.pos, z: l.pos.z + 18 });
-    // main pleine contre un objet où rien ne se pose : on montre comment ranger pour pouvoir le prendre. Si la pose est bonne, il compose : on se tait
-    if (h.item && h.ghost && !h.ghost.ok && p.bag.includes(null) && this.objects.some(o => this.pickable(o) && dist(o.pos, h.ghost!) < 16)) this.hint('cancel');
     if (h.item && h.ghost?.ok) { const g = { ...h.ghost, z: h.ghost.z + 34 };
       this.hint('rotR', g); this.hint('flip', g); this.hint('use', g); return; }
     const t = h.target, o = t?.kind === 'object' ? this.object(t.uid) : null; if (o) this.hint('use', { ...o.pos, z: o.pos.z + shapeOf(this.models, o.model, o.flip).height + 4 });

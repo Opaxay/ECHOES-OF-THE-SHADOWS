@@ -29,6 +29,8 @@ const CELL = 2;
 const moved = (a: Rect, b: Rect) => a.x !== b.x || a.y !== b.y || a.w !== b.w || a.h !== b.h;
 /** Budget moyen par pas, en µs. Une étape plus chère passe quand même, puis les pas suivants remboursent. */
 const BUDGET = 1000;
+/** Et par pas pour les réponses « presque » : elles ont le temps, le bord d'une ombre se rafraîchit bien assez trois ou quatre fois par seconde. */
+const TREMBLE = 140, WIDE = 2200;
 /** Relire une ombre, et y chercher un pont. */
 const MATCH_COST: Partial<Record<ShapeId, number>> = { echelle: 500 }, READ = 900, BRIDGE_COST = 300;
 /** Une question qu'on n'a pas posée depuis ce nombre de pas n'est plus tenue à jour. */
@@ -43,7 +45,7 @@ function printOf(m: ShadowMask): number { let h = 0; const F = m.faded; for (let
 export class Beliefs {
   /** dernière lecture par question et par lampe : empreinte de l'ombre et ce qu'on y a vu */
   private read = new Map<string, { h: number; r: Match | null }>();
-  private jobs = new Map<string, Job>(); private cursor = 0; private sigs: number[] = []; private credit = 0;
+  private jobs = new Map<string, Job>(); private cursor = 0; private sigs: number[] = []; private credit = 0; private spare = 0; private waited = 0;
   private glows = new Map<string, { amount: number; want: number; rect: Rect; onFloor: boolean; edge?: Edge }>();
   readonly solids = new Map<string, Solid>(); readonly near: Presques;
   /** compte les écrans déplacés : une ombre lue sur l'un d'eux est à relire */
@@ -83,7 +85,7 @@ export class Beliefs {
   private almost(key: string, q: Question): Presque | null {
     const { shape, screen: s, o } = q, rect = wider(q.rect, s), id = 'presque|' + key;
     return this.ask(id, best => {
-      const see = (mask: ShadowMask, tag: string) => { const h = printOf(mask), k = `${id}|${tag}`, old = this.read.get(k), r = !h ? null : old?.h === h ? old.r : rateShape(mask, shape, CELL); this.read.set(k, { h, r }); const m = r && { ...r, x: rect.x + r.x, z: rect.y + r.z }; return { m, k: m ? justesse(m, q) : 0, cost: !h || old?.h === h ? 20 : MATCH_COST[shape] ?? READ }; };
+      const see = (mask: ShadowMask, tag: string) => { const h = printOf(mask), k = `${id}|${tag}`, old = this.read.get(k), r = !h ? null : old?.h === h ? old.r : rateShape(mask, shape, CELL); this.read.set(k, { h, r }); const m = r && { ...r, x: rect.x + r.x, z: rect.y + r.z }; return { m, k: m ? justesse(m, q) : 0, cost: !h || old?.h === h ? 20 : MATCH_COST[shape] ?? WIDE }; };
       const keep = (m: Match, k: number, dim: Presque['dim']) => { if (k > best.score) { best.score = k; best.near = { shape, screen: s.id, x: m.x, z: m.z, w: m.widthPx, h: m.heightPx, k, dim }; } };
       if (!o.sun) return this.lightsOn(s, rect).flatMap(light => { let mask: ShadowMask; return [() => { mask = this.mask({ light, target: { kind: 'wall', y: s.y, rect }, cell: CELL }); return this.castCost(rect); }, () => { const v = see(mask, light.id); if (v.m) keep(v.m, v.k, null); return v.cost; }]; });
       const sun = this.sunOnto(s, rect), [cast, ...erase] = sun.steps; let whole: ReturnType<typeof see> | null = null;
@@ -178,12 +180,12 @@ export class Beliefs {
   }
   update(dt: number) {
     this.sigs = []; this.near.update(dt, (key, q) => this.almost(key, q), r => this.shown(r)); const all = [...this.jobs.values()].filter(j => { const idle = this.w.tick - j.used; if (idle > 90) this.jobs.delete(j.key); return idle <= ASKED && (j.queue !== null || j.sig !== this.signature(j)); });
-    // une seule lecture « presque » par tour de vraies questions : elle ne les retarde presque pas, et le budget reste le même
-    const late = all.filter(j => j.low), list = all.filter(j => !j.low); if (late.length) list.push(late.find(j => j.queue) ?? late[this.w.tick % late.length]!);
-    this.credit = Math.min(BUDGET, this.credit + BUDGET);
+    const late = all.filter(j => j.low), list = all.filter(j => !j.low); this.credit = Math.min(BUDGET, this.credit + BUDGET); this.spare = Math.min(TREMBLE, this.spare + TREMBLE);
     for (let n = list.length; n > 0 && this.credit > 0; n--) {
       const j = list[this.cursor % list.length]!; let c = 0; while (c >= 0 && this.credit > 0) { c = this.advance(j); this.credit -= Math.max(20, c); } if (c < 0) this.cursor++;
     }
+    // une seule à la fois, jusqu'au bout, dans un pas où les vraies questions ne travaillent guère ; ce qu'elle a coûté de trop se rembourse avant la suivante
+    if (late.length && this.spare > 0 && (this.credit > BUDGET / 2 || ++this.waited > 8)) { this.waited = 0; this.spare -= Math.max(20, this.advance(late.find(j => j.queue) ?? late[this.w.tick % late.length]!)); }
     for (const [k, g] of this.glows) { g.amount = damp(g.amount, g.want, g.want > g.amount ? 5 : 7, dt); if (g.want === 0 && g.amount < .01) this.glows.delete(k); }
   }
 

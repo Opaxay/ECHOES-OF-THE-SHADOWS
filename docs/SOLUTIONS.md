@@ -145,6 +145,7 @@ Une seule silhouette, et une seconde issue sans silhouette. Cotes : `lampes.room
 | deux ronds égaux sur les deux marques (x 618 et 662, z 70) | (596, 360) | (686, 360), cran 0 | `cerceau` en (640, 296), de face | lampes de 38 à 52 px de part et d'autre du rond, à 96 px du mur ; ronds à 10 px près en x, 12 en z |
 
 - **Ce qui rate** : une seule lampe (il compte un), lampe plus près que l'autre (il pèse), flamme au cran 1 ou 2 (le rond descend de 14 px ou plus), lampes trop serrées ou trop écartées. Il faut 1,1 s d'ombre juste. La lampe portée à la main compte aussi : sa flamme est basse.
+- **Ce qui répond sans servir** : la grande roue avance d'un cran et revient, le machiniste refait son geste ; la porte verte de la rue est barrée, pour toujours. Salué ou sonné, l'Acteur salue, puis montre le passage de l'est. Dépouillé des quatre morceaux, il ne reste que son chapeau : il tombe, et salue de par terre.
 - **Le machiniste** dit l'état : `treuil` rien, `compte` un rond, `pese` deux ronds différents, `leve_deux` deux ronds égaux mais ailleurs qu'aux marques (il regarde celle qui manque), `treuille` c'est bon.
 - **Rendre** : une chose posée à moins de 11 px de sa craie, de face ou de dos, reprend sa place (`PLACES`). `flags.acteur = 1` et `weigh(+.3)` si les quatre et la lampe (à 13 px de son rond) sont rendus **après** la représentation (`flags.salle` à 1 ou -1). Sinon le drapeau n'existe pas.
 - **Ce qui sort du lieu** : `mannequin`, `cape_theatre`, `perche`, dans le sac. Le `cerceau` et la lampe sont posés au bord du passage à la sortie. État des choses : `cl_<objet>` 0 à sa place, 1 pris, 2 par terre (`_x _y _z _r`) ; lampe `cl_lx cl_ly cl_ln cl_le` ; `cl_vu` : on est déjà allé sur la scène.
@@ -164,9 +165,13 @@ Distances en px au sud de la toile (d) ; `rampe` = la lampe à pied au cran 2 (f
 | `signe` | lever deux fois (la gauche) et frapper deux fois à la porte (la droite), dans l'ordre qu'on veut | | portée | 2,2 s entre deux levers, 1,6 s entre deux coups |
 | `souffle` | sonner, puis lever deux fois **pendant** le souvenir | | portée | 2,6 s entre les deux ; quitté avant, il se redemande |
 
-- **Première issue** (`flags.salle = 1`, `weigh(+.35)`) : poser la lanterne au bord du trou (22 px de côté au plus, moins de 24 px au nord). 1,7 s pour la reprendre. Une lanterne déjà là quand le tableau commence ne compte pas. Elle reste éteinte jusqu'au dessous.
+- **Première issue** (`flags.salle = 1`, `weigh(+.35)`) : poser la lanterne au bord du trou (22 px de côté au plus, moins de 20 px au nord). 1,7 s pour la reprendre. Une lanterne déjà là quand le tableau commence ne compte pas. Elle reste éteinte jusqu'au dessous.
 - **Seconde issue** (`flags.salle = -1`, `weigh(-.3)`) : descendre par la trappe, lanterne en main. Sans la lanterne, ou si le `mannequin` est resté sur scène, il refuse et regarde ce qu'il oublie. `cape_theatre` et `perche` restent au bord. On ne remonte pas.
-- **L'ouest** reste ouvert tant qu'une des trois choses manque, puis de nouveau quand la salle est vide (pour aller les rendre). État : `sl_<objet>`, `sl_rampe`, et la place des ombres gardées `sl_pere sl_fen sl_enf`.
+- **La boîte de la souffleuse** (x 184 à 296, y 320 à 374) redit la consigne depuis le début quand on s'approche ou qu'on sonne, sans s'arrêter tant qu'on est tout près.
+- **La moitié** (`salle.presque.ts`) : une seule des deux ombres juste, ou la fenêtre bien fermée mais éteinte, posée depuis 0,6 s. Un trait turquoise l'entoure, quelques têtes se tournent, la même figure se fige dans la boîte.
+- **Presque** : la salle se penche à proportion (`Presque.note`, 0 à 1). `Conte.lire` reste seul juge. Repères au tableau `soir` : arche seule bien éclairée 0,25 ; flamme dans la baie 0,3 ; fenêtre fermée 0,5 ; flamme à côté du trou 0,9.
+- **Treuil et trappe** avant `souffle` : un cran, la corde tremble, la trappe tressaille, rien ne cède.
+- **L'ouest** reste ouvert tant qu'une des trois choses manque, puis de nouveau quand la salle est vide (pour aller les rendre). Fermé, ou sans la lanterne, il refuse et se retourne vers la lanterne, ou vers la toile s'il l'a en main. État : `sl_<objet>`, `sl_rampe`, et la place des ombres gardées `sl_pere sl_fen sl_enf`.
 - **Ce que la salle a cru** reste sur la toile et l'objet n'a plus d'ombre (`Conte.sans`) ; le pantin retrouve la sienne après le premier souvenir.
 - `tests/salle.test.ts` ; `FINIR=1 npx tsx tools/singe.ts salle 0-9 3`.
 
@@ -222,19 +227,21 @@ Quatre plis dans une seule image, un point de reprise à chacun (`start`, `faill
 - `tests/route.test.ts` ; `FINIR=1 npx tsx tools/singe.ts route 0-9 3`.
 
 ### Épisode 6, lieu 2, le Grand Éteignoir (`src/levels/attelage.ts`)
-Une masse, une file attachée devant elle, et leurs ombres. Un coup de cloche les fait avancer de 56 px (0,35 s de tension, 1,7 s de glissade), de n'importe où ; un coup donné pendant un pas en vaut un de plus. Sept pas en tout. Au soleil, il se défait en 2,3 s. Cotes : `attelage.room.ts` (tout se compte depuis `masse(cran)`).
+Une masse, une file attachée devant elle, et leurs ombres. Un coup de cloche les fait avancer jusqu'au prochain arrêt (`ARRETS`), de n'importe où, par tirées de 56 px (0,35 s de tension, 1,7 s de glissade) : 1, 2, 1, puis 3 d'affilée. Quatre pas en tout, 392 px ; un coup donné pendant un pas en vaut un de plus. Au soleil, il se défait en 2,3 s. Cotes : `attelage.room.ts` (tout se compte en tirées, depuis `masse(cran)`).
 
 | Moment | Ce qu'il faut | Marge |
 |---|---|---|
 | de l'ombre de la masse à celle de la file | sonner, se cacher voilé sans bouger, puis suivre à pas de loup, dans son ombre, celui qui rentre | 270 px sans abri, on en court 207. Il rentre à 28 px/s, on va à 31 ; se tenir de 36 à 70 px au sud de lui ; son ombre fait 30 px de large |
-| le troisième pas (`BUTE`) | l'aiguille arrête la masse tant que le levier (884, 246) n'est pas basculé | le levier est dans l'ombre de la file jusque-là ; on peut le basculer dès qu'on y est |
-| la file | sonner, avancer avec elle, se cacher de celui qui se détache | jamais plus de deux dehors ; le plus proche à plus de 104 px |
-| la sortie | la crête, x 1862 à 1930 | 1,4 s de soleil en marchant depuis le dernier arrêt ; possible un pas plus tôt, en courant |
+| 2e pas, deux tirées | avancer avec l'ombre ; un seul se détache, plutôt derrière nous : s'écarter | il part de plus de 104 px ; caché, moins de 4 s à attendre |
+| l'aiguille (`BUTE`, 3 tirées) | elle retient la masse tant que le levier (884, 246) n'est pas basculé | le levier est dans l'ombre de la file jusque-là ; on peut le basculer dès qu'on y est. Sonner quand même : rien n'avance, et celui qui se détache va fouiller au levier |
+| 3e pas, une tirée | deux se détachent, un de chaque côté : l'un vient le long du rail (y 248), l'autre au bord de l'ombre (y 290). Passer sous le premier, ou au-dessus du second | ils partent de plus de 150 px ; ne pas rester entre les deux |
+| 4e pas, trois tirées | toute la foule se redresse d'un coup ; un homme va et vient en travers du chemin (`POSTE`, x 1560, de y 236 à 292). Passer d'un côté quand il est de l'autre | il s'arrête 1,9 s à chaque bout ; à 64 px, même un pas normal ne s'entend pas. Une fois dépassé, il rentre. Personne en travers si l'on est déjà au-delà de x 1440 |
+| la sortie | la crête, x 1862 à 1930 | 1,4 s de soleil en marchant depuis le dernier arrêt |
 
-- **Celui qui se détache** (`attelage.gardes.ts`) va où l'on a sonné, cherche 3,4 s, rentre. Il sent une lanterne levée ou nue à 58 px, entend un pas à 55 px, un pas de loup à 25. Pris : on se relève à l'ombre, la masse ne recule pas.
+- **Celui qui se détache** (`attelage.gardes.ts`) va où l'on a sonné, cherche 1,9 s, rentre. Pendant qu'il ôte sa sangle (3 s), un pas à moins de 130 px l'attire là où il l'entend. De l'ombre de la masse, c'est toujours quelqu'un qu'on peut suivre : lui seul rentre lentement, trois phalènes dans son ombre. Jamais plus de deux dehors. Il sent une lanterne levée ou nue à 58 px, entend un pas à 55 px, un pas de loup à 25. Pris : on se relève à l'ombre, la masse ne recule pas.
 - **Facultatif** (`flags.vieil_eteigneur = 1`, `weigh(+.35)`), au dernier arrêt, à moins de 50 px de (1776, 292) : pousser sa cloche trois fois (`at_roule`), sonner, frapper trois fois sur les traverses (1782, 271), lever la lanterne deux fois, voiler 0,7 s. Un autre ordre ne fait rien ; s'éloigner de 130 px ou resonner recommence. Passer sans le faire : `-1`, `weigh(-.25)`, au moment de sortir.
 - **Rien ne le demande** : l'ordre des gestes est la frise de la masse, de gauche à droite.
-- État : `at_cran`, `at_aig`, `at_bute`, `at_vu`, `at_ou` (place dans la file), `at_roule`. Points `start`, `masse`, `file`, `tete` : gardés après chaque pas si l'on est à l'ombre, et recalculés d'après `at_cran`.
+- État : `at_cran` (en tirées, 0 à 7 ; une valeur d'une ancienne partie est ramenée à l'arrêt juste avant, `arret()`), `at_aig`, `at_bute`, `at_vu`, `at_ou` (place dans la file), `at_roule`. Points `start`, `masse`, `file`, `tete` : gardés après chaque pas si l'on est à l'ombre, et recalculés d'après `at_cran`.
 - `flags.fonderie` > 0 : deux de plus au premier rang ; sinon leurs sangles pendent, vides.
 - `tests/attelage.test.ts` ; `FINIR=1 npx tsx tools/singe.ts attelage 0-9 3`.
 

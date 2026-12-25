@@ -65,8 +65,8 @@ export type ItemId = 'balle' | 'chaise' | 'cerfvolant' | 'manteau' | 'seau' | 'p
   // épisode 5 : grand cerf-volant (à pendre de face), bobine de fil, petite lampe de veillée
   | 'grand_cerfvolant' | 'bobine' | 'veilleuse';
 export type PropId = 'poupee' | 'panier' | 'patere' | 'tas_puits' | 'brasero' | 'roue' | 'cruche' | 'bougie'
-  // épisode 2 : échelle de couvreur ; barque sur ses tréteaux ; les affaires d'un homme, assemblées debout ; lampe à huile d'appui de fenêtre ; grand manteau et écharpe à la corde à linge
-  | 'echelle_toit' | 'barque' | 'tas_barque' | 'lampe_fenetre' | 'manteau_linge'
+  // épisode 2 : échelle de couvreur ; barque sur ses tréteaux ; les affaires d'un homme, assemblées debout ; lampe à huile d'appui de fenêtre ; grand manteau et écharpe à la corde à linge ; enseigne en forme de poisson
+  | 'echelle_toit' | 'barque' | 'tas_barque' | 'lampe_fenetre' | 'manteau_linge' | 'poisson_tole'
   // le petit tas de la niche, dans la maison
   | 'tas_niche'
   // épisode 3 : la petite cloche ; châle sur un dossier (même place, même cran que la chaise) ; robe et cloche sur leur chariot ; râtelier à éteignoirs ; pans de grille (128 px, pour l'ombre seule)
@@ -157,6 +157,10 @@ export interface RoomDef {
   silences?: SilenceZone[];
   /** zones de cadrage : voir FrameZone. La première qui contient le héros l'emporte */
   frames?: FrameZone[];
+  /** dans une nuit sans lampe, ses couleurs à lui sont multipliées d'autant (défaut 1) ; le lieu peut l'écrire à chaque update : voir src/levels/nuit.ts */
+  clarte?: number;
+  /** la petite cloche pend dans son dos même quand la touche ne la met pas (`hasHelmet` faux) */
+  ceinture?: boolean;
 }
 /**
  * Tant que le héros est dans `rect`, la caméra vise `focus` (un seul axe donné : elle le suit sur l'autre) sans sortir de `bounds`, et l'air glisse vers `ambience`

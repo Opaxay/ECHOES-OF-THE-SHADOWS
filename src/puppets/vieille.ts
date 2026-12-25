@@ -23,6 +23,8 @@ const { cles } = atelier(base), L = CONTACT.lampeVieille, R = CONTACT.rideau;
 // ───────────────────────── JEU ─────────────────────────
 /** les avant-bras croisés sur la pierre, tout le poids dessus */
 const accoudee: PuppetPose = { by: -0.6, bx: -7, bust: 15, dos: 21, cou: 14, tete: 4, c1: 1, c2: 1, t1x: 7.6, t1y: 1.5, t2x: 4.4, t2y: 1.6, a1: 88, a2: 92, o1: 0.14, o2: 0.1 };
+/** des heures ainsi : le buste levé, un coude sur la pierre, la joue dans la main. Penchée de tout son long, on la prenait pour une bête couchée */
+const songeuse: PuppetPose = { ...accoudee, by: 0.2, bx: -7, bust: 6, dos: 17, cou: 16, tete: 7, c2: 0, m2x: 6.2, m2y: 2.2, a2: -10, o2: 0.2, k2: 1 };
 const droite: PuppetPose = { by: 0.8, bx: -4.6, bust: 1, dos: 11, cou: 12, tete: -2, c1: 0, c2: 1, t2x: 5, t2y: 1.5, a2: 95, o2: 0.1 };
 /** la lampe tenue par le pied, contre elle */
 const tient: PuppetPose = { ...droite, lampe: 1, prise: 1, m1x: 11, m1y: -5, a1: 0, o1: 0, k1: 1 };
@@ -30,8 +32,8 @@ const tient: PuppetPose = { ...droite, lampe: 1, prise: 1, m1x: 11, m1y: -5, a1:
 const anims: Record<string, Anim> = {
   // Des années de cette place. Le pouce frotte la pierre, la tête suit quelqu'un, revient. Une fois, elle croit reconnaître un pas.
   attend: cles(13, true, [
-    [0, accoudee], [1.6, { tete: 6 }], [2, { t1x: 8.6 }], [2.5, { t1x: 7.4 }], [3, { t1x: 8.6 }], [3.5, { t1x: 7.6 }], [4.4, { tete: 12, cou: 16 }], [6.2, { tete: 13, cou: 16, bust: 16.4 }], [7, { bust: 15.6, dos: 21, tete: 12 }],
-    [7.35, { tete: -4, cou: 8, bust: 10.5, dos: 17, by: 0.4 }], [9.4, { tete: -5, cou: 8, bust: 11, dos: 17, by: 0.4 }], [10.6, { tete: 8, cou: 15, bust: 16.4, dos: 22, by: -0.8 }], [11.8, { tete: 10 }],
+    [0, songeuse], [1.6, { tete: 8 }], [2, { t1x: 8.6 }], [2.5, { t1x: 7.4 }], [3, { t1x: 8.6 }], [3.5, { t1x: 7.6 }], [4.4, { tete: 13, cou: 18 }], [6.2, { tete: 14, cou: 18, bust: 7.4 }], [7, { bust: 6.6, dos: 17, tete: 12 }],
+    [7.35, { tete: -4, cou: 8, bust: 1, dos: 12, by: 1.2, c2: 1, t2x: 4.4, t2y: 1.6, a2: 92, o2: 0.1 }], [9.4, { tete: -5, cou: 8, bust: 1.6, dos: 12, by: 1.2 }], [10.6, { ...songeuse, tete: 9, bust: 7 }], [11.8, { tete: 10 }],
   ]),
   // La main en visière tremble un peu ; le regard va lentement, sans rien sauter.
   main_en_visiere: cles(7, false, [
@@ -100,11 +102,15 @@ function bras(pl: Plume, c: Corps, n: 1 | 2, l: number) {
   const e = n === 1 ? c.ep1 : c.ep2, k = n === 1 ? c.co1 : c.co2, m = n === 1 ? c.po1 : c.po2;
   pl.membre(e, 2.1, k, 1.9, l); pl.membre(k, 1.8, entre(k, m, 0.72), 1.25, l); pl.membre(entre(k, m, 0.7), 0.85, m, 0.75); pl.main(m, n === 1 ? c.am1 : c.am2, n === 1 ? c.o1 : c.o2, 0.92, l);
 }
-/** Un nez qui a gardé son caractère, une bouche rentrée, un petit menton ; trois cheveux ramassés sur le haut du crâne, et une mèche qui se sauve. */
+/**
+ * Une tête de femme avant tout, à neuf pixels de haut : un crâne bien rond, un gros chignon rond sur l'occiput, et un visage presque plat.
+ * Le nez ne dépasse que d'un pixel ou deux et le menton reste dessous : dès que le bas du visage avance, on voit un museau.
+ */
 function tete(pl: Plume, c: Corps, m: number, ch: Instant['c']) {
   const h = (x: number, y: number) => dans(c.crane, c.aTete, x, y, c.tf), b = surTete(c, ch.chignon!.pts)[1]!;
-  pl.membre(h(-1.6, 2), 1.6, b, 1.2); pl.rond(b, 2);
-  pl.plein([h(0.4, 4.4), h(2.2, 3.8), h(3.2, 2.4), h(3.1, 1), h(5.3, -0.9), h(5, -1.8), h(3.4, -1.9), h(3.6, -2.5 + m * 0.4), h(2.3 - m, -2.9 - m * 0.4), h(3.3 - m * 0.3, -3.5 - 1.6 * m), h(3.9 - m * 0.6, -4.8 - 1.8 * m), h(2 - m * 0.5, -5 - m * 1.4), h(-0.6, -3.2), h(-3, -1.8), h(-4.1, 0.6), h(-3.4, 3), h(-1.2, 4.2)]);
+  pl.membre(h(-2.6, 1.2), 1.7, b, 1.5); pl.rond(b, 2.5);
+  pl.rond(h(-0.4, 1), 3.9);
+  pl.plein([h(0, 4.8), h(2, 4.3), h(3.2, 3), h(3.4, 1.3), h(5, -0.2), h(4.7, -1.1), h(3.4, -1.3), h(3.8, -2 + m * 0.4), h(2.7 - m, -2.4 - m * 0.4), h(3.5 - m * 0.3, -3 - 1.5 * m), h(3 - m * 0.5, -4.2 - 1.7 * m), h(1.4 - m * 0.5, -4.6 - m * 1.3), h(-0.8, -3), h(-2.6, -1)]);
   pl.ligne(surTete(c, ch.meche!.pts));
 }
 /** dessous de la coupe : sur l'appui ou dans sa main */
@@ -113,11 +119,11 @@ function pied(c: Corps, i: Instant): P | null { const q = i.q; return (i.forme ?
 export const vieille = humain({
   hauteur: 30, base, anims, gabarit,
   liens: {
-    chale: { n: 2, l: 4.6, a: -170, suit: 0.5, hz: 1.9, z: 0.4, poids: 0.4 }, chignon: { n: 1, l: 4, a: 0, suit: 1, hz: 3, z: 0.4 }, meche: { n: 3, l: 1.6, a: 0, suit: 0.3, hz: 2, z: 0.3, poids: 0.3 },
+    chale: { n: 2, l: 4.6, a: -170, suit: 0.5, hz: 1.9, z: 0.4, poids: 0.4 }, chignon: { n: 1, l: 4.8, a: 0, suit: 1, hz: 3, z: 0.4 }, meche: { n: 3, l: 1.6, a: 0, suit: 0.3, hz: 2, z: 0.3, poids: 0.3 },
   },
   // le bas du corps n'existe pas : elle s'éloigne en s'enfonçant derrière l'appui, comme on voit d'en bas quelqu'un quitter sa fenêtre
   preparer(q) { q.by = q.by! - 30 * q.loin!; q.f1x = q.f2x = q.bx!; q.f1y = q.f2y = q.by! - 20; },
-  attaches: c => ({ chale: { o: dans(c.nuque, c.aBuste, -4.8, -4.6), parent: c.aBuste }, chignon: { o: dans(c.crane, c.hoche, -1.4, 1.4), parent: c.hoche, a: -40 }, meche: { o: dans(c.crane, c.hoche, -2.6, -1.4), parent: c.hoche, a: -160 } }),
+  attaches: c => ({ chale: { o: dans(c.nuque, c.aBuste, -4.8, -4.6), parent: c.aBuste }, chignon: { o: dans(c.crane, c.hoche, -1.6, 0.6), parent: c.hoche, a: -72 }, meche: { o: dans(c.crane, c.hoche, -2.6, -1.4), parent: c.hoche, a: -160 } }),
   oeil: (c, i) => i.q.loin! < 0.4 && i.q.rid! < 0.8 ? [dans(c.crane, c.aTete, 2.1, 0.7, c.tf)] : [],
   flamme: (c, i) => { const o = pied(c, i); return o && i.q.fl! > 0.05 ? { o: va(o, p(0, 5)), v: i.q.fl! } : null; },
   dessiner,

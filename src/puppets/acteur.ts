@@ -2,7 +2,7 @@
  * L'ACTEUR. Tout en fraise, en plume et en jarret tendu. Il ne marche jamais : il entre en scène.
  * Quoi qu'on lui prenne, il salue quand même.
  *
- * `forme` : la somme des morceaux qu'on lui a PRIS (0 : entier). 1 la tête · 2 le bras de devant · 4 la cape · 8 la canne. À 15, il ne reste que le chapeau, en l'air.
+ * `forme` : la somme des morceaux qu'on lui a PRIS (0 : entier). 1 la tête · 2 le bras de devant · 4 la cape · 8 la canne. À 15, il ne reste que le chapeau : il tombe, et c'est de là, par terre, qu'il salue encore.
  * On change `forme` à l'instant où l'objet part ou revient, puis on joue `se_tate` ou `retrouve` : le geste choisit lui-même le bon morceau.
  * `s_etonne` se tourne tout seul vers `lookAt`, des deux côtés. 'plonge' : le chapeau est au plus bas.
  */
@@ -144,11 +144,16 @@ const perdu = (i: Instant, bits: number, d = 0.5) => { const de = ((i.avant ?? 0
 const a = (i: Instant, bit: number) => !((i.forme ?? 0) & bit);
 
 // ───────────────────────── COUPE ─────────────────────────
-/** le chapeau : sur la tête, tombé sur la fraise, dans la main ; ou tout seul, là où il a toujours été */
+/** Plus rien dessous : un instant encore où il était, puis il tombe. 0 en l'air .. 1 sur les planches */
+const parterre = (i: Instant) => { const seul = i.forme === TOUT, avant = i.avant === TOUT, t = i.depuis ?? 9; return seul ? (avant ? 1 : borne((t - 0.7) / 0.75) ** 2) : avant ? 1 - lisse(0, 0.5, t) : 0; };
+/** le chapeau : sur la tête, tombé sur la fraise, dans la main ; ou tout seul, par terre */
 function coiffe(c: Corps, i: Instant): { o: P; a: number; s: number } {
   const q = i.q, k = perdu(i, TETE, 0.34) * (1 - perdu(i, TOUT, 0.8)), h = borne(q.ch!), sur = dans(c.crane, c.aTete, -0.4, 3.4, c.tf), fr = dans(c.nuque, c.aBuste, 1.4 - q.droit!, 3);
   const main = dans(entre(c.po1, c.po2, q.rempl!), q.cha!, -5.6, -1.2);
-  return { o: entre(entre(sur, fr, k * k), main, h), a: mel(mel(c.aTete, c.aBuste + 17 * (1 - q.droit!), k), q.cha!, h), s: mel(c.tf, 1, Math.max(h, k)) };
+  const o = entre(entre(sur, fr, k * k), main, h), an = mel(mel(c.aTete, c.aBuste + 17 * (1 - q.droit!), k), q.cha!, h), s = mel(c.tf, 1, Math.max(h, k)), g = parterre(i); if (!g) return { o, a: an, s };
+  // il se balance en tombant, rebondit une fois ; et quand l'autre saluerait, il se soulève tout seul
+  const t = i.depuis ?? 9, seul = i.forme === TOUT, bond = seul && t > 1.45 && t < 3 ? 3 * Math.abs(Math.sin((t - 1.45) * 8)) * Math.exp((1.45 - t) * 4) : 0, leve = 0.5 * h * Math.max(0, q.m1y!) + bond, air = seul ? Math.sin(g * Math.PI) : 0;
+  return { o: entre(o, p(2 + 5 * air, 1.6 + leve), g), a: mel(an, 3 * leve - 24 * air, g), s: mel(s, 1, g) };
 }
 const canne = (c: Corps, i: Instant) => { const q = i.q, pied = p(q.kx!, q.ky!), an = mel(angle(c.po2, pied), q.ka!, borne(q.kl!)), h = mel(Math.min(LONG - 4, Math.hypot(c.po2.u - pied.u, c.po2.v - pied.v)), LONG - 14, borne(q.kl!)); return { bas: va(c.po2, dir(an), h), haut: va(c.po2, dir(an), h - LONG) }; };
 

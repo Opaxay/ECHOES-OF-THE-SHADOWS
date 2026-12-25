@@ -9,7 +9,7 @@ import type { Frame, Pixels, PuppetPose } from '../core/types';
 import { borne, mel, pistes, type Cle } from '../puppets/pose';
 import { enveloppe, Plume, robe } from '../puppets/plume';
 import { Calque } from '../puppets/raster';
-import { buste } from '../puppets/humain';
+import { buste, pas } from '../puppets/humain';
 import { corps, dans, entre, p, REPOS, va, type Corps, type Gabarit, type P } from '../puppets/squelette';
 
 export type Quartier = 'fenetres' | 'portes' | 'cloches' | 'bancs';
@@ -92,11 +92,12 @@ function bosse(pl: Plume, n: number, e: number) {
   pl.plein([h(c - 3, 4), h(c - 2.4 + a(11), 10.4), h(c + 1.4, 11.6), h(c + 3.4, 5)]);
 }
 
-const NUIT = [11, 8, 26] as const, OEIL = [92, 214, 206] as const, X = 240, Y = 200;
-function decoupe(c: Calque, yeux: P[]): Frame {
+const NUIT = [11, 8, 26] as const, CHAUD = [236, 164, 96] as const, OEIL = [92, 214, 206] as const, X = 240, Y = 200;
+/** `chaud` : la lampe marche à côté de lui, juste devant ; elle lui fait un fil de lumière. */
+function decoupe(c: Calque, yeux: P[], chaud = false): Frame {
   const s = c.silhouette(), g = Math.min(s.x, X - 1), d = Math.max(s.x + s.w, X + 1), w = d - g, h = Y - s.y, px = (): Pixels => ({ w, h, data: new Uint8ClampedArray(w * h * 4) }), albedo = px(), geo = px(), mat = px();
   const met = (x: number, y: number, c: readonly [number, number, number], lueur: number) => { const i = (y * w + x) * 4; albedo.data.set([...c, 255], i); geo.data.set([128, 128, h - 1 - y, 255], i); mat.data.set([lueur, 0, 0, 255], i); };
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (s.plein(x + g, y + s.y)) met(x, y, NUIT, 0);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (s.plein(x + g, y + s.y)) { const bord = chaud && (!s.plein(x + g + 1, y + s.y) || !s.plein(x + g, y + s.y - 1)); met(x, y, bord ? CHAUD : NUIT, bord ? 150 : 0); }
   for (const o of yeux) met(Math.floor(X + 0.5 + o.u) - g, Math.floor(Y - o.v) - s.y, OEIL, 220);
   c.vider(); return { surface: { albedo, geo, mat }, ax: X - g, ay: h - 1 };
 }
@@ -119,3 +120,23 @@ function peindre(): Rang[] {
 let garde: Promise<Rang[]> | undefined;
 /** Tous, découpés une seule fois. */
 export const chargerRangs = (): Promise<Rang[]> => (garde ??= Promise.resolve().then(peindre));
+
+/** Un petit qui ne s'est pas recouché : il court à côté de la lampe, la sienne à la main. `mains` : où il la tient, px depuis ses pieds. */
+export interface Coureur { images: Frame[]; mains: { x: number; z: number }[] }
+/** 0 à 5 : la course ; puis debout, ramassé au bord, en l'air, il trébuche. */
+export const COURSE = { pas: 6, debout: 6, ramasse: 7, saute: 8, tombe: 9 } as const;
+const POSES: readonly PuppetPose[] = [
+  { bx: 0, by: 14, bust: 2, dos: 3, cou: 4, tete: -8, f1x: 1.8, f2x: -1.8, m1x: 4.4, m1y: -4 }, { bx: -2, by: 9.4, bust: 34, dos: 12, cou: -16, tete: -8, f1x: 2.6, f2x: -3, m1x: 5.4, m1y: -4, m2x: -4, m2y: -5 },
+  { bx: 0, by: 14.4, bust: 14, dos: 2, cou: -4, tete: -10, f1x: 7.4, f1y: 2.4, f1a: -10, f2x: -8, f2y: 3.4, f2a: 40, m1x: 6, m1y: 2, m2x: -6, m2y: 1 }, { bx: 2, by: 9, bust: 58, dos: 8, cou: -22, tete: -14, f1x: -4, f2x: -8, f2y: 3, f2a: 50, m1x: 7, m1y: 1.6, m2x: 5, m2y: 1 },
+];
+function peindreCoureur(): Coureur {
+  const c = new Calque(), pl = new Plume(c), g: Habit = { quartier: 'portes', coiffe: 'boucles', bas: 'manteau', large: 0.95, haut: 1, petit: true }, mains: Coureur['mains'] = [];
+  const images = Array.from({ length: COURSE.pas + POSES.length }, (_, k): Frame => {
+    const q: PuppetPose = { ...base, couv: 0, m2x: 0, m2y: -9 }; if (k < COURSE.pas) { const f = k / COURSE.pas, s = Math.sin(f * Math.PI * 2); Object.assign(q, { by: 13.6, bust: 15, dos: 4, cou: -4, tete: -6, m1x: 5 + s, m1y: -3.4, m2x: 1 + 6 * s, m2y: -6 - 1.5 * s }); pas(f, q, 6.6, 4, { bob: 1.4, appui: 0.42, centre: -0.6 }); } else Object.assign(q, POSES[k - COURSE.pas]);
+    pl.viser({ x: X + 0.5, y: Y, ux: 1, uy: 0, vx: 0, vy: -1, peur: 0, t: 0, h: 30 }); const o = corps(q, PETIT, 0.5); profil(pl, g, o, 0); mains.push({ x: Math.round(o.po1.u + 2), z: Math.round(o.po1.v) });
+    return decoupe(c, [2.2, -0.2].map(x => dans(o.crane, o.aTete, x, 0.6)), true);
+  });
+  return { images, mains };
+}
+let coureur: Promise<Coureur> | undefined;
+export const chargerCoureur = (): Promise<Coureur> => (coureur ??= Promise.resolve().then(peindreCoureur));

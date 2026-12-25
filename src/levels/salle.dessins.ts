@@ -60,9 +60,9 @@ export const FLAMMES: Record<'grande' | 'petite', readonly Frame[]> = (() => {
   const faire = (l: readonly string[]): Frame => { const w = l[0]!.length, h = l.length, s = vide(w, h); l.forEach((q, y) => { [...q].forEach((c, x) => { const v = C[c]; if (v) met(s, x, y, v[0], 0, 0, h - 1 - y, v[1]); }); }); return { surface: s, ax: w >> 1, ay: h - 1 }; };
   return {
     grande: [
-      ['....r....', '....r....', '....o....', '...ro....', '...ooo...', '..rooor..', '..oOOoo..', '.roOOOor.', '.oOOWOOo.', '.oOWWWOo.', '.oOWWWOo.', '..oOWOo..', '...omo...', '....m....'],
-      ['...r.....', '....r....', '...ro....', '...oor...', '..rooo...', '..oooor..', '..ooOOo..', '.roOOOor.', '.oOOWOOo.', '.oOWWWOo.', '.oOWWWOo.', '..oOWOo..', '...omo...', '....m....'],
-      ['.........', '.....r...', '....or...', '....oo...', '...oooor.', '..roooo..', '..ooOOor.', '.roOOOoo.', '.oOOWOOo.', '.oOWWWOo.', '.oOWWWOo.', '..oOWOo..', '...omo...', '....m....'],
+      ['.....r.....', '.....r.....', '.....o.....', '....ro.....', '....oo.....', '...roor....', '...oooo....', '..rooOor...', '..ooOOoo...', '.rooOOOor..', '.ooOOOOoo..', '.oOOWWOOor.', 'roOOWWWOoo.', 'ooOWWWWOoo.', 'roOWWWWOor.', '.ooOWWOoo..', '..roOmOo...', '.....m.....', '.....m.....'],
+      ['...........', '......r....', '.....r.....', '.....o.....', '.....or....', '....roo....', '....ooor...', '...rooOo...', '...ooOOor..', '..rooOOoo..', '..oOOOOoor.', '.roOOWWOoo.', '.ooOWWWOoor', '.ooOWWWWOoo', '.roOWWWWOor', '..ooOWWOoo.', '...oOmOor..', '.....m.....', '.....m.....'],
+      ['....r......', '...........', '....r......', '....or.....', '....oo.....', '...rooo....', '...oooor...', '..rooOoo...', '..ooOOOor..', '.rooOOOoo..', '.ooOOOOOor.', '.oOOWWOOoo.', 'roOWWWWOoo.', 'ooOWWWWOoo.', 'roOWWWWOor.', '.ooOWWOoo..', '..roOmOo...', '.....m.....', '.....m.....'],
     ].map(faire),
     petite: [['...r...', '...o...', '..ooo..', '..oOo..', '.oOOOo.', '.oOWOo.', '.oOWOo.', '..omo..'], ['..r....', '..oo...', '..ooo..', '.ooOo..', '.oOOOo.', '.oOWOo.', '.oOWOo.', '..omo..'], ['....r..', '...oo..', '..ooo..', '..oOoo.', '.oOOOo.', '.oOWOo.', '.oOWOo.', '..omo..']].map(faire),
   };

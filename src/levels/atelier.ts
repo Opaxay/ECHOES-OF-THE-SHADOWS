@@ -6,11 +6,11 @@
  */
 import type { PlacedObject, SfxId, Vec2 } from '../core/types';
 import { VOL } from '../art/models/grenier';
-import type { Level, Ronde, Script, World } from './api';
+import type { Level, Ronde, RondeDef, Script, World } from './api';
 import { Bras, Fil, Porte } from './atelier.dessins';
 import { Petite } from './atelier.petite';
 import { ATELIER, PLAN as P } from './atelier.room';
-import { ALLURE } from './grenier.allure';
+import { ALLURE, pencher } from './grenier.allure';
 import { pendant } from './seuil.echos';
 
 const S = ATELIER.spawn;
@@ -29,7 +29,7 @@ const loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
 export default function atelier(): Level {
   /** il vient s'agenouiller ; s passées à genoux ; ce qu'il y reste encore après un simple appui */
   let vient = false, genou = 0, bref = 0;
-  let w!: World, elle!: Petite, fil!: Fil, porte!: Porte, bras!: Bras, lui: Ronde | null = null, cerf: PlacedObject | null = null, bobine: PlacedObject | null = null, parti = false, assis = 0, tinte = 0;
+  let w!: World, elle!: Petite, fil!: Fil, porte!: Porte, bras!: Bras, lui: Ronde | null = null, cerf: PlacedObject | null = null, bobine: PlacedObject | null = null, parti = false, suivie: RondeDef, penche = false, assis = 0, tinte = 0;
   /** ce qui se passe une fois qu'elle dort : silence, il se lève, elle appelle, il revient ; puis plus rien ne bouge */
   let nuit: 'non' | 'silence' | 'part' | 'appel' | 'reste' | 'vide' = 'non', t = 0, la: Vec2 = { x: 0, y: 0 };
   /** le cerf-volant au bout de son fil : écart et vitesse, px */
@@ -45,9 +45,11 @@ export default function atelier(): Level {
 
   // ───── sa lampe ─────
   const ronde = () => {
-    lui = w.ronde({ ...LAMPE, path: TOUR, from: 0, pauses: [{ at: P.seuil, seconds: SOIR.seuil }, { at: P.chemin.length - 1, seconds: SOIR.dehors }, { at: TOUR.length - 1 - P.seuil, seconds: .5 }, { at: ASSIS, seconds: SOIR.assis, bend: true }],
+    lui = w.ronde(suivie = { ...LAMPE, path: TOUR, from: 0, pauses: [{ at: P.seuil, seconds: SOIR.seuil }, { at: P.chemin.length - 1, seconds: SOIR.dehors }, { at: TOUR.length - 1 - P.seuil, seconds: .5 }, { at: ASSIS, seconds: SOIR.assis, bend: true }],
       onReach: i => { if (i === ASSIS) asseoir(); }, onEnd: () => { assis = 0; lui!.seek(0); }, onRestart: () => { assis = 0; } }); lui.seek(lui.length - 1);
   };
+  /** On a touché sa lampe pendant qu'il passe : la même réponse que dans les rangs. */
+  function* toucher(): Script { const l = lui!; penche = true; yield* pencher(w, l, suivie, () => lui === l); penche = false; }
   const asseoir = () => { assis = .001; tinte = 0; };
   /** Il s'est rassis, et cette fois il ne se relèvera pas. */
   function rester(path: readonly Vec2[], depuis?: number) { assis = 0; lui = w.ronde({ ...LAMPE, path: [...path], bell: false, ...(depuis !== undefined ? { from: depuis } : {}), pauses: [{ at: path.length - 1, seconds: 1e6, bend: true }], onReach: i => { if (i === path.length - 1) asseoir(); } }); }
@@ -133,7 +135,7 @@ export default function atelier(): Level {
       p.pos = { ...(S[cp] ?? S.start!) }; p.facing = donne ? 'e' : 'n'; w.camera.bounds = { x: 0, y: 0, w: P.w, h: P.h }; vol.haut = donne ? 0 : P.cerf.haut;
       if (!a('grand_cerfvolant')) cerf = w.addObject('grand_cerfvolant', { ...P.cerf, z: vol.haut }, 0, 0, { pickable: donne }); if (!a('bobine')) bobine = w.addObject('bobine', donne ? { ...P.roule, z: 0 } : { x: P.crochets[1]!.x + 1, y: P.lit.y1 - 4, z: P.lit.z + 1 }, 4, 0, { pickable: donne });
       if (bobine && !donne) bobine.castsShadow = false; // posée là, son ombre tomberait pile sur la main qui la tient
-      w.hotspots.push({ id: 'main', x: 250, y: 180, r: 52, enabled: true, hint: true, hold: 'kneel' }, { id: 'cerf', x: P.cerf.x, y: P.cerf.y + 4, r: 34, enabled: !donne }, { id: 'porte', x: P.porte.x, y: P.mur + 6, r: 34, enabled: false });
+      w.hotspots.push({ id: 'main', x: 250, y: 180, r: 52, enabled: true, hint: true, hold: 'kneel' }, { id: 'cerf', x: P.cerf.x, y: P.cerf.y + 4, r: 34, enabled: !donne }, { id: 'porte', x: P.porte.x, y: P.mur + 6, r: 34, enabled: false }, { id: 'flamme', x: 0, y: 0, r: 20, enabled: false });
       elle = new Petite(w, { donne, dort }, { donne: rendre, dort: dormir }); fil = new Fil(w, !donne, !!cerf && !!bobine); porte = new Porte(w); bras = new Bras(w); if (dort) { nuit = 'reste'; rester([ALLER[1]!, ALLER[0]!], 30); } else ronde();
       w.audio.music('atelier', 5);
     },
@@ -142,11 +144,12 @@ export default function atelier(): Level {
       fil.update(dt, (cerf?.pos.z ?? 0) + VOL.z, elle.main, P.lit.z + 10); souffler(); if (nuit !== 'non' && nuit !== 'vide') veiller(dt);
       // il l'a vue lutter : tant qu'elle ne dort pas vraiment, il ne se relève plus
       if (l && assis > 0 && nuit === 'non') { l.halted = elle.etat === 'tient' && elle.repos > .45; }
+      const f = point('flamme'); f.enabled = !!l && nuit === 'non' && !assis && !penche && l.power > .6 && loin(l.at, lit) > 60; if (l) { f.x = l.at.x; f.y = l.at.y; }
       const libre = elle.donne && degagee(), q = point('porte'); if (libre && !q.enabled && !w.flags.dos_camp && !elle.tenue) w.behind('camp', { knocks: 1 }); q.enabled = libre;
     },
     onUse(_, id) {
       if (id === 'main') { if (!vient) w.run(venir()); }
-      else if (id === 'cerf') tirer(); else if (id === 'porte' && !parti) w.run(sortir());
+      else if (id === 'flamme') { if (!penche) w.run(toucher()); } else if (id === 'cerf') tirer(); else if (id === 'porte' && !parti) w.run(sortir());
     },
     onRelease(_, id) { if (id !== 'main' || vient) return; if (genou < K.bref && !bouge()) bref = K.bref - genou; else lacher(); },
     onPick(_, o) {

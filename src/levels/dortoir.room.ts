@@ -130,6 +130,8 @@ const LUMIERES: Light[] = [
   ...TACHES.map((t, i): Light => ({ id: `jour${i}`, pos: { x: t.x, y: t.y + 14, z: 46 }, radius: 170 + t.w * .9, color: [.42, .68, 1], intensity: .62 * t.force, flicker: 0, castsShadow: false })),
   { id: 'poele', pos: { x: P.poele.x, y: P.poele.y + 24, z: 10 }, radius: 132, color: [1, .42, .16], intensity: .8, flicker: .28, castsShadow: true },
   { id: 'sous_porte', pos: { x: (P.porte.x0 + P.porte.x1) / 2, y: P.nord + 9, z: 3 }, radius: 62, color: [1, .36, .13], intensity: .62, flicker: .3, castsShadow: false },
+  // la porte par où l'on vient d'entrer laisse passer un peu de la nuit bleue de la nef
+  { id: 'seuil_nef', pos: { x: V.axe, y: V.sud - 4, z: 44 }, radius: 170, color: [.42, .68, 1], intensity: .5, flicker: 0, castsShadow: false },
   { id: 'fonderie', pos: { x: V.axe, y: V.nord + 6, z: 34 }, radius: 330, color: [1, .43, .17], intensity: .95, flicker: .2, castsShadow: true },
 ];
 
@@ -146,6 +148,10 @@ const OCCULTEURS: Occluder[] = [
 
 /** La porte de bronze barre son passage tant que le niveau garde ce polygone dans `solids`. */
 export const PORTE_CLOSE: Vec2[] = box(P.porte.x0 - 2, P.nord - 8, P.porte.x1 + 2, P.nord + 5);
+/** Et l'arche de la forge, tant que celui qui la garde ne s'est pas effacé. */
+export const ARCHE_GARDEE: Vec2[] = box(V.arche.x0 - 2, V.nord - 14, V.arche.x1 + 2, V.nord + 12);
+/** Deux bouts de chaîne pendent encore des arcs, à hauteur de main (leur image : dortoir.dessins.ts). */
+export const CHAINES: readonly Vec2[] = [{ x: P.ouest + P.arc.pile + 5, y: 841 }, { x: P.est - P.arc.pile - 3, y: 657 }];
 
 const solides = (): Vec2[][] => {
   const N = P.nord + 4, p = P.porte, c = P.cloison, out: Vec2[][] = [

@@ -60,8 +60,8 @@ const anims: Record<string, Anim> = {
     [0.5, SOUS1], [1.05, { '1y': 7.6, '1b': 0.2 }], [1.25, { '1y': 7 }], [1.5, { '1a': 9 }], [1.8, { '1a': 0 }],
     [1.6, SOUS2], [1.95, { '2y': 4, '2x': 34 }], [2.1, { '2x': 34, '2y': 4 }], [2.25, { '2y': 8, '2x': 31 }], [2.4, { '2y': 4, '2x': 28 }], [2.55, { '2y': 8, '2x': 26 }], [2.7, { '2y': 4, '2x': 24, '2a': 0 }],
     // l'un regarde en haut, l'autre en bas
-    [3, { '2a': -14, '1a': 0, '1b': 0.2 }], [3.2, { '1a': 12, '1b': 0 }], [3.6, { '2y': 4, '2x': 24, '2a': -14 }], [3.75, { '2y': 2.6, '1a': 12 }], [4.05, { '2x': 18, '2y': 19, '2a': 4 }], [4.35, { '2x': 9, '2y': 27.6, '1a': 0, '1y': 7 }], [4.5, { '2y': 24.8, '2a': 0, '1y': 6, '1b': 0.7 }], [4.8, { '1y': 7, '2y': 25.6, '2b': 0 }], [5.1, { '2b': 0.62 }],
-    [9.2, { '1y': 7, '2y': 25.6, '2x': 9, '1b': 1, '2b': 0.62, '1a': 0, '2a': 0 }], [9.9, { '1y': 7, '2y': 25.6, '2x': 9 }], [10.55, { ...SOUS1, ...SOUS2, '2x': 9 }], [10.6, { '2x': 10 }],
+    [3, { '2a': -14, '1a': 0, '1b': 0.2 }], [3.2, { '1a': 12, '1b': 0 }], [3.6, { '2y': 4, '2x': 24, '2a': -14 }], [3.75, { '2y': 2.6, '1a': 12 }], [4.05, { '2x': 18, '2y': 19, '2a': 4 }], [4.35, { '2x': 9, '2y': 27.6, '1a': 0, '1y': 7 }], [4.5, { '2y': 24.8, '2a': 0, '1y': 6, '1b': 0.7 }], [4.8, { '1y': 7, '2y': 25.6, '2b': 0 }], [5.1, { '1b': 1, '2b': 0.7 }], [6.4, { '1b': 1, '2b': 0.7 }], [6.8, { '1b': 0.1, '2b': 0.1 }],
+    [9.2, { '1y': 7, '2y': 25.6, '2x': 9, '1b': 0.1, '2b': 0.1, '1a': 0, '2a': 0 }], [9.9, { '1y': 7, '2y': 25.6, '2x': 9 }], [10.55, { ...SOUS1, ...SOUS2, '2x': 9 }], [10.6, { '2x': 10 }],
   ], { evts: [{ t: 4.45, nom: 'perche' }], plus: (t, q) => { const k = lisse(5, 5.4, t) * (1 - lisse(6.3, 6.7, t)), a = 5 * k * Math.sin((t - 5) * 5); q['1a'] = q['1a']! + a; q['2a'] = q['2a']! + a; q['2x'] = q['2x']! + a * 0.24; } }),
 
   // Côte à côte. Le petit s'en va, de plus en plus petit. Il se retourne une fois. Il est tout petit, là-bas, et il y reste. Puis il n'y en a plus qu'un.
@@ -145,10 +145,10 @@ const FAIRE: Record<Figure, (pl: Plume, h: Trait, m: Main) => void> = {
   poi(pl, h, { s }) { pl.plein([h(-2, -1), h(-3.2, 1.4), h(-3, 4.8), h(-1.4, 6), h(2.2, 5.8), h(3.4, 4), h(3.2, 1.2), h(2, -1)], 90); for (const x of [-1.4, 0.3, 2]) pl.ajour(h(x, 4.4), 90 * s); },
   ind(pl, h, { s }) { FAIRE.poi(pl, h, { s } as Main); pl.membre(h(-1.2, 4), 1.15 * s, h(-1.4, 11.6), 0.85 * s, 100); pl.membre(h(-2.2, 1.6), 1.1 * s, h(-5.4, 4.6), 0.85 * s); },
   ouv(pl, h, { s }) { pl.plein([h(-2, -1), h(-2.9, 4), h(2.9, 4), h(2, -1)], 80); for (const [x, u, v] of [[-2.2, -4, 9], [-0.8, -1.4, 10.8], [0.8, 1.2, 10.8], [2.2, 3.6, 9.2]] as const) pl.membre(h(x, 3.4), 0.95 * s, h(u, v), 0.75 * s); pl.membre(h(-2, 1), 1.1 * s, h(-5.6, 4.4), 0.8 * s); },
-  // le petit théâtre à la taille d'une main : son toit rond, sa tablette, et le grand jour au milieu. Éteint, on ne voit pas au travers ; éclairé, la clarté vient d'en bas, là où ça brûle
+  // le petit théâtre à la taille d'une main : son toit rond, sa tablette, et le grand jour au milieu. Éteint, il est noir ; éclairé, la clarté reste autour de ce qui brûle, et les coins restent sombres : c'est la flamme qu'on voit
   cad(pl, h, { o }) {
     const [x, z0, z1] = FENETRE; pl.plein([h(-11, 0), h(-11, 4), h(-13, 4), h(-13, 6), h(-10.6, 6), h(-10.6, 17), h(-8.6, 20.4), h(-4.4, 22), h(-3.4, 24), h(3.4, 24), h(4.4, 22), h(8.6, 20.4), h(10.6, 17), h(10.6, 6), h(13, 6), h(13, 4), h(11, 4), h(11, 0)]);
-    pl.jour(h(-x, z0), h(x, z1), (u, v) => mel(46, 255 * borne(1.24 - 0.62 * Math.hypot(1.2 * (u - 0.5), v - 0.3)), o));
+    pl.jour(h(-x, z0), h(x, z1), (u, v) => mel(30, 190 * borne(1.2 - 1.5 * Math.hypot(u - 0.5, 0.8 * (v - 0.36))) + 34, o));
   },
 };
 /** le jour du petit théâtre : demi-largeur, bas, haut */

@@ -10,7 +10,7 @@ export const M = {
   brique: mat('140f24 2a1e3a 46304c 64465a 866068 a88078'), pin: mat('24182c 4a3040 78504c a4745a cc9c70 ecc890'), chene: { ramp: R2.chene, dither: .4 } as Mat, poutre: { ramp: R2.poutre, dither: .4 } as Mat,
   plancher: mat('180f20 30202e 50343e 744e4c 98705c bc967a'), lin: mat('3c3248 6a5a66 988478 c0aa8c dcccaa f4ead0'), corde: mat('2c1c2c 5c4040 906a4c c09a64 e4c88c fff0c0'), fer: { ramp: R2.fer, dither: .3 } as Mat,
   velours: mat('12081c 2c0f2a 541c36 822c3e ac444c d87060'), or: mat('4a2c30 8a5634 c8903e f0c860 fff0b0', { dither: .3 }), nuit: mat('10122c 1e2650 32427a 5068a0 86a0c4 c8dcdc'), sapin: mat('0e2030 1a3c48 2e605c 549070 94b87c d8dc98'),
-  sarcelle: mat('101a30 1c3044 2e4c58 4a6e70 74968a acc4a8'), rose: mat('341c38 6a3854 a45c6c d48c84 f0c0a0 fff0d0'), suie: { ramp: R2.suie, dither: .4 } as Mat, craie: mat('6a6480 948ea0 bcb8bc dcdacc f8f4e4'),
+  sarcelle: mat('101a30 1c3044 2e4c58 4a6e70 74968a acc4a8'), rose: mat('341c38 6a3854 a45c6c d48c84 f0c0a0 fff0d0'), mer: mat('0e1a38 1c3a62 2e6488 5494a8 90c4c4 e0ece0'), suie: { ramp: R2.suie, dither: .4 } as Mat, craie: mat('6a6480 948ea0 bcb8bc dcdacc f8f4e4'),
 };
 export const mur = (m: Mat): Mat => ({ ...m, screen: 1 });
 
@@ -39,15 +39,16 @@ function chassisDos(d: Deco, x0: number, x1: number, y: number, h: number, sd: n
   for (let z = 8; z < h - 6; z++) for (let x = x0 + 5; x < x1 - 5; x++) { const k = fbm(x * .05 + sd, z * .045, sd, 3); if (k > .56 && Math.abs(z - mi) > 3) d.tint(x, y - z, c, Math.min(.8, .22 + (k - .56) * 1.2)); }
   for (let z = 1; z <= h; z++) d.put(x1, y - z, M.pin, .28, .8, 0, z);
 }
-/** Un châssis tourné vers nous : une maison de carton et son cyprès. La fenêtre y a été découpée ; il n'en reste que le trou. */
+/** Un châssis tourné vers nous : la mer. Trois rangs de vagues de carton, qu'on faisait aller et venir derrière un bateau. Aucun trou, aucune porte : rien à y chercher. */
 function chassisFace(d: Deco, x0: number, x1: number, y: number, h: number) {
-  const w = x1 - x0; d.under(x0, x1, y - 3, y + 1, .45, 4);
-  d.face(y, x0, x1, 0, h, M.rose, (x, z) => {
-    const u = x - x0, toit = h - 18 - Math.abs(u - w * .42) * .55, cyp = 15 - Math.abs(z - 34) * .16; if (z > toit + 9) return null;
-    if (u > w - 20 && Math.hypot((u - (w - 10)) / 9, Math.max(0, z - 26) / 46) < 1 && z > 5) { const q = Math.hypot(u - (w - 13), (z - 40) * .3) / cyp; return { m: M.sapin, t: .66 - q * .4 + (noise(x * .5, z * .3, 6) - .5) * .4 }; }
-    if (z > toit) return { m: M.velours, t: .56 + ((u + (z & 3)) % 6 === 0 ? -.24 : 0) + (z > toit + 7 ? .2 : 0) };
-    if (u >= 14 && u < 34 && z > 38 && z <= 62) { const b = Math.min(u - 14, 33 - u, z - 39, 62 - z); return b < 2 ? { m: M.pin, t: .66 - b * .2 } : { m: M.suie, t: .1 }; }
-    if (z < 5) return { m: M.sapin, t: .4 + (noise(x * .6, z, 4) - .5) * .5 }; const j = z % 9 === 0 || (u + (z / 9 | 0) * 7) % 16 === 0; return .58 + (fbm(x * .08, z * .08, 41) - .5) * .4 - (j ? .16 : 0) + (u < 3 ? .1 : 0);
+  d.under(x0, x1, y - 3, y + 1, .45, 4);
+  for (const [k, sommet, pas, dec] of [[0, h - 12, 21, 4], [1, h * .56, 25, 15], [2, h * .27, 21, 9]] as const) d.face(y - 4 + k * 2, x0, x1, 0, h, M.sapin, (x, z) => {
+    // une crête qui se casse : elle monte doucement, puis retombe d'un coup en crochet
+    const u = (((x - x0 + dec) % pas) + pas) % pas / pas, crete = sommet + 11 * (u < .72 ? smooth(0, .72, u) : 1 - smooth(.72, 1, u) * 1.1) - 4, bas = crete - z; if (bas < 0) return null;
+    if (u > .74 && u < .9 && bas > 2 && bas < 5 && z > sommet) return null;
+    const ligne = Math.abs((bas + 3 * Math.sin(u * 6.28)) % 13 - 6.5) < 1, bois = x - x0 < 2 || x1 - 1 - x < 2;
+    if (bas < 3) return { m: M.chaux, t: .74 - bas * .06, nz: .3 }; if (bois) return { m: M.pin, t: .5 };
+    return { m: M.mer, t: [.42, .56, .7][k]! - smooth(0, 34, bas) * .16 + (ligne ? .12 : 0) + (fbm(x * .07, z * .07, 41 + k) - .5) * .24 };
   });
 }
 export function chassis(d: Deco) {

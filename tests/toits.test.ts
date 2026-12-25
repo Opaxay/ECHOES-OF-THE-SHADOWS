@@ -31,7 +31,16 @@ describe('les toits', { timeout: 120_000 }, () => {
     expect(cache(2)).toBe(true); expect(monte(2)).toBeCloseTo(HAUT, 0); r.wait(.3); expect(w.checkpointId).toBe('coursive'); expect(sort()).toBe(true); expect(gone).toEqual(['cour:start']); expect(vide()).toBe(true); expect(saves.map(s => s.checkpoint)).toEqual(['start', 'toit', 'coursive']);
   });
   it('les deux autres cordes ne mènent pas en haut', () => {
-    for (const i of [1, 3]) { const { r, w, cache, monte } = start('toit', ['drap']); expect(r.use('corde' + i)).toBe(true); r.wait(1); expect(cache(i), `corde ${i}`).toBe(true); const z = monte(i); expect(z, `corde ${i}`).toBeLessThan(i === 1 ? 4 : 45); if (i === 3) expect(z).toBeGreaterThan(25); r.wait(1); expect(w.checkpointId).toBe('toit'); expect(w.player.z).toBeLessThan(HAUT - 20); }
+    for (const i of [1, 3]) { const { r, w, cache, monte } = start('toit', ['drap']); expect(r.use('corde' + i)).toBe(true); r.wait(1); expect(cache(i), `corde ${i}`).toBe(i === 3); const z = monte(i); expect(z, `corde ${i}`).toBeLessThan(i === 1 ? 4 : 45); if (i === 3) expect(z).toBeGreaterThan(25); r.wait(1); expect(w.checkpointId).toBe('toit'); expect(w.player.z).toBeLessThan(HAUT - 20); }
+  });
+  it('sous la corde du haut l\'ombre pend en l\'air : elle tombe et se défait, et on le voit chaque fois', () => {
+    const { r, w, log, croit, pousse } = start('toit', ['drap']); r.use('corde1'); r.wait(1); const c = CORDES[0]!, o = w.extraSprites.find(s => s.x === Math.round(c.axe) && s.y === c.y + 2)!, z0 = o.z!, n = () => log.filter(l => l.includes('beam')).length;
+    r.walkTo(c.axe - 6, c.y + 11, { near: 2 }); r.press('veil', true); for (let k = 0; k < 2; k++) { const a = n(); expect(r.until(() => n() > a, 12)).toBe(true); expect(o.z).toBe(0); expect(o.alpha).toBe(1); expect(croit()).toBe(false); r.wait(1); expect(o.alpha).toBe(0); expect(n()).toBe(a + 1); }
+    r.press('veil', false); r.wait(4); expect(o.z).toBe(z0); pousse(0, -1, 2); expect(w.player.z).toBe(0);
+  });
+  it('rien ne se prend, ne se tend ni ne se frappe pendant le souvenir', () => {
+    for (const prend of [false, true]) { const { r, w, log } = start(); if (prend) { expect(r.use('drap')).toBe(true); r.wait(5); } r.walkTo(160, 335); r.ring(); expect(r.until(() => w.inEcho, 2)).toBe(true); r.wait(1);
+      for (const [x, y] of [[247, 314], [376, 314]] as const) { r.walkTo(x, y, { seconds: 6 }); for (let k = 0; k < 4; k++) { r.tap('use'); r.wait(.4); expect(w.hotspots.some(h => h.enabled)).toBe(false); } } expect(w.inEcho).toBe(true); if (!prend) expect(log.some(l => l.includes('sheet_off'))).toBe(false); expect(w.flags.toits_drap).toBe(prend ? 0 : 1); }
   });
   it('on redescend et on remonte, et le dernier pas ne rate jamais', () => {
     const { w, pousse } = start('coursive', [], { toits_vu: 2, toits_drap: 3, toits_haut: 1 }); pousse(-1, 0, 1); const rate: number[] = [];

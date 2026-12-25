@@ -20,6 +20,19 @@ export const TRAINE = [[5, 9], [10, 14], [15, 19], [20, 23], [20, 23.6]].map(([l
   return u < demi! * (.6 + .4 * Math.sin(Math.min(1, v * 1.5) * Math.PI / 2)) + Math.sin(y * .9 + x * .15 + k) * 1.1 ? { c: NUIT } : null;
 }, true));
 
+/** L'ombre d'une personne de la travée jouée, sur ce qui reste du plancher : `k` de 0 à 4 elle s'étend, à 4 elle porte. Bord à bord avec sa voisine ; un côté libre s'arrête net sur l'eau, et sa lisière se voit de loin. */
+const OMBRE: RGB = [17, 12, 36], LISIERE: Point = { c: [150, 226, 222], e: .75 }, dalles = new Map<number, Frame>();
+export function dalle(k: number, gauche: boolean, droite: boolean): Frame {
+  const id = k * 4 + (gauche ? 2 : 0) + (droite ? 1 : 0), g = dalles.get(id); if (g) return g; const [l, demi] = ([[5, 8], [10, 13], [15, 18], [19, 21], [26, 22]] as const)[k]!;
+  const bord = (u: number, y: number) => { const libre = u < 0 ? gauche : droite; return (k < 4 ? demi * Math.sqrt(1 - (y / l) ** 2) : libre ? demi - 1 - ((y * 7 + (u < 0 ? 3 : 0)) % 5 > 2 ? 1 : 0) - (y >> 3) % 2 : 99) - Math.abs(u + .5); };
+  const f = image(48, 26, (x, y) => { const u = x - 24; if (y >= l || u < -22 || u > 21) return null; const d = bord(u, y); if (d < 0) return null; return k === 4 && (d < 1.4 || y === 20) ? LISIERE : { c: OMBRE }; }, true); dalles.set(id, f); return f;
+}
+/** L'eau qui remue en bas, renvoyée sur la cloison : seulement là où personne ne se lève, il n'y a plus rien devant elle. Des rides lentes qui montent, seize instants. */
+export const REFLETS = Array.from({ length: 16 }, (_, n) => { const t = n / 16 * Math.PI * 2; return image(44, 44, (x, y) => {
+  const z = 43 - y, u = (x - 21.5) / 22, k = (1 - u * u) * (1 - z / 46), v = Math.sin(z * .52 - t + Math.sin(x * .24 + t) * .9 + Math.sin(x * .11 + 2) * 1.6), plein = Math.sin(x * .37 + z * .8 + Math.cos(t) * 2);
+  return v > 1.02 - .2 * k && plein > .35 - 1.1 * k ? { c: [104, 196, 198], e: .2 + .45 * k, z } : null;
+}); });
+
 // ───── le registre géant : une double page, 46 × 32 ─────
 export const PAGE = { w: 46, h: 32 } as const;
 /**

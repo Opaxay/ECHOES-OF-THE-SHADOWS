@@ -38,12 +38,15 @@ export class Presque {
   /** Deux figures : la première vaut la moitié ; la seconde, d'autant plus qu'elle est à sa place auprès de l'autre. */
   private paire(id: 'sur_les_epaules' | 'grand_et_petit') {
     const d = SCENES[id], l = [...this.lus].map(([lampe, q]) => ({ lampe, ...q })).sort((a, b) => b.net - a.net || b.h - a.h), [a, b] = l; this.note = a ? .5 * borne((a.net - .5) * 2) : 0;
-    if (a && b && a.net >= 1 && b.net >= 1) { const [g, p] = a.h >= b.h ? [a, b] : [b, a], H = g.h; this.note = .5 + .5 * borne(1 - hors(p.h / H, d.size) / .4 - hors(Math.abs(p.x - g.x) / H, d.side) / .9 - hors((p.z - g.z) / H, d.foot) / .7); }
+    if (a && b && a.net >= 1 && b.net >= 1) { const [g, p] = a.h >= b.h ? [a, b] : [b, a], H = g.h; this.note = .7 + .3 * borne(1 - hors(p.h / H, d.size) / .4 - hors(Math.abs(p.x - g.x) / H, d.side) / .9 - hors((p.z - g.z) / H, d.foot) / .7); }
+    else if (a && b && a.net >= 1) this.note += .2 * b.net;
     const pose = l.filter(q => q.net >= 1 && !this.portee(q.lampe)).sort((p, q) => q.h - p.h)[0]; this.moitie = pose ? { x: pose.x - pose.w / 2, y: pose.z, w: pose.w, h: pose.h } : null;
   }
   /** Un jour bien fermé vaut la moitié, même éteint ; le reste, c'est la flamme qui s'en approche. */
   private fenetre(lampes: readonly Light[]) {
-    this.note = 0; this.moitie = null;
+    const debout = (id: string) => this.w.objects.find(o => o.model === id && o.castsShadow && o.flip === 0)?.pos, arche = debout('cape_theatre'), bas = debout('perche'), dans = (p: { x: number; y: number }, d: number) => !!arche && Math.abs(p.x - arche.x) < 16 && Math.abs(p.y - arche.y) < d;
+    // l'idée compte avant l'ombre : une flamme dans la baie, un bas qui la ferme
+    this.note = (lampes.some(l => dans(l.pos, 24)) ? .3 : 0) + (bas && dans(bas, 20) ? .12 : 0); this.moitie = null;
     for (const [lampe, q] of this.lus) {
       if (q.net <= 0) continue; const loin = Math.min(99, ...lampes.filter(l => l.id !== lampe).map(l => { const f = onScreen(l.pos, G.nord); return Math.hypot(Math.max(0, Math.abs(f.x - q.x) - q.w / 2), Math.max(0, q.z - f.z, f.z - q.z - q.h)); }));
       const n = .5 * q.net + (q.net >= 1 ? .5 : .25) * q.net * borne(1 - loin / 70); if (n > this.note) this.note = n;
@@ -54,12 +57,12 @@ export class Presque {
 }
 
 function figure(m: ShadowMask): Omit<Lu, 'cle'> { const r = rateShape(m, 'marionnette', CELL); return r ? { net: borne(r.score / SHAPES.marionnette.threshold), x: CADRE.x + r.x, z: r.z, w: r.widthPx, h: r.heightPx } : RIEN; }
-/** Le plus grand jour que l'ombre entoure. Fermé de tous côtés et à la bonne taille : 1. Ouvert par le bas, ou trop petit : à moitié. */
+/** Le plus grand jour que l'ombre entoure. Fermé de tous côtés et à la bonne taille : 1. Ouvert par le bas, ou trop petit : moitié au plus. */
 function jour(m: ShadowMask): Omit<Lu, 'cle'> {
   const { w, h, bits } = m, haut = new Int16Array(w).fill(-1), gauche = new Int16Array(h).fill(w), droite = new Int16Array(h).fill(-1);
   for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) if (bits[r * w + c]) { haut[c] = r; gauche[r] = Math.min(gauche[r]!, c); droite[r] = c; }
   // à l'abri : de l'ombre au-dessus, à gauche et à droite
-  let best = RIEN, c0 = -1, n = 0, r0 = h, r1 = 0; const fin = (c1: number) => { if (n * CELL * CELL > 24 * 18 * .6 && c1 - c0 > 7) { const q = { x: CADRE.x + (c0 + c1) / 2 * CELL, z: r0 * CELL, w: (c1 - c0) * CELL, h: (r1 - r0 + 1) * CELL }; if (q.w * q.h > best.w * best.h) best = { net: .5, ...q }; } c0 = -1; n = 0; r0 = h; r1 = 0; };
+  let best = RIEN, c0 = -1, n = 0, r0 = h, r1 = 0; const fin = (c1: number) => { if (n * CELL * CELL > 48 && c1 - c0 > 3) { const q = { x: CADRE.x + (c0 + c1) / 2 * CELL, z: r0 * CELL, w: (c1 - c0) * CELL, h: (r1 - r0 + 1) * CELL }; if (q.w * q.h > best.w * best.h) best = { net: .25 + .25 * borne(n * CELL * CELL / (24 * 18)), ...q }; } c0 = -1; n = 0; r0 = h; r1 = 0; };
   for (let c = 0; c < w; c++) { let k = 0; for (let r = 0; r < haut[c]!; r++) if (!bits[r * w + c] && gauche[r]! < c && droite[r]! > c) { k++; r0 = Math.min(r0, r); r1 = Math.max(r1, r); } if (k > 3) { if (c0 < 0) c0 = c; n += k; } else if (c0 >= 0) fin(c); } if (c0 >= 0) fin(w - 1);
   if (!best.net) return best;
   // le même oeil que celui qui jugera, avec une flamme supposée au milieu

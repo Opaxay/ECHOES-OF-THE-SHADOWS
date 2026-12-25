@@ -2,12 +2,16 @@
  * LE DORTOIR. On nous prend, on nous borde. Puis il faut traverser une nef pleine de dormeurs en ne marchant que pendant que l'heure sonne.
  * Vérité et solutions du lieu : docs/SPOILERS_HISTOIRE.md, épisode 3, lieu 1. Cotes : dortoir.room.ts. Ce qu'entendent les dormeurs : dortoir.dormeurs.ts.
  */
-import type { DrawSprite, MusicId, RGB, SfxId, Vec2 } from '../core/types';
+import type { DrawSprite, Light, MusicId, SfxId, Vec2 } from '../core/types';
 import type { Level, Script, Watcher, World } from './api';
-import { chargerPieces, type Pieces } from './dortoir.dessins';
+import { Bloque } from './bloque';
+import { Cape, CAPE } from './cape';
+import { CHAINE, chaine, chargerPieces, enMains, gravure, tinte, type Pieces } from './dortoir.dessins';
 import { Dormeurs } from './dortoir.dormeurs';
 import { voeu } from './dortoir.echos';
-import { DORTOIR, DORTOIR_SPRITES as SPRITES, LITS, PIEGES, PLAN, PORTE_CLOSE, RAMPE_GEO, VEST } from './dortoir.room';
+import { Portier } from './dortoir.portier';
+import { ARCHE_GARDEE, CHAINES, DORTOIR, DORTOIR_SPRITES as SPRITES, LITS, PIEGES, PLAN, PORTE_CLOSE, RAMPE_GEO, TACHES, VEST } from './dortoir.room';
+import { Nuit } from './nuit';
 import { pendant } from './seuil.echos';
 
 const S = DORTOIR.spawn, P = PLAN, PAS = 1 / 60;
@@ -21,16 +25,17 @@ const PALIERS = [{ id: 'seuil', y: 1452, lit: null }, { id: 'jour', y: 1310, lit
 const COUVERTURE = SPRITES.couverture.at, PIED: Vec2 = { x: 134, y: 1494 }, SEUIL_PORTE = SPRITES.porte.at;
 /** Du chevet à sa place, en trois coups de trois pas : on le regarde faire depuis l'oreiller. */
 const RETOUR: Vec2[] = [{ x: 198, y: 1512 }, { x: 266, y: 1514 }, { x: P.placeE, y: 1514 }];
-/** Jusqu'où il étend la main quand il se penche (`penche_ecoute`), px. */
-const BRAS = 42;
+const BRAS = CAPE.bras;
 const borne = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)), loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
+/** Dans une tache de jour, on se voit bien assez. */
+const jour = (q: Vec2) => (TACHES.some(o => Math.abs(q.x - o.x) < o.w / 2 && Math.abs(q.y - o.y) < o.h / 2) ? 1 : 0);
 /** Le mur de la chambre arrête les bruits. */
 const chambre = (q: Vec2) => q.y > P.cloison.y - 8 && q.x < 488;
 /** Écart d'un point à une chaîne tombée. */
 const ecart = (q: Vec2, l: readonly Vec2[]) => Math.min(...l.slice(1).map((b, i) => { const a = l[i]!, dx = b.x - a.x, dy = b.y - a.y, k = borne(((q.x - a.x) * dx + (q.y - a.y) * dy) / (dx * dx + dy * dy), 0, 1); return loin(q, { x: a.x + dx * k, y: a.y + dy * k }); }));
 
 export default function dortoir(): Level {
-  const salle = { ...DORTOIR, solids: [...DORTOIR.solids, PORTE_CLOSE] };
+  const salle = { ...DORTOIR, solids: [...DORTOIR.solids, PORTE_CLOSE, ARCHE_GARDEE] }, nuit = new Nuit(salle);
   let w!: World, geants!: Dormeurs, images: Pieces | null = null, ou: 'rampe' | 'nef' | 'vestiaire' = 'nef', musique = '', occupe = false, t = 0;
   /** couché : le meuble est un obstacle, et le coeur l'en repousserait */
   let allonge: Vec2 | null = null;
@@ -43,9 +48,12 @@ export default function dortoir(): Level {
   /** dans chaque salle, notre premier coup à contretemps ne fait que les remuer */
   let prevenu = false;
   /** la porte : crans gagnés, image montrée, frisson */
-  const porte = { crans: 0, k: 0, s: null as DrawSprite | null }; let bourdon: DrawSprite | null = null, cloche = 0;
+  const porte = { crans: 0, k: 0, /** de combien on pèse dessus en marchant contre elle */ poids: 0, plainte: 0, s: null as DrawSprite | null }; let bourdon: DrawSprite | null = null, cloche = 0;
   /** la couverture : sur nous, ou là où nous l'avons laissée */
   let laine: { id: 'couverture' | 'grande_couverture'; i: number; at: Vec2 } | null = null, tissu: DrawSprite | null = null;
+  /** ce qui répond sans servir : la vieille cloche fendue qui chauffe la salle, et les bouts de chaîne qui pendent */
+  let cape!: Cape, portier: Portier | null = null, bloque!: Bloque, braise = 0, poele: Light | undefined; const trait: DrawSprite = { frame: gravure[0]!, x: P.poele.x, y: P.poele.y + 11, alpha: .8 };
+  const pend = CHAINES.map(at => ({ at, elan: 0, t: 0, tire: 0, s: { frame: chaine[CHAINE.repos]!, ...at } as DrawSprite }));
   const bols = PIEGES.filter(g => g.at).map(g => ({ at: { ...g.at! }, r: g.r, tombe: false, s: null as DrawSprite | null }));
 
   const jouer = (id: MusicId, fondu: number) => { if (musique !== id) { musique = id; w.audio.music(id, fondu); } };
@@ -60,7 +68,7 @@ export default function dortoir(): Level {
   function sonner(force = 1) {
     const p = w.player, dedans = ou === 'nef', B = P.bourdon; heure.depuis = 0; heure.elan = dedans ? 1 : 0;
     if (ou === 'rampe') { w.audio.sfx('hour', { gain: .12 + .3 * borne((p.pos.x - 560) / 400, 0, 1) }); if (barrage?.state === 'dort') barrage.anim = 'salue'; return; }
-    couvrir(); w.audio.sfx('hour', { gain: force * (dedans ? borne(1.15 - (p.pos.y - B.y) / 2200, .55, 1) : 1), rate: dedans ? 1 : .96 });
+    couvrir(); braise = Math.max(braise, dedans ? .5 : 0); w.audio.sfx('hour', { gain: force * (dedans ? borne(1.15 - (p.pos.y - B.y) / 2200, .55, 1) : 1), rate: dedans ? 1 : .96 });
     if (!dedans) { w.ping({ x: VEST.axe, y: VEST.sud - 12, z: 60 }, .8, { reach: 760, speed: 900 }); return; }
     // elle part de sous la voûte : de là-haut, le poêle et les dormeurs ne cachent presque rien de l'allée
     w.ping({ x: B.x, y: B.y + 18, z: 420 }, 1, { reach: 2200, speed: 2300 }); w.ripple(P.flaque, .8);
@@ -95,12 +103,22 @@ export default function dortoir(): Level {
   /** On sort du lit quand on veut. La couverture, elle, n'est pas d'accord. */
   function* petitLit(): Script {
     // parti sans sa cloche : cette fois il la trouve dans son lit
-    const sans = !w.player.hasHelmet; if (sans) prendreCloche(); border(true); yield .5; w.run(w.fade(0, 1.2)); yield 1; yield* debout(2); if (sans) w.checkpoint('casque');
+    const sans = !w.player.hasHelmet; if (sans) prendreCloche(); border(true); yield .5; w.run(w.fade(0, 1.2)); yield 1; yield* debout(2); if (sans) { occupe = w.player.frozen = true; yield* presenter(); occupe = w.player.frozen = false; w.checkpoint('casque'); }
   }
   function* debout(allure: number): Script {
     const p = w.player; attente = 0; yield () => { attente += PAS; if (attente > 3 && attente - PAS <= 3) w.hint('move'); return envie || attente > 14; };
     p.anim = 'lit_reveil'; p.animSpeed = allure; yield 2 / allure; son('sheet_off', p.pos, .3, .8); yield 2.8 / allure; son('sheet_off', p.pos, .55); yield 1.8 / allure; for (const q of [.3, .24]) { son('step_stone', S.leve!, q); yield .4 / allure; } yield .3 / allure;
     allonge = null; placer(S.leve!); p.anim = null; p.animSpeed = 1; p.facing = 's'; p.frozen = occupe = false; defaire(); w.sketch('borde');
+  }
+  /** Ce qu'il vient de prendre, il le regarde : il la lève vers nous, elle tinte, il la passe dans son dos. */
+  function* presenter(): Script {
+    const p = w.player, s: DrawSprite = { frame: enMains[0]!, x: p.pos.x, y: p.pos.y + 5, z: 36 }, eclat: Light = { id: 'cloche_vue', pos: { x: p.pos.x, y: p.pos.y + 18, z: 50 }, radius: 70, color: [1, .92, .78], intensity: 0, flicker: 0, castsShadow: false };
+    const montre = (k: number) => { s.frame = enMains[Math.round(k * (enMains.length - 1))]!; s.z = 36 + 5 * k; eclat.intensity = 1.5 * k; };
+    p.facing = 's'; p.anim = 'helm_on'; p.animSpeed = 1; son('cape', p.pos, .5); yield .12; p.animSpeed = 0; w.extraSprites.push(s); w.lights.push(eclat);
+    try {
+      yield* pendant(.35, k => { montre(k * (2 - k)); }); yield .25; son('bell', p.pos, .3, 1.6); yield* pendant(1.3, k => { s.frame = tinte[2 + Math.round(2 * (1 - k) * Math.sin(k * 26))]!; }); yield .15; yield* pendant(.25, k => { montre(1 - k); });
+    } finally { w.extraSprites = w.extraSprites.filter(o => o !== s); w.lights = w.lights.filter(l => l !== eclat); }
+    p.animSpeed = -1; son('cape', p.pos, .6); yield .11; p.anim = null; p.animSpeed = 1;
   }
   function* grandLit(y: number): Script {
     const p = w.player; border(false, y); yield .4; w.run(w.fade(0, 1.1)); yield .9; attente = 0; yield () => { attente += PAS; return envie || attente > 14; };
@@ -140,18 +158,18 @@ export default function dortoir(): Level {
     garde.anim = 'idle'; garde.cap = Math.PI; yield 1.4; garde.state = 'dort'; garde.anim = 'dort_debout'; retour = null;
   }
   function prendreCloche() { const p = w.player; w.removeObject(cloche); const h = w.hotspots.find(q => q.id === 'casque'); if (h) h.enabled = false; p.hasHelmet = true; w.flags.dortoir_cloche = 1; }
-  /** On la prend ; c'est au joueur de la mettre : le coeur lui montre la touche. */
+  /** On la prend, on voit ce que c'est ; c'est au joueur de la mettre : le coeur lui montre la touche. */
   function* ramasser(): Script {
-    const p = w.player; occupe = p.frozen = true; p.facing = Math.abs(PIED.x - p.pos.x) > 8 ? (PIED.x > p.pos.x ? 'e' : 'w') : PIED.y > p.pos.y ? 's' : 'n'; p.anim = 'pick'; yield .35; son('item_take', PIED); prendreCloche(); yield .35; p.anim = null; p.frozen = occupe = false; w.checkpoint('casque');
+    const p = w.player; occupe = p.frozen = true; p.facing = Math.abs(PIED.x - p.pos.x) > 8 ? (PIED.x > p.pos.x ? 'e' : 'w') : PIED.y > p.pos.y ? 's' : 'n'; p.anim = 'pick'; yield .35; son('item_take', PIED); prendreCloche(); yield .35; yield* presenter(); p.frozen = occupe = false; w.checkpoint('casque');
   }
 
   // ───── la nef ─────
   function meubler() {
-    if (w.hotspots.length) return; w.hotspots.push({ id: 'porte', x: SEUIL_PORTE.x, y: P.nord + 6, r: 34, enabled: !w.flags.dortoir_porte, hint: true });
+    if (w.hotspots.length) return; w.hotspots.push({ id: 'porte', x: SEUIL_PORTE.x, y: P.nord + 6, r: 34, enabled: !w.flags.dortoir_porte, hint: true }, { id: 'poele', x: P.poele.x, y: P.poele.y + 10, r: 36, enabled: true }, ...CHAINES.map((q, i) => ({ id: `chaine${i}`, x: q.x, y: q.y + 2, r: 28, enabled: true })));
     if (!w.player.hasHelmet) { cloche = w.addObject('cloche_petite', { ...PIED, z: 0 }, 0, 0, { pickable: false }).uid; w.hotspots.push({ id: 'casque', ...PIED, r: 26, enabled: true, hint: true }); }
   }
   function entrerNef() {
-    ou = 'nef'; meubler(); geants.vider(); geants.leger = 1; geants.ajouter(...LITS.filter(l => l.dort || l.id === 'garde').map(l => ({ id: l.id, ...l.place, cap: l.cote < 0 ? 0 : Math.PI }))); garde = geants.tous.find(v => v.id === 'garde')!;
+    ou = 'nef'; portier?.partir(); portier = null; meubler(); geants.vider(); geants.leger = 1; geants.ajouter(...LITS.filter(l => l.dort || l.id === 'garde').map(l => ({ id: l.id, ...l.place, cap: l.cote < 0 ? 0 : Math.PI }))); garde = geants.tous.find(v => v.id === 'garde')!;
     jouer('dortoir', 4); if (sonneur) w.watchers.splice(w.watchers.indexOf(sonneur), 1); sonneur = geant('sonneur', { x: P.axe, y: 203 }, Math.PI / 2); sonneur.anim = 'sonneur_attend';
   }
   function* renverser(b: (typeof bols)[number]): Script {
@@ -164,35 +182,71 @@ export default function dortoir(): Level {
     for (const b of bols) if (!b.tombe && loin(p.pos, b.at) < b.r) w.run(renverser(b));
     if (gronde <= 0 && PIEGES.some(g => g.trace && ecart(p.pos, g.trace) < g.r)) { gronde = .5; son('chain', p.pos, .7); if (heure.couvert <= 0) geants.choc(p.pos, 230, 1); }
   }
-  /** Elle ne cède que sous l'heure : à découvert elle gronde, et retombe. Un appui fait pendant la poussée en vaut une autre, jugée à l'instant où il a été fait. */
+  /** Elle ne cède que sous l'heure : à découvert elle gronde, et retombe. Un appui fait pendant la poussée en vaut une autre, jugée à l'instant où il a été fait. Tenir, c'est rester arc-bouté : sans un bruit, jusqu'au coup suivant, et elle cède encore. */
   function* pousser(): Script {
-    const p = w.player, x0 = p.pos.x, y0 = p.pos.y; let sous: boolean | null = heure.couvert > .1; occupe = p.frozen = true; p.facing = 'n'; yield* pendant(.12, k => { p.pos.x = x0 + (SEUIL_PORTE.x - x0) * k; p.pos.y = y0 + (S.porte!.y - y0) * k; });
+    const p = w.player, x0 = p.pos.x, y0 = p.pos.y, tient = () => w.input.held('use'); let sous: boolean | null = heure.couvert > .1, pris: Watcher | undefined; occupe = p.frozen = true; porte.poids = 0; p.facing = 'n'; yield* pendant(.12, k => { p.pos.x = x0 + (SEUIL_PORTE.x - x0) * k; p.pos.y = y0 + (S.porte!.y - y0) * k; });
     while (sous !== null) {
-      const de = porte.crans * 4, cede = sous, encore = (s: number, f: (k: number) => void) => pendant(s, k => { f(k); if (w.input.pressed('use')) sous = heure.couvert > .1; }); sous = null; p.anim = null; yield 0; p.anim = 'push_rotate'; w.ping({ ...SEUIL_PORTE, z: 40 }, .6);
+      const de = porte.crans * 4, cede = sous, encore = (s: number, f: (k: number) => void) => pendant(s, k => { f(k); if (w.input.pressed('use')) sous = heure.couvert > .1; }); sous = null; p.anim = null; p.animSpeed = 1; yield 0; p.anim = 'push_rotate'; w.ping({ ...SEUIL_PORTE, z: 40 }, .6);
       if (cede) {
         porte.crans++; w.cover(1.1); w.audio.sfx('bronze_push', { ...SEUIL_PORTE, takes: porte.crans < 3 ? [1, 2] : [3] }); w.camera.shake(1, .3); yield* encore(.85, k => { porte.k = de + 4 * k * (2 - k); }); w.burst('dust', { x: SEUIL_PORTE.x, y: P.nord + 4, z: 40 }, 8);
         if (porte.crans >= 3) { ouvrir(); break; }
       } else { w.audio.sfx('gate', { ...SEUIL_PORTE, rate: .62 }); if (geants.debout.length < 3) geants.choc(SEUIL_PORTE, 340, 3); yield* encore(.7, k => { porte.k = de + 1.4 * Math.sin(k * Math.PI); }); }
+      if (sous !== null || !tient()) continue;
+      p.anim = null; yield 0; p.anim = 'push_rotate'; let u = 0; const repos = porte.crans * 4;
+      while (tient() && heure.couvert <= .1 && !pris) { u += PAS; if (u > .25) p.animSpeed = 0; porte.k = repos + Math.min(1, u * 3); if (u % 2.6 < PAS) { son('gate', SEUIL_PORTE, .16, .5); w.burst('dust', { x: SEUIL_PORTE.x, y: P.nord + 4, z: 30 }, 2); } pris = geants.debout.find(v => loin(v.pos, p.pos) < 26); yield 0; }
+      p.animSpeed = 1; if (pris) break; if (tient()) sous = true; else porte.k = repos;
     }
-    p.anim = null; p.frozen = occupe = false;
+    p.anim = null; p.animSpeed = 1; p.frozen = occupe = false; if (pris) w.run(capture(pris));
+  }
+  /** Marcher contre elle ne l'ouvre pas, mais elle le sent : elle rentre d'un rien, elle geint, elle fait de la poussière. Trop bas pour réveiller qui que ce soit. */
+  function peser(dt: number) {
+    const p = w.player, contre = !w.flags.dortoir_porte && w.input.move.y < -.35 && p.pos.y < P.nord + 14 && Math.abs(p.pos.x - SEUIL_PORTE.x) < 34; porte.plainte -= dt;
+    if (contre && porte.poids === 0) { p.anim = 'push_rotate'; p.animSpeed = 1; if (porte.plainte <= 0) { porte.plainte = 2.6; son('gate', SEUIL_PORTE, .24, .5); w.burst('dust', { x: SEUIL_PORTE.x, y: P.nord + 4, z: 34 }, 4); } }
+    if (!contre && porte.poids > 0 && p.anim === 'push_rotate') { p.anim = null; p.animSpeed = 1; }
+    porte.poids = contre ? Math.min(1, porte.poids + dt * 4) : 0; if (porte.poids >= 1) p.animSpeed = 0; porte.k = porte.crans * 4 + 1.3 * porte.poids;
   }
   function ouvrir() { porte.crans = 3; porte.k = 12; w.flags.dortoir_porte = 1; const i = salle.solids.indexOf(PORTE_CLOSE); if (i >= 0) salle.solids.splice(i, 1); const h = w.hotspots.find(q => q.id === 'porte'); if (h) h.enabled = false; }
+
+  // ───── ce qui répond sans servir ─────
+  /** Le vieux bronze fendu n'a plus sa voix : une note fausse, et les braises qui remontent. Alors on voit au travers ce qu'un petit y a gravé. */
+  function repondre(gain: number) { braise = 1; son('bell_cracked', P.poele, gain, .8); w.burst('ember', { x: P.poele.x, y: P.poele.y + 12, z: 14 }, 9); }
+  function* toucher(id: string): Script {
+    const p = w.player, q = id === 'poele' ? null : pend[+id.slice(-1)]!, at = q?.at ?? P.poele, dx = at.x - p.pos.x; occupe = true;
+    yield* bloque.forcer('push_rotate', q || Math.abs(dx) < 16 ? (p.pos.y > at.y ? 'n' : 's') : dx > 0 ? 'e' : 'w', () => {
+      if (q) { q.tire = .16; son('chain', at, .8, 1.1); w.burst('dust', { ...at, z: CHAINE.h }, 5); } else repondre(.55);
+      // rien d'assez fort pour les éveiller : les plus proches remuent, et l'on sait ce que coûte un bruit
+      if (heure.couvert <= 0) geants.choc(at, 150, 0);
+    }, null, () => occupe); occupe = false;
+  }
+  function vivre(dt: number) {
+    braise = Math.max(0, braise - dt / 3.4); const k = braise * braise * (3 - 2 * braise); trait.frame = gravure[Math.round(5 * k)]!; if (poele) poele.intensity = .8 + .9 * k;
+    for (const q of pend) { q.t += dt; if (q.tire > 0) { if ((q.tire -= dt) <= 0) { q.elan = 1; q.t = 0; } } else q.elan = Math.max(0, q.elan - dt / 3.5); q.s.frame = chaine[q.tire > 0 ? CHAINE.tiree : CHAINE.repos + Math.round(4 * q.elan * q.elan * Math.sin(q.t * 5.4))]!; }
+  }
+
   function nef(dt: number) {
-    const p = w.player, y = p.pos.y; if (p.hasHelmet) pieges(dt); if (occupe) return;
+    const p = w.player, y = p.pos.y; if (p.hasHelmet) pieges(dt); if (occupe) return; peser(dt); cape.update(geants.tous);
     // sans sa cloche, on ne sort pas du lit : il nous y remet, et nous la met
     if (!p.hasHelmet) { if (y < 1486 && p.pos.x > 250) w.run(capture(garde)); return; }
+    // la première fois qu'on passe près d'un dormeur à découvert, il se penche sur nous : la cape, l'immobilité, et il ne trouve rien
+    if (!w.flags.dortoir_cape && y < 1500 && p.pos.x > 236 && heure.couvert <= 0 && geants.calme) { const v = geants.tous.filter(q => q.state === 'dort' && loin(q.pos, p.pos) < 124 && chambre(q.pos) === chambre(p.pos)).sort((a, b) => loin(a.pos, p.pos) - loin(b.pos, p.pos))[0]; if (v) { w.run(effleurer(v)); return; } }
     // une étape n'est gagnée que si tout dort derrière nous : on ne traverse pas la nef de main en main
     const rang = PALIERS.filter(q => y < q.y).length - 1; if (rang > palier && geants.calme) { palier = rang; w.checkpoint(PALIERS[palier]!.id); }
     if (!corbeau && y < 1010 && y > 850) { corbeau = true; w.crow(DORTOIR.guet!, { perched: true, z: DORTOIR.guet!.z, seconds: 60 }); }
     if (w.flags.dortoir_porte && y < 168) w.run(passer());
   }
 
+  function* effleurer(v: Watcher): Script { const p = w.player; w.flags.dortoir_cape = 1; occupe = p.frozen = true; p.vel.x = p.vel.y = 0; yield* cape.montrer(v); p.frozen = occupe = false; }
+
   // ───── le vestiaire ─────
   function* passer(): Script { const p = w.player; occupe = p.frozen = true; p.facing = 'n'; p.anim = 'walk'; const y = p.pos.y; w.run(w.fade(1, .5)); yield* pendant(.6, k => { p.pos.y = y - 12 * k; }); p.anim = null; entrerVestiaire(); placer(S.vestiaire!); w.camera.snap(); w.checkpoint('vestiaire'); w.prepare('fonderie'); yield .5; w.run(w.fade(0, .9)); yield .3; p.frozen = occupe = false; }
   /** De l'autre côté on l'entend encore une fois, mal. Puis plus du tout. */
-  function entrerVestiaire() { ou = 'vestiaire'; geants.vider(); geants.leger = 2.2; if (sonneur) w.watchers.splice(w.watchers.indexOf(sonneur), 1); sonneur = null; geants.ajouter(...VEST.places.map(q => ({ id: q.id, x: q.x, y: q.y, cap: q.cote < 0 ? 0 : Math.PI }))); heure.marche = false; heure.depuis = 3; dernier = 2.4; gestes = 0; agite = 0; prevenu = false; jouer('silence', 4); }
+  function entrerVestiaire() { ou = 'vestiaire'; geants.vider(); geants.leger = 2.2; if (sonneur) w.watchers.splice(w.watchers.indexOf(sonneur), 1); sonneur = null; geants.ajouter(...VEST.places.map(q => ({ id: q.id, x: q.x, y: q.y, cap: q.cote < 0 ? 0 : Math.PI }))); heure.marche = false; heure.depuis = 3; dernier = 2.4; gestes = 0; agite = 0; prevenu = false; jouer('silence', 4); portier?.partir(); portier = new Portier(w, !!w.flags.dortoir_tete, { glas: couvrir, ouvre: accueilli }); if (portier.ouvert) accueilli(); }
+  /** Il s'est effacé : la forge est ouverte. */
+  function accueilli() { w.flags.dortoir_tete = 1; const i = salle.solids.indexOf(ARCHE_GARDEE); if (i >= 0) salle.solids.splice(i, 1); }
   function vestiaire(dt: number) {
-    const p = w.player; if (dernier > 0 && (dernier -= dt) <= 0) sonner(.4); if (occupe) return;
+    const p = w.player; if (dernier > 0 && (dernier -= dt) <= 0) sonner(.4); if (occupe) return; cape.update(geants.tous); if (portier?.pres) heure.depuis = Math.min(heure.depuis, HEURE.tot + .2);
+    // l'heure d'après, ils l'attendent : au moment dit toutes les têtes commencent à tomber, rien ne vient, elles se relèvent. C'est là qu'elle manque, et c'est là qu'il faudrait la donner
+    if (dernier <= 0 && !geants.debout.length && Math.floor(heure.depuis / HEURE.rythme) > Math.floor((heure.depuis - dt) / HEURE.rythme)) { geants.guetter(); w.audio.sfx('breath_giant', { x: p.pos.x, y: p.pos.y - 60, gain: .9 }); w.audio.sfx('breath_giant', { x: p.pos.x + 90, y: p.pos.y - 110, gain: .7, rate: .92 }); }
     // il ne sonne plus. L'un remue, puis un autre, de plus en plus vite ; à la fin l'un d'eux va voir
     if (dernier <= 0 && heure.depuis > 7.4 && (agite -= dt) <= 0) { agite = Math.max(.6, 1.9 - (heure.depuis - 7.4) * .11); geants.agiter(p.pos); if (heure.depuis > 17 && !geants.debout.length) { const v = geants.tous[gestes++ * 5 % geants.tous.length]!; geants.eveiller(v, { x: VEST.axe, y: VEST.sud - 20 }); } }
     if (p.pos.y < VEST.nord - 2) w.run(sortir());
@@ -202,14 +256,15 @@ export default function dortoir(): Level {
   return {
     id: 'dortoir', room: salle, echoes: [voeu(() => w.flags.dortoir_ouie || !w.player.helmet ? 72 : 0, jouer)],
     init(monde, point) {
-      w = monde; const p = w.player, f = w.flags; geants = new Dormeurs(w, (a, b) => chambre(a) === chambre(b)); w.unload(true);
+      w = monde; const p = w.player, f = w.flags; geants = new Dormeurs(w, (a, b) => chambre(a) === chambre(b)); w.unload(true); poele = w.lights.find(l => l.id === 'poele'); bloque = new Bloque(w); w.extraSprites.push(trait, ...pend.map(q => q.s));
+      cape = new Cape(w, { pris: v => { if (!occupe) { w.player.frozen = true; w.run(capture(v)); } }, rentre: v => { geants.rentrer(v); } });
       const poser = (l: Pieces) => {
         if (w.level !== this) return; images = l; w.extraSprites.push(porte.s = { frame: l.porte[Math.round(porte.k)]!, ...SPRITES.porte.at }, bourdon = { frame: l.bourdon[4]!, ...SPRITES.bourdon.at }); for (const b of bols) w.extraSprites.push(b.s = { frame: l.gamelle[b.tombe ? 3 : 0]!, x: b.at.x, y: b.at.y }); draper(laine);
       }; void chargerPieces()?.then(poser);
       if (!(point in S) || point === 'start' || point === 'rampe') {
         ou = 'rampe'; p.facing = 'e'; barrage = geant('barrage', S.barrage!, Math.PI); w.audio.loop('vent', 'wind', { x: 760, y: 120, gain: .4 }); heure.marche = true; heure.reste = 4; jouer('silence', .5); return;
       }
-      p.hasLantern = false; const i = PALIERS.findIndex(q => q.id === point), dedans = point === 'vestiaire' || point === 'arche'; if (i >= 0 || dedans || ['passage', 'porte', 'chaines', 'rangs', 'sonneur'].includes(point)) f.dortoir_cloche = 1; if (dedans || point === 'passage') f.dortoir_porte = 1;
+      p.hasLantern = false; if (point === 'arche') f.dortoir_tete = 1; const i = PALIERS.findIndex(q => q.id === point), dedans = point === 'vestiaire' || point === 'arche'; if (i >= 0 || dedans || ['passage', 'porte', 'chaines', 'rangs', 'sonneur'].includes(point)) f.dortoir_cloche = 1; if (dedans || point === 'passage') f.dortoir_porte = 1;
       if (f.dortoir_porte) ouvrir(); p.hasHelmet = !!f.dortoir_cloche; palier = dedans ? PALIERS.length - 1 : PALIERS.filter(q => S[point]!.y < q.y).length - 1;
       if (dedans) { entrerVestiaire(); return; }
       if (point === 'reveil' || point === 'lit') { p.frozen = true; w.run(reveil()); return; }
@@ -217,6 +272,7 @@ export default function dortoir(): Level {
     },
     update(_, dt) {
       t += dt; if (allonge) placer(allonge, w.player.z); envie ||= w.post.fade < .5 && veut(); compter(dt); if (ou === 'rampe') { rampe(dt); return; }
+      bloque.update(dt); vivre(dt); nuit.update(dt, w.player.pos, w.lights, ou === 'nef' ? jour : undefined);
       const v = geants.update(dt, heure.couvert > 0); if (v && !occupe) w.run(capture(v));
       if (ou === 'nef') nef(dt); else vestiaire(dt);
       if (!images) return; const lache = heure.couvert > 0 && ou === 'nef' && porte.crans < 3 ? Math.max(0, Math.sin(t * 46)) * .9 : 0;
@@ -224,14 +280,14 @@ export default function dortoir(): Level {
       // le trait rouge sous le bronze s'élargit quand le coup le fait trembler
       const l = w.lights.find(q => q.id === 'sous_porte'); if (l) l.intensity = .62 + .5 * borne(heure.couvert, 0, 1);
     },
-    onUse(_, id) { if (occupe || w.inEcho) return; if (id === 'casque') w.run(ramasser()); if (id === 'porte') w.run(pousser()); },
+    onUse(_, id) { if (occupe || w.inEcho) return; if (id === 'casque') w.run(ramasser()); else if (id === 'porte') w.run(pousser()); else w.run(toucher(id)); },
     /** Notre cloche. Là où l'heure s'est tue, elle la remplace, si elle tombe quand on l'attend. Ailleurs ce n'est qu'un bruit. */
     onBell(_, at) {
-      if (w.player.helmet) w.flags.dortoir_ouie = 1; if (ou === 'rampe' || occupe) return; if (ou === 'vestiaire' && dernier <= 0 && heure.depuis >= HEURE.tot) { couvrir(); return; }
+      if (w.player.helmet) w.flags.dortoir_ouie = 1; if (ou === 'rampe' || occupe) return; if (ou === 'nef' && loin(at, P.poele) < 130) w.run((function* (): Script { yield .5; repondre(.7); })()); if (ou === 'vestiaire' && dernier <= 0 && heure.depuis >= HEURE.tot) { couvrir(); return; }
       if (heure.couvert > 0) return; if (chambre(at)) { if (garde.state === 'dort') geants.remuer(garde); return; }
       geants.choc(at, 260, prevenu ? 2 : 0); prevenu = true;
     },
     onSignal(_, at) { if (ou === 'rampe' && !occupe && barrage?.state === 'dort' && loin(at, barrage.pos) < 380) w.run(approcher(barrage)); },
-    onCaught(_, v) { if (occupe || w.player.frozen) return true; w.run(ou === 'rampe' ? emmener(v) : capture(v)); w.player.frozen = true; return true; },
+    onCaught(_, v) { if (occupe || w.player.frozen || cape.tient) return true; w.run(ou === 'rampe' ? emmener(v) : capture(v)); w.player.frozen = true; return true; },
   };
 }

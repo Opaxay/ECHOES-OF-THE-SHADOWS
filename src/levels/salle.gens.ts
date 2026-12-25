@@ -8,7 +8,8 @@ import type { World } from './api';
 import { SALLE_GEO as G, SIEGES, type Siege } from './salle.room';
 
 export type Pose = PosePublic;
-export interface Personne { s: Siege; rang: number; /** 0..1, sa nature : toujours la même */ q: number; petite: boolean; sprite: DrawSprite | null; pose: Pose | 'petite_retournee' | 'petite_signe_1' | 'petite_signe_2'; /** pose qui vient, et dans combien de temps */ vers: Pose; dans: number; /** prochaine petite envie */ envie: number; la: boolean }
+export interface Personne { s: Siege; rang: number; /** 0..1, sa nature : toujours la même */ q: number; petite: boolean; sprite: DrawSprite | null; pose: Pose | 'petite_retournee' | 'petite_signe_1' | 'petite_signe_2'; /** pose qui vient, et dans combien de temps */ vers: Pose; dans: number; /** prochaine petite envie */ envie: number; /** px, combien il se hausse pour mieux voir */ haut: number; la: boolean }
+const borne = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export const bruit = (n: number) => { const v = Math.sin(n * 91.7 + 3.1) * 43758.5453; return v - Math.floor(v); };
 /** Un spectateur sur cinq est un enfant. */
 export const qui = (cote: -1 | 1, q: number) => (cote < 0 ? 0 : 6) + (q < .8 ? Math.floor(q / .2) : q < .9 ? 4 : 5);
@@ -24,7 +25,7 @@ export class Salle {
   /** assis de biais, pour ne pas voir l'autre moitié */ biais = true;
   /** 0..1 : combien applaudissent */ applaudit = 0;
   constructor(private w: World, vide = false) {
-    this.gens = SIEGES.map(s => ({ s, rang: qui(s.cote, bruit(s.i)), q: bruit(s.i + 7), petite: s.i === PETITE, sprite: null, pose: 'droit', vers: 'droit', dans: 0, envie: bruit(s.i + 90) * 9, la: !vide }));
+    this.gens = SIEGES.map(s => ({ s, rang: qui(s.cote, bruit(s.i)), q: bruit(s.i + 7), petite: s.i === PETITE, sprite: null, pose: 'droit', vers: 'droit', dans: 0, envie: bruit(s.i + 90) * 9, haut: 0, la: !vide }));
     if (!vide) void chargerPublic().then(l => { this.images = l; for (const p of this.gens) if (p.la) { p.sprite = { frame: this.image(p), x: p.s.x, y: p.s.y - .4 }; w.extraSprites.push(p.sprite); } });
   }
   get petite() { return this.gens[PETITE]!; }
@@ -43,6 +44,8 @@ export class Salle {
     this.t += dt; const a = this.applaudit;
     for (const p of this.gens) {
       if (!p.la || p.pose.startsWith('petite_')) continue;
+      // qui se penche pour de bon se hausse sur son siège : c'est ce qu'on voit depuis la scène
+      const vise = p.vers === 'penche' && p.pose === 'penche' && !a ? 3 + (p.s.i & 1) : 0; if (p.haut !== vise) { p.haut += borne(vise - p.haut, -dt * 11, dt * 16); if (p.sprite) p.sprite.z = Math.round(p.haut); }
       if (p.q < a) { const m = Math.sin(this.t * (24 + p.q * 11) + p.q * 40) > 0 ? 'mains' : 'mains_2'; if (p.pose !== m) this.montre(p, m); continue; }
       if (p.pose === 'mains' || p.pose === 'mains_2') this.montre(p, p.vers);
       if (p.dans > 0) { if ((p.dans -= dt) <= 0) { this.montre(p, p.vers); p.envie = 1.5 + p.q * 8; } continue; }

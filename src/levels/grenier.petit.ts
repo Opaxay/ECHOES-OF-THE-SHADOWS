@@ -1,0 +1,66 @@
+/**
+ * CELUI QUI NE S'EST PAS RECOUCHÉ. Un petit, la première fois que la lampe passe : elle prend l'allée, lui prend par derrière, sa lampe à la main,
+ * et reste debout tant qu'il reste près d'elle. Il saute les trous que nous ne sauterons pas, et finit par lâcher ce qu'il portait à quelqu'un.
+ */
+import { MODELS } from '../art/models/index';
+import { chargerCoureur, COURSE, type Coureur } from '../art/rangs';
+import { voxelFrame } from '../art/voxsprite';
+import type { DrawSprite, Light, Vec2 } from '../core/types';
+import type { Ronde, World } from './api';
+import { FLAMME } from './grenier.dessins';
+import { LIGNE, PLAN as P } from './grenier.room';
+
+/** Du pied de la lampe au bord du vide, par le bout de la banquette. */
+const DETOUR: Vec2[] = [{ x: 25, y: LIGNE + 5 }, { x: 28, y: P.a + 40 }, { x: 34, y: P.a + 15 }], BANDE = P.a + 15;
+/** px/s ; ce qu'il garde de distance avec elle ; le saut : s, hauteur, de combien au moins et au plus ; s ramassé avant ; px d'une foulée ; où il tombe */
+const K = { vite: 76, garde: 14, saut: .5, haut: 15, min: 26, max: 64, elan: .22, foulee: 31, chute: 596 };
+type Etat = 'debout' | 'court' | 'guette' | 'saute' | 'tombe' | 'dort';
+
+export class Petit {
+  private at: Vec2 = { ...DETOUR[0]! }; private z = 0; private etat: Etat = 'debout'; private t = 0; private etape = 1; private foulee = 0; private saut = { de: 0, a: 0 }; private alpha = 0;
+  private im: Coureur | null = null; private sprites: DrawSprite[] = []; private lueur: Light = { id: 'petit', pos: { x: 0, y: 0, z: 14 }, radius: 62, color: [1, .72, .4], intensity: 0, flicker: .3, castsShadow: false };
+  /** `porte(x)` : quelqu'un est-il debout là, ou le plancher y est-il ? `lache` : sa lampe lui échappe, d'ici */
+  constructor(private w: World, private porte: (x: number) => boolean, private lache: (de: Vec2, z: number) => void) { void chargerCoureur().then(c => { this.im = c; }, () => undefined); w.lights.push(this.lueur); }
+  private va(e: Etat) { this.etat = e; this.t = 0; }
+  private pied(v: number, dt: number) {
+    const n = Math.floor(this.foulee * 2); this.foulee += v * dt / K.foulee; if (Math.floor(this.foulee * 2) === n || this.at.x > P.bande.x0 + 40) return;
+    // ses pieds nus sur les planches, puis plus rien : une ombre ne fait pas de bruit
+    this.w.audio.sfx(this.at.x < P.bande.x0 ? 'step_wood' : 'step_shadow', { x: this.at.x, y: this.at.y, gain: .3, rate: 1.5 });
+  }
+  /** Faux quand on n'a plus besoin de lui. */
+  update(dt: number, r: Ronde | null): boolean {
+    const p = this.at, but = r ? r.at.x - K.garde : 0; this.t += dt; let pose: number = COURSE.debout;
+    if (this.etat !== 'dort') this.alpha = Math.max(this.alpha, r?.power ?? 0);
+    if (this.etat === 'debout') { if (r && r.travelled > 9) this.va('court'); }
+    else if (!r || r.power < .3 || r.dir.x < 0) { if (this.etat !== 'dort' && this.etat !== 'tombe') { this.ranger(); return true; } }
+    if (this.etat === 'court') {
+      const q = DETOUR[this.etape];
+      if (q) { const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy), v = K.vite * dt; if (d <= v) this.etape++; else { p.x += dx / d * v; p.y += dy / d * v; } this.pied(K.vite, dt); pose = this.course(); }
+      else {
+        const v = Math.max(0, Math.min(K.vite, (but - p.x) * 4)); p.y = BANDE;
+        if (!this.porte(p.x + 7)) this.va('guette'); else if (v > 6) { p.x += v * dt; this.pied(v, dt); pose = this.course(); } else pose = r!.waiting ? COURSE.ramasse : COURSE.debout;
+        if (p.x > K.chute) { this.va('tombe'); const m = this.main(COURSE.tombe); this.lache({ x: p.x + m.x, y: p.y }, m.z); }
+      }
+    }
+    if (this.etat === 'guette') {
+      pose = this.t > .12 ? COURSE.ramasse : COURSE.debout; let l = 0; for (let d = K.min; d <= K.max && !l; d += 2) if (this.porte(p.x + d) && this.porte(p.x + d + 8)) l = p.x + d + 4;
+      if (this.porte(p.x + 7)) this.va('court'); else if (l && this.t > K.elan + .12) { this.saut = { de: p.x, a: l }; this.va('saute'); }
+    }
+    if (this.etat === 'saute') { const k = Math.min(1, this.t / K.saut); pose = COURSE.saute; p.x = this.saut.de + (this.saut.a - this.saut.de) * k; this.z = K.haut * 4 * k * (1 - k); if (k >= 1) { this.z = 0; this.va('court'); } }
+    if (this.etat === 'tombe') { pose = COURSE.tombe; p.x += 26 * Math.max(0, .4 - this.t) * dt; if (this.t > .7) this.va('dort'); }
+    if (this.etat === 'dort') { pose = COURSE.tombe; this.alpha = Math.max(0, 1 - this.t / 1.3); if (!this.alpha) { this.effacer(); return false; } }
+    this.montrer(pose); return true;
+  }
+  private course() { return Math.floor((this.foulee % 1) * COURSE.pas); }
+  private main(k: number) { return this.im?.mains[k] ?? { x: 7, z: 12 }; }
+  private effacer() { this.w.extraSprites = this.w.extraSprites.filter(s => !this.sprites.includes(s)); this.sprites = []; }
+  /** Elle est repartie sans lui, ou on l'a rappelée : il recommencera au passage suivant. */
+  private ranger() { this.at = { ...DETOUR[0]! }; this.z = 0; this.etape = 1; this.alpha = 0; this.lueur.intensity = 0; this.effacer(); this.va('debout'); }
+  private montrer(k: number) {
+    this.effacer(); const x = Math.round(this.at.x), y = Math.round(this.at.y), m = this.main(k), tient = this.etat !== 'tombe' && this.etat !== 'dort', f = this.im?.images[k];
+    Object.assign(this.lueur.pos, { x: x + m.x, y: y + 6, z: this.z + 14 }); this.lueur.intensity = tient ? .55 * this.alpha : 0; if (!f || this.alpha <= 0) return;
+    this.sprites.push({ frame: f, x, y, z: Math.round(this.z), alpha: this.alpha });
+    if (tient) { const z = Math.round(this.z) + m.z; this.sprites.push({ frame: voxelFrame(MODELS.veilleuse, 0, 0), x: x + m.x + 3, y: y + 1, z: z - 9, alpha: this.alpha }, { frame: FLAMME[Math.floor(this.w.time * 10) % 3]!, x: x + m.x + 3, y: y + 1.5, z, alpha: this.alpha }); }
+    this.w.extraSprites.push(...this.sprites);
+  }
+}

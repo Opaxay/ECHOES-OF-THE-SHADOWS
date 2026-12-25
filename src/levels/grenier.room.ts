@@ -25,6 +25,8 @@ export const LIGNE = P.tas + P.place.y;
 
 /** La place de la lampe de la n-ième ; après le dernier rang, la sienne à lui. */
 export const place = (n: number): Vec2 => ({ x: (n < P.rang.n ? dormeur(n) : P.porteur.x) + P.place.x, y: LIGNE });
+/** Ceux dont la lampe n'est pas là où il faut : la file s'interrompt devant eux, et le plancher y manque tout à fait. */
+export const EGARES: readonly number[] = [4, 7];
 /** Les solives cassées court, qui portent encore une lampe : on peut l'y reprendre et l'y reposer du bord, à deux d'entre elles. */
 export const MOIGNONS = [9, 10, 11, 12, 13] as const; const PORTEE = [place(9).x, place(13).x] as const, bas = LIGNE + 8;
 const TROU = [P.trou.x0, ...PORTEE.flatMap(x => [x - 6, x + 6]), P.trou.x1].flatMap((x, i, l) => i === l.length - 1 ? [] : [box(x, i % 2 ? bas : P.trou.y0, l[i + 1]!, P.trou.y1)]);

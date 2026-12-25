@@ -1,7 +1,7 @@
 /**
  * PRESQUE JUSTE. Une question du lieu (« voit-on un enfant ? ») n'a que deux réponses. Entre les deux, le monde répond quand même :
  * le bord de l'ombre tremble, et se calme à mesure qu'elle devient juste ; une lampe qui l'efface en fait pâlir le bord, de son côté ; quelqu'un la suit des yeux.
- * Rien ici ne valide quoi que ce soit. Il faut quelqu'un pour y croire : sans personne à l'image, rien ne bouge.
+ * Rien ici ne valide quoi que ce soit. Le lieu ne pose sa question que si quelqu'un regarde, même derrière une porte : on lui fait confiance.
  */
 import type { Light, Puppet, Rect, Screen } from '../core/types';
 import type { ShapeId } from '../levels/api';
@@ -12,12 +12,16 @@ import type { Match } from './shadowmatch';
 import { frontLight } from './soleil';
 import { SHAPES } from './templates';
 
-/** Ombres prises au hasard, neuf sur dix restent sous `de` fois le seuil. */
-const FORME = { de: .84, a: 1 };
+/** Ombres prises au hasard, neuf sur dix restent sous à peu près `de` fois le seuil. */
+const FORME = { de: .86, a: 1 };
 /** Taille : à tant de fois la bonne, plus rien ; px de côté au-delà desquels elle n'est plus à sa place ; marge lue autour de la question. */
 const TAILLE = .35, PLACE = 60, MARGE = { x: 48, z: 24 };
+/** tant que le lieu n'a pas dit oui, il reste un frémissement */
+const PLUS = .9;
 /** pas posée d'affilée tant de pas : une question d'un instant ne fait rien trembler */
 const TENUE = 24;
+/** Celles que rien n'annonce : on tombe dessus, ou on passe à côté. */
+const SECRETES: readonly ShapeId[] = ['passeur', 'pere_enfant'];
 /** Marionnettes qui ne sont personne. */
 const CHOSES: readonly string[] = ['cerfvolant', 'lampe', 'balle'];
 
@@ -44,7 +48,7 @@ export class Presques {
 
   /** Le lieu vient de poser une question ; `found` : on y a répondu oui, et c'est à lui de le montrer. */
   note(key: string, shape: ShapeId, screen: Screen, rect: Rect, o: ShapeOptions, found: boolean) {
-    if (o.loose || o.sound || o.aimed || o.quiet) return; const t = this.w.tick, q = this.asked.get(key);
+    if (o.loose || o.sound || o.aimed || o.quiet || SECRETES.includes(shape)) return; const t = this.w.tick, q = this.asked.get(key);
     if (q && t - q.last <= 2) { q.last = t; q.open = !found; } else this.asked.set(key, { shape, screen, rect, o, since: t, last: t, open: !found });
   }
   /** `read` : la réponse étalée à une question, sans seuil. */
@@ -52,10 +56,9 @@ export class Presques {
     const w = this.w, t = w.tick; let best: Presque | null = null;
     const quiet = w.inEcho || w.inSnuff || w.player.frozen || w.casque.worn;
     for (const [key, q] of this.asked) { if (t - q.last > 2) { this.asked.delete(key); continue; } if (quiet || !q.open || t - q.since < TENUE) continue; const p = read(key, q); if (p && p.k > (best?.k ?? .04)) best = p; }
-    if (best && busy(box(best))) best = null; const seer = best && this.witness(best); if (!seer) best = null;
-    if (best) { this.now = best; this.seer = seer; } this.k = damp(this.k, best ? 1 : 0, best ? 4 : 6, dt); if (this.k < .02 && !best) { this.now = null; this.seer = null; }
+    if (best && busy(box(best))) best = null; if (best) { this.now = best.k > PLUS ? { ...best, k: PLUS } : best; this.seer = this.witness(best); } this.k = damp(this.k, best ? 1 : 0, best ? 4 : 6, dt); if (this.k < .02 && !best) { this.now = null; this.seer = null; }
   }
-  /** Quelqu'un, à l'image, qui pourrait y croire : le plus proche. */
+  /** Celui, à l'image, dont les yeux la suivent : le plus proche. */
   private witness(p: Presque): Puppet | null {
     const w = this.w, c = w.cameraPos, ys = w.screen(p.screen)?.y ?? 0; let best: Puppet | null = null, bd = Infinity;
     for (const q of w.puppets.values()) { if (q.echo || q.alpha < .5 || CHOSES.includes(q.kind)) continue; const y = this.wall(q) - q.z, d = Math.hypot(q.x - p.x, y - ys + p.z); if (q.x < c.x || q.x > c.x + 480 || y < c.y || y > c.y + 290 || d >= bd) continue; best = q; bd = d; } return best;
@@ -64,8 +67,8 @@ export class Presques {
   /** Où il regarde, si le lieu ne lui fait rien regarder. */
   gaze(q: Puppet): { x: number; z: number } | null { const p = this.now; return p && q === this.seer && !q.lookAt && !q.floor && p.k * this.k > .25 ? { x: p.x, z: p.z + p.h * .6 + this.wall(q) - (this.w.screen(p.screen)?.y ?? 0) } : null; }
   glow() {
-    const p = this.now; if (!p || this.k < .02) return null; const t = this.w.time, trouble = 1 - p.k, r = box(p);
-    return { amount: this.k * (.2 + .3 * p.k) * (1 - .4 * trouble * (.5 + .5 * Math.sin(t * 11 + 2 * Math.sin(t * 7.3)))), rect: r, onFloor: false, trouble, ...(p.dim ? { pale: { u: clamp((p.dim.x - r.x) / r.w, 0, 1), k: p.dim.k } } : {}) };
+    const p = this.now; if (!p || this.k < .02) return null; const r = box(p);
+    return { amount: this.k * (.2 + .3 * p.k), rect: r, onFloor: false, trouble: 1 - p.k, ...(p.dim ? { pale: { u: clamp((p.dim.x - r.x) / r.w, 0, 1), k: p.dim.k } } : {}) };
   }
 }
 const box = (p: Presque): Rect => ({ x: p.x - p.w / 2 - 3, y: Math.max(0, p.z - 1), w: p.w + 6, h: p.h + 4 });

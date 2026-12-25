@@ -21,7 +21,11 @@ const ASH = { wait: .55, gap: .22, last: 1.1 };
 /** Gestes que l'on maintient : l'icône reste enfoncée plus longtemps. */
 const HELD = new Set<HintId>(['veil', 'raise', 'sprint']);
 
-interface Hint { id: HintId; at: Vec3 | null; ttl: number; age: number; done: boolean; out: number }
+/** `at` null : au héros. `scene` : demandée pendant une scène, qui ne la cache donc pas. `cache` : l'image n'en veut plus */
+interface Hint { id: HintId; at: Vec3 | null; ttl: number; age: number; done: boolean; out: number; scene: boolean; cache: boolean; lasse: boolean }
+/** Une touche vue `vue` s en tout sans être suivie se retire. Pour revenir : une occasion nouvelle (rien demandé depuis `neuve` s), après un repos qui double. */
+const LECON = { vue: 8, neuve: 1.2, repos: 25, trop: 150, tient: .4 };
+interface Lecon { vue: number; last: number; until: number; repos: number; neuve: boolean }
 
 /** La touche d'une invite, quand ce n'est ni la marche ni la visée. */
 const geste = (id: Exclude<HintId, 'move' | 'aim'>) => id === 'helmet' ? 'lantern' : id === 'notch' ? 'rotR' : id;
@@ -30,8 +34,13 @@ const geste = (id: Exclude<HintId, 'move' | 'aim'>) => id === 'helmet' ? 'lanter
 const DERNIERS = new Set(['fond', 'frise', 'rond']);
 export class Hud {
   private time = 0; private bagT = 0; private stay = 0; private sel = 0; private shake = 0;
+  /** 1 : le sac s'efface, quelque chose qui compte est dessous */
+  private voile = 0; private dessous = false;
   private seen = ''; private readonly bump = [0, 0, 0, 0]; private ash: (Shed & { t: number })[] = [];
-  private hint: Hint | null = null; readonly learned = new Set<string>();
+  private hint: Hint | null = null; private lecons = new Map<HintId, Lecon>();
+  /** ce que la dernière image montrait : noir ou prise, scène, cadre et héros */
+  private noir = false; private scene = false; private cadre: { cam: Vec2; tete: Vec3 } | null = null;
+  readonly learned = new Set<string>();
   private readonly cloth = this.weave();
   readonly livre: Livre;
   constructor(private readonly input: GameInput, private readonly options: Options, unread: (sketches: readonly string[]) => boolean) { this.livre = new Livre(input, options, unread, () => this.learned.has('journal')); }
@@ -59,9 +68,20 @@ export class Hud {
     for (let x = 0; x < BAG_W - 2; x++) { const y = 3 + Math.round(Math.sin(x * .13) * .8); b.set(x + 5, y, RAMP.echarpe[1]!); if (x % 3 === 0) b.set(x + 5, y, RAMP.echarpe[2]!); }
     return b;
   }
-  private drawBag(b: Buf, w: HudWorld) {
-    const k = easeOut(this.bagT); if (k <= 0) return;
-    const p = w.player, out = !!w.hand?.out, x0 = 240 - (this.cloth.w >> 1) + (this.shake > 0 ? Math.round(Math.sin(this.shake * 22) * 3 * this.shake) : 0), y0 = 270 - Math.round((BAG_H - 1) * k) - 3;
+  /** Le héros, sa lanterne posée ou ce qu'il vise passent-ils sous le sac ? */
+  private sous(w: HudWorld, cam: Vec2) {
+    const p = w.player, g = w.hand?.ghost, l = w.lantern, a = this.input.aim, L = 240 - (BAG_W >> 1) - 4, R = 240 + (BAG_W >> 1) + 4, T = 270 - BAG_H - 6;
+    const sur = (x: number, bas: number, r: number) => x + r > L && x - r < R && bas > T; return sur(p.pos.x - cam.x, p.pos.y - p.z - cam.y, 9) || !!g && sur(g.x - cam.x, g.y - g.z - cam.y, 6) || !!l && !l.carried && sur(l.pos.x - cam.x, l.pos.y - l.pos.z - cam.y, 5) || !!a && sur(a.x, a.y, 2);
+  }
+  private drawBag(b: Buf, w: HudWorld, cam: Vec2) {
+    const k = easeOut(this.bagT); this.dessous = this.sous(w, cam) && !this.ash.length; if (k <= 0) return; if (this.voile <= 0) { this.sac(b, w, k); return; }
+    // tramé comme tout ce qui s'efface ici : on devine encore les poches, on voit à travers
+    const c = this.calque; c.clear(); this.sac(c, w, k); const reste = 1 - .8 * easeOut(this.voile), x0 = 240 - (c.w >> 1);
+    for (let y = 270 - c.h; y < 270; y++) for (let x = 0; x < c.w; x++) { const q = c.get(x, y - 270 + c.h); if (q && reste > bayer(x, y) * .98) b.set(x0 + x, y, q); }
+  }
+  private readonly calque = new Buf(BAG_W + 24, BAG_H + 12);
+  private sac(b: Buf, w: HudWorld, k: number) {
+    const p = w.player, out = !!w.hand?.out, x0 = (b.w >> 1) - (this.cloth.w >> 1) + (this.shake > 0 ? Math.round(Math.sin(this.shake * 22) * 3 * this.shake) : 0), y0 = b.h - Math.round((BAG_H - 1) * k) - 3;
     b.blit(this.cloth, x0, y0);
     for (let i = 0; i < 4; i++) {
       const px = x0 + 9 + i * POCKET, py = y0 + 6 - Math.round(Math.sin(this.bump[i]! * Math.PI) * 3), near = clamp(1 - Math.abs(this.sel - i)), it = p.bag[i] ?? null, dust = this.ash.find(a => a.pocket === i), glow = dust ? .3 + .42 * (1 - clamp(dust.t)) : near * (it ? (out && i === p.slot ? 1 : .72) : .3);
@@ -87,16 +107,23 @@ export class Hud {
   // ───── touches ─────
   /** Montre la touche tant que c'est utile ; la première demande tient seule 7 s. */
   show(id: HintId, at: Vec3 | null) {
-    if (this.learned.has(id)) return; const h = this.hint;
-    if (h && h.id === id && !h.done) { h.at = at ?? h.at; h.ttl = Math.max(h.ttl, .3); return; }
+    if (this.learned.has(id)) return; const h = this.hint, l = this.lecons.get(id) ?? { vue: 0, last: -99, until: 0, repos: LECON.repos, neuve: true }; this.lecons.set(id, l);
+    if (this.time - l.last > LECON.neuve) l.neuve = true; l.last = this.time; if (this.noir || !this.dedans(at)) return;
+    if (h && h.id === id && !h.done) { if (!h.lasse) { h.at = at; h.ttl = LECON.tient; h.scene = this.scene; h.cache = false; } return; }
     if (h && !h.done && h.ttl > 0) return; // une seule à la fois : la suivante attendra
-    this.hint = { id, at, ttl: 7, age: 0, done: false, out: 0 };
+    if (l.neuve && this.time >= l.until) this.hint = { id, at, ttl: 7, age: 0, done: false, out: 0, scene: this.scene, cache: false, lasse: false };
+  }
+  /** Le point qu'elle montre est-il dans l'image ? Au bord, elle n'aurait plus rien à montrer. */
+  private dedans(at: Vec3 | null) { const c = this.cadre, q = at ?? c?.tete; if (!c || !q) return true; const x = q.x - c.cam.x, y = q.y - q.z - c.cam.y; return x > 0 && x < 480 && y > -12 && y < 274; }
+  private regarde(w: HudWorld | null, cam: Vec2) {
+    const h = this.hint, p = w?.player; this.noir = !!w && (!!w.inSnuff || (w.post?.fade ?? 0) > .12); this.scene = !!w && (!!w.player.frozen || !!w.inEcho); this.cadre = p ? { cam: { ...cam }, tete: { x: p.pos.x, y: p.pos.y, z: p.z + 36 } } : null;
+    if (h && (this.noir || (this.scene && !h.scene) || !this.dedans(h.at))) { h.cache = true; h.ttl = 0; }
   }
   hide(id: HintId) { if (this.hint?.id === id) this.hint.ttl = 0; }
   private performed(id: HintId) { const i = this.input; return id === 'move' ? Math.hypot(i.move.x, i.move.y) > .3 : id === 'aim' ? Math.hypot(i.aimStick.x, i.aimStick.y) > .3 || i.pointer.moved : i.pressed(geste(id)) || id === 'notch' && i.pressed('rotL') || (id === 'slotNext' || id === 'slotPrev') && (['slot1', 'slot2', 'slot3', 'slot4', 'slotNext', 'slotPrev'] as const).some(a => i.pressed(a)); }
 
   private drawHint(b: Buf, w: HudWorld | null, cam: Vec2) {
-    const h = this.hint; if (!h) return; if (h.id === 'cancel' && !h.done && w && !w.inEcho && !w.hand?.out) h.ttl = 0; // main vide, plus rien à ranger
+    const h = this.hint; if (!h) return;
     const { input } = this, pad = input.device === 'pad', kind = this.options.pad === 'auto' ? input.padKind : this.options.pad, t = h.age;
     const at = h.at ?? (w ? { x: w.player.pos.x, y: w.player.pos.y, z: w.player.z + 36 } : null), sx = at ? at.x - cam.x : 240, sy = at ? at.y - at.z - cam.y : 230;
     const k = easeOut(t / .3) * (1 - smooth(0, 1, h.out)), rise = h.done ? Math.round(h.out * 5) : 0, bob = Math.sin(t * 2.4) > .3 ? 1 : 0;
@@ -119,17 +146,18 @@ export class Hud {
   private readonly layer = new Buf(90, 44);
 
   update(dt: number) {
-    this.time += dt; this.stay = Math.max(0, this.stay - dt); this.shake = Math.max(0, this.shake - dt * 2.6); this.bagT = clamp(this.bagT + (this.stay > 0 ? dt / .2 : -dt / .32));
+    this.time += dt; this.stay = Math.max(0, this.stay - dt); this.shake = Math.max(0, this.shake - dt * 2.6); this.bagT = clamp(this.bagT + (this.stay > 0 ? dt / .2 : -dt / .32)); this.voile = clamp(this.voile + (this.dessous ? dt : -dt) / .16);
     for (let i = 0; i < 4; i++) this.bump[i] = Math.max(0, this.bump[i]! - dt / .3);
     for (const a of this.ash) a.t += dt / ASH.last; this.ash = this.ash.filter(a => a.t < 1); this.livre.update(dt);
     const h = this.hint; if (!h) return; h.age += dt; h.ttl -= dt;
     if (!h.done && this.performed(h.id)) { h.done = true; this.learned.add(h.id); }
-    if (h.done || h.ttl <= 0) { h.out += dt / .35; if (h.out >= 1) this.hint = null; }
+    const l = this.lecons.get(h.id); if (l && !h.done && !h.lasse && (l.vue += dt) >= LECON.vue) { h.lasse = true; h.ttl = 0; l.vue = 0; l.neuve = false; l.until = this.time + l.repos; l.repos = Math.min(LECON.trop, l.repos * 2); }
+    if (h.done || h.ttl <= 0) { h.out += dt / (h.cache ? .1 : .35); if (h.out >= 1) this.hint = null; } else h.out = Math.max(0, h.out - dt / .2);
   }
   /** `bare` : un menu est ouvert par-dessus, aucune touche ne doit se deviner derrière. */
   draw(b: Buf, w: HudWorld | null, cam: Vec2, bare = false) {
-    if (w) { this.watch(w); this.sel += (w.player.slot - this.sel) * .3; if (Math.abs(w.player.slot - this.sel) < .02) this.sel = w.player.slot; this.drawBag(b, w); this.livre.watch(w.journal ?? [], !!w.player.frozen || DERNIERS.has(w.level?.id ?? ''), !!w.inEcho); this.livre.draw(b); }
-    if (!bare) this.drawHint(b, w, cam);
+    if (w) { this.watch(w); this.sel += (w.player.slot - this.sel) * .3; if (Math.abs(w.player.slot - this.sel) < .02) this.sel = w.player.slot; this.drawBag(b, w, cam); this.livre.watch(w.journal ?? [], !!w.player.frozen || DERNIERS.has(w.level?.id ?? ''), !!w.inEcho); this.livre.draw(b); }
+    this.regarde(w, cam); if (!bare) this.drawHint(b, w, cam);
   }
   /** Oublie l'état du sac (changement de lieu) : il ne doit pas surgir tout seul. */
   forget() { this.seen = ''; this.stay = 0; this.hint = null; this.ash = []; this.livre.forget(); }

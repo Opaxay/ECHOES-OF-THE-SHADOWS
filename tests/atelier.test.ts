@@ -79,4 +79,8 @@ describe('l\'atelier', { timeout: 60_000 }, () => {
     const p = start(), { w, r, input } = p; input.latch = true; r.walkTo(232, 200); expect(r.use('main')).toBe(true); r.wait(8); expect(w.holding?.id).toBe('main'); expect(w.flags.derniere).toBe(1); r.tap('use'); expect(w.holding).toBeNull(); r.wait(1); expect(w.holding).toBeNull(); expect(w.player.anim).toBeNull();
     expect(r.use('main')).toBe(true); r.wait(2); input.injectMove({ x: -1, y: 0 }); r.wait(1); input.injectMove({ x: 0, y: 0 }); expect(w.holding).toBeNull(); expect(w.player.pos.x).toBeLessThan(225);
   });
+  it('toucher sa lampe quand il passe : elle s\'arrête, se penche, puis reprend', () => {
+    const p = start(), { w, r } = p, q = () => w.rondes[0]!; r.walkTo(130, 214); expect(r.until(() => Math.abs(q().at.x - 130) < 6 && q().power > .9, 60)).toBe(true); const h = q().pos.z; r.aim(q().at.x, q().at.y - 4, 4); r.step(1); r.tap('use'); r.wait(1);
+    expect(q().halted).toBe(true); expect(q().pos.z).toBeLessThan(h - 6); expect(w.player.frozen).toBe(false); const x = q().at.x; r.wait(3); expect(q().halted).toBe(false); expect(Math.abs(q().at.x - x)).toBeGreaterThan(20); expect(q().pos.z).toBeCloseTo(h, 0); expect(w.flags.derniere).toBeUndefined();
+  });
 });

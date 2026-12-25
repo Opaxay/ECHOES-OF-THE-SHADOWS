@@ -7,7 +7,7 @@ import { hang } from '../art/drap';
 import { flamme, setAnim } from '../puppets/index';
 import { ERASE, frontLight } from '../world/soleil';
 import type { Level, Script, Watcher, World } from './api';
-import { BARRICADE_A_TERRE, BRIN, DRAP_A_TERRE, MANIVELLE, PIECE_VIDE, VOLET, cable, enseigne, ombreEnseigne, volet } from './cour.dessins';
+import { BARRICADE_A_TERRE, BRIN, DRAP_A_TERRE, MANIVELLE, PIECE_VIDE, VOLET, cable, monte, potence, volet } from './cour.dessins';
 import { echos } from './cour.echos';
 import { BARRICADE, COUR, FENETRES, PLAN as P, SOLEIL } from './cour.room';
 import { Foule } from './foule';
@@ -25,7 +25,7 @@ const PONT: Rect = { x: 441, y: 178, w: 48, h: 54 };
 /** Corde qui tient la barricade, du taquet à la tête du mât, dans l'image. */
 const HAUBAN = [P.mat.x + 5 - P.taquet.x, P.taquet.y - 9 - (P.mat.y - D.z1)] as const;
 const FLAIR = 130, CADRE = { x: 500, y: 165 }, SOUVIENT = 2.8;
-/** L'enseigne au vent, et la distance de son ancre au mur qui la porte. */
+/** L'enseigne au vent, et la distance de son milieu au mur qui la porte. */
 const E = P.enseigne, AU_MUR = E.x - P.ouest.x1;
 /** Une ombre de plus en plus humaine, en part de ce qu'il faudrait pour qu'elle y croie : à partir d'où elle lève la tête, puis vient à la vitre. */
 const RESSEMBLE = { tete: .6, vitre: .82 }, TOILE: Rect = { x: D.x0, y: 0, w: D.x1 - D.x0, h: D.z1 };
@@ -48,7 +48,7 @@ export default function cour(): Level {
   /** la corde à linge */
   let manteau: PlacedObject | null = null, q = CORDE.repos, tenue = false, neuf = false, d0 = 0, tenueT = 0, grince = 0; const brins: DrawSprite[] = [];
   /** le vent */
-  let rafale = 9, souffle = 99, dx = 0; let pendu!: DrawSprite;
+  let rafale = 9, souffle = 99, dx = 0; let pendu!: DrawSprite, poisson!: PlacedObject;
   /** secondes avant que les volets se rouvrent ; secondes où le géant, au sortir d'un souvenir, ne nous cherche pas encore */
   let peur = 0, sourd = 0;
   /** 0 aujourd'hui, 1 dans un souvenir : personne n'avait encore barré la cale */
@@ -81,7 +81,7 @@ export default function cour(): Level {
   /** L'enseigne passe devant la flamme : le grand poisson noir court sur le drap. Le vent n'est pour rien dans le geste de l'homme ; seule l'image les réunit. */
   function venter(dt: number) {
     souffle += dt; if (!w.inEcho && !occupe && (rafale -= dt) <= 0) { rafale = 10.5 + 3.5 * Math.abs(Math.sin(t)); souffle = 0; if (lui && bx === B.place) setAnim(lui, 'leve_bras_deux', { relance: true }); }
-    dx = 1.2 * Math.sin(t * 1.3) + 10 * Math.exp(-souffle / 3.4) * Math.sin(Math.min(souffle, 20) * 2.75) * borne(souffle * 2, 0, 1); pendu.frame = enseigne(Math.round(dx), AU_MUR);
+    dx = 1.2 * Math.sin(t * 1.3) + 10 * Math.exp(-souffle / 3.4) * Math.sin(Math.min(souffle, 20) * 2.75) * borne(souffle * 2, 0, 1); pendu.frame = potence(Math.round(dx), AU_MUR); poisson.pos.x = E.x + Math.round(dx); poisson.pos.z = E.z + Math.round(monte(dx));
   }
   function eclairer(dt: number) {
     const qui = w.puppets.get('echo_vieille') ?? elle, porte = qui.anim === 'leve_lampe_deux' || qui.anim === 'souffle', f = porte ? flamme(qui) : null, k = Math.min(1, dt * 10);
@@ -89,36 +89,42 @@ export default function cour(): Level {
     const z = L.z + (f ? (f.z - 52.75) * .12 : 0); feu.pos.z += (z - feu.pos.z) * k;
     // la vraie lampe est dans sa main, avec sa lueur à elle
     const u = f ? borne((f.z - 52.75) / 12, 0, 1) : 0; lampe.pos.x = f ? f.x + 3 * u : L.x; lampe.pos.z = L.pied + (f ? (f.z - 52.75) * .6 : 0); Object.assign(lueur.pos, { x: lampe.pos.x, z: lampe.pos.z + 21 });
-    feu.intensity = (w.inEcho ? jadis : eclat * (elle.anim === 'souffle' && f ? f.v : 1)) * (1 + .3 * u);
-    // de l'autre bout de la cour, on doit voir sa lampe monter : la rue s'éclaire avec elle, deux fois
-    lueur.intensity = f ? feu.intensity * (.4 + .9 * u) : 0; lueur.radius = 44 + 62 * u;
+    // de l'autre bout de la cour, on doit voir sa lampe monter : la rue s'éclaire avec elle, deux fois, et retombe entre les deux
+    const haut = f ? borne((f.z - 71) / 11, 0, 1) : 0; feu.intensity = (w.inEcho ? jadis : eclat * (elle.anim === 'souffle' && f ? f.v : 1)) * (1 + .3 * haut); lueur.intensity = f ? feu.intensity * (.4 + .5 * haut) : 0; lueur.radius = 44 + 62 * haut;
   }
   /** Ce qui arrête la lumière, là, maintenant. */
   function obstacles() {
     const l: Occluder[] = [...COUR.occluders];
     const h = dresse * (1 - passe); if (h > .03) for (const b of BARRICADE) l.push({ kind: 'box', x0: b.x0 + tremble, x1: b.x1 + tremble, y0: P.panneaux.y - 1, y1: P.panneaux.y + 1, z0: b.z0 * h, z1: b.z1 * h, noSupport: true });
-    // ses chaînes et sa potence aussi : une ombre qui pend à quelque chose se comprend
-    if (feu.intensity > .02) for (const r of ombreEnseigne(dx, AU_MUR)) l.push({ kind: 'box', x0: E.x + r.x, x1: E.x + r.x + r.w, y0: E.y - .6, y1: E.y + .6, z0: E.z + r.y, z1: E.z + r.y + r.h, noSupport: true }); w.room.occluders = l;
+    w.room.occluders = l;
   }
 
   // ───── elle ─────
   function geste(anim: string, duree: number, depuis = 0) { setAnim(elle, anim, { relance: true, depuis }); gesteT = duree; }
-  /** Des années de cette place : elle attend, elle lève sa lampe deux fois, elle attend. */
+  /** Des années de cette place : elle attend, elle lève sa lampe deux fois, elle attend. Jamais pendant qu'on dresse quelqu'un dans la cour : cela passerait pour une réponse. */
   function veiller(dt: number) {
     if (occupe || w.inEcho || eclat <= 0) return; if (gesteT > 0 && (gesteT -= dt) <= 0) setAnim(elle, 'attend', { fondu: .8 });
     if (vu >= .55 && gesteT < .5) geste('main_en_visiere', 2.2, elle.anim === 'main_en_visiere' ? elle.animTime : 0);
-    if (dedans && !tenue && !palier && gesteT <= 0 && (coutume -= dt) <= 0) { coutume = 28 + 10 * Math.abs(Math.sin(t * 3)); geste('leve_lampe_deux', 7.6); }
+    if (dedans && !tenue && !debout() && gesteT <= 0 && (coutume -= dt) <= 0) { coutume = 28 + 10 * Math.abs(Math.sin(t * 3)); geste('leve_lampe_deux', 7.6); }
+  }
+  /** Le manteau, debout quelque part dans la cour ; et s'il porte le chapeau. */
+  const debout = () => w.objects.find(o => o.model === 'grand_manteau'), coiffe = (m: PlacedObject) => w.objects.some(o => o.model === 'chapeau' && o.pos.z > 30 && ecart(o.pos, m.pos) < 5);
+  /** Ce que vaut la meilleure ombre dressée dehors, 1 : elle y croirait. Sur le drap, trop près, la tête sort par le haut : un manteau coiffé reste quelqu'un. */
+  function ressemble(): number {
+    const m = debout(); if (!m) return 0; const voir = (ecran: string, r: Rect) => (w.findShape('homme', ecran, r, { loose: true, minH: 34, maxH: 114 })?.score ?? 0) / w.threshold(.925, 'peur'), drap = voir('grand_drap', TOILE);
+    return Math.max(voir('aile_est', MUR), drap > .4 && coiffe(m) ? Math.max(drap, .9) : drap);
   }
   /** Quelque chose, dehors, ressemble de plus en plus à quelqu'un. Elle lève la tête ; puis elle vient à la vitre ; puis elle n'est plus sûre. Rien de tout cela ne vaut une réponse. */
   function guetter(dt: number) {
-    const libre = !occupe && !w.inEcho && eclat > 0 && !manteau && tendu, voir = (ecran: string, r: Rect) => (w.findShape('homme', ecran, r, { loose: true, minH: 34, maxH: 112 })?.score ?? 0) / w.threshold(.925, 'peur');
-    note += ((libre ? Math.max(voir('aile_est', MUR), voir('grand_drap', TOILE)) : 0) - note) * Math.min(1, dt * 4); const n = note >= RESSEMBLE.vitre ? 2 : note >= RESSEMBLE.tete ? 1 : 0;
-    if (libre && n > palier) { palier = n; doute = 0; if (n === 1 && gesteT <= 0) geste('se_redresse', 3.6); } else if (n < palier && note < (palier === 2 ? RESSEMBLE.vitre : RESSEMBLE.tete) - .08) { palier = n; doute = 0; }
-    let but = 0; if (palier === 2 && libre) {
-      const avant = doute; doute += dt; const vient = (s: number) => avant < s && doute >= s; if (avant === 0 || vient(4.6)) geste('main_en_visiere', 2.6, elle.anim === 'main_en_visiere' ? elle.animTime : 0); if (vient(2.7)) geste('attend', 1.9, 7.3); if (doute > 15) doute = 0;
-      but = doute < 2.7 ? 1 : doute < 4.6 ? .3 : doute < 7.2 ? 1 : w.time - fauxA < .5 ? 1 : 0;
-    } else if (palier === 1 && libre) but = .25;
-    pres += (but - pres) * Math.min(1, dt * 2.2); elle.x = V.x + 5 * pres;
+    const libre = !occupe && !w.inEcho && eclat > 0 && tendu, sure = w.time - fauxA < .5; let but = 0;
+    note += ((libre ? ressemble() : 0) - note) * Math.min(1, dt * 4); const n = note >= RESSEMBLE.vitre ? 2 : note >= RESSEMBLE.tete ? 1 : 0;
+    if (n > palier || (n < palier && note < (palier === 2 ? RESSEMBLE.vitre : RESSEMBLE.tete) - .08)) { palier = n; doute = 0; }
+    if (libre && palier === 1) { if (doute === 0 && gesteT <= 0) { geste('se_redresse', 3.6); doute = 1; } but = .3; }
+    if (libre && palier === 2 && !sure) {
+      const avant = doute, vient = (s: number) => avant < s && doute >= s; doute += dt; if (avant === 0 || vient(4.6)) geste('main_en_visiere', 2.6, elle.anim === 'main_en_visiere' ? elle.animTime : 0); if (vient(2.7)) geste('attend', 1.9, 7.3); if (doute > 15) doute = 0;
+      but = doute < 2.7 ? 1 : doute < 4.6 ? .3 : doute < 7.2 ? 1 : 0;
+    }
+    if (sure) but = 1; pres += (but - pres) * Math.min(1, dt * 2.2); elle.x = V.x + 5 * pres;
   }
 
   // ───── lui ─────
@@ -265,7 +271,7 @@ export default function cour(): Level {
       elle = w.puppet('vieille', { kind: 'vieille', x: V.x, z: P.loge.baie.z0, screenId: 'loge', scale: V.scale, anim: 'attend', facing: 1 });
       rue = new Foule(w, FENETRES.map((a, i) => ({ x: (a.x0 + a.x1) / 2, z: a.z0 + 1, screen: a.mur, forme: [4, 0, 9, 1, 8, 5, 2, 7, 6, 7, 4][i]!, facing: (i % 2 ? -1 : 1) as 1 | -1, scale: a.x1 - a.x0 < 18 ? .8 : .92 })));
       for (const v of vols) { v.s.y = w.room.screens.find(s => s.id === v.f.mur)!.y + 1; dessine(v.s); }
-      manivelle = dessine({ frame: MANIVELLE[0]!, x: P.treuil.x + 14, y: P.treuil.y + 5, z: 5 }); pendu = dessine({ frame: enseigne(0, AU_MUR), ...E });
+      manivelle = dessine({ frame: MANIVELLE[0]!, x: P.treuil.x + 14, y: P.treuil.y + 5, z: 5 }); pendu = dessine({ frame: potence(0, AU_MUR), ...E }); poisson = w.addObject('poisson_tole', { ...E }, 0, 0, { pickable: false });
       if (dresse) retenue = dessine({ frame: cable(...HAUBAN, 0), x: P.taquet.x, y: P.taquet.y, z: 9 }); else dessine({ frame: BARRICADE_A_TERRE, x: 528, y: 171, z: 0 });
       if (!w.player.bag.includes('grand_manteau')) suspendre(); if (!w.player.bag.includes('chapeau')) w.addObject('chapeau', { x: 787, y: 275, z: P.pierre.z });
       w.hotspots.push({ id: 'taquet', ...P.taquet, r: 26, enabled: false }, { id: 'treuil', x: P.treuil.x, y: P.treuil.y + 6, r: 28, enabled: false, hint: true }, { id: 'corde', x: C.ax + 10, y: C.ay + 5, r: 26, enabled: false }, { id: 'manteau', x: place(CORDE.repos).x - 4, y: C.ay + 2, r: 24, enabled: false });
