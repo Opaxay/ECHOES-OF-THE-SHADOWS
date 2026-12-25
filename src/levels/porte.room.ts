@@ -23,7 +23,7 @@ export const PLAN = {
   /** le chemin de sa lampe : du pupitre, tout droit le long du mur, puis il se décide et va vers la porte ; il passe devant la cloche */
   chemin: [{ x: 214, y: MUR + 130 }, { x: 345, y: MUR + 130 }, { x: 449, y: MUR + 80 }, { x: 608, y: MUR + 80 }, { x: 632, y: MUR + 22 }] as readonly Vec2[],
   /** la grande cloche et sa robe, amenées là pour lui, sur leurs rails : entre sa lampe et les crochets. Crans d'est en ouest, chacun entre deux crochets */
-  cloche: { y: MUR + 60, crans: [586, 526, 466, 406, 346] as readonly number[], demi: { x: 20, y: 11 } }, rails: { x0: 318, x1: 614, ecart: 9.6 },
+  cloche: { y: MUR + 60, crans: [586, 526, 466, 406, 346] as readonly number[], depart: 2, demi: { x: 20, y: 11 } }, rails: { x0: 318, x1: 614, ecart: 9.6 },
   /** ses pas dans le sable, du plus proche au dernier : pied gauche ou droit, et leur cap */
   pas: [{ x: 214, y: MUR + 82 }, { x: 190, y: MUR + 66 }, { x: 171, y: MUR + 46 }, { x: 148, y: MUR + 30 }, { x: 130, y: MUR + 10 }, { x: 112, y: MUR - 6 }] as readonly Vec2[],
 } as const;
@@ -58,7 +58,7 @@ export const PORTE: RoomDef = {
   lights: [],
   spawn: {
     start: { x: 330, y: P.h - 16 }, page: { x: 226, y: MUR + 150 }, pendu: { x: 420, y: MUR + 104 }, vol: { x: 330, y: MUR + 150 }, ouverte: { x: 250, y: MUR + 118 }, sable: { x: 230, y: MUR + 92 },
-    pas0: { ...P.pas[1]! }, croc: { x: P.crocs.x[P.crocs.fil]!, y: P.crocs.y + 8 }, bobine: { x: P.bobine.x + 12, y: P.bobine.y + 20 }, cloche: { x: P.cloche.crans[0]! + 40, y: P.cloche.y + 40 },
+    pas0: { ...P.pas[1]! }, croc: { x: P.crocs.x[P.crocs.fil]!, y: P.crocs.y + 8 }, bobine: { x: P.bobine.x + 12, y: P.bobine.y + 20 }, cloche: { x: P.cloche.crans[P.cloche.depart]! + 40, y: P.cloche.y + 40 },
   },
   floors: [{ poly: [{ x: P.sable.x0, y: MUR - 30 }, { x: 160, y: MUR - 30 }, { x: 240, y: MUR + 74 }, { x: 180, y: MUR + 98 }, { x: 40, y: MUR + 60 }], mat: 'dirt' }],
   guet: { x: 566, y: MUR + 1, z: 176 }, motes: 40, reach: 170,

@@ -28,7 +28,7 @@ const commun = (a: Rect, b: Rect) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) 
 
 export default function porte(): Level {
   let w!: World, lui: Ronde | null = null, livre!: Registre, cerf: PlacedObject | null = null, bobine: PlacedObject | null = null, cloche!: PlacedObject, t = 0, occupe = false, regard: Vec2 | null = null, haut = 0, clarte = 0, fini = false, serie = 0, gros = -1;
-  const pas = new Empreinte(), brins: DrawSprite[] = [], cadre = caisse(C.crans[0]!);
+  const pas = new Empreinte(), brins: DrawSprite[] = [], cadre = caisse(C.crans[C.depart]!);
   /** la cloche roule ; un appui donné pendant ce temps compte pour le cran d'après */
   let pousse = false, encore = false;
   /** ce passage-ci : lectures de l'ombre, prochaine lecture, déjà jugé ; secondes sous l'ombre de la cloche */
@@ -63,7 +63,7 @@ export default function porte(): Level {
 
   // ───── la cloche sur ses rails ─────
   /** On pousse, on ne tire pas : pris par l'est elle va vers les crochets, pris par l'ouest elle revient. */
-  const SENS: Record<string, 1 | -1> = { cloche_e: 1, cloche_o: -1 }, rang = () => w.flags.porte_cloche ?? 0;
+  const SENS: Record<string, 1 | -1> = { cloche_e: 1, cloche_o: -1 }, rang = () => w.flags.porte_cloche ?? C.depart;
   function rouler(x: number) { cloche.pos.x = x; const n = caisse(x); cadre.forEach((q, i) => { q.x = n[i]!.x; }); }
   function* pousser(d: 1 | -1): Script {
     const p = w.player; pousse = encore = p.frozen = true; p.vel = { x: 0, y: 0 }; prises();
@@ -201,7 +201,7 @@ export default function porte(): Level {
       if (point === 'start' || point === 'page') for (const k of Object.keys(f)) if (k.startsWith('porte_')) delete f[k];
       if (point !== 'start') f.porte_page = 1;
       if (donne) { f.porte_clou ||= P.crocs.fil + 1; f.porte_cran ??= 2; f.porte_fin ||= 1; delete f.porte_casse; }
-      cloche = w.addObject('chariot', { x: C.crans[0]!, y: C.y, z: 0 }, 0, 0, { pickable: false }); rouler(C.crans[rang()]!); w.room.solids.push(cadre);
+      cloche = w.addObject('chariot', { x: C.crans[C.depart]!, y: C.y, z: 0 }, 0, 0, { pickable: false }); rouler(C.crans[rang()]!); w.room.solids.push(cadre);
       w.extraSprites.push(vantaux = { frame: pan(1), x: P.plaine.x, y: MUR + 5, z: 0 }); w.room.solids.push(PASSAGE);
       w.lights.push(lueur = { id: 'ville', pos: { x: P.ville.x, y: MUR + 8, z: P.ville.jour.z0 + 8 }, radius: 70, color: [1, .58, .3], intensity: .8, flicker: .35, castsShadow: false }, reve = { id: 'reve', pos: { x: 330, y: MUR + 150, z: 40 }, radius: 430, color: [1, .76, .5], intensity: 0, flicker: .1, castsShadow: false });
       // ils sont là, derrière : leurs cloches passent dans le jour grillagé

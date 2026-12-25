@@ -45,6 +45,7 @@ import { vieille } from './vieille';
 import { voisin } from './voisin';
 
 export { CONTACT } from './contacts';
+export { instantDuTour } from './marcheur';
 export { mainsPorteur } from './porteur';
 export type { Duo } from './duo';
 export type { Anim, Evenement } from './pose';

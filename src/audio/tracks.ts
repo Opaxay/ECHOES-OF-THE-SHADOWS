@@ -68,6 +68,14 @@ export const PROPOSITIONS = {
   coulisses: { file: music('coulisses'), gain: -5.7, root: 4, exact: 155.386009 },
   /** quatre couplets (0 à 3) de phrases d'une dizaine de secondes : `musicPart(n)` demande le suivant, qui entre à la fin de la phrase en cours. Le dernier s'interrompt exprès */
   salle: { file: music('salle'), gain: -5.8, root: 4, exact: 237.2, phrases: [{ part: 0, at: 0, len: 11 }, { part: 0, at: 14.2, len: 11 }, { part: 0, at: 28.4, len: 11 }, { part: 0, at: 42.6, len: 11 }, { part: 0, at: 56.8, len: 11 }, { part: 1, at: 71, len: 13 }, { part: 1, at: 87.2, len: 13 }, { part: 1, at: 103.4, len: 13 }, { part: 1, at: 119.6, len: 13 }, { part: 2, at: 135.8, len: 10.4 }, { part: 2, at: 149.4, len: 10.4 }, { part: 2, at: 163, len: 10.4 }, { part: 2, at: 176.6, len: 10.4 }, { part: 2, at: 190.2, len: 10.4 }, { part: 3, at: 203.8, len: 13.5 }, { part: 3, at: 220.5, len: 13.5 }] },
+  /** le troisième temps du bercement reste vide, exprès */
+  dessous: { file: music('dessous'), gain: -5.8, root: 4, exact: 146.796757 },
+  /** ronde à sept croches, un pas long et un pas court ; des voix passent d'une oreille à l'autre */
+  grenier: { file: music('grenier'), gain: -5.8, root: 2, exact: 153.738118 },
+  /** presque rien : vers -28 LUFS */
+  atelier: { file: music('atelier'), gain: -5.6, root: 5, exact: 162.986757 },
+  /** couplet 0 : l'élan, plein dès la première seconde, à couper net n'importe où. Couplet 1 (`musicPart(1)`) : le même air, patient, 6 dB plus bas, qui peut tourner longtemps */
+  porte: { file: music('porte'), gain: -5, root: -3, exact: 124.4, phrases: [{ part: 0, at: 0, len: 8 }, { part: 0, at: 11.6, len: 8 }, { part: 0, at: 23.2, len: 8 }, { part: 0, at: 34.8, len: 8 }, { part: 1, at: 46.4, len: 12 }, { part: 1, at: 62, len: 12 }, { part: 1, at: 77.6, len: 12 }, { part: 1, at: 93.2, len: 12 }, { part: 1, at: 108.8, len: 12 }] },
   /** 26 s, puis du silence. Tout y est réglé sur la seconde 11,5 */
   matin: { file: music('matin'), gain: -7, root: 2, exact: 38.743333, once: true },
   /** 95 s, puis du silence. L'image se cale sur la seconde 72,73 */
@@ -100,11 +108,11 @@ export const TRACKS: Record<Exclude<MusicId, 'silence'>, Track | null> = {
   generique: PROPOSITIONS.generique,
   coulisses: PROPOSITIONS.coulisses,
   salle: PROPOSITIONS.salle,
+  dessous: PROPOSITIONS.dessous,
+  grenier: PROPOSITIONS.grenier,
+  atelier: PROPOSITIONS.atelier,
+  porte: PROPOSITIONS.porte,
   // en cours d'écriture : tant qu'il n'y a rien, la musique d'avant continue
-  dessous: null,
-  grenier: null,
-  atelier: null,
-  porte: null,
   route: null,
   attelage: null,
 };

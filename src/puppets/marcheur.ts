@@ -59,7 +59,7 @@ const anims: Record<string, Anim> = {
   ], { evts: [{ t: 0.8, nom: 'montre' }], fondu: 0.3 }),
   // Une main derrière lui cherche l'assise, comme on le fait dans le noir d'une salle.
   s_assied: cles(1, false, [
-    [0, { ...FACE, ...VIVANT, plie: 0, gw: 0, dw: 0, gx: -6, gy: -11, dx: 6, dy: -11 }], [0.14, { py: 0.7 }], [0.24, { pitch: 0.4, voute: 0 }], [0.36, { sol: 0 }], [0.5, { plie: 0.7, voute: 3, pen: 2, gw: 1, dw: 1, gx: -5, dx: 6, gy: -12, dy: -13 }], [0.72, { plie: 1.36, py: -1.2, sol: 0.8 }, 'choc'], [0.8, { voute: 1.6, plie: 1.3 }], [1, { plie: 1.38, sol: 1, py: 0, pen: 0, pitch: 0.1, gx: 3.6, dx: -3.6, gy: -11, dy: -10.4, voute: 0 }],
+    [0, { ...FACE, ...VIVANT, plie: 0, gw: 0, dw: 0, gx: -6, gy: -11, dx: 6, dy: -11 }], [0.14, { py: 0.7 }], [0.24, { pitch: 0.4, voute: 0 }], [0.36, { sol: 0 }], [0.5, { plie: 0.7, voute: 3, pen: 2, gw: 1, dw: 1, gx: -2.6, dx: 3.4, gy: -13, dy: -13.6 }], [0.72, { plie: 1.36, py: -1.2, sol: 0.8 }, 'choc'], [0.8, { voute: 1.6, plie: 1.3 }], [1, { plie: 1.38, sol: 1, py: 0, pen: 0, pitch: 0.1, gx: 3.6, dx: -3.6, gy: -11, dy: -10.4, voute: 0 }],
   ], { evts: [{ t: 0.7, nom: 'assis' }], fondu: 0.2 }),
   assis: cles(8, true, [
     [0, { ...FACE, ...VIVANT, plie: 1.38, sol: 1, gw: 1, dw: 1, gx: 3.6, dx: -3.6, gy: -11, dy: -10.4, pitch: 0.1 }], [2.4, { pitch: 0.1, roll: 0 }], [3.4, { pitch: -0.12, roll: 3 }], [6, { pitch: -0.1, roll: 2 }], [7, { roll: 0 }],
@@ -73,6 +73,9 @@ const anims: Record<string, Anim> = {
   ], { evts: [{ t: 0.32, nom: 'talon' }, { t: 1.68, nom: 'pas' }, { t: 2.34, nom: 'pas' }], fondu: 0.3 }),
   face_porte: cles(8, true, [[0, { ...ROUTE, ...CHARGE, ...COTE, ...VIVANT, f1l: 0, bg: 0, bd: 0, at: 4, px: 0.4, pitch: 0.1 }], [2, { pitch: 0.1, roll: 0 }], [3, { pitch: -0.1, roll: -3 }], [4.6, { py: -1.4 }], [5.2, { py: -0.6 }], [5.8, { py: -1.6 }], [6.6, { pitch: 0.1, roll: 0 }]], { fondu: 0.4 }),
 };
+
+/** Où en est `se_retourne` (s) quand le moteur, qui part et arrive en douceur, dit `tourne` (`Marcheur.turned`, 0..1) : le geste a déjà ses propres ralentis, on défait le sien. */
+export const instantDuTour = (tourne: number) => 2.8 * (0.5 - Math.sin(Math.asin(1 - 2 * Math.max(0, Math.min(1, tourne))) / 3));
 
 export const marcheur: Personnage<any> = {
   ...voisin, base, anims,

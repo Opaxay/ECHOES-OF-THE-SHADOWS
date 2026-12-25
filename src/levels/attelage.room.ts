@@ -1,0 +1,88 @@
+/**
+ * LE GRAND ÉTEIGNOIR. Une seule crête, tout en long ; au sud-ouest, un couloir d'herbe où l'ombre de la masse descend vers nous. Le peintre (tools/rooms/attelage.ts) et le jeu lisent ces cotes.
+ * Pays commun à l'épisode (soleil, éventail des ombres, sol) : plaine.ts, à lire d'abord.
+ *
+ * TOUT SE COMPTE DEPUIS LA MASSE. Elle a CRANS arrêts, à PAS px l'un de l'autre ; la file est attachée devant elle et avance du même pas : `masse(cran)`, `homme(cran, i)`.
+ * Le soleil est le seul mur : rien d'autre ne barre la plaine.
+ */
+import type { Occluder, RoomDef, Vec2 } from '../core/types';
+import { air, type Foyer, soleil, versSoleil } from './plaine';
+
+export const LARGE = { w: 2160, h: 800 };
+/** La bande où tout se joue, et le couloir par où l'on arrive ; `HAUT_VUE` : la première ligne qu'on voit une fois en haut. */
+export const BANDE = { y1: 352, vue: 44 }, COULOIR = { w: 660 };
+export const FOYER: Foyer = { x: 1080, y: -1900 };
+/** La ligne où le sol s'arrête, au pixel. */
+export const crete = (x: number) => Math.round(170 + 3.6 * Math.sin(x * .0086 + 2.1) + 2.2 * Math.sin(x * .027 + .6) + 1.1 * Math.sin(x * .071));
+/** La grosseur du soleil, le long de la marche (voir plaine.ts). */
+export const grosseur = (x: number) => .46 + .24 * Math.max(0, Math.min(1, (x - 240) / 1660));
+
+// ───────────────────────── LA MASSE ─────────────────────────
+/** px par coup de cloche ; dernier arrêt ; celui où l'aiguille l'arrête tant qu'elle est de travers. */
+export const PAS = 56, CRANS = 9, BUTE = 3;
+export const RAIL = { nord: 188, sud: 206 };
+/** Le bord avant de sa lèvre touche presque le sol, juste devant le rail sud. */
+export const masse = (cran: number): Vec2 => ({ x: 330 + PAS * cran, y: 209 });
+/** Demi-largeur du bronze à la hauteur z (0 = le chariot, 15 = la lèvre), et de quoi la dessiner. */
+export const MASSE = { h: 226, levre: 15, dome: 203, r: 100, creux: 23 };
+const COURBE = [[15, 100], [20, 99], [27, 92], [40, 83], [60, 76], [90, 70], [125, 64], [150, 58], [168, 50], [182, 40], [193, 27], [200, 15], [203, 9]] as const;
+export function galbe(z: number): number {
+  if (z < 0 || z > MASSE.h) return 0; if (z < MASSE.levre) return 86; if (z > MASSE.dome) return Math.abs(z - 213) < 10 ? 15 : 9;
+  for (let i = 1; i < COURBE.length; i++) { const a = COURBE[i - 1]!, b = COURBE[i]!; if (z <= b[0]) return a[1] + (b[1] - a[1]) * (z - a[0]) / (b[0] - a[0]); } return 9;
+}
+/** Ce qui fait son ombre : des tranches, plus fines là où elle tourne. Autour de (0, 0) = `masse(cran)`. */
+export const TRANCHES: readonly Occluder[] = [0, 15, 24, 40, 64, 96, 130, 154, 168, 178, 186, 193, 199, 203, 226].slice(0, -1).map((z0, i, l) => { const z1 = l[i + 1] ?? MASSE.h, r = Math.round(galbe((z0 + z1) / 2)); return { kind: 'box', x0: -r, x1: r, y0: -MASSE.creux, y1: -1, z0, z1 }; });
+/** Demi-largeur sûre de son ombre, là où l'on marche (0 à 130 px au sud). */
+export const ABRI = 70;
+
+// ───────────────────────── LA FILE ─────────────────────────
+/** Deux de front, en quinconce : 0, 2, 4... au sud du rail, 1, 3, 5... au nord. Le dernier rang est le 0. */
+export const FILE = { n: 36, corde: 366, ecart: 36, sud: 214, nord: 190, h: 84, demi: 15 };
+export const homme = (cran: number, i: number): Vec2 => ({ x: masse(cran).x + FILE.corde + (i >> 1) * FILE.ecart + (i & 1 ? FILE.ecart / 2 : 0), y: i & 1 ? FILE.nord : FILE.sud });
+export const queue = (cran: number) => homme(cran, 0).x, front = (cran: number) => homme(cran, FILE.n - 1).x;
+/** La place vide, au premier rang, à la hauteur d'un garçon. */
+export const petit = (cran: number): Vec2 => ({ x: homme(cran, FILE.n - 2).x + 34, y: FILE.sud - 2 });
+/** L'ombre de la file, d'un seul tenant. */
+export const ombreFile = (cran: number): Occluder => ({ kind: 'box', x0: queue(cran) - FILE.demi, x1: front(cran) + FILE.demi - 2, y0: FILE.nord - 6, y1: FILE.sud, z0: 0, z1: FILE.h - 6 });
+
+// ───────────────────────── CE QUI NE BOUGE PAS ─────────────────────────
+/** L'aiguille, la tringle qui la commande, le levier, et la voie qui ne mène nulle part. */
+export const AIGUILLE = { x: masse(BUTE).x + 118, levier: { x: 884, y: 246 }, tringle: 238 };
+/** La voie morte : elle descend vers nous et s'arrête contre un butoir. */
+export const voieMorte = (x: number): number | null => { const u = (x - AIGUILLE.x) / 200; return u < 0 || u > 1 ? null : RAIL.sud + 112 * u * u * (1.45 - .45 * u); };
+export const BUTOIR: Vec2 = { x: AIGUILLE.x + 206, y: 322 };
+/** Un grand mât de voie, derrière la file : quelqu'un aime s'y percher. */
+export const MAT = { x: 1002, y: 181, h: 128 };
+/** Là où les rails passent la crête, et où l'on sort. */
+export const PASSAGE = { x: 1968, l: 34 };
+/** Les rails, vus d'en haut : tout droit, puis ils montent et passent la crête. */
+export const voie = (x: number, y: number) => { const u = Math.max(0, (x - 1880) / (PASSAGE.x - 1880)); return y - 62 * u * u; };
+/** Celui qui est tombé, et ce qui lui a échappé. */
+export const VIEUX = { x: 1842, y: 290 }, CLOCHE = { x: 1921, y: 309 };
+
+const quad = (x0: number, y0: number, x1: number, y1: number): Vec2[] => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+const bandeau = (x0: number, x1: number, bas: (x: number) => number): Vec2[] => { const l: Vec2[] = [{ x: x1, y: -30 }, { x: x0, y: -30 }]; for (let x = x0; x < x1; x += 12) l.push({ x, y: bas(x) }); l.push({ x: x1, y: bas(x1) }); return l; };
+/** On ne monte pas sur la voie : le bronze, les chaînes et la file y sont. Au bout, on peut. */
+const lisiere = (x: number) => x > 1880 ? Math.max(crete(x) + 7, 214 - (x - 1880) * .9) : 217;
+
+export const ATTELAGE: RoomDef = {
+  id: 'attelage',
+  art: { id: 'attelage', ...LARGE, albedo: 'art/rooms/attelage.albedo.png', geo: 'art/rooms/attelage.geo.png', mat: 'art/rooms/attelage.mat.png', sun: 'art/rooms/attelage.sun.png', layers: [
+    { image: 'art/rooms/attelage.ciel.png', vitesse: 0, x: 0, y: 0 }, { image: 'art/rooms/attelage.loin.png', vitesse: .05, x: 0, y: 0 }, { image: 'art/rooms/attelage.rang.png', vitesse: .5, x: 0, y: 0 },
+  ] },
+  screens: [], occluders: [], voids: [],
+  solids: [
+    bandeau(0, PASSAGE.x - PASSAGE.l, lisiere), bandeau(PASSAGE.x + PASSAGE.l, LARGE.w, x => crete(x) + 7), quad(PASSAGE.x - PASSAGE.l, -30, PASSAGE.x + PASSAGE.l, crete(PASSAGE.x) - 10),
+    quad(-14, -30, 10, LARGE.h + 14), quad(LARGE.w - 10, -30, LARGE.w + 14, BANDE.y1), quad(COULOIR.w - 16, BANDE.y1 - 10, LARGE.w + 14, BANDE.y1 + 14), quad(COULOIR.w - 16, BANDE.y1 - 10, COULOIR.w + 4, LARGE.h), quad(-14, LARGE.h - 8, COULOIR.w, LARGE.h + 14),
+    quad(BUTOIR.x - 16, BUTOIR.y - 10, BUTOIR.x + 16, BUTOIR.y + 1),
+  ],
+  shades: [],
+  ambience: { ...air(.46), sunDir: versSoleil(FOYER, { x: 150, y: 690 }), shafts: [], disc: soleil(.46), echo: 0 },
+  lights: [],
+  spawn: { start: { x: 154, y: 676 }, masse: { x: 330, y: 262 }, file: { x: 890, y: 276 }, tete: { x: 1780, y: 292 } },
+  frames: [
+    { id: 'bande', rect: { x: 0, y: 0, w: LARGE.w, h: 372 }, bounds: { x: 0, y: BANDE.vue, w: LARGE.w, h: 300 }, seconds: 2.6 },
+    { id: 'couloir', rect: { x: 0, y: 372, w: COULOIR.w, h: LARGE.h - 372 }, bounds: { x: 0, y: BANDE.vue, w: COULOIR.w, h: LARGE.h - BANDE.vue }, seconds: 2.6 },
+  ],
+  guet: { x: MAT.x + 10, y: MAT.y, z: MAT.h - 6 }, motes: 70, floors: [{ poly: quad(0, 0, LARGE.w, LARGE.h), mat: 'dirt' }],
+};
