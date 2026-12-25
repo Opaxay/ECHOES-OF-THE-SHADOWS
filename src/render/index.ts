@@ -263,7 +263,7 @@ class GameRenderer implements Renderer {
   private drawThrough(gpu: Gpu, s: Scene) {
     const gl = this.gl, d = s.sprites.find(q => q.through), t = this.rooms.get(s.roomId)?.tall, k = d && t ? hiddenAt(t, d.x, d.y, d.z ?? 0, s.sprites.filter(q => q.y > d.y && (q.cloth || (q.frame.surface.albedo.h > 50 && !q.mute && (q.alpha ?? 1) > .6)))) : 0;
     this.ghost += ((k > .55 ? 1 : k < .4 ? 0 : this.ghost > .5 ? 1 : 0) - this.ghost) * .16; if (!d || this.ghost < .06) return;
-    this.nInst = 0; if (!this.push(gpu, d.frame, d.x, d.y, d.z ?? 0, KIND_SPRITE, 0, { ...d, alpha: .5 * this.ghost }) || !this.nInst) return;
+    this.nInst = 0; if (!this.push(gpu, d.frame, d.x, d.y, d.z ?? 0, KIND_SPRITE, 0, { ...d, alpha: (typeof d.through === 'number' ? d.through : .5) * this.ghost }) || !this.nInst) return;
     gl.depthFunc(gl.GREATER); gl.depthMask(false); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.inst, 0, this.nInst * SPRITE_STRIDE); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.nInst);
   }
   private packSprites(gpu: Gpu, s: Scene): boolean {

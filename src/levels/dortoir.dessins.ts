@@ -46,17 +46,17 @@ const FER: readonly RGB[] = [[38, 43, 62], [81, 88, 106], [111, 118, 128], [146,
 export const chaine: Frame[] = Array.from({ length: 10 }, (_, n) => {
   const w = 21, s = vide(w, CHAINE.h + 6), tire = n === CHAINE.tiree, va = tire ? 0 : (n - CHAINE.repos) / 4;
   for (let m = 0, z = tire ? 0 : 3; z < CHAINE.h; m++, z += 5) {
-    const plat = m % 2 === 0, bas = 1 - z / CHAINE.h, x0 = 8 + Math.round(va * 6 * bas ** 1.4);
+    const plat = m % 2 === 0, bas = 1 - z / CHAINE.h, x0 = 8 + Math.round(va * 8 * bas ** 1.4);
     for (let k = 0; k < 6; k++) for (let i = 0; i < 4; i++) { const v = plat ? (k === 0 || k === 5 ? i === 1 || i === 2 : i === 0 || i === 3) : i === 1 || i === 2; if (v) met(s, x0 + i, CHAINE.h + 5 - z - k, FER[plat ? 3 - (i >> 1) : 1 + (k > 3 ? 1 : 0)]!, [i < 2 ? -.5 : .5, .2], z + k); }
   }
   return { surface: s, ax: 10, ay: CHAINE.h + 5 };
 });
 
 /** Sur la vieille cloche fendue qui leur sert de poêle, quelqu'un de petit a gravé deux bonshommes, de part et d'autre de la fente : un grand et un petit, chacun sa cloche, les mains tendues vers le feu. */
-const GRAND = ['...X.....', '..XXX....', '..X.X....', '.X...X...', '.XXXXX...', '..X.X....', '.XX.XXXX.', '.X...X..X', '.X...X...', 'X.....X..', 'X.....X..', 'XXXXXXX..', '..X.X....', '..X.X....'], PETIT = ['....X..', '...XXX.', '..X...X', '..XXXXX', '...X.X.', '.XXXXX.', 'X..X.X.', '..XXXXX', '...X.X.'];
+const GRAND = ['....X....', '...XXX...', '..X...X..', '..X...X..', '.X.....X.', '.XXXXXXX.', '....X....', '.XXXXXXXX', '....X....', '...X.X...', '...X.X...', '..X...X..'], PETIT = ['...X...', '..XXX..', '.X...X.', '.XXXXX.', '...X...', 'XXXXX..', '...X...', '..X.X..', '..X.X..'];
 /** 0 : à peine visible dans la patine ; 5 : les braises passent au travers. Ancre : au sol, sous l'axe de la cloche. */
 export const gravure: Frame[] = Array.from({ length: 6 }, (_, n) => {
-  const w = 41, h = 40, s = vide(w, h), k = n / 5, trait = mele([26, 34, 38], [255, 176, 84], k);
-  for (const [dessin, x0, z0] of [[GRAND, 6, 12], [PETIT, 25, 12]] as const) dessin.forEach((l, y) => { for (let x = 0; x < l.length; x++) if (l[x] === 'X') { const X = x0 + x, z = z0 + dessin.length - 1 - y; met(s, X, h - 1 - z, trait, [(X - 20) / 18, .1], z, k * .95); } });
+  const w = 41, h = 44, s = vide(w, h), k = n / 5, trait = mele([26, 34, 38], [255, 176, 84], k);
+  for (const [dessin, x0, z0] of [[GRAND, 7, 21], [PETIT, 24, 21]] as const) dessin.forEach((l, y) => { for (let x = 0; x < l.length; x++) if (l[x] === 'X') { const X = x0 + x, z = z0 + dessin.length - 1 - y; met(s, X, h - 1 - z, trait, [(X - 20) / 18, .1], z, k * .95); } });
   return { surface: s, ax: 20, ay: h - 1 };
 });

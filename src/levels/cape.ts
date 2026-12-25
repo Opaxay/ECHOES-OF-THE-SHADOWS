@@ -24,6 +24,8 @@ export class Cape {
   constructor(private w: World, private o: { pris(v: Watcher): void; rentre(v: Watcher): void }) {}
   /** Voilé, sans un geste : pour eux, personne. */
   get tient() { const p = this.w.player; return p.veiled && Math.hypot(p.vel.x, p.vel.y) < CAPE.bouge; }
+  /** Ce que l'image en montre, y compris la première fois. */
+  get fondu() { return this.tient || this.w.player.anim === 'veiled'; }
   private son(id: SfxId, at: Vec2, gain: number) { this.w.audio.sfx(id, { x: at.x, y: at.y, gain }); }
 
   /** À chaque pas du lieu, avec ceux qui sont debout. Un seul se penche ; les autres le laissent faire et rentrent. */

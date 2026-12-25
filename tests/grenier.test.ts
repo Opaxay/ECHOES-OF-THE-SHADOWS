@@ -11,8 +11,8 @@ import { Robot } from '../src/world/robot';
 import { rang } from './grenier.robot';
 
 function start(point = 'start', depuis?: SaveData) {
-  const log: { id: string; t: number }[] = [], saves: SaveData[] = [], sorties: string[] = [], pages: string[] = [], input = createInput(); let t = 0;
-  const audio = { ...quietAudio(), sfx: (id: string) => { log.push({ id, t }); } }, w = createWorld({ audio, input, models: MODELS, onSave: d => { saves.push(structuredClone(d)); }, onGoto: (l, c) => { sorties.push(`${l}:${c}`); } });
+  const log: { id: string; t: number; x?: number }[] = [], saves: SaveData[] = [], sorties: string[] = [], pages: string[] = [], input = createInput(); let t = 0;
+  const audio = { ...quietAudio(), sfx: (id: string, o?: { x?: number }) => { log.push({ id, t, x: o?.x }); } }, w = createWorld({ audio, input, models: MODELS, onSave: d => { saves.push(structuredClone(d)); }, onGoto: (l, c) => { sorties.push(`${l}:${c}`); } });
   w.enter(grenier(), depuis?.checkpoint ?? point, depuis ? structuredClone(depuis) : { bag: [], grace: 0, flags: {}, journal: [], playSeconds: 0 });
   const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); t += 1 / 60; } }); r.wait(.3);
   return { w, r, input, log, saves, sorties, pages, g: rang(r, w, input) };
@@ -87,8 +87,8 @@ describe('le grenier', { timeout: 120_000 }, () => {
     expect(l.filter(s => s === 'belief_break')).toHaveLength(2); expect(l.length).toBeLessThanOrEqual(4); expect(w.player.frozen).toBe(false);
   });
   it('posée à côté, il remue tout de suite ; posée à sa place, il se dresse, et la file ne se rompt plus là', () => {
-    const { r, g, log } = start('vague'), q = place(7), o = g.lampe(366, P.a + 106)!, dernier = () => log.filter(s => !/^step_|item_|bag_/.test(s.id)).at(-1)?.id; r.until(() => (g.flamme()?.x ?? 0) > 500, 40); r.pick(o.uid); r.stow();
-    r.place('veilleuse', q.x - 14, q.y + 8); r.wait(.2); expect(dernier()).toBe('sheet_off'); r.pick(g.lampe(q.x, q.y)!.uid); r.stow(); r.place('veilleuse', q.x, q.y); r.wait(.8); expect(dernier()).toBe('shadow_solid');
+    const { r, g, log } = start('vague'), q = place(7), o = g.lampe(366, P.a + 106)!, dernier = () => { const s = log.filter(s => !/^step_|item_|bag_/.test(s.id)).at(-1); return `${s?.id} ${s?.x}`; }, lui = q.x - P.place.x; r.until(() => (g.flamme()?.x ?? 0) > 500, 40); r.pick(o.uid); r.stow();
+    r.place('veilleuse', q.x - 14, q.y + 8); r.wait(.2); expect(dernier()).toBe(`sheet_off ${lui}`); r.pick(g.lampe(q.x, q.y)!.uid); r.stow(); r.place('veilleuse', q.x, q.y); r.wait(.8); expect(dernier()).toBe(`shadow_solid ${lui}`);
   });
   it('tombé, ou à l\'attendre au bord, elle revient en quelques secondes', () => {
     const { w, r, g, input } = start('vague'); g.auBord(); r.until(() => { const f = g.flamme(); return !!f && f.x > 150 && f.x < 200 && g.dir() > 0; }, 70); input.injectMove({ x: 1, y: 0 }); expect(r.until(() => !w.player.visible, 6)).toBe(true); input.injectMove({ x: 0, y: 0 }); expect(r.until(() => { const f = g.flamme(); return !!f && f.x < 90; }, 3)).toBe(true); expect(r.until(() => w.player.visible && (g.flamme()?.x ?? 0) > 114, 4)).toBe(true);

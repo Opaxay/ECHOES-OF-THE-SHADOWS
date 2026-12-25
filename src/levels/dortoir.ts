@@ -35,7 +35,7 @@ const chambre = (q: Vec2) => q.y > P.cloison.y - 8 && q.x < 488;
 const ecart = (q: Vec2, l: readonly Vec2[]) => Math.min(...l.slice(1).map((b, i) => { const a = l[i]!, dx = b.x - a.x, dy = b.y - a.y, k = borne(((q.x - a.x) * dx + (q.y - a.y) * dy) / (dx * dx + dy * dy), 0, 1); return loin(q, { x: a.x + dx * k, y: a.y + dy * k }); }));
 
 export default function dortoir(): Level {
-  const salle = { ...DORTOIR, solids: [...DORTOIR.solids, PORTE_CLOSE, ARCHE_GARDEE] }, nuit = new Nuit(salle);
+  const salle = { ...DORTOIR, solids: [...DORTOIR.solids, PORTE_CLOSE, ARCHE_GARDEE] }, nuit = new Nuit();
   let w!: World, geants!: Dormeurs, images: Pieces | null = null, ou: 'rampe' | 'nef' | 'vestiaire' = 'nef', musique = '', occupe = false, t = 0;
   /** couché : le meuble est un obstacle, et le coeur l'en repousserait */
   let allonge: Vec2 | null = null;
@@ -52,7 +52,7 @@ export default function dortoir(): Level {
   /** la couverture : sur nous, ou là où nous l'avons laissée */
   let laine: { id: 'couverture' | 'grande_couverture'; i: number; at: Vec2 } | null = null, tissu: DrawSprite | null = null;
   /** ce qui répond sans servir : la vieille cloche fendue qui chauffe la salle, et les bouts de chaîne qui pendent */
-  let cape!: Cape, portier: Portier | null = null, bloque!: Bloque, braise = 0, poele: Light | undefined; const trait: DrawSprite = { frame: gravure[0]!, x: P.poele.x, y: P.poele.y + 11, alpha: .8 };
+  let cape!: Cape, portier: Portier | null = null, bloque!: Bloque, braise = 0, poele: Light | undefined; const trait: DrawSprite = { frame: gravure[0]!, x: P.poele.x, y: P.poele.y + 11 };
   const pend = CHAINES.map(at => ({ at, elan: 0, t: 0, tire: 0, s: { frame: chaine[CHAINE.repos]!, ...at } as DrawSprite }));
   const bols = PIEGES.filter(g => g.at).map(g => ({ at: { ...g.at! }, r: g.r, tombe: false, s: null as DrawSprite | null }));
 
@@ -272,7 +272,7 @@ export default function dortoir(): Level {
     },
     update(_, dt) {
       t += dt; if (allonge) placer(allonge, w.player.z); envie ||= w.post.fade < .5 && veut(); compter(dt); if (ou === 'rampe') { rampe(dt); return; }
-      bloque.update(dt); vivre(dt); nuit.update(dt, w.player.pos, w.lights, ou === 'nef' ? jour : undefined);
+      bloque.update(dt); vivre(dt); nuit.update(w, dt, ou === 'nef' ? jour : undefined, cape.fondu);
       const v = geants.update(dt, heure.couvert > 0); if (v && !occupe) w.run(capture(v));
       if (ou === 'nef') nef(dt); else vestiaire(dt);
       if (!images) return; const lache = heure.couvert > 0 && ou === 'nef' && porte.crans < 3 ? Math.max(0, Math.sin(t * 46)) * .9 : 0;

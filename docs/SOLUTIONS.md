@@ -86,7 +86,7 @@ Tout est mesuré dans les vraies salles (`src/levels/*.room.ts`) par `npx tsx to
 ### Lieu 1, les Toits (`src/levels/toits.ts`)
 | Corde (y) | Pied et tête de l'ombre (z) | Bout d'échelle réel | Ce qu'on peut monter |
 |---|---|---|---|
-| 1 (178) | 20 à 82, coupée à 70 par le haut du drap | aucun | rien : le pied est hors d'atteinte |
+| 1 (178) | 20 à 82, coupée à 70 par le haut du drap | aucun | rien : dès qu'on y croit elle tombe, rien ne la porte, et se défait ; de nouveau 3,6 s plus tard |
 | **2 (252)** | 1,6 à 63,6 | 63 à 88 | tout, jusqu'à la coursive (z 88) |
 | 3 (368) | -27 à 34,8 | 63 à 88 | jusqu'à z 34,8, il manque 28 px |
 
@@ -193,9 +193,13 @@ N = 152, le mur. Places de la lampe posée ; ce qui compte est la flamme, 6 px p
 ### Épisode 5, lieu 1, le Grenier (`src/levels/grenier.ts`)
 Aucune silhouette à composer : des lampes à remettre à leur place, puis une allure à suivre. Cotes : `grenier.room.ts` (`place(n)`, y 630, une tous les 44 px depuis x 80) ; allure de la ronde : `grenier.allure.ts` (40 px/s).
 
-- **Une place est juste** à 9 px près dans chaque sens ; entre 9 et 24 px la personne remue sans se lever. Notre lanterne à sa place : elle remue aussi, rien de plus.
+- **Une place est juste** à 9 px près dans chaque sens : la personne se dresse aussitôt, lampe de ronde ou pas (`shadow_solid`, le seul moment où on l'entend). Jusqu'à 22 px en x et 34 en y, elle remue tout de suite, d'autant plus haut que c'est près, et des étincelles vont de la mèche vers elle. Notre lanterne à sa place : elle remue aussi, rien de plus.
+- **Prendre la lampe de quelqu'un** demande deux appuis à moins de 3 s : au premier il lève la tête, au second elle est à nous. Seules les lampes égarées portent le liseré. Deux lampes à la même place : la plus loin du centre est en trop, elle se prend d'un seul appui.
 - **La file** : il manque n = 4 (sa lampe est contre la banquette, x 256, y 613) et n = 7 (roulée dans l'allée, x 366, y 666). Les deux remises, la file ne s'interrompt plus.
-- **Passer** : suivre la lampe sur la bande, de 24 px devant à 90 px derrière (à 190 on tombe). Au retour de la lampe, on revient avec elle. La cloche la rappelle au début.
+- **Passer** : suivre la lampe sur la bande, de 24 px devant à 90 px derrière (à 190 on tombe). Au retour de la lampe, on revient avec elle. La cloche la rappelle au début ; tomber aussi (0,5 s après), et l'attendre 1 s au bord de l'accès (x < 126, y < 590) quand elle est déjà passée.
+- **Au premier passage** (point `start` seulement), quelqu'un de petit prend la bande derrière la lampe, saute les deux places vides et lâche en (606, 576) la lampe du porteur (`grenier.petit.ts`). La lampe rappelée avant la fin, il recommence.
+- **Toucher la flamme qui passe** : elle s'arrête 1,5 s et se penche ; ceux qui sont debout se tournent. Rien d'autre.
+- **Sons** : un passage où l'on ne fait rien ne donne que deux ruptures (`belief_break`), une par place vide, et seulement à moins de 300 px du héros.
 - **Le porteur** (place (796, 630)) : sa lampe est tombée sur la bande, (606, 576), à prendre en passant ; ou n'importe quelle autre. Il tend les mains 7 s quand la ronde s'arrête devant lui : monter vers lui ou « agir ». Trop tard, il recommence au passage suivant. Tant qu'on est de l'autre côté du vide, la lampe fait demi-tour en x 500 (`DEMI`) : 16 s d'absence au lieu de 45.
 - **Les deux issues** : la lampe de chacun rendue, `weigh(+.1)` ; -.1 par personne laissée sans la sienne, deux au plus. La sortie est la même, `atelier/start`, sac vide.
 - `tests/grenier.test.ts` ; `FINIR=1 npx tsx tools/singe.ts grenier 0-9 3`. Le joueur fou signale la lampe tombée sur la bande « hors de portée » : c'est voulu, on ne l'atteint qu'en passant.
@@ -205,7 +209,7 @@ Aucune silhouette à composer : une main à tenir. Cotes : `atelier.room.ts` ; p
 
 - **Passer** (`derniere = 1`) : « agir » au bord du lit, la touche gardée 3 s. Elle rend le fil, le cerf-volant descend et se ramasse, la bobine vient avec. La porte du fond s'ouvre dès que rien n'est devant.
 - **Rester** (`derniere = 2`) : la main tenue 42 s de plus, en une ou plusieurs fois (lâcher ne coûte que 3 s). Le dernier quart n'avance que si sa lampe à lui est au chevet ; dès la moitié, elle n'en repart plus.
-- Aucune des deux ne change la grâce ni la suite. Tirer sur le cerf-volant avant : rien ne cède.
+- Aucune des deux ne change la grâce ni la suite. Tirer sur le cerf-volant avant : rien ne cède. Toucher sa lampe quand il passe : elle s'arrête et se penche, comme au grenier.
 - **Ses yeux** : clarté sur l'oreiller, `clarte()` ; fermés au-dessus de .42, ouverts au-dessous de .30. Notre lanterne voilée ne compte pas, la sienne compte.
 - **Le coup** (`camp`) : 2,6 s après le fil rendu si l'on tient encore, sinon dès que la porte est libre.
 - Près de trois minutes après l'endormissement, si l'on est toujours là, il n'y a plus personne ; la porte s'ouvre toujours.

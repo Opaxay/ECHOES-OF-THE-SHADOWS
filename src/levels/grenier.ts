@@ -50,9 +50,11 @@ export default function grenier(): Level {
   const PLACES = Array.from({ length: N + 1 }, (_, n) => n).filter(n => n < 10 || n > 12), centre = (o: PlacedObject, n: number) => { const e = ecart(o.pos, n); return e.x + e.y + o.uid * 1e-4; };
   /** La place dont c'est la lampe, ou -1. Une par personne : la deuxième posée au même endroit est en trop, elle reste à prendre. */
   const chez = (o: PlacedObject) => { const n = PLACES.find(q => juste(o.pos, q)) ?? -1; return veilleuses().some(q => juste(q.pos, n) && centre(q, n) < centre(o, n)) ? -1 : n; };
+  /** Posée à côté : ce qu'il s'en réveille ; 0, trop loin. */
+  const presque = (o: { x: number; y: number }, n: number) => { const e = ecart(o, n), q = .44 - .24 * Math.max(e.x / JEU.x, e.y / JEU.y); return q >= .2 ? q : 0; };
   function eveil(n: number): Eveil {
     if (n >= 10 && n <= 12) return { k: 1, meche: null }; let k = 0, meche: Vec2 | null = null;
-    for (const o of veilleuses()) { if (juste(o.pos, n)) return { k: 1, meche: null }; if (!o.visible) continue; const e = ecart(o.pos, n), q = .44 - .24 * Math.max(e.x / JEU.x, e.y / JEU.y); if (q >= .2 && q > k) { k = q; meche = { x: o.pos.x, y: o.pos.y }; } }
+    for (const o of veilleuses()) { if (juste(o.pos, n)) return { k: 1, meche: null }; const q = o.visible ? presque(o.pos, n) : 0; if (q > k) { k = q; meche = { x: o.pos.x, y: o.pos.y }; } }
     const l = w.lantern; return !l.carried && l.lit && juste(l.pos, n) ? { k: .4, meche: null } : { k, meche };
   }
   /** La lampe de quelqu'un n'est pas à prendre : rien ne la montre, et il faut le vouloir deux fois. Celles qui traînent, si. */
@@ -71,7 +73,7 @@ export default function grenier(): Level {
   function remuer(n: number, k: number) { son('sheet_off', { x: place(n).x - P.place.x, y: A }, .32, .8); if (n < N) vague.sursauter(n, k, 1.5); else if (etat === 'couche') devenir('remue', 'se_leve'); }
   /** On vient d'en poser une. À sa place, la mèche prend et quelqu'un se dresse : c'est ce son-là qu'on attend, et on ne l'entend que là. */
   function poser(o: PlacedObject) {
-    const n = chez(o); posee = { uid: o.uid, s: 1.2 }; if (n < 0) { const q = PLACES.map(m => ({ m, k: eveil(m).k })).filter(q => q.k > 0 && q.k < 1).sort((a, b) => b.k - a.k)[0]; if (q) remuer(q.m, q.k); return; }
+    const n = chez(o); posee = { uid: o.uid, s: 1.2 }; if (n < 0) { const m = PLACES.reduce((a, b) => presque(o.pos, b) > presque(o.pos, a) ? b : a); if (presque(o.pos, m) && eveil(m).k < 1) remuer(m, presque(o.pos, m)); return; }
     if (n === N) { if (!ronde || ronde.at.x < P.bande.x1) remuer(n, 1); return; } vague.sursauter(n, 1, 2.8); w.run((function* (): Script { yield .5; son('shadow_solid', { x: place(n).x - P.place.x, y: A }, .8); })());
   }
   /** Où est chaque lampe : le sac se sauve tout seul, le reste tient en un nombre par lampe. */
