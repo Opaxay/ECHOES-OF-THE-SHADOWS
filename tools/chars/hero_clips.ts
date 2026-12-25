@@ -64,10 +64,10 @@ const span = (d: Dir, k = 1) => STRIDE * k * (d === 'n' || d === 's' ? .88 : 1);
 /** portée d'un pas dans ce cap, en unités du modèle : la profondeur est écrasée, un pas vers le bas de l'image est deux fois plus long */
 const reach = (cap: number) => heroReach(cap) * Math.hypot(Math.cos(cap), Math.sin(cap) / SQUASH), CAP: Record<Dir, number> = { e: 0, s: Math.PI / 2, w: Math.PI, n: -Math.PI / 2 };
 /** Pied : au sol il recule à vitesse constante, en l'air il revient. s = phase 0..1, contact du talon à 0 ; ST = part du cycle où il porte. */
-function foot(s: number, A: number, lift: number, ST: number) {
+function foot(s: number, A: number, lift: number, ST: number, kick = 0) {
   s = ((s % 1) + 1) % 1;
   if (s < ST) { const k = s / ST; return { y: lerp(A, -A, k), z: k > .72 ? (k - .72) * 2.6 : 0, p: k < .16 ? lerp(-16, 0, k / .16) : k > .6 ? lerp(0, 34, (k - .6) / .4) : 0 }; }
-  const k = (s - ST) / (1 - ST), e = k * k * (3 - 2 * k); return { y: lerp(-A, A, e), z: .73 * (1 - k) + Math.sin(k * Math.PI) * lift, p: lerp(34, -16, e) };
+  const k = (s - ST) / (1 - ST), e = k * k * (3 - 2 * k); return { y: lerp(-A, A, e), z: .73 * (1 - k) + Math.sin(k ** (kick ? .75 : 1) * Math.PI) * lift, p: lerp(34, -16, e) + kick * Math.sin(Math.min(1, k * 1.5) * Math.PI) };
 }
 function gait(t: number, base: HeroPose, d: Dir, o: { slow?: number; lift?: number; low?: number; arms?: boolean } = {}): HeroPose {
   const A = reach(CAP[d]), ST = 2 * heroReach(CAP[d]) / span(d, o.slow), R = foot(t, A, o.lift ?? 2.8, ST), L = foot(t + .5, A, o.lift ?? 2.8, ST), c = Math.cos(TAU * t), up = Math.cos(2 * TAU * (t - .32));
@@ -77,6 +77,20 @@ function gait(t: number, base: HeroPose, d: Dir, o: { slow?: number; lift?: numb
 const breath = (t: number, p: HeroPose, k = 1): HeroPose => { const s = Math.sin(TAU * t - 1.2); return { ...p, hz: p.hz + .32 * s * k, lean: p.lean - 1.4 * s * k, npitch: p.npitch + 2.2 * Math.sin(TAU * t - 2) * k, rz: p.rz + .55 * s, lz: p.lz + .4 * s, hx: p.hx + .3 * Math.sin(TAU * t) }; };
 const held = (d: Dir): HeroPose => ({ ...REST, openR: .95, ...HOLD[d] });
 const walkL = (t: number, d: Dir, base: HeroPose, slow = 1): HeroPose => { const g = gait(t, base, d, { arms: false, slow }), up = Math.cos(2 * TAU * (t - .44)); return { ...g, rz: base.rz + .75 * up, ry: base.ry + .7 * Math.sin(TAU * t), ly: base.ly + 3.4 * Math.cos(TAU * t) }; };
+
+/**
+ * La course : pas une marche accélérée. La foulée s'allonge, la cadence ne bouge pas, et entre deux appuis plus rien ne touche le sol.
+ * Le buste passe devant, le menton reste haut (il regarde où il va), les coudes se plient, l'étoffe part en arrière.
+ */
+export const RUN = 42;
+const runSpan = (d: Dir) => RUN * (side(d) ? .88 : 1);
+const run = (t: number, d: Dir, base: HeroPose, lantern: boolean): HeroPose => {
+  const A = reach(CAP[d]), ST = 2 * heroReach(CAP[d]) / runSpan(d), R = foot(t, A, 5, ST, 30), L = foot(t + .5, A, 5, ST, 30), c = Math.cos(TAU * t), up = Math.cos(2 * TAU * (t - (ST + .5) / 2)), late = Math.cos(2 * TAU * (t - (ST + .5) / 2 - .1));
+  return { ...base, hz: base.hz - 1.1 + 1.15 * up, hy: .8, hx: -.4 * Math.sin(TAU * (t - .05)), hyaw: -10 * c, twist: 17 * c, hroll: 2.8 * Math.sin(TAU * t), lean: base.lean + 14 + 2 * late, npitch: base.npitch - 9 - 2.4 * late, nyaw: -4 * c,
+    frx: -HERO.wide, fry: R.y, frz: R.z, frp: R.p, flx: HERO.wide, fly: L.y, flz: L.z, flp: L.p, ly: base.ly + 1.4 + 6.4 * c, lz: base.lz + 3 + 1.8 * c,
+    // la lanterne : bras un peu plus haut et plus loin, elle ne doit pas lui battre les jambes
+    ...(lantern ? { ry: base.ry + 1.2 + 1.1 * Math.sin(TAU * t), rz: base.rz + 1 + 1.1 * late } : { ry: base.ry + 1.4 - 6.4 * c, rz: base.rz + 3 - 1.8 * c }) };
+};
 
 /** Séquence en images : [image, pose, courbe]. */
 const seq = (n: number, base: HeroPose, list: [number, Partial<HeroPose>, Ease?][]) => { const k = keys<HeroPose>(base, [[0, {}], ...list]); return (t: number) => k(t * (n - 1)); };
@@ -144,6 +158,8 @@ const ACTS: Record<string, { dirs?: Dir[]; act: (d: Dir) => Act }> = {
   idle_l: { act: d => ({ n: 20, fps: 7, loop: true, lan: on, pose: t => breath(t, held(d)) }) },
   walk: { act: d => ({ n: 10, fps: 20, loop: true, afoot: true, stride: span(d), move: 50, gust: 12, pose: t => gait(t, REST, d) }) },
   walk_l: { act: d => ({ n: 10, fps: 20, loop: true, afoot: true, stride: span(d), move: 50, gust: 12, lan: on, pose: t => walkL(t, d, held(d)) }) },
+  run: { act: d => ({ n: 10, fps: 21, loop: true, afoot: true, stride: runSpan(d), move: 84, gust: 17, pose: t => run(t, d, REST, false) }) },
+  run_l: { act: d => ({ n: 10, fps: 21, loop: true, afoot: true, stride: runSpan(d), move: 84, gust: 17, lan: on, pose: t => run(t, d, held(d), true) }) },
   raise_l: { act: d => ({ n: 7, fps: 15, lan: on, pose: seq(7, held(d), [[1, { hz: 13.4, rz: 19.4 }], [5, { ...high(d), hz: 14.7 }, 'out'], [6, high(d)]]) }) },
   raised_l: { act: d => ({ n: 16, fps: 7, loop: true, lan: on, pose: t => breath(t, high(d), .8) }) },
   raisewalk_l: { act: d => ({ n: 10, fps: 17, loop: true, afoot: true, stride: span(d, .86), move: 35, lan: on, pose: t => walkL(t, d, { ...high(d), lean: -4 }, .86) }) },
@@ -168,17 +184,17 @@ const ACTS: Record<string, { dirs?: Dir[]; act: (d: Dir) => Act }> = {
 };
 
 /** Botte droite, l'origine de l'image étant le point du sol où elle porte. La gauche est son miroir. */
-function boot(cap: number): Baked {
+function boot(cap: number, running = false): Baked {
   const w = yawOf(cap), A = reach(cap), n = 10;
   return { fps: 20, loop: true, shots: Array.from({ length: n }, (_, i): Shot => {
-    const f = foot(i / n, A, 2.8, HERO.drawn), r = rig({ ...REST, frx: -HERO.wide, fry: f.y, frz: f.z, frp: f.p }, w / deg, w / deg), m = new Mesh(), o: V = [Math.cos(w) * -HERO.wide + Math.sin(w) * f.y, Math.sin(w) * HERO.wide + Math.cos(w) * f.y, 0];
+    const f = (running ? foot(i / n, A, 5, HERO.drawn, 30) : foot(i / n, A, 2.8, HERO.drawn)), r = rig({ ...REST, frx: -HERO.wide, fry: f.y, frz: f.z, frp: f.p }, w / deg, w / deg), m = new Mesh(), o: V = [Math.cos(w) * -HERO.wide + Math.sin(w) * f.y, Math.sin(w) * HERO.wide + Math.cos(w) * f.y, 0];
     buildLeg(m, r.hipR, r.knR, r.anR, r.footR); for (let k = 0; k < m.P.length; k++) m.P[k]! -= o[k % 3]!; const frame = shoot(m, { w: 60, h: 50, ax: 30, ay: 36 }), g = frame.surface.geo.data;
     // sous la cape quoi que fasse le pas : seule la botte dépasse
     for (let k = 2; k < g.length; k += 4) g[k]! -= Math.round(.8 * Math.max(0, g[k]! - 5)); return { frame };
   }) };
 }
 export function heroJobs(): Jobs {
-  const out: Jobs = {}; for (let h = 0; h < LEG_DIRS; h++) out[`leg_${h}`] = () => boot(h / LEG_DIRS * TAU);
+  const out: Jobs = {}; for (let h = 0; h < LEG_DIRS; h++) { out[`leg_${h}`] = () => boot(h / LEG_DIRS * TAU); out[`leg_run_${h}`] = () => boot(h / LEG_DIRS * TAU, true); }
   for (const [name, { dirs, act }] of Object.entries(ACTS)) for (const d of dirs ?? (['s', 'n', 'e', 'w'] as Dir[])) out[`${name}_${d}`] = () => bake(act(d), d);
   return out;
 }

@@ -6,7 +6,9 @@ import { legOf, march, type Foot, type Leg } from './feet';
 import { clamp, damp, dist, lerp, pushOut, smooth, toward } from './geom';
 import type { GameWorld } from './index';
 
-export const SPEED = { walk: 70, veil: 31, raise: 47, climb: 38 };
+/** `run` : à peine plus vite que le veilleur qui charge. On gagne du terrain, pas la partie : chaque pas s'entend bien plus loin. */
+export const SPEED = { walk: 70, run: 90, veil: 31, raise: 47, climb: 38 };
+const RUN_LOUD = 1.7;
 /** Portée du bruit d'un pas : 100 = pas normal sur la pierre (voir World.noise). */
 const LOUD: Record<FloorMat, number> = { stone: 100, water: 165, wood: 125, cloth: 25, dirt: 55, shadow: 0 };
 const VEC = { n: { x: 0, y: -1 }, s: { x: 0, y: 1 }, e: { x: 1, y: 0 }, w: { x: -1, y: 0 } } as const;
@@ -31,6 +33,8 @@ export class Hero {
   hand: Vec2 = { ...HAND.s };
   /** vitesse réelle au sol (après collisions) */
   speed = 0;
+  /** il court : Maj tenu, ou un clic du stick gauche, qui vaut jusqu'à ce qu'on lâche le stick */
+  running = false; private dash = false;
   /** animation affichée */
   clip = 'idle_s'; phase = 0; frame = -1;
   /** en marche, ses bottes restent où elles se posent ; à l'arrêt elles sont peintes avec le corps */
@@ -50,7 +54,7 @@ export class Hero {
 
   teleport(at: Vec2, z = 0) {
     const p = this.p; p.pos = { ...at }; p.vel = { x: 0, y: 0 }; p.z = z; this.prev = { ...at }; this.prevZ = z; this.shore = { ...at };
-    this.mode = 'walk'; this.gesture = null; this.stunned = 0; this.fallV = 0; this.prints = []; this.hand = { ...HAND[p.facing] };
+    this.mode = 'walk'; this.gesture = null; this.running = this.dash = false; this.stunned = 0; this.fallV = 0; this.prints = []; this.hand = { ...HAND[p.facing] };
   }
   /**
    * Geste bref par-dessus la marche : ne bloque jamais les jambes. Durée du clip s'il existe, sinon `dur`.
@@ -78,7 +82,9 @@ export class Hero {
       if (p.veiled && !veiled) this.play('veil', .4, () => { w.sfx('lantern_veil', p.pos, { gain: soft }); }); else if (veiled && !p.veiled) w.sfx('lantern_veil', p.pos, { rate: 1.25, gain: .6 * soft });
       if (p.raised && !raised) { this.play('raise', .35); w.sfx('lantern_raise', p.pos); } else if (raised && !p.raised) w.sfx('lantern_lower', p.pos);
     }
-    const m = can ? inp.move : { x: 0, y: 0 };
+    const m = can ? inp.move : { x: 0, y: 0 }, push = Math.hypot(m.x, m.y);
+    if (push < .3 || inp.device !== 'pad') this.dash = false; else if (inp.pressed('sprint')) this.dash = !this.dash;
+    this.running = push > .5 && !p.veiled && !p.raised && (this.dash || (inp.device !== 'pad' && inp.held('sprint')));
     if (this.mode === 'plunge') this.plunge();
     else if (this.mode === 'fall') this.fall(dt);
     else if (this.mode === 'climb') this.climb(dt, m);
@@ -93,7 +99,7 @@ export class Hero {
     const p = this.p, w = this.w, mag = Math.min(1, Math.hypot(m.x, m.y));
     if (mag > .05 && this.grabLadder(m)) return;
     const mat = w.floorAt(p.pos.x, p.pos.y);
-    const top = (p.veiled ? SPEED.veil : p.raised ? SPEED.raise : SPEED.walk) * (mat === 'water' ? .82 : 1);
+    const top = (p.veiled ? SPEED.veil : p.raised ? SPEED.raise : this.running ? SPEED.run : SPEED.walk) * (mat === 'water' ? .82 : 1);
     // la profondeur est raccourcie par la vue 3/4 : à vitesse égale, monter semblerait courir
     let tx = m.x * top, ty = m.y * top * .88;
     // une diagonale franche avance d'autant en x qu'en y : à l'écran, une ligne nette, pas des marches irrégulières
@@ -144,7 +150,7 @@ export class Hero {
   private grip(y: number, x: number, dz: number) { const p = this.p; this.mode = 'climb'; this.modeT = 0; this.ladderY = y; this.ladderX = x; p.vel = { x: 0, y: 0 }; p.z = Math.max(0, p.z + dz); p.facing = 'n'; this.coyote = 0; this.rung(1); return true; }
   private climb(dt: number, m: Vec2) {
     const p = this.p, w = this.w; p.pos.x = damp(p.pos.x, this.ladderX, 12, dt); p.pos.y = damp(p.pos.y, this.ladderY + 2, 14, dt);
-    const v = Math.abs(m.y) > .2 ? -m.y * SPEED.climb * (p.veiled ? .7 : 1) : 0; this.speed = Math.abs(v);
+    const v = Math.abs(m.y) > .2 ? -m.y * SPEED.climb * (p.veiled ? .7 : this.running ? 1.25 : 1) : 0; this.speed = Math.abs(v);
     const z = p.z + v * dt, range = w.ladderAt(p.pos.x, this.ladderY, p.z, 12);
     if (!range) { this.coyote += dt; if (this.coyote > .22) { this.mode = 'fall'; this.fallV = 0; this.modeT = 0; w.shakeAt(2, .15); } return; }
     this.coyote = 0;
@@ -181,13 +187,13 @@ export class Hero {
     if (p.anim) name = p.anim;
     else if (this.mode === 'climb') name = 'climb';
     else if (this.mode === 'fall') name = 'fall';
-    else if (this.speed > 7 && this.mode === 'walk') { name = p.veiled ? 'veilwalk' : p.raised ? 'raisewalk' : 'walk'; travel = true; }
+    else if (this.speed > 7 && this.mode === 'walk') { name = p.veiled ? 'veilwalk' : p.raised ? 'raisewalk' : this.running ? 'run' : 'walk'; travel = true; }
     else if (this.gesture) name = this.gesture.name;
     else name = p.veiled ? 'veiled' : p.raised ? 'raised' : 'idle';
     const clip = resolveClip(this.w.chars?.hero ?? null, name, p.facing, p.hasLantern), c = this.clipOf(clip), n = c?.frames.length ?? 10, fps = c?.fps ?? 12;
     if (clip !== this.clip) {
-      // marche <-> marche voilée : on garde le pied levé ; départ arrêté : le premier pas vient tout de suite
-      const w1 = /walk/.test(this.clip), w2 = /walk/.test(clip); if (!(w1 && w2)) { this.phase = w2 ? .02 : this.gesture?.name === name ? this.gesture.from / n : 0; this.frame = -1; }
+      // marche <-> marche voilée, ou course : on garde le pied levé ; départ arrêté : le premier pas vient tout de suite
+      const w1 = /walk|run/.test(this.clip), w2 = /walk|run/.test(clip); if (!(w1 && w2)) { this.phase = w2 ? .02 : this.gesture?.name === name ? this.gesture.from / n : 0; this.frame = -1; }
       this.clip = clip;
     }
     const stride = (c as (Clip & { stride?: number }) | null)?.stride;
@@ -218,16 +224,16 @@ export class Hero {
   private step() {
     const p = this.p, w = this.w, mat = w.floorAt(p.pos.x, p.pos.y), hush = p.veiled; this.side = -this.side;
     if (this.mode === 'climb') { if (this.side > 0) this.rung(.7); return; } // une prise sur deux : six par seconde, c'est une crécelle
-    w.sfx(this.stepSfx(), p.pos, { gain: hush ? .3 : p.raised ? .6 : .75, rate: .94 + w.rand.next() * .12 });
-    w.noise(p.pos, LOUD[mat] * (hush ? .25 : 1) * clamp(this.speed / SPEED.walk, .5, 1));
+    w.sfx(this.stepSfx(), p.pos, { gain: hush ? .3 : p.raised ? .6 : this.running ? .9 : .75, rate: .94 + w.rand.next() * .12 });
+    w.noise(p.pos, LOUD[mat] * (hush ? .25 : this.running ? RUN_LOUD : 1) * clamp(this.speed / SPEED.walk, .5, 1));
     if (mat === 'water') { this.wet = 5; w.ripple(p.pos); w.burst('splash', { ...p.pos, z: 1 }, hush ? 1 : 4); }
     else if (this.wet > 0) { if (this.prints.length < 40) this.prints.push({ x: Math.round(p.pos.x) + (p.facing === 'n' || p.facing === 's' ? this.side * 3 : 0), y: Math.round(p.pos.y) + (p.facing === 'e' || p.facing === 'w' ? this.side * 1.5 : 0), t: 5 - this.wet, side: this.side, facing: p.facing }); if (this.wet > 3) w.burst('splash', { ...p.pos, z: 2 }, 1); }
-    else if (!hush && (mat === 'stone' || mat === 'dirt')) w.burst('dust', { x: p.pos.x, y: p.pos.y, z: 1 }, 1);
+    else if (!hush && (mat === 'stone' || mat === 'dirt')) w.burst('dust', { x: p.pos.x, y: p.pos.y, z: 1 }, this.running ? 3 : 1);
   }
 }
 
 /** Gestes voisins quand un clip manque (les noms sont ceux de tools/chars/hero_clips.ts). */
-const NEAR: Record<string, string[]> = { veilwalk: ['walk'], raisewalk: ['walk'], veiled: ['idle'], raised: ['idle'], put: ['place'], take: ['pick'], use: ['push_rotate'], refuse: ['look_up'], land: ['rise', 'kneel'], fall: ['climb'] };
+const NEAR: Record<string, string[]> = { run: ['walk'], veilwalk: ['walk'], raisewalk: ['walk'], veiled: ['idle'], raised: ['idle'], put: ['place'], take: ['pick'], use: ['push_rotate'], refuse: ['look_up'], land: ['rise', 'kneel'], fall: ['climb'] };
 /** `<geste>_l_<dir>` avec la lanterne en main, `<geste>_<dir>` sans ; certains gestes n'existent que dans une direction. */
 export function resolveClip(set: SpriteSet | null, name: string, facing: string, lantern: boolean): string {
   if (!set) return `${name}_${facing}`;

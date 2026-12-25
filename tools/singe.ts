@@ -23,7 +23,7 @@ import { Robot } from '../src/world/robot';
 import { bodies } from '../tests/world.kit';
 
 const LIEUX: Record<string, { make: () => Level; bag: ItemId[] }> = { puits: { make: puits, bag: [] }, lavoir: { make: lavoir, bag: ['balle', 'chaise', 'manteau'] }, seuil: { make: seuil, bag: ['seau', 'manteau', 'chaise', 'balle'] }, dehors: { make: dehors, bag: ['manteau'] } };
-const ACTIONS = ['use', 'lantern', 'bell', 'veil', 'raise', 'rotR', 'rotL', 'flip', 'slot1', 'slot2', 'slot3', 'slot4', 'cancel'] as const;
+const ACTIONS = ['use', 'lantern', 'bell', 'veil', 'raise', 'sprint', 'rotR', 'rotL', 'flip', 'slot1', 'slot2', 'slot3', 'slot4', 'cancel'] as const;
 
 type Aide = (r: Robot, w: GameWorld, input: ReturnType<typeof createInput>, libre: () => void) => void;
 const pousse = (r: Robot, input: ReturnType<typeof createInput>, y: number, f: () => boolean, s = 12) => { input.injectMove({ x: 0, y }); r.until(f, s); input.injectMove({ x: 0, y: 0 }); r.wait(.2); };

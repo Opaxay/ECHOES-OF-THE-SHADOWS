@@ -349,13 +349,13 @@ export class GameWorld implements World {
   }
   hint(id: HintId, at?: Vec3) { const p = this.player; this.deps.onHint?.(id, at ?? { x: p.pos.x, y: p.pos.y, z: p.z + 38 }); }
   endEpisode() { this.player.frozen = true; this.deps.onEnd?.(); }
-  private done = new Set<HintId>();
+  private done = new Set<HintId>(); private stroll = 0; private nudge = 0;
   /** Le joueur vient de réussir ce geste : on ne lui en montrera plus la touche. */
   did(id: HintId) { if (this.done.has(id)) return; this.done.add(id); this.deps.onDid?.(id); }
   /** Gestes de base, chacun à sa première utilité. L'interface n'en montre qu'un à la fois et oublie ceux déjà faits. */
   private teach() {
     const p = this.player, h = this.hand, l = this.lantern;
-    if (this.hero.speed > 30) this.did('move'); if (p.veiled) this.did('veil'); if (p.raised) this.did('raise');
+    if (this.hero.speed > 30) this.did('move'); if (p.veiled) this.did('veil'); if (p.raised) this.did('raise'); if (this.hero.running) this.did('sprint');
     if (this.echoOf && this.post.echoWave > 0 && this.flags['echo_' + this.echoOf.scene.id]) this.hint('cancel'); // un souvenir déjà vu en entier : on montre comment en sortir
     if (p.frozen || this.inEcho || this.inSnuff || this.hero.busy) return;
     if (this.time > 1.5 && this.hero.speed < 1) this.hint('move');
@@ -367,7 +367,11 @@ export class GameWorld implements World {
     const t = h.target, o = t?.kind === 'object' ? this.object(t.uid) : null; if (o) this.hint('use', { ...o.pos, z: o.pos.z + shapeOf(this.models, o.model, o.flip).height + 4 });
     if (t?.kind === 'hotspot') { const k = this.hotspots.find(q => q.id === t.id); if (k?.hint) this.hint('use', { x: k.x, y: k.y, z: p.z + 40 }); }
     if (t?.kind === 'brazier') { const b = this.braziers.find(q => q.id === t.id); if (b) this.hint('use', { x: b.pos.x, y: b.pos.y, z: fireZ(b) + 14 }); }
-    if (p.hasLantern && l.lit && this.watchers.some(v => v.state !== 'dort' && v.state !== 'script' && dist(v.pos, p.pos) < 210)) this.hint('veil');
+    if (p.hasLantern && l.lit && this.watchers.some(v => v.state !== 'dort' && v.state !== 'script' && dist(v.pos, p.pos) < 210)) { this.hint('veil'); return; }
+    // une longue marche tranquille : le moment de montrer qu'on peut courir. Deux fois au plus dans toute la partie.
+    if (this.hero.running) this.stroll = this.nudge = 0; else if (this.hero.speed > 60) this.stroll += DT;
+    if (this.stroll > 9 && !this.done.has('sprint') && (this.flags.vu_course ?? 0) < 2) { this.stroll = 0; this.nudge = 5; this.flags.vu_course = (this.flags.vu_course ?? 0) + 1; }
+    if (this.nudge > 0) { this.nudge -= DT; this.hint('sprint'); }
   }
   crow(at: Vec2, opts: Parameters<World['crow']>[1] = {}) { this.crowBird.summon(at, opts); }
   sketch(id: string) { if (this.journal.includes(id)) return; this.journal.push(id); this.sfx('journal_sketch', undefined, { gain: .6 }); }

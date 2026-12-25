@@ -16,6 +16,7 @@ interface Row {
   toggle?: 'fullscreen' | 'rumble' | 'reduceShake' | 'reduceFlash';
   choice?: 'lang' | 'scale' | 'pad';
   bind?: Action;
+  /** touche montrée mais jamais changée : la molette tourne les objets, un point c'est tout */ fixed?: boolean;
 }
 const act = (id: string, label: Key): Row => ({ id, label });
 const ROWS: Record<PageId, Row[]> = {
@@ -26,7 +27,7 @@ const ROWS: Record<PageId, Row[]> = {
     { id: 'shake', label: 'shake', toggle: 'reduceShake' }, { id: 'flash', label: 'flash', toggle: 'reduceFlash' },
     { id: 'rumble', label: 'rumble', toggle: 'rumble' }, { id: 'pad', label: 'pad', choice: 'pad' }, act('keys', 'keys'), act('back', 'back'),
   ],
-  keys: [...REMAPPABLE.map(a => ({ id: 'bind', label: a as Key, bind: a })), act('reset', 'reset'), act('back', 'back')],
+  keys: [...REMAPPABLE.flatMap((a): Row[] => { const row: Row = { id: 'bind', label: a as Key, bind: a }; return a === 'flip' ? [{ id: 'bind', label: 'rotR', bind: 'rotR', fixed: true }, row] : [row]; }), act('reset', 'reset'), act('back', 'back')],
   credits: [act('back', 'back')],
   confirm: [act('yes', 'yes'), act('no', 'no')],
 };
@@ -67,7 +68,7 @@ export class Menus {
   close() { this.stack = []; this.input.capture(null); this.capturing = null; }
   private pop() { this.stack.pop(); this.audio.sfx('ui_back'); if (this.page) { this.shown = this.page; this.pageT = 0; this.lamp.x = LAYOUT[this.page].lampX; } }
 
-  private rowY(p: PageId, i: number) { const l = LAYOUT[p], rows = ROWS[p]; return l.y + i * l.pitch + (rows[i]?.id === 'back' && rows.length > 2 ? (p === 'keys' ? 1 : 6) : 0) + (p === 'keys' && i >= REMAPPABLE.length ? 4 : 0); }
+  private rowY(p: PageId, i: number) { const l = LAYOUT[p], rows = ROWS[p]; return l.y + i * l.pitch + (rows[i]?.id === 'back' && rows.length > 2 ? (p === 'keys' ? 1 : 6) : 0) + (p === 'keys' && !rows[i]?.bind ? 4 : 0); }
 
   /** Renvoie l'identifiant de la ligne activée quand elle concerne l'extérieur : resume, journal, title, yes, no, closed. */
   update(dt: number): string | null {
@@ -103,6 +104,7 @@ export class Menus {
     } else if (row.toggle && (ok || side)) {
       this.options[row.toggle] = !this.options[row.toggle]; this.changed(); this.audio.sfx('ui_ok'); if (row.toggle === 'rumble') input.rumble(.6, .5, 180);
     } else if (row.choice && (ok || side)) { this.cycle(row.choice, side || 1); this.changed(); this.audio.sfx('ui_ok'); }
+    else if (row.fixed && ok) { this.refused = 1; this.audio.sfx('ui_back'); }
     else if (row.bind && ok) { this.capturing = row.bind; this.audio.sfx('ui_ok'); input.capture(code => this.bound(row.bind!, code)); }
     else if (ok) {
       if (row.id === 'back') { this.pop(); return this.open ? null : 'closed'; }
@@ -160,6 +162,7 @@ export class Menus {
     if (this.capturing === a) { if (Math.floor(this.time * 2.6) % 3) this.wall!.write(b, TEXT, tr(this.options.lang, 'press'), x, y, lamp, { hot: true, k }); return; }
     const { input, options: o } = this, kind = o.pad === 'auto' ? input.padKind : o.pad, codes = input.bindings[a], shake = hot && this.refused > 0 ? Math.round(Math.sin(this.refused * 20) * 2) : 0;
     let X = x + shake; for (const c of codes.filter(c => family(c) === 'key' && !/Right$/.test(c)).slice(0, 2)) X += drawIcon(b, c, X, y - 2, input) + 3;
+    if (a === 'rotR') { drawIcon(b, 'Wheel', x + 92 + shake, y - 2, input, { t: this.time }); let q = x + 142 - ((iconWidth('Pad4', input, kind) + 2 + iconWidth('Pad5', input, kind)) >> 1) + shake; for (const c of ['Pad4', 'Pad5']) q += drawIcon(b, c, q, y - 3, input, {}, kind) + 2; return; }
     const m = codes.find(c => family(c) === 'mouse'); if (m) drawIcon(b, m, x + 92 + shake, y - 2, input, { t: this.time });
     const p = codes.find(c => family(c) === 'pad') ?? (a === 'up' || a === 'down' || a === 'left' || a === 'right' ? 'PadL' : null);
     if (p) drawIcon(b, p, x + 142 - (iconWidth(p, input, kind) >> 1) + shake, y - 3, input, {}, kind);

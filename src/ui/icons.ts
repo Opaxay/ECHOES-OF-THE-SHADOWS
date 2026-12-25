@@ -58,8 +58,10 @@ function mouse(b: Buf, x: number, y: number, code: string, down: boolean, t: num
   if (code === 'Mouse0') press(1, 4); else if (code === 'Mouse2') press(6, 9);
   // molette
   const roll = code.startsWith('Wheel') ? Math.floor(t * 7) % 3 : 0, wheel = code === 'Mouse1' || code.startsWith('Wheel');
-  for (let j = 2; j < 6; j++) for (let i = 4; i < 7; i++) b.set(x + i, y + j, i === 5 ? (wheel ? (roll === (code === 'WheelUp' ? 5 - j : j - 2) ? LIGHT : down && code === 'Mouse1' ? hex('a02438') : HOT) : DEEP) : EDGE);
-  if (code.startsWith('Wheel')) { const up = code === 'WheelUp', k = Math.floor(t * 3) % 2; for (let n = 0; n < 3; n++) for (let i = -n; i <= n; i++) { const Y = up ? y + 2 + n - k : y + 11 - n + k; b.set(x + 15 + i, Y, BONE); } for (let j = 0; j < 5; j++) b.set(x + 15, up ? y + 5 + j - k : y + 8 - j + k, BONE); }
+  for (let j = 2; j < 6; j++) for (let i = 4; i < 7; i++) b.set(x + i, y + j, i === 5 ? (wheel ? (roll === (code === 'WheelUp' || code === 'Wheel' && Math.floor(t * 2) % 2 === 0 ? 5 - j : j - 2) ? LIGHT : down && code === 'Mouse1' ? hex('a02438') : HOT) : DEEP) : EDGE);
+  // dans les deux sens : une flèche en haut, une en bas, chacune à son tour
+  if (code === 'Wheel') { const k = Math.floor(t * 2) % 2; for (let n = 0; n < 3; n++) for (let i = -n; i <= n; i++) { b.set(x + 15 + i, y + 2 + n - (k ? 0 : 1), BONE); b.set(x + 15 + i, y + 11 - n + (k ? 1 : 0), BONE); } }
+  else if (code.startsWith('Wheel')) { const up = code === 'WheelUp', k = Math.floor(t * 3) % 2; for (let n = 0; n < 3; n++) for (let i = -n; i <= n; i++) { const Y = up ? y + 2 + n - k : y + 11 - n + k; b.set(x + 15 + i, Y, BONE); } for (let j = 0; j < 5; j++) b.set(x + 15, up ? y + 5 + j - k : y + 8 - j + k, BONE); }
   if (/Mouse[3-9]/.test(code)) { b.rect(x, y + 6, 2, 4, HOT); }
 }
 
@@ -87,7 +89,6 @@ type Keys = Pick<GameInput, 'letter' | 'padKind'>;
 
 /** Largeur occupée, pour centrer ou aligner. */
 export function iconWidth(code: string, k: Keys, kind: PadKind = k.padKind): number {
-  if (code.startsWith('Shift+')) return iconWidth('ShiftLeft', k) + 2 + iconWidth(code.slice(6), k);
   const f = family(code);
   if (f === 'mouse') return code.startsWith('Wheel') ? 19 : 11;
   if (f === 'pad') { const n = SHOULDER[kind][code]; return n ? Math.max(18, textWidth(TEXT, n) + 9) : code === 'PadL' || code === 'PadR' || code === 'Pad10' || code === 'Pad11' ? 25 : 15; }
@@ -99,7 +100,6 @@ const label = (code: string, k: Keys) => k.letter(code) ?? NAMES[code] ?? code.r
 /** Dessine le code `code` avec son coin haut gauche en (x, y). Renvoie sa largeur. */
 export function drawIcon(b: Buf, code: string, x: number, y: number, k: Keys, o: IconOpts = {}, kind: PadKind = k.padKind): number {
   const down = !!o.down, t = o.t ?? 0, w = iconWidth(code, k, kind);
-  if (code.startsWith('Shift+')) { const w1 = drawIcon(b, 'ShiftLeft', x, y, k, { ...o, down: true }, kind); drawIcon(b, code.slice(6), x + w1 + 2, y, k, o, kind); return w; }
   const f = family(code);
   if (f === 'mouse') { mouse(b, x, y, code, down, t); return w; }
   if (f === 'pad') {
@@ -139,5 +139,6 @@ export function drawIcon(b: Buf, code: string, x: number, y: number, k: Keys, o:
 
 /** Code à montrer pour une action, selon ce que le joueur tient en main. */
 export function codeFor(action: Action, input: GameInput, dev: 'kbm' | 'pad' = input.device): string | null {
+  if (action === 'rotR' && dev === 'kbm') return 'Wheel';
   const l = [...input.bindings[action], ...(FIXED[action] ?? [])]; return (dev === 'pad' ? l.find(c => family(c) === 'pad') : l.find(c => family(c) === 'key') ?? l.find(c => family(c) === 'mouse')) ?? null;
 }

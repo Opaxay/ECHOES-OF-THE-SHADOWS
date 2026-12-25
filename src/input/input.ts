@@ -39,7 +39,7 @@ export interface GameInput extends Input {
   detach(): void;
 }
 
-export const ACTIONS: Action[] = ['use', 'lantern', 'bell', 'veil', 'raise', 'rotL', 'rotR', 'flip', 'cancel', 'journal', 'pause',
+export const ACTIONS: Action[] = ['use', 'lantern', 'bell', 'veil', 'raise', 'sprint', 'rotL', 'rotR', 'flip', 'cancel', 'journal', 'pause',
   'slot1', 'slot2', 'slot3', 'slot4', 'slotNext', 'slotPrev', 'up', 'down', 'left', 'right', 'confirm'];
 /** Actions qui se répètent si on les garde enfoncées : [attente, cadence] en secondes. */
 const REPEAT: Partial<Record<Action, [number, number]>> = {
@@ -75,7 +75,7 @@ export function createInput(): GameInput {
   index();
 
   const st = Object.fromEntries(ACTIONS.map(a => [a, { holders: new Set<string>(), queue: 0, held: false, pressed: false, released: false, time: 0, since: 99 }])) as unknown as Record<Action, ActState>;
-  /** source enfoncée -> actions qu'elle a déclenchées (figées à l'appui : relâcher Maj avant R ne coince rien) */
+  /** source enfoncée -> actions qu'elle a déclenchées, figées à l'appui */
   const sources = new Map<string, Action[]>();
   const move: Vec2 = { x: 0, y: 0 }, aimStick: Vec2 = { x: 0, y: 0 };
   const pointer: Pointer = { x: 240, y: 135, moved: false, down: false, click: false, back: false, wheel: 0 };
@@ -92,11 +92,7 @@ export function createInput(): GameInput {
   function down(code: string) {
     if (sources.has(code)) return;
     if (capturing) { const f = capturing; capturing = null; sources.set(code, []); f(code); return; }
-    const shifted = sources.has('ShiftLeft') || sources.has('ShiftRight');
-    let acts = shifted ? byCode.get('Shift+' + code) : undefined;
-    // Maj + R tourne l'objet : la main sur Maj ne veut pas voiler la lanterne
-    if (acts) for (const s of ['ShiftLeft', 'ShiftRight']) for (const a of sources.get(s) ?? []) drop(a, s);
-    acts ??= byCode.get(code) ?? [];
+    const acts = byCode.get(code) ?? [];
     sources.set(code, acts);
     for (const a of acts) hold(a, code);
   }
@@ -113,8 +109,8 @@ export function createInput(): GameInput {
   const typing = (e: Event) => e.target instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
   const onKeyDown = (e: KeyboardEvent) => {
     if (typing(e)) return;
-    // on laisse au navigateur ses outils (F5, F11, F12, Ctrl+Maj+I, Alt+...), on garde tout le reste
-    if (/^F\d+$/.test(e.code) || e.altKey || (e.ctrlKey && e.shiftKey)) return;
+    // on laisse au navigateur ses outils (F5, F11, F12, Ctrl+Maj+I, Alt+...), on garde tout le reste : Maj et Ctrl tenus ensemble, il doit encore marcher
+    if (/^F\d+$/.test(e.code) || e.altKey || (e.ctrlKey && e.shiftKey && !byCode.has(e.code))) return;
     if (byCode.has(e.code) || e.ctrlKey || capturing) e.preventDefault();
     if (e.repeat) return;
     learn(e); device = 'kbm'; down(e.code);

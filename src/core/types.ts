@@ -177,16 +177,17 @@ export interface Renderer {
 // ───────────────────────── ENTRÉES ─────────────────────────
 /**
  * Touches PHYSIQUES (KeyboardEvent.code) : marche en AZERTY comme en QWERTY.
- *  use      E / clic gauche / A        ramasser, actionner, poser l'objet tenu
+ *  use      clic gauche / A            ramasser, actionner, poser l'objet tenu
  *  lantern  F / X                      poser / reprendre la lanterne
  *  bell     Espace / Y                 sonner la cloche
- *  veil     Maj ou clic droit / LT     voiler la lanterne (maintenu)
+ *  veil     clic droit / LT            voiler la lanterne (maintenu)
+ *  sprint   Maj maintenu / clic stick gauche   courir un peu : plus vite, plus bruyant
  *  raise    Ctrl ou clic milieu maintenu / RT   lever la lanterne (maintenu : lumière plus haute)
- *  rotL/R   Molette, A-E physiques Q et R... voir input.ts / LB RB
+ *  rotL/R   molette, et rien d'autre / LB RB   tourner l'objet
  *  flip     T / clic stick droit       basculer l'objet
  *  cancel   Échap / B
  */
-export type Action = 'use' | 'lantern' | 'bell' | 'veil' | 'raise' | 'rotL' | 'rotR' | 'flip' | 'cancel'
+export type Action = 'use' | 'lantern' | 'bell' | 'veil' | 'raise' | 'sprint' | 'rotL' | 'rotR' | 'flip' | 'cancel'
   | 'journal' | 'pause' | 'slot1' | 'slot2' | 'slot3' | 'slot4' | 'slotNext' | 'slotPrev'
   | 'up' | 'down' | 'left' | 'right' | 'confirm';
 export interface InputState {

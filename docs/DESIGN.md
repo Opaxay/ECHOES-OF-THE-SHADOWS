@@ -27,6 +27,7 @@ L'ombre dépend vraiment de la 3D : tourner l'objet, déplacer la lanterne, la p
 
 ## Le joueur
 Verbes : marcher, porter/poser/lever/voiler la lanterne, ramasser (sac de **4** objets), poser, tourner (16 crans), basculer (debout, envers, couché), sonner la cloche, ouvrir le carnet.
+- **Courir** : à peine plus vite qu'un Veilleur lancé, et chaque pas s'entend presque deux fois plus loin. Impossible lanterne voilée ou levée.
 - **Lanterne** : portée ~150 px. Posée, elle reste allumée et te laisse dans le noir. Voilée, elle n'éclaire presque plus et ne se voit plus.
 - **Cloche** : réveille l'écho du lieu (scène du passé jouée par les ombres) et s'entend de loin.
 - **Livre des souvenirs** : le héros y dessine seul des croquis de ce qu'il a vu. Aucun mot, aucune solution. À chaque nouveau dessin, un petit livre monte en bas à droite, avec la touche ; son signet dépasse tant que le dessin n'a pas été regardé. On l'ouvre aussi depuis la pause.
@@ -39,13 +40,14 @@ Verbes : marcher, porter/poser/lever/voiler la lanterne, ramasser (sac de **4** 
 |---|---|---|
 | Bouger | ZQSD / WASD / flèches | stick gauche |
 | Viser l'emplacement | souris | stick droit |
-| Prendre, poser, actionner | E ou clic gauche | A |
+| Courir un peu (maintenu) | Maj | clic stick gauche |
+| Prendre, poser, actionner | clic gauche | A |
 | Poser / reprendre la lanterne | F | X |
 | Sonner la cloche | Espace | Y |
-| Voiler la lanterne (maintenu) | Maj ou clic droit | LT |
+| Voiler la lanterne (maintenu) | clic droit | LT |
 | Lever la lanterne (maintenu) | Ctrl ou clic molette | RT |
-| Tourner l'objet | molette, ou R / Maj+R | LB / RB |
-| Basculer l'objet | T | clic stick droit |
+| Tourner l'objet | molette, et rien d'autre | LB / RB |
+| Retourner l'objet | T | clic stick droit |
 | Emplacements du sac | 1-4 | croix gauche/droite |
 | Livre des souvenirs | Tab | Select |
 | Sortir d'un souvenir, ranger l'objet tenu | Échap | B |

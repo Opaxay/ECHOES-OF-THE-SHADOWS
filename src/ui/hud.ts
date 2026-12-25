@@ -19,7 +19,7 @@ const STAY = 2.1;
 /** Un objet devenu inutile s'effrite dans sa poche : attente, écart d'une poche à l'autre, durée. */
 const ASH = { wait: .55, gap: .22, last: 1.1 };
 /** Gestes que l'on maintient : l'icône reste enfoncée plus longtemps. */
-const HELD = new Set<HintId>(['veil', 'raise']);
+const HELD = new Set<HintId>(['veil', 'raise', 'sprint']);
 
 interface Hint { id: HintId; at: Vec3 | null; ttl: number; age: number; done: boolean; out: number }
 
@@ -120,9 +120,10 @@ export class Hud {
     if (!h.done && this.performed(h.id)) { h.done = true; this.learned.add(h.id); }
     if (h.done || h.ttl <= 0) { h.out += dt / .35; if (h.out >= 1) this.hint = null; }
   }
-  draw(b: Buf, w: HudWorld | null, cam: Vec2) {
+  /** `bare` : un menu est ouvert par-dessus, aucune touche ne doit se deviner derrière. */
+  draw(b: Buf, w: HudWorld | null, cam: Vec2, bare = false) {
     if (w) { this.watch(w); this.sel += (w.player.slot - this.sel) * .3; if (Math.abs(w.player.slot - this.sel) < .02) this.sel = w.player.slot; this.drawBag(b, w); this.livre.watch(w.journal ?? [], !!w.player.frozen, !!w.inEcho); this.livre.draw(b); }
-    this.drawHint(b, w, cam);
+    if (!bare) this.drawHint(b, w, cam);
   }
   /** Oublie l'état du sac (changement de lieu) : il ne doit pas surgir tout seul. */
   forget() { this.seen = ''; this.stay = 0; this.hint = null; this.ash = []; this.livre.forget(); }

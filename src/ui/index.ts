@@ -106,9 +106,11 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
 
   // ───── mémoire et réglages ─────
   const hud = new Hud(input, options, all => all.some(s => { const id = sketchId(s); return !!id && !journal.known.has(id); }));
-  const remember = () => { try { localStorage.setItem(MEMORY, JSON.stringify({ hints: [...hud.learned], seen: [...journal.known] })); } catch { /* navigation privée */ } };
+  const remember = () => { try { localStorage.setItem(MEMORY, JSON.stringify({ keys: 2, hints: [...hud.learned], seen: [...journal.known] })); } catch { /* navigation privée */ } };
   const journal = new Journal(input, audio, remember); let known = 0;
-  try { const m = JSON.parse(localStorage.getItem(MEMORY) ?? '{}') as { hints?: HintId[]; seen?: string[] }; m.hints?.forEach(h => hud.learned.add(h)); m.seen?.forEach(x => journal.known.add(x)); known = hud.learned.size; } catch { /* abîmée : on réapprend */ }
+  try { const m = JSON.parse(localStorage.getItem(MEMORY) ?? '{}') as { keys?: number; hints?: HintId[]; seen?: string[] };
+    // ces gestes ont changé de touche : on les remontre une fois à qui les avait appris avant
+    m.hints?.forEach(h => { if (m.keys === 2 || !['use', 'veil', 'rotR'].includes(h)) hud.learned.add(h); }); m.seen?.forEach(x => journal.known.add(x)); known = hud.learned.size; } catch { /* abîmée : on réapprend */ }
   const apply = () => { audio.volumes({ master: options.master, music: options.music, sfx: options.sfx }); input.rumbleOn = options.rumble; };
   const changed = () => {
     apply(); saveOptions(options);
@@ -235,7 +237,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
       if (world?.journal) drawn = world.journal;
       if (screen && !stale) return; // écran fixe ou navigateur plus rapide que le pas du jeu : l'image est déjà là
       buf.clear();
-      if (end) drawEnd(end); else if (journal.visible) journal.draw(buf, options.reduceFlash); else { hud.draw(buf, world, cam); if (menus.visible) menus.draw(buf, false); }
+      if (end) drawEnd(end); else if (journal.visible) journal.draw(buf, options.reduceFlash); else { hud.draw(buf, world, cam, menus.visible); if (menus.visible) menus.draw(buf, false); }
       flush();
     },
     showBag: full => hud.showBag(full), shed: gone => hud.shed(gone), showHint: (id, at) => hud.show(id, at ?? null), hideHint: id => hud.hide(id), get hints() { return [...hud.learned]; }, set hints(done) { hud.learned.clear(); for (const h of done) hud.learned.add(h); }, settle: () => hud.forget(),

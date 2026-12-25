@@ -44,7 +44,7 @@ describe('un pied posé ne glisse pas', () => {
     const { w, r } = ronde([{ x: 600, y: 600 }, { x: 690, y: 604 }, { x: 700, y: 690 }, { x: 640, y: 650 }]), s = slip(w, () => r.step(), 60 * 40, 10, [1, 6]); expect(s.count).toBeGreaterThan(30); expect(s.worst).toBeLessThanOrEqual(1);
   });
   it('héros, dans toutes les directions et à toutes les allures', () => {
-    for (const mode of [null, 'veil', 'raise'] as const) for (const deg of CAPS) {
+    for (const mode of [null, 'sprint', 'veil', 'raise'] as const) for (const deg of CAPS) {
       const { world: w, robot: r, input } = play({ chars, room: hall, init: q => { q.player.pos = { x: 700, y: 700 }; } }); if (mode) r.press(mode, true); input.injectMove(vec(deg)); r.step(4);
       const s = slip(w, () => r.step(), 240, 5, [1, 3]); expect(s.count, `${deg}°`).toBeGreaterThan(5); expect(s.worst, `${deg}°`).toBeLessThanOrEqual(1);
     }
