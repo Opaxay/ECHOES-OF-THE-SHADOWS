@@ -7,6 +7,7 @@ import type { Light, Rect, Scene, Screen, ShadowMask, ShadowQuery } from '../cor
 import type { ShapeId } from '../levels/api';
 import { clamp, damp, inRect } from './geom';
 import { bridgeCoverage, castMask, matchShape, rateShape, type MatchOptions } from './shadowmask';
+import { gene, justesse, Presques, wider, type Presque, type Question } from './presque';
 import type { Match } from './shadowmatch';
 import { matchScene, onScreen, SCENES, type SceneId, type SceneMatch } from './shadowscene';
 import { eraseBy, erasers, sunLight } from './soleil';
@@ -14,13 +15,15 @@ import { drawn, letsOut, madeBy, soundLight } from './son';
 import type { GameWorld } from './index';
 
 export type Found = Match & { light: Light };
-/** Exigences d'une reconnaissance : tailles, sévérité, raccord à une échelle réelle. `loose` : rend aussi ce que personne ne reconnaîtrait (réactions intermédiaires) ; `aimed` : compte aussi l'objet encore en l'air, là où on le poserait ; `sun` : l'ombre du soleil sur un écran `sunny`, moins ce que les lampes effacent ; `sound` : le trou laissé dans le dessin du dernier coup de cloche. */
-export type ShapeOptions = MatchOptions & { loose?: boolean; aimed?: boolean; sun?: boolean; sound?: boolean };
+/** Exigences d'une reconnaissance : tailles, sévérité, raccord à une échelle réelle. `loose` : rend aussi ce que personne ne reconnaîtrait (réactions intermédiaires) ; `aimed` : compte aussi l'objet encore en l'air, là où on le poserait ; `sun` : l'ombre du soleil sur un écran `sunny`, moins ce que les lampes effacent ; `sound` : le trou laissé dans le dessin du dernier coup de cloche ; `quiet` : ne fait rien trembler quand la réponse est « presque » (presque.ts). */
+export type ShapeOptions = MatchOptions & { loose?: boolean; aimed?: boolean; sun?: boolean; sound?: boolean; quiet?: boolean };
 export interface SceneOptions { /** multiplie les seuils, comme pour findShape */ strict?: number; /** compte aussi l'objet encore en l'air */ aimed?: boolean }
-interface Best { score: number; m: Found | null; scene?: SceneMatch | null }
+interface Best { score: number; m: Found | null; scene?: SceneMatch | null; near?: Presque | null }
 /** Travail découpé en petites étapes : pour chaque lampe, projeter puis reconnaître. Chaque étape rend son coût estimé, en µs. */
-interface Job { key: string; /** ce qui la périme, voir signature() */ kind: number; /** les lampes qui comptent ; absent : toutes */ near?: Near; /** ce que la question a de mobile */ salt: number; used: number; sig: number; steps: (best: Best) => (() => number)[]; queue: (() => number)[] | null; run: Best; runSig: number; out: Best }
+interface Job { key: string; /** ce qui la périme, voir signature() */ kind: number; /** les lampes qui comptent ; absent : toutes */ near?: Near; /** ce que la question a de mobile */ salt: number; used: number; sig: number; steps: (best: Best) => (() => number)[]; queue: (() => number)[] | null; run: Best; runSig: number; out: Best; /** passe après les vraies questions, une à la fois */ low: boolean }
 type Near = (l: Light) => boolean;
+/** Comment se tient le bord : voir Scene.belief. */
+export type Edge = Pick<Scene['belief'][number], 'trouble' | 'pale'>;
 interface Solid { id: string; rect: Rect; floor: boolean; y: number; shadow: boolean; on: boolean }
 const CELL = 2;
 const moved = (a: Rect, b: Rect) => a.x !== b.x || a.y !== b.y || a.w !== b.w || a.h !== b.h;
@@ -41,12 +44,12 @@ export class Beliefs {
   /** dernière lecture par question et par lampe : empreinte de l'ombre et ce qu'on y a vu */
   private read = new Map<string, { h: number; r: Match | null }>();
   private jobs = new Map<string, Job>(); private cursor = 0; private sigs: number[] = []; private credit = 0;
-  private glows = new Map<string, { amount: number; want: number; rect: Rect; onFloor: boolean }>();
-  readonly solids = new Map<string, Solid>();
+  private glows = new Map<string, { amount: number; want: number; rect: Rect; onFloor: boolean; edge?: Edge }>();
+  readonly solids = new Map<string, Solid>(); readonly near: Presques;
   /** compte les écrans déplacés : une ombre lue sur l'un d'eux est à relire */
   moves = 0;
-  constructor(private w: GameWorld) {}
-  clear() { this.jobs.clear(); this.read.clear(); this.seen.clear(); this.glows.clear(); this.solids.clear(); this.moves = 0; }
+  constructor(private w: GameWorld) { this.near = new Presques(w); }
+  clear() { this.near.clear(); this.jobs.clear(); this.read.clear(); this.seen.clear(); this.glows.clear(); this.solids.clear(); this.moves = 0; }
 
   // ── calcul étalé ──
   mask(q: Omit<ShadowQuery, 'objects' | 'occluders'>, aimed = false): ShadowMask { return castMask({ ...q, objects: this.w.casters(aimed), occluders: this.w.occluders }); }
@@ -56,7 +59,7 @@ export class Beliefs {
     const s = this.w.screen(screenId), bell = o.sound ? this.w.sons.bell : null; if (!s || (o.sun && !this.sunOn(s)) || (o.sound && !bell)) return null;
     // le niveau parle en coordonnées du monde, le gabarit depuis le coin du rectangle
     const local = o.fit ? { ...o, fit: { ...o.fit, x0: o.fit.x0 - rect.x, x1: o.fit.x1 - rect.x, top: o.fit.top - rect.y } } : o;
-    const found = this.ask(`${shape}|${screenId}|${rect.x},${rect.y},${rect.w},${rect.h}|${JSON.stringify(o)}`, best => {
+    const key = `${shape}|${screenId}|${rect.x},${rect.y},${rect.w},${rect.h}|${JSON.stringify(o)}`, found = this.ask(key, best => {
       const read = (light: Light, project: (() => number)[], mask: () => ShadowMask) => {
         let h = 0, hit = false; const id = `${shape}|${screenId}|${rect.x},${rect.y}|${JSON.stringify(o)}|${light.id}`, last = project.pop()!;
         const keep = (r: Match | null) => { if (r && r.score > best.score) { best.score = r.score; best.m = { ...r, x: rect.x + r.x, z: rect.y + r.z, light }; } };
@@ -70,8 +73,26 @@ export class Beliefs {
       if (o.sound) { let m: ShadowMask; const q = this.soundOnto(s, rect, o.aimed); return q ? read(q.light, [() => { m = castMask(q); return this.castCost(rect); }], () => m) : []; }
       return this.lightsOn(s, rect).flatMap(light => { let m: ShadowMask; return read(light, [() => { m = this.mask({ light, target: { kind: 'wall', y: s.y, rect }, cell: CELL }, o.aimed); return this.castCost(rect); }], () => m); });
     }, (o.aimed ? AIMED : 0) | (o.sun ? SUN : 0) | (o.sound ? SOUND : 0), o.sun ? undefined : l => this.reaches(l, s, rect)).m;
+    this.near.note(key, shape, s, rect, o, found !== null);
     // on ne lit que ce qui est dessiné : le front est arrivé, le trait n'est pas mort, et la réponse est bien celle de ce coup-ci
     return !bell || (found && found.light.pos === bell.pos && drawn(bell, found.x, s.y, found.z)) ? found : null;
+  }
+
+  // ── presque ──
+  /** La même question sans seuil, sur un cadre plus large et à toute taille : à quel point y est-on, et qu'est-ce qui gêne ? */
+  private almost(key: string, q: Question): Presque | null {
+    const { shape, screen: s, o } = q, rect = wider(q.rect, s), id = 'presque|' + key;
+    return this.ask(id, best => {
+      const see = (mask: ShadowMask, tag: string) => { const h = printOf(mask), k = `${id}|${tag}`, old = this.read.get(k), r = !h ? null : old?.h === h ? old.r : rateShape(mask, shape, CELL); this.read.set(k, { h, r }); const m = r && { ...r, x: rect.x + r.x, z: rect.y + r.z }; return { m, k: m ? justesse(m, q) : 0, cost: !h || old?.h === h ? 20 : MATCH_COST[shape] ?? READ }; };
+      const keep = (m: Match, k: number, dim: Presque['dim']) => { if (k > best.score) { best.score = k; best.near = { shape, screen: s.id, x: m.x, z: m.z, w: m.widthPx, h: m.heightPx, k, dim }; } };
+      if (!o.sun) return this.lightsOn(s, rect).flatMap(light => { let mask: ShadowMask; return [() => { mask = this.mask({ light, target: { kind: 'wall', y: s.y, rect }, cell: CELL }); return this.castCost(rect); }, () => { const v = see(mask, light.id); if (v.m) keep(v.m, v.k, null); return v.cost; }]; });
+      const sun = this.sunOnto(s, rect), [cast, ...erase] = sun.steps; let whole: ReturnType<typeof see> | null = null;
+      return [cast!, () => { whole = see(sun.mask!, 'entière'); return whole.cost; }, ...erase, () => {
+        const v = see(sun.mask!, 'rongée'), w = whole!; if (!w.m) return v.cost; if (w.k <= v.k + .05) { if (v.m) keep(v.m, v.k, null); return v.cost; }
+        // juste sans cette lampe : on en montre ce qu'elle laisserait voir, pâli de son côté
+        const l = gene(this.washers(s, rect), w.m.x, s.y, w.m.z + w.m.heightPx / 2); keep(w.m, Math.max(v.k, w.k * .6), l && { x: l.pos.x, k: clamp((w.k - v.k) / w.k, 0, 1) }); return v.cost;
+      }];
+    }, o.sun ? SUN : 0, o.sun ? undefined : l => this.reaches(l, s, rect), 0, true).near ?? null;
   }
 
   // ── image composée ──
@@ -100,11 +121,12 @@ export class Beliefs {
   /** Le soleil frappe-t-il cet écran par derrière ? */
   private sunOn(s: Screen) { const { sunDir: d, sunColor: c } = this.w.ambience; return !!s.sunny && d.y < 0 && c[0] + c[1] + c[2] > .001; }
   /** Projection de l'ombre du soleil, puis une étape par lampe qui en efface. */
+  private washers(s: Screen, rect: Rect) { const w = this.w; return erasers(w.allLights().map(l => ({ ...l, intensity: l.intensity * (w.ambience.sunWash ?? 1) })), s, rect); }
   private sunOnto(s: Screen, rect: Rect, aimed = false) {
     const w = this.w, q: { light: Light; mask: ShadowMask | null; whole: number; steps: (() => number)[] } = { light: sunLight(w.ambience.sunDir, s.y, rect), mask: null, whole: 0, steps: [] };
     q.steps = [
       () => { q.mask = this.mask({ light: q.light, target: { kind: 'wall', y: s.y, rect }, cell: CELL }, aimed); for (const b of q.mask.bits) q.whole += b; return this.castCost(rect); },
-      ...erasers(w.allLights().map(l => ({ ...l, intensity: l.intensity * (w.ambience.sunWash ?? 1) })), s, rect).map(l => () => { if (q.whole) eraseBy(q.mask!, l, s.y, rect, CELL, w.casters(aimed), w.occluders, w.room.screens); return q.whole ? this.castCost(rect) : 0; }),
+      ...this.washers(s, rect).map(l => () => { if (q.whole) eraseBy(q.mask!, l, s.y, rect, CELL, w.casters(aimed), w.occluders, w.room.screens); return q.whole ? this.castCost(rect) : 0; }),
     ];
     return q;
   }
@@ -126,12 +148,12 @@ export class Beliefs {
     return this.w.allLights().filter(l => l.castsShadow && l.intensity >= .15 && this.reaches(l, s, r));
   }
   private reaches(l: Light, s: Screen, r: Rect) { const dx = Math.max(r.x - l.pos.x, 0, l.pos.x - r.x - r.w), dz = Math.max(r.y - l.pos.z, 0, l.pos.z - r.y - r.h); return l.pos.y > s.y + 4 && Math.hypot(dx, dz, l.pos.y - s.y) < l.radius; }
-  private ask(key: string, steps: Job['steps'], kind = 0, near?: Near, salt = 0): Best {
+  private ask(key: string, steps: Job['steps'], kind = 0, near?: Near, salt = 0, low = false): Best {
     const w = this.w; let j = this.jobs.get(key); const alone = !j || w.tick - j.used > 30;
-    if (!j) { j = { key, kind, salt, used: 0, sig: NaN, steps, queue: null, run: { score: 0, m: null }, runSig: 0, out: { score: 0, m: null } }; this.jobs.set(key, j); }
+    if (!j) { j = { key, kind, salt, used: 0, sig: NaN, steps, queue: null, run: { score: 0, m: null }, runSig: 0, out: { score: 0, m: null }, low }; this.jobs.set(key, j); }
     j.used = w.tick; j.steps = steps; j.near = near; j.salt = salt; // l'écran a pu être décroché puis retendu ailleurs
     // question isolée (dans onPlace par exemple) : réponse exacte tout de suite ; question répétée à chaque pas : étalée
-    if (alone) { this.sigs = []; j.queue = null; if (j.sig !== this.signature(j)) while (this.advance(j) >= 0); }
+    if (alone && !low) { this.sigs = []; j.queue = null; if (j.sig !== this.signature(j)) while (this.advance(j) >= 0); }
     return j.out;
   }
   /** Fait une étape ; rend son coût, ou -1 quand la réponse est prête. */
@@ -155,7 +177,9 @@ export class Beliefs {
     if (salt) add(salt); return h || 1;
   }
   update(dt: number) {
-    this.sigs = []; const list = [...this.jobs.values()].filter(j => { const idle = this.w.tick - j.used; if (idle > 90) this.jobs.delete(j.key); return idle <= ASKED && (j.queue !== null || j.sig !== this.signature(j)); });
+    this.sigs = []; this.near.update(dt, (key, q) => this.almost(key, q), r => this.shown(r)); const all = [...this.jobs.values()].filter(j => { const idle = this.w.tick - j.used; if (idle > 90) this.jobs.delete(j.key); return idle <= ASKED && (j.queue !== null || j.sig !== this.signature(j)); });
+    // une seule lecture « presque » par tour de vraies questions : elle ne les retarde presque pas, et le budget reste le même
+    const late = all.filter(j => j.low), list = all.filter(j => !j.low); if (late.length) list.push(late.find(j => j.queue) ?? late[this.w.tick % late.length]!);
     this.credit = Math.min(BUDGET, this.credit + BUDGET);
     for (let n = list.length; n > 0 && this.credit > 0; n--) {
       const j = list[this.cursor % list.length]!; let c = 0; while (c >= 0 && this.credit > 0) { c = this.advance(j); this.credit -= Math.max(20, c); } if (c < 0) this.cursor++;
@@ -164,8 +188,10 @@ export class Beliefs {
   }
 
   // ── lisière ──
-  glow(id: string, amount: number, rect: Rect, onFloor: boolean) { const g = this.glows.get(id), a = clamp(amount, 0, 1); if (g) { g.want = a; g.rect = rect; g.onFloor = onFloor; } else if (a > 0) this.glows.set(id, { amount: 0, want: a, rect, onFloor }); }
-  scene(): Scene['belief'] { return [...this.glows.values()].filter(g => g.amount > .01).map(g => ({ amount: g.amount, rect: g.rect, onFloor: g.onFloor })); }
+  glow(id: string, amount: number, rect: Rect, onFloor: boolean, edge?: Edge) { const g = this.glows.get(id), a = clamp(amount, 0, 1); if (g) { g.want = a; g.rect = rect; g.onFloor = onFloor; g.edge = edge; } else if (a > 0) this.glows.set(id, { amount: 0, want: a, rect, onFloor, edge }); }
+  /** Le lieu montre-t-il déjà quelque chose là ? */
+  private shown(r: Rect) { for (const g of this.glows.values()) if (!g.onFloor && g.want > 0 && g.rect.x < r.x + r.w && g.rect.x + g.rect.w > r.x && g.rect.y < r.y + r.h && g.rect.y + g.rect.h > r.y) return true; return false; }
+  scene(): Scene['belief'] { const n = this.near.glow(), l: Scene['belief'] = [...this.glows.values()].filter(g => g.amount > .01).map(g => ({ amount: g.amount, rect: g.rect, onFloor: g.onFloor, ...g.edge })); return n ? [...l, n] : l; }
 
   // ── matière ──
   solid(id: string, on: boolean, rect: Rect, floor: boolean, shadow: boolean, screenId?: string) {

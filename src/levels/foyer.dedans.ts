@@ -73,8 +73,8 @@ export class Dedans {
   *lever(): Script {
     const w = this.w, p = w.player, l = this.l; l.occupe = p.frozen = true; yield* l.aller(BORD.x, BORD.y); p.facing = 'n'; p.anim = 'kneel'; yield .9; l.son('gate', BORD, .5, .8); yield .5; this.trou(); p.anim = 'rise'; l.son('beam', BORD, .9, .8); w.burst('dust', { x: BORD.x, y: T.y0 - 6, z: 2 }, 12); w.camera.shake(1, .2); yield .9; p.anim = null;
     if (!this.volets) yield* this.ouvrir(true); l.occupe = p.frozen = true; w.checkpoint('trappe');
-    // il attendait qu'on ouvre : il descend le premier
-    w.camera.focus = { x: 250, y: 190 }; yield .8; w.crow({ x: BORD.x, y: (T.y0 + T.y1) / 2 }, { z: 0, vanish: true }); yield () => !w.crowAlive; l.son('crow_wings', BORD, .5, .75); yield 1; l.son('crow', BORD, .3, .8); yield .8; w.camera.focus = null; l.occupe = p.frozen = false;
+    // il attendait qu'on ouvre : il descend le premier ; on s'écarte, pour voir où
+    w.camera.focus = { x: 290, y: 190 }; yield* l.aller(BORD.x - 38, BORD.y - 3, 40); p.facing = 'e'; yield .7; w.crow({ x: BORD.x, y: (T.y0 + T.y1) / 2 }, { z: 0, vanish: true }); yield () => !w.crowAlive; l.son('crow_wings', BORD, .5, .75); yield 1; l.son('crow', BORD, .3, .8); yield .8; w.camera.focus = null; l.occupe = p.frozen = false;
   }
   /** Sans la lampe, il n'y a rien à descendre chercher. */
   private *refuser(): Script { const w = this.w, p = w.player, q = w.lantern.pos; this.l.occupe = p.frozen = true; p.facing = Math.abs(q.x - p.pos.x) > Math.abs(q.y - p.pos.y) ? (q.x > p.pos.x ? 'e' : 'w') : q.y > p.pos.y ? 's' : 'n'; w.camera.focus = { x: (q.x + p.pos.x) / 2, y: (q.y + p.pos.y) / 2 }; yield 1.6; w.camera.focus = null; this.l.occupe = p.frozen = false; }

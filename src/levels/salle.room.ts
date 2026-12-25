@@ -104,7 +104,7 @@ export const SALLE: RoomDef = {
   /** la lanterne porte loin : le petit doit pouvoir se perdre de l'autre côté de la toile */
   reach: 240,
   spawn: {
-    start: { x: 24, y: N + 66 }, retour: { x: 24, y: N + 66 }, epaules: SCENE, perdu: SCENE, fenetre: SCENE, soir: SCENE, revient: SCENE, deux: SCENE, signe: SCENE, souffle: SCENE, fin: { x: 122, y: N + 122 },
+    start: { x: 24, y: N + 66 }, retour: { x: 34, y: N + 66 }, epaules: SCENE, perdu: SCENE, fenetre: SCENE, soir: SCENE, revient: SCENE, deux: SCENE, signe: SCENE, souffle: SCENE, fin: { x: 122, y: N + 122 },
     rampe: { x: 396, y: N + 122 },
   },
   guet: { x: 404, y: N + 4, z: 130 },

@@ -1,4 +1,4 @@
-/** Petites images de la salle : l'étoile, la cloison, le rideau de l'ouest, la trappe ouverte. */
+/** Petites images de la salle : l'étoile, la cloison, le rideau de l'ouest, la trappe, la roue et sa corde, la flamme de la souffleuse. */
 import type { Frame, Pixels, RGB, Surface } from '../core/types';
 
 const toile = (w: number, h: number): Pixels => ({ w, h, data: new Uint8ClampedArray(w * h * 4) });
@@ -35,4 +35,35 @@ export const TRAPPE_OUVERTE: Frame = (() => {
   // les toiles : trois rayons par coin, et des arcs qui pendent
   for (const [cx, cy, dx, dy, n] of [[3, 3, 1, 1, 20], [3, h - 3, 1, -1, 15], [w - 22, 3, -1, 1, 11]] as const) { for (const a of [.1, .6, 1.1, 1.45]) for (let r = 0; r < n * (1.1 - Math.abs(a - .7) * .3); r++) fil(Math.round(cx + dx * Math.cos(a) * r), Math.round(cy + dy * Math.sin(a) * r), .8 - r * .018); for (let r = 4; r < n; r += 4) for (let a = .1; a < 1.45; a += .06) { const q = r - 1.3 * Math.sin(((a - .1) % .48) / .48 * Math.PI); fil(Math.round(cx + dx * Math.cos(a) * q), Math.round(cy + dy * Math.sin(a) * q), .62 - r * .012); } }
   return { surface: s, ax: 0, ay: 0 };
+})();
+/** Les battants fermés qui se soulèvent d'un doigt : on ne voit que le noir des joints. À plat sur la trappe peinte. */
+export const JOINTS: Frame = (() => { const w = 56, h = 36, s = vide(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const mi = Math.abs(x - 27.5) < 2, b = Math.min(x, w - 1 - x, y, h - 1 - y); if (mi || b < 1) met(s, x, y, [8, 5, 14], 0, .9, 0); else if (Math.abs(x - 27.5) < 3.2) met(s, x, y, [206, 142, 88], x < 28 ? .4 : -.4, .8, 1); } return { surface: s, ax: 0, ay: 0 }; })();
+
+/** La roue du petit treuil, `a` en tours : jante, six rayons, la manivelle de cuivre sur l'un d'eux. */
+const CRANS = 72, roues: Frame[] = [];
+export function roueScene(a: number): Frame {
+  const n = ((Math.round(a * CRANS) % CRANS) + CRANS) % CRANS, r = 11, L = r + 2, b = n / CRANS * Math.PI * 2; if (roues[n]) return roues[n]!;
+  const w = L * 2 + 1, s = vide(w, w); for (let Y = 0; Y < w; Y++) for (let X = 0; X < w; X++) {
+    const x = X - L, z = L - Y, q = Math.hypot(x, z), jour = (z - x * .5) / r, cote = Math.hypot(x - Math.cos(b) * (r - 1.6), z - Math.sin(b) * (r - 1.6));
+    if (cote < 2) { met(s, X, Y, cote < 1 ? [255, 222, 150] : [196, 128, 70], .3, .3, z + L); continue; } if (q > r + .4) continue;
+    if (q > r - 2.4) met(s, X, Y, fois([150, 98, 68], (q > r - .6 ? .6 : 1) * (1 + jour * .25)), x / r * .6, z / r * .4, z + L); else if (q < 2.6) met(s, X, Y, [214, 148, 88], 0, .2, z + L);
+    else for (let k = 0; k < 6; k++) { const c = b + k * Math.PI / 3, l = x * Math.cos(c) + z * Math.sin(c), d = -x * Math.sin(c) + z * Math.cos(c); if (l > 0 && Math.abs(d) < .9) { met(s, X, Y, d > .1 ? [150, 100, 70] : [96, 60, 52], 0, 0, z + L); break; } }
+  }
+  return roues[n] = { surface: s, ax: L, ay: L };
+}
+/** La corde qui court du treuil à la trappe, quand on tire dessus : trois images d'une corde qui tremble. À plat sur le plancher. */
+export const CORDE: readonly Frame[] = [1, -1, .5].map(k => { const w = 7, h = 102, s = vide(w, h); for (let y = 0; y < h; y++) { const x = 3 + Math.round(k * 2 * Math.sin(y / h * Math.PI) * Math.cos(y / h * Math.PI * 3)); met(s, x, y, fois([206, 158, 104], y % 4 < 2 ? 1.1 : .8), 0, .9, 1); } return { surface: s, ax: 3, ay: 0 }; });
+
+/** Ce qui brûle dans la petite fenêtre : la même flamme que sur la toile, de près. Grande, puis petite. */
+export const FLAMMES: Record<'grande' | 'petite', readonly Frame[]> = (() => {
+  const C: Record<string, readonly [RGB, number]> = { r: [[196, 72, 34], .55], o: [[255, 138, 44], .8], O: [[255, 200, 92], .95], W: [[255, 252, 224], 1], m: [[60, 26, 30], 0] };
+  const faire = (l: readonly string[]): Frame => { const w = l[0]!.length, h = l.length, s = vide(w, h); l.forEach((q, y) => { [...q].forEach((c, x) => { const v = C[c]; if (v) met(s, x, y, v[0], 0, 0, h - 1 - y, v[1]); }); }); return { surface: s, ax: w >> 1, ay: h - 1 }; };
+  return {
+    grande: [
+      ['....r....', '....r....', '....o....', '...ro....', '...ooo...', '..rooor..', '..oOOoo..', '.roOOOor.', '.oOOWOOo.', '.oOWWWOo.', '.oOWWWOo.', '..oOWOo..', '...omo...', '....m....'],
+      ['...r.....', '....r....', '...ro....', '...oor...', '..rooo...', '..oooor..', '..ooOOo..', '.roOOOor.', '.oOOWOOo.', '.oOWWWOo.', '.oOWWWOo.', '..oOWOo..', '...omo...', '....m....'],
+      ['.........', '.....r...', '....or...', '....oo...', '...oooor.', '..roooo..', '..ooOOor.', '.roOOOoo.', '.oOOWOOo.', '.oOWWWOo.', '.oOWWWOo.', '..oOWOo..', '...omo...', '....m....'],
+    ].map(faire),
+    petite: [['...r...', '...o...', '..ooo..', '..oOo..', '.oOOOo.', '.oOWOo.', '.oOWOo.', '..omo..'], ['..r....', '..oo...', '..ooo..', '.ooOo..', '.oOOOo.', '.oOWOo.', '.oOWOo.', '..omo..'], ['....r..', '...oo..', '..ooo..', '..oOoo.', '.oOOOo.', '.oOWOo.', '.oOWOo.', '..omo..']].map(faire),
+  };
 })();

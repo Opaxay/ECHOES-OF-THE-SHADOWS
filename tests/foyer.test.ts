@@ -5,6 +5,8 @@ import type { ItemId } from '../src/core/types';
 import { createInput } from '../src/input/input';
 import foyer from '../src/levels/foyer';
 import { PLAN as P } from '../src/levels/foyer.room';
+import seuil from '../src/levels/seuil';
+import { PORTE_X } from '../src/levels/seuil.dessins';
 import { PLAN as S, SEUIL } from '../src/levels/seuil.room';
 import { createWorld } from '../src/world/index';
 import { quietAudio } from '../src/world/quiet';
@@ -62,6 +64,12 @@ describe('le foyer', { timeout: 120_000 }, () => {
     const i = (id: ItemId) => OBJETS.indexOf(id), p = start('dedans', { traces: { reste_seuil: [i('pot'), 600, 240, 0, 3, 0, i('balle'), 640, 250, 0, 0, 0, i('pot'), 520, 250, 0, 7, 1], pas_seuil: [309, 297, 380, 296, 470, 270, 560, 240, 700, 190] } }), { w } = p, pot = w.objects.filter(o => o.model === 'pot');
     expect(pot).toHaveLength(1); expect([pot[0]!.pos.x, pot[0]!.pos.y, pot[0]!.yaw, pot[0]!.flip]).toEqual([520, 250, 7, 1]); expect(w.objects.some(o => o.model === 'balle')).toBe(false); expect(w.objects.some(o => w.pickable(o))).toBe(false);
     const neuf = start('dedans'); expect(neuf.w.objects.map(o => o.model)).toEqual(expect.arrayContaining(['pot', 'bois_cerf', 'patere', 'panier'])); expect(start('dedans', { flags: { seuil_bois: 1 } }).w.objects.find(o => o.model === 'bois_cerf')!.pos.z).toBe(0);
+  });
+  it('en quittant la salle du premier épisode, ce qui traîne est noté ; on le retrouve ici', () => {
+    const input = createInput(), audio = quietAudio(), gone: string[] = [], w = createWorld({ audio, input, models: MODELS, onGoto: (l, c) => { gone.push(`${l}:${c}`); }, onSave: () => {} }); w.enter(seuil(), 'ouverte', { bag: [null, null, null, null], grace: 0, flags: { seuil: 1 }, journal: [], playSeconds: 0, traces: {} } as never);
+    const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); audio.update(1 / 60); } }); r.wait(1); const la = w.objects.filter(o => OBJETS.includes(o.model as ItemId)).map(o => o.model as string); expect(la.length).toBeGreaterThan(0);
+    r.walkTo(PORTE_X, S.mur + 18, { near: 4 }); input.injectMove({ x: 0, y: -1 }); r.until(() => gone.length > 0, 6); expect(gone).toEqual(['dehors:porte']); const t = w.traces.data.reste_seuil!; expect(t).toHaveLength(6 * la.length);
+    const ici = start('dedans', { traces: { ...w.traces.data } }).w.objects.map(o => o.model as string); for (const id of la) expect(ici.includes(id)).toBe(!['balle', 'cerfvolant', 'manteau', 'chaise'].includes(id));
   });
   it('à la fenêtre rouverte, lever deux fois : on nous répond', () => { const p = start('volets'), { r, w } = p; r.wait(1.5); for (let i = 0; i < 2; i++) { r.press('raise', true); r.wait(.7); r.press('raise', false); r.wait(.5); } const l = w.lights.find(q => q.id === 'ville')!; let bas = 9; for (let i = 0; i < 150; i++) { r.step(1); bas = Math.min(bas, l.intensity); } expect(bas).toBeLessThan(.35); r.wait(2); expect(l.intensity).toBeGreaterThan(.7); });
   it('la salle est bien celle du premier épisode', () => { const w = start('dedans').w; expect(w.room.screens.slice(0, 2)).toEqual(SEUIL.screens); expect(w.room.solids.length).toBeGreaterThan(SEUIL.solids.length); });

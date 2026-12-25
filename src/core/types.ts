@@ -247,7 +247,8 @@ export interface Scene {
   puppets: Puppet[];
   particles: Particle[];
   /** silhouette attendue qui « prend vie » : contour lumineux sur un écran ou au sol, 0..1 */
-  belief: { amount: number; rect: Rect; onFloor: boolean }[];
+  /** `trouble` : 0 = calme, 1 = le contour se brise et tremble (presque juste). `pale` : une lumière gêne ; u 0..1 : sa place sur la largeur du rectangle, k 0..1 : combien le bord y pâlit */
+  belief: { amount: number; rect: Rect; onFloor: boolean; trouble?: number; pale?: { u: number; k: number } }[];
   /** absent : on ne porte pas la cloche */
   sonar?: Sonar;
   /** l'ombre du héros : voir docs/SPOILERS.md. strength : ~0..0.2 naissante, .5 à .9 elle devient franche, noire jusqu'au bout, ses cornes ou ses ailes grandes ouvertes ; nature -1 (cornes) .. +1 (ailes). `crew` : ceux qui voyagent dedans, au soleil ; un par entrée, sa taille (1 = adulte), 8 au maximum */

@@ -24,6 +24,7 @@ import { letsOut, madeBy, MAX_WAVES } from '../world/son';
 import { fitViewport, type Viewport } from './viewport';
 import { PosedVoxels, shadowModel, VoxelAtlas } from './voxels';
 
+const unit = (k: number) => Math.min(1, Math.max(0, k));
 const MAX_LIGHTS = 6, MAX_OBJ = 16, MAX_OCC = 32, MAX_CLOTH = 8, MAX_SCREEN = 16, MAX_BELIEF = 8, MAX_SHAFT = 8, MAX_SPRITES = 256, MAX_PART = 2048, MAX_HEAT = 12;
 /** Mêmes formes, braises en plus : l'image change quand une flamme brûle là, l'ombre non. */
 const LIT: Partial<Record<VoxelModel['id'], VoxelModel>> = { brasero: braseroAllume(), bougie: bougieAllumee(), lampe_fenetre: lampeAllumee(), lampe_rampe: rampe(0, true), lampe_rampe_mi: rampe(1, true), lampe_rampe_haut: rampe(2, true) };
@@ -306,7 +307,7 @@ class GameRenderer implements Renderer {
   }
   /** Lisières des formes reconnues, vues à la lumière comme au son. */
   private putBeliefs(s: Scene) {
-    let n = 0; for (const b of s.belief) if (b.amount > 0 && n < MAX_BELIEF) { const o = n++ * 4, r = b.rect; this.bRect[o] = r.x; this.bRect[o + 1] = r.y; this.bRect[o + 2] = r.w; this.bRect[o + 3] = r.h; this.bAmt[o] = Math.min(1, b.amount); this.bAmt[o + 1] = b.onFloor ? 1 : 0; }
+    let n = 0; for (const b of s.belief) if (b.amount > 0 && n < MAX_BELIEF) { const o = n++ * 4, r = b.rect; this.bRect[o] = r.x; this.bRect[o + 1] = r.y; this.bRect[o + 2] = r.w; this.bRect[o + 3] = r.h; this.bAmt[o] = Math.min(1, b.amount); this.bAmt[o + 1] = b.onFloor ? 1 : 0; this.bAmt[o + 2] = unit(b.trouble ?? 0); this.bAmt[o + 3] = b.pale ? Math.floor(unit(b.pale.u) * 63) + Math.min(.99, unit(b.pale.k)) : 0; }
     return n;
   }
   private shadowPass(gpu: Gpu, soft: number) {

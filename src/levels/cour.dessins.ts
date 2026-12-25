@@ -1,5 +1,5 @@
-/** Petits dessins que seule la cour emploie : volets, lampion au vent, cordes, manivelle, et ce qui reste par terre du drap et de la barricade. */
-import type { Frame, RGB, Surface } from '../core/types';
+/** Petits dessins que seule la cour emploie : volets, enseigne au vent, cordes, manivelle, et ce qui reste par terre du drap et de la barricade. */
+import type { Frame, RGB, Rect, Surface } from '../core/types';
 
 interface Point { c: RGB; /** normale */ nx?: number; nz?: number; /** hauteur ; défaut : celle du pixel, dessin dressé */ z?: number }
 function image(w: number, h: number, peint: (x: number, z: number) => Point | null, ax = w >> 1): Frame {
@@ -14,7 +14,7 @@ const rampe = (t: string): RGB[] => t.split(' ').map(h => [0, 2, 4].map(i => par
 const ton = (r: RGB[], t: number): RGB => r[Math.max(0, Math.min(r.length - 1, Math.floor(t * r.length)))]!;
 const hacher = (x: number, y: number, s: number) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s + 7, 2246822519); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const lisse = (x: number, y: number, s: number) => { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b); return (hacher(i, j, s) * (1 - u) + hacher(i + 1, j, s) * u) * (1 - v) + (hacher(i, j + 1, s) * (1 - u) + hacher(i + 1, j + 1, s) * u) * v; };
-const NUIT = rampe('0c0a1c 14102a 1c1838 262248'), VERT = rampe('101c2c 1c3440 305450 507c5c 84a470'), CORDE = rampe('2a1c28 50383a 80604c b08c62 dcbc84'), FER = rampe('17142a 2c2a42 4a4a62 74768a a8a8b0'), BOIS = rampe('2a1a2c 4c2e3a 744a48 9c6c58 c4946c'), TOILE = rampe('4a4868 686582 878296 a59fa6 beb6b2 d3c9bb e4d9c4');
+const NUIT = rampe('0c0a1c 14102a 1c1838 262248'), VERT = rampe('101c2c 1c3440 305450 507c5c 84a470'), CORDE = rampe('2a1c28 50383a 80604c b08c62 dcbc84'), FER = rampe('17142a 2c2a42 4a4a62 74768a a8a8b0'), BOIS = rampe('2a1a2c 4c2e3a 744a48 9c6c58 c4946c'), ETAIN = rampe('1c1c2c 39404c 5c6870 84928e b2bab0 d6d8c8'), TOILE = rampe('4a4868 686582 878296 a59fa6 beb6b2 d3c9bb e4d9c4');
 
 /** Étapes d'un volet qui se rabat. */
 export const VOLET = 4;
@@ -25,11 +25,35 @@ export function volet(w: number, h: number, k: number): Frame {
   volets.set(cle, f = image(w, h, (x, z) => { const u = x < demi ? x : w - 1 - x; if (u >= la) return null; const bord = u < 1 || u >= la - 1, t = .42 + (hacher(x, z >> 2, w) - .5) * .12 - (bord ? .2 : 0) - (z % 4 === 0 ? .2 : z % 4 === 3 ? -.1 : 0) - (z > h - 3 ? .16 : 0) - (1 - k / VOLET) * .1; return { c: ton(VERT, t), nx: (x < demi ? .7 : -.7) * (1 - k / VOLET) }; }, 0)); return f;
 }
 
-/** Le lampion éteint, au bout d'un fil de `fil` px : `dx` px de côté. Ancre en bas : son point d'attache est `fil + 4` px plus haut. */
-const FORME = ['..f..', '.fff.', 'fkkkf', 'fk.kf', 'fkkkf', '.fff.', '..f..'], lampions = new Map<number, Frame>();
-export function lampion(dx: number, fil: number): Frame {
-  let f = lampions.get(dx); if (f) return f; const w = 44, h = fil + 5, m = w >> 1;
-  lampions.set(dx, f = image(w, h, (x, z) => { const i = x - m - dx + 2; if (z < 7 && i >= 0 && i < 5) { const c = FORME[6 - z]![i]!; return c === '.' ? null : { c: ton(FER, c === 'f' ? .6 : .2), nz: .3 }; } const v = (h - 1 - z) / fil; return z >= 7 && x === m + Math.round(dx * v) ? { c: ton(CORDE, z % 3 ? .45 : .25) } : null; })); return f;
+/**
+ * L'enseigne de la loge : un poisson de tôle à deux chaînes, sous une potence scellée dans le mur. Son contour est celui de son ombre, quatre fois plus grande sur le drap :
+ * il faut qu'on le reconnaisse là-bas du premier coup. `o` : l'oeil, un trou.
+ */
+const POISSON = ['....####.....', '#..#######...', '##.########..', '#########o##.', '############.', '##.########..', '#...######...', '......##.....'], CHAINE = 10, enseignes = new Map<number, Frame>();
+/** De la potence au milieu du poisson : le bras avec lequel il se balance. */
+const BRAS = CHAINE + 4, monte = (dx: number) => Math.round(BRAS - Math.sqrt(BRAS * BRAS - dx * dx));
+export const ENSEIGNE = { l: POISSON[0]!.length, h: POISSON.length, potence: POISSON.length + CHAINE } as const;
+/** Poussée de `dx` px par le vent. Ancre en bas à gauche du poisson au repos ; le mur est à `mur` px à sa gauche. */
+export function enseigne(dx: number, mur: number): Frame {
+  let f = enseignes.get(dx); if (f) return f; const { l, h, potence } = ENSEIGNE, dz = monte(dx), g = mur + 10;
+  enseignes.set(dx, f = image(l + g + 14, potence + 9, (x, z) => {
+    const u = x - g, i = u - dx, j = z - dz, c = j >= 0 && j < h ? POISSON[h - 1 - j]?.[i] : undefined;
+    if (c === '#') return { c: ton(ETAIN, .5 + (j > 4 ? .2 : j < 2 ? -.2 : 0) + ((i + j) % 3 === 0 && i > 3 && i < 9 ? -.16 : 0) - (i === 0 ? .1 : 0)), nz: (j - 3.5) * .16 };
+    if (c === 'o') return { c: ton(ETAIN, 0) };
+    // potence : un fer plat, sa jambe de force ; elle ne bouge pas
+    if (u >= -mur && u < l - 1 && (z === potence || z === potence + 1)) return { c: ton(FER, z === potence ? .3 : .62), nz: .3 }; if (u >= -mur && u < 6 && Math.abs(z - potence - 7 + (u + mur) * 6 / (6 + mur)) < .8) return { c: ton(FER, .44) };
+    if (z < potence && j >= h - 1) { const v = (potence - z) / (potence - dz - h + 1); for (const a of [4, 8]) if (u === a + Math.round(dx * v)) return { c: ton(FER, z % 2 ? .75 : .4) }; }
+    return null;
+  }, g)); return f;
+}
+/** Le même en boîtes (x, z, depuis l'ancre), pour la lumière : on réunit les cases pleines en rectangles. */
+const MORCEAUX = (() => {
+  const { l, h } = ENSEIGNE, libre = POISSON.map(r => [...r].map(c => c === '#')), l0: Rect[] = [];
+  for (let r = 0; r < h; r++) for (let x = 0; x < l; x++) { if (!libre[r]![x]) continue; let x1 = x; while (libre[r]![x1]) x1++; let r1 = r + 1; while (r1 < h && libre[r1]!.slice(x, x1).every(Boolean)) r1++; for (let q = r; q < r1; q++) libre[q]!.fill(false, x, x1); l0.push({ x, y: h - r1, w: x1 - x, h: r1 - r }); } return l0;
+})();
+export function ombreEnseigne(dx: number, mur: number): Rect[] {
+  const { l, h, potence } = ENSEIGNE, dz = BRAS - Math.sqrt(BRAS * BRAS - dx * dx), bas = h - 1 + dz, m = (potence - bas) / 2;
+  return [...MORCEAUX.map(r => ({ ...r, x: r.x + dx, y: r.y + dz })), { x: -mur, y: potence, w: l - 1 + mur, h: 2 }, ...[4, 8].flatMap(a => [.75, .25].map((v, i) => ({ x: a + dx * v, y: bas + m * i, w: 1, h: m })))];
 }
 
 /** La pièce derrière la fenêtre en saillie quand il n'y a plus personne : volets tirés au fond, un reste de bleu sur la croisée. Même arc que le décor peint. Ancre en bas à gauche. */

@@ -1,0 +1,82 @@
+/** Ce qu'on montre est ce qu'on manie ; ce qu'on manie répond toujours. À la souris, sans elle, et à la manette. */
+import { describe, expect, it } from 'vitest';
+import type { Input, ItemId } from '../src/core/types';
+import type { Level } from '../src/levels/api';
+import { MODELS } from '../src/art/models/index';
+import { createInput } from '../src/input/input';
+import cour from '../src/levels/cour';
+import salle from '../src/levels/salle';
+import { dist } from '../src/world/geom';
+import { createWorld, type GameWorld } from '../src/world/index';
+import { quietAudio } from '../src/world/quiet';
+import { Robot } from '../src/world/robot';
+import { play } from './world.kit';
+
+const lieu = (l: Level, point: string, bag: ItemId[] = []) => { const input = createInput(), log: string[] = [], w = createWorld({ audio: quietAudio(log), input, models: MODELS }); w.enter(l, point, { bag, grace: 0, flags: {}, journal: [], playSeconds: 0 }); const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); } }); r.wait(.3); return { w, r, log, input }; };
+/** Une manette, dont on tient le stick droit. */
+const manette = (w: GameWorld) => { const s = { x: 0, y: 0 }, vrai = w.input; Object.defineProperty(w, 'input', { configurable: true, value: Object.create(vrai, { device: { value: 'pad' }, aim: { value: null }, aimStick: { get: () => s } }) as Input }); return s; };
+const lampe = (q: GameWorld, x: number, y: number) => { q.lamps.push({ id: 'rampe', pos: { x, y, z: 0 }, carried: false, lit: true, notch: 1 }); };
+const pas = (r: Robot, input: ReturnType<typeof createInput>, x: number, y: number, s: number) => { input.injectMove({ x, y }); r.wait(s); input.injectMove({ x: 0, y: 0 }); r.wait(.25); };
+
+describe('viser', () => {
+  it('ce qui est sous le curseur passe avant la lumière posée aux pieds', () => {
+    const { world: w, robot: r } = play({ init: q => { q.addObject('balle', { x: 168, y: 230, z: 0 }); lampe(q, 108, 196); } }); r.walkTo(100, 180); const lit = w.lamps[0]!;
+    r.aim(168, 226); r.step(3); expect(w.hand.target).toBeNull(); r.tap('use'); r.wait(.7); expect(lit.carried).toBe(false); expect(w.hand.item).toBe('balle'); r.stow(); r.walkTo(100, 180); // un pas de plus, et c'est la balle qu'il a prise
+    r.aim(108, 176); r.step(3); expect(w.hand.target).toEqual({ kind: 'lamp', id: 'rampe' }); r.tap('use'); r.wait(.5); expect(lit.carried).toBe(true);
+  });
+  it('sans rien montrer, ce qu\'il a devant lui répond comme avant', () => { const { world: w, robot: r } = play({ init: q => { lampe(q, 108, 196); } }); r.walkTo(100, 180); r.aim(300, 40); r.step(3); r.tap('use'); r.wait(.5); expect(w.lamps[0]!.carried).toBe(true); });
+  it('main pleine, un clic pose et ne reprend jamais, où que l\'on montre', () => {
+    const { world: w, robot: r, log } = play({ init: q => { q.player.bag[0] = 'chaise'; q.addObject('seau', { x: 140, y: 190, z: 0 }); lampe(q, 120, 214); } }); r.walkTo(112, 190); let poses = 0;
+    for (let y = 150; y <= 226; y += 6) for (let x = 90; x <= 170; x += 6) {
+      const seau = w.objects.find(o => o.model === 'seau')!.uid; if (!w.hand.item) { const i = w.player.bag.indexOf('chaise'); r.tap((['slot1', 'slot2', 'slot3', 'slot4'] as const)[i]!); } r.aim(x, y); r.step(2); expect(w.hand.target).toBeNull(); r.tap('use'); r.wait(.35);
+      expect(w.object(seau)).not.toBeNull(); expect(w.lamps[0]!.carried).toBe(false); const c = w.objects.find(o => o.model === 'chaise'); expect(!!c).not.toBe(w.player.bag.includes('chaise')); if (c) { poses++; w.removeObject(c.uid); w.player.bag[0] = 'chaise'; }
+    }
+    expect(poses).toBeGreaterThan(100); expect(log).not.toContain('item_take');
+  });
+  it('le chapeau va sur le manteau sans viser au pixel, à la souris, sans elle et à la manette', () => {
+    const { w, r, input } = lieu(cour(), 'cour'), v = w.watchers[0]!; v.state = 'script'; v.pos = { x: 60, y: 284 }; r.use('manteau'); r.wait(1); r.pick('grand_manteau'); r.pick('chapeau'); const o = r.place('grand_manteau', 744, 252)!, haut = w.tops(o)[0]!.z; expect(haut).toBeGreaterThan(30);
+    const sort = () => { if (!w.hand.item) r.tap((['slot1', 'slot2', 'slot3', 'slot4'] as const)[w.player.bag.indexOf('chapeau')]!); };
+    for (const [hx, hy] of [[-30, 20], [0, 34], [30, 0]] as const) { r.walkTo(744 + hx, 252 + hy); sort(); for (const [dx, dz] of [[0, 0], [-7, 0], [7, 0], [0, 7], [0, -12], [5, -9]] as const) { r.aim(744 + dx, 252, haut + dz); r.step(3); expect(w.hand.ghost, `${dx},${dz} depuis ${hx},${hy}`).toMatchObject({ ok: true, z: haut }); } }
+    r.tap('use'); r.wait(.4); const chapeau = w.objects.find(q => q.model === 'chapeau')!; expect(chapeau.pos.z).toBe(haut);
+    // sans souris : devant lui, à un ou deux pas près
+    expect(r.pick('chapeau')).toBe(true); input.injectAim(null); r.walkTo(744, 285); pas(r, input, 0, -.4, .1); sort(); let vu = 0; for (let y = 284; y > 270; y -= 2) { r.walkTo(744, y, { near: .7 }); w.player.facing = 'n'; r.step(3); if (w.hand.ghost?.ok && w.hand.ghost.z === haut) vu++; } expect(vu).toBeGreaterThanOrEqual(3);
+    const s = manette(w); r.walkTo(744, 292); w.player.facing = 'n'; r.wait(.8); s.y = -.5; expect(r.until(() => w.hand.ghost?.z === haut, 2)).toBe(true); s.y = 0; r.wait(.3); r.tap('use'); r.wait(.4); expect(w.objects.find(q => q.model === 'chapeau')!.pos.z).toBe(haut);
+  });
+  it('l\'aimant ne prend ni ce qui n\'y tient pas, ni la place qu\'on montre au sol', () => {
+    const { world: w, robot: r } = play({ init: q => { q.player.bag[0] = 'pot'; q.addObject('balle', { x: 140, y: 190, z: 0 }); q.addObject('chaise', { x: 100, y: 230, z: 0 }); } }); r.walkTo(118, 205); r.tap('slot1'); r.aim(140, 190, 8); r.step(3); expect(w.hand.ghost!.z).toBe(0);
+    for (const [x, y] of [[100, 250], [78, 236], [126, 232]] as const) { r.aim(x, y); r.step(3); expect(w.hand.ghost).toMatchObject({ x, y, z: 0, ok: true }); }
+  });
+});
+
+describe('un geste n\'est jamais sourd', () => {
+  const devant = (d: number) => { const p = play({ init: q => { lampe(q, 230, 220); } }); p.robot.walkTo(230 - d, 220); return { ...p, l: p.world.lamps[0]! }; };
+  it('un peu trop loin, il fait le pas qui manque et prend', () => {
+    for (const d of [36, 44, 58]) { const { world: w, robot: r, l } = devant(d); r.aim(230, 200); r.step(3); expect(w.hand.target).toBeNull(); r.tap('use'); r.wait(1); expect(l.carried, `à ${d} px`).toBe(true); expect(d - dist(w.player.pos, l.pos)).toBeLessThan(32); }
+  });
+  it('bien trop loin, un seul pas et la main tendue ; un clic de plus, un pas de plus', () => {
+    const { world: w, robot: r, l } = devant(120), x = w.player.pos.x; r.aim(230, 200); r.step(3); r.tap('use'); r.until(() => w.hero.gesture?.name === 'use', 1); expect(w.hero.gesture?.name).toBe('use'); r.wait(.5); const un = w.player.pos.x - x; expect(un).toBeGreaterThan(8); expect(un).toBeLessThan(24); expect(l.carried).toBe(false);
+    for (let i = 0; i < 7 && !l.carried; i++) { r.aim(230, 200); r.tap('use'); r.wait(.8); } expect(l.carried).toBe(true);
+  });
+  it('un obstacle entre eux : il tend la main, et on l\'entend', () => {
+    const { world: w, robot: r, log } = play({ init: q => { q.addObject('balle', { x: 192, y: 146, z: 0 }); } }); r.walkTo(192, 191); const o = w.objects[0]!; o.pos.y = 122; r.aim(192, 118); r.step(2); log.length = 0; r.tap('use'); r.wait(1); expect(w.hero.gesture?.name === 'use' || log.includes('item_refuse')).toBe(true); expect(log).toContain('item_refuse'); expect(w.objects).toHaveLength(1);
+  });
+  it('la molette aussi : chaque cran donné en route compte', () => {
+    const a = devant(48); a.robot.aim(230, 200); a.robot.step(3); a.robot.tap('rotR'); a.robot.wait(1); expect(a.l.notch).toBe(2); expect(a.l.carried).toBe(false);
+    const { world: w, robot: r } = play({ init: q => { q.addObject('chaise', { x: 250, y: 220, z: 0 }); } }), o = w.objects[0]!; r.walkTo(172, 220); r.aim(250, 210); r.step(3); expect(w.hand.target).toBeNull(); r.tap('rotR'); r.tap('rotR'); r.wait(1); expect(o.yaw).toBe(2); expect(w.objects).toHaveLength(1);
+  });
+  it('au clavier et à la manette, ce qu\'il a juste devant lui', () => {
+    for (const pad of [false, true]) { const { world: w, robot: r, l, input } = devant(70); if (pad) manette(w); pas(r, input, 1, 0, .25); expect(dist(w.player.pos, l.pos)).toBeGreaterThan(35); r.tap('use'); r.wait(1); expect(l.carried).toBe(true); const q = devant(70); if (pad) manette(q.world); pas(q.robot, q.input, 1, 0, .25); q.robot.tap('rotL'); q.robot.wait(1); expect(q.l.notch).toBe(0); }
+    // il lui tourne le dos : rien ne l'entraîne
+    const { world: w, robot: r, l, input } = devant(50); pas(r, input, -1, 0, .1); const x = w.player.pos.x; r.tap('use'); r.wait(.6); expect(l.carried).toBe(false); expect(Math.abs(w.player.pos.x - x)).toBeLessThan(1);
+    // le stick montre une lampe à deux pas
+    const b = devant(50), s = manette(b.world); b.world.player.facing = 's'; s.x = 1; b.robot.wait(.5); s.x = 0; b.robot.step(2); b.robot.tap('use'); b.robot.wait(1); expect(b.l.carried).toBe(true);
+  });
+  it('le joueur garde la main : marcher, sonner ou un script arrêtent son élan', () => {
+    const a = devant(56); a.robot.aim(230, 200); a.robot.step(3); a.robot.tap('use'); pas(a.robot, a.input, -1, 0, .3); a.robot.wait(1); expect(a.l.carried).toBe(false);
+    const b = devant(56); b.robot.aim(230, 200); b.robot.step(3); b.robot.tap('use'); b.world.player.frozen = true; b.robot.wait(.2); const x = b.world.player.pos.x; b.robot.wait(.5); b.world.player.frozen = false; b.robot.wait(1); expect(b.world.player.pos.x).toBeCloseTo(x, 1); expect(b.l.carried).toBe(false);
+  });
+  it('un clic sur la lanterne posée la reprend ; à côté, rien', () => { const { world: w, robot: r } = play(); r.walkTo(130, 200); r.tap('lantern'); r.wait(.4); const l = w.lantern.pos; r.aim(l.x + 30, l.y + 20); r.step(3); r.tap('use'); r.wait(.4); expect(w.lantern.carried).toBe(false); r.aim(l.x, l.y - 6); r.step(3); expect(w.hand.target?.kind).toBe('lantern'); r.tap('use'); r.wait(.4); expect(w.lantern.carried).toBe(true); });
+  it('la salle : la lampe à pied répond à 39 px, là où elle se taisait', () => {
+    const { w, r } = lieu(salle(), 'epaules', ['mannequin']), l = w.lamps[0]!; for (const [dx, dy] of [[-24, -31], [-39, 0], [39, 0], [24, -31]] as const) if (r.walkTo(l.pos.x + dx, l.pos.y + dy, { near: .6, seconds: 6 }) < 1.5) break; const d = dist(w.player.pos, l.pos); expect(d).toBeGreaterThan(36); expect(d).toBeLessThan(42); r.aim(l.pos.x, l.pos.y - 8); r.step(3); r.tap('use'); r.wait(1); expect(l.carried).toBe(true);
+  });
+});

@@ -36,6 +36,8 @@ export class Salle {
   tous(pose: Pose | ((p: Personne) => Pose | null), retard: (p: Personne) => number = p => p.q * .5) { for (const p of this.gens) { const v = typeof pose === 'function' ? pose(p) : pose; if (v) { p.vers = v; p.dans = retard(p); } } }
   /** Un courant d'air : tous vers la toile, le premier rang d'abord. */
   regarder() { this.tous('droit', p => p.s.rang * .07 + p.q * .4); }
+  /** Une part de la salle se penche, `k` 0..1, toujours les mêmes d'abord ; quand elle y croit moins, elle retombe. */
+  pencher(k: number) { for (const p of this.gens) { const v = bruit(p.s.i + 41) < k ? 'penche' : 'droit'; if (p.vers !== v && p.dans <= 0 && (p.vers === 'droit' || p.vers === 'penche')) { p.vers = v; p.dans = .08 + p.q * (v === 'penche' ? .7 : 1.2); } } }
   moitie(cote: -1 | 1, pose: Pose, retard: (p: Personne) => number = p => p.s.rang * .11 + p.q * .7) { this.tous(p => (p.s.cote === cote ? pose : null), retard); }
   update(dt: number) {
     this.t += dt; const a = this.applaudit;

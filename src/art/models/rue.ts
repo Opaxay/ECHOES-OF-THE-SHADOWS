@@ -146,13 +146,13 @@ export function manteau_linge(): VoxelModel {
   const laine = s.material('1c2440 38486c 60789c 98b0c0 d0dcd8', { grain: .16, wear: .2, dirt: .4 });
   const laiton = s.material('4a3430 9a7038 e8c468 fff0b0', { grain: .1, wear: .3 }), pince = s.material('5a3c34 b08858 ecd09c fff4d4', { grain: .1 });
   const P = 7.2, haut = (u: number) => Math.abs(u) > P ? 38.6 - (Math.abs(u) - P) * .9 : 38.6 - (1 - (u / P) ** 2) * 4.6, bas = (u: number) => 1.2 + Math.sin(u * .8 + 1) * 1 + Math.abs(u) * .05;
-  const large = (w: number) => w > 27 ? 10.6 : 9 + (27 - w) * .085, ouvert = (w: number) => w > 32 ? 5.4 : .5 + Math.max(0, w - 9) * .2;
+  const large = (w: number) => w > 31 ? 9.6 : 8 + (31 - w) * .05, ouvert = (w: number) => w > 32 ? 5.4 : .5 + Math.max(0, w - 9) * .2;
   // le dos d'abord, doublure vers nous ; puis les deux pans, qui s'écartent en haut
   s.fill([-13, -2, 0], [13, 0, 40], double, (u, v, w) => w < haut(u) && w > bas(u) && Math.abs(u) < large(w) ? .5 + Math.sin(u * 1.2 + w * .05) * .16 - (w > haut(u) - 1.4 ? .3 : 0) : -1);
   s.fill([-13, 0, 0], [13, 2, 40], drapLourd, (u, v, w) => { const o = ouvert(w), d = Math.abs(u + .4); return w < haut(u) + .2 && w > bas(u) - .6 && Math.abs(u) < large(w) + .2 && d > o ? .54 + Math.sin(u * 1.1 + Math.sin(w * .14)) * .16 * Math.min(1, (34 - w) / 12) + (d < o + 1.2 ? .22 : 0) : -1; });
   for (const x of [-1, 1]) {
     // manches plates, vides, qui tombent droit : le poignet bâille sur sa doublure
-    s.fill([x > 0 ? 8 : -15, -1.6, 9], [x > 0 ? 15 : -8, 2.4, 37], drapLourd, (u, v, w) => { const c = 10.2 + (36 - w) * .07, a = Math.abs(u * x - c); return a < 2.5 && w < 36.4 - Math.max(0, u * x - 9) * 1.1 && w > 11.4 + x * .8 ? .5 + (u * x > c ? .1 : -.08) - (a > 1.7 ? .12 : 0) : -1; });
+    s.fill([x > 0 ? 8 : -15, -1.6, 9], [x > 0 ? 15 : -8, 2.4, 37], drapLourd, (u, v, w) => { const c = 10 + (36 - w) * .11, a = Math.abs(u * x - c); return a < 2.2 && w < 36.4 - Math.max(0, u * x - 9) * 1.1 && w > 11.4 + x * .8 ? .5 + (u * x > c ? .1 : -.08) - (a > 1.7 ? .12 : 0) : -1; });
     s.paint((u, v, w, m, t) => m === drapLourd && u * x > 9.4 && w < 13.4 + x * .8 ? [double, .34] : m === drapLourd && u * x > 9.4 && w < 16.4 + x * .8 && w > 15.4 + x * .8 ? [drapLourd, t - .3] : null);
     s.box([x * P - 1, -2.6, 35.6], [x * P + 1, 2.8, 41.2], pince, .7);
   }

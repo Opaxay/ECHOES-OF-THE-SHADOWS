@@ -78,18 +78,13 @@ export function cotes(d: Deco) {
     const gx = s < 0 ? 17 : G.w - 18; for (let z = 0; z < 15; z++) for (let i = -2; i <= 2; i++) if (Math.abs(i) < (z < 4 ? 1.2 : 2.4)) d.put(gx + i, y + 2 - (noeud - 2 - z), M.dorure, .7 - z * .02 + (z > 5 && (i & 1) ? -.2 : 0) - (z === 5 ? .3 : 0), i * .3, 0, noeud - 2 - z);
   }
 }
-/** Le panneau du treuil : planches chaulées, la roue, sa manivelle luisante, la corde qui file sous le plancher. */
+/** Le panneau du treuil : planches chaulées, le chevalet, la corde qui file sous le plancher. La roue tourne : c'est une image à part (salle.dessins.ts). */
 export function treuil(d: Deco) {
-  const { x0, x1, h, x: cx, z: cz, r } = G.treuil, m = mur(M.chaux), Y = N + 6;
+  const { x0, x1, h, x: cx, z: cz } = G.treuil, m = mur(M.chaux), Y = N + 6;
   d.face(N, x0, x1, 0, h, m, (x, z) => { const u = (x - x0) % 12, j = u === 0; return { t: .62 + grain(z, u + ((x - x0) / 12 | 0) * 9, 17) * .5 - (j ? .2 : 0) - smooth(24, 0, z) * .12 - smooth(.52, .74, fbm(x * .07, z * .06, 3, 3)) * .16, nx: j ? .3 : 0 }; });
   for (const [a, b] of [[x0 - 4, x0], [x1, x1 + 4]] as const) d.box(a, b, N - 1, N + 3, 0, h + 4, M.pin, { t: .46, vert: true }); d.box(x0 - 4, x1 + 4, N - 1, N + 3, h, h + 5, M.pin, { t: .52 });
-  // chevalet et roue : bas, contre le mur ; rien ne dépasse où l'on marche
+  // chevalet : bas, contre le mur ; rien ne dépasse où l'on marche
   d.box(cx - 13, cx - 10, N + 1, Y, 0, 27, M.chene, { t: .46, vert: true }); d.box(cx + 10, cx + 13, N + 1, Y, 0, 27, M.chene, { t: .46, vert: true });
-  for (let j = -r - 1; j <= r + 1; j++) for (let i = -r - 1; i <= r + 1; i++) {
-    const q = Math.hypot(i, j), a = Math.atan2(j, i), rayon = Math.abs(Math.sin(a * 3)) * q < 1.3; if (q > r + .4) continue;
-    if (q > r - 2.4) d.put(cx + i, Y + 1 - cz - j, M.chene, .6 - i * .016 + j * .02 - (q > r - .6 ? .2 : 0), i / r * .6, j / r * .4, cz + j); else if (rayon || q < 2.6) d.put(cx + i, Y + 1 - cz - j, q < 2.6 ? M.cuivre : M.chene, q < 2.6 ? .7 : .52, 0, 0, cz + j);
-  }
-  for (let k = 0; k < 7; k++) d.put(cx + 7 + (k > 2 ? 1 : 0), Y + 3 - cz - 7 + k, M.cuivre, .86 - k * .05, .3, .2, cz + 7 - k);
   for (const x of [cx - 4, cx - 2, cx + 1, cx + 3]) for (let z = cz - 9; z < cz - 5; z++) d.put(x, Y - z, M.corde, .6 + ((z & 1) ? .12 : -.1), 0, 0, z);
   corde(d, cx - 1, Y + 1, 1, cz - 8, { t: .62, gros: true });
 }
