@@ -25,7 +25,7 @@ await chargerRond();
 
 /** `etat` : ce que l'image montre en ce moment, pour les essais. */
 export default function rond(): Level & { readonly etat: Etat } {
-  let w!: World, image!: ImageRond, acte: Acte = 'ciel', t = 0, avance = 0, elan = 0, geste = 0, parti = false; const faits = new Set<string>();
+  let w!: World, image!: ImageRond, acte: Acte = 'ciel', t = 0, avance = 0, elan = 0, geste = 0, parti = false, reste = false; const faits = new Set<string>();
   // sons de la fin : pas tous écrits au moment où ces lignes le sont ; un nom inconnu ne sonne pas, et rien ne casse
   const son = (id: string, o?: SfxOpts) => { w.audio.sfx(id as SfxId, o); }, boucle = (cle: string, id: string, o: SfxOpts | null) => { w.audio.loop(cle, id as SfxId, o); };
   /** une fois par acte, quand `t` passe l'instant dit */
@@ -40,7 +40,7 @@ export default function rond(): Level & { readonly etat: Etat } {
     if (q === 'noir') { for (const f of ['rond_avance', 'rond_gant', 'rond_mur']) delete w.flags[f]; w.checkpoint(seul() ? 'seul' : 'noir'); w.post.fade = Math.max(w.post.fade, seul() ? 1 : 0); e.bronze = 1; e.cloches = 0; e.treuil = seul(); }
     if (q === 'etoiles') { w.checkpoint('etoiles'); e.jour = 0; e.t = MATIN - (seul() ? ETOILES.seul : ETOILES.fin); e.treuil = seul(); e.bronze = seul() ? 0 : 1; e.nuit = .3; e.tetes = !seul(); e.venus = 0; w.post.fade = 1; w.audio.hush?.(null, 3); }
     if (q === 'aube') { w.checkpoint('aube'); e.jour = 0; e.t = MATIN; e.treuil = seul(); e.nuit = 1; e.tetes = !seul(); e.venus = e.visages = 1; e.partis = 0; e.filante = -1; w.post.fade = 0; if (written('fond')) w.prepare('fond', 'matin'); }
-    if (q === 'noir' || q === 'etoiles' || q === 'aube') { boucle('coeur', 'heart', null); boucle('sommeil', 'sleep_breath', null); if (q !== 'noir') boucle('soleil', 'note', { gain: 0 }); }
+    if ((q === 'noir' && !reste) || q === 'etoiles' || q === 'aube') { boucle('coeur', 'heart', null); boucle('sommeil', 'sleep_breath', null); if (q !== 'noir') boucle('soleil', 'note', { gain: 0 }); }
     image.net();
   }
   const partir = (point: string) => { if (parti || !written('fond')) return; parti = true; w.goto('fond', point, { net: true }); };
@@ -60,10 +60,12 @@ export default function rond(): Level & { readonly etat: Etat } {
       boucle('coeur', 'heart', { gain: .5 * (1 - .5 * avance), rate: 1 - .3 * avance }); boucle('sommeil', 'sleep_breath', { gain: .4 });
       if (avance >= G.prepare && !w.flags.rond_mur) a(0, 'prepare', () => { if (written('fond')) w.prepare('fond', 'eclipse'); });
       if (avance >= G.mur && !w.flags.rond_mur && written('fond')) { w.flags.rond_mur = 1; w.flags.rond_avance = avance; partir('eclipse'); }
-      if (avance >= 1) { boucle('bronze', 'bronze_slide', null); entrer('noir'); }
+      if (avance >= 1) { reste = true; entrer('noir'); }
     },
     noir() {
       w.post.fade = Math.max(w.post.fade, doux(.15, NOIR.note - .1, t)); if (t > NOIR.note) image.ranger();
+      // ce qui sonnait encore s'éteint avec l'image : un arrêt net s'entendrait comme une coupure
+      if (reste) { const k = 1 - doux(0, NOIR.note - .1, t), fini = t >= NOIR.note; boucle('bronze', 'bronze_slide', fini ? null : { gain: .34 * k }); boucle('coeur', 'heart', fini ? null : { gain: .25 * k, rate: .7 }); boucle('sommeil', 'sleep_breath', fini ? null : { gain: .4 * k }); reste = !fini; }
       a(NOIR.note, 'note', () => { boucle('soleil', 'note', { gain: 0 }); w.audio.music('silence', .05); w.audio.hush?.({ depth: 1, fade: 0 }); });
       a(NOIR.cloche, 'cloche', () => { w.audio.hush?.({ depth: 1, fade: 0, keep: ['great_bell', 'breaths_out'] }); son('great_bell'); }); a(NOIR.souffles, 'souffles', () => { son('breaths_out'); }); a(NOIR.fin, 'fin', () => { entrer('etoiles'); });
     },

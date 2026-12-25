@@ -27,7 +27,7 @@ vec3 finish(vec3 c, vec2 p, float dz, float s) {
   c = mix(c, vec3(lum(c)) * vec3(.92, .96, 1.08), u_fx.w);
   c = mix(c, vec3(1., .95, .82), clamp(floor(u_fx.y * 8. + .5 + dz * .8) / 8., 0., 1.));
   float fd = clamp(floor(u_fx.x * 12. + .5 + dz * .9 * step(.001, u_fx.x) * step(u_fx.x, .999)) / 12., 0., 1.); c = mix(c, u_fadeCol, fd);
-  return clamp(c, 0., 1.) + dz * .010; // juste de quoi lier les dégradés sombres ; les paliers viennent de la lumière
+  return clamp(c, 0., 1.) + dz * .010 * (1. - fd); // juste de quoi lier les dégradés sombres ; un fondu complet est exactement noir
 }
 `;
 
