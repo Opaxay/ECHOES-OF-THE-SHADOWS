@@ -54,12 +54,12 @@ Elle n'est jamais dite. Elle est vécue trois fois : par le père (il n'a pas bo
 9. L'enfant descend dans le puits chercher ses affaires, son chien derrière lui. L'échelle casse. Il dessine à la pierre les barreaux qui manquent. Il grave un trait par jour sur le mur : **onze traits.** Onze nuits où son père veillait à une galerie de là, et où un chien aboyait. Puis il se couche dans le coin.
 
 ### Le dernier soir
-10. La ville est morte. Le Passeur a assemblé un tas par habitant, et dessiné chacun sur une page de son **registre**. La dernière vivante, croit-il, est une petite fille qu'il ne connaît pas (une maison clouée, on ne la compte pas : on la croit vide). Elle voit qu'il voudrait rentrer. **Elle fait semblant de dormir**, pour qu'il parte. Il voit qu'elle fait semblant. Il reste.
-11. Il rentre. Il frappe à sa porte, deux coups, deux coups, comme toujours. Derrière, sa femme tient : pour elle, ce sont ses deux morts qui frappent. Il voit sur le bois les petites mains noires. Il comprend qu'on a mis le petit dehors, malade, et ce que ça veut dire.
-12. Il retourne à l'atelier. Il ouvre le registre à une page neuve, et **il dessine son fils**, comme les autres. Il accepte. Il commence sa veillée. Il n'a rien de lui, sauf un grand cerf-volant qu'il n'avait pas fini. Il l'accroche. Il ne reste dans toute la cité qu'une lampe allumée, la sienne. Derrière la porte, les éteigneurs frappent, patiemment : on vient la couvrir, et ce sera fini.
-13. L'ombre du cerf-volant monte au mur, et elle vole. Il est le meilleur montreur de la cité. **Une ombre devient réelle si quelqu'un y croit, et il y croit.** Il arrache la page du registre : son fils n'est plus dans le compte des morts, donc il est vivant. Il sait que c'est faux. Il prend la lampe et il court.
+10. La ville est morte. Le Passeur a assemblé un tas par habitant, et dessiné chacun sur une page de son **registre**, les yeux fermés : deux petits traits. La dernière vivante, croit-il, est une petite fille qu'il ne connaît pas (une maison clouée, on ne la compte pas : on la croit vide). Elle voit qu'il voudrait rentrer. **Elle fait semblant de dormir**, pour qu'il parte. Il voit qu'elle fait semblant. Il reste.
+11. Il rentre, onze jours trop tard. Il frappe à sa porte, deux coups, deux coups, comme toujours. Derrière, sa femme tient : pour elle, ce sont ses deux morts qui frappent. Il voit sur le bois les petites mains noires. Il comprend qu'on a mis le petit dehors, malade, et ce que ça veut dire.
+12. Il retourne à l'atelier. Il ouvre le registre à une page neuve, et **il dessine son fils**, comme les autres, les yeux fermés. Il accepte. Il commence sa veillée. Il n'a rien de lui, sauf un grand cerf-volant qu'il n'avait pas fini. Il l'accroche. Derrière la porte, les éteigneurs frappent, patiemment : on vient la couvrir, et ce sera fini.
+13. L'ombre du cerf-volant monte au mur, et elle vole. Il est le meilleur montreur de la cité. **Une ombre devient réelle si quelqu'un y croit, et il y croit.** Il reprend la page et, à la place des deux petits traits, **il dessine deux yeux ouverts.** Puis il l'arrache du registre : son fils n'est plus dans le compte des morts, donc il est vivant. Il sait que c'est faux. Il prend la lampe et il court.
 14. Il emporte aussi la fenêtre du théâtre, celle qui sert au troisième tableau du conte. Il la dresse au bout de la plaine. Il pose la lampe sur l'appui et colle la page devant la flamme : l'avis de décès est devenu un avis de recherche. Il attache un chiffon que le vent fait passer **deux fois** devant la lumière, pour que la lampe appelle quand il ne sera pas là.
-15. Les mille éteigneurs qui le poursuivent voient une lumière au bas du ciel, et y croient. Une ombre devient réelle si quelqu'un y croit ; **une lampe devient un soleil si toute une ville y croit.** Et cette lumière tombe sur tous les tas, dans toutes les maisons : **ceux qu'on avait couchés se relèvent tous.** La nuit ne tombe pas. La veillée ne finit pas. Personne ne peut partir.
+15. Les affaires les plus proches, contre les dernières maisons, projettent des ombres sur les murs. Ces ombres regardent la lampe, et y croient. Alors la lampe grandit. Elle en relève d'autres, plus loin, qui la regardent à leur tour. En un quart d'heure, **toute la ville est debout et regarde.** Une ombre devient réelle si quelqu'un y croit ; **une lampe devient un soleil si toute une ville y croit.** La nuit ne tombe pas. La veillée ne finit pas. Personne ne peut partir.
 16. Il attend. Personne ne vient. Alors il part à sa rencontre, sans lampe. Il dessine son fils à la craie sur chaque mur, du côté que la lampe éclaire, pour que quelqu'un le reconnaisse. Il compte les années. **À chaque fois qu'il recommence, il le dessine un peu plus grand.**
 17. Il frappe à toutes les portes. Il a tout fouillé sauf le puits, où l'on jette les choses. Il entend aboyer. Il descend. Il ne sait pas que le bas de l'échelle est parti. Il tombe. Il rampe vers le chien, vers l'ouest. Il s'arrête à mi-chemin.
 18. Le corbeau attend. Le soir ne finit pas, alors il ne vieillit pas. Il va chercher un éclat du grand miroir du théâtre et le plante dans la vase, à l'endroit qu'il faut, pour que le peu de jour qui descend éclaire le corps comme une lampe. Il rapporte les affaires, une par une. Il fait la veillée de son maître, comme il l'a vu faire mille fois. Pour finir, il lâche la clochette sur le tas.
@@ -75,8 +75,8 @@ Elle n'est jamais dite. Elle est vécue trois fois : par le père (il n'a pas bo
 **Le héros**
 - N'a pas d'ombre, pas de reflet, pas de souffle, pas de cœur. Personne ne le souligne.
 - Est solide parce que quelqu'un le regarde et y croit : **le corbeau**, présent dans chaque lieu sans exception. On ne le remarque que trois ou quatre fois par épisode. Le reste du temps il est dans un coin noir. Si on lève la lanterne pile vers lui, deux points s'allument, une demi-seconde.
-- Plus on croit en lui, plus il pèse. Son ombre naît (§4 de `SPOILERS.md`). Elle a des cornes ou des ailes parce que c'est ce que les gens ont vu en lui. **Elle n'est la vérité dans aucun des deux cas.**
-- **Il a la taille d'un enfant** (36 px ; le petit en fait 33, la Mère 56). Un oiseau n'a pu porter que de petites choses : petit tas, petite ombre. On ne l'explique jamais. C'est une fausse piste honnête dès la première minute (« je suis le petit »), et c'est pourquoi, à la fin, ils se regardent à la même hauteur. Dans la frise, il reprend sa vraie taille (56).
+- Plus on croit en lui, plus il pèse. Son ombre naît, au sol, au soleil, jamais près d'une lampe ni sur un drap (§4 de `SPOILERS.md`). Elle a des cornes ou des ailes parce que c'est ce que les gens ont vu en lui. **Elle n'est la vérité dans aucun des deux cas.**
+- **Il a la taille d'un enfant** (36 px ; le petit en fait 33, la Mère 56). Un oiseau n'a pu porter que de petites choses : petit tas, petite ombre. On ne l'explique jamais. C'est une fausse piste honnête dès la première minute (« je suis le petit »), et c'est pourquoi, à la fin, ils se regardent à la même hauteur. Dans la frise, il reprend sa vraie taille (56), et au dernier matin aussi.
 - Son talon gauche est cassé : la trace a une encoche, et un pas sur deux claque un peu.
 - Sa lanterne vient de l'arbre aux lampes de la terrasse, où l'on en pendait une par absent. C'est celle qu'on y avait accrochée pour l'enfant. Le corbeau l'a prise là : il reste un crochet vide et un ruban rouge.
 - Son livre est le registre des morts de la cité. La première page a été arrachée. **C'est lui qui l'a arrachée.**
@@ -109,6 +109,8 @@ Elle n'est jamais dite. Elle est vécue trois fois : par le père (il n'a pas bo
 
 Une veillée demande cinq gestes, un par métier : **poser** les affaires, **sonner** pour que tous se taisent, **frapper** (on appelle le mort, trois coups), **lever** la lanterne deux fois (« on est là »), **voiler**. **Ce sont les cinq touches que le joueur a depuis l'épisode 1.**
 
+(« Frapper » est la touche « prendre », devant du bois.)
+
 La peste a coupé la cité en quartiers. Chacun s'est enfermé avec son seul geste, sa peur, et son explication du soleil. Chaque épisode est un peuple.
 
 | Ép. | Peuple, son image | Son geste | Sa peur | Son mensonge sur le soleil | Sa part de vérité |
@@ -117,7 +119,7 @@ La peste a coupé la cité en quartiers. Chacun s'est enfermé avec son seul ges
 | 2 | **Les Fenêtres** : une rue accoudée | lever | ce qui frappe en bas | un démon a volé la nuit (fresque de suie) | on laisse une lampe pour celui qui n'est pas rentré |
 | 3 | **Les Cloches** : des géants, des souliers d'homme | voiler | une flamme qui reste | un des leurs a fui avec le feu (bronze gravé) | ce n'est qu'une lampe |
 | 4 | **Les Bancs** : trois cents nuques | sonner | la fin | c'est l'entracte (affiche) | on souffle quand il revient |
-| 5 | **Les Rangs** : toute la ville alignée | poser | la place vide | la nuit attend le dernier (une encoche de trop) | l'enfant n'est pas dans le compte |
+| 5 | **Les Rangs** : des tas alignés à perte de vue | poser | la place vide | la nuit attend le dernier (une place vide) | l'enfant n'est pas dans le compte |
 | 6 | **Les Partis** : une foule de dos | ils ont tout oublié | se retourner | c'est l'aube (une bâche peinte) | elle est là-bas |
 
 La dernière colonne, de haut en bas, est toute la vérité. **La ville savait, depuis mille ans. Personne n'a demandé à son voisin.** Le joueur est le seul à être passé partout.
@@ -183,6 +185,7 @@ Trois, trois, deux, un : les coups de l'enfant à la porte, répartis sur quatre
 | 6 | rien | la fenêtre | on tend l'oreille, et rien |
 
 - Si on fait deux pas vers lui, il reste le poing en l'air : il ne s'attendait pas à ce qu'on vienne. Il s'assoit et nous regarde finir. **C'est tout.** Aucun effet sur l'ombre du héros, rien au livre, aucune récompense. On peut avoir des ailes et l'avoir manqué quatre fois. C'est exactement son père.
+- Il ne vient que quand nos mains sont prises. Lui faire « deux fois » n'est donc pas possible, et c'est voulu : ce geste-là ne sert qu'une fois, à la fin.
 - Il ne sait pas qui nous sommes. Il frappe avant d'entrer parce qu'on l'a chassé de partout.
 - Toujours du bois, jamais du bronze. La manette vibre au même rythme (le jeu doit rester honnête, et jouable sans le son). Jamais pendant une poursuite.
 - **À chaque fois, le jeu enregistre dix secondes** : où l'on était, ce qu'on tenait, ce qu'on a fait. Voir §7.
@@ -282,28 +285,27 @@ Fait. Détail dans `SPOILERS.md`. Ce qu'on y ajoute sans rien changer : §11.
 ---
 
 ### Épisode 5 · La Dernière Lampe
-**En bref.** L'entrepôt où toute la ville est rangée. On suit la lampe de celui qui l'a rangée, tout au long de son dernier soir. On finit par mettre le pied dans ses pas.
+**En bref.** L'entrepôt où sont rangés ceux qui sont morts au lavoir, sans maison pour les garder. On suit la lampe de celui qui l'a rangée, tout au long de son dernier soir. On finit par mettre le pied dans ses pas.
 
 **La lumière.** Une lampe d'écho, portée par personne, qui fait sa ronde. Quand on sonne, elle repart du début. **Elle éclaire vraiment nos objets.** On ne la dirige pas : on dispose les choses sur son chemin, et c'est elle, en passant, qui fait bouger les ombres. C'est l'ancêtre du cinéma, et la plus belle mécanique du jeu.
 
-**Le peuple.** Les Rangs : toute la cité, rangée par ordre de mort, chacun son tas, sa lampe éteinte, son encoche sur la planche. **Les quartiers n'y sont côte à côte que morts.** Ceux qui avaient barré l'arche sont trois rangs plus loin que ceux d'en face. Des registres ouverts sur des lutrins : les pages du nôtre.
+**Le peuple.** Les Rangs : des centaines de tas, un par inconnu, chacun sa lampe éteinte. **Les quartiers n'y sont côte à côte que morts.** Ceux qui avaient barré l'arche sont trois rangs plus loin que ceux d'en face. Des registres ouverts sur des lutrins : les pages du nôtre.
 
 **Lieu 1. Le Grenier (~6 min).** La lampe passe, les tas s'éveillent l'un après l'autre, leurs ombres balaient l'allée et font tour à tour murs, ponts et marches.
 - *Énigme « la ronde ».* Mille lampes sont à leur place, deux pas à droite, trois devant. Trois ne le sont pas. Quand on les remet, trois personnes de plus se lèvent au passage, et les ombres s'enchaînent jusqu'à la mezzanine. Où exactement ? Quand la lampe passe derrière un registre ouvert, la page s'éclaire par transparence et **un homme de lumière apparaît dans le dessin, là où il a été gratté.** Il se tient à l'endroit de la lampe. (Notre livre est fait pareil. Voir §9.)
 - Chacun ne regarde que si on l'appelle à la manière de son quartier : lever pour les Fenêtres, frapper pour les Portes. Sonner relance la ronde.
 
-**Lieu 2. L'Atelier (~7 min).** Un lit de camp jamais défait. Un grand cerf-volant pas fini, sur le patron du petit. Sur une table, toute la cité en bois.
-- *Énigme « la maquette ».* Notre lanterne au bord de la table doit remettre deux ombres là où on les a vues en vrai : celle du beffroi sur la porte de la maison (épisode 1), celle de la barque dans la cour (épisode 2). Une seule donne une ligne, deux donnent un point. La serrure lâche. **Le joueur vient de faire, en petit, le geste qui a arrêté le soleil.** Et si les ombres de la ville s'ouvrent en éventail, c'est que le soleil est petit, et tout près.
+**Lieu 2. L'Atelier (~7 min).** Un lit de camp jamais défait. Un grand cerf-volant pas fini, sur le patron du petit.
 - **La Dernière**, une petite fille dans le lit de camp. *Écho qui s'arrête :* sa main tient une main qui n'est pas là. La lampe s'éloigne, ses yeux se rouvrent. La lampe revient, ils se ferment. **Elle fait semblant de dormir pour qu'il rentre chez lui.** Il le voit, et il reste.
 - Elle tient dans son poing la bobine de fil rouge. Il nous la faut. On prend sa main, touche gardée. Elle s'ouvre vite. Trop vite.
 - **Derrière nous :** un coup. Un seul. On est assis exactement comme lui au lavoir, au chevet d'une inconnue, le dos à la porte.
 - **Pas de bon choix.** Partir quand elle fait semblant (elle rouvre les yeux dans notre dos), rester jusqu'à ce qu'elle dorme vraiment, se retourner vers la porte : on ne peut pas tout faire. L'ombre du héros ne bouge pas. C'est la seule scène du jeu où elle ne juge rien.
 - *Silence :* quand elle dort vraiment.
 
-**Lieu 3. La Porte de la plaine (~6 min).** Sa lampe est posée devant un mur nu. Derrière la grande porte, des dizaines de cloches frappent, patiemment. Un registre ouvert : **un dessin s'y trace tout seul**, un enfant au cerf-volant. Il fait la page, comme pour les autres. Puis l'écho s'arrête. La lampe attend. La veillée est prête, il manque les affaires, et on a le grand cerf-volant et le fil.
+**Lieu 3. La Porte de la plaine (~6 min).** Sa lampe est posée devant un mur nu. Derrière la grande porte, des dizaines de cloches frappent, patiemment. Un registre ouvert : **un dessin s'y trace tout seul**, un enfant au cerf-volant. Comme sur toutes les autres pages du registre, les yeux sont deux petits traits, fermés. Il fait la page, comme pour les autres. Puis l'écho s'arrête. La lampe attend. La veillée est prête, il manque les affaires, et on a le grand cerf-volant et le fil.
 - *Énigme « le cerf-volant ».* Une seule lumière, la sienne, et elle marche : elle va vers la porte, pour se rendre. Accrocher, régler les hauteurs, pour que **sa propre lampe, en avançant, fasse voler l'ombre.** Quand la lampe avance, l'ombre part de l'autre côté et monte. **Chaque pas qu'il fait pour se rendre envoie son fils vers la plaine.** Un mauvais réglage et ce n'est qu'un losange qui glisse.
 - Là où l'on accroche, il y a déjà un clou, et un vieux bout de fil rouge.
-- La lampe se fige. Très longtemps. Le cerf-volant vole. **Puis la page s'arrache, et personne ne la tient.** Au même instant, en bas à droite de l'écran, notre livre remonte, tout seul, comme chaque fois qu'un dessin l'attend : les deux livres sont côte à côte, et c'est le même. La lampe court. La porte de la plaine s'ouvre à la volée, et l'ombre de porte qui nous barrait le chemin aujourd'hui tombe avec elle. *Silence total :* toutes les lampes de l'écho s'éteignent d'un coup.
+- La lampe se fige. Très longtemps. Le cerf-volant vole. La plume revient à la page. Elle gratte les deux petits traits. **Elle dessine deux yeux ouverts.** Puis la page s'arrache, et personne ne la tient. Au même instant, en bas à droite de l'écran, notre livre remonte, tout seul, comme chaque fois qu'un dessin l'attend : les deux livres sont côte à côte, et c'est le même. La lampe court. La porte de la plaine s'ouvre à la volée, et l'ombre de porte qui nous barrait le chemin aujourd'hui tombe avec elle. *Silence total :* toutes les lampes de l'écho s'éteignent d'un coup.
 - *L'autre façon (`−`) :* laisser tomber sur le cerf-volant l'ombre de la cloche de ceux qui attendent. Il arrache la page pour le sauver. Il part de peur au lieu de partir d'espoir. Le résultat est le même.
 
 **Dernier plan.** Aujourd'hui, la porte est ouverte depuis mille ans, le sable est entré. Des pas d'homme partent en courant vers le soleil. Le talon gauche a une encoche. Le héros met le pied dedans. **Il y entre exactement.** Le corbeau passe, un fil rouge au bec.
@@ -321,21 +323,22 @@ Fait. Détail dans `SPOILERS.md`. Ce qu'on y ajoute sans rien changer : §11.
 
 **Lieu 1. La Route (~5 min).** *Énigme « se retourner ».* Il faut un témoin. On devine de quel quartier vient un marcheur à ce qu'il porte, on l'appelle à la manière de chez lui. **Il se retourne.** Il voit sa ville, et son ombre, et ce qu'on lui montre. (Une ombre n'a ni dos ni visage. On croit qu'ils partaient. À l'épisode 7, avec le soleil derrière eux, les mêmes silhouettes rentrent.)
 
-**Lieu 2. Le Grand Éteignoir (~8 min).** Mille éteigneurs attelés à une cloche grande comme la bouche d'un puits, sur des rails qui s'arrêtent. Ils la tirent vers le soleil depuis le premier soir.
+**Lieu 2. Le Grand Éteignoir (~8 min).** Mille éteigneurs attelés à une cloche grande comme la bouche d'un puits, sur des rails qui vont vers le soleil. **Ils ne tirent pas. Ils attendent, têtes baissées, depuis le premier soir : on ne voile pas tant que quelqu'un n'a pas sonné l'adieu.**
 - *Énigme « un pas ».* Si on sonne la petite cloche, ils tirent tous, un pas, et la masse de bronze avance, son ombre avec elle : c'est notre abri. Mais chaque coup en réveille un, qui se détache pour nous chercher.
-- Tout devant, très loin devant les autres, un petit squelette à plat ventre, une main tendue vers la lumière. La petite cloche a roulé à côté. **Le déserteur.** Il avait couru après l'homme à la lampe. C'est à cause de nous qu'il est là.
+- Au premier rang, un harnais plus petit que les autres, vide. (Le garçon de l'épisode 3. Il est parti tête nue. On le reverra une seconde, en K.)
+- Devant l'attelage, un vieil éteigneur est tombé. Sa cloche a roulé. On marche sur sa longe pour passer.
 - **Choix.** Lui faire sa veillée (`+`) : on sait la faire, maintenant, les cinq gestes, et personne ne le demande. Ou passer (`−`). S'il a la sienne, les mille s'inclinent.
 - *Silence :* après la note grave.
 
 **Lieu 3. La Fenêtre (~6 min).** Le soleil occupe tout l'écran, et la tache avec lui : on distingue maintenant une petite silhouette, debout, dedans. On croit voir l'homme qui a fait ça. Ou l'enfant. On marche. On n'arrive jamais.
 - *Énigme « ne plus le voir ».* Tant qu'on le regarde, c'est le soleil. **Il faut remettre la cloche sur sa tête.** Tout devient noir. Et dans le noir, un seul point tiède, minuscule, tout près. Il chante : c'est la note très basse qu'on entend sous tout le jeu depuis la première seconde (§10). On marche vers elle. Voilà pourquoi les éteigneurs sont aveugles.
-  *L'idée se montre* pendant toute la traversée : mettre la cloche fait disparaître le soleil et ne laisse qu'un point. Le petit squelette, lui, n'avait plus la sienne sur la tête.
+  *L'idée se montre* pendant toute la traversée : mettre la cloche fait disparaître le soleil et ne laisse qu'un point.
 - On enlève la cloche.
-- **Au milieu de l'herbe, un cadre de fenêtre en bois peint, dressé tout seul. Un décor de théâtre. Sur l'appui, une lanterne, la même que la nôtre. Devant la flamme, une feuille de papier collée : un enfant avec un cerf-volant. Un chiffon que le vent fait passer, deux fois. Le soleil, c'est ça.**
+- **Au milieu de l'herbe, un cadre de fenêtre en bois peint, dressé tout seul. Un décor de théâtre. Sur l'appui, une lanterne, la même que la nôtre. Devant la flamme, une feuille de papier collée : un enfant avec un cerf-volant, les yeux grands ouverts. Un chiffon que le vent fait passer, deux fois. Le soleil, c'est ça.**
 - On laisse le joueur regarder aussi longtemps qu'il veut. Pas de musique. Le vent, la flamme.
 - On ouvre le livre. La feuille glisse vers le lambeau de la page arrachée, les huit traits coupés se rejoignent. **Elle ne tient pas. Elle ressort.**
 - *Écho :* la lampe arrive toute seule, en courant. Elle se pose. L'herbe se couche sous quelqu'un, longtemps. Puis elle se relève, et des pas repartent vers la ville. **Sans la lampe.** Pourquoi suis-je revenu sans elle ? Parce que c'était pour lui.
-- *Si la Mère est partie d'elle-même (épisode 1),* elle est là, debout près de la fenêtre, le bras levé. C'est elle qui répondait (§9). Elle voit la lanterne, elle voit qui la porte. **Elle détourne la tête.** À sa main, à hauteur d'enfant, il n'y a personne : il l'a lâchée sur la terrasse, il s'est retourné, et il nous a suivis.
+- *Si la Mère est partie d'elle-même (épisode 1),* elle est là, debout près de la fenêtre, le bras levé. Elle voit la lanterne, elle voit qui la porte. **Elle détourne la tête.** À sa main, à hauteur d'enfant, il n'y a personne : il l'a lâchée sur la terrasse, il s'est retourné, et il nous a suivis.
 - On sait à qui est cette lampe, et qu'il ne viendra pas la chercher. Il faut la lui rapporter.
 
 **Dernier plan.** La main se referme sur l'anse. **Un battement de cœur.** Le premier du jeu. Et derrière nous, d'un seul coup, sur toute la plaine et jusqu'au sommet de la ville, mille ans d'ombres immobiles se mettent à bouger. Noir.
@@ -343,24 +346,23 @@ Fait. Détail dans `SPOILERS.md`. Ce qu'on y ajoute sans rien changer : §11.
 ---
 
 ### Épisode 7 · Rentrer
-**En bref.** On ramène le soleil à la main. La nuit tombe derrière nous.
+**En bref.** On ramène le soleil à la main. Derrière nous, il fait noir.
 
-**La lumière.** C'est nous. Une seule lampe au bout du bras. À chaque pas toutes les ombres de la ville tournent, s'étirent, glissent d'un mur à l'autre. Ce qu'on a dépassé retombe dans la nuit, avec des étoiles. Le corbeau vole avec nous : pour la première fois, il ne se cache pas. Très loin derrière, on entend des rails : mille hommes ont fait demi-tour et suivent leur soleil.
+**La lumière.** C'est nous. Une seule lampe au bout du bras. À chaque pas toutes les ombres de la ville tournent, s'étirent, glissent d'un mur à l'autre. Ce qu'on a dépassé retombe dans le noir. Un noir sans étoiles : elles viendront une seule fois, à la fin. Le corbeau vole avec nous : pour la première fois, il ne se cache pas. Très loin derrière, on entend des rails : mille hommes ont fait demi-tour et suivent leur soleil.
 
 **La vue se retourne.** On marche vers le sud. On voit les murs par l'autre face.
 
 **Lieu 1. L'autre côté des murs (~8 min).**
 - **Le premier mur.** Un enfant dessiné à la craie, grandeur nature, avec un cerf-volant. Il est là depuis le début, de l'autre côté de chaque mur qu'on a longé. Le deuxième mur : le même. Au cinquième, **il est un peu plus grand.** Puis il a les cheveux longs. Puis une barbe. Puis il est plus grand que son père. Tout en bas, près du puits, un vieillard, le cerf-volant à la main. Il l'a cherché si longtemps qu'il l'a fait vieillir.
-- **L'Arche vue de l'autre côté.** Il y a une deuxième poutre. **Chacun croyait que c'était l'autre qui avait fermé.** Deux foules, une main levée de chaque côté. *Énigme « les deux mains » :* poser le soleil là où les ombres des deux mains se touchent. On reprend la lampe : **elles ne se lâchent plus.** C'est la première ombre qui tient sans nous, parce que chacune croit en l'autre.
-- *Énigme « poser le soleil ».* Les ponts d'ombre se défont dès qu'on bouge, puisque la seule lampe est dans notre main. Poser, avancer dans le noir, revenir le prendre. Et il faut quelqu'un pour regarder. Selon ce qu'on a fait des gens (§8), ils tiennent le pont, ou il y a un autre chemin, plus long et silencieux.
+- **L'Arche vue de l'autre côté.** Il y a une deuxième poutre. **Chacun croyait que c'était l'autre qui avait fermé.** Deux foules, une main levée de chaque côté. *Énigme « les deux mains » :* poser le soleil là où les ombres des deux mains se touchent. On reprend la lampe : **elles ne se lâchent plus**, et c'est un pont. C'est la première ombre qui tient sans nous, parce que chacune croit en l'autre. Pour y arriver il a fallu poser la seule lumière du monde, avancer dans le noir, et revenir la prendre. Ceux qu'on a croisés aux épisodes 2 à 5 (§8) tiennent le passage, ou manquent.
 - **La scène : lever le soleil deux fois.** Au pied des gradins, deux empreintes usées dans la pierre : sa place, chaque soir. Pour la rue, c'est le géant de la suie qui revient. Les volets claquent. La grille est close. On met les pieds dans les empreintes. On lève deux fois. Geste minuscule, mais c'est le soleil : **toutes les ombres de la ville plongent et se relèvent, deux fois.** Silence. Une fenêtre répond. Dix. Mille. La grille s'ouvre.
   **Toutes, sauf une.** Tout en haut, des volets clos, percés de deux losanges. C'est nous qui les avons fermés, à l'épisode 1.
   La ville garde ses lampes allumées. Elle attend la dernière.
 
 **Lieu 2. La Maison (~4 min).** On arrive par dehors. On n'avait jamais vu cette porte de ce côté. En bas, les petites mains noires. **Au-dessus, à hauteur d'homme, le bois est enfoncé : deux coups, deux coups.** À côté du montant, dehors, à la craie, les traits de taille continuent bien au-dessus de la dernière encoche.
-- Dedans, la table est toujours mise pour trois. On rouvre les volets, notre lampe derrière. **La dernière fenêtre répond. La coutume s'accomplit : tout le monde est rentré, on peut souffler. La ville s'éteint, rue par rue, jusqu'en bas.** Les étoiles. Plus personne ne croit au soleil. On n'a plus à la main qu'une petite lanterne.
-- Sauf que ce n'est pas vrai. Il en manque un. **On vient de mentir à toute une ville.** Il reste à faire que ce soit vrai.
-- Personne ne nous dit où aller. Personne ne nous guide. **Le joueur est le seul au monde à savoir où est le petit, et il le sait depuis la deuxième minute.** La trappe est fermée. C'est à lui de l'ouvrir.
+- **Il faut frapper, deux et deux. Et la Mère tient.** Front et paumes contre le bois, de tout son poids, comme à la première seconde où on l'a vue. (Son tas est toujours là. Si elle nous a suivis depuis la plaine, elle est passée devant nous et elle a refermé : le mort frappe.) On pousse, elle pousse. On recule, elle garde la place. **Il faut rester, sans bouger.** Une fois, deux fois, trois fois. La quatrième ne pousse plus. C'est la même pose exactement, mais son front se pose, et une main monte lentement jusqu'à notre nuque : c'est devenu une étreinte. Elle ouvre.
+- Dedans, la table est toujours mise pour trois. On rouvre les volets, notre lampe derrière. **La dernière fenêtre répond.** En bas, la ville entière attendait ça. Et personne ne souffle. Mille fenêtres restent allumées, tournées vers nous : *il en manque un.* La lampe éclaire toute la pièce, la table, deux chaises. La troisième reste dans le noir, quoi qu'on fasse.
+- La Mère pose la main sur la troisième place, à table. Elle ne nous guide pas. Personne ne nous guide. **Le joueur est le seul au monde à savoir où est le petit, et il le sait depuis la deuxième minute.** La trappe est fermée. C'est à lui de l'ouvrir.
 - On retraverse le lavoir dans le noir. Si on y sonne, l'écho de l'enfant chassé se rejoue. Le joueur le regarde autrement.
 
 **Lieu 3. Le Puits (~10 min).** Voir ci-dessous.
@@ -373,62 +375,60 @@ Pas un mot. Pas une musique avant le matin. **Le joueur a toujours quelque chose
 
 **(A) Descendre.** Pour la première fois le fond du puits est éclairé en entier. Rien n'a bougé. À l'ouest, le petit squelette, sans son manteau. Autour, en cercle, tout ce qu'on a vu le corbeau voler : un bonnet, un dessin, une figurine, une bobine de fil rouge. Et, contre lui, le manteau, une tête (la balle ou le pot, celle qu'on lui avait faite sur la porte), le cerf-volant. *Si le chien avait gardé sa balle, c'est lui qui l'apporte.* Le corbeau nous regarde. Il ne sait pas faire la suite.
 
-**(B) Porter.** Le manteau, la tête, le cerf-volant. Et une chose qu'on porte depuis la première seconde sans l'avoir jamais remarquée : notre écharpe. La touche « prendre » marche sur nous. **Quatre choses. Le sac, exactement.** On porte son fils, sur les douze pas que son père n'a pas pu ramper.
+**(B) Porter.** Le manteau, la tête, le cerf-volant. On porte son fils, sur les douze pas que son père n'a pas pu ramper.
 
 **(C) La place.** Au milieu, notre tas. On sait où se pose la lampe : deux pas à droite, trois devant. Il y a là, planté dans la vase, un petit éclat de miroir. L'ombre se fixe au mur. Une capuche, un manteau, un bras tendu vers l'échelle, vers la sortie, une lanterne au bout. **Il la tend à personne.** Sous sa main, il y a une place vide. Le joueur recompose l'enfant comme il l'avait fait à l'épisode 1, avec les mêmes objets. C'est la même énigme. C'est la dernière. (Mesuré dans la vraie salle, une seule lampe : le père à .96, l'enfant à .97, à 33 px, la dernière taille gravée sur le montant.) Le corbeau crie une deuxième fois. Avec un enfant sous le bras, l'image a enfin un sens : **ils rentrent.**
 
 **(D) Basculer.** On appuie sur une direction. Le petit personnage qu'on a fait marcher pendant deux heures ne bouge pas : il s'affaisse, comme un vêtement. Il n'y a jamais eu personne dedans. Au mur, l'ombre fait un pas. **C'est elle qu'on dirige.** On est au mur, plat, noir, comme tous les autres. La clochette sonne toute seule. Tout se tait.
 
 **(E) La frise (deux minutes et demie).** On marche. Le mur du puits défile sans coupe et devient tous les murs du jeu, dans l'ordre de **sa** vie. Dans chaque souvenir, la lampe flotte et attend. On arrive dessous, la main se referme : **c'est le joueur qui bouche le trou.**
-1. *Le théâtre.* Les enfants rient. Il est drôle.
-2. *Le pied des gradins.* On lève deux fois. Tout en haut, la fenêtre reste noire. La lampe est au chevet d'un petit.
-3. *Le lavoir.* Il s'assoit. La cuillère. Le petit corps qu'on emporte, la lampe qu'on approche : ce n'est pas lui. La cuillère. Derrière, une toux. La cuillère s'arrête. **Le joueur pousse le stick de toutes ses forces vers l'enfant. L'épaule tressaille. Il ne se retourne pas.** Deux temps. La cuillère reprend. L'image tient beaucoup trop longtemps.
-4. *La Dernière.* Sa main dans la nôtre.
-5. *Notre porte.* C'est le joueur qui frappe, deux et deux. De l'autre côté du bois, elle pousse de toutes ses forces, en pleurant.
-6. *Le cerf-volant,* tel que le joueur l'a réglé. L'image recule : il n'y a qu'une paire de mains. **Les siennes.** Il savait.
-7. *L'échelle.* Le barreau manque, on tombe. On rampe. Le chien aboie. Le stick répond de moins en moins. Puis plus du tout. À douze pas, contre le mur, un tout petit corps couché.
-8. *Le réveil.* Le corbeau, un objet, un autre, la clochette. Et là, sans nous : **la marche du joueur, la vraie**, enregistrée à l'épisode 1, avec ses hésitations, jusqu'au petit squelette. Il se penche. Il lui prend son manteau. Il s'en va. *(Si le joueur l'avait laissé : il se penche, il regarde, et il s'en va.)*
-9. *Nos dos.* La cour, épisode 2. Un homme de dos, une lampe devant lui, un enfant derrière. **C'est nous. C'est notre vraie partie**, avec l'objet qu'on tenait et l'hésitation qu'on a eue. L'enfant, éclairé cette fois, frappe trois coups. On tourne l'objet encore d'un cran. Il s'en va. La chambre des lampes. Trois coups. La salle. Deux. Le lit de camp. Un. Cinq secondes chacun. *Si on s'était retourné, on se voit le faire.* Aucun compte, aucun score.
+1. *Le pied des gradins.* On lève deux fois. Tout en haut, la fenêtre reste noire. La lampe est au chevet d'un petit.
+2. *Le lavoir.* Il s'assoit. La cuillère. Le petit corps qu'on emporte, la lampe qu'on approche : ce n'est pas lui. La cuillère. Derrière, une toux. La cuillère s'arrête. **Le joueur pousse le stick de toutes ses forces vers l'enfant. L'épaule tressaille. Il ne se retourne pas.** Deux temps. La cuillère reprend. L'image tient beaucoup trop longtemps.
+3. *Notre porte.* C'est le joueur qui frappe, deux et deux. De l'autre côté du bois, elle pousse de toutes ses forces, en pleurant.
+4. *L'échelle.* Le barreau manque, on tombe. On rampe. Le chien aboie. Le stick répond de moins en moins. Puis plus du tout. À douze pas, contre le mur, un tout petit corps couché.
+5. *Le réveil.* Le corbeau, un objet, un autre, la clochette. Et là, sans nous : **la marche du joueur, la vraie**, enregistrée à l'épisode 1, avec ses hésitations, jusqu'au petit squelette. Il se penche. Il lui prend son manteau. Il s'en va. *(Si le joueur l'avait laissé : il se penche, il regarde, et il s'en va.)*
+6. *Nos dos.* La cour, épisode 2. Un homme de dos, une lampe devant lui, un enfant derrière. **C'est nous. C'est notre vraie partie**, avec l'objet qu'on tenait et l'hésitation qu'on a eue. L'enfant, éclairé cette fois, frappe trois coups. On tourne l'objet encore d'un cran. Il s'en va. La chambre des lampes. Trois coups. La salle. Deux. Le lit de camp. Un. Cinq secondes chacun. *Si on s'était retourné, on se voit le faire.* Aucun compte, aucun score. (On garde des positions, pas des touches ; s'il en manque une, une scène de secours la remplace.)
 
 **(F) Se retourner.** Le mur du puits. Le silence. Derrière nous, la même toux.
 On pousse le stick. **Cette fois, il se retourne.**
 
-**(G) La porte.** Entre lui et nous, il y a la Mère. **Elle refait la porte** : front et paumes contre nous, de tout son poids. On avance, elle pousse. On recule, elle garde la place. Il faut rester, sans bouger. Une fois, deux fois, trois fois. La quatrième ne pousse plus. C'est la même pose exactement, et c'est devenu une étreinte. Elle s'écarte.
+**(G) Il est là.** Le visage contre la pierre, à trois pas. Personne entre nous.
 
-**(H) Deux fois.** Il est là, le visage contre la pierre. Il ne sait pas qui c'est. Rien n'indique quoi faire. Sur le mur, il ne reste que deux verbes : marcher, lever. **Lever deux fois.**
-Il relève la tête. Il lève le bras, deux fois. Nos cornes tombent, ou nos ailes. **Dessous il n'y avait ni un démon ni un ange.** Quelqu'un de tout petit. Ils ont la même taille.
-Il fait un pas, s'arrête, regarde ses mains, les passe dans son dos. Si on avance, il recule d'autant : **il nous protège.** Tous ceux qui ont vu ces mains ont reculé. Il faut poser la lanterne. La touche « prendre » s'affiche, celle qui lui avait pris son manteau. On lui prend la main.
+**(H) Deux fois.** Il ne sait pas qui c'est. Rien n'indique quoi faire. Sur le mur, il ne reste que deux verbes : marcher, lever. **Lever deux fois.**
+Il relève la tête. Il lève le bras, deux fois. Nos cornes tombent, ou nos ailes. **Dessous il n'y avait ni un démon ni un ange.** Un homme, qui s'agenouille. Ils sont à la même hauteur.
+Il fait un pas, s'arrête, regarde ses mains, les passe dans son dos. Si on avance, il recule d'autant : **il nous protège.** Tous ceux qui ont vu ces mains ont reculé. Il n'y a rien à faire qu'une chose : ne pas reculer, ne pas avancer. Rester. **C'est lui qui vient, et qui prend la nôtre.**
 Il parle, et pour la première fois du jeu il n'y a plus de porte entre sa voix et nous.
 
 **(I) Jouer.** Aussi longtemps qu'on veut. Courir le long du mur. Deux cerfs-volants en ombre. Le chien, s'il est là. Son rire. C'est le seul moment du jeu où il n'y a rien à trouver.
 Puis il bâille. Il trébuche. **Il lutte contre le sommeil pour nous faire plaisir.**
-On essaie de voiler la lampe, comme on l'a appris : il a peur du noir et nous serre plus fort. On essaie tout.
-**Il faut poser la manette.** Au bout de quatre secondes sans rien toucher, il s'assoit. Dix : sa tête est sur nos genoux. Vingt : le livre, en bas de l'écran, s'ouvre tout seul, la page qui n'a jamais voulu tenir glisse jusqu'à la couture. **Elle tient.**
+On essaie tout ce qu'on sait faire.
+**Il faut poser la manette.** Dès une seconde sans rien toucher, ses paupières baissent. Quatre : il s'assoit. Dix : sa tête est sur nos genoux, et l'écharpe rouge glisse toute seule sur ses épaules. Vingt : le livre, en bas de l'écran, s'ouvre tout seul, la page qui n'a jamais voulu tenir glisse jusqu'à la couture. **Elle tient. Et sur le dessin, les yeux se ferment.**
 La moindre touche le réveille. Il sourit, il se relève pour jouer, un peu plus lentement. On peut le réveiller autant de fois qu'on veut. Personne ne nous presse.
 
-**(J) L'éclipse.** Trente secondes. En haut, tout en haut, le rond de ciel de la première image. Le bronze le mord. Les mille ont suivi leur soleil, et le moule avait la taille du puits. Sur la plaine, un son les faisait avancer d'un pas. **Ici, c'est notre silence.** Au bord, celui dont la cloche est fêlée tend la main et arrête les autres. Il attend. Il a déjà fait non une fois. Puis il baisse la main.
+**(J) L'éclipse.** Quarante secondes, qui se resserrent si on ne bouge vraiment plus. En haut, tout en haut, le rond de ciel de la première image. Le bronze le mord. Les mille ont suivi leur soleil, et le moule avait la taille du puits. Sur la plaine, un son les faisait avancer d'un pas. **Ici, c'est notre silence.** Au bord, celui dont la cloche est fêlée tend la main et arrête les autres. Il attend. Il a déjà fait non une fois. Puis il baisse la main.
 Le cœur, qui bat depuis la plaine, ralentit avec la respiration du petit.
-Le corbeau met la tête sous son aile. Il ne regarde plus. Il n'y a plus un seul témoin dans ce monde, et les deux ombres tiennent encore. Alors le père lève les yeux. **Vers nous.** Vers celui qui regarde depuis le début. Il nous fait signe, de la main, d'aller voir derrière nous.
+Le corbeau met la tête sous son aile. Il ne regarde plus. Il n'y a plus un seul témoin dans ce monde, et les deux ombres tiennent encore. Alors le père lève les yeux. **Vers nous.** Vers celui qui regarde depuis le début. Une seconde. Il ne demande rien.
 Le rond se ferme.
 
-**(K) Noir.** La note très basse qui tenait sous tout le jeu, sous la musique, sous les silences même, depuis la première goutte, **s'arrête.** Le joueur ne savait pas qu'il l'entendait. Deux secondes de vrai rien, les premières du jeu. Puis le bronze touche la pierre : la dernière note du thème, celle qui manquait partout. Elle meurt dans cent mètres de puits. Le joueur voit son reflet dans l'écran, et sa chambre derrière lui.
-Quinze secondes. Puis, de l'autre côté du rond, des étoiles. Celles que l'enfant avait peintes sur le couvercle de son coffre. Et, tout autour du bord, mille têtes nues, penchées. **Des visages.** Fatigués, ordinaires, les cheveux collés. On entend mille cloches qu'on pose par terre.
+**(K) Noir.** La note très basse qui tenait sous tout le jeu, sous la musique, sous les silences même, depuis la première goutte, **s'arrête.** Le joueur ne savait pas qu'il l'entendait. Deux secondes de vrai rien, les premières du jeu. Puis le bronze touche la pierre : la dernière note du thème, celle qui manquait partout. Elle meurt dans cent mètres de puits. Et loin là-haut, par toute la ville, mille petits souffles : **on éteint les lampes. Tout le monde est rentré.**
+Le joueur voit son reflet dans l'écran, et sa chambre derrière lui. Dix secondes. Puis, de l'autre côté du rond, des étoiles. Celles que l'enfant avait peintes sur le couvercle de son coffre. Et, tout autour du bord, mille têtes nues, penchées. **Des visages.** Fatigués, ordinaires, les cheveux collés. L'un est celui d'un tout jeune garçon. On entend mille cloches qu'on pose par terre.
 
-**(L) Le matin.** Un oiseau. Une lueur au bord du cercle, qui **bouge**. Le premier jour depuis mille ans. La ville vide, un volet qui bat, les ombres des maisons qui tournent, lentement, comme de vraies ombres. Le soleil passe au-dessus du puits. L'éclat de miroir l'attrape, et **pendant quelques secondes, au mur, un homme et un enfant se tiennent la main.** Puis le soleil avance, et il n'y a plus que deux tas de vieilles choses. Demain, à la même heure.
+**(L) Le matin.** Vingt secondes. Un oiseau. Une lueur au bord du cercle, qui **bouge**. Le premier jour depuis mille ans. Le soleil passe au-dessus du puits. L'éclat de miroir l'attrape, et au mur les deux ombres reviennent, petites, comme avant. Puis la lumière avance d'une main, **et l'une des deux grandit, grandit : c'est un homme, enfin, à sa taille, et un enfant lui tient la main.** Le soleil passe. Il n'y a plus que deux tas de vieilles choses.
+*(Mesuré : flamme à la place juste, le père fait 37 px et le petit 33 ; à mi-distance du tas, (+12, +18), le père monte à 53, le petit reste à 35 et sa main le touche. On ne juge plus la forme à cet instant.)*
 
-**(M) Le générique.** La cité vue d'en haut, dessinée à la plume. Un fil rouge part du puits : **notre vrai trajet**, tout le jeu, détours compris. Il monte, traverse la ville, la plaine, revient. Un deuxième fil, noir, très fin, le suit partout. Il s'approche quatre fois, s'arrête juste derrière, repart. Le rouge finit exactement là où il avait commencé. La distance entre le début et la fin : douze pas.
+**(M) Le générique.** La cité vue d'en haut, dessinée à la plume. Un fil rouge part du puits : **notre vrai trajet**, tout le jeu, détours compris. Il monte, traverse la ville, la plaine, revient. (On peut le passer.) Un deuxième fil, noir, très fin, le suit partout. Il s'approche quatre fois, s'arrête juste derrière, repart. Le rouge finit exactement là où il avait commencé. La distance entre le début et la fin : douze pas.
 
-**(N) Trois coups.** L'accueil. Le curseur est déjà sur « Quitter ». Pendant tout le jeu, cette ligne appelait l'ombre d'un éteigneur qui écrasait la lanterne. Cette fois c'est un homme, sans cloche. Il met la main derrière la flamme, et il souffle. C'est la coutume : tout le monde est rentré.
+**(N) Trois coups.** L'accueil. Le curseur est déjà sur « Quitter ». Ou bien rien : au bout de vingt secondes, tout s'éteint seul.
 Noir. Huit secondes. Le joueur a posé la manette.
 **Trois coups sur du bois.** Nets, sans aucun écho du jeu : une porte, dans une pièce comme la sienne. La manette, sur la table, vibre trois fois.
-Le jeu se ferme. Cela n'arrive qu'une fois.
+Le noir reste, jusqu'à ce qu'on touche quelque chose. Cela n'arrive qu'une fois.
 Dans l'histoire, on en était à un, puis à rien. **Chez lui, on n'en est encore qu'à trois.**
 
 ### Les trois fins
 | | Comment | Ce qui change |
 |---|---|---|
 | **Ensemble** | on a trouvé « deux fois » | au matin, ils se tiennent la main. Avec eux ceux qu'on a gardés : le chien, la Mère |
-| **À côté** | on ne l'a pas trouvé, et on a posé la manette quand même (vingt secondes) | au matin, deux ombres, un vide entre elles. L'enfant regarde la pierre |
+| **À côté** | on ne l'a pas trouvé, et on a posé la manette quand même (quatre-vingt-dix secondes ; toucher quelque chose avant la fin ramène en arrière) | au matin, deux ombres, un vide entre elles. L'enfant regarde la pierre |
 | **Rester** | dès l'épisode 1, voir ci-dessous | |
 
 « À côté » n'est pas une punition, c'est une fin plus triste. Quitter pendant que le petit est éveillé n'est pas une fin : au retour, il est là, les paupières lourdes, il attendait.
@@ -436,7 +436,7 @@ Dans l'histoire, on en était à un, puis à rien. **Chez lui, on n'en est encor
 ### « Rester » : la fin qui était là depuis la cinquième minute
 **Nouvelle partie. Première salle. Tout y est** : le tas, la lanterne, le manteau, la balle, le cerf-volant, l'éclat de miroir, et le petit sous l'ombre du chien.
 On pose la lanterne à la place juste : au mur, nous. Le corbeau crie. On compose l'enfant sous la main tendue : il crie une deuxième fois, le chien vient s'asseoir entre les deux. On appuie sur « lever » : le héros ne bouge pas, **l'ombre au mur lève le bras.** Deux fois. L'enfant se retourne. Et on ne touche plus à rien.
-Le jour qui descend du puits s'éteint avec la lanterne. Noir, étoiles, matin. L'échelle est restée cassée. On n'est jamais sorti.
+Le petit jour qui descend du puits baisse deux fois, hors de son rythme, puis s'éteint : on souffle la lampe quand il est rentré. Noir, étoiles, matin. L'échelle est restée cassée. On n'est jamais sorti.
 - Presque impossible par hasard : trois choses justes, un geste sans effet ailleurs, puis une minute d'immobilité.
 - Le joueur ne l'apprend qu'à la fin, seul, en comprenant qu'il aurait pu. **Il a fait exactement la faute du père : partir chercher au bout du monde ce qui dormait à douze pas.** Et il l'a faite de bonne foi, pendant deux heures vingt.
 - Rien ne la signale. Après la première fin, « Nouvelle partie » suffit. La fin longue garde son prix : la ville s'y éteint, avec des gens qu'on connaît. Dans la courte, on ne saura jamais leurs visages.
@@ -450,7 +450,7 @@ Aucun n'est signalé. `grace` va de −1 à +1. Mais chaque personne garde aussi
 |---|---|---|---|---|
 | 1 | le chien | il a sa balle | il est seul | il apporte la balle et joue avec eux, ou il ne se lève plus |
 | 1 | les mains de la herse | elles ont bu | elles ont eu peur | tiennent la herse levée, ou la grille est tombée |
-| 1 | la Mère | elle a ouvert | elle a brûlé | elle nous suit depuis la plaine, dix pas derrière, la tête détournée ; ou elle n'apparaît qu'en (G) |
+| 1 | la Mère | elle a ouvert | elle a fui | elle nous suit depuis la plaine, dix pas derrière, la tête détournée, puis nous dépasse ; ou elle n'a jamais quitté sa porte |
 | 2 | la Vieille et son fils | réunis | partie avec un autre | deux chapeaux côte à côte, ou il lève toujours le bras |
 | 2 | la rue | elle a ouvert | elle s'est cachée | plus ou moins de fenêtres répondent |
 | 3 | les géants de la porte | ils ont salué leur petit | on les a trompés | présents ou absents au premier rang des mille |
@@ -459,7 +459,7 @@ Aucun n'est signalé. `grace` va de −1 à +1. Mais chaque personne garde aussi
 | 4 | la salle | libérée | elle attend | sièges vides, ou trois cents têtes qui nous suivent |
 | 5 | la Dernière | (pas de jugement) | | le lit fait, ou une main ouverte |
 | 5 | le Passeur | parti d'espoir | parti de peur | la frise (E6) montre l'un ou l'autre |
-| 6 | le petit déserteur | veillé | laissé là | les mille s'inclinent, ou ne bougent pas |
+| 6 | le vieil éteigneur tombé | veillé | laissé là | les mille s'inclinent, ou ne bougent pas |
 
 - **Confiance** (`+`) : plus de témoins, des ponts qui tiennent, un monde qui se penche. Mais les Veilleurs sentent mieux notre lumière, et l'on marche lentement, avec du monde.
 - **Peur** (`−`) : tout recule, on passe vite. Mais au retour plus personne ne tient les ponts.
@@ -473,11 +473,10 @@ Pour ceux qui recommencent, qui comparent, qui cherchent. Rien de ceci n'est né
 
 1. **Le livre à contre-jour.** Dans le livre ouvert, garder « lever la lanterne » : la lampe passe derrière la feuille. Là où le papier a été gratté, la lumière traverse, et **un homme de lumière apparaît dans le dessin.** Le héros dessine ce qu'il voit, puis il s'efface. *Témoin* : il se tient à côté de la lanterne, c'est nous. *Les laveuses* : assis au bord du lit. *L'enfant montré du doigt* : tous montrent l'enfant, lui est derrière, de dos. *Les coups à la porte* : deux paires de coups, à hauteur d'homme. *L'enfant et le chien*, *l'enfant qui tousse* : la rature est là, **et rien ne s'éclaire.** Il a voulu se dessiner auprès de son fils. Il n'y était pas. L'idée se montre une seule fois, à l'épisode 5.
 2. **Deux, deux.** Frapper comme l'adulte. La Mère (1) cesse de pousser, regarde la niche, va poser la main sur la troisième place à table, puis reprend sa porte, plus fort que jamais. Le mort frappe. La rue (2) se cache les yeux d'un seul coup.
-3. **Deux fois.** Lever la lanterne. Le chien (1) s'assoit, bien droit, comme à un ordre connu. La Mère (1) tourne la tête, une seule fois. L'enfant (1, terrasse) lève le bras.
-4. **Le soleil répond.** Il baisse deux fois à intervalles réguliers : c'est le chiffon. Mais si la Mère est partie d'elle-même vers la lampe, et qu'on lève deux fois dehors, il baisse deux fois **hors de son rythme** : neuf secondes plus tard dans la cour, quatre à la porte de la plaine, deux sur la route. C'est elle, à la fenêtre, qui passe devant la flamme. Elle répond à son mari, comme chaque soir. Il faudra comparer deux parties pour s'en apercevoir.
-5. **Le petit était sous le chien** (1). Quand le chien quitte le mur, il reste une petite tache sombre. Quand on prend le manteau, elle glisse et disparaît. Tout le monde la verra, tout le monde la prendra pour de l'humidité.
-6. **Les yeux du corbeau**, dans un coin de chaque salle.
-7. **L'accueil a un dos.** Après la fin, la vue descend du ciel comme toujours, mais de l'autre côté du même mur. Il fait jour. L'enfant à la craie. La lanterne est par terre. *Après la fin « À côté »,* c'est le mur du puits, les deux ombres, et le vide entre elles perd un pixel par jour passé **sans** ouvrir le jeu.
+3. **Deux fois.** Lever la lanterne. Le chien (1) s'assoit, bien droit, comme à un ordre connu. La Mère (1) tourne la tête, une seule fois. L'enfant, lui, ne répond nulle part avant la fin : ce geste est gardé pour (H).
+4. **Le petit était sous le chien** (1). Quand le chien quitte le mur, il reste une petite tache sombre. Quand on prend le manteau, elle glisse et disparaît. Tout le monde la verra, tout le monde la prendra pour de l'humidité.
+5. **Les yeux du corbeau**, dans un coin de chaque salle.
+6. **L'accueil a un dos.** Après la fin, la vue descend du ciel comme toujours, mais de l'autre côté du même mur. Il fait jour. L'enfant à la craie. La lanterne est par terre.
 
 ---
 
@@ -487,14 +486,15 @@ Pour ceux qui recommencent, qui comparent, qui cherchent. Rien de ceci n'est né
 |---|---|---|
 | **Deux fois** (lever) | 2, la Vieille | le machiniste (4), la ville entière (7), l'enfant (H) |
 | **La lampe à la fenêtre** | 2, puis le conte (4) | la Fenêtre (6), la dernière fenêtre (7) |
-| **Ne plus bouger** | 1, par peur, devant le Veilleur | la porte de la Mère (G), le sommeil (I) |
+| **Ne plus bouger** | 1, par peur, devant le Veilleur | la porte de la Mère (7), l'enfant qui vient (H), le sommeil (I) |
 | **Trois, trois, deux, un** | 1, la porte | derrière nous (2 à 5), trois coups (N) |
-| **Deux, deux** | 1, à peine audible | la rue (2), la porte vue de dehors (7), la frise (E5) |
+| **Deux, deux** | 1, à peine audible | la rue (2), la porte vue de dehors (7), la frise (E3) |
 | **La lampe que personne ne tient** | 1, le lavoir | théâtre (4), grenier (5), la frise |
 | **Deux pas à droite, trois devant** | 1, le tas | la veillée (3), le grenier (5), (C) |
 | **La page** | 1, le livre | la déchirure (5), le soleil (6), (I) |
+| **Les yeux fermés, les yeux ouverts** | 5, le registre : tous les morts ont les yeux fermés | la page (5), le soleil (6), (I) |
 | **Le cerf-volant** | 1. Dans tous les dessins de l'enfant, il est plus grand que tout le monde : **c'est là qu'il met son père, qui n'est jamais dessiné** | l'atelier (5), les murs (7) |
-| **Le rouge** : écharpe, fil, queue du cerf-volant, ruban | partout | l'écharpe posée (B) |
+| **Le rouge** : écharpe, fil, queue du cerf-volant, ruban | partout | l'écharpe qui glisse sur lui (I) |
 | **Cornes / ailes** | notre ombre ; la fresque (2) ; l'affiche (4) | elles tombent (H) |
 | **L'encoche et le talon** | 1, traces mouillées, pas inégal | la plaine (5), la frise |
 | **Les étoiles** | le coffre (1), le conte (4) | (K) |
@@ -503,13 +503,13 @@ Pour ceux qui recommencent, qui comparent, qui cherchent. Rien de ceci n'est né
 
 **La septième note.** Le thème du jeu a sept notes et la dernière manque partout, exprès. La clochette la donne, très haut, à la première minute ; le bronze la donne, deux octaves plus bas, à la toute fin. **Elle ne doit arriver nulle part ailleurs**, ni dans un menu, ni dans une bande-annonce. Le morceau `premier_ciel` y arrive : il quitte l'épisode 1 et devient le vrai matin (L). À sa place, `la_ville_figee`, qui s'arrête juste avant.
 
-**La cuillère.** Dans l'écho du lavoir, tin, tin, tin ; une toux ; deux temps ; elle reprend. Elle revient chez la Dernière. En (E3), même son, et on voit la main.
+**La cuillère.** Dans l'écho du lavoir, tin, tin, tin ; une toux ; deux temps ; elle reprend. Elle revient chez la Dernière. En (E2), même son, et on voit la main.
 
 **La voix.** Tous les appels de l'enfant passent par du bois. Sauf un, en (H).
 
 **Le cœur.** Rien jusqu'à la main sur l'anse (fin de 6). Il est vivant exactement au moment où il faut s'arrêter.
 
-**L'ombre du héros.** Force maximale : 0,16 (ép. 1), 0,25 (2), 0,3 (3), 0,45 (4), 0,6 (5), 1 (6 et 7).
+**L'ombre du héros.** Force maximale : 0,16 (ép. 1 et 2), rien (3, dans le noir), 0,45 (4), 0,6 (5), 1 (6 et 7).
 
 **Le corbeau.** Trois ou quatre apparitions par épisode, une seule nette. Il emporte : la première chose qu'on n'a pas gardée (1), un bonnet (2), un dessin (3), une figurine (4), le fil rouge (5). À l'épisode 6, il se pose sur le cadre de la fenêtre, le bec vide.
 
@@ -522,12 +522,12 @@ Rien de tout ça ne change une énigme, une place ou une durée. Tout doit pouvo
 
 | | Où | Quoi | Paie |
 |---|---|---|---|
-| S1 | Maison, écho de la table | Au début, elle va aux volets avec une lampe, la lève deux fois. Loin dehors, **on répond**, deux fois. Dans l'écho du lit, cette lampe est au chevet, et plus personne n'est aux volets | 7, E2 |
-| S2 | Lavoir, écho de l'enfant chassé | Une petite lampe que personne ne tient, au bord d'un lit, et une cuillère. Elle est à deux pas de l'enfant, **entre lui et le doigt qui le chasse** : le doigt passe par-dessus le dos du père. Le chien la regarde. Le corps passe : la lampe monte au visage, redescend. L'enfant tousse : la cuillère s'arrête deux temps, reprend. La laveuse a sa propre voix (aujourd'hui elle crie avec celle de la Mère) | **E3** |
-| S3 | Puits, sol | Une traînée à peine lisible dans la vase, du pied de l'échelle au tas | E7 |
-| S4 | Puits, tas | Une botte au talon gauche cassé dépasse | E7 |
+| S1 | Maison, écho de la table | Depuis la table, elle lève une lampe deux fois vers les volets. Par les deux losanges, **une lueur répond**, deux fois. Dans l'écho du lit, cette lampe est au chevet ; les losanges s'allument deux fois, et personne ne regarde | 7, E1 |
+| S2 | Lavoir, écho de l'enfant chassé | Une petite lampe que personne ne tient, au bord d'un lit, et une cuillère. Elle est à deux pas de l'enfant, **entre lui et le doigt qui le chasse** : tout le monde s'écarte de l'enfant, **sauf elle, qui ne bouge pas.** Le chien la regarde. Le corps passe : la lampe monte au visage, redescend. L'enfant tousse : la cuillère s'arrête deux temps, reprend. La laveuse a sa propre voix (aujourd'hui elle crie avec celle de la Mère) | **E2** |
+| S3 | Puits, sol | Une traînée à peine lisible dans la vase, du pied de l'échelle au tas | E4 |
+| S4 | Puits, tas | Une botte au talon gauche cassé dépasse | E4 |
 | S5 | Le héros | L'encoche dans la trace mouillée du pied gauche ; ce pas-là claque un peu plus | 5 |
-| S6 | Maison, fin de l'écho de la porte | L'enfant parti, un pas inégal monte dehors. Deux, deux. **C'est pour ça qu'elle se remet à tenir** (elle le fait déjà, sans raison) | E5 |
+| S6 | Maison, fin de l'écho de la porte | L'enfant parti, le jour sous la porte baisse et remonte onze fois, très vite. Puis un pas inégal monte dehors. Deux, deux. **C'est pour ça qu'elle se remet à tenir** (elle le fait déjà, sans raison) | E3 |
 | S7 | Maison, la niche | Le petit tas projette, avec la lampe à la place juste, un homme avec un enfant sur les épaules. Un cri du corbeau, rien d'autre. Sa bande rouge devient bleue | 4 |
 | S9 | Terrasse, l'arbre | Un crochet vide, avec un ruban rouge | §3 |
 | S10 | Puits, vase | Un éclat de miroir planté à la place juste de la lampe (408, 252). On marche dessus sans gêne | C, L, Rester |
@@ -537,10 +537,11 @@ Rien de tout ça ne change une énigme, une place ou une durée. Tout doit pouvo
 | S14 | Partout | La note tenue | 6, K |
 | S15 | Le livre | L'homme de lumière | §9 |
 | S16 | Puits, mur ouest | La tache sous le chien ; elle disparaît avec le manteau | §9 |
-| S17 | Terrasse et porte de la maison | L'ombre du beffroi, bien reconnaissable, qui tombe sur la porte de la maison | 5, la maquette |
-| S18 | Maison, lavoir | La cloche fêlée : la même note un peu fausse pour l'éteigneur de l'écho du lit et pour le Veilleur du lavoir | J |
+| S18 | Maison, lavoir | La cloche fêlée : la même note un peu fausse pour l'éteigneur de l'écho du lit et pour le Veilleur du lavoir. Dans l'écho, il ne s'incline pas : il écoute, et **fait non de la tête** | J |
 | S19 | Musique | `la_ville_figee` à la place de `premier_ciel` ; la Mère fredonne le thème, sans la fin | K |
-| S20 | Maison, dehors | Les réactions à « deux fois » et à « deux, deux » | §9 |
+| S17 | Dehors, fin juste | Elle s'efface seule, dans la lumière. **Il lui a lâché la main** ; il reste derrière le parapet, et regarde de notre côté | 2, 6 |
+| S20 | Maison, puits | Les réactions à « deux fois » et à « deux, deux » | §9 |
+| S22 | Fin de la maison | Le sac ne tombe plus en cendre : **le corbeau emporte le paquet** (on retrouve le manteau et la tête à l'Arche, puis en A) | 2, A |
 | S21 | Puits | **Rester.** L'ombre du tas qui obéit, l'enfant composé sous la main, l'immobilité, le noir, le matin. À brancher quand la fin existe | §7 |
 
 ---
@@ -575,4 +576,4 @@ Le reste (ombres, témoins, ombres solides, échos, Veilleurs, silences, livre) 
 - **La frise coûte peu si on la prépare** : ce sont les échos déjà faits, rejoués avec une marionnette en plus. À chaque écho des épisodes 1 à 5, **laisser la place du Passeur vide, au bon endroit, à sa taille**, et la noter dans le code.
 - **Le trajet du joueur** s'enregistre dès l'épisode 1 : quelques positions par minute, dans la sauvegarde. Plus dix secondes de gestes à chaque « derrière toi », et la première marche jusqu'au petit corps.
 - **La règle des murs** (§3) se vérifie à chaque décor livré.
-- **L'ordre de fabrication** est celui du jeu. Chaque épisode apprend un geste dont la fin a besoin : on n'en saute aucun.
+- **L'ordre de fabrication.** L'épisode 2, puis **la fin tout de suite** (C, D, F à N, et « Rester »), dans la salle du puits qui existe déjà : c'est elle qui compte le plus, elle ne doit pas être faite en dernier et dans l'urgence. Ensuite les épisodes 3 à 6, un par un, une seule lumière nouvelle chacun ; la frise (E) se remplit à mesure.
