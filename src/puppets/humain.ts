@@ -23,6 +23,7 @@ export interface DefHumain {
   /** corrige la pose selon la cible avant le calcul des os (main tendue, etc.) */
   viser?(q: PuppetPose, cible: P, k: number): void;
   points?: Personnage<Corps>['points'];
+  volte?: Personnage<Corps>['volte'];
 }
 
 /**
@@ -55,7 +56,7 @@ export function humain(d: DefHumain): Personnage<Corps> {
       i.mue?.avancer(i.mueVoulue ?? 0, c, i.dt, i.du, i.dv);
       return c;
     },
-    tete: c => c.crane, points: d.points, oeil: d.oeil, flamme: d.flamme, dessiner: d.dessiner,
+    tete: c => c.crane, points: d.points, volte: d.volte, oeil: d.oeil, flamme: d.flamme, dessiner: d.dessiner,
     articulations: c => [c.bassin, c.taille, c.nuque, c.crane, dans(c.crane, c.aTete, 4 * c.tf, 0), c.co1, c.po1, c.co2, c.po2, c.ge1, c.ch1, c.ge2, c.ch2],
   };
 }

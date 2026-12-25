@@ -20,6 +20,8 @@ const LAMPES: readonly { n: number; ou?: Vec2; couchee?: boolean }[] = [
 const EGAREES = [4, 7];
 /** Son chemin : d'un bout à l'autre avec un arrêt devant le plus petit, un autre devant lui, puis le retour. */
 const CHEMIN: Vec2[] = [{ x: 18, y: LIGNE }, { x: P.lutrin.x, y: LIGNE }, place(N), { x: 18, y: LIGNE }], AU_BOUT = 2;
+/** Rentré jusque-là, plus personne ne peut le rejoindre depuis l'autre bord : si on y est resté, il s'arrête `arret` s et revient sur ses pas. Tout le tour, c'était 45 s à ne rien faire. */
+const DEMI = { x: 500, arret: .9 }, aller = (x: number) => x - CHEMIN[0]!.x;
 /** L'escalier n'est plus là ; il le monte quand même. */
 const MONTEE: Vec2[] = [place(N), { x: P.mezza.marche - 3, y: A + 9 }, { x: P.est - 6, y: A + 9 }, { x: P.est - 14, y: A - 42 }, { x: SEUIL.x, y: P.mezza.y0 + 4 }];
 /** s : combien de temps il lui tend les mains ; ce que dure la montée */
@@ -56,6 +58,13 @@ export default function grenier(): Level {
   // ───── sa ronde ─────
   function partir() {
     ronde = w.ronde({ id: 'veille', path: CHEMIN, ...ALLURE, radius: 250, relief: true, rest: 3, pauses: [{ at: 1, seconds: PENCHE, bend: true }, { at: AU_BOUT, seconds: PENCHE, bend: true }], onReach: i => { if (i === AU_BOUT && !passee) { passee = true; w.sketch('les_rangs'); } } });
+  }
+  /** s avant qu'il se retourne ; 0 : il va son chemin */
+  let volte = 0;
+  function revenir(dt: number) {
+    const r = ronde, p = w.player; if (!r || p.z > 0) return;
+    if (volte > 0) { if ((volte -= dt) <= 0) { volte = 0; r.halted = false; r.seek(aller(r.at.x)); } }
+    else if (p.pos.x > P.bande.x1 && r.travelled > r.length - aller(DEMI.x) && r.travelled < r.length) { volte = DEMI.arret; r.halted = true; }
   }
   /** Les ombres de ceux qui sont debout font le sol. Il n'est pas emporté : ce sont eux qui se relaient sous lui. */
   function porter() {
@@ -129,11 +138,11 @@ export default function grenier(): Level {
     init(monde: World, point: string) {
       w = monde; const loin = ['rangs', 'est', 'haut'].includes(point); disposer(loin); passee = loin; w.hotspots.push({ id: 'mains', x: LUI, y: A + 10, r: 20, enabled: false, hint: true });
       vague = new Vague(w, eveil); lui = w.puppet('porteur', { kind: 'porteur', x: LUI, screenId: 'mezza', anim: 'couche', eyes: .8, alpha: 0 }); w.audio.music('grenier', 3); w.player.facing = 'e';
-      if (point === 'haut') { w.setPlatform('mezza', true, SOL_HAUT, HAUT); w.player.z = HAUT; w.unload(true); w.run(partirDeHaut()); } else if (point !== 'start') partir();
+      if (point === 'haut') { w.setPlatform('mezza', true, SOL_HAUT, HAUT); w.player.z = HAUT; w.unload(true); w.run(partirDeHaut()); } else if (point !== 'start') { partir(); if (point === 'est') ronde!.seek(aller(DEMI.x)); }
     },
     update(_w: World, dt: number) {
       t += dt; const p = w.player; if (!ronde && (p.pos.x > 74 || (attente += dt) > 7)) partir();
-      if (ronde) vague.update(dt, ronde); porter(); lire(dt); veiller(dt);
+      revenir(dt); if (ronde) vague.update(dt, ronde); porter(); lire(dt); veiller(dt);
       // une étoffe qui se déplie, de temps en temps : ils sont trop nombreux pour qu'on les entende un par un
       const debout = vague.gens.find(g => g.rang === 0 && g.k > .2 && g.k < .5); if (debout && t - froisse > 2.3) { froisse = t; son('rise', { x: debout.x, y: A }, .24, .66 + (debout.n % 4) * .06); }
       if (!flag('vague') && passee) { w.flags.grenier_vague = 1; garder('vague'); }

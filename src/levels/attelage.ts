@@ -26,6 +26,7 @@ export default function attelage(): Level {
   let w!: World, m!: Attelage, file!: File, gardes!: Gardes, sprite!: DrawSprite, levier!: DrawSprite, lames!: DrawSprite, place!: DrawSprite, vides: DrawSprite[] = [], choses: DrawSprite[] = [], corps!: DrawSprite, sienne!: DrawSprite, vieux: Record<'gisant' | 'part' | 'roule' | 'debout', readonly Frame[]>;
   let t = 0, n = FILE.sures as number, sursaut = 0, eclat = 9, occupe = false, sorti = false, cote = 0, longe = -9, salut = 0, veille: Veille = 'non', coups = 0, leves = 0, leva = false, voile = 0, attente = 0, pousse = false, debut = 0, frappe = false, haute = false, zone = 'start', souffle = 6, blanc = false;
 
+  const auRang = (): Vec2 => ({ x: borne(w.player.pos.x, queue(m.index), m.at.x + 1100), y: 206 }); // là où la file passe au plus près de lui
   const son = (id: Parameters<World['audio']['sfx']>[0], at: Vec2, gain = 1, rate = 1) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); };
   const dx = () => m.at.x - masse(0).x, bute = () => m.index === BUTE && !w.flags.at_aig, bout = () => m.index >= CRANS;
 
@@ -40,15 +41,15 @@ export default function attelage(): Level {
 
   // ───── un pas ─────
   function tendre() {
-    const libre = !m.held && !bout(), pos = w.player.pos; file.tous(libre ? 'tire' : 'force'); sursaut = 0; son('chain', { x: borne(pos.x, m.at.x + 90, m.at.x + 900), y: 206 }, 1, .72); son('rope', { x: borne(pos.x, queue(m.index), m.at.x + 900), y: 206 }, .7, .6);
+    file.tous(m.held || bout() ? 'force' : 'tire'); sursaut = 0; son('chaines_tendues', { x: borne(w.player.pos.x, m.at.x + 90, m.at.x + 900), y: 206 });
   }
-  function glisser() { son('bronze_slide', m.at, 1, .7); son('beam', m.at, .8, .55); w.camera.shake(1.6, PAS_S); w.input.rumble(.35, 0, 900); }
+  function glisser() { son('masse_glisse', m.at); son('foule_pas', auRang()); w.camera.shake(1.6, PAS_S); w.input.rumble(.35, 0, 900); }
   function arreter(i: number) {
-    w.flags.at_cran = i; son('gate', m.at, .8, .6); if (loin(m.at, w.player.pos) < 380) w.camera.shake(3, .3); for (let k = -4; k <= 4; k++) w.burst('dust', { x: m.at.x + k * 22, y: m.at.y + 2, z: 2 }, 2); ecraser(); if (w.shade(w.player.pos) > .9) reprise(ici()); else replacer();
+    w.flags.at_cran = i; son('masse_arrete', m.at); if (loin(m.at, w.player.pos) < 380) w.camera.shake(3, .3); for (let k = -4; k <= 4; k++) w.burst('dust', { x: m.at.x + k * 22, y: m.at.y + 2, z: 2 }, 2); ecraser(); if (w.shade(w.player.pos) > .9) reprise(ici()); else replacer();
   }
   /** Rien ne bouge. Si c'est l'aiguille, la tringle en tremble jusqu'au levier. */
   function* buter(): Script {
-    son('iron_bend', { x: m.at.x + 92, y: 206 }, 1, .7); w.camera.shake(2, .9); if (!bute()) return;
+    son('masse_retenue', { x: m.at.x + 92, y: 206 }); w.camera.shake(2, .9); if (!bute()) return;
     // la première fois, la vue suit le choc : du bronze à la tringle, et de la tringle au levier
     const loin = !w.flags.at_bute && Math.abs(w.player.pos.x - AIGUILLE.levier.x) > 150; w.flags.at_bute = 1; if (loin) { w.camera.focus = { x: AIGUILLE.x + 150, y: BANDE.vue + 135 }; yield .5; }
     yield* pendant(.9, k => { const x = AIGUILLE.x + 26 + (AIGUILLE.levier.x - AIGUILLE.x - 26) * k; if (Math.random() < .55) w.burst('spark', { x, y: AIGUILLE.tringle, z: 4 }, 1); }); son('gate', AIGUILLE.levier, .6, 1.5); yield* pendant(.5, k => { levier.x = AIGUILLE.levier.x + Math.sin(k * 40) * 1.6 * (1 - k); }); levier.x = AIGUILLE.levier.x; if (loin) { yield 1; w.camera.focus = null; }
@@ -139,7 +140,7 @@ export default function attelage(): Level {
       m.held = bute(); sprite.x = m.at.x + (m.effort > .3 && (m.held || bout()) ? Math.round(Math.sin(t * 60) * .6) : 0); sprite.y = m.at.y; sursaut = Math.max(0, sursaut - dt); file.update(dt, Math.max(m.effort, sursaut * .6), dx()); w.setBlock('file', ombreFile(dx(), n)); gardes.update(dt); place.x = petit(0).x + dx(); place.y = petit(0).y;
       vides.forEach((s, i) => { const h = file.hommes[i]!, a = file.attache(i); s.x = a.x - 14; s.alpha = h.parti || (h.pose === 'detele' && h.t > SANGLE.lache) || (h.pose === 'rattele' && h.t < SANGLE.prend) ? 1 : 0; }); regarder(); veiller(dt);
       // en haut pour la première fois : personne ne tire. Une écaille tombe du sommet, le bronze tinte à peine, et mille chaînes se tendent
-      if (!w.flags.at_vu && q.y < 340 && !p.frozen && (eclat -= dt) <= 0) { eclat = 15; w.run((function* (): Script { const x = m.at.x + 34; yield* pendant(.75, k => { w.burst('ash', { x: x + 34 * k, y: 208, z: 190 - 172 * k * k }, 1); }); son('touch', { x, y: 206 }, .9, 1.5); son('watcher_toll', { x, y: 206 }, .5, 1.7); w.ping({ x, y: 208, z: 18 }, .5); if (m.moving) return; yield .15; file.tous('force', .3); son('chain', { x: x + 90, y: 206 }, .6, .8); yield* pendant(1.1, k => { sursaut = Math.sin(Math.PI * k) * .9; }); })()); }
+      if (!w.flags.at_vu && q.y < 340 && !p.frozen && (eclat -= dt) <= 0) { eclat = 15; w.run((function* (): Script { const x = m.at.x + 34; yield* pendant(.75, k => { w.burst('ash', { x: x + 34 * k, y: 208, z: 190 - 172 * k * k }, 1); }); son('touch', { x, y: 206 }, .9, 1.5); son('watcher_toll', { x, y: 206 }, .5, 1.7); w.ping({ x, y: 208, z: 18 }, .5); if (m.moving) return; yield .15; file.tous('force', .3); son('chaines_tendues', { x: x + 90, y: 206 }, .5, .94); yield* pendant(1.1, k => { sursaut = Math.sin(Math.PI * k) * .9; }); })()); }
       if (zone === 'start' && q.y < 300 && !p.frozen) { reprise('masse'); if (!w.flags.at_vu) w.run(grandeur()); } if (zone === 'masse' && q.x > queue(m.index) + 26 && w.shade(q) > .95 && !p.frozen) reprise('file');
       // sa longe est en travers : on marche dessus, il le sent
       const c = Math.sign(q.x - LONGE.reduce((a, b) => (Math.abs(b.y - q.y) < Math.abs(a.y - q.y) ? b : a)).x); if (c && cote && c !== cote && t - longe > 2.4) { longe = t; son('rope', { x: q.x, y: q.y }, .8, .9); if (w.flags.vieil_eteigneur !== 1) w.run((function* (): Script { yield* pendant(.5, k => { corps.x = VIEUX.x - Math.round(1.4 * Math.sin(Math.PI * k)); }); corps.x = VIEUX.x; })()); } if (c) cote = c;

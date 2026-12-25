@@ -92,6 +92,8 @@ export const BANK: Record<SfxId, Mix> = {
   plank_fall: m('monde', -1, { vary: 1, poly: 4, wet: .5, reach: 300, rank: 2 }), applause_below: m('monde', -1, { reach: 420 }),
   // l'autre côté des murs : aucune musique pour couvrir, tout y est posé bas
   rails_loin: m('monde', -2, { vary: .5, poly: 1, wet: .3, reach: 900, rank: 0 }), mille_volets: m('devant', -3, { poly: 1, rank: 2 }), grille_claque: m('monde', -1, { poly: 1, wet: .5, reach: 420, rank: 2 }), craie: m('devant', -2, { vary: 1, poly: 1, wet: .12 }), ombres_plongent: m('devant', -1, { vary: .4, poly: 2, rank: 2 }), mains_prises: m('monde', 0, { poly: 1, wet: .12, reach: 200, rank: 2 }), door_push: m('monde', 0, { vary: .4, poly: 1, wet: .2, reach: 220, rank: 2 }),
+  // un pas de la masse : entendu de toute la plaine, jamais net
+  chaines_tendues: m('monde', 1, { vary: .3, poly: 1, wet: .3, reach: 460, rank: 2 }), masse_glisse: m('monde', -1, { vary: .2, poly: 1, wet: .3, reach: 620, rank: 2 }), masse_arrete: m('monde', 2, { vary: .2, poly: 1, wet: .4, reach: 720, rank: 2 }), masse_retenue: m('monde', 0, { vary: .2, poly: 1, wet: .3, reach: 560, rank: 2 }), foule_pas: m('monde', 0, { vary: .3, poly: 1, wet: .25, reach: 420, rank: 1 }), foule_souffle: m('monde', 1, { vary: .2, poly: 1, wet: .3, reach: 460, rank: 2 }),
   // le soleil prévient sans couvrir les pas, qui disent où l'on est
   sun_pale: m('devant', -1), sun_fade: m('devant', -2, { vary: .4, poly: 1, rank: 2 }), sun_wake: m('devant', -5, { vary: .4, poly: 1 }),
   chiffon: m('monde', 0, { vary: 1, poly: 1, wet: .1, reach: 190 }), foule_ombres: m('devant', 0, { poly: 1, rank: 2 }),

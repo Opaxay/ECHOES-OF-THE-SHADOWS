@@ -8,6 +8,7 @@ import { PORTE_X, chargerPieces, empreinte } from './seuil.dessins';
 import { MERE_X, echos, joue, pendant } from './seuil.echos';
 import { Mere, type Vu } from './seuil.mere';
 import { HAUTEURS, LUMIERES_VOLETS, PLAN, SEUIL, SOLEIL_PORTE } from './seuil.room';
+import { OBJETS } from '../world/traces';
 
 const S = SEUIL.spawn, MUR = PLAN.mur, PAS = 1 / 60, HAUT = PLAN.murHaut;
 /** Hauteur debout des objets, à plat dans la lumière ; suffit pour savoir où tombe leur ombre. */
@@ -135,6 +136,8 @@ export default function seuil(): Level {
     for (const q of w.objects.filter(q => TAILLE[q.model as ItemId] && Math.hypot(q.pos.x - at.x, q.pos.y - at.y) < 14)) w.removeObject(q.uid);
     w.audio.sfx('cape', { ...at, gain: .6, rate: .85 }); w.crow(pres, { z, perched: true, carrying: id, seconds: .3 });
   }
+  /** Ce qui reste par terre ici y sera encore la prochaine fois qu'il poussera cette porte (src/levels/foyer.dedans.ts). */
+  const laisser = () => { for (const o of w.objects) { const i = OBJETS.indexOf(o.model as ItemId); if (i >= 0) w.trace('reste_seuil', [i, o.pos.x, o.pos.y, o.pos.z, o.yaw, o.flip]); } };
   /** Le vieux coffre : le manteau de l'hiver suivant. Il n'a jamais servi. */
   function coffre() {
     const c = S.coffre!; w.flags.seuil_coffre = 1; w.audio.sfx('gate', { ...c, gain: .35, rate: 1.5 }); w.burst('dust', { ...c, z: PLAN.coffre.z + 2 }, 12); apportes.add('manteau');
@@ -247,7 +250,7 @@ export default function seuil(): Level {
       guetter(dt); if (!f.seuil_vue && p.x > 448 && !w.inEcho && !occupe) w.run(voir());
       point('coffre').enabled = !f.seuil && !f.seuil_fuite && !f.seuil_coffre && !w.player.bag.includes('manteau') && !w.objects.some(o => o.model === 'manteau');
       point('volets').enabled = !f.seuil;
-      if (f.seuil && !occupe && !sorti && p.y < MUR + 16 && Math.abs(p.x - PORTE_X) < 24 && w.input.move.y < -.3) { sorti = true; w.audio.loop('vent', 'wind', { x: PORTE_X, y: MUR, gain: 1.4 }); w.audio.sfx('step_stone', { x: PORTE_X, y: MUR, gain: 1.2 }); w.goto('dehors', 'porte'); }
+      if (f.seuil && !occupe && !sorti && p.y < MUR + 16 && Math.abs(p.x - PORTE_X) < 24 && w.input.move.y < -.3) { sorti = true; w.audio.loop('vent', 'wind', { x: PORTE_X, y: MUR, gain: 1.4 }); w.audio.sfx('step_stone', { x: PORTE_X, y: MUR, gain: 1.2 }); laisser(); w.goto('dehors', 'porte'); }
     },
     onUse(_, id) {
       if (occupe || w.inEcho) return;

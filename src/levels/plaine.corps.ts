@@ -10,12 +10,17 @@ export interface Decoupe { w: number; h: number; ax: number; ay: number; /** 1 =
 export const vierge = (w: number, h: number, ax: number): Decoupe => ({ w, h, ax, ay: h, noir: new Uint8Array(w * h), oeil: new Float32Array(w * h) });
 const V = { w: 480, h: 270, x: 240, y: 200 }, toile = new Uint8ClampedArray(V.w * V.h * 4);
 
-/** L'image de cette marionnette telle qu'elle est maintenant, seule sur un fond vide. `serre` 0..1 : vue de tranche, un papier qui tourne. */
-export function decouper(p: Puppet, serre = 1): Decoupe {
-  peindre({ cam: { x: 0, y: 0 }, puppets: [{ ...p, x: V.x, z: 0, screenId: '' }], screens: [{ id: '', y: V.y, x0: 0, x1: V.w, z0: 0, z1: V.y }], time: 0 }, toile);
+/** L'image de cette marionnette dans cette pose, seule sur un fond vide. */
+export const decouper = (p: Puppet): Decoupe => relever({ ...p, x: V.x, z: 0, screenId: '' });
+/** La marionnette elle-même, à cet instant de sa vie : ce qui pend et ce qui traîne sont là où son ombre les montre. */
+export function saisir(p: Puppet, eyes: number): Decoupe {
+  const garde = { ...p }; Object.assign(p, { x: V.x, z: 0, screenId: '', floor: undefined, echo: undefined, alpha: 1, eyes }); const d = relever(p); Object.assign(p, garde); return d;
+}
+function relever(p: Puppet): Decoupe {
+  peindre({ cam: { x: 0, y: 0 }, puppets: [p], screens: [{ id: '', y: V.y, x0: 0, x1: V.w, z0: 0, z1: V.y }], time: 0 }, toile);
   let x0 = V.w, x1 = 0, y0 = V.h; for (let y = 0; y < V.y; y++) for (let x = 0; x < V.w; x++) if (toile[(y * V.w + x) * 4]! > 90) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; }
-  const g = Math.max(1, Math.ceil((V.x - x0) * serre)), d = Math.max(1, Math.ceil((x1 + 1 - V.x) * serre)), w = g + d, h = Math.max(1, V.y - y0), noir = new Uint8Array(w * h), oeil = new Float32Array(w * h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = ((y0 + y) * V.w + Math.round(V.x + (x + .5 - g) / serre - .5)) * 4; if (toile[i]! > 110) { noir[y * w + x] = 1; oeil[y * w + x] = toile[i + 1]! / 255; } }
+  const g = Math.max(1, V.x - x0), d = Math.max(1, x1 + 1 - V.x), w = g + d, h = Math.max(1, V.y - y0), noir = new Uint8Array(w * h), oeil = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = ((y0 + y) * V.w + V.x + x - g) * 4; if (toile[i]! > 110) { noir[y * w + x] = 1; oeil[y * w + x] = toile[i + 1]! / 255; } }
   return { w, h, ax: g, ay: h, noir, oeil };
 }
 /** Ce qu'on emporte quand on ne revient pas : noir comme le reste, seule la forme parle. */
@@ -60,7 +65,7 @@ export function profil(d: Decoupe, n = 9): (readonly [number, number, number])[]
   return Array.from({ length: n }, (_, i) => { const y0 = d.h - 1 - Math.floor((d.h - 1) * i / (n - 1)); let g = 0, r = 0; for (let y = Math.max(0, y0 - 2); y <= Math.min(d.h - 1, y0 + 2); y++) for (let x = 0; x < d.w; x++) if (d.noir[y * d.w + x]) { g = Math.max(g, d.ax - x); r = Math.max(r, x - d.ax + 1); } return [i / (n - 1), g, r] as const; });
 }
 /** L'image d'un corps, avec ce qu'il porte dans le dos : `chose`, dont le haut est au point (u, v) depuis ses pieds. */
-export function corps(d: Decoupe, o: { chose?: Chose; u?: number; v?: number; /** 0..1 : largeur apparente de la chose, quand il tourne */ large?: number } = {}): Frame {
+export function corps(d: Decoupe, o: { chose?: Chose; u?: number; v?: number; /** 0..1 : largeur apparente de la chose, quand il tourne */ large?: number; /** px vers la droite à chaque ligne : ce qui pend se balance */ penche?: number } = {}): Frame {
   const m = 14, w = d.w + m * 2, h = d.h + 6, n = w * h * 4, s: Surface = { albedo: { w, h, data: new Uint8ClampedArray(n) }, geo: { w, h, data: new Uint8ClampedArray(n) }, mat: { w, h, data: new Uint8ClampedArray(n) } }, ax = d.ax + m, ay = h;
   const la = (x: number, y: number) => x >= 0 && y >= 0 && x < d.w && y < d.h && d.noir[y * d.w + x] === 1;
   // un jour entre deux bretelles n'est pas un trou : on ne voit pas au travers de lui
@@ -72,7 +77,7 @@ export function corps(d: Decoupe, o: { chose?: Chose; u?: number; v?: number; /*
   }
   if (o.chose) CHOSES[o.chose].forEach((l, j) => {
     const W = Math.max(1, Math.round(l.length * (o.large ?? 1))); for (let k = 0; k < W; k++) {
-      const c = TEINTES[l[Math.floor((k + .5) / W * l.length)]!]; if (!c) continue; const x = ax + Math.round(o.u ?? 0) - (W >> 1) + k, y = ay - Math.round(o.v ?? 24) + j, i = (y * w + x) * 4; if (x < 0 || y < 0 || x >= w || y >= h) continue;
+      const c = TEINTES[l[Math.floor((k + .5) / W * l.length)]!]; if (!c) continue; const x = ax + Math.round((o.u ?? 0) + j * (o.penche ?? 0)) - (W >> 1) + k, y = ay - Math.round(o.v ?? 24) + j, i = (y * w + x) * 4; if (x < 0 || y < 0 || x >= w || y >= h) continue;
       s.albedo.data.set([c[0], c[1], c[2], 255], i); s.geo.data.set([128 + (k < 2 ? -50 : k > W - 3 ? 50 : 0), j < 2 ? 210 : 150, h - y, 255], i); s.mat.data.set([(c[3] ?? .16) * 200, 0, 0, 255], i);
     }
   });

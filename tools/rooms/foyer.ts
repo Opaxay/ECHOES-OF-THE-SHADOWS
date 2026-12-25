@@ -70,6 +70,10 @@ function maison(d: Bande) {
   for (let z = 1; z < 14; z++) for (let x = x0; x < x1; x++) d.shade(x, N - H + 10 + z, .5 + z * .035); // sous le débord
   const R = rng(66); lierre(d, x0 + 3, 116, 84, R, N); lierre(d, x0 + 14, 120, 46, R, N); lierre(d, C + 82, 118, 70, R, N); mousse(d, x0, x1, u => 5 + 5 * noise(u * .06, 3, 2), N);
 }
+/** Appui, cadre, lierre et mousse rentrent dans le plan du mur : vu de dessus, le moteur les confondrait avec l'avant-toit et en ferait des colonnes d'ombre (src/render/relief.ts). */
+function aplanir(d: Bande) {
+  const g = d.s.geo.data; for (let y = N - P.toit; y < N + 2; y++) for (let x = 0; x < P.w; x++) { const i = (y * d.w + x) * 4 + 2, z = g[i]!, dy = y + z - N; if (z > 2 && z < (x < P.angle ? 37 : P.toit - 4) && dy > 0 && dy < 7) g[i] = Math.max(0, z - dy); }
+}
 /** Ce que la porte a reçu, vu du côté où l'on frappe. */
 function coups(d: Bande) {
   // tout en bas, de petites mains noires, de plus en plus basses
@@ -97,6 +101,7 @@ function terrasse(d: Bande) {
   const W = T0.w, objets = new Deco(W, T0.h), mur = new Deco(W, T0.h); restes(objets); balustrade(mur, rng(8)); const seuil = (T0.seuil.x0 + T0.seuil.x1) / 2, dx = C + seuil - W;
   for (const r of RESTES) if (r.x < 520) d.colle(objets.s, r.x - 12, T0.nord - 30, 32, 40, dx + W - r.x - 20, Q.y - 7 - 6 - 30, { miroir: true });
   d.colle(mur.s, T0.x0, T0.nord - 26, 480, 40, dx + W - T0.x0 - 480, Q.y - 26, { miroir: true, ok: (_x, y) => y < T0.nord + 1 });
+  d.colle(mur.s, T0.x0 + 72, T0.nord - 26, 52, 40, dx + W - T0.x0, Q.y - 26, { miroir: true, ok: (_x, y) => y < T0.nord + 1 });
   // en dessous : le mur qui porte la maison, et la ville qui l'éclaire
   d.masonry(0, P.w, P.h, P.h - Q.y - 1, { ...E.pierre, screen: 0 }, rng(88), { brickW: 26, brickH: 11, base: .42 });
   for (let y = Q.y + 1; y < P.h; y++) for (let x = 0; x < P.w; x++) { d.s.geo.data[(y * d.w + x) * 4 + 2] = 0; d.shade(x, y, clamp01(1.05 - (y - Q.y) / 70)); }
@@ -115,7 +120,7 @@ function ouverte(d: Bande) {
 function composer(o: { volets?: boolean; trappe?: boolean; ouverte?: boolean } = {}): Bande {
   const d = new Bande(P.w, P.h), s = peindre({ voletsFermes: !o.volets }); salle(s, !!o.volets, !!o.trappe);
   for (let y = S.h; y < P.h; y++) for (let x = 0; x < P.w; x++) d.put(x, y, NUIT, .1, 0, 0, 0);
-  jardin(d); maison(d); coups(d); terrasse(d); if (o.ouverte) ouverte(d); d.stamp(s.s, 0, 0); return d;
+  jardin(d); maison(d); aplanir(d); coups(d); terrasse(d); if (o.ouverte) ouverte(d); d.stamp(s.s, 0, 0); return d;
 }
 const base = composer(); saveSurface(base.s, join(OUT, 'foyer'));
 for (const nom of ['volets', 'trappe', 'ouverte'] as const) { const p = piece(base.s, composer({ [nom]: true }).s); saveSurface(p.surface, join(OUT, `foyer.${nom}`)); console.log(nom, p.x, p.y, p.surface.albedo.w, p.surface.albedo.h); }

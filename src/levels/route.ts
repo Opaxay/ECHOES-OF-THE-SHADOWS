@@ -61,7 +61,7 @@ export default function route(): Level {
     const p = w.player, g = gens.geant; abri = 'vient'; p.frozen = true; yield () => g.face; yield .5;
     const de = { ...g.at }, a = { x: p.pos.x - 37, y: p.pos.y - 3 }, l = Math.hypot(a.x - de.x, a.y - de.y), n = Math.max(1, Math.round(l / 40)); g.joue('marche');
     for (let i = 0; i < n; i++) { yield* pendant(.9, k => { g.at.x = de.x + (a.x - de.x) * (i + lisse(k)) / n; g.at.y = de.y + (a.y - de.y) * (i + lisse(k)) / n; }); son('watcher_step', g.at, .5); }
-    g.joue('voile'); yield 2.4; p.helmet = true; yield .7; w.sunHurts = 0; abri = 'dessous'; dernier = { ...g.at }; pas = 0; appel = 1.4; p.frozen = false;
+    if (g.cap < 0) g.joue('volte_voile', 1); else g.joue('voile'); yield 2.4; p.helmet = true; yield .7; w.sunHurts = 0; abri = 'dessous'; dernier = { ...g.at }; pas = 0; appel = 1.4; p.frozen = false;
   }
   function dessous(dt: number) {
     const p = w.player.pos, g = gens.geant, x = g.at.x, y = g.at.y, k = 1 - Math.exp(-5 * dt); g.at.x += (p.x - 37 - x) * k; g.at.y += (p.y - 4 - y) * k; const v = Math.hypot(g.at.x - x, g.at.y - y) / dt, anim = v > 14 ? 'marche' : 'debout'; if (g.puppet.anim !== anim) g.joue(anim);

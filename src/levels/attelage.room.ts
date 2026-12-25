@@ -2,7 +2,7 @@
  * LE GRAND ÉTEIGNOIR. Une seule crête, tout en long ; au sud-ouest, un couloir d'herbe où l'ombre de la masse descend vers nous. Le peintre (tools/rooms/attelage.ts) et le jeu lisent ces cotes.
  * Pays commun à l'épisode (soleil, éventail des ombres, sol) : plaine.ts, à lire d'abord.
  *
- * TOUT SE COMPTE DEPUIS LA MASSE. Elle a CRANS arrêts, à PAS px l'un de l'autre ; la file est attachée devant elle et avance du même pas : `masse(cran)`, `homme(cran, i)`.
+ * TOUT SE COMPTE DEPUIS LA MASSE, en tirées de PAS px : 0 au départ, CRANS au bout. Elle ne se repose qu'aux ARRETS ; la file est attachée devant elle et avance du même pas : `masse(cran)`, `homme(cran, i)`.
  * Le soleil est le seul mur : rien d'autre ne barre la plaine.
  */
 import type { Occluder, RoomDef, Vec2 } from '../core/types';
@@ -18,8 +18,13 @@ export const crete = (x: number) => Math.round(170 + 3.6 * Math.sin(x * .0086 + 
 export const grosseur = (x: number) => .46 + .24 * Math.max(0, Math.min(1, (x - 240) / 1600));
 
 // ───────────────────────── LA MASSE ─────────────────────────
-/** px par coup de cloche ; dernier arrêt ; celui où l'aiguille l'arrête tant qu'elle est de travers. */
+/** px par tirée ; la dernière ; celle où l'aiguille l'arrête tant qu'elle est de travers. */
 export const PAS = 56, CRANS = 7, BUTE = 3;
+/** Où un coup de cloche la mène : 1, 2, 1 puis 3 tirées d'affilée. Chaque arrêt demande autre chose (attelage.gardes.ts), et le dernier pas est le plus grand. */
+export const ARRETS: readonly number[] = [0, 1, BUTE, 4, CRANS];
+export const suivant = (cran: number) => ARRETS.find(a => a > cran) ?? CRANS;
+/** Une partie gardée quand elle s'arrêtait partout, ou abîmée : l'arrêt juste avant ; jamais au-delà de l'aiguille si elle est de travers. */
+export const arret = (cran: number, droite: boolean) => { const c = Math.min(Number.isFinite(cran) ? cran : 0, droite ? CRANS : BUTE); return [...ARRETS].reverse().find(a => a <= c) ?? 0; };
 export const RAIL = { nord: 188, sud: 206 };
 /** Le bord avant de sa lèvre touche presque le sol, juste devant le rail sud. */
 export const masse = (cran: number): Vec2 => ({ x: 330 + PAS * cran, y: 209 });

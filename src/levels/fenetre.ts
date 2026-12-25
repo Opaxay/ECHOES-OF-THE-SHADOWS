@@ -56,8 +56,8 @@ export default function fenetre(): Level {
     const p = w.player.pos, dx = elle.x - p.x, dy = elle.y - p.y, r = Math.hypot(dx / LAISSE.x, dy / LAISSE.y); if (r > 1) { elle.x = p.x + dx / r; elle.y = p.y + dy / r; }
     const d = Math.hypot(elle.x - p.x, elle.y - p.y), beat = 2.4 * borne((d - 12) / 138); if (d < 11 && d > .1) { p.x = elle.x + (p.x - elle.x) / d * 11; p.y = elle.y + (p.y - elle.y) / d * 11; }
     w.audio.loop('soleil', 'note', { x: elle.x, y: elle.y, gain: 1, beat }); suivre();
-    // pour qui n'entend pas : une braise qui bat au même pas que la note, et qui ne tremble plus quand on la touche
-    bat += dt * beat; const pres = borne(1 - (d - 14) / 90), onde = .5 + .5 * Math.cos(bat * Math.PI * 2), k = (.19 + .5 * pres ** 1.6) * (1 - .5 * borne(beat / 1.2) * onde) * (1 - .8 * cache()); w.warm = { pos: { x: elle.x, y: elle.y, z: 20 }, r: 5 + 7 * pres, k };
+    // pour qui n'entend pas : une braise qui bat au même pas que la note, et qui ne tremble plus quand on la touche. Sous .28 l'image n'en garde rien : au plus loin elle bat autour de ce seuil
+    bat += dt * beat; const pres = borne(1 - (d - 14) / 90), onde = .5 + .5 * Math.cos(bat * Math.PI * 2), k = (.38 + .4 * pres ** 1.6) * (1 - .5 * borne(beat / 1.2) * onde) * (1 - .8 * cache()); w.warm = { pos: { x: elle.x, y: elle.y, z: 20 }, r: 5 + 7 * pres, k };
   }
   function relever() {
     const p = w.player, d = Math.hypot(elle.x - p.pos.x, elle.y - p.pos.y); w.warm = null; w.audio.loop('soleil', 'note', null); p.vel = { x: 0, y: 0 };
@@ -85,7 +85,7 @@ export default function fenetre(): Level {
     const c = a.chiffon * cache(), vif = .86 + .08 * Math.sin(t * 7.3) + .06 * Math.sin(t * 11.9 + 1), f = a.flamme; feu.intensity = 1.2 * f * (1 - .66 * c); chiffon.frame = CHIFFON[Math.round(borne(passe() + .05 * (1 + Math.sin(t * 1.7))) * 15)]!; chiffon.alpha = a.chiffon;
     feuille.frame = FEUILLE[Math.round(borne(vif * f * (1 - .75 * c)) * 7)]!; feuille.alpha = ombre.alpha = a.feuille; feuille.z = CADRE.appui - 1 + 9 * (1 - a.feuille); nue.frame = NUE[Math.floor(t * 9) % 3]!; nue.alpha = f * (1 - a.feuille); if (lampe) lampe.alpha = a.lanterne;
     if (mere) { const { p, s, vues } = mere, cle = p.anim + Math.round(p.animTime * 10); let v = vues.get(cle); if (!v) vues.set(cle, v = image(p)); s.frame = v; s.alpha = p.alpha = w.inEcho ? 0 : 1; }
-    if (dans && !w.inEcho) { dans = false; vu = true; w.checkpoint('echo'); } if (w.inEcho) dans = true;
+    if (dans && !w.inEcho) { dans = false; vu = true; if (lue) w.checkpoint('echo'); /* sonné avant d'avoir lu : la reprise ne doit pas compter la feuille pour lue */ } if (w.inEcho) dans = true;
     appui.enabled = !occupe && !w.inEcho && !w.player.frozen; if (!occupe && !w.inEcho && oiseau >= 0 && (oiseau += dt) > 9) { oiseau = -1; w.crow({ x: CADRE.x + 24, y: CADRE.y }, { z: CADRE.h, seconds: 1e4 }); }
   }
   function* aller(to: Vec2, vite = 40): Script { const p = w.player, de = { ...p.pos }, d = Math.hypot(to.x - de.x, to.y - de.y); if (d > 2) { p.facing = Math.abs(to.x - de.x) > Math.abs(to.y - de.y) ? (to.x > de.x ? 'e' : 'w') : to.y > de.y ? 's' : 'n'; p.anim = 'walk'; yield* pendant(d / vite, k => { p.pos.x = de.x + (to.x - de.x) * k; p.pos.y = de.y + (to.y - de.y) * k; }); } p.anim = null; p.facing = 'n'; }
@@ -95,7 +95,7 @@ export default function fenetre(): Level {
     const p = w.player; occupe = p.frozen = true; yield* aller({ x: CADRE.x + 3, y: CADRE.y + 10 }); yield .3; p.anim = 'push_rotate'; yield .35; son('page_tourne', FLAMME, .5, 1.1); yield* pendant(.4, k => { a.feuille = 1 - k; }); p.anim = null;
     // un instant, l'herbe verte est à nu
     yield* aller({ x: CADRE.x + 24, y: CADRE.y + 34 }); p.facing = 'w'; yield 1.1; p.anim = 'kneel'; yield .7; yield* livre.joue(); yield .5; p.anim = null; yield .6;
-    yield* aller({ x: CADRE.x + 3, y: CADRE.y + 10 }); p.anim = 'push_rotate'; yield .35; yield* pendant(.4, k => { a.feuille = k; }); p.anim = null; yield .4; yield* aller(S.fenetre!); lue = true; occupe = p.frozen = false; w.checkpoint('page');
+    yield* aller({ x: CADRE.x + 3, y: CADRE.y + 10 }); p.anim = 'push_rotate'; yield .35; yield* pendant(.4, k => { a.feuille = k; }); p.anim = null; yield .4; yield* aller(S.fenetre!); lue = true; occupe = p.frozen = false; w.checkpoint(vu ? 'echo' : 'page');
   }
   function* prendre(): Script {
     const p = w.player; occupe = p.frozen = true; w.audio.hush?.({ depth: 1, fade: 1.2, keep: ['heart', 'lantern_take', 'foule_ombres'] }); yield* aller({ x: CADRE.x - 2, y: CADRE.y + 8 }, 30); yield .8; p.anim = 'saisit'; yield MAIN; son('lantern_take', FLAMME, .5, .9);

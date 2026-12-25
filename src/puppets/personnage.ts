@@ -49,6 +49,8 @@ export interface Personnage<S = unknown> {
   points?(s: S, i: Instant): Record<string, P>;
   /** le geste joué pour de bon quand il dépend de `forme` ; `avant` : la forme d'avant */
   variante?(nom: string, forme: number, avant: number): string;
+  /** il a de l'épaisseur : ses angles (0 de profil, 180 de l'autre côté), ses décalages dans l'image, et ce qui pend dans l'image. De quoi changer `facing` sans que rien ne bouge à l'écran. */
+  volte?: { angles: readonly string[]; cotes: readonly string[]; chaines: readonly string[] };
   /** dessiné couché, la tête derrière : `facing` dit alors de quel côté est la tête */
   envers?: boolean;
   /** rend l'évènement 'souffle' au début de chaque expiration */

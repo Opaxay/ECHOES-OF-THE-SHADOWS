@@ -9,12 +9,12 @@ type Load = ItemId | 'bronze';
 export class Crow {
   alive = false; state: 'in' | 'sit' | 'out' = 'in'; t = 0; phase = 0;
   x = 0; y = 0; z = 0; facing: 1 | -1 = 1; carrying: Load | null = null; clip = 'fly';
-  private from = { x: 0, y: 0, z: 0 }; private to = { x: 0, y: 0, z: 0 }; private stay = 4; private flap = 0; private look = 0; private drop = false; private fly = 1.6;
+  private from = { x: 0, y: 0, z: 0 }; private to = { x: 0, y: 0, z: 0 }; private stay = 4; private flap = 0; private look = 0; private drop = false; private vanish = false; private fly = 1.6;
   constructor(private w: GameWorld) {}
   clear() { this.alive = false; }
 
-  summon(at: Vec2, o: { carrying?: Load; seconds?: number; z?: number; perched?: boolean; drop?: boolean }) {
-    const c = this.w.cameraPos, left = at.x - c.x > 240; this.alive = true; this.t = 0; this.phase = 0; this.carrying = o.carrying ?? null; this.stay = o.seconds ?? 4; this.drop = o.drop ?? false;
+  summon(at: Vec2, o: { carrying?: Load; seconds?: number; z?: number; perched?: boolean; drop?: boolean; vanish?: boolean }) {
+    const c = this.w.cameraPos, left = at.x - c.x > 240; this.alive = true; this.t = 0; this.phase = 0; this.carrying = o.carrying ?? null; this.stay = o.seconds ?? 4; this.drop = o.drop ?? false; this.vanish = o.vanish ?? false;
     this.to = { x: at.x, y: at.y, z: o.z ?? 0 };
     // il vient du côté le plus proche du bord : le trajet reste court et bien visible
     this.from = { x: left ? c.x + 510 : c.x - 30, y: at.y + 6, z: this.to.z + 120 }; this.fly = Math.max(1, Math.hypot(this.from.x - at.x, 120) / 190);
@@ -43,6 +43,7 @@ export class Crow {
     if (this.clip === 'fly') { this.flap -= dt; if (this.flap < 0) { this.flap = T.flap; w.sfx('crow_wings', this, { gain: .35 }); } }
     if (k < 1) return;
     if (this.state === 'out') { this.alive = false; return; }
+    if (this.vanish) { this.alive = false; return; }
     this.state = 'sit'; this.t = 0; Object.assign(this, this.to); show('idle');
   }
 }

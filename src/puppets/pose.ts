@@ -27,6 +27,8 @@ export interface Anim {
   /** raccord par défaut en secondes : court pour un sursaut, long pour un abandon */
   fondu?: number;
   evts?: Evenement[];
+  /** demi-tour de tout le corps, à lancer en retournant `facing` : la première clé est l'ancien profil vu du nouveau côté (`Personnage.volte`) */
+  volte?: boolean;
   jeu: Jeu;
 }
 

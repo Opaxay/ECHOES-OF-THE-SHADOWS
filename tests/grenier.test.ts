@@ -48,6 +48,11 @@ describe('le grenier', { timeout: 120_000 }, () => {
     const { w, r, g, input } = start('rangs'); g.auBord(); r.until(() => { const f = g.flamme(); return !!f && f.x > 200 && g.dir() > 0; }, 70); input.injectMove({ x: 1, y: 0 }); r.wait(1.4); input.injectMove({ x: 0, y: 0 }); expect(w.player.pos.x).toBeGreaterThan(150); r.ring(); r.wait(5); expect(w.player.pos.x).toBeLessThan(130); expect(g.flamme()!.x).toBeLessThan(230);
   });
   it('avec la lampe qui rentre, on rentre aussi', () => { const { g, r } = start('rangs'); expect(g.traverser(false)).toBe(true); expect(g.rentrer()).toBe(true); r.wait(1); expect(g.traverser()).toBe(true); });
+  it('qui est resté de l\'autre côté ne l\'attend pas tout un tour ; qui repart avec elle fait tout le chemin', () => {
+    const p = start('est'), { w, r, g } = p, elle = () => w.rondes.find(q => q.id === 'veille')!, la = () => Math.abs(elle().at.x - place(P.rang.n).x) < 1; expect(r.until(la, 14)).toBe(true);
+    for (let i = 0; i < 2; i++) { r.until(() => !la(), 10); expect(r.until(la, 20)).toBe(true); } r.ring(); r.wait(1); expect(elle().halted).toBe(false); expect(r.until(la, 40)).toBe(true); r.until(() => elle().dir.x < 0 && elle().at.x < 505, 20); r.ring(); r.wait(2); expect(elle().halted).toBe(false); expect(r.until(la, 40)).toBe(true);
+    expect(g.rentrer()).toBe(true); expect(r.until(() => elle().at.x < 20, 20)).toBe(true);
+  });
   it('trop loin ou trop près d\'elle, on tombe ; avec elle, à toutes les allures, on passe', () => {
     for (const e of [-90, -50, -20, 10, 24]) { const { g } = start('rangs'); expect(g.traverser(false, e), `${e}`).toBe(true); }
     const { g } = start('rangs'); expect(g.traverser(false, -190)).toBe(false);

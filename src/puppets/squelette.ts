@@ -125,4 +125,6 @@ export class Chaine {
     this.pret = true;
   }
   lacher() { this.pret = false; }
+  /** le même, vu de l'autre bord */
+  miroir() { for (const a of [...this.pts, ...this.vit]) a.u = -a.u; }
 }

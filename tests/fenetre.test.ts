@@ -4,7 +4,7 @@ import type { SaveData } from '../src/core/types';
 import { MODELS } from '../src/art/models/index';
 import { createInput } from '../src/input/input';
 import fenetre from '../src/levels/fenetre';
-import { BANDE, CADRE, FENETRE, PLAINE } from '../src/levels/fenetre.room';
+import { BANDE, CADRE, PLAINE } from '../src/levels/fenetre.room';
 import { createWorld } from '../src/world/index';
 import { quietAudio } from '../src/world/quiet';
 import { Robot } from '../src/world/robot';
@@ -68,11 +68,18 @@ describe('la fenêtre', { timeout: 120_000 }, () => {
       if (point === 'fenetre') expect(j.lire()).toBe(true); if (point !== 'echo') { j.r.wait(.6); expect(j.revoir()).toBe(true); } j.r.wait(.6); expect(j.prendre()).toBe(true);
     }
   });
+  it('la cloche ouvre aussi le souvenir, même avant la feuille ; rien n’est perdu', () => {
+    const p = start('page'); p.r.ring(); expect(p.r.until(() => p.w.checkpointId === 'echo', 60)).toBe(true); p.r.wait(1); expect(p.prendre()).toBe(true);
+    const j = start('fenetre'); j.r.ring(); expect(j.r.until(() => j.w.inEcho, 6)).toBe(true); expect(j.r.until(() => !j.w.inEcho, 60)).toBe(true); j.r.wait(1); expect(j.w.checkpointId).toBe('fenetre'); expect(j.revoir()).toBe(true); j.r.wait(.6); expect(j.prendre()).toBe(true);
+  });
   it('quitter le souvenir rend tout, et la lanterne se prend aussi avec sa touche', () => {
     const j = start('page'); j.touche('use'); j.r.wait(7); expect(j.w.inEcho).toBe(true); j.w.leaveEcho(); j.r.wait(1); expect(j.w.inEcho).toBe(false); expect(j.w.lights.some(l => l.id === 'fenetre' && l.intensity > .3)).toBe(true); expect(j.w.lights.some(l => l.id.startsWith('ronde'))).toBe(false);
     j.touche('lantern'); expect(j.r.until(() => j.fins.length > 0, 25)).toBe(true);
   });
-  it('aucun son répété trop tôt ; aucun appui de reprise au soleil', () => {
-    expect(FENETRE.spawn.plaine!.x).toBe(500); const j = start('fenetre'); const dit = (id: string) => j.log.filter(l => l.includes(id)).length; j.r.wait(12); expect(dit('chiffon')).toBeLessThanOrEqual(2);
+  it('sans le son, elle se voit battre même au plus loin', () => {
+    const j = start('plaine'); expect(j.coiffer()).toBe(true); const k: number[] = []; for (let i = 0; i < 120; i++) { j.r.step(); k.push(j.w.warm!.k); } expect(Math.max(...k)).toBeGreaterThan(.34); expect(Math.min(...k)).toBeLessThan(.28);
+  });
+  it('on peut s’arrêter à chaque reprise, et le chiffon ne claque pas en rafale', () => {
+    for (const point of ['start', 'plaine', 'fenetre', 'page', 'echo']) { const j = start(point); j.r.wait(20); expect(j.defaits(), point).toBe(0); expect(j.w.player.frozen, point).toBe(false); expect(j.log.filter(l => l.includes('chiffon')).length, point).toBeLessThanOrEqual(3); }
   });
 });

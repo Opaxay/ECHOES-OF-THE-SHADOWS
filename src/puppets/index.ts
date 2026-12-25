@@ -134,6 +134,11 @@ export function attache(p: Puppet, nom: string): { x: number; z: number } | null
   return o ? { x: p.x + ((e.i.q.x ?? 0) + o.u) * cote(p) * ec, z: p.z + ((e.i.q.dz ?? 0) + o.v) * ec } : null;
 }
 
+/** Il a changé de côté, mais c'est encore la même image : on la redit depuis l'autre bord, et c'est le geste qui fera le tour. */
+function debord(e: Etat, v: NonNullable<Personnage['volte']>) {
+  e.cap = -Math.sign(e.cap); e.q = { ...e.q }; for (const k of v.angles) { e.q[k] = 180 - e.q[k]!; e.vit[k] = -(e.vit[k] ?? 0); } for (const k of v.cotes) { e.q[k] = -e.q[k]!; e.vit[k] = -(e.vit[k] ?? 0); } for (const k of v.chaines) e.c[k]!.miroir();
+}
+
 export function updatePuppet(p: Puppet, dt: number): string[] {
   let e = etats.get(p); if (!e || e.kind !== p.kind) e = naitre(p);
   const def = TROUPE[p.kind], evts: string[] = [], l = liens.get(p); if (l) { l.t += dt; if (!l.mene) suivre(p, l); }
@@ -143,6 +148,7 @@ export function updatePuppet(p: Puppet, dt: number): string[] {
 
   // bascule d'animation ou retour en arrière du temps : on raccorde depuis la pose affichée
   if (e.anim !== nom || p.animTime < e.t - (p.allure === 0 ? 0.5 : 1e-6)) { // à l'arrêt, on peut le parcourir à la main dans les deux sens
+    if (def.volte && e.cap * cote(p) < 0 && (anim?.volte || e.q[def.volte.angles[0]!]! > 90)) debord(e, def.volte);
     const n = cru(def, anim, p.animTime), n2 = cru(def, anim, p.animTime + 1 / 120), nv: PuppetPose = {}; for (const k in n) nv[k] = (n2[k]! - n[k]!) * 120;
     e.inertie.lancer(e.q, e.vit, n, nv, e.fondu ?? anim?.fondu ?? 0.4); e.fondu = undefined; e.anim = nom;
   }

@@ -1,10 +1,10 @@
 /** Ceux de la route qu'on peut appeler : leur corps (une image), leur ombre (une marionnette couchée au sol), et l'abri qu'elle fait. Rien ici ne sait à quoi ils servent : voir route.ts. */
 import type { DrawSprite, Frame, Puppet, PuppetKind, Vec2 } from '../core/types';
-import { attache, setAnim, tournure } from '../puppets/index';
+import { attache, PUPPET_ANIMS, setAnim, tournure, updatePuppet } from '../puppets/index';
 import type { Appel, Marcheur, World } from './api';
 import { ALLONGE, couche, type Foyer, ombre } from './plaine';
 import { BATTANT } from './route.room';
-import { type Chose, corps, type Decoupe, decouper, naitre, profil } from './plaine.corps';
+import { type Chose, corps, type Decoupe, decouper, naitre, profil, saisir } from './plaine.corps';
 
 const borne = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lisse = (k: number) => k * k * (3 - 2 * k);
 /** Images par seconde d'un corps qui bouge ; la boucle de celui qui attend, s ; et la durée des gestes de la marionnette (src/puppets/marcheur.ts). */
@@ -12,11 +12,8 @@ const CADENCE = 12, REPOS = 4.8, TOUR = 2.8, ASSIED = 1, REFUS = 2.4;
 /** Les instants du retournement qui s'entendent : le talon levé depuis mille ans qui se pose, puis deux pas. */
 const TALON = .3, PAS = [1.54, 2.1];
 
-/** Où pend la cloche du géant dans cette image : au bout de sa hampe, donc ce qu'il a de plus loin devant lui, à hauteur d'épaule ou plus haut. */
-function cloche(d: Decoupe, cote: 1 | -1): { u: number; v: number } {
-  const la = (u: number, y: number) => { const x = d.ax + u; return x >= 0 && x < d.w && d.noir[y * d.w + x] === 1; }, bas = Math.floor(d.h * .55); let bout = 0; for (let y = 0; y < bas; y++) for (let u = 0; u < d.w; u++) if (la(u * cote, y)) bout = Math.max(bout, u);
-  const c = Math.max(0, bout - 5); let haut = 0; while (haut < bas && !la(c * cote, haut)) haut++; return { u: c * cote, v: d.h - haut + 1 };
-}
+/** Le géant tourne en `tourne` s, puis ses étoffes le rejoignent : jusque-là, son corps est redessiné plus souvent. */
+const ENTIER = 2.4;
 
 export interface VivantDef {
   id: string; at: Vec2; foyer: Foyer; call: Appel; f?: number; kind?: PuppetKind; taille?: number; face?: 1 | -1; chose?: Chose;
@@ -24,10 +21,11 @@ export interface VivantDef {
   hold?: number; reach?: number; tourne?: number; muet?: boolean; onTurn?(): void;
 }
 export class Vivant {
-  readonly m: Marcheur; readonly sprite: DrawSprite; readonly puppet: Puppet; at: Vec2; /** quelqu'un croit à cette ombre : son bord s'allume */ cru = false; /** où regarde le géant, une fois retourné */ cap: 1 | -1 = 1;
+  readonly m: Marcheur; readonly sprite: DrawSprite; readonly puppet: Puppet; at: Vec2; /** quelqu'un croit à cette ombre : son bord s'allume */ cru = false; /** de quel côté est le géant */ cap: 1 | -1 = 1;
   /** 0 de dos .. 1 face à nous, au rythme de son propre corps : assis, il se relève d'abord */ tour = 0;
   /** 0 debout .. 1 assis */ assis = 0;
   private modele: Puppet; private vues = new Map<string, { f: Frame; d: Decoupe }>(); private d!: Decoupe; private depuis = 0; private refus = 0; private lu = 0; private de: Vec2[] = [];
+  /** le tour que fait le géant ; sa dernière image, et l'instant qu'on en a entendu */ private volte = ''; private cle = ''; private image?: { f: Frame; d: Decoupe }; private vu = { anim: '', t: 0 };
   constructor(private w: World, readonly def: VivantDef, abris: Vec2[][]) {
     const kind = def.kind ?? 'marcheur', s = (def.taille ?? 1) * 1.25; this.at = { ...def.at }; this.modele = naitre(kind, def.f ?? 0, s, this.dos, 0, { facing: def.face ?? 1, eyes: 1 }); abris.push(this.de);
     this.sprite = { frame: null as unknown as Frame, x: this.at.x, y: this.at.y }; this.puppet = w.puppet(def.id, { kind, x: this.at.x, screenId: '', scale: s, facing: def.face ?? 1, anim: this.dos, eyes: 0, alpha: .82, forme: def.f ?? 0, floor: { y: this.at.y, dx: 0, dy: 1 } });
@@ -53,10 +51,16 @@ export class Vivant {
     const o = c === 'coussin' && (anim === 'assis' || anim === 's_assied' && t > .5) ? { chose: 'assise' as const, u: 0, v: 4 } : c && at && (c !== 'coussin' || a > 92) ? { chose: c, u: at.x - q.x, v: at.z + (c === 'coussin' ? 6 : 1), large } : {};
     v = { f: corps(d, o), d }; if (this.vues.size > 200) this.vues.clear(); this.vues.set(cle, v); return v;
   }
-  /** Le géant n'a pas de dos : il regarde la lumière, puis nous. */
+  /** Le géant : un seul corps, celui dont l'ombre est l'ombre. Il se retourne du côté où nous sommes ; tant qu'on ne l'a pas appelé, il ne bouge pas. */
   private vueGeant(): { f: Frame; d: Decoupe } {
-    const k = this.tour, serre = Math.max(.24, Math.round(Math.abs(Math.cos(Math.PI * k)) * 6) / 6), cote = k < .5 ? 1 : this.cap, p = this.modele, n = k <= 0 ? 0 : Math.floor(p.animTime * CADENCE), cle = `${serre}|${cote}|${p.anim}|${n}`; let v = this.vues.get(cle); if (v) return v;
-    const d = decouper({ ...p, facing: cote, eyes: borne((k - .5) * 3) }, serre); v = { f: corps(d, { chose: 'cloche', ...cloche(d, cote) }), d }; if (this.vues.size > 200) this.vues.clear(); this.vues.set(cle, v); return v;
+    const p = this.puppet, k = this.tour, t = this.def.tourne ?? TOUR; if (k <= 0 && this.volte) { this.volte = ''; this.joue(this.dos, 1); }
+    if (k > 0 && !this.volte) { const la = this.w.player.pos.x - 37 < this.at.x; this.volte = la ? 'volte' : 'fait_face'; this.joue(this.volte, la ? -1 : 1); }
+    const tourne = p.anim === this.volte && k < 1, avant = this.vu; p.allure = tourne ? 0 : 1; if (tourne) p.animTime = t * k;
+    // un pied par appui, à l'instant où il touche
+    if (p.anim === avant.anim) for (const e of PUPPET_ANIMS.eteigneur[p.anim]?.evts ?? []) if (e.nom === 'pas' && avant.t < e.t && p.animTime >= e.t) this.w.audio.sfx('watcher_step', { x: this.at.x, y: this.at.y, gain: .34, rate: .94 }); this.vu = { anim: p.anim, t: p.animTime };
+    const vite = PUPPET_ANIMS.eteigneur[p.anim]?.evts?.some(e => e.nom === 'pas') && p.animTime < ENTIER, cle = this.volte ? `${p.anim}|${Math.floor(p.animTime * (vite ? 30 : CADENCE))}` : 'dos'; if (cle === this.cle) return this.image!;
+    const m = this.volte ? p : this.modele, d = this.volte ? saisir(p, borne((k - .3) * 3)) : decouper(m), c = attache(m, 'cloche')!, b = attache(m, 'battant')!, h = Math.max(1, c.z - b.z); this.cle = cle;
+    return this.image = { f: corps(d, { chose: 'cloche', u: (c.x + b.x) / 2 - m.x, v: c.z + 2.3, penche: (b.x - c.x) / h }), d };
   }
   update(dt: number) {
     const d = this.def, vers = this.m.facing || this.m.turned > this.lu, avant = this.tour * TOUR; this.lu = this.m.turned; if (this.refus > 0) this.refus = Math.max(0, this.refus - dt);
@@ -64,13 +68,13 @@ export class Vivant {
     if (vers && this.tour >= 1 && d.assis) this.assis = Math.min(1, this.assis + dt / ASSIED); if (this.tour <= 0) this.depuis = 0;
     const apres = this.tour * TOUR; if (!d.muet && !this.geant && apres > avant) { if (avant < TALON && apres >= TALON) this.son(.55, 1.3); for (const s of PAS) if (avant < s && apres >= s) this.son(.4, 1); }
     let v: { f: Frame; d: Decoupe }; const p = this.puppet;
-    if (this.geant) { this.modele.animTime += dt; v = this.vueGeant(); p.facing = this.tour < .5 ? 1 : this.cap; } else { const [anim, t] = this.pose(dt); v = this.vue(anim, t); Object.assign(p, { anim, animTime: t, allure: 0 }); }
+    if (this.geant) v = this.vueGeant(); else { const [anim, t] = this.pose(dt); v = this.vue(anim, t); Object.assign(p, { anim, animTime: t, allure: 0 }); }
     this.d = v.d; Object.assign(this.sprite, { frame: v.f, x: this.at.x, y: this.at.y }); this.m.at = this.at; const h = v.d.h * this.tasse, o = couche(d.foyer, this.at.x, this.at.y, 48 * p.scale * (this.geant ? 70 / 48 : 1) * this.tasse); // l'étirement se compte sur l'homme debout : assis, la marionnette est déjà plus basse
     p.x = this.at.x; p.echo = this.cru; p.floor = { y: this.at.y + 1, dx: o.x, dy: o.y }; this.de.splice(0, this.de.length, ...ombre(d.foyer, this.at.x, this.at.y, h, profil(v.d)));
   }
   private son(gain: number, rate: number) { this.w.audio.sfx('step_dirt', { x: this.at.x, y: this.at.y, gain, rate }); }
-  /** Le géant : son corps et son ombre font le même geste. */
-  joue(anim: string) { setAnim(this.modele, anim, { fondu: 0 }); setAnim(this.puppet, anim); }
+  /** Un geste du géant, tourné vers `cap`. */
+  joue(anim: string, cap = this.cap) { this.cap = this.puppet.facing = cap; this.puppet.allure = 1; setAnim(this.puppet, anim); updatePuppet(this.puppet, 0); }
 }
 
 // ───────────────────────── LES PORTES ─────────────────────────

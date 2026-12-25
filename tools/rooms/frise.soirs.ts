@@ -18,12 +18,12 @@ export function macon(x: number, z: number, haut = Y): Tone {
   if (z < humide && !k.joint) t -= .05; return { m, t: Math.max(.02, t), nx: k.nx * .7, nz: k.nz * .7 };
 }
 const VERT = E.mousse.ramp;
-export function mousse(d: Bande, x0: number, x1: number, haut: (x: number) => number, y = Y) {
+export function mousse(d: Bande, x0: number, x1: number, haut: (x: number) => number, y: number = Y) {
   for (let x = x0; x < x1; x++) { const h = haut(x) + 6 * (noise(x * .21, 2, 5) - .5) + 9 * (fbm(x * .05, 3, 8) - .5); for (let z = 1; z < h; z++) if (d.zAt(x, y - z) === z) d.tint(x, y - z, VERT[z < h * .4 ? 0 : 1]!, z > h - 2 ? .22 : .34 + (fbm(x * .12, z * .12, 41) > .56 ? .18 : 0)); }
 }
 
 /** Le lierre : il descend du noir, s'accroche aux joints, s'ouvre en grappes. */
-export function lierre(d: Bande, x: number, z: number, long: number, R: Rng, y = Y) {
+export function lierre(d: Bande, x: number, z: number, long: number, R: Rng, y: number = Y) {
   let X = x; for (let i = 0; i < long; i++) {
     const Z = z - i; if (Z < 3) break; if (R.chance(.34)) X += R.pick([-1, 1]); d.put(X, y - Z, E.mousse, .12, 0, 0, Z); const g = Math.sin(i / long * Math.PI) * 5 + 1.5;
     for (let n = 0; n < 2; n++) { const u = X + Math.round(R.range(-g, g)), v = Z + R.int(-1, 1), t = R.range(.3, .85); d.put(u, y - v, E.mousse, t, R.range(-.5, .5), .3, v); if (R.chance(.6)) d.put(u + 1, y - v, E.mousse, t - .2, .3, 0, v); if (R.chance(.35)) d.put(u, y - v + 1, E.mousse, t - .35, 0, -.2, v - 1); }

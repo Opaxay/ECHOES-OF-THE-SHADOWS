@@ -18,7 +18,7 @@ export const PLAN = {
   /** l'image s'arrête là */
   fin: 566,
   /** les poings : à hauteur d'homme, de part et d'autre du joint */
-  coups: [[-9, 39], [-3, 36], [5, 40], [11, 37]] as readonly (readonly [number, number])[],
+  coups: [[-13, 37], [-7, 39], [2, 40], [8, 42]] as readonly (readonly [number, number])[],
   /** par où regarder la ville, une fois les volets rouverts : une image placée loin de tout, voir `foyer.ville.ts` */
   ville: { x: 0, y: 2000 },
 } as const;

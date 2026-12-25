@@ -191,7 +191,7 @@ Aucune silhouette à composer : des lampes à remettre à leur place, puis une a
 - **Une place est juste** à 9 px près dans chaque sens ; entre 9 et 24 px la personne remue sans se lever. Notre lanterne à sa place : elle remue aussi, rien de plus.
 - **La file** : il manque n = 4 (sa lampe est contre la banquette, x 256, y 613) et n = 7 (roulée dans l'allée, x 366, y 666). Les deux remises, la file ne s'interrompt plus.
 - **Passer** : suivre la lampe sur la bande, de 24 px devant à 90 px derrière (à 190 on tombe). Au retour de la lampe, on revient avec elle. La cloche la rappelle au début.
-- **Le porteur** (place (796, 630)) : sa lampe est tombée sur la bande, (606, 576), à prendre en passant ; ou n'importe quelle autre. Il tend les mains 7 s quand la ronde s'arrête devant lui : monter vers lui ou « agir ». Trop tard, il recommence au passage suivant.
+- **Le porteur** (place (796, 630)) : sa lampe est tombée sur la bande, (606, 576), à prendre en passant ; ou n'importe quelle autre. Il tend les mains 7 s quand la ronde s'arrête devant lui : monter vers lui ou « agir ». Trop tard, il recommence au passage suivant. Tant qu'on est de l'autre côté du vide, la lampe fait demi-tour en x 500 (`DEMI`) : 16 s d'absence au lieu de 45.
 - **Les deux issues** : la lampe de chacun rendue, `weigh(+.1)` ; -.1 par personne laissée sans la sienne, deux au plus. La sortie est la même, `atelier/start`, sac vide.
 - `tests/grenier.test.ts` ; `FINIR=1 npx tsx tools/singe.ts grenier 0-9 3`. Le joueur fou signale la lampe tombée sur la bande « hors de portée » : c'est voulu, on ne l'atteint qu'en passant.
 
@@ -237,6 +237,23 @@ Une masse, une file attachée devant elle, et leurs ombres. Un coup de cloche le
 - État : `at_cran`, `at_aig`, `at_bute`, `at_vu`, `at_ou` (place dans la file), `at_roule`. Points `start`, `masse`, `file`, `tete` : gardés après chaque pas si l'on est à l'ombre, et recalculés d'après `at_cran`.
 - `flags.fonderie` > 0 : deux de plus au premier rang ; sinon leurs sangles pendent, vides.
 - `tests/attelage.test.ts` ; `FINIR=1 npx tsx tools/singe.ts attelage 0-9 3`.
+
+### Épisode 6, lieu 3, la Fenêtre (`src/levels/fenetre.ts`)
+Une plaine où l'on n'arrive pas, puis le noir, puis ce que c'était. Cotes : `fenetre.room.ts`. Points : `start`, `plaine`, `fenetre`, `page`, `echo`. Au soleil, il se défait en 3,4 s.
+
+| Moment | Ce qu'il faut | Marge |
+|---|---|---|
+| la plaine | aller du cerf-volant (478, 925) au corps, puis tout droit vers le nord | l'ombre est continue après y 790 ; la bande se répète sans fin (`endless`), marcher plus longtemps ne sert à rien |
+| le noir | poser la lanterne (sa touche), attendre 0,45 s, la même touche met la cloche ; 0,62 s plus tard tout est noir | possible n'importe où dans la plaine ; la lanterne se reprend à la main (rayon 26) |
+| la note | aller vers elle : elle est du côté où elle sonne, et son battement ralentit en approchant (2,4 Hz à 150 px, nul à 12 px) | elle suit à moins de 150 px en x et 88 en y : on ne peut pas la perdre |
+| ôter la cloche | la touche de la lanterne, à moins de 38 px d'elle | plus loin, on se retrouve au soleil, à l'endroit exact d'où l'on était parti |
+| l'appui | « agir » trois fois, à moins de 48 px : la feuille, le souvenir, la lampe | le souvenir s'ouvre aussi à la cloche ; la lampe se prend aussi avec la touche de la lanterne |
+
+- **Sans le son** : une braise (`w.warm`) bat au même pas que la note. Sous `k` .28 l'écran n'en garde rien ; au plus loin elle va de .19 à .38, quatre points de l'image au mieux.
+- **Sous la cloche on marche sans fin** : le héros est porté 8 000 px à l'ouest (`DESERT`), où aucune image, aucun mur n'arrive ; il en revient quand il l'ôte.
+- **Qui est là** : `seuil` = 1, une personne de plus à gauche. `porte_fin` = -1, le souvenir est plus pressé. La grâce ne règle que l'ombre du héros. Sans aucun drapeau, tout se finit de même.
+- Fin : `endEpisode` vers `murs`.
+- `tests/fenetre.test.ts` ; `FINIR=1 npx tsx tools/singe.ts fenetre 0-9 3`.
 
 ### Épisode 7, lieu 1, les Murs (`src/levels/murs.ts`)
 De gauche à droite, la lampe à la main. Cotes : `murs.room.ts` ; la ville : `murs.ville.ts` (image), `murs.image.ts` (quand elle change). Points : `start`, `fosse`, `arche`, `rue`, `cour`, `gradins`, `ouvert`.
