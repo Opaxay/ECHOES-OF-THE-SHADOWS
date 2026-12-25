@@ -38,6 +38,11 @@ describe('sac et placement', () => {
     const { world: w, robot: r } = play({ init: q => { q.player.bag[0] = 'chaise'; } }); const o = r.place('chaise', 140, 190, 6, 1)!; expect([o.yaw, o.flip]).toEqual([6, 1]);
     r.tap('rotL'); expect(o.yaw).toBe(5); r.tap('rotR'); expect(o.yaw).toBe(6); expect(r.orient(o.uid, 13, 2)).toBe(true); expect([o.yaw, o.flip]).toEqual([13, 2]); expect(w.objects.length).toBe(1);
   });
+  it('un objet posé puis repris retrouve sa case, même si l\'on a sorti autre chose entre-temps', () => {
+    const { world: w, robot: r } = play({ init: q => { q.addObject('balle', { x: 130, y: 190, z: 0 }); q.addObject('pot', { x: 160, y: 190, z: 0 }); } });
+    expect(r.pick('balle') && r.pick('pot')).toBe(true); expect(w.player.bag).toEqual(['balle', 'pot', null, null]); expect(r.place('balle', 130, 150)).not.toBeNull();
+    r.tap('slot2'); r.tap('slot2'); expect(r.pick('balle')).toBe(true); expect(w.player.bag).toEqual(['balle', 'pot', null, null]);
+  });
   it('sac plein : quatre objets, pas un de plus', () => {
     const { world: w, robot: r, log } = play({ init: q => { q.player.bag = ['balle', 'pot', 'seau', 'cage']; q.addObject('branche', { x: 130, y: 190, z: 0 }); } }); expect(r.pick('branche')).toBe(false); expect(log).toContain('bag_full'); expect(w.objects.length).toBe(1);
   });

@@ -42,6 +42,8 @@ export class Hand {
   ghost: Ghost | null = null; target: Target | null = null;
   pose: { yaw: number; flip: Flip }[] = [0, 1, 2, 3].map(() => ({ yaw: 0, flip: 0 }));
   flights: Flight[] = [];
+  /** la case où chaque objet était rangé : repris, il y retourne, la touche ne ment jamais */
+  private cases = new Map<ItemId, number>();
   /** où l'image montre l'objet visé, et l'ombre qu'il porte : il glisse d'une place à l'autre, jamais il ne saute (l'ombre au mur agrandit chaque saut trois fois) */
   shown: Vec3 | null = null; prevShown: Vec3 | null = null;
   /** place de l'objet tenu, relative au héros : elle glisse d'un côté à l'autre quand il se retourne */
@@ -263,7 +265,7 @@ export class Hand {
     const w = this.w, p = w.player, item = this.item, g = this.ghost; if (!item || !g) return null;
     if (!g.ok) { w.sfx('item_refuse', p.pos, { of: item }); this.face(g); w.hero.play('refuse', .3); const dx = g.x - p.pos.x, dy = g.y - p.pos.y, d = Math.hypot(dx, dy) || 1; this.montre = { x: (dx / d) * 9, y: (dy / d) * 9, t: 1 }; return null; }
     const { yaw, flip } = this.pose[p.slot]!, o = w.addObject(item, { x: g.x, y: g.y, z: g.z }, yaw, flip, { pickable: true });
-    p.bag[p.slot] = null; this.out = false; this.ghost = null; this.last = o.uid; this.target = { kind: 'object', uid: o.uid };
+    this.cases.set(o.model as ItemId, p.slot); p.bag[p.slot] = null; this.out = false; this.ghost = null; this.last = o.uid; this.target = { kind: 'object', uid: o.uid };
     w.did('use'); w.drop(o, 3); w.hero.play('place', .28); w.noise(o.pos, 40); w.level.onPlace?.(w, o); return o;
   }
 
@@ -291,7 +293,7 @@ export class Hand {
     this.holding = null; w.level.onRelease?.(w, h.id, h.seconds);
   }
   take(o: PlacedObject): boolean {
-    const w = this.w, p = w.player, i = p.bag[p.slot] === null ? p.slot : p.bag.indexOf(null);
+    const w = this.w, p = w.player, chez = this.cases.get(o.model as ItemId) ?? p.slot, i = p.bag[chez] === null ? chez : p.bag[p.slot] === null ? p.slot : p.bag.indexOf(null);
     if (i < 0) { w.bagFull(); w.hero.play('refuse', .3); return false; }
     const id = o.model as ItemId; this.flights.push({ model: id, yaw: o.yaw, flip: o.flip, from: { ...o.pos }, t: 0 });
     const on = w.surfaceUnder(o); w.removeObject(o.uid); p.bag[i] = id; p.slot = i; this.pose[i] = { yaw: o.yaw, flip: o.flip }; this.out = true; this.vise(); this.target = null; this.from = { ...o.pos };
