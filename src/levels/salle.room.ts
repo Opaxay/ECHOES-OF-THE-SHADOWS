@@ -71,13 +71,18 @@ export const LUMIERES: readonly Light[] = [
   { id: 'chandelle', pos: { x: AXE + 3, y: G.trou.y1 + 26, z: 8 }, radius: 92, color: [1, .66, .32], intensity: .85, flicker: .35, castsShadow: false },
   // ce que la toile renvoie : la lampe est DERRIÈRE elle, donc elle n'éclaire que le plancher et le dessus des têtes
   { id: 'reflet', pos: { x: AXE, y: N - 34, z: 190 }, radius: 560, color: [1, .7, .44], intensity: .55, flicker: .06, castsShadow: false },
-  // le tableau du balcon : la même toile, de très loin
-  { id: 'loin', pos: { x: LOIN.axe, y: 86, z: 120 }, radius: 340, color: [1, .68, .4], intensity: 1, flicker: .06, castsShadow: false },
 ];
+/** Le tableau du balcon : la même toile, de très loin. N'existe que pendant qu'on le regarde. */
+export const LUMIERE_LOIN: Light = { id: 'loin', pos: { x: LOIN.axe, y: 86, z: 120 }, radius: 340, color: [1, .68, .4], intensity: 1, flicker: .06, castsShadow: false };
+/** Le jour des coulisses, par le côté ouest, tant qu'on peut encore aller y chercher quelque chose. */
+export const PASSAGE = { x: 13, y0: N + 34, y1: N + 104, lumiere: { id: 'coulisse', pos: { x: -14, y: N + 68, z: 30 }, radius: 104, color: [1, .74, .36], intensity: .95, flicker: .08, castsShadow: false } as Light };
 /** Le cadre où l'on joue ; la salle entière, où la vue descend quand il faut regarder ceux qui regardent. */
 export const JEU: Rect = { x: 0, y: N - 118, w: G.w, h: 290 }, TOUT: Rect = { x: 0, y: 0, w: G.w, h: H }, BALCON: Rect = { x: LOIN.x0, y: 0, w: LOIN.w, h: LOIN.h };
 
+const SCENE: Vec2 = { x: 150, y: N + 92 };
 const box = (x0: number, y0: number, x1: number, y1: number): Vec2[] => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+/** Le côté ouest, quand le rideau y est tombé. */
+export const FERME: Vec2[] = box(-20, N, PASSAGE.x, S);
 /** La trappe, une fois ouverte : on y descend, on n'y tombe pas. */
 export const TRAPPE: Vec2[] = box(G.trappe.x0, G.trappe.y0, G.trappe.x1, G.trappe.y1);
 
@@ -99,7 +104,7 @@ export const SALLE: RoomDef = {
   /** la lanterne porte loin : le petit doit pouvoir se perdre de l'autre côté de la toile */
   reach: 240,
   spawn: {
-    start: { x: 26, y: N + 66 }, scene: { x: 150, y: N + 92 }, retour: { x: 30, y: N + 66 }, trappe: { x: 72, y: N + 98 },
+    start: { x: 24, y: N + 66 }, retour: { x: 24, y: N + 66 }, epaules: SCENE, perdu: SCENE, fenetre: SCENE, soir: SCENE, revient: SCENE, deux: SCENE, signe: SCENE, souffle: SCENE, fin: { x: 122, y: N + 122 },
     rampe: { x: 396, y: N + 122 },
   },
   guet: { x: 404, y: N + 4, z: 130 },

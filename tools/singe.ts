@@ -11,6 +11,7 @@ import { MODELS } from '../src/art/models/index';
 import { createInput } from '../src/input/input';
 import type { Level } from '../src/levels/api';
 import arche from '../src/levels/arche';
+import coulisses from '../src/levels/coulisses';
 import cour from '../src/levels/cour';
 import dehors from '../src/levels/dehors';
 import dortoir from '../src/levels/dortoir';
@@ -30,13 +31,22 @@ import { dormeur } from '../tests/dortoir.robot';
 import { bodies } from '../tests/world.kit';
 
 /** `vent` : ce que le vent balance, et qui a le droit de bouger seul. `tendu` : ce qu'un lieu garde sans que ce soit un objet posé. */
-const LIEUX: Record<string, { make: () => Level; bag: ItemId[]; vent?: string[]; tendu?: (w: GameWorld) => string[] }> = { fonderie: { make: fonderie, bag: ['habit'], tendu: w => w.flags.fonderie ? ['habit', 'seau'] : [] }, cour: { make: cour, bag: [], tendu: w => w.objects.some(o => o.model === 'grand_manteau' && !w.pickable(o)) ? ['grand_manteau'] : [], vent: ['grand_manteau', 'barque', 'tas_barque', 'lampe_fenetre'] }, puits: { make: puits, bag: [] }, lavoir: { make: lavoir, bag: ['balle', 'chaise', 'manteau'] }, seuil: { make: seuil, bag: ['seau', 'manteau', 'chaise', 'balle'] }, dehors: { make: dehors, bag: ['manteau'] }, arche: { make: arche, bag: ['manteau', 'chaise'] }, toits: { make: toits, bag: [], vent: ['cage'], tendu: w => w.flags.toits_drap ? ['drap'] : [] }, dortoir: { make: dortoir, bag: [] }, lampes: { make: lampes, bag: [] } };
+const LIEUX: Record<string, { make: () => Level; bag: ItemId[]; vent?: string[]; tendu?: (w: GameWorld) => string[] }> = { coulisses: { make: coulisses, bag: [] }, fonderie: { make: fonderie, bag: ['habit'], tendu: w => w.flags.fonderie ? ['habit', 'seau'] : [] }, cour: { make: cour, bag: [], tendu: w => w.objects.some(o => o.model === 'grand_manteau' && !w.pickable(o)) ? ['grand_manteau'] : [], vent: ['grand_manteau', 'barque', 'tas_barque', 'lampe_fenetre'] }, puits: { make: puits, bag: [] }, lavoir: { make: lavoir, bag: ['balle', 'chaise', 'manteau'] }, seuil: { make: seuil, bag: ['seau', 'manteau', 'chaise', 'balle'] }, dehors: { make: dehors, bag: ['manteau'] }, arche: { make: arche, bag: ['manteau', 'chaise'] }, toits: { make: toits, bag: [], vent: ['cage'], tendu: w => w.flags.toits_drap ? ['drap'] : [] }, dortoir: { make: dortoir, bag: [] }, lampes: { make: lampes, bag: [] } };
 const ACTIONS = ['use', 'lantern', 'bell', 'veil', 'raise', 'sprint', 'rotR', 'rotL', 'flip', 'slot1', 'slot2', 'slot3', 'slot4', 'cancel'] as const;
 
 type Aide = (r: Robot, w: GameWorld, input: ReturnType<typeof createInput>, libre: () => void) => void;
 const pousse = (r: Robot, input: ReturnType<typeof createInput>, y: number, f: () => boolean, s = 12) => { input.injectMove({ x: 0, y }); r.until(f, s); input.injectMove({ x: 0, y: 0 }); r.wait(.2); };
 const prend = (r: Robot, w: GameWorld, ...l: ItemId[]) => { for (const i of l) if (!w.player.bag.includes(i)) { if (!w.player.bag.includes(null)) { const autre = w.player.bag.find(b => b && !l.includes(b)); if (autre) for (const [x, y] of [[0, 26], [26, 0], [-26, 0], [0, -26]] as const) if (r.place(autre, w.player.pos.x + x, w.player.pos.y + y)) break; } r.pick(i); } };
 const SOLUTION: Record<string, Aide> = {
+  coulisses: (r, w, input, libre) => {
+    r.stow(); if (w.checkpointId === 'start') {
+      // ce qui traîne devant le mur du treuil ferait d'autres ombres
+      if (!w.lantern.carried) { if (w.lamps[0]!.carried) r.putLamp(480, 330); r.takeLantern(); }
+      for (const o of [...w.objects]) if (w.pickable(o) && o.model !== 'cerceau' && o.pos.x > 540 && o.pos.x < 760) { if (!w.player.bag.includes(null)) { r.place(w.player.bag[0]!, 440, 340); r.stow(); } r.pick(o.uid); r.stow(); }
+      prend(r, w, 'cerceau'); r.stow(); r.place('cerceau', 640, 296); r.stow(); r.putLantern(596, 360); r.takeLamp('rampe'); r.putLamp(686, 360); r.notch('rampe', 0); r.until(() => w.checkpointId !== 'start', 16); libre();
+    }
+    r.stow(); r.walkTo(836, 278, { seconds: 20 }); pousse(r, input, -1, () => w.player.frozen, 3); libre();
+  },
   fonderie: (r, w, _input, libre) => {
     r.stow(); const dorment = () => r.until(() => w.watchers.every(v => v.state === 'dort'), 30);
     if (!w.flags.fonderie) { if (w.player.pos.x > 560 && w.watchers.some(v => v.state !== 'dort')) r.walkTo(500, 300, { veiled: true }); dorment(); prend(r, w, 'habit', 'seau'); r.place('habit', 731, 190); r.place('seau', 731, 190, 0, 1); r.stow(); r.walkTo(705, 262); r.wait(1); r.ring(); r.until(() => !!w.flags.fonderie, 16); libre(); r.until(() => w.checkpointId === 'ouverte', 20); }

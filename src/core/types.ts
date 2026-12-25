@@ -72,7 +72,9 @@ export type PropId = 'poupee' | 'panier' | 'patere' | 'tas_puits' | 'brasero' | 
   // épisode 3 : la petite cloche ; châle sur un dossier (même place, même cran que la chaise) ; robe et cloche sur leur chariot ; râtelier à éteignoirs ; pans de grille (128 px, pour l'ombre seule)
   | 'cloche_petite' | 'chale' | 'chariot' | 'ratelier' | 'grille' | 'grille_trou' | 'grille_tordue'
   // deux tas : les affaires d'un lampiste (sans ombre à elles), celles d'un fondeur (place juste du tas du puits, mur à 22 px) ; épisode 4 : la lampe de rampe à ses trois hauteurs (flamme à 14, 38, 62)
-  | 'tas_lampiste' | 'tas_fondeur' | 'lampe_rampe' | 'lampe_rampe_mi' | 'lampe_rampe_haut';
+  | 'tas_lampiste' | 'tas_fondeur' | 'lampe_rampe' | 'lampe_rampe_mi' | 'lampe_rampe_haut'
+  // sous la scène : le géant de bois et ses ailes ; la petite maison sans façade, la même une figurine en moins, et ses deux ombres (habitée, vide)
+  | 'geant_bois' | 'ailes_bois' | 'maison_poupee' | 'maison_sans_enfant' | 'maison_ombre' | 'maison_murs';
 /** 0 = debout, 1 = à l'envers, 2 = couché (haut du modèle vers +x local) */
 export type Flip = 0 | 1 | 2;
 /** Orientation : 16 pas de 22,5°, sens horaire vu de dessus. */

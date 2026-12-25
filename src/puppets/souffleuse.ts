@@ -16,13 +16,13 @@ const FIGURES = ['pan', 'poi', 'ind', 'ouv', 'cad', 'pou'] as const; type Figure
 /**
  * px py pen : le buste, où il se penche · yaw pitch roll : la tête · jo : les joues, 1 pleines ; lev : les lèvres en avant · suit : ce que son regard obéit à lookAt
  * main n : nx ny le poignet · ns sa grandeur · na son inclinaison · nw 1 le bras part de l'épaule, 0 il monte de sous le bord · la figure qu'elle fait est le plus grand des poids :
- * pan un bonhomme (l'index est la tête, le pouce et le majeur les bras), nb ses bras levés · poi le poing · ind l'index · ouv la main ouverte · cad un cadre, no son ouverture · pou le pouce levé, une flamme
+ * pan un bonhomme (l'index est la tête, le pouce et le majeur les bras), nb ses bras levés, nj 1 il est perché : on ne voit plus la manche derrière la tête de l'autre · poi le poing · ind l'index · ouv la main ouverte · cad un cadre, no son ouverture · pou le pouce levé, une flamme
  */
 const main = (n: 1 | 2, o: PuppetPose): PuppetPose => { const r: PuppetPose = {}; for (const k in o) r[n + k] = o[k]!; return r; };
 const fig = (n: 1 | 2, f: Figure): PuppetPose => main(n, Object.fromEntries(FIGURES.map(k => [k, k === f ? 1 : 0])));
 const base: PuppetPose = {
   px: 0, py: 0, pen: 0, ep: 0, yaw: 0, pitch: 0, roll: 0, jo: 1, lev: 0, suit: 0.2, lampe: 0, lx: 14, ly: 0, rf: 0, ra: 0, trem: 0, vif: 1,
-  ...main(1, { x: 17, y: 1.4, s: 1, a: -20, w: 1, b: 0, o: 1 }), ...fig(1, 'poi'), ...main(2, { x: -17, y: 1.4, s: 1, a: 20, w: 1, b: 0, o: 1 }), ...fig(2, 'poi'),
+  ...main(1, { x: 17, y: 1.4, s: 1, a: -20, w: 1, b: 0, o: 1, j: 0 }), ...fig(1, 'poi'), ...main(2, { x: -17, y: 1.4, s: 1, a: 20, w: 1, b: 0, o: 1, j: 0 }), ...fig(2, 'poi'),
 };
 const { cles } = atelier(base);
 
@@ -57,8 +57,8 @@ const anims: Record<string, Anim> = {
     [0.5, SOUS1], [1.05, { '1y': 11, '1b': 0.2 }], [1.25, { '1y': 10.4 }], [1.5, { '1a': 9 }], [1.8, { '1a': 0 }],
     [1.6, SOUS2], [1.95, { '2y': 5, '2x': 34 }], [2.1, { '2x': 34, '2y': 5 }], [2.25, { '2y': 9, '2x': 31 }], [2.4, { '2y': 5, '2x': 28 }], [2.55, { '2y': 9, '2x': 25.4 }], [2.7, { '2y': 5, '2x': 23, '2a': 0 }],
     // l'un regarde en haut, l'autre en bas
-    [3, { '2a': -14, '1a': 0, '1b': 0.2 }], [3.2, { '1a': 12, '1b': 0 }], [3.6, { '2y': 5, '2x': 23, '2a': -14 }], [3.75, { '2y': 3.6, '1a': 12 }], [4.05, { '2x': 17, '2y': 21, '2a': 4 }], [4.35, { '2x': 9, '2y': 25.6, '1a': 0, '1y': 10.4 }], [4.5, { '2y': 22.8, '2a': 0, '1y': 9.2, '1b': 0.7 }], [4.8, { '1y': 10.4, '2y': 24, '2b': 0 }], [5.1, { '2b': 1 }],
-    [6.6, { '1y': 10.4, '2y': 24, '2x': 9, '1b': 1, '2b': 1, '1a': 0, '2a': 0 }], [7.3, { '1y': 10.4, '2y': 24, '2x': 9 }], [7.95, { ...SOUS1, ...SOUS2, '2x': 9 }], [8, { '2x': 10 }],
+    [3, { '2a': -14, '1a': 0, '1b': 0.2 }], [3.2, { '1a': 12, '1b': 0 }], [3.6, { '2y': 5, '2x': 23, '2a': -14 }], [3.75, { '2y': 3.6, '1a': 12 }], [4.05, { '2x': 17, '2y': 22, '2a': 4, '2j': 0.2 }], [4.35, { '2x': 9, '2y': 29.6, '2j': 1, '1a': 0, '1y': 10.4 }], [4.5, { '2y': 26.8, '2a': 0, '1y': 9.2, '1b': 0.7 }], [4.8, { '1y': 10.4, '2y': 27.6, '2b': 0 }], [5.1, { '2b': 0.62 }],
+    [6.6, { '1y': 10.4, '2y': 27.6, '2x': 9, '2j': 1, '1b': 1, '2b': 0.62, '1a': 0, '2a': 0 }], [7.3, { '1y': 10.4, '2y': 27.6, '2x': 9 }], [7.95, { ...SOUS1, ...SOUS2, '2x': 9, '2j': 1 }], [8, { '2x': 10, '2j': 0.9 }],
   ], { evts: [{ t: 4.45, nom: 'perche' }], plus: (t, q) => { const k = lisse(5, 5.4, t) * (1 - lisse(6.3, 6.7, t)), a = 5 * k * Math.sin((t - 5) * 5); q['1a'] = q['1a']! + a; q['2a'] = q['2a']! + a; q['2x'] = q['2x']! + a * 0.24; } }),
 
   // Côte à côte. Le petit s'en va, de plus en plus petit. Il se retourne une fois. Puis il n'y en a plus qu'un.
@@ -122,7 +122,7 @@ const anims: Record<string, Anim> = {
 };
 
 // ───────────────────────── COUPE ─────────────────────────
-interface Main { m: P; c: P; a: number; s: number; w: number; f: Figure; b: number; o: number; e: P }
+interface Main { m: P; c: P; a: number; s: number; w: number; f: Figure; b: number; o: number; j: number; e: P }
 interface Corps { sol: P; cou: P; o: P; r: number; yaw: number; pitch: number; ep: P[]; mains: Main[]; ruban: P[] }
 type Trait = (x: number, y: number) => P;
 const H = 9.4;
@@ -131,7 +131,7 @@ const H = 9.4;
 const FAIRE: Record<Figure, (pl: Plume, h: Trait, m: Main, t: number) => void> = {
   // l'index replié fait la tête, le pouce et le majeur les bras ; les deux autres doigts, le manteau
   pan(pl, h, { s, b }) {
-    pl.plein([h(-2.2, -3), h(-3.4, 1), h(-3.2, 5.4), h(-1.4, 7.2), h(1.4, 7.2), h(3.2, 5.4), h(3.4, 1), h(2.2, -3)]); pl.membre(h(0, 6), 1.3 * s, h(0, 8.4), 1.2 * s); pl.rond(h(0.2, 10.2), 2.9 * s);
+    pl.plein([h(-2.2, -3), h(-3.4, 1), h(-3.2, 5.4), h(-1.4, 7.2), h(1.4, 7.2), h(3.2, 5.4), h(3.4, 1), h(2.2, -3)], 130); pl.rond(h(0.2, 10.4), 3.3 * s, 150); pl.membre(h(0, 6), 1.3 * s, h(0, 8.4), 1.2 * s);
     const l = 0.7 + 3.6 * b; pl.membre(h(-2.4, 5), 1.35 * s, h(-6.2, 2.2 + l * 1.4), 1.05 * s); pl.membre(h(2.4, 5), 1.35 * s, h(6.2, 2 + l * 1.5), 1 * s);
   },
   poi(pl, h, { s }) { pl.plein([h(-2, -1), h(-3.2, 1.4), h(-3, 4.8), h(-1.4, 6), h(2.2, 5.8), h(3.4, 4), h(3.2, 1.2), h(2, -1)], 90); for (const x of [-1.4, 0.3, 2]) pl.ajour(h(x, 4.4), 90 * s); },
@@ -151,9 +151,9 @@ const FAIRE: Record<Figure, (pl: Plume, h: Trait, m: Main, t: number) => void> =
 
 function bras(pl: Plume, m: Main, t: number) {
   if (m.m.v < -13) return;
-  const h: Trait = (x, y) => dans(m.m, m.a, x * m.s, y * m.s), g = angle(m.c, m.m), l = m.w > 0.5 ? 80 : 0, bout = va(m.m, dir(g), -2.6 * m.s);
-  if (m.w > 0.5) pl.membre(m.e, 3, m.c, 2.7, l); if (m.f !== 'cad') pl.membre(m.c, 2.6 * m.s, m.m, 1.7 * m.s, l); else pl.membre(m.c, 2.8 * m.s, h(-8.4 * mel(0.35, 1, m.o), -7.6 * mel(0.3, 1, m.o)), 2.4 * m.s);
-  if (m.f !== 'cad') pl.membre(m.c, 3 * m.s, bout, 2.6 * m.s, l); // la manche
+  const h: Trait = (x, y) => dans(m.m, m.a, x * m.s, y * m.s), g = angle(m.c, m.m), l = m.w > 0.5 ? 80 : 0, bout = va(m.m, dir(g), -2.6 * m.s), j = m.s * mel(1, 0.45, m.j);
+  if (m.w > 0.5) pl.membre(m.e, 3, m.c, 2.7, l); if (m.f !== 'cad') pl.membre(m.c, 2.6 * j, m.m, 1.7 * j, l); else pl.membre(m.c, 2.8 * m.s, h(-8.4 * mel(0.35, 1, m.o), -7.6 * mel(0.3, 1, m.o)), 2.4 * m.s);
+  if (m.f !== 'cad') pl.membre(m.c, 3 * j, bout, 2.6 * j, l); // la manche
   FAIRE[m.f](pl, h, m, t);
 }
 /** la charlotte et ses fronces, le ruban ; dessous, deux joues comme deux pommes */
@@ -188,7 +188,7 @@ export const souffleuse: Personnage<Corps> = {
     const epaules = [1, -1].map(s => dans(sol, q.pen!, s * 8.4, H + ep + q.py!));
     const mains = ([1, 2] as const).map((n, j): Main => {
       const v = (k: string) => q[n + k]!, m = p(v('x'), v('y')), e = epaules[j]!, w = borne(v('w')), os = deuxOs(e, m, 11, 11, j ? -0.8 : 0.8), bout = entre(m, os.bout, w), f = FIGURES.reduce((a, b) => v(b) > v(a) ? b : a);
-      return { m: bout, c: entre(p(m.u - v('a') * 0.05, -4), os.coude, w), a: v('a'), s: Math.max(0.05, v('s')), w, f, b: borne(v('b')), o: borne(v('o'), 0, 1.1), e };
+      return { m: bout, c: entre(p(m.u - v('a') * 0.05, -4), os.coude, w), a: v('a'), s: Math.max(0.05, v('s')), w, f, b: borne(v('b')), o: borne(v('o'), 0, 1.1), j: borne(v('j')), e };
     });
     // le ruban vole quand elle souffle
     c.ruban!.suivre(dans(o, r, -6.4 - yaw * 1.4, 5), r, i.dt, i.du, i.dv, { vent: -yaw * 1.6 * borne(q.lev!) + 0.1 * bruit(i.t * 0.5, 2) });

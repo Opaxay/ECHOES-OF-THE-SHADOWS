@@ -139,6 +139,17 @@ Une seule silhouette, et une seconde issue sans silhouette. Cotes : `lampes.room
 - **Dernier plan** : toucher la flaque, lanterne en main. Après la première issue elle arrive éteinte ; un appui donné pendant qu'elle glisse compte.
 - Un nouveau plan de la loge se vérifie en relançant `tests/lampes.test.ts`.
 
+### Épisode 4, lieu 1, les Coulisses (`src/levels/coulisses.ts`)
+| Ce qu'il faut voir | Lanterne | Lampe à pied | Objet | Marge |
+|---|---|---|---|---|
+| deux ronds égaux sur les deux marques (x 618 et 662, z 70) | (596, 360) | (686, 360), cran 0 | `cerceau` en (640, 296), de face | lampes de 38 à 52 px de part et d'autre du rond, à 96 px du mur ; ronds à 10 px près en x, 12 en z |
+
+- **Ce qui rate** : une seule lampe (il compte un), lampe plus près que l'autre (il pèse), flamme au cran 1 ou 2 (le rond descend de 14 px ou plus), lampes trop serrées ou trop écartées. Il faut 1,1 s d'ombre juste. La lampe portée à la main compte aussi : sa flamme est basse.
+- **Le machiniste** dit l'état : `treuil` rien, `compte` un rond, `pese` deux ronds différents, `leve_deux` deux ronds égaux mais ailleurs qu'aux marques (il regarde celle qui manque), `treuille` c'est bon.
+- **Rendre** : une chose posée à moins de 11 px de sa craie, de face ou de dos, reprend sa place (`PLACES`). `flags.acteur = 1` et `weigh(+.3)` si les quatre et la lampe (à 13 px de son rond) sont rendus **après** la représentation (`flags.salle` à 1 ou -1). Sinon le drapeau n'existe pas.
+- **Ce qui sort du lieu** : `mannequin`, `cape_theatre`, `perche`, dans le sac. Le `cerceau` et la lampe sont posés au bord du passage à la sortie. État des choses : `cl_<objet>` 0 à sa place, 1 pris, 2 par terre (`_x _y _z _r`) ; lampe `cl_lx cl_ly cl_ln cl_le` ; `cl_vu` : on est déjà allé sur la scène.
+- `tests/coulisses.test.ts` ; `FINIR=1 npx tsx tools/singe.ts coulisses 0-9 3`.
+
 ## Seuils (`src/world/templates.ts`)
 disque .78, échelle .60, coupe .82, cloche .86, enfant .88, enfant sans tête .84, démon .72, passeur .90, homme .925, père et enfant .84. Les bonnes constructions notent .89 à 1.00.
 

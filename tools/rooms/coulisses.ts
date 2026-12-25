@@ -40,6 +40,8 @@ function marques(d: Deco) {
     if (id === 'cape_theatre') for (const s of [-1, 1]) boite(x + s * 16 - 3, x + s * 16 + 3, y - 7, y + 7);
     if (id === 'perche') for (const s of [-1, 1]) boite(x + s * 21 - 2, x + s * 21 + 2, y - 8, y + 8);
   }
+  // une entrée répétée cent fois, du tas jusqu'à la scène : un trait de craie qu'on a usé en marchant dessus
+  for (let k = 0; k <= 560; k++) { const u = k / 560, x = 286 + 548 * u, y = 322 + 30 * Math.sin(u * Math.PI * .92) - 42 * smooth(.72, 1, u) + 3 * Math.sin(u * 19); if (k % 17 < 9) { craie(x, y, .34); if (noise(x * .3, y, 9) > .5) craie(x, y + 1, .18); } }
   for (let a = 0; a < 60; a++) craie(G.lampe.x + 10 * Math.cos(a / 9), G.lampe.y + 6.4 * Math.sin(a / 9));
 }
 

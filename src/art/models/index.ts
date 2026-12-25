@@ -1,5 +1,6 @@
 import type { ItemId, PropId, VoxelModel } from '../../core/types';
 import * as cloches from './cloches';
+import * as dessous from './dessous';
 import * as grenier from './grenier';
 import * as items from './items';
 import * as lampes from './lampes';
@@ -20,5 +21,6 @@ export const MODELS: Record<ItemId | PropId, VoxelModel> = {
   ratelier: lampes.ratelier(), grille: lampes.grille(), grille_trou: lampes.grille_trou(), grille_tordue: lampes.grille_tordue(),
   mannequin: theatre.mannequin(), cerceau: theatre.cerceau(), cape_theatre: theatre.cape_theatre(), perche: theatre.perche(),
   lampe_rampe: theatre.rampe(0, false), lampe_rampe_mi: theatre.rampe(1, false), lampe_rampe_haut: theatre.rampe(2, false),
+  geant_bois: dessous.geant_bois(), ailes_bois: dessous.ailes_bois(), maison_poupee: dessous.maison_poupee(), maison_sans_enfant: dessous.maison_sans_enfant(), maison_ombre: dessous.maison_ombre(), maison_murs: dessous.maison_murs(),
   grand_cerfvolant: grenier.grand_cerfvolant(), bobine: grenier.bobine(),
 };

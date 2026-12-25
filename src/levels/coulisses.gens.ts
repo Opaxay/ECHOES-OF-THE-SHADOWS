@@ -37,7 +37,6 @@ export class Acteur {
   joue(j: Jeu, puis: Jeu | null = null) { this.p.anim = j; this.p.animTime = 0; this.reste = DUREE[j]; this.suite = puis; }
   /** Un morceau part ou revient. Il finit par saluer : quoi qu'on lui prenne, il salue. */
   change(forme: number) { const ote = (forme & ~this.forme) !== 0; this.forme = forme; this.p.forme = forme; this.joue(ote ? 'se_tate' : 'retrouve', ote ? 'salue' : null); }
-  get distance() { return Math.abs(this.double.x - this.p.x) * (this.double.alpha > .5 ? 1 : 0); }
   /** `lampe`, `lanterne` : leurs flammes, au sol ; null, éteintes ou voilées. */
   update(dt: number, lampe: Vec2 | null, lanterne: Vec2 | null) {
     const { p, double: d } = this, a = lampe && jette(lampe), b = lanterne && jette(lanterne), k = Math.min(1, dt * 9), vise = a ?? CHEZ;

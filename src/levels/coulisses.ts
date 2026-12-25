@@ -22,7 +22,7 @@ const lisse = (k: number) => k * k * (3 - 2 * k), borne = (v: number, a = 0, b =
 export default function coulisses(): Level {
   const salle = { ...COULISSES, solids: [...COULISSES.solids] };
   let w!: World, acteur!: Acteur, mach!: Machiniste, lampe!: Lamp, nuit!: DrawSprite, volant!: DrawSprite, lests: DrawSprite[] = [];
-  let haut = 0, fuite = 0, present = 1, ouvert = false, foi = 0, parti = false, fin = false, du = false, y0 = CADRE.y, calme = 0, foule = 0, voile = 0, peur = 0;
+  let haut = 0, fuite = 0, present = 1, ouvert = false, foi = 0, parti = false, fin = false, du = false, calme = 0, foule = 0, voile = 0, peur = 0;
 
   const son = (id: Parameters<World['audio']['sfx']>[0], at: Vec2, gain = 1, rate = 1) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); };
   const drapeau = (id: string, v: number) => { w.flags['cl_' + id] = v; }, lu = (id: string) => w.flags['cl_' + id] ?? 0;
@@ -101,7 +101,7 @@ export default function coulisses(): Level {
   // ───── entrer, sortir ─────
   /** La vue descend des cintres. En bas, quelqu'un finissait son salut. */
   function* entree(): Script {
-    const p = w.player; p.frozen = true; p.pos.x = 8; p.facing = 'e'; w.lantern.carried = w.lantern.lit = true; y0 = 0; w.camera.bounds = { ...CADRE, y: 0 }; w.camera.snap(); acteur.joue('pose'); yield* w.fade(1, 0); yield .5; w.run(w.fade(0, 2.2)); yield 1.5;
+    const p = w.player; p.frozen = true; p.pos.x = 8; p.facing = 'e'; w.lantern.carried = w.lantern.lit = true; w.camera.bounds = { ...CADRE, y: 0 }; w.camera.snap(); acteur.joue('pose'); yield* w.fade(1, 0); yield .5; w.run(w.fade(0, 2.2)); yield 1.5;
     yield* pendant(3, k => { if (k > .25 && acteur.jeu === 'pose') acteur.joue('salue'); w.camera.bounds.y = Math.round(CADRE.y * lisse(k)); }); w.camera.bounds.y = CADRE.y;
     p.anim = 'walk_l'; const x = p.pos.x; yield* pendant(.95, k => { p.pos.x = x + (COULISSES.spawn.start!.x - x) * k; }); p.anim = null; p.frozen = false; w.checkpoint('start');
   }

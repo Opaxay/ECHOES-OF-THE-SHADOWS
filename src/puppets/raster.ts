@@ -22,6 +22,8 @@ export class Calque {
   /** clarté d'or d'une flamme : le contour d'écho et elle partagent le même canal, donc la même encre */
   private or = new Uint8Array(N);
   private x0 = W; private y0 = H; private x1 = -1; private y1 = -1;
+  /** dernière ligne où l'on dessine : plus bas, c'est coupé */
+  fond = H - 1;
   private croix: { x: number; s: number }[] = [];
 
   /** Polygone fermé en pixels écran [x0, y0, x1, y1...]. `lisere` laisse filer un peu de jour sous la pièce là où elle passe devant une autre. */
@@ -29,7 +31,7 @@ export class Calque {
     const n = pts.length; if (n < 6) return;
     let ax = 1e9, ay = 1e9, bx = -1e9, by = -1e9;
     for (let i = 0; i < n; i += 2) { const x = pts[i]!, y = pts[i + 1]!; if (x < ax) ax = x; if (x > bx) bx = x; if (y < ay) ay = y; if (y > by) by = y; }
-    const px0 = Math.max(0, Math.floor(ax)), py0 = Math.max(0, Math.floor(ay)), px1 = Math.min(W - 1, Math.floor(bx)), py1 = Math.min(H - 1, Math.floor(by));
+    const px0 = Math.max(0, Math.floor(ax)), py0 = Math.max(0, Math.floor(ay)), px1 = Math.min(W - 1, Math.floor(bx)), py1 = Math.min(this.fond, Math.floor(by));
     if (px0 > px1 || py0 > py1) return;
     const { piece, masque, jour, croix } = this;
     for (let sy = py0 * 4; sy < (py1 + 1) * 4; sy++) {
