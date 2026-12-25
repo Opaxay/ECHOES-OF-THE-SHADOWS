@@ -3,10 +3,10 @@
  * Vérité et solutions du lieu : docs/SPOILERS_HISTOIRE.md, épisode 3, lieu 3 ; docs/SOLUTIONS.md. Cotes : lampes.room.ts.
  * Celui de la loge : lampes.souffrant.ts. Ceux de la grille : lampes.gardiens.ts.
  */
-import type { DrawSprite, Light, MusicId, Rect, RoomDef, SfxId, Vec2 } from '../core/types';
+import type { DrawSprite, Frame, Light, MusicId, Rect, RoomDef, SfxId, Vec2 } from '../core/types';
 import { matchLadder } from '../world/shadowmatch';
 import type { Level, Script, World } from './api';
-import { chargerPieces, ETEIGNOIR, lampeMorte, reflet, reflets, type Pieces } from './lampes.dessins';
+import { chargerPieces, ETEIGNOIR, reflet, reflets, type Pieces } from './lampes.dessins';
 import { Gardiens } from './lampes.gardiens';
 import { COIN, GRAND_MUR, GRILLE, GRILLE_TORDUE, LAMPES, LAMPES_GEO as G, LAMPES_SPRITES as SPRITES, NEF } from './lampes.room';
 import { Souffrant } from './lampes.souffrant';
@@ -24,6 +24,8 @@ const NOIR = { long: 9.5, court: 4.5 };
 const TROU: Vec2 = { x: G.passage.x1, y: G.passage.y1 - 2 }, LATTE: Vec2 = { x: S.coin!.x + 6, y: S.coin!.y + 30 };
 const borne = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)), loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
 
+interface Coeur { hero: { teleport(at: Vec2): void }; lamp: { power: number; take(): void }; chars?: { hero: Record<string, { frames: Frame[] }> } | null; did(id: 'lantern'): void }
+
 export default function lampes(): Level {
   const salle: RoomDef = { ...LAMPES, solids: [...LAMPES.solids] };
   let w!: World, rang: Gardiens | null = null, lui: Souffrant | null = null, veilleuse!: Light, images: Pieces | null = null, musique = '', t = 0;
@@ -32,9 +34,12 @@ export default function lampes(): Level {
   let banc: { lampe: DrawSprite | null; cone: DrawSprite; tiede: Light } | null = null, tic = 1.2, aube = 1, apres: { x: number; t: number } | null = null;
   let vue = { x: 0, y: 0, z: 0, score: 0, t: 0 }, cru = 0, noir = -1, barreaux: DrawSprite | null = null, latte: DrawSprite | null = null, ecart = 0;
 
+  /** ce que le contrat ne dit pas, et dont une cinématique a besoin */
+  const coeur = () => w as unknown as Coeur;
   const jouer = (id: MusicId, fondu: number) => { if (musique !== id) { musique = id; w.audio.music(id, fondu); } };
   const son = (id: SfxId, at: Vec2, gain = 1, rate = 1, delay = 0) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate, ...(delay ? { delay } : {}) }); };
-  const placer = (at: Vec2) => { const p = w.player; p.pos.x = at.x; p.pos.y = at.y; p.vel.x = p.vel.y = 0; p.z = 0; };
+  /** d'une échelle ou d'ailleurs, il se retrouve debout là */
+  const placer = (at: Vec2) => { coeur().hero.teleport(at); };
   const oter = (s: DrawSprite | null) => { w.extraSprites = w.extraSprites.filter(q => q !== s); };
   const tenir = () => { const p = w.player; occupe = p.frozen = true; p.vel.x = p.vel.y = 0; };
   const rendre = () => { const p = w.player; p.anim = null; p.animSpeed = 1; occupe = p.frozen = false; };
@@ -48,14 +53,14 @@ export default function lampes(): Level {
   /** Une petite lampe qui refroidit : un claquement, et le bout de mur qui l'entoure se dessine. */
   function claquer(x: number, z: number, gain: number, delay = 0) { son('lamp_tick', { x, y: N }, gain, .9 + ((x * 7) % 10) / 40, delay); }
   function poserNotre() {
-    const chars = (w as unknown as { chars?: { hero: Record<string, { frames: DrawSprite['frame'][] }> } | null }).chars, f = chars?.hero.lantern_out?.frames[0];
-    banc = { lampe: f ? { frame: f, ...NOTRE } : null, cone: { frame: ETEIGNOIR, x: NOTRE.x, y: NOTRE.y + .2, z: NOTRE.z + 5 }, tiede: { id: 'tiede', pos: { x: NOTRE.x, y: NOTRE.y + 6, z: NOTRE.z + 6 }, radius: 27, color: [1, .5, .2], intensity: .3, flicker: .1, castsShadow: false } };
+    const f = coeur().chars?.hero.lantern_out?.frames[0];
+    banc = { lampe: f ? { frame: f, ...NOTRE } : null, cone: { frame: ETEIGNOIR, x: NOTRE.x, y: NOTRE.y + .2, z: NOTRE.z + 5 }, tiede: { id: 'tiede', pos: { x: NOTRE.x, y: NOTRE.y + 6, z: NOTRE.z + 6 }, radius: 27, color: [1, .5, .2], intensity: .42, flicker: .1, castsShadow: false } };
     if (banc.lampe) w.extraSprites.push(banc.lampe); w.extraSprites.push(banc.cone); w.lights.push(banc.tiede); w.hotspots.push({ id: 'lanterne', x: PRISE.x, y: PRISE.y - 10, r: 46, enabled: true, hint: true });
   }
   const devant = () => !!banc && !occupe && w.player.pos.y > N && Math.abs(w.player.pos.x - PRISE.x) < PRISE.rx;
   /** Rien ne presse. Elle est là, elle est tiède, et mille autres la regardent se rallumer. */
   function* reprendre(): Script {
-    const p = w.player, b = banc!; banc = null; tenir(); p.hasHelmet = false; w.hotspots.find(h => h.id === 'lanterne')!.enabled = false; w.camera.focus = { ...GRAND_MUR };
+    const p = w.player, b = banc!; banc = null; tenir(); coeur().did('lantern'); p.hasHelmet = false; w.hotspots.find(h => h.id === 'lanterne')!.enabled = false; w.camera.focus = { ...GRAND_MUR };
     if (p.helmet) { p.helmet = false; yield .7; } yield* aller(S.devant!); p.facing = 'n'; w.audio.hush?.({ depth: 1, fade: 1.2, keep: ['corps', 'lantern_take', 'lantern_light', 'lamp_tick'] }); yield 1;
     p.anim = 'pick'; yield .3; son('item_put', NOTRE, .35, 1.7); const z = b.cone.z!; yield* pendant(.45, k => { b.cone.z = z + 9 * Math.sin(k * Math.PI * .7); b.cone.x = NOTRE.x + 13 * k; }); b.cone.z = NOTRE.z; son('item_put', NOTRE, .25, 1.9); yield .55;
     p.anim = 'take_l'; son('lantern_take', p.pos, .8); yield .2; oter(b.lampe); w.lights.splice(w.lights.indexOf(b.tiede), 1);
@@ -86,15 +91,14 @@ export default function lampes(): Level {
   }
   /** On passe par le haut. Il nous regarde faire ; il ne peut rien faire d'autre. */
   function* monter(): Script {
-    const p = w.player; tenir(); w.flags.souffrant = -1; w.weigh(-.3); p.anim = 'climb'; const z = p.z, y = p.pos.y; yield* pendant(1.1, k => { p.z = z + 26 * k; p.pos.y = y - 2 * k; }); p.visible = false; son('cape', p.pos, .5); lui!.p.lookAt = undefined; yield 3.6;
-    yield* w.fade(1, 1.6); yield .7; p.anim = null; yield* passer();
+    const p = w.player; tenir(); w.flags.souffrant = -1; w.weigh(-.3); p.anim = 'climb'; const z = p.z, y = p.pos.y; yield* pendant(.4, k => { p.z = z + 10 * k; p.pos.y = y - 2 * k; }); p.visible = false; son('cape', p.pos, .6); w.burst('dust', { x: p.pos.x, y: G.loge.n + 6, z: p.z }, 5); yield 4;
+    yield* w.fade(1, 1.6); w.sketch('chaise_vide'); yield .7; p.anim = null; yield* passer();
   }
   /** Personne n'est plus là pour croire à l'échelle. On n'a plus de lampe que la nôtre, si on l'a. */
   function* endormir(): Script {
-    occupe = true; w.flags.souffrant = 1; w.audio.hush?.({ depth: 1, fade: 1.8, keep: ['corps', 'sufferer_relief'] }); w.setSolidShadow('echelle', false, ECHELLE, false, 'chevet'); w.setBelief('echelle', 0, ECHELLE); yield* lui!.partir(); mourir(); yield 2.6;
-    w.weigh(.3); w.audio.hush?.(null, 6); rang!.barrer(); noir = 0; occupe = false; w.checkpoint('nuit');
+    occupe = true; w.flags.souffrant = 1; w.audio.hush?.({ depth: 1, fade: 1.8, keep: ['corps', 'sufferer_relief'] }); w.setSolidShadow('echelle', false, ECHELLE, false, 'chevet'); w.setBelief('echelle', 0, ECHELLE); yield* lui!.partir(); yield 2.6;
+    w.weigh(.3); w.sketch('chaise_vide'); w.audio.hush?.(null, 6); rang!.barrer(); noir = 0; occupe = false; w.checkpoint('nuit');
   }
-  function mourir() { const o = w.objects.find(q => q.model === 'lampe_fenetre'); if (o) w.extraSprites.push({ frame: lampeMorte(o.yaw), x: o.pos.x, y: o.pos.y + .2, z: o.pos.z }); }
 
   // ───── la grille ─────
   function plier(k: number) { ecart = k; if (barreaux && images) barreaux.frame = images.barreaux[Math.round(k * 6)]!; }
@@ -115,11 +119,13 @@ export default function lampes(): Level {
     if (w.flags.souffrant !== -1) rang = new Gardiens(w, [{ x: 1258, y: 206 }, { x: 1400, y: 214 }], Math.PI / 2, false);
     latte = images ? { frame: images.latte[0]!, ...LATTE } : null; if (latte) w.extraSprites.push(latte); w.hotspots.push({ id: 'flaque', x: G.flaque.x, y: G.flaque.y - 14, r: 34, enabled: true, hint: true });
   }
-  /** On sort de sous le lit à genoux. La lanterne vient ensuite, froide ; quelqu'un l'a poussée. */
+  /** On sort de sous le lit à genoux. La lanterne vient ensuite, froide ; quelqu'un l'a poussée. On peut la saisir au vol. */
   function* sortirDessous(): Script {
-    const p = w.player, h = { x: TROU.x + 36, y: TROU.y + 12 }, l = w.lantern; placer(h); p.facing = 'e'; p.anim = 'kneel'; p.animSpeed = 0; p.hasLantern = l.lit = l.carried = false; l.pos = { x: TROU.x - 14, y: TROU.y - 8, z: 0 }; w.run(w.fade(0, 2)); yield 1.7;
-    p.animSpeed = 1; p.anim = 'rise'; yield 1.1; p.anim = null; yield 1.4; p.facing = 'w'; son('beam', TROU, .22, 1.5); yield .5;
-    const a = { ...l.pos }, b = { x: TROU.x + 18, y: TROU.y + 5 }; son('lantern_put', b, .6); yield* pendant(.8, k => { const u = k * (2 - k); l.pos = { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: 0 }; }); yield .9; rendre();
+    const p = w.player, l = w.lantern, a = { x: TROU.x - 14, y: TROU.y - 8, z: 0 }, b = { x: TROU.x + 18, y: TROU.y + 5 }; placer({ x: TROU.x + 36, y: TROU.y + 12 }); p.facing = 'e'; p.anim = 'kneel'; p.animSpeed = 0; p.hasLantern = l.lit = l.carried = false; l.pos = { ...a }; w.run(w.fade(0, 2)); yield 1.7;
+    p.animSpeed = 1; p.anim = 'rise'; yield 1.1; p.anim = null; yield .7; p.facing = 'w'; son('beam', TROU, .22, 1.5); rendre();
+    // un appui venu trop tôt compte : elle arrive dans la main
+    let voulu = false; const guette = (k: number) => { if (l.carried) return; voulu ||= w.input.pressed('lantern'); const u = k * (2 - k); l.pos = { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: 0 }; if (voulu && loin(l.pos, p.pos) < 32) coeur().lamp.take(); };
+    yield* pendant(.5, () => { guette(0); }); if (!l.carried) son('lantern_put', b, .6); yield* pendant(.8, guette);
   }
   /** Le dernier plan. */
   function* miroir(): Script {
@@ -128,10 +134,10 @@ export default function lampes(): Level {
     yield* aller(S.miroir!, 34); p.facing = 's'; yield 1.1; w.audio.hush?.({ depth: 1, fade: 1.6, keep: ['corps', 'item_put', 'helm_on', 'crow_wings'] });
     p.anim = 'helm_on'; yield .18; son('helm_on', p.pos, .6); const r = reflet(G.flaque.x, S.miroir!.y + 25); w.extraSprites.push(r); w.run(pendant(1.4, k => { r.alpha = .92 * k; })); w.run((function* (): Script { while (coin) { r.frame = reflets[Math.floor(t * 4) % reflets.length]!; yield 0; } })()); w.ripple(G.flaque, .5);
     yield .18; p.anim = 'idle_c'; yield 2.4; rang?.incliner(); yield 2.4;
-    const s = Math.sign(COIN.x + COIN.w / 2 - LATTE.x) || 1; w.crow({ x: LATTE.x + s * 9, y: LATTE.y - 1 }, { seconds: 3.4 }); yield () => !w.crowAlive || (!!w.crowAt && w.crowAt.z < 1); yield 2.2;
+    w.crow({ x: LATTE.x - 9, y: LATTE.y - 2 }, { seconds: 3.4 }); yield () => !w.crowAlive || (!!w.crowAt && w.crowAt.z < 1); yield 2.2;
     // il a ce qu'il venait chercher
     if (w.crowAlive && latte) son('item_take', LATTE, .3, 1.5); yield () => { const c = w.crowAt; if (c && latte) { latte.x = c.x + c.facing * 9; latte.y = c.y + 2; latte.z = c.z + 5; } return !c || Math.abs(c.x - G.flaque.x) > 290; };
-    oter(latte); latte = null; yield 3.4; w.endEpisode();
+    oter(latte); latte = null; w.sketch('petite_cloche'); yield 3.4; w.endEpisode();
   }
 
   return {
@@ -146,16 +152,16 @@ export default function lampes(): Level {
       w.addObject('ratelier', { ...S.ratelier!, z: 0 }, 0, 0, fixe); w.addObject('chaise', { ...c, z: 0 }, G.chaise.yaw, 0, fixe); w.addObject('chale', { ...c, z: 0 }, G.chaise.yaw, 0, fixe); sec('tas_lampiste', { ...S.tas!, z: 0 }, 0, 0, fixe); sec('lampe_fenetre', { ...G.lampe, z: 0 }, 0, 0, fixe);
       grille('grille_trou', G.grille.panneaux[0]); grille('grille', G.grille.panneaux[1]); grille('grille', G.grille.panneaux[2]);
       if (debut) { p.hasLantern = false; w.lantern.carried = true; p.hasHelmet = true; poserNotre(); jouer('silence', 3); } else { p.hasLantern = w.lantern.carried = w.lantern.lit = true; p.helmet = p.hasHelmet = false; jouer('lampes', 4); if (point === 'lueur') p.facing = 'n'; }
-      if (nuit) { lui.absent(); lui = lui; mourir(); rang.barrer(); noir = 3; }
+      if (nuit) { lui.absent(); rang.barrer(); noir = 3; }
       w.checkpoint(debut ? 'start' : nuit ? 'nuit' : point === 'loge' ? 'loge' : 'lueur');
     },
     update(_, dt) {
-      const p = w.player, l = w.lantern; t += dt; w.cover(.1); if (aube < 1) (w as unknown as { lamp: { power: number } }).lamp.power = aube;
+      const p = w.player, l = w.lantern; t += dt; w.cover(.1); if (aube < 1) coeur().lamp.power = aube;
       rang?.update(dt, l.lit && !(l.carried && (p.veiled || !p.hasLantern)) ? (l.carried ? p.pos : l.pos) : null, lui && !lui.parti ? lui.repos : 1);
       if (coin) { w.hotspots.find(h => h.id === 'flaque')!.enabled = !final && p.hasLantern && l.carried; return; }
       if (banc) {
         // elle garde un peu de la veille : c'est la seule
-        const b = banc; b.tiede.intensity = .27 + .07 * Math.sin(t * 1.7); const la = devant(); p.hasHelmet = !la; if (la) w.hint('lantern', { x: NOTRE.x, y: NOTRE.y, z: NOTRE.z + 18 });
+        const b = banc; b.tiede.intensity = .38 + .08 * Math.sin(t * 1.7); const la = devant(); p.hasHelmet = !la; if (la) w.hint('lantern', { x: NOTRE.x, y: NOTRE.y, z: NOTRE.z + 18 });
         if ((tic -= dt) < 0) { tic = 1.1 + 1.9 * Math.abs(Math.sin(t * 12.9)); const x = borne(p.pos.x + 150 * Math.sin(t * 5.3), G.mur.x0 + 20, G.mur.x1 - 20), z = 40 + 130 * Math.abs(Math.sin(t * 3.1)); claquer(x, z, .5); w.ping({ x, y: N + 14, z }, .3); }
         if (la && w.input.pressed('lantern')) { w.run(reprendre()); return; }
       }
@@ -166,6 +172,6 @@ export default function lampes(): Level {
     /** Toutes répondent, de proche en proche. */
     onBell(_, at) { if (coin || at.y < N) return; for (let i = 0; i < 12; i++) { const d = 20 + i * 38, x = at.x + (i % 2 ? d : -d); if (x > G.mur.x0 && x < G.mur.x1) claquer(x, 80, .7 - i * .045, .12 + d / 480); } },
     onSignal() { rang?.signal(); },
-    onPuppetEvent(_, id, ev) { if (id === 'lui' && ev === 'choc') w.camera.shake(.5, .12); },
+    onPuppetEvent(_, id, ev) { if (id === 'lui') lui?.evenement(ev); },
   };
 }

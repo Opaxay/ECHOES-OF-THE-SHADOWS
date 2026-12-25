@@ -5,7 +5,7 @@
 import type { DrawSprite, Light, PlacedObject, Rect, Vec2 } from '../core/types';
 import type { Level, Script, World } from './api';
 import { Chien, type Disque } from './puits.chien';
-import { CLOCHETTE, echelle } from './puits.dessins';
+import { CLOCHETTE, TACHE, echelle } from './puits.dessins';
 import { ECHO_BALLE, ECHO_ECHELLE, pendant } from './puits.echos';
 import { PUITS, PUITS_GEO as G } from './puits.room';
 import { Silences } from './puits.silences';
@@ -23,6 +23,8 @@ const GARDES: readonly string[] = ['manteau', 'cerfvolant'];
 const POSE: Partial<Record<(typeof OBJETS)[number], [yaw: number, flip: 0 | 1 | 2]>> = { chaise: [9, 0], manteau: [0, 2], cerfvolant: [0, 2] };
 const serre = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
+/** la pierre humide, entre le manteau et le cerf-volant */
+const HUMIDE = 203;
 /** réserve de la musique du théâtre : elle met vingt secondes à lâcher */
 const TIENT = 8;
 
@@ -36,6 +38,8 @@ export default function puits(): Level {
   let tire: Vec2 | null = null, essai = 0, cale = '', enPlace = '', finie = '', reprises = 0, pose = 0, approche = 0;
   /** objets posés par le joueur : autour d'eux, la musique devient celle du théâtre */
   const poses = new Set<number>(), vraie: DrawSprite = { frame: echelle(98), x: G.ladder.x, y: MUR - 3, z: 98 };
+  /** une tache au mur, là où il dormait ; secondes depuis qu'elle s'en va */
+  const tache: DrawSprite = { frame: TACHE, x: HUMIDE, y: MUR + 1, z: 0, alpha: 0 }; let part = -1;
   const jouer = (id: 'puits' | 'theatre' | 'echo' | 'silence', fondu: number) => { if (musique !== id) { musique = id; w.audio.music(id, fondu); } };
 
   /** Ces objets peuvent désormais se prendre. */
@@ -109,7 +113,7 @@ export default function puits(): Level {
     p.animSpeed = 1; yield 6.7; p.anim = 'look_up'; yield 1.5; p.anim = null; yield .4;
   }
   function debout() {
-    const p = w.player; intro = false; p.frozen = false; p.anim = null; p.animSpeed = 1; p.facing = 's'; w.camera.focus = null; w.extraSprites = [vraie]; jouer('puits', 7); w.checkpoint('reveil');
+    const p = w.player; intro = false; p.frozen = false; p.anim = null; p.animSpeed = 1; p.facing = 's'; w.camera.focus = null; w.extraSprites = [tache, vraie]; jouer('puits', 7); w.checkpoint('reveil');
   }
   /** Garder une touche enfoncée noircit l'image, puis saute au réveil. La relâcher rend la scène. */
   function passer(dt: number) {
@@ -159,6 +163,11 @@ export default function puits(): Level {
     w.run((function* (): Script { p.frozen = true; p.anim = 'look_up'; yield .9; p.anim = null; p.facing = 's'; p.vel = { x: 0, y: 90 }; w.audio.sfx('cape', p.pos); w.audio.sfx('step_stone', { ...p.pos, gain: .6, delay: .14 }); yield .3; p.frozen = false; })());
   }
 
+  function humidite(dt: number) {
+    if (part >= 0) part += dt; const u = serre((part - 1) / 2.4, 0, 1), la = part < 0 ? (Math.abs(chien.p.x - HUMIDE) > 34 ? 1 : 0) : 1 - u ** 3;
+    tache.alpha = w.inEcho || intro ? 0 : part < 0 ? serre(tache.alpha! + serre(la - tache.alpha!, -dt * 3, dt * .7), 0, 1) : la; tache.x = HUMIDE - Math.round(44 * u * u);
+  }
+
   function ambiance(dt: number) {
     // le mur est la scène : tant qu'on est devant, l'image le garde entier ; elle ne descend qu'avec nous vers le sud
     w.camera.bounds = { x: 0, y: 0, w: PUITS.art.w, h: serre(367 + (w.player.pos.y - 330) * 1.1, 367, PUITS.art.h) };
@@ -187,7 +196,7 @@ export default function puits(): Level {
       });
       w.hotspots.push({ id: 'crochet', x: 590, y: MUR - 6, r: 26, enabled: false, hint: true });
       w.setLadder('reste', true, { x: BARREAUX.x, y: G.ladder.z0, w: BARREAUX.w, h: G.gallery.z - G.ladder.z0 }, 'mur'); w.setPlatform('galerie', true, GALERIE, G.gallery.z);
-      w.extraSprites.push(vraie); if (f.puits_echelle) { poserEchelle(0); w.setLadder('vraie', true, BARREAUX, 'mur'); w.crow(S.corbeau!, { z: G.butR.z1, perched: true, seconds: 1e4 }); }
+      w.extraSprites.push(tache, vraie); if (!w.objects.some(o => o.model === 'manteau') || f.puits_petit) part = 9; if (f.puits_echelle) { poserEchelle(0); w.setLadder('vraie', true, BARREAUX, 'mur'); w.crow(S.corbeau!, { z: G.butR.z1, perched: true, seconds: 1e4 }); }
       voit = !debut; if (debut) { p.hasLantern = false; Object.assign(w.lantern, { lit: false, carried: false, pos: { ...S.lantern!, z: 0 } }); }
       if (point === 'start') { intro = true; arrete = w.run((function* (): Script { yield* reveil(); debout(); })()); } else jouer('puits', 3);
     },
@@ -207,15 +216,16 @@ export default function puits(): Level {
       approche = Math.max(0, approche - dt); if (pres > .8 && !solide && !libre) { if (!approche) w.audio.sfx('belief_rise', { x: G.ladder.x, y: MUR, gain: .45 }); approche = 3; }
       w.hotspots[0]!.enabled = !libre && p.z >= G.gallery.z - 1;
       if (!p.frozen && !w.inEcho) { if (cloche > 0) { cloche -= dt; if (!w.flags.echo_balle) w.hint('bell'); } else if (lever > 0 && !libre && p.hasLantern && pied < 50) { lever -= dt; w.hint('raise'); } }
-      sortie(dt); guetter(); silences.update(dt); ambiance(dt);
+      sortie(dt); guetter(); humidite(dt); silences.update(dt); ambiance(dt);
     },
     onUse(_, id) { if (id === 'crochet') w.run(liberer()); },
     onPick(_, o) {
-      poses.delete(o.uid); if (!GARDES.includes(o.model)) return;
+      poses.delete(o.uid); if (!GARDES.includes(o.model)) return; if (o.model === 'manteau' && part < 0) { part = 0; w.flags.puits_petit = 1; }
       // la toile glisse longtemps sur ce qu'elle couvrait
       w.audio.sfx('cape', { ...S.corps!, gain: 1.3, rate: .6, delay: .2 }); chien.tressaillir();
     },
     onPlace(_, o) { poses.add(o.uid); },
+    onSignal() { chien.ordre(); },
     onPuppetEvent(_, id, ev) {
       if (id === 'chien') { chien.bruit(ev); return; } const at: Vec2 = { x: w.puppets.get(id)?.x ?? 0, y: MUR };
       if (ev === 'toux') w.audio.sfx('child_cough', { ...at, gain: .7 }); else if (ev === 'aboie') w.audio.sfx('dog_happy', { ...at, gain: .6 });

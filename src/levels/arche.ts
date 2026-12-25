@@ -131,7 +131,7 @@ export default function arche(): Level {
     for (let n = 0; n < 2; n++) { w.input.rumble(.1, .04, 220); yield* pendant(.42, k => { jour = 1 - .68 * k * (2 - k); }); yield .3; yield* pendant(.5, k => { jour = .32 + .68 * k * k; }); jour = 1; yield n ? 0 : .62; }
   }
   function* regarder(): Script {
-    const p = w.player; fini = occupe = true; yield signal ? 1.6 : 0; p.frozen = true; p.facing = 'n'; p.anim = 'look_up'; w.audio.hush?.({ depth: 1, fade: 2.4 }); yield 3.2; yield* baisser(); yield 5.4;
+    const p = w.player; fini = occupe = true; yield signal ? 1.6 : 0; p.frozen = true; p.facing = 'n'; p.anim = 'look_up'; w.audio.hush?.({ depth: 1, fade: 2.4 }); yield 3.2; yield* baisser(); w.sketch('geant_suie'); yield 5.4; // dans le silence : le crayon ne s'entend pas
     w.audio.hush?.(null, 3); oiseau.vx = 3; oiseau.vy = -2; w.audio.sfx('crow_wings', { x: CADRE.x + 446, y: 30, gain: .16, rate: 1.1 }); yield 7.5; w.endEpisode({ level: 'dortoir', checkpoint: 'start' });
   }
   function place(dt: number) {

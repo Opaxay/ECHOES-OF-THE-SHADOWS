@@ -11,7 +11,11 @@ import { MODELS } from '../src/art/models/index';
 import { createInput } from '../src/input/input';
 import type { Level } from '../src/levels/api';
 import arche from '../src/levels/arche';
+import cour from '../src/levels/cour';
 import dehors from '../src/levels/dehors';
+import dortoir from '../src/levels/dortoir';
+import fonderie from '../src/levels/fonderie';
+import lampes from '../src/levels/lampes';
 import lavoir from '../src/levels/lavoir';
 import puits from '../src/levels/puits';
 import seuil from '../src/levels/seuil';
@@ -22,16 +26,39 @@ import { createWorld, type GameWorld } from '../src/world/index';
 import { Nav } from '../src/world/nav';
 import { quietAudio } from '../src/world/quiet';
 import { Robot } from '../src/world/robot';
+import { dormeur } from '../tests/dortoir.robot';
 import { bodies } from '../tests/world.kit';
 
 /** `vent` : ce que le vent balance, et qui a le droit de bouger seul. `tendu` : ce qu'un lieu garde sans que ce soit un objet posé. */
-const LIEUX: Record<string, { make: () => Level; bag: ItemId[]; vent?: string[]; tendu?: (w: GameWorld) => string[] }> = { puits: { make: puits, bag: [] }, lavoir: { make: lavoir, bag: ['balle', 'chaise', 'manteau'] }, seuil: { make: seuil, bag: ['seau', 'manteau', 'chaise', 'balle'] }, dehors: { make: dehors, bag: ['manteau'] }, arche: { make: arche, bag: ['manteau', 'chaise'] }, toits: { make: toits, bag: [], vent: ['cage'], tendu: w => w.flags.toits_drap ? ['drap'] : [] } };
+const LIEUX: Record<string, { make: () => Level; bag: ItemId[]; vent?: string[]; tendu?: (w: GameWorld) => string[] }> = { fonderie: { make: fonderie, bag: ['habit'], tendu: w => w.flags.fonderie ? ['habit', 'seau'] : [] }, cour: { make: cour, bag: [], tendu: w => w.objects.some(o => o.model === 'grand_manteau' && !w.pickable(o)) ? ['grand_manteau'] : [], vent: ['grand_manteau', 'barque', 'tas_barque', 'lampe_fenetre'] }, puits: { make: puits, bag: [] }, lavoir: { make: lavoir, bag: ['balle', 'chaise', 'manteau'] }, seuil: { make: seuil, bag: ['seau', 'manteau', 'chaise', 'balle'] }, dehors: { make: dehors, bag: ['manteau'] }, arche: { make: arche, bag: ['manteau', 'chaise'] }, toits: { make: toits, bag: [], vent: ['cage'], tendu: w => w.flags.toits_drap ? ['drap'] : [] }, dortoir: { make: dortoir, bag: [] }, lampes: { make: lampes, bag: [] } };
 const ACTIONS = ['use', 'lantern', 'bell', 'veil', 'raise', 'sprint', 'rotR', 'rotL', 'flip', 'slot1', 'slot2', 'slot3', 'slot4', 'cancel'] as const;
 
 type Aide = (r: Robot, w: GameWorld, input: ReturnType<typeof createInput>, libre: () => void) => void;
 const pousse = (r: Robot, input: ReturnType<typeof createInput>, y: number, f: () => boolean, s = 12) => { input.injectMove({ x: 0, y }); r.until(f, s); input.injectMove({ x: 0, y: 0 }); r.wait(.2); };
 const prend = (r: Robot, w: GameWorld, ...l: ItemId[]) => { for (const i of l) if (!w.player.bag.includes(i)) { if (!w.player.bag.includes(null)) { const autre = w.player.bag.find(b => b && !l.includes(b)); if (autre) for (const [x, y] of [[0, 26], [26, 0], [-26, 0], [0, -26]] as const) if (r.place(autre, w.player.pos.x + x, w.player.pos.y + y)) break; } r.pick(i); } };
 const SOLUTION: Record<string, Aide> = {
+  fonderie: (r, w, _input, libre) => {
+    r.stow(); const dorment = () => r.until(() => w.watchers.every(v => v.state === 'dort'), 30);
+    if (!w.flags.fonderie) { if (w.player.pos.x > 560 && w.watchers.some(v => v.state !== 'dort')) r.walkTo(500, 300, { veiled: true }); dorment(); prend(r, w, 'habit', 'seau'); r.place('habit', 731, 190); r.place('seau', 731, 190, 0, 1); r.stow(); r.walkTo(705, 262); r.wait(1); r.ring(); r.until(() => !!w.flags.fonderie, 16); libre(); r.until(() => w.checkpointId === 'ouverte', 20); }
+    if (w.flags.fonderie! < 0) { r.walkTo(520, 268, { veiled: true, seconds: 60 }); r.until(() => w.watchers.every(v => v.state === 'ronde' && Math.abs(v.pos.x - 790) > 120), 40); r.walkTo(740, 268, { veiled: true, seconds: 40 }); r.walkTo(806, 172, { veiled: true, seconds: 40 }); } else r.walkTo(806, 172);
+    r.walkTo(798, 140, { seconds: 4 }); r.wait(3); libre();
+  },
+  cour: (r, w, input, libre) => {
+    r.stow(); r.takeLantern(); const v = w.watchers[0]!, moudre = () => { r.use('treuil'); r.press('use', true); r.wait(12); r.press('use', false); r.wait(.3); };
+    if (w.flags.cour === undefined) {
+      if (w.player.pos.x < 300) { r.walkTo(162, 232, { veiled: true }); r.press('veil', true); r.until(() => v.state === 'ronde' && v.pos.x < 110, 60); r.press('veil', false); r.walkTo(420, 262); }
+      if (!w.flags.cour_barque) { moudre(); if (!w.flags.cour_barricade) { r.use('taquet'); r.wait(3); } moudre(); } libre();
+      if (w.flags.cour === undefined) { if (w.player.bag.includes(null) && w.objects.some(o => o.model === 'grand_manteau' && w.pickable(o))) r.pick('grand_manteau'); else if (!w.player.bag.includes(null) && !w.player.bag.includes('grand_manteau')) { r.place(w.player.bag[0]!, w.player.pos.x + 20, w.player.pos.y); r.stow(); r.pick('grand_manteau'); }
+        if (w.player.bag.includes('grand_manteau')) { r.use('corde'); r.wait(1); } r.use('corde'); r.walkTo(572, 262); r.wait(1); for (let i = 0; i < 2; i++) { r.press('raise', true); r.wait(.45); r.press('raise', false); r.wait(.4); } r.wait(1); libre(); r.press('cancel', true); r.press('cancel', false); }
+    }
+    r.takeLantern(); r.walkTo(470, 236); r.walkTo(470, 180); r.walkTo(661, 128, { seconds: 12 }); r.wait(3); libre();
+  },
+  arche: (r, w, input, libre) => {
+    r.stow(); r.takeLantern(); const coups: Record<string, number[]> = { m2: [.55, .55], m4: [.55, .55], m1: [.55], m5: [] };
+    if (!w.flags.arche_porte) { if (w.player.pos.y < 250) r.walkTo(w.player.pos.x, 300); for (const id of ['m2', 'm4', 'm1', 'm5']) { r.use(id); for (const g of coups[id]!) { r.wait(g - 3 / 60); r.tap('use'); } r.wait(3); } r.until(() => !!w.flags.arche_porte, 6); r.wait(5); libre(); }
+    if (w.player.pos.x < 1200) { r.walkTo(1044, 253, { near: 3 }); pousse(r, input, -1, () => w.checkpointId === 'place', 8); r.wait(1.2); }
+    r.walkTo(1462, 262, { seconds: 40 }); r.wait(40); libre();
+  },
   puits: (r, w, input, libre) => {
     r.stow(); const haut = () => { r.walkTo(572, w.room.screens.find(s => s.id === 'mur')!.y + 10); pousse(r, input, -1, () => w.player.z >= 95.9); };
     if (w.player.z > 0) { if (w.flags.puits_echelle) { pousse(r, input, -1, () => w.player.frozen, 3); return; } if (r.use('crochet')) { r.wait(4); return; } pousse(r, input, 1, () => w.player.z < .1); }
@@ -58,6 +85,16 @@ const SOLUTION: Record<string, Aide> = {
     if (d && d !== 3) { r.use('drap'); r.wait(1); } if (!w.flags.toits_drap) { prend(r, w, 'drap'); r.stow(); r.use('corde2'); r.wait(1); }
     r.walkTo(658, 265); r.press('veil', true); r.until(() => r.state().solids.includes('echelle'), 25); r.press('veil', false); r.walkTo(664, 263, { near: 1 }); pousse(r, input, -1, () => w.player.z >= 87.9, 8); libre();
   },
+  dortoir: (r, w, input, libre) => {
+    const d = dormeur(r, w, input); if (!w.player.hasLantern && w.player.pos.x > 496) { d.vestiaire(); return; }
+    if (w.player.hasLantern) { r.walkTo(1000, 236, { seconds: 14 }); r.until(() => w.player.anim === 'lit_dort', 20); } if (!w.player.hasHelmet || w.player.frozen) d.lever(); r.wait(12); if (d.nef() && d.porte() && d.passer()) d.vestiaire(); libre();
+  },
+  lampes: (r, w, input, libre) => {
+    r.stow(); const coin = () => w.checkpointId === 'coin', lampe = () => { if (!w.flags.lampes_notre) { r.walkTo(386, 340, { near: 6, seconds: 20 }); r.wait(.2); r.tap('lantern'); libre(); } else if (!w.lantern.carried) r.takeLantern(); };
+    if (!coin() && w.flags.souffrant !== 1) { if (w.player.z > 0) { input.injectMove({ x: 0, y: 1 }); r.until(() => w.player.z === 0 || w.player.frozen, 6); input.injectMove({ x: 0, y: 0 }); libre(); } lampe(); r.walkTo(724, 342, { near: 6, seconds: 24 }); r.walkTo(724, 286, { near: 6 }); r.walkTo(842, 236, { near: 6 }); r.press('veil', true); r.until(() => w.flags.souffrant === 1, 40); r.press('veil', false); libre(); }
+    if (!coin() && w.flags.souffrant === 1) { r.wait(22); r.walkTo(860, 344, { near: 6, seconds: 16 }); lampe(); r.walkTo(66, 350, { seconds: 24 }); r.until(coin, 10); libre(); }
+    if (coin()) { r.wait(2); if (!w.lantern.carried) r.takeLantern(); r.use('flaque'); libre(); }
+  },
 };
 
 export function singe(lieu: string, graine: number, minutes: number, depart?: SaveData) {
@@ -71,7 +108,7 @@ export function singe(lieu: string, graine: number, minutes: number, depart?: Sa
   const step = () => {
     input.update(); w.step(); t += 1 / 60; const p = w.player, c = w.camera.pos;
     for (const [n, v] of Object.entries({ x: p.pos.x, y: p.pos.y, z: p.z, cx: c.x, cy: c.y, lx: w.lantern.pos.x, ly: w.lantern.pos.y, lz: w.lantern.pos.z })) if (!Number.isFinite(v)) dis('valeur folle : ' + n);
-    if (w.inSnuff) pris = true;
+    if (w.inSnuff || p.anim === 'snuffed') pris = true; // pris aussi par les gardiens qu'un lieu mène lui-même
     gel = p.frozen && !w.inEcho ? gel + 1 / 60 : 0; if (gel > 60) { dis('héros gelé plus de 60 s'); gel = -1e6; }
     if (tu) { tuT += 1 / 60; if (tuT > 45 && !p.frozen && !w.inEcho) { dis('silence qui ne finit pas', JSON.stringify(tu)); tuT = -1e6; } }
     if (!p.frozen && !w.camera.focus && !w.inSnuff) { const sx = p.pos.x - c.x, sy = p.pos.y - p.z - c.y; horsVue = sx < 0 || sx > VIEW_W || sy - 20 < 0 || sy > VIEW_H ? horsVue + 1 : 0; if (horsVue === 90) dis('héros hors de l\'image', `${p.pos.x.toFixed(0)},${p.pos.y.toFixed(0)}`); }

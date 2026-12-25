@@ -43,6 +43,10 @@ export function noise(x: number, y: number, seed = 0) {
 }
 export const fbm = (x: number, y: number, seed = 0, oct = 4) => { let v = 0, a = .5, n = 0; for (let i = 0; i < oct; i++) { v += a * noise(x, y, seed + i * 17); n += a; x *= 2.03; y *= 2.03; a *= .5; } return v / n; };
 
+/** Une image lourde se fait rangée par rangée : on la pousse par petits bouts pendant que le jeu tourne, ou on la finit d'un coup. */
+export type Ouvrage<T = void> = Generator<void, T, void>;
+export function dUnCoup<T>(o: Ouvrage<T>): T { for (;;) { const r = o.next(); if (r.done) return r.value; } }
+
 export class Buf {
   readonly px: Uint32Array;
   constructor(readonly w: number = VIEW_W, readonly h: number = VIEW_H) { this.px = new Uint32Array(w * h); }

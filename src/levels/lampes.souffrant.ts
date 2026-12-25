@@ -2,8 +2,7 @@
  * CELUI DE LA LOGE. Il ne sait qu'une chose : d'où vient la lumière. Tout ce qu'il fait en découle, et rien d'autre ne le renseigne sur nous.
  * Vérité : docs/SPOILERS_HISTOIRE.md, épisode 3, lieu 3. Cotes : lampes.room.ts.
  */
-import type { Light, Puppet, PuppetKind, SfxId, Vec3 } from '../core/types';
-import { PUPPET_ANIMS } from '../puppets/index';
+import type { Light, Puppet, SfxId, Vec3 } from '../core/types';
 import type { Script, World } from './api';
 import { LAMPES, LAMPES_GEO as G } from './lampes.room';
 import { joue, pendant } from './seuil.echos';
@@ -12,12 +11,10 @@ import { joue, pendant } from './seuil.echos';
  * `autant` : part de sa lampe que la nôtre doit valoir, sur son visage, pour que le bras ne suffise plus. `noir` : en dessous, notre lumière ne le gêne pas.
  * `pres` : à portée de main de sa lampe, elle se couvre ; `loin` : le manteau commence à la baisser. `duree` : ce qu'il faut tenir, s ; `encore` : quand il a déjà failli s'endormir.
  */
-const K = { autant: .42, noir: .05, pres: 34, loin: 74, duree: 30, encore: 24, lacher: .25, sursaut: 2.2, reste: .1 };
+const K = { autant: .42, noir: .05, pres: 34, loin: 74, duree: 30, encore: 24, lacher: .25, sursaut: 2.2, /** ce qui lui reste de flamme quand il dort : encore allumée */ reste: .32 };
 const LAMPE = LAMPES.lights.find(l => l.id === 'veilleuse')!, VISAGE: Vec3 = { x: G.couche.visage, y: G.loge.n, z: G.couche.z };
-/** Ses gestes ; tant que sa marionnette n'est pas prête, un autre malade les tient à peu près. `calme` : durée du long mouvement qu'on parcourt nous-mêmes. */
-const LUI = 'souffrant' in PUPPET_ANIMS, KIND = (LUI ? 'souffrant' : 'gisant') as PuppetKind;
-const GESTES = LUI ? { bras: 'bras_sur_yeux', detourne: 'detourne', regarde: 'regarde_oblige', sursaut: 'sursaut', calme: 'se_detend', part: 's_efface' } : { bras: 'respire', detourne: 'respire', regarde: 'tourne_tete', sursaut: 'terreur', calme: 'se_detend', part: 'se_detend' };
-const LONG = LUI ? 28 : 5;
+/** Ses gestes. `calme` se parcourt : c'est nous qui avançons dans ce long mouvement, `LONG` secondes d'un bout à l'autre. */
+const GESTES = { bras: 'bras_sur_yeux', detourne: 'detourne', regarde: 'regarde_oblige', sursaut: 'sursaut', calme: 'se_detend', part: 's_efface' }, LONG = 28;
 export type Humeur = Exclude<keyof typeof GESTES, 'part'>;
 
 /** Ce qu'une lumière lui met dans les yeux. */
@@ -29,10 +26,10 @@ export class Souffrant {
   /** secondes de repos gagnées ; et ce qu'il en faut cette fois */
   calme = 0; duree = K.duree;
   parti = false;
-  private doute = 0; private depuis = 0; private reveil = 0; private main = 0; private eclat = 0; private souffle = 1.5;
+  private doute = 0; private depuis = 0; private reveil = 0; private main = 0; private eclat = 0;
 
   constructor(private w: World, private lampe: Light) {
-    this.p = w.puppet('lui', { kind: KIND, x: G.couche.x, z: 5, screenId: 'chevet', facing: LUI ? 1 : -1, anim: GESTES.bras, eyes: 0 });
+    this.p = w.puppet('lui', { kind: 'souffrant', x: G.couche.x, z: 5, screenId: 'chevet', facing: 1, anim: GESTES.bras, eyes: 0 });
   }
   /** 0 il veille .. 1 il dort */
   get repos() { return this.calme / this.duree; }
@@ -46,16 +43,16 @@ export class Souffrant {
     this.main += (couvre - this.main) * Math.min(1, dt * (couvre > this.main ? 5 : 14)); this.reveil = Math.max(0, this.reveil - dt); this.eclat = Math.max(0, this.eclat - dt * 1.6);
     if (tient && this.reveil <= 0) { this.doute = 0; this.calme = Math.min(this.duree, this.calme + dt); }
     else if (this.calme > 0 && (this.doute += dt) > K.lacher) this.sursaute();
-    const k = this.repos, bas = k * k * (3 - 2 * k); this.lampe.intensity = LAMPE.intensity * (1 - .5 * this.main) * (1 - (1 - K.reste) * bas) + .35 * this.eclat;
+    const k = this.repos, bas = k * k * (3 - 2 * k); this.lampe.intensity = LAMPE.intensity * (1 - .42 * this.main) * (1 - (1 - K.reste) * bas) + .35 * this.eclat;
     // ce que la lumière lui laisse faire
     const vue: Humeur = this.reveil > 0 ? 'sursaut' : this.calme > .3 ? 'calme' : notre > K.noir && notre > K.autant * PLEINE * (this.lampe.intensity / LAMPE.intensity) ? (l!.pos.x > VISAGE.x + 4 ? 'detourne' : 'regarde') : 'bras';
     if (vue === this.humeur) this.depuis = 0; else if ((this.depuis += dt) > (vue === 'bras' ? .35 : .15)) { this.humeur = vue; this.depuis = 0; joue(this.p, GESTES[vue]); if (vue === 'regarde') this.son('sufferer_moan', .5); }
     const q = this.p; q.allure = this.humeur === 'calme' ? 0 : 1; if (this.humeur === 'calme') q.animTime = k * LONG;
     q.lookAt = this.humeur === 'regarde' && ou ? ou : undefined; q.eyes += ((this.humeur === 'regarde' ? .5 : 0) - q.eyes) * Math.min(1, dt * 3);
     q.dread += ((this.humeur === 'sursaut' ? .7 : this.humeur === 'regarde' ? .18 : 0) - q.dread) * Math.min(1, dt * 4);
-    // le souffle dit tout : court et râpeux, puis long, puis très espacé
-    if ((this.souffle -= dt) <= 0) { this.souffle = 3.1 + 3.6 * bas; this.son('sufferer_breath', .8 - .3 * bas, k > .35 ? [3, 4] : [1, 2]); }
   }
+  /** Son souffle dit tout, et il tombe avec sa poitrine : court et râpeux, puis long, puis très espacé. */
+  evenement(e: string) { const k = this.repos; if (e === 'souffle' && !this.parti && this.humeur !== 'sursaut') this.son('sufferer_breath', .8 - .3 * k, k > .35 ? [3, 4] : [1, 2]); else if (e === 'choc') this.w.camera.shake(.5, .12); }
   /** On a lâché trop tôt. */
   private sursaute() {
     const s = this.calme; this.calme = this.doute = 0; if (s < 2.5) return; if (s > 8) this.duree = K.encore;
@@ -63,8 +60,9 @@ export class Souffrant {
   }
   /** Le dernier souffle n'en finit pas. On ne coupe rien. */
   *partir(): Script {
-    this.parti = true; const q = this.p, i = this.lampe.intensity; q.allure = 1; q.lookAt = undefined; this.son('sufferer_relief', 1);
-    if (LUI) joue(q, GESTES.part); yield 1.6; yield* pendant(4.6, k => { q.alpha = 1 - k; q.eyes = 0; }); this.w.removePuppet('lui'); yield .5;
+    this.parti = true; const q = this.p, i = this.lampe.intensity; q.allure = 1; q.lookAt = undefined;
+    // un seul grand souffle, à 1,7 s dans son geste ; puis rien
+    joue(q, GESTES.part); yield 1.6; this.son('sufferer_relief', 1); yield* pendant(4.6, k => { q.alpha = 1 - k; q.eyes = 0; }); this.w.removePuppet('lui'); yield .5;
     yield* pendant(1.6, k => { this.lampe.intensity = i * (1 - k) * (1 - k); }); this.eteindre(); this.w.burst('ash', { ...this.lampe.pos, z: this.lampe.pos.z + 4 }, 3);
   }
   /** Reprise : c'est déjà fait. */

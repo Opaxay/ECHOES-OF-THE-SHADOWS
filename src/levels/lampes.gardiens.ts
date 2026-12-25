@@ -2,8 +2,9 @@
  * CEUX DE LA GRILLE. Mille ans à tendre le bras vers une lampe. Ils ne nous veulent rien : ils ne savent même pas que nous sommes là.
  * Ils sentent la chaleur. Leur bras dit ce qu'ils veulent, leur cloche dit ce qui brûle. Un script les tient : rien ici ne chasse.
  */
-import type { SfxId, Vec2 } from '../core/types';
+import type { DrawSprite, SfxId, Vec2 } from '../core/types';
 import type { Script, Watcher, World } from './api';
+import { BRAS } from './lampes.dessins';
 import { LAMPES_GEO as G, RANGS } from './lampes.room';
 
 const N = -Math.PI / 2, S = Math.PI / 2, PAS = 1 / 60, N0 = G.nord;
@@ -17,19 +18,22 @@ const DROITS = 8, OUVERTS = 21.6;
 /** Rangs (indices de RANGS) : le premier a 6 hommes, le deuxième 7, le troisième 6. */
 const PREMIER = 6, PASSEUR = 6, FORT = 2;
 /** Où vont ceux qui barraient l'allée : contre la grille ou au pied du grand mur, tournés vers nous. */
-const HAIE: readonly (readonly [number, Vec2])[] = [[13, { x: 690, y: N0 + 11 }], [7, { x: 612, y: N0 + 23 }], [14, { x: 556, y: N0 + 23 }], [8, { x: 500, y: N0 + 23 }], [15, { x: 444, y: N0 + 23 }], [FORT, { x: 896, y: N0 + 10 }]];
+const HAIE: readonly (readonly [number, Vec2])[] = [[13, { x: 444, y: N0 + 23 }], [14, { x: 500, y: N0 + 23 }], [7, { x: 556, y: N0 + 23 }], [15, { x: 612, y: N0 + 23 }], [8, { x: 690, y: N0 + 11 }]], RANGE: Vec2 = { x: 896, y: N0 + 10 };
+/** Le bras du premier rang : où il passe, de côté et en hauteur ; ce qu'il gagne en s'étirant ; ce qu'il lui faut pour disparaître, px ; la durée d'un effort, s. */
+const PRISE = { dx: 19, y: N0 - 8, z: 41, gagne: 9, cache: 54, tour: 6 };
 const loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
 
-interface Homme { v: Watcher; i: number; /** chacun son temps pour sentir la chaleur */ lent: number; chaud: number; /** 0 debout .. 1 tête en bas */ salut: number; pris: boolean; haie: boolean }
+interface Homme { v: Watcher; i: number; /** chacun son temps pour sentir la chaleur */ lent: number; chaud: number; /** 0 debout .. 1 tête en bas */ salut: number; pris: boolean; haie: boolean; bras: DrawSprite | null; /** 0 baissé .. 1 tendu */ tendu: number }
 export class Gardiens {
   readonly tous: Homme[]; private signe = 0; private t = 0; barre = false; private heure = -1;
   constructor(private w: World, points: readonly Vec2[] = RANGS, private cap = N, /** ils tendent le bras vers la loge */ private bras = true) {
     this.tous = points.map((q, i) => {
       const v: Watcher = { id: 'g' + i, pos: { ...q }, facing: 1, state: 'dort', path: [{ ...q }], speed: 30, hearing: 1, heat: 0, target: null, anim: 'dort_debout', animTime: (i * 1.37) % 5, standing: true, cap };
-      w.watchers.push(v); return { v, i, lent: .25 + (i * .53) % .9, chaud: 0, salut: 0, pris: false, haie: false };
+      const manie = this.bras && i < PREMIER ? { frame: BRAS[i % 2 ? 2 : 0]!, x: q.x + PRISE.dx, y: PRISE.y, z: PRISE.z } : null; if (manie) w.extraSprites.push(manie);
+      w.watchers.push(v); return { v, i, lent: .25 + (i * .53) % .9, chaud: 0, salut: 0, pris: false, haie: false, bras: manie, tendu: 1 };
     });
   }
-  vider() { for (const h of this.tous) { const i = this.w.watchers.indexOf(h.v); if (i >= 0) this.w.watchers.splice(i, 1); } this.tous.length = 0; }
+  vider() { for (const h of this.tous) { const i = this.w.watchers.indexOf(h.v); if (i >= 0) this.w.watchers.splice(i, 1); this.w.extraSprites = this.w.extraSprites.filter(s => s !== h.bras); } this.tous.length = 0; }
   private son(id: SfxId, at: Vec2, gain: number, rate = 1) { this.w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); }
 
   /** `flamme` : la nôtre, si elle brûle à découvert. `repos` 0..1 : ce que devient celui qu'ils attendent. */
@@ -40,12 +44,18 @@ export class Gardiens {
       h.chaud += Math.max(-dt / (h.lent + .5), Math.min(dt / h.lent, (pres ? 1 : 0) - h.chaud));
       // toutes les cloches s'inclinent, pas ensemble : chacun quand il a compris
       let bas = 0; if (this.heure >= 0) { const u = this.heure - (h.i * .37) % 1.1; bas = u < 0 ? 0 : u < SALUT.haut + 1.2 ? 1 : 0; if (h.haie) bas = loin(p, v.pos) < 74 ? 1 : 0; }
-      const tend = this.bras && h.i < PREMIER && !this.fini && (repos < (h.i * 5 % PREMIER + 1.5) / (PREMIER + 2)) && h.chaud < .5;
+      const tend = this.bras && h.i < PREMIER && !this.fini && (repos < (h.i * 5 % PREMIER + 1.5) / (PREMIER + 2)) && (h.chaud < .5 || (!!flamme && flamme.y < N0));
       v.cap = h.haie ? S : h.chaud > .5 && flamme ? Math.atan2(flamme.y - v.pos.y, flamme.x - v.pos.x) : h.chaud > .5 ? v.cap! : this.cap;
+      if (h.bras) this.tendre(h, tend, dt);
       h.salut += Math.max(-dt / (SALUT.fin - SALUT.haut), Math.min(dt / SALUT.bas, bas - h.salut));
       if (h.salut > 0) { this.pose(v, 'salue', 'script'); v.animTime = bas ? SALUT.bas * h.salut : SALUT.fin - (SALUT.fin - SALUT.haut) * h.salut; }
       else if (tend) this.pose(v, 'tend', 'script', h.i * 1.1); else this.pose(v, 'dort_debout', 'dort', (h.i * 1.37) % 5);
     }
+  }
+  /** Il s'étire, il cherche, sa main se referme sur rien. Puis il recommence. */
+  private tendre(h: Homme, veut: boolean, dt: number) {
+    const b = h.bras!, u = ((this.t + h.i * 2.3) % PRISE.tour) / PRISE.tour, va = u < .55 ? u / .55 : 1 - (u - .55) / .45, e = va * va * (3 - 2 * va); h.tendu = Math.max(0, Math.min(1, h.tendu + (veut ? dt / 1.6 : -dt / 1.1)));
+    const k = h.tendu * h.tendu * (3 - 2 * h.tendu); b.alpha = k > .02 ? 1 : 0; b.z = PRISE.z + PRISE.gagne * e - PRISE.cache * (1 - k); b.x = h.v.pos.x + PRISE.dx + Math.round(Math.sin(this.t * .8 + h.i * 1.9) * 2 * e); if (h.i % 2 === 0) b.frame = BRAS[u > .5 && u < .72 ? 1 : 0]!;
   }
   private pose(v: Watcher, anim: string, state: 'dort' | 'script', phase = 0) { v.state = state; if (v.anim !== anim) { v.anim = anim; v.animTime = phase; } }
   /** On nous a vus saluer, à leur façon de voir : toutes les cloches se tournent. */
@@ -63,14 +73,14 @@ export class Gardiens {
   /** Quarante cloches. Personne ne l'a demandé. */
   incliner() { this.heure = 0; }
 
-  /** `ecarte` : écart des barreaux, 0 droits .. 1 ouverts. Rend la main quand ils ont lâché. */
+  /** Les autres lui font de la place, puis il s'approche. `ecarte` : écart des barreaux, 0 droits .. 1 ouverts. Rend la main quand ils ont lâché. */
   *tordre(ecarte: (k: number) => void): Script {
-    const v = this.tous[FORT]!.v, h = this.tous[FORT]!; yield* this.aller(FORT, { x: 860, y: N0 + 10 }, N, 20); h.pris = true; v.state = 'script'; v.anim = 'tord'; v.animTime = 0; v.cap = N;
+    const v = this.tous[FORT]!.v, h = this.tous[FORT]!; HAIE.forEach(([i, to], n) => { this.w.run(this.escorte(this.tous[i]!, to, n * .55)); }); yield 4.6; yield* this.aller(FORT, { x: 860, y: N0 + 10 }, N, 20); h.pris = true; v.state = 'script'; v.anim = 'tord'; v.animTime = 0; v.cap = N;
     let t = 0, i = 0; const bruits: [number, () => void][] = [[.7, () => { this.son('chain', v.pos, .25, .7); }], [.85, () => { this.son('iron_bend', { x: 860, y: N0 }, .45, 1.15); }], [2.7, () => { this.son('iron_bend', { x: 860, y: N0 }, 1.1, .92); this.w.camera.shake(1.8, .3); this.w.input.rumble(.5, .3, 260); this.w.burst('dust', { x: 860, y: N0 + 2, z: 60 }, 12); this.w.ping({ x: 860, y: N0, z: 50 }, .9); }]];
     while (t < 4) { t += PAS; while (bruits[i] && t >= bruits[i]![0]) bruits[i++]![1](); const n = EFFORT.findIndex(e => e[0] > t), a = EFFORT[n < 0 ? EFFORT.length - 1 : n - 1]!, b = EFFORT[n < 0 ? EFFORT.length - 1 : n]!, x = a[1] + (b[1] - a[1]) * (b[0] > a[0] ? (t - a[0]) / (b[0] - a[0]) : 0); ecarte((x - DROITS) / (OUVERTS - DROITS)); yield 0; }
     h.pris = false;
   }
-  /** Ils nous laissent le passage. */
-  ecarter() { for (const h of this.tous) if (h.v.pos.x < 905 && !HAIE.some(q => q[0] === h.i)) h.haie = true; HAIE.forEach(([i, to], n) => { const h = this.tous[i]; if (h) this.w.run(this.escorte(h, to, n * .45)); }); }
+  /** Lui aussi se range, et l'allée est à nous. */
+  ecarter() { for (const h of this.tous) if (h.v.pos.x < 905) h.haie = true; this.w.run(this.escorte(this.tous[FORT]!, RANGE, .4)); }
   private *escorte(h: Homme, to: Vec2, retard: number): Script { h.pris = true; yield retard; yield* this.aller(h.i, to, S, 40); h.haie = true; }
 }

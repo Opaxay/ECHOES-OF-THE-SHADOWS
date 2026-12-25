@@ -78,18 +78,26 @@ export class Robot {
     this.turnBy(() => o.yaw, yaw); if (flip !== undefined) for (let k = 0; k < 3 && o.flip !== flip; k++) this.tap('flip'); return o.yaw === yaw && (flip === undefined || o.flip === flip);
   }
   /** Va poser la lanterne pour que la flamme soit en (x, y). Rend l'écart. */
-  putLantern(x: number, y: number): number {
-    const w = this.w; if (!w.player.hasLantern && !this.takeLantern()) return Infinity; this.host.input.injectAim(null);
+  putLantern(x: number, y: number): number { return this.w.player.hasLantern || this.takeLantern() ? this.putFlame(x, y, FLAME.south) : Infinity; }
+  /** Pose la lampe à pied qu'il tient, flamme en (x, y). */
+  putLamp(x: number, y: number): number { return this.w.lampes.held ? this.putFlame(x, y, 0) : Infinity; }
+  private putFlame(x: number, y: number, south: number): number {
+    const w = this.w, l = w.inHand!; this.host.input.injectAim(null);
     const nav = new Nav({ w: w.room.art.w, h: w.room.art.h, solids: w.room.solids, voids: w.room.voids, r: w.player.radius + 1, voidCost: Infinity, circles: w.bodies() }); let best = Infinity;
     for (const f of ['n', 'e', 'w', 's'] as const) {
       const h = HAND[f];
-      const at = { x: x - h.x, y: y - FLAME.south - h.y }, d = facingVec(f), from = { x: at.x - d.x * 10, y: at.y - d.y * 10 }; if (!nav.free(at.x, at.y) || !nav.free(from.x, from.y) || !nav.path(w.player.pos, from)) continue;
+      const at = { x: x - h.x, y: y - south - h.y }, d = facingVec(f), from = { x: at.x - d.x * 10, y: at.y - d.y * 10 }; if (!nav.free(at.x, at.y) || !nav.free(from.x, from.y) || !nav.path(w.player.pos, from)) continue;
       this.walkTo(from.x, from.y, { near: 1.5 }); this.walkTo(at.x, at.y, { near: .6, seconds: 4 }); if (w.player.facing !== f) { this.host.input.injectMove({ x: d.x * .3, y: d.y * .3 }); this.step(3); this.host.input.injectMove({ x: 0, y: 0 }); }
-      this.step(20); best = Math.hypot(w.lamp.at.x - x, w.lamp.at.y + FLAME.south - y); if (best < 3) break;
+      this.step(20); best = Math.hypot(l.at.x - x, l.at.y + south - y); if (best < 3) break;
     }
-    this.tap('lantern'); this.step(12); return Math.hypot(w.lamp.at.x - x, w.lamp.at.y - y);
+    this.tap('lantern'); this.step(12); return Math.hypot(l.at.x - x, l.at.y - y);
   }
   takeLantern(): boolean { const w = this.w; if (w.lantern.carried) return w.player.hasLantern; if (!this.approach(w.lantern.pos.x, w.lantern.pos.y, 26)) return false; this.tap('lantern'); this.step(10); return w.lantern.carried; }
+  /** Prend une lampe à pied, la main vide, en la montrant. */
+  takeLamp(id: string): boolean { const c = this.w.lampes.get(id); if (!c || this.w.inHand) return !!c?.state.carried; if (!this.toward(id)) return false; this.tap('lantern'); this.step(10); return c.state.carried; }
+  /** Règle la hauteur d'une lampe posée. */
+  notch(id: string, n: 0 | 1 | 2): boolean { const l = this.w.lampes.get(id)?.state; if (!l || l.carried || !this.toward(id)) return false; for (let k = 0; k < 3 && l.notch !== n; k++) this.tap(n > l.notch ? 'rotR' : 'rotL'); this.step(30); return l.notch === n; }
+  private toward(id: string) { const c = this.w.lampes.get(id)!, { x, y } = c.state.pos; this.stow(); if (!this.approach(x, y, 28)) return false; this.aim(x, y, c.state.pos.z + c.mast * .5); this.step(2); const t = this.w.hand.target; return t?.kind === 'lamp' && t.id === id; }
   /** Met ou ôte la petite cloche. */
   helmet(on: boolean): boolean { const p = this.w.player; if (p.helmet !== on) { this.tap('lantern'); this.step(30); } return p.helmet === on; }
   use(hotspot: string): boolean {
@@ -109,7 +117,7 @@ export class Robot {
     return {
       level: w.level.id, checkpoint: w.checkpointId, time: r(w.time), player: { x: r(p.pos.x), y: r(p.pos.y), z: r(p.z), facing: p.facing, mode: w.hero.mode, clip: w.hero.clip, frozen: p.frozen, veiled: p.veiled, raised: p.raised, helmet: p.helmet, bag: [...p.bag], slot: p.slot },
       hand: { item: w.hand.item, ghost: w.hand.ghost, target: w.hand.target, pose: w.hand.item ? { ...w.hand.pose[p.slot]! } : null },
-      lantern: { ...w.lantern, flame: { x: r(w.lamp.at.x), y: r(w.lamp.at.y), z: r(w.lamp.at.z) } }, objects: w.objects.map(o => ({ uid: o.uid, model: o.model, x: r(o.pos.x), y: r(o.pos.y), z: r(o.pos.z), yaw: o.yaw, flip: o.flip, pickable: w.pickable(o) })),
+      lantern: { ...w.lantern, flame: { x: r(w.lamp.at.x), y: r(w.lamp.at.y), z: r(w.lamp.at.z) } }, lamps: w.lampes.all.map(({ state: s, at }) => ({ id: s.id, carried: s.carried, lit: s.lit, notch: s.notch, flame: { x: r(at.x), y: r(at.y), z: r(at.z) } })), objects: w.objects.map(o => ({ uid: o.uid, model: o.model, x: r(o.pos.x), y: r(o.pos.y), z: r(o.pos.z), yaw: o.yaw, flip: o.flip, pickable: w.pickable(o) })),
       watchers: w.watchers.map(v => ({ id: v.id, state: v.state, x: r(v.pos.x), y: r(v.pos.y), anim: v.anim })), braziers: w.braziers.map(b => ({ id: b.id, lit: b.lit })), puppets: [...w.puppets].map(([id, q]) => ({ id, kind: q.kind, x: r(q.x), anim: q.anim, echo: !!q.echo })),
       hotspots: w.hotspots.filter(h => h.enabled).map(h => h.id), solids: [...w.beliefs.solids.values()].filter(s => s.on).map(s => s.id), inEcho: w.inEcho, inSnuff: w.inSnuff, tension: r(w.watcherAI.tension), flags: { ...w.flags }, journal: [...w.journal], camera: { x: r(w.camera.pos.x), y: r(w.camera.pos.y) }, fade: r(w.post.fade),
     };

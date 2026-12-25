@@ -74,6 +74,10 @@ function laFoule() {
 SCENES['la foule'] = laFoule;
 SCENES['le salut'] = () => ({ p: [naitre('vieille', 'attend', 120, { z: 90, forme: 1 }), naitre('fils', 'rame_sur_epaule', 250, { forme: 1 })], fenetres: [fenetre(120, 90, 24, 44)], suite: [[3, 1, 'leve_bras_deux'], [6.4, 0, 'leve_lampe_deux'], [12, 1, 'rame_sur_epaule'], [13, 0, 'souffle'], [18, 0, 's_en_va']], duree: 25 });
 SCENES['la lampe'] = () => ({ p: [naitre('lampe', 'portee', 120), naitre('mere', 'se_fige', 292, { facing: -1 })], suite: [[4.4, 0, 'au_visage'], [10, 0, 'se_pose']], marche: 0, marcheur: 0, jusque: 4.4, duree: 14 });
+SCENES['la veillée'] = () => ({ p: [naitre('voisin', 'ecoute', 60, { forme: 16 }), naitre('voisin', 'ecoute', 105, { forme: 11, animTime: 2 }), naitre('voisin', 'pose_affaires', 160, { forme: 10 }), naitre('eteigneur', 'debout', 330, { facing: -1 }), naitre('voisin', 'ecoute', 420, { forme: 13, facing: -1, animTime: 5 })],
+  suite: [[3.6, 2, 'ecoute'], [4.4, 0, 'sonne'], [7.6, 0, 'ecoute'], [8.6, 1, 'frappe_trois'], [13, 1, 'ecoute'], [13.8, 4, 'leve_lampe'], [18.4, 4, 'ecoute'], [19, 0, 'baisse_tete'], [19.2, 1, 'baisse_tete'], [19.4, 2, 'baisse_tete'], [19.6, 4, 'baisse_tete'], [22.5, 3, 'voile'], [29.7, 3, 'incline_tete'], [34, 3, 'saluer']], duree: 40 });
+// vingt-huit secondes que le lieu peut parcourir dans les deux sens
+SCENES['le vieux'] = () => ({ p: [naitre('souffrant', 'bras_sur_yeux', 240)], suite: [[8, 0, 'detourne'], [14, 0, 'regarde_oblige'], [21, 0, 'se_detend'], [44, 0, 'sursaut'], [46, 0, 'se_detend'], [74.5, 0, 's_efface']], duree: 80 });
 function charger(nom) { const s = scenario = { ...SCENES[nom](), nom }; temps = 0; dernier = ''; puppets = s.p; s.reste = [...(s.suite ?? [])]; percer(s.fenetres ?? []); }
 function jouer(kind, anim) {
   scenario = null;

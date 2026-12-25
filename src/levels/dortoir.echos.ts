@@ -11,7 +11,7 @@ import { joue, pendant, va } from './seuil.echos';
 
 const MUR = PLAN.cloison.y, PAS = 1 / 60;
 /** De gauche à droite : l'ombre du garçon, les siens tournés vers elle, lui, la flamme, l'ancien. */
-const X = { ombre: 74, pere: 118, soeur: 137, mere: 152, garcon: 186, ancien: 208 + CONTACT.flamme };
+const X = { ombre: 74, pere: 112, mere: 147, garcon: 186, ancien: 208 + CONTACT.flamme };
 const LUI = .86, ELLE = 1.5;
 
 /** `portee` : d'où il s'entend, selon le moment. */
@@ -22,30 +22,31 @@ export function voeu(portee: () => number, musique: (id: MusicId, fondu: number)
       const p = w.player.pos, son = (id: SfxId, x: number, gain = 1, rate = 1) => { w.audio.sfx(id, { x, y: MUR, gain, rate }); };
       const qui = (id: string, q: Pick<Puppet, 'kind' | 'x' | 'anim' | 'facing'> & Partial<Puppet>) => w.puppet('voeu_' + id, { screenId: 'chevet', alpha: 0, ...q });
       const cloche: DrawSprite = { frame: CLOCHE_OMBRE, x: X.garcon, y: MUR + 1, z: 62, alpha: 0 }; w.extraSprites.push(cloche); musique('echo', 1.2); w.camera.focus = { x: Math.max(p.x - 185, 149), y: Math.min(MUR - 20, p.y - 20) };
+      let attend = true, suit = true;
       try {
         const ancien = qui('ancien', { kind: 'eteigneur', x: X.ancien, anim: 'couvre_flamme', facing: -1, scale: 1.12 }), garcon = qui('garcon', { kind: 'enfant', x: X.garcon, anim: 'debout', facing: -1, scale: LUI });
-        const pere = qui('pere', { kind: 'fils', x: X.pere, anim: 'respire', facing: -1 }), soeur = qui('soeur', { kind: 'enfant', x: X.soeur, anim: 'debout', facing: -1, scale: 1.02 }), mere = qui('mere', { kind: 'mere', x: X.mere, anim: 'debout', facing: -1 });
-        const ombre = qui('ombre', { kind: 'enfant', x: X.ombre, anim: 'debout', facing: -1, scale: ELLE }), siens = [pere, soeur, mere];
+        const pere = qui('pere', { kind: 'fils', x: X.pere, anim: 'respire', facing: -1 }), mere = qui('mere', { kind: 'mere', x: X.mere, anim: 'debout', facing: -1 });
+        const ombre = qui('ombre', { kind: 'enfant', x: X.ombre, anim: 'debout', facing: -1, scale: ELLE }), siens = [pere, mere];
         // l'ancien attend, la flamme brûle : son geste ne commence qu'à l'heure dite. L'ombre, elle, fait ce que fait le garçon.
-        let attend = true, suit = true; w.run((function* (): Script { while (attend || suit) { if (attend) ancien.animTime = 0; if (suit) { ombre.anim = garcon.anim; ombre.animTime = garcon.animTime; } yield 0; } })());
+        w.run((function* (): Script { while (attend || suit) { if (attend) ancien.animTime = 0; if (suit) { ombre.anim = garcon.anim; ombre.animTime = garcon.animTime; } yield 0; } })());
         for (const q of siens) q.lookAt = { x: X.ombre, z: 44 };
         yield* pendant(1.6, k => { for (const q of [ancien, garcon, ...siens]) q.alpha = k; ombre.alpha = .5 * k; }); yield 1.1;
         // il lève les bras, elle aussi : c'est bien la sienne
         joue(garcon, 'leve_bras_deux'); yield 3.4; joue(garcon, 'debout'); yield 1;
         // on lui parle, à elle. On lui tend la main. Lui regarde des dos.
-        son('mother_voice', mere.x, .5, .95); joue(pere, 'tend_la_main'); garcon.lookAt = { x: mere.x, z: 48 }; yield 2.4; joue(soeur, 'donne_main'); son('child_call', soeur.x, .2, 1.05); yield 2.4; joue(mere, 'sanglote'); son('mother_sob', mere.x, .45); yield 2.2;
-        suit = false; joue(garcon, 'tend_main'); yield 2.4;
+        son('mother_voice', mere.x, .5, .95); joue(pere, 'tend_la_main'); garcon.lookAt = { x: mere.x, z: 48 }; yield 2.4; joue(mere, 'sanglote'); son('mother_sob', mere.x, .45); yield 2.2;
+        suit = false; joue(garcon, 'tend_main'); w.audio.sfx('boy_breath', { x: garcon.x, y: MUR, gain: .7, takes: [1, 2] }); yield 2.4;
         // la cloche descend sur la flamme
         attend = false; joue(ancien, 'couvre_flamme'); musique('silence', 2.5); yield () => ancien.animTime > 4.2; son('blow_out', ancien.x - CONTACT.flamme, .5); joue(garcon, 'debout'); yield 1.3;
         // elle ne s'éteint pas : elle s'en va. Et lui, il est toujours là.
         ombre.facing = -1; joue(ombre, 'marche'); w.run(pendant(2.4, k => { ombre.alpha = .5 * (1 - k * k); })); const v = (PUPPET_ANIMS.enfant.marche!.vitesse ?? 20) * ELLE * .7; yield* pendant(2.4, () => { ombre.x -= v * PAS; }); w.removePuppet('voeu_ombre');
-        for (const q of siens) q.lookAt = undefined; joue(pere, 'ote_chapeau'); joue(soeur, 'baisse_tete'); joue(mere, 'debout'); yield 2.6;
+        for (const q of siens) q.lookAt = undefined; joue(pere, 'ote_chapeau'); joue(mere, 'debout'); yield 2.6;
         // alors seulement on se retourne, et c'est pour ça
         garcon.lookAt = undefined; joue(garcon, 'baisse_tete'); mere.facing = 1; mere.lookAt = { x: X.garcon, z: 28 }; w.run(pendant(.7, k => { cloche.alpha = .95 * k; })); son('mother_breath', mere.x, .5); yield 1;
-        const tete = 32 * LUI - 13; yield* pendant(2.6, k => { cloche.z = Math.round(62 + (tete - 62) * k * k * (3 - 2 * k)); }); son('bell', X.garcon, .25, 1.6); yield 2;
+        const tete = 32 * LUI - 10; yield* pendant(2.6, k => { cloche.z = Math.round(62 + (tete - 62) * k * k * (3 - 2 * k)); }); son('bell', X.garcon, .25, 1.6); joue(garcon, 'debout', 1); yield 2;
         yield* va(mere, X.garcon - 15); joue(mere, 'caresse'); mere.lookAt = { x: X.garcon - 2, z: tete + 12 }; yield 3.6; son('mother_breath', mere.x, .7, .9); yield 2.6;
         yield* pendant(1.8, k => { for (const q of [ancien, garcon, ...siens]) q.alpha = 1 - k; cloche.alpha = .95 * (1 - k); });
-      } finally { w.extraSprites = w.extraSprites.filter(d => d !== cloche); w.camera.focus = null; musique('dortoir', 3); }
+      } finally { attend = suit = false; w.extraSprites = w.extraSprites.filter(d => d !== cloche); w.camera.focus = null; musique('dortoir', 3); }
     },
   };
 }

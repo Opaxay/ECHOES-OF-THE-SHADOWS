@@ -77,7 +77,7 @@ Tout est mesuré dans les vraies salles (`src/levels/*.room.ts`) par `npx tsx to
 - Tas de la niche : la flamme est plus basse que lui, son ombre monte. Il lui faut la niche retouchée (tablette à 48, voûte à 88, fond en 143) ; dans la niche d'origine, trop basse, la voûte lui coupe la tête.
 - Tas de la barque au soleil : `BARQUE_FIGURE` (src/art/models/tas.ts), exacte à 1 px près (mesurée à 20 et 60 px du mur), au cran 0 seulement.
 
-**Pose du tas de la niche** (essayée dans une copie du jeu, note .93 par `findShape` ; pas encore appliquée à la maison) :
+**Pose du tas de la niche** (appliquée à la maison, note .93 par `findShape`, vérifiée par `tests/seuil.test.ts`) :
 - `src/levels/seuil.room.ts` : `niche: { x: 398, r: 14, z0: 48, z1: 88, fond: 143 }` ; écran `{ id: 'niche', y: PLAN.niche.fond, x0: 384, x1: 412, z0: 48, z1: 97 }` ; tablette en occulteur : x 380 à 417, y 150 à 157, z 45 à 48, sans appui.
 - `tools/rooms/seuil.ts`, `niche()` : profondeur de la tablette `Y + 7` au lieu de `Y + 5`, retirer le tas peint et le petit pot tourné, repeindre la salle.
 - Niveau : `addObject('tas_niche', { x: 403, y: 153, z: 48 }, 0)`, puis `findShape('pere_enfant', 'niche', { x: 382, y: 58, w: 32, h: 40 })` et une distance de 12 px au plus à la place juste, comme `guetter()` dans `puits.ts`. Lanterne posée en (427, 183).
@@ -106,6 +106,36 @@ Tout est mesuré dans les vraies salles (`src/levels/*.room.ts`) par `npx tsx to
 - **Deux sorties** : passer (`rue = -1`, grâce -.1) ou montrer l'enfant à la dernière porte et tenir 1,2 s (`rue = 1`, grâce +.3). Le manteau et le pot sont apportés en (1093, 251) et (1104, 255) quand la porte n'est plus là.
 - Pire coin accepté : objets à y 270 et flamme à y 296, note .82.
 - **Dernière place** : lever deux fois raccourcit l'attente ; rien n'y bloque.
+
+### Épisode 3, lieu 2, la Fonderie (`src/levels/fonderie.ts`)
+Ici la lampe est un bruit : la place qui compte est celle du **héros quand il sonne**. L'ombre se lit sur la grande porte (x 575 à 1005), tant que le son la dessine (1,4 s).
+
+| Silhouette | Sonner depuis | Objets | Marge | À la main | Fausses figures |
+|---|---|---|---|---|---|
+| **Le petit** (`petit_cloche`, seuil .885) | (705, 262) | `habit` (731, 190) cran 0 + `seau` retourné par-dessus, sur une des deux pierres | pierre de gauche : héros x 660 à 780, y 242 au moins (plus large à partir de 258) ; ombre de 94 px au plus | .89 à .98 | robe seule .85, seau seul .64 : ils se penchent, sans y croire |
+| le même, au sol | y 258 au moins | à 10 px au moins des pierres et du chariot | héros x 0 à 20 px à l'est de la figure | .89 à .96 | |
+| **L'Ancien** (`ancien`) | derrière le chariot, dans l'axe | `chariot` (790, cran) | cran y 178 : héros y 210 à 242 ; cran 202 : 226 à 282 ; cran 226 : 258 à 282 ; cran 248, celui du départ : jamais ; ombre de 100 px au moins, à 24 px au plus de sa place | .90 à .99 | aucune |
+
+- **Première issue** (`fonderie = 1`, grâce +.3) : le petit reconnu, puis 5 s sans un geste (2,5 px de tolérance, .9 s pour finir le sien ; poser, sonner, déplacer un objet rompent). Rompu : ils rentrent, on recommence. Mettre ou ôter la cloche reste permis.
+- **Seconde issue** (`fonderie = -1`, grâce -.3) : l'Ancien reconnu, la porte s'ouvre d'un coup et ils viennent où l'on a sonné. S'écarter, puis passer par le sud à pas de loup quand les deux sont à plus de 120 px de l'axe. Pris : reporté près de la goutte, porte toujours ouverte.
+- **Si les deux ombres sont au mur**, c'est le petit qui compte.
+- **Sonner à moins de 70 px d'un géant endormi** le réveille. Trop loin à l'ouest (x < 560), ils n'entendent rien.
+- Le chariot se pousse d'un cran par appui, des deux côtés ; un appui donné pendant qu'il roule compte pour le cran suivant.
+- Un nouveau plan des pierres, des crans ou de la porte se vérifie en relançant `tests/fonderie.test.ts`.
+
+### Épisode 3, lieu 3, les Lampes (`src/levels/lampes.ts`)
+Une seule silhouette, et une seconde issue sans silhouette. Cotes : `lampes.room.ts`, `LAMPES_GEO` ; calcul : `npx tsx tools/rooms/lampes.ts`.
+
+| Silhouette | Lampe | Marge | Notes |
+|---|---|---|---|
+| **L'échelle** (seuil .60, au bord de la trappe) | la nôtre, posée au sol dans la loge, spawn `juste` | 91 places justes sur la grille d'essai | la veilleuse la fait aussi (1.00), mais elle ne compte pas seule : il faut qu'il regarde, donc que notre flamme soit posée |
+
+- **Première issue** (`souffrant = -1`, grâce -.3) : l'échelle reconnue 1,2 s, puis monter jusqu'en haut. Reprendre la lanterne en chemin fait redescendre.
+- **Seconde issue** (`souffrant = 1`, grâce +.3) : manteau devant la veilleuse, à 34 px au plus (rien au-delà de 74), notre flamme cachée ou restée dehors, 30 s ; 24 s après un premier essai rompu. Lâcher trop tôt : il sursaute, on recommence.
+- **Ensuite** : 4,5 s au moins, 9,5 s au plus, puis la grille s'ouvre toute seule ; repartir par l'ouest, lanterne en main. Laissée dans l'allée, elle se reprend au passage.
+- **La lanterne** se reprend avec sa touche ou en touchant, sous la cloche ou non, à 52 px de part et d'autre. Entrer dans la loge sans elle est permis.
+- **Dernier plan** : toucher la flaque, lanterne en main. Après la première issue elle arrive éteinte ; un appui donné pendant qu'elle glisse compte.
+- Un nouveau plan de la loge se vérifie en relançant `tests/lampes.test.ts`.
 
 ## Seuils (`src/world/templates.ts`)
 disque .78, échelle .60, coupe .82, cloche .86, enfant .88, enfant sans tête .84, démon .72, passeur .90, homme .925, père et enfant .84. Les bonnes constructions notent .89 à 1.00.

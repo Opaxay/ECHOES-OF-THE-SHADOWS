@@ -11,6 +11,8 @@ import { PLAN, SEUIL } from './seuil.room';
 const MUR = PLAN.mur, S = SEUIL.spawn;
 /** Hauteur où elle cherche un visage d'enfant : le dernier trait de taille du montant. */
 const VISAGE = PLAN.derniereTaille - 6;
+/** Deux coups d'une même paire, et la pause franche entre deux paires, s. */
+const PAIRE = .82, PAUSE = [.95, 2.6] as const;
 /** Ce que l'ombre au mur lui montre. */
 export type Vu =
   | { quoi: 'rien' }
@@ -50,7 +52,9 @@ export class Mere {
   private fond = { yeux: .3, peur: 0 };
   /** elle glisse le long de la porte pour être à portée de main */
   private place = MERE_X;
-  private coups = { n: 0, t: 0, vains: 0 };
+  private coups = { n: 0, t: 0, ecarts: [] as number[] };
+  /** elle a quitté la porte, un moment, d'elle-même : rien ne la distrait */
+  private absente = false; private saluee = false;
 
   constructor(private w: World) { this.p = w.puppet('mere', { kind: 'mere', x: MERE_X, screenId: 'mur', anim: 'tient_porte', facing: 1, eyes: .3 }); }
 
@@ -131,7 +135,7 @@ export class Mere {
   // ───── ce qu'on lui fait entendre ─────
   /** Un coup à la porte. Rend vrai au troisième, quand c'est lui qui frappe. */
   frappe(): boolean {
-    const c = this.coups, p = this.p; c.n = this.w.time - c.t < 3.4 ? c.n + 1 : 1; c.t = this.w.time;
+    if (this.absente) return false; const c = this.coups, p = this.p, ecart = this.w.time - c.t; c.n = ecart < 3.4 ? c.n + 1 : 1; c.t = this.w.time; c.ecarts = [...c.ecarts.slice(-2), ecart];
     if (this.vu.quoi === 'enfant' && this.vu.la && this.vu.taille === 'juste' && this.croit > .5) {
       if (!this.touche) { this.regarde(PORTE_X + 10, 18); return false; }
       const x = this.vu.x, h = this.vu.h, n = c.n, moi = this; if (n >= 3) return true; this.taire();
@@ -141,15 +145,30 @@ export class Mere {
       })()); return false;
     }
     // frapper sans qu'il soit là, c'est rejouer ce soir-là
-    c.vains++; const fort = c.n >= 3, moi = this; this.fond.peur = Math.min(.55, .15 * c.n);
+    const [a, b, d] = c.ecarts; if (c.n >= 4 && a! <= PAIRE && b! >= PAUSE[0] && b! <= PAUSE[1] && d! <= PAIRE) { this.jouer(this.deuxDeux()); return false; }
+    const fort = c.n >= 3, moi = this; this.fond.peur = Math.min(.55, .15 * c.n);
     this.jouer((function* (): Script {
       joue(p, 'pousse_fort', p.anim === 'pousse_fort' ? p.animTime % 3.4 : 0); p.lookAt = undefined; if (c.n === 1) moi.son('mother_breath', .9, 1.15); else if (fort) moi.son('mother_sob', .7); yield fort ? 4.6 : 2.4;
       if (fort) { joue(p, 'tourne_tete'); yield 3; } moi.fond.peur = 0; yield* moi.tenir(3);
     })()); return false;
   }
+  /** Deux coups, un temps, deux coups. Un seul homme frappait comme ça. Elle va jusqu'à la troisième place, y pose la main, et revient, plus fort que jamais. */
+  private *deuxDeux(): Script {
+    const p = this.p; this.absente = true;
+    try {
+      p.lookAt = undefined; this.fond = { yeux: .9, peur: 0 }; joue(p, 'sursaute_regarde'); this.son('mother_breath', .8, .8); yield 3.4; p.facing = -1; joue(p, 'debout'); this.regarde(PLAN.niche.x, PLAN.niche.z0 + 14); yield 1.7;
+      yield* va(p, PLAN.place.x + 17); joue(p, 'caresse', .4); this.regarde(PLAN.place.x, 24); yield 3; this.son('mother_voice', .35, .9); yield 2.6;
+      p.lookAt = undefined; yield* va(p, MERE_X); p.facing = 1; joue(p, 'pousse_fort'); this.fond.peur = .4; this.son('mother_sob', .7); yield 7.5; this.fond = { yeux: .3, peur: 0 }; yield* this.tenir(2);
+    } finally { this.absente = false; }
+  }
+  /** Quelqu'un lève une lampe, deux fois. Elle tourne la tête. Une seule fois. */
+  salue(x: number) {
+    if (this.saluee || this.menee || this.absente || this.touche || this.vu.quoi !== 'rien') return; this.saluee = true; const moi = this;
+    this.jouer((function* (): Script { yield .5; joue(moi.p, 'tourne_tete', .4); moi.fond.yeux = .9; moi.regarde(x, 34); yield 3.4; moi.fond.yeux = .3; yield* moi.tenir(2); })());
+  }
   /** Une cloche, dans cette maison, ne veut dire qu'une chose. */
   cloche() {
-    if (this.menee) return; this.rouvrir(); const p = this.p, moi = this; if (this.touche || this.vu.quoi === 'cloche' || this.vu.quoi === 'demon') { this.p.dread = Math.max(this.p.dread, .5); return; }
+    if (this.menee || this.absente) return; this.rouvrir(); const p = this.p, moi = this; if (this.touche || this.vu.quoi === 'cloche' || this.vu.quoi === 'demon') { this.p.dread = Math.max(this.p.dread, .5); return; }
     this.jouer((function* (): Script { joue(p, 'pousse_fort'); p.lookAt = undefined; moi.fond.peur = .6; moi.son('mother_breath', .9, 1.25); yield 2.8; moi.fond.peur = .1; yield* moi.tenir(2); yield 1.5; moi.fond.peur = 0; })());
   }
   /** Volets, objets qui tombent : elle tressaille vers le bruit. */
@@ -160,7 +179,9 @@ export class Mere {
 
   // ───── au fil du temps ─────
   update(dt: number, v: Vu, ferme: boolean) {
-    const p = this.p; p.alpha += (this.presence - p.alpha) * Math.min(1, dt * 2.6); if (this.menee) return; p.x += (this.place - p.x) * Math.min(1, dt * 2.4);
+    const p = this.p; p.alpha += (this.presence - p.alpha) * Math.min(1, dt * 2.6); if (this.menee) return;
+    if (this.absente) { p.dread += (this.fond.peur - p.dread) * Math.min(1, dt * 3); p.eyes += (this.fond.yeux - p.eyes) * Math.min(1, dt * 3); return; }
+    p.x += (this.place - p.x) * Math.min(1, dt * 2.4);
     this.vu = v; const c = cle(v), grave = v.quoi === 'cloche' || v.quoi === 'demon', lui = v.quoi === 'enfant' && v.la && v.taille === 'juste';
     if (c !== this.attendu) { this.attendu = c; this.depuis = 0; } else this.depuis += dt;
     // une ombre qu'on déplace n'est encore rien : elle attend qu'elle se pose

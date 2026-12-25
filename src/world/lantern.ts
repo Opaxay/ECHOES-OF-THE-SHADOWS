@@ -1,6 +1,6 @@
 /** Lanterne et braseros : d'où vient la lumière, à quelle force, et comment elle vit. */
-import type { Light, PropId, Vec3 } from '../core/types';
-import type { BrazierState } from '../levels/api';
+import type { Light, PropId, RGB, Vec3 } from '../core/types';
+import type { BrazierState, Lantern } from '../levels/api';
 import { damp, dist } from './geom';
 import type { GameWorld } from './index';
 import { facingVec } from './player';
@@ -14,69 +14,60 @@ const SIGN = { within: 2.2, up: .7, down: .45 };
 const FIRE_Z: Partial<Record<PropId, number>> = { brasero: 21, bougie: 11, lampe_fenetre: 21, lampe_rampe: 14, lampe_rampe_mi: 38, lampe_rampe_haut: 62 };
 export const fireZ = (b: BrazierState) => (b.z ?? 0) + (b.flameZ ?? FIRE_Z[b.model ?? 'brasero'] ?? 20);
 
-export class LanternCtl {
+/** Une flamme qu'on porte ou qu'on pose : la lanterne, et les lampes à pied (lampes.ts). Une seule tient dans la main. */
+export abstract class Flamme {
   /** hauteur de flamme au-dessus des pieds, et puissance 0..1, toutes deux adoucies */
   h: number = FLAME.carried; power = 0;
   /** position de la flamme : `at` pour la reconnaissance (stable), `shown` pour l'image (balance avec la marche) */
   at: Vec3 = { x: 0, y: 0, z: 18 }; shown: Vec3 = { x: 0, y: 0, z: 18 }; prevShown: Vec3 = { x: 0, y: 0, z: 18 };
   private swing = 0; private swingV = 0; private lastVx = 0;
   /** glissement du poignet au sol quand on la pose ou la reprend */
-  private slide = 1; private from: Vec3 = { x: 0, y: 0, z: 18 };
+  protected slide = 1; private from: Vec3 = { x: 0, y: 0, z: 18 };
 
-  constructor(private w: GameWorld) {}
+  constructor(protected w: GameWorld) {}
+  /** nom de sa lumière */
+  abstract readonly id: string;
+  abstract get state(): Lantern;
+  /** où est la flamme une fois posée */
+  protected abstract foot(): Vec3;
+  /** peut-elle briller du tout ? */
+  protected get fed() { return true; }
+  /** place qu'il lui faut autour d'elle, px */
+  protected readonly room: number = 3;
+  get near() { const l = this.state, p = this.w.player; return !l.carried && dist(l.pos, p.pos) < LANTERN.takeReach && Math.abs(l.pos.z - p.z) < 40; }
 
-  get near() { const { lantern: l, player: p } = this.w; return !l.carried && dist(l.pos, p.pos) < LANTERN.takeReach && Math.abs(l.pos.z - p.z) < 40; }
-
-  /** Poser : exactement sous la main. L'ombre au mur ne saute pas, elle se couche. */
-  put() {
-    const w = this.w, p = w.player, l = w.lantern, f = facingVec(p.facing);
+  /** Où elle se pose : exactement sous la main. L'ombre au mur ne saute pas, elle se couche. */
+  protected spot(): Vec3 {
+    const w = this.w, p = w.player, f = facingVec(p.facing);
     let x = Math.round(p.pos.x + w.hero.hand.x), y = Math.round(p.pos.y + w.hero.hand.y), z = p.z;
     // face à une table ou une chaise : elle se pose dessus
     for (const d of [6, 12, 18]) { const q = w.supportAt(x + f.x * d, y + f.y * d); if (q > 2 && q < 40) { x = Math.round(x + f.x * d); y = Math.round(y + f.y * d); z = Math.max(z, q); break; } }
-    if (z === p.z) { const q = w.clearSpot({ x, y }, 3); x = q.x; y = q.y; z = p.z + (p.z ? 0 : w.supportAt(x, y)); }
-    this.glide(); l.carried = false; l.pos = { x, y, z }; w.did('lantern'); w.noise(l.pos, 45);
-    w.hero.play('put', .3, () => { w.sfx('lantern_put', { x, y }, { on: w.surfaceUnder({ uid: 0, pos: { x, y, z } }) }); w.burst('dust', { x, y, z: z + 1 }, 3); }); p.hasLantern = false;
+    if (z === p.z) { const q = w.clearSpot({ x, y }, this.room, w.lampes.feet(this)); x = q.x; y = q.y; z = p.z + (p.z ? 0 : w.supportAt(x, y)); } return { x, y, z };
   }
-  take() {
-    const w = this.w, l = w.lantern; w.did('lantern'); this.glide(); l.carried = true; w.player.hasLantern = true; w.hero.play('take', .28, () => { w.sfx('lantern_take', w.player.pos); });
-    if (!l.lit) this.light();
+  put() {
+    const w = this.w, l = this.state; this.glide(); const { x, y, z } = l.pos = this.spot(); w.did('lantern'); w.noise(l.pos, 45);
+    w.hero.play('put', .3, () => { w.sfx('lantern_put', { x, y }, { on: w.surfaceUnder({ uid: 0, pos: { x, y, z } }) }); w.burst('dust', { x, y, z: z + 1 }, 3); });
+    l.carried = false;
   }
-  light() { const w = this.w; if (w.lantern.lit) return; w.lantern.lit = true; this.power = 0; w.sfx('lantern_light', w.player.pos); w.burst('ember', this.at, 5); }
-  private glide() { this.from = { ...this.at }; this.slide = 0; }
+  take() { const w = this.w; w.did('lantern'); this.glide(); this.state.carried = true; w.hero.play('take', .28, () => { w.sfx('lantern_take', w.player.pos); }); if (!this.state.lit) this.light(); }
+  light() { const w = this.w; if (this.state.lit) return; this.state.lit = true; this.power = 0; w.sfx('lantern_light', this.state.carried ? w.player.pos : this.state.pos); w.burst('ember', this.at, 5); }
+  protected glide() { this.from = { ...this.at }; this.slide = 0; }
 
   /** Après un saut (réveil, chargement) : la flamme est déjà à sa place, sans glissade. */
   settleIn() { this.slide = 1; this.swing = this.swingV = 0; this.place(0); this.prevShown = this.shown; }
 
-  update(dt: number) {
-    const w = this.w, p = w.player, l = w.lantern, hero = w.hero, inp = w.input;
-    if (hero.canAct && inp.pressed('lantern') && !w.inSnuff) { if (l.carried && p.hasLantern) this.put(); else if (this.near) this.take(); }
-    this.creak(dt);
-    this.place(dt); this.sign();
-  }
-  private high = false; private rose = -9;
-  /** Le niveau l'apprend ; le joueur, lui, n'en voit que la lumière qui monte. */
-  private sign() {
-    const w = this.w, k = this.raise; if (!w.canKindle) { this.high = false; this.rose = -9; return; }
-    if (this.high) { if (k < SIGN.down) this.high = false; return; } if (k < SIGN.up) return; this.high = true;
-    if (w.time - this.rose > SIGN.within) { this.rose = w.time; return; }
-    this.rose = -9; if (!w.inEcho && !w.inSnuff) w.level.onSignal?.(w, { ...w.player.pos });
-  }
-  /** L'anse grince quand on se met en route et quand on s'arrête, jamais entre les deux. */
-  private creak(dt: number) {
-    const w = this.w, p = w.player, going = w.hero.mode === 'walk' && w.hero.speed > (this.going ? 6 : 26);
-    this.still += dt; if (going === this.going) return; this.going = going;
-    if (w.lantern.carried && p.hasLantern && this.still > 1.2) w.sfx('lantern_swing', p.pos, { gain: (going ? .6 : 1) * (p.veiled ? .45 : 1) }); this.still = 0;
-  }
-  private going = false; private still = 9;
-  private place(dt: number) {
-    const w = this.w, p = w.player, l = w.lantern, hero = w.hero;
-    this.h = damp(this.h, p.raised ? FLAME.raised : FLAME.carried, 9, dt);
+  /** Le monde a glissé de `dy` : elle aussi, posée ou portée. */
+  shift(dy: number) { const l = this.state; if (!l.carried) l.pos = { ...l.pos, y: l.pos.y + dy }; for (const k of ['at', 'shown', 'prevShown', 'from'] as const) this[k] = { ...this[k], y: this[k].y + dy }; }
+
+  protected place(dt: number) {
+    const w = this.w, p = w.player, l = this.state, hero = w.hero;
+    this.h = damp(this.h, l.carried && p.raised ? FLAME.raised : FLAME.carried, 9, dt);
     // sous l'eau noire, plus rien ne brille ; elle se ranime avec lui en remontant
-    const drowned = l.carried && hero.mode === 'plunge';
-    this.power = damp(this.power, l.lit && !drowned && !w.bare ? (l.carried && p.veiled ? .1 : 1) : 0, drowned || !l.lit || w.bare ? 26 : 9, dt);
+    const drowned = l.carried && hero.mode === 'plunge', off = drowned || !l.lit || !this.fed;
+    this.power = damp(this.power, off ? 0 : l.carried && p.veiled ? .1 : 1, off ? 26 : 9, dt);
     // bras levé, la main se rapproche de l'axe du corps
     const near = 1 - .4 * this.raise;
-    const goal: Vec3 = l.carried ? { x: p.pos.x + hero.hand.x * near, y: p.pos.y + hero.hand.y, z: p.z + this.h } : { x: l.pos.x, y: l.pos.y + FLAME.south, z: l.pos.z + FLAME.put };
+    const goal: Vec3 = l.carried ? { x: p.pos.x + hero.hand.x * near, y: p.pos.y + hero.hand.y, z: p.z + this.h } : this.foot();
     this.slide = Math.min(1, this.slide + dt / .16); const k = this.slide * this.slide * (3 - 2 * this.slide);
     this.at = k >= 1 ? goal : { x: this.from.x + (goal.x - this.from.x) * k, y: this.from.y + (goal.y - this.from.y) * k, z: this.from.z + (goal.z - this.from.z) * k };
     // pendule : l'anse retarde sur la main, la flamme finit de se balancer après l'arrêt
@@ -89,12 +80,42 @@ export class LanternCtl {
 
   /** 0 portée .. 1 levée à bout de bras */
   get raise() { return Math.min(1, Math.max(0, (this.h - FLAME.carried) / (FLAME.raised - FLAME.carried))); }
-  /** Lumière de la lanterne ; null si éteinte. `shown` : version qui bouge, pour l'image. */
+  /** Sa lumière ; null si éteinte. `shown` : version qui bouge, pour l'image. */
   lightOf(shown: boolean): Light | null {
-    if (this.power < .012) return null;
-    const p = this.w.player;
-    return { id: 'lanterne', pos: shown ? this.shown : this.at, radius: (this.w.room.reach ?? LANTERN.radius) * (.45 + .55 * this.power) * (1 + .12 * this.raise), color: LANTERN.color, intensity: this.power * (p.veiled && this.w.lantern.carried ? .7 : 1), flicker: .35, castsShadow: true };
+    if (this.power < .012) return null; const { radius, color, intensity } = this.glow();
+    return { id: this.id, pos: shown ? this.shown : this.at, radius: radius * (.45 + .55 * this.power) * (1 + .12 * this.raise), color, intensity: this.power * intensity * (this.w.player.veiled && this.state.carried ? .7 : 1), flicker: .35, castsShadow: true };
   }
+  protected abstract glow(): { radius: number; color: RGB; intensity: number };
+}
+
+export class LanternCtl extends Flamme {
+  readonly id = 'lanterne';
+  get state() { return this.w.lantern; }
+  protected foot(): Vec3 { const l = this.w.lantern.pos; return { x: l.x, y: l.y + FLAME.south, z: l.z + FLAME.put }; }
+  protected override get fed() { return !this.w.bare; }
+  protected glow() { return { radius: this.w.room.reach ?? LANTERN.radius, color: LANTERN.color, intensity: 1 }; }
+  override put() { super.put(); this.w.player.hasLantern = false; }
+  override take() { this.w.player.hasLantern = true; super.take(); }
+
+  update(dt: number) {
+    const w = this.w; if (w.hero.canAct && w.input.pressed('lantern') && !w.inSnuff) w.lampes.key();
+    this.creak(dt); this.place(dt); w.lampes.update(dt); this.sign();
+  }
+  private high = false; private rose = -9;
+  /** Le niveau l'apprend ; le joueur, lui, n'en voit que la lumière qui monte. */
+  private sign() {
+    const w = this.w, k = w.inHand?.raise ?? 0; if (!w.canKindle) { this.high = false; this.rose = -9; return; }
+    if (this.high) { if (k < SIGN.down) this.high = false; return; } if (k < SIGN.up) return; this.high = true;
+    if (w.time - this.rose > SIGN.within) { this.rose = w.time; return; }
+    this.rose = -9; if (!w.inEcho && !w.inSnuff) w.level.onSignal?.(w, { ...w.player.pos });
+  }
+  /** L'anse grince quand on se met en route et quand on s'arrête, jamais entre les deux. */
+  private creak(dt: number) {
+    const w = this.w, p = w.player, going = w.hero.mode === 'walk' && w.hero.speed > (this.going ? 6 : 26);
+    this.still += dt; if (going === this.going) return; this.going = going;
+    if (w.lantern.carried && p.hasLantern && this.still > 1.2) w.sfx('lantern_swing', p.pos, { gain: (going ? .6 : 1) * (p.veiled ? .45 : 1) }); this.still = 0;
+  }
+  private going = false; private still = 9;
 }
 
 /** Petite flamme nue : lumière plus jaune et plus douce qu'un brasero, presque pas de braises, feu discret. */

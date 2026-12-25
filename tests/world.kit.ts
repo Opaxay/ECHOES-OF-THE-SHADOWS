@@ -26,9 +26,9 @@ export function bodies(): Record<CharId, CharSet> {
   return { hero: { ...read('hero'), ...read('hero2') }, veilleur: { ...read('veilleur'), ...read('veilleur2') }, corbeau: read('corbeau') };
 }
 
-export function play(o: { chars?: Record<CharId, CharSet>; room?: Partial<RoomDef>; echoes?: EchoScene[]; init?: (w: GameWorld) => void; level?: Partial<Level>; checkpoint?: string; keep?: Progress; onHint?: (id: string) => void } = {}) {
+export function play(o: { chars?: Record<CharId, CharSet>; room?: Partial<RoomDef>; echoes?: EchoScene[]; init?: (w: GameWorld) => void; level?: Partial<Level>; checkpoint?: string; keep?: Progress; onHint?: (id: string) => void; onDid?: (id: string) => void } = {}) {
   const log: string[] = [], saves: SaveData[] = [], gone: string[] = [], ends: ({ level: string; checkpoint: string } | undefined)[] = [], input = createInput();
-  const world = createWorld({ audio: quietAudio(log), input, models: MODELS, chars: o.chars, onSave: d => { saves.push(d); }, onGoto: (l, c) => { gone.push(`${l}:${c}`); }, onEnd: n => { ends.push(n); }, ...(o.onHint ? { onHint: o.onHint } : {}) });
+  const world = createWorld({ audio: quietAudio(log), input, models: MODELS, chars: o.chars, onSave: d => { saves.push(d); }, onGoto: (l, c) => { gone.push(`${l}:${c}`); }, onEnd: n => { ends.push(n); }, ...(o.onHint ? { onHint: o.onHint } : {}), ...(o.onDid ? { onDid: o.onDid } : {}) });
   const level: Level = { id: 'puits', room: room(o.room), echoes: o.echoes ?? [], init: w => o.init?.(w as GameWorld), update: () => {}, ...o.level };
   world.enter(level, o.checkpoint ?? 'start', o.keep);
   const step = () => { input.update(); world.step(); };

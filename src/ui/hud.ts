@@ -24,7 +24,7 @@ const HELD = new Set<HintId>(['veil', 'raise', 'sprint']);
 interface Hint { id: HintId; at: Vec3 | null; ttl: number; age: number; done: boolean; out: number }
 
 /** La touche d'une invite, quand ce n'est ni la marche ni la visée. */
-const geste = (id: Exclude<HintId, 'move' | 'aim'>) => id === 'helmet' ? 'lantern' : id;
+const geste = (id: Exclude<HintId, 'move' | 'aim'>) => id === 'helmet' ? 'lantern' : id === 'notch' ? 'rotR' : id;
 
 export class Hud {
   private time = 0; private bagT = 0; private stay = 0; private sel = 0; private shake = 0;
@@ -91,7 +91,7 @@ export class Hud {
     this.hint = { id, at, ttl: 7, age: 0, done: false, out: 0 };
   }
   hide(id: HintId) { if (this.hint?.id === id) this.hint.ttl = 0; }
-  private performed(id: HintId) { const i = this.input; return id === 'move' ? Math.hypot(i.move.x, i.move.y) > .3 : id === 'aim' ? Math.hypot(i.aimStick.x, i.aimStick.y) > .3 || i.pointer.moved : i.pressed(geste(id)) || (id === 'slotNext' || id === 'slotPrev') && (['slot1', 'slot2', 'slot3', 'slot4', 'slotNext', 'slotPrev'] as const).some(a => i.pressed(a)); }
+  private performed(id: HintId) { const i = this.input; return id === 'move' ? Math.hypot(i.move.x, i.move.y) > .3 : id === 'aim' ? Math.hypot(i.aimStick.x, i.aimStick.y) > .3 || i.pointer.moved : i.pressed(geste(id)) || id === 'notch' && i.pressed('rotL') || (id === 'slotNext' || id === 'slotPrev') && (['slot1', 'slot2', 'slot3', 'slot4', 'slotNext', 'slotPrev'] as const).some(a => i.pressed(a)); }
 
   private drawHint(b: Buf, w: HudWorld | null, cam: Vec2) {
     const h = this.hint; if (!h) return; const { input } = this, pad = input.device === 'pad', kind = this.options.pad === 'auto' ? input.padKind : this.options.pad, t = h.age;

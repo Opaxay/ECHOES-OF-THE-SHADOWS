@@ -31,7 +31,7 @@ class Relief {
   constructor(ctx: BaseAudioContext, to: AudioNode) {
     this.in = ctx.createGain(); this.in.channelCount = 2; this.in.channelCountMode = 'explicit'; const cut = ctx.createChannelSplitter(2), join = ctx.createChannelMerger(2); this.in.connect(cut);
     // chaque oreille retranche un peu de ce que l'autre entend : le milieu ne bouge pas, les côtés s'ouvrent
-    for (const from of [0, 1]) for (const ear of [0, 1]) { const g = ctx.createGain(); g.gain.value = from === ear ? 1 : 0; cut.connect(g, from).connect(join, 0, ear); this.wide.push([g, from === ear ? .3 : -.3]); } join.connect(to);
+    for (const from of [0, 1]) for (const ear of [0, 1]) { const g = ctx.createGain(); g.gain.value = from === ear ? 1 : 0; cut.connect(g, from).connect(join, 0, ear); this.wide.push([g, from === ear ? .4 : -.4]); } join.connect(to);
     this.bronze = ctx.createConvolver(); this.bronze.normalize = false; this.bronze.buffer = shell(ctx); this.wet = ctx.createGain(); this.wet.gain.value = 0; this.bronze.connect(this.wet).connect(to);
   }
   helm(k: number, t: number) {
@@ -44,8 +44,8 @@ function shell(ctx: BaseAudioContext): AudioBuffer {
   const r = ctx.sampleRate, n = Math.round(r * .32), b = ctx.createBuffer(2, n, r);
   for (let c = 0; c < 2; c++) {
     const d = b.getChannelData(c); [[.0008, .5], [.0019, -.36], [.0034, .27], [.0052, -.2], [.0071, .14]].forEach(([t, g], i) => { d[Math.round(t! * (c ? 1.17 + .05 * i : 1) * r)]! += g!; });
-    [[220, .30, .20], [261.6, .16, .17], [329.6, .20, .15], [443, .13, .12], [748, .07, .08]].forEach(([f, g, t60], i) => { for (let j = 0; j < n; j++) d[j]! += g! * .12 * Math.exp(-6.9 * j / r / t60!) * Math.sin(6.2832 * f! * (c ? 1.004 : 1) * j / r + (c && i % 2 ? 1.5 : 0)); });
-    let e = 0; for (const v of d) e += v * v; const k = 1 / Math.sqrt(e); for (let j = 0; j < n; j++) d[j]! *= k * Math.min(1, (n - j) / 400);
+    // `g` : ce que chaque note du bronze ajoute au plus fort de sa résonance, quel que soit le temps qu'elle met à mourir
+    [[220, .8, .20], [261.6, .45, .17], [329.6, .65, .15], [443, .45, .12], [748, .3, .08]].forEach(([f, g, t60], i) => { const a = 6.9 / t60!; for (let j = 0; j < n; j++) d[j]! += g! * 2 * a / r * Math.exp(-a * j / r) * Math.min(1, (n - j) / 400) * Math.sin(6.2832 * f! * (c ? 1.004 : 1) * j / r + (c && i % 2 ? 1.5 : 0)); });
   }
   return b;
 }
@@ -112,7 +112,7 @@ export class Graph {
     // le souvenir : rien de sourd ni de criard, comme à travers une mémoire propre
     this.past = g(); const lo = ctx.createBiquadFilter(), hi = ctx.createBiquadFilter(); lo.type = 'highpass'; lo.frequency.value = 110; hi.type = 'highshelf'; hi.frequency.value = 6500; hi.gain.value = -4; this.past.connect(lo).connect(hi).connect(fx.in);
     this.roomSend = g(); this.pastSend = g(); this.room = g(); this.room.connect(this.world.in); this.muffles = [this.music.muffle, this.world.muffle, this.beds.muffle, ahead, aside];
-    this.bone = g(0); const heavy = ctx.createBiquadFilter(), soft = ctx.createBiquadFilter(); heavy.type = 'lowshelf'; heavy.frequency.value = 190; heavy.gain.value = 7; soft.type = 'lowpass'; soft.frequency.value = 1500; this.bone.connect(heavy).connect(soft).connect(near.in);
+    this.bone = g(0); const heavy = ctx.createBiquadFilter(), soft = ctx.createBiquadFilter(); heavy.type = 'lowshelf'; heavy.frequency.value = 190; heavy.gain.value = 5; soft.type = 'lowpass'; soft.frequency.value = 1500; this.bone.connect(heavy).connect(soft).connect(near.in);
     const placed = new Curtain(ctx, this.world.in), wet = new Curtain(ctx, this.roomSend); this.loops = g(); this.loops.connect(placed.in); this.loopSend = g(); this.loopSend.connect(wet.in); this.air = [hush, placed, wet];
     this.kept = g(1.12); this.kept.connect(aside.node); const close = ctx.createBiquadFilter(); close.type = 'highshelf'; close.frequency.value = 3200; close.gain.value = 3; close.connect(g(1.3)).connect(this.kept); this.near = close;
     // le sol : le grave tel quel, plus ses harmoniques (saturation douce) pour que la lourdeur s'entende aussi sur un ordinateur portable
@@ -145,7 +145,7 @@ export class Graph {
     this.music.set(v, 420, t); this.world.set(v, 640, t); this.beds.set(v, 260, t); this.linger.gain.setTargetAtTime(v * .55, t, .1);
   }
   /** la petite cloche : 0 tête nue, 1 dessous */
-  setHelm(k: number) { if (k === this.helmed) return; this.helmed = k; const t = this.now; for (const m of this.muffles) m.helm(k, t); this.relief.helm(k, t); glide(this.room.gain, 1 - .6 * k, SWING, t); glide(this.bone.gain, 1.5 * k, SWING, t); }
+  setHelm(k: number) { if (k === this.helmed) return; this.helmed = k; const t = this.now; for (const m of this.muffles) m.helm(k, t); this.relief.helm(k, t); glide(this.room.gain, 1 - .6 * k, SWING, t); glide(this.bone.gain, .8 * k, SWING, t); }
   get helm() { return this.helmed; }
   quake(depth: number, at: number) { this.music.shake(depth, at); this.beds.shake(Math.min(.95, depth * 1.2), at); }
   /** Le reste s'efface devant un son important. Un effacement plus faible n'interrompt pas un plus fort. `soft` : temps mis à s'effacer (s) */

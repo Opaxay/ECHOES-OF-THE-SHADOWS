@@ -6,6 +6,7 @@ import type { Flip, ItemId, PlacedObject, PropId, Vec2, Vec3 } from '../core/typ
 import { voxelFrame } from '../art/voxsprite';
 import { damp, dist, inPoly, inRect, polyDist } from './geom';
 import { isFlat, shapeOf } from './items';
+import { front as ahead, NOTCH } from './lampes';
 import { fireZ } from './lantern';
 import { facingVec } from './player';
 import type { GameWorld } from './index';
@@ -13,7 +14,7 @@ import type { GameWorld } from './index';
 export const REACH = 56;
 /** Aucun lieu d'action ne demande d'être au pixel près. */
 export const MIN_R = 20;
-export type Target = { kind: 'object'; uid: number } | { kind: 'hotspot'; id: string } | { kind: 'brazier'; id: string };
+export type Target = { kind: 'object'; uid: number } | { kind: 'hotspot' | 'brazier' | 'lamp'; id: string };
 export interface Ghost { x: number; y: number; z: number; ok: boolean }
 interface Flight { model: ItemId; yaw: number; flip: Flip; from: Vec3; t: number }
 
@@ -41,7 +42,7 @@ export class Hand {
   get item(): ItemId | null { return this.out ? this.w.player.bag[this.w.player.slot] ?? null : null; }
   /** L'objet tel qu'on le voit, à hauteur de main. Lanterne en main, il reste sous la cape : seul le fantôme se voit. */
   carried(): PlacedObject | null {
-    const { w } = this, p = w.player, model = this.item; if (!model || (w.lantern.carried && !w.bare) || w.hero.mode !== 'walk' || w.inSnuff) return null; const { yaw, flip } = this.pose[p.slot]!;
+    const { w } = this, p = w.player, model = this.item; if (!model || w.inHand || w.hero.mode !== 'walk' || w.inSnuff) return null; const { yaw, flip } = this.pose[p.slot]!;
     return { uid: -2, model, yaw, flip, pos: { x: p.pos.x + this.grip.x, y: p.pos.y + this.grip.y, z: p.z + Math.max(4, 19 - shapeOf(w.models, model, flip).height / 2) }, castsShadow: true, visible: true };
   }
   /**
@@ -55,7 +56,7 @@ export class Hand {
     return { uid: -1, model, yaw, flip, pos: { x: g.x, y: g.y, z: g.z }, castsShadow: true, visible: true };
   }
   stow() { if (!this.out) return false; this.w.sfx('bag_close', this.w.player.pos, { of: this.item ?? undefined }); this.out = false; this.ghost = null; return true; }
-  reset() { this.out = false; this.ghost = null; this.shown = this.prevShown = null; this.target = null; this.flights = []; this.last = null; }
+  reset() { this.holding = null; this.out = false; this.ghost = null; this.shown = this.prevShown = null; this.target = null; this.flights = []; this.last = null; }
 
   update(dt: number) { this.aimStep(dt); this.follow(dt); }
   /** L'image rattrape la visée : vite de loin, collée de près. */
@@ -68,6 +69,7 @@ export class Hand {
     const w = this.w, inp = w.input, p = w.player;
     for (const f of this.flights) f.t += dt / .16; this.flights = this.flights.filter(f => f.t < 1);
     const f = facingVec(p.facing); this.grip.x = damp(this.grip.x, f.x * 10, 16, dt); this.grip.y = damp(this.grip.y, f.x ? 1 : f.y * 7, 16, dt);
+    if (this.holding) { this.keep(dt); this.ghost = null; this.target = null; return; }
     if (!w.hero.canAct || w.inSnuff) { this.ghost = null; this.target = null; return; }
     this.slots();
     // préférence au dernier objet manié, pour défaire d'un geste ; elle tombe dès qu'on s'en éloigne
@@ -89,7 +91,7 @@ export class Hand {
     } else {
       this.ghost = null; this.aimAt(this.pick(ptr, 'any'));
       const o = this.target?.kind === 'object' ? w.object(this.target.uid) : null;
-      if (o && (turn || flip)) this.spin(o, turn, flip);
+      if (o && (turn || flip)) this.spin(o, turn, flip); else if (turn && this.target?.kind === 'lamp') { w.lampes.turn(this.target.id, turn); w.did('notch'); }
       if (inp.pressed('use') && this.target) this.act(this.target);
     }
   }
@@ -135,7 +137,7 @@ export class Hand {
     const offer = (t: Target, s: number) => { if (same(t, this.target)) s -= 4; if (s < bs) { bs = s; best = t; } };
     /** écart entre le pointeur et le dessin de la chose ; 0 à l'intérieur */
     const gap = (x0: number, x1: number, y0: number, y1: number) => { const v = ptr.view; if (!v) return Infinity; const dx = Math.max(x0 - v.x, 0, v.x - x1), dy = Math.max(y0 - v.y, 0, v.y - y1), c = Math.hypot(v.x - (x0 + x1) / 2, v.y - (y0 + y1) / 2); return Math.hypot(dx, dy) * 1.5 + c * .3; };
-    const front = (at: Vec2) => { const dx = at.x - p.pos.x, dy = at.y - p.pos.y, d = Math.hypot(dx, dy) || 1; return d * (1.3 - .5 * ((dx * f.x + dy * f.y) / d)); };
+    const front = (at: Vec2) => ahead(p.pos, f, at);
     if (mode !== 'strict') for (const o of w.objects) {
       if (!w.pickable(o)) continue; const s = shapeOf(w.models, o.model, o.flip), d = dist(p.pos, o.pos); if (d > REACH + s.r || Math.abs(o.pos.z - p.z) > 44) continue;
       const g = gap(o.pos.x - s.r - 2, o.pos.x + s.r + 2, o.pos.y - o.pos.z - s.height - 2, o.pos.y - o.pos.z + s.r * .7 + 2);
@@ -148,6 +150,10 @@ export class Hand {
       if (!h.enabled || dist(p.pos, h) > Math.max(MIN_R, h.r)) continue;
       const g = gap(h.x - 9, h.x + 9, h.y - p.z - 42, h.y - p.z + 6); // jusqu'à l'étincelle qui le signale
       if (mode === 'strict' ? g < 5 : g < 15) offer({ kind: 'hotspot', id: h.id }, g - 2); else if (mode === 'any') offer({ kind: 'hotspot', id: h.id }, 34 + front(h));
+    }
+    if (mode !== 'strict') for (const { near, prop, state: l } of w.lampes.all) {
+      if (!near) continue; if (prop && ptr.view && this.over(prop, ptr.view)) { offer({ kind: 'lamp', id: l.id }, -100 - l.pos.y - l.pos.z * .1); continue; } const h = NOTCH[l.notch], g = gap(l.pos.x - 7, l.pos.x + 7, l.pos.y - l.pos.z - h - 8, l.pos.y - l.pos.z + 5);
+      if (g < 15) offer({ kind: 'lamp', id: l.id }, g); else if (mode === 'any') offer({ kind: 'lamp', id: l.id }, 40 + front(l.pos));
     }
     if (w.canKindle) for (const b of w.braziers) {
       if (b.lit || dist(p.pos, b.pos) > 38) continue; const z = fireZ(b), g = gap(b.pos.x - 9, b.pos.x + 9, b.pos.y - z - 6, b.pos.y + 5);
@@ -187,6 +193,7 @@ export class Hand {
     }
     for (const b of w.braziers) if (Math.hypot(x - b.pos.x, y - b.pos.y) < 9 + s.r * .4 && z < fireZ(b)) return null;
     const l = w.lantern; if (!l.carried && Math.abs(l.pos.z - z) < 8 && Math.hypot(x - l.pos.x, y - l.pos.y) < 4 + s.r * .5) return null;
+    for (const { state: q } of w.lampes.all) if (!q.carried && z < q.pos.z + NOTCH[q.notch] && Math.hypot(x - q.pos.x, y - q.pos.y) < 6 + s.r * .4) return null;
     for (const v of w.watchers) if (dist(v.pos, { x, y }) < 12) return null;
     return z;
   }
@@ -201,9 +208,20 @@ export class Hand {
   // ── agir ──
   private act(t: Target) {
     const w = this.w; w.did('use');
-    if (t.kind === 'hotspot') w.hero.play('use', .3, () => { if (w.inSnuff) return; w.sfx('touch', w.hotspots.find(h => h.id === t.id) ?? w.player.pos); w.level.onUse?.(w, t.id); });
+    if (t.kind === 'object') { const o = w.object(t.uid); if (o) this.take(o); }
+    else if (t.kind === 'hotspot') w.hero.play('use', .3, () => { if (w.inSnuff) return; w.sfx('touch', w.hotspots.find(h => h.id === t.id) ?? w.player.pos); w.level.onUse?.(w, t.id); this.grasp(t.id); });
+    else if (t.kind === 'lamp') w.lampes.use(t.id);
     else if (t.kind === 'brazier') w.hero.play('use', .35, () => { if (!w.inSnuff) w.setBrazier(t.id, true); });
-    else { const o = w.object(t.uid); if (o) this.take(o); }
+  }
+  // ── un geste qui dure : tant que la touche est gardée, il reste ──
+  holding: { id: string; seconds: number; /** clip tenu */ pose: string } | null = null;
+  private grasp(id: string) {
+    const w = this.w, h = w.hotspots.find(q => q.id === id), p = w.player; if (!h?.hold || !h.enabled || !w.input.held('use') || !w.hero.canAct) return;
+    const dx = h.x - p.pos.x, dy = h.y - p.pos.y; p.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'e' : 'w') : dy > 0 ? 's' : 'n'; p.vel = { x: 0, y: 0 }; this.holding = { id, seconds: 0, pose: h.hold };
+  }
+  private keep(dt: number) {
+    const w = this.w, h = this.holding!; h.seconds += dt; if (w.input.held('use') && !w.player.frozen && !w.hero.busy && !w.inSnuff && w.hotspots.some(q => q.id === h.id && q.enabled)) return;
+    this.holding = null; w.level.onRelease?.(w, h.id, h.seconds);
   }
   take(o: PlacedObject): boolean {
     const w = this.w, p = w.player, i = p.bag[p.slot] === null ? p.slot : p.bag.indexOf(null);

@@ -12,8 +12,9 @@ const REACH = SUN_REACH.toFixed(1);
 export const SHADOW_FS = HEAD + GB_READ + /* glsl */ `
 uniform vec4 u_light;  // xyz + portée ; portée < 0 : lumière directionnelle, xyz = direction
 uniform sampler3D u_vox; uniform float u_soft;
-uniform int u_nObj; uniform vec4 u_r0[16], u_r1[16], u_r2[16], u_min[16], u_max[16], u_ball[16]; // u_ball et u_occC : ce qui l'entoure vu de dessus, centre et rayon
-uniform int u_nOcc; uniform vec4 u_occA[16], u_occB[16], u_occC[16];
+uniform sampler2D u_noon; uniform int u_noonCh; // au huitième : 0 là où le soleil peint n'arrive nulle part alentour ; canal lu, -1 sans soleil peint
+uniform int u_nObj; uniform vec4 u_r0[16], u_r1[16], u_r2[16], u_min[16], u_max[16], u_ball[16]; // u_ball : ce qui l'entoure vu de dessus, centre et rayon
+uniform int u_nOcc; uniform vec4 u_occA[32], u_occB[32]; // boîte x0 y0 x1 y1 ou cylindre x y r ; z0, z1, 1 si cylindre, rayon de ce qui l'entoure
 uniform int u_nCloth; uniform vec4 u_cloth[8]; uniform vec4 u_clothY[8]; // y ; 1 : son ombre au sol est déjà dans le masque peint du soleil
 out vec4 o;
 
@@ -65,13 +66,16 @@ void main() {
   if (kind == VOID) { o = vec4(1); return; }
   vec3 P = posOf(v, g2), N = normalOf(texelFetch(u_g1, v, 0)); int self = kind == VOXEL ? int(g2.a * 255. + .5) : -1;
   bool sun = u_light.w < 0.; int sift = !sun ? 2 : kind == CLOTH && g2.a > 0. ? 0 : 1; // deux draps l'un derrière l'autre : seul ce qui les sépare du soleil compte
+  if (sun && u_noonCh >= 0 && kind == DECOR) { // la moitié d'une salle n'a pas de soleil à perdre
+    ivec2 c = (v + u_cam) >> 3, w = textureSize(u_noon, 0); if (c.x < 0 || c.y < 0 || c.x >= w.x || c.y >= w.y || texelFetch(u_noon, c, 0)[u_noonCh] == 0.) { o = vec4(1); return; }
+  }
   vec3 L = sun ? P + u_light.xyz * ${REACH} : u_light.xyz, D = L - P;
   if (!sun && dot(D, D) > u_light.w * u_light.w) { o = vec4(1); return; }
   // flamme de rayon non nul : deux points de part et d'autre, soit un seul ton de pénombre qui s'élargit avec la distance
   vec3 s = u_soft > 0. ? normalize(cross(D, vec3(0, 0, 1)) + 1e-4) * u_soft * (sun ? 6. : 1.) : vec3(0), La = L + s, Lb = L - s, Da = La - P, Db = Lb - P;
   vec3 a = u_soft > 0. ? vec3(1) : vec3(1, 0, 0); float dd = dot(D.xy, D.xy);
   for (int i = 0; i < u_nOcc; i++) {
-    if (!near(P.xy, D.xy, dd, u_occC[i].xyz)) continue;
+    vec4 A = u_occA[i], B = u_occB[i]; if (!near(P.xy, D.xy, dd, vec3(B.z < .5 ? (A.xy + A.zw) * .5 : A.xy, B.w))) continue;
     if (a.x > 0. && hitOccluder(i, P, D)) a.x = 0.; if (a.y > 0. && hitOccluder(i, P, Da)) a.y = 0.; if (a.z > 0. && hitOccluder(i, P, Db)) a.z = 0.;
     if (a == vec3(0)) { o = vec4(0); return; }
   }

@@ -42,7 +42,7 @@ export class Traces {
   }
   /** Où il est, comment il se tient. */
   pose(): [number, number, number] {
-    const p = this.w.player, bits = 'nesw'.indexOf(p.facing) + (p.hasLantern && this.w.lantern.carried ? 4 : 0) + (p.raised ? 8 : 0) + (p.veiled ? 16 : 0) + (this.w.hero.running ? 32 : 0) + (p.helmet ? 64 : 0);
+    const p = this.w.player, bits = 'nesw'.indexOf(p.facing) + (this.w.inHand ? 4 : 0) + (p.raised ? 8 : 0) + (p.veiled ? 16 : 0) + (this.w.hero.running ? 32 : 0) + (p.helmet ? 64 : 0);
     return [Math.round(p.pos.x), Math.round(p.pos.y), bits];
   }
   /** Ajoute la position au trajet s'il a bougé. Plein, le trajet s'allège d'un point sur deux au lieu de s'arrêter là. */

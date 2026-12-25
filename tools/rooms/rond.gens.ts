@@ -2,7 +2,7 @@
  * CEUX QUI SONT VENUS, accoudés au bord du ciel : l'atelier. Les personnes, et la commande qui les cuit, sont dans rond.monde.ts.
  * Chacun est sculpté en entier (manteau, col, avant-bras, mains, cloche ôtée, visage), puis cuit en pixels dans son sens et à sa taille : rien n'est tourné en jeu.
  * Repère d'une personne : x vers la droite de l'image, y vers le ciel, z vers nous ; 1 = hauteur de sa tête ; y = 0 est l'arête de la margelle.
- * Canaux : R = liseré des étoiles (4 bits) et plans du corps dans l'ombre (4 bits), G = clarté du matin, B = matière × 8, A = 255 derrière la margelle, 192 devant, 254 là où est la bouche.
+ * Canaux : R = liseré des étoiles (4 bits) et plans du corps dans l'ombre (4 bits), G = clarté du matin, B = matière × 8, A = 255 derrière la margelle, 192 devant ; 254 ou 193 là où est la bouche.
  */
 import { noise } from '../paint/kit';
 import type { Pixels } from '../../src/core/types';
@@ -22,13 +22,14 @@ export const Q = { peau: 1, cheveu: 2, clair: 3, cape: 4, bande: 5, cloche: 6, c
 export interface Visage {
   large: number; crane: number; machoire: number; menton: number; creux: number; arcade: number; nez: number; nezLong: number; nezLarge: number; levre: number; bouche: number; oreilles: number;
   coupe: 'nu' | 'ras' | 'court' | 'recul' | 'couronne' | 'raie' | 'boucles' | 'noue'; longs: number; epais: number; meche: number; cote: 1 | -1; blanc: boolean; barbe: number; graine: number;
+  /** ton des cheveux et de la peau : 1 = châtain, clair */ fonce: number; hale: number;
   /** paupières : 1 ouvertes (jamais tout à fait), 0 closes ; lueur dans l'oeil gauche, dans l'oeil droit */ oeil: number; lueur: [boolean, boolean];
 }
-export const VISAGE: Visage = { large: 1, crane: 1, machoire: 1, menton: 1, creux: .3, arcade: 1, nez: 1, nezLong: 1, nezLarge: 1, levre: 1, bouche: 1, oreilles: .5, coupe: 'court', longs: 0, epais: .6, meche: 0, cote: 1, blanc: false, barbe: 0, graine: 1, oeil: .6, lueur: [false, true] };
+export const VISAGE: Visage = { large: 1, crane: 1, machoire: 1, menton: 1, creux: .3, arcade: 1, nez: 1, nezLong: 1, nezLarge: 1, levre: 1, bouche: 1, oreilles: .5, coupe: 'court', longs: 0, epais: .6, meche: 0, cote: 1, blanc: false, barbe: 0, graine: 1, fonce: 1, hale: 1, oeil: .6, lueur: [false, true] };
 export interface Cloche { p: V; /** axe, de la lèvre vers l'anse */ axe: V; h: number; felee?: boolean }
 export interface Bras { e: V; c: V; m: V; /** où vont les doigts */ d: V }
 /** Une pose. Tête : place, puis tourné de côté, penché vers nous, incliné sur l'épaule. */
-export interface Pose { tete: V; lacet: number; tangage: number; roulis: number; /** épaules : largeur, hauteur, inclinaison, tour du buste */ ep: number; haut: number; penche: number; tour: number; g: Bras | null; d: Bras | null; cloche: Cloche | null; coiffe?: boolean }
+export interface Pose { tete: V; lacet: number; tangage: number; roulis: number; /** épaules : largeur, hauteur, inclinaison, tour du buste */ ep: number; haut: number; penche: number; tour: number; g: Bras | null; d: Bras | null; cloche: Cloche | null; /** la cloche est encore sur sa tête */ coiffe?: boolean | 'fele' }
 export interface Gens { v: Visage; p: Pose }
 
 /** distance, matière, et ton propre de la matière à cet endroit (mèches, filets, usure) */
@@ -55,7 +56,7 @@ function tete(t: Visage, x: number, y: number, z: number, o: Touche) {
   // la paupière tombe sur le globe : une petite voûte, puis une fente
   const g = ell(X - .135, y - .03, z - .215, .062, .055, .062); d = uni(d, g, .012);
   const c = cheveux(t, x, y, z); if (c < d) { d = c; q = t.blanc ? Q.clair : Q.cheveu; } if (t.barbe > 0) { const b = barbe(t, x, y, z); if (b < d) { d = b; q = t.blanc ? Q.clair : Q.cheveu; } }
-  if (d < o.d) { o.d = d; o.q = q; o.t = q === Q.peau ? 1 : .55 + .9 * noise(Math.atan2(x, z + .09) * 7 + t.graine, y * 2.2 + z * 1.5, t.graine); }
+  if (d < o.d) { o.d = d; o.q = q; o.t = q === Q.peau ? t.hale : t.fonce * (.55 + .9 * noise(Math.atan2(x, z + .09) * 7 + t.graine, y * 2.2 + z * 1.5, t.graine)); }
 }
 function cheveux(t: Visage, x: number, y: number, z: number): number {
   const w = t.large, e = t.epais, a = Math.atan2(x, z + .09), n = noise(a * 5 + 9 * t.graine, y * 1.5, t.graine) - .5, coque = ell(x, y - .157, z + .095, (.342 + .03 * e) * w, (.358 + .032 * e) * t.crane, .412 + .03 * e) + n * .02;
@@ -111,7 +112,7 @@ function bras(b: Bras, gr: number, x: number, y: number, z: number, o: Touche) {
 }
 
 export function scene(q: Gens) {
-  const { v, p } = q, A = axes(p.lacet, p.tangage, p.roulis), T = p.tete, coiffe: Cloche | null = p.coiffe ? { p: [T[0] - A.y[0] * .52, T[1] - A.y[1] * .52, T[2] - A.y[2] * .52 - .02], axe: A.y, h: 1.24 } : null;
+  const { v, p } = q, A = axes(p.lacet, p.tangage, p.roulis), T = p.tete, coiffe: Cloche | null = p.coiffe ? { p: [T[0] - A.y[0] * .52, T[1] - A.y[1] * .52, T[2] - A.y[2] * .52 - .02], axe: A.y, h: 1.24, felee: p.coiffe === 'fele' } : null;
   return (x: number, y: number, z: number, o: Touche) => {
     o.d = 9; o.q = 0; o.t = 1; corps(p, v.graine, x, y, z, o); if (p.g) bras(p.g, v.graine, x, y, z, o); if (p.d) bras(p.d, v.graine + 1, x, y, z, o);
     if (p.cloche && !p.coiffe) { const c = p.cloche, l = Math.sqrt((x - c.p[0]) ** 2 + (y - c.p[1]) ** 2 + (z - c.p[2]) ** 2) - 1.2 * c.h; if (l < o.d) { if (l > .3) { o.d = Math.min(o.d, l); } else cloche(c, x, y, z, o); } }
@@ -138,7 +139,7 @@ export function cuire(q: Gens, rot: number, ech: number, S: number, cote: number
       const mat = o.q, d0 = o.d, ton = o.t, N = norm([D(X + E, Y, z) - d0, D(X, Y + E, z) - d0, D(X, Y, z + E) - d0]); let ao = 0; for (const h of [.05, .14, .3]) ao += Math.max(0, h - D(X + N[0] * h, Y + N[1] * h, z + N[2] * h)) / h; ao = clamp(1 - ao * .3, .12);
       let om = 1; { let r = .05; for (let k = 0; k < 12 && r < 1.4; k++) { const d = D(X + ETOILES[0] * r + N[0] * .02, Y + ETOILES[1] * r + N[1] * .02, z + ETOILES[2] * r + N[2] * .02); om = Math.min(om, 8 * d / r); r += Math.max(.04, d); } om = clamp(om); }
       const lis = Math.max(0, dot(N, ETOILES)) * om * (1 - smooth(.3, .72, N[2])), plan = ton * ao * (.14 + .86 * Math.max(0, dot(N, RESTE)) ** 1.6), jour = (.6 + .4 * ton) * ao * (.3 + .2 * Math.max(0, N[1])) + .75 * Math.max(0, dot(N, MATIN)) * (.4 + .6 * om), k = n[mat]!;
-      k[0]!++; k[1] += lis; k[2] += plan; k[3] += jour; if (devant(mat, Y)) n[0]![0]!++;
+      k[0]!++; k[1] += lis * (mat === Q.cape || mat === Q.manche ? .72 : 1); k[2] += plan; k[3] += jour; if (devant(mat, Y)) n[0]![0]!++;
     }
     let tot = 0, best = 1; for (let q = 1; q < 11; q++) { tot += n[q]![0]!; if (n[q]![0]! > n[best]![0]!) best = q; } if (tot < S * S * .5) continue; const b = n[best]!, k = (y * cote + x) * 4;
     im.data[k] = Math.round(clamp(b[1]! / b[0]!) * 15) << 4 | Math.round(clamp(b[2]! / b[0]!) * 15); im.data[k + 1] = Math.round(clamp(b[3]! / b[0]!) * 63) * 4; im.data[k + 2] = best * 8; im.data[k + 3] = n[0]![0]! > S * S * .4 ? 192 : 255;
@@ -154,6 +155,8 @@ function masses(im: Pixels) {
     const k = (y * w + x) * 4; if (!s[k + 3]) continue; const v = [k - 4, k + 4, k - w * 4, k + w * 4].filter(q => s[q + 3] && s[q + 2] === s[k + 2]); if (v.length < 3) continue;
     for (const [sh, m] of [[0, 15], [4, 15]] as const) { const t = s[k]! >> sh & m, l = v.map(q => s[q]! >> sh & m).sort((a, b) => a - b), lo = l[0]!, hi = l[l.length - 1]!; const n = t > hi ? hi : t < lo ? lo : t; d[k] = d[k]! & ~(m << sh) | n << sh; }
   } }
+  // un liseré est un bord : un éclat tout seul n'en est pas un
+  const s = d.slice(); for (let y = 1; y < im.h - 1; y++) for (let x = 1; x < w - 1; x++) { const k = (y * w + x) * 4; if (s[k]! >> 4 < 4) continue; let n = 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) if ((a || b) && s[k + (b * w + a) * 4]! >> 4 >= 4) n++; if (n < 2) d[k] = d[k]! & 15 | 1 << 4; }
 }
 /** Un trait d'ombre sous la paupière lourde, et parfois, d'un côté, une lueur. Rien de blanc. */
 function yeux(im: Pixels, q: Gens, cr: number, sr: number, ech: number, pied: number) {
@@ -162,5 +165,5 @@ function yeux(im: Pixels, q: Gens, cr: number, sr: number, ech: number, pied: nu
     const put = (a: number, b: number, mat: number) => { const X = P[0]! + (U[0] / l * a - U[1] / l * b) / ech, Y = P[1]! + (U[1] / l * a + U[0] / l * b) / ech - pied, x = Math.floor(c + (X * cr + Y * sr) * ech), y = Math.floor(c - (-X * sr + Y * cr) * ech), k = (y * im.w + x) * 4; if (im.data[k + 3] && (im.data[k + 2] === Q.peau * 8 || im.data[k + 2] === Q.cil * 8)) im.data[k + 2] = mat * 8; };
     const w = ech > 40 ? ech * .07 : 1; for (let a = -w; a <= w; a += .5) put(a, a * s > .6 * w ? -.6 : 0, Q.cil); if (v.oeil > .3 && v.lueur[s < 0 ? 0 : 1]) put(s * -.2, 0, Q.oeil);
   }
-  const B = [0, 1].map(i => p.tete[i]! - A.y[i]! * .24 + A.z[i]! * .3), X = B[0]!, Y = B[1]! - pied, k = (Math.floor(c - (-X * sr + Y * cr) * ech) * im.w + Math.floor(c + (X * cr + Y * sr) * ech)) * 4; if (im.data[k + 3] === 255) im.data[k + 3] = 254;
+  const B = [0, 1].map(i => p.tete[i]! - A.y[i]! * .24 + A.z[i]! * .3), X = B[0]!, Y = B[1]! - pied, k = (Math.floor(c - (-X * sr + Y * cr) * ech) * im.w + Math.floor(c + (X * cr + Y * sr) * ech)) * 4; if (im.data[k + 3]) im.data[k + 3] = im.data[k + 3] === 255 ? 254 : 193;
 }

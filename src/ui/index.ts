@@ -54,13 +54,14 @@ import { Enseigne, flammeche } from './enseigne';
 import { CartonDeFin } from './fin';
 import { Coups } from './coups';
 import { Generique } from './generique';
+import { RegistrePlein, type Registre, type ScenarioRegistre } from './registre';
 import { ACCUEIL, DOS } from '../levels/accueil.room';
 export { SKETCH_IDS } from './sketches';
 export type { Fit, Options };
 
 /** Action montrée au joueur ; 'move' et 'aim' dessinent l'ensemble de touches ou le stick. */
-/** 'helmet' : la touche de la lanterne, quand elle met la petite cloche ; elle s'apprend à part */
-export type HintId = Action | 'move' | 'aim' | 'helmet';
+/** Des touches déjà connues, qui s'apprennent une seconde fois : 'helmet', celle de la lanterne, quand elle met la petite cloche ; 'notch', celle qui tourne, devant une lampe à pied */
+export type HintId = Action | 'move' | 'aim' | 'helmet' | 'notch';
 /** `chapter` : rang dans la liste donnée à openTitle */
 export type TitleChoice = 'continue' | 'new' | 'quit' | { chapter: number };
 export type OverlayChoice = 'resume' | 'title' | 'next';
@@ -85,6 +86,10 @@ export interface UI {
   openJournal(sketches: readonly string[]): void;
   /** `episode` : 1, 2… ; `next` : la suite existe */
   endCard(o?: { episode?: number; next?: boolean }): void;
+  /** Le registre (src/ui/registre.ts). N'ouvre rien : l'image se prépare pendant qu'on joue, `joue('ouvre')` la montre. Le monde continue dessous ; la pause se pose dessus et arrête tout. */
+  openRegistre(s?: ScenarioRegistre): Registre;
+  /** l'interface cache tout le jeu : inutile de le peindre */
+  readonly couvre: boolean;
   /** `traces` : celles du monde (src/world/traces.ts). La planche se prépare pendant que l'écran est noir. */
   openCredits(traces: Readonly<Record<string, number[]>>): void;
   update(dt: number): OverlayChoice | null;
@@ -162,7 +167,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
   /** jusqu'où l'on est allé ; gardé aussi ici, pour qui joue en navigation privée */
   let fini = ''; try { fini = localStorage.getItem(FINI) ?? ''; } catch { /* navigation privée */ }
   const finir = (v: '1' | '2') => { if (fini >= v) return; fini = v; try { localStorage.setItem(FINI, v); } catch { /* navigation privée */ } };
-  const coups = new Coups(audio, input, () => { finir('2'); }); let generique: Generique | null = null, /** son morceau est parti */ sonne = false, /** s pendant lesquelles la touche qui passe se montre */ montre = 0;
+  const coups = new Coups(audio, input, () => { finir('2'); }); let generique: Generique | null = null, /** son morceau est parti */ sonne = false, /** s pendant lesquelles la touche qui passe se montre */ montre = 0, registre: RegistrePlein | null = null;
   /** le curseur aussi disparaît, et revient tel qu'il était */
   let souris = ''; const cache = (on: boolean) => { const c = canvas.style; if (on && c.cursor !== 'none') { souris = c.cursor; c.cursor = 'none'; } else if (!on && c.cursor === 'none') c.cursor = souris; };
 
@@ -196,10 +201,10 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
   const ui: UI = {
     options, onEscape: null,
     get onOptions() { return onOptions; }, set onOptions(f) { onOptions = f; f?.(options); },
-    get screen() { return screen; }, get blocking() { return screen !== null; },
+    get screen() { return screen; }, get blocking() { return screen !== null; }, get couvre() { return screen === 'credits' || !!registre?.plein; },
 
     openTitle({ canContinue, chapters: list = [] }) {
-      chapters = list; Object.assign(liste, { on: false, k: 0, n: Math.max(0, list.lastIndexOf(true)), back: false }); accueil.chapitres = list.length;
+      registre = null; chapters = list; Object.assign(liste, { on: false, k: 0, n: Math.max(0, list.lastIndexOf(true)), back: false }); accueil.chapitres = list.length;
       accueil.dos = fini === '2'; coups.rendre(); coups.reset(); cache(false); scene = accueil; scene.reset(begun); items = [...(canContinue ? ['continue' as const] : []), 'new', ...(list.length > 1 ? ['chapters' as const] : []), 'options', 'credits', 'quit']; sel = fini === '1' ? items.length - 1 : 0; leaving = null; dark = 0; struck = false; waiting = !begun; end = null; screen = 'title';
       menus.close(); menus.warm(); hud.forget(); stale = true; braise.x = MENU.x; braise.y = rowY(sel); braise.k = 0; audio.music('menu', 1.5); audio.tension(0); audio.echo(0);
     },
@@ -261,7 +266,8 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
     },
 
     openPause() { if (screen) return; screen = 'pause'; menus.push('pause'); audio.sfx('ui_ok', { rate: .8 }); },
-    openJournal(sketches) { if (screen) return; screen = 'journal'; input.unlatch(); hud.livre.opened(); hud.learned.add('journal'); journal.show(sketches); },
+    openRegistre(s = {}) { return registre = new RegistrePlein(audio, input, s, () => journal.premiere(drawn)); },
+    openJournal(sketches) { if (screen || registre?.visible) return; screen = 'journal'; input.unlatch(); hud.livre.opened(); hud.learned.add('journal'); journal.show(sketches); },
     endCard({ episode = 1, next = false } = {}) { final ??= new CartonDeFin(); final.reset(); end = { scene: final, t: 0, episode, next, vers: null, noir: 0 }; screen = 'end'; },
 
     openCredits(traces) { finir('1'); menus.close(); generique = new Generique({ ...traces }, T); screen = 'credits'; input.unlatch(); cache(true); sonne = false; audio.musicReady?.('generique'); },
@@ -286,7 +292,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
         }
         const on = input.pressed('confirm') || input.pointer.click, sortir = input.pressed('cancel') || input.pressed('pause'); if (t > 6 && (on || sortir)) { audio.sfx('ui_ok'); end.vers = end.next && !sortir ? 'next' : 'title'; }
       }
-      if (!screen) { hud.update(dt); if (hud.learned.size !== known) { known = hud.learned.size; remember(); } }
+      if (!screen) registre?.update(dt); if (!screen && !registre?.visible) { hud.update(dt); if (hud.learned.size !== known) { known = hud.learned.size; remember(); } }
       return null;
     },
 
@@ -295,10 +301,10 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
       if (screen && !stale) return; // écran fixe ou navigateur plus rapide que le pas du jeu : l'image est déjà là
       if (generique) { generique.draw(); buf.px.set(generique.buf.px); if (montre > .4 && generique.visible) { const code = input.device === 'pad' ? 'Pad1' : 'Escape', kind = options.pad === 'auto' ? input.padKind : options.pad; drawIcon(buf, code, 458 - iconWidth(code, input, kind), 244, input, { down: montre % 1.2 > .9 }, kind); } flush(); return; }
       buf.clear();
-      if (end) drawEnd(end); else if (journal.visible) journal.draw(buf, options.reduceFlash); else { hud.draw(buf, world, cam, menus.visible); if (menus.visible) menus.draw(buf, false); }
+      if (end) drawEnd(end); else if (journal.visible) journal.draw(buf, options.reduceFlash); else if (registre?.visible) { registre.draw(buf); if (menus.visible) menus.draw(buf, false); } else { hud.draw(buf, world, cam, menus.visible); if (menus.visible) menus.draw(buf, false); }
       flush();
     },
-    showBag: full => hud.showBag(full), shed: gone => hud.shed(gone), showHint: (id, at) => hud.show(id, at ?? null), hideHint: id => hud.hide(id), get hints() { return [...hud.learned]; }, set hints(done) { hud.learned.clear(); for (const h of done) hud.learned.add(h); }, settle: () => hud.forget(),
+    showBag: full => hud.showBag(full), shed: gone => hud.shed(gone), showHint: (id, at) => hud.show(id, at ?? null), hideHint: id => hud.hide(id), get hints() { return [...hud.learned]; }, set hints(done) { hud.learned.clear(); for (const h of done) hud.learned.add(h); }, settle: () => { hud.forget(); if (registre?.visible) registre = null; /* celui du lieu qu'on quitte ; le nouveau n'a encore rien montré */ },
 
     fit(winW, winH, dpr) {
       const r = fitView(winW, winH, dpr || 1, options.scale), whole = Number.isInteger(r.scale), z = whole ? 1 : Math.ceil(r.scale);

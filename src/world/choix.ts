@@ -8,7 +8,8 @@ import type { Watcher } from '../levels/api';
 import { clamp } from './geom';
 import type { GameWorld } from './index';
 
-export const MAX_LIGHTS = 6, MAX_BLOCKS = 16;
+export const MAX_LIGHTS = 6;
+const MAX_BLOCKS = 16;
 /** Temps d'un relais, s. Avantage de ce qui est déjà choisi : il ne perd sa place que contre bien mieux que lui. */
 const RELAY = .5, HOLD = 1.3;
 /** Au-delà de ce déplacement en un pas, la caméra a coupé : le choix se refait d'un coup, personne ne peut voir de relais. */
@@ -47,7 +48,7 @@ export class Choix {
     const all = this.w.collectLights(true), key = name(), named = all.map(l => ({ id: key(l), l })), on = this.lamps, ids = new Set(named.map(q => q.id));
     for (const id of on.keys()) if (!ids.has(id)) on.delete(id);
     if (all.length <= MAX_LIGHTS) { for (const { id } of named) on.set(id, cut || !this.known.has(id) ? 1 : Math.min(1, (on.get(id) ?? 0) + dt / RELAY)); this.known = ids; return; }
-    const rank = named.map(({ id, l }) => ({ id, v: l.id === 'lanterne' ? 1e9 : worth(l, cam) * (on.has(id) ? HOLD : 1) + 1e-6 * l.intensity })).sort((a, b) => b.v - a.v), chosen = rank.slice(0, MAX_LIGHTS);
+    const rank = named.map(({ id, l }) => ({ id, v: l.id === 'lanterne' || l.id.startsWith('lampe:') ? 1e9 : worth(l, cam) * (on.has(id) ? HOLD : 1) + 1e-6 * l.intensity })).sort((a, b) => b.v - a.v), chosen = rank.slice(0, MAX_LIGHTS);
     if (cut) { on.clear(); for (const q of chosen) on.set(q.id, 1); this.known = ids; return; }
     const good = new Set(chosen.map(q => q.id)), v = new Map(rank.map(q => [q.id, q.v]));
     for (const [id, k] of on) { const n = clamp(k + (good.has(id) ? dt : -dt) / RELAY, 0, 1); if (n > 0 && (good.has(id) || v.get(id)! > 1e-3)) on.set(id, n); else on.delete(id); } // ce qui n'éclaire plus l'image s'en va tout de suite
@@ -63,13 +64,18 @@ export class Choix {
   private body(v: Watcher): Occluder {
     let o = this.bodies.get(v); if (!o) this.bodies.set(v, o = { kind: 'cyl', x: 0, y: 0, r: 10, z0: 0, z1: 60 }); o.x = v.pos.x; o.y = v.pos.y; o.z1 = v.anim.startsWith('sonneur') ? 46 : 60; return o; // le même bloc quand il se déplace : il garde sa place
   }
+  /** en plein soleil tout fait de l'ombre, et loin : le rendu en accepte le double */
+  get max() { return this.w.sunHurts ? MAX_BLOCKS * 2 : MAX_BLOCKS; }
   private block(cam: Vec2) {
-    const w = this.w, all: Occluder[] = [...w.room.occluders, ...w.watchers.filter(still).map(v => this.body(v))]; if (all.length <= MAX_BLOCKS) { this.kept = new Set(all); return; }
+    const w = this.w, max = this.max, all: Occluder[] = [...w.occluders, ...w.watchers.filter(still).map(v => this.body(v))]; if (all.length <= max) { this.kept = new Set(all); return; }
     const p = w.player.pos, sound = w.casque.k > 0, from = w.collectLights(true).flatMap(l => (l.castsShadow && (this.lamps.size === 0 || worth(l, cam) > 0) ? [{ at: l.pos, r: l.radius, k: l.intensity }] : []));
+    const d = w.ambience.sunDir, plein = max > MAX_BLOCKS && d.z > 0;
+    /** au soleil : la bande de sol que ce bloc assombrit, si une part en est dans l'image */
+    const couche = (o: Occluder) => { const c = heart(o), l = Math.min(900, o.z1 / d.z * Math.hypot(d.x, d.y)), n = Math.hypot(d.x, d.y) || 1; for (const k of [0, .25, .5, .75, 1]) if (off(cam, c.x - d.x / n * l * k, c.y - d.y / n * l * k) < 30) return .3 + Math.min(.6, l / 600); return 0; };
     // sous la cloche, la lampe c'est lui ; et les derniers bruits
     if (sound) for (const q of w.sons.waves) from.push({ at: q.pos, r: q.reach, k: q.power });
-    const value = (o: Occluder) => { let m = 0; for (const f of from) m = Math.max(m, shades(o, f.at, f.r, f.k, cam)); const c = heart(o); return (m + .02 / (1 + near(o, p.x, p.y) / 60) + (off(cam, c.x, c.y) < 30 ? .01 : 0)) * (this.kept.has(o) ? HOLD : 1); };
-    this.kept = new Set(all.map(o => ({ o, v: value(o) })).sort((a, b) => b.v - a.v).slice(0, MAX_BLOCKS).map(q => q.o));
+    const value = (o: Occluder) => { if (w.blocs.has(o)) return 9; let m = plein ? couche(o) : 0; for (const f of from) m = Math.max(m, shades(o, f.at, f.r, f.k, cam)); const c = heart(o); return (m + .02 / (1 + near(o, p.x, p.y) / 60) + (off(cam, c.x, c.y) < 30 ? .01 : 0)) * (this.kept.has(o) ? HOLD : 1); };
+    this.kept = new Set(all.map(o => ({ o, v: value(o) })).sort((a, b) => b.v - a.v).slice(0, max).map(q => q.o));
   }
   /** Les blocs choisis, du plus utile au moins utile ; `room` : places restantes. */
   blocks(room: number): Occluder[] { const l = [...this.kept]; return l.length > room ? l.slice(0, room) : l; }

@@ -19,6 +19,7 @@ export const C = {
   dalle: ramp('1f1a2c 372f3e 554a50 776a66 9a8a7c c0ae94 e2d2b0'),
   vase: ramp('171626 262632 38393c 4f5044 6c6a4e 8f8a60 b8ae7c'),
   eau: ramp('070a18 0c1428 14223a 1f3a50 2f5868 4c8088 8cb8b4'),
+  eclat: ramp('141c34 34507c 6c98bc b4dcec f4ffff'),
   noir: ramp('04050c 070a16 0c1222 152034 24405a'),
   lichen: ramp('16283a 21433f 3a6046 5f8048 93a050 c8c878'),
   bois: ramp('1c1220 38202e 5c3636 855040 ac744c d09c64 ecc88c'),
@@ -587,6 +588,19 @@ function smallThings(p: Stage, R: Rng) {
   for (let k = 0; k < 40; k++) { const a = R() * TAU, r = Math.sqrt(R()) * 1.12, x = G.sun.x + Math.cos(a) * G.sun.rx * r, y = G.sun.y + Math.sin(a) * G.sun.ry * r; if (poolK(x, y) < 1.12 || y < G.wallY + 6 || Math.hypot(x - 384, (y - 216) * 1.4) < 24 || Math.hypot(x - 352, (y - 238) * 1.6) < 18) continue; A(R.pick(FERN), x - 3, y, { flip: R.chance(.5) }, .15); }
   for (let k = 0; k < 60; k++) { const x = R.int(60, 700), y = wallFoot(x) + R.range(1, 5); if (!Number.isFinite(y) || (x > 540 && x < 612) || (x > 150 && x < 280)) continue; A(R.pick([FERN[2]!, ['g.G', 'xg.'], ['G.', 'gx']]), x, y, {}, .1); }
 }
+/** Ce que la vase a gardé d'un seul soir. Rien ne le désigne : à peine plus sombre que le sol, ou plus petit que la main. */
+function restes(p: Stage) {
+  // quelqu'un s'est traîné de l'échelle jusqu'ici
+  const T = [[566, 211], [538, 231], [502, 240], [462, 234], [428, 227], [402, 223]] as const;
+  for (let i = 1; i < T.length; i++) { const [ax, ay] = T[i - 1]!, [bx, by] = T[i]!, n = Math.ceil(Math.hypot(bx - ax, by - ay));
+    for (let k = 0; k < n; k++) { const u = k / n, x = Math.round(ax + (bx - ax) * u), y0 = ay + (by - ay) * u + Math.sin(x * .09) * 1.6, use = .3 + .7 * noise(x * .05, i, 19);
+      // deux sillons, un bourrelet de chaque côté
+      for (let d = -4; d <= 4; d++) { const y = Math.round(y0 + d), a = Math.abs(d); if (p.depth[y * G.w + x]! > .6 || noise(x * .7, y * .7, 29) > .5 + use) continue; p.shade(x, y, a === 4 ? 1 + .12 * use : a === 0 ? .96 : a === 2 ? 1 - .32 * use : 1 - .17 * use); } } }
+  // sa botte, et ce qui manque à son talon
+  p.begin(.45).pix(['..hBBn..', '.nBbbbbn', 'hbbbbnnn', '.nhh.n..'], K, 399, 215, { flat: true, lift: 1.4 }); p.end();
+  // un éclat de miroir, planté là où il fallait
+  const M = mat(C.eclat, { wet: 1, dither: 0 }); p.begin(.2).pix(['..W', '.WW', '.Ww', 'Ww.', 'wn.'], { W: [M, .95], w: [M, .5], n: [M, .1] }, 407, 248, { flat: true, lift: .8 }); p.end();
+}
 /** Bourrelet de vase : ce qui tombe ici s'enfonce. */
 function silted(p: Stage, x: number, y: number, rx: number, ry: number, h: number, seed: number) {
   p.begin(.12).mound(x - rx - 2, x + rx + 2, y - ry, y + ry, (X, Y) => { const d = Math.hypot((X - x) / rx, (Y - y) / ry) + (fbm(X * .07, Y * .1, seed) - .5) * .5; return d >= 1 ? null : h * (1 - d * d); }, (X, Y, z, nx) => { const q = z * .75 + 3 * fbm(X * .03, Y * .08, seed), lv = Math.floor(q); return { t: .33 + (lv % 2) * .055 + (q - lv > .72 ? .1 : 0) - nx * .12 - (z < .8 ? .06 : 0) }; }, mat(C.vase, { wet: .3, dither: .15 })); p.end();
@@ -621,7 +635,7 @@ export function paintPuits(): Stage {
   silted(p, G.wardrobe.x, G.wardrobe.y + 8, 44, 20, 5, 5); wardrobe(p, G.wardrobe.x, G.wardrobe.y, G.wardrobe.yaw); silted(p, G.wheel.x, G.wheel.y + 12, 32, 14, 5, 6); cartwheel(p, G.wheel.x, G.wheel.y); beam(p, [...G.beam.a], [...G.beam.b], 8, 3, .2); beam(p, [334, 394, 2], [366, 360, 8], 5, 7); shutter(p, 456, 400, -.2);
   // est
   silted(p, 682, 256, 34, 22, 7, 7); clock(p, 690, 264, -.3); drawers(p, 664, 240, 1, .3, 0, -.12, bois, [4, 9, 0]); horse(p, G.horse.x, G.horse.y, -1); silted(p, 654, 352, 36, 18, 5, 8); bedding(p, 652, 346, 4); p.begin(.5).pix(PORTRAIT, K, 606, 366, { lift: 1 }); tub(p, G.tub.x, G.tub.y); crockery(p, 548, 390, R); hoop(p, 632, 236, 12, -.5);
-  smallThings(p, R);
+  smallThings(p, R); restes(p);
   p.finish();
   // là où la paroi est vue par la tranche, tout rentre dans le noir
   for (let y = 0; y < G.h; y++) for (const k of [0, 1]) for (let d = -40; d < 34; d++) p.shade(k ? G.rim.x1 - 1 - d : G.rim.x0 + d, y, .1 + .9 * smooth(0, 34, d));

@@ -419,14 +419,10 @@ function niche(d: Deco) {
   d.carve(n.x - n.r, Y - 99, n.x + n.r + 1, Y - n.z0 + 1, (x, y) => ins(x, Y - y));
   d.face(n.fond, n.x - n.r, n.x + n.r + 1, n.z0 - 8, 100, { ...M.platre, screen: 0 }, (x, z) => ins(x, z + 7) ? { t: .34 + (fbm(x * .1, z * .1, 8) - .5) * .3 - smooth(76, 92, z) * .16 } : null);
   d.flat(n.z0, n.x - n.r, n.x + n.r + 1, n.fond, Y + 1, M.chene, (x, y) => .36 + (y - n.fond) * .03 + grain(x, y, 3) * .5);
-  d.box(n.x - 18, n.x + 19, Y, Y + 5, n.z0 - 3, n.z0, M.chene, { t: .54, topT: .7 });
-  // la veillée de quelqu'un d'autre, bien faite : lampe, éteignoir, affaires assemblées
-  d.lathe(n.x - 8, Y - 2, n.z0, [3, 2, 1, 2, 3, 3], M.cuivre, { t: .6, open: M.suie, k: .5 }); d.put(n.x - 8, Y - 2 - n.z0 - 7, M.suie, .3, 0, 0, n.z0 + 7); d.put(n.x - 4, Y - 2 - n.z0 - 5, M.cuivre, .7, 0, 0, n.z0 + 5); d.put(n.x - 3, Y - 2 - n.z0 - 6, M.cuivre, .7, 0, 0, n.z0 + 6);
-  const A: Record<string, readonly [Mat, number, number?, number?]> = { p: [M.chene, .8], q: [M.chene, .55], l: [M.lin, .8], m: [M.lin, .55], i: [M.indigo, .55], j: [M.indigo, .75], c: [M.cuivre, .75], k: [M.suie, .5], r: [M.grenat, .6], f: [M.fer, .75], t: [M.terre, .6], s: [M.terre, .4] };
-  d.sprite(n.x + 1, Y, n.z0, ['....qq.....', '...pppp....', '..pppppq...', '...tts.....', '...ttss.cc.', '...tss.c...', '..jjjii....', '.jjiijii...', '.rrrrrrr...', '.jiijiii...', '.lllllmm...', '.llllmmm...', 'kkkk.kkkk..', 'kkkkkkkkkk.'], A);
-  d.lathe(n.x + 12, Y + 3, n.z0, [2, 2, 2, 1, 1], M.cuivre, { t: .55 });
+  d.box(n.x - 18, n.x + 19, Y, Y + 7, n.z0 - 3, n.z0, M.chene, { t: .54, topT: .7 });
+  // ce qu'on y a assemblé est un vrai objet (`tas_niche`) : il a son ombre
   // cire coulée le long du mur
-  for (const [x, l] of [[-12, 9], [-10, 15], [-8, 6], [-6, 11], [5, 4]] as const) for (let k = 0; k < l; k++) d.put(n.x + x, Y + 4 - n.z0 + k, M.lin, .84 - k * .016 + (k === l - 1 ? .1 : 0), 0, 0, n.z0 - k);
+  for (const [x, l] of [[-12, 9], [-10, 15], [-8, 6], [-6, 11], [5, 4]] as const) for (let k = 0; k < l; k++) d.put(n.x + x, Y + 6 - n.z0 + k, M.lin, .84 - k * .016 + (k === l - 1 ? .1 : 0), 0, 0, n.z0 - k);
 }
 
 function banc(d: Deco) {

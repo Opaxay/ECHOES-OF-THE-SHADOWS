@@ -69,6 +69,27 @@ describe('le seuil', { timeout: 60_000 }, () => {
   it('se promener dans la maison n\'éteint jamais rien', () => {
     const { r, son } = start(seuil(), 'start', []); for (const [x, y] of [[118, 205], [260, 240], [500, 200], [640, 210]] as const) { r.walkTo(x, y, { near: 5 }); r.wait(2); expect(son.tu).toBeNull(); }
   });
+  it('deux fois deux, dans le bon rythme : elle quitte la porte, un moment, et y revient ; dans un autre, non', () => {
+    const joue = (ecarts: number[]) => { const { w, r, log } = start(seuil(), 'start', []); r.use('porte'); for (const e of ecarts) { r.wait(e); r.tap('use'); } r.wait(1); return { w, r, log, x: () => w.puppets.get('mere')!.x }; };
+    for (const p of [.2, .35, .55]) for (const t of [1.1, 1.8]) {
+      const { w, r, log, x } = joue([p, t, p]); expect(log.filter(l => l === 'knock'), `${p} ${t}`).toHaveLength(4); const x0 = x(); let loin = x0; expect(r.until(() => { loin = Math.min(loin, x()); return loin < 440; }, 30), `${p} ${t}`).toBe(true);
+      // rien ne la distrait en chemin, et elle finit par reprendre sa place
+      w.level.onBell?.(w, w.player.pos); r.use('porte'); expect(r.until(() => x() > 690, 30)).toBe(true); r.wait(12); expect(w.puppets.get('mere')!.anim).toMatch(/porte|pousse|tourne/); expect(w.flags.seuil).toBeUndefined();
+    }
+    for (const e of [[.9, .9, .9], [.4, .4, .4], [1.4, .4, 1.4]]) { const { r, x } = joue(e); r.wait(16); expect(x(), String(e)).toBeGreaterThan(660); }
+  });
+  it('une lampe levée deux fois : elle tourne la tête, une seule fois, et rien d\'autre ne change', () => {
+    const { w, r, mere } = start(seuil(), 'start', []); r.walkTo(640, 200); const leve = () => { for (let k = 0; k < 2; k++) { r.hold('raise', 20); r.wait(.35); } }, vu = () => r.until(() => mere() === 'tourne_tete' && !!w.puppets.get('mere')!.lookAt, 3);
+    r.wait(6); leve(); expect(vu()).toBe(true); expect(r.until(() => mere() === 'tient_porte', 12)).toBe(true); r.wait(3); leve(); r.wait(.6); expect(w.puppets.get('mere')!.eyes).toBeLessThan(.8);
+  });
+  it('l\'oiseau emporte le paquet avant qu\'on reprenne la main', () => {
+    const p = start(seuil(), 'start', ['manteau', 'balle'], ferme), { w, r } = p; p.pose('manteau'); p.pose('balle'); r.putLantern(716, 252); r.wait(8); p.frappe(); expect(w.flags.seuil).toBe(1);
+    expect(r.until(() => w.crowAt?.carrying === 'manteau', 60)).toBe(true); expect(w.player.frozen).toBe(true); expect(w.objects.some(o => o.model === 'manteau' || o.model === 'balle')).toBe(false); expect(p.libre()).toBe(true); r.wait(3); expect(w.crowAt).toBeNull(); expect(w.kept('manteau')).toBe(false);
+  });
+  it('le petit tas de la niche : un cri au loin, une seule fois, à une seule place', () => {
+    const { w, r, log } = start(seuil(), 'start', []), cris = () => log.filter(l => l === 'crow').length; expect(w.objects.some(o => o.model === 'tas_niche' && !w.pickable(o))).toBe(true);
+    r.putLantern(460, 200); r.wait(3); expect(cris()).toBe(0); r.takeLantern(); r.wait(1); r.putLantern(427, 188); r.wait(6); expect(cris()).toBe(1);
+  });
   it('tout essayer trop vite ne casse rien', () => {
     const { w, r, mere } = start(seuil(), 'start', ['manteau', 'balle']); for (let k = 0; k < 24; k++) { r.use(['porte', 'volets', 'porte_e', 'trophee'][k % 4]!); if (k % 5 === 0) r.ring(); r.wait(.2); }
     r.wait(50); expect(w.player.frozen).toBe(false); expect(w.flags.seuil).toBeUndefined(); expect(mere()).toBeDefined();
@@ -79,6 +100,11 @@ describe('dehors', { timeout: 60_000 }, () => {
   it('ce que l\'oiseau rapporte dépend de ce qu\'on avait gardé, sac vidé ou non', () => {
     const bec = (sac: ItemId[], plus: Record<string, number>) => { const { w, r } = start(dehors(), 'porte', sac, { seuil: 1, ...plus }); expect(w.player.bag).toEqual([null, null, null, null]); r.wait(5); r.walkTo(740, 236, { near: 6, seconds: 60 }); r.wait(3); return w.crowAt?.carrying; };
     expect(bec([], {})).toBe('cerfvolant'); expect(bec(['cerfvolant'], {})).toBe('balle'); expect(bec([], { garde_cerfvolant: 1 })).toBe('balle'); expect(bec([], { garde_cerfvolant: 1, garde_balle: 1 })).toBe('manteau');
+  });
+  it('quelqu\'un reste derrière le parapet, et suit des yeux', () => {
+    const { w, r } = start(dehors(), 'porte', [], { seuil: 1 }); r.wait(3); r.walkTo(300, 238, { near: 6, seconds: 60 }); expect(r.until(() => !w.puppets.has('mere') && !w.puppets.has('enfant') && w.extraSprites.length === 1, 70)).toBe(true); r.wait(2);
+    const vue = () => w.extraSprites[0]!.frame, a = vue(); r.walkTo(520, 238, { near: 6, seconds: 60 }); expect(vue()).not.toBe(a); r.walkTo(300, 238, { near: 6, seconds: 60 }); expect(vue()).toBe(a); expect(w.extraSprites).toHaveLength(1);
+    const seul = start(dehors(), 'porte', [], { seuil: -1 }); seul.r.wait(40); expect(seul.w.extraSprites).toHaveLength(0);
   });
   it('les deux façons d\'y arriver finissent une seule fois, même en revenant sur ses pas', () => {
     for (const issue of [1, -1]) {

@@ -24,20 +24,27 @@ void main() {
 export const SPRITE_VS = /* glsl */ `#version 300 es
 precision highp float;
 layout(location = 0) in vec4 a_dst; layout(location = 1) in vec4 a_src; layout(location = 2) in vec4 a_tint; layout(location = 3) in vec4 a_misc;
-out vec2 v_uv; flat out vec4 v_box; flat out vec4 v_tint; flat out vec4 v_misc; flat out float v_flip;
+out vec2 v_uv; flat out vec4 v_box; flat out vec4 v_tint; flat out vec4 v_misc; flat out float v_flip, v_pale;
 void main() {
   vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1);
   vec2 p = a_dst.xy + c * a_dst.zw; gl_Position = vec4(p / vec2(240., 135.) - 1., 0., 1.);
-  v_uv = c * a_dst.zw; v_box = vec4(a_src.xy, a_dst.zw); v_flip = a_src.z; v_tint = a_tint; v_misc = vec4(a_misc.xy, a_src.w, a_misc.z);
+  v_uv = c * a_dst.zw; v_box = vec4(a_src.xy, a_dst.zw); v_flip = a_src.z; v_tint = a_tint; v_misc = vec4(a_misc.xy, a_src.w, a_misc.z); v_pale = a_misc.w;
 }`;
 
 export const SPRITE_FS = HEAD + GB_WRITE + KINDS + DEPTH + /* glsl */ `
-in vec2 v_uv; flat in vec4 v_box; flat in vec4 v_tint; flat in vec4 v_misc; flat in float v_flip;
+in vec2 v_uv; flat in vec4 v_box; flat in vec4 v_tint; flat in vec4 v_misc; flat in float v_flip, v_pale;
 uniform sampler2D u_alb, u_geo, u_mat;
+bool bare(ivec2 q) { ivec2 s = ivec2(v_box.zw); return q.x < 0 || q.y < 0 || q.x >= s.x || q.y >= s.y || texelFetch(u_alb, q + ivec2(v_box.xy), 0).a < .5; }
+/** Pixel au bord de la silhouette, le dernier à partir. Un vide d'un seul pixel n'est pas le dehors : c'est la trame du tissu. */
+bool brink(ivec2 q) { for (int i = 0; i < 4; i++) { ivec2 d = ivec2(i == 0 ? 1 : i == 1 ? -1 : 0, i == 2 ? 1 : i == 3 ? -1 : 0); if (bare(q + d) && bare(q + 2 * d)) return true; } return false; }
 void main() {
   ivec2 p = ivec2(v_uv); if (v_flip > .5) p.x = int(v_box.z) - 1 - p.x; p += ivec2(v_box.xy);
   vec4 a = texelFetch(u_alb, p, 0); ivec2 r = ivec2(gl_FragCoord.xy) + u_cam;
   if (a.a < .5 || v_tint.a <= bayer(r) + .5) discard; // la transparence d'un sprite est un tramage : il reste dans le G-buffer
+  if (v_pale > 0.) {
+    float left = 1. - (brink(p - ivec2(v_box.xy)) ? .90 * smoothstep(.62, 1., v_pale) : .96 * smoothstep(.18, .80, v_pale)); if (left <= bayer(r) + .5) discard;
+    a.rgb = mix(a.rgb, vec3(lum(a.rgb)) * vec3(1.02, .98, .94) * (1. + .5 * v_pale) + .22 * v_pale, smoothstep(0., .55, v_pale));
+  }
   vec4 g = texelFetch(u_geo, p, 0), m = texelFetch(u_mat, p, 0);
   vec2 n = clamp((g.rg * 255. - 128.) / 127., -1., 1.); if (v_flip > .5) n.x = -n.x;
   bool cloth = int(v_misc.x) == CLOTH; float z = max(0., v_misc.z + g.b * 255. - (cloth ? .5 : 0.)), y = float(r.y) + .5 + z; // un drap est un plan, comme un mur : voir DECOR_FS

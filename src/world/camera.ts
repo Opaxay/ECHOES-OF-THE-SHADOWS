@@ -45,6 +45,8 @@ export class Camera {
 
   shake(power: number, seconds: number) { if (power >= this.shakePower) { this.shakeP = power; this.shakeT = this.shakeD = Math.max(.01, seconds); } }
   snap() { this.snapNext = true; }
+  /** Le monde entier glisse de `dy` sous l'image : elle glisse avec lui, au pixel. */
+  shift(dy: number) { const q = this.px; for (const v of [this.pos, this.prev, this.center, q.cam, q.hero, q.at]) v.y += dy; q.top += dy; }
 
   update(dt: number, hero: Vec2, z: number, vel: Vec2, look: Vec2) {
     this.prev = { ...this.pos };

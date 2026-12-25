@@ -156,6 +156,7 @@ export const TAKES: Record<string, number> = {
   man_call: 3,
   margelle: 1,
   mother_breath: 4,
+  mother_hum: 1,
   mother_scream: 2,
   mother_sob: 4,
   mother_voice: 6,

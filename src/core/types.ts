@@ -125,6 +125,8 @@ export interface BackLayer { image: string; vitesse: number; x: number; y: numbe
 export interface RoomDef {
   id: string; art: RoomArt;
   screens: Screen[]; occluders: Occluder[];
+  /** ombres du soleil peintes au sol dans l'image `sun`, en polygones : ce que `World.shade` ne peut pas deviner des blocs. Les dessiner et les lire d'ici, une seule fois */
+  shades?: Vec2[][];
   /** polygones au sol infranchissables (coordonnées x,y monde) */
   solids: Vec2[][];
   /** zones de vide / eau noire : infranchissables sauf si une ombre crue les couvre */
@@ -156,7 +158,9 @@ export type PuppetKind = 'chien' | 'enfant' | 'mere' | 'gisant' | 'eteigneur' | 
   // épisode 2 : la femme à la fenêtre, son fils, les gens de la rue (`forme` choisit lequel), une petite lampe que personne ne tient
   | 'vieille' | 'fils' | 'voisin' | 'lampe'
   // l'ombre de celui qui marchait la lampe à la main (`forme` : ce qu'il porte)
-  | 'passeur';
+  | 'passeur'
+  /** épisode 3 : un très vieil homme couché, le bras sur les yeux. `facing` : le côté de sa tête */
+  | 'souffrant';
 export interface PuppetPose { [joint: string]: number }
 export interface Puppet {
   kind: PuppetKind;
@@ -183,10 +187,14 @@ export interface Puppet {
   mue?: number;
   /** allure du geste : 1 = normale, 0 = arrêté. Les étoffes, elles, gardent leur temps */
   allure?: number;
+  /** la vue suit cette ombre (src/levels/mur.ts, qui tient `player.pos` sur elle) : elle avance au même pixel et à la même image que le décor, sans trembler */
+  guide?: boolean;
+  /** colonne entière où la peindre ; posée par la scène pour `guide` */
+  px?: number;
 }
 
 // ───────────────────────── CE QUE LE RENDU REÇOIT CHAQUE IMAGE ─────────────────────────
-export interface DrawSprite { frame: Frame; x: number; y: number; z?: number; flipX?: boolean; tint?: RGB; alpha?: number; /** caché par un pilier ou un drap, il se devine en trame au travers */ through?: boolean; /** drap tendu qu'on peut déplacer : sa matière est du tissu, les ombres s'y lisent comme sur un drap peint ; poser l'écran du même endroit avec World.setScreen */ cloth?: boolean; /** le son ne le dessine pas : sous la cloche, un vide à sa place (le héros) */ mute?: boolean }
+export interface DrawSprite { frame: Frame; x: number; y: number; z?: number; flipX?: boolean; tint?: RGB; alpha?: number; /** caché par un pilier ou un drap, il se devine en trame au travers */ through?: boolean; /** drap tendu qu'on peut déplacer : sa matière est du tissu, les ombres s'y lisent comme sur un drap peint ; poser l'écran du même endroit avec World.setScreen */ cloth?: boolean; /** le son ne le dessine pas : sous la cloche, un vide à sa place (le héros) */ mute?: boolean; /** 0..1 : le plein soleil le mange. Il perd ses couleurs, se creuse jusqu'à son contour, et à 1 il n'en reste presque rien */ pale?: number }
 export interface Particle { x: number; y: number; z: number; size: number; color: RGB; alpha: number; glow: number }
 /** Un bruit qui dessine. `pos` : d'où il part (jamais dans un mur). `r` : chemin fait par le front en px, sans plafond (r / age = sa vitesse). `power` 0..1. Rien au-delà de `reach` px. Voir src/world/son.ts, qui les fabrique. */
 export interface SoundWave { pos: Vec3; r: number; power: number; age: number; reach: number }
@@ -210,7 +218,7 @@ export interface Scene {
   ambience: Ambience;
   lights: Light[];             // 6 au maximum
   objects: PlacedObject[];     // 16 au maximum
-  occluders: Occluder[];       // 16 au maximum
+  occluders: Occluder[];       // 32 au maximum
   screens: Screen[];
   sprites: DrawSprite[];
   puppets: Puppet[];
@@ -230,6 +238,10 @@ export interface Renderer {
   registerModels(models: VoxelModel[]): void;
   render(scene: Scene): void;
   resize(cssW: number, cssH: number, dpr: number): void;
+  /** `ms` depuis l'image précédente, à chaque image jouée en vrai : si elles tardent durablement le rendu s'allège sans que ça se voie (src/render/allure.ts). Jamais appelé, il reste entier */
+  pace(ms: number): void;
+  /** relevé : temps moyens en ms (entre deux images ; sur la carte, 0 si inconnu), palier d'allègement 0..3, nom de la carte */
+  readonly measure: { frame: number; gpu: number; level: number; card: string };
   /** convertit une position de la souris (px CSS relatifs au canvas) en px internes 480x270 */
   toView(cssX: number, cssY: number): Vec2;
 }
@@ -278,7 +290,7 @@ export type SfxId =
   | 'item_take' | 'item_put' | 'item_rotate' | 'item_flip' | 'bag_full' | 'journal_open' | 'journal_page' | 'journal_sketch'
   | 'belief_rise' | 'belief_lock' | 'belief_break' | 'shadow_solid'
   | 'dog_whine' | 'dog_bark' | 'dog_happy' | 'dog_growl'
-  | 'child_laugh' | 'child_cough' | 'child_call' | 'knock' | 'mother_voice' | 'mother_sob' | 'mother_scream' | 'mother_breath'
+  | 'child_laugh' | 'child_cough' | 'child_call' | 'knock' | 'mother_voice' | 'mother_sob' | 'mother_scream' | 'mother_breath' | 'mother_hum'
   | 'dying_murmur' | 'dying_terror' | 'dying_relief'
   | 'watcher_step' | 'watcher_toll' | 'watcher_alert' | 'watcher_slam'
   | 'crow' | 'crow_wings' | 'splash' | 'drip' | 'wheel' | 'chain' | 'gate' | 'shutter' | 'door_open' | 'brazier_light' | 'brazier_out'

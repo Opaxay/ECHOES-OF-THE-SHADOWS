@@ -211,6 +211,8 @@ const anims: Record<string, Anim> = {
   leve_les_yeux: cles(7, false, [[0, VEILLE], [0.6, { tete: 33, face: 0 }], [1.7, { tete: -4, cou: 6, face: 1, dos: 13 }], [2, { yeux: 0 }], [2.12, { yeux: 1 }], [3.1, { yeux: 1 }], [3.3, { yeux: 0 }], [4, { tete: -4, face: 1, cou: 6, dos: 13 }], [5.6, { tete: 32, face: 0, cou: 16, dos: 15 }], [7, { tete: 34 }]], { fondu: 0.6, evts: [{ t: 2.06, nom: 'regard' }] }),
 };
 /** la main du devant descend à la hauteur de la sienne */
+/** où pendent les chevilles de l'enfant, depuis la nuque : ses jambes ont leur longueur, quelle que soit la carrure qu'elles enjambent */
+const pendent = (i: Instant): P => { const k = Math.min(1, 1 / (i.echelle ?? 1)); return p(mel(-4.6, 3.8, k), mel(0.6, -6.6, k)); };
 function mainTenue(q: PuppetPose) { Object.assign(q, { tient: 0, sol: 0, c1: 1, t1x: 7, t1y: 11.6, a1: 130, o1: 0, ep: -0.6 }); }
 /** `deux` 1 : les deux coudes et une jambe ; 0 : un seul bras, et de longs arrêts */
 function ramper(t: number, q: PuppetPose, T: number, v: number, deux: number) {
@@ -306,7 +308,7 @@ export const passeur = humain({
     const k = borne(Math.max(q.poing!, (i.forme ?? 0) > 0 ? q.tient! : 0)), y = q.hy! / 1.5, prend = (n: 1 | 2, o: P, k: number, a: number, ou: number) => { const c = q[`c${n}`]!, t = c + (1 - c) * k; if (t <= 0) return; const w = k / t; q[`t${n}x`] = mel(q[`t${n}x`]!, o.u, w); q[`t${n}y`] = mel(q[`t${n}y`]!, o.v, w); q[`a${n}`] = mel(q[`a${n}`]!, a, k); q[`o${n}`] = mel(q[`o${n}`]!, ou, k); q[`c${n}`] = t; };
     if (k > 0) prend(1, p((q.hx! + CONTACT.lampe) / 1.5 + 1.4 * (1 - H) * lisse(20.7, 30, y), mel(y > 20.7 ? 17.3 + (y - 20.7) * 0.735 : y - 3.4, y, H)), k, 90, 0);
     // l'enfant sur les épaules : les deux mains tiennent ses chevilles, contre la poitrine
-    if (q.perche! > 0) for (const n of [1, 2] as const) { const o = dans(p(0, 0), q.bust! + q.dos!, 6, -4.2 - q.ep!), w = q.perche!; q[`m${n}x`] = mel(q[`m${n}x`]!, o.u, w); q[`m${n}y`] = mel(q[`m${n}y`]!, o.v, w); q[`o${n}`] = mel(q[`o${n}`]!, 0, w); }
+    if (q.perche! > 0) for (const n of [1, 2] as const) { const o = dans(p(0, 0), q.bust! + q.dos!, pendent(i).u + 0.6, pendent(i).v + 2.2 - q.ep!), w = q.perche!; q[`m${n}x`] = mel(q[`m${n}x`]!, o.u, w); q[`m${n}y`] = mel(q[`m${n}y`]!, o.v, w); q[`o${n}`] = mel(q[`o${n}`]!, 0, w); }
     const e = i.autre; if (!e) return;
     if (q.ldos! > 0 && e.dos) { prend(1, e.fesse!, q.ldos!, 150, 0.1); prend(2, e.dos, q.ldos!, -10, 0.1); }
     if (q.ltete! > 0 && e.cheveux) prend(1, e.cheveux, q.ltete!, 105, 0.2);
@@ -314,7 +316,7 @@ export const passeur = humain({
   points: (c, i) => {
     const q = i.q, s = entre(p(q.sx!, q.sy!), dans(c.nuque, c.aBuste, -4.6, 0.6), borne(q.perche!)), tibia = entre(c.ge1, c.ch1, mel(0.85, 0.45, homme(i)));
     return {
-      main: va(c.po1, dir(c.am1), 1.2), main2: va(c.po2, dir(c.am2), 1.2), tete: c.crane, epaule: c.ep1, siege: s, pieds: dans(c.nuque, c.aBuste, 5.4, -6.4), capuche: dans(c.crane, c.aTete, 1, 5.4 * (1 - CAPUCHE * homme(i)), c.tf),
+      main: va(c.po1, dir(c.am1), 1.2), main2: va(c.po2, dir(c.am2), 1.2), tete: c.crane, epaule: c.ep1, siege: s, pieds: dans(c.nuque, c.aBuste, pendent(i).u, pendent(i).v), capuche: dans(c.crane, c.aTete, 1, 5.4 * (1 - CAPUCHE * homme(i)), c.tf),
       nuque: dans(c.nuque, c.aBuste, -0.4, 0.4), poitrine: dans(c.nuque, c.aBuste, 4.6, -9 / (i.echelle ?? 1)), genoux: va(tibia, p(0, 2.7)), genou: va(c.ge1, p(0, 3)),
     };
   },

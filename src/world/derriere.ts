@@ -47,7 +47,7 @@ export class Derriere {
   /** Un drap, un pilier, un meuble plus près de nous cache-t-il ce point du sol ? */
   private hidden(x: number, y: number) {
     const over = (x0: number, x1: number, back: number, front: number, z0: number, z1: number) => front > y + 1 && x > x0 - 6 && x < x1 + 6 && y > back - z1 && y < front - z0;
-    return this.w.room.screens.some(s => over(s.x0, s.x1, s.y, s.y, s.z0, s.z1)) || this.w.room.occluders.some(o => (o.kind === 'box' ? over(o.x0, o.x1, o.y0, o.y1, o.z0, o.z1) : over(o.x - o.r, o.x + o.r, o.y - o.r, o.y + o.r, o.z0, o.z1)));
+    return this.w.room.screens.some(s => over(s.x0, s.x1, s.y, s.y, s.z0, s.z1)) || this.w.occluders.some(o => (o.kind === 'box' ? over(o.x0, o.x1, o.y0, o.y1, o.z0, o.z1) : over(o.x - o.r, o.x + o.r, o.y - o.r, o.y + o.r, o.z0, o.z1)));
   }
   /** Une place au sol, libre, visible, au bas de l'image et dans le dos du héros. */
   private place(want?: Vec2): Vec2 | null {

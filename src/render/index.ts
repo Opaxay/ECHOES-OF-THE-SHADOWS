@@ -9,6 +9,7 @@ import { lampeAllumee } from '../art/models/rue';
 import { rampe } from '../art/models/theatre';
 import { depthFactor, voxelFrame } from '../art/voxsprite';
 import { paintShade } from '../puppets';
+import { Allure, Montre } from './allure';
 import { SpriteAtlas } from './atlas';
 import { bindTarget, Program, target, texture, type GL, type Target } from './gl';
 import { AIR_FS, PARTICLE_FS, PARTICLE_VS } from './shaders/air';
@@ -22,7 +23,7 @@ import { letsOut, madeBy, MAX_WAVES } from '../world/son';
 import { fitViewport, type Viewport } from './viewport';
 import { PosedVoxels, shadowModel, VoxelAtlas } from './voxels';
 
-const MAX_LIGHTS = 6, MAX_OBJ = 16, MAX_OCC = 16, MAX_CLOTH = 8, MAX_SCREEN = 16, MAX_BELIEF = 8, MAX_SHAFT = 8, MAX_SPRITES = 256, MAX_PART = 2048, MAX_HEAT = 12;
+const MAX_LIGHTS = 6, MAX_OBJ = 16, MAX_OCC = 32, MAX_CLOTH = 8, MAX_SCREEN = 16, MAX_BELIEF = 8, MAX_SHAFT = 8, MAX_SPRITES = 256, MAX_PART = 2048, MAX_HEAT = 12;
 /** Mêmes formes, braises en plus : l'image change quand une flamme brûle là, l'ombre non. */
 const LIT: Partial<Record<VoxelModel['id'], VoxelModel>> = { brasero: braseroAllume(), bougie: bougieAllumee(), lampe_fenetre: lampeAllumee(), lampe_rampe: rampe(0, true), lampe_rampe_mi: rampe(1, true), lampe_rampe_haut: rampe(2, true) };
 /** Ce que le son en dit : le métal répond longtemps et serré, l'étoffe presque pas, le reste entre les deux. */
@@ -33,7 +34,7 @@ const KIND_CLOTH = 2, KIND_SPRITE = 3, KIND_VOXEL = 4, /** drap mobile : au sole
 interface DayMap { w: number; h: number; r: Float32Array; g: Float32Array }
 /** Images d'une salle, gardées en mémoire pour survivre à une perte de contexte. */
 interface RoomImages { art: RoomArt; albedo: ImageBitmap; geo: ImageBitmap; mat: ImageBitmap; sun: ImageBitmap | null; layers: ImageBitmap[]; day: DayMap | null; tall: TallMap }
-interface RoomTextures { w: number; h: number; albedo: WebGLTexture; geo: WebGLTexture; mat: WebGLTexture; sun: WebGLTexture | null; art: RoomArt; layers: { tex: WebGLTexture; w: number; h: number }[] }
+interface RoomTextures { w: number; h: number; albedo: WebGLTexture; geo: WebGLTexture; mat: WebGLTexture; sun: WebGLTexture | null; noon: WebGLTexture | null; art: RoomArt; layers: { tex: WebGLTexture; w: number; h: number }[] }
 
 class Gpu {
   readonly gbuf: Target; readonly sh0: Target; readonly sh1: Target; readonly lit: Target; readonly air: Target; readonly post: Target; readonly bloom: Target[];
@@ -74,9 +75,9 @@ class Gpu {
   addRoom(r: RoomImages) {
     const gl = this.gl, up = (b: ImageBitmap) => { const t = texture(gl, b.width, b.height, gl.RGBA8); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, b); return t; };
     this.dropRoom(r.art.id);
-    this.rooms.set(r.art.id, { w: r.albedo.width, h: r.albedo.height, albedo: up(r.albedo), geo: up(r.geo), mat: up(r.mat), sun: r.sun ? up(r.sun) : null, art: r.art, layers: r.layers.map(b => ({ tex: up(b), w: b.width, h: b.height })) });
+    this.rooms.set(r.art.id, { w: r.albedo.width, h: r.albedo.height, albedo: up(r.albedo), geo: up(r.geo), mat: up(r.mat), sun: r.sun ? up(r.sun) : null, noon: r.day && noonMap(gl, r.day), art: r.art, layers: r.layers.map(b => ({ tex: up(b), w: b.width, h: b.height })) });
   }
-  dropRoom(id: string) { const t = this.rooms.get(id); if (!t) return; for (const x of [t.albedo, t.geo, t.mat, t.sun, ...t.layers.map(l => l.tex)]) this.gl.deleteTexture(x); this.rooms.delete(id); }
+  dropRoom(id: string) { const t = this.rooms.get(id); if (!t) return; for (const x of [t.albedo, t.geo, t.mat, t.sun, t.noon, ...t.layers.map(l => l.tex)]) this.gl.deleteTexture(x); this.rooms.delete(id); }
 }
 
 async function loadImage(path: string): Promise<ImageBitmap> {
@@ -90,15 +91,21 @@ function dayMap(sun: ImageBitmap): DayMap {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, k = (y >> 3) * w + (x >> 3); r[k]! += px[i]! / 255 / 64; g[k]! += px[i + 1]! / 255 / 64; }
   return { w, h, r, g };
 }
+/** Où le soleil peint arrive (une case de marge) : ailleurs, inutile de chercher ce qui l'arrête. */
+function noonMap(gl: GL, d: DayMap): WebGLTexture {
+  const t = texture(gl, d.w, d.h, gl.RG8), out = new Uint8Array(d.w * d.h * 2);
+  for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) for (let j = Math.max(0, y - 1); j <= Math.min(d.h - 1, y + 1); j++) for (let i = Math.max(0, x - 1); i <= Math.min(d.w - 1, x + 1); i++) { const k = j * d.w + i, o = (y * d.w + x) * 2; if (d.r[k]! > 0) out[o] = 255; if (d.g[k]! > 0) out[o + 1] = 255; }
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, d.w, d.h, gl.RG, gl.UNSIGNED_BYTE, out); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); return t;
+}
 /** Hauteur de chaque pixel du décor : de quoi savoir ce qui passe devant le héros. */
 interface TallMap { w: number; h: number; z: Uint8Array }
 function tallMap(geo: ImageBitmap): TallMap {
   const w = geo.width, h = geo.height, c = new OffscreenCanvas(w, h).getContext('2d')!; c.drawImage(geo, 0, 0); const px = c.getImageData(0, 0, w, h).data, z = new Uint8Array(w * h);
   for (let i = 0; i < z.length; i++) z[i] = px[i * 4 + 2]!; return { w, h, z };
 }
-/** Part du corps (0..1) masquée par un pilier, un drap, un mur : quinze points, des bottes au capuchon. `sheets` : draps mobiles, absents du décor peint. */
-function hiddenAt(t: TallMap, x: number, y: number, z: number, sheets: readonly DrawSprite[]): number {
-  const front = sheets.map(d => ({ x0: d.x - d.frame.ax, y0: d.y - (d.z ?? 0) - d.frame.ay, w: d.frame.surface.albedo.w, h: d.frame.surface.albedo.h })), veiled = (X: number, Y: number) => front.some(q => X >= q.x0 && X < q.x0 + q.w && Y >= q.y0 && Y < q.y0 + q.h);
+/** Part du corps (0..1) masquée par un pilier, un drap, un mur, un géant : quinze points, des bottes au capuchon. `front` : draps mobiles et grands corps, absents du décor peint. */
+function hiddenAt(t: TallMap, x: number, y: number, z: number, front: readonly DrawSprite[]): number {
+  const veiled = (X: number, Y: number) => front.some(d => { const a = d.frame.surface.albedo, w = a.w, i = X - Math.round(d.x) + (d.flipX ? w - 1 - d.frame.ax : d.frame.ax), j = Y - Math.round(d.y) + Math.round(d.z ?? 0) + d.frame.ay; return i >= 0 && j >= 0 && i < w && j < a.h && a.data[(j * w + (d.flipX ? w - 1 - i : i)) * 4 + 3]! > 127; });
   let n = 0; for (const up of [6, 13, 20, 27, 34]) for (const dx of [-5, 0, 5]) { const X = Math.round(x + dx), Y = Math.round(y - z - up); if (veiled(X, Y) || (X >= 0 && Y >= 0 && X < t.w && Y < t.h && Y + t.z[Y * t.w + X]! > y + 3)) n++; } return n / 15;
 }
 /** Ensoleillement 0..1 autour d'un point du sol, assez flou pour qu'un rayon de roue ne fasse pas clignoter la lanterne. */
@@ -123,7 +130,7 @@ class GameRenderer implements Renderer {
   private readonly lp = new Float32Array(28); private readonly lc = new Float32Array(28); private readonly front = new Float32Array(28); private nL = 0; private nLSun = 0;
   private readonly rows = [0, 1, 2, 3, 4, 5].map(() => new Float32Array(MAX_OBJ * 4));
   private readonly base = new Float32Array(MAX_OBJ * 4); private nBase = 0;
-  private readonly occA = new Float32Array(MAX_OCC * 4); private readonly occB = new Float32Array(MAX_OCC * 4); private readonly occC = new Float32Array(MAX_OCC * 4);
+  private readonly occA = new Float32Array(MAX_OCC * 4); private readonly occB = new Float32Array(MAX_OCC * 4);
   private readonly cloth = new Float32Array(MAX_CLOTH * 4); private readonly clothY = new Float32Array(MAX_CLOTH * 4); private nCloth = 0;
   private readonly scr = new Float32Array(MAX_SCREEN * 4); private readonly scrY = new Float32Array(MAX_SCREEN * 4); private nScr = 0;
   private readonly contact = new Float32Array(MAX_OBJ * 4); private readonly contactLow = new Float32Array(MAX_OBJ * 4);
@@ -133,17 +140,18 @@ class GameRenderer implements Renderer {
   private readonly inst = new Float32Array(MAX_SPRITES * SPRITE_STRIDE); private nInst = 0; private readonly part = new Float32Array(MAX_PART * PART_STRIDE);
   /** ce que la cloche écrase : la lanterne près du héros telle qu'on l'a vue brûler (le jeu l'a peut-être déjà coupée), sinon lui */
   private readonly lamp = { x: 0, y: 0, z: 0, radius: 150, r: 1, g: .7, b: .4, lit: false };
+  private readonly carried: boolean[] = [];
   private camX = 0; private camY = 0; private shakeX = 0; private shakeY = 0; private heroOn = false; private ghost = 0;
 
   async init(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('WebGL2 est nécessaire');
-    this.gl = gl; this.gpu = new Gpu(gl, this.modelList);
+    this.gl = gl; this.rebuild(); const info = gl.getExtension('WEBGL_debug_renderer_info'); this.card = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.gpu = null; });
     canvas.addEventListener('webglcontextrestored', () => this.rebuild());
   }
-  private rebuild() { this.gpu = new Gpu(this.gl, this.modelList); for (const r of this.rooms.values()) this.gpu.addRoom(r); }
+  private rebuild() { this.montre = new Montre(this.gl); this.gpu = new Gpu(this.gl, this.modelList); for (const r of this.rooms.values()) this.gpu.addRoom(r); }
 
   async loadRoom(art: RoomArt) {
     if (!this.rooms.has(art.id)) {
@@ -165,19 +173,24 @@ class GameRenderer implements Renderer {
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
     fitViewport(w, h, this.view);
   }
+  private readonly allure = new Allure(); private montre: Montre | null = null; private drawn = false; private card = '';
+  pace(ms: number) { if (this.drawn) this.allure.pas(ms, this.montre?.prendre()); this.drawn = false; } // rien de dessiné entre-temps (une page couvre tout) : ça ne dit rien
+  get measure() { const a = this.allure, r = (x: number) => Math.round(x * 10) / 10; return { frame: r(a.image), gpu: r(a.carte), level: a.palier, card: this.card }; }
+  /** Palier imposé, pour comparer au labo. */
+  set level(n: number) { this.allure.palier = n; }
   toView(cssX: number, cssY: number): Vec2 { const v = this.view; return { x: (cssX * this.dpr - v.x) / v.scale, y: (cssY * this.dpr - v.y) / v.scale }; }
 
   render(scene: Scene) {
     const gpu = this.gpu, gl = this.gl; if (!gpu || gl.isContextLost()) return;
     const room = gpu.rooms.get(scene.roomId) ?? gpu.rooms.get(this.current) ?? null;
-    this.collect(scene);
+    this.collect(scene); this.drawn = true; this.montre?.debut();
     gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.CULL_FACE);
     const son = scene.sonar && scene.sonar.k > 0 ? scene.sonar : null, seen = !son || son.k < 1; // cloche en place : plus une lumière à calculer
-    this.drawGBuffer(gpu, room, scene); if (seen) this.drawShadows(gpu, scene); this.drawShade(gpu, scene);
+    this.drawGBuffer(gpu, room, scene); if (seen) this.drawShadows(gpu, room, scene); this.drawShade(gpu, scene);
     gl.bindVertexArray(gpu.empty);
     if (seen) { this.drawLight(gpu, room, scene); this.drawAir(gpu, scene); this.drawParticles(gpu, scene); this.drawPost(gpu, scene); }
     if (son) this.drawSound(gpu, scene, son);
-    this.present(son ? gpu.helm : gpu.post);
+    this.present(son ? gpu.helm : gpu.post); this.montre?.fin();
   }
 
   // ───────────── préparation ─────────────
@@ -218,7 +231,7 @@ class GameRenderer implements Renderer {
     const c = s.ambience.sunColor, room = this.rooms.get(s.roomId), day = room?.day ? dayAt(room.day, s.ambience.sunChannel ?? 'r', l.pos.x, l.pos.y) * Math.min(1, Math.max(c[0], c[1], c[2])) : 0;
     const k = l.intensity * (1 + l.flicker * .16 * w) * (1 - .62 * day), o = i * 4;
     this.lp[o] = l.pos.x; this.lp[o + 1] = l.pos.y; this.lp[o + 2] = l.pos.z; this.lp[o + 3] = l.radius * (1 + l.flicker * .025 * w);
-    this.lc[o] = l.color[0] * k; this.lc[o + 1] = l.color[1] * k; this.lc[o + 2] = l.color[2] * k; this.lc[o + 3] = l.castsShadow ? 1 : 0; this.front[o] = l.intensity * (s.ambience.sunWash ?? 1); this.front[o + 1] = l.radius;
+    this.lc[o] = l.color[0] * k; this.lc[o + 1] = l.color[1] * k; this.lc[o + 2] = l.color[2] * k; this.lc[o + 3] = l.castsShadow ? 1 : 0; this.front[o] = l.intensity * (s.ambience.sunWash ?? 1); this.front[o + 1] = l.radius; this.carried[i] = isLantern(l) || l.id.startsWith('lampe:');
   }
 
   // ───────────── passes ─────────────
@@ -239,7 +252,7 @@ class GameRenderer implements Renderer {
   }
   /** Derrière un pilier ou un grand drap on ne savait plus où l'on était : le corps presque entièrement caché revient en trame, là seulement où quelque chose le couvre. */
   private drawThrough(gpu: Gpu, s: Scene) {
-    const gl = this.gl, d = s.sprites.find(q => q.through), t = this.rooms.get(s.roomId)?.tall, k = d && t ? hiddenAt(t, d.x, d.y, d.z ?? 0, s.sprites.filter(q => q.cloth && q.y > d.y)) : 0;
+    const gl = this.gl, d = s.sprites.find(q => q.through), t = this.rooms.get(s.roomId)?.tall, k = d && t ? hiddenAt(t, d.x, d.y, d.z ?? 0, s.sprites.filter(q => q.y > d.y && (q.cloth || (q.frame.surface.albedo.h > 50 && !q.mute && (q.alpha ?? 1) > .6)))) : 0;
     this.ghost += ((k > .55 ? 1 : k < .4 ? 0 : this.ghost > .5 ? 1 : 0) - this.ghost) * .16; if (!d || this.ghost < .06) return;
     this.nInst = 0; if (!this.push(gpu, d.frame, d.x, d.y, d.z ?? 0, KIND_SPRITE, 0, { ...d, alpha: .5 * this.ghost }) || !this.nInst) return;
     gl.depthFunc(gl.GREATER); gl.depthMask(false); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.inst, 0, this.nInst * SPRITE_STRIDE); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.nInst);
@@ -263,20 +276,21 @@ class GameRenderer implements Renderer {
     const slot = gpu.atlas.get(f); if (!slot) return false;
     const a = this.inst, o = this.nInst++ * SPRITE_STRIDE, t = d?.tint;
     a[o] = X; a[o + 1] = Y; a[o + 2] = w; a[o + 3] = h; a[o + 4] = slot.u; a[o + 5] = slot.v; a[o + 6] = flip ? 1 : 0; a[o + 7] = Math.round(z);
-    a[o + 8] = t ? t[0] : 1; a[o + 9] = t ? t[1] : 1; a[o + 10] = t ? t[2] : 1; a[o + 11] = d?.alpha ?? 1; a[o + 12] = kind; a[o + 13] = id; a[o + 14] = kind === KIND_CLOTH ? 0 : 1; a[o + 15] = 0; // à égalité de profondeur, un corps passe devant un drap
+    a[o + 8] = t ? t[0] : 1; a[o + 9] = t ? t[1] : 1; a[o + 10] = t ? t[2] : 1; a[o + 11] = d?.alpha ?? 1; a[o + 12] = kind; a[o + 13] = id; a[o + 14] = kind === KIND_CLOTH ? 0 : 1; a[o + 15] = d?.pale ?? 0; // à égalité de profondeur, un corps passe devant un drap
     return true;
   }
 
   private gread(p: Program, gpu: Gpu) { return p.use().i2('u_cam', this.camX, this.camY).tex('u_g0', 0, gpu.gbuf.tex[0]!).tex('u_g1', 1, gpu.gbuf.tex[1]!).tex('u_g2', 2, gpu.gbuf.tex[2]!).v4('u_obj', this.base, this.nBase); }
 
-  private drawShadows(gpu: Gpu, s: Scene) {
+  private drawShadows(gpu: Gpu, room: RoomTextures | null, s: Scene) {
     const gl = this.gl; gl.bindVertexArray(gpu.empty); gl.clearColor(1, 1, 1, 1);
     bindTarget(gl, gpu.sh1); gl.clear(gl.COLOR_BUFFER_BIT); bindTarget(gl, gpu.sh0); gl.clear(gl.COLOR_BUFFER_BIT);
-    const p = this.shadowPass(gpu, .55);
+    const p = this.shadowPass(gpu, 0).tex('u_noon', 4, room?.noon ?? null).i('u_noonCh', !room?.noon ? -1 : s.ambience.sunChannel === 'g' ? 1 : 0), ease = this.allure.palier;
     gl.enable(gl.SCISSOR_TEST);
     for (let i = 0; i < this.nLSun; i++) {
       const o = i * 4, sun = i === this.nL, x = this.lp[o]!, y = this.lp[o + 1]!, z = this.lp[o + 2]!, r = this.lp[o + 3]!; if (!sun && !this.lc[o + 3]) continue;
-      const ch = sun ? 6 : i; this.cast(p, x, y, z, r, ch < 4 ? gpu.sh0 : gpu.sh1, ch & 3, s.occluders);
+      const ch = sun ? 6 : i; p.f('u_soft', ease < 1 || (ease < 2 && (sun || this.carried[i])) ? .55 : 0); // pénombre : d'abord ôtée aux lampes fixes, puis à toutes
+      this.cast(p, x, y, z, r, ch < 4 ? gpu.sh0 : gpu.sh1, ch & 3, s.occluders);
     }
     gl.disable(gl.SCISSOR_TEST);
     this.heroOn = s.heroShadow.strength > 0 && this.nLSun > 0;
@@ -311,20 +325,20 @@ class GameRenderer implements Renderer {
     for (const o of occluders) if (m < MAX_OCC) {
       const box = o.kind === 'box', cx = box ? (o.x0 + o.x1) / 2 : o.x, cy = box ? (o.y0 + o.y1) / 2 : o.y, w = box ? (o.x1 - o.x0) / 2 : o.r, h = box ? (o.y1 - o.y0) / 2 : o.r;
       if (!sun && Math.hypot(Math.max(0, Math.abs(cx - x) - w), Math.max(0, Math.abs(cy - y) - h), Math.max(0, o.z0 - z, z - o.z1)) > r) continue;
-      const q = m++ * 4, A = this.occA, B = this.occB, C = this.occC; A[q] = box ? o.x0 : cx; A[q + 1] = box ? o.y0 : cy; A[q + 2] = box ? o.x1 : w; A[q + 3] = box ? o.y1 : 0; B[q] = o.z0; B[q + 1] = o.z1; B[q + 2] = box ? 0 : 1; C[q] = cx; C[q + 1] = cy; C[q + 2] = (box ? Math.hypot(w, h) : w) + wide;
+      const q = m++ * 4, A = this.occA, B = this.occB; A[q] = box ? o.x0 : cx; A[q + 1] = box ? o.y0 : cy; A[q + 2] = box ? o.x1 : w; A[q + 3] = box ? o.y1 : 0; B[q] = o.z0; B[q + 1] = o.z1; B[q + 2] = box ? 0 : 1; B[q + 3] = (box ? Math.hypot(w, h) : w) + wide;
     }
     const R = this.rows; p.i('u_nObj', n).v4('u_r0', R[0]!, n).v4('u_r1', R[1]!, n).v4('u_r2', R[2]!, n).v4('u_min', R[3]!, n).v4('u_max', R[4]!, n).v4('u_ball', R[5]!, n).f4('u_light', x, y, z, r)
-      .i('u_nOcc', m).v4('u_occA', this.occA, m).v4('u_occB', this.occB, m).v4('u_occC', this.occC, m);
+      .i('u_nOcc', m).v4('u_occA', this.occA, m).v4('u_occB', this.occB, m);
     bindTarget(gl, to); gl.colorMask(c === 0, c === 1, c === 2, c === 3); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
   // ───────────── sous la cloche ─────────────
   private drawSound(gpu: Gpu, s: Scene, son: Sonar) {
-    const gl = this.gl, n = Math.min(MAX_WAVES, son.waves.length), casters = s.objects.filter(o => this.models.has(o.model) && o.castsShadow);
+    const gl = this.gl, few = this.allure.palier > 1 && son.waves.length > 5, waves = few ? [...son.waves].sort((a, b) => b.power - a.power).slice(0, 5) : son.waves, n = Math.min(MAX_WAVES, waves.length), casters = s.objects.filter(o => this.models.has(o.model) && o.castsShadow);
     gl.bindVertexArray(gpu.empty); gl.clearColor(1, 1, 1, 1); for (const t of [gpu.sw0, gpu.sw1]) { bindTarget(gl, t); gl.clear(gl.COLOR_BUFFER_BIT); }
     const p = this.shadowPass(gpu, 0); gl.enable(gl.SCISSOR_TEST); // un trou net : le son part d'un point
     for (let i = 0; i < n; i++) {
-      const w = son.waves[i]!, o = i * 4, P = w.pos; this.wave[o] = P.x; this.wave[o + 1] = P.y; this.wave[o + 2] = P.z; this.wave[o + 3] = w.reach; this.waveAt[o] = w.r; this.waveAt[o + 1] = w.age; this.waveAt[o + 2] = w.power;
+      const w = waves[i]!, o = i * 4, P = w.pos; this.wave[o] = P.x; this.wave[o + 1] = P.y; this.wave[o + 2] = P.z; this.wave[o + 3] = w.reach; this.waveAt[o] = w.r; this.waveAt[o + 1] = w.age; this.waveAt[o + 2] = w.power;
       this.cast(p, P.x, P.y, P.z, w.reach, i < 4 ? gpu.sw0 : gpu.sw1, i & 3, s.occluders.filter(q => !letsOut(q, P)), k => madeBy(casters[k]!, P));
     }
     gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true);
@@ -380,7 +394,7 @@ class GameRenderer implements Renderer {
   private drawAir(gpu: Gpu, s: Scene) {
     const gl = this.gl, a = s.ambience; bindTarget(gl, gpu.air); let n = 0;
     for (const f of a.shafts) if (n < MAX_SHAFT && f.strength > 0) { const o = n++ * 4, A = this.shaft0, B = this.shaft1; A[o] = f.x0; A[o + 1] = f.x1; A[o + 2] = f.top; A[o + 3] = f.bottom; B[o] = f.slant; B[o + 1] = f.strength; }
-    this.lights(this.gread(gpu.pAir, gpu), this.nL).tex('u_lit', 3, gpu.lit.tex[0]!).tex('u_sh0', 4, gpu.sh0.tex[0]!).tex('u_sh1', 5, gpu.sh1.tex[0]!).f('u_time', s.time)
+    this.lights(this.gread(gpu.pAir, gpu), this.nL).i('u_ease', this.allure.palier).tex('u_lit', 3, gpu.lit.tex[0]!).tex('u_sh0', 4, gpu.sh0.tex[0]!).tex('u_sh1', 5, gpu.sh1.tex[0]!).f('u_time', s.time)
       .rgb('u_fog', a.fog).rgb('u_amb', a.ambient).f('u_fogAmt', a.fogAmount).rgb('u_sunCol', a.sunColor).i('u_nS', n).v4('u_s0', this.shaft0, n).v4('u_s1', this.shaft1, n);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }

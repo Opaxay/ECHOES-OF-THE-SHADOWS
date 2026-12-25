@@ -1,6 +1,8 @@
 /**
- * LES DEUX CIELS du rond. `npx tsx tools/rooms/rond.ciel.ts` écrit public/art/rooms/rond.ciel.png (320 × 320, des valeurs et non des couleurs) :
+ * LES CIELS du rond. `npx tsx tools/rooms/rond.ciel.ts` écrit public/art/rooms/rond.{ciel,nuages}.png (des valeurs et non des couleurs).
+ * ciel, 320 × 320 :
  * R = clarté de la grande traînée, G = sa teinte (0 rose, 1 bleu), tout autour du pôle ; B = le soir d'or, dans le coin de 160 × 160.
+ * nuages, 320 × 640, les nuages du premier matin, les hauts puis les bas : R = matière, G = ce qu'éclaire un soleil venu de la droite, B = la même, quand il est passé en haut (en face de sa tache, voir `Etat.soleil`).
  */
 import { fbm, noise, savePng } from '../paint/kit';
 import type { Pixels } from '../../src/core/types';
@@ -23,8 +25,32 @@ function or(x: number, y: number): number {
   if (n > 0) { const feu = strate(w + 2.4) <= .015, dos = strate(w - 2) <= 0; v += feu ? .24 : dos ? -.1 : -.2 - Math.min(.12, n * .7); }
   return clamp(v + (noise(u * .03, w * .2, 5) - .5) * .05);
 }
+/** Épaisseur des nuages, 0..1. En haut une nappe pommelée, en rangs ; plus bas, quelques masses qui passent. */
+function haut(x: number, y: number): number {
+  const a = .5, u = x * Math.cos(a) + y * Math.sin(a), v = -x * Math.sin(a) + y * Math.cos(a), wx = (fbm(x * .02, y * .02, 101, 3) - .5) * 34, wy = (fbm(x * .02 + 40, y * .02, 102, 3) - .5) * 34;
+  // des rangs courbes, coupés en flocons ; la nappe s'effiloche vers le haut à droite
+  const nappe = smooth(.4, .66, fbm((u + wx) * .011 + 5, (v + wy) * .017 + 2, 103, 4) + .1 - (x - y) * .0009), rang = .5 + .5 * Math.sin((v + wy * .8) * .52), floc = fbm((u + wx) * .13, (v + wy) * .2, 104, 3);
+  return clamp(smooth(.42, .72, nappe * (.42 + .3 * rang + .62 * (floc - .2))) * nappe * smooth(.55, .8, nappe));
+}
+function bas(x: number, y: number): number {
+  const wx = (fbm(x * .03, y * .03, 111, 4) - .5) * 40, wy = (fbm(x * .03 + 9, y * .03 + 30, 112, 4) - .5) * 40, X = x + wx, Y = y + wy; let d = 0;
+  for (const [cx, cy, rx, ry, a] of [[-92, 62, 66, 21, -.38], [-20, 104, 58, 17, -.3], [82, -68, 50, 13, -.42], [-128, -20, 40, 14, -.35], [120, 60, 46, 12, -.3], [16, -128, 60, 14, -.4]] as const) { const p = X - cx, q = Y - cy, u = p * Math.cos(a) + q * Math.sin(a), v = -p * Math.sin(a) + q * Math.cos(a); d = Math.max(d, 1 - Math.hypot(u / rx, v / ry)); }
+  return clamp(smooth(.02, .4, d + (fbm(x * .06, y * .075, 113, 5) - .5) * .95 * smooth(-.3, .15, d)));
+}
+/** Ce qu'il reste de lumière à un endroit quand le soleil vient de `a` : elle se perd dans l'épaisseur qu'elle traverse. */
+function traverse(f: Float32Array, x: number, y: number, a: number, k: number): number { let s = 0; for (let q = 1.5; q < 15; q += 1.5) { const X = Math.round(x + Math.cos(a) * q), Y = Math.round(y + Math.sin(a) * q); if (X >= 0 && Y >= 0 && X < S && Y < S) s += f[Y * S + X]!; } return Math.exp(-s * k); }
+/** Les miettes de moins de `n` pixels s'en vont : un nuage est une masse, pas du bruit. */
+function epurer(d: Float32Array, seuil: number, n: number) {
+  const vu = new Uint8Array(S * S); for (let i = 0; i < S * S; i++) { if (vu[i] || d[i]! < seuil) continue; const l = [i]; vu[i] = 1; for (let q = 0; q < l.length; q++) { const k = l[q]!, x = k % S; for (const [v, ok] of [[k - 1, x > 0], [k + 1, x < S - 1], [k - S, k >= S], [k + S, k < S * (S - 1)]] as const) if (ok && !vu[v] && d[v]! >= seuil) { vu[v] = 1; l.push(v); } } if (l.length < n) for (const k of l) d[k] = 0; }
+}
+function nuages(): Pixels {
+  const im: Pixels = { w: S, h: S * 2, data: new Uint8ClampedArray(S * S * 8).fill(255) };
+  [[haut, .55], [bas, .34]].forEach((c, n) => { const [f, k] = c as [typeof haut, number], d = new Float32Array(S * S); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) d[y * S + x] = f(x - 160, y - 160); epurer(d, .3, 60);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const q = ((n * S + y) * S + x) * 4, e = d[y * S + x]!; im.data[q] = e * 255; im.data[q + 1] = traverse(d, x, y, 2.75 - Math.PI, k) * 255; im.data[q + 2] = traverse(d, x, y, 1.7 - Math.PI, k) * 255; } });
+  return im;
+}
 if (process.argv[1]?.endsWith('rond.ciel.ts')) {
   const im: Pixels = { w: S, h: S, data: new Uint8ClampedArray(S * S * 4).fill(255) };
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const k = (y * S + x) * 4, [c, t] = nuit(x - 160, y - 160); im.data[k] = c * 255; im.data[k + 1] = t * 255; im.data[k + 2] = x < 160 && y < 160 ? or(x, y) * 255 : 0; }
-  savePng(im, process.argv[2] ?? 'public/art/rooms/rond.ciel.png');
+  savePng(im, 'public/art/rooms/rond.ciel.png'); savePng(nuages(), 'public/art/rooms/rond.nuages.png');
 }

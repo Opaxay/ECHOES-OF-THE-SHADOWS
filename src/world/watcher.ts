@@ -17,7 +17,7 @@ const K = { listenNoise: .85, listenLight: .6, search: 3.4, walk: 1, seek: 1.6, 
 /** Où la cloche touche le sol quand il frappe, depuis ses pieds, tourné vers l'est (point `bell` de l'image d'impact). */
 export const BLOW: Vec2 = { x: 28, y: 9 };
 /** Ce qu'un dormeur debout peut faire sans s'éveiller, quand le niveau le lui demande ; et le temps qu'il met à s'éveiller pour de bon, s. */
-const ASLEEP = /^(dort_debout|remue|salue|penche_ecoute|tord|sonneur_)/, STIR = 1.6;
+const ASLEEP = /^(dort_debout|remue|salue|penche_ecoute|tend|tord|sonneur_)/, STIR = 1.6;
 /** Souffles des dormeurs debout : un à la fois, à portée d'oreille (px), et le temps entre deux, s. */
 const BREATH = { near: 170, every: [1.3, 2.6], power: .15, z: 44 } as const;
 /** Bruits de ses poses sur place : seconde du clip où cela arrive. */
@@ -51,7 +51,7 @@ export class Watchers {
   sense(v: Watcher): Heat | null {
     const w = this.w, warm = 1 + .1 * Math.max(0, w.grace); let best: Heat | null = null;
     const offer = (at: Vec2, id: string, range: number, carried: boolean) => { const p = 1 - dist(at, v.pos) / Math.max(1, range * warm); if (p > 0 && (!best || p > best.p)) best = { at: { ...at }, id, p, carried }; };
-    const l = w.lantern; if (l.lit && w.lamp.power > .02) offer(w.lamp.at, 'lanterne', v.heat * clamp(w.lamp.power, 0, 1) * (l.carried && w.player.veiled ? .8 : 1) * (w.player.raised && l.carried ? 1.2 : 1), l.carried);
+    for (const { id, at, power, state: l } of w.flames) if (l.lit && power > .02) offer(at, id, v.heat * clamp(power, 0, 1) * (l.carried && w.player.veiled ? .8 : 1) * (w.player.raised && l.carried ? 1.2 : 1), l.carried);
     for (const b of w.braziers) if (b.lit) offer(b.pos, b.id, (v.heat * b.radius) / LANTERN.radius, false);
     return best;
   }
@@ -144,7 +144,7 @@ export class Watchers {
         if (!b.struck && b.aim) { const s = { x: b.aim.at.x - v.facing * BLOW.x, y: b.aim.at.y - BLOW.y }; if (dist(v.pos, s) < 8) v.pos = { x: damp(v.pos.x, s.x, 9, dt), y: damp(v.pos.y, s.y, 9, dt) }; }
         if (!b.struck && b.t >= K.slamAt) {
           b.struck = true; const id = b.aim?.id ?? '', at = b.aim?.at ?? v.pos, hit = { x: v.pos.x + v.facing * BLOW.x, y: v.pos.y + BLOW.y }; w.sfx('watcher_slam', hit, { gain: .9 }); w.shakeAt(4, .35, hit); w.burst('dust', { ...hit, z: 1 }, 12);
-          if (id === 'lanterne') { if (!w.lantern.carried && w.lantern.lit) { w.lantern.lit = false; w.sfx('lantern_snuff', at); w.burst('ember', { ...w.lamp.at }, 10); } } else if (id) w.setBrazier(id, false, true);
+          const f = w.flames.find(q => q.id === id); if (f) { if (!f.state.carried && f.state.lit) { f.state.lit = false; w.sfx('lantern_snuff', at); w.burst('ember', { ...f.at }, 10); } } else if (id) w.setBrazier(id, false, true);
         }
         if (b.t >= K.done) this.home(v, b);
         return;
@@ -154,7 +154,7 @@ export class Watchers {
   /** Contact : il t'a. Immobile dans le noir, il peut passer à un mètre. */
   private touches(v: Watcher, d: number) {
     const w = this.w, h = w.hero; if (h.mode === 'plunge' || w.player.z > 30 || w.player.frozen || w.inEcho || !w.player.visible) return false;
-    const glow = w.player.hasLantern && w.lantern.lit && !w.player.veiled;
+    const glow = w.canKindle;
     return d < K.bump || (d < K.touch && (glow || h.speed > 14));
   }
   /** Où se tenir pour frapper ce point : du côté où il est déjà, sinon de l'autre ; null si le décor l'interdit. */
@@ -164,7 +164,7 @@ export class Watchers {
   }
   /** Pendant l'extinction le monde est figé : lui seul se déplace, pour frapper juste. */
   shift(v: Watcher, to: Vec2) { v.pos = { ...to }; this.brain(v).prev = { ...to }; }
-  private fire(id: string) { const w = this.w; return id === 'lanterne' ? !w.lantern.carried && w.lantern.lit : w.braziers.some(b => b.id === id && b.lit); }
+  private fire(id: string) { const w = this.w, f = w.flames.find(q => q.id === id); return f ? !f.state.carried && f.state.lit : w.braziers.some(b => b.id === id && b.lit); }
   private home(v: Watcher, b: Brain) { b.aim = null; this.set(v, b, 'retour'); b.pause = 0; b.attention = 0; let i = 0; v.path.forEach((q, k) => { if (dist(q, v.pos) < dist(v.path[i]!, v.pos)) i = k; }); b.idx = i; }
   /** Après une extinction : il repart de l'endroit de sa ronde le plus éloigné du réveil. */
   resetFar(from: Vec2) { for (const v of this.w.watchers) { if (v.state === 'script' || v.state === 'dort' || !v.path.length) continue; const b = this.brain(v); let i = 0; v.path.forEach((q, k) => { if (dist(q, from) > dist(v.path[i]!, from)) i = k; }); v.pos = { ...v.path[i]! }; b.prev = { ...v.pos }; b.idx = (i + 1) % v.path.length; b.aim = null; b.attention = 0; b.pause = 1; this.set(v, b, v.standing && v.path.length === 1 ? 'dort' : 'ronde'); } }

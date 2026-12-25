@@ -2,8 +2,9 @@
  * DEHORS. Le dernier plan de l'épisode : une terrasse, une ville entière qui regarde, un soleil.
  * Le joueur marche, tout se joue autour de lui. Ce qu'il a fait au seuil change qui l'accompagne (docs/SPOILERS.md, Épilogue).
  */
-import type { ItemId, MusicId, Puppet, RGB } from '../core/types';
+import type { DrawSprite, Frame, ItemId, MusicId, Puppet, RGB } from '../core/types';
 import type { Level, Script, World } from './api';
+import { guetteur } from './dehors.dessins';
 import { DEHORS, PERCHOIR, PLAN } from './dehors.room';
 import { joue, pendant } from './seuil.echos';
 
@@ -12,10 +13,12 @@ const S = DEHORS.spawn, PAS = 1 / 60;
 const BUTIN: ItemId[] = ['cerfvolant', 'balle', 'manteau', 'branche'];
 /** Un seul battement, comme une flamme dans un courant d'air : [seconde, éclat]. */
 const VACILLE = [[0, 1], [.07, .62], [.16, .86], [.27, .4], [.42, .34], [.55, .7], [.66, .52], [.95, 1.06], [1.3, 1]] as const;
+/** Derrière le parapet, passé la brèche : on n'en voit que la tête et les épaules. */
+const GUET = { x: 424, y: PLAN.nord - 8 };
 const borne = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 export default function dehors(): Level {
-  let w!: World, juste = true, vent = .4, musique = '', soleil = 1, allure = 34, vu = false, vacille = false, passe = false, corbeau = 0, clair = 0;
+  let w!: World, juste = true, vent = .4, musique = '', soleil = 1, allure = 34, vu = false, vacille = false, passe = false, corbeau = 0, clair = 0, vues: [Frame, Frame], guet: DrawSprite | null = null;
   const souffler = (gain: number) => { w.audio.loop('vent', 'wind', { gain }); };
   const jouer = (id: MusicId, fondu: number) => { if (musique !== id) { musique = id; w.audio.music(id, fondu); } };
   const allonger = (p: Puppet, long: number, biais: number) => { p.floor = { ...p.floor!, dx: biais, dy: long }; };
@@ -32,9 +35,15 @@ export default function dehors(): Level {
     // il se retourne. Une fois.
     e.facing = -1; e.lookAt = { x: w.player.pos.x, z: 34 }; yield 2.1; w.audio.sfx('child_laugh', { x: e.x, y: 220, gain: .34, rate: .94 }); yield 1.5; e.facing = 1; e.lookAt = undefined; yield .8;
     w.audio.sfx('mother_voice', { x: m.x, y: 220, gain: .4, rate: 1.05, takes: [1, 2] });
-    // la brèche est ouverte : plus rien ne les arrête, ils s'allongent jusqu'à n'être plus que du jour
-    yield* pendant(5.5, k => { const q = k * k; for (const p of [m, e]) { p.floor!.y = at.y - 34 * q; p.alpha = 1 - borne((k - .35) / .65, 0, 1); } allonger(m, -43 - 60 * q, 5 + 8 * q); allonger(e, -25 - 40 * q, 5 + 6 * q); if (Math.random() < .16) w.burst('ember', { x: m.x + Math.random() * 16, y: 214, z: 2 + 20 * q }, 1); });
-    w.removePuppet('mere'); w.removePuppet('enfant');
+    // il lui lâche la main. La brèche est ouverte : elle s'allonge, seule, jusqu'à n'être plus que du jour
+    joue(m, 'debout'); w.run(rester(e));
+    yield* pendant(5.5, k => { const q = k * k; m.floor!.y = at.y - 34 * q; m.alpha = 1 - borne((k - .35) / .65, 0, 1); allonger(m, -43 - 60 * q, 5 + 8 * q); if (Math.random() < .1) w.burst('ember', { x: m.x + Math.random() * 8, y: 214, z: 2 + 20 * q }, 1); });
+    w.removePuppet('mere');
+  }
+  /** Lui se glisse derrière le parapet. Il n'en bougera plus : il regarde de notre côté. */
+  function* rester(e: Puppet): Script {
+    yield .7; joue(e, 'marche'); const x0 = e.x, y0 = e.floor!.y; while (e.x < GUET.x - 14) { e.x += 19 * PAS; const k = (e.x - x0) / (GUET.x - 14 - x0); e.floor!.y = y0 - 22 * k; e.alpha = 1 - borne((k - .7) / .3, 0, 1); yield 0; }
+    w.removePuppet('enfant'); yield .5; const d = guet = { frame: vues[0], ...GUET, z: -16 }; w.extraSprites.push(d); yield* pendant(.6, k => { d.z = Math.round(-16 * (1 - k * (2 - k))); });
   }
 
   // ───── celui qui attendait ─────
@@ -76,7 +85,7 @@ export default function dehors(): Level {
   return {
     id: 'dehors', room: DEHORS, echoes: [],
     init(monde, point) {
-      w = monde; const p = w.player; juste = (w.flags.seuil ?? 1) >= 0; p.facing = 'n'; p.frozen = true; w.unload(true); w.audio.hush?.({ depth: 1, fade: 0 }); jouer('silence', .1); vent = juste ? .4 : .55; souffler(1.3); w.checkpoint(point);
+      w = monde; const p = w.player; juste = (w.flags.seuil ?? 1) >= 0; p.facing = 'n'; p.frozen = true; w.unload(true); w.audio.hush?.({ depth: 1, fade: 0 }); jouer('silence', .1); vent = juste ? .4 : .55; souffler(1.3); w.checkpoint(point); if (juste) vues = [guetteur(-1), guetteur(1)];
       w.puppet('voisine', { kind: 'mere', x: 582, screenId: 'facade', anim: 'debout', facing: -1, eyes: .35, scale: .9 }); w.puppet('petit', { kind: 'enfant', x: 597, screenId: 'facade', anim: 'debout', facing: -1, eyes: .35, scale: .94 });
       w.run((function* (): Script {
         // mille ans de nuit, puis ça : les yeux mettent du temps à voir la ville
@@ -91,6 +100,7 @@ export default function dehors(): Level {
       a.sunColor = r.sunColor.map(c => c * soleil) as RGB; const s = .45 + .55 * Math.min(1, soleil); a.ambient = r.ambient.map(c => c * s) as RGB; a.ambientGround = r.ambientGround.map(c => c * s) as RGB;
       // le vent de la plaine de face : on n'avance pas ici comme dans une cave. Freiner l'élan garde les pas justes.
       const pres = Math.abs(x - 590) < 90 ? 20 : x > S.belvedere!.x - 60 ? 18 : 26; allure += (pres - allure) * Math.min(1, dt * 1.5); const v = Math.hypot(p.vel.x, p.vel.y); if (v > allure) { p.vel.x *= allure / v; p.vel.y *= allure / v; }
+      if (guet) guet.frame = vues[x < GUET.x ? 0 : 1];
       if (!vu && x > 250) { vu = true; w.sketch('cite_soleil'); }
       if (!corbeau && x > 726) poser();
       if (!vacille && x > S.belvedere!.x - 8) { vacille = true; w.run(vaciller()); }

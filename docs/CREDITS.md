@@ -28,7 +28,7 @@ Montés par code (`tools/audio/personnages/`) à partir d'enregistrements CC0 ou
 | [Man Snoring](https://freesound.org/s/233312/) | trentbh | CC0 1.0 | `breath_giant` |
 | [Snoring](https://freesound.org/s/151557/) | Erik Pritzens | CC0 1.0 | `breath_giant` |
 | [human snore](https://freesound.org/s/236288/) | mffm | CC0 1.0 | `breath_giant` |
-| [LJ Speech, extraits LJ001](https://keithito.com/LJ-Speech-Dataset/) | Linda Johnson (LibriVox), corpus de Keith Ito | domaine public | `child_call`, `child_two`, `dying_murmur`, `dying_relief`, `mother_voice`, `old_joy`, `old_voice`, `washer_scream` |
+| [LJ Speech, extraits LJ001](https://keithito.com/LJ-Speech-Dataset/) | Linda Johnson (LibriVox), corpus de Keith Ito | domaine public | `child_call`, `child_two`, `dying_murmur`, `dying_relief`, `mother_hum`, `mother_voice`, `old_joy`, `old_voice`, `washer_scream` |
 | [Cough](https://freesound.org/s/155650/) | poorenglishjuggler | CC0 1.0 | `child_cough` |
 | [Sound Effects Pack](https://opengameart.org/content/sound-effects-pack) | OwlishMedia | CC0 1.0 | `child_cough`, `child_laugh`, `child_two`, `dying_murmur`, `dying_relief`, `dying_terror`, `elder_grunt`, `mother_breath`, `mother_scream`, `old_joy`, `old_voice`, `sufferer_breath`, `sufferer_moan`, `sufferer_relief` |
 | [cough1](https://freesound.org/s/142604/) | loisgwenllian | CC0 1.0 | `child_cough` |

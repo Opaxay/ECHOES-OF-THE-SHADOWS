@@ -32,7 +32,7 @@ export default function seuil(): Level {
   /** volets : 0 ouverts, 1 fermés */
   let volets = 0, veutVolets = 0, voletsPoses: DrawSprite | null = null;
   /** porte ouverte, 0..1 ; foyer du souvenir ; braises que sa fuite a réveillées ; jour sous la porte */
-  let ouverte = 0, feu = 0, braises = 0, jour = 1, eclat = 0, seul = 0, prochain = 0, occupe = false, sorti = false, plainte = 6, aSauver = false;
+  let ouverte = 0, feu = 0, braises = 0, jour = 1, eclat = 0, seul = 0, prochain = 0, occupe = false, frappe = -1, encore = false, veille = 0, sorti = false, plainte = 6, aSauver = false;
   /** l'ombre regardée s'est-elle posée ? */
   let calme = 0, agite = 0, trace = { x: 0, h: 0, n: 0 }, dernier: Vu = { quoi: 'rien' }, passe = 0, porteOuverte: DrawSprite | null = null;
   const apportes = new Set<ItemId>();
@@ -109,14 +109,31 @@ export default function seuil(): Level {
 
   // ───── gestes du héros ─────
   function* frapper(): Script {
-    const p = w.player; occupe = true; p.frozen = true; p.facing = 'n'; p.anim = 'knock'; yield .2;
-    w.audio.sfx('knock', { x: PORTE_X + 8, y: MUR, gain: .95, rate: 1.12 }); w.camera.shake(.7, .08); const ouvre = mere.frappe(); yield .27; p.anim = null; p.frozen = false; occupe = false;
-    if (ouvre) yield* elleOuvre();
+    const p = w.player; occupe = true; p.frozen = true; p.facing = 'n'; let ouvre = false;
+    // deux appuis rapides font deux coups : celui qu'on demande pendant le geste n'est pas perdu
+    do { const suite = encore; encore = false; frappe = w.time; p.anim = null; if (suite) yield 0; p.anim = 'knock'; yield suite ? .13 : .2; w.audio.sfx('knock', { x: PORTE_X + 8, y: MUR, gain: .95, rate: 1.12 }); w.camera.shake(.7, .08); ouvre = mere.frappe(); yield .27; } while (encore && !ouvre);
+    p.anim = null; p.frozen = false; occupe = encore = false; frappe = -1; if (ouvre) yield* elleOuvre();
   }
   function* tomber(): Script {
     const o = w.objects.find(q => q.model === 'bois_cerf'); if (!o) return; point('trophee').enabled = false; w.flags.seuil_bois = 1; const de = { ...o.pos }, a = { x: 500, y: 190 }; let v = 0; w.audio.sfx('item_take', { ...a, rate: .8 }); yield .25;
     for (let z = de.z; z > 0; yield 0) { v += 320 * PAS; z = Math.max(0, z - v * PAS); const k = 1 - z / de.z; o.pos = { x: de.x + (a.x - de.x) * k, y: de.y + (a.y - de.y) * k, z }; }
     w.removeObject(o.uid); const q = w.addObject('bois_cerf', { ...a, z: 0 }, 1); w.audio.sfx('item_put', { ...a, gain: 1.3, rate: .75 }); w.audio.sfx('knock', { ...a, gain: .4, rate: .7 }); w.burst('dust', { ...q.pos, z: 1 }, 10); w.camera.shake(1.6, .15); mere.tressaille(S.bois_cerf!.x, 20);
+  }
+  /** Le petit tas de la niche, sous sa seule lumière juste. Un cri, au loin, une fois ; personne n'en dit rien. */
+  function guetter(dt: number) {
+    const l = w.allLights().find(q => q.id === 'lanterne'), t = S.tas_niche!;
+    if (w.flags.seuil_tas || !l || Math.hypot(l.pos.x - t.x - 24, l.pos.y - t.y - 36) > 12 || !w.findShape('pere_enfant', 'niche', { x: 382, y: 58, w: 32, h: 40 })) { veille = 0; return; }
+    if ((veille += dt) < 1.4) return; w.flags.seuil_tas = 1; w.audio.sfx('crow', { x: S.volets!.x, y: -160, gain: .35, rate: .92 });
+  }
+  /** Le manteau, et ce qui lui faisait une tête, partent en un seul paquet au bec de l'oiseau. S'il n'y a pas de manteau par terre, il prend ce qui dépasse du sac. */
+  function* paquet(): Script {
+    const p = w.player, par_terre = w.objects.find(q => q.model === 'manteau'), id: ItemId | null = par_terre || p.bag.includes('manteau') ? 'manteau' : p.bag.find(b => b) ?? null; if (!id) return;
+    if (!par_terre) w.audio.sfx('bag_open', { ...p.pos, gain: .8 }); const o = par_terre ?? w.addObject(id, { x: p.pos.x + 26, y: p.pos.y + 8, z: 0 }), at = { x: o.pos.x, y: o.pos.y };
+    // il se pose à côté, du côté d'où il vient : son bec tombe juste sur le paquet
+    const pres = { x: at.x + (at.x > Math.min(w.camera.focus?.x ?? p.pos.x, PLAN.w - 240) ? 12 : -12), y: at.y }, z = o.pos.z;
+    w.crow(pres, { z, seconds: 9 }); yield () => { const c = w.crowAt; return !c || (c.x === pres.x && c.z === z); }; yield .5; if (!w.crowAt) return;
+    for (const q of w.objects.filter(q => TAILLE[q.model as ItemId] && Math.hypot(q.pos.x - at.x, q.pos.y - at.y) < 14)) w.removeObject(q.uid);
+    w.audio.sfx('cape', { ...at, gain: .6, rate: .85 }); w.crow(pres, { z, perched: true, carrying: id, seconds: .3 });
   }
   /** Le vieux coffre : le manteau de l'hiver suivant. Il n'a jamais servi. */
   function coffre() {
@@ -147,19 +164,19 @@ export default function seuil(): Level {
     mere.presence = 0; w.run(pendant(1.6, k => { g.alpha = k; })); jouer('ciel', 7); yield* pendant(1.3, k => { g.x = base.x - 27 + 14 * k; }); joue(g, 'debout'); g.lookAt = { x: e.x, z: 28 }; yield 1.7;
     e.lookAt = undefined; g.lookAt = undefined; e.facing = 1; joue(g, 'prend_main'); joue(e, 'donne_main'); e.x = g.x + 13; w.audio.sfx('child_laugh', { x: e.x, y: MUR, gain: .3, rate: .92 }); yield 3.6;
     // ils sortent. Leurs ombres les suivent, et la lumière reste vide derrière eux.
-    joue(g, 'marche_main'); joue(e, 'marche_main'); w.camera.focus = { x: 706, y: 170 }; let v = 0; while (g.floor!.y > MUR - 215) { v = Math.min(46, v + 26 * PAS); for (const q of [g, e]) { q.floor!.y -= v * PAS; q.x += v * PAS * PENTE; } yield 0; }
+    joue(g, 'marche_main'); joue(e, 'marche_main'); w.camera.focus = { x: 706, y: 170 }; let v = 0, venu = false; while (g.floor!.y > MUR - 215) { if (!venu && g.floor!.y < MUR - 150) { venu = true; w.run(paquet()); } v = Math.min(46, v + 26 * PAS); for (const q of [g, e]) { q.floor!.y -= v * PAS; q.x += v * PAS * PENTE; } yield 0; }
     w.removePuppet('mere_sol'); w.removePuppet('enfant'); w.removePuppet('mere'); yield 1.4;
     finir();
   }
   /** Le seuil est libre ; le reste appartient au joueur. */
-  function finir() { const p = w.player; w.camera.focus = null; p.anim = null; p.frozen = false; occupe = false; sorti = false; point('trophee').enabled = false; w.unload(); w.checkpoint('ouverte'); }
+  function finir() { const p = w.player; w.camera.focus = null; p.anim = null; p.frozen = false; occupe = false; sorti = false; point('trophee').enabled = false; w.unload(true); w.checkpoint('ouverte'); }
   const lisiere = (x: number, h: number): Rect => ({ x: x - 13, y: 0, w: 26, h: h + 3 });
 
   // ───── elle s'enfuit ─────
   function* elleFuit(): Script {
     const p = w.player; occupe = true; p.frozen = true; mere.mener(); w.audio.tension(1); jouer('silence', .1); w.camera.focus = { x: 640, y: 170 }; w.flags.seuil_fuite = 1; w.weigh(-.4); w.input.rumble(.8, .5, 300); w.camera.shake(5, .5);
-    const vu = dernier, bord = vu.quoi === 'cloche' || vu.quoi === 'demon' ? vu.x - vu.h * .5 : PLAN.porte.x0; yield* mere.fuir(bord); w.audio.tension(0); w.camera.focus = { x: 560, y: 176 }; yield 2.2; w.audio.sfx('mother_sob', { ...S.mere_atre!, gain: .5 }); yield 1.4;
-    w.camera.focus = null; p.frozen = false; occupe = false; point('trophee').enabled = false; w.unload(); w.checkpoint('fuite');
+    const vu = dernier, bord = vu.quoi === 'cloche' || vu.quoi === 'demon' ? vu.x - vu.h * .5 : PLAN.porte.x0; yield* mere.fuir(bord); w.run(paquet()); w.audio.tension(0); w.camera.focus = { x: 560, y: 176 }; yield 2.2; w.audio.sfx('mother_sob', { ...S.mere_atre!, gain: .5 }); yield 1.4;
+    w.camera.focus = null; p.frozen = false; occupe = false; point('trophee').enabled = false; w.unload(true); w.checkpoint('fuite');
   }
   /** Personne ne tient plus la porte. */
   function* onOuvre(): Script {
@@ -205,7 +222,7 @@ export default function seuil(): Level {
       for (const b of p.bag) if (b) apportes.add(b);
       if (!a('pot')) w.addObject('pot', { ...S.pot!, z: HAUTEURS.pot }, 5);
       if (!a('bois_cerf')) { if (f.seuil_bois) w.addObject('bois_cerf', { x: 500, y: 190, z: 0 }, 1); else w.addObject('bois_cerf', { ...S.bois_cerf!, z: HAUTEURS.bois_cerf }, 0, 0, { pickable: false }); }
-      w.addObject('patere', { ...S.patere!, z: 0 }); w.addObject('panier', { ...S.panier!, z: 0 });
+      w.addObject('patere', { ...S.patere!, z: 0 }); w.addObject('panier', { ...S.panier!, z: 0 }); w.addObject('tas_niche', { ...S.tas_niche!, z: PLAN.niche.z0 }, 0, 0, { pickable: false });
       w.lights.push({ id: 'foyer', pos: { x: 516, y: 160, z: 12 }, radius: 150, color: [1.15, .6, .24], intensity: 0, flicker: .6, castsShadow: false }, { id: 'jour', pos: { x: PORTE_X, y: MUR + 22, z: 26 }, radius: 190, color: [1.2, .72, .36], intensity: 0, flicker: .03, castsShadow: false }, { id: 'eclat', pos: { x: 556, y: 184, z: 26 }, radius: 100, color: [1.3, .8, .42], intensity: 0, flicker: .1, castsShadow: false });
       mere = new Mere(w);
       w.hotspots.push({ id: 'porte', x: PORTE_X - 8, y: MUR + 7, r: 34, enabled: true, hint: true }, { id: 'porte_e', x: PORTE_X + 16, y: MUR + 7, r: 34, enabled: true, hint: true }, { id: 'volets', x: S.volets!.x, y: S.volets!.y - 4, r: 34, enabled: true, hint: true }, { id: 'trophee', x: 516, y: 174, r: 36, enabled: !f.seuil_bois && !a('bois_cerf') && !f.seuil && !f.seuil_fuite }, { id: 'coffre', x: S.coffre!.x, y: PLAN.coffre.y1 + 2, r: 34, enabled: false });
@@ -226,7 +243,8 @@ export default function seuil(): Level {
         const c = mere.croit; w.setBelief('lui', vu.quoi === 'enfant' && vu.la ? (vu.taille === 'juste' ? .35 + .5 * c : .24) : vu.quoi === 'trouble' ? .2 + .08 * Math.sin(w.time * 6) : 0, vu.quoi === 'enfant' || vu.quoi === 'trouble' ? lisiere(vu.x, vu.h) : lisiere(PORTE_X, 30));
         w.audio.tension(mere.peur * .5); if (mere.peur >= 1 && !occupe) w.run(elleFuit());
       }
-      if (!f.seuil_vue && p.x > 448 && !w.inEcho && !occupe) w.run(voir());
+      if (frappe >= 0 && w.time - frappe > .06 && w.input.pressed('use')) encore = true;
+      guetter(dt); if (!f.seuil_vue && p.x > 448 && !w.inEcho && !occupe) w.run(voir());
       point('coffre').enabled = !f.seuil && !f.seuil_fuite && !f.seuil_coffre && !w.player.bag.includes('manteau') && !w.objects.some(o => o.model === 'manteau');
       point('volets').enabled = !f.seuil;
       if (f.seuil && !occupe && !sorti && p.y < MUR + 16 && Math.abs(p.x - PORTE_X) < 24 && w.input.move.y < -.3) { sorti = true; w.audio.loop('vent', 'wind', { x: PORTE_X, y: MUR, gain: 1.4 }); w.audio.sfx('step_stone', { x: PORTE_X, y: MUR, gain: 1.2 }); w.goto('dehors', 'porte'); }
@@ -238,6 +256,7 @@ export default function seuil(): Level {
       else if (id === 'trophee') w.run(tomber()); else if (id === 'coffre') coffre();
     },
     onBell() { mere.cloche(); aSauver = true; },
+    onSignal(_, at) { if (!occupe) mere.salue(at.x); },
     onPuppetEvent(_, id, ev) {
       const q = w.puppets.get(id), at = { x: q?.x ?? PORTE_X, y: MUR }, son = (s: Parameters<World['audio']['sfx']>[0], gain: number, rate = 1) => { w.audio.sfx(s, { ...at, gain, rate }); };
       if (ev === 'coup') { son('knock', .85, 1.18 + .05 * Math.sin(w.time * 9)); if (q?.echo) w.camera.shake(.5, .07); } else if (ev === 'toux') son('child_cough', .75); else if (ev === 'pas') son('step_wood', .6, 1.2);

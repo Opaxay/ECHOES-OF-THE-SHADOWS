@@ -14,13 +14,18 @@ function image(w: number, h: number, peint: (x: number, z: number) => { c: RGB; 
   return { surface: s, ax: w >> 1, ay: h - 1 };
 }
 /** Une ombre du passé : noire, avec le liseré d'or des souvenirs. */
-function souvenir(w: number, h: number, plein: (x: number, z: number) => boolean): Frame {
+export function souvenir(w: number, h: number, plein: (x: number, z: number) => boolean): Frame {
   const dans = (x: number, z: number) => x >= 0 && z >= 0 && x < w && z < h && plein(x, z);
   return image(w + 2, h + 1, (X, z) => { const x = X - 1; return dans(x, z) ? { c: [8, 6, 20] } : dans(x - 1, z) || dans(x + 1, z) || dans(x, z - 1) || dans(x, z + 1) ? { c: [232, 206, 150], e: .3 } : null; });
 }
 /** La table telle qu'elle était : trois couverts, dont un que personne n'occupe. */
 export const TABLE_OMBRE = souvenir(54, 26, (x, z) => (z >= 19 && z < 22) || (z < 19 && ((x >= 5 && x < 8) || (x >= 46 && x < 49))) || (z >= 22 && z < 25 && [9, 27].some(c => Math.abs(x - c) <= (z === 22 ? 2 : 4))));
 export const BOL_OMBRE = souvenir(9, 3, (x, z) => Math.abs(x - 4) <= (z ? 4 : 2));
+/** Sa petite lampe à huile, posée : le corps est une ombre, la flamme non. */
+const LAMPE = ['.....i.....', '....iff....', '....fbf....', '....fbf....', '.....f.....', '....ooo....', '..ooxxxoo..', '..oxxxxxo..', '..ooxxxoo..', '....oxo....', '..ooxxxoo..', '..oxxxxxo..'];
+export const LAMPE_OMBRE = image(11, 12, (x, z) => ({ x: { c: [8, 6, 20] }, o: { c: [232, 206, 150], e: .3 }, i: { c: [236, 140, 58], e: 1 }, f: { c: [255, 196, 96], e: 1 }, b: { c: [255, 246, 208], e: 1 } } as Record<string, { c: RGB; e?: number }>)[LAMPE[11 - z]![x]!] ?? null);
+/** Le jour d'une lampe à travers un losange de volet. */
+export const LOSANGE = image(9, 9, (x, z) => { const u = Math.abs(x - 4) + Math.abs(z - 4); return u <= 4 ? { c: u > 3 ? [226, 140, 62] : [255, 198, 104], e: 1 } : null; });
 
 // ───── pièces mobiles du décor ─────
 type NomPiece = keyof typeof PIECES;

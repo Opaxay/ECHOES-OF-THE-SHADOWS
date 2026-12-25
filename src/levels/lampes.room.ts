@@ -95,7 +95,7 @@ export const RANGS: readonly Vec2[] = [
 
 const LUMIERES: Light[] = [
   // la dernière qui brûle : petite, mais ses rayons passent la grille et se couchent dans l'allée
-  { id: 'veilleuse', pos: { x: G.lampe.x, y: G.lampe.y, z: 14 }, radius: 140, color: [1, .62, .27], intensity: .82, flicker: .5, castsShadow: true },
+  { id: 'veilleuse', pos: { x: G.lampe.x, y: G.lampe.y, z: 21 }, radius: 140, color: [1, .62, .27], intensity: .82, flicker: .5, castsShadow: true },
   // la nuit d'en face, par un soupirail qu'on ne voit pas : juste de quoi poser un point froid sur un bronze ici ou là
   { id: 'soupirail', pos: { x: 200, y: N + 250, z: 190 }, radius: 520, color: [.36, .56, .95], intensity: .3, flicker: 0, castsShadow: false },
   { id: 'trappe', pos: { x: G.trappe.x, y: MUR + 6, z: 90 }, radius: 74, color: [.42, .62, 1], intensity: .3, flicker: 0, castsShadow: false },

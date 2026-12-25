@@ -58,7 +58,7 @@ const scene = {
   screens: [{ id: 'mur', y: 176, x0: 0, x1: 720, z0: 0, z1: 176 }, { id: 'drap', y: 246, x0: 300, x1: 424, z0: 9, z1: 96, cloth: true }],
   sprites: [], puppets: [], particles: [], belief: [], heroShadow: { pos: { x: 0, y: 0 }, strength: 0, nature: 0 }, post: post(),
 };
-const heros = { x: 420, y: 300 }, lanterne = { x: 430, y: 304, z: 18, on: 1, libre: true };
+const extras = [], heros = { x: 420, y: 300, plus: {} }, lanterne = { x: 430, y: 304, z: 18, on: 1, libre: true };
 const obj = (uid, model, x, y, z = 0, yaw = 0, flip = 0) => ({ uid, model, pos: { x, y, z }, yaw, flip, castsShadow: true, visible: true });
 const brasero = (id, x, y, z = 26) => ({ id, pos: { x, y, z }, radius: 170, color: [1, .56, .26], intensity: 1.05, flicker: .6, castsShadow: true });
 
@@ -89,7 +89,7 @@ function composer() {
   const base = scene.lights.filter(l => l.id !== 'lantern');
   scene.lights = [{ id: 'lantern', pos: { x: lanterne.x, y: lanterne.y, z: lanterne.z }, radius: 165, color: [1, .72, .40], intensity: lanterne.on, flicker: .35, castsShadow: true }, ...base];
   scene.heroShadow.pos = heros; const clip = SETS?.hero?.idle_s, f = clip ? clip.frames[Math.floor(scene.time * clip.fps) % clip.frames.length] : HEROS;
-  scene.sprites = [{ frame: f, x: heros.x, y: heros.y }]; if (Math.hypot(lanterne.x - heros.x, lanterne.y - heros.y) > 24 || !clip) scene.sprites.push({ frame: LAMPE, x: lanterne.x, y: lanterne.y, z: Math.max(0, lanterne.z - 6) });
+  scene.sprites = [{ frame: f, x: heros.x, y: heros.y, through: true, ...heros.plus }, ...extras]; if (Math.hypot(lanterne.x - heros.x, lanterne.y - heros.y) > 24 || !clip) scene.sprites.push({ frame: LAMPE, x: lanterne.x, y: lanterne.y, z: Math.max(0, lanterne.z - 6) });
   if (toile) scene.sprites.push(toile);
 }
 /** Sous la cloche : `bruits` = [x, y, z, force, âge]. Le héros n'a plus de lanterne, et le son ne le dessine pas. */
@@ -160,5 +160,5 @@ function mesurerSoleil(cell = 1) {
   }
   return { ombre: vus, visible: noir, ecartsDansLeFondu: fondu, ecartsAuBord: bord, ecartsFrancs: faux };
 }
-window.__lab = { sonar, soundWave, soundLight, mesurerSoleil, tendre, contreJour, hang, mesurer, salle, SALLES, scene, heros, lanterne, charger, dessiner, R, obj, marionnette, SCENES, MODELS, SETS, PUPPET_ANIMS };
+window.__lab = { extras, sonar, soundWave, soundLight, mesurerSoleil, tendre, contreJour, hang, mesurer, salle, SALLES, scene, heros, lanterne, charger, dessiner, R, obj, marionnette, SCENES, MODELS, SETS, PUPPET_ANIMS };
 </script></html>

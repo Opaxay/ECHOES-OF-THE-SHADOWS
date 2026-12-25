@@ -42,7 +42,7 @@ class Game {
     await this.renderer.init(canvas); this.renderer.registerModels(Object.values(MODELS)); prepareShapes();
     this.ui = createUI({ canvas: overlay, input: this.input, audio, chars }); this.input.attach(overlay, this.ui.toView);
     this.world = createWorld({ audio, input: this.input, models: MODELS, chars,
-      onGoto: (l, c) => { void this.open(l, c); }, onPrepare: (l, c) => { this.prepare(l, c); }, ready: l => this.take(l), onSave: d => { this.save(d); }, onHint: (id, at) => { if (!this.ui.blocking) this.ui.showHint(id, at); }, onDid: id => { this.ui.hints = [...this.ui.hints, id]; }, onEnd: next => { this.end(next); }, onFull: () => { this.ui.showBag(true); }, onShed: gone => { this.ui.shed(gone); }, onCredits: t => { this.ui.openCredits(t); } });
+      onGoto: (l, c) => { void this.open(l, c); }, onPrepare: (l, c) => { this.prepare(l, c); }, ready: l => this.take(l), onSave: d => { this.save(d); }, onHint: (id, at) => { if (!this.ui.blocking) this.ui.showHint(id, at); }, onDid: id => { this.ui.hints = [...this.ui.hints, id]; }, onEnd: next => { this.end(next); }, onFull: () => { this.ui.showBag(true); }, onShed: gone => { this.ui.shed(gone); }, onRegistre: s => this.ui.openRegistre(s), onCredits: t => { this.ui.openCredits(t); } });
     this.ui.onEscape = () => { if (this.phase !== 'play' || !this.world.inEcho) return false; this.world.leaveEcho(); return true; };
     this.ui.onOptions = () => { this.layout(); };
     addEventListener('resize', () => { this.layout(); });
@@ -108,7 +108,7 @@ class Game {
     if (this.phase !== 'play') return;
     const c = ui.update(DT); if (c === 'title') { void this.title(); return; } if (c === 'next') { void this.open(this.next!.level, this.next!.checkpoint); return; }
     // un lieu ouvert directement (essais) laisse le titre ouvert derrière lui : il ne fige rien
-    if (ui.blocking && ui.screen !== 'title') return;
+    if (ui.blocking && ui.screen !== 'title') { world.forget(); return; }
     // Échap fait d'abord sortir d'un souvenir, puis range l'objet en main ; la pause vient à l'appui suivant
     const handy = (world.inEcho || world.hand.item !== null) && input.pressed('cancel'), lost = input.takeBlur();
     if ((input.pressed('pause') && !handy) || (lost && !this.manual)) { ui.openPause(); return; }
@@ -120,12 +120,13 @@ class Game {
     if (this.phase === 'title') { const s = ui.titleScene(); if (s) this.renderer.render(s); ui.drawTitle(); return; }
     if (this.phase !== 'play') return;
     const s = world.scene(alpha), o = ui.options; if (o.reduceShake) s.post.shake = s.post.jolt = 0; if (o.reduceFlash) { s.post.flash = 0; s.lights = s.lights.map(l => ({ ...l, flicker: l.flicker * .25 })); if (s.sonar) s.sonar.soft = true; }
-    this.renderer.render(s); ui.drawHud(world, s.cam);
+    if (!ui.couvre) this.renderer.render(s); ui.drawHud(world, s.cam);
   }
   private frame = (t: number) => {
     if (broken) return; requestAnimationFrame(this.frame);
-    const dt = Math.min(.1, (t - this.last) / 1000); this.last = t; if (this.manual) return;
+    const ms = t - this.last, dt = Math.min(.1, ms / 1000); this.last = t; if (this.manual) return;
     try {
+      this.renderer.pace(this.phase === 'load' ? 0 : ms);
       this.acc += dt; let n = 0; while (this.acc >= DT - 1e-4 && n++ < 6) { this.tick(); this.acc -= DT; } if (n >= 6) this.acc = 0;
       this.audio.update(dt); this.draw(Math.min(1, Math.max(0, this.acc / DT)));
       // la souris s'efface quand elle ne sert pas
@@ -158,6 +159,8 @@ const api = {
   load: async (level: LevelId | 'sandbox', checkpoint = 'start', keep?: Partial<SaveData>) => { game.manual = true; await game.open(level, checkpoint, { ...blank(), ...keep }); },
   step: (n = 1) => { robot.step(n); }, wait: (s: number) => { robot.wait(s); }, until: robot.until.bind(robot), hold: robot.hold.bind(robot), tap: robot.tap.bind(robot), press: robot.press.bind(robot), aim: robot.aim.bind(robot),
   walkTo: robot.walkTo.bind(robot), pick: robot.pick.bind(robot), place: robot.place.bind(robot), orient: robot.orient.bind(robot), putLantern: robot.putLantern.bind(robot), takeLantern: robot.takeLantern.bind(robot), kindle: robot.kindle.bind(robot), use: robot.use.bind(robot), ring: robot.ring.bind(robot), echo: robot.echo.bind(robot),
+  /** Aisance sur cette machine : temps moyen d'une image et part de la carte (ms), palier d'allègement (0 = image entière), nom de la carte. */
+  get mesure() { return game.renderer.measure; },
   state: () => robot.state(), renderOnce: () => { game.draw(1); },
   /** Image du jeu et de l'interface, en PNG (data URL), agrandie k fois. */
   shot: (k = 2) => { game.draw(1); const c = document.createElement('canvas'); c.width = 480 * k; c.height = 270 * k; const g = c.getContext('2d')!; g.imageSmoothingEnabled = false; for (const s of [canvas, overlay]) g.drawImage(s, 0, 0, c.width, c.height); return c.toDataURL('image/png'); },

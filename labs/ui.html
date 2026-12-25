@@ -35,10 +35,14 @@ let phase = 'jeu', choix = null, temps = 0, manuel = q.has('manuel'), cout = 0;
 const g = $('jeu').getContext('2d'), fond = document.createElement('canvas'); fond.width = 480; fond.height = 270;
 { const f = fond.getContext('2d'), tons = ['#1c1636', '#2a2148', '#35244f', '#5c3a5e', '#8f5a5c', '#c98a5c']; for (let y = 0; y < 270; y += 18) for (let x = -(y / 18 % 2) * 14; x < 480; x += 28) { const k = Math.max(0, Math.min(5, Math.round(5 - Math.hypot(x - 300, y - 60) / 62 + Math.sin(x * 9 + y * 5) * .6))); f.fillStyle = tons[k]; f.fillRect(x, y, 28, 18); f.fillStyle = '#0d0b1e55'; f.fillRect(x, y + 17, 28, 1); f.fillRect(x + 27, y, 1, 18); } }
 
+/** Une scène de lieu en miniature : elle avance d'un pas à chaque image, comme dans le vrai monde. */
+let scene = null, attente = 0; const jouer = g => { phase = 'jeu'; scene = g; attente = 0; };
+const suivre = () => { if (!scene || (typeof attente === 'function' ? !attente() : (attente -= DT) > 0)) return; const r = scene.next(); if (r.done) scene = null; else attente = r.value; };
+const registre = (peur, ...parties) => { const r = ui.openRegistre({ peur, onEtape: (e, fini) => sons.unshift(`${fini ? '·' : '▸'}${e}`) }); jouer((function* () { for (const p of parties) { yield* r.joue(...p); yield 1.2; } })()); return r; };
 function pas() {
   input.update(); temps += DT;
   if (phase === 'titre') { const c = ui.updateTitle(DT); if (c && c !== 'quit') { phase = 'jeu'; choix = c; } return; }
-  const c = ui.update(DT); if (c === 'next' || c === 'title') choix = c; if (c === 'title') { titre(); return; } if (ui.blocking) return;
+  const c = ui.update(DT); if (c === 'next' || c === 'title') choix = c; if (c === 'title') { titre(); return; } if (ui.blocking) return; suivre();
   const p = monde.player; p.pos.x += input.move.x * 72 * DT; p.pos.y += input.move.y * 72 * DT;
   if (input.pressed('slotNext')) p.slot = (p.slot + 1) % 4; if (input.pressed('slotPrev')) p.slot = (p.slot + 3) % 4; [1, 2, 3, 4].forEach(n => { if (input.pressed('slot' + n)) p.slot = n - 1; });
   if (input.pressed('raise')) monde.hand.out = !monde.hand.out; const pose = monde.hand.pose[p.slot]; if (input.pressed('rotR')) pose.yaw = (pose.yaw + 1) % 16; if (input.pressed('rotL')) pose.yaw = (pose.yaw + 15) % 16; if (input.pressed('flip')) pose.flip = (pose.flip + 1) % 4;
@@ -56,18 +60,20 @@ const boutons = {
   'Carnet (5)': () => { phase = 'jeu'; monde.journal = SKETCH_IDS.slice(0, 5); ui.openJournal(monde.journal); }, 'Carnet (tous)': () => { phase = 'jeu'; monde.journal = [...SKETCH_IDS]; ui.openJournal(monde.journal); }, 'Carnet vide': () => { phase = 'jeu'; ui.openJournal([]); },
   'Croquis à redessiner': () => { localStorage.removeItem('echoes.interface'); location.reload(); }, 'Sac plein': () => { ui.showBag(true); }, 'Fin d\'épisode': () => { phase = 'jeu'; ui.endCard(); }, 'Fin, avec une suite': () => { phase = 'jeu'; ui.endCard({ episode: 2, next: true }); },
   'Générique, tout joué': () => { phase = 'jeu'; ui.openCredits(PARTIE_ENTIERE); }, 'Générique, début seul': () => { phase = 'jeu'; ui.openCredits(PARTIE_COURTE); }, 'Générique, sans trace': () => { phase = 'jeu'; ui.openCredits({}); },
+  'Registre, en entier': () => registre(false, ['ouvre', 'trace', 'quitte'], ['yeux', 'dechire', 'livres', 'ferme']), 'Registre, l\'autre voie': () => registre(true, ['yeux', 'dechire', 'livres', 'ferme']), 'Registre, seconde partie': () => registre(false, ['yeux', 'dechire', 'livres', 'ferme']),
   'Oublier echoes.fini': () => { localStorage.removeItem('echoes.fini'); location.reload(); },
 };
-for (const [n, f] of Object.entries(boutons)) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { f(); $('ui').focus(); }; $('actions').append(b); }
+for (const [n, f] of Object.entries(boutons)) { const b = document.createElement('button'); b.textContent = n; // l'accueil ne se quitte que par sa propre sortie : pour tomber droit dans le jeu, on rouvre la page sans lui
+  b.onclick = () => { if (ui.screen === 'title' && /^(En jeu|Pause|Carnet|Sac|Registre)/.test(n)) { q.set('jeu', n); location.search = q; return; } f(); $('ui').focus(); }; $('actions').append(b); }
 $('actions').append(Object.assign(document.createElement('h2'), { textContent: 'Touches montrées une fois' }));
-for (const a of ['move', 'aim', 'lantern', 'use', 'raise', 'rotR', 'flip', 'veil', 'bell', 'journal', 'slotNext']) { const b = document.createElement('button'); b.textContent = a; b.onclick = () => { ui.hints = []; ui.showHint(a); $('ui').focus(); }; $('actions').append(b); }
+for (const a of ['move', 'aim', 'lantern', 'use', 'raise', 'rotR', 'flip', 'veil', 'bell', 'journal', 'slotNext', 'helmet', 'notch']) { const b = document.createElement('button'); b.textContent = a; b.onclick = () => { ui.hints = []; ui.showHint(a); $('ui').focus(); }; $('actions').append(b); }
 
 let avant = performance.now(), reste = 0;
 const image = t => {
   requestAnimationFrame(image); if (manuel) return; reste += Math.min(.1, (t - avant) / 1000); avant = t; while (reste >= DT) { pas(); reste -= DT; } dessiner();
   $('etat').textContent = `${phase} ${ui.screen ?? ''}\n${input.device} ${input.padKind}\nimage ${cout.toFixed(1)} ms\nsons : ${sons.join(', ')}\nappris : ${ui.hints.join(', ')}`;
 };
-if (!q.has('jeu')) titre(!q.has('premiere')); requestAnimationFrame(image);
+if (!q.has('jeu')) titre(!q.has('premiere')); else boutons[q.get('jeu')]?.(); requestAnimationFrame(image);
 // pour les captures : on tient l'horloge depuis l'extérieur (?manuel)
 window.__ui = { ui, input, monde, sons, boutons, avancer(s) { for (let n = Math.round(s / DT); n > 0; n--) pas(); dessiner(); }, get cout() { return cout; }, set manuel(v) { manuel = v; }, get phase() { return phase; }, get choix() { return choix; } };
 </script>

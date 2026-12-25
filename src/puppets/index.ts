@@ -31,6 +31,7 @@ import { lampe } from './lampe';
 import { laveuse } from './laveuse';
 import { mere } from './mere';
 import { passeur } from './passeur';
+import { souffrant } from './souffrant';
 import { vieille } from './vieille';
 import { voisin } from './voisin';
 
@@ -38,10 +39,10 @@ export { CONTACT } from './contacts';
 export type { Duo } from './duo';
 export type { Anim, Evenement } from './pose';
 
-const TROUPE: Record<PuppetKind, Personnage<any>> = { chien, enfant, mere, gisant, eteigneur, laveuse, balle, vieille, fils, voisin, lampe, passeur };
-export const PUPPET_ANIMS: Record<PuppetKind, Record<string, Anim>> = { chien: chien.anims, enfant: enfant.anims, mere: mere.anims, gisant: gisant.anims, eteigneur: eteigneur.anims, laveuse: laveuse.anims, balle: balle.anims, vieille: vieille.anims, fils: fils.anims, voisin: voisin.anims, lampe: lampe.anims, passeur: passeur.anims };
+const TROUPE: Record<PuppetKind, Personnage<any>> = { chien, enfant, mere, gisant, eteigneur, laveuse, balle, vieille, fils, voisin, lampe, passeur, souffrant };
+export const PUPPET_ANIMS: Record<PuppetKind, Record<string, Anim>> = { chien: chien.anims, enfant: enfant.anims, mere: mere.anims, gisant: gisant.anims, eteigneur: eteigneur.anims, laveuse: laveuse.anims, balle: balle.anims, vieille: vieille.anims, fils: fils.anims, voisin: voisin.anims, lampe: lampe.anims, passeur: passeur.anims, souffrant: souffrant.anims };
 /** hauteur debout de chacun, à l'échelle 1 */
-export const PUPPET_HEIGHT: Record<PuppetKind, number> = { chien: chien.hauteur, enfant: enfant.hauteur, mere: mere.hauteur, gisant: gisant.hauteur, eteigneur: eteigneur.hauteur, laveuse: laveuse.hauteur, balle: balle.hauteur, vieille: vieille.hauteur, fils: fils.hauteur, voisin: voisin.hauteur, lampe: lampe.hauteur, passeur: passeur.hauteur };
+export const PUPPET_HEIGHT: Record<PuppetKind, number> = { chien: chien.hauteur, enfant: enfant.hauteur, mere: mere.hauteur, gisant: gisant.hauteur, eteigneur: eteigneur.hauteur, laveuse: laveuse.hauteur, balle: balle.hauteur, vieille: vieille.hauteur, fils: fils.hauteur, voisin: voisin.hauteur, lampe: lampe.hauteur, passeur: passeur.hauteur, souffrant: souffrant.hauteur };
 
 interface Etat {
   kind: PuppetKind; anim: string; t: number;
@@ -57,6 +58,8 @@ interface Etat {
   cadence: number; quand: number; ou: number; d: Decoupe | null;
 }
 const etats = new WeakMap<Puppet, Etat>();
+/** le côté vers lequel il est découpé */
+const cote = (p: Puppet) => TROUPE[p.kind].envers ? -p.facing : p.facing;
 let naissances = 0;
 
 function cru(def: Personnage, anim: Anim | undefined, t: number): PuppetPose {
@@ -67,7 +70,7 @@ function naitre(p: Puppet): Etat {
   const q = cru(def, def.anims[p.anim], p.animTime), graine = ++naissances;
   const e: Etat = {
     kind: p.kind, anim: p.anim, t: p.animTime, q, vit: {}, cru: q, inertie: new Inertie(), souffle: hacher(graine, 1, 1), horloge: graine * 3.7, graine,
-    cap: p.facing, regard: 0, dos: 1, vise: null, x: p.x, z: p.z, c, i: { q, air: 0, t: 0, dt: 0, du: 0, dv: 0, cible: null, c }, s: null, cadence: 0, quand: 0, ou: 0, d: null,
+    cap: cote(p), regard: 0, dos: 1, vise: null, x: p.x, z: p.z, c, i: { q, air: 0, t: 0, dt: 0, du: 0, dv: 0, cible: null, c }, s: null, cadence: 0, quand: 0, ou: 0, d: null,
   };
   etats.set(p, e); return e;
 }
@@ -112,7 +115,7 @@ function accorder(p: Puppet) {
 /** Où se trouve, sur le mur, ce point d'une marionnette : 'main', 'tete', 'epaule'... Pour y poser un objet, une lumière, un bruit. */
 export function attache(p: Puppet, nom: string): { x: number; z: number } | null {
   const e = voir(p); accorder(p); const o = TROUPE[p.kind].points?.(e.s, e.i)[nom], ec = p.scale * (e.i.q.ech ?? 1);
-  return o ? { x: p.x + ((e.i.q.x ?? 0) + o.u) * p.facing * ec, z: p.z + ((e.i.q.dz ?? 0) + o.v) * ec } : null;
+  return o ? { x: p.x + ((e.i.q.x ?? 0) + o.u) * cote(p) * ec, z: p.z + ((e.i.q.dz ?? 0) + o.v) * ec } : null;
 }
 
 export function updatePuppet(p: Puppet, dt: number): string[] {
@@ -121,7 +124,7 @@ export function updatePuppet(p: Puppet, dt: number): string[] {
   if (!anim && import.meta.env?.DEV) console.warn(`marionnette ${p.kind} : animation inconnue « ${p.anim} »`);
 
   // bascule d'animation ou retour en arrière du temps : on raccorde depuis la pose affichée
-  if (e.anim !== p.anim || p.animTime < e.t - 1e-6) {
+  if (e.anim !== p.anim || p.animTime < e.t - (p.allure === 0 ? 0.5 : 1e-6)) { // à l'arrêt, on peut le parcourir à la main dans les deux sens
     const n = cru(def, anim, p.animTime), n2 = cru(def, anim, p.animTime + 1 / 120), nv: PuppetPose = {}; for (const k in n) nv[k] = (n2[k]! - n[k]!) * 120;
     e.inertie.lancer(e.q, e.vit, n, nv, e.fondu ?? anim?.fondu ?? 0.4); e.fondu = undefined; e.anim = p.anim;
   }
@@ -140,13 +143,13 @@ export function updatePuppet(p: Puppet, dt: number): string[] {
 
   // souffle, dérive lente, tremblement
   const h = e.horloge += dt, peur = p.dread, g = e.graine;
-  e.souffle += dt * (q.rf ?? 0.26) * (1 + peur * 1.6); const u = e.souffle % 1;
+  const s0 = e.souffle % 1; e.souffle += dt * (q.rf ?? 0.26) * (1 + peur * 1.6); const u = e.souffle % 1; if (def.expire && s0 < 0.4 && u >= 0.4) evts.push('souffle');
   const air = u < 0.4 ? lisse(0, 0.4, u) : 1 - lisse(0.4, 0.96, u);
   const tr = (q.trem ?? 0) + peur * 0.9; let n = 0;
   for (const k in def.tremble) { n++; const a = def.tremble[k]!; q[k]! += a * (0.16 * (q.vif ?? 1) * bruit(h * 0.45, g + n) + (tr ? tr * (0.7 * bruit(h * 13, g + n * 3) + 0.4 * bruit(h * 5, g + n * 5)) : 0)); }
 
   // demi-tour : la marionnette est plate, elle pivote sur la tranche
-  e.cap += Math.max(-dt / 0.13, Math.min(dt / 0.13, p.facing - e.cap));
+  e.cap += Math.max(-dt / 0.13, Math.min(dt / 0.13, cote(p) - e.cap));
 
   const sens = e.cap < 0 ? -1 : 1, ec = p.scale * (q.ech ?? 1);
   let du = (p.x - e.x) / ec * sens, dv = (p.z - e.z) / ec; if (Math.abs(du) > 12 || Math.abs(dv) > 12) { du = dv = 0; for (const k in e.c) e.c[k]!.lacher(); }
@@ -156,7 +159,7 @@ export function updatePuppet(p: Puppet, dt: number): string[] {
   if (L) { const c = { u: (L.x - p.x) / ec * sens, v: (L.z - p.z) / ec }; e.vise = e.vise && e.regard > 0.02 ? { u: mel(e.vise.u, c.u, kk), v: mel(e.vise.v, c.v, kk) } : c; }
   e.regard += ((L ? 1 : 0) - e.regard) * kk;
   if (p.tour !== undefined) q.tour = p.tour;
-  const inst: Instant = { q, air, t: h, dt, du, dv, cible: e.regard > 0.02 ? e.vise : null, c: e.c, forme: p.forme, echelle: p.scale, mueVoulue: p.mue, autre: l && points(l.autre, p) };
+  const inst: Instant = { q, air, t: h, dt, du, dv, cible: e.regard > 0.02 ? e.vise : null, c: e.c, forme: p.forme, echelle: p.scale, mueVoulue: p.mue, laisse: e.i.laisse, autre: l && points(l.autre, p) };
   if (inst.cible) {
     const tete = def.tete(e.s ?? def.poser({ ...inst, dt: 0 }));
     const arr = inst.cible.u < tete.u - 5 ? -1 : inst.cible.u > tete.u - 1 ? 1 : Math.sign(e.dos); e.dos += Math.max(-dt * 9, Math.min(dt * 9, arr - e.dos));
@@ -172,6 +175,9 @@ const largeur = (c: number) => { const s = Math.sin(c * Math.PI / 2); return Mat
 /** Pour qui est loin ou nombreux : son découpage n'est refait que `cadence` fois par seconde. Le geste reste entier, l'image saute un peu, comme un dessin animé. */
 export function auLoin(p: Puppet, cadence = 9) { const e = etats.get(p) ?? naitre(p); e.cadence = cadence; e.quand = e.horloge + hacher(e.graine, 5, 2) / cadence; }
 
+/** Celle que la vue suit a déjà son pixel ; qui lui donne la main garde ses distances avec ce pixel-là. */
+const colonne = (p: Puppet) => { const a = liens.get(p)?.autre; return p.px ?? (a?.px !== undefined ? a.px + Math.round(p.x - a.x) : Math.round(p.x)); };
+
 /** Peint les marionnettes dans un tampon RGBA 480x270 (utilisable hors navigateur). */
 export function peindre(scene: Pick<Scene, 'cam' | 'puppets' | 'screens' | 'time'>, out: Uint8ClampedArray) {
   new Uint32Array(out.buffer, out.byteOffset, out.length >> 2).fill(0xff000000); // noir opaque
@@ -181,10 +187,10 @@ export function peindre(scene: Pick<Scene, 'cam' | 'puppets' | 'screens' | 'time
     if (p.alpha <= 0.004) continue;
     const ecran = scene.screens.find(s => s.id === p.screenId); if (!ecran && !p.floor) continue;
     const e = voir(p), def = TROUPE[p.kind], q = e.i.q, ec = p.scale * (q.ech ?? 1), cap = largeur(e.cap * (q.cap ?? 1)) * ec;
-    const sol = p.floor, X = Math.round(p.x) - cx + 0.5 + (q.x ?? 0) * p.facing * ec, dz = (q.dz ?? 0) * ec, H = def.hauteur * p.scale;
+    const sol = p.floor, X = colonne(p) - cx + 0.5 + (q.x ?? 0) * cote(p) * ec, dz = (q.dz ?? 0) * ec, H = def.hauteur * p.scale;
     const Y = Math.round(sol ? sol.y : ecran!.y - p.z) - cy, monte = sol ? { x: sol.dx / H, y: sol.dy / H } : { x: 0, y: -1 };
     if (X < -140 || X > VIEW_W + 140 || Y < -140 || Y > VIEW_H + 180) continue;
-    const O = Math.round(p.x) - cx; // la découpe est relative à ce point entier : elle suit la caméra sans être refaite
+    const O = colonne(p) - cx; // la découpe est relative à ce point entier : elle suit la caméra sans être refaite
     const ou = O * 1000 + Y, bord = X < 50 || X > VIEW_W - 50 || Y < 70 || Y > VIEW_H; // coupée par le bord de l'image, elle doit suivre la caméra pour de vrai
     if (!e.d || !e.cadence || e.horloge >= e.quand || (bord && ou !== e.ou)) {
       plume.viser({ x: X + monte.x * dz, y: Y + monte.y * dz, ux: cap, uy: 0, vx: monte.x * ec, vy: monte.y * ec, peur: p.dread, t: e.horloge, h: def.hauteur });
@@ -212,7 +218,7 @@ export function paintShade(ctx: OffscreenCanvasRenderingContext2D | CanvasRender
 
 /** Ce que cette marionnette a d'allumé en main ou devant elle : où, sur le mur, et avec quelle force. Pour y poser une vraie lumière. */
 export function flamme(p: Puppet): { x: number; z: number; v: number } | null {
-  const e = voir(p), f = TROUPE[p.kind].flamme?.(e.s, e.i), ec = p.scale * (e.i.q.ech ?? 1); return f ? { x: p.x + ((e.i.q.x ?? 0) + f.o.u) * p.facing * ec, z: p.z + ((e.i.q.dz ?? 0) + f.o.v) * ec, v: f.v * p.alpha } : null;
+  const e = voir(p), f = TROUPE[p.kind].flamme?.(e.s, e.i), ec = p.scale * (e.i.q.ech ?? 1); return f ? { x: p.x + ((e.i.q.x ?? 0) + f.o.u) * cote(p) * ec, z: p.z + ((e.i.q.dz ?? 0) + f.o.v) * ec, v: f.v * p.alpha } : null;
 }
 
 /** Positions des articulations, pour mesurer la continuité du mouvement. */

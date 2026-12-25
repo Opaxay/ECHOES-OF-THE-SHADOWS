@@ -4,7 +4,7 @@ import { GB_READ, HEAD } from './common';
 export const AIR_FS = HEAD + GB_READ + /* glsl */ `
 uniform sampler2D u_lit, u_sh0, u_sh1; uniform float u_time;
 uniform int u_nL; uniform vec4 u_lp[7]; uniform vec4 u_lc[7];
-uniform vec3 u_fog, u_amb; uniform float u_fogAmt;
+uniform vec3 u_fog, u_amb; uniform float u_fogAmt; uniform int u_ease; // palier d'allègement, voir src/render/allure.ts
 uniform int u_nS; uniform vec4 u_s0[8]; uniform vec4 u_s1[8]; uniform vec3 u_sunCol;
 out vec4 o;
 
@@ -13,9 +13,9 @@ vec3 mirror(ivec2 v, vec3 P, float wet, out float hit) {
   float row = P.y * .55, water = smoothstep(.72, .95, wet);
   float wob = (sin(row + u_time * 1.9) + .7 * sin(row * 2.3 - u_time * 2.7) + (noise(vec2(P.x * .07, P.y * .22 - u_time * .5)) - .5) * 3.) * mix(.35, 1.1, water);
   int dx = int(floor(wob + .5)); hit = 0.;
-  for (float t = 1.; t < 84.; t += 1. + t * .045) {
+  for (float t = 1.; t < 84.; t += (1. + t * .045) * (u_ease > 1 ? 1.8 : 1.)) {
     ivec2 q = ivec2(v.x + dx, v.y - int(2. * t)); if (q.y < 0) break; if (q.x < 0 || q.x > 479) return vec3(0);
-    vec4 g = texelFetch(u_g2, q, 0); float z = zOf(g); if (kindOf(g) != VOID && z >= t - .5 && z < t + 9. + t * .1) { hit = 1. - t / 110.; return texelFetch(u_lit, q, 0).rgb; }
+    vec4 g = texelFetch(u_g2, q, 0); float z = zOf(g); if (kindOf(g) != VOID && z >= t - (u_ease > 1 ? 2. : .5) && z < t + 9. + t * .1) { hit = 1. - t / 110.; return texelFetch(u_lit, q, 0).rgb; }
   }
   return u_amb * .25;
 }
@@ -64,14 +64,14 @@ void main() {
   if (u_fogAmt > 0. && kind != VOID) {
     // la brume va par paliers : le bruit, cher, n'est calculé que là où il peut en faire changer
     vec2 w = P.xy * vec2(.016, .030); float low = exp(-max(0., P.z) / 15.), k = fogStep(low, 0., dz);
-    if (fogStep(low, 1., dz) > k) { float n = fbm(w + vec2(u_time * .055, u_time * .012)) * .6; k = fogStep(low, n, dz); if (fogStep(low, n + .4, dz) > k) k = fogStep(low, n + fbm(w * 1.9 - vec2(u_time * .035, -u_time * .02) + 7.) * .4, dz); }
+    if (fogStep(low, 1., dz) > k) { float n = fbm(w + vec2(u_time * .055, u_time * .012)) * .6; k = fogStep(low, n, dz); if (u_ease > 1) k = fogStep(low, n + .2, dz); else if (fogStep(low, n + .4, dz) > k) k = fogStep(low, n + fbm(w * 1.9 - vec2(u_time * .035, -u_time * .02) + 7.) * .4, dz); }
     k = min(k / 11., .85);
     col = mix(col, u_fog * (.55 + 1.1 * u_amb) + u_fog * air * 1.15 + air * .10, k);
   }
   for (int i = 0; i < u_nS; i++) {
     vec4 a = u_s0[i], b = u_s1[i]; float y = float(r.y) + .5, t = (y - a.z) / max(1., a.w - a.z); if (t < 0. || t > 1.) continue;
     float off = b.x * (y - a.z), x = (float(r.x) + .5 - a.x - off) / max(1., a.y - a.x); if (x < 0. || x > 1.) continue;
-    float edge = smoothstep(0., .16, x) * smoothstep(1., .84, x), str = .62 + .38 * noise(vec2(x * 7. + float(i) * 13., u_time * .13)), dust = .75 + .5 * fbm(vec2(r) * vec2(.03, .02) - vec2(u_time * .07, u_time * .11));
+    float edge = smoothstep(0., .16, x) * smoothstep(1., .84, x), str = .62 + .38 * noise(vec2(x * 7. + float(i) * 13., u_time * .13)), dust = u_ease > 2 ? 1. : .75 + .5 * fbm(vec2(r) * vec2(.03, .02) - vec2(u_time * .07, u_time * .11));
     float k = b.y * edge * str * dust * smoothstep(0., .06, t) * (1. - t * t * .75); k = floor(k * 10. + .5 + dz * .95) / 10.;
     col += (u_sunCol * .42 + col * .55) * k;
   }

@@ -10,27 +10,27 @@ import type { Watcher, World } from './api';
  * portee : d'où un pas s'entend, px. Le tapage est du temps passé à faire du bruit (s, au pas de marche) : il fait remuer, éveille, puis donne l'alarme ; il s'oublie de `oubli` par seconde.
  * bras : un géant réveillé attrape ce qui fait du bruit à moins de cette part de la portée. `appel` : une fois debout il tend l'oreille, même un pas glissé le guide, toutes les tant de secondes.
  */
-const K = { portee: 104, remue: .1, eveil: .6, encore: .45, alarme: 1.7, oubli: .22, bras: .6, loin: 330, debout: 6, eveille: 380, appel: .7 };
+const K = { portee: 104, remue: .1, eveil: .6, encore: .45, alarme: 1.7, oubli: .22, bras: .6, loin: 330, debout: 4, eveille: 380, appel: .7, relais: .55 };
 /** Ce que pèse un pas selon l'allure. Voilé, on glisse : ça ne suffit pas à traverser, ça permet de se reprendre. */
 const PAS = { voile: .3, marche: 1, course: 2 };
 /** Le salut dans le clip `salue` (s) : quand il est en bas, quand il se relève, la fin ; et ce qu'on en fait pendant un coup : on plonge, on se redresse. */
-const SALUT = { bas: 1.5, haut: 2.9, fin: 4.5, plonge: .3, releve: .5 };
+const SALUT = { bas: 1.9, haut: 3.4, fin: 4.5, plonge: .3, releve: .5 };
 const loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
-/** Chacun respire à son tour. */
-const souffle = (i: number) => (i * 1.37) % 5;
+/** Un souffle dure le clip `dort_debout` (s), et chacun a le sien. */
+const SOUFFLE = 5, souffle = (i: number) => (i * 1.37) % SOUFFLE;
 
 export interface Place { id: string; x: number; y: number; cap: number }
 
 export class Dormeurs {
-  readonly tous: Watcher[] = []; tapage = 0;
-  private salut = -9; private duree = 1; private seuil = K.eveil; private averti: Watcher | null = null; private depuis = 9; private tour = 0; private appel = 0;
+  readonly tous: Watcher[] = []; tapage = 0; /** sommeil léger : ce que pèse ici chaque pas */ leger = 1;
+  private salut = -9; private duree = 1; private seuil = K.eveil; private averti: Watcher | null = null; private depuis = 9; private tour = 0; private appel = 0; private relais = 0; private muet = 9;
   /** ceux à qui l'on vient de parler à l'oreille : ils gardent une ouïe jusqu'à ce que le coeur les ait éveillés */
   private appeles = new Map<Watcher, number>();
   constructor(private w: World, /** deux salles, un mur : l'un entend-il l'autre ? */ private relie: (v: Vec2, bruit: Vec2) => boolean) {}
 
   ajouter(...places: Place[]): Watcher[] {
     return places.map(p => {
-      const v: Watcher = { id: p.id, pos: { x: p.x, y: p.y }, facing: Math.cos(p.cap) < 0 ? -1 : 1, state: 'dort', path: [{ x: p.x, y: p.y }], speed: 42, hearing: 1, heat: 0, target: null, anim: 'dort_debout', animTime: souffle(this.tous.length), standing: true, cap: p.cap };
+      const v: Watcher = { id: p.id, pos: { x: p.x, y: p.y }, facing: Math.cos(p.cap) < 0 ? -1 : 1, state: 'dort', path: [{ x: p.x, y: p.y }], speed: 48, hearing: 1, heat: 0, target: null, anim: 'dort_debout', animTime: souffle(this.tous.length), standing: true, cap: p.cap };
       this.tous.push(v); this.w.watchers.push(v); return v;
     });
   }
@@ -44,10 +44,10 @@ export class Dormeurs {
   get calme() { return this.tapage < K.eveil / 2 && !this.debout.length; }
   private endormis(at: Vec2, r: number) { return this.tous.filter(v => v.state === 'dort' && v.anim !== 'reveil_debout' && !this.appeles.has(v) && loin(v.pos, at) < r && this.relie(v.pos, at)).sort((a, b) => loin(a.pos, at) - loin(b.pos, at)); }
 
-  /** L'heure sonne : toutes les cloches s'inclinent, et tant qu'elles sont baissées personne n'entend. Ceux qui nous cherchaient se souviennent qu'il faut dormir : qui se fige est pardonné. */
+  /** L'heure sonne : toutes les cloches s'inclinent, et tant qu'elles sont baissées personne n'entend. Ceux qui nous cherchaient se souviennent qu'il faut dormir, si l'on se taisait déjà : qui se fige est pardonné, qui court ne l'est pas. */
   saluer(s: number) {
-    this.salut = this.duree = s; this.tapage = Math.min(this.tapage, K.remue); this.seuil = K.eveil;
-    for (const v of this.tous) if (v.state === 'dort' && v.anim !== 'reveil_debout') { v.anim = 'salue'; v.animTime = 0; } else if (v.state !== 'dort' && v.state !== 'script') v.state = 'retour';
+    const tus = this.muet > .7; this.salut = this.duree = s; if (tus) { this.tapage = Math.min(this.tapage, K.remue); this.seuil = K.eveil; }
+    for (const v of this.tous) if (v.state === 'dort' && v.anim !== 'reveil_debout') { v.anim = 'salue'; v.animTime = 0; } else if (tus && v.state !== 'dort' && v.state !== 'script') v.state = 'retour';
   }
   remuer(v: Watcher | undefined) { if (!v || v.anim === 'remue') return; v.anim = 'remue'; v.animTime = 0; }
   /** L'un d'eux s'agite sans que nous y soyons pour rien : quelque chose lui manque. */
@@ -62,16 +62,23 @@ export class Dormeurs {
     const w = this.w, p = w.player, at = p.pos, v = Math.hypot(p.vel.x, p.vel.y / .88), force = p.frozen || w.inEcho || couvert || v < 14 ? 0 : p.veiled ? PAS.voile : v > 78 ? PAS.course : PAS.marche;
     for (const [q, t] of this.appeles) if (t <= 0) this.appeles.delete(q); else this.appeles.set(q, t - dt);
     for (const q of this.tous) if (q.state !== 'dort' || q.anim === 'reveil_debout') q.hearing = K.eveille; else if (!this.appeles.has(q)) q.hearing = 1;
-    this.incliner(dt); this.depuis += dt;
-    const pres = force ? this.endormis(at, K.portee * (force > 1 ? 1.4 : 1)) : [];
-    if (pres.length || (force && this.debout.length)) this.tapage += dt * force; else this.tapage = Math.max(0, this.tapage - dt * K.oubli);
+    this.incliner(dt); this.respirer(dt); this.depuis += dt; if (!couvert) this.muet = force ? 0 : this.muet + dt;
+    // ceux qu'on a semés renoncent : ils ne comptent plus, et d'autres peuvent s'éveiller devant
+    const leves = this.debout; for (const q of leves) if (loin(q.pos, at) > K.loin && (q.state === 'cherche' || q.state === 'ecoute')) q.state = 'retour';
+    const devant = (q: Watcher) => (q.pos.y - at.y) * p.vel.y + (q.pos.x - at.x) * p.vel.x > 0, libres = K.debout - leves.filter(q => devant(q) && loin(q.pos, at) < K.loin).length, pres = force ? this.endormis(at, K.portee * (force > 1 ? 1.4 : 1)) : [];
+    if (pres.length || (force && leves.length)) this.tapage += dt * force * this.leger; else this.tapage = Math.max(0, this.tapage - dt * K.oubli);
     if (this.tapage < K.remue) this.seuil = K.eveil;
-    if (pres.length && this.tapage > K.remue && this.depuis > .9) { this.depuis = 0; const q = pres.find(o => o !== this.averti) ?? pres[0]!; this.averti = q; this.remuer(q); }
-    if (pres.length && this.tapage > this.seuil && this.debout.length < K.debout) { this.seuil = this.tapage + K.encore; this.eveiller(pres[0]!, at); }
-    if (!force || !this.debout.length) return null; if ((this.appel -= dt) < 0) { this.appel = K.appel; w.noise(at, 60); }
-    // on ne se cache plus : ceux de devant l'attendent
-    if (this.tapage > K.alarme) this.endormis(at, K.loin).filter(q => (q.pos.y - at.y) * p.vel.y + (q.pos.x - at.x) * p.vel.x > 0).slice(0, Math.max(0, K.debout - this.debout.length)).forEach(q => { this.eveiller(q, at); });
-    return this.debout.find(q => q.state !== 'dort' && loin(q.pos, at) < K.portee * K.bras * force) ?? null;
+    if (pres.length && leves.length < 2 && this.tapage > K.remue && this.depuis > .9) { this.depuis = 0; const q = pres.find(o => o !== this.averti) ?? pres[0]!; this.averti = q; this.remuer(q); }
+    if (pres.length && this.tapage > this.seuil && libres > 0) { this.seuil = this.tapage + K.encore; this.eveiller(pres[0]!, at); }
+    if (!force || !leves.length) return null; if ((this.appel -= dt) < 0) { this.appel = K.appel; w.noise(at, 60); }
+    // on ne se cache plus : devant, assez loin pour avoir le temps de se lever, ils se passent le mot un par un
+    if (this.tapage > K.alarme && libres > 0 && (this.relais -= dt) < 0) { const l = this.endormis(at, K.loin).filter(devant), q = l.find(o => loin(o.pos, at) > K.portee) ?? l[0]; if (q) { this.relais = K.relais; this.eveiller(q, at); } }
+    return leves.find(q => q.state !== 'dort' && loin(q.pos, at) < K.portee * K.bras * force) ?? null;
+  }
+  /** Ils respirent, chacun à son pas, et l'on n'entend que les deux plus proches. */
+  private respirer(dt: number) {
+    if (this.w.inEcho) return; const at = this.w.player.pos;
+    this.endormis(at, 150).slice(0, 2).forEach(v => { const k = v.animTime % SOUFFLE; if (v.anim === 'dort_debout' && k > .6 && k - dt <= .6) this.w.audio.sfx('breath_giant', { ...v.pos, gain: .55 }); });
   }
   /** Le salut suit l'heure et non son clip : baissé vite, tenu tant qu'elle couvre, relevé quand elle s'éteint. */
   private incliner(dt: number) {

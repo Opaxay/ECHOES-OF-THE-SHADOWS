@@ -31,7 +31,7 @@ export const PLAN = {
   chaiseNord: box(386, 411, 189, 204, 14), chaiseTombee: box(462, 504, 212, 234, 18),
   place: { x: 398, y: 257 },
   atre: { x0: 470, x1: 562, avant: 160, fond: 144, bouche: { x0: 485, x1: 547, z1: 50 }, tablier: box(464, 568, 142, 177, 3), manteau: box(464, 568, 150, 167, 61) },
-  niche: { x: 398, r: 14, z0: 62, z1: 84, fond: 143 },
+  niche: { x: 398, r: 14, z0: 48, z1: 88, fond: 143 },
   porte: { x0: 692, x1: 738, z1: 70 },
   volets: { x0: 804, x1: 832, z0: 46, z1: 92 },
   tabouret: { x: 658, y: 206, r: 9, z: 15 },
@@ -64,7 +64,7 @@ export const SEUIL: RoomDef = {
   art: { id: 'seuil', w: P.w, h: P.h, albedo: 'art/rooms/seuil.albedo.png', geo: 'art/rooms/seuil.geo.png', mat: 'art/rooms/seuil.mat.png', sun: 'art/rooms/seuil.sun.png' },
   // un seul grand écran : les montants et la hotte ne sont pas « écran » dans le décor, une ombre qui fuit passe donc derrière eux
   screens: [
-    { id: 'mur', y: P.mur, x0: P.x0 + 8, x1: P.x1 - 8, z0: 0, z1: P.murHaut },
+    { id: 'mur', y: P.mur, x0: P.x0 + 8, x1: P.x1 - 8, z0: 0, z1: P.murHaut }, { id: 'niche', y: P.niche.fond, x0: P.niche.x - P.niche.r, x1: P.niche.x + P.niche.r, z0: P.niche.z0, z1: 97 },
   ],
   occluders: [
     // appuis
@@ -79,7 +79,7 @@ export const SEUIL: RoomDef = {
     bloc(P.lit.x0, P.lit.x0 + 4, P.lit.y0, P.lit.y1, 0, 36), bloc(P.theatre.x0, P.theatre.x1, P.theatre.y0, P.theatre.y1, 0, P.theatre.z), bloc(186, 231, 157, 167, P.theatre.z, 62),
     bloc(P.coffre.x0, P.coffre.x1, P.coffre.y0 - 4, P.coffre.y0, 0, 41), bloc(P.coffre.x0, P.coffre.x1, P.coffre.y0, P.coffre.y1, 0, P.coffre.z, false),
     bloc(P.caseBasse.x0, P.caseBasse.x1, P.caseBasse.y0, P.caseBasse.y1, 0, P.caseBasse.z, false),
-    tube(P.tonneau.x, P.tonneau.y, P.tonneau.r - 1, 0, 21),
+    tube(P.tonneau.x, P.tonneau.y, P.tonneau.r - 1, 0, 21), bloc(P.niche.x - 18, P.niche.x + 19, 150, 157, P.niche.z0 - 3, P.niche.z0),
   ],
   solids: [
     quad(0, 0, P.w, P.mur + 2), quad(0, 0, P.x0, P.h), quad(P.x1, 0, P.w, P.h), quad(0, P.y1, P.w, P.h),
@@ -112,7 +112,7 @@ export const SEUIL: RoomDef = {
     // objets : la hauteur de l'appui est dans HAUTEURS
     pot: { x: 323, y: 166 }, bois_cerf: { x: 516, y: 163 }, patere: { x: 768, y: 163 }, panier: { x: 787, y: 168 },
     ouverte: { x: 715, y: 214 }, coffre: { x: 57, y: 256 },
-    volets: { x: 818, y: 163 }, porte: { x: 715, y: 163 }, verrou: { x: 700, y: 163 },
+    tas_niche: { x: 403, y: 153 }, volets: { x: 818, y: 163 }, porte: { x: 715, y: 163 }, verrou: { x: 700, y: 163 },
     mere: { x: 715, y: P.mur }, mere_atre: { x: 516, y: A.fond }, corbeau: { x: 812, y: 154 },
     E1: { x: 398, y: 262 }, E2: { x: 118, y: 182 }, E3: { x: 500, y: 188 }, E4: { x: 715, y: 192 },
   },

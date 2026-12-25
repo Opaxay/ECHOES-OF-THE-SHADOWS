@@ -17,23 +17,24 @@ export interface Regie {
 }
 const T = G.adieu.tas, L = G.adieu.lampe, MUR = G.wallY;
 /** Au mur, de gauche à droite. Entre le mort et l'éteigneur il reste une place : celle d'où part la lampe. */
-const X = { sonneur: 148, frappeur: 178, poseuse: 212, mort: 247, eteigneur: L.x + CONTACT.flamme, leveur: 366 };
+const X = { sonneur: 148, frappeur: 184, poseuse: 217, mort: 247, eteigneur: L.x + CONTACT.flamme, leveur: 366 };
 /** La flamme portée, à hauteur de main ; posée ; où elle attend, contre le tas. */
 const MAIN = 15, POSEE = 10, DEPART = { x: T.x + 13, y: T.y + 7 };
 type Chars = { chars: { hero: Record<string, { frames: Frame[]; fps: number }> } | null };
 
-/** Un geste jusqu'au bout ; `f` à chacun de ses contacts. `secours`, `fin` : s'il n'est pas livré. */
-function* geste(p: Puppet, anim: string, evt: string, secours: readonly number[], fin: number, f: (i: number) => void): Script {
-  const a = PUPPET_ANIMS[p.kind][anim], l = a?.evts?.filter(e => e.nom === evt).map(e => e.t) ?? []; joue(p, anim); let t = 0;
-  for (const [i, q] of (l.length ? l : secours).entries()) { yield Math.max(0, q - t); t = q; f(i); } yield Math.max(0, (a?.duree ?? fin) - t);
+/** Un geste jusqu'au bout ; `f` à chacun de ses contacts. */
+function* geste(p: Puppet, anim: string, evt: string, f: (i: number) => void): Script {
+  const a = PUPPET_ANIMS[p.kind][anim]!; joue(p, anim); let t = 0;
+  for (const [i, q] of (a.evts ?? []).filter(e => e.nom === evt).entries()) { yield Math.max(0, q.t - t); t = q.t; f(i); } yield Math.max(0, a.duree - t);
 }
+const attendre = (p: Puppet) => joue(p, 'ecoute');
 
 export function veillee(r: Regie): EchoScene {
   return {
     id: 'veillee', at: { x: 262, y: 194 }, r: 92, sketches: ['veillee'],
     *play(w) {
       const son = (id: SfxId, x: number, y: number = MUR, gain = 1, rate = 1) => { w.audio.sfx(id, { x, y, gain, rate }); }, p = w.player;
-      const qui = (id: string, kind: Puppet['kind'], x: number, forme: number, facing: 1 | -1) => w.puppet('veillee_' + id, { kind, x, forme, facing, anim: kind === 'voisin' ? 'ecoute' : 'debout', screenId: 'mur_veillee', alpha: 0 });
+      const qui = (id: string, kind: Puppet['kind'], x: number, forme: number, facing: 1 | -1) => w.puppet('veillee_' + id, { kind, x, forme, facing, anim: 'debout', screenId: 'mur_veillee', alpha: 0 });
       // la nôtre, ou sa soeur : la même image
       const image = (w as unknown as Chars).chars?.hero.lantern_lit, lampe = { ...DEPART, z: 0 }, corps: DrawSprite | null = image ? { frame: image.frames[0]!, ...lampe, alpha: 0 } : null; if (corps) w.extraSprites.push(corps);
       const feu: Light = { id: 'veillee', pos: { x: lampe.x, y: lampe.y, z: POSEE }, radius: 230, color: [1, .74, .4], intensity: 0, flicker: .3, castsShadow: true }; w.lights.push(feu);
@@ -42,12 +43,12 @@ export function veillee(r: Regie): EchoScene {
       r.musique('echo', 1.2); w.camera.focus = { x: 262, y: 168 }; if (p.pos.y > 150 && !p.frozen) p.facing = 'n';
       try {
         const sonneur = qui('sonneur', 'voisin', X.sonneur, 16, 1), frappeur = qui('frappeur', 'voisin', X.frappeur, 11, 1), poseuse = qui('poseuse', 'voisin', X.poseuse, 10, 1), leveur = qui('leveur', 'voisin', X.leveur, 13, -1), noir = qui('eteigneur', 'eteigneur', X.eteigneur, 0, -1);
-        const gens = [sonneur, frappeur, poseuse, leveur], tous = [...gens, noir]; mettre(DEPART.x, DEPART.y, 0);
+        const gens = [sonneur, frappeur, poseuse, leveur], tous = [...gens, noir]; gens.forEach((q, i) => { attendre(q); q.animTime = i * 1.7; }); mettre(DEPART.x, DEPART.y, 0);
         w.audio.loop('veillee', 'crowd', { x: 250, y: MUR, gain: .3 }); yield* pendant(1.5, k => { for (const q of tous) q.alpha = k; r.feux(1 - .86 * k); flamme(k); }); yield 1.2;
         // poser : la dernière chose qui manquait au tas
-        yield* geste(poseuse, 'pose_affaires', 'pose', [1.3], 2.8, () => { w.audio.sfx('item_put', { ...T, of: 'panier', on: 'stone', gain: .8 }); }); joue(poseuse, 'ecoute'); yield .7;
+        yield* geste(poseuse, 'pose_affaires', 'pose', () => { w.audio.sfx('item_put', { ...T, of: 'panier', on: 'stone', gain: .8 }); }); attendre(poseuse); yield .7;
         // sonner : tout le monde se tait
-        yield* geste(sonneur, 'sonne', 'sonne', [.8], 2.2, () => { son('bell', X.sonneur, MUR, .7, .8); w.audio.loop('veillee', 'crowd', null); r.musique('silence', 1.6); }); joue(sonneur, 'ecoute'); yield 1.1;
+        yield* geste(sonneur, 'sonne', 'sonne', () => { son('bell', X.sonneur, MUR, .7, .8); w.audio.loop('veillee', 'crowd', null); r.musique('silence', 1.6); }); attendre(sonneur); yield 1.1;
         // elle quitte la pierre. Deux pas à droite, trois devant ; ils la suivent des yeux, et leur regard s'arrête plus bas que la main qui devrait la tenir
         son('lantern_take', DEPART.x, DEPART.y, .7); const suivre = () => { for (const q of tous) q.lookAt = { x: feu.pos.x, z: 26 }; }; suivre(); yield* pendant(.7, k => { mettre(DEPART.x, DEPART.y, MAIN * k * (2 - k)); });
         const chemin = [{ x: (T.x + L.x) / 2 + 4, y: DEPART.y }, { x: L.x, y: DEPART.y }, { x: L.x, y: DEPART.y + 10 }, { x: L.x, y: DEPART.y + 20 }, { x: L.x, y: L.y }]; let de: { x: number; y: number } = DEPART;
@@ -55,14 +56,14 @@ export function veillee(r: Regie): EchoScene {
         yield .5; yield* pendant(.8, k => { mettre(L.x, L.y, MAIN * (1 - k * k)); }); son('lantern_put', L.x, L.y, .8); yield .5;
         // alors le tas est quelqu'un
         for (const q of tous) q.lookAt = { x: X.mort, z: 34 }; yield 1.9;
-        yield* geste(frappeur, 'frappe_trois', 'coup', [.8, 1.7, 2.6], 3.6, () => { son('knock', X.frappeur, MUR, .8, .86); }); joue(frappeur, 'ecoute'); yield 1;
-        yield* geste(leveur, 'leve_lampe', 'leve', [.8, 2.2], 4.4, i => { son('lantern_raise', X.leveur, MUR, .5 - .1 * i); }); joue(leveur, 'ecoute'); yield .5;
+        yield* geste(frappeur, 'frappe_trois', 'coup', () => { son('knock', X.frappeur, MUR, .8, .86); }); attendre(frappeur); yield 1;
+        yield* geste(leveur, 'leve_lampe', 'leve', i => { son('lantern_raise', X.leveur, MUR, .5 - .1 * i); }); attendre(leveur); yield .5;
         // un silence, puis une seule note
         r.silence({ depth: 1, fade: 1.4, keep: ['choice_low', 'blow_out', 'echo_out', 'watcher_toll'] }); for (const q of gens) { q.lookAt = undefined; joue(q, 'baisse_tete'); yield .16; } yield 3.2;
         w.audio.sfx('choice_low', { gain: .8 }); yield 1.4;
         // voiler. Rien de cruel : il fait ce que les autres ne peuvent pas faire
-        noir.lookAt = undefined; 
-        yield* geste(noir, 'voile', 'eteint', [4.2], 7.2, () => { son('blow_out', L.x, L.y, .4, .8); w.run(pendant(.5, k => { flamme(1 - k); r.feux(.14 - .06 * k); })); }); joue(noir, 'incline_tete'); yield 4.4;
+        noir.lookAt = undefined;
+        yield* geste(noir, 'voile', 'eteint', () => { son('blow_out', L.x, L.y, .4, .8); w.run(pendant(.5, k => { flamme(1 - k); r.feux(.14 - .06 * k); })); }); joue(noir, 'incline_tete'); yield 4.4;
         yield* pendant(2, k => { for (const q of tous) q.alpha = 1 - k; });
       } finally {
         for (const id of ['sonneur', 'frappeur', 'poseuse', 'leveur', 'eteigneur']) w.removePuppet('veillee_' + id);

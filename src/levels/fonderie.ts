@@ -45,14 +45,15 @@ export default function fonderie(): Level {
   const cadre = caisse(C.crans[C.depart]!), salle = { ...FONDERIE, solids: [...FONDERIE.solids, cadre], occluders: [...FONDERIE.occluders] }, plein = salle.solids.length;
   const poche = pocheOmbre(0), poches = Array.from({ length: SPRITES.poche.frames }, (_, i) => pocheOmbre((i - 4) * 2.5)); salle.occluders.push(...poche);
   /** tient : la porte est fermée, on peut essayer. epreuve : l'un d'eux vient. ouverte, chasse : les deux issues. */
-  let w!: World, etape: 'tient' | 'epreuve' | 'ouverte' | 'chasse' = 'tient', t = 0, cran: number = C.depart, musique = '', occupe = false, sorti = false;
+  let w!: World, etape: 'tient' | 'epreuve' | 'ouverte' | 'chasse' = 'tient', t = 0, cran: number = C.depart, musique = '', occupe = false, sorti = false, encore = false;
   let ouest!: Watcher, est!: Watcher, chariot!: PlacedObject;
   /** ce qu'on guette après un coup de cloche */
   const guet = { reste: 0, agi: false };
   /** les cinq secondes */
   const calme = { t: 0, bruit: { x: 0, y: 0 } as Vec2, ancre: { x: 0, y: 0 } as Vec2, figure: '', echo: 0, ombre: { x: 0, y: 0, w: 0, h: 0 }, fin: null as (() => void) | null };
   const porte = { k: 0, images: null as Frame[] | null, s: null as DrawSprite | null }, balance = { i: 4, elan: 0, images: null as Frame[] | null, s: null as DrawSprite | null };
-  const goutte = { t: GOUTTES.cycle - 1.2, a: false, b: false }; let sonne: { s: number; f: () => void }[] = [], jour = 1; const feux = new Map<string, number>();
+  /** ce que les deux feux de la porte donnent en plus, 0..1, et vers quoi ils vont */
+  const tirage = { k: 0, vers: 0 }, goutte = { t: GOUTTES.cycle - 1.2, a: false, b: false }; let sonne: { s: number; f: () => void }[] = [], jour = 1; const feux = new Map<string, { i: number; r: number }>();
 
   const jouer = (id: MusicId, fondu: number) => { if (musique !== id) { musique = id; w.audio.music(id, fondu); } };
   const son = (id: SfxId, at: Vec2, gain = 1, rate = 1) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); };
@@ -72,7 +73,7 @@ export default function fonderie(): Level {
   function reagir(presque: boolean, x: number) {
     const l = geants().filter(v => v.state === 'dort' && v.anim === 'dort_debout').sort((a, b) => Math.abs(a.pos.x - x) - Math.abs(b.pos.x - x)); if (!l.length) return;
     if (!presque) { l.forEach((v, i) => dansTemps(i * .7, () => { if (v.state === 'dort' && v.anim === 'dort_debout') { pose(v, 'remue'); dansTemps(2.2, () => { if (v.anim === 'remue') pose(v, 'dort_debout'); }); } })); return; }
-    const v = l[0]!; vers(v, x); pose(v, 'penche_ecoute'); son('mother_breath', v.pos, .5, .5); dansTemps(3.4, () => { if (v.anim === 'penche_ecoute' && v.state === 'dort' && etape === 'tient') { v.cap = Math.PI / 2; pose(v, 'dort_debout'); } });
+    const v = l[0]!; vers(v, x); pose(v, 'penche_ecoute'); son('breath_giant', v.pos, .8); dansTemps(3.4, () => { if (v.anim === 'penche_ecoute' && v.state === 'dort' && etape === 'tient') { v.cap = Math.PI / 2; pose(v, 'dort_debout'); } });
   }
 
   // ───── ce que le coup de cloche a dessiné ─────
@@ -91,17 +92,17 @@ export default function fonderie(): Level {
   // ───── la première issue ─────
   function commencer(bruit: Vec3, x: number, h: number, l: number) {
     etape = 'epreuve'; sonne = []; calme.t = 0; calme.bruit = { x: bruit.x, y: bruit.y }; calme.ancre = { ...w.player.pos }; calme.figure = figure(); calme.echo = .7; calme.ombre = { x: x - l / 2 - 2, y: 0, w: l + 4, h: h + 2 };
-    w.audio.hush?.({ depth: 1, fade: .9, keep: ['watcher_step', 'watcher_toll', 'choice_low', 'mother_breath', 'bell'] }); calme.fin = w.run(approcher(x));
+    w.audio.hush?.({ depth: 1, fade: .9, keep: ['watcher_step', 'watcher_toll', 'choice_low', 'breath_giant', 'bell', 'helm_on', 'helm_off'] }); calme.fin = w.run(approcher(x));
   }
   /** Il va vers l'ombre. Il ne sait pas que nous sommes là. */
   function* approcher(x: number): Script {
-    const v = Math.abs(ouest.pos.x - x) <= Math.abs(est.pos.x - x) ? ouest : est, autre = v === ouest ? est : ouest, cote = v === ouest ? -1 : 1; for (const g of geants()) { g.hearing = 1; if (g.state === 'dort') { vers(g, x); pose(g, 'penche_ecoute'); } } son('mother_breath', v.pos, .6, .5); yield 1;
-    v.path = [{ x: borne(x + cote * 33, P.x0 + 14, P.x1 - 14), y: 163 }]; v.state = 'retour'; yield () => v.state === 'dort'; vers(v, x); pose(v, 'dort_debout'); yield .35;
+    const v = Math.abs(ouest.pos.x - x) <= Math.abs(est.pos.x - x) ? ouest : est, autre = v === ouest ? est : ouest, cote = v === ouest ? -1 : 1; for (const g of geants()) { g.hearing = 1; if (g.state === 'dort') { vers(g, x); pose(g, 'penche_ecoute'); } } son('breath_giant', v.pos, .9); yield 1;
+    v.path = [{ x: borne(x + cote * 33, P.x0 + 14, P.x1 - 14), y: 163 }]; v.state = 'retour'; yield () => v.state === 'dort'; vers(v, x); pose(v, 'dort_debout'); tirage.vers = 1; yield .35;
     pose(v, 'penche_ecoute'); yield 1.5; son('watcher_toll', v.pos, .16, .62); yield () => calme.t >= K.calme && v.animTime > 2.6;
     // c'est lui
     const p = w.player; etape = 'ouverte'; occupe = p.frozen = true; calme.fin = null; pose(v, 'salue'); yield 1.9; w.flags.fonderie = 1; w.weigh(.3); yield 1.3; vers(autre, x); pose(autre, 'salue'); yield 2.2; w.setBelief('petit', 0, calme.ombre); w.run(liberer(.8)); yield 2.2; pose(autre, 'dort_debout');
     // ils ouvrent eux-mêmes ce qu'ils tenaient fermé depuis mille ans
-    yield* rendormir(v); w.audio.hush?.(null, 2.5); w.unload(); yield* tirer(3.6); reprise('ouverte');
+    yield* rendormir(v); w.audio.hush?.(null, 2.5); w.unload(); yield* tirer(3.6); tirage.vers = .3; reprise('ouverte');
   }
   function* liberer(s: number): Script { yield s; occupe = w.player.frozen = false; }
   /** Les cinq secondes. Le bronze chante encore : l'ombre reste au mur tant que rien ne bouge. */
@@ -112,7 +113,7 @@ export default function fonderie(): Level {
     w.setBelief('petit', borne(calme.t / K.calme, 0, 1), calme.ombre);
   }
   /** Un geste. Il s'arrête net, tourne la tête vers nous, et rentre : on peut recommencer. */
-  function rompre() { if (etape !== 'epreuve') return; calme.fin?.(); calme.fin = null; etape = 'tient'; w.setBelief('petit', 0, calme.ombre); w.audio.hush?.(null, .5); for (const v of geants()) w.run(renoncer(v)); }
+  function rompre() { if (etape !== 'epreuve') return; calme.fin?.(); calme.fin = null; etape = 'tient'; tirage.vers = 0; w.setBelief('petit', 0, calme.ombre); w.audio.hush?.(null, .5); for (const v of geants()) w.run(renoncer(v)); }
   function* renoncer(v: Watcher): Script {
     const parti = loin(v.pos, poste(v)) > 4, p = w.player.pos; v.state = 'script'; v.cap = Math.atan2(p.y - v.pos.y, p.x - v.pos.x); pose(v, 'listen'); if (parti) son('watcher_alert', v.pos, .35, .8); yield parti ? 1.5 : 1; if (v.state === 'script' && etape === 'tient') yield* rendormir(v);
   }
@@ -128,7 +129,7 @@ export default function fonderie(): Level {
   // ───── la porte ─────
   /** Chacun son battant, la main dans l'anneau. */
   function* tirer(s: number): Script {
-    const vite = s < 2; for (const h of w.hotspots) if (h.id.startsWith('chariot')) h.enabled = false; for (const v of geants()) { v.state = 'script'; v.cap = v === ouest ? Math.PI : 0; pose(v, 'walk'); } son('gate', { x: P.cx, y: G.wallY }, 1, vite ? 1.15 : .7); son('chain', { x: P.cx, y: G.wallY }, vite ? .9 : .4, .8);
+    const vite = s < 2; for (const h of w.hotspots) if (h.id.startsWith('chariot')) h.enabled = false; for (const v of geants()) { v.state = 'script'; v.cap = v === ouest ? Math.PI : 0; pose(v, 'walk'); } son(vite ? 'gate' : 'bronze_push', { x: P.cx, y: G.wallY }, 1, vite ? 1.15 : .82); son('chain', { x: P.cx, y: G.wallY }, vite ? .9 : .4, .8);
     let pas = 0; yield* pendant(s, k => { porte.k = vite ? k * k : k * k * (3 - 2 * k); for (const v of geants()) v.pos = poste(v); if (porte.k > .55) degager(); if (Math.floor(k * 3.99) > pas) { pas = Math.floor(k * 3.99); son('watcher_step', (pas % 2 ? ouest : est).pos, vite ? 1 : .7); w.burst('dust', { x: P.cx + (pas % 2 ? -1 : 1) * P.course * porte.k, y: G.wallY + 4, z: 3 }, 5); } });
     porte.k = 1; degager(); if (vite) { w.camera.shake(4, .35); son('beam', { x: P.cx, y: G.wallY }, 1, .8); } if (etape !== 'ouverte') return;
     for (const v of geants()) { v.path = [poste(v)]; v.hearing = 1; v.cap = Math.PI / 2; v.state = 'dort'; pose(v, 'dort_debout'); }
@@ -143,19 +144,26 @@ export default function fonderie(): Level {
   /** Les géants cherchent leur chemin d'après le nombre d'obstacles : des bornes au loin disent que le chariot a changé de place. */
   function borner() { while (salle.solids.length > plein && salle.solids.at(-1)![0]!.x < -900) salle.solids.pop(); for (let i = 0; i < cran; i++) salle.solids.push([{ x: -990, y: -990 }, { x: -980, y: -990 }, { x: -980, y: -980 }]); }
   function* pousser(d: -1 | 1): Script {
-    const p = w.player, y0 = C.crans[cran]!, y1 = C.crans[cran + d]; if (y1 === undefined) return; occupe = p.frozen = true; p.facing = d < 0 ? 'n' : 's'; const de = { ...p.pos }, but = { x: borne(p.pos.x, C.x - 11, C.x + 11), y: y0 - d * 18 };
-    yield* pendant(.14, k => { p.pos.x = de.x + (but.x - de.x) * k; p.pos.y = de.y + (but.y - de.y) * k; }); p.anim = 'push_rotate';
-    const devant = [...w.objects.filter(o => o !== chariot).map(o => o.pos), ...w.watchers.map(v => v.pos)].some(q => Math.abs(q.x - C.x) < C.demi.x + 9 && (q.y - y0) * d > 0 && Math.abs(q.y - y0) < Math.abs(y1 - y0) + C.demi.y + 9);
-    son(devant ? 'beam' : 'wheel', chariot.pos, devant ? .35 : .9, devant ? 1.1 : .8);
-    if (devant) yield* pendant(.5, k => { const a = 2 * d * Math.sin(k * Math.PI); rouler(y0 + a); p.pos.y = but.y + a; });
-    else { w.noise(chariot.pos, K.bruit); yield* pendant(1.15, k => { const a = (y1 - y0) * k * k * (3 - 2 * k); rouler(y0 + a); p.pos.y = but.y + a; }); cran += d; rouler(y1); borner(); son('beam', chariot.pos, .45, .9); w.camera.shake(1, .2); w.flags.fonderie_cran = cran; }
-    p.anim = null; yield .08; occupe = p.frozen = false; prises();
+    const p = w.player, fond = C.demi.x + 7; occupe = p.frozen = true; p.facing = d < 0 ? 'n' : 's'; encore = true;
+    // un geste en attend un autre : un appui donné pendant que ça roule compte, le suivant part dès que celui-ci finit (voir update)
+    while (encore) {
+      encore = false; const y0 = C.crans[cran]!, y1 = C.crans[cran + d]; if (y1 === undefined) break; const by = y0 - d * 18, cote = Math.abs(p.pos.x - C.x) > C.demi.x ? Math.sign(p.pos.x - C.x) : 0;
+      // pris par le côté, il fait le tour du coin
+      if (cote) yield* aller({ x: C.x + cote * fond, y: by }); yield* aller({ x: borne(p.pos.x, C.x - 11, C.x + 11), y: by }); p.facing = d < 0 ? 'n' : 's'; p.anim = 'push_rotate';
+      const devant = [...w.objects.filter(o => o !== chariot).map(o => o.pos), ...w.watchers.map(v => v.pos)].some(q => Math.abs(q.x - C.x) < C.demi.x + 9 && (q.y - y0) * d > 0 && Math.abs(q.y - y0) < Math.abs(y1 - y0) + C.demi.y + 9);
+      if (devant) { son('beam', chariot.pos, .35, 1.1); yield* pendant(.5, k => { const a = 2 * d * Math.sin(k * Math.PI); rouler(y0 + a); p.pos.y = by + a; }); encore = false; break; }
+      son('wheel', chariot.pos, .9, .8); w.noise(chariot.pos, K.bruit); yield* pendant(1.15, k => { const a = (y1 - y0) * k * k * (3 - 2 * k); rouler(y0 + a); p.pos.y = by + a; });
+      cran += d; rouler(y1); borner(); son('beam', chariot.pos, .45, .9); w.camera.shake(1, .2); w.flags.fonderie_cran = cran; yield .12;
+    }
+    p.anim = null; occupe = p.frozen = encore = false; prises();
   }
+  /** Quelques pas menés par une scène. */
+  function* aller(b: Vec2): Script { const p = w.player, a = { ...p.pos }, d = loin(a, b); if (d < 1) return; if (d > 6) p.anim = 'walk'; yield* pendant(Math.max(.1, d / 90), k => { p.pos.x = a.x + (b.x - a.x) * k; p.pos.y = a.y + (b.y - a.y) * k; }); }
 
   // ───── être pris ─────
   /** Il ne nous veut pas de mal : il nous reporte plus loin, là où l'on ne gêne pas. */
   function* prendre(v: Watcher): Script {
-    const p = w.player, cote = p.pos.x < v.pos.x ? 1 : -1, z = etape === 'chasse' ? 'chasse' : 'goutte'; p.vel.x = p.vel.y = 0; p.facing = cote === 1 ? 'e' : 'w'; v.state = 'script'; v.cap = cote === 1 ? Math.PI : 0; pose(v, 'penche_ecoute'); son('mother_breath', v.pos, .5, .5); yield .7;
+    const p = w.player, cote = p.pos.x < v.pos.x ? 1 : -1, z = etape === 'chasse' ? 'chasse' : 'goutte'; p.vel.x = p.vel.y = 0; p.facing = cote === 1 ? 'e' : 'w'; v.state = 'script'; v.cap = cote === 1 ? Math.PI : 0; pose(v, 'penche_ecoute'); son('breath_giant', v.pos, .8); yield .7;
     p.anim = 'snuffed'; p.animSpeed = .5; son('cape', p.pos); w.run(pendant(1.2, k => { p.z = 30 * k * k * (3 - 2 * k); })); yield .4; w.run(w.fade(1, .7)); yield .95; for (let i = 0; i < 3; i++) { w.audio.sfx('watcher_step', { gain: .5 - i * .12, rate: .9 }); yield .5; }
     guet.reste = 0; sonne = []; for (const g of geants()) g.state = 'script'; placer(S[z]!); p.animSpeed = 1; p.anim = null; p.facing = 'e'; w.camera.snap(); yield .1;
     for (const g of geants()) { if (etape === 'chasse') { g.pos = { ...RONDES[g === ouest ? 0 : 1][0]! }; continue; } g.pos = poste(g); g.path = [poste(g)]; g.cap = Math.PI / 2; g.state = 'dort'; g.hearing = K.ouie; pose(g, 'dort_debout'); } if (etape === 'chasse') lacher();
@@ -174,32 +182,37 @@ export default function fonderie(): Level {
     balance.elan = Math.max(0, balance.elan - dt / 6); const i = borne(4 + Math.round((1.4 + 1.8 * balance.elan) * Math.sin(t * 1.25)), 0, 8); if (i !== balance.i) { balance.i = i; poche.forEach((o, n) => Object.assign(o, poches[i]![n])); }
     if (balance.s) balance.s.frame = balance.images![i]!;
   }
-  function feu(k: number) { jour = k; for (const l of w.lights) { if (!feux.has(l.id)) continue; l.intensity = feux.get(l.id)! * jour; } }
+  /** Les feux d'aujourd'hui : baissés par un souvenir, ravivés près de la porte quand quelqu'un s'y penche. */
+  function feu(k = jour) { jour = k; for (const l of w.lights) { const q = feux.get(l.id); if (!q) continue; const plus = l.id === 'braise2' || l.id === 'braise3' ? tirage.k : 0; l.intensity = q.i * jour * (1 + .45 * plus); l.radius = q.r * (1 + .4 * plus); } }
 
   return {
     id: 'fonderie', room: salle, echoes: [veillee({ feux: k => feu(k), musique: (id, f) => jouer(id, f), silence: (q, back) => { w.audio.hush?.(q, back); } })],
     init(monde, point) {
       w = monde; const p = w.player, f = w.flags; p.hasLantern = false; p.hasHelmet = true; if (!(point in S)) point = 'start';
       if (point === 'start' || point === 'dortoir') for (const k of Object.keys(f)) if (k.startsWith('fonderie')) delete f[k];
-      for (const l of w.lights) feux.set(l.id, l.intensity);
+      for (const l of w.lights) feux.set(l.id, { i: l.intensity, r: l.radius });
       if (point === 'ouverte') f.fonderie = 1; if (point === 'chasse') f.fonderie = -1; const issue = f.fonderie ?? 0; etape = issue > 0 ? 'ouverte' : issue < 0 ? 'chasse' : 'tient';
       ouest = naitre('geant_o'); est = naitre('geant_e'); cran = borne(f.fonderie_cran ?? C.depart, 0, C.crans.length - 1); chariot = w.addObject('chariot', { x: C.x, y: C.crans[cran]!, z: 0 }, 0, 0, { pickable: false }); rouler(C.crans[cran]!); borner();
       w.addObject('tas_fondeur', { ...G.adieu.tas, z: 0 }, 0, 0, { pickable: false });
       // la robe vient du dortoir, dans le sac ; le seau est sous sa goutte
       for (const m of GARDE) { if (p.bag.includes(m)) continue; const v = f[case_(m)], q = v ? sors(v) : m === 'seau' ? { ...S.seau!, z: 0, yaw: 0, flip: 1 as Flip } : { x: 112, y: 186, z: 0, yaw: 0, flip: 0 as Flip }; w.addObject(m, { x: q.x, y: q.y, z: q.z }, q.yaw, q.flip, { pickable: !issue }); }
-      for (const id of ['chariot_s', 'chariot_n']) w.hotspots.push({ id, x: C.x, y: C.crans[cran]!, r: 24, enabled: false, hint: true }); prises();
-      if (issue) { porte.k = 1; degager(); w.unload(true); for (const v of geants()) { v.pos = poste(v); v.path = [poste(v)]; v.hearing = 1; } if (issue < 0) lacher(); }
+      for (const id of ['chariot_s', 'chariot_n']) w.hotspots.push({ id, x: C.x, y: C.crans[cran]!, r: 38, enabled: false, hint: true }); prises();
+      if (issue > 0) { tirage.k = tirage.vers = .3; feu(); } if (issue) { porte.k = 1; degager(); w.unload(true); for (const v of geants()) { v.pos = poste(v); v.path = [poste(v)]; v.hearing = 1; } if (issue < 0) lacher(); }
       p.facing = point === 'start' || point === 'dortoir' || point === 'chasse' ? 'e' : 'n'; jouer(issue < 0 ? 'veilleur' : 'fonderie', 4); if (etape === 'tient') w.crow({ x: 152, y: 340 }, { perched: true, z: 84, seconds: 90 });
       if (typeof createImageBitmap === 'function') for (const id of ['porte', 'poche'] as const) void bande(id).then(images => { if (w.level !== this) return; if (id === 'porte') porte.images = images; else { balance.images = images; w.extraSprites.push(balance.s = { frame: images[4]!, ...SPRITES.poche.at }); } });
     },
     update(_, dt) {
       t += dt; const p = w.player; for (const q of [...sonne]) if ((q.s -= dt) <= 0) { sonne.splice(sonne.indexOf(q), 1); q.f(); }
+      // même quand une scène le tient, il choisit comment il la voit
+      if (occupe && p.frozen && p.anim === null && !w.inEcho && w.input.pressed('lantern')) p.helmet = !p.helmet;
+      if (occupe && w.input.pressed('use')) encore = true;
+      if (Math.abs(tirage.k - tirage.vers) > .001) { tirage.k += borne(tirage.vers - tirage.k, -dt / 2.2, dt / 2.2); feu(); }
       goutter(dt); balancer(dt); lire(dt); tenir(dt);
       if (porte.images && porte.k > 0) { if (!porte.s) w.extraSprites.push(porte.s = { frame: porte.images[0]!, ...SPRITES.porte.at }); porte.s.frame = porte.images[Math.round(porte.k * (porte.images.length - 1))]!; }
       if (etape === 'tient' && !occupe && !w.flags.fonderie_porte && p.pos.x > 640 && geants().every(v => v.state === 'dort')) { w.flags.fonderie_porte = 1; reprise('porte'); }
       if (!sorti && porte.k >= 1 && !occupe && p.pos.y < G.wallY + 1 && Math.abs(p.pos.x - P.cx) < P.course) { sorti = true; w.run(sortir()); }
     },
-    onUse(_, id) { if (!occupe && !w.inEcho && etape === 'tient' && id in sens) w.run(pousser(sens[id as keyof typeof sens])); },
+    onUse(_, id) { if (occupe) encore = true; else if (!w.inEcho && etape === 'tient' && id in sens) w.run(pousser(sens[id as keyof typeof sens])); },
     onBell() { if (etape === 'epreuve') rompre(); else if (etape === 'tient' && !occupe) { guet.reste = K.ecoute; guet.agi = false; } },
     onCaught(_, v) { if (occupe || w.player.frozen || etape === 'ouverte' || etape === 'epreuve') return true; occupe = w.player.frozen = true; w.run(prendre(v)); return true; },
   };

@@ -4,7 +4,7 @@ import { PUITS_GEO as G } from './puits.room';
 
 interface Point { c: RGB; /** émission */ e?: number; /** normale x */ nx?: number }
 /** Image dressée face à nous ; z = 0 en bas. */
-function image(w: number, h: number, peint: (x: number, z: number) => Point | null): Frame {
+export function image(w: number, h: number, peint: (x: number, z: number) => Point | null): Frame {
   const p = () => ({ w, h, data: new Uint8ClampedArray(w * h * 4) }), s: Surface = { albedo: p(), geo: p(), mat: p() };
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const z = h - 1 - y, q = peint(x, z); if (!q) continue; const i = (y * w + x) * 4;
@@ -39,6 +39,13 @@ export const ECHELLE_OMBRE = image(LARGE, HAUT, (x, z) => { const m = Math.min(x
 
 /** Un trait à la pierre blanche, tracé d'une main d'enfant, de plus en plus long. */
 export const TRAITS = Array.from({ length: 22 }, (_, n) => image(22, 3, (x, z) => (x <= n && Math.abs(z - 1 + Math.sin(x * .32) * .9) < .8 ? { c: [255, 226, 170], e: .7 } : null)));
+
+/** Sous le chien, contre la pierre : de l'humidité, dirait-on. Bords rongés, à peine plus sombre que le mur. */
+const PETIT = ['...xxx...', '..xxxxx..', '.xxxxxx..', '.xxxxxxx.', '.xxxxxx..', '..xxxx...', '..xxxxx..', '.xxxxxxx.', '.xxxxxxxx', 'xxxxxxxxx', 'xxxxxxxxx', 'xxxxxxxxx', 'xxxxxxxxx', '.xxxxxxxx', '.xxxxxxxx', 'xxxxxxxxx', 'xxxxxxxxx'];
+export const TACHE = image(9, 17, (x, z) => {
+  const plein = (i: number, j: number) => PETIT[16 - j]?.[i] === 'x'; if (!plein(x, z)) return null; const bord = !plein(x - 1, z) || !plein(x + 1, z) || !plein(x, z + 1);
+  return bord && (x + z) % 2 ? null : { c: bord ? [84, 72, 98] : (x * 3 + z * 5) % 7 ? [66, 55, 82] : [76, 64, 92] };
+});
 
 const CUIVRE: Record<string, RGB> = { f: [255, 236, 170], c: [214, 160, 76], d: [128, 78, 52] }, FORME = ['..d..', '.cdd.', '.fcd.', '.fcd.', '..c..'];
 export const CLOCHETTE = image(5, 5, (x, z) => { const c = CUIVRE[FORME[z]![x]!]; return c ? { c, e: .3 } : null; });

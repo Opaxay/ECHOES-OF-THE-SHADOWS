@@ -1,4 +1,4 @@
-/** Petites images de la chambre des lampes : pièces peintes avec le décor (bandes), éteignoir, lampe morte, ce que la flaque veut bien rendre. */
+/** Petites images de la chambre des lampes : pièces peintes avec le décor (bandes), éteignoir, ce que la flaque veut bien rendre. */
 import type { DrawSprite, Frame, Pixels, RGB, Surface } from '../core/types';
 import { MODELS } from '../art/models/index';
 import { voxelFrame } from '../art/voxsprite';
@@ -36,12 +36,21 @@ export const ETEIGNOIR: Frame = (() => {
   return { surface: s, ax: 4, ay: h - 1 };
 })();
 
-/** La même lampe, une fois morte : ce qui brillait n'est plus que du verre. À poser juste devant l'objet. */
-export function lampeMorte(yaw: number): Frame {
-  const f = voxelFrame(MODELS.lampe_fenetre, yaw, 0), s = f.surface, albedo = new Uint8ClampedArray(s.albedo.data), mat = new Uint8ClampedArray(s.mat.data);
-  for (let i = 0; i < mat.length; i += 4) if (mat[i]! > 20) { albedo.set([34, 30, 40], i); mat[i] = 0; }
-  return { surface: { albedo: { ...s.albedo, data: albedo }, geo: s.geo, mat: { ...s.mat, data: mat } }, ax: f.ax, ay: f.ay };
-}
+/**
+ * Un bras passé entre les barreaux, vu de dos, tendu vers le fond. Ils ne l'ont pas tous vide : certains ont pris de quoi couvrir une flamme.
+ * [main ouverte, main qui se referme sur rien, main à l'éteignoir]. Ancre : là où le bras passe la grille.
+ */
+export const BRAS: readonly Frame[] = [0, 1, 2].map(genre => {
+  const w = 20, h = 42, s = vide(w, h), doigts = genre === 0 ? [[-4, 5], [-1.6, 7.4], [1, 7.6], [3.6, 5.6]] : [[-3, 2.6], [-1, 3.4], [1.2, 3.4], [3, 2.6]];
+  const met = (x: number, z: number, c: RGB, nx: number, haut: number, mouille = 0) => { if (x < 0 || x >= w || z < 0 || z >= h) return; const i = ((h - 1 - z) * w + x) * 4; s.albedo.data.set([...c, 255], i); s.geo.data.set([128 + nx * 70, haut, z, 255], i); s.mat.data.set([0, mouille, 0, 255], i); };
+  for (let z = 0; z < h; z++) for (let x = 0; x < w; x++) {
+    const axe = 7 + Math.sin(z * .09) * 1.3, u = x - axe, manche = z < 9 + (x * 5 % 4), r = manche ? 4.3 - z * .06 : z < 23 ? 2.9 - (z - 9) * .05 : z < 28 ? 3.3 : 0;
+    if (Math.abs(u) <= r) { const k = 1 - .42 * ((u + r) / (2 * r)), bande = !manche && z < 22 && (z + Math.round(u * .6)) % 5 === 0; met(x, z, (manche ? [74, 62, 92] : bande ? [88, 84, 100] : [148, 142, 146]).map(c => c * k) as RGB, u / r, 176); }
+    else if (z >= 28 && doigts.some(([d, l]) => Math.abs(u - d! * (1 + (genre ? 0 : (z - 28) * .05))) < .75 && z < 28 + l!)) met(x, z, [128, 122, 130], u / 5, 196);
+  }
+  if (genre === 2) { for (let k = 0; k < 9; k++) met(9 + Math.round(k * .5), 27 + k, [120, 88, 54], 0, 200, 120); for (let z = 0; z < 9; z++) for (let x = -5; x <= 5; x++) if (Math.abs(x) <= 5 - z * .5) met(14 + x, 31 + z, ([176, 126, 70].map(c => c * (z ? 1 - .06 * (x + 5) : 1.2))) as RGB, x / 5, 190, 150); }
+  return { surface: s, ax: 7, ay: h - 1 };
+});
 
 /**
  * Dans la flaque : la cloche, rien d'autre. Couchée au sol, la tête en bas ; `n` images où l'eau la fait à peine trembler.

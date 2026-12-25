@@ -35,16 +35,16 @@ const CEINTURES = [[.182, .02, .1, 26], [.262, .02, .085, 30], [.375, .022, .1, 
 function sculpter(): Mur {
   const p = new Mur(), R = rng(7291);
   // ── assises : de grosses pierres, jamais deux pareilles ──
-  let z = Z0; const assise = .0205;
+  let z = Z0; const assise = .0315;
   for (let r = 0; z < Z1; r++) {
-    const h = assise * R.range(.82, 1.22), n = R.int(24, 33); let a = R(); const fin = a + 1;
+    const h = assise * R.range(.82, 1.22), n = R.int(19, 24); let a = R(); const fin = a + 1;
     while (a < fin - .008) {
-      let w = R.range(.65, 1.45) / n; if (fin - a - w < .4 / n) w = fin - a; const seed = R.int(0, 9999), out = R.range(-.014, .02), ton = R.range(-.15, .15), manque = R.chance(.022), use = R.range(0, 1), pli = R.range(-.012, .012);
+      let w = R.range(.65, 1.45) / n; if (fin - a - w < .4 / n) w = fin - a; const seed = R.int(0, 9999), out = R.range(-.014, .02), ton = R.range(-.1, .12), manque = R.chance(.016), use = R.range(0, 1), pli = R.range(-.012, .012);
       p.zone(a, a + w, z, z + h, (k, u, v, i, j) => {
-        const eu = Math.min(u, 1 - u) * w * TAU, ev = Math.min(v, 1 - v) * h * HAUT, coin = Math.hypot(Math.max(0, .03 - eu), Math.max(0, .03 - ev)), e = Math.min(eu, ev) + (noise(i * .05, j * .07, seed) - .5) * .008 - (coin > .024 ? .01 : 0);
+        const eu = Math.min(u, 1 - u) * w * TAU, ev = Math.min(v, 1 - v) * h * HAUT, coin = Math.hypot(Math.max(0, .035 - eu), Math.max(0, .035 - ev)), e = Math.min(eu, ev) + (noise(i * .03, j * .04, seed) - .5) * .007 - (coin > .029 ? .01 : 0);
         if (manque) { const f = smooth(0, .02, e); p.d[k] = -.16 * f; p.t[k] = .3; p.m[k] = f > .5 ? M.trou : M.pierre; return; }
-        const bord = smooth(.002, .018, e), g = noise(i * .05 + seed, j * .07, seed) * .6 + noise(i * .17, j * .2, seed + 9) * .4, eclat = noise(i * .02, j * .03, seed + 3) > .82 ? .01 : 0;
-        p.d[k] = -.032 + bord * (.032 + out + pli * (u - .5) * 2) + (g - .5) * .007 - eclat * bord; p.t[k] = bord < .4 ? .2 : .56 + ton + (g - .5) * .24 - (use > .8 ? .1 : 0);
+        const bord = smooth(.004, .02, e), g = noise(i * .05 + seed, j * .07, seed) * .6 + noise(i * .17, j * .2, seed + 9) * .4, eclat = noise(i * .02, j * .03, seed + 3) > .82 ? .01 : 0;
+        p.d[k] = -.04 + bord * (.04 + out + pli * (u - .5) * 2) + (g - .5) * .004 - eclat * bord; p.t[k] = bord < .5 ? .14 : .58 + ton + (g - .5) * .11 - (use > .85 ? .08 : 0);
       });
       a += w;
     }
@@ -52,10 +52,10 @@ function sculpter(): Mur {
   }
   // ── ceintures ──
   for (const [b, h, av, n] of CEINTURES) { let a = R(); const fin = a + 1; for (let q = 0; q < n; q++) {
-    const w = q === n - 1 ? fin - a : R.range(.85, 1.15) / n, seed = R.int(0, 999), casse = b > .95 ? q === 7 : R.chance(.07), ton = R.range(-.1, .1), out = R.range(-.012, .012);
+    const w = q === n - 1 ? fin - a : R.range(.85, 1.15) / n, seed = R.int(0, 999), casse = b > .95 ? q === 7 : R.chance(.07), ton = R.range(-.08, .08), out = R.range(-.012, .012);
     p.zone(a, a + w, b, b + h, (k, u, v, i, j) => {
       const eu = Math.min(u, 1 - u) * w * TAU, g = noise(i * .04, j * .05, seed), mord = casse ? smooth(.25, .75, noise(i * .02, 3, seed) + v * .3 - .1) : 1, joint = smooth(.002, .014, eu + (g - .5) * .01), arete = 1 - smooth(.8, 1, v) * .25 - smooth(.16, 0, v) * .12;
-      p.d[k] = Math.max(p.d[k]!, (av + out) * arete * mord * (.72 + .28 * joint)); p.t[k] = joint < .5 ? .2 : .62 + ton + (g - .5) * .3 + (tour(i, j, 90, 200, 5) - .5) * .3; p.m[k] = M.pierre; });
+      p.d[k] = Math.max(p.d[k]!, (av + out) * arete * mord * (.72 + .28 * joint)); p.t[k] = joint < .5 ? .16 : .66 + ton + (g - .5) * .16 + (tour(i, j, 40, 90, 5) - .5) * .14; p.m[k] = M.pierre; });
     a += w;
   } }
   echelle(p); moignons(p); fer(p); eau(p); mousse(p);
@@ -75,15 +75,15 @@ function moignons(p: Mur) {
 function fer(p: Mur) { for (const [a, z] of [[.205, .33], [.56, .43], [.47, .66], [.86, .77]] as const) { p.zone(a - .006, a + .006, z + .004, z + .012, k => { p.d[k] = .07; p.t[k] = .6; p.m[k] = M.fer; }); p.zone(a - .011, a + .011, z - .018, z + .008, (k, u, v) => { const r = Math.hypot((u - .5) * 2, (v - .5) * 2); if (r < 1 && r > .62) { p.d[k] = .055; p.t[k] = .55 + (v > .5 ? .2 : 0); p.m[k] = M.fer; } }); } }
 /** L'eau descend toujours aux mêmes endroits : elle noircit la pierre, et brille. */
 function eau(p: Mur) {
-  const R = rng(88); for (let n = 0; n < 46; n++) {
+  const R = rng(88); for (let n = 0; n < 30; n++) {
     let a = R(); const haut = R.pick([.99, .97, .86, .7, .52, .37]) - R.range(0, .02), long = R.range(.12, .55), l = R.range(.0025, .009), f = R.range(.5, 1);
     for (let j = Math.round(row(haut)); j > Math.max(0, row(haut - long)); j--) { const q = (row(haut) - j) * DZ / long; a += (noise(j * .02, n, 71) - .5) * .00016; const w = l * (1 - q * .6) * (.7 + .6 * noise(j * .012, n, 72)); for (let i = Math.round((a - w) * NT); i <= (a + w) * NT; i++) { const k = p.at(i, j), e = 1 - Math.abs(i / NT - a) / w; if (p.m[k] === M.bois) continue; p.w[k] = Math.max(p.w[k]!, clamp(e * 2.2) * f * (1 - q * q)); p.t[k]! -= .07 * clamp(e * 2) * (1 - q); } }
   }
 }
 /** Mousse sous les coulures, fougères au bord des ceintures. */
 function mousse(p: Mur) {
-  for (let j = 0; j < NZ; j++) for (let i = 0; i < NT; i++) { const k = p.at(i, j); if (p.m[k] !== M.pierre) continue; const v = tour(i, j, 26, 44, 12, 4) + p.w[k]! * .1 + (p.d[k]! > .05 ? .05 : 0); if (v > .66) { p.m[k] = M.mousse; p.d[k]! += .012; p.t[k] = .34 + (noise(i * .22, j * .3, 14) - .5) * .5 + (v - .66) * 1.4; } }
-  const R = rng(19); for (let n = 0; n < 74; n++) { const c = R.pick(CEINTURES), a = R(), l = R.range(.012, .05), w = R.range(.0015, .004), ph = R.range(-1, 1); for (let b = 0; b < R.int(2, 5); b++) { const da = R.range(-.012, .012); for (let s = 0; s < 1; s += .02) { const A = a + da * s + ph * .006 * s * s, Z = c[0] - l * s * (1 - .3 * s); p.zone(A - w * (1 - s), A + w * (1 - s), Z - .0012, Z + .0012, k => { if (p.m[k] === M.bois) return; p.d[k] = Math.max(p.d[k]!, c[2] * (1 - s * .5)); p.t[k] = .3 + .34 * (1 - s) + .1 * ((b % 2) - .5); p.m[k] = M.mousse; }); } } }
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NT; i++) { const k = p.at(i, j); if (p.m[k] !== M.pierre) continue; const v = tour(i, j, 9, 15, 12, 3) + (tour(i, j, 60, 110, 13, 2) - .5) * .07 + p.w[k]! * .06 + (p.d[k]! > .05 ? .03 : 0); if (v > .655) { p.m[k] = M.mousse; p.d[k]! += .012; p.t[k] = .34 + (noise(i * .16, j * .2, 14) - .5) * .3 + (v - .655) * 1.2; } }
+  const R = rng(19); for (let n = 0; n < 40; n++) { const c = R.pick(CEINTURES), a = R(), l = R.range(.012, .05), w = R.range(.0015, .004), ph = R.range(-1, 1); for (let b = 0; b < R.int(2, 5); b++) { const da = R.range(-.012, .012); for (let s = 0; s < 1; s += .02) { const A = a + da * s + ph * .006 * s * s, Z = c[0] - l * s * (1 - .3 * s); p.zone(A - w * (1 - s), A + w * (1 - s), Z - .0012, Z + .0012, k => { if (p.m[k] === M.bois) return; p.d[k] = Math.max(p.d[k]!, c[2] * (1 - s * .5)); p.t[k] = .3 + .34 * (1 - s) + .1 * ((b % 2) - .5); p.m[k] = M.mousse; }); } } }
 }
 
 /** Lumière d'un ciel rond, tout en haut : elle rase le mur. Ombres portées des avancées, creux, dessous noirs. */

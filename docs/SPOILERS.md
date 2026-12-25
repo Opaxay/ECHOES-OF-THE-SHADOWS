@@ -3,17 +3,14 @@
 À lire par toute personne qui développe. **Rien de ce fichier ne doit être dit en clair dans le jeu, le README, les commits ou les messages au créateur** (il veut jouer à l'aveugle).
 
 ## 1. La vérité
-La cité est un peuple de **montreurs d'ombres**. Quand quelqu'un meurt, on fait sa **veillée** : on assemble ses affaires devant une lampe pour que sa silhouette apparaisse une dernière fois au mur. La famille dit adieu. Puis un **éteigneur** vient couvrir la lampe avec un éteignoir (une cloche de bronze) : l'ombre s'en va, le mort aussi. C'est doux, c'est la fin normale des choses.
+**La référence est `docs/SPOILERS_HISTOIRE.md` (histoire entière, validée). En cas de désaccord entre les deux fichiers, c'est elle qui a raison.** Ici, juste ce qu'il faut pour travailler sur l'épisode 1 :
+- La cité est un peuple de montreurs d'ombres. À chaque mort on fait une **veillée** : ses affaires devant une lampe, son ombre une dernière fois au mur, on dit au revoir, un éteigneur couvre la lampe d'une cloche de bronze.
+- Le « soleil » est une lampe laissée à une fenêtre par un père qui attend son fils. La ville la regarde et y croit : elle a grandi, la nuit ne tombe plus, personne ne peut partir.
+- Chaque habitant-ombre est projeté par **un tas d'affaires réel**. Les **veilleurs** à tête de cloche sont les éteigneurs : ils essaient de finir la veillée.
+- Le héros est l'ombre du père, relevée par son corbeau au fond du puits. Le fils est au fond du même puits depuis la première minute.
+- Tout doit passer inaperçu la première fois et paraître évident la seconde. Celui qui devine vraiment peut finir le jeu depuis la première salle : `SPOILERS_HISTOIRE.md` §7, « Rester » (à brancher quand la fin existe).
 
-Une peste a vidé la ville en quelques semaines. Il est resté une seule personne vivante : le dernier montreur, **le Passeur**. Il a fait la veillée de **toute la ville** : pour chaque habitant, un petit tas d'affaires, une lampe. Puis, n'ayant pas la force de les laisser partir, il a **posé la plus grande lampe de la cité au bout de la plaine et ne l'a jamais reprise**. Ce n'est pas le soleil qui s'est arrêté. C'est une lanterne que quelqu'un a posée.
-
-Donc :
-- Chaque habitant-ombre est projeté par **un tas d'objets réel**, quelque part dans l'axe de la lumière. Le joueur ne le remarque pas.
-- Les **veilleurs** à tête de cloche sont les éteigneurs. Leur tête est un éteignoir. Ils essaient depuis mille ans de finir la veillée. Ce ne sont pas des monstres.
-- Le Passeur est mort seul. Personne pour sa veillée. **Son corbeau** a rassemblé ses affaires, une par une, pendant mille ans, au fond du puits où tombait un peu de lumière. **Première image du jeu : le corbeau lâche le dernier objet sur un tas, et le héros se lève à côté.** Le héros n'a pas d'ombre parce qu'il **est** une ombre : celle que projette ce tas. C'est lui qui a posé le soleil.
-- Fin (épisodes futurs) : retour au puits, on pose sa lanterne au bon endroit, le tas projette le héros au mur. Tout ce que le joueur a fait aux autres pendant deux heures, un corbeau le lui a fait avant la première image. Dernier geste possible : aller reprendre la lampe posée au bout de la plaine. Tout le monde s'en va, lui aussi. La nuit tombe, avec des étoiles.
-
-### Indices à semer dans l'épisode 1 (jamais soulignés)
+### Indices déjà en place dans l'épisode 1 (jamais soulignés)
 - Le `tas_puits` : silhouette quelconque vue de face ; sous **un seul** angle de lanterne, son ombre au mur est exactement le héros encapuchonné à la lanterne. Le joueur PEUT le découvrir dès la 2e minute. Aucune réaction du jeu, sauf : le corbeau croasse une fois, au loin.
 - Le tas n'apparaît jamais dans le carnet... sauf qu'une page est arrachée.
 - Près de chaque habitant, son tas : patère + châle + panier dans la maison pour la mère ; collier + os + couverture pour le chien ; linges et bougies pour les gisants.
@@ -23,8 +20,8 @@ Donc :
 - Quand un veilleur éteint quelque chose, il incline la tête ensuite, une seconde, comme un salut.
 
 ## 2. Histoire de l'épisode 1 : on remonte le dernier soir d'un enfant, à l'envers
-Un enfant avait un chien, une balle, un cerf-volant. Il est tombé malade (mains noires). Les éteigneurs emportaient les malades. Sa mère l'a caché, puis elle a eu peur d'être contaminée. Elle a jeté ses affaires dans le puits. Elle l'a mis dehors et a tenu la porte pendant qu'il frappait. Il est allé au lavoir, où l'on mourait ; on l'a chassé. Il est descendu dans le puits avec son chien, retrouver ses affaires. Il y est mort. Le chien est resté.
-Le joueur remonte : **puits → lavoir → maison**. Avec les affaires de l'enfant mort, il fera sans le savoir la veillée que la mère n'a jamais faite.
+Un enfant avait un chien, une balle, un cerf-volant. Il est tombé malade (mains noires). Sa mère l'a caché, puis elle a pris peur : elle a brûlé les draps, jeté ses jouets, l'a mis dehors et a tenu la porte pendant qu'il frappait. Il est passé par le lavoir, d'où on l'a chassé sans que personne ne se retourne. Il est descendu dans le puits chercher ses affaires, son chien derrière lui, et n'en est pas remonté.
+Le joueur remonte : **puits → lavoir → maison**. Les onze faits du dernier soir, dans l'ordre et avec leurs causes : `SPOILERS_HISTOIRE.md` §2. Les détails semés (S1 à S22) : même fichier, §11.
 
 ## 3. Lieux, énigmes, solutions
 Formules : lanterne L, objet O, mur au plan y=M. Agrandissement s = (Ly-M)/(Ly-Oy). Hauteur projetée = Lz + (Oz - Lz)·s.

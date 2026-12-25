@@ -78,7 +78,7 @@ export default function rond(): Level & { readonly etat: Etat } {
   };
 
   return {
-    id: 'rond', room: ROND, echoes: [], get etat() { return image.etat; },
+    id: 'rond', room: ROND, echoes: [], sansAide: true, get etat() { return image.etat; },
     init(monde, point) {
       w = monde; Object.assign(w.player, { visible: false, frozen: true, hasLantern: false }); w.lantern.lit = false; w.camera.focus = { x: 240, y: 135 }; w.camera.snap();
       if (point === 'seul') w.flags.rond_seul = 1; else if (point === 'eclipse') w.flags.rond_seul = 0;

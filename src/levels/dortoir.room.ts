@@ -106,10 +106,10 @@ const FAISCEAU = 330, faisceau = (t: { x: number; y: number; w: number; h: numbe
   const x = t.x - pente * (t.y - haut); return { x0: x - l, x1: x + l, top: haut, bottom: bas, slant: pente, strength: .42 * t.force };
 };
 export const AMBIANCE_NEF: Ambience = {
-  ambient: [.062, .078, .135], ambientGround: [.038, .05, .098], sunDir: JOUR, sunColor: [.44, .68, 1.12],
+  ambient: [.092, .118, .19], ambientGround: [.046, .06, .114], sunDir: JOUR, sunColor: [.44, .68, 1.12],
   fog: [.05, .08, .16], fogAmount: .2, shafts: TACHES.map(faisceau), echo: 0,
 };
-export const AMBIANCE_VESTIAIRE: Ambience = { ...AMBIANCE_NEF, ambient: [.07, .078, .14], ambientGround: [.045, .052, .1], sunColor: [0, 0, 0], shafts: [], fogAmount: .24 };
+export const AMBIANCE_VESTIAIRE: Ambience = { ...AMBIANCE_NEF, ambient: [.088, .1, .172], ambientGround: [.05, .058, .11], sunColor: [0, 0, 0], shafts: [], fogAmount: .24 };
 /** Dehors, encore un instant : la même lumière qu'à la rue. */
 const ECLAT = 1.5;
 export const AMBIANCE_RAMPE: Ambience = { ambient: [.5, .33, .47], ambientGround: [.4, .27, .43], sunDir: SOLEIL_DEHORS, sunColor: [ECLAT, .82, .38], fog: [.9, .5, .3], fogAmount: .1, shafts: [], echo: 0 };
@@ -127,7 +127,7 @@ const COUCHES: BackLayer[] = [
 /** Le jour froid des soupiraux, puis les braises : le poêle, le trait rouge sous la porte et ce qui brûle au-delà. */
 const LUMIERES: Light[] = [
   // ce que chaque tache de jour renvoie autour d'elle : assez pour deviner qui se tient au bord
-  ...TACHES.map((t, i): Light => ({ id: `jour${i}`, pos: { x: t.x, y: t.y + 14, z: 46 }, radius: 150 + t.w * .9, color: [.42, .68, 1], intensity: .42 * t.force, flicker: 0, castsShadow: false })),
+  ...TACHES.map((t, i): Light => ({ id: `jour${i}`, pos: { x: t.x, y: t.y + 14, z: 46 }, radius: 170 + t.w * .9, color: [.42, .68, 1], intensity: .62 * t.force, flicker: 0, castsShadow: false })),
   { id: 'poele', pos: { x: P.poele.x, y: P.poele.y + 24, z: 10 }, radius: 132, color: [1, .42, .16], intensity: .8, flicker: .28, castsShadow: true },
   { id: 'sous_porte', pos: { x: (P.porte.x0 + P.porte.x1) / 2, y: P.nord + 9, z: 3 }, radius: 62, color: [1, .36, .13], intensity: .62, flicker: .3, castsShadow: false },
   { id: 'fonderie', pos: { x: V.axe, y: V.nord + 6, z: 34 }, radius: 330, color: [1, .43, .17], intensity: .95, flicker: .2, castsShadow: true },

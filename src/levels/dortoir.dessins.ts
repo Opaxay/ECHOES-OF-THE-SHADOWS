@@ -1,6 +1,8 @@
 /** Pièces mobiles du dortoir : bandes d'images peintes avec le décor (tools/rooms/dortoir.objets.ts), et la cloche d'ombre du souvenir. */
-import type { DrawSprite, Frame, Pixels, Surface } from '../core/types';
+import { lateChars, loadChars } from '../art/chars';
+import type { DrawSprite, Frame, Pixels } from '../core/types';
 import { DORTOIR_SPRITES } from './dortoir.room';
+import { souvenir } from './seuil.dessins';
 
 export type Piece = keyof typeof DORTOIR_SPRITES;
 export type Pieces = Record<Piece, Frame[]>;
@@ -18,12 +20,12 @@ let pieces: Promise<Pieces> | null = null;
 /** Chargées une fois. null hors navigateur : la simulation s'en passe. */
 export function chargerPieces(): Promise<Pieces> | null {
   if (typeof createImageBitmap === 'undefined') return null;
-  return (pieces ??= Promise.all((Object.keys(DORTOIR_SPRITES) as Piece[]).map(async n => [n, await bande(n)] as const)).then(l => Object.fromEntries(l) as Pieces));
+  return (pieces ??= Promise.all([Promise.all((Object.keys(DORTOIR_SPRITES) as Piece[]).map(async n => [n, await bande(n)] as const)), lateChars().then(loadChars)]).then(([l, { hero }]) => {
+    // rejetée, elle doit rester exactement telle que son geste l'a laissée : c'est la dernière image du héros qui se lève
+    const p = Object.fromEntries(l) as Pieces, vide = hero.lit_vide_s?.frames[0]; if (vide) p.couverture[1] = vide; return p;
+  }));
 }
 
+const PROFIL = [8, 7.6, 6.9, 6.3, 5.9, 5.7, 5.5, 5.4, 5.3, 5.1, 4.8, 4.1, 2.8, 1.2, 1.7, 1.7, .9];
 /** La cloche qu'on lui pose sur la tête, vue sur le mur : une ombre parmi les ombres. */
-export const CLOCHE_OMBRE: Frame = (() => {
-  const w = 17, h = 17, toile = () => ({ w, h, data: new Uint8ClampedArray(w * h * 4) }), s: Surface = { albedo: toile(), geo: toile(), mat: toile() }, R = [8, 7.6, 6.9, 6.3, 5.9, 5.7, 5.5, 5.4, 5.3, 5.1, 4.8, 4.1, 2.8, 1.2, 1.7, 1.7, .9];
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const z = h - 1 - y, u = Math.abs(x - 8); if (u > R[z]! || (z === 14 && u < .5)) continue; const i = (y * w + x) * 4; s.albedo.data.set([18, 13, 30, 255], i); s.geo.data.set([128, 128, z, 255], i); s.mat.data.set([0, 0, 0, 255], i); }
-  return { surface: s, ax: 8, ay: h - 1 };
-})();
+export const CLOCHE_OMBRE: Frame = souvenir(17, 17, (x, z) => Math.abs(x - 8) <= PROFIL[z]! && !(z === 14 && x === 8));

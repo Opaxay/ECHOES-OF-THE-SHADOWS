@@ -377,6 +377,10 @@ function arbre(d: Deco) {
   for (const [dx, r] of [[-9, 5], [-5, 7], [4, 8], [9, 5]] as const) for (let i = 0; i < r; i++) d.put(P.arbre.x + dx + Math.sign(dx) * i, y + (i >> 1) - 1, M.poutre, .4, 0, .5, 1);
   // on y a noué des rubans et pendu des lampes, une par absent
   const bouts = ARBRE.filter(s => s.r1 < 1.6 && s.z1 > 60 && s.z1 < 150); bouts.forEach((s, i) => { if (i % 13 === 0) { const l = 6 + (i * 5) % 11; for (let k = 0; k < l; k++) d.put(Math.round(s.x1), y - Math.round(s.z1) + k, M.fer, .4, 0, 0, Math.round(s.z1) - k); d.lathe(Math.round(s.x1), y, Math.round(s.z1) - l - 6, [2, 2, 1, 2, 2, 1], M.fer, { t: .5, k: .4 }); } else if (i % 11 === 3) { const m = i % 2 ? M.grenat : M.lin; for (let k = 0; k < 9; k++) { d.put(Math.round(s.x1 + Math.sin(k * .5) * 1.2), y - Math.round(s.z1) + k, m, .66 - k * .02, 0, 0, Math.round(s.z1) - k); if (k < 6) d.put(Math.round(s.x1 + Math.sin(k * .5) * 1.2) + 1, y - Math.round(s.z1) + k, m, .46, 0, 0, Math.round(s.z1) - k); } } });
+  // à la branche la plus basse du couchant, un crochet sans lampe, et son ruban
+  const b = ARBRE.reduce((m, q) => q.x1 < m.x1 ? q : m), cx = Math.round(b.x1) + 3, cz = Math.round(b.z1), pt = (x: number, k: number, m: Mat, t: number) => { d.put(cx + x, y - cz + k, m, t, 0, 0, cz - k); };
+  for (let k = 0; k < 11; k++) pt(0, k, M.fer, .62); for (const [x, k] of [[-1, 11], [-2, 12], [-2, 13], [-1, 14], [0, 14], [1, 13]] as const) pt(x, k, M.fer, .8);
+  for (const [x, k, t] of [[-1, 2, .6], [0, 2, .8], [1, 2, .7], [-1, 3, .5], [1, 3, .75], [2, 4, .7], [2, 5, .62], [3, 6, .6], [3, 7, .5], [-2, 4, .55], [-2, 5, .5], [-3, 6, .45]] as const) pt(x, k, M.grenat, t);
 }
 
 const DRAP = '7c3c44 b4604c e0945c f8c884 ffe6b0';

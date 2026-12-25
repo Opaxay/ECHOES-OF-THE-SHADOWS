@@ -27,7 +27,17 @@ const anims: Record<string, Anim> = {
     [0, { cierge: 1, flamme: 1 }], [1.6, { hx: 13, hy: 41, ha: 42, hb: 6, bust: 4, tete: 26, cou: 17 }], [2.4, { hx: 11.6, hy: 34, ha: 68, bust: 9, tete: 32, hb: 7, dos: 9, by: 34.2 }], [3.3, { hx: 11.6, hy: 34, ha: 68.6, bust: 9, tete: 33, dos: 9, flamme: 1 }],
     [4.2, { hx: 10.6, hy: 30.6, ha: 80, bust: 13, tete: 38, flamme: 1 }], [4.26, { flamme: 0 }], [5.2, { hx: 10.6, hy: 30.6, ha: 80, bust: 13, tete: 38, cou: 17, dos: 9 }], [5.8, { tete: 50, cou: 24, dos: 14 }], [6.8, { tete: 51, cou: 24, dos: 14, hx: 10.6, hy: 30.8, ha: 79 }], [7.6, { hx: 12, hy: 37, ha: 58, tete: 34, cou: 17, bust: 6 }],
   ], { evts: [{ t: 4.22, nom: 'eteint' }] }),
-  incline_tete: cles(4, false, [[0, {}], [1.2, { tete: 54, cou: 28, dos: 15, bust: 5, hx: 14.4, hy: 37, ha: 17 }], [2.6, { tete: 56, cou: 29, dos: 15, bust: 5, hx: 14.4, hy: 37, ha: 17.6 }], [4, { tete: 24, cou: 17, dos: 9, bust: 1, hx: 12, hy: 40, ha: 2 }]]),
+  // Le même geste, sur une flamme qu'il n'a pas apportée : elle est dans le lieu, sous la cloche. Il ne la relève pas.
+  voile: cles(7.2, false, [
+    [0, {}], [0.5, { ha: 0.6, hy: 40.4 }], [1.8, { hx: 13, hy: 41, ha: 42, hb: 6, bust: 4, tete: 26, cou: 17 }], [2.6, { hx: 11.6, hy: 34, ha: 68, bust: 9, tete: 32, hb: 7, dos: 9, by: 34.2 }], [3.4, { hx: 11.6, hy: 34, ha: 68.6, bust: 9, tete: 33, dos: 9 }],
+    [4.3, { hx: 10.6, hy: 30.6, ha: 80, bust: 13, tete: 38 }], [5.2, { hx: 10.6, hy: 30.6, ha: 80, bust: 13, tete: 38, cou: 17, dos: 9 }], [6, { tete: 50, cou: 24, dos: 14 }], [7.2, { tete: 51, cou: 24, dos: 14, hx: 10.6, hy: 30.7, ha: 79.6, hb: 7, by: 34.2 }],
+  ], { evts: [{ t: 4.22, nom: 'eteint' }], fondu: 0.6 }),
+  // Aux vivants il parle avec sa hampe : elle s'écarte, le corps descend derrière elle, et reste en bas le temps d'un souffle.
+  saluer: cles(5, false, [
+    [0, {}], [0.5, { hy: 41, ha: -1, bust: -1 }], [1.3, { hx: 17, hy: 37.6, ha: 6 }], [1.7, { bust: 17, by: 33.4, bx: -2.6 }], [1.9, { dos: 17, cou: 25 }], [2.2, { tete: 58 }], [3, { hx: 17, hy: 37.2, ha: 6.6, bust: 17.6, tete: 59, cou: 25, dos: 17, by: 33.3, bx: -2.6 }], [4, { bust: 1, by: 34.6, bx: 0 }], [4.4, { dos: 9, hx: 12, hy: 40, ha: 2 }], [4.8, { cou: 17 }], [5, { tete: 26 }],
+  ], { fondu: 0.6, evts: [{ t: 2.2, nom: 'salue' }] }),
+  // `fondu` long : s'il vient de couvrir une flamme, la hampe se relève pendant que la tête descend
+  incline_tete: cles(4, false, [[0, {}], [1.2, { tete: 54, cou: 28, dos: 15, bust: 5, hx: 14.4, hy: 37, ha: 17 }], [2.6, { tete: 56, cou: 29, dos: 15, bust: 5, hx: 14.4, hy: 37, ha: 17.6 }], [4, { tete: 24, cou: 17, dos: 9, bust: 1, hx: 12, hy: 40, ha: 2 }]], { fondu: 1.8 }),
   // Non. Une seule fois, et sans hâte. Il ne refuse rien, il constate.
   non_de_la_tete: cles(4.4, false, [
     [0, {}], [0.7, { tete: 14, cou: 13, tf: 1 }], [1.4, { tf: 0.26, tete: 10, hx: 12.6 }], [2.15, { tf: 1, tete: 12 }], [2.8, { tf: 0.26, tete: 10 }], [3.4, { tf: 1, tete: 16, hx: 12 }], [4.4, { tete: 30, cou: 18, dos: 10 }],

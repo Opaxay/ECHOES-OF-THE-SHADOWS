@@ -18,6 +18,8 @@ export interface Instant {
   autre?: Record<string, P>;
   /** la pose avant ses dernières retouches : elles se refont à chaque calcul */
   brut?: PuppetPose;
+  /** ce qu'il a posé par terre y reste, même quand il fait autre chose */
+  laisse?: P;
   /** taille à laquelle on la montre (`Puppet.scale`) : la carrure peut en dépendre, pas seulement la grandeur */
   echelle?: number;
   /** ce que l'ombre porte malgré elle (`Puppet.mue`) : grandeur voulue, et ce qui en est montré */
@@ -41,6 +43,10 @@ export interface Personnage<S = unknown> {
   articulations(s: S): P[];
   /** ce qu'un autre peut toucher ou tenir (gestes à deux) */
   points?(s: S, i: Instant): Record<string, P>;
+  /** dessiné couché, la tête derrière : `facing` dit alors de quel côté est la tête */
+  envers?: boolean;
+  /** rend l'évènement 'souffle' au début de chaque expiration */
+  expire?: boolean;
   /** éclat du contour dans un souvenir, 0..1. Défaut 1 */
   contour?: number;
 }

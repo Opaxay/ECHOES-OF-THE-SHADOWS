@@ -138,7 +138,7 @@ export const FONDERIE: RoomDef = {
   ],
   frames: [
     // toute la porte à la fois, tant qu'on est devant ; puis le bas-relief et ce qui goutte devant lui
-    { id: 'porte', rect: { x: 632, y: 130, w: 330, h: 158 }, focus: { x: CX, y: 143 }, seconds: 1.8 },
+    { id: 'porte', rect: { x: 632, y: 130, w: 330, h: 158 }, focus: { x: CX, y: 146 }, seconds: 1.8 },
     { id: 'relief', rect: { x: 408, y: 130, w: 160, h: 152 }, focus: { y: 152 } },
   ],
   drips: [{ x: 700, y: 420, z: 220 }, { x: 206, y: 440, z: 200 }, { x: 1036, y: 260, z: 200 }],

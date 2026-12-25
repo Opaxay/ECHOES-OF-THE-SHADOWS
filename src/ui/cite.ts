@@ -3,7 +3,7 @@
  * Le nord est en haut, la lumière vient de la plaine : les façades qu'on voit sont à l'ombre, les toits sont clairs, les ombres s'ouvrent en éventail.
  * On dessine du fond vers l'avant ; chaque chose efface ce qu'elle cache. L'ordre des points est gardé, pour regarder la plume travailler.
  */
-import { clamp, fbm, hash, noise, rng } from './gfx';
+import { clamp, fbm, hash, noise, rng, type Ouvrage } from './gfx';
 import { cross, Ink, oval, rect, soft, type PenOpts, type Pt, type Tone } from './ink';
 
 export const CITE_W = 1356, CITE_H = 624;
@@ -230,13 +230,14 @@ function enceinte(p: Planche) {
 
 // ───── la plaine ─────
 /** L'herbe, couchée dans le sens de la lumière, et des sillons très longs qui partent tous du même point. */
-function plaine(p: Planche) {
-  for (let k = 0; k < 96; k++) { const a = -.12 + (Math.PI + .24) * (k + p.rand(-.4, .4)) / 95, r0 = p.rand(46, 120), l = p.rand(120, 420), X = F.x + Math.cos(a) * r0 * 1.25, Y = F.y + Math.sin(a) * r0; for (let d = 0; d < l; d += 40) { const ax = X + Math.cos(a) * d * 1.25, ay = Y + Math.sin(a) * d, bx = X + Math.cos(a) * Math.min(l, d + 40) * 1.25, by = Y + Math.sin(a) * Math.min(l, d + 40); if (by > rempart(bx) - 18) break; p.line(ax, ay, bx, by, { ...FIN, tone: 3, dry: .42 + d / l * .2 }); } }
-  for (let i = 0; i < 620; i++) { const x = p.rand(16, CITE_W - 16), y = p.rand(16, 262); if (y > rempart(x) - 20 || Math.hypot((x - F.x) / 1.25, y - F.y) < 40) continue; const [ox, oy] = ombre(x, y), l = p.rand(3, 7); if (hash(i, 6) < .35) p.pen([[x, y], [x - 1, y - 3]], { ...FIN, tone: 1 }); if (hash(i, 6) < .35) p.pen([[x + 1, y], [x + 3, y - 3]], { ...FIN, tone: 1 }); p.line(x, y, x + ox * l, y + oy * l, { ...FIN, tone: hash(i, 7) < .5 ? 2 : 3 }); }
+function* plaine(p: Planche): Ouvrage {
+  for (let k = 0; k < 96; k++) { if (k % 12 === 11) yield; const a = -.12 + (Math.PI + .24) * (k + p.rand(-.4, .4)) / 95, r0 = p.rand(46, 120), l = p.rand(120, 420), X = F.x + Math.cos(a) * r0 * 1.25, Y = F.y + Math.sin(a) * r0; for (let d = 0; d < l; d += 40) { const ax = X + Math.cos(a) * d * 1.25, ay = Y + Math.sin(a) * d, bx = X + Math.cos(a) * Math.min(l, d + 40) * 1.25, by = Y + Math.sin(a) * Math.min(l, d + 40); if (by > rempart(bx) - 18) break; p.line(ax, ay, bx, by, { ...FIN, tone: 3, dry: .42 + d / l * .2 }); } }
+  for (let i = 0; i < 620; i++) { if (i % 100 === 99) yield; const x = p.rand(16, CITE_W - 16), y = p.rand(16, 262); if (y > rempart(x) - 20 || Math.hypot((x - F.x) / 1.25, y - F.y) < 40) continue; const [ox, oy] = ombre(x, y), l = p.rand(3, 7); if (hash(i, 6) < .35) p.pen([[x, y], [x - 1, y - 3]], { ...FIN, tone: 1 }); if (hash(i, 6) < .35) p.pen([[x + 1, y], [x + 3, y - 3]], { ...FIN, tone: 1 }); p.line(x, y, x + ox * l, y + oy * l, { ...FIN, tone: hash(i, 7) < .5 ? 2 : 3 }); }
 }
 /** Une foule arrêtée : des traits debout, et derrière chacun une ombre trois fois plus longue. */
-function foule(p: Planche) {
+function* foule(p: Planche): Ouvrage {
   for (let i = 0; i < 520; i++) {
+    if (i % 90 === 89) yield;
     const a = Math.PI * (.1 + .8 * p.rand()), d = 62 + 128 * Math.sqrt(p.rand()), x = Math.round(F.x + Math.cos(a) * d * 1.9), y = Math.round(F.y + Math.sin(a) * d); if (y > rempart(x) - 26 || Math.abs(x - L.eteignoir.x) < 52 && Math.abs(y - L.eteignoir.y + 14) < 46 || ecart([[706, 262], [660, 210], [634, 160]], x, y) < 9 || noise(x * .02, y * .03, 5) < .42) continue;
     const [ox, oy] = ombre(x, y), l = 10 + 6 * p.rand(); p.laver([[x - 1, y], [x + 1.5, y], [x + 1.5 + ox * l, y + oy * l], [x - 1 + ox * l, y + oy * l]], .24); p.line(x, y, x + ox * l * .7, y + oy * l * .7, { ...FIN, tone: 2, dry: .2 }); p.line(x, y, x, y - 3, { ...FIN, j: 0, tone: 0 }); if (hash(i, 9) < .5) p.line(x + 1, y, x + 1, y - 2, { ...FIN, j: 0, tone: 0 });
   }
@@ -266,19 +267,20 @@ function corbeau(p: Planche) {
   p.fill(soft([[x - 3, y - 2], [x + 1, y - 9], [x + 4, y - 12], [x + 9, y - 13], [x + 4, y - 8], [x + 4, y + 2], [x - 1, y + 10], [x - 6, y + 14], [x - 5, y + 6], [x - 3, y - 2]], 3), { tone: 0, rough: .4 }); const [ox, oy] = ombre(x, y); p.laver(oval(x + ox * 66, y + oy * 92, 26, 5), .16);
 }
 /** Autour : des champs, des cyprès, le flanc de la colline en hachures. */
-function campagne(p: Planche) {
+function* campagne(p: Planche): Ouvrage {
   const R = rng(77), libre = (x: number, y: number) => Math.hypot((x - 706) / 540, (y - 280) / 344) > 1.02 && Math.hypot((x - L.puits.x) / 100, (y - L.puits.y) / 70) > 1;
   // le socle de la ville : un mur épais, des contreforts
-  for (let i = 0; i < 90; i++) { const a = .03 + (Math.PI - .06) * i / 90, b = .03 + (Math.PI - .06) * (i + 1) / 90, u = anneau(RANGS + .45, a), v = anneau(RANGS + .45, b), h = 4 + 9 * Math.sin(a); if (!libre(u[0] * 1.02 - 14, u[1] + 10) && i < 45) continue; const mur: Pt[] = [u, v, [v[0], v[1] + h], [u[0], u[1] + h]]; p.gomme(mur); p.laver(mur, .3); p.laver([[u[0], u[1] + h], [v[0], v[1] + h], [v[0], v[1] + h + 7], [u[0], u[1] + h + 7]], .15); trait(p, [u, v], { tone: 0 }); trait(p, [mur[3]!, mur[2]!], { tone: 0 }); trait(p, [u, mur[3]!], { tone: i % 4 ? 2 : 0, w: i % 4 ? 1 : 1.4 }); if (h > 7) trait(p, [[u[0], u[1] + h * .5], [v[0], v[1] + h * .5]], { tone: 3, dry: .2 }); }
+  for (let i = 0; i < 90; i++) { if (i % 15 === 14) yield; const a = .03 + (Math.PI - .06) * i / 90, b = .03 + (Math.PI - .06) * (i + 1) / 90, u = anneau(RANGS + .45, a), v = anneau(RANGS + .45, b), h = 4 + 9 * Math.sin(a); if (!libre(u[0] * 1.02 - 14, u[1] + 10) && i < 45) continue; const mur: Pt[] = [u, v, [v[0], v[1] + h], [u[0], u[1] + h]]; p.gomme(mur); p.laver(mur, .3); p.laver([[u[0], u[1] + h], [v[0], v[1] + h], [v[0], v[1] + h + 7], [u[0], u[1] + h + 7]], .15); trait(p, [u, v], { tone: 0 }); trait(p, [mur[3]!, mur[2]!], { tone: 0 }); trait(p, [u, mur[3]!], { tone: i % 4 ? 2 : 0, w: i % 4 ? 1 : 1.4 }); if (h > 7) trait(p, [[u[0], u[1] + h * .5], [v[0], v[1] + h * .5]], { tone: 3, dry: .2 }); }
   // flanc : des hachures qui descendent, plus serrées au pied des maisons
-  for (let k = 0; k < 240; k++) { const a = Math.PI * R(), e = 1.06 + R() * .05, x = 706 + Math.cos(a) * 540 * e, y = 280 + Math.sin(a) * 338 * e, l = 7 + R() * 9; if (!libre(x, y)) continue; p.line(x, y, x + Math.cos(a) * l * 1.3, y + Math.sin(a) * l, { ...FIN, tone: R() < .4 ? 1 : 2, dry: .15 }); }
+  for (let k = 0; k < 240; k++) { if (k % 80 === 79) yield; const a = Math.PI * R(), e = 1.06 + R() * .05, x = 706 + Math.cos(a) * 540 * e, y = 280 + Math.sin(a) * 338 * e, l = 7 + R() * 9; if (!libre(x, y)) continue; p.line(x, y, x + Math.cos(a) * l * 1.3, y + Math.sin(a) * l, { ...FIN, tone: R() < .4 ? 1 : 2, dry: .15 }); }
   // les mêmes terrasses, plus bas : des murets, des rangs de vigne
   for (let k = RANGS + 1; k < RANGS + 9; k++) for (let i = 0; i < 40; i++) {
+    if (i % 10 === 9) yield;
     const a = -.05 + (Math.PI + .1) * i / 40, l = Array.from({ length: 5 }, (_, j) => anneau(k + .3 + noise(i * .2, k, 3) * .5, a + (Math.PI / 40) * j / 4)), [x, y] = l[2]!; if (!libre(x, y) || y > CITE_H - 4 || y < 300 || noise(i * .33, k * .9, 8) < .44) continue;
     trait(p, l, { tone: k < RANGS + 3 ? 2 : 3, dry: .2 }); for (let q = 0; q < 4; q++) trait(p, [l[q]!, [l[q]![0], l[q]![1] + 3]], { tone: 3 }); p.laver([...l, ...l.slice().reverse().map(([u, v]): Pt => [u, v + 4])], .14);
     if (noise(i * .33, k * .9, 8) > .5) for (let q = 0; q < 9; q++) { const t = q / 8, [u, v] = anneau(k - .12, a + (Math.PI / 40) * t); p.spots(u - 1, v - 2, 2, 2, 3, 1); p.line(u, v, u, v + 2, { ...FIN, j: 0, tone: 2 }); }
   }
-  const bois: [number, number][] = []; for (let i = 0; i < 260; i++) { const x = 14 + R() * (CITE_W - 28), y = 306 + R() * 312; if (libre(x, y) && noise(x * .014, y * .02, 9) > .45) bois.push([x, y]); } bois.sort((a, b) => a[1] - b[1]).forEach(([x, y], i) => { arbre(p, x, y, 8 + R() * 7, i, R() < .55); });
+  const bois: [number, number][] = []; for (let i = 0; i < 260; i++) { const x = 14 + R() * (CITE_W - 28), y = 306 + R() * 312; if (libre(x, y) && noise(x * .014, y * .02, 9) > .45) bois.push([x, y]); } bois.sort((a, b) => a[1] - b[1]); for (const [i, [x, y]] of bois.entries()) { arbre(p, x, y, 8 + R() * 7, i, R() < .55); if (i % 12 === 11) yield; }
 }
 /** Le canal : du lavoir à la plaine, sous les ponts. */
 const CANAL: Pt[] = soft([[580, 548], [628, 582], [760, 596], [900, 586], [990, 540], [1016, 476], [980, 420], [900, 400], [800, 396], [740, 402], [690, 412], [664, 396], [660, 340], [672, 300], [676, 262], [610, 236], [470, 226], [300, 232], [120, 214], [0, 220]], 10);
@@ -292,10 +294,10 @@ function pont(p: Planche, x: number, y: number, w: number, vertical = false) {
 
 
 /** Toute la planche. Rend la main entre deux morceaux : on la dessine pendant que l'écran est noir. */
-export function* dessiner(p: Planche): Generator<void, void, void> {
-  plaine(p); yield; foule(p); corbeau(p); yield; campagne(p); yield;
-  for (let k = 0; k <= RANGS; k++) for (let i = 0; i < 26; i++) { const a = .02 + (Math.PI - .04) * i / 26, b = .02 + (Math.PI - .04) * (i + 1) / 26, q = Array.from({ length: 5 }, (_, j) => anneau(k + .3, a + (b - a) * j / 4)); trait(p, q, { tone: 1, dry: .1 }); p.laver([...q, ...q.slice().reverse().map(([x, y]): Pt => [x, y + 5])], .16); if (hash(k, i) < .75) for (let j = 0; j < 4; j++) { const [x, y] = q[j]!, [ox, oy] = [Math.cos(a), Math.sin(a)]; trait(p, [[x, y], [x - ox * 4, y - oy * 3 + 1]], { tone: 3 }); } }
-  yield; canal(p); eteignoir(p); foyer(p); yield;
+export function* dessiner(p: Planche): Ouvrage {
+  yield* plaine(p); yield; yield* foule(p); corbeau(p); yield; yield* campagne(p); yield;
+  for (let k = 0; k <= RANGS; k++) for (let i = 0; i < 26; i++) { if (i === 25) yield; const a = .02 + (Math.PI - .04) * i / 26, b = .02 + (Math.PI - .04) * (i + 1) / 26, q = Array.from({ length: 5 }, (_, j) => anneau(k + .3, a + (b - a) * j / 4)); trait(p, q, { tone: 1, dry: .1 }); p.laver([...q, ...q.slice().reverse().map(([x, y]): Pt => [x, y + 5])], .16); if (hash(k, i) < .75) for (let j = 0; j < 4; j++) { const [x, y] = q[j]!, [ox, oy] = [Math.cos(a), Math.sin(a)]; trait(p, [[x, y], [x - ox * 4, y - oy * 3 + 1]], { tone: 3 }); } }
+  yield; canal(p); yield; eteignoir(p); foyer(p); yield;
 
   // tout ce qui se dresse, du plus loin au plus proche
   const R = rng(4242), choses: { y: number; f: () => void }[] = [], put = (y: number, f: () => void) => { choses.push({ y, f }); };
@@ -310,14 +312,15 @@ export function* dessiner(p: Planche): Generator<void, void, void> {
   for (let k = -1; k <= RANGS; k += .5) {
     // un rang sur deux est plus clairsemé, sauf sur les flancs, où les terrasses s'écartent
     const flanc = k % 1 !== 0; let a = .02 + R() * .03;
-    while (a < Math.PI - .02) {
+    for (let e = 1; a < Math.PI - .02; e++) {
+      if (e % 4 === 0) yield;
       const w = 11 + R() * 8, [x, y0] = anneau(k, a), y = Math.round(y0 + (R() - .5) * 4), h = 9 + R() * 6 + (R() < .14 ? 6 : 0); a += (w * .92 + (R() < .12 ? 7 : 0)) / Math.hypot(Math.sin(a) * RX(k), Math.cos(a) * RY(k) * 1.25);
       if (flanc && Math.abs(Math.cos(a)) < .62 && R() < .45) continue;
       if (y < rempart(x) + 21 || pris.some(q => x + w / 2 > q[0] && x - w / 2 < q[2] && y > q[1] && y - h - 4 < q[3]) || RUES.some(l => ecart(l, x, y - 1) < 6 || ecart(l, x - w / 2, y - 1) < 5 || ecart(l, x + w / 2, y - 1) < 5 || ecart(l, x, y - h) < 4) || ecart(CANAL, x, y - 3) < 11 || ecart(CANAL, x, y - h) < 8 || bati.some(b => Math.abs(b[0] - x) < 9 && Math.abs(b[1] - y) < 8)) continue;
       const g = genre(), s = Math.floor(R() * 1e6); bati.push([x, y]); if (R() < .05) put(y, () => { arbre(p, x, y, 11, s, R() < .5); }); else put(y, () => { maison(p, Math.round(x), y, Math.round(g === 'tour' ? 9 : w), Math.round(g === 'tour' ? h + 9 : h), g, s); });
     }
   }
-  choses.sort((a, b) => a.y - b.y); let n = 0; for (const c of choses) { c.f(); if (++n % 24 === 0) yield; }
+  choses.sort((a, b) => a.y - b.y); let n = 0; for (const c of choses) { c.f(); if (++n % 6 === 0) yield; }
 }
 
 /** Le papier : fibres, taches, un cerne d'eau. `t` clair de 0 à 1, avant le lavis. */

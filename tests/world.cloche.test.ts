@@ -82,7 +82,7 @@ describe('jouer sans lanterne du tout', () => {
     w.enter({ id: 'puits', room: room(hall), echoes: [], init: q => { nu(q as GameWorld); q.watchers.push(watcher({ pos: { x: 420, y: 260 }, path: [{ x: 420, y: 260 }], hearing: 1 })); }, update: () => {} }, 'start'); const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); } });
     expect(w.allLights()).toEqual([]); for (let i = 0; i < 60; i++) { r.step(); expect(w.allLights()).toEqual([]); expect(w.scene().lights).toEqual([]); }
     r.press('veil', true); r.wait(.5); expect(w.player.veiled).toBe(true); expect(w.hero.clip).toMatch(/^veiled_[nsew]$/); r.press('veil', false); r.press('raise', true); r.wait(.5); expect(w.player.raised).toBe(false); r.press('raise', false); r.walkTo(200, 400); r.wait(1);
-    expect(hints.filter(h => h !== 'move' && h !== 'sprint')).toEqual([]); expect(keys).toEqual([]); expect(log.filter(s => s.startsWith('lantern'))).toEqual([]); expect(w.watcherAI.sense(w.watchers[0]!)).toBeNull();
+    expect(hints.filter(h => h !== 'move' && h !== 'sprint' && h !== 'helmet')).toEqual([]); expect(keys).toEqual([]); expect(log.filter(s => s.startsWith('lantern'))).toEqual([]); expect(w.watcherAI.sense(w.watchers[0]!)).toBeNull();
   });
   it('ce qu\'il tient se voit dans sa main', () => { const { world: w, robot: r } = play({ init: q => { nu(q); q.addObject('balle', { x: 130, y: 190, z: 0 }); } }); r.pick('balle'); expect(w.hand.carried()).not.toBeNull(); expect(w.held).not.toBeNull(); });
   it('la partie se garde et se reprend ; la cloche passe d\'un lieu à l\'autre, pas d\'une partie à l\'autre', () => {
