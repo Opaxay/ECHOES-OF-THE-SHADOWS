@@ -57,7 +57,7 @@ describe('à pas de loup', () => {
     r.press('veil', true); r.wait(1); const still = w.hero.clip; input.injectMove(dir); r.wait(.5); return { still, going: w.hero.clip, before, after: lamp() };
   };
   it('sans la lanterne, il ne cache aucune lueur sous sa cape, et la lanterne posée ne baisse pas', () => {
-    for (let i = 0; i < 4; i++) { const q = sneak(vec(i * 90), true); expect(q.still).toMatch(/^veiled_[nsew]$/); expect(q.going).toMatch(/^veilwalk_[nsew]$/); expect(q.after).toBeCloseTo(q.before, 2); }
+    for (let i = 0; i < 4; i++) { const q = sneak(vec(i * 90), true); expect(q.still).toMatch(/^veiled_[nsew]$/); expect(q.going).toMatch(/^veilwalk(go)?_[nsew]$/); expect(q.after).toBeCloseTo(q.before, 2); }
   });
   it('avec elle, il la couvre', () => { const q = sneak(vec(0), false); expect(q.still).toMatch(/^veiled_l_/); expect(q.going).toBe('veilwalk_l_e'); expect(q.after).toBeLessThan(q.before * .2); });
 });

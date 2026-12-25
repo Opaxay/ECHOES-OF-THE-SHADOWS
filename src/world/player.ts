@@ -41,6 +41,7 @@ export class Hero {
   running = false; private dash = false;
   /** animation affichée */
   clip = 'idle_s'; phase = 0; frame = -1;
+  /** pose voulue, et images de passage qui y mènent */ private pose = ''; private pass = ''; private midway = 0;
   /** en marche, ses bottes restent où elles se posent ; à l'arrêt elles sont peintes avec le corps */
   private feet: [Foot, Foot] | null = null;
   gesture: { name: string; t: number; dur: number; /** première image jouée */ from: number; /** image où la chose se fait (main au sol, objet saisi) */ hit: number; /** instant de ce contact, et ce qu'il déclenche */ at: number; act: (() => void) | null; /** commencé une lampe à pied dans la main */ lampe: boolean } | null = null;
@@ -212,10 +213,10 @@ export class Hero {
     else if (this.speed > 7 && this.mode === 'walk') { name = p.veiled ? 'veilwalk' : p.raised ? 'raisewalk' : this.running ? 'run' : 'walk'; travel = true; }
     else if (this.gesture) name = this.gesture.name;
     else name = p.veiled ? 'veiled' : p.raised ? 'raised' : 'idle';
-    const clip = resolveClip(this.w.chars?.hero ?? null, name, p.facing, this.gesture?.lampe && name === this.gesture.name ? 'lampe' : this.holds, this.w.casque.worn), c = this.clipOf(clip), n = c?.frames.length ?? 10, fps = c?.fps ?? 12;
+    const clip = resolveClip(this.w.chars?.hero ?? null, this.through(name), p.facing, this.gesture?.lampe && name === this.gesture.name ? 'lampe' : this.holds, this.w.casque.worn), c = this.clipOf(clip), n = c?.frames.length ?? 10, fps = c?.fps ?? 12;
     if (clip !== this.clip) {
       // marche <-> marche voilée, ou course : on garde le pied levé ; départ arrêté : le premier pas vient tout de suite
-      const w1 = /walk|run/.test(this.clip), w2 = /walk|run/.test(clip); if (!(w1 && w2)) { this.phase = w2 ? .02 : this.gesture?.name === name ? this.gesture.from / n : 0; this.frame = -1; }
+      const w1 = /walk|run/.test(this.clip), w2 = /walk|run/.test(clip); if (!(w1 && w2)) { this.phase = w2 ? .02 : this.gesture?.name === name ? this.gesture.from / n : this.pass ? this.midway : 0; this.frame = -1; }
       this.clip = clip;
     }
     const stride = (c as (Clip & { stride?: number }) | null)?.stride;
@@ -227,6 +228,16 @@ export class Hero {
     const half = Math.max(1, n >> 1);
     // le pied touche juste après le passage : une image après le début de chaque demi-cycle
     if (travel ? f % half === 1 : this.mode === 'climb' && f % half === 0 && this.speed > 5) this.step(f >= half);
+  }
+  /** Sans lanterne, se cacher n'est pas un geste : il se ramasse sous sa cape, se redresse ou rouvre les bras par quelques images de passage, sans rien retenir du jeu. */
+  private through(name: string): string {
+    const was = this.pose, left = 1 - this.phase, old = this.pass; this.pose = name;
+    if (name !== was) {
+      this.pass = this.holds ? '' : name === 'veiled' ? (was === 'veilwalk' ? 'veilhalt' : 'veil') : was !== 'veiled' ? '' : name === 'veilwalk' ? 'veilwalkgo' : name === 'idle' ? 'veilup' : '';
+      // il change d'avis en route : il repart de là où il en est
+      this.midway = old && this.pass && /^(veil|veilup)$/.test(old) && /^(veil|veilup)$/.test(this.pass) ? clamp(left, 0, 1) : 0;
+    } else if (old && this.phase >= 1 && this.clip.startsWith(`${old}_`)) this.pass = '';
+    return this.pass || name;
   }
   /** Pose les bottes. Un pied reste où il est tant qu'il porte ; s'il fait volte-face, il les relève toutes les deux. */
   private tread(stride: number) {

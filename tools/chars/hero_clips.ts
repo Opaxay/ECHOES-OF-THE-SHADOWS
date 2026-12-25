@@ -27,6 +27,7 @@ export interface Act {
   /** vitesse de marche en px/s ; gust = agitation de l'air */
   move?: number; gust?: number; lead?: number;
   /** lanterne arrachée : son anneau, image par image, dans le repère du héros */
+  /** cuit à rebours : l'étoffe arrive posée, là où un geste aussi court la laisserait en l'air */ rewind?: boolean;
   torn?: (i: number) => { at: V; fallen: boolean } | null;
 }
 /** Ce qu'il porte en plus. Suit la simulation, puis s'ajoute au maillage. `apart` : ne garder que les pixels qu'il change, à recomposer au chargement. */
@@ -45,6 +46,7 @@ export function bake(a: Act, d: Dir, extra?: Extra): Baked {
     const t = i / (a.loop ? a.n : Math.max(1, a.n - 1)); shots.push(snap(sim, a.pose(t, d), yaw, way, a.lan?.(t) ?? 0, i, a.bell?.(t) ?? null, a.torn?.(i) ?? null, extra, t));
     const t1 = (i + 1) / (a.loop ? a.n : Math.max(1, a.n - 1)); if (i < a.n - 1) run(1 / a.fps, k => a.pose(lerp(t, t1, k), d), k => lerp(t, t1, k));
   }
+  if (a.rewind) shots.reverse();
   return { fps: a.fps, loop: !!a.loop, shots, events: a.events, stride: a.stride };
 }
 const BELL: Stamp['key'] = { d: { c: hex('3a2420') }, b: { c: hex('8a5c34') }, B: { c: hex('d09a48'), nz: .3 }, H: { c: hex('fff0b0'), nz: .6 } };
@@ -154,8 +156,15 @@ const refuse = (_d: Dir): Act => ({ n: 9, fps: 14, pose: seq(9, REST, [[2, { nya
 
 const low = (p: HeroPose): HeroPose => ({ ...p, hz: p.hz - 1.1 });
 const creep = (): HeroPose => low(low({ ...REST, rx: -5.2, ry: 8.2, rz: 17.4, lx: 5.4, ly: 8.8, lz: 18.2, openR: .5, openL: .5, lean: 13, npitch: 8 }));
+/** Sans rien à cacher que lui : il plie les genoux, rentre la tête et les deux bras, et tient la cape fermée du bout des doigts. */
+const tapi = (): HeroPose => ({ ...REST, hz: 11.4, lean: 18, npitch: 19, rx: -1.2, ry: 3.2, rz: 17, lx: -3.4, ly: 6.2, lz: 16.2, openR: .1, openL: -.05, grab: 1 });
 const hid = (): HeroPose => low({ ...REST, ...HID }), high = (d: Dir): HeroPose => ({ ...held(d), ...HIGH[d], lean: -3, npitch: -16 });
 const put = (d: Dir): Partial<HeroPose> => ({ ...CROUCH, fry: -3.6, frp: 28, frz: .6, fly: 3.2, flp: 0, flz: 0, rx: side(d) ? -4.5 : -2, ry: side(d) ? 9 : 11, rz: 11, openR: .95 });
+
+/** Il se redresse et lâche la cape. */
+const leve = (): Act => ({ n: 7, fps: 16, pose: seq(7, tapi(), [[1, { hz: 11, lean: 19 }], [1.6, { grab: 0 }, 'lin'], [5, { ...REST, hz: 14.5, lean: 1, npitch: 3 }], [6, REST]]) });
+/** Il avance à tâtons : une main puis l'autre devant lui, dans le noir. `k` : ampleur du balancement des mains. */
+const atatons = (d: Dir, p = creep(), k = 1): Act => ({ n: 12, fps: 14, loop: true, afoot: true, stride: span(d, .7), move: 20, gust: 5, pose: t => { const g = gait(t, p, d, { slow: .7, lift: 2, arms: false, low: .2 }), c = k * Math.cos(TAU * t), s = k * Math.sin(TAU * t); return { ...g, ly: g.ly + 1.6 * c, ry: g.ry - 1.6 * c, lz: g.lz + .5 * s, rz: g.rz - .5 * s }; } });
 
 export const ACTS: Record<string, { dirs?: Dir[]; act: (d: Dir) => Act }> = {
   idle: { act: () => ({ n: 20, fps: 7, loop: true, pose: t => breath(t, REST) }) },
@@ -171,8 +180,12 @@ export const ACTS: Record<string, { dirs?: Dir[]; act: (d: Dir) => Act }> = {
   veiled_l: { act: () => ({ n: 16, fps: 7, loop: true, lan: () => 2 as Lan, pose: t => breath(t, hid(), .7) }) },
   veilwalk_l: { act: d => ({ n: 12, fps: 14, loop: true, afoot: true, stride: span(d, .7), move: 20, gust: 5, lan: () => 2 as Lan, pose: t => gait(t, hid(), d, { slow: .7, lift: 2, arms: false, low: .2 }) }) },
   // sans la lanterne, rien à cacher : il se fait petit, les mains devant lui dans le noir
-  veiled: { act: () => ({ n: 16, fps: 7, loop: true, pose: t => breath(t, creep(), .7) }) },
-  veilwalk: { act: d => ({ n: 12, fps: 14, loop: true, afoot: true, stride: span(d, .7), move: 20, gust: 5, pose: t => { const g = gait(t, creep(), d, { slow: .7, lift: 2, arms: false, low: .2 }), c = Math.cos(TAU * t); return { ...g, ly: g.ly + 1.6 * c, ry: g.ry - 1.6 * c, lz: g.lz + .5 * Math.sin(TAU * t), rz: g.rz - .5 * Math.sin(TAU * t) }; } }) },
+  veiled: { act: () => ({ n: 16, fps: 7, loop: true, pose: t => breath(t, tapi(), .7) }) },
+  // les images de passage, que le jeu enchaîne seul (Hero.through) : il se ramasse, debout ou en s'arrêtant de tâtonner, et rouvre les bras au premier pas
+  veilup: { act: leve }, veil: { act: () => ({ ...leve(), rewind: true }) },
+  veilhalt: { act: () => ({ n: 6, fps: 15, rewind: true, pose: seq(6, tapi(), [[1, { hz: 11.8, lx: -1, ly: 7.6, lz: 17, rx: -3, ry: 5.4 }], [1.4, { grab: 0 }, 'lin'], [5, creep()]]) }) },
+  veilwalkgo: { act: d => { const bras = seq(12, tapi(), [[.6, { grab: 0 }, 'lin'], [5, creep()], [11, creep()]]); return { ...atatons(d), loop: false, pose: t => atatons(d, bras(t), clamp(t * 11 / 5)).pose(t * 11 / 12, d) }; } },
+  veilwalk: { act: d => atatons(d) },
   pick: { act: pick('pick') }, pick_l: { act: withL(pick('pick')) }, place: { act: pick('place') }, place_l: { act: withL(pick('place')) },
   // le geste tient en 0,15 s : la lumière arrive au sol en même temps que la lanterne
   put_l: { act: d => ({ n: 10, fps: 20, events: { 3: 'put' }, lan: t => (t * 9 < 3 ? 1 : 0), pose: seq(10, held(d), [[3, put(d), 'out'], [4, { rz: 10.4 }], [5, { rz: 13, ry: 8 }], [9, REST]]) }) },
