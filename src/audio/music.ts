@@ -32,7 +32,7 @@ class Deck {
   /** position dans le morceau (s), null si rien ne sonne */
   get time() { if (this.track.phrases) { const r = this.spoken; return r ? this.track.phrases[r.i]!.at + r.off + Math.max(0, this.g.now - r.from) * this.bend : null; } if (!this.src) return this.left !== null && this.on ? this.at : null; const t = this.at + (this.g.now - this.began) * this.bend; return this.track.once ? t : t % this.loop; }
   private play() {
-    if (!this.buffer || this.src || this.held || this.left !== null) return; if (this.track.phrases) { const m = this.mark ?? { i: Math.max(0, this.track.phrases.findIndex(p => p.part === this.part)), off: 0 }; this.say(m.i, m.off, this.g.now + .01); return; }
+    if (!this.buffer || this.src || this.held || this.left !== null) return; if (this.track.phrases) { /* un autre couplet demandé pendant qu'il se taisait : il y entre tout de suite */ const m = this.mark && this.track.phrases[this.mark.i]!.part === this.part ? this.mark : { i: Math.max(0, this.track.phrases.findIndex(p => p.part === this.part)), off: 0 }; this.say(m.i, m.off, this.g.now + .01); return; }
     const s = this.src = this.g.ctx.createBufferSource(), over = this.buffer.duration - this.loop, start = over > .5 ? over / 4 : 0;
     s.buffer = this.buffer; s.loop = !this.track.once; s.loopStart = start; s.loopEnd = start + this.loop; s.playbackRate.value = this.bend; this.tap = this.g.ctx.createGain(); s.connect(this.tap).connect(this.ride); s.start(0, this.at); this.began = this.g.now;
   }

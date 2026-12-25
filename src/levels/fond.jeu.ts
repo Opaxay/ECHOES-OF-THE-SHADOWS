@@ -12,7 +12,10 @@ import { Mur } from './mur';
 import { PUITS_GEO as G } from './puits.room';
 
 const MUR = G.wallY, X0 = G.butL.x1 + 14, X1 = G.butR.x0 - 16, PAS = 1 / 60, TAILLE = 33 / 32;
-/** Secondes sans toucher à rien : ses paupières, il s'assoit, sa tête, l'écharpe, le livre (`flags.fond_livre` = 1, à l'interface de l'ouvrir), et le plan d'après. */
+/**
+ * Secondes sans toucher à rien : ses paupières, il s'assoit, sa tête, l'écharpe, le livre, et le plan d'après.
+ * `flags.fond_livre` : -1, l'interface peut se préparer ; 1, le livre s'ouvre ; elle met 1.5 en l'ouvrant, 2 quand il est redescendu (src/ui/relecture.ts). Sans interface, `fin` suffit.
+ */
 export const REPOS = { paupieres: 1, assis: 4, tete: 10, laine: 12, livre: 20, fin: 25 };
 /** Distance qu'il garde tant qu'il a peur de ses mains ; ce qu'il faut de patience ; sans « deux fois », l'autre fin. */
 export const LOIN = { garde: 46, patience: 3, aCote: 90 };
@@ -185,8 +188,8 @@ export class Jeu {
   private *dormir(): Script {
     const m = this.mur, n = this.nous, p = this.petit, bouge = () => this.calme < .9; const cote = p.x < n.x || (p.x === n.x && n.facing < 0) ? -1 : 1; yield* this.va(() => n.x + 18 * cote, { pres: 2, v: 60, stop: bouge }); if (bouge()) return;
     this.face(); n.facing = p.x < n.x ? -1 : 1; this.geste('lutte_sommeil'); yield* this.attendre(9, () => bouge() || this.calme >= REPOS.assis); if (bouge()) { this.geste('debout'); return; }
-    this.acte = 'dort'; this.vieux = this.calme; m.lache(); setAnim(n, 's_assoit'); yield 1.5; this.ensemble('assis'); yield 3; this.ensemble('paupieres'); yield () => this.calme >= REPOS.tete; this.ensemble('dort'); if (!this.fini) this.w.prepare('rond', 'eclipse');
-    yield () => this.calme >= REPOS.livre; this.w.flags.fond_livre = 1; yield () => this.calme >= REPOS.fin && this.kLaine >= 1; if (!this.fini) { this.fini = true; this.o.fini(false); } while (true) yield 1;
+    this.acte = 'dort'; this.vieux = this.calme; m.lache(); setAnim(n, 's_assoit'); yield 1.5; this.ensemble('assis'); this.w.flags.fond_livre = -1; yield 3; this.ensemble('paupieres'); yield () => this.calme >= REPOS.tete; this.ensemble('dort'); if (!this.fini) this.w.prepare('rond', 'eclipse');
+    yield () => this.calme >= REPOS.livre; this.w.flags.fond_livre = 1; yield () => this.kLaine >= 1 && (this.w.flags.fond_livre === 2 || (this.w.flags.fond_livre === 1 && this.calme >= REPOS.fin)); if (!this.fini) { this.fini = true; this.o.fini(false); } while (true) yield 1;
   }
   /** La moindre touche. Il sourit, il se relève, un peu plus lentement. */
   private *eveiller(): Script {

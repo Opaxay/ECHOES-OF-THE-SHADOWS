@@ -132,7 +132,6 @@ export default function dessous(): Level {
       if (frappe && w.input.pressed('use') && t > coups.at) attente = Math.min(3, attente + 1);
     },
     onUse(_, id) { if (id === 'porte' && !frappe && !occupe) { attente = 0; w.run(toc()); } },
-    onPick(_, o) { if (o.model === 'mannequin') w.flags.ds_pantin = 1; },
     onBell() { if (!occupe && gens.la) son('dog_whine', { x: 676, y: N }, .25, 1.15); },
   };
 }

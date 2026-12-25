@@ -35,6 +35,7 @@ import { lampe } from './lampe';
 import { laveuse } from './laveuse';
 import { machiniste } from './machiniste';
 import { mere } from './mere';
+import { marcheur } from './marcheur';
 import { passeur } from './passeur';
 import { derniere } from './derniere';
 import { porteur } from './porteur';
@@ -48,10 +49,10 @@ export { mainsPorteur } from './porteur';
 export type { Duo } from './duo';
 export type { Anim, Evenement } from './pose';
 
-const TROUPE: Record<PuppetKind, Personnage<any>> = { chien, enfant, mere, gisant, eteigneur, laveuse, balle, vieille, fils, voisin, lampe, passeur, souffrant, acteur, machiniste, souffleuse, derniere, porteur, garcon, ancien, cerfvolant };
-export const PUPPET_ANIMS: Record<PuppetKind, Record<string, Anim>> = { chien: chien.anims, enfant: enfant.anims, mere: mere.anims, gisant: gisant.anims, eteigneur: eteigneur.anims, laveuse: laveuse.anims, balle: balle.anims, vieille: vieille.anims, fils: fils.anims, voisin: voisin.anims, lampe: lampe.anims, passeur: passeur.anims, souffrant: souffrant.anims, acteur: acteur.anims, machiniste: machiniste.anims, souffleuse: souffleuse.anims, derniere: derniere.anims, porteur: porteur.anims, garcon: garcon.anims, ancien: ancien.anims, cerfvolant: cerfvolant.anims };
+const TROUPE: Record<PuppetKind, Personnage<any>> = { chien, enfant, mere, gisant, eteigneur, laveuse, balle, vieille, fils, voisin, lampe, passeur, souffrant, acteur, machiniste, souffleuse, derniere, porteur, garcon, ancien, cerfvolant, marcheur };
+export const PUPPET_ANIMS: Record<PuppetKind, Record<string, Anim>> = { chien: chien.anims, enfant: enfant.anims, mere: mere.anims, gisant: gisant.anims, eteigneur: eteigneur.anims, laveuse: laveuse.anims, balle: balle.anims, vieille: vieille.anims, fils: fils.anims, voisin: voisin.anims, lampe: lampe.anims, passeur: passeur.anims, souffrant: souffrant.anims, acteur: acteur.anims, machiniste: machiniste.anims, souffleuse: souffleuse.anims, derniere: derniere.anims, porteur: porteur.anims, garcon: garcon.anims, ancien: ancien.anims, cerfvolant: cerfvolant.anims, marcheur: marcheur.anims };
 /** hauteur debout de chacun, à l'échelle 1 */
-export const PUPPET_HEIGHT: Record<PuppetKind, number> = { chien: chien.hauteur, enfant: enfant.hauteur, mere: mere.hauteur, gisant: gisant.hauteur, eteigneur: eteigneur.hauteur, laveuse: laveuse.hauteur, balle: balle.hauteur, vieille: vieille.hauteur, fils: fils.hauteur, voisin: voisin.hauteur, lampe: lampe.hauteur, passeur: passeur.hauteur, souffrant: souffrant.hauteur, acteur: acteur.hauteur, machiniste: machiniste.hauteur, souffleuse: souffleuse.hauteur, derniere: derniere.hauteur, porteur: porteur.hauteur, garcon: garcon.hauteur, ancien: ancien.hauteur, cerfvolant: cerfvolant.hauteur };
+export const PUPPET_HEIGHT: Record<PuppetKind, number> = { chien: chien.hauteur, enfant: enfant.hauteur, mere: mere.hauteur, gisant: gisant.hauteur, eteigneur: eteigneur.hauteur, laveuse: laveuse.hauteur, balle: balle.hauteur, vieille: vieille.hauteur, fils: fils.hauteur, voisin: voisin.hauteur, lampe: lampe.hauteur, passeur: passeur.hauteur, souffrant: souffrant.hauteur, acteur: acteur.hauteur, machiniste: machiniste.hauteur, souffleuse: souffleuse.hauteur, derniere: derniere.hauteur, porteur: porteur.hauteur, garcon: garcon.hauteur, ancien: ancien.hauteur, cerfvolant: cerfvolant.hauteur, marcheur: marcheur.hauteur };
 
 interface Etat {
   kind: PuppetKind; anim: string; t: number;
@@ -124,6 +125,8 @@ function accorder(p: Puppet) {
   suivre(b, lb); eb.cap = ea.cap * lb.accord.sens; eb.x = b.x; eb.z = b.z;
   for (const [q, e, autre] of [[b, eb, a], [a, ea, b], [b, eb, a]] as const) { e.i.autre = points(autre, q); e.i.dt = 0; e.s = TROUPE[q.kind].poser(e.i); }
 }
+/** De combien son buste se détourne de nous : 180 de dos, 90 de profil, 0 face à nous. Une chose plate dans son dos se voit large de |cos|, et devant lui tant que l'angle dépasse 90. */
+export function tournure(p: Puppet): number { return voir(p).i.q.ab ?? 0; }
 /** Où se trouve, sur le mur, ce point d'une marionnette : 'main', 'tete', 'epaule'... Pour y poser un objet, une lumière, un bruit. */
 export function attache(p: Puppet, nom: string): { x: number; z: number } | null {
   const e = voir(p); accorder(p); const o = TROUPE[p.kind].points?.(e.s, e.i)[nom], ec = p.scale * (e.i.q.ech ?? 1);

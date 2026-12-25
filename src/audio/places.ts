@@ -12,7 +12,7 @@ import { PLAN as SEUIL_PLAN } from '../levels/seuil.room';
 import { CORDES, PLAN as TOITS_PLAN } from '../levels/toits.room';
 import type { ExtraId } from './bank';
 
-export type PlaceId = 'puits' | 'lavoir' | 'maison' | 'dehors' | 'toits' | 'cour' | 'arche' | 'dortoir' | 'fonderie' | 'lampes' | 'fond' | 'rond';
+export type PlaceId = 'puits' | 'lavoir' | 'maison' | 'dehors' | 'toits' | 'cour' | 'arche' | 'dortoir' | 'fonderie' | 'lampes' | 'theatre' | 'fond' | 'rond';
 export type SpaceId = PlaceId | 'souvenir';
 export type BedId = 'fire' | 'water' | 'wind' | 'hum' | 'crowd';
 
@@ -44,6 +44,8 @@ export const SPACES: Record<SpaceId, Space> = {
   fonderie: { rt: [2.9, 2.8, 2.2, 1.6, 1., .5], pre: .026, build: .07, edge: .6, wet: .5, early: flock(12, .022, .17, .66, 4200, 6060) },
   // un couloir devant dix mille petits bronzes : ils renvoient l'aigu en poussière
   lampes: { rt: [1.1, 1.3, 1.4, 1.5, 1.4, 1.], pre: .01, build: .03, edge: .55, wet: .46, early: flock(18, .007, .075, .7, 8200, 1001) },
+  // une grande boîte de bois tendue de velours : le son part, touche le fond, et le velours le garde
+  theatre: { rt: [1.7, 1.5, 1.2, .9, .6, .32], pre: .021, build: .04, edge: .7, wet: .44, early: flock(13, .012, .1, .64, 4000, 1887) },
   // voûte, bassins : dense, brillant, mouillé
   lavoir: { rt: [1.6, 1.9, 2., 1.8, 1.4, .9], pre: .012, build: .035, edge: .6, wet: .55, early: flock(16, .009, .085, .72, 9500, 4711) },
   // bois, laine et suie : une boîte, presque rien
@@ -153,6 +155,8 @@ export const PLACES: Record<PlaceId, Place> = {
     sources: [s('mur_lampes', W.rose.x, W.nord - 70, 230, -4, { wind: true }), s('soupirail', W.trappe.x, W.loge.n, 110, -12, { wind: true }), s('soupirail', SOLEIL_COIN.x, SOLEIL_COIN.y - 40, 150, -7, { wind: true })],
     events: [e('eteignoir', 4, [90, 170, 240, 322, 400, 480, 560].map((x, i) => ({ x, y: W.nord - [20, 90, 50, 130, 60, 110, 30][i]! }))), e('pierre_travaille', 1, [{ x: mid(W.pilierO), y: W.nord }, { x: mid(W.pilierE), y: W.nord }])],
   },
+  // les coulisses, la salle, le dessous : un seul bâtiment, un seul air. Ce qui y vit (le public, les cordages qu'on tire) appartient au jeu
+  theatre: { wind: 'fond_theatre', draft: 'soupirail', beds: { wind: -15 }, every: [60, 90], sources: [], events: [] },
   // le puits encore, sans musique : ce qu'on y entend est nu, et plus rare
   fond: {
     wind: 'fond_puits', draft: 'margelle', beds: { wind: -11 }, every: [30, 60], own: ROND,
@@ -162,16 +166,18 @@ export const PLACES: Record<PlaceId, Place> = {
   rond: { wind: 'fond_rond', draft: 'margelle', beds: { wind: -7 }, every: [60, 90], own: ROND, sources: [], events: [] },
 };
 /** Le lieu se devine à la musique demandée, à moins que le jeu ne l'annonce par `place()`. */
-export const PLACE_OF: Partial<Record<MusicId, PlaceId>> = { menu: 'puits', puits: 'puits', lavoir: 'lavoir', maison: 'maison', ciel: 'dehors', toits: 'toits', cour: 'cour', arche: 'arche', dortoir: 'dortoir', fonderie: 'fonderie', lampes: 'lampes', matin: 'fond' };
+export const PLACE_OF: Partial<Record<MusicId, PlaceId>> = { menu: 'puits', puits: 'puits', lavoir: 'lavoir', maison: 'maison', ciel: 'dehors', toits: 'toits', cour: 'cour', arche: 'arche', dortoir: 'dortoir', fonderie: 'fonderie', lampes: 'lampes', coulisses: 'theatre', salle: 'theatre', dessous: 'theatre', matin: 'fond' };
 /** morceau attendu dans chaque lieu, à préparer dès l'entrée */
-export const THEME: Record<PlaceId, MusicId> = { puits: 'puits', lavoir: 'lavoir', maison: 'maison', dehors: 'ciel', toits: 'toits', cour: 'cour', arche: 'arche', dortoir: 'dortoir', fonderie: 'fonderie', lampes: 'lampes', fond: 'matin', rond: 'matin' };
+export const THEME: Record<PlaceId, MusicId> = { puits: 'puits', lavoir: 'lavoir', maison: 'maison', dehors: 'ciel', toits: 'toits', cour: 'cour', arche: 'arche', dortoir: 'dortoir', fonderie: 'fonderie', lampes: 'lampes', theatre: 'coulisses', fond: 'matin', rond: 'matin' };
+/** Lieux qui n'ont pas d'air à eux : ils prennent celui d'un lieu bâti pareil, sans rien de son décor. Sinon le lieu d'avant continuerait, ses gouttes et ses chaînes avec. */
+const VOISINS: Record<string, PlaceId> = { coulisses: 'theatre', salle: 'theatre', dessous: 'theatre', grenier: 'maison', atelier: 'maison', porte: 'dehors', route: 'dehors', attelage: 'dehors', frise: 'fond' };
 /**
  * Ce que dit `place()`. `bare` : l'air et l'écho seulement, sans les sources ni les évènements, dont les positions ne valent que dans leur propre salle.
  * `slide` : un pan de décor (« frise/lavoir »), où l'on passe en marchant. null : lieu sans air à lui, celui d'avant continue.
  */
 export function whereIs(level: string): { place: PlaceId; bare: boolean; slide: boolean } | null {
-  const [room = '', wall] = level.split('/'), id = wall ?? ({ seuil: 'maison', frise: 'fond' } as Record<string, string>)[room] ?? room, place = id === 'seuil' ? 'maison' : id;
-  return Object.hasOwn(PLACES, place) ? { place: place as PlaceId, bare: wall !== undefined || room === 'frise', slide: wall !== undefined } : null;
+  const [room = '', wall] = level.split('/'), id = wall ?? room, near = VOISINS[id], place = near ?? (id === 'seuil' ? 'maison' : id);
+  return Object.hasOwn(PLACES, place) ? { place: place as PlaceId, bare: wall !== undefined || !!near, slide: wall !== undefined } : null;
 }
 
 const BANDS = [90, 250, 600, 1400, 3200, 7500];

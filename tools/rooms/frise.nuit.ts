@@ -62,9 +62,9 @@ function atelier(d: Bande, c: number) {
   const x0 = c - 44, x1 = c + 48, pied = (x: number) => { for (let q = 0; q < 17; q++) for (const s of [-1, 1]) for (let e = 0; e < 2; e++) d.put(x + s * (q - 8) + e, Y + 3 - q, E.bois, s > 0 ? .72 - e * .2 : .42, 0, 0, q); };
   pied(x0 + 12); pied(x1 - 14);
   d.face(Y + 3, x0, x1, 15, 31, { ramp: R2.lin, dither: .35, screen: 1 }, (x, z) => {
-    const u = x - x0, creux = Math.round(2 * Math.sin(u / (x1 - x0) * Math.PI)), v = z - 16 + (u > 20 ? 0 : creux); if (v < 3) return { m: E.bois, t: v < 1 ? .3 : .66 };
+    const u = x1 - 1 - x, creux = Math.round(2 * Math.sin(u / (x1 - x0) * Math.PI)), v = z - 16 + (u > 20 ? 0 : creux); if (v < 3) return { m: E.bois, t: v < 1 ? .3 : .66 };
     if (u < 21) return z > 29 - Math.abs(u - 10) * .16 ? null : { t: .74 + (z > 26 ? .14 : 0) - (z < 21 ? .2 : 0) - (u > 18 ? .24 : 0) };
-    if (z > 26 - creux * .5) return null; const tombe = v < 7; return { m: { ramp: R2.grenat, dither: .3, screen: 1 }, t: (tombe ? .36 : .58) + (u % 11 < 2 ? .14 : 0) + (z > 24 - creux * .5 ? .18 : 0) - (u < 23 ? .2 : 0) };
+    if (z > 26 - creux * .5) return null; const tombe = v < 7; const raie = [2, 3, 6].includes((x - x0) % 11); return { m: { ramp: raie ? R2.indigo : ramp('1c1830 322c48 504864 746a80 9a8e9a bcb0b0'), dither: .3, screen: 1 }, t: (tombe ? .36 : .58) - (raie ? .2 : 0) + (z > 24 - creux * .5 ? .18 : 0) - (u < 23 ? .2 : 0) };
   });
 }
 /** Le sol du noir : les mêmes pavés sourds d'un bout à l'autre. */

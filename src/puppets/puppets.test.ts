@@ -19,7 +19,7 @@ const VOULU: Record<PuppetKind, string> = {
   fils: 'fige leve_bras_deux ote_chapeau marche rame_sur_epaule tend_la_main',
   voisin: 'accoude cherche montre_du_doigt cache_yeux se_retire leve_lampe pose_affaires sonne frappe_trois ecoute baisse_tete', souffrant: 'bras_sur_yeux detourne regarde_oblige sursaut se_detend s_efface', lampe: 'portee posee levee deux_fois au_visage s_eteint',
   passeur: 'tas debout marche court leve leve_deux prend_lampe s_assoit_lit cuillere cuillere_arret tressaille tressaille_debout se_leve_penche_lampe frappe_deux front_porte grimpe tombe se_tourne_ventre rampe rampe_faible ne_bouge_plus se_penche prend_manteau se_retourne s_agenouille a_genoux recoit_main se_releve marche_main debout_main recoit_saut epaules epaules_marche epaules_court pose_a_terre cerfvolant s_assoit assis assis_enfant leve_les_yeux',
-  cerfvolant: 'pend vole tire file tombe',
+  cerfvolant: 'pend vole tire file tombe', marcheur: 'de_dos se_retourne face repart refuse leve_lampe montre_ombre s_assied assis dos_porte se_retourne_porte face_porte',
 };
 const TOUS = Object.keys(VOULU) as PuppetKind[], NEZ = 4, DT = 1 / 60;
 const naitre = (kind: PuppetKind, anim: string, o: Partial<Puppet> = {}): Puppet => ({ kind, anim, x: 200, z: 0, screenId: 'mur', scale: 1, facing: 1, animTime: 0, alpha: 1, eyes: 0, dread: 0, ...o });

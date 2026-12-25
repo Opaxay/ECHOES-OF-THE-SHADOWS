@@ -14,10 +14,10 @@ const FLAMMES = [['..o..', '..o..', '.ojo.', '.ojo.', 'ojbjo', 'ojbjo', '.ojo.']
 /** Trois instants d'une petite flamme, puis celle qui prend ou qui meurt. */
 export const FLAMME = FLAMMES.map(r => image(5, 7, (x, y) => TEINTES[r[y]![x]!] ?? null));
 const NUIT: RGB = [11, 8, 26];
-/** Du tas à la cloison : l'ombre au sol, un manteau qui s'étale. Debout, elle touche celle du voisin : c'est ce qui fait d'une rangée de gens un chemin. */
-export const TRAINE = [[8, 8], [14, 13], [21, 18], [27, 23], [27, 23.6]].map(([l, demi], k) => image(48, 27, (x, y) => {
-  const v = (26 - y) / 26, u = Math.abs(x - 23.5); if (26 - y > l!) return null;
-  return u < demi! * (.62 + .38 * Math.sin(Math.min(1, v * 1.5 + .14) * Math.PI)) + Math.sin(y * .9 + x * .15 + k) * 1.1 ? { c: NUIT } : null;
+/** De la cloison vers le tas : l'ombre au sol, un manteau qui s'étale. Debout, elle touche celle du voisin : c'est ce qui fait d'une rangée de gens un chemin. Elle s'arrête où commencent les affaires, qui sont devant. */
+export const TRAINE = [[5, 9], [10, 14], [15, 19], [20, 23], [20, 23.6]].map(([l, demi], k) => image(48, 20, (x, y) => {
+  const v = y / 20, u = Math.abs(x - 23.5); if (y < 20 - l!) return null;
+  return u < demi! * (.6 + .4 * Math.sin(Math.min(1, v * 1.5) * Math.PI / 2)) + Math.sin(y * .9 + x * .15 + k) * 1.1 ? { c: NUIT } : null;
 }, true));
 
 // ───── le registre géant : une double page, 46 × 32 ─────

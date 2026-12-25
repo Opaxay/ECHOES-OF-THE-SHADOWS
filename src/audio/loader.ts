@@ -24,7 +24,7 @@ async function bytes(path: string): Promise<ArrayBuffer> {
 }
 const PARALLEL = 5;
 /** Longs et sourds, plus rien au-dessus de 9 kHz (mesuré) : décodés à demi-fréquence, ils pèsent moitié moins en mémoire. */
-const SOFT = /\/(fond_(puits|lavoir|maison|dehors|toits|cour|arche|dortoir|fonderie|lampes|rond)|coquille|coals|four|moule_vide|mur_lampes|soupirail|bronze_slide|great_bell|bells_down|hum|crowd|danger_\w+|margelle|eau_noire|clapot|grille|gue|bassin|escalier|galerie|courant|conduit|fenetre|breche|drap_vent|faitage|canal_sec|sous_arche|ruelle)_\d+\.mp3$/;
+const SOFT = /\/(fond_(puits|lavoir|maison|dehors|toits|cour|arche|dortoir|fonderie|lampes|theatre|rond)|audience|coquille|coals|four|moule_vide|mur_lampes|soupirail|bronze_slide|great_bell|bells_down|hum|crowd|danger_\w+|margelle|eau_noire|clapot|grille|gue|bassin|escalier|galerie|courant|conduit|fenetre|breche|drap_vent|faitage|canal_sec|sous_arche|ruelle)_\d+\.mp3$/;
 
 export class Loader {
   private done = new Map<string, Clip | null>(); private jobs = new Map<string, Promise<Clip | null>>(); private queue: { path: string; go: () => void }[] = []; private busy = 0;

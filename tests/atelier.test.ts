@@ -33,6 +33,12 @@ describe('l\'atelier', { timeout: 60_000 }, () => {
     const p = start(), { w, r } = p; r.walkTo(232, 200); for (let i = 0; i < 4; i++) { expect(r.use('main')).toBe(true); r.wait(2); expect(['main_prise', 'lachee', 'fait_semblant']).toContain(p.elle()!.anim); expect(w.player.frozen).toBe(false); }
     expect(w.flags.derniere).toBeUndefined(); p.prendre(); r.wait(5); expect(w.flags.derniere).toBe(1); p.lacher(); p.prendre(); r.wait(3.4); expect(p.elle()!.anim).toBe('tient');
   });
+  it('d\'où que l\'on vienne au bord du lit, un même appui : on vient s\'agenouiller ; bouger en chemin suffit à renoncer', () => {
+    for (const [x, y] of [[214, 200], [223, 200], [250, 204], [262, 184], [292, 192]] as const) {
+      const p = start(), { w, r, input } = p; r.walkTo(x, y, { near: 2 }); input.injectAim(null); r.wait(.5); r.tap('use'); expect(r.until(() => p.elle()!.anim === 'main_prise', 1.6), `${x},${y}`).toBe(true); expect(Math.hypot(w.player.pos.x - P.genoux.x, w.player.pos.y - P.genoux.y)).toBeLessThan(3.1); r.wait(2.4); expect(w.player.anim).toBeNull();
+    }
+    const p = start(), { w, r, input } = p; r.walkTo(290, 196, { near: 2 }); expect(r.use('main')).toBe(true); r.wait(.4); input.injectMove({ x: 1, y: 0 }); r.wait(.8); input.injectMove({ x: 0, y: 0 }); expect(w.player.pos.x).toBeGreaterThan(290); expect(w.player.anim).toBeNull(); expect(p.elle()!.anim).toBe('fait_semblant');
+  });
   it('sa lampe s\'en va, la nôtre se cache : elle ouvre les yeux. On revient : elle dort', () => {
     const p = start(), { w, r } = p; r.walkTo(420, 226); r.press('veil', true); expect(r.until(() => p.elle()!.anim === 'ouvre_yeux', 30)).toBe(true); expect(r.until(() => p.elle()!.anim === 'ferme_yeux', 30)).toBe(true);
     expect(r.until(() => p.elle()!.anim === 'regarde', 30)).toBe(true); r.press('veil', false); r.walkTo(290, 196); r.wait(1); expect(['ferme_yeux', 'fait_semblant']).toContain(p.elle()!.anim); expect(w.flags.derniere).toBeUndefined();
@@ -62,9 +68,12 @@ describe('l\'atelier', { timeout: 60_000 }, () => {
   it('le cerf-volant reposé devant la porte la bouche ; on le reprend', () => {
     const p = start('main'), { r } = p; expect(r.pick('grand_cerfvolant')).toBe(true); r.wait(2); r.walkTo(150, 196); expect(r.place('grand_cerfvolant', 150, 172)).not.toBeNull(); r.wait(.2); expect(p.but('porte').enabled).toBe(false); expect(r.pick('grand_cerfvolant')).toBe(true); r.wait(.3); expect(p.sortir()).toBe(true);
   });
+  it('le cerf-volant pris, sans rien ranger ni viser : face à la porte, on l\'ouvre', () => {
+    const p = start('main'), { w, r, input } = p; expect(r.pick('grand_cerfvolant')).toBe(true); r.wait(2); expect(w.hand.item).toBeNull(); r.walkTo(150, 176, { near: 1 }); input.injectAim(null); input.injectMove({ x: 0, y: -1 }); r.wait(.6); input.injectMove({ x: 0, y: 0 }); r.wait(.4); r.tap('use'); expect(r.until(() => p.gone.length > 0, 8)).toBe(true);
+  });
   it('la cloche, le signe, la lanterne posée, n\'importe quand', () => {
     const p = start(), { w, r } = p; r.ring(); r.wait(2); expect(p.elle()!.anim).toMatch(/ferme_yeux|fait_semblant/); r.walkTo(420, 226); r.press('veil', true); expect(r.until(() => p.elle()!.anim === 'regarde', 60)).toBe(true); r.press('veil', false);
-    w.level.onSignal?.(w); expect(['cligne_tient', 'regarde']).toContain(p.elle()!.anim); r.wait(2); expect(r.putLantern(300, 200)).toBeLessThan(12); p.prendre(); r.wait(6); expect(w.flags.derniere).toBe(1); p.lacher(); r.ring(); r.wait(3); expect(w.player.frozen).toBe(false);
+    w.level.onSignal?.(w, w.player.pos); expect(['cligne_tient', 'regarde']).toContain(p.elle()!.anim); r.wait(2); expect(r.putLantern(300, 200)).toBeLessThan(12); p.prendre(); r.wait(6); expect(w.flags.derniere).toBe(1); p.lacher(); r.ring(); r.wait(3); expect(w.player.frozen).toBe(false);
   });
   it('« un appui » : il tient sans qu\'on garde la touche, et l\'appui suivant lâche', () => {
     const p = start(), { w, r, input } = p; input.latch = true; r.walkTo(232, 200); expect(r.use('main')).toBe(true); r.wait(8); expect(w.holding?.id).toBe('main'); expect(w.flags.derniere).toBe(1); r.tap('use'); expect(w.holding).toBeNull(); r.wait(1); expect(w.holding).toBeNull(); expect(w.player.anim).toBeNull();

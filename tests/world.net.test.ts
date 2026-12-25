@@ -7,7 +7,7 @@ import { rectPoly } from '../src/world/geom';
 import { createWorld } from '../src/world/index';
 import { quietAudio } from '../src/world/quiet';
 import { Robot } from '../src/world/robot';
-import { room } from './world.kit';
+import { play, room } from './world.kit';
 
 /** Un son que l'on peut réécouter : à chaque pas, ce que chaque boucle a reçu, le silence en cours, la musique. */
 function tape() {
@@ -29,6 +29,9 @@ function pair(o: { late?: number; first?: (w: World) => void; then?: (w: World) 
 }
 
 describe('passage sans noir', () => {
+  it('un lieu qui reprend le décor d\'un autre le demande sous son vrai nom, sinon le mur devient noir quand on en charge un troisième', () => {
+    const { world: w } = play({ room: { id: 'fond', art: { ...room().art, id: 'puits' } } }); expect(w.room.id).toBe('fond'); expect(w.scene().roomId).toBe('puits');
+  });
   it('pas une image perdue : la première image du nouveau lieu suit la dernière de l\'ancien, au pixel près', () => {
     const { world: w, robot: r, input, asked } = pair({ late: 0, first: q => { q.camera.focus = { x: 700, y: 135 }; q.camera.snap(); } }); expect(asked).toEqual(['lavoir']); input.injectMove({ x: 1, y: 0 });
     const shots: { room: string; x: number; kid: number; anim: number; fade: number; flash: number; vig: number; motes: number[]; time: number }[] = [];

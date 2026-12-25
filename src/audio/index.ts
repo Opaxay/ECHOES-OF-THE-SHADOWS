@@ -15,6 +15,7 @@ import { Music } from './music';
 import { Held } from './note';
 import { PLACE_OF, PLACES, THEME, whereIs, type BedId, type PlaceId } from './places';
 import { Voices } from './voices';
+import { TRACKS } from './tracks';
 
 const RATE = 44100;
 /** ordre d'arrivée : ce que la main déclenche d'abord, le reste ensuite, les fonds avec leur lieu */
@@ -36,7 +37,7 @@ export function createAudio(ctx?: BaseAudioContext): Studio {
   /** Un incident sonore se signale une fois et n'interrompt rien. */
   let grumbled = false; const safe = (f: () => void) => { try { f(); } catch (e) { if (!grumbled) { grumbled = true; console.warn('son :', e); } } };
   const volumes = () => { if (!g) return; const t = g.now, { master, music: m, sfx } = want.vol; glide(g.master.gain, clamp(master, 0, 1) ** 1.7, .12, t); glide(g.musicVol.gain, clamp(m, 0, 1) ** 1.7, .12, t); glide(g.sfxVol.gain, clamp(sfx, 0, 1) ** 1.7, .12, t); };
-  const settle = (p: PlaceId, bare = false, slide = false) => { want.place = p; want.bare = bare; if (voices) voices.giant = null; if (!g) { for (const f of localFiles(p)) void loader.load(f); return; } void g.setSpace(p, slide ? 4 : 1.2); loops!.setPlace(p); air!.setPlace(p, bare, slide); if (!slide) music!.expect(want.music === 'menu' ? 'menu' : THEME[p]); };
+  const settle = (p: PlaceId, bare = false, slide = false, theme: MusicId = THEME[p]) => { want.place = p; want.bare = bare; if (voices) voices.giant = null; if (!g) { for (const f of localFiles(p)) void loader.load(f); return; } void g.setSpace(p, slide ? 4 : 1.2); loops!.setPlace(p); air!.setPlace(p, bare, slide); if (!slide) music!.expect(want.music === 'menu' ? 'menu' : theme); };
 
   const hush = (s: Silence | null, back: number) => {
     want.hush = s; if (!g) return; if (!s) { g.reopen(back, voices!.hush(null, back)); loops!.hush(Math.min(back, .6)); return; }
@@ -63,7 +64,7 @@ export function createAudio(ctx?: BaseAudioContext): Studio {
     music(id, fade) { want.music = id; if (id === 'menu') { want.told = false; if (want.hush) safe(() => hush(null, .5)); } const p = PLACE_OF[id]; if (p && !want.told) safe(() => settle(p)); safe(() => { music?.play(id, fade); if (air) air.alone = id === 'generique'; }); },
     musicReady(id) { safe(() => music?.expect(id)); }, musicTime() { return music?.time ?? null; }, musicPart(n) { want.part = n; safe(() => music?.part(n)); },
     pause(v) { want.paused = v; safe(() => { music?.pause(v); if (loops) loops.paused = v; }); },
-    place(level) { const p = whereIs(level); if (p) { want.told = true; safe(() => settle(p.place, p.bare, p.slide)); } if (want.hush && !p?.slide) safe(() => hush(null, .5)); },
+    place(level) { const p = whereIs(level); if (p) { want.told = true; /* un lieu qui emprunte son air attend tout de même son propre morceau */ safe(() => settle(p.place, p.bare, p.slide, Object.hasOwn(TRACKS, level) ? level as MusicId : undefined)); } if (want.hush && !p?.slide) safe(() => hush(null, .5)); },
     helm(k) { want.helm = clamp(k, 0, 1); safe(() => g?.setHelm(want.helm)); },
     tension(v, from) { want.tension = clamp(v, 0, 1); if (danger) danger.from = from ?? null; },
     hush(s, back = 1.5) { safe(() => hush(s, Math.max(0, back))); },

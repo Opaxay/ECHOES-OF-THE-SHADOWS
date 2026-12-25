@@ -174,7 +174,9 @@ export type PuppetKind = 'chien' | 'enfant' | 'mere' | 'gisant' | 'eteigneur' | 
   /** épisode 5 : une petite fille couchée. `facing` : le côté de sa tête ; `forme` 1 : sans le lit */
   | 'derniere' | 'porteur' | 'garcon' | 'ancien'
   /** l'ombre du grand cerf-volant, qui s'envole seule. Origine : le noeud du fil, en l'air ; `lookAt` : l'autre bout du fil ; `patron` : sa forme au départ */
-  | 'cerfvolant';
+  | 'cerfvolant'
+  /** épisode 6 : les gens de la rue (`forme` 10 à 19), de dos, et qui se retournent pour de vrai */
+  | 'marcheur';
 export interface PuppetPose { [joint: string]: number }
 export interface Puppet {
   kind: PuppetKind;
@@ -228,6 +230,7 @@ export interface Sonar {
 }
 
 export interface Scene {
+  /** nom du DÉCOR (RoomArt.id), pas du lieu : deux lieux peuvent partager les mêmes images */
   roomId: string;
   cam: Vec2;                   // coin haut-gauche, en px monde (peut être fractionnaire, le rendu arrondit)
   time: number;
@@ -336,7 +339,10 @@ export type SfxId =
   // la plume et le grand livre : trait (1-4 bref, 5-9 moyen, 10-12 long), encrier, goutte sur la feuille, bec qui appuie, plume qui tombe ; page déchirée (1 elle résiste, 2 elle reprend, 3 elle vient), page tournée, livre soulevé. À jouer avec `dry`
   | 'plume_trait' | 'plume_trempe' | 'plume_goutte' | 'plume_gratte' | 'plume_tombe' | 'page_dechire' | 'page_tourne' | 'livre_leve'
   // le plein soleil (src/world/jour.ts) : il pâlit (boucle : `gain` et `rate` suivent le danger), il se défait en cendre claire, il revient à l'ombre
-  | 'sun_pale' | 'sun_fade' | 'sun_wake';
+  | 'sun_pale' | 'sun_fade' | 'sun_wake'
+  // le théâtre : une salle qui applaudit (boucle), sa vraie fin, une paire de mains ; cent vingt personnes qui se taisent (boucle), quelqu'un qui tousse ; strapontin qui se relève ;
+  // rideau de velours (touche le plancher à .78 s ; remonte en 1,25 s) ; la souffleuse : elle inspire, puis à 1 s tout l'air s'en va jusqu'à 2,9 s
+  | 'applause' | 'applause_end' | 'clap' | 'audience' | 'audience_cough' | 'seat_up' | 'curtain_fall' | 'curtain_rise' | 'prompter_breath';
 /**
  * SILENCE VOULU : le monde se coupe pour faire ressentir. `depth` 1 = plus rien du tout. `fade` en s, 0 = coupure nette, queue de réverbération comprise.
  * `keep` : ce qui reste audible ; 'corps' = pas, manteau, anse de la lanterne, gestes des mains.

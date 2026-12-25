@@ -6,7 +6,7 @@ import type { DrawSprite, Puppet, SfxId, Vec2 } from '../core/types';
 import { attache } from '../puppets';
 import type { Level, Ronde, RondeDef, Script, World } from './api';
 import { ALLURE, PENCHE } from './grenier.allure';
-import { PAGE, PAGE_LUEUR, TRAINE } from './grenier.dessins';
+import { FLAMME, PAGE_LUEUR, TRAINE } from './grenier.dessins';
 import { Vague } from './grenier.rangs';
 import { GRENIER, LIGNE, place, PLAN as P } from './grenier.room';
 
@@ -21,7 +21,7 @@ const EGAREES = [4, 7];
 /** Son chemin : d'un bout à l'autre avec un arrêt devant le plus petit, un autre devant lui, puis le retour. */
 const CHEMIN: Vec2[] = [{ x: 18, y: LIGNE }, { x: P.lutrin.x, y: LIGNE }, place(N), { x: 18, y: LIGNE }], AU_BOUT = 2;
 /** L'escalier n'est plus là ; il le monte quand même. */
-const MONTEE: Vec2[] = [place(N), { x: P.mezza.x0 + 80, y: A + 9 }, { x: P.est - 6, y: A + 9 }, { x: P.est - 14, y: A - 42 }, { x: SEUIL.x, y: P.mezza.y0 + 4 }];
+const MONTEE: Vec2[] = [place(N), { x: P.mezza.marche - 3, y: A + 9 }, { x: P.est - 6, y: A + 9 }, { x: P.est - 14, y: A - 42 }, { x: SEUIL.x, y: P.mezza.y0 + 4 }];
 /** s : combien de temps il lui tend les mains ; ce que dure la montée */
 const PATIENCE = 7, SOULEVE = 1.8;
 const borne = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), doux = (v: number) => v * v * (3 - 2 * v);
@@ -30,7 +30,7 @@ type Etat = 'couche' | 'remue' | 'leve' | 'regarde' | 'tend' | 'souleve' | 'reco
 export default function grenier(): Level {
   let w!: World, vague!: Vague, ronde: Ronde | null = null, t = 0, attente = 0;
   let page = 0, lueur: DrawSprite | null = null, vue = false, froisse = 0, passee = false;
-  let lui!: Puppet, etat: Etat = 'couche', depuis = 0, trace: DrawSprite | null = null, porte = false;
+  let lui!: Puppet, etat: Etat = 'couche', depuis = 0, trace: DrawSprite[] = [], porte = false;
   const son = (id: SfxId, at: Vec2, gain = 1, rate = 1) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); };
   const flag = (id: string) => (w.flags['grenier_' + id] ?? 0) > 0;
 
@@ -79,8 +79,8 @@ export default function grenier(): Level {
   function devenir(e: Etat, anim: string, at = 0) { etat = e; depuis = 0; lui.anim = anim; lui.animTime = at; }
   function veiller(dt: number) {
     depuis += dt; const r = ronde, q = place(N), d = r ? Math.hypot(r.at.x - q.x, r.at.y - q.y) : 999, clair = r ? r.power : 0, sa = eveil(N), la = clair > .4 && d < 92;
-    const vu = vague.tous !== null ? 1 : clair * borne((190 - d) / 80); lui.alpha = etat === 'couche' ? vu * .9 : Math.max(vu, .92); if (r) lui.lookAt = { x: r.at.x, z: r.pos.z };
-    if (etat === 'couche') { if (la && sa === 1) { devenir('leve', 'se_leve'); son('rise', S.haut!, .7, .8); } else if (la && sa > 0 && d < 60 && depuis > 3) devenir('remue', 'se_leve'); }
+    const vu = vague.tous !== null ? 1 : clair * borne((190 - d) / 80); lui.alpha = etat === 'couche' ? vu * .9 : 1; if (r) lui.lookAt = { x: r.at.x, z: r.pos.z };
+    if (etat === 'couche') { if (la && sa === 1) { devenir('leve', 'se_leve'); son('sheet_off', S.haut!, .4, .7); } else if (la && sa > 0 && d < 60 && depuis > 3) devenir('remue', 'se_leve'); }
     else if (etat === 'remue') { if (depuis > .44 && lui.anim === 'se_leve') { lui.anim = 'se_recouche'; lui.animTime = 1.15; } if (depuis > 1.4) devenir('couche', 'couche'); }
     else if (etat === 'leve') { if (depuis > 1.2) devenir('regarde', 'regarde'); }
     else if (etat === 'regarde') {
@@ -91,7 +91,8 @@ export default function grenier(): Level {
     const mains = w.hotspots.find(h => h.id === 'mains')!; mains.enabled = etat === 'tend' && depuis > .62;
     const p = w.player; if (mains.enabled && !p.frozen && Math.abs(p.pos.x - LUI) < 13 && p.pos.y < A + 18 && w.input.move.y < -.3) monter();
     // du tas à la cloison, comme pour les autres
-    w.extraSprites = w.extraSprites.filter(s => s !== trace); const k = etat === 'couche' ? 0 : etat === 'recouche' ? 1 - depuis / 1.8 : etat === 'remue' ? .2 : etat === 'leve' ? depuis / 1.2 : 1; trace = k > .05 ? { frame: TRAINE[Math.min(4, Math.floor(doux(borne(k * 1.6)) * 5))]!, x: LUI, y: A + 1 } : null; if (trace) w.extraSprites.push(trace);
+    w.extraSprites = w.extraSprites.filter(s => !trace.includes(s)); const k = etat === 'couche' ? 0 : etat === 'recouche' ? 1 - depuis / 1.8 : etat === 'remue' ? .2 : etat === 'leve' ? depuis / 1.2 : 1; trace = [];
+    if (k > .05) { trace.push({ frame: TRAINE[Math.min(4, Math.floor(doux(borne(k * 1.6)) * 5))]!, x: LUI, y: A + 1 }, { frame: k < .4 ? FLAMME[3]! : FLAMME[Math.floor(t * 9) % 3]!, x: q.x, y: q.y + .5, z: 9 }); w.extraSprites.push(...trace); }
   }
   /** il a déjà tendu les mains à ce passage */
   let lasse = false;
@@ -111,13 +112,15 @@ export default function grenier(): Level {
   const SOL_HAUT = { x: P.mezza.x0 + 2, y: P.mezza.y0 + 2, w: P.est - P.mezza.x0 - 4, h: A - P.mezza.y0 - 3 };
   /** Il se remet en marche, monte par où l'on montait, et sa lampe passe au-dessus des cloisons : une fois, une seule, elle porte jusqu'au pignon. */
   function* partirDeHaut(): Script {
-    const def: RondeDef = { id: 'veille', path: MONTEE, ...ALLURE, radius: 250, relief: true, from: 0, bell: false, loop: false, prints: false, pauses: [{ at: 3, seconds: 3.4 }], onEnd: () => { porte = true; } };
+    const def: RondeDef = { id: 'veille', path: MONTEE, ...ALLURE, radius: 250, relief: true, from: 0, bell: false, loop: false, prints: false, pauses: [{ at: 3, seconds: 6.5 }], onEnd: () => { porte = true; } };
     const r = ronde = w.ronde(def); devenir('regarde', 'regarde'); let vu = false;
     while (!porte) {
       const k = borne((r.at.x - MONTEE[1]!.x) / (MONTEE[2]!.x - MONTEE[1]!.x)), haut = r.travelled > 40 ? r.at.y < A ? 1 : k : 0; def.height = ALLURE.height + HAUT * haut; def.radius = 250 + 340 * doux(haut);
-      if (!vu && haut > .55) { vu = true; vague.tous = 0; w.camera.focus = { x: 560, y: 356 }; w.audio.sfx('gasp', { gain: .5, rate: .82 }); } yield 0;
+      if (!vu && haut > .55) { vu = true; vague.tous = 0; w.camera.focus = { x: 560, y: 356 }; w.audio.sfx('gasp', { gain: .5, rate: .82 }); }
+      // d'abord ceux d'à côté, puis on lève les yeux jusqu'au pignon
+      if (vague.tous !== null && vague.tous > 3.2) w.camera.focus = { x: 380, y: Math.max(136, 356 - (vague.tous - 3.2) * 70) }; yield 0;
     }
-    son('door_open', { x: SEUIL.x, y: P.mezza.y0 }, .35, .7); yield 2.6; w.camera.focus = null;
+    son('door_open', { x: SEUIL.x, y: P.mezza.y0 }, .35, .7); yield 2.2; w.camera.focus = null;
   }
 
   return {
@@ -131,10 +134,10 @@ export default function grenier(): Level {
       t += dt; const p = w.player; if (!ronde && (p.pos.x > 74 || (attente += dt) > 7)) partir();
       if (ronde) vague.update(dt, ronde); porter(); lire(dt); veiller(dt);
       // une étoffe qui se déplie, de temps en temps : ils sont trop nombreux pour qu'on les entende un par un
-      const debout = vague.gens.find(g => g.rang === 0 && g.k > .2 && g.k < .5); if (debout && t - froisse > 2.3) { froisse = t; son('cape', { x: debout.x, y: A }, .22, .7 + (debout.n % 4) * .07); }
+      const debout = vague.gens.find(g => g.rang === 0 && g.k > .2 && g.k < .5); if (debout && t - froisse > 2.3) { froisse = t; son('rise', { x: debout.x, y: A }, .24, .66 + (debout.n % 4) * .06); }
       if (!flag('vague') && passee) { w.flags.grenier_vague = 1; garder('vague'); }
       if (!flag('rangs') && EGAREES.every(n => eveil(n) === 1)) { w.flags.grenier_rangs = 1; garder('rangs'); }
-      if (!flag('est') && p.pos.x > P.bande.x1 + 12 && !p.z && !p.frozen) { w.flags.grenier_est = 1; garder('est'); }
+      if (!flag('est') && p.pos.x > P.bande.x1 + 3 && !p.z && !p.frozen) { w.flags.grenier_est = 1; garder('est'); }
       if (porte && p.z > 0 && Math.abs(p.pos.x - SEUIL.x) < SEUIL.demi && p.pos.y < P.mezza.y0 + 6 && w.input.move.y < -.2) { porte = false; w.goto('atelier', 'start'); }
     },
     onUse(_w: World, id: string) { if (id === 'mains') monter(); },

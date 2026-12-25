@@ -27,7 +27,9 @@ const K = { coup: 2.6, silence: 8, pas: 26, souffle: 170, bref: .9 };
 const loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export default function atelier(): Level {
-  let w!: World, elle!: Petite, fil!: Fil, porte!: Porte, bras!: Bras, lui: Ronde | null = null, cerf: PlacedObject | null = null, bobine: PlacedObject | null = null, bref = 0, parti = false, assis = 0, tinte = 0;
+  /** il vient s'agenouiller ; s passées à genoux ; ce qu'il y reste encore après un simple appui */
+  let vient = false, genou = 0, bref = 0;
+  let w!: World, elle!: Petite, fil!: Fil, porte!: Porte, bras!: Bras, lui: Ronde | null = null, cerf: PlacedObject | null = null, bobine: PlacedObject | null = null, parti = false, assis = 0, tinte = 0;
   /** ce qui se passe une fois qu'elle dort : silence, il se lève, elle appelle, il revient ; puis plus rien ne bouge */
   let nuit: 'non' | 'silence' | 'part' | 'appel' | 'reste' | 'vide' = 'non', t = 0, la: Vec2 = { x: 0, y: 0 };
   /** le cerf-volant au bout de son fil : écart et vitesse, px */
@@ -82,13 +84,20 @@ export default function atelier(): Level {
     yield* pendant(Math.max(.3, loin(de, p.pos) / 130), k => { b.pos = { x: de.x + (p.pos.x - de.x) * k, y: de.y + (p.pos.y + 2 - de.y) * k, z: 0 }; b.yaw = Math.floor(k * 20) % 16; }); w.removeObject(b.uid); const i = p.bag.indexOf(null); if (i >= 0) p.bag[i] = 'bobine'; son('item_take', p.pos, .7);
   }
 
+  /** Le fil enroulé, tout rentre au sac : les mains libres, on ouvre la porte au lieu de la boucher. */
+  function* ranger(b: PlacedObject | null): Script { if (b) yield* enrouler(b); yield .5; const m = (w as unknown as { hand: { item: string | null; stow(): boolean } }).hand; if (m.item === 'grand_cerfvolant') m.stow(); }
+
   // ───── le chevet ─────
-  /** À genoux sur le tapis usé, à la place de quelqu'un. */
-  function* glisser(): Script { const p = w.player, de = { ...p.pos }; yield* pendant(.3, k => { if (!w.holding && !bref) return; p.pos.x = de.x + (P.genoux.x - de.x) * k; p.pos.y = de.y + (P.genoux.y - de.y) * k; p.facing = 'e'; }); }
+  /** On vient au bord du lit, sur le tapis usé, à la place de quelqu'un ; puis à genoux. Changer d'avis en chemin suffit. */
+  function* venir(): Script {
+    const p = w.player, de = { ...p.pos }, g = P.genoux, d = loin(de, g); vient = true;
+    if (d > 3) { p.anim = 'walk'; p.facing = Math.abs(g.x - de.x) > Math.abs(g.y - de.y) ? (g.x > de.x ? 'e' : 'w') : g.y > de.y ? 's' : 'n'; yield* pendant(d / 62, k => { if (!w.holding && bouge()) vient = false; if (vient) { p.pos.x = de.x + (g.x - de.x) * k; p.pos.y = de.y + (g.y - de.y) * k; } }); }
+    p.anim = null; if (!vient) return; vient = false; p.facing = 'e'; genou = 0; if (!w.holding) bref = K.bref; elle.prendre(); son('step_cloth', lit, .35);
+  }
   function* relever(): Script { const p = w.player; p.anim = 'rise'; for (let s = 0; s < .5 && !bouge(); s += 1 / 60) yield 0; if (p.anim === 'rise') p.anim = null; }
   function lacher() { bref = 0; elle.lacher(); w.run(relever()); }
   function tenir(dt: number) {
-    const p = w.player; if (w.holding) { bref = 0; p.facing = 'e'; } else if (bref > 0) { p.anim = 'kneel'; if ((bref -= dt) <= 0 || bouge()) lacher(); }
+    const p = w.player; if (vient) return; if (w.holding) { bref = 0; genou += dt; p.facing = 'e'; } else if (bref > 0) { p.anim = 'kneel'; if ((bref -= dt) <= 0 || bouge()) lacher(); }
     // un coup, un seul, dans notre dos. Elle l'a entendu aussi
     if (elle.etat === 'tient' && elle.calme > K.coup && !w.flags.dos_camp) { w.behind('camp', { knocks: 1, at: P.dos }); w.run((function* (): Script { yield 1.1; elle.serrer(); })()); }
   }
@@ -120,11 +129,11 @@ export default function atelier(): Level {
   return {
     id: 'atelier', room: ATELIER, echoes: [],
     init(world, cp) {
-      w = world; const p = w.player, f = w.flags, dort = cp === 'sommeil', donne = dort || cp === 'main', a = (id: 'grand_cerfvolant' | 'bobine') => p.bag.includes(id); if (!donne) { p.bag = [null, null, null, null]; delete f.derniere; delete f.dos_camp; }
+      w = world; const p = w.player, f = w.flags, dort = cp === 'sommeil', donne = dort || cp === 'main', a = (id: 'grand_cerfvolant' | 'bobine') => p.bag.includes(id); if (!donne) { w.unload(true); delete f.derniere; delete f.dos_camp; }
       p.pos = { ...(S[cp] ?? S.start!) }; p.facing = donne ? 'e' : 'n'; w.camera.bounds = { x: 0, y: 0, w: P.w, h: P.h }; vol.haut = donne ? 0 : P.cerf.haut;
       if (!a('grand_cerfvolant')) cerf = w.addObject('grand_cerfvolant', { ...P.cerf, z: vol.haut }, 0, 0, { pickable: donne }); if (!a('bobine')) bobine = w.addObject('bobine', donne ? { ...P.roule, z: 0 } : { x: P.crochets[1]!.x + 1, y: P.lit.y1 - 4, z: P.lit.z + 1 }, 4, 0, { pickable: donne });
       if (bobine && !donne) bobine.castsShadow = false; // posée là, son ombre tomberait pile sur la main qui la tient
-      w.hotspots.push({ id: 'main', x: 252, y: 180, r: 34, enabled: true, hint: true, hold: 'kneel' }, { id: 'cerf', x: P.cerf.x, y: P.cerf.y + 4, r: 34, enabled: !donne }, { id: 'porte', x: P.porte.x, y: P.mur + 6, r: 34, enabled: false });
+      w.hotspots.push({ id: 'main', x: 250, y: 180, r: 52, enabled: true, hint: true, hold: 'kneel' }, { id: 'cerf', x: P.cerf.x, y: P.cerf.y + 4, r: 34, enabled: !donne }, { id: 'porte', x: P.porte.x, y: P.mur + 6, r: 34, enabled: false });
       elle = new Petite(w, { donne, dort }, { donne: rendre, dort: dormir }); fil = new Fil(w, !donne, !!cerf && !!bobine); porte = new Porte(w); bras = new Bras(w); if (dort) { nuit = 'reste'; rester([ALLER[1]!, ALLER[0]!], 30); } else ronde();
       w.audio.music('atelier', 5);
     },
@@ -136,12 +145,12 @@ export default function atelier(): Level {
       const libre = elle.donne && degagee(), q = point('porte'); if (libre && !q.enabled && !w.flags.dos_camp && !elle.tenue) w.behind('camp', { knocks: 1 }); q.enabled = libre;
     },
     onUse(_, id) {
-      if (id === 'main') { bref = K.bref; w.player.anim = null; w.run(glisser()); elle.prendre(); son('step_cloth', lit, .35); }
+      if (id === 'main') { if (!vient) w.run(venir()); }
       else if (id === 'cerf') tirer(); else if (id === 'porte' && !parti) w.run(sortir());
     },
-    onRelease(_, id, s) { if (id !== 'main') return; if (s < K.bref && !bouge()) bref = K.bref - s; else lacher(); },
+    onRelease(_, id) { if (id !== 'main' || vient) return; if (genou < K.bref && !bouge()) bref = K.bref - genou; else lacher(); },
     onPick(_, o) {
-      if (o === cerf) { cerf = null; w.sketch('cerfvolant_pas_fini'); fil.ramasser(); if (bobine) { const b = bobine; bobine = null; w.run(enrouler(b)); } }
+      if (o === cerf) { cerf = null; w.sketch('cerfvolant_pas_fini'); fil.ramasser(); const b = bobine; bobine = null; w.run(ranger(b)); }
       else if (o === bobine) { bobine = null; fil.ramasser(); }
     },
     onBell() { if (elle.dort && nuit === 'reste') w.run(appeler()); else elle.sursauter(); },

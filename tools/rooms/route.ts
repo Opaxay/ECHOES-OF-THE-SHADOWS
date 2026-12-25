@@ -1,7 +1,7 @@
 /** Peintre de LA ROUTE. Cotes : src/levels/route.room.ts. Pinceaux communs : plaine.ts. Quatre plis peints dans une seule image ; au-dessus de chaque crête le décor est percé, et l'on y voit le ciel. */
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CHOSES_AU_SOL, chose, crete, foyer, LARGE, PASSANTS, type Pli, PLIS, pli, rives, TAILLE, VIVANTS as V } from '../../src/levels/route.room';
+import { BATTANT, CHOSES_AU_SOL, chose, crete, foyer, LARGE, PASSANTS, type Pli, PLIS, pli, rives, TAILLE, VIVANTS as V } from '../../src/levels/route.room';
 import type { Pixels } from '../../src/core/types';
 import { Painter, type Rng, ramp, rng, savePng, saveSurface } from '../paint/kit';
 import { BRUME, brins, ciel, debout, decouper, dedans, enMarche, herbe, lisere, lointain, MORTE, naitre, Nuit, pres } from './plaine';
@@ -73,6 +73,8 @@ export function peindreRoute() {
   // ceux qui bougeront laissent du vert sous leur ombre, et rien dans le masque
   const mobiles = [V.lampe1, V.banc1, V.lampe2, ...V.bancs].map((q, i) => { const p = i < 2 ? pli('faille') : pli('arbre'); return { q, p, e: i < 2 ? 1 : TAILLE }; });
   for (const { q, p, e } of mobiles) { const c = decouper(naitre('voisin', q.f, 1.25 * e, 'ecoute')); nuit.couche(foyer(p), q.x, q.y, c.h, 30, dedans(c), dansPli(p), nuit.mobile); }
+  V.portes.forEach((q, i) => { const b = BATTANT[i]!; nuit.couche(foyer(pli('champ')), q.x, q.y, b.z + b.h, 17, u => Math.abs(u) <= b.w / 2, undefined, nuit.mobile); });
+  { const g = decouper(naitre('eteigneur', 0, 1.2, 'debout')); nuit.couche(foyer(pli('champ')), V.geant.x, V.geant.y, g.h, 40, dedans(g), dansPli(pli('champ')), nuit.mobile); }
   // 2. le sol
   for (const p of PLIS) {
     const haut = (x: number) => crete(p, x), R = rng(100 + p.graine), dans = (x: number, y: number) => { const r = rives(p, x | 0); return !r || y < r.n || y >= r.s; };

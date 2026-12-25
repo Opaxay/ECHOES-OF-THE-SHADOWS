@@ -13,8 +13,8 @@ export const PLAN = {
   /** qui dort où : le premier, l'écart, combien */ rang: { x0: 56, pas: PAS, n: 15 },
   /** au sud de la cloison : bande sans plancher, banquette, affaires, lampes, allée */
   bande: { x0: 122, x1: 690, y0: A + 1, y1: A + 27 }, banc: { x0: 44, x1: 690, y0: A + 27, y1: A + 45, h: 5 }, tas: A + 34, /** la place d'une lampe : tant à droite, tant devant */ place: { x: 24, y: 36 }, allee: { y0: A + 78, y1: A + 118 },
-  /** là où l'allée s'est effondrée : on voit le lavoir, très loin dessous */ trou: { x0: 432, x1: 690, y0: A + 45, y1: 690 },
-  /** la mezzanine, et lui, tout seul à son pied */ mezza: { x0: 716, x1: 868, y0: A - 88, z: 75, porte: { x: 806, demi: 15, h: 52 } }, porteur: { x: 772, y: A + 34 },
+  /** là où l'allée s'est effondrée : on voit le lavoir, très loin dessous */ trou: { x0: 446, x1: 684, y0: A + 45, y1: 690 },
+  /** la mezzanine, et lui, tout seul à son pied */ mezza: { x0: 716, x1: 868, y0: A - 88, z: 75, /** où commençait l'escalier qu'on a ôté */ marche: 798, porte: { x: 806, demi: 15, h: 52 } }, porteur: { x: 772, y: A + 34 },
   /** le registre ouvert : son pied, et la hauteur du bas de la page */ lutrin: { x: 322, y: A + 86, page: 26 },
 } as const;
 const P = PLAN, box = (x0: number, y0: number, x1: number, y1: number): Vec2[] => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
@@ -46,6 +46,7 @@ export const GRENIER: RoomDef = {
     box(P.lutrin.x - 15, P.lutrin.y - 5, P.lutrin.x + 15, P.lutrin.y + 2), box(P.porteur.x - 18, P.porteur.y - 3, P.porteur.x + 18, P.porteur.y + 5),
   ],
   voids: [box(P.bande.x0, P.bande.y0, P.bande.x1, P.bande.y1), ...TROU],
+  profond: true,
   ambience: { ambient: [.24, .24, .4], ambientGround: [.21, .21, .36], sunDir: { x: -.3, y: .2, z: .93 }, sunColor: [.34, .46, .66], fog: [.13, .14, .27], fogAmount: .16, shafts: [], echo: 0 },
   lights: [],
   spawn: { start: { x: 30, y: P.a + 98 }, vague: { x: 96, y: P.a + 98 }, rangs: { x: 250, y: P.a + 98 }, est: { x: 726, y: P.a + 92 }, haut: { x: P.porteur.x, y: P.a - 14 } },

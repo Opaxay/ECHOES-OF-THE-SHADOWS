@@ -58,16 +58,16 @@ export const chose = (id: typeof CHOSES_AU_SOL[number]['id']) => { const c = CHO
 // ───────────────────────── CEUX QU'ON APPELLE ─────────────────────────
 const la = (id: PliId, x: number, y: number): Vec2 => { const p = pli(id); return { x: p.x + x, y: p.y + y }; };
 export const VIVANTS = {
-  lampe1: { ...la('faille', 326, 180), f: 11 }, banc1: { ...la('faille', 226, 176), f: 13 },
+  lampe1: { ...la('faille', 356, 178), f: 11 }, banc1: { ...la('faille', 284, 174), f: 13 },
   lampe2: { ...la('arbre', 462, 150), f: 19 },
-  bancs: [{ ...la('arbre', 304, 150), f: 14 }, { ...la('arbre', 327, 146), f: 13 }, { ...la('arbre', 351, 149), f: 11 }, { ...la('arbre', 375, 145), f: 10 }, { ...la('arbre', 399, 150), f: 18 }],
+  bancs: [{ ...la('arbre', 304, 150), f: 14 }, { ...la('arbre', 327, 146), f: 13 }, { ...la('arbre', 351, 149), f: 16 }, { ...la('arbre', 375, 145), f: 10 }, { ...la('arbre', 399, 150), f: 18 }],
   geant: la('champ', 276, 216),
   portes: [-34, 0, 34].map((u, i) => ({ ...la('champ', 762 + u, 141), f: [13, 16, 11][i]! })),
 } as const;
 /** Au troisième pli, tout le monde est un peu plus petit : leurs ombres s'arrêtent avant l'autre rive. */
 export const TAILLE = .86;
-/** Un battant : largeur, hauteur, et à combien du sol il pend dans le dos de celui qui le porte. */
-export const BATTANT = { w: 34, h: 70 };
+/** Les battants portés sur le dos : largeur, hauteur, et à combien du sol ils pendent. Entre deux, un doigt de lumière. */
+export const BATTANT = [{ w: 31, h: 51, z: 5 }, { w: 33, h: 54, z: 3 }, { w: 30, h: 49, z: 7 }] as const;
 
 // ───────────────────────── LES FAILLES ─────────────────────────
 /** Le bord nord et le bord sud d'une rivière de brume, à cet x local. null : il n'y en a pas. */

@@ -78,8 +78,8 @@ for (const [x, z, l] of [[214, 160, 60], [522, 190, 84], [560, 120, 50]] as cons
 
 // ───── la porte de la plaine : ses vantaux sont ouverts depuis si longtemps que le sable les tient ─────
 d.bandeau(A.x - A.demi - 17, A.x + A.demi + 17, N + 3, 1, A.clef + 17, M.taille, arc, 16, (x, z) => (z <= A.z ? (x < A.x ? 100 : 0) + z / 17 : Math.atan2(z - A.z, x + .5 - A.x) / Math.PI * 11 + 200), 31, .55);
-/** épaisseur du mur vue dans l'ouverture : à droite seulement, la vue est à l'est de l'axe */
-const joue = (x: number) => (x > A.x ? 9 : 3);
+/** épaisseur du mur vue dans l'ouverture : surtout à droite, on regarde depuis l'est de l'axe */
+const joue = (x: number) => 3 + 6 * smooth(A.x - 24, A.x + 30, x);
 for (let z = 3; z < A.clef; z++) for (let x = A.x - A.demi; x < A.x + A.demi; x++) { const e = -arc(x, z), est = x > A.x; if (e >= 0 && e < joue(x)) d.put(x, N - z, M.taille, .3 + (est ? .16 : -.1) - (z % 17 === 0 ? .14 : 0) - e * .012, est ? -.7 : .7, 0, z); }
 /** rabattu contre le mur, de trois quarts */
 const vantail = (x0: number, l: number, s: 1 | -1) => {
@@ -113,6 +113,16 @@ C.x.forEach((x, i) => {
 {
   const { x, y, z } = P.bobine; for (let v = y - 5; v < y + 6; v++) for (let i = -9; i <= 9; i++) if (Math.hypot(i / 9, (v - y) / 5) < 1) d.shade(x + i, v, .55);
   d.box(x - 5, x + 5, y - 3, y + 4, 0, z, m.vieux, { t: .5, seed: 19, vert: true, topT: .66 });
+}
+
+// ───── les rails de la cloche : deux fers dans la pierre, une butée à chaque bout, un sabot à chaque place ─────
+{
+  const { x0, x1, ecart } = P.rails, y = P.cloche.y;
+  for (const s of [-1, 1]) for (let x = x0; x <= x1; x++) {
+    const v = Math.round(y + s * ecart), joint = (x - x0) % 58 < 1; for (const [k, t] of [[-1, .28], [0, .74], [1, .5], [2, .16]] as const) d.put(x, v + k, k === 0 || k === 1 ? M.fer : m.dalle, joint ? .12 : t + (noise(x * .13, s, 4) - .5) * .3 * (k === 0 ? 1 : .3), 0, k === 1 ? -.3 : .1, 0);
+    if (P.cloche.crans.some(c => Math.abs(Math.abs(x - c) - 15) < 5)) d.shade(x, v - 1, .8);
+  }
+  for (const x of [x0 - 3, x1]) d.box(x, x + 4, y - 14, y + 14, 0, 5, m.vieux, { t: .5, seed: x });
 }
 
 // ───── le pupitre et ses registres ─────

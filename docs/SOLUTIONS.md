@@ -185,6 +185,17 @@ N = 152, le mur. Places de la lampe posée ; ce qui compte est la flamme, 6 px p
 - **Arrivée** : `flags.salle = 1`, la lanterne est éteinte, posée à ses pieds ; la reprendre la rallume.
 - `tests/dessous.test.ts` ; `FINIR=1 npx tsx tools/singe.ts dessous 0-9 3`.
 
+### Épisode 5, lieu 2, l'Atelier (`src/levels/atelier.ts`)
+Aucune silhouette à composer : une main à tenir. Cotes : `atelier.room.ts` ; personnage : `atelier.petite.ts`.
+
+- **Passer** (`derniere = 1`) : « agir » au bord du lit, la touche gardée 3 s. Elle rend le fil, le cerf-volant descend et se ramasse, la bobine vient avec. La porte du fond s'ouvre dès que rien n'est devant.
+- **Rester** (`derniere = 2`) : la main tenue 42 s de plus, en une ou plusieurs fois (lâcher ne coûte que 3 s). Le dernier quart n'avance que si sa lampe à lui est au chevet ; dès la moitié, elle n'en repart plus.
+- Aucune des deux ne change la grâce ni la suite. Tirer sur le cerf-volant avant : rien ne cède.
+- **Ses yeux** : clarté sur l'oreiller, `clarte()` ; fermés au-dessus de .42, ouverts au-dessous de .30. Notre lanterne voilée ne compte pas, la sienne compte.
+- **Le coup** (`camp`) : 2,6 s après le fil rendu si l'on tient encore, sinon dès que la porte est libre.
+- Près de trois minutes après l'endormissement, si l'on est toujours là, il n'y a plus personne ; la porte s'ouvre toujours.
+- Option « un appui » : un appui tient, le suivant ou un pas lâche (`src/world/hand.ts`).
+
 ## Seuils (`src/world/templates.ts`)
 disque .78, échelle .60, coupe .82, cloche .86, enfant .88, enfant sans tête .84, démon .72, passeur .90, homme .925, père et enfant .84. Les bonnes constructions notent .89 à 1.00.
 

@@ -54,6 +54,7 @@ import { Enseigne, flammeche } from './enseigne';
 import { CartonDeFin } from './fin';
 import { Coups } from './coups';
 import { Generique } from './generique';
+import { ailleurs } from './ailleurs';
 import { Relecture } from './relecture';
 import { RegistrePlein, type Registre, type ScenarioRegistre } from './registre';
 import { ACCUEIL, DOS } from '../levels/accueil.room';
@@ -135,7 +136,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
     // ces gestes ont changé de touche : on les remontre une fois à qui les avait appris avant
     m.hints?.forEach(h => { if (m.keys === 2 || !['use', 'veil', 'rotR'].includes(h)) hud.learned.add(h); }); m.seen?.forEach(x => journal.known.add(x)); known = hud.learned.size; } catch { /* abîmée : on réapprend */ }
   const apply = () => { audio.volumes({ master: options.master, music: options.music, sfx: options.sfx }); input.rumbleOn = options.rumble; input.latch = options.latch; };
-  const relecture = new Relecture(audio, { appeler: () => { hud.livre.appeler(); }, rendre: () => { hud.livre.rendre(); for (const s of drawn) journal.known.add(sketchId(s) ?? s); } });
+  const relecture = new Relecture(audio, { appeler: () => { hud.livre.appeler(); }, rendre: () => { hud.livre.rendre(); for (const s of drawn) journal.known.add(sketchId(s) ?? s); } }, ailleurs);
   const changed = () => {
     apply(); saveOptions(options);
     const full = !!document.fullscreenElement;
@@ -272,7 +273,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
     openJournal(sketches) { if (screen || registre?.visible || relecture.visible) return; screen = 'journal'; input.unlatch(); hud.livre.opened(); hud.learned.add('journal'); journal.show(sketches); },
     endCard({ episode = 1, next = false } = {}) { final ??= new CartonDeFin(); final.reset(); end = { scene: final, t: 0, episode, next, vers: null, noir: 0 }; screen = 'end'; },
 
-    openCredits(traces) { finir('1'); menus.close(); generique = new Generique({ ...traces }, T); screen = 'credits'; input.unlatch(); cache(true); sonne = false; audio.musicReady?.('generique'); },
+    openCredits(traces) { finir('1'); menus.close(); generique = new Generique({ ...traces }, T, ailleurs); screen = 'credits'; input.unlatch(); cache(true); sonne = false; audio.musicReady?.('generique'); },
 
     update(dt) {
       stale = true; padWake();

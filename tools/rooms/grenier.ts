@@ -52,7 +52,7 @@ function travee(y: number, n: number) {
   const zf = n ? 5 : P.banc.h, x0 = n ? X0 + 14 : P.banc.x0, x1 = n ? X1 - 12 : P.banc.x1;
   d.box(x0, x1, y + 27, y + 45, 0, zf, M.lame, { t: .4, seed: 3 + n, topT: .56, edge: .2 });
   for (let i = 0; i < P.rang.n + (n ? 1 : 0); i++) affaires(d, dormeur(i) + R.int(-1, 1), y + 34, zf, R, ((i * 7 + n * 5 + (i >> 2)) % 4) as Quartier, { enfant: R.chance(.16) });
-  aplatir(d, x0, x1, y + 2, y + 45, zf + 1);
+  aplatir(d, x0, x1, y + 2, y + 45, zf + 3);
 }
 
 // ── la nuit du toit et le pignon, son oeil rond ──
@@ -91,15 +91,16 @@ d.face(A, X1, P.w, 0, Z, M.chaux, (x, z) => {
   const u = (x - X1) % 76, haut = z > Z - 7; if (haut) return { m: M.lame, t: .58 + grain(x, z, 3) * .6 + (z === Z ? .24 : 0) - (z === Z - 6 ? .2 : 0), nz: z === Z ? .6 : 0 };
   if (u < 7) return { m: { ...M.lame, screen: 1 }, t: .5 + grain(z, x, 8) * .7 + (u === 0 ? .16 : u === 6 ? -.2 : 0), nx: u === 0 ? -.5 : u === 6 ? .5 : 0 };
   // l'escalier qu'on a ôté : la crémaillère se lit encore, plus pâle, sur le blanc
-  const marche = x > X1 + 84 && Math.abs(z - Math.floor((x - X1 - 84) / 8) * 9 - 6) < 1.4 && z < Z - 8;
-  return { t: .64 + (fbm(x * .035, z * .05, 90, 4) - .5) * .3 - smooth(16, 0, z) * .16 - (z > Z - 10 ? .24 : 0) + (marche ? .12 : 0) - (u === 7 ? .24 : 0) };
+  const e = x - P.mezza.marche, h = Math.floor(e / 8) * 9 + 9, contre = e % 8 === 0 && z > h - 9 && z <= h, nez = z === h || z === h - 1, trou = e >= 0 && e % 8 > 2 && e % 8 < 7 && z < h - 2 && z > h - 6, sous = e >= 0 && z < h;
+  if (e >= 0 && z < Z - 7 && trou) return { m: M.nuit, t: .5, nz: -.4 };
+  return { t: .64 + (fbm(x * .035, z * .05, 90, 4) - .5) * .3 - smooth(16, 0, z) * .16 - (z > Z - 10 ? .24 : 0) - (e >= 0 && (nez || contre) ? .3 : sous ? .17 : 0) - (u === 7 ? .24 : 0) };
 });
 d.flat(Z, X1, P.w, my, A, M.lame, (x, y) => { const l = (y - my) % 10, b = (x * 3 + Math.floor((y - my) / 10) * 97) % 260 < 3; return { t: .5 + grain(x, l, Math.floor((y - my) / 10)) * .7 - (l === 0 || b ? .34 : l === 1 ? -.1 : 0) + (y >= A - 2 ? .22 : 0) }; });
 d.appareil(X1, P.w, my, Z, 250, M.enduit, R, { bw: 40, bh: 16, base: .4, noir: 200, inside: (x, z) => Math.abs(x - pt.x) > pt.demi || z > Z + pt.h });
 d.face(my - 14, pt.x - pt.demi, pt.x + pt.demi, Z - 14, Z + pt.h, M.nuit, (_x, z) => .5 - (z - Z) * .004); d.flat(Z, pt.x - pt.demi, pt.x + pt.demi, my - 14, my, M.lame, (x, y) => .34 + grain(x, y, 2) * .5 - (my - y) * .02);
 for (const s of [-1, 1]) d.face(my + 1, pt.x + s * pt.demi - (s < 0 ? 5 : 0), pt.x + s * pt.demi + (s > 0 ? 5 : 0), Z, Z + pt.h + 6, M.poutre, (x, z) => .54 + grain(z, x, 5) * .7);
 d.face(my + 1, pt.x - pt.demi - 5, pt.x + pt.demi + 5, Z + pt.h, Z + pt.h + 7, M.poutre, (x, z) => .56 + grain(x, z, 6) * .7 + (z > Z + pt.h + 5 ? .2 : 0));
-affairesPorteur(d, P.porteur.x, P.porteur.y);
+affairesPorteur(d, P.porteur.x, P.porteur.y); aplatir(d, P.porteur.x - 26, P.porteur.x + 26, A + 2, P.porteur.y + 12, 8);
 
 // ── le registre ouvert sur son lutrin : deux pieds, un plateau, une double page plus large qu'un homme ──
 { const { x, y, page: z0 } = P.lutrin, x0 = x - PAGE.w / 2; d.under(x - 16, x + 16, y - 6, y, .5, 6);

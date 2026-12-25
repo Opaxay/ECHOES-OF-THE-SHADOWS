@@ -8,7 +8,7 @@ Morceaux originaux, écrits par code (`tools/music/`). Aucune mélodie existante
 | Banque d'instruments | Auteur | Licence | Utilisée pour |
 |---|---|---|---|
 | [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) | Versilian Studios | CC0 1.0 | cordes, vents, cor, trombone, percussions |
-| [Versilian Community Sample Library](https://github.com/sgossner/VCSL) | Versilian Studios | CC0 1.0 | harpe, pianos, cloches, glockenspiel, vibraphone, gong |
+| [Versilian Community Sample Library](https://github.com/sgossner/VCSL) | Versilian Studios | CC0 1.0 | harpe, pianos, cloches, glockenspiel, vibraphone, gong, flûte à bec |
 | Karoryfer x bigcat cello | Karoryfer Samples, bigcat Instruments | CC0 1.0 | violoncelle solo |
 | FluidR3 GM | © 2000-2002, 2008 Frank Wen, © 2008 Toby Smithe | MIT | choeurs |
 

@@ -46,10 +46,19 @@ export const fbm = (x: number, y: number, seed = 0, oct = 4) => { let v = 0, a =
 /** Une image lourde se fait rangée par rangée : on la pousse par petits bouts pendant que le jeu tourne, ou on la finit d'un coup. */
 export type Ouvrage<T = void> = Generator<void, T, void>;
 export function dUnCoup<T>(o: Ouvrage<T>): T { for (;;) { const r = o.next(); if (r.done) return r.value; } }
+/** Une image qui se prépare. `avance` y travaille `ms` au plus et la rend quand elle est finie ; à partir de `PRESSE` ms, c'est qu'on l'attend. */
+export interface Tache<T> { avance(ms: number): T | null; laisser(): void }
+const PRESSE = 6;
+/** Ici même, entre deux images. Un croquis ne se coupe pas en morceaux : après un bout trop long, on laisse respirer le jeu. */
+export function ici<T extends object>(o: Ouvrage<T>): Tache<T> {
+  let repos = 0, fait: T | null = null; return { laisser() { /* rien ne tourne tout seul */ }, avance(ms) {
+    if (fait) return fait; if (repos > 0 && ms < PRESSE) { repos--; return null; }
+    const de = performance.now(); for (let t = de; t - de < ms;) { const r = o.next(); if (r.done) return fait = r.value; const n = performance.now(); if (n - t > 12) { repos = 9; break; } t = n; } return null;
+  } };
+}
 
 export class Buf {
-  readonly px: Uint32Array;
-  constructor(readonly w: number = VIEW_W, readonly h: number = VIEW_H) { this.px = new Uint32Array(w * h); }
+  constructor(readonly w: number = VIEW_W, readonly h: number = VIEW_H, readonly px = new Uint32Array(w * h)) {}
   clear(c: Color = 0) { this.px.fill(c); }
   set(x: number, y: number, c: Color) { x |= 0; y |= 0; if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.px[y * this.w + x] = c; }
   get(x: number, y: number): Color { return x >= 0 && y >= 0 && x < this.w && y < this.h ? this.px[(y | 0) * this.w + (x | 0)]! : 0; }
