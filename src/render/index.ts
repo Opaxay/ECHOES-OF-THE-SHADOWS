@@ -26,7 +26,7 @@ const KIND_SPRITE = 3, KIND_VOXEL = 4, SPRITE_STRIDE = 16, PART_STRIDE = 9;
 /** Masque du soleil réduit par carreaux de 8 px : dit si une flamme se trouve en plein jour. */
 interface DayMap { w: number; h: number; r: Float32Array; g: Float32Array }
 /** Images d'une salle, gardées en mémoire pour survivre à une perte de contexte. */
-interface RoomImages { art: RoomArt; albedo: ImageBitmap; geo: ImageBitmap; mat: ImageBitmap; sun: ImageBitmap | null; layers: ImageBitmap[]; day: DayMap | null }
+interface RoomImages { art: RoomArt; albedo: ImageBitmap; geo: ImageBitmap; mat: ImageBitmap; sun: ImageBitmap | null; layers: ImageBitmap[]; day: DayMap | null; tall: TallMap }
 interface RoomTextures { w: number; h: number; albedo: WebGLTexture; geo: WebGLTexture; mat: WebGLTexture; sun: WebGLTexture | null; art: RoomArt; layers: { tex: WebGLTexture; w: number; h: number }[] }
 
 class Gpu {
@@ -80,6 +80,16 @@ function dayMap(sun: ImageBitmap): DayMap {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, k = (y >> 3) * w + (x >> 3); r[k]! += px[i]! / 255 / 64; g[k]! += px[i + 1]! / 255 / 64; }
   return { w, h, r, g };
 }
+/** Hauteur de chaque pixel du décor : de quoi savoir ce qui passe devant le héros. */
+interface TallMap { w: number; h: number; z: Uint8Array }
+function tallMap(geo: ImageBitmap): TallMap {
+  const w = geo.width, h = geo.height, c = new OffscreenCanvas(w, h).getContext('2d')!; c.drawImage(geo, 0, 0); const px = c.getImageData(0, 0, w, h).data, z = new Uint8Array(w * h);
+  for (let i = 0; i < z.length; i++) z[i] = px[i * 4 + 2]!; return { w, h, z };
+}
+/** Part du corps (0..1) masquée par un pilier, un drap, un mur : quinze points, des bottes au capuchon. */
+function hiddenAt(t: TallMap, x: number, y: number, z: number): number {
+  let n = 0; for (const up of [6, 13, 20, 27, 34]) for (const dx of [-5, 0, 5]) { const X = Math.round(x + dx), Y = Math.round(y - z - up); if (X >= 0 && Y >= 0 && X < t.w && Y < t.h && Y + t.z[Y * t.w + X]! > y + 3) n++; } return n / 15;
+}
 /** Ensoleillement 0..1 autour d'un point du sol, assez flou pour qu'un rayon de roue ne fasse pas clignoter la lanterne. */
 function dayAt(d: DayMap, ch: 'r' | 'g', x: number, y: number): number {
   const v = d[ch];
@@ -111,7 +121,7 @@ class GameRenderer implements Renderer {
   private readonly inst = new Float32Array(MAX_SPRITES * SPRITE_STRIDE); private nInst = 0; private readonly part = new Float32Array(MAX_PART * PART_STRIDE);
   /** ce que la cloche écrase : la lanterne près du héros telle qu'on l'a vue brûler (le jeu l'a peut-être déjà coupée), sinon lui */
   private readonly lamp = { x: 0, y: 0, z: 0, radius: 150, r: 1, g: .7, b: .4, lit: false };
-  private camX = 0; private camY = 0; private shakeX = 0; private shakeY = 0; private heroOn = false;
+  private camX = 0; private camY = 0; private shakeX = 0; private shakeY = 0; private heroOn = false; private ghost = 0;
 
   async init(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -126,7 +136,7 @@ class GameRenderer implements Renderer {
   async loadRoom(art: RoomArt) {
     if (!this.rooms.has(art.id)) {
       const [albedo, geo, mat, sun, layers] = await Promise.all([loadImage(art.albedo), loadImage(art.geo), loadImage(art.mat), art.sun ? loadImage(art.sun) : null, Promise.all((art.layers ?? []).map(l => loadImage(l.image)))]);
-      const r: RoomImages = { art, albedo, geo, mat, sun, layers, day: sun && dayMap(sun) }; this.rooms.set(art.id, r); this.gpu?.addRoom(r);
+      const r: RoomImages = { art, albedo, geo, mat, sun, layers, day: sun && dayMap(sun), tall: tallMap(geo) }; this.rooms.set(art.id, r); this.gpu?.addRoom(r);
     }
     const old = [...this.rooms.keys()].filter(k => k !== art.id && k !== this.current); // la salle courante et la précédente suffisent
     for (const k of old) { this.rooms.delete(k); this.gpu?.dropRoom(k); }
@@ -205,8 +215,16 @@ class GameRenderer implements Renderer {
       gl.bindVertexArray(gpu.vaoSprite); gl.bindBuffer(gl.ARRAY_BUFFER, gpu.bufSprite); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.inst, 0, this.nInst * SPRITE_STRIDE);
       gpu.pSprite.use().i2('u_cam', this.camX, this.camY).tex('u_alb', 0, gpu.atlas.tex[0]!).tex('u_geo', 1, gpu.atlas.tex[1]!).tex('u_mat', 2, gpu.atlas.tex[2]!);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.nInst);
+      this.drawThrough(gpu, s);
     }
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
+  }
+  /** Derrière un pilier ou un grand drap on ne savait plus où l'on était : le corps presque entièrement caché revient en trame, là seulement où quelque chose le couvre. */
+  private drawThrough(gpu: Gpu, s: Scene) {
+    const gl = this.gl, d = s.sprites.find(q => q.through), t = this.rooms.get(s.roomId)?.tall, k = d && t ? hiddenAt(t, d.x, d.y, d.z ?? 0) : 0;
+    this.ghost += ((k > .55 ? 1 : k < .4 ? 0 : this.ghost > .5 ? 1 : 0) - this.ghost) * .16; if (!d || this.ghost < .06) return;
+    this.nInst = 0; if (!this.push(gpu, d.frame, d.x, d.y, d.z ?? 0, KIND_SPRITE, 0, { ...d, alpha: .5 * this.ghost }) || !this.nInst) return;
+    gl.depthFunc(gl.GREATER); gl.depthMask(false); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.inst, 0, this.nInst * SPRITE_STRIDE); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.nInst);
   }
   private packSprites(gpu: Gpu, s: Scene): boolean {
     this.nInst = 0;

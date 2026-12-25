@@ -143,7 +143,7 @@ export interface Puppet {
 }
 
 // ───────────────────────── CE QUE LE RENDU REÇOIT CHAQUE IMAGE ─────────────────────────
-export interface DrawSprite { frame: Frame; x: number; y: number; z?: number; flipX?: boolean; tint?: RGB; alpha?: number }
+export interface DrawSprite { frame: Frame; x: number; y: number; z?: number; flipX?: boolean; tint?: RGB; alpha?: number; /** caché par un pilier ou un drap, il se devine en trame au travers */ through?: boolean }
 export interface Particle { x: number; y: number; z: number; size: number; color: RGB; alpha: number; glow: number }
 export interface Scene {
   roomId: string;
