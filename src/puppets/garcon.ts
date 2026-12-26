@@ -23,6 +23,8 @@ const ECHELLES = { 1: 0.86, 2: 1, 3: 1.12 } as const, OU = { tete: 10, mains: 20
 export const petit = (age: 1 | 2 | 3, cloche?: Cloche) => ({ forme: age + (cloche ? OU[cloche] : 0), scale: ECHELLES[age] });
 /** Sa cloche posée, sans lui. */
 export const CLOCHE_POSEE = { forme: 30, scale: 1 } as const;
+/** La même au bout de la corde qui la descend ; puis la corde seule, qui remonte. */
+export const CLOCHE_PENDUE = { forme: 31, scale: 1 } as const, CORDE = { forme: 32, scale: 1 } as const;
 
 /** Ce que l'âge change : le bas de la robe (hauteur, évasement, ce qui en traîne), la manche de chaque bras (part de l'avant-bras), et la jambe qui a poussé. */
 interface Taille { sol: number; evase: number; traine: number; m1: number; m2: number; jambe: number; col: number }
@@ -59,7 +61,7 @@ function place(c: Corps, i: Instant): { o: P; a: number; tete: number; mains: nu
 }
 
 function dessiner(pl: Plume, c: Corps, i: Instant) {
-  const q = i.q, k = place(c, i), r = 1 / (i.echelle ?? 1); if ((i.forme ?? 0) >= 30) { bronze(pl, p(0, 0), 0, r); return; }
+  const q = i.q, k = place(c, i), r = 1 / (i.echelle ?? 1); if ((i.forme ?? 0) >= 30) { if (i.forme !== 32) bronze(pl, p(0, 0), 0, r); if (i.forme !== 30) pl.plein([p(-0.6, 15 * r), p(0.6, 15 * r), p(0.6, 150), p(-0.6, 150)]); return; }
   const T = taille(i), lag = (i.c.ourlet!.pts[1]!.u - c.bassin.u) * 0.5, h = (x: number, y: number) => dans(c.crane, c.aTete, x, y, c.tf);
   manche(pl, c, 2, 0, T.m2);
   for (const [g, o, s] of [[c.ge2, c.ch2, c.s2], [c.ge1, c.ch1, c.s1]] as const) { pl.membre(g, 1, o, 0.8); pl.membre(va(o, p(-0.6 * s, -1)), 0.9, va(o, p(2.6 * s, -1.3)), 0.7); }
