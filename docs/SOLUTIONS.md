@@ -174,6 +174,7 @@ On cherche à l'oreille, entre des rondes ; puis une seule silhouette, et une se
 - **Le souvenir** (`refus`, `lampes.echos.ts`) : sonner dans la loge, à moins de 60 px de la chaise (898,236). Plume au mur, x 917. Facultatif.
 - **La ruelle** : on arrive sans rien. La lampe puis la petite cloche nous sont rendues ; la lampe se reprend avec sa touche, la cloche avec « agir ». La flaque ne répond qu'avec les deux.
 - Reprises : `start`, `lueur`, `loge`, `nuit`, `coin`, `miroir` ; un autre nom ramène à `start`.
+- **Durée** : 2 min 15 par le haut, 3 min 05 par la petite place, pour qui connaît tout et ne se trompe jamais (robot, de l'entrée à la salle suivante).
 - `tests/lampes.test.ts` ; `FINIR=1 npx tsx tools/singe.ts lampes 0-9 3`.
 
 ### Épisode 4, lieu 1, les Coulisses (`src/levels/coulisses.ts`)
