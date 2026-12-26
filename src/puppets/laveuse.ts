@@ -91,7 +91,7 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
   pl.membre(dans(c.nuque, c.aBuste, 0, -1), 1.9, entre(c.nuque, c.crane, 0.7), 1.6);
   const ta = ch.tablier!.pts; pl.membre(ta[0]!, 0.9, ta[1]!, 0.7); pl.trait(ta[1]!, ta[2]!);
   tete(pl, c, q.bouche!, ch);
-  if (q.seau! > 0.5) { const anse = va(c.po1, p(0.8, -1.6)), o = ch.seau!.pts[1]!, k = q.sol!; seau(pl, entre(anse, p(q.ou! + 3, 10.6), k), entre(o, p(q.ou!, 4.7), k), 1 - k); }
+  if (q.seau! > 0.5) { const anse = va(c.po1, p(0.8, -1.6)), o = ch.seau!.pts[1]!, k = q.sol!; pl.raide(() => seau(pl, entre(anse, p(q.ou! + 3, 10.6), k), entre(o, p(q.ou!, 4.7), k), 1 - k)); }
   bras(pl, c, 1, 90, q.doigt ?? 0);
   if (q.linge! > 0.5) { const o = p((q.t1x! + q.t2x!) / 2 + 1.6, (q.t1y! + q.t2y!) / 2 - 1.6); pl.doux([va(o, p(-3, 1.4)), va(o, p(0, 2 + bruit(i.t * 5, 1) * 0.5)), va(o, p(3.4, 0.4)), va(o, p(4.4, -2)), va(o, p(0, -1.4)), va(o, p(-3.6, 0.2))], 60); }
   if (q.bol! > 0.5) { const o = va(c.po2, p(1.8, 1.4)); pl.plein([va(o, p(-3.8, 1.4)), va(o, p(3.8, 1.4)), va(o, p(1.8, -2)), va(o, p(-1.8, -2))], 90); }

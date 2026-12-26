@@ -43,13 +43,15 @@ export class Calque {
   private croix = new Float64Array(512); private sens = new Int8Array(512);
 
   /** Polygone fermé en pixels écran [x0, y0, x1, y1...]. `lisere` laisse filer un peu de jour sous la pièce là où elle passe devant une autre. */
+  /** ce qu'on peint passe derrière ce qui l'est déjà */
+  dessous = false;
   remplir(pts: ArrayLike<number>, lisere = 0) {
     const n = pts.length; if (n < 6) return;
     let ax = 1e9, ay = 1e9, bx = -1e9, by = -1e9;
     for (let i = 0; i < n; i += 2) { const x = pts[i]!, y = pts[i + 1]!; if (x < ax) ax = x; if (x > bx) bx = x; if (y < ay) ay = y; if (y > by) by = y; }
     const px0 = Math.max(0, Math.floor(ax)), py0 = Math.max(0, Math.floor(ay)), px1 = Math.min(W - 1, Math.floor(bx)), py1 = Math.min(this.fond, Math.floor(by));
     if (px0 > px1 || py0 > py1) return;
-    const { piece, masque, jour, croix, sens } = this;
+    const { piece, masque, jour, croix, sens, dessous } = this;
     for (let sy = py0 * 4; sy < (py1 + 1) * 4; sy++) {
       const y = (sy + 0.5) / 4; let c = 0, ya = pts[1]!, xa = pts[0]!;
       for (let i = 2; i <= n; i += 2) {
@@ -68,12 +70,12 @@ export class Calque {
         }
       }
     }
-    if (lisere) for (let y = py0; y <= py1; y++) for (let x = px0; x <= px1; x++) {
+    if (lisere && !dessous) for (let y = py0; y <= py1; y++) for (let x = px0; x <= px1; x++) {
       const i = y * W + x; if (BITS[piece[i]!]! < PLEIN) continue;
       if (x < W - 1) this.fente(i + 1, lisere); if (y < H - 1) this.fente(i + W, lisere);
     }
     for (let y = py0; y <= py1; y++) for (let x = px0; x <= px1; x++) {
-      const i = y * W + x, m = piece[i]!; if (!m) continue;
+      const i = y * W + x, m = piece[i]!; if (!m) continue; if (dessous && BITS[masque[i]!]! >= PLEIN) { piece[i] = 0; continue; }
       if (BITS[m]! >= PLEIN) { jour[i] = 0; this.lueur[i] = 0; }
       masque[i]! |= m; piece[i] = 0;
     }
@@ -87,7 +89,7 @@ export class Calque {
 
   pixel(x: number, y: number) {
     if (x < 0 || y < 0 || x >= W || y >= H) return;
-    const i = y * W + x; this.masque[i] = 65535; this.jour[i] = 0; this.etendre(x, y);
+    const i = y * W + x; if (this.dessous && BITS[this.masque[i]!]! >= PLEIN) return; this.masque[i] = 65535; this.jour[i] = 0; this.etendre(x, y);
   }
   /** Trait d'un pixel : fil, mèche, frange, doigt. */
   trait(xa: number, ya: number, xb: number, yb: number) {

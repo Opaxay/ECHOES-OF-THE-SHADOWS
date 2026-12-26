@@ -172,8 +172,10 @@ export function officiant(pl: Plume, c: Corps, i: Instant, tete: (pl: Plume, c: 
   if (q.cierge! > 0.5) cierge(pl, q.flamme!, i.t, F);
   if (q.hampe! > 0.5) {
     const bas = va(p(q.hx!, q.hy!), dir(q.ha!), -BAS), b = ch.cloche!.pts;
-    pl.membre(bas, 0.8, haut, 0.7); pl.membre(haut, 0.8, b[0]!, 0.7);
-    const a = Math.atan2(b[1]!.u - b[0]!.u, b[0]!.v - b[1]!.v) * -180 / Math.PI; pl.trait(b[0]!, dans(b[0]!, a, 0, -1.6)); pl.plein(cloche(dans(b[0]!, a, 0, -1.4), a)); pl.galon(dans(b[0]!, a, -2.4, -6), dans(b[0]!, a, 2.8, -6), 2);
+    pl.raide(() => {
+      pl.membre(bas, 0.8, haut, 0.7); pl.membre(haut, 0.8, b[0]!, 0.7);
+      const a = Math.atan2(b[1]!.u - b[0]!.u, b[0]!.v - b[1]!.v) * -180 / Math.PI; pl.trait(b[0]!, dans(b[0]!, a, 0, -1.6)); pl.plein(cloche(dans(b[0]!, a, 0, -1.4), a)); pl.galon(dans(b[0]!, a, -2.4, -6), dans(b[0]!, a, 2.8, -6), 2);
+    }, true);
   }
   manche(pl, c, 2, 0, ch.manche2!.pts);
   // robe à traîne : l'ourlet balaie, les pieds ne se voient pas

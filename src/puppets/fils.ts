@@ -106,7 +106,7 @@ interface Fils {
 const deProfil = new WeakSet<object>();
 
 export const fils: Personnage<Fils> = {
-  base, anims, hauteur: 55, tremble: { lx: 0, ly: 0 }, // figé, il l'est : le vivant est dans chaque geste
+  base, anims, hauteur: 55, encre: 0.5, tremble: { lx: 0, ly: 0 }, // figé, il l'est : le vivant est dans chaque geste
   liens: { ourlet: { n: 1, l: 15, a: 180, suit: 0.6, hz: 1.6, z: 0.42 }, lampe: { n: 1, l: 13, a: 180, suit: 0, hz: 1.1, z: 0.14 } },
   regarder(q, cible, tete, k) {
     const du = cible.u - tete.u, dv = cible.v - tete.v, pique = Math.max(-30, Math.min(34, -Math.atan2(dv, Math.max(12, Math.abs(du))) * 57.3));
@@ -135,7 +135,7 @@ export const fils: Personnage<Fils> = {
   flamme: (s, i) => (i.forme ?? 0) === 1 && i.q.ch! < 0.02 ? { o: va(s.pend[1]!, p(0, 3.4)), v: 1 } : null,
   articulations: s => [s.b(0, 0), s.b(0, 5), s.b(0, 14), s.h(0, 4), s.h(4, 3), s.cl, s.ml, s.cr, s.mr, s.ge1, s.ch1, s.ge2, s.ch2],
   dessiner(pl, s, i) {
-    const { fa, b, h } = s, de = fa > 0.5, rame = () => { if (!s.seule) barre(pl, s.pied, i.q.ra!, s.sg); };
+    const { fa, b, h } = s, de = fa > 0.5, rame = () => { if (!s.seule) pl.raide(() => barre(pl, s.pied, i.q.ra!, s.sg), true); };
     // de profil, la rame est à son épaule la plus proche de nous, sauf plantée derrière lui
     if (de || i.q.rx! * s.sn < -4) { rame(); }
     if (!de) manche(pl, s, 1, 0);
@@ -152,7 +152,7 @@ export const fils: Personnage<Fils> = {
     if (!de) pl.plein(enveloppe([[b(0, 0), 4.4], [s.ge1, 3], [s.ge2, 3], [ou(0), 3]]));
     pl.plein([b(-2.6, 13), b(2.6, 13), h(mel(2.2, 2.6, fa), 1), h(-2.6, 1)]);
     visage(pl, s); if (de) { manche(pl, s, 2, 0); manche(pl, s, 1, 0); coiffe(pl, s); } else { if (i.q.rx! * s.sn >= -4) rame(); coiffe(pl, s); manche(pl, s, 2, 90); }
-    if ((i.forme ?? 0) === 1 && i.q.ch! < 0.02) { const o = s.pend[1]!, a = angle(o, s.pend[0]!); lanterne(pl, o, a, 0, 1, dans(o, a, 0, 3.4), dans(o, a, bruit(i.t * 6, 3) * 0.8, 6.4), i.t); }
+    if ((i.forme ?? 0) === 1 && i.q.ch! < 0.02) { const o = s.pend[1]!, a = angle(o, s.pend[0]!); pl.raide(() => lanterne(pl, o, a, 0, 1, dans(o, a, 0, 3.4), dans(o, a, bruit(i.t * 6, 3) * 0.8, 6.4), i.t)); }
   },
 };
 

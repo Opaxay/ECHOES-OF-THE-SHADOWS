@@ -78,16 +78,19 @@ interface Etat {
   cadence: number; quand: number; ou: number; d: Decoupe | null;
   encre: Encre; vie: Vie;
 }
-/** Un habitant de souvenir naît de l'encre et y retourne. `a` : son `alpha` d'avant, `plein` : celui qu'il tient, `fixe` : depuis quand ; `k` : ce qui en est né ; `voit` : ce qu'on en montre. */
+/** Un habitant de souvenir naît de l'encre et y retourne. `a` : son `alpha` d'avant, `plein` : celui qu'il tient, `fixe` : depuis quand ; `k` : ce qu'il y a de lui, 0..1 ; `voit` : son opacité. */
 interface Vie { a: number; plein: number; fixe: number; k: number; part: boolean; voit: number }
-/** s qu'il lui faut pour se resserrer */
-const NAITRE = 0.6;
-function vivre(p: Puppet, v: Vie, dt: number) {
-  const a = p.alpha, avant = v.a; v.a = a; if (!p.echo) { v.k = 1; v.part = false; v.voit = v.plein = a; return; }
+/** s qu'il lui faut pour se resserrer, et pour s'en aller */
+const NAITRE = 0.6, PARTIR = 0.7;
+function vivre(p: Puppet, v: Vie, dt: number, coule: boolean) {
+  const a = p.alpha, avant = v.a; v.a = a; if (!p.echo || !coule) { v.k = 1; v.part = false; v.voit = v.plein = a; return; }
   if (a <= 0.004) { v.k = v.plein = v.fixe = v.voit = 0; v.part = false; return; }
-  v.fixe = Math.abs(a - avant) < 1e-4 ? v.fixe + dt : 0; if (v.fixe > 0.05) { v.plein = a; v.part = false; } else if (v.fixe === 0) { v.part = a < avant; if (!v.part) v.plein = Math.max(v.plein, a); }
-  if (v.k < 1) v.k = Math.max(v.k, Math.min(v.k + dt / NAITRE, v.fixe > 0.05 ? 1 : a * 1.25));
-  const but = v.part ? v.plein : v.fixe > 0.05 ? a : Math.min(1, a * 9); v.voit = Math.max(but, v.voit - dt * 4);
+  if (a - avant > 0.5) { v.k = 1; v.fixe = 0; v.part = false; v.voit = v.plein = a; return; } // posé là d'un coup : il y était déjà, hors de vue ou dans une main
+  if (Math.abs(a - avant) < 1e-4) { v.fixe += dt; if (v.fixe > 0.05) { v.plein = a; v.part = false; } } else { v.fixe = 0; v.part = a < avant; if (!v.part) v.plein = Math.max(v.plein, a); }
+  let but = v.fixe > 0.05 ? a : Math.max(a, Math.min(0.62, a * 9)); // 0.62 : l'opacité de ceux qui restent au loin
+  if (v.part && v.fixe === 0) { const s = dt / (avant - a); v.k = Math.min(v.k, a * s / Math.min(PARTIR, v.plein * s)); but = v.plein - 0.6 * (v.plein - a) * lisse(0.9, 2, v.plein * s); } // un long effacement pâlit d'abord, et ne coule qu'à la fin
+  else if (v.part) but = v.voit; else if (v.k < 1) v.k = Math.max(v.k, Math.min(v.k + dt / NAITRE, v.fixe > 0.05 ? 1 : a * 1.25));
+  v.voit = Math.max(but, v.voit - dt * 4);
 }
 /** Demi-tour en cours. Chaque pied garde sa place au sol jusqu'à `part`, puis fait son pas en `pose` secondes. */
 interface Tour { t: number; T: number; pose: number; pieds: { k: string; x: number; y: number; part: number }[] }
@@ -95,6 +98,8 @@ const etats = new WeakMap<Puppet, Etat>();
 /** le côté vers lequel il est découpé */
 const cote = (p: Puppet) => TROUPE[p.kind].envers ? -p.facing : p.facing;
 const geste = (p: Puppet, avant: number) => TROUPE[p.kind].variante?.(p.anim, p.forme ?? 0, avant) ?? p.anim;
+/** Combien il coule. */
+const fluide = (p: Puppet) => { const d = TROUPE[p.kind]; return d.objet?.(p.forme ?? 0) ? 0 : d.encre ?? 0; };
 let naissances = 0;
 /** De combien deux poses diffèrent, 0..1 : une main qui bouge ne fait pas fondre tout le corps. */
 const ecart = (a: PuppetPose, b: PuppetPose) => { let s = 0; for (const k in b) if (k in a) s += Math.min(12, Math.abs(a[k]! - b[k]!) * (/^(m\d|f\d|t\d|b)[xy]$/.test(k) ? 1 : /^(bust|dos|cou|tete|a\d)$/.test(k) ? 0.16 : 0)); return lisse(8, 52, s); };
@@ -204,7 +209,7 @@ function pieter(p: Puppet, e: Etat, q: PuppetPose, dt: number, plus: Volte['plus
 export function updatePuppet(p: Puppet, dt: number): string[] {
   let e = etats.get(p); if (!e || e.kind !== p.kind) e = naitre(p);
   const def = TROUPE[p.kind], evts: string[] = [], l = liens.get(p); if (l) { l.t += dt; if (!l.mene) suivre(p, l, dt); }
-  vivre(p, e.vie, dt); e.depuis += dt; if ((p.forme ?? 0) !== e.forme) { e.avant = e.forme; e.forme = p.forme ?? 0; e.depuis = 0; }
+  vivre(p, e.vie, dt, fluide(p) > 0); e.depuis += dt; if ((p.forme ?? 0) !== e.forme) { e.avant = e.forme; e.forme = p.forme ?? 0; e.depuis = 0; }
   const nom = geste(p, e.avant), anim = def.anims[nom]; if (nom !== e.anim && geste(p, e.forme) !== p.anim && p.animTime > 0 && e.depuis === 0) p.animTime = 0; // un autre morceau part pendant qu'il cherche le premier : il recommence
   if (!anim && import.meta.env?.DEV) console.warn(`marionnette ${p.kind} : animation inconnue « ${p.anim} »`);
 
@@ -281,7 +286,7 @@ function plier(e: Etat, def: Personnage<any>, force: number, ec: number, ox: num
 /** px² d'encre qui peuvent couler ensemble (celle qui fond compte pour `FOND` fois sa taille) : deux adultes qui fondent, ou cinq qui marchent, une milliseconde en tout, plier compris (`PLI` par ombre de plus). Au-delà, les plus petites plient sans couler. */
 const NAPPE = 26000, FOND = 2.6, PLI = 2000;
 function partager(l: readonly Puppet[]) {
-  const o = l.filter(p => TROUPE[p.kind].encre && p.alpha > 0.12 && etats.has(p)), H = (p: Puppet) => TROUPE[p.kind].hauteur * p.scale; let reste = NAPPE - PLI * (o.length - 1); if (o.length > 1) o.sort((a, b) => H(b) - H(a));
+  const o = l.filter(p => fluide(p) && p.alpha > 0.12 && etats.has(p)), H = (p: Puppet) => TROUPE[p.kind].hauteur * p.scale; let reste = NAPPE - PLI * (o.length - 1); if (o.length > 1) o.sort((a, b) => H(b) - H(a));
   for (const p of o) { const e = etats.get(p)!.encre, a = H(p) ** 2 * (e.coule ? FOND : 1); if (a > reste && !e.fond) e.renoncer(); else { e.mince = false; reste -= a; } }
 }
 /** Peint les marionnettes dans un tampon RGBA 480x270 (utilisable hors navigateur). */
@@ -302,13 +307,13 @@ export function peindre(scene: Pick<Scene, 'cam' | 'puppets' | 'screens' | 'time
     const fx = p.fin ? p.x - Math.round(p.x) : 0, fy = p.fin && ecran ? ecran.y - p.z - cy - Y : 0;
     const O = colonne(p) - cx; // la découpe est relative à ce point entier : elle suit la caméra sans être refaite
     const ou = O * 1000 + Y, bord = X < 50 || X > VIEW_W - 50 || Y < 70 || Y > VIEW_H; // coupée par le bord de l'image, elle doit suivre la caméra pour de vrai
-    const nait = p.echo ? e.vie.part ? Math.min(e.vie.k, p.alpha / Math.max(e.vie.plein, 0.01)) : e.vie.k : 1;
+    const nait = e.vie.k;
     if (!e.d || !e.cadence || nait < 1 || e.horloge >= e.quand || (bord && ou !== e.ou)) {
       plume.viser({ x: X + fx + monte.x * dz, y: Y + fy + monte.y * dz, ux: cap, uy: 0, vx: monte.x * ec, vy: monte.y * ec, peur: p.dread, t: e.horloge, h: def.hauteur });
-      const vif = e.cadence || p.alpha < 0.12 ? 0 : def.encre ?? 0; if (vif) plier(e, def, vif, ec, O + cx, O, Y); else e.encre.oublier();
+      const vif = e.cadence || p.alpha < 0.12 ? 0 : fluide(p); plume.durs = vif ? [] : null; if (vif) plier(e, def, vif, ec, O + cx, O, Y); else e.encre.oublier();
       def.dessiner(plume, e.s, e.i);
       for (const o of def.oeil(e.s, e.i)) plume.oeil(o, p.eyes);
-      plume.souple = null; if (vif && !e.encre.mince) e.encre.passer(calque, e.horloge, cx, cy, O + cx, Y + monte.y * dz, vif, !sol); else if (vif) e.encre.passerSans(e.horloge, O + cx);
+      plume.souple = null; if (vif && !e.encre.mince) e.encre.passer(calque, e.horloge, cx, cy, O + cx, Y + monte.y * dz, vif, !sol); else if (vif) e.encre.passerSans(e.horloge, O + cx); plume.poserDurs();
       calque.herisser(p.dread, Math.floor(e.horloge * 11), Math.floor(X), Y, -Math.sign(cap)); def.meuble?.(plume, e.s, e.i);
       const o = p.quitte; if (o && ecran && o.tete + o.pieds < 2) calque.resserrer(o, o.x - cx, Math.round(ecran.y) - cy - o.z - 1, r => mel(o.pieds, o.tete, lisse(0.1, 0.9, (o.z + r - p.z) / H)));
       if (nait < 1) couler(calque, nait, e.vie.part, cx, cy, e.horloge, e.graine);

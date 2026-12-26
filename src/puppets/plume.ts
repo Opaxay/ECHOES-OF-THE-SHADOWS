@@ -26,8 +26,14 @@ export class Plume {
   private y0(a: P) { const v = this.v; return v.y + this.U(a) * v.uy + this.V(a) * v.vy; }
   X(a: P) { const x = this.x0(a), s = this.souple; if (!s) return x; s.en(x, this.y0(a)); return x + s.dx; }
   Y(a: P) { const y = this.y0(a), s = this.souple; if (!s) return y; s.en(this.x0(a), y); return y + s.dy; }
-  /** dessine `f` sans qu'il plie : un objet, pas un corps */
-  raide(f: () => void) { const s = this.souple; this.souple = null; f(); this.souple = s; }
+  /** ce qui est en bois ou en fer attend ici que l'encre ait coulé ; null : rien ne coule, on dessine à mesure */
+  durs: { f: () => void; v: Visee; bas: number; fond: number; dessous: boolean }[] | null = null;
+  /** dessine `f`, un objet et non un corps : il ne plie pas, il ne fond pas. `dessous` : ce qui est déjà peint passe devant lui */
+  raide(f: () => void, dessous = false) { if (this.durs) this.durs.push({ f, v: this.v, bas: this.bas, fond: this.c.fond, dessous }); else f(); }
+  poserDurs() {
+    const l = this.durs, { v, bas } = this, { fond } = this.c; this.durs = null; if (!l) return;
+    for (const d of l) { this.v = d.v; this.bas = d.bas; this.c.fond = d.fond; this.c.dessous = d.dessous; d.f(); } this.v = v; this.bas = bas; this.c.fond = fond; this.c.dessous = false;
+  }
 
   /** dessine `f` affaissé sur le sol : 1 debout, 0 à plat */
   tasser(k: number, f: () => void) { const v = this.v; this.v = { ...v, vx: v.vx * k, vy: v.vy * k }; f(); this.v = v; }

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { MODELS } from '../src/art/models/index';
 import type { Puppet, PuppetKind } from '../src/core/types';
+import { createInput } from '../src/input/input';
+import puits from '../src/levels/puits';
 import { articulations, PUPPET_ANIMS, peindre, setAnim, updatePuppet } from '../src/puppets';
+import { createWorld } from '../src/world/index';
+import { quietAudio } from '../src/world/quiet';
 
 const DT = 1 / 60, W = 480, X = 240, SOL = 200, mur = [{ id: 'mur', y: SOL, x0: 0, x1: W, z0: 0, z1: SOL }];
 const naitre = (kind: PuppetKind, anim: string, o: Partial<Puppet> = {}): Puppet => ({ kind, anim, x: X, z: 0, screenId: 'mur', scale: 1.2, facing: -1, animTime: 0, alpha: 1, eyes: 0, dread: 0, ...o });
@@ -75,4 +80,32 @@ describe('les ombres coulent comme une encre', () => {
     for (let i = 0; i < 40; i++) { l.forEach(p => updatePuppet(p, DT)); peinture(); } const n0 = l.map(p => aire(peinture(), p.x - 40, p.x + 40)); l.forEach(p => setAnim(p, 'sanglote'));
     for (let i = 0; i < 60; i++) { l.forEach(p => updatePuppet(p, DT)); const m = peinture(); l.forEach((p, k) => expect(aire(m, p.x - 40, p.x + 40) / n0[k]!, `la ${k}, image ${i}`).toBeGreaterThan(0.6)); }
   }, 60000);
+
+  it('un souvenir naît de l\'encre, de la tête aux pieds, et y retourne sans laisser de miettes', () => {
+    for (const k of ['mere', 'enfant', 'chien', 'laveuse', 'passeur', 'eteigneur', 'machiniste'] as const) {
+      const g = Object.keys(PUPPET_ANIMS[k]).find(a => a === 'debout') ?? Object.keys(PUPPET_ANIMS[k])[0]!, p = naitre(k, g, { echo: true, alpha: 0 }), temoin = naitre(k, g, { echo: true });
+      for (let i = 0; i < 30; i++) { updatePuppet(p, DT); updatePuppet(temoin, DT); } expect(aire(vue(p))).toBe(0);
+      const bas = (m: Uint8Array) => Math.floor(m.lastIndexOf(1) / W), film: Uint8Array[] = [];
+      for (let i = 1; i <= 78; i++) { p.alpha = Math.min(1, i * DT / 0.8); updatePuppet(p, DT); updatePuppet(temoin, DT); film.push(vue(p)); }
+      const fini = vue(temoin), pied = bas(fini); expect(bas(film[9]!), `${k} : l'encre vient d'en haut`).toBeLessThan(pied - 3); expect(bas(film[40]!), `${k} : elle touche le sol`).toBeGreaterThanOrEqual(pied - 1);
+      let ecart = 0; film[77]!.forEach((v, i) => { if (v !== fini[i]) ecart++; }); expect(ecart / aire(fini), `${k} : resserrée, c'est la pose nette`).toBeLessThan(0.02);
+      // il s'en va : de moins en moins haut, d'un seul tenant avec le sol
+      let haut = 0; for (let i = 1; i <= 42; i++) { p.alpha = Math.max(0, 1 - i * DT / 0.7); updatePuppet(p, DT); const m = vue(p), n = aire(m), y = Math.floor(m.indexOf(1) / W); if (n) { expect(y, `${k}, image ${i}`).toBeGreaterThanOrEqual(haut - 1); haut = Math.max(haut, y); } if (i > 34) expect(n / aire(fini), `${k}, image ${i}`).toBeLessThan(0.45); }
+      expect(aire(vue(p))).toBe(0);
+    }
+  }, 60000);
+
+  it('posé là d\'un coup, il y est tout de suite ; ce qui est dur ne coule pas ; au loin, il reste pâle', () => {
+    const p = naitre('mere', 'debout', { echo: true, alpha: 0 }); for (let i = 0; i < 20; i++) updatePuppet(p, DT); p.alpha = 1; updatePuppet(p, DT); const n = aire(vue(p)); for (let i = 0; i < 40; i++) updatePuppet(p, DT); expect(Math.abs(n / aire(vue(p)) - 1)).toBeLessThan(0.06);
+    const b = naitre('balle', 'roule', { echo: true, alpha: 0 }), noir = () => { vue(b); let v = 0; for (let i = 0; i < W * SOL; i++) v = Math.max(v, out[i * 4]!); return v; }; for (let i = 0; i < 24; i++) { b.alpha = i / 48; updatePuppet(b, DT); } expect(noir()).toBeCloseTo(255 * 23 / 48, -1);
+    const l = naitre('eteigneur', 'debout', { echo: true, alpha: 0 }); for (let i = 0; i < 150; i++) { l.alpha = Math.min(0.62, i / 170); updatePuppet(l, DT); vue(l); let v = 0; for (let q = 0; q < W * SOL; q++) v = Math.max(v, out[q * 4]!); expect(v).toBeLessThanOrEqual(159); }
+  });
+
+  it('une ombre qui devient réelle porte tout de suite ; l\'encre met une demi-seconde à la remplir, et le reflet s\'éteint', () => {
+    const input = createInput(), w = createWorld({ audio: quietAudio(), input, models: MODELS, onSave: () => {}, onGoto: () => {} }); w.enter(puits(), 'ami'); const pas = () => { input.update(); w.step(); }, R = { x: 300, y: 0, w: 20, h: 60 }, vue = () => w.scene(1).belief.find(b => b.rect === R); for (let i = 0; i < 10; i++) pas();
+    w.setSolidShadow('essai', true, R, false, 'mur'); expect(w.ladderAt(310, null, 20, 0), 'on y grimpe avant que l\'encre soit montée').not.toBeNull();
+    const suite: number[] = [], reflet: number[] = []; for (let i = 0; i < 90; i++) { pas(); const b = vue(); suite.push(b?.prise ?? 0); reflet.push(b?.eclat ?? 0); }
+    expect(suite[5]).toBeLessThan(0.3); expect(suite.findIndex(v => v === 1) / 60).toBeCloseTo(0.5, 1); expect(suite.every((v, i) => !i || v >= suite[i - 1]!)).toBe(true); expect(Math.max(...reflet)).toBeGreaterThan(0.8); expect(reflet[89]).toBe(0);
+    w.setSolidShadow('essai', false, R, false, 'mur'); expect(w.ladderAt(310, null, 20, 0)).toBeNull(); for (let i = 0; i < 24; i++) pas(); expect(vue()?.prise ?? 0).toBe(0);
+  });
 });

@@ -169,7 +169,7 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
       const w = 2.6 * (1 - c.tb * c.tb); if (w > 0.1) for (let k = 1; k < l.length; k++) pl.membre(l[k - 1]!, w, l[k]!, w); // de face elle garde une épaisseur
     }
     bras(pl, c, i, 2);
-    if (a(i, CANNE)) { const k = canne(c, i), r = entre(k.haut, k.bas, 0.09); pl.membre(k.bas, 0.75, k.haut, 0.8); pl.rond(k.haut, 2); pl.membre(r, 0.5, va(r, p(-2.4, -4)), 0.9); pl.membre(r, 0.5, va(r, p(-3.6, -2)), 0.8); }
+    if (a(i, CANNE)) pl.raide(() => { const k = canne(c, i), r = entre(k.haut, k.bas, 0.09); pl.membre(k.bas, 0.75, k.haut, 0.8); pl.rond(k.haut, 2); pl.membre(r, 0.5, va(r, p(-2.4, -4)), 0.9); pl.membre(r, 0.5, va(r, p(-3.6, -2)), 0.8); }, true);
     // le jarret, le mollet, le noeud du soulier
     for (const [g, h, f, v] of [[c.ge2, c.ch2, c.pi2, c.s2], [c.ge1, c.ch1, c.pi1, c.s1]] as const) {
       const m = dans(entre(g, h, 0.36), angle(g, h), 0.9, 0); pl.membre(b(0, -1), 3, g, 1.9); pl.membre(g, 1.75, m, 1.9); pl.membre(m, 1.9, h, 0.95); pl.membre(va(g, p(-0.6, -1)), 0.9, va(g, p(-2.6, -2.8)), 0.5);
@@ -208,7 +208,7 @@ function chapeau(pl: Plume, ch: { o: P; a: number; s: number }, i: Instant) {
 }
 
 const corps = humain({
-  hauteur: 58, base, anims, gabarit,
+  hauteur: 58, base, anims, gabarit, encre: 1,
   liens: {
     cape: { n: 3, l: 11, a: 193, suit: 0.45, courbe: -2, hz: 1.5, z: 0.34 }, devant: { n: 2, l: 15.6, a: 184, suit: 0.5, hz: 1.7, z: 0.36 },
     plume: { n: 4, l: 4.4, a: 22, suit: 1, courbe: -46, hz: 2.2, z: 0.26 }, manche: { n: 3, l: 6, a: 180, suit: 0, hz: 1.5, z: 0.2 },

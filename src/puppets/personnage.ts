@@ -72,6 +72,8 @@ export interface Personnage<S = unknown> {
   matiere?(s: S, i: Instant): readonly (readonly [cede: number, bloc: number])[];
   /** 0..1 : de combien elle coule d'une pose à l'autre. Défaut 0 : une chose, ou une forme que le joueur doit reconnaître, garde son trait */
   encre?: number;
+  /** dans cette forme ce n'est plus un corps mais une chose : elle ne coule pas */
+  objet?(forme: number): boolean;
   /** ce qu'un autre peut toucher ou tenir (gestes à deux) */
   points?(s: S, i: Instant): Record<string, P>;
   /** le geste joué pour de bon quand il dépend de `forme` ; `avant` : la forme d'avant */

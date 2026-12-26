@@ -26,6 +26,8 @@ type Near = (l: Light) => boolean;
 export type Edge = Pick<Scene['belief'][number], 'trouble' | 'pale' | 'vide'> & { /** l'ombre est devenue réelle : l'encre la remplit, puis elle durcit */ reelle?: boolean };
 /** s qu'il lui faut pour prendre, et pour se défaire. */
 const PRENDRE = .5, LACHER = .3;
+/** À partir d'où elle durcit, et s que met le reflet à la parcourir. */
+const SECHE = .88, LUIRE = .42;
 interface Solid { id: string; rect: Rect; floor: boolean; y: number; shadow: boolean; on: boolean }
 const CELL = 2;
 const moved = (a: Rect, b: Rect) => a.x !== b.x || a.y !== b.y || a.w !== b.w || a.h !== b.h;
@@ -189,7 +191,7 @@ export class Beliefs {
     // une seule à la fois, jusqu'au bout, dans un pas où les vraies questions ne travaillent guère ; ce qu'elle a coûté de trop se rembourse avant la suivante
     if (late.length && this.spare > 0 && (this.credit > BUDGET / 2 || ++this.waited > 8)) { this.waited = 0; this.spare -= Math.max(20, this.advance(late.find(j => j.queue) ?? late[this.w.tick % late.length]!)); }
     for (const [k, g] of this.glows) { g.amount = damp(g.amount, g.want, g.want > g.amount ? 5 : 7, dt); if (g.want === 0 && g.amount < .01) this.glows.delete(k);
-      const dure = g.prise === 1; g.prise = clamp(g.prise + dt / (g.edge?.reelle ? PRENDRE : -LACHER), 0, 1); g.eclat = g.prise === 1 ? dure ? damp(g.eclat, 0, 8, dt) : 1 : 0; }
+      const avant = g.prise, pris = g.prise = clamp(avant + dt / (g.edge?.reelle ? PRENDRE : -LACHER), 0, 1); g.eclat = pris < SECHE || pris < avant ? 0 : avant < SECHE ? 1 : Math.max(0, g.eclat - dt / LUIRE); }
   }
 
   // ── lisière ──
