@@ -11,14 +11,18 @@ import { singe } from '../tools/singe';
 import { dormeur } from './dortoir.robot';
 
 function start(point = 'start', flags: Record<string, number> = {}, o?: Parameters<typeof dormeur>[3]) {
-  const log: string[] = [], saves: SaveData[] = [], sorties: string[] = [], conseils = new Set<string>(), input = createInput(), w = createWorld({ onHint: id => { conseils.add(id); }, audio: quietAudio(log), input, models: MODELS, onSave: d => { saves.push(d); }, onGoto: (l, c) => { sorties.push(`${l}:${c}`); } });
-  w.enter(dortoir(), point, { bag: [], grace: 0, flags, journal: [], playSeconds: 0 }); let pris = 0, porte = false, eteint = false;
-  const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); const l = w.player.frozen && w.player.anim === 'fall'; if (l && !porte) pris++; porte = l; eteint ||= w.inSnuff; } }); r.wait(.3);
+  const log: string[] = [], saves: SaveData[] = [], sorties: string[] = [], conseils = new Set<string>(), input = createInput(), w = createWorld({ onHint: id => { conseils.add(id); }, audio: quietAudio(log), input, models: MODELS, neuf: () => dortoir(), onSave: d => { saves.push(d); }, onGoto: (l, c) => { sorties.push(`${l}:${c}`); } });
+  w.enter(dortoir(), point, { bag: [], grace: 0, flags, journal: [], playSeconds: 0 }); let pris = 0, dessus = false, eteint = false;
+  const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); const l = w.watchers.some(v => v.anim === 'avale'); if (l && !dessus) pris++; dessus = l; eteint ||= w.inSnuff && !w.revenu; } }); r.wait(.3);
   return { w, r, log, saves, sorties, conseils, input, d: dormeur(r, w, input, o), pris: () => pris, eteint: () => eteint, debout: () => w.watchers.filter(v => v.standing && v.id !== 'sonneur' && (v.state !== 'dort' || v.anim === 'reveil_debout')).length };
 }
 type Partie = ReturnType<typeof start>;
 /** il a sa cloche, et on lui a déjà montré ce que fait la cape */
-const CLOCHE = { dortoir_cloche: 1, dortoir_cape: 1 };
+const CLOCHE = { dortoir_cloche: 1, vu_cape: 1 };
+/** Elle n'est qu'à un endroit : au sol, à portée, pas sur lui. */
+const auSol = ({ w }: Pick<Partie, 'w'>) => { const o = w.objects.filter(q => q.model === 'cloche_petite'), h = w.hotspots.find(q => q.id === 'casque')!; expect(o.length).toBe(1); expect(w.player.hasHelmet || w.player.helmet).toBe(false); expect(h.enabled).toBe(true); const d = Math.hypot(o[0]!.pos.x - w.player.pos.x, o[0]!.pos.y - w.player.pos.y); expect(d).toBeGreaterThan(10); expect(d).toBeLessThan(60); };
+/** Un geste, sans la longue scène : elle est à lui, et plus par terre. */
+const reprendre = ({ w, r }: Pick<Partie, 'w' | 'r'>) => { const t = w.time; expect(r.use('casque')).toBe(true); expect(r.until(() => !w.player.frozen && w.player.hasHelmet, 4)).toBe(true); expect(w.time - t).toBeLessThan(2.5); expect(w.objects.some(q => q.model === 'cloche_petite')).toBe(false); };
 const reveille = ({ w, r, pris, eteint, saves }: Partie) => { expect(r.until(() => w.player.anim === 'lit_dort', 30)).toBe(true); expect(pris()).toBe(1); expect(eteint()).toBe(false); expect(w.player.hasLantern).toBe(false); expect(w.checkpointId).toBe('reveil'); expect(saves.at(-1)?.checkpoint).toBe('reveil'); };
 
 describe('le dortoir', { timeout: 120_000 }, () => {
@@ -35,13 +39,16 @@ describe('le dortoir', { timeout: 120_000 }, () => {
     }
   });
   it('sous la cloche tout du long, c\'est le même chemin', () => { const { w, r, d, sorties, pris } = start('seuil', CLOCHE); expect(r.helmet(true)).toBe(true); expect(d.nef() && d.porte() && d.passer()).toBe(true); expect(w.player.helmet).toBe(true); d.vestiaire(); expect(sorties.length).toBe(1); expect(pris()).toBe(0); });
-  it('qui se dépêche est repris, bordé, et n\'avance pas', () => {
+  it('qui se dépêche est repris, et recommence la salle', () => {
     for (const allure of ['marche', 'court', 'voile']) {
-      const { w, r, pris, conseils } = start('seuil', CLOCHE); if (allure === 'court') r.press('sprint', true); let nord = 1600; for (let i = 0; i < 24; i++) { r.walkTo(240, 330, { near: 5, seconds: 2, veiled: allure === 'voile' }); if (!w.player.frozen) nord = Math.min(nord, w.player.pos.y); }
-      expect(pris(), allure).toBeGreaterThanOrEqual(1); expect(nord, allure).toBeGreaterThan(600); expect(w.player.hasHelmet).toBe(true); expect(conseils.has('sprint'), 'près d\'un géant, on ne souffle pas de courir').toBe(false);
+      const { w, r, pris, conseils } = start('seuil', CLOCHE); if (allure === 'court') r.press('sprint', true); let nord = 1600; for (let i = 0; i < 24; i++) { if (!w.player.hasHelmet && !w.player.frozen) r.use('casque'); r.walkTo(240, 330, { near: 5, seconds: 2, veiled: allure === 'voile' }); if (!w.player.frozen) nord = Math.min(nord, w.player.pos.y); }
+      expect(pris(), allure).toBeGreaterThanOrEqual(1); expect(nord, allure).toBeGreaterThan(600); expect(conseils.has('sprint'), 'près d\'un géant, on ne souffle pas de courir').toBe(false);
     }
   });
-  it('sans la cloche, on ne sort pas de la chambre', () => { const { w, r, pris } = start('reveil'); r.wait(24); r.walkTo(290, 1440, { seconds: 24 }); r.wait(6); expect(pris()).toBe(1); expect(r.until(() => !w.player.frozen, 30)).toBe(true); expect(w.player.hasHelmet).toBe(true); expect(w.objects.length).toBe(0); expect(w.hotspots.find(h => h.id === 'casque')!.enabled).toBe(false); });
+  it('sans la cloche, on ne sort pas de la chambre : il se retourne vers elle, et personne ne le punit', () => {
+    const { w, r, pris, log } = start('reveil'); r.wait(24); let nord = 1600; r.until(() => { nord = Math.min(nord, w.player.pos.y); return false; }, .1); for (let i = 0; i < 12; i++) { r.walkTo(290, 1440, { seconds: 2 }); if (!w.player.frozen) nord = Math.min(nord, w.player.pos.y); }
+    expect(pris()).toBe(0); expect(nord).toBeGreaterThan(1455); expect(log).toContain('bell'); expect(w.player.hasHelmet).toBe(false); r.until(() => !w.player.frozen, 4); r.walkTo(150, 1500); expect(r.use('casque')).toBe(true); expect(r.until(() => !w.player.frozen, 8)).toBe(true); expect(w.player.hasHelmet).toBe(true); r.walkTo(222, 1520); r.walkTo(290, 1440, { seconds: 6 }); r.until(() => !w.player.frozen, 20); r.walkTo(290, 1440, { seconds: 3 }); expect(w.player.pos.y).toBeLessThan(1470);
+  });
   it('un faux pas se pardonne à qui se fige', () => { const { w, r, d, pris, debout } = start('jour', CLOCHE); d.aller(240, 1205); r.until(() => !w.watchers.some(v => v.anim === 'salue'), 3); r.walkTo(240, 1150, { near: 2, seconds: .9 }); expect(debout()).toBeGreaterThan(0); expect(r.until(() => debout() === 0, 16)).toBe(true); expect(pris()).toBe(0); });
 
   it('la porte : à contretemps il reste contre elle, et elle cède à l\'heure ; personne ne s\'éveille', () => {
@@ -69,15 +76,16 @@ describe('le dortoir', { timeout: 120_000 }, () => {
     const p = start('vestiaire'), leves: number[] = []; let n = 0; p.r.until(() => { if (p.debout() > n) { n = p.debout(); leves.push(p.w.time); } return p.log.includes('watcher_alert'); }, 30); expect(leves.length).toBeGreaterThanOrEqual(3); expect(Math.min(...leves.slice(1).map((q, i) => q - leves[i]!))).toBeGreaterThan(1.5); expect(p.w.time).toBeGreaterThan(12);
     p.r.wait(1.4); p.r.ring(); p.r.wait(6); expect(p.pris()).toBe(0); expect(p.debout()).toBe(0); expect(p.w.watchers.every(v => Math.hypot(v.pos.x - v.path[0]!.x, v.pos.y - v.path[0]!.y) < 3)).toBe(true);
   });
-  it('repris au vestiaire, on y revient en deux ou trois secondes, et la salle dort', () => {
-    const { w, r, pris, debout, d, sorties } = start('vestiaire', CLOCHE), durees: number[] = []; for (let i = 0; i < 3; i++) { expect(r.until(() => pris() > i, 60)).toBe(true); const t = w.time; expect(r.until(() => !w.player.frozen, 12)).toBe(true); durees.push(w.time - t); expect(w.player.pos.y).toBeGreaterThan(850); expect(debout()).toBe(0); expect(w.checkpointId).not.toBe('reveil'); }
-    expect(Math.max(...durees.slice(1))).toBeLessThan(2.5); d.vestiaire(); expect(sorties).toEqual(['fonderie:start']);
+  it('repris au vestiaire, on en repart de l\'entrée, la salle dort, et la cloche est par terre à côté de lui', () => {
+    const { w, r, pris, debout, d, sorties } = start('vestiaire', CLOCHE), durees: number[] = []; for (let i = 0; i < 3; i++) { expect(r.until(() => pris() > i, 60)).toBe(true); const t = w.time; expect(r.until(() => w.revenu && !w.player.frozen && !w.watchers.some(v => v.anim === 'avale'), 12)).toBe(true); durees.push(w.time - t); expect(w.player.pos.y).toBeGreaterThan(850); expect(debout()).toBe(0); expect(w.checkpointId).toBe('vestiaire'); auSol({ w }); }
+    expect(Math.max(...durees.slice(1))).toBeLessThan(6); reprendre({ w, r }); d.vestiaire(); expect(sorties).toEqual(['fonderie:start']);
   });
   it('un joueur maladroit, à un quart près, passe au premier ou au deuxième essai', () => {
-    for (let g = 1; g <= 8; g++) { let s = g * 7919; const { d, sorties, pris, w } = start('vestiaire', CLOCHE, { reflexe: .5, audace: 1.3 }); d.vestiaire(5.4, .25, () => (s = (s * 48271) % 2147483647) / 2147483647); expect(sorties, `${g}`).toEqual(['fonderie:start']); expect(pris(), `${g}`).toBeLessThanOrEqual(1); expect(w.time, `${g}`).toBeLessThan(120); }
+    for (let g = 1; g <= 8; g++) { let s = g * 7919; const p = start('vestiaire', CLOCHE, { reflexe: .5, audace: 1.3 }), { d, sorties, pris, w } = p; d.vestiaire(5.4, .25, () => (s = (s * 48271) % 2147483647) / 2147483647); expect(sorties, `${g}`).toEqual(['fonderie:start']); expect(pris(), `${g}`).toBeLessThanOrEqual(1); expect(w.time, `${g}`).toBeLessThan(120); }
   });
-  it('repris dans la nef, la deuxième fois on est debout en trois secondes', () => {
-    const { w, r, pris } = start('jour', CLOCHE), t: number[] = []; for (let i = 0; i < 2; i++) { r.press('sprint', true); for (let k = 0; k < 60 && pris() <= i; k++) r.walkTo(240, 330, { near: 5, seconds: 1 }); r.press('sprint', false); expect(pris()).toBe(i + 1); const a = w.time; if (!i) { r.wait(6); r.tap('use'); } expect(r.until(() => !w.player.frozen, 20)).toBe(true); t.push(w.time - a); } expect(t[1]).toBeLessThan(3.4);
+  it('repris dans la nef, il se réveille au petit lit, libre en quelques secondes ; la cloche est au pied, et il ne la regarde plus longuement', () => {
+    const { w, r, d, pris } = start('reveil'); d.lever(); expect(w.flags.vu_cloche).toBe(1); r.walkTo(222, 1520); r.walkTo(290, 1436);
+    for (let i = 0; i < 2; i++) { r.press('sprint', true); for (let k = 0; k < 60 && pris() <= i; k++) r.walkTo(240, 330, { near: 5, seconds: 1 }); r.press('sprint', false); expect(pris()).toBe(i + 1); const a = w.time; expect(r.until(() => w.player.anim === 'lit_dort', 5)).toBe(true); expect(r.until(() => !w.player.frozen, 5)).toBe(true); expect(w.time - a).toBeLessThan(6); expect(w.checkpointId).toBe('reveil'); auSol({ w }); expect(w.flags.dortoir_cloche).toBeUndefined(); reprendre({ w, r }); r.walkTo(222, 1520); r.walkTo(290, 1436); }
   });
   it('chaque appui répond : la lampe pressée trop tôt attend, la clochette tinte même tenue', () => {
     const { w, r, log } = start('vestiaire', CLOCHE), n = () => log.filter(q => q === 'bell').length; r.wait(1); w.player.frozen = true; r.wait(.3); r.tap('lantern'); r.wait(.2); expect(w.player.helmet).toBe(false); w.player.frozen = false; r.wait(.2); expect(w.player.helmet).toBe(true);
@@ -87,7 +95,7 @@ describe('le dortoir', { timeout: 120_000 }, () => {
   // ───── ce qui a perdu le premier joueur ─────
   it('ce qu\'il prend, il le regarde ; et le lieu rend tout', () => {
     const { w, r, log } = start('reveil'); r.wait(3); r.tap('use'); r.until(() => !w.player.frozen, 15); const n = w.extraSprites.length, l = w.lights.length; r.use('casque'); let vu = 0; r.until(() => { if (w.extraSprites.length > n) vu++; return !w.player.frozen; }, 8);
-    expect(vu / 60).toBeGreaterThan(1.5); expect(w.extraSprites.length).toBe(n); expect(w.lights.length).toBe(l); expect(log.some(q => q.includes('bell'))).toBe(true); expect(w.player.anim).toBeNull(); expect(w.player.hasHelmet).toBe(true); expect(w.player.helmet).toBe(false);
+    expect(vu / 60).toBeGreaterThan(1.5); expect(w.extraSprites.length).toBe(n); expect(w.lights.length).toBe(l - 1); /* sa lueur au sol part avec elle */ expect(log.some(q => q.includes('bell'))).toBe(true); expect(w.player.anim).toBeNull(); expect(w.player.hasHelmet).toBe(true); expect(w.player.helmet).toBe(false);
   });
   it('l\'arche : jamais tête nue, toujours sous la cloche, et personne ne s\'éveille tant qu\'il est devant', () => {
     const nu = start('vestiaire', CLOCHE); nu.w.hero.teleport({ x: 736, y: 552 }); for (let i = 0; i < 14; i++) nu.r.walkTo(736 + (i % 3 - 1) * 24, 460, { near: 2, seconds: 2 }); expect(nu.sorties).toEqual([]); expect(nu.pris()).toBe(0); expect(nu.w.flags.dortoir_tete).toBeUndefined();
@@ -95,13 +103,13 @@ describe('le dortoir', { timeout: 120_000 }, () => {
     const la = start('vestiaire', CLOCHE); la.w.hero.teleport({ x: 736, y: 552 }); la.r.helmet(true); la.r.walkTo(736, 506, { near: 3, seconds: 3 }); expect(la.r.until(() => la.w.flags.dortoir_tete === 1, 6)).toBe(true);
   });
   it('la cape se montre une fois, dès la sortie de la chambre', () => {
-    const { w, r, pris } = start('casque', { dortoir_cloche: 1 }); r.wait(1); r.until(() => !w.player.frozen, 20); for (let i = 0; i < 40 && !w.flags.dortoir_cape; i++) r.walkTo(280, 1462, { near: 3, seconds: .2 }); expect(r.until(() => w.player.anim === 'veiled', 12)).toBe(true); expect(r.until(() => !w.player.frozen, 12)).toBe(true); expect(w.flags.dortoir_cape).toBe(1); expect(w.player.anim).toBeNull(); expect(pris()).toBe(0);
+    const { w, r, pris } = start('casque', { dortoir_cloche: 1 }); r.wait(1); r.until(() => !w.player.frozen, 20); for (let i = 0; i < 40 && !w.flags.vu_cape; i++) r.walkTo(280, 1462, { near: 3, seconds: .2 }); expect(r.until(() => w.player.anim === 'veiled', 12)).toBe(true); expect(r.until(() => !w.player.frozen, 12)).toBe(true); expect(w.flags.vu_cape).toBe(1); expect(w.player.anim).toBeNull(); expect(pris()).toBe(0);
     r.wait(8); expect(w.watchers.filter(v => v.standing).every(v => v.state === 'dort')).toBe(true);
   });
   it('voilé et immobile, personne ne nous trouve ; un pas sous sa main, et il nous tient', () => {
     for (const bouge of [false, true]) {
       const { w, r, d, pris } = start('jour', CLOCHE); d.coup(); r.until(() => !w.watchers.some(v => v.anim === 'salue'), 6); r.press('veil', true); r.wait(.5); const v = w.watchers.filter(q => q.standing).sort((a, b) => Math.hypot(a.pos.x - w.player.pos.x, a.pos.y - w.player.pos.y) - Math.hypot(b.pos.x - w.player.pos.x, b.pos.y - w.player.pos.y))[0]!;
-      v.pos = { x: w.player.pos.x + 70, y: w.player.pos.y }; v.state = 'ronde'; v.hearing = 380; w.noise(w.player.pos, 120); expect(r.until(() => v.anim === 'penche_ecoute', 6)).toBe(true); r.wait(1.8); if (bouge) r.walkTo(w.player.pos.x - 40, w.player.pos.y, { veiled: true, seconds: 1 }); r.wait(bouge ? 3 : 12);
+      v.pos = { x: w.player.pos.x + 70, y: w.player.pos.y }; v.state = 'ronde'; v.hearing = 380; w.noise(w.player.pos, 120); expect(r.until(() => v.anim === 'effleure', 6)).toBe(true); r.wait(1.8); if (bouge) r.walkTo(w.player.pos.x - 40, w.player.pos.y, { veiled: true, seconds: 1 }); r.wait(bouge ? 3 : 12);
       expect(pris(), `${bouge}`).toBe(bouge ? 1 : 0); if (!bouge) expect(v.state).toBe('dort');
     }
     // au vestiaire, celui qui se lève vient droit sur l'entrée : c'est là qu'il se voilait, et qu'il était pris
@@ -128,9 +136,9 @@ describe('le dortoir', { timeout: 120_000 }, () => {
     }
   });
   it('tout un rang s\'éveille : un seul glas à la fois', () => {
-    const { w, r, log } = start('jour', CLOCHE), glas: number[] = []; let n = 0; r.press('sprint', true);
-    while (w.time < 25) { r.walkTo(240, 330, { near: 5, seconds: .05 }); const m = log.filter(l => l.includes('watcher_toll')).length; for (; n < m; n++) glas.push(w.time); }
-    expect(glas.length).toBeGreaterThan(3); expect(Math.min(...glas.slice(1).map((q, i) => q - glas[i]!))).toBeGreaterThan(1);
+    let n = 0, ecart = 99; // jusqu'à ce qu'on soit pris : après, la salle recommence
+    for (const point of ['jour', 'rangs', 'poele', 'chaines']) { const { w, r, pris } = start(point, { ...CLOCHE, vu_cape: 1 }), glas: number[] = [], sfx = w.audio.sfx; w.audio.sfx = (id, o) => { if (id === 'watcher_toll' && !w.revenu) glas.push(w.time); return sfx.call(w.audio, id, o); }; r.press('sprint', true); while (w.time < 15 && !pris()) r.walkTo(240, 330, { near: 5, seconds: .05 }); n += glas.length; glas.slice(1).forEach((q, k) => { ecart = Math.min(ecart, q - glas[k]!); }); }
+    expect(n).toBeGreaterThan(3); expect(ecart).toBeLessThan(99); expect(ecart).toBeGreaterThan(1);
   });
   it('chaque reprise mène à la fin', () => {
     for (const point of ['casque', 'seuil', 'jour', 'poele', 'gamelles', 'parvis', 'vestiaire']) {

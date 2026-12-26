@@ -113,7 +113,7 @@ const halt = seq(6, P({ hz: 31.4, lean: 21, bp: 13 }), [[1, { hz: 30, hy: 3, lea
 /** Un tour sur lui-même en cherchant, s (lent : l'étoffe traîne juste ce qu'il faut, et ne change pas de côté d'une image à l'autre) ; et ce qu'il fait pendant ce temps. */
 const TOUR = SPIN / 9, tatant = (s: 1 | -1): VPose => ({ ...search(0), by: -20 * s, br: 7 - 4 * s, twist: -8 * s });
 /** Le même geste de l'autre main : vers l'ouest il frappe comme vers l'est, vu du côté où le linceul se couche bien. */
-const envers = (p: VPose): VPose => ({ ...p, hx: -p.hx, hroll: -p.hroll, hyaw: -p.hyaw, side: -p.side, twist: -p.twist, br: -p.br, by: -p.by, rx: -p.lx, ry: p.ly, rz: p.lz, rc: p.lc, rb: p.lb, lx: -p.rx, ly: p.ry, lz: p.rz, lc: p.rc, lb: p.rb,
+export const envers = (p: VPose): VPose => ({ ...p, hx: -p.hx, hroll: -p.hroll, hyaw: -p.hyaw, side: -p.side, twist: -p.twist, br: -p.br, by: -p.by, rx: -p.lx, ry: p.ly, rz: p.lz, rc: p.lc, rb: p.lb, lx: -p.rx, ly: p.ry, lz: p.rz, lc: p.rc, lb: p.rb,
   frx: -p.flx, fry: p.fly, frz: p.flz, frp: p.flp, flx: -p.frx, fly: p.fry, flz: p.frz, flp: p.frp });
 const cote = (pose: Act['pose']): Act['pose'] => (t, cap) => (Math.cos(cap) < 0 ? envers(pose(t, cap)) : pose(t, cap));
 
