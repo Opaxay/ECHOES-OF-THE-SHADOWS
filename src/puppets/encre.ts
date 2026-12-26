@@ -7,7 +7,7 @@
  */
 import { VIEW_H, VIEW_W } from '../core/types';
 import { borne, lisse, mel } from './pose';
-import { BITS, PLEIN, type Calque } from './raster';
+import { BITS, PLEIN, type Calque, type Decoupe } from './raster';
 
 const W = VIEW_W, H = VIEW_H;
 /** px/s dont le bord d'une traînée se retire ; ce qui va moins vite n'en a pas */
@@ -117,7 +117,16 @@ function adoucir(N: Float32Array, w: number, h: number, m: number) {
   for (const [p, a, b, q, c, d] of [[1, 1, w - 1, w, 0, h], [w, 1, h - 1, 1, 0, w]] as const) for (let j = c; j < d; j++) { let i = j * q + p * a, u = N[i - p]!, v = N[i]!; for (let k = a; k < b; k++, i += p) { const n = N[i + p]!; N[i] = v + ((u + v + n) / 3 - v) * m; u = v; v = n; } }
 }
 
-interface Fonte { t: number; T: number; m: number; f: Float32Array; x: number; y: number; w: number; h: number; ox: number; axe: Axe }
+/** D'une forme à une autre, un fil ou une corde se rompt : ses morceaux ne restent pas en l'air. */
+function miettes(N: Float32Array, w: number, h: number) {
+  const n = (q: number) => (N[q - 1]! < 0 ? 1 : 0) + (N[q + 1]! < 0 ? 1 : 0) + (N[q - w]! < 0 ? 1 : 0) + (N[q + w]! < 0 ? 1 : 0); for (let y = 1; y < h - 1; y++) for (let x = 1, q = y * w + 1; x < w - 1; x++, q++) if (N[q]! < 0 && n(q) < 2) N[q] = 9;
+  const vu = new Uint8Array(w * h), l: number[] = []; for (let i = 0; i < w * h; i++) if (N[i]! < 0 && !vu[i]) {
+    l.length = 0; l.push(i); vu[i] = 1; for (let k = 0; k < l.length; k++) { const q = l[k]!, x = q % w; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const r = q + v * w + u; if (x + u >= 0 && x + u < w && r >= 0 && r < w * h && !vu[r] && N[r]! < 0) { vu[r] = 1; l.push(r); } } }
+    if (l.length < 40) for (const q of l) N[q] = 9;
+  }
+}
+
+interface Fonte { t: number; T: number; m: number; f: Float32Array; x: number; y: number; w: number; h: number; ox: number; axe: Axe; /** elle vient d'une autre : où celle-ci se tenait, par rapport à elle */ dec?: number }
 export class Encre {
   readonly souple = new Souplesse();
   /** trop de monde à la fois : celle-ci plie encore, mais ne coule plus */
@@ -139,6 +148,16 @@ export class Encre {
   /** temps écoulé depuis la dernière image ; oublie tout si elle est trop loin */
   depuis(t: number, ox: number) { if (this.quand < 0 || t - this.quand > OUBLI || t < this.quand || Math.abs(ox - this.ox) > BOND) { this.quand = -1; this.fonte = null; this.traine = false; this.souple.oublier(); return 0; } return t - this.quand; }
 
+  /** Elle prend la suite d'une autre : `d`, posée en (x, y) dans le mur, coule jusqu'à elle, et devient elle. `t`, `ox` : son horloge et sa place. Faux s'il n'y avait rien à voir. */
+  heriter(d: Decoupe, x: number, y: number, t: number, ox: number, m: number, T: number) {
+    let x0 = 1e5, y0 = 1e5, x1 = -1e5, y1 = -1e5; for (let k = 0; k < d.length; k += 5) if (d[k + 2]! >= 0) { x0 = Math.min(x0, d[k]!); x1 = Math.max(x1, d[k]!); y0 = Math.min(y0, d[k + 1]!); y1 = Math.max(y1, d[k + 1]!); } if (x1 < x0) return false;
+    this.oublier(); x0--; y0--; const w = x1 - x0 + 2, h = y1 - y0 + 2, f = new Float32Array(w * h); S.fill(0, 0, w * h); for (let k = 0; k < d.length; k += 5) if (d[k + 2]! >= 0) S[(d[k + 1]! - y0) * w + d[k]! - x0] = 1;
+    mesurer(w, h, true); for (let i = 0; i < h; i++) f.set(D.subarray((i + 1) * (w + 2) + 1, (i + 1) * (w + 2) + 1 + w), i * w);
+    this.fonte = { t, T, m, f, x: x + x0, y: y + y0, w, h, ox: x, axe: relever(f, w, 0, w, h, -x0, -y0), dec: x - ox };
+    this.f = f.slice(); this.x = x + x0; this.y = y + y0; this.w = w; this.h = h; this.vu = { x0: x + x0 + 1, y0: y + y0 + 1, x1: x + x1, y1: y + y1 }; this.su = this.traine = true; this.quand = t; this.ox = ox; this.mince = false; return true;
+  }
+  /** elle vient d'une autre : ce qu'elle tient de dur coule encore avec elle */
+  get versee() { return this.fonte?.dec !== undefined; }
   get fond() { return !!this.fonte; }
   renoncer() { this.mince = true; this.voulue = null; }
   /** elle est en train de fondre, ou va le faire */
@@ -160,15 +179,15 @@ export class Encre {
     }
     let F = this.fonte; if (F && t - F.t >= F.T) F = this.fonte = null;
     // la fenêtre : ce qui est peint, ce qui traîne encore, et de quoi couler autour
-    const M = 4, v = this.vu, a = !neuf && v.x1 >= v.x0; let x0 = b.x0, y0 = b.y0, x1 = b.x1, y1 = b.y1;
+    const M = 4, v = this.vu, dec = F?.dec ?? 0, a = !neuf && v.x1 >= v.x0; let x0 = b.x0, y0 = b.y0, x1 = b.x1, y1 = b.y1;
     if (a) { x0 = Math.min(x0, v.x0 - cx); y0 = Math.min(y0, v.y0 - cy); x1 = Math.max(x1, v.x1 - cx); y1 = Math.max(y1, v.y1 - cy); } x0 -= M; y0 -= M; x1 += M; y1 += M;
-    if (F) { const d = ox - F.ox; x0 = Math.min(x0, F.x + d - cx - 4); x1 = Math.max(x1, F.x + d - cx + F.w + 3); }
+    if (F) { const d = ox - F.ox; x0 = Math.min(x0, F.x + d - cx - 4 + Math.min(0, dec)); x1 = Math.max(x1, F.x + d - cx + F.w + 3 + Math.max(0, dec)); }
     x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(W - 1, x1); y1 = Math.min(H - 1, y1); const w = x1 - x0 + 1, h = y1 - y0 + 1; if (w < 1 || h < 1) { this.w = 0; return; }
     // la distance au contour de ce qui est peint
     const p = w + 2, { masque, jour, lueur, or } = c; for (let y = 0, n = 0; y < h; y++) for (let x = 0, k = (y + y0) * W + x0; x < w; x++, n++, k++) S[n] = BITS[masque[k]!]! >= PLEIN ? 1 : 0; mesurer(w, h, !!F);
     if (this.g.length < w * h) this.g = new Float32Array(Math.ceil(w * h * 1.3)); const N = this.g, V = this.f, X0 = x0 + cx, Y0 = y0 + cy;
     const s = F ? (t - F.t) / F.T : 1, fond = F ? F.m * Math.sin(Math.PI * Math.min(1, s * 1.04)) ** 1.2 : 0, part = F ? lisse(0.22, 0.86, s) : 1, use = RETRAIT * dt, coule = debout ? POIDS * (1 + 2.2 * fond) * dt : 0;
-    const px = ox - cx, haut = Math.max(20, sol - b.y0), B = F ? relever(D, p, p + 1, w, h, px - x0, sol - y0) : null, A = F?.axe, Ht = F ? mel(A!.H, B!.H, part) : 1;
+    const px = ox - cx, pa = px + dec * (1 - part), haut = Math.max(20, sol - b.y0), B = F ? relever(D, p, p + 1, w, h, px - x0, sol - y0) : null, A = F?.axe, Ht = F ? mel(A!.H, B!.H, part) : 1;
     if (F) for (let x = 0; x < w; x++) { const X = x + x0, b = X * 0.05 + t * 3; CG[x] = grain((X + cx) * 1.7, 9 + t * 5) - 0.5; CS[x] = Math.sin(b); CC[x] = Math.cos(b); }
     const l = this.w, dX = X0 - this.x;
     for (let y = 0, n = 0; y < h; y++) {
@@ -178,9 +197,9 @@ export class Encre {
         let d: number;
         if (F) {
           // la cire : tout descend vers le sol, plus ou moins selon la colonne, et s'étale en bas
-          const tas = 1 + fond * (0.38 + CG[x]! * mou), sy = sol - (sol - Y) * tas, sx = px + (x + x0 - px) / large + fond * 2.2 * (sa * CC[x]! + ca * CS[x]!);
+          const tas = 1 + fond * (0.38 + CG[x]! * mou), sy = sol - (sol - Y) * tas, sx = pa + (x + x0 - pa) / large + fond * 2.2 * (sa * CC[x]! + ca * CS[x]!);
           // et le corps entier glisse d'un axe à l'autre : une tête reste une tête, elle ne s'éteint pas ici pour naître là
-          const k = (sol - sy) / Ht, ma = milieu(A!, k), mb = milieu(B!, k), e = sx - px - mel(ma, mb, part), a = lire(F.f, F.w, 0, F.w, F.h, e + ma + F.ox - F.x, sol - k * A!.H + cy - F.y, 9), b = part <= 0 ? a : lire(D, p, p + 1, w, h, e + mb + px - x0, sol - k * B!.H - y0, 9);
+          const k = (sol - sy) / Ht, ma = milieu(A!, k), mb = milieu(B!, k), e = sx - pa - mel(ma, mb, part), a = lire(F.f, F.w, 0, F.w, F.h, e + ma + F.ox - F.x, sol - k * A!.H + cy - F.y, 9), b = part <= 0 ? a : lire(D, p, p + 1, w, h, e + mb + px - x0, sol - k * B!.H - y0, 9);
           d = mel(Math.max(a, -8), Math.max(b, -8), part) - fond * 0.9; // en fondant elle s'arrondit, ses trous se bouchent
         } else d = D[(y + 1) * p + x + 1]!;
         // ce qu'on voyait là se retire, et coule un peu ; loin du bord, rien à calculer
@@ -191,7 +210,7 @@ export class Encre {
         N[n] = d;
       }
     }
-    if (F) { adoucir(N, w, h, Math.min(1, fond * 3)); adoucir(N, w, h, Math.min(1, fond * 1.5)); }
+    if (F) { adoucir(N, w, h, Math.min(1, fond * 3)); adoucir(N, w, h, Math.min(1, fond * 1.5)); if (F.dec !== undefined) miettes(N, w, h); }
     // rendre au calque : dedans, l'encre ; ce qui était découpé (yeux, boutons) reste où il est tant que rien n'a fondu
     const net = F ? Math.max(1 - s / 0.15, lisse(0.78, 1, s)) : 1;
     let xa = 1e5, ya = 1e5, xb = -1e5, yb = -1e5; this.traine = !!F;
