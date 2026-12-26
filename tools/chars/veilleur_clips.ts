@@ -30,7 +30,15 @@ export interface Act { n: number; fps: number; loop?: boolean; events?: Record<n
 
 /** Une autre tête, livrée seule : l'image ne garde que les pixels qui changent (oiseau.ts). */
 export const CALQUE: { tete: typeof bell | null } = { tete: null };
-const seuls = (f: Frame, g: Frame): Frame => { const a = f.surface.albedo, b = g.surface.albedo; if (a.w !== b.w || a.h !== b.h) throw new Error('le calque a changé la silhouette'); for (let i = 0; i < a.data.length; i += 4) if (a.data[i] === b.data[i] && a.data[i + 1] === b.data[i + 1] && a.data[i + 2] === b.data[i + 2]) for (const c of ['albedo', 'geo', 'mat'] as const) g.surface[c].data.fill(0, i, i + 4); return trim(g); };
+const seuls = (f: Frame, g: Frame): Frame => {
+  const a = f.surface.albedo, b = g.surface.albedo, dx = f.ax - g.ax, dy = f.ay - g.ay; let bord = 0;
+  for (let y = 0, i = 0; y < b.h; y++) for (let x = 0; x < b.w; x++, i += 4) {
+    if (!b.data[i + 3]) continue; const X = x + dx, Y = y + dy, k = X < 0 || Y < 0 || X >= a.w || Y >= a.h ? -1 : (Y * a.w + X) * 4, hors = k < 0 || !a.data[k + 3];
+    // au bord, un pixel de plus ou de moins selon le trait : il n'est pas à nous, la silhouette reste celle de tout le monde
+    if (hors && ++bord > 12) throw new Error('le calque a changé la silhouette'); if (hors || (a.data[k] === b.data[i] && a.data[k + 1] === b.data[i + 1] && a.data[k + 2] === b.data[i + 2])) for (const c of ['albedo', 'geo', 'mat'] as const) g.surface[c].data.fill(0, i, i + 4);
+  }
+  return trim(g);
+};
 export function bake(a: Act, cap: number): Baked {
   const N = a.loop ? a.n : Math.max(1, a.n - 1), T = a.gait ? strideOf(a.gait, cap) / a.speed! : N / a.fps, DT = 1 / 240, f = ahead(cap), still = { grip: a.grip, gust: a.gust ?? 5, period: a.loop ? T : 4, wind: [0, 0, 0] as V, ground: [0, 0, 0] as V };
   const capAt = (t: number) => cap + (a.spin ?? 0) * TAU * t, yawAt = (t: number) => torsoYaw(capAt(t)) / deg - (a.spin ? 360 * Math.floor(capAt(t) / TAU) : 0), way = a.gait ? yawOf(cap) / deg : undefined;
