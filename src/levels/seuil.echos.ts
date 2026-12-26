@@ -82,9 +82,11 @@ export function echos(r: Regie): EchoScene[] {
     // sa lampe éclaire la scène : quand elle s'écarte, la lumière s'en va avec elle
     const l = lumiere('lampe', { x: m.x + 9, y: MUR + 14, z: 34 }, 90); w.run((function* (): Script { for (;;) { const f = flamme(m)!; l.pos.x = f.x; l.pos.z = f.z; yield 0; } })()); w.run(pendant(1.5, k => { l.intensity = .4 * k; }));
     // elle fait signe à quelqu'un, dehors. Son geste attend qu'on la voie.
-    m.allure = .55; son('mother_voice', m.x, .5); yield* paraitre(1.5, m, e, t, bol); m.allure = 1; son('child_laugh', e.x, .7); yield 2;
-    // on lui a répondu : l'enfant sait qui c'est. Rien n'en paraît ici : une lumière au sol sans rien qui l'éclaire passait pour un défaut
-    yield .5; joue(e, 'bondit', 0, 1); yield* jusqua(e, 'saute'); w.audio.sfx('child_two', { x: e.x, y: MUR, gain: .8, takes: [1, 2] }); yield* jusqua(e, 'sol'); son('step_wood', e.x, .7, 1.25); yield .48; son('step_wood', e.x, .5, 1.35);
+    m.allure = .55; son('mother_voice', m.x, .5); yield* paraitre(1.5, m, e, t, bol); m.allure = 1; son('child_laugh', e.x, .7); yield 1.5;
+    // on répond de la rue : le fer d'une lanterne qu'on lève, deux fois, à travers les volets. Tout baisse, le temps de tendre l'oreille
+    const rue = () => w.audio.sfx('lantern_raise', { x: S.volets!.x, y: MUR, gain: 6, takes: [1] }); r.silence({ depth: .6, fade: .7, keep: ['lantern_raise', 'child_two'] }); yield .8;
+    // l'enfant dresse la tête au premier coup ; au second, il sait qui c'est
+    rue(); yield .3; joue(e, 'debout'); e.lookAt = { x: S.volets!.x, z: 58 }; yield .65; rue(); yield .45; e.lookAt = undefined; joue(e, 'bondit', 0, 1); yield* jusqua(e, 'saute'); w.audio.sfx('child_two', { x: e.x, y: MUR, gain: .8, takes: [1, 2] }); r.silence(null, 1.2); yield* jusqua(e, 'sol'); son('step_wood', e.x, .7, 1.25); yield .48; son('step_wood', e.x, .5, 1.35);
     // elle vient à lui, elle se met à sa hauteur
     yield .5; m.facing = -1; yield .4; joue(m, 'vient_lampe'); w.run((function* (): Script { yield* jusqua(e); joue(e, 'debout'); e.lookAt = { x: m.x - 4, z: 42 }; })()); yield 1.45; son('step_cloth', m.x, .7, .8); yield* jusqua(m);
     // la première toux, on peut encore croire qu'elle passera
