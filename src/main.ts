@@ -6,7 +6,6 @@ import { EPISODES, episodeOf, LEVELS, loadLevel, opened, type Episode } from './
 import { lateChars, loadChars } from './art/chars';
 import { MODELS } from './art/models/index';
 import { createInput } from './input/input';
-import { retenir } from './input/passe';
 import { createRenderer, devancer } from './render/index';
 import { createUI, type UI } from './ui/index';
 import { brightGain } from './ui/options';
@@ -63,7 +62,7 @@ class Game {
     this.phase = 'load'; this.world.quiet(); for (const a of this.ui.titleArt()) await this.renderer.loadRoom(a);
     // au lancement, encore sous la braise : ce que l'accueil dessinera se prépare, et sa musique arrive avant l'image ; si le navigateur garde le son fermé, inutile de l'attendre
     if (!this.ready) { await this.renderer.roder(this.ui.titleTrial(EPISODES.length)); if (this.audio.sonne || 'bureau' in window) await Promise.race([this.audio.musicReady?.('menu'), new Promise(r => { setTimeout(r, 2500); })]); }
-    const d = loadGame(), ou = d ? episodeOf(d.level) : 0, far = Math.max(reached(), ou); if (d || far) { retenir('accueil'); retenir('puits_reveil'); } // qui a déjà une partie les a vues, même du temps où rien ne s'en souvenait
+    const d = loadGame(), ou = d ? episodeOf(d.level) : 0, far = Math.max(reached(), ou);
     if (d && !chapitre(ou, 'depart') && !chapitre(ou, 'ici') && d.checkpoint !== EPISODES[ou]!.checkpoint) garder(ou, 'ici', this.entier(d)); // une partie d'avant que chaque chapitre ait sa place
     this.ui.openTitle({ canContinue: d !== null, chapters: EPISODES.map((_, i) => i <= far), enRoute: EPISODES.map((_, i) => chapitre(i, 'ici') !== null) }); this.phase = 'title';
   }
@@ -125,11 +124,11 @@ class Game {
     const c = ui.update(DT); if (c === 'title') { void this.title(); return; } if (c === 'next') { void this.open(this.next!.level, this.next!.checkpoint); return; }
     // un lieu ouvert directement (essais) laisse le titre ouvert derrière lui : il ne fige rien
     if (ui.blocking && ui.screen !== 'title') { world.forget(); return; }
-    // Échap fait d'abord sortir d'un souvenir, puis range l'objet en main ; la pause vient à l'appui suivant. Pendant une scène qui peut se passer, gardée elle la passe, tapée elle ouvre la pause
-    const handy = (world.inEcho || world.hand.item !== null || world.passe?.offerte) && input.pressed('cancel'), lost = input.takeBlur();
+    // Échap fait d'abord sortir d'un souvenir, puis range l'objet en main ; la pause vient à l'appui suivant
+    const handy = (world.inEcho || world.hand.item !== null) && input.pressed('cancel'), lost = input.takeBlur();
     if ((input.pressed('pause') && !handy) || (lost && !this.manual)) { ui.openPause(); return; }
     if (input.pressed('journal') && !world.player.frozen && !world.inSnuff) { world.level.onBook?.(world); ui.openJournal(world.journal); return; }
-    world.step(); if (world.passe?.tape) { ui.openPause(); return; } const parti = world.inSnuff || world.jour.active; if (parti !== this.dark) { this.dark = parti; if (this.dark) ui.settle(); } // rien ne se lit par-dessus une extinction, ni quand il se défait
+    world.step(); const parti = world.inSnuff || world.jour.active; if (parti !== this.dark) { this.dark = parti; if (this.dark) ui.settle(); } // rien ne se lit par-dessus une extinction, ni quand il se défait
   }
   draw(alpha = 1) {
     const { ui, world } = this;

@@ -1,8 +1,7 @@
-/** Le lancement : le son d'abord, une arrivée qu'un clic ne coupe pas, et un menu qui suit la souris dès sa première image. */
+/** Le lancement : le son d'abord, une arrivée que rien ne coupe, un mur éteint qui attend la cloche, et un menu qui suit la souris dès sa première image. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AudioEngine } from '../src/core/types';
+import type { Action, AudioEngine } from '../src/core/types';
 import { createInput } from '../src/input/input';
-import { oublier, PASSE, retenir } from '../src/input/passe';
 import { IVORY } from '../src/ui/gfx';
 import { createUI } from '../src/ui/index';
 import { quietAudio } from '../src/world/quiet';
@@ -10,7 +9,7 @@ import { quietAudio } from '../src/world/quiet';
 const DT = 1 / 60, W = 480;
 /** le navigateur, réduit à ce que le lancement en voit ; `permis` : le son peut sortir sans geste (programme Windows) */
 function lancer({ permis = false, manette = false } = {}) {
-  const page = new EventTarget(), toile = { width: 0, height: 0, style: {} as Record<string, string>, getContext: () => ({ putImageData: (i: { data: Uint8ClampedArray }) => { image = new Uint32Array(i.data.buffer); } }), getBoundingClientRect: () => ({ left: 0, top: 0, width: 480, height: 270 }), contains: () => false }; let image: Uint32Array = new Uint32Array(W * 270);
+  const page = new EventTarget(), toile = { width: 0, height: 0, style: {} as Record<string, string>, getContext: () => ({ putImageData: (i: { data: Uint8ClampedArray }) => { image = new Uint32Array(i.data.buffer); } }), getBoundingClientRect: () => ({ left: 0, top: 0, width: 480, height: 270 }), contains: () => false }; let image: Uint32Array = new Uint32Array(W * 270), partie: unknown = null;
   const active = { hasBeenActive: false }; vi.stubGlobal('window', Object.assign(page, { focus() { /* rien */ }, close() { /* rien */ } }, permis ? { bureau: {} } : {}));
   vi.stubGlobal('document', Object.assign(new EventTarget(), { hidden: false, hasFocus: () => true, fullscreenEnabled: false, fullscreenElement: null })); vi.stubGlobal('HTMLElement', class {}); vi.stubGlobal('ImageData', class { constructor(public data: Uint8ClampedArray) {} });
   const boutons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })); vi.stubGlobal('navigator', { language: 'fr-FR', userActivation: active, getGamepads: () => manette ? [{ index: 0, id: 'xbox', connected: true, buttons: boutons, axes: [0, 0, 0, 0] }] : [] });
@@ -19,51 +18,64 @@ function lancer({ permis = false, manette = false } = {}) {
   const audio: AudioEngine = { ...quietAudio(journal), get sonne() { return ouvert; }, unlock: () => { if (permis || active.hasBeenActive || boutons.some(b => b.pressed)) { ouvert = true; reveils.forEach(f => { f(); }); reveils = []; } return ouvert ? Promise.resolve() : new Promise<void>(ok => { reveils.push(ok); }); } };
   const input = createInput(), ui = createUI({ canvas: toile as unknown as HTMLCanvasElement, input, audio }); input.attach(toile as unknown as HTMLElement, (x, y) => ({ x, y }));
   const ev = (type: string, o: object = {}) => { const e = new Event(type, { cancelable: true }); Object.defineProperty(e, 'target', { value: toile }); page.dispatchEvent(Object.assign(e, { key: '', clientX: 240, clientY: 135, movementX: 5, movementY: 5, ...o })); };
-  const pas = async (s = DT) => { for (let i = 0; i < Math.max(1, Math.round(s * 60)); i++) { input.update(); ui.updateTitle(DT); if (i % 20 === 0) await Promise.resolve(); } ui.drawTitle(); };
+  const pas = async (s = DT) => { for (let i = 0; i < Math.max(1, Math.round(s * 60)); i++) { input.update(); partie ??= ui.updateTitle(DT); if (i % 20 === 0) await Promise.resolve(); } ui.drawTitle(); };
   const souris = (x: number, y: number) => { ev('pointermove', { clientX: x, clientY: y }); };
   const clic = async (x = 240, y = 135, tenu = .1) => { active.hasBeenActive = true; const o = { clientX: x, clientY: y, button: 0 }; ev('pointerdown', o); ev('mousedown', o); await pas(tenu); ev('pointerup', o); ev('mouseup', o); await pas(); };
   const touche = async (code: string, tenue = .1) => { if (code !== 'Escape') active.hasBeenActive = true; ev('keydown', { code }); await pas(tenue); ev('keyup', { code }); await pas(); };
-  /** ordonnée moyenne de la ligne allumée du menu, null s'il n'y en a pas */
-  const ligne = () => { let s = 0, n = 0; for (let y = 146; y < 250; y++) for (let x = 47; x < 130; x++) if (image[y * W + x] === IVORY) { s += y; n++; } return n > 12 ? s / n : null; };
-  /** la touche qui passe, au coin de l'image */
-  const coin = () => { let n = 0; for (let y = 240; y < 262; y++) for (let x = 430; x < 470; x++) if (image[y * W + x]! >>> 24) n++; return n > 100; };
+  /** l'invitation à sonner : des lettres là où viendra la première ligne, et rien en dessous */
+  const appel = () => { let n = 0, bas = 0; for (let y = 146; y < 250; y++) for (let x = 47; x < 150; x++) if (image[y * W + x]! >>> 24) { if (y < 176) n++; else bas++; } return n > 150 && !bas; };
+  /** ordonnée moyenne de la ligne allumée du menu ; null s'il n'y en a pas, ou si ce n'est que l'invitation ou l'onde qui passe (haute de tout le mur) */
+  const ligne = () => { let s = 0, n = 0, haut = 999, bas = 0; for (let y = 146; y < 250; y++) for (let x = 47; x < 130; x++) if (image[y * W + x] === IVORY) { s += y; n++; haut = Math.min(haut, y); bas = y; } return n > 12 && bas - haut < 16 && !appel() ? s / n : null; };
+  /** l'arrivée entière, la cloche, et le menu */
+  const menu = async () => { await pas(LONG); await touche('Space'); await pas(1.3); };
   const ouvrir = () => { ui.openTitle({ canContinue: false, chapters: [true, true], enRoute: [] }); };
-  return { ui, input, journal, pas, souris, clic, touche, ligne, coin, ouvrir, boutons, active, noir: () => ui.titleScene() === null, ouvert: () => ouvert };
+  return { ui, input, journal, pas, souris, clic, touche, ligne, appel, menu, ouvrir, boutons, active, noir: () => ui.titleScene() === null, partie: () => partie, ouvert: () => ouvert };
 }
 /** milieu de la ligne `i` du menu (cinq lignes) */
 const Y = (i: number) => 160 + i * 17 + 4;
 const LONG = 3.6;
-beforeEach(() => { oublier(); vi.stubGlobal('localStorage', undefined); });
+beforeEach(() => { vi.stubGlobal('localStorage', undefined); });
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('le son', () => {
-  it('dans le programme, tout part seul : ni geste, ni attente', async () => { const j = lancer({ permis: true }); j.ouvrir(); await j.pas(); expect(j.ouvert()).toBe(true); expect(j.noir()).toBe(false); await j.pas(LONG); expect(j.ligne()).not.toBeNull(); expect(j.journal).toContain('lantern_light'); });
+  it('dans le programme, la musique et l\'arrivée partent seules : ni geste, ni attente', async () => { const j = lancer({ permis: true }); j.ouvrir(); await j.pas(); expect(j.ouvert()).toBe(true); expect(j.noir()).toBe(false); await j.pas(LONG); expect(j.appel()).toBe(true); });
   it('dans un navigateur, rien ne se joue muet : l\'arrivée attend le premier geste, qui ouvre le son', async () => {
-    const j = lancer(); j.ouvrir(); await j.pas(30); expect(j.noir()).toBe(true); expect(j.ouvert()).toBe(false); await j.clic(); expect(j.ouvert()).toBe(true); expect(j.noir()).toBe(false); expect(j.journal).toContain('ui_ok'); expect(j.ligne()).toBeNull(); await j.pas(LONG); expect(j.ligne()).not.toBeNull();
+    const j = lancer(); j.ouvrir(); await j.pas(30); expect(j.noir()).toBe(true); expect(j.ouvert()).toBe(false); await j.clic(); expect(j.ouvert()).toBe(true); expect(j.noir()).toBe(false); expect(j.journal).toContain('ui_ok'); expect(j.appel()).toBe(false); await j.pas(LONG); expect(j.appel()).toBe(true);
   });
+  it('Espace vaut comme premier geste, sans sonner pour autant', async () => { const j = lancer(); j.ouvrir(); await j.pas(1); await j.touche('Space'); expect(j.noir()).toBe(false); await j.pas(LONG + 2); expect(j.appel()).toBe(true); expect(j.journal).not.toContain('bell'); });
   it('Échap ne vaut pas un geste pour le navigateur : on attend toujours', async () => { const j = lancer(); j.ouvrir(); await j.pas(1); await j.touche('Escape'); await j.pas(1); expect(j.noir()).toBe(true); await j.touche('KeyE'); expect(j.noir()).toBe(false); });
   it('un bouton de manette ouvre aussi', async () => { const j = lancer({ manette: true }); j.ouvrir(); await j.pas(1); j.boutons[0]!.pressed = true; await j.pas(.1); j.boutons[0]!.pressed = false; await j.pas(.1); expect(j.noir()).toBe(false); });
 });
 
-describe('l\'arrivée', () => {
-  /** secondes jusqu'au menu, `geste` répété toutes les demi-secondes */
-  const duree = async (geste: (j: ReturnType<typeof lancer>) => Promise<void>) => { const j = lancer({ permis: true }); j.ouvrir(); let t = 0; j.ui.titleScene(); while (j.ligne() === null && t < 8) { await geste(j); await j.pas(.1); t += .1; } return { t, j }; };
-  it('ni clic, ni touche, ni clic gardé ne la raccourcit, vue ou non', async () => {
-    for (const vue of [false, true]) { oublier(); if (vue) retenir('accueil'); const nu = (await duree(async () => {})).t; oublier(); if (vue) retenir('accueil'); expect(nu).toBeGreaterThan(3);
-      const pas = 7; for (const g of [(j: ReturnType<typeof lancer>) => j.clic(240, 135, DT), (j: ReturnType<typeof lancer>) => j.touche('Space', DT), (j: ReturnType<typeof lancer>) => j.touche('Enter', DT), (j: ReturnType<typeof lancer>) => j.touche('Escape', DT)]) { if (!vue) oublier(); let n = 0; const { t } = await duree(async j => { if (n++ % pas === 0) await g(j); }); expect(t).toBeGreaterThan(nu - .5); } }
+describe('l\'arrivée', { timeout: 60_000 }, () => {
+  type Jeu = ReturnType<typeof lancer>;
+  /** la vue, image par image, pendant que `geste` insiste ; l'instant où elle est posée */
+  const arrivee = async (geste: (j: Jeu, i: number) => Promise<void>) => { const j = lancer({ permis: true }); j.ouvrir(); const vue: number[] = []; for (let i = 0; i < 260; i++) { await geste(j, i); await j.pas(); vue.push(j.ui.titleScene()!.cam.y); } return { j, vue }; };
+  const presse = (a: Action) => (j: Jeu, i: number) => { j.input.inject(a, i > 20 && i < 170); return Promise.resolve(); };
+  it('rien ne la coupe ni ne la presse : ni clic, ni touche, gardés ou répétés', async () => {
+    const nue = (await arrivee(() => Promise.resolve())).vue;
+    for (const a of ['cancel', 'confirm', 'use', 'bell', 'pause', 'lantern'] as Action[]) { const { j, vue } = await arrivee(presse(a)); expect(vue, a).toEqual(nue); expect(j.ligne(), a).toBeNull(); expect(j.journal, a).not.toContain('bell'); }
+    const { j, vue } = await arrivee(async (j, i) => { if (i % 25 === 5) { j.active.hasBeenActive = true; j.input.inject('use', true); } if (i % 25 === 9) j.input.inject('use', false); await Promise.resolve(); }); expect(vue).toEqual(nue); expect(j.ligne()).toBeNull();
   });
-  it('Échap gardée une seconde la passe, seulement si elle a déjà été vue ; la touche se montre alors', async () => {
-    const j = lancer({ permis: true }); j.ouvrir(); await j.pas(.2); await j.touche('Escape', 1.6); await j.pas(.4); expect(j.ligne()).toBeNull(); expect(j.coin()).toBe(false);
-    oublier(); retenir('accueil'); const k = lancer({ permis: true }); k.ouvrir(); await k.pas(.2); await k.clic(); await k.pas(.3); expect(k.coin()).toBe(true); await k.touche('Escape', PASSE.tenir + .05); await k.pas(.8); expect(k.ligne()).not.toBeNull();
+  it('posée, elle attend sans fin, et ni clic, ni Entrée, ni A, ni Échap n\'y changent rien', async () => {
+    const j = lancer({ permis: true, manette: true }); j.ouvrir(); await j.pas(LONG); await j.clic(80, Y(0)); await j.touche('Enter'); await j.touche('KeyF'); await j.touche('Escape', 1.5); j.boutons[0]!.pressed = true; await j.pas(.2); j.boutons[0]!.pressed = false; await j.pas(40); expect(j.appel()).toBe(true); expect(j.ligne()).toBeNull(); expect(j.journal).not.toContain('bell');
   });
-  it('passée, la vue descend vite mais sans saut', async () => { retenir('accueil'); const j = lancer({ permis: true }); j.ouvrir(); await j.pas(.2); let y = j.ui.titleScene()!.cam.y, pire = 0; const t = j.touche('Escape', 1.6); await t; const k = lancer({ permis: true }); k.ouvrir(); await k.pas(.3); y = k.ui.titleScene()!.cam.y; k.input.inject('cancel', true); for (let i = 0; i < 130; i++) { await k.pas(); const c = k.ui.titleScene()!.cam.y; pire = Math.max(pire, Math.abs(c - y)); y = c; } expect(pire).toBeLessThanOrEqual(5); expect(y).toBeGreaterThan(55); });
-  it('de retour du jeu, elle est courte, et ne saute pas non plus', async () => { const j = lancer({ permis: true }); j.ouvrir(); await j.pas(LONG); j.ouvrir(); await j.pas(); let y = j.ui.titleScene()!.cam.y, pire = 0; for (let i = 0; i < 100; i++) { await j.pas(); const c = j.ui.titleScene()!.cam.y; pire = Math.max(pire, Math.abs(c - y)); y = c; } expect(pire).toBeLessThanOrEqual(2); expect(j.ligne()).not.toBeNull(); });
+  it('Espace : sa cloche sonne, une fois, seule ; puis la flamme, puis le menu', async () => {
+    const j = lancer({ permis: true }); j.ouvrir(); await j.pas(LONG); const avant = j.journal.length; expect(j.ui.titleScene()!.lights.some(l => l.id === 'lanterne')).toBe(false); await j.touche('Space'); expect(j.journal.slice(avant)).toEqual(['bell']); expect(j.ligne()).toBeNull();
+    await j.pas(1.3); expect(j.journal.slice(avant)).toEqual(['bell']); expect(j.ui.titleScene()!.lights.some(l => l.id === 'lanterne')).toBe(true); expect(Math.abs(j.ligne()! - Y(0))).toBeLessThan(6);
+  });
+  it('un second appui trop vif ne choisit rien dans le menu', async () => { const j = lancer({ permis: true }); j.ouvrir(); await j.pas(LONG); for (let i = 0; i < 8; i++) await j.touche('Space', .05); expect(j.partie()).toBeNull(); });
+  it('la touche choisie par le joueur, ou Y à la manette', async () => {
+    const j = lancer({ permis: true }); expect(j.input.rebind('bell', 'KeyG')).toBe(true); j.ouvrir(); await j.pas(LONG); await j.touche('Space'); await j.pas(1.5); expect(j.ligne()).toBeNull(); await j.touche('KeyG'); await j.pas(1.3); expect(j.ligne()).not.toBeNull();
+    const k = lancer({ permis: true, manette: true }); k.ouvrir(); await k.pas(LONG); k.boutons[3]!.pressed = true; await k.pas(.1); k.boutons[3]!.pressed = false; await k.pas(1.4); expect(k.journal).toContain('bell'); expect(k.ligne()).not.toBeNull();
+  });
+  it('de retour du jeu, elle est courte, ne saute pas, et n\'attend pas la cloche', async () => { const j = lancer({ permis: true }); j.ouvrir(); await j.menu(); j.ouvrir(); await j.pas(); let y = j.ui.titleScene()!.cam.y, pire = 0; for (let i = 0; i < 120; i++) { await j.pas(); const c = j.ui.titleScene()!.cam.y; pire = Math.max(pire, Math.abs(c - y)); y = c; } expect(pire).toBeLessThanOrEqual(2); expect(j.ligne()).not.toBeNull(); expect(j.journal.filter(q => q === 'bell').length).toBe(1); });
 });
 
 describe('le menu et la souris', () => {
   it('la ligne sous une souris immobile est allumée dès que les lignes se montrent, et le clic marche aussitôt', async () => {
-    const j = lancer({ permis: true }); j.ouvrir(); await j.pas(1); j.souris(80, Y(2)); await j.pas(1); let t = 0; while (j.ligne() === null && t++ < 300) await j.pas(); expect(j.ligne()!).toBeGreaterThan(Y(2) - 6); expect(j.ligne()!).toBeLessThan(Y(2) + 6); await j.clic(80, Y(2)); expect(j.journal).toContain('ui_ok');
+    const j = lancer({ permis: true }); j.ouvrir(); await j.pas(1); j.souris(80, Y(2)); await j.pas(LONG); await j.touche('Space'); let t = 0; while (j.ligne() === null && t++ < 300) await j.pas(); expect(j.ligne()!).toBeGreaterThan(Y(2) - 6); expect(j.ligne()!).toBeLessThan(Y(2) + 6); await j.clic(80, Y(2)); expect(j.journal).toContain('ui_ok');
   });
-  it('un mouvement se voit à l\'image suivante, du premier au dernier instant', async () => { const j = lancer({ permis: true }); j.ouvrir(); await j.pas(LONG); await j.pas(.2); for (let n = 0; n < 40; n++) { const i = n * 7 % 5; j.souris(70 + n % 3, Y(i)); await j.pas(); expect(Math.abs(j.ligne()! - Y(i)), `${n}`).toBeLessThan(6); } });
-  it('au clavier, une souris oubliée sur une ligne ne reprend pas la main', async () => { const j = lancer({ permis: true }); j.ouvrir(); await j.pas(LONG); j.souris(80, Y(4)); await j.pas(); for (let i = 0; i < 3; i++) await j.touche('ArrowDown'); expect(Math.abs(j.ligne()! - Y(2))).toBeLessThan(6); await j.touche('Enter'); await j.pas(.5); await j.touche('Escape'); await j.pas(.6); expect(Math.abs(j.ligne()! - Y(2))).toBeLessThan(6); });
+  it('un mouvement se voit à l\'image suivante, du premier au dernier instant', async () => { const j = lancer({ permis: true }); j.ouvrir(); await j.menu(); for (let n = 0; n < 40; n++) { const i = n * 7 % 5; j.souris(70 + n % 3, Y(i)); await j.pas(); expect(Math.abs(j.ligne()! - Y(i)), `${n}`).toBeLessThan(6); } });
+  it('au clavier, une souris oubliée sur une ligne ne reprend pas la main', async () => { const j = lancer({ permis: true }); j.ouvrir(); await j.menu(); j.souris(80, Y(4)); await j.pas(); for (let i = 0; i < 3; i++) await j.touche('ArrowDown'); expect(Math.abs(j.ligne()! - Y(2))).toBeLessThan(6); await j.touche('Enter'); await j.pas(.5); await j.touche('Escape'); await j.pas(.6); expect(Math.abs(j.ligne()! - Y(2))).toBeLessThan(6); });
 });

@@ -5,7 +5,6 @@
 import { DT, VIEW_H, VIEW_W, type Action, type AudioEngine, type DrawSprite, type Flip, type FloorMat, type Input, type ItemId, type Light, type MusicId, type Occluder, type PlacedObject, type PropId, type Puppet, type Rect, type RoomDef, type SaveData, type Scene, type Screen, type SfxId, type SfxOpts, type SpriteSet, type Vec2, type Vec3 } from '../core/types';
 import type { Appel, AttelageDef, BrazierState, BurstKind, CrowOpts, EchoScene, Hotspot, Lamp, Lantern, Level, LevelId, MarcheurDef, Player, RondeDef, Script, ShapeId, Watcher, World } from '../levels/api';
 import type { CharId, CharSet } from '../art/chars';
-import { Passe, retenir } from '../input/passe';
 import { PUPPET_ANIMS, updatePuppet } from '../puppets/index';
 import { type Feuille, feuilleMuette } from '../ui/feuille';
 import { registreMuet, type Registre, type ScenarioRegistre } from '../ui/registre';
@@ -123,7 +122,7 @@ export class GameWorld implements World {
   /** `net` : passage sans noir. L'image, la musique, les boucles et le silence en cours continuent ; à init() de placer la caméra et de reprendre ce qui sonnait. */
   enter(level: Level, checkpoint: string, keep?: Progress, net = false) {
     const seen = net ? { ...this.camera.pos } : null, running = [...this.loops]; if (net) { this.cancelEcho(); this.arrival = { level: this.level.id, puppets: new Map(this.puppets), camera: { ...this.camera.pos } }; }
-    this.scenePassable = null; this.forget(); this.system.clear(); this.scripts.clear(); this.snuffing.clear(); this.beliefs.clear(); this.watcherAI.clear(); this.hand.reset(); if (!net) this.dots.clear(); this.crowBird.clear(); this.back.clear(); this.sons.clear(); this.covered = 0;
+    this.forget(); this.system.clear(); this.scripts.clear(); this.snuffing.clear(); this.beliefs.clear(); this.watcherAI.clear(); this.hand.reset(); if (!net) this.dots.clear(); this.crowBird.clear(); this.back.clear(); this.sons.clear(); this.covered = 0;
     if (net) { this.hushes.cross(); this.loops.clear(); } else this.quiet();
     if (keep) { this.player.bag = [0, 1, 2, 3].map(i => keep.bag[i] ?? null); this.grace = keep.grace; this.flags = { ...keep.flags }; this.journal = [...keep.journal]; this.playSeconds = keep.playSeconds; this.traces.load(keep.traces); this.player.helmet = !!keep.helmet; }
     this.blocs.clear(); this.attelages = []; this.marcheurs = []; this.jour.clear(); this.appels.clear(); this.sunHurts = 0; this.ownShadow = this.endless = this.warm = this.carriedSun = null; this.crew = []; this.laps = 0;
@@ -166,7 +165,7 @@ export class GameWorld implements World {
   step() {
     if (!this.level) return;
     this.appuis.avant(DT); this.unlean(); this.tick++; this.playSeconds += DT; this.lightsCache = this.castersCache = null;
-    this.effacerPasse(); this.system.update(DT);
+    this.system.update(DT);
     const dt = DT * this.timeScale(); this.time += dt; if (!this.snuffing.freeze || this.post.snuff > 0) this.clock += DT;
     if (dt > 0) {
       this.left = this.inEcho && this.input.pressed('cancel'); if (this.left) this.leaveEcho();
@@ -479,12 +478,6 @@ export class GameWorld implements World {
     this.grace = clamp(this.grace + delta, -1, 1); this.heavy = 1.6; this.sfx('choice_low'); this.input.rumble(.25, 0, 500);
   }
   hint(id: HintId, at?: Vec3) { if (!this.level.sansAide) this.deps.onHint?.(id, at); }
-  private scenePassable: { p: Passe; tick: number } | null = null;
-  /** la scène qu'on peut passer : celle qui l'a demandé à ce pas ou au précédent, puis sa touche le temps qu'elle s'efface */
-  get passe(): Passe | null { return this.scenePassable?.p ?? null; }
-  passer(id: string) { const s = this.scenePassable, p = s?.p.id === id && this.tick - s.tick <= 1 ? s.p : new Passe(this.input, id); this.scenePassable = { p, tick: this.tick }; return p.update(DT); }
-  private effacerPasse() { const s = this.scenePassable; if (!s || this.tick - s.tick <= 1) return; s.p.finir(); s.p.update(DT); if (s.p.a <= 0) this.scenePassable = null; }
-  vue(id: string) { retenir(id); }
   endEpisode(next?: { level: LevelId; checkpoint: string }, soleil?: Vec2) { this.player.frozen = true; this.deps.onEnd?.(next, soleil); }
   behind(id: string, o: { knocks: number; at?: Vec2 }) { this.back.ask(id, o); }
   trace(name: string, values: number[]) { this.traces.add(name, values); }

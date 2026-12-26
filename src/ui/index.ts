@@ -41,7 +41,6 @@ import type { CharId, CharSet } from '../art/chars';
 import type { Shed } from '../world/index';
 import { VIEW_H, VIEW_W } from '../core/types';
 import { ACTIONS, type GameInput } from '../input/input';
-import { Passe } from '../input/passe';
 import { bayer, Buf, clamp, easeOut, hex, INK, IVORY, smooth } from './gfx';
 import { DISPLAY, drawText, TEXT, textWidth } from './font';
 import { Hud } from './hud';
@@ -58,7 +57,8 @@ import { Coups } from './coups';
 import { Generique } from './generique';
 import { ailleurs } from './ailleurs';
 import { Relecture } from './relecture';
-import { dessinePasse, type Jauge } from './passe';
+import { dessineAppel } from './appel';
+import { dessineOnde } from './onde';
 import { type Feuille, FeuillePleine } from './feuille';
 import { RegistrePlein, type Registre, type ScenarioRegistre } from './registre';
 import { ACCUEIL, DOS } from '../levels/accueil.room';
@@ -72,7 +72,7 @@ export type HintId = Action | 'move' | 'aim' | 'helmet' | 'notch';
 export type TitleChoice = 'continue' | 'new' | 'quit' | { chapter: number; /** là où on l'avait laissé, et non son début */ enRoute?: boolean };
 export type OverlayChoice = 'resume' | 'title' | 'next';
 /** Ce que l'interface lit du monde : `World` convient tel quel. `hand` : objet sorti du sac et son orientation, par emplacement. */
-export interface HudWorld { player: { pos: Vec2; z: number; bag: (ItemId | null)[]; slot: number; frozen?: boolean }; hand?: { out: boolean; pose?: { yaw: number; flip: Flip }[]; ghost?: Vec3 | null }; /** le sac s'efface devant elle, comme devant lui */ lantern?: { pos: Vec3; carried: boolean }; lamps?: readonly { pos: Vec3; carried: boolean }[]; /** écran pris, ou qui se ferme : aucune touche par-dessus */ inSnuff?: boolean; post?: { fade: number }; /** croquis du carnet, dans l'ordre */ journal?: readonly string[]; inEcho?: boolean; /** dans les derniers lieux, le livre qui attend ne dépasse plus du bord */ level?: { id: string }; /** où s'ouvre le sac dans ce lieu : voir RoomDef.sac */ room?: { sac?: number }; /** scène qu'on peut passer (src/input/passe.ts) */ passe?: Jauge | null; /** `fond_livre` : le lieu demande au livre de s'ouvrir seul (src/ui/relecture.ts) ; l'interface y répond */ flags?: Record<string, number> }
+export interface HudWorld { player: { pos: Vec2; z: number; bag: (ItemId | null)[]; slot: number; frozen?: boolean }; hand?: { out: boolean; pose?: { yaw: number; flip: Flip }[]; ghost?: Vec3 | null }; /** le sac s'efface devant elle, comme devant lui */ lantern?: { pos: Vec3; carried: boolean }; lamps?: readonly { pos: Vec3; carried: boolean }[]; /** écran pris, ou qui se ferme : aucune touche par-dessus */ inSnuff?: boolean; post?: { fade: number }; /** croquis du carnet, dans l'ordre */ journal?: readonly string[]; inEcho?: boolean; /** dans les derniers lieux, le livre qui attend ne dépasse plus du bord */ level?: { id: string }; /** où s'ouvre le sac dans ce lieu : voir RoomDef.sac */ room?: { sac?: number }; /** `fond_livre` : le lieu demande au livre de s'ouvrir seul (src/ui/relecture.ts) ; l'interface y répond */ flags?: Record<string, number> }
 
 export interface UI {
   readonly options: Options;
@@ -195,8 +195,8 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
   // ───── écran titre ─────
   const accueil = new Accueil(chars ?? null), enseigne = new Enseigne();
   let scene: Accueil | null = null, items: Key[] = [], sel = 0, leaving: TitleChoice | null = null, dark = 0, struck = false;
-  /** l'arrivée ne se joue en entier qu'au lancement ; on ne la passe qu'en gardant Échap, et si on l'a déjà vue */
-  let premiere = true, passe: Passe | null = null;
+  /** l'arrivée ne se joue en entier qu'au lancement ; rien ne la coupe */
+  let premiere = true;
   /** le navigateur garde le son fermé jusqu'à un geste : l'arrivée l'attend, dans le noir, au lieu de se jouer muette ; `attente` : depuis quand */
   let waiting = true, attente = 0;
   /** la ligne sous la souris s'allume sans attendre qu'elle bouge : à l'instant où les lignes se montrent, et si c'est elle qui sert */
@@ -227,7 +227,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
 
     openTitle({ canContinue, chapters: list = [], enRoute: laisses = [] }) {
       registre = null; chapters = list; enRoute = laisses; Object.assign(liste, { on: false, k: 0, n: Math.max(0, list.lastIndexOf(true)), back: false }); accueil.chapitres = list.length;
-      accueil.dos = fini === '2'; coups.rendre(); coups.reset(); cache(false); scene = accueil; scene.reset(!premiere); passe = premiere ? new Passe(input, 'accueil') : null; items = [...(canContinue ? ['continue' as const] : []), 'new', ...(list.length > 1 ? ['chapters' as const] : []), 'options', 'credits', 'quit']; sel = fini === '1' ? items.length - 1 : 0; leaving = null; dark = 0; struck = false; waiting = premiere && !begun; attente = 0; premiere = false; neuf = true; end = null; screen = 'title';
+      accueil.dos = fini === '2'; coups.rendre(); coups.reset(); cache(false); scene = accueil; scene.reset(!premiere); items = [...(canContinue ? ['continue' as const] : []), 'new', ...(list.length > 1 ? ['chapters' as const] : []), 'options', 'credits', 'quit']; sel = fini === '1' ? items.length - 1 : 0; leaving = null; dark = 0; struck = false; waiting = premiere && !begun; attente = 0; premiere = false; neuf = true; end = null; screen = 'title';
       menus.close(); menus.warm(); hud.forget(); stale = true; braise.x = MENU.x; braise.y = rowY(sel); braise.k = 0; audio.music('menu', 1.5); audio.tension(0); audio.echo(0);
     },
     titleArt: () => fini === '1' ? [DOS.art, ACCUEIL.art] : [fini === '2' ? DOS.art : ACCUEIL.art],
@@ -247,8 +247,12 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
         if (c === 'new') { hud.learned.clear(); journal.known.clear(); known = 0; remember(); }
         leaving = null; screen = null; scene = null; input.clear(); journal.warm(); return c;
       }
-      // l'arrivée se regarde ; en bas, la lanterne s'allume seule et le menu est là
-      if (!struck) { if (passe?.update(dt)) s.passer(); if (!s.arrive) return null; struck = true; passe?.retenir(); s.allumer(); if (!s.dos) audio.sfx('lantern_light', { gain: 1.2 }); audio.sfx('title_hit', { gain: s.dos ? .5 : .8 }); } else passe?.update(dt);
+      // l'arrivée se regarde. En bas, plus rien ne bouge : il faut sonner, et rien d'autre ne répond. Sa cloche, puis la flamme, puis le menu. De retour du jeu, il sort sa lanterne tout seul
+      if (!struck) {
+        if (s.attend && input.pressed('bell')) s.sonner(); if (s.coup) { audio.sfx('bell'); input.rumble(0, .35, 160); }
+        if (s.dos && s.arrive) { s.allumer(); audio.sfx('title_hit', { gain: .5 }); } if (!s.eclaire) return null;
+        struck = true; if (s.retour && !s.dos) audio.sfx('lantern_light', { gain: 1.2 });
+      }
 
       braise.k = Math.min(1, braise.k + dt / .5);
       liste.k = clamp(liste.k + (liste.on ? dt : -dt) / .24);
@@ -259,8 +263,8 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
         menus.update(dt); const n = items.length, step = (input.pressed('down') ? 1 : 0) - (input.pressed('up') ? 1 : 0); let hit = -1;
         if (p.moved || p.click || (neuf && aSouris)) items.forEach((it, i) => { if (p.x >= MENU.x - 16 && p.x < MENU.x + Math.max(96, textWidth(TEXT, T(it)) + 10) && p.y >= rowY(i) - 4 && p.y < rowY(i + 1) - 4) hit = i; });
         if (step) { sel = (sel + step + n) % n; audio.sfx('ui_move'); } else if (hit >= 0 && hit !== sel) { sel = hit; audio.sfx('ui_move', { gain: .6 }); }
-        // une ligne encore invisible ne répond pas : ce clic-là était pour l'arrivée
-        neuf = false; const ok = (input.pressed('confirm') || (p.click && hit === sel)) && braise.k > .12 + .12 * sel; if (fini === '1') { if (coups.veille(dt, any, ok)) { s.partir('nuit'); cache(true); } }
+        // une ligne encore invisible ne répond pas ; et Espace, qui vient de sonner, valide aussi : un second appui trop vif ne doit rien choisir
+        neuf = false; const ok = (input.pressed('confirm') && braise.k >= 1) || (p.click && hit === sel && braise.k > .12 + .12 * sel); if (fini === '1') { if (coups.veille(dt, any, ok)) { s.partir('nuit'); cache(true); } }
         else if (ok) {
           const k = items[sel]!; if (k === 'options' || k === 'credits') { audio.sfx('ui_ok'); menus.push(k); } else if (k === 'chapters') { audio.sfx('ui_ok'); liste.on = true; liste.back = false; } else if (k === 'new' && items.includes('continue')) ask('overwrite', 'new'); else leave(k as TitleChoice);
         }
@@ -271,12 +275,13 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
     titleScene() { return scene && !waiting && !coups.noir && !(menus.open && menus.full) ? scene.scene() : null; },
     drawTitle() {
       const s = scene; if (!s || !stale) return; if (coups.noir) { buf.clear(NOIR); flush(); return; } if (menus.open && menus.full) { menus.draw(buf, true); flush(); return; }
-      buf.clear(); const f = s.flamme, out = coups.t >= 0 ? clamp(1 - coups.t / 1.2) : leaving ? clamp(1 - dark * (leaving === 'quit' ? 3.6 : 1.9)) : 1;
+      buf.clear(); if (s.onde) dessineOnde(buf, s.onde.lieu, s.onde.r, s.onde.portee, options.reduceFlash ? .55 : 1); const f = s.flamme, out = coups.t >= 0 ? clamp(1 - coups.t / 1.2) : leaving ? clamp(1 - dark * (leaving === 'quit' ? 3.6 : 1.9)) : 1;
       enseigne.draw(buf, TITRE.x, TITRE.y + Math.round((1 - smooth(.35, 1, s.intro)) * 14), s.time, smooth(.45, .95, s.intro) * out, f, s.choc);
       const line = (font: typeof TEXT, text: string, x: number, y: number, col: number, k: number) => { if (k <= 0) return; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]] as const) drawText(buf, font, text, x + dx, y + dy, INK, { k: k * .8 }); drawText(buf, font, text, x, y, col, { k }); };
       // avant le premier geste : du noir, une braise qui vit, et de quoi savoir que rien n'a commencé. Le geste fait, elles s'effacent dans le ciel qui s'ouvre
       const seuil = waiting ? smooth(.25, .9, attente) : attente > 0 ? smooth(.45, 0, s.time) : 0; if (seuil > 0) { if (waiting) buf.clear(NOIR); flammeche(buf, 240, 139, attente + s.time, seuil); drawText(buf, TEXT, T('begin'), 240, 158, IVORY, { align: 'center', k: seuil * (.8 + .2 * Math.cos((attente + s.time) * 2.4)) }); if (waiting) { flush(); return; } }
-      if (!struck) { if (passe) dessinePasse(buf, passe, input, options.pad); } else {
+      dessineAppel(buf, MENU.x, MENU.y, s.appel * out, input, options, { vif: .82 + .18 * Math.cos(s.time * 2.4) });
+      if (struck) {
         const L = liste, cede = 1 - smooth(0, .6, L.k), vient = smooth(.4, 1, L.k) * out;
         items.forEach((it, i) => { const hot = i === sel, a = smooth(.12 * i, .5 + .12 * i, braise.k) * out * cede; line(TEXT, T(it), MENU.x + (hot ? 3 : 0) - Math.round((1 - a) * 8), rowY(i), hot ? IVORY : hex('a08c98'), a); });
         if (vient > 0) {
@@ -284,7 +289,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
           line(TEXT, T('chapters'), MENU.x, MENU.y, hex('a08c98'), vient); line(TEXT, T('back'), MENU.x + (L.back ? 3 : 0), RETOUR, L.back ? IVORY : hex('a08c98'), vient);
           numeros().forEach((q, i) => { const hot = i === L.n && !L.back; line(DISPLAY, ROMAN[i]!, q.x, NUM, chapters[i] ? hot ? IVORY : hex('b89a90') : hex(hot ? '947a90' : '62506a'), vient); });
         }
-        flammeche(buf, Math.round(braise.x) - 9, Math.round(braise.y) + 9, s.time, braise.k * out); if (passe) dessinePasse(buf, passe, input, options.pad);
+        flammeche(buf, Math.round(braise.x) - 9, Math.round(braise.y) + 9, s.time, braise.k * out);
       }
       if (menus.visible) menus.draw(buf, true);
       flush();
@@ -328,7 +333,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
       if (screen && !stale) return; // écran fixe ou navigateur plus rapide que le pas du jeu : l'image est déjà là
       if (generique) { generique.draw(); buf.px.set(generique.buf.px); if (montre > .4 && generique.visible) { const code = input.device === 'pad' ? 'Pad1' : 'Escape', kind = options.pad === 'auto' ? input.padKind : options.pad; drawIcon(buf, code, 458 - iconWidth(code, input, kind), 244, input, { down: montre % 1.2 > .9 }, kind); } flush(); return; }
       buf.clear();
-      if (end) drawEnd(end); else if (journal.visible) journal.draw(buf, options.reduceFlash); else if (registre?.visible) { registre.draw(buf); if (menus.visible) menus.draw(buf, false); } else if (relecture.visible) { relecture.draw(buf, options.reduceFlash); hud.livre.draw(buf); if (menus.visible) menus.draw(buf, false); } else { hud.draw(buf, world, cam, menus.visible); if (world?.passe && !menus.visible) dessinePasse(buf, world.passe, input, options.pad); if (menus.visible) menus.draw(buf, false); }
+      if (end) drawEnd(end); else if (journal.visible) journal.draw(buf, options.reduceFlash); else if (registre?.visible) { registre.draw(buf); if (menus.visible) menus.draw(buf, false); } else if (relecture.visible) { relecture.draw(buf, options.reduceFlash); hud.livre.draw(buf); if (menus.visible) menus.draw(buf, false); } else { hud.draw(buf, world, cam, menus.visible); if (menus.visible) menus.draw(buf, false); }
       flush();
     },
     showBag: full => hud.showBag(full), shed: gone => hud.shed(gone), showHint: (id, at) => hud.show(id, at ?? null), hideHint: id => hud.hide(id), get hints() { return [...hud.learned]; }, set hints(done) { hud.learned.clear(); for (const h of done) hud.learned.add(h); }, settle: () => { hud.forget(); relecture.oublier(); if (registre?.visible) registre = null; /* celui du lieu qu'on quitte ; le nouveau n'a encore rien montré */ },

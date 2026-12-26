@@ -26,6 +26,12 @@ const TROUPES: Record<Acte, (chapitres: number) => Puppet[]> = {
 };
 /** L'ombre d'une ligne met ce temps à se lever, la précédente s'efface plus vite. */
 const LEVE = .55, EFFACE = .22, POUSSIERES = 34;
+/** Il sonne (geste du jeu, pris une image avant le contact), puis sort la lanterne de sous sa cape. Images, et images par seconde. */
+const SONNE = { de: 4, coup: 5, fin: 12, fps: 15 }, DECOUVRE = { feu: 3, fin: 7, fps: 20 };
+/** les mêmes instants, en secondes depuis l'appui */
+const COUP = (SONNE.coup - SONNE.de) / SONNE.fps, SORT = (SONNE.fin - SONNE.de) / SONNE.fps, FEU = SORT + DECOUVRE.feu / DECOUVRE.fps, FINI = SORT + DECOUVRE.fin / DECOUVRE.fps;
+/** L'onde de sa cloche : même vitesse que dans le jeu (src/world/son.ts), et ce qu'elle parcourt avant de mourir, px. Elle part de la hanche : plus haut, le mur et le sol dessineraient deux ronds l'un sur l'autre. */
+const ONDE = { vitesse: 480, z: 13, portee: 430 };
 /** la lumière du mur le prend de face : sans ce rappel de bleu, son manteau vire au gris */
 const teinte = (k: number): RGB => [1 - .18 * k, 1 - .05 * k, 1 + .45 * k];
 
@@ -35,7 +41,7 @@ const soir = (c: RGB, k: number): RGB => { const g = 1.75 - .75 * k; return [c[0
 export class Accueil {
   time = 0;
   /** 0..1 : la vue descend du ciel jusqu'au pied du mur */
-  intro = 0; private retour = false; private presse = false;
+  intro = 0; /** on revient du jeu */ retour = false;
   /** la flamme : 0 éteinte, 1 pleine ; `choc` retombe de 1 à 0 après l'allumage */
   power = 0; choc = 0;
   reduceFlash = false;
@@ -44,7 +50,9 @@ export class Accueil {
   dos = false;
   /** chapitre désigné : les ombres des autres pâlissent */
   choix: number | null = null;
-  private allumee = false; private figures: Figure[] = []; private acte: Acte | null = null;
+  /** 0..1 : l'invitation à sonner, qui vient quand la vue s'est posée et s'en va avec l'appui */
+  appel = 0;
+  private geste = -1; private allumee = false; private figures: Figure[] = []; private acte: Acte | null = null;
   private vue: Vec2 = { x: 0, y: 0 }; private oeil: Vec2 | null = null; private calme = 0;
   private depart: { vers: Depart; t: number } | null = null; private corbeau = { x: 0, y: 0, t: -1 };
   private hero = { x: 0, y: 0, dir: 'n' as 'n' | 'e', pas: 0 }; private pieds: [Foot, Foot] | null = null;
@@ -52,19 +60,26 @@ export class Accueil {
 
   /** `retour` : on revient du jeu, la vue est déjà presque en bas. */
   reset(retour: boolean) {
-    this.time = 0; this.retour = retour; this.presse = false; this.intro = retour ? .55 : 0; this.power = this.choc = 0; this.allumee = false; this.figures = []; this.acte = null; this.depart = null; this.vue = { x: 0, y: 0 }; this.oeil = null; this.calme = 0; this.choix = null;
+    this.time = 0; this.retour = retour; this.geste = -1; this.appel = 0; this.intro = retour ? .55 : 0; this.power = this.choc = 0; this.allumee = false; this.figures = []; this.acte = null; this.depart = null; this.vue = { x: 0, y: 0 }; this.oeil = null; this.calme = 0; this.choix = null;
     this.hero = { ...G.hero, dir: 'n', pas: 0 }; this.pieds = null; this.corbeau = { x: G.perchoir.x, y: G.wallY - crete(G.perchoir.x), t: -1 };
   }
-  /** Le reste de la descente d'un trait, sans saut d'image. */
-  passer() { this.presse = true; }
-  /** la vue est posée, ou presque : la lanterne s'allume */
+  /** la vue est posée, ou presque */
   get arrive() { return this.retour ? this.time > .7 : this.intro > .97; }
+  /** L'arrivée est finie, le mur est éteint : rien ne bougera avant qu'il sonne. De retour du jeu, il n'attend pas. */
+  get attend() { return !this.dos && !this.retour && this.arrive && this.geste < 0 && !this.allumee; }
+  sonner() { if (this.attend) this.geste = 0; }
+  /** vrai au pas où le battant touche le bronze */
+  coup = false;
+  /** la flamme est sortie : le menu est là */
+  get eclaire() { return this.allumee; }
   /** Tout ce que l'accueil montrera, une ombre par ligne, fondu au noir : à dessiner une fois au lancement. */
   repetition(): Scene[] {
-    const a = new Accueil(this.chars); Object.assign(a, { dos: this.dos, chapitres: this.chapitres, intro: 1, time: 4, power: 1, allumee: true }); a.corbeau.t = .3; const noire = () => { const s = a.scene(); s.post.fade = 1; return s; };
+    const a = new Accueil(this.chars); Object.assign(a, { dos: this.dos, chapitres: this.chapitres, intro: 1, time: 4, power: 1, allumee: true, geste: SORT }); a.corbeau.t = .3; const noire = () => { const s = a.scene(); s.post.fade = 1; return s; };
     return a.dos ? [noire()] : (Object.keys(TROUPES) as Acte[]).map(q => { a.montrer(q); for (let i = 0; i < 6; i++) a.update(.1, null, false); return noire(); });
   }
-  allumer() { if (this.allumee) return; this.allumee = true; this.choc = 1; this.corbeau.t = 0; }
+  allumer() { if (this.allumee) return; this.allumee = true; this.choc = 1; this.envole(); }
+  /** le corbeau n'attend pas la suite */
+  private envole() { if (this.corbeau.t < 0) this.corbeau.t = 0; }
   montrer(a: Acte) {
     if (this.acte === a || this.dos) return; this.acte = a; for (const f of this.figures) if (f.acte !== 'passant') f.sort = true;
     const encore = this.figures.find(f => f.acte === a); if (encore) { encore.sort = false; return; }
@@ -75,7 +90,10 @@ export class Accueil {
 
   /** `pointeur` : la souris en pixels internes quand elle bouge ; `geste` : le joueur a fait quelque chose. */
   update(dt: number, pointeur: Vec2 | null, geste: boolean) {
-    this.time += dt; this.intro = Math.min(1, this.intro + dt / (this.presse ? .55 : 3.4)); this.choc = Math.max(0, this.choc - dt / 1.3);
+    this.time += dt; this.intro = Math.min(1, this.intro + dt / 3.4); this.choc = Math.max(0, this.choc - dt / 1.3);
+    this.appel = clamp(this.appel + (this.attend ? dt / .8 : -dt / .18)); this.coup = false;
+    if (this.geste < 0 && this.retour && !this.dos && this.arrive) this.geste = SORT;
+    else if (this.geste >= 0) { const g = this.geste; this.geste += dt; this.coup = g < COUP && this.geste >= COUP; if (this.coup) this.envole(); if (this.geste >= FEU) this.allumer(); }
     const d = this.depart, but = this.allumee ? 1 : 0; this.power += (but - this.power) * Math.min(1, dt * 5);
     // la vue suit un peu la souris, et les ombres la suivent des yeux
     if (pointeur) { this.oeil = { ...pointeur }; this.calme = 0; } else this.calme += dt; if (this.calme > 3.5) this.oeil = null;
@@ -111,12 +129,17 @@ export class Accueil {
 
   /** coin haut gauche de la vue, en px monde */
   get cam(): Vec2 { return { x: Math.round(G.cam.x + this.vue.x), y: Math.round(mix(G.camHaut, G.cam.y + this.vue.y, smooth(0, 1, this.intro))) }; }
+  /** l'onde de la cloche, à l'écran : le chemin parcouru (null : aucune), et de quoi la poser sur la pierre */
+  get onde() { const r = (this.geste - COUP) * ONDE.vitesse; if (!(r > 0 && r < ONDE.portee)) return null; const c = this.cam, mur = G.wallY - c.y; return { r, portee: ONDE.portee, lieu: { x: this.hero.x - c.x, y: this.hero.y - c.y, mur, z: ONDE.z, haut: (x: number) => mur - crete(x + c.x) } }; }
   /** la flamme à l'écran, et sa force : c'est elle qui éclaire aussi le titre */
   get flamme() { if (this.dos) return { x: 300, y: -60, k: 1 }; const f = this.image().flame ?? { x: 9, y: 0, z: 13 }, c = this.cam; return { x: this.hero.x + f.x - c.x, y: this.hero.y + f.y - f.z - c.y, k: this.force }; }
   private get force() { const v = this.reduceFlash ? 0 : (noise(this.time * 7, 3, 2) - .5) * .14, d = this.depart; return clamp(this.power * (1 + v) * (d ? d.vers === 'quit' ? 1 : d.vers === 'nuit' ? 1 - smooth(0, 1.3, d.t) : 1 - .8 * smooth(.5, 1.6, d.t) : 1), 0, 1.2); }
   private image(): CharFrame {
-    const s = this.chars?.hero, h = this.hero, on = this.power > .15 ? '_l' : '', nom = `${h.pas > 0 ? 'walk' : 'idle'}${on}_${h.dir}`, c = s?.[nom]; if (!c?.frames.length) return { surface: null!, ax: 0, ay: 0 };
-    const n = c.frames.length; return c.frames[h.pas > 0 ? Math.floor(h.pas * n) % n : Math.floor(this.time * c.fps) % n]!;
+    const s = this.chars?.hero, h = this.hero, g = this.geste, on = g >= SORT ? '_l' : '';
+    if (g >= 0 && g < FINI && !(h.pas > 0)) { const q = g < SORT ? s?.bell_n?.frames[SONNE.de + Math.floor(g * SONNE.fps)] : s?.decouvre_l_n?.frames[Math.floor((g - SORT) * DECOUVRE.fps)]; if (q) return q; }
+    const nom = `${h.pas > 0 ? 'walk' : 'idle'}${on}_${h.dir}`, c = s?.[nom]; if (!c?.frames.length) return { surface: null!, ax: 0, ay: 0 };
+    const n = c.frames.length; if (g >= FINI && !(h.pas > 0)) return c.frames[Math.floor((g - FINI) * c.fps) % n]!; // le geste finit sur la première image du repos
+    return c.frames[h.pas > 0 ? Math.floor(h.pas * n) % n : Math.floor(this.time * c.fps) % n]!;
   }
 
   scene(): Scene {
@@ -135,6 +158,11 @@ export class Accueil {
       lights.push({ id: 'lanterne', pos, radius: 175 * (.4 + .6 * this.power) * bond, color: [1, .7, .36], intensity: k * 1.05, flicker, castsShadow: true });
       // la même flamme, telle que le mur la reçoit de loin : sans elle le haut des grandes ombres se perdrait
       lights.push({ id: 'mur', pos: { x: h.x + fl.x * .5, y: h.y + 96, z: 74 }, radius: 268 * (.55 + .45 * this.power) * bond, color: [1, .62, .32], intensity: k * .82, flicker: flicker * .8, castsShadow: false });
+    }
+    const c0 = this.geste - COUP; if (c0 >= 0 && c0 < .9) {
+      // le bronze, dans sa main levée : quelques étincelles, et une lueur qui part avec l'onde
+      for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, u = hash(i, 5), vie = .16 + .26 * hash(i, 6), q = c0 / vie; if (q < 1) particles.push({ x: h.x - 9 + Math.cos(a) * (2 + 46 * u * c0), y: h.y + Math.sin(a) * (1 + 26 * u * c0), z: Math.max(0, 26 + (14 + 46 * hash(i, 7)) * c0 - 80 * c0 * c0), size: 1, color: [1, .92 - .2 * q, .6 - .2 * q], alpha: 1 - q, glow: 1 }); }
+      lights.push({ id: 'onde', pos: { x: h.x, y: h.y, z: 24 }, radius: 60 + Math.min(240, ONDE.vitesse * c0), color: [1, .74, .44], intensity: .5 * smooth(0, .07, c0) * Math.exp(-c0 * 4) * (this.reduceFlash ? .4 : 1), flicker: 0, castsShadow: false });
     }
     for (let i = 0; i < POUSSIERES; i++) {
       const u = hash(i, 1), v = hash(i, 2), w = hash(i, 3), T = t * (.03 + .04 * w) + u, x = G.axe - 170 + (((v * 340 + Math.sin(t * .2 + i) * 9 + t * 3 * (w - .4)) % 340) + 340) % 340, z = 6 + 150 * (T % 1), a = Math.sin(Math.PI * (T % 1)) * clamp(1.15 - Math.hypot(x - h.x, z - 30) / 170) * k;

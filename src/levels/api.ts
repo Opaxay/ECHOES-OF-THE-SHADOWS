@@ -237,10 +237,6 @@ export interface World {
   threshold(base: number, feeling: 'peur' | 'confiance'): number;
   /** montre l'icône de la touche au-dessus d'un point (défaut : le héros). Une seule fois par partie : sans effet dès que le geste a été fait. Le coeur montre déjà marcher, prendre, tourner, basculer, poser et reprendre la lanterne. */
   hint(id: Action | 'move' | 'aim' | 'helmet' | 'notch', at?: Vec3): void;
-  /** à chaque pas d'une scène qu'on peut passer : vrai une fois, quand Échap (B à la manette) a été gardée une seconde ; jamais si la scène n'a pas déjà été vue. La touche et sa jauge se montrent seules (src/input/passe.ts) */
-  passer(id: string): boolean;
-  /** cette scène est allée au bout : la prochaine fois, elle pourra se passer */
-  vue(id: string): void;
   /** fin de l'épisode : carton de fin, puis l'épisode suivant (`next`), ou le titre s'il n'y en a pas encore. `soleil` : le centre du grand soleil qu'on voit, à l'écran ; celui du carton naît alors sur lui */
   endEpisode(next?: { level: LevelId; checkpoint: string }, soleil?: Vec2): void;
 

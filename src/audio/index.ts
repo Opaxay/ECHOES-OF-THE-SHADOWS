@@ -20,7 +20,7 @@ import { TRACKS } from './tracks';
 
 const RATE = 44100;
 /** les sons de l'accueil, avant tout le reste */
-const ACCUEIL = /^(ui_|title_hit|lantern_light)/;
+const ACCUEIL = /^(ui_|bell$|title_hit|lantern_light)/;
 /** ordre d'arrivée : ce que la main déclenche d'abord, le reste ensuite, les fonds avec leur lieu */
 const FIRST = ['ui_', 'title_hit', 'step_stone', 'cape', 'lantern_', 'bell', 'item_', 'drip', 'step_', 'belief_', 'shadow_', 'echo_', 'choice', 'bag', 'journal_', 'crow', 'watcher_', 'fire', 'dog_', 'splash', 'battant'];
 const LATER = /^(danger_|crowd|water|hum|great_bell)/, LOCAL = new Set(Object.keys(PLACES).flatMap(p => localFiles(p as PlaceId)));
