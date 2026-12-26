@@ -30,6 +30,7 @@ export interface Act {
   /** lanterne arrachée : son anneau, image par image, dans le repère du héros */
   /** cuit à rebours : l'étoffe arrive posée, là où un geste aussi court la laisserait en l'air */ rewind?: boolean;
   torn?: (i: number) => { at: V; fallen: boolean } | null;
+  /** par terre à côté de lui, au même endroit tant qu'il ne les a pas repris : sa lanterne éteinte, sa clochette */ sol?: (t: number) => { lampe?: V; grelot?: V };
   /** où il tient ce qu'il prend (`hand`) : entre ses deux mains, ou dans la gauche quand la droite a la lanterne */
   tient?: 'deux' | 'gauche' | V; // un point : dans le repère du buste, là où s'accroche ce qu'il tire
   /** le corps seul : le jeu garde ses bottes où elles sont posées */
@@ -81,8 +82,9 @@ function snap(sim: HeroSim, p: HeroPose, yaw: number, way: number | undefined, l
   const pend = norm(sub(sim.bob, r.haR)), large = Math.hypot(pend[0], pend[1]), flame = add(r.haR, mul(large > .55 || pend[2] > 0 ? [pend[0] / large * .5, pend[1] / large * .5, -.86] : pend, DROP));
   if (lan === 1) stamps.push(lanternStamp(r.haR, { lit: true, flick: i, lean: clamp((sim.bob[0] - r.haR[0]) * 1.5, -3, 3) }));
   if (torn) stamps.push(lanternStamp(at(r.root, torn.at), { lit: false, flick: 0, fallen: torn.fallen }));
-  const hip = add(r.hip.o, dir(r.hip, [-2.4, 3.6, .6]));
-  if (bell === null) stamps.push({ rows: ['.d.', 'dHb', 'dBb'], key: BELL, at: hip, ax: 1, ay: 0, bias: .9 });
+  const hip = add(r.hip.o, dir(r.hip, [-2.4, 3.6, .6])), sol = a.sol?.(t); if (sol?.lampe) stamps.push(lanternStamp(sol.lampe, { lit: false, flick: 0, fallen: true }));
+  if (sol?.grelot) stamps.push({ rows: ['..dd.', 'dBHbd', 'dbBBd', '.dbd.'], key: BELL, at: sol.grelot, ax: 2, ay: 3, bias: 1.5 });
+  else if (bell === null) stamps.push({ rows: ['.d.', 'dHb', 'dBb'], key: BELL, at: hip, ax: 1, ay: 0, bias: .9 });
   else stamps.push({ rows: bell === 0 ? ['..d..', '.dHd.', '.dBb.', 'dBBbd'] : bell < 0 ? ['...d.', '.dHBd', '.dBBd', 'dbd..'] : ['.d...', 'dHBd.', 'dBBd.', '..dbd'], key: BELL, at: r.haL, ax: 2, ay: 0, bias: 1.5 });
   const lens = { w: 96, h: 84, ax: 48, ay: 62, stamps, water: a.eau, glow: lan === 2 && Math.abs(yaw) < 90 ? { at: add(flame, [0, 6, 0]), r: 5.4, c: hex('c8562e') } : undefined }, bare = extra && !extra.apart ? null : shoot(m, lens);
   extra?.mesh(m, r, t); const frame = extra ? (bare ? patch(bare, shoot(m, lens)) : shoot(m, lens)) : bare!;

@@ -56,6 +56,10 @@
  *     incline_e (3,4 s : 'main' 1,3 'salue' 2,4) : se tient sur sa dernière image.
  *     vieux_gisant (une image) -> vieux_part (3,5 s : 'cendre' 0,5 'etoffe' 1,8 ; les pieds d'abord, la main tendue en dernier ; il ne reste que l'étoffe). Ancre au sol, au milieu du corps, tête à l'est.
  *     vieux_cloche_roule (12 images pour un tour, vers l'est ; à l'envers vers l'ouest ; `stride` = px par tour), vieux_cloche_debout. bricole_vide bricole_petite : pendues, l'ancre au sol dessous, `hand` = le crochet, à z 33.
+ *   Planche 4 (tools/chars/veilleur_veille.ts), le gardien du lavoir. Peintes vers l'est, jambes comprises, retournées par le jeu vers l'ouest ; `_lui` et `_reste` (le lit, ou le héros couché) ont la même ancre, ses pieds, et se jouent ensemble :
+ *     chevet (8,8 s : au chevet d'un lit ; part d'idle et y revient) quitte (2,2 s : on l'a dérangé ; part de chevet à 5,25 s) | apres (7 s) court (2,5 s) : après son coup, il se tient sur sa dernière image.
+ *     vers (sans ses jambes) -> arrache (0,35 s, comme elan) : ses mains vont à la lampe, entre la course et slam. agenouille (2,7 s, idle -> sleep). e w.
+ * HÉROS, planche 4 : revient_s(_l) (2,25 s) : couché, il reprend sa lanterne (`_l`) et sa clochette par terre et se relève ; revient_seul_s(_l) : la clochette est restée à sa ceinture.
  * CORBEAU (e w). `hand` = la pointe du bec, image par image ; les lois du vol et les instants des gestes sont dans src/art/envol.ts, l'enchaînement dans src/world/crow.ts.
  *   idle look (tourne la tête vers nous) stare (nous regarde, en boucle) croak ('croak' : le bec s'ouvre) turn (demi-tour, finit de l'autre côté) pince ('prise') drop ('lache')
  *   takeoff ('pousse') -> fly (boucle) -> plane -> land ('wings' 'land') : chacun commence où finit l'autre, et commence ou finit sur `idle`.
@@ -123,5 +127,5 @@ export function loadChars(): Promise<Record<CharId, CharSet>> {
 let late: Promise<void> | null = null;
 /** Les planches des épisodes 3 et 6, fondues dans les mêmes clips : on les attend devant un écran noir, avant d'entrer dans un lieu. Sans elles le jeu tourne : il se rabat sur les poses communes. */
 export function lateChars(): Promise<void> {
-  return (late ??= loadChars().then(c => Promise.all(([['hero', 'hero2'], ['veilleur', 'veilleur2'], ['veilleur', 'veilleur3']] as const).map(async ([id, planche]) => { Object.assign(c[id], await load(planche, c[id])); }))).then(() => undefined, e => { console.warn(e); late = null; }));
+  return (late ??= loadChars().then(c => Promise.all(([['hero', 'hero2'], ['veilleur', 'veilleur2'], ['veilleur', 'veilleur3'], ['veilleur', 'veilleur4'], ['hero', 'hero4']] as const).map(async ([id, planche]) => { Object.assign(c[id], await load(planche, c[id])); }))).then(() => undefined, e => { console.warn(e); late = null; }));
 }
