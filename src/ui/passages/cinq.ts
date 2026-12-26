@@ -12,12 +12,14 @@ const ET: readonly Etage[] = [{ mur: 514, sol: 592, bas: 650, coupe: 650, trappe
 /** les rangs du grenier s'éloignent vers ce point */
 const FX = 262, FY = 98, RANGS = 11, rang = (r: number) => 1 / (1 + .27 * r);
 const DEPART = 604, ARRIVEE = 231, T0 = (DEPART - ARRIVEE) / V, T = { debout: T0 + .35, leve: T0 + 1.15 };
+/** La réponse des petites lampes : elle part de lui quand la sienne est en haut, et gagne le fond rang par rang. `PAS` : la distance d'un rang au suivant. */
+const VAGUE = T.leve + .7, COURSE = 2.6, PAS = 56.7, repond = (z: number, dx: number) => VAGUE + COURSE * (z / PAS + Math.abs(dx) * .0042) / RANGS;
 interface Verre { x: number; y: number; z: number; g: number; s: number }
 export class Cinq implements Passage {
-  readonly dur = 15.2; readonly notes: Note[] = []; doux = false; private t = 0; private vie = 0; private cy = HT - 270; private z = DEPART; private readonly R = rng(15); private readonly poussiere: Grain[] = []; private prise = 0;
+  readonly dur = 15.6; readonly notes: Note[] = []; doux = false; private t = 0; private vie = 0; private cy = HT - 270; private z = DEPART; private readonly R = rng(15); private readonly poussiere: Grain[] = []; private prise = 0;
   /** ce dont chaque point est fait : combien il renvoie de lumière ; mur 0, objet 1, objet d'un rang du fond 2, bois devant l'échelle 3 ; sa distance derrière l'échelle ; ses bords */
   private readonly A = new Float32Array(W * HT); private readonly q = new Uint8Array(W * HT); private readonly loin = new Uint16Array(W * HT); private readonly B = new Uint8Array(W * HT);
-  private readonly verres: Verre[] = []; private readonly nom = new Nom('V', 'VESTIGES', false, 12);
+  private readonly onde = new Float32Array(1024); private readonly verres: Verre[] = []; private readonly nom = new Nom('V', 'VESTIGES', false, 12);
   constructor(private readonly set: CharSet) { this.murs(); this.theatre(); this.vestiaire(); this.meubles(); this.grenier(); this.echelle(); for (let y = 1; y < HT; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x, a = this.q[i]!; if (a) this.B[i] = (this.q[i - W]! !== a ? 1 : 0) | (this.q[i - 1]! !== a ? 2 : 0) | (this.q[i + 1]! !== a ? 4 : 0) | (y < HT - 1 && this.q[i + W]! !== a ? 8 : 0); } }
 
   // ───── ce qu'il y a à chaque étage ─────
@@ -96,13 +98,15 @@ export class Cinq implements Passage {
   step(dt: number) {
     this.vie += dt; const t0 = this.t, t = this.t = Math.min(this.dur, t0 + dt), passe = (a: number) => t >= a && t0 < a;
     if (t < T0) { this.z = Math.max(ARRIVEE, DEPART - V * t); const p = Math.floor((DEPART - this.z) / 6); if (p > this.prise) { this.prise = p; if (p % 2 === 0) { this.note('grip', .3, .92 + this.R() * .12); if (this.R() < .7) poudre(this.poussiere, X + (this.R() < .5 ? -8 : 8), this.z - 30, 5, 1, this.R, .25); } } } else this.z = mix(ARRIVEE, 219, smooth(T0, T.debout, t));
-    if (passe(T.debout)) this.note('step_wood', .4, .9); if (passe(T.leve)) this.note('lantern_raise', .45); if (passe(T.leve + 1.6)) this.note('lamp_tick', .22, 1.1, 330);
+    if (passe(T.debout)) this.note('step_wood', .4, .9); if (passe(T.leve)) this.note('lantern_raise', .45); for (const [r, g, x] of [[0, .3, 130], [4, .19, 220], [8, .11, 262]] as const) if (passe(repond(r * PAS, 0))) this.note('lamp_tick', g, 1.1, x);
     const but = clamp(this.z - mix(172, 219, smooth(330, 240, this.z)), 0, HT - 270); this.cy += (but - this.cy) * Math.min(1, dt * 4);
   }
   draw(b: Buf) {
     const t = this.t, cy = Math.round(this.cy), { A, q, loin, B } = this, f = this.corpsVu, z = Math.round(this.z), vie = this.vie, vac = 1 + .035 * Math.sin(vie * 9) + .025 * Math.sin(vie * 23), fl = f?.flame ? { x: X + f.flame.x, y: z + f.flame.y - f.flame.z } : { x: X, y: z - 16 };
     // sa lampe éclaire l'étage où il est ; dans les autres, elle n'entre que par la trappe
     const haut = smooth(T.leve + .1, T.leve + 2.4, t), P = 1 / mix(104, 235, haut), N = SOIR.length - 1, K = .8;
+    // la vague passe sur les bancs, les ballots, la charpente ; derrière elle il reste un peu de sa clarté
+    const onde = this.onde, vague = t > VAGUE; if (vague) for (let z = 0; z < onde.length; z++) { const a = vie - repond(z, 0); onde[z] = a < -.12 ? 0 : (a < 0 ? 1 + a / .12 : .2 + .8 * Math.exp(-a * 4.2)) * .42; }
     for (let y = 0; y < 270; y++) {
       const Y = y + cy, r = Y * W, dy = Y - fl.y, n = ET.findIndex(e => Y >= e.mur && Y < e.coupe), e = ET[n]!; let ouvre = 999, force = 1.3 * vac;
       if (Y >= e.bas) force *= fl.y < e.trappe && fl.y >= e.mur ? 1 : 0; else if (fl.y > e.trappe) { ouvre = Y < e.trappe && fl.y < ET[n - 1]!.sol ? 13 * -dy / (fl.y - e.trappe) : 0; force *= smooth(120, 30, fl.y - e.trappe); } else if (fl.y < e.mur) { ouvre = fl.y > ET[n + 1]!.trappe - 34 ? 13 * dy / (e.mur - fl.y) : 0; force *= smooth(60, 20, e.mur - fl.y); }
@@ -111,17 +115,22 @@ export class Cinq implements Passage {
           const zz = loin[i]!, d = Math.sqrt(dx * dx + dy * dy + zz * zz), m = q[i]!; let l = force * fonte(d * P); if (bord < 2) l *= (bord + 2) / 4;
           if (!m) { if (ombre && Math.abs(dx) > 18 && q[y2 * W + Math.round(fl.x + dx * K)] === 1) l *= .12; } else { const o = B[i]!; if (o && ((o & 2 && dx > 0) || (o & 4 && dx < 0) || (o & 1 && dy > 0) || (o & 8 && dy < 0))) l *= 1.5; else if (m === 3) l *= .6; } k += l * a;
         } }
+        if (vague && n === 3 && Y < e.bas) k += onde[Math.min(1023, loin[i]! + Math.floor(Math.abs(x - fl.x) * .238))]! * (.1 + a);
         const v = Math.round(k * N + (bayer(x, Y) - .5) * 1.05); b.px[by + x] = SOIR[v < 0 ? 0 : v > N ? N : v]!;
       }
     }
     // chaque verre éteint rend un point de sa flamme
-    const en = ET[3]!, seuil = smooth(en.trappe + 4, en.trappe - 8, fl.y) * vac; if (seuil > 0) for (const v of this.verres) { const d = Math.hypot(v.x - fl.x, v.y - fl.y, v.z), l = seuil * fonte(d * P) * 1.4 + .1 * haut * smooth(520, 0, v.z); if (l < .13 + .05 * v.g) continue; const c = SOIR[Math.min(N, Math.round((.5 + l * .7) * N))]!, y = v.y - cy; b.set(v.x, y, c); if (v.s > .55) { b.set(v.x, y + 1, c); if (v.s > .75) b.set(v.x + 1, y, SOIR[Math.round(N * .6)]!); } }
+    const en = ET[3]!, seuil = smooth(en.trappe + 4, en.trappe - 8, fl.y) * vac; if (seuil > 0) for (const v of this.verres) {
+      const a = vie - repond(v.z, v.x - fl.x), y = v.y - cy; if (a < 0) { const l = seuil * fonte(Math.hypot(v.x - fl.x, v.y - fl.y, v.z) * P); if (l > .3) b.set(v.x, y, SOIR[Math.round((.3 + l * .4) * N)]!); continue; }
+      const vif = Math.exp(-a * 2.4), q = Math.min(1, .74 + .1 * v.g + .4 * vif + .05 * Math.sin(vie * (2 + 3 * v.g) + v.g * 40)), c = SOIR[Math.round(q * N)]!, r = v.s > .55 ? 2 : 1; if (vif > .12 || v.s > .5) halo(b, v.x, y, (4 + 12 * v.s) * (.7 + .5 * vif), .26 + .46 * vif); b.set(v.x, y, c); if (r > 1) { b.set(v.x, y + 1, c); b.set(v.x + 1, y, c); b.set(v.x + 1, y + 1, SOIR[Math.round(q * .8 * N)]!); }
+      if (vif > .35) for (let i = 1; i <= r + 1; i++) { const d = SOIR[Math.round(N * (1 - .16 * i))]!; b.set(v.x - i, y, d); b.set(v.x + r - 1 + i, y, d); b.set(v.x, y - i, d); b.set(v.x, y + r - 1 + i, d); }
+    }
     // dans la charpente, quelqu'un regarde
-    { const k = smooth(T.leve + 1.7, T.leve + 1.85, t) * (1 - smooth(T.leve + 2.5, T.leve + 2.6, t)); if (k > .5) for (const x of [402, 405]) b.set(x, 84 - cy, SOIR[N - 2]!); }
+    { const k = smooth(T.leve + 2.3, T.leve + 2.4, t) * (1 - smooth(T.leve + 3, T.leve + 3.1, t)); if (k > .5) for (const x of [402, 405]) b.set(x, 84 - cy, SOIR[N - 2]!); }
     const jour: Jour = { ramp: SOIR, vers: [0, -1], fil: .12, fond: .3, rouge: 1.1, lampe: { x: fl.x, y: fl.y - cy, k: .85 * vac, r: 30 } };
     if (f) { const pieds = z, y0 = pieds - f.ay, plancher = t < T0 + .2 ? ET.find(o => pieds > o.trappe + 4 && y0 < o.coupe) : undefined; if (plancher) this.masque(b, f, X, z, cy, plancher, jour); else corps(b, f, X, z - cy, jour); }
     if (!ET.some(e => fl.y > e.trappe + 4 && fl.y < e.coupe)) { halo(b, fl.x, fl.y - cy, 30 * vac, .3); b.set(fl.x, fl.y - cy, SOIR[N]!); b.set(fl.x, fl.y - cy - 1, SOIR[N]!); }
-    voltige(b, vie, 30, fl.x + 20, fl.y - cy, 120, 60, SOIR[17]!, .4, 3); grains(b, this.poussiere, 1 / 60, 0, SOIR, fl.x, fl.y - cy); vignette(b, .75); this.nom.draw(b, 240, 46, smooth(T.leve + 1.1, T.leve + 2.9, t), { x: fl.x + 40, y: 190 }, vie); noir(b, 1 - smooth(0, .9, t));
+    voltige(b, vie, 30, fl.x + 20, fl.y - cy, 120, 60, SOIR[17]!, .4, 3); grains(b, this.poussiere, 1 / 60, 0, SOIR, fl.x, fl.y - cy); vignette(b, .75); this.nom.draw(b, 240, 46, smooth(VAGUE + COURSE + .1, VAGUE + COURSE + 1.8, t), { x: fl.x + 40, y: 190 }, vie); noir(b, 1 - smooth(0, .9, t));
   }
   /** Il passe derrière un plancher : ce qui est derrière ne se dessine pas. */
   private readonly garde = new Uint32Array(W * 64);

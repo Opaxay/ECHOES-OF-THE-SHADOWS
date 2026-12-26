@@ -2,7 +2,7 @@
 import type { CharFrame, CharSet } from '../../art/chars';
 import { bayer, BAYER, blendOpaque, Buf, clamp, expand, fbm, hash, hex, mix, noise, ramp, rng, smooth } from '../gfx';
 import { corps, halo, Heros, image, type Jour } from './corps';
-import { brume, FORMES, noir, SOIR, teinte, tourner, vignette, type Note, type Passage, type Piece, type Pt } from './decor';
+import { brume, fonte, FORMES, noir, SOIR, teinte, tourner, vignette, type Note, type Passage, type Piece, type Pt } from './decor';
 import { Nom } from './lettres';
 
 const CIEL = expand(ramp('160b34 34134e 6c1f58 b0383e dc6628 f0982e ffc860 ffe9a4 fffbea'), 3), HERBE = expand(ramp('341a3e 5e3448 8e5850 bc8658 dcae70 f0cf96 fff0c8'), 3), OMBRE = expand(ramp('0b1030 0f2c48 14545c 248672 54b88c a4e2a8'), 3);
@@ -14,6 +14,8 @@ const PORTE = 54, FIN = 11.3, T = { corbeau: 4.1, passe: 7.5, monte: 6.9, haut: 
 const C1 = (SOL - 16 - HOR) ** 2, C2 = (SOL + 16 - HOR) ** 2, loinDe = (y: number) => y < SOL - 16 ? 16 + C1 / Math.max(.5, y - HOR) - C1 / (SOL - 16 - HOR) : y > SOL + 16 ? C2 / (y - HOR) - 16 - C2 / (SOL + 16 - HOR) : SOL - y;
 const rangDe = (z: number) => z > 16 ? HOR + C1 / (z - 16 + C1 / (SOL - 16 - HOR)) : z < -16 ? HOR + C2 / Math.max(2, z + 16 + C2 / (SOL + 16 - HOR)) : SOL - z, grand = (y: number) => (y - HOR) / (SOL - HOR);
 const RANG = Float32Array.from({ length: 271 }, (_, y) => loinDe(y)), DZ = Float32Array.from({ length: 271 }, (_, y) => Math.abs(loinDe(y) - loinDe(y + 1)));
+/** le mur de la porte (de l'axe au bord, du sol en haut) et ses dalles, en pas de héros */
+const MW = 460, MH = 340, DW = 900, DH = 110;
 /** la crête : presque droite */
 const crete = Int16Array.from({ length: 480 }, (_, x) => Math.round(CR + 1.6 * Math.sin(x * .013 + 1) + 1.1 * Math.sin(x * .031)));
 /** ce qui est resté au bord de la route : (de côté, de loin), la forme, sa taille, son angle */
@@ -28,7 +30,7 @@ export class Six implements Passage {
   readonly dur = 14; readonly notes: Note[] = []; doux = false; private t = 0; private vie = 0; private av = 0; private readonly h: Heros; private readonly nom: Nom;
   /** le ciel par point : ton, et de quel rayon il est ; l'herbe : six finesses du même carré, qui se raccorde */
   private readonly ciel = new Float32Array(480 * 190); private readonly angle = new Uint8Array(480 * 190); private readonly herbe: Float32Array[] = []; private readonly ombre = new Float32Array(480 * 270); private readonly restes: Reste[]; private readonly fil: Brin[] = [];
-  constructor(hero: CharSet, private readonly oiseau: CharSet, mot = 'TRAVERSÉE') { this.h = new Heros(hero, SX, SOL, 'n'); this.nom = new Nom('VI', mot, false, 11); this.lever(); this.pousser(); const pieu = { w: 7, h: 46, plein: [[[1, 0], [5.6, 2], [6, 46], [0, 46]] as Pt[]] }, borne = { w: 20, h: 30, plein: [[[0, 30], [0, 9], [3, 3], [8, 0], [12, 0], [17, 3], [20, 9], [20, 30]] as Pt[]] }; this.restes = RESTES.map(([u, v, f, k, a]) => ({ u, v, k, p: serrer(tourner(f === 'pieu' ? pieu : f === 'borne' ? borne : FORMES[f]!, a)) })); }
+  constructor(hero: CharSet, private readonly oiseau: CharSet, mot = 'TRAVERSÉE') { this.h = new Heros(hero, SX, SOL, 'n'); this.nom = new Nom('VI', mot, false, 11); this.lever(); this.pousser(); this.batir(); const pieu = { w: 7, h: 46, plein: [[[1, 0], [5.6, 2], [6, 46], [0, 46]] as Pt[]] }, borne = { w: 20, h: 30, plein: [[[0, 30], [0, 9], [3, 3], [8, 0], [12, 0], [17, 3], [20, 9], [20, 30]] as Pt[]] }; this.restes = RESTES.map(([u, v, f, k, a]) => ({ u, v, k, p: serrer(tourner(f === 'pieu' ? pieu : f === 'borne' ? borne : FORMES[f]!, a)) })); }
   /** Le ciel : la lumière part du soleil en rayons, le bord des nuages les suit. La table monte de 28 lignes plus haut que l'image. */
   private lever() {
     for (let y = 0; y < 190; y++) for (let x = 0; x < 480; x++) {
@@ -42,6 +44,15 @@ export class Six implements Passage {
     const N = 256, a = new Float32Array(N * N), R = rng(61), B = brume(); for (let i = 0; i < a.length; i++) a[i] = .6 + (B[i]! - .5) * .5;
     for (let q = 0; q < 6200; q++) { const x = R() * N, y = R() * N, l = 3 + R() * 6, p = (B[(Math.floor(y) << 8) + Math.floor(x)]! - .5) * 2.6 + (R() - .5) * .5, c = R(), t = c < .3 ? .3 + R() * .14 : c < .8 ? .66 + R() * .14 : .86 + R() * .12; for (let j = 0; j < l; j++) a[((Math.floor(y + j) & 255) << 8) + (Math.floor(x + p * j * .5) & 255)] = mix(t, .6, j / l * .5); }
     this.herbe.push(a); for (let n = N / 2, de = a; n >= 8; n /= 2) { const v = new Float32Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) v[y * n + x] = (de[y * 2 * n * 2 + x * 2]! + de[y * 2 * n * 2 + x * 2 + 1]! + de[(y * 2 + 1) * n * 2 + x * 2]! + de[(y * 2 + 1) * n * 2 + x * 2 + 1]!) / 4; this.herbe.push(v); de = v; }
+  }
+
+  /** Le mur de la porte et ses dalles, taillés avant le premier pas : à chaque image on n'a plus qu'à les approcher. Le mur va de l'axe vers le bord, une fois pour chaque côté. */
+  private readonly mur = new Float32Array(MW * MH * 2); private readonly bord = new Float32Array(MW * MH); private readonly dalle = new Float32Array(DW * DH);
+  private batir() {
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+      const i = y * MW + x, d = this.bord[i] = y < 88 ? x - 50 : Math.hypot(x, y - 88) - 50, rg = Math.floor(y / 15), cl = Math.exp(-Math.max(0, d) / 22); for (const c of [0, 1]) { const br = ((c ? -x : x) + 4000 + (rg & 1) * 14) / 28, n = hash(Math.floor(br), rg, 3) - .5, joint = br % 1 < .05 || y % 15 < 1.2, claveau = y < 88 ? Math.abs((y / 14) % 1 - .5) > .44 : Math.abs((Math.atan2(y - 88, c ? -x : x) * 5.1 + 40) % 1 - .5) > .45; this.mur[c * MW * MH + i] = d < 7 ? .2 + .18 * cl - (claveau ? .1 : 0) : .045 + cl * (.2 + n * .2 - (joint ? .12 : 0)) + n * .02; }
+    }
+    const W = brume(); for (let z = 0; z < DH; z++) for (let x = 0; x < DW; x++) { const Z = z - 50, U = x - DW / 2 + 4000 + (Math.floor((Z + 260) / 26) & 1) * 20, q = ((Z % 26) + 26) % 26; this.dalle[z * DW + x] = (W[((Math.floor(Z * .9) & 255) << 8) + (Math.floor(x * .9) & 255)]! - .5) * .34 + (hash(Math.floor(U / 40), Math.floor((Z + 260) / 26), 5) - .5) * .06 - (U % 40 < 1.2 || q < 1.4 ? .1 : 0); }
   }
 
   // ───── le jeu ─────
@@ -124,10 +135,8 @@ export class Six implements Passage {
   }
   /** La porte, vue de dedans : tout est noir autour, le jour entre par l'arche et se couche sur les dalles. */
   private porte(b: Buf, z: number) {
-    const y0 = rangDe(z), s = grand(y0), w = 50 * s, haut = y0 - 88 * s, F = SY - 46; if (w > 330) return; const W = brume();
-    for (let y = 0; y < 270; y++) for (let x = 0; x < 480; x++) {
-      const dx = Math.abs(x - SX + .5), i = y * 480 + x; if (y < y0) { const d = y > haut ? dx - w : Math.hypot(dx, y - haut) - w; if (d < 0) continue; if (d > 90 * s) { b.px[i] = teinte(SOIR, .045, x, y); continue; } const jx = x - SX + 4000, rg = Math.floor((y - y0) / (15 * s)), br = (jx / s + (rg & 1) * 14) / 28, joint = br % 1 < .05 || ((y - y0) / (15 * s) - rg) < .08, cl = Math.exp(-d / (22 * s)), v = d < 1.3 ? .74 : d < 7 * s ? .2 + .18 * cl - ((y > haut ? Math.abs(((y0 - y) / (14 * s)) % 1 - .5) > .44 : Math.abs((Math.atan2(y - haut, x - SX) * 5.1 + 40) % 1 - .5) > .45) ? .1 : 0) : .045 + cl * (.2 + (hash(Math.floor(br), rg, 3) - .5) * .2 - (joint ? .12 : 0)) + (hash(Math.floor(br), rg, 3) - .5) * .02; b.px[i] = teinte(SOIR, v, x, y); }
-      else { const l = w * (y - F) / (y0 - F), d = dx - l, Z = RANG[y]! + this.av, sg = grand(y), U = (x - SX) / sg, joint = ((Math.floor(Z / 26) & 1) * 20 + U + 4000) % 40 < 1.2 || ((Z % 26) + 26) % 26 < 1.4 ? -.1 : 0, g = (hash(Math.floor(((Math.floor(Z / 26) & 1) * 20 + U + 4000) / 40), Math.floor(Z / 26), 5) - .5) * .06, r = smooth(170, 0, z - RANG[y]!); const use = (W[((Math.floor(Z * .9) & 255) << 8) + (Math.floor(U * .9) & 255)]! - .5) * .34, jour = smooth(2, -5 - 3 * (y - y0) / 60, d); b.px[i] = teinte(SOIR, .05 + (.1 + g) * Math.exp(-Math.max(0, d) / 30) + (.3 + .55 * r + use + g + joint) * jour + joint * .2, x, y); }
-    }
+    const y0 = rangDe(z), s = grand(y0), w = 50 * s, F = SY - 46; if (w > 330) return; const { mur, bord, dalle } = this, h = Math.ceil(y0), k = 1 / s;
+    for (let y = 0; y < Math.min(270, h); y++) { const r = Math.min(MH - 1, Math.floor((y0 - y) * k)) * MW; for (let x = 0; x < 480; x++) { const o = r + Math.min(MW - 1, Math.floor(Math.abs(x - SX + .5) * k)), d = bord[o]! * s; if (d >= 0) b.px[y * 480 + x] = teinte(SOIR, d < 1.3 ? .74 : mur[(x < SX ? MW * MH : 0) + o]!, x, y); } }
+    for (let y = h; y < 270; y++) { const l = w * (y - F) / (y0 - F), Z = Math.min(DH - 1, Math.max(0, Math.floor(RANG[y]! + this.av) + 50)) * DW, du = 1 / grand(y), r = .3 + .55 * smooth(170, 0, z - RANG[y]!), f = -5 - 3 * (y - y0) / 60; for (let x = 0; x < 480; x++) { const d = Math.abs(x - SX + .5) - l, g = dalle[Z + Math.min(DW - 1, Math.max(0, Math.floor((x - SX) * du) + DW / 2))]!, j = smooth(2, f, d); b.px[y * 480 + x] = teinte(SOIR, .05 + .1 * fonte(Math.max(0, d) / 30) + (r + g) * j + g * .16, x, y); } }
   }
 }
