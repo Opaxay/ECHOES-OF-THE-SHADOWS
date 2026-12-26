@@ -32,8 +32,8 @@ export const PLAN = {
   niche: { x0: 176, x1: 304, h: 150, prof: 22 }, estrade: { x0: 184, x1: 296, y0: 176, y1: 220, h: 9 },
   /** la cloche de l'heure : axe, plan, bas et haut */
   bourdon: { x: 240, y: 190, z0: 92, z1: 138, r: 23 },
-  /** la chambre : où dort debout celui d'en face, où l'autre se cache derrière le mur, où il s'agenouille contre le petit lit */
-  voisin: { x: 334, y: 1146 }, guette: { x: 206, y: 1068 }, chevet: { x: 92, y: 1132 },
+  /** la chambre : où dort debout celui d'en face, où l'autre se cache derrière le mur, où il s'agenouille à la tête du petit lit */
+  voisin: { x: 334, y: 1146 }, guette: { x: 206, y: 1068 }, chevet: { x: 40, y: 1126 },
   /** le traversin, plié sur le pied du grand lit */
   traversin: { x: 386, y: 1158, z: 25 },
   porte: { x0: 344, x1: 420, h: 106, prof: 34 },
@@ -193,8 +193,8 @@ export const DORTOIR_SPRITES = {
   porte: { file: 'art/rooms/dortoir.porte', frames: 13, w: 92, h: 150, ax: 46, ay: 146, at: { x: (P.porte.x0 + P.porte.x1) / 2, y: P.nord } },
   /** 4 = au repos, 0 et 8 = au bout du balancement. Ancre : au sol, sous l'axe de la cloche. */
   bourdon: { file: 'art/rooms/dortoir.bourdon', frames: 9, w: 72, h: 78, ax: 36, ay: 160, at: { x: P.bourdon.x, y: P.bourdon.y } },
-  /** 0 = tirée jusqu'au menton sur quelqu'un de petit ; 1 = rejetée. À poser par-dessus le héros couché. */
-  couverture: { file: 'art/rooms/dortoir.couverture', frames: 2, w: 64, h: 40, ax: 32, ay: 34, at: { x: (P.petitLit.x0 + P.petitLit.x1) / 2, y: P.petitLit.y1 } },
+  /** 0 = tirée jusqu'au menton sur ce qui est couché là ; 1 = rejetée ; 2..7 = celui qui borde la remonte (src/art/chevet.ts, `drapImage`), 2 au plus bas. */
+  couverture: { file: 'art/rooms/dortoir.couverture', frames: 8, w: 64, h: 40, ax: 32, ay: 34, at: { x: (P.petitLit.x0 + P.petitLit.x1) / 2, y: P.petitLit.y1 } },
   /** la même, sur un grand lit de l'ouest (tête à gauche) : là où l'on se réveille quand on a été repris */
   grande_couverture: { file: 'art/rooms/dortoir.grande_couverture', frames: 1, w: 94, h: 64, ax: 47, ay: 58, at: { x: 79, y: 0 } },
   /** 0 = droite, 1..3 = elle bascule et roule. Ancre : son pied. */
