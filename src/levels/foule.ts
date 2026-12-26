@@ -117,11 +117,11 @@ export class Foule {
   }
   private dans(q: Quelquun, s: number, fait: () => void) { this.avant.push({ q, dans: s, fait }); }
   retire() { this.gens.forEach((q, i) => { this.w.removePuppet(`${this.nom}_${i}`); this.souffler(q); }); this.avant = []; }
-  /** Sa flamme suit sa main. Elle éclaire le bord de la fenêtre avant d'en dépasser. */
+  /** Sa flamme suit sa main. Elle éclaire le bord de la fenêtre avant d'en dépasser, et en sort peu à peu : une main qui hésite à ras de l'appui la ferait clignoter. */
   private eclairer(q: Quelquun, i: number, dt: number) {
     const f = q.geste === 'leve_lampe' || q.geste === 'souffle' || q.feu ? flamme(q.p) : null, z0 = q.place.z, k = f && f.z > z0 - 8 ? f.v : 0; if (!k && !q.feu) return;
     if (!q.feu) { const pos = { x: q.place.x, y: q.mur + 9, z: z0 }; q.feu = { s: { frame: FEUX[0]!, x: q.place.x, y: q.mur + 2, z: z0, alpha: 0 }, l: { id: `${this.nom}_feu_${i}`, pos, radius: 46, color: [1.1, .7, .32], intensity: 0, flicker: .3, castsShadow: false } }; this.w.extraSprites.push(q.feu.s); this.w.lights.push(q.feu.l); }
-    const { s, l } = q.feu; if (f) { s.x = Math.round(f.x); s.z = Math.round(f.z); l.pos.x = f.x; l.pos.z = f.z; } s.alpha = f && f.z > z0 + 4 ? k : 0; s.frame = FEUX[Math.floor(q.p.animTime * 9) % 3]!;
+    const { s, l } = q.feu; if (f) { s.x = Math.round(f.x); s.z = Math.round(f.z); l.pos.x = f.x; l.pos.z = f.z; } s.alpha = f ? k * Math.min(1, Math.max(0, (f.z - z0 - 3.5) / 4.5)) : 0; s.frame = FEUX[Math.floor(q.p.animTime * 9) % 3]!;
     const vise = f ? .28 * k * Math.min(1, Math.max(0, (f.z - z0 + 8) / 14)) : 0; l.intensity += (vise - l.intensity) * Math.min(1, dt * 12); if (!vise && l.intensity < .02) this.souffler(q);
   }
   private souffler(q: Quelquun) { const o = q.feu; if (!o) return; q.feu = null; const w = this.w; w.extraSprites = w.extraSprites.filter(s => s !== o.s); w.lights = w.lights.filter(l => l !== o.l); }

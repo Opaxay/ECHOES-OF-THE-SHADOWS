@@ -71,7 +71,7 @@ const anims: Record<string, Anim> = {
   se_redresse: cles(4, false, [
     [0, accoudee], [0.12, { ep: 1.6, tete: -4 }, 'choc'], [0.5, { ep: 0.8, tete: -6, cou: 8 }], [0.6, { t1x: 7, t2x: 4, a1: 100, by: -0.6, bust: 15 }], [1.3, { by: 0.6, bust: 7, dos: 16, bx: -6.4, t1x: 6.4 }], [1.6, { by: 0.4 }], [2.4, { ...droite, c1: 1, bust: -1, dos: 8, by: 1.8, tete: -6, cou: 9, ep: 0, bx: -5 }], [2.7, { c1: 0.5 }],
     [3.1, { c1: 0, m1x: 3.4, m1y: -2.6, a1: -40, o1: 0.4, k1: 1, bust: -2 }], [4, { tete: -7, by: 2, bust: -1.4 }],
-  ], { reprise: 3.1, fondu: 0.1 }),
+  ], { reprise: 3.1, fondu: 0.7 }), // la main redescend du front sans claquer sur la pierre ; le sursaut, lui, est dans les épaules
   // Un rire qui la surprend. Les épaules d'abord, la main sur la bouche par habitude, puis tant pis pour la main.
   rit: cles(4.6, false, [
     [0, { ...droite, m1x: 6, m1y: -8 }], [0.3, { ep: 1.2, tete: 6 }], [0.7, { m1x: 5, m1y: 5.6, a1: -10, o1: 0.13, k1: 1, bust: 6, dos: 15, tete: 16, bouche: 0.3 }], [1.8, { m1x: 5, m1y: 5.4, tete: 14, bust: 6 }], [2.3, { m1x: 3.6, m1y: -3.4, a1: -40, bust: -5, dos: 6, tete: -16, cou: 6, bouche: 0.9, ep: 0.6 }],

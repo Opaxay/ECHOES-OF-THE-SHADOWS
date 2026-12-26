@@ -227,11 +227,12 @@ export default function cour(): Level {
     const o = p.anim ? g : { x: g.dx * 6 + (g.dx ? 0 : p.pos.x < POULIE.x ? 4 : -4), y: 1, z: 14 }, k = tenueT < .05 ? 1 : .22; prise.x += (o.x - prise.x) * k; prise.y += (o.y - prise.y) * k; prise.z += (o.z - prise.z) * k;
     Object.assign(main, { x: p.pos.x + prise.x, y: p.pos.y + prise.y, z: prise.z });
   }
-  /** De la poulie à lui : tendue, elle est droite ; lâchée, elle retombe et file rentrer. */
+  /** De la poulie à lui : prise, elle vient à sa main ; tendue, elle est droite ; lâchée, elle retombe et file rentrer. */
   function cordage(dt: number) {
-    if (tenue) { bout = 1; mou += (1.2 - mou) * Math.min(1, dt * 9); } else { bout = Math.max(0, bout - dt / .42); mou += (15 - mou) * Math.min(1, dt * 12); }
-    const u1 = bout * bout * (3 - 2 * bout), a = { x: main.x + (POULIE.x - main.x) * (1 - u1), y: main.y + (POULIE.y + 1 - main.y) * (1 - u1), z: main.z * u1 + 24 * (1 - u1) }, n = bout ? Math.max(2, Math.ceil(Math.hypot(a.x - POULIE.x, a.y - POULIE.y) / 12)) : 0;
-    const en = (i: number) => { const u = i / n, y = POULIE.y + 1 + (a.y - POULIE.y - 1) * u, z = Math.max(1, 24 + (a.z - 24) * u - Math.sin(Math.PI * u) * mou); return { x: Math.round(POULIE.x + (a.x - POULIE.x) * u), y: Math.round(y), e: Math.round(y - z) }; };
+    if (tenue) { bout = Math.min(1, bout + dt / .22); mou += (1.2 - mou) * Math.min(1, dt * 9); } else { bout = Math.max(0, bout - dt / .42); mou += (15 - mou) * Math.min(1, dt * 12); }
+    const u1 = bout * bout * (3 - 2 * bout), a = { x: main.x + (POULIE.x - main.x) * (1 - u1), y: main.y + (POULIE.y + 1 - main.y) * (1 - u1), z: main.z * u1 + 24 * (1 - u1) }, L = Math.hypot(a.x - POULIE.x, a.y - POULIE.y), n = bout ? Math.max(1, Math.ceil(L / 12)) : 0;
+    // chaque brin garde sa place depuis la poulie, seul le dernier s'allonge : sinon toute la corde frémit quand il en vient un de plus
+    const en = (i: number) => { const u = i < n ? i * 12 / L : 1, y = POULIE.y + 1 + (a.y - POULIE.y - 1) * u, z = Math.max(1, 24 + (a.z - 24) * u - Math.sin(Math.PI * u) * mou); return { x: Math.round(POULIE.x + (a.x - POULIE.x) * u), y: Math.round(y), e: Math.round(y - z) }; };
     for (let i = 0; i < Math.max(n, brins.length); i++) { const b = brins[i] ?? (brins[i] = dessine({ frame: brin(0, 0), x: 0, y: 0 })); b.alpha = i < n ? 1 : 0; if (i >= n) continue; const o = en(i), e = en(i + 1); b.frame = brin(e.x - o.x, e.e - o.e); b.x = o.x; b.y = o.y; b.z = o.y - Math.max(o.e, e.e) - 1; }
   }
 
@@ -287,7 +288,7 @@ export default function cour(): Level {
   /** Ce que la rue avait dressé en travers. Un nœud suffit, et tout le monde l'entend. */
   function* renverser(): Script {
     const p = w.player; w.flags.cour_barricade = 1; p.frozen = true; p.facing = 'n'; p.anim = 'pick'; son('grip', P.taquet, .7); yield .35; son('rope', P.taquet, .9, 1.1);
-    if (retenue) { const r = retenue; retenue = null; w.run((function* (): Script { yield* pendant(LACHE.s, k => { r.frame = cableLache(...HAUBAN, Math.floor(k * (LACHE.n - 1))); }); efface(r); })()); } yield .3; p.anim = null; p.frozen = false;
+    if (retenue) { const r = retenue; retenue = null; w.run((function* (): Script { yield* pendant(LACHE.s, k => { r.frame = cableLache(...HAUBAN, Math.round(k * LACHE.n)); }); efface(r); })()); } yield .3; p.anim = null; p.frozen = false;
     // la corde ne tient plus rien : la perche part la première, chacune pousse sa voisine
     const b = w.puppet('barricade', { kind: 'barricade', x: P.panneaux.x0 + OMBRE_B.dx, z: OMBRE_B.z, screenId: 'grand_drap', anim: 'tombe' }); w.run((function* (): Script { yield* pendant(1.7, () => { b.alpha = 1 - passe; }); w.removePuppet('barricade'); })());
     yield* pendant(FRACAS, k => { chute = Math.max(.001, k); }); dresse = chute = 0; dessine({ frame: BARRICADE_A_TERRE, x: 528, y: 171, z: 0 }); const at = { x: 566, y: 160 };

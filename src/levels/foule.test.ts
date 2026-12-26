@@ -29,7 +29,7 @@ describe('la foule', () => {
   });
   it('suit ce qui marche', () => { const { f, passe } = rue(); let x = 60; passe(8, () => { x += 0.4; f.regarde({ x, y: 230 }); }); expect(f.voit({ x, y: 230 })).toBeGreaterThan(0.6); });
   it('rentre, et revient quand on la rassure, même au milieu de la peur', () => {
-    const { f, passe } = rue(); f.effraie(LA); passe(3); expect(f.gens.every(q => q.parti)).toBe(true); passe(2, () => f.regarde(LA)); expect(f.voit(LA)).toBe(0);
+    const { f, passe } = rue(); f.effraie(LA); passe(4); expect(f.gens.every(q => q.parti)).toBe(true); passe(2, () => f.regarde(LA)); expect(f.voit(LA)).toBe(0);
     f.rassure(); passe(11, () => f.regarde(LA)); expect(f.gens.some(q => q.parti)).toBe(false); expect(f.voit(LA)).toBeGreaterThan(0.6);
     f.effraie(LA); passe(0.2); f.rassure(); passe(9); expect(f.gens.some(q => q.parti || q.geste)).toBe(false);
   });

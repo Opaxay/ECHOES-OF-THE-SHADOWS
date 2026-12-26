@@ -114,7 +114,7 @@ export const ondule = (f: Frame, x0: number, n: number, force: number): Frame =>
   const h = f.surface.albedo.h, a = n / ONDES * Math.PI * 2; return tordre(f, f.surface.albedo.w, f.ax, (x, y) => { const v = y / h, X = x0 + x; return [x + Math.round(.8 * force * v * Math.sin(v * 5 - a)), y + Math.round(force * v * v * (1 + .8 * Math.sin(X * .055 - a))), .055 * force * v * Math.sin(X * .11 - a * 2 + v * 2.4)]; });
 });
 /** Images d'un pan qui tombe. */
-export const CHUTE = 14;
+export const CHUTE = 26;
 /** Un pan décroché : le haut descend, un coin avant l'autre, et la toile s'enfonce dans son tas. */
 export const choit = (f: Frame, n: number): Frame => garde(f, 1000 + n, () => {
   const { w, h } = f.surface.albedo, k = n / CHUTE; return tordre(f, w, f.ax, (x, y) => { const d = h * Math.min(1, k * k * (1 + .34 * (1 - k) * x / w * 2)) + 5 * Math.sin(x * .16 + k * 5) * Math.sin(k * Math.PI), Y = y - Math.round(d); return Y < 0 ? null : [x + Math.round(2.4 * k * Math.sin(y * .09 + k * 6)), Y, .12 * k * Math.sin(x * .2 + k * 9)]; });
