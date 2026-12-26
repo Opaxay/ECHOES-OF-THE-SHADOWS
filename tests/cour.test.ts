@@ -43,6 +43,15 @@ describe('la cour', { timeout: 120_000 }, () => {
     r.walkTo(162, 232, { veiled: true }); r.press('veil', true); expect(r.until(() => w.watchers[0]!.pos.x < 110, 60)).toBe(true);
   });
 
+  it('après un souvenir, il vient au dernier coup de cloche : sous la cape, sans bouger, il ne nous trouve pas ; si l\'on court, si', () => {
+    for (const cape of [true, false]) {
+      const c = start('start'), { w, r } = c, v = () => w.watchers[0]!; r.walkTo(162, 232, { veiled: true }); r.press('veil', true); expect(r.until(() => v().pos.x < 110, 60)).toBe(true); r.press('veil', false); r.walkTo(424, 262); expect(w.checkpointId).toBe('cour');
+      expect(r.echo(70)).toBe(true); expect(r.until(() => !w.inEcho && !w.player.frozen, 60)).toBe(true); r.wait(1); if (cape) r.press('veil', true); else r.press('sprint', true); let pres = 999, pris = false;
+      for (let i = 0; i < 60 * 45 && !pris; i++) { if (!cape) c.input.injectMove({ x: Math.floor(i / 50) % 2 ? .9 : -.9, y: 0 }); r.step(1); pres = Math.min(pres, Math.hypot(v().pos.x - w.player.pos.x, v().pos.y - w.player.pos.y)); pris = w.inSnuff; }
+      expect(pres, 'il est bien venu').toBeLessThan(150); expect(pris, cape ? 'sous la cape' : 'en courant').toBe(!cape);
+    }
+  });
+
   it('se laisse tromper, la barque en place ou non', () => {
     const a = start('cour'); a.loin(); a.dresser(); a.signe(); expect(a.w.player.frozen).toBe(true); expect(a.r.until(() => !a.w.player.frozen, 60)).toBe(true);
     expect(a.w.flags.cour).toBeUndefined(); expect(a.w.flags.cour_lampe).toBe(-1); expect(a.w.puppets.has('vieille')).toBe(false); expect(a.w.grace).toBeCloseTo(-.3); expect(a.w.checkpointId).toBe('cour');
