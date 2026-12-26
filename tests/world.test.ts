@@ -36,10 +36,10 @@ describe('ombre crue', () => {
     input.injectMove({ x: 1, y: 0 }); r.step(20); input.injectMove({ x: .5, y: .86 }); r.step(60); expect(w.hero.mode).toBe('walk'); expect(w.player.pos.y).toBeLessThanOrEqual(206);
     input.injectMove({ x: 1, y: 0 }); r.step(90); input.injectMove({ x: 0, y: 0 }); expect(w.player.pos.x).toBeGreaterThan(326); expect(log).toContain('step_shadow');
   });
-  it('si elle cesse : plongeon, puis retour à la berge quittée', () => {
+  it('si elle cesse : plongeon, et la salle recommence', () => {
     const { robot: r, world: w, input, log } = play({ init: q => { q.player.pos = { x: 250, y: 193 }; } });
     w.setSolidShadow('pont', true, bridge, true); r.walkTo(300, 193); w.setSolidShadow('pont', false, bridge, true); r.step(20);
-    expect(w.hero.mode).toBe('plunge'); expect(log).toContain('splash'); r.wait(2); input.injectMove({ x: 0, y: 0 }); expect(w.hero.mode).toBe('walk'); expect(w.player.pos.x).toBeLessThan(280); expect(w.player.visible).toBe(true);
+    expect(w.hero.mode).toBe('plunge'); expect(log).toContain('splash'); input.injectMove({ x: 0, y: 0 }); r.wait(4.5); expect(w.hero.mode).toBe('walk'); expect(w.player.frozen).toBe(false); expect(w.player.pos).toEqual({ x: 250, y: 193 }); expect(w.player.visible).toBe(true);
   });
   it('échelle d\'ombre raccordée à la vraie : on monte, on arrive sur la galerie, on redescend', () => {
     const { robot: r, world: w, input } = play();

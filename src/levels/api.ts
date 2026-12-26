@@ -199,7 +199,16 @@ export interface World {
   /** null : il n'est plus là, d'un coup (écran noir, trou noir) */
   crow(at: Vec2 | null, opts?: CrowOpts): void;
   sketch(id: string): void;                // ajoute un croquis au carnet
-  checkpoint(id: string): void;
+  /** un point de passage : quitter et revenir ramène ici. `salle` : une nouvelle salle y commence, et mourir ensuite n'ira pas plus loin en arrière ; init() doit savoir s'ouvrir à ce point comme à l'entrée du lieu */
+  checkpoint(id: string, salle?: boolean): void;
+  /**
+   * LA MORT. À appeler une fois l'image noire (ou blanche) : la salle repart de zéro à son entrée, avec exactement ce qu'on avait en y entrant (src/world/reprise.ts), dans un niveau tout neuf.
+   * Rien à remettre en place, et plus rien à faire après : le script qui l'appelle s'arrête là. `init()` est rejouée au point d'entrée de la salle, `revenu` à vrai ; puis il se relève dans le noir, sauf si init() garde le héros figé ou lance son propre fondu.
+   * Le coeur l'appelle déjà après une extinction, une chute dans le vide et le plein soleil.
+   */
+  recommencer(): void;
+  /** on est mort dans cette salle : init() met tout en place d'un coup et rend la main, sans rejouer une longue entrée */
+  readonly revenu: boolean;
   snuff(by?: Watcher): void;               // mise à mort de la lanterne
   /**
    * Un fondu au noir, puis l'autre lieu. `net` : pas de noir, pas une image perdue. Le lieu a été préparé avant (`prepare`), on y entre entre deux images ;
@@ -271,7 +280,7 @@ export interface World {
   registre(s?: ScenarioRegistre): Registre;
 
   // ── épisode 6 ──
-  /** s de plein soleil avant qu'il ne se défasse (l'idée : 3,5) ; 0, par défaut : le soleil ne lui fait rien. À poser dans init(). La petite cloche n'en protège pas : c'est au lieu de remettre 0 s'il le veut. Chaque point de reprise doit être à l'ombre : c'est là qu'il revient si plus aucun abri ne tient */
+  /** s de plein soleil avant qu'il ne se défasse (l'idée : 3,5) ; 0, par défaut : le soleil ne lui fait rien. À poser dans init(). La petite cloche n'en protège pas : c'est au lieu de remettre 0 s'il le veut. Chaque point de reprise doit être à l'ombre */
   sunHurts: number;
   /** part 0..1 du soleil cachée au sol à cet endroit : blocs, objets, blocs mobiles, et ombres peintes (`RoomDef.shades`). 1 sans soleil */
   shade(at: Vec2): number;
@@ -345,9 +354,6 @@ export interface Level {
   onCall?(w: World, how: Appel, at: Vec2): void;
   /** il vient d'ouvrir son livre. Le lieu ne bouge plus tant qu'il lit : ce qu'on y change se voit quand il relève la tête */
   onBook?(w: World): void;
-  /** le soleil l'a défait : il est déjà à la dernière ombre, l'image est encore blanche. Le lieu peut le déplacer, ou remettre un abri */
-  onFaded?(w: World): void;
   /** `endless` : la bande vient de repasser (`laps` fois en tout) ; à lui de faire glisser ses propres figurants de `by` px */
   onLap?(w: World, laps: number): void;
-  onSnuffed?(w: World): void;              // après le noir : remettre veilleurs et héros à une position juste
 }

@@ -2,7 +2,7 @@
 import { DT, type AudioEngine, type ItemId, type SaveData, type Vec2 } from './core/types';
 import type { Level, LevelId } from './levels/api';
 import { CACHES } from './levels/episodes';
-import { EPISODES, episodeOf, LEVELS, loadLevel, opened, type Episode } from './levels/registry';
+import { EPISODES, episodeOf, LEVELS, loadLevel, neuf, opened, type Episode } from './levels/registry';
 import { lateChars, loadChars } from './art/chars';
 import { MODELS } from './art/models/index';
 import { createInput } from './input/input';
@@ -44,7 +44,7 @@ class Game {
     await this.renderer.init(canvas); this.renderer.registerModels(Object.values(MODELS)); prepareShapes();
     this.ui = createUI({ canvas: overlay, input: this.input, audio, chars }); this.input.attach(overlay, this.ui.toView);
     this.world = createWorld({ audio, input: this.input, models: MODELS, chars,
-      onGoto: (l, c) => { void this.open(l, c); }, onPrepare: (l, c) => { this.prepare(l, c); }, ready: l => this.take(l), onSave: d => { this.save(d); }, onHint: (id, at) => { if (!this.ui.blocking) this.ui.showHint(id, at); }, onDid: id => { this.ui.hints = [...this.ui.hints, id]; }, onEnd: (next, soleil) => { this.end(next, soleil); }, onFull: () => { this.ui.showBag(true); }, onShed: gone => { this.ui.shed(gone); }, onRegistre: s => this.ui.openRegistre(s), onFeuille: () => this.ui.openFeuille(), onCredits: t => { this.ui.openCredits(t); } });
+      onGoto: (l, c) => { void this.open(l, c); }, onPrepare: (l, c) => { this.prepare(l, c); }, ready: l => this.take(l), neuf, onSave: d => { this.save(d); }, onHint: (id, at) => { if (!this.ui.blocking) this.ui.showHint(id, at); }, onDid: id => { this.ui.hints = [...this.ui.hints, id]; }, onEnd: (next, soleil) => { this.end(next, soleil); }, onFull: () => { this.ui.showBag(true); }, onShed: gone => { this.ui.shed(gone); }, onRegistre: s => this.ui.openRegistre(s), onFeuille: () => this.ui.openFeuille(), onCredits: t => { this.ui.openCredits(t); } });
     this.ui.onEscape = () => { if (this.phase !== 'play' || !this.world.inEcho) return false; this.world.leaveEcho(); return true; };
     this.ui.onOptions = () => { this.layout(); };
     addEventListener('resize', () => { this.layout(); });
@@ -76,7 +76,9 @@ class Game {
   }
   private save(d: SaveData) {
     if (params.has('level') || (this.visit?.level === d.level && this.visit.checkpoint === d.checkpoint)) return;
-    this.visit = null; saveGame(d); const n = episodeOf(d.level), debut = EPISODES[n]!.level === d.level && EPISODES[n]!.checkpoint === d.checkpoint; reach(n); garder(n, debut ? 'depart' : 'ici', d);
+    this.visit = null; saveGame(d); const n = episodeOf(d.level), debut = EPISODES[n]!.level === d.level && EPISODES[n]!.checkpoint === d.checkpoint; reach(n);
+    // mort dans la première salle : l'épisode est à refaire, il n'en reste rien en route
+    if (debut) { const { salle, ...neuve } = d; garder(n, 'depart', neuve); if (salle?.morts) garder(n, 'ici', null); } else garder(n, 'ici', d);
   }
   /** Fin d'un épisode. Le début du suivant est enregistré tout de suite : fermer l'onglet devant le carton ne perd rien. */
   private end(next?: Episode, soleil?: Vec2) {
@@ -125,7 +127,7 @@ class Game {
     const handy = (world.inEcho || world.hand.item !== null) && input.pressed('cancel'), lost = input.takeBlur();
     if ((input.pressed('pause') && !handy) || (lost && !this.manual)) { ui.openPause(); return; }
     if (input.pressed('journal') && !world.player.frozen && !world.inSnuff) { world.level.onBook?.(world); ui.openJournal(world.journal); return; }
-    world.step(); const parti = world.inSnuff || world.jour.active; if (parti !== this.dark) { this.dark = parti; if (this.dark) ui.settle(); } // rien ne se lit par-dessus une extinction, ni quand il se défait
+    const lieu = world.level; world.step(); const parti = world.inSnuff || world.jour.active; if ((parti && !this.dark) || (world.level !== lieu && world.revenu)) ui.settle(); this.dark = parti; // rien ne se lit par-dessus une extinction, ni quand il se défait ; et le sac d'avant la mort revient sans surgir
   }
   draw(alpha = 1) {
     const { ui, world } = this;

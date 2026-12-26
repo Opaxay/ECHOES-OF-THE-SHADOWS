@@ -442,4 +442,8 @@ export interface ShapeMatch { score: number; scale: number; x: number; z: number
 // ───────────────────────── NIVEAUX ─────────────────────────
 export interface SaveData { version: 1; level: string; checkpoint: string; bag: ItemId[]; grace: number; flags: Record<string, number>; journal: string[]; playSeconds: number;
   /** petits enregistrements de la partie, relus bien plus tard : suites de nombres, une par nom. Voir src/world/traces.ts */
-  traces?: Record<string, number[]> }
+  traces?: Record<string, number[]>;
+  /** la salle où l'on est, telle qu'on y est entré : la mort y ramène (src/world/reprise.ts). Absente des vieilles parties */
+  salle?: Salle }
+/** Ce qu'on avait en entrant dans une salle, et par où. `morts` : combien de fois on y est mort depuis. */
+export interface Salle extends Pick<SaveData, 'level' | 'checkpoint' | 'bag' | 'grace' | 'flags' | 'journal' | 'traces'> { helmet?: boolean; morts: number }
