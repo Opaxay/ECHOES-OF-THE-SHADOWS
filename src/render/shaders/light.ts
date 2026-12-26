@@ -118,7 +118,7 @@ void main() {
     if (tr > 0.) { float n = noise(p * .24 + vec2(sin(u_time * 1.3) * 1.5, u_time * 2.1)); line = (noise(p * .17 - u_time * 3.4) < .42 * tr ? step(.9, halo) : line) * step(.62 * tr, n + .12); halo *= 1. - .6 * tr; } // des trous courent le long du trait, et il saute d'un pixel
     col = mix(col, INDIGO * vec3(.7, 1.15, 1.25) * .8, clamp(inside * 1.3, 0., 1.) * edge * am * .72);
     col += TURQ_LO * inside * edge * front * (.05 * am + quiver * (.05 + .15 * am)) * (1. - encre); col = mix(col, vec3(.016, .015, .034), encre * edge * .9) + (mix(TURQ_LO, TURQ_HI, .6) * crete * .9 + TURQ_LO * encre * reflet * .3) * edge;
-    col += (mix(TURQ_LO, TURQ_HI, am * am) * line * 1.45 + TURQ_LO * halo * .34) * edge * front * mix(breath, 1. + .8 * reflet, pr) * (.35 + .65 * am) * (1. - encre * step(inside, .15));
+    col += (mix(TURQ_LO, TURQ_HI, am * am) * line * 1.45 + TURQ_LO * halo * .34) * edge * front * mix(breath, 1. + .6 * reflet, pr) * (.35 + .65 * am) * (1. - encre * step(inside, .15));
   }
   o = vec4(col, figure ? 1. : .49 * swallow * past); // alpha = être réel : dans le souvenir, lui seul garde ses couleurs ; sous .5, l'habitant d'un souvenir, qu'un halo n'a pas à recouvrir
 }`;

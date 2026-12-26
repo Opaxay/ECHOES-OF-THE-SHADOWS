@@ -25,9 +25,9 @@ type Near = (l: Light) => boolean;
 /** Comment se tient le bord : voir Scene.belief. */
 export type Edge = Pick<Scene['belief'][number], 'trouble' | 'pale' | 'vide'> & { /** l'ombre est devenue réelle : l'encre la remplit, puis elle durcit */ reelle?: boolean };
 /** s qu'il lui faut pour prendre, et pour se défaire. */
-const PRENDRE = .5, LACHER = .3;
+const PRENDRE = .44, LACHER = .3;
 /** À partir d'où elle durcit, et s que met le reflet à la parcourir. */
-const SECHE = .88, LUIRE = .42;
+const SECHE = .8, LUIRE = .32;
 interface Solid { id: string; rect: Rect; floor: boolean; y: number; shadow: boolean; on: boolean }
 const CELL = 2;
 const moved = (a: Rect, b: Rect) => a.x !== b.x || a.y !== b.y || a.w !== b.w || a.h !== b.h;

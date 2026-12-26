@@ -16,11 +16,11 @@ const aire = (m: Uint8Array, x0 = 0, x1 = W) => { let n = 0; for (let i = 0; i <
 /** pixels noirs que rien ne touche */
 const seuls = (m: Uint8Array) => { let n = 0; for (let i = W + 1; i < m.length - W - 1; i++) if (m[i] && !(m[i - 1]! + m[i + 1]! + m[i - W]! + m[i + W]! + m[i - W - 1]! + m[i - W + 1]! + m[i + W - 1]! + m[i + W + 1]!)) n++; return n; };
 
-/** pixels noirs qui ne tiennent pas au plus gros morceau */
-function detaches(m: Uint8Array) {
-  const vu = new Uint8Array(m.length); let gros = 0, tout = 0;
-  for (let i = 0; i < m.length; i++) if (m[i] && !vu[i]) { const pile = [i]; vu[i] = 1; let n = 0; while (pile.length) { const k = pile.pop()!; n++; for (const d of [1, -1, W, -W, W + 1, W - 1, -W + 1, -W - 1]) if (m[k + d] && !vu[k + d]) { vu[k + d] = 1; pile.push(k + d); } } tout += n; gros = Math.max(gros, n); }
-  return tout - gros;
+/** pixels noirs qui ne tiennent pas au plus gros morceau. `enLair` : sans ce qui pose au sol, un seau, une chaussure sous l'ourlet */
+function detaches(m: Uint8Array, enLair = false) {
+  const vu = new Uint8Array(m.length); let gros = 0, tout = 0, pose = 0, sol = false;
+  for (let i = 0; i < m.length; i++) if (m[i] && !vu[i]) { const pile = [i]; vu[i] = 1; let n = 0, bas = 0; while (pile.length) { const k = pile.pop()!; n++; bas = Math.max(bas, k); for (const d of [1, -1, W, -W, W + 1, W - 1, -W + 1, -W - 1]) if (m[k + d] && !vu[k + d]) { vu[k + d] = 1; pile.push(k + d); } } tout += n; const la = enLair && bas >= W * (SOL - 3); if (n > gros) { if (sol) pose += gros; gros = n; sol = la; } else if (la) pose += n; }
+  return tout - gros - pose;
 }
 
 describe('les ombres coulent comme une encre', () => {
@@ -69,8 +69,8 @@ describe('les ombres coulent comme une encre', () => {
       const g = l.split(' '), p = naitre(k, g[0]!, { facing }); for (let i = 0; i < 60; i++) updatePuppet(p, DT); let avant: Uint8Array = vue(p);
       for (const a of g.slice(1)) {
         const film: Uint8Array[] = []; setAnim(p, a); for (let i = 0; i < 56; i++) { updatePuppet(p, DT); film.push(vue(p)); }
-        const libre = Math.max(detaches(avant), detaches(film[55]!)); // un tabouret, un seau : ils ont le droit d'être à part
-        film.forEach((ici, i) => { let ecart = 0; for (let q = 0; q < ici.length; q++) if (ici[q] !== avant[q]) ecart++; expect(ecart / Math.max(aire(ici), aire(avant)), `${k}.${a}, saut, image ${i}`).toBeLessThan(0.36); expect(detaches(ici), `${k}.${a}, morceaux, image ${i}`).toBeLessThan(libre + 14); avant = ici; });
+        const libre = Math.max(detaches(avant, true), detaches(film[55]!, true)); // un tabouret : il a le droit d'être à part
+        film.forEach((ici, i) => { let ecart = 0; for (let q = 0; q < ici.length; q++) if (ici[q] !== avant[q]) ecart++; expect(ecart / Math.max(aire(ici), aire(avant)), `${k}.${a}, saut, image ${i}`).toBeLessThan(0.36); expect(detaches(ici, true), `${k}.${a}, morceaux, image ${i}`).toBeLessThan(libre + 14); avant = ici; });
       }
     }
   }, 120000);
@@ -84,11 +84,11 @@ describe('les ombres coulent comme une encre', () => {
   it('un souvenir naît de l\'encre, de la tête aux pieds, et y retourne sans laisser de miettes', () => {
     for (const k of ['mere', 'enfant', 'chien', 'laveuse', 'passeur', 'eteigneur', 'machiniste'] as const) {
       const g = Object.keys(PUPPET_ANIMS[k]).find(a => a === 'debout') ?? Object.keys(PUPPET_ANIMS[k])[0]!, p = naitre(k, g, { echo: true, alpha: 0 }), temoin = naitre(k, g, { echo: true });
-      for (let i = 0; i < 30; i++) { updatePuppet(p, DT); updatePuppet(temoin, DT); } expect(aire(vue(p))).toBe(0);
+      for (let i = 0; i < 30; i++) for (const q of [p, temoin]) updatePuppet(q, DT); expect(aire(vue(p))).toBe(0);
       const bas = (m: Uint8Array) => Math.floor(m.lastIndexOf(1) / W), film: Uint8Array[] = [];
-      for (let i = 1; i <= 78; i++) { p.alpha = Math.min(1, i * DT / 0.8); updatePuppet(p, DT); updatePuppet(temoin, DT); film.push(vue(p)); }
+      for (let i = 1; i <= 78; i++) { p.alpha = Math.min(1, i * DT / 0.8); for (const q of [p, temoin]) { updatePuppet(q, DT); vue(q); } film.push(vue(p)); }
       const fini = vue(temoin), pied = bas(fini); expect(bas(film[9]!), `${k} : l'encre vient d'en haut`).toBeLessThan(pied - 3); expect(bas(film[40]!), `${k} : elle touche le sol`).toBeGreaterThanOrEqual(pied - 1);
-      let ecart = 0; film[77]!.forEach((v, i) => { if (v !== fini[i]) ecart++; }); expect(ecart / aire(fini), `${k} : resserrée, c'est la pose nette`).toBeLessThan(0.02);
+      expect(aire(film[24]!) / aire(fini), `${k} : elle déborde un peu`).toBeGreaterThan(1.02); expect(Math.abs(aire(film[77]!) / aire(fini) - 1), `${k} : puis se resserre`).toBeLessThan(0.04); // à la pose près, chacun respire à son rythme
       // il s'en va : de moins en moins haut, d'un seul tenant avec le sol
       let haut = 0; for (let i = 1; i <= 42; i++) { p.alpha = Math.max(0, 1 - i * DT / 0.7); updatePuppet(p, DT); const m = vue(p), n = aire(m), y = Math.floor(m.indexOf(1) / W); if (n) { expect(y, `${k}, image ${i}`).toBeGreaterThanOrEqual(haut - 1); haut = Math.max(haut, y); } if (i > 34) expect(n / aire(fini), `${k}, image ${i}`).toBeLessThan(0.45); }
       expect(aire(vue(p))).toBe(0);
@@ -105,7 +105,7 @@ describe('les ombres coulent comme une encre', () => {
     const input = createInput(), w = createWorld({ audio: quietAudio(), input, models: MODELS, onSave: () => {}, onGoto: () => {} }); w.enter(puits(), 'ami'); const pas = () => { input.update(); w.step(); }, R = { x: 300, y: 0, w: 20, h: 60 }, vue = () => w.scene(1).belief.find(b => b.rect === R); for (let i = 0; i < 10; i++) pas();
     w.setSolidShadow('essai', true, R, false, 'mur'); expect(w.ladderAt(310, null, 20, 0), 'on y grimpe avant que l\'encre soit montée').not.toBeNull();
     const suite: number[] = [], reflet: number[] = []; for (let i = 0; i < 90; i++) { pas(); const b = vue(); suite.push(b?.prise ?? 0); reflet.push(b?.eclat ?? 0); }
-    expect(suite[5]).toBeLessThan(0.3); expect(suite.findIndex(v => v === 1) / 60).toBeCloseTo(0.5, 1); expect(suite.every((v, i) => !i || v >= suite[i - 1]!)).toBe(true); expect(Math.max(...reflet)).toBeGreaterThan(0.8); expect(reflet[89]).toBe(0);
+    expect(suite[5]).toBeLessThan(0.3); expect(Math.abs(suite.findIndex(v => v === 1) / 60 - 0.45)).toBeLessThan(0.06); expect(suite.every((v, i) => !i || v >= suite[i - 1]!)).toBe(true); expect(Math.max(...reflet)).toBeGreaterThan(0.8); expect(reflet[89]).toBe(0);
     w.setSolidShadow('essai', false, R, false, 'mur'); expect(w.ladderAt(310, null, 20, 0)).toBeNull(); for (let i = 0; i < 24; i++) pas(); expect(vue()?.prise ?? 0).toBe(0);
   });
 });
