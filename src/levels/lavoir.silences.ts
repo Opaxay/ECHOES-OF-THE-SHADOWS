@@ -36,5 +36,5 @@ export class Silences {
     if (this.on) return this.t < LONGEST && within(LINENS, p.pos, 14);
     return this.heard > HEARD && w.lantern.lit && w.lantern.carried && !p.veiled && this.inside > STAY;
   }
-  private harmless(d: number) { return this.giant.state === 'dort' || (this.giant.state === 'ronde' && d > 240); }
+  private harmless(d: number) { return this.giant.state === 'dort' || !!this.giant.occupe || (this.giant.state === 'ronde' && d > 240); }
 }

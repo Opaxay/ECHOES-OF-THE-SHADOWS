@@ -80,7 +80,7 @@ export class Watchers {
       }
       // pendant l'arrêt sur image il garde son geste : c'est `shift` qui le bouge
       const wet = w.overVoid(v.pos.x, v.pos.y); if (!w.snuffing.freeze && w.inSnuff === pris) for (const foot of b.body.update(slow, wet, b.gaze)) if (v.state !== 'script' && !w.inSnuff) this.footfall(v, wet, foot);
-      const d = dist(v.pos, w.player.pos), calm = still(v); if (v.state !== 'dort' && !calm && d < gap) { gap = d; near = v.pos; }
+      const d = dist(v.pos, w.player.pos), calm = still(v) || !!v.occupe; if (v.state !== 'dort' && !calm && d < gap) { gap = d; near = v.pos; }
       const court = !calm && (v.state === 'charge' || (v.state === 'cherche' && b.rush && !b.searching)); chasse ||= court;
       const base = court ? 1 : { dort: .04, ronde: .3, retour: .32, ecoute: .55, cherche: .7, eteint: .6, charge: 1, script: .3 }[calm ? 'dort' : v.state];
       tense = Math.max(tense, base * clamp(1.35 - d / 300, court ? .85 : 0, 1));
@@ -179,6 +179,8 @@ export class Watchers {
     const side = v.pos.x < at.x ? -1 : 1;
     for (const s of [side, -side]) { const q = { x: at.x + s * BLOW.x, y: at.y - BLOW.y }; if (this.libre(q)) return q; } return null;
   }
+  /** Pendant qu'on le prend : où en sont ses mains, parties vers la lampe, s. */
+  vise(v: Watcher, t: number) { this.brain(v).body.vise = t; }
   /** Pendant l'extinction le monde est figé : lui seul se déplace, sur ses jambes, tourné vers `cap`, pour frapper juste. */
   shift(v: Watcher, to: Vec2, cap: number, dt: number) { const b = this.brain(v); v.pos = { ...to }; b.prev = { ...to }; b.body.update(dt, this.w.overVoid(to.x, to.y), cap); }
   /** Peut-on se tenir là ? */

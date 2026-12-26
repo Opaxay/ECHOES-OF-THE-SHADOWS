@@ -35,7 +35,7 @@ export class Peur {
   update(dt: number) {
     const w = this.w; this.bat *= Math.exp(-dt / K.coeur.bat);
     if (w.inSnuff) { // le temps s'est arrêté : elle tient jusqu'au choc, et le noir l'emporte
-      const s = w.post.snuff; this.lui = 0; this.force = w.snuffing.freeze && s < K.noir ? damp(this.force, 1, 12, dt) : 0; this.entend(s > K.choc ? 0 : this.force); return;
+      const s = w.post.snuff; this.lui = 0; this.force = w.snuffing.freeze && !w.snuffing.veille && s < K.noir ? damp(this.force, 1, 12, dt) : 0; this.entend(s > K.choc ? 0 : this.force); return;
     }
     const lieu = w.inEcho ? null : w.level.peur, danger = lieu ? (lieu.danger ? lieu.danger(w) : 0) : null, h = w.player.pos; let lui = 0;
     if (!w.inEcho) {

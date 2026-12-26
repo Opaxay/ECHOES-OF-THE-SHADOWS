@@ -23,7 +23,8 @@ function start(point: string, bag: ItemId[] = ['chaise', 'balle'], flags: Record
 
 describe('le lavoir', { timeout: 120_000 }, () => {
   it('de l\'entrée à l\'escalier : la leçon, le leurre, le pont, la roue, la coupe', () => {
-    const { w, r, v, gone, pont } = start('start'); r.until(() => !w.player.frozen, 12); r.walkTo(250, 336); expect(v.state).toBe('dort');
+    const { w, r, v, gone, pont } = start('start'); r.until(() => !w.player.frozen, 12); r.walkTo(250, 336); expect(v.occupe).toBe(true); // au chevet du lit vide, il ne nous sait pas là
+   
     expect(r.echo(40)).toBe(true); expect(r.until(() => !w.braziers[0]!.lit && !w.player.frozen, 40)).toBe(true); expect(w.journal).toContain('veilleur');
     expect(r.pick('seau')).toBe(true); expect(r.place('seau', 402, 267)).not.toBeNull(); expect(r.place('chaise', 484, 298, 4)).not.toBeNull();
     r.walkTo(120, 214, { veiled: true }); expect(r.until(() => v.state === 'ronde' && v.pos.x > 640, 100)).toBe(true); r.kindle('B1'); r.walkTo(250, 180, { veiled: true }); expect(r.until(() => ['ecoute', 'cherche'].includes(v.state) && v.pos.x < 330, 100)).toBe(true);

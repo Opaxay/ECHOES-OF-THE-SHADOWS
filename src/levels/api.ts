@@ -96,6 +96,10 @@ export interface Watcher {
   cap?: number;
   /** rayon de ce sur quoi on bute quand il dort debout, px ; défaut 9. 0 : adossé à un mur, il ne gêne personne, on glisse contre son manteau */
   corps?: number;
+  /** après le coup, il revient sur celui qu'il a pris (src/world/veille.ts) */
+  veille?: boolean;
+  /** tout à ce qu'il fait : il ne nous voit pas, et rien ne se tend autour de lui */
+  occupe?: boolean;
 }
 /** Brasero (ou bougie). Le coeur pose l'objet, la flamme et la lumière ; « use » avec la lanterne allumée l'allume, un veilleur l'éteint. */
 export interface BrazierState { id: string; pos: Vec2; lit: boolean; radius: number; /** défaut 'brasero' */ model?: PropId; /** hauteur de flamme, défaut selon le modèle */ flameZ?: number; /** hauteur de l'appui, défaut 0 */ z?: number }

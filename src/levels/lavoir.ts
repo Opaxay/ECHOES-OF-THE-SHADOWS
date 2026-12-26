@@ -9,13 +9,14 @@
  *
  * Le coeur n'enregistre que le sac et les drapeaux : tout ce que le joueur a posé est donc noté dans les drapeaux à chaque point de passage.
  */
-import type { DrawSprite, Flip, Frame, ItemId, Light, MusicId, PlacedObject, Puppet, Rect, RoomDef, Vec2 } from '../core/types';
+import type { DrawSprite, Flip, Frame, ItemId, Light, MusicId, PlacedObject, Puppet, Rect, RoomDef, SfxId, Vec2 } from '../core/types';
 import { MONTEE } from '../art/stride';
 import { CONTACT, PUPPET_ANIMS, setAnim } from '../puppets/index';
 import type { EchoScene, Level, Script, Watcher, World } from './api';
 import { LAVOIR, LAVOIR_GEO as G, LAVOIR_SPRITES as SPRITES } from './lavoir.room';
 import { Silences } from './lavoir.silences';
 import { pushOut } from '../world/geom';
+import type { CharSet } from '../art/chars';
 
 const S = LAVOIR.spawn as Record<string, Vec2>, STEP = 1 / 60;
 const spot = (id: string): Vec2 => ({ ...S[id]! });
@@ -30,6 +31,8 @@ const CUP = { min: 28, max: 66, edge0: 832, edge1: 880, foot: 46, hold: 1.6 }, B
 /** à combien de nous il passe quand il ne nous voit pas, px */
 const LARGE = 18;
 const HEAT = 150, ROUND = ['ronde0', 'ronde2', 'ronde3', 'ronde8', 'ronde23', 'ronde14', 'ronde17', 'ronde19', 'ronde22', 'ronde24', 'ronde25'].map(spot);
+/** Son travail au chevet du lit vide (images : tools/chars/veilleur_veille.ts), s : ce qu'il fait entendre, quand la flamme meurt, l'instant après lequel il ne se laisse plus déranger avant la fin ; `presse` : de combien il se hâte si on l'appelle. */
+const CHEVET = { ...G.chevet, dure: 8.8, eteint: 4.85, laisse: 5.25, quitte: 2.2, presse: .25, pas: 28, sons: [[1.36, 'step_cloth', .3, .75], [2.4, 'step_cloth', .18, .62], [4.85, 'lantern_snuff', .3, .8], [6.95, 'bell_cracked', .34, .56]] as const };
 /** Reprises : ce qui est déjà acquis quand on se réveille là. */
 const ORDER = ['start', 'draps', 'berge_est', 'passerelle', 'herse'];
 
@@ -154,6 +157,7 @@ export default function lavoir(): Level {
   const pieces: { [k in Piece]?: { frames: Frame[]; draw: DrawSprite } } = {};
   /** 0 : passerelle levée, herse baissée ; 1 : ouvertes. La roue, elle, a fait un tour entier */
   const open: Record<Piece, number> = { passerelle: 0, herse: 0, roue: 0 };
+  /** il travaille encore ; on l'a dérangé */ let auChevet = false, derange = false, travaille = false; let lit: { frames: Frame[]; draw: DrawSprite } | null = null, bougie: Light | null = null;
   let giant: Watcher, silences: Silences, asleep = true, seen = false, leaving = false, choosing = false, reached = 'start';
   /** éveil des gisants du canal, leur peur, et tenue du pont (positif : il porte) */
   let thirst = 0, fright = 0, firm = 0, cupHeld = 0, bellHeld = 0, murmur = 5, score: MusicId = 'silence', scoreWait = 0, sound = false, grazed = 0, /** d'où il vient, de quel côté il nous passe, sa direction en arrivant ; `passe` : -99 tant qu'il n'est pas à notre hauteur, puis le temps avant de pouvoir changer encore de route */ vu: Vec2 | null = null, bord = 0, venu: Vec2 = { x: 0, y: 0 }, passe = 0, ecarte = false, staged = false, reaching = false, shown = '', stir = 0;
@@ -171,17 +175,46 @@ export default function lavoir(): Level {
     yield .9; w.run(w.fade(0, 3.4)); yield 1.5;
     p.anim = 'walk'; p.animSpeed = .8; yield* pace(w, 26, S['start']!.y); p.anim = null; p.animSpeed = 1; yield .8; p.frozen = false; w.camera.focus = null;
   }
+  /**
+   * SON TRAVAIL. Un lit vide au bord de l'eau : il remonte le drap, couvre la petite flamme, s'incline, et retourne à genoux dans sa niche. On le voit de loin, sans danger, une fois par partie.
+   * Qu'on l'appelle ou qu'on l'éclaire : il couvre la flamme, relève la tête, et cette fois c'est vers nous. Le geste n'est jamais coupé, seulement un peu pressé.
+   */
+  function* travail(w: World): Script {
+    const v = giant, son = (id: SfxId, gain: number, rate: number) => { w.audio.sfx(id, { x: v.pos.x - 28, y: v.pos.y + 12, gain, rate }); }, C = CHEVET; travaille = true;
+    v.anim = 'chevet'; v.animTime = 0;
+    for (let t = 0; t < (derange && t <= C.laisse ? C.laisse : C.dure);) {
+      yield 0; if (derange) v.animTime += C.presse * STEP; const de = t; t = v.animTime; montrer(t);
+      for (const [a, id, gain, rate] of C.sons) if (a > de && a <= t) son(id, gain, rate); if (t >= C.eteint && bougie) { w.flags['vu_chevet'] = 1; w.lights.splice(w.lights.indexOf(bougie), 1); bougie = null; }
+      if (derange && t > C.laisse && de <= C.laisse) { v.anim = 'quitte'; v.animTime = 0; yield .7; w.audio.sfx('watcher_toll', { ...v.pos, gain: 1 }); w.audio.sfx('bell_cracked', { ...v.pos, gain: .6 }); w.camera.shake(1.5, .8); yield C.quitte - .7; montrer(C.dure); auChevet = false; return; }
+    }
+    // il se tourne, revient à sa place, et s'y remet à genoux
+    v.anim = 'idle'; v.cap = Math.PI; for (let t = 0; t < .5 && !derange; t += STEP) yield 0;
+    const la = spot('veilleur'); let pas = 0; while (!derange) { const x = la.x - v.pos.x, y = la.y - v.pos.y, l = Math.hypot(x, y), q = Math.min(1, C.pas * STEP / l); if (l < .01) break; v.anim = 'walk'; v.cap = Math.atan2(y, x); v.pos = { x: v.pos.x + x * q, y: v.pos.y + y * q }; if ((pas += STEP) > .6) { pas = 0; w.audio.sfx('watcher_step', { ...v.pos, gain: .5 }); } yield 0; }
+    if (!derange) { v.anim = 'idle'; v.cap = Math.PI; for (let t = 0; t < 1.5 && !derange; t += STEP) yield 0; }
+    if (!derange) { v.cap = undefined; v.facing = -1; v.anim = 'agenouille'; v.animTime = 0; yield .9; w.audio.sfx('kneel', { ...v.pos, gain: .4, rate: .6 }); yield 1.75; v.anim = 'sleep'; v.animTime = 0; if (asleep) v.state = 'dort'; v.occupe = false; }
+    else { v.anim = 'listen'; v.animTime = 0; w.audio.sfx('watcher_toll', { ...v.pos, gain: 1 }); yield .8; }
+    v.cap = undefined; auChevet = travaille = false;
+  }
+  /** Le lit et ce qu'il en a fait, à cet instant de son travail. */
+  const montrer = (t: number) => { if (lit) lit.draw.frame = lit.frames[Math.max(0, Math.min(lit.frames.length - 1, Math.floor(t * 12 + 1e-6)))]!; };
   /** On le voit avant de le craindre : le regard glisse sur l'autre rive, où un feu éclaire ce qui dort à genoux. */
   function* reveal(w: World): Script {
+    if (auChevet) {
+      // la caméra suffit : le héros reste dans l'image, et rien ne le retient
+      w.camera.focus = { x: Math.max(556, w.player.pos.x + 150), y: 214 }; yield .8; if (!travaille) w.run(travail(w));
+      yield () => !auChevet || !asleep || giant.anim === 'walk' || w.player.pos.x < 300 || w.player.pos.y > 346; if (asleep) { yield giant.anim === 'walk' ? 1.2 : 0; if (asleep) { w.camera.focus = null; w.sketch('veilleur'); } } return;
+    }
     if (w.revenu) { w.sketch('veilleur'); return; }
     w.camera.focus = { x: Math.max(556, w.player.pos.x + 150), y: 214 }; yield 1.4; w.audio.sfx('watcher_toll', { x: giant.pos.x, y: giant.pos.y, gain: .3, rate: .7 }); w.audio.sfx('bell_cracked', { ...giant.pos, gain: .25 });
     let t = 0; yield () => (t += STEP) > 3.2 || !asleep || w.player.pos.x < 300; if (asleep) { w.camera.focus = null; w.sketch('veilleur'); }
   }
   /** Il répond à la cloche. Puis on le laisse à ses sens : c'est sa vraie conduite qui fait la leçon. */
   function* wake(w: World): Script {
-    asleep = false; giant.state = 'script'; giant.anim = 'sleep'; yield .6; yield () => !w.inEcho; yield .9;
+    asleep = giant.occupe = false; const debout = auChevet; if (!debout) { giant.state = 'script'; giant.anim = 'sleep'; } yield .6; yield () => !w.inEcho; if (!debout) yield .9;
     const p = w.player, far = !w.revenu && (p.pos.x < 372 || p.pos.y > 372); if (far) { p.frozen = true; p.vel = { x: 0, y: 0 }; }
-    if (!w.revenu) w.camera.focus = { x: 612, y: 220 }; yield 1.1; giant.facing = -1; giant.anim = 'wake'; giant.animTime = 0; w.audio.sfx('watcher_toll', { ...giant.pos, gain: 1 }); w.audio.sfx('bell_cracked', { ...giant.pos, gain: .6 }); w.camera.shake(1.5, .8); yield 3.3;
+    if (!w.revenu || debout) w.camera.focus = { x: 612, y: 220 };
+    if (debout) { derange = true; if (!travaille) { yield .8; w.run(travail(w)); } yield () => !auChevet; }
+    else { yield 1.1; giant.facing = -1; giant.anim = 'wake'; giant.animTime = 0; w.audio.sfx('watcher_toll', { ...giant.pos, gain: 1 }); w.audio.sfx('bell_cracked', { ...giant.pos, gain: .6 }); w.camera.shake(1.5, .8); yield 3.3; }
     giant.state = 'ronde'; let t = 0; yield () => (t += STEP) > 14 || (giant.state === 'retour' && !fire(w, 'B0')) || (!far && giant.pos.x < 560);
     w.camera.focus = null; if (far) p.frozen = false; w.sketch('veilleur'); if (reached === 'start') save(w, 'draps');
   }
@@ -363,7 +396,10 @@ export default function lavoir(): Level {
       // un feu ne fait pas d'ombre avec son propre pied : sans cela, un trou noir l'entoure et sa silhouette salit les écrans
       for (const b of w.braziers) w.addObject('brasero', { ...b.pos, z: 0 }).castsShadow = false;
       const start = asleep ? spot('veilleur') : { ...(at === 1 ? ROUND[1]! : at === 4 ? ROUND[6]! : ROUND[7]!) };
-      giant = { id: 'veilleur', pos: start, facing: -1, state: asleep ? 'dort' : 'ronde', path: ROUND.map(q => ({ ...q })), speed: 30, hearing: 100, heat: HEAT, target: null, anim: asleep ? 'sleep' : 'idle', animTime: 0 }; w.watchers.push(giant); silences = new Silences(w, giant);
+      giant = { id: 'veilleur', pos: start, facing: -1, state: asleep ? 'dort' : 'ronde', path: ROUND.map(q => ({ ...q })), speed: 30, hearing: 100, heat: HEAT, target: null, anim: asleep ? 'sleep' : 'idle', animTime: 0, veille: true }; w.watchers.push(giant);
+      const vu = !!f['vu_chevet'] || !asleep, images = (w as unknown as { chars?: { veilleur: CharSet } | null }).chars?.veilleur, reste = images?.chevet_reste;
+      auChevet = !vu && (!images || !!reste); if (reste) { lit = { frames: reste.frames, draw: { frame: reste.frames[0]!, x: CHEVET.x, y: CHEVET.y, flipX: true } }; w.extraSprites.push(lit.draw); montrer(auChevet ? 0 : CHEVET.dure); }
+      if (auChevet) { Object.assign(giant, { pos: { x: CHEVET.x, y: CHEVET.y }, state: 'script', occupe: true, anim: 'idle', cap: Math.PI }); w.lights.push(bougie = { id: 'chevet', pos: { x: CHEVET.meche.x, y: CHEVET.meche.y + 3, z: CHEVET.meche.z + 4 }, radius: 74, color: [1, .7, .38], intensity: .95, flicker: .22, castsShadow: false }); } silences = new Silences(w, giant);
 
       const lie = (id: string, screenId: string, x: number, facing: 1 | -1, animTime: number, z = 18) => w.puppet(id, { kind: 'gisant', screenId, x, z, facing, anim: 'respire', animTime });
       lie('noye_o', 'drap_canal', 372, 1, 0); lie('noye_e', 'drap_canal', 435, -1, 5); lie('nord', 'drap_nord', 262, -1, 2.4); lie('sud', 'drap_sud', 262, 1, 7.7); lie('est', 'drap_est', 790, 1, 4);
