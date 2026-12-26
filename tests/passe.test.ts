@@ -24,5 +24,6 @@ describe('tenir Échap pour passer', () => {
     expect(tape(.1, 'cancel', 'pause')).toBe(true); expect(tape(.6, 'cancel', 'pause')).toBe(false); expect(tape(.1, 'cancel')).toBe(false);
   });
   it('une touche déjà enfoncée quand la scène commence ne compte pas', () => { retenir('essai'); const p = new Passe({ held: () => true }, 'essai'); let n = 0; for (let i = 0; i < 300; i++) if (p.update(DT)) n++; expect(n).toBe(0); });
+  it('passée ou finie, la touche s\'efface en douceur et ne répond plus', () => { retenir('essai'); const s = scene(); s.tenir(PASSE.tenir + .02, 'cancel'); expect(s.fois()).toBe(1); expect(s.p.offerte).toBe(false); expect(s.p.a).toBeGreaterThan(.8); let a = s.p.a; for (let i = 0; i < 30; i++) { s.p.update(DT); expect(a - s.p.a).toBeLessThan(.1); a = s.p.a; } expect(a).toBe(0); });
   it('chaque scène a sa mémoire', () => { scene('une').p.retenir(); expect(dejaVue('une')).toBe(true); expect(dejaVue('autre')).toBe(false); });
 });

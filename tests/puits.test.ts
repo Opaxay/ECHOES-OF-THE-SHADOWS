@@ -30,6 +30,7 @@ describe('le puits', { timeout: 60_000 }, () => {
     oublier(); const tient = (a: 'use' | 'cancel', s = 1.6) => { const p = start('start'); p.r.press(a, true); p.r.wait(s); p.r.press(a, false); p.r.wait(1.5); return p.w.player.frozen; };
     expect(tient('cancel')).toBe(true); expect(tient('use')).toBe(true); const { w, r } = start('start'); expect(r.until(() => !w.player.frozen, 60)).toBe(true);
     expect(tient('use')).toBe(true); expect(tient('cancel', .5)).toBe(true); expect(tient('cancel')).toBe(false);
+    const f = start('start'); f.r.press('cancel', true); let pire = 0, a = 0; for (let i = 0; i < 150; i++) { f.r.wait(1 / 60); const b = f.w.passe?.a ?? 0; pire = Math.max(pire, a - b); a = b; } expect(pire).toBeLessThan(.1); expect(f.w.passe).toBeNull(); // la touche s'efface, elle ne disparaît pas d'un coup
   });
   it('réveil passé ; le gardien repousse, la balle l\'apprivoise', () => {
     retenir('puits_reveil'); const { w, r, saves, chien } = start('start'); expect(w.player.frozen).toBe(true); r.press('cancel', true); r.wait(1.6); r.press('cancel', false); r.wait(1.5);

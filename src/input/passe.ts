@@ -33,20 +33,22 @@ export class Passe {
   constructor(private readonly input: Pick<InputState, 'held'>, readonly id: string) {}
 
   /** déjà vue : elle peut se passer */
-  get offerte() { return dejaVue(this.id); }
+  get offerte() { return !this.fini && dejaVue(this.id); }
   /** la scène est au bout : on s'en souvient, et la touche s'efface */
-  retenir() { retenir(this.id); this.fini = true; this.arme = false; }
+  retenir() { retenir(this.id); this.finir(); }
+  /** plus rien à passer : la touche s'efface, et ne répond plus */
+  finir() { this.fini = true; this.arme = false; }
 
   /** Vrai une fois : la touche a été gardée assez longtemps. */
   update(dt: number): boolean {
     const { input } = this, tient = input.held('cancel'), geste = GESTES.some(a => input.held(a)); this.tape = false;
-    if (this.offerte && !this.fini) {
+    if (this.offerte) {
       if (tient && !this.avant) { this.arme = true; this.echap = input.held('pause'); this.t = 0; }
       if (geste && !this.avantGeste) this.reste = PASSE.montre;
       if (this.arme && !tient) { this.arme = false; this.tape = this.echap && this.t < PASSE.tape; }
     }
     this.avant = tient; this.avantGeste = geste; if (this.arme) { this.t += dt; this.reste = PASSE.montre; } else this.reste = Math.max(0, this.reste - dt);
     this.k = this.arme ? Math.min(1, this.k + dt / PASSE.tenir) : Math.max(0, this.k - dt * 3); this.a = Math.max(0, Math.min(1, this.a + (this.reste > 0 && !this.fini ? dt / .2 : -dt / .3)));
-    if (this.k < 1 || this.fini) return false; this.fini = true; this.arme = false; return true;
+    if (this.k < 1 || this.fini) return false; this.finir(); return true;
   }
 }
