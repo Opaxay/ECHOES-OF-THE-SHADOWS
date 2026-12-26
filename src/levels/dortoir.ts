@@ -201,6 +201,8 @@ export default function dortoir(): Level {
 
   return {
     id: 'dortoir', room: salle, echoes: [voeu(() => w.flags.dortoir_ouie || !w.player.helmet ? 72 : 0, jouer)],
+    /** On s'y cache dès qu'on est debout, d'autant plus fort qu'on les réveille. Rien tant qu'on nous borde, et plus rien quand on nous a ouvert. */
+    peur: { fond: .5, danger: () => (ou === 'rampe' || allonge || w.flags.dortoir_tete ? null : w.player.anim === 'fall' ? 1 : borne(geants.tapage / 1.7 + .3 * geants.debout.length, 0, 1)) },
     init(monde, point) {
       w = monde; const p = w.player, f = w.flags; geants = new Dormeurs(w, (a, b) => chambre(a) === chambre(b)); w.unload(true); poele = w.lights.find(l => l.id === 'poele'); bloque = new Bloque(w); w.extraSprites.push(trait, ...pend.map(q => q.s));
       cape = new Cape(w, { pris: v => { if (!occupe) { w.player.frozen = true; w.run(capture(v)); } }, rentre: v => { geants.rentrer(v); } }); ronds = new Ronds(w);
