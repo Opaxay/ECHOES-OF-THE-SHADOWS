@@ -130,7 +130,7 @@ export class Accueil {
   /** coin haut gauche de la vue, en px monde */
   get cam(): Vec2 { return { x: Math.round(G.cam.x + this.vue.x), y: Math.round(mix(G.camHaut, G.cam.y + this.vue.y, smooth(0, 1, this.intro))) }; }
   /** l'onde de la cloche, à l'écran : le chemin parcouru (null : aucune), et de quoi la poser sur la pierre */
-  get onde() { const r = (this.geste - COUP) * ONDE.vitesse; if (!(r > 0 && r < ONDE.portee)) return null; const c = this.cam, mur = G.wallY - c.y; return { r, portee: ONDE.portee, lieu: { x: this.hero.x - c.x, y: this.hero.y - c.y, mur, z: ONDE.z, haut: (x: number) => mur - crete(x + c.x) } }; }
+  get onde() { const r = (this.geste - COUP) * ONDE.vitesse; if (!(r > 0 && r < ONDE.portee)) return null; const c = this.cam, mur = G.wallY - c.y; return { r, portee: ONDE.portee, lieu: { x: this.hero.x - c.x, y: this.hero.y - c.y, z: ONDE.z, mur: { pied: mur, haut: (x: number) => mur - crete(x + c.x) }, lui: { demi: 8, haut: 35 } } }; }
   /** la flamme à l'écran, et sa force : c'est elle qui éclaire aussi le titre */
   get flamme() { if (this.dos) return { x: 300, y: -60, k: 1 }; const f = this.image().flame ?? { x: 9, y: 0, z: 13 }, c = this.cam; return { x: this.hero.x + f.x - c.x, y: this.hero.y + f.y - f.z - c.y, k: this.force }; }
   private get force() { const v = this.reduceFlash ? 0 : (noise(this.time * 7, 3, 2) - .5) * .14, d = this.depart; return clamp(this.power * (1 + v) * (d ? d.vers === 'quit' ? 1 : d.vers === 'nuit' ? 1 - smooth(0, 1.3, d.t) : 1 - .8 * smooth(.5, 1.6, d.t) : 1), 0, 1.2); }
