@@ -173,14 +173,15 @@ export default function lavoir(): Level {
   }
   /** On le voit avant de le craindre : le regard glisse sur l'autre rive, où un feu éclaire ce qui dort à genoux. */
   function* reveal(w: World): Script {
+    if (w.revenu) { w.sketch('veilleur'); return; }
     w.camera.focus = { x: Math.max(556, w.player.pos.x + 150), y: 214 }; yield 1.4; w.audio.sfx('watcher_toll', { x: giant.pos.x, y: giant.pos.y, gain: .3, rate: .7 }); w.audio.sfx('bell_cracked', { ...giant.pos, gain: .25 });
     let t = 0; yield () => (t += STEP) > 3.2 || !asleep || w.player.pos.x < 300; if (asleep) { w.camera.focus = null; w.sketch('veilleur'); }
   }
   /** Il répond à la cloche. Puis on le laisse à ses sens : c'est sa vraie conduite qui fait la leçon. */
   function* wake(w: World): Script {
     asleep = false; giant.state = 'script'; giant.anim = 'sleep'; yield .6; yield () => !w.inEcho; yield .9;
-    const p = w.player, far = p.pos.x < 372 || p.pos.y > 372; if (far) { p.frozen = true; p.vel = { x: 0, y: 0 }; }
-    w.camera.focus = { x: 612, y: 220 }; yield 1.1; giant.facing = -1; giant.anim = 'wake'; giant.animTime = 0; w.audio.sfx('watcher_toll', { ...giant.pos, gain: 1 }); w.audio.sfx('bell_cracked', { ...giant.pos, gain: .6 }); w.camera.shake(1.5, .8); yield 3.3;
+    const p = w.player, far = !w.revenu && (p.pos.x < 372 || p.pos.y > 372); if (far) { p.frozen = true; p.vel = { x: 0, y: 0 }; }
+    if (!w.revenu) w.camera.focus = { x: 612, y: 220 }; yield 1.1; giant.facing = -1; giant.anim = 'wake'; giant.animTime = 0; w.audio.sfx('watcher_toll', { ...giant.pos, gain: 1 }); w.audio.sfx('bell_cracked', { ...giant.pos, gain: .6 }); w.camera.shake(1.5, .8); yield 3.3;
     giant.state = 'ronde'; let t = 0; yield () => (t += STEP) > 14 || (giant.state === 'retour' && !fire(w, 'B0')) || (!far && giant.pos.x < 560);
     w.camera.focus = null; if (far) p.frozen = false; w.sketch('veilleur'); if (reached === 'start') save(w, 'draps');
   }
@@ -373,7 +374,7 @@ export default function lavoir(): Level {
       if (typeof createImageBitmap === 'function') for (const k of ['passerelle', 'herse', 'roue'] as const) void strip(k).then(frames => { if (w.level !== this) return; const draw: DrawSprite = { frame: frames[0]!, ...SPRITES[k].at }; pieces[k] = { frames, draw }; if (k !== 'roue') w.extraSprites.push(draw); }); // l'image de la roue ne sert que pendant qu'il la tourne
 
       w.audio.music('silence', 1.5);
-      if (at === 0) { save(w, 'start'); w.run(arrive(w)); }
+      if (at === 0) { save(w, 'start'); if (!w.revenu) w.run(arrive(w)); }
     },
     update(w, dt) {
       const p = w.player.pos;

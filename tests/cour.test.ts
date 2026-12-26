@@ -12,7 +12,7 @@ import { Robot } from '../src/world/robot';
 
 const SAC: (ItemId | null)[] = [null, null, null, null];
 function start(point: string, bag: ItemId[] = [], flags: Record<string, number> = {}) {
-  const log: string[] = [], saves: SaveData[] = [], gone: string[] = [], input = createInput(), w = createWorld({ audio: quietAudio(log), input, models: MODELS, onSave: d => { saves.push(structuredClone(d)); }, onGoto: l => { gone.push(l); } });
+  const log: string[] = [], saves: SaveData[] = [], gone: string[] = [], input = createInput(), w = createWorld({ audio: quietAudio(log), input, models: MODELS, onSave: d => { saves.push(structuredClone(d)); }, onGoto: l => { gone.push(l); }, neuf: () => cour() });
   w.enter(cour(), point, { bag, grace: 0, flags, journal: [], playSeconds: 0 }); const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); } }), v = w.watchers[0]!; r.wait(.3);
   const loin = () => { v.state = 'script'; v.pos = { x: 60, y: 284 }; }, obj = (m: string) => w.objects.find(o => o.model === m)!, lampe = () => w.lights.find(l => l.id === 'vieille')!.intensity;
   const signe = () => { for (let i = 0; i < 2; i++) { r.press('raise', true); r.wait(.45); r.press('raise', false); r.wait(.4); } };
@@ -115,14 +115,16 @@ describe('la cour', { timeout: 120_000 }, () => {
 
   it('oubliée dans la ruelle, la lanterne se reprend, et on en revient', () => {
     const { w, r, v } = start('barque', [], { cour_vue: 1, cour_barricade: 1, cour_barque: 1 }); w.lantern.carried = w.lantern.lit = false; Object.assign(w.lantern.pos, { x: 26, y: 292, z: 0 });
-    r.walkTo(350, 266); expect(r.until(() => v.state === 'ronde' && v.facing < 0 && v.pos.x < 200, 60)).toBe(true); r.walkTo(162, 232, { veiled: true }); r.press('veil', true); expect(r.until(() => v.state === 'ronde' && v.pos.x > 225, 60)).toBe(true); r.press('veil', false);
-    expect(r.takeLantern()).toBe(true); r.walkTo(162, 232, { veiled: true }); r.press('veil', true); expect(r.until(() => v.state === 'ronde' && v.pos.x < 110, 60)).toBe(true); r.press('veil', false); r.walkTo(420, 262); expect(w.lantern.carried).toBe(true); expect(w.player.pos.x).toBeGreaterThan(400);
+    r.walkTo(350, 266); expect(r.until(() => v.state === 'ronde' && v.facing < 0 && v.pos.x < 200, 60)).toBe(true); r.walkTo(162, 232, { veiled: true }); r.press('veil', true); expect(r.until(() => v.state === 'ronde' && v.facing > 0 && v.pos.x > 190, 60)).toBe(true); r.press('veil', false);
+    // au bout de la ruelle, immobile sous la cape, le temps qu'il vienne et reparte ; puis derrière lui jusqu'au porche. Personne n'est pris : tout serait à refaire
+    r.walkTo(46, 288, { veiled: true }); expect(r.takeLantern()).toBe(true); r.press('veil', true); expect(r.until(() => v.state === 'ronde' && v.facing > 0 && v.pos.x > 175, 60)).toBe(true);
+    r.walkTo(162, 232, { veiled: true }); r.press('veil', true); expect(r.until(() => v.state === 'ronde' && v.pos.x < 110, 60)).toBe(true); r.press('veil', false); r.walkTo(420, 262); expect(w.reprise.salle!.morts).toBe(0); expect(w.lantern.carried).toBe(true); expect(w.player.pos.x).toBeGreaterThan(400);
   });
 
   it('dans un souvenir comme au retour, ni la lampe ni les gens ne sautent', () => {
     const c = start('cour'), { w, r } = c; c.loin(); const vieille = w.puppets.get('vieille')!, lampe = c.obj('lampe_fenetre'); let a = vieille.alpha, z = lampe.pos.z, haut = 0;
     const suit = (n: number) => { for (let i = 0; i < n; i++) { r.step(); expect(Math.abs(vieille.alpha - a)).toBeLessThan(.1); expect(Math.abs(lampe.pos.z - z)).toBeLessThan(3); a = vieille.alpha; z = lampe.pos.z; haut = Math.max(haut, z); } };
-    const repos = z; r.walkTo(424, 262); r.tap('bell'); suit(60 * 60); expect(w.flags.cour_E1).toBe(1); expect(w.inEcho).toBe(false); expect(haut).toBeGreaterThan(repos + 10); expect(vieille.alpha).toBe(1);
+    const repos = z; r.walkTo(424, 262); r.tap('bell'); suit(60 * 2); for (let i = 0; i < 60 && w.inEcho; i++) suit(60); c.loin(); suit(60 * 14); expect(w.flags.cour_E1).toBe(1); expect(w.inEcho).toBe(false); expect(haut).toBeGreaterThan(repos + 10); expect(vieille.alpha).toBe(1);
   });
 
   it('garde le chapeau en main quand on montre le treuil', () => {

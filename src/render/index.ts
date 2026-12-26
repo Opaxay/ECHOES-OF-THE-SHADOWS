@@ -185,6 +185,19 @@ class GameRenderer implements Renderer {
   private readonly allure = new Allure(); private montre: Montre | null = null; private drawn = false; private card = '';
   pace(ms: number) { if (this.drawn) this.allure.pas(ms, this.montre?.prendre()); this.drawn = false; } // rien de dessiné entre-temps (une page couvre tout) : ça ne dit rien
   get measure() { const a = this.allure, r = (x: number) => Math.round(x * 10) / 10; return { frame: r(a.image), gpu: r(a.carte), level: a.palier, card: this.card }; }
+  /**
+   * Sous le noir du lancement (les scènes données sont fondues au noir). Le pilote ne finit ses programmes qu'à la première image qui s'en sert : dessinées ici, elles ne figeront pas le menu une ou plusieurs secondes sous la souris.
+   * Puis on chronomètre : une carte lente part tout de suite du palier qu'elle tient, au lieu d'y arriver après cinq secondes de retard.
+   */
+  async roder(scenes: readonly Scene[]) {
+    const last = scenes[scenes.length - 1]; if (!last || !this.gpu) return; for (const s of scenes) { this.render(s); this.finir(); await new Promise(r => { setTimeout(r); }); } // un souffle entre deux : la braise vit, la musique se prépare
+    this.allure.partir(this.mesurer(last), () => this.mesurer(last)); this.drawn = false;
+  }
+  private finir() { this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, new Uint8Array(4)); }
+  /** ce que la carte met à finir une image, ms : la meilleure de trois, le premier essai la trouve parfois endormie. Occupée ailleurs (processeur), elle n'attend pas : 0 */
+  private mesurer(s: Scene): number {
+    let best = Infinity; for (let i = 0; i < 3 && best > 8; i++) { const a = performance.now(); this.render(s); const b = performance.now(); this.finir(); const c = performance.now(); best = Math.min(best, c - b < 3 ? 0 : c - a); } return best;
+  }
   /** Palier imposé, pour comparer au labo. */
   set level(n: number) { this.allure.palier = n; }
   toView(cssX: number, cssY: number): Vec2 { const v = this.view; return { x: (cssX * this.dpr - v.x) / v.scale, y: (cssY * this.dpr - v.y) / v.scale }; }

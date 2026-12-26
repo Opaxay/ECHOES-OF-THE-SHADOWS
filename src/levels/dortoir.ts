@@ -19,7 +19,7 @@ import { pendant } from './seuil.echos';
 import { chemin, CORPS, suivre } from './voie';
 
 /** Ce que le coeur sait faire de plus que le contrat : le poser ailleurs d'un coup, sans que l'image ni les bottes ne croient qu'il y a marché. */
-interface Coeur { hero: { teleport(at: Vec2): void } }
+interface Coeur { hero: { teleport(at: Vec2): void }; reprise: { inscrit(): void } }
 
 const S = DORTOIR.spawn, P = PLAN, PAS = 1 / 60;
 /** Jusqu'où l'on est arrivé, pour qui quitte et revient. Pris dans la nef, on la recommence à son entrée : voir src/world/reprise.ts. */
@@ -87,7 +87,7 @@ export default function dortoir(): Level {
   /** En entier une fois ; ensuite on sait ce que c'est (`vite`). */
   function* saisir(v: Watcher, vite = false): Script { occupe = w.player.frozen = true; yield* avaler(w, v, vite); }
   /** Pris dans la nef, elle recommence à son entrée. La chambre, elle, est faite : ce lit-là reste plein. */
-  function* capture(v: Watcher): Script { geants.tient = true; yield* saisir(v, w.revenu); w.recommencer(); }
+  function* capture(v: Watcher): Script { (w as unknown as Coeur).reprise.inscrit(); geants.tient = true; yield* saisir(v, w.revenu); w.recommencer(); }
   function border() { const p = w.player; ou = 'nef'; p.hasLantern = false; w.lantern.carried = true; p.facing = 's'; p.animSpeed = 1; p.anim = 'lit_dort'; coucher(COUVERTURE); draper(null); w.camera.snap(); w.audio.sfx('sheet_on', { gain: .5, rate: .8 }); }
   /** La première fois, on se lève quand on veut, et on le voit faire. Ensuite c'est l'affaire de deux secondes, et de personne. */
   function* debout(vite = false): Script {
