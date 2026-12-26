@@ -55,9 +55,9 @@ const anims: Record<string, Anim> = {
   // L'un pend plus bas que l'autre. Il se retourne, prend le mât de la lampe à deux mains, se dresse, et pèse dessus de tout son corps : un cran, un oeil là-haut ; puis l'autre.
   regle: cles(5.4, true, [
     [0, { ...POSTE, lp: 0, mat: 1, mma: 0, vu: 1, cap: 1 }], [0.1, { lp: 0 }], [0.22, { man: 1, vu: 1 }], [0.3, { cap: 1, tete: 0 }], [0.46, { cap: -1, man: 0, vu: 0 }], [0.95, { lp: 1, mma: 0.2 }],
-    [1, { bx: 3, by: 21.6, bust: 2, dos: 5, tete: 0, f1x: 9, f2x: 0.5 }], [1.2, { mma: 1 }], [1.5, { mat: 1, by: 22.4, bx: 4.6, bust: 0, dos: 2, tete: -10, ep: 1 }],
-    [1.72, { mat: 0.5, by: 17.6, bx: 1.6, bust: 10, dos: 10, tete: 10 }, 'choc'], [2, { tete: 8, by: 17.9 }], [2.35, { tete: -22, by: 20, bust: 7, dos: 7 }], [2.75, { tete: -22, by: 20.2, bx: 2.4 }], [3, { mat: 0.5, by: 21, bx: 3.4, bust: 8, tete: -4 }],
-    [3.22, { mat: 0, by: 14.6, bx: 0.4, bust: 18, dos: 15, tete: 12 }, 'choc'], [3.5, { tete: 9, by: 14.8, ep: 0 }], [3.85, { tete: -20, by: 16.4, bust: 14, dos: 12 }], [4.1, { mma: 1, tete: -18, by: 17 }], [4.3, { mma: 0, by: 19.6, bx: 0, bust: 6, dos: 8, tete: 0, f1x: 9, f2x: 0.5 }],
+    [1, { bx: 3, by: 21.6, bust: 2, dos: 5, tete: 0, f1x: 8, f2x: -0.5 }], [1.2, { mma: 1 }], [1.5, { mat: 1, by: 22.6, bx: 4.6, bust: -2, dos: 1, tete: -16, ep: 1.4 }],
+    [1.72, { mat: 0.5, by: 18, bx: 1.8, bust: 6, dos: 8, tete: 4 }, 'choc'], [2, { tete: 2, by: 18.3 }], [2.35, { tete: -24, by: 20.4, bust: 4, dos: 5 }], [2.75, { tete: -24, by: 20.6, bx: 2.4 }], [3, { mat: 0.5, by: 21.6, bx: 3.6, bust: 4, tete: -8, ep: 1 }],
+    [3.22, { mat: 0, by: 14.8, bx: 0.6, bust: 14, dos: 13, tete: 8 }, 'choc'], [3.5, { tete: 5, by: 15, ep: 0 }], [3.85, { tete: -22, by: 17, bust: 10, dos: 10 }], [4.1, { mma: 1, tete: -20, by: 17.6 }], [4.3, { mma: 0, by: 19.8, bx: 0, bust: 6, dos: 8, tete: 0, f1x: 8, f2x: -0.5 }],
     [4.26, { cap: -1, lp: 1, man: 0 }], [4.42, { cap: 1 }], [4.6, { man: 0.1, vu: 0, f1x: 4, f2x: -4 }], [4.95, { lp: 0, man: 1 }], [5, { mat: 0 }], [5.2, { mat: 1, vu: 1 }],
   ], { fondu: 0.4, evts: [{ t: 1.7, nom: 'mat' }, { t: 3.2, nom: 'mat' }] }),
   tourne: { duree: CRAN, boucle: true, fondu: 0.45, evts: [{ t: 0.42, nom: 'cran' }], jeu: (t, q) => { const u = t / CRAN, a = 360 * (u + 0.07 * Math.sin(u * TAU)); Object.assign(q, POSTE, { man2: 1, f1x: 7, f2x: -7, trs: Math.sin(a * TAU / 360), trc: Math.cos(a * TAU / 360), rot: 1 }); effort(q, a, 1); } },
@@ -88,8 +88,8 @@ const anims: Record<string, Anim> = {
 // ───────────────────────── COUPE ─────────────────────────
 /** la manivelle est gardée en sinus et cosinus quand elle tourne : un angle qui repasse par zéro ferait un tour à l'envers dans les raccords. `s` : le bord d'où il se montre, car le treuil, lui, ne se retourne pas */
 const poignee = (q: PuppetPose, s = 1) => { const r = borne(q.rot!), d = dir(q.tr!), x = mel(d.u, q.trs!, r), y = mel(d.v, q.trc!, r), l = Math.hypot(x, y) || 1, o = va(AXE, p(x / l, y / l), T.r); return p(o.u * s, o.v); };
-/** la lampe sur pied, derrière lui : son axe, et la hauteur de sa flamme */
-const PIED = 21, tige = (q: PuppetPose) => 26 + 19 * borne(q.mat!);
+/** la lampe sur pied, derrière lui : son axe, et la hauteur de sa flamme, qui reste au-dessus de la vraie roue posée devant */
+const PIED = 21, tige = (q: PuppetPose) => 36 + 16 * borne(q.mat!);
 const levier = (q: PuppetPose) => { const o = p(T.x + 3, 4), a = -12 - 26 * q.fr!; return { o, bout: va(o, dir(a), 25) }; };
 
 /** Ce qui n'est pas lui : le treuil, la lampe. Rien de cela ne plie ni ne fond. */
@@ -145,7 +145,7 @@ const corps = humain({
     if (m > 0) { q.c1 = m; q.t1x = a1.u; q.t1y = a1.v; q.a1 = mel(q.a1!, 60 * s, m); q.o1 = q.o1! * (1 - m); } if (n0 > 0) { q.c2 = n0; q.t2x = a2.u; q.t2y = a2.v; q.a2 = mel(q.a2!, 60 * s, n0); q.o2 = q.o2! * (1 - n0); }
     // le mât. En passant de l'un à l'autre les mains vont du mât à la manivelle : chacun tire selon ce qu'il tient encore, aucun ne lâche d'un coup
     const k = borne(q.mma!); if (k > 0) {
-      const t = tige(q), x = -PIED * s; for (const [n, tenu, u, v] of [['1', m, x - 0.6, t - 10], ['2', n0, x - 0.4, t - 5.4]] as const) { const g = k / (k + tenu); q['c' + n] = Math.max(k, tenu); q[`t${n}x`] = tenu ? mel(q[`t${n}x`]!, u, g) : u; q[`t${n}y`] = tenu ? mel(q[`t${n}y`]!, v, g) : v; q['a' + n] = mel(q['a' + n]!, 84, k); q['o' + n] = q['o' + n]! * (1 - k); }
+      const t = tige(q), x = -PIED * s; for (const [n, tenu, u, v] of [['1', m, x - 0.6, t - 13.4], ['2', n0, x - 0.4, t - 8.6]] as const) { const g = k / (k + tenu); q['c' + n] = Math.max(k, tenu); q[`t${n}x`] = tenu ? mel(q[`t${n}x`]!, u, g) : u; q[`t${n}y`] = tenu ? mel(q[`t${n}y`]!, v, g) : v; q['a' + n] = mel(q['a' + n]!, 84, k); q['o' + n] = q['o' + n]! * (1 - k); }
     }
     const b = q.bal!; if (b) { q.m1y = q.m1y! + 6.4 * b; q.m2y = q.m2y! - 6.4 * b; q.bust = q.bust! + 7 * b; q.tete = q.tete! + 9 * Math.abs(b); q.bx = q.bx! + 0.8 * b; }
   },

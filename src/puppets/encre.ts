@@ -45,7 +45,7 @@ export class Souplesse {
       const o = l[i]!, X = o.x + cx, Y = o.y + cy; if (Math.hypot(X - s[i * 2]!, Y - s[i * 2 + 1]!) > BOND) { s[i * 2] = X; s[i * 2 + 1] = Y; }
       v += Math.hypot(X - p[i * 2]!, Y - p[i * 2 + 1]!) * o.g; vx += (X - p[i * 2]!) * o.g; w += o.g; axe += X * o.g; p[i * 2] = X; p[i * 2 + 1] = Y; bas = Math.max(bas, o.y); haut = Math.min(haut, o.y);
       s[i * 2]! += (X - s[i * 2]!) * k; s[i * 2 + 1]! += (Y - s[i * 2 + 1]!) * k;
-      let dx = (s[i * 2]! - X) * o.g * force, dy = (s[i * 2 + 1]! - Y) * o.g * force; const d = Math.hypot(dx, dy), m = 12; if (d > m) { dx *= m / d; dy *= m / d; }
+      let dx = (s[i * 2]! - X) * o.g * force, dy = (s[i * 2 + 1]! - Y) * o.g * force; const d = Math.hypot(dx, dy), m = this.haut * 0.24; if (d > m) { dx *= m / d; dy *= m / d; }
       n.push(o.x, o.y, dx, dy); if (o.g < 0.3) c.push(o.x, o.y, 1 - o.g / 0.3); if (o.bloc) b.push(o.x, o.y, o.bloc ** 4);
     }
     if (dt > 0 && w) { const u = lisse(3, 22, v / w / dt) * force, q = Math.max(-60, Math.min(60, vx / w / dt)); this.e += (u - this.e) * (1 - Math.exp(-dt / (u > this.e ? 0.07 : 0.2))); this.vx += (q - this.vx) * (1 - Math.exp(-dt / 0.16)); }
@@ -55,14 +55,14 @@ export class Souplesse {
   dx = 0; dy = 0;
   /** de combien l'encre est déplacée en ce point : le retard des articulations voisines, puis l'élan de tout le corps, qui l'étire et l'ondule comme une ombre dont la flamme bouge. Ce qui est tenu ne bouge pas : ce sont les bras qui s'allongent. */
   en(x: number, y: number) {
-    const { n, c, e, b: B } = this; let a = 0, b = 0, w = 1e-5, libre = 1; const X = x, Y = y;
+    const { n, c, e, b: B } = this; let a = 0, b = 0, w = 1e-5, libre = 1; const X = x, Y = y, H = this.haut, r1 = (H * 0.075) ** 2, r2 = (H * 0.155) ** 2; // les mesures d'un enfant ne sont pas celles d'un homme
     for (let i = 0; i < B.length; i += 3) { const u = x - B[i]!, v = y - B[i + 1]!, d = u * u + v * v, k = 0.8 / (1 + d * d / B[i + 2]!); x -= u * k; y -= v * k; }
-    for (let i = 0; i < n.length; i += 4) { const u = x - n[i]!, v = y - n[i + 1]!, q = 1 / (u * u + v * v + 14), p = q * q; a += n[i + 2]! * p; b += n[i + 3]! * p; w += p; }
+    for (let i = 0; i < n.length; i += 4) { const u = x - n[i]!, v = y - n[i + 1]!, q = 1 / (u * u + v * v + r1), p = q * q; a += n[i + 2]! * p; b += n[i + 3]! * p; w += p; }
     a /= w; b /= w;
     if (e > 0.02) {
-      const h = borne((this.sol - y) / this.haut, 0, 1.2); a += h * h * this.vx * -0.16 + e * h * this.haut * 0.085 * Math.sin(h * 4.6 - this.t * 7) - (x - this.axe) * 0.24 * e * h; b -= e * h * this.haut * 0.16;
+      const h = borne((this.sol - y) / H, 0, 1.2); a += h * h * this.vx * -0.16 + e * h * H * 0.085 * Math.sin(h * 4.6 - this.t * 7) - (x - this.axe) * 0.24 * e * h; b -= e * h * H * 0.16;
     }
-    for (let i = 0; i < c.length; i += 3) { const u = X - c[i]!, v = Y - c[i + 1]!, d = (u * u + v * v) / 60; libre *= 1 - c[i + 2]! / (1 + d * d); }
+    for (let i = 0; i < c.length; i += 3) { const u = X - c[i]!, v = Y - c[i + 1]!, d = (u * u + v * v) / r2; libre *= 1 - c[i + 2]! / (1 + d * d); }
     this.dx = a * libre; this.dy = b * libre;
   }
   /** là, rien ne traîne : le menton resterait pris dans l'encre */
@@ -85,7 +85,25 @@ function mesurer(w: number, h: number, noir: (x: number, y: number) => boolean, 
   propager(I, w, h); if (dehors) propager(D, w, h); for (let i = 0; i < n; i++) D[i] = D[i]! > 0 ? dehors ? D[i]! - 0.5 : 1 : 0.5 - I[i]!;
 }
 
-interface Fonte { t: number; T: number; m: number; f: Float32Array; x: number; y: number; w: number; h: number; ox: number }
+/** Où passe le milieu du corps à chaque hauteur, et la hauteur de sa tête : une main ou un bras n'y comptent guère. */
+interface Axe { H: number; a: Float32Array }
+const CRANS = 24;
+/** `T` : distances signées, rangées de `p` ; (x, y) : ce qu'il faut ôter à une case pour être aux pieds de la marionnette */
+function relever(T: Float32Array, p: number, o: number, w: number, h: number, pied: number, sol: number): Axe {
+  let top = -1, haut = -1; const m = new Float32Array(h), a = new Float32Array(CRANS + 1);
+  for (let y = 0; y < h; y++) { let s = 0, c = 0, d = 0; for (let x = 0, i = o + y * p; x < w; x++, i++) if (T[i]! < 0) { const e = Math.min(8, -T[i]!), q = e * e * e; s += q; c += q * x; if (e > d) d = e; } if (d > 0 && top < 0) top = y; if (d > 3 && haut < 0) haut = y; m[y] = s ? c / s - pied : NaN; }
+  if (haut < 0 || haut > top + h * 0.45) haut = Math.max(0, top); const H = Math.max(8, sol - haut);
+  for (let k = 0, v = 0; k <= CRANS; k++) { const y = Math.round(sol - 1 - k / CRANS * (H - 1)), n = y >= 0 && y < h ? m[y]! : NaN; if (n === n) v = n; a[k] = v; }
+  for (let n = 0; n < 3; n++) for (let k = 1, u = a[0]!; k < CRANS; k++) { const v = a[k]!; a[k] = (u + v * 2 + a[k + 1]!) / 4; u = v; }
+  return { H, a };
+}
+const milieu = (e: Axe, r: number) => { const k = borne(r) * CRANS, i = Math.min(CRANS - 1, k | 0); return mel(e.a[i]!, e.a[i + 1]!, k - i); };
+/** T entre ses cases */
+function lire(T: Float32Array, p: number, o: number, w: number, h: number, x: number, y: number, sinon: number) {
+  if (x < 0 || y < 0 || x > w - 1.001 || y > h - 1.001) return sinon; const i = x | 0, j = y | 0, u = x - i, v = y - j, k = o + j * p + i; return (T[k]! * (1 - u) + T[k + 1]! * u) * (1 - v) + (T[k + p]! * (1 - u) + T[k + p + 1]! * u) * v;
+}
+
+interface Fonte { t: number; T: number; m: number; f: Float32Array; x: number; y: number; w: number; h: number; ox: number; axe: Axe }
 export class Encre {
   readonly souple = new Souplesse();
   /** horloge de la dernière image, place de la marionnette ce jour-là */
@@ -105,7 +123,7 @@ export class Encre {
   passer(c: Calque, t: number, cx: number, cy: number, ox: number, sol: number, force: number, debout = true) {
     const neuf = this.quand < 0, dt = neuf ? 0 : t - this.quand, b = c.cadre(); this.quand = t; const vx = ox - this.ox; this.ox = ox;
     if (b.x1 < b.x0 && !this.w) return;
-    if (this.voulue) { if (!neuf && this.w) this.fonte = { t, ...this.voulue, f: this.relever(), x: this.x, y: this.y, w: this.w, h: this.h, ox: ox - vx }; this.voulue = null; }
+    if (this.voulue) { if (!neuf && this.w) { const f = this.relever(); this.fonte = { t, ...this.voulue, f, x: this.x, y: this.y, w: this.w, h: this.h, ox: ox - vx, axe: relever(f, this.w, 0, this.w, this.h, ox - vx - this.x, sol + cy - this.y) }; } this.voulue = null; }
     let F = this.fonte; if (F && t - F.t >= F.T) F = this.fonte = null;
     // la fenêtre : ce qui est peint, ce qui traîne encore, et de quoi couler autour
     const M = 4, v = this.vu, a = !neuf && v.x1 >= v.x0; let x0 = b.x0, y0 = b.y0, x1 = b.x1, y1 = b.y1;
@@ -116,9 +134,7 @@ export class Encre {
     const p = w + 2, { masque, jour, lueur } = c; mesurer(w, h, (x, y) => c.plein((y + y0) * W + x0 + x), !!F);
     if (this.g.length < w * h) this.g = new Float32Array(Math.ceil(w * h * 1.3)); const N = this.g, V = this.f, X0 = x0 + cx, Y0 = y0 + cy;
     const s = F ? (t - F.t) / F.T : 1, fond = F ? F.m * Math.sin(Math.PI * Math.min(1, s * 1.04)) ** 1.2 : 0, part = F ? lisse(0.22, 0.86, s) : 1, use = RETRAIT * dt, coule = debout ? POIDS * (1 + 2.2 * fond) * dt : 0;
-    const px = ox - cx, haut = Math.max(20, sol - b.y0), lire = (x: number, y: number) => { // D, entre ses cases
-      x = borne(x, 0, w - 1.001); y = borne(y, 0, h - 1.001); const i = x | 0, j = y | 0, u = x - i, v = y - j, k = (j + 1) * p + i + 1; return (D[k]! * (1 - u) + D[k + 1]! * u) * (1 - v) + (D[k + p]! * (1 - u) + D[k + p + 1]! * u) * v;
-    };
+    const px = ox - cx, haut = Math.max(20, sol - b.y0), B = F ? relever(D, p, p + 1, w, h, px - x0, sol - y0) : null, A = F?.axe, Ht = F ? mel(A!.H, B!.H, part) : 1;
     for (let y = 0, n = 0; y < h; y++) {
       const Y = y + y0, r = borne((sol - Y) / haut, 0, 1.3), ya = Y + cy - this.y - coule, j = Math.floor(ya), fy = ya - j;
       for (let x = 0; x < w; x++, n++) {
@@ -126,8 +142,9 @@ export class Encre {
         if (F) {
           // la cire : tout descend vers le sol, plus ou moins selon la colonne, et s'étale en bas
           const g = grain((X + cx) * 1.7, 9 + t * 5) - 0.5, tas = 1 + fond * (0.38 + 0.4 * g * borne(1.1 - r, 0.15)), sy = sol - (sol - Y) * tas, sx = px + (X - px) / (1 + fond * 0.34 * (1 - r) * (1 - r)) + fond * 2.2 * Math.sin(Y * 0.17 + t * 3 + X * 0.05);
-          const xa = Math.round(sx + cx - (ox - F.ox)) - F.x, yb = Math.round(sy + cy) - F.y, a = xa < 0 || yb < 0 || xa >= F.w || yb >= F.h ? 12 : F.f[yb * F.w + xa]!;
-          d = part <= 0 ? a : mel(Math.max(a, -8), Math.max(-8, lire(sx - x0, sy - y0)), part) - fond * 0.9; // en fondant elle s'arrondit, ses trous se bouchent
+          // et le corps entier glisse d'un axe à l'autre : une tête reste une tête, elle ne s'éteint pas ici pour naître là
+          const k = (sol - sy) / Ht, ma = milieu(A!, k), mb = milieu(B!, k), e = sx - px - mel(ma, mb, part), a = lire(F.f, F.w, 0, F.w, F.h, e + ma + F.ox - F.x, sol - k * A!.H + cy - F.y, 9), b = part <= 0 ? a : lire(D, p, p + 1, w, h, e + mb + px - x0, sol - k * B!.H - y0, 9);
+          d = mel(Math.max(a, -8), Math.max(b, -8), part) - fond * 0.9; // en fondant elle s'arrondit, ses trous se bouchent
         } else d = D[(y + 1) * p + x + 1]!;
         // ce qu'on voyait là se retire, et coule un peu
         if (!neuf) {

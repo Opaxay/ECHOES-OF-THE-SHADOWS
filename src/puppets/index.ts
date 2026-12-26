@@ -199,7 +199,7 @@ export function updatePuppet(p: Puppet, dt: number): string[] {
     if (def.volte && e.cap * cote(p) < 0 && (anim?.volte || autre() > 90)) { debord(e, def.volte); e.tour = null; }
     const dos = anim?.volte ? 0 : autre(); // interrompu alors qu'il nous montrait l'autre profil : il en revient sans hâte
     const n = cru(def, anim, p.animTime), n2 = cru(def, anim, p.animTime + 1 / 120), nv: PuppetPose = {}; for (const k in n) nv[k] = (n2[k]! - n[k]!) * 120;
-    e.inertie.lancer(e.q, e.vit, n, nv, Math.max(e.fondu ?? anim?.fondu ?? 0.4, e.tour ? e.tour.T - e.tour.t : 0, dos > 90 ? (def.volte!.duree ?? VITE) * dos / 180 : 0)); const T = e.fondu ?? anim?.fondu ?? 0.4; if (def.encre && !l) e.encre.fondre(def.encre * ecart(e.q, n), borne(T * 1.25, 0.3, 0.8)); e.fondu = undefined; e.anim = nom;
+    e.inertie.lancer(e.q, e.vit, n, nv, Math.max(e.fondu ?? anim?.fondu ?? 0.4, e.tour ? e.tour.T - e.tour.t : 0, dos > 90 ? (def.volte!.duree ?? VITE) * dos / 180 : 0)); const T = e.fondu ?? anim?.fondu ?? 0.4; if (def.encre && !l) { const k = ecart(e.q, n); e.encre.fondre(def.encre * (anim?.vitesse || def.anims[e.anim]?.vitesse ? lisse(0.85, 1, k) : k), borne(T * 1.25, 0.3, 0.8)); } e.fondu = undefined; e.anim = nom;
   }
   const av = p.animTime; p.animTime += dt * (p.allure ?? 1); e.t = p.animTime;
   if (anim && (anim.avance || anim.hausse)) {
