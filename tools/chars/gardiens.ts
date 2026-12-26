@@ -11,6 +11,7 @@ import { Cloth } from './cloth';
 import type { Jobs } from './types';
 import { chevetGeantJobs } from './gardiens_lit';
 import { priseJobs } from './gardiens_prise';
+import { forgeJobs } from './gardiens_forge';
 import { DIRS, GAITS, SPIN, torsoYaw, type Dir } from '../../src/art/stride';
 
 // ── ceux qui dorment debout ──
@@ -165,5 +166,5 @@ export function gardiensJobs(): Jobs {
   // il se tourne en dormant : une image par cap, comme spin_cw, la tête toujours basse
   for (const [n, s] of [['cw', 1], ['ccw', -1]] as const) out[`somme_${n}`] = () => bake({ n: SPIN, fps: 9, loop: true, gust: 2.4, spin: s, pose: t => somme(s * TAU * t) }, 0);
   const S = capOf('s'); for (const [name, act] of Object.entries({ attend: assis(12, 2.8, attend, { loop: true }), sonne: assis(27, 12, sonne, { events: { 4: 'tire', 6: 'toll' } }), s_endort: assis(34, 9, sendort, { events: { 27: 'main' } }), dort: assis(12, 2.6, roupille, { loop: true }), se_reveille: assis(22, 11, sereveille, { events: { 4: 'toll', 13: 'main' }, ring: coup(4, .3) }) })) out[`sonneur_${name}`] = () => bake(act, S);
-  return { ...out, ...priseJobs(), ...chevetGeantJobs() };
+  return { ...out, ...priseJobs(), ...chevetGeantJobs(), ...forgeJobs() };
 }

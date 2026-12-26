@@ -163,9 +163,9 @@ export function buildScene(w: GameWorld, a: number): Scene {
     // une lanterne que personne ne tient : la nôtre, un peu passée
     for (const q of w.rondes) { const f = q.power > .02 ? clipFrame(c.hero, 'lantern_lit', null, w.time) : null; if (f) sprites.push({ frame: f, ...mix2(q.prevShown, q.shown, a), z: lerp(q.prevShown.z, q.shown.z, a) - 10, alpha: q.power * .9, tint: [.95, .9, .82], mute: true }); }
     for (const v of w.watchers) {
-      const pos = mix2(w.watcherAI.prevOf(v), v.pos, a), o = w.watcherAI.look(v), wet = Math.round(o.sink / 2) * 2;
-      for (const l of o.legs) { const f = clipFrame(c.veilleur, l.clip, l.cycle, 0), s = l.sole !== null && !wet ? c.veilleur.shade?.frames[l.sole] : null; if (s) sprites.push({ frame: s, ...l.at }); if (f) sprites.push({ frame: sunk(f, wet), ...l.at, z: l.z, flipX: l.flip }); }
-      const f = clipFrame(c.veilleur, grave(c.veilleur, o.clip, v.oiseau), o.cycle, o.time); if (f && v.alpha !== 0) sprites.push({ frame: sunk(f, wet), x: pos.x, y: pos.y, ...(o.flip ? { flipX: true } : {}), ...(v.alpha === undefined ? {} : { alpha: v.alpha }) });
+      const pos = mix2(w.watcherAI.prevOf(v), v.pos, a), o = w.watcherAI.look(v), wet = Math.round(o.sink / 2) * 2, efface = v.alpha === undefined || v.alpha >= 1 ? {} : { alpha: v.alpha };
+      for (const l of o.legs) { const f = clipFrame(c.veilleur, l.clip, l.cycle, 0), s = l.sole !== null && !wet ? c.veilleur.shade?.frames[l.sole] : null; if (s) sprites.push({ frame: s, ...l.at }); if (f) sprites.push({ frame: sunk(f, wet), ...l.at, z: l.z, flipX: l.flip, ...efface }); }
+      const f = clipFrame(c.veilleur, grave(c.veilleur, o.clip, v.oiseau), o.cycle, o.time); if (f && v.alpha !== 0) sprites.push({ frame: sunk(f, wet), x: pos.x, y: pos.y, ...(o.flip ? { flipX: true } : {}), ...efface });
       const b = f && /^(slam|chute)_/.test(o.clip) ? cloche(sunk(f, wet)) : null; if (b) sprites.push({ frame: b, x: pos.x, y: pos.y, devant: pos.y + BLOW.y + AVALE });
     }
     // le corbeau, ce qui tient à son bec, et le manteau qu'il vient de lâcher
