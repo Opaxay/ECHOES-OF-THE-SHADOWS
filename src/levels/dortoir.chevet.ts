@@ -155,6 +155,6 @@ export class Chambre {
   private dessiner() {
     const v = this.oiseau, t0 = C.tate[0]!; this.creux.alpha = this.surOreiller || (v.anim === 'chevet_tate' && ((v.animTime > t0 && v.animTime < t0 + .3) || (v.animTime > 2.8 && v.animTime < 3.35))) ? 1 : 0;
     const p = this.w.player, s = this.s, t = this.traversin; s.alpha = t === 'lit' ? 0 : 1; if (t === 'grand') { s.frame = TRAVERSIN.pose; Object.assign(s, P.traversin); } else if (t === 'sol') { s.frame = TRAVERSIN.pose; Object.assign(s, { ...this.ou, z: 0 }); }
-    else if (t === 'bras') { const q = this.w.paume, cote = p.facing === 'e' || p.facing === 'w'; s.frame = cote ? TRAVERSIN.profil : TRAVERSIN.face; s.x = Math.round(p.pos.x) + (q ? Math.round(q.x) : 0) * (cote ? 1 : 0); s.y = p.pos.y + (p.facing === 'n' ? -2 : 3); s.z = (q ? Math.round(q.z) : 14) - 5; }
+    else if (t === 'bras') { const q = this.w.paume, cote = p.facing === 'e' || p.facing === 'w'; s.frame = cote ? TRAVERSIN.profil : TRAVERSIN.face; s.x = Math.round(p.pos.x) + (q ? Math.round(q.x) : 0) * (cote ? 1 : 0); const d = p.facing === 'n' ? -2 : 8; /* devant la petite cloche qui pend à sa hanche */ s.y = p.pos.y + d; s.z = (q ? Math.round(q.z) : 14) - 8 + d; if (d < 0) s.z += 5; }
   }
 }
