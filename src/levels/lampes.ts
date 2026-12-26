@@ -141,7 +141,7 @@ export default function lampes(): Level {
   }
   /** Personne n'est plus là pour croire à l'échelle. */
   function* endormir(): Script {
-    occupe = true; w.flags.souffrant = 1; w.audio.hush?.({ depth: 1, fade: 1.8, keep: ['corps', 'sufferer_relief'] }); w.setSolidShadow('echelle', false, ECHELLE, false, 'chevet'); w.setBelief('echelle', 0, ECHELLE); yield* lui!.partir(); yield 2.2;
+    occupe = true; w.flags.souffrant = 1; w.audio.hush?.({ depth: 1, fade: 1.8, brule: 10, keep: ['corps', 'sufferer_relief'] }); /* le seul de l'épisode qui sature l'image : 10 s, jusqu'aux cloches qui se tournent */ w.setSolidShadow('echelle', false, ECHELLE, false, 'chevet'); w.setBelief('echelle', 0, ECHELLE); yield* lui!.partir(); yield 2.2;
     w.weigh(.3); gens?.tourner(); rondes?.finir(); w.sketch('chaise_vide'); w.audio.hush?.(null, 6); occupe = false; w.checkpoint('nuit', true);
   }
 
@@ -177,12 +177,12 @@ export default function lampes(): Level {
   }
 
   // ───── être pris ─────
-  function* prendre(v: Watcher): Script { attrape = true; yield* avaler(w, v, w.revenu); w.recommencer(); }
+  function* prendre(v: Watcher): Script { attrape = true; w.reprise.inscrit(); yield* avaler(w, v, w.revenu); w.recommencer(); }
 
   return {
     id: 'lampes', room: salle, echoes: [refus({ musique: (id, f) => { jouer(id === 'lampes' && !w.flags.lampes_notre ? 'silence' : id, f); }, silence: (q, back) => { w.audio.hush?.(q, back); }, couche: k => { if (lui && !lui.parti) lui.p.alpha = k; } })],
     // les couleurs s'en vont tant qu'on se cache ici ; elles reviennent avec notre flamme, chez celui qui veille, et quand plus personne ne cherche
-    peur: { fond: .42, danger: () => (attrape ? 1 : dehors || occupe || apres || !rondes || rondes.finie || dansLoge(w.player.pos) ? null : 0) },
+    peur: { fond: .3, danger: () => (attrape ? 1 : dehors || occupe || apres || !rondes || rondes.finie || dansLoge(w.player.pos) ? null : rondes.danger) },
     // devant la nôtre, ou devant la petite place, la touche fait ce qu'il y a à y faire
     touchePrise: () => (peut() ? 'tout' : devant()),
     init(monde, point) {

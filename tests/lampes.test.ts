@@ -109,6 +109,18 @@ describe('la chambre des lampes', { timeout: 240_000 }, () => {
     const p = start('loge'), { w, r } = p; r.putLantern(S.juste!.x, S.juste!.y); r.wait(2.5); r.walkTo(S.trappe!.x, S.trappe!.y + 4, { near: 3 }); p.input.injectMove({ x: 0, y: -1 }); r.wait(.8); p.input.injectMove({ x: 0, y: 0 }); expect(w.player.z).toBeGreaterThan(4);
     p.input.injectMove({ x: 0, y: 1 }); r.until(() => w.player.z === 0, 6); p.input.injectMove({ x: 0, y: 0 }); r.takeLantern(); r.wait(1); expect(w.flags.souffrant).toBeUndefined(); expect(w.player.frozen).toBe(false);
   });
+  it('la peur : légère quand rien ne bouge, elle monte quand l\'un d\'eux nous cherche, et ne retombe jamais tant qu\'il est à moins de 90 px', () => {
+    const p = debout(start()), { w, r } = p, lieu = w.level.peur!, danger = () => lieu.danger!(w), pres90 = () => p.rondes().some(v => Math.hypot(v.pos.x - w.player.pos.x, v.pos.y - w.player.pos.y) < 90); r.walkTo(150, 496, { near: 6 }); r.until(() => !pres90(), 30); r.wait(4); expect(lieu.fond).toBeLessThan(.4); expect(w.peur.force).toBeLessThan(.45);
+    r.ring(); expect(r.until(() => p.rondes().some(v => v.state === 'cherche'), 4)).toBe(true); r.step(1); expect(danger()).toBeGreaterThan(.7); r.press('veil', true); let max = 0, avant = 0, dedans = 0, recul = 0;
+    r.until(() => { const d = danger() ?? 0; max = Math.max(max, w.peur.force); if (pres90()) { dedans++; if (d < avant - 1e-6) recul++; } avant = d; return false; }, 26); r.press('veil', false); expect(dedans).toBeGreaterThan(60); expect(recul).toBe(0); expect(max).toBeGreaterThan(.6);
+  });
+  it('pris : c\'est écrit dès le premier instant, et la mort ne compte qu\'une fois', () => {
+    const p = start('lueur'), { w, r } = p, n = p.saves.length; r.ring(); let pris = false; for (let i = 0; i < 6 && !pris; i++) { r.ring(); pris = r.until(() => p.saves.length > n, 14); } expect(pris).toBe(true); expect(w.player.frozen).toBe(true); expect(w.revenu).toBe(false); expect(p.saves.at(-1)!).toMatchObject({ level: 'lampes', checkpoint: 'lueur', salle: { morts: 1 } }); expect(w.level.peur!.danger!(w)).toBe(1);
+    expect(r.until(() => w.revenu, 12)).toBe(true); expect(p.saves.at(-1)!.salle!.morts).toBe(1);
+  });
+  it('le grand silence sature l\'image, et elle se rouvre avec lui', () => {
+    const p = start('loge'), { w, r } = p; expect(p.voiler(30)).toBe(true); r.press('veil', false); expect(w.hushes.brule).toBeLessThan(.05); let max = 0; expect(r.until(() => { max = Math.max(max, w.hushes.brule); return w.checkpointId === 'nuit'; }, 20)).toBe(true); expect(max).toBeGreaterThan(.8); r.wait(.4); expect(w.hushes.brule).toBe(0);
+  });
   it('pris avec la flamme : on repart du pied du mur, la nôtre en main, la petite cloche par terre ; on ne quitte pas l\'allée sans elle', () => {
     const p = start('lueur'), { w, r } = p; for (let i = 0; i < 5 && !w.revenu; i++) { r.ring(); r.until(() => w.player.frozen, 14); r.until(() => w.revenu, 9); } expect(w.revenu).toBe(true); expect(r.until(() => !w.player.frozen, 4)).toBe(true); expect(w.checkpointId).toBe('lueur'); expect(w.player.hasLantern && w.lantern.lit).toBe(true); expect(w.player.hasHelmet).toBe(false);
     w.hero.teleport({ x: 724, y: N + 16 }); p.input.injectMove({ x: 0, y: -1 }); r.wait(5); p.input.injectMove({ x: 0, y: 0 }); expect(w.player.pos.y).toBeGreaterThan(N);

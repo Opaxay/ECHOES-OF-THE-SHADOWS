@@ -20,11 +20,13 @@ const TOURS: readonly { de: Vec2; tour: Vec2[] }[] = [
 ];
 /** La nuit les accompagne : un reste de ciel, au-dessus et derrière eux, du côté des soupiraux. Il pose un fil froid sur le bronze et sur l'épaule, et un peu de clarté sous leurs pieds : on les suit des yeux d'un bout à l'autre de la salle. */
 const CIEL = { dx: 22, dy: -18, z: 104, force: 1.9 }, ciel = (i: number): Light => ({ id: 'ciel' + i, pos: { x: 0, y: 0, z: CIEL.z }, radius: 138, color: [.4, .62, 1], intensity: CIEL.force, flicker: 0, castsShadow: false, lointaine: true });
+/** pres : ce que fait déjà un géant tout proche qui ne sait rien ; penche : d'où sa main nous touche, px ; garde : tant qu'il est plus près que cela, la peur ne retombe pas, px. */
+const PEUR = { pres: .35, ecoute: .45, cherche: .8, penche: 70, garde: 90 };
 /** Du mur à la baie, en passant derrière ceux qui dorment. */
 const DEHORS: Vec2[] = [{ x: 406, y: 366 }, { x: 406, y: 427 }, { x: 1092, y: 427 }, { x: 1118, y: 372 }, { x: G.baie.cx, y: N + 22 }];
 
 export class Rondes {
-  readonly tous: Watcher[]; private ciels: Light[]; /** à quel coin il s'est arrêté : une fois par passage */ private penche = false; private sourds = false; /** ceux qui se sont écartés, et sont arrivés */ private loins = new Set<Watcher>(); private rendus = true; private trajets = new Map<Watcher, number>(); finie = false;
+  readonly tous: Watcher[]; private ciels: Light[]; /** à quel coin il s'est arrêté : une fois par passage */ private penche = false; private sourds = false; /** ceux qui se sont écartés, et sont arrivés */ private loins = new Set<Watcher>(); private rendus = true; private trajets = new Map<Watcher, number>(); finie = false; /** ce qu'on risque d'eux, 0..1 : voir `craindre` */ danger = 0;
   constructor(private w: World, /** reprise plus loin dans la salle : ils sont ailleurs, pas sur nous */ private loinDe: Vec2 | null = null) {
     this.tous = TOURS.map(({ de, tour }, i) => {
       const pos = loinDe && loin(de, loinDe) < 260 ? { ...tour.reduce((a, b) => (loin(b, loinDe) > loin(a, loinDe) ? b : a)) } : { ...de };
@@ -43,8 +45,15 @@ export class Rondes {
   sourd(oui: boolean) { if (oui === this.sourds || this.finie) return; this.sourds = oui; for (const v of this.tous) { v.hearing = oui ? 1 : K.ouie; v.heat = oui ? 0 : K.feu; if (oui && v.state !== 'script' && v.state !== 'ronde') v.state = 'retour'; } }
   private eclairer() { this.tous.forEach((v, i) => { const c = this.ciels[i]!.pos; c.x = v.pos.x + CIEL.dx; c.y = v.pos.y + CIEL.dy; }); }
   update() {
-    this.eclairer(); if (this.finie) return; const v = this.ami;
+    this.eclairer(); if (this.finie) return; this.craindre(); const v = this.ami;
     if (loin(v.pos, NICHE) > 30) this.penche = false; else if (!this.penche && v.state === 'ronde' && loin(v.pos, NICHE) < 8) { this.penche = true; this.w.run(this.contre(v)); }
+  }
+  /** La peur monte dès que l'un d'eux tend l'oreille, se retourne, vient, se penche. Elle ne redescend que lorsqu'il s'est éloigné : tant que l'un d'eux est à moins de `PEUR.garde` px, elle tient. */
+  private craindre() {
+    const h = this.w.player.pos; let brut = 0, garde = false;
+    for (const v of this.tous) { const d = loin(v.pos, h), e = v.state; if (d < PEUR.garde) garde = true;
+      brut = Math.max(brut, PEUR.pres * Math.max(0, Math.min(1, (PEUR.garde + 40 - d) / 80)), e === 'charge' || e === 'eteint' ? 1 : e === 'cherche' ? PEUR.cherche : e === 'ecoute' ? PEUR.ecoute : e === 'script' && d < PEUR.penche ? PEUR.cherche : 0); }
+    this.danger = garde ? Math.max(this.danger, brut) : brut;
   }
   /** Le front contre la pierre, une main au bord de la petite place. Un bruit l'en tire. */
   private *contre(v: Watcher): Script {
