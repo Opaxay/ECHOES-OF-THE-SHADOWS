@@ -8,6 +8,7 @@ import { clamp, lerp } from './geom';
 import { PRISE } from './hand';
 import { fireZ, smallFire } from './lantern';
 import { MAIN } from './passages';
+import { grave } from './oiseau';
 import type { GameWorld } from './index';
 import type { Watcher } from '../levels/api';
 
@@ -151,7 +152,7 @@ export function buildScene(w: GameWorld, a: number): Scene {
     for (const v of w.watchers) {
       const pos = mix2(w.watcherAI.prevOf(v), v.pos, a), o = w.watcherAI.look(v), wet = Math.round(o.sink / 2) * 2;
       for (const l of o.legs) { const f = clipFrame(c.veilleur, l.clip, l.cycle, 0), s = l.sole !== null && !wet ? c.veilleur.shade?.frames[l.sole] : null; if (s) sprites.push({ frame: s, ...l.at }); if (f) sprites.push({ frame: sunk(f, wet), ...l.at, z: l.z, flipX: l.flip }); }
-      const f = clipFrame(c.veilleur, o.clip, o.cycle, o.time); if (f) sprites.push({ frame: sunk(f, wet), x: pos.x, y: pos.y });
+      const f = clipFrame(c.veilleur, grave(c.veilleur, o.clip, v.oiseau), o.cycle, o.time); if (f) sprites.push({ frame: sunk(f, wet), x: pos.x, y: pos.y });
     }
     // le corbeau, ce qui tient à son bec, et le manteau qu'il vient de lâcher
     const k = w.crowBird, chute = k.chute, vu = k.alive ? k.image : null, o = k.alive && k.ombre;
