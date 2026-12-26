@@ -536,7 +536,7 @@ export class GameWorld implements World {
   get revenu() { return (this.reprise.salle?.morts ?? 0) > 0; }
   /** Voir reprise.ts, qui seul l'appelle. */
   refaire(checkpoint: string, keep: Progress) { this.enter(this.deps.neuf?.(this.level.id) ?? this.level, checkpoint, keep, false, true); }
-  snuff(by?: Watcher) { if (by && this.level.onCaught) { by.facing = this.player.pos.x < by.pos.x ? -1 : 1; if (this.level.onCaught(this, by)) return; } this.snuffing.start(by); }
+  snuff(by?: Watcher) { if (by && this.level.onCaught) { by.facing = this.player.pos.x < by.pos.x ? -1 : 1; if (this.level.onCaught(this, by)) return; } if (!this.inSnuff && !this.leaving) this.reprise.inscrit(); this.snuffing.start(by); }
   prepare(level: LevelId, checkpoint = 'start') { this.deps.onPrepare?.(level, checkpoint); }
   get paume() { return this.hero.paume; }
   heroFrame(clip: string) { const f = this.chars?.hero[clip]?.frames; return f?.[f.length - 1] ?? null; }
