@@ -12,7 +12,7 @@ import { rang } from './grenier.robot';
 
 function start(point = 'start', depuis?: SaveData) {
   const log: { id: string; t: number; x?: number }[] = [], saves: SaveData[] = [], sorties: string[] = [], pages: string[] = [], input = createInput(); let t = 0;
-  const audio = { ...quietAudio(), sfx: (id: string, o?: { x?: number }) => { log.push({ id, t, x: o?.x }); } }, w = createWorld({ audio, input, models: MODELS, onSave: d => { saves.push(structuredClone(d)); }, onGoto: (l, c) => { sorties.push(`${l}:${c}`); } });
+  const audio = { ...quietAudio(), sfx: (id: string, o?: { x?: number }) => { log.push({ id, t, x: o?.x }); } }, w = createWorld({ audio, input, models: MODELS, onSave: d => { saves.push(structuredClone(d)); }, onGoto: (l, c) => { sorties.push(`${l}:${c}`); }, neuf: () => grenier() });
   w.enter(grenier(), depuis?.checkpoint ?? point, depuis ? structuredClone(depuis) : { bag: [], grace: 0, flags: {}, journal: [], playSeconds: 0 });
   const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); t += 1 / 60; } }); r.wait(.3);
   return { w, r, input, log, saves, sorties, pages, g: rang(r, w, input) };
@@ -35,8 +35,8 @@ describe('le grenier', { timeout: 120_000 }, () => {
     const p = start('vague'), { w, r, g } = p; ranger(p); g.voler(0); r.stow(); expect(w.player.bag).toContain('veilleuse'); expect(g.traverser(false)).toBe(true); r.walkTo(770, P.a + 92); expect(g.remettre(P.rang.n)).toBe(true);
     expect(g.monter()).toBe(true); r.wait(1); expect(w.grace).toBeLessThan(0); expect(g.sortir()).toBe(true);
   });
-  it('la file coupée : on tombe, on ressort par où l\'on est entré, et l\'on n\'a rien perdu', () => {
-    const p = start('vague'), { w, r, g } = p; expect(g.traverser()).toBe(false); expect(w.player.pos.x).toBeLessThan(130); expect(w.player.frozen).toBe(false); expect(w.objects.filter(o => o.model === 'veilleuse')).toHaveLength(13); r.wait(3); ranger(p); expect(g.traverser()).toBe(true);
+  it('la file coupée : on tombe, et tout ce qu\'on avait remis en place ne l\'est plus', () => {
+    const p = start('vague'), { w, r, g } = p; expect(g.remettre(...EGAREES[0])).toBe(true); expect(g.juste(4)).toBe(true); expect(g.traverser()).toBe(false); expect(g.juste(4)).toBe(false); r.until(() => !w.player.frozen, 3); expect(w.player.pos.x).toBeLessThan(130); expect(w.player.frozen).toBe(false); expect(w.objects.filter(o => o.model === 'veilleuse')).toHaveLength(13); r.wait(3); ranger(p); expect(g.traverser()).toBe(true);
   });
   it('à côté de sa place, elle ne lève personne ; la nôtre non plus', () => {
     for (const [dx, dy] of [[-48, 0], [0, -18], [-16, 0], [0, 14]] as const) {
@@ -45,7 +45,7 @@ describe('le grenier', { timeout: 120_000 }, () => {
     const p = start('vague'); p.g.remettre(...EGAREES[0]); p.r.putLantern(place(7).x, place(7).y + 0); p.r.wait(1); expect(p.w.checkpointId).toBe('vague');
   });
   it('la cloche le rappelle au début : qui est au milieu tombe', () => {
-    const { w, r, g, input } = start('rangs'); g.auBord(); r.until(() => { const f = g.flamme(); return !!f && f.x > 200 && g.dir() > 0; }, 70); input.injectMove({ x: 1, y: 0 }); r.wait(1.4); input.injectMove({ x: 0, y: 0 }); expect(w.player.pos.x).toBeGreaterThan(150); r.ring(); r.wait(5); expect(w.player.pos.x).toBeLessThan(130); expect(g.flamme()!.x).toBeLessThan(230);
+    const { w, r, g, input } = start('rangs'); g.auBord(); r.until(() => { const f = g.flamme(); return !!f && f.x > 200 && g.dir() > 0; }, 70); input.injectMove({ x: 1, y: 0 }); r.wait(1.4); input.injectMove({ x: 0, y: 0 }); expect(w.player.pos.x).toBeGreaterThan(150); r.ring(); r.wait(5); expect(w.reprise.salle!.morts).toBe(1); expect(g.flamme()!.x).toBeLessThan(230);
   });
   it('avec la lampe qui rentre, on rentre aussi', () => { const { g, r } = start('rangs'); expect(g.traverser(false)).toBe(true); expect(g.rentrer()).toBe(true); r.wait(1); expect(g.traverser()).toBe(true); });
   it('qui est resté de l\'autre côté ne l\'attend pas tout un tour ; qui repart avec elle fait tout le chemin', () => {

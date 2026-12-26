@@ -70,8 +70,6 @@ export class Hero {
   /** secondes d'eau restant dans les bottes */
   wet = 0;
   prints: { x: number; y: number; t: number; /** pied gauche */ left: boolean; facing: Player['facing'] }[] = [];
-  /** dernier appui sûr, pour ressortir de l'eau noire */
-  shore: Vec2 = { x: 0, y: 0 };
   private fallV = 0; private stunned = 0; private side = 1; private coyote = 0;
   /** l'eau noire l'a pris */
   coule = false;
@@ -84,11 +82,11 @@ export class Hero {
   get canAct() { return !this.p.frozen && !this.busy && this.mode === 'walk' && !this.w.hand.holding; }
 
   teleport(at: Vec2, z = 0) {
-    const p = this.p; p.pos = { ...at }; p.vel = { x: 0, y: 0 }; p.z = z; this.prev = { ...at }; this.prevZ = z; this.shore = { ...at }; this.fin = { ...at }; this.train = 0; this.raccords.clear(); this.feet = null;
+    const p = this.p; p.pos = { ...at }; p.vel = { x: 0, y: 0 }; p.z = z; this.prev = { ...at }; this.prevZ = z; this.fin = { ...at }; this.train = 0; this.raccords.clear(); this.feet = null;
     this.mode = 'walk'; this.gesture = null; this.running = this.dash = this.spent = false; this.breath = 1; this.stunned = 0; this.fallV = 0; this.prints = []; this.hand = { ...HAND[p.facing] };
   }
   /** Le monde a glissé de `dy` sous ses pieds sans qu'il le sente. */
-  shift(dy: number) { const p = this.p; p.pos = { x: p.pos.x, y: p.pos.y + dy }; for (const v of [this.prev, this.fin ?? this.prev, this.shore, ...this.prints, ...(this.feet ?? []).map(f => f.at)]) v.y += dy; }
+  shift(dy: number) { const p = this.p; p.pos = { x: p.pos.x, y: p.pos.y + dy }; for (const v of [this.prev, this.fin ?? this.prev, ...this.prints, ...(this.feet ?? []).map(f => f.at)]) v.y += dy; }
   /**
    * Geste bref par-dessus la marche : ne bloque jamais les jambes. Durée du clip s'il existe, sinon `dur`.
    * `act` part à l'image du contact, pas à l'appui sur la touche : le son et l'effet tombent avec la main. `net` : la main y est déjà, la chose est faite.
@@ -179,7 +177,7 @@ export class Hero {
     if (this.speed < Math.hypot(p.vel.x, p.vel.y) * .9) { p.vel.x = lerp(p.vel.x, (p.pos.x - before.x) / dt, .35); p.vel.y = lerp(p.vel.y, (p.pos.y - before.y) / dt, .35); }
 
     if (w.overVoid(p.pos.x, p.pos.y)) { this.coyote += dt; if (this.coyote > .16) this.startPlunge(); }
-    else { this.coyote = 0; if (p.z === 0 && !w.nearVoid(p.pos.x, p.pos.y, 9)) this.shore = { ...p.pos }; }
+    else this.coyote = 0;
   }
   private face(m: Vec2) {
     const p = this.p, old = p.facing, ax = Math.abs(m.x), ay = Math.abs(m.y), wide = p.facing === 'e' || p.facing === 'w';
@@ -237,7 +235,7 @@ export class Hero {
 
   // ── eau noire ──
   private startPlunge() {
-    const w = this.w, p = this.p; this.mode = 'plunge'; this.modeT = 0; this.coyote = 0; this.coule = false; p.vel = { x: 0, y: 0 }; w.sfx('cape', p.pos); this.plunge();
+    const w = this.w, p = this.p; this.mode = 'plunge'; this.modeT = 0; this.coyote = 0; this.coule = false; p.vel = { x: 0, y: 0 }; w.sfx('cape', p.pos); w.reprise.inscrit(); this.plunge();
   }
   /** Le pied ne trouve rien, il bascule ; puis l'eau, au moment où l'image la touche. */
   private plunge() {
@@ -247,10 +245,7 @@ export class Hero {
       this.coule = true; if (w.room.profond) { w.burst('dust', { ...p.pos, z: 2 }, 10); w.sfx('splash', p.pos, { gain: .16, rate: .7, delay: .5 }); } else { w.burst('splash', { ...p.pos, z: 2 }, 22); w.ripple(p.pos); w.sfx('splash', p.pos); }
       w.noise(p.pos, 260); w.input.rumble(.6, .5, 220); w.shakeAt(3, .3);
     }
-    if (t < 1.15) return;
-    // on ressort par la berge quittée, ruisselant
-    const back = this.shore; p.visible = true; this.teleport(back); this.mode = 'walk'; this.stunned = .45; this.wet = 5; w.camera.snap(); w.releaseHeroFade();
-    w.burst(w.room.profond ? 'drop' : 'splash', { ...p.pos, z: 6 }, 10); w.sfx('step_water', p.pos); this.play('land', .45);
+    if (t >= 1.15) w.recommencer(); // on n'en ressort pas : la salle reprend au début
   }
 
   // ── animation et pas ──

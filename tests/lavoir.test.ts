@@ -16,20 +16,20 @@ function oreille() {
   return { o, audio };
 }
 function start(point: string, bag: ItemId[] = ['chaise', 'balle'], flags: Record<string, number> = {}) {
-  const { o: son, audio } = oreille(), saves: SaveData[] = [], gone: string[] = [], input = createInput(), w = createWorld({ audio, input, models: MODELS, onSave: d => { saves.push(d); }, onGoto: l => { gone.push(l); } });
+  const { o: son, audio } = oreille(), saves: SaveData[] = [], gone: string[] = [], input = createInput(), w = createWorld({ audio, input, models: MODELS, onSave: d => { saves.push(d); }, onGoto: l => { gone.push(l); }, neuf: () => lavoir() });
   w.enter(lavoir(), point, { bag, grace: 0, flags, journal: [], playSeconds: 0 }); const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); } }), v = w.watchers[0]!; r.wait(.3);
   return { w, r, son, saves, gone, input, v, near: () => Math.hypot(v.pos.x - w.player.pos.x, v.pos.y - w.player.pos.y), away: () => { v.state = 'script'; v.pos = { x: 200, y: 300 }; }, pont: () => r.state().solids.includes('pont') };
 }
 
 describe('le lavoir', { timeout: 120_000 }, () => {
   it('de l\'entrée à l\'escalier : la leçon, le leurre, le pont, la roue, la coupe', () => {
-    const { w, r, v, gone, near, pont } = start('start'); r.until(() => !w.player.frozen, 12); r.walkTo(250, 336); expect(v.state).toBe('dort');
+    const { w, r, v, gone, pont } = start('start'); r.until(() => !w.player.frozen, 12); r.walkTo(250, 336); expect(v.state).toBe('dort');
     expect(r.echo(40)).toBe(true); expect(r.until(() => !w.braziers[0]!.lit && !w.player.frozen, 40)).toBe(true); expect(w.journal).toContain('veilleur');
     expect(r.pick('seau')).toBe(true); expect(r.place('seau', 402, 267)).not.toBeNull(); expect(r.place('chaise', 484, 298, 4)).not.toBeNull();
     r.walkTo(120, 214, { veiled: true }); expect(r.until(() => v.state === 'ronde' && v.pos.x > 640, 100)).toBe(true); r.kindle('B1'); r.walkTo(250, 180, { veiled: true }); expect(r.until(() => ['ecoute', 'cherche'].includes(v.state) && v.pos.x < 330, 100)).toBe(true);
     r.kindle('B2'); r.putLantern(450, 298); expect(r.until(pont, 8)).toBe(true); r.walkTo(586, 298, { seconds: 8 }); expect(w.player.pos.x).toBeGreaterThan(560);
-    expect(r.use('roue')).toBe(true); r.until(() => v.state === 'cherche', 5); r.until(() => v.state === 'retour' || w.inSnuff, 30); expect(w.inSnuff).toBe(false); r.until(() => near() > 170, 60);
-    expect(r.until(() => v.pos.x > 560 || v.pos.x < 330, 60) && r.takeLantern()).toBe(true); expect(r.pick('seau')).toBe(true); r.until(() => v.pos.x < 420, 100); r.walkTo(800, 300);
+    expect(r.use('roue')).toBe(true); r.until(() => v.state === 'cherche', 5); r.until(() => v.state === 'retour' || w.inSnuff, 30); expect(w.inSnuff).toBe(false); // pris ici, tout serait à refaire : il attend que le géant soit loin, et rentre la flamme couverte
+    expect(r.until(() => v.state === 'ronde' && (v.pos.x > 690 || v.pos.x < 300), 120) && r.takeLantern()).toBe(true); expect(r.pick('seau')).toBe(true); r.walkTo(620, 298, { veiled: true }); r.press('veil', true); r.until(() => v.pos.x < 420, 100); r.press('veil', false); r.walkTo(800, 300);
     expect(r.place('seau', 832, 231)).not.toBeNull(); r.kindle('B3'); expect(r.until(() => !!w.flags.lavoir_herse, 12)).toBe(true); expect(w.flags.lavoir_herse).toBe(1); expect(w.grace).toBeCloseTo(.3);
     r.wait(6); r.walkTo(950, 142, { seconds: 12 }); r.wait(3); expect(gone).toEqual(['seuil']); expect(Object.keys(w.flags).some(k => k.startsWith('lavoir_pose'))).toBe(false);
   });
@@ -50,10 +50,10 @@ describe('le lavoir', { timeout: 120_000 }, () => {
       w.level.onUse!(w, 'roue'); let closest = 999; for (let i = 0; i < 60 * 35 && !w.inSnuff; i++) { r.step(); closest = Math.min(closest, near()); } expect(w.inSnuff).toBe(false); expect(closest).toBeLessThan(40);
     }
   });
-  it('le feu meurt pendant la traversée : l\'eau noire rend le héros à sa berge, sans rien lui prendre', () => {
+  it('le feu meurt pendant la traversée : l\'eau noire rend le lavoir tel qu\'en y entrant, et le sac tel qu\'alors', () => {
     const { w, r, pont, input, away } = start('draps'); away(); r.pick('seau'); r.place('seau', 402, 267); r.place('chaise', 484, 298, 4); r.kindle('B2'); r.putLantern(450, 298); expect(r.until(pont, 8)).toBe(true);
-    r.walkTo(526, 298, { seconds: 6 }); w.setBrazier('B2', false); expect(r.until(() => w.hero.mode === 'plunge', 4)).toBe(true); r.until(() => w.hero.canAct, 10); expect(w.player.pos.x).toBeLessThan(498); expect(w.player.bag).toContain('balle');
-    input.injectMove({ x: -1, y: .2 }); r.wait(.5); input.injectMove({ x: 0, y: 0 }); expect(r.takeLantern() && w.lantern.lit).toBe(true); expect(r.kindle('B2')).toBe(true);
+    r.walkTo(526, 298, { seconds: 6 }); w.setBrazier('B2', false); expect(r.until(() => w.hero.mode === 'plunge', 4)).toBe(true); r.wait(5); expect(w.hero.canAct).toBe(true); expect(w.player.bag.filter(Boolean)).toEqual(['chaise', 'balle']); expect(w.braziers.some(b => b.lit)).toBe(false); expect(w.lantern.lit && w.lantern.carried).toBe(true);
+    expect(w.player.pos).toEqual({ x: 150, y: 226 }); const seau = w.objects.find(o => o.model === 'seau')!.pos; expect([seau.x, seau.y]).toEqual([158, 320]); input.injectMove({ x: -1, y: 0 }); r.wait(.5); input.injectMove({ x: 0, y: 0 }); expect(w.player.pos.x).toBeLessThan(135);
   });
   it('à chaque reprise, avec n\'importe quel sac, tout ce qu\'il faut est là une seule fois ; ce qu\'on a posé n\'a pas bougé', () => {
     const bags: ItemId[][] = [[], ['chaise'], ['seau'], ['balle', 'manteau', 'cerfvolant'], ['cerfvolant', 'pot', 'chaise', 'seau']];
@@ -76,11 +76,11 @@ describe('les silences du lavoir', { timeout: 60_000 }, () => {
   });
   it('entre les draps : la cloche, son souvenir et la capture s\'entendent, et rendent le son', () => {
     const a = arrive(); let n = a.son.su.length; a.r.ring(); a.r.wait(1); expect(a.son.tu).toBeNull(); expect(a.son.audible('bell', n)).toBe(true); expect(a.son.audible('echo_in', n)).toBe(true);
-    const b = arrive(); n = b.son.su.length; b.w.snuff(b.v); b.r.step(2); expect(b.son.tu).toBeNull(); b.r.until(() => b.w.hero.canAct, 12); b.r.wait(2); expect(b.son.audible('lantern_snuff', n) && b.son.audible('watcher_slam', n)).toBe(true); expect(b.son.audible('splash', n)).toBe(false); expect(b.son.tu).toBeNull();
+    const b = arrive(); n = b.son.su.length; b.w.snuff(b.v); b.r.step(2); expect(b.son.tu).toBeNull(); b.r.wait(6); expect(b.w.hero.canAct && b.v !== b.w.watchers[0]).toBe(true); expect(b.son.audible('lantern_snuff', n) && b.son.audible('watcher_slam', n)).toBe(true); expect(b.son.audible('splash', n)).toBe(false); expect(b.son.tu).toBeNull();
   });
   it('ailleurs, rien ne se coupe : ni sur l\'ombre, ni quand il cherche tout près de la roue', () => {
     const a = start('draps'); a.away(); a.r.pick('seau'); a.r.place('seau', 402, 267); a.r.place('chaise', 484, 298, 4); a.r.kindle('B2'); a.r.putLantern(450, 298); expect(a.r.until(a.pont, 8)).toBe(true);
-    let n = a.son.su.length; a.r.walkTo(526, 298); a.w.setBrazier('B2', false); expect(a.r.until(() => a.w.hero.mode === 'plunge', 4)).toBe(true); a.r.until(() => a.w.hero.canAct, 10); expect(['brazier_out', 'belief_break', 'splash', 'step_water'].every(id => a.son.audible(id, n))).toBe(true); expect(a.son.su.slice(n).some(s => s.tu)).toBe(false);
+    let n = a.son.su.length; a.r.walkTo(526, 298); a.w.setBrazier('B2', false); expect(a.r.until(() => a.w.hero.mode === 'plunge', 4)).toBe(true); a.r.wait(2); expect(['brazier_out', 'belief_break', 'splash'].every(id => a.son.audible(id, n))).toBe(true); expect(a.son.su.slice(n).some(s => s.tu)).toBe(false);
     const b = start('berge_est', []); b.w.lantern.carried = b.w.player.hasLantern = false; b.w.lantern.pos = { x: 450, y: 298, z: 0 }; b.w.hero.teleport({ x: 596, y: 264 }); b.v.pos = { x: 300, y: 384 }; b.r.step(2); n = b.son.su.length; expect(b.r.use('roue')).toBe(true);
     expect(b.r.until(() => b.v.state === 'cherche' && b.near() < 80, 25)).toBe(true); b.r.wait(3); expect(b.son.audible('watcher_step', n)).toBe(true); expect(b.son.su.slice(n).some(s => s.tu)).toBe(false);
   });
