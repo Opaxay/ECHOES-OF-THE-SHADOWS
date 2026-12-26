@@ -93,6 +93,8 @@ export interface Light {
   intensity: number;       // 0 = éteinte
   flicker: number;         // 0..1
   castsShadow: boolean;
+  /** elle vient de trop loin pour qu'on en voie la source : elle éclaire, mais rien ne brille à l'endroit où on la pose, ni dans l'air, ni dans l'eau, ni sur le bronze. Seulement pour une lumière sans ombres */
+  lointaine?: boolean;
 }
 /** Occulteurs analytiques du décor (piliers, blocs), en plus des voxels. Bas (z1 <= 24), ils servent aussi de table : on peut poser un objet dessus, sauf `noSupport`. */
 export type Occluder =

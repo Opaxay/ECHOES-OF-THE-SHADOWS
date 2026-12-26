@@ -21,6 +21,8 @@ const PLACE = { oreiller: { x: L.x0 + 17, y: L.y1 + 8 }, laine: { x: 128, y: 111
 const OREILLER: Vec2 = { x: P.chevet.x + C.oreiller.x, y: P.chevet.y + C.oreiller.y }, COUVERTURE = SPRITES.couverture.at;
 /** Où passe le seuil ; à quelle distance du dormeur agenouillé un pas le fait remuer, px ; combien de temps, s. */
 const SEUIL = P.cloison.y - 13, SENT = { r: 62, s: .4 };
+/** D'où vient le fil froid sur le dormeur d'à côté, compté de ses pieds, px. */
+const CIEL = { dx: 22, dy: -18 };
 /** Où il se met pour sonner, devant le lit de celui d'à côté, puis devant le petit ; et d'où part le bruit. Chaque ombre tombe sur l'enduit au-dessus du lit qu'elle raconte : un homme ; puis un lit, et personne. */
 const ICI = { voisin: { x: 372, y: 1184 }, coupVoisin: { x: 392, y: 1176, z: 22 }, lit: { x: 48, y: 1147 }, coupLit: { x: 72, y: 1134, z: 6 } } as const;
 /** Le coup vu comme une lumière : sa couleur, sa portée ; il s'ouvre, tient, et meurt, s. Tenu longtemps : c'est l'image qu'on doit lire. */
@@ -34,13 +36,13 @@ const VOISIN: Occluder[] = [[12.5, 40, 45], [11, 45, 52], [8.5, 52, 58], [5, 58,
 export interface Salle { heure: { marche: boolean; reste: number; couvert: number }; /** aucune scène ne tient le héros */ libre(): boolean; tient(oui: boolean): void; /** le recoucher, l'image au noir */ border(): void; debout(vite: boolean): Script; /** la couverture, une image de SPRITES.couverture */ drap(i: number): void; cloche(): PetiteCloche }
 
 export class Chambre {
-  readonly oiseau: Watcher; readonly voisins: Dormeurs; private voisin: Watcher;
+  readonly oiseau: Watcher; readonly voisins: Dormeurs; private voisin: Watcher; /** un reste de ciel au-dessus et derrière lui : un fil froid sur son bronze et son épaule, même quand tout passe au gris. Il dort : moitié moins fort qu'à la salle des lampes */ private ciel: Light = { id: 'ciel_voisin', pos: { x: 0, y: 0, z: 104 }, radius: 138, color: [.4, .62, 1], intensity: .95, flicker: 0, castsShadow: false, lointaine: true };
   /** où est le traversin */ traversin: 'grand' | 'bras' | 'sol' | 'lit' = 'grand';
   private s: DrawSprite = { frame: TRAVERSIN.pose, ...P.traversin }; private ou: Vec2 = { ...PLACE.tombe }; private creux: DrawSprite = { frame: CREUX, x: OREILLER.x, y: OREILLER.y - 3, z: C.tete - 3 };
   private bruit = 0; /** ce qu'il a trouvé la dernière fois : le même lit, il ne le resonne pas */ private su = ''; private alerte = 0; private part: (() => void) | null = null;
   constructor(private w: World, private o: Salle) {
     const f = w.flags, v = this.oiseau = { id: 'oiseau', pos: { ...P.guette }, facing: 1, state: 'dort', path: [{ ...P.guette }], speed: 48, hearing: 1, heat: 0, target: null, anim: 'dort_debout', animTime: 1.3, standing: true, cap: 0, oiseau: true }; w.watchers.push(v);
-    this.voisins = new Dormeurs(w, (a, b) => Math.abs(a.y - b.y) < 90 && b.y > P.cloison.y - P.cloison.ep); [this.voisin] = this.voisins.ajouter({ id: 'voisin', ...P.voisin, cap: Math.PI }) as [Watcher]; this.voisins.guet = true;
+    this.voisins = new Dormeurs(w, (a, b) => Math.abs(a.y - b.y) < 90 && b.y > P.cloison.y - P.cloison.ep); [this.voisin] = this.voisins.ajouter({ id: 'voisin', ...P.voisin, cap: Math.PI }) as [Watcher]; w.lights.push(this.ciel); this.voisins.guet = true;
     w.extraSprites.push(this.s, this.creux); w.hotspots.push({ id: 'traversin', x: P.traversin.x - 6, y: P.traversin.y + 8, r: 30, enabled: true, hint: true }, { id: 'petit_lit', x: 96, y: L.y1 + 4, r: 34, enabled: false, hint: true }, { id: 'oreiller', ...PLACE.oreiller, r: 26, enabled: false, hint: true });
     if (f.dortoir_lit) { this.traversin = 'lit'; this.agenouille(); if (f.dortoir_lit === 1) this.coucherCloche(); } o.drap(f.dortoir_lit ? 0 : 1);
   }
@@ -153,6 +155,7 @@ export class Chambre {
     if (p.pos.y < SEUIL && (p.hasHelmet || this.surOreiller)) w.run(this.revient());
   }
   private dessiner() {
+    this.ciel.pos.x = this.voisin.pos.x + CIEL.dx; this.ciel.pos.y = this.voisin.pos.y + CIEL.dy;
     const v = this.oiseau, t0 = C.tate[0]!; this.creux.alpha = this.surOreiller || (v.anim === 'chevet_tate' && ((v.animTime > t0 && v.animTime < t0 + .3) || (v.animTime > 2.8 && v.animTime < 3.35))) ? 1 : 0;
     const p = this.w.player, s = this.s, t = this.traversin; s.alpha = t === 'lit' ? 0 : 1; if (t === 'grand') { s.frame = TRAVERSIN.pose; Object.assign(s, P.traversin); } else if (t === 'sol') { s.frame = TRAVERSIN.pose; Object.assign(s, { ...this.ou, z: 0 }); }
     else if (t === 'bras') { const q = this.w.paume, cote = p.facing === 'e' || p.facing === 'w'; s.frame = cote ? TRAVERSIN.profil : TRAVERSIN.face; s.x = Math.round(p.pos.x) + (q ? Math.round(q.x) : 0) * (cote ? 1 : 0); const d = p.facing === 'n' ? -2 : 8; /* devant la petite cloche qui pend à sa hanche */ s.y = p.pos.y + d; s.z = (q ? Math.round(q.z) : 14) - 8 + d; if (d < 0) s.z += 5; }
