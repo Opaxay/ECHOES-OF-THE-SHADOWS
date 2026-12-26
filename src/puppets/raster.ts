@@ -35,7 +35,7 @@ export class Calque {
   readonly jour = new Uint8Array(N);
   readonly lueur = new Uint8Array(N);
   /** clarté d'or d'une flamme : le contour d'écho et elle partagent le même canal, donc la même encre */
-  private or = new Uint8Array(N);
+  readonly or = new Uint8Array(N);
   private x0 = W; private y0 = H; private x1 = -1; private y1 = -1;
   /** dernière ligne où l'on dessine : plus bas, c'est coupé */
   fond = H - 1;

@@ -112,6 +112,11 @@ function lire(T: Float32Array, p: number, o: number, w: number, h: number, x: nu
   if (x < 0 || y < 0 || x > w - 1.001 || y > h - 1.001) return sinon; const i = x | 0, j = y | 0, u = x - i, v = y - j, k = o + j * p + i; return (T[k]! * (1 - u) + T[k + 1]! * u) * (1 - v) + (T[k + p]! * (1 - u) + T[k + p + 1]! * u) * v;
 }
 
+/** ce qui fond n'a plus d'arête : la moyenne des neuf */
+function adoucir(N: Float32Array, w: number, h: number, m: number) {
+  for (const [p, a, b, q, c, d] of [[1, 1, w - 1, w, 0, h], [w, 1, h - 1, 1, 0, w]] as const) for (let j = c; j < d; j++) { let i = j * q + p * a, u = N[i - p]!, v = N[i]!; for (let k = a; k < b; k++, i += p) { const n = N[i + p]!; N[i] = v + ((u + v + n) / 3 - v) * m; u = v; v = n; } }
+}
+
 interface Fonte { t: number; T: number; m: number; f: Float32Array; x: number; y: number; w: number; h: number; ox: number; axe: Axe }
 export class Encre {
   readonly souple = new Souplesse();
@@ -160,7 +165,7 @@ export class Encre {
     if (F) { const d = ox - F.ox; x0 = Math.min(x0, F.x + d - cx - 4); x1 = Math.max(x1, F.x + d - cx + F.w + 3); }
     x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(W - 1, x1); y1 = Math.min(H - 1, y1); const w = x1 - x0 + 1, h = y1 - y0 + 1; if (w < 1 || h < 1) { this.w = 0; return; }
     // la distance au contour de ce qui est peint
-    const p = w + 2, { masque, jour, lueur } = c; for (let y = 0, n = 0; y < h; y++) for (let x = 0, k = (y + y0) * W + x0; x < w; x++, n++, k++) S[n] = BITS[masque[k]!]! >= PLEIN ? 1 : 0; mesurer(w, h, !!F);
+    const p = w + 2, { masque, jour, lueur, or } = c; for (let y = 0, n = 0; y < h; y++) for (let x = 0, k = (y + y0) * W + x0; x < w; x++, n++, k++) S[n] = BITS[masque[k]!]! >= PLEIN ? 1 : 0; mesurer(w, h, !!F);
     if (this.g.length < w * h) this.g = new Float32Array(Math.ceil(w * h * 1.3)); const N = this.g, V = this.f, X0 = x0 + cx, Y0 = y0 + cy;
     const s = F ? (t - F.t) / F.T : 1, fond = F ? F.m * Math.sin(Math.PI * Math.min(1, s * 1.04)) ** 1.2 : 0, part = F ? lisse(0.22, 0.86, s) : 1, use = RETRAIT * dt, coule = debout ? POIDS * (1 + 2.2 * fond) * dt : 0;
     const px = ox - cx, haut = Math.max(20, sol - b.y0), B = F ? relever(D, p, p + 1, w, h, px - x0, sol - y0) : null, A = F?.axe, Ht = F ? mel(A!.H, B!.H, part) : 1;
@@ -186,15 +191,15 @@ export class Encre {
         N[n] = d;
       }
     }
-    if (F) { this.adoucir(N, w, h, Math.min(1, fond * 3)); this.adoucir(N, w, h, Math.min(1, fond * 1.5)); }
+    if (F) { adoucir(N, w, h, Math.min(1, fond * 3)); adoucir(N, w, h, Math.min(1, fond * 1.5)); }
     // rendre au calque : dedans, l'encre ; ce qui était découpé (yeux, boutons) reste où il est tant que rien n'a fondu
     const net = F ? Math.max(1 - s / 0.15, lisse(0.78, 1, s)) : 1;
     let xa = 1e5, ya = 1e5, xb = -1e5, yb = -1e5; this.traine = !!F;
     for (let y = 0, n = 0; y < h; y++) for (let x = 0, k = (y + y0) * W + x0; x < w; x++, n++, k++) {
       const noir = S[n]; if (N[n]! < 0) {
         if (x < xa) xa = x; if (x > xb) xb = x; if (y < ya) ya = y; yb = y;
-        if (!noir) { masque[k] = 65535; jour[k] = 0; this.traine = true; } else if (F) { jour[k] = jour[k]! * net; lueur[k] = lueur[k]! * net; }
-      } else if (noir) { if (F) masque[k] = jour[k] = lueur[k] = 0; } else if (F) masque[k] = 0;
+        if (!noir) { masque[k] = 65535; jour[k] = 0; this.traine = true; } else if (F) { jour[k] = jour[k]! * net; lueur[k] = lueur[k]! * net; or[k] = or[k]! * net; }
+      } else if (noir) { if (F) masque[k] = jour[k] = lueur[k] = or[k] = 0; } else if (F) masque[k] = 0;
     }
     v.x0 = xa + X0; v.x1 = xb + X0; v.y0 = ya + Y0; v.y1 = yb + Y0;
     c.etendre(x0, y0); c.etendre(x1, y1); this.nettoyer(c, x0, y0, w, h, !!F);
@@ -202,12 +207,46 @@ export class Encre {
   }
   /** la silhouette qu'on voyait, distances comprises */
   private relever() { const { f, w, h } = this; for (let i = 0; i < w * h; i++) S[i] = f[i]! < 0 ? 1 : 0; mesurer(w, h, true); const o = new Float32Array(w * h); for (let y = 0; y < h; y++) o.set(D.subarray((y + 1) * (w + 2) + 1, (y + 1) * (w + 2) + 1 + w), y * w); return o; }
-  /** ce qui fond n'a plus d'arête : la moyenne des neuf */
-  private adoucir(N: Float32Array, w: number, h: number, m: number) {
-    for (const [p, a, b, q, c, d] of [[1, 1, w - 1, w, 0, h], [w, 1, h - 1, 1, 0, w]] as const) for (let j = c; j < d; j++) { let i = j * q + p * a, u = N[i - p]!, v = N[i]!; for (let k = a; k < b; k++, i += p) { const n = N[i + p]!; N[i] = v + ((u + v + n) / 3 - v) * m; u = v; v = n; } }
-  }
   /** pas de grain perdu : une case d'encre seule, ou à peine tenue, s'en va */
   private nettoyer(c: Calque, x0: number, y0: number, w: number, h: number, fond: boolean) {
     const N = this.g; for (let y = 1; y < h - 1; y++) for (let x = 1, n = y * w + 1; x < w - 1; x++, n++) if (N[n]! < 0 && (fond || D[(y + 1) * (w + 2) + x + 1]! > 0) && (N[n - 1]! < 0 ? 1 : 0) + (N[n + 1]! < 0 ? 1 : 0) + (N[n - w]! < 0 ? 1 : 0) + (N[n + w]! < 0 ? 1 : 0) < 2) c.masque[(y + y0) * W + x + x0] = 0;
   }
+}
+
+let F0 = new Float32Array(0);
+/** Ce qui ne tient plus au sol est déjà parti : rien ne flotte en miettes. */
+function tenir(N: Float32Array, w: number, h: number, sol: number) {
+  const T = I; T.fill(0, 0, w * h); // de bas en haut, puis de haut en bas pour ce qui pend, puis encore
+  for (const [a, b, s] of [[h - 1, -1, -1], [0, h, 1], [h - 1, -1, -1]] as const) for (let y = a; y !== b; y += s) {
+    const l = y * w, v = y - s >= 0 && y - s < h ? l - s * w : -1;
+    for (let x = 0; x < w; x++) if (N[l + x]! < 0 && (y >= sol || (x && T[l + x - 1]) || (v >= 0 && (T[v + x] || (x && T[v + x - 1]) || (x < w - 1 && T[v + x + 1]))))) T[l + x] = 1;
+    for (let x = w - 2; x >= 0; x--) if (N[l + x]! < 0 && T[l + x + 1]) T[l + x] = 1;
+  }
+  for (let i = 0; i < w * h; i++) if (!T[i]) N[i] = 9;
+}
+/** Deux distances en une, sans arête là où elles se croisent. */
+const joindre = (a: number, b: number, r: number) => { const h = Math.max(r - Math.abs(a - b), 0) / r; return Math.max(a, b) + h * h * r / 4; };
+/**
+ * Ce qui est peint dans `c` vient au monde, ou s'en va. `k` 0..1 : ce qu'il en est là.
+ * Il naît : l'encre sort du mur à la tête, descend en coulures, déborde un peu, et se resserre en silhouette. Il part : elle ne tient plus, elle glisse à ses pieds et s'y boit.
+ */
+export function couler(c: Calque, k: number, part: boolean, cx: number, cy: number, t: number, graine: number) {
+  const b = c.cadre(); if (b.x1 < b.x0) return; const M = 5, x0 = Math.max(0, b.x0 - M), y0 = Math.max(0, b.y0 - M), x1 = Math.min(W - 1, b.x1 + M), y1 = Math.min(H - 1, b.y1 + M), w = x1 - x0 + 1, h = y1 - y0 + 1, p = w + 2, { masque, jour, lueur, or } = c;
+  let haut = -1, bas = -1; for (let y = 0, n = 0; y < h; y++) for (let x = 0, i = (y + y0) * W + x0; x < w; x++, n++, i++) if ((S[n] = BITS[masque[i]!]! >= PLEIN ? 1 : 0)) { if (haut < 0) haut = y; bas = y; } if (bas < 0) return; mesurer(w, h, true);
+  const H0 = Math.max(8, bas - haut + 1), u = 1 - k, net = part ? lisse(0.7, 1, k) : lisse(0.72, 1, k), long = Math.min(26, H0 * (part ? 0.4 : 0.5));
+  // où en est le bord de l'encre, colonne par colonne
+  const av = part ? haut - 5 + (H0 + long * 0.75) * u ** 1.1 : haut - 3 + (H0 + long + 10) * lisse(-0.15, 0.8, k), gonfle = part ? 0 : 2.4 * (1 - lisse(0.35, 1, k)), bu = 5 * lisse(0.78, 1, u);
+  for (let x = 0; x < w; x++) CG[x] = av - long * grain((x + x0 + cx) * 2.3 + graine * 61, 7 + graine * 23);
+  if (F0.length < w * h) F0 = new Float32Array(Math.ceil(w * h * 1.3));
+  for (let y = 0, n = 0; y < h; y++) {
+    const r = borne((bas - y) / H0, 0, 1), sy = Math.max(0, bas - (bas - y) * (1 + 0.45 * u)), mare = Math.max(0, 1 - (bas - y) / 7) * 5 * u * (1 - r) + 1.8 * u * (1 - r) - bu; // au bord du sol, elle s'étale avant d'être bue
+    for (let x = 0; x < w; x++, n++) F0[n] = part ? joindre(lire(D, p, p + 1, w, h, x, sy, 9) - mare, Math.min((CG[x]! - y) * 0.45, y > bas - 3 ? -1 : 99), 4)
+      : joindre(D[(y + 1) * p + x + 1]! - gonfle - 1.1 * u * (GRAIN[(((y + y0 + cy) * 2 + (t * 26 | 0)) & 63) * G + (((x + x0 + cx) * 2) & 63)]! - 0.5), (y - CG[x]!) * 0.45, 4);
+  }
+  adoucir(F0, w, h, Math.min(1, u * 4)); adoucir(F0, w, h, Math.min(1, u * 2));
+  if (part) tenir(F0, w, h, bas - 2);
+  for (let y = 0, n = 0; y < h; y++) for (let x = 0, i = (y + y0) * W + x0; x < w; x++, n++, i++) {
+    if (F0[n]! < 0 && y <= bas) { if (!S[n]) { masque[i] = 65535; jour[i] = lueur[i] = or[i] = 0; } else { jour[i] = jour[i]! * net; lueur[i] = lueur[i]! * net; or[i] = or[i]! * net; } } else if (S[n]) masque[i] = jour[i] = lueur[i] = or[i] = 0; else { masque[i] = 0; or[i] = or[i]! * net; lueur[i] = lueur[i]! * net; }
+  }
+  c.etendre(x0, y0); c.etendre(x1, y1);
 }

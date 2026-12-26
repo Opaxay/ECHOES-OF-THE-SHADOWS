@@ -18,7 +18,7 @@
 import { VIEW_H, VIEW_W, type Puppet, type PuppetKind, type PuppetPose, type Scene, type Screen } from '../core/types';
 import { borne, bruit, Inertie, lisse, mel, temps, type Anim } from './pose';
 import type { Instant, Personnage, Volte } from './personnage';
-import { Encre, type Noeud } from './encre';
+import { couler, Encre, type Noeud } from './encre';
 import { Plume } from './plume';
 import { Calque, hacher, poser, type Decoupe } from './raster';
 import { Chaine, type P } from './squelette';
@@ -76,7 +76,18 @@ interface Etat {
   c: Record<string, Chaine>; i: Instant; s: unknown;
   /** au loin : on ne redécoupe que `cadence` fois par seconde (0 = à chaque image), `d` à l'horloge `quand` */
   cadence: number; quand: number; ou: number; d: Decoupe | null;
-  encre: Encre;
+  encre: Encre; vie: Vie;
+}
+/** Un habitant de souvenir naît de l'encre et y retourne. `a` : son `alpha` d'avant, `plein` : celui qu'il tient, `fixe` : depuis quand ; `k` : ce qui en est né ; `voit` : ce qu'on en montre. */
+interface Vie { a: number; plein: number; fixe: number; k: number; part: boolean; voit: number }
+/** s qu'il lui faut pour se resserrer */
+const NAITRE = 0.6;
+function vivre(p: Puppet, v: Vie, dt: number) {
+  const a = p.alpha, avant = v.a; v.a = a; if (!p.echo) { v.k = 1; v.part = false; v.voit = v.plein = a; return; }
+  if (a <= 0.004) { v.k = v.plein = v.fixe = v.voit = 0; v.part = false; return; }
+  v.fixe = Math.abs(a - avant) < 1e-4 ? v.fixe + dt : 0; if (v.fixe > 0.05) { v.plein = a; v.part = false; } else if (v.fixe === 0) { v.part = a < avant; if (!v.part) v.plein = Math.max(v.plein, a); }
+  if (v.k < 1) v.k = Math.max(v.k, Math.min(v.k + dt / NAITRE, v.fixe > 0.05 ? 1 : a * 1.25));
+  const but = v.part ? v.plein : v.fixe > 0.05 ? a : Math.min(1, a * 9); v.voit = Math.max(but, v.voit - dt * 4);
 }
 /** Demi-tour en cours. Chaque pied garde sa place au sol jusqu'à `part`, puis fait son pas en `pose` secondes. */
 interface Tour { t: number; T: number; pose: number; pieds: { k: string; x: number; y: number; part: number }[] }
@@ -96,7 +107,7 @@ function naitre(p: Puppet): Etat {
   const forme = p.forme ?? 0, nom = geste(p, forme), q = cru(def, def.anims[nom], p.animTime), graine = ++naissances;
   const e: Etat = {
     kind: p.kind, anim: nom, t: p.animTime, forme, avant: forme, depuis: 99, q, vit: {}, cru: q, inertie: new Inertie(), souffle: hacher(graine, 1, 1), horloge: graine * 3.7, graine,
-    cap: cote(p) * (q.cap! < 0 ? -1 : 1), tour: null, regard: 0, dos: 1, vise: null, x: p.x, z: p.z, c, i: { q, air: 0, t: 0, dt: 0, du: 0, dv: 0, cible: null, c }, s: null, cadence: 0, quand: 0, ou: 0, d: null, encre: new Encre(),
+    cap: cote(p) * (q.cap! < 0 ? -1 : 1), tour: null, regard: 0, dos: 1, vise: null, x: p.x, z: p.z, c, i: { q, air: 0, t: 0, dt: 0, du: 0, dv: 0, cible: null, c }, s: null, cadence: 0, quand: 0, ou: 0, d: null, encre: new Encre(), vie: { a: p.alpha, plein: p.alpha, fixe: 0, k: p.alpha < 0.5 ? 0 : 1, part: false, voit: p.alpha },
   };
   etats.set(p, e); return e;
 }
@@ -193,7 +204,7 @@ function pieter(p: Puppet, e: Etat, q: PuppetPose, dt: number, plus: Volte['plus
 export function updatePuppet(p: Puppet, dt: number): string[] {
   let e = etats.get(p); if (!e || e.kind !== p.kind) e = naitre(p);
   const def = TROUPE[p.kind], evts: string[] = [], l = liens.get(p); if (l) { l.t += dt; if (!l.mene) suivre(p, l, dt); }
-  e.depuis += dt; if ((p.forme ?? 0) !== e.forme) { e.avant = e.forme; e.forme = p.forme ?? 0; e.depuis = 0; }
+  vivre(p, e.vie, dt); e.depuis += dt; if ((p.forme ?? 0) !== e.forme) { e.avant = e.forme; e.forme = p.forme ?? 0; e.depuis = 0; }
   const nom = geste(p, e.avant), anim = def.anims[nom]; if (nom !== e.anim && geste(p, e.forme) !== p.anim && p.animTime > 0 && e.depuis === 0) p.animTime = 0; // un autre morceau part pendant qu'il cherche le premier : il recommence
   if (!anim && import.meta.env?.DEV) console.warn(`marionnette ${p.kind} : animation inconnue « ${p.anim} »`);
 
@@ -291,7 +302,8 @@ export function peindre(scene: Pick<Scene, 'cam' | 'puppets' | 'screens' | 'time
     const fx = p.fin ? p.x - Math.round(p.x) : 0, fy = p.fin && ecran ? ecran.y - p.z - cy - Y : 0;
     const O = colonne(p) - cx; // la découpe est relative à ce point entier : elle suit la caméra sans être refaite
     const ou = O * 1000 + Y, bord = X < 50 || X > VIEW_W - 50 || Y < 70 || Y > VIEW_H; // coupée par le bord de l'image, elle doit suivre la caméra pour de vrai
-    if (!e.d || !e.cadence || e.horloge >= e.quand || (bord && ou !== e.ou)) {
+    const nait = p.echo ? e.vie.part ? Math.min(e.vie.k, p.alpha / Math.max(e.vie.plein, 0.01)) : e.vie.k : 1;
+    if (!e.d || !e.cadence || nait < 1 || e.horloge >= e.quand || (bord && ou !== e.ou)) {
       plume.viser({ x: X + fx + monte.x * dz, y: Y + fy + monte.y * dz, ux: cap, uy: 0, vx: monte.x * ec, vy: monte.y * ec, peur: p.dread, t: e.horloge, h: def.hauteur });
       const vif = e.cadence || p.alpha < 0.12 ? 0 : def.encre ?? 0; if (vif) plier(e, def, vif, ec, O + cx, O, Y); else e.encre.oublier();
       def.dessiner(plume, e.s, e.i);
@@ -299,11 +311,12 @@ export function peindre(scene: Pick<Scene, 'cam' | 'puppets' | 'screens' | 'time
       plume.souple = null; if (vif && !e.encre.mince) e.encre.passer(calque, e.horloge, cx, cy, O + cx, Y + monte.y * dz, vif, !sol); else if (vif) e.encre.passerSans(e.horloge, O + cx);
       calque.herisser(p.dread, Math.floor(e.horloge * 11), Math.floor(X), Y, -Math.sign(cap)); def.meuble?.(plume, e.s, e.i);
       const o = p.quitte; if (o && ecran && o.tete + o.pieds < 2) calque.resserrer(o, o.x - cx, Math.round(ecran.y) - cy - o.z - 1, r => mel(o.pieds, o.tete, lisse(0.1, 0.9, (o.z + r - p.z) / H)));
+      if (nait < 1) couler(calque, nait, e.vie.part, cx, cy, e.horloge, e.graine);
       e.d = calque.detacher(O, Y, p.echo ? def.contour ?? 1 : p.lisere ?? 0, liens.has(p) ? jour(p) : Math.max(p.fil ?? 0, FIL * (q.touche ?? 0)), p.echo ? 1 : p.lisere); e.quand = e.horloge + 1 / (e.cadence || 1); e.ou = ou;
     }
     // un écran plus proche de nous (drap tendu devant le mur) masque la marionnette du fond
     const devant = sol ? [] : scene.screens.filter(s => s.y > ecran!.y), E = ecran, c = p.cadre;
-    poser(out, e.d, O, Y, p.alpha, (x, y) => {
+    poser(out, e.d, O, Y, p.echo ? e.vie.voit : p.alpha, (x, y) => {
       const wx = x + cx, wy = y + cy;
       if (sol) return sol.nord !== undefined && wy < sol.nord; // sinon l'ombre couchée remonterait sur le mur
       if (wx < E!.x0 || wx >= E!.x1 || wy < E!.y - E!.z1 || wy >= E!.y - E!.z0) return true;

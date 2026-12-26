@@ -8,7 +8,7 @@ uniform int u_nL; uniform vec4 u_lp[7]; uniform vec4 u_lc[7]; uniform vec4 u_fro
 uniform vec3 u_amb, u_ambG, u_sunDir, u_sunCol; uniform int u_sun, u_sunCh; // 0 absent, 1 partout, 2 masque ; canal du masque
 uniform int u_nCt; uniform vec4 u_ct[16]; uniform vec4 u_ctLow[16];
 uniform int u_shadeOn; uniform ivec2 u_shake; // bit 0 : murs, bit 1 : sol
-uniform int u_nB; uniform vec4 u_bRect[8]; uniform vec4 u_bA[8]; // force (négative : l'ombre a quitté le tissu), au sol ?, trouble, pâleur (place * 63 + force)
+uniform int u_nB; uniform vec4 u_bRect[8]; uniform vec4 u_bA[8]; // force (négative : l'ombre a quitté le tissu), au sol ? + .4 * prise, trouble (négatif : éclat du bord qui durcit), pâleur (place * 63 + force)
 uniform vec4 u_hero; // x = force, y = nature
 uniform vec4 u_echo; // x = écho global, y = rayon de l'onde (vue), zw = centre
 out vec4 o;
@@ -111,11 +111,14 @@ void main() {
     }
     float hgt = floorB ? 1. - (p.y - b.y) / b.w : (p.y - b.y) / b.w, front = clamp((am * 1.45 - hgt - .35 * noise(p * .13)) * 3.5, 0., 1.);
     float breath = .86 + .14 * sin(u_time * 2.3 + p.y * .09), quiver = step(.72 - .06 * am, noise(vec2(p.x * .22 + sin(u_time * .8 + p.y * .12) * .6, p.y * .5 - u_time * 2.2)) + dz * .10);
-    float tr = u_bA[i].z, pk = fract(u_bA[i].w); if (pk > 0.) edge *= 1. - pk * (1. - smoothstep(.08, .5, abs((p.x - b.x) / b.z - floor(u_bA[i].w) / 63.)));
+    float pr = fract(u_bA[i].y) * 2.5, bord = halo, encre = 0., crete = 0.; if (pr > 0.) { // elle devient réelle : l'encre monte dans la forme, déborde d'un pixel, se resserre et durcit
+      float haut = hgt * b.w, d = mix(-7., b.w + 9., pr * (1.6 - .6 * pr)) + (noise(vec2(p.x * .15 + 7., u_time * 2.6)) - .5) * 13. * (1. - pr) - haut;
+      encre = step(0., d) * max(smoothstep(.15, .5, inside), step(.8, bord) * step(d, 15.) * step(.4, noise(p * .3 + 3.)) * step(pr, .999)); crete = encre * step(d, 1.7) * step(pr, .999); front = max(front, step(0., d)); }
+    float tr = max(0., u_bA[i].z), ec = max(0., -u_bA[i].z), pk = fract(u_bA[i].w); if (pk > 0.) edge *= 1. - pk * (1. - smoothstep(.08, .5, abs((p.x - b.x) / b.z - floor(u_bA[i].w) / 63.)));
     if (tr > 0.) { float n = noise(p * .24 + vec2(sin(u_time * 1.3) * 1.5, u_time * 2.1)); line = (noise(p * .17 - u_time * 3.4) < .42 * tr ? step(.9, halo) : line) * step(.62 * tr, n + .12); halo *= 1. - .6 * tr; } // des trous courent le long du trait, et il saute d'un pixel
     col = mix(col, INDIGO * vec3(.7, 1.15, 1.25) * .8, clamp(inside * 1.3, 0., 1.) * edge * am * .72);
-    col += TURQ_LO * inside * edge * front * (.05 * am + quiver * (.05 + .15 * am));
-    col += (mix(TURQ_LO, TURQ_HI, am * am) * line * 1.45 + TURQ_LO * halo * .34) * edge * front * breath * (.35 + .65 * am);
+    col += TURQ_LO * inside * edge * front * (.05 * am + quiver * (.05 + .15 * am)) * (1. - encre); col = mix(col, vec3(.016, .015, .034), encre * edge * .9) + mix(TURQ_LO, TURQ_HI, .6) * crete * edge * .9;
+    col += (mix(TURQ_LO, TURQ_HI, am * am) * line * 1.45 + TURQ_LO * halo * .34) * edge * front * mix(breath, 1. + .7 * ec, pr) * (.35 + .65 * am) * (1. - encre * step(inside, .15));
   }
   o = vec4(col, figure ? 1. : .49 * swallow * past); // alpha = être réel : dans le souvenir, lui seul garde ses couleurs ; sous .5, l'habitant d'un souvenir, qu'un halo n'a pas à recouvrir
 }`;
