@@ -57,7 +57,7 @@ const rejoint = (sim: HeroSim, but: HeroSim, reste: number, sur: number, dt: num
 };
 export function bake(a: Act, d: Dir, extra?: Extra): Baked { const { shots } = joue(a, d, extra); return { fps: a.fps, loop: !!a.loop, shots: shots.slice(a.de ?? 0, a.a), events: a.events, stride: a.stride }; }
 /** L'étoffe d'une boucle à cette phase : la même sert à tous les gestes qui y retombent. */
-const REPRIS = new Map<string, { sim: HeroSim; extra?: Extra }>(), repris = (a: Act, d: Dir, phase: number) => { const k = JSON.stringify([d, phase, a.n, a.fps, a.move, !!a.avec, a.pose(0, d), a.pose(.3, d)]); let s = REPRIS.get(k); if (!s) REPRIS.set(k, (s = joue(a, d, undefined, phase))); return s; };
+export const REPRIS = new Map<string, { sim: HeroSim; extra?: Extra }>(), repris = (a: Act, d: Dir, phase: number) => { const k = JSON.stringify([d, phase, a.n, a.fps, a.move, !!a.avec, a.pose(0, d), a.pose(.3, d)]); let s = REPRIS.get(k); if (!s) REPRIS.set(k, (s = joue(a, d, undefined, phase))); return s; };
 /** L'étoffe ne traverse pas la pierre : elle ressort par la face la plus proche, et le rebord la retient un peu. */
 function appuie(sim: HeroSim, m: Mur) {
   for (const c of [sim.cape, ...sim.tails]) for (let e = 0; e < c.n; e++) { const k = e * 3, p = c.p, prof = -m.y - p[k + 1]!, bas = m.z - p[k + 2]!; if (!c.inv[e] || prof <= 0 || prof >= m.e || bas <= 0) continue; const dos = m.e - prof;
