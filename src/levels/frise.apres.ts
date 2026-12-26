@@ -57,7 +57,7 @@ export function* reveil(f: Frise): Script {
   f.pas = null; w.ambience.shafts = []; w.ambience.sunColor = [0, 0, 0]; w.post.fade = 1; for (const o of [...w.objects]) w.removeObject(o.uid);
 }
 function* marcheVers(f: Frise, x: number): Script {
-  const n = f.nous, s = Math.sign(x - n.x) || 1, fin = MARCHE.vite; let v = 0; n.facing = s as 1 | -1; setAnim(n, 'court', { fondu: .3 });
+  const n = f.nous, s = Math.sign(x - n.x) || 1, fin = MARCHE.vite; let v = 0; if (n.facing !== s) { n.facing = s as 1 | -1; n.allure = 1; setAnim(n, 'fait_demi_tour'); yield .52; } setAnim(n, 'court', { fondu: .3 });
   while ((x - n.x) * s > .5) { v += (Math.min(fin, 10 + Math.abs(x - n.x) * 3.4) - v) * .13; n.x += s * v * PAS; n.allure = Math.max(.5, v / 33); yield 0; }
 }
 

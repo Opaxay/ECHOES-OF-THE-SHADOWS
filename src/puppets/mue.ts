@@ -49,8 +49,8 @@ export class Mue {
     const l: P[] = []; const [e, f] = this.aile(c); for (let j = 0; j < f.length; j++) for (let t = 0; t <= 1; t += 0.09) l.push(entre(e[Math.min(3, j)]!, f[j]!, t), va(entre(e[Math.min(3, j)]!, f[j]!, t), p(0.9, 0.5))); return [l];
   }
   private corne(c: Corps, n: number, t: number): P { const [a, b, d] = CORNES[n]!, k = Math.abs(this.k), q = courbe(a, b, d, t * k), g = this.tete; return dans(c.crane, c.aTete, q.u * g, q.v * g, c.tf); }
-  /** elle tient au dos : quand il se retourne, on la voit de tranche, puis de l'autre bord */
-  private aile(c: Corps): [P[], P[]] { const k = lisse(0, 1, this.k), d = this.dos, f = (o: P) => dans(c.nuque, c.aBuste * 0.7, mel(-3, o.u - d, k), mel(-3, o.v + d * 0.9, k), c.tb); return [EPAULURE.map(f), PENNES.map(f)]; }
+  /** elle tient au dos : quand il se retourne, on la voit de tranche, puis de l'autre bord ; à plat ventre, elle se couche sur lui au lieu de se dresser */
+  private aile(c: Corps): [P[], P[]] { const k = lisse(0, 1, this.k), d = this.dos, f = (o: P) => dans(c.nuque, Math.min(26, c.aBuste * 0.7), mel(-3, o.u - d, k), mel(-3, o.v + d * 0.9, k), c.tb); return [EPAULURE.map(f), PENNES.map(f)]; }
 
   /** à peindre avant la capuche */
   dessous(pl: Plume, c: Corps) {

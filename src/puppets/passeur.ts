@@ -10,7 +10,7 @@ import type { PuppetPose } from '../core/types';
 import { atelier, borne, bruit, lisse, mel, TAU, temps, type Anim, type Cle } from './pose';
 import { chaussure, robe, type Plume } from './plume';
 import { humain } from './humain';
-import { angle, dans, dir, entre, p, REPOS, va, type Corps, type Gabarit, type P } from './squelette';
+import { angle, dans, dir, entre, p, RAD, REPOS, va, type Corps, type Gabarit, type P } from './squelette';
 import type { Instant } from './personnage';
 import { CONTACT } from './contacts';
 import { lacher, tenir } from './appuis';
@@ -163,6 +163,11 @@ const anims: Record<string, Anim> = {
     [0, BOL], [0.22, { t1y: 16.4, t1x: 10.2 }, 'choc'], [0.42, { t1y: 17.6, t1x: 9 }], [0.62, { t1y: 16.4, t1x: 9.8 }, 'choc'], [0.9, { t1y: 18.2, tete: 20 }],
     [1.7, { t1x: 11.6, t1y: 17, a1: 102, bust: 14, tete: 14, t2x: 10.6, t2y: 12.2 }], [2.1, { t1x: 12.8, t1y: 16, a1: 108, bust: 17 }], [2.5, { t1x: 12.8, t1y: 16.2, a1: 92, tete: 10 }], [2.75, { t1x: 12, t1y: 17, a1: 84 }], [3.1, { tete: 14, bust: 14 }], [3.7, { t1x: 9.8, t1y: 19, a1: 134, bust: 6, tete: 22, t2x: 10.2, t2y: 12.6 }], [4.25, { t1x: 9.4, t1y: 17.8, a1: 142 }],
   ], { fondu: 0.6, evts: [{ t: 0.21, nom: 'cuillere' }, { t: 0.61, nom: 'cuillere' }, { t: 4.36, nom: 'cuillere' }] }),
+  // Personne n'a plus besoin de lui ici. Le bol d'abord, sur le bord du lit ; puis la main sur la lampe ; et seulement alors il se lève, avec elle.
+  se_releve_lit: cles(2.8, false, [
+    [0, ARRET], [0.45, { bust: 14, dos: 16, tete: 28, t1x: 12.4, t1y: 12, a1: 120, t2x: 12.4, t2y: 7 }], [0.72, { bust: 20, t1x: 12.8, t1y: 7.6, t2x: 12.8, t2y: 3.4, bol: 1, cuil: 1 }, 'choc'], [0.78, { bol: 0, cuil: 0, c1: 1, c2: 1 }], [1.1, { bust: 24, dos: 16, tete: 24, c1: 0, c2: 0, m1x: 6.6, m1y: -8, m2x: 7, m2y: -6.6, tient: 0, sol: 1, bx: 0.4 }], [1.3, { bust: 27, bx: 0.8 }], [1.5, { sol: 0, tient: 1 }],
+    [2.1, { by: 13.4, bx: 1.4, bust: 12, dos: 12, cou: 8, tete: 14, f1x: 6, f2x: 1, pan: 0 }], [2.8, { by: 14, bx: 2.6, bust: 5, dos: 9, tete: 10, f1x: 6, f2x: 1, m2x: 1.6, m2y: -13 }],
+  ], { fondu: 0.5, plus: (t, q) => { if (t < 2.2) q.hy = mel(16, 31, lisse(1.44, 2.14, t)); } }),
   // Il a entendu. La cuillère reste où elle est.
   cuillere_arret: cles(4, true, [[0, ARRET]], { fondu: 0.22 }),
   // Le plus petit mouvement du jeu. L'épaule part vers ce qui est derrière lui ; rien d'autre ne suit.
@@ -213,12 +218,12 @@ const anims: Record<string, Anim> = {
     [0.95, { bust: -54, dos: -8, bx: -6, by: 9, m1x: 10, m1y: 7, m2x: 11, m2y: 3, f1x: 5, f1y: 9, f2x: 3, f2y: 5, f1a: 30, f2a: 20, tete: -50 }], [1.03, { bust: -84, by: 4.4, bx: -4, f1x: 9, f1y: 7, f2x: 8, f2y: 2, dos: 0, cou: 0, tete: -80, m1x: 3, m1y: 8 }, 'choc'], [1.14, { by: 5.4, bust: -80 }], [1.26, { by: 3.6, bust: -88, f1y: 0, f1x: 10, f2y: 0, f2x: 9, m1x: 5, m1y: -2, m2x: 7, m2y: -3, o1: 0.4, o2: 0.4, tete: -84 }, 'choc'],
     [2.9, { by: 3.6, bust: -88, tete: -84, m1x: 5, m1y: -2 }], [3.3, { tete: -70, cou: 10 }], [4.2, { tete: -58, cou: 16, bust: -84, m1x: 7, m1y: 0 }],
   ], { fondu: 0.18, evts: [{ t: 0.5, nom: 'chute' }, { t: 1.01, nom: 'sol' }] }),
-  // Il se tourne sur le ventre. Ensuite, ramper.
+  // Il se tourne sur le ventre ; les genoux roulent vers nous (`g1` `g2` près de 0), sans quoi ils claqueraient d'un bord à l'autre. Ensuite, ramper.
   se_tourne_ventre: cles(2.1, false, [
-    [0, { by: 3.6, bx: -4, bust: -84, tete: -58, cou: 16, m1x: 7, m1y: 0, f1x: 10, f2x: 9, tient: 0, sol: 1, lx: -30 }], [0.7, { bust: -34, dos: 30, by: 4.4, c2: 1, t2x: 1, t2y: 1, tete: 0, f1x: 6, f2x: 4 }], [1.42, { bust: 40, dos: 20, by: 5, tete: 40, c1: 1, t1x: 9, t1y: 1, f1x: -8, f2x: -10, f1a: -60, f2a: -60 }], [2.1, VENTRE],
+    [0, { by: 3.6, bx: -4, bust: -84, tete: -58, cou: 16, m1x: 7, m1y: 0, f1x: 10, f2x: 9, tient: 0, sol: 1, lx: -30 }], [0.7, { bust: -34, dos: 30, by: 4.4, c2: 1, t2x: 1, t2y: 1, tete: 0, f1x: 6, f2x: 4, g1: 0.1, g2: 0.1 }], [1.42, { bust: 40, dos: 20, by: 5, tete: 40, c1: 1, t1x: 9, t1y: 1, f1x: -8, f2x: -10, f1a: -60, f2a: -60, g1: 0.1, g2: 0.1 }], [2.1, VENTRE],
   ], { fondu: 0.4 }),
   // Un coude, l'autre. Une seule jambe pousse encore.
-  rampe: { duree: RAMPE, boucle: true, vitesse: POUSSE, evts: [{ t: 0.1, nom: 'frotte' }, { t: 0.1 + RAMPE / 2, nom: 'frotte' }], jeu: (t, q) => ramper(t, q, RAMPE, POUSSE, 1) },
+  rampe: { duree: RAMPE, boucle: true, fondu: 0.7, vitesse: POUSSE, evts: [{ t: 0.1, nom: 'frotte' }, { t: 0.1 + RAMPE / 2, nom: 'frotte' }], jeu: (t, q) => ramper(t, q, RAMPE, POUSSE, 1) },
   rampe_faible: { duree: 3.4, boucle: true, fondu: 0.6, vitesse: 2.3, evts: [{ t: 0.1, nom: 'frotte' }], jeu: (t, q) => ramper(t, q, 3.4, 2.3, 0) },
   // Le bras va au bout de lui-même. Les doigts s'ouvrent, puis se reposent. Et c'est tout.
   ne_bouge_plus: cles(4.4, false, [
@@ -234,10 +239,13 @@ const anims: Record<string, Anim> = {
   ], { evts: [{ t: 1.5, nom: 'prend' }], plus: (t, q) => { q.petit = t > 1.52 ? 1 : 0; } }),
   // La tête d'abord. Puis les épaules. Et cette fois, les pieds suivent.
   se_retourne: cles(3.4, false, [[0, { tf: 1 }], [0.5, { tete: 14 }], [1.1, { tf: 1, tete: 10 }], [1.5, { tf: -1, tete: 4 }], [2.1, { bust: -2, dos: 4, by: 13.8 }], [2.12, { tf: -1 }], [2.121, { tf: 1 }], [2.3, { bust: 6, dos: 10 }], [3.4, { bust: 3, dos: 8, tete: 6, by: 14 }]], { fondu: 0.5, tour: 1, evts: [{ t: 2.12, nom: 'tourne' }] }),
+  // Ce n'est pas par là. Il pivote sur place, le poids sur la bonne jambe ; ce qu'il a dans le dos fait le tour avec lui, sans claquer d'un bord à l'autre.
+  fait_demi_tour: cles(0.8, false, [[0, { by: 13.2, bust: -3, dos: 10, tete: 2 }], [0.3, { by: 12.8, bust: 0, tete: 8 }], [0.55, { by: 13.4, bust: 7 }], [0.8, { by: 13.6, bust: 10, dos: 10, tete: 6 }]], { fondu: 0.25, tour: 0.74 }),
   s_agenouille: cles(2.2, false, [
     [0, {}], [0.3, { by: 14.2, bust: 2 }], [0.45, { f2x: -2.2, f2y: 0 }], [0.75, { f2y: 1.2, f2x: -6 }], [0.95, { f2x: -8.2, f2y: 0, f2a: -30 }], [1.3, { by: 8, bust: 12, dos: 10, tete: 12 }, 'choc'], [1.5, { by: 8.6 }], [2.2, GENOU],
   ], { fondu: 0.4, evts: [{ t: 1.28, nom: 'genou' }] }),
-  a_genoux: cles(9, true, [[0, GENOU], [4, { tete: 12, bust: 5 }], [7, { tete: 9 }]]),
+  // La main ne bouge pas : c'est la tête qui va d'elle à lui, et les épaules qui suivent.
+  a_genoux: cles(9, true, [[0, GENOU], [1.5, { tete: 6 }], [2.7, { tete: 21, cou: 12, dos: 11.5, bust: 6 }], [4.5, { tete: 22, dos: 11 }], [5.6, { tete: 3, cou: 6, dos: 8, bust: 4, ep: 0.8 }], [7.6, { tete: 5, ep: 0.4 }]]),
   // Il ne tend rien, il n'avance rien : la main est déjà ouverte. Elle ne se referme qu'après, quand l'autre est bien dedans.
   recoit_main: cles(9, false, [[0, { ...GENOU, vif: 0 }], [3.5, { o1: 0.45, t1y: 12, tete: 10, dos: 9 }], [4.5, { o1: 0.4 }], [5, { o1: 0, t1y: 12.4 }], [5.1, { tete: 12 }], [6.3, { tete: 22, dos: 12, bust: 5 }], [9, { tete: 22, vif: 0 }]], { fondu: 0.6 }),
   se_releve: cles(1.9, false, [[0, GENOU], [0.35, { bust: 20, dos: 14, bx: 1, tete: 10, t1y: 9.6 }], [1.1, { by: 13, bust: 10, f2x: -5, f2a: -20, c1: 0.3 }], [1.3, { f2x: -5, f2y: 0 }], [1.5, { f2x: -3, f2y: 1, sol: 1 }], [1.7, { sol: 0, tient: 1 }], [1.9, { by: 14, bx: 0, bust: 3, dos: 8, cou: 8, tete: 6, c1: 0, f1x: 1.6, f2x: -2.2, f2y: 0, f2a: 0, m2x: 1.6, m2y: -13 }]]),
@@ -296,11 +304,30 @@ const anims: Record<string, Anim> = {
 /** Où il est assis et où pendent ses chevilles, depuis la nuque. En pixels d'enfant : il est le même, quelle que soit la carrure qu'il enjambe. Assez haut pour qu'on compte deux têtes. */
 const juche = (i: Instant) => { const k = 1 / (i.echelle ?? 1); return { siege: p(-6.6 * k, 7.2 * k), pieds: p(2.9 * k, 0.4 * k) }; };
 function mainTenue(q: PuppetPose) { Object.assign(q, { tient: 0, sol: 0, c1: 1, t1x: 7, t1y: 11.6, a1: 130, o1: 0, ep: -0.6 }); }
-/** `deux` 1 : les deux coudes et une jambe ; 0 : un seul bras, et de longs arrêts */
-function ramper(t: number, q: PuppetPose, T: number, v: number, deux: number) {
-  const f = t / T, tenir = (d: number, av: number) => { const u = (f + d) % 1, n = v * T * 0.66; return u < 0.66 ? { x: av - n * u / 0.66, y: 1 } : { x: av - n + n * lisse(0.66, 1, u), y: 1 + 2.2 * Math.sin((u - 0.66) / 0.34 * Math.PI) }; };
-  const a = tenir(0, 16.4), b = deux ? tenir(0.5, 15) : { x: 5, y: 1 }, e = Math.sin(f * TAU * (deux ? 2 : 1) - 0.6), g = lisse(0.1, 0.45, f) * (1 - lisse(0.5, 0.9, f));
-  Object.assign(q, VENTRE, { by: 3 + 0.5 * e, bust: 76 - 4 * e, tete: 44 - (deux ? 4 : 0) * e + (deux ? 0 : 26 * lisse(0.45, 0.62, f) * (1 - lisse(0.86, 1, f))), t1x: a.x, t1y: a.y, t2x: b.x, t2y: b.y, f1x: -17 + 5 * g * deux, f1a: -80 });
+/**
+ * Ramper. Une main va loin devant ; l'épaule passe par-dessus ce coude resté au sol, et la poitrine se soulève ; le bassin suit, un genou ramené sous lui le pousse ;
+ * il retombe sur l'autre avant-bras. L'autre jambe ne fait que traîner. `f` 1 : toute sa force ; 0 : un seul bras, la poitrine qui ne quitte presque plus la pierre, la tête qui retombe entre deux.
+ */
+function ramper(t: number, q: PuppetPose, T: number, v: number, f: 0 | 1) {
+  const D = v * T, ph = t / T, g = HOMME, seul = 1 - f;
+  // le chemin de l'épaule au-dessus du sol : le bras tire, puis la jambe pousse. `la` ramène au repère de la marionnette, qui, lui, avance sans à-coups
+  const va1 = 0.6 + 0.4 * seul, chemin = (u: number) => { const n = Math.floor(u), k = u - n; return D * (n + va1 * lisse(0.04, 0.54 + 0.2 * seul, k) + (1 - va1) * lisse(0.56, 1.02, k)); };
+  const la = (u: number) => u - D * ph, S0 = 3.2, s = S0 + chemin(ph), coude = S0 + 7.2, haut = Math.sqrt(Math.max(9, g.bras ** 2 - (s - coude) ** 2)), bas = lisse(0.56, 0.98, ph);
+  const hs = f ? mel(1 + haut * 0.8, 4.8, bas) : 4.6 + 1.7 * lisse(0.06, 0.4, ph) * (1 - lisse(0.5, 0.74, ph)), leve = f * lisse(0.4, 0.62, ph) * (1 - lisse(0.7, 1, ph)), hb = 3.4 + 3.4 * leve, ep = -1.2, dos = -12 - 8 * lisse(5, 8, hs) + 20 * leve;
+  // le tronc relie les deux : on cherche l'angle qui met l'épaule à sa hauteur
+  const l = g.buste - 2.2 + ep, aplomb = (a: number) => g.reins * Math.cos(a * RAD) + l * Math.cos((a + dos) * RAD); let a = 20, b = 130; for (let n = 0; n < 14; n++) { const m = (a + b) / 2; if (aplomb(m) > hs - hb) a = m; else b = m; }
+  const bx = la(s) - g.reins * Math.sin(a * RAD) - l * Math.sin((a + dos) * RAD);
+  /** la main reste où elle s'est posée de `u0` à `u1`, puis repart d'un cycle ; `loin` : jusqu'où devant l'épaule elle va se poser */
+  const main = (u0: number, u1: number, loin: number) => { const n = Math.floor(ph - u0), k = ph - u0 - n, x = (m: number) => S0 + chemin(u0 + m) + loin, w = lisse(u1 - u0, 1, k); return { x: la(mel(x(n), x(n + 1), w)), y: 1 + 2.4 * Math.sin(w * Math.PI) }; };
+  // un coude ne descend pas sous la pierre : il s'écarte
+  const pli = (o: { x: number; y: number }) => { const dx = o.x - la(s), dy = o.y - hs, d = Math.min(g.bras + g.avant, Math.hypot(dx, dy)), m = (g.bras ** 2 - g.avant ** 2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0.01, g.bras ** 2 - m * m)); return borne((hs + dy / d * m - 1.6) / Math.max(0.1, dx / d * h)); };
+  const m1 = main(0, f ? 0.7 : 0.76, 14.4 - 1.6 * seul), m2 = f ? main(0.52, 1.18, 12) : { x: la(s) + 6, y: 1 };
+  // la bonne jambe : le genou vient sous le bassin, puis le pied pousse et ne bouge plus tant qu'elle n'est pas tendue
+  const TENDUE = 15, plante = -11.4 + chemin(0.62), genou = f * lisse(0.42, 0.62, ph) * (ph < 0.62 ? 1 : 0), pied = ph < 0.62 ? mel(bx - TENDUE, la(plante), genou) : Math.max(la(plante), bx - TENDUE);
+  Object.assign(q, VENTRE, {
+    by: hb / (1 + JAMBES), bx, bust: a, dos, ep, cou: 52 - (a + dos), tete: mel(28, 2, lisse(5, 7.8, hs)) + 10 * leve + seul * (12 + 34 * lisse(0.6, 0.78, ph) * (1 - lisse(0.9, 1, ph))),
+    t1x: m1.x, t1y: m1.y, t2x: m2.x, t2y: m2.y, k1: pli(m1), k2: pli(m2), f1x: pied, f1y: 1.2 * Math.sin(genou * Math.PI), f1a: mel(-150, -76, Math.max(genou, ph < 0.62 ? 0 : lisse(1, 0.94, (bx - pied) / TENDUE))), f2x: bx - TENDUE - 0.6, f2a: -125, g1: 1, g2: 0.4,
+  });
 }
 
 // ───────────────────────── COUPE ─────────────────────────
@@ -323,8 +350,9 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
   robe(pl, c, { hanche: (4.4 + 0.6 * droit) * L, genou: mel(2.7 + 0.7 * droit, 4.6, tas), ourlet: mel((3.6 + 1.4 * droit) * L, 6.1, tas), sol: mel(ras, 1.4, tas), tombe: 0.8 }, lag);
   // assis haut, le manteau retombe derrière lui jusqu'au sol
   if (q.pan! > 0.02) { const s = mel(b.v, ras - 1.4, q.pan!); pl.plein([rein(-6, 1), p(b.u - 7 + lag, s + 0.4), p(b.u - 7.6 + lag, s), p(b.u - 1, s), rein(2, -2)]); }
-  // le haut du corps : c'est l'épaule qui parle, elle monte avec `ep`
-  const haut = [dos(-4, 0.2 + ep * 0.9), dos(3, 0.2 + ep * 0.4), dos(4.4, -1.4 + ep), dos(5, -3.4 + ep * 0.6), rein(4.8, 0), rein(5, -1.6)], bas = [rein(-7, -3), rein(-6.8, 0.6), dos(-6.8, -4.4 + ep * 0.5), dos(-6, -1.6 + ep)];
+  // le haut du corps : c'est l'épaule qui parle, elle monte avec `ep`. À plat ventre, l'étoffe retombe sur les reins : ce coin-là en faisait une boîte
+  const plat = lisse(60, 82, Math.abs(c.aBassin));
+  const haut = [dos(-4, 0.2 + ep * 0.9), dos(3, 0.2 + ep * 0.4), dos(4.4, -1.4 + ep), dos(5, -3.4 + ep * 0.6), rein(4.8, 0), rein(5, -1.6)], bas = [rein(-7 + 3 * plat, -3), rein(-6.8 + 1.6 * plat, 0.6), dos(-6.8 + 0.6 * plat, -4.4 + ep * 0.5), dos(-6, -1.6 + ep)];
   pl.plein([...haut, ...bas]);
   // debout, il tombe des épaules d'un seul pan, trop large, et traîne un peu
   if (droit > 0) {

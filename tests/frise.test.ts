@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { MODELS } from '../src/art/models/index';
+import { silhouette } from '../src/art/voxsprite';
 import type { SfxOpts } from '../src/core/types';
 import { createInput } from '../src/input/input';
 import { STARTS } from '../src/levels/episodes';
@@ -105,7 +106,9 @@ describe('la frise', { timeout: 120_000 }, () => {
   it('ce qu\'on tenait vraiment, dans l\'ordre ; les mains vides restent vides', () => {
     const tete = [408, 246, 0, 0, 1, 300, 230], m = (o: number, yaw: number) => 48 * (o + 1) + yaw, rel = (...l: number[]) => [...tete, ...l.flatMap(q => [400, 220, 0, q])]; const c = OBJETS.indexOf('cage');
     expect(gestes(rel(m(c, 0), m(c, 0), 0, m(c, 3)), 'habit')).toEqual([{ objet: 'cage', flip: 0, yaw: 0, t: .5 }, { objet: 'cage', flip: 0, yaw: 3, t: .25 }]); expect(gestes(rel(0, 0, 0), 'habit')).toEqual([]); expect(gestes(undefined, 'habit')[0]!.objet).toBe('habit');
-    const p = start('dos', { traces: { dos_cour: rel(0, 0, 0) } }); expect(p.jusque(() => p.a('knock').length === 3, 12, p.pousse)).toBe(true); expect(p.w.extraSprites).toHaveLength(0); expect(p.jusque(() => p.a('knock').length === 6, 12, p.pousse)).toBe(true); expect(p.w.extraSprites).toHaveLength(1);
+    const p = start('dos', { traces: { dos_cour: rel(0, 0, 0) } }); expect(p.jusque(() => p.a('knock').length === 3, 12, p.pousse)).toBe(true); expect(p.nous().tenu).toBeUndefined(); expect(p.w.extraSprites).toHaveLength(0);
+    // le tableau d'après n'a pas de relevé : il tient l'objet de secours, le bon, et c'est lui qu'on dessine dans sa main
+    expect(p.jusque(() => p.a('knock').length === 6, 12, p.pousse)).toBe(true); const o = p.nous().tenu!; expect(Array.from({ length: 64 }, (_, i) => silhouette(MODELS[TABLEAUX[1]!.secours]!, i / 4, 0)).map(q => [q.w, q.h])).toContainEqual([o.w, o.h]); expect(o.bits.reduce((t, q) => t + q, 0)).toBeGreaterThan(40);
   });
   it('de dos, jamais deux fois la même image, et de plus en plus court', () => {
     const p = start('dos'), vus = TABLEAUX.map(() => new Set<string>()), duree = TABLEAUX.map(() => 0); expect(p.jusque(p.parti, 40, () => { p.pousse(); const i = PLAN.nuit.x.findIndex(x => Math.abs(p.nous().x - x) < 80), e = p.w.puppets.get('petit'); if (i < 0) return; duree[i]! += 1 / 60; if (e && e.alpha! > .5) vus[i]!.add(e.anim); })).toBe(true);

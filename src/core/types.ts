@@ -137,6 +137,8 @@ export interface BackLayer { image: string; vitesse: number; x: number; y: numbe
 export interface RoomDef {
   id: string; art: RoomArt;
   screens: Screen[]; occluders: Occluder[];
+  /** ce que le décor peint devant nous, en hauteur, et que ni plans ni blocs ne disent : un arc, une poutre. On ne se réveille pas derrière */
+  devant?: { y: number; x0: number; x1: number; z0: number; z1: number }[];
   /** ombres du soleil peintes au sol dans l'image `sun`, en polygones : ce que `World.shade` ne peut pas deviner des blocs. Les dessiner et les lire d'ici, une seule fois */
   shades?: Vec2[][];
   /** polygones au sol infranchissables (coordonnées x,y monde) */

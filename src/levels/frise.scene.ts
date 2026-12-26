@@ -21,7 +21,7 @@ const SOIR: Air = { mur: [.3, .22, .4], sol: [.22, .16, .32], brume: .18 }, TARD
 const { x: SX } = PLAN.soir;
 /** L'air du mur du haut, de gauche à droite. Entre deux souvenirs, il fait noir le temps de quelques pas. */
 const HAUT: [number, Air][] = [[530, PUITS], [680, SOIR], [SX[0] + 170, SOIR], [SX[1] - 10, TARD], [1170, TARD], [1330, EAU], [1600, EAU], [1740, CHEZ], [1860, CHEZ], [1975, NOIR]];
-const NUITS: [number, number][] = [[SX[1] - 34, 34], [1208, 30]];
+const NUITS: [number, number][] = [[SX[1] - 34, 34], [1208, 30], [1582, 34]];
 const mel = (a: Air, b: Air, k: number): Air => ({ mur: a.mur.map((v, i) => v + (b.mur[i]! - v) * k) as RGB, sol: a.sol.map((v, i) => v + (b.sol[i]! - v) * k) as RGB, brume: a.brume + (b.brume - a.brume) * k });
 function airDe(x: number): Air { const i = HAUT.findIndex(([q]) => x < q); if (i === 0) return HAUT[0]![1]; if (i < 0) return HAUT.at(-1)![1]; const [a, p] = HAUT[i - 1]!, [b, q] = HAUT[i]!; return mel(p, q, doux(a, b, x)); }
 
