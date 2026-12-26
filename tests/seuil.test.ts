@@ -117,7 +117,7 @@ describe('le seuil', { timeout: 60_000 }, () => {
 describe('dehors', { timeout: 60_000 }, () => {
   it('ce que l\'oiseau rapporte dépend de ce qu\'on avait gardé, sac vidé ou non', () => {
     const bec = (sac: ItemId[], plus: Record<string, number>) => { const { w, r } = start(dehors(), 'porte', sac, { seuil: 1, ...plus }); expect(w.player.bag).toEqual([null, null, null, null]); r.wait(5); r.walkTo(740, 236, { near: 6, seconds: 60 }); r.wait(3); return w.crowAt?.carrying; };
-    expect(bec([], {})).toBe('cerfvolant'); expect(bec(['cerfvolant'], {})).toBe('balle'); expect(bec([], { garde_cerfvolant: 1 })).toBe('balle'); expect(bec([], { garde_cerfvolant: 1, garde_balle: 1 })).toBe('manteau');
+    expect(bec([], {})).toBe('cerfvolant'); expect(bec(['cerfvolant'], {})).toBe('balle'); expect(bec([], { garde_cerfvolant: 1 })).toBe('balle'); expect(bec([], { garde_cerfvolant: 1, garde_balle: 1 })).toBe('manteau'); expect(bec([], { seuil_paquet: 1, seuil_tete: 1, seuil_tete_x: 740, seuil_tete_y: 218 }), 'le manteau, sans ce qui était dessus').toBe('manteau');
   });
   it('quelqu\'un reste derrière le parapet, et suit des yeux', () => {
     const { w, r } = start(dehors(), 'porte', [], { seuil: 1 }); r.wait(3); r.walkTo(300, 238, { near: 6, seconds: 60 }); expect(r.until(() => !w.puppets.has('mere') && !w.puppets.has('enfant') && w.extraSprites.length === 1, 70)).toBe(true); r.wait(2);

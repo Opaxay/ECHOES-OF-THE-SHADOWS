@@ -45,7 +45,7 @@ export function* va(p: Puppet, x: number, anim = 'marche'): Script {
 /** px entre la joue de la mère et la tranche de la porte : sans eux, le bois lui coupe le visage. Et la force de l'ombre qui est derrière. */
 const ECART = 3, DEHORS = .62;
 /** La porte de ce soir-là, vue par la tranche : ce qu'il y a entre eux. Du bois et ses deux pentures, éclairés comme le mur : peinte en vif, c'était un trait bleu et rouge. */
-const PLANCHE = image(3, PLAN.porte.z1, (x, z) => [15, 16, 57, 58].includes(z) ? { c: [[74, 72, 80], [58, 56, 66], [30, 27, 38]][x] as RGB } : { c: ([[112, 84, 62], (z * 7 + (z >> 3) * 5) % 11 < 3 ? [70, 50, 42] : [82, 60, 48], [40, 28, 34]][x]) as RGB });
+const PLANCHE = image(3, PLAN.porte.z1 - 2, (x, z) => [13, 14, 55, 56].includes(z) ? { c: [[74, 72, 80], [58, 56, 66], [30, 27, 38]][x] as RGB } : { c: ([[112, 84, 62], (z * 7 + (z >> 3) * 5) % 11 < 3 ? [70, 50, 42] : [82, 60, 48], [40, 28, 34]][x]) as RGB });
 /** Un bol qui se renverse vers la droite, par huitièmes de tour : 0 droit, 8 à l'envers. Son milieu est en (6, 5). */
 const BOLS = Array.from({ length: 9 }, (_, i) => { const a = i * Math.PI / 8, c = Math.cos(a), s = Math.sin(a); return souvenir(11, 11, (x, z) => { const u = (x - 5) * c - (z - 5) * s, v = (x - 5) * s + (z - 5) * c; return v > -1.6 && v < 1.6 && Math.abs(u) < (v > -.6 ? 4.6 : 2.6); }); });
 
@@ -165,7 +165,7 @@ export function echos(r: Regie): EchoScene[] {
 
   // ───── la porte ─────
   const porte = scene('E4', 98, ['coups_porte'], PORTE_X, function* ({ w, son, dessin, paraitre }) {
-    r.presente(0); r.porte(90); const m = w.puppet('echo_mere', { kind: 'mere', x: MERE_X - 14, screenId: 'mur', anim: 'pousse_enfant', facing: 1, alpha: 0, fin: true }), e = w.puppet('echo_enfant', { kind: 'enfant', x: MERE_X, screenId: 'mur', anim: 'projete', facing: -1, alpha: 0, fin: true }), planche = dessin(PLANCHE, PORTE_X + ECART); planche.mur = true;
+    r.presente(0); r.porte(90); const m = w.puppet('echo_mere', { kind: 'mere', x: MERE_X - 14, screenId: 'mur', anim: 'pousse_enfant', facing: 1, alpha: 0, fin: true }), e = w.puppet('echo_enfant', { kind: 'enfant', x: MERE_X, screenId: 'mur', anim: 'projete', facing: -1, alpha: 0, fin: true }), planche = dessin(PLANCHE, PORTE_X + ECART, 2); planche.mur = true;
     son('door_open', PORTE_X, .45, 1.2); w.run(pendant(.8, k => { r.jour(1 + .3 * k); })); yield* paraitre(1.1, m, e); yield* jusqua(m, 'pousse'); son('step_cloth', e.x, .9, .9); yield .58;
     // il est dehors avant d'avoir compris. Leurs mains sont encore tendues.
     joue(m, 'referme'); yield 1.3; w.run(pendant(.42, k => { r.porte(90 * (1 - k * k)); if (k > .6) e.alpha = 0; })); yield* jusqua(m, 'claque'); son('plank_fall', PORTE_X, .9, .7); son('knock', PORTE_X, .9, .55); w.camera.shake(2, .2); r.jour(1); r.musique('silence', 6); w.run(pendant(.15, k => { planche.alpha = k; }));
