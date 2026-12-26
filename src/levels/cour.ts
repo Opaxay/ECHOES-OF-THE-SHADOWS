@@ -34,7 +34,7 @@ const OMBRE_B = { dx: (D.y - P.panneaux.y) * SOLEIL.x / SOLEIL.y, z: (D.y - P.pa
 const HAUBAN = [P.mat.x + 5 - P.taquet.x, P.taquet.y - 9 - (P.mat.y - D.z1)] as const;
 /** La toile est amarrée au mât par deux bouts : leurs hauteurs, leur longueur, px. Elle tombée, ils pendent le long du bois. */
 const AMARRES = { z: [112, 26], long: P.mat.x - 3 - D.x1 } as const;
-const FLAIR = 130, /** tant qu'on n'a pas quitté l'entrée, sa ronde s'arrête avant de sentir la flamme de celui qui ne fait que regarder */ SEUIL = { x: 72, ronde: 186 }, CADRE = { x: 500, y: 165 }, SOUVIENT = 2.8;
+const FLAIR = 130, COURT = 72, /** tant qu'on n'a pas quitté l'entrée, sa ronde s'arrête avant de sentir la flamme de celui qui ne fait que regarder */ SEUIL = { x: 72, ronde: 186 }, CADRE = { x: 500, y: 165 }, SOUVIENT = 2.8;
 /** L'enseigne au vent, et la distance de son milieu au mur qui la porte. */
 const E = P.enseigne, AU_MUR = E.x - P.ouest.x1;
 /** Une ombre de plus en plus humaine, en part de ce qu'il faudrait pour qu'elle y croie : à partir d'où elle lève la tête, puis vient à la vitre. */
@@ -418,7 +418,7 @@ export default function cour(): Level {
       chercher(); guetter(dt); prises(); regarder(); if (peur > 0 && !w.inEcho && (peur -= dt) <= 0) { son('shutter_open', { x: 640, y: P.nord }, .35); fermer(false, .5); rue.rassure(); }
       souvenirs[0].r = tendu ? 118 : 0; souvenirs[1].r = f.cour_E1 ? 78 : 0;
       // près de sa lampe, la nôtre ne se remarque pas ; en plein soleil, aucune flamme ne chauffe
-      if (sourd > 0 && !w.inEcho && (sourd -= dt) <= 0 && v && ecart(v.pos, p.pos) > 150) w.noise(p.pos, 520);
+      if (sourd > 0 && !w.inEcho && (sourd -= dt) <= 0 && v && ecart(v.pos, p.pos) > 150) w.noise({ x: p.pos.x + Math.sign(v.pos.x - p.pos.x) * COURT, y: p.pos.y }, 520); // il s'arrête un peu avant : sous la cape, sans bouger, on n'est pas trouvé
       if (v && p.pos.x > SEUIL.x) v.path[0]!.x = S.ronde0!.x;
       if (v) { v.heat = occupe || sourd > 0 || (!tendu && p.pos.x > 350) ? 0 : eclat > .5 && ecart(p.pos, L) < 100 ? 62 : FLAIR; v.hearing = occupe || sourd > 0 ? 0 : 100; }
       if (!tendu && !occupe && p.pos.y < P.nord + 13 && Math.abs(p.pos.x - S.sortie!.x) < 20) { occupe = true; w.run(sortirAvecElle(w, () => w.goto('arche', 'start'), f => { regard = f; }, S.sortie!.x)); }
