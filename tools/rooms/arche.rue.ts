@@ -4,6 +4,7 @@ import type { Maison } from '../../src/levels/arche.room';
 import { RAMPS, hex, ramp } from '../paint/kit';
 import type { Mat, Rng } from '../paint/kit';
 import { M } from './arche.fresque';
+import { avertir } from './arche.tags';
 import { Deco, R2, fbm, grain, noise, rng, smooth } from './seuil.brushes';
 
 const P = PLAN, A = P.arche, V = P.passage, FIN = 1200;
@@ -152,5 +153,5 @@ function dernier(d: Deco) { // près de la dernière porte : un clou, une pierre
   d.face(344, 0, P.ouest, 0, 230, M.moellon, (x, z) => ({ t: (z % 11 === 0 || (x + (z / 11 | 0) * 9) % 20 === 0 ? .12 : .32) + (fbm(x * .2, z * .2, 4) - .5) * .24, nx: x === P.ouest - 1 ? .7 : 0 }));
 }
 export function rue(d: Deco) {
-  const R = rng(515); chaussee(d, R); MAISONS.forEach((m, i) => facade(d, m, R, 20 + i * 11)); arche(d, R); trouees(d); enseignes(d); paumes(d); dernier(d);
+  const R = rng(515); chaussee(d, R); MAISONS.forEach((m, i) => facade(d, m, R, 20 + i * 11)); arche(d, R); trouees(d); enseignes(d); paumes(d); dernier(d); avertir(d);
 }

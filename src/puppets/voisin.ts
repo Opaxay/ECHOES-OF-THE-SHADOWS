@@ -101,6 +101,10 @@ const anims: Record<string, Anim> = {
     [5, { plie: 0.64, pen: 49, px: -4.7, voute: 4 }], [5.44, { plie: 0.33, px: -3.6, pen: 35 }], [5.66, { plie: 0.29, pen: 32, px: -3.3, voute: 3.4 }], [5.76, { appui: 1, gw: 0, gx: -2, gy: -11 }], [6.1, { gw: 1, gx: -4.6, gy: -11.4 }], [6.24, { appui: 0 }], [6.34, { plie: 0, pen: -2.4, px: 1, voute: 0.6, pitch: 0.24, py: 0.9 }],
     [6.3, { at: 74, ab: 74, ah: 76, f1a: 82, genoux: 1 }], [6.5, { aj: 78, am: 74, gw: 1 }], [6.64, { f1a: 0 }], [6.7, { f2a: 82 }], [6.8, { at: 0 }], [6.98, { f2a: 0, ab: 0, ah: 0 }], [7.2, { aj: 0, am: 0, gw: 0, voute: 0, pen: 0, px: 0, py: 0, ty: -0.3, genoux: 0, pitch: 0.34 }],
   ], { fondu: 0.6, evts: [{ t: 4, nom: 'pose' }] })),
+  // Tournée vers quelqu'un, les mains l'une dans l'autre.
+  de_cote: cles(9, true, [[0, { ...COTE, voute: 1.6, pitch: 0.3, ty: -0.4, gw: 1, gx: 3, gy: -10, dw: 1, dx: 4, dy: -10.4, od: 0 }], [3.6, { pitch: 0.24, px: 0.5 }], [6, { pitch: 0.34, px: -0.3 }]], { fondu: 0.6 }),
+  // Elle se penche, elle lui prend les deux mains, elle les abaisse, et ne les lâche pas.
+  prend_mains: cles(6, false, [[0, { ...COTE, voute: 1.6, pitch: 0.3, ty: -0.4, gw: 1, gx: 3, gy: -10, dw: 1, dx: 4, dy: -10.4, od: 0 }], [0.5, { pen: 5, gy: -8, dy: -8.4 }], [1.3, { gx: 13.4, gy: -11, dx: 14.4, dy: -10.6, od: 0.5, pen: 12, voute: 3.4, px: 1.6, pitch: 0.5 }], [1.7, { od: 0 }], [2.6, { gy: -14, dy: -13.6, pen: 14, pitch: 0.6 }], [4.4, { pitch: 0.5 }], [6, { gx: 13.4, gy: -14, dx: 14.4, dy: -13.6, od: 0, pen: 14, voute: 3.4, px: 1.6, pitch: 0.56 }]], { fondu: 0.5, evts: [{ t: 1.4, nom: 'prend' }] }),
   // Un seul coup, donné du poignet. Il écoute la note, puis il la reprend contre lui.
   sonne: cles(3, false, [
     [0, { clochette: 0, ca: 0, dw: 1, dx: -5, dy: -9, pitch: 0.3, coude: 0 }], [0.16, { clochette: 1 }], [0.2, { py: -0.6, dx: -4, dy: -9 }], [0.36, { coude: -1 }], [0.6, { dx: 7.8, dy: 9.6, ca: 22, py: 1.8, pen: -3, yaw: 0.5, pitch: -0.1 }], [0.68, { ca: 26, dy: 10.0 }], [0.8, { dx: 9.4, dy: 7.2, ca: -46 }, 'choc'], [0.98, { ca: 14, dx: 9.0 }], [1.14, { ca: -10 }], [1.3, { ca: 4 }], [1.46, { ca: 0, dy: 7.6, dx: 9.0 }],

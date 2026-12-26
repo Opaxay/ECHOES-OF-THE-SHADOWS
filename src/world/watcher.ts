@@ -11,6 +11,7 @@ import { swing } from './feet';
 import { clamp, damp, dist } from './geom';
 import { LANTERN } from './lantern';
 import { Nav } from './nav';
+import { note } from './oiseau';
 import { SPEED } from './player';
 import type { GameWorld } from './index';
 
@@ -75,7 +76,7 @@ export class Watchers {
     for (const v of [...w.watchers]) {
       const pris = w.inSnuff, b = this.brain(v); b.prev = { ...v.pos }; b.t += slow; const was = v.animTime; v.animTime += slow;
       if (v.state !== 'script' && !w.inSnuff) {
-        for (const [at, what] of MARKS[v.anim] ?? []) if (was < at && v.animTime >= at) { if (what === 'toll') w.sfx('watcher_toll', v.pos, { gain: v.anim === 'wake' ? .7 : .8 }); else this.footfall(v, false, { at: v.pos, kind: 'stride' }); }
+        for (const [at, what] of MARKS[v.anim] ?? []) if (was < at && v.animTime >= at) { if (what === 'toll') { w.sfx('watcher_toll', v.pos, { gain: v.anim === 'wake' ? .7 : .8 }); if (v.oiseau) note(w, v.pos); } else this.footfall(v, false, { at: v.pos, kind: 'stride' }); }
         b.gaze = null; this.think(v, b, slow);
       }
       // pendant l'arrêt sur image il garde son geste : c'est `shift` qui le bouge
