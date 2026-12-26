@@ -41,6 +41,7 @@ import type { CharId, CharSet } from '../art/chars';
 import type { Shed } from '../world/index';
 import { VIEW_H, VIEW_W } from '../core/types';
 import { ACTIONS, type GameInput } from '../input/input';
+import { Passe } from '../input/passe';
 import { bayer, Buf, clamp, easeOut, hex, INK, IVORY, smooth } from './gfx';
 import { DISPLAY, drawText, TEXT, textWidth } from './font';
 import { Hud } from './hud';
@@ -83,6 +84,8 @@ export interface UI {
   openTitle(o: { canContinue: boolean; /** un par épisode écrit : déjà atteint ? */ chapters?: readonly boolean[]; /** un par épisode : laissé en route ? */ enRoute?: readonly boolean[] }): void;
   /** décors dont l'accueil aura besoin : à charger avant openTitle */
   titleArt(): RoomArt[];
+  /** tout ce que l'accueil montrera : à dessiner une fois sous le noir du lancement (Renderer.roder), après titleArt() */
+  titleTrial(chapters: number): Scene[];
   updateTitle(dt: number): TitleChoice | null;
   /** ce que le moteur doit peindre derrière l'accueil ; null quand un menu couvre tout */
   titleScene(): Scene | null;
@@ -163,10 +166,13 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
   if (again) for (const g of ['pointerdown', 'keydown']) window.addEventListener(g, back);
   // le navigateur n'autorise le son qu'après un geste : on insiste jusqu'à ce qu'il accepte
   // à la manette, aucun évènement du navigateur : c'est à nous de le demander. Et l'écran titre attend ce premier geste, pour que la musique soit là dès le menu.
-  let begun = false, awake = false;
-  const gestures = ['pointerdown', 'keydown'] as const, wake = () => { begun = true; if (!awake) audio.unlock().then(() => { awake = true; gestures.forEach(g => window.removeEventListener(g, wake)); }, () => { /* au prochain geste */ }); };
+  // Dans le programme Windows, le son est permis d'avance : rien n'attend.
+  let begun = 'bureau' in window, awake = false;
+  const gestures = ['pointerdown', 'pointerup', 'keydown'] as const, ouvrir = () => audio.unlock().then(() => { begun = awake = true; gestures.forEach(g => window.removeEventListener(g, wake)); }, () => { /* au prochain geste */ });
+  // Échap ne vaut pas un geste pour le navigateur : le son resterait fermé, on attend le suivant
+  const wake = (e?: Event) => { if (awake || (e && navigator.userActivation?.hasBeenActive === false)) return; const attendait = !begun; begun = true; void ouvrir().then(() => { if (attendait) audio.sfx('ui_ok'); }); };
   const padWake = () => { if (!awake && input.device === 'pad' && ACTIONS.some(a => input.pressed(a))) wake(); };
-  gestures.forEach(g => window.addEventListener(g, wake));
+  gestures.forEach(g => window.addEventListener(g, wake)); void ouvrir();
   /** n'importe quelle touche, même une qui ne sert à rien dans le jeu */
   let touche = false; for (const g of gestures) window.addEventListener(g, () => { touche = true; });
   apply();
@@ -188,7 +194,13 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
 
   // ───── écran titre ─────
   const accueil = new Accueil(chars ?? null), enseigne = new Enseigne();
-  let scene: Accueil | null = null, items: Key[] = [], sel = 0, leaving: TitleChoice | null = null, dark = 0, struck = false, waiting = true;
+  let scene: Accueil | null = null, items: Key[] = [], sel = 0, leaving: TitleChoice | null = null, dark = 0, struck = false;
+  /** l'arrivée ne se joue en entier qu'au lancement ; on ne la passe qu'en gardant Échap, et si on l'a déjà vue */
+  let premiere = true, passe: Passe | null = null;
+  /** le navigateur garde le son fermé jusqu'à un geste : l'arrivée l'attend, dans le noir, au lieu de se jouer muette ; `attente` : depuis quand */
+  let waiting = true, attente = 0;
+  /** la ligne sous la souris s'allume sans attendre qu'elle bouge : à l'instant où les lignes se montrent, et si c'est elle qui sert */
+  let neuf = true, aSouris = true;
   /** la braise qui marque la ligne choisie : elle glisse d'une ligne à l'autre */
   const braise = { x: MENU.x, y: MENU.y, k: 0 };
   // six lignes : on serre un peu
@@ -215,12 +227,14 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
 
     openTitle({ canContinue, chapters: list = [], enRoute: laisses = [] }) {
       registre = null; chapters = list; enRoute = laisses; Object.assign(liste, { on: false, k: 0, n: Math.max(0, list.lastIndexOf(true)), back: false }); accueil.chapitres = list.length;
-      accueil.dos = fini === '2'; coups.rendre(); coups.reset(); cache(false); scene = accueil; scene.reset(begun); items = [...(canContinue ? ['continue' as const] : []), 'new', ...(list.length > 1 ? ['chapters' as const] : []), 'options', 'credits', 'quit']; sel = fini === '1' ? items.length - 1 : 0; leaving = null; dark = 0; struck = false; waiting = !begun; end = null; screen = 'title';
+      accueil.dos = fini === '2'; coups.rendre(); coups.reset(); cache(false); scene = accueil; scene.reset(!premiere); passe = premiere ? new Passe(input, 'accueil') : null; items = [...(canContinue ? ['continue' as const] : []), 'new', ...(list.length > 1 ? ['chapters' as const] : []), 'options', 'credits', 'quit']; sel = fini === '1' ? items.length - 1 : 0; leaving = null; dark = 0; struck = false; waiting = premiere && !begun; attente = 0; premiere = false; neuf = true; end = null; screen = 'title';
       menus.close(); menus.warm(); hud.forget(); stale = true; braise.x = MENU.x; braise.y = rowY(sel); braise.k = 0; audio.music('menu', 1.5); audio.tension(0); audio.echo(0);
     },
     titleArt: () => fini === '1' ? [DOS.art, ACCUEIL.art] : [fini === '2' ? DOS.art : ACCUEIL.art],
+    titleTrial: n => { accueil.dos = fini === '2'; accueil.chapitres = n; return accueil.repetition(); },
     updateTitle(dt) {
       if (!scene) return null; const s = scene, p = input.pointer; stale = true; padWake(); s.reduceFlash = options.reduceFlash;
+      if (waiting) { attente += dt; if (begun) { waiting = false; input.clear(); } return null; }
       const any = p.moved || p.click || input.device === 'pad' && Math.hypot(input.move.x, input.move.y) > .3 || (['confirm', 'cancel', 'up', 'down', 'pause', 'left', 'right'] as const).some(a => input.pressed(a));
       s.update(dt, p.moved && !menus.open && !leaving ? p : null, any);
       if (coups.t >= 0) { const rouvrir = coups.update(dt, touche || ACTIONS.some(a => input.pressed(a))); touche = false; if (rouvrir) { ui.openTitle({ canContinue: items.includes('continue'), chapters, enRoute }); input.clear(); } return null; }
@@ -233,35 +247,36 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
         if (c === 'new') { hud.learned.clear(); journal.known.clear(); known = 0; remember(); }
         leaving = null; screen = null; scene = null; input.clear(); journal.warm(); return c;
       }
-      // l'arrivée se laisse regarder, ou se passe d'un geste ; ce premier geste allume la lanterne
-      const lit = () => { if (struck) return; struck = true; s.passer(); s.allumer(); if (!s.dos) audio.sfx('lantern_light', { gain: 1.2 }); audio.sfx('title_hit', { gain: s.dos ? .5 : .8 }); };
-      if (waiting) { if (begun) { waiting = false; lit(); input.clear(); } return null; }
-      if (!struck) { if (s.time > .7 || (any && !p.moved)) lit(); return null; }
+      // l'arrivée se regarde ; en bas, la lanterne s'allume seule et le menu est là
+      if (!struck) { if (passe?.update(dt)) s.passer(); if (!s.arrive) return null; struck = true; passe?.retenir(); s.allumer(); if (!s.dos) audio.sfx('lantern_light', { gain: 1.2 }); audio.sfx('title_hit', { gain: s.dos ? .5 : .8 }); } else passe?.update(dt);
 
       braise.k = Math.min(1, braise.k + dt / .5);
       liste.k = clamp(liste.k + (liste.on ? dt : -dt) / .24);
+      if (p.moved || p.click || p.back) aSouris = true; else if (ACTIONS.some(a => input.pressed(a))) aSouris = false;
       if (menus.open) { const r = menus.update(dt); if (r === 'yes' || r === 'debut') { menus.close(); leave(asked); } else if (r === 'ici' && typeof asked === 'object') { menus.close(); leave({ ...asked, enRoute: true }); } else if (r === 'no') menus.close(); }
       else if (liste.on) { menus.update(dt); choisir(p); }
       else {
         menus.update(dt); const n = items.length, step = (input.pressed('down') ? 1 : 0) - (input.pressed('up') ? 1 : 0); let hit = -1;
-        if (p.moved || p.click) items.forEach((it, i) => { if (p.x >= MENU.x - 16 && p.x < MENU.x + Math.max(96, textWidth(TEXT, T(it)) + 10) && p.y >= rowY(i) - 4 && p.y < rowY(i + 1) - 4) hit = i; });
+        if (p.moved || p.click || (neuf && aSouris)) items.forEach((it, i) => { if (p.x >= MENU.x - 16 && p.x < MENU.x + Math.max(96, textWidth(TEXT, T(it)) + 10) && p.y >= rowY(i) - 4 && p.y < rowY(i + 1) - 4) hit = i; });
         if (step) { sel = (sel + step + n) % n; audio.sfx('ui_move'); } else if (hit >= 0 && hit !== sel) { sel = hit; audio.sfx('ui_move', { gain: .6 }); }
-        const ok = input.pressed('confirm') || (p.click && hit === sel); if (fini === '1') { if (coups.veille(dt, any, ok)) { s.partir('nuit'); cache(true); } }
+        // une ligne encore invisible ne répond pas : ce clic-là était pour l'arrivée
+        neuf = false; const ok = (input.pressed('confirm') || (p.click && hit === sel)) && braise.k > .12 + .12 * sel; if (fini === '1') { if (coups.veille(dt, any, ok)) { s.partir('nuit'); cache(true); } }
         else if (ok) {
           const k = items[sel]!; if (k === 'options' || k === 'credits') { audio.sfx('ui_ok'); menus.push(k); } else if (k === 'chapters') { audio.sfx('ui_ok'); liste.on = true; liste.back = false; } else if (k === 'new' && items.includes('continue')) ask('overwrite', 'new'); else leave(k as TitleChoice);
         }
       }
-      s.montrer(items[sel] as Acte); s.choix = liste.on && !liste.back ? liste.n : null;
+      if (menus.open || liste.on) neuf = true; s.montrer(items[sel] as Acte); s.choix = liste.on && !liste.back ? liste.n : null;
       const num = liste.on && !liste.back ? numeros()[liste.n]! : null, bx = num ? num.x + (num.w >> 1) + 9 : MENU.x, by = !liste.on ? rowY(sel) : num ? NUM - 11 : RETOUR, q = Math.min(1, dt * 16); braise.x += (bx - braise.x) * q; braise.y += (by - braise.y) * q; return null;
     },
-    titleScene() { return scene && !coups.noir && !(menus.open && menus.full) ? scene.scene() : null; },
+    titleScene() { return scene && !waiting && !coups.noir && !(menus.open && menus.full) ? scene.scene() : null; },
     drawTitle() {
       const s = scene; if (!s || !stale) return; if (coups.noir) { buf.clear(NOIR); flush(); return; } if (menus.open && menus.full) { menus.draw(buf, true); flush(); return; }
       buf.clear(); const f = s.flamme, out = coups.t >= 0 ? clamp(1 - coups.t / 1.2) : leaving ? clamp(1 - dark * (leaving === 'quit' ? 3.6 : 1.9)) : 1;
       enseigne.draw(buf, TITRE.x, TITRE.y + Math.round((1 - smooth(.35, 1, s.intro)) * 14), s.time, smooth(.45, .95, s.intro) * out, f, s.choc);
       const line = (font: typeof TEXT, text: string, x: number, y: number, col: number, k: number) => { if (k <= 0) return; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]] as const) drawText(buf, font, text, x + dx, y + dy, INK, { k: k * .8 }); drawText(buf, font, text, x, y, col, { k }); };
-      if (waiting) line(TEXT, T('begin'), TITRE.x + 1, MENU.y, IVORY, smooth(.9, 1, s.intro) * out * (.82 + .18 * Math.sin(s.time * 2.4)));
-      else {
+      // avant le premier geste : du noir, une braise qui vit, et de quoi savoir que rien n'a commencé. Le geste fait, elles s'effacent dans le ciel qui s'ouvre
+      const seuil = waiting ? smooth(.25, .9, attente) : attente > 0 ? smooth(.45, 0, s.time) : 0; if (seuil > 0) { if (waiting) buf.clear(NOIR); flammeche(buf, 240, 139, attente + s.time, seuil); drawText(buf, TEXT, T('begin'), 240, 158, IVORY, { align: 'center', k: seuil * (.8 + .2 * Math.cos((attente + s.time) * 2.4)) }); if (waiting) { flush(); return; } }
+      if (!struck) { if (passe) dessinePasse(buf, passe, input, options.pad); } else {
         const L = liste, cede = 1 - smooth(0, .6, L.k), vient = smooth(.4, 1, L.k) * out;
         items.forEach((it, i) => { const hot = i === sel, a = smooth(.12 * i, .5 + .12 * i, braise.k) * out * cede; line(TEXT, T(it), MENU.x + (hot ? 3 : 0) - Math.round((1 - a) * 8), rowY(i), hot ? IVORY : hex('a08c98'), a); });
         if (vient > 0) {
@@ -269,7 +284,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
           line(TEXT, T('chapters'), MENU.x, MENU.y, hex('a08c98'), vient); line(TEXT, T('back'), MENU.x + (L.back ? 3 : 0), RETOUR, L.back ? IVORY : hex('a08c98'), vient);
           numeros().forEach((q, i) => { const hot = i === L.n && !L.back; line(DISPLAY, ROMAN[i]!, q.x, NUM, chapters[i] ? hot ? IVORY : hex('b89a90') : hex(hot ? '947a90' : '62506a'), vient); });
         }
-        flammeche(buf, Math.round(braise.x) - 9, Math.round(braise.y) + 9, s.time, braise.k * out);
+        flammeche(buf, Math.round(braise.x) - 9, Math.round(braise.y) + 9, s.time, braise.k * out); if (passe) dessinePasse(buf, passe, input, options.pad);
       }
       if (menus.visible) menus.draw(buf, true);
       flush();

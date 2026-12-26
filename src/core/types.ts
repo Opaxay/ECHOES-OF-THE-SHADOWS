@@ -296,6 +296,8 @@ export interface Renderer {
   resize(cssW: number, cssH: number, dpr: number): void;
   /** `ms` depuis l'image précédente, à chaque image jouée en vrai : si elles tardent durablement le rendu s'allège sans que ça se voie (src/render/allure.ts). Jamais appelé, il reste entier */
   pace(ms: number): void;
+  /** au lancement, dessine une fois tout ce qui va servir (des scènes fondues au noir), puis choisit le palier que cette carte tient : la première image visible est déjà fluide */
+  roder(scenes: readonly Scene[]): Promise<void>;
   /** relevé : temps moyens en ms (entre deux images ; sur la carte, 0 si inconnu), palier d'allègement 0..3, nom de la carte */
   readonly measure: { frame: number; gpu: number; level: number; card: string };
   /** convertit une position de la souris (px CSS relatifs au canvas) en px internes 480x270 */
@@ -399,10 +401,13 @@ export interface Silence { depth: number; fade: number; keep?: readonly (SfxId |
 export interface SilenceZone extends Silence { id: string; rect: Rect; back: number; once?: boolean; after?: number }
 export interface SfxOpts { /** surface touchée : un objet posé ou lâché sonne aussi selon elle */ on?: FloorMat; x?: number; y?: number; gain?: number; rate?: number; delay?: number; /** prises permises (1..n), quand elles n'ont pas toutes la même humeur : mother_voice 1-2 tendre, 3-4 inquiète, 5-6 suppliante */ takes?: readonly number[]; /** tel quel, contre l'oreille : ni salle, ni souvenir, ni distance ; aucun silence voulu ne le retient */ dry?: boolean; /** `note` seulement, et posée quelque part : la boussole. Une seconde voix à `beat` Hz de la première ; 0 = à l'unisson */ beat?: number; /** objet manipulé : item_take, item_put, item_rotate, item_flip sonnent selon sa matière */ of?: ItemId | PropId }
 export interface AudioEngine {
-  unlock(): Promise<void>;     // au premier geste du joueur
+  /** demande au son de sortir : au lancement, puis au premier geste du joueur. La promesse ne finit que lorsqu'il sort (ou qu'il n'y en aura pas) */
+  unlock(): Promise<void>;
+  /** le son sort vraiment ; absent : moteur muet */
+  readonly sonne?: boolean;
   music(id: MusicId, fade?: number): void;
-  /** prépare un morceau (chargé, décodé) sans le jouer, pour qu'il parte à l'instant où on le demandera */
-  musicReady?(id: MusicId): void;
+  /** prépare un morceau (chargé, décodé) sans le jouer, pour qu'il parte à l'instant où on le demandera ; la promesse finit quand il est prêt */
+  musicReady?(id: MusicId): Promise<void> | void;
   /** secondes écoulées dans le morceau en cours, null si rien ne sonne */
   musicTime?(): number | null;
   /** morceau à couplets : quitte le couplet en cours pour le couplet `n` (0 au départ) à la fin de la phrase qui sonne. Sans effet sur les autres morceaux */

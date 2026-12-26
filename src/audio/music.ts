@@ -1,7 +1,7 @@
 /** MUSIQUE : une platine par morceau, fondus croisés, boucles cachées, et la couche de poursuite. */
 import type { MusicId } from '../core/types';
 import { clamp, db, glide, type Graph } from './graph';
-import { url } from './loader';
+import { PACKED, url } from './loader';
 import { TRACKS, type Track } from './tracks';
 
 /** dB au-dessus du niveau d'écoute commun : l'ambiance s'est faite discrète, la musique porte le lieu */
@@ -22,17 +22,17 @@ const PLEINS = 2;
  */
 class Deck {
   readonly out: GainNode; idle = 0; private on = false; private bend = 1; private fade = 0; private level = 0;
-  private src: AudioBufferSourceNode | null = null; private buffer: AudioBuffer | null = null; private loading = false; private ride: GainNode; private shelf: BiquadFilterNode; private curve: Float32Array | null = null; private at = 0; private began = 0; private loop = 1; private held = false; /** le robinet de la source en cours ; fin du fondu d'entrée, ce qu'il en reste pendant une pause */ private tap: GainNode | null = null; private rise = 0; private left: number | null = null;
+  private src: AudioBufferSourceNode | null = null; private buffer: AudioBuffer | null = null; private loading: Promise<void> | null = null; private ride: GainNode; private shelf: BiquadFilterNode; private curve: Float32Array | null = null; private at = 0; private began = 0; private loop = 1; private held = false; /** le robinet de la source en cours ; fin du fondu d'entrée, ce qu'il en reste pendant une pause */ private tap: GainNode | null = null; private rise = 0; private left: number | null = null;
   /** morceau à couplets : les phrases lancées (la dernière peut attendre son heure), l'heure de la suivante, et où reprendre après un silence */
   private row: (Tour & { src: AudioBufferSourceNode; /** seconde de la phrase où l'on était à l'instant `from` */ off: number; from: number })[] = []; private due = 0; private mark: Tour & { off: number } | null = null; /** couplet demandé */ part = 0;
   constructor(private g: Graph, public track: Track) { this.out = g.ctx.createGain(); this.out.gain.value = 0; this.out.connect(track.past ? g.musicPast : g.music.in); this.ride = g.ctx.createGain(); this.shelf = g.ctx.createBiquadFilter(); this.shelf.type = 'lowshelf'; this.shelf.frequency.value = track.thump?.below ?? 200; this.shelf.gain.value = track.thump?.rest ?? 0; this.ride.connect(this.shelf).connect(this.out); void this.load(); }
-  private async load() {
-    if (this.loading || this.buffer) return; this.loading = true;
-    // l'ogg d'abord ; un navigateur qui ne le décode pas (Safari ancien) prend le mp3 du même nom
-    for (const f of new Set([this.track.file, this.track.file.replace(/\.ogg$/, '.mp3')])) try {
+  private load(): Promise<void> { return this.buffer ? Promise.resolve() : this.loading ??= this.prendre(); }
+  private async prendre() {
+    // l'ogg d'abord ; un navigateur qui ne le décode pas (Safari ancien) prend le mp3 du même nom, seul livré dans la version construite
+    const mp3 = this.track.file.replace(/\.ogg$/, '.mp3'); for (const f of PACKED ? [mp3] : new Set([this.track.file, mp3])) try {
       const r = await fetch(url(f)); if (!r.ok) continue; this.buffer = await this.g.ctx.decodeAudioData(await r.arrayBuffer()); break;
     } catch { /* format refusé ou réseau coupé : au suivant, sinon musique muette */ }
-    this.loading = false; this.loop = this.track.exact ?? this.buffer?.duration ?? 1; if (this.track.even && this.buffer) this.curve = evenness(this.buffer, this.track.even); if (!this.on) return;
+    this.loading = null; this.loop = this.track.exact ?? this.buffer?.duration ?? 1; if (this.track.even && this.buffer) this.curve = evenness(this.buffer, this.track.even); if (!this.on) return;
     // arrivé après coup : le fondu d'entrée repart avec lui, sinon il éclaterait en plein niveau
     this.play(); const g = this.out.gain, t = this.g.now; g.cancelScheduledValues(t); g.setValueAtTime(0, t); if (this.idle === 0) { glide(g, this.level, Math.max(.4, this.fade), t); this.rise = t + Math.max(.4, this.fade); }
   }
@@ -80,7 +80,7 @@ class Deck {
   get size() { return this.buffer ? this.buffer.length * this.buffer.numberOfChannels * 4 : 0; }
   get rested() { return !this.on; }
   free() { this.buffer = null; }
-  warm() { void this.load(); }
+  warm() { return this.load(); }
   update(dt: number, bend: number, tension: number) {
     if (this.on && this.track.thump) this.shelf.gain.setTargetAtTime(this.track.thump.rest - 17 * clamp(tension / .25, 0, 1), this.g.now, .35);
     if (this.on && this.curve) this.ride.gain.setTargetAtTime(this.curve[Math.floor(this.time ?? 0) % this.curve.length]!, this.g.now, .4);
@@ -124,14 +124,14 @@ export class Music {
   }
 
   /** le morceau d'un lieu où l'on entre se prépare avant d'être demandé */
-  expect(id: MusicId) { const t = id === 'silence' ? null : TRACKS[id]; if (t) { this.next = this.deck(t); this.next.warm(); } }
+  expect(id: MusicId): Promise<void> { const t = id === 'silence' ? null : TRACKS[id]; if (!t) return Promise.resolve(); this.next = this.deck(t); return this.next.warm(); }
 
   play(id: MusicId, fade = 2) {
     if (id === 'silence') { this.now?.down(fade); this.last = this.now ?? this.last; this.now = null; return; }
     // pas de morceau propre : celui du lieu continue, ou revient s'il s'était tu
     const t = TRACKS[id], d = t ? this.deck(t) : this.now ?? this.last; if (!d || (d === this.now && (!t || t.gain === d.track.gain))) return; if (t) d.track = t;
-    // le souvenir s'ouvre d'un coup de cloche, la poursuite d'un cri : leurs morceaux doivent déjà être là
-    for (const next of [TRACKS.echo, TRACKS.veilleur]) if (next) this.deck(next);
+    // le souvenir s'ouvre d'un coup de cloche, la poursuite d'un cri : leurs morceaux doivent déjà être là. À l'accueil, ni l'un ni l'autre
+    if (id !== 'menu') for (const next of [TRACKS.echo, TRACKS.veilleur]) if (next) this.deck(next);
     if (d !== this.now) this.now?.down(fade); this.now = d; d.up(Math.max(.05, fade), this.hunt && t?.file !== TRACKS.veilleur?.file ? .14 : 1);
   }
   /** celui qu'on entend devant */

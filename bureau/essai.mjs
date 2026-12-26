@@ -24,6 +24,8 @@ const f = await app.evaluate(({ BrowserWindow, app }) => ({ titre: BrowserWindow
 dire('fenêtre', f.titre === 'Echoes of the Shadows' && f.plein, JSON.stringify(f));
 dire('dessin', await p.evaluate(() => !!document.createElement('canvas').getContext('webgl2')));
 await p.screenshot({ path: 'photos/accueil.png' });
+// personne n'a touché à rien : la musique doit déjà jouer. Une machine sans sortie audio ne peut pas le dire
+const son = await p.evaluate(async () => ({ ...window.__game.son, sortie: (await navigator.mediaDevices.enumerateDevices()).some(d => d.kind === 'audiooutput') })); dire('son au lancement', !son.sortie || (son.ouvert && son.musique > 0), JSON.stringify(son));
 await p.keyboard.press('Enter'); await p.waitForTimeout(4000); await p.keyboard.press('Enter'); await p.waitForTimeout(15000); await p.screenshot({ path: 'photos/debut.png' });
 await p.evaluate(async () => { await window.__game.load('lavoir', 'start'); await window.__game.wait(2); }); await p.waitForTimeout(2000);
 await p.screenshot({ path: 'photos/lieu.png' }); const avant = await cles(p); dire('partie gardée', avant.includes('echoes.partie'), avant.join(' ')); dire('aucune erreur', !err.length, err.join(' | ')); await app.close();

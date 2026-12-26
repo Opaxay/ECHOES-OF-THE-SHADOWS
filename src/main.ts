@@ -6,6 +6,7 @@ import { EPISODES, episodeOf, LEVELS, loadLevel, opened, type Episode } from './
 import { lateChars, loadChars } from './art/chars';
 import { MODELS } from './art/models/index';
 import { createInput } from './input/input';
+import { retenir } from './input/passe';
 import { createRenderer, devancer } from './render/index';
 import { createUI, type UI } from './ui/index';
 import { brightGain } from './ui/options';
@@ -59,7 +60,10 @@ class Game {
 
   // ───── parties ─────
   private async title() {
-    this.phase = 'load'; this.world.quiet(); for (const a of this.ui.titleArt()) await this.renderer.loadRoom(a); const d = loadGame(), ou = d ? episodeOf(d.level) : 0, far = Math.max(reached(), ou);
+    this.phase = 'load'; this.world.quiet(); for (const a of this.ui.titleArt()) await this.renderer.loadRoom(a);
+    // au lancement, encore sous la braise : ce que l'accueil dessinera se prépare, et sa musique arrive avant l'image ; si le navigateur garde le son fermé, inutile de l'attendre
+    if (!this.ready) { await this.renderer.roder(this.ui.titleTrial(EPISODES.length)); if (this.audio.sonne || 'bureau' in window) await Promise.race([this.audio.musicReady?.('menu'), new Promise(r => { setTimeout(r, 2500); })]); }
+    const d = loadGame(), ou = d ? episodeOf(d.level) : 0, far = Math.max(reached(), ou); if (d || far) { retenir('accueil'); retenir('puits_reveil'); } // qui a déjà une partie les a vues, même du temps où rien ne s'en souvenait
     if (d && !chapitre(ou, 'depart') && !chapitre(ou, 'ici') && d.checkpoint !== EPISODES[ou]!.checkpoint) garder(ou, 'ici', this.entier(d)); // une partie d'avant que chaque chapitre ait sa place
     this.ui.openTitle({ canContinue: d !== null, chapters: EPISODES.map((_, i) => i <= far), enRoute: EPISODES.map((_, i) => chapitre(i, 'ici') !== null) }); this.phase = 'title';
   }
@@ -173,6 +177,8 @@ const api = {
   walkTo: robot.walkTo.bind(robot), pick: robot.pick.bind(robot), place: robot.place.bind(robot), orient: robot.orient.bind(robot), putLantern: robot.putLantern.bind(robot), takeLantern: robot.takeLantern.bind(robot), kindle: robot.kindle.bind(robot), use: robot.use.bind(robot), ring: robot.ring.bind(robot), echo: robot.echo.bind(robot),
   /** Aisance sur cette machine : temps moyen d'une image et part de la carte (ms), palier d'allègement (0 = image entière), nom de la carte. */
   get mesure() { return game.renderer.measure; },
+  /** Le son sort-il vraiment, et où en est la musique (s) ? */
+  get son() { return { ouvert: game.audio.sonne ?? false, musique: game.audio.musicTime?.() ?? null }; },
   state: () => robot.state(), renderOnce: () => { game.draw(1); },
   /** Image du jeu et de l'interface, en PNG (data URL), agrandie k fois. */
   shot: (k = 2) => { game.draw(1); const c = document.createElement('canvas'); c.width = 480 * k; c.height = 270 * k; const g = c.getContext('2d')!; g.imageSmoothingEnabled = false; for (const s of [canvas, overlay]) g.drawImage(s, 0, 0, c.width, c.height); return c.toDataURL('image/png'); },

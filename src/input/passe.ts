@@ -34,7 +34,8 @@ export class Passe {
 
   /** déjà vue : elle peut se passer */
   get offerte() { return dejaVue(this.id); }
-  retenir() { retenir(this.id); }
+  /** la scène est au bout : on s'en souvient, et la touche s'efface */
+  retenir() { retenir(this.id); this.fini = true; this.arme = false; }
 
   /** Vrai une fois : la touche a été gardée assez longtemps. */
   update(dt: number): boolean {

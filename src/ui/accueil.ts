@@ -35,7 +35,7 @@ const soir = (c: RGB, k: number): RGB => { const g = 1.75 - .75 * k; return [c[0
 export class Accueil {
   time = 0;
   /** 0..1 : la vue descend du ciel jusqu'au pied du mur */
-  intro = 0;
+  intro = 0; private retour = false; private presse = false;
   /** la flamme : 0 éteinte, 1 pleine ; `choc` retombe de 1 à 0 après l'allumage */
   power = 0; choc = 0;
   reduceFlash = false;
@@ -50,12 +50,20 @@ export class Accueil {
   private hero = { x: 0, y: 0, dir: 'n' as 'n' | 'e', pas: 0 }; private pieds: [Foot, Foot] | null = null;
   constructor(private readonly chars: Record<CharId, CharSet> | null) { this.reset(false); }
 
-  /** `allumee` : la lanterne se rallume seule (retour au titre), sinon elle attend un geste. */
-  reset(allumee: boolean) {
-    this.time = 0; this.intro = allumee ? .55 : 0; this.power = this.choc = 0; this.allumee = false; this.figures = []; this.acte = null; this.depart = null; this.vue = { x: 0, y: 0 }; this.oeil = null; this.calme = 0; this.choix = null;
+  /** `retour` : on revient du jeu, la vue est déjà presque en bas. */
+  reset(retour: boolean) {
+    this.time = 0; this.retour = retour; this.presse = false; this.intro = retour ? .55 : 0; this.power = this.choc = 0; this.allumee = false; this.figures = []; this.acte = null; this.depart = null; this.vue = { x: 0, y: 0 }; this.oeil = null; this.calme = 0; this.choix = null;
     this.hero = { ...G.hero, dir: 'n', pas: 0 }; this.pieds = null; this.corbeau = { x: G.perchoir.x, y: G.wallY - crete(G.perchoir.x), t: -1 };
   }
-  passer() { this.intro = 1; }
+  /** Le reste de la descente d'un trait, sans saut d'image. */
+  passer() { this.presse = true; }
+  /** la vue est posée, ou presque : la lanterne s'allume */
+  get arrive() { return this.retour ? this.time > .7 : this.intro > .97; }
+  /** Tout ce que l'accueil montrera, une ombre par ligne, fondu au noir : à dessiner une fois au lancement. */
+  repetition(): Scene[] {
+    const a = new Accueil(this.chars); Object.assign(a, { dos: this.dos, chapitres: this.chapitres, intro: 1, time: 4, power: 1, allumee: true }); a.corbeau.t = .3; const noire = () => { const s = a.scene(); s.post.fade = 1; return s; };
+    return a.dos ? [noire()] : (Object.keys(TROUPES) as Acte[]).map(q => { a.montrer(q); for (let i = 0; i < 6; i++) a.update(.1, null, false); return noire(); });
+  }
   allumer() { if (this.allumee) return; this.allumee = true; this.choc = 1; this.corbeau.t = 0; }
   montrer(a: Acte) {
     if (this.acte === a || this.dos) return; this.acte = a; for (const f of this.figures) if (f.acte !== 'passant') f.sort = true;
@@ -67,7 +75,7 @@ export class Accueil {
 
   /** `pointeur` : la souris en pixels internes quand elle bouge ; `geste` : le joueur a fait quelque chose. */
   update(dt: number, pointeur: Vec2 | null, geste: boolean) {
-    this.time += dt; this.intro = Math.min(1, this.intro + dt / 3.4); this.choc = Math.max(0, this.choc - dt / 1.3);
+    this.time += dt; this.intro = Math.min(1, this.intro + dt / (this.presse ? .55 : 3.4)); this.choc = Math.max(0, this.choc - dt / 1.3);
     const d = this.depart, but = this.allumee ? 1 : 0; this.power += (but - this.power) * Math.min(1, dt * 5);
     // la vue suit un peu la souris, et les ombres la suivent des yeux
     if (pointeur) { this.oeil = { ...pointeur }; this.calme = 0; } else this.calme += dt; if (this.calme > 3.5) this.oeil = null;
