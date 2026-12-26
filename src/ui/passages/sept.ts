@@ -76,7 +76,7 @@ export class Sept implements Passage {
     }
   }
   draw(b: Buf) {
-    const { A, B, ombre: O, vie, t } = this, cam = Math.round(this.cam), L = this.feu, doux = this.doux ? .45 : 1, coup = Math.exp(-this.depuis * 3.4) * this.reste * doux, onde = this.depuis * 300, fo = Math.exp(-this.depuis * 1.5) * this.reste * doux, ne = smooth(PREMIER, PREMIER + 1.7, vie), lx = L.x - cam, ly = SOL - L.z, vac = 1 + .03 * Math.sin(vie * 9) + .02 * Math.sin(vie * 23);
+    const { A, B, ombre: O, vie, t } = this, cam = Math.round(this.cam), L = this.feu, doux = this.doux ? .45 : 1, coup = smooth(0, .2, this.depuis) * Math.exp(-this.depuis * 3) * this.reste * doux, onde = this.depuis * 300, fo = smooth(0, .12, this.depuis) * Math.exp(-this.depuis * 1.5) * this.reste * doux, ne = smooth(PREMIER, PREMIER + 1.7, vie), lx = L.x - cam, ly = SOL - L.z, vac = 1 + .03 * Math.sin(vie * 9) + .02 * Math.sin(vie * 23);
     O.fill(0); const oiseau = this.perche;
     for (const c of [...this.choses].sort((p, q) => Math.abs(p.x - L.x) - Math.abs(q.x - L.x)).slice(0, 2)) { // les suivantes jettent leur ombre hors de l'image
       const on = (u: number, z: number) => { const a = Math.floor(u * 3 + c.fw / 2), j = c.fh - 1 - Math.floor(z * 3); return a >= 0 && a < c.fw && j >= 0 && j < c.fh && c.fin[j * c.fw + a]! > 0; }; for (const [k, e] of [[.96, 1], [.42 * fo, 1 + .1 + .34 * this.depuis], [.24 * fo, 1 + .2 + .6 * this.depuis]] as const) if (k > .1) this.jeter(c.x, c.y, c.w, c.h, on, L, cam, k, e);
@@ -84,7 +84,7 @@ export class Sept implements Passage {
     {
       if (oiseau.f) { const f = oiseau.f, a = f.surface.albedo, W = Math.max(f.ax, a.w - f.ax) * 2; this.jeter(oiseau.x, RANG, W, oiseau.z + f.ay, (u, z) => { const U = u + f.ax - .5, Z = f.ay - (z - oiseau.z) - .5, p = Math.floor(U), j = Math.floor(Z), q = U - p, w = Z - j, al = (i: number, k: number) => i >= 0 && k >= 0 && i < a.w && k < a.h && a.data[(k * a.w + i) * 4 + 3]! > 127 ? 1 : 0; return mix(mix(al(p, j), al(p + 1, j), q), mix(al(p, j + 1), al(p + 1, j + 1), q), w) > .5; }, L, cam, .96); }
     }
-    const n = MURS.length - 1, m = HERBE.length - 1, P = 1 / (mix(26, 138, ne) + 34 * coup), force = (.35 + 1.15 * ne) * vac * (1 + .3 * coup), F2 = smooth(PREMIER, PREMIER + .3, vie);
+    const n = MURS.length - 1, m = HERBE.length - 1, P = 1 / (mix(26, 138, ne) + 26 * coup), force = (.35 + 1.15 * ne) * vac * (1 + .22 * coup), F2 = smooth(PREMIER, PREMIER + .3, vie);
     // la clarté selon la distance (au carré, par paquets de 16), avec le cercle que chaque battement envoie
     const lum = this.lum; for (let i = 0; i < lum.length; i++) { const d = Math.sqrt(i * 16 + 8), an = d - onde, q = an < 6 && an > -34 ? 1 - Math.abs(an + 8) / 27 : 0; lum[i] = force * fonte(d * P) * F2 + (q > 0 ? .34 * fo * q : 0); }
     for (let y = 0; y < 270; y++) { const r = y * LARGE + cam, by = (y & 7) << 3, mur = y < MUR, ey = y - ly, prof = mur ? SOL - MUR : 0, dy2 = ey * ey * (mur ? 1 : 1.7) + prof * prof, dl2 = ey < 0 ? ey * ey * 5 : dy2; for (let x = 0; x < 480; x++) {
@@ -100,7 +100,7 @@ export class Sept implements Passage {
   }
   /** Le nom est taillé dans le mur : chaque battement le fait un peu plus paraître, et il rend l'écho. */
   private nommer(b: Buf, lx: number, ly: number) {
-    const N = PREMIER + BATS * Math.ceil((FIN + 1.2 - PREMIER) / BATS), t = this.vie, cx = 240, y = 60; if (t < N - BATS) return; const k = smooth(0, .95, t - N), d = this.depuis, f = (1 - smooth(.15, BATS, d)) * this.reste * (this.doux ? .5 : 1);
+    const N = PREMIER + BATS * Math.ceil((FIN + 1.2 - PREMIER) / BATS), t = this.vie, cx = 240, y = 60; if (t < N - BATS) return; const k = smooth(0, .95, t - N), d = this.depuis, f = smooth(0, .14, d) * (1 - smooth(.15, BATS, d)) * this.reste * (this.doux ? .5 : 1);
     for (const [e, q] of [[1 + .13 * smooth(0, 1, d), .75], [1 + .3 * smooth(0, 1.1, d), .45], [1 + .52 * smooth(0, 1.2, d), .25]] as const) { const v = f * q; if (v < .03) continue; const W = this.nom.w * .5 * e + 6; for (let Y = Math.floor(ly + (y - 14 - ly) * e); Y < ly + (y + 40 - ly) * e; Y++) { if (Y < 0 || Y >= MUR) continue; const j = ly + (Y - ly) / e - y; for (let X = Math.max(0, Math.floor(lx + (cx - lx) * e - W)); X < Math.min(480, lx + (cx - lx) * e + W); X++) { const s = this.nom.sur(lx + (X - lx) / e - cx, j); if (s > 0 && s < 1.7) { const o = Y * 480 + X; b.px[o] = blendOpaque(b.px[o]!, MURS[21]!, Math.round(v * 256 * (s < 1.1 ? 1 : .4))); } } } }
     this.nom.draw(b, cx, y, k, { x: lx, y: ly }, t, true);
   }

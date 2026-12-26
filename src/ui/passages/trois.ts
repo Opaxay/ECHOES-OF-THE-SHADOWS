@@ -47,7 +47,7 @@ export class Trois implements Passage {
   private gris(x: number) { return smooth(70, 330, x + this.cam) * .75 + .25 * smooth(2, 4.4, this.t); }
   get coeur(): Pt { return [Math.round(this.h.x - this.cam), this.h.y - 22]; }
   draw(b: Buf) {
-    const t = this.t, cam = Math.round(this.cam), h = this.h, S = { sx: -70 - cam * .7, sy: 120 }, B = this.battu, P = this.peur, m = this.mur;
+    const t = this.t, cam = Math.round(this.cam), h = this.h, S = { sx: -70 - cam * .7, sy: 120 }, B = this.battu * smooth(0, .09, this.vie - this.dernier), P = this.peur, m = this.mur;
     // la muraille : le couchant à gauche, puis plus rien que du jour froid
     const a = clamp(-cam, 0, 480), z = clamp(m.w - cam, 0, 480); for (let y = 0; y < SOL; y++) { ligne(b, y, this.peint, y * m.w + cam, SOIR, a, z, cam); for (let x = 0; x < a; x++) b.px[y * 480 + x] = teinte(SOIR, this.peint[y * m.w]!, x + cam, y); }
     this.sol(b, cam);

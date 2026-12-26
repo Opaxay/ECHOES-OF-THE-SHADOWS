@@ -110,6 +110,7 @@ export class Cinq implements Passage {
     for (let y = 0; y < 270; y++) {
       const Y = y + cy, r = Y * W, dy = Y - fl.y, n = ET.findIndex(e => Y >= e.mur && Y < e.coupe), e = ET[n]!; let ouvre = 999, force = 1.3 * vac;
       if (Y >= e.bas) force *= fl.y < e.trappe && fl.y >= e.mur ? 1 : 0; else if (fl.y > e.trappe) { ouvre = Y < e.trappe && fl.y < ET[n - 1]!.sol ? 13 * -dy / (fl.y - e.trappe) : 0; force *= smooth(120, 30, fl.y - e.trappe); } else if (fl.y < e.mur) { ouvre = fl.y > ET[n + 1]!.trappe - 34 ? 13 * dy / (e.mur - fl.y) : 0; force *= smooth(60, 20, e.mur - fl.y); }
+      if (Y >= e.sol && Y < e.bas) force *= smooth(-2, 16, e.trappe - fl.y); // une flamme au ras du plancher ne l'éclaire pas encore
       const y2 = Math.round(fl.y + dy * K), ombre = Y < e.sol && n < 3 && y2 >= e.mur, by = y * W, clair = force > .01 && ouvre > 1; for (let x = 0; x < W; x++) {
         const i = r + x, a = A[i]!; let k = .03 + .15 * a; if (clair) { const dx = x - fl.x, bord = ouvre - Math.abs(dx); if (bord > -2) {
           const zz = loin[i]!, d = Math.sqrt(dx * dx + dy * dy + zz * zz), m = q[i]!; let l = force * fonte(d * P); if (bord < 2) l *= (bord + 2) / 4;
