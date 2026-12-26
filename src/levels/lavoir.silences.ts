@@ -7,7 +7,7 @@ import type { Watcher, World } from './api';
 import { LAVOIR_GEO as G } from './lavoir.room';
 
 /** Un retrait, pas une coupure : le lieu reste là, très loin. Ce que l'énigme peut avoir à dire passe à côté. */
-const QUIET: Silence = { depth: .6, fade: 4, keep: ['corps', 'dying_murmur', 'bell', 'echo_in', 'brazier_light', 'watcher_alert', 'belief_rise', 'belief_lock', 'belief_break', 'shadow_solid'] };
+const QUIET: Silence = { depth: .6, fade: 4, keep: ['corps', 'dying_murmur', 'bell', 'echo_in', 'brazier_light', 'watcher_alert', 'repere', 'belief_rise', 'belief_lock', 'belief_break', 'shadow_solid'] };
 /** entre le drap du nord, celui du sud et celui du canal */
 const LINENS: Rect = { x: 214, y: 204, w: 124, h: 150 }, MID = (G.canal.x0 + G.canal.x1) / 2;
 /** musique entendue avant qu'on puisse la retirer, attention nécessaire pour que le retrait compte, durée au plus */

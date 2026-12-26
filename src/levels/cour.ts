@@ -294,7 +294,7 @@ export default function cour(): Level {
     son('beam', at, 1.1, .8); son('knock_loud', at, .9, .6); w.camera.shake(3, .3); w.input.rumble(.5, .4, 200); w.burst('dust', { ...at, z: 10 }, 26); w.noise(at, 640); yield .16;
     // un bruit dans la rue : personne n'a rien vu, personne n'est là. Une seule fenêtre reste ouverte
     son('shutters', at, .9); rue.effraie(at); fermer(true, .045, at.x); if (eclat > 0) geste('se_redresse', 4); yield .7;
-    w.audio.hush?.({ depth: .85, fade: .5, keep: ['corps', 'watcher_step', 'watcher_toll', 'watcher_alert', 'watcher_slam', 'lantern_veil'] }); yield 4.5; peur = 11; if (occupe) return; w.audio.hush?.(null, 5); w.checkpoint('cour');
+    w.audio.hush?.({ depth: .85, fade: .5, keep: ['corps', 'watcher_step', 'watcher_toll', 'watcher_alert', 'repere', 'watcher_slam', 'lantern_veil'] }); yield 4.5; peur = 11; if (occupe) return; w.audio.hush?.(null, 5); w.checkpoint('cour');
   }
   function* arriver(): Script {
     if (!w.flags.cour_barque) { w.flags.cour_barque = 1; w.checkpoint('barque'); } yield 1.2;
