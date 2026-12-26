@@ -25,9 +25,13 @@ type Partie = ReturnType<typeof start>;
 const compose = ({ r }: Partie) => { expect(r.pick('balle') && r.pick('chaise')).toBe(true); expect(r.putLantern(572, 298)).toBeLessThan(3); expect(r.place('chaise', 572, 262, 8)).not.toBeNull(); expect(r.place('balle', 542, 224)).not.toBeNull(); r.walkTo(600, 300); r.wait(7); };
 
 describe('le puits', { timeout: 60_000 }, () => {
-  it('réveil passé en gardant une touche ; le gardien repousse, la balle l\'apprivoise', () => {
-    const { w, r, saves, chien } = start('start'); expect(w.player.frozen).toBe(true); r.press('use', true); r.wait(1.6); r.press('use', false); r.wait(1.5);
-    expect(w.player.frozen).toBe(false); expect(saves.at(-1)?.checkpoint).toBe('reveil'); expect(r.find('balle')).toBeNull(); expect(r.takeLantern()).toBe(true); r.wait(.2); expect(r.find('balle')).not.toBeNull();
+  it('le réveil se joue en entier : aucun appui, gardé ou répété, ne le coupe ni ne le presse', () => {
+    const duree = (geste: (r: Partie['r'], i: number) => void) => { const { w, r } = start('start'); let i = 0; for (; w.player.frozen && i < 3600; i++) { geste(r, i); r.wait(1 / 60); } return i; };
+    const nue = duree(() => {}); expect(nue).toBeGreaterThan(300); expect(nue).toBeLessThan(3600);
+    for (const a of ['cancel', 'use', 'confirm', 'bell'] as const) { expect(duree((r, i) => { if (i === 30) r.press(a, true); }), a).toBe(nue); expect(duree((r, i) => r.press(a, i % 20 < 8)), a).toBe(nue); }
+  });
+  it('le réveil fini, le gardien repousse, la balle l\'apprivoise', () => {
+    const { w, r, saves, chien } = start('start'); expect(w.player.frozen).toBe(true); expect(r.until(() => !w.player.frozen, 60)).toBe(true); expect(saves.at(-1)?.checkpoint).toBe('reveil'); expect(r.find('balle')).toBeNull(); expect(r.takeLantern()).toBe(true); r.wait(.2); expect(r.find('balle')).not.toBeNull();
     r.walkTo(256, 258); for (let i = 0; i < 200 && !w.player.frozen; i++) r.walkTo(214, 236, { seconds: .05 }); expect(chien().scale).toBeGreaterThan(1.7); r.until(() => !w.player.frozen, 3); expect(Math.hypot(w.player.pos.x - 192, w.player.pos.y - 204)).toBeGreaterThan(90);
     expect(r.echo(30)).toBe(true); r.pick('balle'); r.putLantern(300, 272); r.walkTo(330, 228); expect(r.until(() => !!w.flags.puits_ami, 8)).toBe(true); expect(saves.at(-1)?.checkpoint).toBe('ami');
     r.wait(4); expect(Math.abs(chien().x - 345)).toBeLessThan(32);

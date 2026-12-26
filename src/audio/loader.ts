@@ -23,6 +23,8 @@ async function bytes(path: string): Promise<ArrayBuffer> {
   return (await p).slice(from, from + size);
 }
 const PARALLEL = 5;
+/** un décodeur par fréquence, pour tous les sons : en créer un par son, sept cents fois, pesait sur les premières images du menu */
+const decodeurs = new Map<number, OfflineAudioContext>(), decodeur = (hz: number) => { let c = decodeurs.get(hz); if (!c) decodeurs.set(hz, c = new OfflineAudioContext(1, 1, hz)); return c; };
 /** Longs et sourds, plus rien au-dessus de 9 kHz (mesuré) : décodés à demi-fréquence, ils pèsent moitié moins en mémoire. */
 const SOFT = /\/(fond_(puits|lavoir|maison|dehors|toits|cour|arche|dortoir|fonderie|lampes|theatre|murs|rond)|audience|coquille|coals|four|moule_vide|mur_lampes|soupirail|bronze_slide|great_bell|bells_down|hum|crowd|danger_\w+|margelle|eau_noire|clapot|grille|gue|bassin|escalier|galerie|courant|conduit|fenetre|breche|drap_vent|faitage|canal_sec|sous_arche|ruelle|masse_\w+|foule_pas|door_push)_\d+\.mp3$/;
 
@@ -46,7 +48,7 @@ export class Loader {
     try {
       const raw = await bytes(path);
       // décodage hors ligne : possible avant tout geste du joueur, et déjà à la bonne fréquence
-      const buffer = await new OfflineAudioContext(1, 1, SOFT.test(path) ? this.rate / 2 : this.rate).decodeAudioData(raw);
+      const buffer = await decodeur(SOFT.test(path) ? this.rate / 2 : this.rate).decodeAudioData(raw);
       const hz = buffer.sampleRate, d = buffer.getChannelData(0), n = Math.min(d.length, Math.round(hz * .25)); let i = 0; while (i < n && Math.abs(d[i]!) < .0025) i++;
       return { buffer, lead: i < n ? Math.max(0, i / hz - .001) : 0 };
     } catch { return null; }
