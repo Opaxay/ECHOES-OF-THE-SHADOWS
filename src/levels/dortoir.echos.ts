@@ -49,7 +49,7 @@ export function voeu(portee: () => number, musique: (id: MusicId, fondu: number)
         // sa cloche descend au bout d'une corde
         cloche.alpha = 1; son('chain', X.garcon, .2, 1.5);
         const tete = 20, haut = 105; w.run((function* (): Script { yield .9; yield* va(mere, X.garcon - 15); joue(mere, 'debout'); })());
-        yield* pendant(2.4, k => { cloche.z = Math.round(haut + (tete - haut) * k * (2 - k)); }); cloche.forme = CORDE.forme; w.run(pendant(1.3, k => { cloche.z = Math.round(tete + (haut - tete) * k * k); })); garcon.forme = petit(1, 'tete').forme; son('bell', X.garcon, .25, 1.6); joue(garcon, 'debout', 1); yield .4;
+        yield* pendant(2.4, k => { cloche.z = haut + (tete - haut) * k * (2 - k); }); cloche.forme = CORDE.forme; w.run(pendant(1.8, k => { cloche.z = tete + (haut - tete) * k * k; })); garcon.forme = petit(1, 'tete').forme; son('bell', X.garcon, .25, 1.6); joue(garcon, 'debout', 1); yield .4;
         joue(mere, 'caresse'); mere.lookAt = { x: X.garcon - 2, z: tete + 12 }; yield 3.2; son('mother_breath', mere.x, .7, .9); yield 1.5;
         yield* pendant(1.2, k => { for (const q of [ancien, garcon, ...siens]) q.alpha = 1 - k; }); for (const id of ['ancien', 'garcon', 'cloche', 'pere', 'mere']) w.removePuppet('voeu_' + id);
         yield .3; yield* border(w, qui, son);
