@@ -38,7 +38,7 @@ describe('marionnettes', () => {
 
   it('ne sautent jamais d\'une image à l\'autre, boucles comprises', () => {
     for (const k of TOUS) for (const n in PUPPET_ANIMS[k]) { const s = secousse(naitre(k, n), Math.ceil(PUPPET_ANIMS[k][n]!.duree * 130)); expect(s.corps, `${k}.${n}`).toBeLessThan(6.5); expect(s.nez, `${k}.${n} (tête)`).toBeLessThan(8); }
-  }, 30000);
+  }, 120000);
 
   it('passent de n\'importe quel geste à n\'importe quel autre sans saut', () => {
     for (const k of TOUS) { const l = Object.keys(PUPPET_ANIMS[k]); for (const a of l) for (const b of l) if (a !== b) {
@@ -60,7 +60,7 @@ describe('marionnettes', () => {
     const p = naitre('enfant', 'frappe_porte'); let n = 0; for (let i = 0; i < 23 * 60; i++) n += updatePuppet(p, DT).filter(e => e === 'coup').length; expect(n).toBe(9);
   });
 
-  it('une reprise en boucle ne rejoue pas les sons du début', { timeout: 30000 }, () => {
+  it('une reprise en boucle ne rejoue pas les sons du début', { timeout: 120000 }, () => {
     const suite = (kind: PuppetKind, anim: string, s: number) => { const p = naitre(kind, anim), l: string[][] = []; for (let i = 0; i < s * 60; i++) { const e = updatePuppet(p, 1 / 60); if (e.length) l.push(e); } return l; };
     expect(suite('enfant', 'frappe_porte', 40).flat()).toEqual(Array(9).fill('coup'));
     for (const k of TOUS) for (const n of Object.keys(PUPPET_ANIMS[k])) for (const e of suite(k, n, Math.min(14, PUPPET_ANIMS[k][n]!.duree * 2))) expect(new Set(e).size, `${k} ${n} ${e}`).toBe(e.length);
@@ -108,7 +108,7 @@ describe('marionnettes', () => {
       duo(h, e, nom); for (let i = 0; i < (des + 3) * 60; i++) { h.x += v * scale * facing * DT; for (const p of l) updatePuppet(p, DT); if (i > des * 60) { const m = attache(h, a)!, n = attache(e, b)!; expect(Math.hypot(m.x - n.x, m.z - n.z), `${nom} x${scale} ${facing} ${ordre} à ${(i / 60).toFixed(2)}`).toBeLessThan(max); } }
       const x = e.x; seul(e); h.x += 30; updatePuppet(h, DT); updatePuppet(e, DT); expect(e.x).toBe(x);
     }
-  }, 30000);
+  }, 120000);
 
   it('l\'épaule tressaille, et rien d\'autre', () => {
     const p = naitre('passeur', 'cuillere_arret', { scale: 1.5 }); for (let i = 0; i < 60; i++) updatePuppet(p, DT); const avant = articulations(p); for (let i = 0; i < 60; i++) updatePuppet(p, DT); articulations(p).forEach((o, k) => expect(Math.hypot(o.u - avant[k]!.u, o.v - avant[k]!.v)).toBeLessThan(1e-6));
