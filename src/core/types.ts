@@ -192,7 +192,9 @@ export type PuppetKind = 'chien' | 'enfant' | 'mere' | 'gisant' | 'eteigneur' | 
   /** l'ombre du grand cerf-volant, qui s'envole seule. Origine : le noeud du fil, en l'air ; `lookAt` : l'autre bout du fil ; `patron` : sa forme au départ */
   | 'cerfvolant'
   /** épisode 6 : les gens de la rue (`forme` 10 à 19), de dos, et qui se retournent pour de vrai */
-  | 'marcheur';
+  | 'marcheur'
+  /** un gardien, sa cloche sur la tête ; `forme` 0..1 : ce qui est gravé dessus */
+  | 'geant';
 export interface PuppetPose { [joint: string]: number }
 export interface Puppet {
   kind: PuppetKind;

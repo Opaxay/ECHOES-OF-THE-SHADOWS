@@ -19,7 +19,7 @@ const N = G.nord, C = G.crochets, HAUT = C.z - C.r - 1;
 
 export function echos(r: Regie): EchoScene[] {
   const scene = (id: string, at: { x: number; y: number }, rayon: number, cadre: number, noms: string[], jeu: (w: World, o: ReturnType<typeof outils>) => Script): EchoScene => ({
-    id, at, r: rayon, sketches: [id],
+    id, at, r: rayon, sketches: [id], plume: { x: id === 'coulisses_toile' ? 600 : 334, y: N, z: 58 },
     *play(w) {
       const o = outils(w), p = w.player.pos; w.camera.focus = { x: Math.max(p.x - 190, Math.min(p.x + 190, cadre)), y: p.y - 30 }; w.run(pendant(1, k => { if (w.inEcho) r.presents(1 - k); }));
       try { yield* jeu(w, o); } finally { w.camera.focus = null; for (const n of noms) w.removePuppet(n); w.extraSprites = w.extraSprites.filter(s => !o.dessins.includes(s)); w.lights = w.lights.filter(l => !o.lampes.includes(l)); r.rendre(); }
