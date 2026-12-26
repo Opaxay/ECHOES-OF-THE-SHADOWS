@@ -9,7 +9,7 @@ const SX = 322, SY = 104, BOUCHE = 356, SOL = 868, X0 = 158, X1 = 326, MI = (X0 
 /** demi-largeur du puits à cette profondeur : une bouteille */
 const demi = (Y: number) => (X1 - X0) / 2 + 190 * smooth(SOL - 176, SOL - 62, Y) ** 1.5;
 export class Un implements Passage {
-  readonly dur = 13.6; readonly notes: Note[] = []; private t = 0; private cam = 0; private readonly ciel = new Ciel(SX, 150, 58, 10, 40); private readonly loin = maisons(500, 86, 9, [13, 30, 16, 66], { fen: 'points' }); private readonly milieu = maisons(500, 120, 31, [22, 44, 30, 84], { fen: 'points' });
+  readonly dur = 13.6; readonly notes: Note[] = []; private t = 0; private vie = 0; private cam = 0; private readonly ciel = new Ciel(SX, 150, 58, 10, 40); private readonly loin = maisons(500, 86, 9, [13, 30, 16, 66], { fen: 'points' }); private readonly milieu = maisons(500, 120, 31, [22, 44, 30, 84], { fen: 'points' });
   private readonly puits = new Plan(480, SOL + 80 - 250); private readonly nom: Nom; private readonly p = { x: 244, y: 62, vy: 0, phi: 0, la: false, pose: -1 };
   /** La coupe, prête à poser : son ton, ce que le jet de lumière y ajoute, et la rampe de chaque point (0 vide, 1 le soir, 2 le fond, 3 et 4 : pareil, mais la flaque ou le bord du puits s'en mêlent). */
   private readonly ton: Float32Array; private readonly jet: Float32Array; private readonly quoi: Uint8Array; private readonly racine: [number, number, number][] = [];
@@ -40,7 +40,7 @@ export class Un implements Passage {
   }
   private note(nom: string, gain = .5, rate = 1, x = 240) { this.notes.push([this.t, nom, { x, gain, rate }]); }
   step(dt: number) {
-    const t = this.t += dt, p = this.p, marque = (a: number) => t >= a && t - dt < a; if (marque(.5)) this.note('crow_wings', .5, 1, 60); if (marque(1.5)) this.note('crow', .5, .95, 260); if (marque(1.72)) { p.la = true; const c = this.oiseau(t); p.x = c.x - 6; p.y = c.y + 4; } if (marque(6.5)) this.note('drip', .5, 1, 300);
+    this.vie += dt; const t0 = this.t, t = this.t = Math.min(this.dur, t0 + dt), p = this.p, marque = (a: number) => t >= a && t0 < a; if (marque(.5)) this.note('crow_wings', .5, 1, 60); if (marque(1.5)) this.note('crow', .5, .95, 260); if (marque(1.72)) { p.la = true; const c = this.oiseau(t); p.x = c.x - 6; p.y = c.y + 4; } if (marque(6.5)) this.note('drip', .5, 1, 300);
     if (p.la && p.pose < 0) {
       const dans = smooth(BOUCHE - 60, BOUCHE + 60, p.y), fond = smooth(SOL - 170, SOL + 10, p.y), v = (30 + 128 * smooth(1.9, 4.3, t)) * (1 - .74 * fond); p.phi += dt * mix(2.3, 3, dans) * (1 - .25 * fond); p.vy = v * (1 + .42 * Math.cos(p.phi * 2)); p.y += p.vy * dt;
       const axe = mix(mix(250, MI, smooth(80, BOUCHE - 40, p.y)), FLAQUE.x - 2, fond), A = mix(mix(20, 40, dans), 9, fond); p.x += (axe + A * Math.sin(p.phi) - p.x) * Math.min(1, dt * 7); if (p.y >= FLAQUE.y - 1) { p.y = FLAQUE.y - 1; p.pose = t; this.note('drip', .75, .7, 300); this.note('touch', .5, .7, 300); }
@@ -49,16 +49,16 @@ export class Un implements Passage {
   }
   private oiseau(t: number) { const k = t - .3; return { x: -26 + 172 * k, y: 72 - 20 * Math.sin(k * 1.1) + 1.6 * Math.sin(k * 9) }; }
   draw(b: Buf) {
-    const t = this.t, cam = Math.round(this.cam), sy = SY - cam * .5; this.ciel.draw(b, 0, cam * .5); const n = (a: number) => 1.05 * (.5 + .5 * smooth(0, 1, t)) * a;
+    const t = this.t, vie = this.vie, cam = Math.round(this.cam), sy = SY - cam * .5; this.ciel.draw(b, 0, cam * .5); const n = (a: number) => 1.05 * (.5 + .5 * smooth(0, 1, t)) * a;
     if (cam < BOUCHE + 4) { this.loin.draw(b, 10, 140 - cam * .58, { R: SOIR, fond: .37, voile: .34, fil: .3, sx: SX, sy, portee: 90, fen: () => ({ k: n(1), ouvert: 1 }) }); this.milieu.draw(b, 6, 158 - cam * .74, { R: SOIR, fond: .21, voile: .26, fil: .5, sx: SX, sy, portee: 100, fen: () => ({ k: n(1), ouvert: 1 }) }); for (let y = Math.max(0, Math.round(276 - cam * .74)); y < 270; y++) for (let x = 0; x < 480; x++) b.px[y * 480 + x] = teinte(SOIR, .16, x, y); }
     // l'oiseau
     const c = this.oiseau(t); if (t > .2 && c.x < 510) corps(b, image(this.corbeau.fly_e, t), c.x, c.y - cam * .5 + 7, { ramp: SOIR, vers: [c.x < SX ? 1 : -1, -.2], fil: .3, fond: .12 });
     // la coupe du puits
-    const P = this.puits, k = this.p.pose < 0 ? 0 : t - this.p.pose, onde = k > 0 ? Math.exp(-k * .9) : 0, souffle = 1 + .03 * Math.sin(t * 1.3), { ton, jet, quoi } = this;
+    const P = this.puits, k = this.p.pose < 0 ? 0 : vie - this.p.pose, onde = k > 0 ? Math.exp(-k * .9) : 0, calme = .07 * smooth(1.5, 5, k), souffle = 1 + .03 * Math.sin(vie * 1.3) + .015 * Math.sin(vie * .47), { ton, jet, quoi } = this;
     for (let y = Math.max(0, 250 - cam); y < 270; y++) for (let x = 0, Y = y + cam, i = (Y - 250) * 480; x < 480; x++, i++) {
       const w = quoi[i]!; if (!w) continue; let q = ton[i]! + jet[i]! * souffle;
       if (w > 2) {
-        if (Y > SOL) { const f = Math.hypot((x - FLAQUE.x) / FLAQUE.rx, (Y - FLAQUE.y) / FLAQUE.ry), r = Math.hypot(x - this.p.x, (Y - FLAQUE.y) * 3.6), w2 = k > 0 ? Math.sin(r * .55 - k * 9) * Math.exp(-r * .045) * onde * smooth(k * 34 + 4, k * 34 - 6, r) : .06 * Math.sin(x * .3 + t); q = .5 + .22 * w2 + .16 * (1 - f) + .3 * onde * (1 - f); if (f > .9) q -= .2; }
+        if (Y > SOL) { const f = Math.hypot((x - FLAQUE.x) / FLAQUE.rx, (Y - FLAQUE.y) / FLAQUE.ry), r = Math.hypot(x - this.p.x, (Y - FLAQUE.y) * 3.6), w2 = k > 0 ? Math.sin(r * .55 - k * 9) * Math.exp(-r * .045) * onde * smooth(k * 34 + 4, k * 34 - 6, r) + calme * Math.sin(r * .42 - vie * 1.1) * Math.exp(-r * .03) + calme * .7 * Math.sin(x * .3 + vie) : .06 * Math.sin(x * .3 + vie); q = .5 + .22 * w2 + .16 * (1 - f) + .3 * onde * (1 - f); if (f > .9) q -= .2; }
         else { const ex = x - SX, ey = (y - sy) * .8, g = fonte(Math.sqrt(ex * ex + ey * ey) / 150); if (!P.plein(x, Y - 251)) q += .55 * (.2 + g); if (!P.plein(x + (x < SX ? 1 : -1), Y - 250)) q += .4 * (.15 + g); }
       }
       b.px[y * 480 + x] = teinte(w & 1 ? SOIR : FOND, q, x, Y);
@@ -66,16 +66,16 @@ export class Un implements Passage {
     this.racines(b, cam); if (cam > SOL - 330) this.dormeur(b, cam, k);
     this.poussiere(b, cam);
     // la plume
-    const p = this.p; if (p.la && k < 3) { const a = .95 * Math.cos(p.phi) * (p.pose < 0 ? 1 : Math.exp(-k * 5)) + .12, s = .55 + .45 * Math.abs(Math.sin(p.phi * .9 + .6)), dn = smooth(BOUCHE - 30, BOUCHE + 150, p.y); poser(b, tourner(FORMES.plume!, a, p.pose < 0 ? s : mix(s, .5, Math.min(1, k * 4))), p.x, p.y - cam, { R: SOIR, fond: .03, fil: mix(.85, .72, dn), sx: dn > .5 ? p.x : SX, sy: dn > .5 ? p.y - cam - 90 : sy, portee: 220, voile: .04 }); }
-    vignette(b, .55 + .35 * smooth(300, 500, cam)); this.nom.draw(b, 240, 62, k > 0 ? smooth(.45, 2.1, k) : 0, { x: 240, y: 300 }, t); noir(b, Math.max(1 - smooth(0, .9, t), smooth(this.dur - 1.2, this.dur - .15, t)));
+    const p = this.p; if (p.la) { const a = .95 * Math.cos(p.phi) * (p.pose < 0 ? 1 : Math.exp(-k * 5)) + .12 + .05 * smooth(.6, 3, k) * Math.sin(vie * .61), s = .55 + .45 * Math.abs(Math.sin(p.phi * .9 + .6)), dn = smooth(BOUCHE - 30, BOUCHE + 150, p.y); poser(b, tourner(FORMES.plume!, a, p.pose < 0 ? s : mix(s, .5, Math.min(1, k * 4))), p.x + 2 * smooth(.6, 4, k) * Math.sin(vie * .43 + 1), p.y - cam, { R: SOIR, fond: .03, fil: mix(.85, .72, dn), sx: dn > .5 ? p.x : SX, sy: dn > .5 ? p.y - cam - 90 : sy, portee: 220, voile: .04 }); }
+    vignette(b, .55 + .35 * smooth(300, 500, cam)); this.nom.draw(b, 240, 62, k > 0 ? smooth(.45, 2.1, k) : 0, { x: 240, y: 300 }, vie); noir(b, 1 - smooth(0, .9, t));
   }
   /** racines et chaîne, devant la lumière */
   private pousser() { const L = this.racine; for (const [x0, y0, n, s] of [[X0 + 2, 420, 64, 1], [X1 - 2, 470, 52, -1], [X0 + 2, 566, 44, 1], [X1 - 2, 640, 70, -1]] as const) { let x: number = x0; for (let i = 0; i < n; i++) { x += s * (.34 - i * .004) + (noise(i * .16, x0 + y0, 2) - .5) * 1.1; const e = 3 - i / n * 2.4; for (let q = 0; q < e; q++) L.push([Math.round(x + q), y0 + i, q < 1 ? FOND[Math.round(mix(9, 5, (y0 - 420) / 260))]! : FOND[2]!]); if (i % 17 === 9) for (let q = 0; q < 9; q++) L.push([Math.round(x + s * q * .8), y0 + i + Math.round(q * 1.2), FOND[2]!]); } } }
   private racines(b: Buf, cam: number) {
     for (const [x, y, c] of this.racine) b.set(x, y - cam, c);
-    const xc = X1 - 46 + 17; for (let y = BOUCHE - 74; y < 712; y++) { const Y = y - cam; if (Y < 0 || Y >= 270) continue; const bal = Math.sin(this.t * .9) * 3 * clamp((y - BOUCHE) / 350, 0, 1), X = Math.round(xc + bal), m = y % 6; const R = y > BOUCHE + 120 ? FOND : SOIR; if (m < 4) { b.set(X, Y, R[4]!); if (m === 1 || m === 2) b.set(X + 1, Y, R[7]!); } else b.set(X, Y, R[2]!); }
+    const xc = X1 - 46 + 17; for (let y = BOUCHE - 74; y < 712; y++) { const Y = y - cam; if (Y < 0 || Y >= 270) continue; const bal = (Math.sin(this.vie * .9) + .35 * Math.sin(this.vie * .37 + 1)) * 2.6 * clamp((y - BOUCHE) / 350, 0, 1), X = Math.round(xc + bal), m = y % 6; const R = y > BOUCHE + 120 ? FOND : SOIR; if (m < 4) { b.set(X, Y, R[4]!); if (m === 1 || m === 2) b.set(X + 1, Y, R[7]!); } else b.set(X, Y, R[2]!); }
   }
-  private dormeur(b: Buf, cam: number, k: number) { const j: Jour = { ramp: SOIR, vers: [0, -1], fil: .4, fond: .52, rouge: 1.1 }; for (let i = -19; i < 20; i++) for (let q = -3; q < 4; q++) if (Math.hypot(i / 19, q / 3.4) < 1 && bayer(ROND.x + i, q) < .8) b.set(ROND.x + i, ROND.y + q - cam, SOIR[4]!); corps(b, image(this.hero.gisant_s, this.t), ROND.x, ROND.y + 2 - cam, j); void k; }
-  private poussiere(b: Buf, cam: number) { for (let i = 0; i < 70; i++) { const y = BOUCHE + 30 + ((hash(i, 1) * 560 + this.t * (3 + hash(i, 2) * 6)) % 540), x = MI + (hash(i, 3) - .5) * 124 + Math.sin(this.t * .6 + i) * 5, a = .5 + .5 * Math.sin(this.t * 1.2 + i * 2.1); if (a > .45) b.blend(x, y - cam, y > BOUCHE + 160 ? FOND[15]! : SOIR[17]!, .55 * a); } }
+  private dormeur(b: Buf, cam: number, k: number) { const j: Jour = { ramp: SOIR, vers: [0, -1], fil: .4, fond: .52, rouge: 1.1 }; for (let i = -19; i < 20; i++) for (let q = -3; q < 4; q++) if (Math.hypot(i / 19, q / 3.4) < 1 && bayer(ROND.x + i, q) < .8) b.set(ROND.x + i, ROND.y + q - cam, SOIR[4]!); corps(b, image(this.hero.gisant_s, this.vie), ROND.x, ROND.y + 2 - cam, j); void k; }
+  private poussiere(b: Buf, cam: number) { for (let i = 0; i < 70; i++) { const y = BOUCHE + 30 + ((hash(i, 1) * 560 + this.vie * (3 + hash(i, 2) * 6)) % 540), x = MI + (hash(i, 3) - .5) * 124 + Math.sin(this.vie * .6 + i) * 5, a = .5 + .5 * Math.sin(this.vie * 1.2 + i * 2.1); if (a > .45) b.blend(x, y - cam, y > BOUCHE + 160 ? FOND[15]! : SOIR[17]!, .55 * a); } }
 }
 export { hex };

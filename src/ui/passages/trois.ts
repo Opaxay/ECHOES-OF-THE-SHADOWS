@@ -9,7 +9,7 @@ const SOL = 214, NICHES = [98, 230, 362, 494, 626, 758], REVEIL = 2, DEMI = 33, 
 /** Les dalles vues en biais. À la hauteur de ses bottes elles défilent d'autant que lui : un pas posé ne glisse pas. */
 const zone = (d: number) => (1 + d / 36) / (1 + 8 / 36), DL = 3400;
 export class Trois implements Passage {
-  readonly dur = 15; readonly notes: Note[] = []; private t = 0; private cam = -40; private readonly h: Heros; private readonly geants: Geant[]; private readonly mur = new Plan(980, 270); private readonly avant = new Plan(1500, 270); private readonly nom = new Nom('III', 'INFILTRATION', true, 9); private peur = 0; private battu = 0; private dernier = -9; private lampe = 1;
+  readonly dur = 15; readonly notes: Note[] = []; private t = 0; private vie = 0; private cam = -40; private readonly h: Heros; private readonly geants: Geant[]; private readonly mur = new Plan(980, 270); private readonly avant = new Plan(1500, 270); private readonly nom = new Nom('III', 'INFILTRATION', true, 9); private peur = 0; private battu = 0; private dernier = -9; private lampe = 1;
   /** les tons du mur et des dalles, calculés une fois ; les dalles par demi-pixel, une ligne par rangée d'écran */
   private readonly peint = new Float32Array(980 * SOL); private readonly dalles = new Float32Array(DL * (270 - SOL)); private readonly joue = new Uint8Array(256);
   constructor(hero: CharSet, veilleur: CharSet) {
@@ -34,13 +34,13 @@ export class Trois implements Passage {
   private colonnes() { for (const x of [170, 1400]) { const a = this.avant; a.rect(x, 0, 44, 270); a.rect(x - 6, 226, 56, 44); a.rect(x - 3, 0, 50, 12); } }
   private note(nom: string, gain = .5, rate = 1, x = 240) { this.notes.push([this.t, nom, { x, gain, rate }]); }
   step(dt: number) {
-    const t = this.t += dt, h = this.h, g = this.geants[REVEIL]!; for (const q of this.geants) q.t += dt * (q === g || q.anim.startsWith('dort') ? 1 : 1);
+    this.vie += dt; const t0 = this.t, t = this.t = Math.min(this.dur, t0 + dt), h = this.h, g = this.geants[REVEIL]!; for (const q of this.geants) q.t += dt * (q === g || q.anim.startsWith('dort') ? 1 : 1);
     if (t < 3.35) { if (h.marche(58 * smooth(0, .3, t + .2) * dt, 'walk_l_e')) this.note('step_stone', .3 * (1 - .45 * smooth(1, 3.3, t)), .95); }
     else if (t < 3.55) h.marche(40 * dt, 'cape_vient_l_e', t - 3.35); else if (t < 6.72 || (t > 9.35 && t < 13.1)) { if (h.marche((t < 7 ? 25 : 28) * dt, 'veilwalk_l_e')) this.note('step_cloth', .3, .9); } else h.tient('veiled_l_e', dt);
-    const marque = (a: number) => t >= a && t - dt < a; if (marque(3.35)) this.note('lantern_veil', .5); if (marque(6.3)) { g.joue('remue_e'); this.note('cape', .35, .7, 300); } if (marque(6.8)) this.note('watcher_toll', .42, .8, 300); if (marque(8.5)) { g.joue('dort_debout_e'); this.note('sleep_breath', .5, .8, 300); }
+    const marque = (a: number) => t >= a && t0 < a; if (marque(3.35)) this.note('lantern_veil', .5); if (marque(6.3)) { g.joue('remue_e'); this.note('cape', .35, .7, 300); } if (marque(6.8)) this.note('watcher_toll', .42, .8, 300); if (marque(8.5)) { g.joue('dort_debout_e'); this.note('sleep_breath', .5, .8, 300); }
     if (marque(12.0)) { g.joue('reveil_debout_e'); this.note('watcher_toll', .55, .72, 200); } if (g.anim === 'reveil_debout_e' && g.t > 1.6) g.joue('idle_e');
     // la peur : les battements creusent l'image
-    const fort = Math.max(smooth(6.5, 7.1, t) * (1 - smooth(8.7, 10, t)), smooth(12.1, 12.9, t)); this.peur += (fort - this.peur) * Math.min(1, dt * 5); const pouls = t < 3 ? 9 : mix(1.15, .74, this.peur); if (t - this.dernier > pouls && t > 3.2) { this.dernier = t; this.battu = 1; this.note('heart', .35 + .5 * this.peur, 1); } this.battu *= Math.exp(-dt * 5.2);
+    const fort = Math.max(smooth(6.5, 7.1, t) * (1 - smooth(8.7, 10, t)), smooth(12.1, 12.9, t) * (1 - .8 * smooth(this.dur, this.dur + 6, this.vie))), reste = 1 - smooth(this.dur + 1, this.dur + 6, this.vie); this.peur += (fort - this.peur) * Math.min(1, dt * 5); const pouls = t < 3 ? 9 : mix(1.15, .74, this.peur); if (this.vie - this.dernier > pouls && t > 3.2 && reste > .06) { this.dernier = this.vie; this.battu = reste; this.note('heart', (.35 + .5 * this.peur) * reste, 1); } this.battu *= Math.exp(-dt * 5.2);
     this.lampe += ((t < 3.4 ? 1 : .34) - this.lampe) * Math.min(1, dt * 7); this.cam += (h.x - mix(150, 208, smooth(3, 7, t)) + 16 * smooth(9.5, 12.5, t) - this.cam) * Math.min(1, dt * 3.4);
   }
   /** où est partie la couleur */
@@ -52,17 +52,17 @@ export class Trois implements Passage {
     this.sol(b, cam);
     for (const g of this.geants) if (g.x - cam > -60 && g.x - cam < 540) { const eveil = g === this.geants[REVEIL] ? P : 0, chaud = Math.exp(-Math.max(0, g.x) / 190), j: Jour = { ramp: SOIR, vers: g.x < 180 ? [-1, -.5] : [.35, -1], fil: .36 + .3 * chaud + .16 * eveil, fond: .62 + .16 * eveil, bronze: .17 + .14 * eveil }; g.draw(b, cam, j); }
     this.rais(b, cam);
-    const X = Math.round(h.x) - cam, fl = h.flamme(cam), L = this.lampe * (1 + .05 * Math.sin(t * 9) + .03 * Math.sin(t * 23));
+    const X = Math.round(h.x) - cam, fl = h.flamme(cam), L = this.lampe * (1 + .05 * Math.sin(this.vie * 9) + .03 * Math.sin(this.vie * 23));
     const f = h.frame.surface.albedo; for (let j = 0; j < 7; j++) for (let i = -13; i < 14; i++) if (Math.hypot(i / 13, (j - 3) / 3.4) < 1 && bayer(X + i, SOL + 3 + j) < .7) { const o = (SOL + 3 + j) * 480 + X + i; if (X + i >= 0 && X + i < 480) b.px[o] = teinte(SOIR, .06, X + i, j); } void f;
     const o: Jour = { ramp: SOIR, vers: h.x < 200 ? [-1, -.5] : [.4, -1], fil: .42, fond: .3, rouge: 1.12, ...(fl ? { lampe: { ...fl, k: .75 * L, r: 24 } } : {}) }; if (fl) halo(b, fl.x, fl.y, 20 + 30 * L, .5 * L); h.draw(b, cam, o); if (fl && L > .6) { b.set(fl.x, fl.y, SOIR[SOIR.length - 1]!); b.set(fl.x, fl.y - 1, SOIR[SOIR.length - 1]!); }
     this.avant.draw(b, cam * 1.75 + 30, 0, { R: SOIR, fond: .035, fil: .22, sx: S.sx, sy: 60, portee: 400 });
     griser(b, 1, x => this.gris(x)); vignette(b, .8 + .35 * P + .3 * B * (.35 + P), hex('030304'));
     if (P > .02) { const d = B * P; const q = 1 - .16 * P - .16 * d, L = this.joue, px = b.px; for (let v = 0; v < 256; v++) L[v] = clamp(Math.round(((v / 255 - .3) * (1 + .35 * P) + .3) * q * 255), 0, 255);
       for (let i = 0; i < px.length; i++) { const c = px[i]!, r = c & 255, g = c >>> 8 & 255, u = c >>> 16 & 255; if (r > 90 && r > g * 2.2 && r > u * 1.8) continue; px[i] = (0xff000000 | L[u]! << 16 | L[g]! << 8 | L[r]!) >>> 0; } }
-    this.nom.draw(b, 240, 56, smooth(9.9, 11.7, t), { x: 240, y: -40 }, t); noir(b, Math.max(1 - smooth(0, 1, t), smooth(this.dur - 1.1, this.dur - .15, t)));
+    this.nom.draw(b, 240, 56, smooth(9.9, 11.7, t), { x: 240, y: -40 }, this.vie); noir(b, 1 - smooth(0, 1, t));
   }
   /** Le jour tombe des fentes, en biais, et s'arrête sur les dalles. */
-  private rais(b: Buf, cam: number) { const V = brume(), g = Math.round(this.t * 4), C = SOIR[SOIR.length - 2]!; for (const cx of NICHES) { const x0 = cx + 66 - cam; if (x0 < -160 || x0 > 520) continue; const f = .2 * smooth(60, 260, cx); if (f < .02) continue; for (let y = 8; y < SOL + 26; y++) { const u = y - 8, c = x0 - u * .42, w = 3 + u * .085, bas = f * (1 - u / 420); for (let x = Math.max(0, Math.floor(c - w)); x < Math.min(480, c + w); x++) { const k = bas * smooth(w, w * .55, Math.abs(x - c)) * (.8 + .4 * V[(y - g & 255) << 8 | (x + cam & 255)]!), q = Math.floor(k * 14 + bayer(x, y)) / 14; if (q > 0) b.blend(x, y, C, q); } } } }
+  private rais(b: Buf, cam: number) { const V = brume(), g = Math.round(this.vie * 4), C = SOIR[SOIR.length - 2]!; for (const cx of NICHES) { const x0 = cx + 66 - cam; if (x0 < -160 || x0 > 520) continue; const f = .2 * smooth(60, 260, cx); if (f < .02) continue; for (let y = 8; y < SOL + 26; y++) { const u = y - 8, c = x0 - u * .42, w = 3 + u * .085, bas = f * (1 - u / 420); for (let x = Math.max(0, Math.floor(c - w)); x < Math.min(480, c + w); x++) { const k = bas * smooth(w, w * .55, Math.abs(x - c)) * (.8 + .4 * V[(y - g & 255) << 8 | (x + cam & 255)]!), q = Math.floor(k * 14 + bayer(x, y)) / 14; if (q > 0) b.blend(x, y, C, q); } } } }
   private sol(b: Buf, cam: number) { const T = this.dalles; for (let y = SOL; y < 270; y++) { const d = y - SOL, z = zone(d); for (let x = 0; x < 480; x++) { const X = x + cam; let t = T[d * DL + Math.round(((x - 240) / z + 640 + cam) * 2)]! + .36 * fonte(Math.max(0, X + 40) / 165); for (const n of NICHES) { const ex = (X - (n + 66 - (SOL - 8) * .42)) / 30, ey = (d - 13) / 9, e = ex * ex + ey * ey; if (e < 1) t += .13 * (1 - Math.sqrt(e)) * 1.6 * smooth(60, 260, n); } b.px[y * 480 + x] = teinte(SOIR, t, X, y); } } }
 }
 export { corps };

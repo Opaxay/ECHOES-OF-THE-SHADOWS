@@ -96,7 +96,7 @@ export interface UI {
   /** La feuille et le livre (src/ui/feuille.ts), à la même place et de la même manière que le registre. */
   openFeuille(): Feuille;
   /** l'interface cache tout le jeu : inutile de le peindre */
-  readonly couvre: boolean;
+  readonly couvre: boolean; /** le passage entre deux chapitres, tant qu'il se joue */ readonly entracte: Entracte | null;
   /** `traces` : celles du monde (src/world/traces.ts). La planche se prépare pendant que l'écran est noir. */
   openCredits(traces: Readonly<Record<string, number[]>>): void;
   update(dt: number): OverlayChoice | null;
@@ -211,7 +211,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
   const ui: UI = {
     options, onEscape: null,
     get onOptions() { return onOptions; }, set onOptions(f) { onOptions = f; f?.(options); },
-    get screen() { return screen; }, get blocking() { return screen !== null; }, get couvre() { return screen === 'credits' || !!registre?.plein || !!entracte?.plein; },
+    get screen() { return screen; }, get blocking() { return screen !== null; }, get couvre() { return screen === 'credits' || !!registre?.plein || !!entracte?.plein; }, get entracte() { return entracte; },
 
     openTitle({ canContinue, chapters: list = [], enRoute: laisses = [] }) {
       registre = null; chapters = list; enRoute = laisses; Object.assign(liste, { on: false, k: 0, n: Math.max(0, list.lastIndexOf(true)), back: false }); accueil.chapitres = list.length;

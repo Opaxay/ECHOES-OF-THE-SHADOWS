@@ -142,5 +142,8 @@ export const brume = () => BRUME ??= Float32Array.from({ length: 65536 }, (_, i)
 export const oublier = () => { OVALE = BRUME = null; };
 /** Ce qu'un passage fait entendre : instant, son, réglages. */
 export type Note = [t: number, nom: string, o?: { x?: number; gain?: number; rate?: number }];
-/** `doux` : pas d'éclairs ; `calme` : pas de secousses. */
+/** Des poussières qui flottent autour d'un point, sans fin et sans reprise : chacune suit ses propres balancements. */
+export function voltige(b: Buf, vie: number, n: number, x: number, y: number, rx: number, ry: number, C: Color, k = .6, s = 0) { for (let i = 0; i < n; i++) { const h = (q: number) => hash(i, q, s), a = Math.sin(vie * (.25 + .5 * h(1)) + h(2) * 40); if (a < -.1) continue; const u = h(3) * 40, X = x + rx * (h(4) * 2 - 1) + 9 * Math.sin(vie * (.12 + .2 * h(5)) + u) + 3 * Math.sin(vie * .7 + u * 3), Y = y + ry * (h(6) * 2 - 1) + 11 * Math.sin(vie * (.1 + .17 * h(7)) + u * 2); b.blend(X, Y, C, k * Math.min(1, (a + .1) * 1.4) * (.4 + .6 * h(8))); } }
+/** `dur` : le temps de l'histoire. Au bout, l'image se tient et reste vivante aussi longtemps qu'on la regarde : le corps finit, le vent, l'eau et la flamme continuent. `step` s'appelle donc sans fin.
+ *  `doux` : pas d'éclairs ; `calme` : pas de secousses. */
 export interface Passage { readonly dur: number; readonly notes: Note[]; doux?: boolean; calme?: boolean; step(dt: number): void; draw(b: Buf): void }

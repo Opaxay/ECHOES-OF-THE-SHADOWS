@@ -5,11 +5,12 @@ import { Nom } from './lettres';
 import { Un } from './un';
 import { Trois } from './trois';
 import { Quatre } from './quatre';
+import { Cinq } from './cinq';
 import type { Passage } from './decor';
 const c = document.createElement('canvas'); c.width = 480; c.height = 270; document.body.append(c); const ctx = c.getContext('2d')!;
 const w = window as unknown as Record<string, unknown>;
 w.pret = (async () => { const a = await loadChars(); await lateChars(); return a; })();
-const FAIRE: Record<string, (s: { hero: never; veilleur: never; corbeau: never }) => Passage> = { un: s => new Un(s.hero, s.corbeau), deux: s => new Deux(s.hero), trois: s => new Trois(s.hero, s.veilleur), quatre: s => new Quatre(s.hero, s.corbeau) };
+const FAIRE: Record<string, (s: { hero: never; veilleur: never; corbeau: never }) => Passage> = { un: s => new Un(s.hero, s.corbeau), deux: s => new Deux(s.hero), trois: s => new Trois(s.hero, s.veilleur), quatre: s => new Quatre(s.hero, s.corbeau), cinq: s => new Cinq(s.hero) };
 w.film = async (nom: string) => { const s = await (w.pret as Promise<never>), p = FAIRE[nom]!(s), b = new Buf(480, 270); w.p = p; w.b = b; w.pas = (n: number) => { for (let i = 0; i < n; i++) p.step(1 / 60); p.draw(b); ctx.putImageData(new ImageData(new Uint8ClampedArray(b.px.buffer.slice(0) as ArrayBuffer), 480, 270), 0, 0); return c.toDataURL('image/png'); }; return p.dur; };
 /** n images brutes, collées, en base64 */
 w.lot = (n: number) => { const p = w.p as Passage, b = w.b as Buf, out = new Uint8Array(480 * 270 * 4 * n); for (let i = 0; i < n; i++) { p.step(1 / 60); p.draw(b); out.set(new Uint8Array(b.px.buffer), i * 480 * 270 * 4); } let s = ''; for (let j = 0; j < out.length; j += 32768) s += String.fromCharCode(...out.subarray(j, j + 32768)); return btoa(s); };
