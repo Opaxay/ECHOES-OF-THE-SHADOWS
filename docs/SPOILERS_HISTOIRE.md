@@ -523,7 +523,7 @@ Rien de tout ça ne change une énigme, une place ou une durée. Tout doit pouvo
 
 | | Où | Quoi | Paie |
 |---|---|---|---|
-| S1 | Maison, écho de la table | Depuis la table, elle lève une lampe deux fois vers les volets. Par les deux losanges, **une lueur répond**, deux fois. L'enfant bondit de sa chaise et crie : **deux notes, toujours les mêmes, qui montent.** C'est comme ça qu'il appelle son père. Dans l'écho du lit, cette lampe est au chevet ; les losanges s'allument deux fois, et personne ne regarde | 7, E1 |
+| S1 | Maison, écho de la table | Depuis la table, elle lève une lampe deux fois vers les volets. Tout baisse, et de la rue **on répond, deux fois** : le fer d'une lanterne qu'on lève, loin, étouffé par les volets. C'est le bruit que fait la nôtre. On l'entend, on ne voit rien : aucune lumière. L'enfant tourne la tête vers les volets, puis il bondit et crie : **deux notes, toujours les mêmes, qui montent.** C'est comme ça qu'il appelle son père. Dans l'écho du lit, cette lampe est au chevet : il n'y a plus personne aux volets pour répondre | 7, E1 |
 | S2 | Lavoir, écho de l'enfant chassé | Une petite lampe que personne ne tient, au bord d'un lit, et une cuillère. Elle est à deux pas de l'enfant, **entre lui et le doigt qui le chasse** : tout le monde s'écarte de l'enfant, **sauf elle, qui ne bouge pas.** Le chien la regarde. Le corps passe : la lampe monte au visage, redescend. L'enfant tousse : la cuillère s'arrête deux temps, reprend. La laveuse a sa propre voix (aujourd'hui elle crie avec celle de la Mère) | **E2** |
 | S3 | Puits, sol | Une traînée à peine lisible dans la vase, du pied de l'échelle au tas | E4 |
 | S4 | Puits, tas | Une botte au talon gauche cassé dépasse | E4 |
