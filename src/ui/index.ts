@@ -44,7 +44,7 @@ import { ACTIONS, type GameInput } from '../input/input';
 import { bayer, Buf, clamp, easeOut, hex, INK, IVORY, smooth } from './gfx';
 import { DISPLAY, drawText, TEXT, textWidth } from './font';
 import { Hud } from './hud';
-import { drawIcon, iconWidth } from './icons';
+import { codeFor, drawIcon, iconWidth } from './icons';
 import { Journal } from './journal';
 import { Menus } from './menus';
 import { canFull, fitView, lastFull, loadOptions, saveOptions, type Fit, type Options } from './options';
@@ -201,8 +201,6 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
   const leave = (c: TitleChoice) => { leaving = c; dark = 0; accueil.partir(accueil.dos ? 'nuit' : typeof c === 'string' ? c : 'continue'); if (c !== 'quit') audio.sfx('title_hit'); audio.music('silence', c === 'quit' ? .3 : 1.2); };
 
   // ───── carton de fin ─────
-  /** secondes avant que l'épisode suivant commence tout seul */
-  const SUITE = 13;
   let entracte: Entracte | null = null, end: { scene: CartonDeFin; t: number; episode: number; next: boolean; /** le geste est fait : vers où, et part de noir 0..1 */ vers: 'next' | 'title' | null; noir: number } | null = null, final: CartonDeFin | null = null;
 
   /** ce que le joueur a déjà dans le carnet, pour l'ouvrir depuis la pause */
@@ -301,9 +299,9 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
           // un court noir ; il reste sur l'écran pendant que la suite se charge
           end.noir += dt / .7; if (end.noir < 1) return null; const vers = end.vers; screen = null; end = null; buf.clear(NOIR); flush(); input.clear(); return vers;
         }
-        const geste = (['confirm', 'cancel', 'pause', 'use'] as const).some(a => input.pressed(a)) || input.pointer.click;
-        // l'histoire continue d'elle-même : un geste ne fait que presser le pas ; on ne repasse jamais par l'accueil entre deux épisodes
-        if (t > (end.next ? 3.4 : 6) && geste) { audio.sfx('ui_ok'); end.vers = end.next ? 'next' : 'title'; } else if (end.next && t > SUITE) end.vers = 'next';
+        // entre deux épisodes, seule la cloche ouvre la suite, et rien ne part tout seul ; on ne repasse jamais par l'accueil
+        const geste = end.next ? input.pressed('bell') : (['confirm', 'cancel', 'pause', 'use'] as const).some(a => input.pressed(a)) || input.pointer.click;
+        if (t > (end.next ? 5.4 : 6) && geste) { audio.sfx(end.next ? 'bell' : 'ui_ok'); end.vers = end.next ? 'next' : 'title'; }
       }
       if (!screen) { registre?.update(dt); relecture.update(dt); } if (!screen && !registre?.visible) { hud.update(dt); if (hud.learned.size !== known) { known = hud.learned.size; remember(); } }
       return null;
@@ -343,7 +341,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
     e.scene.draw(); const k = smooth(0, 2.2, e.t), a = smooth(2.6, 3.8, e.t), z = smooth(4.2, 5.4, e.t), px = e.scene.buf.px;
     for (let y = 0; y < VIEW_H; y++) for (let x = 0; x < VIEW_W; x++) { const i = y * VIEW_W + x; if (k > bayer(x, y) * .98) buf.px[i] = px[i]!; }
     drawText(buf, TEXT, endOf(options.lang, e.episode), 240, 199, hex('e6d6b8'), { align: 'center', k: a, shadow: hex('0d0b1e') }); drawText(buf, DISPLAY, e.next ? ROMAN[e.episode]! : T('soon'), 240, 216, hex('ffe0a0'), { align: 'center', k: easeOut(z), shadow: hex('0d0b1e') });
-    const pret = e.next ? 4.4 : 6; if (e.t > pret) { const code = input.device === 'pad' ? 'Pad0' : 'Enter', kind = options.pad === 'auto' ? input.padKind : options.pad, w = iconWidth(code, input, kind), l = T(e.next ? 'next' : 'toTitle'), W = w + 6 + textWidth(TEXT, l), q = smooth(pret, pret + .6, e.t); if (q >= 1) drawIcon(buf, code, 240 - (W >> 1), 246, input, { down: e.t % 1.6 > 1.2 }, kind); drawText(buf, TEXT, l, 240 - (W >> 1) + w + 6, 249, hex('b0a0a4'), { shadow: hex('0d0b1e'), k: q }); }
+    const pret = e.next ? 5.4 : 6; if (e.t > pret) { const code = e.next ? codeFor('bell', input) ?? 'Space' : input.device === 'pad' ? 'Pad0' : 'Enter', kind = options.pad === 'auto' ? input.padKind : options.pad, w = iconWidth(code, input, kind), l = T(e.next ? 'next' : 'toTitle'), W = w + 6 + textWidth(TEXT, l), q = smooth(pret, pret + .6, e.t); if (q >= 1) drawIcon(buf, code, 240 - (W >> 1), 246, input, { down: e.t % 1.6 > 1.2 }, kind); drawText(buf, TEXT, l, 240 - (W >> 1) + w + 6, 249, hex('b0a0a4'), { shadow: hex('0d0b1e'), k: q }); }
     if (e.noir > 0) buf.veil(NOIR, smooth(0, 1, e.noir));
   }
   return ui;

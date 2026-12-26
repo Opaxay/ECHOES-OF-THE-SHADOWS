@@ -48,6 +48,7 @@ export class Un implements Passage {
     const but = clamp(p.y - 116 + 26 * smooth(3, 4.4, t), 0, FINCAM); if (p.la) this.cam += (but - this.cam) * Math.min(1, dt * mix(1.4, 5, smooth(1.8, 3.6, t)));
   }
   private oiseau(t: number) { const k = t - .3; return { x: -26 + 172 * k, y: 72 - 20 * Math.sin(k * 1.1) + 1.6 * Math.sin(k * 9) }; }
+  get coeur(): Pt { return [ROND.x, ROND.y - 6 - Math.round(this.cam)]; }
   draw(b: Buf) {
     const t = this.t, vie = this.vie, cam = Math.round(this.cam), sy = SY - cam * .5; this.ciel.draw(b, 0, cam * .5); const n = (a: number) => 1.05 * (.5 + .5 * smooth(0, 1, t)) * a;
     if (cam < BOUCHE + 4) { this.loin.draw(b, 10, 140 - cam * .58, { R: SOIR, fond: .37, voile: .34, fil: .3, sx: SX, sy, portee: 90, fen: () => ({ k: n(1), ouvert: 1 }) }); this.milieu.draw(b, 6, 158 - cam * .74, { R: SOIR, fond: .21, voile: .26, fil: .5, sx: SX, sy, portee: 100, fen: () => ({ k: n(1), ouvert: 1 }) }); for (let y = Math.max(0, Math.round(276 - cam * .74)); y < 270; y++) for (let x = 0; x < 480; x++) b.px[y * 480 + x] = teinte(SOIR, .16, x, y); }

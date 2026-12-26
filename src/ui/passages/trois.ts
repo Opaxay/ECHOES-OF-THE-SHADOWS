@@ -45,6 +45,7 @@ export class Trois implements Passage {
   }
   /** où est partie la couleur */
   private gris(x: number) { return smooth(70, 330, x + this.cam) * .75 + .25 * smooth(2, 4.4, this.t); }
+  get coeur(): Pt { return [Math.round(this.h.x - this.cam), this.h.y - 22]; }
   draw(b: Buf) {
     const t = this.t, cam = Math.round(this.cam), h = this.h, S = { sx: -70 - cam * .7, sy: 120 }, B = this.battu, P = this.peur, m = this.mur;
     // la muraille : le couchant à gauche, puis plus rien que du jour froid

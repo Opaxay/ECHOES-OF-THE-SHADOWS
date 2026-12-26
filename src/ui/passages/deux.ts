@@ -76,6 +76,7 @@ export class Deux implements Passage {
     const Y = this.planches[this.cours]!.y, bas = clamp((Y - 130) * .17, -9, 17); this.corpsH += (bas - this.corpsH) * Math.min(1, dt * 6); this.corpsF += (bas * 1.15 - this.corpsF) * Math.min(1, dt * 5); this.elan *= Math.exp(-dt * 13); this.elanF *= Math.exp(-dt * 13);
     this.secousse *= Math.exp(-dt * 14); this.lampe = 1 + .06 * Math.sin(this.vie * 9) + .04 * Math.sin(this.vie * 23);
   }
+  get coeur(): Pt { return [SX, SY + 60]; }
   draw(b: Buf) {
     const t = this.t, y = this.secousse > .3 ? Math.round(this.secousse * (Math.floor(t * 30) % 2 ? .5 : -.5)) : 0, cam = Math.round(this.cam);
     const r = smooth(5.1, 7.3, t), D = this.dehors; if (r >= 1 && D && this.tour++ % 2) b.px.set(D); else { this.laRue(b, cam); if (r >= 1) (this.dehors ??= new Uint32Array(W * H)).set(b.px); }
