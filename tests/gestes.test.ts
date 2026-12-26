@@ -29,6 +29,10 @@ describe('demi-tour', () => {
   it('sur place, un script le tourne : une image de profil, puis il est de face', () => {
     const o = libre(); o.world.player.frozen = true; o.world.player.facing = 'n'; o.robot.wait(.4); o.world.player.facing = 's'; expect(filme(o, .5)).toEqual({ vus: ['volte_ns_l', 'idle_l_s'], glisse: 0 });
   });
+  it('au sortir d\'un refus, et lanterne levée au même instant : il pivote, puis son bras y va', () => {
+    const o = libre(), { world: w, input, robot: r } = o, p = w.player; p.frozen = true; p.facing = 'n'; r.wait(.4); p.anim = 'refuse'; r.wait(.8); p.anim = null; p.facing = 's'; expect(filme(o, .5).vus).toEqual(['refuse_l_n', 'volte_ns_l', 'idle_l_s']);
+    p.frozen = false; input.injectMove(EST); r.wait(.5); r.press('raise', true); input.injectMove(OUEST); expect(filme(o, .8).vus).toEqual(['volte_ew_l', 'bras_monte_l_w', 'raisewalk_l_w']);
+  });
 });
 
 describe('arrêts', () => {

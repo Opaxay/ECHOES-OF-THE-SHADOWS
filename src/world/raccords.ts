@@ -16,11 +16,15 @@ export interface Alentour { trouve(r: Pick<Raccord, 'nom' | 'de' | 'tour'>): Cli
 
 const LIBRE = /^(idle|walk|run)$/, VA = /^(walk|run)$/;
 /** Poses qui partent debout, les pieds sous lui : il peut s'y tourner d'abord. */
-const DEBOUT = /^(kneel|look_up|refuse|pick|place|put|take|use|bell|knock|push_rotate|helm_o|land|saisit|roue_prend)/;
+const DEBOUT = /^(kneel|look_up|refuse|pick|place|put|take|use|bell|knock|push_rotate|helm_o|land|saisit|roue_prend|raise$|veil$)/;
 /** Finis debout, ou lâchés en route : il se tourne sans repasser par une image droite. */
 const REDRESSE = /^(look_up|refuse|pick|place|put|take|use|bell|knock|land)$/;
+/** En marche, ce que fait son bras pour en venir là. */
+const PORTE: Record<string, string> = { veilwalk: 'cape_vient', raisewalk: 'bras_monte' };
+/** Voilée ou levée, qu'il marche ou non : au demi-tour sa vitesse passe par zéro, le bras n'a pas à recommencer. */
+const meme = (a: Etat, b: Etat) => a.d === b.d && ['veil', 'raise'].some(q => a.nom.startsWith(q) && b.nom.startsWith(q));
 /** Coupés avant la fin, ils la jouent quand même tant qu'il ne bouge pas. */
-const FINIT = /^(rise|renverse)$/;
+const FINIT = /^(rise|renverse|enjambe)$/;
 /** Peints sans les bottes : le jeu les pose lui-même au sol. */
 export const NU = /^(frein|volte|arret|derape|cape|bras|enjambe)/;
 
@@ -34,7 +38,7 @@ export class Raccords {
   suit(now: Etat, dt: number, o: Alentour): Raccord | null {
     const was = this.was, r = this.tete; this.was = { ...now };
     if (r && ((r.t += dt) >= r.dur - 1e-6 || (r.nom === 'frein' && o.elan(r.de) < 6))) this.file.shift();
-    if (was && (was.nom !== now.nom || was.d !== now.d)) this.file = this.choisit(was, now, o);
+    if (was && (was.nom !== now.nom || was.d !== now.d) && !(this.tete && meme(was, now))) this.file = this.choisit(was, now, o);
     if (this.tete && !o.trouve(this.tete)) this.file = []; // il a pris ou lâché quelque chose en route
     return this.tete;
   }
@@ -47,12 +51,12 @@ export class Raccords {
     if (now.nom === 'idle' && was.d === now.d && r && FINIT.test(r.nom)) return this.file;
     if (now.nom === 'idle' && was.d === now.d && FINIT.test(was.nom)) { met(was.nom); if (out[0]) out[0].t = o.reste; return out.filter(q => q.t < q.dur); }
     if (vu !== now.d) {
-      if (!(LIBRE.test(was.nom) || REDRESSE.test(was.nom)) || !(LIBRE.test(now.nom) || DEBOUT.test(now.nom))) return out;
-      if (va && allait && BACK[vu] === now.d && o.elan(vu) > 20) met('frein', vu); tourne(vu, now.d);
+      if (!(LIBRE.test(was.nom) || REDRESSE.test(was.nom)) || !(LIBRE.test(now.nom) || PORTE[now.nom] || DEBOUT.test(now.nom))) return out;
+      if (va && allait && BACK[vu] === now.d && o.elan(vu) > 20) met('frein', vu); tourne(vu, now.d); if (PORTE[now.nom]) met(PORTE[now.nom]!);
     } else if (r?.tour && LIBRE.test(was.nom) && LIBRE.test(now.nom)) out.push(...this.file);
     if (now.nom === 'idle' && allait && o.lance) met(o.course ? 'derape' : 'arret');
     if (out.length) return out;
-    if (now.nom === 'veilwalk' && allait) met('cape_vient'); else if (now.nom === 'raisewalk' && allait) met('bras_monte');
+    if (PORTE[now.nom] && allait) met(PORTE[now.nom]!);
     else if (/^veil(walk|ed)$/.test(was.nom)) { if (va) met('cape_va'); else if (now.nom === 'idle') met('decouvre'); }
     else if (/^raise(walk|d)?$/.test(was.nom)) { if (va) met('bras_baisse'); else if (now.nom === 'idle') met('rabaisse'); }
     return out;
