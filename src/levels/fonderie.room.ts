@@ -152,6 +152,8 @@ export const FONDERIE: RoomDef = {
     { poly: box(26, 270, 560, 478), mat: 'dirt' }, { poly: ring(M.jour.x, 452, 300, 24, 16), mat: 'dirt' },
   ],
   frames: [
+    // dès l'entrée, celui qui frappe est dans l'image : c'est lui qu'il faut avoir compris avant le premier pas
+    { id: 'forge', rect: { x: 26, y: 130, w: 190, h: 128 }, focus: { y: 214 } },
     // toute la porte à la fois, tant qu'on est devant ; puis le bas-relief et ce qui goutte devant lui
     { id: 'porte', rect: { x: 632, y: 130, w: 330, h: 158 }, focus: { x: CX, y: 146 }, seconds: 1.8 },
     { id: 'relief', rect: { x: 408, y: 130, w: 160, h: 146 }, focus: { y: 156 } },
