@@ -161,10 +161,10 @@ const haleTient = (m: Mains) => (d: Dir): Act => ({ n: 16, fps: 8, loop: true, b
   const p = attele(m, d), s = Math.sin(TAU * t - .6), e = Math.sin(TAU * t - 1.5); return { ...p, hz: 12.6 + .55 * s, lean: 20 - 2.8 * s, npitch: -1 + 5 * e, frx: -HERO.wide, flx: HERO.wide, fry: 2.6, fly: -8, flz: .8, flp: 30, hx: .5, lz: p.lz + .7 * s, rz: p.rz + .7 * s, ly: p.ly - .4 * s, ry: p.ry - .4 * s };
 } });
 
-/** Les gestes qui n'ont pas besoin des quatre variantes à la main sont ici ; la cloche sur la tête, en calque, suit ceux des mains vides. */
-export function passagesJobs(): Jobs {
+/** Les gestes qui n'ont pas besoin des quatre variantes à la main sont ici ; la cloche sur la tête, en calque, suit ceux des mains vides. `aussi` : reçoit ceux qu'il fait sans lanterne, pour les refaire autrement (hero_portee.ts). */
+export function passagesJobs(aussi?: (nom: string, d: Dir, a: () => Act, vers?: Dir) => void): Jobs {
   const out: Jobs = {}, met = (nom: string, d: Dir, f: () => Act, cloche: '_c' | '_oc' | null) => {
-    out[`${nom}_${d}`] = () => bake(f(), d); if (cloche) out[`${nom.replace(/_o$/, '')}${cloche}_${d}`] = () => ({ ...bake(f(), d, coiffe()), over: `${nom}_${d}` });
+    if (cloche) aussi?.(nom, d, f); out[`${nom}_${d}`] = () => bake(f(), d); if (cloche) out[`${nom.replace(/_o$/, '')}${cloche}_${d}`] = () => ({ ...bake(f(), d, coiffe()), over: `${nom}_${d}` });
   };
   const c = (m: Mains) => (m === '' ? '_c' : m === '_o' ? '_oc' : null);
   for (const d of DIRS) {
@@ -174,8 +174,8 @@ export function passagesJobs(): Jobs {
     for (const [k, a] of Object.entries({ cape_vient_l: vient, cape_va_l: va, decouvre_l: decouvre, bras_monte_l: (q: Dir) => bras_(q, true, true), bras_baisse_l: (q: Dir) => bras_(q, false, true), rabaisse_l: (q: Dir) => bras_(q, false, false), ...lanterne })) met(k, d, () => a(d), null);
     met('cape_vient', d, tatonne(true), '_c'); met('cape_va', d, tatonne(false), '_c');
   }
-  for (const [a, b] of TOURS) for (const m of ['', '_l', '_o'] as const) { const f = volte(a, b, m), n = `volte_${a}${b}`; out[n + m] = () => bake(f(), a); if (m !== '_l') out[n + c(m)] = () => ({ ...bake(f(), a, coiffe()), over: n + m }); }
-  for (const [a, b] of TOURS) for (const [e, m] of [['haut_', '_l'], ['voile_', '_l'], ['voile_', '']] as const) { const f = volte(a, b, m, e), n = `volte_${e}${a}${b}${m}`; out[n] = () => bake(f(), a); if (!m) out[n + '_c'] = () => ({ ...bake(f(), a, coiffe()), over: n }); }
+  for (const [a, b] of TOURS) for (const m of ['', '_l', '_o'] as const) { const f = volte(a, b, m), n = `volte_${a}${b}`; out[n + m] = () => bake(f(), a); if (m !== '_l') aussi?.(n + m, a, f, b); if (m !== '_l') out[n + c(m)] = () => ({ ...bake(f(), a, coiffe()), over: n + m }); }
+  for (const [a, b] of TOURS) for (const [e, m] of [['haut_', '_l'], ['voile_', '_l'], ['voile_', '']] as const) { const f = volte(a, b, m, e), n = `volte_${e}${a}${b}${m}`; out[n] = () => bake(f(), a); if (!m) aussi?.(n, a, f, b); if (!m) out[n + '_c'] = () => ({ ...bake(f(), a, coiffe()), over: n }); }
   for (const m of ['', '_l'] as const) for (const [k, a] of [...Object.entries(echelle(m)), ...Object.entries(poing).map(([k, f]) => [k, () => f(m)] as const)]) met(k + m, 'n', a, c(m));
   for (const d of DIRS) for (const m of ['', '_l'] as const) for (const [k, f] of [['hale', hale(m)], ['hale_tient', haleTient(m)]] as const) out[`${k}${m}_${d}`] = () => bake(f(d), d, bricole());
   for (const m of ['', '_l'] as const) { met(`epaule${m}`, 'n', () => epaule(m)('n'), c(m)); for (const d of DIRS) { met(`pushwalk${m}`, d, () => pushwalk(m)(d), c(m)); met(`lache_pousse${m}`, d, () => lachePousse(m)(d), c(m)); } }

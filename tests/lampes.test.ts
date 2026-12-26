@@ -34,6 +34,12 @@ describe('la chambre des lampes', { timeout: 120_000 }, () => {
       r.walkTo(460, 346); r.tap('lantern'); r.wait(.5); expect(w.lantern.carried).toBe(false); expect(w.player.helmet).toBe(false); expect(r.takeLantern()).toBe(true);
     }
   });
+  it('la sienne reprise : il a toujours sa petite cloche, la touche la met dès qu\'il a la main libre, et celle qu\'il sonne s\'entend', () => {
+    const p = start(), { w, r, log } = p; expect(w.player.hasHelmet).toBe(true); expect(reprendre(p)).toBe(true); expect(w.player.hasHelmet).toBe(true);
+    // tout de suite, puis dans le silence qui reste : chaque appui sonne (que ce silence l'épargne : tests/world.silence.test.ts)
+    for (let i = 0; i < 4; i++) { log.length = 0; r.tap('bell'); r.wait(.3); expect(log.some(l => /^bell\b/.test(l)), `coup ${i} : ${log.join()}`).toBe(true); r.wait(2.5); }
+    r.walkTo(460, 346); r.tap('lantern'); r.wait(.6); expect(w.lantern.carried).toBe(false); r.walkTo(340, 346); r.tap('lantern'); r.wait(.6); expect(w.player.helmet).toBe(true); r.tap('lantern'); r.wait(.6); expect(w.player.helmet).toBe(false); expect(w.player.hasHelmet).toBe(true);
+  });
   it('loin de la lampe, la touche ne fait que la cloche', () => { const { w, r } = start(); r.walkTo(180, 346); r.tap('lantern'); r.wait(.5); expect(w.player.helmet).toBe(true); r.tap('lantern'); r.wait(.5); expect(w.player.helmet).toBe(false); expect(w.player.hasLantern).toBe(false); });
   it('à tous les rythmes, aucun appui ne se perd', () => {
     for (let n = 14; n <= 40; n += 2) {
@@ -49,7 +55,7 @@ describe('la chambre des lampes', { timeout: 120_000 }, () => {
   });
   it('par le haut', () => {
     const p = start(), { w, r, lui } = p; reprendre(p); expect(p.loge()).toBe(true); r.putLantern(S.juste!.x, S.juste!.y); expect(w.lantern.carried).toBe(false); r.wait(2.5); expect(lui()!.eyes).toBeGreaterThan(.2);
-    r.walkTo(S.trappe!.x, S.trappe!.y + 4, { near: 3 }); p.input.injectMove({ x: 0, y: -1 }); expect(r.until(() => w.flags.souffrant === -1, 12)).toBe(true); p.input.injectMove({ x: 0, y: 0 }); r.wait(1.2); /* le poids du choix tombe quand il passe de l'autre côté */ expect(w.grace).toBeCloseTo(-.3); expect(p.veilleuse()).toBeGreaterThan(.5);
+    r.walkTo(S.trappe!.x, S.trappe!.y + 4, { near: 3 }); p.input.injectMove({ x: 0, y: -1 }); expect(r.until(() => w.flags.souffrant === -1, 12)).toBe(true); p.input.injectMove({ x: 0, y: 0 }); r.wait(2.4); /* le poids du choix tombe quand il passe de l'autre côté */ expect(w.grace).toBeCloseTo(-.3); expect(p.veilleuse()).toBeGreaterThan(.5);
     expect(finir(p)).toBe(true); expect(w.flags.souffrant).toBe(-1);
   });
   it('par la grille', () => {

@@ -1,8 +1,9 @@
 /** LE HÉROS : jeu d'acteur. Chaque action est une fonction du temps vers une pose ; l'étoffe et la lanterne suivent par simulation. */
+import type { Capsule } from './cloth';
 import { HeroPose, HeroSim, REST, buildHero, buildLeg, rig, type Rig } from './hero';
 import { DROP, lanternStamp } from './lantern';
 import { Mesh } from './mesh';
-import { KD, shoot, type Stamp } from './pixel';
+import { KD, shoot, type Mur, type Stamp } from './pixel';
 import { patch } from './patch';
 import { V, add, at, clamp, deg, dir, keys, lerp, mul, norm, smooth, sub, TAU, type Ease } from './math';
 import type { Baked, Jobs, Shot } from './types';
@@ -42,22 +43,31 @@ export interface Act {
   de?: number; a?: number;
   /** rien ne se peint sous le niveau du sol : l'eau noire l'avale */
   eau?: boolean;
+  /** un rebord qu'il franchit, au nord : il cache ce qui passe derrière, l'étoffe s'y appuie */
+  mur?: Mur;
+  /** ce qu'il porte pendant tout ce geste, simulé avec lui */
+  avec?: () => Extra;
 }
 /** Ce qu'il porte en plus. Suit la simulation, puis s'ajoute au maillage. `apart` : ne garder que les pixels qu'il change, à recomposer au chargement. */
-export interface Extra { apart: boolean; step(r: Rig, dt: number, t: number): void; mesh(m: Mesh, r: Rig, t: number): void }
+export interface Extra { apart: boolean; step(r: Rig, dt: number, t: number): void; mesh(m: Mesh, r: Rig, t: number): void; /** ce qu'il porte pousse l'étoffe */ caps?(): Capsule[]; /** il touche l'étoffe et s'y appuie */ contre?(sim: HeroSim): void; /** il finit là où la boucle suivante le reprend */ rejoint?(but: Extra, k: number): void }
 
 /** Ce qu'il reste à l'étoffe pour rejoindre sa place, repris image après image, d'abord doucement ; elle y est quand la boucle suivante commence. */
-const rejoint = (sim: HeroSim, but: HeroSim, reste: number, sur: number, dt: number) => {
-  const k = Math.min(1, 2 * dt / (reste + dt)) * smooth(0, .4, 1 - reste / sur); [[sim.cape, but.cape] as const, ...sim.tails.map((c, i) => [c, but.tails[i]!] as const)].forEach(([c, b]) => { for (let i = 0; i < c.p.length; i++) c.p[i]! += (b.p[i]! - c.p[i]!) * k; }); sim.bob = sim.bob.map((v, i) => lerp(v, but.bob[i]!, k)) as V;
+const rejoint = (sim: HeroSim, but: HeroSim, reste: number, sur: number, dt: number, porte?: Extra, fin?: Extra) => {
+  const k = Math.min(1, 2 * dt / (reste + dt)) * smooth(0, .4, 1 - reste / sur); [[sim.cape, but.cape] as const, ...sim.tails.map((c, i) => [c, but.tails[i]!] as const)].forEach(([c, b]) => { for (let i = 0; i < c.p.length; i++) c.p[i]! += (b.p[i]! - c.p[i]!) * k; }); sim.bob = sim.bob.map((v, i) => lerp(v, but.bob[i]!, k)) as V; if (fin) porte?.rejoint?.(fin, k);
 };
 export function bake(a: Act, d: Dir, extra?: Extra): Baked { const { shots } = joue(a, d, extra); return { fps: a.fps, loop: !!a.loop, shots: shots.slice(a.de ?? 0, a.a), events: a.events, stride: a.stride }; }
 /** L'étoffe d'une boucle à cette phase : la même sert à tous les gestes qui y retombent. */
-const REPRIS = new Map<string, HeroSim>(), repris = (a: Act, d: Dir, phase: number) => { const k = JSON.stringify([d, phase, a.n, a.fps, a.move, a.pose(0, d), a.pose(.3, d)]); let s = REPRIS.get(k); if (!s) REPRIS.set(k, (s = joue(a, d, undefined, phase).sim)); return s; };
+const REPRIS = new Map<string, { sim: HeroSim; extra?: Extra }>(), repris = (a: Act, d: Dir, phase: number) => { const k = JSON.stringify([d, phase, a.n, a.fps, a.move, !!a.avec, a.pose(0, d), a.pose(.3, d)]); let s = REPRIS.get(k); if (!s) REPRIS.set(k, (s = joue(a, d, undefined, phase))); return s; };
+/** L'étoffe ne traverse pas la pierre : elle ressort par la face la plus proche, et le rebord la retient un peu. */
+function appuie(sim: HeroSim, m: Mur) {
+  for (const c of [sim.cape, ...sim.tails]) for (let e = 0; e < c.n; e++) { const k = e * 3, p = c.p, prof = -m.y - p[k + 1]!, bas = m.z - p[k + 2]!; if (!c.inv[e] || prof <= 0 || prof >= m.e || bas <= 0) continue; const dos = m.e - prof;
+    if (bas <= prof && bas <= dos) { p[k + 2] = m.z; c.v[k + 2] = 0; c.v[k] = c.v[k]! * .7; c.v[k + 1] = c.v[k + 1]! * .7; } else { p[k + 1] = prof < dos ? -m.y : -m.y - m.e; c.v[k + 1] = 0; } }
+}
 /** Joue le geste ; `phase` : ne va que jusque-là dans une boucle, sans rien peindre. */
-function joue(a: Act, d: Dir, extra?: Extra, phase?: number): { sim: HeroSim; shots: Shot[] } {
+function joue(a: Act, d: Dir, extra: Extra | undefined = a.avec?.(), phase?: number): { sim: HeroSim; shots: Shot[]; extra?: Extra } {
   const yaw = YAW[d], T = a.n / a.fps, HZ = 260, f = FWD[d], mv = a.move ?? 0, p0 = a.pose(0, d);
   const still = { gust: a.gust ?? 9, period: a.loop ? T : 3, wind: [0, 0, 0] as V, ground: [0, 0, 0] as V, tail: mul(SIDE[d], 26), tailGust: 11 };
-  const way = a.afoot || a.bottes ? yawOf(CAP[d]) / deg : undefined, sim = new HeroSim(p0, yaw, { ...still }, way); const run = (s: number, pose: (k: number) => HeroPose, time: (k: number) => number = () => 0) => { const k = Math.round(s * HZ); for (let i = 0; i < k; i++) { const p = pose(i / k), r = sim.step(p, yaw, 1 / HZ, p.grab > .5 ? [{ a: add(sim.bob, [0, 0, 3]), b: add(sim.bob, [0, 0, -4]), ra: 3.4, rb: 3.6 }] : []); extra?.step(r, 1 / HZ, time(i / k)); } };
+  const way = a.afoot || a.bottes ? yawOf(CAP[d]) / deg : undefined, sim = new HeroSim(p0, yaw, { ...still }, way); const run = (s: number, pose: (k: number) => HeroPose, time: (k: number) => number = () => 0) => { const k = Math.round(s * HZ); for (let i = 0; i < k; i++) { const p = pose(i / k), r = sim.step(p, yaw, 1 / HZ, p.grab > .5 ? [{ a: add(sim.bob, [0, 0, 3]), b: add(sim.bob, [0, 0, -4]), ra: 3.4, rb: 3.6 }] : extra?.caps?.() ?? []); extra?.step(r, 1 / HZ, time(i / k)); extra?.contre?.(sim); if (a.mur) appuie(sim, a.mur); } };
   // on arrive toujours en marchant : la traîne se couche derrière
   const marche = (v: number) => Object.assign(sim.env, { wind: mul(f, -v * .5), ground: mul(f, -v), tail: add(mul(SIDE[d], 34), mul(f, -v * .6)) }); marche(mv || 40);
   if (a.apres) { const b = a.apres(d); if (b.move) marche(b.move); else { run(.7, () => b.pose(0, d)); Object.assign(sim.env, still); } for (let c = 0; c < (b.loop ? 3 : 1); c++) run(b.n / b.fps, k => b.pose(k, d)); Object.assign(sim.env, still); }
@@ -66,13 +76,13 @@ function joue(a: Act, d: Dir, extra?: Extra, phase?: number): { sim: HeroSim; sh
   const suit = typeof a.suite === 'function' ? a.suite(d) : null, cycle = suit ? suit.n / suit.fps : a.suite as number | undefined, but = suit && repris(suit, d, a.entre ?? 0), fin = (a.a ?? a.n) / a.fps, sur = a.recouvre ?? Math.min(Math.max(.36, 10 / a.fps), fin * .7);
   if (cycle) { still.period = sim.env.period = cycle; sim.t = (4 + (a.entre ?? 0)) * cycle - T; }
   if (a.loop) { sim.t = 0; for (let c = 0; c < Math.max(2, Math.ceil(1.6 / T)); c++) run(T, k => a.pose(k, d)); } else if (!a.apres) run(1.4, () => p0);
-  const shots: Shot[] = []; if (phase !== undefined) { if (phase) run(phase * T, k => a.pose(k * phase, d)); return { sim, shots }; }
+  const shots: Shot[] = []; if (phase !== undefined) { if (phase) run(phase * T, k => a.pose(k * phase, d)); return { sim, shots, extra }; }
   for (let i = 0; i < a.n; i++) {
     const t = i / (a.loop ? a.n : Math.max(1, a.n - 1)); shots.push(snap(sim, a.pose(t, d), yaw, way, a.lan?.(t) ?? 0, i, a.bell?.(t) ?? null, a.torn?.(i) ?? null, extra, t, a));
-    const t1 = (i + 1) / (a.loop ? a.n : Math.max(1, a.n - 1)); vent(t); if (i < a.n - 1) run(1 / a.fps, k => { const reste = fin - (i + k) / a.fps; if (but && reste < sur) { sim.passe = !!a.recouvre; rejoint(sim, but, Math.max(0, reste), sur, 1 / HZ); } return a.pose(lerp(t, t1, k), d); }, k => lerp(t, t1, k));
+    const t1 = (i + 1) / (a.loop ? a.n : Math.max(1, a.n - 1)); vent(t); if (i < a.n - 1) run(1 / a.fps, k => { const reste = fin - (i + k) / a.fps; if (but && reste < sur) { sim.passe = !!a.recouvre; rejoint(sim, but.sim, Math.max(0, reste), sur, 1 / HZ, extra, but.extra); } return a.pose(lerp(t, t1, k), d); }, k => lerp(t, t1, k));
   }
   if (a.rewind) shots.reverse();
-  return { sim, shots };
+  return { sim, shots, extra };
 }
 const BELL: Stamp['key'] = { d: { c: hex('3a2420') }, b: { c: hex('8a5c34') }, B: { c: hex('d09a48'), nz: .3 }, H: { c: hex('fff0b0'), nz: .6 } };
 function snap(sim: HeroSim, p: HeroPose, yaw: number, way: number | undefined, lan: Lan, i: number, bell: number | null, torn: { at: V; fallen: boolean } | null, extra?: Extra, t = 0, a: Partial<Act> = {}): Shot {
@@ -82,9 +92,9 @@ function snap(sim: HeroSim, p: HeroPose, yaw: number, way: number | undefined, l
   if (lan === 1) stamps.push(lanternStamp(r.haR, { lit: true, flick: i, lean: clamp((sim.bob[0] - r.haR[0]) * 1.5, -3, 3) }));
   if (torn) stamps.push(lanternStamp(at(r.root, torn.at), { lit: false, flick: 0, fallen: torn.fallen }));
   const hip = add(r.hip.o, dir(r.hip, [-2.4, 3.6, .6]));
-  if (bell === null) stamps.push({ rows: ['.d.', 'dHb', 'dBb'], key: BELL, at: hip, ax: 1, ay: 0, bias: .9 });
+  if (a.mur && hip[1] < -a.mur.y && hip[2] < a.mur.z) { /* derrière la pierre */ } else if (bell === null) stamps.push({ rows: ['.d.', 'dHb', 'dBb'], key: BELL, at: hip, ax: 1, ay: 0, bias: .9 });
   else stamps.push({ rows: bell === 0 ? ['..d..', '.dHd.', '.dBb.', 'dBBbd'] : bell < 0 ? ['...d.', '.dHBd', '.dBBd', 'dbd..'] : ['.d...', 'dHBd.', 'dBBd.', '..dbd'], key: BELL, at: r.haL, ax: 2, ay: 0, bias: 1.5 });
-  const lens = { w: 96, h: 84, ax: 48, ay: 62, stamps, water: a.eau, glow: lan === 2 && Math.abs(yaw) < 90 ? { at: add(flame, [0, 6, 0]), r: 5.4, c: hex('c8562e') } : undefined }, bare = extra && !extra.apart ? null : shoot(m, lens);
+  const lens = { w: 96, h: 84, ax: 48, ay: 62, stamps, water: a.eau, mur: a.mur, glow: lan === 2 && Math.abs(yaw) < 90 ? { at: add(flame, [0, 6, 0]), r: 5.4, c: hex('c8562e') } : undefined }, bare = extra && !extra.apart ? null : shoot(m, lens);
   extra?.mesh(m, r, t); const frame = extra ? (bare ? patch(bare, shoot(m, lens)) : shoot(m, lens)) : bare!;
   return { frame, hand: W(a.tient === 'deux' ? mul(add(r.haR, r.haL), .5) : a.tient === 'gauche' ? r.haL : a.tient ? at(r.chest, a.tient) : r.haR), ...(lan ? { flame: W(flame) } : {}), ...(bell !== null ? { bell: W(r.haL) } : {}) };
 }
@@ -332,6 +342,8 @@ const SONDE = keys<HeroPose>(REST, [[0, {}], [2, { lean: 12, fly: 3.4, npitch: 1
   [54, { hz: 7.6, nyaw: 0, lean: 26, npitch: 18, ly: 11.4, lz: 4 }], [57, { hy: -.6, lean: 11, npitch: 27, ly: 8.6, lz: 14 }], [60, { lz: 14.4, npitch: 29, openL: .8 }], [62, { ...KNEEL, lean: 24, npitch: 14 }], [65, { hz: 12.6, lean: 14, fry: -2, frz: 0, frp: 12 }], [69, REST]]);
 const sonder = (de: number, a: number, events: Record<number, string> = {}) => (): Act => ({ n: a, de, a, fps: 12, events, eau: true, suite: a === 70 ? attendNu : 20 / 7, pose: t => SONDE(t * (a - 1)) });
 const sonde: Record<string, () => Act> = { sonde: sonder(0, 22, { 6: 'knee', 8: 'main', 13: 'eau' }), sonde_tient: sonder(22, 52), sonde_sort: sonder(52, 70) };
+/** Les mêmes, à refaire avec ce qu'il porte (hero_portee.ts). */
+export const GESTES: Record<string, () => Act> = { saisit, hesite, pick_haut: prendHaut, place_haut: poseHaut, ...roue };
 /** Gestes d'un seul lieu : dans la planche 2, avec ce que l'écran titre n'attend pas. */
 export const gestesJobs = (): Jobs => ({ saisit_n: () => bake(saisit(), 'n'), hesite_n: () => bake(hesite(), 'n'), pick_haut_n: () => bake(prendHaut(), 'n'), place_haut_n: () => bake(poseHaut(), 'n'), ...Object.fromEntries(Object.entries({ ...roue, monte: montee }).flatMap(([k, a]) => [[`${k}_n`, () => bake(a(), 'n')], [`${k}_l_n`, () => bake(withL(a)('n'), 'n')]])),
   ...Object.fromEntries(Object.entries(sonde).flatMap(([k, a]) => [[`${k}_e`, () => bake(a(), 'e')], [`${k}_l_e`, () => bake(withL(a)('e'), 'e')]])) });

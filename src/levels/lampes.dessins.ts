@@ -23,24 +23,17 @@ export function chargerPieces(): Promise<Pieces> | null {
   return (pieces ??= Promise.all((Object.keys(LAMPES_SPRITES) as Piece[]).map(async n => [n, await bande(n)] as const)).then(l => Object.fromEntries(l) as Pieces));
 }
 
-/** Ce qui dépasse d'une image dont les `n` px du bas sont cachés (`n` négatif : rien). */
-export function auDessus(f: Frame, n: number): Frame {
-  const h = Math.max(1, Math.min(f.surface.albedo.h, f.ay + 1 - n)), c = (p: Pixels): Pixels => ({ w: p.w, h, data: p.data.subarray(0, p.w * h * 4) }), { albedo, geo, mat } = f.surface; return { surface: { albedo: c(albedo), geo: c(geo), mat: c(mat) }, ax: f.ax, ay: f.ay };
-}
-
 const toile = (w: number, h: number): Pixels => ({ w, h, data: new Uint8ClampedArray(w * h * 4) });
 const vide = (w: number, h: number): Surface => ({ albedo: toile(w, h), geo: toile(w, h), mat: toile(w, h) });
 
-/** Du bronze tourné, à quatre tons : `u` -1 à gauche .. 1 à droite. Le bord bas est usé, un filet le souligne. */
-const BRONZE: readonly RGB[] = [[74, 46, 44], [112, 74, 48], [148, 104, 58], [206, 154, 84]];
-const bronze = (u: number, z: number): RGB => z === 0 ? (u > .7 ? BRONZE[2]! : BRONZE[3]!) : z === 1 ? BRONZE[u < -.2 ? 1 : 0]! : BRONZE[u < -.62 ? 2 : u < -.2 ? 3 : u < .36 ? 2 : u < .74 ? 1 : 0]!;
-/** L'éteignoir de la nôtre : un petit cône de bronze et son anneau. Le même que mille autres, posé moins droit. */
+/** De l'étain, à quatre tons : `u` -1 à gauche .. 1 à droite. Le bord bas est usé, un filet le souligne. Gris et pointu : rien ici ne doit passer pour la petite cloche de bronze qu'il a sur lui. */
+const ETAIN: readonly RGB[] = [[50, 48, 64], [84, 82, 102], [124, 124, 144], [178, 180, 196]];
+const etain = (u: number, z: number): RGB => z === 0 ? (u > .7 ? ETAIN[2]! : ETAIN[3]!) : z === 1 ? ETAIN[u < -.2 ? 1 : 0]! : ETAIN[u < -.62 ? 2 : u < -.2 ? 3 : u < .36 ? 2 : u < .74 ? 1 : 0]!;
+/** L'éteignoir de la nôtre : un petit cône d'étain, son bouton, et l'anse de côté par où on le prend. Le même que mille autres, posé moins droit. */
 export const ETEIGNOIR: Frame = (() => {
-  const w = 9, h = 10, s = vide(w, h), R = [4, 3.6, 3.2, 2.8, 2.3, 1.8, 1.3, .4, 1.2, .4];
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const z = h - 1 - y, u = x - 4; if (Math.abs(u) > R[z]! || (z === 8 && !u)) continue; const i = (y * w + x) * 4;
-    s.albedo.data.set([...z > 6 ? BRONZE[u < 0 ? 3 : 2]! : bronze(u / R[z]!, z), 255], i); s.geo.data.set([128 + u * 24, 170, z, 255], i); s.mat.data.set([0, 150, 0, 255], i);
-  }
+  const w = 10, h = 10, s = vide(w, h), R = [4, 3.6, 3.2, 2.8, 2.4, 1.9, 1.4, 1, .5, .4], met = (x: number, z: number, c: RGB, nx: number) => { const i = ((h - 1 - z) * w + x) * 4; s.albedo.data.set([...c, 255], i); s.geo.data.set([128 + nx * 24, 170, z, 255], i); s.mat.data.set([0, 150, 0, 255], i); };
+  for (const [x, z, k] of [[6, 7, 3], [7, 7, 3], [8, 6, 2], [9, 5, 1], [9, 4, 1], [8, 3, 0]] as const) met(x, z, ETAIN[k]!, 3); // l'anse
+  for (let z = 0; z < h; z++) for (let x = 0; x < 9; x++) { const u = x - 4; if (Math.abs(u) <= R[z]!) met(x, z, z > 7 ? ETAIN[3]! : etain(u / R[z]!, z), u); }
   return { surface: s, ax: 4, ay: h - 1 };
 })();
 
@@ -65,8 +58,8 @@ export const BRAS: readonly Frame[] = [0, 1, 2].map(genre => {
   }
   if (genre === 2) {
     // la tige part du poing, fait la crosse, et le cône pend au bout
-    for (const [x, z] of [[9, 36], [9, 37], [10, 38], [10, 39], [11, 40], [12, 41], [13, 41], [14, 41], [15, 40]] as const) met(x, z, BRONZE[z > 39 ? 3 : 2]!, 0, 190, 120);
-    for (let z = 0; z < 9; z++) for (let x = -4; x <= 4; x++) if (Math.abs(x) <= 4.4 - z * .46) met(15 + x, 31 + z, bronze(x / (4.4 - z * .46), z), x / 5, 190, 150);
+    for (const [x, z] of [[9, 36], [9, 37], [10, 38], [10, 39], [11, 40], [12, 41], [13, 41], [14, 41], [15, 40]] as const) met(x, z, ETAIN[z > 39 ? 3 : 2]!, 0, 190, 120);
+    for (let z = 0; z < 9; z++) for (let x = -4; x <= 4; x++) if (Math.abs(x) <= 4.4 - z * .46) met(15 + x, 31 + z, etain(x / (4.4 - z * .46), z), x / 5, 190, 150);
   }
   main.forEach((l, y) => { for (let x = 0; x < l.length; x++) { const c = PEAU[l[x]!]; if (c) met(1 + x, 26 + main.length - y, c, (x - 6.5) / 8, 190); } });
   // ce qui les attire est devant eux : la lueur ourle le haut des doigts et de la manche

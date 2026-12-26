@@ -163,8 +163,6 @@ export interface RoomDef {
   frames?: FrameZone[];
   /** dans une nuit sans lampe, ses couleurs à lui sont multipliées d'autant, et sa trame derrière un drap est plus serrée (défaut 1) ; le lieu peut l'écrire à chaque update : voir src/levels/nuit.ts */
   clarte?: number;
-  /** tant qu'il n'a pas de lanterne, la petite cloche pend dans son dos même quand la touche ne la met pas (`hasHelmet` faux) */
-  ceinture?: boolean;
   /** x du milieu du sac ouvert, px à l'image (défaut 240) : là où il ne couvre rien de ce que le lieu montre au bord bas */
   sac?: number;
 }

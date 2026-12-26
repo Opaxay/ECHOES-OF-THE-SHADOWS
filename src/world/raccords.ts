@@ -12,7 +12,7 @@ export interface Raccord { nom: string; de: Cote; vers: Cote; tour: boolean; t: 
 /** Le geste de fond, et le côté où le jeu le tourne. */
 export interface Etat { nom: string; d: Cote }
 /** `trouve` : le clip d'un raccord, s'il est peint avec ce qu'il a dans les mains ; `elan(d)` : px/s qui l'emportent encore vers `d` ; `lance` : il marchait depuis assez longtemps pour avoir à s'arrêter ; `course` : il courait à l'instant ; `haut` : il est au-dessus du sol ; `reste` : instant du geste de fond, s */
-export interface Alentour { trouve(r: Pick<Raccord, 'nom' | 'de' | 'tour'>): Clip | null; elan(d: Cote): number; lance: boolean; course: boolean; haut: boolean; reste: number }
+export interface Alentour { trouve(r: Pick<Raccord, 'nom' | 'de' | 'tour'>): Clip | null; elan(d: Cote): number; lance: boolean; course: boolean; haut: boolean; reste: number; /** il a sa petite cloche, la main libre, et l'image ne la montrait pas encore */ cachee?: boolean }
 
 const LIBRE = /^(idle|walk|run)$/, VA = /^(walk|run)$/;
 /** Poses qui partent debout, les pieds sous lui : il peut s'y tourner d'abord. */
@@ -41,6 +41,7 @@ export class Raccords {
     const was = this.was, r = this.tete; this.was = { ...now };
     if (r && ((r.t += dt) >= r.dur - 1e-6 || (r.nom === 'frein' && o.elan(r.de) < 6))) this.file.shift();
     if (was && (was.nom !== now.nom || was.d !== now.d) && !(this.tete && was.d === now.d && bras(now.nom) && bras(was.nom) === bras(now.nom))) this.file = this.choisit(was, now, o);
+    if (o.cachee && now.nom === 'idle' && was && !this.tete) { const c = o.trouve({ nom: 'sort', de: now.d, tour: false }); if (c) this.file = [{ nom: 'sort', de: now.d, vers: now.d, tour: false, t: 0, dur: c.frames.length / c.fps }]; } // elle sort de sous la cape, elle ne surgit pas
     if (this.tete && !o.trouve(this.tete)) this.file = []; // il a pris ou lâché quelque chose en route
     return this.tete;
   }

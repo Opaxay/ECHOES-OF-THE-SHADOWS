@@ -180,7 +180,7 @@ export default function attelage(): Level {
   }
 
   return {
-    id: 'attelage', room, echoes: [],
+    id: 'attelage', room, echoes: [], touchePrise: () => true, // ici la touche la lève sans la mettre (Clochette)
     init(world, point) {
       w = world; const p = w.player, f = w.flags, set = corpsDe(w); p.hasLantern = p.hasBell = p.hasHelmet = true; w.unload(true); w.sunHurts = SOLEIL; w.ownShadow = 1; w.crew = equipage(w); if (point === 'start') { w.post.fadeColor = BLANC; blanc = true; } zone = point;
       n = (f.fonderie ?? 0) > 0 ? FILE.n : FILE.sures; const au = arret(f.at_cran ?? 0, !!f.at_aig); if (f.at_cran) f.at_cran = au; replacer(); if (point !== 'start') p.pos = { ...(room.spawn[point] ?? room.spawn.masse!) }; p.facing = 'n';

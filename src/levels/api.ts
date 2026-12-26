@@ -38,7 +38,7 @@ export interface Player {
   veiled: boolean; raised: boolean;
   /** la petite cloche est sur sa tête : noir complet, chaque bruit dessine (Scene.sonar) */
   helmet: boolean;
-  /** il a cette cloche avec lui : sans lanterne du tout, la touche de la lanterne la met et l'ôte. Faux à l'entrée d'un lieu : à redire dans init(). `helmet` passe d'un lieu à l'autre, pas d'une partie à l'autre */
+  /** il a cette cloche avec lui : elle se voit sur lui, et la main libre la touche de la lanterne la met et l'ôte ; faux, elle n'est nulle part sur lui. Faux à l'entrée d'un lieu : à redire dans init(). `helmet` passe d'un lieu à l'autre, pas d'une partie à l'autre */
   hasHelmet: boolean;
   frozen: boolean;                         // cinématique
   /** force une animation (ex. 'wake', 'climb', 'kneel', 'knock') ; null = automatique */
@@ -325,6 +325,8 @@ export interface Level {
   id: LevelId; room: RoomDef; echoes: EchoScene[];
   /** aucune aide de touche ne s'affiche ici : le joueur sait tout, et rien ne doit passer devant l'image */
   sansAide?: boolean;
+  /** ici, et maintenant, la touche de la lanterne prend autre chose : elle ne met pas la petite cloche, que le héros garde pourtant avec lui */
+  touchePrise?(): boolean;
   init(w: World, checkpoint: string): void;
   update(w: World, dt: number): void;
   onUse?(w: World, hotspotId: string): void;
