@@ -30,8 +30,8 @@ const LEVE = .55, EFFACE = .22, POUSSIERES = 34;
 const SONNE = { de: 4, coup: 5, fin: 12, fps: 15 }, DECOUVRE = { feu: 3, fin: 7, fps: 20 };
 /** les mêmes instants, en secondes depuis l'appui */
 const COUP = (SONNE.coup - SONNE.de) / SONNE.fps, SORT = (SONNE.fin - SONNE.de) / SONNE.fps, FEU = SORT + DECOUVRE.feu / DECOUVRE.fps, FINI = SORT + DECOUVRE.fin / DECOUVRE.fps;
-/** L'onde de sa cloche : même vitesse que dans le jeu (src/world/son.ts), et ce qu'elle parcourt avant de mourir, px. Elle part de la hanche : plus haut, le mur et le sol dessineraient deux ronds l'un sur l'autre. */
-const ONDE = { vitesse: 480, z: 13, portee: 430 };
+/** Sa cloche, dans sa main levée : où elle est par rapport à ses pieds, px. L'onde part d'elle, à la même vitesse que dans le jeu (src/world/son.ts), et meurt à `portee`. */
+const ONDE = { vitesse: 480, dx: -9, z: 26, portee: 430 };
 /** la lumière du mur le prend de face : sans ce rappel de bleu, son manteau vire au gris */
 const teinte = (k: number): RGB => [1 - .18 * k, 1 - .05 * k, 1 + .45 * k];
 
@@ -131,7 +131,7 @@ export class Accueil {
   /** coin haut gauche de la vue, en px monde */
   get cam(): Vec2 { return { x: Math.round(G.cam.x + this.vue.x), y: Math.round(mix(G.camHaut, G.cam.y + this.vue.y, smooth(0, 1, this.intro))) }; }
   /** l'onde de la cloche, à l'écran : le chemin parcouru (null : aucune), et de quoi la poser sur la pierre */
-  get onde() { const r = this.frappe * ONDE.vitesse; if (!(r > 0 && r < ONDE.portee)) return null; const c = this.cam, mur = G.wallY - c.y; return { r, portee: ONDE.portee, lieu: { x: this.hero.x - c.x, y: this.hero.y - c.y, z: ONDE.z, mur: { pied: mur, haut: (x: number) => mur - crete(x + c.x) }, lui: { demi: 8, haut: 35 } } }; }
+  get onde() { const r = this.frappe * ONDE.vitesse; if (!(r > 0 && r < ONDE.portee)) return null; const c = this.cam, mur = G.wallY - c.y, x = Math.round(this.hero.x - c.x), y = Math.round(this.hero.y - c.y); return { r, portee: ONDE.portee, lieu: { x: x + ONDE.dx, y: y - ONDE.z, haut: (q: number) => mur - crete(q + c.x), lui: { x: x - 8, y: y - 34, w: 17, h: 35 } } }; }
   /** la flamme à l'écran, et sa force : c'est elle qui éclaire aussi le titre */
   get flamme() { if (this.dos) return { x: 300, y: -60, k: 1 }; const f = this.image().flame ?? { x: 9, y: 0, z: 13 }, c = this.cam; return { x: this.hero.x + f.x - c.x, y: this.hero.y + f.y - f.z - c.y, k: this.force }; }
   private get force() { const v = this.reduceFlash ? 0 : (noise(this.time * 7, 3, 2) - .5) * .14, d = this.depart; return clamp(this.power * (1 + v) * (d ? d.vers === 'quit' ? 1 : d.vers === 'nuit' ? 1 - smooth(0, 1.3, d.t) : 1 - .8 * smooth(.5, 1.6, d.t) : 1), 0, 1.2); }
@@ -162,8 +162,8 @@ export class Accueil {
     }
     const c0 = this.frappe; if (c0 >= 0 && c0 < .9) {
       // le bronze, dans sa main levée : quelques étincelles, et une lueur qui part avec l'onde
-      for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, u = hash(i, 5), vie = .16 + .26 * hash(i, 6), q = c0 / vie; if (q < 1) particles.push({ x: h.x - 9 + Math.cos(a) * (2 + 46 * u * c0), y: h.y + Math.sin(a) * (1 + 26 * u * c0), z: Math.max(0, 26 + (14 + 46 * hash(i, 7)) * c0 - 80 * c0 * c0), size: 1, color: [1, .92 - .2 * q, .6 - .2 * q], alpha: 1 - q, glow: 1 }); }
-      lights.push({ id: 'onde', pos: { x: h.x, y: h.y, z: 24 }, radius: 60 + Math.min(240, ONDE.vitesse * c0), color: [1, .74, .44], intensity: .5 * smooth(0, .07, c0) * Math.exp(-c0 * 4) * (this.reduceFlash ? .4 : 1), flicker: 0, castsShadow: false });
+      for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, u = hash(i, 5), vie = .16 + .26 * hash(i, 6), q = c0 / vie; if (q < 1) particles.push({ x: h.x + ONDE.dx + Math.cos(a) * (2 + 46 * u * c0), y: h.y + Math.sin(a) * (1 + 26 * u * c0), z: Math.max(0, ONDE.z + (14 + 46 * hash(i, 7)) * c0 - 80 * c0 * c0), size: 1, color: [1, .92 - .2 * q, .6 - .2 * q], alpha: 1 - q, glow: 1 }); }
+      lights.push({ id: 'onde', pos: { x: h.x + ONDE.dx, y: h.y, z: ONDE.z }, radius: 60 + Math.min(240, ONDE.vitesse * c0), color: [1, .74, .44], intensity: .5 * smooth(0, .07, c0) * Math.exp(-c0 * 4) * (this.reduceFlash ? .4 : 1), flicker: 0, castsShadow: false });
     }
     for (let i = 0; i < POUSSIERES; i++) {
       const u = hash(i, 1), v = hash(i, 2), w = hash(i, 3), T = t * (.03 + .04 * w) + u, x = G.axe - 170 + (((v * 340 + Math.sin(t * .2 + i) * 9 + t * 3 * (w - .4)) % 340) + 340) % 340, z = 6 + 150 * (T % 1), a = Math.sin(Math.PI * (T % 1)) * clamp(1.15 - Math.hypot(x - h.x, z - 30) / 170) * k;
