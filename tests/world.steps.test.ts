@@ -72,7 +72,7 @@ describe('la marche du veilleur', () => {
   });
   it('finit son pas, se tasse, écoute ou pivote, puis repart', () => {
     const { w, v, r, clip } = ronde([{ x: 600, y: 700 }, { x: 760, y: 700 }]), seen: string[] = []; r.until(() => v.anim === 'walk', 10); for (let i = 0; i < 60 * 9; i++) { r.step(); if (seen[seen.length - 1] !== clip()) seen.push(clip()); }
-    expect(seen.slice(0, 5)).toEqual(['go_e', 'walk_e', 'halt_e', 'spin_cw', 'idle_w']); expect(seen).toContain('go_w'); const l = w.watcherAI.look(v); expect(l.legs).toHaveLength(2);
+    expect(seen.slice(0, 5)).toEqual(['part_e', 'walk_e', 'halt_e', 'spin_cw', 'idle_w']); expect(seen).toContain('go_w'); const l = w.watcherAI.look(v); expect(l.legs).toHaveLength(2);
   });
   it('surpris, il se tourne et écoute, sans jamais refaire un geste d\'arrêt', () => {
     const { w, v, r, clip } = ronde([{ x: 400, y: 700 }, { x: 900, y: 700 }]), seen: string[] = []; r.until(() => v.pos.x > 500, 20); w.noise({ x: 505, y: 580 }, 260); r.until(() => { if (seen[seen.length - 1] !== clip()) seen.push(clip()); return v.state === 'cherche' && v.anim === 'walk' && clip() === 'walk_n'; }, 8);
@@ -87,7 +87,7 @@ describe('la marche du veilleur', () => {
   });
   it('un lieu change sa pose : aucune image de l\'ancienne ne revient, il s\'arrête et se tourne avant de prendre la nouvelle, puis rattrape son instant', () => {
     const { w, v, r, clip } = ronde([{ x: 700, y: 700 }], { state: 'script', anim: 'salue', cap: 0 }), vu = () => w.watcherAI.look(v); r.wait(2); const avant = vu(); v.anim = 'dort_debout'; v.animTime = .3; expect(vu().clip).toBe(avant.clip); expect(vu().time).toBeCloseTo(avant.time, 5);
-    const suite: string[] = []; for (let i = 0; i < 180; i++) { r.step(); if (suite[suite.length - 1] !== clip()) suite.push(clip()); } expect(suite).toEqual(['reveil_debout_e', 'dort_debout_e']);
+    const suite: string[] = []; for (let i = 0; i < 180; i++) { r.step(); if (suite[suite.length - 1] !== clip()) suite.push(clip()); } expect(suite).toEqual(['reveil_debout_e', 'sursaut_e', 'reveil_debout_e', 'dort_debout_e']);
     v.anim = 'idle'; r.wait(1); v.cap = Math.PI; v.anim = 'penche_ecoute'; v.animTime = 0; suite.length = 0; for (let i = 0; i < 180; i++) { r.step(); if (suite[suite.length - 1] !== clip()) suite.push(clip()); } expect(suite[0]).toMatch(/^spin_/); expect(suite[suite.length - 1]).toBe('penche_ecoute_w'); expect(suite).toHaveLength(2); expect(vu().time).toBeCloseTo(v.animTime, 1);
   });
   it('à l\'arrêt, ses deux pieds reviennent sous lui, chacun avec un appui', () => {

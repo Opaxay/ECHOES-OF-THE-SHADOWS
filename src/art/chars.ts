@@ -38,12 +38,14 @@
  *   idle listen search alert | go (se met en marche) walk halt (finit son pas) | grope (cherche en marchant) charge
  *   spin_cw spin_ccw : tour complet sur lui-même, 32 images depuis l'est. bow_e bow_w (part de la dernière image de slam).
  *   Les passages, choisis par src/world/body.ts : fond (0,22 s, alert -> charge) | cherche_cw cherche_ccw : le même tour, penché, en cherchant ; cesse_cw_e... (0,47 s) : il finit ce tour dans ce cap -> search.
+ *     part (0,5 s) : go, quand il écoutait la main levée. Planche 2 : sursaut (5 images à 30 par seconde : reveil_debout entre 0,23 et 0,4 s) | oreille (10 images à 18 par seconde : listen de 0,06 à 0,33 s, puis de 1,56 à 1,83 s) | somme_cw somme_ccw : le tour complet, en dormant | plonge (0,53 s) : dort_debout -> le bas de salue, n s e w.
  *   leg_walk_0..15 leg_charge_0..15 : jambe droite (la gauche est le miroir) ; shade : ombre de contact de chaque cap.
  *   Jambes comprises, e et w seulement : sleep wake slam | elan (0,35 s, charge -> les bras levés de slam) | chute (2 images à 60 par seconde : slam entre 0,467 s et le choc).
  *   slam : 'swing' -> 'impact' (la cloche touche le sol au point `bell` de cette image) -> 'snuffed'.
  *   Planche 2, sans ses jambes : dort_debout (boucle, 5 s) remue (2,2 s, 'toll' 0,5 s) reveil_debout (1,6 s, 'toll' 0,4 s ; finit dans idle) : e se s sw w n.
  *     salue : n s e w ('main' 'salue' 'releve', 4,5 s) | penche_ecoute : n e w ('main' 'contact' 1,5 s, reste contre le mur ; pieds à 17 px d'un mur au nord, 33 px sur les côtés)
  *     tend_n (boucle, 6 s) | tord_n (4 s : 'prise' 'force' 'cede' 2,7 s 'lache') : `hand` = main droite, la gauche est en face ; barreaux à 10 px au nord, de ±8 à ±21,6.
+ *     empoigne (0,57 s, 'main') ouvre (marche, une main derrière lui) : e w, un battant et son anneau, à 25 px au nord et 48 px de haut.
  *   sonneur_attend (boucle) sonneur_sonne (2,2 s, 'toll' 0,5 s) sonneur_s_endort sonneur_dort (boucle) sonneur_se_reveille : d'un bloc, sans direction, corde comprise.
  *     Ancre au sol, sous le milieu du bord avant de sa pierre (assise à z 29, estrade à z 9).
  *   Planche 3, les attelés, vers l'est, jambes et ombre de contact COMPRISES ; `hand` = l'anneau de la bricole, dans le dos, où s'attache la corde.

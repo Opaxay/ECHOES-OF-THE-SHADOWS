@@ -85,7 +85,7 @@ const RUSH = P({ hz: 29, hpitch: 12, lean: 34, bp: 32, rx: -12, ry: 37, rz: 39, 
 
 const wake = seq(34, PRAY, [[3, { bp: 27, rc: .5 }], [4, { bp: 31 }, 'in'], [8, { bp: 14, up: 1.5, lean: 34 }, 'out'], [10, { bp: 16 }], [13, { by: 24, br: 9 }], [16, { by: 24, br: 11 }], [18, { by: 0, br: 0, lean: 44, hy: -1, rz: 6, ry: 22, lz: 6, ly: 21 }],
   [23, { hz: 17, hpitch: 10, lean: 42, fry: 9, frz: 0, frp: 0, bp: 22 }, 'out'], [25, { hz: 16.4 }, 'in'], [31, { ...STAND, hz: 31, lean: 28, bp: 18, fly: -4 }], [33, STAND]]);
-const listen = (t: number): VPose => { // la cloche s'incline comme une oreille, se fige, puis change de côté
+export const listen = (t: number): VPose => { // la cloche s'incline comme une oreille, se fige, puis change de côté
   const k = keys<VPose>(P({ bp: 6 }), [[0, {}], [5, { by: 30, br: 22, bp: 2, lean: 14, twist: 8, rz: 33, ry: 24, rc: .1, rb: -18 }, 'back'], [11, { by: 31, br: 23 }], [14, { by: -28, br: -20, twist: -9, rz: 30 }], [21, { by: -29, br: -21 }], [25, { ...P({ bp: 6 }) }]]); return k(t * 25);
 };
 const search = (t: number): VPose => { const s = wave(t), c = Math.cos(TAU * t); return P({ hz: 30.5 + .6 * wave(t, 0, 2), lean: 30, twist: 17 * s, side: 4 * s, by: 26 * wave(t, -.06), bp: 20 + 5 * wave(t, .1, 2), br: 7 * c, rx: -10 + 9 * s, ry: 29 + 3 * c, rz: 25 + 3.5 * c, lx: 10 + 9 * s, ly: 28 - 3 * c, lz: 25 - 3.5 * c, rc: .1 + .12 * wave(t, 0, 4), lc: .1 + .12 * wave(t, .5, 4), rb: -30, lb: -30, elb: .8 }); };

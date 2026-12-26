@@ -33,12 +33,13 @@ const SANS = /^(helm|veil|cape_|decouvre|lit_|wake|gisant|snuffed|s_affaisse|tom
 const DEBOUT = 34;
 let la = 0, quand = 0;
 /** Où on la voit, et depuis quand : quand il se retourne elle passe d'un côté à l'autre, à VA px/s, au lieu d'y sauter. */
-const VA = 200; let place: [number, number] | null = null, vue = 0;
+const VA = 100; let place: [number, number] | null = null, vue = 0;
 /** 0 rangée .. 1 pendue. Sa main se libère ou se charge : elle sort de sous la cape, ou y rentre, elle ne surgit pas. */
 export function pend(oui: boolean, t: number): number { const dt = t - quand; quand = t; return (la = dt < 0 || dt > .5 ? +oui : Math.max(0, Math.min(1, la + (oui ? dt : -dt) / .22))); }
 /** `pas` : où il en est de son cycle, 0..1 (0 à l'arrêt). */
 export function ceinture(cote: Player['facing'], clip: string, corps: Frame, pas: number, x: number, y: number, z: number): DrawSprite | null {
-  if (SANS.test(clip)) return null; const [x1, dy, z1] = PEND[cote], dt = quand - vue; vue = quand; if (!place || dt < 0 || dt > .12) place = [x1, z1]; else { const n = Math.hypot(x1 - place[0], z1 - place[1]), k = n ? Math.min(1, VA * dt / n) : 1; place = [place[0] + (x1 - place[0]) * k, place[1] + (z1 - place[1]) * k]; }
+  if (SANS.test(clip)) { la = 0; return null; } // cachée : elle reviendra de dessous la cape, sans surgir
+  const [x1, dy, z1] = PEND[cote], dt = quand - vue; vue = quand; if (!place || dt < 0 || dt > .12) place = [x1, z1]; else { const n = Math.hypot(x1 - place[0], z1 - place[1]), k = n ? Math.min(1, VA * dt / n) : 1; place = [place[0] + (x1 - place[0]) * k, place[1] + (z1 - place[1]) * k]; }
   // au milieu du chemin elle est derrière lui, sauf s'il nous tourne le dos
   const dx = Math.round(place[0]), dz = Math.round(place[1]), cache = cote !== 'n' && Math.abs(dx) < 5 ? 3 : 0, saute = Math.max(-5, Math.min(2, corps.ay - DEBOUT));
   return { frame: pendue[1 + Math.round(Math.sin(pas * Math.PI * 2))]!, x: x + dx, y: y + dy - cache, z: z + dz + saute + dy - cache, mute: true };

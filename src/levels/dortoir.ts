@@ -23,7 +23,7 @@ interface Coeur { hero: { teleport(at: Vec2): void; /** où en est son geste, 0.
 const S = DORTOIR.spawn, P = PLAN, PAS = 1 / 60;
 /** Lit où l'on se réveille quand on a été repris dans la nef, selon jusqu'où l'on était arrivé : on ne perd jamais plus que le dernier bond. */
 const PALIERS = [{ id: 'seuil', y: 1452, lit: null }, { id: 'jour', y: 1310, lit: 'o15' }, { id: 'poele', y: 975, lit: 'o9' }, { id: 'gamelles', y: 655, lit: 'o4' }, { id: 'parvis', y: 455, lit: 'o2' }] as const;
-const COUVERTURE = SPRITES.couverture.at, PIED: Vec2 = { x: 134, y: 1494 }, SEUIL_PORTE = SPRITES.porte.at, AVANCE = 9;
+const COUVERTURE = SPRITES.couverture.at, PIED: Vec2 = { x: 134, y: 1494 }, SEUIL_PORTE = SPRITES.porte.at, AVANCE = 8;
 /** Du chevet à sa place, en trois coups de trois pas : on le regarde faire depuis l'oreiller. */
 const RETOUR: Vec2[] = [{ x: 198, y: 1512 }, { x: 266, y: 1514 }, { x: P.placeE, y: 1514 }];
 const BRAS = CAPE.bras;
@@ -36,7 +36,7 @@ const chambre = (q: Vec2) => q.y > P.cloison.y - 8 && q.x < 488;
 const ecart = (q: Vec2, l: readonly Vec2[]) => Math.min(...l.slice(1).map((b, i) => { const a = l[i]!, dx = b.x - a.x, dy = b.y - a.y, k = borne(((q.x - a.x) * dx + (q.y - a.y) * dy) / (dx * dx + dy * dy), 0, 1); return loin(q, { x: a.x + dx * k, y: a.y + dy * k }); }));
 
 export default function dortoir(): Level {
-  /** les battants reculent devant nous, d'AVANCE px à chaque cran : on avance avec eux */ const battants = PORTE_CLOSE.map(q => ({ ...q })), salle = { ...DORTOIR, solids: [...DORTOIR.solids, battants, ARCHE_GARDEE] }, nuit = new Nuit();
+  /** les battants reculent devant nous, d'AVANCE px à chaque cran : on avance avec eux, sans que le dernier cran nous fasse passer le seuil (`passer`) */ const battants = PORTE_CLOSE.map(q => ({ ...q })), salle = { ...DORTOIR, solids: [...DORTOIR.solids, battants, ARCHE_GARDEE] }, nuit = new Nuit();
   let w!: World, geants!: Dormeurs, images: Pieces | null = null, ou: 'rampe' | 'nef' | 'vestiaire' = 'nef', musique = '', occupe = false, t = 0;
   /** couché : le meuble est un obstacle, et le coeur l'en repousserait */
   let allonge: Vec2 | null = null;
@@ -298,7 +298,7 @@ export default function dortoir(): Level {
       if (!images) return; const lache = heure.couvert > 0 && ou === 'nef' && porte.crans < 3 ? Math.max(0, Math.sin(t * 46)) * .9 : 0;
       porte.s!.frame = images.porte[borne(Math.round(porte.k + lache), 0, 12)]!; bourdon!.frame = images.bourdon[4 + Math.round(4 * heure.elan * Math.sin(heure.depuis * 3.9))]!;
       // le trait rouge sous le bronze s'élargit quand le coup le fait trembler
-      const l = w.lights.find(q => q.id === 'sous_porte'); if (l) l.intensity = .62 + .5 * borne(heure.couvert, 0, 1);
+      const l = w.lights.find(q => q.id === 'sous_porte'); if (l) l.intensity = (.62 + .5 * borne(heure.couvert, 0, 1)) * (1 - .8 * porte.k / 12); // ouverte, il n'y a plus de trait
     },
     onUse(_, id) { if (occupe || w.inEcho) return; if (id === 'casque') w.run(ramasser()); else if (id === 'porte') w.run(pousser()); else w.run(toucher(id)); },
     /** Notre cloche. Là où l'heure s'est tue, elle la remplace, si elle tombe quand on l'attend. Ailleurs ce n'est qu'un bruit. */

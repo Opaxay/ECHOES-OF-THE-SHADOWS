@@ -124,7 +124,7 @@ export class Guet {
     const w = this.w, la = new Set<string>();
     for (const v of w.watchers) {
       la.add(v.id); const vu = !noir && this.cadre(v.pos.x, v.pos.y - 24, 10), m = this.gardes.get(v.id), l = w.watcherAI.look(v), qui = `veilleur ${v.id}`; if (!m) { if (vu && this.neuf > 6) this.dis('surgit', qui, v.anim, 1, 'd\'un coup', v.pos.x, v.pos.y); this.gardes.set(v.id, { x: v.pos.x, y: v.pos.y, vu, mal: 0, rec: 0, f: v.facing, tours: [] }); continue; }
-      const dx = v.pos.x - m.x, dy = v.pos.y - m.y, d = Math.hypot(dx, dy), marche = l.cycle !== null || /^(go|fond)/.test(l.clip);
+      const dx = v.pos.x - m.x, dy = v.pos.y - m.y, d = Math.hypot(dx, dy), marche = l.cycle !== null || /^(go|part|fond)/.test(l.clip);
       if (process.env.TEMOIN === v.id) console.log(`${this.scene} ${(this.t - this.debut).toFixed(2)} ${v.state} ${v.anim} ${l.clip} ${v.pos.x.toFixed(1)},${v.pos.y.toFixed(1)} v${(d / DT).toFixed(0)} cap${l.cap.toFixed(2)} ${l.legs.map(q => Math.hypot(q.at.x - v.pos.x, q.at.y - v.pos.y).toFixed(0)).join('/')}`);
       if (v.facing !== m.f) m.tours.push(this.t); while (m.tours.length && this.t - m.tours[0]! > 1.5) m.tours.shift();
       if (vu && m.vu) {

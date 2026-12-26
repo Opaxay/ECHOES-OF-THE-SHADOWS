@@ -4,12 +4,12 @@
  */
 import { ramp, noise, fbm } from '../paint/kit';
 import { M, STAND, VSim, stone, type Peau, type VPose, type VRig } from './veilleur';
-import { P, bake, breath, capOf, gait, seq, wave, type Act } from './veilleur_clips';
+import { P, bake, breath, capOf, gait, listen, seq, wave, type Act } from './veilleur_clips';
 import type { CMat, Mesh } from './mesh';
 import { type V, at, clamp, keys, lerp, smooth, TAU } from './math';
 import { Cloth } from './cloth';
 import type { Jobs } from './types';
-import { GAITS, SPIN, torsoYaw, type Dir } from '../../src/art/stride';
+import { DIRS, GAITS, SPIN, torsoYaw, type Dir } from '../../src/art/stride';
 
 // ── ceux qui dorment debout ──
 /** Un rang de dormeurs ne penche pas d'un seul bloc : chacun laisse tomber sa cloche du côté où il regarde. */
@@ -140,6 +140,8 @@ const assis = (n: number, fps: number, pose: (t: number) => Etat, o: Partial<Act
 
 const coup = (i0: number, k: number) => (i: number) => (i < i0 || i > i0 + 4 ? 0 : (i & 1 ? 1 : -1) * (i0 + 5 - i) * k);
 const SURSAUT = [7 / 3, 8 / 3, 3, 10 / 3, 11 / 3];
+/** De même pour `listen` : sa main qui se tend, puis sa cloche qui change de côté. */
+const OREILLE = [1, 28].flatMap(a => [0, 1, 2, 3, 4].map(i => (a + i) / 3));
 const RANG: readonly Dir[] = ['e', 'se', 's', 'sw', 'w', 'n'], ACTS: Record<string, [readonly Dir[], Act]> = {
   dort_debout: [RANG, { n: 16, fps: 3.2, loop: true, gust: 2.4, pose: dort }],
   remue: [RANG, { n: 22, fps: 10, gust: 2.4, events: { 5: 'toll', 14: 'pas' }, ring: coup(5, .26), pose: remue }],
@@ -157,6 +159,7 @@ export function gardiensJobs(): Jobs {
   const out: Jobs = {}; for (const [name, [dirs, act]] of Object.entries(ACTS)) for (const d of dirs) out[`${name}_${d}`] = () => bake(act, capOf(d));
   // la cloche qui se redresse d'un coup : les images qui manquent entre 0,2 et 0,4 s de l'éveil, trois fois plus serrées
   for (const d of RANG) out[`sursaut_${d}`] = () => ({ ...bake({ ...ACTS.reveil_debout![1], events: undefined, quand: SURSAUT }, capOf(d)), fps: 30 });
+  for (const d of DIRS) out[`oreille_${d}`] = () => bake({ n: 18, fps: 18, quand: OREILLE, pose: listen }, capOf(d));
   // il se tourne en dormant : une image par cap, comme spin_cw, la tête toujours basse
   for (const [n, s] of [['cw', 1], ['ccw', -1]] as const) out[`somme_${n}`] = () => bake({ n: SPIN, fps: 9, loop: true, gust: 2.4, spin: s, pose: t => somme(s * TAU * t) }, 0);
   const S = capOf('s'); for (const [name, act] of Object.entries({ attend: assis(12, 2.8, attend, { loop: true }), sonne: assis(27, 12, sonne, { events: { 4: 'tire', 6: 'toll' } }), s_endort: assis(34, 9, sendort, { events: { 27: 'main' } }), dort: assis(12, 2.6, roupille, { loop: true }), se_reveille: assis(22, 11, sereveille, { events: { 4: 'toll', 13: 'main' }, ring: coup(4, .3) }) })) out[`sonneur_${name}`] = () => bake(act, S);

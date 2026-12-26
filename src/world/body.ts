@@ -28,9 +28,9 @@ const BAISSE = { de: .8, en: .35 };
 /**
  * Une pose déjà prise ne pivote pas d'un coup. Endormi, il se tourne la tête basse (`somme_cw`), à SOMME rad/s ; sinon il finit son geste, et ne se tourne qu'à l'instant où il est DEBOUT, s.
  * Le salut de qui dort commence par `plonge` : la tête est déjà basse. INCLINE : quand il est en bas, quand il s'en relève, d'où part un dormeur, s ; VITE : ce qu'il joue d'un salut commencé sans lui, s par seconde.
- * SURSAUT : les images serrées de la cloche qui se redresse, dans l'éveil, s.
+ * SURSAUT : les images serrées de la cloche qui se redresse, dans l'éveil, s. OREILLE : celles de sa main qui se tend, puis de sa cloche qui change de côté, dans `listen` (boucle de 3 s) : [début, fin, place dans le clip], s.
  */
-const SOMME = 1.7, DEBOUT: Record<string, number> = { reveil_debout: 1.35, salue: 4.35 }, INCLINE = { bas: 1.9, haut: 3.4, dort: 3.85 }, VITE = 3.6, SURSAUT = [7 / 30, .4] as const, PLONGE = 8 / 15;
+const SOMME = 1.7, DEBOUT: Record<string, number> = { reveil_debout: 1.35, salue: 4.35 }, INCLINE = { bas: 1.9, haut: 3.4, dort: 3.85 }, VITE = 3.6, SURSAUT = [7 / 30, .4] as const, OREILLE = [[1 / 18, 1 / 3, 0], [28 / 18, 11 / 6, 5 / 18]] as const, PLONGE = 8 / 15;
 /** Une pose demandée en marchant, ou loin de son cap, attend qu'il se soit arrêté et tourné (ARRET, VOLTE, s), puis va un peu plus vite que son instant jusqu'à le rejoindre (RATTRAPE). */
 const ARRET = .3, VOLTE = .4, RATTRAPE = .45;
 /** Quand il cherche sur place : de combien la pose balaie de part et d'autre de son cap, rad ; le temps qu'il met à finir un tour (tools/chars, `cesse_cw_e`), s. */
@@ -76,7 +76,7 @@ export class Body {
     this.sink = wet ? Math.min(FORD, this.sink + SINK * dt) : Math.max(0, this.sink - SINK * dt); this.since += dt; this.lance += dt;
     const neuf = v.anim !== this.was; if (neuf) this.change();
     if (m > 14) { this.undo = null; this.drowsy = this.plie = this.somme = false; this.volte = this.plonge = this.suit = -1; this.zero = this.deja = 0; const la = this.asked(); if (la !== null) this.cap = this.want = la; } // replacé d'un coup : il y est déjà, tourné et posé
-    else if (this.undo && !neuf) { if ((this.undo.left -= dt) <= 0) { this.undo = null; this.zero = this.plonge < 0 ? Math.max(0, v.animTime) : 0; if (v.anim === 'salue' && this.plonge < 0) this.zero = this.suit = 0; if (v.anim in POSES && !ASLEEP.has(v.anim) && !this.somme && this.loin > .13) this.pivoter(); } }
+    else if (this.undo && !neuf) { if ((this.undo.left -= dt) <= 0) { this.undo = null; this.zero = this.plonge < 0 ? Math.max(0, v.animTime) : 0; if (v.anim === 'salue' && this.plonge < 0 && v.animTime > 1.5) this.zero = this.suit = 0; if (v.anim in POSES && !ASLEEP.has(v.anim) && !this.somme && this.loin > .13) this.pivoter(); } }
     else if (this.zero > 0 && !ASLEEP.has(v.anim)) this.zero = Math.max(0, this.zero - dt * RATTRAPE);
     const asked = this.asked();
     // un script l'a tourné, il a été déplacé d'un coup, ou sa pose peint déjà ses pieds : tout repart de là
@@ -94,7 +94,7 @@ export class Body {
     if (!this.striding && !this.turning) {
       if (this.drowsy && !this.undo && this.since >= HALT) { this.drowsy = false; this.undo = this.back(NOD); }
       if (this.somme && !this.undo) { this.somme = false; const la = this.asked(); if (la !== null && Math.abs(swing(this.cap, la)) < .13) { this.cap = this.want = la; this.dir = this.eighth(); } if (v.anim === 'dort_debout') this.zero = Math.max(0, v.animTime); }
-      if (this.volte >= 0 && this.since >= ARRET && v.anim === 'salue') { this.suit = this.volte; this.volte = -1; }
+      if (this.volte >= 0 && this.since >= ARRET && v.anim === 'salue' && v.animTime - this.volte > 1.5) { this.suit = this.volte; this.volte = -1; }
       if (this.volte >= 0 && this.since >= ARRET) { this.zero = Math.max(0, v.animTime - this.volte); this.volte = -1; }
       if (this.plie) { this.plie = false; this.since = .1; }
     }
@@ -188,6 +188,7 @@ export class Body {
       return t >= CHUTE && t < CHOC ? { ...o, clip: `chute_${cote}`, time: t - CHUTE } : { ...o, clip: `slam_${cote}`, time: t };
     }
     if (clip.startsWith('reveil')) { const t = this.instant(clip); if (t >= SURSAUT[0] && t < SURSAUT[1]) return { ...corps, clip: clip.replace('reveil_debout', 'sursaut'), cycle: null, time: t - SURSAUT[0] + 1e-4, legs: [this.leg(0), this.leg(1)] }; }
+    if (clip.startsWith('listen')) { const t = this.instant(clip) % 3, o = OREILLE.find(q => t >= q[0] && t < q[1]); if (o) return { ...corps, clip: clip.replace('listen', 'oreille'), cycle: null, time: o[2] + t - o[0] + 1e-4, legs: [this.leg(0), this.leg(1)] }; }
     const tour = /^(spin|cherche|somme)_c/.test(clip) ? (clip.endsWith('_cw') ? 1 : -1) : 0, cycle = (this.striding || v.anim === 'ouvre') && !/^(go|part|fond)/.test(clip) ? this.phase : tour ? tour * (this.cap + (clip.startsWith('cherche') ? this.balai : 0)) / TAU : null;
     return { ...corps, clip, cycle, time: this.instant(clip), legs: bloc ? [] : [this.leg(0), this.leg(1)] };
   }
