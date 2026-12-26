@@ -262,7 +262,7 @@ function fillePortee(pl: Plume, c: Corps, robe: P[], natte: P[], bas: number) {
 }
 
 export const DEF_ETEIGNEUR: DefHumain = {
-  hauteur: 70, base, anims, gabarit,
+  hauteur: 70, base, anims, gabarit, encre: 0.6,
   liens: {
     ourlet: { n: 1, l: 24, a: 180, suit: 0, hz: 1.2, z: 0.5 }, traine: { n: 2, l: 6.6, a: -118, suit: 0, courbe: -8, hz: 1.4, z: 0.55 }, cloche: { n: 1, l: 7, a: 180, suit: 0, hz: 1, z: 0.09 },
     manche1: { n: 2, l: 4.6, a: 180, suit: 0, hz: 1.4, z: 0.3 }, manche2: { n: 2, l: 4.6, a: 180, suit: 0, hz: 1.4, z: 0.3 }, pointe: { n: 1, l: 4.6, a: 0, suit: 0.7, hz: 1.8, z: 0.4 }, brasMort: { n: 2, l: 5.4, a: 180, suit: 0, hz: 1.2, z: 0.14 }, jambes: { n: 2, l: 4.2, a: 172, suit: 0, hz: 1.3, z: 0.16 }, robe: { n: 2, l: 6, a: 176, suit: 0, hz: 1.1, z: 0.3 }, natte: { n: 2, l: 4.6, a: 180, suit: 0, hz: 1.2, z: 0.16 },

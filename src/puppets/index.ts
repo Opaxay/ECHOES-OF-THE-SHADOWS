@@ -215,7 +215,7 @@ export function updatePuppet(p: Puppet, dt: number): string[] {
 
   // la pose jouée, avant les ajouts du vivant (c'est elle que les raccords prolongent)
   const q = cru(def, anim, p.animTime), bord = cote(p) * (q.cap! < 0 ? -1 : 1), tourne = e.cap * bord < 0;
-  if (tourne && def.volte) { pivoter(p, e, def.volte, anim, q); if (def.encre && !l && e.tour) e.encre.fondre(def.encre, e.tour.T * 1.15); }
+  if (tourne && def.volte) { pivoter(p, e, def.volte, anim, q); if (def.encre && !l && e.tour && !def.volte.angles?.length) e.encre.fondre(def.encre, e.tour.T * 1.15); }
   e.inertie.avancer(dt); e.inertie.ajouter(q); if (e.tour) pieter(p, e, q, dt, def.volte?.plus);
   if (dt > 0) for (const k in q) e.vit[k] = (q[k]! - (e.q[k] ?? q[k]!)) / dt;
   e.q = { ...q };
@@ -263,11 +263,18 @@ function plier(e: Etat, def: Personnage<any>, force: number, ec: number, ox: num
   const l = def.articulations(e.s, e.i).map((o, k): Noeud => { const [g, bloc] = m?.[k] ?? [o.v < 3 ? 0 : 0.6, 0]; return { x: plume.X(o), y: plume.Y(o), g, bloc: bloc * ec }; });
   s.avancer(l, -X, -Y, dt, force); if (s.actif) plume.souple = s;
 }
+/** px² d'encre qui peuvent couler ensemble (celle qui fond compte pour `FOND` fois sa taille) : deux adultes qui fondent, ou cinq qui marchent, une milliseconde en tout, plier compris (`PLI` par ombre de plus). Au-delà, les plus petites plient sans couler. */
+const NAPPE = 26000, FOND = 2.6, PLI = 2000;
+function partager(l: readonly Puppet[]) {
+  const o = l.filter(p => TROUPE[p.kind].encre && p.alpha > 0.12 && etats.has(p)), H = (p: Puppet) => TROUPE[p.kind].hauteur * p.scale; let reste = NAPPE - PLI * (o.length - 1); if (o.length > 1) o.sort((a, b) => H(b) - H(a));
+  for (const p of o) { const e = etats.get(p)!.encre, a = H(p) ** 2 * (e.coule ? FOND : 1); if (a > reste && !e.fond) e.renoncer(); else { e.mince = false; reste -= a; } }
+}
 /** Peint les marionnettes dans un tampon RGBA 480x270 (utilisable hors navigateur). */
 export function peindre(scene: Pick<Scene, 'cam' | 'puppets' | 'screens' | 'time'>, out: Uint8ClampedArray) {
   new Uint32Array(out.buffer, out.byteOffset, out.length >> 2).fill(0xff000000); // noir opaque
   const cx = Math.round(scene.cam.x), cy = Math.round(scene.cam.y);
   for (const p of scene.puppets) if (liens.has(p)) { voir(p); accorder(p); }
+  partager(scene.puppets);
   // qui monte sur des épaules passe derrière la tête qui le porte
   const suite = scene.puppets.flatMap(p => { const l = liens.get(p); return !l?.accord.derriere || (l.mene ? l.autre : p).animTime < (l.accord.devant ?? 0) || !scene.puppets.includes(l.autre) ? p : l.mene ? [l.autre, p] : []; });
   for (const p of suite) {
@@ -285,7 +292,7 @@ export function peindre(scene: Pick<Scene, 'cam' | 'puppets' | 'screens' | 'time
       const vif = e.cadence || p.alpha < 0.12 ? 0 : def.encre ?? 0; if (vif) plier(e, def, vif, ec, O + cx, O, Y); else e.encre.oublier();
       def.dessiner(plume, e.s, e.i);
       for (const o of def.oeil(e.s, e.i)) plume.oeil(o, p.eyes);
-      plume.souple = null; if (vif) e.encre.passer(calque, e.horloge, cx, cy, O + cx, Y + monte.y * dz, vif, !sol);
+      plume.souple = null; if (vif && !e.encre.mince) e.encre.passer(calque, e.horloge, cx, cy, O + cx, Y + monte.y * dz, vif, !sol); else if (vif) e.encre.passerSans(e.horloge, O + cx);
       calque.herisser(p.dread, Math.floor(e.horloge * 11), Math.floor(X), Y, -Math.sign(cap)); def.meuble?.(plume, e.s, e.i);
       const o = p.quitte; if (o && ecran && o.tete + o.pieds < 2) calque.resserrer(o, o.x - cx, Math.round(ecran.y) - cy - o.z - 1, r => mel(o.pieds, o.tete, lisse(0.1, 0.9, (o.z + r - p.z) / H)));
       e.d = calque.detacher(O, Y, p.echo ? def.contour ?? 1 : p.lisere ?? 0, liens.has(p) ? jour(p) : Math.max(p.fil ?? 0, FIL * (q.touche ?? 0)), p.echo ? 1 : p.lisere); e.quand = e.horloge + 1 / (e.cadence || 1); e.ou = ou;

@@ -35,7 +35,7 @@ describe('les ombres coulent comme une encre', () => {
   it('sa lampe ne surgit ni ne disparaît jamais d\'un coup', () => {
     const p = naitre('machiniste', 'treuil'); for (let i = 0; i < 60; i++) updatePuppet(p, DT); setAnim(p, 'regle');
     // la bande du mur où elle se dresse, derrière lui
-const x0 = X + 26; let avant = aire(vue(p), x0), plein = 0, saut = 0; for (let i = 0; i < 330; i++) { updatePuppet(p, DT); const n = aire(vue(p), x0); saut = Math.max(saut, Math.abs(n - avant)); plein = Math.max(plein, n); avant = n; } expect(plein).toBeGreaterThan(12); expect(saut / plein).toBeLessThan(0.3);
+    const x0 = X + 26; let avant = aire(vue(p), x0), plein = 0, saut = 0; for (let i = 0; i < 330; i++) { updatePuppet(p, DT); const n = aire(vue(p), x0); saut = Math.max(saut, Math.abs(n - avant)); plein = Math.max(plein, n); avant = n; } expect(plein).toBeGreaterThan(12); expect(saut / plein).toBeLessThan(0.3);
   }, 60000);
 
   it('d\'un geste à l\'autre elles fondent : ni trou, ni poussière, ni saut, et l\'encre se garde', () => {
@@ -53,5 +53,26 @@ const x0 = X + 26; let avant = aire(vue(p), x0), plein = 0, saut = 0; for (let i
       const p = naitre('machiniste', a, { forme: 1 }); for (let i = 0; i < 170; i++) updatePuppet(p, DT); vue(p); p.facing = 1; if (b !== a) setAnim(p, b);
       for (let i = 0; i < 70; i++) { updatePuppet(p, DT); expect(detaches(vue(p)), `${a} > ${b}, image ${i}`).toBeLessThan(9); }
     }
+  }, 60000);
+
+  it('les autres ombres aussi : rien ne se déchire, et rien ne saute', () => {
+    const suites: [PuppetKind, string, 1 | -1][] = [
+      ['mere', 'debout sanglote vient_lampe recule_lampe glisse_au_sol', 1], ['enfant', 'debout suit_balle lance_loin tend_tousse pleure_genoux', 1], ['chien', 'couche dresse_oreilles leve joue gemit se_couche', 1],
+      ['laveuse', 'porte_eau pose_seau recule', -1], ['gisant', 'respire tend_main boit_aide terreur respire', 1], ['passeur', 'front_porte repousse recule marche tenu', -1], ['eteigneur', 'marche debout incline_tete', -1],
+    ];
+    for (const [k, l, facing] of suites) {
+      const g = l.split(' '), p = naitre(k, g[0]!, { facing }); for (let i = 0; i < 60; i++) updatePuppet(p, DT); let avant: Uint8Array = vue(p);
+      for (const a of g.slice(1)) {
+        const film: Uint8Array[] = []; setAnim(p, a); for (let i = 0; i < 56; i++) { updatePuppet(p, DT); film.push(vue(p)); }
+        const libre = Math.max(detaches(avant), detaches(film[55]!)); // un tabouret, un seau : ils ont le droit d'être à part
+        film.forEach((ici, i) => { let ecart = 0; for (let q = 0; q < ici.length; q++) if (ici[q] !== avant[q]) ecart++; expect(ecart / Math.max(aire(ici), aire(avant)), `${k}.${a}, saut, image ${i}`).toBeLessThan(0.36); expect(detaches(ici), `${k}.${a}, morceaux, image ${i}`).toBeLessThan(libre + 14); avant = ici; });
+      }
+    }
+  }, 120000);
+
+  it('trop nombreuses, les plus petites plient sans couler, et aucune ne disparaît', () => {
+    const l = [1.4, 1.3, 1.2, 1.1, 1, 0.9].map((scale, i) => naitre('mere', 'debout', { scale, x: 40 + i * 80 })), peinture = () => { peindre({ cam: { x: 0, y: 0 }, time: 0, screens: mur, puppets: l }, out); const m = new Uint8Array(W * SOL); for (let i = 0; i < m.length; i++) if (out[i * 4]! > 100) m[i] = 1; return m; };
+    for (let i = 0; i < 40; i++) { l.forEach(p => updatePuppet(p, DT)); peinture(); } const n0 = l.map(p => aire(peinture(), p.x - 40, p.x + 40)); l.forEach(p => setAnim(p, 'sanglote'));
+    for (let i = 0; i < 60; i++) { l.forEach(p => updatePuppet(p, DT)); const m = peinture(); l.forEach((p, k) => expect(aire(m, p.x - 40, p.x + 40) / n0[k]!, `la ${k}, image ${i}`).toBeGreaterThan(0.6)); }
   }, 60000);
 });

@@ -49,9 +49,9 @@ export class Plume {
   /** Polygone à arêtes vives. `lisere` 0..255 : jour laissé au bord de la pièce quand elle passe devant une autre. */
   plein(pts: P[], lisere = 0) {
     const b = this.pts, s = this.souple; b.length = 0; if (!s) { for (const a of pts) b.push(this.x0(a), this.y0(a)); this.c.remplir(b, lisere); return; }
-    // un bord droit ne sait pas plier : on le coupe tous les 3 px
+    // un bord droit ne sait pas plier : on le coupe tous les 5 px
     let q = pts[pts.length - 1]!, xa = this.x0(q), ya = this.y0(q);
-    for (const a of pts) { const x = this.x0(a), y = this.y0(a), n = Math.min(24, Math.ceil(Math.hypot(x - xa, y - ya) / 3)); for (let k = 1; k <= n; k++) { const X = xa + (x - xa) * k / n, Y = ya + (y - ya) * k / n; s.en(X, Y); b.push(X + s.dx, Y + s.dy); } xa = x; ya = y; }
+    for (const a of pts) { const x = this.x0(a), y = this.y0(a), n = Math.min(16, Math.ceil(Math.hypot(x - xa, y - ya) / 5)); for (let k = 1; k <= n; k++) { const X = xa + (x - xa) * k / n, Y = ya + (y - ya) * k / n; s.en(X, Y); b.push(X + s.dx, Y + s.dy); } xa = x; ya = y; }
     this.c.remplir(b, lisere);
   }
   /** contour adouci passant par les points (Catmull-Rom fermé) */

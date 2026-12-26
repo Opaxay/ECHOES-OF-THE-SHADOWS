@@ -7,9 +7,10 @@
 import { VIEW_H, VIEW_W, type Quittee } from '../core/types';
 
 const W = VIEW_W, H = VIEW_H, N = W * H;
-const BITS = new Uint8Array(65536);
+export const BITS = new Uint8Array(65536);
 for (let i = 1; i < 65536; i++) BITS[i] = BITS[i >> 1]! + (i & 1);
-const PLEIN = 8, BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+export const PLEIN = 8;
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 const lisse01 = (t: number) => { const k = t < 0 ? 0 : t > 1 ? 1 : t; return k * k * (3 - 2 * k); };
 /** Distance de chaque case au contour, en px : négative dedans, positive dehors. */
@@ -38,7 +39,8 @@ export class Calque {
   private x0 = W; private y0 = H; private x1 = -1; private y1 = -1;
   /** dernière ligne où l'on dessine : plus bas, c'est coupé */
   fond = H - 1;
-  private croix: { x: number; s: number }[] = [];
+  /** là où les bords croisent la ligne, de gauche à droite, et leur sens */
+  private croix = new Float64Array(512); private sens = new Int8Array(512);
 
   /** Polygone fermé en pixels écran [x0, y0, x1, y1...]. `lisere` laisse filer un peu de jour sous la pièce là où elle passe devant une autre. */
   remplir(pts: ArrayLike<number>, lisere = 0) {
@@ -47,21 +49,20 @@ export class Calque {
     for (let i = 0; i < n; i += 2) { const x = pts[i]!, y = pts[i + 1]!; if (x < ax) ax = x; if (x > bx) bx = x; if (y < ay) ay = y; if (y > by) by = y; }
     const px0 = Math.max(0, Math.floor(ax)), py0 = Math.max(0, Math.floor(ay)), px1 = Math.min(W - 1, Math.floor(bx)), py1 = Math.min(this.fond, Math.floor(by));
     if (px0 > px1 || py0 > py1) return;
-    const { piece, masque, jour, croix } = this;
+    const { piece, masque, jour, croix, sens } = this;
     for (let sy = py0 * 4; sy < (py1 + 1) * 4; sy++) {
-      const y = (sy + 0.5) / 4; let c = 0;
-      for (let i = 0; i < n; i += 2) {
-        const j = i + 2 < n ? i + 2 : 0, ya = pts[i + 1]!, yb = pts[j + 1]!;
-        if ((ya <= y) === (yb <= y)) continue;
-        const x = pts[i]! + (pts[j]! - pts[i]!) * (y - ya) / (yb - ya);
-        const e = croix[c] ?? (croix[c] = { x: 0, s: 0 }); e.x = x; e.s = yb > ya ? 1 : -1;
-        for (let k = c; k > 0 && croix[k - 1]!.x > croix[k]!.x; k--) { const t = croix[k]!; croix[k] = croix[k - 1]!; croix[k - 1] = t; }
-        c++;
+      const y = (sy + 0.5) / 4; let c = 0, ya = pts[1]!, xa = pts[0]!;
+      for (let i = 2; i <= n; i += 2) {
+        const j = i < n ? i : 0, y0 = ya, x0 = xa, yb = ya = pts[j + 1]!; xa = pts[j]!;
+        if ((y0 <= y) === (yb <= y)) continue;
+        const x = x0 + (xa - x0) * (y - y0) / (yb - y0);
+        let k = c++; for (; k > 0 && croix[k - 1]! > x; k--) { croix[k] = croix[k - 1]!; sens[k] = sens[k - 1]!; }
+        croix[k] = x; sens[k] = yb > y0 ? 1 : -1;
       }
       const rang = (sy & 3) * 4, base = (sy >> 2) * W;
       for (let k = 0, w = 0; k < c - 1; k++) {
-        w += croix[k]!.s; if (!w) continue;
-        const a = Math.max(px0 * 4, Math.ceil(croix[k]!.x * 4 - 0.5)), b = Math.min((px1 + 1) * 4, Math.ceil(croix[k + 1]!.x * 4 - 0.5));
+        w += sens[k]!; if (!w) continue;
+        const a = Math.max(px0 * 4, Math.ceil(croix[k]! * 4 - 0.5)), b = Math.min((px1 + 1) * 4, Math.ceil(croix[k + 1]! * 4 - 0.5));
         for (let s = a; s < b;) {
           if ((s & 3) === 0 && s + 4 <= b) { piece[base + (s >> 2)]! |= 15 << rang; s += 4; } else { piece[base + (s >> 2)]! |= 1 << (rang + (s & 3)); s++; }
         }
