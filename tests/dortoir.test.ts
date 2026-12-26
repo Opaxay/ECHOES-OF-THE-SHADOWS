@@ -84,7 +84,7 @@ describe('le dortoir', { timeout: 120_000 }, () => {
     d.aller(200, 1172); for (let i = 0; i < 5; i++) d.aller(300, 1070); expect(w.player.pos.y).toBeGreaterThan(1078); d.aller(200, 1172); expect(d.chambre()).toBe(true); expect(w.player.hasHelmet).toBe(true); expect(o().length).toBe(0); r.tap('lantern'); r.wait(1); expect(w.player.helmet).toBe(true);
   });
   it('un bruit dans la chambre réveille le voisin, et c\'est l\'autre qui vient nous recoucher', () => {
-    const { w, r, pris } = start('casque', { ...CLOCHE, vu_vide: 1 }); r.wait(1); r.until(() => w.watchers.some(v => v.anim === 'salue'), 8); r.until(() => !w.watchers.some(v => v.anim === 'salue'), 4); for (let i = 0; i < 8 && !w.player.frozen; i++) r.walkTo(i % 2 ? 250 : 300, 1170, { near: 4, seconds: 1 }); expect(r.until(() => w.player.anim === 'lit_reveil', 20)).toBe(true); expect(pris()).toBe(0); expect(w.watchers.find(v => v.id === 'voisin')!.state).toBe('dort');
+    const { w, r, pris } = start('casque', { ...CLOCHE, vu_vide: 1 }); r.wait(1); r.until(() => w.watchers.some(v => v.anim === 'salue'), 8); r.until(() => !w.watchers.some(v => v.anim === 'salue'), 4); for (let i = 0; i < 8 && !w.player.frozen; i++) r.walkTo(i % 2 ? 330 : 370, 1172, { near: 4, seconds: 1 }); expect(r.until(() => w.player.anim === 'lit_reveil', 20)).toBe(true); expect(pris()).toBe(0); expect(w.watchers.find(v => v.id === 'voisin')!.state).toBe('dort');
   });
   it('un point d\'une partie d\'avant mène quelque part', () => { for (const [point, flags, y] of [['vestiaire', CLOCHE, 1062], ['gamelles', CLOCHE, 1062], ['arche', { ...CLOCHE, dortoir_tete: 1 }, 1062], ['nulle_part', {}, 208]] as const) { const { w, r } = start(point, flags); r.wait(1); expect(w.player.frozen, point).toBe(false); expect(Math.abs(w.player.pos.y - y), point).toBeLessThan(4); } });
   it('un geste fait trop tôt, au lit, fait lever dès qu\'on le peut', () => { for (const s of [2.4, 3.5, 5]) { const { w, r } = start('reveil'); r.wait(s); r.tap('use'); expect(r.until(() => !w.player.frozen, 15), `${s}`).toBe(true); } });
@@ -119,6 +119,10 @@ describe('le dortoir', { timeout: 120_000 }, () => {
     w.hero.teleport({ x: 240, y: 622 }); r.wait(.5); const n = log.filter(q => q === 'bell_cracked').length; r.ring(); r.wait(1.2); expect(log.filter(q => q === 'bell_cracked').length).toBe(n + 1); expect(debout()).toBe(0); expect(pris()).toBe(0);
   });
 
+  it('le souvenir, sonné pendant que le géant repart : les ombres attendent qu\'il ait quitté l\'enduit', () => {
+    const { w, r, d } = start('casque', { ...CLOCHE, vu_vide: 1 }), v = w.watchers.find(q => q.id === 'oiseau')!; r.wait(1); d.aller(214, 1130); seuil({ w, r, d }); expect(r.until(() => w.player.anim === 'lit_reveil', 30)).toBe(true); expect(r.until(() => !w.player.frozen, 8)).toBe(true); expect(v.pos.y).toBeGreaterThan(1098);
+    r.ring(); expect(r.until(() => w.inEcho, 2)).toBe(true); let ombres = 0, devant = 0; r.until(() => { if ([...w.puppets].some(([k, q]) => k.startsWith('voeu') && q.alpha > .02)) { ombres++; if (v.pos.y > 1082 && !v.anim.startsWith('chevet_')) devant++; } return ombres > 300 || !w.inEcho; }, 30); expect(ombres).toBeGreaterThan(300); expect(devant).toBe(0);
+  });
   it('le souvenir : entier ou quitté en route, il rend tout', () => {
     for (const s of [2, 12, 26, 34, null]) {
       const { w, r, d, log } = start('reveil'); d.lever(); r.wait(12); r.ring(); expect(r.until(() => w.inEcho, 2)).toBe(true); const n = w.extraSprites.length; if (s) { r.wait(s); r.tap('cancel'); } expect(r.until(() => !w.inEcho, 70), `${s}`).toBe(true); r.wait(3);
