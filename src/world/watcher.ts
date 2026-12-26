@@ -191,8 +191,6 @@ export class Watchers {
   /** Le cap de son retour, s'il a du chemin à faire. */
   private chemin(v: Watcher): number | null { const q = v.path[this.pres(v)]; if (!q || dist(q, v.pos) < 12) return null; const to = this.grid().path(v.pos, q)?.find(p => dist(p, v.pos) > 12) ?? q; return Math.atan2(to.y - v.pos.y, to.x - v.pos.x); }
   private home(v: Watcher, b: Brain) { b.aim = null; this.set(v, b, 'retour'); b.demi = true; b.pause = 0; b.attention = 0; b.idx = this.pres(v); }
-  /** Après une extinction : il repart de l'endroit de sa ronde le plus éloigné du réveil. */
-  resetFar(from: Vec2) { for (const v of this.w.watchers) { if (v.state === 'script' || v.state === 'dort' || !v.path.length) continue; const b = this.brain(v); let i = 0; v.path.forEach((q, k) => { if (dist(q, from) > dist(v.path[i]!, from)) i = k; }); v.pos = { ...v.path[i]! }; b.prev = { ...v.pos }; b.idx = (i + 1) % v.path.length; b.aim = null; b.attention = 0; b.pause = 1; this.set(v, b, v.standing && v.path.length === 1 ? 'dort' : 'ronde'); } }
 
   // ── corps ──
   private anim(v: Watcher, a: string) { if (v.anim !== a) { v.anim = a; v.animTime = 0; } }

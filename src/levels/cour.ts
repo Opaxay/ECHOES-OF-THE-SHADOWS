@@ -440,7 +440,6 @@ export default function cour(): Level {
       if (occupe || eclat <= 0) return; if (w.time - vuA < SOUVIENT && lui) { w.run(reunir()); return; } if (w.time - fauxA < SOUVIENT) { w.run(mentir()); return; }
       if (at.x > 180 && elle.anim !== 'leve_lampe_deux') geste('main_en_visiere', 4.4);
     },
-    onSnuffed() { regard = null; lacher(); quitter(); },
     /** Sa vieille habitude s'entend aussi : on tourne la tête à temps pour la voir lever la lampe une deuxième fois. */
     onPuppetEvent(_, id, ev) { if (id === 'vieille' && ev === 'leve' && !occupe && !w.inEcho && w.time - leveeA > 3) { leveeA = w.time; son('lantern_raise', L, .45, .92); } },
   };

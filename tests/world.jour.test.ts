@@ -33,13 +33,10 @@ describe('le plein soleil', () => {
     const { world: w, robot: r } = dehors(); r.wait(.6); w.hero.teleport({ x: 146, y: 150 }); expect(w.shade(w.player.pos)).toBeLessThan(.5); r.wait(9); expect(w.jour.k).toBe(0); expect(w.player.frozen).toBe(false);
     w.hero.teleport({ x: 220, y: 150 }); r.wait(2); const k = w.jour.k; expect(k).toBeGreaterThan(.4); w.hero.teleport({ x: 146, y: 150 }); r.wait(4); expect(w.jour.k).toBeCloseTo(k, 2); w.hero.teleport({ x: 158, y: 150 }); r.wait(3); expect(w.jour.active).toBe(true);
   });
-  it('au bout de trois secondes et demie il se défait, et se retrouve à la dernière ombre', () => {
-    let fois = 0; const { world: w, robot: r } = dehors(() => {}, { onFaded: () => { fois++; } }); r.wait(.6); r.walkTo(120, 185); r.wait(.5); const la = { ...w.player.pos }; r.walkTo(240, 185); let t = 0; while (!w.jour.active && t < 5) { r.step(); t += 1 / 60; } expect(w.player.frozen).toBe(true);
-    let voile = 0; const total = 5; for (let i = 0; i < total * 60 && w.player.frozen; i++) { r.step(); voile = Math.max(voile, w.scene(1).post.fade); } expect(voile).toBe(1); expect(fois).toBe(1); expect(w.player.frozen).toBe(false); expect(w.shade(w.player.pos)).toBeGreaterThan(.9); expect(Math.hypot(w.player.pos.x - la.x, w.player.pos.y - la.y)).toBeLessThan(30);
+  it('au bout de trois secondes et demie il se défait, et la salle recommence', () => {
+    let fois = -1; const { world: w, robot: r } = dehors(() => { fois++; }); r.wait(.6); r.walkTo(120, 185); r.wait(.5); r.walkTo(240, 185); let t = 0; while (!w.jour.active && t < 5) { r.step(); t += 1 / 60; } expect(w.player.frozen).toBe(true);
+    let voile = 0; const total = 5; for (let i = 0; i < total * 60 && w.player.frozen; i++) { r.step(); voile = Math.max(voile, w.scene(1).post.fade); } expect(voile).toBe(1); expect(fois).toBe(1); expect(w.player.frozen).toBe(false); expect(w.shade(w.player.pos)).toBeGreaterThan(.9); expect(w.player.pos).toEqual({ x: 120, y: 150 });
     expect(w.heroFade).toBe(0); expect(w.post.fadeColor).toEqual([0, 0, 0]); expect(pale(w)).toBe(0); expect(w.player.visible).toBe(true); expect(w.lantern.lit).toBe(true); r.wait(5); expect(fois).toBe(1);
-  });
-  it('si l\'abri est parti entre-temps, la dernière ombre est la précédente', () => {
-    const { world: w, robot: r } = dehors(g => { g.setBlock('b', { kind: 'cyl', x: 300, y: 100, r: 14, z0: 0, z1: 40 }); }); r.wait(.6); w.hero.teleport({ x: 300, y: 150 }); r.wait(1); w.setBlock('b', null); r.wait(3.6); expect(w.jour.active).toBe(true); r.wait(4); expect(w.player.pos.x).toBeCloseTo(120, 0);
   });
   it('une scène arrête le soleil ; sans `sunHurts`, il ne fait rien', () => {
     const { world: w, robot: r } = dehors(); w.hero.teleport({ x: 220, y: 150 }); r.wait(1); const k = w.jour.k; w.player.frozen = true; r.wait(6); expect(w.jour.k).toBe(k); w.player.frozen = false; w.sunHurts = 0; r.wait(8); expect(w.jour.k).toBe(0); expect(w.player.frozen).toBe(false);
