@@ -99,7 +99,7 @@ export default function route(): Level {
   }
 
   // ───── les portes ─────
-  function* frapper(i: number): Script { const p = w.player, q = V.portes[i]!; p.frozen = true; p.facing = 'n'; p.anim = 'knock'; yield .2; son('knock', q, .9, 1 - .06 * i); w.call('knock', { x: q.x, y: q.y }); w.hotspots.find(h => h.id === 'porte' + i)!.enabled = false; yield .45; p.anim = null; p.frozen = false; }
+  function* frapper(i: number): Script { const p = w.player, q = V.portes[i]!; p.frozen = true; p.facing = 'n'; p.anim = 'knock'; yield .13; son('knock', q, .9, 1 - .06 * i); w.call('knock', { x: q.x, y: q.y }); w.hotspots.find(h => h.id === 'porte' + i)!.enabled = false; yield .45; p.anim = null; p.frozen = false; }
   /** La première qui s'ouvre : la lumière entre, et tout se tait. */
   function* ouvrir(at: Vec2): Script { son('door_open', at, .8, .8); if (portes.some(q => q.k > .5)) return; w.audio.hush?.({ depth: .9, fade: .7, keep: ['corps', 'door_open'] }); yield 3.6; w.audio.hush?.(null, 2.5); }
 
