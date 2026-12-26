@@ -16,7 +16,8 @@ const depthOf = (p: V) => p[1] + KD * p[2];
 
 /** Retouche dessinée à la main, collée au pixel près à un point 3D (lanterne, clochette). */
 export interface Stamp { rows: string[]; key: Record<string, { c: Col; emit?: number; nx?: number; nz?: number }>; at: V; ax: number; ay: number; bias?: number; z?: number }
-export interface RasterOpts { w: number; h: number; ax: number; ay: number; ss?: number; stamps?: Stamp[]; outline?: Col | null; /** seuil de couverture d'un pixel */ cover?: number; /** un îlot plus petit que ça (en px) est une miette */ crumb?: number; /** rien n'est peint sous cette hauteur (corps dans l'eau) */ water?: boolean; /** lueur à travers l'étoffe */ glow?: { at: V; r: number; c: Col } }
+export interface Mur { y: number; e: number; z: number }
+export interface RasterOpts { /** un mur au nord, à `y` devant lui, épais de `e`, haut de `z` : ce qui passe derrière ou dedans n'est pas peint */ mur?: Mur; w: number; h: number; ax: number; ay: number; ss?: number; stamps?: Stamp[]; outline?: Col | null; /** seuil de couverture d'un pixel */ cover?: number; /** un îlot plus petit que ça (en px) est une miette */ crumb?: number; /** rien n'est peint sous cette hauteur (corps dans l'eau) */ water?: boolean; /** lueur à travers l'étoffe */ glow?: { at: V; r: number; c: Col } }
 
 /** normales sur 32 crans : la lumière tombe en aplats, comme la couleur */
 const level = (n: number) => Math.min(255, 128 + Math.round(n * 15.9) * 8);
@@ -36,6 +37,7 @@ export function shoot(m: Mesh, o: RasterOpts): Frame {
       const d = l0 * d0 + l1 * d1 + l2 * d2, i = y * W + x; if (d <= dep[i]!) continue;
       const g = (A: number[], q: number) => l0 * A[a * 3 + q]! + l1 * A[b * 3 + q]! + l2 * A[c * 3 + q]!;
       if (o.water && g(P, 2) < 0) continue;
+      if (o.mur) { const e = -o.mur.y - g(P, 1); if (e > 0 && g(P, 2) + KD * Math.max(0, e - o.mur.e) < o.mur.z) continue; }
       const u = g(T, 0), v = g(T, 1), w = g(T, 2); if (mt.cut?.(u, v, w)) continue;
       let nx = g(NN, 0), ny = g(NN, 1), nz = g(NN, 2); const L = Math.hypot(nx, ny, nz) || 1; nx /= L; ny /= L; nz /= L;
       let f = nx * VIEW[0] + ny * VIEW[1] + nz * VIEW[2], mm = mt; if (f < 0) { nx = -nx; ny = -ny; nz = -nz; f = -f; if (mt.back) mm = mt.back; }

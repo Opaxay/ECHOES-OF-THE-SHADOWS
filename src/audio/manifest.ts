@@ -212,7 +212,6 @@ export const TAKES: Record<string, number> = {
   poutre: 6,
   prompter_breath: 2,
   rails_loin: 4,
-  repere: 3,
   rise: 3,
   rope: 3,
   roue_bois: 4,

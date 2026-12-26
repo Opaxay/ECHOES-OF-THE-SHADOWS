@@ -73,7 +73,7 @@ describe('la route', { timeout: 120_000 }, () => {
   it('dans le noir avant d’être près de lui : il vient dès qu’on l’est', () => {
     const j = start('champ'); j.r.press('veil', true); expect(j.r.until(() => j.w.player.frozen, 2)).toBe(false); j.r.walkTo(V.geant.x - 40, V.geant.y + 70, { near: 4, seconds: 14 }); expect(j.r.until(() => j.w.player.helmet, 12)).toBe(true); j.r.press('veil', false);
   });
-  it('lanterne posée, la touche prend la petite cloche à la ceinture, et la lui rend', () => {
+  it('lanterne posée, la touche lève la petite cloche, et la rend à son bras', () => {
     const j = aupres(), p = j.w.player, g = V.geant; j.r.putLantern(g.x - 50, g.y + 92); expect(p.anim).toBe(null); j.r.walkTo(g.x - 16, g.y + 26, { near: 3 });
     j.r.tap('lantern'); expect(p.anim).toBe('helm_prend'); j.r.wait(.7); expect([p.anim, p.facing]).toEqual(['helm_tient', 'n']); expect(p.frozen).toBe(false); expect(j.course(1).haut).toBeGreaterThan(1.8); j.r.wait(1.4); expect([p.anim, p.helmet, j.w.lantern.carried]).toEqual([null, false, false]);
     // un pas l'interrompt, et de nombreux appuis ne la laissent jamais sur sa tête

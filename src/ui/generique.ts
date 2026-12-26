@@ -123,7 +123,7 @@ export class Generique {
   private l!: Planches; private readonly tache: Tache<Planches>; private pret = false;
   private readonly encre = new Uint8Array(CITE_W * CITE_H); private readonly mouille = new Uint8Array(CITE_W * CITE_H); private readonly fil = new Uint8Array(CITE_W * CITE_H);
   private readonly cases = new Float32Array(CW * CH); private actifs: Trait[] = [];
-  private t = 0; private nr = 0; private nn = 0; private cam = { x: TAS.x, y: TAS.y }; private but = { x: TAS.x, y: TAS.y }; private sommes: [Uint32Array, Uint32Array] | null = null; private tirage: Ouvrage | null = null; private readonly registres = [0, 1].map(() => new Uint32Array((CITE_W + 1) * 2 * (CITE_H + 1))); private loinFini = false; private readonly image = new Buf(); private sorti = -1;
+  private t = 0; private nr = 0; private nn = 0; private cam = { x: TAS.x, y: TAS.y }; private but = { x: TAS.x, y: TAS.y }; private sommes: [Uint32Array, Uint32Array] | null = null; private tirage: Ouvrage | null = null; private readonly registres = [0, 1].map(() => new Uint32Array((CITE_W + 1) * 2 * (CITE_H + 1))); private loinFini = false; private readonly image = new Buf();
   constructor(traces: Traces, private readonly mots: (k: Key) => string, faire: Faire = (_, secours) => ici(secours())) { this.tache = faire({ quoi: 'planche', traces }, () => batir(traces)); }
 
   /** Vrai quand tout est prêt ; `ms` : ce qu'on peut y passer maintenant, s'il faut le faire ici. */
@@ -156,18 +156,14 @@ export class Generique {
     const L = (CITE_W + 1) * 2, s = this.registres[finie ? 1 : 0]!; for (let y = 0; y < CITE_H; y++) { let g = 0, n = 0, o = (y + 1) * L + 2; for (let x = 0; x < CITE_W; x++, o += 2) { const i = y * CITE_W + x, f = this.fil[i]!; g += (finie ? this.couleur(i) : this.l.px[i]!) >>> 8 & 255; n += f >= FIL.rouge ? 1 : f === FIL.noir ? 65536 : 0; s[o] = s[o - L]! + g; s[o + 1] = s[o + 1 - L]! + n; } if (y % 4 === 3) yield; } return s;
   }
 
-  /** la page est là, et personne ne l'a encore refermée */
-  get visible() { return this.pret && this.sorti < 0 && this.t > 1.5; }
   /** le morceau peut partir */
-  get musique() { return this.pret && this.sorti < 0 && this.t >= TEMPS.musique; }
-  /** On n'en veut pas : un court noir, et c'est fini. */
-  passer() { if (this.sorti < 0) this.sorti = 0; }
+  get musique() { return this.pret && this.t >= TEMPS.musique; }
   /** Fin du trajet, puis du recul, puis du dernier regard, s. */
   private get jalons() { const a = TEMPS.fil + this.l.fils.noir.t.at(-1)! + TEMPS.rentre, b = a + TEMPS.recul, c = b + TEMPS.regard; return [a, b, c] as const; }
 
   /** `son` : où en est le morceau, s ; null s'il ne sonne pas. L'image le rattrape en douceur, jamais l'inverse. */
   update(dt: number, son: number | null = null) {
-    if (this.sorti >= 0) { this.sorti += dt; if (this.sorti > .8) this.fini = true; } if (!this.preparer() || this.fini) return;
+    if (!this.preparer() || this.fini) return;
     if (son !== null && this.t > TEMPS.musique) dt *= 1 + clamp((TEMPS.musique + son - this.t) * .8, -.6, 3); this.t += dt; const [a, , c] = this.jalons; if (this.tirage) this.t = Math.min(this.t, a); const t = this.t, { rouge: R, noir: B } = this.l.fils, u = t - TEMPS.fil; if (t > c + TEMPS.nuit + TEMPS.noir) { this.fini = true; return; }
     for (; this.nr < R.t.length && R.t[this.nr]! <= u; this.nr++) { this.coudre(R, this.nr); this.palir(this.nr - R.t.length + 120); if (this.nr === R.t.length - 1) this.nouer(TAS, FIL.rouge + 2); }
     for (; this.nn < B.t.length && B.t[this.nn]! <= u; this.nn++) { const x = B.x[this.nn]!, y = B.y[this.nn]!; this.poser(x, y, FIL.noir); for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) this.poser(x + i, y + j, FIL.lisiere); if (this.nn === B.t.length - 1) this.nouer(PETIT, FIL.noir); }
@@ -197,7 +193,7 @@ export class Generique {
       const eteint = 1 - smooth(.3, 1.8, t - TEMPS.fil - this.l.fils.rouge.t.at(-1)!); if (this.nr && eteint > 0) this.lueur(X + this.l.fils.rouge.x[this.nr - 1]! - x0, Y + this.l.fils.rouge.y[this.nr - 1]! - y0, eteint);
     }
     for (let i = 0; i < 3; i++) { const k = .3 - i * .09; for (let x = X; x < X + w; x++) b.blend(x, Y + i, INKS[1]!, k); for (let y = Y; y < Y + h; y++) b.blend(X + i, y, INKS[1]!, k); }
-    this.legende(); this.nuit(Math.max(1 - smooth(0, 1.5, t), this.sorti >= 0 ? smooth(0, .7, this.sorti) : 0), smooth(c, c + TEMPS.nuit, t));
+    this.legende(); this.nuit(1 - smooth(0, 1.5, t), smooth(c, c + TEMPS.nuit, t));
   }
   /** La flamme qu'on suit : elle éclaire à peine le papier. */
   private lueur(x: number, y: number, force: number) {

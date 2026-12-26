@@ -76,8 +76,8 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
   pl.membre(c.nuque, 1.1, va(c.crane, p(-0.3, -2)), 1); pl.membre(dans(c.nuque, c.aBuste, -1.7 - T.col, -0.7), 1, dans(c.nuque, c.aBuste, 1.9 + T.col, -1), 1);
   pl.doux([h(0.2, 4.1), h(2.6, 3.4), h(3.7, 1.7), h(4, 0.2), h(5.5, -0.9), h(4, -2), h(2.8, -3.6), h(0.4, -3.9), h(-1.9, -3), h(-3.1, -1.3), h(-3.4, 0.7), h(-2.7, 2.6), h(-1.3, 3.8)], 0, 2);
   pl.membre(h(-0.6, -0.2), 0.5, h(-0.5, -1), 0.5, 70); // une oreille
-  if (k && k.mains <= 0.5) bronze(pl, k.o, k.a, r, k.tete > 0.5 ? 0 : 90);
-  if (k && k.mains > 0.5) bronze(pl, k.o, k.a, r, 90);
+  if (k && k.mains <= 0.5) pl.raide(() => bronze(pl, k.o, k.a, r, k.tete > 0.5 ? 0 : 90));
+  if (k && k.mains > 0.5) pl.raide(() => bronze(pl, k.o, k.a, r, 90));
   manche(pl, c, 1, 60, T.m1);
   // la couverture : une bosse douce des pieds jusqu'au bord que `dbord` donne, posée sur lui
   if (q.drap! > 0.5) { const b = q.dbord!, t = Math.max(c.ge1.v, c.ge2.v) + 1.6; pl.doux([p(b, 0), p(b - 0.6, 3), p(b + 0.6, 5.4), p(mel(b, 8, 0.5), mel(5.6, t, 0.5)), p(8, t), p(13, 4.6), p(15.4, 2.4), p(15.6, 0)], 90); pl.galon(p(b + 1.6, 1.2), p(b + 1.6, 5), 2, 150); }
@@ -92,7 +92,7 @@ const DEUX: Record<string, string> = { debout: 'tient_cloche', marche: 'marche_c
 
 export const garcon = {
   ...humain({
-    hauteur: 31, base, gabarit: GABARIT_ENFANT, anims, carrure: i => (age(i) === 3 ? GRAND : GABARIT_ENFANT),
+    hauteur: 31, base, gabarit: GABARIT_ENFANT, anims, encre: 0.7, carrure: i => (age(i) === 3 ? GRAND : GABARIT_ENFANT),
     liens: { ourlet: { n: 1, l: 12, a: 180, suit: 0, hz: 2, z: 0.36 }, cloche: { n: 1, l: 9, a: 180, suit: 0, hz: 1.5, z: 0.16 } },
     attaches: (c, i) => ({ ourlet: { o: c.bassin }, cloche: { o: c.po1 } }),
     // la jambe a poussé : le bassin monte d'autant
@@ -101,5 +101,6 @@ export const garcon = {
     volte: { crane: 3.9, cotes: ['csx', 'ca'] },
     points: (c, i) => { const k = place(c, i); return { main: c.po1, main2: c.po2, tete: c.crane, sommet: dans(c.crane, c.aTete, 0, 4.4), ...(k ? { cloche: k.o } : {}) }; }, oeil: c => [dans(c.crane, c.aTete, 2.2, 0, c.tf)], dessiner,
   }),
+  objet: (forme: number) => forme >= 30,
   variante: (nom: string, forme: number) => (forme >= 20 && forme < 30 ? DEUX[nom] ?? nom : nom),
 };

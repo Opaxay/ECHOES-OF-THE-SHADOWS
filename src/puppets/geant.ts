@@ -54,7 +54,7 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
   // l'homme dessous : le crâne nu, l'oreille, un long nez
   pl.membre(c.nuque, 2.8, va(c.crane, dir(c.aTete), -2), 2.2);
   pl.doux([h(-0.4, 5.4), h(2.8, 4.6), h(4.6, 2), h(4.4, -1.6), h(3, -4.8), h(-0.6, -4.4), h(-4.2, -1.6), h(-4.7, 1.8), h(-3.2, 4.4)]); pl.plein([h(4.2, 1.2), h(6.6, -1.4), h(6, -2.3), h(3.6, -2.4)]); pl.membre(h(-1.2, 0.4), 0.9, h(-1, -1.4), 0.7, 80);
-  if (posee) { cloche(pl, o, a, i.forme ?? 0, 110); bras(pl, c, 1, 90); } else { bras(pl, c, 1, 90); cloche(pl, o, a, i.forme ?? 0, 110); }
+  if (posee) { pl.raide(() => cloche(pl, o, a, i.forme ?? 0, 110), true); bras(pl, c, 1, 90); } else { bras(pl, c, 1, 90); pl.raide(() => cloche(pl, o, a, i.forme ?? 0, 110)); }
   if (q.lame! > 0.5) { const t = c.am1 - 20, l = (k: number, e: number) => va(va(c.po1, dir(t), k), dir(t - 90), e); pl.plein([l(1, -0.6), l(10.5, -0.6), l(9, 1.2), l(1, 1.5)]); }
 }
 
@@ -99,7 +99,7 @@ const anims: Record<string, Anim> = {
 };
 
 export const geant = humain({
-  hauteur: 72, base, anims, gabarit: G,
+  hauteur: 72, base, anims, gabarit: G, encre: 0.6,
   liens: { pan: { n: 1, l: 20, a: 180, suit: 0, hz: 1.4, z: 0.4 } },
   attaches: c => ({ pan: { o: c.bassin } }),
   preparer(q, i) {

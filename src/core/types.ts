@@ -165,8 +165,6 @@ export interface RoomDef {
   frames?: FrameZone[];
   /** dans une nuit sans lampe, ses couleurs à lui sont multipliées d'autant, et sa trame derrière un drap est plus serrée (défaut 1) ; le lieu peut l'écrire à chaque update : voir src/levels/nuit.ts */
   clarte?: number;
-  /** tant qu'il n'a pas de lanterne, la petite cloche pend dans son dos même quand la touche ne la met pas (`hasHelmet` faux) */
-  ceinture?: boolean;
   /** x du milieu du sac ouvert, px à l'image (défaut 240) : là où il ne couvre rien de ce que le lieu montre au bord bas */
   sac?: number;
 }
@@ -250,7 +248,7 @@ export interface Tenu { readonly w: number; readonly h: number; readonly bits: U
 export interface Quittee { readonly x: number; readonly z: number; readonly w: number; readonly h: number; readonly bits: Uint8Array; tete: number; pieds: number }
 
 // ───────────────────────── CE QUE LE RENDU REÇOIT CHAQUE IMAGE ─────────────────────────
-export interface DrawSprite { frame: Frame; x: number; y: number; z?: number; flipX?: boolean; tint?: RGB; alpha?: number; /** uid de l'objet (Scene.objects) dont cette image EST le corps, montré ailleurs ou en trame : il ne se fait pas d'ombre à lui-même */ corps?: number; /** rang d'une couche de lointain (RoomArt.layers) : l'image y est collée telle quelle, sans lumière, et avance avec elle ; x, y en px de cette couche */ loin?: number; /** caché par un pilier ou un drap, il se devine en trame au travers ; un nombre : la densité de cette trame, 0..1 (défaut .5) */ through?: boolean | number; /** drap tendu qu'on peut déplacer : sa matière est du tissu, les ombres s'y lisent comme sur un drap peint ; poser l'écran du même endroit avec World.setScreen */ cloth?: boolean; /** morceau du décor qui bouge (battant, volet) : éclairé comme le mur, et là où sa matière dit « écran » les ombres s'y lisent */ mur?: boolean; /** le son ne le dessine pas : sous la cloche, un vide à sa place (le héros) */ mute?: boolean; /** 0..1 : le plein soleil le mange. Il perd ses couleurs, se creuse jusqu'à son contour, et à 1 il n'en reste presque rien */ pale?: number }
+export interface DrawSprite { frame: Frame; x: number; y: number; z?: number; flipX?: boolean; tint?: RGB; alpha?: number; /** uid de l'objet (Scene.objects) dont cette image EST le corps, montré ailleurs ou en trame : il ne se fait pas d'ombre à lui-même */ corps?: number; /** rang d'une couche de lointain (RoomArt.layers) : l'image y est collée telle quelle, sans lumière, et avance avec elle ; x, y en px de cette couche */ loin?: number; /** caché par un pilier ou un drap, il se devine en trame au travers ; un nombre : la densité de cette trame, 0..1 (défaut .5) */ through?: boolean | number; /** drap tendu qu'on peut déplacer : sa matière est du tissu, les ombres s'y lisent comme sur un drap peint ; poser l'écran du même endroit avec World.setScreen */ cloth?: boolean; /** morceau du décor qui bouge (battant, volet) : éclairé comme le mur, et là où sa matière dit « écran » les ombres s'y lisent */ mur?: boolean; /** le son ne le dessine pas : sous la cloche, un vide à sa place (le héros) */ mute?: boolean; /** y du monde : aucun de ses pixels ne passe derrière ce plan (il recouvre pour de bon ce qui s'y tient) */ devant?: number; /** 0..1 : le plein soleil le mange. Il perd ses couleurs, se creuse jusqu'à son contour, et à 1 il n'en reste presque rien */ pale?: number }
 export interface Particle { x: number; y: number; z: number; size: number; color: RGB; alpha: number; glow: number }
 /** Un bruit qui dessine. `pos` : d'où il part (jamais dans un mur). `r` : chemin fait par le front en px, sans plafond (r / age = sa vitesse). `power` 0..1. Rien au-delà de `reach` px. Voir src/world/son.ts, qui les fabrique. */
 export interface SoundWave { pos: Vec3; r: number; power: number; age: number; reach: number }
@@ -284,7 +282,7 @@ export interface Scene {
   particles: Particle[];
   /** silhouette attendue qui « prend vie » : contour lumineux sur un écran ou au sol, 0..1 */
   /** `trouble` : 0 = calme, 1 = le contour se brise et tremble (presque juste). `pale` : une lumière gêne ; u 0..1 : sa place sur la largeur du rectangle, k 0..1 : combien le bord y pâlit. `vide` : au contraire, l'ombre du soleil s'est décrochée de ce tissu, qui la perd d'autant */
-  belief: { amount: number; rect: Rect; onFloor: boolean; trouble?: number; pale?: { u: number; k: number }; vide?: boolean }[];
+  belief: { amount: number; rect: Rect; onFloor: boolean; trouble?: number; pale?: { u: number; k: number }; vide?: boolean; /** 0..1 : l'encre la remplit, et à 1 elle a durci */ prise?: number; /** 0..1 : son bord, à l'instant où elle a durci */ eclat?: number }[];
   /** absent : on ne porte pas la cloche */
   sonar?: Sonar;
   /** l'ombre du héros : voir docs/SPOILERS.md. strength : ~0..0.2 naissante, .5 à .9 elle devient franche, noire jusqu'au bout, ses cornes ou ses ailes grandes ouvertes ; nature -1 (cornes) .. +1 (ailes). `crew` : ceux qui voyagent dedans, au soleil ; un par entrée, sa taille (1 = adulte), 8 au maximum */
@@ -355,7 +353,7 @@ export type SfxId =
   | 'dog_whine' | 'dog_bark' | 'dog_happy' | 'dog_growl'
   | 'child_laugh' | 'child_cough' | /** tout bas, seul : 1 deux hoquets et une plainte, 2 l'air qui sort en tremblant, 3 il se retient */ 'child_sob' | 'child_call' | 'knock' | 'mother_voice' | 'mother_sob' | 'mother_scream' | 'mother_breath' | 'mother_hum'
   | 'dying_murmur' | 'dying_terror' | 'dying_relief'
-  | 'watcher_step' | 'watcher_toll' | 'watcher_alert' | 'watcher_slam' | /** il t'a vu, il court : dans la tête du joueur, sans position */ 'repere'
+  | 'watcher_step' | 'watcher_toll' | 'watcher_alert' | 'watcher_slam'
   // la cloche tombe sur quelqu'un : une seule prise, sans métal. `delay` : le vide qu'elle fait avant de frapper, s
   | 'capture_ecrase'
   | 'crow' | 'crow_wings' | 'splash' | 'drip' | 'wheel' | 'chain' | 'gate' | 'shutter' | 'door_open' | 'brazier_light' | 'brazier_out'

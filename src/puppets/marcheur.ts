@@ -83,7 +83,7 @@ const anims: Record<string, Anim> = {
 export const instantDuTour = (tourne: number) => 2.8 * (0.5 - Math.sin(Math.asin(1 - 2 * Math.max(0, Math.min(1, tourne))) / 3));
 
 export const marcheur: Personnage<any> = {
-  ...voisin, base, anims,
+  ...voisin, base, anims, encre: 0, // un corps, pas une ombre
   poser: i => voisin.poser({ ...i, forme: 10 + (i.forme ?? 0) % 10 }), // debout, toujours
   points: s => ({ main: s.mg, main2: s.md, dos: s.vu(0, -4.6, s.gens.h * 0.6), tete: s.t.o }),
 };

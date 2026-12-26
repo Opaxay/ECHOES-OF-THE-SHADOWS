@@ -23,7 +23,11 @@ interface Best { score: number; m: Found | null; scene?: SceneMatch | null; near
 interface Job { key: string; /** ce qui la périme, voir signature() */ kind: number; /** les lampes qui comptent ; absent : toutes */ near?: Near; /** ce que la question a de mobile */ salt: number; used: number; sig: number; steps: (best: Best) => (() => number)[]; queue: (() => number)[] | null; run: Best; runSig: number; out: Best; /** passe après les vraies questions, une à la fois */ low: boolean }
 type Near = (l: Light) => boolean;
 /** Comment se tient le bord : voir Scene.belief. */
-export type Edge = Pick<Scene['belief'][number], 'trouble' | 'pale' | 'vide'>;
+export type Edge = Pick<Scene['belief'][number], 'trouble' | 'pale' | 'vide'> & { /** l'ombre est devenue réelle : l'encre la remplit, puis elle durcit */ reelle?: boolean };
+/** s qu'il lui faut pour prendre, et pour se défaire. */
+const PRENDRE = .44, LACHER = .3;
+/** À partir d'où elle durcit, et s que met le reflet à la parcourir. */
+const SECHE = .8, LUIRE = .32;
 interface Solid { id: string; rect: Rect; floor: boolean; y: number; shadow: boolean; on: boolean }
 const CELL = 2;
 const moved = (a: Rect, b: Rect) => a.x !== b.x || a.y !== b.y || a.w !== b.w || a.h !== b.h;
@@ -46,7 +50,7 @@ export class Beliefs {
   /** dernière lecture par question et par lampe : empreinte de l'ombre et ce qu'on y a vu */
   private read = new Map<string, { h: number; r: Match | null }>();
   private jobs = new Map<string, Job>(); private cursor = 0; private sigs: number[] = []; private credit = 0; private spare = 0; private waited = 0;
-  private glows = new Map<string, { amount: number; want: number; rect: Rect; onFloor: boolean; edge?: Edge }>();
+  private glows = new Map<string, { amount: number; want: number; rect: Rect; onFloor: boolean; edge?: Edge; prise: number; eclat: number }>();
   readonly solids = new Map<string, Solid>(); readonly near: Presques;
   /** compte les écrans déplacés : une ombre lue sur l'un d'eux est à relire */
   moves = 0;
@@ -186,14 +190,15 @@ export class Beliefs {
     }
     // une seule à la fois, jusqu'au bout, dans un pas où les vraies questions ne travaillent guère ; ce qu'elle a coûté de trop se rembourse avant la suivante
     if (late.length && this.spare > 0 && (this.credit > BUDGET / 2 || ++this.waited > 8)) { this.waited = 0; this.spare -= Math.max(20, this.advance(late.find(j => j.queue) ?? late[this.w.tick % late.length]!)); }
-    for (const [k, g] of this.glows) { g.amount = damp(g.amount, g.want, g.want > g.amount ? 5 : 7, dt); if (g.want === 0 && g.amount < .01) this.glows.delete(k); }
+    for (const [k, g] of this.glows) { g.amount = damp(g.amount, g.want, g.want > g.amount ? 5 : 7, dt); if (g.want === 0 && g.amount < .01) this.glows.delete(k);
+      const avant = g.prise, pris = g.prise = clamp(avant + dt / (g.edge?.reelle ? PRENDRE : -LACHER), 0, 1); g.eclat = pris < SECHE || pris < avant ? 0 : avant < SECHE ? 1 : Math.max(0, g.eclat - dt / LUIRE); }
   }
 
   // ── lisière ──
-  glow(id: string, amount: number, rect: Rect, onFloor: boolean, edge?: Edge) { const g = this.glows.get(id), a = clamp(amount, 0, 1); if (g) { g.want = a; g.rect = rect; g.onFloor = onFloor; g.edge = edge; } else if (a > 0) this.glows.set(id, { amount: 0, want: a, rect, onFloor, edge }); }
+  glow(id: string, amount: number, rect: Rect, onFloor: boolean, edge?: Edge) { const g = this.glows.get(id), a = clamp(amount, 0, 1); if (g) { g.want = a; g.rect = rect; g.onFloor = onFloor; g.edge = edge; } else if (a > 0) this.glows.set(id, { amount: 0, want: a, rect, onFloor, edge, prise: 0, eclat: 0 }); }
   /** Le lieu montre-t-il déjà quelque chose là ? */
   private shown(r: Rect) { for (const g of this.glows.values()) if (!g.onFloor && g.want > 0 && g.rect.x < r.x + r.w && g.rect.x + g.rect.w > r.x && g.rect.y < r.y + r.h && g.rect.y + g.rect.h > r.y) return true; return false; }
-  scene(): Scene['belief'] { const n = this.near.glow(), l: Scene['belief'] = [...this.glows.values()].filter(g => g.amount > .01).map(g => ({ amount: g.amount, rect: g.rect, onFloor: g.onFloor, ...g.edge })); return n ? [...l, n] : l; }
+  scene(): Scene['belief'] { const n = this.near.glow(), l: Scene['belief'] = [...this.glows.values()].filter(g => g.amount > .01).map(g => ({ amount: g.amount, rect: g.rect, onFloor: g.onFloor, trouble: g.edge?.trouble, pale: g.edge?.pale, vide: g.edge?.vide, prise: g.prise, eclat: g.eclat })); return n ? [...l, n] : l; }
 
   // ── matière ──
   solid(id: string, on: boolean, rect: Rect, floor: boolean, shadow: boolean, screenId?: string) {
@@ -202,7 +207,7 @@ export class Beliefs {
     if (was?.on && on && floor && moved(was.rect, rect)) { const p = w.player; if (w.hero.mode === 'walk' && !p.z && w.overVoidRaw(p.pos.x, p.pos.y) && inRect(was.rect, p.pos.x, p.pos.y, 3)) w.carry(was.rect, rect); }
     const lisiere = on ? this.glows.get('matiere:' + id) : null; if (lisiere) lisiere.rect = rect; // elle avance avec l'ombre
     if (!shadow || (was?.on ?? false) === on) return;
-    this.glow('matiere:' + id, on ? 1 : 0, rect, floor); const at = { x: rect.x + rect.w / 2, y: floor ? rect.y + rect.h / 2 : y };
+    this.glow('matiere:' + id, on ? 1 : 0, rect, floor, { reelle: on }); const at = { x: rect.x + rect.w / 2, y: floor ? rect.y + rect.h / 2 : y };
     w.sfx(on ? 'shadow_solid' : 'belief_break', at); if (on) w.input.rumble(.15, .4, 180);
   }
   /** Écran qui porte ce rectangle (x, z) : le plus proche du héros. */

@@ -569,7 +569,7 @@ function poserTete(q: PuppetPose, o: P, k: number) {
 }
 
 export const enfant = humain({
-  hauteur: 32, base, anims, gabarit: GABARIT_ENFANT,
+  hauteur: 32, base, anims, gabarit: GABARIT_ENFANT, encre: 0.7,
   liens: {
     ourlet: { n: 1, l: 12, a: 180, suit: 0, hz: 2.3, z: 0.38 }, meche: { n: 2, l: 1.7, a: 0, suit: 1, courbe: 52, hz: 4.2, z: 0.22 },
     traine: { n: 7, l: 3, a: 200, suit: 0, courbe: -5, hz: 1.5, z: 0.24 },

@@ -38,7 +38,7 @@ export interface Player {
   veiled: boolean; raised: boolean;
   /** la petite cloche est sur sa tête : noir complet, chaque bruit dessine (Scene.sonar) */
   helmet: boolean;
-  /** il a cette cloche avec lui : sans lanterne du tout, la touche de la lanterne la met et l'ôte. Faux à l'entrée d'un lieu : à redire dans init(). `helmet` passe d'un lieu à l'autre, pas d'une partie à l'autre */
+  /** il a cette cloche avec lui : elle se voit sur lui, et la main libre la touche de la lanterne la met et l'ôte ; faux, elle n'est nulle part sur lui. Faux à l'entrée d'un lieu : à redire dans init(). `helmet` passe d'un lieu à l'autre, pas d'une partie à l'autre */
   hasHelmet: boolean;
   frozen: boolean;                         // cinématique
   /** force une animation (ex. 'wake', 'climb', 'kneel', 'knock') ; null = automatique */
@@ -47,7 +47,7 @@ export interface Player {
   animSpeed?: number;
   /** ses deux mains tiennent une chose que le lieu dessine lui-même (à `World.paume`) : il marche, s'arrête et se tourne comme un homme qui porte. Remis à faux à l'entrée d'un lieu */
   charge?: boolean;
-  /** la scène en cours dessine elle-même la petite cloche à sa hanche (elle se balance) : on ne la dessine pas deux fois */
+  /** la scène en cours dessine elle-même la petite cloche à sa main (elle se balance) : on ne la peint pas deux fois */
   montree?: boolean;
   visible: boolean;
 }
@@ -98,6 +98,10 @@ export interface Watcher {
   cap?: number;
   /** rayon de ce sur quoi on bute quand il dort debout, px ; défaut 9. 0 : adossé à un mur, il ne gêne personne, on glisse contre son manteau */
   corps?: number;
+  /** après le coup, il revient sur celui qu'il a pris (src/world/veille.ts) */
+  veille?: boolean;
+  /** tout à ce qu'il fait : il ne nous voit pas, et rien ne se tend autour de lui */
+  occupe?: boolean;
   /** celui à l'oiseau gravé : mêmes gestes, sa cloche, et une seconde petite note à chaque coup (src/world/oiseau.ts) */
   oiseau?: boolean;
   /** 0..1, défaut 1 : il s'efface le temps d'un souvenir, pour ne pas en cacher les ombres */
@@ -187,7 +191,7 @@ export interface World {
   shadowRect(o: PlacedObject, lightId: string, screenId?: string): Rect | null;
   /** rend un corridor (sol) ou une échelle (mur) praticable tant que c'est vrai ; affiche la lisière et joue shadow_solid. Le rectangle peut bouger à chaque update : l'ombre emporte alors le héros qui marche dessus, ou qui y grimpe */
   setSolidShadow(id: string, on: boolean, rect: Rect, onFloor: boolean, /** mur : écran porteur ; défaut, le plus proche du héros */ screenId?: string): void;
-  setBelief(id: string, amount: number, rect: Rect, onFloor?: boolean, /** le bord tremble (`trouble`), ou pâlit du côté d'une lumière qui gêne (`pale`), ou l'ombre a quitté le tissu (`vide`) : voir Scene.belief */ edge?: { trouble?: number; pale?: { u: number; k: number }; vide?: boolean }): void;
+  setBelief(id: string, amount: number, rect: Rect, onFloor?: boolean, /** le bord tremble (`trouble`), ou pâlit du côté d'une lumière qui gêne (`pale`), ou l'ombre a quitté le tissu (`vide`) : voir Scene.belief */ edge?: { trouble?: number; pale?: { u: number; k: number }; vide?: boolean; /** elle est devenue réelle : l'encre la remplit et elle durcit (setSolidShadow le fait seul) */ reelle?: boolean }): void;
   /**
    * L'ombre qui répond presque à une question `findShape` du lieu, posée à chaque update : `k` 0..1, `dim` la lampe qui l'efface. Le coeur en fait déjà trembler le bord, et regarder celui que le lieu ne fait rien regarder ; au lieu d'en faire plus, un geste, un regard de foule.
    * null si rien n'en approche, si une lisière du lieu est déjà là, ou pendant une scène. Pas pour les questions `loose`, `aimed`, `sound` ou `quiet`.
@@ -216,6 +220,8 @@ export interface World {
    * Le coeur l'appelle déjà après une extinction, une chute dans le vide et le plein soleil.
    */
   recommencer(): void;
+  /** Un lieu qui a sa propre capture appelle `inscrit()` dès l'instant où l'on est pris, avant toute image : fermer le jeu n'y échappe pas. */
+  readonly reprise: { inscrit(): void };
   /** on est mort dans cette salle : init() met tout en place d'un coup et rend la main, sans rejouer une longue entrée */
   readonly revenu: boolean;
   snuff(by?: Watcher): void;               // mise à mort de la lanterne
@@ -354,6 +360,8 @@ export interface Level {
   peur?: PeurDuLieu;
   /** aucune aide de touche ne s'affiche ici : le joueur sait tout, et rien ne doit passer devant l'image */
   sansAide?: boolean;
+  /** ici, et maintenant, la touche de la lanterne prend autre chose : elle ne met pas la petite cloche, que le héros garde pourtant avec lui ; 'tout' : elle ne pose pas non plus la lanterne qu'il tient */
+  touchePrise?(): boolean | 'tout';
   init(w: World, checkpoint: string): void;
   update(w: World, dt: number): void;
   onUse?(w: World, hotspotId: string): void;

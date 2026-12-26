@@ -530,7 +530,7 @@ function petit(pl: Plume, c: Corps) {
 }
 
 export const mere = humain({
-  hauteur: 56, base, anims, gabarit,
+  hauteur: 56, base, anims, gabarit, encre: 1,
   liens: {
     ourlet: { n: 1, l: 20, a: 180, suit: 0, hz: 1.7, z: 0.42 }, chignon: { n: 1, l: 5.2, a: 0, suit: 1, hz: 3.2, z: 0.35 },
     nuque: { n: 3, l: 2.1, a: 0, suit: 0.3, hz: 2.2, z: 0.3, poids: 0.3 },

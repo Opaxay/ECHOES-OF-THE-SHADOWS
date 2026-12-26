@@ -2,12 +2,12 @@
 import { VIEW_H, VIEW_W, type DrawSprite, type Frame, type Light, type Occluder, type PlacedObject, type RGB, type Scene, type Sonar, type Surface, type Vec2 } from '../core/types';
 import type { CharFrame, CharSet } from '../art/chars';
 import { voxelFrame } from '../art/voxsprite';
-import { ceinture, pend } from './ceinture';
 import { still } from './choix';
 import { clamp, lerp } from './geom';
 import { PRISE } from './hand';
 import { fireZ, smallFire } from './lantern';
 import { MAIN } from './passages';
+import { BLOW } from './watcher';
 import { grave } from './oiseau';
 import type { GameWorld } from './index';
 import type { Watcher } from '../levels/api';
@@ -86,6 +86,17 @@ function sunk(f: Frame, depth: number): Frame {
   return (l[depth] = { surface: s, ax: f.ax, ay: f.ay - depth });
 }
 
+/** Quand il frappe, sa cloche AVALE ce qu'elle couvre. Elle est creuse, mais son image n'a qu'une peau : plus large qu'elle au même étage, un brasero la crevait. AVALE : l'avant de ce qu'elle couvre, devant son point de chute, px ; POSEE : le temps qu'elle passe au sol, s, où plus rien n'en dépasse. */
+const AVALE = 7, POSEE = [.7, 1.15] as const, cloches = new WeakMap<Frame, Frame | null>();
+/** Le bronze seul, recadré : dans l'image du coup, sa matière est la seule qui brille. */
+function cloche(f: Frame): Frame | null {
+  const had = cloches.get(f); if (had !== undefined) return had; const { albedo: a, geo: g, mat: m } = f.surface, { w, h } = a, est = (x: number, y: number) => { const i = (y * w + x) * 4; return a.data[i + 3]! > 127 && m.data[i + 1]! > 30; };
+  let x0 = w, x1 = -1, y0 = h, y1 = -1; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (est(x, y)) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  if (x1 < 0) { cloches.set(f, null); return null; } const s = blank(x1 - x0 + 1, y1 - y0 + 1);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (est(x, y)) { const i = (y * w + x) * 4, j = ((y - y0) * s.albedo.w + x - x0) * 4; for (const [p, q] of [[a, s.albedo], [g, s.geo], [m, s.mat]] as const) for (let k = 0; k < 4; k++) q.data[j + k] = p.data[i + k]!; }
+  const out = { surface: s, ax: f.ax - x0, ay: f.ay - y0 }; cloches.set(f, out); return out;
+}
+
 export function buildScene(w: GameWorld, a: number): Scene {
   const p = w.player, h = w.hero, at = mix2(h.prev, p.pos, a), z = lerp(h.prevZ, p.z, a), { cam, hero: on } = w.camera.grid(mix2(w.camera.prev, w.camera.pos, a), at, z), sprites: DrawSprite[] = [], models = w.models;
   for (const q of w.puppets.values()) q.px = q.guide ? on.x : undefined;
@@ -99,6 +110,9 @@ export function buildScene(w: GameWorld, a: number): Scene {
   let objects = w.objects.filter(o => o.visible || o.castsShadow);
   if (objects.length > 14) objects = objects.map(o => ({ o, d: Math.hypot(o.pos.x - mid.x, (o.pos.y - mid.y) * 1.3) })).sort((u, v) => u.d - v.d).slice(0, 14).map(q => q.o);
   const passe = w.hand.passages; objects = objects.map(o => { const up = w.lifts.get(o.uid), q = passe.vu(o, o.uid), l = up ? { ...q, pos: { ...q.pos, z: q.pos.z + up } } : q; return passe.descend(o.uid) ? { ...l, visible: false } : l; }); // en route vers le sol, seule son ombre y est déjà
+
+  // ── le brasero sous une cloche posée ──
+  for (const v of w.watchers) if (v.anim === 'slam' && v.animTime >= POSEE[0] && v.animTime < POSEE[1]) objects = objects.map(o => o.model === 'brasero' && Math.hypot(o.pos.x - v.pos.x - v.facing * BLOW.x, o.pos.y - v.pos.y - BLOW.y) < 5 ? { ...o, visible: false } : o);
 
   // ── ce qui cache sa propre ombre se laisse voir au travers, quand le lieu le demande ──
   objects = objects.map(o => { const f = o.trame && o.visible && !under ? vox(o) : null; if (f) sprites.push({ frame: f, ...o.pos, corps: o.uid, alpha: 1 - .62 * o.trame! }); return f ? { ...o, visible: false } : o; });
@@ -114,7 +128,7 @@ export function buildScene(w: GameWorld, a: number): Scene {
   else if (ghost && w.lampes.held) { const f = vox({ model: w.lampes.held.model, yaw: 0, flip: 0 }), s = w.hand.shown ?? ghost; if (f) { sprites.push({ frame: f, x: s.x, y: s.y, z: s.z, alpha: ghost.ok ? .5 : .3, tint: ghost.ok ? [1, 1, 1] : [1.3, .45, .45] }); if (ghost.ok && !under) sprites.push({ frame: rim(f), x: s.x, y: s.y, z: s.z, alpha: .6 }); } }
   // ── objet tenu : il se voit dans la main, son ombre est celle du fantôme quand il y en a un ──
   // pris, il reste où il était, ombre comprise, jusqu'à ce que la main le touche ; et il n'est jamais montré à deux endroits à la fois
-  const held = w.hand.carried(), vu = held && passe.vu(held, MAIN), paume = /_oc?(_[nsew])?$/.test(h.image.clip) ? h.paume : null, cadence = paume ? Math.round(paume.z - PRISE) : h.speed > 7 && h.mode === 'walk' ? Math.round(.7 * Math.cos(4 * Math.PI * (h.phase - .32))) : 0;
+  const held = w.hand.carried(), vu = held && passe.vu(held, MAIN), paume = /_o[cb]?(_[nsew])?$/.test(h.image.clip) ? h.paume : null, cadence = paume ? Math.round(paume.z - PRISE) : h.speed > 7 && h.mode === 'walk' ? Math.round(.7 * Math.cos(4 * Math.PI * (h.phase - .32))) : 0;
   const main = vu && { x: on.x + Math.round(vu.pos.x - p.pos.x), y: on.y + Math.round(vu.pos.y - p.pos.y), z: vu.pos.z + cadence };
   if (vu && main && !attend) { const f = vox(vu); if (f && !enRoute) sprites.push({ frame: f, ...main, corps: -2 }); if (!ghost?.ok && !w.inHand) objects.push({ ...vu, pos: { x: at.x + vu.pos.x - p.pos.x, y: at.y + vu.pos.y - p.pos.y, z: vu.pos.z }, visible: false }); }
   passe.vols.forEach((v, i) => {
@@ -144,15 +158,15 @@ export function buildScene(w: GameWorld, a: number): Scene {
   if (c) {
     // à l'instant où il la lâche, l'image est encore celle d'avant, la lanterne au poing : elle n'est pas déjà au sol
     const av = Math.round(h.devant), lache = h.letting || (h.gesture?.name === 'put' && !h.gesture.lampe && h.gesture.t === 0);
-    if (p.visible) { const eclat = w.room.clarte ?? 1, tint: RGB | undefined = eclat !== 1 ? [eclat, eclat, eclat] : undefined, stride = h.image.clip.startsWith('run') && c.hero.leg_run_0 ? 'leg_run_' : 'leg_'; for (const l of h.legs) { const f = clipFrame(c.hero, `${stride}${l.heading}`, l.cycle, 0); if (f) sprites.push({ frame: f, x: l.at.x, y: l.at.y + av, z: z + av, flipX: l.flip, mute: true, tint, ...w.jour.paleur }); } const { clip: vue, frame: im } = h.image, clip = c.hero[vue], n = clip?.frames.length ?? 0, fr = clip?.frames[Math.max(0, Math.min(n - 1, im))]; if (fr) sprites.push({ frame: (p.hasLantern && w.lantern.carried || lache) && !w.lantern.lit && !w.inSnuff && w.lamp.power < .1 ? morte(fr) : fr, x: on.x, y: on.y + av, z: z + av, through: w.room.clarte === undefined ? true : .8, mute: true, tint, ...w.jour.paleur });
-      const sorti = pend(w.bare || !w.inHand, w.time), cloche = fr && sorti && !p.helmet && !p.montree && !w.casque.worn && (p.hasHelmet || w.room.ceinture) ? ceinture(h.cote, vue, fr, /^(walk|run)/.test(vue) ? im / n : 0, on.x, on.y + av, z + av) : null; if (cloche) sprites.push({ ...cloche, tint, alpha: sorti }); }
+    if (p.visible) { const eclat = w.room.clarte ?? 1, tint: RGB | undefined = eclat !== 1 ? [eclat, eclat, eclat] : undefined, stride = h.image.clip.startsWith('run') && c.hero.leg_run_0 ? 'leg_run_' : 'leg_'; for (const l of h.legs) { const f = clipFrame(c.hero, `${stride}${l.heading}`, l.cycle, 0); if (f) sprites.push({ frame: f, x: l.at.x, y: l.at.y + av, z: z + av, flipX: l.flip, mute: true, tint, ...w.jour.paleur }); } const { clip: vue, frame: im } = h.image, clip = c.hero[vue], n = clip?.frames.length ?? 0, fr = clip?.frames[Math.max(0, Math.min(n - 1, im))]; if (fr) sprites.push({ frame: (p.hasLantern && w.lantern.carried || lache) && !w.lantern.lit && !w.inSnuff && w.lamp.power < .1 ? morte(fr) : fr, x: on.x, y: on.y + av, z: z + av, through: w.room.clarte === undefined ? true : .8, mute: true, tint, ...w.jour.paleur }); }
     const l = w.lantern; if ((h.taking && !h.gesture?.lampe) || (!l.carried && !lache)) { const f = clipFrame(c.hero, l.lit ? 'lantern_lit' : 'lantern_out', null, w.time); if (f) sprites.push({ frame: f, ...l.pos }); }
     // une lanterne que personne ne tient : la nôtre, un peu passée
     for (const q of w.rondes) { const f = q.power > .02 ? clipFrame(c.hero, 'lantern_lit', null, w.time) : null; if (f) sprites.push({ frame: f, ...mix2(q.prevShown, q.shown, a), z: lerp(q.prevShown.z, q.shown.z, a) - 10, alpha: q.power * .9, tint: [.95, .9, .82], mute: true }); }
     for (const v of w.watchers) {
       const pos = mix2(w.watcherAI.prevOf(v), v.pos, a), o = w.watcherAI.look(v), wet = Math.round(o.sink / 2) * 2;
       for (const l of o.legs) { const f = clipFrame(c.veilleur, l.clip, l.cycle, 0), s = l.sole !== null && !wet ? c.veilleur.shade?.frames[l.sole] : null; if (s) sprites.push({ frame: s, ...l.at }); if (f) sprites.push({ frame: sunk(f, wet), ...l.at, z: l.z, flipX: l.flip }); }
-      const f = clipFrame(c.veilleur, grave(c.veilleur, o.clip, v.oiseau), o.cycle, o.time); if (f && v.alpha !== 0) sprites.push({ frame: sunk(f, wet), x: pos.x, y: pos.y, ...(v.alpha === undefined ? {} : { alpha: v.alpha }) });
+      const f = clipFrame(c.veilleur, grave(c.veilleur, o.clip, v.oiseau), o.cycle, o.time); if (f && v.alpha !== 0) sprites.push({ frame: sunk(f, wet), x: pos.x, y: pos.y, ...(o.flip ? { flipX: true } : {}), ...(v.alpha === undefined ? {} : { alpha: v.alpha }) });
+      const b = f && /^(slam|chute)_/.test(o.clip) ? cloche(sunk(f, wet)) : null; if (b) sprites.push({ frame: b, x: pos.x, y: pos.y, devant: pos.y + BLOW.y + AVALE });
     }
     // le corbeau, ce qui tient à son bec, et le manteau qu'il vient de lâcher
     const k = w.crowBird, chute = k.chute, vu = k.alive ? k.image : null, o = k.alive && k.ombre;
@@ -165,7 +179,7 @@ export function buildScene(w: GameWorld, a: number): Scene {
   // ── lumières : la lanterne, puis ce qui éclaire le plus l'image (choix.ts) ──
   let lights = w.choix.lights(w.collectLights(true)).map((l): Light => { const f = w.flames.find(q => q.id === l.id), q = f ?? w.rondes.find(r => r.light === l.id), pos = q ? { ...mix2(q.prevShown, q.shown, a), z: lerp(q.prevShown.z, q.shown.z, a) } : l.pos; return q && (f || !dark) ? { ...l, pos } : dark ? { ...l, pos, intensity: l.intensity * (1 - dark) } : l; });
   const ember = w.snuffing.ember, particles = [...w.particles];
-  if (ember > .02) { const e = (w.inHand ?? w.lamp).shown; particles.push({ x: e.x, y: e.y, z: e.z, size: ember > .5 ? 2 : 1, color: [1, .5, .16], alpha: ember, glow: 1 }); const glow: Light = { id: 'braise', pos: e, radius: 22, color: [1, .42, .14], intensity: ember * .55, flicker: 1, castsShadow: false }; lights = [glow, ...lights].slice(0, 6); }
+  if (ember > .02) { const e = w.snuffing.braise ?? (w.inHand ?? w.lamp).shown; particles.push({ x: e.x, y: e.y, z: e.z, size: ember > .5 ? 2 : 1, color: [1, .5, .16], alpha: ember, glow: 1 }); const glow: Light = { id: 'braise', pos: e, radius: 22, color: [1, .42, .14], intensity: ember * .55, flicker: 1, castsShadow: false }; lights = [glow, ...lights].slice(0, 6); }
 
   const eyes = w.semis.eyes, perch = w.semis.perch; if (eyes && perch) for (const dx of [-1, 2]) particles.push({ x: perch.x + dx, y: perch.y, z: perch.z, size: 1, color: [1, .84, .5], alpha: eyes, glow: .8 });
 

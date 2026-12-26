@@ -1,6 +1,5 @@
-/** LA PETITE CLOCHE DANS SON DOS : tant qu'elle n'est pas sur sa tête, elle pend là, en bandoulière. On sait donc toujours s'il l'a, et ce que c'est. */
-import type { DrawSprite, Frame, Pixels, RGB, Surface } from '../core/types';
-import type { Player } from '../levels/api';
+/** LA PETITE CLOCHE VUE DE PRÈS, quand il la montre. Celle qu'il porte est peinte avec lui (tools/chars/hero_portee.ts, clips `_b`). */
+import type { Frame, Pixels, RGB, Surface } from '../core/types';
 
 const px = (w: number, h: number): Pixels => ({ w, h, data: new Uint8ClampedArray(w * h * 4) }), vide = (w: number, h: number): Surface => ({ albedo: px(w, h), geo: px(w, h), mat: px(w, h) });
 /** Rayon de la petite cloche selon la hauteur, bouche en bas, en px de sa vraie taille : la courbe de tools/chars/hero_cloche.ts. */
@@ -21,26 +20,4 @@ export function montree(e: number, bat: number, lueur = .22): Frame {
   // sa bouche, tournée vers nous : la lèvre d'en face, puis le noir
   for (let y = 0; y <= creux; y++) for (let x = -R; x <= R; x++) { const q = Math.hypot(x / R, y / (creux + .4)); if (q <= 1) pose(x + glisse(0), -y, q > .84 ? 4.4 - x / R : 0, q > .84 ? [x / R * .7, -.2] : [0, -.6]); }
   return { surface: s, ax: cx, ay: H };
-}
-/** Au repos, puis quand elle bat sur sa hanche au rythme du pas. */
-const pendue = [-1, 0, 1].map(b => montree(1, b, .06));
-
-/** Où elle pend, selon le côté qu'il montre : x, y (devant ou derrière lui), hauteur de sa bouche. */
-const PEND: Record<Player['facing'], readonly [number, number, number]> = { n: [1, 0, 9], s: [8, 0, 7], e: [-7, 0, 8], w: [7, 0, 8] };
-/** Poses où on ne la voit pas là : il la met, il l'ôte, il la porte déjà, elle est sous la cape, il dort, il s'écroule. */
-const SANS = /^(helm|veil|cape_|decouvre|lit_|wake|gisant|snuffed|s_affaisse|tombe|renverse)|_c_/;
-/** Hauteur du corps au repos, px : les images sont rognées au plus juste, leur ancre dit donc de combien il monte et descend en marchant. */
-const DEBOUT = 34;
-let la = 0, quand = 0;
-/** Où on la voit, et depuis quand : quand il se retourne elle passe d'un côté à l'autre, à VA px/s, au lieu d'y sauter. */
-const VA = 100; let place: [number, number] | null = null, vue = 0;
-/** 0 rangée .. 1 pendue. Sa main se libère ou se charge : elle sort de sous la cape, ou y rentre, elle ne surgit pas. */
-export function pend(oui: boolean, t: number): number { const dt = t - quand; quand = t; return (la = dt < 0 || dt > .5 ? +oui : Math.max(0, Math.min(1, la + (oui ? dt : -dt) / .22))); }
-/** `pas` : où il en est de son cycle, 0..1 (0 à l'arrêt). */
-export function ceinture(cote: Player['facing'], clip: string, corps: Frame, pas: number, x: number, y: number, z: number): DrawSprite | null {
-  if (SANS.test(clip)) { la = 0; return null; } // cachée : elle reviendra de dessous la cape, sans surgir
-  const [x1, dy, z1] = PEND[cote], dt = quand - vue; vue = quand; if (!place || dt < 0 || dt > .12) place = [x1, z1]; else { const n = Math.hypot(x1 - place[0], z1 - place[1]), k = n ? Math.min(1, VA * dt / n) : 1; place = [place[0] + (x1 - place[0]) * k, place[1] + (z1 - place[1]) * k]; }
-  // au milieu du chemin elle est derrière lui, sauf s'il nous tourne le dos
-  const dx = Math.round(place[0]), dz = Math.round(place[1]), cache = cote !== 'n' && Math.abs(dx) < 5 ? 3 : 0, saute = Math.max(-5, Math.min(2, corps.ay - DEBOUT));
-  return { frame: pendue[1 + Math.round(Math.sin(pas * Math.PI * 2))]!, x: x + dx, y: y + dy - cache, z: z + dz + saute + dy - cache, mute: true };
 }

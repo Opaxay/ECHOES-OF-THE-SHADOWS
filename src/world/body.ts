@@ -12,7 +12,9 @@ const TAU = Math.PI * 2, EIGHTH = TAU / 8;
 /** durées : mise en route, arrêt, un pas sur place ; profondeur du gué et vitesse à laquelle il s'y enfonce */
 const GO = .5, HALT = .66, STEP = .3, FORD = 20, SINK = 70;
 /** Poses peintes d'un bloc, pieds compris : de côté seulement, ou d'un seul point de vue (le sonneur, assis ; celui qui s'agenouille au chevet d'un petit lit). */
-const WHOLE = new Set(['sleep', 'wake', 'slam', 'avale']), seated = (a: string) => /^(sonneur|chevet)_/.test(a), whole = (a: string) => WHOLE.has(a) || seated(a);
+const WHOLE = new Set(['sleep', 'wake', 'slam', 'avale', 'agenouille', 'chevet', 'quitte', 'apres', 'court']), seated = (a: string) => /^(sonneur|chevet)_/.test(a), whole = (a: string) => WHOLE.has(a) || seated(a);
+/** Peintes vers l'est seulement, avec à part ce qu'il touche (`_reste`) : retournées vers l'ouest. */
+const VEILLE = new Set(['chevet', 'quitte', 'apres', 'court']);
 /**
  * Ce qui passe d'un geste à l'autre. FOND : le plongeon entre l'alerte et la course (il n'en joue que la fin s'il était déjà lancé), s.
  * Dans le coup, à ces instants-là : CHUTE, les bras au milieu de leur chute, jusqu'à l'image du choc ; ARME, le moment où ils sont levés, quand il frappe au sortir d'une course (`elan`, joué dans le temps qui reste).
@@ -43,11 +45,11 @@ export type Landing = { at: Vec2; kind: 'stride' | 'step' };
 export interface Look {
   /** clip du corps, et l'instant : avancée dans la boucle, ou secondes */ clip: string; cycle: number | null; time: number;
   legs: (Leg & { clip: string })[];
-  /** enfoncement dans l'eau, px */ sink: number; cap: number;
+  /** enfoncement dans l'eau, px */ sink: number; cap: number; /** l'image est à retourner */ flip?: boolean;
 }
 
 export class Body {
-  cap: number; phase = 0; sink = 0;
+  cap: number; phase = 0; sink = 0; /** ses mains vont à la lampe qu'on lui tend sans le vouloir : s depuis qu'elles sont parties, ou -1 (snuff.ts) */ vise = -1;
   private dir: number; private want: number; private rate = 3.5; private last: Vec2; private side: 1 | -1; private feet: [Foot, Foot];
   /** pose qu'il est en train de quitter, et le temps qu'il lui reste */ private undo: { clip: string; from: number; long: number; left: number } | null = null; private was = ''; /** instant où sa pose commence vraiment, une fois l'autre défaite */ private zero = 0;
   /** s depuis qu'il s'est mis à courir ; instant du coup où il a quitté sa course, ou -1 */ private lance = 9; private cabre = -1;
@@ -181,10 +183,12 @@ export class Body {
     return `${a === 'listen' ? 'listen' : 'idle'}_${d}`;
   }
   look(): Look {
-    const v = this.v, clip = this.shown || this.pick(), bloc = whole(v.anim !== this.was && this.was ? this.was : v.anim), corps = { sink: this.sink, cap: this.cap };
+    const v = this.v, clip = this.shown || this.pick(), bloc = whole(v.anim !== this.was && this.was ? this.was : v.anim), corps = { sink: this.sink, cap: this.cap }, vers = this.vise >= 0 && v.anim === 'charge';
+    if (VEILLE.has(v.anim)) return { ...corps, clip: `${v.anim}_lui`, cycle: null, time: Math.max(0, v.animTime) + 1e-4, legs: [], flip: v.facing === -1 };
+    if (vers) return { ...corps, clip: `vers_${v.facing === 1 ? 'e' : 'w'}`, cycle: null, time: this.vise + 1e-4, legs: [this.leg(0), this.leg(1)] };
     if (v.anim === 'slam') { // le coup, et ce qui le complète : au sortir d'une course il se cabre, et ses bras ne sautent pas du ciel au sol
       const t = Math.max(0, v.animTime) + 1e-4, cote = v.facing === 1 ? 'e' : 'w', o = { ...corps, cycle: null, legs: [] };
-      if (this.cabre >= 0 && t < ARME) return { ...o, clip: `elan_${cote}`, time: Math.max(0, t - this.cabre) / (ARME - this.cabre) * ELAN };
+      if (this.cabre >= 0 && t < ARME) return { ...o, clip: `${this.vise >= 0 ? 'arrache' : 'elan'}_${cote}`, time: Math.max(0, t - this.cabre) / (ARME - this.cabre) * ELAN };
       return t >= CHUTE && t < CHOC ? { ...o, clip: `chute_${cote}`, time: t - CHUTE } : { ...o, clip: `slam_${cote}`, time: t };
     }
     if (clip.startsWith('reveil')) { const t = this.instant(clip); if (t >= SURSAUT[0] && t < SURSAUT[1]) return { ...corps, clip: clip.replace('reveil_debout', 'sursaut'), cycle: null, time: t - SURSAUT[0] + 1e-4, legs: [this.leg(0), this.leg(1)] }; }
