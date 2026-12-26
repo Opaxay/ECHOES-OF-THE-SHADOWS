@@ -22,7 +22,6 @@ export const LIEUX: typeof CONNUS = { ...CONNUS, frise: { make: frise, bag: [] }
 /** Les lieux que le singe finit sans aide. */
 const SOLUTION: typeof SOLUTIONS = {
   ...SOLUTIONS,
-  dehors: (r, w) => { r.until(() => !w.player.frozen, 14); r.walkTo(700, 236, { near: 6, seconds: 60 }); r.walkTo(990, 234, { near: 6, seconds: 60 }); r.wait(20); },
   frise: (r, w, input) => { r.until(() => { const q = w.puppets.get('nous'); input.injectMove({ x: q?.screenId === 'bas' && q.x < 700 ? -1 : 1, y: 0 }); return false; }, 120); },
 };
 export type Regle = 'glisse' | 'allure' | 'recule' | 'saute' | 'coupe' | 'surgit' | 'efface' | 'tremble' | 'flotte' | 'enfonce' | 'carton';
