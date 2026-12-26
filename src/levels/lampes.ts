@@ -47,7 +47,7 @@ export default function lampes(): Level {
   const salle: RoomDef = { ...LAMPES, solids: [...LAMPES.solids] };
   let w!: World, gens: Gardiens | null = null, rondes: Rondes | null = null, vague!: Vague, lui: Souffrant | null = null, cape!: Cape, cloche!: PetiteCloche, dehors: Ruelle | null = null, veilleuse!: Light, images: Pieces | null = null, musique = '', t = 0;
   const nuit = new Nuit(1.9, false);
-  /** une scène tient le héros */ let occupe = false;
+  /** une scène tient le héros ; l'un d'eux le tient */ let occupe = false, attrape = false;
   /** où en est la petite place : rien, notre lampe, notre lampe couverte ; la baie est ouverte */ let place: 'vide' | 'lampe' | 'couverte' = 'vide', ouverte = false, parti = false;
   /** x de la nôtre, sur la banquette : tiré une fois par partie */ let notreX: number = G.caches[1]!;
   let banc: { lampe: DrawSprite | null; cone: DrawSprite; tiede: Light } | null = null, tic = 6, aube = 1, apres: { x: number; t: number } | null = null;
@@ -177,11 +177,13 @@ export default function lampes(): Level {
   }
 
   // ───── être pris ─────
-  function* prendre(v: Watcher): Script { yield* avaler(w, v, w.revenu); w.recommencer(); }
+  function* prendre(v: Watcher): Script { attrape = true; yield* avaler(w, v, w.revenu); w.recommencer(); }
   const rentrer = (v: Watcher) => { v.state = 'retour'; };
 
   return {
     id: 'lampes', room: salle, echoes: [refus({ musique: (id, f) => { jouer(id === 'lampes' && !w.flags.lampes_notre ? 'silence' : id, f); }, silence: (q, back) => { w.audio.hush?.(q, back); }, couche: k => { if (lui && !lui.parti) lui.p.alpha = k; } })],
+    // les couleurs s'en vont tant qu'on se cache ici ; elles reviennent avec notre flamme, chez celui qui veille, et quand plus personne ne cherche
+    peur: { fond: .42, danger: () => (attrape ? 1 : dehors || occupe || apres || !rondes || rondes.finie || dansLoge(w.player.pos) ? null : 0) },
     // devant la nôtre, ou devant la petite place, la touche fait ce qu'il y a à y faire
     touchePrise: () => (peut() ? 'tout' : devant()),
     init(monde, point) {

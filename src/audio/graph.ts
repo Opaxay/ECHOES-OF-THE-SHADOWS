@@ -13,6 +13,16 @@ export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a
 /** va vers v en `s` secondes environ, sans clic, quoi qu'il se passe avant */
 export function glide(p: AudioParam, v: number, s: number, at: number) { p.cancelScheduledValues(at); p.setTargetAtTime(v, at, Math.max(.004, s / 3)); }
 
+/** Ce que la peur laisse d'une famille quand elle est entière : l'aigu s'arrête à `floor` (Hz), il en reste `rest` (1 = tout). Réglé sur le mélange que le créateur a choisi. */
+interface Mer { floor: number; rest: number }
+const MER = { monde: { floor: 170, rest: .1 }, corps: { floor: 320, rest: .55 }, lui: { floor: 420, rest: 1.15 }, menace: { floor: 300, rest: .4 } } satisfies Record<string, Mer>;
+/** La peur entre une famille et l'oreille : comme si l'on s'enfonçait sous l'eau. Sans elle, le filtre est à la moitié de l'échantillonnage, où il ne touche à rien. */
+class Eau {
+  readonly in: BiquadFilterNode; private fond: GainNode; private haut: number;
+  constructor(ctx: BaseAudioContext, to: AudioNode, private mer: Mer) { this.haut = ctx.sampleRate / 2; this.in = ctx.createBiquadFilter(); this.in.type = 'lowpass'; this.in.frequency.value = this.haut; this.in.Q.value = .4; this.fond = ctx.createGain(); this.in.connect(this.fond).connect(to); }
+  /** l'aigu part d'abord, le volume ensuite */
+  plonge(k: number, s: number, t: number) { const { floor, rest } = this.mer; glide(this.in.frequency, this.haut * (floor / this.haut) ** (Math.min(1, 1.15 * k) ** .7), s, t); glide(this.fond.gain, 1 - (1 - rest) * Math.min(1, 1.25 * k), s, t); }
+}
 /** Le bronze entre un bruit et l'oreille : l'aigu s'arrête à `floor` (Hz), le niveau change de `gain` (dB). Tête nue, il laisse tout passer. */
 class Muffle {
   readonly node: GainNode; private lp: BiquadFilterNode;
@@ -52,13 +62,15 @@ function shell(ctx: BaseAudioContext): AudioBuffer {
 
 /** Un filtre et un léger flottement, posés sur ce qui appartient au présent. */
 class Veil {
-  readonly in: GainNode; readonly muffle: Muffle; readonly duck: GainNode; private shiver: GainNode; private lp: BiquadFilterNode; private tape: DelayNode; private depth: GainNode;
+  readonly in: GainNode; readonly muffles: Muffle[] = []; readonly eaux: Eau[] = []; readonly duck: GainNode; private shiver: GainNode; private lp: BiquadFilterNode; private tape: DelayNode; private depth: GainNode;
   /** `floor`, `gain` : ce que la petite cloche laisse passer de cette famille */
-  constructor(ctx: BaseAudioContext, wow: AudioNode, to: AudioNode, floor: number, gain: number) {
+  constructor(private ctx: BaseAudioContext, wow: AudioNode, to: AudioNode, private floor: number, private gain: number, mer: Mer) {
     this.lp = ctx.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 20000; this.lp.Q.value = .4;
     this.tape = ctx.createDelay(.1); this.tape.delayTime.value = 0; this.depth = ctx.createGain(); this.depth.gain.value = 0; wow.connect(this.depth).connect(this.tape.delayTime); this.shiver = ctx.createGain(); this.duck = ctx.createGain();
-    this.muffle = new Muffle(ctx, this.lp, floor, gain); this.in = this.muffle.node; this.lp.connect(this.tape).connect(this.shiver).connect(this.duck).connect(to);
+    this.in = this.entree(mer); this.lp.connect(this.tape).connect(this.shiver).connect(this.duck).connect(to);
   }
+  /** une entrée de cette famille : chacune se laisse étouffer par la peur à sa façon, ou pas du tout */
+  entree(mer: Mer | null): GainNode { let to: AudioNode = this.lp; if (mer) { const e = new Eau(this.ctx, to, mer); this.eaux.push(e); to = e.in; } const m = new Muffle(this.ctx, to, this.floor, this.gain); this.muffles.push(m); return m.node; }
   /** creux bref et frémissant : ce que fait à l'air un poids énorme qui tombe */
   shake(depth: number, at: number) { const p = this.shiver.gain; p.cancelScheduledValues(at); for (let k = 0; k < 6; k++) p.setTargetAtTime(1 - depth * .72 ** k * (k % 2 ? .35 : 1), at + k * .052, .013); p.setTargetAtTime(1, at + .31, .14); }
   set(v: number, floor: number, at: number) { this.lp.frequency.setTargetAtTime(20000 * (floor / 20000) ** v, at, .08); this.tape.delayTime.setTargetAtTime(.014 * v, at, .2); this.depth.gain.setTargetAtTime(.0042 * v, at, .2); }
@@ -81,6 +93,8 @@ export class Graph {
   readonly master: GainNode; readonly musicVol: GainNode; readonly sfxVol: GainNode;
   /** entrées des familles */
   readonly music: Veil; readonly world: Veil; readonly beds: Veil;
+  /** entrées à part, pour la peur : ce qui vient de lui, ce qu'il faut entendre quoi qu'il arrive, les couches du danger, les boucles */
+  readonly lui: GainNode; readonly signal: GainNode; readonly menace: GainNode; private eaux: Eau[];
   readonly musicPast: GainNode; readonly past: GainNode; readonly front: GainNode; readonly menu: GainNode;
   /** ce que le corps du héros transmet par les os, quand la petite cloche ferme le reste : ses pas y sont énormes */
   readonly bone: GainNode; private relief: Relief; private muffles: Muffle[]; private room: GainNode; private helmed = 0;
@@ -107,17 +121,18 @@ export class Graph {
     this.musicVol = g(); this.sfxVol = g(); this.musicVol.connect(this.master); this.sfxVol.connect(this.master);
     const near = this.relief = new Relief(ctx, this.sfxVol), score = this.score = new Curtain(ctx, this.musicVol), fx = this.fx = new Curtain(ctx, near.in), hush = new Curtain(ctx, fx.in);
     const lfo = ctx.createOscillator(), lfo2 = ctx.createOscillator(), wow = g(); lfo.frequency.value = .43; lfo2.frequency.value = .171; lfo.connect(wow); lfo2.connect(wow); lfo.start(); lfo2.start();
-    this.music = new Veil(ctx, wow, score.in, 720, -1.5); this.world = new Veil(ctx, wow, fx.in, 900, 2); this.beds = new Veil(ctx, wow, hush.in, 520, -4);
+    this.music = new Veil(ctx, wow, score.in, 720, -1.5, MER.monde); this.world = new Veil(ctx, wow, fx.in, 900, 2, MER.corps); this.beds = new Veil(ctx, wow, hush.in, 520, -4, MER.monde);
+    this.lui = this.world.entree(MER.lui); this.signal = this.world.entree(null); this.menace = this.music.entree(MER.menace); const sources = new Eau(ctx, this.signal, MER.monde); this.eaux = [...this.music.eaux, ...this.world.eaux, ...this.beds.eaux, sources];
     this.musicPast = g(); this.musicPast.connect(score.in); const ahead = new Muffle(ctx, fx.in, 1900, 0), aside = new Muffle(ctx, near.in, 1900, 0); this.front = ahead.node; this.menu = g(); this.menu.connect(this.sfxVol);
     // le souvenir : rien de sourd ni de criard, comme à travers une mémoire propre
     this.past = g(); const lo = ctx.createBiquadFilter(), hi = ctx.createBiquadFilter(); lo.type = 'highpass'; lo.frequency.value = 110; hi.type = 'highshelf'; hi.frequency.value = 6500; hi.gain.value = -4; this.past.connect(lo).connect(hi).connect(fx.in);
-    this.roomSend = g(); this.pastSend = g(); this.room = g(); this.room.connect(this.world.in); this.muffles = [this.music.muffle, this.world.muffle, this.beds.muffle, ahead, aside];
+    this.roomSend = g(); this.pastSend = g(); this.room = g(); this.room.connect(this.world.in); this.muffles = [...this.music.muffles, ...this.world.muffles, ...this.beds.muffles, ahead, aside];
     this.bone = g(0); const heavy = ctx.createBiquadFilter(), soft = ctx.createBiquadFilter(); heavy.type = 'lowshelf'; heavy.frequency.value = 190; heavy.gain.value = 5; soft.type = 'lowpass'; soft.frequency.value = 1500; this.bone.connect(heavy).connect(soft).connect(near.in);
-    const placed = new Curtain(ctx, this.world.in), wet = new Curtain(ctx, this.roomSend); this.loops = g(); this.loops.connect(placed.in); this.loopSend = g(); this.loopSend.connect(wet.in); this.air = [hush, placed, wet];
+    const placed = new Curtain(ctx, sources.in), wet = new Curtain(ctx, this.roomSend); this.loops = g(); this.loops.connect(placed.in); this.loopSend = g(); this.loopSend.connect(wet.in); this.air = [hush, placed, wet];
     this.kept = g(1.12); this.kept.connect(aside.node); const close = ctx.createBiquadFilter(); close.type = 'highshelf'; close.frequency.value = 3200; close.gain.value = 3; close.connect(g(1.3)).connect(this.kept); this.near = close;
     // le sol : le grave tel quel, plus ses harmoniques (saturation douce) pour que la lourdeur s'entende aussi sur un ordinateur portable
     this.ground = g(); const deep = ctx.createBiquadFilter(), bite = ctx.createWaveShaper(), low = ctx.createBiquadFilter(), top = ctx.createBiquadFilter(), k = new Float32Array(1025); deep.type = 'lowpass'; deep.frequency.value = 150; low.type = 'highpass'; low.frequency.value = 115; top.type = 'lowpass'; top.frequency.value = 520;
-    for (let i = 0; i < k.length; i++) { const x = i / 512 - 1; k[i] = Math.tanh(4.5 * x + 1.1 * Math.abs(x)) * .5; } bite.curve = k; bite.oversample = '2x'; const thud = g(.8), growl = g(1); this.ground.connect(deep); deep.connect(thud).connect(this.world.in); deep.connect(bite).connect(low).connect(top).connect(growl).connect(this.world.in); growl.connect(this.roomSend);
+    for (let i = 0; i < k.length; i++) { const x = i / 512 - 1; k[i] = Math.tanh(4.5 * x + 1.1 * Math.abs(x)) * .5; } bite.curve = k; bite.oversample = '2x'; const thud = g(.8), growl = g(1); this.ground.connect(deep); deep.connect(thud).connect(this.lui); deep.connect(bite).connect(low).connect(top).connect(growl).connect(this.lui); growl.connect(this.roomSend);
     this.groundKept = g(0); thud.connect(this.groundKept); growl.connect(this.groundKept); this.groundKept.connect(this.kept);
     for (let i = 0; i < 2; i++) { const conv = ctx.createConvolver(), gain = g(0); conv.normalize = false; conv.connect(gain).connect(this.room); this.slots.push({ conv, gain, unplug: 0 }); }
     this.memory = ctx.createConvolver(); this.memory.normalize = false; this.memory.connect(fx.in); this.pastSend.connect(this.memory); this.linger = g(0); this.roomSend.connect(this.linger).connect(this.memory);
@@ -144,6 +159,8 @@ export class Graph {
     if (Math.abs(v - this.echoed) < .004 && v !== 0 && v !== 1 || v === this.echoed) return; this.echoed = v; const t = this.now;
     this.music.set(v, 420, t); this.world.set(v, 640, t); this.beds.set(v, 260, t); this.linger.gain.setTargetAtTime(v * .55, t, .1);
   }
+  /** la peur, 0..1. `s` : le temps d'y glisser ; elle ne lâche d'un coup qu'au choc de la capture */
+  setPeur(k: number, s = .16) { const t = this.now; for (const e of this.eaux) e.plonge(k, s, t); }
   /** la petite cloche : 0 tête nue, 1 dessous */
   setHelm(k: number) { if (k === this.helmed) return; this.helmed = k; const t = this.now; for (const m of this.muffles) m.helm(k, t); this.relief.helm(k, t); glide(this.room.gain, 1 - .6 * k, SWING, t); glide(this.bone.gain, .8 * k, SWING, t); }
   get helm() { return this.helmed; }
