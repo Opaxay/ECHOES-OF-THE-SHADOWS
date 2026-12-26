@@ -34,6 +34,8 @@ Ordre des lieux : I puits, lavoir, seuil, dehors · II toits, cour, arche · III
 - Cloche portée : une seule image à la fois ; après une capture elle est par terre, à reprendre.
 - Chapitre III : à refaire, trop confus, plus d'histoire et de vraies énigmes qui la font avancer.
 - Passage I : les maisons ne doivent pas disparaître. Passage II : garder le début, rien ne s'empile tout seul.
+- Tous les passages : à la fin on attend le clic du joueur ; la musique continue et les mouvements naturels aussi (corde, flamme, eau), ce n'est pas une image figée.
+- Le chapitre III reste un chapitre d'infiltration. Il a compris l'histoire des chapitres I et II, pas celle du III ni du IV : les rendre lisibles par l'image.
 - Signe discret d'un souvenir à jouer : onze idées données, son choix est attendu.
 - Ombres vivantes : elles s'étirent, se tordent et coulent d'une pose à l'autre ; d'abord le machiniste, puis toutes si le geste reste lisible.
 - PDF : un petit rapport par problème cité (ses mots, la cause, la correction, avant et après) ; « en cours » si pas réglé.
