@@ -123,7 +123,7 @@ export default function arche(): Level {
   /** Il n'a jamais frappé à celle-ci : elle bâillait. */
   function* entrer(m: NonNullable<ReturnType<World['findShape']>>): Script {
     const p = w.player, m6 = maison('m6'), h = m.heightPx, cadre = (x: number): Rect => ({ x: x - 13, y: 0, w: 26, h: h + 3 }); occupe = true; p.frozen = true; w.flags.rue = 1; w.camera.focus = { x: 1010, y: 175 };
-    w.audio.hush?.({ depth: .8, fade: 1.2, keep: ['corps', 'choice_low', 'sheet_off', 'item_drop', 'step_stone', 'shutter_open'] }); w.setBelief('lui', 1, cadre(m.x)); w.weigh(.3); yield 1.3;
+    w.audio.hush?.({ depth: .8, fade: 1.2, keep: ['corps', 'choice_low', 'sheet_off', 'item_drop', 'step_stone', 'shutter_open'] }); w.setBelief('lui', 1, cadre(m.x), false, { reelle: true }); w.weigh(.3); yield 1.3;
     // son ombre, telle qu'on l'a composée : c'est d'elle qu'il sort. Près du bord du battant, il naît déjà à portée de main
     const coin = { x: Math.round(m.x) - 40, z: 0 }, tenu = w.held, releve = w.mask({ light: m.light, target: { kind: 'wall', y: m6.n, rect: { x: coin.x, y: 0, w: 80, h: 76 } }, cell: 1 });
     // ce qu'il avait encore en main, il le pose à ses pieds : son ombre, elle, est déjà prise

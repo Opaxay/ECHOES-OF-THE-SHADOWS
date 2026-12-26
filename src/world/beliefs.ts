@@ -23,11 +23,13 @@ interface Best { score: number; m: Found | null; scene?: SceneMatch | null; near
 interface Job { key: string; /** ce qui la périme, voir signature() */ kind: number; /** les lampes qui comptent ; absent : toutes */ near?: Near; /** ce que la question a de mobile */ salt: number; used: number; sig: number; steps: (best: Best) => (() => number)[]; queue: (() => number)[] | null; run: Best; runSig: number; out: Best; /** passe après les vraies questions, une à la fois */ low: boolean }
 type Near = (l: Light) => boolean;
 /** Comment se tient le bord : voir Scene.belief. */
-export type Edge = Pick<Scene['belief'][number], 'trouble' | 'pale' | 'vide'> & { /** l'ombre est devenue réelle : l'encre la remplit, puis elle durcit */ reelle?: boolean };
+export type Edge = Pick<Scene['belief'][number], 'trouble' | 'pale' | 'vide'> & { /** l'ombre est devenue réelle : l'encre la remplit, puis elle durcit. Un nombre : elle se tient là ces secondes, puis s'efface seule, quoi qu'en dise le lieu */ reelle?: boolean | number };
 /** s qu'il lui faut pour prendre, et pour se défaire. */
 const PRENDRE = .44, LACHER = .3;
 /** À partir d'où elle durcit, et s que met le reflet à la parcourir. */
 const SECHE = .8, LUIRE = .32;
+/** Plusieurs d'un coup : s entre l'une et la suivante, de la plus proche d'une lampe à la plus loin. Seule la dernière luit. */
+const SUIVRE = .1;
 interface Solid { id: string; rect: Rect; floor: boolean; y: number; shadow: boolean; on: boolean }
 const CELL = 2;
 const moved = (a: Rect, b: Rect) => a.x !== b.x || a.y !== b.y || a.w !== b.w || a.h !== b.h;
@@ -50,7 +52,7 @@ export class Beliefs {
   /** dernière lecture par question et par lampe : empreinte de l'ombre et ce qu'on y a vu */
   private read = new Map<string, { h: number; r: Match | null }>();
   private jobs = new Map<string, Job>(); private cursor = 0; private sigs: number[] = []; private credit = 0; private spare = 0; private waited = 0;
-  private glows = new Map<string, { amount: number; want: number; rect: Rect; onFloor: boolean; edge?: Edge; prise: number; eclat: number }>();
+  private glows = new Map<string, { amount: number; want: number; rect: Rect; onFloor: boolean; edge?: Edge; prise: number; eclat: number; /** s avant que l'encre y entre ; NaN : à ranger parmi celles du même pas */ attend: number; /** s où elle se tient encore seule */ reste: number; /** une autre luira pour elle */ mat: boolean }>();
   readonly solids = new Map<string, Solid>(); readonly near: Presques;
   /** compte les écrans déplacés : une ombre lue sur l'un d'eux est à relire */
   moves = 0;
@@ -190,12 +192,24 @@ export class Beliefs {
     }
     // une seule à la fois, jusqu'au bout, dans un pas où les vraies questions ne travaillent guère ; ce qu'elle a coûté de trop se rembourse avant la suivante
     if (late.length && this.spare > 0 && (this.credit > BUDGET / 2 || ++this.waited > 8)) { this.waited = 0; this.spare -= Math.max(20, this.advance(late.find(j => j.queue) ?? late[this.w.tick % late.length]!)); }
-    for (const [k, g] of this.glows) { g.amount = damp(g.amount, g.want, g.want > g.amount ? 5 : 7, dt); if (g.want === 0 && g.amount < .01) this.glows.delete(k);
-      const avant = g.prise, pris = g.prise = clamp(avant + dt / (g.edge?.reelle ? PRENDRE : -LACHER), 0, 1); g.eclat = pris < SECHE || pris < avant ? 0 : avant < SECHE ? 1 : Math.max(0, g.eclat - dt / LUIRE); }
+    this.ranger();
+    for (const [k, g] of this.glows) { if (g.reste > 0 && (g.reste -= dt) <= 0) { g.want = 0; g.edge = undefined; } g.amount = damp(g.amount, g.want, g.want > g.amount ? 5 : 7, dt); if (g.want === 0 && g.amount < .01) this.glows.delete(k);
+      const reelle = !!g.edge?.reelle; if (reelle && g.attend > dt / 2) { g.attend -= dt; continue; }
+      const avant = g.prise, pris = g.prise = clamp(avant + dt / (reelle ? PRENDRE : -LACHER), 0, 1); g.eclat = pris < SECHE || pris < avant ? 0 : avant < SECHE ? (g.mat ? 0 : 1) : Math.max(0, g.eclat - dt / LUIRE); }
+  }
+  /** Celles qui deviennent réelles au même pas : l'encre part de la lampe, et les gagne l'une après l'autre. */
+  private ranger() {
+    const l = [...this.glows.values()].filter(g => g.edge?.reelle && Number.isNaN(g.attend)); if (!l.length) return; const lampes = l.length > 1 ? this.w.allLights().filter(q => q.castsShadow && q.intensity > .15) : [];
+    const loin = (g: typeof l[0]) => { const x = g.rect.x + g.rect.w / 2, v = g.rect.y + g.rect.h / 2, y = g.onFloor ? v : this.screenFor(g.rect)?.y ?? 0; return Math.min(1e6, ...lampes.map(q => Math.hypot(q.pos.x - x, q.pos.y - y, g.onFloor ? 0 : q.pos.z - v))); };
+    l.map(g => ({ g, d: loin(g) })).sort((a, b) => a.d - b.d).forEach(({ g }, i) => { g.attend = i * SUIVRE; g.mat = i < l.length - 1; });
   }
 
   // ── lisière ──
-  glow(id: string, amount: number, rect: Rect, onFloor: boolean, edge?: Edge) { const g = this.glows.get(id), a = clamp(amount, 0, 1); if (g) { g.want = a; g.rect = rect; g.onFloor = onFloor; g.edge = edge; } else if (a > 0) this.glows.set(id, { amount: 0, want: a, rect, onFloor, edge, prise: 0, eclat: 0 }); }
+  glow(id: string, amount: number, rect: Rect, onFloor: boolean, edge?: Edge) {
+    const a = clamp(amount, 0, 1), r = edge?.reelle; let g = this.glows.get(id); if (!g && !a) return; if (g && g.reste > 0 && !r) return;
+    if (!g) this.glows.set(id, g = { amount: 0, want: a, rect, onFloor, prise: 0, eclat: 0, attend: 0, reste: 0, mat: false });
+    if (r && !g.edge?.reelle) g.attend = NaN; if (typeof r === 'number') g.reste = r; g.want = a; g.rect = rect; g.onFloor = onFloor; g.edge = edge;
+  }
   /** Le lieu montre-t-il déjà quelque chose là ? */
   private shown(r: Rect) { for (const g of this.glows.values()) if (!g.onFloor && g.want > 0 && g.rect.x < r.x + r.w && g.rect.x + g.rect.w > r.x && g.rect.y < r.y + r.h && g.rect.y + g.rect.h > r.y) return true; return false; }
   scene(): Scene['belief'] { const n = this.near.glow(), l: Scene['belief'] = [...this.glows.values()].filter(g => g.amount > .01).map(g => ({ amount: g.amount, rect: g.rect, onFloor: g.onFloor, trouble: g.edge?.trouble, pale: g.edge?.pale, vide: g.edge?.vide, prise: g.prise, eclat: g.eclat })); return n ? [...l, n] : l; }

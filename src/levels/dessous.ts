@@ -41,7 +41,7 @@ export default function dessous(): Level {
     const f = flamme(), c = f && tombe(f.pos, G.geant.x, G.geant.y, EPAULES), a = f && tombe(f.pos, G.ailes.x, G.ailes.y, G.ailes.z + AILES.boulon), av = foi;
     const ok = !!c && !!a && ((a.x - c.x) / JOINT.dx) ** 2 + ((a.z - c.z) / JOINT.dz) ** 2 < 1;
     foi = borne(foi + (ok ? dt / (w.lantern.carried ? JOINT.main : JOINT.pose) : -dt * 1.8)); const r: Rect = { x: Math.round((c?.x ?? GEANT) - 66), y: 0, w: 132, h: 148 };
-    if (foi > 0 || av > 0) w.setBelief('ailes', foi > 0 ? .2 + .7 * foi : 0, r); if (ok && av === 0) son('belief_rise', { x: r.x + 66, y: N }, .5); if (foi >= 1 && c) { w.setBelief('ailes', 0, r); w.run(eveiller(c.x)); }
+    if (foi > 0 || av > 0) w.setBelief('ailes', foi > 0 ? .2 + .7 * foi : 0, r); if (ok && av === 0) son('belief_rise', { x: r.x + 66, y: N }, .5); if (foi >= 1 && c) { w.setBelief('ailes', 1, r, false, { reelle: 1 }); w.run(eveiller(c.x)); }
   }
   function dresser(x: number, n: number) { if (!geant || !aile) return; const o = ombreAilee(n); geant.frame = o.mur; aile.frame = o.sol; geant.x = aile.x = Math.round(x); fixer(x + YEUX.penche * n / (POSES - 1)); }
   /** Les deux yeux d'un seul tenant : arrondis chacun de son côté, ils se rapprochaient et s'écartaient d'un pixel. */

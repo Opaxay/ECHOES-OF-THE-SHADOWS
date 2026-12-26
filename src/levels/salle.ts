@@ -176,16 +176,18 @@ export default function salle(): Level {
       envers = droite && !enMain() ? envers + dt : 0; if (envers > 1 && envers - dt <= 1) reagit('non');
       if (m) w.setBelief('conte', .25 + .75 * tenu / CROIRE, { x: Math.min(m.a.x - m.a.w / 2, m.b.x - m.b.w / 2) - 4, y: 0, w: Math.max(m.a.w, m.b.w) + Math.abs(m.a.x - m.b.x) + 8, h: Math.max(m.a.z + m.a.h, m.b.z + m.b.h) + 4 }); else if (av > 0) w.setBelief('conte', tenu / CROIRE * .4, { x: A - 40, y: 0, w: 80, h: 90 });
       if (m && av === 0) { son('belief_rise', { x: m.a.x, y: N }, .5); gens.tous('penche', p => p.q * .6); } if (tenu < CROIRE) return;
-      tenu = 0; w.setBelief('conte', 0, { x: A - 40, y: 0, w: 80, h: 90 }); if (etape === E.epaules) { w.run((function* (): Script { occupe = true; yield* croire(); yield .4; occupe = false; avancer(E.perdu); })()); } else w.run(etape === E.perdu ? perdre(m!) : eclairer(m!));
+      tenu = 0; w.setBelief('conte', 0, { x: A - 40, y: 0, w: 80, h: 90 }); prendre(etape === E.fenetre ? [m!.a] : [m!.a, m!.b]); if (etape === E.epaules) { w.run((function* (): Script { occupe = true; yield* croire(); yield .4; occupe = false; avancer(E.perdu); })()); } else w.run(etape === E.perdu ? perdre(m!) : eclairer(m!));
     } else if (etape === E.revient) approcher(dt);
     else if (etape === E.souffle) donner(dt);
   }
+  /** Ce qu'il a composé devient vrai : l'encre entre dans chaque ombre, l'une après l'autre. */
+  function prendre(l: { x: number; z: number; w: number; h: number }[]) { l.forEach((q, i) => w.setBelief('pris' + i, 1, { x: q.x - q.w / 2 - 4, y: Math.max(0, q.z - 3), w: q.w + 8, h: q.h + 7 }, false, { reelle: 1 })); }
   /** Il grandit en approchant ; on ne le perd pas ; il finit au bord de la lumière. */
   function approcher(dt: number) {
     const m = conte.portee(dt), f = conte.fenetre!; if (m === undefined) return; const av = conte.marche.vu, vu = conte.marche.update(m, .1); if (m) w.setBelief('conte', .2 + .8 * vu, { x: m.x - m.h * .4, y: 0, w: m.h * .8, h: m.z + m.h + 3 }); else w.setBelief('conte', 0, { x: A, y: 0, w: 1, h: 1 });
     if (vu > .12 && av <= .12) { gens.tous('penche', p => p.q * .7); son('belief_rise', { x: m?.x ?? A, y: N }, .4); } if (vu > .4 && !derriere) { derriere = true; w.behind('salle', { knocks: 2, at: { x: G.porte.x - 6, y: N + 26 } }); }
     if (conte.marche.perdu && av > .12) { gens.tous(p => (p.s.cote < 0 ? 'gauche' : 'droite'), p => p.q * .4); w.audio.sfx('gasp', { x: A, y: G.sud + 40, gain: .5, rate: .86 }); if (av > .5) reagit('non'); w.run((function* (): Script { yield 1.6; if (etape === E.revient && !occupe) gens.tous('droit', p => p.q); })()); }
-    if (vu < 1 || !m) return; if (Math.abs(m.x - f.x) < f.demi + 34) { w.setBelief('conte', 0, { x: A, y: 0, w: 1, h: 1 }); w.run(rentrer(m)); }
+    if (vu < 1 || !m) return; if (Math.abs(m.x - f.x) < f.demi + 34) { w.setBelief('conte', 0, { x: A, y: 0, w: 1, h: 1 }); prendre([{ x: m.x, z: m.z, w: m.h * .7, h: m.h }]); w.run(rentrer(m)); }
     else { const c = f.x > m.x ? 'droite' : 'gauche'; if (gens.gens[3]!.vers !== c) gens.tous(p => (p.q < .6 ? c : 'penche'), p => p.q * .8); }
   }
 

@@ -62,7 +62,7 @@ export default function coulisses(): Level {
   }
   /** Pareils, mais celui de la lampe à pied pend trop bas : elle éclaire de trop haut. */
   const deNiveau = (l: ReturnType<typeof pendus>) => { const a = l.find(q => q.id === LAMPE), b = l.find(q => q.id !== LAMPE); return !!a && !!b && lampe.notch > 0 && Math.abs(a.r - b.r) < NIVEAU.taille && b.z - a.z > NIVEAU.haut; };
-  const pendu = [0, 0], marquer = (i: number, v: number) => { const q = MARQUES[i]!; w.setBelief('poids' + i, v, { x: q.x - C.r, y: q.y - C.r, w: C.r * 2, h: C.r * 2 }); };
+  const pendu = [0, 0], marquer = (i: number, v: number, reelle?: number) => { const q = MARQUES[i]!; w.setBelief('poids' + i, v, { x: q.x - C.r, y: q.y - C.r, w: C.r * 2, h: C.r * 2 }, false, { reelle }); };
   /** Ses yeux vont aux poids, ses mains disent le compte. */
   function compter(dt: number) {
     const l = pendus(), m = l.length > 1 ? w.findScene('deux_pareils', 'treuil', ZONE, { strict: w.threshold(1, 'confiance') }) : null; let ok = false;
@@ -74,7 +74,7 @@ export default function coulisses(): Level {
     foi = borne(foi + (ok ? dt / JUSTE.croit : -dt * 1.6));
     // un poids bien pendu fonce sa marque, même seul : on voit lequel des deux reste à régler
     MARQUES.forEach((q, i) => { const seul = l.some(p => Math.abs(p.x - q.x) <= JUSTE.dx && Math.abs(p.z - q.y) <= JUSTE.dz && Math.abs(p.r - NIVEAU.vu) <= NIVEAU.taille); pendu[i] = borne(pendu[i]! + (seul ? dt : -dt) * 1.6, 0, SEUL); marquer(i, Math.max(pendu[i]!, foi > 0 ? .2 + .7 * foi : 0)); });
-    if (foi >= 1) { MARQUES.forEach((_, i) => { pendu[i] = 0; marquer(i, 0); }); w.run(lever()); }
+    if (foi >= 1) { MARQUES.forEach((_, i) => { pendu[i] = 0; marquer(i, 1, 1); }); w.run(lever()); }
   }
   function pendre(k: number) { lests.forEach((s, i) => { s.x = MARQUES[i]!.x; s.z = Math.round(C.z - C.r - 1 - 46 * k); s.alpha = 1; }); }
   /** Les ombres pèsent. Il crache dans ses mains : trois tours, chacun plus lourd, et la nuit s'envole dans les cintres. */

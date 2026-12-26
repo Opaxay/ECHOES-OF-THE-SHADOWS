@@ -110,7 +110,7 @@ export default function fonderie(): Level {
     v.path = [{ x: borne(x + cote * 33, P.x0 + 14, P.x1 - 14), y: 163 }]; v.state = 'retour'; yield () => v.state === 'dort'; vers(v, x); pose(v, 'dort_debout'); tirage.vers = 1; yield .35;
     pose(v, 'penche_ecoute'); yield 1.5; son('watcher_toll', v.pos, .16, .62); yield () => calme.t >= K.calme && v.animTime > 2.6;
     // c'est lui
-    const p = w.player; etape = 'ouverte'; occupe = p.frozen = true; calme.fin = null; pose(v, 'salue'); yield 1.9; w.flags.fonderie = 1; w.weigh(.3); yield 1.3; vers(autre, x); pose(autre, 'salue'); yield 2.2; w.setBelief('petit', 0, calme.ombre); w.run(liberer(.8)); yield 2.2; autre.state = 'script'; pose(autre, 'idle'); // il attend l'autre : à se rendormir, il partirait la tête encore basse
+    const p = w.player; etape = 'ouverte'; occupe = p.frozen = true; calme.fin = null; w.setBelief('petit', 1, calme.ombre, false, { reelle: true }); pose(v, 'salue'); yield 1.9; w.flags.fonderie = 1; w.weigh(.3); yield 1.3; vers(autre, x); pose(autre, 'salue'); yield 2.2; w.setBelief('petit', 0, calme.ombre); w.run(liberer(.8)); yield 2.2; autre.state = 'script'; pose(autre, 'idle'); // il attend l'autre : à se rendormir, il partirait la tête encore basse
     // ils ouvrent eux-mêmes ce qu'ils tenaient fermé depuis mille ans
     yield* rendormir(v); w.audio.hush?.(null, 2.5); w.unload(); yield* tirer(3.6); tirage.vers = .3; reprise('ouverte');
   }

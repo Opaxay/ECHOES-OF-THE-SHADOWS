@@ -322,7 +322,7 @@ export default function lavoir(): Level {
     // on leur montre quelque chose : ils remuent, et la chaîne avec eux
     stir -= dt; const what = cup ? 'coupe' : bell ? 'cloche' : ''; if (what && what !== shown && stir <= 0) { stir = 3; const at = { x: gs[0]!.x, y: G.wallY }; w.audio.sfx('dying_murmur', { ...at, gain: .55, rate: cup ? 1.12 : .8 }); w.audio.sfx('chain', { ...CHAIN, gain: cup ? .16 : .4, rate: 1.2 }); } shown = what;
     if (m) w.setBelief('chaine', cup ? .2 + .8 * cupHeld : .15 + .5 * bellHeld, { x: m.x - m.widthPx / 2 - 2, y: m.z, w: m.widthPx + 4, h: m.heightPx + 3 }); else w.setBelief('chaine', 0, CHAIN_WALL);
-    if (cupHeld >= 1) w.run(release(w, true)); else if (bellHeld >= 1) w.run(release(w, false));
+    if (m && (cupHeld >= 1 || bellHeld >= 1)) { w.setBelief('chaine', 1, { x: m.x - m.widthPx / 2 - 2, y: m.z, w: m.widthPx + 4, h: m.heightPx + 3 }, false, { reelle: true }); w.run(release(w, cupHeld >= 1)); }
   }
 
   /** Au pied du mur de la chaîne, le regard monte : l'ombre, les mains et la herse tiennent dans la même image. */
