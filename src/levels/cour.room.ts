@@ -17,7 +17,7 @@ export const PLAN = {
   canal: { x0: 340, x1: 704, y0: 186, y1: 222 },
   /** le grand drap, d'un mât à la maison de gauche */
   drap: { y: 176, x0: 376, x1: 604, z0: 3, z1: 114 },
-  mat: { x: 611, y: 177, z: 124 },
+  mat: { x: 628, y: 177, z: 115 },
   /** aile ouest : la ruelle la longe ; un porche profond où un géant n'entre pas */
   ouest: { y: 248, x1: 340, z: 150, porche: { x0: 138, x1: 186, z: 66, fond: 26 } },
   /** la loge en saillie : on y voit quelqu'un de profil, tourné vers le drap */
