@@ -61,13 +61,13 @@ export class Snuff {
     // le son s'éteint avec la lumière ; le corps écrasé tombe dans ce vide, sur l'image du choc. Aucun métal, et rien ne roule après
     w.sfx('capture_ecrase', p.pos, { delay: 18 * DT });
     for (let t = 0; t < 1; t += 1 / 18) { act(); post.snuff = Math.max(.001, .34 * t); yield 0; }
-    post.snuff = .341; w.input.rumble(1, 1, 520); w.camera.shake(12, .55); w.haltLoops();
+    post.snuff = .341; w.input.rumble(1, 1, 520); w.camera.shake(12, .55); w.haltLoops(); w.watcherAI.tension = 0;
     if (had) { lamp.state.lit = false; lamp.power = 0; }
     const la = by?.veille && (!images || images.apres_lui) ? place(w, by) : null;
     for (let t = 0; t < (la ? NOIR : 1); t += 1 / (la ? 58 : 80)) { yield 0; act(); post.snuff = .341 + .659 * t; }
     if (by && la) { this.dark = 1; this.veille = true; post.snuff = post.flash = 0; w.peur.clear(); yield* veiller(w, by, la); this.veille = false; }
     // tout se remet en place dans le noir : la salle recommence, et `reveil` la rouvre
-    this.dark = 1; post.snuff = 0; post.flash = 0; this.freeze = false; w.recommencer(q => q.snuffing.reveil());
+    this.dark = 1; post.snuff = 0; post.flash = 0; this.freeze = false; w.watcherAI.tension = w.watcherAI.pale = 0; a.tension(0); w.recommencer(q => q.snuffing.reveil());
   }
   /** Pris, on se réveille par terre sous sa cape, à l'entrée de la salle refaite ; la lanterne et la clochette ont roulé à côté : il les reprend en se relevant. Là où la petite cloche est au sol, elle y reste (src/levels/petite_cloche.ts), et la clochette à sa ceinture. */
   *reveil(): Script {

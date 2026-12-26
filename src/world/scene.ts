@@ -9,6 +9,7 @@ import { PRISE } from './hand';
 import { fireZ, smallFire } from './lantern';
 import { MAIN } from './passages';
 import { BLOW } from './watcher';
+import { grave } from './oiseau';
 import type { GameWorld } from './index';
 import type { Watcher } from '../levels/api';
 
@@ -166,7 +167,7 @@ export function buildScene(w: GameWorld, a: number): Scene {
     for (const v of w.watchers) {
       const pos = mix2(w.watcherAI.prevOf(v), v.pos, a), o = w.watcherAI.look(v), wet = Math.round(o.sink / 2) * 2;
       for (const l of o.legs) { const f = clipFrame(c.veilleur, l.clip, l.cycle, 0), s = l.sole !== null && !wet ? c.veilleur.shade?.frames[l.sole] : null; if (s) sprites.push({ frame: s, ...l.at }); if (f) sprites.push({ frame: sunk(f, wet), ...l.at, z: l.z, flipX: l.flip }); }
-      const f = clipFrame(c.veilleur, o.clip, o.cycle, o.time); if (f) sprites.push({ frame: sunk(f, wet), x: pos.x, y: pos.y, ...(o.flip ? { flipX: true } : {}) });
+      const f = clipFrame(c.veilleur, grave(c.veilleur, o.clip, v.oiseau), o.cycle, o.time); if (f) sprites.push({ frame: sunk(f, wet), x: pos.x, y: pos.y, ...(o.flip ? { flipX: true } : {}) });
       const b = f && /^(slam|chute)_/.test(o.clip) ? cloche(sunk(f, wet)) : null; if (b) sprites.push({ frame: b, x: pos.x, y: pos.y, devant: pos.y + BLOW.y + AVALE });
     }
     // le corbeau, ce qui tient à son bec, et le manteau qu'il vient de lâcher
@@ -175,7 +176,7 @@ export function buildScene(w: GameWorld, a: number): Scene {
     const voile = k.voile < 1 ? { alpha: k.voile } : {}; if (vu) sprites.push({ frame: vu, x: k.ancre, y: k.y, z: k.z, corps: k.tire, ...voile }); if (k.alive) sprites.push(...k.tenu.map(s => ({ ...s, ...voile })));
     const fondu = k.fondu, sculpte = fondu && vox(fondu.o); if (sculpte) { const { pos, uid } = fondu.o; sprites.push({ frame: sculpte, x: pos.x, y: pos.y + 1, z: pos.z + 1, corps: uid, alpha: fondu.peint ? 1 - fondu.k : fondu.k }); }
   }
-  sprites.push(...w.extraSprites);
+  sprites.push(...w.extraSprites, ...w.plumes.sprites);
 
   // ── lumières : la lanterne, puis ce qui éclaire le plus l'image (choix.ts) ──
   let lights = w.choix.lights(w.collectLights(true)).map((l): Light => { const f = w.flames.find(q => q.id === l.id), q = f ?? w.rondes.find(r => r.light === l.id), pos = q ? { ...mix2(q.prevShown, q.shown, a), z: lerp(q.prevShown.z, q.shown.z, a) } : l.pos; return q && (f || !dark) ? { ...l, pos } : dark ? { ...l, pos, intensity: l.intensity * (1 - dark) } : l; });

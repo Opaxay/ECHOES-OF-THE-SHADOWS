@@ -11,13 +11,13 @@ const VOULU: Record<PuppetKind, string> = {
   mere: 'tient_porte sert_table recule veille_assise berce cache jette ramasse brule pousse_enfant sanglote se_fige tourne_tete caresse detourne_visage pousse_fort ouvre_porte prend_main marche hurle fuit glisse_au_sol leve_lampe_deux va_aux_volets sursaute_regarde bras_leve detourne_tete etreinte desserre_ouvre accourt_retient resiste repond_lampe pousse_encore s_elance freine se_terre tapie tend_vers_lui se_consume marche_pousse',
   acteur: 'pose attend salue salue_bas se_tate retrouve s_etonne montre', machiniste: 'treuil attend attend_main cherche compte pese tourne tient leve_deux treuille s_efface marche', souffleuse: 'retient sonne mime_epaules mime_perdu mime_fenetre mime_revient mime_deux mime_souffle non oui souffle soulagee s_efface',
   derniere: 'fait_semblant ouvre_yeux regarde ferme_yeux main_prise tient ouvre_main lachee seule s_endort dort appelle s_efface tire offre cligne cligne_tient dort_lachee',
-  garcon: 'debout marche leve_bras_deux tend_main baisse_tete', ancien: 'debout couvre_flamme',
+  garcon: 'debout marche leve_bras_deux tend_main baisse_tete tient_la_main debout_main marche_main tient_cloche marche_cloche pose_cloche reprend_sonne sonne_coiffe tape_trois leve_deux couvre_sol tire_corde sur_elle se_releve hesite toise grimpe lit_assis lit_couche lit_dort lit_redresse lit_grave lit_s_endort', geant: 'debout marche marche_main debout_main incline main_tete entaille borde s_assoit assis ote_cloche assis_nu remet_cloche veille se_leve envoie appuie', ancien: 'debout couvre_flamme',
   porteur: 'couche se_leve regarde courte_echelle souleve se_recouche',
   gisant: 'respire tourne_tete tend_main boit terreur lache se_detend retient_chaine',
-  balle: 'roule', barricade: 'tombe', laveuse: 'lave porte_eau donne_boire montre_du_doigt recule cuillere previent', eteigneur: 'marche couvre_flamme incline_tete emporte civiere non_de_la_tete penche_ecoute voile saluer volte fait_face volte_voile grand_pas pas_moyen pas_court',
+  balle: 'roule', barricade: 'tombe', laveuse: 'lave porte_eau donne_boire montre_du_doigt recule cuillere previent', eteigneur: 'marche couvre_flamme incline_tete emporte civiere non_de_la_tete penche_ecoute voile saluer volte fait_face volte_voile grand_pas pas_moyen pas_court main_tete',
   vieille: 'attend main_en_visiere leve_lampe_deux tire_rideau souffle se_redresse rit tend_les_bras s_en_va garde_lampe repose_lampe',
   fils: 'fige leve_bras_deux ote_chapeau se_recoiffe quitte_le_bord marche rame_sur_epaule tend_la_main',
-  voisin: 'accoude cherche montre_du_doigt cache_yeux se_retire leve_lampe pose_affaires sonne frappe_trois ecoute baisse_tete', souffrant: 'bras_sur_yeux detourne regarde_oblige sursaut se_detend s_efface', lampe: 'portee posee levee deux_fois au_visage s_eteint',
+  voisin: 'accoude cherche montre_du_doigt cache_yeux se_retire leve_lampe pose_affaires sonne frappe_trois ecoute baisse_tete de_cote prend_mains', souffrant: 'bras_sur_yeux detourne regarde_oblige sursaut se_detend s_efface', lampe: 'portee posee levee deux_fois au_visage s_eteint',
   passeur: 'tas_vit tas_frisson respire tas debout marche court leve leve_deux prend_lampe s_assoit_lit cuillere cuillere_arret tressaille tressaille_debout se_leve_penche_lampe frappe_deux front_porte grimpe tombe se_tourne_ventre rampe rampe_faible ne_bouge_plus se_penche prend_manteau se_retourne s_agenouille a_genoux recoit_main se_releve marche_main debout_main recoit_saut epaules epaules_marche epaules_court pose_a_terre cerfvolant s_assoit assis assis_enfant leve_les_yeux tenu repousse amorce baisse_bras marche_vive recule',
   cerfvolant: 'pend vole tire file tombe', marcheur: 'de_dos se_retourne face repart refuse leve_lampe montre_ombre s_assied assis dos_porte se_retourne_porte face_porte',
 };
@@ -53,6 +53,15 @@ describe('marionnettes', () => {
       const p = naitre(k, n), pieds = k === 'chien' ? [5, 7, 9, 11] : [10, 12], sol = k === 'chien' ? 1 : 2.2; let avant = articulations(p), pose = 0, glisse = 0;
       for (let i = 0; i < 120; i++) { p.x += a.vitesse * DT; updatePuppet(p, DT); const ici = articulations(p); const bas = pieds.filter(f => ici[f]!.v < sol && avant[f]!.v < sol); for (const f of bas) { pose++; glisse += Math.abs(ici[f]!.u - avant[f]!.u + a.vitesse * DT); } avant = ici; }
       if (pose) expect(glisse / pose, `${k}.${n}`).toBeLessThan(0.4);
+    }
+  });
+
+  it("sans tête, aucun crâne ne reste au mur quand il se retourne", () => {
+    const out = new Uint8ClampedArray(480 * 270 * 4), mur = [{ id: 'mur', y: 200, x0: 0, x1: 480, z0: 0, z1: 200 }];
+    // il ne lui reste que son chapeau, par terre : au-dessus, rien, d'où qu'on le fasse regarder
+    for (const dx of [-60, -12, -4, 0, 4, 12, 60]) {
+      const p = naitre('acteur', 'pose', { forme: 15, lookAt: { x: 200 + dx, z: 30 } }); for (let i = 0; i < 240; i++) updatePuppet(p, DT);
+      peindre({ cam: { x: 0, y: 0 }, time: 0, screens: mur, puppets: [p] }, out); let haut = 0; for (let i = 0; i < 480 * 165; i++) if (out[i * 4]! > 60) haut++; expect(haut, `regard à ${dx} px`).toBe(0);
     }
   });
 

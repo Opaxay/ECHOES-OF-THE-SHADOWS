@@ -95,6 +95,8 @@ export function iconWidth(code: string, k: Keys, kind: PadKind = k.padKind): num
   const base = code.replace(/(Left|Right)$/, ''); const s = SIGN[code] ?? SIGN[base]; if (s) return s[0]!.length + 6;
   return Math.max(14, textWidth(TEXT, label(code, k)) + 6);
 }
+/** Le nom écrit d'une touche ; null : elle n'a qu'un dessin (flèche, Maj, souris, manette). */
+export const keyName = (code: string, k: Keys) => family(code) !== 'key' || SIGN[code] || SIGN[code.replace(/(Left|Right)$/, '')] ? null : label(code, k);
 const label = (code: string, k: Keys) => k.letter(code) ?? NAMES[code] ?? code.replace(/^(Key|Numpad|Digit)/, '').slice(0, 5);
 
 /** Dessine le code `code` avec son coin haut gauche en (x, y). Renvoie sa largeur. */

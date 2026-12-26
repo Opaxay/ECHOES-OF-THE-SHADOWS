@@ -1,5 +1,6 @@
 /** Le gardien du lavoir : son travail au chevet du lit vide, et ce qu'il fait de celui qu'il a pris (src/levels/lavoir.ts, src/world/veille.ts). */
 import { describe, expect, it } from 'vitest';
+import type { SaveData } from '../src/core/types';
 import { MODELS } from '../src/art/models/index';
 import { createInput } from '../src/input/input';
 import lavoir from '../src/levels/lavoir';
@@ -9,9 +10,9 @@ import { Robot } from '../src/world/robot';
 import { play, watcher } from './world.kit';
 
 function start(flags: Record<string, number> = {}) {
-  const input = createInput(), w = createWorld({ audio: quietAudio(), input, models: MODELS, onSave: () => {}, onGoto: () => {}, neuf: () => lavoir() }) as GameWorld;
+  const saves: SaveData[] = [], input = createInput(), w = createWorld({ audio: quietAudio(), input, models: MODELS, onSave: d => { saves.push(d); }, onGoto: () => {}, neuf: () => lavoir() }) as GameWorld;
   w.enter(lavoir(), 'start', { bag: ['balle'], grace: 0, flags, journal: [], playSeconds: 0 }); const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); } });
-  expect(r.until(() => !w.player.frozen, 14)).toBe(true); return { w, r, v: () => w.watchers[0]!, flamme: () => w.lights.some(l => l.id === 'chevet') };
+  expect(r.until(() => !w.player.frozen, 14)).toBe(true); return { w, r, saves, v: () => w.watchers[0]!, flamme: () => w.lights.some(l => l.id === 'chevet') };
 }
 /** De la prise à la main rendue, s ; et tous les gestes qu'on a vus, de lui et du héros. */
 function prise(w: GameWorld, r: Robot) { const lui = new Set<string>(), nous = new Set<string>(); let n = 0; w.snuff(w.watchers[0]); do { r.step(1); n++; lui.add(w.watchers[0]!.anim); nous.add(w.player.anim ?? ''); } while (w.player.frozen && n < 1200); return { s: n / 60, lui, nous }; }
@@ -22,6 +23,11 @@ describe('le gardien au chevet', { timeout: 120_000 }, () => {
     expect(r.until(() => !flamme(), 6)).toBe(true); expect(w.flags.vu_chevet).toBe(1); expect(w.watcherAI.tension).toBeLessThan(.02); expect(v().pos).toEqual(lit);
     expect(r.until(() => v().state === 'dort', 16)).toBe(true); expect(v().anim).toBe('sleep'); expect([v().pos.x, v().pos.y].map(Math.round)).toEqual([649, 148]); expect(w.camera.focus).toBeNull(); expect(v().occupe).toBe(false);
     w.snuff(); expect(r.until(() => !w.inSnuff && !w.player.frozen, 12)).toBe(true); expect(v().state).toBe('dort'); expect(flamme()).toBe(false); r.walkTo(372, 290); r.wait(3); expect(v().anim).toBe('sleep');
+  });
+  it('une seule fois par partie : ni après une mort en pleine scène, ni pour qui quitte le jeu et revient', () => {
+    const { w, r, v, flamme, saves } = start(); r.walkTo(372, 290); expect(r.until(() => v().anim === 'chevet', 3)).toBe(true); r.wait(2); expect(flamme()).toBe(true); w.snuff(); expect(r.until(() => !w.inSnuff && !w.player.frozen, 12)).toBe(true);
+    expect(flamme()).toBe(false); expect(v().state).toBe('dort'); r.walkTo(372, 290); r.wait(3); expect(v().anim).toBe('sleep');
+    const b = start(); b.r.walkTo(372, 290); expect(b.r.until(() => !b.flamme(), 9)).toBe(true); const d = b.saves.at(-1)!; expect(d.flags.vu_chevet).toBe(1); b.w.enter(lavoir(), d.checkpoint, d); b.r.until(() => !b.w.player.frozen, 14); expect(b.flamme()).toBe(false); expect(b.v().state).toBe('dort');
   });
   it('la cloche le détourne : il finit de couvrir la flamme, puis c\'est nous qu\'il cherche', () => {
     const { r, v, flamme } = start(); r.walkTo(372, 290); expect(r.until(() => v().anim === 'chevet', 3)).toBe(true); r.wait(1); r.ring(); const vus: string[] = []; expect(r.until(() => { if (vus.at(-1) !== v().anim) vus.push(v().anim); return v().state === 'ronde'; }, 60)).toBe(true);

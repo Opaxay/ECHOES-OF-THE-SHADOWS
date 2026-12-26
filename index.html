@@ -13,7 +13,7 @@
     canvas.still { cursor: none !important; }
     canvas { position: fixed; display: block; image-rendering: pixelated; outline: none; }
     /* chargement : une braise, rien d'autre */
-    #ember { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; background: #f0a659; box-shadow: 0 0 18px 6px #c9704f88; animation: breathe 1.6s steps(8) infinite alternate; transition: opacity .5s; }
+    #ember { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; background: #f0a659; box-shadow: 0 0 18px 6px #c9704f88; animation: breathe 1.6s steps(8) infinite alternate; transition: opacity .5s; pointer-events: none; }
     #ember.gone { opacity: 0; animation: none; }
     @keyframes breathe { from { opacity: .35; transform: scale(.66); } to { opacity: 1; transform: scale(1.34); } }
     #oops { position: fixed; inset: 0; display: none; place-content: center; justify-items: center; gap: 18px; padding: 24px; background: #07060fee; color: #e6d6b8; font: 16px/1.5 ui-monospace, Menlo, Consolas, monospace; text-align: center; }

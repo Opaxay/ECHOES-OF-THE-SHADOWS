@@ -38,6 +38,8 @@ export class Allure {
     if (this.palier < PALIERS) { this.vers(this.palier + 1, Infinity); return; }
     if (!this.utile) { this.vain = this.depart * 1.3; this.vers(0, Infinity); } // un écran à 30 ou 50 Hz, une économie d'énergie : autant rendre l'image entière
   }
+  /** Au lancement, `ms` que la carte met à finir une image entière : on descend tout de suite jusqu'au palier qui tient. `encore` mesure celui où l'on est. */
+  partir(ms: number, encore: () => number) { this.depart = Math.max(ms, TARD); while (ms > CARTE && this.palier < PALIERS) { this.vers(this.palier + 1, Infinity); ms = encore(); } this.utile = this.palier > 0; } // c'est bien la carte qui peine, pas l'écran qui est lent : inutile d'en douter plus tard
   private vers(palier: number, since: number) { this.palier = palier; this.since = since; this.late = this.calm = 0; this.carte = 0; }
 }
 

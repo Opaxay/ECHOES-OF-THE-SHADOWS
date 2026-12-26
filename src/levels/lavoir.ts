@@ -79,7 +79,7 @@ function* framed(w: World, at: Vec2, scene: () => Script): Script { w.camera.foc
 // ───────────── souvenirs ─────────────
 /** Ce qu'ils désirent. Il n'y a qu'une coupe, et deux bouches. */
 const THIRST: EchoScene = {
-  id: 'lavoir_soif', at: { x: 236, y: 330 }, r: 134, sketches: ['laveuses'],
+  id: 'lavoir_soif', at: { x: 236, y: 330 }, r: 134, plume: { x: 178, y: 364 + G.pillarR, z: 56 }, sketches: ['laveuses'],
   *play(w) {
     const on = 'drap_sud', z = 18, y = 364;
     yield* framed(w, { x: 253, y: 306 }, function* () {
@@ -120,7 +120,7 @@ function* vigil(w: World, y: number, z: number, man: Puppet, sick: Puppet, v: Pu
 }
 /** Ce qu'ils redoutent. Il ne tue personne : il éteint la bougie de ceux qui vont mourir. Et on accuse l'enfant. */
 const DREAD: EchoScene = {
-  id: 'lavoir_eteigneur', at: { x: 402, y: 190 }, r: 118, sketches: ['eteigneur_bougie', 'enfant_doigt'],
+  id: 'lavoir_eteigneur', at: { x: 402, y: 190 }, r: 118, plume: { x: 440, y: G.wallY, z: 44 }, sketches: ['eteigneur_bougie', 'enfant_doigt'],
   *play(w) {
     const on = 'mur_cerfvolant', z = 12, y = G.wallY;
     yield* framed(w, { x: 403, y: 172 }, function* () {
@@ -184,7 +184,7 @@ export default function lavoir(): Level {
     v.anim = 'chevet'; v.animTime = 0;
     for (let t = 0; t < (derange && t <= C.laisse ? C.laisse : C.dure);) {
       yield 0; if (w.inEcho) { v.animTime = t; continue; } /* un souvenir passe : son geste attend, on le verra */ if (derange) v.animTime += C.presse * STEP; const de = t; t = v.animTime; montrer(t);
-      for (const [a, id, gain, rate] of C.sons) if (a > de && a <= t) son(id, gain, rate); if (t >= C.eteint && bougie) { w.flags['vu_chevet'] = 1; w.lights.splice(w.lights.indexOf(bougie), 1); bougie = null; }
+      for (const [a, id, gain, rate] of C.sons) if (a > de && a <= t) son(id, gain, rate); if (t >= C.eteint && bougie) { w.flags['vu_chevet'] = 1; save(w, reached); /* une fois par partie, même pour qui s'arrête là */ w.lights.splice(w.lights.indexOf(bougie), 1); bougie = null; }
       if (derange && t > C.laisse && de <= C.laisse) { v.anim = 'quitte'; v.animTime = 0; yield .7; w.audio.sfx('watcher_toll', { ...v.pos, gain: 1 }); w.audio.sfx('bell_cracked', { ...v.pos, gain: .6 }); w.camera.shake(1.5, .8); yield C.quitte - .7; montrer(C.dure); auChevet = false; return; }
     }
     // il se tourne, revient à sa place, et s'y remet à genoux
@@ -397,7 +397,7 @@ export default function lavoir(): Level {
       for (const b of w.braziers) w.addObject('brasero', { ...b.pos, z: 0 }).castsShadow = false;
       const start = asleep ? spot('veilleur') : { ...(at === 1 ? ROUND[1]! : at === 4 ? ROUND[6]! : ROUND[7]!) };
       giant = { id: 'veilleur', pos: start, facing: -1, state: asleep ? 'dort' : 'ronde', path: ROUND.map(q => ({ ...q })), speed: 30, hearing: 100, heat: HEAT, target: null, anim: asleep ? 'sleep' : 'idle', animTime: 0, veille: true }; w.watchers.push(giant);
-      const vu = !!f['vu_chevet'] || !asleep, images = (w as unknown as { chars?: { veilleur: CharSet } | null }).chars?.veilleur, reste = images?.chevet_reste;
+      const vu = !!f['vu_chevet'] || !asleep || w.revenu, images = (w as unknown as { chars?: { veilleur: CharSet } | null }).chars?.veilleur, reste = images?.chevet_reste;
       auChevet = !vu && (!images || !!reste); if (reste) { lit = { frames: reste.frames, draw: { frame: reste.frames[0]!, x: CHEVET.x, y: CHEVET.y, flipX: true } }; w.extraSprites.push(lit.draw); montrer(auChevet ? 0 : CHEVET.dure); }
       if (auChevet) { Object.assign(giant, { pos: { x: CHEVET.x, y: CHEVET.y }, state: 'script', occupe: true, anim: 'idle', cap: Math.PI }); w.lights.push(bougie = { id: 'chevet', pos: { x: CHEVET.meche.x, y: CHEVET.meche.y + 3, z: CHEVET.meche.z + 4 }, radius: 74, color: [1, .7, .38], intensity: .95, flicker: .22, castsShadow: false }); } silences = new Silences(w, giant);
 

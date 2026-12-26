@@ -100,6 +100,8 @@ export interface Watcher {
   veille?: boolean;
   /** tout à ce qu'il fait : il ne nous voit pas, et rien ne se tend autour de lui */
   occupe?: boolean;
+  /** celui à l'oiseau gravé : mêmes gestes, sa cloche, et une seconde petite note à chaque coup (src/world/oiseau.ts) */
+  oiseau?: boolean;
 }
 /** Brasero (ou bougie). Le coeur pose l'objet, la flamme et la lumière ; « use » avec la lanterne allumée l'allume, un veilleur l'éteint. */
 export interface BrazierState { id: string; pos: Vec2; lit: boolean; radius: number; /** défaut 'brasero' */ model?: PropId; /** hauteur de flamme, défaut selon le modèle */ flameZ?: number; /** hauteur de l'appui, défaut 0 */ z?: number }
@@ -122,7 +124,9 @@ export interface MarcheurDef { id: string; at: Vec2; call: Appel; /** combien de
 export interface Marcheur { readonly id: string; at: Vec2; /** 0 de dos .. 1 face à nous */ readonly turned: number; readonly facing: boolean; /** retourné, voit-il cet endroit du sol (x, y) ? */ sees(r: Rect): boolean; /** qu'il regarde encore au moins ce temps, s */ stay(seconds: number): void; remove(): void }
 
 /** Scène d'écho : jouée par des marionnettes pendant que le présent s'étouffe. */
-export interface EchoScene { id: string; at: Vec2; r: number; once?: boolean; play(w: World): Script; /** croquis ajoutés au carnet à la fin */ sketches?: string[] }
+/** Où la plume du corbeau est fichée dans le mur (x, y du mur, hauteur). `a` : penchée de combien ; `sol` : hauteur de ce qu'elle rencontre en tombant. Voir src/world/plumes.ts. */
+export interface PlumeAt { x: number; y: number; z: number; a?: number; sol?: number }
+export interface EchoScene { id: string; at: Vec2; r: number; once?: boolean; /** le signe discret qu'il reste ici un souvenir à voir */ plume?: PlumeAt; play(w: World): Script; /** croquis ajoutés au carnet à la fin */ sketches?: string[] }
 
 /** Ce que le lieu met lui-même au bec du corbeau : appelé après chaque pas de l'oiseau, avec la pointe du bec au pixel où elle est peinte. */
 export type Held = (bec: Vec3, dt: number) => DrawSprite | DrawSprite[] | null;
@@ -161,6 +165,7 @@ export interface World {
   kept(id: ItemId): boolean;
   /** hauteur de l'appui le plus haut sous (x, y) : sol, table, objet plat */
   supportAt(x: number, y: number): number;
+  /** le point libre le plus proche de `p` pour un corps de rayon `r` : ni mur, ni meuble, ni `round` */ clearSpot(p: Vec2, r: number, round?: { x: number; y: number; r: number }[]): Vec2;
 
   // ombres
   /** lumière active la plus forte éclairant ce point, avec ombres (lanterne ou brasero) */
