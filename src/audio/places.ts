@@ -174,7 +174,7 @@ export const PLACES: Record<PlaceId, Place> = {
     sources: [s('margelle', P.cx, -150, 330, -8, { wind: true }), s('eau_noire', P.hole.x, P.hole.y, 85, -5), s('clapot', P.pool.x, P.pool.y, 80, -9)], events: [e('cuve', 1, [P.tub]), e('vase', 1, [P.wheel, { x: 452, y: 372 }, { x: 226, y: 352 }])],
   },
   // une image, pas une salle : rien n'y a de place, tout vient d'en haut
-  rond: { wind: 'fond_rond', draft: 'margelle', beds: { wind: -7 }, every: [60, 90], own: ROND, sources: [], events: [] },
+  rond: { wind: 'fond_rond', draft: 'margelle', beds: { wind: -7 }, every: [60, 90], own: [...ROND, 'prompter_breath'], sources: [], events: [] },
 };
 /** Le lieu se devine à la musique demandée, à moins que le jeu ne l'annonce par `place()`. */
 export const PLACE_OF: Partial<Record<MusicId, PlaceId>> = { menu: 'puits', puits: 'puits', lavoir: 'lavoir', maison: 'maison', ciel: 'dehors', toits: 'toits', cour: 'cour', arche: 'arche', dortoir: 'dortoir', fonderie: 'fonderie', lampes: 'lampes', coulisses: 'salle', salle: 'salle', dessous: 'salle', porte: 'porte', route: 'route', attelage: 'route', matin: 'fond' };

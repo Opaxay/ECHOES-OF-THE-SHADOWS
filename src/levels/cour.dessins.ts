@@ -1,12 +1,12 @@
 /** Petits dessins que seule la cour emploie : volets, potence de l'enseigne, cordes, roue du treuil, toile et linge au vent, et ce qui reste par terre du drap et de la barricade. */
 import type { Frame, RGB, Surface } from '../core/types';
 
-interface Point { c: RGB; /** normale */ nx?: number; nz?: number; /** hauteur ; défaut : celle du pixel, dessin dressé */ z?: number }
+interface Point { c: RGB; /** normale */ nx?: number; nz?: number; /** hauteur ; défaut : celle du pixel, dessin dressé */ z?: number; /** 0..1 : ce qui brûle de soi-même ; les ombres des gens s'y lisent alors, comme sur un drap */ luit?: number }
 function image(w: number, h: number, peint: (x: number, z: number) => Point | null, ax = w >> 1): Frame {
   const p = () => ({ w, h, data: new Uint8ClampedArray(w * h * 4) }), s: Surface = { albedo: p(), geo: p(), mat: p() };
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const z = h - 1 - y, q = peint(x, z); if (!q) continue; const i = (y * w + x) * 4;
-    s.albedo.data.set([...q.c, 255], i); s.geo.data.set([128 + (q.nx ?? 0) * 127, 128 + (q.nz ?? 0) * 127, q.z ?? z, 255], i); s.mat.data.set([0, 0, 0, 255], i);
+    s.albedo.data.set([...q.c, 255], i); s.geo.data.set([128 + (q.nx ?? 0) * 127, 128 + (q.nz ?? 0) * 127, q.z ?? z, 255], i); s.mat.data.set([(q.luit ?? 0) * 255, 0, q.luit ? 255 : 0, 255], i);
   }
   return { surface: s, ax, ay: h - 1 };
 }
@@ -40,9 +40,18 @@ export function potence(dx: number, mur: number): Frame {
   }, mur)); return f;
 }
 
-/** La pièce derrière la fenêtre en saillie quand il n'y a plus personne : volets tirés au fond, un reste de bleu sur la croisée. Même arc que le décor peint. Ancre en bas à gauche. */
+const SOIR = rampe('3c1c2e 5a2a30 7a3c32 985434 b06c3e c08450');
+/** Sous l'arc de la fenêtre en saillie, le même que dans le décor peint. */
+const sousArc = (x: number, z: number) => z >= 1 && z <= 51.5 - (1 - Math.sqrt(Math.max(0, 1 - ((x - 26) / 27) ** 2))) * 14.6;
+/** La pièce de la vieille, sa lampe soufflée : le même intérieur, où n'entre plus que le soir. Une image pleine, pour qu'on y lise encore les gens. Ancre en bas à gauche. */
+export const PIECE_SOIR = image(53, 52, (x, z) => {
+  if (!sousArc(x, z)) return null; const v = z - 1, d = Math.abs(x - 23), noir = (v > 33 && v < 35.5 && x < 17) || (v >= 35.5 && v < 39 && [6, 11].some(c => Math.abs(x - c) < 2.4 - (39 - v) * .3)) || (v > 34 && Math.abs(x - 48) < 1.6 + Math.sin(v * 1.3) * .9);
+  if (x < 3 || noir) return { c: noir ? ton(NUIT, .3) : ton(BOIS, .1), luit: .1 };
+  const croisee = (d < .8 || Math.abs(d - 12) < .7) && v > 6 || Math.abs(v - 24) < .7 && d < 12; return { c: ton(SOIR, .3 + v / 49 * .4 - (croisee ? .2 : 0) + (d < 12 && v > 6 ? .12 : -.06) + (lisse(x * .12, z * .1, 77) - .5) * .2 + ((x + z) % 2 ? .035 : -.035)), luit: .5 };
+}, 0);
+/** La même quand il n'y a plus personne : volets tirés au fond, un reste de bleu sur la croisée. */
 export const PIECE_VIDE = image(53, 52, (x, z) => {
-  const u = x - 26, haut = 51.5 - (1 - Math.sqrt(Math.max(0, 1 - (u / 27) ** 2))) * 14.6; if (z < 1 || z > haut) return null; const lame = z % 5 === 0 ? .1 : 0, croisee = Math.abs(x - 23) < .8 && z > 6 || Math.abs(z - 24) < .7 && Math.abs(x - 23) < 12;
+  if (!sousArc(x, z)) return null; const lame = z % 5 === 0 ? .1 : 0, croisee = Math.abs(x - 23) < .8 && z > 6 || Math.abs(z - 24) < .7 && Math.abs(x - 23) < 12;
   return { c: ton(NUIT, .34 + z / 50 * .3 - lame - (croisee ? .3 : 0) + (lisse(x * .12, z * .1, 12) - .5) * .3), nz: .1 };
 }, 0);
 

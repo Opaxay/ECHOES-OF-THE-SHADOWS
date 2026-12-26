@@ -14,7 +14,7 @@ const VOULU: Record<PuppetKind, string> = {
   garcon: 'debout marche leve_bras_deux tend_main baisse_tete', ancien: 'debout couvre_flamme',
   porteur: 'couche se_leve regarde courte_echelle souleve se_recouche',
   gisant: 'respire tourne_tete tend_main boit terreur lache se_detend retient_chaine',
-  balle: 'roule', barricade: 'debout tombe', laveuse: 'lave porte_eau donne_boire montre_du_doigt recule cuillere previent', eteigneur: 'marche couvre_flamme incline_tete emporte civiere non_de_la_tete penche_ecoute voile saluer volte fait_face volte_voile',
+  balle: 'roule', barricade: 'tombe', laveuse: 'lave porte_eau donne_boire montre_du_doigt recule cuillere previent', eteigneur: 'marche couvre_flamme incline_tete emporte civiere non_de_la_tete penche_ecoute voile saluer volte fait_face volte_voile',
   vieille: 'attend main_en_visiere leve_lampe_deux tire_rideau souffle se_redresse rit tend_les_bras s_en_va garde_lampe repose_lampe',
   fils: 'fige leve_bras_deux ote_chapeau se_recoiffe quitte_le_bord marche rame_sur_epaule tend_la_main',
   voisin: 'accoude cherche montre_du_doigt cache_yeux se_retire leve_lampe pose_affaires sonne frappe_trois ecoute baisse_tete', souffrant: 'bras_sur_yeux detourne regarde_oblige sursaut se_detend s_efface', lampe: 'portee posee levee deux_fois au_visage s_eteint',

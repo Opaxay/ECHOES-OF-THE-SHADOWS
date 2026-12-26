@@ -10,7 +10,7 @@ import { FRACAS } from '../puppets/barricade';
 import { flamme, setAnim } from '../puppets/index';
 import { ERASE, frontLight } from '../world/soleil';
 import type { Level, Script, Watcher, World } from './api';
-import { BARRICADE_A_TERRE, CHUTE, LACHE, ONDES, PIECE_VIDE, TAS, VOLET, balance, brin, cable, cableLache, choit, monte, ondule, potence, roue, tasDrap, volet } from './cour.dessins';
+import { BARRICADE_A_TERRE, CHUTE, LACHE, ONDES, PIECE_SOIR, PIECE_VIDE, TAS, VOLET, balance, brin, cable, cableLache, choit, monte, ondule, potence, roue, tasDrap, volet } from './cour.dessins';
 import { echos } from './cour.echos';
 import { BARRICADE, COUR, FENETRES, PLAN as P, SOLEIL } from './cour.room';
 import { Foule } from './foule';
@@ -62,7 +62,7 @@ export default function cour(): Level {
   /** nos mains et la roue : il y va, la prend, pousse, la lâche ; `reste` : depuis quand il ne pousse plus ; `cale` : l'angle de la roue quand il l'a prise */
   let mains: 'va' | 'prend' | 'pousse' | 'lache' | null = null, mainsT = 0, reste = 0, cale = 0, vire = 0, relache = false, priseA = -9;
   /** la fenêtre : elle, sa lampe (l'objet, la lumière, son éclat aujourd'hui et dans le souvenir), son geste en cours */
-  let elle!: Puppet, piece!: DrawSprite, lampe!: PlacedObject, feu!: Light, lueur!: Light, eclat = 1, jadis = 1, /** la pièce derrière elle : vide 0..1, et ce que la lampe éteinte y laisse de noir */ vide = 0, sombre = 0, gesteT = 0, /** ce qu'elle fera, sa lampe reposée */ ensuite: { anim: string; depuis: number } | null = null, coutume = 5, /** s où l'image se tourne vers elle */ versElle = 0, voixA = -9;
+  let elle!: Puppet, piece!: DrawSprite, soir!: DrawSprite, lampe!: PlacedObject, feu!: Light, lueur!: Light, eclat = 1, jadis = 1, /** la pièce derrière elle : vide 0..1 */ vide = 0, gesteT = 0, /** ce qu'elle fera, sa lampe reposée */ ensuite: { anim: string; depuis: number } | null = null, coutume = 5, /** s où l'image se tourne vers elle */ versElle = 0, voixA = -9;
   /** ce qu'elle croit voir dehors : ressemblance lissée, palier atteint, où elle en est de son doute, et ce qu'elle s'est approchée de la vitre */
   let note = 0, palier = 0, doute = 0, pres = 0, leveeA = -9;
   /** lui, sur le drap ; ce qu'on en voit, 0..1, et depuis quand on ne le voit plus */
@@ -128,7 +128,7 @@ export default function cour(): Level {
     // de l'autre bout de la cour, on doit voir sa lampe monter : la rue s'éclaire avec elle, deux fois, et retombe entre les deux
     const haut = f ? borne((f.z - 71) / 11, 0, 1) : 0; feu.intensity = (w.inEcho ? jadis : eclat * (elle.anim === 'souffle' && f ? f.v : 1)) * (1 + .3 * haut); lueur.intensity = f ? feu.intensity * (.4 + .5 * haut) : 0; lueur.radius = 44 + 62 * haut;
     // la flamme morte, la pièce derrière elle s'éteint aussi
-    sombre += (.42 * (1 - (w.inEcho ? jadis : eclat)) - sombre) * Math.min(1, dt * 5); piece.alpha = Math.max(vide * (1 - passe), sombre);
+    piece.alpha = vide * (1 - passe); soir.alpha = borne(soir.alpha! + ((w.inEcho ? jadis : eclat) > .5 ? -dt : dt) * 3, 0, 1);
   }
   /** Ce qui arrête la lumière, là, maintenant. */
   function obstacles() {
@@ -289,7 +289,7 @@ export default function cour(): Level {
     const p = w.player; w.flags.cour_barricade = 1; p.frozen = true; p.facing = 'n'; p.anim = 'pick'; son('grip', P.taquet, .7); yield .35; son('rope', P.taquet, .9, 1.1);
     if (retenue) { const r = retenue; retenue = null; w.run((function* (): Script { yield* pendant(LACHE.s, k => { r.frame = cableLache(...HAUBAN, Math.floor(k * (LACHE.n - 1))); }); efface(r); })()); } yield .3; p.anim = null; p.frozen = false;
     // la corde ne tient plus rien : la perche part la première, chacune pousse sa voisine
-    const b = w.puppet('barricade', { kind: 'barricade', x: P.panneaux.x0 + OMBRE_B.dx, z: OMBRE_B.z, screenId: 'grand_drap', anim: 'tombe' }); w.run((function* (): Script { yield* pendant(1.5, () => { b.alpha = 1 - passe; }); w.removePuppet('barricade'); })());
+    const b = w.puppet('barricade', { kind: 'barricade', x: P.panneaux.x0 + OMBRE_B.dx, z: OMBRE_B.z, screenId: 'grand_drap', anim: 'tombe' }); w.run((function* (): Script { yield* pendant(1.7, () => { b.alpha = 1 - passe; }); w.removePuppet('barricade'); })());
     yield* pendant(FRACAS, k => { chute = Math.max(.001, k); }); dresse = chute = 0; dessine({ frame: BARRICADE_A_TERRE, x: 528, y: 171, z: 0 }); const at = { x: 566, y: 160 };
     son('beam', at, 1.1, .8); son('knock_loud', at, .9, .6); w.camera.shake(3, .3); w.input.rumble(.5, .4, 200); w.burst('dust', { ...at, z: 10 }, 26); w.noise(at, 640); yield .16;
     // un bruit dans la rue : personne n'a rien vu, personne n'est là. Une seule fenêtre reste ouverte
@@ -393,7 +393,7 @@ export default function cour(): Level {
       if (dresse) retenue = dessine({ frame: cable(...HAUBAN, 0), x: P.taquet.x, y: P.taquet.y, z: 9 }); else dessine({ frame: BARRICADE_A_TERRE, x: 528, y: 171, z: 0 });
       w.addObject('valet', { x: H.x, y: H.y, z: 0 }, 0, 0, { pickable: false, top: H.z }); if (!w.player.bag.includes('grand_manteau')) suspendre(); if (!w.player.bag.includes('chapeau')) w.addObject('chapeau', { ...H });
       w.hotspots.push({ id: 'taquet', ...P.taquet, r: 26, enabled: false }, { id: 'treuil', x: P.treuil.x, y: P.treuil.y + 6, r: 28, enabled: false, hint: true }, { id: 'corde', x: C.ax + 10, y: C.ay + 5, r: 26, enabled: false }, { id: 'manteau', x: place(CORDE.repos).x - 4, y: C.ay + 2, r: 24, enabled: false }, { id: 'lampe', x: L.x, y: L.y - 20, r: 42, enabled: false }, { id: 'valet', x: H.x, y: H.y, r: 34, enabled: false });
-      piece = dessine({ frame: PIECE_VIDE, x: P.loge.baie.x0, y: P.loge.y + 1, z: P.loge.baie.z0, alpha: 0 }); if (f.cour_lampe || f.cour === -1) { w.removePuppet('vieille'); vide = 1; }
+      soir = dessine({ frame: PIECE_SOIR, x: P.loge.baie.x0, y: P.loge.y + 1, z: P.loge.baie.z0, mur: true, alpha: 1 - eclat }); piece = dessine({ ...soir, frame: PIECE_VIDE, mur: false, alpha: 0 }); if (f.cour_lampe || f.cour === -1) { w.removePuppet('vieille'); vide = 1; }
       if (fini) { ouvrir(); w.unload(true); if (f.cour === 1) { elle.facing = -1; geste('rit', 99, 4); w.puppet('rentre', { ...RENTRE, anim: 'accoude' }); } }
       else {
         const e = D.x0 + (D.x1 - D.x0) / LES.length; w.setScreen('grand_drap', { ...D }); les = LES.map(([g, c], i) => { const x0 = Math.round(D.x0 + i * (e - D.x0)), x1 = Math.round(D.x0 + (i + 1) * (e - D.x0)); return dessine({ ...hang({ ...D, x0, x1: Math.min(D.x1, x1 + 3) }, g), tint: [...c] as RGB }); }); toiles = les.map(s => s.frame);
