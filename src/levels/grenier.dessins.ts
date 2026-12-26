@@ -14,18 +14,26 @@ const FLAMMES = [['..o..', '..o..', '.ojo.', '.ojo.', 'ojbjo', 'ojbjo', '.ojo.']
 /** Trois instants d'une petite flamme, puis celle qui prend ou qui meurt. */
 export const FLAMME = FLAMMES.map(r => image(5, 7, (x, y) => TEINTES[r[y]![x]!] ?? null));
 const NUIT: RGB = [11, 8, 26];
-/** De la cloison vers le tas : l'ombre au sol, un manteau qui s'étale. Debout, elle touche celle du voisin : c'est ce qui fait d'une rangée de gens un chemin. Elle s'arrête où commencent les affaires, qui sont devant. */
-export const TRAINE = [[5, 9], [10, 14], [15, 19], [20, 23], [20, 23.6]].map(([l, demi], k) => image(48, 20, (x, y) => {
-  const v = y / 20, u = Math.abs(x - 23.5); if (y < 20 - l!) return null;
-  return u < demi! * (.6 + .4 * Math.sin(Math.min(1, v * 1.5) * Math.PI / 2)) + Math.sin(y * .9 + x * .15 + k) * 1.1 ? { c: NUIT } : null;
+/** ce que son ombre a gagné du sol quand il s'est dressé de `k`, 0..1 : elle part vite, elle finit doucement */
+export const etendue = (k: number) => { const v = Math.max(0, Math.min(1, k * 1.6)); return v * v * (3 - 2 * v); };
+/** Du tas vers la cloison : l'ombre au sol, un manteau qui s'étale. Debout, elle touche celle du voisin : c'est ce qui fait d'une rangée de gens un chemin. Elle s'arrête où commencent les affaires, qui sont devant. */
+const TRAINES = [[4, 7], [7, 9.6], [10, 12.4], [12, 15], [14.6, 17.6], [17, 20], [19, 22.4], [20, 23.6]].map(([l, demi], k) => image(48, 20, (x, y) => {
+  const v = y / 20, u = Math.abs(x - 23.5), r = (y - 20 + l! + .7) / l!; if (r <= 0) return null; const plein = k / 7;
+  return u < demi! * ((1 - plein) * Math.sqrt(1 - Math.max(0, 1 - r) ** 2) + plein * (.6 + .4 * Math.sin(Math.min(1, v * 1.5) * Math.PI / 2))) + Math.sin(y * .9 + x * .15 + k) * 1.1 * plein ? { c: NUIT } : null;
 }, true));
+/** ce que l'on en voit, dressé de `k` */
+export const traine = (k: number): Frame => TRAINES[Math.min(7, Math.floor(etendue(k) * 8))]!;
 
-/** L'ombre d'une personne de la travée jouée, sur ce qui reste du plancher : `k` de 0 à 4 elle s'étend, à 4 elle porte. Bord à bord avec sa voisine ; un côté libre s'arrête net sur l'eau, et sa lisière se voit de loin. */
-const OMBRE: RGB = [17, 12, 36], LISIERE: Point = { c: [150, 226, 222], e: .75 }, dalles = new Map<number, Frame>();
+/**
+ * L'ombre d'une personne de la travée jouée, sur ce qui reste du plancher. `k` de 0 à `PLEINE` : elle s'étend, puis elle porte, et cela seul se voit à sa lisière.
+ * Bord à bord avec sa voisine ; un côté libre s'arrête net sur l'eau. Longueur, demi-largeur, et de combien ses coins se carrent.
+ */
+const OMBRE: RGB = [17, 12, 36], LISIERE: Point = { c: [150, 226, 222], e: .75 }, dalles = new Map<number, Frame>(), TAILLES = [[5, 8, 2], [9, 12, 2], [13, 16, 2], [17, 19, 2.3], [20, 21.4, 3], [23, 22.6, 5], [26, 22, 0]] as const;
+export const PLEINE = TAILLES.length - 1;
 export function dalle(k: number, gauche: boolean, droite: boolean): Frame {
-  const id = k * 4 + (gauche ? 2 : 0) + (droite ? 1 : 0), g = dalles.get(id); if (g) return g; const [l, demi] = ([[5, 8], [10, 13], [15, 18], [19, 21], [26, 22]] as const)[k]!;
-  const bord = (u: number, y: number) => { const libre = u < 0 ? gauche : droite; return (k < 4 ? demi * Math.sqrt(1 - (y / l) ** 2) : libre ? demi - 1 - ((y * 7 + (u < 0 ? 3 : 0)) % 5 > 2 ? 1 : 0) - (y >> 3) % 2 : 99) - Math.abs(u + .5); };
-  const f = image(48, 26, (x, y) => { const u = x - 24; if (y >= l || u < -22 || u > 21) return null; const d = bord(u, y); if (d < 0) return null; return k === 4 && (d < 1.4 || y === 20) ? LISIERE : { c: OMBRE }; }, true); dalles.set(id, f); return f;
+  const id = k * 4 + (gauche ? 2 : 0) + (droite ? 1 : 0), g = dalles.get(id); if (g) return g; const [l, demi, p] = TAILLES[k]!;
+  const bord = (u: number, y: number) => { const libre = u < 0 ? gauche : droite; return (k < PLEINE ? demi * (1 - (y / l) ** p) ** (1 / p) : libre ? demi - 1 - ((y * 7 + (u < 0 ? 3 : 0)) % 5 > 2 ? 1 : 0) - (y >> 3) % 2 : 99) - Math.abs(u + .5); };
+  const f = image(48, 26, (x, y) => { const u = x - 24; if (y >= l || u < -22 || u > 21) return null; const d = bord(u, y); if (d < 0) return null; return k === PLEINE && (d < 1.4 || y === 20) ? LISIERE : { c: OMBRE }; }, true); dalles.set(id, f); return f;
 }
 /** L'eau qui remue en bas, renvoyée sur la cloison : seulement là où personne ne se lève, il n'y a plus rien devant elle. Des rides lentes qui montent, seize instants. */
 export const REFLETS = Array.from({ length: 16 }, (_, n) => { const t = n / 16 * Math.PI * 2; return image(44, 44, (x, y) => {
@@ -49,8 +57,8 @@ export function page(x: number, y: number): 'l' | 't' | 'g' | 'h' | 'b' | 'p' | 
   if (dans(TAS, x - 19, y - 6)) return 't'; if (dans(HOMME, x - 33, y - 11)) return 'h';
   return Math.hypot((x - 36) / 1.1, (y - 19) / 2) < 5.2 + ((x * 3 + y * 5) % 3) * .8 ? 'g' : (y === 13 && x > 18 && x < 31) ? 'l' : 'p';
 }
-/** La page traversée par une lampe, en quatre forces. L'encre et le tas restent noirs ; ce qu'on a gratté laisse passer plus de jour que tout le reste. */
-export const PAGE_LUEUR = [.25, .5, .75, 1].map(k => image(PAGE.w, PAGE.h, (x, y) => {
+/** La page traversée par une lampe, en huit forces. L'encre et le tas restent noirs ; ce qu'on a gratté laisse passer plus de jour que tout le reste. */
+export const PAGE_LUEUR = Array.from({ length: 8 }, (_, i) => (i + 1) / 8).map(k => image(PAGE.w, PAGE.h, (x, y) => {
   const q = page(x, y), r = Math.hypot((x - 26) / 24, (y - 20) / 17), f = k * Math.max(.3, 1.1 - r * .55), t = (c: RGB): RGB => [c[0] * (.45 + .55 * f), c[1] * (.34 + .66 * f), c[2] * (.4 + .6 * f)] as RGB;
   if (q === 'b' || q === 'c') return { c: t([122, 62, 38]), e: f * .3 }; if (q === 'l') return { c: t([126, 58, 36]), e: f * .35 }; if (q === 't') return { c: [46, 18, 28], e: .05 };
   if (q === 'h') return { c: k > .5 ? [255, 250, 222] : t([255, 206, 128]), e: k > .5 ? 1 : f * .8 }; return { c: t(q === 'g' ? [236, 142, 66] : [240, 158, 78]), e: f * (q === 'g' ? .72 : .6) };

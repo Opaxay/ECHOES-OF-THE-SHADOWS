@@ -35,8 +35,8 @@ export const debout = (tour: number, penche: number, souffle: number) => LEVE + 
 
 /** De la bosse à l'homme, en 1. Le dos pousse sous le manteau, la tête en dernier ; assis sur ses talons, il la relève ; un pied devant, une main sur le genou ; puis l'autre pied le rejoint. */
 const SE_DRESSE: Cle[] = [
-  [0, { bx: -4, by: 5.4, bust: 74, dos: 52, cou: 40, tete: 10, couv: 1, f1x: -8, f2x: -9.4, m1x: 3, m1y: -4, m2x: 2, m2y: -4 }], [.14, { bx: -5, by: 7, bust: 60, dos: 50, cou: 40, tete: 16, f1x: -9.4, f2x: -11 }], [.3, { bx: -6, by: 8, bust: 36, dos: 44, cou: 32, tete: 20, couv: .8, f1x: -10.4, f2x: -12, m1x: 5, m1y: -9, m2x: 4, m2y: -9 }],
-  [.44, { by: 8.6, bust: 14, dos: 30, cou: 8, tete: 4, couv: .5, m1x: 5, m1y: -12.4, m2x: 3, m2y: -13 }], [.5, { f1x: -2, f1y: 3.4, tete: -6 }], [.57, { bx: -3.4, by: 11.6, bust: 24, dos: 20, cou: -8, couv: .15, f1x: 3, f1y: 0, m1x: 6, m1y: -12.6 }],
+  [0, { bx: -4, by: 5.4, bust: 74, dos: 52, cou: 40, tete: 96, couv: 1, f1x: -8, f2x: -9.4, m1x: 3, m1y: -4, m2x: 2, m2y: -4 }], [.14, { bx: -5, by: 7, bust: 60, dos: 50, cou: 40, tete: 84, f1x: -9.4, f2x: -11 }], [.3, { bx: -6, by: 8, bust: 36, dos: 44, cou: 32, tete: 52, couv: .8, f1x: -10.4, f2x: -12, m1x: 5, m1y: -9, m2x: 4, m2y: -9 }],
+  [.44, { by: 8.6, bust: 14, dos: 30, cou: 8, tete: 20, couv: .5, m1x: 5, m1y: -12.4, m2x: 3, m2y: -13 }], [.5, { f1x: -2, f1y: 3.4, tete: 4 }], [.57, { bx: -3.4, by: 11.6, bust: 24, dos: 20, cou: -8, tete: -6, couv: .15, f1x: 3, f1y: 0, m1x: 6, m1y: -12.6 }],
   [.68, { bx: -.6, by: 15.4, bust: 32, dos: 18, cou: -18, tete: -4, couv: 0, f2x: -9.4, f2y: 0, f2a: 30, m1x: 5.4, m1y: -13.4, m2x: 1.6, m2y: -14.4 }], [.75, { f2x: -8, f2y: .6, f2a: 40 }], [.83, { bx: .6, by: 20, bust: 21, dos: 12, cou: -10, f2x: -4.6, f2y: 2, f2a: 12, m1x: 3.6, m1y: -14.4 }],
   [.92, { by: 22.4, bust: 9, dos: 7, cou: 0, tete: -9, f2x: -2.2, f2y: 0, f2a: 0, m1x: 1.8, m1y: -14.8, m2x: .4 }], [1, { bx: 0, by: 23.4, bust: 0, dos: 3, cou: 4, tete: -10, f1x: 3, m1x: 1.2, m1y: -14.8, m2x: .2, m2y: -14.6 }],
 ];
@@ -51,7 +51,7 @@ function coiffe(pl: Plume, h: (x: number, y: number) => P, c: Coiffe, n: number)
     case 'canotier': pl.plein([h(3.4, 2), h(3.3, 5.2), h(-3.3, 5.2), h(-3.4, 2)]); bord(6.6, 2.4, 0.6); pl.membre(h(-3.6 * n + 3 * f, 1.6), 0.8, h(-6.4 * n + 5.2 * f, -2.4), 0.5); break;
     case 'fichu': pl.doux([h(3 + 0.8 * f, 2.6), h(0, 5.2), h(-3.8, 3.4), h(-5, 0), h(-4.8, -4), h(-1, -5), h(2 + 2.6 * f, -4), h(2 + 3 * f, 0.4)]); break;
     case 'casquette': pl.doux([h(3.8, 2), h(3.4, 4.6), h(-1.6, 5.4), h(-5, 3.8), h(-4, 1.6)]); pl.membre(h(3, 2), 0.8, h(6.4 * n + 3.6 * f, 1.4), 0.6); break;
-    case 'chignon': if (f) pl.rond(h(0, 5.8), 2); else pl.rond(h(-4.8, -1.4), 2.6); break;
+    case 'chignon': pl.rond(h(-4.8 * n, 5.8 * f - 1.4 * n), 2 * f + 2.6 * n); break;
     case 'rase': break;
     case 'carre': pl.doux([h(3.4 * f + 1.2 * n, 3.8), h(0, 5), h(-3.6, 4), h(-5, 0), h(-5, -4.6), h(-1.4, -4.8), h(-1.2 * n + 1.4 * f, -1)]); if (f) pl.doux([h(-2, 4.4), h(3.6, 4), h(5, 0), h(5, -4.6), h(1.4, -4.8)]); break;
     case 'boucles': for (const [x, y] of [[-3.6, 3.4], [-0.4, 4.8], [2.6, 3.6], [-4.8, 0], [4.8 * f - 4.4 * n, -0.6]] as const) pl.rond(h(x, y), 2); break;
@@ -82,7 +82,7 @@ function profil(pl: Plume, g: Habit, c: Corps, couv: number, tete = 1) {
 /** debout, les bras le long du corps, et rien d'autre : il nous regarde en même temps que la lampe. `n` 0 de face, vers 1 il se tourne vers elle : l'épaule du fond se cache, la tête part la première */
 function face(pl: Plume, g: Habit, n: number, souffle: number) {
   const e = g.petit ? 0.63 : 1, L = g.large * e * (1 - 0.3 * n), H = 41 * e, v = (g.voute ?? 0) * 0.12, b = (x: number, y: number) => p(x * (x > 0 ? 1 - 0.2 * n : 1), y * e + (y > 28 ? souffle : 0) - (y > 30 ? v : 0)), z = H + 5.4 * (g.petit ? 0.9 : 1) - v * 1.4 + souffle, h = (x: number, y: number) => p(x + n * 1.4, z + y);
-  const ourlet = g.bas === 'jupe' ? 8 : g.bas === 'droite' ? 5.4 : 6.2, y = g.bas === 'manteau' ? 13 : 2.4, taille = g.bas === 'droite' ? 5 : 4.4;
+  const ourlet = g.bas === 'jupe' ? 8 * (1 + 0.36 * n) : g.bas === 'droite' ? 5.4 : 6.2, y = g.bas === 'manteau' ? 13 : 2.4, taille = g.bas === 'droite' ? 5 : 4.4;
   for (const s of [-1, 1]) { pl.membre(b(s * 2.8 * L / e, 15), 2.4 * e, b(s * 2.8 * L / e, 2), 2 * e); pl.membre(b(s * 2.8 * L / e, 1.1), 1.2 * e, b(s * 4 * L / e, 1), 1.1 * e); }
   pl.plein([b(-ourlet * L, y), b(ourlet * L, y), b(taille * L, 24), b(5.4 * L, 32), b(6.4 * L, 37), b(5 * L, 40.4), b(-5 * L, 40.4), b(-6.4 * L, 37), b(-5.4 * L, 32), b(-taille * L, 24)]);
   for (const s of [-1, 1]) { const ep = b(s * 5.6 * L, 37.6), co = b(s * 8 * L, 30), m = b(s * 8.2 * L, 23); pl.membre(ep, 2 * e, co, 1.9 * e); pl.membre(co, 1.8 * e, m, 1.6 * e); pl.main(m, 180 + s * 4, 0.3, e); }
@@ -97,17 +97,17 @@ function bosse(pl: Plume, n: number, e: number, k: number) {
   pl.plein([h(c - 3, 4), h(c - 2.4 + a(11), 10.4), h(c + 1.4, 11.6), h(c + 3.4, 5)]);
 }
 
-const NUIT = [11, 8, 26] as const, CHAUD = [236, 164, 96] as const, OEIL = [92, 214, 206] as const, X = 240, Y = 200;
-/** `chaud` : la lampe marche à côté de lui, juste devant ; elle lui fait un fil de lumière. */
+const NUIT = [11, 8, 26] as const, CHAUD = [236, 164, 96] as const, DOS = [74, 60, 112] as const, OEIL = [92, 214, 206] as const, X = 240, Y = 200;
+/** `chaud` : la lampe marche à côté de lui, juste devant ; elle lui fait un fil de lumière, et le soir un autre dans le dos : sans eux, une ombre devant des ombres. */
 function decoupe(c: Calque, yeux: P[], chaud = false): Frame {
   const s = c.silhouette(), g = Math.min(s.x, X - 1), d = Math.max(s.x + s.w, X + 1), w = d - g, h = Y - s.y, px = (): Pixels => ({ w, h, data: new Uint8ClampedArray(w * h * 4) }), albedo = px(), geo = px(), mat = px();
   const met = (x: number, y: number, c: readonly [number, number, number], lueur: number) => { const i = (y * w + x) * 4; albedo.data.set([...c, 255], i); geo.data.set([128, 128, h - 1 - y, 255], i); mat.data.set([lueur, 0, 0, 255], i); };
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (s.plein(x + g, y + s.y)) { const bord = chaud && (!s.plein(x + g + 1, y + s.y) || !s.plein(x + g, y + s.y - 1)); met(x, y, bord ? CHAUD : NUIT, bord ? 150 : 0); }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (s.plein(x + g, y + s.y)) { const bord = chaud && (!s.plein(x + g + 1, y + s.y) || !s.plein(x + g, y + s.y - 1)), dos = chaud && !s.plein(x + g - 1, y + s.y); met(x, y, bord ? CHAUD : dos ? DOS : NUIT, bord ? 150 : dos ? 60 : 0); }
   for (const o of yeux) met(Math.floor(X + 0.5 + o.u) - g, Math.floor(Y - o.v) - s.y, OEIL, 220);
   c.vider(); return { surface: { albedo, geo, mat }, ax: X - g, ay: h - 1 };
 }
 let atelier: { c: Calque; pl: Plume } | undefined;
-const table = () => { if (!atelier) { const c = new Calque(); atelier = { c, pl: new Plume(c) }; } return atelier; };
+const table = () => { if (!atelier) { const c = new Calque(); c.fond = Y - 1; atelier = { c, pl: new Plume(c) }; } return atelier; };
 function peindre(n: number, pose: number): Frame {
   const g = GENS[n]!, { c, pl } = table(), e = g.petit ? 0.63 : 1, os = g.petit ? PETIT : GRAND, m = Math.max(0, pose - LEVE - 1), souffle = m % 2, tour = Math.max(0, (m >> 1) - PENCHE), penche = tour ? 0 : m >> 1;
   pl.viser({ x: X + 0.5, y: Y, ux: 1, uy: 0, vx: 0, vy: -g.haut, peur: 0, t: 0, h: 50 }); let yeux: P[] = [];
@@ -128,20 +128,25 @@ export function gens(qui: number, pose: number): Frame { const id = qui * 100 + 
 
 /** Un petit qui ne s'est pas recouché : il court à côté de la lampe, la sienne à la main. `mains` : où il la tient, px depuis ses pieds. */
 export interface Coureur { images: Frame[]; mains: { x: number; z: number }[] }
-/** 0 à 5 : la course ; puis debout, ramassé au bord, en l'air, il trébuche. */
-export const COURSE = { pas: 6, debout: 6, ramasse: 7, saute: 8, tombe: 9 } as const;
+/** 0 à 5 : la course ; puis debout, ramassé au bord, en l'air. `tombe` : le pied qui accroche, le corps qui bascule, à plat en l'air, le choc, le rebond ; `cherche` : la tête, le bras qui se tend, qui tâte plus loin, et plus rien. */
+export const COURSE = { pas: 6, debout: 6, ramasse: 7, saute: 8, tombe: 9, cherche: 14, fin: 18 } as const;
+const PLAT: PuppetPose = { bx: 2.4, by: 2.6, bust: 90, dos: 3, cou: 0, tete: 74, f1x: -9.4, f2x: -10.4, c1: 1, c2: 1, t1x: 13, t1y: 0.8, t2x: 11, t2y: 0.8 };
 const POSES: readonly PuppetPose[] = [
   { bx: 0, by: 14, bust: 2, dos: 3, cou: 4, tete: -8, f1x: 1.8, f2x: -1.8, m1x: 4.4, m1y: -4 }, { bx: -2, by: 9.4, bust: 34, dos: 12, cou: -16, tete: -8, f1x: 2.6, f2x: -3, m1x: 5.4, m1y: -4, m2x: -4, m2y: -5 },
-  { bx: 0, by: 14.4, bust: 14, dos: 2, cou: -4, tete: -10, f1x: 7.4, f1y: 2.4, f1a: -10, f2x: -8, f2y: 3.4, f2a: 40, m1x: 6, m1y: 2, m2x: -6, m2y: 1 }, { bx: 2, by: 9, bust: 58, dos: 8, cou: -22, tete: -14, f1x: -4, f2x: -8, f2y: 3, f2a: 50, m1x: 7, m1y: 1.6, m2x: 5, m2y: 1 },
+  { bx: 0, by: 14.4, bust: 14, dos: 2, cou: -4, tete: -10, f1x: 7.4, f1y: 2.4, f1a: -10, f2x: -8, f2y: 3.4, f2a: 40, m1x: 6, m1y: 2, m2x: -6, m2y: 1 },
+  { bx: 0.6, by: 12, bust: 34, dos: 8, cou: -14, tete: 0, f1x: -4, f2x: -8.4, f2y: 3.4, f2a: 40, m1x: 7.4, m1y: -1, m2x: 5, m2y: 3 }, { bx: 1.6, by: 8.6, bust: 62, dos: 8, cou: -26, tete: 14, f1x: -7.4, f2x: -10, f2y: 4, f2a: 50, m1x: 8.4, m1y: 1, m2x: 7, m2y: -2 },
+  { bx: 2.2, by: 5, bust: 82, dos: 4, cou: -24, tete: 34, f1x: -9, f1y: 1, f1a: 50, f2x: -10.4, f2y: 3, f2a: 60, m1x: 6.6, m1y: -2.6, m2x: 5, m2y: -4 }, { ...PLAT, by: 2.2, bust: 93, tete: 84 }, { ...PLAT, by: 2.8, bust: 86, tete: 56 },
+  { ...PLAT, bust: 82, dos: -4, cou: -20, tete: 22 }, { ...PLAT, bust: 80, dos: -4, cou: -20, tete: 14, t1x: 17, t1y: 3.4 }, { ...PLAT, bust: 82, dos: -4, cou: -20, tete: 18, t1x: 20.6, t1y: 0.9 }, { ...PLAT, bust: 81, dos: -4, cou: -20, tete: 18, t1x: 19.4, t1y: 2.6 },
+  { ...PLAT, by: 2.3, bust: 92, tete: 88, t1x: 18, t1y: 0.8 },
 ];
 function peindreCoureur(): Coureur {
   const { c, pl } = table(), g: Habit = { quartier: 'portes', coiffe: 'boucles', bas: 'manteau', large: 0.95, haut: 1, petit: true }, mains: Coureur['mains'] = [];
   const images = Array.from({ length: COURSE.pas + POSES.length }, (_, k): Frame => {
     const q: PuppetPose = { ...base, couv: 0, m2x: 0, m2y: -9 }; if (k < COURSE.pas) { const f = k / COURSE.pas, s = Math.sin(f * Math.PI * 2); Object.assign(q, { by: 13.6, bust: 15, dos: 4, cou: -4, tete: -6, m1x: 5 + s, m1y: -3.4, m2x: 1 + 6 * s, m2y: -6 - 1.5 * s }); pas(f, q, 6.6, 4, { bob: 1.4, appui: 0.42, centre: -0.6 }); } else Object.assign(q, POSES[k - COURSE.pas]);
     pl.viser({ x: X + 0.5, y: Y, ux: 1, uy: 0, vx: 0, vy: -1, peur: 0, t: 0, h: 30 }); const o = corps(q, PETIT, 0.5); profil(pl, g, o, 0); mains.push({ x: Math.round(o.po1.u + 2), z: Math.round(o.po1.v) });
-    return decoupe(c, [2.2, -0.2].map(x => dans(o.crane, o.aTete, x, 0.6)), true);
+    return decoupe(c, q.tete! > 60 ? [] : [2.2, -0.2].map(x => dans(o.crane, o.aTete, x, 0.6)), true);
   });
   return { images, mains };
 }
-let coureur: Promise<Coureur> | undefined;
-export const chargerCoureur = (): Promise<Coureur> => (coureur ??= Promise.resolve().then(peindreCoureur));
+let petit: Coureur | undefined;
+export const coureur = (): Coureur => (petit ??= peindreCoureur());

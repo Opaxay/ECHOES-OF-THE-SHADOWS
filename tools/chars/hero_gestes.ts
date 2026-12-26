@@ -81,6 +81,24 @@ const poing: Record<string, (m: Mains) => Act> = {
   baisse_poing: m => ({ n: 7, fps: 20, de: 1, ...lan(m), apres: de(m ? 'knock_l' : 'knock'), suite: REPOS(m), pose: seq(7, { ...repos(m, 'n'), ...POING }, [[2.6, { lx: 7.4, ly: 4.6, lz: 19, openL: .5, lean: 3, npitch: 3 }, 'in'], [5, { ...repos(m, 'n'), lz: 13 }, 'out'], [6, repos(m, 'n')]]) }),
 };
 
+// ── pousser ──
+/** Contre une chose lourde qui roule, unités du modèle : devant lui, et du sol. */
+const CONTRE = { y: 14, z: 20 };
+/** De dos comme de face, les mains plus écartées : on les voit de part et d'autre du corps. */
+const large = (d: Dir) => (d === 'n' || d === 's' ? 9 : 4.6);
+/** Le dos penché dedans, les bras tendus. La lanterne pend au poignet droit, en retrait : elle ne touche pas ce qu'il pousse. */
+const pousse = (m: Mains, d: Dir): HeroPose => ({ ...REST, hz: 13.6, hy: -1.4, lean: 19, npitch: -8, lx: large(d), ly: CONTRE.y, lz: CONTRE.z, openL: .95, openR: .95, ...(m ? { rx: -large(d) - 1.8, ry: CONTRE.y - 3, rz: CONTRE.z + 4 } : { rx: -large(d), ry: CONTRE.y, rz: CONTRE.z }) });
+/** Ses mains ne bougent pas sur la chose : toute la marche est dans les hanches et les jambes. */
+const pushwalk = (m: Mains) => (d: Dir): Act => ({ n: 10, fps: 16, loop: true, afoot: true, stride: span(d, .8), move: 44, gust: 9, ...lan(m), tient: 'gauche', pose: t => {
+  const p = pousse(m, d), g = gait(t, p, d, { slow: .8, pas: .85, lift: 2.1, low: .5, arms: false }), a = Math.cos(2 * TAU * (t - .1)); return { ...g, twist: 5 * Math.cos(TAU * t), lean: p.lean + 1.6 * a, npitch: p.npitch + 2.4 * a, hy: p.hy + .5 * a };
+} });
+/** La chose s'arrête : il décolle les mains et se redresse. */
+const lachePousse = (m: Mains) => (d: Dir): Act => ({ n: 8, fps: 20, de: 1, nu: true, ...lan(m), apres: pushwalk(m), suite: REPOS(m), pose: seq(8, pousse(m, d), [[2, { lean: 15, ly: 11, lz: 18, ...(m ? {} : { ry: 11, rz: 18 }) }, 'in'], [6, repos(m, d), 'out'], [7, repos(m, d)]]) });
+/** Un coup d'épaule dans une porte barrée : il se tasse, l'épaule gauche part, il pèse dessus ; le bois le renvoie d'un petit pas. */
+const epaule = (m: Mains) => (d: Dir): Act => ({ n: 18, fps: 30, events: { 5: 'choc' }, ...lan(m), suite: REPOS(m), air: () => [0, -240], pose: seq(18, base(m, d), [
+  [3, { hz: 11, hy: -1.8, hx: -1.6, lean: 14, side: 12, twist: -16, npitch: 8, frx: -3.4, fry: -2.4, fly: 1, lx: 4.6, ly: 4, lz: 15 }, 'out'], [5, { hz: 13.2, hy: 2.6, hx: 2, lean: 21, side: -17, twist: 30, npitch: -2, fry: -4, frz: .8, frp: 30, fly: 3.4, lx: 2.6, ly: 5, lz: 17 }, 'in'], [7, { hy: 3, hz: 12.8, lean: 24, side: -19, npitch: 4 }],
+  [12, { hz: 13, hy: -1.6, hx: -.6, lean: 2, side: 4, twist: 2, npitch: 8, fry: -3.4, frz: 0, frp: 0, fly: .8, flz: 1.2, lx: 5.4, ly: 4, lz: 14 }], [15, { hy: -.6, lean: 3, npitch: 4, fly: 0, flz: 0, fry: -1.4, frz: .8 }], [17, repos(m, d)]]) });
+
 // ── l'échelle ──
 const CORDE = ACTS.climb!.act('n'), monte0 = CORDE.pose(0, 'n'), L_ECH: Partial<HeroPose> = { rx: -8.4, ry: 3.6, openR: .95 };
 const grimpe = (m: Mains) => (t: number): HeroPose => { const p = CORDE.pose(t, 'n'); return m ? { ...p, ...L_ECH, rz: p.rz + 1 } : p; };
@@ -156,6 +174,7 @@ export function passagesJobs(): Jobs {
   for (const [a, b] of TOURS) for (const [e, m] of [['haut_', '_l'], ['voile_', '_l'], ['voile_', '']] as const) { const f = volte(a, b, m, e), n = `volte_${e}${a}${b}${m}`; out[n] = () => bake(f(), a); if (!m) out[n + '_c'] = () => ({ ...bake(f(), a, coiffe()), over: n }); }
   for (const m of ['', '_l'] as const) for (const [k, a] of [...Object.entries(echelle(m)), ...Object.entries(poing).map(([k, f]) => [k, () => f(m)] as const)]) met(k + m, 'n', a, c(m));
   for (const d of DIRS) for (const m of ['', '_l'] as const) for (const [k, f] of [['hale', hale(m)], ['hale_tient', haleTient(m)]] as const) out[`${k}${m}_${d}`] = () => bake(f(d), d, bricole());
+  for (const m of ['', '_l'] as const) { met(`epaule${m}`, 'n', () => epaule(m)('n'), c(m)); for (const d of DIRS) { met(`pushwalk${m}`, d, () => pushwalk(m)(d), c(m)); met(`lache_pousse${m}`, d, () => lachePousse(m)(d), c(m)); } }
   met('climb_l', 'n', () => ({ ...CORDE, lan: on, pose: grimpe('_l') }), null); met('gisant', 's', gisant, null);
   return out;
 }

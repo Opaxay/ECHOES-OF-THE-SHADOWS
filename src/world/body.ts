@@ -26,7 +26,7 @@ const NOD = ['reveil_debout', 1.5, 2.2] as const, PEEL = ['penche_ecoute', 1.5, 
 /** Une pose demandée en marchant, ou loin de son cap, attend qu'il se soit arrêté et tourné (ARRET, VOLTE, s), puis va un peu plus vite que son instant jusqu'à le rejoindre (RATTRAPE). */
 const ARRET = .3, VOLTE = .4, RATTRAPE = .45;
 /** Quand il cherche sur place : de combien la pose balaie de part et d'autre de son cap, rad ; le temps qu'il met à finir un tour (tools/chars, `cesse_cw_e`), s. */
-const BALAI = .3, CESSE = 7 / 15;
+const BALAI = .22, CESSE = 7 / 15;
 const treadOf = (g: Gait, cap: number): Tread => { const stride = strideOf(g, cap); return { stride, stance: STANCE, reach: stride * STANCE / 2, wide: 5.4, drawn: STANCE }; };
 /** `stride` : pied qui porte pendant la marche, `step` : pied qu'il ramène sous lui */
 export type Landing = { at: Vec2; kind: 'stride' | 'step' };

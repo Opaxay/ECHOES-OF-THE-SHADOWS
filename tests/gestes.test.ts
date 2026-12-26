@@ -41,7 +41,7 @@ describe('arrêts', () => {
     let pieds = w.hero.legs; r.until(() => { if (w.hero.legs.length) pieds = w.hero.legs; return w.hero.image.clip === 'idle_l_e'; }, .5); expect(w.hero.image.clip).toBe('idle_l_e'); for (const l of pieds) { expect(Math.abs(l.at.x - w.player.pos.x)).toBeLessThan(3); expect(l.sole).not.toBeNull(); }
   });
   it('un pas de côté : il en part et en revient, sans l\'élan d\'un arrêt ; reparti, il n\'attend pas la fin du geste', () => {
-    const o = libre(), { input } = o, h = o.world.hero, arret: number[] = []; input.injectMove(EST); expect(filme(o, .1).vus.slice(-1)).toEqual(['depart_l_e']); input.injectMove(RIEN);
+    const o = libre(), { input } = o, h = o.world.hero, arret: number[] = []; input.injectMove(EST); expect(filme(o, .1).vus.slice(-2)).toEqual(['volte_se_l', 'depart_l_e']); input.injectMove(RIEN);
     expect(filme(o, .4, () => { if (h.image.clip === 'arret_l_e') arret.push(h.image.frame); }).vus).toEqual(expect.arrayContaining(['arret_l_e', 'idle_l_e'])); expect(Math.min(...arret)).toBeGreaterThanOrEqual(3); input.injectMove(EST); filme(o, .5); input.injectMove(RIEN); filme(o, .1); input.injectMove(EST); o.robot.step(2); expect(o.world.hero.image.clip).toBe('walk_l_e');
   });
 });

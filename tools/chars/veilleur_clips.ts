@@ -108,8 +108,8 @@ const go = seq(6, STAND, [[1, { hz: 30.4, lean: 15, bp: 1, ry: 10, ly: 8 }], [3,
 /** arrêt : les pieds sont posés, mais la masse continue, la cloche surtout ; puis tout revient */
 const halt = seq(6, P({ hz: 31.4, lean: 21, bp: 13 }), [[1, { hz: 30, hy: 3, lean: 28, bp: 24, ry: 20, ly: 18, rz: 25, lz: 22 }, 'out'], [3, { hz: 32.4, hy: -1.2, lean: 13, bp: 1, ry: 9, ly: 7, rz: 27, lz: 24.5 }], [5, { ...STAND, bp: 11 }]]);
 
-/** Un tour sur lui-même en cherchant, s ; et ce qu'il fait pendant ce temps. */
-const TOUR = SPIN / 18, tatant = (s: 1 | -1): VPose => ({ ...search(0), by: -20 * s, br: 7 - 4 * s, twist: -8 * s });
+/** Un tour sur lui-même en cherchant, s (lent : l'étoffe traîne juste ce qu'il faut, et ne change pas de côté d'une image à l'autre) ; et ce qu'il fait pendant ce temps. */
+const TOUR = SPIN / 9, tatant = (s: 1 | -1): VPose => ({ ...search(0), by: -20 * s, br: 7 - 4 * s, twist: -8 * s });
 /** Le même geste de l'autre main : vers l'ouest il frappe comme vers l'est, vu du côté où le linceul se couche bien. */
 const envers = (p: VPose): VPose => ({ ...p, hx: -p.hx, hroll: -p.hroll, hyaw: -p.hyaw, side: -p.side, twist: -p.twist, br: -p.br, by: -p.by, rx: -p.lx, ry: p.ly, rz: p.lz, rc: p.lc, rb: p.lb, lx: -p.rx, ly: p.ry, lz: p.rz, lc: p.rc, lb: p.rb,
   frx: -p.flx, fry: p.fly, frz: p.flz, frp: p.flp, flx: -p.frx, fly: p.fry, flz: p.frz, flp: p.frp });

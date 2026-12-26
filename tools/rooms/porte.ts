@@ -89,6 +89,8 @@ const vantail = (x0: number, l: number, s: 1 | -1) => {
   }
 };
 vantail(A.x + A.demi + 9, 42, 1); vantail(A.x - A.demi - 8, 26, -1);
+// une ombre qui s'en va passe sur le battant et le jambage de l'est comme sur le mur : elle ne se glisse pas derrière
+for (let y = N - 160; y < N + 18; y++) for (let x = A.x + A.demi; x < A.x + A.demi + 52; x++) if (d.zAt(x, y) > 0) d.setMat(x, y, { screen: 1 });
 
 // ───── la porte de la ville : deux vantaux bardés, une barre, un jour grillagé ─────
 for (let z = 0; z < V.z; z++) for (let x = V.x - V.demi; x < V.x + V.demi; x++) {

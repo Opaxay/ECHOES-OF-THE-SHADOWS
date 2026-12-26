@@ -223,10 +223,10 @@ export class Hero {
     if (range && Math.abs(range.cx - this.ladderX) < 8) this.ladderX = range.cx; // l'échelle d'ombre glisse au mur : il part avec
     // plus de barreau sous ses mains : il glisse aussitôt le long du mur ; si l'échelle revient à temps, il s'y rattrape
     if (!range) { this.coyote += dt; if (this.coyote > .04) p.z = Math.max(0, p.z - (this.fallV += 620 * dt) * dt); if (this.coyote > .22 || !p.z) { this.mode = 'fall'; this.modeT = 0; w.shakeAt(2, .15); } return; }
-    this.coyote = this.fallV = 0; const pied = () => { this.mode = 'walk'; this.speed = 0; this.creux = 0; this.pousse = Math.abs(m.y) > .2; w.sfx(this.stepSfx(), p.pos, { gain: .7 }); }; // ce qu'il avait de vitesse, c'était sur les barreaux
-    if (v < 0 && z <= 0) { p.z = 0; p.pos.y = this.ladderY + p.radius + 2; pied(); return; }
+    this.coyote = this.fallV = 0; const pied = () => { this.mode = 'walk'; this.speed = 0; this.pousse = Math.abs(m.y) > .2; w.sfx(this.stepSfx(), p.pos, { gain: .7 }); }; // ce qu'il avait de vitesse, c'était sur les barreaux
+    if (v < 0 && z <= 0) { p.z = 0; p.pos.y = this.ladderY + p.radius + 2; pied(); this.creux = 9; return; } // en bas ses mains la quittent d'abord ; en haut, il l'enjambe en marchant
     p.z = Math.min(z, range.z1);
-    if (v > 0 && p.z >= range.z1 - .5) { const f = w.platformNear(p.pos.x, range.z1); if (f) { p.z = f.z; p.pos.y = clamp(p.pos.y, f.rect.y, f.rect.y + f.rect.h); pied(); } }
+    if (v > 0 && p.z >= range.z1 - .5) { const f = w.platformNear(p.pos.x, range.z1); if (f) { p.z = f.z; p.pos.y = clamp(p.pos.y, f.rect.y, f.rect.y + f.rect.h); pied(); this.creux = 0; } }
   }
   private fall(dt: number) {
     const p = this.p; this.fallV += 620 * dt; p.z = Math.max(0, p.z - this.fallV * dt); p.pos.y = toward(p.pos.y, this.ladderY + p.radius + 3, 40 * dt);

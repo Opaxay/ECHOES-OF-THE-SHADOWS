@@ -40,19 +40,23 @@ void main() {
 
 export const SPRITE_FS = HEAD + GB_WRITE + KINDS + DEPTH + /* glsl */ `
 in vec2 v_uv; flat in vec4 v_box; flat in vec4 v_tint; flat in vec4 v_misc; flat in float v_flip, v_pale;
-uniform sampler2D u_alb, u_geo, u_mat;
+uniform sampler2D u_alb, u_geo, u_mat; uniform vec2 u_pied; // où il se tient, px du monde
 bool bare(ivec2 q) { ivec2 s = ivec2(v_box.zw); return q.x < 0 || q.y < 0 || q.x >= s.x || q.y >= s.y || texelFetch(u_alb, q + ivec2(v_box.xy), 0).a < .5; }
-/** Pixel au bord de la silhouette, le dernier à partir. Un vide d'un seul pixel n'est pas le dehors : c'est la trame du tissu. */
+/** Pixel au bord de la silhouette, le plus long à s'user. Un vide d'un seul pixel n'est pas le dehors : c'est la trame du tissu. */
 bool brink(ivec2 q) { for (int i = 0; i < 4; i++) { ivec2 d = ivec2(i == 0 ? 1 : i == 1 ? -1 : 0, i == 2 ? 1 : i == 3 ? -1 : 0); if (bare(q + d) && bare(q + 2 * d)) return true; } return false; }
 void main() {
   ivec2 p = ivec2(v_uv); if (v_flip > .5) p.x = int(v_box.z) - 1 - p.x; p += ivec2(v_box.xy);
   vec4 a = texelFetch(u_alb, p, 0); ivec2 r = ivec2(gl_FragCoord.xy) + u_cam;
   if (a.a < .5 || v_tint.a <= bayer(r) + .5) discard; // la transparence d'un sprite est un tramage : il reste dans le G-buffer
+  float lueur = 0.;
   if (v_pale > 0.) {
-    float left = 1. - (brink(p - ivec2(v_box.xy)) ? .90 * smoothstep(.62, 1., v_pale) : .96 * smoothstep(.18, .80, v_pale)); if (left <= bayer(r) + .5) discard;
+    // le soleil l'use par flocons, qui montent ; puis (Jour.defait) il s'en va de la tête aux pieds, là où tient son ombre
+    vec2 q = vec2(r) - floor(u_pied); float grain = noise(vec2(q.x * .40, q.y * .30 + v_pale * 15.)) * .74 + hash(q) * .26, fin = clamp((v_pale - .56) / .44, 0., 1.);
+    float use = .40 * smoothstep(.12, .56, v_pale) * (brink(p - ivec2(v_box.xy)) ? .7 : 1.) + smoothstep(0., .45, fin * 1.45 - clamp(1. + q.y / 42., 0., 1.)); if (grain < use) discard;
     a.rgb = mix(a.rgb, vec3(lum(a.rgb)) * vec3(1.02, .98, .94) * (1. + .5 * v_pale) + .22 * v_pale, smoothstep(0., .55, v_pale));
+    lueur = smoothstep(.09, .02, grain - use) * smoothstep(.10, .40, v_pale); a.rgb = mix(a.rgb, vec3(1., .93, .74), lueur);
   }
-  vec4 g = texelFetch(u_geo, p, 0), m = texelFetch(u_mat, p, 0);
+  vec4 g = texelFetch(u_geo, p, 0), m = texelFetch(u_mat, p, 0); m.r = max(m.r, .55 * lueur);
   vec2 n = clamp((g.rg * 255. - 128.) / 127., -1., 1.); if (v_flip > .5) n.x = -n.x;
   bool cloth = int(v_misc.x) == CLOTH, wall = int(v_misc.x) == DECOR; float z = max(0., v_misc.z + g.b * 255. - (cloth ? .5 : wall ? .5 * (1. - clamp(n.y, 0., 1.)) : 0.)), y = float(r.y) + .5 + z; // un drap est un plan, comme un mur, ou une pièce qu'on y a découpée : voir DECOR_FS
   writeG(a.rgb * v_tint.rgb, m.r, n, m.g, cloth ? 1. : wall ? m.b : 0., z, int(v_misc.x), int(v_misc.y)); gl_FragDepth = depthOf(y + v_misc.w);

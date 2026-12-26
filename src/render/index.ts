@@ -253,7 +253,7 @@ class GameRenderer implements Renderer {
     if (!this.packSprites(gpu, s)) this.packSprites(gpu, s); // l'atlas a débordé et s'est vidé : un second essai suffit
     if (this.nInst) {
       gl.bindVertexArray(gpu.vaoSprite); gl.bindBuffer(gl.ARRAY_BUFFER, gpu.bufSprite); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.inst, 0, this.nInst * SPRITE_STRIDE);
-      gpu.pSprite.use().i2('u_cam', this.camX, this.camY).tex('u_alb', 0, gpu.atlas.tex[0]!).tex('u_geo', 1, gpu.atlas.tex[1]!).tex('u_mat', 2, gpu.atlas.tex[2]!);
+      gpu.pSprite.use().i2('u_cam', this.camX, this.camY).f2('u_pied', s.heroShadow.pos.x, s.heroShadow.pos.y).tex('u_alb', 0, gpu.atlas.tex[0]!).tex('u_geo', 1, gpu.atlas.tex[1]!).tex('u_mat', 2, gpu.atlas.tex[2]!);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.nInst);
       this.drawThrough(gpu, s);
     }

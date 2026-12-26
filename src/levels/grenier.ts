@@ -6,7 +6,7 @@ import type { DrawSprite, PlacedObject, Puppet, SfxId, Vec2 } from '../core/type
 import { attache } from '../puppets';
 import type { Level, Ronde, RondeDef, Script, World } from './api';
 import { ALLURE, FLAMME as TOUCHEE, PENCHE, pencher } from './grenier.allure';
-import { FLAMME, PAGE_LUEUR, TRAINE } from './grenier.dessins';
+import { FLAMME, PAGE_LUEUR, traine } from './grenier.dessins';
 import { Petit } from './grenier.petit';
 import { Vague, type Eveil } from './grenier.rangs';
 import { EGARES, GRENIER, LIGNE, place, PLAN as P } from './grenier.room';
@@ -124,7 +124,7 @@ export default function grenier(): Level {
   function lire(dt: number) {
     const L = P.lutrin, p = w.player, derriere = (x: number, y: number, k: number) => y < L.y - 4 && y > L.y - 44 ? k * borne((34 - Math.abs(x - L.x)) / 18) : 0, l = w.lantern, m = l.carried ? p.pos : l.pos;
     const but = Math.max(ronde ? derriere(ronde.at.x, ronde.at.y, ronde.power) : 0, l.lit && p.hasLantern !== !l.carried && !p.veiled ? derriere(m.x, m.y, .8) : 0); page += (but - page) * Math.min(1, dt * 5);
-    w.extraSprites = w.extraSprites.filter(s => s !== lueur); lueur = page > .08 ? { frame: PAGE_LUEUR[Math.min(3, Math.floor(page * 4))]!, x: L.x, y: L.y + 2, z: L.page } : null; if (lueur) w.extraSprites.push(lueur);
+    w.extraSprites = w.extraSprites.filter(s => s !== lueur); lueur = page > .02 ? { frame: PAGE_LUEUR[Math.min(7, Math.floor(page * 8))]!, x: L.x, y: L.y + 2, z: L.page, alpha: borne(page / .6) } : null; if (lueur) w.extraSprites.push(lueur);
     if (page > .7 && Math.abs(p.pos.x - L.x) < 230) vue = true; if (vue && page < .1) { vue = false; w.sketch('lutrin'); }
   }
 
@@ -145,7 +145,7 @@ export default function grenier(): Level {
     const p = w.player; if (mains.enabled && !p.frozen && Math.abs(p.pos.x - LUI) < 13 && p.pos.y < A + 18 && w.input.move.y < -.3) monter();
     // du tas à la cloison, comme pour les autres
     w.extraSprites = w.extraSprites.filter(s => !trace.includes(s)); const k = etat === 'couche' ? 0 : etat === 'recouche' ? 1 - depuis / 1.8 : etat === 'remue' ? .2 : etat === 'leve' ? depuis / 1.2 : 1; trace = [];
-    if (k > .05) { trace.push({ frame: TRAINE[Math.min(4, Math.floor(doux(borne(k * 1.6)) * 5))]!, x: LUI, y: A + 1 }); if (feu) trace.push({ frame: k < .4 ? FLAMME[3]! : FLAMME[Math.floor(t * 9) % 3]!, x: feu.x, y: feu.y + .5, z: 9 }); w.extraSprites.push(...trace); }
+    if (k > .05) { trace.push({ frame: traine(k), x: LUI, y: A + 1 }); if (feu) trace.push({ frame: k < .4 ? FLAMME[3]! : FLAMME[Math.floor(t * 9) % 3]!, x: feu.x, y: feu.y + .5, z: 9 }); w.extraSprites.push(...trace); }
   }
   /** il a déjà tendu les mains à ce passage */
   let lasse = false;

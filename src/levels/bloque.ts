@@ -9,7 +9,9 @@ import { pendant } from './seuil.echos';
 /** Un pas ou deux pour se mettre à portée, puis le geste, jusqu'à l'instant où la main touche. */
 export function* aPortee(w: World, x: number, y: number, geste: string, touche: number): Script {
   const p = w.player, de = { ...p.pos }, d = Math.hypot(x - de.x, y - de.y);
-  if (d > 2) { p.anim = 'walk'; yield* pendant(d / 80, k => { p.pos.x = de.x + (x - de.x) * k; p.pos.y = de.y + (y - de.y) * k; }); }
+  // il marche devant lui, puis se tourne vers la chose : jamais de côté
+  const face = p.facing, cap = Math.abs(x - de.x) > Math.abs(y - de.y) ? (x > de.x ? 'e' : 'w') : y > de.y ? 's' : 'n';
+  if (d > 2) { p.anim = 'walk'; if (d > 6) p.facing = cap; yield* pendant(d / 80, k => { p.pos.x = de.x + (x - de.x) * k; p.pos.y = de.y + (y - de.y) * k; }); p.facing = face; }
   p.anim = geste; yield touche;
 }
 

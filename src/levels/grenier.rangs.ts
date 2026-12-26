@@ -3,39 +3,44 @@
  * Dans les travées de derrière, le même passage arrive plus tard : la clarté met du temps à y aller. Vu de haut, c'est un sillage.
  */
 import type { DrawSprite, Light, Vec2 } from '../core/types';
-import { chargerRangs, type Rang } from '../art/rangs';
+import { debout, gens, LEVE, PENCHE } from '../art/rangs';
 import type { Ronde, World } from './api';
-import { dalle, FLAMME, REFLETS, TRAINE } from './grenier.dessins';
+import { dalle, etendue, FLAMME, PLEINE, REFLETS, traine } from './grenier.dessins';
 import { dormeur, LIGNE, PLAN as P } from './grenier.room';
 
 /** px avant et après la lampe où l'on est debout ; s pour se lever, pour se recoucher ; retard d'une travée sur l'autre, s ; portée où l'on devine la bosse */
 const V = { avant: 78, apres: 116, leve: 1.05, couche: 1.9, retard: .85, bosse: 150 };
-const borne = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), doux = (v: number) => v * v * (3 - 2 * v);
+const borne = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 /** le même hasard à chaque partie : on doit pouvoir reconnaître quelqu'un */
 const brin = (n: number, s: number) => { const v = Math.sin(n * 127.1 + s * 311.7) * 43758.5453; return v - Math.floor(v); };
 /** à partir de là, son ombre va jusqu'à la banquette et porte */
 const PORTE = .45;
+/** Ce qu'on voit de lui suit ce qu'il fait, jamais plus vite que ça : part du geste par s pour se dresser, s pour chacune des images où il se tourne, crans par s quand il se penche ; px de la lampe où il est droit, où il est penché tout à fait, où il se redresse, où il l'est. */
+const VU = { leve: 1.7, tour: .08, penche: 9, droit: 15, plein: 58, lache: 84, fin: 108 };
+/** s d'un souffle ; un pixel, et chacun le sien */
+const SOUFFLE = 4.2;
 /** La mèche qui a brûlé rougeoie encore : ce qu'il en reste, et s pour y descendre. Une rangée de braises, et l'on voit d'un bout à l'autre qui n'a pas la sienne. */
 const BRAISE = { reste: .4, en: 24 };
 /** Ce que l'on sait de la lampe de quelqu'un : `k` 1, il l'a ; entre les deux, elle est tout près, ou ce n'est pas la sienne ; `meche` : où est cette lampe */
 export interface Eveil { k: number; meche: Vec2 | null }
 interface Dormant {
-  x: number; /** travée, 0 : celle qu'on joue */ rang: number; n: number; /** 0 couché .. 1 debout */ k: number; vers: 1 | -1; retard: number; attente: number; braise: number;
+  x: number; /** travée, 0 : celle qu'on joue */ rang: number; n: number; /** 0 couché .. 1 debout */ k: number; /** ce qu'on en voit */ vu: Vu; vers: 1 | -1; retard: number; attente: number; braise: number;
   /** on vient de toucher à sa lampe : jusqu'où il se dresse, s qu'il lui reste à regarder qui est là */ sursaut: number; reste: number; eveil: Eveil;
 }
+/** `k` dressé ; `cote` où il regarde ; `tour` 0 de profil .. 3 de face ; `penche` vers elle, en crans */
+interface Vu { k: number; cote: 1 | -1; tour: number; penche: number }
 const SIENNE: Eveil = { k: 1, meche: null };
 
 export class Vague {
   readonly gens: Dormant[] = [];
-  private images: Rang[] | null = null; private passe: { x: number; force: number }[] = []; private sprites: DrawSprite[] = []; private lueurs: Light[] = []; private t = 0;
+  private passe: { x: number; force: number }[] = []; private sprites: DrawSprite[] = []; private lueurs: Light[] = []; private t = 0;
   /** la lampe est montée au-dessus des cloisons : elle porte sur tout le monde à la fois. s depuis, ou null */
   tous: number | null = null;
   /** le peu de jour que l'eau renvoie, là où personne ne se lève */
   private froid: Light[] = [];
   /** `eveil(n)`, pour la n-ième personne de la travée jouée. `rompt(x)` : la lampe passe devant quelqu'un qui ne se lève pas, et la file se coupe là */
   constructor(private w: World, private eveil: (n: number) => Eveil, private rompt: (x: number) => void) {
-    void chargerRangs().then(r => { this.images = r; }, () => undefined);
-    P.travees.forEach((_, rang) => { for (let n = 0; n < P.rang.n + (rang ? 1 : 0); n++) { const s = rang * 40 + n; this.gens.push({ x: dormeur(n), rang, n: s, k: 0, vers: 1, retard: brin(s, 1) * .42, attente: 0, braise: 0, sursaut: 0, reste: 0, eveil: SIENNE }); } });
+    P.travees.forEach((_, rang) => { for (let n = 0; n < P.rang.n + (rang ? 1 : 0); n++) { const s = rang * 40 + n; this.gens.push({ x: dormeur(n), rang, n: s, k: 0, vu: { k: 0, cote: 1, tour: 0, penche: 0 }, vers: 1, retard: brin(s, 1) * .42, attente: 0, braise: 0, sursaut: 0, reste: 0, eveil: SIENNE }); } });
     for (let r = 1; r < 4; r++) this.lueurs.push({ id: `sillage${r}`, pos: { x: 0, y: P.travees[r]! + 66, z: 26 }, radius: 190, color: [.98, .72, .46], intensity: 0, flicker: .1, castsShadow: false });
     for (let i = 0; i < 3; i++) this.froid.push({ id: `eau${i}`, pos: { x: 0, y: P.a + 12, z: 5 }, radius: 54, color: [.42, .92, .96], intensity: 0, flicker: .25, castsShadow: false });
     w.lights.push(...this.lueurs, ...this.froid);
@@ -68,7 +73,7 @@ export class Vague {
       if (!g.rang && seul < 1 && g.x > P.bande.x0 && force > .5 && dela < g.x && la >= g.x && la - dela < 8) this.rompt(g.x);
     }
     const vides = this.gens.filter(g => !g.rang && g.eveil.k < 1 && g.x > P.bande.x0); this.froid.forEach((l, i) => { const g = vides[i]; if (g) l.pos.x = g.x; l.intensity += ((g ? .62 * (1 - g.k) : 0) - l.intensity) * Math.min(1, dt * 4); });
-    this.montrer();
+    this.montrer(dt);
   }
   /**
    * Les gens debout au bord du vide, d'un seul tenant : (de, à) en x. Une personne qui ne se lève pas coupe la file en deux, et chaque morceau garde son nom
@@ -83,18 +88,26 @@ export class Vague {
     return out;
   }
 
-  private montrer() {
-    const w = this.w; w.extraSprites = w.extraSprites.filter(s => !this.sprites.includes(s)); this.sprites = []; const im = this.images; if (!im) return;
+  /** Un corps ne saute pas d'une pose à l'autre : il se redresse avant de plier, et change de côté en passant de face. Rend l'image à montrer. */
+  private pose(g: Dormant, d: number, visible: boolean, dt: number): number {
+    const v = g.vu, tous = this.tous !== null, va = (a: number, b: number, pas: number) => a + borne(b - a, -pas, pas); if (!visible) v.cote = g.vers;
+    const haut = v.k >= 1, reste = haut && g.k >= 1, face = reste && (v.cote !== g.vers || (!tous && (Math.abs(d) < VU.droit || g.reste > 0))), l = Math.abs(d);
+    v.tour = va(v.tour, face && v.penche < .5 ? 3 : 0, dt / VU.tour); if (v.tour >= 3) v.cote = g.vers;
+    v.penche = va(v.penche, reste && !face && !tous && v.tour <= 0 ? PENCHE * Math.min(borne((l - VU.droit) / (VU.plein - VU.droit)), borne((VU.fin - l) / (VU.fin - VU.lache))) : 0, dt * VU.penche);
+    if (g.k > v.k || (v.tour <= 0 && v.penche <= .5)) v.k = va(v.k, g.k, dt * VU.leve);
+    if (v.k < 1) return v.k <= .02 ? 0 : Math.min(LEVE, 1 + Math.floor((v.k - .02) / .98 * LEVE));
+    return debout(Math.ceil(v.tour), Math.round(v.penche), Math.sin((this.t / SOUFFLE + brin(g.n, 2)) * Math.PI * 2) > .2 ? 1 : 0);
+  }
+  private montrer(dt: number) {
+    const w = this.w; w.extraSprites = w.extraSprites.filter(s => !this.sprites.includes(s)); this.sprites = [];
     const tient = (n: number) => { const g = this.gens[n]; return !!g && !g.rang && g.eveil.k === 1 && g.k >= PORTE; }, met = (s: DrawSprite) => { this.sprites.push(s); };
     for (const g of this.gens) {
       const y = P.travees[g.rang]!, seul = g.eveil.k; if (!g.rang) this.mecher(g, met);
       if (seul < 1 && !g.rang && g.x > P.bande.x0) met({ frame: REFLETS[Math.floor(this.t * 6 + g.n * 3) % 16]!, x: g.x, y: y + .3 });
-      const v = this.vue(g.rang), tous = this.tous !== null, d = v.x - g.x, clarte = tous ? 0 : v.force * borne((V.bosse - Math.abs(d)) / 60); if (clarte <= 0 && g.k <= 0) continue;
-      const r = im[(g.n * 5 + g.rang) % 12]!, face = g.k >= 1 && !tous && (Math.abs(d) < 15 || g.reste > 0), i = g.k <= .02 ? 0 : g.k < .22 ? 1 : g.k < .34 ? 2 : g.k < .46 ? 3 : g.k < .64 ? 4 : g.k < .82 ? 5 : g.k < 1 ? 6 : face ? 8 : 7;
-      // l'ombre d'une chose glisse à l'opposé de la lampe ; celle de quelqu'un résiste
-      const x = Math.round(g.x - borne(d / 80, -1, 1) * 6), a = g.k > 0 ? 1 : clarte * .9;
-      met({ frame: r.images[i]!, x, y: y + .4, flipX: g.vers < 0 && i < 8, alpha: a }); if (g.k <= .05) continue;
-      const pas = Math.min(4, Math.floor(doux(borne(g.k * 1.6)) * 5)); if (g.rang) met({ frame: TRAINE[pas]!, x, y: y + 1 }); else met({ frame: dalle(seul < 1 ? Math.min(1, pas) : g.k >= PORTE ? 4 : Math.min(3, pas), !tient(g.n - 1) && g.x > P.bande.x0 + 20, !tient(g.n + 1)), x: g.x, y: y + 1 });
+      const v = this.vue(g.rang), d = v.x - g.x, clarte = this.tous !== null ? 0 : v.force * borne((V.bosse - Math.abs(d)) / 60), la = clarte > 0 || g.k > 0 || g.vu.k > 0, i = this.pose(g, d, la, dt); if (!la) continue;
+      // un tas qu'on devine, puis quelqu'un : il se remplit à mesure qu'il se dresse
+      met({ frame: gens((g.n * 5 + g.rang) % 12, i), x: g.x, y: y + .4, flipX: g.vu.cote < 0 && g.vu.tour <= 2, alpha: clarte * .9 + (1 - clarte * .9) * borne(g.vu.k / .12) }); if (g.k <= .05) continue;
+      if (g.rang) met({ frame: traine(g.k), x: g.x, y: y + 1 }); else met({ frame: dalle(seul < 1 ? Math.min(1, Math.floor(etendue(g.k) * 5)) : g.k >= PORTE ? PLEINE : Math.floor(etendue(g.k) / etendue(PORTE) * PLEINE), !tient(g.n - 1) && g.x > P.bande.x0 + 20, !tient(g.n + 1)), x: g.x, y: y + 1 });
     }
     w.extraSprites.push(...this.sprites);
   }

@@ -46,7 +46,7 @@ export const PASSAGE = quad(P.plaine.x - P.plaine.demi, P.plaine.seuil, P.plaine
 export const PORTE: RoomDef = {
   id: 'porte',
   art: { id: 'porte', w: P.w, h: P.h, albedo: 'art/rooms/porte.albedo.png', geo: 'art/rooms/porte.geo.png', mat: 'art/rooms/porte.mat.png', sun: 'art/rooms/porte.sun.png', layers: COUCHES },
-  screens: [{ id: 'mur', y: MUR, x0: P.plaine.x + P.plaine.demi + 8, x1: P.w - 8, z0: 0, z1: P.haut }, { id: 'jour', y: MUR + 1, x0: P.ville.x - 40, x1: P.ville.x + 40, z0: P.ville.jour.z0, z1: P.ville.jour.z1 }],
+  screens: [{ id: 'mur', y: MUR, x0: P.plaine.x + P.plaine.demi, x1: P.w - 8, z0: 0, z1: P.haut }, { id: 'jour', y: MUR + 1, x0: P.ville.x - 40, x1: P.ville.x + 40, z0: P.ville.jour.z0, z1: P.ville.jour.z1 }],
   occluders: [],
   solids: [
     quad(0, 0, P.plaine.x - P.plaine.demi, MUR + 4), quad(P.plaine.x + P.plaine.demi, 0, P.w, MUR + 5), quad(0, 0, P.w, P.plaine.seuil),

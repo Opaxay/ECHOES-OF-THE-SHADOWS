@@ -55,6 +55,7 @@ export class Raccords {
     if (vu !== now.d) {
       if (avant ? avant !== apres && !LIBRE.test(now.nom) : !(LIBRE.test(was.nom) || REDRESSE.test(was.nom)) || !(LIBRE.test(now.nom) || PORTE[now.nom] || DEBOUT.test(now.nom))) return out;
       if (va && allait && BACK[vu] === now.d && o.elan(vu) > 20) met('frein', vu); tourne(vu, now.d, avant);
+      if (va && was.nom === 'idle' && BACK[vu] !== now.d) met('depart');
     } else if (r?.tour && LIBRE.test(was.nom) && LIBRE.test(now.nom)) out.push(...this.file); else if (r?.tour && avant !== apres && (PORTE[now.nom] || LIBRE.test(now.nom))) out.push(r);
     if (now.nom === 'idle' && allait) { met(o.lance && o.course ? 'derape' : 'arret'); const fin = out.at(-1); if (fin && !fin.tour && !o.lance) fin.t = COURT; }
     if (out.length && avant === apres) return out;
