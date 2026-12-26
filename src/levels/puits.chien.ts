@@ -40,6 +40,8 @@ const ENTIERS = new Set(['leve', 'se_dresse', 'assied', 's_allonge', 'se_couche'
 const REVIENT = [1.06, 2.4] as const;
 /** On est parti : il gronde encore ce temps-là, s, avant de se calmer. */
 const GRONDE = .5;
+/** Vitesse de ses yeux d'une chose à l'autre, px/s : de la balle entre ses pattes au haut du mur, le museau y sautait en une image. */
+const COUP_OEIL = 420;
 /** De plus près, il recule de quelques pas plutôt que de faire deux demi-tours. */
 const RECUL = 24;
 const serre = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -128,6 +130,10 @@ export class Chien extends Pattes {
   private hasard() { this.graine = (this.graine * 16807) % 2147483647; return this.graine / 2147483647; }
   private va(e: EtatChien) { if (this.etat === e) return; this.etat = e; this.t = 0; this.geste = null; this.calme = 0; }
   update(dt: number, r: Regards) {
+    const p = this.p, de = p.lookAt; this.vivre(dt, r); const a = p.lookAt; if (!de || !a) return;
+    const k = Math.min(1, COUP_OEIL * dt / Math.max(.01, Math.hypot(a.x - de.x, a.z - de.z))); p.lookAt = { x: de.x + (a.x - de.x) * k, z: de.z + (a.z - de.z) * k };
+  }
+  private vivre(dt: number, r: Regards) {
     const p = this.p; this.t += dt; p.lookAt = undefined;
     // pendant un souvenir, le présent s'efface devant ce qu'il a été
     p.alpha = vers(p.alpha, this.w.inEcho ? .16 : 1, dt * 1.6);
