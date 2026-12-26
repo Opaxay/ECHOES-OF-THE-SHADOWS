@@ -83,7 +83,8 @@ const ACTS: Record<string, Act> = {
   fly: { n: 8, fps: 14, loop: true, events: { 1: 'wings' }, pose: VOL },
   plane: { n: 8, fps: 15, pose: seq(VOL(0), PLANE) },
   land: { n: 17, fps: 15, events: { 4: 'wings', [TOUCHE]: 'land' }, pose: seq({ ...FLY, flap: 11, sweep: 6, fan: .8, pitch: -4 }, LAND) },
-  pince: { n: 15, fps: 14, events: { [Math.round(T.pince * 14)]: 'prise' }, pose: seq(PERCH, [[2, { hpitch: 20, z: 5 }], [4, { ...BAS, open: .7 }], [5, {}, 'hold'], [Math.round(T.pince * 14), { open: 0, hpitch: 58 }, 'in'], [8, { hpitch: 54 }], [11, { ...PERCH, hpitch: -6, z: 5.6 }], [14, PERCH]]) },
+  // il se penche, ouvre, ferme, tient bon ; il éprouve le poids en se reculant sur ses pattes, puis seulement il relève la tête
+  pince: { n: 20, fps: 14, events: { [Math.round(T.pince * 14)]: 'prise' }, pose: seq(PERCH, [[2, { hpitch: 20, z: 5 }], [4, { ...BAS, open: .7 }], [5, {}, 'hold'], [Math.round(T.pince * 14), { open: 0, hpitch: 58 }, 'in'], [8, {}, 'hold'], [10, { hpitch: 44, y: -.4, pitch: 4, hz: .6, tail: 14 }], [11, {}, 'hold'], [14, { hpitch: 18, y: -.8, z: 4.8, pitch: -20, hy: 3.6, hz: 2.2, tail: 20 }, 'out'], [16, { hpitch: -4, y: -.2, z: 5.5, pitch: -26 }], [19, PERCH]]) },
   drop: { n: 14, fps: 11, events: { [Math.round(T.lache * 11)]: 'lache' }, pose: seq(PERCH, [[3, { hpitch: 40, hy: 3.8, hz: 1.4, pitch: -16, z: 4.4 }], [5, { hpitch: 50, hz: .6 }], [6, { open: .8, hpitch: 44 }, 'out'], [8, { open: 0, hpitch: 30, hz: 1.4, hroll: 16 }], [11, { ...PERCH, hroll: 14 }], [13, PERCH]]) },
 };
 const YAW: Record<string, number> = { e: 68, w: -68 };
