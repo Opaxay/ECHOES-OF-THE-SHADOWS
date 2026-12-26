@@ -10,7 +10,7 @@ import { Painter, hex, noise } from '../paint/kit';
 import { M as DECOR } from '../rooms/dortoir.pinceaux';
 import { patchwork } from '../rooms/dortoir.nef';
 import { type HeroPose, HeroSim, M as MAT, NU, REST, type Rig, buildHero, pinAt, rig } from './hero';
-import { YAW, seq } from './hero_clips';
+import { YAW, attendNu, breath, repris, seq } from './hero_clips';
 import { type Bone, type V, add, at, clamp, cross, deg, dir, dot, keys, len, lerp, mad, mix, norm, smooth, sub, TAU, type Ease } from './math';
 import { type CMat, Mesh } from './mesh';
 import { type Capsule, Cloth, breeze } from './cloth';
@@ -109,18 +109,23 @@ class Dormeur extends HeroSim {
     const rien = () => [0, 0, 0] as V, sd = dir(r.chest, [0, 0, 1]);
     this.tails.forEach((c, k) => { for (let j = 0; j < 3; j++) c.pin(0, j, mad(this.noeud(r, k, o.noeud), sd, -(j - 1) * .8)); c.step(dt, this.t, { gravity: lerp(300, 120, o.air), drag: lerp(5, 7, o.air), wind: o.air > .5 ? breeze([26 * .8, -9, 0], 11, 3, k * 1.3 + 1) : rien, ground: [0, 0, 0], friction: .5 }, [{ a: at(r.hip, [0, 0, 0]), b: at(r.chest, [0, 0, 7]), ra: 4.4, rb: 4.7 }, { a: at(r.head, [0, 0, 2]), b: at(r.head, [0, 0, 5]), ra: 4.4, rb: 4.4 }, ...(!o.bras ? [{ a: r.shR, b: r.elR, ra: 2.2, rb: 1.9 }, { a: r.elR, b: r.haR, ra: 1.9, rb: 1.6 }] : [])]); matelas(c, .97); pose(c, o.bras ? null : this.laine, dt); });
   }
+  /** Debout, cape et écharpe finissent là où l'attente les prend : la cape retombe par-dessus ses bras. `reste` secondes avant d'y être, sur `sur`. */
+  private rejoint(d: V, reste: number, sur: number, dt: number) {
+    const but = repris(attendNu(), 's', 0), k = Math.min(1, 2 * dt / (reste + dt)) * smooth(0, .5, 1 - reste / sur);
+    for (const [c, b] of [[this.cape, but.cape], ...this.tails.map((c, i) => [c, but.tails[i]!])] as [Cloth, Cloth][]) for (let i = 0; i < c.p.length; i++) c.p[i]! += (b.p[i]! + d[i % 3]! - c.p[i]!) * k;
+  }
   avance(p: Pose, dt: number, o: Couvre) {
     const r = squelette(p), caps = this.caps(r), rien = () => [0, 0, 0] as V, leger = breeze([0, 0, 0], 5 * o.air, 3); this.t += dt;
     for (let j = 0; j < NU; j++) this.cape.pin(0, j, add(pinAt(rig(p, YAW.s), p, j), [p.px, p.py, 0]));
-    this.cape.step(dt, this.t, { gravity: 230, drag: 6, wind: leger, ground: [0, 0, 0], friction: .3, grip: o.colle }, caps); matelas(this.cape, .985);
-    this.echarpe(r, dt, o);
+    this.cape.step(dt, this.t, { gravity: 230, drag: 6, wind: leger, ground: [0, 0, 0], friction: .3, grip: o.colle }, o.attend ? caps.slice(0, 6) : caps); matelas(this.cape, .985);
+    this.echarpe(r, dt, o); if (o.attend) this.rejoint([p.px, p.py, 0], ...o.attend, dt);
     const pieds: Capsule[] = [r.footR, r.footL].map(f => ({ a: at(f, [0, -.6, 1]), b: at(f, [0, 2.6, 1]), ra: 1.8, rb: 1.6 })), air = o.souffle ?? 0, sous: Capsule[] = [...caps.slice(0, o.bras ? 10 : 6).map((c, i) => ({ ...c, ra: c.ra + .9, rb: c.rb + .9 + (i ? 0 : air) })), { a: at(r.chest, [-3.4, .6, 8.4]), b: at(r.chest, [3.4, .6, 8.4]), ra: 3.6 + air, rb: 3.6 + air }, ...pieds, ...o.pli];
     const W = this.laine; W.borde(o.debourre); const [a, b] = [o.tient(r, 0), o.tient(r, 1)]; W.tire(a, b);
     W.step(dt, this.t, { gravity: 210, drag: 6, wind: rien, ground: [0, 0, 0], friction: .6, grip: .3 }, sous); matelas(W, .72);
     return r;
   }
 }
-interface Couvre { /** 0 bordée .. 1 libre */ debourre: number; /** où sont les deux coins de l'ourlet, s'il les tient */ tient: (r: Rig, k: 0 | 1) => V | null; /** l'air remue de nouveau ses étoffes, une fois debout */ air: number; /** couché, la cape reste refermée sur lui */ colle: number; /** les bras passent par-dessous */ bras: boolean; pli: Capsule[]; /** le noeud de l'écharpe : 0 sous le menton .. 1 dans la nuque */ noeud: number; /** ce que l'air soulève de sa poitrine, en px */ souffle?: number }
+interface Couvre { /** 0 bordée .. 1 libre */ debourre: number; /** où sont les deux coins de l'ourlet, s'il les tient */ tient: (r: Rig, k: 0 | 1) => V | null; /** l'air remue de nouveau ses étoffes, une fois debout */ air: number; /** couché, la cape reste refermée sur lui */ colle: number; /** les bras passent par-dessous */ bras: boolean; pli: Capsule[]; /** le noeud de l'écharpe : 0 sous le menton .. 1 dans la nuque */ noeud: number; /** debout : secondes avant que l'attente le prenne, et sur combien ses étoffes la rejoignent */ attend?: [number, number]; /** ce que l'air soulève de sa poitrine, en px */ souffle?: number }
 
 /** Le drap nu, là où la laine l'a découvert : peint comme le décor, au même tramage. */
 const AX = 34, AY = 35, drap = ((): Frame => {
@@ -167,7 +172,7 @@ const LEVE: Cle[] = [
   [64, { nyaw: 0, npitch: 10, ry: 13, rz: H + 10.6, ly: 13, lz: H + 10.6, lean: 26, fry: 11, fly: 11, frp: -40, flp: -40 }, 'in'], [66, { ry: 9, rz: H + 6, ly: 9, lz: H + 6, lean: 16 }],
   [69, { ...AU_BORD, ryaw: 40, py: -11, px: -1, frz: H + 2, flz: H + 2, fry: 9.6, fly: 9.6, frp: -20, flp: -20 }], [73, { ...AU_BORD, npitch: 18 }], [75, { frz: 5.4, flz: 4.6, fry: 6.8, fly: 7.8 }], [77, { frz: 4.6, flz: 5.2, fry: 7.6, fly: 7 }], [79, { npitch: 8 }],
   // les pieds trouvent le sol, le poids passe dessus ; un petit pas
-  [82, { py: 4, hz: 12.4, hy: -1.4, lean: 22, npitch: 6, frz: 0, flz: 0, frp: 0, flp: 0, fry: .4, fly: -.6, rx: -5.4, ry: -1, rz: 12, lx: 5.4, ly: -1, lz: 12 }, 'in'], [84, { hz: 13.6, lean: 9, hy: 0 }], [86, { ...REST, py: 9, px: 2, fry: 4.4, fly: -5, frz: .6, flp: 20, hz: 13.8, lean: 7 }], [88, { py: 14, fry: -.6, frz: 0, fly: -1.4, flz: 1.6, flp: 8 }], [90, { ...REST, py: 14 }], [99, {}],
+  [82, { py: 4, hz: 12.4, hy: -1.4, lean: 22, npitch: 6, frz: 0, flz: 0, frp: 0, flp: 0, fry: .4, fly: -.6, rx: -5.4, ry: -1, rz: 12, lx: 5.4, ly: -1, lz: 12 }, 'in'], [84, { hz: 13.6, lean: 9, hy: 0 }], [86, { ...REST, py: 9, px: 2, fry: 4.4, fly: -5, frz: .6, flp: 20, hz: 13.8, lean: 7 }], [88, { py: 14, fry: -.6, frz: 0, fly: -1.4, flz: 1.6, flp: 8 }], [90, { ...REST, py: 14 }], [99, breath(0, REST)],
 ];
 const lever = keys<Pose>(COUCHE, [[0, {}], ...LEVE]);
 function* reveil() {
@@ -175,7 +180,7 @@ function* reveil() {
   for (let i = 0; i < N; i++) {
     yield { s, r }; if (i < N - 1) for (let q = 0; q < HZ / FPS; q++) {
       const f = i + q * FPS / HZ, tient = f > 39 && f < 64.3;
-      r = s.avance(lever(f), 1 / HZ, { debourre: smooth(39, 47, f) * .55 + smooth(61.5, 64, f) * .45, air: smooth(82, 88, f), colle: .92 * (1 - smooth(64, 74, f)), noeud: smooth(41, 52, f) * .8 + smooth(64, 74, f) * .2, bras: f > 39, tient: (g, k) => (tient ? (k ? g.haL : g.haR) : null), pli: f > 62 ? BOUCHON.map(([a, b, q]) => ({ a, b, ra: q * smooth(62, 67, f), rb: q * .8 * smooth(62, 67, f) })) : [] });
+      r = s.avance(lever(f), 1 / HZ, { debourre: smooth(39, 47, f) * .55 + smooth(61.5, 64, f) * .45, air: smooth(82, 88, f), colle: .92 * (1 - smooth(64, 74, f)), noeud: smooth(41, 52, f) * .8 + smooth(64, 74, f) * .2, bras: f > 39, attend: f > 84 ? [(N - 1 - f) / FPS, (N - 1 - 84) / FPS] : undefined, tient: (g, k) => (tient ? (k ? g.haL : g.haR) : null), pli: f > 62 ? BOUCHON.map(([a, b, q]) => ({ a, b, ra: q * smooth(62, 67, f), rb: q * .8 * smooth(62, 67, f) })) : [] });
     }
   }
 }
