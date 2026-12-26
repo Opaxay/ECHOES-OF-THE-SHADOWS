@@ -36,13 +36,15 @@ export function refus(r: Regie): EchoScene {
       const fer: DrawSprite = { frame: FER, x: X.barreaux + ECART, y: MUR + 1, z: 0, alpha: 0 }, echelle: DrawSprite = { frame: echelleA(HAUT - 1), x: T.x, y: MUR + .5, z: HAUT - 1, alpha: 0 }, fil: DrawSprite = { frame: corde(BOUT), x: T.x - 2, y: MUR + .5, z: BOUT, alpha: 0 }; w.extraSprites.push(echelle, fil, fer);
       /** ses pieds à cette hauteur ; la corde va de sa main au premier barreau */
       const hisse = (z: number, main: number) => { echelle.z = Math.round(z); echelle.frame = echelleA(z); echelle.alpha = z < HAUT - 1 ? .9 : 0; fil.z = Math.round(main); fil.frame = corde(main); fil.alpha = z > main + 1 ? .9 : 0; };
+      /** le râtelier d'aujourd'hui est juste devant : on voit au travers le temps du souvenir */
+      const devant = w.objects.find(o => o.model === 'ratelier'), voile = (k: number) => { if (devant) devant.trame = k ? 1.6 * k : undefined; };
       r.musique('echo', 1.2); w.camera.focus = { x: 872, y: MUR };
       try {
         const homme = qui('homme', { kind: 'souffrant', x: X.homme, z: G.couche.z - 7, anim: 'bras_sur_yeux', facing: 1 }), lampe = qui('lampe', { kind: 'lampe', x: X.lampe - LAMPE, anim: 'posee', facing: 1 }), elle = qui('elle', { kind: 'voisin', x: X.elle, anim: 'de_cote', facing: -1, forme: 10 });
         const maitre = qui('maitre', { kind: 'geant', x: X.maitre, anim: 'envoie', facing: -1, forme: 1 }), lui = qui('petit', { kind: 'garcon', x: X.petit, anim: 'tient_cloche', facing: -1, ...petit(3, 'mains') });
-        const tous = [homme, lampe, elle, maitre, lui]; yield* pendant(1.2, k => { for (const q of tous) q.alpha = k; fer.alpha = k; fil.alpha = .9 * k; r.couche(1 - k); }); yield .7;
+        const tous = [homme, lampe, elle, maitre, lui]; yield* pendant(1.2, k => { for (const q of tous) q.alpha = k; fer.alpha = k; fil.alpha = .9 * k; r.couche(1 - k); voile(k); }); yield .7;
         // il lève la cloche au-dessus de la flamme ; derrière la grille, la main qui montrait se retire
-        joue(lui, 'hesite'); son('boy_breath', lui.x, .5, 1, [1]); yield 1.2; joue(maitre, 'appuie'); maitre.allure = .8; yield 2.1; son('boy_breath', lui.x, .7, 1, [2]); lui.lookAt = undefined; yield 3.3; son('sufferer_breath', homme.x, .5, 1, [1]); joue(homme, 'detourne'); yield .8;
+        joue(lui, 'hesite'); son('boy_breath', lui.x, .5, 1, [1]); yield 1.2; joue(maitre, 'appuie'); maitre.allure = .8; yield 2.1; son('boy_breath', lui.x, 1, 1, [2]); lui.lookAt = undefined; yield 3.3; son('sufferer_breath', homme.x, .5, 1, [1]); joue(homme, 'detourne'); yield .8;
         // il regarde la flamme, puis le vieil homme, puis elle
         lui.lookAt = { x: homme.x + 21, z: 16 }; yield 1.4; joue(lui, 'tient_cloche', 0, 1); lui.lookAt = { x: X.elle + 14, z: 42 }; yield .9;
         // il va vers elle, tout doucement : la flamme est derrière lui
@@ -57,17 +59,17 @@ export function refus(r: Regie): EchoScene {
         lui.lookAt = { x: T.x + 20, z: T.z0 }; yield .6; const pied = T.x - 8; joue(lui, 'marche', 0, pied > lui.x ? 1 : -1); while (Math.abs(pied - lui.x) > .4) { lui.x += Math.sign(pied - lui.x) * Math.min(.4, Math.abs(pied - lui.x)); yield 0; }
         // il tire la corde à deux fois : l'échelle descend
         lui.lookAt = undefined; joue(lui, 'tire_corde', 0, 1); const main = () => Math.min(BOUT, attache(lui, 'main')!.z - 3); yield .7;
-        son('step_wood', T.x, .4, .8); yield* pendant(.45, k => { hisse(HAUT - 1 - 24 * k * (2 - k), main()); }); yield* pendant(.45, () => { hisse(HAUT - 25, main()); });
+        son('step_wood', T.x, .9, .8); yield* pendant(.45, k => { hisse(HAUT - 1 - 24 * k * (2 - k), main()); }); yield* pendant(.45, () => { hisse(HAUT - 25, main()); });
         // au second coup elle vient toute seule, jusqu'au sol
-        son('step_wood', T.x, .4, .7); yield* pendant(.55, k => { hisse((HAUT - 25) * (1 - k * k), main()); }); son('knock', T.x, .5, .9); yield .4;
+        son('step_wood', T.x, .9, .7); yield* pendant(.55, k => { hisse((HAUT - 25) * (1 - k * k), main()); }); son('knock', T.x, .5, .9); yield .4;
         joue(lui, 'grimpe', 0, 1); lui.allure = 1.7; const monte = PUPPET_ANIMS.garcon.grimpe!.monte! * LUI.scale * 1.7 * PAS; for (let n = 0; lui.z < T.z0 + 4; n++) { lui.z += monte; if (n % 26 === 18) son('step_wood', T.x, .35, 1.2); lui.alpha = Math.min(1, (T.z0 + 4 - lui.z) / 14); yield 0; } w.removePuppet('refus_petit');
         // et de là-haut il la remonte, à bout de bras, par trois fois
-        yield .35; for (const [de, a] of [[0, 27], [27, 56], [56, HAUT - 1]] as const) { son('step_wood', T.x, .35, 1); yield* pendant(.34, k => { hisse(de + (a - de) * k * (2 - k), HAUT); }); yield .16; }
+        yield .35; for (const [de, a] of [[0, 27], [27, 56], [56, HAUT - 1]] as const) { son('step_wood', T.x, .7, 1); yield* pendant(.34, k => { hisse(de + (a - de) * k * (2 - k), HAUT); }); yield .16; }
         // personne ne court après lui. Contre les barreaux, une cloche s'appuie
         maitre.allure = 1; joue(maitre, 'appuie', 1.4); yield 1.2; son('bell', X.barreaux, .3, .7); yield .42; son('bell', X.barreaux, .1, 2.1); yield 1.8;
-        yield* pendant(1.6, k => { for (const q of [homme, elle, maitre]) q.alpha = 1 - k; fer.alpha = 1 - k; }); yield .8; yield* pendant(1.4, k => { lampe.alpha = laissee.alpha = 1 - k; r.couche(k); });
+        yield* pendant(1.6, k => { for (const q of [homme, elle, maitre]) q.alpha = 1 - k; fer.alpha = 1 - k; }); yield .8; yield* pendant(1.4, k => { lampe.alpha = laissee.alpha = 1 - k; r.couche(k); voile(1 - k); });
       } finally {
-        for (const id of ['homme', 'lampe', 'elle', 'maitre', 'petit', 'cloche']) w.removePuppet('refus_' + id); w.extraSprites = w.extraSprites.filter(d => d !== fer && d !== echelle && d !== fil); r.couche(1); w.camera.focus = null; r.silence(null, 1.5); r.musique('lampes', 3);
+        for (const id of ['homme', 'lampe', 'elle', 'maitre', 'petit', 'cloche']) w.removePuppet('refus_' + id); w.extraSprites = w.extraSprites.filter(d => d !== fer && d !== echelle && d !== fil); r.couche(1); voile(0); w.camera.focus = null; r.silence(null, 1.5); r.musique('lampes', 3);
       }
     },
   };

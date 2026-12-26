@@ -59,7 +59,7 @@ export class Plume {
   trait(a: P, b: P) { this.c.trait(this.X(a), this.Y(a), this.X(b), this.Y(b)); }
   ligne(pts: P[]) { for (let i = 1; i < pts.length; i++) this.trait(pts[i - 1]!, pts[i]!); }
   point(a: P) { this.c.pixel(Math.floor(this.X(a)), Math.floor(this.Y(a))); }
-  ajour(a: P, v = 255) { this.c.ajour(this.X(a), this.Y(a), v); }
+  ajour(a: P, v = 255, or = 0) { this.c.ajour(this.X(a), this.Y(a), v, or); }
   /** un grand jour rectangulaire découpé dans une pièce déjà peinte : `f` rend sa clarté 0..255, (u, v) de 0 à 1 depuis le coin `a` */
   jour(a: P, b: P, f: (u: number, v: number) => number) {
     const x0 = Math.round(Math.min(this.X(a), this.X(b))), x1 = Math.round(Math.max(this.X(a), this.X(b))), y0 = Math.round(Math.min(this.Y(a), this.Y(b))), y1 = Math.round(Math.max(this.Y(a), this.Y(b)));

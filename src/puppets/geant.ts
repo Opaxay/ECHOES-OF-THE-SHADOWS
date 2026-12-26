@@ -29,7 +29,7 @@ function rang([x, y]: [number, number]) { return y === 6 ? x : y > 3 && x > 4 &&
 function cloche(pl: Plume, o: P, a: number, grave: number, lisere: number) {
   const h = (x: number, y: number) => dans(o, a, x, y); pl.plein([...PROFIL.map((w, z) => h(w, z)), ...PROFIL.map((w, z) => h(-w, z)).reverse()], lisere);
   pl.galon(h(-10, 3), h(10, 3), 2, 200); pl.galon(h(-7, 19), h(7, 19), 2, 130); pl.ajour(h(0, 25.4), 235);
-  const n = Math.round(borne(grave) * TRAITS.length); for (let i = 0; i < n; i++) { const [x, y] = TRAITS[i]!; for (const d of [0.25, 0.75]) for (const e of [0.25, 0.75]) pl.ajour(h(x - 6.5 + d, 17.6 - y - e)); }
+  const n = Math.round(borne(grave) * TRAITS.length); for (let i = 0; i < n; i++) { const [x, y] = TRAITS[i]!; for (const d of [0.25, 0.75]) for (const e of [0.25, 0.75]) pl.ajour(h(x - 6.5 + d, 17.6 - y - e), 255, .5); }
 }
 /** Où en est la pointe quand `grave` (0..1) du dessin est fait : en px autour du milieu de l'oiseau, vers l'avant et vers le haut. */
 export const pointe = (grave: number): P => { const [x, y] = TRAITS[Math.min(TRAITS.length - 1, Math.floor(borne(grave) * TRAITS.length))]!; return p(x - 6, 4 - y); };
@@ -86,7 +86,7 @@ const anims: Record<string, Anim> = {
   s_assoit: cles(2, false, [[0, {}], [0.4, { bust: 24, dos: 25, bx: 0 }], [1.3, { by: 17, bx: -8, bust: 22, f1x: 7, f2x: 3 }, 'choc'], [1.9, { ...ASSIS, bust: 7 }]], { evts: [{ t: 1.3, nom: 'assis' }] }),
   assis: cles(6, true, [[0, ASSIS], [2.4, { tete: 12, bust: 8 }], [4.4, { tete: 8, dos: 28.5 }]]),
   // penché sur ce qui dort, une main posée dessus (`lookAt`) ; et peu à peu sa cloche s'incline, il dort aussi
-  veille: cles(8, false, [[0, { ...ASSIS, c1: 0, vise: 1, vx: -4, vy: 9, a1: 120, o1: 0.4 }], [1, { c1: 1, vx: -1, vy: 4, bust: 20 }], [1.5, { vx: 0, vy: 0, bust: 25, dos: 32, tete: 20, a1: 108, o1: 0.5 }], [2.1, { o1: 0.25 }], [3.4, { tete: 34, bust: 27 }], [3.7, { tete: 32 }], [6, { tete: 37, bust: 28 }], [8, { c1: 1, vise: 1, vx: 0, vy: 0, tete: 35, bust: 27 }]], { reprise: 3.7 }),
+  veille: cles(8, false, [[0, { ...ASSIS, c1: 0, c2: 0, t2x: 5, t2y: 18.5, a2: 120, vise: 1, vx: -4, vy: 9, a1: 120, o1: 0.4 }], [0.5, { c2: 1 }], [1, { c1: 1, vx: -1, vy: 4, bust: 20 }], [1.5, { vx: 0, vy: 0, bust: 25, dos: 32, tete: 20, a1: 108, o1: 0.5 }], [2.1, { o1: 0.25 }], [3.4, { tete: 34, bust: 27 }], [3.7, { tete: 32 }], [6, { tete: 37, bust: 28 }], [8, { c1: 1, c2: 1, vise: 1, vx: 0, vy: 0, tete: 35, bust: 27 }]], { reprise: 3.7 }),
   // à deux mains, il la soulève bien droit, puis la descend sur ses genoux : dessous il y avait un homme
   ote_cloche: cles(3.4, false, [[0, { ...ASSIS, tient: 0, cl: 1, clx: 16, cly: 60, cla: 9 }], [0.8, { tient: 1 }], [1, { cl: 1, dos: 27, tete: 9 }], [1.9, { cl: 0, clx: 16, cly: 61, cla: 10, dos: 20 }], [3, { clx: 13, cly: 20, cla: 6, dos: 27 }], [3.3, { tete: 26, cou: 22, tient: 1 }]], { evts: [{ t: 1, nom: 'leve' }, { t: 3, nom: 'genoux' }] }),
   assis_nu: cles(6, true, [[0, { ...ASSIS, ...NU }], [1.6, { tete: 30 }], [3.4, { tete: 24, bust: 8 }], [4.8, { tete: 27, cla: 5 }]]),

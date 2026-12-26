@@ -40,19 +40,19 @@ export function voeu(portee: () => number, musique: (id: MusicId, fondu: number)
         attend = false; joue(ancien, 'couvre_flamme'); musique('silence', 2.5); yield 1;
         suit = false; joue(garcon, 'tend_main'); w.audio.sfx('boy_breath', { x: garcon.x, y: MUR, gain: .7, takes: [1, 2] });
         // la cloche descend sur la flamme
-        yield () => ancien.animTime > 4.2; son('blow_out', ancien.x - CONTACT.flamme, .5); joue(garcon, 'debout'); yield .9;
+        yield () => ancien.animTime > 4.2; son('blow_out', ancien.x - CONTACT.flamme, .5); joue(garcon, 'debout'); yield .6;
         // elle ne s'éteint pas : elle s'en va. Et lui, il est toujours là.
         ombre.facing = -1; joue(ombre, 'marche'); ombre.allure = LENT; w.run(pendant(2.2, k => { ombre.alpha = .5 * (1 - k * k); })); const v = (PUPPET_ANIMS.garcon.marche!.vitesse ?? 20) * ELLE * LENT; yield* pendant(1.3, () => { ombre.x -= v * PAS; });
-        for (const q of siens) q.lookAt = undefined; joue(pere, 'ote_chapeau'); yield* pendant(.9, () => { ombre.x -= v * PAS; }); w.removePuppet('voeu_ombre'); joue(mere, 'debout'); yield .8;
+        for (const q of siens) q.lookAt = undefined; joue(pere, 'ote_chapeau'); yield* pendant(.9, () => { ombre.x -= v * PAS; }); w.removePuppet('voeu_ombre'); joue(mere, 'debout'); yield .5;
         // alors seulement on se retourne, et c'est pour ça
         garcon.lookAt = undefined; joue(garcon, 'baisse_tete'); mere.facing = 1; mere.lookAt = { x: X.garcon, z: 28 }; son('mother_breath', mere.x, .5); yield .5;
         // sa cloche descend au bout d'une corde
         cloche.alpha = 1; son('chain', X.garcon, .2, 1.5);
         const tete = 20, haut = 105; w.run((function* (): Script { yield .9; yield* va(mere, X.garcon - 15); joue(mere, 'debout'); })());
-        yield* pendant(2.4, k => { cloche.z = Math.round(haut + (tete - haut) * k * (2 - k)); }); cloche.forme = CORDE.forme; w.run(pendant(1.3, k => { cloche.z = Math.round(tete + (haut - tete) * k * k); })); garcon.forme = petit(1, 'tete').forme; son('bell', X.garcon, .25, 1.6); joue(garcon, 'debout', 1); yield .4;
-        joue(mere, 'caresse'); mere.lookAt = { x: X.garcon - 2, z: tete + 12 }; yield 3.2; son('mother_breath', mere.x, .7, .9); yield 1.5;
+        yield* pendant(2.4, k => { cloche.z = haut + (tete - haut) * k * (2 - k); }); cloche.forme = CORDE.forme; w.run(pendant(1.8, k => { cloche.z = tete + (haut - tete) * k * k; })); garcon.forme = petit(1, 'tete').forme; son('bell', X.garcon, .25, 1.6); joue(garcon, 'debout', 1); yield .4;
+        joue(mere, 'caresse'); mere.lookAt = { x: X.garcon - 2, z: tete + 12 }; yield 3.2; son('mother_breath', mere.x, .7, .9); yield .9;
         yield* pendant(1.2, k => { for (const q of [ancien, garcon, ...siens]) q.alpha = 1 - k; }); for (const id of ['ancien', 'garcon', 'cloche', 'pere', 'mere']) w.removePuppet('voeu_' + id);
-        yield .3; yield* border(w, qui, son);
+        yield .1; yield* border(w, qui, son);
       } finally { attend = suit = false; w.camera.focus = null; musique('dortoir', 3); }
     },
   };
@@ -74,6 +74,6 @@ function* border(w: World, qui: Qui, son: (id: SfxId, x: number, gain?: number, 
   while (fait < 1) { const k = grave(lui.animTime), v = pointe(fait); vise.x = o.x - v.u; vise.z = o.z + v.v; if (k > .5 !== crie) { crie = !crie; if (crie) son('craie', o.x, .3, 1.35); } fait = Math.min(1, fait + k * PAS / 4); maitre.forme = fait; yield 0; }
   lui.lookAt = undefined; joue(lui, 'lit_s_endort'); w.run((function* (): Script { yield 3.4; joue(lui, 'lit_dort'); son('boy_breath', lui.x, .4, .9); })()); yield 2.8;
   // il la remet : maintenant elle est à lui seul
-  joue(maitre, 'remet_cloche'); yield 2.4; son('helm_on', maitre.x, .6, .7); son('bell', maitre.x, .16, 2.1); yield .8; joue(maitre, 'veille'); maitre.lookAt = { x: LIT.x + 4, z: LIT.z + 9 }; yield 2.6;
+  joue(maitre, 'remet_cloche'); yield 2.4; son('helm_on', maitre.x, .6, .7); son('bell', maitre.x, .16, 2.1); yield .8; joue(maitre, 'veille'); maitre.lookAt = { x: LIT.x + 4, z: LIT.z + 9 }; yield 2.2;
   yield* pendant(1.6, k => { for (const q of tous) q.alpha = 1 - k; });
 }
