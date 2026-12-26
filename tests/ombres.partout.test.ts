@@ -1,6 +1,6 @@
 /** L'encre hors des marionnettes : une image fixe qui sourd du sol, une forme pleine qui coule dans une autre, une ombre qui remonte au mur. Rien ne saute, rien ne compte avant d'être là. */
 import { describe, expect, it } from 'vitest';
-import type { Frame } from '../src/core/types';
+import type { Frame, Puppet } from '../src/core/types';
 import { gens } from '../src/art/rangs';
 import { MODELS } from '../src/art/models/index';
 import { createInput } from '../src/input/input';
@@ -10,7 +10,7 @@ import { COULISSES_GEO as CO } from '../src/levels/coulisses.room';
 import dessous from '../src/levels/dessous';
 import { DESSOUS } from '../src/levels/dessous.room';
 import { dalle, PLEINE } from '../src/levels/grenier.dessins';
-import { Coulee, coulerImage } from '../src/puppets';
+import { Coulee, coulerImage, peindre, updatePuppet } from '../src/puppets';
 import { createWorld } from '../src/world/index';
 import { quietAudio } from '../src/world/quiet';
 import { remonter } from '../src/world/remonte';
@@ -44,6 +44,12 @@ describe('l\'encre partout', { timeout: 60_000 }, () => {
   it('l\'ombre qui porte : l\'encre court jusqu\'au bout, et son bord s\'allume derrière elle', () => {
     const clair = (p: number) => { const { data, w } = dalle(PLEINE, true, true, p).surface.albedo; let n = 0, y = -1; for (let i = 0; i < data.length; i += 4) if (data[i + 3] && data[i]! > 100) { n++; y = Math.floor(i / 4 / w); } return { n, y }; };
     expect(clair(0).n).toBeLessThan(14); let y = 0; for (let k = 1; k <= 9; k++) { const c = clair(k / 9); expect(c.y).toBeGreaterThanOrEqual(y - 1); y = c.y; } expect(dalle(PLEINE, true, true, 1)).toBe(dalle(PLEINE, true, true)); expect(peints(dalle(PLEINE, true, true, .4))).toEqual(peints(dalle(PLEINE, true, true)));
+  });
+  it('une ombre couchée dans l\'herbe part des pieds, comme le corps qui la fait, et s\'y retire', () => {
+    const p: Puppet = { kind: 'mere', anim: 'bras_leve', x: 300, z: 0, screenId: '', scale: 1.3, facing: 1, animTime: 0, alpha: 0, eyes: 0, dread: 0, floor: { y: 90, dx: -150, dy: 92 }, coule: 'sol' }, out = new Uint8ClampedArray(480 * 270 * 4);
+    const loin = () => { updatePuppet(p, 1 / 60); peindre({ cam: { x: 0, y: 0 }, time: 0, screens: [], puppets: [p] }, out); let y0 = 999, y1 = -1; for (let i = 0; i < 480 * 270; i++) if (out[i * 4]! > 60) { const y = Math.floor(i / 480); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [y0, y1] as const; };
+    loin(); const l: (readonly [number, number])[] = []; for (let i = 1; i <= 60; i++) { p.alpha = i / 60; l.push(loin()); } const bout = l.at(-1)![1], vues = l.filter(q => q[1] >= 0); expect(bout).toBeGreaterThan(140); expect(vues[0]![0]).toBeLessThan(105); expect(vues[0]![1]).toBeLessThan(bout - 30); expect(vues.every(q => q[0] < 105)).toBe(true);
+    for (let i = 59; i > 4; i--) { p.alpha = i / 60; const q = loin(); if (q[1] >= 0) expect(q[0]).toBeLessThan(105); }
   });
   it('au dessous : de l\'ombre du bois à la sienne, aucune image ne saute', () => {
     const S = DESSOUS.spawn, l: Set<string>[] = []; let vues = new Set<Frame>(); const { w, r } = entrer(dessous(), 'start', { salle: 1 }, q => { const g = q.extraSprites.find(s => s.frame.surface.albedo.w === 244 && s.frame.surface.albedo.h === 151 && (s.alpha ?? 1) > 0); if (g && !vues.has(g.frame) && vues.size < 16) { vues.add(g.frame); l.push(peints(g.frame)); } });
