@@ -383,7 +383,7 @@ export type SfxId =
   // rideau de velours (touche le plancher à .78 s ; remonte en 1,25 s) ; la souffleuse : elle inspire, puis à 1 s tout l'air s'en va jusqu'à 2,9 s
   | 'applause' | 'applause_end' | 'clap' | 'audience' | 'audience_cough' | 'seat_up' | 'curtain_fall' | 'curtain_rise' | 'prompter_breath'
   // une planche qui tombe à plat ; la salle qui applaudit encore, entendue sous le plancher (boucle)
-  | 'plank_fall' | 'applause_below'
+  | 'marteau' | 'plank_fall' | 'applause_below'
   // les murs : du fer qui roule à des lieues (4 prises) ; toute la ville qui rouvre (1 : 5,6 s ; 2 : 7,5 s, clairsemée) ; une grille mince ; un bout de craie ; toutes les ombres (1 descendent, 2 remontent) ; deux mains
   | 'rails_loin' | 'mille_volets' | 'grille_claque' | 'craie' | 'ombres_plongent' | 'mains_prises'
   // quelqu'un pèse de tout son poids contre une vieille porte, entendu de l'autre côté : 1 la plus forte .. 3 la plus faible

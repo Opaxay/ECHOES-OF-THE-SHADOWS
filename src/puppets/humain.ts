@@ -26,7 +26,7 @@ export interface DefHumain {
   viser?(q: PuppetPose, cible: P, k: number): void;
   points?: Personnage<Corps>['points'];
   /** ce qui, en plus du corps, change de côté dans un demi-tour ; `tete` : ce qui pend de la tête, et tourne avec elle (`surTete`) */
-  volte?: { cotes?: readonly string[]; tete?: readonly string[]; /** rayon du crâne vu de face : une tête qui se retourne ne devient pas une lame */ crane?: number; /** s ; défaut selon la taille */ duree?: number } | Volte;
+  volte?: { cotes?: readonly string[]; tete?: readonly string[]; /** rayon du crâne vu de face : une tête qui se retourne ne devient pas une lame */ crane?: number; /** sans tête, pas de crâne non plus */ sans?(i: Instant): boolean; /** s ; défaut selon la taille */ duree?: number } | Volte;
 }
 /** Tout ce qui, dans un corps, est d'un côté ou de l'autre. */
 const COTES = ['x', 'bx', 'bust', 'dos', 'cou', 'tf', 'tb', 'm1x', 'm2x', 't1x', 't2x', 'a1', 'a2', 'k1', 'k2', 'f1x', 'f2x', 'g1', 'g2', 's1', 's2', 'frontx'];
@@ -45,7 +45,7 @@ function coudes(c: Corps, av: Corps | undefined, dt: number) {
 
 export function humain(d: DefHumain): Personnage<Corps> {
   const avant = new WeakMap<object, Corps>(), mues = new WeakMap<object, Mue>(); // clé : les ressorts de la marionnette, propres à chacune
-  const v = d.volte, crane = (v && 'crane' in v && v.crane) || 0, sur: readonly string[] = (v && 'tete' in v && v.tete) || [];
+  const v = d.volte, crane = (v && 'crane' in v && v.crane) || 0, sans = v && 'sans' in v ? v.sans : undefined, sur: readonly string[] = (v && 'tete' in v && v.tete) || [];
   const volte: Volte = v && 'angles' in v ? v : {
     duree: v?.duree ?? (d.hauteur < 45 ? 0.5 : 0.62), // un enfant pivote, un grand a son poids à emmener
     angles: [], cotes: [...COTES, ...(v?.cotes ?? [])], chaines: Object.keys(d.liens).filter(k => !sur.includes(k)),
@@ -69,7 +69,7 @@ export function humain(d: DefHumain): Personnage<Corps> {
       return c;
     },
     tete: c => c.crane, points: d.points, volte, oeil: d.oeil, flamme: d.flamme, meuble: d.meuble,
-    dessiner: crane ? (pl, c, i) => { if (Math.abs(c.tf) < 0.97) pl.rond(c.crane, crane); d.dessiner(pl, c, i); } : d.dessiner,
+    dessiner: crane ? (pl, c, i) => { if (Math.abs(c.tf) < 0.97 && !sans?.(i)) pl.rond(c.crane, crane); d.dessiner(pl, c, i); } : d.dessiner,
     articulations: c => [c.bassin, c.taille, c.nuque, c.crane, dans(c.crane, c.aTete, 4 * c.tf, 0), c.co1, c.po1, c.co2, c.po2, c.ge1, c.ch1, c.ge2, c.ch2],
   };
 }
