@@ -52,7 +52,8 @@ export class Accueil {
   choix: number | null = null;
   /** 0..1 : l'invitation à sonner, qui vient quand la vue s'est posée et s'en va avec l'appui */
   appel = 0;
-  private geste = -1; private allumee = false; private figures: Figure[] = []; private acte: Acte | null = null;
+  /** secondes depuis l'appui, puis depuis le coup de cloche ; -1 : rien encore (de retour du jeu, il sort sa lanterne sans sonner) */
+  private geste = -1; private frappe = -1; private allumee = false; private figures: Figure[] = []; private acte: Acte | null = null;
   private vue: Vec2 = { x: 0, y: 0 }; private oeil: Vec2 | null = null; private calme = 0;
   private depart: { vers: Depart; t: number } | null = null; private corbeau = { x: 0, y: 0, t: -1 };
   private hero = { x: 0, y: 0, dir: 'n' as 'n' | 'e', pas: 0 }; private pieds: [Foot, Foot] | null = null;
@@ -60,7 +61,7 @@ export class Accueil {
 
   /** `retour` : on revient du jeu, la vue est déjà presque en bas. */
   reset(retour: boolean) {
-    this.time = 0; this.retour = retour; this.geste = -1; this.appel = 0; this.intro = retour ? .55 : 0; this.power = this.choc = 0; this.allumee = false; this.figures = []; this.acte = null; this.depart = null; this.vue = { x: 0, y: 0 }; this.oeil = null; this.calme = 0; this.choix = null;
+    this.time = 0; this.retour = retour; this.geste = this.frappe = -1; this.appel = 0; this.intro = retour ? .55 : 0; this.power = this.choc = 0; this.allumee = false; this.figures = []; this.acte = null; this.depart = null; this.vue = { x: 0, y: 0 }; this.oeil = null; this.calme = 0; this.choix = null;
     this.hero = { ...G.hero, dir: 'n', pas: 0 }; this.pieds = null; this.corbeau = { x: G.perchoir.x, y: G.wallY - crete(G.perchoir.x), t: -1 };
   }
   /** la vue est posée, ou presque */
@@ -74,7 +75,7 @@ export class Accueil {
   get eclaire() { return this.allumee; }
   /** Tout ce que l'accueil montrera, une ombre par ligne, fondu au noir : à dessiner une fois au lancement. */
   repetition(): Scene[] {
-    const a = new Accueil(this.chars); Object.assign(a, { dos: this.dos, chapitres: this.chapitres, intro: 1, time: 4, power: 1, allumee: true, geste: SORT }); a.corbeau.t = .3; const noire = () => { const s = a.scene(); s.post.fade = 1; return s; };
+    const a = new Accueil(this.chars); Object.assign(a, { dos: this.dos, chapitres: this.chapitres, intro: 1, time: 4, power: 1, allumee: true, geste: SORT, frappe: .1 }); a.corbeau.t = .3; const noire = () => { const s = a.scene(); s.post.fade = 1; return s; };
     return a.dos ? [noire()] : (Object.keys(TROUPES) as Acte[]).map(q => { a.montrer(q); for (let i = 0; i < 6; i++) a.update(.1, null, false); return noire(); });
   }
   allumer() { if (this.allumee) return; this.allumee = true; this.choc = 1; this.envole(); }
@@ -91,9 +92,9 @@ export class Accueil {
   /** `pointeur` : la souris en pixels internes quand elle bouge ; `geste` : le joueur a fait quelque chose. */
   update(dt: number, pointeur: Vec2 | null, geste: boolean) {
     this.time += dt; this.intro = Math.min(1, this.intro + dt / 3.4); this.choc = Math.max(0, this.choc - dt / 1.3);
-    this.appel = clamp(this.appel + (this.attend ? dt / .8 : -dt / .18)); this.coup = false;
+    this.appel = clamp(this.appel + (this.attend ? dt / .8 : -dt / .18)); this.coup = false; if (this.frappe >= 0) this.frappe += dt;
     if (this.geste < 0 && this.retour && !this.dos && this.arrive) this.geste = SORT;
-    else if (this.geste >= 0) { const g = this.geste; this.geste += dt; this.coup = g < COUP && this.geste >= COUP; if (this.coup) this.envole(); if (this.geste >= FEU) this.allumer(); }
+    else if (this.geste >= 0) { const g = this.geste; this.geste += dt; this.coup = g < COUP && this.geste >= COUP; if (this.coup) { this.frappe = this.geste - COUP; this.envole(); } if (this.geste >= FEU) this.allumer(); }
     const d = this.depart, but = this.allumee ? 1 : 0; this.power += (but - this.power) * Math.min(1, dt * 5);
     // la vue suit un peu la souris, et les ombres la suivent des yeux
     if (pointeur) { this.oeil = { ...pointeur }; this.calme = 0; } else this.calme += dt; if (this.calme > 3.5) this.oeil = null;
@@ -130,7 +131,7 @@ export class Accueil {
   /** coin haut gauche de la vue, en px monde */
   get cam(): Vec2 { return { x: Math.round(G.cam.x + this.vue.x), y: Math.round(mix(G.camHaut, G.cam.y + this.vue.y, smooth(0, 1, this.intro))) }; }
   /** l'onde de la cloche, à l'écran : le chemin parcouru (null : aucune), et de quoi la poser sur la pierre */
-  get onde() { const r = (this.geste - COUP) * ONDE.vitesse; if (!(r > 0 && r < ONDE.portee)) return null; const c = this.cam, mur = G.wallY - c.y; return { r, portee: ONDE.portee, lieu: { x: this.hero.x - c.x, y: this.hero.y - c.y, z: ONDE.z, mur: { pied: mur, haut: (x: number) => mur - crete(x + c.x) }, lui: { demi: 8, haut: 35 } } }; }
+  get onde() { const r = this.frappe * ONDE.vitesse; if (!(r > 0 && r < ONDE.portee)) return null; const c = this.cam, mur = G.wallY - c.y; return { r, portee: ONDE.portee, lieu: { x: this.hero.x - c.x, y: this.hero.y - c.y, z: ONDE.z, mur: { pied: mur, haut: (x: number) => mur - crete(x + c.x) }, lui: { demi: 8, haut: 35 } } }; }
   /** la flamme à l'écran, et sa force : c'est elle qui éclaire aussi le titre */
   get flamme() { if (this.dos) return { x: 300, y: -60, k: 1 }; const f = this.image().flame ?? { x: 9, y: 0, z: 13 }, c = this.cam; return { x: this.hero.x + f.x - c.x, y: this.hero.y + f.y - f.z - c.y, k: this.force }; }
   private get force() { const v = this.reduceFlash ? 0 : (noise(this.time * 7, 3, 2) - .5) * .14, d = this.depart; return clamp(this.power * (1 + v) * (d ? d.vers === 'quit' ? 1 : d.vers === 'nuit' ? 1 - smooth(0, 1.3, d.t) : 1 - .8 * smooth(.5, 1.6, d.t) : 1), 0, 1.2); }
@@ -159,7 +160,7 @@ export class Accueil {
       // la même flamme, telle que le mur la reçoit de loin : sans elle le haut des grandes ombres se perdrait
       lights.push({ id: 'mur', pos: { x: h.x + fl.x * .5, y: h.y + 96, z: 74 }, radius: 268 * (.55 + .45 * this.power) * bond, color: [1, .62, .32], intensity: k * .82, flicker: flicker * .8, castsShadow: false });
     }
-    const c0 = this.geste - COUP; if (c0 >= 0 && c0 < .9) {
+    const c0 = this.frappe; if (c0 >= 0 && c0 < .9) {
       // le bronze, dans sa main levée : quelques étincelles, et une lueur qui part avec l'onde
       for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, u = hash(i, 5), vie = .16 + .26 * hash(i, 6), q = c0 / vie; if (q < 1) particles.push({ x: h.x - 9 + Math.cos(a) * (2 + 46 * u * c0), y: h.y + Math.sin(a) * (1 + 26 * u * c0), z: Math.max(0, 26 + (14 + 46 * hash(i, 7)) * c0 - 80 * c0 * c0), size: 1, color: [1, .92 - .2 * q, .6 - .2 * q], alpha: 1 - q, glow: 1 }); }
       lights.push({ id: 'onde', pos: { x: h.x, y: h.y, z: 24 }, radius: 60 + Math.min(240, ONDE.vitesse * c0), color: [1, .74, .44], intensity: .5 * smooth(0, .07, c0) * Math.exp(-c0 * 4) * (this.reduceFlash ? .4 : 1), flicker: 0, castsShadow: false });
