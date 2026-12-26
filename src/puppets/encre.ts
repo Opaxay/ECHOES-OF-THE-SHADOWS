@@ -311,7 +311,7 @@ export class Coulee {
     for (let x = 0; x < w; x++) CG[x] = grain(x * 1.7, 9 + k * 4) - 0.5;
     for (let y = 0, n = 0; y < h; y++) {
       const mou = 0.4 * borne(1.1 - (sol - y) / h, 0.15); for (let x = 0; x < w; x++, n++) {
-        const sy = sol - (sol - y) * (1 + fond * (0.38 + CG[x]! * mou)), a = lire(de, w, 0, w, h, x, sy, 9), b = lire(vers, w, 0, w, h, x, sy, 9);
+        const sy = sol - (sol - y) * (1 + fond * (0.38 + CG[x]! * mou)), X = Math.min(x, w - 1.002), Y = borne(sy, 0, h - 1.002), a = lire(de, w, 0, w, h, X, Y, 9), b = lire(vers, w, 0, w, h, X, Y, 9);
         // le bord balaie tout ce qui les sépare, à une allure un peu inégale : rien ne s'allume ni ne s'éteint d'un bloc
         N[n] = mel(a, b, part) + (GRAIN[(y & 63) * G + (x & 63)]! - 0.5) * 4 * Math.sin(Math.PI * part) - fond * 0.9;
       }
