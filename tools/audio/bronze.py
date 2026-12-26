@@ -26,6 +26,19 @@ def oter(rng,k):
     x=vide(1.4); d=[.24,.20,.27][k]; pose(x,E(cuir(rng,.16,(280,460,720)),.022),0); pose(x,E(tete(rng,.62,1.,.0016,.95),.040),.05)
     pose(x,E(ferme(rng,d,320,3600)*env([(0,.1),(d*.75,1),(d,0)],d),.050),.02); pose(x,E(etoffe(rng,.34,env([(0,0),(.12,1),(.34,0)],.34),160,1500,12,.6),.026),.12)
     pose(x,E(tete(rng,.13,1.,.004,.6),.026),.46); pose(x,E(masse(rng,120,.02,.12,.3),.018),.46); return x
+# ═════════ LA FORGE ═════════
+# Le marteau d'un géant sur une barre ardente, l'enclume dessous, le billot, la dalle. 1 à 3 : un coup franc, qui rebondit. 4 et 5 : le dernier de la série, plus grave et plus long, il ne rebondit pas ; c'est lui qui annonce le silence.
+# Sous la petite cloche l'aigu est coupé : le chant de l'enclume a donc aussi un bas
+@son('forge',5,cible=-19,plafond=-3.5,fin=.4)
+def forge(rng,k):
+    lourd=k>2; v=rng.uniform(.985,1.015)*(.75 if lourd else 1.); x=vide(3.2 if lourd else 1.9); r=2.1 if lourd else 1.
+    f=np.array([415.,692.,1046.,1568.,2217.,3136.,4435.])*v; pose(x,E(corps(rng,f,np.array([.9,1.,.75,.5,.34,.2,.1])*(.8 if lourd else 1.)**np.arange(7),np.array([1.15,.95,.7,.46,.3,.2,.12])*r,3. if lourd else 1.7,.0005,.006,split=2),.050),.004)
+    pose(x,E(masse(rng,58 if lourd else 78,.05 if lourd else .032,.5 if lourd else .3,.5),.105 if lourd else .070),.004)      # la dalle
+    pose(x,E(corps(rng,np.array([186.,268.,377.])*v,[1,.7,.4],np.array([.16,.12,.09])*r,.5,.001),.045),.004)                    # le billot
+    pose(x,E(souffle(rng,.05,1400,6000,.0004,.004,-1.),.030),.003); pose(x,grain(rng,.5,26*np.exp(-T(N(.5))/.12),(1800,4200),(.001,.004),.006,.03),.02) # la calamine saute
+    if not lourd:  # il rebondit, une fois, tout petit
+        for t,g in ((.105,.30),(.185,.12)): pose(x,E(corps(rng,f[:4]*1.01,[.8,1,.6,.3],[.5,.4,.25,.14],.7,.0006),.050)*g,t+rng.uniform(-.008,.008))
+    return x
 @son('ping',6,cible=-27,stereo=True,fin=.25)
 def rebond(rng,k):
     # l'onde touche la pierre et revient : une poignée de grains très doux qui s'écartent et s'éloignent

@@ -1,5 +1,5 @@
 /** Le mur nord de la fonderie : appareil, mur de la veillée, planches à trousser, bas-relief, grande porte. */
-import { rng } from '../paint/kit';
+import { ramp, rng } from '../paint/kit';
 import { FONDERIE_GEO as G } from '../../src/levels/fonderie.room';
 import { Atelier, CENDRE, M, SUIE, VERDIGRIS, clamp01, couper, dansPoly, fbm, hash, metal, mix, noise, seg, smooth, tram } from './fonderie.brushes';
 import type { Mat } from './fonderie.brushes';
@@ -142,8 +142,19 @@ function porte(p: Atelier) {
   for (let z = 1; z <= W; z++) for (let x = P.x0; x < P.x1; x++) { const b = battant(x, z); p.pose(x, W, z, b.m, b.t, b.nx, b.nz); }
   // coulures de vert-de-gris
   for (let z = 10; z <= W; z++) for (let x = P.x0 + 5; x < P.x1 - 5; x++) { const n = fbm(x * .11, z * .022, 63); if (n > .6 && tram(x, z, (n - .6) * 7)) p.tint(x, W - z, VERDIGRIS, .28); }
-  anneaux(p, 0, 0);
+  anneaux(p, 0, 0); encoches(p);
 }
+/** Une planche de bois clair, rapportée : la seule chose de cette porte qui ne soit pas du bronze. Cinq encoches ; la dernière a encore son bois neuf. */
+function encoches(p: Atelier) {
+  const e = G.porte.encoches, w = e.x1 - e.x0, fin = e.z.at(-1)!;
+  for (let z = 4; z <= e.z1 + 1; z++) p.shade(e.x1, W - z + 1, .5);
+  for (let z = 4; z <= e.z1; z++) for (let i = 0; i < w; i++) {
+    const x = e.x0 + i, gauche = i === 0, droite = i === w - 1, n = e.z.findIndex(q => Math.abs(q - z) <= 1 && i < 6 + (q === fin ? 2 : 0)), clou = (z === 8 || z === e.z1 - 4) && (i === 2 || i === w - 3), main = Math.exp(-(((z - fin) / 12) ** 2)) * .1;
+    if (n >= 0) { const d = z - e.z[n]!, neuf = e.z[n] === fin; p.pose(x, W + 1, z, neuf ? CLAIR : BOIS, d === 0 ? (neuf ? .16 : .06) : d < 0 ? (neuf ? 1 : .86) : .3, 0, d < 0 ? .9 : d > 0 ? -.9 : 0); continue; }
+    p.pose(x, W + 1, z, clou ? M.fer : BOIS, clou ? .3 : .62 + main + (noise(i * .7, z * .06, 21) - .5) * .4 + (gauche ? .16 : droite ? -.24 : 0) + (z === e.z1 ? .2 : z === 4 ? -.2 : 0) + (Math.abs(noise(i * .5, z * .05, 8) - .5) < .035 ? -.2 : 0), gauche ? -.6 : droite ? .6 : 0, z === e.z1 ? .6 : 0);
+  }
+}
+const BOIS: Mat = { ramp: ramp('2a1c26 4a3336 6e4e46 92705a b3916f cfb088 e6cfa6 f6e8c8'), dither: .2 }, CLAIR: Mat = { ramp: ramp('3a241e 7a5238 b8885a dcb47c f0d6a0 fbecc6 fff8e0'), dither: 0 };
 /** Deux anneaux à hauteur de géant. Un troisième, tout petit et tout bas, usé jusqu'à l'or : il manque quelqu'un à cette porte. `ox` : bord ouest de l'image, `d` : course des battants. */
 function anneaux(p: Atelier, ox: number, d: number) {
   const P = G.porte;

@@ -386,6 +386,8 @@ export type SfxId =
   | 'applause' | 'applause_end' | 'clap' | 'audience' | 'audience_cough' | 'seat_up' | 'curtain_fall' | 'curtain_rise' | 'prompter_breath'
   // une planche qui tombe à plat ; la salle qui applaudit encore, entendue sous le plancher (boucle)
   | 'marteau' | 'plank_fall' | 'applause_below'
+  // le marteau d'un géant sur l'enclume : 1 à 3 un coup franc, 4 et 5 le dernier de la série, plus grave et plus long. Choisir avec `takes`
+  | 'forge'
   // les murs : du fer qui roule à des lieues (4 prises) ; toute la ville qui rouvre (1 : 5,6 s ; 2 : 7,5 s, clairsemée) ; une grille mince ; un bout de craie ; toutes les ombres (1 descendent, 2 remontent) ; deux mains
   | 'rails_loin' | 'mille_volets' | 'grille_claque' | 'craie' | 'ombres_plongent' | 'mains_prises'
   // quelqu'un pèse de tout son poids contre une vieille porte, entendu de l'autre côté : 1 la plus forte .. 3 la plus faible

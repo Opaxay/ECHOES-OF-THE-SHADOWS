@@ -109,6 +109,7 @@ export const TAKES: Record<string, number> = {
   fond_rond: 2,
   fond_theatre: 1,
   fond_toits: 2,
+  forge: 5,
   foule_ombres: 1,
   foule_pas: 4,
   foule_souffle: 2,

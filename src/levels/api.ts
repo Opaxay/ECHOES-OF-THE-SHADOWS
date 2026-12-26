@@ -270,6 +270,7 @@ export interface World {
   ping(at: Vec3, power: number, o?: { reach?: number; speed?: number }): void;
   /** pendant ce temps, un bruit plus fort couvre tous les autres : aucun veilleur n'entend rien. Appelé dans onBell, il couvre aussi ce coup de cloche */
   cover(seconds: number): void;
+  /** le dernier coup de sa petite cloche, tant qu'il se voit : d'où il part, son âge (s) ; et combien il en a donné ici */ readonly sons: { readonly bell: { readonly pos: Vec3; readonly age: number } | null; readonly strikes: number };
 
   // ── épisode 5 ──
   /** lance une lampe qui marche sans nous ; le même `id` remplace la précédente */

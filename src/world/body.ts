@@ -19,7 +19,9 @@ const WHOLE = new Set(['sleep', 'wake', 'slam', 'avale']), seated = (a: string) 
  */
 const FOND = 4 / 18, LANCE = .4, CHUTE = 28 / 60, CHOC = 10 / 20, ARME = .4, ELAN = 7 / 20;
 /** Poses sur place, sans les jambes, et les caps où elles sont peintes ; leur instant est celui du veilleur (`animTime`), pour que chacun ait sa phase. */
-const RANG = [0, 1, 2, 3, 4, 6], POSES: Record<string, readonly number[]> = { dort_debout: RANG, remue: RANG, reveil_debout: RANG, salue: [0, 2, 4, 6], penche_ecoute: [0, 4, 6], effleure: [0, 4], tend: [6], tord: [6], empoigne: [0, 4] };
+const RANG = [0, 1, 2, 3, 4, 6], POSES: Record<string, readonly number[]> = { dort_debout: RANG, remue: RANG, reveil_debout: RANG, salue: [0, 2, 4, 6], penche_ecoute: [0, 4, 6], effleure: [0, 4], tend: [6], tord: [6], empoigne: [0, 4],
+  // la forge et la main (tools/chars/gardiens_forge.ts)
+  forge: [0], forge_laisse: [0], main_va: [0], main_cherche: [0], main_bas: [0], main_trop: [0], main_tient: [0], main_quitte: [0] };
 const ASLEEP = new Set(['dort_debout', 'remue', 'reveil_debout']);
 /** Ce qu'on quitte en repassant les mêmes images à l'envers : [pose, instant d'où l'on part, durée], s. Il se rendort comme il s'éveille ; il décolle sa cloche du mur comme il l'y a posée. */
 const NOD = ['reveil_debout', 1.5, 2.2] as const, PEEL = ['penche_ecoute', 1.5, .9] as const;

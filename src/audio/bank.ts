@@ -82,7 +82,7 @@ export const BANK: Record<SfxId, Mix> = {
   breath_giant: m('monde', -1, { vary: .4, poly: 3, wet: .35, reach: 200 }),
   // le bronze. La cloche de l'heure porte d'un bout à l'autre de la nef sans jamais écraser qui est à côté
   helm_on: m('devant', -5, { vary: .3, poly: 1 }), helm_off: m('devant', -6, { vary: .3, poly: 1 }), ping: m('devant', -7, { vary: 1, poly: 2 }), hour: m('monde', -3, { poly: 2, wet: .3, reach: 1100 }), coals: m('monde', -8, { reach: 80 }),
-  bronze_push: m('passe', -2, { poly: 1, wet: .4, reach: 420, rank: 2 }), iron_bend: m('monde', -2, { usual: [3], vary: .3, poly: 1, wet: .4, reach: 320, rank: 2 }), lamp_tick: m('monde', -3, { usual: [1, 2, 3, 4, 5, 6], vary: 1.5, poly: 4, wet: .5, reach: 220 }),
+  forge: m('monde', -4, { usual: [1, 2, 3], vary: .15, poly: 2, wet: .45, reach: 760, rank: 2 }), bronze_push: m('passe', -2, { poly: 1, wet: .4, reach: 420, rank: 2 }), iron_bend: m('monde', -2, { usual: [3], vary: .3, poly: 1, wet: .4, reach: 320, rank: 2 }), lamp_tick: m('monde', -3, { usual: [1, 2, 3, 4, 5, 6], vary: 1.5, poly: 4, wet: .5, reach: 220 }),
   // le rond : ces sons sont seuls, rien ne les couvre. great_bell : 1 la plus cloche, 2 la plus ouverte, 3 du dedans ; une seule est chargée
   heart: m('devant', -1), sleep_breath: m('devant', 6, { reach: 160 }), bronze_slide: m('devant', 2, { poly: 1 }), great_bell: m('devant', 0, { usual: [3], poly: 1, rank: 2 }), breaths_out: m('devant', 0, { poly: 1 }), bells_down: m('devant', -1, { poly: 1 }), dawn_bird: m('devant', 0, { poly: 1 }),
   crumple: m('monde', 1, { poly: 1, wet: .25, reach: 260, rank: 2 }),
