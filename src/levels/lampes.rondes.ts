@@ -10,8 +10,8 @@ import { LAMPES_GEO as G } from './lampes.room';
 import { suivre } from './voie';
 
 const N = G.nord, O = Math.PI, NORD = -Math.PI / 2, loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
-/** ouie : ce qu'il faut de bruit pour l'attirer ; feu : d'où il sent une flamme découverte, px ; allure, px/s ; tient : combien il reste contre la niche, s. */
-const K = { ouie: 92, feu: 118, allure: 32, tient: 5.6 };
+/** ouie : ce qu'il faut de bruit pour l'attirer ; feu : d'où il sent une flamme découverte, px ; allure, px/s ; tient : combien il reste contre la niche, s ; recul : de combien il s'en retourne quand il n'a trouvé personne, px. */
+const K = { ouie: 92, feu: 118, allure: 32, tient: 5.6, recul: 110 };
 const NICHE: Vec2 = { x: G.rose.x, y: N + 24 }, A_COTE: Vec2 = { x: G.rose.x + 54, y: N + 26 };
 const TOURS: readonly { de: Vec2; tour: Vec2[] }[] = [
   { de: { x: 560, y: 362 }, tour: [NICHE, { x: 96, y: 362 }, NICHE, { x: 610, y: 362 }] },
@@ -22,7 +22,7 @@ const TOURS: readonly { de: Vec2; tour: Vec2[] }[] = [
 const DEHORS: Vec2[] = [{ x: 406, y: 366 }, { x: 406, y: 427 }, { x: 1092, y: 427 }, { x: 1118, y: 372 }, { x: G.baie.cx, y: N + 22 }];
 
 export class Rondes {
-  readonly tous: Watcher[]; /** à quel coin il s'est arrêté : une fois par passage */ private penche = false; private sourds = false; /** ceux qui se sont écartés, et sont arrivés */ private loins = new Set<Watcher>(); private rendus = true; finie = false;
+  readonly tous: Watcher[]; /** à quel coin il s'est arrêté : une fois par passage */ private penche = false; private sourds = false; /** ceux qui se sont écartés, et sont arrivés */ private loins = new Set<Watcher>(); private rendus = true; private trajets = new Map<Watcher, number>(); finie = false;
   constructor(private w: World, /** reprise plus loin dans la salle : ils sont ailleurs, pas sur nous */ private loinDe: Vec2 | null = null) {
     this.tous = TOURS.map(({ de, tour }, i) => {
       const pos = loinDe && loin(de, loinDe) < 260 ? { ...tour.reduce((a, b) => (loin(b, loinDe) > loin(a, loinDe) ? b : a)) } : { ...de };
@@ -32,6 +32,8 @@ export class Rondes {
   /** Celui du mur. */
   get ami() { return this.tous[0]!; }
   private son(id: SfxId, at: Vec2, gain: number, rate = 1) { this.w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); }
+  /** Un seul trajet à la fois : le nouveau arrête celui d'avant. */
+  private mener(v: Watcher, s: Script) { const n = (this.trajets.get(v) ?? 0) + 1, la = this.trajets; la.set(v, n); this.w.run((function* (): Script { for (const q of s) { yield q; if (la.get(v) !== n) return; } })()); }
   private pose(v: Watcher, anim: string) { v.anim = anim; v.animTime = 0; }
 
   /** Derrière la grille, nous ne sommes plus à eux : ils finissent ce qu'ils faisaient et reprennent leur tour. */
@@ -42,7 +44,7 @@ export class Rondes {
   }
   /** Le front contre la pierre, une main au bord de la petite place. Un bruit l'en tire. */
   private *contre(v: Watcher): Script {
-    v.state = 'script'; v.cap = NORD; this.pose(v, 'idle'); yield .7; if (v.state !== 'script') return; v.state = 'dort'; v.standing = true; this.pose(v, 'penche_ecoute'); this.son('breath_giant', v.pos, .6); let t = 0;
+    v.state = 'script'; v.cap = NORD; this.pose(v, 'idle'); yield .7; if (v.state !== 'script') return; v.state = 'dort'; v.standing = true; this.pose(v, 'penche_ecoute'); this.son('breath_giant', v.pos, .6); /* sa cloche touche la pierre */ note(this.w, v.pos, .6); let t = 0;
     while (t < K.tient && v.state === 'dort' && v.anim === 'penche_ecoute') { t += 1 / 60; yield 0; }
     // réveillé, il finit de se redresser : c'est lui qui repart, vers ce qu'il a entendu
     if (v.state === 'dort' && v.anim !== 'penche_ecoute') yield () => v.state !== 'dort';
@@ -53,10 +55,13 @@ export class Rondes {
   *sonner(): Script { const v = this.tous[1]!; yield .5; this.pose(v, 'remue'); yield .5; this.son('watcher_toll', v.pos, 1); }
   repartir() { const v = this.tous[1]!; if (v.state === 'script') { v.cap = undefined; v.state = 'ronde'; } }
 
+  /** Il s'est penché sur nous, et n'a trouvé personne : il s'en retourne d'où il venait, écoute là-bas, puis reprend son tour. Sans cela il nous marcherait dessus, et recommencerait sans fin. */
+  rentrer(v: Watcher) { const h = this.w.player.pos, x = v.pos.x + (Math.sign(v.pos.x - h.x) || 1) * K.recul; this.mener(v, this.demiTour(v, { x: Math.max(70, Math.min(1150, x)), y: v.pos.y })); }
+  private *demiTour(v: Watcher, la: Vec2): Script { yield* marcher(this.w, v, la, K.allure * 1.2); if (v.state !== 'script' || this.finie || !this.rendus) return; this.pose(v, 'listen'); yield 1.4; if (v.state === 'script' && !this.finie && this.rendus) this.lacher(v); }
   /** Le mur se rallume. Ils s'éloignent chacun de son côté, sans jamais passer sur nous, et s'arrêtent, la cloche levée vers ce qu'ils ne voient pas. */
   ecarter(x: number) {
     this.rendus = false; this.loins.clear();
-    for (const v of this.tous) { const cote = Math.sign(v.pos.x - x) || 1, la = v.path.filter(q => (q.x - x) * cote > 0).reduce<Vec2 | null>((a, q) => (!a || Math.abs(q.x - x) > Math.abs(a.x - x) ? q : a), null); v.state = 'script'; v.standing = false; v.cap = undefined; this.w.run(this.aller(v, la ?? { ...v.pos })); }
+    for (const v of this.tous) { const cote = Math.sign(v.pos.x - x) || 1, la = v.path.filter(q => (q.x - x) * cote > 0).reduce<Vec2 | null>((a, q) => (!a || Math.abs(q.x - x) > Math.abs(a.x - x) ? q : a), null); v.state = 'script'; v.standing = false; v.cap = undefined; this.mener(v, this.aller(v, la ?? { ...v.pos })); }
   }
   private *aller(v: Watcher, la: Vec2): Script { yield* marcher(this.w, v, la, K.allure * 1.25, NORD); if (v.state !== 'script' || this.finie) return; if (this.rendus) this.lacher(v); else { this.loins.add(v); this.pose(v, 'listen'); } }
   private lacher(v: Watcher) { v.cap = undefined; v.state = 'ronde'; }
@@ -65,7 +70,7 @@ export class Rondes {
   /** C'est fini. Ils s'arrêtent où ils sont et se tournent vers la petite place ; lui va se tenir à côté, et attend. */
   finir(dejaLa = false) {
     this.finie = true; for (const v of this.tous) { v.state = 'script'; v.standing = false; v.hearing = 1; v.heat = 0; this.pose(v, 'idle'); v.cap = Math.atan2(N - v.pos.y, G.rose.x - v.pos.x); }
-    const v = this.ami; if (dejaLa) { v.pos = { ...A_COTE }; v.cap = O; } else this.w.run(marcher(this.w, v, A_COTE, 44, O));
+    const v = this.ami; if (dejaLa) { v.pos = { ...A_COTE }; v.cap = O; } else this.mener(v, marcher(this.w, v, A_COTE, 44, O));
   }
   /** Tous sauf lui : la tête basse. */
   saluer() { for (const v of this.tous) if (v !== this.ami) { v.cap = v.pos.x > G.rose.x ? O : 0; this.pose(v, 'salue'); } }
@@ -73,7 +78,7 @@ export class Rondes {
   *toucher(): Script { const v = this.ami; yield* marcher(this.w, v, { x: G.rose.x, y: N + 24 }, 40, NORD); this.pose(v, 'penche_ecoute'); this.son('breath_giant', v.pos, .8); yield 3.4; this.pose(v, 'idle'); yield .4; }
   /** Puis il va à la baie. Il attend qu'on l'ait suivi, et il ouvre. `plier` : écart des barreaux, 0 .. 1. */
   *ouvrir(plier: (k: number) => void, suivi: () => boolean): Script {
-    const v = this.ami; let pas = 0; v.anim = 'walk'; yield* suivre(v, DEHORS, 58, c => { v.cap = c; if ((pas += 1 / 60) > .52) { pas = 0; this.son('watcher_step', v.pos, .7); } }); v.cap = NORD; this.pose(v, 'idle'); yield suivi; yield .5; yield* this.tordre(v, plier);
+    const v = this.ami; let pas = 0; v.anim = 'walk'; yield* suivre(v, DEHORS, 58, c => { v.cap = c; if ((pas += 1 / 60) > .52) { pas = 0; this.son('watcher_step', v.pos, .7); } }); v.cap = NORD; this.pose(v, 'idle'); yield suivi; note(this.w, v.pos, .8); yield .5; yield* this.tordre(v, plier);
   }
   /** [instant du geste, écart des mains en px], dans le clip `tord`. Il essaie, ça bouge, ça revient ; puis ça cède d'un coup. */
   private *tordre(v: Watcher, plier: (k: number) => void): Script {

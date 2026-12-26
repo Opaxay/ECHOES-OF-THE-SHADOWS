@@ -5,8 +5,9 @@
  */
 import { MODELS } from '../art/models/index';
 import { voxelFrame } from '../art/voxsprite';
-import type { DrawSprite, SfxId, Vec2 } from '../core/types';
+import type { DrawSprite, Light, SfxId, Vec2 } from '../core/types';
 import { parLeBout } from '../world/bec';
+import { glas } from '../world/oiseau';
 import type { Script, World } from './api';
 import { LOINTAIN, reflet, reflets, RENDRE, type Pieces } from './lampes.dessins';
 import { LAMPES, LAMPES_GEO as G, LAMPES_SPRITES as SPRITES, RUELLE } from './lampes.room';
@@ -20,9 +21,9 @@ const RENDUE = S.rendue!, POSE = { lampe: { x: RENDUE.x, y: RENDUE.y - 4 }, cloc
 export interface Aide { tenir(): void; rendre(): void; aller(to: Vec2, vite?: number): Script; placer(at: Vec2): void; son(id: SfxId, at: Vec2, gain?: number, rate?: number): void; prendre(): void; jouer(id: 'silence'): void; images(): Pieces | null }
 
 export class Ruelle {
-  private latte: DrawSprite | null = null; private cloche: PetiteCloche; private fini = false; private t = 0; private tient = true;
+  private latte: DrawSprite | null = null; /** éteinte, elle est encore tiède : c'est à cela qu'on la retrouve, dehors comme dedans */ private tiede: Light = { id: 'tiede', pos: { x: 0, y: 0, z: 0 }, radius: 30, color: [1, .5, .2], intensity: 0, flicker: .1, castsShadow: false }; private cloche: PetiteCloche; private fini = false; private t = 0; private tient = true;
   constructor(private w: World, private a: Aide) {
-    const p = w.player; w.camera.bounds = RUELLE; p.hasLantern = p.hasHelmet = w.lantern.carried = w.lantern.lit = false; w.lantern.pos = { x: POSE.lampe.x, y: G.ruelle.h + 60, z: 0 }; a.placer({ x: S.coin!.x, y: G.ruelle.sud - 7 }); p.facing = 'n'; w.camera.snap(); a.jouer('silence');
+    const p = w.player; w.camera.bounds = RUELLE; p.hasLantern = p.hasHelmet = w.lantern.carried = w.lantern.lit = false; w.lantern.pos = { x: POSE.lampe.x, y: G.ruelle.h + 60, z: 0 }; w.flags.vu_cloche = 1; /* il la connaît */ a.placer({ x: S.coin!.x, y: G.ruelle.sud - 7 }); p.facing = 'n'; w.camera.snap(); a.jouer('silence');
     this.cloche = new PetiteCloche(w, 'ruelle', { libre: () => !this.tient && !p.frozen, tient: oui => { this.tient = p.frozen = oui; } }); this.poserLatte(); w.hotspots.push({ id: 'flaque', x: F.x, y: F.y - 14, r: 34, enabled: false, hint: true });
   }
   private poserLatte() { const q = this.a.images(); if (this.latte || !q || this.fini) return; this.latte = { frame: q.latte[0]!, ...LATTE }; this.w.extraSprites.push(this.latte); }
@@ -32,13 +33,14 @@ export class Ruelle {
   /** Il fait trois pas, et il voit. Puis, derrière lui, une petite note ; et la main. */
   *arriver(): Script {
     const w = this.w, p = w.player, a = this.a; a.tenir(); this.tient = true; yield .9; yield* a.aller(S.coin!, 38); p.facing = 'n'; yield 1.4; p.anim = 'look_up'; yield 1.9; p.anim = null; yield .5;
-    a.son('watcher_toll', { x: RENDUE.x, y: G.ruelle.h + 30 }, .35, 1.25); yield .42; a.son('bell', RENDUE, .22, 2.1); yield .7; p.facing = 's'; yield .5; yield* this.donner(); this.tient = false; a.rendre();
+    glas(w, { x: RENDUE.x, y: G.ruelle.h + 30 }, .35, 1.25); yield 1.12; p.facing = 's'; yield .5; yield* this.donner(); this.tient = false; a.rendre();
   }
   /** Une main lente. Elle pose la lampe, elle repart ; elle pose la petite cloche ; elle attend, ouverte, et s'en va. Rien n'est lancé, rien ne tombe. */
   private *donner(): Script {
     const w = this.w, a = this.a, l = w.lantern, main: DrawSprite = { frame: RENDRE[1]!, x: 0, y: 0, z: 0 }, cloche: DrawSprite = { frame: voxelFrame(MODELS.cloche_petite, 0, 0), x: 0, y: 0, z: 0 }; w.extraSprites.push(main);
     /** la main en `at`, à `h` px du sol ; ce qu'elle tient pend sous ses doigts */
-    const met = (at: Vec2, bas: number, h: number, tenu: 'lampe' | 'cloche' | null) => { main.x = at.x - .5; main.y = at.y + bas + 8; main.z = h + 15; if (tenu === 'lampe') l.pos = { x: at.x, y: at.y + bas, z: h }; else if (tenu) Object.assign(cloche, { x: at.x, y: at.y + bas, z: h }); };
+    const tiede = this.tiede; w.lights.push(tiede); let dessous = 0; // la lampe est mince : il la tient par le pied, qu'on la voie dépasser de ses doigts
+    const met = (at: Vec2, bas: number, h: number, tenu: 'lampe' | 'cloche' | null) => { if (tenu) dessous = tenu === 'lampe' ? 9 : 0; main.x = at.x - .5; main.y = at.y + bas + 8; main.z = h + 15 - dessous; if (tenu === 'lampe') { l.pos = { x: at.x, y: at.y + bas, z: h }; Object.assign(tiede.pos, { x: at.x, y: at.y + bas + 3, z: h + 6 }); tiede.intensity = .5; } else if (tenu) Object.assign(cloche, { x: at.x, y: at.y + bas, z: h }); };
     const vient = function* (at: Vec2, tenu: 'lampe' | 'cloche'): Script {
       a.son('cape', at, .8, .7); yield* pendant(2.1, k => { const u = borneDoux(k); met(at, POSE.cache * (1 - u), 9, tenu); }); yield .35; yield* pendant(.9, k => { met(at, 0, 9 * (1 - borneDoux(k)), tenu); });
       a.son(tenu === 'lampe' ? 'lantern_put' : 'item_put', at, .5); if (tenu === 'cloche') a.son('bell', at, .16, 1.7); yield .4; main.frame = RENDRE[0]!;
@@ -48,7 +50,7 @@ export class Ruelle {
     w.extraSprites.push(cloche); yield* vient(POSE.cloche, 'cloche'); w.extraSprites = w.extraSprites.filter(s => s !== cloche); this.cloche.poser(POSE.cloche); yield 1.5; yield* part(POSE.cloche, 2.2); w.extraSprites = w.extraSprites.filter(s => s !== main);
   }
   update(dt: number) {
-    this.t += dt; this.poserLatte(); this.cloche.update(dt); const { player: p, lantern: l, hotspots } = this.w, h = hotspots.find(q => q.id === 'flaque'); if (h) h.enabled = !this.fini && !this.tient && p.hasHelmet && p.hasLantern && l.carried;
+    this.t += dt; if (this.w.lantern.lit) this.tiede.intensity = 0; this.poserLatte(); this.cloche.update(dt); const { player: p, lantern: l, hotspots } = this.w, h = hotspots.find(q => q.id === 'flaque'); if (h) h.enabled = !this.fini && !this.tient && p.hasHelmet && p.hasLantern && l.carried;
   }
   utiliser(id: string) { if (this.cloche.utiliser(id)) return; if (id === 'flaque' && !this.fini && !this.tient) this.w.run(this.miroir()); }
 

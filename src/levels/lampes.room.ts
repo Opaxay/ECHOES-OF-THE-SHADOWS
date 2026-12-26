@@ -220,6 +220,6 @@ export const LAMPES_SPRITES = {
   barreaux: { file: 'art/rooms/lampes.barreaux', frames: 7, w: 64, h: 130, ax: 32, ay: 127, at: { x: G.baie.cx, y: N } },
   /** les trois places de la banquette où pourrait être la nôtre : une lampe comme les autres. Ancre : milieu du pied. */
   petite: { file: 'art/rooms/lampes.petite', frames: 3, w: 14, h: 22, ax: 7, ay: 20, at: { x: 0, y: 0 } },
-  /** une latte gravée, tombée au pied du mur de la ruelle ; quelqu'un l'emporte. Ancre : milieu du bas. */
-  latte: { file: 'art/rooms/lampes.latte', frames: 1, w: 20, h: 10, ax: 10, ay: 8, at: { x: RX + 262, y: RY + 26 } },
+  /** une latte gravée, laissée au milieu de la ruelle, au bord de notre lumière ; quelqu'un l'emporte. Ancre : milieu du bas. */
+  latte: { file: 'art/rooms/lampes.latte', frames: 1, w: 20, h: 10, ax: 10, ay: 8, at: { x: RX + 250, y: RY + 42 } },
 } as const;

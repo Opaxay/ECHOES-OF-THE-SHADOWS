@@ -178,7 +178,6 @@ export default function lampes(): Level {
 
   // ───── être pris ─────
   function* prendre(v: Watcher): Script { attrape = true; yield* avaler(w, v, w.revenu); w.recommencer(); }
-  const rentrer = (v: Watcher) => { v.state = 'retour'; };
 
   return {
     id: 'lampes', room: salle, echoes: [refus({ musique: (id, f) => { jouer(id === 'lampes' && !w.flags.lampes_notre ? 'silence' : id, f); }, silence: (q, back) => { w.audio.hush?.(q, back); }, couche: k => { if (lui && !lui.parti) lui.p.alpha = k; } })],
@@ -195,7 +194,7 @@ export default function lampes(): Level {
       void chargerPieces()?.then(q => { if (w.level !== this) return; images = q; if (dehors) return; barreaux = { frame: q.barreaux[0]!, ...SPRITES.barreaux.at }; w.extraSprites.push(barreaux); plier(ecart); G.caches.forEach((x, i) => { if (x !== notreX) w.extraSprites.push({ frame: q.petite[i]!, x, y: G.banquette.y1 - 2, z: G.banquette.h }); }); });
       if (loinDici) { entrer(); if (point === 'miroir') dehors!.dejaRendu(); else { w.run(w.fade(0, 2)); w.run(dehors!.arriver()); } return; }
       veilleuse = w.lights.find(l => l.id === 'veilleuse')!; w.camera.bounds = point === 'loge' || fini ? LOGE : NEF; gens = new Gardiens(w); lui = new Souffrant(w, veilleuse); rondes = new Rondes(w, S[point] ?? null); vague = new Vague(w, () => (banc ? notreX : null));
-      cape = new Cape(w, { pris: v => { if (!occupe) { tenir(); w.run(prendre(v)); } }, rentre: rentrer }); cloche = new PetiteCloche(w, 'lampes_' + (debut ? 'a' : 'b'), { libre: () => !occupe && !p.frozen, tient: oui => { occupe = p.frozen = oui; } });
+      cape = new Cape(w, { pris: v => { if (!occupe) { tenir(); w.run(prendre(v)); } }, rentre: v => { rondes?.rentrer(v); } }); cloche = new PetiteCloche(w, 'lampes_' + (debut ? 'a' : 'b'), { libre: () => !occupe && !p.frozen, tient: oui => { occupe = p.frozen = oui; } });
       const c = S.chaise!, fixe = { pickable: false }, sec = (...a: Parameters<World['addObject']>) => { const o = w.addObject(...a); o.castsShadow = false; return o; };
       w.addObject('ratelier', { ...S.ratelier!, z: 0 }, 0, 0, fixe); w.addObject('chaise', { ...c, z: 0 }, G.chaise.yaw, 0, fixe); w.addObject('chale', { ...c, z: 0 }, G.chaise.yaw, 0, fixe); sec('tas_lampiste', { ...S.tas!, z: 0 }, 0, 0, fixe); sec('lampe_fenetre', { ...G.lampe, z: 0 }, 0, 0, fixe);
       G.grille.panneaux.forEach((x, i) => { w.addObject(i ? 'grille' : 'grille_trou', { x, y: N, z: 0 }, 0, 0, fixe).visible = false; });

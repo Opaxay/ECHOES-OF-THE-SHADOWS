@@ -16,7 +16,8 @@ function start(point = 'start', flags: Record<string, number> = {}, ou = 1, grac
   vi.spyOn(Math, 'random').mockReturnValue((ou + .5) / G.caches.length); const log: string[] = [], saves: SaveData[] = [], ends: unknown[] = [], input = createInput(), w = createWorld({ audio: quietAudio(log), input, models: MODELS, chars: bodies(), neuf: () => lampes(), onSave: d => { saves.push(d); }, onEnd: n => { ends.push(n ?? null); } });
   w.enter(lampes(), point, { bag: [], grace, flags, journal: [], playSeconds: 0 }); vi.restoreAllMocks(); const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); } }); r.wait(.3);
   const lui = () => w.puppets.get('lui'), veilleuse = () => w.lights.find(l => l.id === 'veilleuse')!.intensity, libre = (s = 30) => r.until(() => !w.player.frozen, s), rondes = () => w.watchers.filter(v => v.id.startsWith('ronde'));
-  const pres = (d: number) => rondes().some(v => v.state !== 'dort' && v.state !== 'script' && Math.hypot(v.pos.x - w.player.pos.x, v.pos.y - w.player.pos.y) < d);
+  /** il écoute contre la pierre : un pas tout près l'en tire ; il est à nos côtés, le doigt sur la petite cloche : on ne bouge pas */
+  const pres = (d: number) => rondes().some(v => Math.hypot(v.pos.x - w.player.pos.x, v.pos.y - w.player.pos.y) < (v.state === 'dort' ? 70 : v.state === 'script' ? 68 : d));
   /** Comme un joueur prudent : quand l'un d'eux approche, la cape et plus un geste ; puis on repart. */
   const prudent = (x: number, y: number, s = 120, near = 6) => {
     for (let t0 = w.time; w.time - t0 < s && Math.hypot(w.player.pos.x - x, w.player.pos.y - y) > near + 2;) { if (w.player.frozen) { if (!libre(12)) return false; if (w.revenu) return false; } const d = w.player.hasLantern ? 136 : 96; if (w.player.pos.y > N && pres(d)) { r.press('veil', true); r.until(() => !pres(d + 16) || w.player.frozen, 20); r.press('veil', false); r.step(4); continue; } r.walkTo(x, y, { near, seconds: .3 }); }
