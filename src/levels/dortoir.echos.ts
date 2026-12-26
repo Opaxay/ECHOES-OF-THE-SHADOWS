@@ -17,7 +17,7 @@ const LUI = .86, ELLE = 1.5, /** elle s'en va sans se presser : ses jambes aussi
 /** `portee` : d'où il s'entend, selon le moment. */
 export function voeu(portee: () => number, musique: (id: MusicId, fondu: number) => void): EchoScene {
   return {
-    id: 'voeu', at: DORTOIR.spawn.casque!, get r() { return portee(); }, sketches: ['voeu'],
+    id: 'voeu', at: DORTOIR.spawn.casque!, plume: { x: 50, y: MUR, z: 74, a: .62 }, get r() { return portee(); }, sketches: ['voeu'],
     *play(w) {
       const p = w.player.pos, son = (id: SfxId, x: number, gain = 1, rate = 1) => { w.audio.sfx(id, { x, y: MUR, gain, rate }); };
       const qui = (id: string, q: Pick<Puppet, 'kind' | 'x' | 'anim' | 'facing'> & Partial<Puppet>) => w.puppet('voeu_' + id, { screenId: 'chevet', alpha: 0, ...q });

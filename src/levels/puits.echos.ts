@@ -27,7 +27,7 @@ function* file(p: Puppet, x: number, anim: string, o: { v: number; de: number; a
 
 /** Le jeu, le rire, puis la toux. À la fin, le chien est exactement là où on le trouve aujourd'hui. */
 export const ECHO_BALLE: EchoScene = {
-  id: 'balle', at: { x: 214, y: 262 }, r: 210, sketches: ['chien_balle'],
+  id: 'balle', at: { x: 214, y: 262 }, r: 210, plume: { x: 304, y: G.wallY, z: 58 }, sketches: ['chien_balle'],
   play(w) {
     return (function* (): Script {
       const e = w.puppet('echo_enfant', { kind: 'enfant', x: 220, screenId: 'mur', anim: 'taquine', animTime: 1.5, facing: 1, alpha: 0, fin: true }), c = w.puppet('echo_chien', { kind: 'chien', x: 258, screenId: 'mur', anim: 'joue', animTime: 1.5, facing: -1, alpha: 0, fin: true });
@@ -68,7 +68,7 @@ export const ECHO_BALLE: EchoScene = {
 
 /** L'échelle entière, l'enfant qui descend rejoindre son chien, l'échelle qui lâche. À genoux dessous, il regarde là-haut, et il pleure. */
 export const ECHO_ECHELLE: EchoScene = {
-  id: 'echelle', at: { x: 566, y: 262 }, r: 210, sketches: ['enfant_echelle', 'echelle_cassee'],
+  id: 'echelle', at: { x: 566, y: 262 }, r: 210, plume: { x: 520, y: G.wallY, z: 58 }, sketches: ['enfant_echelle', 'echelle_cassee'],
   play(w) {
     const x = G.ladder.x, bas: DrawSprite = { frame: ECHELLE_OMBRE, x, y: MUR + .5, z: 0, alpha: 0 };
     return avec(w, bas, (function* (): Script {

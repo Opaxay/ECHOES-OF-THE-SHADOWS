@@ -18,7 +18,7 @@ const lisse = (k: number) => k * k * (3 - 2 * k), mel = (a: number, b: number, k
 const LONG = .61, BRAS = 14;
 /** Il ne fuit pas sa peine de la même façon selon la porte de l'épisode 5 : on le presse, ou il espère. */
 export const souvenir = (a: Appui, souffler: () => void): EchoScene => ({
-  id: 'fenetre', at: { x: CADRE.x, y: CADRE.y + 44 }, r: 130,
+  id: 'fenetre', at: { x: CADRE.x, y: CADRE.y + 44 }, r: 130, plume: { x: CADRE.x + CADRE.demi, y: CADRE.y + 3, z: 70, a: .62 },
   *play(w: World): Script {
     const presse = w.flags.porte_fin === -1, p = w.player.pos, cote = p.x < CADRE.x - 20 ? 1 : -1, la: Vec2 = { x: CADRE.x + cote * Math.abs(PLACE.x - CADRE.x), y: PLACE.y }, mis: DrawSprite[] = [], herbes: Herbe[] = [], sud = SOIR.y + SOIR.h, fuite = { x: -cote * .5, y: -.86 };
     const son = (id: SfxId, at: Vec2, gain = 1, rate = 1) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); }, pousse = (h: Herbe) => { herbes.push(h); mis.push(h.sprite); w.extraSprites.push(h.sprite); };
