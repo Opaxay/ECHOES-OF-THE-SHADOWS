@@ -60,7 +60,7 @@ export class Jour {
 
   private *defait(): Script {
     const w = this.w, p = w.player;
-    w.hand.reset(); w.hero.gesture = null; p.frozen = true; p.vel = { x: 0, y: 0 }; p.helmet = false; this.entend(0); w.audio.sfx('sun_fade');
+    w.hand.reset(); w.hero.gesture = null; p.frozen = true; p.vel = { x: 0, y: 0 }; p.helmet = false; this.entend(0); w.audio.sfx('sun_fade'); w.reprise.inscrit();
     for (let t = 0, n = 0; t < .9; t += DT, n++) { this.pale = FIN + (1 - FIN) * smooth(t / .9); if (n % 5 === 0) w.burst('pale', { x: p.pos.x, y: p.pos.y, z: p.z + 34 - n * .55 }, 1); yield 0; }
     p.visible = false; w.post.fadeColor = CENDRE; for (let t = 0; t < .7; t += DT) { w.heroFade = smooth(t / .7); yield 0; } w.heroFade = 1; yield .35;
     w.recommencer(() => this.revient());
