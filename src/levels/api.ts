@@ -92,6 +92,7 @@ export interface Watcher {
    * On bute contre lui. Réveillé, il cherche, et s'il n'a qu'un point de ronde il y retourne et se rendort. Le coeur fait entendre les souffles.
    */
   standing?: boolean;
+  /** il s'efface, 0..1, le temps qu'un souvenir se joue juste derrière lui */ alpha?: number;
   /** où il regarde quand il dort debout ou qu'un script le tient, rad : 0 = est, puis dans le sens des aiguilles */
   cap?: number;
   /** rayon de ce sur quoi on bute quand il dort debout, px ; défaut 9. 0 : adossé à un mur, il ne gêne personne, on glisse contre son manteau */

@@ -91,7 +91,7 @@ export interface Light {
   radius: number;          // portée en px
   color: RGB;
   intensity: number;       // 0 = éteinte
-  flicker: number;         // 0..1
+  flicker: number; /** sa force quand les flashs sont réduits, si elle éclate en jouant (l'enclume) */ douce?: number;         // 0..1
   castsShadow: boolean;
 }
 /** Occulteurs analytiques du décor (piliers, blocs), en plus des voxels. Bas (z1 <= 24), ils servent aussi de table : on peut poser un objet dessus, sauf `noSupport`. */

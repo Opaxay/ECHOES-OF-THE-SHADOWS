@@ -257,6 +257,8 @@ function soleil(p: Atelier) {
 function porte(d: Atelier) {
   const D = S.porte, p = new Atelier(D.w, D.h);
   for (const k of ['albedo', 'geo', 'mat'] as const) for (let y = 0; y < D.h; y++) { const i = (y * G.w + G.porte.x0) * 4; p.s[k].data.set(d.s[k].data.subarray(i, i + D.w * 4), y * D.w * 4); }
+  // toute la porte est un écran : les souvenirs s'y peignent, et le contour d'une ombre reconnue
+  for (let i = 0; i < p.s.mat.data.length; i += 4) if (p.s.albedo.data[i + 3]) p.s.mat.data[i + 2] = 255;
   saveSurface(p.s, join(OUT, 'fonderie.porte')); derriere(d);
 }
 

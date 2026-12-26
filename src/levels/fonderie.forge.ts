@@ -66,7 +66,7 @@ export class Forge {
     } else if (this.etat === 'debout') { v.hearing = 100; if ((v.state === 'retour' && loin(v.pos, G.forgeron) < 2.5) || v.state === 'dort') { v.pos = { ...G.forgeron }; v.state = 'script'; v.cap = 0; v.anim = 'idle'; this.etat = 'reprend'; this.depuis = -.9; } }
     else { if (this.depuis >= 0) this.joue('forge_laisse', Math.max(0, T.laisse - this.depuis)); if (this.depuis >= T.laisse) { this.t = FIGE; this.guetter(); this.depuis = K.guette - .8; } }
     if (this.couvre && !this.sourd) w.cover(.05);
-    this.lueur = Math.max(0, this.lueur - dt * 3.2); const l = w.lights.find(q => q.id === 'enclume'); if (l) l.intensity = this.sourdine * (.42 + .75 * this.lueur * this.lueur);
+    this.lueur = Math.max(0, this.lueur - dt * 3.2); const l = w.lights.find(q => q.id === 'enclume'); if (l) { l.douce = this.sourdine * .5; l.intensity = this.sourdine * (.42 + .75 * this.lueur * this.lueur); }
     if (this.outils) this.outils.alpha = +(this.etat === 'debout' || (this.etat === 'laisse' && this.depuis > T.pose) || (this.etat === 'reprend' && this.depuis < T.laisse - T.pose));
   }
   /** ce que les souvenirs laissent de sa lumière */ sourdine = 1;

@@ -133,7 +133,7 @@ class Game {
     const { ui, world } = this;
     if (this.phase === 'title') { const s = ui.titleScene(); if (s) this.renderer.render(s); ui.drawTitle(); return; }
     if (this.phase !== 'play') return;
-    const s = world.scene(alpha), o = ui.options; if (o.reduceShake) s.post.shake = s.post.jolt = 0; if (o.reduceFlash) { s.post.flash = 0; s.lights = s.lights.map(l => ({ ...l, flicker: l.flicker * .25 })); if (s.sonar) s.sonar.soft = true; }
+    const s = world.scene(alpha), o = ui.options; if (o.reduceShake) s.post.shake = s.post.jolt = 0; if (o.reduceFlash) { s.post.flash = 0; s.lights = s.lights.map(l => ({ ...l, intensity: l.douce ?? l.intensity, flicker: l.flicker * .25 })); if (s.sonar) s.sonar.soft = true; }
     if (!ui.couvre) this.renderer.render(s); ui.drawHud(world, s.cam);
   }
   private frame = (t: number) => {

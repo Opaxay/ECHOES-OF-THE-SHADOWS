@@ -137,24 +137,33 @@ Aucune silhouette ici : tout se joue au rythme de l'heure. Cotes : `dortoir.room
 - **Pris** : la salle recommence entière, la chambre et la nef au petit lit, le vestiaire à sa porte, la forge à son entrée. La petite cloche est par terre à côté de lui, à ramasser (`petite_cloche.ts`) ; il ne quitte pas la salle sans elle, il se retourne de lui-même.
 - Un nouveau plan se vérifie en relançant `tests/dortoir.test.ts` et `tests/voie.test.ts`.
 
-### Épisode 3, lieu 2, la Fonderie (`src/levels/fonderie.ts`)
-Ici la lampe est un bruit : la place qui compte est celle du **héros quand il sonne**. L'ombre se lit sur la grande porte (x 575 à 1005), tant que le son la dessine (1,4 s).
+### Épisode 3, lieu 2, la Fonderie (`src/levels/fonderie.ts`, `src/levels/fonderie.forge.ts`)
+Ici la lampe est un bruit : la place qui compte est celle du **héros quand il sonne**. L'ombre se lit sur la grande porte (x 575 à 1005), une seule fois par coup, .4 s après lui.
 
-| Silhouette | Sonner depuis | Objets | Marge | À la main | Fausses figures |
-|---|---|---|---|---|---|
-| **Le petit** (`petit_cloche`, seuil .885) | (705, 262) | `habit` (731, 190) cran 0 + `seau` retourné par-dessus, sur une des deux pierres | pierre de gauche : héros x 660 à 780, y 242 au moins (plus large à partir de 258) ; ombre de 94 px au plus | .89 à .98 | robe seule .85, seau seul .64 : ils se penchent, sans y croire |
-| le même, au sol | y 258 au moins | à 10 px au moins des pierres et du chariot | héros x 0 à 20 px à l'est de la figure | .89 à .96 | |
-| **L'Ancien** (`ancien`) | derrière le chariot, dans l'axe | `chariot` (790, cran) | cran y 178 : héros y 210 à 242 ; cran 202 : 226 à 282 ; cran 226 : 258 à 282 ; cran 248, celui du départ : jamais ; ombre de 100 px au moins, à 24 px au plus de sa place | .90 à .99 | aucune |
+**1. Passer derrière le forgeron.** Il frappe trois coups, le dernier plus grave, se redresse, et le métal chante encore : pendant ces 3 s, aucun pas ne s'entend, de personne. Puis il retourne sa pièce et écoute, 3,4 s. Un pas alors, à moins de 115 px en marchant (195 en courant, 29 sous la cape) : le marteau ne retombe pas, il garde la cloche tendue 2,6 s. Encore un ou deux pas passé .8 s : il couche ses outils et vient voir. Voilé et immobile, il ne trouve rien et reprend. La petite cloche l'alerte à 330 px, sauf devant un souvenir.
+- `habit` au pied du soufflet (214, 364), `seau` sous sa goutte (482, 262). Un second géant va d'un moule à l'autre (x 300 à 468, y 335) : dans le silence, il entend un pas à 88 px. À la première visite, le corbeau montre la règle.
 
-- **Première issue** (`fonderie = 1`, grâce +.3) : le petit reconnu, puis 5 s sans un geste (2,5 px de tolérance, .9 s pour finir le sien ; poser, sonner, déplacer un objet rompent). Rompu : ils rentrent, on recommence. Mettre ou ôter la cloche reste permis.
-- **Seconde issue** (`fonderie = -1`, grâce -.3) : l'Ancien reconnu, la porte s'ouvre d'un coup et ils viennent où l'on a sonné. S'écarter, puis passer par le sud à pas de loup quand les deux sont à plus de 120 px de l'axe. Pris : reporté près de la goutte, porte toujours ouverte.
+**2. La marche et l'encoche.** Chaque coup de cloche devant la porte fait refaire son geste au géant de gauche : il suit les encoches du doigt, et sa main descend sur la place vide à la hauteur de la dernière. Ce qu'elle trouve :
+
+| Ombre au-dessus de la marche (x 716 à 744) | Haut de l'ombre | Réponse |
+|---|---|---|
+| rien, une autre forme, ou à côté | | elle tapote le vide, et revient à l'encoche |
+| `petit_cloche` trop petit | moins de 44,5 px | elle passe l'encoche et tapote plus bas : on l'a posé par terre, ou sonné de trop loin |
+| **le petit** | 44,5 à 54,5 px | elle s'arrête, sa cloche s'incline |
+| trop grand | plus de 54,5 px | elle bute, saute, repousse : on a sonné de trop près |
+
+- Solution : `habit` (730, 170) sur la marche, `seau` retourné par-dessus, sonner de (730, 250). Marge à la main : figure x 722 à 738, y 164 à 176 ; héros x 700 à 770, y 225 à 285. Par terre à y 188 : 43 px de y 262, donc trop petit, mais la bonne taille de y 225 ; c'est admis.
+- **Première issue** (`fonderie = 1`, grâce +.3) : 5 s sans un geste une fois la main posée (2,5 px de tolérance, .9 s pour finir le sien ; poser, sonner, déplacer un objet rompent). Rompu : il retire sa main et se rendort, on recommence autant qu'on veut. Mettre ou ôter la cloche reste permis.
+- Personne n'est jamais puni devant la porte pour avoir sonné, même à leurs pieds. Y courir à moins de 23 px d'eux les réveille.
+- Un coup de cloche pendant le geste compte : il recommence avec ce que ce coup-là a dessiné. Si l'on n'y touche pas, il refait son geste tout seul (16 s, puis toutes les 34 s).
+- Le souvenir de la porte (735, 226, rayon 92) ne se joue qu'une fois ; ensuite c'est le vrai géant qui répond.
+
+**3. L'autre issue** (`fonderie = -1`, grâce -.3) : **l'Ancien** (`ancien`), ombre de 100 px au moins, à 24 px au plus de sa place, sonné derrière le `chariot` dans l'axe. Cran y 178 : héros y 210 à 242 ; cran 202 : 226 à 282 ; cran 226 : 258 à 282 ; cran 248, celui du départ : jamais. Toute la forge s'incline, ils ouvrent, puis viennent où l'on a sonné. S'écarter, et passer par le sud à pas de loup quand les deux sont à plus de 120 px de l'axe.
 - **Si les deux ombres sont au mur**, c'est le petit qui compte.
-- **Deux lectures du petit** : tout le mur, puis une fenêtre de 80 px autour de la figure. Sans elle, au cran 178, l'ombre basse de la pierre relie la figure au chariot et la moitié de la zone est refusée.
-- Fausse figure admise : la robe posée SUR le seau passe (.888) d'un seul endroit, à y 234.
-- **Sonner à moins de 70 px d'un géant endormi** le réveille. Trop loin à l'ouest (x < 560), ils n'entendent rien.
-- **La cape** : la règle du dortoir, à l'identique, porte fermée ou pendant la chasse. Voilé et immobile, même la ronde s'arrête, se penche et repart.
+- **Deux lectures du petit** : tout le mur, puis une fenêtre de 80 px autour de la figure, sinon une ombre voisine peut s'y coller.
+- **Pris** : la salle recommence à son entrée. La cape suit la règle du dortoir, à l'identique, partout.
 - Le chariot se pousse d'un cran par appui, des deux côtés ; un appui donné pendant qu'il roule compte pour le cran suivant.
-- Un nouveau plan des pierres, des crans ou de la porte se vérifie en relançant `tests/fonderie.test.ts`.
+- Un nouveau plan de la marche, des crans ou de la porte se vérifie en relançant `tests/fonderie.test.ts`.
 
 ### Épisode 3, lieu 3, les Lampes (`src/levels/lampes.ts`)
 Une seule silhouette, et une seconde issue sans silhouette. Cotes : `lampes.room.ts`, `LAMPES_GEO` ; calcul : `npx tsx tools/rooms/lampes.ts`.

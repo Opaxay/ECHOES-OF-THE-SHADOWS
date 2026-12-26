@@ -147,6 +147,8 @@ export default function fonderie(): Level {
     if (!devant(w.player.pos) || ouest.state !== 'dort' || ouest.anim !== 'dort_debout') return; guet.seul += dt; if (guet.seul > K.attente[guet.fois ? 1 : 0]) { guet.seul = 0; guet.lu = { quoi: 'vide', x: PLACE, h: 0, l: 0, bruit: { ...w.player.pos, z: OREILLE }, figure: figure() }; }
   }
 
+  /** Le souvenir de la porte se joue sur le mur juste derrière lui : le vrai s'efface devant, et revient à la même place, dans la même pose. */
+  const effacer = () => { const k = devant(w.player.pos) ? w.echoAmount : 0; ouest.alpha = 1 - .94 * k; est.alpha = 1 - .6 * k; };
   /** Le cadre se pose sur la marche, l'anneau et la planche tant que la main cherche ; s'il s'écarte, il reste à l'image. */
   let cadree = false;
   function cadrer() {
@@ -286,7 +288,7 @@ export default function fonderie(): Level {
       if (occupe && p.frozen && p.anim === null && !w.inEcho && w.input.pressed('lantern')) p.helmet = !p.helmet;
       if (occupe && !appui && w.input.pressed('use')) encore = true; appui = false;
       if (Math.abs(tirage.k - tirage.vers) > .001) { tirage.k += borne(tirage.vers - tirage.k, -dt / 2.2, dt / 2.2); feu(); }
-      goutter(dt); balancer(dt); lire(); veiller(dt); tenir(dt); forge.update(dt); saluerCorbeau(); cadrer(); nuit.update(w, dt, undefined, cape.fondu); if (!occupe && etape !== 'ouverte' && etape !== 'epreuve') cape.update(tous());
+      goutter(dt); balancer(dt); lire(); veiller(dt); tenir(dt); forge.update(dt); saluerCorbeau(); cadrer(); effacer(); nuit.update(w, dt, undefined, cape.fondu); if (!occupe && etape !== 'ouverte' && etape !== 'epreuve') cape.update(tous());
       porte.image?.ouvrir(porte.k); cloche.update(dt);
       if (etape === 'tient' && !occupe && !w.flags.fonderie_porte && p.pos.x > 640 && geants().every(v => v.state === 'dort')) { w.flags.fonderie_porte = 1; reprise('porte'); }
       if (!sorti && porte.k >= 1 && !occupe && !cloche.oubliee(p.pos.y < G.wallY + 12 && Math.abs(p.pos.x - P.cx) < P.course) && p.pos.y < G.wallY + 1 && Math.abs(p.pos.x - P.cx) < P.course) { sorti = true; w.run(sortir()); }
