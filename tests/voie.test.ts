@@ -1,0 +1,63 @@
+/** Personne ne passe à travers un mur : ni le héros mené par une scène, ni un géant, ni son bras, ni sa cloche. Et ce qu'il fait tombe au bon endroit, au pixel près. */
+import { describe, expect, it } from 'vitest';
+import { AVALE, EFFLEURE } from '../src/art/prise';
+import { MODELS } from '../src/art/models/index';
+import type { Vec2 } from '../src/core/types';
+import { createInput } from '../src/input/input';
+import type { Watcher } from '../src/levels/api';
+import dortoir from '../src/levels/dortoir';
+import fonderie from '../src/levels/fonderie';
+import { avaler, effleurer } from '../src/levels/geants';
+import { CORPS, droite, libre } from '../src/levels/voie';
+import { inPoly, segCrossesPoly } from '../src/world/geom';
+import { createWorld } from '../src/world/index';
+import { quietAudio } from '../src/world/quiet';
+import { Robot } from '../src/world/robot';
+
+const loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
+/** À chaque pas de temps, le trait que chacun vient de faire ne coupe aucun mur. Replacé d'un coup dans le noir, il n'a rien traversé. */
+function start(lieu: 'dortoir' | 'fonderie', point: string, flags: Record<string, number> = {}) {
+  const neuf = () => (lieu === 'dortoir' ? dortoir() : fonderie()), log: string[] = [], input = createInput(), w = createWorld({ audio: quietAudio(log), input, models: MODELS, neuf }), travers: string[] = [], avant = new Map<object, Vec2>(), prises: Watcher[] = [];
+  w.enter(neuf(), point, { bag: [], grace: 0, flags, journal: [], playSeconds: 0 });
+  const suit = (qui: object, nom: string, at: Vec2) => { const a = avant.get(qui); avant.set(qui, { ...at }); if (!a || w.post.fade > .9 || loin(a, at) > 40 || loin(a, at) < .01) return; const mur = w.room.solids.find(s => !inPoly(s, a.x, a.y) && segCrossesPoly(a, at, s)); if (mur) travers.push(`${nom} ${a.x.toFixed(0)},${a.y.toFixed(0)} > ${at.x.toFixed(0)},${at.y.toFixed(0)}`); };
+  const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); suit(w.player, 'héros', w.player.pos); for (const v of w.watchers) { suit(v, v.id, v.pos); if (v.anim === 'avale' && !prises.includes(v)) prises.push(v); } } }); r.wait(.3);
+  return { w, r, log, input, travers, prises, sauter: (at: Vec2) => { w.hero.teleport(at); avant.clear(); } };
+}
+const CLOCHE = { dortoir_cloche: 1 }, VU = { ...CLOCHE, vu_cape: 1 };
+/** Des places où l'on peut se tenir, serrées contre les murs, les lits et les bancs autant que possible. */
+const places = (w: ReturnType<typeof start>['w'], x0: number, x1: number, y0: number, y1: number, pas: number) => { const l: Vec2[] = []; for (let y = y0; y < y1; y += pas) for (let x = x0; x < x1; x += pas) if (libre(w, { x, y }, CORPS.heros) && !libre(w, { x, y }, 40)) l.push({ x, y }); return l; };
+
+describe('la voie libre', { timeout: 120_000 }, () => {
+  it('la première fois sous la cape, les quatre pas qui suivent contournent le mur de la chambre', () => {
+    for (const x of [240, 256, 275, 300]) { const { w, r, travers, sauter } = start('dortoir', 'casque', CLOCHE); r.wait(1); sauter({ x, y: 1475 }); expect(r.until(() => !!w.flags.vu_cape, 12), `${x}`).toBe(true); expect(r.until(() => !w.player.frozen, 20), `${x}`).toBe(true); expect(travers, `${x}`).toEqual([]); }
+  });
+  it('un mur entre lui et nous : il ne nous a pas, il fait le tour', () => {
+    const { w, r, travers, prises, input, sauter } = start('dortoir', 'seuil', VU); r.wait(1); sauter({ x: 200, y: 1480 }); const v = w.watchers.find(q => q.id === 'o18')!; v.pos = { x: 200, y: 1436 }; v.state = 'cherche'; v.hearing = 380; expect(droite(w, v.pos, w.player.pos)).toBe(false); let pire = 1e9;
+    for (let i = 0; i < 480 && !prises.length; i++) { input.injectMove({ x: Math.floor(i / 20) % 2 ? .8 : -.8, y: 0 }); r.step(); if (!prises.length && !droite(w, v.pos, w.player.pos)) pire = Math.min(pire, loin(v.pos, w.player.pos)); }
+    input.injectMove({ x: 0, y: 0 }); expect(pire).toBeLessThan(62); expect(travers).toEqual([]); if (prises.length) { r.step(40); expect(droite(w, prises[0]!.pos, w.player.pos)).toBe(true); }
+  });
+  it('la prise : d\'où qu\'il vienne, il se place à côté de nous sans rien traverser, et sa cloche tombe juste', () => {
+    let faites = 0; for (const [lieu, point, x0, x1, y0, y1] of [['dortoir', 'seuil', 30, 450, 1290, 1560], ['dortoir', 'vestiaire', 520, 950, 490, 870], ['fonderie', 'porte', 560, 1000, 160, 300]] as const) {
+      const p = start(lieu, point, VU), l = places(p.w, x0, x1, y0, y1, 31); expect(l.length).toBeGreaterThan(8);
+      for (const [i, at] of l.entries()) {
+        const { w, r, travers, sauter, prises } = p, v = w.watchers.find(q => /^(v?[oe]\d+|geant_o)$/.test(q.id))!, de = { x: at.x + (i % 2 ? 58 : -58), y: at.y + (i % 3 - 1) * 14 }; w.player.frozen = true; w.player.visible = true; w.post.fade = 0; w.player.anim = null;
+        const la = libre(w, de, CORPS.geant) ? de : l.find(q => q !== at && loin(q, at) < 120 && libre(w, q, CORPS.geant)) ?? { ...v.pos }; for (const q of w.watchers) if (q !== v) { q.pos = { ...q.path[0]! }; q.state = 'dort'; } v.pos = { ...la }; v.state = 'script'; v.anim = 'idle'; sauter(at); r.step(12); prises.length = 0; let fini = false; w.run((function* () { yield* avaler(w, v, i % 2 > 0); fini = true; })());
+        const ici = `${lieu} ${at.x},${at.y} depuis ${la.x},${la.y}`; r.until(() => v.anim === 'avale' || fini, 5); if (v.anim === 'avale') { faites++; const s = v.facing; expect(w.player.pos.x - v.pos.x, ici).toBeCloseTo(s * AVALE.x, 1); expect(w.player.pos.y - v.pos.y, ici).toBeCloseTo(AVALE.y, 1); expect(droite(w, v.pos, w.player.pos), ici).toBe(true); expect(libre(w, v.pos, CORPS.geant - 2), ici).toBe(true); }
+        expect(r.until(() => fini, 9), ici).toBe(true); expect(travers, ici).toEqual([]); expect(w.post.fade, ici).toBe(1);
+      }
+    } expect(faites).toBeGreaterThan(40);
+  });
+  it('le soupçon : son doigt est là où est la petite cloche, une seule note, et rien ne reste après lui', () => {
+    let faits = 0; const p = start('dortoir', 'seuil', VU), { w, r, travers, sauter, log } = p;
+    for (const [i, at] of places(w, 30, 450, 1290, 1560, 37).entries()) {
+      const v = w.watchers.find(q => q.id === 'o18')!, ici = `${at.x},${at.y}`; w.player.frozen = true; w.player.anim = 'veiled'; v.pos = { x: 240, y: at.y > 1460 ? 1540 : 1330 }; v.state = 'script'; sauter(at); r.step(12); const n = log.filter(q => q === 'bell').length, m = w.extraSprites.length; let fini = false, touche = false;
+      w.run((function* () { yield* effleurer(w, v, () => false); fini = true; })()); r.until(() => { if (v.anim === 'effleure' && !touche && v.animTime > EFFLEURE.contact) { touche = true; faits++; const s = v.facing; expect(w.player.pos.x - v.pos.x, ici).toBeCloseTo(s * EFFLEURE.ecart, 1); expect(v.pos.y - w.player.pos.y, ici).toBeCloseTo(EFFLEURE.y, 1); expect(droite(w, v.pos, w.player.pos), ici).toBe(true); } return fini; }, 16);
+      expect(fini, ici).toBe(true); expect(travers, ici).toEqual([]); expect(log.filter(q => q === 'bell').length - n, `${ici} ${i}`).toBe(touche ? 1 : 0); expect(w.extraSprites.length, ici).toBe(m);
+    } expect(faits).toBeGreaterThan(12);
+  });
+  it('la chasse entière, de la rampe au lit et à la forge : aucun déplacement de scène ne coupe un mur', () => {
+    for (const [lieu, point, x, y] of [['dortoir', 'start', 1000, 236], ['dortoir', 'reveil', 290, 1440], ['dortoir', 'jour', 240, 330], ['dortoir', 'vestiaire', 736, 506], ['fonderie', 'porte', 676, 184], ['fonderie', 'chasse', 640, 230]] as const) {
+      const { w, r, travers } = start(lieu, point, point === 'start' || point === 'reveil' ? {} : VU); r.press('sprint', true); for (let i = 0; i < 40; i++) { if (!w.player.hasHelmet && w.hotspots.some(h => h.id === 'casque') && !w.player.frozen && i % 4 > 1) r.use('casque'); r.walkTo(x, y, { near: 6, seconds: 1 }); if (i % 5 === 4) r.ring(); } r.press('sprint', false); expect(travers, `${lieu} ${point}`).toEqual([]);
+    }
+  });
+});

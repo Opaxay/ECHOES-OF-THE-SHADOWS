@@ -24,8 +24,8 @@ export class Reprise {
   /** Fin d'un pas : tous les scripts sont à l'arrêt, le lieu peut se refaire sans que l'un d'eux y touche encore. */
   apres() {
     const w = this.w, lever = this.due, s = this.salle; if (!lever || !s) return; this.due = null; s.morts++; w.hero.wet = 0;
-    // les touches déjà montrées restent sues, et le temps passé reste passé
-    const { level, checkpoint, morts: _, ...reste } = structuredClone(s), keep = { ...reste, flags: { ...reste.flags, ...(w.flags.vu_course ? { vu_course: w.flags.vu_course } : {}) }, playSeconds: w.playSeconds };
+    // ce qu'il a déjà vu (`vu_…` : une touche montrée, une scène qui ne se joue qu'une fois) reste vu, et le temps passé reste passé
+    const { level, checkpoint, morts: _, ...reste } = structuredClone(s), keep = { ...reste, flags: { ...reste.flags, ...Object.fromEntries(Object.entries(w.flags).filter(([k]) => k.startsWith('vu_'))) }, playSeconds: w.playSeconds };
     w.enregistre({ version: 1, level, checkpoint, ...keep, salle: structuredClone(s) }); w.refaire(checkpoint, { ...keep, salle: s });
     // un lieu qui garde le héros figé, ou qui a lancé son propre fondu, rouvre l'image lui-même
     if (w.player.frozen || w.post.fade < 1) { w.wakeMusic(2); return; } w.post.fade = 0; w.system.run(lever(w));
