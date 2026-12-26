@@ -1,5 +1,5 @@
 /** LES NOMS DES CHAPITRES : les lettres du logo, complétées, et la façon dont elles s'allument. */
-import { bayer, blendOpaque, Buf, clamp, expand, hex, noise, ramp, smooth } from '../gfx';
+import { bayer, blendOpaque, Buf, clamp, expand, hex, noise, ramp, smooth, type Color } from '../gfx';
 import { curve, field, LETTER_H, LETTERS, type Field, type Shape } from '../lettering';
 import { DISPLAY, drawText, textWidth } from '../font';
 
@@ -36,20 +36,32 @@ export class Nom {
     const { w, h, d } = this.f, at = (i: number, j: number) => i < 0 || j < 0 || i >= w || j >= h ? -9 : d[j * w + i]!; this.n = new Float32Array(w * h * 2); this.grain = new Float32Array(w * h);
     for (let j = 0, q = 0; j < h; j++) for (let i = 0; i < w; i++, q++) if (d[q]! > 0) { const gx = at(i + 1, j) - at(i - 1, j), gy = at(i, j + 1) - at(i, j - 1), g = Math.hypot(gx, gy) || 1; this.n[q * 2] = gx / g; this.n[q * 2 + 1] = gy / g; this.grain[q] = (noise(i * .22, j * .3, 7) - .5) * .1 - .1 * j / h; }
   }
-  /** (cx, y) : milieu, haut des lettres. `k` 0..1 : elles s'allument de gauche à droite ; `s` : d'où vient la lumière, à l'écran ; `nuit` : ce qu'il faut de noir derrière. */
-  draw(b: Buf, cx: number, y: number, k: number, s: { x: number; y: number }, t: number) {
+  /** (cx, y) : milieu, haut des lettres. `k` 0..1 : elles s'allument de gauche à droite (`retour` : de droite à gauche) ; `s` : d'où vient la lumière, à l'écran ; `nuit` : ce qu'il faut de noir derrière. */
+  draw(b: Buf, cx: number, y: number, k: number, s: { x: number; y: number }, t: number, retour = false) {
     if (k <= 0) return; const { w, h, d } = this.f, X0 = Math.round(cx - this.w / 2) - PAD, Y0 = Math.round(y) - PAD, R = this.gris ? GRIS : CHAUD, N = this.gris ? NUITG : NUIT;
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-      const o1 = j * w + i, v = d[o1]!, X = X0 + i, Y = Y0 + j; if (v < -7 || X < 0 || Y < 0 || X >= b.w || Y >= b.h) continue; const o = Y * b.w + X, vu = clamp(k * 2 - i / w), B = bayer(X, Y);
+      const o1 = j * w + i, v = d[o1]!, X = X0 + i, Y = Y0 + j; if (v < -7 || X < 0 || Y < 0 || X >= b.w || Y >= b.h) continue; const o = Y * b.w + X, vu = clamp(k * 2 - (retour ? w - i : i) / w), B = bayer(X, Y);
       if (v <= 0) { const q = clamp(1 + v / 6.5) * smooth(0, .7, vu) * .8; if (q > .02) b.px[o] = blendOpaque(b.px[o]!, N, Math.round((Math.floor(q * 5 + B) / 5) * 256)); continue; }
       if (smooth(0, .55, vu) < B) continue;
       const bord = clamp(1 - (v - .4) / 2.1), fx = s.x - X, fy = s.y - Y, D = Math.sqrt(fx * fx + fy * fy) || 1, n = -(this.n[o1 * 2]! * fx + this.n[o1 * 2 + 1]! * fy) / D;
       const chaud = smooth(.9, .35, Math.abs(vu - .55)) * (1 - smooth(.75, 1, k)), q = .60 + .30 * n * bord + .2 * chaud + this.grain[o1]! + .015 * Math.sin(t * 2.1 + i * .05), m = R.length - 1;
       b.px[o] = R[Math.max(0, Math.min(m, Math.round(q * m + (B - .5) * 1.1)))]!;
     }
-    // le numéro, entre deux filets
-    const a = smooth(.45, .95, k), W = textWidth(DISPLAY, this.rang), c = this.gris ? hex('d8322c') : hex('f0a659'), yn = Math.round(y) - 31; if (a <= 0) return;
-    drawText(b, DISPLAY, this.rang, cx, yn, c, { align: 'center', k: a, shadow: N });
-    const L = Math.min(92, Math.round(this.w / 2 - W / 2 - 10)); for (let i = 0; i < L * a; i++) { const v = 1 - i / L; for (const X of [cx - W / 2 - 9 - i, cx + W / 2 + 8 + i]) { b.blend(X, yn + 10, N, .7 * a); if (bayer(X, yn) < v * 1.1) b.blend(X, yn + 9, c, a * .85); } }
+    this.numero(b, cx, Math.round(y) - 31, smooth(.45, .95, k), this.gris ? hex('d8322c') : hex('f0a659'), N);
+  }
+  /** le numéro, entre deux filets */
+  numero(b: Buf, cx: number, yn: number, a: number, c: Color, N: Color | undefined) {
+    if (a <= 0) return; const W = textWidth(DISPLAY, this.rang); drawText(b, DISPLAY, this.rang, cx, yn, c, { align: 'center', k: a, shadow: N });
+    const L = Math.min(92, Math.round(this.w / 2 - W / 2 - 10)); for (let i = 0; i < L * a; i++) { const v = 1 - i / L; for (const X of [cx - W / 2 - 9 - i, cx + W / 2 + 8 + i]) { if (N !== undefined) b.blend(X, yn + 10, N, .7 * a); if (bayer(X, yn) < v * 1.1) b.blend(X, yn + 9, c, a * .85); } }
+  }
+  /** Combien ce point est à l'intérieur d'une lettre, px (négatif : dehors). (x, y) : depuis le milieu du mot, et depuis le haut des lettres. */
+  sur(x: number, y: number) { const { w, h, d } = this.f, i = Math.round(x + this.w / 2) + PAD, j = Math.round(y) + PAD; return i < 0 || j < 0 || i >= w || j >= h ? -9 : d[j * w + i]!; }
+  /** À contre-jour : les lettres sont debout devant la lumière `s`, sombres, et leurs bords brûlent. `bas(x)` : la ligne sous laquelle quelque chose les cache. */
+  contre(b: Buf, cx: number, y: number, s: { x: number; y: number }, bas: (x: number) => number, R: Uint32Array, t: number) {
+    const { w, h, d } = this.f, X0 = Math.round(cx - this.w / 2) - PAD, Y0 = Math.round(y) - PAD, m = R.length - 1;
+    for (let i = 0; i < w; i++) { const X = X0 + i; if (X < 0 || X >= b.w) continue; const fin = Math.min(h, Math.ceil(bas(X)) - Y0); for (let j = Math.max(0, -Y0); j < fin; j++) {
+      const o = j * w + i, v = d[o]!, Y = Y0 + j; if (v <= 0) continue; const fx = s.x - X, fy = s.y - Y, D = Math.sqrt(fx * fx + fy * fy) || 1, n = -(this.n[o * 2]! * fx + this.n[o * 2 + 1]! * fy) / D, bord = clamp(1 - (v - .4) / 1.5), pres = Math.exp(-D / 95);
+      b.px[Y * b.w + X] = R[Math.max(0, Math.min(m, Math.round((.1 + this.grain[o]! + .16 * pres + bord * (.16 + clamp(n * 1.3 + .25) * (.3 + .55 * pres)) + .012 * Math.sin(t * 1.7 + i * .09)) * m + (bayer(X, Y) - .5) * 1.05)))]!;
+    } }
   }
 }

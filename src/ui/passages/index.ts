@@ -18,6 +18,8 @@ import { noir, oublier, type Passage } from './decor';
 import { Cinq } from './cinq';
 import { Deux } from './deux';
 import { Quatre } from './quatre';
+import { Sept } from './sept';
+import { Six } from './six';
 import { Trois } from './trois';
 import { Un } from './un';
 
@@ -36,6 +38,10 @@ export const FICHES: readonly Fiche[] = [
     dit('passage_papier', 'applause_below', 1.1 * smooth(1.8, 3.8, q) * (1 - smooth(5, 5.8, q))); dit('passage_salle', 'applause', 1 * smooth(5, 6, q) * Quatre.feux(q)); dit('passage_souffle', 'audience', .3 * smooth(12.2, 13.4, q) * (1 - .5 * smooth(15, 19, q)));
   } },
   { faire: c => new Cinq(c.hero), lieu: 'grenier', musiques: [['grenier', 9, 5]] },
+  // l'air du dehors vient à nous avec le jour, et la musique quand il a passé la porte
+  { faire: (c, mot) => new Six(c.hero, c.corbeau, mot), lieu: 'route', musiques: [['route', 4.4, 6]], suivre: (a, t) => { vent(a, t === null ? 0 : .34 * smooth(.6, 4.2, t)); } },
+  // l'air de la nuit, sa lampe qui bat, et pas de musique
+  { faire: (c, mot) => new Sept(c.hero, c.corbeau, mot), lieu: 'murs', suivre: (a, t) => { vent(a, t === null ? 0 : .12 * smooth(0, 2, t)); } },
 ];
 /** noir du jeu, le même que ses fondus */
 const NOIR = 0xff0b0405, VOILE = .55, /** s : l'onde passe, puis le noir */ DEPART = 2.3, /** s d'attente avant l'invitation à sonner, au coin */ MONTRE = 4, COIN = { x: 464, y: 248 };

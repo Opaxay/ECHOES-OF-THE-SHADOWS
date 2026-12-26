@@ -60,9 +60,14 @@ export class Cinq implements Passage {
   }
   /** Les meubles sous leurs draps ; des cadres retournés contre le mur. */
   private meubles() {
-    const e = ET[2]!, s = e.sol + 8, drap = (x: number, w: number, haut: (u: number) => number, c = .82) => { for (let i = 0; i < w; i++) { const u = i / (w - 1), h = Math.round(haut(u)), pli = Math.sin(i * .5 + x) * .5 + Math.sin(i * .23 + x * 3) * .5, bas = s - (pli > .35 ? 2 : 0); for (let y = s - h; y < bas; y++) { const v = (y - s + h) / h; this.pix(x + i, y, c + .14 * pli * smooth(.12, .5, v) - .16 * smooth(.6, 1, v) - (v > .1 && Math.abs(h - haut(clamp(u + .03))) > 5 ? .12 : 0)); } } };
+    // un drap : il tient à quelques pointes, pend entre elles, tombe droit sur les bords, et ses plis descendent de chaque pointe
+    const e = ET[2]!, s = e.sol + 9, drap = (x: number, w: number, P: readonly Pt[], creux = 3, c = .8) => {
+      const haut = (u: number) => { let n = 0; while (n < P.length - 2 && u > P[n + 1]![0]) n++; const [a, h] = P[n]!, [b, k] = P[n + 1]!, q = clamp((u - a) / (b - a)), bord = Math.min(u, 1 - u) * w; return mix(h, k, q) - creux * 4 * q * (1 - q) * (b - a) * 1.6 - (bord < 5 ? 5 - Math.sqrt(Math.max(0, 25 - (5 - bord) ** 2)) : 0); }, H = Math.max(...P.map(q => q[1]));
+      for (const u of [.1, .9]) for (let j = -3; j < 3; j++) for (let i = 0; i < 3; i++) this.pix(x + u * w + i - 1, s + j, .3);
+      for (let y = s - H; y < s; y++) { const v = (y - s + H) / H, l = w * (1 + .1 * v * v); for (let i = 0; i < l; i++) { const u = i / (l - 1); if (y < s - haut(u)) continue; let pic = P[0]!; for (const q of P) if (Math.abs(q[0] - u) < Math.abs(pic[0] - u)) pic = q; const d = (u - pic[0]) * w, g = clamp((y - s + pic[1]) / pic[1]), pli = Math.sin(d / (.55 + g * 1.5) + pic[0] * 9) * .6 + Math.sin(d * .34 + x) * .4; if (y > s - 3 && pli * 2.4 < y - s + 1) continue; this.pix(x + i - (l - w) / 2, y, c + .17 * pli * smooth(.04, .4, g) - .2 * smooth(.55, 1, g) + (y - s + haut(u) < 1.2 ? .1 : 0) - (u > .8 ? .1 * (u - .8) * 5 : 0)); } }
+    };
     for (const [x, w, h, a] of [[306, 44, 34, .12], [326, 34, 44, -.1]] as const) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const b = i < 3 || j < 3 || i > w - 4 || j > h - 4 || Math.abs(i / w - j / h) < .03; this.pix(x + i + (h - j) * a, e.sol - h + j + 3, b ? .56 : .3 + (noise(i * .3, j * .06, x) - .5) * .1); }
-    drap(164, 44, u => 66 - 3 * Math.abs(u - .5)); drap(222, 34, u => (u < .28 ? 44 : 23) - 2 * u); drap(268, 28, u => 60 - 26 * Math.abs(u - .5) ** 1.3 * 2 - (u < .14 || u > .86 ? 6 : 0)); drap(376, 62, u => (u > .1 && u < .9 ? 27 : 24) + (u > .3 && u < .46 ? 13 : 0)); drap(444, 34, u => (u > .7 ? 46 : 24)); drap(22, 50, u => 34 - 8 * Math.abs(u - .5));
+    drap(162, 46, [[.06, 62], [.5, 66], [.94, 62]], 2); drap(220, 42, [[.05, 37], [.3, 43], [.52, 40], [.66, 24], [.95, 23]], 2); drap(272, 26, [[.08, 47], [.5, 58], [.92, 47]], 4); drap(372, 70, [[.03, 21], [.12, 26], [.5, 31], [.88, 26], [.97, 21]], 3); drap(448, 30, [[.05, 21], [.5, 22], [.68, 46], [.94, 44]], 2); drap(20, 54, [[.04, 25], [.42, 27], [.5, 41], [.58, 27], [.96, 25]], 5);
   }
   /** Le grenier : des rangs, jusqu'au bout. Sur chaque banc un ballot, son chapeau, et devant, une petite lampe. */
   private grenier() {
@@ -87,6 +92,7 @@ export class Cinq implements Passage {
   private note(nom: string, gain = .5, rate = 1, x = X) { this.notes.push([this.t, nom, { x, gain, rate }]); }
   private get geste(): readonly [string, number] { const t = this.t; return t < T0 ? ['climb_l_n', 0] : t < T.debout ? ['enjambe_l_n', t - T0] : t < T.leve ? ['idle_l_n', t - T.debout] : t < T.leve + .5 ? ['raise_l_n', t - T.leve] : ['raised_l_n', this.vie - T.leve - .5]; }
   private get corpsVu() { const [a, q] = this.geste, c = this.set[a]!; if (a !== 'climb_l_n') return image(c, q); const p = (DEPART - this.z) / (c.stride ?? 12); return c.frames[Math.floor((((p % 1) + 1) % 1) * c.frames.length)]; }
+  get coeur(): Pt { return [X, Math.round(this.z - this.cy) - 24]; }
   step(dt: number) {
     this.vie += dt; const t0 = this.t, t = this.t = Math.min(this.dur, t0 + dt), passe = (a: number) => t >= a && t0 < a;
     if (t < T0) { this.z = Math.max(ARRIVEE, DEPART - V * t); const p = Math.floor((DEPART - this.z) / 6); if (p > this.prise) { this.prise = p; if (p % 2 === 0) { this.note('grip', .3, .92 + this.R() * .12); if (this.R() < .7) poudre(this.poussiere, X + (this.R() < .5 ? -8 : 8), this.z - 30, 5, 1, this.R, .25); } } } else this.z = mix(ARRIVEE, 219, smooth(T0, T.debout, t));

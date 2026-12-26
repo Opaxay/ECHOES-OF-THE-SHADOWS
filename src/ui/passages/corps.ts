@@ -22,17 +22,17 @@ export function corps(b: Buf, f: { surface: CharFrame['surface']; ax: number; ay
 }
 export const image = (c: CharClip | undefined, t: number): CharFrame | undefined => { if (!c) return undefined; const n = c.frames.length, i = Math.floor(t * c.fps + 1e-6); return c.frames[c.loop ? ((i % n) + n) % n : clamp(i, 0, n - 1)]; };
 
-/** Le héros, vers l'est ou de dos (`n`). Il avance de la distance qu'on lui donne ; ses bottes restent où elles sont posées. */
+/** Le héros, vers l'est, vers l'ouest ou de dos (`n`). Il avance de la distance qu'on lui donne ; ses bottes restent où elles sont posées. */
 export class Heros {
   x: number; anim = 'walk_l_e'; t = 0; phase = .02; pas: number[] = []; private feet: [Foot, Foot]; private nu = true; private geste = -1;
   private readonly yaw: number; private readonly cap: number;
-  constructor(readonly set: CharSet, x: number, public y: number, private readonly dir: 'e' | 'n' = 'e') { this.x = x; this.yaw = HERO_YAW[dir] * Math.PI / 180; this.cap = dir === 'e' ? 0 : -Math.PI / 2; this.anim = `walk_l_${dir}`; this.feet = this.repos(); }
+  constructor(readonly set: CharSet, x: number, public y: number, private readonly dir: 'e' | 'n' | 'w' = 'e') { this.x = x; this.yaw = HERO_YAW[dir] * Math.PI / 180; this.cap = dir === 'e' ? 0 : dir === 'w' ? Math.PI : -Math.PI / 2; this.anim = `walk_l_${dir}`; this.feet = this.repos(); }
   private repos(): [Foot, Foot] { const yaw = this.yaw, la = (i: 0 | 1): Foot => { const o = onGround(yaw, ...HERO_FEET[i]); return { at: { x: this.x + o.x, y: this.y + o.y }, cap: capOf(yaw), k: 1 }; }; return [la(0), la(1)]; }
   joue(a: string) { if (a !== this.anim) { this.anim = a; this.t = 0; } }
   /** Marche : le corps suit la distance, pas le temps. Rend vrai quand une botte se pose. */
   marche(d: number, a: string, geste = -1): boolean {
     this.geste = geste;
-    const stride = this.set[a]!.stride ?? 31; if (this.anim !== a) { this.anim = a; if (!this.nu) this.phase = .02; } this.nu = true; if (this.dir === 'e') this.x += d; else this.y -= d; this.phase += d / stride; const reach = heroReach(this.cap);
+    const stride = this.set[a]!.stride ?? 31; if (this.anim !== a) { this.anim = a; if (!this.nu) this.phase = .02; } this.nu = true; if (this.dir === 'n') this.y -= d; else this.x += this.dir === 'e' ? d : -d; this.phase += d / stride; const reach = heroReach(this.cap);
     return march(this.feet, this.phase, { x: this.x, y: this.y }, this.cap, { stride, stance: 2 * reach / stride, reach, ...HERO }, this.dir === 'e' ? 0 : capOf(this.yaw)).length > 0;
   }
   /** Il s'arrête : le corps finit son geste, et ses bottes reviennent sous lui l'une après l'autre. Vrai à chaque botte reposée. */
@@ -45,9 +45,10 @@ export class Heros {
   get frame() { const c = this.set[this.anim]!; return this.nu && this.geste >= 0 ? image(c, this.geste)! : this.nu ? c.frames[Math.floor((((this.phase % 1) + 1) % 1) * c.frames.length)]! : image(c, this.t)!; }
   /** où est la flamme, à l'écran */
   flamme(cam: number) { const f = this.frame.flame; return f ? { x: this.x + f.x - cam, y: this.y + f.y - f.z } : null; }
-  draw(b: Buf, cam: number, o: Jour) {
-    if (this.nu) { const reach = heroReach(this.cap), dos = this.dir === 'n', L = ([0, 1] as const).map(i => legOf(this.feet[i], i, { x: this.x, y: this.y }, { reach, drawn: HERO.drawn }, false, dos)).sort((p, q) => p.at.y - q.at.y); for (const l of L) { const c = this.set[`leg_${l.heading}`]; if (c) corps(b, c.frames[Math.min(c.frames.length - 1, Math.floor(l.cycle * c.frames.length))], l.at.x - cam, l.at.y - l.z, o, l.flip); } }
-    corps(b, this.frame, Math.round(this.x) - cam, Math.round(this.y), o);
+  /** (cam, haut) : le coin de la vue */
+  draw(b: Buf, cam: number, o: Jour, haut = 0) {
+    if (this.nu) { const reach = heroReach(this.cap), dos = this.dir === 'n', L = ([0, 1] as const).map(i => legOf(this.feet[i], i, { x: this.x, y: this.y }, { reach, drawn: HERO.drawn }, false, dos)).sort((p, q) => p.at.y - q.at.y); for (const l of L) { const c = this.set[`leg_${l.heading}`]; if (c) corps(b, c.frames[Math.min(c.frames.length - 1, Math.floor(l.cycle * c.frames.length))], l.at.x - cam, l.at.y - l.z - haut, o, l.flip); } }
+    corps(b, this.frame, Math.round(this.x) - cam, Math.round(this.y - haut), o);
   }
 }
 /** Un géant debout. Ses jambes sont à part ; il ne quitte pas sa place. */
