@@ -16,7 +16,7 @@ export function hear(dx: number, dy: number, reach = 150, helm = 0) {
 }
 interface Voice { id: string; rank: number; bus: Mix['bus']; src: AudioBufferSourceNode; out: GainNode; tail: AudioNode; end: number; /** passage à côté du rideau, pour un son qu'un silence épargne */ aside: GainNode | null }
 /** Ce qui vient d'un géant : la peur l'étouffe moins que le reste. Et ce qui dit au joueur quand agir : elle n'y touche pas. */
-const SIENS = /^(watcher_|breath_giant|battant)/, SIGNAUX: ReadonlySet<string> = new Set<SfxId>(['hour', 'lamp_tick']);
+const SIENS = /^(watcher_|breath_giant|battant)/, SIGNAUX: ReadonlySet<string> = new Set<SfxId>(['hour', 'lamp_tick', 'spoon']);
 /** Voix à la fois. Au-delà, la moins importante cède ; et le décor n'entre plus dès que la scène est occupée. */
 const MAX = 14, BUSY = 6;
 /** s entre deux « il t'a vu » : plus souvent, on n'y croirait plus. */

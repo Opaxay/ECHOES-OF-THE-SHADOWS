@@ -10,6 +10,8 @@ import { LAMPES_BANC, LAMPES_GEO as G, LAMPES_MUR, LAMPES_RATELIER } from './lam
 const N = G.nord, LARGE = (G.parTravee - 1) * G.ecart;
 /** attend : du coup de cloche à la première réponse, s ; loin, pres : d'une note à la suivante, s ; bas, cote : jusqu'où on est « de près », px ; trou : au mur, ce qui reste noir autour de la nôtre, px ; vie : ce que dure un éclat quand la vague est passée, s : assez pour que le trou se voie encore quand elle a fini. */
 const K = { attend: .55, loin: .42, pres: .24, bas: 62, cote: 16, trou: 50, vie: 1.5 };
+/** Jusqu'où une note porte entière, px. */
+const PORTE = 260;
 /** La montée des notes ; la petite place du milieu a la sienne, plus haute que toutes. */
 const GAMME = [1, 1.122, 1.26, 1.498, 1.682, 1.888, 2.245], SEULE = 2.52;
 /** De loin : les quatre travées, et entre elles la niche vide, qui répond aussi, toute seule. */
@@ -33,7 +35,8 @@ export class Vague {
   static devant(at: Vec2): number { return at.y > N + K.bas || at.y < N ? -1 : G.travees.findIndex(x => at.x > x - K.cote && at.x < x + LARGE + K.cote); }
   repondre(at: Vec2) { if (this.court) return; this.court = true; const t = Vague.devant(at); this.w.run(t < 0 ? this.loin() : this.pres(t)); }
 
-  private note(x: number, rate: number, gain: number) { this.w.audio.sfx('spoon', { x, y: N + 10, gain, rate }); this.w.audio.sfx('lamp_tick', { x, y: N + 10, gain: gain * .5, rate: .8 + rate * .2 }); }
+  /** La salle est longue : ce qui sonne au-delà de `PORTE` se rapproche de l'oreille sans changer de côté ni d'ordre, sinon la vague ne s'entendrait qu'à moitié. Les prises 2 et 4 ont la même hauteur : c'est `rate` qui fait la note. */
+  private note(x: number, rate: number, gain: number) { const px = this.w.player.pos.x, o = { x: px + PORTE * Math.tanh((x - px) / PORTE), y: N + 10 }; this.w.audio.sfx('spoon', { ...o, gain, rate, takes: [2, 4] }); this.w.audio.sfx('lamp_tick', { ...o, gain: gain * .5, rate: .8 + rate * .2 }); }
   private eclat(x: number, y: number, z: number, fort: number, retard = 0, vie: number = K.vie) { const s: DrawSprite = { frame: ECLATS[0]!, x, y, z, alpha: 0 }; this.vifs.push({ s, t: -retard, fort, vie }); this.w.extraSprites.push(s); }
   *loin(): Script {
     this.court = true; yield K.attend; const nx = this.notre();
