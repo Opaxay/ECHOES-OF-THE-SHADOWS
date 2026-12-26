@@ -285,7 +285,8 @@ export interface Scene {
   sonar?: Sonar;
   /** l'ombre du héros : voir docs/SPOILERS.md. strength : ~0..0.2 naissante, .5 à .9 elle devient franche, noire jusqu'au bout, ses cornes ou ses ailes grandes ouvertes ; nature -1 (cornes) .. +1 (ailes). `crew` : ceux qui voyagent dedans, au soleil ; un par entrée, sa taille (1 = adulte), 8 au maximum */
   heroShadow: { pos: Vec2; strength: number; nature: number; crew?: readonly number[] };
-  post: { fade: number; fadeColor: RGB; shake: number; jolt?: number; flash: number; vignette: number; snuff: number; echoWave: number; desat: number };
+  /** 0..1, absents = 0. `peur` : tout passe au gris, seul ce qui est rouge le reste, les bords se ferment ; `battement` : ils se serrent un instant ; `brule` : un silence si fort que l'image sature */
+  post: { fade: number; fadeColor: RGB; shake: number; jolt?: number; flash: number; vignette: number; snuff: number; echoWave: number; desat: number; peur?: number; battement?: number; brule?: number };
 }
 
 export interface Renderer {
@@ -391,12 +392,14 @@ export type SfxId =
   // quelqu'un pèse de tout son poids contre une vieille porte, entendu de l'autre côté : 1 la plus forte .. 3 la plus faible
   | 'door_push'
   // la masse et ceux qui la tirent d'un pas : les chaînes, son départ, son arrêt, ce qui la retient, leurs pieds, leur souffle quand c'est fini
+  // celui qui nous cherche, quand la peur couvre tout le reste : ce qui bat dans sa poitrine de bronze, et son souffle. Toujours situés sur lui, jamais sur le héros
+  | 'coeur_bronze' | 'souffle_bronze'
   | 'chaines_tendues' | 'masse_glisse' | 'masse_arrete' | 'masse_retenue' | 'foule_pas' | 'foule_souffle';
 /**
  * SILENCE VOULU : le monde se coupe pour faire ressentir. `depth` 1 = plus rien du tout. `fade` en s, 0 = coupure nette, queue de réverbération comprise.
  * `keep` : ce qui reste audible ; 'corps' = pas, manteau, anse de la lanterne, gestes des mains.
  */
-export interface Silence { depth: number; fade: number; keep?: readonly (SfxId | 'corps')[] }
+export interface Silence { depth: number; fade: number; keep?: readonly (SfxId | 'corps')[]; /** l'image sature avec lui, jusqu'au bout en tant de secondes, et revient net avec le son. À garder pour les rares silences qui comptent : un par épisode au plus */ brule?: number }
 /** Le silence tient tant que le héros est dans `rect` ; `back` = temps du retour des sons (s) ; `once` : ne sert qu'une fois par partie ; `after` : secondes à y rester d'abord, pour qu'un simple passage n'éteigne rien. */
 export interface SilenceZone extends Silence { id: string; rect: Rect; back: number; once?: boolean; after?: number }
 export interface SfxOpts { /** surface touchée : un objet posé ou lâché sonne aussi selon elle */ on?: FloorMat; x?: number; y?: number; gain?: number; rate?: number; delay?: number; /** prises permises (1..n), quand elles n'ont pas toutes la même humeur : mother_voice 1-2 tendre, 3-4 inquiète, 5-6 suppliante */ takes?: readonly number[]; /** tel quel, contre l'oreille : ni salle, ni souvenir, ni distance ; aucun silence voulu ne le retient */ dry?: boolean; /** `note` seulement, et posée quelque part : la boussole. Une seconde voix à `beat` Hz de la première ; 0 = à l'unisson */ beat?: number; /** objet manipulé : item_take, item_put, item_rotate, item_flip sonnent selon sa matière */ of?: ItemId | PropId }
@@ -417,6 +420,8 @@ export interface AudioEngine {
   hush?(s: Silence | null, back?: number): void;
   /** 0 = présent, 1 = souvenir : étouffe et désaccorde le présent */
   echo(v: number): void;
+  /** la peur, 0..1 : le monde s'étouffe comme sous l'eau et s'éloigne ; ce qui vient du veilleur reste plus près, son coeur et son souffle passent devant. Appelé seulement quand elle change */
+  peur?(k: number): void;
   /** la petite cloche sur la tête : 0 tête nue, 1 dessous. Appelé seulement quand il change ; de l'un à l'autre en 0,35 s */
   helm?(k: number): void;
   sfx(id: SfxId, o?: SfxOpts): void;

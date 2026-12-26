@@ -27,6 +27,7 @@ import { bears, bodyRadius, shapeOf, topAt, topsOf, type Models } from './items'
 import { Jour } from './jour';
 import { Lampes } from './lampes';
 import { LanternCtl, brazierLight, fireZ, smallFire, type Flamme } from './lantern';
+import { Peur } from './peur';
 import { Particles } from './particles';
 import { Reprise } from './reprise';
 import { Hero } from './player';
@@ -97,7 +98,7 @@ export class GameWorld implements World {
   readonly hero = new Hero(this); readonly hand = new Hand(this); readonly lamp = new LanternCtl(this); readonly lampes = new Lampes(this); readonly beliefs = new Beliefs(this);
   readonly watcherAI = new Watchers(this); readonly snuffing = new Snuff(this); readonly crowBird = new Crow(this); readonly camera = new Camera();
   readonly hushes: Hushes; readonly traces = new Traces(this); readonly back = new Derriere(this); readonly semis = new Semis(this);
-  readonly casque: Casque; /** les bruits qui dessinent */ readonly sons = new Sons();
+  readonly peur: Peur; readonly casque: Casque; /** les bruits qui dessinent */ readonly sons = new Sons();
   readonly cadres = new Cadres(this); readonly choix = new Choix(this); readonly jour = new Jour(this); readonly blocs = new Blocs(this); private appels = new Appels(this);
   readonly dots = new Particles(this.rand); readonly scripts = new Scripts();
   readonly reprise = new Reprise(this);
@@ -119,7 +120,7 @@ export class GameWorld implements World {
     const a = deps.audio; this.appuis = new Appuis(this, deps.input); this.input = this.appuis.input; this.models = deps.models; this.chars = deps.chars ?? null;
     // on retient la musique demandée pour pouvoir la faire taire un instant puis la rendre
     this.audio = { unlock: () => a.unlock(), music: (id, f) => { this.musicId = id; if (!this.hushed) a.music(id, f); }, tension: (v, from) => a.tension(v, from), echo: v => a.echo(v), sfx: (id, o) => { a.sfx(id, o); this.draws(id, o); }, loop: (k, id, o) => this.setLoop(k, id, o), listener: (x, y) => a.listener(x, y), volumes: v => a.volumes(v), update: dt => a.update(dt), hush: (s, back) => this.hushes.ask(s, back), place: l => a.place?.(l), musicReady: id => a.musicReady?.(id), musicTime: () => a.musicTime?.() ?? null, musicPart: n => a.musicPart?.(n) };
-    this.hushes = new Hushes(this, a); this.casque = new Casque(this, a);
+    this.hushes = new Hushes(this, a); this.casque = new Casque(this, a); this.peur = new Peur(this, a);
   }
 
   // ═════════ entrée dans un lieu ═════════
@@ -137,7 +138,7 @@ export class GameWorld implements World {
     this.lights = structuredClone(this.room.lights); this.ambience = structuredClone(this.room.ambience); if (!net) this.post = newPost(); this.lightsCache = this.castersCache = null;
     Object.assign(this.player, { frozen: false, anim: null, animSpeed: 1, charge: false, visible: true, veiled: false, raised: false, facing: 's', hasBell: true, hasHelmet: false }); Object.assign(this.lantern, { lit: true, carried: true }); this.player.hasLantern = true;
     this.hero.teleport(this.spawnOf(checkpoint) ?? { x: this.room.art.w / 2, y: this.room.art.h / 2 });
-    this.camera.focus = null; this.camera.frame(null, 0); this.cadres.clear(); this.camera.bounds = { x: 0, y: 0, w: this.room.art.w, h: this.room.art.h }; this.camera.snap();
+    if (!net) this.peur.clear(); this.camera.focus = null; this.camera.frame(null, 0); this.cadres.clear(); this.camera.bounds = { x: 0, y: 0, w: this.room.art.w, h: this.room.art.h }; this.camera.snap();
     if (!net) this.audio.musicPart?.(0); this.deps.audio.place?.(level.id); this.hushes.settle(); this.traces.enter(); this.semis.enter();
     if (!net) this.post.fade = 1; const runs = this.fadeRuns; this.entrant = true; level.init(this, checkpoint); this.entrant = false; this.arrival = null;
     // un niveau qui s'ouvre sur une cinématique (héros gelé) ou lance son propre fondu garde la main sur le noir
@@ -185,7 +186,7 @@ export class GameWorld implements World {
       for (const [k, v] of this.lifts) { const n = v - (60 + (6 - Math.min(6, v)) * 10) * dt; if (n <= 0) { this.lifts.delete(k); const o = this.object(k); if (o) this.landed(o); } else this.lifts.set(k, n); }
       this.dots.update(dt, this.time, this.room, { ...this.camera.pos, w: VIEW_W, h: VIEW_H }, (at, mat) => this.drip(at, mat), (x, y) => this.floorAt(x, y));
     }
-    this.updateEcho(DT); this.updateMood(DT); this.semis.update(DT); this.lean(DT); this.cadres.update(DT);
+    this.updateEcho(DT); this.peur.update(DT); this.updateMood(DT); this.semis.update(DT); this.lean(DT); this.cadres.update(DT);
     this.camera.update(DT, this.player.pos, this.player.z, this.snuffing.active ? { x: 0, y: 0 } : this.player.vel, { x: 0, y: 0 });
     this.choix.update(DT); this.hushes.update(DT); this.teach(); this.audio.listener(this.player.pos.x, this.player.pos.y); this.syncLoops();
     this.appuis.apres(); if (this.leaving?.wait !== undefined) this.cross();
