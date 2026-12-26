@@ -15,6 +15,8 @@ export function hear(dx: number, dy: number, reach = 150, helm = 0) {
   return { gain: d > reach * 7 ? 0 : g, wet: Math.sqrt(g), pan: (.8 + .15 * helm) * Math.tanh(dx / (150 - 40 * helm)), cutoff: clamp(19000 * Math.exp(-Math.max(0, d - 50) / (reach * 1.7)), 700, 19000) };
 }
 interface Voice { id: string; rank: number; bus: Mix['bus']; src: AudioBufferSourceNode; out: GainNode; tail: AudioNode; end: number; /** passage à côté du rideau, pour un son qu'un silence épargne */ aside: GainNode | null }
+/** Ce qui vient d'un géant : la peur l'étouffe moins que le reste. Et ce qui dit au joueur quand agir : elle n'y touche pas. */
+const SIENS = /^(watcher_|breath_giant|battant)/, SIGNAUX: ReadonlySet<string> = new Set<SfxId>(['hour', 'lamp_tick']);
 /** Voix à la fois. Au-delà, la moins importante cède ; et le décor n'entre plus dès que la scène est occupée. */
 const MAX = 14, BUSY = 6;
 /** s entre deux « il t'a vu » : plus souvent, on n'y croirait plus. */
@@ -34,6 +36,8 @@ export class Voices {
   get seen() { return this.g.now - this.spotted; }
   /** secondes depuis la fin du dernier son d'avant-plan */
   get calm() { return this.g.now - this.leadEnd; }
+  /** dernier battement de celui qui nous cherche */
+  battu = -99;
   constructor(private g: Graph, private loader: Loader) {}
 
   /** Silence voulu en cours, fermé tout à fait à l'instant `at`. `clear` : plus rien ne sonne derrière le rideau. */
@@ -111,7 +115,8 @@ export class Voices {
     const dull = Math.min(spot?.cutoff ?? 20000, (o.on && LANDS.has(id) && SURFACE[o.on]?.cutoff) || 20000);
     if (dull < 18000) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = dull; f.Q.value = .3; tail = tail.connect(f); }
     tail = tail.connect(out); if (spot) { const p = ctx.createStereoPanner(); p.pan.value = spot.pan; tail = tail.connect(p); }
-    tail.connect(bus === 'menu' ? g.menu : bus === 'devant' ? g.front : bus === 'souvenir' ? g.past : g.world.in);
+    tail.connect(bus === 'menu' ? g.menu : bus === 'devant' || bus === 'contre' ? g.front : bus === 'souvenir' ? g.past : SIENS.test(id) ? g.lui : SIGNAUX.has(id) ? g.signal : g.world.in);
+    if (mix.creuse) { this.battu = now; g.duck([g.music.duck, g.world.duck, ...g.decor], 1 - mix.creuse * Math.sqrt(Math.min(1, (o.gain ?? 1) * (spot?.gain ?? 1))), .03, .45, at - now, .01); }
     if (mix.wet && !(spared && BODY.has(id))) { const s = ctx.createGain(); s.gain.value = mix.wet * (spot ? spot.wet / Math.max(spot.gain, .02) : 1); out.connect(s).connect(bus === 'souvenir' ? g.pastSend : g.roomSend); }
     // ses propres gestes lui arrivent aussi par les os
     if (g.helm && BODY.has(id) && this.own(o)) tail.connect(g.bone);

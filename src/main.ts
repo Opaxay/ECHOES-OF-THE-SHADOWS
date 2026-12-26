@@ -1,5 +1,5 @@
 /** ASSEMBLAGE : chargement, titre, jeu, pause, erreurs. Tout le jeu vit dans World ; ici on ne fait que brancher. */
-import { DT, type AudioEngine, type ItemId, type SaveData, type Vec2 } from './core/types';
+import { DT, type AudioEngine, type ItemId, type SaveData, type Scene, type Vec2 } from './core/types';
 import type { Level, LevelId } from './levels/api';
 import { CACHES } from './levels/episodes';
 import { EPISODES, episodeOf, LEVELS, loadLevel, neuf, opened, type Episode } from './levels/registry';
@@ -136,7 +136,7 @@ class Game {
     const { ui, world } = this;
     if (this.phase === 'title') { const s = ui.titleScene(); if (s) this.renderer.render(s); ui.drawTitle(); return; }
     if (this.phase !== 'play') return;
-    const s = world.scene(alpha), o = ui.options; if (o.reduceShake) s.post.shake = s.post.jolt = 0; if (o.reduceFlash) { s.post.flash = 0; s.lights = s.lights.map(l => ({ ...l, flicker: l.flicker * .25 })); if (s.sonar) s.sonar.soft = true; }
+    const s = world.scene(alpha), o = ui.options; if (o.reduceShake) { s.post.shake = s.post.jolt = 0; calmer(s.post); } if (o.reduceFlash) { s.post.flash = 0; calmer(s.post); s.lights = s.lights.map(l => ({ ...l, flicker: l.flicker * .25 })); if (s.sonar) s.sonar.soft = true; }
     if (!ui.couvre) this.renderer.render(s); ui.drawHud(world, s.cam);
   }
   private frame = (t: number) => {
@@ -151,6 +151,9 @@ class Game {
     } catch (e) { fail(e); }
   };
 }
+
+/** « Réduire les flashs », « réduire les secousses » : le bord de l'image ne bat presque plus, et un silence qui brûle ne fait que chauffer. Le gris de la peur, lui, ne clignote pas : il reste. */
+const calmer = (q: Scene['post']) => { q.battement = Math.min(q.battement ?? 0, .25); q.brule = Math.min(q.brule ?? 0, .35); };
 
 /** Curseur : un losange de braise dessiné à la taille des pixels du jeu. */
 function pointerCursor(k: number) {

@@ -2,7 +2,7 @@
  * LA FENÊTRE. Vérité et solution du lieu : docs/SPOILERS_HISTOIRE.md, épisode 6, lieu 3. Cotes : fenetre.room.ts ; pays : plaine.ts ; souvenir : fenetre.echo.ts.
  * Points : `start`, `plaine` ; puis `fenetre`, `page`, `echo`. Aucune musique, d'un bout à l'autre.
  */
-import type { DrawSprite, Frame, Light, Puppet, RGB, SfxId, Vec2, Vec3 } from '../core/types';
+import type { DrawSprite, Frame, Light, Puppet, RGB, SfxId, Silence, Vec2, Vec3 } from '../core/types';
 import { setAnim } from '../puppets/index';
 import type { Hotspot, Level, Script, World } from './api';
 import { chiffon as etoffe, FEUILLE, NUE, ombre as ombreDe, PLIEE, PORTEE } from './fenetre.dessins';
@@ -127,10 +127,10 @@ export default function fenetre(): Level {
     yield* aller(devant); yield .2; p.anim = 'place_haut'; yield POSE; tenue = null; son('page_tourne', FLAMME, .3, 1.25); yield POSE_FIN; p.charge = false; p.anim = null; yield .4; yield* aller(S.fenetre!); lue = true; occupe = p.frozen = false; w.checkpoint(vu ? 'echo' : 'page');
   }
   function* prendre(): Script {
-    const p = w.player; occupe = p.frozen = true; w.audio.hush?.({ depth: 1, fade: 1.2, keep: ['heart', 'lantern_take', 'foule_ombres'] }); yield* aller({ x: CADRE.x - 2, y: CADRE.y + 8 }, 30); yield .5; p.anim = 'hesite'; yield REGARD;
+    const p = w.player; occupe = p.frozen = true; const tu: Silence = { depth: 1, fade: 1.2, keep: ['heart', 'lantern_take', 'foule_ombres'] }; w.audio.hush?.({ ...tu, brule: 7 }); yield* aller({ x: CADRE.x - 2, y: CADRE.y + 8 }, 30); yield .5; p.anim = 'hesite'; yield REGARD;
     // elle a vu la lampe ; elle voit qui la porte
     if (mere) setAnim(mere.p, 'detourne_tete', { fondu: .2, depuis: 0 }); yield MAIN - REGARD; son('lantern_take', FLAMME, .5, .9); yield .9;
-    w.audio.sfx('heart', { gain: 1 }); w.input.rumble(.35, .1, 130); /* le temps du noir sert à les faire naître, un par un : tous d'un coup, l'image s'arrêterait */ const gens: Vivant[] = []; for (const v of VIVANTS) { gens.push(new Vivant(v)); yield .028; } yield* foule(gens);
+    w.audio.hush?.({ ...tu, fade: 0 }); w.audio.sfx('heart', { gain: 1 }); w.input.rumble(.35, .1, 130); /* le temps du noir sert à les faire naître, un par un : tous d'un coup, l'image s'arrêterait */ const gens: Vivant[] = []; for (const v of VIVANTS) { gens.push(new Vivant(v)); yield .028; } yield* foule(gens);
   }
   /** Toutes les ombres du monde, d'un seul coup. */
   function* foule(gens: Vivant[]): Script {
