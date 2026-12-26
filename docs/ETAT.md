@@ -1,0 +1,53 @@
+# Où en est le jeu (fiche courte, à lire en premier)
+
+Règle : cette fiche remplace la relecture des gros fichiers. Elle dit où trouver chaque chose, pas son contenu. On la met à jour à chaque étape, en 90 lignes au plus.
+Sans spoiler : aucune solution, aucun sens caché ici.
+
+## Lire peu, ne rien perdre
+1. Lire cette fiche, puis seulement le passage utile d'un fichier (`grep -n`, puis `sed -n 'a,bp'`), jamais le fichier entier « pour voir ».
+2. Une sortie longue va dans un fichier ; dans la conversation, seulement le résultat (nombre d'essais, première erreur).
+3. Une image vérifiée est résumée en une ligne ici ou dans la tâche, puis on ne la rouvre plus.
+4. Un rapport d'agent : 15 lignes au plus (fait, pas fait, fichiers, comment vérifier, ce que le créateur doit savoir).
+5. Une décision du créateur s'écrit ici le jour même, avec ses mots.
+
+## Où est quoi
+| Sujet | Où |
+|---|---|
+| Règles du jeu, touches, piliers | `docs/DESIGN.md` |
+| Moteur, API de test, organisation | `docs/TEAM.md` |
+| Animations, modèle des monstres | `docs/ART.md` |
+| Histoire et solutions (**spoilers**) | `docs/SPOILERS_HISTOIRE.md`, `docs/SPOILERS.md`, `docs/SOLUTIONS.md` |
+| Un lieu | `src/levels/<lieu>.ts`, cotes dans `<lieu>.room.ts`, peintre `tools/rooms/<lieu>.ts`, essai `tests/<lieu>.test.ts` |
+| Ombres vivantes | `src/puppets/<nom>.ts` |
+| Corps cuits | `tools/chars/`, cuisson `npx tsx tools/chars/build.ts [perso] [motif]` |
+| Journal des corrections | `docs/CHANGEMENTS.md`, images avant et après dans le PDF |
+| Sons | `src/audio/`, fabrication `tools/audio/` |
+| Programme Windows | `bureau/`, fabriqué par GitHub Actions |
+
+Ordre des lieux : I puits, lavoir, seuil, dehors · II toits, cour, arche · III dortoir, fonderie, lampes · IV coulisses, salle, dessous · V grenier, atelier, porte · VI route, attelage, fenetre · VII murs, foyer, fond, frise, rond.
+
+## Décisions du créateur (26/12/2026)
+- Chapitres : I Éveil, II Barricades, III Infiltration, IV Illusion, V Vestiges, VI Traversée, VII Échos (proposés, avis attendu).
+- Mourir : on recommence la salle depuis zéro.
+- Peur : gris, rouge qui ressort, son étouffé, coeur bien audible (version A). Silences forts : image saturée.
+- Capture : bruit d'écrasement n° 1, plus de métal ; plus de « rrrou » quand on est repéré.
+- Cloche portée : une seule image à la fois ; après une capture elle est par terre, à reprendre.
+- Chapitre III : à refaire, trop confus, plus d'histoire et de vraies énigmes qui la font avancer. Accord donné le 26/12 (« Go chapitre III ») : en construction, une équipe par salle et une pour les personnages.
+- Passage I : les maisons ne doivent pas disparaître. Passage II : garder le début, rien ne s'empile tout seul.
+- Tous les passages : à la fin on attend le clic du joueur ; la musique continue et les mouvements naturels aussi (corde, flamme, eau), ce n'est pas une image figée.
+- Le chapitre III reste un chapitre d'infiltration. Il a compris l'histoire des chapitres I et II, pas celle du III ni du IV : les rendre lisibles par l'image.
+- Passage du III au IV : le théâtre plein et heureux d'avant, puis la même salle aujourd'hui ; au IV on est dans le présent, seuls les souvenirs montrent l'époque d'avant.
+- Signe d'un souvenir à jouer : CHOISI le 26/12, la plume du corbeau coincée dans le mur, qui tombe au coup de cloche (`src/world/plumes.ts`, champ `plume` de chaque souvenir). Anciennes idées : 1 plume du corbeau, 2 le corbeau, 3 l'ombre en trop, 4 papillons de nuit, 5 la petite cloche qui frémit, 6 la flamme qui penche, 7 la poussière arrêtée, 8 la fissure éclairée, 9 le bruit dans le mur, 10 les pas mouillés, 11 l'air qui tremble. Conseil : 1 et 5.
+- Ombres vivantes : elles s'étirent, se tordent et coulent d'une pose à l'autre ; d'abord le machiniste, puis toutes si le geste reste lisible.
+- PDF : un petit rapport par problème cité (ses mots, la cause, la correction, avant et après) ; « en cours » si pas réglé.
+- Ne jamais lui dévoiler la fin, les solutions ni le sens caché.
+
+## En cours
+Une branche locale par équipe : lancement, passages, episode1, peur, monstre, punition, dortoir, lampes, gestes, ombres. Fusion ensuite, tout recuire, essais complets, puis nouveau .exe.
+
+## Fait depuis la version 1.0.0
+Voir `docs/CHANGEMENTS.md`.
+- Le rapport des changements ne sera plus un PDF mais une page web en un seul fichier, qui s'ouvre d'un double-clic sans internet : vidéos avant/après, animations, sons à écouter, ses mots et la correction. Il la veut « ultra stylée ». À livrer avec le prochain programme.
+- Cette page reprend TOUT depuis le premier jour (sa demande du 26/12) : le contenu du premier PDF, tous ses messages, toutes ses captures, toutes les corrections avec leurs images avant/après, plus les vidéos et les sons. Ce qui dévoile la suite est caché derrière un avertissement à ouvrir.
+- Scènes (26/12, remplace l'attente du clic) : l'arrivée sur l'accueil, la première scène et les passages entre chapitres ne se passent JAMAIS, même en gardant une touche. À la fin, rien ne se passe tant qu'on n'appuie pas sur Espace (Y à la manette), qui fait sonner la cloche. Échap pour sortir d'un souvenir reste.
+- Gardien à la cloche, chapitre I (26/12) : le créateur trouve qu'on le classe trop vite comme un ennemi. Gestes ajoutés autour de la capture pour qu'on sente que ce n'est pas volontaire et que ce n'est pas son rôle. Entiers la première fois, courts ensuite. Ses gestes d'avant ne changent pas.

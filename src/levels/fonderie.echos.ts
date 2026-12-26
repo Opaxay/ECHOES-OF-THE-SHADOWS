@@ -31,7 +31,7 @@ const attendre = (p: Puppet) => joue(p, 'ecoute');
 
 export function veillee(r: Regie): EchoScene {
   return {
-    id: 'veillee', at: { x: 262, y: 194 }, r: 92, sketches: ['veillee'],
+    id: 'veillee', at: { x: 262, y: 194 }, r: 92, plume: { x: 304, y: MUR, z: 64 }, sketches: ['veillee'],
     *play(w) {
       const son = (id: SfxId, x: number, y: number = MUR, gain = 1, rate = 1) => { w.audio.sfx(id, { x, y, gain, rate }); }, p = w.player;
       const qui = (id: string, kind: Puppet['kind'], x: number, forme: number, facing: 1 | -1) => w.puppet('veillee_' + id, { kind, x, forme, facing, anim: 'debout', screenId: 'mur_veillee', alpha: 0 });

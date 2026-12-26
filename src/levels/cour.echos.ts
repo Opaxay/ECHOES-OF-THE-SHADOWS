@@ -32,7 +32,7 @@ const DEVANT = { x0: P.ouest.porche.x1, x1: P.ouest.x1, z0: 0, z1: P.ouest.z };
 
 export function echos(r: Regie): [EchoScene, EchoScene] {
   const scene = (id: string, at: Vec2, rayon: number, cadre: Vec2, jeu: (w: World, son: (s: SfxId, x: number, y: number, gain?: number, rate?: number) => void) => Script, gens: string[], croquis: string): EchoScene => ({
-    id, at, r: rayon, sketches: [croquis],
+    id, at, r: rayon, sketches: [croquis], plume: id === 'E1' ? { x: 473, y: 237, z: 30, a: .62 } : { x: 238, y: P.ouest.y, z: 66 },
     *play(w) {
       r.geant(true); r.musique('echo', 1.2); r.presente(.12); r.cadre(cadre); let fini = false;
       try { yield* jeu(w, (s, x, y, gain = 1, rate = 1) => { w.audio.sfx(s, { x, y, gain, rate }); }); fini = true; w.flags['cour_' + id] = 1; }
