@@ -16,6 +16,8 @@ export interface Instant {
   forme?: number;
   /** celle d'avant, et depuis combien de secondes elle a changé */
   avant?: number; depuis?: number;
+  /** 1 : montré du côté `facing` ; -1 : un geste l'a retourné (`cap`), et ce qui n'est pas lui doit rester où c'était */
+  bord?: number;
   /** les points de l'autre, dans un geste à deux, vus de mon repère */
   autre?: Record<string, P>;
   /** la pose avant ses dernières retouches : elles se refont à chaque calcul */
@@ -66,6 +68,10 @@ export interface Personnage<S = unknown> {
   /** ce qui brûle dans ses mains, et avec quelle force (0..1) */
   flamme?(s: S, i: Instant): { o: P; v: number } | null;
   articulations(s: S, i: Instant): P[];
+  /** la matière de chacune, dans le même ordre (encre.ts) : ce qu'elle cède au mouvement, 0 un pied posé ou une main qui tient, 1 un coude ; ce qui, autour d'elle, ne se déforme pas */
+  matiere?(s: S, i: Instant): readonly (readonly [cede: number, bloc: number])[];
+  /** 0..1 : de combien elle coule d'une pose à l'autre. Défaut 0 : une chose, ou une forme que le joueur doit reconnaître, garde son trait */
+  encre?: number;
   /** ce qu'un autre peut toucher ou tenir (gestes à deux) */
   points?(s: S, i: Instant): Record<string, P>;
   /** le geste joué pour de bon quand il dépend de `forme` ; `avant` : la forme d'avant */

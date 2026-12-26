@@ -1,0 +1,159 @@
+/**
+ * L'ENCRE. Une ombre vivante n'est pas un pantin : c'est de la matière, qui tient sa pose et coule quand elle en change.
+ *  - Souplesse : ce qui va vite traîne derrière soi. Chaque articulation a un double paresseux ; le trait se courbe vers lui, et s'amincit d'autant.
+ *  - Encre : l'image d'avant ne s'efface pas, elle se retire. Tout se passe en distances au contour, donc le bord reste net, et rien ne traîne sous `RETRAIT` px/s : une marche, un souffle ne laissent rien.
+ *  - fondre : d'un geste à l'autre, la silhouette s'affaisse comme de la cire, et la suivante s'en relève.
+ * Rien ici ne change ce que le jeu calcule : articulations, contacts, évènements et durées viennent du squelette, pas de l'image.
+ */
+import { VIEW_H, VIEW_W } from '../core/types';
+import { borne, lisse, mel } from './pose';
+import type { Calque } from './raster';
+
+const W = VIEW_W, H = VIEW_H;
+/** px/s dont le bord d'une traînée se retire ; ce qui va moins vite n'en a pas */
+const RETRAIT = 32;
+/** px/s dont elle coule vers le bas pendant ce temps */
+const POIDS = 7;
+/** au-delà de cette épaisseur, le milieu d'un corps ne traîne pas plus longtemps que ses bords */
+const FOND = 3;
+/** s que met le double à rejoindre son articulation */
+const PARESSE = 0.24;
+/** s sans être peinte, ou px d'un seul bond : elle n'a plus de passé */
+const OUBLI = 0.3, BOND = 40;
+
+// un grain lent, raccordable, pour que rien ne coule tout droit
+const G = 64, GRAIN = new Float32Array(G * G);
+{
+  const h = (i: number, j: number) => { let n = Math.imul(i & 7, 374761393) + Math.imul(j & 7, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+  for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) { const i = x >> 3, j = y >> 3, u = lisse(0, 1, (x & 7) / 8), v = lisse(0, 1, (y & 7) / 8); GRAIN[y * G + x] = mel(mel(h(i, j), h(i + 1, j), u), mel(h(i, j + 1), h(i + 1, j + 1), u), v); }
+}
+const grain = (x: number, y: number) => GRAIN[(Math.floor(y) & 63) * G + (Math.floor(x) & 63)]!;
+
+/** Une articulation à l'écran. `g` : ce qu'elle cède au mouvement, 0 (un pied posé, une main qui tient : là, rien ne bouge) à 1. `bloc` : px autour d'elle qui se déplacent d'une pièce : un visage reste un visage. */
+export interface Noeud { x: number; y: number; g: number; bloc: number }
+export class Souplesse {
+  /** le double de chaque articulation, et sa place à la dernière image */
+  private s: number[] = []; private p: number[] = [];
+  /** x, y à l'écran, et le retard qu'on y dessine ; puis les points tenus */
+  private n: number[] = []; private c: number[] = []; private b: number[] = []; actif = false;
+  /** l'élan du corps, 0..1 ; sa vitesse lissée ; ses pieds, sa taille, son axe */
+  private e = 0; private vx = 0; private t = 0; private sol = 0; /** où l'élan a porté le visage */ private bx = 0; private by = 0; private haut = 50; private axe = 0;
+  avancer(l: readonly Noeud[], cx: number, cy: number, dt: number, force: number) {
+    const { s, n, p, c, b } = this; if (s.length !== l.length * 2) { s.length = p.length = 0; this.e = this.vx = 0; for (const o of l) { s.push(o.x + cx, o.y + cy); p.push(o.x + cx, o.y + cy); } }
+    const k = 1 - Math.exp(-dt / PARESSE); this.t += dt; n.length = c.length = b.length = 0; let v = 0, vx = 0, w = 0, bas = -1e4, haut = 1e4, axe = 0;
+    for (let i = 0; i < l.length; i++) {
+      const o = l[i]!, X = o.x + cx, Y = o.y + cy; if (Math.hypot(X - s[i * 2]!, Y - s[i * 2 + 1]!) > BOND) { s[i * 2] = X; s[i * 2 + 1] = Y; }
+      v += Math.hypot(X - p[i * 2]!, Y - p[i * 2 + 1]!) * o.g; vx += (X - p[i * 2]!) * o.g; w += o.g; axe += X * o.g; p[i * 2] = X; p[i * 2 + 1] = Y; bas = Math.max(bas, o.y); haut = Math.min(haut, o.y);
+      s[i * 2]! += (X - s[i * 2]!) * k; s[i * 2 + 1]! += (Y - s[i * 2 + 1]!) * k;
+      let dx = (s[i * 2]! - X) * o.g * force, dy = (s[i * 2 + 1]! - Y) * o.g * force; const d = Math.hypot(dx, dy), m = 12; if (d > m) { dx *= m / d; dy *= m / d; }
+      n.push(o.x, o.y, dx, dy); if (o.g < 0.3) c.push(o.x, o.y, 1 - o.g / 0.3); if (o.bloc) b.push(o.x, o.y, o.bloc ** 4);
+    }
+    if (dt > 0 && w) { const u = lisse(3, 22, v / w / dt) * force, q = Math.max(-60, Math.min(60, vx / w / dt)); this.e += (u - this.e) * (1 - Math.exp(-dt / (u > this.e ? 0.07 : 0.2))); this.vx += (q - this.vx) * (1 - Math.exp(-dt / 0.16)); }
+    this.sol = bas; this.haut = Math.max(12, bas - haut); this.axe = w ? axe / w - cx : 0; this.actif = this.e > 0.02 || n.some((q, i) => (i & 3) > 1 && Math.abs(q) > 0.3);
+    this.bx = this.by = 0; if (b.length && this.actif) { this.en(b[0]!, b[1]!); this.bx = this.dx; this.by = this.dy; }
+  }
+  dx = 0; dy = 0;
+  /** de combien l'encre est déplacée en ce point : le retard des articulations voisines, puis l'élan de tout le corps, qui l'étire et l'ondule comme une ombre dont la flamme bouge. Ce qui est tenu ne bouge pas : ce sont les bras qui s'allongent. */
+  en(x: number, y: number) {
+    const { n, c, e, b: B } = this; let a = 0, b = 0, w = 1e-5, libre = 1; const X = x, Y = y;
+    for (let i = 0; i < B.length; i += 3) { const u = x - B[i]!, v = y - B[i + 1]!, d = u * u + v * v, k = 0.8 / (1 + d * d / B[i + 2]!); x -= u * k; y -= v * k; }
+    for (let i = 0; i < n.length; i += 4) { const u = x - n[i]!, v = y - n[i + 1]!, q = 1 / (u * u + v * v + 14), p = q * q; a += n[i + 2]! * p; b += n[i + 3]! * p; w += p; }
+    a /= w; b /= w;
+    if (e > 0.02) {
+      const h = borne((this.sol - y) / this.haut, 0, 1.2); a += h * h * this.vx * -0.16 + e * h * this.haut * 0.085 * Math.sin(h * 4.6 - this.t * 7) - (x - this.axe) * 0.24 * e * h; b -= e * h * this.haut * 0.16;
+    }
+    for (let i = 0; i < c.length; i += 3) { const u = X - c[i]!, v = Y - c[i + 1]!, d = (u * u + v * v) / 60; libre *= 1 - c[i + 2]! / (1 + d * d); }
+    this.dx = a * libre; this.dy = b * libre;
+  }
+  /** là, rien ne traîne : le menton resterait pris dans l'encre */
+  visage(x: number, y: number) { const b = this.b; for (let i = 0; i < b.length; i += 3) { const u = x - b[i]! - this.bx, v = y - b[i + 1]! - this.by, d = u * u + v * v; if (d * d < b[i + 2]! * 2.4) return true; } return false; }
+  oublier() { this.s.length = 0; this.e = this.vx = 0; this.actif = false; }
+}
+
+/** les deux passes d'une distance au contour, sur une grille bordée d'une case */
+const D = new Float32Array((W + 2) * (H + 2)), I = new Float32Array((W + 2) * (H + 2));
+function propager(d: Float32Array, w: number, h: number) {
+  const p = w + 2;
+  for (let y = 1; y <= h; y++) for (let x = 1, i = y * p + 1; x <= w; x++, i++) { let v = d[i]!; if (!v) continue; const a = d[i - 1]! + 1, b = d[i - p]! + 1, c = d[i - p - 1]! + 1.41, e = d[i - p + 1]! + 1.41; if (a < v) v = a; if (b < v) v = b; if (c < v) v = c; if (e < v) v = e; d[i] = v; }
+  for (let y = h; y >= 1; y--) for (let x = w, i = y * p + w; x >= 1; x--, i--) { let v = d[i]!; if (!v) continue; const a = d[i + 1]! + 1, b = d[i + p]! + 1, c = d[i + p + 1]! + 1.41, e = d[i + p - 1]! + 1.41; if (a < v) v = a; if (b < v) v = b; if (c < v) v = c; if (e < v) v = e; d[i] = v; }
+}
+
+/** Distance signée au contour de ce que `noir` désigne, laissée dans D : négative dedans. Sans `dehors`, 1 partout ailleurs : une traînée n'a pas besoin d'en savoir plus. */
+function mesurer(w: number, h: number, noir: (x: number, y: number) => boolean, dehors: boolean) {
+  const p = w + 2, n = p * (h + 2); for (let y = 0; y < h + 2; y++) { D[y * p] = D[y * p + w + 1] = I[y * p] = I[y * p + w + 1] = 99; } D.fill(99, 0, p); I.fill(99, 0, p); D.fill(99, n - p, n); I.fill(99, n - p, n);
+  for (let y = 0; y < h; y++) for (let x = 0, i = (y + 1) * p + 1; x < w; x++, i++) if (noir(x, y)) { D[i] = 0; I[i] = 99; } else { D[i] = 99; I[i] = 0; }
+  propager(I, w, h); if (dehors) propager(D, w, h); for (let i = 0; i < n; i++) D[i] = D[i]! > 0 ? dehors ? D[i]! - 0.5 : 1 : 0.5 - I[i]!;
+}
+
+interface Fonte { t: number; T: number; m: number; f: Float32Array; x: number; y: number; w: number; h: number; ox: number }
+export class Encre {
+  readonly souple = new Souplesse();
+  /** horloge de la dernière image, place de la marionnette ce jour-là */
+  private quand = -1; private ox = 0;
+  /** ce qu'on voyait : distances au contour, dans le mur */
+  private f = new Float32Array(0); private g = new Float32Array(0); private x = 0; private y = 0; private w = 0; private h = 0;
+  /** ce qui en était noir, dans cette fenêtre : la prochaine n'a pas besoin de plus */
+  private vu = { x0: 0, y0: 0, x1: -1, y1: -1 };
+  private fonte: Fonte | null = null; private voulue: { T: number; m: number } | null = null;
+  /** La silhouette d'avant va fondre dans la prochaine. `m` 0..1 : de combien elle s'affaisse ; `T` secondes. */
+  fondre(m: number, T: number) { if (m > 0.08) this.voulue = { T, m }; }
+  oublier() { this.quand = -1; this.fonte = this.voulue = null; this.souple.oublier(); }
+  /** temps écoulé depuis la dernière image ; oublie tout si elle est trop loin */
+  depuis(t: number, ox: number) { if (this.quand < 0 || t - this.quand > OUBLI || t < this.quand || Math.abs(ox - this.ox) > BOND) { this.quand = -1; this.fonte = null; this.souple.oublier(); return 0; } return t - this.quand; }
+
+  /** Ce qui vient d'être peint dans `c` rejoint ce qu'on voyait. (cx, cy) : la vue ; `ox` : la marionnette dans le mur ; `sol` : la ligne où elle pose, à l'écran. */
+  passer(c: Calque, t: number, cx: number, cy: number, ox: number, sol: number, force: number, debout = true) {
+    const neuf = this.quand < 0, dt = neuf ? 0 : t - this.quand, b = c.cadre(); this.quand = t; const vx = ox - this.ox; this.ox = ox;
+    if (b.x1 < b.x0 && !this.w) return;
+    if (this.voulue) { if (!neuf && this.w) this.fonte = { t, ...this.voulue, f: this.relever(), x: this.x, y: this.y, w: this.w, h: this.h, ox: ox - vx }; this.voulue = null; }
+    let F = this.fonte; if (F && t - F.t >= F.T) F = this.fonte = null;
+    // la fenêtre : ce qui est peint, ce qui traîne encore, et de quoi couler autour
+    const M = 4, v = this.vu, a = !neuf && v.x1 >= v.x0; let x0 = b.x0, y0 = b.y0, x1 = b.x1, y1 = b.y1;
+    if (a) { x0 = Math.min(x0, v.x0 - cx); y0 = Math.min(y0, v.y0 - cy); x1 = Math.max(x1, v.x1 - cx); y1 = Math.max(y1, v.y1 - cy); } x0 -= M; y0 -= M; x1 += M; y1 += M;
+    if (F) { const d = ox - F.ox; x0 = Math.min(x0, F.x + d - cx - 4); x1 = Math.max(x1, F.x + d - cx + F.w + 3); }
+    x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(W - 1, x1); y1 = Math.min(H - 1, y1); const w = x1 - x0 + 1, h = y1 - y0 + 1; if (w < 1 || h < 1) { this.w = 0; return; }
+    // la distance au contour de ce qui est peint
+    const p = w + 2, { masque, jour, lueur } = c; mesurer(w, h, (x, y) => c.plein((y + y0) * W + x0 + x), !!F);
+    if (this.g.length < w * h) this.g = new Float32Array(Math.ceil(w * h * 1.3)); const N = this.g, V = this.f, X0 = x0 + cx, Y0 = y0 + cy;
+    const s = F ? (t - F.t) / F.T : 1, fond = F ? F.m * Math.sin(Math.PI * Math.min(1, s * 1.04)) ** 1.2 : 0, part = F ? lisse(0.22, 0.86, s) : 1, use = RETRAIT * dt, coule = debout ? POIDS * (1 + 2.2 * fond) * dt : 0;
+    const px = ox - cx, haut = Math.max(20, sol - b.y0), lire = (x: number, y: number) => { // D, entre ses cases
+      x = borne(x, 0, w - 1.001); y = borne(y, 0, h - 1.001); const i = x | 0, j = y | 0, u = x - i, v = y - j, k = (j + 1) * p + i + 1; return (D[k]! * (1 - u) + D[k + 1]! * u) * (1 - v) + (D[k + p]! * (1 - u) + D[k + p + 1]! * u) * v;
+    };
+    for (let y = 0, n = 0; y < h; y++) {
+      const Y = y + y0, r = borne((sol - Y) / haut, 0, 1.3), ya = Y + cy - this.y - coule, j = Math.floor(ya), fy = ya - j;
+      for (let x = 0; x < w; x++, n++) {
+        const X = x + x0; let d: number;
+        if (F) {
+          // la cire : tout descend vers le sol, plus ou moins selon la colonne, et s'étale en bas
+          const g = grain((X + cx) * 1.7, 9 + t * 5) - 0.5, tas = 1 + fond * (0.38 + 0.4 * g * borne(1.1 - r, 0.15)), sy = sol - (sol - Y) * tas, sx = px + (X - px) / (1 + fond * 0.34 * (1 - r) * (1 - r)) + fond * 2.2 * Math.sin(Y * 0.17 + t * 3 + X * 0.05);
+          const xa = Math.round(sx + cx - (ox - F.ox)) - F.x, yb = Math.round(sy + cy) - F.y, a = xa < 0 || yb < 0 || xa >= F.w || yb >= F.h ? 12 : F.f[yb * F.w + xa]!;
+          d = part <= 0 ? a : mel(Math.max(a, -8), Math.max(-8, lire(sx - x0, sy - y0)), part) - fond * 0.9; // en fondant elle s'arrondit, ses trous se bouchent
+        } else d = D[(y + 1) * p + x + 1]!;
+        // ce qu'on voyait là se retire, et coule un peu
+        if (!neuf) {
+          const xa = X + cx - this.x; if (xa >= 0 && xa < this.w && j >= -1 && j < this.h) { const u = j < 0 ? 99 : V[j * this.w + xa]!, v = j + 1 < this.h ? V[(j + 1) * this.w + xa]! : 99, q = Math.max(-FOND, u + (v - u) * fy) + use * (0.72 + 0.56 * GRAIN[((Y + cy) & 63) * G + ((X + cx) & 63)]!) / force; if (q < d && (q >= 0 || d < 0 || F || !this.souple.visage(X, Y))) d = q; }
+        }
+        N[n] = d;
+      }
+    }
+    if (F) { this.adoucir(N, w, h, Math.min(1, fond * 3)); this.adoucir(N, w, h, Math.min(1, fond * 1.5)); }
+    const u = this.vu; u.x0 = u.y0 = 1e5; u.x1 = u.y1 = -1e5; for (let y = 0, n = 0; y < h; y++) for (let x = 0; x < w; x++, n++) if (N[n]! < 0) { if (x + X0 < u.x0) u.x0 = x + X0; if (x + X0 > u.x1) u.x1 = x + X0; if (y + Y0 < u.y0) u.y0 = y + Y0; if (y + Y0 > u.y1) u.y1 = y + Y0; }
+    // rendre au calque : dedans, l'encre ; ce qui était découpé (yeux, boutons) reste où il est tant que rien n'a fondu
+    const net = F ? Math.max(1 - s / 0.15, lisse(0.78, 1, s)) : 1;
+    for (let y = 0, n = 0; y < h; y++) for (let x = 0, k = (y + y0) * W + x0; x < w; x++, n++, k++) {
+      const noir = c.plein(k); if (N[n]! < 0) { if (!noir) { masque[k] = 65535; jour[k] = 0; } else if (F) { jour[k] = jour[k]! * net; lueur[k] = lueur[k]! * net; } } else if (noir) { if (F) masque[k] = jour[k] = lueur[k] = 0; } else if (F) masque[k] = 0;
+    }
+    c.etendre(x0, y0); c.etendre(x1, y1); this.nettoyer(c, x0, y0, w, h);
+    this.g = this.f; this.f = N; this.x = X0; this.y = Y0; this.w = w; this.h = h;
+  }
+  /** la silhouette qu'on voyait, distances comprises */
+  private relever() { const { f, w, h } = this; mesurer(w, h, (x, y) => f[y * w + x]! < 0, true); const o = new Float32Array(w * h); for (let y = 0; y < h; y++) o.set(D.subarray((y + 1) * (w + 2) + 1, (y + 1) * (w + 2) + 1 + w), y * w); return o; }
+  /** ce qui fond n'a plus d'arête : la moyenne des neuf */
+  private adoucir(N: Float32Array, w: number, h: number, m: number) {
+    for (const [p, a, b, q, c, d] of [[1, 1, w - 1, w, 0, h], [w, 1, h - 1, 1, 0, w]] as const) for (let j = c; j < d; j++) { let i = j * q + p * a, u = N[i - p]!, v = N[i]!; for (let k = a; k < b; k++, i += p) { const n = N[i + p]!; N[i] = v + ((u + v + n) / 3 - v) * m; u = v; v = n; } }
+  }
+  /** pas de grain perdu : une case d'encre seule, ou à peine tenue, s'en va */
+  private nettoyer(c: Calque, x0: number, y0: number, w: number, h: number) {
+    const N = this.g; for (let y = 1; y < h - 1; y++) for (let x = 1, n = y * w + 1; x < w - 1; x++, n++) if (N[n]! < 0 && D[(y + 1) * (w + 2) + x + 1]! > 0 && (N[n - 1]! < 0 ? 1 : 0) + (N[n + 1]! < 0 ? 1 : 0) + (N[n - w]! < 0 ? 1 : 0) + (N[n + w]! < 0 ? 1 : 0) < 2) c.masque[(y + y0) * W + x + x0] = 0;
+  }
+}

@@ -18,6 +18,7 @@
 import { VIEW_H, VIEW_W, type Puppet, type PuppetKind, type PuppetPose, type Scene, type Screen } from '../core/types';
 import { borne, bruit, Inertie, lisse, mel, temps, type Anim } from './pose';
 import type { Instant, Personnage, Volte } from './personnage';
+import { Encre, type Noeud } from './encre';
 import { Plume } from './plume';
 import { Calque, hacher, poser, type Decoupe } from './raster';
 import { Chaine, type P } from './squelette';
@@ -71,6 +72,7 @@ interface Etat {
   c: Record<string, Chaine>; i: Instant; s: unknown;
   /** au loin : on ne redécoupe que `cadence` fois par seconde (0 = à chaque image), `d` à l'horloge `quand` */
   cadence: number; quand: number; ou: number; d: Decoupe | null;
+  encre: Encre;
 }
 /** Demi-tour en cours. Chaque pied garde sa place au sol jusqu'à `part`, puis fait son pas en `pose` secondes. */
 interface Tour { t: number; T: number; pose: number; pieds: { k: string; x: number; y: number; part: number }[] }
@@ -79,6 +81,8 @@ const etats = new WeakMap<Puppet, Etat>();
 const cote = (p: Puppet) => TROUPE[p.kind].envers ? -p.facing : p.facing;
 const geste = (p: Puppet, avant: number) => TROUPE[p.kind].variante?.(p.anim, p.forme ?? 0, avant) ?? p.anim;
 let naissances = 0;
+/** De combien deux poses diffèrent, 0..1 : une main qui bouge ne fait pas fondre tout le corps. */
+const ecart = (a: PuppetPose, b: PuppetPose) => { let s = 0; for (const k in b) if (k in a) s += Math.min(12, Math.abs(a[k]! - b[k]!) * (/^(m\d|f\d|t\d|b)[xy]$/.test(k) ? 1 : /^(bust|dos|cou|tete|a\d)$/.test(k) ? 0.16 : 0)); return lisse(8, 52, s); };
 
 function cru(def: Personnage, anim: Anim | undefined, t: number): PuppetPose {
   const q: PuppetPose = { ...def.base }; if (anim) anim.jeu(temps(anim, t), q); return q;
@@ -88,7 +92,7 @@ function naitre(p: Puppet): Etat {
   const forme = p.forme ?? 0, nom = geste(p, forme), q = cru(def, def.anims[nom], p.animTime), graine = ++naissances;
   const e: Etat = {
     kind: p.kind, anim: nom, t: p.animTime, forme, avant: forme, depuis: 99, q, vit: {}, cru: q, inertie: new Inertie(), souffle: hacher(graine, 1, 1), horloge: graine * 3.7, graine,
-    cap: cote(p) * (q.cap! < 0 ? -1 : 1), tour: null, regard: 0, dos: 1, vise: null, x: p.x, z: p.z, c, i: { q, air: 0, t: 0, dt: 0, du: 0, dv: 0, cible: null, c }, s: null, cadence: 0, quand: 0, ou: 0, d: null,
+    cap: cote(p) * (q.cap! < 0 ? -1 : 1), tour: null, regard: 0, dos: 1, vise: null, x: p.x, z: p.z, c, i: { q, air: 0, t: 0, dt: 0, du: 0, dv: 0, cible: null, c }, s: null, cadence: 0, quand: 0, ou: 0, d: null, encre: new Encre(),
   };
   etats.set(p, e); return e;
 }
@@ -195,7 +199,7 @@ export function updatePuppet(p: Puppet, dt: number): string[] {
     if (def.volte && e.cap * cote(p) < 0 && (anim?.volte || autre() > 90)) { debord(e, def.volte); e.tour = null; }
     const dos = anim?.volte ? 0 : autre(); // interrompu alors qu'il nous montrait l'autre profil : il en revient sans hâte
     const n = cru(def, anim, p.animTime), n2 = cru(def, anim, p.animTime + 1 / 120), nv: PuppetPose = {}; for (const k in n) nv[k] = (n2[k]! - n[k]!) * 120;
-    e.inertie.lancer(e.q, e.vit, n, nv, Math.max(e.fondu ?? anim?.fondu ?? 0.4, e.tour ? e.tour.T - e.tour.t : 0, dos > 90 ? (def.volte!.duree ?? VITE) * dos / 180 : 0)); e.fondu = undefined; e.anim = nom;
+    e.inertie.lancer(e.q, e.vit, n, nv, Math.max(e.fondu ?? anim?.fondu ?? 0.4, e.tour ? e.tour.T - e.tour.t : 0, dos > 90 ? (def.volte!.duree ?? VITE) * dos / 180 : 0)); const T = e.fondu ?? anim?.fondu ?? 0.4; if (def.encre && !l) e.encre.fondre(def.encre * ecart(e.q, n), borne(T * 1.25, 0.3, 0.8)); e.fondu = undefined; e.anim = nom;
   }
   const av = p.animTime; p.animTime += dt * (p.allure ?? 1); e.t = p.animTime;
   if (anim && (anim.avance || anim.hausse)) {
@@ -211,7 +215,7 @@ export function updatePuppet(p: Puppet, dt: number): string[] {
 
   // la pose jouée, avant les ajouts du vivant (c'est elle que les raccords prolongent)
   const q = cru(def, anim, p.animTime), bord = cote(p) * (q.cap! < 0 ? -1 : 1), tourne = e.cap * bord < 0;
-  if (tourne && def.volte) pivoter(p, e, def.volte, anim, q);
+  if (tourne && def.volte) { pivoter(p, e, def.volte, anim, q); if (def.encre && !l && e.tour) e.encre.fondre(def.encre, e.tour.T * 1.15); }
   e.inertie.avancer(dt); e.inertie.ajouter(q); if (e.tour) pieter(p, e, q, dt, def.volte?.plus);
   if (dt > 0) for (const k in q) e.vit[k] = (q[k]! - (e.q[k] ?? q[k]!)) / dt;
   e.q = { ...q };
@@ -234,7 +238,7 @@ export function updatePuppet(p: Puppet, dt: number): string[] {
   if (L) { const c = { u: (L.x - p.x) / ec * sens, v: (L.z - p.z) / ec }; e.vise = e.vise && e.regard > 0.02 ? { u: mel(e.vise.u, c.u, kk), v: mel(e.vise.v, c.v, kk) } : c; }
   e.regard += ((L ? 1 : 0) - e.regard) * kk;
   if (p.tour !== undefined) q.tour = p.tour;
-  const inst: Instant = { q, air, t: h, dt, du, dv, cible: e.regard > 0.02 ? e.vise : null, c: e.c, forme: p.forme, avant: e.avant, depuis: e.depuis, echelle: p.scale, mueVoulue: p.mue, patron: p.patron, tenu: p.tenu, laisse: e.i.laisse, autre: l && points(l.autre, p) };
+  const inst: Instant = { q, air, t: h, dt, du, dv, cible: e.regard > 0.02 ? e.vise : null, c: e.c, forme: p.forme, avant: e.avant, depuis: e.depuis, echelle: p.scale, mueVoulue: p.mue, patron: p.patron, tenu: p.tenu, laisse: e.i.laisse, autre: l && points(l.autre, p), bord: Math.sign(e.cap) * cote(p) };
   if (inst.cible) {
     const tete = def.tete(e.s ?? def.poser({ ...inst, dt: 0 }));
     const arr = inst.cible.u < tete.u - 5 ? -1 : inst.cible.u > tete.u - 1 ? 1 : Math.sign(e.dos); e.dos += Math.max(-dt * 9, Math.min(dt * 9, arr - e.dos));
@@ -253,6 +257,12 @@ export function auLoin(p: Puppet, cadence = 9) { const e = etats.get(p) ?? naitr
 /** Celle que la vue suit a déjà son pixel ; qui lui donne la main garde ses distances avec ce pixel-là. */
 const colonne = (p: Puppet) => { const a = liens.get(p)?.autre; return p.px ?? (a?.px !== undefined ? a.px + Math.round(p.x - a.x) : Math.round(p.x)); };
 
+/** Avant de la peindre : ce qui, dans son corps, est en retard sur le geste. */
+function plier(e: Etat, def: Personnage<any>, force: number, ec: number, ox: number, X: number, Y: number) {
+  const s = e.encre.souple, m = def.matiere?.(e.s, e.i), dt = e.encre.depuis(e.horloge, ox); plume.souple = null;
+  const l = def.articulations(e.s, e.i).map((o, k): Noeud => { const [g, bloc] = m?.[k] ?? [o.v < 3 ? 0 : 0.6, 0]; return { x: plume.X(o), y: plume.Y(o), g, bloc: bloc * ec }; });
+  s.avancer(l, -X, -Y, dt, force); if (s.actif) plume.souple = s;
+}
 /** Peint les marionnettes dans un tampon RGBA 480x270 (utilisable hors navigateur). */
 export function peindre(scene: Pick<Scene, 'cam' | 'puppets' | 'screens' | 'time'>, out: Uint8ClampedArray) {
   new Uint32Array(out.buffer, out.byteOffset, out.length >> 2).fill(0xff000000); // noir opaque
@@ -272,8 +282,10 @@ export function peindre(scene: Pick<Scene, 'cam' | 'puppets' | 'screens' | 'time
     const ou = O * 1000 + Y, bord = X < 50 || X > VIEW_W - 50 || Y < 70 || Y > VIEW_H; // coupée par le bord de l'image, elle doit suivre la caméra pour de vrai
     if (!e.d || !e.cadence || e.horloge >= e.quand || (bord && ou !== e.ou)) {
       plume.viser({ x: X + fx + monte.x * dz, y: Y + fy + monte.y * dz, ux: cap, uy: 0, vx: monte.x * ec, vy: monte.y * ec, peur: p.dread, t: e.horloge, h: def.hauteur });
+      const vif = e.cadence || p.alpha < 0.12 ? 0 : def.encre ?? 0; if (vif) plier(e, def, vif, ec, O + cx, O, Y); else e.encre.oublier();
       def.dessiner(plume, e.s, e.i);
       for (const o of def.oeil(e.s, e.i)) plume.oeil(o, p.eyes);
+      plume.souple = null; if (vif) e.encre.passer(calque, e.horloge, cx, cy, O + cx, Y + monte.y * dz, vif, !sol);
       calque.herisser(p.dread, Math.floor(e.horloge * 11), Math.floor(X), Y, -Math.sign(cap)); def.meuble?.(plume, e.s, e.i);
       const o = p.quitte; if (o && ecran && o.tete + o.pieds < 2) calque.resserrer(o, o.x - cx, Math.round(ecran.y) - cy - o.z - 1, r => mel(o.pieds, o.tete, lisse(0.1, 0.9, (o.z + r - p.z) / H)));
       e.d = calque.detacher(O, Y, p.echo ? def.contour ?? 1 : p.lisere ?? 0, liens.has(p) ? jour(p) : Math.max(p.fil ?? 0, FIL * (q.touche ?? 0)), p.echo ? 1 : p.lisere); e.quand = e.horloge + 1 / (e.cadence || 1); e.ou = ou;

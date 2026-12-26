@@ -27,12 +27,12 @@ const contours = new WeakMap<Uint8Array, Float32Array>();
 
 export class Calque {
   /** couverture cumulée de la marionnette en cours */
-  private masque = new Uint16Array(N);
+  readonly masque = new Uint16Array(N);
   /** couverture de la seule pièce en cours */
   private piece = new Uint16Array(N);
   /** 0 = noir plein, 255 = jour complet */
-  private jour = new Uint8Array(N);
-  private lueur = new Uint8Array(N);
+  readonly jour = new Uint8Array(N);
+  readonly lueur = new Uint8Array(N);
   /** clarté d'or d'une flamme : le contour d'écho et elle partagent le même canal, donc la même encre */
   private or = new Uint8Array(N);
   private x0 = W; private y0 = H; private x1 = -1; private y1 = -1;
@@ -79,7 +79,10 @@ export class Calque {
     this.etendre(px0, py0); this.etendre(px1, py1);
   }
   private fente(i: number, v: number) { if (BITS[this.piece[i]!]! < PLEIN && BITS[this.masque[i]!]! >= PLEIN) this.jour[i] = v; }
-  private etendre(x: number, y: number) { if (x < this.x0) this.x0 = x; if (y < this.y0) this.y0 = y; if (x > this.x1) this.x1 = x; if (y > this.y1) this.y1 = y; }
+  /** ce qui est peint, en pixels écran */
+  cadre() { return { x0: this.x0, y0: this.y0, x1: this.x1, y1: this.y1 }; }
+  plein(i: number) { return BITS[this.masque[i]!]! >= PLEIN; }
+  etendre(x: number, y: number) { if (x < this.x0) this.x0 = x; if (y < this.y0) this.y0 = y; if (x > this.x1) this.x1 = x; if (y > this.y1) this.y1 = y; }
 
   pixel(x: number, y: number) {
     if (x < 0 || y < 0 || x >= W || y >= H) return;
