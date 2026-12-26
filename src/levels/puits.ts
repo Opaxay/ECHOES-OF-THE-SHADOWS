@@ -35,7 +35,7 @@ const HUMIDE = 203;
 const TIENT = 8;
 
 export default function puits(): Level {
-  let chien!: Chien, silences!: Silences, w!: World, musique = '', compose = 0, solide = false, intro = false, partir = false, vu = 0, voit = false, arrete = () => {};
+  let chien!: Chien, silences!: Silences, w!: World, musique = '', compose = 0, solide = false, intro = false, partir = false, vu = 0, voit = false;
   /** secondes pendant lesquelles un geste se laisse encore souffler : après la première morsure, au pied de l'échelle */
   let cloche = 0, lever = 7;
   /** quelle ombre de balle il suit, et pour combien de temps encore il en est sûr */
@@ -126,12 +126,7 @@ export default function puits(): Level {
   /** La clochette est sur le tas : elle n'en bougera plus. */
   function tasser() { const o = w.objects.find(q => q.model === 'tas_puits_avant'); if (o) { w.removeObject(o.uid); w.addObject('tas_puits', o.pos); } }
   function debout() {
-    const p = w.player; tasser(); intro = false; p.frozen = false; p.anim = null; p.animSpeed = 1; p.facing = 's'; w.camera.focus = null; w.extraSprites = [tache, vraie]; jouer('puits', 7); w.checkpoint('reveil'); w.vue('puits_reveil');
-  }
-  /** Déjà vue, la scène se passe en gardant Échap (B à la manette) : un court noir, puis le réveil. */
-  function passer() {
-    if (!w.passer('puits_reveil')) return;
-    intro = false; arrete(); w.run((function* (): Script { yield* w.fade(1, .25); w.post.vignette = .35; w.crow(null); debout(); w.camera.snap(); yield* w.fade(0, 1); })());
+    const p = w.player; tasser(); intro = false; p.frozen = false; p.anim = null; p.animSpeed = 1; p.facing = 's'; w.camera.focus = null; w.extraSprites = [tache, vraie]; jouer('puits', 7); w.checkpoint('reveil');
   }
 
   /**
@@ -232,12 +227,12 @@ export default function puits(): Level {
       w.setLadder('reste', true, { x: BARREAUX.x, y: G.ladder.z0, w: BARREAUX.w, h: G.gallery.z - G.ladder.z0 }, 'mur'); w.setPlatform('galerie', true, GALERIE, G.gallery.z);
       w.extraSprites.push(tache, vraie); if (!w.objects.some(o => o.model === 'manteau') || f.puits_petit) part = 9; if (f.puits_echelle) { poserEchelle(0); w.setLadder('vraie', true, BARREAUX, 'mur'); w.crow(S.corbeau!, { z: G.butR.z1, perched: true, seconds: 1e4 }); }
       voit = !debut; if (debut) { p.hasLantern = false; Object.assign(w.lantern, { lit: false, carried: false, pos: { ...S.lantern!, z: 0 } }); }
-      if (point === 'start') { intro = true; arrete = w.run((function* (): Script { yield* reveil(); debout(); })()); } else jouer('puits', 3);
+      if (point === 'start') { intro = true; w.run((function* (): Script { yield* reveil(); debout(); })()); } else jouer('puits', 3);
     },
     update(_, dt) {
       const p = w.player, d = disque(dt), ici = echelleOmbre(false), enMain = w.held !== null && w.held.model !== 'balle',
         // tant qu'on tient la chaise, l'ombre peut être belle : elle ne porte personne
-        note = enMain ? 0 : ici.note / (solide ? .8 : 1), presque = Math.max(note, enMain ? Math.min(.95, ici.note) : 0, w.aimed && !w.held ? Math.min(.95, echelleOmbre(true).note) : 0), libre = !!w.flags.puits_echelle, perdue = libre && p.bag.includes('balle'), pied = Math.hypot(p.pos.x - G.ladder.x, p.pos.y - MUR); if (intro) passer();
+        note = enMain ? 0 : ici.note / (solide ? .8 : 1), presque = Math.max(note, enMain ? Math.min(.95, ici.note) : 0, w.aimed && !w.held ? Math.min(.95, echelleOmbre(true).note) : 0), libre = !!w.flags.puits_echelle, perdue = libre && p.bag.includes('balle'), pied = Math.hypot(p.pos.x - G.ladder.x, p.pos.y - MUR);
       chien.update(dt, { disque: d, echelle: presque, depart: perdue && (p.z > 8 || pied < 60), perdue });
       if (d) rond = { x: d.x - d.r - 1, y: Math.max(0, d.z - d.r - 1), w: d.r * 2 + 2, h: d.r + 1 + Math.min(d.r + 1, d.z) }; w.setBelief('balle', !d ? 0 : chien.joue ? .75 : chien.etat === 'eveil' ? .4 : 0, rond);
       // la lanterne d'abord : rien d'autre ne s'offre à la main tant qu'on est dans le noir
