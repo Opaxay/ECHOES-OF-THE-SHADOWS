@@ -3,6 +3,7 @@ import { PLAN } from '../../src/levels/arche.room';
 import { RAMPS, hex, ramp } from '../paint/kit';
 import type { Mat, Rng } from '../paint/kit';
 import { corne, geant, suie, tete } from './arche.geant';
+import { colere } from './arche.tags';
 import { Deco, R2, clamp01, fbm, noise, rng, smooth } from './seuil.brushes';
 
 const P = PLAN, L = P.place, N = L.n, G = P.geant, O = P.oculus, W = L.mur;
@@ -159,6 +160,6 @@ function bords(d: Deco, R: Rng, h: Relief) {
   for (let x = L.x0; x < L.x1; x++) { const top = Math.max(0, dos[x - L.x0]!); for (let y = top; y < P.h; y++) { const k = y - top; d.carve(x, y, x + 1, y + 1); d.put(x, y, M.noir, k < 1 ? .85 : k < 2 ? .5 : .24 - Math.min(.2, k * .014) + (noise(x * .35, y * .5, 7) - .5) * .34, 0, k < 1 ? .9 : 0, 0); } }
 }
 export function place(d: Deco, h: Relief) {
-  const R = rng(2024); sol(d, R, h); mur(d, R); peinture(d, R); outrages(d, R); lampe(d); bords(d, R, h);
+  const R = rng(2024); sol(d, R, h); mur(d, R); peinture(d, R); colere(d, plein); outrages(d, R); lampe(d); bords(d, R, h);
   for (let x = W.x0; x < W.x1; x++) for (let y = N - 12; y < N; y++) h[y * d.w + x] = 230; // le mur : d'ici, son sommet est hors d'atteinte du soleil
 }

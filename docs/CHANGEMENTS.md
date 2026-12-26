@@ -21,3 +21,8 @@ Un rapport par problème cité par le créateur : ses mots, la cause, la correct
 - Demande : « je passe derniere le gouvernail »
 - Cause : la roue, accrochée au mur, était comptée treize pixels trop en avant et se dessinait par-dessus le héros.
 - Correction : elle est remise contre le mur, le héros est toujours devant.
+
+## Chapitre II : la peur et la colère des gens contre le géant à cornes
+- Demande : « il faut que sur le geant a corne on voit des messages des gens furieux qui on peur »
+- Cause : on ne voyait que des mains noires et des traces de pierres, rien ne disait que la ville le rejetait.
+- Correction : une grande croix rouge, sa tête à cornes barrée partout, une foule qui le chasse, d'autres qui s'enfuient. Le même tag se voit deux fois dans la rue qui y mène. Tout est dessiné, rien n'est écrit.
