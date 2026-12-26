@@ -37,6 +37,12 @@ describe('la cour', { timeout: 120_000 }, () => {
     c.sortir(); expect(c.gone).toEqual(['arche']); expect(w.player.bag).toEqual(SAC);
   });
 
+  it('à l\'entrée on a le temps de regarder : une minute sans bouger, même après une mort, et personne ne vient ; dès qu\'on avance, sa ronde reprend toute la ruelle', () => {
+    const { w, r, v } = start('start'); let pres = 999; const attendre = () => { for (let i = 0; i < 60; i++) { r.wait(1); expect(w.inSnuff).toBe(false); pres = Math.min(pres, Math.hypot(w.watchers[0]!.pos.x - w.player.pos.x, w.watchers[0]!.pos.y - w.player.pos.y)); } };
+    expect(v.pos.x).toBeGreaterThan(200); attendre(); w.snuff(); expect(r.until(() => !w.inSnuff && !w.player.frozen, 9)).toBe(true); attendre(); expect(pres).toBeGreaterThan(131);
+    r.walkTo(162, 232, { veiled: true }); r.press('veil', true); expect(r.until(() => w.watchers[0]!.pos.x < 110, 60)).toBe(true);
+  });
+
   it('se laisse tromper, la barque en place ou non', () => {
     const a = start('cour'); a.loin(); a.dresser(); a.signe(); expect(a.w.player.frozen).toBe(true); expect(a.r.until(() => !a.w.player.frozen, 60)).toBe(true);
     expect(a.w.flags.cour).toBeUndefined(); expect(a.w.flags.cour_lampe).toBe(-1); expect(a.w.puppets.has('vieille')).toBe(false); expect(a.w.grace).toBeCloseTo(-.3); expect(a.w.checkpointId).toBe('cour');
