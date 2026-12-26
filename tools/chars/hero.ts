@@ -110,7 +110,9 @@ export class HeroSim {
     const env: ClothEnv = { gravity: 230, drag: 5, wind: breeze(e.wind, e.gust, e.period), ground: e.ground, friction: .3 };
     this.cape.step(dt, this.t, env, [...this.caps(r).slice(0, this.passe ? 6 : undefined), ...extra]);
     const neck = at(r.chest, [1.2, -2.6, 9.7]), sd = dir(r.chest, [0, 0, 1]);
-    this.tails.forEach((c, k) => { for (let j = 0; j < 3; j++) c.pin(0, j, mad(add(neck, dir(r.chest, [k * .9, 0, -k * .8])), sd, -(j - 1) * .8)); c.step(dt, this.t, { gravity: 110, drag: 7, wind: breeze(e.tail, e.tailGust, e.period, k * 1.3 + 1), ground: e.ground }, [{ a: at(r.hip, [0, 0, 0]), b: at(r.chest, [0, 0, 7]), ra: 4.6, rb: 4.9 }, { a: at(r.head, [0, 0, 2]), b: at(r.head, [0, 0, 5]), ra: 4.4, rb: 4.4 }]); });
+    // à plat ventre, les pans restent couchés le long du dos, où on les voit partir du cou : tombés d'un côté, son bras les coupait en deux
+    const plat = smooth(48, 74, p.hpitch), le = mix(e.tail, dir(r.chest, [5, 0, -26]), plat);
+    this.tails.forEach((c, k) => { for (let j = 0; j < 3; j++) c.pin(0, j, mad(add(neck, dir(r.chest, [k * .9, 0, -k * .8])), sd, -(j - 1) * .8)); c.step(dt, this.t, { gravity: 110, drag: 7, wind: breeze(le, e.tailGust * (1 - .7 * plat), e.period, k * 1.3 + 1), ground: e.ground, grip: .9 * plat }, [{ a: at(r.hip, [0, 0, 0]), b: at(r.chest, [0, 0, 7]), ra: 4.6, rb: 4.9 }, { a: at(r.head, [0, 0, 2]), b: at(r.head, [0, 0, 5]), ra: 4.4, rb: 4.4 }]); });
     // pendule de la lanterne : l'inertie vient toute seule des gestes de la main
     this.bv = mul(add(this.bv, [0, 0, -620 * dt]), 1 - 4 * dt); const q = add(this.bob, mul(this.bv, dt)), d = norm(sub(q, r.haR)), b = add(r.haR, mul(d, DROP));
     this.bv = mul(sub(b, this.bob), 1 / dt); this.bob = b;
