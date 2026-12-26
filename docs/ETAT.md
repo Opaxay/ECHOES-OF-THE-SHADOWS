@@ -20,6 +20,7 @@ Sans spoiler : aucune solution, aucun sens caché ici.
 | Un lieu | `src/levels/<lieu>.ts`, cotes dans `<lieu>.room.ts`, peintre `tools/rooms/<lieu>.ts`, essai `tests/<lieu>.test.ts` |
 | Ombres vivantes | `src/puppets/<nom>.ts` |
 | Corps cuits | `tools/chars/`, cuisson `npx tsx tools/chars/build.ts [perso] [motif]` |
+| Journal des corrections | `docs/CHANGEMENTS.md`, images avant et après dans le PDF |
 | Sons | `src/audio/`, fabrication `tools/audio/` |
 | Programme Windows | `bureau/`, fabriqué par GitHub Actions |
 
@@ -31,13 +32,21 @@ Ordre des lieux : I puits, lavoir, seuil, dehors · II toits, cour, arche · III
 - Peur : gris, rouge qui ressort, son étouffé, coeur bien audible (version A). Silences forts : image saturée.
 - Capture : bruit d'écrasement n° 1, plus de métal ; plus de « rrrou » quand on est repéré.
 - Cloche portée : une seule image à la fois ; après une capture elle est par terre, à reprendre.
-- Chapitre III : à refaire, trop confus, plus d'histoire et de vraies énigmes qui la font avancer.
+- Chapitre III : à refaire, trop confus, plus d'histoire et de vraies énigmes qui la font avancer. Accord donné le 26/12 (« Go chapitre III ») : en construction, une équipe par salle et une pour les personnages.
 - Passage I : les maisons ne doivent pas disparaître. Passage II : garder le début, rien ne s'empile tout seul.
-- Signe discret d'un souvenir à jouer : onze idées données, son choix est attendu.
+- Tous les passages : à la fin on attend le clic du joueur ; la musique continue et les mouvements naturels aussi (corde, flamme, eau), ce n'est pas une image figée.
+- Le chapitre III reste un chapitre d'infiltration. Il a compris l'histoire des chapitres I et II, pas celle du III ni du IV : les rendre lisibles par l'image.
+- Passage du III au IV : le théâtre plein et heureux d'avant, puis la même salle aujourd'hui ; au IV on est dans le présent, seuls les souvenirs montrent l'époque d'avant.
+- Signe d'un souvenir à jouer : CHOISI le 26/12, la plume du corbeau coincée dans le mur, qui tombe au coup de cloche (`src/world/plumes.ts`, champ `plume` de chaque souvenir). Anciennes idées : 1 plume du corbeau, 2 le corbeau, 3 l'ombre en trop, 4 papillons de nuit, 5 la petite cloche qui frémit, 6 la flamme qui penche, 7 la poussière arrêtée, 8 la fissure éclairée, 9 le bruit dans le mur, 10 les pas mouillés, 11 l'air qui tremble. Conseil : 1 et 5.
+- Ombres vivantes : elles s'étirent, se tordent et coulent d'une pose à l'autre ; d'abord le machiniste, puis toutes si le geste reste lisible.
+- PDF : un petit rapport par problème cité (ses mots, la cause, la correction, avant et après) ; « en cours » si pas réglé.
 - Ne jamais lui dévoiler la fin, les solutions ni le sens caché.
 
 ## En cours
-Une branche locale par équipe : lancement, passages, episode1, peur, monstre, punition, dortoir, lampes, gestes. Fusion ensuite, tout recuire, essais complets, puis nouveau .exe.
+Une branche locale par équipe : lancement, passages, episode1, peur, monstre, punition, dortoir, lampes, gestes, ombres. Fusion ensuite, tout recuire, essais complets, puis nouveau .exe.
 
 ## Fait depuis la version 1.0.0
-- Coulisses : la boule noire au mur, quand il ne reste que le chapeau (`src/puppets/humain.ts`).
+Voir `docs/CHANGEMENTS.md`.
+- Le rapport des changements ne sera plus un PDF mais une page web en un seul fichier, qui s'ouvre d'un double-clic sans internet : vidéos avant/après, animations, sons à écouter, ses mots et la correction. Il la veut « ultra stylée ». À livrer avec le prochain programme.
+- Cette page reprend TOUT depuis le premier jour (sa demande du 26/12) : le contenu du premier PDF, tous ses messages, toutes ses captures, toutes les corrections avec leurs images avant/après, plus les vidéos et les sons. Ce qui dévoile la suite est caché derrière un avertissement à ouvrir.
+- Scènes (26/12, remplace l'attente du clic) : l'arrivée sur l'accueil, la première scène et les passages entre chapitres ne se passent JAMAIS, même en gardant une touche. À la fin, rien ne se passe tant qu'on n'appuie pas sur Espace (Y à la manette), qui fait sonner la cloche. Échap pour sortir d'un souvenir reste.

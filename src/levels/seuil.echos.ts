@@ -4,7 +4,7 @@
  */
 import type { DrawSprite, Frame, Light, MusicId, Puppet, SfxId, Silence } from '../core/types';
 import { attache, CONTACT, flamme, PUPPET_ANIMS } from '../puppets/index';
-import type { EchoScene, Script, World } from './api';
+import type { EchoScene, PlumeAt, Script, World } from './api';
 import { Balle, LACHER, SUR_BOIS } from './balle';
 import { jusqua } from './puits.echos';
 import { LAMPE_OMBRE, LOSANGE, PORTE_X, souvenir, TABLE_OMBRE } from './seuil.dessins';
@@ -49,12 +49,15 @@ const PLANCHE = souvenir(1, 62, () => true, { c: [52, 70, 112] });
 /** Un bol qui se renverse vers la droite, par huitièmes de tour : 0 droit, 8 à l'envers. Son milieu est en (6, 5). */
 const BOLS = Array.from({ length: 9 }, (_, i) => { const a = i * Math.PI / 8, c = Math.cos(a), s = Math.sin(a); return souvenir(11, 11, (x, z) => { const u = (x - 5) * c - (z - 5) * s, v = (x - 5) * s + (z - 5) * c; return v > -1.6 && v < 1.6 && Math.abs(u) < (v > -.6 ? 4.6 : 2.6); }); });
 
+/** Où le corbeau a laissé ses plumes, au-dessus de chaque chose dont ce mur se souvient. */
+const PLUMES: Record<string, PlumeAt> = { E1: { x: 436, y: MUR, z: 74 }, E2: { x: 84, y: MUR, z: 62 }, E3: { x: 582, y: MUR, z: 66 }, E4: { x: 676, y: MUR, z: 66 } };
+
 export function echos(r: Regie): EchoScene[] {
   /** Montre la scène sans jamais perdre le héros de vue. */
   const cadrer = (w: World, x: number) => { const p = w.player.pos; w.camera.focus = { x: Math.max(p.x - 185, Math.min(p.x + 185, x)), y: Math.min(196, p.y - 24) }; };
   /** Tout ce qu'une scène emprunte au lieu lui est rendu, même si elle est coupée. */
   const scene = (id: string, r0: number, sketches: string[], x: number, jeu: (o: Outils) => Script): EchoScene => ({
-    id, at: S[id]!, r: r0, sketches,
+    id, at: S[id]!, r: r0, sketches, plume: PLUMES[id]!,
     *play(w) {
       const prets: DrawSprite[] = [], lampes: Light[] = []; let fini = false; r.musique('echo', 1.2); r.presente(.35); cadrer(w, x);
       try {

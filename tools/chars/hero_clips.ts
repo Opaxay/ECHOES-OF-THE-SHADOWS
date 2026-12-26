@@ -52,7 +52,7 @@ const rejoint = (sim: HeroSim, but: HeroSim, reste: number, sur: number, dt: num
 };
 export function bake(a: Act, d: Dir, extra?: Extra): Baked { const { shots } = joue(a, d, extra); return { fps: a.fps, loop: !!a.loop, shots: shots.slice(a.de ?? 0, a.a), events: a.events, stride: a.stride }; }
 /** L'étoffe d'une boucle à cette phase : la même sert à tous les gestes qui y retombent. */
-const REPRIS = new Map<string, HeroSim>(), repris = (a: Act, d: Dir, phase: number) => { const k = JSON.stringify([d, phase, a.n, a.fps, a.move, a.pose(0, d), a.pose(.3, d)]); let s = REPRIS.get(k); if (!s) REPRIS.set(k, (s = joue(a, d, undefined, phase).sim)); return s; };
+export const REPRIS = new Map<string, HeroSim>(), repris = (a: Act, d: Dir, phase: number) => { const k = JSON.stringify([d, phase, a.n, a.fps, a.move, a.pose(0, d), a.pose(.3, d)]); let s = REPRIS.get(k); if (!s) REPRIS.set(k, (s = joue(a, d, undefined, phase).sim)); return s; };
 /** Joue le geste ; `phase` : ne va que jusque-là dans une boucle, sans rien peindre. */
 function joue(a: Act, d: Dir, extra?: Extra, phase?: number): { sim: HeroSim; shots: Shot[] } {
   const yaw = YAW[d], T = a.n / a.fps, HZ = 260, f = FWD[d], mv = a.move ?? 0, p0 = a.pose(0, d);

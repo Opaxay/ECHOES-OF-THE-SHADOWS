@@ -176,6 +176,7 @@ export const TAKES: Record<string, number> = {
   mains_prises: 1,
   man_call: 3,
   margelle: 1,
+  marteau: 6,
   masse_arrete: 3,
   masse_glisse: 3,
   masse_retenue: 2,

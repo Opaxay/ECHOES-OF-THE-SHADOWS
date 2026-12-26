@@ -19,7 +19,9 @@ const base: PuppetPose = { ...REPOS, by: 34.6, bust: 1, dos: 9, cou: 17, tete: 2
   // pare : une main quitte la hampe et lève sa manche entre la capuche et la lumière ; +1 d'un bord de l'image, -1 de l'autre
   pare: 0,
   // dansDos : la hampe a quitté ses mains et tient en travers de son dos ; bas : celle qu'il porte est encore couchée au ras du sol
-  dansDos: 0, bas: 0 };
+  dansDos: 0, bas: 0,
+  // benit : une main quitte la hampe et se pose là où il regarde
+  benit: 0 };
 const { cles } = atelier(base), F = CONTACT.flamme, FH = CONTACT.flammeHaut, HAUT = 26, BAS = 34;
 /** ce qu'il avance pendant `souleve` */
 export const SOULEVE = 54;
@@ -104,6 +106,8 @@ const anims: Record<string, Anim> = {
   ], { fondu: 0.6, evts: [{ t: 2.2, nom: 'salue' }] }),
   // `fondu` long : s'il vient de couvrir une flamme, la hampe se relève pendant que la tête descend
   incline_tete: cles(4, false, [[0, {}], [1.2, { tete: 54, cou: 28, dos: 15, bust: 5, hx: 14.4, hy: 37, ha: 17 }], [2.6, { tete: 56, cou: 29, dos: 15, bust: 5, hx: 14.4, hy: 37, ha: 17.6 }], [4, { tete: 24, cou: 17, dos: 9, bust: 1, hx: 12, hy: 40, ha: 2 }]], { fondu: 1.8 }),
+  // Une main ouverte sur la tête d'un plus petit que lui (`lookAt`, à une trentaine de px). Elle y reste.
+  main_tete: cles(7, false, [[0, { benit: 0 }], [0.45, { hx: 7, hy: 41, ha: -2 }], [1.1, { hx: -8.6, hy: 40, ha: -8, bust: 5 }], [1.7, { benit: 1, bust: 15, dos: 9, cou: 12, tete: 24, hx: -10, hy: 38, ha: -9, by: 33.4 }], [3.6, { tete: 30, bust: 16 }], [7, { benit: 1, bust: 15.6, dos: 9, cou: 12, tete: 28, hx: -10, hy: 38, ha: -9, by: 33.4 }]], { fondu: 0.6, evts: [{ t: 1.65, nom: 'pose' }] }),
   // Non. Une seule fois, et sans hâte. Il ne refuse rien, il constate.
   non_de_la_tete: cles(4.4, false, [
     [0, {}], [0.7, { tete: 14, cou: 13, tf: 1 }], [1.4, { tf: 0.26, tete: 10, hx: 12.6 }], [2.15, { tf: 1, tete: 12 }], [2.8, { tf: 0.26, tete: 10 }], [3.4, { tf: 1, tete: 16, hx: 12 }], [4.4, { tete: 30, cou: 18, dos: 10 }],
@@ -267,11 +271,12 @@ export const DEF_ETEIGNEUR: DefHumain = {
     ourlet: { n: 1, l: 24, a: 180, suit: 0, hz: 1.2, z: 0.5 }, traine: { n: 2, l: 6.6, a: -118, suit: 0, courbe: -8, hz: 1.4, z: 0.55 }, cloche: { n: 1, l: 7, a: 180, suit: 0, hz: 1, z: 0.09 },
     manche1: { n: 2, l: 4.6, a: 180, suit: 0, hz: 1.4, z: 0.3 }, manche2: { n: 2, l: 4.6, a: 180, suit: 0, hz: 1.4, z: 0.3 }, pointe: { n: 1, l: 4.6, a: 0, suit: 0.7, hz: 1.8, z: 0.4 }, brasMort: { n: 2, l: 5.4, a: 180, suit: 0, hz: 1.2, z: 0.14 }, jambes: { n: 2, l: 4.2, a: 172, suit: 0, hz: 1.3, z: 0.16 }, robe: { n: 2, l: 6, a: 176, suit: 0, hz: 1.1, z: 0.3 }, natte: { n: 2, l: 4.6, a: 180, suit: 0, hz: 1.2, z: 0.16 },
   },
-  preparer(q) {
+  preparer(q, i) {
     // les deux mains sont sur la hampe : c'est elle qui mène
     if (q.hampe! < 0.01) return; const o = p(q.hx!, q.hy!), d = dir(q.ha!), a = va(o, d, -q.hb!), b = va(o, d, q.hb!);
     const k = Math.min(1, q.hampe!) * (1 - q.dansDos!); if (k < 0.01) return; // dans son dos : les mains sont à autre chose
     q.c1 = mel(q.c1!, 1, k); q.c2 = mel(q.c2!, 1, k); q.t1x = mel(q.t1x!, a.u, k); q.t1y = mel(q.t1y!, a.v, k); q.t2x = mel(q.t2x!, b.u, k); q.t2y = mel(q.t2y!, b.v, k); if (k > 0.5) { q.a1 = q.a2 = q.ha! + 70 * q.tb!; q.o1 = q.o2 = 0; }
+    const b1 = q.benit!; if (b1 > 0 && i.cible) { q.t1x = mel(q.t1x!, i.cible.u, b1); q.t1y = mel(q.t1y!, i.cible.v + 7 * Math.sin(b1 * Math.PI), b1); q.a1 = mel(q.a1!, 112, b1); q.o1 = 0.5 * b1; }
   },
   attaches: (c, i) => {
     const q = i.q, haut = va(p(q.hx!, q.hy!), dir(q.ha!), HAUT), bout = tourner(va(haut, dir(q.ha! + 70 * q.tb!), 4), q.yc ?? 0); bout.u += q.sx ?? 0; // la cloche pend dans l'image, pas dans son profil : quand il tourne, elle sent tout le chemin
