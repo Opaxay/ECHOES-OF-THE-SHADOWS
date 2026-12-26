@@ -26,10 +26,10 @@ export function place(w: GameWorld, v: Watcher): Vec2 | null {
 
 export function* veiller(w: GameWorld, v: Watcher, at: Vec2): Script {
   const s = w.flags.vu_capture ? COURTE : ENTIERE, p = w.player, reste = w.chars?.veilleur[`${s.clip}_reste`], c = { x: at.x + v.facing * 30, y: at.y + 8 }; w.flags.vu_capture = 1;
-  const corps: DrawSprite | null = reste ? { frame: reste.frames[0]!, ...at, flipX: v.facing === -1 } : null, lueur: Light = { id: 'capture', pos: { x: c.x + v.facing * 6, y: c.y + 30, z: 50 }, radius: 125, color: [.56, .68, 1], intensity: 0, flicker: 0, castsShadow: false, nue: true };
+  const corps: DrawSprite | null = reste ? { frame: reste.frames[0]!, ...at, flipX: v.facing === -1 } : null, lueur: Light = { id: 'capture', pos: { x: c.x + v.facing * 6, y: c.y + 30, z: 50 }, radius: 125, color: [.74, .81, 1], intensity: 0, flicker: 0, castsShadow: false, nue: true };
   p.visible = false; if (corps) w.extraSprites.push(corps); w.lights.push(lueur); v.anim = s.clip; v.animTime = 0; w.watcherAI.shift(v, at, v.facing === 1 ? 0 : Math.PI, DT); w.camera.focus = { x: c.x, y: c.y - 8 };
   for (let t = 0; t < s.s; t += DT) {
-    v.animTime = t; w.snuffing.dark = Math.max(PENOMBRE, 1 - smooth(clamp(t / s.ouvre, 0, 1)), smooth(clamp((t - s.fond) / (s.s - s.fond - DT), 0, 1))); lueur.intensity = 1.05;
+    v.animTime = t; w.snuffing.dark = Math.max(PENOMBRE, 1 - smooth(clamp(t / s.ouvre, 0, 1)), smooth(clamp((t - s.fond) / (s.s - s.fond - DT), 0, 1))); lueur.intensity = .95;
     if (corps) corps.frame = reste!.frames[Math.min(reste!.frames.length - 1, Math.floor(t * reste!.fps + 1e-6))]!;
     for (const [a, id, gain, rate] of s.sons) if (a > t - DT && a <= t) w.sfx(id, c, { gain, rate }); yield 0;
   }

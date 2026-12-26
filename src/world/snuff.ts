@@ -75,12 +75,12 @@ export class Snuff {
     const lit = this.couche(); if ((set && !set[`${clip}_s`]) || !lit || p.z > 0) { yield* this.lever(); return; } if (lit.x !== p.pos.x || lit.y !== p.pos.y) w.hero.teleport(lit);
     const far = w.haltLoops(); this.active = true; this.dark = 1; w.hushMusic(.05); p.frozen = true; p.facing = 's'; if (had) { lamp.state.lit = false; lamp.power = 0; this.braise = { x: p.pos.x + SOL.lampe.x, y: p.pos.y + SOL.lampe.y, z: p.z + SOL.lampe.z }; }
     // un peu de nuit bleue sur lui : on doit le voir se réveiller, pas seulement sa braise
-    const nuit: Light = { id: 'reveil', pos: { x: p.pos.x + 4, y: p.pos.y + 24, z: p.z + 46 }, radius: 96, color: [.56, .68, 1], intensity: .7, flicker: 0, castsShadow: false, nue: true }; w.lights.push(nuit);
+    const nuit: Light = { id: 'reveil', pos: { x: p.pos.x + 4, y: p.pos.y + 24, z: p.z + 46 }, radius: 96, color: [.74, .81, 1], intensity: 0, flicker: 0, castsShadow: false, nue: true }; w.lights.push(nuit);
     p.anim = clip; p.animSpeed = 0; w.hero.animate(0);
     for (let t = 0, u = -SOL.noir; u < SOL.fin; t += DT, u += DT) {
       const vient = (a: number) => u >= a && u - DT < a; p.animSpeed = u >= 0 ? 1 : 0; this.dark = 1 - smooth(clamp(u / SOL.ouvre, 0, 1));
       this.ember = had && u < SOL.allume ? Math.min(1, t / .25) * (.72 + .28 * Math.sin(t * 22)) * (1 - .55 * smooth(u / SOL.allume)) : 0;
-      nuit.intensity = .7 * (1 - smooth(clamp((u - SOL.allume) / .4, 0, 1))); if (vient(0)) w.sfx('watcher_toll', p.pos, { gain: .16, rate: .82 }); if (vient(.35)) { far(); w.sfx('step_cloth', p.pos, { gain: .3 }); }
+      nuit.intensity = (w.bare ? 0 : .6) * (1 - smooth(clamp((u - SOL.allume) / .4, 0, 1))); if (vient(0)) w.sfx('watcher_toll', p.pos, { gain: .16, rate: .82 }); if (vient(.35)) { far(); w.sfx('step_cloth', p.pos, { gain: .3 }); }
       if (vient(SOL.allume) && had) { lamp.state.lit = true; lamp.power = 0; w.sfx('lantern_light', p.pos, { gain: .5 }); } if (vient(SOL.tinte) && clip === 'revient') w.sfx('bell', p.pos, { gain: .1, rate: 1.7 });
       yield 0;
     }
