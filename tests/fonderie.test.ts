@@ -40,7 +40,8 @@ describe('la fonderie', { timeout: 120_000 }, () => {
     composer(); sonner(M.place, 250); expect(reponse()).toBe('juste'); expect(w.flags.fonderie).toBeUndefined(); const t = w.time;
     expect(r.until(() => w.flags.fonderie === 1, 14)).toBe(true); expect(w.time - t).toBeGreaterThan(4.5); expect(w.grace).toBeGreaterThan(0); expect(r.until(() => saves.at(-1)?.checkpoint === 'ouverte' && !w.player.frozen, 30)).toBe(true);
     expect(o.pos.x).toBeLessThan(G.porte.anneaux[0] - 30); expect(e.pos.x).toBeGreaterThan(G.porte.anneaux[1] + 30); expect(w.objects.some(q => w.pickable(q))).toBe(false);
-    sortir(); expect(gone).toEqual(['lampes']); expect([o, e].every(dort)).toBe(true);
+    // ils s'inclinent de part et d'autre, et l'on passe entre eux : le noir ne vient qu'après
+    r.walkTo(G.porte.cx, 200); expect(r.until(() => [o, e].every(v => v.anim === 'salue'), 2)).toBe(true); sortir(); expect(gone).toEqual(['lampes']);
   });
 
   it('la main répond à chaque coup de cloche, sans jamais punir : personne, trop petit, trop grand', () => {
@@ -52,6 +53,25 @@ describe('la fonderie', { timeout: 120_000 }, () => {
     composer(); sonner(M.place, 206); expect(reponse()).toBe('trop'); rendu();
     // la bonne figure, mais pas à sa place : la main ne trouve personne
     expect(r.pick('seau')).toBe(true); expect(r.pick('habit')).toBe(true); composer(690, 192); sonner(690, 256); expect(reponse()).toBe('cherche'); rendu();
+  });
+
+  it('le premier coup devant la porte ne l\'ouvre jamais, même si tout est en place : le souvenir, la main dans le vide, et c\'est le suivant qui compte', () => {
+    for (const autre of [false, true]) {
+      const { w, r, o, composer, avancer, sonner, reponse } = start('porte', { flags: {} }); if (autre) avancer(); else composer(); sonner(autre ? 770 : M.place, autre ? 270 : 250); expect(r.until(() => w.inEcho, 2)).toBe(true); expect(r.until(() => !w.inEcho, 40)).toBe(true); expect(w.flags.fonderie).toBeUndefined();
+      expect(reponse()).toBe('cherche'); expect(r.until(() => dort(o) && o.anim === 'dort_debout', 20)).toBe(true); expect(w.flags.fonderie).toBeUndefined(); sonner(autre ? 770 : M.place, autre ? 270 : 250); expect(r.until(() => !!w.flags.fonderie, 26)).toBe(true); expect(w.flags.fonderie).toBe(autre ? -1 : 1);
+    }
+    // sorti du souvenir avant la fin, il se rejoue au coup suivant : ce que ce coup-là a dessiné compte, mais rien ne s'ouvre derrière lui
+    const { w, r, avancer, sonner } = start('porte', { flags: {} }); avancer(); sonner(770, 270); r.until(() => w.inEcho, 2); r.wait(1); w.leaveEcho(); r.wait(14); sonner(770, 270); expect(r.until(() => w.inEcho, 2)).toBe(true); let pendant = 0; r.until(() => { if (w.inEcho && w.flags.fonderie) pendant++; return !w.inEcho; }, 40); expect(pendant).toBe(0); expect(r.until(() => w.flags.fonderie === -1, 12)).toBe(true);
+  });
+
+  it('rien ne sort de son sac sans lui, et la porte ouverte ne laisse rien à ramasser', () => {
+    const { w, r, avancer, sonner } = start('porte'); expect(r.pick('seau')).toBe(true); r.stow(); const sac = [...w.player.bag]; avancer(); sonner(770, 270); expect(r.until(() => w.flags.fonderie === -1, 12)).toBe(true); r.wait(2); expect(w.player.bag).toEqual(sac); expect(w.objects.some(q => w.pickable(q))).toBe(false);
+  });
+
+  it('la peur : elle ne redescend pas tant qu\'il cherche à deux pas, et devant la porte on respire', () => {
+    const { w, r, qui, input } = start('start', { bag: [] }), f = qui('forgeron'), danger = () => w.level.peur!.danger!(w); expect(danger()).toBe(0); r.wait(12); r.walkTo(250, 200, { veiled: true, seconds: 30 });
+    r.until(() => f.animTime > 4 && f.animTime < 4.2, 14); for (let i = 0; i < 900 && f.anim !== 'forge_laisse'; i++) { input.injectMove({ x: Math.floor(i / 20) % 2 ? -.8 : .8, y: 0 }); r.step(); } input.injectMove({ x: 0, y: 0 }); expect(f.anim).toBe('forge_laisse'); r.press('veil', true); expect(r.until(() => f.state !== 'script', 4)).toBe(true); let haut = 0, baisse = 0; r.until(() => { const d = danger() ?? 0; if (/ecoute|cherche|charge/.test(f.state) && Math.hypot(f.pos.x - w.player.pos.x, f.pos.y - w.player.pos.y) < 90 && d < haut) baisse++; haut = d; return f.anim === 'forge' && f.state === 'script'; }, 60);
+    expect(w.player.frozen).toBe(false); expect(baisse).toBe(0); r.press('veil', false); r.wait(3); expect(danger()).toBe(0); expect(start('porte').w.level.peur!.danger!(start('porte').w)).toBeNull();
   });
 
   it('le corps montre chaque geste de la main, du premier au dernier', () => {
@@ -82,7 +102,10 @@ describe('la fonderie', { timeout: 120_000 }, () => {
     const { w, r, qui, input } = start('start', { bag: [] }), f = qui('forgeron'), images = () => { let l = ''; r.until(() => { l += f.anim + ' '; return f.anim === 'forge_laisse'; }, 8); return l; };
     // d'abord le corbeau : il croasse dans le silence, le géant se penche, et reprend sans être venu
     r.wait(20); expect(f.state).toBe('script'); expect(f.anim).toBe('forge');
-    r.walkTo(250, 200, { veiled: true, seconds: 30 }); r.until(() => f.animTime > 4 && f.animTime < 4.2, 14); input.injectMove({ x: 1, y: 0 }); r.wait(.4); input.injectMove({ x: 0, y: 0 }); r.wait(.3); const fige = f.animTime; expect(fige).toBeGreaterThan(3); r.wait(1.2); expect(f.state).toBe('script'); expect(r.until(() => f.anim === 'forge' && f.animTime < 1, 10)).toBe(true); // un seul bruit : rien que l'alarme
+    r.walkTo(250, 200, { veiled: true, seconds: 30 }); r.until(() => f.animTime > 4 && f.animTime < 4.2, 14); input.injectMove({ x: 1, y: 0 }); r.wait(.4); input.injectMove({ x: 0, y: 0 }); 
+    // le signe : le marteau en l'air, une seconde pleine avant que le lieu prenne peur
+    expect(r.until(() => f.anim === 'forge_guette', 1.5)).toBe(true); const signe = w.time, danger = () => w.level.peur!.danger!(w) ?? 0; expect(danger()).toBe(0); expect(r.until(() => danger() > 0, 3)).toBe(true); expect(w.time - signe).toBeGreaterThan(1); expect(f.anim).toBe('forge_guette');
+    expect(f.state).toBe('script'); expect(r.until(() => f.anim === 'forge' && f.animTime < 1, 10)).toBe(true); // un seul bruit : rien que l'alarme
     r.until(() => f.animTime > 4 && f.animTime < 4.2, 14); input.injectMove({ x: 1, y: 0 }); images(); input.injectMove({ x: 0, y: 0 }); expect(f.anim).toBe('forge_laisse'); r.press('veil', true); expect(r.until(() => f.state !== 'script', 4)).toBe(true); expect(r.until(() => f.state === 'script' && f.anim === 'forge', 60)).toBe(true); r.press('veil', false); expect(w.player.frozen).toBe(false); expect(Math.hypot(f.pos.x - G.forgeron.x, f.pos.y - G.forgeron.y)).toBeLessThan(1);
   });
 
@@ -95,7 +118,8 @@ describe('la fonderie', { timeout: 120_000 }, () => {
     const { w, r, saves, gone, avancer, sonner, obj, pietiner, repris, geants, o, e } = start('porte'), y0 = obj('chariot')!.pos.y, encore = () => { avancer(); sonner(770, 270); expect(r.until(() => w.flags.fonderie === -1, 12)).toBe(true); };
     sonner(790, 278); r.wait(3); expect(w.flags.fonderie).toBeUndefined(); expect(r.until(() => dort(o) && o.anim === 'dort_debout', 20)).toBe(true); // de là, il déborde du mur
     avancer(); expect(obj('chariot')!.pos.y).toBeLessThan(y0); sonner(770, 270); expect(r.until(() => [o, e].every(v => v.anim === 'salue'), 6)).toBe(true); expect(r.until(() => w.flags.fonderie === -1, 12)).toBe(true); expect(w.grace).toBeLessThan(0);
-    expect(r.until(() => saves.at(-1)?.checkpoint === 'chasse', 5)).toBe(true); expect(r.until(() => [o, e].some(v => /ecoute|cherche/.test(v.state)), 1)).toBe(true); expect(w.player.frozen).toBe(false);
+    expect(r.until(() => saves.at(-1)?.checkpoint === 'chasse', 5)).toBe(true); // la porte ouverte, les deux cloches se tournent vers lui avant de venir : il sait qu'on l'a vu
+    expect(r.until(() => [o, e].every(v => v.anim === 'alert'), 1)).toBe(true); expect(w.inEcho).toBe(false); expect(r.until(() => [o, e].some(v => /ecoute|cherche/.test(v.state)), 2)).toBe(true); expect(w.player.frozen).toBe(false);
     // il reste planté là où il a sonné, puis court : on le prend
     expect(pietiner()).toBe(true); repris(); expect(w.checkpointId).toBe('porte'); expect(obj('chariot')!.pos.y).toBe(y0); expect(Math.hypot(w.player.pos.x - FONDERIE.spawn.porte!.x, w.player.pos.y - FONDERIE.spawn.porte!.y)).toBeLessThan(40);
     encore(); r.until(() => !w.player.frozen, 6);
@@ -126,8 +150,8 @@ describe('la fonderie', { timeout: 120_000 }, () => {
   });
 
   it('la veillée se joue en entier, rend tout, et se quitte', () => {
-    const { w, r, log } = start('start'), feux = w.lights.map(l => l.intensity), n = w.objects.length; r.walkTo(250, 210); r.helmet(true); expect(r.echo(70)).toBe(true); expect(w.flags.echo_veillee).toBe(1); r.wait(1); expect(w.puppets.size).toBe(0); expect(w.lights.map(l => l.intensity)).toEqual(feux); expect(w.objects.length).toBe(n); expect(log.filter(l => /knock/.test(l)).length).toBeGreaterThanOrEqual(3);
-    r.ring(); r.until(() => w.inEcho, 2); r.wait(12); r.tap('cancel'); r.wait(2); expect(w.inEcho).toBe(false); expect(w.lights.map(l => l.intensity)).toEqual(feux); expect(w.player.frozen).toBe(false);
+    const { w, r, log } = start('start'), feux = w.lights.map(l => l.intensity), n = w.objects.length, /** la barre éclaire le marteau levé et chaque coup : on attend un instant où il ne fait ni l'un ni l'autre */ rendus = () => r.until(() => w.lights.every((l, i) => l.intensity === feux[i]), 9); r.walkTo(250, 210); r.helmet(true); expect(r.echo(70)).toBe(true); expect(w.flags.echo_veillee).toBe(1); r.wait(1); expect(w.puppets.size).toBe(0); expect(rendus()).toBe(true); expect(w.objects.length).toBe(n); expect(log.filter(l => /knock/.test(l)).length).toBeGreaterThanOrEqual(3);
+    r.ring(); r.until(() => w.inEcho, 2); r.wait(12); r.tap('cancel'); r.wait(2); expect(w.inEcho).toBe(false); expect(rendus()).toBe(true); expect(w.player.frozen).toBe(false);
   });
 
   it('le souvenir de la porte ne se joue qu\'une fois, au premier coup ; puis le vrai géant refait le geste', () => {

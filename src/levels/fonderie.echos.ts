@@ -87,11 +87,12 @@ const PORTE = { petit: 730, marche: 6, z: 48, planche: 740, maitre: 688, autre: 
 
 /**
  * L'ENCOCHE. Il sonne, on vient, on lui met une main sur la tête, et on marque où elle arrive : c'est ainsi que s'ouvre la grande porte.
+ * Il se réveille où qu'on sonne devant la porte. La plume est fichée dans la planche elle-même, noire sur le bois clair : on la voit en arrivant, au-dessus de la dernière encoche.
  * Treize secondes. Le souvenir finit la main posée : aujourd'hui, le vrai géant refera le même geste, au même endroit, dans le vide.
  */
 export function encoche(r: Regie): EchoScene {
   return {
-    id: 'encoche', at: { x: 735, y: 226 }, r: 92, plume: { x: 781, y: MUR, z: 80 }, sketches: [],
+    id: 'encoche', at: { x: 780, y: 200 }, r: 206, plume: { x: 738, y: MUR, z: 58, a: .14 }, sketches: [],
     *play(w) {
       const son = (id: SfxId, x: number, gain = 1, rate = 1) => { w.audio.sfx(id, { x, y: MUR, gain, rate }); }, qui = (id: string, q: Pick<Puppet, 'kind' | 'x' | 'anim' | 'facing'> & Partial<Puppet>) => w.puppet('encoche_' + id, { screenId: 'porte', alpha: 0, ...q });
       const lui = qui('petit', { kind: 'garcon', x: PORTE.petit, z: PORTE.marche, anim: 'tient_cloche', facing: -1, ...petit(2, 'mains'), scale: TAILLE }), maitre = qui('maitre', { kind: 'geant', x: PORTE.maitre, anim: 'debout', facing: 1, scale: TAILLE, forme: 1 }), autre = qui('autre', { kind: 'geant', x: PORTE.autre, anim: 'debout', facing: -1, scale: TAILLE, forme: 0 });

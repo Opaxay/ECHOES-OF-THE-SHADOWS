@@ -155,7 +155,7 @@ function encoches(p: Atelier) {
   }
 }
 const BOIS: Mat = { ramp: ramp('2a1c26 4a3336 6e4e46 92705a b3916f cfb088 e6cfa6 f6e8c8'), dither: .2 }, CLAIR: Mat = { ramp: ramp('3a241e 7a5238 b8885a dcb47c f0d6a0 fbecc6 fff8e0'), dither: 0 };
-/** Deux anneaux à hauteur de géant. Un troisième, tout petit et tout bas, usé jusqu'à l'or : il manque quelqu'un à cette porte. `ox` : bord ouest de l'image, `d` : course des battants. */
+/** Deux anneaux à hauteur de géant. Un troisième, tout petit et tout bas, poli par une main, puis terni : il manque quelqu'un à cette porte. Il se devine ; rien n'y brille, il n'attend pas la nôtre. `ox` : bord ouest de l'image, `d` : course des battants. */
 function anneaux(p: Atelier, ox: number, d: number) {
   const P = G.porte;
   for (const [cx, az, ro, use] of [...P.anneaux.map(x => [x, 62, 13, 0]), [P.petit.x, P.petit.z, 5.4, 1]] as [number, number, number, number][]) {
@@ -163,8 +163,8 @@ function anneaux(p: Atelier, ox: number, d: number) {
     for (let z = Math.floor(az - 22 * k0); z <= az + 10 * k0 + 1; z++) for (let x = Math.floor(ax - 18 * k0 - 1); x <= ax + 18 * k0 + 1; x++) {
       const c = Math.hypot(x + .5 - ax, z - .5 - az), a = Math.hypot(x + .5 - ax, z - .5 - (az - ro + 1)) - ro;
       if (c > R && c < R * 1.38 || Math.abs(a - 1) < e + .6 && z < az - 1) p.shade(x + 1, W - z + 2, .55);
-      if (c < R) { const nx = (x + .5 - ax) / (R + .5), nz = (z - .5 - az) / (R + .5); p.pose(x, W + 1, z, M.bronze, .5 + use * .2 + nz * .3 - nx * .2 + (c < 3 ? .2 : 0) - (c > R - 1.5 ? .1 : 0), nx, nz); }
-      if (Math.abs(a) < e && z < az + 1) { const k = a / e, nx = (x + .5 - ax) / ro * k, nz = (z - .5 - az + ro - 1) / ro * k; p.pose(x, W + 2, z, use ? { ...M.bronze, wet: .6 } : M.fer, .62 + use * .2 - Math.abs(k) * .3 + nz * .3 - nx * .15 + (z < az - ro * 1.45 ? .2 : 0), nx * .95, nz * .95); }
+      if (c < R) { const nx = (x + .5 - ax) / (R + .5), nz = (z - .5 - az) / (R + .5); p.pose(x, W + 1, z, M.bronze, .5 - use * .06 + nz * .3 - nx * .2 + (c < 3 ? .2 : 0) - (c > R - 1.5 ? .1 : 0), nx, nz); }
+      if (Math.abs(a) < e && z < az + 1) { const k = a / e, nx = (x + .5 - ax) / ro * k, nz = (z - .5 - az + ro - 1) / ro * k; p.pose(x, W + 2, z, use ? M.bronze : M.fer, .62 - use * .08 - Math.abs(k) * .3 + nz * .3 - nx * .15 + (z < az - ro * 1.45 ? .2 : 0), nx * .95, nz * .95); }
     }
   }
 }

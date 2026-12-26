@@ -68,11 +68,19 @@ function pince(m: Mesh, r: VRig, o: Outil) {
 }
 const cogne = (i: number) => { for (const [c, k] of [[T.coup1, .22], [T.coup2, .22], [T.grand, .42]] as const) if (i >= c && i < c + 5) return ((i - c) & 1 ? -1 : 1) * (c + 5 - i) * k; return 0; };
 const FORGERON_ACT: Act = { n: FORGE.n, fps: FORGE.fps, loop: true, gust: 2.4, ring: cogne, air: () => 8, pese: i => .55 * Math.max(0, ...[T.coup1, T.coup2, T.grand].map(c => smooth(c - 2, c, i) * (1 - smooth(c + 7, c + 12, i)))), pose: forge, events: { [T.coup1]: 'coup', [T.coup2]: 'coup', [T.grand]: 'grand', [T.dresse]: 'dresse', [T.tourne + 7]: 'tourne', [T.ecoute]: 'ecoute', [T.leve]: 'leve' }, plus: (m, r, t) => { const o = outil(t * FORGE.n); marteau(m, r, o.ma); pince(m, r, o); } };
-/** On l'a tiré de son ouvrage : sa cloche se tourne, il couche le marteau et la pince sur l'enclume, et se redresse les mains vides. */
-const N_LAISSE = FORGE.laisse.n, LAISSE = keys<VPose>({ ...FORGERON(T.ecoute + 8) }, [[0, {}], [3, { by: -52, br: -8, bp: -4, lean: 13, hz: 34.4 }, 'out'], [7, { by: -30, br: 0, bp: 20, lean: 27, hz: 31.6 }], [9, { rc: .25, lc: .25 }], [N_LAISSE - 1, STAND]]);
-const laisse = (t: number): VPose => { const i = t * (N_LAISSE - 1), o = outil(T.ecoute + 8), p = LAISSE(i), q = tenir(p, o), k = smooth(8, N_LAISSE - 2, i), m = (a: number, b: number) => lerp(a, b, k); return { ...p, rx: m(q.rx, p.rx), ry: m(q.ry, p.ry), rz: m(q.rz, p.rz), lx: m(q.lx, p.lx), ly: m(q.ly, p.ly), lz: m(q.lz, p.lz) }; };
+/**
+ * Il nous a entendus. Le marteau remonte et ne retombe pas ; la cloche se tourne par-dessus l'épaule, du côté du bruit (`s` : 1 derrière lui, vers le mur ; -1 vers nous). De loin, c'est cette silhouette-là qu'on doit reconnaître : elle n'arrive jamais quand il travaille.
+ */
+const GU = FORGE.guette, VEILLE = (s: 1 | -1): Partial<VPose> => ({ ...LEVE, hz: 35.8, hy: -3, lean: 3, bp: -9, by: 66 * s, br: 13 * s, twist: -6 + 17 * s, up: 2.5 });
+const guetteur = (s: 1 | -1) => keys<VPose>({ ...FORGERON(T.ecoute + 8) }, [[0, {}], [2, { bp: 5, by: 14 * s, br: -8, hz: 34, lean: 13 }], [GU.haut, VEILLE(s), 'back'], [GU.haut + 4, { bp: -7, br: 15 * s }], [GU.tient, {}], [GU.n - 1, { ...FORGERON(0) }]]);
+const LEVER = keys<Outil>({ ...outil(T.ecoute + 8) }, [[0, {}], [2, { fx: -11, fy: 10, fz: 52, ma: 78 }], [GU.haut, { ...HAUT, fz: 80 }, 'out'], [GU.tient, {}], [GU.n - 1, HAUT]]);
+const guette = (s: 1 | -1): Act['pose'] => { const c = guetteur(s); return t => { const i = t * (GU.n - 1); return tenir(c(i), LEVER(i)); }; };
+const GUETTE_ACT = (s: 1 | -1): Act => ({ n: GU.n, fps: GU.fps, gust: 2.4, air: () => 8, pose: guette(s), events: { [GU.haut]: 'guette' }, plus: (m, r, t) => { const o = LEVER(t * (GU.n - 1)); marteau(m, r, o.ma); pince(m, r, o); } });
+/** On l'a tiré de son ouvrage : la cloche déjà tournée vers nous, il couche le marteau et la pince sur l'enclume, et se redresse les mains vides. */
+const N_LAISSE = FORGE.laisse.n, LAISSE = (s: 1 | -1) => keys<VPose>({ ...guetteur(s)(GU.tient) }, [[0, {}], [2, { by: 72 * s, bp: -11 }], [7, { by: 26 * s, br: 0, bp: 20, lean: 27, hz: 31.6, up: 0, twist: 0 }], [9, { rc: .25, lc: .25 }], [N_LAISSE - 1, STAND]]), COUCHER = keys<Outil>({ ...LEVER(GU.tient) }, [[0, {}], [2, { fz: 81 }], [5, { fx: -10, fy: 12, fz: 54, ma: 60 }], [7, outil(T.ecoute + 8), 'in'], [N_LAISSE, {}]]);
+const laisse = (s: 1 | -1): Act['pose'] => { const c = LAISSE(s); return t => { const i = t * (N_LAISSE - 1), o = COUCHER(i), p = c(i), q = tenir(p, o), k = smooth(8, N_LAISSE - 2, i), m = (a: number, b: number) => lerp(a, b, k); return { ...p, rx: m(q.rx, p.rx), ry: m(q.ry, p.ry), rz: m(q.rz, p.rz), lx: m(q.lx, p.lx), ly: m(q.ly, p.ly), lz: m(q.lz, p.lz) }; }; };
 /** Ses outils restent là où il les a couchés : le jeu les y dessine tant qu'il est loin (le même maillage, sans lui). */
-const LAISSE_ACT: Act = { n: N_LAISSE, fps: FORGE.laisse.fps, gust: 2.4, pose: laisse, events: { [FORGE.laisse.pose]: 'pose' }, plus: (m, _r, t) => { if (t * (N_LAISSE - 1) <= FORGE.laisse.pose) { const o = outil(T.ecoute + 8), r = vrig(forge((T.ecoute + 8) / FORGE.n), YAW / deg); marteau(m, r, o.ma); pince(m, r, o); } } };
+const LAISSE_ACT = (s: 1 | -1): Act => ({ n: N_LAISSE, fps: FORGE.laisse.fps, gust: 2.4, pose: laisse(s), events: { [FORGE.laisse.pose]: 'pose' }, plus: (m, r, t) => { const i = t * (N_LAISSE - 1); if (i > FORGE.laisse.pose) return; const o = COUCHER(i), q = i < 7 ? r : vrig(forge((T.ecoute + 8) / FORGE.n), YAW / deg); marteau(m, q, o.ma); pince(m, q, o); } });
 
 /** Les mêmes, seuls sur l'enclume : pour le décor (tools/rooms/fonderie.ts). */
 export function outilsPoses(cadre: { w: number; h: number; ax: number; ay: number }) { const m = new Mesh(), o = outil(T.ecoute + 8), r = vrig(forge((T.ecoute + 8) / FORGE.n), YAW / deg); marteau(m, r, o.ma); pince(m, r, o); return shoot(m, { ...cadre, ss: 4 }); }
@@ -109,7 +117,7 @@ const QUI = MAIN.quitte, quitte = main(QUI.n, P(TIENT), [[4, {}], [10, { ...HAUT
 const VA_ACT: Act = { n: VA.n, fps: VA.fps, gust: 2.4, air: () => 9, events: Object.fromEntries(VA.crans.map(c => [c, 'cran'])), pose: va }, apres = (o: Pick<Act, 'n' | 'fps' | 'pose'> & Partial<Act>, de = VA_ACT): Act => ({ gust: 2.4, air: () => 9, apres: de, ...o });
 const JUSTE_ACT = apres({ n: JUS.n, fps: JUS.fps, events: { [JUS.contact]: 'touche' }, pose: juste });
 const ACTS: Record<string, Act> = {
-  forge: FORGERON_ACT, forge_laisse: LAISSE_ACT, main_va: VA_ACT, main_juste: JUSTE_ACT,
+  forge: FORGERON_ACT, forge_guette: GUETTE_ACT(1), forge_guette_s: GUETTE_ACT(-1), forge_laisse: LAISSE_ACT(1), forge_laisse_s: LAISSE_ACT(-1), main_va: VA_ACT, main_juste: JUSTE_ACT,
   main_cherche: apres({ n: CHE.n, fps: CHE.fps, events: { [CHE.contact]: 'cran' }, pose: cherche }), main_bas: apres({ n: BAS.n, fps: BAS.fps, events: { [BAS.passe]: 'cran', [BAS.contact]: 'touche' }, pose: bas }), main_trop: apres({ n: TROP.n, fps: TROP.fps, events: { [TROP.contact]: 'touche', [TROP.pousse]: 'pousse' }, pose: trop }),
   main_tient: { n: MAIN.tient.n, fps: MAIN.tient.fps, loop: true, gust: 2.4, pose: tient }, main_quitte: apres({ n: QUI.n, fps: QUI.fps, pose: quitte }, JUSTE_ACT),
 };

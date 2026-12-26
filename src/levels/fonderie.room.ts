@@ -59,9 +59,9 @@ export const FONDERIE_GEO = {
   soufflet: { x0: 186, x1: 262, y0: 322, y1: 350, h: 30 },
   /** rigole de coulée, à fleur de sol : du four au moule */
   rigole: [{ x: 109, y: 354 }, { x: 109, y: 386 }, { x: 540, y: 386 }, { x: 584, y: 368 }],
-  /** chapes de terre enterrées à mi-corps le long de la rigole : x, y, rayon, hauteur ; la dernière, petite, est cassée et vide : on l'enjambe */
-  chapes: [{ x: 300, y: 362, r: 17, h: 30 }, { x: 356, y: 362, r: 17, h: 30 }, { x: 412, y: 362, r: 17, h: 30 }, { x: 468, y: 362, r: 17, h: 30 }, { x: 514, y: 360, r: 9, h: 5 }],
-  /** la goutte tombe du haut sur le seau retourné ; entre elle et le bas-relief pend la poche de coulée */
+  /** chapes de terre enterrées à mi-corps le long de la rigole : x, y, rayon, hauteur */
+  chapes: [{ x: 300, y: 362, r: 17, h: 30 }, { x: 356, y: 362, r: 17, h: 30 }, { x: 412, y: 362, r: 17, h: 30 }, { x: 468, y: 362, r: 17, h: 30 }],
+  /** la goutte tombe du haut dans le seau ; entre elle et le bas-relief pend la poche de coulée */
   goutte: { x: 482, y: 262, z: 210 },
   /** une autre, juste après, tombe ailleurs, dans une flaque : le trou noir de la poche saute d'une place à l'autre */
   goutte2: { x: 436, y: 252, z: 210 }, poche: { x: 482, y: 196, z0: 40, z1: 58, r: 9 },
@@ -133,8 +133,9 @@ export const FONDERIE: RoomDef = {
     // la barre sur l'enclume : elle éclate à chaque coup (fonderie.forge.ts)
     { id: 'enclume', pos: { x: G.enclume.x + 1, y: G.enclume.y + 3, z: G.enclume.h + 7 }, radius: 150, color: [1, .6, .26], intensity: .42, flicker: .2, castsShadow: true },
     // les deux géants font écran aux braises : sans ce rappel, la marche, les encoches et la main qui les suit restaient dans leur ombre
-    { id: 'seuil', pos: { x: G.marche.place + 4, y: 226, z: 62 }, radius: 150, color: [1, .64, .36], intensity: .34, flicker: .3, castsShadow: false, lointaine: true },
+    { id: 'seuil', pos: { x: G.marche.place + 4, y: 226, z: 62 }, radius: 150, color: [1, .64, .36], intensity: .5, flicker: .3, castsShadow: false, lointaine: true },
     // la cloche qu'on sonne devant la porte : un bruit est une lampe, et l'ombre qu'il laisse au mur se voit (fonderie.ts, `luire`)
+    { id: 'seuil_e', pos: { x: 884, y: 230, z: 66 }, radius: 170, color: [1, .6, .34], intensity: .52, flicker: .3, castsShadow: false, lointaine: true },
     { id: 'bruit', pos: { x: G.marche.place, y: 250, z: OREILLE }, radius: 210, color: [1, .84, .58], intensity: 0, flicker: .1, castsShadow: true },
     { id: 'four', pos: { x: G.four.gueule.x + 6, y: G.four.y1 + 40, z: 40 }, radius: 300, color: [1, .5, .18], intensity: 1.15, flicker: .45, castsShadow: true },
   ],

@@ -1,9 +1,12 @@
 /** LA FORGE ET LA MAIN, en chiffres : partagés par la cuisson des images (tools/chars/gardiens_forge.ts), le décor et le jeu. Px d'écran depuis ses pieds, images du clip. */
-/** Trois coups, puis il se redresse, retourne la pièce, écoute, et relève le marteau. `couvre` : jusqu'où le métal chante encore, et couvre un pas. */
+/**
+ * Trois coups, puis il se redresse, retourne la pièce, écoute, et relève le marteau. `couvre` : jusqu'où le métal chante encore, et couvre un pas.
+ * guette : le signe qu'il nous a entendus. Le marteau remonte et reste en l'air (`haut`), la cloche tournée du côté du bruit ; il tient (`tient`), puis se remet en face de son enclume.
+ */
 export const FORGE = {
   n: 77, fps: 12, enclume: { x: 32, y: 9, h: 23 }, piece: 4,
   temps: { coup1: 3, coup2: 14, grand: 26, dresse: 30, tourne: 36, ecoute: 47, leve: 63 }, couvre: 36,
-  laisse: { n: 17, fps: 12, pose: 8 },
+  guette: { n: 22, fps: 12, haut: 6, tient: 15 }, laisse: { n: 17, fps: 12, pose: 8 },
 };
 /**
  * La main à la planche aux encoches. x, y : sa paume, au-dessus de la place vide, le bout des doigts sur le bois ; haut : sa hauteur quand elle est à la dernière encoche ; leve : d'où elle redescend ; manque : de combien elle passe dessous quand on est trop petit.
