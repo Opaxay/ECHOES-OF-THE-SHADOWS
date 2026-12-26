@@ -3,6 +3,7 @@
  * Le premier longe le grand mur ; à chaque tour il s'arrête devant la petite niche vide, y pose le front, et reste là un moment. C'est lui qu'on suivra dehors.
  */
 import type { SfxId, Vec2 } from '../core/types';
+import { note } from '../world/oiseau';
 import type { Script, Watcher, World } from './api';
 import { marcher } from './geants';
 import { LAMPES_GEO as G } from './lampes.room';
@@ -21,11 +22,11 @@ const TOURS: readonly { de: Vec2; tour: Vec2[] }[] = [
 const DEHORS: Vec2[] = [{ x: 406, y: 366 }, { x: 406, y: 427 }, { x: 1092, y: 427 }, { x: 1118, y: 372 }, { x: G.baie.cx, y: N + 22 }];
 
 export class Rondes {
-  readonly tous: Watcher[]; /** à quel coin il s'est arrêté : une fois par passage */ private penche = false; private sourds = false; finie = false;
+  readonly tous: Watcher[]; /** à quel coin il s'est arrêté : une fois par passage */ private penche = false; private sourds = false; /** ceux qui se sont écartés, et sont arrivés */ private loins = new Set<Watcher>(); private rendus = true; finie = false;
   constructor(private w: World, /** reprise plus loin dans la salle : ils sont ailleurs, pas sur nous */ private loinDe: Vec2 | null = null) {
     this.tous = TOURS.map(({ de, tour }, i) => {
       const pos = loinDe && loin(de, loinDe) < 260 ? { ...tour.reduce((a, b) => (loin(b, loinDe) > loin(a, loinDe) ? b : a)) } : { ...de };
-      const v: Watcher = { id: 'ronde' + i, pos, facing: 1, state: 'ronde', path: tour.map(q => ({ ...q })), speed: K.allure, hearing: K.ouie, heat: K.feu, target: null, anim: 'idle', animTime: 0 }; w.watchers.push(v); return v;
+      const v: Watcher = { id: 'ronde' + i, pos, facing: 1, state: 'ronde', path: tour.map(q => ({ ...q })), speed: K.allure, hearing: K.ouie, heat: K.feu, target: null, anim: 'idle', animTime: 0, ...(i ? {} : { oiseau: true }) }; w.watchers.push(v); return v;
     });
   }
   /** Celui du mur. */
@@ -54,10 +55,12 @@ export class Rondes {
 
   /** Le mur se rallume. Ils s'éloignent chacun de son côté, sans jamais passer sur nous, et s'arrêtent, la cloche levée vers ce qu'ils ne voient pas. */
   ecarter(x: number) {
+    this.rendus = false; this.loins.clear();
     for (const v of this.tous) { const cote = Math.sign(v.pos.x - x) || 1, la = v.path.filter(q => (q.x - x) * cote > 0).reduce<Vec2 | null>((a, q) => (!a || Math.abs(q.x - x) > Math.abs(a.x - x) ? q : a), null); v.state = 'script'; v.standing = false; v.cap = undefined; this.w.run(this.aller(v, la ?? { ...v.pos })); }
   }
-  private *aller(v: Watcher, la: Vec2): Script { yield* marcher(this.w, v, la, K.allure * 1.25, NORD); if (v.state === 'script' && !this.finie) this.pose(v, 'listen'); }
-  reprendre() { if (!this.finie) for (const v of this.tous) if (v.state === 'script') { v.cap = undefined; v.state = 'ronde'; } }
+  private *aller(v: Watcher, la: Vec2): Script { yield* marcher(this.w, v, la, K.allure * 1.25, NORD); if (v.state !== 'script' || this.finie) return; if (this.rendus) this.lacher(v); else { this.loins.add(v); this.pose(v, 'listen'); } }
+  private lacher(v: Watcher) { v.cap = undefined; v.state = 'ronde'; }
+  reprendre() { this.rendus = true; if (!this.finie) for (const v of this.loins) if (v.state === 'script') this.lacher(v); this.loins.clear(); }
 
   /** C'est fini. Ils s'arrêtent où ils sont et se tournent vers la petite place ; lui va se tenir à côté, et attend. */
   finir(dejaLa = false) {

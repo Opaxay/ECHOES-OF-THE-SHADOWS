@@ -8,7 +8,7 @@ import { voxelFrame } from '../art/voxsprite';
 import type { DrawSprite, SfxId, Vec2 } from '../core/types';
 import { parLeBout } from '../world/bec';
 import type { Script, World } from './api';
-import { reflet, reflets, RENDRE, type Pieces } from './lampes.dessins';
+import { LOINTAIN, reflet, reflets, RENDRE, type Pieces } from './lampes.dessins';
 import { LAMPES, LAMPES_GEO as G, LAMPES_SPRITES as SPRITES, RUELLE } from './lampes.room';
 import { PetiteCloche } from './petite_cloche';
 import { pendant } from './seuil.echos';
@@ -52,6 +52,11 @@ export class Ruelle {
   }
   utiliser(id: string) { if (this.cloche.utiliser(id)) return; if (id === 'flaque' && !this.fini && !this.tient) this.w.run(this.miroir()); }
 
+  /** On le retrouve, minuscule, au-dessus des toits : il va se poser tout en haut de l'endroit qui est sur le dessin. */
+  private *auLoin(): Script {
+    const T = G.theatre, y = G.ruelle.mur + 1, s: DrawSprite = { frame: LOINTAIN[0]!, x: 0, y, z: 0 }, de = { x: G.ruelle.x0 + G.ruelle.w + 4, z: 66 }, a = { x: T.x + .5, z: y - 16 }; this.w.extraSprites.push(s); let t = 0;
+    yield* pendant(4.6, k => { t += 1 / 60; const u = k * (2 - k); s.x = de.x + (a.x - de.x) * u; s.z = de.z + (a.z - de.z) * k * k * (3 - 2 * k) + 3 * Math.sin(k * 9) * (1 - k); s.frame = LOINTAIN[k > .97 ? 3 : (t * 6.5) % 3 | 0]!; }); s.frame = LOINTAIN[3]!; s.x = a.x; s.z = a.z;
+  }
   /** Le dernier plan. */
   private *miroir(): Script {
     const w = this.w, a = this.a, p = w.player, l = w.lantern, C = RUELLE; this.fini = true; a.tenir(); w.camera.focus = { x: C.x + C.w / 2, y: C.y + C.h / 2 };
@@ -62,6 +67,6 @@ export class Ruelle {
     // il a ce qu'il venait chercher, et il sait où le porter
     const { at, ...tenu } = this.latte ? parLeBout(this.latte) : { at: LATTE }; w.crow(at, { ...tenu, seconds: 3, take: q => { if (q !== 'prise') return; a.son('item_take', LATTE, .3, 1.5); w.extraSprites = w.extraSprites.filter(s => s !== this.latte); this.latte = null; } });
     yield () => !w.crowAt || (!this.latte && Math.abs(w.crowAt.x - F.x) > 290);
-    w.sketch('petite_cloche'); yield 3; w.endEpisode({ level: 'coulisses', checkpoint: 'start' });
+    yield .6; yield* this.auLoin(); w.sketch('petite_cloche'); yield 2.4; w.endEpisode({ level: 'coulisses', checkpoint: 'start' });
   }
 }

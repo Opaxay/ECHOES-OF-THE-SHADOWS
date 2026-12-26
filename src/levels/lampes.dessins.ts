@@ -65,6 +65,10 @@ function bras(genre: number, etoffe = 9, avant = 19): Frame {
 }
 /** Passés entre les barreaux. Ils ne l'ont pas tous vide : certains ont pris de quoi couvrir une flamme. [main ouverte, main qui se referme sur rien, main à l'éteignoir] */
 export const BRAS: readonly Frame[] = [0, 1, 2].map(g => bras(g));
+/** Lui, tout au bout de la ville : trois traits d'encre. [ailes hautes, à plat, basses, posé] */
+export const LOINTAIN: readonly Frame[] = [['#...#', '.#.#.', '..##.'], ['.....', '#####', '..##.'], ['.....', '.###.', '#.#.#'], ['..#..', '..##.', '.##..']].map(l => {
+  const s = vide(5, 3); l.forEach((r, y) => { for (let x = 0; x < 5; x++) if (r[x] === '#') { const i = (y * 5 + x) * 4; s.albedo.data.set([26, 14, 34, 255], i); s.geo.data.set([128, 128, 0, 255], i); s.mat.data.set([0, 0, 0, 255], i); } }); return { surface: s, ax: 2, ay: 2 };
+});
 /** Le bras qui rend, dehors : si long qu'on n'en voit pas le bout. [ouverte, refermée]. Ancre : sous les doigts, là où pend ce qu'il tient. */
 export const RENDRE: readonly Frame[] = [0, 1].map(g => { const f = bras(g, 74, 26); return { ...f, ax: 7, ay: 5 }; });
 
