@@ -13,4 +13,4 @@ def coeur_bronze(rng,k):
 def souffle_bronze(rng,k):
     # le même souffle que dans la vidéo, une quinte plus bas, qui résonne contre la paroi de sa cloche
     f=os.path.join(os.path.dirname(os.path.abspath(__file__)),f'../../public/audio/sfx/boy_breath_{k+1}.mp3'); x=np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',f,'-f','f32le','-ac','1','-ar',str(SR),'-'],capture_output=True,check=True).stdout,np.float32).astype(float)
-    i=np.arange(0,len(x)-1,.70); x=lp(np.interp(i,np.arange(len(x)),x),1100); x=np.pad(x,(0,N(.25))); return x+.5*sum(svf(x,q,9,'bp') for q in (196,311,466))
+    i=np.arange(0,len(x)-1,.70); x=lp(np.interp(i,np.arange(len(x)),x),1100); x=np.pad(x,(0,N(.25))); return lp(x+.5*sum(svf(x,q,9,'bp') for q in (196,311,466)),1200) # pas de souffle clair : quand la peur est là, plus rien ne brille

@@ -3,7 +3,8 @@ import { MODELS } from '../src/art/models/index';
 import type { Puppet, PuppetKind } from '../src/core/types';
 import { createInput } from '../src/input/input';
 import puits from '../src/levels/puits';
-import { articulations, PUPPET_ANIMS, peindre, setAnim, updatePuppet } from '../src/puppets';
+import { articulations, PUPPET_ANIMS, peindre, setAnim, updatePuppet, verser } from '../src/puppets';
+import { Accueil } from '../src/ui/accueil';
 import { createWorld } from '../src/world/index';
 import { quietAudio } from '../src/world/quiet';
 
@@ -100,6 +101,20 @@ describe('les ombres coulent comme une encre', () => {
     const b = naitre('balle', 'roule', { echo: true, alpha: 0 }), noir = () => { vue(b); let v = 0; for (let i = 0; i < W * SOL; i++) v = Math.max(v, out[i * 4]!); return v; }; for (let i = 0; i < 24; i++) { b.alpha = i / 48; updatePuppet(b, DT); } expect(noir()).toBeCloseTo(255 * 23 / 48, -1);
     const l = naitre('eteigneur', 'debout', { echo: true, alpha: 0 }); for (let i = 0; i < 150; i++) { l.alpha = Math.min(0.62, i / 170); updatePuppet(l, DT); vue(l); let v = 0; for (let q = 0; q < W * SOL; q++) v = Math.max(v, out[q * 4]!); expect(v).toBeLessThanOrEqual(159); }
   });
+
+  it('une ombre coule dans une autre : elle part de l\'image d\'avant, arrive à la sienne, et ne sème rien en route', () => {
+    const chien = naitre('chien', 'attend_assis', { scale: 3 }), lui = naitre('eteigneur', 'debout', { x: X + 30, scale: 1.8 }), temoin = naitre('eteigneur', 'debout', { x: X + 30, scale: 1.8 }); for (let i = 0; i < 20; i++) { updatePuppet(chien, DT); vue(chien); updatePuppet(temoin, DT); }
+    const depart = vue(chien), pareil = (a: Uint8Array, b: Uint8Array) => { let d = 0; a.forEach((v, i) => { if (v !== b[i]) d++; }); return d / Math.max(aire(a), aire(b)); }; expect(verser(chien, lui)).toBe(true); let m = depart, tient = Infinity;
+    for (let i = 0; i < 40; i++) { for (const p of [lui, temoin]) updatePuppet(p, DT); m = vue(lui); if (!i) expect(pareil(m, depart), 'sans saut').toBeLessThan(0.12); tient = Math.min(tient, aire(m)); expect(seuls(m), `image ${i}`).toBeLessThan(3); }
+    expect(tient / Math.min(aire(depart), aire(m)), 'il y a toujours quelqu\'un').toBeGreaterThan(0.6); expect(pareil(m, vue(temoin)), 'elle arrive').toBeLessThan(0.08); expect(verser(naitre('mere', 'debout'), lui), 'personne à verser').toBe(false);
+  });
+
+  it('à l\'accueil, aussi vite qu\'on parcoure le menu, le mur n\'est jamais vide ni encombré', () => {
+    for (const pas of [2, 7, 20, 50]) {
+      const a = new Accueil(null); Object.assign(a, { intro: 1, retour: true, time: 2, power: 1, allumee: true, chapitres: 4 }); let plein = 0;
+      for (const q of ['new', 'continue', 'chapters', 'options', 'credits', 'quit', 'new'] as const) { a.montrer(q); for (let i = 0; i < (q === 'new' && !plein ? 60 : pas); i++) { a.update(DT, null, false); const s = a.scene(); peindre(s, out); let n = 0; for (let k = 0; k < out.length; k += 4) if (out[k]! > 100) n++; if (plein) { expect(n, `${q}, ${pas} images par ligne, image ${i}`).toBeGreaterThan(1500); expect(s.puppets.length).toBeLessThan(13); } } plein = 1; }
+    }
+  }, 60000);
 
   it('une ombre qui devient réelle porte tout de suite ; l\'encre met une demi-seconde à la remplir, et le reflet s\'éteint', () => {
     const input = createInput(), w = createWorld({ audio: quietAudio(), input, models: MODELS, onSave: () => {}, onGoto: () => {} }); w.enter(puits(), 'ami'); const pas = () => { input.update(); w.step(); }, R = { x: 300, y: 0, w: 20, h: 60 }, vue = () => w.scene(1).belief.find(b => b.rect === R); for (let i = 0; i < 10; i++) pas();

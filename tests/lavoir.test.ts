@@ -23,7 +23,8 @@ function start(point: string, bag: ItemId[] = ['chaise', 'balle'], flags: Record
 
 describe('le lavoir', { timeout: 120_000 }, () => {
   it('de l\'entrée à l\'escalier : la leçon, le leurre, le pont, la roue, la coupe', () => {
-    const { w, r, v, gone, pont } = start('start'); r.until(() => !w.player.frozen, 12); r.walkTo(250, 336); expect(v.state).toBe('dort');
+    const { w, r, v, gone, pont } = start('start'); r.until(() => !w.player.frozen, 12); r.walkTo(250, 336); expect(v.occupe).toBe(true); // au chevet du lit vide, il ne nous sait pas là
+   
     expect(r.echo(40)).toBe(true); expect(r.until(() => !w.braziers[0]!.lit && !w.player.frozen, 40)).toBe(true); expect(w.journal).toContain('veilleur');
     expect(r.pick('seau')).toBe(true); expect(r.place('seau', 402, 267)).not.toBeNull(); expect(r.place('chaise', 484, 298, 4)).not.toBeNull();
     r.walkTo(120, 214, { veiled: true }); expect(r.until(() => v.state === 'ronde' && v.pos.x > 640, 100)).toBe(true); r.kindle('B1'); r.walkTo(250, 180, { veiled: true }); expect(r.until(() => ['ecoute', 'cherche'].includes(v.state) && v.pos.x < 330, 100)).toBe(true);
@@ -76,7 +77,7 @@ describe('les silences du lavoir', { timeout: 60_000 }, () => {
   });
   it('entre les draps : la cloche, son souvenir et la capture s\'entendent, et rendent le son', () => {
     const a = arrive(); let n = a.son.su.length; a.r.ring(); a.r.wait(1); expect(a.son.tu).toBeNull(); expect(a.son.audible('bell', n)).toBe(true); expect(a.son.audible('echo_in', n)).toBe(true);
-    const b = arrive(); n = b.son.su.length; b.w.snuff(b.v); b.r.step(2); expect(b.son.tu).toBeNull(); b.r.until(() => b.w.hero.canAct && b.v !== b.w.watchers[0], 12); b.r.wait(2); expect(b.w.hero.canAct && b.v !== b.w.watchers[0]).toBe(true); expect(b.son.audible('capture_ecrase', n)).toBe(true); expect(b.son.audible('watcher_slam', n) || b.son.audible('item_drop', n)).toBe(false); expect(b.son.audible('splash', n)).toBe(false); expect(b.son.tu).toBeNull();
+    const b = arrive(); n = b.son.su.length; b.w.snuff(b.v); b.r.step(2); expect(b.son.tu).toBeNull(); b.r.until(() => b.w.hero.canAct && b.v !== b.w.watchers[0], 12); b.r.wait(2); /* la première fois, il revient sur celui qu'il a pris */ expect(b.w.hero.canAct && b.v !== b.w.watchers[0]).toBe(true); expect(b.son.audible('capture_ecrase', n)).toBe(true); expect(b.son.audible('watcher_slam', n) || b.son.audible('item_drop', n)).toBe(false); expect(b.son.audible('splash', n)).toBe(false); expect(b.son.tu).toBeNull();
   });
   it('ailleurs, rien ne se coupe : ni sur l\'ombre, ni quand il cherche tout près de la roue', () => {
     const a = start('draps'); a.away(); a.r.pick('seau'); a.r.place('seau', 402, 267); a.r.place('chaise', 484, 298, 4); a.r.kindle('B2'); a.r.putLantern(450, 298); expect(a.r.until(a.pont, 8)).toBe(true);

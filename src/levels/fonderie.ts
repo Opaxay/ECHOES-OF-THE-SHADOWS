@@ -191,7 +191,7 @@ export default function fonderie(): Level {
   function* accueillir(x: number): Script {
     const v = ouest, autre = est; for (const g of geants()) g.hearing = 1; tirage.vers = 1; yield* geste(v, 'main_juste', MAIN.juste, [[MAIN.juste.contact, () => { cran_(.55); son('touch', { x, y: G.wallY }, .8, .7); }], [MAIN.juste.contact + 10, () => { glas(w, v.pos, .16, .62); }]]); pose(v, 'main_tient'); yield () => calme.t >= K.calme;
     // c'est lui
-    const p = w.player; etape = 'ouverte'; occupe = p.frozen = true; calme.fin = null; w.flags.fonderie = 1; w.weigh(.3); yield* geste(v, 'main_quitte', MAIN.quitte); pose(v, 'salue'); yield 1.9; vers(autre, x); pose(autre, 'salue'); for (const o of ouvriers()) if (o === ecouteur) pose(o, 'bow'); yield 2.4; w.setBelief('petit', 0, calme.ombre); w.run(liberer(.8)); yield 2; autre.state = 'script'; pose(autre, 'idle'); // il attend l'autre : à se rendormir, il partirait la tête encore basse
+    const p = w.player; etape = 'ouverte'; occupe = p.frozen = true; calme.fin = null; w.setBelief('petit', 1, calme.ombre, false, { reelle: true }); w.flags.fonderie = 1; w.weigh(.3); yield* geste(v, 'main_quitte', MAIN.quitte); pose(v, 'salue'); yield 1.9; vers(autre, x); pose(autre, 'salue'); for (const o of ouvriers()) if (o === ecouteur) pose(o, 'bow'); yield 2.4; w.setBelief('petit', 0, calme.ombre); w.run(liberer(.8)); yield 2; autre.state = 'script'; pose(autre, 'idle'); // il attend l'autre : à se rendormir, il partirait la tête encore basse
     // ils ouvrent eux-mêmes ce qu'ils tenaient fermé depuis mille ans
     pose(v, 'idle'); yield .2; yield* marcher(w, v, anneau(v), 40, Math.PI); w.audio.hush?.(null, 2.5); delaisser(); yield* tirer(3.6); tirage.vers = .3; reprendre(); reprise('ouverte');
   }

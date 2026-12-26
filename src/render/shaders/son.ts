@@ -52,16 +52,24 @@ void main() {
   for (int i = 0; i < u_nW; i++) { float d = length(P - u_w[i].xyz) + 1e-3; heard = heard || (d <= u_w[i].w && u_wv[i].x > d && (i < 4 ? s0[i] : s1[i - 4]) >= .5); }
   // autour de nous, un fil de décor ne s'éteint jamais tout à fait : les bords, et plus près les joints du sol, sans les matières ni les géants
   float ici = distance(P.xy, u_me.xy); bool fil = kind < SPRITE && u_me.w > 0. && 1. - smoothstep(50., 125., ici) > dz + .5;
-  if (!heard && !fil) return; // aucun bruit n'est arrivé jusqu'ici : rien à chercher
+  // une forme devient réelle : ce que le son contourne se remplit d'encre, du pied à la tête ; puis son bord luit une fois
+  float encre = 0., luit = 0.; if (kind < SPRITE) for (int i = 0; i < u_nB; i++) {
+    float pr = fract(u_bA[i].y) * 2.5; vec4 b = u_bRect[i]; bool ground = u_bA[i].y > .5; vec2 p = (ground ? P.xy : P.xz) - b.xy; if (pr <= 0. || (ground ? N.z : N.y) <= .5 || min(min(p.x, p.y), min(b.z - p.x, b.w - p.y)) < -3.) continue;
+    float h = ground ? 1. - p.y / b.w : p.y / b.w, q = mix(-6., b.w + 8., pr * (1.25 - .25 * pr)) + (noise(vec2((p.x + p.y * .3) * .075 + u_time * 1.4, u_time * 1.9)) - .5) * 11. - h * b.w, ec = -u_bA[i].z; if (q < 0.) continue;
+    luit = max(luit, u_bA[i].x * (ec > 0. ? .74 + .26 * (1. - smoothstep(0., .17, abs(h + .22 * p.x / b.z - 1.5 + 1.75 * ec))) : .74));
+    for (int k = 0; k < u_nW; k++) { float d = length(P - u_w[k].xyz), R = u_wv[k].x, pw = u_wv[k].z; if (pw < .35 || d > u_w[k].w || R <= d || (k < 4 ? s0[k] : s1[k - 4]) >= .5) continue; // un grand bruit seulement, et tant qu'il dure
+      encre = max(encre, u_bA[i].x * (q < 1.6 && pr < .97 ? .8 : .17) * smoothstep(0., .25, 1. - u_wv[k].y * (1. - d / R) / ((.62 + .78 * sqrt(pw)) * mix(.6, 1.45, hard)))); }
+  }
+  if (!heard && !fil) { if (encre > .1) o = vec4(ETHER[int(encre * 6.4 + .5)], encre); return; } // aucun bruit n'est arrivé jusqu'ici : rien à chercher
 
   // une même surface continue-t-elle dans les quatre directions ? Sinon son bord n'est pas celui d'un trou.
   ivec4 near = ivec4(cut(v, v - E, g2, gw, N, nAt(v - E)), cut(v, v + E, g2, ge, N, nAt(v + E)), cut(v, v - S, g2, gn, N, nAt(v - S)), cut(v, v + S, g2, gs, N, nAt(v + S))); bvec4 on = equal(near, ivec4(0));
-  bool bord = any(equal(near, ivec4(1))); fil = fil && (bord || (1. - smoothstep(24., 84., ici) > dz + .5 && max(crease(v, E), crease(v, S)) > .06)); if (!heard) { if (fil) o = vec4(ETHER[1], .1); return; }
+  bool bord = any(equal(near, ivec4(1))); fil = fil && (bord || (1. - smoothstep(24., 84., ici) > dz + .5 && max(crease(v, E), crease(v, S)) > .06)); if (!heard) { if (fil || encre > .1) o = vec4(ETHER[max(1, int(encre * 6.4 + .5))], max(.1, encre)); return; }
   #define HOLE(b, o) if (b) { hole0 = min(hole0, SW(u_sw0, o)); hole1 = min(hole1, SW(u_sw1, o)); }
   if (kind < SPRITE) { HOLE(on.x, -E) HOLE(on.y, E) HOLE(on.z, -S) HOLE(on.w, S) }
   float known = 0.; // dans une forme reconnue, le bord du trou reste vif tant que le dessin vit
   for (int i = 0; i < u_nB; i++) { vec4 b = u_bRect[i]; bool ground = u_bA[i].y > .5; vec2 p = abs((ground ? P.xy : P.xz) - b.xy - b.zw * .5) - b.zw * .5; if ((ground ? N.z : N.y) > .5 && max(p.x, p.y) < 3.) known = max(known, u_bA[i].x); }
-  float line = 0., fill = 0., shiver = 0.; vec3 F = N.z > .78 ? vec3(0, 0, 1) : N.y > .78 ? vec3(0, 1, 0) : N; // l'usure de la pierre ne doit pas hacher les cercles
+  float line = 0., fill = 0., shiver = 0., rive = 0.; vec3 F = N.z > .78 ? vec3(0, 0, 1) : N.y > .78 ? vec3(0, 1, 0) : N; // l'usure de la pierre ne doit pas hacher les cercles
   for (int i = 0; i < u_nW; i++) {
     vec3 L = P - u_w[i].xyz; float d = length(L) + 1e-3, reach = u_w[i].w, R = u_wv[i].x, age = u_wv[i].y, pw = u_wv[i].z; if (d > reach || R <= d) continue;
     float s = i < 4 ? s0[i] : s1[i - 4], hole = i < 4 ? hole0[i] : hole1[i - 4]; if (s < .5) continue;
@@ -73,7 +81,7 @@ void main() {
     float body = 0.;
     if (kind < SPRITE) {
       float gap = water ? 7. : kind == CLOTH ? 12. : hard > .8 && F.z < .9 ? 5. : 9.; vec3 T = L - F * dot(L, F); float rho = length(T) + 1e-3, f = (rho + (water ? 1.5 * sin(P.x * .21 + P.y * .3) : 0.)) / gap;
-      body = max(step(abs(f - floor(f + .5)) * gap, .5 * slide(T / rho, F)) * .56, step(.42, dz) * .34); if (hole < .5) body = 1.;
+      body = max(step(abs(f - floor(f + .5)) * gap, .5 * slide(T / rho, F)) * .56, step(.42, dz) * .34); if (hole < .5) { body = 1.; rive = big; }
     } else if (hard > .6) { float f = d / 4.; body = step(abs(f - floor(f + .5)) * 4., .5 * slide(L / d, N)) * .56; }
     fill = max(fill, big * k * body * (max(rem * .72, hole < .5 ? known * .9 * smoothstep(0., .25, rem) : 0.) + hit * .8));
     // le front lui-même, un fil qui balaie sols et murs
@@ -86,13 +94,14 @@ void main() {
     float c = max(crease(v, E), crease(v, S)); float lo = kind == CLOTH ? .03 : kind >= SPRITE ? .22 : .035;
     if (c > lo) edge = kind >= SPRITE ? .62 : mix(.55, .95, smoothstep(.06, .5, c));
   }
-  float val = max(line * edge, fill);
+  float val = max(line * edge, max(fill, rive * luit));
   if (wall) {
     float w = floor(u_time * 24.), a = 3.2 * shiver * shiver; ivec2 off = ivec2(int(floor((hash(vec2(float(r.y >> 1), w)) - .5) * 2. * a + .5)), int(floor((hash(vec2(float(r.x >> 2), w + 7.)) - .5) * a + .5)));
     #define SH(d) step(.4, texelFetch(u_shade, clamp(v + u_shake + off + (d), ivec2(0), ivec2(479, 269)), 0).r)
     shade = SH(ivec2(0)); float rim = shade < .5 ? max(max(SH(E), SH(-E)), max(SH(S), SH(-S))) : 0.;
     val = max(val * (1. - shade), rim * shiver * .82);
   }
+  val = max(val, encre);
   int tone = int(clamp(floor(val * 6.4 + .5 + dz * .9 * step(.01, val)), 0., 6.));
   if (fil) tone = max(tone, 1);
   o = vec4(ETHER[tone], val);

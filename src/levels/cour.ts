@@ -19,7 +19,7 @@ import { joue, pendant, va } from './seuil.echos';
 
 const S = COUR.spawn, D = P.drap, L = P.lampe, B = P.barque, H = P.valet, C = P.corde, V = P.vieille, POULIE = { x: C.ax, y: C.ay }, LONG = Math.hypot(C.bx - C.ax, C.by - C.ay);
 /** Le manteau sur sa corde : place au repos, chemin par pixel de marche, portée du bras de corde ; l'allure du héros qui hale, px/s, et ce que lui prend chaque effort. */
-const CORDE = { repos: .1, pas: .0049, bout: 190, allure: 32, peine: 8 };
+const CORDE = { repos: .1, pas: .0049, bout: 190, allure: 32, peine: 8, /** le linge s'efface de tant derrière qui passe entre l'eau et lui : il lui cachait la tête */ recul: 12 };
 /** Par direction, où la corde sort du dos du héros qui hale (tools/chars, `hale`), ce qu'il avance en une boucle du geste, et où il regarde. */
 const HALE = { e: { x: -1.9, y: -2.2, z: 23.5, pas: 15, dx: 1, dy: 0 }, w: { x: 4.3, y: .9, z: 23.6, pas: 15, dx: -1, dy: 0 }, n: { x: -4, y: 1.2, z: 23.6, pas: 10.2, dx: 0, dy: -1 }, s: { x: 4.1, y: -1.2, z: 23.6, pas: 10.2, dx: 0, dy: 1 } } as const;
 /** Ombre du chargement sur le drap quand la barque est en place : décalage dû au soleil, et le rectangle où il faut le voir. */
@@ -32,6 +32,8 @@ const PONT: Rect = { x: 441, y: 178, w: 48, h: 54 };
 const OMBRE_B = { dx: (D.y - P.panneaux.y) * SOLEIL.x / SOLEIL.y, z: (D.y - P.panneaux.y) * SOLEIL.z / SOLEIL.y }, SOUS = D.z0 - OMBRE_B.z;
 /** Corde qui tient la barricade, du taquet à la tête du mât, dans l'image. */
 const HAUBAN = [P.mat.x + 5 - P.taquet.x, P.taquet.y - 9 - (P.mat.y - D.z1)] as const;
+/** La toile est amarrée au mât par deux bouts : leurs hauteurs, leur longueur, px. Elle tombée, ils pendent le long du bois. */
+const AMARRES = { z: [112, 26], long: P.mat.x - 3 - D.x1 } as const;
 const FLAIR = 130, CADRE = { x: 500, y: 165 }, SOUVIENT = 2.8;
 /** L'enseigne au vent, et la distance de son milieu au mur qui la porte. */
 const E = P.enseigne, AU_MUR = E.x - P.ouest.x1;
@@ -66,7 +68,7 @@ export default function cour(): Level {
   /** ce qu'elle croit voir dehors : ressemblance lissée, palier atteint, où elle en est de son doute, et ce qu'elle s'est approchée de la vitre */
   let note = 0, palier = 0, doute = 0, pres = 0, leveeA = -9;
   /** lui, sur le drap ; ce qu'on en voit, 0..1, et depuis quand on ne le voit plus */
-  let lui: Puppet | null = null, vu = 0, vuA = -99, fauxA = -99, tendu = true; let les: DrawSprite[] = [], toiles: Frame[] = [], /** les pans décrochés, à partir du dernier */ aTerre: number = LES.length, onde = 0;
+  let lui: Puppet | null = null, vu = 0, vuA = -99, fauxA = -99, tendu = true; let les: DrawSprite[] = [], toiles: Frame[] = [], /** les pans décrochés, à partir du dernier */ aTerre: number = LES.length, onde = 0; const amarres: DrawSprite[] = [];
   /** la corde à linge */
   let manteau: PlacedObject | null = null, q = CORDE.repos, tenue = false, neuf = false, d0 = 0, tenueT = 0, grince = 0, /** la corde : 1 dans sa main, 0 rentrée ; son mou, px */ bout = 0, mou = 0, /** le linge, écarté de l'aplomb, px, et sa vitesse */ pan = 0, panV = 0; const brins: DrawSprite[] = [], prise: Vec3 = { x: 0, y: 1, z: 14 }, main: Vec3 = { x: 0, y: 0, z: 0 }; let linge: DrawSprite | null = null;
   /** le vent */
@@ -203,7 +205,7 @@ export default function cour(): Level {
   // ───── la corde à linge ─────
   const place = (u: number) => ({ x: C.ax + (C.bx - C.ax) * u, y: C.ay + (C.by - C.ay) * u, z: C.z - 43 - Math.sin(Math.PI * u) * 4 });
   /** Son corps à l'image est une toile qui balance ; l'objet, lui, ne fait plus que l'ombre. */
-  function suspendre() { const c = place(q = CORDE.repos); pan = panV = 0; manteau = w.addObject('manteau_linge', c, 1, 0, { pickable: false }); manteau.visible = false; linge = dessine({ frame: voxelFrame(MODELS.manteau_linge, 1, 0), ...c, corps: manteau.uid }); }
+  function suspendre() { const c = place(q = CORDE.repos); pan = panV = 0; manteau = w.addObject('manteau_linge', c, 1, 0, { pickable: false }); manteau.visible = false; linge = dessine({ frame: voxelFrame(MODELS.manteau_linge, 1, 0), ...c, corps: manteau.uid, devant: -CORDE.recul }); }
   function lacher() { if (!tenue) return; tenue = false; tenueT = 0; const p = w.player; if (p.anim?.startsWith('hale')) p.anim = null; p.animSpeed = 1; son('rope', POULIE, .5, .8); }
   function tirer(dt: number) {
     const p = w.player, d = ecart(p.pos, POULIE); let vx = 0;
@@ -295,7 +297,7 @@ export default function cour(): Level {
     son('beam', at, 1.1, .8); son('knock_loud', at, .9, .6); w.camera.shake(3, .3); w.input.rumble(.5, .4, 200); w.burst('dust', { ...at, z: 10 }, 26); w.noise(at, 640); yield .16;
     // un bruit dans la rue : personne n'a rien vu, personne n'est là. Une seule fenêtre reste ouverte
     son('shutters', at, .9); rue.effraie(at); fermer(true, .045, at.x); if (eclat > 0) geste('se_redresse', 4); yield .7;
-    w.audio.hush?.({ depth: .85, fade: .5, keep: ['corps', 'watcher_step', 'watcher_toll', 'watcher_alert', 'repere', 'watcher_slam', 'lantern_veil'] }); yield 4.5; peur = 11; if (occupe) return; w.audio.hush?.(null, 5); w.checkpoint('cour');
+    w.audio.hush?.({ depth: .85, fade: .5, keep: ['corps', 'watcher_step', 'watcher_toll', 'watcher_alert', 'watcher_slam', 'lantern_veil'] }); yield 4.5; peur = 11; if (occupe) return; w.audio.hush?.(null, 5); w.checkpoint('cour');
   }
   function* arriver(): Script {
     if (!w.flags.cour_barque) { w.flags.cour_barque = 1; w.checkpoint('barque'); } yield 1.2;
@@ -313,11 +315,14 @@ export default function cour(): Level {
     geste('se_redresse', 99); yield 2.6; geste('leve_lampe_deux', 99); yield 1.95; son('lantern_raise', L, .5, .9); yield 1.4; son('lantern_raise', L, .5, .96); yield 3.1;
     geste('souffle', 99, .8); yield LACHEE + 1.1; son('blow_out', L, 1); yield .32; eclat = 0; w.burst('ash', { x: L.x, y: L.y, z: L.z }, 3);
   }
+  /** Les amarres à l'angle `a`, rad : 0 tendues, un quart de tour, pendantes. */
+  const amarrer = (a: number) => amarres.forEach((s, i) => { const dx = Math.round(-AMARRES.long * Math.cos(a)), dy = Math.max(1, Math.round(AMARRES.long * Math.sin(a))); s.frame = brin(dx, dy); s.z = AMARRES.z[i]! - dy - 1; });
   /** Ce qui est par terre du pan `i`, et du pan d'avant. */
   const amas = (i: number, k: number) => dessine({ frame: tasDrap(i, k, k), x: D.x0 - 4 + TAS.x[i]!, y: 193, z: 0 });
   /** Quatre draps, du mât à la maison. Derrière, il n'y avait que le soir. */
   function* decrocher(): Script {
     const piles: number[] = [], amasses: DrawSprite[] = [], entasser = () => { amasses.forEach((m, i) => { m.frame = tasDrap(i, piles[i]!, piles[i - 1] ?? 0); }); };
+    w.run(pendant(1.2, k => { amarrer(Math.PI / 2 * (1 - (1 - k) * Math.exp(-4 * k) * Math.cos(11 * k))); }));
     for (let i = LES.length - 1; i >= 0; i--) {
       const s = les[i]!, a = s.x, b = a + s.frame.surface.albedo.w; aTerre = i; piles[i] = 0; amasses[i] = amas(i, 0); son('sheet_off', { x: (a + b) / 2, y: D.y }, .75, .92 + i * .05);
       // ce que le pan perd en haut, le tas le prend en bas ; l'air pris dessous le gonfle, puis s'en va
@@ -397,6 +402,7 @@ export default function cour(): Level {
       w.addObject('valet', { x: H.x, y: H.y, z: 0 }, 0, 0, { pickable: false, top: H.z }); if (!w.player.bag.includes('grand_manteau')) suspendre(); if (!w.player.bag.includes('chapeau')) w.addObject('chapeau', { ...H });
       w.hotspots.push({ id: 'taquet', ...P.taquet, r: 26, enabled: false }, { id: 'treuil', x: P.treuil.x, y: P.treuil.y + 6, r: 28, enabled: false, hint: true }, { id: 'corde', x: C.ax + 10, y: C.ay + 5, r: 26, enabled: false }, { id: 'manteau', x: place(CORDE.repos).x - 4, y: C.ay + 2, r: 24, enabled: false }, { id: 'lampe', x: L.x, y: L.y - 20, r: 42, enabled: false }, { id: 'valet', x: H.x, y: H.y, r: 34, enabled: false });
       soir = dessine({ frame: PIECE_SOIR, x: P.loge.baie.x0, y: P.loge.y + 1, z: P.loge.baie.z0, mur: true, alpha: 1 - eclat }); piece = dessine({ ...soir, frame: PIECE_VIDE, mur: false, alpha: 0 }); if (f.cour_lampe || f.cour === -1) { w.removePuppet('vieille'); vide = 1; }
+      for (const z of AMARRES.z) amarres.push(dessine({ frame: brin(0, 0), x: P.mat.x - 3, y: P.mat.y, z, tint: [.6, .52, .56] })); amarrer(fini ? Math.PI / 2 : 0);
       if (fini) { ouvrir(); LES.forEach((_, i) => amas(i, TAS.pose)); w.unload(true); if (f.cour === 1) { elle.facing = -1; geste('rit', 99, 4); w.puppet('rentre', { ...RENTRE, anim: 'accoude' }); } }
       else {
         const e = D.x0 + (D.x1 - D.x0) / LES.length; w.setScreen('grand_drap', { ...D }); les = LES.map(([g, c], i) => { const x0 = Math.round(D.x0 + i * (e - D.x0)), x1 = Math.round(D.x0 + (i + 1) * (e - D.x0)); return dessine({ ...hang({ ...D, x0, x1: Math.min(D.x1, x1 + 3) }, g), tint: [...c] as RGB }); }); toiles = les.map(s => s.frame);

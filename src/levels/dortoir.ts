@@ -19,7 +19,7 @@ import { pendant } from './seuil.echos';
 import { chemin, CORPS, suivre } from './voie';
 
 /** Ce que le coeur sait faire de plus que le contrat : le poser ailleurs d'un coup, sans que l'image ni les bottes ne croient qu'il y a marché. */
-interface Coeur { hero: { teleport(at: Vec2): void } }
+interface Coeur { hero: { teleport(at: Vec2): void }; reprise: { inscrit(): void } }
 
 const S = DORTOIR.spawn, P = PLAN, PAS = 1 / 60;
 /** Jusqu'où l'on est arrivé, pour qui quitte et revient. Pris dans la nef, on la recommence à son entrée : voir src/world/reprise.ts. */
@@ -87,7 +87,7 @@ export default function dortoir(): Level {
   /** En entier une fois ; ensuite on sait ce que c'est (`vite`). */
   function* saisir(v: Watcher, vite = false): Script { occupe = w.player.frozen = true; yield* avaler(w, v, vite); }
   /** Pris dans la nef, elle recommence à son entrée. La chambre, elle, est faite : ce lit-là reste plein. */
-  function* capture(v: Watcher): Script { yield* saisir(v, w.revenu); w.recommencer(); }
+  function* capture(v: Watcher): Script { (w as unknown as Coeur).reprise.inscrit(); geants.tient = true; yield* saisir(v, w.revenu); w.recommencer(); }
   function border() { const p = w.player; ou = 'nef'; p.hasLantern = false; w.lantern.carried = true; p.facing = 's'; p.animSpeed = 1; p.anim = 'lit_dort'; coucher(COUVERTURE); draper(null); w.camera.snap(); w.audio.sfx('sheet_on', { gain: .5, rate: .8 }); }
   /** La première fois, on se lève quand on veut, et on le voit faire. Ensuite c'est l'affaire de deux secondes, et de personne. */
   function* debout(vite = false): Script {
@@ -199,10 +199,13 @@ export default function dortoir(): Level {
 
   function* sortir(): Script { const p = w.player; occupe = p.frozen = true; p.facing = 'n'; p.anim = 'walk'; p.animSpeed = 1; const y = p.pos.y; w.run(pendant(.9, k => { p.pos.y = y - 16 * k; })); w.goto('fonderie', 'start'); }
 
+  // le géant qui repart longe l'enduit : les ombres attendent qu'il soit passé
+  const souvenir = voeu(() => w.flags.dortoir_ouie || !w.player.helmet ? 72 : 0, jouer), scene = souvenir.play; souvenir.play = function* (m) { let t = 0; yield () => !chevet?.devant || (t += PAS) > 9; yield* scene.call(souvenir, m); };
+
   return {
-    id: 'dortoir', room: salle, echoes: [voeu(() => w.flags.dortoir_ouie || !w.player.helmet ? 72 : 0, jouer)],
-    /** On s'y cache dès qu'on est debout, d'autant plus fort qu'on les réveille. Rien tant qu'on nous borde, et plus rien quand on nous a ouvert. */
-    peur: { fond: .5, danger: () => (ou === 'rampe' || allonge || w.flags.dortoir_tete ? null : w.player.anim === 'fall' ? 1 : borne(geants.tapage / 1.7 + .3 * geants.debout.length, 0, 1)) },
+    id: 'dortoir', room: salle, echoes: [souvenir],
+    /** On s'y cache dès qu'on est debout, d'autant plus fort qu'on les réveille ; ce qu'un géant tout près en a fait monter ne redescend pas tant qu'il est là. Rien tant qu'on nous borde. */
+    peur: { fond: .5, danger: () => (ou === 'rampe' || allonge || w.flags.dortoir_porte ? null : geants.danger) },
     init(monde, point) {
       w = monde; const p = w.player, f = w.flags; geants = new Dormeurs(w, (a, b) => chambre(a) === chambre(b)); w.unload(true); poele = w.lights.find(l => l.id === 'poele'); bloque = new Bloque(w); w.extraSprites.push(trait, ...pend.map(q => q.s));
       cape = new Cape(w, { pris: v => { if (!occupe) { w.player.frozen = true; w.run(capture(v)); } }, rentre: v => { geants.rentrer(v); } }); ronds = new Ronds(w);

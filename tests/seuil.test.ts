@@ -67,6 +67,14 @@ describe('le seuil', { timeout: 60_000 }, () => {
     for (const [x, y] of [[715, 196], [118, 210], [500, 192], [398, 266]] as const) { r.walkTo(x, y, { near: 5 }); expect(r.echo(80), String(x)).toBe(true); r.wait(1); expect(son.tu).toBeNull(); expect(w.player.frozen).toBe(false); }
     expect(Object.keys(w.flags).filter(f => f.startsWith('echo_')).sort()).toEqual(['echo_E1', 'echo_E2', 'echo_E3', 'echo_E4']); expect(p.mere()).toBe('tient_porte');
   });
+  it('la table : deux coups dans la rue, côté volets, puis l\'enfant se tourne et lance ses deux notes', () => {
+    const { w, r, son } = start(seuil(), 'start', []), dit: [string, number, number][] = [], sfx = w.audio.sfx; r.walkTo(398, 266, { near: 5 }); let t = 0, tourne = -1;
+    w.audio.sfx = (id, o) => { if (id === 'lantern_raise' || id === 'child_two') { dit.push([id, t, o?.x ?? 0]); if (id === 'lantern_raise') expect(son.tu?.keep).toContain(id); } sfx(id, o); };
+    w.playEcho(w.level!.echoes![0]!); for (; t < 8; t += 1 / 60) { r.step(1); if (tourne < 0 && (w.puppets.get('echo_enfant')?.lookAt?.x ?? 0) > 700) tourne = t; }
+    expect(dit.map(d => d[0])).toEqual(['lantern_raise', 'lantern_raise', 'child_two']); const [un, deux, cri] = dit as [typeof dit[0], typeof dit[0], typeof dit[0]];
+    // deux coups qu'on distingue, à droite de tout le monde ; la tête d'abord, la voix après le second
+    expect(un[2]).toBeGreaterThan(800); expect(deux[1] - un[1]).toBeGreaterThan(.7); expect(tourne).toBeGreaterThan(un[1]); expect(tourne).toBeLessThan(deux[1]); expect(cri[1]).toBeGreaterThan(deux[1] + .4); expect(son.tu).toBeNull();
+  });
   it('se promener dans la maison n\'éteint jamais rien', () => {
     const { r, son } = start(seuil(), 'start', []); for (const [x, y] of [[118, 205], [260, 240], [500, 200], [640, 210]] as const) { r.walkTo(x, y, { near: 5 }); r.wait(2); expect(son.tu).toBeNull(); }
   });

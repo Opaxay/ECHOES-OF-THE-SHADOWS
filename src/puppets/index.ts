@@ -75,7 +75,7 @@ interface Etat {
   x: number; z: number;
   c: Record<string, Chaine>; i: Instant; s: unknown;
   /** au loin : on ne redécoupe que `cadence` fois par seconde (0 = à chaque image), `d` à l'horloge `quand` */
-  cadence: number; quand: number; ou: number; d: Decoupe | null;
+  cadence: number; quand: number; ou: number; d: Decoupe | null; /** la ligne où elle était posée, dans le mur */ pied: number;
   encre: Encre; vie: Vie;
 }
 /** Un habitant de souvenir naît de l'encre et y retourne. `a` : son `alpha` d'avant, `plein` : celui qu'il tient, `fixe` : depuis quand ; `k` : ce qu'il y a de lui, 0..1 ; `voit` : son opacité. */
@@ -83,7 +83,7 @@ interface Vie { a: number; plein: number; fixe: number; k: number; part: boolean
 /** s qu'il lui faut pour se resserrer, et pour s'en aller */
 const NAITRE = 0.6, PARTIR = 0.7;
 function vivre(p: Puppet, v: Vie, dt: number, coule: boolean) {
-  const a = p.alpha, avant = v.a; v.a = a; if (!p.echo || !coule) { v.k = 1; v.part = false; v.voit = v.plein = a; return; }
+  const a = p.alpha, avant = v.a; v.a = a; if (!(p.echo || p.coule) || !coule) { v.k = 1; v.part = false; v.voit = v.plein = a; return; }
   if (a <= 0.004) { v.k = v.plein = v.fixe = v.voit = 0; v.part = false; return; }
   if (a - avant > 0.5) { v.k = 1; v.fixe = 0; v.part = false; v.voit = v.plein = a; return; } // posé là d'un coup : il y était déjà, hors de vue ou dans une main
   if (Math.abs(a - avant) < 1e-4) { v.fixe += dt; if (v.fixe > 0.05) { v.plein = a; v.part = false; } } else { v.fixe = 0; v.part = a < avant; if (!v.part) v.plein = Math.max(v.plein, a); }
@@ -112,7 +112,7 @@ function naitre(p: Puppet): Etat {
   const forme = p.forme ?? 0, nom = geste(p, forme), q = cru(def, def.anims[nom], p.animTime), graine = ++naissances;
   const e: Etat = {
     kind: p.kind, anim: nom, t: p.animTime, forme, avant: forme, depuis: 99, q, vit: {}, cru: q, inertie: new Inertie(), souffle: hacher(graine, 1, 1), horloge: graine * 3.7, graine,
-    cap: cote(p) * (q.cap! < 0 ? -1 : 1), tour: null, regard: 0, dos: 1, vise: null, x: p.x, z: p.z, c, i: { q, air: 0, t: 0, dt: 0, du: 0, dv: 0, cible: null, c }, s: null, cadence: 0, quand: 0, ou: 0, d: null, encre: new Encre(), vie: { a: p.alpha, plein: p.alpha, fixe: 0, k: p.alpha < 0.5 ? 0 : 1, part: false, voit: p.alpha },
+    cap: cote(p) * (q.cap! < 0 ? -1 : 1), tour: null, regard: 0, dos: 1, vise: null, x: p.x, z: p.z, c, i: { q, air: 0, t: 0, dt: 0, du: 0, dv: 0, cible: null, c }, s: null, cadence: 0, quand: 0, ou: 0, d: null, pied: 0, encre: new Encre(), vie: { a: p.alpha, plein: p.alpha, fixe: 0, k: p.alpha < 0.5 ? 0 : 1, part: false, voit: p.alpha },
   };
   etats.set(p, e); return e;
 }
@@ -277,6 +277,9 @@ export function auLoin(p: Puppet, cadence = 9) { const e = etats.get(p) ?? naitr
 /** Celle que la vue suit a déjà son pixel ; qui lui donne la main garde ses distances avec ce pixel-là. */
 const colonne = (p: Puppet) => { const a = liens.get(p)?.autre; return p.px ?? (a?.px !== undefined ? a.px + Math.round(p.x - a.x) : Math.round(p.x)); };
 
+/** Une ombre devient une autre : ce qu'on voyait de `de` coule dans la forme de `vers`, qui prend sa place dès cette image (`de` n'est plus à montrer). Faux s'il n'y avait rien à verser. */
+export function verser(de: Puppet, vers: Puppet, T = 0.55) { const a = etats.get(de); if (!a?.d || de.alpha < 0.12) return false; const b = voir(vers); return b.encre.heriter(a.d, colonne(de), a.pied, b.horloge, colonne(vers), 0.7, T); }
+
 /** Avant de la peindre : ce qui, dans son corps, est en retard sur le geste. */
 function plier(e: Etat, def: Personnage<any>, force: number, ec: number, ox: number, X: number, Y: number) {
   const s = e.encre.souple, m = def.matiere?.(e.s, e.i), dt = e.encre.depuis(e.horloge, ox); plume.souple = null;
@@ -310,18 +313,18 @@ export function peindre(scene: Pick<Scene, 'cam' | 'puppets' | 'screens' | 'time
     const nait = e.vie.k;
     if (!e.d || !e.cadence || nait < 1 || e.horloge >= e.quand || (bord && ou !== e.ou)) {
       plume.viser({ x: X + fx + monte.x * dz, y: Y + fy + monte.y * dz, ux: cap, uy: 0, vx: monte.x * ec, vy: monte.y * ec, peur: p.dread, t: e.horloge, h: def.hauteur });
-      const vif = e.cadence || p.alpha < 0.12 ? 0 : fluide(p); plume.durs = vif ? [] : null; if (vif) plier(e, def, vif, ec, O + cx, O, Y); else e.encre.oublier();
+      const vif = e.cadence || p.alpha < 0.12 ? 0 : fluide(p); plume.durs = vif && !e.encre.versee ? [] : null; if (vif) plier(e, def, vif, ec, O + cx, O, Y); else e.encre.oublier();
       def.dessiner(plume, e.s, e.i);
       for (const o of def.oeil(e.s, e.i)) plume.oeil(o, p.eyes);
       plume.souple = null; if (vif && !e.encre.mince) e.encre.passer(calque, e.horloge, cx, cy, O + cx, Y + monte.y * dz, vif, !sol); else if (vif) e.encre.passerSans(e.horloge, O + cx); plume.poserDurs();
       calque.herisser(p.dread, Math.floor(e.horloge * 11), Math.floor(X), Y, -Math.sign(cap)); def.meuble?.(plume, e.s, e.i);
       const o = p.quitte; if (o && ecran && o.tete + o.pieds < 2) calque.resserrer(o, o.x - cx, Math.round(ecran.y) - cy - o.z - 1, r => mel(o.pieds, o.tete, lisse(0.1, 0.9, (o.z + r - p.z) / H)));
       if (nait < 1) couler(calque, nait, e.vie.part, cx, cy, e.horloge, e.graine);
-      e.d = calque.detacher(O, Y, p.echo ? def.contour ?? 1 : p.lisere ?? 0, liens.has(p) ? jour(p) : Math.max(p.fil ?? 0, FIL * (q.touche ?? 0)), p.echo ? 1 : p.lisere); e.quand = e.horloge + 1 / (e.cadence || 1); e.ou = ou;
+      e.d = calque.detacher(O, Y, p.echo ? def.contour ?? 1 : p.lisere ?? 0, liens.has(p) ? jour(p) : Math.max(p.fil ?? 0, FIL * (q.touche ?? 0)), p.echo ? 1 : p.lisere); e.quand = e.horloge + 1 / (e.cadence || 1); e.ou = ou; e.pied = Y + cy;
     }
     // un écran plus proche de nous (drap tendu devant le mur) masque la marionnette du fond
     const devant = sol ? [] : scene.screens.filter(s => s.y > ecran!.y), E = ecran, c = p.cadre;
-    poser(out, e.d, O, Y, p.echo ? e.vie.voit : p.alpha, (x, y) => {
+    poser(out, e.d, O, Y, p.echo || p.coule ? e.vie.voit : p.alpha, (x, y) => {
       const wx = x + cx, wy = y + cy;
       if (sol) return sol.nord !== undefined && wy < sol.nord; // sinon l'ombre couchée remonterait sur le mur
       if (wx < E!.x0 || wx >= E!.x1 || wy < E!.y - E!.z1 || wy >= E!.y - E!.z0) return true;

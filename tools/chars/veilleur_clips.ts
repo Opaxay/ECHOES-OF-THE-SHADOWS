@@ -31,13 +31,9 @@ export interface Act { n: number; fps: number; loop?: boolean; events?: Record<n
 /** Une autre tête, livrée seule : l'image ne garde que les pixels qui changent (oiseau.ts). */
 export const CALQUE: { tete: typeof bell | null } = { tete: null };
 const seuls = (f: Frame, g: Frame): Frame => {
-  const a = f.surface.albedo, b = g.surface.albedo, dx = f.ax - g.ax, dy = f.ay - g.ay; let bord = 0;
-  for (let y = 0, i = 0; y < b.h; y++) for (let x = 0; x < b.w; x++, i += 4) {
-    if (!b.data[i + 3]) continue; const X = x + dx, Y = y + dy, k = X < 0 || Y < 0 || X >= a.w || Y >= a.h ? -1 : (Y * a.w + X) * 4, hors = k < 0 || !a.data[k + 3];
-    // au bord, un pixel de plus ou de moins selon le trait : il n'est pas à nous, la silhouette reste celle de tout le monde
-    if (hors && ++bord > 12) throw new Error('le calque a changé la silhouette'); if (hors || (a.data[k] === b.data[i] && a.data[k + 1] === b.data[i + 1] && a.data[k + 2] === b.data[i + 2])) for (const c of ['albedo', 'geo', 'mat'] as const) g.surface[c].data.fill(0, i, i + 4);
-  }
-  return trim(g);
+  const a = f.surface.albedo, b = g.surface.albedo, X = f.ax - g.ax, Y = f.ay - g.ay; if (Math.abs(a.w - b.w) + Math.abs(a.h - b.h) > 4) throw new Error('le calque a changé la silhouette');
+  // un trait gravé au bord de la cloche déborde parfois d'un point : ce qui sort de lui n'est pas à lui
+  for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) { const i = (y * b.w + x) * 4, u = x + X, v = y + Y, j = u < 0 || v < 0 || u >= a.w || v >= a.h ? -1 : (v * a.w + u) * 4; if (j < 0 || !a.data[j + 3] || (a.data[j] === b.data[i] && a.data[j + 1] === b.data[i + 1] && a.data[j + 2] === b.data[i + 2])) for (const c of ['albedo', 'geo', 'mat'] as const) g.surface[c].data.fill(0, i, i + 4); } return trim(g);
 };
 export function bake(a: Act, cap: number): Baked {
   const N = a.loop ? a.n : Math.max(1, a.n - 1), T = a.gait ? strideOf(a.gait, cap) / a.speed! : N / a.fps, DT = 1 / 240, f = ahead(cap), still = { grip: a.grip, gust: a.gust ?? 5, period: a.loop ? T : 4, wind: [0, 0, 0] as V, ground: [0, 0, 0] as V };
@@ -91,7 +87,7 @@ export function gait(t: number, b: VPose, g: Gait, cap: number, o: Body = {}): V
     ry: b.ry - sw * lag, rz: b.rz - 2.6 * fall(t * 2 - .18), ly: b.ly + sw * lag, lz: b.lz - 2.6 * fall(t * 2 - .18), rb: b.rb + 9 * Math.sin(TAU * (t - .22)), lb: b.lb - 9 * Math.sin(TAU * (t - .22)) };
 }
 /** Priant de tombeau : à genoux, mains au sol, la cloche basse. */
-const PRAY = P({ hz: 14, hy: -4, hpitch: 14, lean: 40, bp: 30, rx: -13, ry: 20, rz: 7, lx: 12, ly: 17, lz: 7, rc: .25, lc: .3, rb: -55, lb: -55, frx: -6, fry: -17, frz: 1.5, frp: 62, flx: 6, fly: -18, flz: 1.5, flp: 62, elb: .7 });
+export const PRAY = P({ hz: 14, hy: -4, hpitch: 14, lean: 40, bp: 30, rx: -13, ry: 20, rz: 7, lx: 12, ly: 17, lz: 7, rc: .25, lc: .3, rb: -55, lb: -55, frx: -6, fry: -17, frz: 1.5, frp: 62, flx: 6, fly: -18, flz: 1.5, flp: 62, elb: .7 });
 const LUNGE: Partial<VPose> = { hz: 14, hy: 2, hpitch: 36, lean: 46, bz: -12.5, side: 0, twist: 0, hyaw: 0, hroll: 0, bp: 0, br: 0, up: 0, rx: -17, ry: 31, rz: 6, lx: 17, ly: 33, lz: 6, rc: .1, lc: .1, rb: -70, lb: -70, frx: -7, fry: 13, frz: 0, frp: 0, flx: 7, fly: -17, flz: 1.5, flp: 60, elb: 1 };
 const RUSH = P({ hz: 29, hpitch: 12, lean: 34, bp: 32, rx: -12, ry: 37, rz: 39, lx: 12, ly: 34, lz: 35, rc: .12, lc: .12, rb: -28, lb: -28, elb: .7 });
 

@@ -137,7 +137,7 @@ export class GameWorld implements World {
     this.objects = []; this.platforms.clear(); this.meta.clear(); this.lifts.clear(); this.falling.clear(); this.puppets.clear(); this.watchers = []; this.braziers = []; this.lamps = []; this.rondes = []; this.lampes.clear(); this.fires.clear(); this.fireProps.clear(); this.hotspots = []; this.extraSprites = [];
     // copies : un niveau peut moduler lumières et ambiance sans abîmer la définition de la salle
     this.lights = structuredClone(this.room.lights); this.ambience = structuredClone(this.room.ambience); if (!net) this.post = newPost(); this.lightsCache = this.castersCache = null;
-    Object.assign(this.player, { frozen: false, anim: null, animSpeed: 1, charge: false, visible: true, veiled: false, raised: false, facing: 's', hasBell: true, hasHelmet: false }); Object.assign(this.lantern, { lit: true, carried: true }); this.player.hasLantern = true;
+    Object.assign(this.player, { frozen: false, anim: null, animSpeed: 1, charge: false, montree: false, visible: true, veiled: false, raised: false, facing: 's', hasBell: true, hasHelmet: false }); Object.assign(this.lantern, { lit: true, carried: true }); this.player.hasLantern = true;
     this.hero.teleport(this.spawnOf(checkpoint) ?? { x: this.room.art.w / 2, y: this.room.art.h / 2 });
     if (!net) this.peur.clear(); this.camera.focus = null; this.camera.frame(null, 0); this.cadres.clear(); this.camera.bounds = { x: 0, y: 0, w: this.room.art.w, h: this.room.art.h }; this.camera.snap();
     if (!net) this.audio.musicPart?.(0); this.deps.audio.place?.(level.id); this.hushes.settle(); this.traces.enter(); this.semis.enter(); this.plumes.enter();
@@ -174,7 +174,7 @@ export class GameWorld implements World {
     if (!this.level) return;
     this.appuis.avant(DT); this.unlean(); this.tick++; this.playSeconds += DT; this.lightsCache = this.castersCache = null;
     this.system.update(DT);
-    const dt = DT * this.timeScale(); this.time += dt; if (!this.snuffing.freeze || this.post.snuff > 0) this.clock += DT;
+    const dt = DT * this.timeScale(); this.time += dt; if (!this.snuffing.freeze || this.post.snuff > 0 || this.snuffing.veille) this.clock += DT;
     if (dt > 0) {
       this.left = this.inEcho && this.input.pressed('cancel'); if (this.left) this.leaveEcho();
       this.bellCool = Math.max(0, this.bellCool - dt); if (!this.player.frozen && !this.hero.busy && this.input.pressed('bell')) this.ring();
@@ -187,6 +187,7 @@ export class GameWorld implements World {
       for (const [k, v] of this.lifts) { const n = v - (60 + (6 - Math.min(6, v)) * 10) * dt; if (n <= 0) { this.lifts.delete(k); const o = this.object(k); if (o) this.landed(o); } else this.lifts.set(k, n); }
       this.dots.update(dt, this.time, this.room, { ...this.camera.pos, w: VIEW_W, h: VIEW_H }, (at, mat) => this.drip(at, mat), (x, y) => this.floorAt(x, y));
     }
+    else if (this.snuffing.veille) { this.updatePuppets(DT); this.dots.update(DT, this.clock, this.room, { ...this.camera.pos, w: VIEW_W, h: VIEW_H }, () => {}, (x, y) => this.floorAt(x, y)); } // tout s'est tu, mais ce qui respire respire encore
     this.updateEcho(DT); this.peur.update(DT); this.updateMood(DT); this.semis.update(DT); this.plumes.update(DT); this.lean(DT); this.cadres.update(DT);
     this.camera.update(DT, this.player.pos, this.player.z, this.snuffing.active ? { x: 0, y: 0 } : this.player.vel, { x: 0, y: 0 });
     this.choix.update(DT); this.hushes.update(DT); this.teach(); this.audio.listener(this.player.pos.x, this.player.pos.y); this.syncLoops();

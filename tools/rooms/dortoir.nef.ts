@@ -9,13 +9,23 @@ const dansNef = (x: number, y: number) => x >= P.ouest && x < P.est && y >= P.no
 
 // ───────────── SOL ─────────────
 /** Usure : mille ans du même pas au milieu, et deux creux au pied de chaque lit. */
-const usure = (x: number, y: number) => { const c = P.axe + Math.sin(y * .008) * 7; return y > P.cloison.y - 8 ? .25 : smooth(46, 6, Math.abs(x - c)) * .9; };
+const usure = (x: number, y: number) => { const c = P.axe + Math.sin(y * .008) * 7; return y > P.cloison.y - 8 ? .12 + passage(x, y) : smooth(46, 6, Math.abs(x - c)) * .9; };
+/** Dans la chambre : du petit lit à l'ouverture, toujours le même chemin, en contournant le tapis. */
+const CHEMIN = [[112, 1142], [140, 1148], [186, 1143], [236, 1133], [284, 1126], [308, 1112], [313, 1090]] as const;
+/** 0..1 : combien ces pas ont poli la pierre ici. Bord mangé, et le milieu des dalles plus que leurs joints. */
+export function passage(x: number, y: number) {
+  if (y < P.cloison.y - 8 || y > 1172) return 0; let d = 99;
+  for (let i = 1; i < CHEMIN.length; i++) { const [ax, ay] = CHEMIN[i - 1]!, [bx, by] = CHEMIN[i]!, dx = bx - ax, dy = by - ay, k = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); d = Math.min(d, Math.hypot(x - ax - dx * k, (y - ay - dy * k) * 1.35)); }
+  return smooth(17, 7, d + (fbm(x * .05, y * .09, 41) - .5) * 9) * Math.min(1, .72 + fbm(x * .13, y * .2, 12) * .6);
+}
 function sol(d: Pinceau) {
   const R = rng(5150), [fo, fe] = P.filet, allee = (x: number, y: number) => dansNef(x, y) && x >= fo && x < fe && y < P.cloison.y + 1, cote = (x: number, y: number) => dansNef(x, y) && !allee(x, y);
   // l'allée : longues dalles posées en travers, calmes ; sous les lits, un pavage plus serré
   for (let y = P.nord - 2; y < P.cloison.y + 1;) { const h = R.int(27, 36); let x: number = fo; const n = R.pick([2, 3, 3]), cuts = Array.from({ length: n - 1 }, (_, i) => (i + 1) / n + R.range(-.09, .09)); for (const c of [...cuts, 1]) { const x1 = Math.round(fo + (fe - fo) * c); d.pierre(x, y, x1 - x, h, M.allee, .46, R, allee, usure); x = x1; } y += h; }
   for (const [a, b] of [[P.ouest, fo], [fe, P.est]] as const) for (let y = P.nord - 2; y < P.cloison.y + 1;) { const h = R.int(15, 20); for (let x = a - R.int(0, 14); x < b;) { const w = R.int(20, 34); d.pierre(x, y, w, h, R.chance(.72) ? M.dalle : M.dalleB, .36, R, (X, Y) => cote(X, Y) && Y <= P.cloison.y && X >= a && X < b); x += w; } y += h; }
   for (let y = P.cloison.y + 1; y < P.sud;) { const h = R.int(18, 25); for (let x = P.ouest - R.int(0, 20); x < P.est;) { const w = R.int(28, 46); d.pierre(x, y, w, h, R.chance(.66) ? M.dalle : M.dalleB, .42, R, (X, Y) => dansNef(X, Y) && Y > P.cloison.y, usure); x += w; } y += h; }
+  // le chemin de la chambre : la pierre y est plus claire, creusée ; son bord d'en bas accroche la lumière. Les joints restent.
+  for (let y = P.cloison.y - 8; y < 1172; y++) for (let x = P.ouest; x < P.est; x++) { if (d.s.albedo.data[(y * d.w + x) * 4 + 1]! < 62) continue; const k = passage(x, y), n = Math.floor(k * 3 + (((x + y) & 1) * .5 + (x & 1) * .25)) / 3; if (n > 0) d.shade(x, y, 1 + .26 * n + (k > .5 && passage(x, y + 3) < .5 ? .2 : 0)); }
   // filets de bronze : deux traits qui courent d'un bout à l'autre, usés là où les orteils s'arrêtent
   for (const x of [fo - 1, fe]) for (let y = P.nord + 2; y < P.cloison.y; y++) { const n = noise(y * .11, x, 5), manque = n > .86; d.put(x, y, M.dalle, .1, -.6, .74, 0); d.put(x + 1, y, manque ? M.dalle : M.bronzeNu, manque ? .12 : .5 + (n - .5) * .5 + (y % 37 === 0 ? -.4 : 0), 0, manque ? .8 : 1, 0); }
   // où chacun se tient : deux creux de pied, polis
@@ -112,12 +122,13 @@ function cloison(d: Pinceau) {
     for (let x = a; x < b; x++) for (let z = 1; z < 7; z++) d.put(x, y + 1 - z, M.taille, .34 + (z === 6 ? .26 : 0) - (z === 1 ? .16 : 0) + (noise(x * .1, z, 2) - .5) * .14, 0, z === 6 ? .7 : 0, z);
     for (let i = 0; i < 7; i++) for (let x = a; x < b; x++) if ((x * 3 + i * 5) % 7 > i) d.shade(x, y + 1 + i, .55);
   }
-  // l'enduit clair au-dessus du petit lit : quelqu'un l'a refait, d'une main trop grande
-  const dans = (x: number, z: number) => Math.min(x - 34, 246 - x, z - 7, 100 - z) + (fbm(x * .05, z * .07, 12, 2) - .5) * 18 + (noise(x * .35, z * .35, 13) - .5) * 2.4 > 4;
-  for (let z = 7; z < 101; z++) for (let x = 30; x < 250; x++) {
+  // l'enduit clair au-dessus du petit lit : quelqu'un l'a refait, d'une main trop grande ; et le reste du seau, au-dessus de celui d'à côté
+  for (const [g0, d0, h0] of [[34, 246, 100], [393, 457, 99]] as const) {
+  const dans = (x: number, z: number) => Math.min(x - g0, d0 - x, z - 7, h0 - z) + (fbm(x * .05, z * .07, 12, 2) - .5) * 18 + (noise(x * .35, z * .35, 13) - .5) * 2.4 > (g0 > 300 ? 0 : 4);
+  for (let z = 7; z < 101; z++) for (let x = g0 - 4; x < Math.min(d0 + 4, P.est); x++) {
     if (!dans(x, z)) continue; const haut = !dans(x, z + 1), bas = !dans(x, z - 1), g = !dans(x - 1, z), r = !dans(x + 1, z), passe = Math.sin(Math.hypot(x - 20, (z + 150)) * .34 + fbm(x * .03, z * .05, 5) * 5);
     d.put(x, y - z, M.enduit, .5 + (fbm(x * .03, z * .05, 9, 3) - .5) * .4 + (passe > .72 ? .07 : 0) + (haut || g ? .16 : 0) - (bas || r ? .2 : 0), g ? -.5 : r ? .5 : 0, haut ? .5 : bas ? -.5 : 0, z);
-  }
+  } }
   const c = P.petitCrochet; for (const [i, z] of [[0, 3], [0, 2], [0, 1], [0, 0], [1, 0], [2, 0], [2, 1]] as const) d.put(c.x + i, y + 1 - c.z - z, M.fer, i ? .8 : .6, 0, .3, c.z + z); d.shade(c.x + 1, y - c.z + 2, .7); d.shade(c.x + 2, y - c.z + 2, .75);
 }
 /** Le rideau qu'on a tendu pour lui, tiré contre le jambage. */

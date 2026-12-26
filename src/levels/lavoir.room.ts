@@ -64,6 +64,8 @@ export const LAVOIR_GEO = {
   poles: [{ x: 194, y: 200 }, { x: 312, y: 200 }],
   braziers: { B1: { x: 82, y: 372 }, B2: { x: 380, y: 324 }, B3: { x: 826, y: 276 } },
   wheel: { x: 604, y: 236 },
+  /** le lit bas contre le mur, au bord de l'eau : où s'agenouille celui qui le veille, tourné vers l'ouest ; le lit et sa caisse s'en déduisent (tools/chars/veilleur_veille.ts, GRABAT et MECHE) */
+  chevet: { x: 620, y: 166, lit: { x0: 563, x1: 607, y1: 181 }, caisse: { x0: 601, x1: 607, y1: 189 }, meche: { x: 606, y: 186, z: 12 } },
   /** dessin d'enfant sur le mur nord : centre x et hauteur */
   kite: { x: 398, z: 31 },
 } as const;
@@ -112,6 +114,7 @@ export const LAVOIR: RoomDef = {
     ...G.pillars.map(p => ring(p.x, p.y, 18, 13)),
     ...G.basins.map(b => box(b.x0, b.y0, b.x1, b.y1)), ...[...G.slabs, ...G.blocks].map(b => box(b.x0, b.y0, b.x1, b.y1)),
     box(G.shelf.x0, G.wallY, G.shelf.x1, G.shelf.y1), box(G.clothes.x0, G.clothes.y0, G.clothes.x1, G.clothes.y1),
+    box(G.chevet.lit.x0, G.wallY, G.chevet.lit.x1, G.chevet.lit.y1), box(G.chevet.caisse.x0, G.chevet.lit.y1 - 1, G.chevet.caisse.x1, G.chevet.caisse.y1),
     box(G.jarsW.x0, G.jarsW.y0, G.jarsW.x1, G.jarsW.y1), box(G.jarsE.x0, G.jarsE.y0, G.jarsE.x1, G.jarsE.y1),
     // seaux de bois, perches, bornes du pont et cruche du coin se traversent : on ne bute que sur ce qui est gros
   ],

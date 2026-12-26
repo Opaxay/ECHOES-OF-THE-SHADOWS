@@ -46,6 +46,8 @@ export interface Player {
   animSpeed?: number;
   /** ses deux mains tiennent une chose que le lieu dessine lui-même (à `World.paume`) : il marche, s'arrête et se tourne comme un homme qui porte. Remis à faux à l'entrée d'un lieu */
   charge?: boolean;
+  /** la scène en cours dessine elle-même la petite cloche à sa main (elle se balance) : on ne la peint pas deux fois */
+  montree?: boolean;
   visible: boolean;
 }
 export interface Lantern { lit: boolean; carried: boolean; pos: Vec3 /* si posée */ }
@@ -91,13 +93,18 @@ export interface Watcher {
    * On bute contre lui. Réveillé, il cherche, et s'il n'a qu'un point de ronde il y retourne et se rendort. Le coeur fait entendre les souffles.
    */
   standing?: boolean;
-  /** il s'efface, 0..1, le temps qu'un souvenir se joue juste derrière lui */ alpha?: number;
   /** où il regarde quand il dort debout ou qu'un script le tient, rad : 0 = est, puis dans le sens des aiguilles */
   cap?: number;
   /** rayon de ce sur quoi on bute quand il dort debout, px ; défaut 9. 0 : adossé à un mur, il ne gêne personne, on glisse contre son manteau */
   corps?: number;
+  /** après le coup, il revient sur celui qu'il a pris (src/world/veille.ts) */
+  veille?: boolean;
+  /** tout à ce qu'il fait : il ne nous voit pas, et rien ne se tend autour de lui */
+  occupe?: boolean;
   /** celui à l'oiseau gravé : mêmes gestes, sa cloche, et une seconde petite note à chaque coup (src/world/oiseau.ts) */
   oiseau?: boolean;
+  /** 0..1, défaut 1 : il s'efface le temps d'un souvenir, pour ne pas en cacher les ombres */
+  alpha?: number;
 }
 /** Brasero (ou bougie). Le coeur pose l'objet, la flamme et la lumière ; « use » avec la lanterne allumée l'allume, un veilleur l'éteint. */
 export interface BrazierState { id: string; pos: Vec2; lit: boolean; radius: number; /** défaut 'brasero' */ model?: PropId; /** hauteur de flamme, défaut selon le modèle */ flameZ?: number; /** hauteur de l'appui, défaut 0 */ z?: number }
@@ -183,7 +190,7 @@ export interface World {
   shadowRect(o: PlacedObject, lightId: string, screenId?: string): Rect | null;
   /** rend un corridor (sol) ou une échelle (mur) praticable tant que c'est vrai ; affiche la lisière et joue shadow_solid. Le rectangle peut bouger à chaque update : l'ombre emporte alors le héros qui marche dessus, ou qui y grimpe */
   setSolidShadow(id: string, on: boolean, rect: Rect, onFloor: boolean, /** mur : écran porteur ; défaut, le plus proche du héros */ screenId?: string): void;
-  setBelief(id: string, amount: number, rect: Rect, onFloor?: boolean, /** le bord tremble (`trouble`), ou pâlit du côté d'une lumière qui gêne (`pale`), ou l'ombre a quitté le tissu (`vide`) : voir Scene.belief */ edge?: { trouble?: number; pale?: { u: number; k: number }; vide?: boolean; /** elle est devenue réelle : l'encre la remplit et elle durcit (setSolidShadow le fait seul) */ reelle?: boolean }): void;
+  setBelief(id: string, amount: number, rect: Rect, onFloor?: boolean, /** le bord tremble (`trouble`), ou pâlit du côté d'une lumière qui gêne (`pale`), ou l'ombre a quitté le tissu (`vide`) : voir Scene.belief */ edge?: { trouble?: number; pale?: { u: number; k: number }; vide?: boolean; /** elle est devenue réelle : l'encre la remplit et elle durcit (setSolidShadow le fait seul) ; un nombre : elle se tient là ces secondes, puis s'efface seule. Seulement une fois le joueur juste, jamais pendant qu'il compare */ reelle?: boolean | number }): void;
   /**
    * L'ombre qui répond presque à une question `findShape` du lieu, posée à chaque update : `k` 0..1, `dim` la lampe qui l'efface. Le coeur en fait déjà trembler le bord, et regarder celui que le lieu ne fait rien regarder ; au lieu d'en faire plus, un geste, un regard de foule.
    * null si rien n'en approche, si une lisière du lieu est déjà là, ou pendant une scène. Pas pour les questions `loose`, `aimed`, `sound` ou `quiet`.

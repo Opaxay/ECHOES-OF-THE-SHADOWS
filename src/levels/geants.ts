@@ -3,9 +3,8 @@
  * Il ne marche, n'étend la main et n'abat sa cloche que là où aucun mur ne le sépare de nous (voie.ts) : il contourne, il change de côté, ou c'est nous qui reculons d'un pas ; s'il n'y a pas la place, il ne nous touche pas.
  */
 import { AVALE, EFFLEURE } from '../art/prise';
-import type { DrawSprite, SfxId, Vec2 } from '../core/types';
+import type { DrawSprite, Frame, SfxId, Vec2 } from '../core/types';
 import { smooth } from '../world/geom';
-import { montree } from '../world/ceinture';
 import type { Script, Watcher, World } from './api';
 import { pendant } from './seuil.echos';
 import { chemin, CORPS, droite, libre, longueur, suivre } from './voie';
@@ -64,18 +63,32 @@ function* ecouler(o: Watcher, but: Vec2, p: Vec2, delai: number): Script {
 }
 
 // ───── le soupçon ─────
-/** La petite cloche sous la cape : elle dépasse de son côté à lui, et c'est elle qu'il touche. Elle sort de dessous l'étoffe, et y rentre ; elle ne surgit pas. */
+/** Où sa main tient la petite cloche à découvert, tournée vers nous ou de dos : là où elle est peinte (clips `idle_b_s` et `idle_b_n`). C'est sa main droite : elle n'est du côté du géant que dans l'une de ces deux vues. */
+const MAIN = { s: { x: 9, z: 0 }, n: { x: 10, z: -1 } } as const;
+/** Cette cloche-là, pixel pour pixel, sans la main : on passe de l'une à l'autre sans que rien ne change. Un chiffre par ton de bronze, de z 16 à z 2. */
+const PEINTE = ['.....000.....', '....02220....', '...0220220...', '...0201022...', '...0222222...', '...0333321...', '..024443210..', '..024543210..', '..024543110..', '.01245332110.', '.01355432210.', '.033444332110', '.044433222210', '..004444400..', '....00000....'], TONS = [[28, 20, 32], [68, 40, 58], [116, 72, 50], [160, 110, 60], [204, 158, 86], [248, 224, 156]] as const, pendues = new Map<number, Frame>();
+/** `bat` : elle se balance au bout de son anse, px. Ancre : à l'aplomb de l'anse, 0 px du sol quand la main la tient. */
+function pendue(bat: number): Frame {
+  const vu = pendues.get(bat); if (vu) return vu; const w = 21, h = 17, px = () => ({ w, h, data: new Uint8ClampedArray(w * h * 4) }), s = { albedo: px(), geo: px(), mat: px() };
+  PEINTE.forEach((l, r) => { const z = 16 - r, dx = Math.round(bat * (1 - z / 16)); [...l].forEach((c, i) => { if (c === '.') return; const t = +c, x = i - 6, k = ((16 - z) * w + 10 + x + dx) * 4; s.albedo.data.set([...TONS[t]!, 255], k); s.geo.data.set([128 + Math.max(-1, Math.min(1, x / 5)) * 120, z > 10 ? 240 : z < 5 ? 200 : 164, z + 1, 255], k); s.mat.data.set([0, t ? 128 : 0, 0, 255], k); }); });
+  const f = { surface: s, ax: 10, ay: 16 }; pendues.set(bat, f); return f;
+}
+/** La petite cloche sous la cape : elle dépasse de son côté à lui, et c'est elle qu'il touche. Elle sort de dessous l'étoffe, et y rentre ; elle ne surgit pas. À découvert, c'est celle qu'il a dans la main : il se tourne, elle est du bon côté. */
 class Dessous {
-  private s: DrawSprite; private sort = 0; private frappe = -1; private readonly at: Vec2;
-  constructor(private w: World, private cote: 1 | -1) { this.at = { ...w.player.pos }; this.s = { frame: montree(1, 0, .06), x: 0, y: 0, z: 0, mute: true }; this.poser(); w.extraSprites.push(this.s); }
-  private poser() { const c = EFFLEURE.cloche, k = smooth(this.sort); this.s.x = this.at.x - this.cote * Math.round(3 + (c.x - 3) * k); this.s.y = this.at.y + c.y; this.s.z = Math.round(5 + (c.z - 5) * k); }
+  private s: DrawSprite; private sort = 0; /** à découvert : 0 à sa main .. 1 là où le doigt l'attend */ private tend = 0; private frappe = -1; private readonly at: Vec2;
+  constructor(private w: World, private cote: 1 | -1) { const e = w.room.clarte ?? 1; this.at = { ...w.player.pos }; this.s = { frame: pendue(0), x: 0, y: 0, z: 0, alpha: 0, tint: [e, e, e], mute: true }; this.poser(); w.extraSprites.push(this.s); }
+  private poser() { const c = EFFLEURE.cloche, haut = c.z - 2, p = this.w.player, nue = !!p.montree, k = smooth(nue ? this.tend : this.sort), M = nue ? MAIN[this.cote === 1 ? 's' : 'n'] : { x: 3, z: 3 }; this.s.x = this.at.x - this.cote * Math.round(M.x + (c.x - M.x) * k); this.s.y = this.at.y + (nue ? 0 : c.y); this.s.z = Math.round(M.z + (haut - M.z) * k); }
+  private get cape() { const p = this.w.player; return p.veiled || /^(veil|cape_)/.test(p.anim ?? ''); }
   touche() { this.frappe = 0; }
   update(vue: boolean) {
-    this.sort = Math.max(0, Math.min(1, this.sort + (vue ? PAS : -PAS) / .3)); this.poser(); if (this.frappe < 0) return;
+    const p = this.w.player, cape = this.cape; if (cape) p.montree = false; else if (vue && p.frozen) { p.facing = this.cote === 1 ? 's' : 'n'; if (this.sort >= 1) p.montree = true; }
+    this.sort = Math.max(0, Math.min(1, this.sort + (vue ? PAS : -PAS) / .3)); if (p.montree) this.tend = Math.max(0, Math.min(1, this.tend + (vue ? PAS : -PAS) / .4)); this.poser(); this.s.alpha = cape || p.montree ? 1 : 0; if (this.frappe < 0) return;
     // le doigt la pousse vers nous, elle revient, et finit de se balancer toute seule
-    const u = this.frappe += PAS; this.s.frame = montree(1, Math.round(this.cote * 2.6 * Math.exp(-1.7 * u) * Math.sin(13 * u + .5)), .06);
+    const u = this.frappe += PAS; this.s.frame = pendue(Math.round(this.cote * 2.6 * Math.exp(-1.7 * u) * Math.sin(13 * u + .5)));
   }
-  retirer() { this.w.extraSprites = this.w.extraSprites.filter(o => o !== this.s); }
+  private range() { this.w.player.montree = false; this.w.extraSprites = this.w.extraSprites.filter(o => o !== this.s); }
+  /** Interrompu en plein geste, il baisse la main : elle ne saute pas du doigt à sa place. */
+  retirer() { if (!this.w.player.montree || this.tend <= 0) { this.range(); return; } const d = this; this.w.run((function* (): Script { while (d.tend > 0 && d.w.player.montree && d.w.player.hasHelmet) { d.update(false); d.update(false); yield 0; } d.range(); })()); }
 }
 /**
  * LE SOUPÇON. Il vient à nos côtés, se penche, et son doigt touche la petite cloche : une note claire, elle se balance. Il se fige, descend sa propre cloche comme une oreille, attend, et retire sa main.
