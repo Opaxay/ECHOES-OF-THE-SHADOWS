@@ -1,6 +1,6 @@
 /**
  * LA RUELLE, derrière la maison des cloches, à l'heure où le ciel est encore clair et le sol déjà noir.
- * Trois plans, d'ouest en est : un mur d'enduit où quelqu'un de petit a gravé ce qu'il avait en tête ; un parapet où le mur s'arrête ; au bout, par-dessus les toits, le seul bâtiment allumé de la ville.
+ * Trois plans, d'ouest en est : un mur d'enduit où quelqu'un de petit a gravé ce qu'il avait en tête ; le coin de la maison, et un muret qui tourne avec la rue ; au bout, par-dessus les toits, le seul bâtiment allumé de la ville.
  * L'oeil lit de gauche à droite : ce qu'il dessinait, puis où c'est.
  */
 import { LAMPES_GEO as G, LAMPES_SPRITES } from '../../src/levels/lampes.room';
@@ -27,7 +27,7 @@ const DESSINS: readonly { trait: readonly Trait[]; fort: number }[] = [
   { fort: 1.15, trait: [rond(150, 24, 3.6), [[150, 20.4], [143, 1], [159, 1], [150, 20.4]], [[150, 17], [160, 18]], [[160, 18], [160, 14]], rond(160, 11, 2.8, 8), [[165, 11], [168, 11]], [[163, 15], [166, 17]], [[163, 7], [165, 5]], [[155, 7], [156, 5]]] },
 ];
 
-export function ruelle(d: Pinceau) { ciel(d); toits(d); theatre(d); mur(d); parapet(d); sol(d); flaque(d); dessins(d); }
+export function ruelle(d: Pinceau) { ciel(d); toits(d); theatre(d); mur(d); sol(d); muret(d); coin(d); avantToit(d); flaque(d); dessins(d); }
 
 function ciel(d: Pinceau) {
   for (let z = 0; z <= Y; z++) for (let x = C - 4; x < X0 + Q.w; x++) { const v = z / Y, bande = fbm(x * .012, z * .07, 31, 3); d.put(x, Y - z, { ramp: CIEL, dither: .5, emit: .55 }, .92 - v * .62 + (bande - .5) * .22 - Math.max(0, bande - .6) * .5, 0, 0, z); }
@@ -72,8 +72,6 @@ function mur(d: Pinceau) {
     const bord = !garde && nu > .575, t = .56 + (fbm(x * .05, z * .06, 17, 3) - .5) * .3 - (1 - smooth(0, 46, x - X0)) * .24 - smooth(70, 132, z) * .1 + (bord ? .16 : 0) - (fbm(x * .16, z * .02, 5) > .68 ? .07 : 0); d.put(x, Y - z, CREPI, t, 0, bord ? .3 : (noise(x * .12, z * .12, 3) - .5) * .08, z);
   }
   d.crack(X0 + 268, Y - 88, 34, -.4, R); d.crack(X0 + 40, Y - 96, 26, .5, R);
-  // l'arête du coin prend le soir
-  for (let z = 0; z <= Y; z++) for (const [i, k] of [[1, 1.5], [2, 1.24], [3, 1.1]] as const) d.shade(C - i, Y - z, k);
   // un volet clos, trop haut pour lui ; une descente d'eau
   for (let z = 78; z < 122; z++) for (let x = X0 + 176; x < X0 + 208; x++) { const i = x - X0 - 176, cadre = i < 2 || i > 29 || z < 80 || z > 119; d.put(x, Y - z, cadre ? PIERRE : M.boisGris, cadre ? .66 : .42 + ((z % 4 === 0) ? -.14 : .04) - (i === 15 || i === 16 ? .24 : 0) + (noise(i, z * .2, 4) - .5) * .14, 0, cadre && z > 119 ? .4 : 0, z); }
   for (let z = 6; z <= Y; z++) for (let i = 0; i < 4; i++) d.put(X0 + 24 + i, Y + 2 - z, M.fer, [.62, .74, .46, .28][i]! + (z % 38 < 3 ? .16 : 0), [-.6, -.1, .3, .7][i]!, 0, z);
@@ -85,13 +83,58 @@ function dessins(d: Pinceau) {
   }
   const { x, z } = D.clou; for (const [i, k, t] of [[0, 0, .9], [1, 0, .7], [0, 1, .5], [0, -1, .3], [1, -1, .3]] as const) d.put(x + i, Y + 2 - z - k, M.fer, t, i ? .5 : -.4, k > 0 ? .4 : 0, z + k); d.shade(x + 2, Y + 3 - z + 1, .6); d.shade(x + 2, Y + 3 - z + 2, .7);
 }
-function parapet(d: Pinceau) {
-  const R = rng(91), h = Q.parapet; d.appareil(C, X0 + Q.w, Y + 2, 0, h - 4, PIERRE, R, { bw: 30, bh: 10, base: .4 });
-  for (let x = C; x < X0 + Q.w; x++) { for (let k = 0; k < 4; k++) d.put(x, Y + 3 - (h - 4) - k, PIERRE, [.34, .56, .62, .8][k]! + (noise(x * .1, k, 8) - .5) * .12 - (x % 36 === 0 ? .2 : 0), 0, k === 3 ? .48 : 0, h - 4 + k); for (let y = Y - 3; y < Y + 3; y++) d.put(x, y - h, PIERRE, .74 + (fbm(x * .1, y * .4, 2) - .5) * .2 - (x % 36 === 0 ? .2 : 0), 0, .95, h); }
+/** L'épaisseur de la maison, vue de biais ; où passe le pied du muret : il part de derrière elle et vient vers nous, la rue tourne. */
+const EP = 14, PENTE = .5, SOIR: [number, number, number] = [255, 176, 116], PIED = (x: number) => { const u = clamp01((x - C - EP) / (Q.w - 292 - EP)); return Math.round(Y - 8 + 20 * u * u * (1.6 - .6 * u) + Math.sin(u * 9) * .6); };
+/** Le coin de la maison : des pierres d'angle, l'une longue, l'autre courte ; puis son côté, qui s'enfonce dans le noir. Le soir n'attrape que l'arête. */
+function coin(d: Pinceau) {
+  const H = 13, R = rng(417); for (let k = 0; k * H <= Y; k++) {
+    const long = k % 2 === 0, l = (long ? 23 : 13) + R.int(-1, 1), c = long ? EP - 5 : EP, t0 = .6 + R.range(-.07, .07), dehors = R.chance(.4) ? 1 : 0;
+    for (let q = 0; q < H; q++) { const z = k * H + q; if (z > Y) break; const joint = q === 0, haut = q === H - 1;
+      // de face
+      for (let i = 1; i <= l; i++) { const bord = i === l, u = noise((C - i) * .3, z * .3, 12) - .5; d.put(C - i, Y - z, PIERRE, joint ? .16 : t0 + u * .16 + (haut ? .14 : 0) - (bord ? .22 : 0) - (q === 1 ? .1 : 0) + (i < 5 ? .06 : 0), bord ? -.5 : i < 3 ? .4 : 0, haut ? .4 : 0, z); if (bord && !joint) d.shade(C - i - 1, Y - z, .62); }
+      if (!joint) { const e = noise(z * .3, k, 3) > .62 ? .5 : 1; d.tint(C - 1, Y - z, SOIR, .8 * e); d.setMat(C - 1, Y - z, { emit: (.24 + .2 * smooth(0, 90, z)) * e }); d.tint(C - 2, Y - z, SOIR, .45 * e); d.setMat(C - 2, Y - z, { emit: .2 * e }); }
+    }
+    // de côté : les mêmes assises, qui fuient
+    for (let i = 0; i < EP + (dehors && long ? 1 : 0); i++) for (let q = 0; q < H; q++) { const z = k * H + q; if (z > Y) break; const y = Y - z - Math.round(i * PENTE); if (y < 0) continue; d.put(C + i, y, PIERRE, q === 0 ? .03 : (i === c && c < EP ? .05 : .2 + (noise(i * .5, z * .25, 5) - .5) * .12 - i * .004), 0, 0, Y - y); }
+  }
+  // le bord du fond, à contre-jour
+  for (let z = 2; z <= Y; z++) { const y = Y - z - Math.round((EP - 1) * PENTE); if (y >= 0 && z % 13) { d.tint(C + EP - 1, y, SOIR, .3 + .2 * noise(z * .2, 4, 6)); d.setMat(C + EP - 1, y, { emit: .3 }); } }
+  // la lumière du ciel tourne un peu autour de l'angle, et se perd sur l'enduit
+  for (let z = 0; z <= Y; z++) for (let x = C - 58; x < C - 2; x++) d.tint(x, Y - z, SOIR, .13 * smooth(C - 58, C, x) * (.6 + .4 * noise(x * .1, z * .1, 8)));
+  for (let k = 0; k < 7; k++) for (let i = 0; i < EP; i++) d.shade(C + i, Y - Math.round(i * PENTE) + k, .46 + k * .075);
+}
+/** Le bas du toit dépasse du mur et du coin : des bouts de chevrons, une rangée de tuiles, et leur ombre sur l'enduit. */
+function avantToit(d: Pinceau) {
+  const B = Y - 122, X1 = C + EP + 15, T2 = { ramp: ramp('120e1e 24182c 402634 603a40 86564c a87660 cc9c7c ecc8a0'), dither: .3 };
+  for (let z = 98; z < 122; z++) for (let x = X0; x < C + EP; x++) d.shade(x, Y - z, 1 - .5 * smooth(98, 118, z + (noise(x * .2, 1, 9) - .5) * 5));
+  for (let x = X0; x < X1; x++) {
+    const chevron = (x - X0) % 17 < 4 && x < X1 - 3, bout = x >= X1 - 2; for (let k = 0; k < 4; k++) d.put(x, B - k, M.boisGris, bout ? .5 : .1 + (k === 3 ? .06 : 0), 0, 0, 122 + k);
+    if (chevron) for (let k = -2; k < 3; k++) d.put(x, B - k, M.boisGris, (x - X0) % 17 === 3 ? .2 : .42 - (k === -2 ? .12 : 0), 0, .1, 122 + k);
+    // le bout rond de chaque tuile
+    const u = ((x - X0) % 9 - 4) / 4.5, arc = Math.sqrt(Math.max(0, 1 - u * u)) * 4; for (let k = 4; k <= B; k++) { const f = k - 4; d.put(x, B - k, T2, f < arc ? (f < arc - 1.6 ? .08 : .56 - u * .12) : .34 - Math.abs(u) * .16 + (noise(x * .3, k, 6) - .5) * .1, u * .6, .3, 122 + k); }
+    if (x > C - 26) d.tint(x, B - 3, SOIR, .4 * smooth(C - 26, C + 4, x)); // le soir passe dessous
+  }
+  for (let k = 0; k <= B; k++) { d.tint(X1 - 1, B - k, SOIR, .6); d.setMat(X1 - 1, B - k, { emit: .4 }); d.tint(X1 - 2, B - k, SOIR, .25); }
+}
+/** Le muret suit la rue : elle tourne, il tourne avec elle. Des pierres de dessus posées une à une, usées ; à contre-jour, il n'a de clair que son dos. */
+function muret(d: Pinceau) {
+  /** plus loin que le mur, il garde au moins la hauteur du ciel qu'il cache : sinon le pinceau le croit derrière */ const haut0 = (y: number, z: number) => Math.max(z, Y - y);
+  const R = rng(91), h = Q.parapet - 5, x0 = C + EP - 2, x1 = X0 + Q.w; let n = 0;
+  for (let y = Y - 9; y < Y; y++) for (let x = C; x < C + 90; x++) d.put(x, y, PIERRE, .34 + (noise(x * .3, y * .5, 3) - .5) * .16 - ((x + (y >> 2) * 5) % 13 === 0 || y % 5 === 0 ? .16 : 0), 0, 1, 0); // les pavés passent derrière le coin
+  for (let x = x0; x < x1;) {
+    const w = R.int(19, 31), haut = R.int(-1, 1) - (n === 3 ? 3 : 0), pente = R.range(-.05, .05), t = .3 + R.range(-.05, .05); n++;
+    for (let i = 0; i < w && x + i < x1; i++) { const X = x + i, yb = PIED(X), H = h + haut + Math.round((i - w / 2) * pente), bord = i === 0 || i === w - 1;
+      for (let z = 0; z < H - 4; z++) { const a = Math.floor(z / 8), dec = (a % 2) * 9, j = (X + dec) % 21 === 0 || z % 8 === 0; d.put(X, yb - z, PIERRE, j ? .1 : .27 + (noise(X * .22, z * .3, 21) - .5) * .16 + (z % 8 === 7 ? .06 : 0), 0, 0, haut0(yb - z, z)); }
+      for (let k = 0; k < 4; k++) d.put(X, yb - (H - 4) - k, PIERRE, (bord ? .14 : t + [-.1, .06, .1, .2][k]!) + (noise(X * .2, k, 8) - .5) * .1, 0, k === 3 ? .4 : 0, haut0(yb - (H - 4) - k, H - 4 + k));
+      for (let k = 1; k <= 5; k++) d.put(X, yb - H + 1 - k, PIERRE, (bord ? .3 : .62) + (fbm(X * .1, k * .4, 2) - .5) * .22, 0, .95, haut0(yb - H + 1 - k, H));
+      if (!bord) { d.tint(X, yb - H - 4, SOIR, .55); d.setMat(X, yb - H - 4, { emit: .35 }); d.tint(X, yb - H - 3, SOIR, .25); }
+      for (let k = 1; k < 12; k++) d.shade(X, yb + k, .5 + .5 * smooth(0, 12, k + (noise(X * .2, 2, 5) - .5) * 3)); }
+    x += w;
+  }
 }
 function sol(d: Pinceau) {
   const R = rng(1207); for (let y = Y, row = 0; y < Q.y0 + Q.h; row++) { const h = Math.min(R.int(7, 10), Q.y0 + Q.h - y); for (let x = X0 - (row % 2) * 7 - R.int(0, 4); x < X0 + Q.w;) { const w = R.int(11, 18); d.pierre(x, y, w, h, PIERRE, .42, R, (a, b) => a >= X0 && a < X0 + Q.w && b < Q.y0 + Q.h, (a, b) => 1 - smooth(6, 30, Math.abs(b - 196 - Math.sin(a * .02) * 8))); x += w; } y += h; }
-  d.contact(X0, C, Y, 10, .5); d.contact(C, X0 + Q.w, Y + 3, 6, .4);
+  d.contact(X0, C, Y, 10, .5);
   // l'ombre de la maison des cloches mange le bas de l'image ; la lueur du bout de la rue touche les pavés à l'est
   for (let y = Y; y < Q.y0 + Q.h; y++) for (let x = X0; x < X0 + Q.w; x++) d.shade(x, y, 1 - .55 * smooth(214, 268, y) - .22 * smooth(80, 0, x - X0));
   // de la poussière d'enduit, tombée sous les dessins

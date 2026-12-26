@@ -180,7 +180,8 @@ export const LAMPES: RoomDef = {
     ...G.rateliers.map(q => box(q.x0, q.y0, q.x1, q.y1)),
     box(0, S, RX, G.h), box(-20, 0, G.ouest - 6, G.h), box(G.est, N, RX, G.h),
     // la ruelle
-    box(RX, 0, G.w, RY + 4), box(RX, 0, RX + 10, 300), box(RX + 470, 0, G.w + 20, 300), box(RX, G.ruelle.sud, G.w, 300),
+    box(RX, 0, G.w, RY + 4), // puis le muret, qui vient vers nous avec la rue
+    [{ x: RX + 360, y: RY + 4 }, { x: G.w, y: RY + 4 }, { x: G.w, y: RY + 17 }, { x: RX + 430, y: RY + 12 }], box(RX, 0, RX + 10, 300), box(RX + 470, 0, G.w + 20, 300), box(RX, G.ruelle.sud, G.w, 300),
   ],
   voids: [],
   ambience: {

@@ -2,7 +2,7 @@
  * CEUX QUI VEILLENT ENCORE. Trois géants font le tour des allées : ils rangent, ils écoutent. Aveugles : le bruit d'abord, puis la chaleur.
  * Le premier longe le grand mur ; à chaque tour il s'arrête devant la petite niche vide, y pose le front, et reste là un moment. C'est lui qu'on suivra dehors.
  */
-import type { SfxId, Vec2 } from '../core/types';
+import type { Light, SfxId, Vec2 } from '../core/types';
 import { note } from '../world/oiseau';
 import type { Script, Watcher, World } from './api';
 import { marcher } from './geants';
@@ -18,16 +18,19 @@ const TOURS: readonly { de: Vec2; tour: Vec2[] }[] = [
   { de: { x: 236, y: 427 }, tour: [{ x: 480, y: 427 }, { x: 800, y: 427 }, { x: 1110, y: 427 }, { x: 800, y: 427 }, { x: 480, y: 427 }, { x: 84, y: 427 }] },
   { de: { x: 640, y: 496 }, tour: [{ x: 920, y: 496 }, { x: 1150, y: 496 }, { x: 760, y: 496 }, { x: 420, y: 496 }, { x: 200, y: 496 }, { x: 420, y: 496 }] },
 ];
+/** La nuit les accompagne : un reste de ciel, au-dessus et derrière eux, du côté des soupiraux. Il pose un fil froid sur le bronze et sur l'épaule, et un peu de clarté sous leurs pieds : on les suit des yeux d'un bout à l'autre de la salle. */
+const CIEL = { dx: 22, dy: -18, z: 104, force: 1.9 }, ciel = (i: number): Light => ({ id: 'ciel' + i, pos: { x: 0, y: 0, z: CIEL.z }, radius: 138, color: [.4, .62, 1], intensity: CIEL.force, flicker: 0, castsShadow: false, lointaine: true });
 /** Du mur à la baie, en passant derrière ceux qui dorment. */
 const DEHORS: Vec2[] = [{ x: 406, y: 366 }, { x: 406, y: 427 }, { x: 1092, y: 427 }, { x: 1118, y: 372 }, { x: G.baie.cx, y: N + 22 }];
 
 export class Rondes {
-  readonly tous: Watcher[]; /** à quel coin il s'est arrêté : une fois par passage */ private penche = false; private sourds = false; /** ceux qui se sont écartés, et sont arrivés */ private loins = new Set<Watcher>(); private rendus = true; private trajets = new Map<Watcher, number>(); finie = false;
+  readonly tous: Watcher[]; private ciels: Light[]; /** à quel coin il s'est arrêté : une fois par passage */ private penche = false; private sourds = false; /** ceux qui se sont écartés, et sont arrivés */ private loins = new Set<Watcher>(); private rendus = true; private trajets = new Map<Watcher, number>(); finie = false;
   constructor(private w: World, /** reprise plus loin dans la salle : ils sont ailleurs, pas sur nous */ private loinDe: Vec2 | null = null) {
     this.tous = TOURS.map(({ de, tour }, i) => {
       const pos = loinDe && loin(de, loinDe) < 260 ? { ...tour.reduce((a, b) => (loin(b, loinDe) > loin(a, loinDe) ? b : a)) } : { ...de };
       const v: Watcher = { id: 'ronde' + i, pos, facing: 1, state: 'ronde', path: tour.map(q => ({ ...q })), speed: K.allure, hearing: K.ouie, heat: K.feu, target: null, anim: 'idle', animTime: 0, ...(i ? {} : { oiseau: true }) }; w.watchers.push(v); return v;
     });
+    this.ciels = TOURS.map((_, i) => ciel(i)); w.lights.push(...this.ciels); this.eclairer();
   }
   /** Celui du mur. */
   get ami() { return this.tous[0]!; }
@@ -38,8 +41,9 @@ export class Rondes {
 
   /** Derrière la grille, nous ne sommes plus à eux : ils finissent ce qu'ils faisaient et reprennent leur tour. */
   sourd(oui: boolean) { if (oui === this.sourds || this.finie) return; this.sourds = oui; for (const v of this.tous) { v.hearing = oui ? 1 : K.ouie; v.heat = oui ? 0 : K.feu; if (oui && v.state !== 'script' && v.state !== 'ronde') v.state = 'retour'; } }
+  private eclairer() { this.tous.forEach((v, i) => { const c = this.ciels[i]!.pos; c.x = v.pos.x + CIEL.dx; c.y = v.pos.y + CIEL.dy; }); }
   update() {
-    if (this.finie) return; const v = this.ami;
+    this.eclairer(); if (this.finie) return; const v = this.ami;
     if (loin(v.pos, NICHE) > 30) this.penche = false; else if (!this.penche && v.state === 'ronde' && loin(v.pos, NICHE) < 8) { this.penche = true; this.w.run(this.contre(v)); }
   }
   /** Le front contre la pierre, une main au bord de la petite place. Un bruit l'en tire. */
