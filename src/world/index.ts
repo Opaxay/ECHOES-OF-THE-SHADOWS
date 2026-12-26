@@ -5,6 +5,7 @@
 import { DT, VIEW_H, VIEW_W, type Action, type AudioEngine, type DrawSprite, type Flip, type FloorMat, type Input, type ItemId, type Light, type MusicId, type Occluder, type PlacedObject, type PropId, type Puppet, type Rect, type RoomDef, type SaveData, type Scene, type Screen, type SfxId, type SfxOpts, type SpriteSet, type Vec2, type Vec3 } from '../core/types';
 import type { Appel, AttelageDef, BrazierState, BurstKind, CrowOpts, EchoScene, Hotspot, Lamp, Lantern, Level, LevelId, MarcheurDef, Player, RondeDef, Script, ShapeId, Watcher, World } from '../levels/api';
 import type { CharId, CharSet } from '../art/chars';
+import { Passe, retenir } from '../input/passe';
 import { PUPPET_ANIMS, updatePuppet } from '../puppets/index';
 import { type Feuille, feuilleMuette } from '../ui/feuille';
 import { registreMuet, type Registre, type ScenarioRegistre } from '../ui/registre';
@@ -478,6 +479,11 @@ export class GameWorld implements World {
     this.grace = clamp(this.grace + delta, -1, 1); this.heavy = 1.6; this.sfx('choice_low'); this.input.rumble(.25, 0, 500);
   }
   hint(id: HintId, at?: Vec3) { if (!this.level.sansAide) this.deps.onHint?.(id, at); }
+  private scenePassable: { p: Passe; tick: number } | null = null;
+  /** la scène en cours qu'on peut passer : elle l'a demandé à ce pas ou au précédent */
+  get passe(): Passe | null { const s = this.scenePassable; return s && this.tick - s.tick <= 1 ? s.p : null; }
+  passer(id: string) { const p = this.passe?.id === id ? this.passe : new Passe(this.input, id); this.scenePassable = { p, tick: this.tick }; return p.update(DT); }
+  vue(id: string) { retenir(id); }
   endEpisode(next?: { level: LevelId; checkpoint: string }, soleil?: Vec2) { this.player.frozen = true; this.deps.onEnd?.(next, soleil); }
   behind(id: string, o: { knocks: number; at?: Vec2 }) { this.back.ask(id, o); }
   trace(name: string, values: number[]) { this.traces.add(name, values); }

@@ -121,11 +121,11 @@ class Game {
     const c = ui.update(DT); if (c === 'title') { void this.title(); return; } if (c === 'next') { void this.open(this.next!.level, this.next!.checkpoint); return; }
     // un lieu ouvert directement (essais) laisse le titre ouvert derrière lui : il ne fige rien
     if (ui.blocking && ui.screen !== 'title') { world.forget(); return; }
-    // Échap fait d'abord sortir d'un souvenir, puis range l'objet en main ; la pause vient à l'appui suivant
-    const handy = (world.inEcho || world.hand.item !== null) && input.pressed('cancel'), lost = input.takeBlur();
+    // Échap fait d'abord sortir d'un souvenir, puis range l'objet en main ; la pause vient à l'appui suivant. Pendant une scène qui peut se passer, gardée elle la passe, tapée elle ouvre la pause
+    const handy = (world.inEcho || world.hand.item !== null || world.passe?.offerte) && input.pressed('cancel'), lost = input.takeBlur();
     if ((input.pressed('pause') && !handy) || (lost && !this.manual)) { ui.openPause(); return; }
     if (input.pressed('journal') && !world.player.frozen && !world.inSnuff) { world.level.onBook?.(world); ui.openJournal(world.journal); return; }
-    world.step(); const parti = world.inSnuff || world.jour.active; if (parti !== this.dark) { this.dark = parti; if (this.dark) ui.settle(); } // rien ne se lit par-dessus une extinction, ni quand il se défait
+    world.step(); if (world.passe?.tape) { ui.openPause(); return; } const parti = world.inSnuff || world.jour.active; if (parti !== this.dark) { this.dark = parti; if (this.dark) ui.settle(); } // rien ne se lit par-dessus une extinction, ni quand il se défait
   }
   draw(alpha = 1) {
     const { ui, world } = this;
