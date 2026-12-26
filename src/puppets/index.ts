@@ -49,6 +49,7 @@ import { vieille } from './vieille';
 import { voisin } from './voisin';
 
 export { CONTACT } from './contacts';
+export { Coulee, coulerImage } from './encre';
 export { petit, CLOCHE_PENDUE, CLOCHE_POSEE, CORDE } from './garcon';
 export { FLAMME, grave, SOL } from './garcon.jeu';
 export { GRILLE, pointe, SUR_GENOUX } from './geant';
