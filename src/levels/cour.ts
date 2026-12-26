@@ -19,7 +19,7 @@ import { joue, pendant, va } from './seuil.echos';
 
 const S = COUR.spawn, D = P.drap, L = P.lampe, B = P.barque, H = P.valet, C = P.corde, V = P.vieille, POULIE = { x: C.ax, y: C.ay }, LONG = Math.hypot(C.bx - C.ax, C.by - C.ay);
 /** Le manteau sur sa corde : place au repos, chemin par pixel de marche, portée du bras de corde ; l'allure du héros qui hale, px/s, et ce que lui prend chaque effort. */
-const CORDE = { repos: .1, pas: .0049, bout: 190, allure: 32, peine: 8 };
+const CORDE = { repos: .1, pas: .0049, bout: 190, allure: 32, peine: 8, /** le linge s'efface de tant derrière qui passe entre l'eau et lui : il lui cachait la tête */ recul: 12 };
 /** Par direction, où la corde sort du dos du héros qui hale (tools/chars, `hale`), ce qu'il avance en une boucle du geste, et où il regarde. */
 const HALE = { e: { x: -1.9, y: -2.2, z: 23.5, pas: 15, dx: 1, dy: 0 }, w: { x: 4.3, y: .9, z: 23.6, pas: 15, dx: -1, dy: 0 }, n: { x: -4, y: 1.2, z: 23.6, pas: 10.2, dx: 0, dy: -1 }, s: { x: 4.1, y: -1.2, z: 23.6, pas: 10.2, dx: 0, dy: 1 } } as const;
 /** Ombre du chargement sur le drap quand la barque est en place : décalage dû au soleil, et le rectangle où il faut le voir. */
@@ -205,7 +205,7 @@ export default function cour(): Level {
   // ───── la corde à linge ─────
   const place = (u: number) => ({ x: C.ax + (C.bx - C.ax) * u, y: C.ay + (C.by - C.ay) * u, z: C.z - 43 - Math.sin(Math.PI * u) * 4 });
   /** Son corps à l'image est une toile qui balance ; l'objet, lui, ne fait plus que l'ombre. */
-  function suspendre() { const c = place(q = CORDE.repos); pan = panV = 0; manteau = w.addObject('manteau_linge', c, 1, 0, { pickable: false }); manteau.visible = false; linge = dessine({ frame: voxelFrame(MODELS.manteau_linge, 1, 0), ...c, corps: manteau.uid }); }
+  function suspendre() { const c = place(q = CORDE.repos); pan = panV = 0; manteau = w.addObject('manteau_linge', c, 1, 0, { pickable: false }); manteau.visible = false; linge = dessine({ frame: voxelFrame(MODELS.manteau_linge, 1, 0), ...c, corps: manteau.uid, devant: -CORDE.recul }); }
   function lacher() { if (!tenue) return; tenue = false; tenueT = 0; const p = w.player; if (p.anim?.startsWith('hale')) p.anim = null; p.animSpeed = 1; son('rope', POULIE, .5, .8); }
   function tirer(dt: number) {
     const p = w.player, d = ecart(p.pos, POULIE); let vx = 0;

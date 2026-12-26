@@ -252,8 +252,10 @@ function cordes(d: Deco, R: Rng) {
   linges(d, CORDES[0]!.y - 1, 500, 586, fl(0, 500), [[529, 'chemisette'], [543, 'robe']]);
   linges(d, CORDES[1]!.y - 1, 498, 577, fl(1, 498), [[505, 'tablier'], [520, 'pantalon'], [534, 'chemisette'], [558, 'torchon']]);
   linges(d, CORDES[2]!.y - 1, 498, 568, fl(2, 498), [[506, 'langes'], [517, 'chemise'], [545, 'chaussette'], [551, 'chaussette']]);
-  // la potence du passage : une poutre scellée dans la dernière maison, et son aisselier
-  const g = P.potence; for (let i = 0; i < 16; i++) d.box(RU.x1 + i, RU.x1 + i + 3, g.y - 1, g.y + 1, g.z - 16 + i, g.z - 15 + i, M.poutre, { t: .42 }); d.box(RU.x1, g.x + 5, g.y - 2, g.y + 2, g.z, g.z + 4, M.poutre, { t: .5 }); d.put(g.x, g.y + 2 - g.z, M.fer, .7, 0, 0, g.z);
+  // la potence du passage : un fer mince, scellé dans la dernière maison, sur son arc. On marche derrière : une poutre cachait le visage
+  const g = P.potence, fer = (x: number, z: number, t: number, nz = 0) => d.put(x, g.y - z, M.fer, t, 0, nz, z);
+  for (let a = 0; a <= 40; a++) { const u = a / 40 * Math.PI / 2; fer(RU.x1 + Math.round(17 * Math.sin(u)), g.z - Math.round(17 * Math.cos(u)), .5); }
+  for (let x = RU.x1; x < g.x + 5; x++) { fer(x, g.z, .36); fer(x, g.z + 1, .72, .8); } for (const [x, z] of [[5, 2], [6, 3], [6, 4], [5, 5], [4, 5], [3, 4]] as const) fer(g.x + x, g.z + z, .6); d.put(g.x, g.y - g.z + 1, M.fer, .7, 0, 0, g.z);
   // le mât du passage et sa corde nue
   const q = P.corde0; piquet(d, P.passage.mat, q.y, z + 11); nue(d, q.y - 1, RU.x1 - 1, P.passage.mat, z + 1, R); d.put(RU.x1 - 1, q.y - z - 1, M.fer, .7, 0, 0, z + 1);
 }
@@ -354,7 +356,7 @@ function masque(d: Deco, bords: Set<number>): Pixels {
     [e.y, (x, z) => { const u = Math.abs(x - e.x), v = z - e.z; return v >= 0 && v < e.h && u < e.demi && (u > 7.2 || (v + 6) % 12 < 1.7 || (v + 6) % 12 > 10.3); }],
     [N - 2, bois(RU.x1, 596, 5)], [P.voisin.y, bois(Math.round(bord(P.voisin.y)) + CO.large, P.w, P.voisin.z + 5)],
     ...CORDES.flatMap(c => [[c.y - 1, bois(c.mat - 1, c.mat + 2, P.corde.z + 9)], [c.y - 1, bois(Math.round(bord(c.y)) - 1, Math.round(bord(c.y)) + 3, CO.z)], [c.y, (x: number, z: number) => Math.abs(z - P.corde.z - 1) < .6 && x > c.mat && x < bord(c.y)]] as Ecran[]),
-    [P.potence.y, bois(RU.x1, P.potence.x + 5, P.potence.z + 4, P.potence.z)],
+    [P.potence.y, bois(RU.x1, P.potence.x + 5, P.potence.z + 2, P.potence.z)],
     [P.corde0.y - 1, bois(P.passage.mat - 1, P.passage.mat + 2, P.corde.z + 11)],
     [N + 8, (x, z) => [[376, 392], [420, 434], [556, 569]].some(([a, b]) => x >= a! && x < b! && (z < 7 || z < 24 && (x - a!) % 6 < 1.2 || z > 18 && z < 25 && (x - a! + 3) % 6 < 4.5))],
     [262, bois(342, 353, 12)], [200, bois(342, 352, 12)], [276, bois(343, 353, 12)],
