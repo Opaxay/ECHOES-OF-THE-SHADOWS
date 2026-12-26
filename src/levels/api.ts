@@ -212,6 +212,8 @@ export interface World {
    * Le coeur l'appelle déjà après une extinction, une chute dans le vide et le plein soleil.
    */
   recommencer(): void;
+  /** Un lieu qui a sa propre prise appelle `reprise.inscrit()` à l'instant où le joueur est pris : la mort est écrite, fermer le jeu n'y échappe pas. */
+  readonly reprise: { inscrit(): void };
   /** on est mort dans cette salle : init() met tout en place d'un coup et rend la main, sans rejouer une longue entrée */
   readonly revenu: boolean;
   snuff(by?: Watcher): void;               // mise à mort de la lanterne

@@ -93,10 +93,12 @@ export const SOLUTION: Record<string, Aide> = {
   },
   fonderie: (r, w, _input, libre) => {
     r.stow(); const a = (id: string) => w.watchers.find(v => v.id === id)!, reste = (x: number, y: number) => Math.hypot(w.player.pos.x - x, w.player.pos.y - y);
+    // repris, sa petite cloche a roulé à deux pas : il ne s'en va jamais sans elle
+    const sienne = () => { if (!w.player.hasHelmet && w.hotspots.some(h => h.id === 'casque')) { r.use('casque'); r.until(() => w.player.hasHelmet && !w.player.frozen, 10); } }; if (w.player.pos.x < 200 || w.flags.fonderie) sienne();
     /** au pas du marteau : il ne marche que pendant que le métal chante */
     const rythme = (x: number, y: number, s = 80) => { const fin = w.time + s; while (reste(x, y) > 6 && w.time < fin && !w.player.frozen) { const f = a('forgeron'); if (f.anim !== 'forge') { r.press('veil', true); r.until(() => f.anim === 'forge', 40); r.press('veil', false); } else if (f.animTime > .05 && f.animTime < 2.4) r.walkTo(x, y, { seconds: 2.8 - f.animTime, near: 4 }); else r.step(); } };
     if (!w.flags.fonderie) {
-      if (!w.player.bag.includes('habit') && !w.objects.some(o => o.model === 'habit' && o.pos.x > 560)) { rythme(240, 366); prend(r, w, 'habit'); r.stow(); rythme(470, 290); }
+      if (!w.player.bag.includes('habit') && !w.objects.some(o => o.model === 'habit' && o.pos.x > 560)) { rythme(240, 366); prend(r, w, 'habit'); r.stow(); rythme(290, 286); rythme(476, 284); }
       prend(r, w, 'seau', 'habit'); r.stow(); if (w.player.pos.x < 560) rythme(600, 262);
       const o = a('geant_o'); r.until(() => o.anim === 'dort_debout', 40); r.place('habit', 730, 170); r.place('seau', 730, 170, 0, 1); r.stow(); r.walkTo(730, 250); r.ring(); r.until(() => !!w.flags.fonderie, 45); libre(); r.until(() => w.checkpointId === 'ouverte', 30);
     }

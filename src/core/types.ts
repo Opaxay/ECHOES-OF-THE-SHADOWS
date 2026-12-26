@@ -93,6 +93,7 @@ export interface Light {
   intensity: number;       // 0 = éteinte
   flicker: number; /** sa force quand les flashs sont réduits, si elle éclate en jouant (l'enclume) */ douce?: number;         // 0..1
   castsShadow: boolean;
+  /** elle éclaire, et l'on ne voit pas de flamme : un reflet. Pour une lumière sans ombre */ sansHalo?: boolean;
 }
 /** Occulteurs analytiques du décor (piliers, blocs), en plus des voxels. Bas (z1 <= 24), ils servent aussi de table : on peut poser un objet dessus, sauf `noSupport`. */
 export type Occluder =

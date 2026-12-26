@@ -102,11 +102,12 @@ export function encoche(r: Regie): EchoScene {
         w.run((function* (): Script { yield* geste(lui, 'sonne_coiffe', 'sonne', () => { son('bell', PORTE.petit, .3, 1.6); }); lui.forme = petit(2, 'tete').forme; joue(lui, 'toise'); })());
         yield 1.3; maitre.lookAt = autre.lookAt = { x: PORTE.petit, z: 40 }; yield 1.9; son('helm_on', PORTE.petit, .3, 1.5); autre.lookAt = undefined; w.run((function* (): Script { yield* va(autre, PORTE.coupe); joue(autre, 'debout'); })()); yield 1.3;
         // la main d'abord. Il s'était mis sur la pointe des pieds
-        maitre.lookAt = { x: PORTE.petit, z: PORTE.z + 1 }; joue(maitre, 'main_tete'); yield 1.25; son('touch', PORTE.petit, .9, .8); yield .25;
+        // la musique descend d'un cran sous ce geste-là, et remonte avec le couteau : c'est la main qu'on doit entendre
+        maitre.lookAt = { x: PORTE.petit, z: PORTE.z + 1 }; joue(maitre, 'main_tete'); r.silence({ depth: .16, fade: .9, keep: ['touch', 'craie', 'watcher_step', 'corps'] }); yield 1.25; son('touch', PORTE.petit, .9, .8); yield .25;
         // puis le couteau, juste au-dessus des autres encoches
-        autre.lookAt = { x: PORTE.planche, z: PORTE.z - 3 }; joue(autre, 'entaille'); yield 1.12; son('craie', PORTE.planche, .6, .7); yield 3.7;
+        autre.lookAt = { x: PORTE.planche, z: PORTE.z - 3 }; joue(autre, 'entaille'); yield 1.12; r.silence(null, 2); son('craie', PORTE.planche, .6, .7); yield 3.7;
         yield* pendant(1.4, k => { for (const q of tous) q.alpha = 1 - k; });
-      } finally { for (const id of ['petit', 'maitre', 'autre']) w.removePuppet('encoche_' + id); w.camera.focus = null; r.musique('fonderie', 3); }
+      } finally { for (const id of ['petit', 'maitre', 'autre']) w.removePuppet('encoche_' + id); r.silence(null, 1.5); w.camera.focus = null; r.musique('fonderie', 3); }
     },
   };
 }

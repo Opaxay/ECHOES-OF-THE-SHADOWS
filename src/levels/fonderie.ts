@@ -149,6 +149,17 @@ export default function fonderie(): Level {
 
   /** Le souvenir de la porte se joue sur le mur juste derrière lui : le vrai s'efface devant, et revient à la même place, dans la même pose. */
   const effacer = () => { const k = devant(w.player.pos) ? w.echoAmount : 0; ouest.alpha = 1 - .94 * k; est.alpha = 1 - .6 * k; };
+  /**
+   * UN BRUIT EST UNE LAMPE, et ici on le voit. Le coup de cloche éclaire la porte de l'endroit même où il a sonné, le temps que la main cherche : ce qui l'arrête laisse au mur la forme noire que le géant touchera, à côté des encoches.
+   * C'est la même ombre que celle qu'il entend (`findShape`, `sound`) : même point de départ, même mur. Elle monte sans éclat, et s'en va avec lui.
+   */
+  const lueur = { k: 0, reste: 0 };
+  function luire(dt: number) {
+    const l = w.lights.find(q => q.id === 'bruit'), b = w.sons.bell; if (!l) return; lueur.reste -= dt;
+    if (b && b.age < .1 && etape !== 'chasse' && devant(b.pos)) { if (loin(l.pos, b.pos) > 3) lueur.k *= .35; l.pos = { ...b.pos }; lueur.reste = 3; }
+    const oui = !w.inEcho && lueur.reste > 0 || etape === 'epreuve' || (etape === 'ouverte' && occupe && porte.k < .02); if (etape === 'geste' && lueur.reste > 0) lueur.reste = Math.max(lueur.reste, .3);
+    lueur.k += borne(+oui - lueur.k, -dt / 1.6, dt / .3); l.intensity = .68 * lueur.k * (1 - w.echoAmount);
+  }
   /** Le cadre se pose sur la marche, l'anneau et la planche tant que la main cherche ; s'il s'écarte, il reste à l'image. */
   let cadree = false;
   function cadrer() {
@@ -242,7 +253,7 @@ export default function fonderie(): Level {
 
   // ───── être pris ─────
   /** La forge recommence entière, à son entrée. */
-  function* prendre(v: Watcher): Script { yield* avaler(w, v, w.revenu); w.recommencer(); }
+  function* prendre(v: Watcher): Script { w.reprise.inscrit(); yield* avaler(w, v, w.revenu); w.recommencer(); }
 
   // ───── les gouttes, la poche ─────
   function goutter(dt: number) {
@@ -258,7 +269,7 @@ export default function fonderie(): Level {
     if (balance.s) balance.s.frame = balance.images![i]!;
   }
   /** Les feux d'aujourd'hui : baissés par un souvenir, ravivés près de la porte quand quelqu'un s'y penche. */
-  function feu(k = jour) { jour = k; if (forge) forge.sourdine = k; for (const l of w.lights) { const q = feux.get(l.id); if (!q || l.id === 'enclume') continue; const plus = l.id === 'braise2' || l.id === 'braise3' ? tirage.k : 0; l.intensity = q.i * jour * (1 + .45 * plus); l.radius = q.r * (1 + .4 * plus); } }
+  function feu(k = jour) { jour = k; if (forge) forge.sourdine = k; for (const l of w.lights) { const q = feux.get(l.id); if (!q || l.id === 'enclume' || l.id === 'bruit') continue; const plus = l.id === 'braise2' || l.id === 'braise3' ? tirage.k : 0; l.intensity = q.i * jour * (1 + .45 * plus + (l.id === 'seuil' ? .5 * tirage.k : 0)); l.radius = q.r * (1 + .4 * plus); } }
 
   const regie: Regie = { feux: k => feu(k), musique: (id, f) => jouer(id, f), silence: (q, back) => { w.audio.hush?.(q, back); } };
   /** Un coup sonné là réveille un souvenir. Celui de la porte ne se joue qu'une fois : après, c'est le géant lui-même qui refait le geste. */
@@ -288,7 +299,7 @@ export default function fonderie(): Level {
       if (occupe && p.frozen && p.anim === null && !w.inEcho && w.input.pressed('lantern')) p.helmet = !p.helmet;
       if (occupe && !appui && w.input.pressed('use')) encore = true; appui = false;
       if (Math.abs(tirage.k - tirage.vers) > .001) { tirage.k += borne(tirage.vers - tirage.k, -dt / 2.2, dt / 2.2); feu(); }
-      goutter(dt); balancer(dt); lire(); veiller(dt); tenir(dt); forge.update(dt); saluerCorbeau(); cadrer(); effacer(); nuit.update(w, dt, undefined, cape.fondu); if (!occupe && etape !== 'ouverte' && etape !== 'epreuve') cape.update(tous());
+      goutter(dt); balancer(dt); lire(); veiller(dt); tenir(dt); luire(dt); forge.update(dt); saluerCorbeau(); cadrer(); effacer(); nuit.update(w, dt, undefined, cape.fondu); if (!occupe && etape !== 'ouverte' && etape !== 'epreuve') cape.update(tous());
       porte.image?.ouvrir(porte.k); cloche.update(dt);
       if (etape === 'tient' && !occupe && !w.flags.fonderie_porte && p.pos.x > 640 && geants().every(v => v.state === 'dort')) { w.flags.fonderie_porte = 1; reprise('porte'); }
       if (!sorti && porte.k >= 1 && !occupe && !cloche.oubliee(p.pos.y < G.wallY + 12 && Math.abs(p.pos.x - P.cx) < P.course) && p.pos.y < G.wallY + 1 && Math.abs(p.pos.x - P.cx) < P.course) { sorti = true; w.run(sortir()); }

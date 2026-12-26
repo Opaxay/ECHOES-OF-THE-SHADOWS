@@ -59,7 +59,7 @@ void main() {
     air += u_lc[i].rgb * a * a * mix(.35, 1., sh);
     vec2 s = vec2(u_lp[i].x, u_lp[i].y - u_lp[i].z) - vec2(r) - .5; float h = length(s), front = kind == VOID || P.y < u_lp[i].y + 1. ? 1. : .35;
     if (kind == CLOTH && P.y > u_lp[i].y) front = .55;
-    halo += u_lc[i].rgb * front * (exp(-h * h / 26.) * .55 + exp(-h / 15.) * .20 + .05 * max(0., 1. - h / (u_lp[i].w * .8)));
+    if (u_lc[i].a >= 0.) halo += u_lc[i].rgb * front * (exp(-h * h / 26.) * .55 + exp(-h / 15.) * .20 + .05 * max(0., 1. - h / (u_lp[i].w * .8)));
   }
   if (u_fogAmt > 0. && kind != VOID) {
     // la brume va par paliers : le bruit, cher, n'est calculé que là où il peut en faire changer

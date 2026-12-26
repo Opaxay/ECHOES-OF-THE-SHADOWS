@@ -132,6 +132,10 @@ export const FONDERIE: RoomDef = {
     // devant la gueule et un peu bas dans l'aire : la rangée des chapes est prise de biais, aucune ne cache la suivante
     // la barre sur l'enclume : elle éclate à chaque coup (fonderie.forge.ts)
     { id: 'enclume', pos: { x: G.enclume.x + 1, y: G.enclume.y + 3, z: G.enclume.h + 7 }, radius: 150, color: [1, .6, .26], intensity: .42, flicker: .2, castsShadow: true },
+    // les deux géants font écran aux braises : sans ce rappel, la marche, les encoches et la main qui les suit restaient dans leur ombre
+    { id: 'seuil', pos: { x: G.marche.place + 4, y: 226, z: 62 }, radius: 150, color: [1, .64, .36], intensity: .34, flicker: .3, castsShadow: false, sansHalo: true },
+    // la cloche qu'on sonne devant la porte : un bruit est une lampe, et l'ombre qu'il laisse au mur se voit (fonderie.ts, `luire`)
+    { id: 'bruit', pos: { x: G.marche.place, y: 250, z: OREILLE }, radius: 210, color: [1, .84, .58], intensity: 0, flicker: .1, castsShadow: true },
     { id: 'four', pos: { x: G.four.gueule.x + 6, y: G.four.y1 + 40, z: 40 }, radius: 300, color: [1, .5, .18], intensity: 1.15, flicker: .45, castsShadow: true },
   ],
   spawn: {
@@ -150,7 +154,7 @@ export const FONDERIE: RoomDef = {
   frames: [
     // toute la porte à la fois, tant qu'on est devant ; puis le bas-relief et ce qui goutte devant lui
     { id: 'porte', rect: { x: 632, y: 130, w: 330, h: 158 }, focus: { x: CX, y: 146 }, seconds: 1.8 },
-    { id: 'relief', rect: { x: 408, y: 130, w: 160, h: 152 }, focus: { y: 152 } },
+    { id: 'relief', rect: { x: 408, y: 130, w: 160, h: 146 }, focus: { y: 156 } },
   ],
   drips: [{ x: 700, y: 420, z: 220 }, { x: 206, y: 440, z: 200 }, { x: 1036, y: 260, z: 200 }],
   motes: 30,

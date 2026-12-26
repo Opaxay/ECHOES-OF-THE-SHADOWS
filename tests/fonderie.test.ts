@@ -96,6 +96,14 @@ describe('la fonderie', { timeout: 120_000 }, () => {
     for (let k = 0; k < 3 && !gone.length; k++) { if (w.flags.fonderie !== -1) { repris(); encore(); } r.press('veil', true); r.wait(12); r.press('veil', false); /* sans un geste sous la cape : ils viennent, touchent, et repartent */ r.until(() => geants().every(v => Math.abs(v.pos.x - G.porte.cx) > 120), 20); r.walkTo(740, 268, { veiled: true, seconds: 40 }); r.walkTo(806, 172, { veiled: true, seconds: 40 }); r.walkTo(798, 140, { seconds: 4 }); r.wait(3); r.until(() => !w.player.frozen || gone.length > 0, 10); } expect(gone).toEqual(['lampes']);
   });
 
+  it('fermer le jeu pendant la prise n\'y échappe pas : la partie rouvre au début de la salle, chaque chose à sa place', () => {
+    // au travail, par le forgeron : la petite robe déjà ramassée retourne au pied du soufflet
+    const { w, r, saves, pietiner, obj } = start('start', { bag: [] }); w.hero.teleport({ x: 240, y: 366 }); r.wait(.3); expect(r.pick('habit')).toBe(true); w.hero.teleport({ x: 250, y: 200 }); r.wait(.3); expect(pietiner(40)).toBe(true); r.step(); expect(w.watchers.some(v => v.anim === 'avale' && v.animTime > .3)).toBe(false); expect(obj('habit')).toBeUndefined();
+    const d = saves.at(-1)!; expect(d).toMatchObject({ level: 'fonderie', checkpoint: 'start', bag: [], salle: { checkpoint: 'start', morts: 1 } }); const b = start(d.checkpoint, d); b.r.wait(3); expect(b.w.player.frozen).toBe(false); expect(b.w.player.bag).not.toContain('habit'); expect(b.w.objects.filter(q => q.model === 'habit' || q.model === 'seau')).toHaveLength(2); const n = saves.length; expect(r.until(() => w.revenu, 14)).toBe(true); expect(saves[n]!.salle!.morts).toBe(1);
+    // et pendant la chasse
+    const c = start('chasse', { flags: { ...VU, fonderie: -1 } }); c.r.wait(1); c.w.hero.teleport({ x: c.o.pos.x + 40, y: c.o.pos.y + 34 }); expect(c.pietiner(60)).toBe(true); c.r.step(); const e = c.saves.at(-1)!; expect(e).toMatchObject({ checkpoint: 'chasse', flags: { fonderie: -1 }, salle: { morts: 1 } }); const f = start(e.checkpoint, e); f.r.wait(1); expect(f.w.player.frozen).toBe(false); expect([f.o, f.e].every(v => v.state === 'ronde')).toBe(true);
+  });
+
   it('la cape : la même règle qu\'au dortoir, porte fermée ou pendant la chasse', () => {
     for (const bouge of [false, true]) {
       // réveillé par une course à ses pieds, il vient ; voilé sans un geste, on n'est plus là
