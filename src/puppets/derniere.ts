@@ -120,7 +120,7 @@ function mainVide(pl: Plume, m: P, a: number, o: number, s: number) {
 }
 
 export const derniere: Personnage<Corps> = {
-  base, anims, hauteur: 33, expire: true,
+  base, anims, hauteur: 33, encre: 0.5, expire: true,
   tremble: { mx: 0.3, my: 0.3, hr: 0.8, mo: 0.06 },
   liens: { natte: { n: 3, l: 2.7, a: 172, suit: 0.15, courbe: 3, hz: 1.1, z: 0.25 } },
   // elle ne tourne pas la tête : on l'entendrait. Ce sont les yeux qui suivent, et un tout petit peu le reste

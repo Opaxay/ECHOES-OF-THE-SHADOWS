@@ -188,7 +188,7 @@ const GENS: Gens[] = [
 ];
 
 export const voisin: Personnage<Voisin> = {
-  base, anims, hauteur: 48, tremble: { px: 0.5, pen: 0.9, yaw: 0.07, roll: 1.6, pitch: 0.1, dx: 0.5, dy: 0.5 },
+  base, anims, hauteur: 48, encre: 0.9, tremble: { px: 0.5, pen: 0.9, yaw: 0.07, roll: 1.6, pitch: 0.1, dx: 0.5, dy: 0.5 },
   liens: { panier: { n: 1, l: 5, a: 180, suit: 0, hz: 1.5, z: 0.16 }, battant: { n: 1, l: 7.6, a: 180, suit: 0.3, hz: 3, z: 0.08 }, pan: { n: 2, l: 2, a: 180, suit: 0, hz: 2.4, z: 0.32 }, suite: { n: 1, l: 6, a: 0, suit: 1, hz: 1.1, z: 0.8 } },
   // la tête est de face : elle tourne vers la cible, elle ne se retourne pas. Le doigt, lui, prend le bras qui est du bon côté.
   regarder(q, cible, tete, k) {
@@ -252,9 +252,9 @@ function peindre(pl: Plume, s: Voisin, i: Instant) {
   };
   // sous le menton ou sur les yeux, les mains passent devant le visage
   const devant = s.yeux > 0.15; if (!devant) { bras(true); bras(false); } coiffe(s.t, gens.tete); if (devant) { bras(true); bras(false); if (s.t2) petites(pl, s.t2, s.yeux); }
-  if (i.laisse) panier(pl, i.laisse, 0, 1); else if (q.panier! > 0.02) { const b = i.c.panier!.pts[1]!; panier(pl, s.anse, angle(b, s.anse) * lisse(ANSE, ANSE + 5, s.anse.v), q.panier!); }
-  if (q.clochette! > 0.02) clochette(pl, s, q.ca!, q.clochette!); if (q.planche! > 0.02) planche(pl, s.mg, q.pa!, q.planche!);
-  gens.devant?.(pl, s); if (s.lampe) lampeHuile(pl, s.lampe, s.feu, i.t);
+  const l = i.laisse, h = s.lampe; if (l) pl.raide(() => panier(pl, l, 0, 1)); else if (q.panier! > 0.02) { const b = i.c.panier!.pts[1]!; pl.raide(() => panier(pl, s.anse, angle(b, s.anse) * lisse(ANSE, ANSE + 5, s.anse.v), q.panier!)); }
+  if (q.clochette! > 0.02) pl.raide(() => clochette(pl, s, q.ca!, q.clochette!)); if (q.planche! > 0.02) pl.raide(() => planche(pl, s.mg, q.pa!, q.planche!));
+  gens.devant?.(pl, s); if (h) pl.raide(() => lampeHuile(pl, h, s.feu, i.t));
 }
 /** Une main à plat sur les yeux, doigts vers le front (`travers` : en travers du visage, le poignet du côté du coude). Le jour passe entre les deux mains et entre les doigts. */
 function paume(pl: Plume, o: P, coude: P, s: number, k: number, travers: boolean) {

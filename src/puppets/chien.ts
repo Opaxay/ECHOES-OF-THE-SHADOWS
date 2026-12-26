@@ -312,7 +312,7 @@ function poils(pl: Plume, s: Chien, k: number, t: number, arc: number) {
 }
 
 export const chien: Personnage<Chien> = {
-  hauteur: 18, base, anims,
+  hauteur: 18, base, anims, encre: 0.5,
   liens: { queue: { n: 5, l: 2.5, a: -90, suit: 0.3, hz: 2.6, z: 0.3, poids: 0.12 }, oreille: { n: 2, l: 1.9, a: 0, suit: 1, courbe: -6, hz: 5.5, z: 0.3 }, cassee: { n: 2, l: 1.8, a: 0, suit: 1, courbe: 110, hz: 5, z: 0.26 } },
   tremble: { px: 0.35, py: 0.4, hy: 0.4, cou: 3, tete: 3, a1x: 0.2 },
   regarder(q, cible, tete, k, dos) {

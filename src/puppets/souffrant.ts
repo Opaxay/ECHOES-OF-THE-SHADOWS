@@ -104,7 +104,7 @@ function tete(pl: Plume, c: Corps, i: Instant) {
 }
 
 const corps = humain({
-  hauteur: 46, base, anims, gabarit,
+  hauteur: 46, base, anims, gabarit, encre: 0.8,
   liens: { barbe: { n: 2, l: 2.6, a: 172, suit: 1, courbe: 6, hz: 2.6, z: 0.3 }, couverture: { n: 1, l: 8, a: 180, suit: 0, hz: 1.4, z: 0.35 } },
   attaches: c => ({ barbe: { o: dans(c.crane, c.hoche, 1, -3), parent: c.hoche }, couverture: { o: c.ge1 } }),
   preparer(q, i) { // sa main posée sur la poitrine monte et descend avec elle

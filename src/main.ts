@@ -35,7 +35,7 @@ class Game {
   readonly input = createInput(); readonly renderer = createRenderer(); audio!: AudioEngine; ui!: UI; world!: GameWorld;
   private acc = 0; private last = 0; private idle = 0; private dark = false;
   /** épisode qui suit le carton de fin */
-  private next: Episode | null = null;
+  private next: Episode | null = null; /** ce qu'il emporte s'il commence une partie, au lieu de la progression en cours */ private neuf: Progress | null = null;
   /** départ d'un chapitre ouvert depuis le titre : l'enregistrer effacerait la partie en cours pour rien */
   private visit: Episode | null = null;
 
@@ -67,8 +67,8 @@ class Game {
     this.ui.openTitle({ canContinue: d !== null, chapters: EPISODES.map((_, i) => i <= far), enRoute: EPISODES.map((_, i) => chapitre(i, 'ici') !== null) }); this.phase = 'title';
   }
   private async start(d: SaveData | null) {
-    if (!d) clearGame(); else d = this.entier(d); this.visit = null;
-    await this.open(d?.level ?? 'puits', d?.checkpoint ?? 'start', d ?? blank());
+    this.visit = null; if (d) { d = this.entier(d); await this.open(d.level, d.checkpoint, d); return; }
+    clearGame(); this.phase = 'load'; await lateChars(); this.next = EPISODES[0]!; this.neuf = blank(); this.derriere(this.next); this.ui.endCard({ episode: 0, next: true }); this.phase = 'play'; // le premier passage, puis le premier lieu
   }
   /** Une partie commencée au milieu du jeu, du temps où un chapitre s'ouvrait sur un livre vide, retrouve les pages d'avant. */
   private entier(d: SaveData): SaveData { const n = episodeOf(d.level); return n && !chapitre(n, 'depart') ? { ...d, journal: completer(n, d.journal) } : d; }
@@ -87,9 +87,11 @@ class Game {
   private end(next?: Episode, soleil?: Vec2) {
     this.next = next && opened(next.level) ? next : null; const n = this.next;
     garder(episodeOf(this.world.level.id), 'ici', null); // fini : le rouvrir, c'est le rejouer
-    if (n) { this.save({ version: 1, ...n, ...this.world.progress() }); loadLevel(n.level).then(l => this.renderer.loadRoom(l.room.art)).catch(() => { /* open() réessaiera, et le dira */ }); } // le décor se charge derrière le carton : le noir sera court
+    if (n) { this.save({ version: 1, ...n, ...this.world.progress() }); this.derriere(n); } this.world.quiet();
     this.ui.endCard({ episode: episodeOf(this.world.level.id) + 1, next: n !== null, soleil });
   }
+  /** Le décor du chapitre se charge pendant son passage : le noir sera court. */
+  private derriere(n: Episode) { loadLevel(n.level).then(l => this.renderer.loadRoom(l.room.art)).catch(() => { /* open() réessaiera, et le dira */ }); }
   /** Lieu chargé d'avance, où l'on passera sans noir. Un seul : la carte graphique garde deux salles, celle qu'on voit et celle-là. */
   private early: { id: LevelId; level: Level | null } | null = null; private loading: Promise<unknown> = Promise.resolve();
   private prepare(id: LevelId, checkpoint: string) {
@@ -123,7 +125,7 @@ class Game {
     const { input, ui, world } = this; input.update();
     if (this.phase === 'title') { const c = ui.updateTitle(DT); if (c === 'new') void this.start(null); else if (c === 'continue') void this.start(loadGame()); else if (c === 'quit') window.close(); else if (c) void this.chapter(c.chapter, c.enRoute); return; }
     if (this.phase !== 'play') return;
-    const c = ui.update(DT); if (c === 'title') { void this.title(); return; } if (c === 'next') { void this.open(this.next!.level, this.next!.checkpoint); return; }
+    const c = ui.update(DT); if (c === 'title') { void this.title(); return; } if (c === 'next') { const k = this.neuf; this.neuf = null; void this.open(this.next!.level, this.next!.checkpoint, k ?? undefined); return; }
     // un lieu ouvert directement (essais) laisse le titre ouvert derrière lui : il ne fige rien
     if (ui.blocking && ui.screen !== 'title') { world.forget(); return; }
     // Échap fait d'abord sortir d'un souvenir, puis range l'objet en main ; la pause vient à l'appui suivant
@@ -135,8 +137,8 @@ class Game {
   draw(alpha = 1) {
     const { ui, world } = this;
     if (this.phase === 'title') { const s = ui.titleScene(); if (s) this.renderer.render(s); ui.drawTitle(); return; }
-    if (this.phase !== 'play') return;
-    const s = world.scene(alpha), o = ui.options; if (o.reduceShake) { s.post.shake = s.post.jolt = 0; calmer(s.post); } if (o.reduceFlash) { s.post.flash = 0; calmer(s.post); s.lights = s.lights.map(l => ({ ...l, flicker: l.flicker * .25 })); if (s.sonar) s.sonar.soft = true; }
+    if (this.phase !== 'play') return; if (ui.screen === 'end' && ui.couvre) { ui.drawHud(null); return; } // un passage : le monde d'avant est parti, celui d'après n'est pas là
+    const s = world.scene(alpha), o = ui.options; if (o.reduceShake) { s.post.shake = s.post.jolt = 0; calmer(s.post); } if (o.reduceFlash) { s.post.flash = 0; calmer(s.post); for (const b of s.belief) b.eclat = 0; s.lights = s.lights.map(l => ({ ...l, flicker: l.flicker * .25 })); if (s.sonar) s.sonar.soft = true; }
     if (!ui.couvre) this.renderer.render(s); ui.drawHud(world, s.cam);
   }
   private frame = (t: number) => {

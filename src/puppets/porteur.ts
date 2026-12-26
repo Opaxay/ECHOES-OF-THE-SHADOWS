@@ -68,7 +68,7 @@ interface Corps { b(x: number, y: number): P; h(x: number, y: number): P; O: P; 
 const OS = [11.8, 11.4] as const;
 
 export const porteur: Personnage<Corps> = {
-  base, anims, hauteur: 59, tremble: { roll: 1, tx: 0.2, bust: 0.3 },
+  base, anims, hauteur: 59, encre: 0.8, tremble: { roll: 1, tx: 0.2, bust: 0.3 },
   liens: { veste: { n: 1, l: 9, a: 180, suit: 0.4, hz: 1.5, z: 0.34 } },
   regarder(q, cible, o, k) { if (q.yo! < 0.5) return; const du = cible.u - o.u, x = borne(du / 40, -1, 1); q.yaw = mel(q.yaw!, x, k); q.roll = mel(q.roll!, borne((cible.v - o.v) / 60, -0.6, 1) * -8 * x, k * 0.8); q.bust = q.bust! + k * x * 1.4; },
   poser(i) {

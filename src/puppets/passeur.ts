@@ -411,7 +411,7 @@ function petitManteau(pl: Plume, c: Corps, i: Instant) {
 }
 
 export const passeur = humain({
-  hauteur: 37, base, anims, gabarit,
+  hauteur: 37, base, anims, gabarit, encre: 0.9,
   liens: {
     ourlet: { n: 1, l: 13, a: 180, suit: 0, hz: 1.7, z: 0.4 }, pointe: { n: 1, l: 4.4, a: -90, suit: 1, hz: 3, z: 0.24 }, pend: { n: 1, l: 13, a: 180, suit: 0, hz: 1.15, z: 0.13 },
     linge: { n: 1, l: 8, a: 180, suit: 0, hz: 1.5, z: 0.25 }, queue: { n: 7, l: 3, a: 200, suit: 0, courbe: -5, hz: 1.5, z: 0.24 },
