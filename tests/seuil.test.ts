@@ -129,7 +129,7 @@ describe('dehors', { timeout: 60_000 }, () => {
   });
   it('les deux façons d\'y arriver finissent une seule fois, même en revenant sur ses pas', () => {
     for (const issue of [1, -1]) {
-      const { r, son, log } = start(dehors(), 'porte', ['seau'], { seuil: issue }); expect(son.tu?.depth).toBeGreaterThan(.5); expect(son.tu?.depth, 'presque rien, mais jamais le néant').toBeLessThan(1); r.wait(4.5); expect(son.tu).toBeNull(); expect(son.fins).toBe(0);
+      const { r, son, log } = start(dehors(), 'porte', ['seau'], { seuil: issue }); expect(son.tu?.depth).toBeGreaterThan(.3); expect(son.tu?.depth, 'presque rien, mais jamais le néant').toBeLessThan(.6); r.wait(4.5); expect(son.tu).toBeNull(); expect(son.fins).toBe(0);
       r.walkTo(700, 236, { near: 6, seconds: 60 }); r.walkTo(120, 240, { near: 6, seconds: 60 }); r.walkTo(990, 234, { near: 6, seconds: 90 }); r.wait(20); expect(son.fins).toBe(1); expect(log.filter(s => s === 'crow').length).toBe(1);
     }
   });
