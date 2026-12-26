@@ -4,6 +4,7 @@ import type { ItemId, SaveData, Silence } from '../src/core/types';
 import { MODELS } from '../src/art/models/index';
 import { createInput } from '../src/input/input';
 import dehors from '../src/levels/dehors';
+import { OBJETS } from '../src/world/traces';
 import seuil from '../src/levels/seuil';
 import type { Level } from '../src/levels/api';
 import { createWorld } from '../src/world/index';
@@ -82,9 +83,26 @@ describe('le seuil', { timeout: 60_000 }, () => {
     const { w, r, mere } = start(seuil(), 'start', []); r.walkTo(640, 200); const leve = () => { for (let k = 0; k < 2; k++) { r.hold('raise', 20); r.wait(.35); } }, vu = () => r.until(() => mere() === 'tourne_tete' && !!w.puppets.get('mere')!.lookAt, 3);
     r.wait(6); leve(); expect(vu()).toBe(true); expect(r.until(() => mere() === 'tient_porte', 12)).toBe(true); r.wait(3); leve(); r.wait(.6); expect(w.puppets.get('mere')!.eyes).toBeLessThan(.8);
   });
-  it('l\'oiseau emporte le paquet avant qu\'on reprenne la main', () => {
-    const p = start(seuil(), 'start', ['manteau', 'balle'], ferme), { w, r } = p; p.pose('manteau'); p.pose('balle'); r.putLantern(716, 252); r.wait(8); p.frappe(); expect(w.flags.seuil).toBe(1);
-    expect(r.until(() => w.crowAt?.carrying === 'manteau', 60)).toBe(true); expect(w.player.frozen).toBe(true); expect(w.objects.some(o => o.model === 'manteau' || o.model === 'balle')).toBe(false); expect(p.libre()).toBe(true); expect(r.until(() => !w.crowAt, 8), 'chargé, il s\'envole lentement, mais il s\'en va').toBe(true); expect(w.kept('manteau')).toBe(false);
+  it('l\'oiseau part avec le manteau seul, avant qu\'on reprenne la main ; le reste tombe et ne sert plus à rien', () => {
+    for (const tete of ['balle', 'pot'] as const) {
+      const p = start(seuil(), 'start', ['manteau', 'balle', 'pot'], ferme), { w, r, log } = p; p.pose('manteau'); p.pose(tete, PORTE, tete === 'pot' ? 4 : 0); r.putLantern(716, 252); r.wait(8); p.frappe(); expect(w.flags.seuil, tete).toBe(1); const elle = () => w.objects.find(o => o.model === tete)!;
+      expect(r.until(() => w.crowAt?.carrying === 'manteau', 60)).toBe(true); expect(w.player.frozen).toBe(true); expect(w.objects.some(o => o.model === 'manteau')).toBe(false);
+      // elle quitte le sol avec l'étoffe, retombe, rebondit une seule fois
+      const n = log.length; let haut = 0, rebonds = 0, avant = 0, tombe = false; for (let k = 0; k < 200; k++) { r.wait(1 / 60); const z = elle().pos.z; haut = Math.max(haut, z); if (z > avant && tombe) rebonds++; tombe = z < avant; avant = z; } expect(haut).toBeGreaterThan(9); expect(rebonds).toBe(1); expect(log.slice(n).filter(l => l === 'item_drop')).toHaveLength(2);
+      expect(p.libre()).toBe(true); expect(r.until(() => !w.crowAt, 8), 'chargé, il s\'envole lentement, mais il s\'en va').toBe(true); expect(w.kept('manteau')).toBe(false);
+      const la = { ...elle().pos }; expect(la.z).toBe(0); expect(elle().visible).toBe(true); expect(w.pickable(elle())).toBe(false); expect(r.pick(tete)).toBe(false); expect(la.x).toBeGreaterThan(740);
+      // la partie reprise la retrouve au même endroit, une seule fois ; la porte reste libre
+      const q = start(seuil(), 'ouverte', [], { ...p.saves.at(-1)!.flags }), chez = q.w.objects.filter(o => o.model === tete); expect(chez).toHaveLength(1); expect(chez[0]!.pos).toEqual(la); expect(chez[0]!.yaw).toBe(elle().yaw); expect(q.w.pickable(chez[0]!)).toBe(false);
+      for (const s of [p, q]) { s.sort(); expect(s.gone).toEqual(['dehors:porte']); const t = s.w.traces.data.reste_seuil!, i = OBJETS.indexOf(tete); expect([...Array(t.length / 6).keys()].filter(k => t[k * 6] === i).map(k => t.slice(k * 6 + 1, k * 6 + 4))).toEqual([[la.x, la.y, 0]]); }
+    }
+  });
+  it('le manteau debout, ou seul : ce qui était dessus tombe à côté, et rien ne tombe de rien', () => {
+    const p = start(seuil(), 'start', ['manteau'], ferme), { w, r } = p; r.use('trophee'); r.wait(2); expect(r.pick('bois_cerf')).toBe(true); p.pose('manteau', { x: 716, y: 196 }); p.pose('bois_cerf', { x: 716, y: 196 }); r.putLantern(716, 236);
+    expect(r.until(() => !!w.flags.seuil_fuite, 14)).toBe(true); expect(r.until(() => w.crowAt?.carrying === 'manteau', 20)).toBe(true); expect(r.until(() => !w.crowAt, 12)).toBe(true); expect(p.libre()).toBe(true); r.wait(1);
+    const o = w.objects.find(q => q.model === 'bois_cerf')!; expect(o.visible).toBe(true); expect(o.pos.z).toBe(0); expect(w.pickable(o)).toBe(false); expect(w.flags.seuil_paquet).toBe(1);
+    const q = start(seuil(), 'fuite', [], { ...w.flags }), la = q.w.objects.filter(x => x.model === 'bois_cerf'); expect(la).toHaveLength(1); expect(la[0]!.pos).toEqual(o.pos);
+    // resté dans le sac, ou posé loin de là : l'oiseau le prend quand même, et rien d'autre ne bouge
+    const s = start(seuil(), 'start', ['manteau', 'seau'], ferme); s.pose('seau', { x: 658, y: 206 }, 8, 1); const la0 = { ...s.w.objects.find(x => x.model === 'seau')!.pos }; s.r.putLantern(662, 238); expect(s.r.until(() => !!s.w.flags.seuil_fuite, 14)).toBe(true); expect(s.r.until(() => s.w.crowAt?.carrying === 'manteau', 20)).toBe(true); expect(s.w.flags.seuil_tete).toBeUndefined(); expect(s.w.objects.find(x => x.model === 'seau')!.pos).toEqual(la0);
   });
   it('le petit tas de la niche : un cri au loin, une seule fois, à une seule place', () => {
     const { w, r, log } = start(seuil(), 'start', []), cris = () => log.filter(l => l === 'crow').length; expect(w.objects.some(o => o.model === 'tas_niche' && !w.pickable(o))).toBe(true);
@@ -111,7 +129,7 @@ describe('dehors', { timeout: 60_000 }, () => {
   });
   it('les deux façons d\'y arriver finissent une seule fois, même en revenant sur ses pas', () => {
     for (const issue of [1, -1]) {
-      const { r, son, log } = start(dehors(), 'porte', ['seau'], { seuil: issue }); expect(son.tu?.depth).toBe(1); r.wait(4.5); expect(son.tu).toBeNull(); expect(son.fins).toBe(0);
+      const { r, son, log } = start(dehors(), 'porte', ['seau'], { seuil: issue }); expect(son.tu?.depth).toBeGreaterThan(.5); expect(son.tu?.depth, 'presque rien, mais jamais le néant').toBeLessThan(1); r.wait(4.5); expect(son.tu).toBeNull(); expect(son.fins).toBe(0);
       r.walkTo(700, 236, { near: 6, seconds: 60 }); r.walkTo(120, 240, { near: 6, seconds: 60 }); r.walkTo(990, 234, { near: 6, seconds: 90 }); r.wait(20); expect(son.fins).toBe(1); expect(log.filter(s => s === 'crow').length).toBe(1);
     }
   });
