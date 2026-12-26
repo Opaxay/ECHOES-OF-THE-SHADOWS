@@ -65,7 +65,7 @@ export class Chambre {
   }
   private *prendre(): Script {
     const p = this.w.player; this.o.tient(true); p.vel.x = p.vel.y = 0; if (this.traversin === 'grand') yield* this.aller(PLACE.grand, 'n'); else p.facing = Math.abs(this.ou.x - p.pos.x) > Math.abs(this.ou.y - p.pos.y) ? (this.ou.x > p.pos.x ? 'e' : 'w') : this.ou.y > p.pos.y ? 's' : 'n';
-    p.anim = this.traversin === 'grand' ? 'pick_haut' : 'pick'; yield this.traversin === 'grand' ? .64 : .34; this.traversin = 'bras'; this.son('sheet_off', p.pos, .5, .9); yield .3; p.charge = true; p.anim = null; this.o.tient(false);
+    const haut = this.traversin === 'grand'; p.anim = haut ? 'pick_haut' : 'pick'; yield haut ? .64 : .34; this.traversin = 'bras'; this.son('sheet_off', p.pos, .5, .9); yield .3; p.charge = true; p.anim = null; this.o.tient(false);
   }
   /** Sous la couverture, tirée comme on peut, d'une main : elle garde la bosse. La remonter jusqu'au menton, ce n'est pas à nous de le faire. */
   private *remplir(): Script {

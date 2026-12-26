@@ -34,7 +34,7 @@ const OMBRE_B = { dx: (D.y - P.panneaux.y) * SOLEIL.x / SOLEIL.y, z: (D.y - P.pa
 const HAUBAN = [P.mat.x + 5 - P.taquet.x, P.taquet.y - 9 - (P.mat.y - D.z1)] as const;
 /** La toile est amarrée au mât par deux bouts : leurs hauteurs, leur longueur, px. Elle tombée, ils pendent le long du bois. */
 const AMARRES = { z: [112, 26], long: P.mat.x - 3 - D.x1 } as const;
-const FLAIR = 130, CADRE = { x: 500, y: 165 }, SOUVIENT = 2.8;
+const FLAIR = 130, /** tant qu'on n'a pas quitté l'entrée, sa ronde s'arrête avant de sentir la flamme de celui qui ne fait que regarder */ SEUIL = { x: 72, ronde: 186 }, CADRE = { x: 500, y: 165 }, SOUVIENT = 2.8;
 /** L'enseigne au vent, et la distance de son milieu au mur qui la porte. */
 const E = P.enseigne, AU_MUR = E.x - P.ouest.x1;
 /** Une ombre de plus en plus humaine, en part de ce qu'il faudrait pour qu'elle y croie : à partir d'où elle lève la tête, puis vient à la vitre. */
@@ -408,7 +408,7 @@ export default function cour(): Level {
         const e = D.x0 + (D.x1 - D.x0) / LES.length; w.setScreen('grand_drap', { ...D }); les = LES.map(([g, c], i) => { const x0 = Math.round(D.x0 + i * (e - D.x0)), x1 = Math.round(D.x0 + (i + 1) * (e - D.x0)); return dessine({ ...hang({ ...D, x0, x1: Math.min(D.x1, x1 + 3) }, g), tint: [...c] as RGB }); }); toiles = les.map(s => s.frame);
         lui = w.puppet('lui', { kind: 'fils', x: bx + OMBRE.dx, z: OMBRE.z, screenId: 'grand_drap', anim: 'fige', facing: 1, eyes: 0 });
       }
-      const r0 = S.ronde0!, r1 = S.ronde1!; w.watchers.push({ id: 'ruelle', pos: { ...(point === 'start' ? r1 : r0) }, facing: -1, state: 'ronde', path: [{ ...r0 }, { ...r1 }], speed: 26, hearing: 100, heat: FLAIR, target: null, anim: 'idle', animTime: 0 });
+      const r0 = S.ronde0!, r1 = S.ronde1!; w.watchers.push({ id: 'ruelle', pos: { ...(point === 'start' ? r1 : r0) }, facing: -1, state: 'ronde', path: [{ ...r0, ...(point === 'start' ? { x: SEUIL.ronde } : {}) }, { ...r1 }], speed: 26, hearing: 100, heat: FLAIR, target: null, anim: 'idle', animTime: 0 });
       jouer('cour', 5); obstacles(); prises(); regarder(); w.checkpoint(point); if (!fini && f.cour_lampe && f.cour_barque) w.run(tropTard());
     },
     update(_, dt) {
@@ -419,6 +419,7 @@ export default function cour(): Level {
       souvenirs[0].r = tendu ? 118 : 0; souvenirs[1].r = f.cour_E1 ? 78 : 0;
       // près de sa lampe, la nôtre ne se remarque pas ; en plein soleil, aucune flamme ne chauffe
       if (sourd > 0 && !w.inEcho && (sourd -= dt) <= 0 && v && ecart(v.pos, p.pos) > 150) w.noise(p.pos, 520);
+      if (v && p.pos.x > SEUIL.x) v.path[0]!.x = S.ronde0!.x;
       if (v) { v.heat = occupe || sourd > 0 || (!tendu && p.pos.x > 350) ? 0 : eclat > .5 && ecart(p.pos, L) < 100 ? 62 : FLAIR; v.hearing = occupe || sourd > 0 ? 0 : 100; }
       if (!tendu && !occupe && p.pos.y < P.nord + 13 && Math.abs(p.pos.x - S.sortie!.x) < 20) { occupe = true; w.run(sortirAvecElle(w, () => w.goto('arche', 'start'), f => { regard = f; }, S.sortie!.x)); }
     },

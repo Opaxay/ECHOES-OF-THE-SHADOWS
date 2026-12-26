@@ -4,6 +4,7 @@
  */
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { outilsPoses } from '../chars/gardiens_forge';
 import { rng, savePng, saveSurface } from '../paint/kit';
 import { FONDERIE_GEO as G, FONDERIE_SPRITES as S, dansMoule } from '../../src/levels/fonderie.room';
 import { Atelier, CENDRE, M, SUIE, VERDIGRIS, appareil, clamp01, dallage, fbm, hash, metal, noise, seg, smooth, tram } from './fonderie.brushes';
@@ -55,10 +56,10 @@ function epure(p: Atelier) {
   const trait = (x: number, y: number, k: number) => { x = Math.round(x); y = Math.round(y); if (noise(x * .13, y * .13, 51) < .22 || p.zAt(x, y) > 0) return; p.put(x, y, M.chaux, .56 + k * .36, 0, .55, 0); p.shade(x, y + 1, .72); };
   const ligne = (x0: number, y0: number, x1: number, y1: number, k: number, pas = 0) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 1.2); for (let i = 0; i <= n; i++) if (!pas || i % pas < pas * .6) trait(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, k); };
   const coupe = (cx: number, bas: number, h: number, k: number) => { for (const s of [-1, 1]) { let q = profil(0) * h, z0 = 0; for (let z = 1; z <= h; z++) { const r = profil(z / h) * h; ligne(cx + s * q, bas - z0, cx + s * r, bas - z, k); q = r; z0 = z; } } ligne(cx - profil(0) * h, bas, cx + profil(0) * h, bas, k); };
-  const cx = 292, bas = 322, h = 92; coupe(cx, bas, h, 1); coupe(cx, bas, h * .9, .35); ligne(cx, bas - h - 10, cx, bas + 8, .5, 7);
+  const cx = 330, bas = 322, h = 92; coupe(cx, bas, h, 1); coupe(cx, bas, h * .9, .35); ligne(cx, bas - h - 10, cx, bas + 8, .5, 7);
   for (let a = 200; a < 340; a += .5) { const c = Math.cos(a * TAU / 360), s = Math.sin(a * TAU / 360); trait(cx + c * 118, bas + s * 118, .1); }
   for (const z of [.12, .45, .82]) ligne(cx - h * .62, bas - z * h, cx + h * .62, bas - z * h, .15, 5);
-  coupe(404, bas, 24, 1); ligne(404, bas - 32, 404, bas + 5, .4, 5);
+  coupe(442, bas, 24, 1); ligne(442, bas - 32, 442, bas + 5, .4, 5);
 }
 /** Là où tombe l'autre goutte : une flaque dans le creux d'une dalle. */
 function flaque(p: Atelier) {
@@ -125,7 +126,7 @@ function trousse(p: Atelier, rayon: number) {
   const cx = Q.cx, y = Math.round(Q.yc), bras = 24, bout = cx + rayon * .93, fond = (d: number) => { const f = FOSSE.find(q => d <= q[2]) ?? FOSSE[FOSSE.length - 1]!; return cx + rayon * f[0] - 3; };
   // z négatif : on peint à hauteur nulle, la ligne d'écran fait foi
   const pt = (x: number, z: number, m: typeof M.bois, t: number, nx = 0, nz = 0) => { const X = Math.round(x), Y = y - Math.round(z); if (z >= 0 || anneau(X, Y) < 1) p.put(X, Y, m, t, nx, nz, Math.max(0, Math.round(z))); };
-  for (let z = bras - 1; z >= -FOND + 3; z--) { const x1 = z > -2 ? cx + rayon * 1 - 4 : fond(-z); const x0 = cx + rayon - 62 - z * .1; for (let x = Math.round(x0); x < x1; x++) { const lame = x >= Math.floor(x1) - 2, lat = Math.floor((x - x0) / 14), j = (x - Math.round(x0)) % 14 === 0; pt(x, z, lame ? M.fer : M.bois, lame ? .8 : .46 + (fbm(x * .5, z * .05, 7 + lat) - .5) * .46 + (j ? -.24 : 0) + (z === bras - 1 ? .16 : 0), x === Math.round(x0) ? -.7 : lame ? .75 : j ? .5 : 0, z === -FOND + 3 ? -.6 : 0); } }
+  for (let z = bras - 1; z >= -FOND + 3; z--) { const x1 = z > -2 ? cx + rayon * 1 - 4 : fond(-z); const x0 = cx + rayon - 62 - z * .1; for (let x = Math.round(x0); x < x1; x++) { const lame = x >= Math.floor(x1) - 2, lat = Math.floor((x - x0) / 14), j = (x - Math.round(x0)) % 14 === 0; pt(x, z, lame ? M.fer : M.bois, lame ? .34 : .27 + (fbm(x * .5, z * .05, 7 + lat) - .5) * .46 + (j ? -.24 : 0) + (z === bras - 1 ? .16 : 0), x === Math.round(x0) ? -.7 : lame ? .75 : j ? .5 : 0, z === -FOND + 3 ? -.6 : 0); } }
   for (const z0 of [6, -34]) for (let x = cx + rayon - 64; x < cx + rayon - 24; x++) for (let k = 0; k < 4; k++) pt(x, z0 + k, M.bois, .56 + (k === 3 ? .2 : k === 0 ? -.3 : 0) + (noise(x * .1, k, 3) - .5) * .2, 0, k === 3 ? .7 : k === 0 ? -.6 : 0);
   for (let x = cx - 58; x < bout; x++) for (let k = 0; k < 7; k++) { const fr = (x - cx + 58) % 41 < 3; pt(x, bras + k, fr ? M.fer : M.bois, (fr ? .5 : .5 + (fbm(x * .05, k * .7, 3) - .5) * .5) + (k === 6 ? .22 : k === 0 ? -.3 : 0), 0, k === 6 ? .8 : k === 0 ? -.7 : 0); }
   for (let i = 0; i < 120; i++) { const x = cx + 5 + i, z = Math.round(-38 + i * .515); for (let k = 0; k < 5; k++) pt(x, z + k, M.bois, .5 + (k === 4 ? .22 : k === 0 ? -.24 : 0) + (noise(i * .2, k, 5) - .5) * .2, 0, k === 4 ? .7 : k === 0 ? -.6 : 0); }
@@ -146,17 +147,10 @@ function coulee(p: Atelier) {
     else { const bout = fige(x - 2, y); p.put(x, y, bout ? M.bronze : M.sable, bout ? .8 : .34 + (fbm(x * .1, y * .3, 4) - .5) * .3 + (Math.sin(x * .5) > .93 ? .12 : 0), bout ? .7 : 0, bout ? .5 : 1, 0); }
   }
   // une goulotte par chape
-  for (const [n, c] of G.chapes.entries()) for (let y = c.y + 6; y < 380; y++) for (let i = -4; i <= 4; i++) { const b = Math.abs(i) === 4; p.put(c.x + i, y, b ? M.pierre : n < 4 ? { ...M.bronze, wet: .6 } : M.sable, b ? .6 : n < 4 ? .46 + (noise(i * .5, y * .2, n) - .5) * .3 : .3, b ? Math.sign(i) * .6 : 0, b ? .7 : 1, 0); }
+  for (const [n, c] of G.chapes.entries()) for (let y = c.y + 6; y < 380; y++) for (let i = -4; i <= 4; i++) { const b = Math.abs(i) === 4; p.put(c.x + i, y, b ? M.pierre : { ...M.bronze, wet: .6 }, b ? .6 : .46 + (noise(i * .5, y * .2, n) - .5) * .3, b ? Math.sign(i) * .6 : 0, b ? .7 : 1, 0); }
   for (const [n, c] of G.chapes.entries()) {
     p.pied(c.x, c.y + 3, c.r * 1.7, c.r * 1.05, .5);
     for (let a = 0; a < 70; a++) { const q = a / 70 * TAU, r = c.r * (1.12 + hash(a, n, 4) * .22); p.put(c.x + Math.cos(q) * r, c.y + Math.sin(q) * r * .62 + 1, M.sable, .5 + hash(a, n, 7) * .3, 0, .6, 0); }
-    if (n === 4) { // la petite : ouverte, vide
-      const bord = (i: number) => c.h - Math.max(0, noise(i * .5 + 20, n, 3) * 8 - 2);
-      p.rond(c.x, c.y, 0, c.r, .6, d => d < .74 ? { m: M.nuit, t: .3 - d * .2 } : null);
-      for (let q = 0; q < 90; q++) { const a = q / 90 * TAU, h = bord(q * .33), x = c.x + Math.cos(a) * c.r, y = c.y + Math.sin(a) * c.r * .6; if (Math.sin(a) > -.2) for (let z = 0; z < h * (Math.sin(a) > .5 ? .55 : 1); z++) p.pose(x, y, z, M.argile, .56 - Math.cos(a) * .12 + (noise(q * .4, z * .4, 3) - .5) * .2, Math.cos(a) * .9, 0); p.pose(x, y, h * (Math.sin(a) > .5 ? .55 : 1), M.argile, .86, 0, .8); }
-      for (const [x, y] of [[-15, 6], [13, 9], [-9, 11]] as const) for (let k = 0; k < 4; k++) for (let z = 0; z < 3 - (k & 1); z++) p.pose(c.x + x + k, c.y + y, z, M.argile, .5 + z * .12, k < 2 ? -.5 : .5, z === 2 ? .6 : 0);
-      continue;
-    }
     const prof = Array.from({ length: c.h }, (_, z) => { const u = z / c.h; return c.r * (u < .06 ? 1 : u < .8 ? 1 - u * .2 : .84 * Math.sqrt(Math.max(.1, 1 - ((u - .8) / .22) ** 2)) + .02); });
     p.tour(c.x, c.y, 0, prof, M.argile, .6, (nx, z) => { const cercle = z === 8 || z === 9 || z === 20 || z === 21, f = Math.abs(noise(Math.asin(nx) * 3 + n * 7, z * .12, 8) - .5) < .02; return cercle ? { m: M.fer, t: .42 + (z & 1 ? .2 : -.05) - nx * .2, nz: z & 1 ? .6 : -.5 } : { t: .52 - nx * .16 - nx * nx * .22 + (fbm(Math.asin(nx) * 5 + n * 9, z * .16, 9) - .5) * .34 - (f ? .24 : 0) - (z < 3 ? .16 : 0) + (z > c.h - 6 ? .1 : 0), nz: z > c.h - 6 ? .5 : 0 }; });
     p.rond(c.x, c.y, c.h, c.r * .5, .6, d => d > .8 ? { m: M.argile, t: .8, nz: .7 } : { m: { ...M.bronze, wet: .5 }, t: .5 + (1 - d) * .2 });
@@ -213,13 +207,24 @@ function braises(p: Atelier) {
     for (let i = 0; i < 26; i++) { const a = hash(i, n, 3) * TAU, r = b.r * (1.1 + hash(i, n, 5) * 1.2); p.put(b.x + Math.cos(a) * r, b.y + 3 + Math.sin(a) * r * .6, M.sable, .2 + hash(i, n, 6) * .5, 0, 1, 0); }
   }
 }
-function pierres(p: Atelier) {
-  for (const [n, b] of G.pierres.entries()) {
-    p.under(b.x0, b.x1, b.y0 + 4, b.y1 + 2, .45, 5);
-    p.flat(b.h, b.x0, b.x1, b.y0, b.y1, M.pierre, (x, y) => { const e = Math.min(x - b.x0, b.x1 - 1 - x, y - b.y0, b.y1 - 1 - y); return { t: .66 + (fbm(x * .12, y * .16, n + 3) - .5) * .3 + (e === 0 ? .14 : 0) - (hash(x, y, 5) > .95 ? .16 : 0), nz: .98 }; });
-    p.face(b.y1, b.x0, b.x1, 0, b.h, M.pierre, (x, z) => { const e = Math.min(x - b.x0, b.x1 - 1 - x); return { t: .42 + (fbm(x * .14, z * .18, n) - .5) * .34 + (z === b.h ? .2 : z < 3 ? -.16 : 0) + (x === b.x0 ? .1 : x === b.x1 - 1 ? -.14 : 0), nx: e === 0 ? (x < (b.x0 + b.x1) / 2 ? -.7 : .7) : 0, nz: z === b.h ? .5 : 0 }; });
-    for (let i = 0; i < 60; i++) { const a = hash(i, n, 13) * TAU, r = 1 + hash(i, n, 15) * .4; const x = (b.x0 + b.x1) / 2 + Math.cos(a) * 24 * r, y = b.y1 - 6 + Math.sin(a) * 13 * r; if (p.zAt(x, y) === 0 && y > b.y0) p.put(x, y, M.bronze, .3 + hash(i, n, 17) * .6, 0, 1, 0); } // copeaux de bronze
-  }
+/** La marche : une dalle basse contre la porte, creusée au milieu par deux petits pieds, à force d'attendre là. */
+function marche(p: Atelier) {
+  const b = G.marche, creux = (x: number, y: number) => Math.min(1, Math.min(...[-5, 5].map(d => Math.hypot((x - b.place - d) / 5.4, (y - b.y0 - 11) / 6.4))));
+  p.under(b.x0, b.x1, b.y0 + 4, b.y1 + 2, .45, 5);
+  p.flat(b.h, b.x0, b.x1, b.y0, b.y1, M.pierre, (x, y) => { const e = Math.min(x - b.x0, b.x1 - 1 - x, y - b.y0, b.y1 - 1 - y), c = creux(x, y), bord = c > .82 && c < 1; return { t: .6 + (fbm(x * .12, y * .16, 3) - .5) * .28 + (e === 0 ? .14 : 0) + (1 - c) * .26 - (bord ? (y < b.y0 + 9 ? .24 : -.1) : 0) - (hash(x, y, 5) > .96 ? .14 : 0), nz: bord ? .6 : .98 }; });
+  p.face(b.y1, b.x0, b.x1, 0, b.h, M.pierre, (x, z) => { const e = Math.min(x - b.x0, b.x1 - 1 - x), use = Math.max(0, 1 - Math.abs(x - b.place) / 11); return { t: .4 + (fbm(x * .14, z * .18, 1) - .5) * .34 + (z >= b.h - 1 ? .2 + use * .16 : z < 2 ? -.16 : 0) + (x === b.x0 ? .1 : x === b.x1 - 1 ? -.14 : 0), nx: e === 0 ? (x < b.place ? -.7 : .7) : 0, nz: z === b.h ? .5 : 0 }; });
+}
+/** L'enclume : une bigorne vers l'est, une table polie, un billot cerclé ; autour, des battitures. */
+function enclume(p: Atelier) {
+  const { x: X, y: Y, h: H } = G.enclume; p.pied(X + 1, Y + 3, 26, 11, .5);
+  for (let i = 0; i < 90; i++) { const a = hash(i, 1, 13) * TAU, r = 1 + hash(i, 1, 15) * 1.1, x = X + Math.cos(a) * 17 * r, y = Y + 5 + Math.sin(a) * 8 * r; if (p.zAt(x, y) === 0) p.put(x, y, i % 7 ? M.fer : M.bronze, .3 + hash(i, 1, 17) * .5, 0, .8, 0); }
+  p.tour(X, Y, 0, Array.from({ length: 12 }, (_, z) => z < 1 ? 12.4 : 11.6 - z * .06), M.bois, .55, (nx, z) => { const c = z === 2 || z === 3 || z === 8 || z === 9; return c ? { m: M.fer, t: .5 + (z & 1 ? .2 : -.08) - nx * .24, nz: z & 1 ? .6 : -.5 } : { t: .46 - nx * .2 + (noise(Math.asin(nx) * 9, z * .16, 4) - .5) * .42 }; });
+  p.rond(X, Y, 12, 11, .55, d => ({ m: M.bois, t: .56 + Math.sin(d * 16) * .1 - (d > .9 ? .16 : 0) }));
+  // pied, taille, table : vus de face, la table dépasse des deux côtés et la bigorne file
+  const larg = (z: number): [number, number] => z < 15 ? [-9, 9] : z < 17 ? [-7, 7] : z < 19 ? [-6, 6] : [-11, 13];
+  for (let z = 12; z <= H; z++) { const [a, b] = larg(z); for (let i = a; i <= b; i++) { const u = (i - a) / (b - a), nx = u * 2 - 1; p.pose(X + i, Y + (z < 19 ? 3 : 5), z, M.fer, metal(nx * .9) * .8 + .1 + (z === H ? .3 : z === 19 ? -.18 : z === 12 ? -.1 : 0) + (fbm(i * .3, z * .3, 6) - .5) * .16, nx * .7, z === H ? .6 : z === 19 ? -.5 : 0); } }
+  for (let j = -4; j <= 5; j++) for (let i = -11; i <= 13; i++) p.pose(X + i, Y + j, H, { ...M.fer, wet: .5 }, .78 + (j === -4 ? .16 : j === 5 ? .1 : 0) - (hash(i, j, 3) > .86 ? .2 : 0) - (Math.hypot(i / 9, j / 4) < 1 ? 0 : .14), 0, .98);
+  for (let i = 14; i < 25; i++) { const r = Math.max(.6, 4.2 * (1 - ((i - 13) / 12) ** 1.5)); for (let k = -r; k <= r; k++) p.pose(X + i, Y + 1 + Math.sqrt(Math.max(0, r * r - k * k)) * .6, H - 1 - r + k, M.fer, .5 + k / r * .3, .3, k / r * .8); }
 }
 
 /** Les murs de l'ouest, de l'est et du sud sont coupés : on n'en voit que le dessus, noir. */
@@ -234,8 +239,8 @@ function soleil(p: Atelier) {
   const s = { w: G.w, h: G.h, data: new Uint8ClampedArray(G.w * G.h * 4) };
   const rond = (x: number, y: number, cx: number, cy: number, rx: number, ry: number, sd: number) => smooth(1.06, .86, Math.hypot((x - cx) / rx, (y - cy) / ry) + (fbm(x * .07, y * .1, sd) - .5) * .5);
   for (let y = 0; y < G.h; y++) for (let x = 0; x < G.w; x++) {
-    let k = 0, doux = 0; if (y > W + 20) { k = anneau(x, y) < 1 ? rond(x, y, JOUR.x, JOUR.y, JOUR.rx, JOUR.ry, 3) : 0; const traine = Math.max(0, 1 - Math.hypot((x - JOUR.x) / 210, (y - JOUR.y + 16) / 105)), autour = Math.max(0, 1 - Math.hypot((x - G.goutte.x) / 90, (y - G.goutte.y) / 48)), voie = Math.max(0, 1 - Math.hypot((x - Q.cx - 6) / 86, (y - 232) / 62)); doux = Math.max(traine ** 1.5 * .46, voie * .42) + autour ** 1.5 * .3; doux = Math.max(doux, Math.max(0, 1 - Math.hypot((x - 400) / 190, (y - 318) / 92)) ** 1.3 * .4); if (Math.abs(x - Q.cx - 9 - (Q.yc + FOND - y) * .28) < 3 && y < Q.yc + FOND) k *= .2; if (p.zAt(x, y) < 1) k = Math.max(k, Math.max(rond(x, y, G.goutte.x, G.goutte.y + 2, 27, 13, 8), rond(x, y, G.goutte2.x, G.goutte2.y, 21, 9, 9) * .8) * .8); }
-    if (y < W) doux = Math.max(0, 1 - Math.hypot((x - G.porte.petit.x) / 30, (y - W + 20) / 30)) ** 1.2 * .8; // un peu de jour jusqu'au petit anneau
+    let k = 0, doux = 0; if (y > W + 20) { k = anneau(x, y) < 1 ? rond(x, y, JOUR.x, JOUR.y, JOUR.rx, JOUR.ry, 3) * .62 : 0; const traine = Math.max(0, 1 - Math.hypot((x - JOUR.x) / 210, (y - JOUR.y + 16) / 105)), autour = Math.max(0, 1 - Math.hypot((x - G.goutte.x) / 90, (y - G.goutte.y) / 48)), voie = Math.max(0, 1 - Math.hypot((x - Q.cx - 6) / 86, (y - 232) / 62)); doux = Math.max(traine ** 1.5 * .46, voie * .42) + autour ** 1.5 * .3; doux = Math.max(doux, Math.max(0, 1 - Math.hypot((x - 400) / 190, (y - 318) / 92)) ** 1.3 * .4); if (Math.abs(x - Q.cx - 9 - (Q.yc + FOND - y) * .28) < 3 && y < Q.yc + FOND) k *= .2; if (p.zAt(x, y) < 1) k = Math.max(k, Math.max(rond(x, y, G.goutte.x, G.goutte.y + 2, 27, 13, 8), rond(x, y, G.goutte2.x, G.goutte2.y, 21, 9, 9) * .8) * .8); }
+    if (y < W) doux = Math.max(0, 1 - Math.hypot((x - G.porte.petit.x) / 30, (y - W + 20) / 30)) ** 1.2 * .4; // un reste de jour jusqu'au petit anneau
     const i = (y * G.w + x) * 4, q = k > .9 ? 1 : (Math.floor(k * 4) + (tram(x, y, (k * 4) % 1) ? 1 : 0)) / 4; s.data[i] = s.data[i + 1] = s.data[i + 2] = Math.min(1, Math.max(q, doux)) * 255; s.data[i + 3] = 255;
   }
   savePng(s, join(OUT, 'fonderie.sun.png'));
@@ -245,6 +250,8 @@ function soleil(p: Atelier) {
 function porte(d: Atelier) {
   const D = S.porte, p = new Atelier(D.w, D.h);
   for (const k of ['albedo', 'geo', 'mat'] as const) for (let y = 0; y < D.h; y++) { const i = (y * G.w + G.porte.x0) * 4; p.s[k].data.set(d.s[k].data.subarray(i, i + D.w * 4), y * D.w * 4); }
+  // toute la porte est un écran : les souvenirs s'y peignent, et le contour d'une ombre reconnue
+  for (let i = 0; i < p.s.mat.data.length; i += 4) if (p.s.albedo.data[i + 3]) p.s.mat.data[i + 2] = 255;
   saveSurface(p.s, join(OUT, 'fonderie.porte')); derriere(d);
 }
 
@@ -262,14 +269,17 @@ function poche() {
   saveSurface(p.s, join(OUT, 'fonderie.poche'));
 }
 
+/** Le marteau et la barre, tels que le forgeron les couche. */
+function outils() { const D = S.outils, p = new Atelier(D.w, D.h), f = outilsPoses(D); p.stamp(f.surface, D.ax - f.ax, D.ay - f.ay); saveSurface(p.s, join(OUT, 'fonderie.outils')); }
+
 /** `mur` : appelé quand les murs sont finis et que rien ne se dresse encore devant. */
 export function peindre(mur?: (p: Atelier) => void): Atelier {
   const p = new Atelier(G.w, G.h);
   sol(p); murs(p); p.contact(0, 575, W, 9, .4); p.contact(1005, G.w, W, 9, .4); p.contact(575, 1005, W, 7, .45); mur?.(p);
-  moule(p); coulee(p); four(p); soufflet(p); braises(p); pierres(p); coupes(p);
+  moule(p); coulee(p); four(p); soufflet(p); braises(p); marche(p); enclume(p); coupes(p);
   // suie au sol autour des feux ; vert-de-gris au bord du moule
   for (const b of G.braises) for (let y = b.y - 20; y < b.y + 26; y++) for (let x = b.x - 34; x < b.x + 34; x++) { const d = Math.hypot((x - b.x) / 32, (y - b.y - 2) / 22); if (d < 1 && y > W && p.zAt(x, y) === 0 && tram(x, y, (1 - d) * .9)) p.tint(x, y, SUIE, .4); }
   for (let y = 262; y < 452; y++) for (let x = 545; x < 1036; x++) { const s = anneau(x, y); if (s >= 1 && s < 1.13 && fbm(x * .05, y * .08, 72) > .6 && tram(x, y, .5)) p.tint(x, y, VERDIGRIS, .3); }
   return p;
 }
-if (process.argv[1]?.endsWith('fonderie.ts')) { const p = peindre(porte); saveSurface(p.s, join(OUT, 'fonderie')); soleil(p); poche(); }
+if (process.argv[1]?.endsWith('fonderie.ts')) { const p = peindre(porte); saveSurface(p.s, join(OUT, 'fonderie')); soleil(p); poche(); outils(); }

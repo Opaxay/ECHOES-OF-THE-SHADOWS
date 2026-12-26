@@ -32,8 +32,8 @@ export function belleOiseau(m: Mesh, b: Bone) {
   bell(m, b, K); m.lathe(b, PROFILE.filter(q => q[1] > 2), clair, { seg: 30 });
 }
 
-/** Tout ce que sait faire un gardien, sauf ses jambes et le vieux sonneur : `oiseau_<clip>`, posé sur `<clip>`. */
+/** Tout ce que sait faire un gardien, sauf ses jambes, le vieux sonneur et le forgeron : `oiseau_<clip>`, posé sur `<clip>`. */
 export function oiseauJobs(): Jobs {
-  const out: Jobs = {}; for (const [n, f] of Object.entries({ ...veilleurJobs(), ...gardiensJobs() })) if (!/^(leg_|shade|sonneur_)/.test(n)) out[`oiseau_${n}`] = () => { CALQUE.tete = belleOiseau; try { return { ...f(), over: n }; } finally { CALQUE.tete = null; } };
+  const out: Jobs = {}; for (const [n, f] of Object.entries({ ...veilleurJobs(), ...gardiensJobs() })) if (!/^(leg_|shade|sonneur_|forge)/.test(n)) out[`oiseau_${n}`] = () => { CALQUE.tete = belleOiseau; try { return { ...f(), over: n }; } finally { CALQUE.tete = null; } };
   return out;
 }
