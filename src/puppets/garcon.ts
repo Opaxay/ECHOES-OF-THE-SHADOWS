@@ -15,7 +15,7 @@ import type { Plume } from './plume';
 import { enveloppe } from './plume';
 import { dans, dir, entre, p, RAD, va, type Corps, type Gabarit, type P } from './squelette';
 import type { Instant } from './personnage';
-import { JEU } from './garcon.jeu';
+import { JEU, SOL } from './garcon.jeu';
 
 export type Cloche = 'tete' | 'mains';
 const ECHELLES = { 1: 0.86, 2: 1, 3: 1.12 } as const, OU = { tete: 10, mains: 20 } as const;
@@ -83,7 +83,7 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
   if (age(i) && q.clou! > 0.5) { const a = c.am1 - q.ac!; pl.trait(va(c.po1, dir(a), -0.6), va(c.po1, dir(a), 5.4 * r)); }
 }
 
-const base: PuppetPose = { ...enfant.base, ct: 0, cm: 0, cp: 0, cg: 0, cs: 0, csx: 0, ca: 0, clou: 1, ac: 78, vise: 0, gratte: 0, drap: 0, dbord: 0 }, { debout, marche, leve_bras_deux, tend_main, baisse_tete, tient_la_main, debout_main, marche_main } = enfant.anims;
+const base: PuppetPose = { ...enfant.base, ct: 0, cm: 0, cp: 0, cg: 0, cs: 0, csx: SOL, ca: 0, clou: 1, ac: 78, vise: 0, gratte: 0, drap: 0, dbord: 0 }, { debout, marche, leve_bras_deux, tend_main, baisse_tete, tient_la_main, debout_main, marche_main } = enfant.anims;
 const anims: Record<string, Anim> = { debout: debout!, marche: marche!, leve_bras_deux: leve_bras_deux!, tend_main: tend_main!, baisse_tete: baisse_tete!, tient_la_main: tient_la_main!, debout_main: debout_main!, marche_main: marche_main!, ...JEU(base, enfant.anims.descend_echelle!) };
 /** À deux mains, il attend et il marche autrement. */
 const DEUX: Record<string, string> = { debout: 'tient_cloche', marche: 'marche_cloche' };

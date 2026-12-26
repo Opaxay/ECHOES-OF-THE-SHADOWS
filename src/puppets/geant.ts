@@ -15,7 +15,7 @@ const G: Gabarit = { cuisse: 14.5, tibia: 13, reins: 9, buste: 18, cou: 4.5, cra
 /** cl 1 : la cloche sur sa tête, 0 : où disent clx cly cla ; tient : ses deux mains dessus ; vise : la main va où il regarde ; lame : le couteau au poing */
 const base: PuppetPose = {
   ...REPOS, by: 26.5, bust: 9, dos: 25, cou: 26, tete: 9, m1x: 5, m1y: -32.5, m2x: 9, m2y: -32, k1: 0.8, k2: 0.8, o1: 0.35, o2: 0.35, f1x: 4, f2x: -4, g1: 0.9, g2: 0.9, rf: 0.17, ra: 0.8,
-  cl: 1, clx: 9, cly: 22, cla: 0, tient: 0, vise: 0, lame: 0,
+  cl: 1, clx: 9, cly: 22, cla: 0, tient: 0, vise: 0, vx: 0, vy: 0, lame: 0,
 };
 
 // ───── sa cloche ─────
@@ -76,7 +76,7 @@ const anims: Record<string, Anim> = {
   // il salue comme les gardiens saluent : tout le dos, puis la cloche
   incline: cles(4.2, false, [[0, {}], [0.9, { bust: 24, dos: 34, m1y: -30, m2y: -30 }], [1.3, { tete: 48, cou: 34 }], [2.5, { bust: 24, dos: 34, tete: 48, cou: 34 }], [3.7, { bust: 9, dos: 25, tete: 9, cou: 26, m1y: -32.5, m2y: -32 }]]),
   // il pose sa main ouverte sur la tête d'un plus petit, et l'y laisse
-  main_tete: cles(9, false, [[0, { c1: 0, vise: 1, t1x: 22, t1y: 38, a1: 140, o1: 0.35 }], [0.5, { bust: 9 }], [1.2, { c1: 1, bust: 15, a1: 112, o1: 0.6, tete: 16 }], [1.5, { o1: 0.3 }], [3, { tete: 20 }], [6, { tete: 17 }], [9, { c1: 1, bust: 15 }]], { evts: [{ t: 1.2, nom: 'pose' }], reprise: 3 }),
+  main_tete: cles(9, false, [[0, { c1: 0, vise: 1, vx: -22, vy: -20, a1: 150, o1: 0.35 }], [0.5, { bust: 9 }], [0.72, { c1: 1, vx: -15, vy: 5, a1: 100, o1: 0.6 }], [1, { vx: -4, vy: 6 }], [1.2, { c1: 1, vx: 0, vy: 0, bust: 15, a1: 112, o1: 0.6, tete: 16 }], [1.5, { o1: 0.3 }], [3, { tete: 20 }], [6, { tete: 17 }], [9, { c1: 1, bust: 15 }]], { evts: [{ t: 1.2, nom: 'pose' }], reprise: 3 }),
   // un trait de couteau, court, à hauteur de tête : il appuie, il tire, il souffle dessus
   entaille: cles(3, false, [[0, { c1: 0, vise: 1, t1x: 22, t1y: 38, a1: 90, o1: 0, lame: 1 }], [0.8, { c1: 1, bust: 14, tete: 18, t1x: 22 }], [1.05, { bx: 0 }], [1.35, { bx: -2.4, bust: 12 }], [1.7, { bx: -2.4 }], [2.5, { c1: 1, bx: -1, bust: 12 }], [3, { c1: 0.6, bx: 0, bust: 11 }]], { evts: [{ t: 1.12, nom: 'coupe' }] }),
   // il remonte la couverture jusqu'au menton, la lisse du plat de la main, et reste un instant
@@ -101,7 +101,7 @@ export const geant = humain({
   liens: { pan: { n: 1, l: 20, a: 180, suit: 0, hz: 1.4, z: 0.4 } },
   attaches: c => ({ pan: { o: c.bassin } }),
   preparer(q, i) {
-    const k = i.cible; if (k && q.vise! > 0) { q.t1x = mel(q.t1x!, k.u - 10 * q.lame!, q.vise!); /* c'est la pointe du couteau qui arrive là */ q.t1y = mel(q.t1y!, k.v, q.vise!); }
+    const k = i.cible; if (k && q.vise! > 0) { q.t1x = mel(q.t1x!, k.u + q.vx! - 10 * q.lame!, q.vise!); /* c'est la pointe du couteau qui arrive là */ q.t1y = mel(q.t1y!, k.v + q.vy!, q.vise!); }
     if (q.tient! > 0) { const [o, a] = ouCloche(corps(q, G, 0.5), q), m = [dans(o, a, 6.5, 5), dans(o, a, 9.5, 4)]; for (const n of [1, 2] as const) { const v = q[`c${n}`]!, t = v + (1 - v) * q.tient!, w = q.tient! / t; q[`c${n}`] = t; q[`t${n}x`] = mel(q[`t${n}x`]!, m[n - 1]!.u, w); q[`t${n}y`] = mel(q[`t${n}y`]!, m[n - 1]!.v, w); q[`a${n}`] = mel(q[`a${n}`]!, a + 20, w); q[`o${n}`] = mel(q[`o${n}`]!, 0.4, w); } }
   },
   volte: { cotes: ['clx', 'cla'], crane: 4.8 },

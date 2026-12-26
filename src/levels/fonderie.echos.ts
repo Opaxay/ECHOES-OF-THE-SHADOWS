@@ -83,7 +83,7 @@ export function veillee(r: Regie): EchoScene {
 }
 
 /** La grande porte. `petit` : ses pieds, sur la marche ; `z` : où arrive le haut de sa petite cloche, donc l'encoche ; `planche` : où le couteau mord ; ceux qui ouvrent, de part et d'autre. */
-const PORTE = { petit: 730, marche: 6, z: 48, planche: 768, maitre: 688, autre: 846, coupe: 816 }, TAILLE = 1.18;
+const PORTE = { petit: 730, marche: 6, z: 48, planche: 740, maitre: 688, autre: 826, coupe: 788 }, TAILLE = 1.18;
 
 /**
  * L'ENCOCHE. Il sonne, on vient, on lui met une main sur la tête, et on marque où elle arrive : c'est ainsi que s'ouvre la grande porte.
