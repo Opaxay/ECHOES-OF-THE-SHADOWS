@@ -112,7 +112,7 @@ it('tomber à l\'eau : on le voit basculer, l\'eau éclate quand il la touche, p
   const pont = { x: 276, y: 180, w: 48, h: 26 }, o = play({ chars, init: w => { w.player.pos = { x: 250, y: 193 }; } }), { world: w, robot: r, log } = o;
   w.setSolidShadow('pont', true, pont, true); r.walkTo(300, 193); r.wait(.5); w.setSolidShadow('pont', false, pont, true); expect(r.until(() => w.hero.mode === 'plunge', 3)).toBe(true); expect(log).not.toContain('splash'); expect(w.player.visible).toBe(true);
   const { vus } = filme(o, .3); expect(vus).toHaveLength(1); expect(vus[0]).toMatch(/^tombe_l_/); expect(log).toContain('splash'); expect(w.player.visible).toBe(true); r.wait(.4); expect(w.player.visible).toBe(false); expect(w.heroFade).toBeGreaterThan(.9);
-  r.wait(.6); expect(w.hero.mode).toBe('walk'); expect(w.player.visible).toBe(true);
+  r.wait(.6); expect(w.hero.mode).toBe('walk'); expect(w.player.visible).toBe(true); expect(w.snuffing.dark).toBe(1); // dans le noir, à l'entrée de la salle
 });
 
 it('tout geste que le jeu demande au héros est peint', () => {
