@@ -55,7 +55,7 @@ const tiede = new WeakMap<Watcher, { t: number; k: number; r: number; z: number 
  */
 function tiedeur(w: GameWorld, v: Watcher): Sonar['heat'][number] {
   const p = w.player.pos, cap = v.cap ?? (v.facing < 0 ? Math.PI : 0), a = v.anim, t = v.animTime, vient = Math.cos(cap) * (p.x - v.pos.x) + Math.sin(cap) * (p.y - v.pos.y) > 0, penche = a === 'penche_ecoute' && Math.hypot(p.x - v.pos.x, p.y - v.pos.y) < 90;
-  let k = .3, r = 13, z = a === 'sleep' ? 18 : 40;
+  let k = .3, r = 13, z = a === 'sleep' || a.startsWith('chevet_') ? 18 : 40;
   if (a === 'salue') z -= 20 * (t < 1.9 ? t / 1.9 : t < 3.4 ? 1 : Math.max(0, 1 - (t - 3.4) / 1.1)); else if (penche) { k = 1; r = 21; z = 28; }
   else if (a === 'remue') k = .42; else if (a === 'reveil_debout' || a === 'listen' || a === 'alert') { k = .64; r = 14; z = 50; }
   else if (v.state === 'retour' || (v.state === 'script' && !vient)) { k = .24; r = 12; } else if (v.state !== 'dort' && a !== 'dort_debout') { k = .74 + .14 * Math.sin(w.time * 7); r = 17; z = 46; }

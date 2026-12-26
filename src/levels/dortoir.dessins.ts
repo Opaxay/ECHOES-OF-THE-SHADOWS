@@ -1,9 +1,8 @@
-/** Pièces mobiles du dortoir : bandes d'images peintes avec le décor (tools/rooms/dortoir.objets.ts), et la cloche d'ombre du souvenir. */
+/** Pièces mobiles du dortoir : bandes d'images peintes avec le décor (tools/rooms/dortoir.objets.ts). */
 import { lateChars, loadChars } from '../art/chars';
 import type { Frame, Pixels, RGB, Surface } from '../core/types';
 import { montree } from '../world/ceinture';
 import { DORTOIR_SPRITES } from './dortoir.room';
-import { souvenir } from './seuil.dessins';
 
 export type Piece = keyof typeof DORTOIR_SPRITES;
 export type Pieces = Record<Piece, Frame[]>;
@@ -26,10 +25,6 @@ export function chargerPieces(): Promise<Pieces> | null {
     const p = Object.fromEntries(l) as Pieces, vide = hero.lit_vide_s?.frames[0]; if (vide) p.couverture[1] = vide; return p;
   }));
 }
-
-const PROFIL = [8, 7.6, 6.9, 6.3, 5.9, 5.7, 5.5, 5.4, 5.3, 5.1, 4.8, 4.1, 2.8, 1.2, 1.7, 1.7, .9];
-/** La cloche qu'on lui pose sur la tête, vue sur le mur : une ombre parmi les ombres. */
-export const CLOCHE_OMBRE: Frame = souvenir(17, 17, (x, z) => Math.abs(x - 8) <= PROFIL[z]! && !(z === 14 && x === 8));
 
 // ───── petites images faites par le code ─────
 const px = (w: number, h: number): Pixels => ({ w, h, data: new Uint8ClampedArray(w * h * 4) }), vide = (w: number, h: number): Surface => ({ albedo: px(w, h), geo: px(w, h), mat: px(w, h) });
@@ -68,3 +63,17 @@ export const gravure: Frame[] = Array.from({ length: 6 }, (_, n) => {
   for (const [dessin, x0, z0] of [[GRAND, 7, 21], [PETIT, 24, 21]] as const) dessin.forEach((l, y) => { for (let x = 0; x < l.length; x++) if (l[x] === 'X') { const X = x0 + x, z = z0 + dessin.length - 1 - y; met(s, X, h - 1 - z, trait, [(X - 20) / 18, .1], z, k * .95); } });
   return { surface: s, ax: 20, ay: h - 1 };
 });
+
+const LINGE: readonly RGB[] = [[44, 42, 74], [84, 80, 112], [132, 126, 146], [176, 170, 172], [210, 204, 194], [234, 228, 214]];
+/** Un boudin de toile, serré d'un lien au milieu, ses bouts froncés. `l` : sa longueur ; `e` : son épaisseur ; `mou` : de combien ses bouts pendent. Couché en travers de l'image, son milieu sur l'ancre. */
+function boudin(l: number, e: number, mou: number): Frame {
+  const w = l + 3, h = e + mou + 3, s = vide(w, h), m = (w - 1) / 2; for (let x = 0; x < w; x++) {
+    const u = (x - m) / (l / 2), a = Math.abs(u); if (a > 1) continue; const lien = Math.abs(x - m) < 1.2, r = (e / 2) * Math.min(1, Math.sqrt(1 - a ** 5) + .15) * (lien ? .8 : 1 - .06 * Math.cos(u * 9)), cy = e / 2 + 1 + mou * a * a;
+    for (let y = 0; y < h; y++) { const v = (y + .5 - cy) / Math.max(.8, r); if (Math.abs(v) > 1) continue; const pli = a > .8 ? (Math.round((y - cy) * 1.6) % 2 ? -.9 : 0) : Math.sin(x * .9 + y * .7) * .28, k = 3.5 - v * 1.5 - (v > .6 ? .7 : 0) + pli - (lien ? 1.4 : 0); met(s, x, y, LINGE[Math.max(0, Math.min(5, Math.round(k)))]!, [u * .4, -v * .8], Math.max(0, h - 1 - y)); }
+  }
+  return { surface: s, ax: Math.floor(m), ay: h - 1 };
+}
+/** LE TRAVERSIN : posé (sur un lit, par terre) ; dans ses bras, vu de face ou de dos, plus long que lui n'est large ; de profil, on n'en voit que le bout. */
+export const TRAVERSIN = { pose: boudin(38, 9, 0), face: boudin(32, 9, 4), profil: boudin(13, 10, 1) } as const;
+/** Ce que creuse dans l'oreiller une main posée, ou la petite cloche. Ancre : le fond du creux. */
+export const CREUX: Frame = (() => { const w = 15, h = 8, s = vide(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = (x - 7) / 7.4, v = (y - 3.5) / 3.9, q = u * u + v * v; if (q > 1) continue; const k = q > .72 && v > .2 ? 4.6 : 3.4 - 1.5 * (1 - q) + ((x + y) & 1 ? .35 : 0); met(s, x, y, LINGE[Math.round(k)]!, [-u * .7, v * .7], h - y); } return { surface: s, ax: 7, ay: 4 }; })();

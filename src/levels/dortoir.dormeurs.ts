@@ -35,7 +35,7 @@ export interface Place { id: string; x: number; y: number; cap: number }
 
 export class Dormeurs {
   readonly tous: Watcher[] = []; tapage = 0;
-  /** Là où l'heure s'est tue, un bruit n'en lance aucun : il en redresse un, sur place, tourné vers nous. Ce qui suit appartient au lieu (dortoir.vestiaire.ts). */
+  /** Là où l'heure s'est tue, un bruit n'en lance aucun : il en redresse un, sur place, tourné vers nous. Ce qui suit appartient au lieu (dortoir.chevet.ts). */
   guet = false;
   /** depuis quand chacun est redressé, s */
   readonly dresses = new Map<Watcher, number>();
