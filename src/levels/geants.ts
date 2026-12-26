@@ -3,31 +3,31 @@
  * Il ne marche, n'étend la main et n'abat sa cloche que là où aucun mur ne le sépare de nous (voie.ts) : il contourne, il change de côté, ou c'est nous qui reculons d'un pas ; s'il n'y a pas la place, il ne nous touche pas.
  */
 import { AVALE, EFFLEURE } from '../art/prise';
-import type { DrawSprite, SfxId, Vec2 } from '../core/types';
+import type { DrawSprite, Frame, SfxId, Vec2 } from '../core/types';
 import { smooth } from '../world/geom';
-import { montree } from '../world/ceinture';
 import type { Script, Watcher, World } from './api';
 import { pendant } from './seuil.echos';
 import { chemin, CORPS, droite, libre, longueur, suivre } from './voie';
 
 const PAS = 1 / 60, loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
-/** tour : le détour qu'il accepte, px. foulee : le temps entre deux de ses pas, s. gene : la place que prend un autre géant. nous : il ne nous marche pas dessus en changeant de côté. */
-const K = { tour: 420, foulee: .42, gene: 24, nous: 9 };
+/** tour : le détour qu'il accepte, px. foulee : le temps entre deux de ses pas, s. gene : la place que prend un autre géant. nous : il ne nous marche pas dessus en venant. */
+const K = { tour: 420, foulee: .42, gene: 24, nous: 20 };
 const son = (w: World, id: SfxId, at: Vec2, gain: number, rate = 1) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); };
 
 /** Où il se met pour nous atteindre : `s` 1 quand il est à l'ouest de nous et regarde vers l'est ; `la` ses pieds ; `nous` les nôtres ; `route` : par où il passe. */
 interface Place { s: 1 | -1; la: Vec2; nous: Vec2; route: Vec2[] }
-/** À `dx` px de côté et `dy` px plus bas que nous : du côté d'où il vient, sinon de l'autre. `recul` : nous pouvons céder jusqu'à tant de px pour lui faire la place. null : aucun moyen de nous atteindre sans passer à travers quelque chose. */
+/** À `dx` px de côté et `dy` px plus bas que nous : du côté où il a le moins de chemin à faire. `recul` : nous pouvons céder jusqu'à tant de px pour lui faire la place. null : aucun moyen de nous atteindre sans passer à travers quelque chose. */
 function place(w: World, v: Watcher, dx: number, dy: number, recul = 0): Place | null {
-  const p = w.player.pos, autres = w.watchers.filter(o => o !== v), s0 = v.pos.x <= p.x ? 1 : -1;
-  const essai = (nous: Vec2, s: 1 | -1): Place | null => {
+  const p = w.player.pos, autres = w.watchers.filter(o => o !== v), passe = Math.min(K.nous, loin(v.pos, p) - 3);
+  const essai = (nous: Vec2, s: 1 | -1, detour = false): Place | null => {
     const la = { x: nous.x - s * dx, y: nous.y + dy }; if (!libre(w, la, CORPS.geant - 1) || !droite(w, la, nous) || autres.some(o => loin(o.pos, la) < K.gene)) return null;
-    // pour passer de l'autre côté, il fait le tour de nous
-    const route = chemin(w, v.pos, la, CORPS.geant - 1, K.tour, s === s0 ? [] : [{ ...nous, r: K.nous }]); return route && { s, la, nous, route };
+    // il fait le tour de nous, il ne nous passe pas dessus
+    const route = chemin(w, v.pos, la, CORPS.geant - 1, K.tour, passe > 6 ? [{ ...nous, r: passe }] : [], detour); return route && { s, la, nous, route };
   };
   for (let r = 0; r <= recul; r += 8) for (let i = 0; i < (r ? 16 : 1); i++) {
     const a = i * Math.PI / 8, nous = { x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r * .88 }; if (r && (!libre(w, nous, CORPS.heros) || !droite(w, p, nous, CORPS.heros) || autres.some(o => loin(o.pos, nous) < 16))) continue;
-    const l = essai(nous, s0) ?? essai(nous, s0 === 1 ? -1 : 1); if (l) return l;
+    const a1 = essai(nous, 1), a2 = essai(nous, -1); if (a1 && a2) return longueur(v.pos, a1.route) <= longueur(v.pos, a2.route) ? a1 : a2; if (a1 || a2) return a1 ?? a2;
+    if (!r) { const l = essai(nous, v.pos.x <= p.x ? -1 : 1, true); if (l) return l; }
   }
   return null;
 }
@@ -63,18 +63,32 @@ function* ecouler(o: Watcher, but: Vec2, p: Vec2, delai: number): Script {
 }
 
 // ───── le soupçon ─────
-/** La petite cloche sous la cape : elle dépasse de son côté à lui, et c'est elle qu'il touche. Elle sort de dessous l'étoffe, et y rentre ; elle ne surgit pas. */
+/** Où sa main tient la petite cloche à découvert, tournée vers nous ou de dos : là où elle est peinte (clips `idle_b_s` et `idle_b_n`). C'est sa main droite : elle n'est du côté du géant que dans l'une de ces deux vues. */
+const MAIN = { s: { x: 9, z: 0 }, n: { x: 10, z: -1 } } as const;
+/** Cette cloche-là, pixel pour pixel, sans la main : on passe de l'une à l'autre sans que rien ne change. Un chiffre par ton de bronze, de z 16 à z 2. */
+const PEINTE = ['.....000.....', '....02220....', '...0220220...', '...0201022...', '...0222222...', '...0333321...', '..024443210..', '..024543210..', '..024543110..', '.01245332110.', '.01355432210.', '.033444332110', '.044433222210', '..004444400..', '....00000....'], TONS = [[28, 20, 32], [68, 40, 58], [116, 72, 50], [160, 110, 60], [204, 158, 86], [248, 224, 156]] as const, pendues = new Map<number, Frame>();
+/** `bat` : elle se balance au bout de son anse, px. Ancre : à l'aplomb de l'anse, 0 px du sol quand la main la tient. */
+function pendue(bat: number): Frame {
+  const vu = pendues.get(bat); if (vu) return vu; const w = 21, h = 17, px = () => ({ w, h, data: new Uint8ClampedArray(w * h * 4) }), s = { albedo: px(), geo: px(), mat: px() };
+  PEINTE.forEach((l, r) => { const z = 16 - r, dx = Math.round(bat * (1 - z / 16)); [...l].forEach((c, i) => { if (c === '.') return; const t = +c, x = i - 6, k = ((16 - z) * w + 10 + x + dx) * 4; s.albedo.data.set([...TONS[t]!, 255], k); s.geo.data.set([128 + Math.max(-1, Math.min(1, x / 5)) * 120, z > 10 ? 240 : z < 5 ? 200 : 164, z + 1, 255], k); s.mat.data.set([0, t ? 128 : 0, 0, 255], k); }); });
+  const f = { surface: s, ax: 10, ay: 16 }; pendues.set(bat, f); return f;
+}
+/** La petite cloche sous la cape : elle dépasse de son côté à lui, et c'est elle qu'il touche. Elle sort de dessous l'étoffe, et y rentre ; elle ne surgit pas. À découvert, c'est celle qu'il a dans la main : il se tourne, elle est du bon côté. */
 class Dessous {
-  private s: DrawSprite; private sort = 0; private frappe = -1; private readonly at: Vec2;
-  constructor(private w: World, private cote: 1 | -1) { this.at = { ...w.player.pos }; this.s = { frame: montree(1, 0, .06), x: 0, y: 0, z: 0, mute: true }; this.poser(); w.extraSprites.push(this.s); }
-  private poser() { const c = EFFLEURE.cloche, k = smooth(this.sort); this.s.x = this.at.x - this.cote * Math.round(3 + (c.x - 3) * k); this.s.y = this.at.y + c.y; this.s.z = Math.round(5 + (c.z - 5) * k); }
+  private s: DrawSprite; private sort = 0; /** à découvert : 0 à sa main .. 1 là où le doigt l'attend */ private tend = 0; private frappe = -1; private readonly at: Vec2;
+  constructor(private w: World, private cote: 1 | -1) { const e = w.room.clarte ?? 1; this.at = { ...w.player.pos }; this.s = { frame: pendue(0), x: 0, y: 0, z: 0, alpha: 0, tint: [e, e, e], mute: true }; this.poser(); w.extraSprites.push(this.s); }
+  private poser() { const c = EFFLEURE.cloche, haut = c.z - 2, p = this.w.player, nue = !!p.montree, k = smooth(nue ? this.tend : this.sort), M = nue ? MAIN[this.cote === 1 ? 's' : 'n'] : { x: 3, z: 3 }; this.s.x = this.at.x - this.cote * Math.round(M.x + (c.x - M.x) * k); this.s.y = this.at.y + (nue ? 0 : c.y); this.s.z = Math.round(M.z + (haut - M.z) * k); }
+  private get cape() { const p = this.w.player; return p.veiled || /^(veil|cape_)/.test(p.anim ?? ''); }
   touche() { this.frappe = 0; }
   update(vue: boolean) {
-    this.sort = Math.max(0, Math.min(1, this.sort + (vue ? PAS : -PAS) / .3)); this.poser(); if (this.frappe < 0) return;
+    const p = this.w.player, cape = this.cape; if (cape) p.montree = false; else if (vue && p.frozen) { p.facing = this.cote === 1 ? 's' : 'n'; if (this.sort >= 1) p.montree = true; }
+    this.sort = Math.max(0, Math.min(1, this.sort + (vue ? PAS : -PAS) / .3)); if (p.montree) this.tend = Math.max(0, Math.min(1, this.tend + (vue ? PAS : -PAS) / .4)); this.poser(); this.s.alpha = cape || p.montree ? 1 : 0; if (this.frappe < 0) return;
     // le doigt la pousse vers nous, elle revient, et finit de se balancer toute seule
-    const u = this.frappe += PAS; this.s.frame = montree(1, Math.round(this.cote * 2.6 * Math.exp(-1.7 * u) * Math.sin(13 * u + .5)), .06);
+    const u = this.frappe += PAS; this.s.frame = pendue(Math.round(this.cote * 2.6 * Math.exp(-1.7 * u) * Math.sin(13 * u + .5)));
   }
-  retirer() { this.w.extraSprites = this.w.extraSprites.filter(o => o !== this.s); }
+  private range() { this.w.player.montree = false; this.w.extraSprites = this.w.extraSprites.filter(o => o !== this.s); }
+  /** Interrompu en plein geste, il baisse la main : elle ne saute pas du doigt à sa place. */
+  retirer() { if (!this.w.player.montree || this.tend <= 0) { this.range(); return; } const d = this; this.w.run((function* (): Script { while (d.tend > 0 && d.w.player.montree && d.w.player.hasHelmet) { d.update(false); d.update(false); yield 0; } d.range(); })()); }
 }
 /**
  * LE SOUPÇON. Il vient à nos côtés, se penche, et son doigt touche la petite cloche : une note claire, elle se balance. Il se fige, descend sa propre cloche comme une oreille, attend, et retire sa main.
@@ -115,9 +129,10 @@ export function* avaler(w: World, v: Watcher, vite = false): Script {
   // nous cédons d'un pas ou deux, dos à lui ; puis on se retourne, trop tard
   let cede = loin(p.pos, l.nous) > 1; if (!cede) vers(); else w.run((function* (): Script { const de = { ...p.pos }, dx = l.nous.x - de.x, dy = l.nous.y - de.y; p.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'e' : 'w') : dy > 0 ? 's' : 'n'; p.anim = 'walk'; yield* pendant(Math.hypot(dx, dy) / 95, k => { p.pos.x = de.x + dx * k; p.pos.y = de.y + dy * k; }); p.anim = null; vers(); cede = false; })());
   son(w, 'watcher_step', l.la, .9); v.anim = 'charge'; yield* suivre(v, l.route, Math.min(P.ruee, d / P.elan), c => { v.cap = c; }); yield () => !cede;
-  v.pos = { ...l.la }; v.cap = l.s === 1 ? 0 : Math.PI; v.facing = l.s; v.anim = 'avale'; v.animTime = vite ? P.reprend : 0; p.facing = l.s === 1 ? 'w' : 'e'; son(w, 'breath_giant', v.pos, .9);
-  const jusqua = (s: number) => () => v.animTime >= s;
-  yield jusqua(AVALE.empoigne + .1); p.anim = 'look_up'; yield jusqua(AVALE.ecrase - P.avance); w.audio.sfx('capture_ecrase', { delay: P.avance }); // le vide se fait pendant qu'elle est en l'air, le choc tombe avec elle
+  v.pos = { x: p.pos.x - l.s * AVALE.x, y: p.pos.y - AVALE.y }; v.cap = l.s === 1 ? 0 : Math.PI; v.facing = l.s; v.anim = 'avale'; v.animTime = vite ? P.reprend : 0; p.facing = l.s === 1 ? 'w' : 'e'; son(w, 'breath_giant', v.pos, .9);
+  // quoi qu'on demande d'autre à ce géant pendant ce temps, il finit son geste : sans cela on resterait figé
+  let u = v.animTime; const jusqua = (s: number) => () => { if (v.anim !== 'avale' || v.state !== 'script') { v.state = 'script'; v.anim = 'avale'; v.animTime = u; } u = v.animTime; return u >= s; };
+  yield jusqua(AVALE.empoigne + .1); p.anim = 'look_up'; yield jusqua(AVALE.avale - .01); p.hasHelmet = false; /* elle est dessous, avec lui */ yield jusqua(AVALE.ecrase - P.avance); w.audio.sfx('capture_ecrase', { delay: P.avance }); // le vide se fait pendant qu'elle est en l'air, le choc tombe avec elle
   yield jusqua(AVALE.ecrase); p.visible = false; w.input.rumble(1, 1, 520); for (const c of [-1, 0, 1]) w.burst('dust', { x: p.pos.x + c * 17, y: p.pos.y + 6 - 5 * Math.abs(c), z: 2 }, c ? 7 : 5);
   yield jusqua(AVALE.mange + P.noir[i]!); yield* w.fade(1, P.ferme[i]!); calme(); v.anim = 'idle'; w.camera.focus = null; p.visible = true; p.anim = null; yield vite ? .25 : .6;
 }

@@ -42,6 +42,8 @@ export interface VPose {
   ryaw: number;
   /** il ne reste que l'étoffe : 0 = un corps, 1 = à plat */
   plat?: number;
+  /** une main qui se pose : doigts serrés 0..1 ; coude tenu haut 0..1 */
+  joint?: number; coude?: number;
 }
 export const STAND: VPose = { hx: 0, hy: 0, hz: 33, hpitch: 3, hroll: 0, hyaw: 0, lean: 18, side: 0, twist: 0, bp: 9, br: 0, by: 0, up: 0, bz: 0, rx: -16.5, ry: 13, rz: 27, lx: 16.5, ly: 11, lz: 24.5, rc: .35, lc: .35, rb: 4, lb: 4,
   frx: REST_FEET[0][0], fry: REST_FEET[0][1], frz: 0, frp: 0, flx: REST_FEET[1][0], fly: REST_FEET[1][1], flz: 0, flp: 0, elb: .4, ryaw: 0 };
@@ -52,7 +54,7 @@ export function vrig(p: VPose, yaw: number, way = yaw + p.ryaw): VRig {
   const root = child(ROOT, [0, 0, 0], (yaw + p.ryaw) * deg), hip = child(root, [p.hx, p.hy, p.hz], p.hyaw * deg, p.hpitch * deg, p.hroll * deg), chest = child(hip, [0, 0, 5], p.twist * deg, p.lean * deg, p.side * deg);
   if (p.plat) for (const b of [hip, chest]) b.y = mul(b.y, 1 - p.plat);
   const neck = at(chest, [0, 2.2, 27 + p.up]), sR = at(chest, [-11, .5, 21.5]), sL = at(chest, [11, .5, 21.5]);
-  const o = lerp(-.1, 1, p.elb), aR = ik(sR, at(root, [p.rx, p.ry, p.rz]), 18, 19, dir(root, [-o, -.8, -.3])), aL = ik(sL, at(root, [p.lx, p.ly, p.lz]), 18, 19, dir(root, [o, -.8, -.3]));
+  const o = lerp(-.1, 1, p.elb), h = -.3 + 1.1 * (p.coude ?? 0), aR = ik(sR, at(root, [p.rx, p.ry, p.rz]), 18, 19, dir(root, [-o, -.8, h])), aL = ik(sL, at(root, [p.lx, p.ly, p.lz]), 18, 19, dir(root, [o, -.8, h]));
   const legs = child(ROOT, [0, 0, 0], way * deg), fR = child(legs, [p.frx, p.fry, p.frz], -.2, p.frp * deg), fL = child(legs, [p.flx, p.fly, p.flz], .2, p.flp * deg), jR = at(hip, [-5, 0, 0]), jL = at(hip, [5, 0, 0]);
   // vers le haut et le bas de l'image, un pas visible est un pas immense : la jambe s'étire un peu, sous la robe
   const leg = (h: V, f: Bone, s: number) => { const a = at(f, [0, -2.8, 5.4]), k = clamp(len(sub(a, h)) / 30.6, 1, 1.3); return ik(h, a, 16 * k, 15 * k, dir(legs, [s * .25, 1, .1])); }, lR = leg(jR, fR, -1), lL = leg(jL, fL, 1);
@@ -109,10 +111,10 @@ export function bell(m: Mesh, b: Bone, K: Peau) {
   // anses : c'est par là qu'une main géante pourrait tenir l'éteignoir
   for (const s of [0, Math.PI / 2]) { const pts: V[] = []; for (let i = 0; i <= 8; i++) { const a = i / 8 * Math.PI; pts.push(at(b, [Math.cos(a) * 3.8 * Math.cos(s), Math.cos(a) * 3.8 * Math.sin(s), 19.2 + Math.abs(Math.sin(a)) ** .6 * 5])); } m.tube(pts, .95, K.cloche, 6); }
 }
-function hand(m: Mesh, el: V, w: V, s: 1 | -1, curl: number, bend: number, fwd: V, K: Peau) {
+function hand(m: Mesh, el: V, w: V, s: 1 | -1, curl: number, bend: number, fwd: V, K: Peau, joint = 0) {
   const b0 = aim(el, w, fwd), b = child({ ...b0, o: w }, [0, 0, 0], 0, -bend * deg, 0); // z = doigts, y = dos de la main tourné vers l'avant
   m.box(b, [0, 0, 3.4], [3.9, 1.8, 3.9], K.main, .96);
-  for (let f = 0; f < 4; f++) { const x = (f - 1.5) * 2.25, L = [4.4, 5.3, 5.1, 3.9][f]!, c1 = curl * (50 + f * 4), k = at(b, [x, 0, 7]), d1 = dir(b, [x * .06, -Math.sin(c1 * deg), Math.cos(c1 * deg)]), q = mad(k, d1, L), d2 = dir(b, [x * .03, -Math.sin(c1 * 2 * deg), Math.cos(c1 * 2 * deg)]); m.limb(k, q, .95, .85, M.doigt, { seg: 8 }); m.limb(q, mad(q, d2, L * .85), .85, .6, M.doigt, { seg: 8 }); }
+  for (let f = 0; f < 4; f++) { const x = (f - 1.5) * (2.25 - .5 * joint), e = 1 - joint, L = [4.4, 5.3, 5.1, 3.9][f]!, c1 = curl * (50 + f * 4), k = at(b, [x, 0, 7]), d1 = dir(b, [x * .06 * e, -Math.sin(c1 * deg), Math.cos(c1 * deg)]), q = mad(k, d1, L), d2 = dir(b, [x * .03 * e, -Math.sin(c1 * 2 * deg), Math.cos(c1 * 2 * deg)]); m.limb(k, q, .95, .85, M.doigt, { seg: 8 }); m.limb(q, mad(q, d2, L * .85), .85, .6, M.doigt, { seg: 8 }); }
   const t = at(b, [-s * 3.6, -.4, 2]), u = add(t, dir(b, [-s * 2.6, -1.2, 3])); m.limb(t, u, 1.25, 1, M.doigt, { seg: 8 }); m.limb(u, add(u, dir(b, [-s * .5, -1.4 * curl, 3.4])), 1, .7, M.doigt, { seg: 8 });
 }
 const cavity = (g: V[][], i: number, j: number, k: number, c0: V) => { const C = g[0]!.length, a = g[i]![Math.max(0, j - 2)]!, b = g[i]![Math.min(C - 1, j + 2)]!, c = g[i]![j]!, o = sub(c, mix(a, b, .5)), out = Math.sign(o[0] * (c[0] - c0[0]) + o[1] * (c[1] - c0[1])); return clamp(len(o) * out * k, -.3, .2); };
@@ -131,7 +133,7 @@ export function buildVeilleur(m: Mesh, r: VRig, sim: VSim, p: VPose, ring = 0, l
   for (const s of [0, 1] as const) {
     m.ell({ ...r.chest, o: r.sh[s] }, [0, 0, 0], [5, 4.8, 5], K.bras, 12); m.limb(r.sh[s], r.el[s], 4, 2.8, K.bras, { rough: rough(21 + s, .3), bulge: .5 }); m.limb(r.el[s], r.ha[s], 3, 2.2, K.bras, { rough: rough(25 + s, .3), bulge: .8, u0: 20 });
     const wr = aim(r.el[s], r.ha[s], [0, 1, 0]); m.lathe(wr, [[3.2, 8], [3.6, 9], [3.5, 10.4], [3.1, 11.4]], M.bande, { seg: 12 });
-    hand(m, r.el[s], r.ha[s], s ? 1 : -1, s ? p.lc : p.rc, s ? p.lb : p.rb, dir(r.root, [0, 1, 0]), K);
+    hand(m, r.el[s], r.ha[s], s ? 1 : -1, s ? p.lc : p.rc, s ? p.lb : p.rb, dir(r.root, [0, 1, 0]), K, p.joint);
   }
   // linceuls
   const g = sim.shroud.rowsOf(), h = sim.skirt.rowsOf(), o = r.chest.o;

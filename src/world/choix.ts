@@ -62,7 +62,7 @@ export class Choix {
 
   /** Un dormeur debout fait partie du décor : un seul bloc suffit, ils peuvent être vingt dans la salle. */
   private body(v: Watcher): Occluder {
-    let o = this.bodies.get(v); if (!o) this.bodies.set(v, o = { kind: 'cyl', x: 0, y: 0, r: 10, z0: 0, z1: 60 }); o.x = v.pos.x; o.y = v.pos.y; o.z1 = v.anim.startsWith('sonneur') ? 46 : 60; return o; // le même bloc quand il se déplace : il garde sa place
+    let o = this.bodies.get(v); if (!o) this.bodies.set(v, o = { kind: 'cyl', x: 0, y: 0, r: 10, z0: 0, z1: 60 }); const g = v.anim.startsWith('chevet_') ? 1 : 0; /* à genoux : bas, et tout le poids derrière ses mains */ o.x = v.pos.x; o.y = v.pos.y + 9 * g; o.z1 = g ? 30 : v.anim.startsWith('sonneur') ? 46 : 60; return o; // le même bloc quand il se déplace : il garde sa place
   }
   /** en plein soleil tout fait de l'ombre, et loin : le rendu en accepte le double */
   get max() { return this.w.sunHurts || this.w.carriedSun ? MAX_BLOCKS * 2 : MAX_BLOCKS; }

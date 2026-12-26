@@ -11,8 +11,8 @@ import { clamp, dist } from './geom';
 const TAU = Math.PI * 2, EIGHTH = TAU / 8;
 /** durées : mise en route, arrêt, un pas sur place ; profondeur du gué et vitesse à laquelle il s'y enfonce */
 const GO = .5, HALT = .66, STEP = .3, FORD = 20, SINK = 70;
-/** Poses peintes d'un bloc, pieds compris : de côté seulement, ou d'un seul point de vue (le sonneur, assis). */
-const WHOLE = new Set(['sleep', 'wake', 'slam', 'avale', 'agenouille', 'chevet', 'quitte', 'apres', 'court']), seated = (a: string) => a.startsWith('sonneur_'), whole = (a: string) => WHOLE.has(a) || seated(a);
+/** Poses peintes d'un bloc, pieds compris : de côté seulement, ou d'un seul point de vue (le sonneur, assis ; celui qui s'agenouille au chevet d'un petit lit). */
+const WHOLE = new Set(['sleep', 'wake', 'slam', 'avale', 'agenouille', 'chevet', 'quitte', 'apres', 'court']), seated = (a: string) => /^(sonneur|chevet)_/.test(a), whole = (a: string) => WHOLE.has(a) || seated(a);
 /** Peintes vers l'est seulement, avec à part ce qu'il touche (`_reste`) : retournées vers l'ouest. */
 const VEILLE = new Set(['chevet', 'quitte', 'apres', 'court']);
 /**

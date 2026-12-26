@@ -47,7 +47,7 @@ interface Bronze { ox: number; oy: number; oz: number; avant: number; z: number;
 const N = AVALE.n, A = AVALE.avant;
 const CORPS = seq(N, P(PENCHE), [
   // il se redresse, plus haut que d'habitude : on croit qu'il s'en va
-  [4, { hz: 34.6, hpitch: 1, lean: 7, bp: -6, up: 2, rx: -23, ry: 9, rz: 52, lx: 23, ly: 8, lz: 52, rc: .05, lc: .05, elb: .9 }, 'out'], [6, { hz: 33.6, lean: 10, bp: 6, up: 0, rc: .5, lc: .5 }, 'in'],
+  [4, { hz: 34.6, hpitch: 1, lean: 7, bp: -6, up: 2, rx: -23, ry: 9, rz: 52, lx: 23, ly: 8, lz: 52, rc: .05, lc: .05, elb: .9 }], [6, { hz: 33.6, lean: 10, bp: 6, up: 0, rc: .5, lc: .5 }, 'in'],
   // il tire dessus : elle résiste, puis vient
   [9, { hz: 30.6, lean: 14, bp: 4 }], [13, { hz: 36, hy: -3, hpitch: -4, lean: -9, up: 17, bz: 2, bp: -34, fry: 5, fly: -8 }, 'out'], [16, { hz: 36.4, lean: -12, up: 19, bp: -40 }],
   [18, { hz: 32, hy: 0, hpitch: 10, lean: 28, up: 14, bp: -14, bz: 0 }, 'in'], [20, { hz: 27, hy: 2, hpitch: 25, lean: 44, bp: 0, fry: 13, fly: -13, flp: 18, flz: .4 }, 'lin'], [21, { hz: 27.8 }], [22, { hz: 27.2 }],

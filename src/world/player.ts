@@ -115,7 +115,8 @@ export class Hero {
   private traine: Vec2 | null = null;
   private get holds(): Tenue { return this.p.hasLantern || (this.w.lampes.held ? 'lampe' : this.w.hand.porte || this.p.charge ? 'objet' : false); }
   /** Il a sa petite cloche avec lui. UNE SEULE RÈGLE, partout : tant qu'il l'a, elle se voit, sur sa tête, à sa main ou à sa sangle, et il peut la mettre ; sinon elle n'est nulle part sur lui. Une lanterne dans la main, elle attend sous sa cape. */
-  private get cloche() { return this.p.hasHelmet; }
+  private get cloche() { return this.p.hasHelmet && !this.p.montree; }
+  /** une scène vient de la dessiner à sa main : elle n'a pas à ressortir de sous la cape */ private montrait = 0;
   private clipOf(k: string): Clip | null { return this.w.chars?.hero[k] ?? null; }
 
   update(dt: number) {
@@ -287,7 +288,7 @@ export class Hero {
     const k = mene ? clamp(this.train / 52, .5, 1) * (crabe ? .55 : 1) : 1, stride = (c as (Clip & { stride?: number }) | null)?.stride;
     this.phase += travel ? (mene ? Math.hypot(d.x, d.y) : this.speed * dt) / ((stride ?? STRIDE) * k) : name === 'climb' && !p.anim ? (p.z - this.prevZ) / (stride ?? 12) : roule || (this.retenu && this.gesture!.name === name) ? 0 : (dt * fps * (p.anim && name === p.anim ? p.animSpeed ?? 1 : 1)) / n;
     this.foule = name === 'run' ? 0 : this.foule + dt;
-    const couvert = !!this.raccords.tete, r = this.raccords.suit({ nom: name, d: p.facing }, dt, { trouve: q => this.trouve(q), elan: q => p.vel.x * VEC[q].x + p.vel.y * VEC[q].y, lance: this.va > PIED.lance, course: this.foule < PIED.foule, haut: p.z > 4, reste: Math.max(0, was0.frame + 1) / (this.clipOf(was0.clip)?.fps ?? 12), cachee: this.cloche && !this.holds && !this.w.casque.worn && !/_b(_|$)|_ob(_|$)|^helm_/.test(this.image.clip) }); this.va = travel ? this.va + dt : 0;
+    const couvert = !!this.raccords.tete, r = this.raccords.suit({ nom: name, d: p.facing }, dt, { trouve: q => this.trouve(q), elan: q => p.vel.x * VEC[q].x + p.vel.y * VEC[q].y, lance: this.va > PIED.lance, course: this.foule < PIED.foule, haut: p.z > 4, reste: Math.max(0, was0.frame + 1) / (this.clipOf(was0.clip)?.fps ?? 12), cachee: this.cloche && this.montrait <= 0 && !this.holds && !this.w.casque.worn && !/_b(_|$)|_ob(_|$)|^helm_/.test(this.image.clip) }); this.montrait = this.p.montree ? .2 : this.montrait - dt; this.va = travel ? this.va + dt : 0;
     if (couvert && !r && name === 'idle') this.phase = 0; // son étoffe retombe là où le repos commence
     if (travel && !mene && !this.pass && !this.feet) { this.feet = this.sous(r?.tour ? r.de : p.facing); this.plante = true; } // il part de ses deux pieds, là où les images de repos les peignent
     // tant qu'il pivote, même lancé à la course, ses pas sont ceux de la marche : une grande enjambée partirait sans lui

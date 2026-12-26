@@ -3,7 +3,7 @@ import type { MusicId, SfxId } from '../core/types';
 import { MAISONS, PLAN as ARCHE_PLAN } from '../levels/arche.room';
 import { PLAN as COUR_PLAN } from '../levels/cour.room';
 import { PLAN as DEHORS_PLAN, RESTES } from '../levels/dehors.room';
-import { PLAN as DORTOIR_PLAN, TACHES, VEST } from '../levels/dortoir.room';
+import { PLAN as DORTOIR_PLAN, TACHES } from '../levels/dortoir.room';
 import { FONDERIE_GEO } from '../levels/fonderie.room';
 import { LAMPES_GEO } from '../levels/lampes.room';
 import { LAVOIR_GEO } from '../levels/lavoir.room';
@@ -146,8 +146,8 @@ export const PLACES: Record<PlaceId, Place> = {
   // ici le bruit est un danger : le décor ne fait rien qu'on puisse prendre pour un dormeur qui remue, une gamelle ou une cloche
   dortoir: {
     wind: 'fond_dortoir', draft: 'soupirail', beds: { wind: -13 }, every: [18, 40], own: ['hour', 'bronze_push', 'helm_on', 'helm_off'], shell: 'coquille',
-    sources: [...TACHES.map(t => s('soupirail', t.x, t.y - 60, 130, -11, { wind: true })), s('soupirail', mid(VEST.arche), VEST.nord, 120, -12, { wind: true, rate: .88 }), s('coals', N.poele.x, N.poele.y, 85, -10, { rate: .9 })],
-    events: [e('poele_tic', 2, [N.poele]), e('braise_tombe', 1, [N.poele]), e('pierre_travaille', 1.5, N.arcs.flatMap(y => [{ x: N.ouest + 20, y }, { x: N.est - 20, y }])), e('fond_gravats', .5, [{ x: N.ouest + 30, y: 420 }, { x: N.est - 30, y: 1290 }], { rare: 90 })],
+    sources: [...TACHES.map(t => s('soupirail', t.x, t.y - 60, 130, -11, { wind: true })), s('coals', N.poele.x, N.poele.y, 85, -10, { rate: .9 })],
+    events: [e('poele_tic', 2, [N.poele]), e('braise_tombe', 1, [N.poele]), e('pierre_travaille', 1.5, N.arcs.flatMap(y => [{ x: N.ouest + 20, y }, { x: N.est - 20, y }])), e('fond_gravats', .5, [{ x: N.ouest + 30, y: 420 }, { x: N.est - 30, y: 922 }], { rare: 90 })],
   },
   // la chaleur est par terre, par taches ; au milieu, un grand creux où l'air tourne
   fonderie: {

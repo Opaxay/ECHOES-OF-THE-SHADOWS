@@ -194,8 +194,7 @@ export const SOLUTION: Record<string, Aide> = {
     r.walkTo(658, 265); r.press('veil', true); r.until(() => r.state().solids.includes('echelle'), 25); r.press('veil', false); r.walkTo(664, 263, { near: 1 }); pousse(r, input, -1, () => w.player.z >= 87.9, 8); libre();
   },
   dortoir: (r, w, input, libre) => {
-    const d = dormeur(r, w, input); if (!w.player.hasLantern && w.player.pos.x > 496) { d.vestiaire(); return; }
-    if (w.player.hasLantern) { r.walkTo(1000, 236, { seconds: 14 }); r.until(() => w.player.anim === 'lit_dort', 20); } if (!w.player.hasHelmet || w.player.frozen) d.lever(); r.wait(12); if (d.nef() && d.porte() && d.passer()) d.vestiaire(); libre();
+    const d = dormeur(r, w, input); if (w.player.hasLantern) { r.walkTo(1000, 236, { seconds: 14 }); r.until(() => w.player.anim === 'lit_dort', 20); } if (w.player.frozen) d.lever(); d.clochette(); r.wait(6); if (d.chambre() && d.nef()) d.porte(); libre();
   },
   lampes: (r, w, input, libre) => {
     const N = 316, dehors = () => /^(coin|miroir)$/.test(w.checkpointId), pres = (d: number) => w.checkpointId !== 'nuit' && w.watchers.some(v => v.id.startsWith('ronde') && Math.hypot(v.pos.x - w.player.pos.x, v.pos.y - w.player.pos.y) < (v.state === 'dort' ? 70 : v.state === 'script' ? 68 : d));

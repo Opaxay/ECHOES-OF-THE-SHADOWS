@@ -47,6 +47,8 @@ export interface Player {
   animSpeed?: number;
   /** ses deux mains tiennent une chose que le lieu dessine lui-même (à `World.paume`) : il marche, s'arrête et se tourne comme un homme qui porte. Remis à faux à l'entrée d'un lieu */
   charge?: boolean;
+  /** la scène en cours dessine elle-même la petite cloche à sa main (elle se balance) : on ne la peint pas deux fois */
+  montree?: boolean;
   visible: boolean;
 }
 export interface Lantern { lit: boolean; carried: boolean; pos: Vec3 /* si posée */ }
@@ -102,6 +104,8 @@ export interface Watcher {
   occupe?: boolean;
   /** celui à l'oiseau gravé : mêmes gestes, sa cloche, et une seconde petite note à chaque coup (src/world/oiseau.ts) */
   oiseau?: boolean;
+  /** 0..1, défaut 1 : il s'efface le temps d'un souvenir, pour ne pas en cacher les ombres */
+  alpha?: number;
 }
 /** Brasero (ou bougie). Le coeur pose l'objet, la flamme et la lumière ; « use » avec la lanterne allumée l'allume, un veilleur l'éteint. */
 export interface BrazierState { id: string; pos: Vec2; lit: boolean; radius: number; /** défaut 'brasero' */ model?: PropId; /** hauteur de flamme, défaut selon le modèle */ flameZ?: number; /** hauteur de l'appui, défaut 0 */ z?: number }

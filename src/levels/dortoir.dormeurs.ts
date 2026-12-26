@@ -28,14 +28,16 @@ const loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
 const GLAS: Record<string, number> = { remue: .5, reveil_debout: .4 }, ENTRE_GLAS = 1.2;
 /** Celui qui se redresse, instants de `reveil_debout` (s) : son glas, quand il se tourne, quand il est debout. */
 const LEVE = { glas: .4, tourne: .7, debout: 1.6 };
+/** Le danger, 0..1 (Level.peur) : ce que valent le tapage et chaque géant debout. Tant que l'un d'eux est levé à moins de `pres` px, il ne redescend pas : l'heure qui passe ne rassure personne, la main est encore là. Ensuite il s'en va en `s` s. */
+const PEUR = { tapage: 1 / K.alarme, debout: .3, pres: 90, s: 2 };
 /** Un souffle dure le clip `dort_debout` (s), et chacun a le sien. */
 const SOUFFLE = 5, souffle = (i: number) => (i * 1.37) % SOUFFLE;
 
 export interface Place { id: string; x: number; y: number; cap: number }
 
 export class Dormeurs {
-  readonly tous: Watcher[] = []; tapage = 0;
-  /** Là où l'heure s'est tue, un bruit n'en lance aucun : il en redresse un, sur place, tourné vers nous. Ce qui suit appartient au lieu (dortoir.vestiaire.ts). */
+  readonly tous: Watcher[] = []; tapage = 0; /** ce qu'on a à craindre d'eux, 0..1 */ danger = 0; /** l'un d'eux nous a pris : le danger reste entier jusqu'au noir */ tient = false;
+  /** Là où l'heure s'est tue, un bruit n'en lance aucun : il en redresse un, sur place, tourné vers nous. Ce qui suit appartient au lieu (dortoir.chevet.ts). */
   guet = false;
   /** depuis quand chacun est redressé, s */
   readonly dresses = new Map<Watcher, number>();
@@ -58,7 +60,7 @@ export class Dormeurs {
   recoucher() { this.calmer(); this.tous.forEach((v, i) => { v.pos = { ...v.path[0]! }; v.state = 'dort'; v.anim = 'dort_debout'; v.animTime = souffle(i); v.hearing = 1; v.cap = this.caps.get(v)!; v.facing = Math.cos(v.cap) < 0 ? -1 : 1; }); }
   /** Il n'a rien trouvé : il retourne dormir, tourné comme avant. */
   rentrer(v: Watcher) { v.cap = this.caps.get(v) ?? v.cap!; v.state = 'retour'; }
-  private calmer() { this.tapage = this.creux = 0; this.seuil = K.eveil; this.averti = null; this.appeles.clear(); this.dresses.clear(); }
+  private calmer() { this.tapage = this.creux = this.danger = 0; this.tient = false; this.seuil = K.eveil; this.averti = null; this.appeles.clear(); this.dresses.clear(); }
 
   get debout() { return this.tous.filter(v => this.dresses.has(v) || (v.state !== 'script' && (v.state !== 'dort' || v.anim === 'reveil_debout'))); }
   get calme() { return this.tapage < K.eveil / 2 && !this.debout.length; }
@@ -94,9 +96,13 @@ export class Dormeurs {
   /** Un choc : `n` dormeurs au plus s'éveillent pour de bon, deux autres remuent ; sauf si l'alarme court déjà, elle n'a plus besoin d'avertir. */
   choc(at: Vec2, portee: number, n: number) { const autres = this.debout.length < 2 ? 2 : 0; this.endormis(at, portee).slice(0, n + autres).forEach((v, i) => { if (i < n) this.eveiller(v, at); else this.remuer(v); }); this.tapage = Math.max(this.tapage, K.remue); }
 
+  private craindre(dt: number) {
+    const at = this.w.player.pos, d = this.tient ? 1 : Math.min(1, this.tapage * PEUR.tapage + PEUR.debout * this.debout.length), la = this.tous.some(v => (v.state !== 'dort' || v.anim === 'reveil_debout') && loin(v.pos, at) < PEUR.pres);
+    this.danger = Math.max(d, la ? this.danger : this.danger - dt / PEUR.s);
+  }
   /** `couvert` : l'heure résonne. Rend celui qui vient de mettre la main sur nous. */
   update(dt: number, couvert: boolean): Watcher | null {
-    const w = this.w, p = w.player, at = p.pos, v = Math.hypot(p.vel.x, p.vel.y / .88), force = p.frozen || w.inEcho || couvert || v < 14 ? 0 : p.veiled ? PAS.voile : v > 78 ? PAS.course : PAS.marche;
+    this.craindre(dt); const w = this.w, p = w.player, at = p.pos, v = Math.hypot(p.vel.x, p.vel.y / .88), force = p.frozen || w.inEcho || couvert || v < 14 ? 0 : p.veiled ? PAS.voile : v > 78 ? PAS.course : PAS.marche;
     for (const [q, t] of this.appeles) if (t <= 0) this.appeles.delete(q); else this.appeles.set(q, t - dt);
     for (const q of this.tous) if (q.state !== 'dort' || q.anim === 'reveil_debout') q.hearing = K.eveille; else if (!this.appeles.has(q)) q.hearing = 1;
     this.incliner(dt); this.attendre(dt); this.respirer(dt); this.taire(dt); this.dresser(dt); this.depuis += dt; if (!couvert) this.muet = force ? 0 : this.muet + dt;
