@@ -54,6 +54,13 @@ describe('la fonderie', { timeout: 120_000 }, () => {
     expect(r.pick('seau')).toBe(true); expect(r.pick('habit')).toBe(true); composer(690, 192); sonner(690, 256); expect(reponse()).toBe('cherche'); rendu();
   });
 
+  it('le corps montre chaque geste de la main, du premier au dernier', () => {
+    const { w, r, o, composer, sonner } = start('porte'), vus = new Map<string, Set<string>>(), voir = (fin: () => boolean, s: number) => r.until(() => { if (o.anim.startsWith('main_') && o.animTime > .05) vus.set(o.anim, (vus.get(o.anim) ?? new Set()).add(w.watcherAI.look(o).clip)); return fin(); }, s);
+    const fait = (x: number, y: number) => { sonner(x, y); voir(() => o.anim.startsWith('main_'), 14); expect(voir(() => o.anim === 'dort_debout', 30)).toBe(true); };
+    fait(M.place, 250); composer(M.place, 192); fait(M.place, 276); expect(r.pick('seau')).toBe(true); expect(r.pick('habit')).toBe(true); composer(); fait(M.place, 206); sonner(M.place, 250); expect(voir(() => w.flags.fonderie === 1 && o.anim === 'salue', 30)).toBe(true);
+    expect([...vus.keys()].sort()).toEqual(['main_bas', 'main_cherche', 'main_juste', 'main_quitte', 'main_tient', 'main_trop', 'main_va']); for (const [anim, clips] of vus) expect([...clips], anim).toEqual([`${anim}_e`]);
+  });
+
   it('un coup de cloche pendant le geste n\'est pas perdu : la main recommence avec ce qu\'il a dessiné', () => {
     const { w, r, composer, sonner, reponse, o } = start('porte'); sonner(M.place, 250); expect(reponse()).toBe('cherche'); composer(); r.walkTo(M.place, 250); r.ring(); r.until(() => o.anim === 'main_va', 14); expect(reponse()).toBe('juste'); expect(r.until(() => w.flags.fonderie === 1, 14)).toBe(true);
   });
