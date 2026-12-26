@@ -9,8 +9,9 @@
 import type { CharId, CharSet } from '../../art/chars';
 import type { AudioEngine, MusicId, SfxId } from '../../core/types';
 import type { GameInput } from '../../input/input';
-import { bayer, blendOpaque, Buf, hex, smooth } from '../gfx';
-import { codeFor, drawIcon, iconWidth } from '../icons';
+import { dessineAppel } from '../appel';
+import { bayer, Buf, smooth } from '../gfx';
+import { dessineOnde } from '../onde';
 import type { Options } from '../options';
 import { nomDe } from '../strings';
 import { noir, oublier, type Passage } from './decor';
@@ -32,12 +33,12 @@ export const FICHES: readonly Fiche[] = [
   // la salle s'entend d'abord à travers le papier de l'affiche, puis pleine ; elle se tait avec ses lumières, une par une. Quand il entre : cent personnes qui retiennent leur souffle
   { faire: c => new Quatre(c.hero), lieu: 'coulisses', musiques: [['theatre', 4.8, 1.2], ['silence', 9.2, 2], ['coulisses', 14.4, 6]], suivre: (a, t) => {
     const q = t ?? 99, dit = (cle: string, id: 'applause' | 'applause_below' | 'audience', g: number) => { a.loop(cle, id, t !== null && g > .01 ? { gain: g } : null); };
-    dit('passage_papier', 'applause_below', .6 * smooth(1.8, 3.8, q) * (1 - smooth(5, 5.8, q))); dit('passage_salle', 'applause', .5 * smooth(5, 6, q) * Quatre.feux(q)); dit('passage_souffle', 'audience', .3 * smooth(12.2, 13.4, q) * (1 - .5 * smooth(15, 19, q)));
+    dit('passage_papier', 'applause_below', 1.1 * smooth(1.8, 3.8, q) * (1 - smooth(5, 5.8, q))); dit('passage_salle', 'applause', 1 * smooth(5, 6, q) * Quatre.feux(q)); dit('passage_souffle', 'audience', .3 * smooth(12.2, 13.4, q) * (1 - .5 * smooth(15, 19, q)));
   } },
   { faire: c => new Cinq(c.hero), lieu: 'grenier', musiques: [['grenier', 9, 5]] },
 ];
 /** noir du jeu, le même que ses fondus */
-const NOIR = 0xff0b0405, VOILE = .55, /** s : l'onde passe, puis le noir */ DEPART = 2.3, /** s d'attente avant de montrer la touche, au coin */ MONTRE = 4, COIN = { x: 464, y: 246 }, CREME = hex('fff0c8');
+const NOIR = 0xff0b0405, VOILE = .55, /** s : l'onde passe, puis le noir */ DEPART = 2.3, /** s d'attente avant l'invitation à sonner, au coin */ MONTRE = 4, COIN = { x: 464, y: 248 };
 export interface Regie { chars: Corps; input: GameInput; audio: AudioEngine; options: Options; /** l'écran est déjà noir */ couvert?: boolean }
 
 export class Entracte {
@@ -65,22 +66,7 @@ export class Entracte {
   private sonner() { const { audio: a, input: i } = this.d; this.depart = 1e-6; this.f.suivre?.(a, null); a.sfx('bell', { x: 240, y: 135 }); i.rumble(0, .35, 160); if (this.f.seule) a.music('silence', DEPART); }
   draw(b: Buf) {
     if (this.voile < 1 || !this.p) { b.clear(this.voile >= 1 ? NOIR : 0); if (this.voile < 1) { const k = smooth(0, 1, this.voile); for (let y = 0, i = 0; y < b.h; y++) for (let x = 0; x < b.w; x++, i++) if (bayer(x, y) < k) b.px[i] = NOIR; } return; }
-    this.p.draw(b); const q = this.depart; if (q) { this.onde(b, q); noir(b, smooth(.85, DEPART - .1, q), NOIR); } this.touche(b);
+    const { input, options: o } = this.d, q = this.depart, [x, y] = this.p.coeur ?? [240, 135], w = this.attente; this.p.draw(b); if (q) { dessineOnde(b, { x, y }, 480 * q, 430, o.reduceFlash ? .55 : 1); noir(b, smooth(.7, DEPART - .1, q), NOIR); }
+    dessineAppel(b, COIN.x, COIN.y, smooth(MONTRE, MONTRE + .8, w) * (1 - smooth(0, .18, q)), input, o, { align: 'right', vif: .7 * (.82 + .18 * Math.cos(w * 2.4)) });
   }
-  /** L'onde de la cloche, comme dans le jeu (src/render/shaders/post.ts) : un anneau qui plie l'image, deux autres plus pâles derrière lui. */
-  private onde(b: Buf, q: number) {
-    const [cx, cy] = this.p!.coeur ?? [240, 135], r = 6 + 300 * q, force = (1 - smooth(.8, 1.5, q)) * (this.p!.doux ? .5 : 1); if (force <= 0) return; const src = this.copie; src.set(b.px);
-    for (let y = 0, i = 0; y < b.h; y++) for (let x = 0; x < b.w; x++, i++) {
-      const dx = x - cx, dy = y - cy, d = Math.sqrt(dx * dx + dy * dy) + 1e-3, w = d - r; if (w > 24 || w < -38) continue; const pli = Math.exp(-w * w / 90) * 7 * force * (w < 0 ? 1 : -1), X = Math.round(x - dx / d * pli), Y = Math.round(y - dy / d * pli), c = X < 0 || Y < 0 || X >= b.w || Y >= b.h ? src[i]! : src[Y * b.w + X]!;
-      const trait = (Math.exp(-w * w / 7) + .35 * Math.exp(-((w + 13) ** 2) / 12) + .15 * Math.exp(-((w + 27) ** 2) / 20)) * .62 * force; b.px[i] = blendOpaque(c, CREME, Math.round(256 * Math.floor(trait * 8 + bayer(x, y)) / 8));
-    }
-  }
-  private readonly copie = new Uint32Array(480 * 270);
-  /** La touche de la cloche, très discrète, si l'on tarde. */
-  private touche(b: Buf) {
-    const { input, options: o } = this.d, k = smooth(MONTRE, MONTRE + 1.2, this.attente) * (1 - smooth(0, .5, this.depart)), code = codeFor('bell', input); if (k <= 0 || !code) return;
-    const kind = o.pad === 'auto' ? input.padKind : o.pad, w = iconWidth(code, input, kind), c = this.icone, bat = this.attente % 3; c.clear(); drawIcon(c, code, 3, 3, input, { down: this.depart > 0 || bat > 2.5 && bat < 2.75 }, kind);
-    for (let j = 0; j < c.h; j++) for (let i = 0; i < c.w; i++) { const q = c.px[j * c.w + i]!; if (q) b.blend(COIN.x - w - 3 + i, COIN.y - 17 + j, q, .72 * k); }
-  }
-  private readonly icone = new Buf(64, 26);
 }

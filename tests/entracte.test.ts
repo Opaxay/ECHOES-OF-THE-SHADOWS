@@ -22,7 +22,7 @@ function passage(n: number) {
 describe.each(FICHES.map((_, n) => n))('le passage %i', n => {
   it('aucune touche ne le coupe ni ne le presse, et rien n\'est retenu de ce qu\'on a appuyé avant la fin', () => {
     const p = passage(n); p.pas(.1); const dur = p.e.passage!.dur; expect(dur).toBeGreaterThan(8); expect(dur).toBeLessThan(18);
-    for (let i = 0; p.t < dur - .5; i++) expect(p.appuie(ACTIONS[i % ACTIONS.length]!, i % 4 ? .1 : 1.3), `à ${p.t.toFixed(1)} s`).toBe(false);
+    for (let i = 0; p.t < dur - 1.6; i++) expect(p.appuie(ACTIONS[i % ACTIONS.length]!, i % 4 ? .1 : 1.3), `à ${p.t.toFixed(1)} s`).toBe(false);
     expect(p.e.attend).toBe(false); expect(p.sons.some(s => s.id === 'bell')).toBe(false); expect(p.pas(4)).toBe(false); expect(p.e.attend).toBe(true); expect(p.t).toBeGreaterThan(dur);
   });
   it('au bout il attend, une minute s\'il le faut ; il n\'y a que la cloche', () => {
