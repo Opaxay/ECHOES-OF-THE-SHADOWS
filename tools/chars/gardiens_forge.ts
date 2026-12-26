@@ -4,7 +4,7 @@
  * Vers l'est seulement : l'enclume est à sa droite, la porte à sa gauche. Les cotes que le jeu doit connaître sont dans src/art/forge.ts.
  */
 import { ramp } from '../paint/kit';
-import { STAND, vrig, type VPose, type VRig } from './veilleur';
+import { STAND, VSim, vrig, type VPose, type VRig } from './veilleur';
 import { P, bake, capOf, seq, wave, type Act } from './veilleur_clips';
 import { Mesh, type CMat } from './mesh';
 import { type Bone, type V, add, at, deg, dir, keys, lerp, mad, mul, norm, smooth, sub, type Ease } from './math';
@@ -75,7 +75,13 @@ const GU = FORGE.guette, VEILLE = (s: 1 | -1): Partial<VPose> => ({ ...LEVE, hz:
 const guetteur = (s: 1 | -1) => keys<VPose>({ ...FORGERON(T.ecoute + 8) }, [[0, {}], [2, { bp: 5, by: 14 * s, br: -8, hz: 34, lean: 13 }], [GU.haut, VEILLE(s), 'back'], [GU.haut + 4, { bp: -7, br: 15 * s }], [GU.tient, {}], [GU.n - 1, { ...FORGERON(0) }]]);
 const LEVER = keys<Outil>({ ...outil(T.ecoute + 8) }, [[0, {}], [2, { fx: -11, fy: 10, fz: 52, ma: 78 }], [GU.haut, { ...HAUT, fz: 80 }, 'out'], [GU.tient, {}], [GU.n - 1, HAUT]]);
 const guette = (s: 1 | -1): Act['pose'] => { const c = guetteur(s); return t => { const i = t * (GU.n - 1); return tenir(c(i), LEVER(i)); }; };
-const GUETTE_ACT = (s: 1 | -1): Act => ({ n: GU.n, fps: GU.fps, gust: 2.4, air: () => 8, pose: guette(s), events: { [GU.haut]: 'guette' }, plus: (m, r, t) => { const o = LEVER(t * (GU.n - 1)); marteau(m, r, o.ma); pince(m, r, o); } });
+/** Il se redresse d'un coup, et la bande de son bras droit, lancée par-dessus le coude, s'y tenait toute raide un tiers de seconde : ici elle pèse comme une étoffe mouillée, et retombe avec lui. */
+class Mouillee extends VSim {
+  override step(p: VPose, yaw: number, dt: number, way?: number): VRig {
+    const r = super.step(p, yaw, dt, way), v = this.bands[0]!.v; for (let k = 0; k < v.length; k++) v[k] = v[k]! * (1 - 14 * dt) - (k % 3 === 2 ? 1400 * dt : 0); return r;
+  }
+}
+const GUETTE_ACT = (s: 1 | -1): Act => ({ n: GU.n, fps: GU.fps, gust: 2.4, air: () => 8, sim: Mouillee, pose: guette(s), events: { [GU.haut]: 'guette' }, plus: (m, r, t) => { const o = LEVER(t * (GU.n - 1)); marteau(m, r, o.ma); pince(m, r, o); } });
 /** On l'a tiré de son ouvrage : la cloche déjà tournée vers nous, il couche le marteau et la pince sur l'enclume, et se redresse les mains vides. */
 const N_LAISSE = FORGE.laisse.n, LAISSE = (s: 1 | -1) => keys<VPose>({ ...guetteur(s)(GU.tient) }, [[0, {}], [2, { by: 72 * s, bp: -11 }], [7, { by: 26 * s, br: 0, bp: 20, lean: 27, hz: 31.6, up: 0, twist: 0 }], [9, { rc: .25, lc: .25 }], [N_LAISSE - 1, STAND]]), COUCHER = keys<Outil>({ ...LEVER(GU.tient) }, [[0, {}], [2, { fz: 81 }], [5, { fx: -10, fy: 12, fz: 54, ma: 60 }], [7, outil(T.ecoute + 8), 'in'], [N_LAISSE, {}]]);
 const laisse = (s: 1 | -1): Act['pose'] => { const c = LAISSE(s); return t => { const i = t * (N_LAISSE - 1), o = COUCHER(i), p = c(i), q = tenir(p, o), k = smooth(8, N_LAISSE - 2, i), m = (a: number, b: number) => lerp(a, b, k); return { ...p, rx: m(q.rx, p.rx), ry: m(q.ry, p.ry), rz: m(q.rz, p.rz), lx: m(q.lx, p.lx), ly: m(q.ly, p.ly), lz: m(q.lz, p.lz) }; }; };

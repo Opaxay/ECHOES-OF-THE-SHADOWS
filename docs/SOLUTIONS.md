@@ -141,8 +141,8 @@ Aucune silhouette ici : tout se joue au rythme de l'heure. Cotes : `dortoir.room
 ### Épisode 3, lieu 2, la Fonderie (`src/levels/fonderie.ts`, `src/levels/fonderie.forge.ts`)
 Ici la lampe est un bruit : la place qui compte est celle du **héros quand il sonne**. L'ombre se lit sur la grande porte (x 575 à 1005), une seule fois par coup, .4 s après lui.
 
-**1. Passer derrière le forgeron.** Il frappe trois coups, le dernier plus grave, se redresse, et le métal chante encore : pendant ces 3 s, aucun pas ne s'entend, de personne. Puis il retourne sa pièce et écoute, 3,4 s. Un pas alors, à moins de 115 px en marchant (195 en courant, 29 sous la cape) : le marteau ne retombe pas, il garde la cloche tendue 2,6 s. Encore un ou deux pas passé .8 s : il couche ses outils et vient voir. Voilé et immobile, il ne trouve rien et reprend. La petite cloche l'alerte à 330 px, sauf devant un souvenir.
-- `habit` au pied du soufflet (214, 364), `seau` sous sa goutte (482, 262). Un second géant va d'un moule à l'autre (x 336 à 468, y 335) : dans le silence, il entend un pas à 88 px. À la première visite, le corbeau montre la règle.
+**1. Passer derrière le forgeron.** Il frappe trois coups, le dernier plus grave, se redresse, et le métal chante encore : pendant ces 3 s, aucun pas ne s'entend, de personne. Puis il retourne sa pièce et écoute, 3,4 s. Un pas alors, à moins de 115 px en marchant (195 en courant, 29 sous la cape) : le marteau remonte et ne retombe pas, la cloche se tourne vers le bruit. Ce signe dure une seconde pleine avant que l'image ne se décolore ; il le garde 2,6 s en tout (4,2 s la toute première fois). Encore un ou deux pas passé .8 s (2,4 s la première fois) : il couche ses outils et vient voir. Voilé et immobile, il ne trouve rien et reprend. La petite cloche l'alerte à 330 px, sauf devant un souvenir.
+- `habit` au pied du soufflet (214, 364), `seau` debout sous sa goutte (482, 262), plein ; il se vide quand on le prend. Un second géant va d'un moule à l'autre (x 336 à 468, y 335) : dans le silence, il entend un pas à 88 px. À la première visite, le corbeau montre la règle, et le signe.
 
 **2. La marche et l'encoche.** Chaque coup de cloche devant la porte fait refaire son geste au géant de gauche : il suit les encoches du doigt, et sa main descend sur la place vide à la hauteur de la dernière. Ce qu'elle trouve :
 
@@ -157,13 +157,16 @@ Ici la lampe est un bruit : la place qui compte est celle du **héros quand il s
 - **Première issue** (`fonderie = 1`, grâce +.3) : 5 s sans un geste une fois la main posée (2,5 px de tolérance, .9 s pour finir le sien ; poser, sonner, déplacer un objet rompent). Rompu : il retire sa main et se rendort, on recommence autant qu'on veut. Mettre ou ôter la cloche reste permis.
 - Personne n'est jamais puni devant la porte pour avoir sonné, même à leurs pieds. Y courir à moins de 23 px d'eux les réveille.
 - Un coup de cloche pendant le geste compte : il recommence avec ce que ce coup-là a dessiné. Si l'on n'y touche pas, il refait son geste tout seul (16 s, puis toutes les 34 s).
-- Le souvenir de la porte (735, 226, rayon 92) ne se joue qu'une fois ; ensuite c'est le vrai géant qui répond.
+- **Le premier coup sonné devant la porte ne l'ouvre jamais**, même si tout est en place : il montre le souvenir, puis la main dans le vide. C'est le coup suivant qui compte. Rien ne s'ouvre pendant un souvenir.
+- Le souvenir de la porte (780, 200, rayon 206 ; sa plume est sur la planche, au-dessus de la dernière encoche) ne se joue qu'une fois ; ensuite c'est le vrai géant qui répond.
+- La porte ouverte, ce qui est posé reste là et ne se ramasse plus ; ce qu'on porte reste dans le sac. En sortant, les deux géants s'inclinent de part et d'autre.
 
-**3. L'autre issue** (`fonderie = -1`, grâce -.3) : **l'Ancien** (`ancien`), ombre de 100 px au moins, à 24 px au plus de sa place, sonné derrière le `chariot` dans l'axe. Cran y 178 : héros y 210 à 242 ; cran 202 : 226 à 282 ; cran 226 : 258 à 282 ; cran 248, celui du départ : jamais. Toute la forge s'incline, ils ouvrent, puis viennent où l'on a sonné. S'écarter, et passer par le sud à pas de loup quand les deux sont à plus de 120 px de l'axe.
+**3. L'autre issue** (`fonderie = -1`, grâce -.3) : **l'Ancien** (`ancien`), ombre de 100 px au moins, à 24 px au plus de sa place, sonné derrière le `chariot` dans l'axe. Cran y 178 : héros y 210 à 242 ; cran 202 : 226 à 282 ; cran 226 : 258 à 282 ; cran 248, celui du départ : jamais. Toute la forge s'incline, ils ouvrent, tournent leurs cloches vers nous 1,2 s, puis viennent où l'on a sonné. S'écarter, et passer par le sud à pas de loup quand les deux sont à plus de 120 px de l'axe.
 - **Si les deux ombres sont au mur**, c'est le petit qui compte.
 - **Deux lectures du petit** : tout le mur, puis une fenêtre de 80 px autour de la figure, sinon une ombre voisine peut s'y coller.
+- **La peur** (`Level.peur`) : rien tant que le signe n'a pas duré une seconde, puis .35, .7 quand on nous cherche ; elle ne redescend jamais tant que l'un d'eux cherche à moins de 90 px. Devant la porte et sans poursuivant : rien à craindre.
 - **Pris** : la salle recommence à son entrée. La cape suit la règle du dortoir, à l'identique, partout.
-- Le chariot se pousse d'un cran par appui, des deux côtés ; un appui donné pendant qu'il roule compte pour le cran suivant.
+- Le chariot se pousse d'un cran par appui, des deux côtés ; si l'on est devant lui, tourné vers la porte, il ne prend la main que si on le vise ; un appui donné pendant qu'il roule compte pour le cran suivant.
 - Un nouveau plan de la marche, des crans ou de la porte se vérifie en relançant `tests/fonderie.test.ts`.
 
 ### Épisode 3, lieu 3, les Lampes (`src/levels/lampes.ts`)
