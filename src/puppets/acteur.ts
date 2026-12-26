@@ -230,7 +230,7 @@ const corps = humain({
     // la tête est ce qui le tenait droit
     const s = perdu(i, TETE); q.bust = q.bust! + s * 2.4 * Math.sin(i.t * 0.9); q.bx = q.bx! + s * 0.5 * Math.sin(i.t * 0.9 + 0.7);
   },
-  volte: { cotes: ['kx'], crane: 3.7 },
+  volte: { cotes: ['kx'], crane: 3.7, sans: i => !a(i, TETE) },
   viser(q, cible, k) { const w = k * q.vise!, d = Math.max(0.1, Math.hypot(cible.u, cible.v - 43)); q.m1x = mel(q.m1x!, cible.u / d * 18.6, w); q.m1y = mel(q.m1y!, (cible.v - 43) / d * 18.6, w); },
   oeil: (c, i) => a(i, TETE) ? [dans(c.crane, c.aTete, 2.4, 1, c.tf)] : [],
   points: (c, i) => ({ main: i.q.rempl! > 0.5 ? c.po2 : c.po1, tete: c.crane, canne: canne(c, i).bas }),

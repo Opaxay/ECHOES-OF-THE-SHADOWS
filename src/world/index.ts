@@ -29,6 +29,7 @@ import { Lampes } from './lampes';
 import { LanternCtl, brazierLight, fireZ, smallFire, type Flamme } from './lantern';
 import { Particles } from './particles';
 import { Hero } from './player';
+import { Plumes } from './plumes';
 import { Ronde } from './ronde';
 import { buildScene } from './scene';
 import { Scripts } from './scripts';
@@ -93,7 +94,7 @@ export class GameWorld implements World {
   readonly rand = new Rand(20260);
   readonly hero = new Hero(this); readonly hand = new Hand(this); readonly lamp = new LanternCtl(this); readonly lampes = new Lampes(this); readonly beliefs = new Beliefs(this);
   readonly watcherAI = new Watchers(this); readonly snuffing = new Snuff(this); readonly crowBird = new Crow(this); readonly camera = new Camera();
-  readonly hushes: Hushes; readonly traces = new Traces(this); readonly back = new Derriere(this); readonly semis = new Semis(this);
+  readonly hushes: Hushes; readonly traces = new Traces(this); readonly back = new Derriere(this); readonly semis = new Semis(this); readonly plumes = new Plumes(this);
   readonly casque: Casque; /** les bruits qui dessinent */ readonly sons = new Sons();
   readonly cadres = new Cadres(this); readonly choix = new Choix(this); readonly jour = new Jour(this); readonly blocs = new Blocs(this); private appels = new Appels(this);
   readonly dots = new Particles(this.rand); readonly scripts = new Scripts();
@@ -133,7 +134,7 @@ export class GameWorld implements World {
     Object.assign(this.player, { frozen: false, anim: null, animSpeed: 1, charge: false, visible: true, veiled: false, raised: false, facing: 's', hasBell: true, hasHelmet: false }); Object.assign(this.lantern, { lit: true, carried: true }); this.player.hasLantern = true;
     this.hero.teleport(this.spawnOf(checkpoint) ?? { x: this.room.art.w / 2, y: this.room.art.h / 2 });
     this.camera.focus = null; this.camera.frame(null, 0); this.cadres.clear(); this.camera.bounds = { x: 0, y: 0, w: this.room.art.w, h: this.room.art.h }; this.camera.snap();
-    if (!net) this.audio.musicPart?.(0); this.deps.audio.place?.(level.id); this.hushes.settle(); this.traces.enter(); this.semis.enter();
+    if (!net) this.audio.musicPart?.(0); this.deps.audio.place?.(level.id); this.hushes.settle(); this.traces.enter(); this.semis.enter(); this.plumes.enter();
     if (!net) this.post.fade = 1; const runs = this.fadeRuns; level.init(this, checkpoint); this.arrival = null;
     // un niveau qui s'ouvre sur une cinématique (héros gelé) ou lance son propre fondu garde la main sur le noir
     if (!net && this.fadeRuns === runs && !this.player.frozen) this.system.run(this.fade(0, 1.1));
@@ -179,7 +180,7 @@ export class GameWorld implements World {
       for (const [k, v] of this.lifts) { const n = v - (60 + (6 - Math.min(6, v)) * 10) * dt; if (n <= 0) { this.lifts.delete(k); const o = this.object(k); if (o) this.landed(o); } else this.lifts.set(k, n); }
       this.dots.update(dt, this.time, this.room, { ...this.camera.pos, w: VIEW_W, h: VIEW_H }, (at, mat) => this.drip(at, mat), (x, y) => this.floorAt(x, y));
     }
-    this.updateEcho(DT); this.updateMood(DT); this.semis.update(DT); this.lean(DT); this.cadres.update(DT);
+    this.updateEcho(DT); this.updateMood(DT); this.semis.update(DT); this.plumes.update(DT); this.lean(DT); this.cadres.update(DT);
     this.camera.update(DT, this.player.pos, this.player.z, this.snuffing.active ? { x: 0, y: 0 } : this.player.vel, { x: 0, y: 0 });
     this.choix.update(DT); this.hushes.update(DT); this.teach(); this.audio.listener(this.player.pos.x, this.player.pos.y); this.syncLoops();
     this.appuis.apres(); if (this.leaving?.wait !== undefined) this.cross();
@@ -421,18 +422,18 @@ export class GameWorld implements World {
       for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; this.burst('spark', { x: at.x + Math.cos(a) * 7, y: at.y + Math.sin(a) * 4, z: p.z + 20 }, 1); }
     });
     const e = this.level.echoes.filter(s => dist(s.at, at) <= s.r && !(s.once && this.flags['echo_' + s.id])).sort((a, b) => dist(a.at, at) - dist(b.at, at))[0];
-    const w = this; if (e) this.system.run((function* (): Script { yield .45; if (!w.inSnuff) w.playEcho(e); })());
+    const w = this; if (e && !this.inSnuff) this.plumes.tombe(e); if (e) this.system.run((function* (): Script { yield .45; if (!w.inSnuff) w.playEcho(e); })());
     this.level.onBell?.(this, at);
   }
   playEcho(scene: EchoScene) {
     if (this.inEcho || this.inSnuff) return;
     const w = this, gen = scene.play(this); this.hushes.lift();
-    this.echoOf = { scene, stop: () => {}, vignette: this.post.vignette }; this.sfx('echo_in', this.player.pos); this.post.echoWave = .001;
+    this.echoOf = { scene, stop: () => {}, vignette: this.post.vignette }; this.sfx('echo_in', this.player.pos); this.post.echoWave = .001; this.plumes.tombe(scene);
     // tout ce que l'écho crée lui appartient : contour doré, et disparition avec lui
     const body = (function* (): Script {
       yield .5; yield* w.echoed(gen);
       for (const s of scene.sketches ?? []) w.sketch(s);
-      w.flags['echo_' + scene.id] = 1; w.endEcho();
+      w.flags['echo_' + scene.id] = 1; w.plumes.vu(scene); w.endEcho();
     })();
     this.echoOf.stop = this.scripts.run(body);
   }
