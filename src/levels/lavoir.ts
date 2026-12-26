@@ -32,7 +32,7 @@ const CUP = { min: 28, max: 66, edge0: 832, edge1: 880, foot: 46, hold: 1.6 }, B
 const LARGE = 18;
 const HEAT = 150, ROUND = ['ronde0', 'ronde2', 'ronde3', 'ronde8', 'ronde23', 'ronde14', 'ronde17', 'ronde19', 'ronde22', 'ronde24', 'ronde25'].map(spot);
 /** Son travail au chevet du lit vide (images : tools/chars/veilleur_veille.ts), s : ce qu'il fait entendre, quand la flamme meurt, l'instant après lequel il ne se laisse plus déranger avant la fin ; `presse` : de combien il se hâte si on l'appelle. */
-const CHEVET = { ...G.chevet, dure: 8.8, eteint: 4.85, laisse: 5.25, quitte: 2.2, presse: .25, pas: 28, sons: [[1.36, 'step_cloth', .3, .75], [2.4, 'step_cloth', .18, .62], [4.85, 'lantern_snuff', .3, .8], [6.95, 'bell_cracked', .34, .56]] as const };
+const CHEVET = { ...G.chevet, dure: 8.8, eteint: 4.85, laisse: 5.25, quitte: 2.2, presse: .25, pas: 28, sons: [[1.36, 'step_cloth', .6, .75], [2.4, 'step_cloth', .4, .62], [4.85, 'lantern_snuff', .6, .8], [6.95, 'bell_cracked', .85, .56]] as const };
 /** Reprises : ce qui est déjà acquis quand on se réveille là. */
 const ORDER = ['start', 'draps', 'berge_est', 'passerelle', 'herse'];
 
