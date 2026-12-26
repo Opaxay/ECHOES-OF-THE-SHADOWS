@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { SaveData, SfxOpts, Silence } from '../src/core/types';
 import { MODELS } from '../src/art/models/index';
 import { createInput } from '../src/input/input';
+import { oublier, retenir } from '../src/input/passe';
 import puits from '../src/levels/puits';
 import { PUITS, PUITS_GEO as G } from '../src/levels/puits.room';
 import { createWorld } from '../src/world/index';
@@ -25,8 +26,13 @@ type Partie = ReturnType<typeof start>;
 const compose = ({ r }: Partie) => { expect(r.pick('balle') && r.pick('chaise')).toBe(true); expect(r.putLantern(572, 298)).toBeLessThan(3); expect(r.place('chaise', 572, 262, 8)).not.toBeNull(); expect(r.place('balle', 542, 224)).not.toBeNull(); r.walkTo(600, 300); r.wait(7); };
 
 describe('le puits', { timeout: 60_000 }, () => {
-  it('réveil passé en gardant une touche ; le gardien repousse, la balle l\'apprivoise', () => {
-    const { w, r, saves, chien } = start('start'); expect(w.player.frozen).toBe(true); r.press('use', true); r.wait(1.6); r.press('use', false); r.wait(1.5);
+  it('le réveil se regarde la première fois ; ensuite seule Échap gardée le passe', () => {
+    oublier(); const tient = (a: 'use' | 'cancel', s = 1.6) => { const p = start('start'); p.r.press(a, true); p.r.wait(s); p.r.press(a, false); p.r.wait(1.5); return p.w.player.frozen; };
+    expect(tient('cancel')).toBe(true); expect(tient('use')).toBe(true); const { w, r } = start('start'); expect(r.until(() => !w.player.frozen, 60)).toBe(true);
+    expect(tient('use')).toBe(true); expect(tient('cancel', .5)).toBe(true); expect(tient('cancel')).toBe(false);
+  });
+  it('réveil passé ; le gardien repousse, la balle l\'apprivoise', () => {
+    retenir('puits_reveil'); const { w, r, saves, chien } = start('start'); expect(w.player.frozen).toBe(true); r.press('cancel', true); r.wait(1.6); r.press('cancel', false); r.wait(1.5);
     expect(w.player.frozen).toBe(false); expect(saves.at(-1)?.checkpoint).toBe('reveil'); expect(r.find('balle')).toBeNull(); expect(r.takeLantern()).toBe(true); r.wait(.2); expect(r.find('balle')).not.toBeNull();
     r.walkTo(256, 258); for (let i = 0; i < 200 && !w.player.frozen; i++) r.walkTo(214, 236, { seconds: .05 }); expect(chien().scale).toBeGreaterThan(1.7); r.until(() => !w.player.frozen, 3); expect(Math.hypot(w.player.pos.x - 192, w.player.pos.y - 204)).toBeGreaterThan(90);
     expect(r.echo(30)).toBe(true); r.pick('balle'); r.putLantern(300, 272); r.walkTo(330, 228); expect(r.until(() => !!w.flags.puits_ami, 8)).toBe(true); expect(saves.at(-1)?.checkpoint).toBe('ami');
