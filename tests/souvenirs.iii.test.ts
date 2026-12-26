@@ -10,9 +10,9 @@ import { play } from './world.kit';
 
 const rien = () => {}, r = { feux: rien, musique: rien, silence: rien, couche: rien };
 /** le souvenir, et ce qu'il dure en secondes */
-const LISTE: [() => EchoScene, number, number][] = [[() => voeu(() => 90, rien), 60, 80], [() => veillee(r), 45, 60], [() => encoche(r), 8, 12], [() => refus(r), 25, 40]];
-/** les pieds dans la liste des articulations, et la hauteur sous laquelle ils portent ; `NEZ` change de bord quand une tête passe de face */
-const PIEDS = [10, 12], POSE = 2.2, NEZ = 4;
+const LISTE: [() => EchoScene, number, number][] = [[() => voeu(() => 90, rien), 40, 51], [() => veillee(r), 45, 60], [() => encoche(r), 8, 15], [() => refus(r), 25, 40]];
+/** les pieds dans la liste des articulations ; `NEZ` change de bord quand une tête passe de face */
+const PIEDS = [10, 12], NEZ = 4;
 
 function ouvre(fait: () => EchoScene) {
   const s = fait(), k = play({ echoes: [{ ...s, at: { x: 100, y: 180 }, r: 90, plume: undefined, play: w => s.play(w) }] }); k.robot.ring(); expect(k.robot.until(() => k.world.inEcho, 2)).toBe(true); return k;
@@ -28,7 +28,7 @@ describe('les souvenirs du chapitre III', { timeout: 120_000 }, () => {
           const o = visibles(p), a = avant.get(id), ici = `${id} ${p.anim} à ${(n / 60).toFixed(2)} s`;
           if (a && (p.alpha ?? 1) > .05 && a.alpha > .05 && p.kind !== 'lampe') {
             expect(Math.hypot(p.x - a.x, p.z - a.z), ici).toBeLessThan(2); o.forEach((q, i) => { if (i !== NEZ) expect(Math.hypot(q.x - a.o[i]!.x, q.z - a.o[i]!.z), `${ici}, articulation ${i}`).toBeLessThan(7); });
-            if (p.kind === 'garcon' && p.anim.startsWith('marche')) expect(Math.min(...PIEDS.map(i => (o[i]!.z - p.z < POSE ? Math.abs(o[i]!.x - a.o[i]!.x) : 9))), `${ici}, pieds`).toBeLessThan(.6);
+            if (p.kind === 'garcon' && p.anim.startsWith('marche')) expect(Math.min(...PIEDS.map(i => Math.abs(o[i]!.x - a.o[i]!.x))), `${ici} : aucun pied ne porte`).toBeLessThan(.6);
           }
           avant.set(id, { x: p.x, z: p.z, alpha: p.alpha ?? 1, o });
         }

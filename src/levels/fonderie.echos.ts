@@ -87,7 +87,7 @@ const PORTE = { petit: 730, marche: 6, z: 48, planche: 740, maitre: 688, autre: 
 
 /**
  * L'ENCOCHE. Il sonne, on vient, on lui met une main sur la tête, et on marque où elle arrive : c'est ainsi que s'ouvre la grande porte.
- * Douze secondes. Le souvenir finit la main posée : aujourd'hui, le vrai géant refera le même geste, au même endroit, dans le vide.
+ * Treize secondes. Le souvenir finit la main posée : aujourd'hui, le vrai géant refera le même geste, au même endroit, dans le vide.
  */
 export function encoche(r: Regie): EchoScene {
   return {
@@ -104,7 +104,7 @@ export function encoche(r: Regie): EchoScene {
         // la main d'abord. Il s'était mis sur la pointe des pieds
         maitre.lookAt = { x: PORTE.petit, z: PORTE.z + 1 }; joue(maitre, 'main_tete'); yield 1.25; son('touch', PORTE.petit, .4, .8); yield .25;
         // puis le couteau, juste au-dessus des autres encoches
-        autre.lookAt = { x: PORTE.planche, z: PORTE.z - 3 }; joue(autre, 'entaille'); yield 1.12; son('craie', PORTE.planche, .6, .7); yield 1.7;
+        autre.lookAt = { x: PORTE.planche, z: PORTE.z - 3 }; joue(autre, 'entaille'); yield 1.12; son('craie', PORTE.planche, .6, .7); yield 3.7;
         yield* pendant(1.4, k => { for (const q of tous) q.alpha = 1 - k; });
       } finally { for (const id of ['petit', 'maitre', 'autre']) w.removePuppet('encoche_' + id); w.camera.focus = null; r.musique('fonderie', 3); }
     },

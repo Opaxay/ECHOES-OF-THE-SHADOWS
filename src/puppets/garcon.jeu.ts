@@ -42,6 +42,8 @@ export function JEU(base: PuppetPose, descend: Anim): Record<string, Anim> {
     // il la descend sur une flamme qui n'est pas là, tout doucement, jusqu'au sol, et ses mains restent dessus
     couvre_sol: cles(3, false, [[0, { ...TIENT, cs: 0, csx: SOL, t1x: 7, t1y: 13, t2x: 9.6, t2y: 13.4 }], [0.8, { c1: 1, c2: 1, t1x: SOL - 1.4, t1y: 21, t2x: SOL + 1.4, t2y: 21, by: 11.9, bust: 8, tete: 18 }], [2.2, { ...BAS, cm: 1, cs: 0 }], [2.4, { cm: 0, cs: 1 }], [3, { ...BAS, tete: 42, cm: 0, cs: 1 }]], { evts: [{ t: 2.25, nom: 'pose' }] }),
     // accroupi, ses mains sur elle ; il se relève quand on lui touche la tête
+    // une corde pend devant lui. Sur la pointe des pieds, il l'attrape haut, et la descend à deux fois
+    tire_corde: cles(2.4, false, [[0, { c1: 0, c2: 0, t1x: 6, t1y: 24, t2x: 5, t2y: 21, a1: 10, a2: 10, clou: 0 }], [0.5, { c1: 1, c2: 1, t1x: 6, t1y: 37, t2x: 6, t2y: 33.6, by: 13.4, f1a: -30, f2a: -30, tete: -26, bust: -2 }], [0.7, { t1y: 37.4, t2y: 34 }], [1.15, { t1y: 21, t2y: 17.6, by: 11, f1a: 0, f2a: 0, tete: -14, bust: 5 }], [1.5, { t1y: 34, t2y: 21, by: 12.2, tete: -22, bust: 0 }], [1.62, { t2y: 30.4 }], [2.1, { t1x: 6, t2x: 6, t1y: 15, t2y: 12, by: 10.6, bust: 9, tete: -8, c1: 1, c2: 1 }], [2.4, { c1: 0.3, c2: 0.3, by: 11.9, bust: 1, tete: 0, a1: 0, a2: 0 }]], { evts: [{ t: 0.7, nom: 'tire' }, { t: 1.6, nom: 'tire' }] }),
     se_releve: cles(1.4, false, [[0, { ...BAS, cs: 1, cm: 0, tete: 42 }], [0.4, { c1: 1, c2: 1, bust: 30 }], [1, { by: 11.9, bx: 0, bust: 0 }], [1.4, { c1: 0, c2: 0, dos: 4, tete: -10, m1x: 1.6, m1y: -10.6, m2x: 2.4, m2y: -10.4, a1: 0, a2: 0 }]]),
     sur_elle: cles(5, true, [[0, { ...BAS, cs: 1, cm: 0, tete: 42 }], [2.4, { tete: 38 }]]),
 

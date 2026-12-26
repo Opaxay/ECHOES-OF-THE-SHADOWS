@@ -48,7 +48,7 @@ import { vieille } from './vieille';
 import { voisin } from './voisin';
 
 export { CONTACT } from './contacts';
-export { petit, CLOCHE_POSEE } from './garcon';
+export { petit, CLOCHE_PENDUE, CLOCHE_POSEE, CORDE } from './garcon';
 export { FLAMME, grave, SOL } from './garcon.jeu';
 export { GRILLE, pointe, SUR_GENOUX } from './geant';
 export { instantDuTour } from './marcheur';
