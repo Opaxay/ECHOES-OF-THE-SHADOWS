@@ -95,10 +95,10 @@ export class Calque {
     }
   }
   private noir(x: number, y: number) { return x >= 0 && y >= 0 && x < W && y < H && BITS[this.masque[y * W + x]!]! >= PLEIN; }
-  /** Découpe ajourée d'un pixel. Refusée au bord : elle y ferait une encoche au lieu d'un motif. */
-  ajour(xf: number, yf: number, v = 255) {
+  /** Découpe ajourée d'un pixel. Refusée au bord : elle y ferait une encoche au lieu d'un motif. `or` 0..1 : dans un souvenir il brille un peu, et se lit même sur un mur noir. */
+  ajour(xf: number, yf: number, v = 255, or = 0) {
     const x = Math.floor(xf), y = Math.floor(yf);
-    if (this.noir(x, y) && this.noir(x - 1, y) && this.noir(x + 1, y) && this.noir(x, y - 1) && this.noir(x, y + 1)) this.jour[y * W + x] = v;
+    if (this.noir(x, y) && this.noir(x - 1, y) && this.noir(x + 1, y) && this.noir(x, y - 1) && this.noir(x, y + 1)) { const i = y * W + x; this.jour[i] = v; if (or) this.or[i] = Math.max(this.or[i]!, or * 255); }
   }
   /** Rangée de jours régulière : un pixel sur `pas`, comptée en pixels pour rester nette quel que soit l'angle. */
   galon(xa: number, ya: number, xb: number, yb: number, pas: number, v = 255) {

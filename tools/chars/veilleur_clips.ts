@@ -1,5 +1,5 @@
 /** LE VEILLEUR : jeu d'acteur. Lent, lourd, liturgique ; puis, une fois, d'une violence totale. */
-import { STAND, VPose, VSim, buildLeg, buildVeilleur, vrig, type Peau, type VRig } from './veilleur';
+import { STAND, VPose, VSim, bell, buildLeg, buildVeilleur, vrig, type Peau, type VRig } from './veilleur';
 import { Mesh } from './mesh';
 import { shoot, trim } from './pixel';
 import { V, add, clamp, deg, keys, lerp, mul, smooth, TAU, type Ease } from './math';
@@ -28,6 +28,17 @@ export interface Act { n: number; fps: number; loop?: boolean; events?: Record<n
   /** ce qu'il faisait juste avant : son étoffe et sa cloche en sortent, au lieu de repartir au repos */ apres?: Act; /** il tournait sur lui-même : l'étoffe en sort, encore enroulée */ vire?: 1 | -1;
   /** les seuls instants peints, en images du clip (toutes, sinon) : ce qui manque entre deux gestes, ou au milieu d'un */ quand?: readonly number[] }
 
+/** Une autre tête, livrée seule : l'image ne garde que les pixels qui changent (oiseau.ts). */
+export const CALQUE: { tete: typeof bell | null } = { tete: null };
+const seuls = (f: Frame, g: Frame): Frame => {
+  const a = f.surface.albedo, b = g.surface.albedo, dx = f.ax - g.ax, dy = f.ay - g.ay; let bord = 0;
+  for (let y = 0, i = 0; y < b.h; y++) for (let x = 0; x < b.w; x++, i += 4) {
+    if (!b.data[i + 3]) continue; const X = x + dx, Y = y + dy, k = X < 0 || Y < 0 || X >= a.w || Y >= a.h ? -1 : (Y * a.w + X) * 4, hors = k < 0 || !a.data[k + 3];
+    // au bord, un pixel de plus ou de moins selon le trait : il n'est pas à nous, la silhouette reste celle de tout le monde
+    if (hors && ++bord > 12) throw new Error('le calque a changé la silhouette'); if (hors || (a.data[k] === b.data[i] && a.data[k + 1] === b.data[i + 1] && a.data[k + 2] === b.data[i + 2])) for (const c of ['albedo', 'geo', 'mat'] as const) g.surface[c].data.fill(0, i, i + 4);
+  }
+  return trim(g);
+};
 export function bake(a: Act, cap: number): Baked {
   const N = a.loop ? a.n : Math.max(1, a.n - 1), T = a.gait ? strideOf(a.gait, cap) / a.speed! : N / a.fps, DT = 1 / 240, f = ahead(cap), still = { grip: a.grip, gust: a.gust ?? 5, period: a.loop ? T : 4, wind: [0, 0, 0] as V, ground: [0, 0, 0] as V };
   const capAt = (t: number) => cap + (a.spin ?? 0) * TAU * t, yawAt = (t: number) => torsoYaw(capAt(t)) / deg - (a.spin ? 360 * Math.floor(capAt(t) / TAU) : 0), way = a.gait ? yawOf(cap) / deg : undefined;
@@ -47,8 +58,8 @@ export function bake(a: Act, cap: number): Baked {
     for (let i = 0; i < M; i++) { vent(avant, i); for (let u = 0; u < 1; u += DT * avant.fps) sim.step(avant.pose((i + u) / M, cap), yawAt(0), DT, way); } Object.assign(sim.env, still);
   }
   const shots: Shot[] = [], peint = (i: number) => {
-    const p = a.pose(i / N, cap), m = new Mesh(), r = vrig(p, yawAt(i / N), way), b = buildVeilleur(m, r, sim, p, a.ring?.(i) ?? 0, a.legs ?? false, a.peau); a.plus?.(m, r, i / N, sim);
-    shots.push({ frame: shoot(m, { w: 230, h: 160, ax: 115, ay: 120, ss: 4, crumb: 30, ...a.cadre }), ...(a.tient ? { hand: [r.ha[0][0], r.ha[0][1] * SQUASH, r.ha[0][2]] as V } : {}), bell: [b.o[0], b.o[1] * SQUASH, b.o[2]] });
+    const p = a.pose(i / N, cap), r = vrig(p, yawAt(i / N), way), vue = (tete = bell) => { const m = new Mesh(), b = buildVeilleur(m, r, sim, p, a.ring?.(i) ?? 0, a.legs ?? false, a.peau, tete); a.plus?.(m, r, i / N, sim); return { b, f: shoot(m, { w: 230, h: 160, ax: 115, ay: 120, ss: 4, crumb: 30, ...a.cadre }) }; }, { b, f } = vue();
+    shots.push({ frame: CALQUE.tete ? seuls(f, vue(CALQUE.tete).f) : f, ...(a.tient ? { hand: [r.ha[0][0], r.ha[0][1] * SQUASH, r.ha[0][2]] as V } : {}), bell: [b.o[0], b.o[1] * SQUASH, b.o[2]] });
   };
   for (let i = 0; i < a.n; i++) {
     vent(a, i); if (a.flow) flow(a.flow(i)); let u = i;
