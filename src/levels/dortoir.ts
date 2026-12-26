@@ -199,8 +199,11 @@ export default function dortoir(): Level {
 
   function* sortir(): Script { const p = w.player; occupe = p.frozen = true; p.facing = 'n'; p.anim = 'walk'; p.animSpeed = 1; const y = p.pos.y; w.run(pendant(.9, k => { p.pos.y = y - 16 * k; })); w.goto('fonderie', 'start'); }
 
+  // le géant qui repart longe l'enduit : les ombres attendent qu'il soit passé
+  const souvenir = voeu(() => w.flags.dortoir_ouie || !w.player.helmet ? 72 : 0, jouer), scene = souvenir.play; souvenir.play = function* (m) { let t = 0; yield () => !chevet?.devant || (t += PAS) > 9; yield* scene.call(souvenir, m); };
+
   return {
-    id: 'dortoir', room: salle, echoes: [voeu(() => w.flags.dortoir_ouie || !w.player.helmet ? 72 : 0, jouer)],
+    id: 'dortoir', room: salle, echoes: [souvenir],
     init(monde, point) {
       w = monde; const p = w.player, f = w.flags; geants = new Dormeurs(w, (a, b) => chambre(a) === chambre(b)); w.unload(true); poele = w.lights.find(l => l.id === 'poele'); bloque = new Bloque(w); w.extraSprites.push(trait, ...pend.map(q => q.s));
       cape = new Cape(w, { pris: v => { if (!occupe) { w.player.frozen = true; w.run(capture(v)); } }, rentre: v => { geants.rentrer(v); } }); ronds = new Ronds(w);

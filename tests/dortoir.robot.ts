@@ -21,7 +21,7 @@ export function dormeur(r: Robot, w: GameWorld, input: ReturnType<typeof createI
       for (let i = 0; i < 4 && !f.dortoir_lit; i++) { clochette(); aller(230, 1168); aller(306, 1176); aller(372, 1172); coup(); r.use('traversin'); libre(6); aller(300, 1178); aller(200, 1172); aller(110, 1138); r.use('petit_lit'); libre(6); r.use('petit_lit'); libre(6); aller(200, 1172); seuil(); libre(40); }
       if (!f.dortoir_lit) return false; aller(200, 1150);
     }
-    for (let i = 0; i < 6 && f.dortoir_lit === 1; i++) { aller(76, 1140); if (!coup()) return false; r.use('oreiller'); libre(6); } if (f.dortoir_lit !== 2) return false; aller(200, 1172); aller(300, 1120); return true;
+    for (let i = 0; i < 6 && f.dortoir_lit === 1; i++) { aller(88, 1140); if (!coup()) return false; r.use('oreiller'); libre(6); } if (f.dortoir_lit !== 2) return false; aller(200, 1172); aller(300, 1120); return true;
   };
   const nef = () => { for (const [x, y] of CHEMIN) if (y < w.player.pos.y + 6 && !aller(x, y)) return false; return true; };
   /** une poussée, et l'on est parti */

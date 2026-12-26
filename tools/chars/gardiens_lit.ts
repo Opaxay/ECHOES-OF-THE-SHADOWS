@@ -47,7 +47,7 @@ const releve = pose(seq(C.n.releve, REGARDE, [[2, { hz: 15.6, lean: 32, bp: 18, 
 const bord = (i: number) => C.drap.de + (C.drap.a - C.drap.de) * drapA(i / C.fps), tireLa = C.drap.tire * C.fps, monteLa = C.drap.monte * C.fps, APPUIE = C.borde.appuie * C.fps, POSE = C.borde.pose * C.fps;
 const mBorde = mains(C.n.borde, REPOS, [
   [4, { d: 1, dy: -4, dz: C.matelas + 13, g: 1, gy: -17, gz: C.matelas + 15 }], [tireLa - 1, { dz: C.matelas + 7.4, gz: C.matelas + 8.6 }, 'in'], [monteLa, { dz: C.matelas + 10, gz: C.matelas + 11 }], [APPUIE, { dz: C.matelas + 7.6, gz: C.matelas + 9 }, 'in'],
-  [APPUIE + 3, { dz: C.matelas + 14, gz: C.matelas + 18 }], [POSE, { ...COIFFE, gx: REPOS.gx, gy: REPOS.gy, gz: REPOS.gz, g: 0 }, 'in'], [POSE + 2, {}], [35, {}]]);
+  [APPUIE + 2, { gz: C.matelas + 10, g: .35 }], [APPUIE + 3, { dz: C.matelas + 14, g: 0 }], [POSE, { ...COIFFE, gx: REPOS.gx, gy: REPOS.gy, gz: REPOS.gz, g: 0 }, 'in'], [POSE + 2, {}], [35, {}]]);
 const borde = pose(seq(C.n.borde, G, [
   [4, { hz: 20, hy: 2, hpitch: 15, lean: 54, twist: 0, bp: 40, rc: .3, lc: .3, rb: -20, lb: -20, coude: .7 }], [tireLa - 1, { hz: 21, hy: 3, hpitch: 17, lean: 60, bp: 46, rc: .95, lc: .95, rb: -30, lb: -30 }, 'in'], [tireLa + 3, { hz: 20, hy: 2, lean: 56 }], [monteLa, { hz: 15.4, hy: -5, hpitch: 8, lean: 24, bp: 26 }], [APPUIE, { lean: 29, bp: 30, rc: .6, lc: .6 }, 'in'],
   [APPUIE + 3, { lean: 22, bp: 20, rc: .2, lc: .3, rb: -36, by: 8 }, 'out'], [POSE, { lean: 27, bp: 28, rb: -52, rc: .3, lc: .35, lb: -10, lx: 3, ly: 3, lz: 18 }, 'in'], [35, { lean: 26, bp: 30 }]]),

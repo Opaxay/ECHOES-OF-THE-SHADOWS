@@ -112,12 +112,13 @@ function cloison(d: Pinceau) {
     for (let x = a; x < b; x++) for (let z = 1; z < 7; z++) d.put(x, y + 1 - z, M.taille, .34 + (z === 6 ? .26 : 0) - (z === 1 ? .16 : 0) + (noise(x * .1, z, 2) - .5) * .14, 0, z === 6 ? .7 : 0, z);
     for (let i = 0; i < 7; i++) for (let x = a; x < b; x++) if ((x * 3 + i * 5) % 7 > i) d.shade(x, y + 1 + i, .55);
   }
-  // l'enduit clair au-dessus du petit lit : quelqu'un l'a refait, d'une main trop grande
-  const dans = (x: number, z: number) => Math.min(x - 34, 246 - x, z - 7, 100 - z) + (fbm(x * .05, z * .07, 12, 2) - .5) * 18 + (noise(x * .35, z * .35, 13) - .5) * 2.4 > 4;
-  for (let z = 7; z < 101; z++) for (let x = 30; x < 250; x++) {
+  // l'enduit clair au-dessus du petit lit : quelqu'un l'a refait, d'une main trop grande ; et le reste du seau, au-dessus de celui d'à côté
+  for (const [g0, d0, h0] of [[34, 246, 100], [393, 457, 99]] as const) {
+  const dans = (x: number, z: number) => Math.min(x - g0, d0 - x, z - 7, h0 - z) + (fbm(x * .05, z * .07, 12, 2) - .5) * 18 + (noise(x * .35, z * .35, 13) - .5) * 2.4 > (g0 > 300 ? 0 : 4);
+  for (let z = 7; z < 101; z++) for (let x = g0 - 4; x < Math.min(d0 + 4, P.est); x++) {
     if (!dans(x, z)) continue; const haut = !dans(x, z + 1), bas = !dans(x, z - 1), g = !dans(x - 1, z), r = !dans(x + 1, z), passe = Math.sin(Math.hypot(x - 20, (z + 150)) * .34 + fbm(x * .03, z * .05, 5) * 5);
     d.put(x, y - z, M.enduit, .5 + (fbm(x * .03, z * .05, 9, 3) - .5) * .4 + (passe > .72 ? .07 : 0) + (haut || g ? .16 : 0) - (bas || r ? .2 : 0), g ? -.5 : r ? .5 : 0, haut ? .5 : bas ? -.5 : 0, z);
-  }
+  } }
   const c = P.petitCrochet; for (const [i, z] of [[0, 3], [0, 2], [0, 1], [0, 0], [1, 0], [2, 0], [2, 1]] as const) d.put(c.x + i, y + 1 - c.z - z, M.fer, i ? .8 : .6, 0, .3, c.z + z); d.shade(c.x + 1, y - c.z + 2, .7); d.shade(c.x + 2, y - c.z + 2, .75);
 }
 /** Le rideau qu'on a tendu pour lui, tiré contre le jambage. */

@@ -32,8 +32,8 @@ export const PLAN = {
   niche: { x0: 176, x1: 304, h: 150, prof: 22 }, estrade: { x0: 184, x1: 296, y0: 176, y1: 220, h: 9 },
   /** la cloche de l'heure : axe, plan, bas et haut */
   bourdon: { x: 240, y: 190, z0: 92, z1: 138, r: 23 },
-  /** la chambre : où dort debout celui d'en face, où l'autre se cache derrière le mur, où il s'agenouille à la tête du petit lit */
-  voisin: { x: 334, y: 1146 }, guette: { x: 206, y: 1068 }, chevet: { x: 40, y: 1126 },
+  /** la chambre : où dort debout celui d'à côté, entre son lit et le mur, où l'autre se cache derrière le mur, où il s'agenouille à la tête du petit lit */
+  voisin: { x: 416, y: 1116 }, guette: { x: 206, y: 1068 }, chevet: { x: 40, y: 1126 },
   /** le traversin, plié sur le pied du grand lit */
   traversin: { x: 386, y: 1158, z: 25 },
   porte: { x0: 344, x1: 420, h: 106, prof: 34 },
@@ -167,6 +167,8 @@ export const DORTOIR: RoomDef = {
   screens: [
     // le mur au-dessus du petit lit, enduit de chaux
     { id: 'chevet', y: P.cloison.y, x0: 40, x1: 258, z0: 6, z1: 104 },
+    // et au-dessus du lit d'à côté
+    { id: 'voisin', y: P.cloison.y, x0: 397, x1: P.est, z0: 6, z1: 104 },
     { id: 'fond', y: P.nord, x0: 40, x1: 172, z0: 24, z1: 150 },
   ],
   occluders: OCCULTEURS, devant: [...ARCS, { y: 1090, x0: 357, x1: 382, z0: 4, z1: 97 /* le rideau du petit lit */ }], solids: solides(), voids: [],

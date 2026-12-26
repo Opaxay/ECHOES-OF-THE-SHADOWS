@@ -120,21 +120,18 @@ Tout est mesuré dans les vraies salles (`src/levels/*.room.ts`) par `npx tsx to
 - Pire coin accepté : objets à y 270 et flamme à y 296, note .82.
 - **Dernière place** : lever deux fois raccourcit l'attente ; rien n'y bloque.
 
-### Épisode 3, lieu 1, le Dortoir (`src/levels/dortoir.ts`)
-Aucune silhouette ici : tout se joue au rythme de l'heure. Cotes : `dortoir.room.ts` ; réglages : `HEURE`, `PAS` et `K` (dortoir.dormeurs.ts), `CAPE` (cape.ts).
+### Épisode 3, lieu 1, le Dortoir (`src/levels/dortoir.ts`, la chambre : `dortoir.chevet.ts`)
+Cotes : `dortoir.room.ts` ; réglages : `HEURE`, `PAS` et `K` (dortoir.dormeurs.ts), `CAPE` (cape.ts), `CHEVET` (src/art/chevet.ts, gestes au bord du lit).
 
+- **La chambre, le lit vide.** Celui à l'oiseau dort debout derrière la cloison. Passer le seuil avec la petite cloche, ou réveiller le voisin : il vient. La première fois il sonne devant le voisin (son ombre au mur), puis au pied du petit lit (l'ombre d'un lit plat, 2,7 s) ; il tâte, nous trouve et nous recouche. Ce n'est pas une mort. Ensuite il ne resonne que si le lit a changé.
+- **Remplir le lit** : le traversin, plié sur le grand lit du voisin (`traversin`, à deux mains), sous la couverture (`petit_lit`), puis la petite cloche sur l'oreiller (`petit_lit` encore). Une moitié seule ne suffit pas : il défait, tout est par terre à portée. L'ordre est libre.
+- **Reprendre la cloche** (`oreiller`) : pendant l'heure seulement. Il lève la tête à la note, sa main quitte l'oreiller de 0,75 s à 2,6 s. À découvert il la serre, on recule d'un pas, rien n'est perdu. Sans elle on ne passe pas le seuil. `dortoir_lit` : 1 rempli, 2 cloche reprise.
 - **L'heure** tombe toutes les 5,4 s et couvre nos pas 1,95 s : avancer tant que les têtes sont baissées, se figer ensuite. Un faux pas se pardonne à qui se fige. Un pas qu'on entend fait un rond au sol, large comme le bruit (`dortoir.ronds.ts`) ; sous l'heure, il n'en fait pas.
-- **La cape, une seule règle dans tout l'épisode** (`src/levels/cape.ts`) : voilé ET immobile (moins de 14 px/s), on n'est plus là ; un géant qui cherche vient à nos côtés, touche la petite cloche du doigt, écoute, et rentre (`geants.ts`, 3,8 s ; sa main s'en va à 2,8 s). Un pas ou la cape lâchée avant : pris. Un mur entre lui et nous : il fait le tour (`voie.ts`). Voilé en marchant, le pas pèse trois fois moins ; on n'est pris qu'au contact (26 px). Elle se montre une fois, toute seule, à la sortie de la chambre (`vu_cape`), et finit par quatre pas voilés.
-- **La porte** : trois poussées, chacune pendant l'heure. Un appui à contretemps la fait gronder, il reste arc-bouté contre elle, et elle cède au coup suivant ; s'écarter la lâche. Tenir le clic : elle cède toute seule à chaque heure, ouverte en 14 s au plus. Quatre appuis pour rien entre deux coups éveillent un dormeur. Marcher contre elle ne fait que la faire geindre.
-- **Le vestiaire** (après la porte, `dortoir.vestiaire.ts`) : une seconde cloche de l'heure, dans le coin de l'entrée ; son sonneur la tire une dernière fois et s'endort. À nous de sonner, au même pas. Réglages dans `K` :
-  - **Bon coup** : 3,6 s au moins après le précédent (le nôtre ou le sien). Toute la salle s'incline d'un bloc, redressés compris, la grande cloche résonne, et l'on marche 1,95 s.
-  - **Trop tôt** : le plus proche se redresse, et l'attente repart de zéro.
-  - **Silence** : à 5,4 s les têtes attendent l'heure et se relèvent ; à 8 s l'un se redresse, puis un autre toutes les 2,2 s. Un pas à découvert en redresse un aussi.
-  - Au **troisième redressé**, le plus proche vient, à 46 px/s : un bon coup l'arrête et le renvoie dormir ; voilé et immobile, il ne trouve rien ; sinon il nous prend.
-  - Marge : un quart de trop ou de moins sur chaque intervalle passe toujours.
-- **L'arche de la forge** : un géant y dort debout. Il pose la main sur la tête de qui vient (à 66 px du mur, si personne n'est redressé) ; il ne s'écarte que si l'on porte la petite cloche (`dortoir_tete`). C'est le seul endroit du lieu où elle est obligatoire : la nef et le vestiaire se finissent tête nue.
-- **Sans effet sur la suite** : le vieux poêle fendu (le toucher, ou sonner à moins de 130 px), les deux bouts de chaîne, la corde du sonneur endormi. Ils répondent, et font remuer les plus proches si l'heure ne couvre pas.
-- **Pris** : la salle recommence entière, la chambre et la nef au petit lit, le vestiaire à sa porte, la forge à son entrée. La petite cloche est par terre à côté de lui, à ramasser (`petite_cloche.ts`) ; il ne quitte pas la salle sans elle, il se retourne de lui-même.
+- **La cape, une seule règle dans tout l'épisode** (`src/levels/cape.ts`) : voilé ET immobile (moins de 14 px/s), on n'est plus là ; un géant qui cherche vient à nos côtés, touche la petite cloche du doigt, écoute, et rentre (`geants.ts`, 3,8 s ; sa main s'en va à 2,8 s). Un pas ou la cape lâchée avant : pris. Un mur entre lui et nous : il fait le tour (`voie.ts`). Voilé en marchant, le pas pèse trois fois moins ; on n'est pris qu'au contact (26 px). Elle se montre une fois, toute seule, au premier dormeur de la nef (`vu_cape`), et finit par quatre pas voilés.
+- **La porte** : une seule poussée, à n'importe quelle heure, et l'on est à la fonderie.
+- **Sans effet sur la suite** : le vieux poêle fendu (le toucher, ou sonner à moins de 130 px), les deux bouts de chaîne. Ils répondent, et font remuer les plus proches si l'heure ne couvre pas.
+- **Pris dans la nef** : elle recommence à son entrée (`nef`), le petit lit reste plein. La petite cloche est par terre à côté de lui, à ramasser (`petite_cloche.ts`) ; il ne s'éloigne pas sans elle, il se retourne de lui-même. Dans la chambre on ne meurt pas.
+- **Anciens points** (`vestiaire`, `arche`, `gamelles`…) : l'entrée de la nef si la petite cloche a été trouvée, sinon `start`.
 - Un nouveau plan se vérifie en relançant `tests/dortoir.test.ts` et `tests/voie.test.ts`.
 
 ### Épisode 3, lieu 2, la Fonderie (`src/levels/fonderie.ts`)

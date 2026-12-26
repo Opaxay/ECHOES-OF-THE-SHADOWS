@@ -30,7 +30,11 @@ export interface Act { n: number; fps: number; loop?: boolean; events?: Record<n
 
 /** Une autre tête, livrée seule : l'image ne garde que les pixels qui changent (oiseau.ts). */
 export const CALQUE: { tete: typeof bell | null } = { tete: null };
-const seuls = (f: Frame, g: Frame): Frame => { const a = f.surface.albedo, b = g.surface.albedo; if (a.w !== b.w || a.h !== b.h) throw new Error('le calque a changé la silhouette'); for (let i = 0; i < a.data.length; i += 4) if (a.data[i] === b.data[i] && a.data[i + 1] === b.data[i + 1] && a.data[i + 2] === b.data[i + 2]) for (const c of ['albedo', 'geo', 'mat'] as const) g.surface[c].data.fill(0, i, i + 4); return trim(g); };
+const seuls = (f: Frame, g: Frame): Frame => {
+  const a = f.surface.albedo, b = g.surface.albedo, X = f.ax - g.ax, Y = f.ay - g.ay; if (Math.abs(a.w - b.w) + Math.abs(a.h - b.h) > 4) throw new Error('le calque a changé la silhouette');
+  // un trait gravé au bord de la cloche déborde parfois d'un point : ce qui sort de lui n'est pas à lui
+  for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) { const i = (y * b.w + x) * 4, u = x + X, v = y + Y, j = u < 0 || v < 0 || u >= a.w || v >= a.h ? -1 : (v * a.w + u) * 4; if (j < 0 || !a.data[j + 3] || (a.data[j] === b.data[i] && a.data[j + 1] === b.data[i + 1] && a.data[j + 2] === b.data[i + 2])) for (const c of ['albedo', 'geo', 'mat'] as const) g.surface[c].data.fill(0, i, i + 4); } return trim(g);
+};
 export function bake(a: Act, cap: number): Baked {
   const N = a.loop ? a.n : Math.max(1, a.n - 1), T = a.gait ? strideOf(a.gait, cap) / a.speed! : N / a.fps, DT = 1 / 240, f = ahead(cap), still = { grip: a.grip, gust: a.gust ?? 5, period: a.loop ? T : 4, wind: [0, 0, 0] as V, ground: [0, 0, 0] as V };
   const capAt = (t: number) => cap + (a.spin ?? 0) * TAU * t, yawAt = (t: number) => torsoYaw(capAt(t)) / deg - (a.spin ? 360 * Math.floor(capAt(t) / TAU) : 0), way = a.gait ? yawOf(cap) / deg : undefined;
