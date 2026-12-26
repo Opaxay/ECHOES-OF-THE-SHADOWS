@@ -240,7 +240,7 @@ class GameRenderer implements Renderer {
     const c = s.ambience.sunColor, room = this.rooms.get(s.roomId), day = room?.day ? dayAt(room.day, s.ambience.sunChannel ?? 'r', l.pos.x, l.pos.y) * Math.min(1, Math.max(c[0], c[1], c[2])) : 0;
     const k = l.intensity * (1 + l.flicker * .16 * w) * (1 - .62 * day), o = i * 4;
     this.lp[o] = l.pos.x; this.lp[o + 1] = l.pos.y; this.lp[o + 2] = l.pos.z; this.lp[o + 3] = l.radius * (1 + l.flicker * .025 * w);
-    this.lc[o] = l.color[0] * k; this.lc[o + 1] = l.color[1] * k; this.lc[o + 2] = l.color[2] * k; this.lc[o + 3] = l.castsShadow ? 1 : 0; this.front[o] = l.intensity * (s.ambience.sunWash ?? 1); this.front[o + 1] = l.radius; this.carried[i] = isLantern(l) || l.id.startsWith('lampe:'); this.relief[i] = !!l.relief;
+    this.lc[o] = l.color[0] * k; this.lc[o + 1] = l.color[1] * k; this.lc[o + 2] = l.color[2] * k; this.lc[o + 3] = l.nue ? -1 : l.castsShadow ? 1 : 0; this.front[o] = l.intensity * (s.ambience.sunWash ?? 1); this.front[o + 1] = l.radius; this.carried[i] = isLantern(l) || l.id.startsWith('lampe:'); this.relief[i] = !!l.relief;
   }
 
   // ───────────── passes ─────────────
@@ -300,7 +300,7 @@ class GameRenderer implements Renderer {
     const p = this.shadowPass(gpu, 0).tex('u_noon', 4, room?.noon ?? null).i('u_noonCh', !room?.noon ? -1 : s.ambience.sunChannel === 'g' ? 1 : 0), level = this.allure.palier;
     gl.enable(gl.SCISSOR_TEST);
     for (let i = 0; i < this.nLSun; i++) {
-      const o = i * 4, sun = i === this.nL, x = this.lp[o]!, y = this.lp[o + 1]!, z = this.lp[o + 2]!, r = this.lp[o + 3]!; if (!sun && !this.lc[o + 3]) continue;
+      const o = i * 4, sun = i === this.nL, x = this.lp[o]!, y = this.lp[o + 1]!, z = this.lp[o + 2]!, r = this.lp[o + 3]!; if (!sun && this.lc[o + 3]! <= 0) continue;
       const ch = sun ? 6 : i; p.f('u_soft', level < 1 || (level < 2 && (sun || this.carried[i])) ? .55 : 0); // pénombre : d'abord ôtée aux lampes fixes, puis à toutes
       const rel = !sun && room !== null && this.relief[i] === true; if (rel) p.tex('u_relief', 5, room.relief ??= reliefTexture(gl, reliefOf(room.tall))); p.i('u_rel', rel ? 1 : 0); // la carte se fait la première fois qu'une lumière la demande
       this.cast(p, x, y, z, r, ch < 4 ? gpu.sh0 : gpu.sh1, ch & 3, s.occluders);

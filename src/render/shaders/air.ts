@@ -57,6 +57,7 @@ void main() {
     if (u_lp[i].w < 0.) continue;
     vec3 d = u_lp[i].xyz - P; float a = max(0., 1. - length(d) / u_lp[i].w), sh = i < 4 ? texelFetch(u_sh0, v, 0)[i] : texelFetch(u_sh1, v, 0)[i - 4];
     air += u_lc[i].rgb * a * a * mix(.35, 1., sh);
+    if (u_lc[i].a < 0.) continue; // clarté sans flamme : pas de halo
     vec2 s = vec2(u_lp[i].x, u_lp[i].y - u_lp[i].z) - vec2(r) - .5; float h = length(s), front = kind == VOID || P.y < u_lp[i].y + 1. ? 1. : .35;
     if (kind == CLOTH && P.y > u_lp[i].y) front = .55;
     halo += u_lc[i].rgb * front * (exp(-h * h / 26.) * .55 + exp(-h / 15.) * .20 + .05 * max(0., 1. - h / (u_lp[i].w * .8)));

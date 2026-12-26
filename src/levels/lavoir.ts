@@ -183,14 +183,14 @@ export default function lavoir(): Level {
     const v = giant, son = (id: SfxId, gain: number, rate: number) => { w.audio.sfx(id, { x: v.pos.x - 28, y: v.pos.y + 12, gain, rate }); }, C = CHEVET; travaille = true;
     v.anim = 'chevet'; v.animTime = 0;
     for (let t = 0; t < (derange && t <= C.laisse ? C.laisse : C.dure);) {
-      yield 0; if (derange) v.animTime += C.presse * STEP; const de = t; t = v.animTime; montrer(t);
+      yield 0; if (w.inEcho) { v.animTime = t; continue; } /* un souvenir passe : son geste attend, on le verra */ if (derange) v.animTime += C.presse * STEP; const de = t; t = v.animTime; montrer(t);
       for (const [a, id, gain, rate] of C.sons) if (a > de && a <= t) son(id, gain, rate); if (t >= C.eteint && bougie) { w.flags['vu_chevet'] = 1; w.lights.splice(w.lights.indexOf(bougie), 1); bougie = null; }
       if (derange && t > C.laisse && de <= C.laisse) { v.anim = 'quitte'; v.animTime = 0; yield .7; w.audio.sfx('watcher_toll', { ...v.pos, gain: 1 }); w.audio.sfx('bell_cracked', { ...v.pos, gain: .6 }); w.camera.shake(1.5, .8); yield C.quitte - .7; montrer(C.dure); auChevet = false; return; }
     }
     // il se tourne, revient à sa place, et s'y remet à genoux
     v.anim = 'idle'; v.cap = Math.PI; for (let t = 0; t < .5 && !derange; t += STEP) yield 0;
     const la = spot('veilleur'); let pas = 0; while (!derange) { const x = la.x - v.pos.x, y = la.y - v.pos.y, l = Math.hypot(x, y), q = Math.min(1, C.pas * STEP / l); if (l < .01) break; v.anim = 'walk'; v.cap = Math.atan2(y, x); v.pos = { x: v.pos.x + x * q, y: v.pos.y + y * q }; if ((pas += STEP) > .6) { pas = 0; w.audio.sfx('watcher_step', { ...v.pos, gain: .5 }); } yield 0; }
-    if (!derange) { v.anim = 'idle'; v.cap = Math.PI; for (let t = 0; t < 1.5 && !derange; t += STEP) yield 0; }
+    if (!derange) { v.anim = 'idle'; v.cap = Math.PI; for (let t = 0; t < .3 && !derange; t += STEP) yield 0; }
     if (!derange) { v.cap = undefined; v.facing = -1; v.anim = 'agenouille'; v.animTime = 0; yield .9; w.audio.sfx('kneel', { ...v.pos, gain: .4, rate: .6 }); yield 1.75; v.anim = 'sleep'; v.animTime = 0; if (asleep) v.state = 'dort'; v.occupe = false; }
     else { v.anim = 'listen'; v.animTime = 0; w.audio.sfx('watcher_toll', { ...v.pos, gain: 1 }); yield .8; }
     v.cap = undefined; auChevet = travaille = false;
@@ -201,8 +201,8 @@ export default function lavoir(): Level {
   function* reveal(w: World): Script {
     if (auChevet) {
       // la caméra suffit : le héros reste dans l'image, et rien ne le retient
-      w.camera.focus = { x: Math.max(556, w.player.pos.x + 150), y: 214 }; yield .8; if (!travaille) w.run(travail(w));
-      yield () => !auChevet || !asleep || giant.anim === 'walk' || w.player.pos.x < 300 || w.player.pos.y > 346; if (asleep) { yield giant.anim === 'walk' ? 1.2 : 0; if (asleep) { w.camera.focus = null; w.sketch('veilleur'); } } return;
+      w.camera.focus = { x: Math.max(556, w.player.pos.x + 150), y: Math.max(186, Math.min(214, w.player.pos.y - 96)) }; yield .8; if (!travaille) w.run(travail(w));
+      yield () => !auChevet || !asleep || giant.anim === 'agenouille' || w.player.pos.x < 300 || w.player.pos.y > 346; if (asleep) { yield giant.anim === 'agenouille' ? 1.7 : 0; if (asleep) { w.camera.focus = null; w.sketch('veilleur'); } } return;
     }
     if (w.revenu) { w.sketch('veilleur'); return; }
     w.camera.focus = { x: Math.max(556, w.player.pos.x + 150), y: 214 }; yield 1.4; w.audio.sfx('watcher_toll', { x: giant.pos.x, y: giant.pos.y, gain: .3, rate: .7 }); w.audio.sfx('bell_cracked', { ...giant.pos, gain: .25 });
@@ -410,7 +410,7 @@ export default function lavoir(): Level {
       if (typeof createImageBitmap === 'function') for (const k of ['passerelle', 'herse', 'roue'] as const) void strip(k).then(frames => { if (w.level !== this) return; const draw: DrawSprite = { frame: frames[0]!, ...SPRITES[k].at }; pieces[k] = { frames, draw }; if (k !== 'roue') w.extraSprites.push(draw); }); // l'image de la roue ne sert que pendant qu'il la tourne
 
       w.audio.music('silence', 1.5);
-      if (at === 0) { save(w, 'start'); if (!w.revenu) w.run(arrive(w)); }
+      if (at === 0) { save(w, 'start'); if (!w.revenu) w.run(arrive(w)); else w.player.pos.y = 212; /* devant la corde à linge : elle cacherait celui qui est couché */ }
     },
     update(w, dt) {
       const p = w.player.pos;

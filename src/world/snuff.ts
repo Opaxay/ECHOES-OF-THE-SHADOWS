@@ -11,7 +11,7 @@
  * Le gardien du lavoir, lui, revient sur celui qu'il a pris (veille.ts) : la suite se joue entre 0,95 et le noir complet.
  * Toute capture finit couché : `reveil`. Une chute dans le vide garde `lever`.
  */
-import { DT, type Vec3 } from '../core/types';
+import { DT, type Light, type Vec2, type Vec3 } from '../core/types';
 import type { Script, Watcher } from '../levels/api';
 import { clamp, pushOut, smooth } from './geom';
 import { place, veiller } from './veille';
@@ -21,9 +21,9 @@ import type { GameWorld } from './index';
 /** Son pas pour se placer, s ; la part du chemin que fait celui qu'il a saisi, et l'instant où ses pieds quittent le sol. */
 const PAS = .22, TIRE = .4, LEVE = .14;
 /** `revient` (tools/chars/hero_releve.ts) : où est sa lanterne par terre, depuis lui, px ; quand il la relève, la clochette, et qu'on lui rend la main, s. `noir` : ce qu'on attend avant de le voir ; `ouvre` : le temps d'y voir. */
-const SOL = { lampe: { x: -12, y: 7, z: 3 }, allume: 13 / 12, tinte: 15 / 12, fin: 2.12, noir: .32, ouvre: .75 };
+const SOL = { lampe: { x: -12, y: 7, z: 3 }, allume: 13 / 12, tinte: 15 / 12, fin: 2, noir: .08, ouvre: .7 };
 /** part du noir après laquelle on n'y voit plus rien : c'est là qu'il change de place, s'il le faut */
-const NOIR = .32;
+const NOIR = .25;
 
 export class Snuff {
   active = false;
@@ -72,20 +72,25 @@ export class Snuff {
   /** Pris, on se réveille par terre sous sa cape, à l'entrée de la salle refaite ; la lanterne et la clochette ont roulé à côté : il les reprend en se relevant. Là où la petite cloche est au sol, elle y reste (src/levels/petite_cloche.ts), et la clochette à sa ceinture. */
   *reveil(): Script {
     const w = this.w, p = w.player, lamp = w.inHand ?? w.lamp, had = w.inHand !== null && lamp.state.lit, clip = w.hotspots.some(h => h.id === 'casque') ? 'revient_seul' : 'revient', set = w.chars?.hero;
-    if ((set && !set[`${clip}_s`]) || !this.couche() || p.z > 0) { yield* this.lever(); return; }
+    const lit = this.couche(); if ((set && !set[`${clip}_s`]) || !lit || p.z > 0) { yield* this.lever(); return; } if (lit.x !== p.pos.x || lit.y !== p.pos.y) w.hero.teleport(lit);
     const far = w.haltLoops(); this.active = true; this.dark = 1; w.hushMusic(.05); p.frozen = true; p.facing = 's'; if (had) { lamp.state.lit = false; lamp.power = 0; this.braise = { x: p.pos.x + SOL.lampe.x, y: p.pos.y + SOL.lampe.y, z: p.z + SOL.lampe.z }; }
+    // un peu de nuit bleue sur lui : on doit le voir se réveiller, pas seulement sa braise
+    const nuit: Light = { id: 'reveil', pos: { x: p.pos.x + 4, y: p.pos.y + 24, z: p.z + 46 }, radius: 96, color: [.56, .68, 1], intensity: .7, flicker: 0, castsShadow: false, nue: true }; w.lights.push(nuit);
     p.anim = clip; p.animSpeed = 0; w.hero.animate(0);
     for (let t = 0, u = -SOL.noir; u < SOL.fin; t += DT, u += DT) {
       const vient = (a: number) => u >= a && u - DT < a; p.animSpeed = u >= 0 ? 1 : 0; this.dark = 1 - smooth(clamp(u / SOL.ouvre, 0, 1));
       this.ember = had && u < SOL.allume ? Math.min(1, t / .25) * (.72 + .28 * Math.sin(t * 22)) * (1 - .55 * smooth(u / SOL.allume)) : 0;
-      if (vient(0)) w.sfx('watcher_toll', p.pos, { gain: .16, rate: .82 }); if (vient(.35)) { far(); w.sfx('step_cloth', p.pos, { gain: .3 }); }
+      nuit.intensity = .7 * (1 - smooth(clamp((u - SOL.allume) / .4, 0, 1))); if (vient(0)) w.sfx('watcher_toll', p.pos, { gain: .16, rate: .82 }); if (vient(.35)) { far(); w.sfx('step_cloth', p.pos, { gain: .3 }); }
       if (vient(SOL.allume) && had) { lamp.state.lit = true; lamp.power = 0; w.sfx('lantern_light', p.pos, { gain: .5 }); } if (vient(SOL.tinte) && clip === 'revient') w.sfx('bell', p.pos, { gain: .1, rate: 1.7 });
       yield 0;
     }
-    this.dark = this.ember = 0; this.braise = null; w.wakeMusic(3.5); p.anim = null; p.animSpeed = 1; p.frozen = false; this.active = false;
+    w.lights.splice(w.lights.indexOf(nuit), 1); this.dark = this.ember = 0; this.braise = null; w.wakeMusic(3.5); p.anim = null; p.animSpeed = 1; p.frozen = false; this.active = false;
   }
-  /** Assez de sol nu autour de lui pour y être couché ? */
-  private couche() { const w = this.w, p = w.player.pos; return [-16, -8, 8, 15].every(x => [-5, 5].every(y => { const q = { x: p.x + x, y: p.y + y }, o = pushOut(q, 1, w.room.solids); return Math.hypot(o.x - q.x, o.y - q.y) < .2 && !w.overVoid(q.x, q.y); })); }
+  /** Où il y a assez de sol nu pour être couché : là où il est, sinon à un pas de là ; null : nulle part. */
+  private couche(): Vec2 | null {
+    const w = this.w, p = w.player.pos, nu = (q: Vec2) => { const o = pushOut(q, 1, w.room.solids); return Math.hypot(o.x - q.x, o.y - q.y) < .2 && !w.overVoid(q.x, q.y); };
+    for (const y of [0, 8, 16]) for (const x of [0, -8, 8, -16, 16, -24, 24]) { const at = { x: p.x + x, y: p.y + y }; if (nu({ x: p.x + x / 2, y: p.y + y / 2 }) && [-16, -8, 0, 8, 15].every(a => [-5, 0, 7].every(b => nu({ x: at.x + a, y: at.y + b }))) && w.objects.every(o => o.visible === false || (o.pos.z ?? 0) > 40 || Math.hypot(o.pos.x - at.x, (o.pos.y - at.y) * 1.6) > 24)) return at; } return null;
+  }
   /** Dans le noir, à l'entrée de la salle refaite : une braise, une cloche au loin, la mèche reprend, il se relève. Toute mort finit ainsi, sauf avis contraire. */
   *lever(): Script {
     const w = this.w, p = w.player, lamp = w.inHand ?? w.lamp, had = w.inHand !== null && lamp.state.lit, far = w.haltLoops(); this.active = true; this.dark = 1; w.hushMusic(.05); p.frozen = true;

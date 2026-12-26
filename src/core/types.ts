@@ -93,6 +93,8 @@ export interface Light {
   intensity: number;       // 0 = éteinte
   flicker: number;         // 0..1
   castsShadow: boolean;
+  /** clarté sans flamme : elle éclaire, mais rien ne brille dans l'air à sa place. Jamais d'ombre */
+  nue?: boolean;
 }
 /** Occulteurs analytiques du décor (piliers, blocs), en plus des voxels. Bas (z1 <= 24), ils servent aussi de table : on peut poser un objet dessus, sauf `noSupport`. */
 export type Occluder =
