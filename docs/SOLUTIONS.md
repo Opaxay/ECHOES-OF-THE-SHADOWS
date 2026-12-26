@@ -141,7 +141,7 @@ Aucune silhouette ici : tout se joue au rythme de l'heure. Cotes : `dortoir.room
 Ici la lampe est un bruit : la place qui compte est celle du **héros quand il sonne**. L'ombre se lit sur la grande porte (x 575 à 1005), une seule fois par coup, .4 s après lui.
 
 **1. Passer derrière le forgeron.** Il frappe trois coups, le dernier plus grave, se redresse, et le métal chante encore : pendant ces 3 s, aucun pas ne s'entend, de personne. Puis il retourne sa pièce et écoute, 3,4 s. Un pas alors, à moins de 115 px en marchant (195 en courant, 29 sous la cape) : le marteau ne retombe pas, il garde la cloche tendue 2,6 s. Encore un ou deux pas passé .8 s : il couche ses outils et vient voir. Voilé et immobile, il ne trouve rien et reprend. La petite cloche l'alerte à 330 px, sauf devant un souvenir.
-- `habit` au pied du soufflet (214, 364), `seau` sous sa goutte (482, 262). Un second géant va d'un moule à l'autre (x 300 à 468, y 335) : dans le silence, il entend un pas à 88 px. À la première visite, le corbeau montre la règle.
+- `habit` au pied du soufflet (214, 364), `seau` sous sa goutte (482, 262). Un second géant va d'un moule à l'autre (x 336 à 468, y 335) : dans le silence, il entend un pas à 88 px. À la première visite, le corbeau montre la règle.
 
 **2. La marche et l'encoche.** Chaque coup de cloche devant la porte fait refaire son geste au géant de gauche : il suit les encoches du doigt, et sa main descend sur la place vide à la hauteur de la dernière. Ce qu'elle trouve :
 

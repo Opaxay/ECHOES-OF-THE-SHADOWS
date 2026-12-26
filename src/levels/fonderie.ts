@@ -69,7 +69,7 @@ export default function fonderie(): Level {
   let w!: World, etape: 'tient' | 'geste' | 'epreuve' | 'ouverte' | 'chasse' = 'tient', t = 0, cran: number = C.depart, musique = '', occupe = false, sorti = false, encore = false, /** l'appui qui vient de lancer la scène : il ne compte pas deux fois */ appui = false;
   let ouest!: Watcher, est!: Watcher, ecouteur!: Watcher, forge!: Forge, chariot!: PlacedObject, cape!: Cape, cloche!: PetiteCloche; const nuit = new Nuit(1.9, false);
   /** ce qu'on guette après un coup de cloche */
-  const guet = { coups: 0, lu: null as Lu | null, /** il l'a déjà fait, tout seul ou pour nous : s depuis */ seul: 0, fois: 0 };
+  const guet = { coups: 0, lu: null as Lu | null, /** il l'a déjà fait, tout seul ou pour nous : s depuis */ seul: 0, fois: 0, /** ce coup-là a rompu l'épreuve : il l'a dérangé, il ne lui a rien demandé */ rompu: false };
   /** les cinq secondes */
   const calme = { t: 0, bruit: { x: 0, y: 0 } as Vec2, ancre: { x: 0, y: 0 } as Vec2, figure: '', echo: 0, ombre: { x: 0, y: 0, w: 0, h: 0 }, fin: null as (() => void) | null };
   /** la main qui descend : à arrêter si l'on sonne pour l'autre, ou s'il nous trouve */ let main: (() => void) | null = null;
@@ -95,7 +95,7 @@ export default function fonderie(): Level {
   const sommeil = (o: boolean) => (o && porte.k === 0 ? 0 : Math.PI / 2);
   function* rendormir(v: Watcher): Script { v.path = [poste(v)]; v.state = 'retour'; v.hearing = 1; yield () => v.state === 'dort'; v.cap = sommeil(v === ouest); pose(v, 'dort_debout'); if (etape === 'tient') v.hearing = K.ouie; }
   /** Celui qui va d'un moule à l'autre et écoute si le bronze a pris. */
-  const TOURNEE: Vec2[] = [{ x: 300, y: 336 }, { x: 384, y: 335 }, { x: 468, y: 333 }];
+  const TOURNEE: Vec2[] = [{ x: 336, y: 336 }, { x: 400, y: 335 }, { x: 468, y: 333 }];
   const engager = (): Watcher => { const v: Watcher = { id: 'ecouteur', pos: { ...TOURNEE[2]! }, facing: -1, state: 'ronde', path: TOURNEE.map(q => ({ ...q })), speed: 30, hearing: K.ecouteur.ouie, heat: 0, target: null, anim: 'listen', animTime: 0 }; w.watchers.push(v); return v; };
   const ouvriers = () => [forge.v, ecouteur], tous = () => [...geants(), ...ouvriers()];
   // ───── ce que le coup de cloche a dessiné ─────
@@ -106,7 +106,7 @@ export default function fonderie(): Level {
   }
   /** Le coup vient de partir : quand l'onde a touché le mur, on lit une fois, et une seule. Avant qu'un souvenir ne s'ouvre : ce qui était là au moment du coup compte quand même. */
   function lire() {
-    const b = w.sons.bell; if (!b || w.sons.strikes === guet.coups || b.age < K.lire) return; guet.coups = w.sons.strikes; if (occupe && etape !== 'geste' || etape === 'epreuve' || etape === 'ouverte' || etape === 'chasse' || !devant(b.pos)) return;
+    const b = w.sons.bell; if (!b || w.sons.strikes === guet.coups || b.age < K.lire) return; guet.coups = w.sons.strikes; if (guet.rompu) { guet.rompu = false; return; } if (occupe && etape !== 'geste' || etape === 'epreuve' || etape === 'ouverte' || etape === 'chasse' || !devant(b.pos)) return;
     const a = w.findShape('ancien', 'porte', MUR, { sound: true, minH: K.ancien }), h = chose('habit'), m = h ? petit(h, { maxH: 140 }, b.pos) : null;
     // le petit, d'abord : si les deux ombres sont au mur, c'est lui qu'ils cherchent
     if (!m && a && Math.abs(a.x - projete(chariot.pos, a.light.pos)) <= K.ecart * 1.5) { main?.(); main = null; w.audio.hush?.(null, .4); w.run(obeir(a.light.pos)); return; }
@@ -296,11 +296,11 @@ export default function fonderie(): Level {
     onUse(_, id) { if (occupe) encore = true; else if (cloche.utiliser(id)) return; else if (!w.inEcho && etape === 'tient' && id in sens) { appui = true; w.run(pousser(sens[id as keyof typeof sens])); } },
     onBell(_, at) {
       // devant un souvenir, et devant la porte, le lieu se tait : personne ne vient, on répond
-      if (etape === 'epreuve') rompre(); if (souvient(at) || (devant(at) && etape !== 'chasse')) w.cover(.3); else forge.entendre(at, K_CLOCHE, false);
+      if (etape === 'epreuve') { rompre(); guet.rompu = true; } if (souvient(at) || (devant(at) && etape !== 'chasse')) w.cover(.3); else forge.entendre(at, K_CLOCHE, false);
     },
     // celui des moules a l'oreille dure pour la cloche, et fine pour les pas : c'est sa ronde qu'on évite, pas la porte qu'il garde
     onStep(_, at, porte) { forge.entendre(at, porte); if (!forge.couvre && etape === 'tient' && at.x < 600) w.noise(at, porte * K.ecouteur.pas); },
-    onCaught(_, v) { if (occupe || w.player.frozen || etape === 'ouverte' || etape === 'epreuve' || cape.tient || !atteint(w, v) || (v === ouest && etape === 'geste')) return true; occupe = w.player.frozen = true; w.run(prendre(v)); return true; },
+    onCaught(_, v) { if (occupe || w.player.frozen || etape === 'ouverte' || etape === 'epreuve' || cape.tient || v.anim === 'reveil_debout' /* il se redresse à peine : il ne tient encore personne */ || !atteint(w, v) || (v === ouest && etape === 'geste')) return true; occupe = w.player.frozen = true; w.run(prendre(v)); return true; },
   };
   function* sortir(): Script { const p = w.player, y = p.pos.y; occupe = p.frozen = true; p.facing = 'n'; p.anim = 'walk'; w.run(pendant(.9, k => { p.pos.y = y - 22 * k; })); w.goto('lampes', 'start'); }
 }

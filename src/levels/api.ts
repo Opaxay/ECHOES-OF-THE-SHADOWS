@@ -3,8 +3,7 @@
  * Le coeur implémente World ; chaque niveau implémente Level et ne touche qu'à World.
  */
 import type {
-  Action, AudioEngine, Flip, Input, ItemId, Light, Occluder, PlacedObject, PropId, Puppet, Rect, RGB, RoomDef, Scene, ShapeMatch, Vec2, Vec3, ShadowQuery, ShadowMask, Particle, DrawSprite, Screen, Frame,
-} from '../core/types';
+  Action, AudioEngine, Flip, Input, ItemId, Light, Occluder, PlacedObject, PropId, Puppet, Rect, RGB, RoomDef, Scene, ShapeMatch, Vec2, Vec3, ShadowQuery, ShadowMask, Particle, DrawSprite, Screen, Frame, FloorMat } from '../core/types';
 import type { Feuille } from '../ui/feuille';
 import type { Registre, ScenarioRegistre } from '../ui/registre';
 import type { SceneId, SceneMatch } from '../world/shadowscene';
@@ -199,6 +198,7 @@ export interface World {
   camera: { focus: Vec2 | null; bounds: Rect; shake(power: number, seconds: number): void; snap(): void };
   fade(to: number, seconds: number): Script;
   noise(at: Vec2, radius: number): void;   // bruit entendu par les veilleurs ; sous la cloche, il dessine aussi
+  /** sur quoi l'on marche, ici */ floorAt(x: number, y: number): FloorMat;
   /** l'instant compte : silence de la musique, note grave, léger ralenti. Le jeu n'en dit pas plus. */
   weigh(delta: number): void;              // modifie grace de delta
   /** null : il n'est plus là, d'un coup (écran noir, trou noir) */

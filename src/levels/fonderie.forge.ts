@@ -12,10 +12,10 @@ const s = (image: number) => image / F.fps, T = { coup1: s(F.temps.coup1), coup2
 /** L'instant du clip où il écoute, immobile : c'est là que toute alerte le ramène. */
 const FIGE = s(F.temps.ecoute + 8);
 /**
- * ouie : d'où il entend un pas, en part de ce que ce pas porte (100 px en marchant sur la pierre). marge : ce qu'on pardonne au pas qui devance le marteau, s.
+ * ouie : d'où il entend un pas, en part de ce que ce pas porte (100 px en marchant sur la pierre). terre : la terre battue, chez lui, porte autant que la pierre ; elle étouffait les pas, et l'on passait sans l'écouter. tendue : une fois alerté, il entend de plus loin ; sans quoi il suffisait de s'éloigner. marge : ce qu'on pardonne au pas qui devance le marteau, s.
  * grace : le temps de comprendre qu'il a entendu, s ; ensuite, encore : ce qu'il faut de pas pour qu'il vienne. guette : combien de temps il attend, s.
  */
-const K = { ouie: 1.15, marge: .22, grace: .8, encore: 1.2, guette: 2.6, eveille: 380, allure: 46 };
+const K = { ouie: 1.5, terre: 1.8, tendue: 1.6, marge: .22, grace: .8, encore: 1.2, guette: 2.6, eveille: 380, allure: 46 };
 const loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export class Forge {
@@ -37,10 +37,10 @@ export class Forge {
 
   /** Un bruit à nous : `porte`, jusqu'où il va, px. */
   entendre(at: Vec2, porte: number, pas = true) {
-    if (this.sourd || this.couvre || this.tenu || this.w.inEcho || loin(at, this.v.pos) > porte * (pas ? K.ouie : 1)) return;
+    if (this.sourd || this.couvre || this.tenu || this.w.inEcho || loin(at, this.v.pos) > (porte *= pas ? K.ouie * (this.w.floorAt(at.x, at.y) === 'dirt' ? K.terre : 1) : 1) * (this.etat === 'guette' ? K.tendue : 1)) return;
     this.bruit = { ...at };
     if (this.etat === 'bat') { this.guetter(); this.w.audio.sfx('breath_giant', { ...this.v.pos, gain: .7 }); }
-    else if (this.etat === 'guette') { if (this.depuis > K.grace) this.poids += porte / 100; if (this.poids > K.encore) this.laisser(); }
+    else if (this.etat === 'guette') { if (this.depuis > K.grace) this.poids += porte / (pas ? 100 * K.ouie : 100); if (this.poids > K.encore) this.laisser(); }
   }
   private guetter() { this.etat = 'guette'; this.depuis = this.poids = 0; }
   /** Il lève le nez pour autre chose : le corbeau, la porte. `jusqu` : tant qu'on ne le relâche pas. */
