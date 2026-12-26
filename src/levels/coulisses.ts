@@ -17,6 +17,8 @@ const N = G.nord, C = G.crochets, T = G.toile, LAMPE = 'lampe:rampe', /** la por
 const MARQUES: readonly Vec2[] = [{ x: C.x - C.ecart, y: C.z }, { x: C.x + C.ecart, y: C.z }], ZONE: Rect = { x: C.x - 66, y: 8, w: 132, h: 118 };
 /** Ce qu'on pardonne à un poids mal pendu, px ; et le temps qu'il faut au machiniste pour y croire, s. */
 const JUSTE = { dx: 10, dz: 12, croit: 1.1 };
+/** Le temps qu'il faut aux deux ombres pour prendre, une fois justes, s. */
+const PRISES = .9;
 /** Deux ronds de même taille, à tant de px de haut l'un de l'autre : ce n'est plus la place d'une lampe, c'est sa hauteur. `taille` : px de rayon ; `vu` : ce que mesure, bords compris, l'ombre d'un poids juste. */
 const NIVEAU = { taille: 2.6, haut: 7, vu: 19.7 }, /** ce que fonce une marque dont le poids pend bien, seul */ SEUL = .42;
 /** Le cran où l'on trouve la lampe : le plus haut. Le treuil la veut au plus bas : c'est ici, où rien ne presse, qu'on apprend à la régler. */
@@ -76,13 +78,20 @@ export default function coulisses(): Level {
     MARQUES.forEach((q, i) => { const seul = l.some(p => Math.abs(p.x - q.x) <= JUSTE.dx && Math.abs(p.z - q.y) <= JUSTE.dz && Math.abs(p.r - NIVEAU.vu) <= NIVEAU.taille); pendu[i] = borne(pendu[i]! + (seul ? dt : -dt) * 1.6, 0, SEUL); marquer(i, Math.max(pendu[i]!, foi > 0 ? .2 + .7 * foi : 0)); });
     if (foi >= 1) { MARQUES.forEach((_, i) => { pendu[i] = 0; marquer(i, 1, 1); }); w.run(lever()); }
   }
-  function pendre(k: number) { lests.forEach((s, i) => { s.x = MARQUES[i]!.x; s.z = Math.round(C.z - C.r - 1 - 46 * k); s.alpha = 1; }); }
+  /** d'où viennent les deux ombres, et 0..1 : où elles en sont d'aller se pendre d'aplomb */
+  let nees: Vec2[] = [], aplomb = 1;
+  /** L'encre les a remplies et elles ont durci : elles ne tiennent plus au cerceau. Il en refait dès qu'on le bouge, lui ou une lampe. */
+  let sans: { o: PlacedObject; etait: string } | null = null;
+  const ou = (o: PlacedObject) => [o.pos, ...w.allLights().filter(l => l.id === 'lanterne' || l.id === LAMPE).map(l => l.pos)].map(q => Math.round(q.x / 6) + ',' + Math.round(q.y / 6)).join();
+  function detacher() { const o = w.objects.find(q => q.model === 'cerceau' && q.castsShadow); if (o) { o.castsShadow = false; sans = { o, etait: ou(o) }; } }
+  function pendre(k: number) { lests.forEach((s, i) => { const m = MARQUES[i]!, d = nees[i] ?? m; s.x = Math.round(d.x + (m.x - d.x) * aplomb); s.z = Math.round(d.y + (m.y - d.y) * aplomb - C.r - 1 - 46 * k); s.alpha = aplomb < 0 ? 0 : 1; }); }
   /** Les ombres pèsent. Il crache dans ses mains : trois tours, chacun plus lourd, et la nuit s'envole dans les cintres. */
   function* lever(): Script {
-    ouvert = true; w.hotspots.find(h => h.id === 'roue')!.enabled = false; son('belief_lock', { x: C.x, y: N }, .8); mach.fait('treuille'); yield* pendant(.35, k => { for (const s of lests) s.alpha = k; }); son('shadow_solid', { x: C.x, y: N }); w.camera.shake(1, .12);
+    ouvert = true; w.hotspots.find(h => h.id === 'roue')!.enabled = false; son('belief_lock', { x: C.x, y: N }, .8); mach.fait('treuille'); nees = pendus().map(q => ({ x: q.x, y: q.z })).sort((a, b) => a.x - b.x); aplomb = -1; yield .35; son('shadow_solid', { x: C.x, y: N }); w.camera.shake(1, .12);
     const T0 = TREUILLE.tours; let cran = -1, s = .35; calme = T0[3]! + 1;
     yield* pendant(TREUILLE.fin - .35, k => {
       s = .35 + k * (TREUILLE.fin - .35); const n = T0.filter(q => s >= q).length - 1; if (n > cran) { cran = n; if (n < 3) { son('chain', G.tambour, .5, .98 - n * .07); son('rope', { x: C.x, y: N }, .3 + .1 * n); } else { son('wheel', G.tambour, .8, 1.15); son('beam', { x: T.x, y: T.y }, .7); w.camera.shake(1.4, .16); } }
+      if (s >= PRISES && aplomb < 0) detacher(); aplomb = s < PRISES ? -1 : lisse(borne((s - PRISES) / .8));
       // chaque tour ne gagne qu'une main ; le dernier lâche tout
       const lache = borne((s - T0[3]!) / 1.5); poser(.15 * enTours(s) / 3 * (1 + enTours(s) / 3) + .7 * lisse(lache), enTours(s) + 2.4 * lache * (2 - lache));
       // la vue suit la toile, sans jamais perdre le héros de vue
@@ -151,7 +160,7 @@ export default function coulisses(): Level {
       if (debut) { salle.solids.push(FERME); w.run(entree()); } else { ouvert = true; poser(1); mach.fait('tient'); acteur.habitue(); w.checkpoint(point); } lumiere();
     },
     update(_, dt) {
-      const p = w.player; t += dt; lumiere(); salleComble(dt); bloque.update(dt); if (!ouvert) tirer(dt); const flamme = (id: string): Vec2 | null => { const l = w.allLights().find(q => q.id === id); return l && l.intensity > .3 ? l.pos : null; };
+      const p = w.player; t += dt; lumiere(); salleComble(dt); bloque.update(dt); if (!ouvert) tirer(dt); if (sans && ou(sans.o) !== sans.etait) { sans.o.castsShadow = true; sans = null; } const flamme = (id: string): Vec2 | null => { const l = w.allLights().find(q => q.id === id); return l && l.intensity > .3 ? l.pos : null; };
       acteur.update(dt, flamme(LAMPE), flamme('lanterne')); acteur.presence = present; mach.p.alpha = present; if (ouvert && lests[0]!.alpha! > .4) for (const q of lests) q.alpha = Math.max(.5, present); if (!ouvert && !w.inEcho) compter(dt);
       if (!fin && !p.frozen && (w.flags.salle ?? 0) !== 0 && !manque() && lampeChezElle()) w.run(entier());
       if (ouvert && !parti && haut >= 1 && !p.frozen && p.pos.y < N - 12) w.run(sortir());
