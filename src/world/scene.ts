@@ -170,9 +170,7 @@ export function buildScene(w: GameWorld, a: number): Scene {
 
   const lit = w.ambience, day = w.semis.day, am = day < 1 ? { ...lit, sunColor: lit.sunColor.map(c => c * day) as RGB, shafts: lit.shafts.map(s => ({ ...s, strength: s.strength * day })) } : lit, k = 1 - dark, dim = (c3: RGB): RGB => [c3[0] * k, c3[1] * k, c3[2] * k];
   const ambience = dark ? { ...am, ambient: dim(am.ambient), ambientGround: dim(am.ambientGround), sunColor: dim(am.sunColor), fog: dim(am.fog), shafts: am.shafts.map(s => ({ ...s, strength: s.strength * k })) } : am;
-  // traqué, le monde pâlit et se resserre ; seul son souffle bat encore dans l'image
-  const pale = w.watcherAI.pale, bat = pale * .05 * Math.sin(w.time * 7.4);
-  const post = { ...w.post, fade: Math.max(w.post.fade, w.heroFade), shake: w.post.shake + w.camera.shakePower, jolt: w.camera.jolt, desat: Math.max(w.post.desat, pale * .54 + bat), vignette: w.post.vignette + pale * .3 + bat };
+  const post = { ...w.post, fade: Math.max(w.post.fade, w.heroFade), shake: w.post.shake + w.camera.shakePower, jolt: w.camera.jolt, ...w.peur.vue, brule: w.hushes.brule };
   for (const v of w.watchers) if (still(v)) forme(v, w.time);
   // seize blocs au plus : les géants éveillés, puis ceux dont l'ombre compte (choix.ts)
   const giants = c && !dark ? w.watchers.filter(v => !still(v) && v.pos.x > cam.x - 60 && v.pos.x < cam.x + VIEW_W + 60 && v.pos.y > cam.y - 60 && v.pos.y < cam.y + VIEW_H + 90).slice(0, 3).flatMap(v => giant(v, mix2(w.watcherAI.prevOf(v), v.pos, a), w.watcherAI.look(v).cap, forme(v, w.time))) : [];

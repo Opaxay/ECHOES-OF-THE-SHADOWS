@@ -46,7 +46,7 @@ def manifeste():
 if __name__=='__main__':
     quoi,*f=sys.argv[1:] or ['']
     if quoi=='effets':
-        import prises; from effets import SONS; import gestes,lieux,quartier,bronze,matin,plume,soleil,theatre,murs,attelage,repere
+        import prises; from effets import SONS; import gestes,lieux,quartier,bronze,matin,plume,soleil,theatre,murs,attelage,repere,peur
         for id in choisis(SONS,f):
             fn,n,r=SONS[id]; prises.POUR=id
             for k in range(n): livre(fn(graine(f'{id}{k}'),k),f'{id}_{k+1}',**r)

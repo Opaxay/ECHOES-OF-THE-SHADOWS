@@ -8,9 +8,10 @@ import type { FloorMat, ItemId, PropId, SfxId } from '../core/types';
  *  monde : situé dans le lieu, réverbéré, étouffé quand un souvenir passe
  *  passe : pareil, mais appartient au souvenir pendant un écho (il reste alors clair)
  *  devant : signe ou choc qui porte déjà son espace ; rien ne l'étouffe
+ *  contre : situé comme « monde », mais la peur le laisse passer devant tout le reste
  *  menu : interface, sec
  */
-export type Bus = 'monde' | 'passe' | 'devant' | 'menu';
+export type Bus = 'monde' | 'passe' | 'devant' | 'contre' | 'menu';
 export interface Mix {
   bus: Bus;
   /** dB */
@@ -25,6 +26,8 @@ export interface Mix {
   reach?: number;
   /** le reste s'efface : dB, tenue et retour en s */
   duck?: { db: number; hold: number; back: number };
+  /** 0..1 : à chaque coup, tout ce qui n'est pas lui se creuse un instant */
+  creuse?: number;
   /** 0..1 : l'impact fait trembler la musique et les fonds, et son grave passe à travers les murs */
   quake?: number;
   /** rang : 0 décor (cède sa place, ne sort pas s'il y a mieux à entendre), 1 gestes (d'office), 2 avant-plan (le décor s'incline devant lui) */
@@ -54,6 +57,8 @@ export const BANK: Record<SfxId, Mix> = {
   watcher_step: m('monde', -5, { vary: .3, poly: 2, wet: .25, reach: 130, quake: .3 }), watcher_toll: m('monde', -1, { vary: .15, poly: 1, wet: .6, reach: 420, rank: 2 }), watcher_alert: m('monde', 0, { vary: .3, poly: 1, wet: .45, reach: 420, rank: 2 }), watcher_slam: m('monde', -3, { vary: .3, poly: 1, wet: .1, reach: 420, quake: .85, rank: 2 }),
   // dans la tête, pas dans la salle : ni place, ni hasard de hauteur (il est accordé contre la poursuite). Il fait le vide le temps du cri, puis la poursuite sort de dessous
   repere: m('devant', 0, { poly: 1, rank: 2, duck: { db: -9, hold: .9, back: 1.4 } }),
+  // la peur (src/world/peur.ts) : le coeur de celui qui cherche, et son souffle
+  coeur_bronze: m('contre', 5.5, { poly: 2, reach: 320, rank: 1, creuse: .62 }), souffle_bronze: m('contre', 2, { vary: .5, poly: 1, reach: 260, rank: 1 }),
   crow: m('monde', -3, { vary: .5, poly: 1, wet: .7, reach: 420, rank: 2 }), crow_wings: m('monde', -7, { vary: .8, poly: 1, wet: .3, reach: 220 }),
   splash: m('monde', -2, { vary: .4, poly: 1, wet: .45, reach: 300 }), drip: m('monde', -8, { vary: 2.2, poly: 2, wet: .9 }),
   wheel: m('passe', -3, { poly: 1, wet: .35, reach: 420, rank: 2 }), chain: m('passe', -3, { vary: .4, poly: 1, wet: .35, reach: 320, rank: 2 }), gate: m('passe', -3, { poly: 1, wet: .4, reach: 520, rank: 2 }), shutter: m('passe', -3, { vary: .3, poly: 1, wet: .3, reach: 300, rank: 2 }), door_open: m('passe', -3, { poly: 1, wet: .35, reach: 420, rank: 2 }),

@@ -457,7 +457,7 @@ class GameRenderer implements Renderer {
   private drawPost(gpu: Gpu, s: Scene) {
     const gl = this.gl, f = s.post; this.blur(gpu, gpu.air);
     bindTarget(gl, gpu.post); const m = this.lamp;
-    this.echo(gpu.pPost.use(), s).tex('u_scene', 0, gpu.air.tex[0]!).tex('u_bloom', 1, gpu.bloom[0]!.tex[0]!).i2('u_cam', this.camX, this.camY).f('u_time', s.time)
+    this.echo(gpu.pPost.use(), s).tex('u_scene', 0, gpu.air.tex[0]!).tex('u_bloom', 1, gpu.bloom[0]!.tex[0]!).tex('u_g0', 2, gpu.gbuf.tex[0]!).i2('u_cam', this.camX, this.camY).f('u_time', s.time).f3('u_feel', f.peur ?? 0, f.battement ?? 0, f.brule ?? 0)
       .f3('u_snuff', Math.min(1, f.snuff), Math.round(m.x) - this.camX, Math.round(m.y - m.z) - this.camY).f4('u_fx', f.fade, f.flash, f.vignette, f.desat).rgb('u_fadeCol', f.fadeColor);
     gl.drawArrays(gl.TRIANGLES, 0, 3); if (f.snuff <= .34) return;
     gpu.pEmber.use().i2('u_cam', this.camX, this.camY).f3('u_snuff', Math.min(1, f.snuff), Math.round(m.x) - this.camX, Math.round(m.y - m.z) - this.camY).f4('u_fx', f.fade, f.flash, f.vignette, f.desat).rgb('u_fadeCol', f.fadeColor);
