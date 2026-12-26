@@ -1,0 +1,49 @@
+# Fabrique le programme Windows, puis l'installe et le lance sur un vrai Windows.
+# Le fichier se télécharge en bas de la page du passage (onglet Actions), en étant connecté à GitHub.
+name: Programme Windows
+on:
+  workflow_dispatch:
+  push:
+    paths: ['bureau/**', '.github/workflows/exe.yml']
+permissions:
+  contents: read
+env:
+  ELECTRON: 45.8.2
+  EMPREINTE: 995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f912c8b1be3b3
+jobs:
+  fabriquer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: sudo apt-get update -q && sudo apt-get install -y -q nsis unzip
+      - run: npm ci && npm ci --prefix bureau
+      - run: npm run web
+      - name: Moteur officiel d'Electron
+        run: |
+          curl -fsSL -o electron.zip "https://github.com/electron/electron/releases/download/v$ELECTRON/electron-v$ELECTRON-win32-x64.zip"
+          echo "$EMPREINTE  electron.zip" | sha256sum -c
+      - run: node bureau/exe.mjs dist-web electron.zip sortie && sha256sum sortie/*.exe
+      - uses: actions/upload-artifact@v7
+        with:
+          path: sortie/Echoes-of-the-Shadows.exe
+          archive: false
+          if-no-files-found: error
+          retention-days: 90
+  essayer:
+    needs: fabriquer
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v8
+        with: { name: Echoes-of-the-Shadows.exe, path: recu }
+      - run: npm install --no-save --prefix bureau playwright-core@1.63.0
+      - run: node bureau/essai.mjs recu
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: photos-de-l-essai, path: photos, if-no-files-found: ignore, retention-days: 14 }
