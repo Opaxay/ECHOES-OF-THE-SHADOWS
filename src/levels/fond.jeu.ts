@@ -34,7 +34,7 @@ export class Jeu {
 
   constructor(private w: World, private nous: Puppet, private o: { point: string; cerf: boolean; chien: boolean; fini: (aCote: boolean) => void }) {
     const joue = o.point === 'jeu'; w.lights.push(this.halo); this.halo.pos.x = nous.x; this.mur = new Mur(w, nous, { x0: joue ? X0 : nous.x - 10, x1: joue ? X1 : nous.x + 46, vue: { y: 135, vers: 22 } }); this.mur.bras = joue;
-    this.petit = w.puppet('petit', { kind: 'enfant', x: joue ? nous.x + 40 : PLACE.pierre, screenId: 'mur', scale: TAILLE, anim: joue ? 'debout' : 'visage_mur', facing: -1, alpha: joue ? 1 : 0, fil: 170 });
+    this.petit = w.puppet('petit', { kind: 'enfant', x: joue ? nous.x + 40 : PLACE.pierre, screenId: 'mur', scale: TAILLE, anim: joue ? 'debout' : 'visage_mur', facing: -1, alpha: joue ? 1 : 0, coule: true, fil: 170 });
     this.laine = new Echarpe(w, this.petit); this.mur.autres = !joue; this.mur.surSignal = () => { if (this.acte === 'pierre') this.lancer(this.repondre()); };
     if (joue) { this.t = FATIGUE; this.lancer(this.jouer()); } else this.lancer(this.dos());
   }

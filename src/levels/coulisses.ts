@@ -84,7 +84,7 @@ export default function coulisses(): Level {
   let sans: { o: PlacedObject; etait: string } | null = null;
   const ou = (o: PlacedObject) => [o.pos, ...w.allLights().filter(l => l.id === 'lanterne' || l.id === LAMPE).map(l => l.pos)].map(q => Math.round(q.x / 6) + ',' + Math.round(q.y / 6)).join();
   function detacher() { const o = w.objects.find(q => q.model === 'cerceau' && q.castsShadow); if (o) { o.castsShadow = false; sans = { o, etait: ou(o) }; } }
-  function pendre(k: number) { lests.forEach((s, i) => { const m = MARQUES[i]!, d = nees[i] ?? m, a = Math.max(0, aplomb); s.x = Math.round(d.x + (m.x - d.x) * a); s.z = Math.round(d.y + (m.y - d.y) * a - C.r - 1 - 46 * k); s.alpha = Math.min(1, 1 + aplomb); }); }
+  function pendre(k: number) { lests.forEach((s, i) => { const m = MARQUES[i]!, d = nees[i] ?? m, a = Math.max(0, aplomb); s.x = Math.round(d.x + (m.x - d.x) * a); s.z = Math.round(d.y + (m.y - d.y) * a - C.r - 1 - 46 * k + (s.y - N) * (1 - a)); /* accroché devant le mur, il se voit plus bas que son ombre */ s.alpha = Math.min(1, 1 + aplomb); }); }
   /** Les ombres pèsent. Il crache dans ses mains : trois tours, chacun plus lourd, et la nuit s'envole dans les cintres. */
   function* lever(): Script {
     ouvert = true; w.hotspots.find(h => h.id === 'roue')!.enabled = false; son('belief_lock', { x: C.x, y: N }, .8); mach.fait('treuille'); nees = pendus().map(q => ({ x: q.x, y: q.z })).sort((a, b) => a.x - b.x); aplomb = -1; yield .35; son('shadow_solid', { x: C.x, y: N }); w.camera.shake(1, .12);
