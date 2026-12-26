@@ -47,7 +47,7 @@ export class Dedans {
     w.lights.push(this.absent = { id: 'absent', pos: { x: P.place.x, y: P.place.y - 4, z: 12 }, radius: 56, color: [-1, -.86, -.62], intensity: 0, flicker: 0, castsShadow: false }, this.jour = { id: 'ville', pos: { x: 818, y: MUR + 12, z: 62 }, radius: 120, color: [1, .64, .28], intensity: 0, flicker: .06, castsShadow: false });
     w.hotspots.push({ id: 'volets', x: V.x, y: V.y - 2, r: 32, enabled: true, hint: true }, { id: 'trappe', x: BORD.x, y: BORD.y - 6, r: 30, enabled: true, hint: true }, ...(Object.keys(TOUCHES) as Touche[]).map(id => ({ id, ...TOUCHES[id], enabled: true })));
     if ((f.seuil ?? 0) < 0) this.suie(); const table = P.place.x + 17;
-    this.mere = w.puppet('mere', { kind: 'mere', x: ou === 'dedans' ? PORTE_X - 26 : table, screenId: 'mur', anim: 'marche', facing: -1, alpha: ou === 'dedans' ? 0 : 1, eyes: .5, coule: ou === 'dedans' });
+    this.mere = w.puppet('mere', { kind: 'mere', x: ou === 'dedans' ? PORTE_X - 38 : table, screenId: 'mur', anim: 'marche', facing: -1, alpha: ou === 'dedans' ? 0 : 1, eyes: .5, coule: ou === 'dedans' });
     if (ou === 'dedans') w.run(this.rentrer(table)); else this.asseoir(); if (ou !== 'dedans') this.rouvrir(); if (ou === 'trappe') this.trou(); this.ville = new ImageVille(w);
   }
   /** Elle ne nous regarde pas. Elle va où elle allait toujours. */
@@ -78,7 +78,7 @@ export class Dedans {
   /** La main sur la couverture : elle fredonne ; au mur, il se couche, tire la couverture, et s'endort. */
   private *border(): Script {
     const w = this.w, p = w.player, l = this.l, m = this.mere!; l.occupe = p.frozen = true; yield* l.aller(P.lit.x1 + 9, 178); p.facing = 'w'; p.anim = 'kneel'; yield .7; l.son('sheet_off', { x: 70, y: 176 }, .35, .8);
-    const q = w.puppet('dormeur', { kind: 'enfant', x: 74, z: P.lit.z, screenId: 'mur', anim: 's_allonge', animTime: .7, facing: -1, alpha: 0, eyes: 0, coule: true }); l.son('mother_hum', { x: m.x, y: MUR }, .8); this.regarde(90, 24); yield* pendant(.6, k => { q.alpha = k; }); yield .6; l.son('sheet_off', { x: 70, y: 176 }, .25, .7); yield 4.4;
+    const q = w.puppet('dormeur', { kind: 'enfant', x: 74, z: P.lit.z, screenId: 'mur', anim: 's_allonge', animTime: .7, facing: -1, alpha: 0, eyes: 0, coule: 'sol' }); l.son('mother_hum', { x: m.x, y: MUR }, .8); this.regarde(90, 24); yield* pendant(.6, k => { q.alpha = k; }); yield .6; l.son('sheet_off', { x: 70, y: 176 }, .25, .7); yield 4.4;
     yield* pendant(1.8, k => { q.alpha = 1 - k; }); w.removePuppet('dormeur'); this.regarde(P.place.x, 24); p.anim = 'rise'; yield .7; p.anim = null; l.occupe = p.frozen = false;
   }
   /** Les figures de la niche : il recule d'un pas, sa lampe à la main, et leur ombre se met en place toute seule. Elle la voit aussi. */
