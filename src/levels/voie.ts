@@ -34,8 +34,9 @@ function carte(w: World, r: number): Nav {
   const nav = new Nav({ w: art.w, h: art.h, solids, voids, r, voidCost: Infinity }); l.set(r, { quand, nav }); return nav;
 }
 /** Le chemin de `a` à `b`, coins contournés, arrivée comprise ; null s'il n'y en a pas, ou s'il est plus long que `max` px. */
-export function chemin(w: World, a: Vec2, b: Vec2, r: number, max = Infinity, /** ce qu'il faut contourner en plus des murs */ autour: readonly { x: number; y: number; r: number }[] = []): Vec2[] | null {
-  if (!libre(w, b, r)) return null; const { solids, voids, art } = w.room, net = droite(w, a, b, r) && autour.every(o => ecartTrait(o, a, b) > o.r), l = net ? [{ ...b }] : (autour.length ? new Nav({ w: art.w, h: art.h, solids, voids, r, voidCost: Infinity, circles: autour }) : carte(w, r)).path(a, b); if (!l?.length) return null; l[l.length - 1] = { ...b };
+export function chemin(w: World, a: Vec2, b: Vec2, r: number, max = Infinity, /** ce qu'il faut contourner en plus des murs */ autour: readonly { x: number; y: number; r: number }[] = [], /** refaire la carte autour d'eux coûte deux images : `false`, on s'en passe */ detour = true): Vec2[] | null {
+  if (!libre(w, b, r)) return null; const { solids, voids, art } = w.room, net = droite(w, a, b, r) && autour.every(o => ecartTrait(o, a, b) > o.r), clair = (l: Vec2[] | null) => { let de = a; return !!l?.length && l.every(q => { const k = autour.every(o => ecartTrait(o, de, q) > o.r); de = q; return k; }); };
+  let l = net ? [{ ...b }] : carte(w, r).path(a, b); if (!net && !clair(l)) { if (!l?.length || !detour) return null; l = new Nav({ w: art.w, h: art.h, solids, voids, r, voidCost: Infinity, circles: autour }).path(a, b); } if (!l?.length) return null; l[l.length - 1] = { ...b };
   let d = 0, de = a; for (const q of l) { if (l.length > 1 && !droite(w, de, q)) return null; d += loin(de, q); de = q; } return d <= max ? l : null;
 }
 export const longueur = (a: Vec2, l: readonly Vec2[]) => { let d = 0, de = a; for (const q of l) { d += loin(de, q); de = q; } return d; };

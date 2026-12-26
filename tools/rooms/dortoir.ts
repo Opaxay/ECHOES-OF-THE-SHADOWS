@@ -1,6 +1,6 @@
 /**
  * DÉCOR DU DORTOIR. Lancer : npx tsx tools/rooms/dortoir.ts
- * Une seule image pour la nef, la rampe et le vestiaire ; les cotes viennent de src/levels/dortoir.room.ts.
+ * Une seule image pour la nef et la rampe ; les cotes viennent de src/levels/dortoir.room.ts.
  * Le masque du jour est calculé, pas peint : chaque tache des soupiraux est projetée sur ce qu'elle touche, barreaux et ombres compris.
  */
 import { dirname, join } from 'node:path';
@@ -12,7 +12,6 @@ import { BANDES } from './dortoir.bandes';
 import { nef } from './dortoir.nef';
 import { Pinceau, fbm } from './dortoir.pinceaux';
 import { rampe, soleil } from './dortoir.rampe';
-import { vestiaire } from './dortoir.vestiaire';
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '../../public/art/rooms');
 
@@ -46,7 +45,7 @@ function jour(d: Pinceau): Pixels {
 }
 
 const d = new Pinceau(P.w, P.h), t0 = Date.now();
-nef(d); vestiaire(d); rampe(d);
+nef(d); rampe(d);
 const sol = jour(d); soleil(d, sol.data);
 saveSurface(d.s, `${OUT}/dortoir`); savePng(sol, `${OUT}/dortoir.sun.png`);
 for (const [file, b] of BANDES) saveSurface(b.s, `${OUT}/${file.split('/').pop()!}`);

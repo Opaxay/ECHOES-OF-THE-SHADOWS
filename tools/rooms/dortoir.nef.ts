@@ -22,7 +22,7 @@ function sol(d: Pinceau) {
   for (const l of LITS) for (const s of [-1, 1]) {
     const cx = l.place.x + s * 8, cy = l.place.y + (s * l.cote > 0 ? 2 : -1); for (let y = cy - 5; y <= cy + 5; y++) for (let x = cx - 8; x <= cx + 8; x++) { const u = (x - cx - l.cote * -1.5) / 7, v = (y - cy) / 4, q = Math.hypot(u, v); if (q < 1) d.put(x, y, { ...M.allee, wet: .5 }, .5 + q * .18 + (v > .4 ? .12 : v < -.3 ? -.2 : 0), u * .5, .84 - q * .1, 0); else if (q < 1.26) d.shade(x, y, 1.2); }
   }
-  for (const [x, y, rx, ry] of [[118, 1400, 26, 12], [250, 1396, 34, 12], [400, 1240, 30, 10], [196, 1000, 20, 8], [262, 500, 30, 9], [90, 654, 30, 9]] as const) flaque(d, x, y, rx, ry, x);
+  for (const [x, y, rx, ry] of [[118, 1032, 26, 12], [250, 1028, 34, 12], [400, 872, 30, 10], [196, 632, 20, 8], [262, 500, 30, 9], [90, 654, 30, 9]] as const) flaque(d, x, y, rx, ry, x);
 }
 /** Eau qui a suinté de la voûte : bord franc, fond sombre. */
 function flaque(d: Pinceau, cx: number, cy: number, rx: number, ry: number, s: number) {
@@ -69,9 +69,9 @@ function lit(d: Pinceau, l: Lit) {
   const px = l.cote < 0 ? P.poteauO : P.poteauE, py = y0 + 13; for (let z = 1; z <= 62; z++) for (const i of [0, 1]) d.put(px + i, py - z, M.boisGris, .46 - i * .2 + (z === 62 ? .2 : 0) + (noise(z * .3, px, s) - .5) * .2, i ? .5 : -.5, z === 62 ? .7 : 0, z);
   for (const [i, z] of [[0, P.crochet + 2], [0, P.crochet + 1], [1, P.crochet], [0, P.crochet - 1]] as const) d.put(px + i, py + 1 - z, M.fer, .66, 0, .3, z);
   const c = CHAPEAUX[l.chapeau]!, larg = c.r[0]!.length; poser(d, c, l.cote < 0 ? Math.max(P.ouest + 1, px + 1 - c.c) : Math.min(P.est - 1 - larg, px + 1 - c.c), py + 3, P.crochet - c.r.length + 3, { flip: l.cote > 0 });
-  // les souliers, cirés, la pointe vers l'allée ; au dix-septième lit, une autre paire à côté
+  // les souliers, cirés, la pointe vers l'allée ; au lit de celui à l'oiseau, une autre paire à côté
   const so = SOULIERS[l.souliers]!, su = 42 + (s % 3) * 3, w = so.r[0]!.length; poser(d, so, dir > 0 ? X(su) : X(su) - w + 1, y1 - 1, 0, { flip: dir < 0, wet: .5 });
-  if (l.id === 'o16') poser(d, PETITS_SOULIERS, X(su + 19), y1 - 1, 0, { wet: .5 });
+  if (l.id === 'o10') poser(d, PETITS_SOULIERS, X(su + 19), y1 - 1, 0, { wet: .5 });
 }
 
 /** Une chaîne tombée : maillons couchés, un sur deux de chant. */
@@ -146,9 +146,9 @@ function petitLit(d: Pinceau) {
 function coulee(d: Pinceau) {
   const f = P.flaque, bord = (x: number, y: number) => Math.hypot((x - f.x) / f.rx, (y - f.y) / f.ry) + (noise(x * .13, y * .2, 31) - .5) * .5 - .1 * Math.sin(Math.atan2((y - f.y) * 2.4, x - f.x) * 5);
   for (let y = f.y - 20; y < f.y + 20; y++) for (let x = f.x - 40; x < f.x + 40; x++) { const q = bord(x, y); if (q < 1) { const e = q > .84; d.put(x, y, { ...M.bronzeNu, wet: e ? .5 : 1, dither: .15 }, e ? (y < f.y ? .4 : .96) : .3 + (fbm(x * .05, y * .1, 5) - .5) * .14, e ? (x - f.x) / f.rx * .5 : 0, e ? .74 : 1, 0); } else if (q < 1.35 && (x + y) % 2) d.tint(x, y, SUIE, .45); }
-  for (const [x, y] of [[240, 1549], [246, 1553], [172, 1534], [167, 1537]] as const) { d.put(x, y, { ...M.bronzeNu, wet: .8 }, .7, 0, .8, 0); d.put(x + 1, y, { ...M.bronzeNu, wet: .8 }, .4, .5, .8, 0); }
+  for (const [x, y] of [[240, 1181], [246, 1185], [172, 1166], [167, 1169]] as const) { d.put(x, y, { ...M.bronzeNu, wet: .8 }, .7, 0, .8, 0); d.put(x + 1, y, { ...M.bronzeNu, wet: .8 }, .4, .5, .8, 0); }
   // deux coques d'argile, l'empreinte en creux
-  for (const [cx, cy, s] of [[232, 1523, 1], [252, 1534, -1]] as const) for (let v = -9; v <= 9; v++) for (let u = -9; u <= 9; u++) {
+  for (const [cx, cy, s] of [[232, 1155, 1], [252, 1166, -1]] as const) for (let v = -9; v <= 9; v++) for (let u = -9; u <= 9; u++) {
     const k = (v + 9) / 18, l = 4.6 + 4 * Math.sqrt(k), casse = noise(u * .5, v * .5, cx) > .72 ? 1.4 : 0; if (Math.abs(u) > l - casse || (v === -9 && Math.abs(u) > 3)) continue; const dedans = Math.abs(u) < l - 2.4 && v > -7 && v < 8, z = dedans ? 1 : 3; d.put(cx + u, cy + v - z, M.argile, dedans ? .24 + u * s * .02 + k * .1 : .76 + (noise(u * .6, v * .6, 3) - .5) * .2 - u * .02, dedans ? -u / l * .6 : 0, dedans ? .8 : 1, z); if (!dedans) for (let q = z - 1; q > 0; q--) d.put(cx + u, cy + v - q + 1, M.argile, .34, 0, .1, q);
   }
 }

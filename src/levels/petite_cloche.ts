@@ -16,7 +16,7 @@ const AUTOUR: readonly Vec2[] = [22, 28, 34, 18].flatMap(r => [20, 160, 0, 180, 
 
 export class PetiteCloche {
   /** où elle est, au sol ; null quand il l'a */ at: Vec2 | null = null;
-  private uid = 0; private attend = 0; private lueur: Light | null = null;
+  private uid = 0; /** où l'on se tient pour elle, quand elle est posée sur un meuble */ private pied: Vec2 | null = null; private attend = 0; private lueur: Light | null = null;
   /** `salle` : un nom par salle, elle s'y ramasse une fois par vie. `libre` : aucune scène ne tient le héros. `tient` : elle le prend, elle le rend. `prise` : il l'a. */
   constructor(private w: World, private salle: string, private o: { libre(): boolean; tient(oui: boolean): void; prise?(): void }) {}
   /** L'a-t-il en entrant ici ? Oui, sauf s'il vient d'y mourir et ne l'a pas encore reprise. */
@@ -29,11 +29,12 @@ export class PetiteCloche {
     const w = this.w, p = w.player.pos, b = w.camera.bounds, va = (q: Vec2, strict: boolean) => libre(w, q, strict ? 9 : 4) && droite(w, p, q) && (!strict || (!this.cachee(q) && q.x > b.x + 12 && q.x < b.x + b.w - 12 && q.y < b.y + b.h - 12 && w.watchers.every(v => loin(v.pos, q) > 30) && w.objects.every(o => loin(o.pos, q) > 18) && w.hotspots.every(h => !h.enabled || loin(h, q) > K.r + 6)));
     for (const strict of [true, false]) for (const d of AUTOUR) { const q = { x: Math.round(p.x + d.x), y: Math.round(p.y + d.y) }; if (va(q, strict)) return q; } return { ...p };
   }
-  poser(la?: Vec2) {
-    const w = this.w, p = w.player; this.enlever(); p.hasHelmet = p.helmet = false; const at = this.at = la ? { ...la } : this.pres(); this.uid = w.addObject('cloche_petite', { ...at, z: 0 }, 0, 0, { pickable: false }).uid; w.hotspots.push({ id: 'casque', ...at, r: K.r, enabled: true, hint: true });
-    w.lights.push(this.lueur = { id: 'cloche_sol', pos: { x: at.x - 4, y: at.y + 12, z: 22 }, radius: 40, color: [1, .84, .58], intensity: .6, flicker: 0, castsShadow: false });
+  /** `z`, `pied` : sur un meuble, c'est au lieu de la rendre (`enlever`) ; elle n'a pas de touche ici. */
+  poser(la?: Vec2, z = 0, pied: Vec2 | null = null) {
+    const w = this.w, p = w.player; this.enlever(); p.hasHelmet = p.helmet = false; const at = this.at = la ? { ...la } : this.pres(); this.uid = w.addObject('cloche_petite', { ...at, z }, 0, 0, { pickable: false }).uid; this.pied = pied; if (!z) w.hotspots.push({ id: 'casque', ...at, r: K.r, enabled: true, hint: true });
+    w.lights.push(this.lueur = { id: 'cloche_sol', pos: { x: at.x - 4, y: at.y + 12, z: 22 + z }, radius: 40, color: [1, .84, .58], intensity: .6, flicker: 0, castsShadow: false });
   }
-  private enlever() { const w = this.w; if (!this.at) return; this.at = null; w.removeObject(this.uid); w.hotspots.splice(w.hotspots.findIndex(h => h.id === 'casque'), 1); w.lights = w.lights.filter(l => l !== this.lueur); this.lueur = null; }
+  enlever() { const w = this.w; if (!this.at) return; this.at = null; w.removeObject(this.uid); const i = w.hotspots.findIndex(h => h.id === 'casque'); if (i >= 0) w.hotspots.splice(i, 1); w.lights = w.lights.filter(l => l !== this.lueur); this.lueur = null; }
 
   /** À donner à onUse : vrai si c'était pour elle. */
   utiliser(id: string) { if (id !== 'casque' || !this.at) return false; if (this.o.libre()) this.w.run(this.ramasser()); return true; }
@@ -44,7 +45,7 @@ export class PetiteCloche {
   /** Il allait la laisser. Il s'arrête, se retourne, et revient d'un pas vers elle ; elle tinte tout bas, un éclat passe dessus, pas plus d'une fois toutes les `encore` s. */
   private *seRetourner(): Script {
     const w = this.w, p = w.player, at = this.at!, l = this.lueur!; this.o.tient(true); p.vel.x = p.vel.y = 0; yield .15; if (this.attend <= 0) { this.attend = K.encore; w.audio.sfx('bell', { ...at, gain: .14, rate: 1.6 }); w.run(pendant(1.2, k => { l.intensity = .6 + 1.3 * Math.sin(k * Math.PI); })); }
-    this.vers(at); yield .35; const route = chemin(w, p.pos, at, CORPS.heros) ?? []; let d = 0; if (route.length) { const g = suivre(p, route, K.allure, c => { this.face(c); }); p.anim = 'walk'; for (let n = g.next(); !n.done && d < K.pas; n = g.next()) { d += K.allure / 60; yield 0; } } p.anim = null; this.o.tient(false);
+    this.vers(at); yield .35; const route = chemin(w, p.pos, this.pied ?? at, CORPS.heros) ?? []; let d = 0; if (route.length) { const g = suivre(p, route, K.allure, c => { this.face(c); }); p.anim = 'walk'; for (let n = g.next(); !n.done && d < K.pas; n = g.next()) { d += K.allure / 60; yield 0; } } p.anim = null; this.o.tient(false);
   }
   private face(c: number) { const x = Math.cos(c), y = Math.sin(c); this.w.player.facing = Math.abs(x) >= Math.abs(y) ? (x > 0 ? 'e' : 'w') : y > 0 ? 's' : 'n'; }
   private vers(q: Vec2) { const p = this.w.player.pos; this.face(Math.atan2(q.y - p.y, q.x - p.x)); }

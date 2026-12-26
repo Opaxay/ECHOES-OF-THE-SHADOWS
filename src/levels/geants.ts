@@ -11,23 +11,24 @@ import { pendant } from './seuil.echos';
 import { chemin, CORPS, droite, libre, longueur, suivre } from './voie';
 
 const PAS = 1 / 60, loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
-/** tour : le détour qu'il accepte, px. foulee : le temps entre deux de ses pas, s. gene : la place que prend un autre géant. nous : il ne nous marche pas dessus en changeant de côté. */
-const K = { tour: 420, foulee: .42, gene: 24, nous: 9 };
+/** tour : le détour qu'il accepte, px. foulee : le temps entre deux de ses pas, s. gene : la place que prend un autre géant. nous : il ne nous marche pas dessus en venant. */
+const K = { tour: 420, foulee: .42, gene: 24, nous: 20 };
 const son = (w: World, id: SfxId, at: Vec2, gain: number, rate = 1) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); };
 
 /** Où il se met pour nous atteindre : `s` 1 quand il est à l'ouest de nous et regarde vers l'est ; `la` ses pieds ; `nous` les nôtres ; `route` : par où il passe. */
 interface Place { s: 1 | -1; la: Vec2; nous: Vec2; route: Vec2[] }
-/** À `dx` px de côté et `dy` px plus bas que nous : du côté d'où il vient, sinon de l'autre. `recul` : nous pouvons céder jusqu'à tant de px pour lui faire la place. null : aucun moyen de nous atteindre sans passer à travers quelque chose. */
+/** À `dx` px de côté et `dy` px plus bas que nous : du côté où il a le moins de chemin à faire. `recul` : nous pouvons céder jusqu'à tant de px pour lui faire la place. null : aucun moyen de nous atteindre sans passer à travers quelque chose. */
 function place(w: World, v: Watcher, dx: number, dy: number, recul = 0): Place | null {
-  const p = w.player.pos, autres = w.watchers.filter(o => o !== v), s0 = v.pos.x <= p.x ? 1 : -1;
-  const essai = (nous: Vec2, s: 1 | -1): Place | null => {
+  const p = w.player.pos, autres = w.watchers.filter(o => o !== v), passe = Math.min(K.nous, loin(v.pos, p) - 3);
+  const essai = (nous: Vec2, s: 1 | -1, detour = false): Place | null => {
     const la = { x: nous.x - s * dx, y: nous.y + dy }; if (!libre(w, la, CORPS.geant - 1) || !droite(w, la, nous) || autres.some(o => loin(o.pos, la) < K.gene)) return null;
-    // pour passer de l'autre côté, il fait le tour de nous
-    const route = chemin(w, v.pos, la, CORPS.geant - 1, K.tour, s === s0 ? [] : [{ ...nous, r: K.nous }]); return route && { s, la, nous, route };
+    // il fait le tour de nous, il ne nous passe pas dessus
+    const route = chemin(w, v.pos, la, CORPS.geant - 1, K.tour, passe > 6 ? [{ ...nous, r: passe }] : [], detour); return route && { s, la, nous, route };
   };
   for (let r = 0; r <= recul; r += 8) for (let i = 0; i < (r ? 16 : 1); i++) {
     const a = i * Math.PI / 8, nous = { x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r * .88 }; if (r && (!libre(w, nous, CORPS.heros) || !droite(w, p, nous, CORPS.heros) || autres.some(o => loin(o.pos, nous) < 16))) continue;
-    const l = essai(nous, s0) ?? essai(nous, s0 === 1 ? -1 : 1); if (l) return l;
+    const a1 = essai(nous, 1), a2 = essai(nous, -1); if (a1 && a2) return longueur(v.pos, a1.route) <= longueur(v.pos, a2.route) ? a1 : a2; if (a1 || a2) return a1 ?? a2;
+    if (!r) { const l = essai(nous, v.pos.x <= p.x ? -1 : 1, true); if (l) return l; }
   }
   return null;
 }
@@ -115,9 +116,10 @@ export function* avaler(w: World, v: Watcher, vite = false): Script {
   // nous cédons d'un pas ou deux, dos à lui ; puis on se retourne, trop tard
   let cede = loin(p.pos, l.nous) > 1; if (!cede) vers(); else w.run((function* (): Script { const de = { ...p.pos }, dx = l.nous.x - de.x, dy = l.nous.y - de.y; p.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'e' : 'w') : dy > 0 ? 's' : 'n'; p.anim = 'walk'; yield* pendant(Math.hypot(dx, dy) / 95, k => { p.pos.x = de.x + dx * k; p.pos.y = de.y + dy * k; }); p.anim = null; vers(); cede = false; })());
   son(w, 'watcher_step', l.la, .9); v.anim = 'charge'; yield* suivre(v, l.route, Math.min(P.ruee, d / P.elan), c => { v.cap = c; }); yield () => !cede;
-  v.pos = { ...l.la }; v.cap = l.s === 1 ? 0 : Math.PI; v.facing = l.s; v.anim = 'avale'; v.animTime = vite ? P.reprend : 0; p.facing = l.s === 1 ? 'w' : 'e'; son(w, 'breath_giant', v.pos, .9);
-  const jusqua = (s: number) => () => v.animTime >= s;
-  yield jusqua(AVALE.empoigne + .1); p.anim = 'look_up'; yield jusqua(AVALE.ecrase - P.avance); w.audio.sfx('capture_ecrase', { delay: P.avance }); // le vide se fait pendant qu'elle est en l'air, le choc tombe avec elle
+  v.pos = { x: p.pos.x - l.s * AVALE.x, y: p.pos.y - AVALE.y }; v.cap = l.s === 1 ? 0 : Math.PI; v.facing = l.s; v.anim = 'avale'; v.animTime = vite ? P.reprend : 0; p.facing = l.s === 1 ? 'w' : 'e'; son(w, 'breath_giant', v.pos, .9);
+  // quoi qu'on demande d'autre à ce géant pendant ce temps, il finit son geste : sans cela on resterait figé
+  let u = v.animTime; const jusqua = (s: number) => () => { if (v.anim !== 'avale' || v.state !== 'script') { v.state = 'script'; v.anim = 'avale'; v.animTime = u; } u = v.animTime; return u >= s; };
+  yield jusqua(AVALE.empoigne + .1); p.anim = 'look_up'; yield jusqua(AVALE.avale - .01); p.hasHelmet = false; /* elle est dessous, avec lui */ yield jusqua(AVALE.ecrase - P.avance); w.audio.sfx('capture_ecrase', { delay: P.avance }); // le vide se fait pendant qu'elle est en l'air, le choc tombe avec elle
   yield jusqua(AVALE.ecrase); p.visible = false; w.input.rumble(1, 1, 520); for (const c of [-1, 0, 1]) w.burst('dust', { x: p.pos.x + c * 17, y: p.pos.y + 6 - 5 * Math.abs(c), z: 2 }, c ? 7 : 5);
   yield jusqua(AVALE.mange + P.noir[i]!); yield* w.fade(1, P.ferme[i]!); calme(); v.anim = 'idle'; w.camera.focus = null; p.visible = true; p.anim = null; yield vite ? .25 : .6;
 }

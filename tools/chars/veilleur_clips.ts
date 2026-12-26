@@ -25,27 +25,28 @@ export interface Act { n: number; fps: number; loop?: boolean; events?: Record<n
   /** ce qui n'est pas lui (une corde), peint avec lui ; t : avancée dans le clip */ plus?: (m: Mesh, r: VRig, t: number, sim: VSim) => void;
   /** ses étoffes, s'il est assis sur quelque chose ; sa pierre, s'il est plus vieux ; cadre plus grand que celui de tous */ sim?: typeof VSim; /** d'où il vient quand on l'habille : k = 0, l'étoffe tombe droit ; 1, il a pris sa pose */ habille?: (p: VPose, k: number) => VPose; peau?: Peau; cadre?: { w: number; h: number; ax: number; ay: number };
   /** livre la main droite, pour y accrocher ce qu'elle tient */ tient?: boolean;
-  /** ce qu'il faisait juste avant : son étoffe et sa cloche en sortent, au lieu de repartir au repos */ apres?: Act; /** il tournait sur lui-même : l'étoffe en sort, encore enroulée */ vire?: 1 | -1;
+  /** ce qu'il faisait juste avant : son étoffe et sa cloche en sortent, au lieu de repartir au repos */ apres?: Act; /** et avant cela encore, jusqu'au premier geste : il part de très loin d'ici (debout, s'il est à genoux) */ depuis?: boolean; /** il tournait sur lui-même : l'étoffe en sort, encore enroulée */ vire?: 1 | -1;
   /** les seuls instants peints, en images du clip (toutes, sinon) : ce qui manque entre deux gestes, ou au milieu d'un */ quand?: readonly number[] }
 
 export function bake(a: Act, cap: number): Baked {
   const N = a.loop ? a.n : Math.max(1, a.n - 1), T = a.gait ? strideOf(a.gait, cap) / a.speed! : N / a.fps, DT = 1 / 240, f = ahead(cap), still = { grip: a.grip, gust: a.gust ?? 5, period: a.loop ? T : 4, wind: [0, 0, 0] as V, ground: [0, 0, 0] as V };
   const capAt = (t: number) => cap + (a.spin ?? 0) * TAU * t, yawAt = (t: number) => torsoYaw(capAt(t)) / deg - (a.spin ? 360 * Math.floor(capAt(t) / TAU) : 0), way = a.gait ? yawOf(cap) / deg : undefined;
   // on l'habille debout, puis il se voûte : posé d'emblée sur un dos courbé, le linceul naîtrait du mauvais côté de la pierre
-  const p0 = a.pose(0, cap), y0 = a.vire ? torsoYaw(0) / deg : yawAt(0), upright = (k: number): VPose => a.habille?.(p0, k) ?? { ...p0, hpitch: p0.hpitch * k, lean: p0.lean * k };
-  const flow = (v: number) => Object.assign(sim.env, { wind: mul(f, -v * .55), ground: mul(f, -v) }), sim = new (a.sim ?? VSim)(upright(0), y0, { ...still }), step = (t: number) => sim.step(a.pose(t, cap), yawAt(t), DT, way), hold = (s: number) => { for (let k = 0; k < s / DT; k++) if (a.vire) sim.step(p0, y0, DT, way); else step(0); };
+  const file = (q: Act): Act[] => (q.apres ? [...(a.depuis ? file(q.apres) : []), q.apres] : []), avants = file(a), p0 = (a.depuis ? avants[0] ?? a : a).pose(0, cap), y0 = a.vire ? torsoYaw(0) / deg : yawAt(0), upright = (k: number): VPose => a.habille?.(p0, k) ?? { ...p0, hpitch: p0.hpitch * k, lean: p0.lean * k };
+  const flow = (v: number) => Object.assign(sim.env, { wind: mul(f, -v * .55), ground: mul(f, -v) }), sim = new (a.sim ?? VSim)(upright(0), y0, { ...still }), step = (t: number) => sim.step(a.pose(t, cap), yawAt(t), DT, way), hold = (s: number) => { for (let k = 0; k < s / DT; k++) if (a.vire || a.depuis) sim.step(p0, y0, DT, way); else step(0); };
   /** de l'instant t0 à t1 du clip ; en marche, le temps s'étire quand il se hisse et file quand il tombe */
   const run = (t0: number, t1: number) => { for (let t = t0; t < t1;) { const w = a.gait ? linger(a.gait, t) : 1; if (a.gait) flow(a.speed! / w); t += DT / T / w; step(t); } };
   for (let k = 0; k < 1; k += DT / .6) sim.step(upright(k), y0, DT, way);
   flow(a.gait ? a.speed! : a.flow?.(0) ?? 26); if (!a.gait && !a.flow) { hold(a.lead ?? 1); Object.assign(sim.env, still); }
-  if (a.loop) { sim.t = 0; const c = Math.max(2, Math.ceil(2.2 / T)); run(-c, 0); }
+  const tours = () => { sim.t = 0; const c = Math.max(2, Math.ceil(2.2 / T)); run(-c, 0); }; if (a.loop && !a.depuis) tours();
   // deux tours et ce qu'il faut pour arriver là, comme dans le clip du tour : la première image prolonge la sienne
   else if (a.vire) { sim.t = 0; const u = 2 + (((a.vire * cap / TAU) % 1) + 1) % 1; for (let t = 0; t < u; t += DT / TOUR) { const c = a.vire * TAU * Math.min(u, t); sim.step(p0, torsoYaw(c) / deg - 360 * (Math.floor(c / TAU) - Math.floor(a.vire * TAU * u / TAU + 1e-9)) + yawAt(0) - torsoYaw(cap) / deg, DT, way); } }
   else hold(1.4);
-  const vent = (q: Act, i: number) => { const k = q.pese?.(i) ?? 0; sim.env.drag = 3 + 9 * k; if (q.air) sim.env.wind = add(mul(f, -q.air(i) * (1 - .6 * k)), [0, 0, -130 * k]); }, avant = a.apres; if (avant) {
-    const M = avant.n - 1; sim.env.grip = avant.grip;
+  const vent = (q: Act, i: number) => { const k = q.pese?.(i) ?? 0; sim.env.drag = 3 + 9 * k; if (q.air) sim.env.wind = add(mul(f, -q.air(i) * (1 - .6 * k)), [0, 0, -130 * k]); }; for (const avant of avants) {
+    const M = avant.loop ? avant.n : avant.n - 1; sim.env.grip = avant.grip;
     for (let i = 0; i < M; i++) { vent(avant, i); for (let u = 0; u < 1; u += DT * avant.fps) sim.step(avant.pose((i + u) / M, cap), yawAt(0), DT, way); } Object.assign(sim.env, still);
   }
+  if (a.loop && a.depuis) tours();
   const shots: Shot[] = [], peint = (i: number) => {
     const p = a.pose(i / N, cap), m = new Mesh(), r = vrig(p, yawAt(i / N), way), b = buildVeilleur(m, r, sim, p, a.ring?.(i) ?? 0, a.legs ?? false, a.peau); a.plus?.(m, r, i / N, sim);
     shots.push({ frame: shoot(m, { w: 230, h: 160, ax: 115, ay: 120, ss: 4, crumb: 30, ...a.cadre }), ...(a.tient ? { hand: [r.ha[0][0], r.ha[0][1] * SQUASH, r.ha[0][2]] as V } : {}), bell: [b.o[0], b.o[1] * SQUASH, b.o[2]] });
