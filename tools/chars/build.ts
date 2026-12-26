@@ -37,8 +37,9 @@ else {
   const t = Date.now(); await Promise.all(Array.from({ length: WORKERS }, (_, i) => new Promise<void>((ok, ko) => fork(fileURLToPath(import.meta.url), [who, pat, String(i)]).on('exit', c => c ? ko(new Error('cuisson ratée')) : ok()))));
   const out = fileURLToPath(new URL('../../public/art/chars', import.meta.url));
   for (const k of Object.keys(JOBS)) {
+    if (!list.some(([q]) => q === k)) continue;
     const all = readClips(`${CACHE}/${k}`), miss = Object.keys(JOBS[k]!).filter(n => !all[n]); if (miss.length) { console.log(`${k} : clips jamais cuits, atlas non écrit (${miss.length})`); continue; }
-    if (list.some(([q]) => q === k)) console.log(k, pack(Object.fromEntries(Object.keys(JOBS[k]!).map(n => [n, all[n]!])), `${out}/${k}`));
+    console.log(k, pack(Object.fromEntries(Object.keys(JOBS[k]!).map(n => [n, all[n]!])), `${out}/${k}`));
   }
   console.log(`${list.length} clips en ${((Date.now() - t) / 1000).toFixed(1)} s`);
 }

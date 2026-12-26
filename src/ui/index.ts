@@ -21,7 +21,7 @@
  *                 c'est utile ; un seul appel tient 7 s. Vue 8 s en tout sans être suivie, elle se retire et attend une autre occasion.
  *                 Un noir, une prise, une scène qui commence ou un point hors de l'image l'effacent. 'move' et 'aim' dessinent la marche et la visée.
  *   FIN           ui.endCard({ episode, next, soleil })    le passage vers le chapitre suivant se joue, puis ui.update rend 'next' ; sans suite, un carton de fin, un geste, un court noir, et 'title'
- *   GÉNÉRIQUE     ui.openCredits(world.traces.data)        plein écran, opaque ; Échap ou B le passe. ui.update rend 'title' quand il est fini : l'écran
+ *   GÉNÉRIQUE     ui.openCredits(world.traces.data)        plein écran, opaque ; rien ne le passe. ui.update rend 'title' quand il est fini : l'écran
  *                 est noir et la musique s'est tue. L'interface retient seule, dans le navigateur, qu'on est allé jusqu'au bout.
  *   CONFORT       ui.options.reduceShake / reduceFlash : à respecter dans post.shake / post.flash.
  *   LIVRE         ui.drawHud(world) lit world.journal : à chaque croquis ajouté, le livre monte seul au bord de l'image avec sa touche,
@@ -182,7 +182,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
   /** jusqu'où l'on est allé ; gardé aussi ici, pour qui joue en navigation privée */
   let fini = ''; try { fini = localStorage.getItem(FINI) ?? ''; } catch { /* navigation privée */ }
   const finir = (v: '1' | '2') => { if (fini >= v) return; fini = v; try { localStorage.setItem(FINI, v); } catch { /* navigation privée */ } };
-  const coups = new Coups(audio, input, () => { finir('2'); }); let generique: Generique | null = null, /** son morceau est parti */ sonne = false, /** s pendant lesquelles la touche qui passe se montre */ montre = 0, registre: RegistrePlein | FeuillePleine | null = null;
+  const coups = new Coups(audio, input, () => { finir('2'); }); let generique: Generique | null = null, /** son morceau est parti */ sonne = false, registre: RegistrePlein | FeuillePleine | null = null;
   /** le curseur aussi disparaît, et revient tel qu'il était */
   let souris = ''; const cache = (on: boolean) => { const c = canvas.style; if (on && c.cursor !== 'none') { souris = c.cursor; c.cursor = 'none'; } else if (!on && c.cursor === 'none') c.cursor = souris; };
 
@@ -304,8 +304,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
     update(dt) {
       stale = true; padWake();
       if (screen === 'credits' && generique) {
-        if (input.pressed('cancel') || input.pressed('pause') || input.pointer.back) { generique.passer(); audio.music('silence', .8); }
-        if (!sonne && generique.musique) { sonne = true; audio.music('generique', 0); } generique.update(dt, sonne ? audio.musicTime?.() ?? null : null); montre = ACTIONS.some(a => input.pressed(a)) || input.pointer.click ? 2.4 : Math.max(0, montre - dt); if (!generique.fini) return null;
+        if (!sonne && generique.musique) { sonne = true; audio.music('generique', 0); } generique.update(dt, sonne ? audio.musicTime?.() ?? null : null); if (!generique.fini) return null;
         audio.music('silence', 1); generique = null; screen = null; buf.clear(NOIR); flush(); input.clear(); return 'title';
       }
       if (screen === 'pause') {
@@ -331,7 +330,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
     drawHud(world, cam = { x: 0, y: 0 }) {
       if (world?.journal) drawn = world.journal; if (world?.flags) { const v = world.flags.fond_livre ?? 0, r = relecture.suivre(v, drawn); if (r !== v) world.flags.fond_livre = r; }
       if (screen && !stale) return; // écran fixe ou navigateur plus rapide que le pas du jeu : l'image est déjà là
-      if (generique) { generique.draw(); buf.px.set(generique.buf.px); if (montre > .4 && generique.visible) { const code = input.device === 'pad' ? 'Pad1' : 'Escape', kind = options.pad === 'auto' ? input.padKind : options.pad; drawIcon(buf, code, 458 - iconWidth(code, input, kind), 244, input, { down: montre % 1.2 > .9 }, kind); } flush(); return; }
+      if (generique) { generique.draw(); buf.px.set(generique.buf.px); flush(); return; }
       if (entracte) { entracte.draw(buf); flush(); return; }
       buf.clear();
       if (end) drawEnd(end); else if (journal.visible) journal.draw(buf, options.reduceFlash); else if (registre?.visible) { registre.draw(buf); if (menus.visible) menus.draw(buf, false); } else if (relecture.visible) { relecture.draw(buf, options.reduceFlash); hud.livre.draw(buf); if (menus.visible) menus.draw(buf, false); } else { hud.draw(buf, world, cam, menus.visible); if (menus.visible) menus.draw(buf, false); }

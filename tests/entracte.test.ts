@@ -35,7 +35,7 @@ describe.each(FICHES.map((_, n) => n))('le passage %i', n => {
     const p = passage(n); p.pas(p.e.passage?.dur ?? 0); p.pas(20); expect(p.e.attend).toBe(true); const dur = p.e.passage!.dur; expect(p.pas(60)).toBe(false);
     for (const a of AUTRES) expect(p.appuie(a), a).toBe(false); expect(p.appuie('cancel', 1.5)).toBe(false); expect(p.e.attend).toBe(true);
     // pendant l'attente, aucun geste : au plus ce qui bat et s'éteint
-    expect(p.sons.filter(s => s.t > dur + .5 && s.id !== 'heart')).toEqual([]); expect(p.sons.filter(s => s.t > dur + 8)).toEqual([]);
+    expect(p.sons.filter(s => s.t > dur + .5 && s.id !== 'coeur_bronze')).toEqual([]); expect(p.sons.filter(s => s.t > dur + 8)).toEqual([]);
     const avant = p.t; expect(p.appuie('bell')).toBe(false); expect(p.sons.filter(s => s.id === 'bell')).toHaveLength(1); expect(p.e.attend).toBe(false); expect(p.appuie('bell')).toBe(false); expect(p.pas(4)).toBe(true); expect(p.t - avant).toBeLessThan(3); expect(p.sons.filter(s => s.id === 'bell')).toHaveLength(1);
   });
   it('tous ses sons existent, et ils se suivent', () => {
@@ -74,7 +74,7 @@ describe('dans le jeu', () => {
   });
   it('au menu, un chapitre jamais atteint tait son nom', () => {
     const lire = (atteints: number) => {
-      const { ui, pas, appuie } = ouvrir(), va = () => { ui.updateTitle(DT); return null; }; ui.openTitle({ canContinue: false, chapters: FICHES.map((_, i) => i < atteints) }); window.dispatchEvent(new Event('keydown')); pas(5, va); appuie('down', va); appuie('confirm', va); pas(1, va); ui.drawTitle();
+      const { ui, pas, appuie } = ouvrir(), va = () => { ui.updateTitle(DT); return null; }; ui.openTitle({ canContinue: false, chapters: FICHES.map((_, i) => i < atteints) }); window.dispatchEvent(new Event('keydown')); pas(5, va); /* l'arrivée finie, la cloche allume le menu */ appuie('bell', va); pas(2, va); appuie('down', va); appuie('confirm', va); pas(1, va); ui.drawTitle();
       return FICHES.map((_, i) => { let n = 0; for (let y = 150 + i * 13; y < 160 + i * 13; y++) for (let x = 74; x < 170; x++) if (vu[y * 480 + x]! >>> 24) n++; return n > 0; });
     };
     for (const n of [1, 3, FICHES.length]) expect(lire(n)).toEqual(FICHES.map((_, i) => i < n));
