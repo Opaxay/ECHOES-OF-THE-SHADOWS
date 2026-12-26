@@ -85,6 +85,8 @@ const anims: Record<string, Anim> = {
     [3, { t1y: 20, c2: 1, o1: 0.7, bust: 37 }], [4, { t1x: 17, t1y: 17, bust: 28 }], [4.4, { c1: 1, c2: 1, dos: 34, by: 24, tete: 26 }], [5.6, { c1: 0, c2: 0, bust: 9, dos: 25, by: 26.5, tete: 14, o1: 0.35, o2: 0.35 }]], { evts: [{ t: 1.2, nom: 'prend' }, { t: 2.3, nom: 'menton' }] }),
   s_assoit: cles(2, false, [[0, {}], [0.4, { bust: 24, dos: 25, bx: 0 }], [1.3, { by: 17, bx: -8, bust: 22, f1x: 7, f2x: 3 }, 'choc'], [1.9, { ...ASSIS, bust: 7 }]], { evts: [{ t: 1.3, nom: 'assis' }] }),
   assis: cles(6, true, [[0, ASSIS], [2.4, { tete: 12, bust: 8 }], [4.4, { tete: 8, dos: 28.5 }]]),
+  // penché sur ce qui dort, une main posée dessus (`lookAt`) ; et peu à peu sa cloche s'incline, il dort aussi
+  veille: cles(8, false, [[0, { ...ASSIS, c1: 0, vise: 1, vx: -4, vy: 9, a1: 120, o1: 0.4 }], [1, { c1: 1, vx: -1, vy: 4, bust: 20 }], [1.5, { vx: 0, vy: 0, bust: 25, dos: 32, tete: 20, a1: 108, o1: 0.5 }], [2.1, { o1: 0.25 }], [3.4, { tete: 34, bust: 27 }], [3.7, { tete: 32 }], [6, { tete: 37, bust: 28 }], [8, { c1: 1, vise: 1, vx: 0, vy: 0, tete: 35, bust: 27 }]], { reprise: 3.7 }),
   // à deux mains, il la soulève bien droit, puis la descend sur ses genoux : dessous il y avait un homme
   ote_cloche: cles(3.4, false, [[0, { ...ASSIS, tient: 0, cl: 1, clx: 16, cly: 60, cla: 9 }], [0.8, { tient: 1 }], [1, { cl: 1, dos: 27, tete: 9 }], [1.9, { cl: 0, clx: 16, cly: 61, cla: 10, dos: 20 }], [3, { clx: 13, cly: 20, cla: 6, dos: 27 }], [3.3, { tete: 26, cou: 22, tient: 1 }]], { evts: [{ t: 1, nom: 'leve' }, { t: 3, nom: 'genoux' }] }),
   assis_nu: cles(6, true, [[0, { ...ASSIS, ...NU }], [1.6, { tete: 30 }], [3.4, { tete: 24, bust: 8 }], [4.8, { tete: 27, cla: 5 }]]),
