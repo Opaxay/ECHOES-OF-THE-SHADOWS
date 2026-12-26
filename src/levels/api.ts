@@ -161,6 +161,7 @@ export interface World {
   kept(id: ItemId): boolean;
   /** hauteur de l'appui le plus haut sous (x, y) : sol, table, objet plat */
   supportAt(x: number, y: number): number;
+  /** le point libre le plus proche de `p` pour un corps de rayon `r` : ni mur, ni meuble, ni `round` */ clearSpot(p: Vec2, r: number, round?: { x: number; y: number; r: number }[]): Vec2;
 
   // ombres
   /** lumière active la plus forte éclairant ce point, avec ombres (lanterne ou brasero) */

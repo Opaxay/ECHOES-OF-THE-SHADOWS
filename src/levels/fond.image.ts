@@ -22,8 +22,8 @@ export interface Decor { tas: PlacedObject; manteau: PlacedObject | null; tete: 
 export const tetes = ['balle', 'pot'] as const;
 
 export function cercle(w: World, dx = 0, dy = 0) {
-  const S = FOND.spawn; for (const [id, yaw] of [['poupee', 5], ['bobine', 3]] as const) w.addObject(id, { x: S[id]!.x + dx, y: S[id]!.y + dy, z: 0 }, yaw, 0, { pickable: false }).castsShadow = false;
-  w.extraSprites.push({ frame: BONNET, x: S.bonnet!.x + dx, y: S.bonnet!.y + dy }, { frame: DESSIN, x: S.dessin!.x + dx, y: S.dessin!.y + dy }, { frame: echelle(0), x: G.ladder.x + dx, y: G.wallY + 1 + dy, z: 0 });
+  const S = FOND.spawn, posee = echelle(0); for (const [id, yaw] of [['poupee', 5], ['bobine', 3]] as const) w.addObject(id, { x: S[id]!.x + dx, y: S[id]!.y + dy, z: 0 }, yaw, 0, { pickable: false }).castsShadow = false;
+  w.extraSprites.push({ frame: BONNET, x: S.bonnet!.x + dx, y: S.bonnet!.y + dy }, { frame: DESSIN, x: S.dessin!.x + dx, y: S.dessin!.y + dy }, { ...posee, x: posee.x + dx, y: posee.y + dy });
 }
 export function decor(w: World, o: { dx?: number; dy?: number; ombres?: boolean } = {}): Decor {
   const { dx = 0, dy = 0, ombres = true } = o, f = w.flags, fixe = { pickable: false }, P = PLACE; cercle(w, dx, dy);

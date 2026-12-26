@@ -237,7 +237,7 @@ export class Hero {
 
   // ── eau noire ──
   private startPlunge() {
-    const w = this.w, p = this.p; this.mode = 'plunge'; this.modeT = 0; this.coyote = 0; this.coule = false; p.vel = { x: 0, y: 0 }; w.sfx('cape', p.pos); this.plunge();
+    const w = this.w, p = this.p; this.mode = 'plunge'; this.modeT = 0; this.coyote = 0; this.coule = false; p.vel = { x: 0, y: 0 }; w.sfx('cape', p.pos); w.reprise.inscrit(); this.plunge();
   }
   /** Le pied ne trouve rien, il bascule ; puis l'eau, au moment où l'image la touche. */
   private plunge() {
