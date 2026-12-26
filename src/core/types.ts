@@ -349,6 +349,8 @@ export type SfxId =
   | 'child_laugh' | 'child_cough' | /** tout bas, seul : 1 deux hoquets et une plainte, 2 l'air qui sort en tremblant, 3 il se retient */ 'child_sob' | 'child_call' | 'knock' | 'mother_voice' | 'mother_sob' | 'mother_scream' | 'mother_breath' | 'mother_hum'
   | 'dying_murmur' | 'dying_terror' | 'dying_relief'
   | 'watcher_step' | 'watcher_toll' | 'watcher_alert' | 'watcher_slam' | /** il t'a vu, il court : dans la tête du joueur, sans position */ 'repere'
+  // la cloche tombe sur quelqu'un : une seule prise, sans métal. `delay` : le vide qu'elle fait avant de frapper, s
+  | 'capture_ecrase'
   | 'crow' | 'crow_wings' | 'splash' | 'drip' | 'wheel' | 'chain' | 'gate' | 'shutter' | 'door_open' | 'brazier_light' | 'brazier_out'
   | 'choice_low' | 'ui_move' | 'ui_ok' | 'ui_back' | 'title_hit'
   // gestes du héros : lever et baisser la lanterne, sac, carnet, main posée sur une chose, prise d'un barreau, genou, relevé, réception, objet refusé ou lâché

@@ -25,9 +25,9 @@ export const facingVec = (f: Player['facing']): Vec2 => VEC[f];
 export const HAND = { e: { x: 8, y: 3 }, w: { x: -10, y: 1 }, s: { x: -10, y: 2 }, n: { x: 10, y: -1 } } as const;
 /** Images d'élan gardées avant l'instant utile d'un geste : le reste du clip est sauté, la main répond tout de suite. */
 const WINDUP: Record<string, number> = { put: 2, take: 2, pick: 2, place: 2, push_rotate: 1, bell: 1, use: 2, veil: 2, helm_on: 3, helm_off: 2 };
-/** Contacts dans les poses jouées par un script : image, son, force. Le métal qui roule est la lanterne arrachée. */
+/** Contacts dans les poses jouées par un script : image, son, force. À la capture, seule l'étoffe s'entend avant le choc. */
 const CUES: Record<string, [number, SfxId, number][]> = {
-  kneel: [[6, 'kneel', 1]], rise: [[1, 'rise', 1]], wake: [[14, 'cape', .6], [27, 'kneel', .5], [41, 'kneel', 1], [63, 'rise', 1]], snuffed: [[2, 'cape', 1], [8, 'item_drop', .9]],
+  kneel: [[6, 'kneel', 1]], rise: [[1, 'rise', 1]], wake: [[14, 'cape', .6], [27, 'kneel', .5], [41, 'kneel', 1], [63, 'rise', 1]], snuffed: [[2, 'cape', 1]],
 };
 /** Allonge d'un cycle de marche (deux pas), en px, quand le clip ne la donne pas. */
 const STRIDE = 31;
@@ -360,7 +360,7 @@ export class Hero {
   /** Bruits des poses tenues par un script, à l'image où le corps touche. */
   private cues(name: string, was: number, f: number) {
     const w = this.w, p = this.p, on = w.floorAt(p.pos.x, p.pos.y);
-    for (const [k, id, gain] of CUES[name] ?? []) if (f === k || (was >= 0 && was < k && k < f)) w.sfx(id, p.pos, { gain, on, of: id === 'item_drop' ? 'cage' : undefined });
+    for (const [k, id, gain] of CUES[name] ?? []) if (f === k || (was >= 0 && was < k && k < f)) w.sfx(id, p.pos, { gain, on });
   }
   /** Une main se referme sur un barreau ; sur une échelle d'ombre, on entend aussi ce qu'elle est. */
   private rung(gain: number) { const w = this.w, p = this.p; w.sfx('grip', p.pos, { gain: gain * (p.veiled ? .6 : 1) }); if (w.onShadowLadder(p.z)) w.sfx('step_shadow', p.pos, { gain: gain * .5 }); w.ping({ ...p.pos, z: p.z + 20 }, .1); }
