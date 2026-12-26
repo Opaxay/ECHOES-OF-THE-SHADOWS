@@ -208,9 +208,9 @@ function lampe(pl: Plume, o: P, t: number, feu: number, mat: boolean) {
   else pl.ligne([0, 1, 2, 3, 4].map(k => h(0.3 + 0.5 * k * Math.sin(t * 2.4 + k * 1.1), 17.4 + 2 * k)));
 }
 
-/** `forme` 1 : la première découpe remonte à sa place et n'en bouge plus, quoi que raconte la suite */
+/** `forme` 1 : la première découpe remonte à sa place et n'en bouge plus, quoi que raconte la suite. Un geste sans place pour elle (`ty`) la lui rend peu à peu. */
 function fige({ q, forme, avant, depuis }: Instant): PuppetPose {
-  const de = (avant ?? 0) & 1, a = (forme ?? 0) & 1, k = q.ty ? mel(de, a, lisse(0, 0.5, depuis ?? 9)) : 0; if (k < 0.01) return q;
+  const de = (avant ?? 0) & 1, a = (forme ?? 0) & 1, tenu = borne(q.ty! / 4), k = tenu * mel(de, a, lisse(0, 0.5, depuis ?? 9)); if (k < 0.01) return q;
   return { ...q, '1y': mel(q['1y']!, q.ty!, k), '1a': mel(q['1a']!, 0, k), '1b': mel(q['1b']!, 0.1, k) };
 }
 

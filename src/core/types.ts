@@ -219,6 +219,8 @@ export interface Puppet {
   guide?: boolean;
   /** colonne entière où la peindre ; posée par la scène pour `guide` */
   px?: number;
+  /** l'ouverture où elle se tient (une fenêtre), aux mesures de son écran : rien d'elle ne se peint au-delà */
+  cadre?: { x0: number; x1: number; z0: number; z1: number };
   /** placée au quart de pixel : quand elle marche, le pied posé ne tremble plus sous elle */
   fin?: boolean;
 }

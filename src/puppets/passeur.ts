@@ -13,6 +13,7 @@ import { humain } from './humain';
 import { angle, dans, dir, entre, p, REPOS, va, type Corps, type Gabarit, type P } from './squelette';
 import type { Instant } from './personnage';
 import { CONTACT } from './contacts';
+import { lacher, tenir } from './appuis';
 import { cerfVolant } from './enfant';
 import { lampe, lanterne } from './lampe';
 import { Mue } from './mue';
@@ -33,6 +34,8 @@ const base: PuppetPose = {
   tas: 0, face: 0, yeux: 0, pan: 0,
   // etend : assis par terre, les jambes allongées de toute leur longueur
   etend: 0,
+  // debout sur ses deux pieds : le poids est dessus, ils ne glissent pas (voir appuis.ts). À terre, à genoux, à l'échelle, le geste les mène
+  appui: 0,
   // la lanterne. hx hy : la main qui la tient, en px d'un homme de 56 px, comme la lampe que personne ne tient. tient : cette main se règle sur elle quand il en porte une ; poing : même s'il n'en porte pas. sol 1 : posée en lx
   hx: 8, hy: 31, tient: 1, poing: 0, sol: 0, lx: 11, vise: 0,
   // ce qu'il a en main : bol, cuillère, un tout petit manteau, un cerf-volant en (jx, jy)
@@ -63,7 +66,14 @@ const bosse = (t: number, d: number, w: number, cycle: number) => { const u = ((
 function boiter(t: number, q: PuppetPose) {
   const c = (d: number, w: number) => bosse(t, d, w, CYCLE), tombe = c(COURT + 0.03, 0.44), s = Math.sin((t - 0.2) / CYCLE * TAU);
   Object.assign(q, { by: 13.9 - 0.7 * c(0, 0.3) - 1.9 * tombe + 0.5 * c(0.3, 0.42), bust: 5 + 5 * tombe, dos: 9, tete: 7 - 3 * tombe, m1x: 2.8 - 4.6 * s, m2x: 2 + 4.6 * s, m1y: -13, m2y: -12.8 });
-  boite(t, q, 2, { pose: 0.03, duree: 0.88, devant: 6.4, leve: 2 }, ALLURE, CYCLE); boite(t, q, 1, { pose: COURT + 0.05, duree: 0.6, devant: 4.4, leve: 1.1 }, ALLURE, CYCLE); comme('portee', t, q);
+  boite(t, q, 2, { pose: 0.03, duree: 0.88, devant: 6.4, leve: 2 }, ALLURE, CYCLE); boite(t, q, 1, { pose: COURT + 0.05, duree: 0.6, devant: 4.4, leve: 1.1 }, ALLURE, CYCLE); comme('portee', t, q); q.appui = 1;
+}
+/** Le même pas, quand il faut suivre quelqu'un : plus long, plus penché, et le talon cassé le jette en avant. */
+const VIF = 0.92, VITE = 38;
+function presser(t: number, q: PuppetPose) {
+  const c = (d: number, w: number) => bosse(t, d, w, VIF), tombe = c(0.52, 0.32), s = Math.sin((t - 0.14) / VIF * TAU);
+  Object.assign(q, { by: 13.2 - 0.8 * c(0, 0.2) - 1.5 * tombe + 0.5 * c(0.24, 0.28), bust: 9 + 5 * tombe, dos: 9, tete: 5 - 3 * tombe, m1x: 2.8 - 6 * s, m2x: 2.4 + 6 * s, m1y: -12.6, m2y: -12.4, appui: 1 });
+  boite(t, q, 2, { pose: 0.02, duree: 0.47, devant: 8.6, leve: 2.6 }, VITE, VIF); boite(t, q, 1, { pose: 0.52, duree: 0.36, devant: 6, leve: 1.6 }, VITE, VIF); comme('portee', t / VIF * CYCLE, q);
 }
 const PAS = [{ t: 0.03, nom: 'pas' }, { t: COURT + 0.05, nom: 'pas_court' }];
 
@@ -93,8 +103,11 @@ const anims: Record<string, Anim> = {
   tas_frisson: cles(1.1, false, [[0, DU_TAS], [0.13, { by: 12, bx: 2.4, bust: 11, dos: 6, tete: 12, m1x: 11.4, m1y: 1 }, 'choc'], [0.24, { bx: -1.6, bust: -4, m1x: 15 }], [0.35, { bx: 1.4, bust: 6, m1x: 12.6, by: 12.8 }], [0.48, { bx: -0.6, bust: -1, tete: 6 }], [1.1, DU_TAS]], { fondu: 0.12, evts: [{ t: 0.13, nom: 'tressaille' }] }),
   // Debout, essoufflé, la main cherchée du côté où l'on peut aller.
   respire: cles(2.8, true, [[0, { by: 13.6, bust: 4, tete: 6 }], [1.1, { by: 14.5, ep: 1.7, bust: 0, tete: -2 }], [1.4, { by: 14.4, ep: 1.6 }], [2.8, { by: 13.6, ep: 0, bust: 4, tete: 6 }]], { fondu: 0.4, plus: (t, q) => { comme('tenue', t, q); } }),
-  debout: cles(7.4, true, [[0, {}], [2.9, { bx: 0 }], [3.5, { bx: 1, by: 13.7, bust: 2, tete: 4 }], [6.2, { bx: 0.9, by: 13.8, bust: 2, tete: 8 }]], { plus: (t, q) => { comme('tenue', t, q); } }),
+  debout: cles(7.4, true, [[0, {}], [2.9, { bx: 0 }], [3.5, { bx: 1, by: 13.7, bust: 2, tete: 4 }], [6.2, { bx: 0.9, by: 13.8, bust: 2, tete: 8 }]], { plus: (t, q) => { comme('tenue', t, q); q.appui = 1; } }),
   marche: { duree: CYCLE, boucle: true, vitesse: ALLURE, evts: PAS, jeu: boiter },
+  marche_vive: { duree: VIF, boucle: true, vitesse: VITE, fondu: 0.3, evts: [{ t: 0.02, nom: 'pas' }, { t: 0.52, nom: 'pas_court' }], jeu: presser },
+  // On ouvre : il laisse la place, sans quitter la porte des yeux. Le même boitement, à l'envers.
+  recule: { duree: CYCLE, boucle: true, vitesse: -ALLURE, fondu: 0.35, evts: PAS, jeu: (t, q) => { boiter(CYCLE - t % CYCLE, q); q.bust! -= 4; } },
   // Il court comme il marche : mal, et de tout son coeur.
   court: { duree: 0.62, boucle: true, vitesse: 33, fondu: 0.25, evts: [{ t: 0.03, nom: 'pas' }, { t: 0.36, nom: 'pas_court' }], jeu: (t, q) => {
     const c = (d: number, w: number) => bosse(t, d, w, 0.62), s = Math.sin((t - 0.1) / 0.62 * TAU), tombe = c(0.35, 0.2);
@@ -335,6 +348,7 @@ export const passeur = humain({
   carrure: i => { const h = homme(i); if (!h) return gabarit; const g = {} as Gabarit; for (const k in gabarit) g[k as keyof Gabarit] = mel(gabarit[k as keyof Gabarit], HOMME[k as keyof Gabarit], h); return g; },
   viser(q, cible, k) { const v = k * q.vise!; q.hx = mel(q.hx!, cible.u * 1.5 - 8 - CONTACT.lampe, v); q.hy = mel(q.hy!, cible.v * 1.5 + 5, v); },
   preparer(q, i) {
+    if (q.appui! > 0.5) tenir(q, i); else lacher(i.c);
     const H = homme(i); if (i.mue) { i.mue.tete = 1 - CAPUCHE * H; i.mue.dos = 3.6 * (1 - H); } q.by! *= 1 + JAMBES * H; for (const k of ['m1x', 'm1y', 'm2x', 'm2y']) q[k]! *= 1 + BRAS * H;
     if (q.etend! > 0) { const l = mel(gabarit.cuisse + gabarit.tibia, HOMME.cuisse + HOMME.tibia, H); q.f1x = mel(q.f1x!, q.bx! + 0.97 * l, q.etend!); q.f2x = mel(q.f2x!, q.bx! + 0.91 * l, q.etend!); }
     // petit, son bras est plus court : le même geste, ramené à sa mesure

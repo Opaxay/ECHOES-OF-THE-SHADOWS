@@ -9,7 +9,7 @@ import { PUPPET_ANIMS } from '../puppets/index';
 import { courbe } from '../puppets/pose';
 import { COURSE_VERROU, PORTE_X, chargerPieces, empreinte, type Pieces } from './seuil.dessins';
 import { MERE_X, echos, joue, pendant, va } from './seuil.echos';
-import { Mere, type Vu } from './seuil.mere';
+import { Mere, fige, type Vu } from './seuil.mere';
 import { HAUTEURS, LUMIERES_VOLETS, PLAN, SEUIL, SOLEIL_PORTE } from './seuil.room';
 import { OBJETS } from '../world/traces';
 
@@ -202,7 +202,7 @@ export default function seuil(): Level {
     const p = w.player, m = mere.p, vu = dernier, ex = vu.quoi === 'enfant' ? vu.x : PORTE_X + 8, eh = vu.quoi === 'enfant' ? vu.h : 33;
     occupe = true; p.frozen = true; mere.mener(); silence({ depth: .5, fade: 1.6, keep: ['corps', 'knock', 'choice_low', 'mother_breath', 'chain'] }); jouer('silence', 7); w.camera.focus = { x: 700, y: 176 }; for (const id of PORTES) point(id).enabled = false; point('volets').enabled = false;
     // le troisième coup : elle ne respire plus
-    joue(m, 'se_fige'); m.eyes = 1; m.lookAt = { x: PORTE_X + 11, z: 17 }; yield 2.4;
+    fige(m); m.eyes = 1; m.lookAt = { x: PORTE_X + 11, z: 17 }; yield 2.4;
     w.weigh(.4); w.flags.seuil = 1; m.lookAt = { x: ex, z: eh - 8 }; yield 2.2; w.setBelief('lui', 1, lisiere(ex, eh)); yield 2.4; w.audio.sfx('mother_breath', { x: m.x, y: MUR, gain: 1, rate: .8 }); yield .9;
     // ses mains vont au loquet sans qu'elle les regarde
     m.lookAt = undefined; const x0 = m.x; joue(m, 'ouvre_porte'); let fait = 0; w.run(pendant(1.2, k => { const d = (MERE_X - x0) * k * k * (3 - 2 * k); m.x += d - fait; fait = d; })); w.run(ecart());

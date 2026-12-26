@@ -128,9 +128,9 @@ const SUPINE: Partial<HeroPose> = { hx: 0, hy: 2, hz: 2.6, hpitch: -84, lean: 0,
 export const withL = (a: (d: Dir) => Act) => (d: Dir): Act => { const base = a(d); return { ...base, lan: on, pose: (t, q) => { const p = base.pose(t, q), h = HOLD[d], k = clamp((14.2 - p.hz) / 6); return { ...p, openR: .95, rx: h.rx!, ry: h.ry! + k * 1.5, rz: h.rz! - k * 5.2 }; } }; };
 
 const side = (d: Dir) => d === 'n' || d === 's';
-/** Un objet dans les bras : les deux mains dessus, contre le ventre. De face, un peu sur sa gauche : ce qu'il porte ne doit pas le cacher. */
+/** Un objet dans les bras : les deux mains dessus, contre le ventre. De face, contre sa hanche gauche : ce qu'il porte ne doit pas le cacher. */
 const PORTE: Record<Dir, Partial<HeroPose>> = {
-  s: { rx: .6, ry: 7.4, rz: 11.6, lx: 8.6, ly: 4.8, lz: 11.4, twist: 9, nyaw: -7 }, n: { rx: -4.4, ry: 7.4, rz: 12.4, lx: 4.4, ly: 7.4, lz: 12.4 },
+  s: { rx: 4.2, ry: 7.6, rz: 11.8, lx: 11.6, ly: 1.8, lz: 11.4, twist: 22, nyaw: -20 }, n: { rx: -4.4, ry: 7.4, rz: 12.4, lx: 4.4, ly: 7.4, lz: 12.4 },
   e: { rx: -3, ry: 8.8, rz: 12.4, lx: 3.6, ly: 8.6, lz: 12.4 }, w: { rx: -3.4, ry: 8.8, rz: 12.4, lx: 3, ly: 8.8, lz: 12.4 },
 };
 export const porte = (d: Dir): HeroPose => ({ ...REST, lean: 1, openR: .8, openL: .75, ...PORTE[d] });

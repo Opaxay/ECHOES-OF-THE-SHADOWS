@@ -30,9 +30,10 @@
  *     renverse(_l) (1,3 s) : 'choc' -> 'land' (assis) -> 'rise' ; il garde la lanterne. gisant_s (boucle, 4,8 s) : à terre, il respire ; se raccorde à la première image de wake.
  * VEILLEUR, sans ses jambes. Huit directions (e se s sw w nw n ne) :
  *   idle listen search alert | go (se met en marche) walk halt (finit son pas) | grope (cherche en marchant) charge
- *   spin_cw spin_ccw : tour complet sur lui-même, 32 images depuis l'est. bow_e bow_w.
+ *   spin_cw spin_ccw : tour complet sur lui-même, 32 images depuis l'est. bow_e bow_w (part de la dernière image de slam).
+ *   Les passages, choisis par src/world/body.ts : fond (0,22 s, alert -> charge) | cherche_cw cherche_ccw : le même tour, penché, en cherchant.
  *   leg_walk_0..15 leg_charge_0..15 : jambe droite (la gauche est le miroir) ; shade : ombre de contact de chaque cap.
- *   Jambes comprises, e et w seulement : sleep wake slam.
+ *   Jambes comprises, e et w seulement : sleep wake slam | elan (0,35 s, charge -> les bras levés de slam) | chute (2 images à 60 par seconde : slam entre 0,467 s et le choc).
  *   slam : 'swing' -> 'impact' (la cloche touche le sol au point `bell` de cette image) -> 'snuffed'.
  *   Planche 2, sans ses jambes : dort_debout (boucle, 5 s) remue (2,2 s, 'toll' 0,5 s) reveil_debout (1,6 s, 'toll' 0,4 s ; finit dans idle) : e se s sw w n.
  *     salue : n s e w ('main' 'salue' 'releve', 4,5 s) | penche_ecoute : n e w ('main' 'contact' 1,5 s, reste contre le mur ; pieds à 17 px d'un mur au nord, 33 px sur les côtés)

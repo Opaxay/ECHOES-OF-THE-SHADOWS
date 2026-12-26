@@ -132,7 +132,7 @@ export default function grenier(): Level {
   function devenir(e: Etat, anim: string, at = 0) { etat = e; depuis = 0; lui.anim = anim; lui.animTime = at; }
   function veiller(dt: number) {
     depuis += dt; const r = ronde, q = place(N), d = r ? Math.hypot(r.at.x - q.x, r.at.y - q.y) : 999, clair = r ? r.power : 0, { k: sa, meche } = eveil(N), feu = sa === 1 ? q : meche, la = clair > .4 && d < 92;
-    const vu = vague.tous !== null ? 1 : clair * borne((190 - d) / 80); lui.alpha = etat === 'couche' ? vu * .9 : 1; if (r) lui.lookAt = { x: r.at.x, z: r.pos.z };
+    const vu = vague.tous !== null ? 1 : clair * borne((190 - d) / 80); const vise = etat === 'couche' ? vu * .9 : 1; lui.alpha += borne(vise - lui.alpha, -1.6 * dt, 6 * dt); if (r) lui.lookAt = { x: r.at.x, z: r.pos.z };
     if (etat === 'couche') { if (la && sa === 1) { devenir('leve', 'se_leve'); son('sheet_off', S.haut!, .4, .7); } else if (la && sa > 0 && d < 60 && depuis > 3) devenir('remue', 'se_leve'); }
     else if (etat === 'remue') { if (depuis > .44 && lui.anim === 'se_leve') { lui.anim = 'se_recouche'; lui.animTime = 1.15; } if (depuis > 1.4) devenir('couche', 'couche'); }
     else if (etat === 'leve') { if (depuis > 1.2) devenir('regarde', 'regarde'); }
@@ -155,7 +155,8 @@ export default function grenier(): Level {
     const p = w.player, de = { ...p.pos }; p.anim = 'climb'; p.facing = 'n'; p.vel.x = p.vel.y = 0; son('step_shadow', de);
     for (let k = 0; k < 1; k += 1 / 18) { const q = doux(k); p.pos.x = de.x + (LUI - de.x) * q; p.pos.y = de.y + (A + 5 - de.y) * q; p.z = 14 * q; yield 0; }
     devenir('souleve', 'souleve'); son('cape', p.pos, .8, .8); p.anim = 'look_up'; w.input.rumble(.2, .4, 200);
-    while (depuis < SOULEVE) { p.z = attache(lui, 'mains')?.z ?? 14 + (HAUT - 14) * doux(depuis / SOULEVE); yield 0; }
+    // dans ses mains, le mur ne le repousse pas
+    while (depuis < SOULEVE) { p.pos.y = A + 5; p.z = attache(lui, 'mains')?.z ?? 14 + (HAUT - 14) * doux(depuis / SOULEVE); yield 0; }
     // le dernier pas, on le fait seul
     w.setPlatform('mezza', true, SOL_HAUT, HAUT); p.anim = 'climb'; for (let k = 0; k < 1; k += 1 / 16) { p.pos.y = A + 5 - 17 * doux(k); p.z = HAUT + Math.sin(k * Math.PI) * 3; yield 0; }
     p.z = HAUT; p.anim = null; son('land', p.pos, .5); w.burst('dust', { ...p.pos, z: HAUT + 1 }, 4); p.frozen = false;

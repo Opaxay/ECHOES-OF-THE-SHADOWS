@@ -117,6 +117,11 @@ describe('la salle', { timeout: 240_000 }, () => {
     const p = await start('fenetre'), { w, r } = p, elle = w.puppets.get('souffleuse')!, joints = () => w.extraSprites.some(s => s.x === G.trappe.x0 && Math.abs(s.y - G.trappe.y0) < 1 && (s.alpha ?? 1) > 0); expect(joints()).toBe(false); r.use('treuil'); r.wait(.6); expect(joints()).toBe(true); r.wait(3); expect(joints()).toBe(false); expect(w.checkpointId).toBe('fenetre');
     r.use('porte'); expect(r.until(() => elle.anim === 'non', 1.5)).toBe(true); r.wait(6); expect(w.checkpointId).toBe('fenetre');
   });
+  it('le premier souvenir : celui qu\'on porte se voit, descend, et ne surgit jamais', async () => {
+    const { w, r } = await start('soir', { bag: [...TOUT] }), de = (id: string) => w.puppets.get(id); r.ring(); expect(r.until(() => de('s_pere')?.anim === 'epaules_marche' && de('s_pere')!.alpha === 1, 30)).toBe(true);
+    expect(de('s_petit')).toMatchObject({ anim: 'sur_epaules', alpha: 1 }); expect(de('s_petit')!.x).toBeCloseTo(de('s_pere')!.x, 0); expect(r.until(() => de('s_petit')?.anim === 'descend_epaules', 6)).toBe(true);
+    let saut = 0, x = de('s_petit')!.x; r.until(() => { const e = de('s_petit'); if (!e) return true; saut = Math.max(saut, Math.abs(e.x - x)); x = e.x; return false; }, 8); expect(saut).toBeLessThan(2.5); expect(x).toBeGreaterThan(G.axe + 110);
+  });
   it('elle recommence quand on sonne, et quand on s\'approche', async () => {
     const p = await start('fenetre'), { w, r } = p, elle = w.puppets.get('souffleuse')!; r.walkTo(60, N + 40); r.until(() => elle.anim === 'mime_fenetre' && elle.animTime > 4, 40); r.ring(); r.wait(.4); expect(elle.anim).toBe('mime_fenetre'); expect(elle.animTime).toBeLessThan(1);
     expect(r.until(() => elle.anim === 'retient', 40)).toBe(true); r.walkTo(200, N + 88); expect(r.until(() => elle.anim === 'mime_fenetre', 1.5)).toBe(true);

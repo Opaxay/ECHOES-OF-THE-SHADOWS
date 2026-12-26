@@ -139,7 +139,7 @@ const DREAD: EchoScene = {
       act(kid, 'tousse', .4); yield .5;
       const nurse = w.puppet('peur_l', { kind: 'laveuse', x: 474, z, screenId: on, facing: -1, anim: 'marche', alpha: 0 }); yield* enter(nurse, 'marche', 443);
       act(nurse, 'montre_du_doigt'); yield .45; w.audio.sfx('washer_scream', { x: nurse.x, y, gain: .45 }); yield .55; act(kid, 'se_cache'); dog.lookAt = undefined; act(dog, 'gemit'); w.audio.sfx('dog_whine', { x: dog.x, y, gain: .6 }); yield 1.7;
-      w.run(leave(dog, 'court', 318)); yield* leave(kid, 'court', 328);
+      dog.facing = kid.facing = -1; yield .24; w.run(leave(dog, 'court', 318)); yield* leave(kid, 'court', 328); // ils se retournent, puis ils courent
       act(nurse, 'bras_retombe'); yield 2.6; lamp(); for (const p of [v, sick, bed]) w.run(show(p, 0, .8)); yield* show(nurse, 0, .8);
     });
   },
@@ -156,7 +156,7 @@ export default function lavoir(): Level {
   const open: Record<Piece, number> = { passerelle: 0, herse: 0, roue: 0 };
   let giant: Watcher, silences: Silences, asleep = true, seen = false, leaving = false, choosing = false, reached = 'start', snuffs = 0;
   /** éveil des gisants du canal, leur peur, et tenue du pont (positif : il porte) */
-  let thirst = 0, fright = 0, firm = 0, cupHeld = 0, bellHeld = 0, murmur = 5, score: MusicId = 'silence', scoreWait = 0, sound = false, grazed = 0, /** d'où il vient, et de quel côté il nous passe */ vu: Vec2 | null = null, bord = 0, staged = false, reaching = false, shown = '', stir = 0;
+  let thirst = 0, fright = 0, firm = 0, cupHeld = 0, bellHeld = 0, murmur = 5, score: MusicId = 'silence', scoreWait = 0, sound = false, grazed = 0, /** d'où il vient, de quel côté il nous passe, sa direction en arrivant ; `passe` : -99 tant qu'il n'est pas à notre hauteur, puis le temps avant de pouvoir changer encore de route */ vu: Vec2 | null = null, bord = 0, venu: Vec2 = { x: 0, y: 0 }, passe = 0, ecarte = false, staged = false, reaching = false, shown = '', stir = 0;
   /** le héros éprouve une ombre que personne ne regarde ; la soif qu'on voit alors aux gisants */
   let essai = 0, appel = 0;
 
@@ -244,16 +244,23 @@ export default function lavoir(): Level {
    */
   function graze(w: World, dt: number) {
     const p = w.player, v = giant, de = vu ?? v.pos, m = Math.hypot(v.pos.x - de.x, v.pos.y - de.y), rx = p.pos.x - de.x, ry = p.pos.y - de.y, d = Math.hypot(rx, ry); vu = v.pos;
-    if (d > 60) { grazed = bord = 0; return; } if (m < .01 || m > 4 || d < 1) return;
-    const hidden = Math.hypot(p.vel.x, p.vel.y) < 6 && !(p.hasLantern && w.lantern.lit && !p.veiled), calm = v.state === 'ronde' || v.state === 'retour' || (v.state === 'cherche' && v.heat === 0); if (!hidden || !calm) return;
-    const ux = (v.pos.x - de.x) / m, uy = (v.pos.y - de.y) / m, cote = ux * ry - uy * rx, large = LARGE - 8 * Math.min(1, Math.max(0, (grazed - 1.8) / 1.2)); if (rx * ux + ry * uy <= 0 || Math.abs(cote) >= large) return; // là où il va est peut-être tout contre nous : il se rapproche en tournant, sans nous toucher
-    if (v.target && Math.hypot(v.target.x - p.pos.x, v.target.y - p.pos.y) >= 17 && Math.hypot(v.target.x - de.x, v.target.y - de.y) <= d) return; // il s'arrêtera avant nous
-    if ((grazed += dt) > 4) return; bord ||= cote > 0 ? -1 : 1;
-    for (const s of grazed < .3 ? [bord, -bord] : [bord]) {
-      const a = Math.atan2(ry, rx) + s * (Math.asin(Math.min(1, large / d)) + Math.max(0, large - d) * .06), q = { x: de.x + Math.cos(a) * m, y: de.y + Math.sin(a) * m }, libre = pushOut(q, 11, room.solids);
-      if (Math.hypot(libre.x - q.x, libre.y - q.y) < .2 && eau(q.x) === eau(v.pos.x)) { bord = s; vu = v.pos = q; return; }
+    const hidden = Math.hypot(p.vel.x, p.vel.y) < 6 && !(p.hasLantern && w.lantern.lit && !p.veiled), calm = v.state === 'ronde' || v.state === 'retour' || (v.state === 'cherche' && v.heat === 0);
+    if (d > 60 || !hidden || !calm) { if (bord || ecarte) { v.path.forEach((q, i) => Object.assign(q, ROUND[i])); bord = grazed = 0; ecarte = false; } return; }
+    // une étape de sa ronde tombe sur nous : elle se décale, il s'arrêtera à côté
+    if (!ecarte) { ecarte = true; for (const q of v.path) { const l = Math.hypot(q.x - p.pos.x, q.y - p.pos.y); if (l > LARGE + 6) continue; const a = l > 1 ? Math.atan2(q.y - p.pos.y, q.x - p.pos.x) : Math.atan2(-ry, -rx), autre = [0, 1, -1, 2, -2, 3].map(k => ({ x: p.pos.x + Math.cos(a + k) * (LARGE + 8), y: p.pos.y + Math.sin(a + k) * (LARGE + 8) })).find(libre); if (autre) Object.assign(q, autre); } }
+    if (m < .01 || m > 4 || d < 1) return;
+    const ux = (v.pos.x - de.x) / m, uy = (v.pos.y - de.y) / m, cote = ux * ry - uy * rx;
+    // passé à notre hauteur, il reprend sa route d'où il est : l'ancienne le ramènerait sur nous
+    passe -= dt; if (bord && passe < 0 && venu.x * rx + venu.y * ry <= 0 && (passe < -90 || venu.x * ux + venu.y * uy < 0) && v.state !== 'cherche') { passe = .3; v.state = v.state === 'ronde' ? 'retour' : 'ronde'; return; }
+    if (rx * ux + ry * uy <= 0 || Math.abs(cote) >= LARGE) return;
+    if (v.target && Math.hypot(v.target.x - p.pos.x, v.target.y - p.pos.y) >= LARGE - 1 && Math.hypot(v.target.x - de.x, v.target.y - de.y) <= d) return; // il s'arrêtera avant nous
+    if (!bord) { venu = { x: ux, y: uy }; passe = -99; } if ((grazed += dt) > 4) return; const neuf = !bord; bord ||= cote > 0 ? -1 : 1;
+    for (const large of [LARGE, 13, 10]) for (const s of neuf ? [bord, -bord] : [bord]) {
+      const a = Math.atan2(ry, rx) + s * (Math.asin(Math.min(1, large / d)) + Math.max(0, large - d) * .06), q = { x: de.x + Math.cos(a) * m, y: de.y + Math.sin(a) * m };
+      if (libre(q) && eau(q.x) === eau(v.pos.x)) { bord = s; vu = v.pos = q; return; }
     }
   }
+  const libre = (q: Vec2) => { const o = pushOut(q, 11, room.solids); return Math.hypot(o.x - q.x, o.y - q.y) < .2; };
   const eau = (x: number) => x > G.canal.x0 && x < G.canal.x1;
   const unbar = () => { open.herse = 1; const i = room.solids.indexOf(gate); if (i >= 0) room.solids.splice(i, 1); };
 

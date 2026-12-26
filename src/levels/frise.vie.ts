@@ -22,6 +22,8 @@ export const TOUX = { court: 3.4, long: 6.4, tient: 6.8 };
 const BOIS = 1831;
 /** px entre les nez de marche : hauteur des pieds de qui descend, vus du mur. */
 const marche = (u: number) => (u <= S.marches.x ? 0 : Math.min(S.palier, S.marches.h + (u - S.marches.x) * S.marches.h / S.marches.giron) + S.recul / 2 + (u > 150 ? 6 : 0));
+/** On saute d'une marche à l'autre, on n'y est pas posé d'un coup. */
+const descend = (p: Puppet, z: number) => { p.z = Math.max(z, (p.z ?? 0) - 150 * PAS); };
 
 /**
  * Il lève le bras : lui, le joueur. Rien ne presse et rien ne s'affiche ; s'il cherche, ou s'il tarde, le bras part et retombe, et c'est à lui de finir.
@@ -67,10 +69,10 @@ function* attendu(f: Frise): Script {
   m.lache(); if (n.anim !== 'leve') setAnim(n, 'leve', { relance: true }); yield .2; repond(); yield 1.15; rappelle();
   w.run(pendant(.5, k => { haut.alpha = p.alpha = 1 - k; })); yield .2; l.pos = { x: PORTE, y: PLAN.haut + 24, z: 130 }; f.son('door_open', PORTE, { gain: .8 }); porte.alpha = 1; l.radius = 170; l.intensity = 1.05; lookAt(n, { x: PORTE, z: 110 }); yield .3; setAnim(n, 'debout', { fondu: .5 });
   // il dévale
-  const e = f.quelquun('petit', 'enfant', PORTE + 4, { z: marche(203), facing: -1, anim: 'court' }), c = f.quelquun('chien', 'chien', PORTE + 8, { z: marche(203), facing: -1, anim: 'court', alpha: 0 }); let court = true;
-  f.son('child_two', e.x, { takes: [1, 2] }); w.run((function* (): Script { yield .4; c.alpha = 1; c.allure = .95; while (c.x > n.x + 52) { c.x -= (c.x > X + S.marches.x ? 100 : 120) * PAS; c.z = marche(c.x - X) + 1.6 * Math.abs(Math.sin(c.x * .16)); yield 0; } c.z = 0; c.allure = 1; setAnim(c, 'joue', { fondu: .2 }); while (court) yield 0; })());
+  const e = f.quelquun('petit', 'enfant', PORTE + 4, { z: marche(203), facing: -1, anim: 'court', alpha: 0 }), c = f.quelquun('chien', 'chien', PORTE + 8, { z: marche(203), facing: -1, anim: 'court', alpha: 0 }); let court = true;
+  f.apparait(e, 1, .15); f.son('child_two', e.x, { takes: [1, 2] }); w.run((function* (): Script { yield .4; f.apparait(c, 1, .15); c.allure = .95; while (c.x > n.x + 52) { c.x -= (c.x > X + S.marches.x ? 100 : 120) * PAS; descend(c, marche(c.x - X) + 1.6 * Math.abs(Math.sin(c.x * .16))); yield 0; } while (c.z! > 0) { c.x -= 40 * PAS; descend(c, 0); yield 0; } c.allure = 1; setAnim(c, 'joue', { fondu: .2 }); while (court) yield 0; })());
   w.run((function* (): Script { yield .75; const q = f.quelquun('elle', 'mere', PORTE + 5, { z: marche(203), facing: -1, anim: 'debout', alpha: 0 }); lookAt(q, { x: n.x, z: 50 }); f.apparait(q, 1, .5); })());
-  e.allure = 1.25; while (e.x > n.x + 27) { e.x -= 96 * PAS; e.z = marche(e.x - X) + 1.4 * Math.abs(Math.sin(e.x * .2)); lookAt(n, { x: e.x, z: e.z + 26 }); yield 0; } e.z = 0; e.allure = 1; lookAt(n, null);
+  e.allure = 1.25; while (e.x > n.x + 27) { e.x -= 96 * PAS; descend(e, marche(e.x - X - 9) + 1.4 * Math.abs(Math.sin(e.x * .2))); lookAt(n, { x: e.x, z: e.z + 26 }); yield 0; } e.z = 0; e.allure = 1; lookAt(n, null);
   // il saute ; la lampe est déjà par terre, il lui faut ses deux bras
   duo(n, e, 'saute_au_cou'); f.son('child_laugh', e.x, { delay: .5 }); yield .3; f.pose(n.x - 13 * HOMME - 14, 'posee'); f.son('item_put', n.x - 20, { gain: .35, of: 'cage' }); yield 2.5;
   duo(n, e, 'epaules'); yield 1.6; f.son('cape', n.x, { gain: .4 }); f.son('dog_happy', c.x, { gain: .5 }); yield .9;
@@ -86,7 +88,7 @@ function* attendu(f: Frise): Script {
 
 /** Un autre soir : même mur, mêmes marches. */
 function* trop(f: Frise): Script {
-  const { w, nous: n, mur: m } = f, X = S.x[1]; f.pose(X + PIED, 'tenue'); f.brule(0, true); f.brule(1); f.cadre(74); f.eclaire(.4); m.x0 = X - 30; yield* f.jusqua(X + 14); yield* f.prend();
+  const { w, nous: n, mur: m } = f, X = S.x[1]; f.pose(X + PIED, 'tenue'); f.brule(0, true); f.brule(1); f.cadre(74); f.eclaire(.4); m.x0 = Math.min(n.x, X - 30); yield* f.jusqua(X + 14); yield* f.prend();
   // la même place, le même geste. La fenêtre reste noire
   m.x1 = n.x; m.x0 = n.x - 24; m.bras = true; m.reprend('debout', .5); lookAt(n, { x: X + 95, z: 150 }); if (yield* leve(f, SAIT)) w.run(rend(f)); yield .6; yield* leve(f, INSISTE);
   // cette fois le bras reste en haut, qu'on le tienne ou non. Puis il redescend de lui-même : il n'y a pas à insister

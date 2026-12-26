@@ -3,6 +3,7 @@
  * Le premier va jusqu'à la porte, et le conte s'arrête là. Le second ne finit pas : il attend qu'on lui réponde.
  */
 import type { Light, Puppet, SfxId, Vec2 } from '../core/types';
+import { duo, PUPPET_ANIMS, seul } from '../puppets/index';
 import type { EchoScene, Script, World } from './api';
 import type { Salle } from './salle.gens';
 import { SALLE_GEO as G } from './salle.room';
@@ -22,17 +23,18 @@ export function dernierSoir(r: Regie): EchoScene {
         son('bell', lampe.at, .5, 1); g.tous('penche', p => p.s.rang * .05 + p.q * .5); yield 1.8;
         const m = (id: string, kind: 'passeur' | 'enfant', x: number, anim: string, facing: 1 | -1, scale: number): Puppet => w.puppet(id, { kind, x, screenId: 'ecran', anim, facing, scale, alpha: 0, echo: true });
         // le père, son petit sur les épaules ; puis à terre ; puis nulle part
-        const p = m('s_pere', 'passeur', A - 78, 'debout', 1, 1.55); w.run(pendant(.7, k => { p.alpha = k; })); son('child_laugh', { x: p.x, y: N }, .5, 1.05); joue(p, 'epaules_marche'); yield* va(p, A - 14, 'epaules_marche'); joue(p, 'pose_a_terre'); yield 1.5;
-        const e = m('s_petit', 'enfant', A + 6, 'debout', 1, 1.5); e.alpha = 1; joue(p, 'debout'); yield .5; joue(e, 'court'); son('child_laugh', { x: e.x, y: N }, .4, 1.1); yield* pendant(1.9, k => { e.x = A + 6 + 118 * k; e.scale = 1.5 * (1 - .62 * k); e.z = 22 * k; e.alpha = 1 - Math.max(0, k - .6) / .4; }); w.removePuppet('s_petit'); yield .5;
+        const p = m('s_pere', 'passeur', A - 78, 'epaules_marche', 1, 1.55), e = m('s_petit', 'enfant', p.x, 'sur_epaules', 1, 1.5); duo(p, e, 'epaules_marche', { fondu: 0 }); w.run(pendant(.7, k => { p.alpha = e.alpha = k; })); son('child_laugh', { x: p.x, y: N }, .5, 1.05); yield* va(p, A - 14, 'epaules_marche'); duo(p, e, 'pose_a_terre'); yield 1.7; seul(e); joue(e, 'debout'); joue(p, 'debout'); yield .4;
+        // il rapetisse en courant : ses pas aussi, et il avance d'autant moins
+        const court = PUPPET_ANIMS.enfant.court!.vitesse!, x0 = e.x, d = A + 118 - x0, moyen = 1 - .62 / 2, duree = 1.9; joue(e, 'court'); e.allure = d / (court * e.scale * moyen * duree); son('child_laugh', { x: e.x, y: N }, .4, 1.1); yield* pendant(duree, k => { e.x = x0 + d * (k - .31 * k * k) / moyen; e.scale = 1.5 * (1 - .62 * k); e.z = 22 * k; e.alpha = 1 - Math.max(0, k - .6) / .4; }); w.removePuppet('s_petit'); yield .5;
         joue(p, 'leve'); g.tous('droit'); yield 2.6; const cri = m('s_loin', 'enfant', A + 118, 'debout', -1, .3); cri.z = 26; son('child_two', { x: cri.x, y: N }, .35, 1); w.run(pendant(1.2, k => { cri.alpha = .8 * k; })); g.tous('penche'); yield 1.6;
         // il revient. Il allait revenir.
-        joue(cri, 'marche'); let vient = true; w.run((function* (): Script { while (vient && cri.scale < .98) { cri.x -= .2; cri.scale += .0032; cri.z = Math.max(8, cri.z - .06); yield 0; } if (vient) joue(cri, 'debout'); })()); yield 2.7;
+        joue(cri, 'marche'); let vient = true; w.run((function* (): Script { while (vient && cri.scale < .98) { cri.x -= PUPPET_ANIMS.enfant.marche!.vitesse! * cri.scale / 60; cri.scale += .0032; cri.z = Math.max(8, cri.z - .06); yield 0; } if (vient) joue(cri, 'debout'); })()); yield 2.7;
         son('knock_loud', PORTE, 1, .92); yield .42; son('knock_loud', PORTE, 1, .9); vient = false; joue(cri, 'debout'); joue(p, 'debout'); w.camera.shake(.8, .12); g.tous(q => (q.s.cote < 0 || q.s.x < G.porte.x ? 'droite' : 'droit'), q => q.q * .3); yield 2.4;
         // la lampe s'arrête, hésite, revient d'un pas, sort
         w.camera.focus = { x: A + 70, y: N + 20 }; const de = { ...lampe.at }; lampe.remove(); lampe = w.ronde({ id: 'soir', path: [de, { x: de.x + 58, y: de.y - 22 }, { x: de.x + 40, y: de.y - 16 }, { x: G.porte.x - 4, y: N + 14 }], pauses: [{ at: 1, seconds: 1.5, bend: true }, { at: 2, seconds: 1.7 }], from: 0, speed: 38, stay: true, loop: false, bell: false, radius: 240, intensity: .95, prints: false });
         yield () => lampe!.waiting && lampe!.travelled > lampe!.length - 2; son('door_open', PORTE, .8, .9); yield .9; lampe.remove(); lampe = null; son('watcher_slam', PORTE, .35, .7);
         // sans lampe, plus d'ombres : le père et le petit, à un pas l'un de l'autre
-        yield* pendant(.8, k => { p.alpha = cri.alpha = 1 - k; }); g.tous('droit', q => q.q * 2); yield 2.4; entier = true;
+        yield* pendant(.8, k => { p.alpha = 1 - k; cri.alpha = .8 * (1 - k); }); g.tous('droit', q => q.q * 2); yield 2; entier = true; yield* pendant(.5, k => { r.present(k); });
       } finally { lampe?.remove(); for (const id of ['s_pere', 's_petit', 's_loin']) w.removePuppet(id); const l = w.lights.find(q => q.id === 'reflet'); if (l) l.intensity = foule.intensity; w.camera.focus = null; r.present(1); g.agitation = .4; r.fini('dernier_soir', entier); }
     } };
 }
@@ -57,7 +59,7 @@ export function signe(r: Regie): EchoScene {
           if (fait) break; tour++; if (tour % 2 === 1) joue(m, 'cherche'); else { joue(m, 'attend_main'); son('child_cough', petite.s, .25, 1.2); } let t = 0; yield () => (t += 1 / 60) >= 1.6 || fait;
         }
         g.montre(petite, 'petite_signe_2'); son('child_laugh', petite.s, .5, 1.1); yield .7; g.montre(petite, 'petite_retournee'); joue(m, 'treuille'); yield 1; g.montre(petite, 'droit'); w.camera.focus = { x: 140, y: N + 60 };
-        for (const [i, s] of [2.5, 1.6, 1.8].entries()) { yield s; w.run(pendant(1.3, k => { r.roue(i + 1 - (1 - k) ** 2); })); son('wheel', { x: G.treuil.x, y: N + 4 }, .5, 1); son('chain', { x: G.treuil.x, y: N + 40 }, .3, 1.1); } yield .45; son('gate', tr, .8, 1.1); w.camera.shake(1, .2); w.burst('dust', { ...tr, z: 2 }, 16); entier = true; yield 1.6;
+        for (const [i, s] of [2.5, 1.6, 1.8].entries()) { yield s; w.run(pendant(1.3, k => { r.roue(i + 1 - (1 - k) ** 2); })); son('wheel', { x: G.treuil.x, y: N + 4 }, .5, 1); son('chain', { x: G.treuil.x, y: N + 40 }, .3, 1.1); } yield .45; son('gate', tr, .8, 1.1); w.camera.shake(1, .2); w.burst('dust', { ...tr, z: 2 }, 16); entier = true; yield 1.2; yield* pendant(.5, k => { m.alpha = 1 - k; pres.intensity = .8 * (1 - k); r.present(k); });
       } finally { fini = true; w.removePuppet('machiniste'); w.lights = w.lights.filter(l => l !== pres); g.montre(petite, 'droit'); petite.vers = 'droit'; g.agitation = .3; w.camera.focus = null; r.present(1); r.fini('signe', entier); }
     } };
 }

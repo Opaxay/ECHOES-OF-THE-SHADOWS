@@ -47,5 +47,7 @@ export const INSTANTS = {
   /** le manteau debout, à cette distance devant lui, quand il va le tirer ; et de combien il saute en arrière quand il tombe */ devant: 17, recul: 10,
   /** couché, à cette distance de ses pattes ; et les bottines sous le bec, quand il le rend */ couche: 12, devantLache: 6,
 };
+/** Le chemin de ce petit saut en arrière, `t` secondes après le début du geste : le corps le fait dans l'image, dont l'ancre ne bouge pas. */
+export const bond = courbe([[0, 0], [15.5 / 15, 0], [17 / 15, 1], [19 / 15, 6], [21 / 15, INSTANTS.recul], [3, INSTANTS.recul]]);
 /** Hauteur de ses pattes quand le manteau qu'il porte touche le sol. */
 export const SUSPENDU = 11;

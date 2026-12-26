@@ -24,8 +24,8 @@ export class Plume {
   /** dessine `f` affaissé sur le sol : 1 debout, 0 à plat */
   tasser(k: number, f: () => void) { const v = this.v; this.v = { ...v, vx: v.vx * k, vy: v.vy * k }; f(); this.v = v; }
 
-  /** dessine `f` sans sol : ce qui passe dessous est coupé par le bord de l'écran, pas aplati */
-  plonger(f: () => void) { const b = this.bas, l = this.c.fond; this.bas = -1e3; if (!this.v.uy) this.c.fond = Math.min(l, Math.ceil(this.v.y) - 1); f(); this.bas = b; this.c.fond = l; }
+  /** dessine `f` sans sol : ce qui passe dessous est coupé par le bord de l'écran, pas aplati. `sous` : ce bord est plus bas que l'origine */
+  plonger(f: () => void, sous = 0) { const b = this.bas, l = this.c.fond; this.bas = -1e3; if (!this.v.uy) this.c.fond = Math.min(l, Math.ceil(this.v.y - sous * this.v.vy) - 1); f(); this.bas = b; this.c.fond = l; }
 
   /** dessine `f` sans sol du tout : une chose qui vole, dont l'origine est en l'air */
   voler(f: () => void) { const b = this.bas; this.bas = -1e3; f(); this.bas = b; }
@@ -59,6 +59,8 @@ export class Plume {
   ligne(pts: P[]) { for (let i = 1; i < pts.length; i++) this.trait(pts[i - 1]!, pts[i]!); }
   point(a: P) { this.c.pixel(Math.floor(this.X(a)), Math.floor(this.Y(a))); }
   ajour(a: P, v = 255) { this.c.ajour(this.X(a), this.Y(a), v); }
+  /** le même contour, en clair, là où la pièce passe devant une autre : tout autour, et non d'un seul côté comme `lisere` */
+  cerne(pts: P[], v = 255) { pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length]!, n = Math.ceil(Math.max(Math.abs(this.X(b) - this.X(a)), Math.abs(this.Y(b) - this.Y(a))) * 2) || 1; for (let k = 0; k < n; k++) this.ajour(entre(a, b, k / n), v); }); }
   /** un grand jour rectangulaire découpé dans une pièce déjà peinte : `f` rend sa clarté 0..255, (u, v) de 0 à 1 depuis le coin `a` */
   jour(a: P, b: P, f: (u: number, v: number) => number) {
     const x0 = Math.round(Math.min(this.X(a), this.X(b))), x1 = Math.round(Math.max(this.X(a), this.X(b))), y0 = Math.round(Math.min(this.Y(a), this.Y(b))), y1 = Math.round(Math.max(this.Y(a), this.Y(b)));

@@ -35,6 +35,9 @@ const ARRET = 630, PAS = 1 / 60;
 const cle = (v: Vu) => v.quoi === 'enfant' ? `enfant ${v.taille} ${v.la}` : v.quoi === 'objet' ? `objet ${v.id}` : v.quoi;
 const borne = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
+/** Elle retient son souffle. À genoux, elle se relève d'abord, le temps que ça prend. */
+export const fige = (p: Puppet, depuis = 0) => { setAnim(p, 'se_fige', { depuis, relance: true, fondu: p.anim === 'caresse' ? .9 : undefined }); };
+
 export class Mere {
   readonly p: Puppet;
   /** 0..1 : elle le reconnaît */
@@ -144,8 +147,8 @@ export class Mere {
       if (!this.touche) { this.regarde(PORTE_X + 10, 18); return false; }
       const x = this.vu.x, h = this.vu.h, n = c.n, moi = this; if (n >= 3) return true; this.taire();
       this.jouer((function* (): Script {
-        moi.regarde(PORTE_X + 11, 17); if (n === 1) { joue(p, 'se_fige'); moi.fond.yeux = 1; yield 1.3; } else yield .9;
-        moi.regarde(x, h - 8); yield 3; moi.rouvrir(); joue(p, 'caresse', 1); moi.son('mother_sob', .5); for (;;) { yield 6; moi.son('mother_sob', .3); }
+        moi.regarde(PORTE_X + 11, 17); if (n === 1) { fige(p); moi.fond.yeux = 1; yield 1.3; } else yield .9;
+        moi.regarde(x, h - 8); yield 3; moi.rouvrir(); joue(p, 'caresse', .3); moi.son('mother_sob', .5); for (;;) { yield 6; moi.son('mother_sob', .3); }
       })()); return false;
     }
     // frapper sans qu'il soit là, c'est rejouer ce soir-là
@@ -201,7 +204,7 @@ export class Mere {
   }
   /** Il était là, et il n'y est plus. */
   private *perd(v: Vu): Script {
-    const p = this.p; this.rouvrir(); this.son('belief_break', .8); this.fond = { yeux: 1, peur: .5 }; joue(p, 'se_fige', .3); yield 1; this.son('mother_breath', 1, 1.1); this.regarde(PORTE_X + 12, 24); yield 1.2; this.regarde(PORTE_X - 8, 24); yield .8;
+    const p = this.p; this.rouvrir(); this.son('belief_break', .8); this.fond = { yeux: 1, peur: .5 }; fige(p, .3); yield 1; this.son('mother_breath', 1, 1.1); this.regarde(PORTE_X + 12, 24); yield 1.2; this.regarde(PORTE_X - 8, 24); yield .8;
     joue(p, 'pousse_fort'); p.lookAt = undefined; this.son('mother_sob', .7); yield 3.4; this.fond.peur = .15; yield* this.tenir(3); if (v.quoi !== 'rien') { yield 1; yield* this.repond(v, true); }
   }
   /** Rien ne se passe. Elle écoute, elle regarde sous la porte, elle murmure. On dirait qu'elle attend quelqu'un. */

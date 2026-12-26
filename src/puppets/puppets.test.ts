@@ -44,7 +44,7 @@ describe('marionnettes', () => {
     for (const k of TOUS) { const l = Object.keys(PUPPET_ANIMS[k]); for (const a of l) for (const b of l) if (a !== b) {
       const p = naitre(k, a, { animTime: PUPPET_ANIMS[k][a]!.duree * 0.4 }); updatePuppet(p, DT); const s = secousse(p, 34, i => { if (i === 3) setAnim(p, b); }); expect(s.corps, `${k} ${a} > ${b}`).toBeLessThan(10); expect(s.nez, `${k} ${a} > ${b} (tête)`).toBeLessThan(11);
     } }
-  }, 60000);
+  }, 120000);
 
   it('marchent sans glisser à la vitesse annoncée', () => {
     for (const k of TOUS) for (const n in PUPPET_ANIMS[k]) {

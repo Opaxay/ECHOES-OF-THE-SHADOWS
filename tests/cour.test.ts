@@ -119,6 +119,12 @@ describe('la cour', { timeout: 120_000 }, () => {
     expect(r.takeLantern()).toBe(true); r.walkTo(162, 232, { veiled: true }); r.press('veil', true); expect(r.until(() => v.state === 'ronde' && v.pos.x < 110, 60)).toBe(true); r.press('veil', false); r.walkTo(420, 262); expect(w.lantern.carried).toBe(true); expect(w.player.pos.x).toBeGreaterThan(400);
   });
 
+  it('dans un souvenir comme au retour, ni la lampe ni les gens ne sautent', () => {
+    const c = start('cour'), { w, r } = c; c.loin(); const vieille = w.puppets.get('vieille')!, lampe = c.obj('lampe_fenetre'); let a = vieille.alpha, z = lampe.pos.z, haut = 0;
+    const suit = (n: number) => { for (let i = 0; i < n; i++) { r.step(); expect(Math.abs(vieille.alpha - a)).toBeLessThan(.1); expect(Math.abs(lampe.pos.z - z)).toBeLessThan(3); a = vieille.alpha; z = lampe.pos.z; haut = Math.max(haut, z); } };
+    const repos = z; r.walkTo(424, 262); r.tap('bell'); suit(60 * 60); expect(w.flags.cour_E1).toBe(1); expect(w.inEcho).toBe(false); expect(haut).toBeGreaterThan(repos + 10); expect(vieille.alpha).toBe(1);
+  });
+
   it('garde le chapeau en main quand on montre le treuil', () => {
     const c = start('cour', ['chapeau']), { w, r } = c; c.loin(); r.walkTo(620, 262); r.tap('slot1'); expect(w.hand.item).toBe('chapeau'); const h = w.hotspots.find(q => q.id === 'treuil')!, x0 = c.obj('barque').pos.x;
     r.aim(h.x, h.y, 12); r.step(2); r.press('use', true); r.wait(2); r.press('use', false); expect(c.obj('barque').pos.x).toBeLessThan(x0); expect(w.player.bag).toContain('chapeau'); expect(w.objects.some(o => o.model === 'chapeau')).toBe(false);

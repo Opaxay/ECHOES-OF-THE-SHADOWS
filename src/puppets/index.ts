@@ -270,11 +270,12 @@ export function peindre(scene: Pick<Scene, 'cam' | 'puppets' | 'screens' | 'time
       e.d = calque.detacher(O, Y, p.echo ? def.contour ?? 1 : 0, liens.has(p) ? liens.get(p)!.accord.fil ?? FIL : FIL * (q.touche ?? 0)); e.quand = e.horloge + 1 / (e.cadence || 1); e.ou = ou;
     }
     // un écran plus proche de nous (drap tendu devant le mur) masque la marionnette du fond
-    const devant = sol ? [] : scene.screens.filter(s => s.y > ecran!.y), E = ecran;
+    const devant = sol ? [] : scene.screens.filter(s => s.y > ecran!.y), E = ecran, c = p.cadre;
     poser(out, e.d, O, Y, p.alpha, (x, y) => {
       const wx = x + cx, wy = y + cy;
       if (sol) return sol.nord !== undefined && wy < sol.nord; // sinon l'ombre couchée remonterait sur le mur
       if (wx < E!.x0 || wx >= E!.x1 || wy < E!.y - E!.z1 || wy >= E!.y - E!.z0) return true;
+      if (c && (wx < c.x0 || wx >= c.x1 || wy < E!.y - c.z1 || wy >= E!.y - c.z0)) return true;
       for (const s of devant) if (wx >= s.x0 && wx < s.x1 && wy >= s.y - s.z1 && wy < s.y - s.z0) return true;
       return false;
     });

@@ -94,7 +94,7 @@ export default (): Level => {
   /** Là-haut, de temps en temps, il tourne la tête. */
   function percher(s: DrawSprite) { Object.assign(s, { ...FAITE, frame: POSE_LOIN[0]! }); if (!w.extraSprites.includes(s)) w.extraSprites.push(s); w.run((function* (): Script { for (let n = 0; ; n++) { yield 1.6 + (n * 7 % 5) * .7; s.frame = POSE_LOIN[n % 2 ? 0 : 1]!; } })()); }
   function ouvrir() { ouvert = true; poserGrille(0); }
-  function* partir(): Script { const p = w.player; parti = occupe = p.frozen = true; w.run(w.fade(1, 1.8)); p.anim = 'walk_n'; const y = p.pos.y, x = p.pos.x; yield* pendant(1.9, k => { p.pos.x = x + (G.grille.x - x) * Math.min(1, k * 2); p.pos.y = y - 26 * k; }); w.goto('foyer', 'start'); }
+  function* partir(): Script { const p = w.player; parti = occupe = p.frozen = true; w.run(w.fade(1, 1.8)); p.facing = 'n'; p.anim = 'walk'; const y = p.pos.y, x = p.pos.x; yield* pendant(1.9, k => { p.pos.x = x + (G.grille.x - x) * Math.min(1, k * 2); p.pos.y = y - 26 * k; }); w.goto('foyer', 'start'); }
 
   return {
     id: 'murs', room, echoes: [],

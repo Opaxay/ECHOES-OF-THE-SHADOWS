@@ -127,9 +127,12 @@ export class Hero {
     else if (this.mode === 'climb') this.climb(dt, m);
     else this.walk(dt, lead ?? m, !!lead);
     if (this.running && this.mode === 'walk' && this.speed > 20) { this.breath = Math.max(0, this.breath - dt / SOUFFLE.run); if (!this.breath) { this.spent = true; this.dash = false; } } else this.breath = Math.min(1, this.breath + dt / (this.speed > 7 ? SOUFFLE.walk : SOUFFLE.still));
-    const h = HAND[this.cote]; this.hand.x = damp(this.hand.x, h.x, 14, dt); this.hand.y = damp(this.hand.y, h.y, 14, dt);
     const g = this.gesture; if (g) { g.t += dt; if ((g.name === 'veil' && !p.veiled) || (g.name === 'raise' && !p.raised)) this.gesture = null; else { if (g.t >= g.at) this.touchdown(); if (g.t >= g.dur && this.gesture === g) this.gesture = null; } }
-    this.animate(dt); this.fin = { ...p.pos }; this.wet = Math.max(0, this.wet - dt);
+    this.animate(dt);
+    // au demi-tour la flamme passe devant lui avec la lanterne peinte, sans retard : sa lueur resterait de l'autre côté du corps
+    const vire = this.raccords.tete?.tour ? (this.clipOf(this.image.clip)?.frames[this.image.frame] as CharFrame | undefined)?.flame : undefined, h = HAND[this.cote];
+    this.hand = vire ? { x: vire.x, y: vire.y } : { x: damp(this.hand.x, h.x, 14, dt), y: damp(this.hand.y, h.y, 14, dt) };
+    this.fin = { ...p.pos }; this.wet = Math.max(0, this.wet - dt);
     for (const q of this.prints) q.t += dt; this.prints = this.prints.filter(q => q.t < 5);
   }
 

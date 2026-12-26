@@ -129,8 +129,8 @@ const ACTS: Record<string, [readonly Dir[], Act]> = {
   wake: [SIDES, { n: 34, fps: 10, legs: true, events: { 4: 'stir', 8: 'toll', 25: 'step', 31: 'step' }, air: i => (i > 16 ? 34 : 6), pose: wake }],
   slam: [SIDES, SLAM],
   // ── ce qui passe d'un geste à l'autre ──
-  // les bras au milieu de leur chute : une image par pas de temps, de 0,467 s jusqu'au choc
-  chute: [SIDES, { ...SLAM, fps: 60, events: undefined, quand: [28 / 3, 29 / 3, 9.86] }],
+  // les bras au milieu de leur chute : une image par pas de temps, 0,467 et 0,483 s, entre les bras levés et le choc de 0,5 s
+  chute: [SIDES, { ...SLAM, fps: 60, events: undefined, quand: [9.42, 9.73] }],
   // de la course au coup : les mains tendues vers sa proie montent, et tout le corps avec elles
   elan: [SIDES, { n: 9, fps: 20, legs: true, quand: [1, 2, 3, 4, 5, 6, 7], flow: i => Math.max(20, 78 - i * 14), grip: .12, pose: cote(elan) }],
   // de l'alerte à la course : dressé, il se laisse tomber en avant

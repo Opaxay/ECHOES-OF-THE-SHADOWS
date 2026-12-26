@@ -48,7 +48,7 @@ interface Dessin { s: DrawSprite; x: number; y: number; z: number; a: number; vu
 
 export class Guet {
   t = 0; defauts = new Map<string, Defaut>(); scene = 'entrée'; private debut = 0; private gens = new Map<string, Suivi>(); private dessins = new Map<DrawSprite, Dessin>(); private choses = new Map<number, { x: number; y: number; z: number; vu: boolean; m: string; la: boolean }>();
-  private heros: { la: boolean; x: number; y: number; z: number; vu: boolean; clip: string; f: string; mal: number; rec: number; clips: number[]; tours: number[]; laps: number } | null = null; private gardes = new Map<string, { x: number; y: number; vu: boolean; mal: number; rec: number; f: number; tours: number[] }>(); private oiseau: { x: number; y: number; z: number; vu: boolean; clip: string; mal: number; f: number } | null = null; private sac = ''; private neuf = 0; private avant = true;
+  private heros: { la: boolean; x: number; y: number; z: number; vu: boolean; clip: string; f: string; mal: number; rec: number; clips: number[]; tours: number[]; laps: number } | null = null; private gardes = new Map<string, { x: number; y: number; vu: boolean; mal: number; rec: number; f: number; tours: number[] }>(); private oiseau: { x: number; y: number; z: number; vu: boolean; clip: string; mal: number; f: number; voile: number } | null = null; private sac = ''; private neuf = 0; private avant = true;
   constructor(private w: GameWorld) {}
   /** Un autre moment : les secondes repartent. `vide` : on vient d'arriver, rien de ce qui est là n'a surgi. */
   titre(s: string, vide = false) { this.scene = s; this.debut = this.t; if (vide) { this.gens.clear(); this.dessins.clear(); this.choses.clear(); this.gardes.clear(); this.heros = null; this.oiseau = null; this.neuf = 0; } }
@@ -115,7 +115,7 @@ export class Guet {
         m.mal = v > 10 && !h.legs.length && !h.clip.startsWith('snuffed') /* le coup l'a repoussé */ ? m.mal + DT : 0; if (m.mal > .15) this.dis('glisse', 'héros', h.clip, v, 'px/s sans jambes', p.pos.x, p.pos.y);
         const f = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[p.facing] as [number, number]; m.rec = v > 15 && h.legs.length && (f[0] * dx + f[1] * dy) / d < -.35 ? m.rec + DT : 0; if (m.rec > .15) this.dis('recule', 'héros', h.clip, v, 'px/s', p.pos.x, p.pos.y);
       }
-      if (p.frozen && r(m.clips, 1) >= 6) this.dis('tremble', 'héros', h.clip, m.clips.length, 'gestes en 1 s', p.pos.x, p.pos.y); if (r(m.tours, 1) >= 5) this.dis('tremble', 'héros', h.clip, m.tours.length, 'demi-tours en 1 s', p.pos.x, p.pos.y);
+      if (p.frozen && r(m.clips, 1) >= 7) this.dis('tremble', 'héros', h.clip, m.clips.length, 'gestes en 1 s', p.pos.x, p.pos.y); if (r(m.tours, 1) >= 5) this.dis('tremble', 'héros', h.clip, m.tours.length, 'demi-tours en 1 s', p.pos.x, p.pos.y);
     } else if (!saute && this.neuf > 6 && p.visible !== m.la && !noir && this.cadre(p.pos.x, p.pos.y - p.z) && h.mode !== 'plunge') this.dis(vu ? 'surgit' : 'efface', 'héros', h.clip, 1, 'd\'un coup', p.pos.x, p.pos.y);
     Object.assign(m, { la: p.visible, x: p.pos.x, y: p.pos.y, z: p.z, vu, clip: h.clip, f: p.facing, laps: w.laps });
   }
@@ -144,9 +144,9 @@ export class Guet {
     if (m) {
       const d = Math.hypot(k.x - m.x, k.y - m.y, k.z - m.z), sol = /idle|look|stare|drop/.test(k.clip);
       if (vu && m.vu) { if (d > 9) this.dis('saute', 'corbeau', k.clip, d, 'px', k.x, k.y); m.mal = (sol && d / DT > 6) || (k.clip === 'fly' && d / DT < 25) ? m.mal + DT : 0; if (m.mal > .2) this.dis('glisse', 'corbeau', k.clip, d / DT, sol ? 'px/s, posé' : 'px/s, il bat des ailes sur place', k.x, k.y); if (k.facing !== m.f && k.state !== 'sit' && k.clip === m.clip) this.dis('recule', 'corbeau', k.clip, 1, 'demi-tour en vol', k.x, k.y); }
-      else if (vu !== m.vu && !noir && this.neuf > 6 && this.cadre(k.x, k.y - k.z, -14)) this.dis(vu ? 'surgit' : 'efface', 'corbeau', k.clip, 1, 'd\'un coup', k.x, k.y);
+      else if (vu !== m.vu && (vu ? k.voile : m.voile) > .5 && !noir && this.neuf > 6 && this.cadre(k.x, k.y - k.z, -14)) this.dis(vu ? 'surgit' : 'efface', 'corbeau', k.clip, 1, 'd\'un coup', k.x, k.y);
     }
-    this.oiseau = { x: k.x, y: k.y, z: k.z, vu, clip: k.clip, mal: m?.mal ?? 0, f: k.facing };
+    this.oiseau = { x: k.x, y: k.y, z: k.z, vu, clip: k.clip, mal: m?.mal ?? 0, f: k.facing, voile: k.voile };
   }
 
   private objets(noir: boolean) {

@@ -116,6 +116,11 @@ export class Calque {
     const i = y * W + x; this.masque[i] = 65535; this.jour[i] = jour; this.etendre(x, y);
   }
 
+  /** Ce qui est déjà peint s'éclaircit d'un coup : qui s'éloigne dans une pièce claire s'y dissout. */
+  palir(v: number) {
+    for (let y = this.y0; y <= this.y1; y++) for (let x = this.x0; x <= this.x1; x++) { const i = y * W + x; if (this.masque[i]) this.jour[i] = v + this.jour[i]! * (255 - v) / 255; }
+  }
+
   /** Bords hérissés : des épines d'un pixel poussent hors du contour, surtout vers le haut et l'arrière. */
   herisser(force: number, graine: number, ox: number, oy: number, arriere: number) {
     if (force <= 0.02) return;

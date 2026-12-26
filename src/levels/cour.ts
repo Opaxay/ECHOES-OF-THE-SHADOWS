@@ -32,6 +32,8 @@ const E = P.enseigne, AU_MUR = E.x - P.ouest.x1;
 const RESSEMBLE = { tete: .6, vitre: .82 }, TOILE: Rect = { x: D.x0, y: 0, w: D.x1 - D.x0, h: D.z1 };
 /** Un simple appui sur la manivelle vaut un cran : s de poussée, vitesse de départ. */
 const CRAN = { s: .45, v: 9 };
+/** Le temps de reposer sa lampe, s. */
+const POSE = .8;
 /** Le vent prend l'enseigne et la tient penchée le temps de lire ce qu'il y a dans son ombre, un buste entier ; puis elle retombe et se calme. px, s. */
 const VENT = { dx: 13.4, pousse: .6, tient: 3.1 };
 const penche = (s: number) => { if (s < VENT.pousse) { const k = s / VENT.pousse; return VENT.dx * k * k * (3 - 2 * k); } if (s < VENT.tient) return VENT.dx + .7 * Math.sin((s - VENT.pousse) * 7); const r = s - VENT.tient, v = VENT.dx * Math.exp(-r / .9) * Math.cos(r * 2.75); return v < 0 ? v * .25 : v; };
@@ -57,6 +59,10 @@ export default function cour(): Level {
   let peur = 0, sourd = 0;
   /** 0 aujourd'hui, 1 dans un souvenir : personne n'avait encore barré la cale */
   let passe = 0;
+  /** présence des gens d'aujourd'hui, et celle que veut un souvenir : ils s'effacent et reviennent en un souffle, jamais d'un coup */
+  let la = 1, laVers = 1;
+  /** où se tient sa lampe, ce qui la sépare encore de là, et depuis quand : reposée, elle redescend avec le bras */
+  const tenueL = { x: L.x as number, z: L.pied as number, dx: 0, dz: 0, s: 9 };
   /** la nuit voulue par un souvenir, et celle qu'il fait déjà */
   let noir = 0, nuit = 0;
   const vols = FENETRES.map(f => ({ f, k: 0, but: 0, dans: 0, s: { frame: volet(f.x1 - f.x0, f.z1 - f.z0, 1), x: f.x0, y: 0, z: f.z0, alpha: 0 } as DrawSprite }));
@@ -94,7 +100,9 @@ export default function cour(): Level {
     // la main monte, l'ombre de tout ce qui est devant descend : à peine, sinon c'est sa propre réponse qui lui couperait la tête, à lui
     const z = L.z + (f ? (f.z - 52.75) * .12 : 0); feu.pos.z += (z - feu.pos.z) * k;
     // la vraie lampe est dans sa main, avec sa lueur à elle
-    const u = f ? borne((f.z - 52.75) / 12, 0, 1) : 0; lampe.pos.x = f ? f.x + 3 * u : L.x; lampe.pos.z = L.pied + (f ? (f.z - 52.75) * .6 : 0); Object.assign(lueur.pos, { x: lampe.pos.x, z: lampe.pos.z + 21 });
+    const u = f ? borne((f.z - 52.75) / 12, 0, 1) : 0, x = f ? f.x + 3 * u : L.x, zl = L.pied + (f ? (f.z - 52.75) * .6 : 0), h = tenueL;
+    if (Math.hypot(x - h.x, zl - h.z) > 3) { h.dx = lampe.pos.x - x; h.dz = lampe.pos.z - zl; h.s = 0; } h.x = x; h.z = zl; h.s += dt; const e = borne(h.s / POSE, 0, 1), reste = 1 - e * e * (3 - 2 * e);
+    lampe.pos.x = x + h.dx * reste; lampe.pos.z = zl + h.dz * reste; Object.assign(lueur.pos, { x: lampe.pos.x, z: lampe.pos.z + 21 });
     // de l'autre bout de la cour, on doit voir sa lampe monter : la rue s'éclaire avec elle, deux fois, et retombe entre les deux
     const haut = f ? borne((f.z - 71) / 11, 0, 1) : 0; feu.intensity = (w.inEcho ? jadis : eclat * (elle.anim === 'souffle' && f ? f.v : 1)) * (1 + .3 * haut); lueur.intensity = f ? feu.intensity * (.4 + .5 * haut) : 0; lueur.radius = 44 + 62 * haut;
   }
@@ -109,7 +117,7 @@ export default function cour(): Level {
   function geste(anim: string, duree: number, depuis = 0) { setAnim(elle, anim, { relance: true, depuis }); gesteT = duree; }
   /** Des années de cette place : elle attend, elle lève sa lampe deux fois, elle attend. Jamais pendant qu'on dresse quelqu'un dans la cour : cela passerait pour une réponse. */
   function veiller(dt: number) {
-    versElle -= dt; if (occupe || w.inEcho || eclat <= 0) return; if (gesteT > 0 && (gesteT -= dt) <= 0) setAnim(elle, 'attend', { fondu: .8 });
+    versElle -= dt; if (occupe || w.inEcho || eclat <= 0) return; if (gesteT > 0 && (gesteT -= dt) <= 0) setAnim(elle, 'attend', { fondu: POSE });
     if (vu >= .55 && gesteT < .5) geste('main_en_visiere', 2.2, elle.anim === 'main_en_visiere' ? elle.animTime : 0);
     if (dedans && !tenue && !debout() && gesteT <= 0 && (coutume -= dt) <= 0) { coutume = 28 + 10 * Math.abs(Math.sin(t * 3)); geste('leve_lampe_deux', 7.6); }
   }
@@ -252,7 +260,7 @@ export default function cour(): Level {
     // la lampe est éteinte : tout ce qu'elle cachait est là, d'un bord à l'autre
     rue.regarde({ x: 470, y: D.y, z: 40 }); yield 3.4; joue(l, 'ote_chapeau'); yield 1.9; son('old_joy', { x: V.x, y: P.loge.y }, .9); geste('tend_les_bras', 99); yield 3.6;
     l.facing = -1; joue(l, 'marche'); const x0 = l.x, z0 = l.z; while (l.x > D.x0 - 12) { l.x -= 21 / 60; l.z = Math.max(4, z0 - (x0 - l.x) * .24); yield 0; } w.removePuppet('lui'); lui = null; yield 1.6;
-    const f = w.puppet('rentre', { kind: 'voisin', forme: 3, x: 323, z: P.loge.baie.z0, screenId: 'loge', facing: -1, scale: 1.05, anim: 'revient', alpha: 1 }); yield 2.2; f.lookAt = { x: V.x + 6, z: 70 }; geste('rit', 99); rue.regarde({ x: 312, y: P.loge.y, z: 70 }); yield 4.4;
+    const f = w.puppet('rentre', { kind: 'voisin', forme: 3, x: 323, z: P.loge.baie.z0, screenId: 'loge', facing: -1, scale: 1.05, anim: 'revient', alpha: 0 }); yield* pendant(.3, k => { f.alpha = k; }); yield 1.9; f.lookAt = { x: V.x + 6, z: 70 }; geste('rit', 99); rue.regarde({ x: 312, y: P.loge.y, z: 70 }); yield 4.4;
     fermer(false, .1); rue.rassure(); [3, 6, 9].forEach((i, n) => { w.run((function* (): Script { yield 1.2 + n * .7; rue.geste(i, 'leve_lampe'); yield 4.6; rue.geste(i, null); })()); });
     yield 2.4; regard = { ...CADRE }; yield* decrocher(); yield 2; rendre();
   }
@@ -278,6 +286,11 @@ export default function cour(): Level {
     if (nuit === noir) return; nuit = noir > nuit ? Math.min(noir, nuit + dt * 1.4) : Math.max(noir, nuit - dt * .8); const a = w.ambience, r = COUR.ambience, x = (c: RGB, k: number) => c.map(v => v * k) as RGB;
     a.sunColor = x(r.sunColor, 1 - .86 * nuit); a.ambient = x(r.ambient, 1 - .4 * nuit); a.ambientGround = x(r.ambientGround, 1 - .4 * nuit);
   }
+  /** Un souvenir éloigne les gens d'aujourd'hui, puis nous les rend. */
+  function presents(dt: number) {
+    if (la === 1 && laVers === 1) return; la = laVers > la ? Math.min(laVers, la + dt / .4) : Math.max(laVers, la - dt / .4);
+    elle.alpha = la; for (const g of rue.gens) g.p.alpha = g.parti ? Math.min(g.p.alpha, la) : la;
+  }
   function regarder() {
     const x = w.player.pos.x, p = w.player.pos; dedans = dedans ? x > 298 : x > 338;
     if (dedans && !w.flags.cour_vue) { w.flags.cour_vue = 1; w.checkpoint('cour'); }
@@ -285,7 +298,7 @@ export default function cour(): Level {
     if (occupe || w.inEcho) return; rue.regarde(vb > 2 ? { x: bx, y: P.rail.y, z: 40 } : x > 30 ? { x: p.x, y: p.y, z: 20 } : null);
   }
   const souvenirs = echos({
-    presente: a => { elle.alpha = a; for (const g of rue.gens) g.p.alpha = g.parti ? 0 : a; }, lampe: k => { jadis = k; }, nuit: k => { noir = k; }, volets: (f, pas) => { fermer(f || peur > 0, pas); }, cadre: c => { regard = c; },
+    presente: a => { laVers = a; }, lampe: k => { jadis = k; }, nuit: k => { noir = k; }, volets: (f, pas) => { fermer(f || peur > 0, pas); }, cadre: c => { regard = c; },
     geant: on => { const v = geant(); if (!v) return; if (on) { v.state = 'script'; v.anim = 'listen'; return; } v.state = 'retour'; sourd = 4; },
     musique: (id, f) => { musique = ''; w.audio.music(id, f); }, silence: (s, retour) => { w.audio.hush?.(s, retour); },
   });
@@ -314,7 +327,7 @@ export default function cour(): Level {
       jouer('cour', 5); obstacles(); prises(); regarder(); w.checkpoint(point); if (!fini && f.cour_lampe && f.cour_barque) w.run(tropTard());
     },
     update(_, dt) {
-      t += dt; const p = w.player, v = geant(), f = w.flags; volets(dt); assombrir(dt); venter(dt); veiller(dt); eclairer(dt); mouliner(dt); tirer(dt); suivre(); passe = borne(passe + (w.inEcho ? dt : -dt) * 1.1, 0, 1); if (retenue && dresse === 1) retenue.alpha = 1 - passe; obstacles(); rue.update(dt); if (w.inEcho) for (const g of rue.gens) g.p.alpha = Math.min(g.p.alpha, .12);
+      t += dt; const p = w.player, v = geant(), f = w.flags; volets(dt); assombrir(dt); venter(dt); veiller(dt); eclairer(dt); mouliner(dt); tirer(dt); suivre(); passe = borne(passe + (w.inEcho ? dt : -dt) * 1.1, 0, 1); if (retenue && dresse === 1) retenue.alpha = 1 - passe; obstacles(); rue.update(dt); presents(dt);
       if (!w.inEcho && musique !== 'cour') jouer('cour', 4);
       if (Math.floor(t * 20) !== Math.floor((t - dt) * 20)) { const assez = w.threshold(.8, 'confiance'); vu = occupe ? 0 : lire(); if (vu >= assez && (Math.abs(dx) < 1.5 || sansVent() >= assez)) vuA = w.time; }
       chercher(); guetter(dt); prises(); regarder(); if (peur > 0 && !w.inEcho && (peur -= dt) <= 0) { son('shutter_open', { x: 640, y: P.nord }, .35); fermer(false, .5); rue.rassure(); }

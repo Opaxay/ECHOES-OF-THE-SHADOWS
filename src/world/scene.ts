@@ -151,7 +151,7 @@ export function buildScene(w: GameWorld, a: number): Scene {
     // le corbeau, ce qui tient à son bec, et le manteau qu'il vient de lâcher
     const k = w.crowBird, chute = k.chute, vu = k.alive ? k.image : null, o = k.alive && k.ombre;
     if (o) sprites.push({ frame: TACHES[k.carrying === 'manteau' ? 1 : 0]![o.k > .7 ? 0 : 1]!, x: o.x, y: o.y, alpha: .6 * o.k }); if (chute) { const f = clipFrame(c.corbeau, `tombe_manteau_${chute.facing === 1 ? 'e' : 'w'}`, null, chute.t); if (f) sprites.push({ frame: f, x: chute.x, y: chute.y, z: chute.z, corps: chute.o.uid }); }
-    if (vu) sprites.push({ frame: vu, x: k.x, y: k.y, z: k.z, corps: k.tire }); if (k.alive) sprites.push(...k.tenu);
+    const voile = k.voile < 1 ? { alpha: k.voile } : {}; if (vu) sprites.push({ frame: vu, x: k.ancre, y: k.y, z: k.z, corps: k.tire, ...voile }); if (k.alive) sprites.push(...k.tenu.map(s => ({ ...s, ...voile })));
     const fondu = k.fondu, sculpte = fondu && vox(fondu.o); if (sculpte) { const { pos, uid } = fondu.o; sprites.push({ frame: sculpte, x: pos.x, y: pos.y + 1, z: pos.z + 1, corps: uid, alpha: fondu.peint ? 1 - fondu.k : fondu.k }); }
   }
   sprites.push(...w.extraSprites);

@@ -3,6 +3,7 @@
  * Solutions et vérité du lieu : docs/SPOILERS_HISTOIRE.md, épisode 2, lieu 3. Cotes : arche.room.ts.
  */
 import type { DrawSprite, MusicId, Rect, RGB } from '../core/types';
+import { PUPPET_ANIMS } from '../puppets';
 import type { EchoScene, Level, Script, World } from './api';
 import { fremir, maison, oiseauLoin, porteOmbre, vitreNoire, voletsClairs } from './arche.dessins';
 import { ARCHE, CADRE, MAISONS, PLACE, PLAN, RUE, bordCamera } from './arche.room';
@@ -159,11 +160,11 @@ export default function arche(): Level {
     *play() {
       const m = maison('m5'), but = (m.porte.x0 + m.porte.x1) / 2 - 11; let vide = false;
       try {
-        w.run(pendant(.8, k => { nuit = k; })); for (const id of ['m1', 'm2', 'm4']) vitres.get(id)!.alpha = 1; const e = w.puppet('echo_petit', { kind: 'enfant', x: 770, screenId: 'm5', anim: 'marche_lent_main_au_mur', facing: 1, alpha: 0, echo: true, scale: 1 }); w.run(pendant(1.2, k => { e.alpha = k; }));
-        while (e.x < but) { e.x += 13 * PAS; yield 0; } joue(e, 'debout', .5); yield 1.6; joue(e, 'frappe_porte', .4); e.animTime = 14.7; yield 1.7;
+        w.run(pendant(.8, k => { nuit = k; for (const id of ['m1', 'm2', 'm4']) vitres.get(id)!.alpha = k; })); const e = w.puppet('echo_petit', { kind: 'enfant', x: 780, screenId: 'm5', anim: 'marche_lent_main_au_mur', facing: 1, alpha: 0, echo: true, scale: 1 }), v = PUPPET_ANIMS.enfant.marche_lent_main_au_mur!.vitesse!; e.allure = 1.25; w.run(pendant(1.2, k => { e.alpha = k; }));
+        while (e.x < but) { e.x += v * e.allure! * PAS; yield 0; } delete e.allure; joue(e, 'debout', .5); yield 1.6; joue(e, 'frappe_porte', .4); e.animTime = 14.7; yield 1.7;
         // là-haut, on souffle la lampe
         son('blow_out', { x: m.baie!.x0 + 20, y: m.n }, .8); vitres.get('m5')!.alpha = 1; vide = true; yield 2.6; joue(e, 'assis', 1); yield 3.2; son('child_cough', { x: e.x, y: m.n }, .5); yield 3.4; yield* pendant(1.4, k => { e.alpha = 1 - k; });
-      } finally { if (!vide) son('echo_out', w.player.pos, .1); w.removePuppet('echo_petit'); for (const s of vitres.values()) s.alpha = 0; const n0 = nuit; w.run(pendant(.7, k => { nuit = n0 * (1 - k); })); }
+      } finally { if (!vide) son('echo_out', w.player.pos, .1); w.removePuppet('echo_petit'); const n0 = nuit; w.run(pendant(.7, k => { nuit = n0 * (1 - k); for (const s of vitres.values()) s.alpha = Math.min(s.alpha ?? 0, 1 - k); })); }
     },
   };
 

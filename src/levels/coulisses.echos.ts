@@ -40,7 +40,7 @@ export function echos(r: Regie): EchoScene[] {
       yield* pendant(fin - t0, k => { const t = t0 + k * (fin - t0); while (n < 3 && t >= TREUILLE.tours[n]!) { o.son('chain', G.tambour.x, .4, .98 - n * .07); n++; } const s = Math.max(0, t - 2.5) / 4.9; un.z = deux.z = Math.round(HAUT - 14 * s); r.jour(.35 * s); });
       o.son('wheel', G.tambour.x, .7, 1.15); w.run(pendant(1.2, k => { un.z = deux.z = Math.round(HAUT - 14 - 32 * k * (2 - k)); if (w.inEcho) r.jour(.35 + .65 * k); }));
       // pendant que tout le monde regarde là-haut
-      yield .3; joue(petit, 'court'); yield* va(petit, G.treuil.x1 - 4, 'court'); w.run(pendant(.4, k => { petit.alpha = 1 - k; })); m.lookAt = { x: G.treuil.x1, z: 20 }; yield 1; joue(m, 's_efface'); yield 3.2;
+      yield .3; joue(petit, 'court'); w.run((function* (): Script { yield () => petit.x > G.treuil.x1 - 34 || !w.inEcho; yield* pendant(.4, k => { petit.alpha = 1 - k; }); })()); yield* va(petit, G.treuil.x1 - 4, 'court'); m.lookAt = { x: G.treuil.x1, z: 20 }; yield 1; joue(m, 's_efface'); yield 2.8; yield* pendant(.4, k => { m.alpha = un.alpha = deux.alpha = 1 - k; });
     }),
     // Il était le suivant.
     scene('coulisses_attente', { x: 214, y: 330 }, 128, 214, ['echo_acteur', 'echo_lampe'], function* (w, o) {
@@ -56,7 +56,7 @@ export function echos(r: Regie): EchoScene[] {
       o.son('knock_loud', 72, .9); yield .5; o.son('knock_loud', 72, .85); r.jour(0); yield 1.5; l.facing = -1; joue(l, 'portee'); w.run(pendant(.35, k => { l.alpha = k; })); joue(a, 'pose');
       yield* marche(270, 1.6); joue(a, 'montre'); yield* marche(118, 1.6); joue(l, 'tenue'); yield 1.5; l.facing = 1; suit(); yield 1.3; l.facing = -1; yield* marche(G.lattes.x0 + 2, 1.6); yield* pendant(.5, k => { l.alpha = 1 - k; suit(); });
       // il attend le signe, la plume au plancher
-      yield .5; joue(a, 'salue_bas'); yield 5.8;
+      yield .5; joue(a, 'salue_bas'); yield 5.4; yield* pendant(.4, k => { a.alpha = 1 - k; });
     }),
   ];
 }

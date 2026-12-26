@@ -7,7 +7,6 @@ import { sliceAtlas, type AtlasJson, type CharFrame } from '../src/art/chars';
 import type { CrowOpts } from '../src/levels/api';
 import { MODELS } from '../src/art/models/index';
 import { voxelFrame } from '../src/art/voxsprite';
-import { INSTANTS } from '../src/art/envol';
 import { Clochette } from '../src/levels/puits.cloche';
 import { CHARGES, cordon, pendu, suspendre } from '../src/world/bec';
 import { bodies, play } from './world.kit';
@@ -15,14 +14,14 @@ import { bodies, play } from './world.kit';
 const lire = (f: string) => readFileSync(new URL(`../public/art/chars/corbeau.${f}`, import.meta.url)), albedo = ((): Pixels => { const p = PNG.sync.read(lire('albedo.png')); return { w: p.width, h: p.height, data: new Uint8ClampedArray(p.data) }; })();
 /** Le vrai oiseau, avec ses pixels : c'est sur l'image peinte que le bec doit être juste. */
 const chars = { ...bodies(), corbeau: sliceAtlas({ albedo, geo: albedo, mat: albedo }, JSON.parse(lire('json').toString()) as AtlasJson) }, LEGERS = Object.keys(CHARGES) as ItemId[], MANTEAU = { x: 200, y: 200 };
-interface Vue { clip: string; image: CharFrame; x: number; y: number; z: number; facing: number; bec: Vec3; tenu: { x: number; z: number; /** de la pointe du bec au pixel peint le plus proche */ loin: number }[]; vole: boolean; carrying: ItemId | null }
+interface Vue { clip: string; image: CharFrame; /** où l'image est posée */ ancre: number; x: number; y: number; z: number; facing: number; bec: Vec3; tenu: { x: number; z: number; /** de la pointe du bec au pixel peint le plus proche */ loin: number }[]; vole: boolean; carrying: ItemId | null }
 
 /** Une venue entière, image par image, du dehors au dehors. */
 function venue(at: Vec2, o: CrowOpts, avant?: (w: ReturnType<typeof play>['world']) => void, pendant?: (w: ReturnType<typeof play>['world']) => void) {
   const p = play({ chars, room: { spawn: { start: { x: 40, y: 260 } } } }), w = p.world, vues: Vue[] = []; w.player.frozen = true; avant?.(w); w.crow(at, o);
   for (let i = 0; i < 60 * 25 && w.crowAlive; i++) {
     const c = w.crowBird, bec = c.bec;
-    vues.push({ clip: c.clip, image: c.image!, x: c.x, y: c.y, z: c.z, facing: c.facing, bec, carrying: c.carrying, vole: c.state !== 'sit', tenu: c.tenu.map(s => {
+    vues.push({ clip: c.clip, image: c.image!, ancre: c.ancre, x: c.x, y: c.y, z: c.z, facing: c.facing, bec, carrying: c.carrying, vole: c.state !== 'sit', tenu: c.tenu.map(s => {
       const a = s.frame.surface.albedo, px = s.frame.ax + bec.x - s.x, py = s.frame.ay - (bec.z - (s.z ?? 0)); let loin = Infinity;
       for (let y = py - 6; y <= py + 6; y++) for (let x = px - 6; x <= px + 6; x++) if (x >= 0 && y >= 0 && x < a.w && y < a.h && a.data[(y * a.w + x) * 4 + 3]) loin = Math.min(loin, Math.max(Math.abs(x - px), Math.abs(y - py)));
       return { x: s.x, z: s.z ?? 0, loin };
@@ -32,7 +31,7 @@ function venue(at: Vec2, o: CrowOpts, avant?: (w: ReturnType<typeof play>['world
   expect(w.crowAlive, 'il finit par repartir').toBe(false); return { w, vues, log: p.log };
 }
 /** Ce que deux images qui se suivent ont en commun, à la place où on les voit : 1, la même ; vers 0, un saut. */
-const pleins = (v: Vue) => { const a = v.image.surface.albedo, l = new Set<number>(), x0 = Math.round(v.x) - v.image.ax, y0 = Math.round(v.y) - Math.round(v.z) - v.image.ay; for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) if (a.data[(y * a.w + x) * 4 + 3]) l.add((y + y0) * 4096 + x + x0); return l; };
+const pleins = (v: Vue) => { const a = v.image.surface.albedo, l = new Set<number>(), x0 = Math.round(v.ancre) - v.image.ax, y0 = Math.round(v.y) - Math.round(v.z) - v.image.ay; for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) if (a.data[(y * a.w + x) * 4 + 3]) l.add((y + y0) * 4096 + x + x0); return l; };
 const commun = (a: Vue, b: Vue) => { const p = pleins(a), q = pleins(b); let n = 0; for (const k of p) if (q.has(k)) n++; return n / Math.min(p.size, q.size); };
 /** Le plus grand pas du bec d'une image à l'autre : il compte l'oiseau, l'image peinte et le passage d'un clip au suivant. */
 const pas = (v: Vue[], q: (a: Vue) => { x: number; z: number }) => v.slice(1).reduce((m, b, i) => { const d = Math.hypot(q(b).x - q(v[i]!).x, q(b).z - q(v[i]!).z); return d > m.d ? { d, clip: `${v[i]!.clip} -> ${b.clip}` } : m; }, { d: 0, clip: '' });
@@ -50,8 +49,8 @@ describe('le corbeau', () => {
     const { vues } = faire(); expect(vues.length).toBeGreaterThan(60);
     vues.slice(1).forEach((b, i) => {
       const a = vues[i]!, dx = b.x - a.x; if (b.vole) { if (a.vole) { expect(dx * b.facing, `${a.clip} -> ${b.clip} (${i})`).toBeGreaterThan(-.02); expect(b.facing).toBe(a.facing); } }
-      // seul le manteau qui bascule le fait sauter en arrière : l'image peinte fait le même chemin en sens inverse, et le bec, vérifié plus bas, ne bouge pas
-      if (!a.vole && Math.abs(dx) > .01) expect(Math.abs(dx)).toBeCloseTo(INSTANTS.recul, 3); if (!a.vole && !b.vole) expect(Math.abs(b.y - a.y) + Math.abs(b.z - a.z)).toBeLessThan(.01);
+      // seul le manteau qui bascule le fait sauter en arrière, d'un petit bond et non d'un coup ; l'image, elle, ne quitte pas sa place
+      if (!a.vole && Math.abs(dx) > .01) { expect(b.clip).toBe('prend_manteau'); expect(Math.abs(dx)).toBeLessThan(1); expect(b.ancre).toBeCloseTo(a.ancre, 6); } if (!a.vole && !b.vole) expect(Math.abs(b.y - a.y) + Math.abs(b.z - a.z)).toBeLessThan(.01);
     });
     const p = pas(vues, v => v.bec); expect(p.d, p.clip).toBeLessThan(6);
     // et l'image elle-même ne saute pas : un clip commence où finit l'autre

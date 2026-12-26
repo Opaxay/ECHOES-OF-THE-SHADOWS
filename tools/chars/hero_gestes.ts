@@ -97,13 +97,14 @@ const tombe = (m: Mains) => (d: Dir): Act => {
 
 // ── bousculé ──
 /** Un choc devant lui : il part en arrière, retombe assis, glisse sur une main sans lâcher la flamme, puis se relève. Jamais de coup montré : seulement le poids. */
-const renverse = (m: Mains) => (d: Dir): Act => { const L = m === '_l', b = base(m, d), R = (x: number, y: number, z: number): Partial<HeroPose> => (L ? { rx: x, ry: y, rz: z, openR: .95 } : { rx: x * .6, ry: y * .7, rz: z > 26 ? 15 : z * .36 }); return { n: 20, fps: 15, events: { 0: 'choc', 5: 'land', 14: 'rise' }, ...lan(m), suite: REPOS,
-  air: t => [t < .26 ? 110 : 0, t > .08 && t < .24 ? 60 : 0], pose: seq(20, { ...b, hz: 14, hy: -1, lean: -9, npitch: 14, ...R(-7, 12, 27), lx: 6.6, ly: 10.6, lz: 21, openL: .7 }, [
+const renverse = (m: Mains) => (d: Dir): Act => { const L = m === '_l', b = base(m, d), R = (x: number, y: number, z: number): Partial<HeroPose> => (L ? { rx: x, ry: y, rz: z, openR: .95 } : { rx: x * .6, ry: y * .7, rz: z > 26 ? 15 : z * .36 }); return { n: 27, fps: 15, events: { 0: 'choc', 5: 'land', 14: 'rise' }, ...lan(m), suite: REPOS,
+  air: t => [t < .19 ? 110 : t > .44 && t < .72 ? 60 : 0, t > .06 && t < .175 ? 60 : t > .44 && t < .72 ? -85 : 0], pose: seq(27, { ...b, hz: 14, hy: -1, lean: -9, npitch: 14, ...R(-7, 12, 27), lx: 6.6, ly: 10.6, lz: 21, openL: .7 }, [
     [1, { hz: 14.4, hy: -2, lean: -18, npitch: 20, ...R(-8, 12.6, 29), fry: 4, fly: 2, frz: 1 }, 'out'],
     [2, { hz: 13.4, hy: -3, hpitch: -18, lean: 6, npitch: 22, fry: 8, frz: 5, frp: -26, fly: 6, flz: 3.4, flp: -20 }], [4, { hz: 7.6, hy: -4, hpitch: -34, lean: 24, npitch: 16, fry: 12, frz: 7, fly: 10.4, flz: 5, ly: 0, lx: 7.4, lz: 12, ...R(-8.4, 9, 26) }, 'lin'],
     [5, { hz: 3.2, hpitch: -30, lean: 12, npitch: 20, fry: 13, frz: 3, frp: -20, fly: 11.4, flz: 2, lx: 8, ly: -7, lz: 1.4, ...R(-8.6, 7, 17) }, 'in'], [6, { hz: 3.4, lean: -2, npitch: 6, side: 7, frz: 1.4, flz: .6, ly: -8, ...R(-9, 6, 25) }, 'out'], [8, { hz: 3, hpitch: -26, lean: 2, side: 11, npitch: 12, frz: 0, flz: 0, frp: -8, flp: -8, ...R(-9, 6.4, 23) }],
     [9, { npitch: 16 }], [11, { npitch: 13, lean: 4 }], [12, { npitch: -6, nyaw: -4, lean: 8, side: 8 }], [14, { hz: 6.8, hy: -3, hpitch: -4, lean: 26, side: 4, npitch: 8, nyaw: 0, fry: 3.6, frz: 0, frp: 0, flx: 2.8, fly: -5, flz: .6, flp: 56, lx: 7, ly: 2, lz: 6, ...R(-8.2, 8, 20) }],
-    [16, { hz: 10.8, hy: -1.4, hpitch: 0, lean: 24, side: 0, npitch: 10, fly: -4, flp: 26, flz: .2, lx: 4.8, ly: 4.6, lz: 11, ...R(-7, 8.6, 21) }], [18, { ...b, hz: 14.4, lean: 0, npitch: 2 }], [19, repos(m, d)]]) }; };
+    // il se hisse sans élan : l'écharpe le suit au lieu de lui passer sur la tête
+    [18, { hz: 10.2, hy: -1.4, hpitch: 0, lean: 24, side: 0, npitch: 10, fly: -4, flp: 26, flz: .2, lx: 4.8, ly: 4.6, lz: 10.6, ...R(-7, 8.6, 20.4) }], [22, { ...b, hz: 13.9, lean: 5, npitch: 6 }], [25, repos(m, d)]]) }; };
 
 /** Les gestes qui n'ont pas besoin des quatre variantes à la main sont ici ; la cloche sur la tête, en calque, suit ceux des mains vides. */
 export function passagesJobs(): Jobs {

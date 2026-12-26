@@ -1,4 +1,4 @@
-import { ALLURES, INSTANTS as I, SUSPENDU, duree, encore, parti, type Allure } from '../art/envol';
+import { ALLURES, INSTANTS as I, SUSPENDU, bond, duree, encore, parti, type Allure } from '../art/envol';
 import type { CharFrame } from '../art/chars';
 import type { CrowOpts, Held } from '../levels/api';
 import { VIEW_W, type DrawSprite, type ItemId, type PlacedObject, type Vec2, type Vec3 } from '../core/types';
@@ -22,13 +22,14 @@ interface Geste { clip: string; dur: number; /** instants où il se passe quelqu
 /** Le corbeau : arrive de hors-champ, se pose, regarde, repart. Rare, et presque toujours chargé. Le vol est écrit dans src/art/envol.ts ; ce qu'il porte tient à la pointe du bec de l'image montrée. */
 export class Crow {
   alive = false; state: 'in' | 'sit' | 'out' = 'in'; t = 0; phase = 0; x = 0; y = 0; z = 0; facing: 1 | -1 = 1; carrying: ItemId | null = null; clip = 'fly';
+  /** px dont son corps a reculé dans l'image du geste en cours */ private recul = 0;
   /** ce que le lieu lui a mis au bec, à dessiner juste après lui */ tenu: DrawSprite[] = [];
   /** le manteau sculpté qui cède la place au manteau peint, ou la reprend : un instant l'un sur l'autre, on ne voit pas l'échange */ fondu: { o: PlacedObject; peint: boolean; k: number } | null = null;
   /** uid du manteau qu'il tire : l'image du corbeau le montre, l'objet ne fait plus que l'ombre */ tire: number | undefined = undefined;
   /** le manteau qu'il a lâché, le temps qu'il tienne debout */ chute: { o: PlacedObject; x: number; y: number; z: number; facing: 1 | -1; t: number } | null = null;
   private o: CrowOpts = {}; private vol: Vol | null = null; private geste: Geste | null = null; private suite: { at: Vec2; o: CrowOpts } | null = null; private stay = 4; private look = 0; private cede = false; private held: Held | null = null; private balance = new Balance();
   constructor(private w: GameWorld) {}
-  clear() { this.fondu = null; this.tire = undefined; if (this.chute) this.chute.o.visible = true; this.alive = false; this.vol = this.geste = this.suite = this.held = null; this.tenu = []; this.chute = null; }
+  clear() { this.fondu = null; this.tire = undefined; this.recul = 0; if (this.chute) this.chute.o.visible = true; this.alive = false; this.vol = this.geste = this.suite = this.held = null; this.tenu = []; this.chute = null; }
 
   summon(at: Vec2, o: CrowOpts) {
     const w = this.w, z = o.z ?? 0, la = this.alive && this.state === 'sit', ici = this.alive && (la ? this : this.vol?.a_);
@@ -101,7 +102,7 @@ export class Crow {
   }
 
   // ───── posé ─────
-  private gestes(dt: number) { const g = this.geste!, p = this.phase; this.phase += dt; for (const [a, f] of g.faits) if (p < a && this.phase >= a) f(); if (this.phase >= g.dur && this.geste === g) { const reste = this.phase - g.dur; this.geste = null; g.fin?.(); if (!this.geste && !this.vol && this.clip === g.clip) this.montre(this.repos, reste); } }
+  private gestes(dt: number) { const g = this.geste!, p = this.phase; this.phase += dt; if (g.clip === 'prend_manteau') { const q = bond(this.phase); this.x -= this.facing * (q - this.recul); this.recul = q; } for (const [a, f] of g.faits) if (p < a && this.phase >= a) f(); if (this.phase >= g.dur && this.geste === g) { const reste = this.phase - g.dur; this.geste = null; g.fin?.(); if (!this.geste && !this.vol && this.clip === g.clip) this.montre(this.repos, reste); } }
   private pose(dt: number) {
     const w = this.w, o = this.o, stare = o.stare; this.phase += dt; const image = Math.floor(this.phase * (this.charge ? 15 : 9)) % (this.charge ? 40 : 28), calme = this.charge ? image < 13 || image >= 28 : this.clip !== 'idle' || image < 5 || image >= 22;
     if (this.suite) { const s = this.suite; this.suite = null; this.summon(s.at, s.o); if (this.vol || this.geste) return; }
@@ -121,8 +122,8 @@ export class Crow {
     const o = this.o, w = this.w, prise = () => { o.take!('prise'); this.carrying = o.carrying ?? null; this.held = o.held ?? null; }; if (o.carrying !== 'manteau') { this.joue('pince', undefined, [[I.pince, prise]]); return; }
     const f = this.facing, m = this.manteau({ x: this.x + f * I.devant, y: this.y }) ?? this.manteau({ x: this.x + f * I.couche, y: this.y }); if (!m) { this.stay = 0; return; } // on l'a pris avant lui
     const tirer = () => {
-      const couche = m.flip !== 0, x = this.x; m.yaw = 0; m.visible = false; this.tire = m.uid; this.fondu = { o: { ...m }, peint: true, k: 0 }; if (couche) this.x += f * I.recul; // son ombre reste, l'image peinte prend sa place
-      o.take!('mord'); this.joue('prend_manteau', () => { this.x -= f * I.recul; this.partir(); }, [[I.mord, () => w.sfx('cape', this, { gain: .3, rate: 1.2 })], [I.cede - .27, () => { w.sfx('cape', this, { gain: .5, rate: .9 }); o.take!('cede'); }], [I.tombe, () => { if (!couche) { m.pos = { ...m.pos, x: x + f * (I.couche - I.recul) }; m.flip = 2; m.yaw = 4; } w.sfx('item_drop', m.pos, { of: 'manteau', on: w.floorAt(m.pos.x, m.pos.y) }); w.burst('dust', { ...m.pos, z: m.pos.z + 1 }, 6); }], [I.prise, () => { this.tire = undefined; w.removeObject(m.uid); prise(); w.sfx('cape', this, { gain: .6, rate: .85 }); }]], couche ? I.tombe + .01 : 0);
+      const couche = m.flip !== 0, x = this.x; m.yaw = 0; m.visible = false; this.tire = m.uid; this.fondu = { o: { ...m }, peint: true, k: 0 }; this.recul = couche ? I.recul : 0; // son ombre reste, l'image peinte prend sa place
+      o.take!('mord'); this.joue('prend_manteau', () => { this.recul = 0; this.partir(); }, [[I.mord, () => w.sfx('cape', this, { gain: .3, rate: 1.2 })], [I.cede - .27, () => { w.sfx('cape', this, { gain: .5, rate: .9 }); o.take!('cede'); }], [I.tombe, () => { if (!couche) { m.pos = { ...m.pos, x: x + f * (I.couche - I.recul) }; m.flip = 2; m.yaw = 4; } w.sfx('item_drop', m.pos, { of: 'manteau', on: w.floorAt(m.pos.x, m.pos.y) }); w.burst('dust', { ...m.pos, z: m.pos.z + 1 }, 6); }], [I.prise, () => { this.tire = undefined; w.removeObject(m.uid); prise(); w.sfx('cape', this, { gain: .6, rate: .85 }); }]], couche ? I.tombe + .01 : 0);
     };
     // de biais, il ne trouve pas la manche : il attrape l'ourlet et le fait pivoter sur ses bottines
     const de = m.yaw & 15, tour = de > 8 ? 16 - de : -de; if (!de || m.flip) { tirer(); return; } const faits: Geste['faits'] = []; for (let i = 1, n = Math.abs(tour); i <= n; i++) faits.push([I.pince + .5 * i / n, () => { m.yaw = (de + Math.sign(tour) * i) & 15; }]); this.joue('pince', tirer, faits);
@@ -139,8 +140,12 @@ export class Crow {
   // ───── au bec ─────
   /** L'image montrée en ce moment : la même pour le dessin et pour ce qui y pend. */
   get image(): CharFrame | null { const c = this.w.chars?.corbeau[`${this.clip}_${this.facing === 1 ? 'e' : 'w'}`], n = c?.frames.length; if (!c || !n) return null; const i = Math.floor(this.phase * c.fps + 1e-4); return c.frames[c.loop ? i % n : Math.min(n - 1, i)]!; }
+  /** Où se pose l'image : sous ses pattes, sauf pendant le petit saut en arrière, qu'elle montre elle-même. */
+  get ancre() { return this.x + this.facing * this.recul; }
+  /** 1, on le voit ; il passe le bord d'un trou noir, et le noir le prend. */
+  get voile() { const v = this.vol; return v?.plonge && v.a_ ? clamp((v.T - v.t) / .14, 0, 1) : 1; }
   /** La pointe du bec, au pixel où elle est peinte ; `y` un cran devant lui, pour passer par-dessus. */
-  get bec(): Vec3 { const h = this.image?.hand ?? { ...BEC, x: BEC.x * this.facing }; return { x: Math.round(this.x) + Math.round(h.x), y: Math.round(this.y) + 1, z: Math.round(this.z) + Math.round(h.z - h.y) + 1 }; }
+  get bec(): Vec3 { const h = this.image?.hand ?? { ...BEC, x: BEC.x * this.facing }; return { x: Math.round(this.ancre) + Math.round(h.x), y: Math.round(this.y) + 1, z: Math.round(this.z) + Math.round(h.z - h.y) + 1 }; }
   /** Son ombre au sol, sous lui : elle se resserre quand il descend, et disparaît quand il se pose ailleurs que par terre. */
   get ombre(): { x: number; y: number; k: number } | null {
     const v = this.vol, haut = v ? Math.max(v.a_ ? clamp((v.a_.z - 3) / 6, 0, 1) * (1 - clamp((v.T - v.t) / .4, 0, 1)) : 0, v.de ? clamp((v.de.z - 3) / 6, 0, 1) * (1 - clamp(v.t / .4, 0, 1)) : 0) : clamp((this.z - 3) / 6, 0, 1), k = (1 - Math.max(0, this.z) / 60) * (1 - haut); return k > .06 ? { x: Math.round(this.x), y: Math.round(this.y), k } : null;

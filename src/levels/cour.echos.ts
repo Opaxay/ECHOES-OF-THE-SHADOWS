@@ -3,6 +3,7 @@
  * Rien n'y est expliqué, et le second se tait presque entièrement.
  */
 import type { MusicId, SfxId, Silence, Vec2 } from '../core/types';
+import { setAnim } from '../puppets/index';
 import type { EchoScene, Script, World } from './api';
 import { FENETRES, PLAN as P } from './cour.room';
 import { joue, pendant, va } from './seuil.echos';
@@ -41,7 +42,7 @@ export function echos(r: Regie): [EchoScene, EchoScene] {
     const elle = fenetre(w), lui = w.puppet('echo_fils', { kind: 'fils', x: 462, z: 6, screenId: 'grand_drap', forme: 1, anim: 'rame_sur_epaule', facing: 1, alpha: 0, echo: true });
     // il s'en va travailler ; du bas de la rue, il se retourne
     w.run(pendant(1.2, k => { elle.alpha = lui.alpha = k; })); yield* va(lui, 548, 'rame_sur_epaule'); lui.facing = -1; joue(lui, 'leve_bras_deux'); son('man_call', lui.x, D.y, .4); yield 3.2;
-    joue(elle, 'leve_lampe_deux', .5); yield 4.3; joue(lui, 'respire'); yield .7; joue(elle, 'attend'); yield* va(lui, 616, 'rame_sur_epaule'); yield 1.5;
+    joue(elle, 'leve_lampe_deux', .5); yield 4.3; joue(lui, 'respire'); yield .7; setAnim(elle, 'attend', { fondu: .8 }); yield* va(lui, 616, 'rame_sur_epaule'); yield 1.5;
     // il rentre : le même geste, et là-haut on peut dormir
     joue(lui, 'rame_sur_epaule'); yield* va(lui, 560, 'rame_sur_epaule'); joue(lui, 'leve_bras_deux'); yield 3.3; joue(elle, 'leve_lampe_deux', .5); yield 4.6; joue(elle, 'souffle', .4); yield 1.8;
     son('blow_out', P.lampe.x, L.y, .8); yield* pendant(.16, k => { r.lampe(1 - k); }); yield 1.1; r.volets(true, .34); yield FENETRES.length * .34 + 2.4;
@@ -56,7 +57,7 @@ export function echos(r: Regie): [EchoScene, EchoScene] {
     yield* va(e, x, 'court'); joue(e, 'tousse', .2); son('child_cough', e.x, P.ouest.y, .6); yield 2.3; e.lookAt = { x: P.lampe.x, z: 60 }; joue(e, 'leve_bras_deux'); yield 2.2;
     joue(elle, 'main_en_visiere'); yield 4.6; joue(elle, 'tire_rideau'); yield 1; son('sheet_on', V.x, L.y, .5, 1.3); yield 1.1; son('sheet_on', V.x, L.y, .4, 1.1); yield 3.6;
     // elle n'a pas soufflé la lampe
-    e.lookAt = undefined; joue(e, 'debout'); yield 2.2; yield* va(e, x + 32, 'marche_lent_main_au_mur'); yield* pendant(1.2, k => { e.alpha = 1 - k; }); yield 1.8; yield* pendant(.8, k => { elle.alpha = 1 - k; });
+    e.lookAt = undefined; joue(e, 'debout'); yield 2.2; yield* va(e, x + 32, 'marche_lent_main_au_mur'); setAnim(e, 'debout', { fondu: .5 }); yield* pendant(1.2, k => { e.alpha = 1 - k; }); yield 1.8; yield* pendant(.8, k => { elle.alpha = 1 - k; });
   }, ['echo_vieille', 'echo_enfant'], 'rideau_tire');
   return [usage, enfant];
 }

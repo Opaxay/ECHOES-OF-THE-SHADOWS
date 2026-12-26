@@ -82,8 +82,8 @@ export class Frise {
   pose(x: number, anim: 'tenue' | 'posee', z = 0) { this.w.removePuppet('lampe'); this.portee = false; this.nous.forme = 0; return (this.lampe = this.quelquun('lampe', 'lampe', x + CONTACT.lampe, { anim, z, animTime: 1 })); }
   /** On arrive dessous, et la main se referme. */
   *prend(): Script {
-    const n = this.nous, l = this.lampe!, x = l.x - CONTACT.lampe, d = n.x; this.mur.lache(); n.facing = 1; setAnim(n, 'prend_lampe', { relance: true }); let t = 0;
-    while (n.anim === 'prend_lampe' && n.animTime < .96 && t < 3) { t += PAS; n.x = d + (x - d) * doux(0, .7, t); yield 0; }
+    const n = this.nous, l = this.lampe!, x = l.x - CONTACT.lampe; this.mur.lache(); if (Math.abs(x - n.x) > 2) yield* this.va(n, x, NATUREL * n.scale, 'marche', NATUREL); n.x = x; n.facing = 1; setAnim(n, 'prend_lampe', { relance: true });
+    for (let t = 0; n.anim === 'prend_lampe' && n.animTime < .96 && t < 3; t += PAS) yield 0;
     this.w.removePuppet('lampe'); this.lampe = null; this.portee = true; n.forme = 2; this.son('grip', n.x, { gain: .5 }); this.son('lantern_take', n.x, { gain: .45 }); yield .8;
   }
 

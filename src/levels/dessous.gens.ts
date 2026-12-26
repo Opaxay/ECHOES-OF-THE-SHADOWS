@@ -18,7 +18,7 @@ export const vraie = (i: Image | null): i is Image => !!i && i.k > 2.1 && i.k < 
 type Nom = 'dame' | 'petit' | 'chien';
 const PLACE: Record<Nom, number> = { dame: MAISON.dame, petit: MAISON.enfant, chien: MAISON.chien }, REPOS: Record<Nom, string> = { dame: 'veille_assise', petit: 'cerf_volant', chien: 'couche' };
 export class Famille {
-  /** 0 du bois .. 1 quelqu'un */ vif = 0; occupe = false;
+  /** 0 du bois .. 1 quelqu'un */ vif = 0; occupe = false; /** ce qu'il en reste quand ils s'en vont */ private reste = 1;
   private p: Partial<Record<Nom, Puppet>> = {}; private im: Image | null = null; private guet = 0; private vu = false;
   constructor(private w: World) {}
   private son(id: Parameters<World['audio']['sfx']>[0], x: number, gain: number, rate = 1) { this.w.audio.sfx(id, { x, y: N, gain, rate }); }
@@ -27,12 +27,12 @@ export class Famille {
     this.im = i; const mk = (id: Nom, kind: Puppet['kind'], facing: 1 | -1) => { this.p[id] = this.w.puppet(id, { kind, x: this.x(id), z: i.z, screenId: 'loge', scale: this.taille, facing, anim: REPOS[id], alpha: 0 }); };
     mk('dame', 'mere', 1); mk('petit', 'enfant', 1); mk('chien', 'chien', 1); this.guet = 3; this.vu = false;
   }
-  partir() { for (const id of ['dame', 'petit', 'chien'] as const) this.w.removePuppet(id); this.p = {}; this.vif = 0; this.im = null; this.vu = false; }
+  partir() { for (const id of ['dame', 'petit', 'chien'] as const) this.w.removePuppet(id); this.p = {}; this.vif = 0; this.reste = 1; this.im = null; this.vu = false; }
   private get taille() { return (this.im?.k ?? 2.9) / 2.9 * .86; }
   private x(id: Nom) { return this.im!.x + PLACE[id] * this.im!.k; }
   /** `lui` : où est, au mur, celui que la lampe dessine près de la porte ; `sur` : sur la porte même. */
   update(dt: number, i: Image | null, lui: number | null, sur: boolean) {
-    const { dame, petit, chien } = this.p; if (!dame || !petit || !chien) return; this.vif = Math.max(0, Math.min(1, this.vif + (i ? dt / .5 : -dt / .25))); for (const q of [dame, petit, chien]) q.alpha = this.vif; if (this.vif <= 0) { this.partir(); return; } if (this.occupe) return;
+    const { dame, petit, chien } = this.p; if (!dame || !petit || !chien) return; this.vif = Math.max(0, Math.min(1, this.vif + (i ? dt / .5 : -dt / .25))); for (const q of [dame, petit, chien]) q.alpha = this.vif * this.reste; if (this.vif <= 0) { this.partir(); return; } if (this.occupe) return;
     if (i) { this.im = i; for (const [id, q] of Object.entries(this.p) as [Nom, Puppet][]) { q.x = this.x(id); q.z = i.z; q.scale = this.taille; } }
     // ils attendent quelqu'un ; dès qu'une ombre passe la porte, trois têtes se tournent
     const pres = lui !== null; for (const q of [dame, petit, chien]) if (pres) q.lookAt = { x: lui, z: i ? i.z + 40 : 80 }; else delete q.lookAt;
@@ -55,5 +55,5 @@ export class Famille {
     const { dame, petit, chien } = this.p; if (!dame || !petit || !chien) return; this.occupe = true; const s = this.taille;
     this.son('dog_whine', chien.x, .3); yield* va(chien, x - 34 * s, 'trotte'); joue(chien, 'debout'); yield* va(petit, x - 20 * s, 'court'); joue(petit, 'tend_main'); yield 3.2; joue(chien, 'gemit'); this.son('dog_whine', chien.x, .4, .9); joue(petit, 'baisse_tete'); joue(dame, 'detourne_visage'); yield 2.2;
   }
-  *effacer(s: number): Script { const l = Object.values(this.p) as Puppet[]; yield* pendant(s, k => { for (const q of l) q.alpha = 1 - k; }); this.partir(); this.occupe = false; }
+  *effacer(s: number): Script { yield* pendant(s, k => { this.reste = 1 - k; }); this.partir(); this.occupe = false; }
 }

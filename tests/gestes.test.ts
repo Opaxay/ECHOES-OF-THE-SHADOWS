@@ -1,7 +1,8 @@
 /** Les raccords du héros : ce que l'image montre entre deux états du jeu. Le jeu, lui, répond au même instant qu'avant, et un pied posé ne glisse pas. */
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Vec2 } from '../src/core/types';
-import { SPEED } from '../src/world/player';
+import { SPEED, resolveClip } from '../src/world/player';
 import { bodies, play } from './world.kit';
 
 const chars = bodies(), EST = { x: 1, y: 0 }, OUEST = { x: -1, y: 0 }, RIEN = { x: 0, y: 0 };
@@ -56,4 +57,18 @@ it('tomber à l\'eau : on le voit basculer, l\'eau éclate quand il la touche, p
   w.setSolidShadow('pont', true, pont, true); r.walkTo(300, 193); r.wait(.5); w.setSolidShadow('pont', false, pont, true); expect(r.until(() => w.hero.mode === 'plunge', 3)).toBe(true); expect(log).not.toContain('splash'); expect(w.player.visible).toBe(true);
   const { vus } = filme(o, .3); expect(vus).toHaveLength(1); expect(vus[0]).toMatch(/^tombe_l_/); expect(log).toContain('splash'); expect(w.player.visible).toBe(true); r.wait(.4); expect(w.player.visible).toBe(false); expect(w.heroFade).toBeGreaterThan(.9);
   r.wait(.6); expect(w.hero.mode).toBe('walk'); expect(w.player.visible).toBe(true);
+});
+
+it('tout geste que le jeu demande au héros est peint', () => {
+  const src = new URL('../src/', import.meta.url), manque = new Set<string>(), demande = (nom: string, ou: string, s = '') => { if (s.includes(` ${nom}: [`)) return; /* le lieu le compose lui-même */ const k = resolveClip(chars.hero, nom, 's', false); if (k.startsWith('idle') && !nom.startsWith('idle')) manque.add(`${nom} (${ou})`); };
+  for (const d of ['levels/', 'world/']) for (const f of readdirSync(new URL(d, src)).filter(q => q.endsWith('.ts'))) {
+    const s = readFileSync(new URL(d + f, src), 'utf8');
+    for (const m of s.matchAll(/hero\.play\('([a-z_]+)'/g)) demande(m[1]!, f); for (const m of s.matchAll(/hold: '([a-z_]+)'/g)) demande(m[1]!, f);
+    // `p` est le héros ou une marionnette : la dernière déclaration avant la ligne le dit
+    for (const m of s.matchAll(/([\w.]*\w)\.anim = ([^;]+);/g)) {
+      const v = m[1]!, qui = /^\w+$/.test(v) ? [...s.slice(0, m.index).matchAll(new RegExp(`(?:const |let |, |\\()${v}(?:: [\\w.]+)?(?: = ([^,;]+)|[,)])`, 'g'))].at(-1)?.[1] ?? '' : v;
+      if (qui.endsWith('player')) for (const n of m[2]!.matchAll(/'([a-z_]+)'/g)) demande(n[1]!, f, s);
+    }
+  }
+  expect([...manque]).toEqual([]);
 });

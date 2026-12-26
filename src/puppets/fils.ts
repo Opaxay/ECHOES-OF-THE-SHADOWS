@@ -7,7 +7,7 @@
  * `forme` : 0 la rame · 1 la rame et une lanterne dans la main libre · 2 les mains vides.
  */
 import type { PuppetPose } from '../core/types';
-import { atelier, bruit, lisse, mel, TAU, type Anim } from './pose';
+import { atelier, borne, bruit, courbe, lisse, mel, TAU, type Anim, type Mode } from './pose';
 import { chaussure, enveloppe, type Plume } from './plume';
 import type { Instant, Personnage } from './personnage';
 import { pas, vitesse } from './humain';
@@ -27,10 +27,35 @@ const base: PuppetPose = {
 const { cles } = atelier(base), OS = [8.4, 8.6] as const, RAME = 60.2;
 
 // ───────────────────────── JEU ─────────────────────────
+/** de face et vivant, il a les pieds écartés : on voit du jour entre ses bottes. Figé, il garde celles du tas. */
+const LARGE: PuppetPose = { f1x: 4.9, f2x: -4.9 };
+/** la rame reste plantée où elle est, quoi que fasse la main qui la tient */
+const rameDroite = (_: number, q: PuppetPose) => { q.rg = q.ry!; };
 /** de profil, la rame sur l'épaule, la pelle derrière lui */
 const epaule: PuppetPose = { fa: 0, rx: 8.6, ry: 32.6, rd: 0, rk: 1, ra: -66, rg: 12, lx: 1, ly: -16, ld: 0.6 };
 /** de profil, la rame portée à bout de bras, comme un seau */
 const portee: PuppetPose = { fa: 0, rx: 1.4, ry: 18.6, rd: 0, rk: 0.3, ra: 82, rg: 31, lx: 1, ly: -16, ld: 0.6 };
+/**
+ * Il quitte la barque par l'étrave, de profil. La rame passe la première, par-dessus le bord, et se plante dehors ; il s'y tient, monte sur le banc, enjambe, trouve le sol de la pointe, laisse venir son poids,
+ * ramène l'autre jambe une main sur l'étrave. Cotes en px depuis l'endroit où il se tenait : l'étrave est à 29 devant lui, haute de 18 ; le quai, 8 plus bas que le plancher.
+ */
+function quitteLeBord(): Anim {
+  const T = 5, QUAI = -8, c = (...l: (readonly [t: number, v: number, mode?: Mode])[]) => courbe(l, T), jeu = cles(T, false, [
+    [0, { fa: 0, air: 1, bust: 0, rk: 1, rd: 0, ld: 0.6, lo: 0.1, roll: 4 }], [1, { bust: 5 }], [1.7, { bust: 9, roll: 14 }], [2.3, { bust: 5, roll: 16 }], [2.85, { bust: 15, roll: 14 }], [3.35, { bust: 17, roll: 10 }], [3.9, { bust: 8, roll: 6 }], [4.4, { bust: 1, roll: -3 }], [T, { bust: 3, roll: 1 }],
+  ]).jeu;
+  const x = c([0, 0], [0.35, 0], [1.5, 15], [1.95, 16], [2.5, 22], [2.95, 34], [3.25, 39], [3.85, 43], [4.4, 44], [T, 44]), hanche = c([0, 23], [0.4, 22.4], [0.95, 25.6], [1.5, 27.8], [1.95, 27], [2.4, 28.4], [2.95, 16.4], [3.12, 13.6], [3.45, 15.4], [3.95, 13.8], [4.4, 15.4], [T, 15]), sol = c([2.3, 0], [3, QUAI]);
+  const u1 = c([0, 3], [0.8, 3], [1.15, 18], [2, 18], [2.3, 27], [2.55, 39], [2.95, 42]), v1 = c([0.8, 0], [1, 8], [1.15, 5], [2, 5], [2.28, 21], [2.55, 17], [2.95, QUAI, 'choc']), a1 = c([2, 0], [2.3, 6], [2.6, 16], [2.8, 26], [3.05, 0]);
+  const u2 = c([0, -3], [0.35, -3], [0.75, 9], [1.2, 9], [1.55, 14], [3.15, 14], [3.45, 22], [3.65, 33], [3.95, 46]), v2 = c([0.35, 0], [0.55, 2], [0.75, 0], [1.2, 0], [1.4, 7], [1.55, 5], [3.15, 5], [3.42, 18], [3.62, 16], [3.95, QUAI, 'choc']), a2 = c([2.7, 0], [3.1, 34], [3.45, 46], [3.8, -8], [4, 0]);
+  // la rame : son pied, puis la main ; plantée, elle bascule autour de son pied
+  const ru = c([0, 6], [0.6, 9], [1.1, 27], [1.4, 44], [1.65, 51], [4.15, 51], [4.6, 53], [T, 53]), rv = c([0, 3], [0.6, 8], [1.05, 22], [1.35, 14], [1.65, QUAI, 'choc'], [4.15, QUAI], [4.6, -3], [T, -3]), mu = c([0, 7], [0.6, 11], [1.1, 22], [1.65, 30], [2.45, 38], [3.2, 48], [3.9, 53], [T, 53]), mv = c([0, 31], [0.6, 33], [1.1, 37], [1.65, 36], [2.5, 40], [3, 27], [3.9, 23], [T, 23]);
+  const appui = c([2.6, 0], [2.95, 1], [3.55, 1], [3.95, 0]), balance = c([0, 1], [1.4, -3], [2.3, -7], [2.8, -4], [3.9, -3], [T, 0.5]);
+  return { duree: T, boucle: false, fondu: 0.6, avance: x, hausse: sol, evts: [{ t: 1.65, nom: 'rame' }, { t: 2.95, nom: 'pied' }, { t: 3.95, nom: 'pied' }], jeu: (t, q) => {
+    jeu(t, q); const X = x(t), Z = sol(t), H = hanche(t) - Z, w = lisse(0, 1, appui(t)), m = p(mu(t), mv(t)), f = p(ru(t), rv(t));
+    q.by = H; q.f1x = u1(t) - X; q.f1y = v1(t) - Z; q.f1a = a1(t); q.f2x = u2(t) - X; q.f2y = v2(t) - Z; q.f2a = a2(t);
+    q.rx = m.u - X; q.ry = m.v - Z; q.ra = angle(f, m); q.rg = Math.hypot(m.u - f.u, m.v - f.v);
+    const ep = dans(p(0, H), q.bust!, -0.8, 12.4), bal = balance(t); q.lx = mel(bal, 29 - X - ep.u, w); q.ly = mel(-Math.sqrt(Math.max(60, 256 - bal * bal)), 19 - Z - ep.v, w);
+  } };
+}
 const marcher = (duree: number, demi: number, o: PuppetPose, plus: (q: PuppetPose, s: number, c: number) => void): Anim => ({ duree, boucle: true, fondu: 0.6, vitesse: vitesse(demi, 0.62, duree), jeu: (t, q) => {
   const f = t / duree, s = Math.sin(f * TAU), c = Math.cos(f * TAU * 2 - 0.5); Object.assign(q, o, { by: 24.4, bust: 3, air: 1, lx: 1 - 5.4 * s, ly: -15.8 + 0.6 * Math.abs(s) }); plus(q, s, c); pas(f, q, demi, 2.4, { bob: 1.2 });
 } });
@@ -38,20 +63,29 @@ const marcher = (duree: number, demi: number, o: PuppetPose, plus: (q: PuppetPos
 const anims: Record<string, Anim> = {
   // Rien. Pas même un souffle.
   fige: cles(4, true, [[0, {}]], { fondu: 0.7 }),
-  // Les épaules, d'abord. Puis le poids qui passe d'une jambe sur l'autre, comme quelqu'un qui est là depuis longtemps.
-  respire: cles(7, true, [
-    [0, { air: 1 }], [1.2, { ep: 0 }], [2.4, { ep: 0.8, ty: 0.4 }], [3.4, { ep: 0, ty: 0 }], [3.6, { bx: 0, roll: 0 }], [4.6, { bx: 0.9, bust: 1.4, roll: 3, yaw: 0 }], [5.4, { yaw: -0.4 }], [6.2, { yaw: -0.4, bx: 0.8 }],
-  ], { fondu: 1.2 }),
-  // Le salut du soir. Une fois, deux fois ; la seconde plus haut, et il attend qu'on réponde.
-  leve_bras_deux: cles(7, false, [
+  // Les épaules, d'abord. Puis le poids qui passe d'une jambe sur l'autre, la rame qu'on reprend en main, et la tête qui cherche : quelqu'un qui est là depuis longtemps.
+  respire: cles(9, true, [
+    [0, { air: 1, ...LARGE }], [1, { ep: 0 }], [2.1, { ep: 1.2, ty: 0.5 }], [3.2, { ep: 0, ty: 0 }], [3, { bx: 0, bust: 0, roll: 0, yaw: 0 }], [4.2, { bx: 1.8, bust: -1.6, roll: 3, by: 22.6 }], [4.6, { yaw: -0.3 }], [5.4, { yaw: -0.9, tx: -0.7, roll: 1, lx: -2.6 }], [6.3, { yaw: -0.9, tx: -0.7, bx: 1.6, bust: -1.4, by: 22.6, lx: -4 }],
+    [5.6, { ry: 32, rd: 2.6 }], [6.4, { ry: 34.4, rd: 3.4 }], [7.2, { ry: 32.6, yaw: 0.4, tx: 0.4, roll: 4 }], [8.1, { yaw: 0.3, bx: -0.6, bust: 0.8, by: 23, lx: -2.8 }],
+  ], { fondu: 1.2, plus: rameDroite }),
+  // Le salut du soir. Une fois, deux fois ; la seconde plus haut, et il attend qu'on réponde. Le bras fatigue, descend sans qu'il y pense, et remonte ; la tête cherche.
+  leve_bras_deux: cles(10, false, [
     [0, { air: 1 }], [0.3, { by: 22.2, lx: -4, ly: -15, ld: 0.3, bust: 1.5 }], [0.95, { lx: -12.4, ly: 10.4, ld: -0.25, by: 23.8, bust: 2.4, yaw: -0.5, roll: -4, lo: 0.6 }, 'choc'], [1.25, { lx: -12, ly: 9.6 }], [1.75, { lx: -13, ly: -3, ld: -0.4, bust: 0.6 }], [1.88, { lx: -13, ly: -3 }],
-    [2.45, { lx: -11.6, ly: 12, ld: -0.2, bust: 3.4, by: 24, roll: -7 }], [3.1, { lx: -12, ly: 11 }], [4.6, { lx: -11.4, ly: 11.4, bust: 3, yaw: -0.6 }], [5.8, { lx: -12.2, ly: 10.6, yaw: -0.45 }], [7, { lx: -12, ly: 11, bust: 3, by: 23.8, yaw: -0.5, roll: -6, ld: -0.2, lo: 0.6 }],
+    [2.45, { lx: -11.6, ly: 12, ld: -0.2, bust: 3.4, by: 24, roll: -7 }], [3.1, { lx: -12, ly: 11 }], [0.3, LARGE], [3.1, { yaw: -0.5, roll: -6, bust: 3.4, by: 23.8, bx: 0, tx: 0, ld: -0.2 }], [4.4, { bx: -0.9, yaw: -0.9, tx: -0.6 }],
+    [5.6, { lx: -13.8, ly: 5.2, ld: -0.3, bust: 1.6, roll: -2 }], [6.3, { lx: -14, ly: 4.4, by: 23.2 }], [6.9, { lx: -11.6, ly: 11.8, bust: 4, by: 24, roll: -7, ld: -0.2 }, 'choc'], [7.6, { yaw: -0.2, tx: 0.3, bx: 0.6 }], [8.6, { lx: -12.2, ly: 9.8, yaw: -0.3, bust: 2.8 }],
+    [10, { lx: -12, ly: 11, bust: 3.4, by: 23.8, bx: 0, tx: 0, yaw: -0.5, roll: -6, ld: -0.2, lo: 0.6 }],
   ], { reprise: 3.1, fondu: 0.4, evts: [{ t: 0.85, nom: 'leve' }, { t: 2.35, nom: 'leve' }] }),
   // On n'entre pas chez sa mère le chapeau sur la tête. Sans lui, il a dix ans de moins.
   ote_chapeau: cles(5, false, [
     [0, { air: 1 }], [0.3, { by: 22.6, ly: -14, ld: 0 }], [0.95, { lx: -3.6, ly: 11.2, ld: -1, lo: 0, roll: 5, yaw: -0.2 }], [1.25, { ch: 0, lx: -3.4, ly: 11.6, roll: 6 }], [1.3, { ch: 0 }], [1.55, { ch: 1, cha: 0, lx: -5.4, ly: 14.4, ty: 0.3 }], [2.1, { lx: -7, ly: 6, cha: -24, roll: 0 }],
     [2.55, { lx: -8.6, ly: -7, ld: 0 }], [3, { lx: -5.4, ly: -14, ld: 0.4, cha: -84, ty: 0 }], [3.5, { bust: 3, roll: 9, ty: -1.4, tx: 0.8 }], [5, { ch: 1, lx: -5.4, ly: -14.4, cha: -82, roll: 8, ty: -1.3, tx: 0.8, bust: 2.6, ld: 0.4 }],
   ], { evts: [{ t: 1.3, nom: 'chapeau' }] }),
+  // On le remet pour sortir. Une main sur le bord, et il relève la tête.
+  se_recoiffe: cles(2.3, false, [
+    [0, { air: 1, ch: 1, lx: -5.4, ly: -14.4, cha: -82, roll: 8, ty: -1.3, tx: 0.8, bust: 2.6, ld: 0.4, ...LARGE }], [0.35, { ch: 1, ly: -14.8, by: 22.7 }], [0.7, { lx: -8.6, ly: -5, cha: -60, ld: 0, roll: 3, ty: 0, tx: 0, bust: 0, by: 23.2 }], [1.05, { lx: -7, ly: 7, cha: -20, ld: -1 }], [1.35, { ch: 1, lx: -5, ly: 14.2, cha: 2 }],
+    [1.6, { ch: 0, lx: -3.6, ly: 11.4, cha: 0, roll: 5, ty: -0.6 }], [1.85, { lx: -3.6, ly: 11.2, ty: 0, ld: -1, yaw: 0 }], [2.3, { ch: 0, lx: -3, ly: -15.6, ld: 0.4, roll: 0, yaw: -0.4 }],
+  ], { fondu: 0.5, evts: [{ t: 1.6, nom: 'chapeau' }] }),
+  quitte_le_bord: quitteLeBord(),
   marche: marcher(1.16, 7.2, portee, (q, s, c) => { q.ry = 18.8 + 0.7 * c; q.ra = 82 + 1.6 * s; q.roll = 1.5 * c; }),
   // La rame ploie un peu à chaque pas, l'épaule la suit.
   rame_sur_epaule: marcher(1.24, 7, epaule, (q, s, c) => { q.ry = 32.4 + 0.8 * c; q.rx = 8.6 + 0.3 * s; q.ra = -66 + 1.8 * Math.cos(Math.asin(s) * 2 - 1.4); q.bust = 5; q.roll = 4 + 1.5 * c; }),
@@ -68,6 +102,9 @@ interface Fils {
   el: P; er: P; cl: P; cr: P; ml: P; mr: P; al: number; ar: number; ge1: P; ge2: P; ch1: P; ch2: P; f1: number; f2: number; pied: P; tete: number; ourlet: number; pend: P[]; seule: boolean;
 }
 
+/** Parti de profil, il n'a pas à croiser les bras pour être de face : la rame et la lanterne restent chacune dans leur main. */
+const deProfil = new WeakSet<object>();
+
 export const fils: Personnage<Fils> = {
   base, anims, hauteur: 55, tremble: { lx: 0, ly: 0 }, // figé, il l'est : le vivant est dans chaque geste
   liens: { ourlet: { n: 1, l: 15, a: 180, suit: 0.6, hz: 1.6, z: 0.42 }, lampe: { n: 1, l: 13, a: 180, suit: 0, hz: 1.1, z: 0.14 } },
@@ -76,7 +113,7 @@ export const fils: Personnage<Fils> = {
     q.yaw = mel(q.yaw!, Math.max(-1, Math.min(1, du / 40)), k); q.roll = mel(q.roll!, pique * mel(0.7, 0.3 * Math.sign(du), q.fa!), k * 0.8);
   },
   poser(i) {
-    const { q, dt, du, dv, c, t } = i, sg = q.sg!, sn = sg < 0 ? -1 : 1, cf = q.cr!, fa = Math.max(lisse(0, 1, q.fa!), 1 - Math.abs(sg)), vie = q.air!, souffle = (i.air - 0.5) * vie, derive = (s: number, a: number) => bruit(t * 0.45, s) * a * vie;
+    const { q, dt, du, dv, c, t } = i, sg = q.sg!, sn = sg < 0 ? -1 : 1, cf = deProfil.has(c) ? 1 : q.cr!, fa = Math.max(lisse(0, 1, q.fa!), 1 - Math.abs(sg)), vie = q.air!, souffle = (i.air - 0.5) * vie, derive = (s: number, a: number) => bruit(t * 0.45, s) * a * vie;
     const B = p(q.bx! + derive(3, 0.3), q.by!), a = q.bust! + souffle * mel(-1.4 * sn, 0, fa), b = (x: number, y: number) => dans(B, a, x, y);
     const haut = 12.4 + q.ep! + souffle * 1.1, el = b(mel(-0.8 * sn, -8 * cf, fa), haut), er = b(mel(0.8 * sn, 8 * cf, fa), haut);
     const O = va(b(0, 17.6 + souffle * 0.7), p(q.tx! + mel(1.2 * sn, 0, fa), q.ty!)), h = (x: number, y: number) => dans(O, q.roll! + derive(5, 1), x, y);
@@ -92,8 +129,8 @@ export const fils: Personnage<Fils> = {
       pied: va(tient, p(dir(q.ra!).u * sg, dir(q.ra!).v), -q.rg!), tete: rc, ourlet: c.ourlet!.pts[1]!.u - b(0, -15).u, pend: c.lampe!.pts, seule: sans,
     };
   },
-  // il passe par sa vue de face, puis repart de l'autre côté
-  volte: { angles: [], cotes: ['bx', 'bust', 'tx', 'roll', 'yaw', 'lx', 'ld', 'la', 'rx', 'rd', 'rk', 'cha', 'sg', 'cr'], chaines: ['ourlet', 'lampe'], duree: 0.56, plus: (u, q) => { if (u < 1) q.cr = -1; } },
+  // il passe par sa vue de face, puis repart de l'autre côté ; de face, ses bras se croisent en route : rame et lanterne ont changé de main quand il y est
+  volte: { angles: [], cotes: ['bx', 'bust', 'tx', 'roll', 'yaw', 'lx', 'ld', 'la', 'rx', 'rd', 'rk', 'cha', 'sg', 'cr'], chaines: ['ourlet', 'lampe'], duree: 0.56, bord: (c, s) => { if ((s as Fils).fa < 0.5) deProfil.add(c); else deProfil.delete(c); }, plus: (u, q) => { if (u < 1) q.cr = mel(-1, 1, lisse(0.4, 1, u)); } },
   tete: s => s.h(0, 4), oeil: s => { const u = mel(2.6 * s.sn, s.yaw * 1.6, s.fa); return s.fa > 0.5 ? [s.h(u - 1.5, 3.4), s.h(u + 1.5, 3.4)] : [s.h(2.4 * s.sn, 3.6)]; },
   flamme: (s, i) => (i.forme ?? 0) === 1 && i.q.ch! < 0.02 ? { o: va(s.pend[1]!, p(0, 3.4)), v: 1 } : null,
   articulations: s => [s.b(0, 0), s.b(0, 5), s.b(0, 14), s.h(0, 4), s.h(4, 3), s.cl, s.ml, s.cr, s.mr, s.ge1, s.ch1, s.ge2, s.ch2],
@@ -103,7 +140,7 @@ export const fils: Personnage<Fils> = {
     if (de || i.q.rx! * s.sn < -4) { rame(); }
     if (!de) manche(pl, s, 1, 0);
     for (const [g, c, f, x] of [[s.ge2, s.ch2, s.f2, -3 * s.cf], [s.ge1, s.ch1, s.f1, 3 * s.cf]] as const) {
-      const e = b(mel(0, x, fa), 0); pl.membre(e, 3.2, g, 2.8); pl.membre(g, 2.7, va(c, p(0, 1.4)), 2.4); botte(pl, c, f, fa, s.sn);
+      const e = b(mel(0, x, fa), 0); pl.membre(e, 3.2, g, 2.8); pl.membre(g, 2.7, va(c, p(0, 1.4)), 2.4); botte(pl, c, f, fa, s.sn, borne(i.q.air!));
     }
     // le ciré : de face les cotes du tas, de profil un pan qui suit les genoux
     const l = (y: number, f: number, av: number, ar: number, sens: 1 | -1) => b(sens * mel(sens * s.sn > 0 ? av : ar, f, fa), y), pan = s.ourlet * 0.9, ou = (x: number) => { const o = b(x, -15); return p(o.u + pan, Math.max(4, o.v)); };
@@ -140,8 +177,8 @@ function coiffe(pl: Plume, s: Fils) {
   for (let k = 0; k <= n; k++) { const x = -10.5 + 21 * k / n, y = 6.8 - (x / 10.6) ** 2 * 1.6, e = 1.9 - Math.abs(x) * 0.07; haut.push(c(x - 0.1, y + e)); bas.unshift(c(x - 0.1, y - e)); }
   pl.plein([...haut, ...bas]); pl.plein([w(-4.9, 5.6), w(-4.3, 12.4), w(-3.3, 12.5), w(-3.3, 13.6), w(3.3, 13.6), w(3.3, 12.5), w(4.3, 12.4), w(4.9, 5.6)]);
 }
-/** de face deux bottes jointes, de profil un pied qui déroule */
-function botte(pl: Plume, c: P, a: number, fa: number, sn: number) {
+/** de face deux bottes, celles du tas ou les siennes (`vie`), de profil un pied qui déroule */
+function botte(pl: Plume, c: P, a: number, fa: number, sn: number, vie: number) {
   if (fa < 0.5) { chaussure(pl, c, a, 5, sn); return; }
-  const y = c.v - 2; pl.plein([p(c.u - 3.3, y), p(c.u + 3.3, y), p(c.u + 3.3, y + 3), p(c.u + 2.9, y + 9), p(c.u - 2.9, y + 9), p(c.u - 3.3, y + 3)]);
+  const y = c.v - 2, t = mel(2.9, 2.2, vie); pl.plein([p(c.u - 3.3, y), p(c.u + 3.3, y), p(c.u + 3.3, y + 3), p(c.u + t, y + mel(3, 4.4, vie)), p(c.u + t, y + 9), p(c.u - t, y + 9), p(c.u - t, y + mel(3, 4.4, vie)), p(c.u - 3.3, y + 3)]);
 }

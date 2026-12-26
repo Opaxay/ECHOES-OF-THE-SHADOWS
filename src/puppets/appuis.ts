@@ -30,3 +30,5 @@ export function tenir(q: PuppetPose, i: Instant) {
 }
 /** Il se retourne : les mêmes pieds, au même endroit, vus de l'autre bord. */
 export function retourner(c: object) { for (const a of suivis.get(c) ?? []) { a.u = -a.u; a.de = -a.de; } }
+/** Ses pieds ne portent plus : le geste les mène, et on reprendra d'où il les aura laissés. */
+export function lacher(c: object) { suivis.delete(c); }

@@ -17,13 +17,14 @@ const BARREAUX: Rect = { x: G.ladder.x - G.ladder.half, y: 0, w: G.ladder.half *
 const CADRE: Rect = { x: BARREAUX.x - 44, y: 0, w: BARREAUX.w + 88, h: G.ladder.z0 + 8 };
 /** Écart admis au raccord, px au mur : la projection agrandit presque trois fois ce que fait la main. */
 const RACCORD = 21;
-const GALERIE: Rect = { x: G.gallery.x - G.gallery.half, y: 180, w: G.gallery.half * 2, h: MUR - 180 };
+/** peu profonde : plus au fond, sa tête passerait derrière la clef de l'arche */
+const GALERIE: Rect = { x: G.gallery.x - G.gallery.half, y: 190, w: G.gallery.half * 2, h: MUR - 190 };
 /** Rien d'autre ne se ramasse ici : chacun sert, dans ce lieu ou plus loin, et le sac les contient tous. */
 const OBJETS = ['balle', 'chaise', 'manteau', 'cerfvolant'] as const;
 const GARDES: readonly string[] = ['manteau', 'cerfvolant'];
 const POSE: Partial<Record<(typeof OBJETS)[number], [yaw: number, flip: 0 | 1 | 2]>> = { chaise: [9, 0], manteau: [0, 2], cerfvolant: [0, 2] };
-/** dans le passage : le noir commence à le prendre, sa lanterne n'éclaire plus que le passage, il n'en reste rien */
-const SEUIL = 180, LINTEAU = 168, NOIR = 154;
+/** dans le passage : à l'image il ne monte pas plus haut que `NOIR`, la tête 4 px sous la clef de l'arche ; il marche à `LENT` px/s, et le noir met `PERDU` s à le prendre */
+const NOIR = 183, LENT = 16, PERDU = 2;
 /** ce que le monde sait du héros : de quoi le repeindre nous-mêmes */
 interface Coeur { hero: { clip: string; frame: number; legs: { heading: number; cycle: number; at: Vec2; flip: boolean }[] }; chars?: { hero: Record<string, { frames: Frame[] }> } | null }
 const serre = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -158,24 +159,25 @@ export default function puits(): Level {
 
   // ───── partir ─────
   /** Le héros, peint par nous, plus ou moins mangé par le noir : le monde, lui, le devinerait en trame à travers la pierre. */
-  function silhouette(l: DrawSprite[], jour: number) {
-    const p = w.player, { hero: h, chars } = w as unknown as Coeur, c = chars?.hero, tint: [number, number, number] = [jour, jour, jour]; w.extraSprites = w.extraSprites.filter(q => !l.includes(q)); l.length = 0; if (c) p.visible = false; if (!c || !jour) return;
-    for (const j of h.legs) { const f = c[`leg_${j.heading}`]?.frames, n = f?.length ?? 1; if (f) l.push({ frame: f[(Math.round(j.cycle * n) % n + n) % n]!, ...j.at, z: p.z, flipX: j.flip, tint }); }
-    const f = c[h.clip]?.frames[Math.max(0, h.frame)]; if (f) l.push({ frame: f, x: Math.round(p.pos.x), y: Math.round(p.pos.y), z: p.z, tint }); w.extraSprites.push(...l);
+  function silhouette(l: DrawSprite[], jour: number, alpha: number, dy = 0) {
+    const p = w.player, { hero: h, chars } = w as unknown as Coeur, c = chars?.hero, tint: [number, number, number] = [jour, jour, jour]; w.extraSprites = w.extraSprites.filter(q => !l.includes(q)); l.length = 0; if (c) p.visible = false; if (!c || !alpha) return;
+    for (const j of h.legs) { const f = c[`leg_${j.heading}`]?.frames, n = f?.length ?? 1; if (f) l.push({ frame: f[(Math.round(j.cycle * n) % n + n) % n]!, x: j.at.x, y: j.at.y + dy, z: p.z, flipX: j.flip, tint, alpha }); }
+    const f = c[h.clip]?.frames[Math.max(0, h.frame)]; if (f) l.push({ frame: f, x: Math.round(p.pos.x), y: Math.round(p.pos.y + dy), z: p.z, tint, alpha }); w.extraSprites.push(...l);
   }
   /** Ce qu'on laisse derrière soi, vu d'en haut. */
   function* adieu(): Script {
     const p = w.player, prise = p.bag.includes('balle'), bougie = w.braziers[0]!.lit, y0 = p.pos.y, x0 = p.pos.x;
-    // il s'enfonce, et le noir le prend peu à peu ; sa lueur reste un moment sur les pierres, puis s'éloigne avec lui
-    p.frozen = true; p.vel = { x: 0, y: 0 }; p.facing = 'n'; p.anim = 'walk'; if (prise || !bougie) chien.resterSeul(); w.setPlatform('galerie', true, { ...GALERIE, y: NOIR - 1, h: MUR - NOIR + 1 }, G.gallery.z);
-    const peint: DrawSprite[] = []; let lueur: Light | null = null, force = 0, pas = 0;
-    for (let y = y0, t = 0; t < 1.6; yield 0) {
-      y = Math.max(NOIR, y - 27 * PAS); p.pos = { x: x0 + (G.ladder.x - x0) * serre((y0 - y) / 18, 0, 1), y }; silhouette(peint, y > NOIR ? serre((y - NOIR - 1) / (SEUIL - NOIR), 0, 1) : 0);
-      if (pas < 5 && t + (y0 - y) / 27 > .2 + pas * .4) { w.audio.sfx('step_stone', { x: p.pos.x, y: MUR, gain: .75 * .68 ** pas, rate: pas % 2 ? .94 : 1 }); pas++; }
-      if (y < LINTEAU && !lueur) { const l = w.allLights().find(q => q.id === 'lanterne'); if (l) { lueur = { ...structuredClone(l), id: 'lueur', castsShadow: false }; force = l.intensity; w.lights.push(lueur); } w.lantern.lit = false; }
-      if (lueur || y <= NOIR) t += PAS; if (lueur) { const k = serre(t / 1.6, 0, 1); lueur.intensity = force * serre(t / .14, 0, 1) * (1 - k) ** 1.6; lueur.pos.x += (G.ladder.x - lueur.pos.x) * .02; }
+    // il s'enfonce : de plus en plus loin, il avance de moins en moins à l'image, et sa lueur baisse avec lui
+    p.frozen = true; p.vel = { x: 0, y: 0 }; p.facing = 'n'; p.anim = 'walk'; if (prise || !bougie) chien.resterSeul(); w.setPlatform('galerie', true, { ...GALERIE, y: y0 - LENT * PERDU - 1, h: MUR - y0 + LENT * PERDU + 1 }, G.gallery.z);
+    const peint: DrawSprite[] = [], haut = (y0 - NOIR) / .98, main = { x: 0, y: 0 }; let lueur: Light | null = null, force = 0, pas = 0;
+    for (let t = 0; t < PERDU; t += PAS, yield 0) {
+      const k = t / PERDU, loin = LENT * t, dy = loin - haut * (1 - Math.exp(-loin / haut)); p.pos = { x: x0 + (G.ladder.x - x0) * k, y: y0 - loin };
+      silhouette(peint, 1 - .82 * serre(k / .66, 0, 1), serre((.73 - k) * 20, 0, 1), dy); // il s'efface avant sa lueur : sans elle, un liseré le cernerait
+      if (t > .2 + pas * .4) { w.audio.sfx('step_stone', { x: p.pos.x, y: MUR, gain: .75 * .68 ** pas, rate: pas % 2 ? .94 : 1 }); pas++; }
+      if (!lueur) { const l = w.allLights().find(q => q.id === 'lanterne'); if (l) { lueur = { ...structuredClone(l), id: 'lueur', castsShadow: false }; force = l.intensity; Object.assign(main, { x: l.pos.x - p.pos.x, y: l.pos.y - p.pos.y }); w.lights.push(lueur); } w.lantern.lit = false; }
+      if (lueur) { lueur.intensity = force * serre(t / .14, 0, 1) * (1 - k ** 1.6); lueur.pos = { ...lueur.pos, x: p.pos.x + main.x, y: p.pos.y + main.y + dy }; }
     }
-    p.anim = null; w.lantern.lit = false; w.lights = w.lights.filter(l => l !== lueur); silhouette(peint, 0); yield .4;
+    p.anim = null; w.lights = w.lights.filter(l => l !== lueur); silhouette(peint, 0, 0); yield .4;
     // la flamme partie, il ne reste que ce qu'on lui a laissé
     const joue = !prise && bougie && chien.joue; jouer('silence', 1.5); yield* pendant(2.2, () => { w.camera.focus = { x: chien.p.x + (joue ? 20 : 0), y: 178 }; });
     w.flags.puits_chien = joue ? 1 : prise ? -1 : 0;
@@ -185,7 +187,7 @@ export default function puits(): Level {
   function sortie(dt: number) {
     const p = w.player; if (partir || p.z < G.gallery.z - 1 || p.frozen) { nord = 0; return; }
     // on n'y entre pas en finissant de grimper : il faut le vouloir
-    nord = p.pos.y < GALERIE.y + 3 && w.input.move.y < -.4 ? nord + dt : 0; if (nord < .35) return; nord = 0;
+    nord = p.pos.y < GALERIE.y + 3 && w.input.move.y < -.4 ? nord + dt : 0; if (nord < .5) return; nord = 0;
     if (p.hasLantern && w.lantern.lit) { partir = true; w.run(adieu()); return; }
     // sans flamme, ce noir-là ne se traverse pas
     w.run((function* (): Script {
