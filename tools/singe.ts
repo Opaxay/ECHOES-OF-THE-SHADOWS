@@ -196,6 +196,8 @@ export const SOLUTION: Record<string, Aide> = {
   },
   lampes: (r, w, input, libre) => {
     r.stow(); const coin = () => w.checkpointId === 'coin', lampe = () => { if (!w.flags.lampes_notre) { r.walkTo(322, 340, { near: 6, seconds: 20 }); r.wait(.2); r.tap('lantern'); libre(); } else if (!w.lantern.carried) r.takeLantern(); };
+    // parmi les gardiens, son plan de marche ne voit pas d'issue, mais on passe entre eux en poussant : vers l'ouest, au hasard
+    if (!coin() && w.flags.souffrant !== 1) { let g = 7; for (let k = 0; k < 160 && w.player.pos.y > 318 && w.player.pos.x > 735; k++) { g = g * 16807 % 2147483647; const a = Math.PI + (g / 2147483647 - .5) * 4.6; input.injectMove({ x: Math.cos(a), y: Math.sin(a) }); r.wait(.2); } input.injectMove({ x: 0, y: 0 }); }
     if (!coin() && w.flags.souffrant !== 1) { if (w.player.z > 0) { input.injectMove({ x: 0, y: 1 }); r.until(() => w.player.z === 0 || w.player.frozen, 6); input.injectMove({ x: 0, y: 0 }); libre(); } lampe(); r.walkTo(724, 342, { near: 6, seconds: 24 }); r.walkTo(724, 286, { near: 6 }); r.walkTo(842, 236, { near: 6 }); r.press('veil', true); r.until(() => w.flags.souffrant === 1, 40); r.press('veil', false); libre(); }
     if (!coin() && w.flags.souffrant === 1) { r.wait(22); r.walkTo(860, 344, { near: 6, seconds: 16 }); lampe(); r.walkTo(66, 350, { seconds: 24 }); r.until(coin, 10); libre(); }
     if (coin()) { r.wait(2); if (!w.lantern.carried) r.takeLantern(); r.use('flaque'); libre(); }

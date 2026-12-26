@@ -58,8 +58,12 @@ const teinte = (ici: boolean, bord: boolean): Point | null => (ici ? { c: [9, 6,
 export const OMBRES: readonly DrawSprite[] = CORDES.map((c, i) => {
   const { bas, h, noir } = bois(i); return { frame: image(LARGE * 2 + 5, h, (x, z) => { const u = x - LARGE - 2; return teinte(noir(u, z), noir(u - 1, z) || noir(u + 1, z)); }), x: Math.round(c.axe), y: c.y + 2, z: bas, alpha: 0 };
 });
-/** La dernière, trop courte : elle bascule sur son montant gauche et se couche au pied du drap. Même ancre que l'image debout. */
-export const BASCULE: readonly Frame[] = Array.from({ length: 7 }, (_, n) => {
-  const { h, noir } = bois(2), g = h + 6, a = (n + 1) / 7 * 1.5, c = Math.cos(a), s = Math.sin(a), ici = (X: number, z: number) => noir(X * c + z * s - LARGE, -X * s + z * c);
-  return image(g + LARGE * 2 + 4, h + 10, (x, z) => { const X = x - g; return teinte(ici(X, z), ici(X - 1, z) || ici(X + 1, z)); }, g + LARGE);
-});
+/** L'angle couché, en crans : assez fins pour que rien ne saute. */
+export const COUCHE = 45;
+const penchees = new Map<number, Frame>();
+/** La dernière, trop courte, penchée de `cran` (0..COUCHE) sur son montant gauche. Même ancre que l'image debout. */
+export function penchee(cran: number): Frame {
+  let f = penchees.get(cran); if (f) return f;
+  const { h, noir } = bois(2), g = h + 6, a = cran / COUCHE * 1.5, c = Math.cos(a), s = Math.sin(a), ici = (X: number, z: number) => noir(X * c + z * s - LARGE, -X * s + z * c);
+  penchees.set(cran, f = image(g + LARGE * 2 + 4, h + 10, (x, z) => { const X = x - g; return teinte(ici(X, z), ici(X - 1, z) || ici(X + 1, z)); }, g + LARGE)); return f;
+}

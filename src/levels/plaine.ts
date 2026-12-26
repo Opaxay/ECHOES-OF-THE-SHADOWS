@@ -11,7 +11,7 @@
  * LES GENS. Des silhouettes noires, sans dos ni visage. Celui qu'on peut appeler porte UNE chose en couleur ; personne d'autre n'en porte. Retourné, il a des yeux. (Corps : plaine.corps.ts)
  */
 import type { Ambience, RGB, Vec2, Vec3 } from '../core/types';
-import type { World } from './api';
+import type { Script, World } from './api';
 
 /** Largeur de l'ombre pour une hauteur de 1 : sin / cos de la hauteur du soleil (sunDir.z = .36). */
 export const HAUT = .36, ALLONGE = 2.58;
@@ -29,6 +29,15 @@ export function ombre(f: Foyer, x: number, y: number, h: number, profil: readonl
   return [...profil.map(([k, g]) => a(k, -g)), ...[...profil].reverse().map(([k, , r]) => a(k, r))];
 }
 
+/**
+ * Il passe la crête et continue, pendant que la lumière prend l'image : jamais un pas sur place contre le bord. Le lieu s'arrête là, ses murs aussi ; le héros marche de ce qu'il avance (Hero).
+ * `s` : durée, s ; `x` : vers où il s'aligne ; `v` : px/s dans la montée.
+ */
+export function* parDessus(w: World, s: number, x: number, v = 26): Script {
+  const p = w.player, murs = w.room.solids.splice(0), v0 = Math.max(v, Math.min(70, -p.vel.y)); p.facing = 'n'; p.vel = { x: 0, y: 0 }; yield 0;
+  for (let t = 0; t < s; t += 1 / 60) { p.pos.y -= (v + (v0 - v) * Math.exp(-t / .18)) / 60; p.pos.x += Math.max(-.2, Math.min(.2, (x - p.pos.x) * .04)); yield 0; }
+  w.room.solids.push(...murs);
+}
 /** Ceux qu'on a aidés, et qui voyagent dans notre ombre : une taille par personne. Craint, on marche seul. */
 export function equipage(w: World): number[] {
   const f = w.flags, l: number[] = []; if (w.grace < -.15) return l;

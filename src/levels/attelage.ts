@@ -8,10 +8,10 @@ import type { Attelage, Level, Script, World } from './api';
 import { corde, ECRASES, jour, LAMES, LEVIER } from './attelage.dessins';
 import { corpsDe, DEBOUT, File, SALUT } from './attelage.file';
 import { Gardes } from './attelage.gardes';
-import { imageMasse } from './attelage.masse';
+import { imageMasse, imageRoue, ROUES } from './attelage.masse';
 import { AIGUILLE, arret, ARRETS, ATTELAGE, BANDE, BUTE, CHEVET, CLOCHE, CORPS, COULOIR, CRANS, crete, FILE, FOYER, grosseur, LONGE, masse, MAT, ombreFile, PAS, PASSAGE, petit, POSTE, queue, suivant, TRANCHES, TRAVERSE, VIEUX } from './attelage.room';
 import { Sortie } from './attelage.sortie';
-import { air, equipage, soleil, versSoleil } from './plaine';
+import { air, equipage, parDessus, soleil, versSoleil } from './plaine';
 import { Clochette } from './plaine.cloche';
 import { pendant } from './seuil.echos';
 import { aPortee } from './bloque';
@@ -29,7 +29,7 @@ const borne = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lisse = 
 
 export default function attelage(): Level {
   const bande = { ...ATTELAGE.frames![0]!, bounds: { ...ATTELAGE.frames![0]!.bounds! } }, room = { ...ATTELAGE, art: { ...ATTELAGE.art, layers: ATTELAGE.art.layers!.map(l => ({ ...l })) }, solids: [...ATTELAGE.solids], spawn: { ...ATTELAGE.spawn }, frames: [bande, ...ATTELAGE.frames!.slice(1)] }, rang = room.art.layers[2]!;
-  let w!: World, m!: Attelage, file!: File, gardes!: Gardes, sortie!: Sortie, cloche!: Clochette, sprite!: DrawSprite, levier!: DrawSprite, lames!: DrawSprite, place!: DrawSprite, vides: DrawSprite[] = [], choses: DrawSprite[] = [], corps!: DrawSprite, sienne!: DrawSprite, vieux: Record<'gisant' | 'part' | 'roule' | 'debout', readonly Frame[]>;
+  let w!: World, m!: Attelage, file!: File, gardes!: Gardes, sortie!: Sortie, cloche!: Clochette, sprite!: DrawSprite, roues: DrawSprite[] = [], levier!: DrawSprite, lames!: DrawSprite, place!: DrawSprite, vides: DrawSprite[] = [], choses: DrawSprite[] = [], corps!: DrawSprite, sienne!: DrawSprite, vieux: Record<'gisant' | 'part' | 'roule' | 'debout', readonly Frame[]>;
   let t = 0, n = FILE.sures as number, sursaut = 0, eclat = 9, occupe = false, sorti = false, cote = 0, longe = -9, salut = 0, veille: Veille = 'non', coups = 0, leves = 0, leva = false, voile = 0, attente = 0, pousse = false, debut = 0, frappe = false, haute = false, zone = 'start', souffle = 6, blanc = false, sonne: Vec2 | null = null, dresses = -9, bas = SOL, tournes = -9, pres = false, vu = false;
 
   const auRang = (): Vec2 => ({ x: borne(w.player.pos.x, queue(m.index), m.at.x + 1100), y: 206 }); // là où la file passe au plus près de lui
@@ -146,7 +146,7 @@ export default function attelage(): Level {
 
   // ───── partir ─────
   function* sortir(): Script {
-    const p = w.player; sorti = p.frozen = true; if (!w.flags.vieil_eteigneur) { w.flags.vieil_eteigneur = -1; w.weigh(-.25); yield 1.4; } w.post.fadeColor = BLANC; w.audio.hush?.(null, 2); yield* w.fade(1, 1.6); w.goto('fenetre', 'start');
+    const p = w.player; sorti = p.frozen = true; if (!w.flags.vieil_eteigneur) { w.flags.vieil_eteigneur = -1; w.weigh(-.25); yield 1.4; } w.post.fadeColor = BLANC; w.audio.hush?.(null, 2); w.run(w.fade(1, 1.6)); yield* parDessus(w, 1.65, PASSAGE.x, 26); w.goto('fenetre', 'start');
   }
 
   /** Plus rien n'avance : l'oeil doit trouver par où l'on s'en va. */
@@ -175,8 +175,8 @@ export default function attelage(): Level {
       w = world; const p = w.player, f = w.flags, set = corpsDe(w); p.hasLantern = p.hasBell = p.hasHelmet = true; w.unload(true); w.sunHurts = SOLEIL; w.ownShadow = 1; w.crew = equipage(w); if (point === 'start') { w.post.fadeColor = BLANC; blanc = true; } zone = point;
       n = (f.fonderie ?? 0) > 0 ? FILE.n : FILE.sures; const au = arret(f.at_cran ?? 0, !!f.at_aig); if (f.at_cran) f.at_cran = au; replacer(); if (point !== 'start') p.pos = { ...(room.spawn[point] ?? room.spawn.masse!) }; p.facing = 'n';
       m = w.attelage({ id: 'masse', from: au, stops: Array.from({ length: CRANS + 1 }, (_, i) => masse(i)), blocks: TRANCHES, solid: false, seconds: PAS_S, bell: false, onStrain: tendre, onMove: glisser, onStop: i => { arreter(i); m.held = bute(); }, onHeld: () => { w.run(buter()); } });
-      sprite = { frame: imageMasse(), ...masse(au) }; choses = ECRASES.map(e => ({ frame: au >= e.cran ? e.plat : e.debout, x: e.x, y: 208 }));
-      levier = { frame: LEVIER[0]!, x: AIGUILLE.levier.x, y: AIGUILLE.levier.y }; lames = { frame: LAMES[0]!, x: AIGUILLE.x - 4, y: 207 }; w.extraSprites.push({ frame: jour(u => crete(PASSAGE.x + u), 27, crete(PASSAGE.x)), x: PASSAGE.x, y: crete(PASSAGE.x) }, lames, sprite, ...choses, levier); file = new File(w, set, dx()); gardes = new Gardes(w, file); sortie = new Sortie(w); cloche = new Clochette(w, () => file.hommes.filter(h => !h.parti && !(h.i & 1)).map(h => file.place(h.i)), () => occupe || frappe || veille !== 'non');
+      sprite = { frame: imageMasse(), ...masse(au) }; roues = ROUES.u.map(() => ({ frame: imageRoue(0), x: 0, y: 0 })); choses = ECRASES.map(e => ({ frame: au >= e.cran ? e.plat : e.debout, x: e.x, y: 208 }));
+      levier = { frame: LEVIER[0]!, x: AIGUILLE.levier.x, y: AIGUILLE.levier.y }; lames = { frame: LAMES[0]!, x: AIGUILLE.x - 4, y: 207 }; w.extraSprites.push({ frame: jour(u => crete(PASSAGE.x + u), 27, crete(PASSAGE.x)), x: PASSAGE.x, y: crete(PASSAGE.x) }, lames, sprite, ...roues, ...choses, levier); file = new File(w, set, dx()); gardes = new Gardes(w, file); sortie = new Sortie(w); cloche = new Clochette(w, () => file.hommes.filter(h => !h.parti && !(h.i & 1)).map(h => file.place(h.i)), () => occupe || frappe || veille !== 'non');
       const rien = LAMES[0]!, pris = (c: string) => set?.[c]?.frames ?? [rien]; place = { frame: pris('bricole_petite')[0]!, ...petit(au) }; vides = file.hommes.map(() => ({ frame: pris('bricole_vide')[0]!, x: 0, y: petit(0).y, alpha: 0 })); w.extraSprites.push(place, ...vides); for (const h of file.hommes) if (h.i >= n) h.parti = true;
       w.hotspots.push({ id: 'levier', x: AIGUILLE.levier.x, y: AIGUILLE.levier.y + 4, r: 20, enabled: true }, { id: 'cloche', ...CLOCHE.de, r: 20, enabled: (f.at_roule ?? 0) < 3 }, { id: 'bois', x: TRAVERSE.x, y: TRAVERSE.y + 6, r: 22, enabled: true });
       vieux = { gisant: pris('vieux_gisant'), part: pris('vieux_part'), roule: pris('vieux_cloche_roule'), debout: pris('vieux_cloche_debout') }; corps = { frame: f.vieil_eteigneur === 1 ? vieux.part[vieux.part.length - 1]! : vieux.gisant[0]!, ...VIEUX }; sienne = { frame: rien, ...CLOCHE.de }; w.extraSprites.push(...corde(LONGE), corps, sienne); poserCloche((f.at_roule ?? 0) / 3);
@@ -185,7 +185,7 @@ export default function attelage(): Level {
     },
     update(_, dt) {
       t += dt; const p = w.player, q = p.pos; if (blanc && w.post.fade <= 0) { blanc = false; w.post.fadeColor = NOIR; } if (frappe && w.input.pressed('use') && attente < 4 && t - debut > .03) attente++; if (occupe && w.input.pressed('use') && t - debut > .03) pousse = true;
-      m.held = bute(); sprite.x = m.at.x + (m.effort > .3 && (m.held || bout()) ? Math.round(Math.sin(t * 60) * .6) : 0); sprite.y = m.at.y; sursaut = Math.max(0, sursaut - dt); file.update(dt, Math.max(m.effort, sursaut * .6), dx()); w.setBlock('file', ombreFile(dx(), n)); gardes.update(dt); place.x = petit(0).x + dx(); place.y = petit(0).y;
+      m.held = bute(); sprite.x = m.at.x + (m.effort > .3 && (m.held || bout()) ? Math.round(Math.sin(t * 60) * .6) : 0); sprite.y = m.at.y; roues.forEach((q, i) => { q.frame = imageRoue(dx() / ROUES.r); q.x = sprite.x + ROUES.u[i]!; q.y = sprite.y + .02; }); sursaut = Math.max(0, sursaut - dt); file.update(dt, Math.max(m.effort, sursaut * .6), dx()); w.setBlock('file', ombreFile(dx(), n)); gardes.update(dt); place.x = petit(0).x + dx(); place.y = petit(0).y;
       vides.forEach((s, i) => { const h = file.hommes[i]!, a = file.attache(i); s.x = a.x - 14; s.alpha = file.libre(h) ? 1 : 0; }); regarder(dt); veiller(dt); montrer(dt); contourner(dt); cloche.update(dt);
       // en haut pour la première fois : personne ne tire. Une écaille tombe du sommet, le bronze tinte à peine, et mille chaînes se tendent
       if (!w.flags.at_vu && q.y < 340 && !p.frozen && (eclat -= dt) <= 0) { eclat = 15; w.run((function* (): Script { const x = m.at.x + 34; yield* pendant(.75, k => { w.burst('ash', { x: x + 34 * k, y: 208, z: 190 - 172 * k * k }, 1); }); son('touch', { x, y: 206 }, .9, 1.5); son('watcher_toll', { x, y: 206 }, .5, 1.7); w.ping({ x, y: 208, z: 18 }, .5); if (m.moving) return; yield .15; file.tous('force', .3); son('chaines_tendues', { x: x + 90, y: 206 }, .5, .94); yield* pendant(1.1, k => { sursaut = Math.sin(Math.PI * k) * .9; }); })()); }

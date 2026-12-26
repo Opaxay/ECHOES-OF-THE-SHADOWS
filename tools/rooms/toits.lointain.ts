@@ -57,8 +57,13 @@ function doree(q: Quartier, x: number, y: number, w: number, h: number, qui: num
   const { t } = q; for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) { const e = i < 0 || j < 0 || i === w || j === h; if (e && w < 3) continue; if (e) { t.ton(x + i, y + j, VILLE, j === h ? feu(q, x, y) + .2 : feu(q, x, y) - .22, .2); continue; } t.px(x + i, y + j, OR[Math.max(0, Math.min(4, Math.round(3.4 - (j / h) * 1.2 - (i === 0 ? .7 : 0) + tr(x + i, y + j) * .8)))]!); }
   if (w > 5) for (let j = 0; j < h; j++) t.px(x + (w >> 1), y + j, VILLE[1]!);
   if (!qui) return; const e = Math.max(2, Math.round(w * .46)), c = Math.round(x + (qui === 1 ? w * .28 : w * .62)), r = e * .5;
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const X = x + i, dy = h - 1 - j, tete = Math.hypot(X - c + .1, (dy - e * 1.25) * .95) < r + .2, corps = dy < e * .72 && Math.abs(X - c) < e * .8 - Math.max(0, dy - e * .35) * .7; if (tete || corps) t.px(X, y + j, OMBRE); }
-  if (w > 6 && R.chance(.75)) { const Y = Math.round(y + h - 1 - e * 1.3); t.px(c - 1, Y, OEIL); t.px(c + 1, Y, OEIL); }
+  // d'assez près pour les reconnaître, deux voisins ne se ressemblent pas : 1 un enfant, 2 un chapeau, 3 un chignon de profil, 4 quelqu'un et son petit
+  const v = w > 6 ? Math.floor(x / 17) % 5 : 0, bas = v === 1 ? 3 : 0, c2 = c + (qui === 1 ? 4 : -4);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const X = x + i, dy = h - 1 - j, u = X - c, d = dy + bas, tete = Math.hypot(u + .1, (d - e * 1.25) * .95) < r + .2, corps = d < e * .72 && Math.abs(u) < e * .8 - Math.max(0, d - e * .35) * .7;
+    const plus = v === 2 ? dy === 7 && Math.abs(u) < 4 || dy > 6 && dy < 10 && Math.abs(u) < 2 : v === 3 ? Math.hypot(u - 2, dy - 7.4) < 1.5 : v === 4 && (Math.hypot(X - c2, dy - 2.6) < 1.8 || dy < 1 && Math.abs(X - c2) < 3); if (tete || corps || plus) t.px(X, y + j, OMBRE);
+  }
+  if (w > 6 && R.chance(.75)) { const Y = Math.round(y + h - 1 - e * 1.3) + bas; if (v !== 3) t.px(c + 1, Y, OEIL); t.px(c - 1, Y, OEIL); if (v === 4) for (const s of [-1, 1]) t.px(c2 + s, y + h - 4, OEIL); }
 }
 
 /** La ville au loin : elle monte des deux côtés, s'ouvre devant le soleil. */

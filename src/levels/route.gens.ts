@@ -7,15 +7,26 @@ import { BATTANT } from './route.room';
 import { type Chose, corps, type Decoupe, decouper, naitre, profil, saisir } from './plaine.corps';
 
 const borne = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lisse = (k: number) => k * k * (3 - 2 * k);
-/** Images par seconde d'un corps qui bouge ; la boucle de celui qui attend, s ; et la durée des gestes de la marionnette (src/puppets/marcheur.ts). */
-const CADENCE = 12, REPOS = 4.8, TOUR = 2.8, ASSIED = 1, REFUS = 2.4;
+/** Images par seconde d'un corps qui fait un geste, et de celui qui attend ; la durée des gestes de la marionnette (src/puppets/marcheur.ts) ; et, quand il quitte ce qu'il faisait n'importe quand, le temps d'y venir, s. */
+const CADENCE = 16, LENT = 8, TOUR = 2.8, REFUS = 2.4, RACCORD = .35;
+const attend = (anim: string) => anim === 'face' || anim === 'assis' || anim === 'face_porte', pasDe = (anim: string) => (attend(anim) ? LENT : CADENCE);
+/** Il s'assied : ce que cela dure, et les instants où sa main prend le coussin dans son dos, le tient au bout du bras, le couche au sol, et l'a poussé sous lui (`s_assied`, marcheur.ts). */
+export const ASSIED = 2.1;
+const COUSSIN = { prend: .42, tient: .7, couche: 1.2, plat: 1.4, dessous: 1.6 };
 /** Les instants du retournement qui s'entendent : le talon levé depuis mille ans qui se pose, puis deux pas. */
 const TALON = .3, PAS = [1.54, 2.1];
 
 /** Le géant tourne en `tourne` s, puis ses étoffes le rejoignent : jusque-là, son corps est redessiné plus souvent. */
 const ENTIER = 2.4;
 /** Redessins par seconde quand notre lumière le fait bouger, et de combien il faut avoir changé de bord pour qu'il se tourne de l'autre, px. */
-const VIF = 16, BORD = 14;
+const VIF = 24, BORD = 14;
+/** Celui qui marche est redessiné assez souvent pour que ses jambes suivent ce qu'il parcourt. */
+const VA = 20;
+/** Le grand pas du géant : ce qu'il avance d'un appui, et sa vitesse naturelle, à la taille 1. */
+const GRAND = PUPPET_ANIMS.eteigneur.grand_pas!, unPas = GRAND.vitesse! * GRAND.duree / 2;
+
+/** Ses genoux passent au-dessus, ses tibias devant. */
+const SOUS_LUI = { chose: 'assise', u: 0, v: 4, derriere: true } as const;
 
 export interface VivantDef {
   id: string; at: Vec2; foyer: Foyer; call: Appel; f?: number; kind?: PuppetKind; taille?: number; face?: 1 | -1; chose?: Chose;
@@ -26,6 +37,7 @@ export class Vivant {
   readonly m: Marcheur; readonly sprite: DrawSprite; readonly puppet: Puppet; at: Vec2; /** quelqu'un croit à cette ombre : son bord s'allume */ cru = false; /** de quel côté est le géant */ cap: 1 | -1 = 1;
   /** 0 de dos .. 1 face à nous, au rythme de son propre corps : assis, il se relève d'abord */ tour = 0;
   /** 0 debout .. 1 assis */ assis = 0;
+  /** en marche : combien sa foulée est plus longue que la sienne, pour tomber juste */ foulee = 1; private ou: Vec2 = { x: 0, y: 0 };
   /** ce que notre lumière fait au géant : 0 ébloui .. 1 rien .. 2 penché sur nous (route.geant.ts) */ balance = 1;
   private modele: Puppet; private vues = new Map<string, { f: Frame; d: Decoupe }>(); private d!: Decoupe; private depuis = 0; private refus = 0; private lu = 0; private de: Vec2[] = [];
   /** le tour que fait le géant ; sa dernière image, et l'instant qu'on en a entendu */ private volte = ''; /** où son tour commence, s : déjà tourné vers nous, il n'en a plus que la fin à faire */ private elan = 0; private bord: 'balance_dos' | 'balance_face' = 'balance_dos'; private cle = ''; private image?: { f: Frame; d: Decoupe }; private vu = { anim: '', t: 0 };
@@ -44,29 +56,48 @@ export class Vivant {
   /** Quel geste, à quelle seconde. */
   private pose(dt: number): [string, number] {
     const d = this.def; if (this.refus > 0 && !this.geant) return ['refuse', REFUS - this.refus]; if (this.tour <= 0) return [this.dos, 0]; if (this.tour < 1) return [d.porte ? 'se_retourne_porte' : 'se_retourne', TOUR * this.tour];
-    this.depuis += dt; if (d.assis) return this.assis < 1 ? ['s_assied', ASSIED * this.assis] : ['assis', this.depuis % REPOS]; if (d.geste && this.depuis < d.geste[1]) return [d.geste[0], this.depuis]; return [d.porte ? 'face_porte' : 'face', this.depuis % REPOS];
+    this.depuis += dt; if (d.assis) { if (this.assis >= 1) return this.repos('assis', dt); this.calme = 0; return ['s_assied', ASSIED * this.assis]; } if (d.geste && this.depuis < d.geste[1]) { this.calme = 0; return [d.geste[0], this.depuis]; } return this.repos(d.porte ? 'face_porte' : 'face', dt);
   }
+  /** ce que son corps jouait, et combien de temps il met encore à le quitter */ private jouait = { anim: '', cle: '' }; private lien = 0;
+  /** depuis quand il ne fait plus rien, s */ private calme = 0;
+  private repos(anim: string, dt: number): [string, number] { return [anim, (this.calme += dt) % PUPPET_ANIMS.marcheur[anim]!.duree]; }
   /** L'image de ce corps dans cette pose, avec sa chose là où la main ou le dos la tient. */
   private vue(anim: string, t: number): { f: Frame; d: Decoupe } {
-    const n = Math.floor(t * CADENCE), cle = `${anim}|${n}|${this.cap}`; let v = this.vues.get(cle); if (v) return v; const p = this.modele, c = this.def.chose;
-    Object.assign(p, { anim, animTime: n / CADENCE, allure: 0 }); const q = { ...p }, d = decouper(p), a = tournure(q), at = attache(q, c === 'coussin' ? 'dos' : 'main'), large = c === 'coussin' ? Math.abs(Math.cos(a * Math.PI / 180)) : 1;
-    // le coussin se voit tant que le dos est vers nous ; puis il passe derrière, et c'est sur lui qu'on s'assied
-    const o = c === 'coussin' && (anim === 'assis' || anim === 's_assied' && t > .5) ? { chose: 'assise' as const, u: 0, v: 4 } : c && at && (c !== 'coussin' || a > 92) ? { chose: c, u: at.x - q.x, v: at.z + (c === 'coussin' ? 6 : 1), large } : {};
-    v = { f: corps(d, o), d }; if (this.vues.size > 200) this.vues.clear(); this.vues.set(cle, v); return v;
+    const f = pasDe(anim), n = Math.floor(t * f), cle = `${anim}|${n}|${this.cap}`, p = this.modele, c = this.def.chose;
+    // il quittait une attente ou un geste : la pose où il était rejoint celle-ci, sans que la tête saute
+    if (anim !== this.jouait.anim) { this.lien = attend(this.jouait.anim) || this.jouait.anim === 'refuse' || this.jouait.anim === this.def.geste?.[0] ? RACCORD : 0; setAnim(p, anim, { fondu: this.lien, depuis: n / f }); updatePuppet(p, 0); this.jouait = { anim, cle: '' }; }
+    if (this.lien > 0) { if (cle === this.jouait.cle && this.d) return { f: this.sprite.frame, d: this.d }; this.lien -= 1 / f; Object.assign(p, { animTime: n / f, allure: 0 }); updatePuppet(p, 1 / f); }
+    this.jouait.cle = cle; const lie = this.lien > 0; let v = lie ? undefined : this.vues.get(cle); if (v) return v;
+    Object.assign(p, { anim, animTime: n / f, allure: 0 }); const q = lie ? p : { ...p }, d = lie ? saisir(p, 1) : decouper(p), a = tournure(q), at = attache(q, c === 'coussin' ? 'dos' : 'main'), large = c === 'coussin' ? Math.max(.2, Math.abs(Math.cos(a * Math.PI / 180))) : 1;
+    const o = c === 'coussin' ? anim === 'assis' ? SOUS_LUI : anim === 's_assied' ? this.coussin(q, n / f) : { chose: c, u: at!.x - q.x, v: at!.z + 6, large, derriere: a <= 92 } : c && at ? { chose: c, u: at.x - q.x, v: at.z + 1 } : {};
+    v = { f: corps(d, o), d }; if (lie) return v; if (this.vues.size > 200) this.vues.clear(); this.vues.set(cle, v); return v;
+  }
+  /** Le coussin, de son dos à dessous lui : il ne quitte jamais la main qui le porte, et se couche quand il touche le sol. */
+  private coussin(q: Puppet, t: number): Parameters<typeof corps>[1] {
+    const K = COUSSIN, part = (a: number, b: number) => lisse(borne((t - a) / (b - a))), dos = attache(q, 'dos')!, main = attache(q, 'main')!, e = part(K.prend, K.tient), plat = part(K.couche, K.plat), sous = part(K.plat - .06, K.dessous); if (t >= K.dessous) return SOUS_LUI;
+    const mel = (a: number, b: number, k: number) => a + (b - a) * k, haut = mel(1, 4 / 12, plat), v = mel(mel(dos.z + 6, main.z + 1, e), 12 * haut, part(K.couche - .1, K.couche + .04)); return { chose: 'coussin', u: mel(mel(dos.x, main.x, e) - q.x, 0, sous), v: Math.max(v, 12 * haut), large: mel(1, 23 / 16, plat), haut, derriere: true };
   }
   /** Le géant : un seul corps, celui dont l'ombre est l'ombre. Il se retourne du côté où nous sommes ; tant qu'on ne l'a pas appelé, seule notre lumière le fait bouger. */
   private vueGeant(): { f: Frame; d: Decoupe } {
     const p = this.puppet, k = this.tour, t = this.def.tourne ?? TOUR; if (k <= 0 && this.volte) { this.volte = ''; this.joue(this.dos, 1); }
     if (k > 0 && !this.volte) { const la = this.w.player.pos.x - 37 < this.at.x; const u = borne(this.balance - 1); this.volte = la ? 'volte' : 'fait_face'; this.elan = la ? .95 * (1 - (1 - u) ** 2) : .6 * u; this.joue(this.volte, la ? -1 : 1, this.elan); }
     const pese = !this.volte && Math.abs(this.balance - 1) > .01; if (pese) this.pencher(); else if (!this.volte && p.anim !== this.dos) this.joue(this.dos, 1);
-    const tourne = p.anim === this.volte && k < 1, avant = this.vu; p.allure = tourne || pese ? 0 : 1; if (tourne) p.animTime = this.elan + (t - this.elan) * k;
+    const tourne = p.anim === this.volte && k < 1, avant = this.vu; p.allure = tourne || pese ? 0 : p.anim === 'grand_pas' ? this.pousse : 1; if (tourne) p.animTime = this.elan + (t - this.elan) * k;
     // un pied par appui, à l'instant où il touche
+    if (p.anim === 'grand_pas' && p.anim === avant.anim) { const n = (q: number) => Math.floor(q / GRAND.duree * 2); if (n(p.animTime) > n(avant.t)) this.w.audio.sfx('watcher_step', { x: this.at.x, y: this.at.y, gain: .5, rate: n(p.animTime) % 2 ? 1 : .94 }); }
     if (p.anim === avant.anim) for (const e of PUPPET_ANIMS.eteigneur[p.anim]?.evts ?? []) if (e.nom === 'pas' && avant.t < e.t && p.animTime >= e.t) this.w.audio.sfx('watcher_step', { x: this.at.x, y: this.at.y, gain: .34, rate: .94 }); this.vu = { anim: p.anim, t: p.animTime };
     if (pese) return this.balancer();
-    const vite = PUPPET_ANIMS.eteigneur[p.anim]?.evts?.some(e => e.nom === 'pas') && p.animTime < ENTIER, cle = this.volte ? `${p.anim}|${Math.floor(p.animTime * (vite ? 30 : CADENCE))}` : 'dos'; if (cle === this.cle) return this.image!;
+    const vite = PUPPET_ANIMS.eteigneur[p.anim]?.evts?.some(e => e.nom === 'pas') && p.animTime < ENTIER, cle = p.anim === 'grand_pas' ? `pas|${Math.floor(this.w.time * VA)}` : this.volte ? `${p.anim}|${Math.floor(p.animTime * (vite ? 30 : CADENCE))}` : 'dos'; if (cle === this.cle) return this.image!;
     const m = this.volte ? p : this.modele, d = this.volte ? saisir(p, borne((k - .3) * 3)) : decouper({ ...m, eyes: 0 }); this.cle = cle; return this.image = this.avecCloche(m, d);
   }
   private avecCloche(m: Puppet, d: Decoupe) { const c = attache(m, 'cloche')!, b = attache(m, 'battant')!, h = Math.max(1, c.z - b.z); return { f: corps(d, { chose: 'cloche', u: c.x - m.x, v: c.z + 2.3, penche: (b.x - c.x) / h }), d }; }
+  /** Ce que ses pieds poussent, 1 = son pas naturel : on le lit dans ce qu'il vient de parcourir, si bien que ses jambes ne mentent jamais. */
+  private pousse = 0;
+  /** Se met en marche, un pied sous lui. `foulee` : voir plus haut. */
+  marche(foulee = 1) { this.foulee = foulee; this.ou = { ...this.at }; this.pousse = 0; this.joue('grand_pas', this.cap, .3 * GRAND.duree); }
+  /** Se tourne de l'autre bord sans cesser ce qu'il fait. */
+  vers(cap: 1 | -1) { this.cap = this.puppet.facing = cap; }
+  /** px par appui ; px/s */ get unPas() { return unPas * this.puppet.scale; } get allant() { return GRAND.vitesse! * this.puppet.scale; }
   /** Il est sur la balance : la pose est l'endroit où elle en est. */
   private pencher() {
     const p = this.puppet, dx = this.w.player.pos.x - this.at.x; if (Math.abs(dx) > BORD) this.bord = dx < 0 ? 'balance_dos' : 'balance_face';
@@ -79,12 +110,13 @@ export class Vivant {
   }
   private peint = -9;
   update(dt: number) {
-    const d = this.def, vers = this.m.facing || this.m.turned > this.lu, avant = this.tour * TOUR; this.lu = this.m.turned; if (this.refus > 0) this.refus = Math.max(0, this.refus - dt);
+    const d = this.def, vers = this.m.facing || this.m.turned > this.lu, avant = this.tour * TOUR, assis = this.assis; this.lu = this.m.turned; if (this.refus > 0) this.refus = Math.max(0, this.refus - dt);
     if (vers) this.tour = Math.min(1, this.tour + dt / (d.tourne ?? TOUR)); else if (this.assis > 0) this.assis = Math.max(0, this.assis - dt / ASSIED); else this.tour = Math.max(0, this.tour - dt / (d.tourne ?? TOUR));
     if (vers && this.tour >= 1 && d.assis) this.assis = Math.min(1, this.assis + dt / ASSIED); if (this.tour <= 0) this.depuis = 0;
     const apres = this.tour * TOUR; if (!d.muet && !this.geant && apres > avant) { if (avant < TALON && apres >= TALON) this.son(.55, 1.3); for (const s of PAS) if (avant < s && apres >= s) this.son(.4, 1); }
-    let v: { f: Frame; d: Decoupe }; const p = this.puppet;
-    if (this.geant) v = this.vueGeant(); else { const [anim, t] = this.pose(dt); v = this.vue(anim, t); Object.assign(p, { anim, animTime: t, allure: 0 }); }
+    if (this.assis !== assis) { const a = assis * ASSIED, b = this.assis * ASSIED, sur = (s: number) => a < s !== b < s; if (!d.muet && (sur(COUSSIN.prend) || sur(COUSSIN.couche + .05))) this.w.audio.sfx('step_cloth', { x: this.at.x, y: this.at.y, gain: .3, rate: .9 }); }
+    let v: { f: Frame; d: Decoupe }; const p = this.puppet; if (dt > 0) { this.pousse = Math.hypot(this.at.x - this.ou.x, this.at.y - this.ou.y) / dt / (this.allant * this.foulee); this.ou = { ...this.at }; }
+    if (this.geant) v = this.vueGeant(); else { const [anim, t] = this.pose(dt); v = this.vue(anim, t); Object.assign(p, { anim, animTime: Math.floor(t * pasDe(anim)) / pasDe(anim), allure: 0 }); } // l'ombre au même pas que le corps
     this.d = v.d; Object.assign(this.sprite, { frame: v.f, x: this.at.x, y: this.at.y }); this.m.at = this.at; const h = v.d.h * this.tasse, o = couche(d.foyer, this.at.x, this.at.y, 48 * p.scale * (this.geant ? 70 / 48 : 1) * this.tasse); // l'étirement se compte sur l'homme debout : assis, la marionnette est déjà plus basse
     p.x = this.at.x; p.echo = this.cru; p.floor = { y: this.at.y + 1, dx: o.x, dy: o.y }; this.de.splice(0, this.de.length, ...ombre(d.foyer, this.at.x, this.at.y, h, profil(v.d)));
   }
@@ -125,8 +157,10 @@ export class Porteur {
   }
   update(dt: number) { this.k = lisse(borne((this.v.tour - .35) / .65)); this.v.at.x = this.x - 13 * this.k; this.v.update(dt); this.pose(); }
 }
-/** Un petit papillon de nuit, deux images. */
-export const PHALENE: readonly Frame[] = [['bbb.....bbb', 'bBBb...bBBb', '.bBBbnbBBb.', '..bbbnbbb..', '.bBBbnbBBb.', '.bbb.n.bbb.', '..b..n..b..'], ['...........', '....b.b....', '...bbnbb...', '...bBnBb...', '...bBnBb...', '....bnb....', '.....n.....']].map(l => {
+/** Un petit papillon de nuit : ailes ouvertes, à demi, fermées, à demi. `aile` : laquelle à cet instant. */
+const DEMI = ['...........', '..bb...bb..', '..bBb.bBb..', '..bBbnbBb..', '..bBbnbBb..', '..bb.n.bb..', '.....n.....'];
+export const aile = (t: number, i = 0) => Math.floor(t * 22 + i * 2.6) % 4;
+export const PHALENE: readonly Frame[] = [['bbb.....bbb', 'bBBb...bBBb', '.bBBbnbBBb.', '..bbbnbbb..', '.bBBbnbBBb.', '.bbb.n.bbb.', '..b..n..b..'], DEMI, ['...........', '....b.b....', '...bbnbb...', '...bBnBb...', '...bBnBb...', '....bnb....', '.....n.....'], DEMI].map(l => {
   const w = 11, h = 7, px = () => ({ w, h, data: new Uint8ClampedArray(w * h * 4) }), s = { albedo: px(), geo: px(), mat: px() }, T: Record<string, readonly number[]> = { b: [30, 20, 44], B: [74, 52, 84], n: [16, 10, 24] };
   l.forEach((r, y) => { for (let x = 0; x < w; x++) { const c = T[r[x]!]; if (!c) continue; const o = (y * w + x) * 4; s.albedo.data.set([...c, 255], o); s.geo.data.set([128, 220, h - y, 255], o); s.mat.data.set([20, 0, 0, 255], o); } }); return { surface: s, ax: 5, ay: h };
 });

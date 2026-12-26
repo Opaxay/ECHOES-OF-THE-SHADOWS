@@ -5,7 +5,7 @@
 import type { DrawSprite, Frame } from '../core/types';
 import type { World } from './api';
 import { crete, PASSAGE, queue, CRANS, TOURNE } from './attelage.room';
-import { PHALENE } from './route.gens';
+import { aile, PHALENE } from './route.gens';
 
 /** Combien elles sont, selon `force`, trois par trois ; px/s ; d'où elles partent, derrière lui ; le chemin qu'elles suivent, devant la file ; s entre deux cris. */
 const K = { combien: [0, 9, 21], vite: 58, avant: 250, y: 233, z: 19, cri: 7.5 };
@@ -23,7 +23,7 @@ export class Sortie {
     this.l.forEach((q, i) => {
       if (q.dehors) { q.s.alpha = 0; if (i >= n) return; q.dehors = false; q.x = Math.max(queue(CRANS), Math.min(p.x, TOURNE) - K.avant + (K.avant + 160) * ((Math.floor(i / 3) * .618 + t * .31) % 1) + (i % 3) * 19); }
       q.x += dt * K.vite * (1 + .2 * Math.sin(Math.floor(i / 3) * 2.4 + t * .4)); const u = Math.max(0, Math.min(1, (q.x - TOURNE) / (PASSAGE.x - TOURNE))), e = u * u, sol = K.y + 7 * Math.sin(q.g * 5), haut = K.z + 8 * Math.sin(q.g * 7);
-      const ombre = q.x < TOURNE - 20; q.s.frame = (ombre ? DOREES : PHALENE)[Math.floor(t * 11 + i) % 2]!; q.s.x = q.x + 5 * Math.sin(t * 2.1 + q.g); q.s.y = sol + (crete(PASSAGE.x) + 1 - sol) * e; q.s.z = haut + (24 - haut) * e + 6 * Math.sin(t * 2.7 + q.g * 2); q.s.alpha = 1;
+      const ombre = q.x < TOURNE - 20; q.s.frame = (ombre ? DOREES : PHALENE)[aile(t, i)]!; q.s.x = q.x + 5 * Math.sin(t * 2.1 + q.g); q.s.y = sol + (crete(PASSAGE.x) + 1 - sol) * e; q.s.z = haut + (24 - haut) * e + 6 * Math.sin(t * 2.7 + q.g * 2); q.s.alpha = 1;
       q.s.tint = ombre ? undefined : [.34, .2, .3]; // dorées devant la file ; noires contre la lumière
       if (q.x > PASSAGE.x + 6 || q.x < p.x - 420 || (i >= n && q.x > p.x + 260)) q.dehors = true;
     });

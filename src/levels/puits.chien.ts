@@ -42,14 +42,69 @@ const serre = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const doux = (t: number) => { const k = serre(t, 0, 1); return k * k * (3 - 2 * k); };
 const vers = (a: number, b: number, pas: number) => (a < b ? Math.min(b, a + pas) : Math.max(b, a - pas));
 
-export class Chien {
-  readonly p: Puppet;
+/** SES PATTES : aller, freiner, se tourner, s'asseoir, se coucher, sans jamais glisser ni passer d'une tenue à l'autre par un fondu. Tout chien du mur qui se déplace en hérite. */
+export class Pattes {
+  protected v = 0;
+  /** le mur où il a le droit d'être */
+  protected mur: { readonly x0: number; readonly x1: number } = { x0: -Infinity, x1: Infinity };
+  constructor(readonly p: Puppet) {}
+  /** Va vers ce geste : s'il faut s'asseoir, se lever ou se coucher d'abord, il le fait. Vrai quand le geste joue. */
+  protected anim(nom: string): boolean {
+    const p = this.p; if (p.anim === nom) return true; if (this.pris()) return false;
+    // au milieu de son tour, c'est la marionnette qui regarde de l'autre côté
+    if (p.anim === 'tourne_en_rond' && tournure(p) > 90) p.facing = -p.facing as 1 | -1;
+    const a = tenue(p.anim), b = tenue(nom), [passe, allure] = PASSE[a]![b]!; p.animTime = 0; if (a !== b) { p.anim = passe; p.allure = allure; return false; }
+    p.anim = nom; p.allure = 1; return true;
+  }
+  /** Un geste qui ne se coupe pas est en cours. */
+  protected pris() { return ENTIERS.has(this.p.anim) && !this.fin(this.p.anim); }
+  /** Sur ses pattes et libre d'aller ; sinon il se lève. */
+  protected debout(): boolean { if (tenue(this.p.anim) === 2 && !this.pris() && this.p.anim !== 'tourne_en_rond') return true; this.anim('debout'); return false; }
+  /** Se tourne de ce côté, une patte après l'autre. Vrai quand il y est. */
+  protected face(s: number): boolean {
+    const p = this.p, vers = s < 0 ? -1 : 1; if (this.pris()) return false; if (p.anim === 'tourne_en_rond') { this.anim('debout'); return false; } if (p.facing === vers) return true;
+    if (this.debout()) { p.facing = vers; p.anim = 'volte'; p.animTime = 0; p.allure = 1.4; } return false;
+  }
+  /** Assis ou debout, la tête suffit pour ce qui est tout près de lui ou juste derrière : il ne se retourne que si ça en vaut la peine. */
+  protected versLui(x: number, marge = 14): boolean { const d = x - this.p.x; return d * this.p.facing > 0 || Math.abs(d) < marge || this.face(d); }
+  protected regarde(x: number, z: number) { this.p.lookAt = { x, z }; }
+  protected fin(nom: string) { return this.p.anim === nom && this.p.animTime >= PUPPET_ANIMS.chien[nom]!.duree; }
+
+  /** Court, trotte ou marche jusqu'à x. Les pattes suivent la vitesse, elles ne glissent pas. `recule` : tout près, il y va sans tourner le dos. */
+  protected aller(x: number, vmax: number, dt: number, recule = false): boolean {
+    const p = this.p, d = x - p.x, s = Math.sign(d) || 1; if (Math.abs(d) < 1.6 && Math.abs(this.v) < 14) { this.v = 0; return true; }
+    if (!this.debout()) { this.v = 0; return false; }
+    if (this.v * s < -9) { this.freiner(dt); return false; }
+    if (s !== p.facing) { if (recule && Math.abs(d) < RECUL) { this.reculer(s, Math.abs(d), dt); return false; } this.v = 0; this.face(s); return false; }
+    const libre = Math.sqrt(2 * ACC * Math.max(0, Math.abs(d) - .6)); this.v = vers(this.v, s * Math.min(vmax, libre), ACC * 1.6 * dt); p.x += this.v * dt;
+    this.allure(Math.abs(this.v), dt); return false;
+  }
+  /** Le pas, à l'envers. */
+  protected reculer(s: number, d: number, dt: number) {
+    const p = this.p, m = PUPPET_ANIMS.chien.marche!; if (p.anim !== 'marche' || p.allure !== 0) { p.anim = 'marche'; p.animTime = m.duree * 40; p.allure = 0; }
+    this.v = vers(this.v, s * Math.min(VITE.marche * .8, 6 + d * 3), 120 * dt); p.x += this.v * dt; p.animTime -= dt * Math.abs(this.v) / m.vitesse!;
+  }
+  /** L'allure suit la vitesse, avec un peu d'inertie : il ne change pas de pas à chaque frémissement de la balle. D'une allure à l'autre, la foulée en cours continue. */
+  protected allure(a: number, dt: number) {
+    const p = this.p, G = PUPPET_ANIMS.chien, n = p.anim, nom = this.pas(a, n);
+    if (n !== nom) { const f = G[n]!.vitesse && p.allure !== 0 ? p.animTime / G[n]!.duree % 1 : 0; p.anim = nom; p.animTime = f * G[nom]!.duree; } p.allure = Math.max(.35, a / G[nom]!.vitesse!);
+  }
+  /** Quel pas pour cette vitesse, quand il allait de ce pas `n` ? */
+  protected pas(a: number, n: string): string { return a > (n === 'court' ? 66 : 90) ? 'court' : a > (n === 'court' || n === 'trotte' ? 26 : 36) ? 'trotte' : 'marche'; }
+  /** Lancé, il ne s'arrête pas net : quelques foulées pour freiner. Vrai une fois immobile. */
+  protected freiner(dt: number): boolean {
+    const p = this.p; this.v = vers(this.v, 0, ACC * 1.3 * dt); p.x = serre(p.x + this.v * dt, this.mur.x0, this.mur.x1); const a = Math.abs(this.v); if (a < 9 || !this.debout()) { this.v = 0; return true; } if (this.v * p.facing > 0) this.allure(a, dt); else this.reculer(Math.sign(this.v), 0, dt); return false;
+  }
+}
+
+export class Chien extends Pattes {
+  protected override mur = MUR;
   etat: EtatChien; t = 0;
   /** 0..1 : jusqu'où il croit à l'échelle qu'il regarde */
   croit = 0;
   /** 0..1 : colère du gardien */
   colere = 0;
-  private v = 0; private excite = 0;
+  private excite = 0;
   /** ce qu'il a compris du disque, un peu en retard sur l'image */
   private vu = { x: 0, z: 0, v: 0 }; private perdu = 0;
   private oreille = 0; private geste: { anim: string; reste: number } | null = null; private calme = 0; private pressent = 0;
@@ -60,59 +115,12 @@ export class Chien {
   private graine = 7; private obeit = 0;
 
   constructor(private w: World, private o: { foyer: number; echelle: number; x: number; ami: boolean; onAmi: () => void; onChasse: () => void }) {
-    this.etat = o.ami ? 'repos' : 'garde';
-    this.p = w.puppet('chien', { kind: 'chien', x: o.x, screenId: 'mur', anim: 'couche', facing: 1, eyes: .35 });
+    super(w.puppet('chien', { kind: 'chien', x: o.x, screenId: 'mur', anim: 'couche', facing: 1, eyes: .35 })); this.etat = o.ami ? 'repos' : 'garde';
   }
   /** Il a son disque sous les yeux et ne pense à rien d'autre. */
   get joue() { return this.etat === 'suit' && this.perdu === 0; }
   private hasard() { this.graine = (this.graine * 16807) % 2147483647; return this.graine / 2147483647; }
   private va(e: EtatChien) { if (this.etat === e) return; this.etat = e; this.t = 0; this.geste = null; this.calme = 0; }
-  /** Va vers ce geste : s'il faut s'asseoir, se lever ou se coucher d'abord, il le fait. Vrai quand le geste joue. */
-  private anim(nom: string): boolean {
-    const p = this.p; if (p.anim === nom) return true; if (this.pris()) return false;
-    // au milieu de son tour, c'est la marionnette qui regarde de l'autre côté
-    if (p.anim === 'tourne_en_rond' && tournure(p) > 90) p.facing = -p.facing as 1 | -1;
-    const a = tenue(p.anim), b = tenue(nom), [passe, allure] = PASSE[a]![b]!; p.animTime = 0; if (a !== b) { p.anim = passe; p.allure = allure; return false; }
-    p.anim = nom; p.allure = 1; return true;
-  }
-  /** Un geste qui ne se coupe pas est en cours. */
-  private pris() { return ENTIERS.has(this.p.anim) && !this.fin(this.p.anim); }
-  /** Sur ses pattes et libre d'aller ; sinon il se lève. */
-  private debout(): boolean { if (tenue(this.p.anim) === 2 && !this.pris() && this.p.anim !== 'tourne_en_rond') return true; this.anim('debout'); return false; }
-  /** Se tourne de ce côté, une patte après l'autre. Vrai quand il y est. */
-  private face(s: number): boolean {
-    const p = this.p, vers = s < 0 ? -1 : 1; if (this.pris()) return false; if (p.anim === 'tourne_en_rond') { this.anim('debout'); return false; } if (p.facing === vers) return true;
-    if (this.debout()) { p.facing = vers; p.anim = 'volte'; p.animTime = 0; p.allure = 1.4; } return false;
-  }
-  /** Assis ou debout, la tête suffit pour ce qui est tout près de lui ou juste derrière : il ne se retourne que si ça en vaut la peine. */
-  private versLui(x: number, marge = 14): boolean { const d = x - this.p.x; return d * this.p.facing > 0 || Math.abs(d) < marge || this.face(d); }
-  private regarde(x: number, z: number) { this.p.lookAt = { x, z }; }
-  private fin(nom: string) { return this.p.anim === nom && this.p.animTime >= PUPPET_ANIMS.chien[nom]!.duree; }
-
-  /** Court, trotte ou marche jusqu'à x. Les pattes suivent la vitesse, elles ne glissent pas. `recule` : tout près, il y va sans tourner le dos. */
-  private aller(x: number, vmax: number, dt: number, recule = false): boolean {
-    const p = this.p, d = x - p.x, s = Math.sign(d) || 1; if (Math.abs(d) < 1.6 && Math.abs(this.v) < 14) { this.v = 0; return true; }
-    if (!this.debout()) { this.v = 0; return false; }
-    if (this.v * s < -9) { this.freiner(dt); return false; }
-    if (s !== p.facing) { if (recule && Math.abs(d) < RECUL) { this.reculer(s, Math.abs(d), dt); return false; } this.v = 0; this.face(s); return false; }
-    const libre = Math.sqrt(2 * ACC * Math.max(0, Math.abs(d) - .6)); this.v = vers(this.v, s * Math.min(vmax, libre), ACC * 1.6 * dt); p.x += this.v * dt;
-    this.allure(Math.abs(this.v), dt); return false;
-  }
-  /** Le pas, à l'envers. */
-  private reculer(s: number, d: number, dt: number) {
-    const p = this.p, m = PUPPET_ANIMS.chien.marche!; if (p.anim !== 'marche' || p.allure !== 0) { p.anim = 'marche'; p.animTime = m.duree * 40; p.allure = 0; }
-    this.v = vers(this.v, s * Math.min(VITE.marche * .8, 6 + d * 3), 120 * dt); p.x += this.v * dt; p.animTime -= dt * Math.abs(this.v) / m.vitesse!;
-  }
-  /** L'allure suit la vitesse, avec un peu d'inertie : il ne change pas de pas à chaque frémissement de la balle. D'une allure à l'autre, la foulée en cours continue. */
-  private allure(a: number, dt: number) {
-    const p = this.p, G = PUPPET_ANIMS.chien, n = p.anim, nom = a > (n === 'court' ? 66 : 90) ? 'court' : a > (n === 'court' || n === 'trotte' ? 26 : 36) ? 'trotte' : 'marche';
-    if (n !== nom) { const f = G[n]!.vitesse && p.allure !== 0 ? p.animTime / G[n]!.duree % 1 : 0; p.anim = nom; p.animTime = f * G[nom]!.duree; } p.allure = Math.max(.35, a / G[nom]!.vitesse!);
-  }
-  /** Lancé, il ne s'arrête pas net : quelques foulées pour freiner. Vrai une fois immobile. */
-  private freiner(dt: number): boolean {
-    const p = this.p; this.v = vers(this.v, 0, ACC * 1.3 * dt); p.x = serre(p.x + this.v * dt, MUR.x0, MUR.x1); const a = Math.abs(this.v); if (a < 9 || !this.debout()) { this.v = 0; return true; } if (this.v * p.facing > 0) this.allure(a, dt); else this.reculer(Math.sign(this.v), 0, dt); return false;
-  }
-
   update(dt: number, r: Regards) {
     const p = this.p; this.t += dt; p.lookAt = undefined;
     // pendant un souvenir, le présent s'efface devant ce qu'il a été

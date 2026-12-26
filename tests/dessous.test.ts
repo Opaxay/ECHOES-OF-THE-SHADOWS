@@ -4,6 +4,7 @@ import type { ItemId, SaveData } from '../src/core/types';
 import { MODELS } from '../src/art/models/index';
 import { createInput } from '../src/input/input';
 import dessous from '../src/levels/dessous';
+import { YEUX } from '../src/levels/dessous.dessins';
 import { DESSOUS, DESSOUS_GEO as G, PONT } from '../src/levels/dessous.room';
 import { createWorld } from '../src/world/index';
 import { quietAudio } from '../src/world/quiet';
@@ -75,6 +76,28 @@ describe('le dessous', { timeout: 120_000 }, () => {
       // la lampe laissée de l'autre côté se reprend
       g.poser(300, 200); r.walkTo(460, 200); r.walkTo(300, 214); expect(r.takeLantern()).toBe(true);
     }
+  });
+
+  it('ce qu\'on voit ne saute pas : la lampe froide quitte la main une fois, les gens se lèvent, et passent l\'un devant l\'autre', () => {
+    // froide, elle est dans la main ou au sol : jamais les deux, jamais rallumée
+    const g = start('start', { flags: { salle: 1 } }), { w } = g; expect(w.lantern.carried).toBe(false); expect(w.player.hasLantern).toBe(false); expect(w.scene(1).lights.some(l => l.id === 'lantern' && l.intensity > .05)).toBe(false);
+    for (const issue of ['joie', 'peur', 'leurre'] as const) {
+      const g = start('loge', issue === 'leurre' ? { flags: { ds_pantin: 1 }, bag: ['mannequin'] as ItemId[] } : {}), { w, r } = g, de = (id: string) => w.puppets.get(id); g.poser(S.maison!.x, S.maison!.y);
+      // l'ombre du bois reste sous eux le temps qu'ils naissent, puis s'en va
+      const bois = () => w.extraSprites.filter(q => Math.abs(q.y - N - .4) < .01 && (q.alpha ?? 1) > 0).length; expect(r.until(() => w.puppets.size === 3, 3)).toBe(true); r.step(1); expect(bois(), issue).toBe(1); r.wait(1.2); expect(bois(), issue).toBe(0);
+      const debout: string[] = []; let saut = 0, loin = -99; const x: number[] = [], pas = w.step.bind(w);
+      // les yeux tournés vers la porte, elle reste sur son tabouret
+      r.until(() => { debout.push(de('dame')!.anim); return false; }, 9); expect([...new Set(debout)], issue).toEqual(['veille_assise']);
+      w.step = () => { pas(); const petit = de('petit'), chien = de('chien'); if (!petit || !chien) return; [petit, chien].forEach((q, i) => { saut = Math.max(saut, Math.abs(q.x - (x[i] ?? q.x))); x[i] = q.x; }); if (petit.alpha === 1) loin = petit.x - chien.x; };
+      if (issue === 'joie') r.walkTo(676, 206); else if (issue === 'peur') g.frapper(20); else { expect(r.place('mannequin', 706, 182)).not.toBeNull(); r.stow(); r.walkTo(600, 226); } r.until(() => w.flags.dessous !== undefined, 16);
+      expect(w.flags.dessous, issue).toBeDefined(); expect(saut, issue).toBeLessThan(2.5); expect(Math.abs(loin), `${issue} : l'un devant l'autre`).toBeGreaterThan(14); expect(loin > 0, issue).toBe(issue !== 'peur');
+    }
+  });
+
+  it('les deux yeux avancent ensemble', () => {
+    const g = start(), { w, r } = g, ecarts = new Set<number>(); g.poser(S.ailes!.x, S.ailes!.y); let haut = 0, x: number | null = null;
+    r.until(() => { const y = w.extraSprites.filter(q => Math.abs(q.y - N - .8) < .01 && (q.alpha ?? 1) > 0); if (y.length === 2) { ecarts.add(y[1]!.x - y[0]!.x); const m = (y[0]!.x + y[1]!.x) / 2; if (x !== null) haut = Math.max(haut, Math.abs(m - x)); x = m; } return false; }, 14);
+    expect([...ecarts]).toEqual([2 * Math.round(YEUX.x)]); expect(haut).toBeLessThan(6);
   });
 
   it('aucun bruit ne se répète à moins de deux secondes, hors du pas et des coups qu\'on donne', () => {

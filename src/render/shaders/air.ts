@@ -75,6 +75,7 @@ void main() {
     float k = b.y * edge * str * dust * smoothstep(0., .06, t) * (1. - t * t * .75); k = floor(k * 10. + .5 + dz * .95) / 10.;
     col += (u_sunCol * .42 + col * .55) * k;
   }
+  if (lit.a < .5) halo *= 1. - 1.7 * lit.a; // devant l'habitant d'un souvenir, l'air ne brille pas : voir light.ts
   o = vec4(col + halo, lit.a);
 }`;
 

@@ -17,6 +17,8 @@ const S = ARCHE.spawn, PAS = 1 / 60, P = PLAN, V = P.passage, PIED = P.arche.n, 
 const CHEMIN = [['m2', 3], ['m4', 3], ['m1', 2], ['m5', 1]] as const;
 /** Deux personnes par fenêtre, une fenêtre par famille, dans l'ordre de CHEMIN. */
 const GENS = { m2: [1, 7], m4: [5, 4], m1: [0, 2], m5: [6, 8] } as const;
+/** Ces deux-là sont trop petits pour qu'on voie leur bras derrière la vitre : c'est l'autre qui montre. */
+const ENFANTS = 5;
 /** Coups : silence qui clôt une série ; deux coups d'une même paire ; ce que la pause entre deux paires a de plus long. */
 const COUPS = { fin: 1.25, paire: .62, pause: 1.25 };
 /** Ce qu'il reste de la porte selon le nombre de familles qui ne regardent plus. */
@@ -77,7 +79,7 @@ export default function arche(): Level {
     const suivant = CHEMIN.findIndex(c => !cachees.has(c[0])), nombre = CHEMIN[rang]![1] === at.length;
     if (rang === suivant && nombre) { cacher(id, .35); son('gasp', { x: maison(id).baie!.x0 + 20, y: PIED }, .5, 1.1); if (cachees.size === CHEMIN.length) w.run(ouvrir(1.6)); return; }
     // le bon nombre au mauvais moment : ils ont failli ; sinon ils nous montrent du doigt. Dans les deux cas, la dernière maison regarde à nouveau
-    const [a, b] = famille(id); if (nombre) { w.run((function* (): Script { yield .35; for (const i of [a!, b!]) rue.geste(i, 'cache_yeux'); yield 1.1; if (!cachees.has(id)) for (const i of [a!, b!]) rue.geste(i, null); })()); } else w.run((function* (): Script { yield .4; rue.geste(a!, 'montre_du_doigt'); yield 2.6; if (!cachees.has(id)) rue.geste(a!, null); })());
+    const [a, b] = famille(id); if (nombre) { w.run((function* (): Script { yield .35; for (const i of [a!, b!]) rue.geste(i, 'cache_yeux'); yield 1.1; if (!cachees.has(id)) for (const i of [a!, b!]) rue.geste(i, null); })()); } else w.run((function* (): Script { const grand = GENS[CHEMIN[rang]![0]][0] === ENFANTS ? b! : a!; yield .4; rue.geste(grand, 'montre_du_doigt'); yield 2.6; if (!cachees.has(id)) rue.geste(grand, null); })());
     const der = CHEMIN[suivant - 1]; if (der) rouvrir(der[0]);
   }
   function* tous(): Script { son('gasp', w.player.pos, 1, .9); w.audio.sfx('shutters', { x: w.player.pos.x, y: PIED, gain: .5 }); for (const [id] of CHEMIN) cacher(id, .05); yield* ouvrir(1.2); }
@@ -124,7 +126,8 @@ export default function arche(): Level {
     w.audio.hush?.({ depth: .8, fade: 1.2, keep: ['corps', 'choice_low', 'sheet_off', 'item_drop', 'step_stone', 'shutter_open'] }); w.setBelief('lui', 1, cadre(m.x)); w.weigh(.3); yield 1.3;
     // son ombre, telle qu'on l'a composée : c'est d'elle qu'il sort. Près du bord du battant, il naît déjà à portée de main
     const coin = { x: Math.round(m.x) - 40, z: 0 }, tenu = w.held, releve = w.mask({ light: m.light, target: { kind: 'wall', y: m6.n, rect: { x: coin.x, y: 0, w: 80, h: 76 } }, cell: 1 });
-    if (tenu) w.addObject(tenu.model, tenu.pos, tenu.yaw, tenu.flip); w.unload(true);
+    // ce qu'il avait encore en main, il le pose à ses pieds : son ombre, elle, est déjà prise
+    if (tenu) { const o = w.addObject(tenu.model, tenu.pos, tenu.yaw, tenu.flip), z = tenu.pos.z; w.run(pendant(.3, k => { o.pos = { ...o.pos, z: z * (1 - k * k) }; if (k >= 1 && z) son('item_put', o.pos, .5, 1.1); })); } w.unload(true);
     const scale = borne(h / 33, .8, 1.4), bord = BATTANT + 8 * scale, pres = Math.abs(m.x - bord) < 8, ombre = { ...coin, w: releve.w, h: releve.h, bits: releve.bits, tete: 0, pieds: 0 };
     const e = w.puppet('petit', { kind: 'enfant', x: pres ? bord : m.x, z: pres ? 3 : 0, screenId: 'm6_seuil', anim: 'sort_manteau', facing: -1, alpha: 0, scale, fin: true, quitte: ombre }); yield* pendant(.7, k => { e.alpha = k; e.animTime = 0; w.setBelief('lui', 1 - k, cadre(m.x)); });
     const restes = w.objects.filter(o => (o.model === 'manteau' || o.model === 'pot') && o.pos.x > 1062), pot = restes.find(o => o.model === 'pot'), laine = restes.filter(o => o.model === 'manteau'); for (const o of restes) o.castsShadow = false;
@@ -190,7 +193,7 @@ export default function arche(): Level {
         w.run(pendant(.8, k => { nuit = k; for (const id of ['m1', 'm2', 'm4']) vitres.get(id)!.alpha = k; })); const e = w.puppet('echo_petit', { kind: 'enfant', x: 780, screenId: 'm5', anim: 'longe_mur', facing: 1, alpha: 0, echo: true, scale: 1, fin: true }), v = PUPPET_ANIMS.enfant.longe_mur!.vitesse!; e.allure = 1.25; w.run(pendant(1.2, k => { e.alpha = k; }));
         while (e.x < but) { e.x += v * e.allure! * PAS; yield 0; } delete e.allure; joue(e, 'arrive_porte'); yield* jusqua(e); joue(e, 'frappe_porte', 14.7); yield 1.7;
         // là-haut, on souffle la lampe
-        son('blow_out', { x: m.baie!.x0 + 20, y: m.n }, .8); vide = true; yield* pendant(.26, k => { vitres.get('m5')!.alpha = k < .3 ? .6 : k < .55 ? .25 : k < 1 ? .85 : 1; }); yield 2.34; joue(e, 'assis', 1); yield 3.2; son('child_cough', { x: e.x, y: m.n }, .5); yield 3.4; yield* pendant(1.4, k => { e.alpha = 1 - k; });
+        son('blow_out', { x: m.baie!.x0 + 20, y: m.n }, .8); vide = true; yield* pendant(.26, k => { vitres.get('m5')!.alpha = k < .15 ? .36 : k < .35 ? .7 : k < .6 ? .34 : k < .9 ? .7 : 1; }); yield 2.34; joue(e, 'assis', 1); yield 3.2; son('child_cough', { x: e.x, y: m.n }, .5); yield 3.4; yield* pendant(1.4, k => { e.alpha = 1 - k; });
       } finally { if (!vide) son('echo_out', w.player.pos, .1); w.removePuppet('echo_petit'); const n0 = nuit; w.run(pendant(.7, k => { nuit = n0 * (1 - k); for (const s of vitres.values()) s.alpha = Math.min(s.alpha ?? 0, 1 - k); })); }
     },
   };
@@ -199,7 +202,7 @@ export default function arche(): Level {
     id: 'arche', room: salle, echoes: [souvenir],
     init(monde, point) {
       w = monde; const p = w.player, f = w.flags, la = point === 'place' || point === 'fin'; if (point === 'placette' || la) f.arche_porte = 1; w.unload(true); p.facing = la ? 'n' : 'e';
-      rue = new Foule(w, CHEMIN.flatMap(([id]) => { const m = maison(id), b = m.baie!; return GENS[id].map((forme, i) => ({ x: i ? b.x1 - 11 : b.x0 + 11, z: b.z0, cadre: b, screen: id, forme, facing: (i ? -1 : 1) as 1 | -1 })); }));
+      rue = new Foule(w, CHEMIN.flatMap(([id]) => { const m = maison(id), b = m.baie!; return GENS[id].map((forme, i) => ({ x: i ? b.x1 - (id === 'm4' ? 14 : 11) : b.x0 + 11, z: b.z0, cadre: b, screen: id, forme, facing: (i ? -1 : 1) as 1 | -1 })); }));
       for (const m of MAISONS) { if (m.baie) { const s = vitreNoire(m); vitres.set(m.id, s); w.extraSprites.push(s); } if (m.volets) { const s = voletsClairs(m); clairs.set(m.id, s); w.extraSprites.push(s); } w.hotspots.push({ id: m.id, x: seuilDe(m.id).x, y: m.n + 8, r: 30, enabled: true, hint: m.id === 'm1' }); }
       porte = porteOmbre(); w.extraSprites.push(porte); jouer(la ? 'silence' : 'arche', la ? .5 : 5);
       if (la) { degager(); f.rue ??= -1; arriver(); return; }

@@ -17,6 +17,8 @@
  *   lit_dort_s (boucle) -> lit_reveil_s (7,7 s : 'retient' 'tire' 'rejette' 'pieds' 'pas') ; lit_vide_s : la couverture là où il l'a laissée.
  *     Ancre = DORTOIR_SPRITES.couverture.at ; drap et couverture compris. Il finit debout, de face, en (+2, +7) de l'ancre.
  *   saisit_n (1,9 s, mains vides) : la main droite monte (0,9 s), s'ouvre au-dessus d'une anse, se referme ('main' 1,27 s ; `hand` = (1,7 ; -5,4 ; 34)). Se tient sur sa dernière image.
+ *   hesite_n (6,5 s, mains vides) : la même anse, mais la main tremble au-dessus, recule ; il regarde derrière lui, à sa gauche (3 s), baisse la tête (4,2 s), y retourne et la ferme ('main' 5,33 s, même `hand`). Se tient sur sa dernière image.
+ *   pick_haut_n (1,4 s, 'prise' 0,64 s) place_haut_n (1,5 s, 'pose' 0,79 s) : une chose légère, debout sur un appui, prise et reposée des deux mains, par ses bords. De l'idle à l'idle_o, et retour.
  *   roue_prend_n(_l) (0,44 s) -> roue_tourne_n(_l) (boucle = un demi-tour de la roue du lavoir, image par image) -> roue_lache_n(_l) : debout à 15 px devant le moyeu. Lampe en main, la gauche travaille seule.
  *   monte_n(_l) (boucle, MONTEE de src/art/stride.ts) : deux marches ; bottes comprises. Le corps ne se déplace qu'en changeant d'image.
  *   sonde_e(_l) (1,8 s) -> [sonde_tient_e(_l) (2,5 s, il regarde derrière lui)] -> sonde_sort_e(_l) (1,5 s) : un genou au bord de l'eau, la main touche à 0,68 s, s'enfonce à 1,08 s, 13 px devant lui ; elle ressort, il se relève. Chacun se tient sur sa dernière image.

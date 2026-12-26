@@ -174,7 +174,7 @@ export interface World {
   shadowRect(o: PlacedObject, lightId: string, screenId?: string): Rect | null;
   /** rend un corridor (sol) ou une échelle (mur) praticable tant que c'est vrai ; affiche la lisière et joue shadow_solid. Le rectangle peut bouger à chaque update : l'ombre emporte alors le héros qui marche dessus, ou qui y grimpe */
   setSolidShadow(id: string, on: boolean, rect: Rect, onFloor: boolean, /** mur : écran porteur ; défaut, le plus proche du héros */ screenId?: string): void;
-  setBelief(id: string, amount: number, rect: Rect, onFloor?: boolean, /** le bord tremble (`trouble`), ou pâlit du côté d'une lumière qui gêne (`pale`) : voir Scene.belief */ edge?: { trouble?: number; pale?: { u: number; k: number } }): void;
+  setBelief(id: string, amount: number, rect: Rect, onFloor?: boolean, /** le bord tremble (`trouble`), ou pâlit du côté d'une lumière qui gêne (`pale`), ou l'ombre a quitté le tissu (`vide`) : voir Scene.belief */ edge?: { trouble?: number; pale?: { u: number; k: number }; vide?: boolean }): void;
   /**
    * L'ombre qui répond presque à une question `findShape` du lieu, posée à chaque update : `k` 0..1, `dim` la lampe qui l'efface. Le coeur en fait déjà trembler le bord, et regarder celui que le lieu ne fait rien regarder ; au lieu d'en faire plus, un geste, un regard de foule.
    * null si rien n'en approche, si une lisière du lieu est déjà là, ou pendant une scène. Pas pour les questions `loose`, `aimed`, `sound` ou `quiet`.

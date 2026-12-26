@@ -8,7 +8,7 @@ uniform int u_nL; uniform vec4 u_lp[7]; uniform vec4 u_lc[7]; uniform vec4 u_fro
 uniform vec3 u_amb, u_ambG, u_sunDir, u_sunCol; uniform int u_sun, u_sunCh; // 0 absent, 1 partout, 2 masque ; canal du masque
 uniform int u_nCt; uniform vec4 u_ct[16]; uniform vec4 u_ctLow[16];
 uniform int u_shadeOn; uniform ivec2 u_shake; // bit 0 : murs, bit 1 : sol
-uniform int u_nB; uniform vec4 u_bRect[8]; uniform vec4 u_bA[8]; // force, au sol ?, trouble, pâleur (place * 63 + force)
+uniform int u_nB; uniform vec4 u_bRect[8]; uniform vec4 u_bA[8]; // force (négative : l'ombre a quitté le tissu), au sol ?, trouble, pâleur (place * 63 + force)
 uniform vec4 u_hero; // x = force, y = nature
 uniform vec4 u_echo; // x = écho global, y = rayon de l'onde (vue), zw = centre
 out vec4 o;
@@ -66,7 +66,9 @@ void main() {
     bool on = g1.a > .5 || (u_shadeOn > 1 && N.z > .6 && P.z < 3.);
     if (on) { sh = texelFetch(u_shade, clamp(v + u_shake, ivec2(0), ivec2(479, 269)), 0).rgb; swallow = sh.r; }
   }
-  if (sunny) { float gone = sh.b > .002 ? 0. : wash; swallow = max(swallow * (1. - gone), (1. - s1.b) * (1. - wash)); sh.g *= 1. - gone; } // sur ce tissu l'ombre d'une chose et celle d'un habitant sont la même nuit : le soleil les pose, une lampe les efface ; un souvenir (canal bleu, voir drawShade) n'a pas besoin de lumière
+  if (sunny) {
+    float gone = sh.b > .002 ? 0. : wash, parti = 0.; for (int i = 0; i < u_nB; i++) { vec4 b = u_bRect[i]; vec2 q = min(P.xz - b.xy, b.xy + b.zw - P.xz); if (min(q.x, q.y) > -2.) parti = max(parti, -u_bA[i].x); }
+    swallow = max(swallow * (1. - gone), (1. - s1.b) * (1. - wash) * (1. - parti)); sh.g *= 1. - gone; } // sur ce tissu l'ombre d'une chose et celle d'un habitant sont la même nuit : le soleil les pose, une lampe les efface ; un souvenir (canal bleu, voir drawShade) n'a pas besoin de lumière
   float past = u_echo.x; if (u_echo.y > 0.) past = max(past, step(distance(vec2(v), u_echo.zw), u_echo.y));
 
   L *= (1. - (sunny ? 1. : .95) * swallow) * (1. - gap);
@@ -86,14 +88,15 @@ void main() {
   if (kind == SPRITE) { float dark = 1. - smoothstep(.04, .30, best); A = mix(A, dot(A, vec3(.333)) * vec3(1.12, 1.18, 1.42), .62 * dark) * (1. + .55 * dark); R += u_amb * vec3(.55, .75, 1.) * (rim.y * 1.5 + abs(rim.x) * .8) * dark; }
 
   vec3 col = g0.rgb * (A + L) + R * (.25 + g0.rgb * .75);
-  col = mix(col, INDIGO * (.5 + .9 * min(1., best)), swallow * .6 * min(1., best * 3.));
+  col = mix(col, INDIGO * (.5 + .9 * min(1., best) * (1. - .85 * past)), swallow * (.6 + .3 * past) * min(1., best * 3.)); // dans un souvenir l'air est clair : près de notre lampe, l'habitant n'y serait plus qu'un contour
+  if (!figure) col *= 1. - .6 * swallow * g0.a; // à contre-jour elle est noire : une lumière a beau être claire, son ombre n'est pas grise
   col = mix(col, g0.rgb * 1.45, g0.a * (figure ? 1. : 1. - .95 * swallow)); // ce qui brûle garde sa couleur, même sous sa propre flamme ; devant une vitre d'or, l'habitant l'avale
   col += mix(TURQ_LO, TURQ_HI, smoothstep(.4, .95, sh.g)) * sh.g * 1.7 + mix(TURQ_LO * .8, vec3(1., .72, .34), past) * sh.b * 1.15;
 
   // lisière de croyance : le contour de l'ombre composée prend feu en turquoise, de bas en haut
   if (sunny) { w0 = vec4(0); w1 = vec4(0, 0, best, 0); s1.b = 1. - swallow; } // la tache d'une lampe n'est pas l'ombre qu'on croit
   if (u_nB > 0 && !figure) for (int i = 0; i < u_nB; i++) {
-    vec4 b = u_bRect[i]; float am = u_bA[i].x; bool floorB = u_bA[i].y > .5; vec2 p = floorB ? P.xy : P.xz;
+    vec4 b = u_bRect[i]; float am = u_bA[i].x; if (am <= 0.) continue; bool floorB = u_bA[i].y > .5; vec2 p = floorB ? P.xy : P.xz;
     if (floorB ? (N.z < .5 || P.z > 3.) : g1.a < .5) continue;
     vec2 inr = min(p - b.xy, b.xy + b.zw - p); float edge = min(inr.x, inr.y); if (edge < -1.) continue; edge = clamp(edge * .34 + .34, 0., 1.);
     vec4 k0 = min(vec4(1), w0 / best * 1.6) * smoothstep(.02, .12, w0), k1 = min(vec4(1), w1 / best * 1.6) * smoothstep(.02, .12, w1), b0 = step(.5, s0), b1 = step(.5, s1), in0 = (1. - b0) * k0, in1 = (1. - b1) * k1; in1.a = 0.;
@@ -114,7 +117,7 @@ void main() {
     col += TURQ_LO * inside * edge * front * (.05 * am + quiver * (.05 + .15 * am));
     col += (mix(TURQ_LO, TURQ_HI, am * am) * line * 1.45 + TURQ_LO * halo * .34) * edge * front * breath * (.35 + .65 * am);
   }
-  o = vec4(col, figure ? 1. : 0.); // alpha = être réel : dans le souvenir, lui seul garde ses couleurs
+  o = vec4(col, figure ? 1. : .49 * swallow * past); // alpha = être réel : dans le souvenir, lui seul garde ses couleurs ; sous .5, l'habitant d'un souvenir, qu'un halo n'a pas à recouvrir
 }`;
 
 const GLOW = /* glsl */ `

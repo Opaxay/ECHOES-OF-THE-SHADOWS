@@ -1,5 +1,5 @@
 /** Ce qu'un personnage doit fournir au théâtre (index.ts). */
-import type { PuppetPose } from '../core/types';
+import type { PuppetPose, Tenu } from '../core/types';
 import type { Anim } from './pose';
 import type { Chaine, Lien, P } from './squelette';
 import type { Mue } from './mue';
@@ -24,6 +24,8 @@ export interface Instant {
   laisse?: P;
   /** les points à prendre au départ, quand elle quitte l'ombre d'un vrai objet (`Puppet.patron`) */
   patron?: readonly number[];
+  /** ce qu'elle tient à bout de bras (`Puppet.tenu`) */
+  tenu?: Tenu;
   /** taille à laquelle on la montre (`Puppet.scale`) : la carrure peut en dépendre, pas seulement la grandeur */
   echelle?: number;
   /** ce que l'ombre porte malgré elle (`Puppet.mue`) : grandeur voulue, et ce qui en est montré */

@@ -67,7 +67,7 @@ void main() {
   }
 
   vec4 px = sceneAt(q); vec3 c = px.rgb, b = texture(u_bloom, q / vec2(480., 270.)).rgb;
-  b *= (1. - .6 * px.a) / (1. + .8 * max3(b)); // un corps se découpe sur l'éblouissement, et le plein soleil ne noie pas l'image
+  b *= (1. - (px.a < .5 ? 1.7 * px.a : .6)) / (1. + .8 * max3(b)); // un corps se découpe sur l'éblouissement, et le plein soleil ne noie pas l'image
   c = (c + b * mix(.55, .95, past)) * glow;
 
   // courbe : les noirs tombent vers l'indigo, les hautes lumières fondent en crème sans jamais se voiler

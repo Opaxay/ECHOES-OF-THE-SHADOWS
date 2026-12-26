@@ -223,7 +223,7 @@ export class GameWorld implements World {
   }
   /** nature affichée de l'ombre du héros : signe franc, passage lent */
   private natureShown = 0;
-  heroShadow(): Scene['heroShadow'] { this.natureShown = clamp(this.grace * 1.8, -1, 1); return { pos: this.player.pos, strength: this.player.visible ? this.ownShadow ?? Math.min(.16, this.heroGlow) : 0, nature: this.natureShown, ...(this.crewShown.length ? { crew: this.crewShown } : {}) }; }
+  heroShadow(): Scene['heroShadow'] { this.natureShown = clamp(this.grace * 1.8, -1, 1); return { pos: this.player.pos, strength: this.player.visible ? (this.ownShadow ?? Math.min(.16, this.heroGlow)) * this.jour.ombre : 0, nature: this.natureShown, ...(this.crewShown.length ? { crew: this.crewShown } : {}) }; }
   /** Ceux qui voyagent dans son ombre y montent et s'en vont sans hâte, chacun à sa place. */
   private embark(dt: number) { const n = Math.min(PASSAGERS, Math.max(this.crew.length, this.crewShown.length)); if (!n) return; const l = Array.from({ length: n }, (_, i) => toward(this.crewShown[i] ?? 0, this.crew[i] ?? 0, dt * .8)); while (l.length && l[l.length - 1]! <= 0 && l.length > this.crew.length) l.pop(); this.crewShown = l; }
 

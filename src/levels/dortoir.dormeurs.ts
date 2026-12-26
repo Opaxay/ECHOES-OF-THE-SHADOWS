@@ -17,8 +17,9 @@ const K = { portee: 104, remue: .1, eveil: .6, encore: .45, alarme: 1.7, oubli: 
 export const HEURE = { rythme: 5.4, couvre: 1.7, marge: .25, geste: .5 };
 /** Ce que pèse un pas selon l'allure. Voilé, on glisse. Immobile, rien : voir cape.ts. */
 const PAS = { voile: .3, marche: 1, course: 2 };
-/** Le salut dans le clip `salue` (s) : quand il est en bas, quand il se relève, la fin ; et ce qu'on en fait pendant un coup : on plonge, on se redresse. */
-const SALUT = { bas: 1.9, haut: 3.4, fin: 4.5, plonge: .3, releve: .5 };
+/** Le salut dans le clip `salue` (s) : quand il est en bas, quand il se relève, la fin ; et ce qu'on en fait pendant un coup : on plonge, on se redresse.
+ * Le clip part d'un homme debout. Qui dort a déjà la tête basse : il plonge en jouant à l'envers la fin du redressement, depuis l'image qui lui ressemble (`dort`). */
+const SALUT = { bas: 1.9, haut: 3.4, dort: 3.85, fin: 4.5, plonge: .3, releve: .5 };
 /** L'heure qui ne vient pas : combien de temps ils la guettent, et jusqu'où ils s'inclinent. */
 const CREUX = { s: 1.7, part: .55 };
 const loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -62,17 +63,18 @@ export class Dormeurs {
   get calme() { return this.tapage < K.eveil / 2 && !this.debout.length; }
   private endormis(at: Vec2, r: number) { return this.tous.filter(v => v.state === 'dort' && v.anim !== 'reveil_debout' && !this.appeles.has(v) && loin(v.pos, at) < r && this.relie(v.pos, at)).sort((a, b) => loin(a.pos, at) - loin(b.pos, at)); }
 
+  private incline(v: Watcher) { if (v.anim === 'salue') return; v.animTime = v.anim === 'dort_debout' ? SALUT.dort : 0; v.anim = 'salue'; }
   /** L'heure sonne : toutes les cloches s'inclinent, et tant qu'elles sont baissées personne n'entend. Ceux qui nous cherchaient se souviennent qu'il faut dormir, si l'on se taisait déjà : qui se fige est pardonné, qui court ne l'est pas. Là où c'est nous qui la donnons, elle les rendort tous, sans condition : une seule réponse par coup. */
   saluer(s: number) {
-    if (this.guet) { this.calmer(); this.salut = this.duree = s; for (const v of this.tous) { if (v.anim === 'reveil_debout' || v.anim === 'listen') v.state = 'dort'; if (v.anim !== 'salue') v.animTime = 0; v.anim = 'salue'; } return; }
+    if (this.guet) { this.calmer(); this.salut = this.duree = s; for (const v of this.tous) { if (v.anim === 'reveil_debout' || v.anim === 'listen') v.state = 'dort'; this.incline(v); } return; }
     const tus = this.muet > .7; this.creux = 0; this.salut = this.duree = s; if (tus) { this.tapage = Math.min(this.tapage, K.remue); this.seuil = K.eveil; }
-    for (const v of this.tous) if (v.state === 'dort' && v.anim !== 'reveil_debout') { v.anim = 'salue'; v.animTime = 0; } else if (tus && v.state !== 'dort' && v.state !== 'script') v.state = 'retour';
+    for (const v of this.tous) if (v.state === 'dort' && v.anim !== 'reveil_debout') this.incline(v); else if (tus && v.state !== 'dort' && v.state !== 'script') v.state = 'retour';
   }
   /** Ils commencent à s'incliner pour une heure qui ne sonne pas, restent un instant suspendus, et se relèvent. */
-  guetter() { this.creux = CREUX.s; for (const v of this.tous) if (v.state === 'dort' && v.anim === 'dort_debout') { v.anim = 'salue'; v.animTime = 0; } }
+  guetter() { this.creux = CREUX.s; for (const v of this.tous) if (v.state === 'dort' && v.anim === 'dort_debout') this.incline(v); }
   private attendre(dt: number) {
-    if (this.creux <= 0) return; this.creux -= dt; const k = Math.max(0, 1 - this.creux / CREUX.s), u = Math.min(1, k / .3) * Math.min(1, (1 - k) / .3);
-    this.tous.forEach((v, i) => { if (v.anim !== 'salue') return; v.animTime = SALUT.bas * CREUX.part * u * u * (3 - 2 * u); if (this.creux <= 0) { v.anim = 'dort_debout'; v.animTime = souffle(i); } });
+    if (this.creux <= 0) return; this.creux -= dt; const k = Math.max(0, 1 - this.creux / CREUX.s), doux = (u: number) => u * u * (3 - 2 * u), S = SALUT, bas = S.dort - (S.dort - S.haut) * CREUX.part;
+    this.tous.forEach((v, i) => { if (v.anim !== 'salue') return; v.animTime = k < .7 ? S.dort + (bas - S.dort) * doux(Math.min(1, k / .3)) : bas + (S.fin - bas) * doux((k - .7) / .3); if (this.creux <= 0) { v.anim = 'dort_debout'; v.animTime = souffle(i); } });
   }
   remuer(v: Watcher | undefined) { if (!v || v.anim === 'remue') return; v.anim = 'remue'; v.animTime = 0; }
   /** Il relève la tête, se tourne vers nous et n'en bouge plus. Le plus proche d'abord : c'est lui qu'on regarde. */
@@ -125,7 +127,8 @@ export class Dormeurs {
     if (this.creux > 0) return; if (this.salut <= -SALUT.releve) return; this.salut -= dt; const t = this.duree - this.salut, S = SALUT;
     this.tous.forEach((v, i) => {
       if (v.anim !== 'salue') return; if (this.salut <= -S.releve) { v.anim = 'dort_debout'; v.animTime = souffle(i); return; } const u = Math.max(0, t - (i % 5) * .025);
-      v.animTime = u < S.plonge ? Math.max(Math.min(v.animTime, S.bas), S.bas * u / S.plonge) : this.salut > 0 ? S.bas + (S.haut - S.bas) * (u - S.plonge) / (this.duree - S.plonge) : S.haut - (S.fin - S.haut) * this.salut / S.releve;
+      const dort = v.animTime >= S.haut;
+      v.animTime = u < S.plonge ? (dort ? Math.min(v.animTime, S.dort - (S.dort - S.haut) * u / S.plonge) : Math.max(Math.min(v.animTime, S.bas), S.bas * u / S.plonge)) : this.salut > 0 ? (dort ? S.haut : S.bas + (S.haut - S.bas) * (u - S.plonge) / (this.duree - S.plonge)) : S.haut - (S.fin - S.haut) * this.salut / S.releve;
     });
   }
 }

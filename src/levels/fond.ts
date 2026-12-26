@@ -30,7 +30,7 @@ type Acte = 'porter' | 'pret' | 'bascule' | 'jeu' | 'eclipse' | 'matin';
 
 export default function fond(): Level {
   let w!: World, acte: Acte = 'porter', t = 0, mur: Mur | null = null, jeu: Jeu | null = null, scene: Decor | null = null, porteur: Porter | null = null, soleil: Light | null = null, parti = false;
-  let pas = 0, arme = false, fige = 0, tire = 0, laine: Echarpe | null = null, fini = false;
+  let pas = 0, arme = false, fige = 0, tire = 0, laine: Echarpe | null = null, fini = false, ne = 0;
   const passer = (a: Acte) => { acte = a; t = 0; };
   const partir = (level: 'frise' | 'rond', point: string) => { if (parti) return; parti = true; w.goto(level, point, { net: true }); };
   const cadre = (x: number) => { w.camera.bounds = { x: 0, y: 0, w: G.w, h: 270 }; w.camera.focus = { x, y: HAUTEUR }; };
@@ -54,18 +54,19 @@ export default function fond(): Level {
   /** Dans la même image, l'ombre du tas s'en va et celle-ci est là, au pixel près. Puis elle respire ; n'importe quelle touche la fait tressaillir. C'est elle qui répond, plus lui. */
   function naitre() {
     for (const o of w.objects) if (o.model === 'tas_puits') o.auSol = true;
-    const nous = w.puppet('nous', { kind: 'passeur', x: P.pere, screenId: 'mur', anim: 'tas_vit', facing: 1, mue: Math.max(-1, Math.min(1, w.grace * 1.3)) });
+    const nous = w.puppet('nous', { kind: 'passeur', x: P.pere, screenId: 'mur', anim: 'tas_vit', facing: 1, mue: 0 });
     mur = new Mur(w, nous, { x0: P.pere, x1: P.pere, repos: 'tas_vit', vue: null }); mur.bras = false; mur.autres = true; mur.sursaut = 'tas_frisson';
   }
   function basculer() {
     const p = w.player, f = w.flags; f.fond_hx = Math.round(p.pos.x); f.fond_hy = Math.round(p.pos.y); f.fond_hf = ['s', 'n', 'e', 'w'].indexOf(p.facing); p.anim = 's_affaisse'; p.animSpeed = 1;
-    Object.assign(mur!, { x0: P.pere - 12, x1: 560, repos: 'respire', sursaut: 'tressaille_debout' }); w.audio.music('silence', .4); w.audio.hush?.({ depth: .9, fade: .5 }); pas = 0; passer('bascule');
+    Object.assign(mur!, { x0: P.pere - 12, x1: 560, repos: 'respire', sursaut: 'tressaille_debout' }); mur!.lache(); setAnim(mur!.p, 'sort_du_tas'); w.audio.music('silence', .4); w.audio.hush?.({ depth: .9, fade: .5 }); pas = 0; passer('bascule');
   }
   function tomber() {
     const p = w.player, f = w.flags, at = { x: f.fond_hx!, y: f.fond_hy! };
     if (pas < 1 && t >= CHUTE.lache) { pas = 1; w.audio.sfx('crumple', at); }
     if (pas < 2 && t >= CHUTE.clochette) { pas = 2; w.audio.hush?.(null, 0); w.audio.sfx('bell', { ...at, gain: .4, rate: 1.7 }); w.burst('dust', { ...at, z: 1 }, 4); }
     if (t >= CHUTE.pose && p.visible) { p.visible = false; const v = w.heroFrame(`s_affaisse_${p.facing}`); if (v) w.extraSprites.push({ frame: v, ...at }); w.audio.hush?.({ depth: 1, fade: 1.2 }); }
+    if (t >= PUPPET_ANIMS.passeur.sort_du_tas!.duree && !mur!.libre) mur!.reprend('respire', .3);
     // le premier pas est à nous, vers la sortie ; ensuite c'est le mur qui défile
     if (t > CHUTE.pose + .6 && mur!.p.x > P.pere + 14) partir('frise', 'start');
   }
@@ -92,7 +93,8 @@ export default function fond(): Level {
       const y1 = P.matin.y, la = P.matin.x - (P.matin.x - P.tas.x) * ombre(y1) + MAIN, v = PUPPET_ANIMS.enfant.approche!.vitesse! * ENFANT; if (t > M.arrive - .3 - (petit.x - la) / v) { if (petit.anim !== 'approche') setAnim(petit, 'approche', { fondu: .7 }); petit.x = Math.max(la, petit.x - v / 60); }
       if (t > M.arrive - .3) { pas = 3; duo(nous, petit, 'matin', { fondu: 1 }); }
     }
-    if (t > M.arrive - .2 && pas < 4 && !seul) { pas = 4; if (mere) setAnim(mere, 'les_regarde'); if (chien) setAnim(chien, 'regarde_haut', { fondu: .7 }); }
+    if (seul && pas === 2 && t > M.arrive + .1) { pas = 3; setAnim(nous, 'tend_seul'); } // le geste est là, il manque quelqu'un pour le finir
+    if (!seul && pas === 3 && t > M.arrive - .2) { pas = 4; if (mere) setAnim(mere, 'les_regarde'); if (chien) setAnim(chien, 'regarde_haut', { fondu: .7 }); }
     if (t > M.fin && !fini) { fini = true; w.credits(); }
   }
 
@@ -126,12 +128,14 @@ export default function fond(): Level {
       // le matin : plus de lampe. Le soleil, l'éclat, et deux tas de vieilles choses
       const seul = !!f.fond_cote; w.lantern.lit = false; w.audio.loop('soleil', 'note', { gain: 0 });
       w.puppet('nous', { kind: 'passeur', x: P.pere, screenId: 'mur', anim: 'tas', facing: 1, alpha: 0 });
-      if (seul) w.puppet('petit', { kind: 'enfant', x: 470, screenId: 'mur', scale: ENFANT, anim: 'visage_mur', facing: 1, alpha: 0 });
+      if (seul) w.puppet('petit', { kind: 'enfant', x: 470, screenId: 'mur', scale: ENFANT, anim: 'attend_assis', facing: 1, alpha: 0 }); // assis, le dos tourné : debout, le front contre rien, on ne lisait pas un enfant
       else { w.puppet('petit', { kind: 'enfant', x: 401, screenId: 'mur', scale: ENFANT, anim: 'debout', facing: -1, alpha: 0 }); if (chienLa) w.puppet('chien', { kind: 'chien', x: 452, screenId: 'mur', anim: 'attend_assis', facing: -1, alpha: 0 }); if (f.seuil === 1) w.puppet('mere', { kind: 'mere', x: 312, screenId: 'mur', scale: .72, anim: 'debout', facing: 1, alpha: 0 }); }
       soleil = { id: 'eclat', pos: { ...P.eclat }, radius: 300, color: [1, .84, .58], intensity: 0, flicker: 0, castsShadow: true }; w.lights.push(soleil); cadre(388); w.camera.snap(); w.post.fade = came ? w.post.fade : 0; passer('matin');
     },
     update(_, dt) {
       t += dt; mur?.update(dt);
+      // ce qu'on est devenu lui pousse après, sans hâte : au premier instant, c'est bien l'ombre du tas
+      if (mur && ne < 3) { ne += dt; mur.p.mue = Math.max(-1, Math.min(1, w.grace * 1.3)) * doux(.5, 2.5, ne); }
       if (acte === 'porter') porter(dt); else if (acte === 'pret') attendre(); else if (acte === 'bascule') tomber(); else if (acte === 'jeu') jeu!.update(dt); else if (acte === 'eclipse') eclipse(); else matin();
     },
     onUse(_, id) { if (acte === 'porter') porteur!.utiliser(id); },

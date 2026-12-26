@@ -33,6 +33,8 @@ export interface Anim {
   evts?: Evenement[];
   /** demi-tour de tout le corps, à lancer en retournant `facing` : la première clé est l'ancien profil vu du nouveau côté (`Personnage.volte`) */
   volte?: boolean;
+  /** secondes que prend le demi-tour ordinaire pendant ce geste-ci ; défaut : `Volte.duree` */
+  tour?: number;
   jeu: Jeu;
 }
 

@@ -25,7 +25,7 @@ export class Gens {
     if ((f.puits_chien ?? 0) < 0) this.chien = this.seul('couche', 'chien', 408, 3, 'place', 'couche', -1);
   }
   private foule(screen: Mur, l: readonly (readonly [number, number, number])[]) {
-    const f = new Foule(this.w, l.map(([x, , forme]) => ({ x, z: 0, screen, forme, facing: x < 800 ? 1 : -1 }))); this.foules.push(f); f.gens.forEach((g, i) => { this.tous.push({ X: l[i]![0], d: l[i]![1], n: pan(screen).n, s: g.p.scale, p: g.p }); });
+    const f = new Foule(this.w, l.map(([x, , forme]) => ({ x, z: 0, screen, forme, facing: x < 800 ? 1 : -1 }))); this.foules.push(f); f.gens.forEach((g, i) => { g.p.fil = 190; this.tous.push({ X: l[i]![0], d: l[i]![1], n: pan(screen).n, s: g.p.scale, p: g.p }); });
   }
   private seul(id: string, kind: Puppet['kind'], X: number, d: number, mur: Mur, anim: string, facing: 1 | -1, forme?: number): Puppet {
     const p = this.w.puppet(id, { kind, x: X, screenId: mur, anim, facing, eyes: .8, ...(forme === undefined ? {} : { forme }) }); this.tous.push({ X, d, n: pan(mur).n, s: 1, p }); return p;

@@ -3,6 +3,7 @@
  * Toutes les formes passent par `X`/`Y` : mur, sol cisaillé, demi-tour de carton et torsion de peur
  * se règlent donc en un seul endroit.
  */
+import type { Tenu } from '../core/types';
 import { Calque } from './raster';
 import { dans, dir, entre, p, RAD, va, type Corps, type P } from './squelette';
 
@@ -59,8 +60,6 @@ export class Plume {
   ligne(pts: P[]) { for (let i = 1; i < pts.length; i++) this.trait(pts[i - 1]!, pts[i]!); }
   point(a: P) { this.c.pixel(Math.floor(this.X(a)), Math.floor(this.Y(a))); }
   ajour(a: P, v = 255) { this.c.ajour(this.X(a), this.Y(a), v); }
-  /** le même contour, en clair, là où la pièce passe devant une autre : tout autour, et non d'un seul côté comme `lisere` */
-  cerne(pts: P[], v = 255) { pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length]!, n = Math.ceil(Math.max(Math.abs(this.X(b) - this.X(a)), Math.abs(this.Y(b) - this.Y(a))) * 2) || 1; for (let k = 0; k < n; k++) this.ajour(entre(a, b, k / n), v); }); }
   /** un grand jour rectangulaire découpé dans une pièce déjà peinte : `f` rend sa clarté 0..255, (u, v) de 0 à 1 depuis le coin `a` */
   jour(a: P, b: P, f: (u: number, v: number) => number) {
     const x0 = Math.round(Math.min(this.X(a), this.X(b))), x1 = Math.round(Math.max(this.X(a), this.X(b))), y0 = Math.round(Math.min(this.Y(a), this.Y(b))), y1 = Math.round(Math.max(this.Y(a), this.Y(b)));
@@ -81,6 +80,11 @@ export class Plume {
         this.c.pixel(X + i + d, Y - j); if (c === 'o') this.c.feu(X + i + d + 0.5, Y - j + 0.5, clair(x, y));
       }
     }
+  }
+  /** une chose relevée px par px, à sa vraie taille : son point (u, v) tombe sur `o`, elle penche comme `tampon`, et `sens` -1 la montre de l'autre bord */
+  relief(o: P, a: number, m: Pick<Tenu, 'w' | 'bits' | 'u' | 'v'>, sens = 1) {
+    const X = Math.floor(this.X(o)), Y = Math.floor(this.Y(o)), k = Math.sign(this.v.ux || 1) * sens, t = Math.tan(a * RAD) * Math.sign(this.v.ux || 1);
+    for (let n = 0; n < m.bits.length; n++) if (m.bits[n]) { const r = Math.floor(n / m.w) - m.v; this.c.pixel(X + (n % m.w - m.u) * k + Math.round(r * t), Y - r); }
   }
   /** étoffe mince entre deux coins ; `jour` 0..255 selon la distance (px) aux bords gauche et bas. À peindre en dernier : elle passe derrière. */
   voile(a: P, b: P, jour: (x: number, y: number) => number) {
@@ -113,18 +117,18 @@ export function enveloppe(l: [P, number][]): P[] {
   return [...demi(pts), ...demi(pts.reverse())];
 }
 
-export interface Coupe { hanche: number; genou: number; ourlet: number; /** hauteur minimale de l'ourlet */ sol: number; /** part du tibia couverte */ tombe: number }
+export interface Coupe { hanche: number; genou: number; ourlet: number; /** hauteur minimale de l'ourlet */ sol: number; /** part du tibia couverte */ tombe: number; /** de combien le pan de devant se rabat contre la jambe, et celui de derrière s'allonge, 0..1 : l'air de la marche */ marche?: number }
 /** Robe longue : elle suit les jambes sans les montrer. Jambes tendues, elle tombe droit de la hanche ; pliées, elle se casse au genou. */
 export function robe(pl: Plume, c: Corps, k: Coupe, lag: number, lisere = 0): [P, P] {
   const hanche = dans(c.bassin, c.aBassin, -0.8, 0.2);
   pl.plein(enveloppe([[c.taille, k.hanche * 0.58], [hanche, k.hanche], [c.ge1, k.genou], [c.ge2, k.genou]]), lisere);
-  const bas: [P, number][] = [[c.ge1, k.genou], [c.ge2, k.genou]]; let droit = 1, ar = p(1e3, 0), avt = p(-1e3, 0);
+  const bas: [P, number][] = [[c.ge1, k.genou], [c.ge2, k.genou]]; const air = k.marche ?? 0; let droit = 1, ar = p(1e3, 0), avt = p(-1e3, 0);
   for (const [g, h] of [[c.ge1, c.ch1], [c.ge2, c.ch2]] as const) {
     const du = h.u - g.u, dv = h.v - g.v, m = Math.hypot(du, dv) || 1, dr = Math.abs(dv / m), hw = k.ourlet * (0.4 + 0.6 * dr), o = p(g.u + du * k.tombe + lag * dr, g.v + dv * k.tombe);
     const cu = c.bassin.u - g.u, cv = c.bassin.v - g.v; droit = Math.min(droit, -(cu * du + cv * dv) / (m * (Math.hypot(cu, cv) || 1)));
     // l'ourlet pend : il reste presque horizontal, sauf quand le tibia se couche
     const pente = 0.3 + 0.7 * Math.max(0, Math.min(1, (0.8 - dr) / 0.4));
-    for (const s of [-1, 1]) { const b = p(o.u - dv / m * hw * s, Math.max(k.sol, o.v + du / m * hw * s * pente)); bas.push([b, 0]); if (b.u < ar.u) ar = b; if (b.u > avt.u) avt = b; }
+    for (const s of [-1, 1]) { const bu = o.u - dv / m * hw * s * (s < 0 ? 1 + 0.2 * air : 1), b = p(s > 0 ? Math.min(bu, bu + (g.u + k.genou * 0.55 - bu) * air) : bu, Math.max(k.sol, o.v + du / m * hw * s * pente)); bas.push([b, s < 0 ? air : 0]); if (b.u < ar.u) ar = b; if (b.u > avt.u) avt = b; }
   }
   const t = Math.max(0, Math.min(1, (droit - 0.72) / 0.2)); if (t > 0) bas.push([entre(entre(c.ge1, c.ge2, 0.5), hanche, t * 0.9), k.genou + (k.hanche - k.genou) * t]);
   pl.plein(enveloppe(bas), lisere); return [ar, avt];

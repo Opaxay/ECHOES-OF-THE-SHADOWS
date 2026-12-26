@@ -52,8 +52,9 @@ export class Dedans {
   }
   /** Elle ne nous regarde pas. Elle va où elle allait toujours. */
   private *rentrer(table: number): Script {
-    const w = this.w, m = this.mere!, but = (w.flags.seuil ?? 0) < 0 ? [P.atre.x1 - 38, table] : [table]; yield 1.1; w.run(pendant(1, k => { m.alpha = k; })); let foulee = 0;
-    for (const x of but) { setAnim(m, 'marche'); m.allure = 1.4; while (m.x > x) { m.x -= 29 / 60; if ((foulee -= 1 / 60) < 0) { foulee = .44; this.l.son('step_cloth', { x: m.x, y: MUR }, .3, 1.1); } yield 0; } m.allure = 1; if (x !== table) { setAnim(m, 'debout'); m.lookAt = { x: x - 12, z: 26 }; yield 1.6; this.l.son('mother_breath', { x: m.x, y: MUR }, .6, .85); yield 2.4; m.lookAt = undefined; } }
+    // elle s'arrête avant l'âtre, là où le mur la montre encore : devant la suie, on ne la verrait plus
+    const w = this.w, m = this.mere!, but = (w.flags.seuil ?? 0) < 0 ? [P.atre.x1 + 40, table] : [table]; yield 1.1; w.run(pendant(1, k => { m.alpha = k; })); let foulee = 0;
+    for (const x of but) { setAnim(m, 'marche'); m.allure = 1.4; while (m.x > x) { m.x -= 29 / 60; if ((foulee -= 1 / 60) < 0) { foulee = .44; this.l.son('step_cloth', { x: m.x, y: MUR }, .3, 1.1); } yield 0; } m.allure = 1; if (x !== table) { setAnim(m, 'debout'); m.lookAt = { x: x - 40, z: 26 }; yield 1.6; this.l.son('mother_breath', { x: m.x, y: MUR }, .6, .85); yield 2.4; m.lookAt = undefined; } }
     this.asseoir();
   }
   private asseoir() { const m = this.mere!; m.facing = -1; setAnim(m, 'caresse'); this.regarde(P.place.x, 24); }
@@ -90,8 +91,9 @@ export class Dedans {
   private rouvrir() { this.volets = true; this.l.piece('volets', 1); this.w.hotspots.find(h => h.id === 'volets')!.enabled = false; }
   *ouvrir(courant = false): Script {
     const w = this.w, p = w.player, l = this.l; if (this.volets) return; l.occupe = p.frozen = true;
-    if (!courant) { yield* l.aller(V.x - 4, MUR + 17); p.facing = 'n'; yield .2; p.anim = 'push_rotate'; yield .3; }
-    this.rouvrir(); l.son('shutter_open', V, courant ? 1 : .9, courant ? .9 : 1); w.burst('dust', { x: V.x, y: MUR + 3, z: 66 }, 6); yield .5; p.anim = null; if (courant) p.facing = 'e'; yield courant ? 1.2 : 1.7;
+    if (!courant) { yield* l.aller(V.x - 4, MUR + 17); p.facing = 'n'; p.anim = 'push_rotate'; yield .2; }
+    // d'abord la barre qui cède, puis les deux battants qui partent ; ils rebondissent contre le mur
+    l.son('shutter_open', V, courant ? 1 : .9, courant ? .9 : 1); yield* pendant(.16, k => l.piece('volets', .1 * k)); yield* pendant(courant ? .3 : .46, k => l.piece('volets', .1 + .9 * k * k)); this.rouvrir(); w.burst('dust', { x: V.x, y: MUR + 3, z: 66 }, 6); yield* pendant(.24, k => l.piece('volets', 1 - .09 * Math.sin(k * Math.PI))); yield .1; p.anim = null; if (courant) p.facing = 'e'; yield courant ? 1.2 : 1.7;
     yield* this.regarder(); if (!this.trappe) w.checkpoint('volets'); l.occupe = p.frozen = false;
   }
   /** Vu de tout en bas : la seule qui restait noire. Toute la ville attendait ça ; et personne ne souffle. */
@@ -104,7 +106,10 @@ export class Dedans {
   // ───── la trappe ─────
   private trou() { this.trappe = true; this.l.piece('trappe', 1); if (!this.w.room.solids.includes(TROU)) this.w.room.solids.push(TROU); }
   *lever(): Script {
-    const w = this.w, p = w.player, l = this.l; l.occupe = p.frozen = true; yield* l.aller(BORD.x, BORD.y); p.facing = 'n'; p.anim = 'kneel'; yield .9; l.son('gate', BORD, .5, .8); yield .5; this.trou(); p.anim = 'rise'; l.son('beam', BORD, .9, .8); w.burst('dust', { x: BORD.x, y: T.y0 - 6, z: 2 }, 12); w.camera.shake(1, .2); yield .9; p.anim = null;
+    const w = this.w, p = w.player, l = this.l; l.occupe = p.frozen = true; yield* l.aller(BORD.x, BORD.y - 3); p.facing = 'n'; p.anim = 'pick'; p.animSpeed = .55; yield .62; l.son('gate', BORD, .5, .8);
+    // sa main sous le bord : elle colle, puis elle vient avec lui ; il la pousse, et passé la verticale elle tombe toute seule de l'autre côté
+    yield* pendant(.4, k => l.piece('trappe', .19 * k * k)); p.animSpeed = 1; p.anim = 'push_rotate'; yield* pendant(.42, k => l.piece('trappe', .19 + .37 * k)); yield* pendant(.4, k => l.piece('trappe', .56 + .44 * k * k * k));
+    this.trou(); l.son('beam', BORD, .9, .8); w.burst('dust', { x: BORD.x, y: T.y0 - 18, z: 2 }, 12); w.camera.shake(1, .2); yield .25; p.anim = null; yield .6;
     if (!this.volets) yield* this.ouvrir(true); l.occupe = p.frozen = true; w.checkpoint('trappe');
     // il attendait qu'on ouvre : il descend le premier ; on s'écarte, pour voir où
     w.camera.focus = { x: 290, y: 190 }; yield* l.aller(BORD.x - 38, BORD.y - 3, 40); p.facing = 'e'; yield .7; w.crow({ x: BORD.x, y: (T.y0 + T.y1) / 2 }, { z: 0, vanish: true }); yield () => !w.crowAlive; l.son('crow_wings', BORD, .5, .75); yield 1; l.son('crow', BORD, .3, .8); yield .8; w.camera.focus = null; l.occupe = p.frozen = false;

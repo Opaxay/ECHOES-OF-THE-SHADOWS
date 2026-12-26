@@ -4,14 +4,16 @@
  * Rien ici ne vient du temps qui passe : le mur, l'éclat, le chien et le corbeau répondent à la lampe et aux objets.
  */
 import type { DrawSprite, Light, PlacedObject, Puppet, Rect, Vec2 } from '../core/types';
-import { lookAt, setAnim } from '../puppets/index';
+import { lookAt, PUPPET_ANIMS, setAnim } from '../puppets/index';
 import { castMask, matchShape } from '../world/shadowmask';
 import type { Script, World } from './api';
 import { FOND, PLACE as P } from './fond.room';
 import { image } from './puits.dessins';
 import { PUITS_GEO as G } from './puits.room';
 
-const S = FOND.spawn, MUR = G.wallY, GALERIE: Rect = { x: G.gallery.x - G.gallery.half, y: 180, w: G.gallery.half * 2, h: MUR - 180 };
+const S = FOND.spawn, MUR = G.wallY,
+  /** peu profonde : plus au fond, sa tête passerait derrière la clef de l'arche */
+  ARCHE = 190, GALERIE: Rect = { x: G.gallery.x - G.gallery.half, y: ARCHE, w: G.gallery.half * 2, h: MUR - ARCHE };
 const serre = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)), mel = (a: number, b: number, k: number) => a + (b - a) * k;
 const doux = (a: number, b: number, v: number) => { const t = serre((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 /** Où l'on lit l'homme une fois la lampe à sa place ; où l'on voit déjà son tas chercher une forme ; où l'on lit le petit près de lui. */
@@ -38,7 +40,7 @@ export class Porter {
   pere = false;
   private vuPere = 0; private vuPetit = 0; private appel = 0; private sonne = 0; private roule = 0; private nord = 0; private t = 0;
   /** la lampe qui glisse ; le petit qui rejoint l'homme, son manteau derrière lui */
-  private glisse: { x: number; y: number; t: number; T: number } | null = null; private va: { x: number; y: number; t: number; T: number } | null = null;
+  private glisse: { x: number; y: number; t: number; T: number } | null = null; private va: { x: number; y: number; t: number; T: number; /** au mur : d'où, jusqu'où, et sa taille au départ */ x0: number; x1: number; s0: number } | null = null;
   /** l'ombre composée, quand elle est devenue quelqu'un ; depuis quand ; on l'a déjà reconnue une fois */
   private lui: Puppet | null = null; private corps: PlacedObject[] = []; private tLui = 0; private pas = 0; private connu = false; private lu: { cle: string; t: number; m: Lu | null } = { cle: '', t: 0, m: null };
   private balle: PlacedObject | null = null; private chien: Puppet | null = null; private tas!: PlacedObject;
@@ -62,7 +64,7 @@ export class Porter {
   }
   /** On cesse de porter : le mur redevient ce que les objets y dessinent. */
   fini() { const w = this.w; this.rendre(); for (const id of ['pere', 'petit']) w.setBelief(id, 0, PERE); w.lights.splice(w.lights.indexOf(this.tache), 1); w.extraSprites.splice(w.extraSprites.indexOf(this.reflet), 1); w.hotspots.length = 0; if (this.chien) lookAt(this.chien, null); }
-  signal() { if (this.chien && this.roule >= 1) setAnim(this.chien, 'assis_ordre', { relance: true }); }
+  signal() { if (this.chien && this.roule >= 1) setAnim(this.chien, 'assis_ordre', { relance: true, depuis: 1.6 }) /* il est déjà assis */; }
   entendre(id: string, e: string) { if (id === 'petit' && (e === 'pas' || e === 'pas_court')) this.w.audio.sfx('step_shadow', { x: this.lui?.x ?? 0, y: MUR, gain: .4, rate: 1.3 }); }
 
   // ───── ce qu'on lit au mur ─────
@@ -100,7 +102,7 @@ export class Porter {
     if (this.va) { this.rejoindre(dt, m, tete); return false; }
     const loin = Math.hypot(P.enfant.x - m.pos.x, P.enfant.y - m.pos.y);
     // dès que l'homme est là, le petit qu'on a déjà vu court à lui, d'où qu'il soit
-    if (this.connu && this.pere && (this.lui || loin > AIMANT.manteau)) { this.va = { x: m.pos.x, y: m.pos.y, t: 0, T: Math.max(.6, loin / 88) }; this.naitre(m); setAnim(this.lui!, 'court'); lookAt(this.lui!, null); w.audio.sfx('cape', { ...m.pos, gain: .8, rate: .8 }); dire(0); return false; }
+    if (this.connu && this.pere && (this.lui || loin > AIMANT.manteau)) { this.naitre(m); const x1 = this.projette(P.enfant)!.x, x0 = this.lui!.x; this.va = { x: m.pos.x, y: m.pos.y, t: 0, T: Math.max(.6, loin / 88, Math.abs(x1 - x0) / 58), x0, x1, s0: this.lui!.scale }; setAnim(this.lui!, 'court'); lookAt(this.lui!, null); w.audio.sfx('cape', { ...m.pos, gain: .8, rate: .8 }); dire(0); return false; }
     if (this.lui) { if (!this.suivre(m)) this.rendre(); else { this.chercher(dt); dire(.45, this.lui.x, 20, this.lui.scale * HAUT); return false; } }
     const ici = this.projette(m.pos), r = ici && (this.pere && loin < AIMANT.manteau ? PETIT : cadre(ici)), vu = r && (w.findShape('enfant', 'mur', r, { strict: .8, ...TAILLE }) ?? this.isole(m, tete, r));
     this.vuPetit = vu ? this.vuPetit + dt : 0; if (vu) dire(.3 + .5 * doux(0, .8, this.vuPetit), vu.x, vu.widthPx, vu.heightPx); else dire(0);
@@ -123,6 +125,7 @@ export class Porter {
     this.corps = [m, this.coiffe(m)!]; for (const o of this.corps) o.auSol = true; this.suivre(m);
   }
   private rendre() { if (!this.lui) return; this.w.removePuppet('petit'); this.lui = this.va = null; for (const o of this.corps) o.auSol = false; }
+  private taille(o: Vec2) { const q = this.projette(o); return q ? (q.z + (CORPS - q.z) * q.r) / HAUT : 33 / HAUT; }
   /** Il reste l'ombre de son manteau : la lampe le déplace et le grandit. Faux quand elle ne dessine plus rien de crédible. */
   private suivre(m: PlacedObject): boolean {
     const q = this.projette(m.pos), p = this.lui!; if (!q) return false; const h = q.z + (CORPS - q.z) * q.r; if (q.x < 154 || q.x > 608 || h < 18 || h > 78 || q.biais > 1.6) return false;
@@ -135,11 +138,12 @@ export class Porter {
     else if (avant < .5 && this.tLui >= .5) p.facing = sens; lookAt(p, { x: x0 + this.pas + 26 * sens, z: 36 }); p.x = x0 + this.pas;
   }
   private rejoindre(dt: number, m: PlacedObject, tete: PlacedObject) {
-    const v = this.va!, p = this.lui!, w = this.w; if (!this.pere) { this.va = null; this.tLui = 0; setAnim(p, 'ecoute'); return; }
+    const v = this.va!, p = this.lui!, w = this.w; if (!this.pere) { this.va = null; this.tLui = 0; p.allure = 1; setAnim(p, 'ecoute'); return; }
     const avant = v.t; v.t += dt; const u = doux(0, v.T, v.t), x = p.x; this.pas *= Math.max(0, 1 - 5 * dt); for (const o of [m, tete]) { o.pos.x = mel(v.x, P.enfant.x, u); o.pos.y = mel(v.y, P.enfant.y, u); const z = o === m ? 0 : P.tete; o.pos.z = z + Math.max(0, o.pos.z - z) * (1 - u); }
-    if (!this.suivre(m)) p.x = serre(m.pos.x, 156, 606); if (Math.abs(p.x - x) > .05) p.facing = p.x < x ? -1 : 1;
+    // au mur il court pour lui-même : l'ombre du manteau, étirée par le biais de la lampe, sauterait
+    p.x = mel(v.x0, v.x1, u); p.scale = mel(v.s0, this.taille(P.enfant), u); if (Math.abs(p.x - x) > .05) p.facing = p.x < x ? -1 : 1; if (dt > 0) p.allure = serre(Math.abs(p.x - x) / dt / (PUPPET_ANIMS.enfant.court!.vitesse! * p.scale), .3, 1.3); // ses pas font vraiment ce chemin
     if (u < 1) { if (Math.floor(v.t / .22) > Math.floor(avant / .22)) w.burst('dust', { x: m.pos.x, y: m.pos.y, z: 1 }, 2); return; }
-    if (avant < v.T) { p.facing = -1; setAnim(p, 'debout', { fondu: .2 }); lookAt(p, { x: P.pere, z: 34 }); w.audio.sfx('item_put', { ...m.pos, gain: .4 }); }
+    if (avant < v.T) { p.facing = -1; p.allure = 1; setAnim(p, 'debout', { fondu: .2 }); lookAt(p, { x: P.pere, z: 34 }); w.audio.sfx('item_put', { ...m.pos, gain: .4 }); }
     if (v.t > v.T + .6) { this.rendre(); this.vuPetit = .36; }
   }
 
@@ -147,14 +151,14 @@ export class Porter {
   /** S'il avait gardé sa balle, c'est lui qui l'apporte : il trotte le long du mur, elle roule devant lui jusqu'au tas. */
   private apporter(dt: number) {
     const w = this.w, { chien, balle } = this; if (!chien || !balle) return; const p = w.player; if (!this.roule && (p.z > 4 || Math.hypot(p.pos.x - 300, p.pos.y - 240) > 130)) return;
-    if (!this.roule) { setAnim(chien, 'trotte'); chien.facing = 1; w.audio.sfx('dog_happy', { x: chien.x, y: MUR, gain: .6 }); }
+    if (!this.roule) { setAnim(chien, 'trotte'); chien.allure = 74 / 2.6 / PUPPET_ANIMS.chien.trotte!.vitesse!; chien.facing = 1; w.audio.sfx('dog_happy', { x: chien.x, y: MUR, gain: .6 }); }
     const r = this.roule = Math.min(1, this.roule + dt / 2.6), x = 246 + 78 * (1 - (1 - r) ** 1.8); balle.yaw = Math.floor((x - 246) / 3) % 16; balle.pos.x = x; balle.pos.y = 214 + 12 * (1 - (1 - r) ** 1.8); chien.x = 232 + 74 * r;
-    if (r >= 1) { setAnim(chien, 'attend_assis'); w.removeObject(balle.uid); w.addObject('balle', balle.pos, balle.yaw); this.balle = null; }
+    if (r >= 1) { chien.allure = 1; setAnim(chien, 'assied'); w.removeObject(balle.uid); w.addObject('balle', balle.pos, balle.yaw); this.balle = null; }
   }
   /** Le chien et le corbeau fixent ce qui manque : le tas tant qu'on ne voit pas l'homme, puis le petit manteau. */
   private regards(dt: number) {
     const w = this.w, m = this.manteau, quoi = !this.pere || !m ? 'tas' : 'manteau', la: Vec2 = quoi === 'tas' ? P.tas : m!.pos, c = this.chien;
-    if (c && this.roule >= 1) { const x = this.projette(la)?.x ?? la.x; if (Math.abs(x - c.x) > 10) c.facing = x < c.x ? -1 : 1; lookAt(c, { x, z: quoi === 'tas' ? 20 : 6 }); }
+    if (c && this.roule >= 1) { if (c.anim === 'assied' && c.animTime >= PUPPET_ANIMS.chien.assied!.duree) setAnim(c, 'attend_assis'); const x = this.projette(la)?.x ?? la.x; if (Math.abs(x - c.x) > 10) c.facing = x < c.x ? -1 : 1; lookAt(c, { x, z: quoi === 'tas' ? 20 : 6 }); }
     // le petit seul au mur : il va se poser au pied du tas ; si on l'en chasse, il reprend son pilier
     const ou = this.connu && !this.pere && !this.fui ? PERCHOIR : { ...S.corbeau!, z: G.butL.z1 }, cle = `${quoi}|${Math.round(la.x / 6)}|${ou.x}`; this.tCorbeau += dt;
     if (!w.crowAlive) { if (ou === PERCHOIR) this.fui = true; if (this.tCorbeau > 2.4) { w.crow(ou, { z: ou.z, seconds: 1e4, stare: { ...la } }); this.montre = cle; this.tCorbeau = 0; } return; }
@@ -164,7 +168,7 @@ export class Porter {
   /** On ne repart pas sans lui : devant l'arche, il s'arrête, et se retourne vers ce qu'on laisse. */
   private arche(dt: number) {
     const w = this.w, p = w.player; if (p.z < G.gallery.z - 1 || p.frozen) { this.nord = 0; return; }
-    this.nord = p.pos.y < GALERIE.y + 3 && w.input.move.y < -.4 ? this.nord + dt : 0; if (this.nord < .25) return; this.nord = 0; const m = this.manteau ?? this.tas;
+    this.nord = p.pos.y < GALERIE.y + 3 && w.input.move.y < -.4 ? this.nord + dt : 0; if (this.nord < .5) return; this.nord = 0; const m = this.manteau ?? this.tas;
     w.run((function* (): Script { p.frozen = true; p.vel = { x: 0, y: 0 }; p.facing = 'n'; p.anim = 'refuse'; w.audio.sfx('cape', p.pos); yield .7; p.anim = null; p.facing = 's'; w.camera.focus = { x: (m.pos.x + P.tas.x) / 2, y: 150 }; yield 2; w.camera.focus = null; yield .5; p.frozen = false; })());
   }
   /** La pile d'assiettes, la cuve : une chose qu'on touche répond, une fois, et c'est tout. */
@@ -173,7 +177,7 @@ export class Porter {
     w.run((function* (): Script {
       p.frozen = true; p.facing = Math.abs(at.x - p.pos.x) > Math.abs(at.y - p.pos.y) ? (at.x < p.pos.x ? 'w' : 'e') : at.y < p.pos.y ? 'n' : 's'; p.anim = 'kneel'; yield .55;
       if (id === 'cuve') { w.audio.sfx('drip', { ...at, gain: .8 }); w.burst('drop', { x: at.x, y: at.y + 2, z: 13 }, 5); yield .5; w.audio.sfx('drip', { ...at, gain: .35, rate: .8 }); }
-      else { w.audio.sfx('spoon', { ...at, gain: .5 }); yield .34; w.audio.sfx('spoon', { ...at, gain: .3, rate: 1.12 }); w.burst('dust', { ...at, z: 13 }, 3); if (chien) setAnim(chien, 'dresse_oreilles'); }
+      else { w.audio.sfx('spoon', { ...at, gain: .5 }); yield .34; w.audio.sfx('spoon', { ...at, gain: .3, rate: 1.12 }); w.burst('dust', { ...at, z: 13 }, 3); if (chien) setAnim(chien, 'regarde_haut', { depuis: 2.6, fondu: .25 }); }
       yield .5; p.anim = null; p.frozen = false; if (chien && id === 'vaisselle') { yield 1.6; setAnim(chien, 'attend_assis'); }
     })());
   }

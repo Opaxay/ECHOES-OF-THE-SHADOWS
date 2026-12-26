@@ -17,8 +17,14 @@ export function porte(l: Vec2, X: number, d: number): { x: number; k: number } {
 /** Les deux bouts de doigts, au mur : ils se touchent quand le premier rejoint le second. */
 export const doigts = (l: Vec2, tendu = 1): [number, number] => RIVES.map(r => { const o = porte(l, r.x, r.d); return o.x + r.s * bout(tendu) * o.k; }) as [number, number];
 
+/** La lampe passe de la main au sol, ou d'un côté du corps à l'autre : la main l'y porte, et les ombres du mur font le même chemin au lieu de sauter. */
+export class Lueur {
+  private avant: Vec2 | null = null; private reste: Vec2 = { x: 0, y: 0 };
+  suivre(l: Vec2, dt: number): Vec2 { const a = this.avant, r = this.reste, k = Math.exp(-dt * 11); if (a && Math.hypot(a.x - l.x, a.y - l.y) > 2.5) { r.x += a.x - l.x; r.y += a.y - l.y; } this.avant = { ...l }; r.x *= k; r.y *= k; return { x: l.x + r.x, y: l.y + r.y }; }
+}
+
 export class Mains {
-  private readonly corps: DrawSprite[]; private pont: DrawSprite | null = null; private pousse = 0; private touche = 0; /** 0 repliées .. 1 tendues */ tendu: number; /** abscisse où elles se touchent */ mi = (F.x0 + F.x1) / 2; private lampe: Vec2 = { x: 690, y: N + 30 };
+  private readonly corps: DrawSprite[]; private pont: DrawSprite | null = null; private pousse = 0; private touche = 0; /** 0 repliées .. 1 tendues */ tendu: number; /** abscisse où elles se touchent */ mi = (F.x0 + F.x1) / 2; private lampe: Vec2 = { x: 690, y: N + 30 }; private readonly lueur = new Lueur();
   /** `peur` : elles ne se tendent que si l'on s'écarte de la lampe */
   constructor(private readonly w: World, private readonly peur: boolean, public serrees: boolean) {
     this.tendu = peur && !serrees ? 0 : 1; this.corps = RIVES.map(() => ({ frame: tendue(0, 1, 1), x: 0, y: N + 1 })); w.extraSprites.push(...this.corps);
@@ -34,7 +40,7 @@ export class Mains {
   private porter(on: boolean) { this.w.setSolidShadow('mains', on, { x: F.x0 - 5, y: N + R.y0, w: F.x1 - F.x0 + 10, h: R.y1 - R.y0 }, true); }
   /** @returns ce qui vient de changer */
   update(dt: number, hero: Vec2): 'prises' | 'lachees' | null {
-    const w = this.w, l = w.lantern, posee = !l.carried && l.lit, ou = l.carried ? { x: w.player.pos.x + (w.player.facing === 'w' ? -5 : 5), y: w.player.pos.y + 4 } : { x: l.pos.x, y: l.pos.y + 6 }; let ev: 'prises' | 'lachees' | null = null;
+    const w = this.w, l = w.lantern, posee = !l.carried && l.lit, ou = this.lueur.suivre(l.carried ? { x: w.player.pos.x + (w.player.facing === 'w' ? -5 : 5), y: w.player.pos.y + 4 } : { x: l.pos.x, y: l.pos.y + 6 }, dt); let ev: 'prises' | 'lachees' | null = null;
     if (!this.serrees) {
       const loin = Math.hypot(hero.x - ou.x, hero.y - ou.y), veut = !this.peur || (posee && loin > 30) ? 1 : l.carried && Math.abs(hero.x - RIVES[0].x) < 170 ? 0 : .35; this.tendu += Math.max(-dt * 2.4, Math.min(dt * .9, veut - this.tendu));
       const e = this.placer(ou), marge = this.touche >= 1 ? 3 : 0, bon = posee && this.tendu > .95 && e < TOUCHE.vide + marge && -e < TOUCHE.plein + marge && ou.x < F.x0 + 4, avant = this.touche >= 1; this.touche = Math.max(0, Math.min(1, this.touche + (bon ? dt / .5 : -dt * 5))); if (!bon && avant) this.touche = 0;

@@ -142,7 +142,7 @@ export default function cour(): Level {
   /** Sa lampe est dans sa main : elle la repose avant de faire autre chose, elle ne la lâche pas en l'air. */
   function geste(anim: string, duree: number, depuis = 0) {
     gesteT = duree; ensuite = null; const a = elle.anim, u = elle.animTime;
-    if (((a === 'leve_lampe_deux' && u > 1) || (a === 'repose_lampe' && u < LACHEE)) && !/^(leve|repose|souffle)/.test(anim)) { if (a !== 'repose_lampe') setAnim(elle, 'repose_lampe'); gesteT += LACHEE; ensuite = { anim, depuis }; return; }
+    if (((a === 'leve_lampe_deux' && u > 1) || (a === 'repose_lampe' && u < LACHEE)) && !/^(leve|repose)/.test(anim)) { if (a !== 'repose_lampe') setAnim(elle, 'repose_lampe'); gesteT += LACHEE; ensuite = { anim, depuis }; return; }
     setAnim(elle, anim, { relance: true, depuis });
   }
   function enchainer() { if (!ensuite || (elle.anim === 'repose_lampe' && elle.animTime < LACHEE)) return; const { anim, depuis } = ensuite; ensuite = null; setAnim(elle, anim, { relance: true, depuis, fondu: .5 }); }
@@ -309,14 +309,16 @@ export default function cour(): Level {
   function rendre() { w.unload(); regard = null; w.player.frozen = false; w.player.anim = null; occupe = false; w.checkpoint('quai'); }
   /** Elle répond, comme tous les soirs. Puis on peut dormir. */
   function* repondre(): Script {
-    geste('se_redresse', 99); yield 2.6; geste('leve_lampe_deux', 99); yield 1.95; son('lantern_raise', L, .5, .9); yield 1.4; son('lantern_raise', L, .5, .96); yield 3.6;
-    geste('souffle', 99); yield 1.9; son('blow_out', L, 1); yield .32; eclat = 0; w.burst('ash', { x: L.x, y: L.y, z: L.z }, 3);
+    geste('se_redresse', 99); yield 2.6; geste('leve_lampe_deux', 99); yield 1.95; son('lantern_raise', L, .5, .9); yield 1.4; son('lantern_raise', L, .5, .96); yield 3.1;
+    geste('souffle', 99, .8); yield LACHEE + 1.1; son('blow_out', L, 1); yield .32; eclat = 0; w.burst('ash', { x: L.x, y: L.y, z: L.z }, 3);
   }
+  /** Ce qui est par terre du pan `i`, et du pan d'avant. */
+  const amas = (i: number, k: number) => dessine({ frame: tasDrap(i, k, k), x: D.x0 - 4 + TAS.x[i]!, y: 193, z: 0 });
   /** Quatre draps, du mât à la maison. Derrière, il n'y avait que le soir. */
   function* decrocher(): Script {
     const piles: number[] = [], amasses: DrawSprite[] = [], entasser = () => { amasses.forEach((m, i) => { m.frame = tasDrap(i, piles[i]!, piles[i - 1] ?? 0); }); };
     for (let i = LES.length - 1; i >= 0; i--) {
-      const s = les[i]!, a = s.x, b = a + s.frame.surface.albedo.w; aTerre = i; piles[i] = 0; amasses[i] = dessine({ frame: tasDrap(i, 0, 0), x: D.x0 - 4 + TAS.x[i]!, y: 193, z: 0 }); son('sheet_off', { x: (a + b) / 2, y: D.y }, .75, .92 + i * .05);
+      const s = les[i]!, a = s.x, b = a + s.frame.surface.albedo.w; aTerre = i; piles[i] = 0; amasses[i] = amas(i, 0); son('sheet_off', { x: (a + b) / 2, y: D.y }, .75, .92 + i * .05);
       // ce que le pan perd en haut, le tas le prend en bas ; l'air pris dessous le gonfle, puis s'en va
       w.run((function* (): Script { yield* pendant(.62, k => { s.frame = choit(toiles[i]!, Math.floor(k * CHUTE)); piles[i] = Math.round(TAS.gonfle * k * k); entasser(); }); efface(s); yield* pendant(.5, k => { piles[i] = Math.round(TAS.gonfle + (TAS.pose - TAS.gonfle) * k * (2 - k)); entasser(); }); })()); yield .4;
       if (i) w.setScreen('grand_drap', { x1: a }); if (lui && lui.x > a) { w.removePuppet('lui'); lui = null; }
@@ -394,7 +396,7 @@ export default function cour(): Level {
       w.addObject('valet', { x: H.x, y: H.y, z: 0 }, 0, 0, { pickable: false, top: H.z }); if (!w.player.bag.includes('grand_manteau')) suspendre(); if (!w.player.bag.includes('chapeau')) w.addObject('chapeau', { ...H });
       w.hotspots.push({ id: 'taquet', ...P.taquet, r: 26, enabled: false }, { id: 'treuil', x: P.treuil.x, y: P.treuil.y + 6, r: 28, enabled: false, hint: true }, { id: 'corde', x: C.ax + 10, y: C.ay + 5, r: 26, enabled: false }, { id: 'manteau', x: place(CORDE.repos).x - 4, y: C.ay + 2, r: 24, enabled: false }, { id: 'lampe', x: L.x, y: L.y - 20, r: 42, enabled: false }, { id: 'valet', x: H.x, y: H.y, r: 34, enabled: false });
       soir = dessine({ frame: PIECE_SOIR, x: P.loge.baie.x0, y: P.loge.y + 1, z: P.loge.baie.z0, mur: true, alpha: 1 - eclat }); piece = dessine({ ...soir, frame: PIECE_VIDE, mur: false, alpha: 0 }); if (f.cour_lampe || f.cour === -1) { w.removePuppet('vieille'); vide = 1; }
-      if (fini) { ouvrir(); w.unload(true); if (f.cour === 1) { elle.facing = -1; geste('rit', 99, 4); w.puppet('rentre', { ...RENTRE, anim: 'accoude' }); } }
+      if (fini) { ouvrir(); LES.forEach((_, i) => amas(i, TAS.pose)); w.unload(true); if (f.cour === 1) { elle.facing = -1; geste('rit', 99, 4); w.puppet('rentre', { ...RENTRE, anim: 'accoude' }); } }
       else {
         const e = D.x0 + (D.x1 - D.x0) / LES.length; w.setScreen('grand_drap', { ...D }); les = LES.map(([g, c], i) => { const x0 = Math.round(D.x0 + i * (e - D.x0)), x1 = Math.round(D.x0 + (i + 1) * (e - D.x0)); return dessine({ ...hang({ ...D, x0, x1: Math.min(D.x1, x1 + 3) }, g), tint: [...c] as RGB }); }); toiles = les.map(s => s.frame);
         lui = w.puppet('lui', { kind: 'fils', x: bx + OMBRE.dx, z: OMBRE.z, screenId: 'grand_drap', anim: 'fige', facing: 1, eyes: 0 });
@@ -411,7 +413,7 @@ export default function cour(): Level {
       // près de sa lampe, la nôtre ne se remarque pas ; en plein soleil, aucune flamme ne chauffe
       if (sourd > 0 && !w.inEcho && (sourd -= dt) <= 0 && v && ecart(v.pos, p.pos) > 150) w.noise(p.pos, 520);
       if (v) { v.heat = occupe || sourd > 0 || (!tendu && p.pos.x > 350) ? 0 : eclat > .5 && ecart(p.pos, L) < 100 ? 62 : FLAIR; v.hearing = occupe || sourd > 0 ? 0 : 100; }
-      if (!tendu && !occupe && p.pos.y < P.nord + 13 && Math.abs(p.pos.x - S.sortie!.x) < 20) { occupe = true; w.run(sortirAvecElle(w, () => w.goto('arche', 'start'), f => { regard = f; })); }
+      if (!tendu && !occupe && p.pos.y < P.nord + 13 && Math.abs(p.pos.x - S.sortie!.x) < 20) { occupe = true; w.run(sortirAvecElle(w, () => w.goto('arche', 'start'), f => { regard = f; }, S.sortie!.x)); }
     },
     onUse(_, id) {
       const p = w.player; if (occupe || w.inEcho || !tendu) return; // la main partie juste avant un souvenir arrive pendant : elle ne prend rien

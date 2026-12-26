@@ -35,9 +35,9 @@ const anims: Record<string, Anim> = {
     [0, { yaw: 0 }], [0.45, { yaw: -0.8, pitch: 0.1 }], [0.7, { px: -1.6, pen: -4, py: 1 }], [1.5, { yaw: -0.72, pitch: 0.42 }], [1.9, { yaw: -0.95, pitch: 0.2 }], [2.3, { px: -1.8, pen: -4 }], [2.75, { yaw: 0.7, pitch: 0 }], [3, { px: 1.8, pen: 4.4, py: 2 }],
     [3.7, { yaw: 0.92, pitch: 0.4 }], [4.3, { yaw: 0.8, pitch: -0.1 }], [4.6, { px: 1.6, pen: 4 }], [5, { yaw: 0.3, pitch: -0.6, py: 2.4 }], [5.8, { yaw: 0.1, pitch: -0.66, roll: 3 }], [6.4, { yaw: 0, pitch: 0.3, px: 0, pen: 0, roll: 0 }], [7.2, { py: 0 }],
   ], { fondu: 0.35 }),
-  // Il cherche ensuite un voisin des yeux : on ne montre jamais du doigt pour soi seul.
+  // Il cherche ensuite un voisin des yeux : on ne montre jamais du doigt pour soi seul. Le bras part en oblique, au-dessus des têtes : c'est sur la vitre claire qu'il se lit.
   montre_du_doigt: cles(6, false, [
-    [0, {}], [0.2, { py: -0.6, dw: 0 }], [0.55, { py: 2.4, pen: 5, px: 1.4, dw: 1, dx: 14.2, dy: 2.4, doigt: 1, yaw: 0.85, pitch: 0.1 }, 'choc'], [1.2, { dx: 13, dy: 1.6 }], [1.45, { dx: 14.4, dy: 2.8 }, 'choc'], [2, { yaw: 0.8 }], [2.3, { yaw: -0.7, pitch: 0.2 }], [3, { yaw: -0.72, dx: 13.2, dy: 1.8 }], [3.35, { yaw: 0.85, pitch: 0.1 }], [3.6, { dx: 14.4, dy: 2.6 }], [6, { dw: 1, yaw: 0.8, py: 2, dx: 13.4, dy: 2, doigt: 1 }],
+    [0, {}], [0.2, { py: -0.6, dw: 0 }], [0.55, { py: 2.4, pen: -3, px: -1.6, dw: 1, dx: 10.6, dy: 8.6, doigt: 1, yaw: 0.85, pitch: 0.1 }, 'choc'], [1.2, { dx: 9.8, dy: 7.6 }], [1.45, { dx: 10.8, dy: 9 }, 'choc'], [2, { yaw: 0.8 }], [2.3, { yaw: -0.7, pitch: 0.2 }], [3, { yaw: -0.72, dx: 10, dy: 7.8 }], [3.35, { yaw: 0.85, pitch: 0.1 }], [3.6, { dx: 10.8, dy: 8.8 }], [6, { dw: 1, yaw: 0.8, py: 2, dx: 10.2, dy: 8.2, doigt: 1 }],
   ], { reprise: 1.2, fondu: 0.22, evts: [{ t: 0.52, nom: 'montre' }] }),
   // Le corps sursaute avant les mains. Elles montent le long de lui, coudes ouverts, et se plaquent. Ensuite il se fait le plus petit possible.
   cache_yeux: cles(6, false, [
@@ -72,7 +72,7 @@ const anims: Record<string, Anim> = {
   pose_affaires: cles(3.4, false, [
     [0, { panier: 0, pris: 1, ox: 1, oy: 29, pitch: 0.4 }], [0.22, { panier: 1 }], [0.34, { ox: 2, oy: 29.6, py: 0, plie: 0, pen: 0 }], [0.5, { py: 1.4, pen: -2.4, yaw: 0.3 }], [0.7, { yaw: 0.72, pitch: 0.7, gw: 0 }], [0.86, { ox: 13, oy: 24, pen: 8, plie: 0.34 }],
     [1.3, { ox: 15.6, oy: 9, plie: 1, pen: 25, px: 2.6, py: 0, gw: 1, gx: 0.6, gy: -12 }, 'choc'], [1.44, { plie: 0.93 }], [1.7, { plie: 1, pris: 1, pen: 26 }], [1.95, { pris: 0, dw: 0 }], [2.1, { pen: 24, dw: 0.5, dx: 5, dy: -10 }], [2.25, { plie: 0.95, gw: 1 }], [2.95, { plie: 0, pen: 1, px: 0.4, gw: 0, dw: 0 }], [3.1, { py: 1, yaw: 0.6 }], [3.4, { py: 0, pen: 0, px: 0, yaw: 0.4, pitch: 0.7 }],
-  ], { fondu: 0.35, evts: [{ t: 1.3, nom: 'pose' }] }),
+  ], { fondu: 0.45, evts: [{ t: 1.3, nom: 'pose' }] }),
   // Un seul coup, donné du poignet. Il écoute la note, puis il la reprend contre lui.
   sonne: cles(3, false, [
     [0, { clochette: 0, ca: 0, dw: 1, dx: -5, dy: -9, pitch: 0.3, coude: 0 }], [0.16, { clochette: 1 }], [0.2, { py: -0.6, dx: -4, dy: -9 }], [0.36, { coude: -1 }], [0.6, { dx: 7.8, dy: 9.6, ca: 22, py: 1.8, pen: -3, yaw: 0.5, pitch: -0.1 }], [0.68, { ca: 26, dy: 10.0 }], [0.8, { dx: 9.4, dy: 7.2, ca: -46 }, 'choc'], [0.98, { ca: 14, dx: 9.0 }], [1.14, { ca: -10 }], [1.3, { ca: 4 }], [1.46, { ca: 0, dy: 7.6, dx: 9.0 }],
@@ -256,10 +256,11 @@ function jambes(pl: Plume, s: Voisin) {
   // un pied vers le fond est plus haut dans l'image ; de profil, il montre sa pointe
   const pied = (c: 1 | -1) => { const i = c < 0 ? 1 : 2, a = q[`f${i}a`]!, y = q[`f${i}l`]! + Math.max(0, -q[`f${i}d`]!) * 0.3, u = q[`f${i}k`]! * (w + 0.9), o = c * 0.4 * Math.cos(a * RAD), pte = 2.6 * Math.sin(a * RAD); return { u, y, o, g: 2 + Math.max(0, -pte), d: 2 + Math.max(0, pte), genou: pte * 0.35 * Math.min(1, y) }; };
   if (jupe) {
-    const l = large(q.ah!, v, v * 0.8), o = large(q.aj!, 1, 0.78) * (v + 2.6 + 2.4 * s.plie), a = q.aj! * RAD, y = 3 - 2 * s.plie; // ses plis ne sont pas les mêmes tout autour : l'ourlet ondule quand elle tourne
+    const l = large(q.ah!, v, v * 0.8), o = large(q.aj!, 1, 0.78) * (v + 2.6 + 2.4 * s.plie), a = q.aj! * RAD, y = mel(3 - 2 * s.plie, 3.2, q.sol!); // ses plis ne sont pas les mêmes tout autour : l'ourlet ondule quand elle tourne
     pl.plein([p(u0 - l, h), p(u0 + l, h), p(o * (1 + 0.09 * Math.sin(2 * a)), y), p(-o * (1 + 0.09 * Math.sin(3 * a)), y)]); for (const c of [-1, 1] as const) { const f = pied(c); pl.plein([p(f.u - 1.6, f.y + 3), p(f.u + 1.6, f.y + 3), p(f.u + f.d, f.y), p(f.u - f.g, f.y)]); } return;
   }
+  if (q.sol! > 0.6) { const l = 5 * lisse(0.6, 1, q.sol!); pl.membre(p(u0 - l, 2.8), 1.7, p(u0 + l, 2.8), 1.7); } // en tailleur, les chevilles se croisent
   for (const c of [-1, 1] as const) {
-    const f = pied(c), u = mel(f.u, c * 1.6, q.sol!), b = u0 + cote(q.ah!, c * w, 0), a = q.sol!, g = p(mel(mel(b, u, 0.5) + c * 5 * s.plie + f.genou, c * (w + 6), a), mel(h * 0.5 + 2 * s.plie + f.y * 0.5, 2.7, a)), l = mel(w * 0.81, 2.6, a); pl.plein([p(b - w, h), p(b + w, h), va(g, p(l, 0)), p(u + w * 0.62, 1 + f.y), p(u - w * 0.62, 1 + f.y), va(g, p(-l, 0))]); pl.plein([p(u - 1.8, 2 + f.y), p(u + 1.8, 2 + f.y), p(u + f.o + f.d, f.y), p(u + f.o - f.g, f.y)]);
+    const f = pied(c), u = mel(f.u, c * 1.6, q.sol!), b = u0 + cote(q.ah!, c * w, 0), a = q.sol!, g = p(mel(mel(b, u, 0.5) + c * 5 * s.plie + f.genou, c * (w + 9), a), mel(h * 0.5 + 2 * s.plie + f.y * 0.5, 4.8, a)), l = mel(w * 0.81, 2, a); pl.plein([p(b - w, h), p(b + w, h), va(g, p(l, 0)), p(u + w * 0.62, 1 + f.y), p(u - w * 0.62, 1 + f.y), va(g, p(-l, 0))]); pl.plein([p(u - 1.8, 2 + f.y), p(u + 1.8, 2 + f.y), p(u + f.o + f.d, f.y), p(u + f.o - f.g, f.y)]);
   }
 }

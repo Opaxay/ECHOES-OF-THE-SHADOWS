@@ -49,7 +49,7 @@ describe('la chambre des lampes', { timeout: 120_000 }, () => {
   });
   it('par le haut', () => {
     const p = start(), { w, r, lui } = p; reprendre(p); expect(p.loge()).toBe(true); r.putLantern(S.juste!.x, S.juste!.y); expect(w.lantern.carried).toBe(false); r.wait(2.5); expect(lui()!.eyes).toBeGreaterThan(.2);
-    r.walkTo(S.trappe!.x, S.trappe!.y + 4, { near: 3 }); p.input.injectMove({ x: 0, y: -1 }); expect(r.until(() => w.flags.souffrant === -1, 12)).toBe(true); p.input.injectMove({ x: 0, y: 0 }); expect(w.grace).toBeCloseTo(-.3); expect(p.veilleuse()).toBeGreaterThan(.5);
+    r.walkTo(S.trappe!.x, S.trappe!.y + 4, { near: 3 }); p.input.injectMove({ x: 0, y: -1 }); expect(r.until(() => w.flags.souffrant === -1, 12)).toBe(true); p.input.injectMove({ x: 0, y: 0 }); r.wait(1.2); /* le poids du choix tombe quand il passe de l'autre côté */ expect(w.grace).toBeCloseTo(-.3); expect(p.veilleuse()).toBeGreaterThan(.5);
     expect(finir(p)).toBe(true); expect(w.flags.souffrant).toBe(-1);
   });
   it('par la grille', () => {

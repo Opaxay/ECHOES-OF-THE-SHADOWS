@@ -3,14 +3,14 @@
  * Points : `start` ; `fosse` (devant le fossé) ; `arche` (les deux mains se tiennent) ; `rue` ; `cour` ; `gradins` ; `ouvert` (la ville a répondu).
  * On ne peut rien y perdre. Les gens croisés plus tôt y sont, ou pas, selon ce que la partie a gardé d'eux ; sans aucune partie, on est quelqu'un que la rue ne connaît pas.
  */
-import { setAnim } from '../puppets/index';
-import type { DrawSprite, Puppet, SfxId, SfxOpts, Vec2 } from '../core/types';
+import type { DrawSprite, SfxId, SfxOpts, Vec2 } from '../core/types';
 import type { Level, Script, World } from './api';
 import { CADRE, CROISEES, DESSINS, MURS, PLAN as P, hautCamera, nord, type Croisee } from './murs.room';
 import { GRILLE, POSE_LOIN, auLoin, fenetre } from './murs.dessins';
 import { GROUPES, ImageVille, chargerVille } from './murs.image';
 import { Gens } from './murs.gens';
-import { Mains } from './murs.mains';
+import { Lueur, Mains } from './murs.mains';
+import { Compagnon, Elle } from './murs.suite';
 import { pendant } from './seuil.echos';
 
 const G = P.gradins, F = P.fosse, borne = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -25,11 +25,11 @@ const ETAPES = [[1190, 'rue'], [1836, 'cour'], [2494, 'gradins']] as const;
 
 export default (): Level => {
   const room = { ...MURS, solids: [...MURS.solids], voids: MURS.voids, spawn: { ...MURS.spawn, ouvert: { x: G.empreintes.x, y: G.empreintes.y } } };
-  let w!: World, t = 0, mains: Mains, gens: Gens, ville: ImageVille, grille: DrawSprite, occupe = false, parti = false, ouvert = false, coeur = 0, perche = -1, rails = 6, nonNoir = 0, debout = 0, ferme = false, haute = false, avant = 0, place = 0, vuFosse = false, mere: Puppet | null = null, presse = false, chien: Puppet | null = null;
+  let w!: World, t = 0, mains: Mains, gens: Gens, ville: ImageVille, grille: DrawSprite, occupe = false, parti = false, ouvert = false, coeur = 0, perche = -1, rails = 6, nonNoir = 0, debout = 0, ferme = false, haute = false, avant = 0, place = 0, vuFosse = false, mere: Elle | null = null, chien: Compagnon | null = null;
   interface Volet { c: Croisee; s: DrawSprite | null; etat: 'ouvert' | 'claque' | 'clos' | 'filet' | 'veille' | 'eteint'; dans: number }
   /** La lampe qu'on n'a pas su éteindre, à l'épisode 3 : elle ne se cache pas, elle attend. Notre passage suffit. Si elle dort déjà, il n'y a pas de fenêtre. */
   const SOUFFRANTE = 'e3';
-  let volets: Volet[] = [];
+  let volets: Volet[] = []; const lueur = new Lueur();
   const son = (id: SfxId, at: Vec2, gain = 1, rate = 1, o: SfxOpts = {}) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate, ...o }); };
   const oter = (s: DrawSprite | null) => { if (s) w.extraSprites = w.extraSprites.filter(q => q !== s); };
   const dernier = () => ouvert || w.player.pos.x > G.x0 + 60;
@@ -79,7 +79,7 @@ export default (): Level => {
     const n = GROUPES - 11, debut = V.t, dure = part < 1 ? 7.5 : 5.6; for (let i = 0; i < n; i++) if ((i * 61 % 100) / 100 < part) V.heure[11 + i] = debut + dure * (i / n) ** .62;
     w.audio.sfx('mille_volets', { takes: [part < 1 ? 2 : 1] });
     yield* pendant(dure, k => { V.etat.air = k * k * (3 - 2 * k) * (part < 1 ? .72 : 1); }); son('breaths_out', { x: G.grille.x, y: G.n - 60 }, .5); yield 1.6;
-    son('gate', { x: G.grille.x, y: G.n }, .9, .8); yield .3; yield* pendant(1.5, k => poserGrille(1 - k * (2 - k))); if (chien) { setAnim(chien, 'dresse_oreilles'); son('dog_bark', { x: chien.x, y: G.n }, .5); }
+    son('gate', { x: G.grille.x, y: G.n }, .9, .8); yield .3; yield* pendant(1.5, k => poserGrille(1 - k * (2 - k))); if (chien) son('dog_bark', { x: chien.p.x, y: G.n }, .5);
     // on regarde. Tout en haut, il en manque une ; l'oiseau y va le premier
     yield 2.4; yield* rejoindre(); yield .5; son('crow', { x: FAITE.x, y: 120 }, .16, 1.1); yield 1; ouvrir(); w.checkpoint('ouvert'); w.audio.hush?.(null, 2.5); p.frozen = occupe = false;
   }
@@ -104,15 +104,15 @@ export default (): Level => {
       mains = new Mains(w, peur, passe || !!f.murs_pont); gens = new Gens(w, peur); if (passe) f.murs_pont = 1;
       ville = new ImageVille(w); ville.etat.veille.fill(1); vuFosse = point === 'fosse'; place = passe ? 1 + ['arche', 'rue', 'cour', 'gradins', 'ouvert'].indexOf(point) : 0; grille = { frame: GRILLE[0]!, x: G.grille.x, y: G.n + 2, z: 0 }; w.extraSprites.push(grille); poserGrille(0); poserVolets();
       w.hotspots.push(...DESSINS.map((q, i) => ({ id: `pied${i}`, x: q.x + 1, y: q.n + 16, r: 26, enabled: true, hint: i === 0 })));
-      if ((f.seuil ?? 0) > 0) mere = w.puppet('mere', { kind: 'mere', x: p.pos.x - 110, screenId: 'place', anim: 'marche', facing: 1, eyes: .5, alpha: 0 });
-      if ((f.puits_chien ?? 0) > 0) chien = w.puppet('chien', { kind: 'chien', x: p.pos.x + 40, screenId: 'place', anim: 'trotte', facing: 1, eyes: .8, alpha: 0 });
+      if ((f.seuil ?? 0) > 0 && point !== 'ouvert') mere = new Elle(w.puppet('mere', { kind: 'mere', x: p.pos.x - 110, screenId: 'place', anim: 'attend_loin', facing: 1, eyes: .5, alpha: 0 }));
+      if ((f.puits_chien ?? 0) > 0) chien = new Compagnon(w.puppet('chien', { kind: 'chien', x: Math.min(P.gradins.x0 - 30, p.pos.x + 40), screenId: 'place', anim: 'debout', facing: 1, eyes: .8, alpha: 0 }));
       if (point === 'gradins' || point === 'ouvert') ferme = true;
       if (point === 'ouvert') { ville.heure.fill(-9, 0, GROUPES); if ((f.rue ?? 0) < 0) for (let i = 0; i < GROUPES - 11; i++) if ((i * 61 % 100) / 100 >= .72) ville.heure[11 + i] = Infinity; ville.etat.air = (f.rue ?? 0) < 0 ? .72 : 1; ville.etat.veille.fill(0); ouvrir(); percher({ frame: POSE_LOIN[0]!, ...FAITE }); }
       else if (point === 'gradins') { ville.etat.veille.fill(0); poserGrille(1); }
       w.camera.bounds = cadre(); w.camera.snap();
     },
     update(_, dt) {
-      t += dt; const p = w.player, x = p.pos.x, l = w.lantern, lampe = l.carried ? { x: x + (p.facing === 'w' ? -5 : 5), y: p.pos.y } : { x: l.pos.x, y: l.pos.y };
+      t += dt; const p = w.player, x = p.pos.x, l = w.lantern, lampe = lueur.suivre(l.carried ? { x: x + (p.facing === 'w' ? -5 : 5), y: p.pos.y } : { x: l.pos.x, y: l.pos.y }, dt);
       if (!parti) w.camera.bounds = cadre();
       // ── le fossé ──
       const ev = mains.update(dt, p.pos); gens.update(dt, lampe, p.pos, mains.spectacle); if (ev === 'prises') { son('belief_lock', { x: mains.mi, y: 230 }, .8); w.input.rumble(.12, .25, 120); } else if (ev === 'lachees') son('belief_break', { x: mains.mi, y: 230 }, .5);
@@ -126,10 +126,7 @@ export default (): Level => {
       for (let i = 0; i < ETAPES.length; i++) if (x > ETAPES[i]![0] && place < i + 2 && l.carried) { place = i + 2; w.checkpoint(ETAPES[i]![1]); }
       voletsBouger(dt);
       // ── ceux qui rentrent avec nous ──
-      const bas = (m: Puppet, d: number, vite: number, marche: string, arret: string) => { const s = MURS.screens.find(q => m.x < q.x1 + 8) ?? MURS.screens.at(-1)!; m.screenId = s.id; const e = x + d - m.x, va = Math.abs(e) > (m.anim === marche ? 6 : 26); if (va) { m.x += borne(e, -1, 1) * Math.min(Math.abs(e), vite * dt); m.facing = e > 0 ? 1 : -1; if (m.anim !== marche) setAnim(m, marche); } else if (m.anim !== arret) setAnim(m, arret); m.alpha = borne(m.alpha + (m.x > F.x0 - 14 && m.x < F.x1 + 14 && !mains.serrees ? -dt * 3 : dt * .8)); };
-      // elle nous suit depuis la plaine, dix pas derrière, la tête détournée. Au pied de la tour elle ne ralentit plus : elle passe devant, et monte
-      if (mere) { presse ||= x > 2330 && mere.x > 2190; if (!presse) bas(mere, -96, 70, 'marche', 'detourne_visage'); else { bas(mere, 400, 118, 'marche', 'marche'); if (mere.x > 2596) { w.removePuppet('mere'); mere = null; } } }
-      if (chien && !ouvert) { bas(chien, 44, 92, 'trotte', 'attend_assis'); if (chien.x > 2580) chien.x = 2580; }
+      if (mere?.update(dt, x, mains.serrees, lampe)) { w.removePuppet('mere'); mere = null; } chien?.update(dt, x, mains.serrees);
       // ── l'oiseau, d'un mur à l'autre ──
       while (!dernier() && perche + 1 < PERCHOIRS.length && x > PERCHOIRS[perche + 1]![0] - 190) { perche++; const [a, z] = PERCHOIRS[perche]!; if (perche + 1 === PERCHOIRS.length || x <= PERCHOIRS[perche + 1]![0] - 190) w.crow({ x: a, y: nord(a) + 3 }, { z, seconds: 1e4 }); }
       // très loin derrière, on pousse quelque chose sur des rails ; et le coeur, de plus en plus près

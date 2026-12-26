@@ -19,7 +19,7 @@ export const PRISE = 18;
 
 const smooth = (v: number) => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); }, /** plié en accordéon : va et vient de -1 à 1 */ plis = (v: number) => 4 * Math.abs(v - Math.floor(v) - .5) - 1, bruit = (i: number, j: number) => { const v = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453; return v - Math.floor(v); };
 
-export interface Sorte { w: number; h: number; /** hauteur de l'ourlet au-dessus du sol */ z0: number; seed: number }
+interface Sorte { w: number; h: number; /** hauteur de l'ourlet au-dessus du sol */ z0: number; seed: number }
 /** `x` : abscisse de la main depuis le bord gauche ; `cote` : 1 s'il tire vers nous, -1 s'il est derrière. */
 export interface Main { x: number; cote: 1 | -1 }
 

@@ -23,7 +23,7 @@ interface Best { score: number; m: Found | null; scene?: SceneMatch | null; near
 interface Job { key: string; /** ce qui la périme, voir signature() */ kind: number; /** les lampes qui comptent ; absent : toutes */ near?: Near; /** ce que la question a de mobile */ salt: number; used: number; sig: number; steps: (best: Best) => (() => number)[]; queue: (() => number)[] | null; run: Best; runSig: number; out: Best; /** passe après les vraies questions, une à la fois */ low: boolean }
 type Near = (l: Light) => boolean;
 /** Comment se tient le bord : voir Scene.belief. */
-export type Edge = Pick<Scene['belief'][number], 'trouble' | 'pale'>;
+export type Edge = Pick<Scene['belief'][number], 'trouble' | 'pale' | 'vide'>;
 interface Solid { id: string; rect: Rect; floor: boolean; y: number; shadow: boolean; on: boolean }
 const CELL = 2;
 const moved = (a: Rect, b: Rect) => a.x !== b.x || a.y !== b.y || a.w !== b.w || a.h !== b.h;

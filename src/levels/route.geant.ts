@@ -38,14 +38,14 @@ export class Humeur {
   }
   update(dt: number) {
     const { w, g } = this, p = w.player, pres = this.la, l = this.lumiere; this.muet -= dt; this.reste -= dt; const contre = this.loin < CONTRE; if (contre && !this.contre) { if (this.essai < 0) this.essai = Math.max(this.essai, -.6); else this.encore = true; } this.contre = contre;
-    let vers = l > .6 ? (.6 - l) / .4 : .95 - 1.7 * (l - .08), vif = l > .6 ? 7 : 1.9;
+    let vers = l > .6 ? (.6 - l) / .4 : .95 - 1.7 * (l - .08), vif = l > .6 ? 3.7 : 1.9;
     // portée à la main, elle est trop vive pour lui et pas assez pour le chasser : il essaie quand même, dès la première fois
     if (p.hasLantern && !p.veiled && w.raise < .3 && pres > .35) {
       if ((this.essai += dt) > VERS + RECUL) { this.essai = this.encore ? -1.8 : -REPOS; this.elan = .72; this.encore = false; }
-      if (this.essai > 0) { if (this.essai < VERS) vers = Math.max(vers, this.elan); else { vers = -.74; vif = 6; } }
+      if (this.essai > 0) { if (this.essai < VERS) vers = Math.max(vers, this.elan); else { vers = -.74; vif = 3.4; } }
     } else this.essai = Math.min(this.essai, -.8);
     if (this.reste > 0 && !p.hasLantern) vers = Math.max(vers, this.tire);
-    // la cible elle-même arrive en douceur : il ne fait rien d'un coup, sauf se couvrir
+    // la cible elle-même arrive en douceur : il ne fait rien d'un coup, même se couvrir : un corps si haut met une demi-seconde à se détourner
     this.but += (1 + vers * pres - this.but) * (1 - Math.exp(-vif * 1.8 * dt)); const avant = g.balance; g.balance = avant + (this.but - avant) * (1 - Math.exp(-vif * 1.8 * dt));
     if (avant >= .62 && g.balance < .62) this.bruit('cape', 1.6, .7); else if (avant <= 1.78 && g.balance > 1.78) this.bruit('touch', .5, .62);
     if (this.echo > 0 && (this.echo -= dt) <= 0) this.bruit('touch', .9, .74);

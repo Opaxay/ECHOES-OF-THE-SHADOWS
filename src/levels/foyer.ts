@@ -3,10 +3,10 @@
  * Points : `start` ; `ouverte` (elle a ouvert, il reste à entrer) ; `dedans` ; `volets` (rouverts) ; `trappe` (ouverte).
  * Une seule lumière, la nôtre (réglée comme dans `murs`). Aucune musique : le coeur, les pas, et ce que la porte laisse passer.
  */
-import type { DrawSprite, SfxId, SfxOpts, Vec2 } from '../core/types';
+import type { SfxId, SfxOpts, Vec2 } from '../core/types';
 import type { Level, Script, World } from './api';
 import { Dedans, type Touche } from './foyer.dedans';
-import { chargerPieces, type Piece } from './foyer.dessins';
+import { chargerPieces, type Etat, type Mobile, type Piece } from './foyer.dessins';
 import { Porte } from './foyer.porte';
 import { FOYER, PLAN as P, VUES } from './foyer.room';
 import { chargerVille } from './murs.image';
@@ -17,11 +17,11 @@ export interface Lieu {
   w: World; t: number; /** une scène tient le héros */ occupe: boolean; /** 0 muet, 1 tout près */ coeur: number;
   son(id: SfxId, at: Vec2, gain?: number, rate?: number, o?: SfxOpts): void;
   aller(x: number, y: number, vite?: number): Script; /** il pose la lampe là */ poser(at: Vec2): Script; /** il l'a de nouveau en main */ prendre(muet?: boolean): void;
-  /** montre une pièce du décor, 0..1 */ piece(n: Piece, k: number): void;
+  /** une pièce du décor et où elle en est : 0 fermée, 1 ouverte */ piece(n: Piece, k: number, e?: Etat): void;
 }
 
 export default (): Level => {
-  const room = { ...FOYER, solids: [...FOYER.solids], lights: FOYER.lights }, montre: Record<Piece, number> = { volets: 0, trappe: 0, ouverte: 0, restes: 1 }; let images: Record<Piece, DrawSprite> | null = null, porte!: Porte, dedans: Dedans | null = null, coeur = .4;
+  const room = { ...FOYER, solids: [...FOYER.solids], lights: FOYER.lights }, montre: Record<Piece, number> = { volets: 0, trappe: 0, ouverte: 0, restes: 1 }; let images: Record<Piece, Mobile> | null = null, porte!: Porte, dedans: Dedans | null = null, coeur = .4;
   const l: Lieu = {
     w: null!, t: 0, occupe: false, coeur: 1,
     son(id, at, gain = 1, rate = 1, o = {}) { l.w.audio.sfx(id, { x: at.x, y: at.y, gain, rate, ...o }); },
@@ -30,7 +30,7 @@ export default (): Level => {
     },
     *poser(at) { const w = l.w, p = w.player; p.anim = 'put'; yield .26; Object.assign(w.lantern, { carried: false, pos: { x: at.x, y: at.y, z: 0 } }); p.hasLantern = false; l.son('lantern_put', at); yield .24; p.anim = null; },
     prendre(muet = false) { const w = l.w; if (!w.lantern.carried && !muet) l.son('lantern_take', w.player.pos); Object.assign(w.lantern, { carried: true, lit: true }); w.player.hasLantern = true; },
-    piece(n, k) { montre[n] = k; if (images) images[n].alpha = k; },
+    piece(n, k, e) { montre[n] = k; images?.[n].pose(k, e); },
   };
   /** On entre. La lampe d'abord : s'il l'a laissée sur la terrasse, il retourne la chercher. */
   function* entrer(): Script {
@@ -41,7 +41,7 @@ export default (): Level => {
     id: 'foyer', room, echoes: [],
     init(w, point) {
       const p = w.player, f = w.flags; l.w = w; l.t = 0; l.occupe = false; void chargerVille(); p.hasBell = true; p.hasHelmet = false; w.unload(true); w.ownShadow = 1; w.carriedSun = { radius: 900, color: [1, .8, .5], intensity: 1.2, heights: [10, 18, 46] }; w.audio.music('silence', 3); porte = new Porte(l);
-      void chargerPieces()?.then(q => { images = q; for (const n of Object.keys(q) as Piece[]) { q[n].alpha = montre[n]; w.extraSprites.push(q[n]); } });
+      void chargerPieces()?.then(q => { images = q; for (const n of Object.keys(q) as Piece[]) { q[n].pose(montre[n]); w.extraSprites.push(q[n].sprite); } });
       if (point === 'dedans' || point === 'volets' || point === 'trappe') { dedans = new Dedans(l); dedans.entrer(point); }
       else {
         l.prendre(true); w.camera.bounds = { ...VUES.dehors }; w.hotspots.push({ id: 'porte', x: P.porte, y: P.nord + 14, r: 34, enabled: point === 'start', hint: true }); w.crow({ x: P.fenetre.x0 + 30, y: P.nord + 3 }, { z: P.fenetre.z0, perched: true, seconds: 1e4 });

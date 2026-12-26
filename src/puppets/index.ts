@@ -103,19 +103,29 @@ export function lookAt(p: Puppet, cible: { x: number; z: number } | null) { p.lo
 
 // ───── gestes à deux ─────
 const liens = new WeakMap<Puppet, Lien2>();
-const place = (b: Puppet, l: Lien2) => l.autre.x + l.accord.ecart(l.autre.scale, b.scale) * l.autre.facing + l.reste * (1 - lisse(0, l.accord.glisse ?? 0.35, l.t));
+const reste = (l: Lien2) => l.reste * (1 - lisse(0, l.accord.glisse ?? 0.35, l.t));
+const place = (b: Puppet, l: Lien2) => l.autre.x + l.accord.ecart(l.autre.scale, b.scale) * l.autre.facing + reste(l);
+/** il fait le tour de l'homme, sur ses jambes */
+const TROT = 'court', passe = (l: Lien2) => !!l.accord.passe && Math.abs(reste(l)) > 4;
+/** Deux corps qui se touchent ne font qu'une tache : un fil de jour les sépare, comme deux papiers posés l'un sur l'autre. */
+const FIL = 84;
+const jour = (p: Puppet) => { const l = liens.get(p)!; return passe(l) ? 190 : mel(l.fil, l.accord.fil ?? FIL, lisse(0, 0.3, l.t)); };
 /** Met `b` à sa place auprès de `a` et lance leurs deux gestes ensemble. Ensuite, ne bouger que `a`. */
 export function duo(a: Puppet, b: Puppet, nom: Duo, o: { fondu?: number } = {}) {
-  const accord: Accord = DUOS[nom], l: Lien2 = { autre: a, accord, mene: false, reste: 0, t: 0, face: a.facing }; l.reste = b.x - place(b, l);
-  liens.set(b, l); liens.set(a, { autre: b, accord, mene: true, reste: 0, t: 0, face: a.facing });
-  if (a.anim !== accord.a) setAnim(a, accord.a, o); if (b.anim !== accord.b) setAnim(b, accord.b, { ...o, depuis: accord.depuis });
+  const accord: Accord = DUOS[nom], fil = liens.has(b) ? jour(b) : accord.fil ?? FIL, l: Lien2 = { autre: a, accord, mene: false, reste: 0, t: 0, fil, face: a.facing }; l.reste = b.x - place(b, l);
+  liens.set(b, l); liens.set(a, { autre: b, accord, mene: true, reste: 0, t: 0, fil, face: a.facing });
+  if (a.anim !== accord.a) setAnim(a, accord.a, o); if (b.anim !== accord.b && !passe(l)) setAnim(b, accord.b, { ...o, depuis: accord.depuis });
 }
 /** Chacun redevient libre, là où il est. */
 export function seul(p: Puppet) { const l = liens.get(p); if (l && liens.get(l.autre)?.autre === p) liens.delete(l.autre); liens.delete(p); }
 /** l'enfant suit : même mur, même hauteur, même demi-tour, et ses pas à la mesure de ceux de l'homme */
-function suivre(b: Puppet, l: Lien2) {
-  const a = l.autre; if (l.face !== a.facing) { l.face = a.facing; l.t = 0; l.reste = b.x - place(b, l); } b.x = place(b, l); // l'homme s'est retourné : l'enfant fait le tour
+function suivre(b: Puppet, l: Lien2, dt = 0) {
+  const a = l.autre; if (l.face !== a.facing) { l.face = a.facing; l.fil = l.accord.fil ?? FIL; l.t = 0; l.reste = b.x - place(b, { ...l, reste: 0 }); } const avant = b.x; b.x = place(b, l); // l'homme s'est retourné : l'enfant fait le tour
   b.z = a.z; b.screenId = a.screenId; b.facing = (a.facing * l.accord.sens) as 1 | -1;
+  if (l.accord.passe) {
+    const va = passe(l); if (va !== (b.anim === TROT)) { setAnim(b, va ? TROT : l.accord.b, { fondu: va ? 0.2 : 0.35 }); if (!va) b.allure = 1; }
+    if (va) { if (dt > 0) b.allure = borne(Math.abs(b.x - avant) / dt / (TROUPE[b.kind].anims[TROT]!.vitesse! * b.scale), 0.35, 1.2); return; }
+  }
   if (l.accord.pas) b.allure = (a.allure ?? 1) * (TROUPE[a.kind].anims[a.anim]?.vitesse ?? 0) * a.scale / ((TROUPE[b.kind].anims[b.anim]?.vitesse ?? 1) * b.scale);
 }
 /** Celui qui le mène, s'il suit quelqu'un : sa place et ses pas ne sont pas à lui. */
@@ -155,7 +165,7 @@ const TETE: Readonly<Record<string, number>> = { tf: 0.75, tete: 0.75, cou: 0.75
 function pivoter(p: Puppet, e: Etat, v: Volte, anim: Anim | undefined, n: PuppetPose) {
   const avant = e.cap, ec = p.scale * (n.ech ?? 1); debord(e, v); e.tour = null;
   if (p.alpha < 0.12 || Math.abs(p.x - e.x) > 20 * p.scale) { e.vit = {}; e.inertie = new Inertie(); return; } // on ne l'a pas vu : il est déjà tourné
-  const T = v.duree ?? VITE, pieds = v.pieds ?? ['f1', 'f2'], jambe = (k: string) => k[0] === 'g' && !v.pieds, pose = T * (pieds.length > 2 ? 0.45 : 0.52), n2 = cru(TROUPE[p.kind], anim, p.animTime + 1 / 120), nv: PuppetPose = {}, de: PuppetPose = {}, pris = new Set(pieds.flatMap(k => [k + 'x', k + 'y']));
+  const T = anim?.tour ?? v.duree ?? VITE, pieds = v.pieds ?? ['f1', 'f2'], jambe = (k: string) => k[0] === 'g' && !v.pieds, pose = T * (pieds.length > 2 ? 0.45 : 0.52), n2 = cru(TROUPE[p.kind], anim, p.animTime + 1 / 120), nv: PuppetPose = {}, de: PuppetPose = {}, pris = new Set(pieds.flatMap(k => [k + 'x', k + 'y']));
   for (const k in n) nv[k] = (n2[k]! - n[k]!) * 120; for (const k in e.q) if (!pris.has(k) && !jambe(k)) de[k] = e.q[k]!;
   e.inertie.lancer(de, e.vit, n, nv, k => T * ((v.parts ?? TETE)[k] ?? 1));
   // le pied déjà en l'air part le premier
@@ -174,7 +184,7 @@ function pieter(p: Puppet, e: Etat, q: PuppetPose, dt: number, plus: Volte['plus
 
 export function updatePuppet(p: Puppet, dt: number): string[] {
   let e = etats.get(p); if (!e || e.kind !== p.kind) e = naitre(p);
-  const def = TROUPE[p.kind], evts: string[] = [], l = liens.get(p); if (l) { l.t += dt; if (!l.mene) suivre(p, l); }
+  const def = TROUPE[p.kind], evts: string[] = [], l = liens.get(p); if (l) { l.t += dt; if (!l.mene) suivre(p, l, dt); }
   e.depuis += dt; if ((p.forme ?? 0) !== e.forme) { e.avant = e.forme; e.forme = p.forme ?? 0; e.depuis = 0; }
   const nom = geste(p, e.avant), anim = def.anims[nom]; if (nom !== e.anim && geste(p, e.forme) !== p.anim && p.animTime > 0 && e.depuis === 0) p.animTime = 0; // un autre morceau part pendant qu'il cherche le premier : il recommence
   if (!anim && import.meta.env?.DEV) console.warn(`marionnette ${p.kind} : animation inconnue « ${p.anim} »`);
@@ -224,7 +234,7 @@ export function updatePuppet(p: Puppet, dt: number): string[] {
   if (L) { const c = { u: (L.x - p.x) / ec * sens, v: (L.z - p.z) / ec }; e.vise = e.vise && e.regard > 0.02 ? { u: mel(e.vise.u, c.u, kk), v: mel(e.vise.v, c.v, kk) } : c; }
   e.regard += ((L ? 1 : 0) - e.regard) * kk;
   if (p.tour !== undefined) q.tour = p.tour;
-  const inst: Instant = { q, air, t: h, dt, du, dv, cible: e.regard > 0.02 ? e.vise : null, c: e.c, forme: p.forme, avant: e.avant, depuis: e.depuis, echelle: p.scale, mueVoulue: p.mue, patron: p.patron, laisse: e.i.laisse, autre: l && points(l.autre, p) };
+  const inst: Instant = { q, air, t: h, dt, du, dv, cible: e.regard > 0.02 ? e.vise : null, c: e.c, forme: p.forme, avant: e.avant, depuis: e.depuis, echelle: p.scale, mueVoulue: p.mue, patron: p.patron, tenu: p.tenu, laisse: e.i.laisse, autre: l && points(l.autre, p) };
   if (inst.cible) {
     const tete = def.tete(e.s ?? def.poser({ ...inst, dt: 0 }));
     const arr = inst.cible.u < tete.u - 5 ? -1 : inst.cible.u > tete.u - 1 ? 1 : Math.sign(e.dos); e.dos += Math.max(-dt * 9, Math.min(dt * 9, arr - e.dos));
@@ -240,8 +250,6 @@ const largeur = (c: number) => { const s = Math.sin(c * Math.PI / 2); return Mat
 /** Pour qui est loin ou nombreux : son découpage n'est refait que `cadence` fois par seconde. Le geste reste entier, l'image saute un peu, comme un dessin animé. */
 export function auLoin(p: Puppet, cadence = 9) { const e = etats.get(p) ?? naitre(p); e.cadence = cadence; e.quand = e.horloge + hacher(e.graine, 5, 2) / cadence; }
 
-/** Deux corps qui se touchent ne font qu'une tache : un fil de jour les sépare, comme deux papiers posés l'un sur l'autre. */
-const FIL = 84;
 /** Celle que la vue suit a déjà son pixel ; qui lui donne la main garde ses distances avec ce pixel-là. */
 const colonne = (p: Puppet) => { const a = liens.get(p)?.autre; return p.px ?? (a?.px !== undefined ? a.px + Math.round(p.x - a.x) : Math.round(p.x)); };
 
@@ -251,7 +259,7 @@ export function peindre(scene: Pick<Scene, 'cam' | 'puppets' | 'screens' | 'time
   const cx = Math.round(scene.cam.x), cy = Math.round(scene.cam.y);
   for (const p of scene.puppets) if (liens.has(p)) { voir(p); accorder(p); }
   // qui monte sur des épaules passe derrière la tête qui le porte
-  const suite = scene.puppets.flatMap(p => { const l = liens.get(p); return !l?.accord.derriere || !scene.puppets.includes(l.autre) ? p : l.mene ? [l.autre, p] : []; });
+  const suite = scene.puppets.flatMap(p => { const l = liens.get(p); return !l?.accord.derriere || (l.mene ? l.autre : p).animTime < (l.accord.devant ?? 0) || !scene.puppets.includes(l.autre) ? p : l.mene ? [l.autre, p] : []; });
   for (const p of suite) {
     if (p.alpha <= 0.004) continue;
     const ecran = scene.screens.find(s => s.id === p.screenId); if (!ecran && !p.floor) continue;
@@ -268,7 +276,7 @@ export function peindre(scene: Pick<Scene, 'cam' | 'puppets' | 'screens' | 'time
       for (const o of def.oeil(e.s, e.i)) plume.oeil(o, p.eyes);
       calque.herisser(p.dread, Math.floor(e.horloge * 11), Math.floor(X), Y, -Math.sign(cap));
       const o = p.quitte; if (o && ecran && o.tete + o.pieds < 2) calque.resserrer(o, o.x - cx, Math.round(ecran.y) - cy - o.z - 1, r => mel(o.pieds, o.tete, lisse(0.1, 0.9, (o.z + r - p.z) / H)));
-      e.d = calque.detacher(O, Y, p.echo ? def.contour ?? 1 : 0, liens.has(p) ? liens.get(p)!.accord.fil ?? FIL : FIL * (q.touche ?? 0)); e.quand = e.horloge + 1 / (e.cadence || 1); e.ou = ou;
+      e.d = calque.detacher(O, Y, p.echo ? def.contour ?? 1 : 0, liens.has(p) ? jour(p) : Math.max(p.fil ?? 0, FIL * (q.touche ?? 0))); e.quand = e.horloge + 1 / (e.cadence || 1); e.ou = ou;
     }
     // un écran plus proche de nous (drap tendu devant le mur) masque la marionnette du fond
     const devant = sol ? [] : scene.screens.filter(s => s.y > ecran!.y), E = ecran, c = p.cadre;

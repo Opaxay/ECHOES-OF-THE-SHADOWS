@@ -51,11 +51,9 @@ function peindre(): Frame {
     const fente = Math.abs(arc - 34 - 5 * Math.sin(z * .12) - (z - 104) * .12) < .8 && z > 104 && z < 150; if (fente) t = 0;
     met(s, x, y, ton(m, t, x, y), nx, nz, z);
   }
-  // sous la lèvre : le noir, le chariot, quatre roues de fer
+  // sous la lèvre : le noir et l'essieu ; les roues sont à part (`imageRoue`)
   for (let z = 0; z < MASSE.levre; z++) for (let u = -90; u <= 90; u++) {
-    const roue = [-66, -26, 26, 66].map(c => Math.hypot(u - c, z - 9.5)).reduce((a, b) => Math.min(a, b), 99), essieu = z > 9 && z < 14 && Math.abs(u) < 84; let c: RGB | null = Math.abs(u) < 86 ? [8, 5, 14] : null;
-    if (essieu) c = ton(BOIS, .3 + .3 * bruit(u * .1, z, 2) + (z === 13 ? .25 : 0), u + 200, z); if (roue < 9.6) c = roue > 7.4 ? ton(FER, roue > 8.6 ? .75 : .5, u + 200, z) : roue < 2.4 ? FER[4]! : ton(FER, .12, u + 200, z); if (roue < 7.4 && roue > 2.4) { const k = [-66, -26, 26, 66].find(q => Math.hypot(u - q, z - 9.5) < 9.6)!, an = Math.atan2(z - 9.5, u - k); if (Math.abs(Math.sin(an * 3)) < .22) c = FER[3]!; }
-    if (c) met(s, ax + u, ay - z, c, 0, .1, z);
+    const essieu = z > 9 && z < 14 && Math.abs(u) < 84, c: RGB | null = essieu ? ton(BOIS, .3 + .3 * bruit(u * .1, z, 2) + (z === 13 ? .25 : 0), u + 200, z) : Math.abs(u) < 86 ? [8, 5, 14] : null; if (c) met(s, ax + u, ay - z, c, 0, .1, z);
   }
   // les anses : trois boucles, et le noeud des chaînes
   for (let z = MASSE.dome - 2; z <= MASSE.h; z++) for (let u = -18; u <= 18; u++) { const b = [-9, 9].some(c => { const d = Math.hypot((u - c) / 1, (z - 212) / 1.15); return d < 8.4 && d > 4; }) || (Math.hypot(u, (z - 215) / 1.2) < 9.4 && Math.hypot(u, (z - 215) / 1.2) > 4.6); if (b) met(s, ax + u, ay - z, ton(BRONZE, .34 + .3 * bruit(u * .4, z * .4, 8), u + 40, z), u / 20, .3, z); }
@@ -67,3 +65,17 @@ function peindre(): Frame {
 }
 let image: Frame | null = null;
 export const imageMasse = (): Frame => (image ??= peindre());
+
+// ───────────────────────── LES ROUES ─────────────────────────
+/** Quatre roues de fer : où elles sont sous elle, leur rayon, la hauteur de leur moyeu ; la lèvre en cache le haut. */
+export const ROUES = { u: [-66, -26, 26, 66], r: 9.6, z: 9.5 } as const;
+const CRANS_ROUE = 60, roues: Frame[] = [];
+/** Une roue qui a tourné de `a` rad vers l'est. Six rayons et, comme sur une locomotive, un contrepoids entre deux d'entre eux : c'est lui qu'on voit tourner. */
+export function imageRoue(a: number): Frame {
+  const k = ((Math.round(a / (Math.PI * 2) * CRANS_ROUE) % CRANS_ROUE) + CRANS_ROUE) % CRANS_ROUE; if (roues[k]) return roues[k]!;
+  const R = Math.ceil(ROUES.r), s = vide(R * 2 + 1, MASSE.levre), th = k / CRANS_ROUE * Math.PI * 2; for (let z = 0; z < MASSE.levre; z++) for (let u = -R; u <= R; u++) {
+    const v = z - ROUES.z, d = Math.hypot(u, v); if (d >= ROUES.r) continue; const an = Math.atan2(v, u) + th, rayon = Math.abs(Math.sin(an * 3)) * d < 1.05, poids = d > 4.2 && Math.cos(an - Math.PI / 6) > .84;
+    const c = d > 7.4 ? ton(FER, d > 8.6 ? .75 : .5, u + 200, z) : d < 2.4 ? FER[4]! : poids ? ton(FER, d > 6.6 ? .55 : .8, u + 200, z) : rayon ? FER[3]! : ton(FER, .06, u + 200, z); met(s, R + u, MASSE.levre - 1 - z, c, d > 7.4 ? u / 14 : 0, .1, z);
+  }
+  return (roues[k] = { surface: s, ax: R, ay: MASSE.levre - 1 });
+}

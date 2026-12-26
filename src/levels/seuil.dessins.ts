@@ -100,7 +100,9 @@ export function volets(mur: Surface, fermes: Surface, fond?: Surface): Pieces['v
     const pan = (gond: number, sens: number, long: number, a: number, dedans: (r: number, z: number) => Texel, dehors: (r: number, z: number) => Texel) => {
       const c = Math.cos(a), n = Math.sin(a), l = Math.max(1, Math.round(long * Math.abs(c))); for (let i = 0; i < l; i++) { const r = Math.min(long - 1, Math.floor((i + .5) / l * long)), x = c > 0 ? gond + sens * i : gond - sens * (i + 1); for (let z = z0; z <= z1; z++) ecrire(s, (sens > 0 ? x : x - 1) - X, haut - z + Math.round(r * n), (c > 0 ? dedans : dehors)(r, z), z, -sens * n * Math.sign(c || 1)); }
     };
-    pan(e > .5 ? x0 : G, 1, 20, Math.PI * (1 - e), (r, z) => ferme(Math.min(mid - 1, x0 + r), z), (r, z) => lire(mur, G - 1 - r, Y - z)); pan(x1, -1, x1 - mid, Math.PI * .34 * (1 - e), (r, z) => ferme(x1 - 1 - r, z), (r, z) => ferme(x1 - 1 - r, z));
+    pan(e > .5 ? x0 : G, 1, 20, Math.PI * (1 - e), (r, z) => ferme(Math.min(mid - 1, x0 + r), z), (r, z) => lire(mur, G - 1 - r, Y - z));
+    // tout au bout, celui de droite est déjà contre sa tranche : le fond le montre
+    if (!fond || cran > 1) pan(x1, -1, x1 - mid, Math.PI * .34 * (1 - e), (r, z) => ferme(x1 - 1 - r, z), (r, z) => ferme(x1 - 1 - r, z));
     const f = { surface: s, ax: 0, ay: haut }; tous.set(cran, f); return f;
   };
 }

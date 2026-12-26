@@ -33,6 +33,19 @@ describe('plus de seize blocs', () => {
   });
 });
 
+describe('pendant un souvenir', () => {
+  it('rien ne désigne ce qu\'on a sous la main : ni étincelle sur une porte, ni liseré sur un objet ; ensuite, si', () => {
+    for (const quoi of ['porte', 'objet'] as const) {
+      const { world: w, robot: r } = play({ init: q => { if (quoi === 'porte') q.hotspots.push({ id: 'porte', x: 100, y: 170, r: 30, enabled: true }); else q.addObject('balle', { x: 104, y: 172, z: 0 }); }, echoes: [{ id: 'e', at: { x: 100, y: 180 }, r: 90, *play() { yield 3; } }] });
+      // ce qui est peint en plus autour de la cible, héros mis à part
+      const signes = () => w.scene().sprites.filter(s => s.corps === undefined && !s.mute && (quoi === 'porte' ? s.x === 100 && s.y === 171 : Math.hypot(s.x - 104, s.y - 172) < 3)).length;
+      r.wait(.5); expect(w.hand.target?.kind, quoi).toBe(quoi === 'porte' ? 'hotspot' : 'object'); const avant = signes(); expect(avant, quoi).toBeGreaterThan(0);
+      r.ring(); expect(r.until(() => w.inEcho, 2)).toBe(true); r.wait(1); let vus = 0; while (w.inEcho) { vus = Math.max(vus, signes()); r.step(); } expect(vus, quoi).toBe(0);
+      r.wait(1); expect(signes(), quoi).toBe(avant);
+    }
+  });
+});
+
 describe('zones de cadrage', () => {
   const frames: FrameZone[] = [{ id: 'mur', rect: { x: 600, y: 100, w: 200, h: 300 }, focus: { x: 900, y: 135 }, ambience: { ambient: [.8, .1, .1], fogAmount: 1 }, seconds: 1 }, { id: 'bas', rect: { x: 1000, y: 100, w: 300, h: 300 }, bounds: { x: 1100, y: 0, w: 480, h: 270 }, focus: { y: 200 } }];
   const go = () => play({ room: { ...long, frames } });

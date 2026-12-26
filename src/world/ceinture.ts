@@ -28,9 +28,12 @@ const pendue = [-1, 0, 1].map(b => montree(1, b, .06));
 /** Où elle pend, selon le côté qu'il montre : x, y (devant ou derrière lui), hauteur de sa bouche. */
 const PEND: Record<Player['facing'], readonly [number, number, number]> = { n: [1, 0, 9], s: [8, 0, 7], e: [-7, 0, 8], w: [7, 0, 8] };
 /** Poses où on ne la voit pas là : il la met, il l'ôte, il la porte déjà, elle est sous la cape, il dort, il s'écroule. */
-const SANS = /^(helm|veil|cape_|decouvre|lit_|wake|gisant|snuffed|s_affaisse|tombe|rise|renverse)|_c_/;
+const SANS = /^(helm|veil|cape_|decouvre|lit_|wake|gisant|snuffed|s_affaisse|tombe|renverse)|_c_/;
 /** Hauteur du corps au repos, px : les images sont rognées au plus juste, leur ancre dit donc de combien il monte et descend en marchant. */
 const DEBOUT = 34;
+let la = 0, quand = 0;
+/** 0 rangée .. 1 pendue. Sa main se libère ou se charge : elle sort de sous la cape, ou y rentre, elle ne surgit pas. */
+export function pend(oui: boolean, t: number): number { const dt = t - quand; quand = t; return (la = dt < 0 || dt > .5 ? +oui : Math.max(0, Math.min(1, la + (oui ? dt : -dt) / .22))); }
 /** `pas` : où il en est de son cycle, 0..1 (0 à l'arrêt). */
 export function ceinture(cote: Player['facing'], clip: string, corps: Frame, pas: number, x: number, y: number, z: number): DrawSprite | null {
   if (SANS.test(clip)) return null; const [dx, dy, dz] = PEND[cote], saute = Math.max(-5, Math.min(2, corps.ay - DEBOUT));

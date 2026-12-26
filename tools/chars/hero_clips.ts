@@ -261,6 +261,19 @@ function boot(cap: number, running = false): Baked {
 const saisit = (): Act => ({ n: 28, fps: 15, events: { 19: 'main' }, pose: seq(28, REST, [
   [2, { npitch: 9, lean: 4.5, hz: 13.9 }], [3, { rx: -4.8, ry: 2.4, rz: 14 }], [8, { rx: -6.4, ry: 7.6, rz: 24.4, openR: .7, side: -2, twist: 4, npitch: 1, hz: 14.3 }, 'lin'], [14, { rx: -.4, ry: 10.6, rz: 36.8, side: -5, twist: 9, npitch: -13, lean: 2, hz: 14.9 }],
   [17, { rz: 36.4, npitch: -10 }], [19, { rx: .6, ry: 11, rz: 34, npitch: -4, lean: 5, side: -3.4 }, 'in'], [20, { rz: 34 }], [22, { hz: 14.1, lean: 6.4, npitch: 2, side: -2.6, rx: .6, ry: 11 }], [27, { lean: 5.6, npitch: -2, hz: 14.3 }]]) });
+/** La même anse, et cette fois il n'y arrive pas. La main s'ouvre au-dessus sans toucher, tremble, recule ; il regarde quelqu'un derrière lui, à sa gauche, et baisse la tête ; puis elle y retourne, plus lentement, et se referme. */
+const hesite = (): Act => ({ n: 78, fps: 12, events: { 64: 'main' }, pose: seq(78, REST, [
+  [2, { npitch: 7, lean: 4.5, hz: 13.9 }], [3, { rx: -4.8, ry: 2.4, rz: 14 }], [9, { rx: -6.4, ry: 7.6, rz: 25, openR: .7, side: -2, twist: 4, npitch: 0, hz: 14.3 }, 'lin'], [15, { rx: -.4, ry: 10.2, rz: 38.6, side: -5, twist: 9, npitch: -13, lean: 2, hz: 14.9 }],
+  [18, { rz: 37, ry: 10.6, npitch: -10 }], [20, { rx: .2, rz: 38.4, ry: 10 }], [22, { rx: -.5, rz: 37.2 }], [24, { rx: 0, rz: 38.2, ry: 9.8 }], [27, { rz: 37.8, npitch: -8 }],
+  [32, { rx: -5, ry: 7.4, rz: 31.6, lean: .4, side: -1.6, twist: 5, npitch: 0, hz: 14 }], [37, { nyaw: 50, npitch: 4, nroll: 3, twist: 13, rx: -5.6, ry: 7.8, rz: 30.4 }], [45, { nyaw: 54, npitch: 6, rz: 29.4, hz: 14.2 }],
+  [50, { nyaw: 44, npitch: 17, nroll: 6, lean: 2.6, hz: 13.5, rz: 28.2 }], [56, { nyaw: 0, npitch: 6, nroll: 0, twist: 6, lean: 2, hz: 14 }], [62, { rx: .5, ry: 10.8, rz: 36.6, side: -4.4, twist: 8, npitch: -9, lean: 3, hz: 14.7 }],
+  [64, { rx: .6, ry: 11, rz: 34, npitch: -4, lean: 5, side: -3.4 }, 'in'], [67, { hz: 13.9, lean: 6.6, npitch: 6, side: -2.6 }], [72, { hz: 14.3, lean: 5.4, npitch: 9 }], [77, { hz: 14, lean: 6, npitch: 11 }]]) });
+/** Il prend une chose légère debout sur un appui, au nord, des deux mains, par ses bords, et la ramène contre lui ; puis l'inverse. `hand` : entre les deux. */
+const LEGER: Partial<HeroPose> = { rx: -7.2, ry: 10.6, rz: 32, lx: 7.2, ly: 10.6, lz: 32, openR: .9, openL: .9 };
+const prendHaut = (): Act => ({ n: 20, fps: 14, events: { 9: 'prise' }, tient: 'deux', pose: seq(20, REST, [
+  [2, { npitch: 6, lean: 4, hz: 13.9 }], [7, { ...LEGER, rx: -8.6, lx: 8.6, npitch: -9, lean: 3, hz: 14.6 }], [9, { ...LEGER, lean: 4.4, npitch: -7 }], [12, { rz: 34.6, lz: 34.6, ry: 9.8, ly: 9.8, lean: 1.4 }], [17, { ...porte('n'), npitch: 9, hz: 13.9 }], [19, breath(0, porte('n'))]]) });
+const poseHaut = (): Act => ({ n: 21, fps: 14, events: { 11: 'pose' }, tient: 'deux', pose: seq(21, breath(0, porte('n')), [
+  [2, { npitch: -6, hz: 13.9 }], [8, { ...LEGER, rz: 34.6, lz: 34.6, ry: 9.8, ly: 9.8, npitch: -9, lean: 2, hz: 14.6 }], [11, { ...LEGER, lean: 4.6, npitch: -5 }], [13, { rx: -8.8, lx: 8.8 }], [18, { ...REST, npitch: 4 }], [20, breath(0, REST)]]) });
 /**
  * La grande roue du lavoir, devant lui, au nord : elle le dépasse. La droite la tire vers le bas, la gauche la pousse vers le haut, et chacune revient en chercher un autre bout pendant que l'autre force.
  * Une boucle = un demi-tour de roue (ROUE_PAR_BOUCLE) : c'est le lieu qui en règle la vitesse. Les mains sont calées pour un héros à 15 px devant le moyeu.
@@ -299,7 +312,7 @@ const SONDE = keys<HeroPose>(REST, [[0, {}], [2, { lean: 12, fly: 3.4, npitch: 1
 const sonder = (de: number, a: number, events: Record<number, string> = {}) => (): Act => ({ n: a, de, a, fps: 12, events, eau: true, suite: 20 / 7, pose: t => SONDE(t * (a - 1)) });
 const sonde: Record<string, () => Act> = { sonde: sonder(0, 22, { 6: 'knee', 8: 'main', 13: 'eau' }), sonde_tient: sonder(22, 52), sonde_sort: sonder(52, 70) };
 /** Gestes d'un seul lieu : dans la planche 2, avec ce que l'écran titre n'attend pas. */
-export const gestesJobs = (): Jobs => ({ saisit_n: () => bake(saisit(), 'n'), ...Object.fromEntries(Object.entries({ ...roue, monte: montee }).flatMap(([k, a]) => [[`${k}_n`, () => bake(a(), 'n')], [`${k}_l_n`, () => bake(withL(a)('n'), 'n')]])),
+export const gestesJobs = (): Jobs => ({ saisit_n: () => bake(saisit(), 'n'), hesite_n: () => bake(hesite(), 'n'), pick_haut_n: () => bake(prendHaut(), 'n'), place_haut_n: () => bake(poseHaut(), 'n'), ...Object.fromEntries(Object.entries({ ...roue, monte: montee }).flatMap(([k, a]) => [[`${k}_n`, () => bake(a(), 'n')], [`${k}_l_n`, () => bake(withL(a)('n'), 'n')]])),
   ...Object.fromEntries(Object.entries(sonde).flatMap(([k, a]) => [[`${k}_e`, () => bake(a(), 'e')], [`${k}_l_e`, () => bake(withL(a)('e'), 'e')]])) });
 
 export function heroJobs(): Jobs {

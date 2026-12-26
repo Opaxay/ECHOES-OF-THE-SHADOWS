@@ -140,7 +140,7 @@ export const LAMPES: RoomDef = {
   spawn: {
     start: { x: 30, y: 346 }, fonderie: { x: 30, y: 346 },
     /** la seule encore tiède : posée sur la banquette, dans l'axe */
-    lanterne: { x: G.rose.x, y: N + 4 }, devant: { x: G.rose.x, y: N + 22 },
+    lanterne: { x: G.rose.x, y: N + 7 }, devant: { x: G.rose.x, y: N + 22 },
     /** reprises : la lanterne en main, au pied du mur ; de l'autre côté de la grille */
     lueur: { x: G.rose.x, y: N + 22 }, loge: { x: 724, y: 286 }, nuit: { x: 812, y: 262 },
     passage: { x: 724, y: N + 10 }, ouverture: { x: 860, y: N - 12 }, tas: TAS, veilleuse: G.lampe, chevet: { x: G.lampe.x + 14, y: G.lampe.y + 4 },

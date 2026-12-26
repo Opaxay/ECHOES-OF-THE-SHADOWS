@@ -160,7 +160,12 @@ function allonge(): Gisant {
 const cendre = (c: CMat, k: number, seed: number): CMat => ({ ...c, cut: (u, v, w) => noise(u * 2.4 + w * .3, v * .5, seed) * .7 + noise(u * 6, v * 1.3 + w, seed + 1) * .3 < k * 1.15 - .1, alt: undefined });
 const CRANE = stone(1.6, .3, 47);
 const pierre = (c: CMat) => c.ramp === CRANE.ramp || c.pri === M.bande.pri;
-const defaire = (m: Mesh, k: number) => { if (k <= 0) return; const l = new Map([...new Set(m.M)].filter(pierre).map((c, i) => [c, cendre(c, k, 3 + i * 2)])); m.M = m.M.map(c => l.get(c) ?? c); };
+/** Pas partout à la fois : cela commence aux pieds et remonte le long de lui ; la main tendue s'en va la dernière. `OUEST`, `EST` : les deux bouts du corps couché, px. */
+const OUEST = -62, EST = 74, RANGS = 14, RETARD = .95;
+const defaire = (m: Mesh, k: number) => {
+  if (k <= 0) return; const l = new Map([...new Set(m.M)].filter(pierre).map((c, i) => [c, Array.from({ length: RANGS + 1 }, (_, r) => { const q = k * (1 + RETARD) - RETARD * r / RANGS; return q <= 0 ? c : cendre(c, q, 3 + i * 2); })]));
+  m.M = m.M.map((c, t) => { const x = [0, 1, 2].reduce((n, q) => n + m.P[m.I[t * 3 + q]! * 3]!, 0) / 3; return l.get(c)?.[Math.round(RANGS * Math.max(0, Math.min(1, (x - OUEST) / (EST - OUEST))))] ?? c; });
+};
 /** L'ombre de contact de ce qui touche le sol, à sa forme ; tramée au bord comme celle des pieds. */
 function auSol(m: Mesh, bas = 9, sauf: (c: CMat) => boolean = () => false): ReturnType<typeof trim> {
   const w = 230, h = 90, ax = 115, ay = 45, s = makeSurface(w, h), d = new Float32Array(w * h).fill(99);
@@ -174,12 +179,12 @@ function peintVieux(s: Gisant, p: VPose, k: number): Shot {
   buildVeilleur(m, r, s, p, 0, true, VIEUX, (m, _b) => { m.ell(r.chest, [0, -.4, 33.4], [6.4, 6.8, 7.8], CRANE, 18); const col = Array.from({ length: 13 }, (_, i): V => { const a = i / 12 * TAU; return at(r.chest, [Math.sin(a) * 7.4, 3 - Math.cos(a) * 6.6, 27 + 1.6 * Math.sin(a * 2 + 1)]); }); m.tube(col, 2, { ...VIEUX.linceul, cut: undefined, base: .56 }, 7); });
   defaire(m, k);
   bande(m, SANGLE.map(q => at(r.chest, q))); const h = at(r.chest, ATTACHE); anneau(m, h);
-  return { frame: compose(auSol(m, 9, k > .55 ? pierre : undefined), shoot(m, CADRE)), hand: [h[0], h[1] * SQUASH, h[2]] };
+  return { frame: compose(auSol(m, 9), shoot(m, CADRE)), hand: [h[0], h[1] * SQUASH, h[2]] };
 }
 const gisant = (): Baked => ({ fps: 1, loop: true, shots: [peintVieux(allonge(), TOMBE, 0)] });
-/** Trois secondes. Le dos s'abaisse comme on finit d'expirer, et ne remonte pas. */
+/** Trois secondes et demie. Le dos s'abaisse comme on finit d'expirer, et ne remonte pas. */
 function part(): Baked {
-  const T = 3, n = 31, s = allonge(), k = keys<{ plat: number; mort: number }>({ plat: 0, mort: 0 }, [[0, {}], [.4, { mort: .06 }], [.9, { plat: .34, mort: .4 }], [1.7, { plat: .8, mort: .86 }], [2.3, { plat: .9, mort: 1.1 }], [3, { plat: .92 }]]), shots: Shot[] = [], etat = (t: number): VPose => { const q = k(t); return { ...TOMBE, plat: q.plat, hz: lerp(7.6, 1.4, smooth(0, .92, q.plat)) }; };
+  const T = 3.5, n = 36, s = allonge(), k = keys<{ plat: number; mort: number }>({ plat: 0, mort: 0 }, [[0, {}], [.4, { mort: .08 }], [1, { plat: .3, mort: .34 }], [1.8, { plat: .74, mort: .68 }], [2.6, { plat: .9, mort: .95 }], [3.1, { mort: 1.1 }], [3.5, { plat: .92 }]]), shots: Shot[] = [], etat = (t: number): VPose => { const q = k(t); return { ...TOMBE, plat: q.plat, hz: lerp(7.6, 1.4, smooth(0, .92, q.plat)) }; };
   for (let i = 0; i < n; i++) { const t = i / (n - 1) * T; shots.push(peintVieux(s, etat(t), k(t).mort)); for (let q = 0; q < T / (n - 1); q += DT) s.step(etat(t + q), CAP, DT, CAP); }
   return { fps: (n - 1) / T, loop: false, shots, events: { 5: 'cendre', 18: 'etoffe' } };
 }

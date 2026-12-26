@@ -37,6 +37,8 @@ function salle(d: Deco, volets: boolean, trappe: boolean) {
     } else if (x >= v.x0 && z > v.z0 && Math.min(Math.abs(x - v.x0 - 9), Math.abs(x - v.x0 - 27)) < 4) d.put(x, y, { ...OR, emit: .5 }, .55, 0, 0, z);
     else a.data.set([12, 9, 24, 255], i);
   }
+  // au fond de l'âtre, la suie est plus noire qu'une ombre : elle n'en porte pas
+  const b = S.atre.bouche; for (let y = S.atre.fond - 40; y < S.atre.fond; y++) for (let x = b.x0; x < b.x1; x++) m.data[(y * d.w + x) * 4 + 2] = 0;
   // la trappe : ce que le puits a laissé ouvert, quelqu'un l'a refermé
   const t = S.trappe; if (trappe) return;
   const y0 = t.y0 - 27, y1 = t.y0 - 3;

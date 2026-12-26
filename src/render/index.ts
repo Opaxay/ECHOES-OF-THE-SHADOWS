@@ -316,7 +316,7 @@ class GameRenderer implements Renderer {
   }
   /** Lisières des formes reconnues, vues à la lumière comme au son. */
   private putBeliefs(s: Scene) {
-    let n = 0; for (const b of s.belief) if (b.amount > 0 && n < MAX_BELIEF) { const o = n++ * 4, r = b.rect; this.bRect[o] = r.x; this.bRect[o + 1] = r.y; this.bRect[o + 2] = r.w; this.bRect[o + 3] = r.h; this.bAmt[o] = Math.min(1, b.amount); this.bAmt[o + 1] = b.onFloor ? 1 : 0; this.bAmt[o + 2] = unit(b.trouble ?? 0); this.bAmt[o + 3] = b.pale ? Math.floor(unit(b.pale.u) * 63) + Math.min(.99, unit(b.pale.k)) : 0; }
+    let n = 0; for (const b of s.belief) if (b.amount > 0 && n < MAX_BELIEF) { const o = n++ * 4, r = b.rect; this.bRect[o] = r.x; this.bRect[o + 1] = r.y; this.bRect[o + 2] = r.w; this.bRect[o + 3] = r.h; this.bAmt[o] = Math.min(1, b.amount) * (b.vide ? -1 : 1); this.bAmt[o + 1] = b.onFloor ? 1 : 0; this.bAmt[o + 2] = unit(b.trouble ?? 0); this.bAmt[o + 3] = b.pale ? Math.floor(unit(b.pale.u) * 63) + Math.min(.99, unit(b.pale.k)) : 0; }
     return n;
   }
   private shadowPass(gpu: Gpu, soft: number) {

@@ -1,10 +1,10 @@
 /** Petites images du dessous, faites par le code : l'ombre du géant qui pose son aile, celle de qui se tient devant la lampe, la porte ouverte, la flamme du miroir. */
 import { GEANT } from '../art/models/dessous';
-import type { DrawSprite, Frame, Pixels, RGB, Surface } from '../core/types';
+import type { DrawSprite, Frame, Pixels, RGB, ShadowMask, Surface } from '../core/types';
 import { DESSOUS_GEO as G } from './dessous.room';
 
 const N = G.nord, px = (w: number, h: number): Pixels => ({ w, h, data: new Uint8ClampedArray(w * h * 4) }), vide = (w: number, h: number): Surface => ({ albedo: px(w, h), geo: px(w, h), mat: px(w, h) });
-const met = (s: Surface, x: number, y: number, c: RGB, nz: number, z: number, lueur = 0) => { const i = (y * s.albedo.w + x) * 4; s.albedo.data.set([...c, 255], i); s.geo.data.set([128, 128 + nz * 127, Math.max(0, Math.min(255, z)), 255], i); s.mat.data.set([lueur * 255, 0, 0, 255], i); };
+const met = (s: Surface, x: number, y: number, c: RGB, nz: number, z: number, lueur = 0, ecran = 0) => { const i = (y * s.albedo.w + x) * 4; s.albedo.data.set([...c, 255], i); s.geo.data.set([128, 128 + nz * 127, Math.max(0, Math.min(255, z)), 255], i); s.mat.data.set([lueur * 255, 0, ecran * 255, 255], i); };
 const lisse = (k: number) => { const t = Math.max(0, Math.min(1, k)); return t * t * (3 - 2 * t); }, mel = (a: number, b: number, k: number) => a + (b - a) * k;
 const NUIT: RGB = [13, 11, 30], LISIERE: RGB = [122, 224, 232];
 
@@ -77,6 +77,12 @@ export function ombreDebout(k: number, sous = 0): Frame {
 // ───── la porte ─────
 const P = G.porte, portes: Frame[] = [];
 export const BATTANTS = 9;
+/** La porte telle qu'elle est peinte (tools/rooms/dessous.ts) : `u` depuis la charnière, `z` depuis le sol. Le battant part de là, sinon elle change de bois en s'ouvrant. */
+function planche(u: number, z: number): RGB {
+  if (z <= 1) return [240, 200, 96]; const b = z >= 17 && z <= 20 ? z - 17 : z >= 63 && z <= 66 ? z - 63 : -1; if (b >= 0 && u > 0 && u < P.l - 5) return b === 3 ? (u % 4 ? [98, 100, 108] : [141, 140, 136]) : b === 1 && u % 4 === 1 ? [98, 100, 108] : [64, 65, 79];
+  if (u === P.l - 6 && z >= 36 && z <= 44) return z === 36 || z === 44 ? [98, 100, 108] : [141, 140, 136]; if (u > 2 && u < 7 && [23, 27, 30, 32].includes(z)) return [79, 49, 56]; if (u % 9.5 < 1) return [74, 48, 64];
+  const g = Math.sin(u * 12.9 + Math.floor((z + u * 5) / 9) * 78.2) * 43758.5; return g - Math.floor(g) < .3 || z > P.h - 3 && (u + z & 1) ? [120, 80, 76] : [164, 116, 90];
+}
 /** Le battant s'en va vers la ruelle, le soir entre. `n` : 1 .. BATTANTS. */
 export function porteOuverte(n: number): Frame {
   return portes[n] ??= (() => {
@@ -84,7 +90,7 @@ export function porteOuverte(n: number): Frame {
     for (let y = 0; y < P.h; y++) for (let x = 0; x < P.l; x++) {
       const z = P.h - 1 - y;
       if (x < reste) { // le battant en raccourci, à contre-jour
-        const fuite = (x / reste) * 7 * k; if (z >= P.h - fuite) { met(s, x, y, [255, 214, 130], 0, z, .95); continue; } const u = x / reste * 4, j = u % 1 < .1; met(s, x, y, x === reste - 1 ? [214, 132, 70] : j ? [22, 14, 26] : [62, 36, 42], 0, z, x === reste - 1 ? .5 : 0); continue; }
+        const fuite = (x / reste) * 7 * k; if (z >= P.h - fuite) { met(s, x, y, [255, 214, 130], 0, z, .95); continue; } const c = planche(Math.floor(x / reste * P.l), z), o = lisse(k * 2) * .66, fil = x === reste - 1 && n > 1; met(s, x, y, fil ? [214, 132, 70] : [mel(c[0], 22, o), mel(c[1], 12, o), mel(c[2], 26, o)], 0, z, fil ? .5 : z <= 1 ? .9 * (1 - o) : 0, z > 1 ? 1 - k : 0); continue; }
       // la ruelle : des pavés, un mur au soleil, un bout de ciel
       const loin = 17, pavé = z < loin, toit = 52 + (x > 24 ? 9 : 0) - (x > 30 ? (x - 30) * .8 : 0); let c: RGB;
       if (pavé) { const r = Math.sqrt(z / loin) * 4 | 0; c = ((x + r * 5) % (9 - r) === 0 || Math.abs(Math.sqrt(z / loin) * 4 - r) < .12) ? [206, 122, 66] : [246, 176, 98]; }
@@ -94,7 +100,15 @@ export function porteOuverte(n: number): Frame {
     } return { surface: s, ax: 0, ay: P.h - 1 };
   })();
 }
-export const laPorte = (n: number): DrawSprite => ({ frame: porteOuverte(n), x: P.x - P.l / 2, y: N + 1.4, z: 0 });
+export const laPorte = (n: number): DrawSprite => ({ frame: porteOuverte(n), x: P.x - P.l / 2, y: N + 1.4, z: 0, mur: true });
+
+// ───── les figurines ─────
+/** Le noir d'une ombre de lampe sur ce mur-là : il n'est pas plein, l'image doit s'y fondre. */
+const PENOMBRE: RGB = [34, 31, 66];
+/** L'ombre qui est dans `a` et pas dans `b`, en image : ce que les figurines ajoutent à celle de leur maison. Elle s'efface, ou revient, pendant que leurs vrais gens changent de place avec elles. */
+export function decalque(a: ShadowMask, b: ShadowMask): Frame {
+  const s = vide(a.w, a.h); for (let r = 0; r < a.h; r++) for (let c = 0; c < a.w; c++) if (a.bits[r * a.w + c] && !b.bits[r * a.w + c]) met(s, c, a.h - 1 - r, PENOMBRE, 0, r); return { surface: s, ax: 0, ay: a.h - 1 };
+}
 
 // ───── le miroir ─────
 /** Une flamme, et personne pour la porter. */

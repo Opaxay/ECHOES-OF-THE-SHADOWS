@@ -3,6 +3,7 @@
  * où quatre endroits affleurent. Chacun est peint en plein jour : c'est la flaque de lumière du niveau qui le montre, et le noir qui le reprend.
  */
 import { PLAN } from '../../src/levels/frise.room';
+import { PUITS_GEO } from '../../src/levels/puits.room';
 import type { Surface } from '../../src/core/types';
 import { rng } from '../paint/kit';
 import { Courses, E, R2, T, fbm, melange, noise, ramp, salle, smooth } from './frise.pinceaux';
@@ -77,7 +78,9 @@ export function nuit(d: Bande, puits: Surface) {
   const [a, b, c, e] = N.x; cour(d, a, salle('cour')); lampes(d, b, salle('lampes')); theatre(d, c); atelier(d, e); d.contact(A, B, Y, 7, .55);
   d.nuit(A, B, Y - 196, PLAN.h, x => smooth(A - 4, A + 44, x) * (1 - smooth(B - 90, B - 8, x))); // le puits s'arrondit et fond au noir de chaque côté : ce mur-ci en sort de même
   for (const p of [PLAN.chute, PLAN.retour]) d.colle(puits, p.x0, 0, p.x1 - p.x0, 270, p.x0 + p.dx, p.dy, { ok: x => p === PLAN.retour ? x >= PLAN.vue.retour[0]! : x < 734 });
+  // celui qui descend passe devant l'appui, l'encadrement et l'échelle : son ombre s'y lit d'un seul tenant, comme sur le mur
+  const q = PLAN.chute, G = PUITS_GEO.gallery; for (let z = PUITS_GEO.ladder.z0 - 6; z < G.top + 10; z++) for (let x = G.x - G.half - 10; x < G.x + G.half + 10; x++) d.setMat(x + q.dx, Y - 1 - z, { screen: 1 });
   // le petit corps n'est pas encore des os : la dalle est nue
-  const q = PLAN.chute, vide = (x: number, y: number) => ((x - 189) / 24) ** 2 + ((y - 210) / 12) ** 2 + (noise(x * .3, y * .3, 4) - .5) * .5 < 1;
+  const vide = (x: number, y: number) => ((x - 189) / 24) ** 2 + ((y - 210) / 12) ** 2 + (noise(x * .3, y * .3, 4) - .5) * .5 < 1;
   d.colle(puits, 163 + 70, 198, 52, 25, q.dx + 163, q.dy + 198, { ok: (x, y, p) => p.z < 3 && vide(x - 70, y) });
 }

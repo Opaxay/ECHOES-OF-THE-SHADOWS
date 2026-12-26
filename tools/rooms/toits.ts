@@ -135,7 +135,8 @@ function cheminee(d: Deco, x: number, y: number, z: number, w: number, h: number
 function volets(d: Deco, y: number, x0: number, x1: number, z0: number, z1: number, m: Mat, sd: number, o: { ouvert?: boolean } = {}) {
   d.face(y, x0 - 3, x1 + 3, z0 - 3, z1 + 4, mur(M.pierre), (x, z) => x >= x0 && x < x1 && z > z0 && z <= z1 ? null : .6 + (noise(x * .3, z * .3, sd) - .5) * .22 + (z === z1 + 4 ? .14 : 0) - (z > z1 && x % 9 === 0 ? .24 : 0));
   d.face(y, x0, x1, z0, z1, mur(m), (x, z) => { const w = x1 - x0, u = x - x0, mi = w >> 1, v = u < mi ? u : u - mi, l = z - z0; if (u === mi || u === mi - 1) return .12; const cadre = v === 0 || v === mi - 1 || v === mi - 2 || l < 4 || z > z1 - 3 || Math.abs(l - (z1 - z0) * .5) < 1.5; return { t: cadre ? .56 + grain(z, x, sd) * .8 + (v === 0 ? .12 : 0) : l % 4 === 0 ? .06 : .4 + (l % 4 === 3 ? .18 : 0) + (noise(x * .2, z * .6, sd) - .5) * .16, nz: !cadre && l % 4 === 3 ? .5 : 0 }; });
-  d.box(x0 - 5, x1 + 5, y, y + 3, z0 - 6, z0 - 3, M.pierre, { t: .56 }); for (const x of [x0 - 1, x1]) for (const z of [z0 + 6, z1 - 6]) d.put(x, y - z, M.fer, .5, 0, .2, z);
+  // l'appui reçoit les ombres comme le mur : sinon celle qui passe devant s'y fait couper la tête
+  d.box(x0 - 5, x1 + 5, y, y + 3, z0 - 6, z0 - 3, mur(M.pierre), { t: .56 }); for (const x of [x0 - 1, x1]) for (const z of [z0 + 6, z1 - 6]) d.put(x, y - z, M.fer, .5, 0, .2, z);
 }
 const VOILE = ramp('8e3a20 b85428 dc7632 f0953e ffb454');
 /** Fenêtre ouverte, traversée par le soleil : un rectangle d'or. Volets rabattus, appui, et ce qu'on y pose. */
@@ -178,8 +179,8 @@ function ruelle(d: Deco, R: Rng) {
   for (let x = b0; x < b1; x++) { const pt = (x - b0) % 5 < 2, ang = x < b0 + 3 || x >= b1 - 3; for (let z = bz; z < bz + 20; z++) if (z > bz + 17 || pt || ang) d.put(x, y + 13 - z, M.bois, (z > bz + 17 ? .62 + (z === bz + 19 ? .16 : 0) : .44 - ((x - b0) % 5 === 1 ? .14 : 0)) + grain(z, x, 3) * .6, 0, z === bz + 19 ? .7 : 0, z); }
   for (let x = 246; x < 268; x++) for (let k = 0; k < 24 - ((x * 5) % 4 === 0 ? 1 : 0); k++) d.put(x, y + 14 - (bz + 21 - k), k % 7 === 5 ? M.lin : k > 19 ? M.indigo : M.grenat, .5 + ((x + (k >> 2)) % 6 < 2 ? -.12 : .06) + (k < 2 ? .16 : 0), 0, k < 2 ? .7 : 0, bz + 21 - k);
   for (const x of [222, 230, 274]) { d.lathe(x, y + 10, bz, [2, 3, 3], M.cuite, { t: .5, open: M.suie }); for (let i = 0; i < 9; i++) d.put(x + Math.round(Math.sin(i * 1.3 + x) * i * .28), y + 10 - (bz + 3 + i), M.paille, .3 + i * .03, 0, .2, bz + 3 + i); }
-  // descente de gouttière, entre les deux
-  for (let z = 4; z < RU.z; z++) for (let i = 0; i < 4; i++) d.put(mi - 2 + i, y + 3 - z, M.fer, [.4, .66, .5, .26][i]! - (z % 34 < 2 ? .2 : 0) + (z % 34 === 2 ? .14 : 0), [-.7, -.2, .3, .8][i]!, 0, z);
+  // descente de gouttière, entre les deux ; elle prend les ombres, elle aussi
+  for (let z = 4; z < RU.z; z++) for (let i = 0; i < 4; i++) d.put(mi - 2 + i, y + 3 - z, mur(M.fer), [.4, .66, .5, .26][i]! - (z % 34 < 2 ? .2 : 0) + (z % 34 === 2 ? .14 : 0), [-.7, -.2, .3, .8][i]!, 0, z);
   // l'enseigne : un poisson de bois, au bout de son fer
   for (let i = 0; i < 20; i++) d.put(148 + i, y + 8 - 84, M.fer, .5, 0, .5, 84); for (let i = 0; i < 9; i++) d.put(148 + i, y + 8 - 75 - i, M.fer, .4, 0, 0, 75 + i); for (const x of [153, 164]) for (let k = 0; k < 4; k++) d.put(x, y + 8 - 83 + k, M.fer, .4, 0, 0, 83 - k);
   d.sprite(149, y + 8, 69, ['....bbbbbb.......', '..bbbBbbbbbb...bb', '.bbbbBbBbBbbb.bb.', 'bkbbBbBbBbbbbbb..', 'bbbbBbbBbBbbbbb..', '.bbbbBbBbBbbb.bb.', '..bbbBbbbbbb...bb', '....bbbbbb.......'], { b: [M.gris, .68], B: [M.gris, .4], k: [M.suie, .2] });
@@ -269,7 +270,9 @@ function tour(d: Deco) {
   d.face(y + .2, t.x0, t.x0 + 9, z0, y, mur(M.pierre), (x, z) => { const l = 6 + ((z / 8 | 0) & 1) * 3; return x - t.x0 >= l ? null : { t: .6 + (noise(z / 8 | 0, 4, 3) - .5) * .2 - (z % 8 === 0 || x - t.x0 === l - 1 ? .3 : 0) + (z % 8 === 7 ? .1 : 0), nx: x === t.x0 ? -.6 : 0 }; }); d.box(t.x0 - 2, t.x1 + 2, y, y + 2, 147, 150, M.pierre, { t: .6 });
   // la porte est ouverte : au bout du couloir, le soleil
   const c = (p.x0 + p.x1 - 1) / 2, arc = (x: number, r: number) => Math.max(0, Math.abs(x - c) - r) * .8; d.face(y + .4, p.x0 - 5, p.x1 + 5, z0, p.z1 + 6, mur(M.pierre), (x, z) => x >= p.x0 && x < p.x1 && z <= p.z1 - arc(x, 6) || z > p.z1 + 5 - arc(x, 10) * .8 ? null : .66 + (fbm(x * .2, z * .2, 3) - .5) * .3 - ((z > p.z1 - 3 ? (x - p.x0) % 7 : z % 9) === 0 ? .28 : 0));
-  d.face(y + .4, p.x0, p.x1, z0, p.z1, M.suie, (x, z) => { if (z > p.z1 - arc(x, 6)) return null; const u = Math.abs(x - c) / 7.5, v = (z - z0) / 30; if (u < 1 && v < 1 && (v < .75 || Math.hypot(u, (v - .75) * 4) < 1)) return { m: M.or, t: .56 + v * .4 - u * .3 }; return { t: .34 - Math.abs(x - c) * .02 + (Math.abs(x - c) < 9 ? .12 : 0) }; });
+  // il est au fond du passage, pas dans le plan du mur : celui qui sort y entre pour de bon, et le linteau passe devant lui
+  const creux = 16, vide = (x: number, z: number) => x >= p.x0 && x < p.x1 && z > z0 && z <= p.z1 - arc(x, 6); d.carve(p.x0, Math.floor(y - p.z1), p.x1, y - z0 + 1, (x, Y) => vide(x, Math.ceil(y + .4 - Y - .999)));
+  d.face(y + .4 - creux, p.x0, p.x1, z0 - creux, p.z1 - creux, M.suie, (x, q) => { const z = q + creux; if (!vide(x, z)) return null; const u = Math.abs(x - c) / 7.5, v = (z - z0) / 30; if (u < 1 && v < 1 && (v < .75 || Math.hypot(u, (v - .75) * 4) < 1)) return { m: M.or, t: .56 + v * .4 - u * .3 }; return { t: .34 - Math.abs(x - c) * .02 + (Math.abs(x - c) < 9 ? .12 : 0) }; });
   for (let z = z0; z < p.z1 - 5; z++) for (let i = 0; i < 6; i++) d.put(p.x0 - 1 - i + 1, y + 3 + i - z + 0, M.bois, .5 - i * .04 + grain(z, i, 5) - ((z - z0) % 14 < 2 ? .2 : 0), -.5, 0, z); // le battant, rabattu
   baie(d, y, t.baie.x0, t.baie.x1, t.baie.z0, t.baie.z1, 97, M.bois, 1);
 }

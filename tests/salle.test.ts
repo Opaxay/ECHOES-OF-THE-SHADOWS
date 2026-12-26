@@ -81,6 +81,14 @@ describe('la salle', { timeout: 240_000 }, () => {
   it('rien ne reste pris sous la trappe', async () => {
     const p = await start('signe', { bag: [...TOUT] }), { w, r } = p; r.place('mannequin', 70, N + 124); r.walkTo(60, N + 112); r.ring(); r.until(() => w.inEcho, 3); r.wait(4); p.signe(); p.jusque('souffle'); const o = w.objects.find(q => q.model === 'mannequin')!; expect(o.pos.x > G.trappe.x1 || o.pos.y < G.trappe.y0).toBe(true); expect(r.walkTo(180, N + 70, { seconds: 10 })).toBeLessThan(8); expect(r.pick('mannequin')).toBe(true);
   });
+  it('rien ne bascule d\'un coup : elle se retourne sous la scène, la trappe s\'ouvre par degrés, on descend droit par l\'échelle', async () => {
+    const p = await start('epaules', { bag: [...TOUT] }), { w, r } = p, elle = w.puppets.get('souffleuse')!; let cap = elle.facing; const tours: number[] = [], pas = w.step.bind(w);
+    w.step = () => { pas(); if (elle.facing !== cap) { tours.push(elle.z); cap = elle.facing; } }; JEU.perdu!(p); p.jusque('perdu'); r.wait(1.5); JEU.fenetre!(p); p.jusque('fenetre'); r.wait(1.5);
+    expect(tours.length).toBe(2); for (const z of tours) expect(z).toBeLessThanOrEqual(-G.trou.h + 1); expect(elle.z).toBeCloseTo(0, 5);
+    const q = await start('signe', { bag: [...TOUT] }), v = q.w, battants = () => v.extraSprites.find(s => s.x === G.trappe.x0 && Math.abs(s.y - G.trappe.y0 + .5) < .01 && (s.alpha ?? 1) > 0)?.frame, vues = new Set<unknown>(); let dedans = false;
+    q.r.ring(); q.r.until(() => v.inEcho, 3); q.r.wait(4); q.signe(); q.r.until(() => { const f = battants(); if (f) { vues.add(f); dedans ||= v.inEcho; } return v.checkpointId === 'souffle' && !v.player.frozen; }, 90); expect(dedans).toBe(true); expect(vues.size).toBeGreaterThan(5);
+    const xs = new Set<number>(); let y = -99, recul = 0; expect(q.r.use('trappe')).toBe(true); q.r.until(() => { if (v.player.anim === 'climb' && v.player.visible) { xs.add(Math.round(v.player.pos.x)); recul = Math.max(recul, y - v.player.pos.y); y = v.player.pos.y; } return q.partis.length > 0; }, 20); expect(q.partis.length).toBe(1); expect([...xs]).toEqual([G.trappe.echelle]); expect(recul).toBeLessThan(.01);
+  });
   it('ce dont ce n\'est pas l\'heure répond à chaque appui, et ne cède pas', async () => {
     for (const id of ['treuil', 'battants']) for (let n = 14; n <= 44; n += 6) {
       const p = await start('fenetre'), { w, r, input } = p; let gestes = 0, av: string | null = null; const pas = (k: number) => { for (let i = 0; i < k; i++) { r.step(1); const a = w.player.anim; if (a && a !== av && (a === 'push_rotate' || a === 'pick')) gestes++; av = a; } };

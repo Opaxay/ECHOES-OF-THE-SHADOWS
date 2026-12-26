@@ -18,7 +18,7 @@ export const JUSTE = .3;
 const NOIR: RGB = [26, 17, 38], borne = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /** Une ombre gardée : des pixels noirs sur la toile, qui peuvent glisser, sautiller et s'éloigner. */
-export interface Ombre { sprite: DrawSprite; frames: readonly Frame[]; /** milieu de la figure, et son écart au bord gauche de l'image */ x: number; dx: number; h: number; /** ne tremble pas : la salle entière y croit */ sure: boolean }
+export interface Ombre { sprite: DrawSprite; frames: readonly Frame[]; /** milieu de la figure, et son écart au bord gauche de l'image */ x: number; dx: number; h: number; /** ne tremble pas : la salle entière y croit */ sure: boolean; /** ce qu'on en voit, 0..1 : elle tremble sans claquer */ tient: number }
 function image(m: ShadowMask, clair?: { x0: number; x1: number; z0: number; z1: number }): Frame {
   const px = () => ({ w: m.w, h: m.h, data: new Uint8ClampedArray(m.w * m.h * 4) }), s = { albedo: px(), geo: px(), mat: px() };
   for (let r = 0; r < m.h; r++) for (let c = 0; c < m.w; c++) {
@@ -60,7 +60,7 @@ export class Conte {
   // ───── garder ─────
   private garde(light: Pick<Light, 'pos'>, objets: readonly PlacedObject[], x: number, demi: number, h: number, clair?: { x: number; w: number; z: number; h: number }): Ombre {
     const x0 = Math.round(Math.max(T.x0, x - demi)), x1 = Math.round(Math.min(T.x1, x + demi)), haut = Math.round(Math.min(T.h - 34, h)), m = castMask({ light: { id: 'garde', radius: 400, color: [1, 1, 1], intensity: 1, flicker: 0, castsShadow: true, ...light }, objects: objets.map(o => ({ ...o, castsShadow: true })), occluders: [], target: { kind: 'wall', y: N, rect: { x: x0, y: 0, w: x1 - x0, h: haut } }, cell: 1 });
-    const f = image(m, clair && { x0: clair.x - clair.w / 2 - x0, x1: clair.x + clair.w / 2 - x0, z0: clair.z, z1: clair.z + clair.h }), sprite: DrawSprite = { frame: f, x: x0, y: N + .3, z: 0, alpha: 1 }; this.w.extraSprites.push(sprite); return { sprite, frames: [f], x, dx: x - x0, h, sure: true };
+    const f = image(m, clair && { x0: clair.x - clair.w / 2 - x0, x1: clair.x + clair.w / 2 - x0, z0: clair.z, z1: clair.z + clair.h }), sprite: DrawSprite = { frame: f, x: x0, y: N + .3, z: 0, alpha: 1 }; this.w.extraSprites.push(sprite); return { sprite, frames: [f], x, dx: x - x0, h, sure: true, tient: 1 };
   }
   private objets(ids: readonly ItemId[]) { return this.w.objects.filter(o => (ids as readonly string[]).includes(o.model) && o.castsShadow); }
   /** L'objet a donné son ombre. Il ne lui en reste pas, même si on le reprend et qu'on le repose. */
@@ -92,7 +92,7 @@ export class Conte {
   private oter(o: Ombre) { this.w.extraSprites = this.w.extraSprites.filter(q => q !== o.sprite); }
   update(dt: number) {
     this.t += dt; const f = this.fenetre; if (this.sans.size) for (const o of this.w.objects) if (this.sans.has(o.model)) o.castsShadow = false;
-    for (const o of [this.pere, this.petit, f, this.enfant]) if (o) { o.sprite.x = Math.round(o.x - o.dx); if (o !== this.petit) { const v = o.sure ? 1 : .6 + .4 * borne(2.2 * (Math.sin(this.t * 11 + o.x) + Math.sin(this.t * 4.3) * .8), -1, 1); o.sprite.alpha = v * this.feu; } }
+    for (const o of [this.pere, this.petit, f, this.enfant]) if (o) { o.sprite.x = Math.round(o.x - o.dx); if (o !== this.petit) { const v = o.sure ? 1 : .6 + .4 * Math.sign(Math.sin(this.t * 11 + o.x) + Math.sin(this.t * 4.3) * .8); o.tient += borne(v - o.tient, -dt * 9, dt * 9); o.sprite.alpha = o.tient * this.feu; } }
     if (f) { f.flamme.frame = FLAMME[Math.floor(this.t * 7) % 3]!; this.prise = Math.min(1, this.prise + dt / .3); f.flamme.alpha = this.feu * this.prise; f.lampe.intensity = .5 * this.feu * this.prise * (f.sure ? 1 : .7); }
   }
   /** La lumière de derrière traverse tout : plus aucune ombre ne tient. */

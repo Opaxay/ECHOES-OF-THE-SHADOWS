@@ -75,11 +75,12 @@ function* attendu(f: Frise): Script {
   e.allure = 1.25; while (e.x > n.x + 27) { e.x -= 96 * PAS; descend(e, marche(e.x - X - 9) + 1.4 * Math.abs(Math.sin(e.x * .2))); lookAt(n, { x: e.x, z: e.z + 26 }); yield 0; } e.z = 0; e.allure = 1; lookAt(n, null);
   // il saute ; la lampe est déjà par terre, il lui faut ses deux bras
   duo(n, e, 'saute_au_cou'); f.son('child_laugh', e.x, { delay: .5 }); yield .3; f.pose(n.x - 13 * HOMME - 14, 'posee'); f.son('item_put', n.x - 20, { gain: .35, of: 'cage' }); yield 2.5;
-  duo(n, e, 'epaules'); yield 1.6; f.son('cape', n.x, { gain: .4 }); f.son('dog_happy', c.x, { gain: .5 }); yield .9;
+  // d'un bras à l'autre jusqu'au-dessus de sa tête : on le voit tout du long
+  duo(n, e, 'hisse'); f.son('cape', n.x, { gain: .3, delay: .45 }); yield 1.6; f.son('cape', n.x, { gain: .4 }); f.son('dog_happy', c.x, { gain: .5 }); yield .9;
   // elle souffle la sienne : tout le monde est rentré
   const elle = w.puppets.get('elle')!; f.son('blow_out', PORTE, { gain: .55 }); yield* pendant(.3, k => { l.intensity = 1.05 * (1 - k); elle.alpha = 1 - k; }); porte.alpha = 0; f.retire('elle', 'la_haut'); w.lights.splice(w.lights.indexOf(l), 1);
   // trois pas, lui là-haut ; puis le même mur, un autre soir
-  m.marche = 'epaules_marche'; m.reprend('epaules', .3); m.x0 = n.x; f.cadre(60); f.eclaire(.62); court = false;
+  m.marche = 'epaules_marche'; m.reprend('epaules', .3); n.animTime = 2.4; m.x0 = n.x; f.cadre(60); f.eclaire(.62); court = false;
   let geste = ''; f.pas = () => { const a = n.anim === 'epaules_marche' ? 'epaules_marche' : 'epaules'; if (a !== geste) duo(n, e, (geste = a)); if (a === 'epaules' && n.animTime < 2.4) n.animTime = 2.4; };
   w.run((function* (): Script { yield () => n.x > X + 70; f.son('child_laugh', n.x, { gain: .7 }); setAnim(c, 'trotte'); yield* f.va(c, X + 230, 34, 'trotte', 40); })());
   m.x1 = PLAN.w; yield () => n.x > X + 128; f.apparait(c, 0, 1.2); f.brule(0); yield () => n.x > S.x[1] - 40;

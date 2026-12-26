@@ -25,8 +25,10 @@ export interface Regie {
   silence(q: Silence | null, retour?: number): void;
 }
 const V = P.vieille, L = P.loge, D = P.drap, /** hors du drap, sa rame comprise */ DEHORS = D.x1 + 42;
-/** Où l'enfant peut s'arrêter sans que rien du mur ne le coupe. */
-const PLACES = [199, 160, 244];
+/** Où l'enfant peut s'arrêter sans que rien du mur ne le coupe : entre le porche et l'appui de la fenêtre, ou entre la gouttière et la loge. */
+const PLACES = [199, 260] as const;
+/** Il sort du porche et y rentre : dans ce trou noir on ne verrait que des bouts de son contour. */
+const DEVANT = { x0: P.ouest.porche.x1, x1: P.ouest.x1, z0: 0, z1: P.ouest.z };
 
 export function echos(r: Regie): [EchoScene, EchoScene] {
   const scene = (id: string, at: Vec2, rayon: number, cadre: Vec2, jeu: (w: World, son: (s: SfxId, x: number, y: number, gain?: number, rate?: number) => void) => Script, gens: string[], croquis: string): EchoScene => ({
@@ -49,7 +51,7 @@ export function echos(r: Regie): [EchoScene, EchoScene] {
     w.run(pendant(1.2, k => { elle.alpha = lui.alpha = k; })); yield* va(lui, 548, 'rame_sur_epaule'); lui.facing = -1; joue(lui, 'leve_bras_deux'); son('man_call', lui.x, D.y, .4); yield 2.9;
     setAnim(elle, 'leve_lampe_deux'); yield 4.6; setAnim(lui, 'respire', { fondu: 1 }); yield .9; w.run(reposer(elle)); yield* va(lui, DEHORS, 'rame_sur_epaule'); yield .8;
     // il rentre : le même geste, et là-haut on peut dormir
-    yield* va(lui, 560, 'rame_sur_epaule'); lui.facing = 1; joue(lui, 'leve_bras_deux'); yield 3; setAnim(elle, 'leve_lampe_deux'); yield 4.95; setAnim(elle, 'souffle', { depuis: .4 }); yield 1.8;
+    yield* va(lui, 560, 'rame_sur_epaule'); lui.facing = 1; joue(lui, 'leve_bras_deux'); yield 3; setAnim(elle, 'leve_lampe_deux'); yield 4.6; setAnim(elle, 'repose_lampe'); yield 1.5; setAnim(elle, 'souffle', { depuis: .8, fondu: .5 }); yield 1.4;
     son('blow_out', P.lampe.x, L.y, .8); yield* pendant(.16, k => { r.lampe(1 - k); }); yield 1.1; r.volets(true, .34); yield FENETRES.length * .34 + 2.4;
     yield* pendant(.9, k => { elle.alpha = lui.alpha = 1 - k; });
   }, ['echo_vieille', 'echo_fils'], 'deux_lampes');
@@ -58,7 +60,7 @@ export function echos(r: Regie): [EchoScene, EchoScene] {
   const enfant = scene('E2', { x: 226, y: 268 }, 78, { x: 262, y: 175 }, function* (w, son) {
     r.volets(true, null); r.nuit(1); r.silence({ depth: .7, fade: 1, keep: ['corps', 'child_cough', 'sheet_on'] });
     // il s'arrête à côté de nous, jamais derrière : c'est tout ce qu'il y a à voir. Il repartira sans repasser dans notre dos
-    const nous = w.player.pos.x, x = PLACES.find(x => Math.abs(x - nous) > 23)!, d = x < nous ? -1 : 1, elle = fenetre(w), e = w.puppet('echo_enfant', { kind: 'enfant', x: 92, screenId: 'aile_ouest', anim: 'court', facing: 1, alpha: 0, echo: true }); w.run(pendant(1, k => { elle.alpha = e.alpha = k; }));
+    const nous = w.player.pos.x, x = PLACES[Math.abs(PLACES[0] - nous) > 22 ? 0 : 1], d = x < nous ? -1 : 1, elle = fenetre(w), e = w.puppet('echo_enfant', { kind: 'enfant', x: 92, screenId: 'aile_ouest', cadre: DEVANT, anim: 'court', facing: 1, alpha: 0, echo: true }); w.run(pendant(1, k => { elle.alpha = e.alpha = k; }));
     yield* va(e, x, 'court'); joue(e, 'tousse', .2); son('child_cough', e.x, P.ouest.y, .6); yield 2.3; e.lookAt = { x: P.lampe.x, z: 60 }; joue(e, 'leve_bras_deux'); yield 2.2;
     // elle cherche ; il baisse les bras, recommence, et les garde levés quand elle a déjà tiré
     joue(elle, 'main_en_visiere'); yield 1.7; setAnim(e, 'debout', { fondu: .5 }); yield 1.3; setAnim(e, 'leve_bras_deux'); yield 1.6; joue(elle, 'tire_rideau'); yield 1; son('sheet_on', V.x, L.y, .5, 1.3); yield 1.1; son('sheet_on', V.x, L.y, .4, 1.1); yield 1.5; setAnim(e, 'debout', { fondu: 1.1 }); yield 2.1;

@@ -137,7 +137,7 @@ export default function dortoir(): Level {
     const p = w.player, v = barrage!; attente += dt; if (occupe) return;
     if (v.state === 'dort') { if (v.anim === 'salue' && heure.depuis > 4) v.anim = 'penche_ecoute'; /* le long du mur d'en face, on passe entre 18 et 21 */ if (loin(p.pos, v.pos) < 17 || attente > 75) w.run(approcher(v)); }
     // il y en avait un autre, dans le noir : le mur le cache encore, il sort de derrière le montant
-    if (p.pos.x > 948 && v.id === 'barrage') { const q = RAMPE_GEO.portail; barrage = geant('bouche', { x: q.axe + q.r + 28, y: 172 }, Math.PI); w.run(approcher(barrage, { x: q.axe, y: 172 })); }
+    if (p.pos.x > 948 && v.id === 'barrage') { const q = RAMPE_GEO.portail; barrage = geant('bouche', { x: q.axe + q.r + 28, y: 172 }, Math.PI); barrage.anim = 'idle'; w.run(approcher(barrage, { x: q.axe, y: 172 })); }
   }
   const geant = (id: string, at: Vec2, cap: number): Watcher => { const v: Watcher = { id, pos: { ...at }, facing: Math.cos(cap) < 0 ? -1 : 1, state: 'dort', path: [{ ...at }], speed: 30, hearing: 1, heat: 0, target: null, anim: 'penche_ecoute', animTime: 0, standing: true, cap }; w.watchers.push(v); return v; };
 
@@ -150,7 +150,8 @@ export default function dortoir(): Level {
   }
   function* rentrer(): Script {
     for (const q of RETOUR) {
-      garde.anim = q === RETOUR[0] ? 'penche_ecoute' : 'idle'; yield () => heure.depuis < .1; garde.anim = 'walk'; garde.cap = 0; const de = { ...garde.pos }; let pas = -1;
+      // penché sur nous, il se redresse avant le coup : il part d'un homme debout
+      if (q === RETOUR[0]) yield () => heure.reste < 1; garde.anim = 'idle'; yield () => heure.depuis < .1; garde.anim = 'walk'; garde.cap = 0; const de = { ...garde.pos }; let pas = -1;
       yield* pendant(HEURE.couvre - .15, k => { garde.pos.x = de.x + (q.x - de.x) * k; garde.pos.y = de.y + (q.y - de.y) * k; if (Math.floor(k * 2.99) > pas) { pas++; son('watcher_step', garde.pos, .6); } });
     }
     garde.anim = 'idle'; garde.cap = Math.PI; yield 1.4; garde.state = 'dort'; garde.anim = 'dort_debout'; retour = null;

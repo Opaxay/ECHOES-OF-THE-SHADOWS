@@ -1,10 +1,10 @@
 /** LA ROUTE. Solution et vérité du lieu : docs/SPOILERS_HISTOIRE.md, épisode 6, lieu 1. Cotes : route.room.ts ; pays : plaine.ts ; gens : route.gens.ts. */
 import type { DrawSprite, RGB, Rect, Vec2 } from '../core/types';
 import type { Level, Script, World } from './api';
-import { air, equipage, soleil, versSoleil } from './plaine';
+import { air, equipage, parDessus, soleil, versSoleil } from './plaine';
 import { Clochette } from './plaine.cloche';
 import { Humeur } from './route.geant';
-import { lisiere, PHALENE, Porteur, Vivant } from './route.gens';
+import { aile, ASSIED, lisiere, PHALENE, Porteur, Vivant } from './route.gens';
 import { chose, crete, foyer, type Pli, PLIS, pli, type PliId, rives, ROUTE, TAILLE, VIVANTS as V } from './route.room';
 import { pendant } from './seuil.echos';
 
@@ -12,12 +12,16 @@ import { pendant } from './seuil.echos';
 const BLANC: RGB = [.93, .87, .76];
 /** s de plein soleil avant de se défaire. Le champ nu demande plus, même en courant : 90 px/s. */
 const SOLEIL = 3.5;
+/** De lui à nous quand il nous couvre, px : la longueur de son bras et de sa hampe. */
+const ECART = 37;
+/** Comment il suit : `max` fois son pas naturel, jamais plus ; ce qu'il met à s'ébranler et à s'arrêter, px/s². */
+const SUIT = { max: 1.18, elan: 110, frein: 90 };
 const S = ROUTE.spawn, ARBRE = chose('tronc'), SEUIL = V.portes[1], lisse = (k: number) => k * k * (3 - 2 * k);
 const dans = (r: Rect, p: Vec2, m = 0) => p.x > r.x - m && p.x < r.x + r.w + m && p.y > r.y - m && p.y < r.y + r.h + m;
 
 export default function route(): Level {
   const salle = { ...ROUTE, art: { ...ROUTE.art, layers: ROUTE.art.layers!.map(l => ({ ...l })) }, shades: [...ROUTE.shades!], solids: [...ROUTE.solids] }, fonds = salle.art.layers;
-  let w!: World, ici: Pli = PLIS[0], passe = false, gens: Record<'lampe1' | 'banc1' | 'lampe2' | 'geant', Vivant>, bancs: Vivant[] = [], portes: Porteur[] = [], abri: 'non' | 'vient' | 'dessous' | 'fini' = 'non', pas = 0, appel = 0, dernier: Vec2 = { x: 0, y: 0 }, humeur: Humeur, cloche: Clochette;
+  let w!: World, ici: Pli = PLIS[0], passe = false, gens: Record<'lampe1' | 'banc1' | 'lampe2' | 'geant', Vivant>, bancs: Vivant[] = [], portes: Porteur[] = [], abri: 'non' | 'vient' | 'dessous' | 'rejoint' | 'fini' = 'non', appel = 0, suit = { va: false, vx: 0, vy: 0, cote: 1 as 1 | -1, change: 0 }, humeur: Humeur, cloche: Clochette;
   const RIVE = rives(pli('arbre'), ARBRE.x)!, bords = lisiere(13, RIVE.s - RIVE.n - 2), bord: DrawSprite = { frame: bords[0]!, x: ARBRE.x, y: RIVE.n + 1, alpha: 0 };
 
   const son = (id: Parameters<World['audio']['sfx']>[0], at: Vec2, gain = 1, rate = 1) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); };
@@ -31,9 +35,9 @@ export default function route(): Level {
   }
   /** Passer la crête : la lumière prend toute l'image, et la plaine recommence. */
   function* franchir(): Script {
-    passe = true; w.post.fadeColor = BLANC; yield* w.fade(1, .9); const p = w.player, n = PLIS.findIndex(q => q.id === ici.id) + 1;
+    passe = w.player.frozen = true; w.post.fadeColor = BLANC; w.run(w.fade(1, .9)); yield* parDessus(w, .94, ici.x + ici.passe); const p = w.player, n = PLIS.findIndex(q => q.id === ici.id) + 1;
     if (n >= PLIS.length) { w.goto('attelage', 'start'); return; }
-    const id = PLIS[n]!.id; p.pos = { ...S[id]! }; p.vel = { x: 0, y: 0 }; p.facing = 'n'; p.hasLantern = w.lantern.carried = w.lantern.lit = true; entrer(id); w.checkpoint(id); yield .35; yield* w.fade(0, 1.4); passe = false;
+    const id = PLIS[n]!.id; p.pos = { ...S[id]! }; p.vel = { x: 0, y: 0 }; p.facing = 'n'; p.hasLantern = w.lantern.carried = w.lantern.lit = true; entrer(id); w.checkpoint(id); yield .35; p.frozen = false; yield* w.fade(0, 1.4); passe = false;
   }
 
   // ───── le début ─────
@@ -44,9 +48,10 @@ export default function route(): Level {
   }
   /** Une phalène quitte l'ombre avant nous. */
   function* phalene(): Script {
-    const s: DrawSprite = { frame: PHALENE[0]!, x: S.start!.x + 14, y: S.start!.y - 8, z: 14 }, de = { x: s.x, y: s.y }, a = { x: 214, y: 372 }; w.extraSprites.push(s); let t = 0;
-    const vole = (k: number) => { t += 1 / 60; s.frame = PHALENE[Math.floor(t * 11) % 2]!; s.x = de.x + (a.x - de.x) * k + 5 * Math.sin(t * 3.1); s.y = de.y + (a.y - de.y) * k + 3 * Math.sin(t * 4.3); s.z = 15 + 5 * Math.sin(t * 5); };
-    yield* pendant(1.6, () => vole(0)); yield* pendant(1.5, k => vole(k * .62)); yield* pendant(1.5, k => { vole(.62 + .38 * k); s.pale = k; }); w.burst('pale', { x: s.x, y: s.y, z: s.z ?? 0 }, 9); w.extraSprites.splice(w.extraSprites.indexOf(s), 1);
+    const s: DrawSprite = { frame: PHALENE[2]!, x: S.start!.x + 14, y: S.start!.y - 8, z: 1, alpha: 0 }, de = { x: s.x, y: s.y }, a = { x: 214, y: 372 }; w.extraSprites.push(s); let t = 0;
+    const vole = (k: number) => { t += 1 / 60; s.frame = PHALENE[aile(t)]!; s.x = de.x + (a.x - de.x) * k + 5 * Math.sin(t * 3.1); s.y = de.y + (a.y - de.y) * k + 3 * Math.sin(t * 4.3); s.z = 1 + (14 + 5 * Math.sin(t * 5)) * lisse(Math.min(1, t / .7)); };
+    // elle était posée dans l'herbe : on la voit quand elle remue, puis elle s'envole
+    yield* pendant(1.1, k => { s.alpha = Math.min(1, k * 2); s.frame = PHALENE[k < .5 ? 2 : [2, 1, 0, 1, 2, 1, 0, 0][Math.floor((k - .5) * 15.9)]!]!; }); yield* pendant(1.2, () => vole(0)); yield* pendant(1.5, k => vole(k * .62)); yield* pendant(1.5, k => { vole(.62 + .38 * k); s.pale = k; }); w.burst('pale', { x: s.x, y: s.y, z: s.z ?? 0 }, 9); w.extraSprites.splice(w.extraSprites.indexOf(s), 1);
   }
 
   // ───── les ponts ─────
@@ -66,21 +71,31 @@ export default function route(): Level {
   }
   function* couvrir(): Script {
     const p = w.player, g = gens.geant; abri = 'vient'; p.frozen = true; p.anim = 'veiled'; /* sa main reste sur la flamme : c'est pour cela qu'il vient */ yield () => g.face; yield .5;
-    const de = { ...g.at }, a = { x: p.pos.x - 37, y: p.pos.y - 3 }, l = Math.hypot(a.x - de.x, a.y - de.y), n = Math.max(1, Math.round(l / 40)); g.joue('marche');
-    for (let i = 0; i < n; i++) { yield* pendant(.9, k => { g.at.x = de.x + (a.x - de.x) * (i + lisse(k)) / n; g.at.y = de.y + (a.y - de.y) * (i + lisse(k)) / n; }); son('watcher_step', g.at, .5); }
-    if (g.cap < 0) g.joue('volte_voile', 1); else g.joue('voile'); yield 2.4; p.anim = null; p.helmet = true; yield .7; w.sunHurts = 0; abri = 'dessous'; dernier = { ...g.at }; pas = 0; appel = 1.4; p.frozen = false;
+    yield* venir({ x: p.pos.x - ECART, y: p.pos.y - 3 });
+    if (g.cap < 0) g.joue('volte_voile', 1); else g.joue('voile'); yield 2.4; p.anim = null; p.helmet = true; yield .7; w.sunHurts = 0; abri = 'dessous'; suit = { va: false, vx: 0, vy: 0, cote: 1, change: 0 }; appel = 1.4; p.frozen = false;
   }
+  /** Il vient à nous sur ses jambes : tant de pas, ni plus ni moins ; il s'ébranle au premier, et le dernier le pose. */
+  function* venir(a: Vec2): Script {
+    const g = gens.geant, de = { ...g.at }, l = Math.hypot(a.x - de.x, a.y - de.y), n = Math.max(1, Math.round(l / g.unPas)), e = .5 / (n + .4); if (l < 5) return; g.marche(l / (n * g.unPas));
+    yield* pendant(.62 * n + .35, k => { const s = k < e ? k * k / (2 * e * (1 - e)) : k < 1 - e ? (k - e / 2) / (1 - e) : 1 - (1 - k) ** 2 / (2 * e * (1 - e)); g.at.x = de.x + (a.x - de.x) * s; g.at.y = de.y + (a.y - de.y) * s; });
+  }
+  /** Il suit à son pas : il part après nous, allonge, reste un peu en arrière, et s'arrête sans se presser. Si l'on change de bord, il se retourne et passe derrière. */
   function dessous(dt: number) {
-    const p = w.player.pos, g = gens.geant, x = g.at.x, y = g.at.y, k = 1 - Math.exp(-5 * dt); g.at.x += (p.x - 37 - x) * k; g.at.y += (p.y - 4 - y) * k; const v = Math.hypot(g.at.x - x, g.at.y - y) / dt, anim = v > 14 ? 'marche' : 'debout'; if (g.puppet.anim !== anim) g.joue(anim);
+    const p = w.player.pos, g = gens.geant, q = suit, va = w.player.vel.x; q.change = Math.abs(va) > 20 && Math.sign(va) !== q.cote ? q.change + dt : 0; if (q.change > .3) { q.cote = -q.cote as 1 | -1; q.change = 0; }
+    const x = p.x - ECART * q.cote - g.at.x, y = p.y - 4 - g.at.y, l = Math.hypot(x, y) || 1, but = l < (q.va ? 1.5 : 9) ? 0 : Math.min(SUIT.max * g.allant, Math.sqrt(2 * SUIT.frein * l)), ex = x / l * but - q.vx, ey = y / l * but - q.vy, k = Math.min(1, SUIT.elan * dt / (Math.hypot(ex, ey) || 1));
+    q.vx += ex * k; q.vy += ey * k; if (!q.va && but) { q.va = true; g.marche(); } else if (q.va && !but && Math.hypot(q.vx, q.vy) < 12) { q.va = false; q.vx = q.vy = 0; g.joue('debout', q.cote); }
+    g.at.x += q.vx * dt; g.at.y += q.vy * dt; if (g.cap !== q.cote && (Math.sign(q.vx) === q.cote || !q.va)) g.vers(q.cote);
+    if (abri === 'rejoint') return;
     // chaque pas du géant dessine un peu de la plaine ; au loin, du bois qui claque dit où aller
-    if (Math.hypot(g.at.x - dernier.x, g.at.y - dernier.y) > 68) { dernier = { ...g.at }; pas++; son('watcher_step', g.at, .55, pas % 2 ? 1 : .94); }
     if ((appel -= dt) <= 0) { appel = 3.6; son('knock_loud', SEUIL, .5, .8); w.ping({ x: SEUIL.x, y: SEUIL.y, z: 30 }, .9, { reach: 760, speed: 460 }); }
     // le soleil n'existe plus : il en reste un point tiède, toujours au nord
     w.warm = { pos: { x: p.x, y: ici.y + 126, z: 34 }, r: 26, k: .8 };
     if (Math.abs(p.x - SEUIL.x) < 50 && p.y > SEUIL.y + 12 && p.y < SEUIL.y + 150) w.run(lever());
   }
+  /** On y est. Il nous rejoint d'abord : c'est de près qu'il reprend sa cloche. */
   function* lever(): Script {
-    const g = gens.geant; abri = 'fini'; g.joue('debout'); yield .4; w.player.helmet = false; w.sunHurts = SOLEIL; w.warm = null; w.checkpoint('portes'); yield 1.2; g.joue('saluer');
+    const p = w.player, g = gens.geant; abri = 'rejoint'; p.frozen = true; let t = 0; yield () => { t += 1 / 60; return !suit.va || t > 3; };
+    abri = 'fini'; if (suit.va) g.joue('debout'); yield .4; p.helmet = false; p.frozen = false; w.sunHurts = SOLEIL; w.warm = null; w.checkpoint('portes'); yield 1.2; g.joue('saluer');
   }
 
   // ───── les portes ─────
@@ -99,8 +114,8 @@ export default function route(): Level {
         lampe2: new Vivant(w, { id: 'lampe2', at: V.lampe2, f: V.lampe2.f, foyer: f('arbre'), call: 'raise', taille: TAILLE, face: -1, chose: 'lampe', geste: ['leve_lampe', 4], ...commun, reach: 260, onTurn: () => son('lantern_raise', V.lampe2, .4) }, a),
         geant: new Vivant(w, { id: 'geant', kind: 'eteigneur', at: loin ? { x: SEUIL.x - 66, y: SEUIL.y + 116 } : V.geant, foyer: f('champ'), call: 'veil', taille: .96, hold: 0, reach: 150, tourne: 1.6, onTurn: () => { if (abri === 'non') w.run(couvrir()); } }, a),
       };
-      humeur = new Humeur(w, gens.geant); cloche = new Clochette(w, () => (ici.id === 'champ' ? [gens.geant.at] : []), () => passe || abri === 'vient' || abri === 'dessous', () => { if (abri === 'non') humeur.dit('cloche'); });
-      bancs = V.bancs.map((b, i) => new Vivant(w, { id: 'banc' + (i + 2), at: b, f: b.f, foyer: f('arbre'), call: 'bell', taille: TAILLE, chose: 'coussin', assis: true, muet: i !== 2, hold: hold + i * .3, tourne: tourne * (1 + [.16, 0, .3, .08, .4][i]!), reach: 330, }, a));
+      humeur = new Humeur(w, gens.geant); cloche = new Clochette(w, () => (ici.id === 'champ' ? [gens.geant.at] : []), () => passe || abri === 'vient' || abri === 'dessous' || abri === 'rejoint', () => { if (abri === 'non') humeur.dit('cloche'); });
+      bancs = V.bancs.map((b, i) => new Vivant(w, { id: 'banc' + (i + 2), at: b, f: b.f, foyer: f('arbre'), call: 'bell', taille: TAILLE, chose: 'coussin', assis: true, muet: i !== 2, hold: hold + ASSIED - 1 + i * .3, tourne: tourne * (1 + [.16, 0, .3, .08, .4][i]!), reach: 330, }, a));
       portes = V.portes.map((q, i) => new Porteur(w, i, q, q.f, f('champ'), a, () => { w.run(ouvrir(q)); }));
       w.hotspots.push(...V.portes.map((q, i) => ({ id: 'porte' + i, x: q.x, y: q.y + 6, r: 15, enabled: true })));
       w.extraSprites.push(bord); entrer(loin ? 'champ' : (PLIS.find(q => q.id === point)?.id ?? 'start')); w.ambience.sunDir = versSoleil(foyer(ici), p.pos);
@@ -110,10 +125,10 @@ export default function route(): Level {
       const p = w.player.pos; // seuls bougent ceux du pli où l'on est
       for (const v of [...Object.values(gens), ...bancs]) if (dans(ici, v.at)) v.update(dt); if (ici.id === 'champ') for (const q of portes) q.update(dt); ponts();
       if (ici.id === 'champ' && abri === 'non' && !passe) attirer(dt); cloche.update(dt);
-      if (abri === 'dessous') dessous(dt);
+      if (abri === 'dessous' || abri === 'rejoint') dessous(dt);
       // ses rayons s'ouvrent en éventail : notre ombre aussi
       w.ambience.sunDir = versSoleil(foyer(ici), p);
-      if (!passe && !w.player.frozen && Math.abs(p.x - ici.x - ici.passe) < ici.large + 4 && p.y < crete(ici, p.x) + 4) w.run(franchir());
+      if (!passe && !w.player.frozen && Math.abs(p.x - ici.x - ici.passe) < ici.large + 4 && p.y < crete(ici, p.x) + (ici.id === 'champ' ? 8 : 14)) w.run(franchir());
     },
     onCall(_, how) { if (ici.id === 'champ' && abri === 'non') humeur.dit(how); },
     onBook() { if (ici.id === 'champ' && abri === 'non') humeur.dit('livre'); },

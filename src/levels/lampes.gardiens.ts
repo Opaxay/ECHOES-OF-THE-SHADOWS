@@ -8,8 +8,11 @@ import { BRAS } from './lampes.dessins';
 import { LAMPES_GEO as G, RANGS } from './lampes.room';
 
 const N = -Math.PI / 2, S = Math.PI / 2, PAS = 1 / 60, N0 = G.nord;
-/** Le salut (clip `salue`, s) : tête en bas, tête qui se relève, fin. */
-const SALUT = { bas: 1.5, haut: 2.9, fin: 4.5 };
+/**
+ * Le salut : la fin du clip `salue`, de `bas` (tête en bas) à `fin` (debout), parcourue dans les deux sens : interrompu, il repart d'où il est. Qui dort a déjà la tête basse, à `dort` : il part de là.
+ * `plonge`, `releve` : durées d'un bout à l'autre ; `tient` : combien il reste incliné ; `assoupi` : ce qu'il lui faut pour se rendormir. s
+ */
+const SALUT = { bas: 3.4, dort: 3.85, fin: 4.5, plonge: 2.6, releve: 1.6, tient: 4.1, assoupi: 2.2 };
 /**
  * Celui qui tord : [instant du geste, écart des mains en px], dans le clip `tord`. Il essaie, ça bouge, ça revient ; puis ça cède d'un coup.
  */
@@ -23,14 +26,14 @@ const HAIE: readonly (readonly [number, Vec2])[] = [[13, { x: 444, y: N0 + 23 }]
 const PRISE = { dx: 19, y: N0 - 8, z: 41, gagne: 9, cache: 54, tour: 6 };
 const loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
 
-interface Homme { v: Watcher; i: number; /** chacun son temps pour sentir la chaleur */ lent: number; chaud: number; /** 0 debout .. 1 tête en bas */ salut: number; pris: boolean; haie: boolean; bras: DrawSprite | null; /** 0 baissé .. 1 tendu */ tendu: number }
+interface Homme { v: Watcher; i: number; /** chacun son temps pour sentir la chaleur */ lent: number; chaud: number; /** 0 debout .. 1 tête en bas */ salut: number; /** depuis quand il dort, s */ dort: number; pris: boolean; haie: boolean; bras: DrawSprite | null; /** 0 baissé .. 1 tendu */ tendu: number }
 export class Gardiens {
   readonly tous: Homme[]; private signe = 0; private t = 0; barre = false; private heure = -1;
   constructor(private w: World, points: readonly Vec2[] = RANGS, private cap = N, /** ils tendent le bras vers la loge */ private bras = true) {
     this.tous = points.map((q, i) => {
       const v: Watcher = { id: 'g' + i, pos: { ...q }, facing: 1, state: 'dort', path: [{ ...q }], speed: 30, hearing: 1, heat: 0, target: null, anim: 'dort_debout', animTime: (i * 1.37) % 5, standing: true, cap };
       const manie = this.bras && i < PREMIER ? { frame: BRAS[i % 2 ? 2 : 0]!, x: q.x + PRISE.dx, y: PRISE.y, z: PRISE.z } : null; if (manie) w.extraSprites.push(manie);
-      w.watchers.push(v); return { v, i, lent: .25 + (i * .53) % .9, chaud: 0, salut: 0, pris: false, haie: false, bras: manie, tendu: 1 };
+      w.watchers.push(v); return { v, i, lent: .25 + (i * .53) % .9, chaud: 0, salut: 0, dort: 9, pris: false, haie: false, bras: manie, tendu: 1 };
     });
   }
   vider() { for (const h of this.tous) { const i = this.w.watchers.indexOf(h.v); if (i >= 0) this.w.watchers.splice(i, 1); this.w.extraSprites = this.w.extraSprites.filter(s => s !== h.bras); } this.tous.length = 0; }
@@ -43,12 +46,13 @@ export class Gardiens {
       if (h.pris) continue; const v = h.v, pres = flamme && loin(flamme, v.pos) < (this.signe > 0 ? 260 : 120);
       h.chaud += Math.max(-dt / (h.lent + .5), Math.min(dt / h.lent, (pres ? 1 : 0) - h.chaud));
       // toutes les cloches s'inclinent, pas ensemble : chacun quand il a compris
-      let bas = 0; if (this.heure >= 0) { const u = this.heure - (h.i * .37) % 1.1; bas = u < 0 ? 0 : u < SALUT.haut + 1.2 ? 1 : 0; if (h.haie) bas = loin(p, v.pos) < 74 ? 1 : 0; }
+      let bas = 0; if (this.heure >= 0) { const u = this.heure - (h.i * .37) % 1.1; bas = u < 0 ? 0 : u < SALUT.tient ? 1 : 0; if (h.haie) bas = loin(p, v.pos) < 74 ? 1 : 0; }
       const tend = this.bras && h.i < PREMIER && !this.fini && (repos < (h.i * 5 % PREMIER + 1.5) / (PREMIER + 2)) && (h.chaud < .5 || (!!flamme && flamme.y < N0));
       v.cap = h.haie ? S : h.chaud > .5 && flamme ? Math.atan2(flamme.y - v.pos.y, flamme.x - v.pos.x) : h.chaud > .5 ? v.cap! : this.cap;
       if (h.bras) this.tendre(h, tend, dt);
-      h.salut += Math.max(-dt / (SALUT.fin - SALUT.haut), Math.min(dt / SALUT.bas, bas - h.salut));
-      if (h.salut > 0) { this.pose(v, 'salue', 'script'); v.animTime = bas ? SALUT.bas * h.salut : SALUT.fin - (SALUT.fin - SALUT.haut) * h.salut; }
+      if (bas && !h.salut && h.dort > SALUT.assoupi) h.salut = (SALUT.fin - SALUT.dort) / (SALUT.fin - SALUT.bas);
+      h.salut += Math.max(-dt / SALUT.releve, Math.min(dt / SALUT.plonge, bas - h.salut)); h.dort = v.anim === 'dort_debout' ? h.dort + dt : 0;
+      if (h.salut > 0) { this.pose(v, 'salue', 'script'); v.animTime = SALUT.fin - (SALUT.fin - SALUT.bas) * h.salut; }
       else if (tend) this.pose(v, 'tend', 'script', h.i * 1.1); else this.pose(v, 'dort_debout', 'dort', (h.i * 1.37) % 5);
     }
   }

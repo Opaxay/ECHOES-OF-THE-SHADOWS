@@ -152,13 +152,14 @@ export class Guet {
   private objets(noir: boolean) {
     const w = this.w, sac = JSON.stringify([w.player.bag, w.hand.item, w.hand.flights.length, w.hand.holding?.pose]), main = sac !== this.sac || !!w.hand.holding; this.sac = sac; const la = new Set<number>();
     for (const o of w.objects) {
-      la.add(o.uid); const vu = !noir && o.visible && this.cadre(o.pos.x, o.pos.y - o.pos.z, -4), m = this.choses.get(o.uid);
+      // ce que le corbeau vient de lâcher est peint par lui tant qu'il tombe : l'objet prend sa place à la fin, il ne surgit pas
+      const lache = w.crowBird.chute?.o === o, la0 = o.visible || lache; la.add(o.uid); const vu = !noir && la0 && this.cadre(o.pos.x, o.pos.y - o.pos.z, -4), m = this.choses.get(o.uid);
       // le même objet, remis à la même place par le lieu, ne surgit pas
       const meme = m ? undefined : [...this.choses].find(([uid, q]) => q.m === o.model && !w.object(uid) && Math.hypot(q.x - o.pos.x, q.y - o.pos.y) < 4); if (meme) this.choses.delete(meme[0]);
-      if (!m) { if (vu && !meme && this.neuf > 6 && !main && !w.lifts.has(o.uid)) this.dis('surgit', `objet ${o.model}`, '', 1, 'd\'un coup', o.pos.x, o.pos.y); }
+      if (!m) { if (vu && !meme && this.neuf > 6 && !main && !lache && !w.lifts.has(o.uid)) this.dis('surgit', `objet ${o.model}`, '', 1, 'd\'un coup', o.pos.x, o.pos.y); }
       else if (vu && m.vu) { const d = Math.hypot(o.pos.x - m.x, o.pos.y - m.y, o.pos.z - m.z); if (d > 6 && !main) this.dis('saute', `objet ${o.model}`, '', d, 'px', o.pos.x, o.pos.y); }
-      else if (o.visible !== m.la && !noir && this.cadre(o.pos.x, o.pos.y - o.pos.z, -12) && this.neuf > 6 && !main) this.dis(vu ? 'surgit' : 'efface', `objet ${o.model}`, '', 1, 'd\'un coup', o.pos.x, o.pos.y);
-      this.choses.set(o.uid, { ...o.pos, vu, m: o.model, la: o.visible });
+      else if (la0 !== m.la && !noir && this.cadre(o.pos.x, o.pos.y - o.pos.z, -12) && this.neuf > 6 && !main) this.dis(vu ? 'surgit' : 'efface', `objet ${o.model}`, '', 1, 'd\'un coup', o.pos.x, o.pos.y);
+      this.choses.set(o.uid, { ...o.pos, vu, m: o.model, la: la0 });
     }
     for (const [uid, m] of this.choses) if (!la.has(uid)) { if (m.vu && !noir && !main) this.dis('efface', `objet ${m.m}`, '', 1, 'd\'un coup', m.x, m.y); this.choses.delete(uid); }
   }

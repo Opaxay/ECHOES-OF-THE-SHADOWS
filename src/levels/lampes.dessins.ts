@@ -23,6 +23,11 @@ export function chargerPieces(): Promise<Pieces> | null {
   return (pieces ??= Promise.all((Object.keys(LAMPES_SPRITES) as Piece[]).map(async n => [n, await bande(n)] as const)).then(l => Object.fromEntries(l) as Pieces));
 }
 
+/** Ce qui dépasse d'une image dont les `n` px du bas sont cachés (`n` négatif : rien). */
+export function auDessus(f: Frame, n: number): Frame {
+  const h = Math.max(1, Math.min(f.surface.albedo.h, f.ay + 1 - n)), c = (p: Pixels): Pixels => ({ w: p.w, h, data: p.data.subarray(0, p.w * h * 4) }), { albedo, geo, mat } = f.surface; return { surface: { albedo: c(albedo), geo: c(geo), mat: c(mat) }, ax: f.ax, ay: f.ay };
+}
+
 const toile = (w: number, h: number): Pixels => ({ w, h, data: new Uint8ClampedArray(w * h * 4) });
 const vide = (w: number, h: number): Surface => ({ albedo: toile(w, h), geo: toile(w, h), mat: toile(w, h) });
 

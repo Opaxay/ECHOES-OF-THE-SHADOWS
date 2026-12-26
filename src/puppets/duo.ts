@@ -19,10 +19,14 @@ export interface Accord {
   depuis?: number;
   /** l'enfant se peint derrière l'homme */
   derriere?: boolean;
+  /** ... mais seulement à partir de cet instant de son geste : avant, on le hisse, et il est devant */
+  devant?: number;
   /** jour laissé entre eux, 0..255 */
   fil?: number;
   /** durée du rattrapage quand il n'était pas exactement à sa place */
   glisse?: number;
+  /** l'homme se retourne : l'enfant lui passe devant en trottant et reprend sa main de l'autre côté */
+  passe?: boolean;
 }
 const cote = (a: number, b: number) => (ea: number, eb: number) => a * ea + b * eb;
 
@@ -31,15 +35,19 @@ export const DUOS = {
   prend_main: { a: 'recoit_main', b: 'prend_main', ecart: cote(10, 11), sens: -1 },
   // il se relève sans lâcher la main, et l'enfant se met à côté de lui
   se_releve_main: { a: 'se_releve_main', b: 'debout_main', ecart: cote(5.6, 9.8), sens: 1, glisse: 1.3 },
-  debout_main: { a: 'debout_main', b: 'debout_main', ecart: cote(5.6, 9.8), sens: 1, glisse: 0.8 },
-  marche_main: { a: 'marche_main', b: 'marche_papa', ecart: cote(5.6, 9.8), sens: 1, pas: true, glisse: 0.8 },
+  debout_main: { a: 'debout_main', b: 'debout_main', ecart: cote(5.6, 9.8), sens: 1, glisse: 0.9, passe: true },
+  marche_main: { a: 'marche_main', b: 'marche_papa', ecart: cote(5.6, 9.8), sens: 1, pas: true, glisse: 0.9, passe: true },
   // au matin, un homme et un enfant, à bout de bras
   matin: { a: 'tient_la_main', b: 'tient_la_main', ecart: cote(10, 9.4), sens: -1, glisse: 0.6 },
   saute_au_cou: { a: 'recoit_saut', b: 'saute_au_cou', ecart: cote(4, 6), sens: -1, glisse: 0.5 },
-  epaules: { a: 'epaules', b: 'sur_epaules', ecart: cote(0, 0), sens: 1, derriere: true, fil: 150 },
-  epaules_marche: { a: 'epaules_marche', b: 'sur_epaules', ecart: cote(0, 0), sens: 1, depuis: 2.4, derriere: true, fil: 150 },
-  epaules_court: { a: 'epaules_court', b: 'sur_epaules', ecart: cote(0, 0), sens: 1, depuis: 2.4, derriere: true, fil: 150 },
-  pose_a_terre: { a: 'pose_a_terre', b: 'descend_epaules', ecart: cote(10, 0), sens: 1, derriere: true, fil: 150 },
+  // il se penche jusqu'à ce que les petites chaussures touchent, et seulement là, il ouvre les bras
+  repose_saut: { a: 'repose_saut', b: 'retombe_saut', ecart: cote(6, 9), sens: -1, glisse: 0.9 },
+  // à bout de bras au-dessus de la capuche, puis derrière elle : on ne le perd jamais de vue. `hisse` part des bras, `epaules` part du sol
+  hisse: { a: 'hisse', b: 'sur_epaules', ecart: cote(0, 0), sens: 1, derriere: true, devant: 1.2, fil: 235 },
+  epaules: { a: 'epaules', b: 'sur_epaules', ecart: cote(0, 0), sens: 1, derriere: true, devant: 1.2, fil: 235 },
+  epaules_marche: { a: 'epaules_marche', b: 'sur_epaules', ecart: cote(0, 0), sens: 1, depuis: 2.4, derriere: true, fil: 235 },
+  epaules_court: { a: 'epaules_court', b: 'sur_epaules', ecart: cote(0, 0), sens: 1, depuis: 2.4, derriere: true, fil: 235 },
+  pose_a_terre: { a: 'pose_a_terre', b: 'descend_epaules', ecart: cote(10, 0), sens: 1, derriere: true, fil: 235 },
   tourne_autour: { a: 'debout', b: 'tourne_autour', ecart: cote(0, 0), sens: 1 },
   // par terre, l'un devant l'autre : la tête n'a plus qu'à tomber
   assis: { a: 'assis', b: 's_assoit_contre', ecart: cote(4, 13), sens: -1, glisse: 0.9 },
@@ -51,5 +59,5 @@ export const DUOS = {
 export type Duo = keyof typeof DUOS;
 
 /** celui qu'on suit, et ce qui reste de l'écart au départ */
-export interface Lien2 { autre: Puppet; accord: Accord; mene: boolean; reste: number; t: number; /** de quel côté regardait celui qui mène */ face: 1 | -1 }
+export interface Lien2 { autre: Puppet; accord: Accord; mene: boolean; reste: number; t: number; /** le jour qu'il y avait entre eux au geste d'avant : il change en douceur */ fil: number; /** de quel côté regardait celui qui mène */ face: 1 | -1 }
 export type Points = Record<string, P>;

@@ -73,6 +73,8 @@ export class Jour {
     w.heroFade = this.pale = 0; post.fadeColor = encre; p.anim = null; p.frozen = false; this.active = false;
   }
 
+  /** Ce qu'il lui reste d'ombre au sol, 0..1 : elle s'en va avec lui, jamais après. */
+  get ombre() { return 1 - clamp((this.pale - FIN) / (1 - FIN), 0, 1); }
   /** Ce que l'image en montre. */
   get paleur(): Pick<DrawSprite, 'pale'> { return this.pale > .01 ? { pale: this.pale } : {}; }
 }

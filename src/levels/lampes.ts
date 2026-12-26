@@ -3,10 +3,12 @@
  * Vérité et solutions du lieu : docs/SPOILERS_HISTOIRE.md, épisode 3, lieu 3 ; docs/SOLUTIONS.md. Cotes : lampes.room.ts.
  * Celui de la loge : lampes.souffrant.ts. Ceux de la grille : lampes.gardiens.ts.
  */
-import type { DrawSprite, Frame, Light, MusicId, Rect, RoomDef, SfxId, Vec2 } from '../core/types';
+import type { CharFrame } from '../art/chars';
+import type { DrawSprite, Light, MusicId, Rect, RoomDef, SfxId, Vec2 } from '../core/types';
+import { ceinture } from '../world/ceinture';
 import { matchLadder } from '../world/shadowmatch';
 import type { Level, Script, World } from './api';
-import { chargerPieces, ETEIGNOIR, reflet, reflets, type Pieces } from './lampes.dessins';
+import { auDessus, chargerPieces, ETEIGNOIR, reflet, reflets, type Pieces } from './lampes.dessins';
 import { Gardiens } from './lampes.gardiens';
 import { COIN, GRAND_MUR, GRILLE, GRILLE_TORDUE, LAMPES, LAMPES_GEO as G, LAMPES_SPRITES as SPRITES, NEF } from './lampes.room';
 import { Souffrant } from './lampes.souffrant';
@@ -15,6 +17,8 @@ import { pendant } from './seuil.echos';
 const S = LAMPES.spawn, PAS = 1 / 60, N = G.nord;
 /** La nôtre, sur la banquette. Toute la largeur de l'allée est à portée : on ne peut pas passer devant sans pouvoir la prendre. */
 const NOTRE = { x: S.lanterne!.x, y: S.lanterne!.y, z: G.banquette.h }, PRISE = { x: NOTRE.x, y: S.devant!.y + 6, rx: 52 };
+/** Le bras levé, sa main droite se referme juste au-dessus d'elle (clip `saisit`). De là elle descend à sa hanche, image par image : `monte` et `descend` disent à quelle allure. */
+const PRES: Vec2 = { x: NOTRE.x - 1.7, y: N + 13 }, BRAS = { fps: 15, prise: 19, hanche: 2, porte: 6, monte: 1.6, descend: 1.35 };
 /** Quand la flamme remonte : durée, puis ce qu'on lui laisse avant de rendre la main ; et le silence d'après, s ou px. */
 const AUBE = { monte: 5, tient: 1.8, silence: 9, pas: 60 };
 /** L'échelle d'ombre : où on la cherche, ce qu'on demande, combien de temps il doit la regarder ; prise, et hauteur où l'on est dehors. */
@@ -24,7 +28,7 @@ const NOIR = { long: 9.5, court: 4.5 };
 const TROU: Vec2 = { x: G.passage.x1, y: G.passage.y1 - 2 }, LATTE: Vec2 = { x: S.coin!.x + 6, y: S.coin!.y + 30 };
 const borne = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)), loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
 
-interface Coeur { hero: { teleport(at: Vec2): void }; lamp: { power: number; take(): void }; chars?: { hero: Record<string, { frames: Frame[] }> } | null; did(id: 'lantern'): void }
+interface Coeur { hero: { teleport(at: Vec2): void; image: { clip: string; frame: number } }; lamp: { power: number; take(): void }; chars?: { hero: Record<string, { frames: CharFrame[] }> } | null; did(id: 'lantern'): void }
 
 export default function lampes(): Level {
   const salle: RoomDef = { ...LAMPES, solids: [...LAMPES.solids] };
@@ -44,8 +48,8 @@ export default function lampes(): Level {
   const tenir = () => { const p = w.player; occupe = p.frozen = true; p.vel.x = p.vel.y = 0; };
   const rendre = () => { const p = w.player; p.anim = null; p.animSpeed = 1; occupe = p.frozen = false; };
   const dansLoge = (q: Vec2) => q.y < N - 2 && q.x > G.loge.x0 && q.x < G.loge.x1;
-  function* aller(to: Vec2, vite = 52): Script {
-    const p = w.player, d = loin(p.pos, to), de = { ...p.pos }; if (d < 2) return; p.facing = Math.abs(to.x - de.x) > Math.abs(to.y - de.y) ? (to.x > de.x ? 'e' : 'w') : to.y > de.y ? 's' : 'n';
+  function* aller(to: Vec2, vite = 52, face?: 'n'): Script {
+    const p = w.player, d = loin(p.pos, to), de = { ...p.pos }; if (d < 2) return; p.facing = face ?? (Math.abs(to.x - de.x) > Math.abs(to.y - de.y) ? (to.x > de.x ? 'e' : 'w') : to.y > de.y ? 's' : 'n');
     p.anim = 'walk'; yield* pendant(d / vite, k => { p.pos.x = de.x + (to.x - de.x) * k; p.pos.y = de.y + (to.y - de.y) * k; }); p.anim = null;
   }
 
@@ -58,16 +62,31 @@ export default function lampes(): Level {
     if (banc.lampe) w.extraSprites.push(banc.lampe); w.extraSprites.push(banc.cone); w.lights.push(banc.tiede); w.hotspots.push({ id: 'lanterne', x: PRISE.x, y: PRISE.y - 10, r: 46, enabled: true, hint: true });
   }
   const devant = () => !!banc && !occupe && w.player.pos.y > N && Math.abs(w.player.pos.x - PRISE.x) < PRISE.rx;
+  /** L'image qu'il montre, et ce qu'il tient de la main droite : la chose la suit au pixel. `sous` : de combien elle pend sous ses doigts. */
+  const image = () => { const { clip, frame } = coeur().hero.image; return { clip, f: coeur().chars?.hero[clip]?.frames[frame] }; };
+  function suit(s: DrawSprite | null, sous: number) { const m = image().f?.hand, p = w.player.pos; if (!s || !m) return; s.x = p.x + m.x; s.z = m.z - sous; s.y = Math.max(p.y + m.y, s.z < NOTRE.z ? G.banquette.y1 + .5 : 0); }
+  /** Il lève le bras jusqu'à elle. */
+  function* tendre(): Script { const p = w.player; p.anim = 'saisit'; p.animSpeed = BRAS.monte; yield BRAS.prise / BRAS.fps / BRAS.monte; p.animSpeed = 0; }
+  /** Il ramène la main, et ce qu'elle tient. */
+  function* ramener(jusque: number, f: (k: number) => void): Script { const p = w.player; p.animSpeed = -BRAS.descend; yield* pendant((BRAS.prise - jusque) / BRAS.fps / BRAS.descend, f); p.animSpeed = 0; }
   /** Rien ne presse. Elle est là, elle est tiède, et mille autres la regardent se rallumer. */
   function* reprendre(): Script {
-    const p = w.player, b = banc!; banc = null; tenir(); coeur().did('lantern'); p.hasHelmet = false; w.hotspots.find(h => h.id === 'lanterne')!.enabled = false; w.camera.focus = { ...GRAND_MUR };
-    if (p.helmet) { p.helmet = false; yield .7; } yield* aller(S.devant!); p.facing = 'n'; w.audio.hush?.({ depth: 1, fade: 1.2, keep: ['corps', 'lantern_take', 'lantern_light', 'lamp_tick'] }); yield 1;
-    p.anim = 'pick'; yield .3; son('item_put', NOTRE, .35, 1.7); const z = b.cone.z!; yield* pendant(.45, k => { b.cone.z = z + 9 * Math.sin(k * Math.PI * .7); b.cone.x = NOTRE.x + 13 * k; }); b.cone.z = NOTRE.z; son('item_put', NOTRE, .25, 1.9); yield .55;
-    p.anim = 'take_l'; son('lantern_take', p.pos, .8); yield .2; oter(b.lampe); w.lights.splice(w.lights.indexOf(b.tiede), 1);
-    aube = 0; w.lantern.carried = p.hasLantern = w.lantern.lit = true; w.flags.lampes_notre = 1; yield .25; p.anim = 'idle_l'; yield .8; son('lantern_light', p.pos, .5); p.anim = 'look_up_l';
+    const p = w.player, b = banc!, { cone, lampe, tiede } = b; banc = null; tenir(); coeur().did('lantern'); p.hasHelmet = false; w.hotspots.find(h => h.id === 'lanterne')!.enabled = false; w.camera.focus = { ...GRAND_MUR };
+    if (p.helmet) { p.helmet = false; yield .7; } yield* aller(PRES); p.facing = 'n'; w.audio.hush?.({ depth: 1, fade: 1.2, keep: ['corps', 'lantern_take', 'lantern_light', 'lamp_tick'] }); yield .6;
+    // l'éteignoir d'abord : il le soulève, et le laisse à ses pieds
+    yield* tendre(); son('item_put', NOTRE, .35, 1.7); yield .12;
+    const feu = coeur().chars?.hero.lantern_lit?.frames, chaud = tiede.intensity; let air = 0;
+    yield* ramener(BRAS.hanche, k => { suit(cone, 7 - 2 * Math.min(1, k * 3)); if (k > .3) braise(); });
+    p.anim = 'place'; p.animSpeed = 1; yield* pendant(1 / 3, () => { suit(cone, 5 - 2 * Math.min(1, cone.z! < 8 ? 1 : 0)); braise(); }); Object.assign(cone, { x: PRES.x + 2.4, y: G.banquette.y1 + 1, z: 0 }); son('item_put', NOTRE, .25, 1.9); yield* pendant(.4, braise);
+    // puis elle
+    yield* tendre(); son('lantern_take', p.pos, .8); yield* pendant(.12, braise);
+    yield* ramener(BRAS.porte, k => { suit(lampe, 12 - 1.5 * k); braise(); if (lampe) Object.assign(tiede.pos, { x: lampe.x, y: lampe.y + 2, z: lampe.z! + 6 }); });
+    aube = 0; w.lantern.carried = p.hasLantern = w.lantern.lit = true; w.flags.lampes_notre = 1; p.anim = 'take_l'; p.animSpeed = 21; yield 0; /* le geste est déjà fait : on n'en prend que la fin, où il l'écarte de lui */ p.animSpeed = 1; oter(lampe); yield .5; yield* aller(S.devant!, 34, 'n'); p.anim = 'idle_l'; yield .3; son('lantern_light', p.pos, .5); p.anim = 'look_up_l';
     // la lumière gagne le mur de proche en proche ; chaque rangée qu'elle atteint répond
-    let n = 0; yield* pendant(AUBE.monte, k => { aube = .02 + .98 * k * k * (3 - 2 * k); if (k * 26 > n) { n++; const r = 24 + 200 * k; claquer(NOTRE.x + (n % 2 ? r : -r) * (.7 + .3 * Math.sin(n * 2.4)), 60, .25 + .55 * k * (1 - .4 * k)); } }); aube = 1;
+    let n = 0; const reste = tiede.intensity; yield* pendant(AUBE.monte, k => { aube = .02 + .98 * k * k * (3 - 2 * k); tiede.intensity = reste * Math.max(0, 1 - k * 2.5); if (k * 26 > n) { n++; const r = 24 + 200 * k; claquer(NOTRE.x + (n % 2 ? r : -r) * (.7 + .3 * Math.sin(n * 2.4)), 60, .25 + .55 * k * (1 - .4 * k)); } }); aube = 1; w.lights = w.lights.filter(l => l !== tiede);
     yield AUBE.tient; rendre(); apres = { x: p.pos.x, t: 0 }; w.checkpoint('lueur');
+    /** elle respire de nouveau : une petite flamme lui revient */
+    function braise() { air += PAS; tiede.intensity = chaud + .16 * Math.min(1, air / .8); if (lampe && feu) lampe.frame = feu[Math.floor(air * 8) % feu.length]!; }
   }
   /** La main est rendue ; le silence reste tant qu'il ne s'en va pas. */
   function contempler(dt: number) { const a = apres!; a.t += dt; if (Math.abs(w.player.pos.x - a.x) < AUBE.pas && a.t < AUBE.silence) return; apres = null; w.camera.focus = null; w.audio.hush?.(null, 5); jouer('lampes', 6); }
@@ -89,10 +108,13 @@ export default function lampes(): Level {
     if (q.repos >= 1 && !occupe) w.run(endormir());
     const l = w.lantern.carried ? p.pos : w.lantern.pos; if (w.flags.lampes_notre && dansLoge(l) && dansLoge(p.pos) && loin(p.pos, { x: G.grille.manque, y: N }) > 90) rang!.barrer();
   }
-  /** On passe par le haut. Il nous regarde faire ; il ne peut rien faire d'autre. */
+  /** On passe par le haut : il se ramasse sur le rebord, puis se laisse glisser derrière, qui le cache à mesure. L'autre nous regarde faire ; il ne peut rien faire d'autre. */
   function* monter(): Script {
-    const p = w.player; tenir(); w.flags.souffrant = -1; w.weigh(-.3); p.anim = 'climb'; const z = p.z, y = p.pos.y; yield* pendant(.4, k => { p.z = z + 10 * k; p.pos.y = y - 2 * k; }); p.visible = false; son('cape', p.pos, .6); w.burst('dust', { x: p.pos.x, y: G.loge.n + 6, z: p.z }, 5); yield 4;
-    yield* w.fade(1, 1.6); w.sketch('chaise_vide'); yield .7; p.anim = null; yield* passer();
+    const p = w.player, z = p.z, y = p.pos.y, bord = G.trappe.z0; tenir(); w.flags.souffrant = -1; p.facing = 'n'; p.anim = 'kneel'; yield* pendant(.95, k => { const u = Math.min(1, k * 1.6); p.z = z + (bord - z) * u; p.pos.y = y + (G.loge.n + 1 - y) * u; });
+    w.weigh(-.3); son('cape', p.pos, .6); w.burst('dust', { x: p.pos.x, y: G.loge.n + 6, z: bord }, 5); const { clip, f } = image(), corps: DrawSprite[] = f ? [{ frame: f, x: p.pos.x, y: p.pos.y, mute: true }] : [], cloche = f && ceinture('n', clip, f, 0, p.pos.x, p.pos.y, 0); if (cloche) corps.push(cloche);
+    p.visible = false; const la: DrawSprite[] = corps.map(s => ({ ...s })), haut = corps.map(s => s.z ?? 0); w.extraSprites.push(...la);
+    yield* pendant(.6, k => { la.forEach((s, i) => { s.z = Math.round(bord + haut[i]! - 34 * k * k); s.frame = auDessus(corps[i]!.frame, bord - s.z); s.tint = [1 - .6 * k, 1 - .6 * k, 1 - .5 * k]; }); }); la.forEach(oter); yield 3;
+    yield* w.fade(1, 1.6); w.sketch('chaise_vide'); yield .7; rendre(); occupe = p.frozen = true; yield* passer();
   }
   /** Personne n'est plus là pour croire à l'échelle. On n'a plus de lampe que la nôtre, si on l'a. */
   function* endormir(): Script {
@@ -121,8 +143,8 @@ export default function lampes(): Level {
   }
   /** On sort de sous le lit à genoux. La lanterne vient ensuite, froide ; quelqu'un l'a poussée. On peut la saisir au vol. */
   function* sortirDessous(): Script {
-    const p = w.player, l = w.lantern, a = { x: TROU.x - 14, y: TROU.y - 8, z: 0 }, b = { x: TROU.x + 18, y: TROU.y + 5 }; placer({ x: TROU.x + 36, y: TROU.y + 12 }); p.facing = 'e'; p.anim = 'kneel'; p.animSpeed = 0; p.hasLantern = l.lit = l.carried = false; l.pos = { ...a }; w.run(w.fade(0, 2)); yield 1.7;
-    p.animSpeed = 1; p.anim = 'rise'; yield 1.1; p.anim = null; yield .7; p.facing = 'w'; son('beam', TROU, .22, 1.5); rendre();
+    const p = w.player, l = w.lantern, a = { x: TROU.x - 14, y: TROU.y - 8, z: 0 }, b = { x: TROU.x + 18, y: TROU.y + 5 }; placer({ x: TROU.x + 36, y: TROU.y + 12 }); p.facing = 'e'; p.anim = 'rise'; p.animSpeed = 0; p.hasLantern = l.lit = l.carried = false; l.pos = { ...a }; w.run(w.fade(0, 2)); yield 1.7;
+    p.animSpeed = 1; yield 1.15; p.anim = null; yield .7; p.facing = 'w'; son('beam', TROU, .22, 1.5); rendre();
     // un appui venu trop tôt compte : elle arrive dans la main
     let voulu = false; const guette = (k: number) => { if (l.carried) return; voulu ||= w.input.pressed('lantern'); const u = k * (2 - k); l.pos = { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: 0 }; if (voulu && loin(l.pos, p.pos) < 32) coeur().lamp.take(); };
     yield* pendant(.5, () => { guette(0); }); if (!l.carried) son('lantern_put', b, .6); yield* pendant(.8, guette);
@@ -130,7 +152,7 @@ export default function lampes(): Level {
   /** Le dernier plan. */
   function* miroir(): Script {
     const p = w.player, l = w.lantern; final = true; tenir(); w.hotspots.find(h => h.id === 'flaque')!.enabled = false; w.camera.focus = { x: COIN.x + COIN.w / 2, y: COIN.y + COIN.h / 2 };
-    if (l.carried) { yield* aller({ x: S.miroir!.x - 14, y: S.miroir!.y + 3 }); p.facing = 's'; p.anim = 'put_l'; yield .32; son('lantern_put', p.pos, .8); l.carried = p.hasLantern = false; l.pos = { x: S.miroir!.x - 26, y: S.miroir!.y + 9, z: 0 }; yield .5; }
+    if (l.carried) { yield* aller({ x: S.miroir!.x - 14, y: S.miroir!.y + 3 }); p.facing = 's'; yield .3; p.anim = 'put_l'; yield .15; /* là où sa main la lâche */ l.carried = p.hasLantern = false; l.pos = { x: p.pos.x - 6.5, y: p.pos.y + 3.8, z: 0 }; son('lantern_put', p.pos, .8); yield .35; }
     yield* aller(S.miroir!, 34); p.facing = 's'; yield 1.1; w.audio.hush?.({ depth: 1, fade: 1.6, keep: ['corps', 'item_put', 'helm_on', 'crow_wings'] });
     p.anim = 'helm_on'; yield .18; son('helm_on', p.pos, .6); const r = reflet(G.flaque.x, S.miroir!.y + 25); w.extraSprites.push(r); w.run(pendant(1.4, k => { r.alpha = .92 * k; })); w.run((function* (): Script { while (coin) { r.frame = reflets[Math.floor(t * 4) % reflets.length]!; yield 0; } })()); w.ripple(G.flaque, .5);
     yield .18; p.anim = 'idle_c'; yield 2.4; rang?.incliner(); yield 2.4;

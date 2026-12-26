@@ -10,7 +10,7 @@ import type { Level, Script, World } from './api';
 import { Foule } from './foule';
 import { sortirAvecElle } from './oubli';
 import { pendant } from './seuil.echos';
-import { BASCULE, CAGE, COQS, GIROUETTE, OMBRES, etendue, fentes, fil } from './toits.dessins';
+import { CAGE, COQS, COUCHE, GIROUETTE, OMBRES, etendue, fentes, fil, penchee } from './toits.dessins';
 import { echo } from './toits.echos';
 import { BAIES, CORDES, PLAN, TOITS, VOLETS, basCamera, bord, type Baie, type Corde } from './toits.room';
 import { Volets } from './toits.volets';
@@ -26,7 +26,7 @@ const PRESQUE = .34;
 /** Rythme d'une rue qui se laisse convaincre, s : elle nous perd, elle y croit ; et le temps d'un pas de côté qu'elle nous pardonne. Caché, on doit la voir venir tout de suite : une attente muette passe pour un refus. */
 const RUE = { cherche: .35, croit: .8, pardon: .45 };
 /** Une échelle ne tient que posée en bas ET appuyée en haut. Sous la première corde rien ne la porte : elle tombe. Sous la dernière elle s'arrête bien avant le bout scié : elle bascule. Chute en px/s², balancement puis bascule en s, puis s avant que la rue s'y laisse reprendre. */
-const CHUTE = { g: 260, hesite: .75, bascule: .5, repos: 3.6 };
+const CHUTE = { g: 260, hesite: .75, bascule: .58, repos: 3.6 };
 /** Part de l'échelle que notre lanterne peut manger sur le drap avant que personne n'y croie plus. */
 const RONGE = .12;
 /** Le tas de bûches, sous le bout de la coursive : là où la main le touche. */
@@ -65,14 +65,14 @@ export default function toits(): Level {
     if (ou >= 0) return; poserEcran(i); const T = TENDU[i]!, pendu = hang(T, TRAME); toile = pendu; w.extraSprites.push(pendu); if (vite) return;
     // il le lance par-dessus la corde, le tissu se déroule, l'ourlet rebondit
     const p = w.player, s: DrawSprite = { ...pendu, z: 0 }; w.extraSprites.pop(); w.extraSprites.push(toile = s); p.facing = p.pos.y > T.y ? 'n' : 's'; (w as unknown as Coeur).hero.play(p.facing === 'n' ? 'knock' : 'raise', .4);
-    son('sheet_on', milieu(i)); son('rope', { x: T.x0, y: T.y }, .5); const vues = etoffe.jete(); w.run(pendant(TEND, k => { if (toile === s) Object.assign(s, k < 1 ? { frame: Toiles.vue(vues, k * TEND) } : pendu); }));
+    son('sheet_on', milieu(i)); son('rope', { x: T.x0, y: T.y }, .5); const vues = etoffe.jete(); s.alpha = 0; w.run(pendant(TEND, k => { if (toile === s) Object.assign(s, k < 1 ? { frame: Toiles.vue(vues, k * TEND) } : pendu, { alpha: borne(k * TEND / .1, 0, 1) }); }));
   }
   /** Il prend l'ourlet et tire : les pinces cèdent l'une après l'autre, le drap tombe, il le ramène dans ses bras. */
   function* decrocher(): Script {
     const i = ou, T = TENDU[i]!, m = milieu(i), p = w.player, cote = p.pos.y > T.y ? 1 : -1, main = MAINS.filter(q => q.cote === cote).sort((a, b) => Math.abs(T.x0 + a.x - p.pos.x) - Math.abs(T.x0 + b.x - p.pos.x))[0]!, vues = etoffe.decroche(main);
     occupe = p.frozen = true; p.vel.x = p.vel.y = 0; p.facing = cote > 0 ? 'n' : 's'; p.animSpeed = 1.6; yield* aPortee(w, T.x0 + main.x, T.y + cote * 11, 'pick', .21); p.animSpeed = 1;
     const s: DrawSprite = { frame: vues[0]!, x: T.x0, y: T.y, z: 0, cloth: true }; w.extraSprites = w.extraSprites.filter(d => d !== toile); w.extraSprites.push(s); toile = null;
-    douter(); ou = -1; haut = false; w.flags.toits_drap = 0; salle.solids.splice(salle.solids.indexOf(mur!), 1); son('sheet_off', m);
+    if (i > 0) { w.setBelief('rue', 0, montants(i - 1)); w.setBelief('rue_vide', 0, montants(i - 1), false, { vide: true }); } douter(); ou = -1; haut = false; w.flags.toits_drap = 0; salle.solids.splice(salle.solids.indexOf(mur!), 1); son('sheet_off', m);
     w.run((function* (): Script { yield .32; w.setScreen('drap', null); for (const x of [-24, 0, 24]) w.burst('dust', { x: m.x + x, y: m.y, z: 40 }, 3); if (!decouvert) { decouvert = true; w.run(decouvrir()); } yield .1; p.anim = 'push_rotate'; son('crumple', { x: T.x0 + main.x, y: T.y }, .4); })());
     yield* pendant(TOMBE, k => { s.frame = Toiles.vue(vues, k * TOMBE); });
     const b = p.bag, poche = b[p.slot] === null ? p.slot : b.indexOf(null); if (poche >= 0) { b[poche] = 'drap'; p.slot = poche; } else w.addObject('drap', { x: m.x, y: m.y + 14, z: 0 });
@@ -121,9 +121,14 @@ export default function toits(): Level {
   const duree = (i: number) => (i === 0 ? Math.sqrt(2 * CORDES[0]!.pied / CHUTE.g) : CHUTE.hesite + CHUTE.bascule);
   /** Place de l'ombre `s` secondes après qu'elle a pris du poids ; faux quand elle n'est plus qu'une ombre. */
   function tombe(o: DrawSprite, i: number, s: number): boolean {
-    const d = duree(i); if (s > d + .6) { o.alpha = 0; return false; } o.alpha = borne((d + .6 - s) / .4, 0, 1); if (i === 0) { o.z = Math.max(0, OMBRES[0]!.z! - Math.round(CHUTE.g * s * s / 2)); return true; }
-    const k = (s - CHUTE.hesite) / CHUTE.bascule; if (k <= 0) { o.x += Math.round((s > .3 ? 1.5 : 1) * Math.sin(s * 17)); return true; } o.frame = BASCULE[Math.min(BASCULE.length - 1, Math.floor(k * k * BASCULE.length))]!; return true;
+    const d = duree(i), u = s - d, saute = u < 0 ? 0 : u < .24 ? arc(u / .24) : u < .38 ? .3 * arc((u - .24) / .14) : 0; if (u > .8) { o.alpha = 0; return false; } o.alpha = borne((.8 - u) / .4, 0, 1);
+    if (i === 0) { o.z = u < 0 ? OMBRES[0]!.z! - Math.round(CHUTE.g * s * s / 2) : Math.floor(5 * saute); return true; }
+    // elle frémit, se soulève sur un montant, retombe d'aplomb, puis part pour de bon ; couchée, elle rebondit
+    const h = CHUTE.hesite, k = (s - h) / CHUTE.bascule; if (s < .3) { o.x += Math.round(Math.sin(s * 21)); return true; }
+    const cran = Math.round(COUCHE * (k < 0 ? .06 * arc((s - .3) / (h - .3)) : k < 1 ? k ** 2.4 : 1 - .11 * saute)); if (cran > 0) o.frame = penchee(cran); return true;
   }
+  /** Un petit saut, de 0 à 0. */
+  const arc = (k: number) => 4 * k * (1 - k);
   /** Ce qu'on en entend, au passage de `s0` à `s1` secondes : le bois du dessus qui n'a rien reçu, puis le choc. */
   function lacher(s0: number, s1: number) {
     const i = ou - 1, c = CORDES[i]!, at = { x: c.axe, y: c.y }, d = duree(i), a = (v: number) => s0 <= v && s1 > v; if (i === 2 && a(.12)) { son('belief_rise', at, .4, 1.1); w.burst('dust', { x: c.axe, y: c.y, z: P.scie - 2 }, 5); }
@@ -146,10 +151,10 @@ export default function toits(): Level {
     // il la touche : du bout du pied, ou en insistant
     if (c && !cru && !occupe && !w.inEcho && contre(c)) { const n = w.input.move.y < -.3; if (pousse === 0 || (n && pousse > .9)) { toucher(); pousse = .01; } pousse += n ? dt : pousse < .5 ? dt : 0; } else pousse = 0;
     if (rects) w.setBelief('rue', cru || lache > 0 ? 0 : ombre ? .2 + .5 * foi : ronge && !vu ? .34 : 0, rects, false, { trouble: 1 - foi, ...(ronge ? { pale: { u: borne((l!.x - rects.x) / rects.w, 0, 1), k: Math.max(.5, l!.k) } } : {}) });
-    const s = CHUTE.repos - lache + dt; if (lache > 0) lacher(s - dt, s); frisson = Math.max(0, frisson - dt * 1.7); tire = Math.max(0, tire - dt * 2.4); if (toile) toile.x = TENDU[ou]!.x0 + Math.round(1.6 * tire * Math.sin(t * 46));
+    const s = CHUTE.repos - lache + dt; if (rects) w.setBelief('rue_vide', lache > 0 && s < duree(ou - 1) + .5 ? 1 : 0, { x: rects.x - 3, y: rects.y, w: rects.w + 6, h: rects.h + 3 }, false, { vide: true }); if (lache > 0) lacher(s - dt, s); frisson = Math.max(0, frisson - dt * 1.7); tire = Math.max(0, tire - dt * 2.4); if (toile) toile.x = TENDU[ou]!.x0 + Math.round(1.6 * tire * Math.sin(t * 46));
     ombres.forEach((o, i) => {
       const a = OMBRES[i]!; o.frame = a.frame; o.x = a.x; o.z = a.z!; if (i === ou - 1 && lache > 0 && tombe(o, i, s)) return;
-      const vise = i === ou - 1 ? (cru ? 1 : foi * .7) : 0; o.alpha! += borne(vise - o.alpha!, -dt * 4, dt * 2.5); if (i !== ou - 1 || frisson <= 0) return; o.x += Math.round(1.4 * frisson * Math.sin(t * 40)); o.alpha = Math.max(o.alpha!, .6 * frisson);
+      const touche = i === ou - 1 ? frisson : 0, vise = i === ou - 1 ? Math.max(cru ? 1 : foi * .7, .75 * touche) : 0; o.alpha! += borne(vise - o.alpha!, -dt * 4, dt * (touche > 0 ? 9 : 2.5)); o.x += Math.round(1.4 * touche * Math.sin(t * 40));
     });
     lache = Math.max(0, lache - dt);
     // on entend qu'ils nous regardent, et surtout qu'ils ne nous regardent plus
@@ -164,7 +169,8 @@ export default function toits(): Level {
   // ───── les portes ─────
   function* frapper(i: number): Script {
     const p = w.player, d = P.portes[i]!, x = (d.x0 + d.x1) / 2, y = P.ruelle.y, x0 = p.pos.x, y0 = p.pos.y, dx = borne(x0, x - 8, x + 8) - x0, dy = Math.min(0, y + 14 - y0); occupe = true; p.frozen = true; p.facing = 'n';
-    yield* aPortee(w, x0 + dx, y0 + dy, 'knock', .13); son('knock', { x, y }, 1, i ? .92 : .86); yield .26; p.anim = null; yield 0; p.anim = 'knock'; yield .2; son('knock', { x, y }, .9, i ? .9 : .84); yield .34; p.anim = null; p.frozen = false; occupe = false;
+    const coup = (g: number, r: number) => { son('knock', { x, y }, g, r); w.burst('dust', { x: p.pos.x - 9, y: y + 2, z: 25 }, 3); }; // de dos, le poing se devine : la poussière du bois dit où il tombe
+    yield* aPortee(w, x0 + dx, y0 + dy, 'knock', .13); coup(1, i ? .92 : .86); yield .26; p.anim = null; yield 0; p.anim = 'knock'; yield .2; coup(.9, i ? .9 : .84); yield .34; p.anim = null; p.frozen = false; occupe = false;
     if (allumee[i]) { yield .5; retour[i] = 26; son('blow_out', { x: P.volets[i]!.x0 + 12, y }, .7); yield .1; yield* pendant(.3, k => { allumee[i] = 1 - k; }); } if (decouvert) effrayer({ x, y });
   }
 
@@ -172,12 +178,13 @@ export default function toits(): Level {
   /** Le plancher où il se tient : la coursive suit le soleil, et ses paliers s'avancent. On le retaille sous ses pas.
    * Hors de la coursive il ne peut être que sur un palier, ou encore sur l'échelle, 2 px devant lui : le palier doit l'attendre là aussi. */
   function plancher() {
-    const p = w.player, b = bord(p.pos.y), palier = p.z < HAUT - 1 ? (ou > 0 ? CORDES[ou - 1] : undefined) : P.paliers.map(i => CORDES[i]!).find(c => p.pos.y > c.y - P.palier - .5 && p.pos.y < c.y + (p.pos.x < b - 2 ? 4 : .5)), dessus = !!palier && (p.z < HAUT - 1 || p.pos.x < b + p.radius), x0 = palier ? palier.axe - P.palier : b;
-    w.setPlatform('coursive', true, dessus ? { x: x0, y: palier.y - P.palier, w: b + P.coursive.large - x0, h: P.palier } : { x: x0, y: P.coursive.y0 + 4, w: b + P.coursive.large - x0, h: P.coursive.y1 - P.coursive.y0 - 8 }, HAUT);
+    // en sortant il passe la porte : le mur du fond ne le repousse plus
+    const p = w.player, haut0 = P.coursive.y0 + (parti ? -20 : 4), b = bord(p.pos.y), palier = p.z < HAUT - 1 ? (ou > 0 ? CORDES[ou - 1] : undefined) : P.paliers.map(i => CORDES[i]!).find(c => p.pos.y > c.y - P.palier - .5 && p.pos.y < c.y + (p.pos.x < b - 2 ? 4 : .5)), dessus = !!palier && (p.z < HAUT - 1 || p.pos.x < b + p.radius), x0 = palier ? palier.axe - P.palier : b;
+    w.setPlatform('coursive', true, dessus ? { x: x0, y: palier.y - P.palier, w: b + P.coursive.large - x0, h: P.palier } : { x: x0, y: haut0, w: b + P.coursive.large - x0, h: P.coursive.y1 - 4 - haut0 }, HAUT);
     // on ne redescend que par où l'on est monté
     const c = CORDES[1]!; w.setLadder('bout', cru && ou === 2 && Math.abs(p.pos.y - c.y) < 24, { x: c.axe - 9, y: P.scie, w: 18, h: HAUT - P.scie }, 'bout1');
   }
-  function sortir() { parti = occupe = true; w.unload(true); w.run(sortirAvecElle(w, () => w.goto('cour', 'start'))); }
+  function sortir() { parti = occupe = true; w.unload(true); w.run(sortirAvecElle(w, () => w.goto('cour', 'start'), undefined, (P.tour.porte.x0 + P.tour.porte.x1) / 2)); }
 
   // ───── ce que le vent remue ─────
   function vent(dt: number) {
@@ -193,7 +200,7 @@ export default function toits(): Level {
   return {
     id: 'toits', room: salle,
     echoes: [echo({
-      nuit(k) { nuit = Math.max(nuit, k); }, lampe(i, k) { allumee[i] = k; },
+      nuit(k) { nuit = Math.max(nuit, k); }, lampe(i, k, monte) { allumee[i] = monte ? Math.max(allumee[i]!, k) : k; },
       rendre() { const n0 = nuit, l0 = [...allumee]; w.run(pendant(1.2, k => { nuit = n0 * (1 - k); })); w.run((function* (): Script { yield 3; yield* pendant(1.4, k => { l0.forEach((v, i) => { if (!retour[i]) allumee[i] = Math.max(v, k); }); }); })()); },
     })],
     init(monde, point) {
