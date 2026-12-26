@@ -102,7 +102,7 @@ const dot2 = (a: V, b: V) => a[0] * b[0] + a[1] * b[1];
 
 /** Repère de la cloche : l'origine est au milieu de sa bouche. Elle est tenue haut, pour que la lèvre se détache des épaules. */
 export const bellBone = (r: VRig, b: V, bz = 0): Bone => { const q = child({ ...r.root, o: add(r.neck, [0, 0, bz]) }, [0, 0, 0], b[2] * deg, b[0] * deg, b[1] * deg); return { ...q, o: at(q, [0, 0, -1.5]) }; };
-const PROFILE: [number, number][] = [[11.2, 1.6], [12.7, 0], [12.9, 1.1], [12.1, 2.8], [11, 4.8], [10, 7.4], [9.2, 10.4], [8.7, 13.4], [8.4, 16], [7.7, 18.2], [5.8, 19.7], [3, 20.3], [0, 20.4]];
+export const PROFILE: [number, number][] = [[11.2, 1.6], [12.7, 0], [12.9, 1.1], [12.1, 2.8], [11, 4.8], [10, 7.4], [9.2, 10.4], [8.7, 13.4], [8.4, 16], [7.7, 18.2], [5.8, 19.7], [3, 20.3], [0, 20.4]];
 export function bell(m: Mesh, b: Bone, K: Peau) {
   m.lathe(b, PROFILE, K.cloche, { seg: 30, warp: (a, i, p) => { const k = 1 + (noise(a * 1.3, i * .4, 8) - .5) * .05 - .07 * Math.max(0, Math.cos(a - 2.2)) ** 8 * (i > 5 && i < 9 ? 1 : 0); return [p[0] * k, p[1] * k, p[2]]; } });
   m.lathe(b, [[11.5, .9], [9.2, 5], [7.4, 11], [5, 16], [0, 18]], M.creux, { seg: 20 });

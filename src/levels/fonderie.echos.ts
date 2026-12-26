@@ -1,12 +1,13 @@
 /**
  * UNE VEILLÉE, la seule entière du jeu (docs/SPOILERS_HISTOIRE.md, §3, §4 et épisode 3, lieu 2). Cinq gestes, dans l'ordre, une fois chacun.
+ * Derrière l'éteigneur, un garçon refait tout avec sa petite cloche, chaque fois un temps trop tard. On ne le regarde pas ; à la fin, son maître se retourne.
  * C'est le modèle de la fin : la place de la lampe est celle de FONDERIE_GEO.adieu, et le tas est un vrai tas, éclairé par une vraie lumière.
  */
 import type { DrawSprite, Frame, Light, MusicId, Puppet, SfxId, Silence } from '../core/types';
-import { CONTACT, PUPPET_ANIMS } from '../puppets/index';
+import { CONTACT, petit, PUPPET_ANIMS } from '../puppets/index';
 import type { EchoScene, Script } from './api';
 import { FONDERIE_GEO as G } from './fonderie.room';
-import { joue, pendant } from './seuil.echos';
+import { joue, pendant, va } from './seuil.echos';
 
 /** Ce que le souvenir emprunte au lieu. */
 export interface Regie {
@@ -17,9 +18,11 @@ export interface Regie {
 }
 const T = G.adieu.tas, L = G.adieu.lampe, MUR = G.wallY;
 /** Au mur, de gauche à droite. Entre le mort et l'éteigneur il reste une place : celle d'où part la lampe. */
-const X = { sonneur: 145, frappeur: 179, poseuse: 214, mort: 247, eteigneur: L.x + CONTACT.flamme, leveur: 366 };
+const X = { sonneur: 145, frappeur: 179, poseuse: 214, mort: 247, eteigneur: L.x + CONTACT.flamme, petit: 362, leveur: 396 };
 /** La flamme portée, à hauteur de main ; posée ; où elle attend, contre le tas. */
 const MAIN = 15, POSEE = 10, DEPART = { x: T.x + 13, y: T.y + 7 };
+/** Le geste de celle qui pose : elle fait elle-même son chemin. */
+const POSE = PUPPET_ANIMS.voisin.pose_affaires!;
 type Chars = { chars: { hero: Record<string, { frames: Frame[]; fps: number }> } | null };
 
 /** Un geste jusqu'au bout ; `f` à chacun de ses contacts. */
@@ -42,13 +45,16 @@ export function veillee(r: Regie): EchoScene {
       const flamme = (k: number) => { feu.intensity = 1.15 * k; if (corps) corps.alpha = Math.min(1, k * 3); };
       let feux = 1; const baisser = (k: number) => { r.feux(feux = k); }; r.musique('echo', 1.2); w.camera.focus = { x: 262, y: 168 }; if (p.pos.y > 150 && !p.frozen) p.facing = 'n';
       try {
-        const sonneur = qui('sonneur', 'voisin', X.sonneur, 16, 1), frappeur = qui('frappeur', 'voisin', X.frappeur, 11, 1), poseuse = qui('poseuse', 'voisin', X.poseuse, 10, 1), leveur = qui('leveur', 'voisin', X.leveur, 13, -1), noir = qui('eteigneur', 'eteigneur', X.eteigneur, 0, -1);
-        const gens = [sonneur, frappeur, poseuse, leveur], tous = [...gens, noir]; gens.forEach((q, i) => { attendre(q); q.animTime = i * 1.7; }); mettre(DEPART.x, DEPART.y, 0);
-        w.audio.loop('veillee', 'crowd', { x: 250, y: MUR, gain: .3 }); yield* pendant(1.5, k => { for (const q of tous) q.alpha = k; baisser(1 - .86 * k); flamme(k); }); yield 1.2;
-        // poser : la dernière chose qui manquait au tas
-        yield* geste(poseuse, 'pose_affaires', 'pose', () => { w.audio.sfx('item_put', { ...T, of: 'panier', on: 'stone', gain: .8 }); }); attendre(poseuse); yield .7;
+        const sonneur = qui('sonneur', 'voisin', X.sonneur, 16, 1), frappeur = qui('frappeur', 'voisin', X.frappeur, 11, 1), poseuse = qui('poseuse', 'voisin', X.poseuse - POSE.avance!(POSE.duree), 10, 1), leveur = qui('leveur', 'voisin', X.leveur, 13, -1), noir = qui('eteigneur', 'eteigneur', X.eteigneur, 0, -1);
+        const lui = w.puppet('veillee_petit', { kind: 'garcon', x: X.petit, facing: -1, anim: 'tient_cloche', screenId: 'mur_veillee', alpha: 0, ...petit(2, 'mains') });
+        /** il refait le geste, `tard` secondes après l'avoir vu ; `son` à chacun de ses petits contacts */
+        const refait = (tard: number, anim: string, evt: string, f: () => void, apres?: string) => { w.run((function* (): Script { yield tard; yield* geste(lui, anim, evt, f); if (apres) joue(lui, apres); })()); };
+        const gens = [sonneur, frappeur, poseuse, leveur], tous = [...gens, noir, lui]; gens.forEach((q, i) => { attendre(q); q.animTime = i * 1.7; }); joue(poseuse, 'pose_affaires'); mettre(DEPART.x, DEPART.y, 0);
+        w.audio.loop('veillee', 'crowd', { x: 250, y: MUR, gain: .3 }); yield* pendant(1.5, k => { for (const q of tous) q.alpha = k; baisser(1 - .86 * k); flamme(k); });
+        // poser : la dernière chose qui manquait au tas. Elle arrive pendant que les feux baissent, le panier au bras, et nous fait face de nouveau quand la cloche part
+        yield () => poseuse.animTime >= POSE.evts![0]!.t; w.audio.sfx('item_put', { ...T, of: 'panier', on: 'stone', gain: .8 }); refait(.7, 'pose_cloche', 'pose', () => { son('bronze_push', X.petit, MUR, .1, 2.2); }); yield 2.8;
         // sonner : tout le monde se tait
-        yield* geste(sonneur, 'sonne', 'sonne', () => { son('bell', X.sonneur, MUR, .7, .8); w.audio.loop('veillee', 'crowd', null); r.musique('silence', 1.6); }); attendre(sonneur); yield 1.1;
+        yield* geste(sonneur, 'sonne', 'sonne', () => { son('bell', X.sonneur, MUR, .7, .8); w.audio.loop('veillee', 'crowd', null); r.musique('silence', 1.6); refait(.9, 'reprend_sonne', 'sonne', () => { son('bell', X.petit, MUR, .16, 2.4); }, 'tient_cloche'); }); attendre(sonneur); attendre(poseuse); yield 1.1;
         // elle quitte la pierre. Deux pas à droite, trois devant ; ils la suivent des yeux, et leur regard s'arrête plus bas que la main qui devrait la tenir
         son('lantern_take', DEPART.x, DEPART.y, .7); const suivre = () => { for (const q of tous) q.lookAt = { x: feu.pos.x, z: 26 }; }; suivre(); yield* pendant(.7, k => { mettre(DEPART.x, DEPART.y, MAIN * k * (2 - k)); });
         const chemin = [{ x: (T.x + L.x) / 2 + 4, y: DEPART.y }, { x: L.x, y: DEPART.y }, { x: L.x, y: DEPART.y + 10 }, { x: L.x, y: DEPART.y + 20 }, { x: L.x, y: L.y }]; let de: { x: number; y: number } = DEPART;
@@ -56,19 +62,51 @@ export function veillee(r: Regie): EchoScene {
         yield .5; yield* pendant(.8, k => { mettre(L.x, L.y, MAIN * (1 - k * k)); }); son('lantern_put', L.x, L.y, .8); yield .5;
         // alors le tas est quelqu'un
         for (const q of tous) q.lookAt = { x: X.mort, z: 34 }; yield 1.9;
-        yield* geste(frappeur, 'frappe_trois', 'coup', () => { son('knock', X.frappeur, MUR, .8, .86); }); attendre(frappeur); yield 1;
-        yield* geste(leveur, 'leve_lampe', 'leve', i => { son('lantern_raise', X.leveur, MUR, .5 - .1 * i); }); attendre(leveur); yield .5;
+        yield* geste(frappeur, 'frappe_trois', 'coup', i => { son('knock', X.frappeur, MUR, .8, .86); if (i === 2) refait(.35, 'tape_trois', 'tape', () => { son('spoon', X.petit, MUR, .16, 1.7); }, 'tient_cloche'); }); attendre(frappeur); yield 1;
+        yield* geste(leveur, 'leve_lampe', 'leve', i => { son('lantern_raise', X.leveur, MUR, .5 - .1 * i); if (!i) refait(.75, 'leve_deux', 'leve', () => { son('cape', X.petit, MUR, .2, 1.5); }, 'tient_cloche'); }); attendre(leveur); yield .5;
         // un silence, puis une seule note
         r.silence({ depth: 1, fade: 1.4, keep: ['choice_low', 'blow_out', 'echo_out', 'watcher_toll'] }); for (const q of gens) { q.lookAt = undefined; joue(q, 'baisse_tete'); yield .16; } yield 3.2;
         w.audio.sfx('choice_low', { gain: .8 }); yield 1.4;
         // voiler. Rien de cruel : il fait ce que les autres ne peuvent pas faire
-        noir.lookAt = undefined;
-        yield* geste(noir, 'voile', 'eteint', () => { son('blow_out', L.x, L.y, .4, .8); w.run(pendant(.5, k => { flamme(1 - k); baisser(.14 - .06 * k); })); }); joue(noir, 'incline_tete'); yield 4.4;
+        noir.lookAt = lui.lookAt = undefined;
+        refait(2.6, 'couvre_sol', 'pose', () => { son('bronze_push', X.petit, MUR, .12, 2.2); }, 'sur_elle');
+        yield* geste(noir, 'voile', 'eteint', () => { son('blow_out', L.x, L.y, .4, .8); w.run(pendant(.5, k => { flamme(1 - k); baisser(.14 - .06 * k); })); }); joue(noir, 'incline_tete'); yield 3.6;
+        // les autres ne l'ont pas vu. Son maître, si
+        joue(noir, 'debout', 0, 1); noir.lookAt = { x: X.petit, z: 30 }; yield 1; joue(lui, 'se_releve'); yield* va(noir, X.petit - 23); noir.lookAt = { x: X.petit - 3, z: 33 }; joue(noir, 'main_tete'); lui.lookAt = { x: X.petit - 40, z: 36 }; yield 1.65; son('touch', X.petit, MUR, .3, .8); yield 2.8;
         yield* pendant(2, k => { for (const q of tous) q.alpha = 1 - k; });
       } finally {
-        for (const id of ['sonneur', 'frappeur', 'poseuse', 'leveur', 'eteigneur']) w.removePuppet('veillee_' + id);
+        for (const id of ['sonneur', 'frappeur', 'poseuse', 'leveur', 'eteigneur', 'petit']) w.removePuppet('veillee_' + id);
         w.lights = w.lights.filter(l => l !== feu); w.extraSprites = w.extraSprites.filter(d => d !== corps); w.audio.loop('veillee', 'crowd', null); r.silence(null, 1.5); const de = feux; w.run(pendant(.9, k => { r.feux(de + (1 - de) * k * (2 - k)); })); w.camera.focus = null; r.musique('fonderie', 3);
       }
+    },
+  };
+}
+
+/** La grande porte. `petit` : ses pieds, sur la marche ; `z` : où arrive le haut de sa petite cloche, donc l'encoche ; `planche` : où le couteau mord ; ceux qui ouvrent, de part et d'autre. */
+const PORTE = { petit: 730, marche: 6, z: 48, planche: 740, maitre: 688, autre: 826, coupe: 788 }, TAILLE = 1.18;
+
+/**
+ * L'ENCOCHE. Il sonne, on vient, on lui met une main sur la tête, et on marque où elle arrive : c'est ainsi que s'ouvre la grande porte.
+ * Treize secondes. Le souvenir finit la main posée : aujourd'hui, le vrai géant refera le même geste, au même endroit, dans le vide.
+ */
+export function encoche(r: Regie): EchoScene {
+  return {
+    id: 'encoche', at: { x: 735, y: 226 }, r: 92, plume: { x: 781, y: MUR, z: 80 }, sketches: [],
+    *play(w) {
+      const son = (id: SfxId, x: number, gain = 1, rate = 1) => { w.audio.sfx(id, { x, y: MUR, gain, rate }); }, qui = (id: string, q: Pick<Puppet, 'kind' | 'x' | 'anim' | 'facing'> & Partial<Puppet>) => w.puppet('encoche_' + id, { screenId: 'porte', alpha: 0, ...q });
+      const lui = qui('petit', { kind: 'garcon', x: PORTE.petit, z: PORTE.marche, anim: 'tient_cloche', facing: -1, ...petit(2, 'mains'), scale: TAILLE }), maitre = qui('maitre', { kind: 'geant', x: PORTE.maitre, anim: 'debout', facing: 1, scale: TAILLE, forme: 1 }), autre = qui('autre', { kind: 'geant', x: PORTE.autre, anim: 'debout', facing: -1, scale: TAILLE, forme: 0 });
+      const tous = [lui, maitre, autre]; autre.animTime = 2.6; r.musique('echo', 1.2); w.camera.focus = { x: 735, y: 168 };
+      try {
+        yield* pendant(.9, k => { for (const q of tous) q.alpha = k; });
+        // il sonne, et s'en coiffe : une fois dessous, il est de la maison
+        w.run((function* (): Script { yield* geste(lui, 'sonne_coiffe', 'sonne', () => { son('bell', PORTE.petit, .3, 1.6); }); lui.forme = petit(2, 'tete').forme; joue(lui, 'toise'); })());
+        yield 1.3; maitre.lookAt = autre.lookAt = { x: PORTE.petit, z: 40 }; yield 1.9; son('helm_on', PORTE.petit, .3, 1.5); autre.lookAt = undefined; w.run((function* (): Script { yield* va(autre, PORTE.coupe); joue(autre, 'debout'); })()); yield 1.3;
+        // la main d'abord. Il s'était mis sur la pointe des pieds
+        maitre.lookAt = { x: PORTE.petit, z: PORTE.z + 1 }; joue(maitre, 'main_tete'); yield 1.25; son('touch', PORTE.petit, .4, .8); yield .25;
+        // puis le couteau, juste au-dessus des autres encoches
+        autre.lookAt = { x: PORTE.planche, z: PORTE.z - 3 }; joue(autre, 'entaille'); yield 1.12; son('craie', PORTE.planche, .6, .7); yield 3.7;
+        yield* pendant(1.4, k => { for (const q of tous) q.alpha = 1 - k; });
+      } finally { for (const id of ['petit', 'maitre', 'autre']) w.removePuppet('encoche_' + id); w.camera.focus = null; r.musique('fonderie', 3); }
     },
   };
 }

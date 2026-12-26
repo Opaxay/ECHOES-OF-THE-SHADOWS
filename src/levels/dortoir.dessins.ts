@@ -3,7 +3,6 @@ import { lateChars, loadChars } from '../art/chars';
 import type { Frame, Pixels, RGB, Surface } from '../core/types';
 import { montree } from '../world/ceinture';
 import { DORTOIR_SPRITES } from './dortoir.room';
-import { souvenir } from './seuil.dessins';
 
 export type Piece = keyof typeof DORTOIR_SPRITES;
 export type Pieces = Record<Piece, Frame[]>;
@@ -26,10 +25,6 @@ export function chargerPieces(): Promise<Pieces> | null {
     const p = Object.fromEntries(l) as Pieces, vide = hero.lit_vide_s?.frames[0]; if (vide) p.couverture[1] = vide; return p;
   }));
 }
-
-const PROFIL = [8, 7.6, 6.9, 6.3, 5.9, 5.7, 5.5, 5.4, 5.3, 5.1, 4.8, 4.1, 2.8, 1.2, 1.7, 1.7, .9];
-/** La cloche qu'on lui pose sur la tête, vue sur le mur : une ombre parmi les ombres. */
-export const CLOCHE_OMBRE: Frame = souvenir(17, 17, (x, z) => Math.abs(x - 8) <= PROFIL[z]! && !(z === 14 && x === 8));
 
 // ───── petites images faites par le code ─────
 const px = (w: number, h: number): Pixels => ({ w, h, data: new Uint8ClampedArray(w * h * 4) }), vide = (w: number, h: number): Surface => ({ albedo: px(w, h), geo: px(w, h), mat: px(w, h) });

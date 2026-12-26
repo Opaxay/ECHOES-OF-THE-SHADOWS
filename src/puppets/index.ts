@@ -32,6 +32,7 @@ import { enfant } from './enfant';
 import { eteigneur } from './eteigneur';
 import { fils } from './fils';
 import { garcon } from './garcon';
+import { geant } from './geant';
 import { gisant } from './gisant';
 import { lampe } from './lampe';
 import { laveuse } from './laveuse';
@@ -47,15 +48,18 @@ import { vieille } from './vieille';
 import { voisin } from './voisin';
 
 export { CONTACT } from './contacts';
+export { petit, CLOCHE_PENDUE, CLOCHE_POSEE, CORDE } from './garcon';
+export { FLAMME, grave, SOL } from './garcon.jeu';
+export { GRILLE, pointe, SUR_GENOUX } from './geant';
 export { instantDuTour } from './marcheur';
 export { mainsPorteur } from './porteur';
 export type { Duo } from './duo';
 export type { Anim, Evenement } from './pose';
 
-const TROUPE: Record<PuppetKind, Personnage<any>> = { chien, enfant, mere, gisant, eteigneur, laveuse, balle, barricade, vieille, fils, voisin, lampe, passeur, souffrant, acteur, machiniste, souffleuse, derniere, porteur, garcon, ancien, cerfvolant, marcheur };
-export const PUPPET_ANIMS: Record<PuppetKind, Record<string, Anim>> = { chien: chien.anims, enfant: enfant.anims, mere: mere.anims, gisant: gisant.anims, eteigneur: eteigneur.anims, laveuse: laveuse.anims, balle: balle.anims, barricade: barricade.anims, vieille: vieille.anims, fils: fils.anims, voisin: voisin.anims, lampe: lampe.anims, passeur: passeur.anims, souffrant: souffrant.anims, acteur: acteur.anims, machiniste: machiniste.anims, souffleuse: souffleuse.anims, derniere: derniere.anims, porteur: porteur.anims, garcon: garcon.anims, ancien: ancien.anims, cerfvolant: cerfvolant.anims, marcheur: marcheur.anims };
+const TROUPE: Record<PuppetKind, Personnage<any>> = { chien, enfant, mere, gisant, eteigneur, laveuse, balle, barricade, vieille, fils, voisin, lampe, passeur, souffrant, acteur, machiniste, souffleuse, derniere, porteur, garcon, ancien, cerfvolant, marcheur, geant };
+export const PUPPET_ANIMS: Record<PuppetKind, Record<string, Anim>> = { chien: chien.anims, enfant: enfant.anims, mere: mere.anims, gisant: gisant.anims, eteigneur: eteigneur.anims, laveuse: laveuse.anims, balle: balle.anims, barricade: barricade.anims, vieille: vieille.anims, fils: fils.anims, voisin: voisin.anims, lampe: lampe.anims, passeur: passeur.anims, souffrant: souffrant.anims, acteur: acteur.anims, machiniste: machiniste.anims, souffleuse: souffleuse.anims, derniere: derniere.anims, porteur: porteur.anims, garcon: garcon.anims, ancien: ancien.anims, cerfvolant: cerfvolant.anims, marcheur: marcheur.anims, geant: geant.anims };
 /** hauteur debout de chacun, à l'échelle 1 */
-export const PUPPET_HEIGHT: Record<PuppetKind, number> = { chien: chien.hauteur, enfant: enfant.hauteur, mere: mere.hauteur, gisant: gisant.hauteur, eteigneur: eteigneur.hauteur, laveuse: laveuse.hauteur, balle: balle.hauteur, barricade: barricade.hauteur, vieille: vieille.hauteur, fils: fils.hauteur, voisin: voisin.hauteur, lampe: lampe.hauteur, passeur: passeur.hauteur, souffrant: souffrant.hauteur, acteur: acteur.hauteur, machiniste: machiniste.hauteur, souffleuse: souffleuse.hauteur, derniere: derniere.hauteur, porteur: porteur.hauteur, garcon: garcon.hauteur, ancien: ancien.hauteur, cerfvolant: cerfvolant.hauteur, marcheur: marcheur.hauteur };
+export const PUPPET_HEIGHT: Record<PuppetKind, number> = { chien: chien.hauteur, enfant: enfant.hauteur, mere: mere.hauteur, gisant: gisant.hauteur, eteigneur: eteigneur.hauteur, laveuse: laveuse.hauteur, balle: balle.hauteur, barricade: barricade.hauteur, vieille: vieille.hauteur, fils: fils.hauteur, voisin: voisin.hauteur, lampe: lampe.hauteur, passeur: passeur.hauteur, souffrant: souffrant.hauteur, acteur: acteur.hauteur, machiniste: machiniste.hauteur, souffleuse: souffleuse.hauteur, derniere: derniere.hauteur, porteur: porteur.hauteur, garcon: garcon.hauteur, ancien: ancien.hauteur, cerfvolant: cerfvolant.hauteur, marcheur: marcheur.hauteur, geant: geant.hauteur };
 
 interface Etat {
   kind: PuppetKind; anim: string; t: number;
