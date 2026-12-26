@@ -62,6 +62,22 @@ describe('la chambre des lampes', { timeout: 120_000 }, () => {
     const p = start(), { w, r } = p; expect(p.loge()).toBe(true); expect(p.voiler(36)).toBe(true); r.press('veil', false); expect(r.until(() => w.room.solids.length > LAMPES.solids.length, 60)).toBe(true); r.wait(8);
     r.walkTo(860, 344, { near: 6, seconds: 12 }); r.walkTo(60, 350, { seconds: 24 }); r.wait(1); expect(w.checkpointId).toBe('nuit'); expect(reprendre(p)).toBe(true); r.walkTo(66, 350, { seconds: 14 }); expect(finir(p)).toBe(true);
   });
+  it('parmi ceux de la grille, qui pousse droit vers la sortie sort', () => {
+    // tout droit, puis de travers vers la grille ou vers le mur ; `large` : ce qu'on accorde à qui pousse à moitié contre un mur
+    const { w, r, input } = start('lueur');
+    for (const [angle, large] of [[1, 6], [1.125, 6.5], [.875, 6.5]] as const) for (const x of [762, 804, 852, 924, 990, 1040]) for (const y of [325, 334, 343, 346, 350, 358, 366]) {
+      (w as unknown as { hero: { teleport(at: { x: number; y: number }): void } }).hero.teleport({ x, y }); r.step(2); const de = w.player.pos.x;
+      input.injectMove({ x: Math.cos(angle * Math.PI), y: Math.sin(angle * Math.PI) }); expect(r.until(() => w.player.pos.x < 735, large), `${x},${y}, cap ${angle}`).toBe(true); input.injectMove({ x: 0, y: 0 }); expect(de).toBeGreaterThan(745);
+    }
+  });
+  it('la grille ouverte, on repart de même, sans qu\'aucun angle arrête', () => {
+    const { w, r, input } = start('nuit', { souffrant: 1, lampes_notre: 1 }); expect(r.until(() => w.room.solids.length > LAMPES.solids.length, 40)).toBe(true); r.wait(9);
+    for (const y of [325, 336, 346, 356, 366]) { (w as unknown as { hero: { teleport(at: { x: number; y: number }): void } }).hero.teleport({ x: 840, y }); input.injectMove({ x: -1, y: 0 }); expect(r.until(() => w.player.pos.x < 640, 6), `y ${y}`).toBe(true); expect(r.until(() => w.player.pos.x < 430, 6), `y ${y}, le long du mur`).toBe(true); input.injectMove({ x: 0, y: 0 }); }
+  });
+  it('la vague : cinq claquements, jamais deux vagues à la fois', () => {
+    const p = start(), { w, r, log } = p, tics = () => log.filter(l => l.includes('lamp_tick')).length; r.walkTo(180, 346); r.wait(1); const avant = tics(); r.ring(); r.wait(.6); r.ring(); r.wait(2.4); expect(tics() - avant).toBeGreaterThanOrEqual(4); expect(tics() - avant).toBeLessThanOrEqual(6);
+    r.wait(3); const la = tics(); expect(reprendre(p)).toBe(true); expect(tics() - la).toBeLessThanOrEqual(8);
+  });
   it('lâcher trop tôt le réveille, et on peut recommencer', () => {
     const p = start('loge'), { w, r } = p; p.voiler(12); r.press('veil', false); r.wait(.6); expect(w.flags.souffrant).toBeUndefined(); r.wait(3); expect(p.veilleuse()).toBeGreaterThan(.7); expect(p.lui()!.alpha).toBe(1); expect(p.voiler(30)).toBe(true); expect(w.flags.souffrant).toBe(1);
   });

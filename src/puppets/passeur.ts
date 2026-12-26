@@ -82,6 +82,8 @@ const PAS = [{ t: 0.03, nom: 'pas' }, { t: COURT + 0.05, nom: 'pas_court' }];
 const GENOU: PuppetPose = { by: 9, bx: -1.4, bust: 5, dos: 9, cou: 8, tete: 8, f1x: 6.4, f2x: -9.6, f2a: -66, c1: 1, t1x: 9.4, t1y: 12, a1: 104, o1: 0.45, m2x: 0.6, m2y: -11.6, tient: 0, sol: 1, lx: -9 };
 /** Assis par terre, les jambes devant, une main derrière. */
 const TERRE: PuppetPose = { by: 3.2, bx: -6, bust: -19, dos: 13, cou: 12, tete: 22, etend: 1, f1x: 7, f1a: 50, f2x: 6, f2a: 40, g1: 0.6, g2: 0.6, c2: 1, t2x: -13, t2y: 1.2, a2: 190, o2: 0.5, c1: 1, t1x: 0.6, t1y: 6.4, a1: 110, o1: 0.3, tient: 0, sol: 1, lx: -18 };
+/** Le pied `n` se lève en `a` s et se repose en `b`, de `x` à `y` ; entre deux pas il ne bouge pas. */
+const UN_PAS = (n: 1 | 2, a: number, b: number, x: number, y: number): Cle[] => { const X = `f${n}x`, Y = `f${n}y`; return [[a, { [X]: x, [Y]: 0 }], [(a + b) / 2, { [Y]: 1.8 }], [b, { [X]: y, [Y]: 0 }]]; };
 /** Assis au bord d'un lit, le bol dans une main. */
 const LIT: PuppetPose = { by: 7.2, bx: 0, bust: 5, dos: 15, cou: 12, tete: 22, f1x: 8.4, f2x: 6.2, pan: 1, tient: 0, sol: 1, lx: -11 };
 const BOL: PuppetPose = { ...LIT, bol: 1, cuil: 1, c2: 1, t2x: 10.2, t2y: 12.6, a2: 80, o2: 0.4, c1: 1, t1x: 9.4, t1y: 17.6, a1: 142, o1: 0 };
@@ -155,8 +157,9 @@ const anims: Record<string, Anim> = {
   ], { fondu: 0.3, evts: [{ t: 0.96, nom: 'prend' }], plus: (t, q) => { q.poing = lisse(0.05, 0.82, t); q.hx = 8; q.hy = mel(24, 31, lisse(0.1, 0.8, t)) - 1.4 * lisse(1, 1.2, t) * (1 - lisse(1.3, 1.65, t)); } }),
 
   // ───── au chevet ─────
+  // Un pas, l'autre, jusqu'au bord ; et seulement alors il se laisse aller en arrière.
   s_assoit_lit: cles(2.4, false, [
-    [0, { m1y: -12.8 }], [0.3, { bust: 12, by: 13.4, tete: 18 }], [1.05, { by: 8.8, bx: -1, bust: 26, dos: 16, tete: 30, f1x: 8, f2x: 5.6, pan: 0.7, tient: 1 }], [0.5, { f1x: 1.6, f1y: 0, sol: 0 }], [0.75, { f1y: 1.2 }], [0.95, { f1x: 8.4, f1y: 0 }], [1.22, { by: 6.6, pan: 1 }, 'choc'], [1.3, { lx: -11, sol: 1, tient: 0 }], [1.5, { by: 7.2, bust: 18 }], [2.4, { ...LIT, m1x: 6.6, m1y: -7, m2x: 7, m2y: -6.6 }],
+    [0, { m1y: -12.8 }], [0.3, { bust: 12, by: 13.4, tete: 18 }], ...UN_PAS(1, 0.16, 0.46, 1.6, 8.4), ...UN_PAS(2, 0.48, 0.8, -2.2, 6.2), [0.5, { sol: 0 }], [0.62, { bx: 2.6 }], [0.72, { by: 12 }], [1.05, { by: 8.8, bx: -1, bust: 26, dos: 16, tete: 30, pan: 0.7, tient: 1 }], [1.22, { by: 6.6, pan: 1 }, 'choc'], [1.3, { lx: -11, sol: 1, tient: 0 }], [1.5, { by: 7.2, bust: 18 }], [2.4, { ...LIT, m1x: 6.6, m1y: -7, m2x: 7, m2y: -6.6 }],
   ], { evts: [{ t: 1.2, nom: 'assis' }] }),
   // Le même bol, la même cuillère, le même bruit. Cette fois on voit la main.
   cuillere: cles(4.6, true, [
@@ -165,8 +168,8 @@ const anims: Record<string, Anim> = {
   ], { fondu: 0.6, evts: [{ t: 0.21, nom: 'cuillere' }, { t: 0.61, nom: 'cuillere' }, { t: 4.36, nom: 'cuillere' }] }),
   // Personne n'a plus besoin de lui ici. Le bol d'abord, sur le bord du lit ; puis la main sur la lampe ; et seulement alors il se lève, avec elle.
   se_releve_lit: cles(2.8, false, [
-    [0, ARRET], [0.45, { bust: 14, dos: 16, tete: 28, t1x: 12.4, t1y: 12, a1: 120, t2x: 12.4, t2y: 7 }], [0.72, { bust: 20, t1x: 12.8, t1y: 7.6, t2x: 12.8, t2y: 3.4, bol: 1, cuil: 1 }, 'choc'], [0.78, { bol: 0, cuil: 0, c1: 1, c2: 1 }], [1.1, { bust: 24, dos: 16, tete: 24, c1: 0, c2: 0, m1x: 6.6, m1y: -8, m2x: 7, m2y: -6.6, tient: 0, sol: 1, bx: 0.4 }], [1.3, { bust: 27, bx: 0.8 }], [1.5, { sol: 0, tient: 1 }],
-    [2.1, { by: 13.4, bx: 1.4, bust: 12, dos: 12, cou: 8, tete: 14, f1x: 6, f2x: 1, pan: 0 }], [2.8, { by: 14, bx: 2.6, bust: 5, dos: 9, tete: 10, f1x: 6, f2x: 1, m2x: 1.6, m2y: -13 }],
+    [0, ARRET], ...UN_PAS(1, 0.96, 1.24, 8.4, 1.6), ...UN_PAS(2, 1.24, 1.54, 6.2, -2.2), [1.3, { by: 8 }], [0.45, { bust: 14, dos: 16, tete: 28, t1x: 12.4, t1y: 12, a1: 120, t2x: 12.4, t2y: 7 }], [0.72, { bust: 20, t1x: 12.8, t1y: 7.6, t2x: 12.8, t2y: 3.4, bol: 1, cuil: 1 }, 'choc'], [0.78, { bol: 0, cuil: 0, c1: 1, c2: 1 }], [1.1, { bust: 24, dos: 16, tete: 24, c1: 0, c2: 0, m1x: 6.6, m1y: -8, m2x: 7, m2y: -6.6, tient: 0, sol: 1, bx: 0.4 }], [1.3, { bust: 27, bx: 0.8 }], [1.5, { sol: 0, tient: 1 }],
+    [2.1, { by: 13.4, bx: 1, bust: 12, dos: 12, cou: 8, tete: 14, pan: 0 }], [2.8, { by: 14, bx: 0.8, bust: 5, dos: 9, tete: 10, m2x: 1.6, m2y: -13 }],
   ], { fondu: 0.5, plus: (t, q) => { if (t < 2.2) q.hy = mel(16, 31, lisse(1.44, 2.14, t)); } }),
   // Il a entendu. La cuillère reste où elle est.
   cuillere_arret: cles(4, true, [[0, ARRET]], { fondu: 0.22 }),
@@ -175,8 +178,8 @@ const anims: Record<string, Anim> = {
   tressaille_debout: cles(1.1, false, [[0, { vif: 0 }], ...EPAULE], { fondu: 0.16, evts: [{ t: 0.19, nom: 'tressaille' }] }),
   // Un petit corps passe, porté par d'autres. Il se lève, il approche la lampe. Ce n'est pas lui.
   se_leve_penche_lampe: cles(10.2, false, [
-    [0, { ...LIT, m1x: 6.6, m1y: -7, m2x: 7, m2y: -6.6 }], [0.3, { bust: 26, dos: 16, tete: 20, tient: 0, sol: 1, bx: 0.6 }], [0.55, { sol: 0, tient: 1 }], [1.1, { by: 13.8, bx: 1, bust: 6, dos: 9, cou: 8, tete: 6, f1x: 5, f2x: -1, pan: 0 }], [2.6, { bust: 4, tete: 2 }], [4.2, { bust: 13, bx: 3, tete: 2, dos: 12, f1x: 5 }], [5.5, { bust: 15, tete: 4, bx: 3 }], [5.8, { bust: 15, bx: 3 }],
-    [6.05, { bust: 9, dos: 16, tete: 22, bx: 2 }, 'choc'], [7.4, { bust: 5, dos: 14, tete: 18, by: 13.4 }], [10.2, { bust: 6, dos: 15, tete: 24, by: 13.2, bx: 1.4, m2x: 4, m2y: -12 }],
+    [0, { ...LIT, m1x: 6.6, m1y: -7, m2x: 7, m2y: -6.6 }], ...UN_PAS(1, 0.06, 0.32, 8.4, 5), ...UN_PAS(2, 0.32, 0.6, 6.2, -2.2), [0.3, { bust: 26, dos: 16, tete: 20, tient: 0, sol: 1, bx: 0.6 }], [0.44, { by: 8 }], [0.55, { sol: 0, tient: 1 }], [1.1, { by: 13.8, bx: 1, bust: 6, dos: 9, cou: 8, tete: 6, pan: 0 }], [2.6, { bust: 4, tete: 2 }], [4.2, { bust: 13, bx: 3, tete: 2, dos: 12 }], [5.5, { bust: 15, tete: 4, bx: 3 }], [5.8, { bust: 15, bx: 3 }],
+    [6.05, { bust: 9, dos: 16, tete: 22, bx: 2 }, 'choc'], ...UN_PAS(1, 6.2, 6.54, 5, 1.6), [7.4, { bust: 5, dos: 14, tete: 18, by: 13.4 }], [10.2, { bust: 6, dos: 15, tete: 24, by: 13.2, bx: 1.4, m2x: 4, m2y: -12 }],
   ], { fondu: 0.6, evts: [{ t: 5.82, nom: 'soulage' }], plus: (t, q) => { comme('au_visage', Math.max(0, t - 1.2), q); if (t < 1.2) q.hy = mel(16, 31, lisse(0.5, 1.2, t)); q.trem = 0.5 * lisse(1.9, 2.5, t) * (1 - lisse(5.4, 5.6, t)); } }),
 
   // ───── notre porte, vue de dehors ─────

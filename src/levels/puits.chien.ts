@@ -35,7 +35,11 @@ const tenue = (a: string) => TENUE[a] ?? 2;
 /** [de][vers] : le geste, et son allure */
 const PASSE: [string, number][][] = [[['', 1], ['leve', 1.7], ['leve', 1.7]], [['s_allonge', 1], ['', 1], ['se_dresse', 1.5]], [['se_couche', 1.1], ['assied', 1.15], ['', 1]]];
 /** Ce qui ne se coupe pas : une patte serait en l'air. */
-const ENTIERS = new Set(['leve', 'se_dresse', 'assied', 's_allonge', 'se_couche', 'volte', 'bondit_arriere']);
+const ENTIERS = new Set(['leve', 'se_dresse', 'assied', 's_allonge', 'se_couche', 'volte', 'bondit_arriere', 'apaise']);
+/** Sa taille ne change que s'il bouge : retombé de son bond, il ne rapetisse qu'en revenant sur ses pas, de l'un à l'autre de ces instants du geste, s. */
+const REVIENT = [1.06, 2.4] as const;
+/** On est parti : il gronde encore ce temps-là, s, avant de se calmer. */
+const GRONDE = .5;
 /** De plus près, il recule de quelques pas plutôt que de faire deux demi-tours. */
 const RECUL = 24;
 const serre = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -110,6 +114,8 @@ export class Chien extends Pattes {
   private oreille = 0; private geste: { anim: string; reste: number } | null = null; private calme = 0; private pressent = 0;
   /** secondes depuis qu'il se tapit, puis depuis qu'il s'est jeté ; 0 : il n'attaque pas */
   private assaut = 0;
+  /** secondes depuis qu'on n'est plus à sa portée */
+  private loin = 0;
   /** hauteur de la vraie échelle quand elle descend devant lui ; -1 : rien ne tombe */
   private chute = -1;
   private graine = 7; private obeit = 0;
@@ -167,10 +173,14 @@ export class Chien extends Pattes {
     // c'est le porteur de flamme qu'il chasse. Mains vides ou lumière voilée, on n'est presque rien : il ne lui reste que le flair
     const lueur = l.lit && l.carried && !w.player.veiled, seuil = lueur ? 98 : 46, pres = !w.inEcho && !w.player.frozen && d < seuil;
     // à la lisière il prévient, longuement ; plus près, il n'attend pas
-    this.colere = vers(this.colere, pres ? 1 : 0, dt * (pres ? .38 + Math.max(0, .9 - d / seuil) * 3.4 : .5)); this.grandir();
-    if (this.colere > .02) {
+    this.loin = pres ? 0 : this.loin + dt; if (pres) this.colere = vers(this.colere, 1, dt * (.38 + Math.max(0, .9 - d / seuil) * 3.4)); this.grandir();
+    if (!pres && this.pris() && p.anim === 'apaise') { this.colere *= Math.max(0, 1 - dt / (PUPPET_ANIMS.chien.apaise!.duree - p.animTime)); this.yeux(.8, dt); }
+    else if (this.colere > .02) {
       // il se hérisse sur place, debout d'un bond : ce n'est déjà plus un corps
-      if (Math.abs(dx) > 10) p.facing = dx > 0 ? 1 : -1; if (p.anim !== 'grogne') { p.anim = 'grogne'; p.animTime = 0; p.allure = 1; } this.regarde(h.x, 14); this.yeux(1, dt);
+      if (Math.abs(dx) > 10) p.facing = dx > 0 ? 1 : -1;
+      // tapi, ou à moitié calmé, il gronde de là où il en était
+      if (p.anim !== 'grogne') { p.animTime = p.anim === 'tapi' ? .7 : p.anim === 'apaise' ? 1.15 - .7 * Math.min(1, p.animTime / PUPPET_ANIMS.chien.apaise!.duree) : 0; p.anim = 'grogne'; p.allure = 1; } this.regarde(h.x, 14); this.yeux(1, dt);
+      if (this.loin > GRONDE && p.animTime > 1.2) { p.anim = 'apaise'; p.animTime = 0; }
       if (pres && (this.colere >= 1 || (this.colere > .55 && d < seuil * .7))) { this.assaut = .001; p.anim = 'tapi'; p.animTime = 0; }
     } else if (d0) { this.anim('dresse_oreilles'); this.regarde(d0.x, d0.z); this.yeux(1, dt); } else if (d < seuil + 60 && lueur) { this.anim('dresse_oreilles'); this.regarde(h.x, 12); this.yeux(.8, dt); }
     else { this.anim('couche'); this.yeux(.35, dt); }
@@ -183,7 +193,7 @@ export class Chien extends Pattes {
       this.colere = vers(this.colere, 1, dt * 1.6); this.grandir(); if (this.assaut < .44) return;
       if (w.inEcho || w.player.frozen || Math.hypot(dx, dy) > 118) { this.assaut = 0; return; } // il a reculé à temps
       this.colere = 1; this.assaut = .001; p.anim = 'bondit'; p.animTime = 0; this.chasser(dx, dy);
-    } else { if (this.assaut > .5) this.colere = vers(this.colere, 0, dt * .5); if (this.fin('bondit')) this.assaut = 0; }
+    } else { this.colere = 1 - serre((p.animTime - REVIENT[0]) / (REVIENT[1] - REVIENT[0]), 0, 1); if (this.fin('bondit')) this.assaut = 0; }
     this.grandir();
   }
   /** Le souffle le renverse : il part en arrière, il tombe assis, il glisse encore un peu, et il se relève. */
@@ -202,7 +212,7 @@ export class Chien extends Pattes {
   // ───── la balle ─────
   private eveil(dt: number) {
     const p = this.p; this.yeux(1, dt); this.regarde(this.vu.x, this.vu.z);
-    if (this.t < 1.7) { this.anim(tenue(p.anim) === 0 ? 'dresse_oreilles' : 'debout'); return; }
+    if (this.t < 1.7) { this.anim(tenue(p.anim) === 0 ? 'dresse_oreilles' : p.anim === 'grogne' ? 'apaise' : 'debout'); return; }
     if (tenue(p.anim) === 0) { if (this.pris()) return; p.anim = 'leve'; p.animTime = 0; p.allure = 1; return; }
     if (!this.pris() && this.versLui(this.vu.x, 12)) { this.excite = 1; this.va('suit'); this.w.audio.sfx('dog_bark', { x: p.x, y: MUR.y, gain: .7, rate: 1.15 }); this.o.onAmi(); }
   }

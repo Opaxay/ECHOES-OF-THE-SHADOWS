@@ -169,8 +169,8 @@ export default function toits(): Level {
   // ───── les portes ─────
   function* frapper(i: number): Script {
     const p = w.player, d = P.portes[i]!, x = (d.x0 + d.x1) / 2, y = P.ruelle.y, x0 = p.pos.x, y0 = p.pos.y, dx = borne(x0, x - 8, x + 8) - x0, dy = Math.min(0, y + 14 - y0); occupe = true; p.frozen = true; p.facing = 'n';
-    const coup = (g: number, r: number) => { son('knock', { x, y }, g, r); w.burst('dust', { x: p.pos.x - 9, y: y + 2, z: 25 }, 3); }; // de dos, le poing se devine : la poussière du bois dit où il tombe
-    yield* aPortee(w, x0 + dx, y0 + dy, 'knock', .13); coup(1, i ? .92 : .86); yield .26; p.anim = null; yield 0; p.anim = 'knock'; yield .2; coup(.9, i ? .9 : .84); yield .34; p.anim = null; p.frozen = false; occupe = false;
+    const coup = (g: number, r: number) => { son('knock', { x, y }, g, r); w.burst('dust', { x: p.pos.x - 9, y: y + 2, z: 25 }, 3); }; // la poussière du bois saute sous le poing
+    yield* aPortee(w, x0 + dx, y0 + dy, 'knock', .13); coup(1, i ? .92 : .86); yield .26; p.anim = null; yield 0; p.anim = 'knock'; yield .13; coup(.9, i ? .9 : .84); yield .41; p.anim = null; p.frozen = false; occupe = false;
     if (allumee[i]) { yield .5; retour[i] = 26; son('blow_out', { x: P.volets[i]!.x0 + 12, y }, .7); yield .1; yield* pendant(.3, k => { allumee[i] = 1 - k; }); } if (decouvert) effrayer({ x, y });
   }
 

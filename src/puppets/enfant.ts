@@ -460,7 +460,11 @@ const anims: Record<string, Anim> = {
   ], { reprise: 2.4, fondu: 0.35 }),
   descend_epaules: cles(1.7, false, [[0, { lsiege: 1, pend: 1, lpieds: 1, lcapuche: 1, bust: -5, tete: 0 }], [0.3, { lcapuche: 0, lpieds: 0.2, m1x: 6, m1y: -1, m2x: 6.6, m2y: 1 }], [0.7, { lpieds: 0, lsiege: 1, p1x: 1.6, p2x: 0, bust: 4, tete: 18 }], [0.96, { pend: 1 }], [1.16, { lsiege: 0, pend: 0, by: 9.8, bust: 14 }, 'choc'], [1.7, { by: 11.9, bust: 1, tete: 0, m1x: 1.6, m1y: -10.6, m2x: 2.4, m2y: -10.4 }]]),
   // Il fait le tour de lui en courant. Quand il passe derrière, on ne voit plus qu'un homme.
-  tourne_autour: { duree: 2.4, boucle: true, fondu: 0.3, jeu: (t, q) => { const a = t / 2.4 * TAU; anims.court!.jeu(t % 0.4, q); q.x = 17 * Math.sin(a); q.cap = Math.cos(a); q.bust = q.bust! - 3; q.tete = -8 + 6 * Math.sin(a * 2); } },
+  tourne_autour: { duree: 2.4, boucle: true, fondu: 0.3, jeu: (t, q) => {
+    const ou = (u: number) => 17 * Math.sin(u / 2.4 * TAU), c = Math.cos(t / 2.4 * TAU), sens = c < 0 ? -1 : 1; anims.court!.jeu(t % 0.4, q); q.cap = sens; q.x = sens * ou(t); q.bust = (q.bust! - 3) * Math.abs(c); q.tete = -8 + 6 * Math.sin(t / 1.2 * TAU);
+    // chaque pied se pose là où il passera à mi-appui, et il y reste : c'est le corps qui tourne au-dessus
+    for (const [n, d] of [[1, 0], [2, 0.5]] as const) { const u = t / 0.4 + d, la = (Math.floor(u) + 0.21 - d) * 0.4; q[`f${n}x`] = sens * (mel(ou(la), ou(la + 0.4), lisse(0.42, 1, u % 1)) - ou(t)); }
+  } },
   // Le cerf-volant ne vole que parce qu'il court.
   court_cerfvolant: { duree: 0.4, boucle: true, vitesse: vitesse(6.4, 0.42, 0.4), fondu: 0.3, jeu: (t, q) => { anims.court!.jeu(t, q); const s = Math.sin(t / 0.4 * TAU * 2); Object.assign(q, { cerf: 1, m1x: -8.6, m1y: 6, k1: -0.4, bust: 12, tete: -14, jx: -21 + 0.8 * s, jy: 49 + 1.4 * s }); } },
   // Tout le visage s'y met, et les bras ne savent plus quoi faire.

@@ -8,7 +8,7 @@
  *   raise_l (geste) -> raised_l (tenue) / raisewalk_l   |   veil_l (geste) -> veiled_l (tenue) / veilwalk_l ; veiled / veilwalk : à pas de loup, mains vides : ramassé sous sa cape, puis à tâtons ; veil veilup veilhalt veilwalkgo : les passages de l'un à l'autre
  *   put_l : pose la lanterne au sol, take_l : la reprend. `hand` à l'évènement 'put'/'take' donne l'endroit exact.
  *   snuffed : 'grab' -> 'snatch' (la lanterne est arrachée) -> 'slam' (plaqué au sol) -> 'clank' (elle roule)
- *   fall land(_l) refuse(_l) (non de la tête) | knock_n(_l) un seul coup, évènement 'knock' | climb_n | wake_s (6,6 s)
+ *   fall land(_l) refuse(_l) (non de la tête) | knock_n(_l) un seul coup, 'knock' à 0,13 s, le poing contre le bois jusqu'à 0,2 s ; `hand` = ce poing | climb_n | wake_s (6,6 s) -> wake_haut_s (3,8 s, il cherche d'où vient le jour ; finit dans idle)
  *   lantern_lit (4 images), lantern_out : la lanterne seule, posée au sol.
  *   walk run raisewalk veilwalk veilwalkgo (et `_l`) sont peints sans les bottes : `leg_0..15` = botte droite, une tous les 22,5°, sens des aiguilles depuis l'est ; `leg_run_0..15` à la course.
  *   Planche 2 :
@@ -17,7 +17,7 @@
  *   lit_dort_s (boucle) -> lit_reveil_s (7,7 s : 'retient' 'tire' 'rejette' 'pieds' 'pas') ; lit_vide_s : la couverture là où il l'a laissée.
  *     Ancre = DORTOIR_SPRITES.couverture.at ; drap et couverture compris. Il finit debout, de face, en (+2, +7) de l'ancre.
  *   saisit_n (1,9 s, mains vides) : la main droite monte (0,9 s), s'ouvre au-dessus d'une anse, se referme ('main' 1,27 s ; `hand` = (1,7 ; -5,4 ; 34)). Se tient sur sa dernière image.
- *   hesite_n (6,5 s, mains vides) : la même anse, mais la main tremble au-dessus, recule ; il regarde derrière lui, à sa gauche (3 s), baisse la tête (4,2 s), y retourne et la ferme ('main' 5,33 s, même `hand`). Se tient sur sa dernière image.
+ *   hesite_n (6,7 s, mains vides) : la même anse, mais la main tremble au-dessus, recule ; il se tourne vers sa gauche (3,2 s), baisse la tête (4,2 s), y retourne et la ferme ('main' 5,5 s, même `hand`). Se tient sur sa dernière image.
  *   pick_haut_n (1,4 s, 'prise' 0,64 s) place_haut_n (1,5 s, 'pose' 0,79 s) : une chose légère, debout sur un appui, prise et reposée des deux mains, par ses bords. De l'idle à l'idle_o, et retour.
  *   roue_prend_n(_l) (0,44 s) -> roue_tourne_n(_l) (boucle = un demi-tour de la roue du lavoir, image par image) -> roue_lache_n(_l) : debout à 15 px devant le moyeu. Lampe en main, la gauche travaille seule.
  *   monte_n(_l) (boucle, MONTEE de src/art/stride.ts) : deux marches ; bottes comprises. Le corps ne se déplace qu'en changeant d'image.
@@ -27,14 +27,15 @@
  *   LES RACCORDS (tools/chars/hero_gestes.ts, choisis par src/world/raccords.ts) : rien, `_l`, `_o` à deux mains sur un objet ; `_c` et `_oc` avec la petite cloche. `nu` : sans les bottes, que le jeu pose.
  *     idle_o walk_o run_o : il porte. `hand`, image par image dans tous les `_o`, `pick` et `place` : le point que serrent ses deux mains (la gauche seule avec la lanterne).
  *     nu : frein (3 images, il plante le pied et regarde encore devant) -> volte_<de><vers> sans autre direction (volte_ew_l : 3 images, 5 les bras chargés, 1 pour un quart de tour) | arret (0,35 s) derape (0,5 s)
- *     nu : cape_vient cape_va (marche <-> marche voilée), bras_monte_l bras_baisse_l (marche <-> lanterne levée), 0,2 s | sur place, bottes comprises : decouvre_l rabaisse_l
+ *     nu : depart (2 images, du repos au premier pas) | volte_haut_<de><vers>_l (lanterne levée) volte_voile_<de><vers>(_l _c) (voilé) : 3 images en demi-tour, 1 en quart de tour
+ *     nu : cape_vient cape_va (marche <-> marche voilée), bras_monte_l bras_baisse_l (marche <-> lanterne levée), 0,2 s | sur place, bottes comprises : decouvre_l rabaisse_l | leve_poing_n(_l _c) (2 images) -> knock -> baisse_poing_n(_l _c) (0,3 s)
  *     échelle, n seulement : prend_echelle -> climb(_l) -> lache_echelle (en bas), enjambe (en haut, nu), descend (d'en haut). fall_l.
  *     tombe(_l) (0,5 s) : déséquilibre, bascule, 'plouf' (0,23 s), puis il s'enfonce, coupé à la surface.
  *     renverse(_l) (1,3 s) : 'choc' -> 'land' (assis) -> 'rise' ; il garde la lanterne. gisant_s (boucle, 4,8 s) : à terre, il respire ; se raccorde à la première image de wake.
  * VEILLEUR, sans ses jambes. Huit directions (e se s sw w nw n ne) :
  *   idle listen search alert | go (se met en marche) walk halt (finit son pas) | grope (cherche en marchant) charge
  *   spin_cw spin_ccw : tour complet sur lui-même, 32 images depuis l'est. bow_e bow_w (part de la dernière image de slam).
- *   Les passages, choisis par src/world/body.ts : fond (0,22 s, alert -> charge) | cherche_cw cherche_ccw : le même tour, penché, en cherchant.
+ *   Les passages, choisis par src/world/body.ts : fond (0,22 s, alert -> charge) | cherche_cw cherche_ccw : le même tour, penché, en cherchant ; cesse_cw_e... (0,47 s) : il finit ce tour dans ce cap -> search.
  *   leg_walk_0..15 leg_charge_0..15 : jambe droite (la gauche est le miroir) ; shade : ombre de contact de chaque cap.
  *   Jambes comprises, e et w seulement : sleep wake slam | elan (0,35 s, charge -> les bras levés de slam) | chute (2 images à 60 par seconde : slam entre 0,467 s et le choc).
  *   slam : 'swing' -> 'impact' (la cloche touche le sol au point `bell` de cette image) -> 'snuffed'.
@@ -48,7 +49,7 @@
  *     tire_e (1,85 s : 'toll' 'tend' 0,4 s 'pas') : l'image `i` se pose à HALAGE_BONDS[i] px du départ (src/art/stride.ts), jamais entre deux, sinon les pieds glissent. force_e : même durée, sur place ('lache').
  *     detele_e (3 s : 'toll' 0,5 'main' 1,1 'lache' 2,1 = la sangle quitte sa main) -> libre_e (boucle ; c'est `idle_e`, avec ses jambes). rattele_e (3,2 s : 'main' 0,8 'epaule' 1,8) : l'inverse.
  *     incline_e (3,4 s : 'main' 1,3 'salue' 2,4) : se tient sur sa dernière image.
- *     vieux_gisant (une image) -> vieux_part (3 s : 'cendre' 0,5 'etoffe' 1,8 ; il ne reste que l'étoffe). Ancre au sol, au milieu du corps, tête à l'est.
+ *     vieux_gisant (une image) -> vieux_part (3,5 s : 'cendre' 0,5 'etoffe' 1,8 ; les pieds d'abord, la main tendue en dernier ; il ne reste que l'étoffe). Ancre au sol, au milieu du corps, tête à l'est.
  *     vieux_cloche_roule (12 images pour un tour, vers l'est ; à l'envers vers l'ouest ; `stride` = px par tour), vieux_cloche_debout. bricole_vide bricole_petite : pendues, l'ancre au sol dessous, `hand` = le crochet, à z 33.
  * CORBEAU (e w). `hand` = la pointe du bec, image par image ; les lois du vol et les instants des gestes sont dans src/art/envol.ts, l'enchaînement dans src/world/crow.ts.
  *   idle look (tourne la tête vers nous) stare (nous regarde, en boucle) croak ('croak' : le bec s'ouvre) turn (demi-tour, finit de l'autre côté) pince ('prise') drop ('lache')

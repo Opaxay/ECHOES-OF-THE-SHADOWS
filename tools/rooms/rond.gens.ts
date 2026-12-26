@@ -24,6 +24,7 @@ export interface Visage {
   coupe: 'nu' | 'ras' | 'court' | 'recul' | 'couronne' | 'raie' | 'boucles' | 'noue'; longs: number; epais: number; meche: number; cote: 1 | -1; blanc: boolean; barbe: number; graine: number;
   /** ton des cheveux et de la peau : 1 = châtain, clair */ fonce: number; hale: number;
   /** paupières : 1 ouvertes (jamais tout à fait), 0 closes ; lueur dans l'oeil gauche, dans l'oeil droit */ oeil: number; lueur: [boolean, boolean];
+  /** le cou tombe droit dans le col au lieu de partir vers l'arrière : quand la tête et les épaules ne regardent pas du même côté */ droit?: boolean;
 }
 export const VISAGE: Visage = { large: 1, crane: 1, machoire: 1, menton: 1, creux: .3, arcade: 1, nez: 1, nezLong: 1, nezLarge: 1, levre: 1, bouche: 1, oreilles: .5, coupe: 'court', longs: 0, epais: .6, meche: 0, cote: 1, blanc: false, barbe: 0, graine: 1, fonce: 1, hale: 1, oeil: .6, lueur: [false, true] };
 export interface Cloche { p: V; /** axe, de la lèvre vers l'anse */ axe: V; h: number; felee?: boolean }
@@ -51,7 +52,7 @@ function tete(t: Visage, x: number, y: number, z: number, o: Touche) {
   d = uni(d, cap(X, y, z, [.05, .118, .295], [.2 * w, .1, .22], .032 * t.arcade, .02), .06); d = sub(d, ell(X - .135, y - .03, z - .36, .1, .062, .095), .05);
   const nz = .385 + .05 * t.nez, by = -.11 * t.nezLong; d = uni(d, cap(x, y, z, [0, .09, .3], [0, by, nz], .026, .044 * t.nezLarge), .035); d = uni(d, ell(X - .042 * t.nezLarge, y - by + .004, z - nz + .055, .03 * t.nezLarge, .026, .035), .02);
   const my = -.235, mw = .1 * t.bouche; d = uni(d, ell(x, y - my, z - .235, .12, .075, .065), .08); d = uni(d, cap(X, y, z, [0, my + .02, .305], [mw * .8, my + .012, .27], .016 * t.levre, .006), .014); d = uni(d, cap(X, y, z, [0, my - .034, .3], [mw * .7, my - .02, .27], .022 * t.levre, .006), .016); d = sub(d, cap(X, y, z, [0, my - .004, .325], [mw, my + .004, .285], .009, .006), .012);
-  d = uni(d, ell(X - .335 * w, y, z + .07, .035 + .03 * t.oreilles, .095, .06), .03); d = uni(d, cap(x, y, z, [0, -.25, -.13], [0, -.8, -.4], .16 * (.6 + .4 * j), .2), .08);
+  d = uni(d, ell(X - .335 * w, y, z + .07, .035 + .03 * t.oreilles, .095, .06), .03); d = uni(d, cap(x, y, z, [0, -.25, -.13], t.droit ? [0, -.6, -.14] : [0, -.8, -.4], .16 * (.6 + .4 * j), t.droit ? .15 : .2), .08);
   let q: number = Q.peau;
   // la paupière tombe sur le globe : une petite voûte, puis une fente
   const g = ell(X - .135, y - .03, z - .215, .062, .055, .062); d = uni(d, g, .012);
@@ -124,8 +125,8 @@ export function scene(q: Gens): (x: number, y: number, z: number, o: Touche) => 
 
 /** D'où vient la lumière, dans le repère de la personne : les étoiles au-dessus et derrière ; un reste de clarté, de face, que l'oeil met longtemps à trouver. */
 const ETOILES = norm([.1, .93, -.3]), RESTE = norm([-.42, .34, .84]);
-/** Cuit une personne. `rot` : son sens dans l'image ; `ech` : px pour une tête ; le bord de pierre passe à `sol` px sous le centre de la case. */
-export function cuire(q: Gens, rot: number, ech: number, S: number, cote: number, pied: number): Pixels {
+/** Cuit une personne. `rot` : son sens dans l'image ; `ech` : px pour une tête ; le bord de pierre passe à `pied` têtes sous le centre de la case ; `derriere` : rien d'elle n'est plus sur la pierre ; `bras` : ses mains plongent derrière (le bord est rond : il remonte sur les côtés), sa cloche y est encore. */
+export function cuire(q: Gens, rot: number, ech: number, S: number, cote: number, pied: number, derriere: boolean | 'bras' = false): Pixels {
   const im: Pixels = { w: cote, h: cote, data: new Uint8ClampedArray(cote * cote * 4) }, F = scene(q), o: Touche = { d: 0, q: 0, t: 1 }, D = (x: number, y: number, z: number) => { F(x, y, z, o); return o.d; }, cr = Math.cos(rot), sr = Math.sin(rot), c = cote / 2, E = .006;
   // le matin vient du haut à droite de l'image, un peu de derrière eux
   const m = norm([.66, .6, -.05]), MATIN: V = [m[0] * cr - m[1] * sr, m[0] * sr + m[1] * cr, m[2]], n = Array.from({ length: 11 }, () => [0, 0, 0, 0]);
@@ -137,9 +138,9 @@ export function cuire(q: Gens, rot: number, ech: number, S: number, cote: number
     if (!gros[(y >> 1) * m2 + (x >> 1)]) continue;
     for (const k of n) k.fill(0); for (let s = 0; s < S * S; s++) {
       const [X, Y] = versLocal(x + ((s % S) + .5) / S, y + (Math.floor(s / S) + .5) / S), z = lancer(X, Y); if (z === 9) continue;
-      const mat = o.q, d0 = o.d, ton = o.t, monte = !!o.k && q.avec!.ou[1] < 0, N = norm([D(X + E, Y, z) - d0, D(X, Y + E, z) - d0, D(X, Y, z + E) - d0]); let ao = 0; for (const h of [.05, .14, .3]) ao += Math.max(0, h - D(X + N[0] * h, Y + N[1] * h, z + N[2] * h)) / h; ao = clamp(1 - ao * .3, .12);
+      const mat = o.q, d0 = o.d, ton = o.t, tenu = !!o.k, monte = tenu && q.avec!.ou[1] < 0 || derriere === true || derriere === 'bras' && mat !== Q.cloche && mat !== Q.creux && Y < .02 + .13 * X * X, N = norm([D(X + E, Y, z) - d0, D(X, Y + E, z) - d0, D(X, Y, z + E) - d0]); let ao = 0; for (const h of [.05, .14, .3]) ao += Math.max(0, h - D(X + N[0] * h, Y + N[1] * h, z + N[2] * h)) / h; ao = clamp(1 - ao * .3, .12);
       let om = 1; { let r = .05; for (let k = 0; k < 12 && r < 1.4; k++) { const d = D(X + ETOILES[0] * r + N[0] * .02, Y + ETOILES[1] * r + N[1] * .02, z + ETOILES[2] * r + N[2] * .02); om = Math.min(om, 8 * d / r); r += Math.max(.04, d); } om = clamp(om); }
-      const lis = Math.max(0, dot(N, ETOILES)) * om * (1 - smooth(.3, .72, N[2])), plan = ton * ao * (.14 + .86 * Math.max(0, dot(N, RESTE)) ** 1.6), jour = (.6 + .4 * ton) * ao * (.3 + .2 * Math.max(0, N[1])) + .75 * Math.max(0, dot(N, MATIN)) * (.4 + .6 * om), k = n[mat]!;
+      const lis = Math.max(0, dot(N, ETOILES)) * om * (1 - smooth(.3, .72, N[2])) * (tenu ? 1.5 : 1), plan = ton * ao * (.14 + .86 * Math.max(0, dot(N, RESTE)) ** 1.6), jour = (.6 + .4 * ton) * ao * (.3 + .2 * Math.max(0, N[1])) + .75 * Math.max(0, dot(N, MATIN)) * (.4 + .6 * om), k = n[mat]!;
       k[0]!++; k[1] += lis * (mat === Q.cape || mat === Q.manche ? .72 : 1); k[2] += plan; k[3] += jour; if (!monte && devant(mat, Y)) n[0]![0]!++;
     }
     let tot = 0, best = 1; for (let q = 1; q < 11; q++) { tot += n[q]![0]!; if (n[q]![0]! > n[best]![0]!) best = q; } if (tot < S * S * .5) continue; const b = n[best]!, k = (y * cote + x) * 4;

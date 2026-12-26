@@ -81,16 +81,21 @@ export const GRAND_MUR: Vec2 = { x: G.rose.x, y: 212 };
 const box = (x0: number, y0: number, x1: number, y1: number): Vec2[] => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
 const ring = (x: number, y: number, rx: number, ry = rx, n = 10): Vec2[] => Array.from({ length: n }, (_, i) => { const a = (i + .5) / n * Math.PI * 2; return { x: x + rx * Math.cos(a), y: y + ry * Math.sin(a) }; });
 
-/** La grille, en deux morceaux de part et d'autre du barreau manquant. Ouverte par le milieu, elle devient `GRILLE_TORDUE`. */
+/** La grille, en deux morceaux de part et d'autre du barreau manquant ; `BOUCHEE` remplace le premier quand quelqu'un se tient au trou. Ouverte par le milieu, elle devient `GRILLE_TORDUE`. */
 const barreaux = (x0: number, x1: number) => box(x0, N - 3, x1, N + 3);
 export const GRILLE: Vec2[][] = [barreaux(G.loge.x0, G.grille.trou.x0), barreaux(G.grille.trou.x1, G.loge.x1)];
-export const GRILLE_TORDUE: Vec2[][] = [barreaux(G.loge.x0, G.grille.trou.x0), barreaux(G.grille.trou.x1, G.grille.ouverte.x0), barreaux(G.grille.ouverte.x1, G.loge.x1)];
+export const BOUCHEE: Vec2[] = barreaux(G.loge.x0, G.grille.trou.x1);
+export const GRILLE_TORDUE: Vec2[][] = [BOUCHEE, barreaux(G.grille.trou.x1, G.grille.ouverte.x0), barreaux(G.grille.ouverte.x1, G.loge.x1)];
 
-/** Où se tiennent ceux qui attendent : trois rangs, vus de dos. Le premier touche les barreaux. */
+/**
+ * Où se tiennent ceux qui attendent : trois rangs, vus de dos. Le premier touche les barreaux, le dernier le mur sud.
+ * Qui pousse vers la sortie sort, d'où qu'il parte et même de travers : les rangs du bord sont plus près du mur que nous ne pouvons l'être, on longe leur manteau (`corps` 0) ;
+ * on ne bute que sur celui du milieu, et de chaque côté de lui il reste un couloir. Il n'est pas sur un pixel rond : on ne le prend jamais pile en face.
+ */
 export const RANGS: readonly Vec2[] = [
-  ...G.bras.slice(2).map(x => ({ x, y: N + 10 })),
-  ...G.bras.slice(1).map(x => ({ x: x + 24, y: N + 27 })),
-  ...G.bras.slice(2).map(x => ({ x, y: N + 44 })),
+  ...G.bras.slice(2).map(x => ({ x, y: N + 8 })),
+  ...G.bras.slice(1).map(x => ({ x: x + 24, y: N + 30.3 })),
+  ...G.bras.slice(2).map(x => ({ x, y: N + 52 })),
 ];
 
 const LUMIERES: Light[] = [
@@ -123,6 +128,8 @@ export const LAMPES: RoomDef = {
     box(0, 0, G.loge.x0, N + 2), box(G.loge.x1, 0, 1120, N + 2), box(G.loge.x0, 0, G.loge.x1, MUR + 4),
     box(G.banquette.x0, N, G.banquette.x1, G.banquette.y1 + 2), box(G.planches.x0, N, G.planches.x1, N + 12),
     box(G.pilierO.x0 - 3, N - 14, G.pilierO.x1, N + 9), box(G.pilierE.x0, N - 14, G.pilierE.x1 + 3, N + 9),
+    // des barreaux au pilier puis aux planches, le mur avance en pente douce : qui le longe n'est arrêté par aucun angle
+    [{ x: 704, y: N + 3 }, { x: G.pilierO.x1, y: N + 9 }, { x: G.pilierO.x0, y: N + 12 }, { x: G.pilierO.x0, y: N }],
     ...GRILLE,
     box(G.etabli.x0, G.etabli.y0, G.etabli.x1, G.etabli.y1 + 2), ...G.jarres.map(j => ring(j.x, j.y, j.r + 2, j.r * .6)),
     box(0, S, 1120, G.h), box(-20, 0, 10, G.h), box(G.est, N, 1120, G.h),

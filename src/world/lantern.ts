@@ -69,8 +69,8 @@ export abstract class Flamme {
   protected place(dt: number) {
     const w = this.w, p = w.player, l = this.state, hero = w.hero;
     this.h = damp(this.h, this.heights[l.carried && p.raised ? 2 : 1], this.arm, dt);
-    // sous l'eau noire, plus rien ne brille ; elle se ranime avec lui en remontant
-    const drowned = l.carried && hero.mode === 'plunge' && hero.coule, off = drowned || !l.lit || !this.fed;
+    // sous l'eau noire, plus rien ne brille, dès que l'image ne la montre plus ; elle se ranime avec lui en remontant
+    const drowned = l.carried && hero.mode === 'plunge' && hero.coule && !hero.flamme, off = drowned || !l.lit || !this.fed;
     this.power = damp(this.power, off ? 0 : l.carried && p.veiled ? .1 : 1, off ? 26 : 9, dt);
     // bras levé, la main se rapproche de l'axe du corps
     const near = 1 - .4 * this.raise;

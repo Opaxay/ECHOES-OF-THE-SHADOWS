@@ -54,7 +54,11 @@ export class Porte {
   private ombre() {
     const w = this.w; this.nous ??= w.puppet('nous', { kind: 'passeur', x: this.projete(), screenId: 'facade', anim: 'debout', facing: 1, scale: HOMME, alpha: 0, eyes: 0 }); this.nous.mue = borne(w.grace * 1.3, -1, 1); this.la = true;
   }
-  private *deux(): Script { const p = this.w.player; p.anim = null; yield 0; p.anim = 'knock'; setAnim(this.nous!, 'frappe_deux', { relance: true }); yield 1.5; p.anim = null; }
+  /** L'ombre frappe à .29 et .65 s ; son poing à lui met .13 s à toucher le bois : les deux tombent ensemble. */
+  private *deux(): Script {
+    const p = this.w.player, coup = () => { p.anim = 'knock'; }; p.anim = null; yield 0; setAnim(this.nous!, 'frappe_deux', { relance: true });
+    yield .16; coup(); yield .34; p.anim = null; yield 0; coup(); yield .48; p.anim = null; yield .5;
+  }
   /** Deux, et deux. Le second geste est au joueur ; s'il ne vient pas, la main se lève quand même : elle sait. */
   *frapper(): Script {
     const w = this.w, p = w.player; this.etat = 'frappe'; this.l.occupe = p.frozen = true; this.veut = false; this.depuis = Infinity;

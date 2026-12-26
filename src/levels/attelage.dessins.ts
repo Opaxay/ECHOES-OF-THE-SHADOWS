@@ -5,15 +5,21 @@ import { met, rampe, ton, vide } from './attelage.masse';
 const FER = rampe('120c1c 282234 4a3e50 7c6a6c c0a48c'), CORDE = [[52, 34, 40], [122, 86, 66], [186, 140, 96]] as const, BOIS = rampe('1a1020 3a2430 64403c 966448 c89868'), OR: RGB = [250, 188, 104];
 const segment = (s: ReturnType<typeof vide>, x0: number, y0: number, x1: number, y1: number, r: number, c: readonly RGB[], z: (y: number) => number, t = .55) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 1.6) + 1; for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (a * a + b * b <= r * r + .4) met(s, x + a, y + b, ton(c, t - (a + b) * .12, Math.round(x + a), Math.round(y + b)), a * .4, .3 - b * .3, z(y + b)); } };
 
-/** Le levier : 0 = penché vers la voie morte, 4 = basculé. Un contrepoids rond, une poignée usée. */
-export const LEVIER: readonly Frame[] = Array.from({ length: 5 }, (_, k) => {
-  const w = 60, h = 50, s = vide(w, h), a = (-.72 + 1.44 * k / 4), x = 30, y = 44, z = (v: number) => h - 1 - v; for (let i = -12; i <= 12; i++) for (let j = 0; j < 6; j++) met(s, x + i, h - 1 - j, ton(BOIS, .4 + (j === 5 ? .4 : 0) + ((i * 7) % 5) * .03, x + i, j), 0, j === 5 ? .9 : .1, j);
+/** Le levier : la première image, penché vers la voie morte ; la dernière, basculé. Un contrepoids rond, une poignée usée. `PENTE` : son angle au repos, rad. */
+const CRANS_LEVIER = 16, PENTE = .72;
+export const LEVIER: readonly Frame[] = Array.from({ length: CRANS_LEVIER + 1 }, (_, k) => {
+  const w = 72, h = 50, s = vide(w, h), a = PENTE * (2 * k / CRANS_LEVIER - 1), x = 36, y = 44, z = (v: number) => h - 1 - v; for (let i = -12; i <= 12; i++) for (let j = 0; j < 6; j++) met(s, x + i, h - 1 - j, ton(BOIS, .4 + (j === 5 ? .4 : 0) + ((i * 7) % 5) * .03, x + i, j), 0, j === 5 ? .9 : .1, j);
   for (let i = -5; i <= 5; i++) for (let j = 5; j < 12; j++) if (Math.abs(i) < 6 - (j - 5) * .4) met(s, x + i, h - 1 - j, ton(FER, .5 - i * .05, x + i, j), i / 6, .2, j);
   const bx = x + Math.sin(a) * 38, by = y - 6 - Math.cos(a) * 38; segment(s, x, y - 6, bx, by, 1, FER, z, .7); segment(s, x - Math.sin(a) * 4, y - 4, x - Math.sin(a) * 9 + 0, y - 6 + Math.cos(a) * 3, 3, FER, z, .5); segment(s, bx, by, bx + Math.sin(a) * 5, by - Math.cos(a) * 5, 2, BOIS, z, .9);
   return { surface: s, ax: x, ay: h - 1 };
 });
-/** Les lames de l'aiguille, à plat : 0 = vers la voie morte, 1 = tout droit. `ax, ay` : la pointe, sur le rail sud. */
-export const LAMES: readonly Frame[] = [0, 1].map(droit => { const w = 56, h = 34, s = vide(w, h); for (const [oy, pas] of [[4, 0], [22, 1]] as const) for (let x = 0; x < 52; x++) { const y = oy + (droit ? 0 : x * x * .0036); for (let k = 0; k < 3; k++) met(s, x, y + k, k === 0 ? OR : ton(FER, .8 - k * .3, x, k), 0, k ? .3 : 1, 3 - k, k ? 0 : .12); void pas; } return { surface: s, ax: 0, ay: 22 }; });
+/** Où sont ses mains sur le bois, image par image du geste (tools/chars, `roue_tourne`, la 13e à la 20e) : la gauche le pousse jusqu'à la verticale, la droite le reprend et l'accompagne. Une main tient la lampe : la gauche seule, et le contrepoids finit. */
+const MAINS = [-.72, -.59, -.48, -.37, -.25, .45, .62, .72];
+export const GESTE = { prise: 13, fin: 20 };
+/** Où en est le levier (0..1) quand le geste en est à l'image `i`. */
+export const levierA = (i: number) => { const u = Math.max(0, Math.min(MAINS.length - 1, i - GESTE.prise)), n = Math.min(MAINS.length - 2, Math.floor(u)); return (MAINS[n]! + (MAINS[n + 1]! - MAINS[n]!) * (u - n)) / (2 * PENTE) + .5; };
+/** Les lames de l'aiguille, à plat : de la première, vers la voie morte, à la dernière, tout droit. `ax, ay` : la pointe, sur le rail sud. */
+export const LAMES: readonly Frame[] = [0, .2, .42, .64, .84, 1].map(droit => { const w = 56, h = 34, s = vide(w, h); for (const [oy, pas] of [[4, 0], [22, 1]] as const) for (let x = 0; x < 52; x++) { const y = oy + x * x * .0036 * (1 - droit); for (let k = 0; k < 3; k++) met(s, x, y + k, k === 0 ? OR : ton(FER, .8 - k * .3, x, k), 0, k ? .3 : 1, 3 - k, k ? 0 : .12); void pas; } return { surface: s, ax: 0, ay: 22 }; });
 
 /** Le jour qui passe par la tranchée : tout ce que les talus n'arrêtent pas, plein au fond, tramé en montant. `haut(u)` : la ligne du sol, à `u` px du milieu ; ancre au fond. */
 export function jour(haut: (u: number) => number, l: number, fond: number): Frame {

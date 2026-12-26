@@ -19,9 +19,11 @@ const SALUT = { bas: 3.4, dort: 3.85, fin: 4.5, plonge: 2.6, releve: 1.6, tient:
 const EFFORT: readonly (readonly [number, number])[] = [[0, 8], [.8, 8], [1.3, 11.2], [1.8, 11.2], [2.1, 9.4], [2.7, 9.4], [2.82, 21.6]];
 const DROITS = 8, OUVERTS = 21.6;
 /** Rangs (indices de RANGS) : le premier a 6 hommes, le deuxième 7, le troisième 6. */
-const PREMIER = 6, PASSEUR = 6, FORT = 2;
-/** Où vont ceux qui barraient l'allée : contre la grille ou au pied du grand mur, tournés vers nous. */
-const HAIE: readonly (readonly [number, Vec2])[] = [[13, { x: 444, y: N0 + 23 }], [14, { x: 500, y: N0 + 23 }], [7, { x: 556, y: N0 + 23 }], [15, { x: 612, y: N0 + 23 }], [8, { x: 690, y: N0 + 11 }]], RANGE: Vec2 = { x: 896, y: N0 + 10 };
+const PREMIER = 6, DERNIER = 13, PASSEUR = 6, FORT = 2;
+/** Ce sur quoi on bute, px : celui qui marche, et le rang du milieu. Contre un mur, 0 : on glisse. Voir RANGS. */
+const CORPS = 7;
+/** Où vont ceux qui barraient l'allée : contre la grille ou au pied du grand mur, tournés vers nous ; plus près que nous ne pouvons l'être, on passe toujours devant. */
+const HAIE: readonly (readonly [number, Vec2])[] = [[13, { x: 444, y: N0 + 16 }], [14, { x: 500, y: N0 + 16 }], [7, { x: 556, y: N0 + 16 }], [15, { x: 612, y: N0 + 16 }], [8, { x: 690, y: N0 + 8 }]], RANGE: Vec2 = { x: 896, y: N0 + 8 };
 /** Le bras du premier rang : où il passe, de côté et en hauteur ; ce qu'il gagne en s'étirant ; ce qu'il lui faut pour disparaître, px ; la durée d'un effort, s. */
 const PRISE = { dx: 19, y: N0 - 8, z: 41, gagne: 9, cache: 54, tour: 6 };
 const loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -31,7 +33,7 @@ export class Gardiens {
   readonly tous: Homme[]; private signe = 0; private t = 0; barre = false; private heure = -1;
   constructor(private w: World, points: readonly Vec2[] = RANGS, private cap = N, /** ils tendent le bras vers la loge */ private bras = true) {
     this.tous = points.map((q, i) => {
-      const v: Watcher = { id: 'g' + i, pos: { ...q }, facing: 1, state: 'dort', path: [{ ...q }], speed: 30, hearing: 1, heat: 0, target: null, anim: 'dort_debout', animTime: (i * 1.37) % 5, standing: true, cap };
+      const v: Watcher = { id: 'g' + i, pos: { ...q }, facing: 1, state: 'dort', path: [{ ...q }], speed: 30, hearing: 1, heat: 0, target: null, anim: 'dort_debout', animTime: (i * 1.37) % 5, standing: true, cap, ...(bras ? { corps: i >= PREMIER && i < DERNIER ? CORPS : 0 } : {}) };
       const manie = this.bras && i < PREMIER ? { frame: BRAS[i % 2 ? 2 : 0]!, x: q.x + PRISE.dx, y: PRISE.y, z: PRISE.z } : null; if (manie) w.extraSprites.push(manie);
       w.watchers.push(v); return { v, i, lent: .25 + (i * .53) % .9, chaud: 0, salut: 0, dort: 9, pris: false, haie: false, bras: manie, tendu: 1 };
     });
@@ -72,8 +74,11 @@ export class Gardiens {
     while (loin(v.pos, to) > 1) { const d = loin(v.pos, to), k = Math.min(1, vite * PAS / d); v.cap = Math.atan2(to.y - v.pos.y, to.x - v.pos.x); v.pos.x += (to.x - v.pos.x) * k; v.pos.y += (to.y - v.pos.y) * k; if ((pas += PAS) > .56) { pas = 0; this.son('watcher_step', v.pos, .5); } yield 0; }
     v.path = [{ ...to }]; v.cap = cap; v.anim = 'idle'; yield .5; h.pris = false;
   }
-  /** Un feu est entré : l'un d'eux vient au trou, et le bouche. */
-  barrer() { if (this.barre) return; this.barre = true; this.w.run(this.aller(PASSEUR, { x: G.grille.manque, y: N0 + 10 }, N)); }
+  /** Un feu est entré : l'un d'eux vient au trou, et le bouche. `bouche` : il y est, et personne n'est dans le passage. */
+  barrer(bouche: () => void) { if (!this.barre) { this.barre = true; this.w.run(this.boucher(bouche)); } }
+  private *boucher(bouche: () => void): Script {
+    const v = this.tous[PASSEUR]!.v, p = this.w.player, x = G.grille.manque; delete v.corps; yield* this.aller(PASSEUR, { x, y: N0 + 8 }, N); yield () => Math.abs(p.pos.y - N0) > 9 || Math.abs(p.pos.x - x) > 14; v.corps = 0; bouche();
+  }
   /** Quarante cloches. Personne ne l'a demandé. */
   incliner() { this.heure = 0; }
 
@@ -86,5 +91,5 @@ export class Gardiens {
   }
   /** Lui aussi se range, et l'allée est à nous. */
   ecarter() { for (const h of this.tous) if (h.v.pos.x < 905) h.haie = true; this.w.run(this.escorte(this.tous[FORT]!, RANGE, .4)); }
-  private *escorte(h: Homme, to: Vec2, retard: number): Script { h.pris = true; yield retard; yield* this.aller(h.i, to, S, 40); h.haie = true; }
+  private *escorte(h: Homme, to: Vec2, retard: number): Script { h.pris = true; h.v.corps = CORPS; yield retard; yield* this.aller(h.i, to, S, 40); h.v.corps = 0; h.haie = true; }
 }

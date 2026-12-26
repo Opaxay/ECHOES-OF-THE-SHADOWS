@@ -175,7 +175,9 @@ export default function porte(): Level {
   /** Il l'a cachée d'une cloche : elle tombe, et lui court arracher sa page. */
   function* effroi(): Script {
     prendre(); lui!.halted = true; w.flags.porte_fin = -1; w.checkpoint('vol'); const o = decoller(), z0 = o.z, x0 = o.x, x1 = lui!.at.x - 34; w.audio.music('silence', .2); w.audio.hush?.({ depth: 1, fade: .3, keep: ['crumple', 'gasp'] }); regard = { x: (x0 + x1) / 2, y: MUR - 70 };
-    yield .9; setAnim(o, 'tombe', { fondu: .3 }); son('gasp', { x: o.x, y: MUR }, .7, .9); yield* pendant(2.1, k => { o.z = z0 + (16 - z0) * k * k; o.x = x0 + (x1 - x0) * k + Math.sin(k * 9) * 5; }); // elle retombe là où il voit clair son('crumple', { x: o.x, y: MUR }, .7, 1.3); yield* pendant(.9, k => { o.alpha = 1 - k; }); w.removePuppet('vol');
+    yield .9; setAnim(o, 'tombe', { fondu: .3 }); son('gasp', { x: o.x, y: MUR }, .7, .9); yield* pendant(2.1, k => { o.z = z0 + (16 - z0) * k * k; o.x = x0 + (x1 - x0) * k + Math.sin(k * 9) * 5; });
+    // elle est retombée là où il voit clair : un bruit de papier, et elle s'en va
+    son('crumple', { x: o.x, y: MUR }, .7, 1.3); yield* pendant(.9, k => { o.alpha = 1 - k; }); w.removePuppet('vol');
     w.weigh(-.3); yield* aller(retour(), 118); yield .3; yield* denouer(null);
   }
   /** La page, puis tout ce qui était fermé s'ouvre. `o` : l'ombre est encore au bout de son fil. */

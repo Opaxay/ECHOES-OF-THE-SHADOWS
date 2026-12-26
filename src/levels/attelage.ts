@@ -5,7 +5,7 @@
  */
 import type { DrawSprite, Frame, RGB, Vec2 } from '../core/types';
 import type { Attelage, Level, Script, World } from './api';
-import { corde, ECRASES, jour, LAMES, LEVIER } from './attelage.dessins';
+import { corde, ECRASES, GESTE, jour, LAMES, LEVIER, levierA } from './attelage.dessins';
 import { corpsDe, DEBOUT, File, SALUT } from './attelage.file';
 import { Gardes } from './attelage.gardes';
 import { imageMasse, imageRoue, ROUES } from './attelage.masse';
@@ -21,6 +21,8 @@ const BLANC: RGB = [.93, .87, .76], NOIR: RGB = [0, 0, 0];
 const SOLEIL = 1.5;
 /** Une tirée : les chaînes se tendent (0,35), puis la masse glisse. */
 const PAS_S = 1.7;
+/** Un pas du monde, s. */
+const PAS_T = 1 / 60;
 /** Le bas de l'image, une fois en haut. */
 const SOL = BANDE.vue + 280;
 /** Ce qu'il reste à faire à son chevet. */
@@ -29,7 +31,7 @@ const borne = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lisse = 
 
 export default function attelage(): Level {
   const bande = { ...ATTELAGE.frames![0]!, bounds: { ...ATTELAGE.frames![0]!.bounds! } }, room = { ...ATTELAGE, art: { ...ATTELAGE.art, layers: ATTELAGE.art.layers!.map(l => ({ ...l })) }, solids: [...ATTELAGE.solids], spawn: { ...ATTELAGE.spawn }, frames: [bande, ...ATTELAGE.frames!.slice(1)] }, rang = room.art.layers[2]!;
-  let w!: World, m!: Attelage, file!: File, gardes!: Gardes, sortie!: Sortie, cloche!: Clochette, sprite!: DrawSprite, roues: DrawSprite[] = [], levier!: DrawSprite, lames!: DrawSprite, place!: DrawSprite, vides: DrawSprite[] = [], choses: DrawSprite[] = [], corps!: DrawSprite, sienne!: DrawSprite, vieux: Record<'gisant' | 'part' | 'roule' | 'debout', readonly Frame[]>;
+  let w!: World, m!: Attelage, file!: File, gardes!: Gardes, sortie!: Sortie, cloche!: Clochette, sprite!: DrawSprite, roues: DrawSprite[] = [], levier!: DrawSprite, lames!: DrawSprite, lueur!: DrawSprite, place!: DrawSprite, vides: DrawSprite[] = [], choses: DrawSprite[] = [], corps!: DrawSprite, sienne!: DrawSprite, vieux: Record<'gisant' | 'part' | 'roule' | 'debout', readonly Frame[]>;
   let t = 0, n = FILE.sures as number, sursaut = 0, eclat = 9, occupe = false, sorti = false, cote = 0, longe = -9, salut = 0, veille: Veille = 'non', coups = 0, leves = 0, leva = false, voile = 0, attente = 0, pousse = false, debut = 0, frappe = false, haute = false, zone = 'start', souffle = 6, blanc = false, sonne: Vec2 | null = null, dresses = -9, bas = SOL, tournes = -9, pres = false, vu = false;
 
   const auRang = (): Vec2 => ({ x: borne(w.player.pos.x, queue(m.index), m.at.x + 1100), y: 206 }); // là où la file passe au plus près de lui
@@ -91,11 +93,18 @@ export default function attelage(): Level {
   const ecraser = () => { ECRASES.forEach((e, i) => { const s = choses[i]!, plat = m.index >= e.cran; if (plat && s.frame !== e.plat) { s.frame = e.plat; if (t > .5) { son('crumple', { x: e.x, y: 206 }, .9, .8); w.burst('dust', { x: e.x, y: 208, z: 3 }, 8); } } }); };
 
   // ───── l'aiguille ─────
+  /** Un geste du héros, pris à l'image `i` et tenu là ; `ips` : l'allure où l'atlas le joue. */
+  function* depuis(geste: string, i: number, ips: number): Script { const p = w.player; p.anim = geste; p.animSpeed = (i + .1) / (ips * PAS_T); yield 0; p.animSpeed = 0; }
   function* basculer(): Script {
-    const p = w.player, a = AIGUILLE.levier; occupe = p.frozen = true; p.facing = 'n'; yield* aPortee(w, borne(p.pos.x, a.x - 12, a.x + 12), a.y + 13, 'push_rotate', .12);
-    son('iron_bend', a, .8, 1.1); yield* pendant(.5, k => { levier.frame = LEVIER[Math.min(4, Math.floor(lisse(k) * 5))]!; }); w.flags.at_aig = 1; son('gate', a, .9, 1.2); w.noise(a, 190); poserAiguille(); w.burst('dust', { x: AIGUILLE.x + 20, y: 207, z: 2 }, 6); yield .16; p.anim = null; p.frozen = occupe = false; if (w.shade(p.pos) > .9) reprise(ici());
+    const p = w.player, a = AIGUILLE.levier; occupe = p.frozen = true; p.facing = 'n'; yield* aPortee(w, a.x, a.y + 13, 'roue_prend', .24);
+    // ses mains sur le bois ; rien ne vient d'abord, puis il pèse dessus jusqu'à la verticale, et le contrepoids l'emporte
+    son('grip', a, .5, .9); son('iron_bend', a, .8, 1.1); yield* depuis('roue_tourne', GESTE.prise, 16); yield .1; let i = GESTE.prise;
+    const aller = (n: number) => { p.animSpeed = Math.max(0, n - i) / (16 * PAS_T); i = Math.max(i, n); const k = levierA(i); levier.frame = LEVIER[Math.round(k * (LEVIER.length - 1))]!; lames.frame = LAMES[Math.round(borne((k - .45) / .55) * (LAMES.length - 1))]!; };
+    yield* pendant(.56, k => aller(GESTE.prise + (GESTE.fin - GESTE.prise) * (.35 * k + .65 * k * k))); p.animSpeed = 0;
+    w.flags.at_aig = 1; son('gate', a, .9, 1.2); w.noise(a, 190); poserAiguille(); w.burst('dust', { x: AIGUILLE.x + 20, y: 207, z: 2 }, 6); yield .1;
+    if (w.lantern.carried) { yield* depuis('roue_lache', 3, 15); p.animSpeed = 1; yield .24; } else { yield* depuis('roue_prend', 3, 18); p.animSpeed = -1; yield .14; } p.anim = null; p.animSpeed = 1; p.frozen = occupe = false; if (w.shade(p.pos) > .9) reprise(ici());
   }
-  const poserAiguille = () => { const f = w.flags.at_aig ? 1 : 0; levier.frame = LEVIER[f * 4]!; lames.frame = LAMES[f]!; w.hotspots.find(h => h.id === 'levier')!.enabled = !f; m.held = bute(); };
+  const poserAiguille = () => { const f = w.flags.at_aig ? 1 : 0; levier.frame = LEVIER[f * (LEVIER.length - 1)]!; lames.frame = LAMES[f * (LAMES.length - 1)]!; w.hotspots.find(h => h.id === 'levier')!.enabled = !f; m.held = bute(); };
 
   // ───── lui ─────
   /** On la pousse jusqu'à sa main, en trois fois ; un appui donné pendant qu'elle roule compte pour la fois d'après. Au dernier coup elle se redresse. */
@@ -138,7 +147,8 @@ export default function attelage(): Level {
   }
   /** Les mille. */
   function* partir(): Script {
-    const p = w.player; occupe = p.frozen = true; w.flags.vieil_eteigneur = 1; w.weigh(.35); yield 1.2; const v = vieux.part; let cendre = 0; yield* pendant(3, k => { corps.frame = v[Math.min(v.length - 1, Math.floor(k * (v.length - 1)))]!; if (k > .16 && k < .75 && k > cendre) { cendre = k + .05; w.burst('ash', { x: VIEUX.x - 34 + 90 * Math.random(), y: VIEUX.y, z: 8 }, 2); } }); corps.frame = v[v.length - 1]!; yield .8;
+    const p = w.player; occupe = p.frozen = true; w.flags.vieil_eteigneur = 1; w.weigh(.35); yield 1.2; const v = vieux.part; let cendre = 0; yield* pendant(3.5, k => { corps.frame = v[Math.min(v.length - 1, Math.floor(k * (v.length - 1)))]!; const f = (k * 3.5 - .5) / 2.7; if (f > 0 && f < 1 && k > cendre) { cendre = k + .04; w.burst('ash', { x: VIEUX.x - 60 + 122 * f + 8 * Math.random(), y: VIEUX.y, z: 6 }, 2); } }); // des pieds à la main tendue, là où il s'en va
+    corps.frame = v[v.length - 1]!; yield .8;
     w.camera.focus = { x: 1550, y: BANDE.vue + 135 }; yield 1; file.saluer(SALUT.bas); son('bells_down', { x: VIEUX.x - 160, y: 206 }, 1, .7); yield .7; salut = 1; yield 4.2; w.sketch('mille_inclines');
     // personne ne se relève ; la vue passe devant eux, jusqu'à la tranchée
     w.camera.focus = { x: PASSAGE.x - 60, y: BANDE.vue + 135 }; sortie.insister(); yield 3; w.camera.focus = null; p.frozen = occupe = false; reprise('tete');
@@ -146,7 +156,7 @@ export default function attelage(): Level {
 
   // ───── partir ─────
   function* sortir(): Script {
-    const p = w.player; sorti = p.frozen = true; if (!w.flags.vieil_eteigneur) { w.flags.vieil_eteigneur = -1; w.weigh(-.25); yield 1.4; } w.post.fadeColor = BLANC; w.audio.hush?.(null, 2); w.run(w.fade(1, 1.6)); yield* parDessus(w, 1.65, PASSAGE.x, 26); w.goto('fenetre', 'start');
+    const p = w.player; sorti = p.frozen = true; if (!w.flags.vieil_eteigneur) { w.flags.vieil_eteigneur = -1; w.weigh(-.25); yield 1.4; } w.post.fadeColor = BLANC; w.audio.hush?.(null, 2); w.run(w.fade(1, 1.6)); lueur.y -= 60; lueur.z = -60; /* il marche dedans, pas derrière */ yield* parDessus(w, 1.65, PASSAGE.x, 13); w.goto('fenetre', 'start');
   }
 
   /** Plus rien n'avance : l'oeil doit trouver par où l'on s'en va. */
@@ -176,7 +186,7 @@ export default function attelage(): Level {
       n = (f.fonderie ?? 0) > 0 ? FILE.n : FILE.sures; const au = arret(f.at_cran ?? 0, !!f.at_aig); if (f.at_cran) f.at_cran = au; replacer(); if (point !== 'start') p.pos = { ...(room.spawn[point] ?? room.spawn.masse!) }; p.facing = 'n';
       m = w.attelage({ id: 'masse', from: au, stops: Array.from({ length: CRANS + 1 }, (_, i) => masse(i)), blocks: TRANCHES, solid: false, seconds: PAS_S, bell: false, onStrain: tendre, onMove: glisser, onStop: i => { arreter(i); m.held = bute(); }, onHeld: () => { w.run(buter()); } });
       sprite = { frame: imageMasse(), ...masse(au) }; roues = ROUES.u.map(() => ({ frame: imageRoue(0), x: 0, y: 0 })); choses = ECRASES.map(e => ({ frame: au >= e.cran ? e.plat : e.debout, x: e.x, y: 208 }));
-      levier = { frame: LEVIER[0]!, x: AIGUILLE.levier.x, y: AIGUILLE.levier.y }; lames = { frame: LAMES[0]!, x: AIGUILLE.x - 4, y: 207 }; w.extraSprites.push({ frame: jour(u => crete(PASSAGE.x + u), 27, crete(PASSAGE.x)), x: PASSAGE.x, y: crete(PASSAGE.x) }, lames, sprite, ...roues, ...choses, levier); file = new File(w, set, dx()); gardes = new Gardes(w, file); sortie = new Sortie(w); cloche = new Clochette(w, () => file.hommes.filter(h => !h.parti && !(h.i & 1)).map(h => file.place(h.i)), () => occupe || frappe || veille !== 'non');
+      levier = { frame: LEVIER[0]!, x: AIGUILLE.levier.x, y: AIGUILLE.levier.y }; lames = { frame: LAMES[0]!, x: AIGUILLE.x - 4, y: 207 }; lueur = { frame: jour(u => crete(PASSAGE.x + u), 27, crete(PASSAGE.x)), x: PASSAGE.x, y: crete(PASSAGE.x), z: 0 }; w.extraSprites.push(lueur, lames, sprite, ...roues, ...choses, levier); file = new File(w, set, dx()); gardes = new Gardes(w, file); sortie = new Sortie(w); cloche = new Clochette(w, () => file.hommes.filter(h => !h.parti && !(h.i & 1)).map(h => file.place(h.i)), () => occupe || frappe || veille !== 'non');
       const rien = LAMES[0]!, pris = (c: string) => set?.[c]?.frames ?? [rien]; place = { frame: pris('bricole_petite')[0]!, ...petit(au) }; vides = file.hommes.map(() => ({ frame: pris('bricole_vide')[0]!, x: 0, y: petit(0).y, alpha: 0 })); w.extraSprites.push(place, ...vides); for (const h of file.hommes) if (h.i >= n) h.parti = true;
       w.hotspots.push({ id: 'levier', x: AIGUILLE.levier.x, y: AIGUILLE.levier.y + 4, r: 20, enabled: true }, { id: 'cloche', ...CLOCHE.de, r: 20, enabled: (f.at_roule ?? 0) < 3 }, { id: 'bois', x: TRAVERSE.x, y: TRAVERSE.y + 6, r: 22, enabled: true });
       vieux = { gisant: pris('vieux_gisant'), part: pris('vieux_part'), roule: pris('vieux_cloche_roule'), debout: pris('vieux_cloche_debout') }; corps = { frame: f.vieil_eteigneur === 1 ? vieux.part[vieux.part.length - 1]! : vieux.gisant[0]!, ...VIEUX }; sienne = { frame: rien, ...CLOCHE.de }; w.extraSprites.push(...corde(LONGE), corps, sienne); poserCloche((f.at_roule ?? 0) / 3);

@@ -5,6 +5,8 @@ import type { Pixels } from '../../src/core/types';
 import { abrite, AXE, BANDE, CADRE, FLAMME, FOULE, LAMPE_FOULE, LARGE, petite, PLACE, PLAINE, porte, SOIR } from '../../src/levels/fenetre.room';
 import { type Col, hex, type Mat, Painter, ramp, rng, savePng, saveSurface } from '../paint/kit';
 import { Toile } from './dehors';
+import { VIVANTS } from '../../src/levels/fenetre.gens';
+import { type Charge, corps } from '../../src/levels/plaine.corps';
 import { brins, ciel, debout, type Decoupe, decouper, enMarche, herbe, MORTE, naitre, Nuit, VERTE } from './plaine';
 import { clamp01, fbm, noise, smooth } from './seuil.brushes';
 
@@ -72,19 +74,27 @@ function soir(d: Painter) {
   d.contact(CADRE.x - CADRE.demi - 8, CADRE.x + CADRE.demi + 9, CADRE.y, 5, .45); cadre(d);
 }
 
-/** Ceux qui marchent, tous, de dos. L'herbe est verte sous leurs ombres d'avant : elles n'avaient jamais bougé. */
-function foule(d: Painter) {
-  const F = FOULE, R = rng(68), nuit = new Nuit(LARGE.w, LARGE.h), haut = (x: number) => Math.round(F.y + F.crete + 3 * Math.sin((x - F.x) * .014) + 1.6 * Math.sin((x - F.x) * .041 + 2)), gens: { x: number; y: number; c: Decoupe }[] = [], CHARGES = ['ballot', 'baton', 'valise', 'matelas', 'cage', 'chaise'] as const;
-  for (let i = 0; i < 900 && gens.length < 58; i++) {
-    const q = R() ** 1.25, y = F.y + F.crete + 5 + q * 168, x = F.x + 12 + R() * (F.w - 24), s = .26 + .98 * q, e = 15 + 34 * q; if (gens.some(g => Math.hypot(g.x - x, (g.y - y) * 2.1) < e)) continue; const face = R.chance(.5) ? 1 : -1;
-    gens.push({ x: Math.round(x), y: Math.round(y), c: enMarche(decouper(naitre('voisin', R.int(10, 19), 1.25 * s, 'ecoute', 0, { facing: face })), { talon: face, ...(s > .75 && R.chance(.3) ? { charge: R.pick(CHARGES) } : {}) }) });
+/** Ceux qui marchent. `VIVANTS` (fenetre.gens.ts) sont de ceux-là, à leur place : le lieu les fait bouger, on ne les peint pas. */
+interface Marcheur { x: number; y: number; s: number; forme: number; face: 1 | -1; charge?: Charge; c: Decoupe }
+export function gens(R: ReturnType<typeof rng>): Marcheur[] {
+  const F = FOULE, l: Marcheur[] = [], CHARGES = ['ballot', 'baton', 'valise', 'matelas', 'cage', 'chaise'] as const;
+  for (let i = 0; i < 900 && l.length < 58; i++) {
+    const q = R() ** 1.25, y = F.y + F.crete + 5 + q * 168, x = F.x + 12 + R() * (F.w - 24), s = .26 + .98 * q, e = 15 + 34 * q; if (l.some(g => Math.hypot(g.x - x, (g.y - y) * 2.1) < e)) continue; const face = R.chance(.5) ? 1 : -1, forme = R.int(10, 19), charge = s > .75 && R.chance(.3) ? R.pick(CHARGES) : undefined;
+    l.push({ x: Math.round(x), y: Math.round(y), s, forme, face, charge, c: enMarche(decouper(naitre('voisin', forme, 1.25 * s, 'ecoute', 0, { facing: face })), { talon: face, charge }) });
   }
-  for (const g of gens) for (let z = 0; z < g.c.h; z += .5) for (let u = -g.c.ax; u < g.c.w - g.c.ax; u += .5) {
+  return l;
+}
+/** Rien que son relief : l'ombre qu'il fait à la lampe. */
+function dresse(d: Painter, c: Decoupe, x: number, y: number) { const { surface: { albedo: a, geo: q }, ax } = corps(c); for (let j = 0; j < a.h; j++) for (let i = 0; i < a.w; i++) { const X = x - ax + i, Y = y - a.h + j, o = (j * a.w + i) * 4; if (a.data[o + 3] && X >= 0 && X < d.w && Y >= 0 && Y < d.h) d.s.geo.data[(Y * d.w + X) * 4 + 2] = q.data[o + 2]!; } }
+/** Tous, de dos. L'herbe est verte sous leurs ombres d'avant : elles n'avaient jamais bougé. */
+function foule(d: Painter) {
+  const F = FOULE, R = rng(68), l = gens(R), nuit = new Nuit(LARGE.w, LARGE.h), haut = (x: number) => Math.round(F.y + F.crete + 3 * Math.sin((x - F.x) * .014) + 1.6 * Math.sin((x - F.x) * .041 + 2));
+  for (const g of l) for (let z = 0; z < g.c.h; z += .5) for (let u = -g.c.ax; u < g.c.w - g.c.ax; u += .5) {
     if (!g.c.noir[(g.c.h - 1 - (z | 0)) * g.c.w + Math.min(g.c.w - 1, Math.max(0, Math.round(g.c.ax + u)))]) continue;
     const p = porte(LAMPE_FOULE, g.x + u, g.y, z), X = Math.round(p.x), Y = Math.round(p.y); if (X >= F.x && X < F.x + F.w && Y < F.y + F.h && Y >= F.y) nuit.m[Y * LARGE.w + X] = 1;
   }
   herbe(d, { x: F.x, y: F.y, w: F.w, h: F.h }, { x: LAMPE_FOULE.x, y: LAMPE_FOULE.y }, haut, nuit, R, 680, () => true, () => 0); brins(d, F.x, F.x + F.w, haut, R);
-  for (const g of gens.sort((a, b) => a.y - b.y)) debout(d, g.c, g.x, g.y);
+  for (const g of l.sort((a, b) => a.y - b.y)) if (VIVANTS.some(v => v.x === g.x && v.y === g.y)) dresse(d, g.c, g.x, g.y); else debout(d, g.c, g.x, g.y);
 }
 
 /** Le soir : du bleu, du violet, une dernière braise à l'horizon. Aucune étoile. */

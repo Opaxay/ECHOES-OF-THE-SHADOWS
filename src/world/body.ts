@@ -25,6 +25,8 @@ const ASLEEP = new Set(['dort_debout', 'remue', 'reveil_debout']);
 const NOD = ['reveil_debout', 1.5, 2.2] as const, PEEL = ['penche_ecoute', 1.5, .9] as const;
 /** Une pose demandée en marchant, ou loin de son cap, attend qu'il se soit arrêté et tourné (ARRET, VOLTE, s), puis va un peu plus vite que son instant jusqu'à le rejoindre (RATTRAPE). */
 const ARRET = .3, VOLTE = .4, RATTRAPE = .45;
+/** Quand il cherche sur place : de combien la pose balaie de part et d'autre de son cap, rad ; le temps qu'il met à finir un tour (tools/chars, `cesse_cw_e`), s. */
+const BALAI = .3, CESSE = 7 / 15;
 const treadOf = (g: Gait, cap: number): Tread => { const stride = strideOf(g, cap); return { stride, stance: STANCE, reach: stride * STANCE / 2, wide: 5.4, drawn: STANCE }; };
 /** `stride` : pied qui porte pendant la marche, `step` : pied qu'il ramène sous lui */
 export type Landing = { at: Vec2; kind: 'stride' | 'step' };
@@ -42,7 +44,7 @@ export class Body {
   /** il vient de s'arrêter, et son prochain geste n'est pas encore choisi : il garde son image, un pas de temps */ private suspend = false;
   /** il va s'endormir, mais finit d'abord son pas et son demi-tour */ private drowsy = false; /** instant de la pose qu'il prendra une fois arrêté et tourné, ou -1 */ private volte = -1;
   /** il cherchait, plié en deux : il se tourne ainsi, et ne se redresse qu'après */ private plie = false; /** instant montré au dernier pas de temps */ private vu = 0;
-  /** où balayait sa cloche quand il s'est mis à tourner en cherchant, rad : le tour part de là */ private balai = 0;
+  /** de combien l'image qu'on voyait était tournée quand il s'est mis à tourner en cherchant, rad : le tour part de là et la rattrape */ private balai = 0; private vuA = 0; private sens: 'cw' | 'ccw' = 'cw';
   private striding = false; private short = 0; private since = 9; private shown = ''; private clock = 0; private still = 0;
   constructor(private v: Watcher) { this.cap = this.want = v.facing === 1 ? 0 : Math.PI; this.cap = this.want = this.asked() ?? this.cap; this.dir = this.eighth(); this.last = { ...v.pos }; this.side = v.facing; this.feet = [this.rest(0), this.rest(1)]; }
 
@@ -83,8 +85,10 @@ export class Body {
       if (this.volte >= 0 && this.since >= ARRET) { this.zero = Math.max(0, v.animTime - this.volte); this.volte = -1; }
       if (this.plie) { this.plie = false; this.since = .1; }
     }
-    this.side = v.facing; const clip = this.pick(); this.balai *= Math.exp(-7 * dt);
-    if (clip !== this.shown) { if (clip.startsWith('cherche')) this.balai = this.shown.startsWith('search') ? (clip.endsWith('_cw') ? -.15 : .15) - .5 * Math.sin(TAU * this.clock * 7 / 20) : 0; this.shown = clip; this.clock = 0; } else this.clock += dt;
+    this.side = v.facing; const clip = this.pick();
+    // l'image en avance sur lui l'attend, au lieu de revenir en arrière ; en retard, elle le rattrape
+    const fait = swing(this.vuA, this.cap), rend = this.balai * (1 - Math.exp(-7 * dt)); this.vuA = this.cap; this.balai -= this.balai * swing(this.cap, this.want) > 0 ? clamp(rend, -Math.abs(fait), Math.abs(fait)) : rend;
+    if (clip !== this.shown) { if (clip.startsWith('cherche')) this.balai = /^(spin|cherche)/.test(this.shown) ? 0 : clamp(swing(this.cap, this.dir * EIGHTH) + (this.shown.startsWith('search') ? (clip.endsWith('_cw') ? -.08 : .08) - BALAI * Math.sin(TAU * (this.clock * 7 / 20 - .04)) : 0), -.6, .6); this.shown = clip; this.clock = 0; } else this.clock += dt;
     this.vu = this.instant(clip);
     return out;
   }
@@ -128,6 +132,8 @@ export class Body {
     if (WHOLE.has(a) || a === 'bow') return `${a}_${v.facing === 1 ? 'e' : 'w'}`;
     if (this.striding) return `${a === 'walk' && this.since < GO ? 'go' : a === 'wade' ? 'walk' : a === 'charge' && this.lance < FOND ? 'fond' : a}_${d}`;
     const left = swing(this.cap, this.want); if ((a === 'search' || this.plie) && Math.abs(left) > .12 && (Math.abs(left) > .5 || this.shown.startsWith('cherche'))) return left > 0 ? 'cherche_cw' : 'cherche_ccw';
+    // le tour fini, l'étoffe et les bras reviennent avant qu'il se remette à balayer
+    if (a === 'search' && (this.shown.startsWith('cherche') || (this.shown === `cesse_${this.sens}_${d}` && this.clock < CESSE))) { if (this.shown.startsWith('cherche')) this.sens = this.shown.endsWith('_cw') ? 'cw' : 'ccw'; return `cesse_${this.sens}_${d}`; }
     if (a === 'search' || a === 'alert') return `${a}_${d}`;
     if (Math.abs(left) > .5 || (this.turning && this.shown.startsWith('spin'))) return left > 0 ? 'spin_cw' : 'spin_ccw';
     // surpris, il s'arrête net pour écouter ; sinon la masse met un moment à s'immobiliser

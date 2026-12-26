@@ -10,6 +10,7 @@ import type { World } from './api';
 import { met, rampe, ton, vide } from './attelage.masse';
 import { FILE, homme, masse, PAS, petit } from './attelage.room';
 
+const lisse = (k: number) => { const q = Math.max(0, Math.min(1, k)); return q * q * (3 - 2 * q); };
 const FER = rampe('0e0a18 221c2c 3e3444 685860 a08878'), CORDE = [[52, 34, 40], [122, 86, 66], [186, 140, 96]] as const;
 /** Les poses : [clip de `veilleur3`, combien de s il dure ici]. Tirer va un rien moins vite que l'atlas : un pas de la masse dure 2,05 s. */
 type Pose = 'repos' | 'repos2' | 'tire' | 'force' | 'detele' | 'rattele' | 'incline' | 'dresse' | 'tourne' | 'remet';
@@ -40,12 +41,21 @@ function miroir(f: Frame): Frame {
   const { w, h } = f.surface.albedo, s = vide(w, h); for (const c of ['albedo', 'geo', 'mat'] as const) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = (y * w + x) * 4, q = (y * w + w - 1 - x) * 4; s[c].data.set(f.surface[c].data.subarray(o, o + 4), q); if (c === 'geo') s.geo.data[q] = 255 - f.surface.geo.data[o]!; }
   return { surface: s, ax: w - 1 - f.ax, ay: f.ay };
 }
-/** Tournés vers nous : le quart de tour, l'attente, le salut. */
-interface Faces { tour: Frame[]; attend: Frame[]; salue: Frame[] }
+/** Tournés vers nous : le quart de tour, l'attente, le salut ; et les deux derniers, vus dans un miroir, pour ceux qui saluent de la main gauche. */
+interface Faces { tour: Frame[]; attend: readonly [Frame[], Frame[]]; salue: readonly [Frame[], Frame[]] }
+/**
+ * Trente-quatre hommes, pas trente-quatre copies. Une fois tournés vers lui, chacun a sa main, sa façon de se tenir et son souffle. `bas` : de combien d'images il s'incline de plus que les autres ; `T`, `de` : son souffle, s ;
+ * `vite` : son pas dans le salut ; `tremble` : l'un d'eux ne tient pas sa main tranquille ; `teinte` : son bronze à lui.
+ */
+const alea = (i: number, n: number) => { const v = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
+const BRONZES = [[1, 1, 1], [.9, .91, .98], [1.07, 1.02, .92], [.95, 1.04, 1.02], [1.03, .95, .92]] as const;
+const HOMMES = Array.from({ length: FILE.n }, (_, i) => ({ gauche: alea(i, 1) < .42 ? 1 as const : 0 as const, bas: -.4 + 2 * alea(i, 2), T: 3.4 + 1.8 * alea(i, 3), de: 9 * alea(i, 4), vite: .8 + .45 * alea(i, 5), tremble: i % 9 === 4, teinte: BRONZES[Math.floor(alea(i, 6) * BRONZES.length)]! }));
+/** Au plus bas du salut, l'atlas tient la pose quatorze images de long : l'étoffe et le dos y bougent à peine. On les parcourt au rythme de chacun. */
+const TENUE = { milieu: 23.5, course: 6.5, fin: 30 };
 const faces = new WeakMap<CharSet, Faces>();
 function deFace(set: CharSet | null): Faces | null {
-  let r = set && faces.get(set); if (r) return r; const spin = set?.spin_cw?.frames, idle = set?.idle_s?.frames, salue = set?.salue_s?.frames; if (!set || !spin?.[0]?.surface || !idle || !salue) return null;
-  r = { tour: Array.from({ length: 9 }, (_, i) => campe(set, spin[i]!, i / 8)), attend: idle.map(f => campe(set, f, 1)), salue: salue.slice(0, SALUT.bas + 1).map(f => campe(set, f, 1)) }; faces.set(set, r); return r;
+  let r = set && faces.get(set); if (r) return r; const spin = set?.spin_cw?.frames, idle = set?.idle_s?.frames, salue = set?.salue_s?.frames; if (!set || !spin?.[0]?.surface || !idle || !salue) return null; const deux = (l: readonly CharFrame[]): [Frame[], Frame[]] => { const d = l.map(f => campe(set, f, 1)); return [d, d.map(miroir)]; };
+  r = { tour: Array.from({ length: 9 }, (_, i) => campe(set, spin[i]!, i / 8)), attend: deux(idle), salue: deux(salue.slice(0, TENUE.fin + 1)) }; faces.set(set, r); return r;
 }
 /** Les images du veilleur ; null sans images (essais). */
 export const corpsDe = (w: World): CharSet | null => (w as unknown as { chars?: { veilleur: CharSet } | null }).chars?.veilleur ?? null;
@@ -74,7 +84,7 @@ export class File {
   place(i: number): Vec2 { const p = homme(0, i); return { x: p.x + this.hommes[i]!.pas, y: p.y }; }
   attache(i: number): Vec2 { const p = homme(0, i); return { x: p.x + this.dx, y: p.y }; }
   joue(h: Homme, pose: Pose, retard = 0) { h.pose = pose; h.t = -retard; }
-  private reposer(h: Homme) { this.joue(h, h.i % 3 ? 'repos' : 'repos2'); h.t = (h.i * 1.37 + h.pas * .1) % SOUFFLE; }
+  private reposer(h: Homme) { delete h.sprite.tint; this.joue(h, h.i % 3 ? 'repos' : 'repos2'); h.t = (h.i * 1.37 + h.pas * .1) % SOUFFLE; }
   get tournee() { return this.salut.ouverte; }
   /** Sa sangle est par terre. */
   libre(h: Homme) { return h.parti || (h.pose === 'detele' && h.t > SANGLE.lache) || (h.pose === 'rattele' && h.t < SANGLE.prend) || (h.pose === 'tourne' && h.t > .6) || (h.pose === 'remet' && h.t < FACE.tour + .3); }
@@ -88,9 +98,13 @@ export class File {
   /** L'image de quelqu'un qui se tourne vers nous, attend, salue, ou s'en retourne. */
   private deFace(h: Homme, dt: number): Frame {
     const f = this.faces, t = Math.max(0, h.pose === 'tourne' ? h.t : FACE.leve + FACE.tour - Math.max(0, h.t)), rien = this.vues.repos[0]!; if (t < FACE.leve) return this.vues.dresse[Math.min(9, Math.floor(t * 10))] ?? rien; if (!f) return rien;
-    if (t < FACE.leve + FACE.tour) return f.tour[Math.min(8, Math.floor((t - FACE.leve) / FACE.tour * 9))]!;
-    if (this.salut.t > this.onde(h) && h.pose === 'tourne') { const d = this.salut.but - h.salut; h.salut += Math.sign(d) * Math.min(Math.abs(d), FACE.vite * dt); }
-    return h.salut < .5 ? f.attend[Math.floor((Math.max(0, h.t) + h.i * .7) * 5) % f.attend.length]! : f.salue[Math.min(f.salue.length - 1, Math.round(h.salut))]!;
+    const q = HOMMES[h.i]!, k = lisse((t - FACE.leve) / FACE.tour); h.sprite.tint = [0, 1, 2].map(c => 1 + (q.teinte[c]! - 1) * k) as [number, number, number];
+    const attente = f.attend[q.gauche][Math.floor((Math.max(0, h.t) + h.i * .7) * 5) % f.attend[0].length]!, tour = Math.floor((t - FACE.leve) / FACE.tour * 9); if (tour < (q.gauche ? 7 : 9)) return f.tour[tour]!; // le gaucher quitte le tour avant la fin : de là, ses deux côtés se valent
+    if (this.salut.t > this.onde(h) && h.pose === 'tourne') { const d = this.salut.but - h.salut; h.salut += Math.sign(d) * Math.min(Math.abs(d), FACE.vite * q.vite * dt); }
+    if (h.salut < .5) return attente;
+    // la main au coeur, il respire encore : la tête et la main montent et descendent d'un rien, à son rythme
+    const s = Math.sin((h.t + q.de) / q.T * 2 * Math.PI), droit = lisse((h.salut - 5) / 3), bas = lisse((h.salut - 16) / 7), main = q.tremble && Math.sin(h.t * 1.3 + q.de) > -.2 && Math.floor(h.t * 11) & 1 ? .9 : 0;
+    const i = h.salut + main * droit + droit * (1 - bas) * (q.bas + .9 + .9 * s) + bas * (TENUE.milieu - SALUT.bas + TENUE.course * s); return f.salue[q.gauche][Math.max(0, Math.min(TENUE.fin, Math.round(i)))]!;
   }
   /** Tous à la fois, à un souffle près. Celui qui finit une tirée enchaîne de lui-même. Chacun passe devant celui qui le précède : on voit toutes les cloches. */
   tous(pose: Pose, etale = .12) { if (pose === 'tire') this.but += PAS; for (const h of this.hommes) if (!h.parti && h.pose !== 'detele' && h.pose !== 'rattele' && h.pose !== 'tourne' && h.pose !== 'remet') { if (h.pose === 'tire') { if (pose === 'tire' && h.t > CLIPS.tire[1] - .4) continue; h.pas += PAS; } this.joue(h, pose, etale * (((h.i * 7) % 11) / 11)); } }

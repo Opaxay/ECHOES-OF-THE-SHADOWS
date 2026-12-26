@@ -34,13 +34,13 @@ export function nearestOnPoly(p: Vec2[], x: number, y: number): { x: number; y: 
 /** Distance signée au polygone : négative à l'intérieur. */
 export const polyDist = (p: Vec2[], x: number, y: number) => { const d = nearestOnPoly(p, x, y).d; return inPoly(p, x, y) ? -d : d; };
 
-/** Repousse un cercle hors des polygones ; plusieurs passes pour les coins. Glisse naturellement le long des bords. */
-export function pushOut(pos: Vec2, r: number, polys: readonly Vec2[][], circles: readonly { x: number; y: number; r: number }[] = []): Vec2 {
+/** Repousse un cercle hors des polygones ; plusieurs passes pour les coins. Glisse naturellement le long des bords. `court` : distance qui suffit pour ce polygone-là, si elle est plus petite que le rayon. */
+export function pushOut(pos: Vec2, rayon: number, polys: readonly Vec2[][], circles: readonly { x: number; y: number; r: number }[] = [], court?: (p: Vec2[]) => number): Vec2 {
   let { x, y } = pos;
   for (let pass = 0; pass < 5; pass++) {
     let moved = false;
     for (const p of polys) {
-      const q = nearestOnPoly(p, x, y), inside = inPoly(p, x, y);
+      const r = court ? Math.min(rayon, court(p)) : rayon, q = nearestOnPoly(p, x, y), inside = inPoly(p, x, y);
       if (!inside && q.d >= r) continue;
       if (q.d < 1e-6) { // pile sur le bord : on sort par la normale du centre
         const c = p.reduce((s, v) => ({ x: s.x + v.x / p.length, y: s.y + v.y / p.length }), { x: 0, y: 0 }), l = Math.hypot(x - c.x, y - c.y) || 1;
@@ -52,14 +52,14 @@ export function pushOut(pos: Vec2, r: number, polys: readonly Vec2[][], circles:
       moved = true;
     }
     for (const c of circles) {
-      const dx = x - c.x, dy = y - c.y, d = Math.hypot(dx, dy), m = r + c.r;
+      const dx = x - c.x, dy = y - c.y, d = Math.hypot(dx, dy), m = rayon + c.r;
       if (d >= m) continue;
       if (d < 1e-6) y += m; else { x += (dx / d) * (m - d); y += (dy / d) * (m - d); }
       moved = true;
     }
     if (!moved) return { x, y };
   }
-  return circles.length ? pushOut({ x, y }, r, polys) : { x, y }; // coincé entre un objet et un mur : le mur a toujours le dernier mot
+  return circles.length ? pushOut({ x, y }, rayon, polys, [], court) : { x, y }; // coincé entre un objet et un mur : le mur a toujours le dernier mot
 }
 
 export function segCrossesPoly(a: Vec2, b: Vec2, p: Vec2[]): boolean {

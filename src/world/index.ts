@@ -130,7 +130,7 @@ export class GameWorld implements World {
     this.objects = []; this.platforms.clear(); this.meta.clear(); this.lifts.clear(); this.falling.clear(); this.puppets.clear(); this.watchers = []; this.braziers = []; this.lamps = []; this.rondes = []; this.lampes.clear(); this.fires.clear(); this.fireProps.clear(); this.hotspots = []; this.extraSprites = [];
     // copies : un niveau peut moduler lumières et ambiance sans abîmer la définition de la salle
     this.lights = structuredClone(this.room.lights); this.ambience = structuredClone(this.room.ambience); if (!net) this.post = newPost(); this.lightsCache = this.castersCache = null;
-    Object.assign(this.player, { frozen: false, anim: null, animSpeed: 1, visible: true, veiled: false, raised: false, facing: 's', hasBell: true, hasHelmet: false }); Object.assign(this.lantern, { lit: true, carried: true }); this.player.hasLantern = true;
+    Object.assign(this.player, { frozen: false, anim: null, animSpeed: 1, charge: false, visible: true, veiled: false, raised: false, facing: 's', hasBell: true, hasHelmet: false }); Object.assign(this.lantern, { lit: true, carried: true }); this.player.hasLantern = true;
     this.hero.teleport(this.spawnOf(checkpoint) ?? { x: this.room.art.w / 2, y: this.room.art.h / 2 });
     this.camera.focus = null; this.camera.frame(null, 0); this.cadres.clear(); this.camera.bounds = { x: 0, y: 0, w: this.room.art.w, h: this.room.art.h }; this.camera.snap();
     if (!net) this.audio.musicPart?.(0); this.deps.audio.place?.(level.id); this.hushes.settle(); this.traces.enter(); this.semis.enter();
@@ -255,7 +255,7 @@ export class GameWorld implements World {
   bodies() {
     const out = this.objects.map(o => ({ x: o.pos.x, y: o.pos.y, r: o.pos.z < 16 && !STEP.has(o.model) ? bodyRadius(this.models, o) : 0 })).filter(c => c.r > 0);
     if (!this.lantern.carried && this.lantern.pos.z < 4) out.push({ x: this.lantern.pos.x, y: this.lantern.pos.y, r: 1.5 });
-    for (const v of this.watchers) if (still(v)) out.push({ x: v.pos.x, y: v.pos.y, r: 9 }); return out;
+    for (const v of this.watchers) if (still(v) && v.corps !== 0) out.push({ x: v.pos.x, y: v.pos.y, r: v.corps ?? 9 }); return out;
   }
   clearSpot(p: Vec2, r: number, round: { x: number; y: number; r: number }[] = []): Vec2 { const q = pushOut(p, r, [...this.room.solids, ...this.room.voids], round); return { x: Math.round(q.x), y: Math.round(q.y) }; }
   /** Même règle que tools/solve.ts : un plateau sur pieds porte aussi, même si l'occulteur commence au-dessus du sol. */
@@ -355,7 +355,12 @@ export class GameWorld implements World {
   findScene(id: SceneId, screenId: string, rect: Rect, o?: SceneOptions) { return this.beliefs.composed(id, screenId, rect, o); }
   bridgeCoverage(corridor: Rect, dir: 'x' | 'y', id?: string) { return this.beliefs.bridge(corridor, dir, id); }
   shadowRect(o: PlacedObject, lightId: string, screenId?: string) { const l = this.allLights().find(q => q.id === lightId), s = screenId === undefined ? null : this.screen(screenId); return l && (s || screenId === undefined) ? emprise(this.models, o, l, s ? s.y : null) : null; }
-  ronde(def: RondeDef) { this.rondes.find(q => q.id === def.id && !q.dead)?.remove(); const r = new Ronde(this, def); this.rondes.push(r); this.lightsCache = null; return r; }
+  /** La même lampe repart sur un autre chemin : elle garde sa flamme, jamais deux lampes à la fois au même endroit. */
+  ronde(def: RondeDef) {
+    const o = [...this.rondes].reverse().find(q => q.id === def.id), r = new Ronde(this, def);
+    if (o) { if (r.relaie(o)) this.rondes = this.rondes.filter(q => q !== o); else o.remove(); }
+    this.rondes.push(r); this.lightsCache = null; return r;
+  }
   get holding() { return this.hand.holding; }
   setSolidShadow(id: string, on: boolean, rect: Rect, onFloor: boolean, screenId?: string) { this.beliefs.solid(id, on, rect, onFloor, true, screenId); }
   setLadder(id: string, on: boolean, rect: Rect, screenId?: string) { this.beliefs.solid(id, on, rect, false, false, screenId); }
@@ -515,6 +520,7 @@ export class GameWorld implements World {
   snuff(by?: Watcher) { if (by && this.level.onCaught) { by.facing = this.player.pos.x < by.pos.x ? -1 : 1; if (this.level.onCaught(this, by)) return; } this.snuffing.start(by); }
   releaseHeroFade() { const w = this; this.system.run((function* (): Script { while (w.heroFade > 0) { w.heroFade = Math.max(0, w.heroFade - DT / .5); yield 0; } })()); }
   prepare(level: LevelId, checkpoint = 'start') { this.deps.onPrepare?.(level, checkpoint); }
+  get paume() { return this.hero.paume; }
   heroFrame(clip: string) { const f = this.chars?.hero[clip]?.frames; return f?.[f.length - 1] ?? null; }
   credits() { this.player.frozen = true; this.deps.onCredits?.(this.traces.data); }
   registre(s: ScenarioRegistre = {}): Registre { return this.deps.onRegistre?.(s) ?? registreMuet(s); }

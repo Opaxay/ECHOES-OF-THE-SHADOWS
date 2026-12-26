@@ -26,12 +26,12 @@ function relever(p: Puppet): Decoupe {
 /** Ce qu'on emporte quand on ne revient pas : noir comme le reste, seule la forme parle. */
 export type Charge = 'ballot' | 'baton' | 'valise' | 'matelas' | 'cage' | 'chaise';
 /** Le même corps, arrêté en pleine marche : un talon levé, le corps qui penche vers l'avant de sa route, et ce qu'il porte. Vu de dos, il n'a ni bretelles ni boutons. */
-export function enMarche(d: Decoupe, o: { talon?: 1 | -1; charge?: Charge } = {}): Decoupe {
+export function enMarche(d: Decoupe, o: { talon?: 1 | -1; charge?: Charge; /** il s'est arrêté : le talon est retombé */ pose?: boolean } = {}): Decoupe {
   const m = 40, w = d.w + m * 2, h = d.h + 14, noir = new Uint8Array(w * h), ax = d.ax + m, la = (u: number, z: number) => { const x = d.ax + u, y = d.h - 1 - z; return x >= 0 && y >= 0 && x < d.w && y < d.h && d.noir[y * d.w + x] === 1; };
   const met = (u: number, z: number) => { const x = ax + Math.round(u), y = h - 1 - Math.round(z); if (x >= 0 && y >= 0 && x < w && y < h) noir[y * w + x] = 1; }, t = o.talon ?? 1;
   for (let z = 0; z < d.h; z++) for (let u = -d.ax; u < d.w - d.ax; u++) {
     const plein = la(u, z) || (z > d.h * .3 && la(u - 1, z) && la(u + 1, z)) || (z > d.h * .3 && (la(u - 1, z) || la(u - 2, z)) && (la(u + 1, z) || la(u + 2, z)) && la(u, z + 3) && la(u, z - 3)); if (!plein) continue;
-    const leve = u * t > 0 && z < d.h * .42; if (leve && z < 4) continue; met(u + (leve && z < 8 ? -t : 0), z);
+    const leve = !o.pose && u * t > 0 && z < d.h * .42; if (leve && z < 4) continue; met(u + (leve && z < 8 ? -t : 0), z);
   }
   const H = d.h, rect = (x0: number, x1: number, z0: number, z1: number, r = 0) => { for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) { const a = Math.min(x - x0, x1 - 1 - x), b = Math.min(z - z0, z1 - 1 - z); if (a + b >= r) met(x, z); } };
   if (o.charge === 'ballot') { for (let z = 0; z < 27; z++) for (let x = -17; x <= 17; x++) if (Math.hypot(x / (15 + 1.5 * Math.sin(z * .5)), (z - 13) / 13) < 1) met(x, H * .46 + z); rect(-2, 3, Math.round(H * .46) + 25, Math.round(H * .46) + 31, 1); }

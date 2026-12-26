@@ -35,6 +35,8 @@ interface Chose { t: Target; at: Vec2; lack: number; gap: number; face: number }
 interface Elan { t: Target; use: boolean; turn: number; flip: boolean; left: number; slow: number }
 /** hauteur à laquelle ses mains serrent l'objet, px */
 export const PRISE = 12;
+/** ce qui est aussi haut que lui pend sous ses mains : au moins à tant de px du sol, sinon on croirait qu'il le pousse */
+const BAS = 8;
 /** De quel côté du corps il tient un objet, selon où il regarde ; de face, un peu de côté : il ne doit pas disparaître derrière. */
 const COTE = { e: .09, s: .95, w: Math.PI - .09, n: -Math.PI / 2 } as const;
 export interface Ghost { x: number; y: number; z: number; ok: boolean }
@@ -74,7 +76,7 @@ export class Hand {
   /** L'objet tel qu'on le voit, à hauteur de main. Lanterne en main, il reste sous la cape : seul le fantôme se voit. */
   carried(): PlacedObject | null {
     const { w } = this, p = w.player, model = this.item, m = this.montre, k = m.t > 0 ? Math.sin(m.t * Math.PI) : 0; if (!model || (w.inHand && !k) || w.hero.mode !== 'walk' || w.inSnuff) return null; const { yaw, flip } = this.pose[p.slot]!, q = w.hero.paume; // entre ses deux mains, si l'image les montre
-    return { uid: -2, model, yaw, flip, pos: { x: p.pos.x + (q ? q.x : Math.cos(this.cap) * 10) + m.x * k, y: p.pos.y + (q ? q.y : Math.sin(this.cap) * 7) + m.y * k, z: p.z + 3 * k + Math.max(3, PRISE - shapeOf(w.models, model, flip).height / 2) }, castsShadow: true, visible: true };
+    return { uid: -2, model, yaw, flip, pos: { x: p.pos.x + (q ? q.x : Math.cos(this.cap) * 10) + m.x * k, y: p.pos.y + (q ? q.y : Math.sin(this.cap) * 7) + m.y * k, z: p.z + 3 * k + Math.max(BAS, PRISE - shapeOf(w.models, model, flip).height / 2) }, castsShadow: true, visible: true };
   }
   /**
    * L'objet là où il porte ombre devant une lanterne posée, et cette ombre compte. UN objet = UNE ombre :
@@ -93,9 +95,10 @@ export class Hand {
   /** Où l'image montre en ce moment l'objet qu'il tient. */
   private tenu(model: ItemId): Vec3 { const c = this.carried()?.pos ?? null, a = c ?? this.corps(model), v = this.passages.versMain(model); return v ? this.passages.ou(v, a, !c) : a; }
   stow() { if (!this.out) return false; const id = this.item, c = id && this.carried(); if (id && c) { const de = this.tenu(id); this.passages.sac(id, c.yaw, c.flip, de, false); } this.w.sfx('bag_close', this.w.player.pos, { of: this.item ?? undefined }); this.out = false; this.ghost = null; return true; }
-  reset() { this.holding = null; this.out = false; this.ghost = null; this.shown = this.prevShown = null; this.target = null; this.passages.clear(); this.last = null; this.aims = false; this.beyond = this.elan = this.envoi = null; this.montre.t = 0; }
+  reset() { this.holding = null; this.out = false; this.suite = []; this.ghost = null; this.shown = this.prevShown = null; this.target = null; this.passages.clear(); this.last = null; this.aims = false; this.beyond = this.elan = this.envoi = null; this.montre.t = 0; }
 
-  update(dt: number) { this.passages.update(dt); this.aimStep(dt); this.follow(dt); }
+  update(dt: number) {
+    this.suite.shift()?.(); this.passages.update(this.w.hero.retenu ? 0 : dt); this.aimStep(dt); this.follow(dt); }
   /** L'image rattrape la visée : vite de loin, collée de près. */
   private follow(dt: number) {
     const g = this.ghost?.ok ? this.ghost : null, s = this.shown; this.prevShown = s; if (!g) { this.shown = this.prevShown = null; return; }
@@ -310,10 +313,15 @@ export class Hand {
   }
 
   // ── agir ──
+  /** Il agit sur un lieu, un pas après l'appui : une scène qui guette la touche ne compte pas celui qui la lance. Le plus souvent elle prend la suite avec ses gestes à elle : pousser d'abord dans le vide les gâcherait. Sinon, au pas d'après, on voit sa main dessus. */
+  private suite: (() => void)[] = [];
   private act(t: Target) {
     const w = this.w; w.did('use');
     if (t.kind === 'object') { const o = w.object(t.uid); if (o) this.take(o); }
-    else if (t.kind === 'hotspot') w.hero.play('use', .3, () => { if (w.inSnuff) return; w.sfx('touch', w.hotspots.find(h => h.id === t.id) ?? w.player.pos); w.level.onUse?.(w, t.id); this.grasp(t.id); });
+    else if (t.kind === 'hotspot') {
+      const h = w.hotspots.find(q => q.id === t.id), fait = () => { if (w.inSnuff) return; w.sfx('touch', h ?? w.player.pos); w.level.onUse?.(w, t.id); };
+      if (h?.hold) w.hero.play('use', .3, () => { fait(); this.grasp(t.id); }); else this.suite.push(fait, () => { if (w.hero.canAct && !w.player.anim && !w.inSnuff) w.hero.play('use', .3, undefined, true); });
+    }
     else if (t.kind === 'lamp') w.lampes.use(t.id);
     else if (t.kind === 'lantern') { w.inHand?.put(); w.lamp.take(); }
     else if (t.kind === 'brazier') { const b = w.braziers.find(q => q.id === t.id); if (b) this.regarde(b.pos); w.hero.play('use', .35, () => { if (!w.inSnuff) w.setBrazier(t.id, true); }); }

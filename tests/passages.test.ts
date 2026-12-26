@@ -42,12 +42,13 @@ describe('de la main au sol', () => {
   for (const nue of [true, false]) it(nue ? 'à deux mains' : 'de sous la cape, lanterne en main', () => {
     const { world: w, robot: r, log } = scene(128, 190, nue); expect(r.pick('chaise')).toBe(true); r.wait(.8); r.aim(76, 200); r.wait(.4); log.length = 0; const g = { ...w.hand.ghost! };
     r.press('use', true); r.step(1); r.press('use', false); const but = { x: g.x, y: g.y, z: g.z }; expect(w.objects[0]!.pos).toEqual(but); { const f = facingVec(w.player.facing), dx = but.x - w.player.pos.x, dy = but.y - w.player.pos.y; expect((dx * f.x + dy * f.y) / Math.hypot(dx, dy)).toBeGreaterThan(.63); } expect(ombres(w, 'chaise')).toEqual([but]); // l'ombre était déjà là : elle n'attend pas la main
-    const at = Math.round(w.hero.gesture!.at * 60); let avant: Vec3 | null = null, d = Infinity;
+    const at = Math.round(w.hero.gesture!.at * 60); let avant: Vec3 | null = null, d = Infinity, face = 0, dit = -1;
     for (let i = 0; i < 30; i++) {
       const c = corps(w, 'chaise'); expect(c.length, `image ${i}`).toBeLessThanOrEqual(1); if (nue) expect(c, `image ${i}`).toHaveLength(1); if (c[0]) { const e = ecart(c[0], but); expect(e).toBeLessThanOrEqual(d + .01); d = e; avant = c[0]; }
-      expect(log.some(l => l.includes('item_put')), `image ${i}`).toBe(i >= at); if (i >= at + 1) expect(c[0]).toMatchObject(but); expect(ombres(w, 'chaise')).toEqual([but]); r.step(1);
+      if (w.hero.image.clip.startsWith('volte')) face = i; if (dit < 0 && log.some(l => l.includes('item_put'))) dit = i; if (dit >= 0 && i > dit) expect(c[0]).toMatchObject(but); expect(ombres(w, 'chaise')).toEqual([but]); r.step(1);
     }
-    expect(avant).toMatchObject(but);
+    // dans son dos : il se tourne d'abord, et la pose attend qu'il lui fasse face
+    expect(avant).toMatchObject(but); expect(face).toBeGreaterThan(0); expect(Math.abs(dit - face - at)).toBeLessThanOrEqual(1);
   });
   it('reposé avant que la main ne l\'ait levé, il ne part de nulle part ailleurs', () => {
     const { world: w, robot: r } = scene(); r.aim(128, 190, 8); r.step(2); r.tap('use'); r.step(3); r.aim(120, 214); r.step(2); r.tap('use'); expect(w.objects).toHaveLength(1); for (let i = 0; i < 30; i++) { expect(corps(w, 'chaise').length).toBe(1); r.step(1); } expect(corps(w, 'chaise')[0]).toMatchObject(w.objects[0]!.pos);

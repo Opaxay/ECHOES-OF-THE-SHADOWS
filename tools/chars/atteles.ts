@@ -13,6 +13,7 @@ import { shoot, trim } from './pixel';
 import { ROOT, type V, add, at, child, clamp, deg, keys, lerp, mix, mul, norm, cross, smooth, sub, TAU, type Bone, type Ease } from './math';
 import type { Baked, Jobs, Shot } from './types';
 import { compose } from '../../src/art/chars';
+import type { Frame } from '../../src/core/types';
 import { HALAGE, HALAGE_BONDS, SQUASH, torsoYaw, yawOf } from '../../src/art/stride';
 
 const LACET = torsoYaw(0) / deg, ROUTE = yawOf(0) / deg, DT = 1 / 240;
@@ -156,16 +157,20 @@ function allonge(): Gisant {
   }
   toiles(s).forEach((c, a) => { c.p.set(couche!.shroud[a]!); c.v.fill(0); }); s.step(TOMBE, CAP, 1e-4, CAP); return s;
 }
-/** Ce qui fut pierre se défait en cendre ; le tissu, lui, reste. */
-const cendre = (c: CMat, k: number, seed: number): CMat => ({ ...c, cut: (u, v, w) => noise(u * 2.4 + w * .3, v * .5, seed) * .7 + noise(u * 6, v * 1.3 + w, seed + 1) * .3 < k * 1.15 - .1, alt: undefined });
 const CRANE = stone(1.6, .3, 47);
+const RIEN: CMat = { ...CRANE, cut: () => true, alt: undefined };
 const pierre = (c: CMat) => c.ramp === CRANE.ramp || c.pri === M.bande.pri;
-/** Pas partout à la fois : cela commence aux pieds et remonte le long de lui ; la main tendue s'en va la dernière. `OUEST`, `EST` : les deux bouts du corps couché, px. */
-const OUEST = -62, EST = 74, RANGS = 14, RETARD = .95;
-const defaire = (m: Mesh, k: number) => {
-  if (k <= 0) return; const l = new Map([...new Set(m.M)].filter(pierre).map((c, i) => [c, Array.from({ length: RANGS + 1 }, (_, r) => { const q = k * (1 + RETARD) - RETARD * r / RANGS; return q <= 0 ? c : cendre(c, q, 3 + i * 2); })]));
-  m.M = m.M.map((c, t) => { const x = [0, 1, 2].reduce((n, q) => n + m.P[m.I[t * 3 + q]! * 3]!, 0) / 3; return l.get(c)?.[Math.round(RANGS * Math.max(0, Math.min(1, (x - OUEST) / (EST - OUEST))))] ?? c; });
-};
+/** Ce qui fut pierre se défait en cendre ; le tissu, lui, reste. Pas partout à la fois : cela commence aux pieds et remonte le long de lui, le bord déchiqueté ; la main tendue s'en va la dernière. `OUEST`, `EST` : les deux bouts du corps couché, px. */
+const OUEST = -62, EST = 66, BORD = .17;
+/** `k` 0..1 : jusqu'où il s'est défait. `plein` : lui, entier ; `etoffe` : ce qu'il laisse. */
+function defaire(plein: Frame, etoffe: Frame, k: number): Frame {
+  const r = compose(etoffe, plein), v = compose({ ...plein, surface: makeSurface(plein.surface.albedo.w, plein.surface.albedo.h) }, etoffe), w = r.surface.albedo.w, bord = k * (1 + 2 * BORD) - BORD;
+  for (let y = 0; y < r.surface.albedo.h; y++) for (let x = 0; x < w; x++) {
+    const u = x - r.ax, z = y - r.ay, ou = (u - OUEST) / (EST - OUEST) + BORD * (1.1 * noise(u * .2 + 40, z * .3 + 40, 5) + .9 * noise(u * .8 + 90, z * .8 + 90, 6) - 1), i = (y * w + x) * 4; if (ou > bord) { if (ou < bord + .05) for (let q = 0; q < 3; q++) r.surface.albedo.data[i + q]! *= .62; continue; } // le bord a déjà la couleur de la cendre
+    const X = u + v.ax, Y = z + v.ay, b = v.surface.albedo, o = X >= 0 && Y >= 0 && X < b.w && Y < b.h ? (Y * b.w + X) * 4 : -1; for (const c of ['albedo', 'geo', 'mat'] as const) for (let q = 0; q < 4; q++) r.surface[c].data[i + q] = o < 0 ? 0 : v.surface[c].data[o + q]!;
+  }
+  return r;
+}
 /** L'ombre de contact de ce qui touche le sol, à sa forme ; tramée au bord comme celle des pieds. */
 function auSol(m: Mesh, bas = 9, sauf: (c: CMat) => boolean = () => false): ReturnType<typeof trim> {
   const w = 230, h = 90, ax = 115, ay = 45, s = makeSurface(w, h), d = new Float32Array(w * h).fill(99);
@@ -177,15 +182,17 @@ const CADRE = { w: 230, h: 120, ax: 115, ay: 90, ss: 4, crumb: 24 };
 function peintVieux(s: Gisant, p: VPose, k: number): Shot {
   const m = new Mesh(), r = vrig(p, CAP, CAP);
   buildVeilleur(m, r, s, p, 0, true, VIEUX, (m, _b) => { m.ell(r.chest, [0, -.4, 33.4], [6.4, 6.8, 7.8], CRANE, 18); const col = Array.from({ length: 13 }, (_, i): V => { const a = i / 12 * TAU; return at(r.chest, [Math.sin(a) * 7.4, 3 - Math.cos(a) * 6.6, 27 + 1.6 * Math.sin(a * 2 + 1)]); }); m.tube(col, 2, { ...VIEUX.linceul, cut: undefined, base: .56 }, 7); });
-  defaire(m, k);
-  bande(m, SANGLE.map(q => at(r.chest, q))); const h = at(r.chest, ATTACHE); anneau(m, h);
-  return { frame: compose(auSol(m, 9), shoot(m, CADRE)), hand: [h[0], h[1] * SQUASH, h[2]] };
+  const h = at(r.chest, ATTACHE), vue = (): Frame => { const ombre = auSol(m); return compose(ombre, shoot(m, CADRE)); };
+  // la sangle ne fait pas d'ombre au sol ; elle reste avec l'étoffe
+  const corps = m.M.length, peint = (sans: boolean): Frame => { const l = m.M; if (sans) m.M = l.map((c, t) => t < corps && pierre(c) ? RIEN : c); const f = vue(); m.M = l; return f; };
+  bande(m, SANGLE.map(q => at(r.chest, q))); anneau(m, h);
+  return { frame: k > 0 ? defaire(peint(false), peint(true), k) : peint(false), hand: [h[0], h[1] * SQUASH, h[2]] };
 }
 const gisant = (): Baked => ({ fps: 1, loop: true, shots: [peintVieux(allonge(), TOMBE, 0)] });
 /** Trois secondes et demie. Le dos s'abaisse comme on finit d'expirer, et ne remonte pas. */
 function part(): Baked {
-  const T = 3.5, n = 36, s = allonge(), k = keys<{ plat: number; mort: number }>({ plat: 0, mort: 0 }, [[0, {}], [.4, { mort: .08 }], [1, { plat: .3, mort: .34 }], [1.8, { plat: .74, mort: .68 }], [2.6, { plat: .9, mort: .95 }], [3.1, { mort: 1.1 }], [3.5, { plat: .92 }]]), shots: Shot[] = [], etat = (t: number): VPose => { const q = k(t); return { ...TOMBE, plat: q.plat, hz: lerp(7.6, 1.4, smooth(0, .92, q.plat)) }; };
-  for (let i = 0; i < n; i++) { const t = i / (n - 1) * T; shots.push(peintVieux(s, etat(t), k(t).mort)); for (let q = 0; q < T / (n - 1); q += DT) s.step(etat(t + q), CAP, DT, CAP); }
+  const T = 3.5, n = 36, s = allonge(), k = keys<{ plat: number }>({ plat: 0 }, [[0, {}], [.5, {}], [1.2, { plat: .4 }], [1.8, { plat: .74 }], [2.6, { plat: .9 }], [3.5, { plat: .92 }]]), shots: Shot[] = [], etat = (t: number): VPose => { const q = k(t); return { ...TOMBE, plat: q.plat, hz: lerp(7.6, 1.4, smooth(0, .92, q.plat)) }; };
+  for (let i = 0; i < n; i++) { const t = i / (n - 1) * T; shots.push(peintVieux(s, etat(t), clamp((t - .5) / 2.7, 0, 1))); for (let q = 0; q < T / (n - 1); q += DT) s.step(etat(t + q), CAP, DT, CAP); }
   return { fps: (n - 1) / T, loop: false, shots, events: { 5: 'cendre', 18: 'etoffe' } };
 }
 /** Sa cloche. Sur le flanc, elle roule sur sa lèvre : on voit dedans, et il n'y a personne. */

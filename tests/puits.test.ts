@@ -102,6 +102,16 @@ describe('le puits', { timeout: 60_000 }, () => {
     const { w, r, son } = start('ami'); r.walkTo(222, 240); expect(son.tu).toBeNull(); r.walkTo(260, 262); expect(son.tu).toBeNull(); expect(w.flags.silence_enfant).toBeFalsy(); r.walkTo(200, 238); r.wait(1.6); expect(son.tu).not.toBeNull();
     const n = son.sons.length; r.ring(); expect(r.until(() => w.inEcho, 2)).toBe(true); expect(son.tu).toBeNull(); expect(son.sons.slice(n).every(q => q.id !== 'bell' || !q.tu || q.tu.keep!.includes('bell'))).toBe(true); r.until(() => !w.inEcho, 40); r.wait(6); expect(son.tu).toBeNull();
   });
+  it('le gardien ne change de taille qu\'en bougeant : ni figé après son bond, ni en grondant quand on s\'éloigne', () => {
+    const { w, r, input, chien } = start('reveil'), pas = (x: number, y: number) => { const c = chien(), avant = c.scale; input.injectMove({ x, y }); r.step(1); if (c.scale < avant - .001) { expect(['bondit', 'apaise']).toContain(c.anim); if (c.anim === 'bondit') expect(c.animTime).toBeGreaterThan(1); } };
+    r.takeLantern(); r.walkTo(330, 250); let grand = 1, n = 0; for (; n < 900 && chien().anim !== 'grogne'; n++) pas(-1, -.18); for (; n < 960 && chien().anim === 'grogne' && chien().scale < 1.2; n++) pas(0, 0);
+    grand = chien().scale; expect(grand).toBeGreaterThan(1.1); for (let i = 0; i < 420; i++) pas(i < 90 ? 1 : 0, 0); expect(chien().scale).toBeCloseTo(1, 1); expect(['se_couche', 'couche']).toContain(chien().anim);
+    for (let i = 0; i < 500 && !w.player.frozen; i++) pas(-1, -.18); expect(w.player.frozen).toBe(true); for (let i = 0; i < 130; i++) pas(0, 0); expect(chien().scale).toBeLessThan(1.6);
+  });
+  it('dans la galerie, il entre du même pas, sans s\'arrêter au bord ; lâcher la direction l\'y retient', () => {
+    const p = start('remonte'), { w, r, input } = p; expect(r.takeLantern() || w.lantern.carried).toBe(true); expect(p.monte()).toBe(true); r.wait(1); expect(w.player.frozen).toBe(false);
+    input.injectMove({ x: 0, y: -1 }); r.step(2); for (let i = 0; i < 60; i++) { const y = w.player.pos.y; r.step(1); expect(y - w.player.pos.y, `image ${i}`).toBeGreaterThan(.1); } expect(w.player.frozen).toBe(true); expect(w.lantern.lit).toBe(false);
+  });
   it('le gardien s\'entend toujours, même contre le corps', () => {
     const { w, r, son } = start('reveil'); r.takeLantern(); r.wait(.5); r.walkTo(256, 258); for (let i = 0; i < 200 && !w.player.frozen; i++) { r.walkTo(214, 236, { seconds: .05 }); expect(son.tu).toBeNull(); }
     r.wait(1); expect(son.sons.map(q => q.id)).toEqual(expect.arrayContaining(['dog_growl', 'dog_bark', 'cape', 'land'])); r.wait(3); expect(son.tu).toBeNull();

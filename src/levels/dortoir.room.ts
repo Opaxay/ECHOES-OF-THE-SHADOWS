@@ -150,6 +150,13 @@ const OCCULTEURS: Occluder[] = [
   ...LITS.filter(l => l.rang < 18 || l.id === 'garde').map(l => plein(l.x0, l.y0, l.x1, l.y1, P.lit.h - 4)),
 ];
 
+/** Les arcs et leurs piles tels qu'ils barrent l'image, tranche par tranche : une demi-ellipse posée sur ses naissances (dessin : tools/rooms/dortoir.nef.ts). */
+const ARCS = P.arcs.flatMap(y => {
+  const { pile, naissance, cle, ep } = P.arc, a = P.est - pile - P.axe, z = (x: number) => naissance + (cle - naissance) * Math.sqrt(Math.max(0, 1 - ((x - P.axe) / a) ** 2)), n = 16;
+  const tranches = Array.from({ length: n }, (_, i) => { const x0 = P.axe - a + 2 * a * i / n, x1 = x0 + 2 * a / n; return { y, x0, x1, z0: Math.min(z(x0), z(x1)), z1: Math.max(z(x0), z(x1)) + ep + 10 }; }); // la pierre, et le dessus de l'arc
+  return [...tranches, { y, x0: P.ouest, x1: P.ouest + pile, z0: 0, z1: cle }, { y, x0: P.est - pile, x1: P.est, z0: 0, z1: cle }];
+});
+
 /** La porte de bronze barre son passage tant que le niveau garde ce polygone dans `solids`. */
 export const PORTE_CLOSE: Vec2[] = box(P.porte.x0 - 2, P.nord - 8, P.porte.x1 + 2, P.nord + 5);
 /** Et l'arche de la forge, tant que celui qui la garde ne s'est pas effacé. */
@@ -187,7 +194,7 @@ export const DORTOIR: RoomDef = {
     { id: 'fond', y: P.nord, x0: 40, x1: 172, z0: 24, z1: 150 },
     { id: 'vestiaire', y: V.nord, x0: 526, x1: 696, z0: 0, z1: 50 },
   ],
-  occluders: OCCULTEURS, solids: solides(), voids: [],
+  occluders: OCCULTEURS, devant: [...ARCS, { y: 1458, x0: 357, x1: 382, z0: 4, z1: 97 /* le rideau du petit lit */ }], solids: solides(), voids: [],
   ambience: AMBIANCE_NEF, lights: LUMIERES,
   spawn: {
     // la rampe

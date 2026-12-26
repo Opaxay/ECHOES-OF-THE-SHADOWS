@@ -139,7 +139,7 @@ export default function seuil(): Level {
   function* frapper(): Script {
     const p = w.player; occupe = true; p.frozen = true; p.facing = 'n'; let ouvre = false;
     // deux appuis rapides font deux coups : celui qu'on demande pendant le geste n'est pas perdu
-    do { const suite = encore; encore = false; frappe = w.time; p.anim = null; if (suite) yield 0; p.anim = 'knock'; yield suite ? .13 : .2; w.audio.sfx('knock', { x: PORTE_X + 8, y: MUR, gain: .95, rate: 1.12 }); w.camera.shake(.7, .08); ouvre = mere.frappe(); yield .27; } while (encore && !ouvre);
+    do { const suite = encore; encore = false; frappe = w.time; p.anim = null; if (suite) yield 0; p.anim = 'knock'; yield .13; w.audio.sfx('knock', { x: PORTE_X + 8, y: MUR, gain: .95, rate: 1.12 }); w.camera.shake(.7, .08); ouvre = mere.frappe(); yield suite ? .27 : .34; } while (encore && !ouvre);
     p.anim = null; p.frozen = false; occupe = encore = false; frappe = -1; if (ouvre) yield* elleOuvre();
   }
   function* tomber(): Script {

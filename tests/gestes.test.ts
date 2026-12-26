@@ -40,12 +40,38 @@ describe('arrêts', () => {
     const o = libre(), { world: w, input, robot: r } = o; if (touche) r.press(touche, true); input.injectMove(EST); r.wait(.8); input.injectMove(RIEN); const { vus, glisse } = filme(o, .3); expect(vus).toEqual([geste]); expect(glisse).toBeLessThanOrEqual(1);
     let pieds = w.hero.legs; r.until(() => { if (w.hero.legs.length) pieds = w.hero.legs; return w.hero.image.clip === 'idle_l_e'; }, .5); expect(w.hero.image.clip).toBe('idle_l_e'); for (const l of pieds) { expect(Math.abs(l.at.x - w.player.pos.x)).toBeLessThan(3); expect(l.sole).not.toBeNull(); }
   });
-  it('un pas de côté n\'a rien à arrêter ; reparti, il n\'attend pas la fin du geste', () => {
-    const o = libre(), { input } = o; input.injectMove(EST); filme(o, .06); input.injectMove(RIEN); expect(filme(o, .4).vus).not.toContain('arret_l_e'); input.injectMove(EST); filme(o, .5); input.injectMove(RIEN); filme(o, .1); input.injectMove(EST); o.robot.step(2); expect(o.world.hero.image.clip).toBe('walk_l_e');
+  it('un pas de côté : il en part et en revient, sans l\'élan d\'un arrêt ; reparti, il n\'attend pas la fin du geste', () => {
+    const o = libre(), { input } = o, h = o.world.hero, arret: number[] = []; input.injectMove(EST); expect(filme(o, .1).vus.slice(-1)).toEqual(['depart_l_e']); input.injectMove(RIEN);
+    expect(filme(o, .4, () => { if (h.image.clip === 'arret_l_e') arret.push(h.image.frame); }).vus).toEqual(expect.arrayContaining(['arret_l_e', 'idle_l_e'])); expect(Math.min(...arret)).toBeGreaterThanOrEqual(3); input.injectMove(EST); filme(o, .5); input.injectMove(RIEN); filme(o, .1); input.injectMove(EST); o.robot.step(2); expect(o.world.hero.image.clip).toBe('walk_l_e');
+  });
+});
+
+describe('le repos', () => {
+  it('tout geste qui y retombe le reprend à son début : son étoffe l\'y attend', () => {
+    const o = libre(), { world: w, input, robot: r } = o, h = w.hero; for (const d of [EST, { x: 0, y: -1 }]) { input.injectMove(d); r.wait(.5); input.injectMove(RIEN); expect(r.until(() => h.image.clip.startsWith('idle'), 1)).toBe(true); expect(h.image.frame).toBe(0); r.wait(.5); expect(h.image.frame).toBeGreaterThan(1); }
+  });
+});
+
+describe('frapper', () => {
+  it('son poing se lève, touche le bois à .13 s, et redescend', () => {
+    const { world: w, robot: r } = libre(), p = w.player, vus = new Set<string>(); p.frozen = true; p.facing = 'n'; r.wait(.6); p.anim = 'knock'; r.step(1); expect(w.hero.image.clip).toBe('leve_poing_l_n'); r.step(7); expect(w.hero.image).toEqual({ clip: 'knock_l_n', frame: 4 }); expect(chars.hero.knock_l_n!.events).toEqual({ 4: 'knock' });
+    r.wait(.3); p.anim = null; r.until(() => { vus.add(w.hero.image.clip); return w.hero.image.clip === 'idle_l_n'; }, 1); expect([...vus]).toEqual(['knock_l_n', 'baisse_poing_l_n', 'idle_l_n']);
+  });
+});
+
+describe('l\'échelle', () => {
+  const pose = () => { const o = play({ chars, level: { update: g => { g.setSolidShadow('e', true, { x: 192, y: 0, w: 16, h: 70 }, false, 'mur'); } } }); o.robot.walkTo(200, 112); o.input.injectMove({ x: 0, y: -1 }); expect(o.robot.until(() => o.world.player.z > 24, 6)).toBe(true); return o; };
+  it('arrivé en bas, touche lâchée : ses mains la quittent, il ne marche pas', () => {
+    const o = pose(), { world: w, input, robot: r } = o; input.injectMove({ x: 0, y: 1 }); expect(r.until(() => w.hero.mode === 'walk', 4)).toBe(true); input.injectMove(RIEN); expect(w.hero.speed).toBe(0); const { vus } = filme(o, .8); expect(vus.join()).not.toMatch(/walk/); expect(vus.slice(-2)).toEqual(['lache_echelle_l_n', 'idle_l_n']);
   });
 });
 
 describe('la lanterne', () => {
+  it('levée ou voilée, il pivote avec elle, sans repasser par l\'arrêt', () => {
+    for (const [touche, volte, va] of [['raise', 'volte_haut_ew_l', 'raisewalk_l_w'], ['veil', 'volte_voile_ew_l', 'veilwalk_l_w']] as const) {
+      const o = libre(), { world: w, input, robot: r } = o; r.press(touche, true); r.wait(.8); input.injectMove(EST); r.wait(.5); input.injectMove(OUEST); r.step(1); expect(w.player.facing).toBe('w'); expect(w.hero.image.clip).toBe(volte); const { vus, glisse } = filme(o, .5); expect(vus).toEqual([volte, va]); expect(glisse).toBeLessThanOrEqual(1);
+    }
+  });
   it('voilée et dévoilée en marchant, levée et baissée : la main y va et en revient', () => {
     const o = libre(), { input, robot: r } = o; input.injectMove(EST); r.wait(.4); r.press('veil', true); expect(filme(o, .5).vus).toEqual(['cape_vient_l_e', 'veilwalk_l_e']); r.press('veil', false); expect(filme(o, .5).vus).toEqual(['cape_va_l_e', 'walk_l_e']);
     r.press('raise', true); expect(filme(o, .5).vus).toEqual(['bras_monte_l_e', 'raisewalk_l_e']); r.press('raise', false); expect(filme(o, .5).vus).toEqual(['bras_baisse_l_e', 'walk_l_e']);
@@ -54,6 +80,13 @@ describe('la lanterne', () => {
   it('reprise au sol : il se penche d\'abord, elle éclaire d\'où elle est jusqu\'à ce que la main la touche', () => {
     const { world: w, robot: r } = libre(); r.tap('lantern'); r.wait(.8); const la = { ...w.lights.length ? w.lights[0]!.pos : w.lamp.at }; r.press('lantern', true); r.step(2); r.press('lantern', false); expect(w.lantern.carried).toBe(true); expect(w.hero.taking).toBe(true); expect(w.lamp.at).toEqual(la); r.wait(.5); expect(w.hero.taking).toBe(false); expect(w.lamp.at).not.toEqual(la);
   });
+});
+
+it('au bout d\'une ombre-pont, il longeait le vide de tout près : il s\'en écarte en marchant, jamais d\'un coup', () => {
+  for (const [y0, dy] of [[188, -1], [188, 1]] as const) {
+    const { world: w, robot: r, input } = play({ chars, init: q => { q.player.pos = { x: 278, y: y0 }; } }), p = w.player; w.setSolidShadow('pont', true, { x: 268, y: 180, w: 64, h: 16 }, true); r.wait(.3); expect(p.pos.x).toBeCloseTo(278, 1); input.injectMove({ x: 0, y: dy }); let pire = 0;
+    for (let i = 0; i < 50; i++) { const x = p.pos.x; r.step(1); pire = Math.max(pire, Math.abs(p.pos.x - x)); } expect(p.pos.x).toBeCloseTo(280 - p.radius, 1); expect(pire).toBeLessThan(1); input.injectMove({ x: 1, y: 0 }); r.wait(.4); expect(p.pos.x).toBeLessThan(280 - p.radius + .1);
+  }
 });
 
 it('tomber à l\'eau : on le voit basculer, l\'eau éclate quand il la touche, puis plus rien', () => {

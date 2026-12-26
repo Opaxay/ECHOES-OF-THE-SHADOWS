@@ -38,6 +38,8 @@ export class Herbe {
     }
     if (bouge) this.sprite.frame = this.peindre();
   }
+  /** Plus rien n'appuie. */
+  quitte() { for (const q of this.appuis) q.but = 0; }
   private peindre(): Frame {
     const { w, h, p, vers } = this, px = (): Pixels => ({ w, h, data: new Uint8ClampedArray(w * h * 4) }), s = { albedo: px(), geo: px(), mat: px() }, lit = (x: number, y: number) => { x = Math.round(x); y = Math.round(y); if (x < 0 || x >= w) return 0; const j = Math.floor((y - this.pied(x)) / HAUT); return j < 0 || j >= this.rangs ? 0 : p[j * w + x]!; };
     const point = (x: number, y: number, t: number) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= w || y >= h) return; const i = (y * w + x) * 4; s.albedo.data.set([...TONS[Math.max(0, Math.min(TONS.length - 1, Math.floor(t)))]!, 255], i); s.geo.data.set([128, 255, 0, 255], i); s.mat.data.set([0, 0, 0, 255], i); };
@@ -70,5 +72,5 @@ export function assis(at: Vec2, cote: number): { herbe: Herbe; pese: (q: Partial
   main('main1', -5, -28); main('main2', 9, -25); main('main3', -4, 28); main('main4', -15, -22);
   const herbe = new Herbe(100, 92, at, appuis, { x: -cote * .82, y: -.57 }); return { herbe, pese: q => { appuis.forEach((p, i) => { const v = q[noms[i]!]; if (v !== undefined) p.but = v; }); } };
 }
-/** Un pied d'homme qui s'en va vers le sud : semelle et talon. `s` : -1 le gauche, 1 le droit. */
-export const pas = (at: Vec2, s: number, vers: Vec2, graine: number): Herbe => new Herbe(24, 28, at, [{ x: s * .4, y: 2.6, rx: 3.4, ry: 4.4, a: -s * .12, but: 1 }, { x: 0, y: -4.4, rx: 2.8, ry: 2.6, but: 1 }], vers, graine, .4);
+/** Un pied d'homme qui s'en va vers le sud, ou vers le nord : semelle et talon. `s` : -1 le gauche, 1 le droit, quand il s'en va. `poids` : trop léger pour casser un brin, il n'en restera rien. */
+export const pas = (at: Vec2, s: number, vers: Vec2, graine: number, nord = false, poids = 1): Herbe => { const d = nord ? -1 : 1; return new Herbe(24, 28, at, [{ x: s * .4, y: 2.6 * d, rx: 3.4, ry: 4.4, a: -s * d * .12, but: poids }, { x: 0, y: -4.4 * d, rx: 2.8, ry: 2.6, but: poids }], vers, graine, .4); };

@@ -130,7 +130,7 @@ export default function fond(): Level {
       w.puppet('nous', { kind: 'passeur', x: P.pere, screenId: 'mur', anim: 'tas', facing: 1, alpha: 0 });
       if (seul) w.puppet('petit', { kind: 'enfant', x: 470, screenId: 'mur', scale: ENFANT, anim: 'attend_assis', facing: 1, alpha: 0 }); // assis, le dos tourné : debout, le front contre rien, on ne lisait pas un enfant
       else { w.puppet('petit', { kind: 'enfant', x: 401, screenId: 'mur', scale: ENFANT, anim: 'debout', facing: -1, alpha: 0 }); if (chienLa) w.puppet('chien', { kind: 'chien', x: 452, screenId: 'mur', anim: 'attend_assis', facing: -1, alpha: 0 }); if (f.seuil === 1) w.puppet('mere', { kind: 'mere', x: 312, screenId: 'mur', scale: .72, anim: 'debout', facing: 1, alpha: 0 }); }
-      soleil = { id: 'eclat', pos: { ...P.eclat }, radius: 300, color: [1, .84, .58], intensity: 0, flicker: 0, castsShadow: true }; w.lights.push(soleil); cadre(388); w.camera.snap(); w.post.fade = came ? w.post.fade : 0; passer('matin');
+      soleil = { id: 'eclat', pos: { ...P.eclat }, radius: 300, color: [1, .84, .58], intensity: 0, flicker: 0, castsShadow: true }; w.lights.push(soleil); cadre(388); w.camera.snap(); if (came) w.run((function* () { yield* w.fade(0, 1.8); w.post.fadeColor = [0, 0, 0]; })()); else w.post.fade = 0; passer('matin');
     },
     update(_, dt) {
       t += dt; mur?.update(dt);

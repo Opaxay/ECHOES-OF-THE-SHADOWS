@@ -51,12 +51,14 @@ function carcasse(d: Deco) {
   d.face(N - 3, 0, G.w, 0, 255, M.brique, (x, z) => { const r = z / 6 | 0, j = z % 6 === 0 || (x + (r & 1) * 7) % 14 === 0, haut = smooth(130, 240, z), q = fbm(x * .03, z * .04, 9, 3); return { t: (j ? .2 : .44 + (noise(r, (x + (r & 1) * 7) / 14 | 0, 5) - .5) * .3 + (q - .5) * .3) * (1 - .45 * haut) - smooth(20, 0, z) * .12, nx: (noise(r, (x + (r & 1) * 7) / 14 | 0, 6) - .5) * .3 }; });
   for (const x of [46, 352, 562, 766, 900]) d.box(x, x + 10, N - 4, N + 2, 0, 255, M.poutre, { t: .42, vert: true });
 }
+/** Un joint d'un pixel porte l'ombre comme les planches : sinon, il raie celle de quelqu'un. */
+const JOINT = mur(M.suie);
 /** Lattes de pin clouées à la va-vite sur des montants. Claires et peu contrastées : c'est un écran. */
 function lattes(d: Deco) {
   const { x0, x1, h } = G.lattes, m = mur(M.latte), pas = 6;
   d.face(N, x0, x1, 0, h, m, (x, z) => {
     const r = (z - 1) / pas | 0, v = (z - 1) % pas, sd = r * 37 + 5, mont = ((x - x0 - 4) % 43 + 43) % 43, about = x0 + 4 + 43 * (1 + ((r * 5) % 6)), fin = Math.abs(x - about) < 1, manque = r === 21 && x > x0 + 176 && x < x0 + 219 || r === 23 && x > x0 + 47 && x < x0 + 90 || r === 18 && x > x0 + 219 && x < x0 + 250;
-    if (manque || v === 0) return mont < 4 ? { t: .34 } : { m: M.suie, t: manque ? .2 : .42 }; if (fin) return .3;
+    if (manque || v === 0) return mont < 4 ? { t: .34 } : { m: manque ? M.suie : JOINT, t: manque ? .2 : .42 }; if (fin) return .3;
     return { t: .56 + (noise(r, x > about ? 3 : 1, sd) - .5) * .2 + grain(x, z, sd) * .5 + (v === pas - 1 ? .1 : v === 1 ? -.08 : 0) - (mont === 1 && v === 3 ? .34 : 0) - smooth(16, 0, z) * .1, nz: v === pas - 1 ? .3 : 0 };
   });
   for (const [a, b] of [[x0 - 5, x0 + 1], [x1 - 1, x1 + 5]] as const) d.box(a, b, N - 2, N + 3, 0, h + 4, M.pin, { t: .46, vert: true }); d.box(x0 - 5, x1 + 5, N - 2, N + 3, h, h + 5, M.pin, { t: .5 });

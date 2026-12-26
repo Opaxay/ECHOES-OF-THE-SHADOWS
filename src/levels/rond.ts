@@ -5,7 +5,7 @@
 import type { Action, SfxId, SfxOpts } from '../core/types';
 import type { Level, World } from './api';
 import { written } from './registry';
-import { enTrain, occupe, PLACES, REPONDENT } from './rond.gens';
+import { enTrain, occupe, PARTIR, PLACES, REPONDENT } from './rond.gens';
 import { ROND } from './rond.room';
 import { ImageRond, baisse, chargerRond } from './rond.image';
 import { MATIN, type Etat } from './rond.toile';
@@ -35,7 +35,7 @@ const GESTES: readonly Action[] = ['use', 'lantern', 'bell', 'veil', 'raise', 's
 /** Celui qui répond : combien de temps après les étoiles, et combien de temps ça prend. */
 const REPONSE = { apres: .45, dure: 1.6 };
 /** Matin : le bleu, le rose (ils sont encore là, on les voit enfin à la lumière), ils s'en vont, l'or tourne sur la pierre, l'oiseau passe. */
-export const AUBE = { oiseau: 12, rose: 23, part: 21, partis: 36, lueur: 25, vol: 36.5, fin: 46 };
+export const AUBE = { oiseau: 12, rose: 23, part: 21, partis: 21 + PARTIR, lueur: 25, vol: 36.5, fin: 46 };
 
 // les images d'abord : le lieu n'est « chargé » que lorsqu'on peut le peindre
 await chargerRond();
@@ -107,6 +107,8 @@ export default function rond(): Level & { readonly etat: Etat } {
     aube() {
       const e = image.etat, A = AUBE; e.partis = Math.max(0, Math.min(1, (t - A.part) / (A.partis - A.part))); e.aube = .28 * doux(1, 15, t) + .27 * doux(11, A.rose, t) + .45 * doux(A.rose + 1, A.fin - 4, t); e.nuit = 1 - .75 * doux(5, A.fin - 12, t);
       e.soleil.k = doux(A.lueur, A.lueur + 7, t); e.soleil.a = 2.85 - 1.25 * Math.max(0, t - A.lueur) / (A.fin - A.lueur); e.corbeau = (t - A.vol) / 7;
+      // les yeux quittent le ciel : on rend à `fond` un écran couleur de son mur avant le jour, à lui de le rouvrir
+      w.post.fadeColor = [.08, .055, .2]; w.post.fade = doux(A.fin - 1.6, A.fin - .05, t);
       a(A.oiseau, 'oiseau', () => { son('dawn_bird', { gain: .8 }); }); a(A.vol, 'vol', () => { son('dawn_bird', { gain: .6 }); }); a(A.fin, 'fin', () => { partir('matin'); });
     },
   };

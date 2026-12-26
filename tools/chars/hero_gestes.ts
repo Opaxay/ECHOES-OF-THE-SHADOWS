@@ -5,7 +5,7 @@
 import { heroReach, HERO } from '../../src/art/stride';
 import type { HeroPose } from './hero';
 import { REST } from './hero';
-import { ACTS, YAW, bake, breath, creep, gait, gisant, held, hid, high, on, porte, run, runSpan, seq, span, type Act, type Dir, type Extra } from './hero_clips';
+import { ACTS, POING, YAW, attend, attendL, attendNu, bake, breath, creep, gait, gisant, held, hid, high, on, porte, run, runSpan, seq, span, type Act, type Dir, type Extra } from './hero_clips';
 import { coiffe } from './hero_cloche';
 import { TAU, at, lerp, smooth, type Ease, type V } from './math';
 import type { Jobs } from './types';
@@ -15,14 +15,13 @@ const DIRS: Dir[] = ['s', 'n', 'e', 'w'];
 /** ce qu'il a dans les mains : rien, la lanterne, un objet */
 type Mains = '' | '_l' | '_o';
 const base = (m: Mains, d: Dir): HeroPose => (m === '_l' ? held(d) : m === '_o' ? porte(d) : REST), lan = (m: Mains) => (m === '_l' ? { lan: on } : m === '_o' ? { tient: 'deux' as const } : {});
-/** la boucle de repos : tout ce qui s'arrête y retombe, l'étoffe comprise */
-const REPOS = 20 / 7, repos = (m: Mains, d: Dir) => breath(0, base(m, d));
+const REPOS = (m: Mains) => (m === '_l' ? attendL : m === '_o' ? (d: Dir) => attend(porte(d)) : attendNu), repos = (m: Mains, d: Dir) => breath(0, base(m, d));
 const de = (nom: string) => (d: Dir): Act => ACTS[nom]!.act(d);
 
 // ── porter ──
 const bras = (d: Dir, k: number, up: number): Partial<HeroPose> => { const p = porte(d); return { rx: p.rx, ry: p.ry, rz: p.rz + k * up, lx: p.lx, ly: p.ly, lz: p.lz + k * up }; };
 const porteActs: Record<string, (d: Dir) => Act> = {
-  idle_o: d => ({ n: 20, fps: 7, loop: true, tient: 'deux', pose: t => breath(t, porte(d)) }),
+  idle_o: d => ({ ...attend(porte(d)), tient: 'deux' }),
   walk_o: d => ({ n: 10, fps: 20, loop: true, afoot: true, stride: span(d), move: 50, gust: 12, tient: 'deux', pose: t => ({ ...gait(t, porte(d), d, { arms: false }), ...bras(d, .8, Math.cos(4 * Math.PI * (t - .4))) }) }),
   run_o: d => ({ n: 10, fps: 21, loop: true, afoot: true, stride: runSpan(d), move: 84, gust: 17, tient: 'deux', pose: t => { const p = run(t, d, porte(d), false); return { ...p, twist: p.twist * .6, ...bras(d, 1.1, Math.cos(4 * Math.PI * (t - .42))) }; } }),
 };
@@ -35,23 +34,30 @@ const frein = (m: Mains) => (d: Dir): Act => {
 };
 /** De quel lacet à quel lacet, au plus court ; un demi-tour passe de face ou de profil, la lanterne devant lui : jamais de dos au joueur. */
 const lacets = (a: Dir, b: Dir): [number, number] => { const y0 = YAW[a]; let y1 = YAW[b]; if (a + b === 'nw') y1 += 360; if (a + b === 'wn') y1 -= 360; return [y0, y1]; };
-/** La tête part la première, l'épaule suit, la cape arrive après. Les bras chargés, il fléchit davantage et le poids met deux images de plus à passer devant lui. */
-const volte = (a: Dir, b: Dir, m: Mains) => (): Act => {
-  const [y0, y1] = lacets(a, b), loin = a + b === 'ew' || a + b === 'we' || a + b === 'ns' || a + b === 'sn', lourd = loin && m === '_o', n = lourd ? 7 : loin ? 5 : 3, p = base(m, a), q = base(m, b), sens = Math.sign(y1 - y0);
-  return { n, fps: loin ? 30 : 22, de: 1, a: n - 1, nu: true, ...lan(m), pose: t => {
+/** ce que fait son bras pendant qu'il tourne : rien, la lanterne levée, ou cachée (sans elle, tapi) */
+type Etat = '' | 'haut_' | 'voile_';
+/** La tête part la première, l'épaule suit, la cape arrive après. Les bras chargés, il fléchit davantage et le poids met deux images de plus à passer devant lui. Levée, la lanterne passe au-dessus de lui ; voilée, la main ne lâche pas la cape. */
+const volte = (a: Dir, b: Dir, m: Mains, etat: Etat = '') => (): Act => {
+  const pose = (d: Dir) => (etat === 'haut_' ? high(d) : etat ? (m ? hid() : creep()) : base(m, d));
+  const [y0, y1] = lacets(a, b), loin = a + b === 'ew' || a + b === 'we' || a + b === 'ns' || a + b === 'sn', lourd = loin && m === '_o', haut = etat === 'haut_', n = lourd ? 7 : loin ? 5 : 3, p = pose(a), q = pose(b), sens = Math.sign(y1 - y0);
+  return { n, fps: loin ? 30 : 22, de: 1, a: n - 1, nu: true, ...(etat === 'voile_' && m ? { lan: () => 2 as const } : lan(m)), pose: t => {
     const k = smooth(0, 1, t), o = Math.sin(t * Math.PI), out = { ...p } as Record<string, number>; for (const c in q) out[c] = lerp(p[c as keyof HeroPose], q[c as keyof HeroPose], k);
-    const r = out as unknown as HeroPose; return { ...r, ryaw: (y1 - y0) * k, hz: r.hz - .5 - (lourd ? 1.7 : loin ? .9 : .3) * o, lean: r.lean + (loin ? 4 : 3), nyaw: r.nyaw + sens * (loin ? 26 : 14) * o, twist: r.twist + sens * (loin ? 12 : 6) * o };
+    const r = out as unknown as HeroPose; return { ...r, ryaw: (y1 - y0) * k, rz: r.rz + (haut ? 5 * o : 0), ry: r.ry * (haut ? 1 - .8 * o : 1), hz: r.hz - .5 + (haut ? 1.4 : lourd ? -1.7 : loin ? -.9 : -.3) * o, lean: r.lean + (loin ? 4 : 3) * (haut ? 1 - .6 * o : 1), nyaw: r.nyaw + sens * (loin ? 26 : 14) * o, twist: r.twist + sens * (loin ? 12 : 6) * o };
   } };
 };
 const TOURS: [Dir, Dir][] = DIRS.flatMap(a => DIRS.filter(b => b !== a).map(b => [a, b] as [Dir, Dir]));
 
+// ── départ ──
+/** Le buste part avant le pied, la cape reste en arrière : deux images, entre celles du repos et le premier pas. */
+const depart = (m: Mains) => (d: Dir): Act => { const marche = m === '_o' ? porteActs.walk_o! : de('walk' + m), but = marche(d).pose(.1, d); return { n: 4, fps: 30, de: 1, a: 3, nu: true, ...lan(m), suite: marche, entre: .1, pose: seq(4, repos(m, d), [[3, { ...but, lean: but.lean + 1.5 }, 'lin']]) }; };
+
 // ── arrêts ──
 /** Le poids arrive sur le pied de devant, passe un peu trop loin, revient : l'étoffe le dépasse et retombe après lui. */
-const arret = (m: Mains) => (d: Dir): Act => { const b = repos(m, d), bal = m === '_l' ? { ry: b.ry + 1.4, rz: b.rz + .5 } : {}; return { n: 8, fps: 20, de: 1, nu: true, ...lan(m), apres: de(m === '_l' ? 'walk_l' : 'walk'), suite: REPOS, air: t => [t < .3 ? 80 : 0, 0],
+const arret = (m: Mains) => (d: Dir): Act => { const b = repos(m, d), bal = m === '_l' ? { ry: b.ry + 1.4, rz: b.rz + .5 } : {}; return { n: 8, fps: 20, de: 1, nu: true, ...lan(m), apres: de(m === '_l' ? 'walk_l' : 'walk'), suite: REPOS(m), air: t => [t < .3 ? 80 : 0, 0],
   pose: seq(8, { ...b, hz: 13.6, lean: 8, fry: 5, fly: -4 }, [[1, { ...bal, hz: 13.2, hy: -.4, lean: 6, npitch: 5, twist: b.twist + 4 }, 'lin'], [2, { hz: 13, lean: 1, npitch: 6 }, 'out'], [4, { ry: b.ry - .6, hz: 14.3, hy: 0, lean: b.lean + 2, npitch: b.npitch + 2, twist: b.twist - 2, fry: 1.4, fly: -1.4 }], [7, b]]) }; };
 /** De la course, il faut deux temps : le pied planté loin devant, le corps en arrière ; puis tout ce qui le poussait lui passe sur les épaules. */
 const derape = (m: Mains) => (d: Dir): Act => { const b = repos(m, d), va = m === '_l' ? { ry: b.ry + 2.2, rz: b.rz + 2, lx: 7.8, ly: 2.6, lz: 18.4 } : m === '_o' ? { ry: b.ry + 1.4, ly: b.ly + 1.4 } : { rx: -7.4, ry: 2.4, rz: 18, lx: 7.6, ly: 3, lz: 18.4 };
-  return { n: 11, fps: 20, de: 1, nu: true, ...lan(m), apres: de(m === '_l' ? 'run_l' : 'run'), suite: REPOS, air: t => [t < .36 ? 150 * (1 - t / .36) : 0, 0],
+  return { n: 11, fps: 20, de: 1, nu: true, ...lan(m), apres: de(m === '_l' ? 'run_l' : 'run'), suite: REPOS(m), air: t => [t < .36 ? 150 * (1 - t / .36) : 0, 0],
     pose: seq(11, { ...b, hz: 13.4, lean: 14, fry: 6, fly: -5 }, [[1, { ...va, hz: 12.9, hy: -1.4, lean: 2, npitch: 6, openL: .4 }, 'lin'], [2, { hz: 12.3, hy: -2.2, lean: -7, npitch: 8 }, 'out'], [3, { hz: 12.2, lean: -7 }], [6, { ...b, hz: 13.4, hy: .3, lean: 11, npitch: 10, fry: 2, fly: -2 }], [8, { hz: 14.3, hy: 0, lean: 1, npitch: 0 }], [10, b]]) }; };
 
 // ── la cape et le bras, en marchant (bottes à part) ou sur place ──
@@ -60,13 +66,20 @@ const pas = (p: HeroPose): HeroPose => ({ ...p, hz: p.hz - .5, lean: p.lean + 5,
 const vient = (d: Dir): Act => { const a = pas(held(d)), b = pas(hid()); return { n: 6, fps: 20, de: 1, a: 5, nu: true, lan: t => (t * 5 < 3 ? 1 : 2), apres: de('walk_l'), pose: seq(6, a, [[2, { lx: 1.6, ly: 5.4, lz: 14.6, rx: -4, ry: 5.4, rz: 19.4, openR: .5, npitch: 5 }, 'lin'], [2.01, { grab: 1 }, 'lin'], [5, b, 'out']]) }; };
 const va = (d: Dir): Act => { const a = pas(hid()), b = pas(held(d)); return { n: 6, fps: 20, de: 1, a: 5, nu: true, lan: t => (t * 5 < 1 ? 2 : 1), apres: de('veilwalk_l'), pose: seq(6, a, [[1, { lx: -.4, ly: 8.6, lz: 17.6, rx: -3, ry: 6.4, rz: 20, openR: .6 }, 'lin'], [2.8, { lx: 4.6, ly: 4.6, lz: 14.6, rx: -4.2, ry: 9, rz: 23 }, 'lin'], [3, { grab: 0 }, 'lin'], [5, b, 'out']]) }; };
 /** Sur place, le même geste prend le temps qu'il faut. */
-const decouvre = (d: Dir): Act => { const b = repos('_l', d); return { n: 8, fps: 20, de: 1, lan: t => (t * 7 < 1.5 ? 2 : 1), apres: de('veiled_l'), suite: REPOS, pose: seq(8, hid(), [[1.4, { lx: -.4, ly: 8.6, lz: 17.8, rx: -3, ry: 6, rz: 20, openR: .6, hz: 13.6 }], [3.4, { lx: 4.8, ly: 4, lz: 14.4, rx: lerp(-3, b.rx, .8), ry: 9, rz: 23, openR: .9, hz: 14.5, lean: 4, npitch: 4 }, 'lin'], [3.6, { grab: 0 }, 'lin'], [5, { ...b, lean: 2 }, 'out'], [7, b]]) }; };
+const decouvre = (d: Dir): Act => { const b = repos('_l', d); return { n: 8, fps: 20, de: 1, lan: t => (t * 7 < 1.5 ? 2 : 1), apres: de('veiled_l'), suite: attendL, pose: seq(8, hid(), [[1.4, { lx: -.4, ly: 8.6, lz: 17.8, rx: -3, ry: 6, rz: 20, openR: .6, hz: 13.6 }], [3.4, { lx: 4.8, ly: 4, lz: 14.4, rx: lerp(-3, b.rx, .8), ry: 9, rz: 23, openR: .9, hz: 14.5, lean: 4, npitch: 4 }, 'lin'], [3.6, { grab: 0 }, 'lin'], [5, { ...b, lean: 2 }, 'out'], [7, b]]) }; };
 const bras_ = (d: Dir, monte: boolean, marche: boolean): Act => {
   const f = marche ? pas : (p: HeroPose) => p, a = f(monte ? held(d) : { ...high(d) }), b = marche ? f(monte ? high(d) : held(d)) : monte ? high(d) : repos('_l', d), mid = { rx: lerp(a.rx, b.rx, .5) - 1.4, ry: lerp(a.ry, b.ry, .5) + 2.4, rz: lerp(a.rz, b.rz, monte ? .6 : .55) };
-  return { n: 6, fps: 20, de: 1, a: marche ? 5 : 6, nu: marche, lan: on, apres: de(marche ? (monte ? 'walk_l' : 'raisewalk_l') : 'raised_l'), ...(marche ? {} : { suite: REPOS }), pose: seq(6, a, [[2, { ...mid, npitch: lerp(a.npitch, b.npitch, .5), lean: lerp(a.lean, b.lean, .5) }, 'lin'], [4, { ...b, rz: b.rz + (monte ? .8 : -.8), hz: b.hz - (monte ? 0 : .3) }, 'out'], [5, b]]) };
+  return { n: 6, fps: 20, de: 1, a: marche ? 5 : 6, nu: marche, lan: on, apres: de(marche ? (monte ? 'walk_l' : 'raisewalk_l') : 'raised_l'), ...(marche ? {} : { suite: attendL }), pose: seq(6, a, [[2, { ...mid, npitch: lerp(a.npitch, b.npitch, .5), lean: lerp(a.lean, b.lean, .5) }, 'lin'], [4, { ...b, rz: b.rz + (monte ? .8 : -.8), hz: b.hz - (monte ? 0 : .3) }, 'out'], [5, b]]) };
 };
 /** Mains vides : il se tapit en marchant, ou se redresse. */
 const tatonne = (vers: boolean) => (): Act => { const a = pas(vers ? REST : creep()), b = pas(vers ? creep() : REST); return { n: 5, fps: 20, de: 1, a: 4, nu: true, apres: de(vers ? 'walk' : 'veilwalk'), pose: seq(5, a, [[4, b]]) }; };
+
+// ── frapper à une porte ──
+/** Le poing monte en deux images avant le premier coup, et redescend après le dernier. */
+const poing: Record<string, (m: Mains) => Act> = {
+  leve_poing: m => ({ n: 4, fps: 30, de: 1, a: 3, ...lan(m), apres: de(m ? 'idle_l' : 'idle'), pose: seq(4, repos(m, 'n'), [[1.6, { lx: 7.6, ly: 5, lz: 20.4, openL: .7, lean: 4 }, 'lin'], [3, { ...repos(m, 'n'), ...POING }, 'lin']]) }),
+  baisse_poing: m => ({ n: 7, fps: 20, de: 1, ...lan(m), apres: de(m ? 'knock_l' : 'knock'), suite: REPOS(m), pose: seq(7, { ...repos(m, 'n'), ...POING }, [[2.6, { lx: 7.4, ly: 4.6, lz: 19, openL: .5, lean: 3, npitch: 3 }, 'in'], [5, { ...repos(m, 'n'), lz: 13 }, 'out'], [6, repos(m, 'n')]]) }),
+};
 
 // ── l'échelle ──
 const CORDE = ACTS.climb!.act('n'), monte0 = CORDE.pose(0, 'n'), L_ECH: Partial<HeroPose> = { rx: -8.4, ry: 3.6, openR: .95 };
@@ -76,11 +89,11 @@ const echelle = (m: Mains): Record<string, () => Act> => {
   return {
     // il lève les bras vers le barreau, un pied y est déjà
     prend_echelle: () => ({ n: 5, fps: 20, de: 1, a: 4, ...lan(m), apres: de(m ? 'walk_l' : 'walk'), pose: en([[2, { hz: 13.6, lean: 5, npitch: -10, rz: 24, ry: 6, lx: 4.8, ly: 6, lz: 23, frz: 3, fry: 3, rx: m ? -9 : -5 }, 'lin'], [4, g0, 'out']], 5, pas(b)) }),
-    lache_echelle: () => ({ n: 7, fps: 20, de: 1, ...lan(m), apres: () => ({ ...CORDE, ...lan(m), pose: grimpe(m) }), suite: REPOS, pose: en([[2, { hz: 13.2, lean: 6, npitch: 6, frz: 0, flz: 0, fry: 1.6, fly: 0, frp: 0, flp: 0, lz: 18, ly: 4 }], [4, { ...repos(m, 'n'), hz: 14.4 }], [6, repos(m, 'n')]], 7, g0) }),
+    lache_echelle: () => ({ n: 7, fps: 20, de: 1, ...lan(m), apres: () => ({ ...CORDE, ...lan(m), pose: grimpe(m) }), suite: REPOS(m), pose: en([[2, { hz: 13.2, lean: 6, npitch: 6, frz: 0, flz: 0, fry: 1.6, fly: 0, frp: 0, flp: 0, lz: 18, ly: 4 }], [4, { ...repos(m, 'n'), hz: 14.4 }], [6, repos(m, 'n')]], 7, g0) }),
     // en haut : le genou passe, les mains poussent sur les montants, il se déplie sur la dalle
     enjambe: () => ({ n: 7, fps: 20, de: 1, a: 6, nu: true, ...lan(m), apres: () => ({ ...CORDE, ...lan(m), pose: grimpe(m) }), pose: en([[2, { hz: 11.2, lean: 28, npitch: -6, side: -9, twist: 8, rz: m ? 20 : 14, lz: 13.4, ry: 5, ly: 5, lx: 8.6, rx: m ? -9.4 : -8.6, frz: 4, fry: 4 }], [4, { hz: 13, lean: 19, npitch: 0, side: 5, twist: -5, lz: 12, ly: 3 }], [6, pas(b)]], 7, g0) }),
     // d'en haut : dos au vide, il s'accroupit, une main sur le montant, et descend un pied qu'il ne voit pas
-    descend: () => ({ n: 7, fps: 20, de: 1, a: 6, ...lan(m), suite: REPOS, pose: en([[2, { hz: 10.8, hy: -1, lean: 27, npitch: 16, nyaw: 22, side: -8, twist: 8, rz: m ? 21 : 13, ry: 5, lx: 8.6, rx: m ? -9.4 : -8.6, ly: 5, lz: 12.6, frz: 0, fry: 2, fly: -3, flz: -2.4, flp: 22 }], [4, { hz: 12.4, lean: 15, npitch: 12, nyaw: 12, side: 4, twist: -4, lz: 18, rz: m ? 23 : 18, fly: 1, flz: -3 }, 'lin'], [6, g0]], 7, pas(b)) }),
+    descend: () => ({ n: 7, fps: 20, de: 1, a: 6, ...lan(m), suite: () => ({ ...CORDE, ...lan(m), pose: grimpe(m) }), pose: en([[2, { hz: 10.8, hy: -1, lean: 27, npitch: 16, nyaw: 22, side: -8, twist: 8, rz: m ? 21 : 13, ry: 5, lx: 8.6, rx: m ? -9.4 : -8.6, ly: 5, lz: 12.6, frz: 0, fry: 2, fly: -3, flz: -2.4, flp: 22 }], [4, { hz: 12.4, lean: 15, npitch: 12, nyaw: 12, side: 4, twist: -4, lz: 18, rz: m ? 23 : 18, fly: 1, flz: -3 }, 'lin'], [6, g0]], 7, pas(b)) }),
   };
 };
 /** Lanterne au poignet : elle pend sous la main qui tient le montant. */
@@ -99,7 +112,7 @@ const tombe = (m: Mains) => (d: Dir): Act => {
 
 // ── bousculé ──
 /** Un choc devant lui : il part en arrière, retombe assis, glisse sur une main sans lâcher la flamme, puis se relève. Jamais de coup montré : seulement le poids. */
-const renverse = (m: Mains) => (d: Dir): Act => { const L = m === '_l', b = base(m, d), R = (x: number, y: number, z: number): Partial<HeroPose> => (L ? { rx: x, ry: y, rz: z, openR: .95 } : { rx: x * .6, ry: y * .7, rz: z > 26 ? 15 : z * .36 }); return { n: 27, fps: 15, events: { 0: 'choc', 5: 'land', 14: 'rise' }, ...lan(m), suite: REPOS,
+const renverse = (m: Mains) => (d: Dir): Act => { const L = m === '_l', b = base(m, d), R = (x: number, y: number, z: number): Partial<HeroPose> => (L ? { rx: x, ry: y, rz: z, openR: .95 } : { rx: x * .6, ry: y * .7, rz: z > 26 ? 15 : z * .36 }); return { n: 27, fps: 15, events: { 0: 'choc', 5: 'land', 14: 'rise' }, ...lan(m), suite: REPOS(m),
   air: t => [t < .19 ? 110 : t > .44 && t < .72 ? 60 : 0, t > .06 && t < .175 ? 60 : t > .44 && t < .72 ? -85 : 0], pose: seq(27, { ...b, hz: 14, hy: -1, lean: -9, npitch: 14, ...R(-7, 12, 27), lx: 6.6, ly: 10.6, lz: 21, openL: .7 }, [
     [1, { hz: 14.4, hy: -2, lean: -18, npitch: 20, ...R(-8, 12.6, 29), fry: 4, fly: 2, frz: 1 }, 'out'],
     [2, { hz: 13.4, hy: -3, hpitch: -18, lean: 6, npitch: 22, fry: 8, frz: 5, frp: -26, fly: 6, flz: 3.4, flp: -20 }], [4, { hz: 7.6, hy: -4, hpitch: -34, lean: 24, npitch: 16, fry: 12, frz: 7, fly: 10.4, flz: 5, ly: 0, lx: 7.4, lz: 12, ...R(-8.4, 9, 26) }, 'lin'],
@@ -134,13 +147,14 @@ export function passagesJobs(): Jobs {
   const c = (m: Mains) => (m === '' ? '_c' : m === '_o' ? '_oc' : null);
   for (const d of DIRS) {
     for (const [k, a] of Object.entries(porteActs)) met(k, d, () => a(d), '_oc');
-    for (const m of ['', '_l', '_o'] as const) { met(`frein${m}`, d, () => frein(m)(d), c(m)); met(`arret${m}`, d, () => arret(m)(d), c(m)); met(`derape${m}`, d, () => derape(m)(d), c(m)); }
+    for (const m of ['', '_l', '_o'] as const) { met(`frein${m}`, d, () => frein(m)(d), c(m)); met(`depart${m}`, d, () => depart(m)(d), c(m)); met(`arret${m}`, d, () => arret(m)(d), c(m)); met(`derape${m}`, d, () => derape(m)(d), c(m)); }
     for (const m of ['', '_l'] as const) { met(`tombe${m}`, d, () => tombe(m)(d), c(m)); met(`renverse${m}`, d, () => renverse(m)(d), null); }
     for (const [k, a] of Object.entries({ cape_vient_l: vient, cape_va_l: va, decouvre_l: decouvre, bras_monte_l: (q: Dir) => bras_(q, true, true), bras_baisse_l: (q: Dir) => bras_(q, false, true), rabaisse_l: (q: Dir) => bras_(q, false, false), ...lanterne })) met(k, d, () => a(d), null);
     met('cape_vient', d, tatonne(true), '_c'); met('cape_va', d, tatonne(false), '_c');
   }
   for (const [a, b] of TOURS) for (const m of ['', '_l', '_o'] as const) { const f = volte(a, b, m), n = `volte_${a}${b}`; out[n + m] = () => bake(f(), a); if (m !== '_l') out[n + c(m)] = () => ({ ...bake(f(), a, coiffe()), over: n + m }); }
-  for (const m of ['', '_l'] as const) for (const [k, a] of Object.entries(echelle(m))) met(k + m, 'n', a, c(m));
+  for (const [a, b] of TOURS) for (const [e, m] of [['haut_', '_l'], ['voile_', '_l'], ['voile_', '']] as const) { const f = volte(a, b, m, e), n = `volte_${e}${a}${b}${m}`; out[n] = () => bake(f(), a); if (!m) out[n + '_c'] = () => ({ ...bake(f(), a, coiffe()), over: n }); }
+  for (const m of ['', '_l'] as const) for (const [k, a] of [...Object.entries(echelle(m)), ...Object.entries(poing).map(([k, f]) => [k, () => f(m)] as const)]) met(k + m, 'n', a, c(m));
   for (const d of DIRS) for (const m of ['', '_l'] as const) for (const [k, f] of [['hale', hale(m)], ['hale_tient', haleTient(m)]] as const) out[`${k}${m}_${d}`] = () => bake(f(d), d, bricole());
   met('climb_l', 'n', () => ({ ...CORDE, lan: on, pose: grimpe('_l') }), null); met('gisant', 's', gisant, null);
   return out;

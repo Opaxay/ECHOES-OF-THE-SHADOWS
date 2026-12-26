@@ -25,20 +25,23 @@ export interface Act { n: number; fps: number; loop?: boolean; events?: Record<n
   /** ce qui n'est pas lui (une corde), peint avec lui ; t : avancée dans le clip */ plus?: (m: Mesh, r: VRig, t: number, sim: VSim) => void;
   /** ses étoffes, s'il est assis sur quelque chose ; sa pierre, s'il est plus vieux ; cadre plus grand que celui de tous */ sim?: typeof VSim; /** d'où il vient quand on l'habille : k = 0, l'étoffe tombe droit ; 1, il a pris sa pose */ habille?: (p: VPose, k: number) => VPose; peau?: Peau; cadre?: { w: number; h: number; ax: number; ay: number };
   /** livre la main droite, pour y accrocher ce qu'elle tient */ tient?: boolean;
-  /** ce qu'il faisait juste avant : son étoffe et sa cloche en sortent, au lieu de repartir au repos */ apres?: Act;
+  /** ce qu'il faisait juste avant : son étoffe et sa cloche en sortent, au lieu de repartir au repos */ apres?: Act; /** il tournait sur lui-même : l'étoffe en sort, encore enroulée */ vire?: 1 | -1;
   /** les seuls instants peints, en images du clip (toutes, sinon) : ce qui manque entre deux gestes, ou au milieu d'un */ quand?: readonly number[] }
 
 export function bake(a: Act, cap: number): Baked {
   const N = a.loop ? a.n : Math.max(1, a.n - 1), T = a.gait ? strideOf(a.gait, cap) / a.speed! : N / a.fps, DT = 1 / 240, f = ahead(cap), still = { grip: a.grip, gust: a.gust ?? 5, period: a.loop ? T : 4, wind: [0, 0, 0] as V, ground: [0, 0, 0] as V };
   const capAt = (t: number) => cap + (a.spin ?? 0) * TAU * t, yawAt = (t: number) => torsoYaw(capAt(t)) / deg - (a.spin ? 360 * Math.floor(capAt(t) / TAU) : 0), way = a.gait ? yawOf(cap) / deg : undefined;
   // on l'habille debout, puis il se voûte : posé d'emblée sur un dos courbé, le linceul naîtrait du mauvais côté de la pierre
-  const p0 = a.pose(0, cap), upright = (k: number): VPose => a.habille?.(p0, k) ?? { ...p0, hpitch: p0.hpitch * k, lean: p0.lean * k };
-  const flow = (v: number) => Object.assign(sim.env, { wind: mul(f, -v * .55), ground: mul(f, -v) }), sim = new (a.sim ?? VSim)(upright(0), yawAt(0), { ...still }), step = (t: number) => sim.step(a.pose(t, cap), yawAt(t), DT, way), hold = (s: number) => { for (let k = 0; k < s / DT; k++) step(0); };
+  const p0 = a.pose(0, cap), y0 = a.vire ? torsoYaw(0) / deg : yawAt(0), upright = (k: number): VPose => a.habille?.(p0, k) ?? { ...p0, hpitch: p0.hpitch * k, lean: p0.lean * k };
+  const flow = (v: number) => Object.assign(sim.env, { wind: mul(f, -v * .55), ground: mul(f, -v) }), sim = new (a.sim ?? VSim)(upright(0), y0, { ...still }), step = (t: number) => sim.step(a.pose(t, cap), yawAt(t), DT, way), hold = (s: number) => { for (let k = 0; k < s / DT; k++) if (a.vire) sim.step(p0, y0, DT, way); else step(0); };
   /** de l'instant t0 à t1 du clip ; en marche, le temps s'étire quand il se hisse et file quand il tombe */
   const run = (t0: number, t1: number) => { for (let t = t0; t < t1;) { const w = a.gait ? linger(a.gait, t) : 1; if (a.gait) flow(a.speed! / w); t += DT / T / w; step(t); } };
-  for (let k = 0; k < 1; k += DT / .6) sim.step(upright(k), yawAt(0), DT, way);
+  for (let k = 0; k < 1; k += DT / .6) sim.step(upright(k), y0, DT, way);
   flow(a.gait ? a.speed! : a.flow?.(0) ?? 26); if (!a.gait && !a.flow) { hold(a.lead ?? 1); Object.assign(sim.env, still); }
-  if (a.loop) { sim.t = 0; const c = Math.max(2, Math.ceil(2.2 / T)); run(-c, 0); } else hold(1.4);
+  if (a.loop) { sim.t = 0; const c = Math.max(2, Math.ceil(2.2 / T)); run(-c, 0); }
+  // deux tours et ce qu'il faut pour arriver là, comme dans le clip du tour : la première image prolonge la sienne
+  else if (a.vire) { sim.t = 0; const u = 2 + (((a.vire * cap / TAU) % 1) + 1) % 1; for (let t = 0; t < u; t += DT / TOUR) { const c = a.vire * TAU * Math.min(u, t); sim.step(p0, torsoYaw(c) / deg - 360 * (Math.floor(c / TAU) - Math.floor(a.vire * TAU * u / TAU + 1e-9)) + yawAt(0) - torsoYaw(cap) / deg, DT, way); } }
+  else hold(1.4);
   const vent = (q: Act, i: number) => { const k = q.pese?.(i) ?? 0; sim.env.drag = 3 + 9 * k; if (q.air) sim.env.wind = add(mul(f, -q.air(i) * (1 - .6 * k)), [0, 0, -130 * k]); }, avant = a.apres; if (avant) {
     const M = avant.n - 1; sim.env.grip = avant.grip;
     for (let i = 0; i < M; i++) { vent(avant, i); for (let u = 0; u < 1; u += DT * avant.fps) sim.step(avant.pose((i + u) / M, cap), yawAt(0), DT, way); } Object.assign(sim.env, still);
@@ -105,6 +108,8 @@ const go = seq(6, STAND, [[1, { hz: 30.4, lean: 15, bp: 1, ry: 10, ly: 8 }], [3,
 /** arrêt : les pieds sont posés, mais la masse continue, la cloche surtout ; puis tout revient */
 const halt = seq(6, P({ hz: 31.4, lean: 21, bp: 13 }), [[1, { hz: 30, hy: 3, lean: 28, bp: 24, ry: 20, ly: 18, rz: 25, lz: 22 }, 'out'], [3, { hz: 32.4, hy: -1.2, lean: 13, bp: 1, ry: 9, ly: 7, rz: 27, lz: 24.5 }], [5, { ...STAND, bp: 11 }]]);
 
+/** Un tour sur lui-même en cherchant, s ; et ce qu'il fait pendant ce temps. */
+const TOUR = SPIN / 18, tatant = (s: 1 | -1): VPose => ({ ...search(0), by: -20 * s, br: 7 - 4 * s, twist: -8 * s });
 /** Le même geste de l'autre main : vers l'ouest il frappe comme vers l'est, vu du côté où le linceul se couche bien. */
 const envers = (p: VPose): VPose => ({ ...p, hx: -p.hx, hroll: -p.hroll, hyaw: -p.hyaw, side: -p.side, twist: -p.twist, br: -p.br, by: -p.by, rx: -p.lx, ry: p.ly, rz: p.lz, rc: p.lc, rb: p.lb, lx: -p.rx, ly: p.ry, lz: p.rz, lc: p.rc, lb: p.rb,
   frx: -p.flx, fry: p.fly, frz: p.flz, frp: p.flp, flx: -p.frx, fly: p.fry, flz: p.frz, flp: p.frp });
@@ -161,7 +166,10 @@ export function veilleurJobs(): Jobs {
   out.shade = () => ({ fps: 1, loop: true, shots: Array.from({ length: LEG_DIRS }, (_, h) => shade(h / LEG_DIRS * TAU)) });
   // tour sur place : la cloche part devant, le linceul traîne derrière ; une image par cap
   for (const [n, s] of [['spin_cw', 1], ['spin_ccw', -1]] as const) out[n] = () => bake({ n: SPIN, fps: 12.8, loop: true, spin: s, pose: t => P({ hz: 32 + .8 * wave(t, 0, 6), by: -22 * s, twist: -9 * s, br: -5 * s, bp: 12, lean: 21 }) }, 0);
-  // le même tour, mais en tâtant : la cloche cherche la première, les mains suivent
-  for (const [n, s] of [['cherche_cw', 1], ['cherche_ccw', -1]] as const) out[n] = () => bake({ n: SPIN, fps: 18, loop: true, spin: s, pose: () => ({ ...search(0), by: -20 * s, br: 7 - 4 * s, twist: -8 * s }) }, 0);
+  // le même tour, mais en tâtant : la cloche cherche la première, les mains suivent ; et comment il finit, dans chaque cap : l'étoffe et les bras reviennent, puis il balaie
+  for (const [n, s] of [['cw', 1], ['ccw', -1]] as const) {
+    out[`cherche_${n}`] = () => bake({ n: SPIN, fps: SPIN / TOUR, loop: true, spin: s, pose: () => tatant(s) }, 0);
+    for (const d of DIRS) out[`cesse_${n}_${d}`] = () => bake({ n: 8, fps: 15, quand: [1, 2, 3, 4, 5, 6, 7], vire: s, air: () => 0, pese: i => Math.min(.9, i * .3), pose: seq(8, tatant(s), [[6, search(0)]]) }, capOf(d));
+  }
   return out;
 }

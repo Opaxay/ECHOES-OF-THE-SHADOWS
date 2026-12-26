@@ -11,12 +11,15 @@
  */
 import { DT } from '../core/types';
 import type { Script, Watcher } from '../levels/api';
+import { couvert } from './couvert';
 import { clamp, dist, smooth } from './geom';
 import { BLOW } from './watcher';
 import type { GameWorld } from './index';
 
 /** Son pas pour se placer, s ; la part du chemin que fait celui qu'il a saisi, et l'instant où ses pieds quittent le sol. */
 const PAS = .22, TIRE = .4, LEVE = .14;
+/** Part du corps cachée au-delà de laquelle on ne se réveille pas là : au plus le bout d'une botte. */
+const CACHE = .1;
 
 export class Snuff {
   active = false;
@@ -29,10 +32,10 @@ export class Snuff {
   constructor(private w: GameWorld) {}
   clear() { this.active = this.freeze = false; this.ember = this.dark = 0; this.trail = []; }
 
-  /** Mémorise le chemin parcouru hors de portée des veilleurs. */
+  /** Mémorise le chemin parcouru hors de portée des veilleurs, là où l'image montre le héros : il s'y relèvera sous nos yeux. */
   record(dt: number) {
     if ((this.tick -= dt) > 0) return; this.tick = .5; const w = this.w, p = w.player;
-    if (!w.hero.canAct || p.z > 0 || w.nearVoid(p.pos.x, p.pos.y, 6) || w.watchers.some(v => dist(v.pos, p.pos) < 120 || v.state === 'charge')) return;
+    if (!w.hero.canAct || p.z > 0 || w.nearVoid(p.pos.x, p.pos.y, 6) || w.watchers.some(v => dist(v.pos, p.pos) < 120 || v.state === 'charge') || couvert(w, p.pos) > CACHE) return;
     this.trail.push({ ...p.pos, z: p.z, t: w.time }); if (this.trail.length > 60) this.trail.shift();
   }
   private haven(): { x: number; y: number; z?: number } {

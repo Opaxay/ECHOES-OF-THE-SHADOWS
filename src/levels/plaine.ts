@@ -31,11 +31,11 @@ export function ombre(f: Foyer, x: number, y: number, h: number, profil: readonl
 
 /**
  * Il passe la crête et continue, pendant que la lumière prend l'image : jamais un pas sur place contre le bord. Le lieu s'arrête là, ses murs aussi ; le héros marche de ce qu'il avance (Hero).
- * `s` : durée, s ; `x` : vers où il s'aligne ; `v` : px/s dans la montée.
+ * `s` : durée, s ; `x` : vers où il s'aligne ; `v` : px/s dans la montée ; il ne la dépasse que de quelques pixels, quand on ne voit déjà presque plus rien : au-delà il n'a plus de sol sous les pieds.
  */
-export function* parDessus(w: World, s: number, x: number, v = 26): Script {
+export function* parDessus(w: World, s: number, x: number, v = 14): Script {
   const p = w.player, murs = w.room.solids.splice(0), v0 = Math.max(v, Math.min(70, -p.vel.y)); p.facing = 'n'; p.vel = { x: 0, y: 0 }; yield 0;
-  for (let t = 0; t < s; t += 1 / 60) { p.pos.y -= (v + (v0 - v) * Math.exp(-t / .18)) / 60; p.pos.x += Math.max(-.2, Math.min(.2, (x - p.pos.x) * .04)); yield 0; }
+  for (let t = 0; t < s; t += 1 / 60) { p.pos.y -= (v + (v0 - v) * Math.exp(-t / .12)) / 60; p.pos.x += Math.max(-.2, Math.min(.2, (x - p.pos.x) * .04)); yield 0; }
   w.room.solids.push(...murs);
 }
 /** Ceux qu'on a aidés, et qui voyagent dans notre ombre : une taille par personne. Craint, on marche seul. */

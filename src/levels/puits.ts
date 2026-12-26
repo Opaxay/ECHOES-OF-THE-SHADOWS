@@ -26,7 +26,7 @@ const POSE: Partial<Record<(typeof OBJETS)[number], [yaw: number, flip: 0 | 1 | 
 /** dans le passage : à l'image il ne monte pas plus haut que `NOIR`, la tête 4 px sous la clef de l'arche ; il marche à `LENT` px/s, et le noir met `PERDU` s à le prendre */
 const NOIR = 183, LENT = 16, PERDU = 2;
 /** ce que le monde sait du héros : de quoi le repeindre nous-mêmes */
-interface Coeur { hero: { clip: string; frame: number; legs: { heading: number; cycle: number; at: Vec2; flip: boolean }[] }; chars?: { hero: Record<string, { frames: Frame[] }> } | null }
+interface Coeur { lamp: { power: number }; hero: { clip: string; frame: number; legs: { heading: number; cycle: number; at: Vec2; flip: boolean }[] }; chars?: { hero: Record<string, { frames: Frame[] }> } | null }
 const serre = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /** la pierre humide, entre le manteau et le cerf-volant */
@@ -35,7 +35,7 @@ const HUMIDE = 203;
 const TIENT = 8;
 
 export default function puits(): Level {
-  let chien!: Chien, silences!: Silences, w!: World, musique = '', compose = 0, solide = false, nord = 0, intro = false, tenue = 0, partir = false, vu = 0, voit = false, arrete = () => {};
+  let chien!: Chien, silences!: Silences, w!: World, musique = '', compose = 0, solide = false, intro = false, tenue = 0, partir = false, vu = 0, voit = false, arrete = () => {};
   /** secondes pendant lesquelles un geste se laisse encore souffler : après la première morsure, au pied de l'échelle */
   let cloche = 0, lever = 7;
   /** quelle ombre de balle il suit, et pour combien de temps encore il en est sûr */
@@ -120,8 +120,8 @@ export default function puits(): Level {
     tasser(); yield* pendant(.4, k => { cloche.dessin.alpha = 1 - k; }); w.extraSprites = w.extraSprites.filter(q => q !== cloche.dessin);
     // il regarde ce qu'il a fait. Il s'en va. Plus rien.
     yield* jusque(() => !w.crowAlive, 9); yield 1.2;
-    // le geste part de la fin d'un souffle, puis la tête redescend comme elle s'est levée
-    yield* jusque(() => (w.time - t0) % SOUFFLE < PAS * 1.5, SOUFFLE); p.anim = 'wake'; yield 6.7; p.anim = 'look_up'; yield .88; p.animSpeed = 0; yield .7; p.animSpeed = -1.1; yield .74; p.animSpeed = 1; p.anim = null; yield .4;
+    // le geste part de la fin d'un souffle ; debout, il lève la tête vers le jour, d'un seul tenant, et finit là où l'attente commence
+    yield* jusque(() => (w.time - t0) % SOUFFLE < PAS * 1.5, SOUFFLE); p.anim = 'wake'; yield 6.6; p.anim = 'wake_haut'; yield 3.8; p.anim = null; yield .4;
   }
   /** La clochette est sur le tas : elle n'en bougera plus. */
   function tasser() { const o = w.objects.find(q => q.model === 'tas_puits_avant'); if (o) { w.removeObject(o.uid); w.addObject('tas_puits', o.pos); } }
@@ -170,12 +170,12 @@ export default function puits(): Level {
     // il s'enfonce : de plus en plus loin, il avance de moins en moins à l'image, et sa lueur baisse avec lui
     p.frozen = true; p.vel = { x: 0, y: 0 }; p.facing = 'n'; p.anim = 'walk'; if (prise || !bougie) chien.resterSeul(); w.setPlatform('galerie', true, { ...GALERIE, y: y0 - LENT * PERDU - 1, h: MUR - y0 + LENT * PERDU + 1 }, G.gallery.z);
     const peint: DrawSprite[] = [], haut = (y0 - NOIR) / .98, main = { x: 0, y: 0 }; let lueur: Light | null = null, force = 0, pas = 0;
-    for (let t = 0; t < PERDU; t += PAS, yield 0) {
+    for (let t = PAS; t < PERDU; t += PAS, yield 0) { // déjà en route : il arrive en marchant
       const k = t / PERDU, loin = LENT * t, dy = loin - haut * (1 - Math.exp(-loin / haut)); p.pos = { x: x0 + (G.ladder.x - x0) * k, y: y0 - loin };
-      silhouette(peint, 1 - .82 * serre(k / .66, 0, 1), serre((.73 - k) * 20, 0, 1), dy); // il s'efface avant sa lueur : sans elle, un liseré le cernerait
+      silhouette(peint, 1 - .82 * serre(k / .66, 0, 1), serre((.76 - k) * 6, 0, 1), dy);
       if (t > .2 + pas * .4) { w.audio.sfx('step_stone', { x: p.pos.x, y: MUR, gain: .75 * .68 ** pas, rate: pas % 2 ? .94 : 1 }); pas++; }
-      if (!lueur) { const l = w.allLights().find(q => q.id === 'lanterne'); if (l) { lueur = { ...structuredClone(l), id: 'lueur', castsShadow: false }; force = l.intensity; Object.assign(main, { x: l.pos.x - p.pos.x, y: l.pos.y - p.pos.y }); w.lights.push(lueur); } w.lantern.lit = false; }
-      if (lueur) { lueur.intensity = force * serre(t / .14, 0, 1) * (1 - k ** 1.6); lueur.pos = { ...lueur.pos, x: p.pos.x + main.x, y: p.pos.y + main.y + dy }; }
+      if (!lueur) { const l = w.allLights().find(q => q.id === 'lanterne'); if (l) { lueur = { ...structuredClone(l), id: 'lueur', castsShadow: false }; force = l.intensity; Object.assign(main, { x: l.pos.x - p.pos.x, y: l.pos.y - p.pos.y }); w.lights.push(lueur); } w.lantern.lit = false; (w as unknown as Coeur).lamp.power = 0; } // l'une prend la place de l'autre d'un coup : à elles deux, la pierre ne cille pas
+      if (lueur) { lueur.intensity = force * (1 - k ** 1.6) * serre((.84 - k) * 6, 0, 1); lueur.pos = { ...lueur.pos, x: p.pos.x + main.x, y: p.pos.y + main.y + dy }; } // elle s'éteint juste après lui : avant, un liseré le cernerait ; plus tard, elle flotterait toute seule
     }
     p.anim = null; w.lights = w.lights.filter(l => l !== lueur); silhouette(peint, 0, 0); yield .4;
     // la flamme partie, il ne reste que ce qu'on lui a laissé
@@ -185,14 +185,16 @@ export default function puits(): Level {
     w.goto('lavoir', 'start');
   }
   function sortie(dt: number) {
-    const p = w.player; if (partir || p.z < G.gallery.z - 1 || p.frozen) { nord = 0; return; }
-    // on n'y entre pas en finissant de grimper : il faut le vouloir
-    nord = p.pos.y < GALERIE.y + 3 && w.input.move.y < -.4 ? nord + dt : 0; if (nord < .5) return; nord = 0;
+    const p = w.player; if (partir || p.z < G.gallery.z - 1 || p.frozen) return;
+    // on n'y entre pas en finissant de grimper : il s'avance d'abord vers le noir, du pas dont il y entrera sans s'arrêter, et lâcher la direction le retient au bord
+    const pas = LENT * dt, va = w.input.move.y < -.4, y = va ? p.pos.y - pas : GALERIE.y; w.setPlatform('galerie', true, { ...GALERIE, y, h: MUR - y }, G.gallery.z);
+    if (!va || p.pos.y > GALERIE.y + pas) return;
     if (p.hasLantern && w.lantern.lit) { partir = true; w.run(adieu()); return; }
     // sans flamme, ce noir-là ne se traverse pas
     w.run((function* (): Script {
-      p.frozen = true; p.vel = { x: 0, y: 0 }; yield .3; p.anim = 'refuse'; yield .66; p.anim = null; w.audio.sfx('cape', p.pos); p.facing = 'e'; yield .1; p.facing = 's'; yield .12;
-      const y = p.pos.y; p.anim = 'walk'; w.audio.sfx('step_stone', { ...p.pos, gain: .6, delay: .14 }); yield* pendant(.3, k => { p.pos.y = y + (MUR - 4 - y) * k; }); p.anim = null; p.frozen = false;
+      p.frozen = true; p.vel = { x: 0, y: 0 }; yield .3; p.anim = 'refuse'; yield .66; w.audio.sfx('cape', p.pos);
+      // il s'en écarte à reculons, sans le quitter des yeux : la corniche n'a que ces quelques pas
+      const y = p.pos.y; p.anim = 'walk'; w.audio.sfx('step_stone', { ...p.pos, gain: .6, delay: .14 }); yield* pendant(.4, k => { p.pos.y = y + (MUR - .5 - y) * k * (2 - k); }); p.anim = null; p.frozen = false;
     })());
   }
 

@@ -44,6 +44,14 @@ const anims: Record<string, Anim> = {
     [0, { yeux: 0 }], [0.08, { py: 2.4, ty: 0.8, pitch: -0.35 }], [0.12, { gw: 0, dw: 0 }], [0.2, { yeux: 0 }], [0.3, { gw: 1, dw: 1, gx: -0.6, gy: 0.6, dx: 0.6, dy: 0.6 }], [0.46, { yeux: 1, py: 0.8, pitch: 0.3, ty: -0.3 }, 'choc'], [0.9, { py: -1.2, pitch: 0.42, ty: -0.9, roll: -3 }], [2.8, { py: -0.8, roll: -4 }], [4.4, { py: -1.3, roll: 2, pitch: 0.46 }],
     [6, { yeux: 1, gw: 1, dw: 1, py: -1.1, roll: -3, pitch: 0.42, ty: -0.9 }],
   ], { reprise: 0.9, fondu: 0.16, plus: (t, q) => { q.trem = 0.7 * lisse(0.3, 0.8, t); q.rf = 0.75; q.ra = 1.5; } }),
+  // Debout, dans une lumière qui n'avait jamais bougé, et qui bouge. Le corps l'a su avant lui ; la tête se lève, et reste levée. Où elle regarde, c'est `lookAt` qui le dit.
+  leve_tete: cles(4.4, false, [
+    [0, { pitch: 0.34, roll: -1, ty: -0.3 }], [0.1, { py: -0.7 }], [0.26, { py: 2.3, ty: 0.5, pitch: -0.12 }, 'choc'], [0.6, { py: 1, roll: 0 }], [1.6, { py: 1.7, pitch: -0.2 }], [3, { py: 0.8 }], [4.4, { py: 1.2, pitch: -0.16 }],
+  ], { fondu: 0.3 }),
+  // La même, et la main vient au-dessus des yeux.
+  visiere: cles(4.4, false, [
+    [0, { pitch: 0.34, roll: -1, ty: -0.3, dw: 0 }], [0.1, { py: -0.7 }], [0.26, { py: 2.2, pitch: -0.2, pen: -2.6 }, 'choc'], [0.3, { dw: 0, coude: 0 }], [0.62, { dw: 1, dx: -1.2, dy: 9.7, coude: 1, pen: -3.6, py: 1 }], [0.8, { dx: -1, dy: 8.9 }], [2.2, { dy: 9.2, pen: -2.4 }], [3.2, { dy: 8.8, py: 1.4 }], [4.4, { dy: 9.1, pen: -3 }],
+  ], { fondu: 0.3 }),
   // Le buste d'abord, les mains au corps. Puis il tourne le dos et s'en va, au pas, vers le fond de la pièce.
   se_retire: cles(2.4, false, [
     [0, { loin: 0 }], [0.08, { pitch: -0.3, ty: 0.7, py: 1.2, gw: 0, dw: 0 }], [0.3, { py: 2.4, loin: 0.1, gw: 1, dw: 1, gx: -0.8, gy: -14, dx: 0.8, dy: -14, pitch: -0.1 }, 'choc'], [0.58, { loin: 0.13, py: 1, px: 0, pen: 0 }],

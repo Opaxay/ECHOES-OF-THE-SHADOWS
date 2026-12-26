@@ -4,7 +4,7 @@ import type { AudioEngine, SfxOpts, Silence } from '../src/core/types';
 import { createInput } from '../src/input/input';
 import type { World } from '../src/levels/api';
 import rond, { AUBE, DORMEURS, ECLIPSE, ETOILES, NOIR } from '../src/levels/rond';
-import { enTrain, occupe, PLACES, SALUT, VEILLE, VEILLEE } from '../src/levels/rond.gens';
+import { DEPARTS, enTrain, occupe, PARTIR, PLACES, SALUT, suivre, VEILLE, VEILLEE } from '../src/levels/rond.gens';
 import { cielOuverture } from '../src/levels/rond.image';
 import { MATIN } from '../src/levels/rond.toile';
 import { createWorld } from '../src/world/index';
@@ -51,6 +51,15 @@ describe('le rond', () => {
   it('la veillée : un seul geste à la fois, et chacun est revenu à sa place avant l\'aube', () => {
     let fin = 0; for (const g of VEILLEE) { expect(g.de).toBeGreaterThanOrEqual(fin); expect(PLACES.some(p => p.id === g.id)).toBe(true); fin = g.de + g.suite.reduce((a, [, d]) => a + d, 0); for (const [im] of g.suite) expect(im).toBeLessThan(SALUT); } expect(fin).toBeLessThan(ETOILES.fin);
     expect(MATIN - ETOILES.fin).toBe(VEILLE);
+  });
+  it('les départs : personne ne glisse, personne ne part comme un autre, et le dernier est le petit', () => {
+    const duree = (s: readonly (readonly [number, number, number?])[]) => s.reduce((a, [, d]) => a + d, 0), vus = new Set<string>(), fins: [string, number][] = [], debuts = new Set<number>();
+    for (const p of PLACES) {
+      const q = DEPARTS[p.id]!; fins.push([p.id, q.de + duree(q.suite)]); vus.add(JSON.stringify(q.suite)); debuts.add(q.de);
+      // on n'avance qu'en marchant, le dos tourné, et l'on passe tout entier derrière la pierre
+      for (const [im, , pas] of q.suite) { expect(im).toBeLessThan(10); if (pas) expect(im).toBeGreaterThan(7); } expect(q.suite.reduce((a, [, , c = 0]) => a + c, 0)).toBeCloseTo(1); expect(suivre(q.suite, 0)).toEqual([q.suite[0]![0], 0]); expect(suivre(q.suite, duree(q.suite) + .01)).toBeNull();
+    }
+    expect(vus.size).toBe(PLACES.length); expect(debuts.size).toBe(PLACES.length); fins.sort((a, b) => a[1] - b[1]); expect(fins.at(-1)![0]).toBe('garcon'); expect(fins.at(-1)![1]).toBeLessThanOrEqual(PARTIR + 1e-6); expect(fins.at(-1)![1] - fins.at(-2)![1]).toBeGreaterThan(.7);
   });
   it('un geste pendant la veillée a sa réponse aussitôt, les étoiles ; puis quelqu\'un dont on voit le visage, si personne ne bougeait ; sans geste, rien', () => {
     const q = jouer('etoiles'), appuie = () => { q.input.inject('bell', true); q.pas(1 / 60); q.input.inject('bell', false); q.pas(1 / 60); t += 1 / 30; }; let t = 0; const vus = new Set<number>(), pas = (s: number) => { q.pas(s); t += s; };

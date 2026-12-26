@@ -86,7 +86,7 @@ const back = (j: number) => .5 + .5 * Math.cos((j / (NU - 1) - .5) * TAU);   // 
 export const pinAt = (r: Rig, p: HeroPose, j: number): V => { const a = capeAngle(j, p); return at(r.chest, [Math.sin(a) * 5.1, -Math.cos(a) * 3.3, 8.7 - .7 * Math.abs(Math.sin(a))]); };
 
 export class HeroSim {
-  cape: Cloth; tails: Cloth[]; t = 0;
+  cape: Cloth; tails: Cloth[]; t = 0; /** la cape retombe par-dessus ses bras : le temps qu'elle y passe, ils ne la retiennent plus */ passe = false;
   /** lanterne : pendule accroché à la main */
   bob: V; private bv: V = [0, 0, 0];
   constructor(p: HeroPose, yaw: number, readonly env: { gust: number; period: number; wind: V; ground: V; tail: V; tailGust: number }, readonly way?: number) {
@@ -108,7 +108,7 @@ export class HeroSim {
     for (let j = 0; j < NU; j++) this.cape.pin(0, j, pinAt(r, p, j));
     for (const i of [8, 9, 10]) for (const j of [NU - 1, NU - 2, NU - 3]) { if (p.grab > .5) this.cape.pin(i, j, add(r.haL, dir(r.chest, [(NU - 1 - j) * .8, .6, (9 - i) * 1.1]))); else this.cape.free(i, j); }
     const env: ClothEnv = { gravity: 230, drag: 5, wind: breeze(e.wind, e.gust, e.period), ground: e.ground, friction: .3 };
-    this.cape.step(dt, this.t, env, [...this.caps(r), ...extra]);
+    this.cape.step(dt, this.t, env, [...this.caps(r).slice(0, this.passe ? 6 : undefined), ...extra]);
     const neck = at(r.chest, [1.2, -2.6, 9.7]), sd = dir(r.chest, [0, 0, 1]);
     this.tails.forEach((c, k) => { for (let j = 0; j < 3; j++) c.pin(0, j, mad(add(neck, dir(r.chest, [k * .9, 0, -k * .8])), sd, -(j - 1) * .8)); c.step(dt, this.t, { gravity: 110, drag: 7, wind: breeze(e.tail, e.tailGust, e.period, k * 1.3 + 1), ground: e.ground }, [{ a: at(r.hip, [0, 0, 0]), b: at(r.chest, [0, 0, 7]), ra: 4.6, rb: 4.9 }, { a: at(r.head, [0, 0, 2]), b: at(r.head, [0, 0, 5]), ra: 4.4, rb: 4.4 }]); });
     // pendule de la lanterne : l'inertie vient toute seule des gestes de la main

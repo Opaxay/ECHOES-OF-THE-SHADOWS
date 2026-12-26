@@ -67,7 +67,7 @@ export function clocheJobs(): Jobs {
   const out: Jobs = {};
   for (const [name, { dirs, act }] of Object.entries(ACTS)) {
     // sous la cloche on n'a plus de lanterne ; il ne se réveille pas non plus casqué dans le puits
-    if (/_l$/.test(name) || name === 'wake' || name === 'snuffed') continue;
+    if (/_l$/.test(name) || name.startsWith('wake') || name === 'snuffed') continue;
     for (const d of dirs ?? (['s', 'n', 'e', 'w'] as Dir[])) out[`${name}_c_${d}`] = () => ({ ...bake(act(d), d, coiffe()), over: `${name}_${d}` });
   }
   for (const [n, f] of [['helm_on', mise], ['helm_off', otee]] as const) for (const d of ['s', 'n', 'e', 'w'] as Dir[]) out[`${n}_${d}`] = () => { const [a, x] = f(); return bake(a, d, x()); };

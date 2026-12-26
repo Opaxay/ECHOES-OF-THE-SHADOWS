@@ -50,13 +50,13 @@ export default function fonderie(): Level {
   const cadre = caisse(C.crans[C.depart]!), salle = { ...FONDERIE, solids: [...FONDERIE.solids, cadre], occluders: [...FONDERIE.occluders] }, plein = salle.solids.length;
   const poche = pocheOmbre(0), poches = Array.from({ length: SPRITES.poche.frames }, (_, i) => pocheOmbre((i - MI) * SPRITES.poche.pas)); salle.occluders.push(...poche);
   /** tient : la porte est fermée, on peut essayer. epreuve : l'un d'eux vient. ouverte, chasse : les deux issues. */
-  let w!: World, etape: 'tient' | 'epreuve' | 'ouverte' | 'chasse' = 'tient', t = 0, cran: number = C.depart, musique = '', occupe = false, sorti = false, encore = false;
+  let w!: World, etape: 'tient' | 'epreuve' | 'ouverte' | 'chasse' = 'tient', t = 0, cran: number = C.depart, musique = '', occupe = false, sorti = false, encore = false, /** l'appui qui vient de lancer la scène : il ne compte pas deux fois */ appui = false;
   let ouest!: Watcher, est!: Watcher, chariot!: PlacedObject, cape!: Cape; const nuit = new Nuit(1.9, false);
   /** ce qu'on guette après un coup de cloche */
   const guet = { reste: 0, agi: false, de: { x: 0, y: 0 } as Vec2 };
   /** les cinq secondes */
   const calme = { t: 0, bruit: { x: 0, y: 0 } as Vec2, ancre: { x: 0, y: 0 } as Vec2, figure: '', echo: 0, ombre: { x: 0, y: 0, w: 0, h: 0 }, fin: null as (() => void) | null };
-  const porte = { k: 0, image: null as Porte | null }, balance = { i: MI, elan: 0, images: null as Frame[] | null, s: null as DrawSprite | null };
+  const porte = { k: 0, image: null as Porte | null }, balance = { i: MI, elan: 0, ample: 0, images: null as Frame[] | null, s: null as DrawSprite | null };
   /** ce que les deux feux de la porte donnent en plus, 0..1, et vers quoi ils vont */
   const tirage = { k: 0, vers: 0 }, goutte = { t: GOUTTES.cycle - 1.2, a: false, b: false }; let sonne: { s: number; f: () => void }[] = [], jour = 1; const feux = new Map<string, { i: number; r: number }>();
 
@@ -110,7 +110,7 @@ export default function fonderie(): Level {
     v.path = [{ x: borne(x + cote * 33, P.x0 + 14, P.x1 - 14), y: 163 }]; v.state = 'retour'; yield () => v.state === 'dort'; vers(v, x); pose(v, 'dort_debout'); tirage.vers = 1; yield .35;
     pose(v, 'penche_ecoute'); yield 1.5; son('watcher_toll', v.pos, .16, .62); yield () => calme.t >= K.calme && v.animTime > 2.6;
     // c'est lui
-    const p = w.player; etape = 'ouverte'; occupe = p.frozen = true; calme.fin = null; pose(v, 'salue'); yield 1.9; w.flags.fonderie = 1; w.weigh(.3); yield 1.3; vers(autre, x); pose(autre, 'salue'); yield 2.2; w.setBelief('petit', 0, calme.ombre); w.run(liberer(.8)); yield 2.2; pose(autre, 'dort_debout');
+    const p = w.player; etape = 'ouverte'; occupe = p.frozen = true; calme.fin = null; pose(v, 'salue'); yield 1.9; w.flags.fonderie = 1; w.weigh(.3); yield 1.3; vers(autre, x); pose(autre, 'salue'); yield 2.2; w.setBelief('petit', 0, calme.ombre); w.run(liberer(.8)); yield 2.2; autre.state = 'script'; pose(autre, 'idle'); // il attend l'autre : à se rendormir, il partirait la tête encore basse
     // ils ouvrent eux-mêmes ce qu'ils tenaient fermé depuis mille ans
     yield* rendormir(v); w.audio.hush?.(null, 2.5); w.unload(); yield* tirer(3.6); tirage.vers = .3; reprise('ouverte');
   }
@@ -188,7 +188,8 @@ export default function fonderie(): Level {
   }
   /** La poche tourne au bout de sa chaîne ; ce qu'elle arrête bouge avec elle. */
   function balancer(dt: number) {
-    balance.elan = Math.max(0, balance.elan - dt / 6); const i = borne(MI + Math.round((3.5 + 4.5 * balance.elan) * Math.sin(t * 1.25)), 0, 2 * MI); if (i !== balance.i) { balance.i = i; poche.forEach((o, n) => Object.assign(o, poches[i]![n])); }
+    // la goutte la relance sans à-coup : l'élan se donne d'un coup, l'ampleur le rejoint
+    balance.elan = Math.max(0, balance.elan - dt / 6); balance.ample += (balance.elan - balance.ample) * Math.min(1, dt * 1.6); const i = borne(MI + Math.round((3.5 + 4.5 * balance.ample) * Math.sin(t * 1.25)), 0, 2 * MI); if (i !== balance.i) { balance.i = i; poche.forEach((o, n) => Object.assign(o, poches[i]![n])); }
     if (balance.s) balance.s.frame = balance.images![i]!;
   }
   /** Les feux d'aujourd'hui : baissés par un souvenir, ravivés près de la porte quand quelqu'un s'y penche. */
@@ -216,14 +217,14 @@ export default function fonderie(): Level {
       t += dt; const p = w.player; for (const q of [...sonne]) if ((q.s -= dt) <= 0) { sonne.splice(sonne.indexOf(q), 1); q.f(); }
       // même quand une scène le tient, il choisit comment il la voit
       if (occupe && p.frozen && p.anim === null && !w.inEcho && w.input.pressed('lantern')) p.helmet = !p.helmet;
-      if (occupe && w.input.pressed('use')) encore = true;
+      if (occupe && !appui && w.input.pressed('use')) encore = true; appui = false;
       if (Math.abs(tirage.k - tirage.vers) > .001) { tirage.k += borne(tirage.vers - tirage.k, -dt / 2.2, dt / 2.2); feu(); }
       goutter(dt); balancer(dt); lire(dt); tenir(dt); nuit.update(w, dt, undefined, cape.fondu); if (!occupe && (etape === 'tient' || etape === 'chasse')) cape.update(geants());
       porte.image?.ouvrir(porte.k);
       if (etape === 'tient' && !occupe && !w.flags.fonderie_porte && p.pos.x > 640 && geants().every(v => v.state === 'dort')) { w.flags.fonderie_porte = 1; reprise('porte'); }
       if (!sorti && porte.k >= 1 && !occupe && p.pos.y < G.wallY + 1 && Math.abs(p.pos.x - P.cx) < P.course) { sorti = true; w.run(sortir()); }
     },
-    onUse(_, id) { if (occupe) encore = true; else if (!w.inEcho && etape === 'tient' && id in sens) w.run(pousser(sens[id as keyof typeof sens])); },
+    onUse(_, id) { if (occupe) encore = true; else if (!w.inEcho && etape === 'tient' && id in sens) { appui = true; w.run(pousser(sens[id as keyof typeof sens])); } },
     onBell() { if (etape === 'epreuve') rompre(); else if (etape === 'tient' && !occupe) { guet.reste = K.ecoute; guet.agi = false; guet.de = { ...w.player.pos }; } },
     onCaught(_, v) { if (occupe || w.player.frozen || etape === 'ouverte' || etape === 'epreuve' || cape.tient) return true; occupe = w.player.frozen = true; w.run(prendre(v)); return true; },
   };

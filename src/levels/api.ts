@@ -45,6 +45,8 @@ export interface Player {
   anim: string | null;
   /** vitesse de l'animation forcée par `anim` : 1 par défaut, 0 = image figée (ex. tenir la première image de 'wake') ; remise à 1 à l'entrée d'un lieu */
   animSpeed?: number;
+  /** ses deux mains tiennent une chose que le lieu dessine lui-même (à `World.paume`) : il marche, s'arrête et se tourne comme un homme qui porte. Remis à faux à l'entrée d'un lieu */
+  charge?: boolean;
   visible: boolean;
 }
 export interface Lantern { lit: boolean; carried: boolean; pos: Vec3 /* si posée */ }
@@ -92,6 +94,8 @@ export interface Watcher {
   standing?: boolean;
   /** où il regarde quand il dort debout ou qu'un script le tient, rad : 0 = est, puis dans le sens des aiguilles */
   cap?: number;
+  /** rayon de ce sur quoi on bute quand il dort debout, px ; défaut 9. 0 : adossé à un mur, il ne gêne personne, on glisse contre son manteau */
+  corps?: number;
 }
 /** Brasero (ou bougie). Le coeur pose l'objet, la flamme et la lumière ; « use » avec la lanterne allumée l'allume, un veilleur l'éteint. */
 export interface BrazierState { id: string; pos: Vec2; lit: boolean; radius: number; /** défaut 'brasero' */ model?: PropId; /** hauteur de flamme, défaut selon le modèle */ flameZ?: number; /** hauteur de l'appui, défaut 0 */ z?: number }
@@ -209,6 +213,8 @@ export interface World {
   readonly arrival: { level: LevelId; puppets: ReadonlyMap<string, Puppet>; camera: Vec2 } | null;
   /** dernière image d'un geste du héros (noms de src/art/chars.ts) : ce qu'il en reste quand il n'est plus là. null sans images (essais) */
   heroFrame(clip: string): Frame | null;
+  /** le point que serrent ses deux mains dans l'image montrée, depuis ses pieds ; null quand elle ne le montre pas porter, prendre ou poser */
+  readonly paume: Vec3 | null;
   /** le générique, avec les traces de la partie, puis le titre */
   credits(): void;
   /** 0..1 : le grain et l'or d'un souvenir, sans en ouvrir un. Il se perd en une seconde : à redonner à chaque update */

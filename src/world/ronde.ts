@@ -29,6 +29,11 @@ export class Ronde implements Prise {
   seek(px: number) { this.into = Math.max(0, Math.min(this.length, px)); this.leg = Math.max(0, this.ends.findIndex(e => e > this.into) - 1); if (this.into >= this.length) this.leg = this.ends.length - 1; this.wait = this.bend = this.cycle = 0; this.done = false; this.rest = 0; }
   restart() { if (!this.dead && !this.back) this.back = FOND.out; }
   remove() { this.dead = true; }
+  /** Elle reprend la flamme de l'ancienne si elles se touchent ; sinon elle s'allume pendant que l'autre s'éteint. */
+  relaie(o: Ronde) {
+    if (Math.hypot(o.pos.x - this.pos.x, o.pos.y - this.pos.y) > 26) { this.power = 0; return false; }
+    this.power = o.power; this.bent = o.bent; this.dir = o.dir; this.place(0.0001); this.prevShown = o.shown; return true;
+  }
 
   update(dt: number) {
     const d = this.def; for (const q of this.prints) q.t += dt; this.prints = this.prints.filter(q => q.t < 5);
