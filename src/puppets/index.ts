@@ -25,6 +25,7 @@ import { DUOS, type Accord, type Duo, type Lien2, type Points } from './duo';
 import { acteur } from './acteur';
 import { ancien } from './ancien';
 import { balle } from './balle';
+import { barricade } from './barricade';
 import { cerfvolant } from './cerfvolant';
 import { chien } from './chien';
 import { enfant } from './enfant';
@@ -47,15 +48,14 @@ import { voisin } from './voisin';
 
 export { CONTACT } from './contacts';
 export { instantDuTour } from './marcheur';
-export { TRAITS_ENFANT } from './enfant';
 export { mainsPorteur } from './porteur';
 export type { Duo } from './duo';
 export type { Anim, Evenement } from './pose';
 
-const TROUPE: Record<PuppetKind, Personnage<any>> = { chien, enfant, mere, gisant, eteigneur, laveuse, balle, vieille, fils, voisin, lampe, passeur, souffrant, acteur, machiniste, souffleuse, derniere, porteur, garcon, ancien, cerfvolant, marcheur };
-export const PUPPET_ANIMS: Record<PuppetKind, Record<string, Anim>> = { chien: chien.anims, enfant: enfant.anims, mere: mere.anims, gisant: gisant.anims, eteigneur: eteigneur.anims, laveuse: laveuse.anims, balle: balle.anims, vieille: vieille.anims, fils: fils.anims, voisin: voisin.anims, lampe: lampe.anims, passeur: passeur.anims, souffrant: souffrant.anims, acteur: acteur.anims, machiniste: machiniste.anims, souffleuse: souffleuse.anims, derniere: derniere.anims, porteur: porteur.anims, garcon: garcon.anims, ancien: ancien.anims, cerfvolant: cerfvolant.anims, marcheur: marcheur.anims };
+const TROUPE: Record<PuppetKind, Personnage<any>> = { chien, enfant, mere, gisant, eteigneur, laveuse, balle, barricade, vieille, fils, voisin, lampe, passeur, souffrant, acteur, machiniste, souffleuse, derniere, porteur, garcon, ancien, cerfvolant, marcheur };
+export const PUPPET_ANIMS: Record<PuppetKind, Record<string, Anim>> = { chien: chien.anims, enfant: enfant.anims, mere: mere.anims, gisant: gisant.anims, eteigneur: eteigneur.anims, laveuse: laveuse.anims, balle: balle.anims, barricade: barricade.anims, vieille: vieille.anims, fils: fils.anims, voisin: voisin.anims, lampe: lampe.anims, passeur: passeur.anims, souffrant: souffrant.anims, acteur: acteur.anims, machiniste: machiniste.anims, souffleuse: souffleuse.anims, derniere: derniere.anims, porteur: porteur.anims, garcon: garcon.anims, ancien: ancien.anims, cerfvolant: cerfvolant.anims, marcheur: marcheur.anims };
 /** hauteur debout de chacun, à l'échelle 1 */
-export const PUPPET_HEIGHT: Record<PuppetKind, number> = { chien: chien.hauteur, enfant: enfant.hauteur, mere: mere.hauteur, gisant: gisant.hauteur, eteigneur: eteigneur.hauteur, laveuse: laveuse.hauteur, balle: balle.hauteur, vieille: vieille.hauteur, fils: fils.hauteur, voisin: voisin.hauteur, lampe: lampe.hauteur, passeur: passeur.hauteur, souffrant: souffrant.hauteur, acteur: acteur.hauteur, machiniste: machiniste.hauteur, souffleuse: souffleuse.hauteur, derniere: derniere.hauteur, porteur: porteur.hauteur, garcon: garcon.hauteur, ancien: ancien.hauteur, cerfvolant: cerfvolant.hauteur, marcheur: marcheur.hauteur };
+export const PUPPET_HEIGHT: Record<PuppetKind, number> = { chien: chien.hauteur, enfant: enfant.hauteur, mere: mere.hauteur, gisant: gisant.hauteur, eteigneur: eteigneur.hauteur, laveuse: laveuse.hauteur, balle: balle.hauteur, barricade: barricade.hauteur, vieille: vieille.hauteur, fils: fils.hauteur, voisin: voisin.hauteur, lampe: lampe.hauteur, passeur: passeur.hauteur, souffrant: souffrant.hauteur, acteur: acteur.hauteur, machiniste: machiniste.hauteur, souffleuse: souffleuse.hauteur, derniere: derniere.hauteur, porteur: porteur.hauteur, garcon: garcon.hauteur, ancien: ancien.hauteur, cerfvolant: cerfvolant.hauteur, marcheur: marcheur.hauteur };
 
 interface Etat {
   kind: PuppetKind; anim: string; t: number;
@@ -267,6 +267,7 @@ export function peindre(scene: Pick<Scene, 'cam' | 'puppets' | 'screens' | 'time
       def.dessiner(plume, e.s, e.i);
       for (const o of def.oeil(e.s, e.i)) plume.oeil(o, p.eyes);
       calque.herisser(p.dread, Math.floor(e.horloge * 11), Math.floor(X), Y, -Math.sign(cap));
+      const o = p.quitte; if (o && ecran && o.tete + o.pieds < 2) calque.resserrer(o, o.x - cx, Math.round(ecran.y) - cy - o.z - 1, r => mel(o.pieds, o.tete, lisse(0.1, 0.9, (o.z + r - p.z) / H)));
       e.d = calque.detacher(O, Y, p.echo ? def.contour ?? 1 : 0, liens.has(p) ? liens.get(p)!.accord.fil ?? FIL : FIL * (q.touche ?? 0)); e.quand = e.horloge + 1 / (e.cadence || 1); e.ou = ou;
     }
     // un écran plus proche de nous (drap tendu devant le mur) masque la marionnette du fond

@@ -67,6 +67,8 @@ export type ItemId = 'balle' | 'chaise' | 'cerfvolant' | 'manteau' | 'seau' | 'p
 export type PropId = 'poupee' | 'panier' | 'patere' | 'tas_puits' | 'tas_puits_avant' | 'brasero' | 'roue' | 'cruche' | 'bougie'
   // épisode 2 : échelle de couvreur ; barque sur ses tréteaux ; les affaires d'un homme, assemblées debout ; lampe à huile d'appui de fenêtre ; grand manteau et écharpe à la corde à linge ; enseigne en forme de poisson ; portemanteau nu, à hauteur d'homme
   | 'echelle_toit' | 'barque' | 'tas_barque' | 'lampe_fenetre' | 'manteau_linge' | 'poisson_tole' | 'valet'
+  // images de passage : le petit manteau qui se vide, la cruche qui bascule et roule (chute.ts)
+  | `manteau_${1 | 2 | 3 | 4 | 5 | 6}` | 'pot_penche' | `pot_${1 | 2 | 3 | 4 | 5 | 6 | 7}`
   // le petit tas de la niche, dans la maison
   | 'tas_niche'
   // épisode 3 : la petite cloche ; châle sur un dossier (même place, même cran que la chaise) ; robe et cloche sur leur chariot ; râtelier à éteignoirs ; pans de grille (128 px, pour l'ombre seule)
@@ -78,7 +80,7 @@ export type PropId = 'poupee' | 'panier' | 'patere' | 'tas_puits' | 'tas_puits_a
 /** 0 = debout, 1 = à l'envers, 2 = couché (haut du modèle vers +x local) */
 export type Flip = 0 | 1 | 2;
 /** Orientation : 16 pas de 22,5°, sens horaire vu de dessus. */
-export interface PlacedObject { uid: number; model: ItemId | PropId; pos: Vec3; yaw: number; flip: Flip; castsShadow: boolean; visible: boolean; /** 0..1 : il laisse voir au travers ce qu'il cache, son ombre par exemple. Pour l'image seulement ; on le prend et on le pose comme avant */ trame?: number }
+export interface PlacedObject { uid: number; model: ItemId | PropId; pos: Vec3; yaw: number; flip: Flip; castsShadow: boolean; visible: boolean; /** 0..1 : il laisse voir au travers ce qu'il cache, son ombre par exemple. Pour l'image seulement ; on le prend et on le pose comme avant */ trame?: number; /** son ombre ne monte pas aux murs : quelqu'un y a pris sa place. Elle reste au sol et sur lui */ auSol?: boolean }
 
 // ───────────────────────── LUMIÈRES ─────────────────────────
 export interface Light {
@@ -175,6 +177,8 @@ export type FloorMat = 'stone' | 'water' | 'wood' | 'cloth' | 'dirt' | 'shadow';
 export type PuppetKind = 'chien' | 'enfant' | 'mere' | 'gisant' | 'eteigneur' | 'laveuse' | 'balle'
   // épisode 2 : la femme à la fenêtre, son fils, les gens de la rue (`forme` choisit lequel), une petite lampe que personne ne tient
   | 'vieille' | 'fils' | 'voisin' | 'lampe'
+  /** ce que la rue a dressé en travers d'une cale, et qui bascule quand on défait la corde. Origine : le pied de la première porte */
+  | 'barricade'
   // l'ombre de celui qui marchait la lampe à la main (`forme` : ce qu'il porte)
   | 'passeur'
   /** épisode 3 : un très vieil homme couché, le bras sur les yeux. `facing` : le côté de sa tête */
@@ -223,7 +227,11 @@ export interface Puppet {
   cadre?: { x0: number; x1: number; z0: number; z1: number };
   /** placée au quart de pixel : quand elle marche, le pied posé ne tremble plus sous elle */
   fin?: boolean;
+  /** l'ombre d'objets dont elle sort : on ne voit qu'un seul contour, entre celui de cette ombre et le sien */
+  quitte?: Quittee;
 }
+/** Une ombre du mur relevée px par px (ligne 0 en bas, coin bas gauche en (x, z)). `tete`, `pieds` : à ces hauteurs du corps qui en sort, 0 = encore elle, 1 = déjà lui. */
+export interface Quittee { readonly x: number; readonly z: number; readonly w: number; readonly h: number; readonly bits: Uint8Array; tete: number; pieds: number }
 
 // ───────────────────────── CE QUE LE RENDU REÇOIT CHAQUE IMAGE ─────────────────────────
 export interface DrawSprite { frame: Frame; x: number; y: number; z?: number; flipX?: boolean; tint?: RGB; alpha?: number; /** uid de l'objet (Scene.objects) dont cette image EST le corps, montré ailleurs ou en trame : il ne se fait pas d'ombre à lui-même */ corps?: number; /** rang d'une couche de lointain (RoomArt.layers) : l'image y est collée telle quelle, sans lumière, et avance avec elle ; x, y en px de cette couche */ loin?: number; /** caché par un pilier ou un drap, il se devine en trame au travers ; un nombre : la densité de cette trame, 0..1 (défaut .5) */ through?: boolean | number; /** drap tendu qu'on peut déplacer : sa matière est du tissu, les ombres s'y lisent comme sur un drap peint ; poser l'écran du même endroit avec World.setScreen */ cloth?: boolean; /** morceau du décor qui bouge (battant, volet) : éclairé comme le mur, et là où sa matière dit « écran » les ombres s'y lisent */ mur?: boolean; /** le son ne le dessine pas : sous la cloche, un vide à sa place (le héros) */ mute?: boolean; /** 0..1 : le plein soleil le mange. Il perd ses couleurs, se creuse jusqu'à son contour, et à 1 il n'en reste presque rien */ pale?: number }
@@ -326,9 +334,9 @@ export type SfxId =
   | 'item_take' | 'item_put' | 'item_rotate' | 'item_flip' | 'bag_full' | 'journal_open' | 'journal_page' | 'journal_sketch'
   | 'belief_rise' | 'belief_lock' | 'belief_break' | 'shadow_solid'
   | 'dog_whine' | 'dog_bark' | 'dog_happy' | 'dog_growl'
-  | 'child_laugh' | 'child_cough' | 'child_call' | 'knock' | 'mother_voice' | 'mother_sob' | 'mother_scream' | 'mother_breath' | 'mother_hum'
+  | 'child_laugh' | 'child_cough' | /** tout bas, seul : 1 deux hoquets et une plainte, 2 l'air qui sort en tremblant, 3 il se retient */ 'child_sob' | 'child_call' | 'knock' | 'mother_voice' | 'mother_sob' | 'mother_scream' | 'mother_breath' | 'mother_hum'
   | 'dying_murmur' | 'dying_terror' | 'dying_relief'
-  | 'watcher_step' | 'watcher_toll' | 'watcher_alert' | 'watcher_slam'
+  | 'watcher_step' | 'watcher_toll' | 'watcher_alert' | 'watcher_slam' | /** il t'a vu, il court : dans la tête du joueur, sans position */ 'repere'
   | 'crow' | 'crow_wings' | 'splash' | 'drip' | 'wheel' | 'chain' | 'gate' | 'shutter' | 'door_open' | 'brazier_light' | 'brazier_out'
   | 'choice_low' | 'ui_move' | 'ui_ok' | 'ui_back' | 'title_hit'
   // gestes du héros : lever et baisser la lanterne, sac, carnet, main posée sur une chose, prise d'un barreau, genou, relevé, réception, objet refusé ou lâché

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { rng, savePng, saveSurface } from '../paint/kit';
 import { FONDERIE_GEO as G, FONDERIE_SPRITES as S, dansMoule } from '../../src/levels/fonderie.room';
 import { Atelier, CENDRE, M, SUIE, VERDIGRIS, appareil, clamp01, dallage, fbm, hash, metal, noise, seg, smooth, tram } from './fonderie.brushes';
-import { murs, ouverture, profil } from './fonderie.murs';
+import { derriere, murs, profil } from './fonderie.murs';
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '../../public/art/rooms'), W = G.wallY, Q = G.moule, TAU = Math.PI * 2;
 
@@ -241,11 +241,18 @@ function soleil(p: Atelier) {
   savePng(s, join(OUT, 'fonderie.sun.png'));
 }
 
+/** Les battants tels qu'ils sont au mur, suie et vert-de-gris compris : le jeu les fait glisser au pixel. Puis ce qu'ils cachent, à leur place. */
+function porte(d: Atelier) {
+  const D = S.porte, p = new Atelier(D.w, D.h);
+  for (const k of ['albedo', 'geo', 'mat'] as const) for (let y = 0; y < D.h; y++) { const i = (y * G.w + G.porte.x0) * 4; p.s[k].data.set(d.s[k].data.subarray(i, i + D.w * 4), y * D.w * 4); }
+  saveSurface(p.s, join(OUT, 'fonderie.porte')); derriere(d);
+}
+
 /** La poche au bout de sa chaîne : une image par écart. */
 function poche() {
   const D = S.poche, p = new Atelier(D.w * D.frames, D.h), c = G.poche;
   for (let f = 0; f < D.frames; f++) {
-    const e = (f - (D.frames - 1) / 2) * 2.5, X = (z: number) => f * D.w + D.ax + e * (260 - z) / (260 - 48);
+    const e = (f - (D.frames - 1) / 2) * D.pas, X = (z: number) => f * D.w + D.ax + e * (260 - z) / (260 - 48);
     for (let z = D.h - 1; z > c.z1 + 6; z -= 9) p.chaine(X(z), D.ay, z - 9, z);
     for (const s of [-1, 1]) for (let i = 0; i <= 10; i++) p.pose(X(c.z1) + s * i * .8, D.ay, c.z1 + 10 - i, M.fer, .6 - s * .16, s * .7, .3);
     const prof = Array.from({ length: c.z1 - c.z0 }, (_, z) => z < 3 ? 4 + z * 1.6 : z > 14 ? 9.4 : 8.6);
@@ -255,13 +262,14 @@ function poche() {
   saveSurface(p.s, join(OUT, 'fonderie.poche'));
 }
 
-export function peindre(): Atelier {
+/** `mur` : appelé quand les murs sont finis et que rien ne se dresse encore devant. */
+export function peindre(mur?: (p: Atelier) => void): Atelier {
   const p = new Atelier(G.w, G.h);
-  sol(p); murs(p); p.contact(0, 575, W, 9, .4); p.contact(1005, G.w, W, 9, .4); p.contact(575, 1005, W, 7, .45);
+  sol(p); murs(p); p.contact(0, 575, W, 9, .4); p.contact(1005, G.w, W, 9, .4); p.contact(575, 1005, W, 7, .45); mur?.(p);
   moule(p); coulee(p); four(p); soufflet(p); braises(p); pierres(p); coupes(p);
   // suie au sol autour des feux ; vert-de-gris au bord du moule
   for (const b of G.braises) for (let y = b.y - 20; y < b.y + 26; y++) for (let x = b.x - 34; x < b.x + 34; x++) { const d = Math.hypot((x - b.x) / 32, (y - b.y - 2) / 22); if (d < 1 && y > W && p.zAt(x, y) === 0 && tram(x, y, (1 - d) * .9)) p.tint(x, y, SUIE, .4); }
   for (let y = 262; y < 452; y++) for (let x = 545; x < 1036; x++) { const s = anneau(x, y); if (s >= 1 && s < 1.13 && fbm(x * .05, y * .08, 72) > .6 && tram(x, y, .5)) p.tint(x, y, VERDIGRIS, .3); }
   return p;
 }
-if (process.argv[1]?.endsWith('fonderie.ts')) { const p = peindre(); saveSurface(p.s, join(OUT, 'fonderie')); soleil(p); poche(); saveSurface(ouverture(S.porte.frames).s, join(OUT, 'fonderie.porte')); }
+if (process.argv[1]?.endsWith('fonderie.ts')) { const p = peindre(porte); saveSurface(p.s, join(OUT, 'fonderie')); soleil(p); poche(); }

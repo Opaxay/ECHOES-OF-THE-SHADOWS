@@ -2,12 +2,14 @@
  * LES PASSAGES DU HÉROS : ce qui relie deux poses que le jeu enchaîne. Il freine et pivote, s'arrête, s'enveloppe ou se découvre, baisse le bras, s'accroche et enjambe, porte, tombe.
  * Le jeu répond à la touche sans les attendre (src/world/player.ts) : ce ne sont que des images. `nu` : sans les bottes, que le jeu garde posées au sol.
  */
+import { heroReach, HERO } from '../../src/art/stride';
 import type { HeroPose } from './hero';
 import { REST } from './hero';
-import { ACTS, YAW, bake, breath, creep, gait, gisant, held, hid, high, on, porte, run, runSpan, seq, span, type Act, type Dir } from './hero_clips';
+import { ACTS, YAW, bake, breath, creep, gait, gisant, held, hid, high, on, porte, run, runSpan, seq, span, type Act, type Dir, type Extra } from './hero_clips';
 import { coiffe } from './hero_cloche';
-import { lerp, smooth, type Ease } from './math';
+import { TAU, at, lerp, smooth, type Ease, type V } from './math';
 import type { Jobs } from './types';
+import { ramp } from '../paint/kit';
 
 const DIRS: Dir[] = ['s', 'n', 'e', 'w'];
 /** ce qu'il a dans les mains : rien, la lanterne, un objet */
@@ -33,12 +35,12 @@ const frein = (m: Mains) => (d: Dir): Act => {
 };
 /** De quel lacet à quel lacet, au plus court ; un demi-tour passe de face ou de profil, la lanterne devant lui : jamais de dos au joueur. */
 const lacets = (a: Dir, b: Dir): [number, number] => { const y0 = YAW[a]; let y1 = YAW[b]; if (a + b === 'nw') y1 += 360; if (a + b === 'wn') y1 -= 360; return [y0, y1]; };
-/** La tête part la première, l'épaule suit, la cape arrive après. */
+/** La tête part la première, l'épaule suit, la cape arrive après. Les bras chargés, il fléchit davantage et le poids met deux images de plus à passer devant lui. */
 const volte = (a: Dir, b: Dir, m: Mains) => (): Act => {
-  const [y0, y1] = lacets(a, b), loin = a + b === 'ew' || a + b === 'we' || a + b === 'ns' || a + b === 'sn', n = loin ? 5 : 3, p = base(m, a), q = base(m, b), sens = Math.sign(y1 - y0);
+  const [y0, y1] = lacets(a, b), loin = a + b === 'ew' || a + b === 'we' || a + b === 'ns' || a + b === 'sn', lourd = loin && m === '_o', n = lourd ? 7 : loin ? 5 : 3, p = base(m, a), q = base(m, b), sens = Math.sign(y1 - y0);
   return { n, fps: loin ? 30 : 22, de: 1, a: n - 1, nu: true, ...lan(m), pose: t => {
     const k = smooth(0, 1, t), o = Math.sin(t * Math.PI), out = { ...p } as Record<string, number>; for (const c in q) out[c] = lerp(p[c as keyof HeroPose], q[c as keyof HeroPose], k);
-    const r = out as unknown as HeroPose; return { ...r, ryaw: (y1 - y0) * k, hz: r.hz - .5 - (loin ? .9 : .3) * o, lean: r.lean + (loin ? 4 : 3), nyaw: r.nyaw + sens * (loin ? 26 : 14) * o, twist: r.twist + sens * (loin ? 12 : 6) * o };
+    const r = out as unknown as HeroPose; return { ...r, ryaw: (y1 - y0) * k, hz: r.hz - .5 - (lourd ? 1.7 : loin ? .9 : .3) * o, lean: r.lean + (loin ? 4 : 3), nyaw: r.nyaw + sens * (loin ? 26 : 14) * o, twist: r.twist + sens * (loin ? 12 : 6) * o };
   } };
 };
 const TOURS: [Dir, Dir][] = DIRS.flatMap(a => DIRS.filter(b => b !== a).map(b => [a, b] as [Dir, Dir]));
@@ -106,6 +108,24 @@ const renverse = (m: Mains) => (d: Dir): Act => { const L = m === '_l', b = base
     // il se hisse sans élan : l'écharpe le suit au lieu de lui passer sur la tête
     [18, { hz: 10.2, hy: -1.4, hpitch: 0, lean: 24, side: 0, npitch: 10, fly: -4, flp: 26, flz: .2, lx: 4.8, ly: 4.6, lz: 10.6, ...R(-7, 8.6, 20.4) }], [22, { ...b, hz: 13.9, lean: 5, npitch: 6 }], [25, repos(m, d)]]) }; };
 
+// ── haler ──
+/** La corde passe du poing, sur l'épaule gauche, jusque dans son dos : ces points sont dans le repère du buste, le dernier est `hand`, où le lieu attache la sienne. */
+const BRICOLE: V[] = [[3, 5.4, 7.4], [3.3, 3, 10.3], [3.5, -.8, 11.3], [3.4, -4.4, 9.8], [3, -7.6, 7.6]], CHANVRE = { ramp: ramp('2a1c28 50383a 80604c b08c62 dcbc84'), base: .62, form: .8, pri: 2.4, bias: 2 };
+const bricole = (): Extra => ({ apart: false, step: () => {}, mesh: (m, r) => m.tube([r.haL, ...BRICOLE.map(q => at(r.chest, q))], .62, CHANVRE, 6) });
+/** Penché, les hanches basses, les pieds derrière lui : c'est la corde qui l'empêche de tomber. Lanterne à droite, la corde à la main gauche ; sans elle, les deux poings dessus. */
+const attele = (m: Mains, d: Dir): HeroPose => { const h = held(d); return { ...REST, hz: 13, hy: .6, lean: 21, npitch: -9, twist: -5, lx: 2.8, ly: 9, lz: 19.6, openL: .85, ...(m ? { rx: h.rx, ry: h.ry + 2.6, rz: h.rz - 2.6, openR: .95 } : { rx: .4, ry: 9.8, rz: 17.2, openR: .8 }) }; };
+/** Px d'une foulée : les deux tiers d'un pas ordinaire, et un pied qui porte les deux tiers du temps. Les bottes sont peintes : le lieu avance de `stride` px par boucle, sinon elles glissent. */
+const PAS = .8, foulee = (d: Dir) => 2 * heroReach(CAPS[d]) * PAS / .66, CAPS: Record<Dir, number> = { e: 0, s: Math.PI / 2, w: Math.PI, n: -Math.PI / 2 };
+const hale = (m: Mains) => (d: Dir): Act => ({ n: 12, fps: 12, loop: true, bottes: true, stride: foulee(d), move: foulee(d), gust: 7, ...lan(m), tient: BRICOLE[4], events: { 0: 'pas', 6: 'pas' }, pose: t => {
+  // le poids tombe d'un coup sur la jambe qui se pose, puis il se hisse dessus lentement ; la tête plonge à chaque effort
+  const p = attele(m, d), g = gait(t, p, d, { slow: foulee(d) / span(d), pas: PAS, lift: 2.2, arms: false }), a = 2 * TAU * t, tombe = Math.cos(a - .9) + .35 * Math.cos(2 * a - 1.4), tire = Math.cos(a - 1.7), c = Math.cos(TAU * t);
+  return { ...g, hz: p.hz - .3 - .75 * tombe, lean: p.lean + 1.2 + 2.6 * tire, npitch: p.npitch + 4.5 * Math.cos(a - 1.1), twist: p.twist + 6 * c, hx: -.9 * Math.sin(TAU * (t - .05)), fry: g.fry - 2.6, fly: g.fly - 2.6, lz: p.lz - .5 * tombe, rz: p.rz - (m ? .9 : .5) * tombe, ly: p.ly + .5 * tire, ry: p.ry + .5 * tire };
+} });
+/** Il ne lâche rien : arc-bouté, il souffle, et la corde le reprend un peu à chaque fois. */
+const haleTient = (m: Mains) => (d: Dir): Act => ({ n: 16, fps: 8, loop: true, bottes: true, ...lan(m), tient: BRICOLE[4], pose: t => {
+  const p = attele(m, d), s = Math.sin(TAU * t - .6), e = Math.sin(TAU * t - 1.5); return { ...p, hz: 12.6 + .55 * s, lean: 20 - 2.8 * s, npitch: -1 + 5 * e, frx: -HERO.wide, flx: HERO.wide, fry: 2.6, fly: -8, flz: .8, flp: 30, hx: .5, lz: p.lz + .7 * s, rz: p.rz + .7 * s, ly: p.ly - .4 * s, ry: p.ry - .4 * s };
+} });
+
 /** Les gestes qui n'ont pas besoin des quatre variantes à la main sont ici ; la cloche sur la tête, en calque, suit ceux des mains vides. */
 export function passagesJobs(): Jobs {
   const out: Jobs = {}, met = (nom: string, d: Dir, f: () => Act, cloche: '_c' | '_oc' | null) => {
@@ -121,6 +141,7 @@ export function passagesJobs(): Jobs {
   }
   for (const [a, b] of TOURS) for (const m of ['', '_l', '_o'] as const) { const f = volte(a, b, m), n = `volte_${a}${b}`; out[n + m] = () => bake(f(), a); if (m !== '_l') out[n + c(m)] = () => ({ ...bake(f(), a, coiffe()), over: n + m }); }
   for (const m of ['', '_l'] as const) for (const [k, a] of Object.entries(echelle(m))) met(k + m, 'n', a, c(m));
+  for (const d of DIRS) for (const m of ['', '_l'] as const) for (const [k, f] of [['hale', hale(m)], ['hale_tient', haleTient(m)]] as const) out[`${k}${m}_${d}`] = () => bake(f(d), d, bricole());
   met('climb_l', 'n', () => ({ ...CORDE, lan: on, pose: grimpe('_l') }), null); met('gisant', 's', gisant, null);
   return out;
 }

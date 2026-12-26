@@ -36,7 +36,9 @@ const anims: Record<string, Anim> = {
   // À genoux, la coupe tenue à deux mains jusqu'aux lèvres. Elle relève un instant la tête pour ne pas voir. Le seau est resté derrière elle : elle s'est retournée.
   donne_boire: cles(6, false, [
     [0, { coupe: 1, seau: 1, sol: 1, ou: -12, m1x: 8, m1y: -10, a1: -20, o1: 0.4, m2x: 7, m2y: -11, bust: 8, tete: 20, by: 24 }], [0.5, { by: 23.4, bust: 14, bx: 0 }], [1.2, { by: 13.4, bx: -2, bust: 36, dos: 14, cou: 4, tete: 34, m1x: 11, m1y: -8, c1: 0, c2: 1, t2x: M - 6, t2y: 12, a2: 60, o2: 0.5 }, 'choc'], [0, { f1x: 7, f2x: -2.4 }], [0.6, { f2x: -2.4, f2y: 0 }], [0.86, { f2x: -7, f2y: 1.6 }], [1.12, { f2x: -10, f2y: 0, f2a: -56 }], [2.1, { c1: 1, t1x: M - 4, t1y: 19.4, a1: 30, bust: 36, tete: 30, t2x: M - 3.4, t2y: 16 }],
-    [2.6, { t1x: M - 2.4, t1y: 20.2, a1: 62, t2x: M - 2.6, t2y: 17 }], [3.4, { tete: 23, t1y: 20 }], [4.4, { a1: 50, t1y: 19.8, tete: 30, t2y: 16.6 }], [5.2, { a1: 66, t1y: 20.4 }], [6, { a1: 62, t1x: M - 2.4, t1y: 20.2, tete: 30, t2x: M - 2.6, t2y: 17, bust: 36 }],
+    [2.6, { t1x: M - 2.4, t1y: 20.2, a1: 62, t2x: M - 2.6, t2y: 17 }], [3.2, { a1: 46, t1x: M - 3, t1y: 19.2, tete: 31 }],
+    // elle verse, elle attend qu'il respire, elle verse encore (ses gorgées : gisant.boit_aide, 1 s plus tôt)
+    [3.9, { a1: 78, t1x: M - 1.8, t1y: 21.2, tete: 21, bust: 38, t2y: 18 }], [4.4, { a1: 38, t1x: M - 3.8, t1y: 18.6, tete: 33, bust: 34, t2y: 16 }], [5.1, { a1: 76, t1x: M - 1.8, t1y: 21.2, tete: 22, bust: 38, t2y: 18 }], [5.6, { a1: 44, t1x: M - 3.4, t1y: 19, tete: 32, bust: 35, t2y: 16.4 }], [6, { a1: 62, t1x: M - 2.4, t1y: 20.2, tete: 30, t2x: M - 2.6, t2y: 17, bust: 36 }],
   ], { reprise: 2.6 }),
   // Elle lui reprend la coupe et se relève : la jambe avant pousse, l'autre pied revient.
   se_releve: cles(1.1, false, [

@@ -7,8 +7,8 @@ export const PLACE = {
   tas: { x: 384, y: 216 }, /** pied de la lampe */ lampe: { x: 408, y: 246 }, /** manteau, tête posée dessus */ enfant: { x: 402, y: 202 }, tete: 20,
   /** où naît la marionnette pour recouvrir l'ombre du tas au pixel près */
   pere: 371, /** le petit, debout, face à la pierre du contrefort */ pierre: G.butL.x1 + 9,
-  /** matin : la flamme de l'éclat de miroir, puis une main plus près du tas */
-  eclat: { x: 408, y: 252, z: 10 }, matin: { x: 396, y: 234, z: 10 },
+  /** matin : la flamme de l'éclat de miroir, puis une main plus près du tas ; de là, l'ombre du tas a la taille d'un homme (56 px) */
+  eclat: { x: 408, y: 252, z: 10 }, matin: { x: 416, y: 231, z: 10 },
 } as const;
 
 export const FOND: RoomDef = {

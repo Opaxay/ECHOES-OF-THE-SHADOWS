@@ -33,6 +33,8 @@ export const DUOS = {
   se_releve_main: { a: 'se_releve_main', b: 'debout_main', ecart: cote(5.6, 9.8), sens: 1, glisse: 1.3 },
   debout_main: { a: 'debout_main', b: 'debout_main', ecart: cote(5.6, 9.8), sens: 1, glisse: 0.8 },
   marche_main: { a: 'marche_main', b: 'marche_papa', ecart: cote(5.6, 9.8), sens: 1, pas: true, glisse: 0.8 },
+  // au matin, un homme et un enfant, à bout de bras
+  matin: { a: 'tient_la_main', b: 'tient_la_main', ecart: cote(10, 9.4), sens: -1, glisse: 0.6 },
   saute_au_cou: { a: 'recoit_saut', b: 'saute_au_cou', ecart: cote(4, 6), sens: -1, glisse: 0.5 },
   epaules: { a: 'epaules', b: 'sur_epaules', ecart: cote(0, 0), sens: 1, derriere: true, fil: 150 },
   epaules_marche: { a: 'epaules_marche', b: 'sur_epaules', ecart: cote(0, 0), sens: 1, depuis: 2.4, derriere: true, fil: 150 },

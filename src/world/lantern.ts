@@ -82,8 +82,8 @@ export abstract class Flamme {
     const ax = (p.vel.x - this.lastVx) / Math.max(dt, 1e-3); this.lastVx = p.vel.x;
     this.swingV += (-ax * .012 - this.swing * 95 - this.swingV * 5) * dt; this.swing += this.swingV * dt;
     if (l.carried && hero.speed > 10) this.swingV += Math.sin(hero.phase * Math.PI * 4) * 34 * dt;
-    this.prevShown = this.shown;
-    this.shown = l.carried ? { x: this.at.x + this.swing * 1.6, y: this.at.y, z: this.at.z - Math.abs(this.swing) * .3 } : this.at;
+    const avant = this.shown; this.shown = l.carried ? { x: this.at.x + this.swing * 1.6, y: this.at.y, z: this.at.z - Math.abs(this.swing) * .3 } : this.at;
+    this.prevShown = l.carried && hero.vire ? { x: this.shown.x - p.pos.x + hero.prev.x, y: this.shown.y - p.pos.y + hero.prev.y, z: this.shown.z } : avant; // au demi-tour elle change d'image en image avec la lanterne peinte, sans rien entre les deux
   }
 
   /** 0 portée .. 1 levée à bout de bras */

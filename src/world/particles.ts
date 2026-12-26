@@ -6,6 +6,7 @@ interface Live extends Particle { vx: number; vy: number; vz: number; t: number;
 const KINDS: Record<BurstKind, { n: number; life: [number, number]; v: number; up: [number, number]; g: number; drag: number; size: [number, number]; color: RGB[]; a: number; glow: number; wob: number }> = {
   dust:    { n: 5, life: [.35, .8], v: 14, up: [4, 14], g: 16, drag: 3, size: [1, 2], color: [[.62, .55, .6], [.75, .66, .62]], a: .4, glow: 0, wob: 0 },
   ember:   { n: 4, life: [.5, 1.3], v: 9, up: [18, 40], g: -10, drag: 1.2, size: [1, 1], color: [[1, .55, .15], [1, .8, .35], [1, .3, .1]], a: 1, glow: 1, wob: 16 },
+  larme:   { n: 1, life: [.9, .9], v: 0, up: [0, 0], g: 150, drag: 0, size: [2, 2], color: [[1, .95, .8]], a: 1, glow: .6, wob: 0 },
   drop:    { n: 1, life: [2, 2], v: 0, up: [0, 0], g: 520, drag: 0, size: [1, 1], color: [[.6, .82, .9]], a: .8, glow: .15, wob: 0 },
   splash:  { n: 12, life: [.35, .75], v: 46, up: [50, 110], g: 330, drag: .5, size: [1, 2], color: [[.5, .68, .78], [.78, .9, .95]], a: .85, glow: .05, wob: 0 },
   pale:    { n: 10, life: [1.4, 3], v: 14, up: [10, 30], g: -4, drag: 1.5, size: [1, 2], color: [[.86, .78, .64], [1, .95, .82]], a: .9, glow: .12, wob: 12 },

@@ -94,7 +94,7 @@ function facade(d: Deco, m: Maison, R: Rng, sd: number) {
   const vo = m.volets; if (vo) {
     d.face(N, vo.x0 - 3, vo.x1 + 3, vo.z0 - 3, vo.z1 + 4, M.taille, (x, z) => x >= vo.x0 && x < vo.x1 && z > vo.z0 && z <= vo.z1 ? null : .62 + (noise(x * .3, z * .3, 6) - .5) * .2);
     d.face(N, vo.x0, vo.x1, vo.z0, vo.z1, T.bois, (x, z) => { const u = x - vo.x0, l = vo.x1 - vo.x0; return { t: (u === l >> 1 ? .1 : u === 0 || u === l - 1 || u === (l >> 1) - 1 || u === (l >> 1) + 1 ? .6 : z % 3 === 0 ? .2 : .44) + grain(z, x, sd) * .4 }; });
-    d.box(vo.x0 - 5, vo.x1 + 5, N, N + 3, vo.z0 - 5, vo.z0 - 2, { ...M.taille, screen: 0 }, { t: .58 });
+    d.box(vo.x0 - 5, vo.x1 + 5, N, N + 3, vo.z0 - 5, vo.z0 - 2, { ...M.taille, screen: 1 }, { t: .58 }); // une ombre qui passe là ne doit pas y perdre un morceau de tête
   }
 }
 

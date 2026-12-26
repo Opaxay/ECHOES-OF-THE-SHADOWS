@@ -35,6 +35,6 @@ export class Danger {
     if (p) { const wish = p.every / gap, near = (n: number) => Math.abs(Math.log(n / wish)), unit = p.every / p.split.reduce((a, b) => near(b) < near(a) ? b : a), first = Math.max(now + .02, this.beat && this.beat + gap - unit * .5), next = now + p.next; at = next + Math.ceil((first - next) / unit) * unit; }
     if (at > now + .15) return; this.beat = at;
     // à défaut de position donnée, le dernier endroit où l'on a entendu un veilleur
-    const w = this.from ?? this.voices.giant; this.voices.play(v > .6 ? 'battant_fort' : 'battant', { x: w?.x, y: w?.y, rate, gain: (.25 + .75 * force) * (this.music.chasing ? .7 : 1) * (w ? 1 : .5), delay: at - now });
+    const w = this.from ?? this.voices.giant; this.voices.play(v > .6 ? 'battant_fort' : 'battant', { x: w?.x, y: w?.y, rate, gain: (.25 + .75 * force) * (this.music.chasing ? .7 : 1) * (w ? 1 : .5) * (this.voices.seen < 1.4 ? .3 : 1), delay: at - now });
   }
 }

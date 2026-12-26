@@ -42,7 +42,7 @@ const FLAMME: readonly Frame[] = [0, 1, 2].map(n => { const l = [['..o..', '..o.
 
 export class Conte {
   pere: Ombre | null = null; petit: Ombre | null = null; fenetre: (Ombre & { flamme: DrawSprite; lampe: Light; w: number; /** demi-largeur du cadre entier */ demi: number }) | null = null; enfant: Ombre | null = null; /** 0..1, la lueur de la fenêtre */ feu = 1;
-  readonly marche = new Approche(); private lu = { t: 0, m: null as { x: number; z: number; h: number } | null }; private t = 0;
+  readonly marche = new Approche(); private lu = { t: 0, m: null as { x: number; z: number; h: number } | null }; private t = 0; /** 0..1, la flamme de la fenêtre prend en montant */ private prise = 0;
   constructor(private w: World) {}
 
   // ───── lire ─────
@@ -71,7 +71,7 @@ export class Conte {
   private lumiere(id: string) { return this.w.allLights().find(l => l.id === id)!; }
   garderDeux(m: SceneMatch) { const o = this.objets(['mannequin']); this.pere = this.garde(this.lumiere(m.a.lamp), o, m.a.x, m.a.h * .42, m.a.z + m.a.h + 3); this.petit = this.garde(this.lumiere(m.b.lamp), o, m.b.x, m.b.h * .42, m.b.z + m.b.h + 2); this.petit.frames = LOINTAIN.map(k => reduire(this.petit!.sprite.frame, k)); this.prendre(o); }
   garderFenetre(m: SceneMatch) { const o = this.objets(['cape_theatre', 'perche']); this.poserFenetre(this.garde(this.lumiere(m.a.lamp), o, m.a.x, 66, m.a.z + m.a.h + 26, m.a), m.a.w, m.b); this.prendre(o); }
-  private poserFenetre(o: Ombre, w: number, f: { x: number; z: number }) { const flamme: DrawSprite = { frame: FLAMME[0]!, x: f.x, y: N + .4, z: Math.round(f.z) - 4 }, lampe: Light = { id: 'fenetre', pos: { x: f.x, y: N + 15, z: f.z }, radius: 78, color: [1, .7, .36], intensity: .5, flicker: .4, castsShadow: false }; this.w.extraSprites.push(flamme); this.w.lights.push(lampe); let demi = 0; const a = o.sprite.frame.surface.albedo; for (let i = 3; i < a.data.length; i += 4) if (a.data[i]) demi = Math.max(demi, Math.abs((i >> 2) % a.w - o.dx)); this.fenetre = { ...o, flamme, lampe, w, demi: Math.min(58, demi) }; }
+  private poserFenetre(o: Ombre, w: number, f: { x: number; z: number }) { const flamme: DrawSprite = { frame: FLAMME[0]!, x: f.x, y: N + .4, z: Math.round(f.z) - 4, alpha: 0 }, lampe: Light = { id: 'fenetre', pos: { x: f.x, y: N + 15, z: f.z }, radius: 78, color: [1, .7, .36], intensity: 0, flicker: .4, castsShadow: false }; this.w.extraSprites.push(flamme); this.w.lights.push(lampe); let demi = 0; const a = o.sprite.frame.surface.albedo; for (let i = 3; i < a.data.length; i += 4) if (a.data[i]) demi = Math.max(demi, Math.abs((i >> 2) % a.w - o.dx)); this.fenetre = { ...o, flamme, lampe, w, demi: Math.min(58, demi) }; }
   garderEnfant(m: { x: number; h: number; z: number }) { const o = this.objets(['mannequin']); this.enfant = this.garde(this.lumiere(this.main!), o, m.x, m.h * .42, m.z + m.h + 3); this.enfant.frames = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(k => rogner(this.enfant!.sprite.frame, m.z * k / 10)); this.prendre(o); }
   /** Une partie reprise : les mêmes ombres, faites par un pantin bien placé. */
   refaire(quoi: { pere?: number; fenetre?: number; enfant?: number }) {
@@ -92,8 +92,8 @@ export class Conte {
   private oter(o: Ombre) { this.w.extraSprites = this.w.extraSprites.filter(q => q !== o.sprite); }
   update(dt: number) {
     this.t += dt; const f = this.fenetre; if (this.sans.size) for (const o of this.w.objects) if (this.sans.has(o.model)) o.castsShadow = false;
-    for (const o of [this.pere, this.petit, f, this.enfant]) if (o) { o.sprite.x = Math.round(o.x - o.dx); if (o !== this.petit) { const v = o.sure ? 1 : .6 + .4 * Math.sign(Math.sin(this.t * 11 + o.x) + Math.sin(this.t * 4.3) * .8); o.sprite.alpha = v * this.feu; } }
-    if (f) { f.flamme.frame = FLAMME[Math.floor(this.t * 7) % 3]!; f.flamme.alpha = this.feu > .5 ? 1 : 0; f.lampe.intensity = .5 * this.feu * (f.sure ? 1 : .7); }
+    for (const o of [this.pere, this.petit, f, this.enfant]) if (o) { o.sprite.x = Math.round(o.x - o.dx); if (o !== this.petit) { const v = o.sure ? 1 : .6 + .4 * borne(2.2 * (Math.sin(this.t * 11 + o.x) + Math.sin(this.t * 4.3) * .8), -1, 1); o.sprite.alpha = v * this.feu; } }
+    if (f) { f.flamme.frame = FLAMME[Math.floor(this.t * 7) % 3]!; this.prise = Math.min(1, this.prise + dt / .3); f.flamme.alpha = this.feu * this.prise; f.lampe.intensity = .5 * this.feu * this.prise * (f.sure ? 1 : .7); }
   }
   /** La lumière de derrière traverse tout : plus aucune ombre ne tient. */
   effacer() { const f = this.fenetre, l = new Set([this.pere?.sprite, this.petit?.sprite, this.enfant?.sprite, f?.sprite, f?.flamme]); this.w.extraSprites = this.w.extraSprites.filter(q => !l.has(q)); if (f) this.w.lights = this.w.lights.filter(q => q !== f.lampe); this.pere = this.petit = this.enfant = this.fenetre = null; }

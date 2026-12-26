@@ -19,7 +19,7 @@ export const SALLE_GEO = {
   /** le treuil et son panneau (ouest) ; la porte des artistes (est) */
   treuil: { x0: 30, x1: 78, x: 58, z: 24, r: 11, h: 74 }, porte: { x: 426, half: 15, h: 62 },
   /** la trappe, sous le treuil */
-  trappe: { x0: 44, x1: 100, y0: N + 108, y1: N + 144 },
+  trappe: { x0: 44, x1: 100, y0: N + 108, y1: N + 144, /** le milieu de son échelle, contre le bord du fond */ echelle: 87 },
   /** le trou de la souffleuse : l'ouverture dans le plancher, qui mord sur la face de la scène. Sa paroi est l'écran `trou`, debout au bord sud de l'ouverture (c'est la même image). Ce qu'on y montre doit se lire du fond de la salle : large, clair, et rien devant */
   trou: { x0: AXE - 56, x1: AXE + 56, y0: N + 104, y1: N + 158, h: 54 },
   /** ce que mille soirs ont usé : le pied du pantin, l'anneau de cire de chaque lampe */

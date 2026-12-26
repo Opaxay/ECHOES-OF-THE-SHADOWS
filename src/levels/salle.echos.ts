@@ -10,7 +10,7 @@ import { SALLE_GEO as G } from './salle.room';
 import { joue, pendant, va } from './seuil.echos';
 
 const N = G.nord, A = G.axe, PORTE: Vec2 = { x: G.porte.x, y: N + 4 };
-export interface Regie { gens(): Salle; /** la roue du treuil, en tours */ roue(tours: number): void; /** le conte d'aujourd'hui s'efface pendant qu'on se souvient, 0..1 */ present(k: number): void; /** le souvenir est vu, ou quitté */ fini(id: 'dernier_soir' | 'signe', entier: boolean): void }
+export interface Regie { gens(): Salle; /** la roue du treuil, en tours */ roue(tours: number): void; /** le conte d'aujourd'hui s'efface pendant qu'on se souvient, 0..1 */ present(k: number): void; /** les battants lâchent, et restent ouverts aujourd'hui */ trappe(): void; /** le souvenir est vu, ou quitté */ fini(id: 'dernier_soir' | 'signe', entier: boolean): void }
 
 export function dernierSoir(r: Regie): EchoScene {
   return { id: 'dernier_soir', at: { x: A, y: N + 70 }, r: 420, sketches: ['lampe_scene'],
@@ -59,7 +59,7 @@ export function signe(r: Regie): EchoScene {
           if (fait) break; tour++; if (tour % 2 === 1) joue(m, 'cherche'); else { joue(m, 'attend_main'); son('child_cough', petite.s, .25, 1.2); } let t = 0; yield () => (t += 1 / 60) >= 1.6 || fait;
         }
         g.montre(petite, 'petite_signe_2'); son('child_laugh', petite.s, .5, 1.1); yield .7; g.montre(petite, 'petite_retournee'); joue(m, 'treuille'); yield 1; g.montre(petite, 'droit'); w.camera.focus = { x: 140, y: N + 60 };
-        for (const [i, s] of [2.5, 1.6, 1.8].entries()) { yield s; w.run(pendant(1.3, k => { r.roue(i + 1 - (1 - k) ** 2); })); son('wheel', { x: G.treuil.x, y: N + 4 }, .5, 1); son('chain', { x: G.treuil.x, y: N + 40 }, .3, 1.1); } yield .45; son('gate', tr, .8, 1.1); w.camera.shake(1, .2); w.burst('dust', { ...tr, z: 2 }, 16); entier = true; yield 1.2; yield* pendant(.5, k => { m.alpha = 1 - k; pres.intensity = .8 * (1 - k); r.present(k); });
+        for (const [i, s] of [2.5, 1.6, 1.8].entries()) { yield s; w.run(pendant(1.3, k => { r.roue(i + 1 - (1 - k) ** 2); })); son('wheel', { x: G.treuil.x, y: N + 4 }, .5, 1); son('chain', { x: G.treuil.x, y: N + 40 }, .3, 1.1); } yield .45; r.trappe(); son('gate', tr, .8, 1.1); w.camera.shake(1, .2); w.burst('dust', { ...tr, z: 2 }, 16); entier = true; yield 1.2; yield* pendant(.5, k => { m.alpha = 1 - k; pres.intensity = .8 * (1 - k); r.present(k); });
       } finally { fini = true; w.removePuppet('machiniste'); w.lights = w.lights.filter(l => l !== pres); g.montre(petite, 'droit'); petite.vers = 'droit'; g.agitation = .3; w.camera.focus = null; r.present(1); r.fini('signe', entier); }
     } };
 }

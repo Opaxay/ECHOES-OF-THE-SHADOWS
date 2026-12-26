@@ -35,7 +35,7 @@ const NEZ = 4, SEUIL = { corps: 7, nez: 10, saut: 4, glisse: 2.2, /** d'un geste
 
 /** Ce qu'un pied posé dérive de lui-même quand le geste est joué juste : la cheville roule sur l'orteil. */
 const naturel = new Map<string, number>();
-const tire = (p: Puppet, o: { x: number; z: number }[], av: { x: number; z: number }[]) => { const f = pieds(p.kind); if (!f) return 0; let m = Infinity; for (const k of f.l) { const a = o[k], b = av[k]; if (a && b && (a.z - p.z) / p.scale < f.sol && (b.z - p.z) / p.scale < f.sol) m = Math.min(m, Math.abs(a.x - b.x)); } return m === Infinity ? 0 : m; };
+const tire = (p: Puppet, o: { x: number; z: number }[], av: { x: number; z: number }[], /** ce qu'il avance sans que son x le dise */ fond = 0) => { const f = pieds(p.kind); if (!f) return 0; let m = Infinity; for (const k of f.l) { const a = o[k], b = av[k]; if (a && b && (a.z - p.z) / p.scale < f.sol && (b.z - p.z) / p.scale < f.sol) m = Math.min(m, Math.abs(a.x - b.x + fond)); } return m === Infinity ? 0 : m; };
 function derive(kind: PuppetKind, anim: string, forme: number): number {
   const cle = `${kind}.${anim}.${forme}`, su = naturel.get(cle); if (su !== undefined) return su; const a = PUPPET_ANIMS[kind][anim]; if (!a) return 0;
   const p: Puppet = { kind, anim, forme, x: 200, z: 0, screenId: '', scale: 1, facing: 1, animTime: 0, alpha: 1, eyes: 0, dread: 0 }; let av = visibles(p), s = 0, m = 0;
@@ -87,7 +87,7 @@ export class Guet {
           m.vx += (va / DT - m.vx) * .18; const v = m.vx, rythme = p.anim === m.anim && p.animTime > m.t ? (p.animTime - m.t) / DT : p.allure ?? 1, cadence = (a?.vitesse ?? 0) * p.scale * rythme * p.facing, // certains lieux pressent le pas en avançant le geste eux-mêmes
              seul = !suit(p), ecart = Math.abs(v - cadence);
           // le pied posé, pour de vrai
-          const f = tire(p, o, m.o); if (m.tourne > .35 && f > .1) { m.tire += f; m.calme = 0; } else if (++m.calme > 3) m.tire = 0;
+          const f = tire(p, o, m.o, va - dx); if (m.tourne > .35 && f > .1) { m.tire += f; m.calme = 0; } else if (++m.calme > 3) m.tire = 0;
           const pied = m.tire / ec - derive(p.kind, p.anim, p.forme ?? 0) * 1.25 - (m.changes.length && this.t - m.changes[m.changes.length - 1]! < .5 ? SEUIL.fondu : 0); if (pied > SEUIL.glisse) this.dis('glisse', qui, p.anim, pied, 'px', p.x, y);
           if (a && !a.avance && seul && m.tourne > .35) {
             const mauvais = cadence === 0 ? Math.abs(v) > 6 * ec : ecart > Math.max(5 * ec, Math.abs(cadence) * .2); m.mal = mauvais ? m.mal + DT : 0;

@@ -17,7 +17,7 @@ const P = PLAN;
 // ───── la cage du passage ─────
 /** À un fil, sous une potence peinte (PLAN.potence) : le vent la balance. */
 export const CAGE = { x: P.potence.x, y: P.potence.y, z: 23, haut: 28 } as const;
-const FIL = P.potence.z - CAGE.z - CAGE.haut, AMPLE = 5, fils = new Map<number, Frame>();
+const FIL = P.potence.z - CAGE.z - CAGE.haut, AMPLE = 3, fils = new Map<number, Frame>();
 /** Le fil, quand la cage est à `dx` de l'aplomb. */
 export function fil(dx: number): Frame {
   let f = fils.get(dx); if (!f) fils.set(dx, f = image(AMPLE * 2 + 1, FIL, (x, z) => (x - AMPLE === Math.round(dx * (1 - z / FIL)) ? { c: z & 1 ? [150, 104, 84] : [104, 70, 70] } : null))); return f;

@@ -17,6 +17,8 @@ export function hear(dx: number, dy: number, reach = 150, helm = 0) {
 interface Voice { id: string; rank: number; bus: Mix['bus']; src: AudioBufferSourceNode; out: GainNode; tail: AudioNode; end: number; /** passage à côté du rideau, pour un son qu'un silence épargne */ aside: GainNode | null }
 /** Voix à la fois. Au-delà, la moins importante cède ; et le décor n'entre plus dès que la scène est occupée. */
 const MAX = 14, BUSY = 6;
+/** s entre deux « il t'a vu » : plus souvent, on n'y croirait plus. */
+const UN_CRI = 6;
 /** Au-delà de ce retard de chargement, un son ne correspond plus à rien à l'image. */
 const LATE = .3;
 
@@ -27,6 +29,9 @@ export class Voices {
   /** la lanterne est en main ; jusqu'à quand les bottes rendent de l'eau (s) */
   carrying = false; private soaked = 0;
   private live: Voice[] = []; private bags = new Map<string, number[]>(); private lastGrand = -99; private leadEnd = -99; private quaked = -99;
+  private spotted = -99;
+  /** secondes depuis que le veilleur nous a vus : le temps du cri, tout le reste du danger se retient */
+  get seen() { return this.g.now - this.spotted; }
   /** secondes depuis la fin du dernier son d'avant-plan */
   get calm() { return this.g.now - this.leadEnd; }
   constructor(private g: Graph, private loader: Loader) {}
@@ -63,6 +68,9 @@ export class Voices {
     const away = id === 'lantern_snuff' && !this.taken(o), base: Mix = away ? { ...BANK.lantern_snuff, bus: 'monde', gain: -4, wet: .4, reach: 260 } : id in BANK ? BANK[id as SfxId] : EXTRA[id as keyof typeof EXTRA], mix: Mix = o.dry ? { ...base, bus: 'menu', wet: 0 } : base, name = this.file(id, o), path = this.take(name, o.takes ?? (this.echo > .35 && mix.recalled || mix.usual)); if (!path) return;
     if (mix.rank === 0 && !sure && this.live.filter(v => v.end > this.g.now).length >= BUSY) return;
     // rideau fermé : ce qui n'est pas épargné au moment de l'appel est perdu, pas remis à plus tard
+    // un seul cri à la fois, même s'ils sont plusieurs à courir ; et le fer qui se tend ne le couvre pas (celui de l'extinction, plus fort, passe toujours)
+    if (id === 'repere') { if (this.seen < UN_CRI) return; this.spotted = this.g.now; for (const v of this.live) if (v.id === 'watcher_alert') glide(v.out.gain, 0, .12, this.g.now); }
+    if (id === 'watcher_alert' && this.seen < 2.5 && (o.gain ?? 1) <= 1) return;
     if (id.startsWith('watcher_') && o.x !== undefined && o.y !== undefined) this.giant = { x: o.x, y: o.y };
     const asked = this.g.now, clip = this.loader.get(path), q = this.quiet, spared = !!q && mix.bus !== 'menu' && this.spares(id); if (q && q.depth >= 1 && !spared && mix.bus !== 'menu' && asked >= q.at) return;
     if (clip) this.start(id, mix, clip, o, asked + (o.delay ?? 0), spared);

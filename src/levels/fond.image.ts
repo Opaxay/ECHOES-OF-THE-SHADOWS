@@ -1,7 +1,7 @@
 /**
  * CE QUE L'ON VOIT AU FOND, la dernière fois. Partagé avec la frise, dont le mur part d'ici et y revient :
  *   decor(w, { dx, dy })          le tas, ce qu'il y a contre lui, le cercle, l'échelle, le vêtement vide et la lampe posée, décalés d'autant
- *   `ombres`                      faux : le tas et le petit n'ont plus la leur, elles marchent sur le mur
+ *   `ombres`                      faux : au mur, le tas et le petit n'ont plus la leur, elles y marchent ; au sol elles restent
  * La salle qui l'appelle doit avoir la même ambiance, les mêmes lumières et la même portée (`reach`) que FOND.
  */
 import type { DrawSprite, Frame, PlacedObject, RGB } from '../core/types';
@@ -28,7 +28,7 @@ export function cercle(w: World, dx = 0, dy = 0) {
 export function decor(w: World, o: { dx?: number; dy?: number; ombres?: boolean } = {}): Decor {
   const { dx = 0, dy = 0, ombres = true } = o, f = w.flags, fixe = { pickable: false }, P = PLACE; cercle(w, dx, dy);
   const tas = w.addObject('tas_puits', { x: P.tas.x + dx, y: P.tas.y + dy, z: 0 }), la = { x: P.enfant.x + dx, y: P.enfant.y + dy }, tete = tetes[f.fond_tete ?? 0] ?? 'balle';
-  const manteau = w.addObject('manteau', { ...la, z: 0 }, 0, 0, fixe), t = w.addObject(tete, { ...la, z: P.tete }, 0, tete === 'pot' ? 1 : 0, fixe); for (const q of [tas, manteau, t]) q.castsShadow = ombres;
+  const manteau = w.addObject('manteau', { ...la, z: 0 }, 0, 0, fixe), t = w.addObject(tete, { ...la, z: P.tete }, 0, tete === 'pot' ? 1 : 0, fixe); for (const q of [tas, manteau, t]) q.auSol = !ombres;
   if (f.fond_cerf) w.addObject('cerfvolant', { x: f.fond_kx! + dx, y: f.fond_ky! + dy, z: 0 }, 0, 2, fixe).castsShadow = false;
   Object.assign(w.player, { hasLantern: false }); Object.assign(w.lantern, { lit: true, carried: false, pos: { x: P.lampe.x + dx, y: P.lampe.y + dy, z: 0 } });
   const v = f.fond_hx ? w.heroFrame(`s_affaisse_${(['s', 'n', 'e', 'w'] as const)[f.fond_hf ?? 0]}`) : null, vetement = v && { frame: v, x: f.fond_hx! + dx, y: f.fond_hy! + dy }; if (vetement) w.extraSprites.push(vetement);

@@ -1,4 +1,4 @@
-/** Petits dessins que seule la cour emploie : volets, potence de l'enseigne, cordes, manivelle, et ce qui reste par terre du drap et de la barricade. */
+/** Petits dessins que seule la cour emploie : volets, potence de l'enseigne, cordes, roue du treuil, toile et linge au vent, et ce qui reste par terre du drap et de la barricade. */
 import type { Frame, RGB, Surface } from '../core/types';
 
 interface Point { c: RGB; /** normale */ nx?: number; nz?: number; /** hauteur ; défaut : celle du pixel, dessin dressé */ z?: number }
@@ -17,9 +17,9 @@ const lisse = (x: number, y: number, s: number) => { const i = Math.floor(x), j 
 const NUIT = rampe('0c0a1c 14102a 1c1838 262248'), VERT = rampe('101c2c 1c3440 305450 507c5c 84a470'), CORDE = rampe('2a1c28 50383a 80604c b08c62 dcbc84'), FER = rampe('17142a 2c2a42 4a4a62 74768a a8a8b0'), BOIS = rampe('2a1a2c 4c2e3a 744a48 9c6c58 c4946c'), TOILE = rampe('4a4868 686582 878296 a59fa6 beb6b2 d3c9bb e4d9c4');
 
 /** Étapes d'un volet qui se rabat. */
-export const VOLET = 4;
+export const VOLET = 8;
 const volets = new Map<string, Frame>();
-/** Les deux battants d'une fenêtre, fermés de k / VOLET. Ancre en bas à gauche. */
+/** Les deux battants d'une fenêtre, fermés de k / VOLET ; à 0, une image vide. Ancre en bas à gauche. */
 export function volet(w: number, h: number, k: number): Frame {
   const cle = `${w}|${h}|${k}`; let f = volets.get(cle); if (f) return f; const demi = w / 2, la = demi * k / VOLET;
   volets.set(cle, f = image(w, h, (x, z) => { const u = x < demi ? x : w - 1 - x; if (u >= la) return null; const bord = u < 1 || u >= la - 1, t = .42 + (hacher(x, z >> 2, w) - .5) * .12 - (bord ? .2 : 0) - (z % 4 === 0 ? .2 : z % 4 === 3 ? -.1 : 0) - (z > h - 3 ? .16 : 0) - (1 - k / VOLET) * .1; return { c: ton(VERT, t), nx: (x < demi ? .7 : -.7) * (1 - k / VOLET) }; }, 0)); return f;
@@ -46,23 +46,86 @@ export const PIECE_VIDE = image(53, 52, (x, z) => {
   return { c: ton(NUIT, .34 + z / 50 * .3 - lame - (croisee ? .3 : 0) + (lisse(x * .12, z * .1, 12) - .5) * .3), nz: .1 };
 }, 0);
 
-/** Un brin de corde vu de loin : deux pixels. */
-export const BRIN = [0, 1].map(k => image(2, 1, x => ({ c: ton(CORDE, k ^ x ? .75 : .4), nz: .4 }), 0));
+/** Ce que des points allument, un par un : une corde, un fil. */
+function trace(w: number, h: number, ax: number, dessiner: (point: (x: number, y: number, c: RGB) => void) => void): Frame {
+  const m = new Map<number, RGB>(); dessiner((x, y, c) => { if (x >= 0 && x < w && y >= 0 && y < h) m.set(y * w + x, c); }); return image(w, h, (x, z) => { const c = m.get((h - 1 - z) * w + x); return c ? { c, nz: .3 } : null; }, ax);
+}
+const brins = new Map<number, Frame>();
+/** Un bout de corde, de (0, 0) à (dx, dy) dans l'image, y vers le bas : un toron clair, son ombre dessous. Ancre : le premier point en x, le plus bas des deux en y. */
+export function brin(dx: number, dy: number): Frame {
+  const cle = dx * 256 + dy; let f = brins.get(cle); if (f) return f; const w = Math.abs(dx) + 1, h = Math.abs(dy) + 2, n = Math.max(w - 1, h - 2, 1), ax = Math.max(0, -dx), y0 = Math.max(0, -dy);
+  brins.set(cle, f = trace(w, h, ax, point => { for (let i = 0; i <= n; i++) point(ax + Math.round(dx * i / n), y0 + Math.round(dy * i / n) + 1, ton(CORDE, .1)); for (let i = 0; i <= n; i++) point(ax + Math.round(dx * i / n), y0 + Math.round(dy * i / n), ton(CORDE, i % 3 === 2 ? .66 : .92)); })); return f;
+}
 /** La corde qui retient la barricade : du taquet, en bas (l'ancre), jusqu'à `w` px de côté et `h` px plus haut. `fleche` : elle tremble. */
 const cables = new Map<number, Frame>();
 export function cable(w: number, h: number, fleche: number): Frame {
   let f = cables.get(fleche); if (f) return f; const m = 6 + Math.max(0, -w); f = image(Math.abs(w) + 12, h, (x, z) => { const u = z / (h - 1), X = m + w * u + Math.sin(u * Math.PI) * fleche; return Math.abs(x - X) < 1 ? { c: ton(CORDE, x > X ? .2 : z % 4 ? .46 : .32), nz: .1 } : null; }, m); cables.set(fleche, f); return f;
 }
 
-/** Manivelle du treuil, huit positions. */
-export const MANIVELLE = Array.from({ length: 8 }, (_, n) => { const a = n / 8 * Math.PI * 2, X = 8 + Math.cos(a) * 6, Z = 8 + Math.sin(a) * 6; return image(17, 17, (x, z) => { const u = ((x - 8) * (X - 8) + (z - 8) * (Z - 8)) / 36, d = Math.hypot(x - 8 - (X - 8) * Math.max(0, Math.min(1, u)), z - 8 - (Z - 8) * Math.max(0, Math.min(1, u))); return Math.hypot(x - X, z - Z) < 1.7 ? { c: ton(BOIS, .8) } : d < .9 ? { c: ton(FER, .7) } : null; }); });
+/** Images de la corde qui lâche, et la durée du tout, s. */
+export const LACHE = { n: 24, s: 1.15 };
+const laches: Frame[] = [];
+/** La même corde, défaite : le bout libre fouette, l'onde remonte jusqu'à la tête du mât, et la barricade qui tombe l'avale par en haut. */
+export function cableLache(w: number, h: number, n: number): Frame {
+  if (laches[n]) return laches[n]; const t = n / LACHE.n * LACHE.s, tire = Math.max(0, (t - .3) / (LACHE.s - .3)) ** 1.7, long = h * (1 - tire), tete = 40;
+  return laches[n] = trace(110, h, tete - w, point => {
+    for (let i = 0; i <= long; i++) { const u = i / h, s = Math.max(0, t - .22 * (1 - u)), x = tete + Math.round(-w * u * Math.exp(-1.5 * s) * Math.cos(5.4 * s) + 16 * u * Math.exp(-2.6 * s) * Math.min(1, s * 7) * Math.sin(u * 9 - s * 15)); point(x, i, ton(CORDE, i % 4 ? .46 : .32)); point(x + 1, i, ton(CORDE, .2)); }
+  });
+}
 
-/** Le drap tombé : un long bourrelet au bord du quai, un pan qui pend dans le vide. Couché : le soleil le prend de dos. */
-export const DRAP_A_TERRE = image(236, 26, (x, z) => {
-  const k = x / 235, bord = Math.sin(k * Math.PI) ** .35, haut = 8 + 9 * lisse(x * .045, 1, 3) * bord + 3 * lisse(x * .16, 2, 4), bas = 9 - 8 * lisse(x * .035 + 3, 5, 6) * bord; if (z > haut + 5 || z < bas) return null;
-  const pli = Math.sin(x * .24 + z * .5 + lisse(x * .05, z * .2, 8) * 9), pli2 = Math.sin(x * .09 - z * .8 + lisse(x * .07, z * .1, 9) * 7), t = .5 + pli * .16 + pli2 * .14 + (z - bas) / (haut + 5 - bas) * .24 - (z < bas + 1.5 ? .24 : 0);
-  return { c: ton(TOILE, t), nx: pli * .5, nz: .86, z: Math.max(0, Math.min(6, z - 8)) };
-}, 0);
+/** Crans d'un tour de roue ; six poignées, les mains du héros en tiennent une (tools/chars, `roue_tourne`). */
+const CRANS = 48, roues: Frame[] = [];
+/** La roue du treuil, tournée de `angle` radians dans le sens des aiguilles. Une poignée est ficelée : c'est elle qu'on suit des yeux. Moyeu à 17 px du sol. */
+export function roue(angle: number): Frame {
+  const n = ((Math.round(angle / (Math.PI * 2) * CRANS) % CRANS) + CRANS) % CRANS; if (roues[n]) return roues[n]; const a = n / CRANS * Math.PI * 2;
+  return roues[n] = image(35, 35, (x, z) => {
+    const u = x - 17, v = z - 17, r = Math.hypot(u, v), t = Math.atan2(u, v) - a, k = Math.round(t / (Math.PI / 3)), loin = Math.abs(r * Math.sin(t - k * Math.PI / 3)), clair = v > 0 ? .14 : u < 0 ? .04 : -.06, n1 = { nx: u / 20, nz: v / 20 };
+    if (r < 3.2) return { c: ton(FER, r < 1.3 ? .3 : .62 + clair), ...n1 };
+    if (r > 10.2 && r < 12.8) return { c: ton(BOIS, .5 + clair + (r > 11.9 ? .12 : 0) - (loin < 1.4 ? .22 : 0)), ...n1 };
+    if (r >= 12.8 && r < 17.2 && loin < 1.3) return { c: ((k % 6) + 6) % 6 === 0 ? ton(CORDE, r > 14 && r < 15 ? .5 : .95) : ton(BOIS, .72 + clair), ...n1 };
+    return r < 10.6 && loin < .85 ? { c: ton(BOIS, .34 + clair), ...n1 } : null;
+  });
+}
+
+const LONG = 236, ondes = new WeakMap<Frame, Map<number, Frame>>(), garde = (f: Frame, cle: number, fait: () => Frame): Frame => { let m = ondes.get(f); if (!m) ondes.set(f, m = new Map()); let g = m.get(cle); if (!g) m.set(cle, g = fait()); return g; };
+/** Reprend chaque pixel d'une image ailleurs dans la même ; `de` rend la source, ou null ; `clair` : ce que le pli y gagne de jour. */
+function tordre(f: Frame, w: number, ax: number, de: (x: number, y: number) => readonly [x: number, y: number, clair?: number] | null): Frame {
+  const { albedo: A, geo: G, mat: M } = f.surface, h = A.h, p = () => ({ w, h, data: new Uint8ClampedArray(w * h * 4) }), s: Surface = { albedo: p(), geo: p(), mat: p() };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const o = de(x, y); if (!o) continue; const [X, Y, clair = 0] = o; if (X < 0 || X >= A.w || Y < 0 || Y >= h) continue; const i = (y * w + x) * 4, j = (Y * A.w + X) * 4; if (!A.data[j + 3]) continue;
+    for (let c = 0; c < 4; c++) { s.albedo.data[i + c] = A.data[j + c]! * (c < 3 ? 1 + clair : 1); s.geo.data[i + c] = G.data[j + c]!; s.mat.data[i + c] = M.data[j + c]!; }
+    s.geo.data[i + 2]! += Y - y; // la lumière lit là sa hauteur : celle d'où il est à présent, pas d'où il vient
+  }
+  return { surface: s, ax, ay: f.ay };
+}
+/** Temps d'une ondulation de la toile. */
+export const ONDES = 12;
+/** Un pan du grand drap sous la rafale : l'ourlet se soulève, un pli court d'un bord à l'autre. `x0` : où il est, pour que l'onde passe d'un pan au suivant ; `force` 1 ou 2. */
+export const ondule = (f: Frame, x0: number, n: number, force: number): Frame => garde(f, n * 4 + force, () => {
+  const h = f.surface.albedo.h, a = n / ONDES * Math.PI * 2; return tordre(f, f.surface.albedo.w, f.ax, (x, y) => { const v = y / h, X = x0 + x; return [x + Math.round(.8 * force * v * Math.sin(v * 5 - a)), y + Math.round(force * v * v * (1 + .8 * Math.sin(X * .055 - a))), .055 * force * v * Math.sin(X * .11 - a * 2 + v * 2.4)]; });
+});
+/** Images d'un pan qui tombe. */
+export const CHUTE = 14;
+/** Un pan décroché : le haut descend, un coin avant l'autre, et la toile s'enfonce dans son tas. */
+export const choit = (f: Frame, n: number): Frame => garde(f, 1000 + n, () => {
+  const { w, h } = f.surface.albedo, k = n / CHUTE; return tordre(f, w, f.ax, (x, y) => { const d = h * Math.min(1, k * k * (1 + .34 * (1 - k) * x / w * 2)) + 5 * Math.sin(x * .16 + k * 5) * Math.sin(k * Math.PI), Y = y - Math.round(d); return Y < 0 ? null : [x + Math.round(2.4 * k * Math.sin(y * .09 + k * 6)), Y, .12 * k * Math.sin(x * .2 + k * 9)]; });
+});
+/** Du linge pendu, l'ourlet écarté de `ecart` px, 9 au plus : il tourne autour de sa corde, à `corde` px de haut. */
+export const balance = (f: Frame, ecart: number, corde: number): Frame => garde(f, 2000 + ecart, () => tordre(f, f.surface.albedo.w + 18, f.ax + 9, (x, y) => [x - 9 - Math.round(ecart * Math.max(0, 1 - (f.ay - y) / corde) ** 1.2), y]));
+
+/** Le drap tombé, en quatre tas, un par pan : où chacun commence, et la hauteur où il se pose (au-delà, il est encore gonflé d'air). */
+export const TAS = { x: [0, 61, 118, 175, LONG], pose: 6, gonfle: 8 } as const;
+const tas = new Map<number, Frame>();
+/** Un long bourrelet au bord du quai, un pan qui pend dans le vide. Couché : le soleil le prend de dos. `k` : ce qui en est déjà par terre ; `voisin` : ce qu'il y a du tas de gauche, où le sien descend rejoindre. */
+export function tasDrap(i: number, k: number, voisin: number): Frame {
+  const cle = i * 100 + k * 10 + voisin; let f = tas.get(cle); if (f) return f; const de = TAS.x[i]!;
+  tas.set(cle, f = image(TAS.x[i + 1]! - de, 28, (lx, z) => {
+    const x = de + lx, q = Math.min(1, lx / 16), g = (i ? voisin + (k - voisin) * q * q * (3 - 2 * q) : k) / TAS.pose; if (g <= .04) return null;
+    const bord = Math.sin(x / (LONG - 1) * Math.PI) ** .35, haut = 13 + 9 * lisse(x * .045, 1, 3) * bord + 3 * lisse(x * .16, 2, 4), bas = 9 - 8 * lisse(x * .035 + 3, 5, 6) * bord, h = 16 + (haut - 16) * g, b = 15 + (bas - 15) * Math.min(1, g); if (z > h || z < b) return null;
+    const pli = Math.sin(x * .24 + z * .5 + lisse(x * .05, z * .2, 8) * 9 + (g - 1) * 3), pli2 = Math.sin(x * .09 - z * .8 + lisse(x * .07, z * .1, 9) * 7), t = .5 + pli * .16 + pli2 * .14 + (z - b) / Math.max(4, h - b) * .24 - (z < b + 1.5 ? .24 : 0);
+    return { c: ton(TOILE, t), nx: pli * .5, nz: .86, z: Math.max(0, Math.min(6, z - 8)) };
+  }, 0)); return f;
+}
 /** Ce que la rue avait dressé là, couché sur les dalles. */
 export const BARRICADE_A_TERRE = image(72, 20, (x, z) => {
   const piece = (x0: number, x1: number, z0: number, z1: number, biais: number, g: number) => { const X = x - (z - z0) * biais; if (X < x0 || X >= x1 || z < z0 || z >= z1) return null; const u = (X - x0) | 0; return ton(BOIS, .5 + (hacher(u >> 2, x >> 3, g) - .5) * .3 - (z === z0 ? .3 : z === z1 - 1 ? -.16 : 0) - (u === 0 || X >= x1 - 1 ? .2 : 0) - ((z - z0) % 4 === 0 ? .14 : 0)); };

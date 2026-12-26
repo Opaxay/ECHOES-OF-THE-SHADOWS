@@ -89,6 +89,8 @@ export const ARCHE: RoomDef = {
   art: { id: 'arche', w: P.w, h: P.h, albedo: 'art/rooms/arche.albedo.png', geo: 'art/rooms/arche.geo.png', mat: 'art/rooms/arche.mat.png', sun: 'art/rooms/arche.sun.png', layers: COUCHES },
   screens: [
     ...MAISONS.map(m => ({ id: m.id, y: m.n, x0: m.x0, x1: m.x1, z0: 0, z1: m.h })),
+    // la dernière porte : rien de ce qui entre ne dépasse le montant
+    { id: 'm6_seuil', y: P.arche.n, x0: 1104, x1: 1184, z0: 0, z1: 104 },
     { id: 'arche', y: P.arche.n, x0: P.arche.x0, x1: P.arche.x1, z0: 0, z1: P.arche.h },
     { id: 'fresque', y: L.n, x0: L.mur.x0, x1: L.mur.x1, z0: 0, z1: L.mur.h },
   ],

@@ -15,13 +15,13 @@ function image(w: number, h: number, peint: (x: number, z: number) => { c: RGB; 
 }
 const P = PLAN, V = P.passage, LARGE = V.x1 - V.x0 + 4;
 
-/** La porte à laquelle tout le monde croit. Ses planches se devinent ; ses bords ne tiennent pas en place. */
-const PORTE: Frame[] = Array.from({ length: 6 }, (_, n) => image(LARGE, V.z1 + 3, (x, z) => {
-  const u = x - LARGE / 2 + .5, a = n * 1.047, r = LARGE / 2 - 1.6 + Math.sin(z * .23 + a) * .8 + Math.sin(z * .61 - a * 2) * .5, haut = z > V.z1 - 14 ? Math.sqrt(Math.max(0, 1 - ((z - V.z1 + 14) / (16 + Math.sin(u * .5 + a))) ** 2)) : 1;
+/** La porte à laquelle tout le monde croit. Ses planches se devinent ; ses bords respirent, un pixel à la fois. */
+const PORTE: Frame[] = Array.from({ length: 24 }, (_, n) => image(LARGE, V.z1 + 3, (x, z) => {
+  const u = x - LARGE / 2 + .5, a = n * Math.PI / 12, r = LARGE / 2 - 1.6 + Math.sin(z * .23 + a) * .8 + Math.sin(z * .61 - a * 2) * .5, haut = z > V.z1 - 14 ? Math.sqrt(Math.max(0, 1 - ((z - V.z1 + 14) / (16 + Math.sin(u * .5 + a))) ** 2)) : 1;
   if (Math.abs(u) > r * haut) return null; const clou = (z === 14 || z === 52) && Math.abs(u) % 6 < 1; return { c: clou ? [46, 36, 74] : Math.abs(u) % 7 < 1 ? [6, 4, 16] : [13, 10, 28] };
 }));
 export const porteOmbre = (): DrawSprite => ({ frame: PORTE[0]!, x: (V.x0 + V.x1) / 2, y: P.arche.n + 1 });
-export const fremir = (s: DrawSprite, t: number) => { s.frame = PORTE[Math.floor(t * 5) % PORTE.length]!; };
+export const fremir = (s: DrawSprite, phase: number) => { s.frame = PORTE[Math.floor(phase) % PORTE.length]!; };
 
 /** Fenêtre dont on vient de souffler la lampe. */
 export function vitreNoire(m: Maison): DrawSprite {

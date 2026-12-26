@@ -7,7 +7,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Pixels } from '../../src/core/types';
-import { BAIES, CORDES, PLAN as P, bord } from '../../src/levels/toits.room';
+import { BAIES, CORDES, PLAN as P, VOLETS, bord } from '../../src/levels/toits.room';
 import { SOLEIL_DEHORS as SOLEIL } from '../../src/levels/dehors.room';
 import { hex, ramp, savePng, saveSurface } from '../paint/kit';
 import type { Mat, Rng } from '../paint/kit';
@@ -204,7 +204,7 @@ function enFace(d: Deco) {
   cheminee(d, 380, N - 4, za + 3, 10, 15, { k: .9 }); cheminee(d, 446, N - 4, za + 2, 12, 21, { k: .9 }); cheminee(d, 504, N - 5, zb + 4, 12, 20, { k: .9, pots: 3 }); cheminee(d, 574, N - 5, zb + 3, 10, 14, { k: .9, pots: 1 });
   // un pigeonnier entre les deux cheminées, vide
   d.box(530, 552, N - 5, N - 3, zb + 5, zb + 25, M.gris, { t: .44 }); for (let j = 0; j < 7; j++) d.face(N - 2 + j * .01, 528 + j * 2, 554 - j * 2, zb + 25 + j, zb + 26 + j, M.tuile, x => .46 + (x % 5 === 0 ? -.16 : 0) + (j === 6 ? .2 : 0)); for (const [x, z] of [[534, 10], [540, 10], [546, 10], [537, 17], [543, 17]] as const) d.sprite(x - 1, N - 2.5, zb + z, ['kk', 'kk', 'kk'], { k: [M.suie, .1] });
-  BAIES.forEach((f, i) => { if (f.mur === 'en_face') baie(d, N, f.x0, f.x1, f.z0, f.z1, 80 + i, i < 3 ? VERDI : ARDOISE, ([1, 2, 3, 0, 1, 2, 3, 1] as const)[i]!); });
+  BAIES.forEach((f, i) => { if (f.mur === 'en_face') baie(d, N, f.x0, f.x1, f.z0, f.z1, 80 + i, VOLETS.includes(i) ? null : i < 3 ? VERDI : ARDOISE, ([1, 2, 3, 0, 1, 2, 3, 1] as const)[i]!); });
   // la corde entre les deux toits, au-dessus de la ruelle étroite
   corde(d, N + 1, a.x1 - 6, za - 4, b.x0 + 5, zb - 26, 4); linges(d, N + 1, 464, 486, () => 43, [[466, 'chaussette'], [472, 'chemisette']]);
   // le rebord du toit : une assise basse, rompue devant la trouée

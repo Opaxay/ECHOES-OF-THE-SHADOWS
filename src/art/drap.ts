@@ -17,6 +17,10 @@ const cache = new Map<string, Frame>();
 /** Étapes du drap qui se déroule ; assez pour l'œil, assez peu pour l'atlas. */
 const STEPS = 8;
 
+/** Combien de pinces, et l'abscisse de chacune depuis le bord gauche : tirées en premier, pour qu'on puisse les relire sans tisser la toile. */
+const compte = (w: number) => Math.max(3, Math.round(w / 21) + 1);
+export function pinces(w: number, seed: number): number[] { const n = compte(w), pas = (w - 1) / (n - 1); return Array.from({ length: n }, (_, i) => i * pas + (i && i < n - 1 ? -3 + 6 * hash(i - 1, 3, seed) : 0)); }
+
 /** Toile de `w` x `h` px pendue par des pinces. `fall` 0..1 : ce qui en est déjà déroulé depuis la corde. Ancre en bas à gauche. Les images sont gardées. */
 export function sheet(w: number, h: number, seed = 1, fall = 1): Frame {
   const k = Math.max(1, Math.round(clamp(fall) * STEPS)), key = `${w}|${h}|${seed}|${k}`; let f = cache.get(key); if (!f) cache.set(key, f = weave(w, h, seed, k / STEPS)); return f;
@@ -28,8 +32,8 @@ export function hang(s: Pick<Screen, 'x0' | 'x1' | 'y' | 'z0' | 'z1'>, seed = 1,
 
 function weave(w: number, full: number, seed: number, fall: number): Frame {
   const h = Math.max(6, Math.round(full * fall)), px = (): Pixels => ({ w, h, data: new Uint8ClampedArray(w * h * 4) }), S = { albedo: px(), geo: px(), mat: px() }, gather = 1 + (1 - fall) * 1.4;
-  let n = 0; const rnd = (a: number, b: number) => a + (b - a) * hash(n++, 3, seed), pins = Math.max(3, Math.round(w / 21) + 1), step = (w - 1) / (pins - 1);
-  const pinX = Array.from({ length: pins }, (_, i) => i * step + (i && i < pins - 1 ? rnd(-3, 3) : 0)), amp = pinX.map(() => rnd(.7, 1.3)), drift = pinX.map(() => rnd(-1, 1));
+  const pinX = pinces(w, seed), pins = pinX.length; let n = pins - 2; const rnd = (a: number, b: number) => a + (b - a) * hash(n++, 3, seed);
+  const amp = pinX.map(() => rnd(.7, 1.3)), drift = pinX.map(() => rnd(-1, 1));
   const sag = (i: number) => { let q = 0; while (q < pins - 2 && i > pinX[q + 1]!) q++; return Math.sin(Math.PI * clamp((i - pinX[q]!) / (pinX[q + 1]! - pinX[q]!))) * 2.4; };
   // plis longs : chacun naît et meurt à sa hauteur, dérive un peu, ne se répète pas
   const folds = Array.from({ length: Math.round(w / 9) }, (_, q) => ({ x: (q + rnd(.1, .9)) * 9, v0: rnd(-.4, .45), v1: rnd(.7, 1.6), s: rnd(1.5, 3.8), a: rnd(.9, 2.7), d: rnd(-9, 9) }));

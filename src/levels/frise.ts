@@ -15,7 +15,7 @@ const BAS = ['chute', 'reveil', 'dos', 'retour'];
 
 /** Le fond tel qu'on vient de le quitter : le tas a perdu son ombre, le petit pas encore ; et le cerf-volant qu'on n'a pas su où mettre est resté par terre. */
 function fond(w: World, vient: boolean) {
-  const D = PLAN.depart, f = w.flags, d = decor(w, { dx: D.dx, dy: D.dy, ombres: false }); if (!vient) return; for (const o of [d.manteau, d.tete]) if (o) o.castsShadow = true;
+  const D = PLAN.depart, f = w.flags, d = decor(w, { dx: D.dx, dy: D.dy, ombres: false }); if (!vient) return; for (const o of [d.manteau, d.tete]) if (o) o.auSol = false;
   if (!f.fond_cerf && f.fond_kx !== undefined) w.addObject('cerfvolant', { x: f.fond_kx + D.dx, y: f.fond_ky! + D.dy, z: 0 }, 0, 2, { pickable: false });
 }
 

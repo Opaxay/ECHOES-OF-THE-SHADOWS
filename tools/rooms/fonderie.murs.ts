@@ -158,24 +158,21 @@ function anneaux(p: Atelier, ox: number, d: number) {
   }
 }
 
-/** Images de l'ouverture : les battants glissent derrière les jambages, la voie continue dans le noir. Peint à plat dans le plan de la porte. */
-export function ouverture(frames: number): Atelier {
-  const P = G.porte, w = P.x1 - P.x0, p = new Atelier(w * frames, W);
-  for (let f = 0; f < frames; f++) {
-    const d = Math.round(P.course * (f + 1) / frames);
-    for (let z = 1; z <= W; z++) for (let i = 0; i < w; i++) {
-      const x = P.x0 + i, dx = x + .5 - P.cx; let b: { m: Mat; t: number; nx: number; nz: number };
-      if (Math.abs(dx) < d) { // le tunnel : on ne voit que la voie, et très loin une fente
-        const fuite = 46, k = clamp01(z / fuite), rail = Math.min(Math.abs(Math.abs(dx) - 15 * (1 - k)), 9), loin = Math.hypot(dx * 1.6, (z - fuite - 3) * 1.1);
-        b = z < fuite ? (rail < 1.3 - k * .6 ? { m: M.fer, t: .72 - k * .4, nx: 0, nz: .9 } : { m: M.dalle, t: .3 - k * .3 + ((Math.floor(9 / (1.04 - k)) & 1) ? .05 : 0), nx: 0, nz: .9 }) : (() => { const e = Math.max(Math.abs(dx) / P.course, (z - fuite) / 104), n = 1 / Math.max(.05, e), j = (n * 2.2) % 1; return { m: M.pierre, t: Math.max(.02, e * .42 - .06) * (j < .16 ? .3 : 1), nx: Math.abs(dx) / P.course > (z - fuite) / 104 ? -Math.sign(dx) * .6 : 0, nz: j < .16 ? -.5 : 0 }; })();
-        if (Math.abs(dx) < 1 && z >= fuite && z < fuite + 9) b = { m: { ...M.braise, emit: .7 }, t: .62, nx: 0, nz: 0 }; else if (loin < 9 && tram(x, z, (1 - loin / 9) * .7)) b = { m: { ...M.braise, emit: .3 }, t: .2, nx: 0, nz: 0 };
-        if (Math.abs(dx) > d - 3) b = { m: M.nuit, t: .05, nx: 0, nz: 0 };
-      } else b = battant(x + (dx < 0 ? d : -d), z);
-      p.pose(f * w + i, W, z, b.m, b.t, b.nx, b.nz);
-    }
-    anneaux(p, f * w - P.x0, d);
+/**
+ * Les battants une fois mis de côté (le jeu les fait glisser devant, src/levels/fonderie.porte.ts) : le mur nu qu'ils longent, et entre les jambages la voie qui continue dans le noir.
+ * Son sol est un vrai sol : on y marche, on n'y disparaît pas.
+ */
+export function derriere(p: Atelier) {
+  const P = G.porte, d = P.course, fuite = 46; p.carve(P.x0, 0, P.x1, W);
+  for (let z = 1; z <= W; z++) for (let x = P.x0; x < P.x1; x++) {
+    const dx = x + .5 - P.cx; if (Math.abs(dx) > d) { p.pose(x, W, z, M.nuit, .08, 0, 0); continue; }
+    const k = clamp01(z / fuite), rail = Math.min(Math.abs(Math.abs(dx) - 15 * (1 - k)), 9), loin = Math.hypot(dx * 1.6, (z - fuite - 3) * 1.1);
+    if (z < fuite) { const fer = rail < 1.3 - k * .6; p.pose(x, W - z, 0, fer ? M.fer : M.dalle, fer ? .72 - k * .4 : .3 - k * .3 + ((Math.floor(9 / (1.04 - k)) & 1) ? .05 : 0), 0, .9); continue; }
+    const e = Math.max(Math.abs(dx) / d, (z - fuite) / 104), j = (2.2 / Math.max(.05, e)) % 1; let m: Mat = M.pierre, t = Math.max(.02, e * .42 - .06) * (j < .16 ? .3 : 1), nx = Math.abs(dx) / d > (z - fuite) / 104 ? -Math.sign(dx) * .6 : 0, nz = j < .16 ? -.5 : 0;
+    // très loin, une fente
+    if (Math.abs(dx) < 1 && z < fuite + 9) { m = { ...M.braise, emit: .7 }; t = .62; nx = nz = 0; } else if (loin < 9 && tram(x, z, (1 - loin / 9) * .7)) { m = { ...M.braise, emit: .3 }; t = .2; nx = nz = 0; }
+    p.pose(x, W - fuite, z - fuite, m, t, nx, nz);
   }
-  return p;
 }
 
 export function murs(p: Atelier) {

@@ -4,7 +4,7 @@
  * La main reste au joueur : aucun de ces moments n'avance sans lui, ou sans qu'il ait cessé d'agir.
  */
 import type { Light } from '../core/types';
-import { duo, setAnim } from '../puppets/index';
+import { duo, lookAt, PUPPET_ANIMS, setAnim } from '../puppets/index';
 import type { Level, World } from './api';
 import { Echarpe, Jeu } from './fond.jeu';
 import { cercle, decor, tetes, type Decor } from './fond.image';
@@ -23,11 +23,14 @@ const FRISSON = .45;
 /** Le matin : la lueur, le soleil dans l'éclat, la lumière qui avance d'une main, puis il passe. */
 export const MATIN = { lueur: 3, plein: 7, avance: 9, arrive: 14.5, passe: 18.5, noir: 21.5, fin: 24.5 };
 
+/** au matin, de lui au petit : leurs deux bras tendus (`duo.ts`, `matin`) */
+const MAIN = 15 + 9.4 * 33 / 32;
+
 type Acte = 'porter' | 'pret' | 'bascule' | 'jeu' | 'eclipse' | 'matin';
 
 export default function fond(): Level {
   let w!: World, acte: Acte = 'porter', t = 0, mur: Mur | null = null, jeu: Jeu | null = null, scene: Decor | null = null, porteur: Porter | null = null, soleil: Light | null = null, parti = false;
-  let pas = 0, arme = false, fige = 0, tire = 0, laine: Echarpe | null = null;
+  let pas = 0, arme = false, fige = 0, tire = 0, laine: Echarpe | null = null, fini = false;
   const passer = (a: Acte) => { acte = a; t = 0; };
   const partir = (level: 'frise' | 'rond', point: string) => { if (parti) return; parti = true; w.goto(level, point, { net: true }); };
   const cadre = (x: number) => { w.camera.bounds = { x: 0, y: 0, w: G.w, h: 270 }; w.camera.focus = { x, y: HAUTEUR }; };
@@ -50,7 +53,7 @@ export default function fond(): Level {
   }
   /** Dans la même image, l'ombre du tas s'en va et celle-ci est là, au pixel près. Puis elle respire ; n'importe quelle touche la fait tressaillir. C'est elle qui répond, plus lui. */
   function naitre() {
-    for (const o of w.objects) if (o.model === 'tas_puits') o.castsShadow = false;
+    for (const o of w.objects) if (o.model === 'tas_puits') o.auSol = true;
     const nous = w.puppet('nous', { kind: 'passeur', x: P.pere, screenId: 'mur', anim: 'tas_vit', facing: 1, mue: Math.max(-1, Math.min(1, w.grace * 1.3)) });
     mur = new Mur(w, nous, { x0: P.pere, x1: P.pere, repos: 'tas_vit', vue: null }); mur.bras = false; mur.autres = true; mur.sursaut = 'tas_frisson';
   }
@@ -73,13 +76,24 @@ export default function fond(): Level {
     laine?.poser(1); if (t > 1.8 && !pas) { pas = 1; if (petit && !w.flags.fond_cote) duo(nous, petit, 'regard'); else setAnim(nous, 'leve_les_yeux', { fondu: .8 }); }
     if (t > 7.4) partir('rond', 'eclipse');
   }
+  /** Les gens du matin sont ceux du mur, posés sur l'ombre exacte des deux tas : c'est la lumière qui les mène, leur place et leur taille sont les siennes. */
   function matin() {
-    const M = MATIN, l = soleil!, k = doux(M.avance, M.arrive, t), jour = doux(M.lueur, M.plein, t) * (1 - doux(M.passe, M.noir, t)), bas = doux(0, M.plein, t), a = w.ambience, F = FOND.ambience;
+    const M = MATIN, l = soleil!, k = doux(M.avance, M.arrive, t), jour = doux(M.lueur, M.plein, t) * (1 - doux(M.passe, M.noir, t)), bas = doux(0, M.plein, t), a = w.ambience, F = FOND.ambience, seul = !!w.flags.fond_cote;
     l.pos = { x: P.eclat.x + (P.matin.x - P.eclat.x) * k, y: P.eclat.y + (P.matin.y - P.eclat.y) * k, z: P.eclat.z }; l.intensity = 1.15 * jour;
     a.ambient = F.ambient.map((v, i) => v + bas * [.1, .1, .1][i]!) as typeof a.ambient; a.ambientGround = F.ambientGround.map((v, i) => v + bas * [.12, .11, .08][i]!) as typeof a.ambientGround; a.sunColor = [.96 * jour, .74 * jour, .5 * jour];
     a.shafts = FOND_JOUR.map(s => ({ ...s, strength: s.strength * jour }));
-    for (const id of ['chien', 'mere', 'petit']) { const q = w.puppets.get(id); if (q) q.alpha = jour; }
-    if (t > M.lueur && pas < 1) { pas = 1; w.audio.music('matin', 5); } if (t > M.fin && pas < 2) { pas = 2; w.credits(); }
+    const g = (id: string) => w.puppets.get(id), nous = g('nous')!, petit = g('petit')!, mere = g('mere'), chien = g('chien'), ombre = (y: number) => (y - MUR) / (y - P.tas.y), r = ombre(l.pos.y);
+    for (const q of w.puppets.values()) q.alpha = Math.min(1, jour * 2.5); // le reste vient de la lumière : une ombre n'est noire que sur un mur clair
+    nous.x = l.pos.x - (l.pos.x - P.tas.x) * r; nous.scale = r / ombre(P.eclat.y); if (mere) mere.scale = .72 + .2 * k;
+    if (t > M.lueur && pas < 1) { pas = 1; w.audio.music('matin', 5); }
+    if (t > M.avance && pas < 2) { pas = 2; setAnim(nous, 'grandit'); if (!seul) lookAt(petit, { x: P.pere, z: 44 }); }
+    if (!seul && pas === 2) {
+      // il sort de derrière son manteau et va à lui, au pas des enfants qui n'osent pas courir
+      const y1 = P.matin.y, la = P.matin.x - (P.matin.x - P.tas.x) * ombre(y1) + MAIN, v = PUPPET_ANIMS.enfant.approche!.vitesse! * ENFANT; if (t > M.arrive - .3 - (petit.x - la) / v) { if (petit.anim !== 'approche') setAnim(petit, 'approche', { fondu: .7 }); petit.x = Math.max(la, petit.x - v / 60); }
+      if (t > M.arrive - .3) { pas = 3; duo(nous, petit, 'matin', { fondu: 1 }); }
+    }
+    if (t > M.arrive - .2 && pas < 4 && !seul) { pas = 4; if (mere) setAnim(mere, 'les_regarde'); if (chien) setAnim(chien, 'regarde_haut', { fondu: .7 }); }
+    if (t > M.fin && !fini) { fini = true; w.credits(); }
   }
 
   return {
@@ -110,8 +124,10 @@ export default function fond(): Level {
         cadre(seul ? (x + P.pierre) / 2 : x + 8 * sens); w.camera.snap(); w.lights.forEach(l => { l.intensity *= .5; }); w.ambience.ambient = [.1, .09, .23]; w.ambience.ambientGround = [.08, .07, .18]; if (!came) w.post.fade = 0; passer('eclipse'); return;
       }
       // le matin : plus de lampe. Le soleil, l'éclat, et deux tas de vieilles choses
-      const seul = !!f.fond_cote; w.lantern.lit = false; w.audio.loop('soleil', 'note', { gain: 0 }); scene.tas.castsShadow = true;
-      if (seul) w.puppet('petit', { kind: 'enfant', x: 470, screenId: 'mur', scale: ENFANT, anim: 'visage_mur', facing: 1, alpha: 0 }); else { scene.manteau!.castsShadow = scene.tete!.castsShadow = true; if (chienLa) w.puppet('chien', { kind: 'chien', x: 452, screenId: 'mur', anim: 'attend_assis', facing: -1, alpha: 0 }); if (f.seuil === 1) w.puppet('mere', { kind: 'mere', x: 318, screenId: 'mur', scale: .72, anim: 'debout', facing: 1, alpha: 0 }); }
+      const seul = !!f.fond_cote; w.lantern.lit = false; w.audio.loop('soleil', 'note', { gain: 0 });
+      w.puppet('nous', { kind: 'passeur', x: P.pere, screenId: 'mur', anim: 'tas', facing: 1, alpha: 0 });
+      if (seul) w.puppet('petit', { kind: 'enfant', x: 470, screenId: 'mur', scale: ENFANT, anim: 'visage_mur', facing: 1, alpha: 0 });
+      else { w.puppet('petit', { kind: 'enfant', x: 401, screenId: 'mur', scale: ENFANT, anim: 'debout', facing: -1, alpha: 0 }); if (chienLa) w.puppet('chien', { kind: 'chien', x: 452, screenId: 'mur', anim: 'attend_assis', facing: -1, alpha: 0 }); if (f.seuil === 1) w.puppet('mere', { kind: 'mere', x: 312, screenId: 'mur', scale: .72, anim: 'debout', facing: 1, alpha: 0 }); }
       soleil = { id: 'eclat', pos: { ...P.eclat }, radius: 300, color: [1, .84, .58], intensity: 0, flicker: 0, castsShadow: true }; w.lights.push(soleil); cadre(388); w.camera.snap(); w.post.fade = came ? w.post.fade : 0; passer('matin');
     },
     update(_, dt) {

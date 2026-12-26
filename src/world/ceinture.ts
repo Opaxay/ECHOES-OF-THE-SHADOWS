@@ -27,8 +27,8 @@ const pendue = [-1, 0, 1].map(b => montree(1, b, .06));
 
 /** Où elle pend, selon le côté qu'il montre : x, y (devant ou derrière lui), hauteur de sa bouche. */
 const PEND: Record<Player['facing'], readonly [number, number, number]> = { n: [1, 0, 9], s: [8, 0, 7], e: [-7, 0, 8], w: [7, 0, 8] };
-/** Poses où on ne la voit pas là : il la met, il l'ôte, il la porte déjà, elle est sous la cape, il dort, on l'emporte, il tombe. */
-const SANS = /^(helm|veil|cape_|decouvre|lit_|wake|gisant|snuffed|s_affaisse|fall|tombe|rise|renverse)|_c_/;
+/** Poses où on ne la voit pas là : il la met, il l'ôte, il la porte déjà, elle est sous la cape, il dort, il s'écroule. */
+const SANS = /^(helm|veil|cape_|decouvre|lit_|wake|gisant|snuffed|s_affaisse|tombe|rise|renverse)|_c_/;
 /** Hauteur du corps au repos, px : les images sont rognées au plus juste, leur ancre dit donc de combien il monte et descend en marchant. */
 const DEBOUT = 34;
 /** `pas` : où il en est de son cycle, 0..1 (0 à l'arrêt). */

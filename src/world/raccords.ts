@@ -17,6 +17,8 @@ export interface Alentour { trouve(r: Pick<Raccord, 'nom' | 'de' | 'tour'>): Cli
 const LIBRE = /^(idle|walk|run)$/, VA = /^(walk|run)$/;
 /** Poses qui partent debout, les pieds sous lui : il peut s'y tourner d'abord. */
 const DEBOUT = /^(kneel|look_up|refuse|pick|place|put|take|use|bell|knock|push_rotate|helm_o|land|saisit|roue_prend)/;
+/** Finis debout, ou lâchés en route : il se tourne sans repasser par une image droite. */
+const REDRESSE = /^(look_up|refuse|pick|place|put|take|use|bell|knock|land)$/;
 /** Coupés avant la fin, ils la jouent quand même tant qu'il ne bouge pas. */
 const FINIT = /^(rise|renverse)$/;
 /** Peints sans les bottes : le jeu les pose lui-même au sol. */
@@ -45,7 +47,7 @@ export class Raccords {
     if (now.nom === 'idle' && was.d === now.d && r && FINIT.test(r.nom)) return this.file;
     if (now.nom === 'idle' && was.d === now.d && FINIT.test(was.nom)) { met(was.nom); if (out[0]) out[0].t = o.reste; return out.filter(q => q.t < q.dur); }
     if (vu !== now.d) {
-      if (!LIBRE.test(was.nom) || !(LIBRE.test(now.nom) || DEBOUT.test(now.nom))) return out;
+      if (!(LIBRE.test(was.nom) || REDRESSE.test(was.nom)) || !(LIBRE.test(now.nom) || DEBOUT.test(now.nom))) return out;
       if (va && allait && BACK[vu] === now.d && o.elan(vu) > 20) met('frein', vu); tourne(vu, now.d);
     } else if (r?.tour && LIBRE.test(was.nom) && LIBRE.test(now.nom)) out.push(...this.file);
     if (now.nom === 'idle' && allait && o.lance) met(o.course ? 'derape' : 'arret');

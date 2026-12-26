@@ -95,7 +95,7 @@ export interface Watcher {
 }
 /** Brasero (ou bougie). Le coeur pose l'objet, la flamme et la lumière ; « use » avec la lanterne allumée l'allume, un veilleur l'éteint. */
 export interface BrazierState { id: string; pos: Vec2; lit: boolean; radius: number; /** défaut 'brasero' */ model?: PropId; /** hauteur de flamme, défaut selon le modèle */ flameZ?: number; /** hauteur de l'appui, défaut 0 */ z?: number }
-export type BurstKind = 'dust' | 'ember' | 'drop' | 'splash' | 'ash' | /** cendre claire, qui monte */ 'pale' | 'feather' | 'spark';
+export type BurstKind = 'dust' | 'ember' | 'drop' | 'splash' | 'ash' | /** cendre claire, qui monte */ 'pale' | 'feather' | 'spark' | /** une larme d'ombre : claire, comme le trait qui la dessine */ 'larme';
 
 /** Script en générateur : `yield 1.5` attend 1,5 s ; `yield () => cond` attend une condition ; `yield* autre()` enchaîne. */
 export type Script = Generator<number | (() => boolean), void, void>;

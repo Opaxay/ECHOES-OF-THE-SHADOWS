@@ -13,7 +13,7 @@ import { dormeur } from './dortoir.robot';
 function start(point = 'start', flags: Record<string, number> = {}, o?: Parameters<typeof dormeur>[3]) {
   const log: string[] = [], saves: SaveData[] = [], sorties: string[] = [], conseils = new Set<string>(), input = createInput(), w = createWorld({ onHint: id => { conseils.add(id); }, audio: quietAudio(log), input, models: MODELS, onSave: d => { saves.push(d); }, onGoto: (l, c) => { sorties.push(`${l}:${c}`); } });
   w.enter(dortoir(), point, { bag: [], grace: 0, flags, journal: [], playSeconds: 0 }); let pris = 0, porte = false, eteint = false;
-  const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); const l = w.player.frozen && w.player.anim === 'snuffed'; if (l && !porte) pris++; porte = l; eteint ||= w.inSnuff; } }); r.wait(.3);
+  const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); const l = w.player.frozen && w.player.anim === 'fall'; if (l && !porte) pris++; porte = l; eteint ||= w.inSnuff; } }); r.wait(.3);
   return { w, r, log, saves, sorties, conseils, input, d: dormeur(r, w, input, o), pris: () => pris, eteint: () => eteint, debout: () => w.watchers.filter(v => v.standing && v.id !== 'sonneur' && (v.state !== 'dort' || v.anim === 'reveil_debout')).length };
 }
 type Partie = ReturnType<typeof start>;

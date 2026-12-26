@@ -148,10 +148,10 @@ export const FONDERIE: RoomDef = {
 };
 /** Bandes d'images des pièces mobiles : frames cases de w x h, ancre (ax, ay), place au sol `at`. */
 export const FONDERIE_SPRITES = {
-  /** la porte qui s'ouvre, toute sa largeur ; 0 = entrouverte, dernière = ouverte (`2 x course` px au centre). Porte fermée : pas d'image, elle est peinte au mur. */
-  porte: { file: 'art/rooms/fonderie.porte', frames: 7, w: 430, h: 150, ax: 0, ay: 150, at: { x: 575, y: 150.6 } },
-  /** la poche au bout de sa chaîne ; image i : écart de (i - 4) * 2,5 px. Déplacer ses occulteurs avec elle (voir pocheOmbre). */
-  poche: { file: 'art/rooms/fonderie.poche', frames: 9, w: 48, h: 200, ax: 24, ay: 200, at: { x: 482, y: 196 } },
+  /** les deux battants fermés ; le décor, lui, montre ce qu'ils cachent. Voir fonderie.porte.ts. */
+  porte: { file: 'art/rooms/fonderie.porte', frames: 1, w: 430, h: 150, ax: 0, ay: 150 },
+  /** la poche au bout de sa chaîne ; image i : écart de (i - 10) * `pas` px. Déplacer ses occulteurs avec elle (voir pocheOmbre). */
+  poche: { file: 'art/rooms/fonderie.poche', frames: 21, pas: 1, w: 48, h: 200, ax: 24, ay: 200, at: { x: 482, y: 196 } },
 } as const;
 /** Ce que la poche arrête, pour un écart donné. */
 export const pocheOmbre = (dx: number): Occluder[] => { const p = G.poche; return [

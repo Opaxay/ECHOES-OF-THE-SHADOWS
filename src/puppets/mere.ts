@@ -94,6 +94,10 @@ const eblouie: PuppetPose = { by: 28, bust: 2, dos: 4, cou: 6, tete: -3, m1x: 15
 const anims: Record<string, Anim> = {
   debout: cles(8, true, [[0, {}], [3.5, { bust: 2.5, tete: 10, bx: 0.7 }], [5, { tete: 3 }]]),
 
+  // De loin, elle les regarde se trouver. Ses deux mains montent à son coeur, et y restent.
+  les_regarde: cles(10, false, [
+    [0, {}], [1, { bust: 0, tete: 0 }], [2.4, { m1x: 5.6, m1y: -3.2, a1: -100, o1: 0.2, k1: 1, m2x: 6.6, m2y: -4.6, a2: -90, o2: 0.2, k2: 1, bust: -1, dos: 4, cou: 6, tete: 2 }], [4, { ep: 1.2, tete: 6 }], [5.4, { ep: 0, cou: 10, tete: 16, bust: 1 }], [8, { tete: 12, bx: 0.5 }], [10, { cou: 10, tete: 16, bust: 1, bx: 0 }],
+  ], { reprise: 5.4, fondu: 0.6 }),
   // On croit qu'elle attend. Les indices du contraire : le pied qui se recale, la main qui remonte sans jamais quitter le bois.
   tient_porte: cles(12, true, [
     [0, porte], [2.6, { by: 25.5, dos: 10, tete: 23 }], [4.6, { by: 26, dos: 8, tete: 21, t1y: 30 }],

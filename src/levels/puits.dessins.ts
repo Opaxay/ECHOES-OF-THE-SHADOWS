@@ -37,10 +37,6 @@ function souvenir(w: number, h: number, plein: (x: number, z: number) => boolean
 /** L'échelle d'autrefois : montants d'ombre, barreaux d'un seul trait, pour voir l'enfant passer derrière eux. */
 export const ECHELLE_OMBRE = image(LARGE, HAUT, (x, z) => { const m = Math.min(x, LARGE - 1 - x); return m > 0 && m < 3 ? { c: [8, 6, 20] } : m === 0 || m === 3 || (z + 11) % 13 === 1 ? { c: [255, 190, 96], e: .5 } : null; });
 
-/** Un trait à la pierre blanche, tracé d'une main d'enfant, de plus en plus long. `retour` : commencé par l'autre bout. */
-const traits = (retour: boolean) => Array.from({ length: 22 }, (_, n) => image(22, 3, (x, z) => ((retour ? x >= 21 - n : x <= n) && Math.abs(z - 1 + Math.sin(x * .32) * .9) < .8 ? { c: [255, 226, 170], e: .7 } : null)));
-export const TRAITS = traits(false), TRAITS_RETOUR = traits(true);
-
 /** Sous le chien, contre la pierre : de l'humidité, dirait-on. Bords rongés, à peine plus sombre que le mur. */
 const PETIT = ['...xxx...', '..xxxxx..', '.xxxxxx..', '.xxxxxxx.', '.xxxxxx..', '..xxxx...', '..xxxxx..', '.xxxxxxx.', '.xxxxxxxx', 'xxxxxxxxx', 'xxxxxxxxx', 'xxxxxxxxx', 'xxxxxxxxx', '.xxxxxxxx', '.xxxxxxxx', 'xxxxxxxxx', 'xxxxxxxxx'];
 export const TACHE = image(9, 17, (x, z) => {

@@ -120,9 +120,9 @@ export class Porter {
   /** Ce qu'on a composé devient quelqu'un : la marionnette prend la place de l'ombre, à sa taille. */
   private naitre(m: PlacedObject) {
     if (this.lui) return; const q = this.projette(m.pos); this.lui = this.w.puppet('petit', { kind: 'enfant', x: serre(q?.x ?? m.pos.x, 156, 606), screenId: 'mur', anim: 'ecoute', facing: P.pere < (q?.x ?? m.pos.x) ? -1 : 1, scale: 33 / HAUT }); this.tLui = this.pas = 0;
-    this.corps = [m, this.coiffe(m)!]; for (const o of this.corps) o.castsShadow = false; this.suivre(m);
+    this.corps = [m, this.coiffe(m)!]; for (const o of this.corps) o.auSol = true; this.suivre(m);
   }
-  private rendre() { if (!this.lui) return; this.w.removePuppet('petit'); this.lui = this.va = null; for (const o of this.corps) o.castsShadow = true; }
+  private rendre() { if (!this.lui) return; this.w.removePuppet('petit'); this.lui = this.va = null; for (const o of this.corps) o.auSol = false; }
   /** Il reste l'ombre de son manteau : la lampe le déplace et le grandit. Faux quand elle ne dessine plus rien de crédible. */
   private suivre(m: PlacedObject): boolean {
     const q = this.projette(m.pos), p = this.lui!; if (!q) return false; const h = q.z + (CORPS - q.z) * q.r; if (q.x < 154 || q.x > 608 || h < 18 || h > 78 || q.biais > 1.6) return false;

@@ -30,7 +30,7 @@ Montés par code (`tools/audio/personnages/`) à partir d'enregistrements CC0 ou
 | [human snore](https://freesound.org/s/236288/) | mffm | CC0 1.0 | `breath_giant` |
 | [LJ Speech, extraits LJ001](https://keithito.com/LJ-Speech-Dataset/) | Linda Johnson (LibriVox), corpus de Keith Ito | domaine public | `child_call`, `child_two`, `dying_murmur`, `dying_relief`, `mother_hum`, `mother_voice`, `old_joy`, `old_voice`, `washer_scream` |
 | [Cough](https://freesound.org/s/155650/) | poorenglishjuggler | CC0 1.0 | `child_cough` |
-| [Sound Effects Pack](https://opengameart.org/content/sound-effects-pack) | OwlishMedia | CC0 1.0 | `child_cough`, `child_laugh`, `child_two`, `dying_murmur`, `dying_relief`, `dying_terror`, `elder_grunt`, `mother_breath`, `mother_scream`, `old_joy`, `old_voice`, `sufferer_breath`, `sufferer_moan`, `sufferer_relief` |
+| [Sound Effects Pack](https://opengameart.org/content/sound-effects-pack) | OwlishMedia | CC0 1.0 | `child_cough`, `child_laugh`, `child_sob`, `child_two`, `dying_murmur`, `dying_relief`, `dying_terror`, `elder_grunt`, `mother_breath`, `mother_scream`, `old_joy`, `old_voice`, `sufferer_breath`, `sufferer_moan`, `sufferer_relief` |
 | [cough1](https://freesound.org/s/142604/) | loisgwenllian | CC0 1.0 | `child_cough` |
 | [woman cough](https://freesound.org/s/87412/) | bowlingballout | CC0 1.0 | `child_cough` |
 | [Young girl laughing uncontrollably](https://freesound.org/s/164243/) | caculo | CC0 1.0 | `child_laugh`, `child_two` |
@@ -39,7 +39,7 @@ Montés par code (`tools/audio/personnages/`) à partir d'enregistrements CC0 ou
 | [Dog Snarl Grunt Grumble](https://opengameart.org/content/dog-snarl-grunt-grumble) | qubodup | CC0 1.0 | `dog_growl` |
 | [Dog sounds](https://opengameart.org/content/dog-sounds) | pauliuw | CC0 1.0 | `dog_growl`, `dog_happy`, `dog_whine` |
 | [Toupie1](https://freesound.org/s/203128/) | Pierre Grandjean | CC0 1.0 | `dog_growl` |
-| [Breath_Woman](https://freesound.org/s/108160/) | audione | CC0 1.0 | `dog_happy`, `dying_terror`, `mother_breath` |
+| [Breath_Woman](https://freesound.org/s/108160/) | audione | CC0 1.0 | `child_sob`, `dog_happy`, `dying_terror`, `mother_breath` |
 | [Buddy Bark](https://freesound.org/s/114587/) | InDaHouse20 | CC0 1.0 | `dog_happy` |
 | [Creepy Incoherent Chanting](https://opengameart.org/content/creepy-incoherent-chanting) | OwlishMedia | CC0 1.0 | `dying_murmur`, `dying_relief` |
 | [80 CC0 creture SFX #2](https://opengameart.org/content/80-cc0-creture-sfx-2) | rubberduck | CC0 1.0 | `dying_relief` |
@@ -52,7 +52,7 @@ Montés par code (`tools/audio/personnages/`) à partir d'enregistrements CC0 ou
 | [Scorchers Foley Sounds](https://opengameart.org/content/scorchers-foley-sounds) | scorcher24 | CC0 1.0 | `elder_grunt`, `sufferer_breath`, `sufferer_relief` |
 | [Proto-Germanic Voices](https://opengameart.org/content/proto-germanic-voices) | Andrettin | CC0 1.0 (licence indiquée par le miroir, page d'origine non vérifiée) | `man_call` |
 | [Girly Scream](https://opengameart.org/content/girly-scream) | Ferk | CC0 1.0 | `mother_scream`, `washer_scream` |
-| [Crying baby](https://freesound.org/s/185575/) | ciccarelli | CC0 1.0 | `mother_sob` |
+| [Crying baby](https://freesound.org/s/185575/) | ciccarelli | CC0 1.0 | `child_sob`, `mother_sob` |
 | [More baby noises...](https://freesound.org/s/187207/) | k3pp | CC0 1.0 | `sufferer_moan` |
 | [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) | rubberduck | CC0 1.0 | `watcher_alert`, `watcher_slam`, `watcher_step` |
 | [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) | rubberduck | CC0 1.0 | `watcher_alert`, `watcher_slam`, `watcher_step`, `watcher_toll` |

@@ -63,6 +63,9 @@ export const BAIES: readonly Baie[] = [
   { id: 'b9', mur: 'tour', x0: P.tour.baie.x0, x1: P.tour.baie.x1, z0: P.tour.baie.z0, z1: P.tour.baie.z1 },
 ];
 
+/** Celles, dans l'ordre de BAIES, dont les volets battent : le peintre les laisse à toits.volets.ts. Pas les deux où un linge pend sur l'appui. */
+export const VOLETS: readonly number[] = [0, 2, 4, 6];
+
 /** Centre du disque et horizon, en px écran quand cam.x = 0. Le disque tient dans la trouée quand on est sous les cordes. */
 export const SOLEIL_ECRAN = { x: 338, y: 70, r: 53 }, HORIZON = 112;
 /** Éclat du soleil au repos : la couche du disque est peinte pour cette valeur. */

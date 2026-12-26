@@ -68,15 +68,15 @@ describe('la cour', { timeout: 120_000 }, () => {
   });
 
   it('répond au moindre tour de manivelle, et tremble chaque fois que la barque bute', () => {
-    const c = start('cour'), { w, r, log } = c; c.loin(); const x = () => c.obj('barque').pos.x, x0 = x(); r.use('treuil'); r.wait(1); expect(x0 - x()).toBeGreaterThan(2); expect(x0 - x()).toBeLessThan(9); expect(w.player.anim).toBeNull();
-    expect(c.moudre()).toBe(630); for (let i = 0; i < 2; i++) { r.wait(2.5); const n = log.filter(l => l.includes('beam')).length; r.use('treuil'); r.wait(.6); expect(log.filter(l => l.includes('beam')).length).toBe(n + 1); expect(x()).toBe(630); }
+    const c = start('cour'), { w, r, log } = c; c.loin(); const x = () => c.obj('barque').pos.x, x0 = x(); r.use('treuil'); r.wait(3); expect(x0 - x()).toBeGreaterThan(2); expect(x0 - x()).toBeLessThan(9); expect(w.player.anim).toBeNull();
+    expect(c.moudre()).toBe(630); for (let i = 0; i < 2; i++) { r.wait(2.5); const n = log.filter(l => l.includes('beam')).length; r.use('treuil'); r.wait(1.3); expect(log.filter(l => l.includes('beam')).length).toBe(n + 1); expect(x()).toBe(630); }
   });
 
   it('se finit après vingt coups de treuil au hasard, et chaque appui a sa réponse', () => {
     for (const graine of [3, 11]) {
       let a = graine; const alea = () => (a = (a * 48271) % 2147483647) / 2147483647, c = start('barque'), { w, r, log } = c, x = () => c.obj('barque').pos.x; c.loin();
       for (let i = 0; i < 20; i++) {
-        const x0 = x(), n = log.length, long = [.03, .12, .5, 1.4, 4, 7][Math.floor(alea() * 6)]!; expect(r.use('treuil')).toBe(true); r.press('use', true); r.wait(long); r.press('use', false); r.wait(.3);
+        const x0 = x(), n = log.length, long = [.03, .12, .5, 1.4, 4, 7][Math.floor(alea() * 6)]!; expect(r.use('treuil')).toBe(true); r.press('use', true); r.wait(long); r.press('use', false); r.wait(1); // le temps d'y venir et de la prendre
         expect(Math.abs(x() - x0) > 1 || log.length > n, `coup ${i}, ${long} s`).toBe(true); expect(x()).toBeGreaterThanOrEqual(470); expect(w.player.frozen).toBe(false); r.wait(alea() * 3);
       }
       expect(r.until(() => x() === 470, 12)).toBe(true); // elle est revenue seule à sa place

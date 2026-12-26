@@ -40,12 +40,18 @@ const ALLURE = /^(walk|run|veilwalk|raisewalk)(_|$)/;
 /** px/s : au-delà, qui pousse une chose l'accompagne en marchant, les mains dessus */
 const ROULE = 14;
 
+/** ce que les rebords de pierre avancent, au plus, devant le mur où tient une échelle, px */
+const SAILLIE = 9;
 export type Mode = 'walk' | 'climb' | 'fall' | 'plunge';
 
 export class Hero {
   mode: Mode = 'walk'; modeT = 0;
   prev: Vec2 = { x: 0, y: 0 }; prevZ = 0;
+  /** sur une échelle il passe devant ce qui dépasse du mur, un rebord ou un montant : de combien de px, sans bouger à l'image */
+  devant = 0;
   hand: Vec2 = { ...HAND.s };
+  /** au demi-tour, où l'image peint la flamme, depuis ses pieds */
+  vire: Vec3 | null = null;
   /** vitesse réelle au sol (après collisions) */
   speed = 0;
   /** il court : Maj tenu, ou un clic du stick gauche, qui vaut jusqu'à ce qu'on lâche le stick */
@@ -102,7 +108,9 @@ export class Hero {
   /** Le côté que montre l'image. */
   get cote(): Cote { return this.raccords.regard(this.p.facing); }
   /** Le point que serrent ses deux mains, depuis ses pieds, quand l'image le montre porter, prendre ou poser. */
-  get paume(): Vec3 | null { const { clip, frame } = this.image; return /_oc?(_[nsew])?$|^(pick|place)_/.test(clip) ? (this.clipOf(clip)?.frames[frame] as CharFrame | undefined)?.hand ?? null : null; }
+  get paume(): Vec3 | null { const { clip, frame } = this.image, q = /_oc?(_[nsew])?$|^(pick|place)_/.test(clip) ? (this.clipOf(clip)?.frames[frame] as CharFrame | undefined)?.hand : null; return q ? { ...q, ...this.traine } : null; }
+  /** Ce qu'il porte suit ses mains d'un rien en retard, et glisse d'un flanc à l'autre au lieu d'y sauter ; à la prise et à la pose, il est exactement entre elles. */
+  private traine: Vec2 | null = null;
   private get holds(): Tenue { return this.p.hasLantern || (this.w.lampes.held ? 'lampe' : this.w.hand.porte ? 'objet' : false); }
   private clipOf(k: string): Clip | null { return this.w.chars?.hero[k] ?? null; }
 
@@ -127,11 +135,13 @@ export class Hero {
     else if (this.mode === 'climb') this.climb(dt, m);
     else this.walk(dt, lead ?? m, !!lead);
     if (this.running && this.mode === 'walk' && this.speed > 20) { this.breath = Math.max(0, this.breath - dt / SOUFFLE.run); if (!this.breath) { this.spent = true; this.dash = false; } } else this.breath = Math.min(1, this.breath + dt / (this.speed > 7 ? SOUFFLE.walk : SOUFFLE.still));
+    this.devant = toward(this.devant, this.mode === 'climb' ? SAILLIE * clamp(p.z / 12, 0, 1) : 0, 50 * dt);
     const g = this.gesture; if (g) { g.t += dt; if ((g.name === 'veil' && !p.veiled) || (g.name === 'raise' && !p.raised)) this.gesture = null; else { if (g.t >= g.at) this.touchdown(); if (g.t >= g.dur && this.gesture === g) this.gesture = null; } }
     this.animate(dt);
     // au demi-tour la flamme passe devant lui avec la lanterne peinte, sans retard : sa lueur resterait de l'autre côté du corps
-    const vire = this.raccords.tete?.tour ? (this.clipOf(this.image.clip)?.frames[this.image.frame] as CharFrame | undefined)?.flame : undefined, h = HAND[this.cote];
+    const vire = this.vire = this.raccords.tete?.tour ? (this.clipOf(this.image.clip)?.frames[this.image.frame] as CharFrame | undefined)?.flame ?? null : null, h = HAND[this.cote];
     this.hand = vire ? { x: vire.x, y: vire.y } : { x: damp(this.hand.x, h.x, 14, dt), y: damp(this.hand.y, h.y, 14, dt) };
+    const avant = this.traine; this.traine = null; const q = /^(pick|place)_/.test(this.image.clip) ? null : this.paume; if (q) this.traine = avant ? { x: damp(avant.x, q.x, 40, dt), y: damp(avant.y, q.y, 40, dt) } : { x: q.x, y: q.y };
     this.fin = { ...p.pos }; this.wet = Math.max(0, this.wet - dt);
     for (const q of this.prints) q.t += dt; this.prints = this.prints.filter(q => q.t < 5);
   }
@@ -272,7 +282,9 @@ export class Hero {
     this.phase += travel ? (mene ? Math.hypot(d.x, d.y) : this.speed * dt) / ((stride ?? STRIDE) * k) : name === 'climb' && !p.anim ? (p.z - this.prevZ) / (stride ?? 12) : (dt * fps * (p.anim && name === p.anim ? p.animSpeed ?? 1 : 1)) / n;
     this.foule = name === 'run' ? 0 : this.foule + dt;
     const r = this.raccords.suit({ nom: name, d: p.facing }, dt, { trouve: q => this.trouve(q), elan: q => p.vel.x * VEC[q].x + p.vel.y * VEC[q].y, lance: this.va > PIED.lance, course: this.foule < PIED.foule, haut: p.z > 4, reste: Math.max(0, was0.frame + 1) / (this.clipOf(was0.clip)?.fps ?? 12) }); this.va = travel ? this.va + dt : 0;
-    this.bottes(r, travel ? (stride ?? STRIDE) * k : 0, d, k, crabe ? Math.atan2(v.y, v.x) : null, dt);
+    if (travel && !mene && !this.pass && !this.feet) { this.feet = this.sous(r?.tour ? r.de : p.facing); this.plante = true; } // il part de ses deux pieds, là où les images de repos les peignent
+    // tant qu'il pivote, même lancé à la course, ses pas sont ceux de la marche : une grande enjambée partirait sans lui
+    this.bottes(r, travel ? (r?.tour ? Math.min(stride ?? STRIDE, STRIDE) : stride ?? STRIDE) * k : 0, d, k, crabe ? Math.atan2(v.y, v.x) : null, dt);
     const loop = c?.loop ?? true, u = (((this.dos ? -this.phase : this.phase) % 1) + 1) % 1, f = loop ? Math.floor(u * n + 1e-6) % n : Math.min(n - 1, Math.floor(this.phase * n + 1e-6));
     const rc = r && this.trouve(r); this.image = rc ? { clip: this.cle(r), frame: Math.min(rc.frames.length - 1, Math.floor(r.t * rc.fps + 1e-6)) } : { clip: this.clip, frame: f };
     if (f === this.frame) return; const was = this.frame; this.frame = f;
@@ -312,9 +324,11 @@ export class Hero {
       const f = feet[i]; if (f.k === 1) continue; const a = heroReach(f.cap), c = Math.cos(f.cap), s = Math.sin(f.cap), l = i ? HERO.wide : -HERO.wide, to = { x: p.pos.x + c * a + s * l, y: p.pos.y + s * a - c * l * .5 }, k = f.k + dt / PIED.abat; if (k < 1) carry(f, to, f.cap, k); else plant(f, to, f.cap);
     }
   }
+  /** Ses deux pieds au repos, quand il montre ce côté. */
+  private sous(q: Cote): [Foot, Foot] { const p = this.p.pos, yaw = HERO_YAW[q] * Math.PI / 180, la = (i: 0 | 1): Foot => { const o = onGround(yaw, ...HERO_FEET[i]); return { at: { x: p.x + o.x, y: p.y + o.y }, cap: capOf(yaw), k: 1 }; }; return [la(0), la(1)]; }
   /** Ses pieds reviennent sous lui, l'un après l'autre, à la place exacte où les images de repos les peignent. */
   private ramene(r: Raccord, dt: number) {
-    const p = this.p, la = (i: 0 | 1, q: Cote): Foot => { const yaw = HERO_YAW[q] * Math.PI / 180, o = onGround(yaw, ...HERO_FEET[i]); return { at: { x: p.pos.x + o.x, y: p.pos.y + o.y }, cap: capOf(yaw), k: 1 }; }, feet = (this.feet ??= [la(0, r.de), la(1, r.de)]), but = [la(0, r.vers), la(1, r.vers)] as const;
+    const feet = (this.feet ??= this.sous(r.de)), but = this.sous(r.vers);
     for (const i of [0, 1] as const) { const f = feet[i]; if (f.k === 1) continue; const k = f.k + dt / (r.tour ? PIED.pivote : PIED.revient); if (k < 1) carry(f, but[i].at, but[i].cap, k); else plant(f, but[i].at, but[i].cap); }
     if (feet.every(f => f.k === 1)) { const loin = ([0, 1] as const).map(i => dist(feet[i].at, but[i].at) + Math.abs(swing(feet[i].cap, but[i].cap)) * 4), i = loin[0]! >= loin[1]! ? 0 : 1; if (loin[i]! > 1.3) feet[i].k = 0; }
   }

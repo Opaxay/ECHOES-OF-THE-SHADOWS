@@ -35,11 +35,14 @@ const anims: Record<string, Anim> = {
   // Les deux mains sur la coupe, comme un enfant.
   boit: cles(5, false, [
     [0, { m1x: 5, m1y: -1.6 }], [0.9, { bust: -46, dos: 18, cou: 10, tete: -20, b1: 1, b2: 1, m1x: 8, m1y: 3, m2x: 8.6, m2y: 4, a1: -30, a2: -30, o1: 0.4, o2: 0.4, coupe: 1, bouche: 0.4 }], [1.6, { tete: -34, m1x: 5, m1y: 4, m2x: 5.6, m2y: 5, bouche: 0.3 }],
-    [2.4, { tete: -44, cou: 6, m1y: 5 }], [3, { tete: -40 }], [3.4, { tete: -46 }], [4, { tete: -41, m1y: 4.6 }], [4.4, { tete: -47 }], [5, { tete: -44, cou: 6, m1y: 5, bust: -46, m1x: 5 }],
+    // par gorgées : la nuque part, la coupe suit ; puis il la baisse et reprend son souffle
+    [2.4, { tete: -44, cou: 6, m1x: 5, m1y: 5, m2x: 5.6, m2y: 5.6, bust: -46, bouche: 0.3 }], [2.9, { tete: -54, cou: 3, m1x: 4, m1y: 6, m2x: 4.6, m2y: 6.6, bust: -42 }], [3.4, { tete: -28, cou: 12, m1x: 7, m1y: 1.4, m2x: 7.6, m2y: 2, bust: -50, bouche: 0.6 }],
+    [3.9, { tete: -25, m1y: 0.8, m2y: 1.4, bust: -47 }], [4.5, { tete: -53, cou: 3, m1x: 4, m1y: 6, m2x: 4.6, m2y: 6.6, bust: -42, bouche: 0.3 }], [5, { tete: -44, cou: 6, m1x: 5, m1y: 5, m2x: 5.6, m2y: 5.6, bust: -46 }],
   ], { reprise: 2.4, plus: (t, q) => { q.ra = 0.6; q.rf = 0.5; } }),
   // On lui tient la coupe ; sa main monte quand même et s'arrête en route. À jouer avec laveuse.donne_boire, face à lui, 1 s après elle.
   boit_aide: cles(5, false, [
-    [0, { m1x: 5, m1y: -1.6, bust: -81, tete: -58, cou: 12 }], [0.5, { bust: -78, tete: -52, cou: 10 }], [1.2, { bust: -46, dos: 18, cou: 10, tete: -20, bouche: 0.6 }], [1.6, { tete: -34, bouche: 0.4, b1: 1, m1x: 8, m1y: -5, a1: 10, o1: 0.5 }], [2.2, { m1x: 7, m1y: -2, k1: 0.7, o1: 0.3, cou: 7 }], [2.9, { tete: -42 }], [3.4, { tete: -36, m1y: -3 }], [4, { tete: -44, m1y: -1.6 }], [4.5, { tete: -38 }], [5, { tete: -41, cou: 7, m1x: 7, m1y: -2, bust: -46, bouche: 0.3 }],
+    [0, { m1x: 5, m1y: -1.6, bust: -81, tete: -58, cou: 12 }], [0.5, { bust: -78, tete: -52, cou: 10 }], [1.2, { bust: -46, dos: 18, cou: 10, tete: -20, bouche: 0.6 }], [1.6, { tete: -34, bouche: 0.4, b1: 1, m1x: 8, m1y: -5, a1: 10, o1: 0.5 }], [2.2, { m1x: 7, m1y: -2, k1: 0.7, o1: 0.3, cou: 7, tete: -40, bust: -46 }],
+    [2.9, { tete: -51, cou: 4, m1y: -1, bust: -42, bouche: 0.3 }], [3.4, { tete: -29, cou: 12, m1y: -4.4, bust: -48, bouche: 0.6 }], [4.1, { tete: -50, cou: 4, m1y: -1, bust: -42, bouche: 0.3 }], [4.6, { tete: -31, cou: 11, m1y: -4, bust: -48, bouche: 0.5 }], [5, { tete: -40, cou: 7, m1x: 7, m1y: -2, bust: -46, bouche: 0.4 }],
   ], { reprise: 2.2, fondu: 0.7, plus: (t, q) => { q.ra = 0.6; q.rf = 0.5; } }),
   // Le corps entier se tend comme une corde. La bouche s'ouvre, rien n'en sort.
   terreur: cles(3, false, [

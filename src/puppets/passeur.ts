@@ -101,6 +101,12 @@ const anims: Record<string, Anim> = {
   // Et puis si : elle respire. Elle part de l'image exacte, sans saut. À la première touche, l'épaule.
   tas_vit: cles(3.8, true, [[0, DU_TAS], [1.5, { by: 16, bust: -5, dos: -3, tete: -5, m1y: -0.6, m2y: -7 }], [1.95, { by: 15.8, bust: -5, tete: -4 }], [3.8, DU_TAS]], { fondu: 0.35 }),
   tas_frisson: cles(1.1, false, [[0, DU_TAS], [0.13, { by: 12, bx: 2.4, bust: 11, dos: 6, tete: 12, m1x: 11.4, m1y: 1 }, 'choc'], [0.24, { bx: -1.6, bust: -4, m1x: 15 }], [0.35, { bx: 1.4, bust: 6, m1x: 12.6, by: 12.8 }], [0.48, { bx: -0.6, bust: -1, tete: 6 }], [1.1, DU_TAS]], { fondu: 0.12, evts: [{ t: 0.13, nom: 'tressaille' }] }),
+  // Le matin : la lumière avance, et le tas devient un homme. La lanterne rentre sous le manteau, le dos se déplie, et la tête se penche vers plus petit que lui.
+  grandit: cles(5.5, false, [
+    [0, DU_TAS], [0.8, { by: 15, bust: -3, dos: -2, tete: -3, m1x: 14, m1y: -1.2 }], [2.3, { m1x: -0.6, m1y: -5, by: 14.4, bust: 5, dos: 5, tete: 8, tas: 1 }], [3.6, { m1x: -0.6, m1y: -7 }], [4.2, { tas: 0, by: 14.4, bust: 0, dos: 5, cou: 4, tete: -4, m1x: 4, m1y: -12 }], [5.5, { by: 14, bust: 3, dos: 9, cou: 8, tete: 14, m1x: 4.4, m1y: -12.8, m2x: 1.6, m2y: -13, f1x: 1.6, f2x: -2.2, vif: 1, k1: 0 }],
+  ]),
+  // Debout tous les deux, face à face, et du jour entre eux : on ne voit que ces deux mains.
+  tient_la_main: cles(9, true, [[0, { c1: 1, t1x: 9.8, t1y: 13.8, a1: 120, o1: 0, k1: 0.3, m2x: 1, m2y: -13, dos: 11, cou: 12, tete: 24, bust: 3, vif: 0.6 }], [2.6, { tete: 29, dos: 12 }], [5.2, { tete: 26, bx: 0.5, t1y: 14.1 }], [7.4, { tete: 22 }]], { fondu: 0.8 }),
   // Debout, essoufflé, la main cherchée du côté où l'on peut aller.
   respire: cles(2.8, true, [[0, { by: 13.6, bust: 4, tete: 6 }], [1.1, { by: 14.5, ep: 1.7, bust: 0, tete: -2 }], [1.4, { by: 14.4, ep: 1.6 }], [2.8, { by: 13.6, ep: 0, bust: 4, tete: 6 }]], { fondu: 0.4, plus: (t, q) => { comme('tenue', t, q); } }),
   debout: cles(7.4, true, [[0, {}], [2.9, { bx: 0 }], [3.5, { bx: 1, by: 13.7, bust: 2, tete: 4 }], [6.2, { bx: 0.9, by: 13.8, bust: 2, tete: 8 }]], { plus: (t, q) => { comme('tenue', t, q); q.appui = 1; } }),

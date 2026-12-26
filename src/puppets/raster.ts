@@ -4,12 +4,26 @@
  * s'y cumulent avant le seuil de 50 % : aucune fente aux articulations, et des profils fidèles
  * même quand un nez ne fait qu'un pixel.
  */
-import { VIEW_H, VIEW_W } from '../core/types';
+import { VIEW_H, VIEW_W, type Quittee } from '../core/types';
 
 const W = VIEW_W, H = VIEW_H, N = W * H;
 const BITS = new Uint8Array(65536);
 for (let i = 1; i < 65536; i++) BITS[i] = BITS[i >> 1]! + (i & 1);
 const PLEIN = 8, BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+const lisse01 = (t: number) => { const k = t < 0 ? 0 : t > 1 ? 1 : t; return k * k * (3 - 2 * k); };
+/** Distance de chaque case au contour, en px : négative dedans, positive dehors. */
+function distances(plein: Uint8Array, w: number, h: number): Float32Array {
+  const vers = (v: number) => {
+    const d = new Float32Array(w * h).fill(999); for (let i = 0; i < d.length; i++) if (plein[i] === v) d[i] = 0;
+    const tirer = (i: number, x: number, y: number, dx: number, dy: number) => { if (x + dx >= 0 && x + dx < w && y + dy >= 0 && y + dy < h) d[i] = Math.min(d[i]!, d[i + dx + dy * w]! + (dx && dy ? 1.4 : 1)); };
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) for (const [a, b] of [[-1, 0], [-1, -1], [0, -1], [1, -1]] as const) tirer(i, x, y, a, b);
+    for (let y = h - 1, i = w * h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--, i--) for (const [a, b] of [[1, 0], [1, 1], [0, 1], [-1, 1]] as const) tirer(i, x, y, a, b);
+    return d;
+  }, dehors = vers(1), dedans = vers(0); return dehors.map((v, i) => v ? v - 0.5 : 0.5 - dedans[i]!);
+}
+/** le contour d'une ombre relevée ne change plus : mesuré une fois */
+const contours = new WeakMap<Uint8Array, Float32Array>();
 
 export class Calque {
   /** couverture cumulée de la marionnette en cours */
@@ -134,6 +148,21 @@ export class Calque {
       pousses.push(x, y, x + Math.sign(nx) * Math.ceil(long * 0.6), y - long);
     }
     for (let i = 0; i < pousses.length; i += 4) this.trait(pousses[i]!, pousses[i + 1]!, pousses[i + 2]!, pousses[i + 3]!);
+  }
+
+  /**
+   * Un seul corps entre une ombre et celui qui est peint : chaque point pèse sa distance aux deux contours. `m` posée coin bas gauche en (ox, oy), `part(ligne)` 0 = elle, 1 = lui.
+   * Tout ce qu'il a de découpé (reprises, boutons, yeux) n'apparaît qu'à la fin.
+   */
+  resserrer(m: Pick<Quittee, 'w' | 'h' | 'bits'>, ox: number, oy: number, part: (ligne: number) => number) {
+    const { w, h } = m; let a = contours.get(m.bits); if (!a) contours.set(m.bits, a = distances(m.bits, w, h));
+    const lui = new Uint8Array(w * h), pour = (f: (i: number, n: number, ligne: number) => void) => { for (let r = 0, n = 0; r < h; r++) for (let c = 0; c < w; c++, n++) { const x = ox + c, y = oy - r; if (x >= 0 && y >= 0 && x < W && y < H) f(y * W + x, n, r); } };
+    pour((i, n) => { if (BITS[this.masque[i]!]! >= PLEIN) lui[n] = 1; }); const b = distances(lui, w, h); let rang = -1, k = 0;
+    pour((i, n, r) => {
+      if (r !== rang) k = part(rang = r); const vu = lisse01((k - 0.72) / 0.28);
+      if (a[n]! * (1 - k) + b[n]! * k < 0) { this.masque[i] = 65535; this.jour[i] = lui[n] ? this.jour[i]! * vu : 0; this.lueur[i] = lui[n] ? this.lueur[i]! * vu : 0; } else this.masque[i] = this.jour[i] = this.lueur[i] = this.or[i] = 0;
+    });
+    this.etendre(Math.max(0, ox), Math.max(0, oy - h + 1)); this.etendre(Math.min(W - 1, ox + w - 1), Math.min(H - 1, oy));
   }
 
   /** Rend ce qui est peint, relatif à (ox, oy), puis vide le calque. `echo` : éclat du contour (0 = au présent). `fil` : jour laissé tout autour, là où il passe devant celui qu'il touche. */

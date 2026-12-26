@@ -12,7 +12,7 @@ export function dormeur(r: Robot, w: GameWorld, input: ReturnType<typeof createI
   const coup = () => { r.until(() => !baissees(), 3); const ok = r.until(baissees, 12); r.wait(reflexe); return ok; };
   const aller = (x: number, y: number) => { for (let i = 0; i < 10; i++) { if (!coup()) return false; if (w.player.frozen) { r.until(() => !w.player.frozen, 12); continue; } if (court) r.press('sprint', true); const d = r.walkTo(x, y, { near: 3, seconds: audace }); if (court) r.press('sprint', false); if (d < 5) return true; } return false; };
   /** du lit au sol, la cloche en main */
-  const lever = () => { input.injectMove({ x: 1, y: 0 }); r.until(() => w.player.anim !== 'lit_dort', 12); input.injectMove({ x: 0, y: 0 }); r.until(() => !w.player.frozen, 14); if (!w.player.hasHelmet) { r.use('casque'); r.wait(1); } };
+  const lever = () => { input.injectMove({ x: 1, y: 0 }); r.until(() => w.player.anim !== 'lit_dort', 12); input.injectMove({ x: 0, y: 0 }); r.until(() => !w.player.frozen, 14); if (!w.player.hasHelmet) { r.use('casque'); r.wait(.2); r.until(() => !w.player.frozen, 8); } };
   const nef = () => { for (const [x, y] of CHEMIN) if (y < w.player.pos.y + 6 && !aller(x, y)) return false; return true; };
   const porte = () => { for (let i = 0; i < 8 && !w.flags.dortoir_porte; i++) { coup(); r.use('porte'); r.until(() => !w.player.frozen, 3); } return !!w.flags.dortoir_porte; };
   const passer = () => { r.walkTo(382, 176, { near: 3 }); pousse(-1, () => w.player.frozen, 3); return r.until(() => w.player.pos.x > 496 && !w.player.frozen, 4); };

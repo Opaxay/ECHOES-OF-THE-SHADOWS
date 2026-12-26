@@ -60,11 +60,11 @@ export function chargerPieces(): Promise<Pieces> | null {
   })());
 }
 
-type Texel = readonly [albedo: readonly number[], geo: readonly number[], mat: readonly number[]];
-const lire = (s: Surface, x: number, y: number): Texel => { const i = (y * s.albedo.w + x) * 4; return [[...s.albedo.data.subarray(i, i + 4)], [...s.geo.data.subarray(i, i + 4)], [...s.mat.data.subarray(i, i + 4)]]; };
-const vide = (w: number, h: number): Surface => ({ albedo: toile(w, h), geo: toile(w, h), mat: toile(w, h) });
+export type Texel = readonly [albedo: readonly number[], geo: readonly number[], mat: readonly number[]];
+export const lire = (s: Surface, x: number, y: number): Texel => { const i = (y * s.albedo.w + x) * 4; return [[...s.albedo.data.subarray(i, i + 4)], [...s.geo.data.subarray(i, i + 4)], [...s.mat.data.subarray(i, i + 4)]]; };
+export const vide = (w: number, h: number): Surface => ({ albedo: toile(w, h), geo: toile(w, h), mat: toile(w, h) });
 /** `z` : hauteur au-dessus du sol ; `nx` : la face regarde de côté ; `mur` : une ombre s'y lit encore */
-const ecrire = (s: Surface, x: number, y: number, t: Texel, z: number, nx = 0, mur = true) => { if (x < 0 || y < 0 || x >= s.albedo.w || y >= s.albedo.h) return; const i = (y * s.albedo.w + x) * 4; s.albedo.data.set(t[0], i); s.geo.data.set([128 + 127 * nx, t[1][1]!, z, 255], i); s.mat.data.set([t[2][0]!, t[2][1]!, mur ? t[2][2]! : 0, 255], i); };
+export const ecrire = (s: Surface, x: number, y: number, t: Texel, z: number, nx = 0, mur = true) => { if (x < 0 || y < 0 || x >= s.albedo.w || y >= s.albedo.h) return; const i = (y * s.albedo.w + x) * 4; s.albedo.data.set(t[0], i); s.geo.data.set([128 + 127 * nx, t[1][1]!, z, 255], i); s.mat.data.set([t[2][0]!, t[2][1]!, mur ? t[2][2]! : 0, 255], i); };
 
 /** La porte peinte, détachée de son mur : ses planches, ses ferrures, son verrou qui coulisse, et l'épaisseur du bois quand elle tourne. */
 function porte(mur: Surface, ouverte: Surface): Pick<Pieces, 'battant' | 'montant' | 'ciel' | 'verrou'> {
@@ -89,12 +89,13 @@ function porte(mur: Surface, ouverte: Surface): Pick<Pieces, 'battant' | 'montan
   };
 }
 
-/** Deux volets, chacun sur son gond : celui de gauche quitte le mur où il était rabattu, celui de droite la tranche d'où il était parti. La barre ne tombe qu'une fois fermés. */
-function volets(mur: Surface, fermes: Surface): Pieces['volets'] {
+/** Deux volets, chacun sur son gond : celui de gauche quitte le mur où il était rabattu, celui de droite la tranche d'où il était parti. La barre ne tombe qu'une fois fermés. `mur` : le décor volets ouverts ; `fond` : ce que l'image pose dessous, si le décor, lui, les a fermés. */
+export function volets(mur: Surface, fermes: Surface, fond?: Surface): Pieces['volets'] {
   const { x0, z0, z1 } = PLAN.volets, Y = PLAN.mur, X = PIECES.volets_fermes.x, haut = PIECES.volets_fermes.ay, W = 66, H = 78, x1 = PLAN.volets.x1 + 9, mid = Math.round((x0 + x1) / 2), G = x0 - 6, tous = new Map<number, Frame>();
   const ferme = (x: number, z: number): Texel => lire(fermes, x - X, haut - (z > 58 && z < 74 && x > x0 + 5 && x < x1 - 5 ? 74 + z % 5 : z)); // sous la barre, les mêmes planches
   return k => {
     const cran = Math.round(k * 12), deja = tous.get(cran); if (deja) return deja; const s = vide(W, H), e = cran / 12;
+    if (fond) for (let y = 0; y < fond.albedo.h; y++) for (let x = 0; x < fond.albedo.w; x++) { const t = lire(fond, x, y); if (t[0][3]) ecrire(s, x, y, t, t[1][2]!, (t[1][0]! - 128) / 127); }
     for (let z = z0 - 1; z <= z1; z++) for (let x = X; x < G; x++) if (fermes.albedo.data[((haut - z) * fermes.albedo.w + x - X) * 4 + 3]) ecrire(s, x - X, haut - z, ferme(x, z), z); // le mur derrière celui de gauche
     const pan = (gond: number, sens: number, long: number, a: number, dedans: (r: number, z: number) => Texel, dehors: (r: number, z: number) => Texel) => {
       const c = Math.cos(a), n = Math.sin(a), l = Math.max(1, Math.round(long * Math.abs(c))); for (let i = 0; i < l; i++) { const r = Math.min(long - 1, Math.floor((i + .5) / l * long)), x = c > 0 ? gond + sens * i : gond - sens * (i + 1); for (let z = z0; z <= z1; z++) ecrire(s, (sens > 0 ? x : x - 1) - X, haut - z + Math.round(r * n), (c > 0 ? dedans : dehors)(r, z), z, -sens * n * Math.sign(c || 1)); }

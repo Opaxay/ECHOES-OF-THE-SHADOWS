@@ -5,9 +5,8 @@ import type { Puppet } from '../src/core/types';
 import { createInput } from '../src/input/input';
 import type { Level, World } from '../src/levels/api';
 import puits from '../src/levels/puits';
-import { TRAITS, TRAITS_RETOUR } from '../src/levels/puits.dessins';
 import seuil from '../src/levels/seuil';
-import { attache, CONTACT, TRAITS_ENFANT, visibles } from '../src/puppets/index';
+import { attache, CONTACT, visibles } from '../src/puppets/index';
 import { createWorld } from '../src/world/index';
 import { quietAudio } from '../src/world/quiet';
 import { Robot } from '../src/world/robot';
@@ -49,13 +48,13 @@ describe('les gestes des souvenirs', { timeout: 120_000 }, () => {
     expect(main).toBeLessThan(6); expect(libre).toBeLessThan(4.5);
     for (const q of Object.values(pire)) { expect(q.corps).toBeLessThan(2.2); expect(q.membre).toBeLessThan(6.5); expect(q.pied).toBeLessThan(1); }
   });
-  it('l\'échelle : le trait naît sous le caillou, et personne ne saute, même en tombant', () => {
-    let ecart = 0, traces = 0;
-    const { w, pire } = joue(puits(), 'ami', 572, 262, (gens, q) => {
-      const e = gens.get('echo_enfant'); if (e?.anim !== 'dessine_barreaux') return; const n = TRAITS_ENFANT.findIndex(t => e.animTime > t.de + .05 && e.animTime < t.a - .05); if (n < 0) return;
-      const s = q.extraSprites.at(-1)!, k = TRAITS.indexOf(s.frame), bout = attache(e, 'bout')!; traces++; ecart = Math.max(ecart, loin(bout, { x: s.x - 10.5 + (k < 0 ? 21 - TRAITS_RETOUR.indexOf(s.frame) : k), z: TRAITS_ENFANT[n]!.z }));
+  it('l\'échelle : il tombe, il se met à genoux, il regarde là-haut et il pleure ; personne ne saute', () => {
+    let haut = 0, genoux = 0, fin = '';
+    const { w, pire, duree } = joue(puits(), 'ami', 572, 262, gens => {
+      const e = gens.get('echo_enfant'); if (!e) return; fin = e.anim; if (e.anim !== 'pleure_genoux') return; genoux++;
+      const o = visibles(e); if (o[4]!.z > o[3]!.z + 1) haut++; // le nez plus haut que le milieu de la tête : le visage est levé
     });
-    expect(w.flags.echo_echelle).toBe(1); expect(traces).toBeGreaterThan(120); expect(ecart).toBeLessThan(3);
+    expect(w.flags.echo_echelle).toBe(1); expect(fin).toBe('pleure_genoux'); expect(genoux).toBeGreaterThan(60 * 8); expect(haut).toBeGreaterThan(60 * 3); expect(duree).toBeLessThan(26);
     // une chute libre d'un barreau : trois pixels par image, pas davantage
     for (const q of Object.values(pire)) { expect(q.corps).toBeLessThan(3.2); expect(q.membre).toBeLessThan(6.5); expect(q.pied).toBeLessThan(1.8); }
   });

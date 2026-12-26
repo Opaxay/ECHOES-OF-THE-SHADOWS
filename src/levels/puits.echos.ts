@@ -1,9 +1,9 @@
 /** LES DEUX SOUVENIRS DU PUITS (docs/SPOILERS.md §2) : la balle, puis l'échelle. Ils se rejouent à volonté. */
 import type { DrawSprite, Puppet } from '../core/types';
 import type { EchoScene, Script, World } from './api';
-import { attache, CONTACT, PUPPET_ANIMS, setAnim, TRAITS_ENFANT } from '../puppets/index';
+import { attache, CONTACT, PUPPET_ANIMS, setAnim } from '../puppets/index';
 import { Balle, SUR_TERRE } from './balle';
-import { ECHELLE_OMBRE, TRAITS, TRAITS_RETOUR } from './puits.dessins';
+import { ECHELLE_OMBRE } from './puits.dessins';
 import { PUITS, PUITS_GEO as G } from './puits.room';
 
 const S = PUITS.spawn, MUR = G.wallY, PAS = 1 / 60;
@@ -66,14 +66,14 @@ export const ECHO_BALLE: EchoScene = {
   },
 };
 
-/** L'échelle entière, l'enfant qui descend rejoindre son chien, l'échelle qui lâche. Puis il la dessine ; une image ne porte personne tant qu'on ne regarde que lui. */
+/** L'échelle entière, l'enfant qui descend rejoindre son chien, l'échelle qui lâche. À genoux dessous, il regarde là-haut, et il pleure. */
 export const ECHO_ECHELLE: EchoScene = {
   id: 'echelle', at: { x: 566, y: 262 }, r: 210, sketches: ['enfant_echelle', 'echelle_cassee'],
   play(w) {
     const x = G.ladder.x, bas: DrawSprite = { frame: ECHELLE_OMBRE, x, y: MUR + .5, z: 0, alpha: 0 };
     return avec(w, bas, (function* (): Script {
       const c = w.puppet('echo_chien', { kind: 'chien', x: x - 36, screenId: 'mur', anim: 'regarde_haut', facing: 1, alpha: 0, fin: true }), e = w.puppet('echo_enfant', { kind: 'enfant', x: x + 5, z: 69, screenId: 'mur', anim: 'descend_barreau', facing: 1, alpha: 0, allure: 0, fin: true });
-      const son = (id: 'dog_bark' | 'dog_whine' | 'child_cough' | 'step_wood' | 'step_cloth' | 'knock' | 'gate', gain = 1, rate = 1) => { w.audio.sfx(id, { x, y: MUR, gain, rate }); };
+      const son = (id: 'dog_bark' | 'dog_whine' | 'child_cough' | 'step_wood' | 'step_cloth' | 'knock' | 'gate' | 'child_sob', gain = 1, rate = 1, takes?: number[]) => { w.audio.sfx(id, { x, y: MUR, gain, rate, takes }); };
       let suit = true; w.run((function* () { while (suit) { const t = attache(e, 'tete')!; c.lookAt = { x: t.x, z: t.z }; yield 0; } c.lookAt = undefined; })());
       yield* pendant(1.2, k => { bas.alpha = c.alpha = Math.min(1, k * 2); cadrer(w, x - 40); }); son('dog_bark', .6, 1.15); w.run(pendant(.5, k => { e.alpha = k; }));
       /** `n` barreaux de plus */
@@ -83,25 +83,16 @@ export const ECHO_ECHELLE: EchoScene = {
       joue(e, 'fige_barreau'); son('knock', 1, .6); w.camera.shake(1.5, .15); w.run(pendant(.2, k => { bas.x = x + (k < 1 && k * 12 % 2 < 1 ? 1 : 0); })); yield* jusqua(e);
       suit = false; son('gate', 1, 1.3); joue(e, 'tombe_assis'); joue(c, 'bondit_arriere'); w.run(pendant(.3, k => { bas.z = -20 * k * k; bas.alpha = 1 - k * k; }));
       yield* jusqua(e, 'sol'); w.camera.shake(3, .3); w.burst('dust', { x, y: MUR + 6, z: 2 }, 14); son('step_wood', 1, .6); yield* jusqua(e, 'assis'); son('step_cloth', .8, .7); yield .5;
-      // le chien d'abord, à pas comptés ; puis il regarde en haut, puis ses mains
-      joue(c, 'approche_renifle'); yield* jusqua(e); joue(e, 'assis_constate'); yield .3; son('dog_whine', .7); yield* jusqua(e);
-      // il ramasse un caillou blanc et trace les barreaux, l'un après l'autre
-      joue(e, 'leve_caillou'); joue(c, 'laisse_place'); yield* jusqua(e); joue(e, 'dessine_barreaux'); w.run((function* () { yield* jusqua(c); joue(c, 'attend_assis'); while (e.anim === 'dessine_barreaux') { c.lookAt = { ...attache(e, 'tete')! }; yield 0; } })());
-      const traits: DrawSprite[] = [], g = x - 11, depart = e.x;
-      try {
-        for (const [n, r] of TRAITS_ENFANT.entries()) {
-          while (e.animTime + PAS < r.de) yield 0; const retour = r.x1 < r.x0, jeu = retour ? TRAITS_RETOUR : TRAITS, s: DrawSprite = { frame: jeu[0]!, x, y: MUR + .6, z: r.z - 1 }; traits.push(s); w.extraSprites.push(s); w.audio.sfx('journal_sketch', { x, y: MUR, gain: .9, rate: 1.1 - n * .06 });
-          // le trait naît sous le caillou, jamais avant lui
-          let k = 0; while (k < 21 && e.anim === 'dessine_barreaux') { const m = attache(e, 'bout')!; k = Math.max(k, Math.min(21, Math.floor(retour ? g + 21.5 - m.x : m.x - g + .5))); if (e.animTime > r.a + .05) k = 21; s.frame = jeu[k]!; yield 0; }
-        }
-        yield* jusqua(e); e.x = depart;
-        // il monte ; ça ne tient pas. Le chien, lui, n'a regardé que l'enfant
-        joue(e, 'grimpe_dessin'); yield* jusqua(e, 'pied'); son('step_wood', .4, 1.3); yield* jusqua(e, 'cede'); w.run(pendant(.3, k => { for (const s of traits) s.alpha = 1 - .55 * k; })); w.audio.sfx('belief_break', { x, y: MUR, gain: .5 });
-        yield* jusqua(e, 'sol'); son('step_wood', .7, .6); w.burst('dust', { x, y: MUR + 5, z: 1 }, 6); yield* jusqua(e); son('dog_whine', .6); yield .7;
-        // ils s'en vont, le chien devant
-        c.lookAt = undefined; joue(c, 'se_dresse'); yield .3; joue(e, 'se_retourne', 0, -1); yield* jusqua(c); joue(c, 'volte', 0, -1); yield* jusqua(e); joue(e, 'rentre'); w.run((function* () { yield* jusqua(c); yield* file(c, c.x - 40, 'marche', { v: 15, de: .6, a: .6, depart: 6 }); })());
-        yield* pendant(2, k => { e.alpha = c.alpha = Math.min(1, (1 - k) * 1.8); for (const s of traits) s.alpha = .45 * Math.min(1, (1 - k) * 1.8); });
-      } finally { w.extraSprites = w.extraSprites.filter(q => !traits.includes(q)); }
+      // le chien d'abord, à pas comptés. Puis il se met à genoux, il tend la main vers là-haut, où il n'y a plus rien
+      joue(c, 'approche_renifle'); yield* jusqua(e); joue(e, 'pleure_genoux'); w.run((function* () { while (e.anim === 'pleure_genoux') { cadrer(w, x - 20); yield 0; } })()); yield* jusqua(e, 'genoux'); son('step_cloth', .6, .8); yield* jusqua(e, 'pleure'); son('child_sob', 1, 1, [2]); w.run((function* () { yield* jusqua(e, 'mains'); son('child_sob', .8, 1, [3]); yield* jusqua(e, 'encore'); son('child_sob', .85, 1, [1]); })());
+      // le chien vient s'asseoir contre lui, et lui parle à sa façon
+      w.run((function* () {
+        yield .9; yield* file(c, e.x - 29, 'marche', { v: 15, de: .6, a: .6, depart: 6 }); joue(c, 'assied'); yield* jusqua(c); joue(c, 'attend_assis'); son('dog_whine', .6);
+        while (c.alpha > .01) { const t = attache(e, 'tete')!; c.lookAt = { x: t.x, z: t.z }; yield 0; }
+      })());
+      // une larme de temps en temps, qui brille en tombant
+      w.run((function* () { yield .5; for (let n = 0; e.alpha > .9; n++, yield .5 + n * 7 % 5 * .1) { const t = attache(e, 'tete')!; w.burst('larme', { x: t.x + 4, y: MUR + 3, z: t.z - 1 }, 1); } })());
+      yield* jusqua(e, 'encore'); yield 1.5; yield* pendant(2.4, k => { e.alpha = c.alpha = Math.min(1, (1 - k) * 1.5); }); yield .3;
     })());
   },
 };

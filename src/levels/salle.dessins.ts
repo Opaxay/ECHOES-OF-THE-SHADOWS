@@ -36,6 +36,14 @@ export const TRAPPE_OUVERTE: Frame = (() => {
   for (const [cx, cy, dx, dy, n] of [[3, 3, 1, 1, 20], [3, h - 3, 1, -1, 15], [w - 22, 3, -1, 1, 11]] as const) { for (const a of [.1, .6, 1.1, 1.45]) for (let r = 0; r < n * (1.1 - Math.abs(a - .7) * .3); r++) fil(Math.round(cx + dx * Math.cos(a) * r), Math.round(cy + dy * Math.sin(a) * r), .8 - r * .018); for (let r = 4; r < n; r += 4) for (let a = .1; a < 1.45; a += .06) { const q = r - 1.3 * Math.sin(((a - .1) % .48) / .48 * Math.PI); fil(Math.round(cx + dx * Math.cos(a) * q), Math.round(cy + dy * Math.sin(a) * q), .62 - r * .012); } }
   return { surface: s, ax: 0, ay: 0 };
 })();
+/** Les battants lâchés : chacun tourne sur sa charnière, du bord vers le noir, et finit pendu contre la paroi, où on ne le voit plus. */
+export const TOMBE: readonly Frame[] = [10, 24, 40, 56, 70, 81].map(a => {
+  const o = TRAPPE_OUVERTE.surface, { w, h } = o.albedo, s = vide(w, h), c = Math.cos(a * Math.PI / 180), q = Math.sin(a * Math.PI / 180); for (const n of ['albedo', 'geo', 'mat'] as const) s[n].data.set(o[n].data);
+  for (let y = 3; y < h - 2; y++) for (let x = 0; x < w; x++) {
+    const gauche = x < w / 2, u = (gauche ? x : w - 1 - x) / c, v = y - u * q; if (u >= 27 || v < 1) continue; const U = gauche ? Math.floor(u) : w - 1 - Math.floor(u), joint = U % 11 === 0, jonc = u < 3 && u >= 1 || v < 3 || v >= h - 3, anneau = Math.abs(Math.hypot((u - 21) / 1.3, v - h / 2) - 2.6) < .7, noir = 1 - .62 * q * (.35 + .65 * u / 27);
+    met(s, x, y, fois(anneau ? [214, 148, 92] : jonc ? [150, 96, 62] : joint ? [48, 32, 46] : bruit(U * 3 + Math.floor(v / 5)) > .7 ? [80, 52, 62] : [116, 78, 76], noir), (gauche ? .7 : -.7) * q, .9 - .5 * q, 0);
+  } return { surface: s, ax: 0, ay: 0 };
+});
 /** Les battants qui se soulèvent, de un, deux, trois px au milieu : leurs bords remontent, le noir s'ouvre entre eux et dessous. À plat sur la trappe peinte. */
 export const SOULEVE: readonly Frame[] = [1, 2, 3].map(n => {
   const w = 56, h = 36, haut = 4, s = vide(w, h + haut); for (let x = 0; x < w; x++) {

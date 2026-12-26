@@ -221,7 +221,7 @@ class GameRenderer implements Renderer {
     this.nBase = Math.min(MAX_OBJ, s.objects.length); this.nPosed = 0;
     for (let i = 0; i < s.objects.length && this.nPosed < MAX_OBJ; i++) {
       const o = s.objects[i]!, m = this.models.get(o.model); if (!m || !o.castsShadow) continue;
-      const p = this.posed[this.nPosed]!, q = this.nPosed++ * 4; p.set(o, shadowModel(m.model), this.gpu!.vox.tile[m.tile]!, i + 1);
+      const p = this.posed[this.nPosed]!, q = this.nPosed++ * 4; p.set(o, shadowModel(m.model), this.gpu!.vox.tile[m.tile]!, i + 1); p.auSol = !!o.auSol;
       this.contact[q] = p.cx; this.contact[q + 1] = p.cy; this.contact[q + 2] = o.visible ? Math.max(3, p.foot + 2.5) : .01; this.contactLow[q] = p.low;
     }
     let c = 0;
@@ -335,7 +335,7 @@ class GameRenderer implements Renderer {
     let n = 0, m = 0; // seul ce qui est assez proche de cette lumière entre dans les boucles
     for (let k = 0; k < this.nPosed; k++) {
       const v = this.posed[k]!; if ((!sun && Math.hypot(v.cx - x, v.cy - y, v.cz - z) > r + v.rad) || skip?.(k)) continue;
-      const R = this.rows, q = n++ * 4, b = R[5]!; R[0]!.set(v.r0, q); R[1]!.set(v.r1, q); R[2]!.set(v.r2, q); R[3]!.set(v.min, q); R[4]!.set(v.max, q); b[q] = v.cx; b[q + 1] = v.cy; b[q + 2] = v.rad + wide;
+      const R = this.rows, q = n++ * 4, b = R[5]!; R[0]!.set(v.r0, q); R[1]!.set(v.r1, q); R[2]!.set(v.r2, q); R[3]!.set(v.min, q); R[4]!.set(v.max, q); b[q] = v.cx; b[q + 1] = v.cy; b[q + 2] = v.rad + wide; b[q + 3] = v.auSol ? 1 : 0;
     }
     for (const o of occluders) if (m < MAX_OCC) {
       const box = o.kind === 'box', cx = box ? (o.x0 + o.x1) / 2 : o.x, cy = box ? (o.y0 + o.y1) / 2 : o.y, w = box ? (o.x1 - o.x0) / 2 : o.r, h = box ? (o.y1 - o.y0) / 2 : o.r;

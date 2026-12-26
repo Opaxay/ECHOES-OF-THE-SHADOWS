@@ -195,7 +195,7 @@ export const SOLUTION: Record<string, Aide> = {
     if (w.player.hasLantern) { r.walkTo(1000, 236, { seconds: 14 }); r.until(() => w.player.anim === 'lit_dort', 20); } if (!w.player.hasHelmet || w.player.frozen) d.lever(); r.wait(12); if (d.nef() && d.porte() && d.passer()) d.vestiaire(); libre();
   },
   lampes: (r, w, input, libre) => {
-    r.stow(); const coin = () => w.checkpointId === 'coin', lampe = () => { if (!w.flags.lampes_notre) { r.walkTo(386, 340, { near: 6, seconds: 20 }); r.wait(.2); r.tap('lantern'); libre(); } else if (!w.lantern.carried) r.takeLantern(); };
+    r.stow(); const coin = () => w.checkpointId === 'coin', lampe = () => { if (!w.flags.lampes_notre) { r.walkTo(322, 340, { near: 6, seconds: 20 }); r.wait(.2); r.tap('lantern'); libre(); } else if (!w.lantern.carried) r.takeLantern(); };
     if (!coin() && w.flags.souffrant !== 1) { if (w.player.z > 0) { input.injectMove({ x: 0, y: 1 }); r.until(() => w.player.z === 0 || w.player.frozen, 6); input.injectMove({ x: 0, y: 0 }); libre(); } lampe(); r.walkTo(724, 342, { near: 6, seconds: 24 }); r.walkTo(724, 286, { near: 6 }); r.walkTo(842, 236, { near: 6 }); r.press('veil', true); r.until(() => w.flags.souffrant === 1, 40); r.press('veil', false); libre(); }
     if (!coin() && w.flags.souffrant === 1) { r.wait(22); r.walkTo(860, 344, { near: 6, seconds: 16 }); lampe(); r.walkTo(66, 350, { seconds: 24 }); r.until(coin, 10); libre(); }
     if (coin()) { r.wait(2); if (!w.lantern.carried) r.takeLantern(); r.use('flaque'); libre(); }
@@ -223,7 +223,7 @@ export function singe(lieu: string, graine: number, minutes: number, depart?: Sa
   const step = () => {
     input.update(); w.step(); t += 1 / 60; const p = w.player, c = w.camera.pos;
     for (const [n, v] of Object.entries({ x: p.pos.x, y: p.pos.y, z: p.z, cx: c.x, cy: c.y, lx: w.lantern.pos.x, ly: w.lantern.pos.y, lz: w.lantern.pos.z })) if (!Number.isFinite(v)) dis('valeur folle : ' + n);
-    if (w.inSnuff || w.jour.active || p.anim === 'snuffed') pris = true; // pris aussi par les gardiens qu'un lieu mène lui-même
+    if (w.inSnuff || w.jour.active || p.anim === 'snuffed' || (p.anim === 'fall' && p.frozen)) pris = true; // pris aussi par les gardiens qu'un lieu mène lui-même
     gel = p.frozen && !w.inEcho ? gel + 1 / 60 : 0; if (gel > 60 && !fini) { dis('héros gelé plus de 60 s'); gel = -1e6; }
     if (tu) { tuT += 1 / 60; if (tuT > 45 && !p.frozen && !w.inEcho) { dis('silence qui ne finit pas', JSON.stringify(tu)); tuT = -1e6; } }
     if (!p.frozen && !w.camera.focus && !w.inSnuff) { const sx = p.pos.x - c.x, sy = p.pos.y - p.z - c.y; horsVue = sx < 0 || sx > VIEW_W || sy - 20 < 0 || sy > VIEW_H ? horsVue + 1 : 0; if (horsVue === 90) dis('héros hors de l\'image', `${p.pos.x.toFixed(0)},${p.pos.y.toFixed(0)}`); }

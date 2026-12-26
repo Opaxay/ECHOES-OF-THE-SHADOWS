@@ -4,7 +4,7 @@
  * `forme` 1 : la lampe est sur l'appui dans tous les gestes. Sans elle, une lampe du décor peut se poser au même endroit (CONTACT.lampeVieille).
  */
 import type { PuppetPose } from '../core/types';
-import { atelier, borne, lisse, mel, plus, TAU, type Anim } from './pose';
+import { atelier, borne, lisse, mel, plus, TAU, type Anim, type Cle } from './pose';
 import type { Plume } from './plume';
 import { buste, humain } from './humain';
 import { dans, entre, p, REPOS, surTete, va, type Corps, type Gabarit, type P } from './squelette';
@@ -18,7 +18,7 @@ const base: PuppetPose = {
   ...REPOS, by: -1, bx: -6, bust: 9, dos: 20, cou: 18, tete: 6, m1x: 6, m1y: -9, m2x: 7, m2y: -8, a1: 40, a2: 40, o1: 0.1, o2: 0.1, rf: 0.22, ra: 0.9,
   loin: 0, lampe: 0, prise: 0, fl: 1, fume: -1, rid: 0, bord: 0, bouche: 0, cap: 1,
 };
-const { cles } = atelier(base), L = CONTACT.lampeVieille, R = CONTACT.rideau;
+const { cles } = atelier(base), L = CONTACT.lampeVieille, R = CONTACT.rideau, /** s, quand elle s'en va */ PETIT_PAS = 0.66;
 
 // ───────────────────────── JEU ─────────────────────────
 /** les avant-bras croisés sur la pierre, tout le poids dessus */
@@ -41,11 +41,16 @@ const anims: Record<string, Anim> = {
     [2.4, { tete: 4, bust: 10 }], [3.6, { tete: -4, bust: 12, cou: 20 }], [4.9, { tete: -6, bust: 14, bx: -5.6 }], [6, { tete: 2, bust: 11 }], [7, { tete: -2, bust: 9, bx: -6.4, cou: 16, c1: 0, by: 0.4, dos: 14, m1x: 9.6, m1y: 9.6, a1: 26, o1: 0.13, k1: -0.4 }],
   ], { reprise: 1.6, fondu: 0.3, plus: (t, q) => { q.trem = 0.28 * lisse(0.9, 1.3, t); q.rf = 0.4; } }),
   // Une fois, deux fois, et rester là, la lampe à bout de bras, jusqu'à ce que le bras ne puisse plus.
-  leve_lampe_deux: cles(10, false, [
-    [0, { ...accoudee, lampe: 1, prise: 0 }], [0.5, { c1: 1, t1x: L - 1.6, t1y: 4, a1: 90, o1: 0.2, bust: 18, tete: 14 }], [0.62, { prise: 0, t1x: L - 1.6, t1y: 4 }], [0.72, { prise: 1 }], [0.85, { c1: 1, bust: 17, by: -0.6 }], [1.25, { c1: 0, m1x: 11, m1y: 1, k1: 0.8, bust: 6, dos: 12, by: -0.4 }],
-    [1.75, { ...tient, m1x: 12, m1y: 11.4, tete: -10, cou: 6, k1: 0.3 }], [2.05, { m1y: 11 }], [2.5, { m1x: 12, m1y: 2.6, by: -0.4, bust: 4, tete: -4 }], [2.62, { m1x: 12, m1y: 2.6 }], [3.15, { m1x: 11.6, m1y: 12.4, by: 1.2, bust: -1, tete: -12 }],
-    [4.6, { m1x: 12, m1y: 11.6, by: 0.8 }], [7, { m1x: 13, m1y: 8, bust: 3, dos: 13, tete: -9 }], [7.5, { m1x: 12.4, m1y: 10.4, bust: 1, dos: 11, tete: -11 }], [10, { m1x: 13, m1y: 8, bust: 3, dos: 13, tete: -8, prise: 1, by: 0.4 }],
-  ], { reprise: 5, fondu: 0.4, evts: [{ t: 0.66, nom: 'prend' }, { t: 1.65, nom: 'leve' }, { t: 3.05, nom: 'leve' }], plus: (t, q) => { q.trem = 0.5 * lisse(4.4, 7, t); q.rf = 0.5; } }),
+  leve_lampe_deux: cles(10.35, false, [
+    [0, { ...accoudee, lampe: 1, prise: 0 }], [0.4, { bust: 15, tete: 10 }], [0.85, { c1: 1, t1x: L - 1.6, t1y: 4, a1: 90, o1: 0.2, bust: 18, tete: 14 }], [0.97, { prise: 0, t1x: L - 1.6, t1y: 4 }], [1.07, { prise: 1 }], [1.2, { c1: 1, bust: 17, by: -0.6 }], [1.6, { c1: 0, m1x: 11, m1y: 1, k1: 0.8, bust: 6, dos: 12, by: -0.4 }],
+    [2.1, { ...tient, m1x: 12, m1y: 11.4, tete: -10, cou: 6, k1: 0.3 }], [2.4, { m1y: 11 }], [2.85, { m1x: 12, m1y: 2.6, by: -0.4, bust: 4, tete: -4 }], [2.97, { m1x: 12, m1y: 2.6 }], [3.5, { m1x: 11.6, m1y: 12.4, by: 1.2, bust: -1, tete: -12 }],
+    [4.95, { m1x: 12, m1y: 11.6, by: 0.8 }], [7.35, { m1x: 13, m1y: 8, bust: 3, dos: 13, tete: -9 }], [7.85, { m1x: 12.4, m1y: 10.4, bust: 1, dos: 11, tete: -11 }], [10.35, { m1x: 13, m1y: 8, bust: 3, dos: 13, tete: -8, prise: 1, by: 0.4 }],
+  ], { reprise: 5.35, fondu: 0.6, evts: [{ t: 1.01, nom: 'prend' }, { t: 2, nom: 'leve' }, { t: 3.4, nom: 'leve' }], plus: (t, q) => { q.trem = 0.5 * lisse(4.75, 7.35, t); q.rf = 0.5; } }),
+  // Le bras redescend, la main retrouve la pierre avant la lampe ; elle la lâche doigt après doigt, et reprend sa place. À jouer dès qu'elle l'a en main et doit faire autre chose.
+  repose_lampe: cles(3.2, false, [
+    [0, { ...tient, m1x: 12.6, m1y: 9, bust: 3, dos: 13, tete: -8, prise: 1 }], [0.55, { c1: 0, m1x: 12, m1y: 1, k1: 0.8, bust: 7, dos: 13, tete: 4, cou: 12, by: -0.2 }], [0.95, { c1: 1, t1x: L - 1.2, t1y: 1.6, a1: 80, k1: 1, bust: 18, dos: 19, tete: 15, by: -0.6, bx: -6 }], [1.12, { prise: 1, t1x: L - 1.2, t1y: 0 }, 'choc'], [1.2, { prise: 0, o1: 0.1 }],
+    [1.6, { o1: 0.34, t1x: L - 1.6, t1y: 2.6 }], [2.1, { t1x: L - 3.4, t1y: 2, a1: 84, bust: 15, tete: 10 }], [3.2, { ...songeuse, lampe: 1, prise: 0 }],
+  ], { fondu: 0.35, evts: [{ t: 1.12, nom: 'pose' }] }),
   // On touche à sa lampe : les deux mains autour, elle la garde contre elle. Puis elle regarde là-bas, comme pour dire à qui elle est.
   garde_lampe: cles(5.4, false, [
     [0, accoudee], [0.12, { ep: 1.4, tete: -2 }, 'choc'], [0.6, { c1: 1, c2: 1, t1x: L + 2.6, t1y: 6.6, a1: -14, o1: 0.36, t2x: L - 3, t2y: 4, a2: 60, o2: 0.24, bust: 22, dos: 21, by: -1.4, bx: -5.6, cou: 17, tete: 14, ep: 0.6 }], [1.9, { tete: 17, bust: 23 }],
@@ -77,10 +82,11 @@ const anims: Record<string, Anim> = {
     [0, { ...droite }], [0.35, { by: -0.6, bust: 4, m1x: 5, m1y: -3, m2x: 6, m2y: -2, k1: 1, k2: 1, c2: 0 }], [1.05, { by: 0.6, bx: -2.6, bust: 20, dos: 8, cou: 6, tete: -10, m1x: 15.6, m1y: 1.6, m2x: 15, m2y: 5.6, a1: -8, a2: -14, o1: 0.8, o2: 0.8, k1: 0.5, k2: 0.5 }, 'choc'],
     [2, { bust: 23, bx: -1.6, m1x: 16.4, m1y: 2.4 }], [2.7, { bust: 21, m1x: 15.4, m1y: 0.8, m2x: 15.6, m2y: 6 }], [3.5, { bust: 23.6, m1x: 16.6, m1y: 2.6, m2x: 15.2, m2y: 5 }], [4.4, { bust: 22, bx: -1.8, m1x: 16, m1y: 1.8, m2x: 15, m2y: 5.6 }],
   ], { reprise: 1.4, fondu: 0.2, plus: (t, q) => { q.trem = 0.55 * lisse(0.9, 1.6, t); q.rf = 0.6; } }),
-  // Elle se retourne une fois. Puis la pièce la prend, un petit pas après l'autre.
-  s_en_va: cles(6.6, false, [
-    [0, { ...accoudee }], [0.8, { ...droite, bust: 5, dos: 18, tete: 14, cou: 18, c1: 0 }], [1.2, { cap: 1 }], [1.8, { cap: -1, loin: 0.1 }], [2.3, { tf: 1, tete: 12 }], [2.75, { tf: -1, tete: 4, loin: 0.14 }], [3.5, { tf: -1, tete: 6, loin: 0.16 }], [3.9, { tf: 1, tete: 16 }], [4.5, { loin: 0.36 }], [5.2, { loin: 0.6 }], [5.9, { loin: 0.84 }], [6.6, { loin: 1, tete: 18, cap: -1 }],
-  ], { evts: [{ t: 6.5, nom: 'partie' }], plus: (t, q) => { plus(q, 'by', 0.7 * Math.abs(Math.sin((t - 3.6) * 4.4)) * lisse(3.7, 3.9, t)); } }),
+  // Elle se détourne, regarde une dernière fois par-dessus son épaule. Puis la pièce la prend, un petit pas après l'autre : plus petite, et elle penche du côté du pied qui porte. Le lieu la fait pâlir.
+  s_en_va: cles(6.8, false, [
+    [0, { ...accoudee }], [0.8, { ...droite, bust: 5, dos: 18, tete: 14, cou: 18, c1: 0 }], [1.2, { cap: 1 }], [1.7, { cap: -1, loin: 0 }], [2.6, { tf: 1, tete: 12, loin: 0.08, c2: 0 }], [3.05, { tf: -1, tete: 4 }], [3.6, { tf: -1, tete: 6 }], [4, { tf: 1, tete: 16, loin: 0.1 }],
+    ...[0.32, 0.56, 0.79, 1].map((loin, k): Cle => [4.5 + k * PETIT_PAS, { loin }]), ...[0.13, 0.36, 0.6, 0.83].map((loin, k): Cle => [4.14 + k * PETIT_PAS, { loin }]), [6.8, { tete: 18, cap: -1, loin: 1 }],
+  ], { evts: [{ t: 6.7, nom: 'partie' }], plus: (t, q) => { const k = lisse(3.9, 4.3, t), a = (t - 4) * Math.PI / PETIT_PAS; plus(q, 'bx', 1.3 * k * Math.sin(a)); plus(q, 'bust', 3.4 * k * Math.sin(a)); plus(q, 'by', 0.9 * k * Math.abs(Math.sin(a))); } }),
 };
 
 // ───────────────────────── COUPE ─────────────────────────
@@ -126,10 +132,10 @@ export const vieille = humain({
   liens: {
     chale: { n: 2, l: 4.6, a: -170, suit: 0.5, hz: 1.9, z: 0.4, poids: 0.4 }, chignon: { n: 1, l: 4.8, a: 0, suit: 1, hz: 3, z: 0.4 }, meche: { n: 3, l: 1.6, a: 0, suit: 0.3, hz: 2, z: 0.3, poids: 0.3 },
   },
-  // le bas du corps n'existe pas : elle s'éloigne en s'enfonçant derrière l'appui, comme on voit d'en bas quelqu'un quitter sa fenêtre
-  preparer(q) { q.by = q.by! - 30 * q.loin!; q.f1x = q.f2x = q.bx!; q.f1y = q.f2y = q.by! - 20; },
+  // le bas du corps n'existe pas : qui s'éloigne de sa fenêtre, vu d'en bas, rapetisse, et l'appui en mange un peu plus
+  preparer(q) { q.ech = 1 - 0.34 * q.loin!; q.by = q.by! - 9 * q.loin!; q.f1x = q.f2x = q.bx!; q.f1y = q.f2y = q.by! - 20; },
   attaches: c => ({ chale: { o: dans(c.nuque, c.aBuste, -4.8, -4.6, c.tb), parent: c.aBuste }, chignon: { o: dans(c.crane, c.hoche, -1.6, 0.6), parent: c.hoche, a: -72 }, meche: { o: dans(c.crane, c.hoche, -2.6, -1.4), parent: c.hoche, a: -160 } }),
-  volte: { tete: ['chignon', 'meche'], crane: 3.9 },
+  volte: { tete: ['chignon', 'meche'], crane: 3.9, duree: 0.95 },
   oeil: (c, i) => i.q.loin! < 0.4 && i.q.rid! < 0.8 ? [dans(c.crane, c.aTete, 2.1, 0.7, c.tf)] : [],
   flamme: (c, i) => { const o = pied(c, i); return o && i.q.fl! > 0.05 ? { o: va(o, p(0, 5)), v: i.q.fl! } : null; },
   dessiner,

@@ -38,8 +38,9 @@ interface Brain {
 export class Watchers {
   private brains = new Map<Watcher, Brain>(); private noises: { at: Vec2; r: number }[] = []; private nav: Nav | null = null; private navKey = '';
   tension = 0; private breath = 1;
+  /** l'un d'eux a repéré le héros et court vers lui */ chasse = false; private repit = 0; /** 0..1 : l'image perd ses couleurs tant qu'il court, et les retrouve lentement */ pale = 0;
   constructor(private w: GameWorld) {}
-  clear() { this.brains.clear(); this.noises = []; this.nav = null; this.tension = 0; }
+  clear() { this.brains.clear(); this.noises = []; this.nav = null; this.tension = this.pale = this.repit = 0; this.chasse = false; }
   hear(at: Vec2, r: number) { this.noises.push({ at: { ...at }, r }); }
   prevOf(v: Watcher) { return this.brains.get(v)?.prev ?? v.pos; }
   look(v: Watcher): Look { return this.brain(v).body.look(); }
@@ -68,7 +69,7 @@ export class Watchers {
   private cri = 0;
   update(dt: number) {
     this.cri -= dt;
-    const w = this.w; if (w.covered > 0) this.noises.length = 0; let tense = 0, near: Vec2 | null = null, gap = Infinity;
+    const w = this.w; if (w.covered > 0) this.noises.length = 0; let tense = 0, near: Vec2 | null = null, gap = Infinity, chasse = false;
     // le souvenir étouffe le présent : le géant y marche comme dans l'eau
     const slow = dt * (1 - .75 * w.echoAmount);
     for (const v of [...w.watchers]) {
@@ -80,10 +81,14 @@ export class Watchers {
       // pendant l'arrêt sur image il garde son geste : c'est `shift` qui le bouge
       const wet = w.overVoid(v.pos.x, v.pos.y); if (!w.snuffing.freeze && w.inSnuff === pris) for (const foot of b.body.update(slow, wet, b.gaze)) if (v.state !== 'script' && !w.inSnuff) this.footfall(v, wet, foot);
       const d = dist(v.pos, w.player.pos), calm = still(v); if (v.state !== 'dort' && !calm && d < gap) { gap = d; near = v.pos; }
-      const base = { dort: .04, ronde: .3, retour: .32, ecoute: .55, cherche: .7, eteint: .6, charge: 1, script: .3 }[calm ? 'dort' : v.state];
-      tense = Math.max(tense, base * clamp(1.35 - d / 300, v.state === 'charge' ? .8 : 0, 1));
+      const court = !calm && (v.state === 'charge' || (v.state === 'cherche' && b.rush && !b.searching)); chasse ||= court;
+      const base = court ? 1 : { dort: .04, ronde: .3, retour: .32, ecoute: .55, cherche: .7, eteint: .6, charge: 1, script: .3 }[calm ? 'dort' : v.state];
+      tense = Math.max(tense, base * clamp(1.35 - d / 300, court ? .85 : 0, 1));
     }
     this.noises.length = 0; this.breathe(dt);
+    // repéré : un cri glace le sang, et les couleurs s'en vont le temps de la course
+    chasse &&= !w.inSnuff && !w.inEcho; this.repit -= dt; if (chasse && !this.chasse && this.repit <= 0) { this.repit = 6; w.sfx('repere'); w.input.rumble(.35, .5, 260); } this.chasse = chasse;
+    this.pale = damp(this.pale, chasse ? 1 : 0, chasse ? 5 : w.inSnuff ? 6 : .9, dt);
     this.tension = damp(this.tension, w.inSnuff ? 0 : tense, tense > this.tension ? 3.5 : .9, dt); w.audio.tension(this.tension, near);
   }
 
@@ -128,7 +133,7 @@ export class Watchers {
         if (noise) { b.aim = { kind: 'noise', at: { ...noise }, id: '' }; if (b.searching) { b.searching = false; b.t = 0; } b.repath = 0; }
         else if (heat && (b.searching || b.aim?.kind !== 'noise')) { b.aim = { kind: 'light', at: heat.at, id: heat.id }; b.searching = false; }
         const aim = b.aim; if (!aim) return this.home(v, b);
-        if (aim.kind === 'light' && heat?.carried && heat.id === aim.id && dist(v.pos, aim.at) < Math.max(80, v.heat * .5)) { this.set(v, b, 'charge'); w.sfx('watcher_alert', v.pos); w.shakeAt(1.5, .3, v.pos); return; }
+        if (aim.kind === 'light' && heat?.carried && heat.id === aim.id && dist(v.pos, aim.at) < Math.max(80, v.heat * .5)) { this.set(v, b, 'charge'); w.shakeAt(1.5, .3, v.pos); return; }
         // il regarde d'un côté, puis de l'autre, puis vers son chemin ; et il se redresse avant de le prendre
         if (b.searching) { const n = Math.floor(b.t / .85); this.stand(v, b, dt, b.t > K.search - K.las ? 'idle' : 'search'); if (n !== Math.floor((b.t - dt) / .85) && n < 4) b.body.face(huitieme((n === 3 ? this.chemin(v) : null) ?? b.sweep + (n % 2 ? .9 : -.9)), .5); if (b.t > K.search) this.home(v, b); return; }
         // un feu posé : il vient l'éteindre, d'assez près et du bon côté pour que la cloche tombe exactement dessus

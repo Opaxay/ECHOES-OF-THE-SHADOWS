@@ -46,18 +46,18 @@ const anims: Record<string, Anim> = {
   ], { reprise: 0.9, fondu: 0.16, plus: (t, q) => { q.trem = 0.7 * lisse(0.3, 0.8, t); q.rf = 0.75; q.ra = 1.5; } }),
   // Le buste d'abord, les mains au corps. Puis il tourne le dos et s'en va, au pas, vers le fond de la pièce.
   se_retire: cles(2.4, false, [
-    [0, { loin: 0 }], [0.08, { pitch: -0.3, ty: 0.7, py: 1.2, gw: 0, dw: 0 }], [0.3, { py: 2.4, loin: 0.1, gw: 1, dw: 1, gx: -3.4, gy: -4, dx: 3.4, dy: -4, pitch: -0.1 }, 'choc'], [0.58, { loin: 0.13, py: 1, px: 0, pen: 0 }],
-    [0.6, { at: 0, yaw: 0 }], [0.72, { ab: 0, yaw: 0.7 }], [1.02, { at: 150, yaw: 0.2 }], [1.16, { at: 180, yaw: 0, ab: 150 }], [1.3, { ab: 180, gx: -2, dx: 2, gy: -12, dy: -12, ty: 0, pitch: 0.1 }], [0.76, { loin: 0.15 }, 'lin'], [2.4, { loin: 1 }],
+    [0, { loin: 0 }], [0.08, { pitch: -0.3, ty: 0.7, py: 1.2, gw: 0, dw: 0 }], [0.3, { py: 2.4, loin: 0.1, gw: 1, dw: 1, gx: -0.8, gy: -14, dx: 0.8, dy: -14, pitch: -0.1 }, 'choc'], [0.58, { loin: 0.13, py: 1, px: 0, pen: 0 }],
+    [0.6, { at: 0, yaw: 0 }], [0.72, { ab: 0, yaw: 0.7 }], [1.02, { at: 150, yaw: 0.2 }], [1.16, { at: 180, yaw: 0, ab: 150 }], [1.3, { ab: 180, gx: -1, dx: 1, gy: -14.4, dy: -14.4, ty: 0, pitch: 0.1 }], [0.76, { loin: 0.15 }, 'lin'], [2.4, { loin: 1 }],
     [0.9, { px: -1.1, pen: -2.4, py: 0 }], [1.07, { py: 1.6 }], [1.24, { px: 1.1, pen: 2.4, py: 0 }], [1.41, { py: 1.6 }], [1.58, { px: -1.1, pen: -2.2, py: 0 }], [1.75, { py: 1.6 }], [1.92, { px: 1.1, pen: 2.2, py: 0 }], [2.09, { py: 1.6 }], [2.26, { px: -1, pen: -2, py: 0 }],
   ], { fondu: 0.2, evts: [{ t: 2.3, nom: 'parti' }] }),
   // Il revient du fond, s'arrête à mi-chemin, vérifie des deux côtés. Alors seulement il reprend sa place.
   revient: cles(2.8, false, [
-    [0, { loin: 1, gw: 1, dw: 1, gx: -2, dx: 2, gy: -12, dy: -12, px: -1, pen: -2, py: 0 }, 'lin'], [0.17, { py: 1.4 }], [0.34, { px: 1, pen: 2, py: 0 }], [0.51, { py: 1.4 }], [0.68, { px: -1, pen: -1.6, py: 0 }], [0.85, { py: 1 }], [1, { px: 0, pen: 0, py: 0, loin: 0.4 }],
+    [0, { loin: 1, gw: 1, dw: 1, gx: -1, dx: 1, gy: -14.4, dy: -14.4, px: -1, pen: -2, py: 0 }, 'lin'], [0.17, { py: 1.4 }], [0.34, { px: 1, pen: 2, py: 0 }], [0.51, { py: 1.4 }], [0.68, { px: -1, pen: -1.6, py: 0 }], [0.85, { py: 1 }], [1, { px: 0, pen: 0, py: 0, loin: 0.4 }],
     [0.9, { yaw: 0 }], [1.14, { yaw: 0.8, px: 0.8 }], [1.4, { yaw: 0.76 }], [1.6, { yaw: -0.6, loin: 0.38, px: -0.4 }], [1.72, { py: 0 }], [1.88, { py: 1.4, pen: 1.8 }], [2.04, { py: 0, px: 0.9 }], [2.16, { loin: 0.04, py: 1.8 }], [2.1, { gw: 1, dw: 1, yaw: -0.4 }], [2.36, { loin: 0 }], [2.8, { gw: 0, dw: 0, py: 0, px: 0, pen: 0, yaw: 0 }],
   ], { fondu: 0.35 }),
   // Le salut de la rue. Il se penche, la prend derrière l'appui déjà allumée ; elle monte, redescend, remonte. Puis il la repose où il l'a prise.
   leve_lampe: cles(4.4, false, [
-    [0, { lampe: 0, lv: -0.45, lx: 6 }], [0.3, { py: -1.8, pen: 4, px: 1.4, yaw: 0.5, pitch: 0.7 }], [0.36, { lampe: 1 }], [0.46, { lv: -0.45, lx: 6 }], [0.98, { lv: 0.96, lx: 8, py: 2, pen: -3, px: -2.4, yaw: 0.1, pitch: -0.15 }], [1.2, { lv: 0.92 }], [1.62, { lv: 0.42, py: 0.8 }], [1.74, { lv: 0.42, lx: 7.6 }], [2.18, { lv: 1, py: 2.4, pen: -3.4, px: -2.6 }], [2.9, { lv: 0.93, lx: 8, py: 2, pitch: -0.1 }],
+    [0, { lampe: 0, lv: -0.45, lx: 6 }], [0.3, { py: -1.8, pen: 4, px: 1.4, yaw: 0.5, pitch: 0.7 }], [0.4, { lampe: 1 }], [0.46, { lv: -0.45, lx: 6 }], [0.98, { lv: 0.82, lx: 8, py: 2, pen: -3, px: -2.4, yaw: 0.1, pitch: -0.15 }], [1.2, { lv: 0.78 }], [1.62, { lv: 0.3, py: 0.8 }], [1.74, { lv: 0.3, lx: 7.6 }], [2.18, { lv: 0.86, py: 2.4, pen: -3.4, px: -2.6 }], [2.9, { lv: 0.8, lx: 8, py: 2, pitch: -0.1 }],
     [3.5, { lv: -0.3, lx: 6, pen: 3.4, px: 1.2, py: -1.6, yaw: 0.5, pitch: 0.7 }], [3.64, { lv: -0.45, lampe: 1 }], [3.9, { lampe: 0, pen: 3 }], [4.3, { py: 0, pen: 0, px: 0, yaw: 0, pitch: 0.12 }],
   ], { fondu: 0.3, evts: [{ t: 0.8, nom: 'leve' }, { t: 2, nom: 'leve' }, { t: 3.6, nom: 'pose' }] }),
   // Rien ne bouge, que le souffle, et une hanche qui se lasse.
@@ -197,7 +197,7 @@ export const voisin: Personnage<Voisin> = {
     // tant qu'il tient l'anse, le panier est au bout de ses doigts ; lâché, il reste là, même quand le geste est fini
     const anse = entre(p(q.ox!, q.oy!), d.m, q.pris!); anse.v = Math.max(anse.v, ANSE); if (q.pris! > 0.5) i.laisse = undefined; else if (q.panier! > 0.9) i.laisse = p(q.ox!, ANSE);
     c.panier!.suivre(anse, 0, dt, du, dv); c.battant!.suivre(dans(d.m, q.ca!, 0, -1.6), q.ca!, dt, du, dv);
-    return { gens, sol, cache: loin > 0.985, bords: [bord(-1), bord(1)], vu, q, t, t2, eg, ed, cg: g.c, cd: d.c, mg: g.m, md: d.m, ag: g.a, ad: d.a, nuque, bas, pan: c.pan!.pts, lampe: q.lampe! > 0.5 ? va(d.m, p(0, 1)) : null, feu: q.fl! * (debout ? lisse(0, 0.4, q.lv!) : 1), yeux: q.yeux!, loin, plie, anse, battant: c.battant!.pts };
+    return { gens, sol, cache: loin > 0.985, bords: [bord(-1), bord(1)], vu, q, t, t2, eg, ed, cg: g.c, cd: d.c, mg: g.m, md: d.m, ag: g.a, ad: d.a, nuque, bas, pan: c.pan!.pts, lampe: q.lampe! > 0.96 ? va(d.m, p(0, 1)) : null, feu: q.fl! * (debout ? lisse(0, 0.4, q.lv!) : 1), yeux: q.yeux!, loin, plie, anse, battant: c.battant!.pts };
   },
   tete: s => s.t.o,
   oeil: s => s.loin > 0.7 || s.yeux > 0.4 || Math.cos(s.q.at! * RAD) < 0.2 ? [] : [...regards(s.t), ...(s.t2 ? regards(s.t2) : [])], // les mains sur les yeux les éteignent

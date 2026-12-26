@@ -5,7 +5,7 @@
 import type { DrawSprite, Light, MusicId, SfxId, Vec2 } from '../core/types';
 import type { Level, Script, Watcher, World } from './api';
 import { aPortee, Bloque } from './bloque';
-import { Cape, CAPE } from './cape';
+import { Cape, CAPE, emporter } from './cape';
 import { CHAINE, chaine, chargerPieces, enMains, gravure, tinte, type Pieces } from './dortoir.dessins';
 import { Dormeurs, HEURE } from './dortoir.dormeurs';
 import { voeu } from './dortoir.echos';
@@ -81,15 +81,8 @@ export default function dortoir(): Level {
   }
 
   // ───── être pris ─────
-  /** Une main immense. Rien de brutal : il se penche, il écoute, il emporte. En entier une fois ; ensuite on sait ce que c'est (`vite`). */
-  function* saisir(v: Watcher, vite = false): Script {
-    const p = w.player, cote = p.pos.x < v.pos.x ? 1 : -1; occupe = p.frozen = true; p.vel.x = p.vel.y = 0; p.helmet = false; retour?.(); retour = null;
-    v.state = 'script'; const de = { ...v.pos }, but = { x: p.pos.x + cote * BRAS, y: p.pos.y + 2 }, d = loin(de, but); v.cap = cote === 1 ? Math.PI : 0; v.anim = 'walk'; p.facing = cote === 1 ? 'e' : 'w';
-    if (d > 4) { son('watcher_step', but, .8); yield* pendant(Math.max(.25, d / 80), k => { v.pos.x = de.x + (but.x - de.x) * k; v.pos.y = de.y + (but.y - de.y) * k; }); }
-    v.anim = 'penche_ecoute'; v.animTime = vite ? 1.1 : 0; son('breath_giant', v.pos); yield vite ? .45 : 1.55;
-    p.anim = 'snuffed'; p.animSpeed = .5; son('cape', p.pos, 1); const x = p.pos.x, leve = w.run(pendant(vite ? .7 : 1.3, k => { const u = k * k * (3 - 2 * k); p.z = 30 * u; p.pos.x = x + cote * 20 * u; })); yield vite ? .2 : .5; w.run(w.fade(1, vite ? .4 : .7)); yield vite ? .5 : .95; leve(); w.camera.focus = null;
-    for (let i = 0; i < (vite ? 1 : 3); i++) { w.audio.sfx('watcher_step', { gain: .55 - i * .12, rate: .9 }); yield vite ? .3 : .52; }
-  }
+  /** En entier une fois ; ensuite on sait ce que c'est (`vite`). */
+  function* saisir(v: Watcher, vite = false): Script { const p = w.player; occupe = p.frozen = true; p.helmet = false; retour?.(); retour = null; yield* emporter(w, v, vite); w.camera.focus = null; }
   function* capture(v: Watcher): Script {
     yield* saisir(v, reprises++ > 0);
     // au vestiaire, il nous repose là où l'on est entré : on recommence la salle, pas le chemin
@@ -167,7 +160,8 @@ export default function dortoir(): Level {
   function* ramasser(): Script {
     const p = w.player; occupe = p.frozen = true; p.vel.x = p.vel.y = 0; const est = p.pos.x < PIED.x; p.facing = est ? 'e' : 'w'; yield* aPortee(w, PIED.x + (est ? -11 : 11), PIED.y - 2, 'pick', .35); son('item_take', PIED);
     // elle monte avec sa main
-    const o = w.objects.find(q => q.uid === cloche), dx = (p.pos.x - PIED.x) * .3; yield* pendant(.35, k => { if (o) o.pos = { x: PIED.x + dx * k, y: PIED.y, z: 12 * k * k }; }); prendreCloche(); yield* presenter(); p.frozen = occupe = false; w.checkpoint('casque');
+    const o = w.objects.find(q => q.uid === cloche), dx = (p.pos.x - PIED.x) * .3; yield* pendant(.35, k => { if (o) o.pos = { x: PIED.x + dx * k, y: PIED.y, z: 12 * k * k }; });
+    p.facing = 's'; p.anim = 'helm_on'; yield 0; /* un pas : la vraie ne part que quand son geste la peint */ prendreCloche(); yield* presenter(); p.frozen = occupe = false; w.checkpoint('casque');
   }
 
   // ───── la nef ─────

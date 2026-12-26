@@ -123,7 +123,7 @@ export function buildScene(w: GameWorld, a: number): Scene {
   if (!w.inSnuff && !w.inEcho && !p.frozen && !under) for (const brut of w.objects) { if (!w.pickable(brut) || passe.descend(brut.uid)) continue; const o = passe.vu(brut, brut.uid), d = Math.hypot(o.pos.x - p.pos.x, o.pos.y - p.pos.y), f = d < 92 && (w.hand.target?.kind !== 'object' || w.hand.target.uid !== o.uid) ? vox(o) : null; if (f) sprites.push({ frame: rim(f), x: o.pos.x, y: o.pos.y, z: o.pos.z + (w.lifts.get(o.uid) ?? 0), alpha: clamp((92 - d) / 40, 0, 1) * (.3 + .06 * Math.sin(w.time * 2.2 + o.uid)) }); }
   // ── cible ──
   const t = w.hand.target;
-  if (t && !w.inSnuff && !under) {
+  if (t && !w.inSnuff && !w.inEcho && !under) {
     const o = t.kind === 'object' ? w.object(t.uid) : t.kind === 'lamp' ? w.lampes.get(t.id)?.prop : t.kind === 'brazier' ? w.objects.find(q => { const b = w.braziers.find(k => k.id === t.id); return b && q.model === (b.model ?? 'brasero') && q.pos.x === b.pos.x && q.pos.y === b.pos.y; }) : null;
     const q = o && !passe.descend(o.uid) ? passe.vu(o, o.uid) : null, f = q && vox(q); if (q && f) sprites.push({ frame: rim(f), x: q.pos.x, y: q.pos.y, z: q.pos.z + (w.lifts.get(q.uid) ?? 0), alpha: .8 + .2 * Math.sin(w.time * 5) });
     if (t.kind === 'lantern' && c) { const f = clipFrame(c.hero, w.lantern.lit ? 'lantern_lit' : 'lantern_out', null, w.time); if (f) sprites.push({ frame: rim(f), ...w.lantern.pos, alpha: .8 }); }
@@ -138,8 +138,9 @@ export function buildScene(w: GameWorld, a: number): Scene {
 
   // ── personnages ──
   if (c) {
-    if (p.visible) { const eclat = w.room.clarte ?? 1, tint: RGB | undefined = eclat !== 1 ? [eclat, eclat, eclat] : undefined, stride = h.clip.startsWith('run') && c.hero.leg_run_0 ? 'leg_run_' : 'leg_'; for (const l of h.legs) { const f = clipFrame(c.hero, `${stride}${l.heading}`, l.cycle, 0); if (f) sprites.push({ frame: f, ...l.at, z, flipX: l.flip, mute: true, tint, ...w.jour.paleur }); } const { clip: vue, frame: im } = h.image, clip = c.hero[vue], n = clip?.frames.length ?? 0, fr = clip?.frames[Math.max(0, Math.min(n - 1, im))]; if (fr) sprites.push({ frame: p.hasLantern && w.lantern.carried && !w.lantern.lit && !w.inSnuff && w.lamp.power < .1 ? morte(fr) : fr, x: on.x, y: on.y, z, through: w.room.clarte === undefined ? true : .8, mute: true, tint, ...w.jour.paleur });
-      const pend = fr && (w.bare || !w.inHand) && !p.helmet && !w.casque.worn && (p.hasHelmet || w.room.ceinture) ? ceinture(h.cote, vue, fr, /^(walk|run)/.test(vue) ? im / n : 0, on.x, on.y, z) : null; if (pend) sprites.push({ ...pend, tint }); }
+    const av = Math.round(h.devant);
+    if (p.visible) { const eclat = w.room.clarte ?? 1, tint: RGB | undefined = eclat !== 1 ? [eclat, eclat, eclat] : undefined, stride = h.image.clip.startsWith('run') && c.hero.leg_run_0 ? 'leg_run_' : 'leg_'; for (const l of h.legs) { const f = clipFrame(c.hero, `${stride}${l.heading}`, l.cycle, 0); if (f) sprites.push({ frame: f, x: l.at.x, y: l.at.y + av, z: z + av, flipX: l.flip, mute: true, tint, ...w.jour.paleur }); } const { clip: vue, frame: im } = h.image, clip = c.hero[vue], n = clip?.frames.length ?? 0, fr = clip?.frames[Math.max(0, Math.min(n - 1, im))]; if (fr) sprites.push({ frame: p.hasLantern && w.lantern.carried && !w.lantern.lit && !w.inSnuff && w.lamp.power < .1 ? morte(fr) : fr, x: on.x, y: on.y + av, z: z + av, through: w.room.clarte === undefined ? true : .8, mute: true, tint, ...w.jour.paleur });
+      const pend = fr && (w.bare || !w.inHand) && !p.helmet && !w.casque.worn && (p.hasHelmet || w.room.ceinture) ? ceinture(h.cote, vue, fr, /^(walk|run)/.test(vue) ? im / n : 0, on.x, on.y + av, z + av) : null; if (pend) sprites.push({ ...pend, tint }); }
     const l = w.lantern; if ((h.taking && !h.gesture?.lampe) || (!l.carried && !h.letting)) { const f = clipFrame(c.hero, l.lit ? 'lantern_lit' : 'lantern_out', null, w.time); if (f) sprites.push({ frame: f, ...l.pos }); }
     // une lanterne que personne ne tient : la nôtre, un peu passée
     for (const q of w.rondes) { const f = q.power > .02 ? clipFrame(c.hero, 'lantern_lit', null, w.time) : null; if (f) sprites.push({ frame: f, ...mix2(q.prevShown, q.shown, a), z: lerp(q.prevShown.z, q.shown.z, a) - 10, alpha: q.power * .9, tint: [.95, .9, .82], mute: true }); }
@@ -165,7 +166,9 @@ export function buildScene(w: GameWorld, a: number): Scene {
 
   const lit = w.ambience, day = w.semis.day, am = day < 1 ? { ...lit, sunColor: lit.sunColor.map(c => c * day) as RGB, shafts: lit.shafts.map(s => ({ ...s, strength: s.strength * day })) } : lit, k = 1 - dark, dim = (c3: RGB): RGB => [c3[0] * k, c3[1] * k, c3[2] * k];
   const ambience = dark ? { ...am, ambient: dim(am.ambient), ambientGround: dim(am.ambientGround), sunColor: dim(am.sunColor), fog: dim(am.fog), shafts: am.shafts.map(s => ({ ...s, strength: s.strength * k })) } : am;
-  const post = { ...w.post, fade: Math.max(w.post.fade, w.heroFade), shake: w.post.shake + w.camera.shakePower, jolt: w.camera.jolt };
+  // traqué, le monde pâlit et se resserre ; seul son souffle bat encore dans l'image
+  const pale = w.watcherAI.pale, bat = pale * .05 * Math.sin(w.time * 7.4);
+  const post = { ...w.post, fade: Math.max(w.post.fade, w.heroFade), shake: w.post.shake + w.camera.shakePower, jolt: w.camera.jolt, desat: Math.max(w.post.desat, pale * .54 + bat), vignette: w.post.vignette + pale * .3 + bat };
   // seize blocs au plus : les géants éveillés, puis ceux dont l'ombre compte (choix.ts)
   const giants = c && !dark ? w.watchers.filter(v => !still(v) && v.pos.x > cam.x - 60 && v.pos.x < cam.x + VIEW_W + 60 && v.pos.y > cam.y - 60 && v.pos.y < cam.y + VIEW_H + 90).slice(0, 3).flatMap(v => giant(v, mix2(w.watcherAI.prevOf(v), v.pos, a), w.watcherAI.look(v).cap)) : [];
   const occluders = [...w.choix.blocks(w.choix.max - giants.length), ...giants];

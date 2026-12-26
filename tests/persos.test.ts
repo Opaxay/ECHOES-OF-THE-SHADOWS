@@ -12,7 +12,7 @@ const alone = (o: Partial<Watcher>) => { const { world: w, robot: r } = play({ c
 
 describe('la petite cloche', () => {
   it('chaque calque a son image nue, au même nombre d\'images', () => {
-    const nu = json('hero').clips, over = Object.values(json('hero2').clips).filter(c => c.over); expect(over.length).toBeGreaterThan(50);
+    const nu = { ...json('hero').clips, ...json('hero2').clips }, over = Object.values(json('hero2').clips).filter(c => c.over); expect(over.length).toBeGreaterThan(50);
     for (const c of over) { expect(nu[c.over!]?.frames.length, c.over).toBe(c.frames.length); expect(nu[c.over!]!.fps).toBe(c.fps); }
   });
 });

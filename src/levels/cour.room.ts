@@ -5,6 +5,7 @@
  * tout le soleil de la cour passe par cette brèche, et un seul drap la bouche.
  */
 import type { BackLayer, RoomDef, Screen, Vec2, Vec3 } from '../core/types';
+import { PIECES } from '../puppets/barricade';
 
 export const PLAN = {
   w: 840, h: 310,
@@ -44,9 +45,7 @@ export const PLAN = {
 } as const;
 const P = PLAN;
 /** La barricade, pièce par pièce (x, largeur, hauteur) : deux portes, une chaise, une perche. Au soleil, ce sont ces découpes qu'on voit sur le drap. */
-export const BARRICADE: readonly { x0: number; x1: number; z0: number; z1: number }[] = [
-  { x0: 534, x1: 551, z0: 0, z1: 78 }, { x0: 553, x1: 570, z0: 0, z1: 63 }, { x0: 574, x1: 577, z0: 0, z1: 47 }, { x0: 584, x1: 587, z0: 0, z1: 24 }, { x0: 574, x1: 587, z0: 21, z1: 25 }, { x0: 574, x1: 587, z0: 38, z1: 41 }, { x0: 592, x1: 594, z0: 0, z1: 80 },
-];
+export const BARRICADE: readonly { x0: number; x1: number; z0: number; z1: number }[] = PIECES.map(b => ({ ...b, x0: b.x0 + P.panneaux.x0, x1: b.x1 + P.panneaux.x0 }));
 export type Fenetre = { id: string; mur: 'aile_ouest' | 'nord_ouest' | 'nord_est' | 'aile_est'; x0: number; x1: number; z0: number; z1: number };
 /** Onze fenêtres d'or ; la douzième est celle de la loge. */
 export const FENETRES: readonly Fenetre[] = [

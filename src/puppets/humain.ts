@@ -25,7 +25,7 @@ export interface DefHumain {
   viser?(q: PuppetPose, cible: P, k: number): void;
   points?: Personnage<Corps>['points'];
   /** ce qui, en plus du corps, change de côté dans un demi-tour ; `tete` : ce qui pend de la tête, et tourne avec elle (`surTete`) */
-  volte?: { cotes?: readonly string[]; tete?: readonly string[]; /** rayon du crâne vu de face : une tête qui se retourne ne devient pas une lame */ crane?: number } | Volte;
+  volte?: { cotes?: readonly string[]; tete?: readonly string[]; /** rayon du crâne vu de face : une tête qui se retourne ne devient pas une lame */ crane?: number; /** s ; défaut selon la taille */ duree?: number } | Volte;
 }
 /** Tout ce qui, dans un corps, est d'un côté ou de l'autre. */
 const COTES = ['x', 'bx', 'bust', 'dos', 'cou', 'tf', 'tb', 'm1x', 'm2x', 't1x', 't2x', 'a1', 'a2', 'k1', 'k2', 'f1x', 'f2x', 'g1', 'g2', 's1', 's2', 'frontx'];
@@ -46,7 +46,7 @@ export function humain(d: DefHumain): Personnage<Corps> {
   const avant = new WeakMap<object, Corps>(), mues = new WeakMap<object, Mue>(); // clé : les ressorts de la marionnette, propres à chacune
   const v = d.volte, crane = (v && 'crane' in v && v.crane) || 0, sur: readonly string[] = (v && 'tete' in v && v.tete) || [];
   const volte: Volte = v && 'angles' in v ? v : {
-    duree: d.hauteur < 45 ? 0.5 : 0.62, // un enfant pivote, un grand a son poids à emmener
+    duree: v?.duree ?? (d.hauteur < 45 ? 0.5 : 0.62), // un enfant pivote, un grand a son poids à emmener
     angles: [], cotes: [...COTES, ...(v?.cotes ?? [])], chaines: Object.keys(d.liens).filter(k => !sur.includes(k)),
     // ce qui pend de la tête est réglé comme si elle regardait devant : on le porte avec elle, sans le retourner
     bord(c, s) { for (const k of sur) c[k]!.porter(-2 * (s as Corps).crane.u); avant.delete(c); retourner(c); },

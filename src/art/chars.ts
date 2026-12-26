@@ -21,9 +21,10 @@
  *   monte_n(_l) (boucle, MONTEE de src/art/stride.ts) : deux marches ; bottes comprises. Le corps ne se déplace qu'en changeant d'image.
  *   sonde_e(_l) (1,8 s) -> [sonde_tient_e(_l) (2,5 s, il regarde derrière lui)] -> sonde_sort_e(_l) (1,5 s) : un genou au bord de l'eau, la main touche à 0,68 s, s'enfonce à 1,08 s, 13 px devant lui ; elle ressort, il se relève. Chacun se tient sur sa dernière image.
  *   s_affaisse (1,7 s) : part de l'idle. 'lache' -> 'sol' -> 'clochette' -> 'pose'. Se tient sur le tas.
+ *   hale(_l) (boucle, 1 s, 'pas') hale_tient(_l) (boucle, 2 s) : il tire une corde derrière lui, bottes comprises ; il avance de `stride` px par boucle. `hand` = où la corde sort derrière son épaule gauche.
  *   LES RACCORDS (tools/chars/hero_gestes.ts, choisis par src/world/raccords.ts) : rien, `_l`, `_o` à deux mains sur un objet ; `_c` et `_oc` avec la petite cloche. `nu` : sans les bottes, que le jeu pose.
  *     idle_o walk_o run_o : il porte. `hand`, image par image dans tous les `_o`, `pick` et `place` : le point que serrent ses deux mains (la gauche seule avec la lanterne).
- *     nu : frein (3 images, il plante le pied et regarde encore devant) -> volte_<de><vers> sans autre direction (volte_ew_l : 3 images, 1 pour un quart de tour) | arret (0,35 s) derape (0,5 s)
+ *     nu : frein (3 images, il plante le pied et regarde encore devant) -> volte_<de><vers> sans autre direction (volte_ew_l : 3 images, 5 les bras chargés, 1 pour un quart de tour) | arret (0,35 s) derape (0,5 s)
  *     nu : cape_vient cape_va (marche <-> marche voilée), bras_monte_l bras_baisse_l (marche <-> lanterne levée), 0,2 s | sur place, bottes comprises : decouvre_l rabaisse_l
  *     échelle, n seulement : prend_echelle -> climb(_l) -> lache_echelle (en bas), enjambe (en haut, nu), descend (d'en haut). fall_l.
  *     tombe(_l) (0,5 s) : déséquilibre, bascule, 'plouf' (0,23 s), puis il s'enfonce, coupé à la surface.

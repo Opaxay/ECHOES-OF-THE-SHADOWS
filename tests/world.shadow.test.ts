@@ -6,7 +6,8 @@ describe('ombres vues par le monde', () => {
   it('reconnaît le manteau devant la lanterne, à l\'endroit du mur où elle se voit, puis l\'oublie', () => {
     const { world: w, robot: r } = play({ init: q => { q.player.bag[0] = 'manteau'; } }); expect(r.putLantern(120, 200)).toBeLessThan(3); expect(r.place('manteau', 120, 112)).not.toBeNull();
     const f = w.findShape('enfant_sans_tete', 'mur', wall)!; expect(f).not.toBeNull(); expect(f.x).toBeGreaterThan(110); expect(f.x).toBeLessThan(130); expect(f.light.id).toBe('lanterne');
-    r.pick('manteau'); expect(w.findShape('enfant_sans_tete', 'mur', wall)).toBeNull();
+    // dans ses mains, devant la flamme, il compte encore ; c'est rangé qu'il disparaît du mur
+    r.pick('manteau'); r.step(20); expect(w.findShape('enfant_sans_tete', 'mur', wall)).not.toBeNull(); r.stow(); r.step(20); expect(w.findShape('enfant_sans_tete', 'mur', wall)).toBeNull();
   });
   it('question répétée : la réponse suit le mouvement en moins d\'un quart de seconde, sans jamais tout recalculer d\'un coup', () => {
     let x = 0; const { world: w, robot: r } = play({ init: q => { q.player.bag[0] = 'manteau'; q.addObject('chaise', { x: 340, y: 240, z: 0 }); }, level: { update: q => { x = q.findShape('enfant_sans_tete', 'mur', wall)?.x ?? 0; q.findShape('enfant', 'mur', wall); q.findShape('cloche', 'mur', wall); } } });

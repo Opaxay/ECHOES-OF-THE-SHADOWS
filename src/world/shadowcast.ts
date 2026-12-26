@@ -22,7 +22,7 @@ export function castMask(q: ShadowQuery): ShadowMask {
   const { light: L, target: T, cell } = q, wall = T.kind === 'wall', R = T.rect;
   const w = Math.max(1, Math.round(R.w / cell)), h = Math.max(1, Math.round(R.h / cell)), bits = new Uint8Array(w * h);
   if (L.intensity <= 0) return { w, h, bits };
-  for (const o of q.objects) if (o.castsShadow) castObject(o, L, wall ? T.y : null, R, cell, w, h, bits);
+  for (const o of q.objects) if (o.castsShadow && !(wall && o.auSol)) castObject(o, L, wall ? T.y : null, R, cell, w, h, bits);
   for (const o of q.occluders) castOccluder(o, L, wall ? T.y : null, R, cell, w, h, bits);
 
   // portée : au-delà, la lumière est morte et l'ombre ne se voit plus

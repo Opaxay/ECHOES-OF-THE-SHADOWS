@@ -18,6 +18,23 @@ export function* venir(w: World, v: Watcher, at: Vec2, allure = 80, ecart: numbe
   if (d > 4) { v.anim = 'walk'; w.audio.sfx('watcher_step', { ...but, gain: .8 }); yield* pendant(Math.max(.25, d / allure), k => { v.pos.x = de.x + (but.x - de.x) * k; v.pos.y = de.y + (but.y - de.y) * k; }); }
 }
 
+/** Où est sa main quand il se penche, px devant lui : de dos à nous ou de face, il ne la tend pas pareil. */
+const MAIN = { gauche: 44, droite: 38 };
+/**
+ * Il nous emporte. Rien de brutal : il vient, il se penche, sa main se referme sur le capuchon, et nos pieds quittent le sol. Rend la main dans le noir, quand ses pas se sont éloignés ; au lieu de poser le héros ailleurs.
+ * `vite` : on a déjà vu ça.
+ */
+export function* emporter(w: World, v: Watcher, vite = false): Script {
+  const p = w.player, cote = p.pos.x < v.pos.x ? 1 : -1, son = (id: SfxId, at: Vec2, gain: number) => { w.audio.sfx(id, { x: at.x, y: at.y, gain }); }; p.vel.x = p.vel.y = 0; p.facing = cote === 1 ? 'e' : 'w';
+  yield* venir(w, v, { ...p.pos }); v.anim = 'penche_ecoute'; v.animTime = 0; son('breath_giant', v.pos, .9);
+  if (vite) yield* pendant(.6, k => { v.animTime = 1.2 * k; }); else yield 1.4;
+  // il ne pend pas à côté de sa main, mais dessous
+  const x = p.pos.x, main = v.pos.x - (cote === 1 ? MAIN.gauche : -MAIN.droite); p.anim = 'fall'; son('cape', p.pos, 1);
+  const leve = w.run(pendant(vite ? .5 : .9, k => { const u = k * k * (3 - 2 * k); p.z = 10 * u; p.pos.x = x + (main - x) * u; }));
+  yield vite ? .25 : .6; w.run(w.fade(1, vite ? .4 : .7)); yield vite ? .5 : .95; leve();
+  for (let i = 0; i < (vite ? 1 : 3); i++) { w.audio.sfx('watcher_step', { gain: .55 - i * .12, rate: .9 }); yield vite ? .3 : .52; }
+}
+
 export class Cape {
   private sur: Watcher | null = null;
   /** `pris` : sa main s'est refermée. `rentre` : il n'a rien trouvé. */

@@ -62,7 +62,7 @@ describe('la fonderie', { timeout: 120_000 }, () => {
     for (const bouge of [false, true]) {
       // réveillé par la cloche sonnée à ses pieds, il vient ; voilé sans un geste, on n'est plus là
       const { w, r, o, e } = start('porte'); r.walkTo(676, 184); r.ring(); r.press('veil', true); expect(r.until(() => [o, e].some(v => v.anim === 'penche_ecoute' && v.state === 'script'), 14)).toBe(true); r.wait(1.8);
-      if (bouge) { r.walkTo(w.player.pos.x - 60, w.player.pos.y + 20, { veiled: true, seconds: 1.5 }); expect(r.until(() => w.player.anim === 'snuffed', 4)).toBe(true); } else { r.wait(12); expect(w.player.frozen).toBe(false); expect(w.player.pos.y).toBeLessThan(200); expect([o, e].every(dort)).toBe(true); expect(w.flags.fonderie).toBeUndefined(); }
+      if (bouge) { r.walkTo(w.player.pos.x - 60, w.player.pos.y + 20, { veiled: true, seconds: 1.5 }); expect(r.until(() => w.player.anim === 'fall', 4)).toBe(true); } else { r.wait(12); expect(w.player.frozen).toBe(false); expect(w.player.pos.y).toBeLessThan(200); expect([o, e].every(dort)).toBe(true); expect(w.flags.fonderie).toBeUndefined(); }
     }
     const { w, r } = start('chasse'); r.press('veil', true); r.wait(1); w.hero.teleport({ x: 640, y: 230 }); r.wait(60); expect(w.player.frozen).toBe(false); expect(Math.round(w.player.pos.x)).toBe(640);
   });
