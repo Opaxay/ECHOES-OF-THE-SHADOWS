@@ -20,19 +20,19 @@ import { quietAudio } from '../src/world/quiet';
 import { Robot } from '../src/world/robot';
 import { bodies } from './world.kit';
 
-interface Vu { /** la plus prise des ombres avant que ce soit juste */ avant: number; /** pas où chacune commence, dans l'ordre */ debuts: number[]; /** la plus prise, et les reflets vus ensemble */ prise: number; reflets: number }
+interface Vu { /** la plus prise des ombres avant que ce soit juste */ avant: number; /** pas où chacune commence, dans l'ordre */ debuts: number[]; /** la plus prise, et les reflets vus ensemble */ prise: number; reflets: number; /** le contour le plus pâle, de l'instant où c'est juste à celui où elle a pris, sur ce qu'il était */ creux: number }
 function jouer(level: Level, point: string, bag: ItemId[], flags: Record<string, number>, juste: (w: ReturnType<typeof createWorld>, log: string[]) => boolean, faire: (r: Robot, w: ReturnType<typeof createWorld>) => void): Vu {
   const log: string[] = [], input = createInput(), w = createWorld({ audio: quietAudio(log), input, models: MODELS, chars: bodies(), onSave: () => {}, onGoto: () => {} }); w.enter(level, point, { bag, grace: 0, flags, journal: [], playSeconds: 0 });
-  const v: Vu = { avant: 0, debuts: [], prise: 0, reflets: 0 }; let ok = false, n = 0, k0 = 0; const parti = new Set<number>();
+  const v: Vu = { avant: 0, debuts: [], prise: 0, reflets: 0, creux: 1 }; let trait = 0; let ok = false, n = 0, k0 = 0; const parti = new Set<number>();
   const r = new Robot({ world: w, input, step: () => {
     input.update(); w.step(); const l = w.beliefs.scene(); if (!ok) ok = juste(w, log);
-    if (!ok) { for (const b of l) v.avant = Math.max(v.avant, b.prise ?? 0); return; } if (v.debuts.length && n - k0 > 90) return; n++;
+    const fort = Math.max(0, ...l.map(b => b.amount)); if (!ok) { for (const b of l) v.avant = Math.max(v.avant, b.prise ?? 0); trait = fort; return; } if (v.prise < 1 && trait > .3) v.creux = Math.min(v.creux, fort / trait); if (v.debuts.length && n - k0 > 90) return; n++;
     l.forEach(b => { const x = Math.round(b.rect.x + b.rect.w / 2); if ((b.prise ?? 0) > 0 && !parti.has(x)) { parti.add(x); if (!v.debuts.length) k0 = n; v.debuts.push(n - k0); } v.prise = Math.max(v.prise, b.prise ?? 0); }); v.reflets = Math.max(v.reflets, l.filter(b => (b.eclat ?? 0) > 0).length);
   } });
   r.until(() => !w.player.frozen, 30); r.wait(.3); faire(r, w); expect(r.until(() => ok, 16), 'l\'ombre est juste').toBe(true); r.wait(4); return v;
 }
 const dit = (son: string) => (_: unknown, log: string[]) => log.some(l => l.startsWith(son)), drapeau = (id: string) => (w: ReturnType<typeof createWorld>) => !!w.flags[id];
-const bien = (v: Vu, nom: string, ombres = 1) => { expect(v.avant, `${nom} : rien avant`).toBe(0); expect(v.prise, `${nom} : elle prend`).toBe(1); expect(v.debuts.length, `${nom} : combien`).toBe(ombres); expect(v.reflets, `${nom} : un seul reflet`).toBe(1); };
+const bien = (v: Vu, nom: string, ombres = 1) => { expect(v.avant, `${nom} : rien avant`).toBe(0); expect(v.prise, `${nom} : elle prend`).toBe(1); expect(v.debuts.length, `${nom} : combien`).toBe(ombres); expect(v.reflets, `${nom} : un seul reflet`).toBe(1); expect(v.creux, `${nom} : son contour ne s'éteint pas`).toBeGreaterThan(.85); };
 
 describe('une ombre devient réelle', { timeout: 120_000 }, () => {
   it('l\'échelle du puits', () => {

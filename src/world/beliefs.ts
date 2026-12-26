@@ -33,6 +33,7 @@ const SUIVRE = .1;
 interface Solid { id: string; rect: Rect; floor: boolean; y: number; shadow: boolean; on: boolean }
 const CELL = 2;
 const moved = (a: Rect, b: Rect) => a.x !== b.x || a.y !== b.y || a.w !== b.w || a.h !== b.h;
+const croise = (a: Rect, b: Rect) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 /** Budget moyen par pas, en µs. Une étape plus chère passe quand même, puis les pas suivants remboursent. */
 const BUDGET = 1000;
 /** Et par pas pour les réponses « presque » : elles ont le temps, le bord d'une ombre se rafraîchit bien assez trois ou quatre fois par seconde. */
@@ -201,6 +202,9 @@ export class Beliefs {
   private ranger() {
     const l = [...this.glows.values()].filter(g => g.edge?.reelle && Number.isNaN(g.attend)); if (!l.length) return; const lampes = l.length > 1 ? this.w.allLights().filter(q => q.castsShadow && q.intensity > .15) : [];
     const loin = (g: typeof l[0]) => { const x = g.rect.x + g.rect.w / 2, v = g.rect.y + g.rect.h / 2, y = g.onFloor ? v : this.screenFor(g.rect)?.y ?? 0; return Math.min(1e6, ...lampes.map(q => Math.hypot(q.pos.x - x, q.pos.y - y, g.onFloor ? 0 : q.pos.z - v))); };
+    // la lisière qui la laissait deviner lui passe son trait : il ne s'éteint pas pour se rallumer
+    const cede = [...this.glows.values()].filter(q => q.want === 0 && !q.edge?.reelle && l.some(g => g.onFloor === q.onFloor && croise(g.rect, q.rect)));
+    for (const g of l) for (const q of cede) if (croise(g.rect, q.rect)) g.amount = Math.max(g.amount, q.amount); for (const q of cede) q.amount = 0;
     l.map(g => ({ g, d: loin(g) })).sort((a, b) => a.d - b.d).forEach(({ g }, i) => { g.attend = i * SUIVRE; g.mat = i < l.length - 1; });
   }
 
@@ -208,10 +212,10 @@ export class Beliefs {
   glow(id: string, amount: number, rect: Rect, onFloor: boolean, edge?: Edge) {
     const a = clamp(amount, 0, 1), r = edge?.reelle; let g = this.glows.get(id); if (!g && !a) return; if (g && g.reste > 0 && !r) return;
     if (!g) this.glows.set(id, g = { amount: 0, want: a, rect, onFloor, prise: 0, eclat: 0, attend: 0, reste: 0, mat: false });
-    if (r && !g.edge?.reelle) g.attend = NaN; if (typeof r === 'number') g.reste = r; g.want = a; g.rect = rect; g.onFloor = onFloor; g.edge = edge;
+    if (r && !g.edge?.reelle) g.attend = NaN; if (typeof r === 'number') g.reste = r; g.want = a; if (a) g.rect = rect; /* elle s'éteint où elle était */ g.onFloor = onFloor; g.edge = edge;
   }
   /** Le lieu montre-t-il déjà quelque chose là ? */
-  private shown(r: Rect) { for (const g of this.glows.values()) if (!g.onFloor && g.want > 0 && g.rect.x < r.x + r.w && g.rect.x + g.rect.w > r.x && g.rect.y < r.y + r.h && g.rect.y + g.rect.h > r.y) return true; return false; }
+  private shown(r: Rect) { for (const g of this.glows.values()) if (!g.onFloor && g.want > 0 && croise(g.rect, r)) return true; return false; }
   scene(): Scene['belief'] { const n = this.near.glow(), l: Scene['belief'] = [...this.glows.values()].filter(g => g.amount > .01).map(g => ({ amount: g.amount, rect: g.rect, onFloor: g.onFloor, trouble: g.edge?.trouble, pale: g.edge?.pale, vide: g.edge?.vide, prise: g.prise, eclat: g.eclat })); return n ? [...l, n] : l; }
 
   // ── matière ──

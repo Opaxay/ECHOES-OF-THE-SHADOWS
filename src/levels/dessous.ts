@@ -47,11 +47,12 @@ export default function dessous(): Level {
   /** Les deux yeux d'un seul tenant : arrondis chacun de son côté, ils se rapprochaient et s'écartaient d'un pixel. */
   function fixer(x: number) { const m = Math.round(x), e = Math.round(YEUX.x); yeux.forEach((y, i) => { y.x = m + (i ? e : -e); y.z = Math.round(YEUX.z); }); }
   /** L'ombre du bois devient la sienne : elle ne dépend plus d'aucune lampe. */
+  function detacher() { for (const id of ['geant_bois', 'ailes_bois'] as const) { const o = objet(id); if (o) o.castsShadow = false; } }
   function lever(x: number, n: number) {
-    for (const id of ['geant_bois', 'ailes_bois'] as const) { const o = objet(id); if (o) o.castsShadow = false; } const o = ombreAilee(n); geant = { frame: o.mur, x, y: N + .6, z: 0 }; aile = { frame: o.sol, x, y: N + .7, z: 0 }; yeux = [0, 1].map(() => ({ frame: oeil(0), x, y: N + .8, z: 0, alpha: 0 })); w.extraSprites.push(geant, aile, ...yeux); dresser(x, n);
+    const o = ombreAilee(n); geant = { frame: o.mur, x, y: N + .6, z: 0 }; aile = { frame: o.sol, x, y: N + .7, z: 0 }; yeux = [0, 1].map(() => ({ frame: oeil(0), x, y: N + .8, z: 0, alpha: 0 })); w.extraSprites.push(geant, aile, ...yeux); dresser(x, n);
   }
   function* eveiller(x: number): Script {
-    pont = occupe = true; const p = w.player; p.frozen = true; son('belief_lock', { x, y: N }, .8); w.audio.hush?.({ depth: .7, fade: .8, keep: ['corps', 'cape', 'shadow_solid', 'sheet_on'] }); w.camera.focus = { x: 262, y: 135 }; yield .8; lever(x, 0); yield .1; // l'encre a rempli l'ombre du bois
+    pont = occupe = true; const p = w.player; p.frozen = true; son('belief_lock', { x, y: N }, .8); w.audio.hush?.({ depth: .7, fade: .8, keep: ['corps', 'cape', 'shadow_solid', 'sheet_on'] }); w.camera.focus = { x: 262, y: 135 }; yield .62; lever(x, 0); yield* pendant(.26, k => { geant!.alpha = aile!.alpha = k; }); detacher(); yield .04; // l'encre a rempli l'ombre du bois ; la sienne y monte, puis se détache
     for (const [k, a] of [[0, 1], [.5, 1], [1, 1]] as const) { for (const y of yeux) { y.frame = oeil(k); y.alpha = a; } yield .14; } yield .7; son('cape', { x, y: N }, .8, .7);
     let n = -1; yield* pendant(2.7, k => { const m = Math.round(k * (POSES - 1)); dresser(x + (GEANT - x) * lisse(Math.min(1, k / .35)), m); if (m !== n) { n = m; if (m === 7) son('sheet_on', { x: GEANT + 50, y: N }, .7, .8); } });
     w.camera.shake(.8, .14); w.burst('dust', { x: PONT.x + PONT.w / 2, y: PONT.y + PONT.h, z: 2 }, 6); poser(); w.sketch('affiche_ailee'); yield .5; w.audio.hush?.(null, 2.4); w.camera.focus = null; p.frozen = occupe = false; w.checkpoint('pont');
@@ -133,7 +134,7 @@ export default function dessous(): Level {
       w.addObject('geant_bois', { ...G.geant, z: 0 }); w.addObject('ailes_bois', { ...G.ailes }); maison = w.addObject('maison_poupee', { ...G.maison }); maison.castsShadow = false; meubler(true);
       gens = new Famille(w); reflet = { frame: FLAMME, x: 0, y: N + 7.5, z: 0, alpha: 0 }; moi = { frame: ombreDebout(2.9), x: P.x, y: N + 1.5, z: 0, alpha: 0 }; w.extraSprites.push(reflet, moi); w.lights.push({ id: 'ruelle', pos: { x: P.x, y: N + 14, z: 40 }, radius: 250, color: [1, .72, .4], intensity: 0, flicker: 0, castsShadow: false });
       w.hotspots.push({ id: 'porte', x: P.x, y: N + 12, r: 22, enabled: !fini });
-      for (let n = 0; n < POSES; n++) ombreAilee(n); if (!debut) { pont = true; lever(GEANT, POSES - 1); poser(); } if (fini) { f.dessous ||= -1; ouverte = true; ouvrir(1); } vue = point === 'loge' || fini; if (debut) w.run(arriver((f.salle ?? 0) > 0)); else w.checkpoint(point);
+      for (let n = 0; n < POSES; n++) ombreAilee(n); if (!debut) { pont = true; detacher(); lever(GEANT, POSES - 1); poser(); } if (fini) { f.dessous ||= -1; ouverte = true; ouvrir(1); } vue = point === 'loge' || fini; if (debut) w.run(arriver((f.salle ?? 0) > 0)); else w.checkpoint(point);
     },
     update(_, dt) {
       t += dt; const p = w.player, l = w.lantern; if (foule > 0) { foule = Math.max(0, foule - dt * .035); w.audio.loop('dessus', 'applause_below', foule ? { x: 200, y: -60, gain: foule / .3 } : null); }

@@ -57,7 +57,8 @@ void main() {
     float pr = fract(u_bA[i].y) * 2.5; vec4 b = u_bRect[i]; bool ground = u_bA[i].y > .5; vec2 p = (ground ? P.xy : P.xz) - b.xy; if (pr <= 0. || (ground ? N.z : N.y) <= .5 || min(min(p.x, p.y), min(b.z - p.x, b.w - p.y)) < -3.) continue;
     float h = ground ? 1. - p.y / b.w : p.y / b.w, q = mix(-6., b.w + 8., pr * (1.25 - .25 * pr)) + (noise(vec2((p.x + p.y * .3) * .075 + u_time * 1.4, u_time * 1.9)) - .5) * 11. - h * b.w, ec = -u_bA[i].z; if (q < 0.) continue;
     luit = max(luit, u_bA[i].x * (ec > 0. ? .74 + .26 * (1. - smoothstep(0., .17, abs(h + .22 * p.x / b.z - 1.5 + 1.75 * ec))) : .74));
-    for (int k = 0; k < u_nW; k++) { float d = length(P - u_w[k].xyz); if (d <= u_w[k].w && u_wv[k].x > d && (k < 4 ? s0[k] : s1[k - 4]) < .5) encre = max(encre, u_bA[i].x * (q < 1.6 && pr < .97 ? .8 : .17)); }
+    for (int k = 0; k < u_nW; k++) { float d = length(P - u_w[k].xyz), R = u_wv[k].x, pw = u_wv[k].z; if (pw < .35 || d > u_w[k].w || R <= d || (k < 4 ? s0[k] : s1[k - 4]) >= .5) continue; // un grand bruit seulement, et tant qu'il dure
+      encre = max(encre, u_bA[i].x * (q < 1.6 && pr < .97 ? .8 : .17) * smoothstep(0., .25, 1. - u_wv[k].y * (1. - d / R) / ((.62 + .78 * sqrt(pw)) * mix(.6, 1.45, hard)))); }
   }
   if (!heard && !fil) { if (encre > .1) o = vec4(ETHER[int(encre * 6.4 + .5)], encre); return; } // aucun bruit n'est arrivé jusqu'ici : rien à chercher
 
@@ -100,6 +101,7 @@ void main() {
     shade = SH(ivec2(0)); float rim = shade < .5 ? max(max(SH(E), SH(-E)), max(SH(S), SH(-S))) : 0.;
     val = max(val * (1. - shade), rim * shiver * .82);
   }
+  val = max(val, encre);
   int tone = int(clamp(floor(val * 6.4 + .5 + dz * .9 * step(.01, val)), 0., 6.));
   if (fil) tone = max(tone, 1);
   o = vec4(ETHER[tone], val);
