@@ -4,6 +4,7 @@
  * Voilé en marchant, on n'est que discret : le pas pèse trois fois moins, partout pareil (PAS dans dortoir.dormeurs.ts, `step` dans src/world/player.ts).
  */
 import type { SfxId, Vec2 } from '../core/types';
+import { inPoly, nearestOnPoly } from '../world/geom';
 import type { Script, Watcher, World } from './api';
 import { pendant } from './seuil.echos';
 
@@ -18,6 +19,21 @@ export function* venir(w: World, v: Watcher, at: Vec2, allure = 80, ecart: numbe
   if (d > 4) { v.anim = 'walk'; w.audio.sfx('watcher_step', { ...but, gain: .8 }); yield* pendant(Math.max(.25, d / allure), k => { v.pos.x = de.x + (but.x - de.x) * k; v.pos.y = de.y + (but.y - de.y) * k; }); }
 }
 
+/** Un seul nous prend. À moins de `libre` px de nous ou de lui, les autres se retirent d'un ou deux pas, jusqu'à `loin`, à `allure` px/s ; puis ils écoutent. `delai` : chacun son temps pour comprendre, s. */
+const RETRAIT = { libre: 40, loin: 58, allure: 66, delai: .12, max: 1.1, mur: 12 };
+function retirer(w: World, v: Watcher, tient: Vec2) {
+  const p = { ...w.player.pos }, pris: Vec2[] = [tient], reste = w.watchers.filter(o => o !== v && o.state !== 'dort' && o.state !== 'script').sort((a, b) => loin(a.pos, p) - loin(b.pos, p)), polys = w.room?.solids ?? [];
+  const passe = (q: Vec2) => pris.every(o => loin(o, q) >= RETRAIT.libre) && polys.every(s => !inPoly(s, q.x, q.y) && nearestOnPoly(s, q.x, q.y).d > RETRAIT.mur);
+  reste.forEach((o, i) => {
+    let but = { ...o.pos }; if (loin(but, p) < RETRAIT.libre || !passe(but)) { let d = 1e9; for (let a = 0; a < 16; a++) { const q = { x: p.x + Math.cos(a * Math.PI / 8) * RETRAIT.loin, y: p.y + Math.sin(a * Math.PI / 8) * RETRAIT.loin }; if (passe(q) && loin(q, o.pos) < d) { d = loin(q, o.pos); but = q; } } }
+    pris.push(but); o.state = 'script'; o.cap = Math.atan2(p.y - o.pos.y, p.x - o.pos.x); o.anim = 'listen'; o.animTime = 0; if (loin(but, o.pos) > 3) w.run(ecouler(o, but, p, i * RETRAIT.delai));
+  });
+}
+function* ecouler(o: Watcher, but: Vec2, p: Vec2, delai: number): Script {
+  const pas = RETRAIT.allure * PAS; yield delai; o.cap = undefined; for (let t = 0; t < RETRAIT.max && o.state === 'script' && loin(but, o.pos) > pas; t += PAS) { o.anim = 'walk'; const d = loin(but, o.pos); o.pos.x += (but.x - o.pos.x) * pas / d; o.pos.y += (but.y - o.pos.y) * pas / d; yield 0; }
+  if (o.state === 'script') { o.cap = Math.atan2(p.y - o.pos.y, p.x - o.pos.x); o.anim = 'listen'; o.animTime = 0; }
+}
+
 /** Où est sa main quand il se penche, px devant lui : de dos à nous ou de face, il ne la tend pas pareil. */
 const MAIN = { gauche: 44, droite: 38 };
 /**
@@ -26,7 +42,7 @@ const MAIN = { gauche: 44, droite: 38 };
  */
 export function* emporter(w: World, v: Watcher, vite = false): Script {
   const p = w.player, cote = p.pos.x < v.pos.x ? 1 : -1, son = (id: SfxId, at: Vec2, gain: number) => { w.audio.sfx(id, { x: at.x, y: at.y, gain }); }; p.vel.x = p.vel.y = 0; p.facing = cote === 1 ? 'e' : 'w';
-  yield* venir(w, v, { ...p.pos }); v.anim = 'penche_ecoute'; v.animTime = 0; son('breath_giant', v.pos, .9);
+  retirer(w, v, { x: p.pos.x + cote * CAPE.bras, y: p.pos.y + 2 }); yield* venir(w, v, { ...p.pos }); v.anim = 'penche_ecoute'; v.animTime = 0; son('breath_giant', v.pos, .9);
   if (vite) yield* pendant(.6, k => { v.animTime = 1.2 * k; }); else yield 1.4;
   // il ne pend pas à côté de sa main, mais dessous
   const x = p.pos.x, main = v.pos.x - (cote === 1 ? MAIN.gauche : -MAIN.droite); p.anim = 'fall'; son('cape', p.pos, 1);
@@ -47,6 +63,8 @@ export class Cape {
 
   /** À chaque pas du lieu, avec ceux qui sont debout. Celui qui cherche vient voir ; celui dont la ronde passe sur nous s'arrête aussi. Un seul se penche, les autres le laissent faire et rentrent. */
   update(geants: readonly Watcher[]) {
+    // sans un geste mais à découvert, là où il a entendu : il allait nous marcher dessus, sa main nous trouve avant
+    const p = this.w.player, nu = !this.tient && !p.frozen && !this.w.inEcho && p.z < 30 && Math.hypot(p.vel.x, p.vel.y) < CAPE.bouge, la = nu && geants.find(v => v.state === 'cherche' && v.target && loin(v.target, p.pos) < 8 && loin(v.pos, p.pos) <= CAPE.bras); if (la) return this.o.pris(la);
     if (!this.tient || this.w.inEcho) return;
     for (const v of geants) { const d = loin(v.pos, this.w.player.pos); if (d > CAPE.pres || (v.state !== 'cherche' && v.state !== 'ronde')) continue; if (this.sur) v.state = 'retour'; else { this.sur = v; this.w.run(this.pencher(v)); } }
   }
@@ -68,7 +86,8 @@ export class Cape {
    * Il ne la lâche qu'une fois le géant rendormi : ça aussi, on le voit.
    */
   *montrer(v: Watcher): Script {
-    const w = this.w, p = w.player; this.sur = v; v.state = 'script'; v.anim = 'remue'; v.animTime = 0; yield .5; this.son('watcher_toll', v.pos, .5); yield .5;
+    const w = this.w, p = w.player; this.sur = v; v.state = 'script'; v.anim = 'remue'; v.animTime = 0; yield .5; this.son('watcher_toll', v.pos, .5); yield .7; // sa main est redescendue
+   
     p.facing = Math.abs(v.pos.x - p.pos.x) > 12 ? (v.pos.x > p.pos.x ? 'e' : 'w') : v.pos.y > p.pos.y ? 's' : 'n'; w.audio.hush?.({ depth: .85, fade: .8, keep: ['breath_giant', 'cape', 'watcher_step', 'watcher_toll', 'hour'] });
     try {
       const vient = venir(w, v, { ...p.pos }, 58, CAPE.frole); let t = 0; for (let n = vient.next(); !n.done; n = vient.next()) { if (t < .3 && (t += PAS) >= .3) { p.anim = 'veiled'; this.son('cape', p.pos, 1); } yield n.value; }

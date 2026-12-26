@@ -17,7 +17,7 @@ export const CONTACT = {
   /** la laveuse (donne_boire) s'agenouille à `malade` px devant le gisant (boit_aide), tournée vers lui */
   malade: 21,
   /** rayon de la balle ; où elle touche le sol quand la mère ou l'enfant se baisse pour la prendre (ramasse) */
-  balle: 2.9, ramasseMere: 13, ramasseEnfant: 8,
+  balle: 2.9, ramasseMere: 13, ramasseEnfant: 10.2,
   /** la vieille femme, depuis le milieu de l'appui : pied de la lampe sur l'appui ; tringle de son rideau (demi-largeur, hauteur) */
   lampeVieille: 17, rideau: 20, rideauHaut: 40,
   /** la mère ouvre (ouvre_porte), en s depuis le début du geste : sa main pousse le verrou, il est au bout, elle tire, la porte cède */

@@ -106,9 +106,11 @@ function sol(d: Deco, R: Rng) {
   };
   d.planks(P.x0, P.x1, Y, P.y1, M.plancher, R, chemin);
   for (const [x, y, rx, ry, k] of [[250, 200, 40, 20, .25], [560, 250, 50, 16, .2], [130, 296, 60, 12, .22], [836, 230, 26, 30, .25], [660, 300, 60, 12, .18]] as const) d.stain(x, y, rx, ry, hex('1c1020'), k, x);
-  // les talons de la mère ont creusé le bois devant la porte
-  for (const x of [707, 723]) for (let j = 0; j < 13; j++) for (let i = -3; i <= 3; i++) { const e = Math.hypot(i / 3.2, (j - 6) / 6.6); if (e > 1) continue; d.put(x + i, 165 + j, M.plancher, .74 - (j < 3 ? .5 : 0) + grain(i + x, j, 9) * .6 + (j > 10 ? .14 : 0), 0, j < 3 ? .5 : .95, 0); }
-  for (const [x, l] of [[704, 7], [709, 10], [721, 9], [726, 6], [715, 5]] as const) for (let j = 0; j < l; j++) { d.shade(x, 179 + j, .6); d.shade(x + 1, 179 + j, 1.2); }
+  // les talons de la mère ont usé le bois devant la porte : une seule cuvette, longue et douce dans le sens des planches. Deux creux ronds se prenaient pour deux petites personnes
+  for (let y = 170; y < 180; y++) for (let x = 672; x < 758; x++) {
+    const u = (x - 715 - (y - 175) * .5) / (27 + 8 * noise(y * .8, 5, 21)), v = (y - 175.4) / 5.3, k = smooth(1, .3, Math.hypot(u, v * .92)); // l'ombre du bord nord, puis le bois poli, plus clair vers nous
+    if (k > .04) d.put(x, y, M.plancher, .47 + grain(x, y, 9) * .7 + k * (v < -.55 ? -.34 : .3 + .22 * smooth(-.5, .6, v)), 0, .95, 0);
+  }
 }
 
 function tapis(d: Deco) {

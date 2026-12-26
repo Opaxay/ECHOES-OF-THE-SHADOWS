@@ -158,6 +158,12 @@ function balcon(q: Quartier, b: typeof BALCON) {
 /** Une porte à la taille des gens. */
 function entree(q: Quartier, x: number, yb: number, w: number, h: number) { const { t } = q; for (let j = 0; j < h; j++) for (let i = -1; i <= w; i++) { const Y = yb - 1 - j, c = i - (w - 1) / 2, haut = j - (h - w / 2), dans = haut <= 0 ? i >= 0 && i < w : Math.hypot(c, haut) <= w / 2; if (dans) t.px(x + i, Y, VILLE[0]!); else if (haut <= 0 || Math.hypot(c, haut) <= w / 2 + 1.3) t.ton(x + i, Y, VILLE, feu(q, x, Y) + .14, .3); } }
 
+/** Le mur devant lequel se tient le père : sans fenêtre, sa tête s'y perdait ; et d'un ton plus clair, comme celui d'à côté. */
+function murNu(t: Toile) {
+  const sombre = VILLE[3]!, clair = VILLE[4]!;
+  for (let y = 134; y < 167; y++) for (let x = 115; x < 155; x++) { const g = fbm(x * .07, y * .09, 77) + BAYER[(y & 3) * 4 + (x & 3)]! * .12; t.px(x, y, g > .4 && y > 135 && x > 116 ? clair : sombre); }
+}
+
 function milieu(): Toile {
   const t = new Toile(628, 270), q: Quartier = { t, R: rng(41), sx: S.x + 72, brume: .08, ech: 1 }, R = q.R;
   const toits: { x: number; w: number; y0: number; yb: number; cote: number; r: number }[] = []; let numero = 0;
@@ -179,6 +185,7 @@ function milieu(): Toile {
   // ouest : quatre gradins ; est : la même main qui se referme
   clocher(q, 44, 92, 19, 72); rang(-1, 78, 78, [34, 50], [22, 36], false); rang(-1, 122, 126, [42, 54], [26, 40], false); rang(-1, 168, 168, [48, 60], [34, 48], true);
   voulue(50, 168, 49, 62, [5, 37], 10); entree(q, BALCON.x0 + 12, BALCON.y, 12, 25); balcon(q, BALCON); voulue(158, 172, 55, 47, [8, 40], 6); rang(-1, 216, 156, [48, 56], [36, 54], true); voulue(156, 216, 62, 47, [10, 42]);
+  murNu(t);
   for (const x of [CORDE.x0, CORDE.x1]) { t.trait(x, CORDE.pied, x, CORDE.y - 1, VILLE[0]!); t.trait(x - 2, CORDE.y, x + 2, CORDE.y, VILLE[0]!); t.trait(x + 1, CORDE.pied, x + 1, CORDE.y + 1, VILLE[6]!); } for (let x = CORDE.x0; x <= CORDE.x1; x++) t.px(x, CORDE.y + Math.sin((x - CORDE.x0) / (CORDE.x1 - CORDE.x0) * Math.PI) * 1.4, VILLE[1]!);
   numero = 10; clocher(q, 582, 84, 21, 74); rang(1, 84, 566, [36, 52], [22, 36], false); rang(1, 126, 526, [40, 54], [26, 40], false); rang(1, 172, 490, [48, 58], [34, 48], true); rang(1, 220, 440, [48, 56], [36, 54], true);
   voulue(486, 220, 43, 52, [7, 28]);
@@ -278,6 +285,18 @@ function pas(d: Deco) {
   for (const [x, z, k] of [[612, 26, .85], [622, 24, .85], [617, 18, .7], [627, 17, .6], [608, 13, .5]] as const) m(x, N - z, k, x % 2 === 0);
 }
 
+/** Notre porte, ouverte vers la maison et vue par la tranche : deux ferrures la ceignent, un anneau pend. C'est à elle qu'il frappe. */
+function battant(d: Deco) {
+  const b = P.battant, L = b.x1 - b.x0, bout = b.y0 + 46;
+  const pose = (x: number, y: number, z: number, m: Mat, t: number, nx = 0, nz = 0) => d.put(x, y - z, m, t, nx, nz, z);
+  for (let y = b.y0 - b.z1; y < P.h; y++) for (let u = 0; u < L; u++) {
+    const dessus = y + b.z1 < bout, z = dessus ? b.z1 : bout - y, k = b.y0 - y, fer = [51, 13].find(h => k <= h && k > h - 4), t = [.92, .76, .78, .5, .74, .4][u]!, n = u === 0 ? -.6 : u === L - 1 ? .6 : 0;
+    if (fer !== undefined) pose(b.x0 + u, y + z, z, M.fer, (k === fer ? .95 : k === fer - 3 ? .3 : .62) - u * .06, n, .5); else pose(b.x0 + u, y + z, z, M.bois, t + grain(y, u, 21) * .9 - (fer === undefined && [51, 13].some(h => k === h - 4) ? .3 : 0), n, .5);
+  }
+  for (const h of [51, 13]) for (let k = 0; k < 4; k++) pose(b.x1, b.y0, h - k, M.fer, k === 0 ? .7 : .4, .5);
+  for (const [i, k] of [[0, 0], [-1, 0], [-2, 1], [-3, 2], [-3, 3], [-2, 4], [-1, 4], [0, 3]] as const) pose(b.x0 - 1 + i, b.y0, 33 - k, M.fer, k < 2 ? .95 : .7);
+}
+
 export function balustrade(d: Deco, R: Rng) {
   const ep = P.parapet.ep;
   for (let x = P.x0; x < P.escalier.x0; x++) {
@@ -297,7 +316,8 @@ function facades(d: Deco, R: Rng) {
   const mur = (x0: number, x1: number, h: number, sd: number, ok: (x: number, z: number) => boolean = () => true) => d.face(N, x0, x1, 0, h, M.crepi, (x, z) => {
     if (!ok(x, z)) return null; const q = Math.min(x - x0, x1 - 1 - x), chaine = q < 7 + ((z / 9 | 0) & 1) * 4;
     if (chaine && (x0 > 0 || x > 23)) { const jt = z % 9 === 0 || q === 6 + ((z / 9 | 0) & 1) * 4; return { m: { ...M.pierre, screen: 1 }, t: (jt ? .26 : .56 + noise(z / 9 | 0, sd, 3) * .14 + (fbm(x * .2, z * .2, sd) - .5) * .3) + (z % 9 === 8 ? .1 : 0), nx: x === x1 - 1 ? .7 : x === x0 ? -.7 : 0 }; }
-    const brique = fbm(x * .05, z * .06, sd + 3) > .69; if (brique) { const row = z / 5 | 0, j = z % 5 === 0 || (x + (row & 1) * 5) % 10 === 0; return { m: { ...M.tuile, screen: 1 }, t: j ? .2 : .5 + noise(row, x / 10 | 0, 3) * .2 }; }
+    const brique = fbm(x * .05, z * .06, sd + 3) > .69 && !(x > 636 && z < 62); // l'enduit est resté là où des gens se tiennent : des briques leur barreraient le visage
+     if (brique) { const row = z / 5 | 0, j = z % 5 === 0 || (x + (row & 1) * 5) % 10 === 0; return { m: { ...M.tuile, screen: 1 }, t: j ? .2 : .5 + noise(row, x / 10 | 0, 3) * .2 }; }
     return { t: .56 + (fbm(x * .025, z * .03, sd) - .5) * .5 + (fbm(x * .3, z * .4, sd + 1, 2) - .5) * .1 - smooth(18, 0, z) * .14, nx: (fbm((x - 1) * .1, z * .1, 4) - fbm((x + 1) * .1, z * .1, 4)) * 1.4 };
   });
   // le pilier du voisin, à l'ouest
@@ -370,7 +390,7 @@ function masque(d: Deco, bords: Set<number>): Pixels {
   return out;
 }
 
-export function terrasse(): Deco { const d = new Deco(P.w, P.h); sol(d, rng(31)); balustrade(d, rng(8)); facades(d, rng(19)); pas(d); lessive(d); arbre(d); restes(d); return d; }
+export function terrasse(): Deco { const d = new Deco(P.w, P.h); sol(d, rng(31)); balustrade(d, rng(8)); facades(d, rng(19)); pas(d); battant(d); lessive(d); arbre(d); restes(d); return d; }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   savePng(ciel(), join(OUT, 'dehors.sky.png')); savePng(disque(), join(OUT, 'dehors.sun_disc.png')); const couches = [loin(), milieu()] as const; savePng(couches[0], join(OUT, 'dehors.far.png')); savePng(couches[1], join(OUT, 'dehors.mid.png')); savePng(planche(), join(OUT, 'dehors.gens.png'));

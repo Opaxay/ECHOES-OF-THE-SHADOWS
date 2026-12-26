@@ -117,9 +117,10 @@ const echelle = (m: Mains): Record<string, () => Act> => {
     descend: () => ({ n: 7, fps: 20, de: 1, a: 6, ...lan(m), suite: () => ({ ...CORDE, ...lan(m), pose: grimpe(m) }), pose: en([[2, { hz: 10.8, hy: -1, lean: 27, npitch: 16, nyaw: 22, side: -8, twist: 8, rz: m ? 21 : 13, ry: 5, lx: 8.6, rx: m ? -9.4 : -8.6, ly: 5, lz: 12.6, frz: 0, fry: 2, fly: -3, flz: -2.4, flp: 22 }], [4, { hz: 12.4, lean: 15, npitch: 12, nyaw: 12, side: 4, twist: -4, lz: 18, rz: m ? 23 : 18, fly: 1, flz: -3 }, 'lin'], [6, g0]], 7, pas(b)) }),
   };
 };
-/** Lanterne au poignet : elle pend sous la main qui tient le montant. */
+/** Sans sol sous lui, lanterne en main. */
 const lanterne: Record<string, (d: Dir) => Act> = {
-  fall_l: d => { const f = ACTS.fall!.act(d); return { ...f, lan: on, pose: (t, q) => ({ ...f.pose(t, q), openR: .95, rx: -9.4, rz: 29 }) }; },
+  // pris ou lâché d'un coup, il ne la change pas de place : la main part d'où l'arrêt et la marche la tiennent, et la serre
+  fall_l: d => { const f = ACTS.fall!.act(d), h = held(d); return { ...f, lan: on, pose: (t, q) => ({ ...f.pose(t, q), openR: .95, rx: h.rx, ry: h.ry + 1.2 * Math.sin(TAU * t), rz: h.rz + 1.2 * (1 - Math.cos(TAU * t)) }) }; },
 };
 
 // ── tomber à l'eau ──

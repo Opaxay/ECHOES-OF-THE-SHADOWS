@@ -59,6 +59,8 @@ export interface Personnage<S = unknown> {
   poser(i: Instant): S;
   tete(s: S): P;
   dessiner(pl: Plume, s: S, i: Instant): void;
+  /** ce qui n'est pas son corps : la peur ne le hérisse pas */
+  meuble?(pl: Plume, s: S, i: Instant): void;
   /** où luit l'oeil */
   oeil(s: S, i: Instant): P[];
   /** ce qui brûle dans ses mains, et avec quelle force (0..1) */

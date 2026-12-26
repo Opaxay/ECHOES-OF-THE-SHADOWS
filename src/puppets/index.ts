@@ -274,9 +274,9 @@ export function peindre(scene: Pick<Scene, 'cam' | 'puppets' | 'screens' | 'time
       plume.viser({ x: X + fx + monte.x * dz, y: Y + fy + monte.y * dz, ux: cap, uy: 0, vx: monte.x * ec, vy: monte.y * ec, peur: p.dread, t: e.horloge, h: def.hauteur });
       def.dessiner(plume, e.s, e.i);
       for (const o of def.oeil(e.s, e.i)) plume.oeil(o, p.eyes);
-      calque.herisser(p.dread, Math.floor(e.horloge * 11), Math.floor(X), Y, -Math.sign(cap));
+      calque.herisser(p.dread, Math.floor(e.horloge * 11), Math.floor(X), Y, -Math.sign(cap)); def.meuble?.(plume, e.s, e.i);
       const o = p.quitte; if (o && ecran && o.tete + o.pieds < 2) calque.resserrer(o, o.x - cx, Math.round(ecran.y) - cy - o.z - 1, r => mel(o.pieds, o.tete, lisse(0.1, 0.9, (o.z + r - p.z) / H)));
-      e.d = calque.detacher(O, Y, p.echo ? def.contour ?? 1 : 0, liens.has(p) ? jour(p) : Math.max(p.fil ?? 0, FIL * (q.touche ?? 0))); e.quand = e.horloge + 1 / (e.cadence || 1); e.ou = ou;
+      e.d = calque.detacher(O, Y, p.echo ? def.contour ?? 1 : p.lisere ?? 0, liens.has(p) ? jour(p) : Math.max(p.fil ?? 0, FIL * (q.touche ?? 0)), p.echo ? 1 : p.lisere); e.quand = e.horloge + 1 / (e.cadence || 1); e.ou = ou;
     }
     // un écran plus proche de nous (drap tendu devant le mur) masque la marionnette du fond
     const devant = sol ? [] : scene.screens.filter(s => s.y > ecran!.y), E = ecran, c = p.cadre;
@@ -315,7 +315,7 @@ export function drawPuppetIcon(ctx: OffscreenCanvasRenderingContext2D | CanvasRe
   do updatePuppet(p, 1 / 60); while (p.animTime < t); // laisse le temps aux tissus de se poser
   const e = etats.get(p)!, ec = p.scale * (e.i.q.ech ?? 1);
   plume.viser({ x: X + 0.5 + (e.i.q.x ?? 0) * ec * facing, y: Y - (e.i.q.dz ?? 0) * ec, ux: ec * facing, uy: 0, vx: 0, vy: -ec, peur: 0, t: 0, h: def.hauteur });
-  def.dessiner(plume, e.s, e.i); const s = calque.silhouette(); ctx.fillStyle = encre;
+  def.dessiner(plume, e.s, e.i); def.meuble?.(plume, e.s, e.i); const s = calque.silhouette(); ctx.fillStyle = encre;
   for (let j = s.y; j < s.y + s.h; j++) for (let i = s.x; i < s.x + s.w; i++) {
     if (!s.plein(i, j)) continue;
     const bord = !s.plein(i - 1, j) || !s.plein(i + 1, j) || !s.plein(i, j - 1) || !s.plein(i, j + 1), sec = hacher(i, j, 5);

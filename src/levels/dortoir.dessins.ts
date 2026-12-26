@@ -27,6 +27,13 @@ export function chargerPieces(): Promise<Pieces> | null {
   }));
 }
 
+/** La grande couverture qu'on rabat : son revers blanc glisse de `d` px vers le pied du lit, et découvre ce qu'il y avait dessous. */
+const REVERS = { x: 29, l: 10 };
+export function rabattue(f: Frame, d: number): Frame {
+  const plie = (p: Pixels): Pixels => { const o = px(p.w, p.h); for (let y = 0; y < p.h; y++) for (let x = REVERS.x + d; x < p.w; x++) { const i = (y * p.w + x) * 4, j = x < REVERS.x + d + REVERS.l ? i - d * 4 : i; if (p.data[i + 3]) o.data.set(p.data.subarray(j, j + 4), i); } return o; }, { albedo, geo, mat } = f.surface;
+  return { ...f, surface: { albedo: plie(albedo), geo: plie(geo), mat: plie(mat) } };
+}
+
 const PROFIL = [8, 7.6, 6.9, 6.3, 5.9, 5.7, 5.5, 5.4, 5.3, 5.1, 4.8, 4.1, 2.8, 1.2, 1.7, 1.7, .9];
 /** La cloche qu'on lui pose sur la tête, vue sur le mur : une ombre parmi les ombres. */
 export const CLOCHE_OMBRE: Frame = souvenir(17, 17, (x, z) => Math.abs(x - 8) <= PROFIL[z]! && !(z === 14 && x === 8));

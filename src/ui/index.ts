@@ -20,7 +20,7 @@
  *                 jusqu'à ce que le joueur fasse le geste ; ensuite l'action n'est plus jamais montrée. S'appelle à chaque pas tant que
  *                 c'est utile ; un seul appel tient 7 s. Vue 8 s en tout sans être suivie, elle se retire et attend une autre occasion.
  *                 Un noir, une prise, une scène qui commence ou un point hors de l'image l'effacent. 'move' et 'aim' dessinent la marche et la visée.
- *   FIN           ui.endCard({ episode, next })            carton de fin, un geste, un court noir, puis ui.update rend 'next' (il y a une suite) ou 'title'
+ *   FIN           ui.endCard({ episode, next, soleil })    carton de fin, un geste, un court noir, puis ui.update rend 'next' (il y a une suite) ou 'title'
  *   GÉNÉRIQUE     ui.openCredits(world.traces.data)        plein écran, opaque ; Échap ou B le passe. ui.update rend 'title' quand il est fini : l'écran
  *                 est noir et la musique s'est tue. L'interface retient seule, dans le navigateur, qu'on est allé jusqu'au bout.
  *   CONFORT       ui.options.reduceShake / reduceFlash : à respecter dans post.shake / post.flash.
@@ -89,7 +89,7 @@ export interface UI {
   openPause(): void;
   openJournal(sketches: readonly string[]): void;
   /** `episode` : 1, 2… ; `next` : la suite existe */
-  endCard(o?: { episode?: number; next?: boolean }): void;
+  endCard(o?: { episode?: number; next?: boolean; soleil?: Vec2 }): void;
   /** Le registre (src/ui/registre.ts). N'ouvre rien : l'image se prépare pendant qu'on joue, `joue('ouvre')` la montre. Le monde continue dessous ; la pause se pose dessus et arrête tout. */
   openRegistre(s?: ScenarioRegistre): Registre;
   /** La feuille et le livre (src/ui/feuille.ts), à la même place et de la même manière que le registre. */
@@ -277,7 +277,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
     openPause() { if (screen) return; screen = 'pause'; menus.push('pause'); audio.sfx('ui_ok', { rate: .8 }); },
     openRegistre(s = {}) { const r = new RegistrePlein(audio, input, s, () => journal.premiere(drawn)); registre = r; return r; }, openFeuille() { const f = new FeuillePleine(audio, () => journal.premiere(drawn)); registre = f; return f; },
     openJournal(sketches) { if (screen || registre?.visible || relecture.visible) return; screen = 'journal'; input.unlatch(); hud.livre.opened(); hud.learned.add('journal'); journal.show(sketches); },
-    endCard({ episode = 1, next = false } = {}) { final ??= new CartonDeFin(); final.reset(); end = { scene: final, t: 0, episode, next, vers: null, noir: 0 }; screen = 'end'; },
+    endCard({ episode = 1, next = false, soleil } = {}) { final ??= new CartonDeFin(); final.reset(soleil); end = { scene: final, t: 0, episode, next, vers: null, noir: 0 }; screen = 'end'; },
 
     openCredits(traces) { finir('1'); menus.close(); generique = new Generique({ ...traces }, T, ailleurs); screen = 'credits'; input.unlatch(); cache(true); sonne = false; audio.musicReady?.('generique'); },
 

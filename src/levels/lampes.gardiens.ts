@@ -18,6 +18,8 @@ const SALUT = { bas: 3.4, dort: 3.85, fin: 4.5, plonge: 2.6, releve: 1.6, tient:
  */
 const EFFORT: readonly (readonly [number, number])[] = [[0, 8], [.8, 8], [1.3, 11.2], [1.8, 11.2], [2.1, 9.4], [2.7, 9.4], [2.82, 21.6]];
 const DROITS = 8, OUVERTS = 21.6;
+/** Dans la haie, il se tourne avant de saluer : le temps qu'il lui faut en dormant, s, et ce qui sépare l'un du suivant. */
+const DEMI = 2.1, SUITE = .3;
 /** Rangs (indices de RANGS) : le premier a 6 hommes, le deuxième 7, le troisième 6. */
 const PREMIER = 6, DERNIER = 13, PASSEUR = 6, FORT = 2;
 /** Ce sur quoi on bute, px : celui qui marche, et le rang du milieu. Contre un mur, 0 : on glisse. Voir RANGS. */
@@ -28,14 +30,14 @@ const HAIE: readonly (readonly [number, Vec2])[] = [[13, { x: 444, y: N0 + 16 }]
 const PRISE = { dx: 19, y: N0 - 8, z: 41, gagne: 9, cache: 54, tour: 6 };
 const loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
 
-interface Homme { v: Watcher; i: number; /** chacun son temps pour sentir la chaleur */ lent: number; chaud: number; /** 0 debout .. 1 tête en bas */ salut: number; /** depuis quand il dort, s */ dort: number; pris: boolean; haie: boolean; bras: DrawSprite | null; /** 0 baissé .. 1 tendu */ tendu: number }
+interface Homme { v: Watcher; i: number; /** chacun son temps pour sentir la chaleur */ lent: number; chaud: number; /** 0 debout .. 1 tête en bas */ salut: number; /** depuis quand il dort, s */ dort: number; pris: boolean; haie: boolean; /** depuis quand il peut se tourner vers l'allée, s */ face: number; bras: DrawSprite | null; /** 0 baissé .. 1 tendu */ tendu: number }
 export class Gardiens {
-  readonly tous: Homme[]; private signe = 0; private t = 0; barre = false; private heure = -1;
+  readonly tous: Homme[]; private signe = 0; private t = 0; barre = false; private heure = -1; /** notre flamme, la dernière fois qu'elle brûlait à découvert, était derrière la grille */ private derriere = false;
   constructor(private w: World, points: readonly Vec2[] = RANGS, private cap = N, /** ils tendent le bras vers la loge */ private bras = true) {
     this.tous = points.map((q, i) => {
       const v: Watcher = { id: 'g' + i, pos: { ...q }, facing: 1, state: 'dort', path: [{ ...q }], speed: 30, hearing: 1, heat: 0, target: null, anim: 'dort_debout', animTime: (i * 1.37) % 5, standing: true, cap, ...(bras ? { corps: i >= PREMIER && i < DERNIER ? CORPS : 0 } : {}) };
       const manie = this.bras && i < PREMIER ? { frame: BRAS[i % 2 ? 2 : 0]!, x: q.x + PRISE.dx, y: PRISE.y, z: PRISE.z } : null; if (manie) w.extraSprites.push(manie);
-      w.watchers.push(v); return { v, i, lent: .25 + (i * .53) % .9, chaud: 0, salut: 0, dort: 9, pris: false, haie: false, bras: manie, tendu: 1 };
+      w.watchers.push(v); return { v, i, lent: .25 + (i * .53) % .9, chaud: 0, salut: 0, dort: 9, pris: false, haie: false, face: 0, bras: manie, tendu: 1 };
     });
   }
   vider() { for (const h of this.tous) { const i = this.w.watchers.indexOf(h.v); if (i >= 0) this.w.watchers.splice(i, 1); this.w.extraSprites = this.w.extraSprites.filter(s => s !== h.bras); } this.tous.length = 0; }
@@ -43,14 +45,16 @@ export class Gardiens {
 
   /** `flamme` : la nôtre, si elle brûle à découvert. `repos` 0..1 : ce que devient celui qu'ils attendent. */
   update(dt: number, flamme: Vec2 | null, repos: number) {
-    this.t += dt; this.signe = Math.max(0, this.signe - dt); if (this.heure >= 0) this.heure += dt; const p = this.w.player.pos;
+    this.t += dt; this.signe = Math.max(0, this.signe - dt); if (this.heure >= 0) this.heure += dt; const p = this.w.player.pos; if (flamme) this.derriere = flamme.y < N0;
     for (const h of this.tous) {
       if (h.pris) continue; const v = h.v, pres = flamme && loin(flamme, v.pos) < (this.signe > 0 ? 260 : 120);
       h.chaud += Math.max(-dt / (h.lent + .5), Math.min(dt / h.lent, (pres ? 1 : 0) - h.chaud));
       // toutes les cloches s'inclinent, pas ensemble : chacun quand il a compris
-      let bas = 0; if (this.heure >= 0) { const u = this.heure - (h.i * .37) % 1.1; bas = u < 0 ? 0 : u < SALUT.tient ? 1 : 0; if (h.haie) bas = loin(p, v.pos) < 74 ? 1 : 0; }
-      const tend = this.bras && h.i < PREMIER && !this.fini && (repos < (h.i * 5 % PREMIER + 1.5) / (PREMIER + 2)) && (h.chaud < .5 || (!!flamme && flamme.y < N0));
-      v.cap = h.haie ? S : h.chaud > .5 && flamme ? Math.atan2(flamme.y - v.pos.y, flamme.x - v.pos.x) : h.chaud > .5 ? v.cap! : this.cap;
+      let bas = 0; if (this.heure >= 0) { const u = this.heure - (h.i * .37) % 1.1; bas = u < 0 ? 0 : u < SALUT.tient ? 1 : 0; if (h.haie) bas = h.face > DEMI && loin(p, v.pos) < 74 ? 1 : 0; }
+      const tend = this.bras && h.i < PREMIER && !this.fini && (repos < (h.i * 5 % PREMIER + 1.5) / (PREMIER + 2)) && (h.chaud < .5 || this.derriere);
+      // incliné, il ne pivote pas : il se relève, puis se tourne, chacun à son tour
+      if (h.haie && !h.salut) h.face += dt;
+      if (!h.salut) v.cap = h.haie ? (h.face > 0 ? S : v.cap!) : h.chaud > .5 && flamme ? Math.atan2(flamme.y - v.pos.y, flamme.x - v.pos.x) : h.chaud > .5 ? v.cap! : this.cap;
       if (h.bras) this.tendre(h, tend, dt);
       if (bas && !h.salut && h.dort > SALUT.assoupi) h.salut = (SALUT.fin - SALUT.dort) / (SALUT.fin - SALUT.bas);
       h.salut += Math.max(-dt / SALUT.releve, Math.min(dt / SALUT.plonge, bas - h.salut)); h.dort = v.anim === 'dort_debout' ? h.dort + dt : 0;
@@ -90,6 +94,6 @@ export class Gardiens {
     h.pris = false;
   }
   /** Lui aussi se range, et l'allée est à nous. */
-  ecarter() { for (const h of this.tous) if (h.v.pos.x < 905) h.haie = true; this.w.run(this.escorte(this.tous[FORT]!, RANGE, .4)); }
-  private *escorte(h: Homme, to: Vec2, retard: number): Script { h.pris = true; h.v.corps = CORPS; yield retard; yield* this.aller(h.i, to, S, 40); h.v.corps = 0; h.haie = true; }
+  ecarter() { for (const h of this.tous) if (h.v.pos.x < 905 && !h.haie) { h.haie = true; h.face = -SUITE * (h.i * 5 % 7); } this.w.run(this.escorte(this.tous[FORT]!, RANGE, .4)); }
+  private *escorte(h: Homme, to: Vec2, retard: number): Script { h.pris = true; h.v.corps = CORPS; yield retard; yield* this.aller(h.i, to, S, 40); h.v.corps = 0; h.haie = true; h.face = DEMI; }
 }

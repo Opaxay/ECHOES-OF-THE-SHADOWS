@@ -53,9 +53,11 @@ const LASSE: PuppetPose = { by: 11.5, bust: 10, dos: 12, cou: 12, tete: 26, m1x:
 const TAQUINE: PuppetPose = { balle: 1, bust: -7, dos: 0, cou: 2, tete: 16, bx: -0.6, by: 12.6, m1x: 7.4, m1y: 7.8, k1: 0.7, a1: 0, m2x: 4, m2y: -6.6, k2: 1, bouche: 0.5, f1a: -14, f2a: -14 };
 /** à genoux sur le matelas, face à elle ; puis contre elle */
 const GENOUX: PuppetPose = { by: 5.2, bx: 0, bust: 2, dos: 6, cou: 4, tete: -6, c1: 0, c2: 0, m1x: 2, m1y: -9, m2x: 3, m2y: -8.6, a1: 0, a2: 0, f1x: -4, f2x: -5.4, f1a: -46, f2a: -50, g1: 1, g2: 1 };
-const BLOTTI: PuppetPose = { ...GENOUX, bx: 1, bust: 9, dos: 8, cou: 6, tete: 16, m1x: 6.4, m1y: -3.4, m2x: 7, m2y: -2.6, a1: 40, a2: 40, k1: 0.8, k2: 0.8 };
+const BLOTTI: PuppetPose = { ...GENOUX, by: 8, bx: 0.5, bust: 3, dos: 6, cou: 6, tete: 20, m1x: 6.4, m1y: -3.4, m2x: 7, m2y: -2.6, a1: 40, a2: 40, k1: 0.8, k2: 0.8 };
+/** assis sur ses talons, les mains sur les cuisses : il attend */
+const ATTEND: PuppetPose = { ...GENOUX, m1x: 5, m1y: -7.2, a1: 60, k1: 1, m2x: 3.4, m2y: -8.4, a2: 40, k2: 1 };
 /** ramassé sous elle, le nez dans ses manches */
-const TAPI: PuppetPose = { ...GENOUX, by: 4.2, bx: -6, bust: 18, dos: 42, cou: 10, tete: 72, m1x: 5, m1y: -4.4, a1: -40, m2x: 5.4, m2y: -4, a2: -40, k1: 0.7, k2: 0.7, f1x: -8, f2x: -9.4, ep: 1.4, trem: 0.4, ra: 0.8 };
+const TAPI: PuppetPose = { ...GENOUX, by: 5.4, bx: 0, bust: 3, dos: 9, cou: 8, tete: 38, m1x: 5, m1y: -4.4, a1: -40, m2x: 5.4, m2y: -4, a2: -40, k1: 0.7, k2: 0.7, ep: 1.4, trem: 0.4, ra: 0.8 };
 /** pendu à son échelle : les pieds sur un barreau, les mains au montant, l'une plus haut que l'autre */
 const BARREAU: PuppetPose = { by: 11.9, bx: -2, bust: -2, dos: 2, cou: 6, tete: 26, c1: 1, c2: 1, t1x: 7.8, t1y: 22.5, t2x: 8.2, t2y: 16, a1: 80, a2: 80, f1x: 6, f2x: 5.4, f1y: 0, f2y: 0, f1a: 6, f2a: 6 };
 /** il se laisse tomber d'un barreau (13 px) */
@@ -67,7 +69,7 @@ const enFace = (q: PuppetPose): PuppetPose => { const o: PuppetPose = { ...base,
 
 // ───── poses de la table, de l'âtre et de la porte
 /** les lèvres au bord d'un bol posé trop haut pour lui, les deux mains autour */
-const BOIT: PuppetPose = { c1: 1, c2: 1, t1x: 9.6, t1y: 24.6, t2x: 14, t2y: 24.8, a1: 40, a2: 40, k1: 1, k2: 1, by: 12.4, bust: 17, dos: 12, cou: 6, tete: 22, bx: 0.6, f1a: -16, f2a: -20, o1: 0.2, o2: 0.2 };
+const BOIT: PuppetPose = { c1: 1, c2: 1, t1x: 10.4, t1y: 25.4, t2x: 13.6, t2y: 25.4, a1: 40, a2: 40, k1: 1, k2: 1, by: 12.4, bust: 10, dos: 10, cou: 6, tete: 22, bx: 0.6, f1a: -16, f2a: -20, o1: 0.2, o2: 0.2 };
 /** plié sur sa toux, le poing devant la bouche ; la tête ne descend pas plus bas que les épaules */
 const TOUX: PuppetPose = { c1: 0, c2: 0, m1x: 6.2, m1y: 0.6, a1: -50, k1: 1, o1: 0, m2x: 4, m2y: -7, a2: 0, k2: 1, o2: 0, by: 10.6, bx: -0.6, bust: 24, dos: 18, cou: 8, tete: 40, f1a: 0, f2a: 0, bouche: 0 };
 /** les deux mains tendues à qui saurait quoi faire, le visage levé */
@@ -86,7 +88,7 @@ const anims: Record<string, Anim> = {
 
   // Il cache la balle derrière lui, fait semblant, lance, et se hausse sur la pointe des pieds pour la suivre.
   lance_balle: cles(3, false, [
-    [0, { balle: 1, m1x: 5, m1y: -5, a1: 20, m2x: 5.6, m2y: -5, tete: 14 }], [0.35, { m1x: 5.5, m1y: -3.6, tete: 6 }],
+    [0, { balle: 1, m1x: 8, m1y: -3.6, a1: 20, m2x: 8.4, m2y: -5, tete: 14 }], [0.35, { m1x: 8.4, m1y: -2.8, tete: 6 }],
     [0.85, { bust: -14, dos: -4, bx: -2, by: 11.2, m1x: -8, m1y: 2.4, k1: -0.4, a1: -20, m2x: 8, m2y: 1, tete: -8, f1x: 3, f1y: 1.8, f1a: 20 }], [0.95, { m1x: -8.6, m1y: 1.8, bust: -16 }],
     [1.12, { f1x: 5, f1y: 0, f1a: 0 }, 'choc'], [1.14, { bust: 18, dos: 6, bx: 2.4, m1x: 8.4, m1y: 5.4, k1: 1, a1: 0, m2x: -5, m2y: -6, tete: -6, jl: 0 }], [1.17, { jl: 1 }], [1.34, { bust: 24, m1x: 8, m1y: -5, by: 11 }],
     [1.8, { bust: 2, bx: 1.6, by: 12.4, m1x: 5, m1y: 3, m2x: 4, m2y: -5, tete: -10, f1x: 3, f2x: -1.2, f1a: -24, f2a: -24, dz: 0.4 }], [2.4, { by: 12.8, m1x: 6, m1y: 6.5, m2x: 6.5, m2y: 5.5, f1a: -34, f2a: -34 }], [3, { by: 12.6 }],
@@ -95,7 +97,7 @@ const anims: Record<string, Anim> = {
   // Accroupi d'un coup, les deux mains dessus, et déjà debout, serrée contre lui.
   ramasse: cles(1.3, false, [
     [0, {}], [0.42, { by: 6.6, bust: 34, dos: 20, cou: 0, tete: 40, c1: 1, c2: 1, t1x: CONTACT.ramasseEnfant - 0.6, t1y: 5.6, t2x: CONTACT.ramasseEnfant + 1.6, t2y: 4.8, a1: 166, a2: 172, o1: 0.7, o2: 0.7, f1x: 3, f2x: -2.8 }],
-    [0.56, { by: 6.4, c1: 1, c2: 1, o1: 0.2, o2: 0.2, bust: 34, dos: 20, tete: 40 }], [1.3, { by: 11.9, bust: 1, dos: 3, cou: 6, tete: 14, c1: 0, c2: 0, m1x: 5, m1y: -5, a1: 20, m2x: 5.6, m2y: -5, a2: 0, o1: 0, o2: 0, f1x: 2.2, f2x: -2 }],
+    [0.56, { by: 6.4, c1: 1, c2: 1, o1: 0.2, o2: 0.2, bust: 34, dos: 20, tete: 40 }], [1.3, { by: 11.9, bust: 1, dos: 3, cou: 6, tete: 14, c1: 0, c2: 0, m1x: 8, m1y: -3.6, a1: 20, m2x: 8.4, m2y: -5, a2: 0, o1: 0, o2: 0, f1x: 2.2, f2x: -2 }],
   ], { fondu: 0.2, evts: [{ t: 0.5, nom: 'prend' }], plus: (t, q) => { q.balle = t > 0.5 ? 1 : 0; } }),
 
   rit: cles(2.2, true, [
@@ -149,7 +151,7 @@ const anims: Record<string, Anim> = {
     [13.4, { t1x: D - 1.8, t1y: 15.6, a1: 6, o1: 0.5, bust: 20, tete: 34 }], [14.8, { t1y: 14, bust: 20, by: 11.2 }], ...coup(15.5, 14.2, 0.18), [15.7, { bust: 20 }],
     [16.3, { t1x: D - 1.8, t1y: 13.6, a1: 4, o1: 0.7, bust: 20, tete: 38, by: 11.2, dos: 12, bx: 0 }],
     // la main reste collée pendant que le reste descend
-    [17.4, { by: 8.2, t1y: 12.4, f1x: 2, f2x: -1.4, tete: 40 }], [17.7, { by: 8, t1y: 12.2, c1: 1, front: 1 }], [19.4, { ...assis, c1: 1, t1y: 9, t1x: D - 1.8 }], [20.4, { c1: 1, t1y: 8.4, t1x: D - 1.8, o1: 0.4, tete: 36 }], [21.6, { c1: 0, m1x: 4.4, m1y: -4.4, a1: 20, o1: 0, tete: 46, dos: 20 }], [22, { tete: 47, bust: 12 }], [24, { tete: 47, bust: 12 }],
+    [17.4, { by: 8.2, t1y: 12.4, f1x: 2, f2x: -1.4, tete: 40 }], [17.7, { by: 8, t1y: 12.2, c1: 1, front: 1 }], [19.4, { ...assis, c1: 1, t1y: 9, t1x: D - 1.8 }], [20.4, { c1: 1, t1y: 8.4, t1x: D - 1.8, o1: 0.4, tete: 36 }], [21.6, { c1: 0, m1x: 4.4, m1y: -4.4, a1: 20, o1: 0, tete: 46, dos: 20 }], [22, { tete: 47, bust: 12, dos: 20 }], [22.9, { tete: 44, dos: 17, bust: 11 }], [24, { tete: 47, bust: 12, dos: 20 }],
   ], { reprise: 22, evts: [0.8, 1.18, 1.56, 6.1, 6.52, 6.98, 11.7, 12.4, 15.5].map(t => ({ t: t - 0.01, nom: 'coup' })), plus: (t, q) => { q.trem = 0.12 + 0.3 * lisse(8, 17, t); } }),
   assis: cles(6, true, [[0, { ...assis, tete: 46, dos: 20, trem: 0.35 }], [3.4, { tete: 47 }], [3.9, { tete: 24, dos: 16 }], [4.6, { tete: 22 }], [5.3, { tete: 46, dos: 20 }]]),
 
@@ -303,26 +305,26 @@ const anims: Record<string, Anim> = {
   ], { fondu: 0.25, evts: [{ t: 0.3, nom: 'toux' }, { t: 0.66, nom: 'toux' }] }),
   // Elle s'est levée d'un coup. Il pousse sur ses mains, il tourne vers elle et s'assoit sur ses talons, encore plein de sommeil.
   s_eveille: cles(1.7, false, [
-    [0, enFace(couche)], [0.18, { tete: 82, dos: -40 }], [0.36, { m1x: -4, m1y: -5 }], [0.5, { by: 5, bust: -30, dos: -10, cou: -4, tete: 24, bx: 4, m1x: -5, m1y: -7, m2x: -3, m2y: -7, f1x: 4, f2x: 6, s1: -1, s2: -1, tf: -1 }], [0.78, { tf: 1, tete: 10, bust: -6, dos: 4, bx: 1 }], [0.84, { s1: 1, s2: 1, f1x: -4, f2x: -5.4 }], [1.06, { ...GENOUX, bust: 5, tete: 4 }, 'choc'], [1.36, { tete: -14 }], [1.7, GENOUX],
+    [0, enFace(couche)], [0.18, { tete: 82, dos: -40 }], [0.36, { m1x: -4, m1y: -5 }], [0.5, { by: 5, bust: -30, dos: -10, cou: -4, tete: 24, bx: 4, m1x: -5, m1y: -7, m2x: -3, m2y: -7, f1x: 4, f2x: 6, s1: -1, s2: -1, tf: -1 }], [0.78, { tf: 1, tete: 10, bust: -6, dos: 4, bx: 1 }], [0.84, { s1: 1, s2: 1, f1x: -4, f2x: -5.4 }], [1.06, { ...GENOUX, bust: 5, tete: 14, m1x: 5.4, m1y: 3.6, k1: 0.8, a1: 100 }, 'choc'], [1.3, { m1x: 4.8, m1y: 4.2, tete: 10 }], [1.44, { m1x: 5.6, m1y: 3.4, tete: 2 }], [1.7, ATTEND],
   ], { fondu: 0.32, volte: true }),
   // Il se ramasse sous elle, la tête dans les épaules, tout petit.
   se_tapit: cles(3.4, false, [
-    [0, GENOUX], [0.12, { ep: 2, by: 5.6, tete: -14 }], [0.46, { ...TAPI, by: 3.6, bust: 23 }, 'choc'], [0.7, TAPI], [2.2, { bust: 15, tete: 68, trem: 0.3 }], [3.4, TAPI],
+    [0, ATTEND], [0.12, { ep: 2, by: 5.6, tete: -14 }], [0.46, { ...TAPI, by: 4.8, bust: 7 }, 'choc'], [0.7, TAPI], [2.2, { bust: 1.5, tete: 34, trem: 0.3 }], [3.4, TAPI],
   ], { fondu: 0.3, reprise: 0.7 }),
   // Le pire moment. La première lui échappe ; la seconde se casse dans une main qui n'est pas la sienne.
   tousse_tapi: cles(3.6, false, [
-    [0, TAPI], [0.1, { ep: 0.6, bust: 8, dos: 30, tete: 52 }], [0.2, { ep: 2, bust: 25, dos: 50, by: 5, tete: 82 }, 'choc'], [0.42, { bust: 14, dos: 38, tete: 64, by: 4.4 }], [0.54, { bust: 22, dos: 46, by: 4.8, tete: 74 }, 'choc'], [0.74, { bust: 16, dos: 40, trem: 0.7 }], [0.92, { bust: 20, by: 4.5 }], [1.3, { ...TAPI, trem: 0.6, ra: 0.2 }], [3.6, { ...TAPI, trem: 0.3, ra: 0.4 }],
+    [0, TAPI], [0.1, { ep: 0.6, bust: -1, dos: 4, tete: 24 }], [0.2, { ep: 2, bust: 10, dos: 17, by: 6, tete: 50 }, 'choc'], [0.42, { bust: 2, dos: 8, tete: 34, by: 5.6 }], [0.54, { bust: 8, dos: 15, by: 5.8, tete: 46 }, 'choc'], [0.74, { bust: 3, dos: 10, trem: 0.7 }], [0.92, { bust: 5, by: 5.5 }], [1.3, { ...TAPI, trem: 0.6, ra: 0.2 }], [3.6, { ...TAPI, trem: 0.3, ra: 0.4 }],
   ], { fondu: 0.25, reprise: 1.3, evts: [{ t: 0.18, nom: 'toux' }, { t: 0.52, nom: 'toux' }] }),
   // C'est passé. Il relève la tête, il la regarde, et il va se mettre dans ses bras.
   se_blottit_lit: cles(4.4, false, [
-    [0, TAPI], [0.5, { ...GENOUX, bust: 6, tete: -16, m1x: 4, m1y: -5, m2x: 5, m2y: -4 }], [0.72, { bust: 7, tete: -18 }], [1.15, { ...BLOTTI, by: 5.6, bust: 13 }], [1.4, BLOTTI], [2.9, { bust: 12, bx: 1.4 }], [4.4, BLOTTI],
+    [0, TAPI], [0.5, { ...GENOUX, bust: 2, tete: -16, m1x: 4, m1y: -5, m2x: 5, m2y: -4 }], [0.72, { bust: 3, tete: -18 }], [1.15, { ...BLOTTI, by: 8.6, bust: 7 }], [1.4, BLOTTI], [2.9, { bust: 5, bx: 0.8 }], [4.4, BLOTTI],
   ], { fondu: 0.2, reprise: 1.4 }),
   tousse_blotti: cles(2, false, [
     [0, BLOTTI], [0.16, { ep: 1.4, bust: 4 }], [0.28, { ep: 0, bust: 17, dos: 18, tete: 32 }, 'choc'], [0.5, { bust: 9, dos: 10 }], [0.62, { bust: 18, dos: 19, tete: 34 }, 'choc'], [1.2, { bust: 9, dos: 9, tete: 18 }], [2, BLOTTI],
   ], { fondu: 0.25, evts: [{ t: 0.26, nom: 'toux' }, { t: 0.6, nom: 'toux' }] }),
   // Les bras sont partis. Il ne comprend pas ; il en tend un, la main ouverte, et il attend.
   tend_main_lit: cles(3.4, false, [
-    [0, BLOTTI], [0.5, { ...GENOUX, bust: 0, tete: -8 }], [0.9, { bust: 1, tete: -14 }], [1.3, { m1x: 4, m1y: -4, a1: 20 }], [1.75, { bust: 9, bx: 1.4, m1x: 10.8, m1y: 0.6, a1: -14, o1: 1, k1: 0.6, tete: -16 }], [2.4, { m1x: 11, m1y: 1.4 }], [3.4, { m1x: 10.4, m1y: -0.8, bust: 8, tete: -12, o1: 0.8 }],
+    [0, BLOTTI], [0.5, { ...ATTEND, bust: 0, tete: -8 }], [0.9, { bust: 1, tete: -14 }], [1.3, { m1x: 5, m1y: -4, a1: 20 }], [1.75, { bust: 9, bx: 1.4, m1x: 10.8, m1y: 0.6, a1: -14, o1: 1, k1: 0.6, tete: -16 }], [2.4, { m1x: 11, m1y: 1.4 }], [3.4, { m1x: 10.4, m1y: -0.8, bust: 8, tete: -12, o1: 0.8 }],
   ], { fondu: 0.3 }),
   // ───── fin du lit ─────
 
@@ -368,9 +370,9 @@ const anims: Record<string, Anim> = {
     [0, { bust: 2, m2x: 5, m2y: -7 }], [0.09, { bust: 13, dos: 9, bx: -1.6, by: 11.2, m1x: 6, m1y: -3, o1: 0.8, m2x: 7, m2y: -2, o2: 0.8, tete: 12 }, 'choc'], [0.5, { bust: 7, dos: 9, bx: -0.6, tete: 40, cou: 12, by: 11.6, m1x: 5, m1y: -5, m2x: 6, m2y: -4.4 }], [0.8, { tete: 38 }], [1.05, { tete: -16, cou: 2, dos: 0, bust: -3, bx: 0, by: 12.6, m1x: 4.6, m1y: 6, m2x: 6.4, m2y: 5, k1: 0.6, k2: 0.6, bouche: 0.7, f1a: -22, f2a: -22 }],
     [1.24, { by: 10.6, f1a: 0, f2a: 0 }, 'choc'], [1.44, { by: 12.4, f1a: -18, f2a: -18, m1y: 7, m2y: 6 }], [1.62, { by: 11, f1a: 0, f2a: 0 }, 'choc'], [2.2, { by: 11.6, bust: 12, dos: 8, tete: 14, m1x: 5, m1y: -4, m2x: 6, m2y: -4, k1: 1, k2: 1, bouche: 0.4 }],
   ], { fondu: 0.1, evts: [{ t: 1, nom: 'rit' }] }),
-  // Il tend les bras aussi haut qu'il peut. Elle passe au-dessus. Il reste un moment les bras en l'air.
+  // Il tend les bras aussi haut qu'il peut, un de chaque côté : la tête reste entre les deux. Elle passe au-dessus. Il reste un moment les bras en l'air.
   manque_balle: cles(1.7, false, [
-    [0, { by: 12.5, bust: 5, dos: 1, bx: 0.6, m1x: 7, m1y: 2.6, m2x: 7.8, m2y: 3.8, tete: -6, f1a: -18, f2a: -18, bouche: 0.3 }], [0.2, { by: 12.9, bust: -5, dos: -2, tete: -30, cou: 0, bx: 0, m1x: 4.6, m1y: 10.2, m2x: 6.4, m2y: 9.2, k1: 0.6, k2: 0.6, o1: 1, o2: 1, f1a: -36, f2a: -36 }], [0.36, { bust: -15, bx: -0.6, m1x: 1, m1y: 11, m2x: 3, m2y: 10.6, tete: -34 }], [0.54, { by: 10.8, bust: -9, f1a: 0, f2a: 0 }, 'choc'], [0.8, { by: 11.9, bust: -4, m1x: 3, m1y: 10, m2x: 5, m2y: 9, bouche: 0.1 }],
+    [0, { by: 12.5, bust: 5, dos: 1, bx: 0.6, m1x: 7, m1y: 2.6, m2x: 7.8, m2y: 3.8, tete: -6, f1a: -18, f2a: -18, bouche: 0.3 }], [0.2, { by: 12.9, bust: -5, dos: -2, tete: -30, cou: 0, bx: 0, m1x: 9, m1y: 8.6, m2x: -8.4, m2y: 7, k1: 0.8, k2: -0.8, o1: 1, o2: 1, f1a: -36, f2a: -36 }], [0.36, { bust: -15, bx: -0.6, m1x: 7.6, m1y: 9.4, m2x: -10, m2y: 5, tete: -34 }], [0.54, { by: 10.8, bust: -9, f1a: 0, f2a: 0 }, 'choc'], [0.8, { by: 11.9, bust: -4, m1x: 8.6, m1y: 8.6, m2x: -9.4, m2y: 6, bouche: 0.1 }],
     [1.7, { bust: 2, dos: 3, tete: -10, m1x: 6, m1y: -3, m2x: 7, m2y: -2, o1: 0.4, o2: 0.4, k1: 1, k2: 1, bouche: 0 }],
   ], { fondu: 0.1 }),
   // Debout, petit, le poing devant la bouche. Il attend qu'on se retourne.
@@ -533,7 +535,7 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
   pl.plein([n(-1.4, 0.2), n(-3.6, -1.4), n(-2.6, -2.8), n(2.8, -2.8), n(3.8, -1.4), n(1.4, 0.2)]);
   tete(pl, c, q.bouche!, ch);
   manche(pl, c, 1, 60);
-  if (q.balle! > 0.5) { const b = entre(auBout(c), p(q.jx!, q.jy!), q.jl!); pl.rond(b, CONTACT.balle, 90); pl.ajour(b); }
+  if (q.balle! > 0.5) { const b = entre(auBout(c), p(q.jx!, q.jy!), q.jl!); pl.rond(b, CONTACT.balle, 220); pl.ajour(b); }
 }
 /** ce qu'il tient dépasse de son poing */
 const auBout = (c: Corps): P => va(c.po1, dir(c.am1), 2.4);

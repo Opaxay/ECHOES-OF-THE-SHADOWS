@@ -62,8 +62,8 @@ const anims: Record<string, Anim> = {
   ], { evts: [{ t: 0.8, nom: 'montre' }], fondu: 0.3 }),
   // Il fait passer la bretelle par-dessus sa tête, descend le coussin à bout de bras le long de lui, le pousse sous lui, et s'y laisse aller. Le lieu montre le coussin où est sa main (route.gens.ts). À rebours, il le ramasse et le remet au dos.
   s_assied: cles(2.1, false, [
-    [0, { ...FACE, ...VIVANT, plie: 0, sol: 0, gw: 0, gx: -1.6, gy: 1, dw: 0, dx: 4, dy: -12 }], [0.1, { gw: 0 }], [0.36, { gw: 1, gx: -1.2, gy: 2, pen: 2.4, roll: 5, pitch: 0.3, ty: -0.8, py: 0.6 }], [0.44, { gx: -1.4, gy: 2.4 }], [0.66, { gx: -6, gy: 0.4, pen: -1, roll: 0, ty: 0 }],
-    [0.6, { plie: 0 }], [0.96, { gx: -4.6, gy: -11, pen: -5, plie: 0.42, pitch: 0.6, voute: 1.4, py: 0 }], [1.24, { gx: -3.2, gy: -13.8, pen: -11, plie: 0.98, pitch: 0.8, voute: 3 }, 'choc'], [1.3, { sol: 0, dw: 0 }], [1.5, { gx: 1, gy: -13.4, pen: -7, plie: 1.16 }],
+    [0, { ...FACE, ...VIVANT, plie: 0, sol: 0, gw: 0, gx: -6, gy: -7, dw: 0, dx: 4, dy: -12 }], [0.14, { gx: -4, gy: -12 }], [0.26, { gw: 1 }], [0.36, { gx: -7.6, gy: -2 }], [0.52, { gx: -2.2, gy: 3 }], [0.58, { gx: -2.4, gy: 3 }], [0.82, { gx: -6.2, gy: 0.2 }], [1.04, { gx: -4.6, gy: -11 }], [0.36, { pen: 2.4, roll: 5, pitch: 0.3, ty: -0.8, py: 0.6 }], [0.76, { pen: -1, roll: 0, ty: 0 }],
+    [0.6, { plie: 0 }], [0.96, { pen: -5, plie: 0.42, pitch: 0.6, voute: 1.4, py: 0 }], [1.24, { gx: -3.2, gy: -13.8, pen: -11, plie: 0.98, pitch: 0.8, voute: 3 }, 'choc'], [1.1, { dw: 0 }], [1.3, { sol: 0, dx: 6 }], [1.5, { gx: 1, gy: -13.4, pen: -7, plie: 1.16 }],
     [1.6, { dw: 1, dx: 1.6, dy: -13 }], [1.78, { plie: 1.44, sol: 0.75, py: -1, pen: -1 }, 'choc'], [2.1, { plie: 1.38, sol: 1, py: 0, pen: 0, pitch: 0.1, gx: 3.6, dx: -3.6, gy: -11, dy: -10.4, voute: 0 }],
   ], { evts: [{ t: 1.24, nom: 'pose' }, { t: 1.76, nom: 'assis' }], fondu: 0.2 }),
   assis: cles(8, true, [

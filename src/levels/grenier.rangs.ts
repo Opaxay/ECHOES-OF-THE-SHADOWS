@@ -15,8 +15,8 @@ const borne = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const brin = (n: number, s: number) => { const v = Math.sin(n * 127.1 + s * 311.7) * 43758.5453; return v - Math.floor(v); };
 /** à partir de là, son ombre va jusqu'à la banquette et porte */
 const PORTE = .45;
-/** Ce qu'on voit de lui suit ce qu'il fait, jamais plus vite que ça : part du geste par s pour se dresser, s pour chacune des images où il se tourne, crans par s quand il se penche ; px de la lampe où il est droit, où il est penché tout à fait, où il se redresse, où il l'est. */
-const VU = { leve: 1.7, tour: .08, penche: 9, droit: 15, plein: 58, lache: 84, fin: 108 };
+/** Ce qu'on voit de lui suit ce qu'il fait, jamais plus vite que ça : part du geste par s pour se dresser, s pour chacune des images où il se tourne, crans par s quand il se penche ; px de la lampe où il est droit, où il est penché tout à fait, où il se redresse, où il l'est ; s pour chaque taille de son ombre au sol, s pour les reflets de l'eau. */
+const VU = { leve: 1.7, tour: .08, penche: 9, droit: 15, plein: 58, lache: 84, fin: 108, sol: .03, eau: .4 };
 /** s d'un souffle ; un pixel, et chacun le sien */
 const SOUFFLE = 4.2;
 /** La mèche qui a brûlé rougeoie encore : ce qu'il en reste, et s pour y descendre. Une rangée de braises, et l'on voit d'un bout à l'autre qui n'a pas la sienne. */
@@ -27,8 +27,8 @@ interface Dormant {
   x: number; /** travée, 0 : celle qu'on joue */ rang: number; n: number; /** 0 couché .. 1 debout */ k: number; /** ce qu'on en voit */ vu: Vu; vers: 1 | -1; retard: number; attente: number; braise: number;
   /** on vient de toucher à sa lampe : jusqu'où il se dresse, s qu'il lui reste à regarder qui est là */ sursaut: number; reste: number; eveil: Eveil;
 }
-/** `k` dressé ; `cote` où il regarde ; `tour` 0 de profil .. 3 de face ; `penche` vers elle, en crans */
-interface Vu { k: number; cote: 1 | -1; tour: number; penche: number }
+/** `k` dressé ; `cote` où il regarde ; `tour` 0 de profil .. 3 de face ; `penche` vers elle, en crans ; `sol` la taille de son ombre par terre ; `eau` ce qu'on voit des reflets à sa place */
+interface Vu { k: number; cote: 1 | -1; tour: number; penche: number; sol: number; eau: number }
 const SIENNE: Eveil = { k: 1, meche: null };
 
 export class Vague {
@@ -40,7 +40,7 @@ export class Vague {
   private froid: Light[] = [];
   /** `eveil(n)`, pour la n-ième personne de la travée jouée. `rompt(x)` : la lampe passe devant quelqu'un qui ne se lève pas, et la file se coupe là */
   constructor(private w: World, private eveil: (n: number) => Eveil, private rompt: (x: number) => void) {
-    P.travees.forEach((_, rang) => { for (let n = 0; n < P.rang.n + (rang ? 1 : 0); n++) { const s = rang * 40 + n; this.gens.push({ x: dormeur(n), rang, n: s, k: 0, vu: { k: 0, cote: 1, tour: 0, penche: 0 }, vers: 1, retard: brin(s, 1) * .42, attente: 0, braise: 0, sursaut: 0, reste: 0, eveil: SIENNE }); } });
+    P.travees.forEach((_, rang) => { for (let n = 0; n < P.rang.n + (rang ? 1 : 0); n++) { const s = rang * 40 + n; this.gens.push({ x: dormeur(n), rang, n: s, k: 0, vu: { k: 0, cote: 1, tour: 0, penche: 0, sol: 0, eau: 0 }, vers: 1, retard: brin(s, 1) * .42, attente: 0, braise: 0, sursaut: 0, reste: 0, eveil: SIENNE }); } });
     for (let r = 1; r < 4; r++) this.lueurs.push({ id: `sillage${r}`, pos: { x: 0, y: P.travees[r]! + 66, z: 26 }, radius: 190, color: [.98, .72, .46], intensity: 0, flicker: .1, castsShadow: false });
     for (let i = 0; i < 3; i++) this.froid.push({ id: `eau${i}`, pos: { x: 0, y: P.a + 12, z: 5 }, radius: 54, color: [.42, .92, .96], intensity: 0, flicker: .25, castsShadow: false });
     w.lights.push(...this.lueurs, ...this.froid);
@@ -103,11 +103,13 @@ export class Vague {
     const tient = (n: number) => { const g = this.gens[n]; return !!g && !g.rang && g.eveil.k === 1 && g.k >= PORTE; }, met = (s: DrawSprite) => { this.sprites.push(s); };
     for (const g of this.gens) {
       const y = P.travees[g.rang]!, seul = g.eveil.k; if (!g.rang) this.mecher(g, met);
-      if (seul < 1 && !g.rang && g.x > P.bande.x0) met({ frame: REFLETS[Math.floor(this.t * 6 + g.n * 3) % 16]!, x: g.x, y: y + .3 });
-      const v = this.vue(g.rang), d = v.x - g.x, clarte = this.tous !== null ? 0 : v.force * borne((V.bosse - Math.abs(d)) / 60), la = clarte > 0 || g.k > 0 || g.vu.k > 0, i = this.pose(g, d, la, dt); if (!la) continue;
+      const u = g.vu; u.eau = borne(u.eau + (seul < 1 && !g.rang && g.x > P.bande.x0 ? dt : -dt) / VU.eau); if (u.eau > 0) met({ frame: REFLETS[Math.floor(this.t * 6 + g.n * 3) % 16]!, x: g.x, y: y + .3, alpha: u.eau });
+      const v = this.vue(g.rang), d = v.x - g.x, clarte = this.tous !== null ? 0 : v.force * borne((V.bosse - Math.abs(d)) / 60), la = clarte > 0 || g.k > 0 || g.vu.k > 0, i = this.pose(g, d, la, dt); if (!la) { u.sol = 0; continue; }
       // un tas qu'on devine, puis quelqu'un : il se remplit à mesure qu'il se dresse
-      met({ frame: gens((g.n * 5 + g.rang) % 12, i), x: g.x, y: y + .4, flipX: g.vu.cote < 0 && g.vu.tour <= 2, alpha: clarte * .9 + (1 - clarte * .9) * borne(g.vu.k / .16) }); if (g.k <= .05) continue;
-      if (g.rang) met({ frame: traine(g.k), x: g.x, y: y + 1 }); else met({ frame: dalle(seul < 1 ? Math.min(1, Math.floor(etendue(g.k) * 5)) : g.k >= PORTE ? PLEINE : Math.floor(etendue(g.k) / etendue(PORTE) * PLEINE), !tient(g.n - 1) && g.x > P.bande.x0 + 20, !tient(g.n + 1)), x: g.x, y: y + 1 });
+      met({ frame: gens((g.n * 5 + g.rang) % 12, i), x: g.x, y: y + .4, flipX: g.vu.cote < 0 && g.vu.tour <= 2, alpha: clarte * .9 + (1 - clarte * .9) * borne(g.vu.k / .16) }); if (g.k <= .05) { u.sol = 0; continue; }
+      // sa lampe partie, elle se retire en quelques images ; mais sa lisière s'éteint tout de suite : elle ne porte plus
+      const taille = seul < 1 ? Math.min(1, Math.floor(etendue(g.k) * 5)) : g.k >= PORTE ? PLEINE : Math.floor(etendue(g.k) / etendue(PORTE) * PLEINE); u.sol += borne(taille - u.sol, -dt / VU.sol, dt / VU.sol);
+      if (g.rang) met({ frame: traine(g.k), x: g.x, y: y + 1 }); else met({ frame: dalle(taille === PLEINE && u.sol > PLEINE - 1 ? PLEINE : Math.min(PLEINE - 1, Math.round(u.sol)), !tient(g.n - 1) && g.x > P.bande.x0 + 20, !tient(g.n + 1)), x: g.x, y: y + 1 });
     }
     w.extraSprites.push(...this.sprites);
   }

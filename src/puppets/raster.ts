@@ -165,15 +165,15 @@ export class Calque {
     this.etendre(Math.max(0, ox), Math.max(0, oy - h + 1)); this.etendre(Math.min(W - 1, ox + w - 1), Math.min(H - 1, oy));
   }
 
-  /** Rend ce qui est peint, relatif à (ox, oy), puis vide le calque. `echo` : éclat du contour (0 = au présent). `fil` : jour laissé tout autour, là où il passe devant celui qu'il touche. */
-  detacher(ox: number, oy: number, echo: number, fil = 0): Decoupe {
+  /** Rend ce qui est peint, relatif à (ox, oy), puis vide le calque. `echo` : éclat du contour (0 = au présent), `galon` : celui des galons. `fil` : jour laissé tout autour, là où il passe devant celui qu'il touche. */
+  detacher(ox: number, oy: number, echo: number, fil = 0, galon = 1): Decoupe {
     const { masque, jour, lueur, or } = this, d: number[] = [];
     if (this.x1 >= 0) {
       const X0 = Math.max(0, this.x0 - 1), Y0 = Math.max(0, this.y0 - 1), X1 = Math.min(W - 1, this.x1 + 1), Y1 = Math.min(H - 1, this.y1 + 1);
       for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
         const i = y * W + x; let b = 0;
-        if (BITS[masque[i]!]! >= PLEIN) { d.push(x - ox, y - oy, 255 - jour[i]!, lueur[i]!, jour[i] && echo ? or[i]! : 0); continue; }
-        if (!echo && !fil) continue; const bord = this.noir(x - 1, y) || this.noir(x + 1, y) || this.noir(x, y - 1) || this.noir(x, y + 1); if (echo) b = Math.max(or[i]!, bord ? 255 * echo : 0);
+        if (BITS[masque[i]!]! >= PLEIN) { d.push(x - ox, y - oy, 255 - jour[i]!, lueur[i]!, jour[i] && echo ? or[i]! * galon : 0); continue; }
+        if (!echo && !fil) continue; const bord = this.noir(x - 1, y) || this.noir(x + 1, y) || this.noir(x, y - 1) || this.noir(x, y + 1); if (echo) b = Math.max(or[i]! * galon, bord ? 255 * echo : 0);
         if (b || (bord && fil)) d.push(x - ox, y - oy, -1, bord ? fil : 0, b);
       }
     }

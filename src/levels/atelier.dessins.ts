@@ -66,22 +66,31 @@ export class Porte {
 }
 
 // ───── sa main, au pied du mur ─────
-/** Une ombre qui descend le long d'un mur ne s'arrête pas au bord du lit : elle passe sur le drap. Ses doigts y viennent chercher les nôtres, les seuls d'ici à être en vrai. */
-const NOIR: Record<string, RGB> = { x: [40, 26, 50], o: [66, 44, 72] };
-/** De haut en bas, le poignet d'abord, à la 4e colonne : `sous` passe derrière notre main, `sur` par-dessus. Du poing fermé sur son fil aux doigts grands ouverts. */
-const MAINS: readonly { sous: readonly string[]; sur: readonly string[] }[] = [
-  { sous: ['...xx....', '...xx....', '..xxxx...', '.xxxxxx..', '.xxxxxx..', '.xxxxxx..', '..xxxx...'], sur: ['', '', '', '', '.oxxxo...', '.xxoxx...', '..xxx....'] },
-  { sous: ['...xx....', '...xx....', '..xxxx...', '.xxxxxx..', '.xxxxxx..', '.xxxxxx..', '.x....x..'], sur: ['', '', '', '', '', '.xox.....', '.xxx.....', '.x.x.....'] },
-  { sous: ['...xx....', '...xx....', '..xxxx...', '.xxxxxx..', '.xxxxxxx.', '.xxxxx.x.', 'x.x..x.x.', 'x.x..x...'], sur: [] },
-  { sous: ['...xx....', '...xx....', '..xxxx...', '.xxxxxxx.', 'xxxxxxx.x', 'x.xxxxx.x', 'x.x.x.x..', 'x.x.x..x.', '..x.x..x.'], sur: [] },
+/**
+ * Une ombre qui descend le long d'un mur ne s'arrête pas au bord du lit : elle passe sur le drap. Ses doigts y viennent chercher les nôtres, les seuls d'ici à être en vrai.
+ * Le bras est repeint par-dessus elle, de plus en plus noir, un fil de jour de chaque côté : sans lui, on ne verrait pas à qui est cette main.
+ */
+const NOIR: Record<string, RGB> = { x: [16, 9, 24], o: [62, 34, 54] }, PEAU: RGB = [50, 32, 46], JOUR: RGB = [150, 82, 58];
+/** Du poing fermé sur son fil aux doigts grands ouverts, de haut en bas ; le poignet au milieu. */
+const MAINS: readonly (readonly string[])[] = [
+  ['...xxx...', '..xxxxx..', '.xxxxxxx.', '.xxoxoxx.', '.xxoxoxx.', '..xoxox..'], ['...xxx...', '..xxxxx..', '.xxxxxxx.', '.xxxoxxx.', '.xoxoxox.', '.xoxoxo..', '..x.x....'],
+  ['...xxx...', '..xxxxx..', '.xxxxxxx.', 'xxxxxxxx.', 'x.xoxoxx.', '..x.x.x..', '..x.x.x..'], ['...xxx...', '..xxxxx..', '.xxxxxxxx', 'xxxxxxx.x', 'x.xxxxx..', '.x.x.x.x.', '.x.x.x.x.', '...x.x...'],
 ];
-const doigts = garde((k: string) => { const [n, sur, coupe] = k.split(' ').map(Number) as [number, number, number], l = (sur ? MAINS[n]!.sur : MAINS[n]!.sous).slice(coupe), h = Math.max(1, l.length); return image(9, h, (x, z) => { const c = NOIR[l[h - 1 - z]?.[x] ?? '.']; return c ? { c } : null; }); });
+const doigts = garde((k: string) => { const [n, coupe] = k.split(' ').map(Number) as [number, number], l = MAINS[n]!.slice(coupe), h = l.length; return image(9, h, (x, z) => { const c = NOIR[l[h - 1 - z]![x]!]; return c ? { c } : null; }); });
+/** Le bras, de l'épaule au poignet par le coude, en px depuis l'épaule ; le fil de jour s'arrête à la ligne `clair`, où commence le drap. */
+const manche = garde((k: string) => {
+  const [cx, cy, mx, my, clair] = k.split(' ').map(Number) as [number, number, number, number, number], g = Math.min(0, cx, mx) - 2, w = Math.max(0, cx, mx) + 3 - g, axe = (r: number) => Math.round(r < cy ? cx * r / cy : cx + (mx - cx) * (r - cy) / Math.max(1, my - cy)) - g;
+  const f = image(w, my + 1, (x, z) => { const r = my - z, d = Math.abs(x - axe(r)), n = Math.min(1, r / clair) ** 1.5; return d < 2 ? { c: PEAU.map((v, i) => v + (NOIR.x![i]! - v) * n) as RGB } : d === 2 && r > 1 && r < clair ? { c: JOUR, e: .1 } : null; }); f.ax = -g; return f;
+});
 export class Main {
-  private s: [DrawSprite, DrawSprite];
-  constructor(w: World) { const q = (y: number): DrawSprite => ({ x: 0, y, z: 0, frame: doigts('0 0 0'), alpha: 0 }); this.s = [q(P.lit.y1 - 1), q(P.genoux.y + .5)]; w.extraSprites.push(...this.s); }
-  /** `poignet` sur le mur ; `ouverte` 0 le poing .. 1 */
-  update(poignet: { x: number; z: number }, ouverte: number) {
-    const y = Math.round(P.mur - poignet.z), coupe = Math.max(0, P.lit.y0 - P.lit.z - 1 - y), n = Math.max(0, Math.min(MAINS.length - 1, Math.round(ouverte * (MAINS.length - 1))));
-    this.s.forEach((q, sur) => { const l = (sur ? MAINS[n]!.sur : MAINS[n]!.sous).length - coupe; q.alpha = l > 0 ? .92 : 0; if (l <= 0) return; q.frame = doigts(`${n} ${sur} ${coupe}`); q.x = Math.round(poignet.x) + 1; q.z = q.y - (y + coupe + l - 1); });
+  private bras: DrawSprite; private main: DrawSprite;
+  constructor(w: World) { const q = (y: number): DrawSprite => ({ x: 0, y, z: 0, frame: doigts('0 0'), alpha: 0 }); this.bras = q(P.lit.y1 - 1); this.main = q(P.genoux.y + .5); w.extraSprites.push(this.bras, this.main); }
+  /** `bras` : épaule, coude, poignet, sur le mur ; `ouverte` 0 le poing .. 1 */
+  update(bras: { x: number; z: number }[], ouverte: number) {
+    const bord = P.lit.y0 - P.lit.z - 1, [e, c, m] = bras.map(q => ({ x: Math.round(q.x), y: P.mur - q.z })) as [Vec2, Vec2, Vec2]; m.y += 3 * Math.max(0, Math.min(1, (m.y - bord + 5) / 7)); // sur le drap, elle s'allonge
+    for (const q of [e, c, m]) q.y = Math.round(q.y); const n = Math.max(0, Math.min(MAINS.length - 1, Math.round(ouverte * (MAINS.length - 1)))), coupe = Math.max(0, bord - m.y), l = MAINS[n]!.length - coupe;
+    this.main.alpha = l > 0 ? 1 : 0; if (l > 0) Object.assign(this.main, { frame: doigts(`${n} ${coupe}`), x: m.x, z: this.main.y - (m.y + coupe + l - 1) });
+    // il ne se détache d'elle que lorsqu'il lui passe devant
+    const b = this.bras; b.alpha = m.y > c.y && c.y > e.y ? Math.max(0, Math.min(1, (m.y - 134) / 8)) : 0; if (b.alpha) Object.assign(b, { frame: manche(`${c.x - e.x} ${c.y - e.y} ${m.x - e.x} ${m.y - e.y} ${bord - e.y}`), x: e.x, z: b.y - m.y });
   }
 }

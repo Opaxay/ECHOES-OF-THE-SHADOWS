@@ -4,12 +4,12 @@
  */
 import { ramp, noise, fbm } from '../paint/kit';
 import { M, STAND, VSim, stone, type Peau, type VPose, type VRig } from './veilleur';
-import { P, bake, breath, capOf, seq, wave, type Act } from './veilleur_clips';
+import { P, bake, breath, capOf, gait, seq, wave, type Act } from './veilleur_clips';
 import type { CMat, Mesh } from './mesh';
 import { type V, at, clamp, keys, lerp, smooth, TAU } from './math';
 import { Cloth } from './cloth';
 import type { Jobs } from './types';
-import { torsoYaw, type Dir } from '../../src/art/stride';
+import { GAITS, SPIN, torsoYaw, type Dir } from '../../src/art/stride';
 
 // ── ceux qui dorment debout ──
 /** Un rang de dormeurs ne penche pas d'un seul bloc : chacun laisse tomber sa cloche du côté où il regarde. */
@@ -17,6 +17,8 @@ const cote = (cap: number) => (Math.cos(cap) > -.01 ? 1 : -1);
 /** Souffle lent : il monte en un tiers du temps, et redescend pendant les deux autres. */
 const souffle = (t: number) => Math.sin(TAU * t + .55 * Math.sin(TAU * t));
 const dort = (t: number, cap: number): VPose => { const s = cote(cap), b = souffle(t), r = souffle(t - .1); return P({ hz: 31.6 + .8 * b, hpitch: 5, hroll: 2.4 * s, hx: -1.6 * s, lean: 27 - 2 * b, side: 3 * s, bp: 38 - 3.4 * r, br: (Math.sin(cap) < -.9 ? 19 : 10) * s + 1.4 * r * s, by: 7 * s, rx: -14.5, ry: 15, rz: 19.6 + 1.1 * r, lx: 14.5, ly: 14, lz: 18.4 + 1.1 * r, rc: .5, lc: .52, rb: 2, lb: 2, elb: .25 }); };
+/** Le même sommeil, dans n'importe quel cap : le côté où penche sa cloche change en chemin, sans à-coup. */
+const somme = (cap: number): VPose => { const a = ((cap / TAU * 360) % 360 + 360) % 360, s = 1 - 2 * smooth(95, 130, a) * (1 - smooth(190, 262, a)), n = smooth(235, 268, a) * (1 - smooth(272, 306, a)); return { ...dort(0, 0), hroll: 2.4 * s, hx: -1.6 * s, side: 3 * s, br: 10 * s + 9 * n, by: 7 * s }; };
 const depuis = (n: number, list: (s: number, d: VPose) => Parameters<typeof seq>[2]) => (t: number, cap: number) => { const d = dort(0, cap); return seq(n, d, list(cote(cap), d))(t); };
 /** Il rêve : un sursaut, la cloche cogne et tinte, une main monte et ne trouve rien, le poids change de jambe, et tout retombe. */
 const remue = depuis(22, (s, d) => [
@@ -31,6 +33,8 @@ const salue = seq(41, STAND, [
   [4, { hz: 34.6, lean: 12, bp: 1, up: 1.5, rx: -15, ry: 15, rz: 30 }], [9, { hz: 33.6, lean: 16, bp: 9, up: .5, rx: -3.6, ry: 18, rz: 45, rb: 34, rc: .3, elb: .75 }, 'out'],
   [17, { hz: 29.4, hy: -6.5, hpitch: 12, lean: 43, bp: 64, up: 0, rx: -3, ry: 23, rz: 34, lx: 18, ly: 2, lz: 22, lc: .2 }], [19, { lean: 41.6, bp: 60 }], [24, { lean: 42.6, bp: 62.5 }], [31, { hz: 29, lean: 43.4, bp: 65 }],
   [37, { hz: 33.4, hy: 0, hpitch: 3, lean: 17, bp: 12, rx: -12, ry: 17, rz: 33, rb: 10, elb: .5, lx: 16.5, ly: 11, lz: 24.5 }], [40, STAND]]);
+/** Qui dort a déjà la tête basse : il finit de s'incliner sans se relever, et sa main vient à la poitrine en chemin. */
+const plonge = (t: number, cap: number): VPose => { const d = dort(0, cap); return seq(8, d, [[2, { bp: d.bp + 3, lean: d.lean + 3, rx: -12, ry: 18, rz: 23, by: 5 * cote(cap) }], [7, salue(31 / 40)]])(t); };
 /** Une main à plat sur la pierre, puis la cloche contre le mur, comme une oreille. Il reste ainsi. */
 const ecoute = seq(34, STAND, [
   [3, { hz: 34, lean: 13, bp: 2 }], [9, { hz: 33, lean: 22, twist: 9, bp: 8, rx: -12, ry: 33, rz: 50, rb: -62, rc: .04, elb: .8 }], [14, { hz: 31.8, hy: 3.4, hpitch: 8, lean: 31, twist: 13, bp: 5, br: 25, by: 34, lx: 15, ly: 19, lz: 25 }], [16, { lean: 30, br: 22 }],
@@ -53,6 +57,13 @@ const tord = (t: number, cap: number): VPose => {
   const d = vers(cap, [x, -20, 34 + .5 * tremble]), g = vers(cap, [-x, -20, 34 - .5 * tremble]), m = (a: number, b: number) => lerp(a, b, prise);
   return { ...p, hz: p.hz + .45 * tremble, side: p.side + .7 * tremble, rx: m(p.rx, d[0]), ry: m(p.ry, d[1]), rz: m(p.rz, d[2]), lx: m(p.lx, g[0]), ly: m(p.ly, g[1]), lz: m(p.lz, g[2]) };
 };
+
+// ── la porte de bronze ──
+/** Un anneau pend au battant, à hauteur de son front, du côté du mur : c'est la main de ce côté qui le tient, où que passe le reste du corps. */
+const anneau = (cap: number, p: VPose, k: number, ferme: number): VPose => { const h = vers(cap, [-3 * Math.cos(cap), -25, 48]), m = (a: number, b: number) => lerp(a, b, k); return Math.cos(cap) < 0 ? { ...p, rx: m(p.rx, h[0]), ry: m(p.ry, h[1]), rz: m(p.rz, h[2]), rc: m(p.rc, ferme), rb: m(p.rb, -20) } : { ...p, lx: m(p.lx, h[0]), ly: m(p.ly, h[1]), lz: m(p.lz, h[2]), lc: m(p.lc, ferme), lb: m(p.lb, -20) }; };
+const empoigne = (t: number, cap: number): VPose => { const i = t * 7; return anneau(cap, seq(8, STAND, [[2, { hz: 34, lean: 14, bp: 2 }], [5, { hz: 33, lean: 19, bp: 6 }], [7, { hz: 32, lean: 24, bp: 12 }]])(t), smooth(1, 5, i), i < 5 ? .1 : 1); };
+/** Il marche, et le battant vient avec lui. */
+const ouvre = (t: number, cap: number): VPose => anneau(cap, gait(t, P({ hz: 31.6, lean: 25, bp: 13 }), GAITS.walk, cap), 1, 1);
 
 /** Un bras passé entre deux barreaux vers une flamme au sol : il gagne deux pouces, tremble, retombe, recommence. */
 const tend = (t: number, cap: number): VPose => {
@@ -128,6 +139,7 @@ const assoit = (p: VPose, k: number): VPose => { const d = smooth(.25, 1, k), m 
 const assis = (n: number, fps: number, pose: (t: number) => Etat, o: Partial<Act> = {}): Act => ({ n, fps, legs: true, gust: 2, grip: .82, sim: Assis, peau: VIEUX, cadre: { w: 130, h: 190, ax: 65, ay: 158 }, habille: assoit, pose, plus: (m, _r, t, sim) => { (sim as Assis).peint(m); corde(m, pose(t)); }, ...o });
 
 const coup = (i0: number, k: number) => (i: number) => (i < i0 || i > i0 + 4 ? 0 : (i & 1 ? 1 : -1) * (i0 + 5 - i) * k);
+const SURSAUT = [7 / 3, 8 / 3, 3, 10 / 3, 11 / 3];
 const RANG: readonly Dir[] = ['e', 'se', 's', 'sw', 'w', 'n'], ACTS: Record<string, [readonly Dir[], Act]> = {
   dort_debout: [RANG, { n: 16, fps: 3.2, loop: true, gust: 2.4, pose: dort }],
   remue: [RANG, { n: 22, fps: 10, gust: 2.4, events: { 5: 'toll', 14: 'pas' }, ring: coup(5, .26), pose: remue }],
@@ -135,10 +147,18 @@ const RANG: readonly Dir[] = ['e', 'se', 's', 'sw', 'w', 'n'], ACTS: Record<stri
   salue: [['n', 's', 'e', 'w'], { n: 41, fps: 9, events: { 9: 'main', 17: 'salue', 31: 'releve' }, air: () => 9, pose: salue }],
   penche_ecoute: [['n', 'e', 'w'], { n: 34, fps: 9, events: { 9: 'main', 14: 'contact' }, air: () => 9, pose: ecoute }],
   tend: [['n'], { n: 30, fps: 5, loop: true, gust: 2.4, pose: tend }],
+  // ── ce qui passe d'une pose à l'autre (src/world/body.ts) ──
+  plonge: [['n', 's', 'e', 'w'], { n: 8, fps: 15, air: () => 9, pose: plonge }],
+  empoigne: [['e', 'w'], { n: 8, fps: 14, events: { 5: 'main' }, pose: empoigne }],
+  ouvre: [['e', 'w'], { n: 16, fps: 10, loop: true, gait: GAITS.walk, speed: 28, pose: ouvre }],
   tord: [['n'], { n: N_TORD, fps: 10, tient: true, events: { 7: 'prise', 10: 'force', 23: 'force', 27: 'cede', 34: 'lache' }, pose: tord }],
 };
 export function gardiensJobs(): Jobs {
   const out: Jobs = {}; for (const [name, [dirs, act]] of Object.entries(ACTS)) for (const d of dirs) out[`${name}_${d}`] = () => bake(act, capOf(d));
+  // la cloche qui se redresse d'un coup : les images qui manquent entre 0,2 et 0,4 s de l'éveil, trois fois plus serrées
+  for (const d of RANG) out[`sursaut_${d}`] = () => ({ ...bake({ ...ACTS.reveil_debout![1], events: undefined, quand: SURSAUT }, capOf(d)), fps: 30 });
+  // il se tourne en dormant : une image par cap, comme spin_cw, la tête toujours basse
+  for (const [n, s] of [['cw', 1], ['ccw', -1]] as const) out[`somme_${n}`] = () => bake({ n: SPIN, fps: 9, loop: true, gust: 2.4, spin: s, pose: t => somme(s * TAU * t) }, 0);
   const S = capOf('s'); for (const [name, act] of Object.entries({ attend: assis(12, 2.8, attend, { loop: true }), sonne: assis(27, 12, sonne, { events: { 4: 'tire', 6: 'toll' } }), s_endort: assis(34, 9, sendort, { events: { 27: 'main' } }), dort: assis(12, 2.6, roupille, { loop: true }), se_reveille: assis(22, 11, sereveille, { events: { 4: 'toll', 13: 'main' }, ring: coup(4, .3) }) })) out[`sonneur_${name}`] = () => bake(act, S);
   return out;
 }

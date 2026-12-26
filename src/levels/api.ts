@@ -237,8 +237,8 @@ export interface World {
   threshold(base: number, feeling: 'peur' | 'confiance'): number;
   /** montre l'icône de la touche au-dessus d'un point (défaut : le héros). Une seule fois par partie : sans effet dès que le geste a été fait. Le coeur montre déjà marcher, prendre, tourner, basculer, poser et reprendre la lanterne. */
   hint(id: Action | 'move' | 'aim' | 'helmet' | 'notch', at?: Vec3): void;
-  /** fin de l'épisode : carton de fin, puis l'épisode suivant (`next`), ou le titre s'il n'y en a pas encore */
-  endEpisode(next?: { level: LevelId; checkpoint: string }): void;
+  /** fin de l'épisode : carton de fin, puis l'épisode suivant (`next`), ou le titre s'il n'y en a pas encore. `soleil` : le centre du grand soleil qu'on voit, à l'écran ; celui du carton naît alors sur lui */
+  endEpisode(next?: { level: LevelId; checkpoint: string }, soleil?: Vec2): void;
 
   // ── épisode 2 et suivants ──
   /** ajoute (un drap au soleil par défaut), déplace (partiel) ou retire (null) un écran, pour cette partie seulement ; le drap qu'on voit est un DrawSprite `cloth` ajouté à `extraSprites` (images toutes faites : src/art/drap.ts) */

@@ -40,11 +40,11 @@ export function veillee(r: Regie): EchoScene {
       const feu: Light = { id: 'veillee', pos: { x: lampe.x, y: lampe.y, z: POSEE }, radius: 230, color: [1, .74, .4], intensity: 0, flicker: .3, castsShadow: true }; w.lights.push(feu);
       const mettre = (x: number, y: number, z: number) => { feu.pos = { x, y, z: z + POSEE }; if (corps) { corps.x = x; corps.y = y - 6; corps.z = z; if (image) corps.frame = image.frames[Math.floor(w.time * image.fps) % image.frames.length]!; } };
       const flamme = (k: number) => { feu.intensity = 1.15 * k; if (corps) corps.alpha = Math.min(1, k * 3); };
-      r.musique('echo', 1.2); w.camera.focus = { x: 262, y: 168 }; if (p.pos.y > 150 && !p.frozen) p.facing = 'n';
+      let feux = 1; const baisser = (k: number) => { r.feux(feux = k); }; r.musique('echo', 1.2); w.camera.focus = { x: 262, y: 168 }; if (p.pos.y > 150 && !p.frozen) p.facing = 'n';
       try {
         const sonneur = qui('sonneur', 'voisin', X.sonneur, 16, 1), frappeur = qui('frappeur', 'voisin', X.frappeur, 11, 1), poseuse = qui('poseuse', 'voisin', X.poseuse, 10, 1), leveur = qui('leveur', 'voisin', X.leveur, 13, -1), noir = qui('eteigneur', 'eteigneur', X.eteigneur, 0, -1);
         const gens = [sonneur, frappeur, poseuse, leveur], tous = [...gens, noir]; gens.forEach((q, i) => { attendre(q); q.animTime = i * 1.7; }); mettre(DEPART.x, DEPART.y, 0);
-        w.audio.loop('veillee', 'crowd', { x: 250, y: MUR, gain: .3 }); yield* pendant(1.5, k => { for (const q of tous) q.alpha = k; r.feux(1 - .86 * k); flamme(k); }); yield 1.2;
+        w.audio.loop('veillee', 'crowd', { x: 250, y: MUR, gain: .3 }); yield* pendant(1.5, k => { for (const q of tous) q.alpha = k; baisser(1 - .86 * k); flamme(k); }); yield 1.2;
         // poser : la dernière chose qui manquait au tas
         yield* geste(poseuse, 'pose_affaires', 'pose', () => { w.audio.sfx('item_put', { ...T, of: 'panier', on: 'stone', gain: .8 }); }); attendre(poseuse); yield .7;
         // sonner : tout le monde se tait
@@ -63,11 +63,11 @@ export function veillee(r: Regie): EchoScene {
         w.audio.sfx('choice_low', { gain: .8 }); yield 1.4;
         // voiler. Rien de cruel : il fait ce que les autres ne peuvent pas faire
         noir.lookAt = undefined;
-        yield* geste(noir, 'voile', 'eteint', () => { son('blow_out', L.x, L.y, .4, .8); w.run(pendant(.5, k => { flamme(1 - k); r.feux(.14 - .06 * k); })); }); joue(noir, 'incline_tete'); yield 4.4;
+        yield* geste(noir, 'voile', 'eteint', () => { son('blow_out', L.x, L.y, .4, .8); w.run(pendant(.5, k => { flamme(1 - k); baisser(.14 - .06 * k); })); }); joue(noir, 'incline_tete'); yield 4.4;
         yield* pendant(2, k => { for (const q of tous) q.alpha = 1 - k; });
       } finally {
         for (const id of ['sonneur', 'frappeur', 'poseuse', 'leveur', 'eteigneur']) w.removePuppet('veillee_' + id);
-        w.lights = w.lights.filter(l => l !== feu); w.extraSprites = w.extraSprites.filter(d => d !== corps); w.audio.loop('veillee', 'crowd', null); r.silence(null, 1.5); r.feux(1); w.camera.focus = null; r.musique('fonderie', 3);
+        w.lights = w.lights.filter(l => l !== feu); w.extraSprites = w.extraSprites.filter(d => d !== corps); w.audio.loop('veillee', 'crowd', null); r.silence(null, 1.5); const de = feux; w.run(pendant(.9, k => { r.feux(de + (1 - de) * k * (2 - k)); })); w.camera.focus = null; r.musique('fonderie', 3);
       }
     },
   };

@@ -28,8 +28,8 @@ const GENS: readonly Habit[] = [
   { quartier: 'cloches', coiffe: 'carre', bas: 'droite', large: 0.9, haut: 1.01 }, { quartier: 'bancs', coiffe: 'cone', bas: 'manteau', large: 1.05, haut: 0.95, petit: true, fraise: true },
 ];
 
-/** Images pour se dresser, la bosse mise à part ; crans où il se penche vers la lampe ; images de trois quarts, d'un profil à la face. */
-export const LEVE = 17, PENCHE = 3, QUARTS = 2;
+/** Images pour se dresser, la bosse mise à part ; crans où il se penche vers la lampe. */
+export const LEVE = 17, PENCHE = 3;
 /** Le numéro d'une pose debout. `tour` 0 de profil, 1 et 2 de trois quarts, 3 de face ; `penche` 0 droit .. 3, de profil seulement ; `souffle` 0 ou 1. */
 export const debout = (tour: number, penche: number, souffle: number) => LEVE + 1 + (tour ? PENCHE + tour : penche) * 2 + souffle;
 
@@ -128,8 +128,8 @@ export function gens(qui: number, pose: number): Frame { const id = qui * 100 + 
 
 /** Un petit qui ne s'est pas recouché : il court à côté de la lampe, la sienne à la main. `mains` : où il la tient, px depuis ses pieds. */
 export interface Coureur { images: Frame[]; mains: { x: number; z: number }[] }
-/** 0 à 5 : la course ; puis debout, ramassé au bord, en l'air. `tombe` : le pied qui accroche, le corps qui bascule, à plat en l'air, le choc, le rebond ; `cherche` : la tête, le bras qui se tend, qui tâte plus loin, et plus rien. */
-export const COURSE = { pas: 6, debout: 6, ramasse: 7, saute: 8, tombe: 9, cherche: 14, fin: 18 } as const;
+/** 0 à 5 : la course ; puis debout, ramassé au bord, en l'air. `tombe` : le pied qui accroche, le corps qui bascule, à plat en l'air, le choc, le rebond ; enfin il cherche : la tête, le bras qui se tend, qui tâte plus loin, et plus rien. */
+export const COURSE = { pas: 6, debout: 6, ramasse: 7, saute: 8, tombe: 9, fin: 18 } as const;
 const PLAT: PuppetPose = { bx: 2.4, by: 2.6, bust: 90, dos: 3, cou: 0, tete: 74, f1x: -9.4, f2x: -10.4, c1: 1, c2: 1, t1x: 13, t1y: 0.8, t2x: 11, t2y: 0.8 };
 const POSES: readonly PuppetPose[] = [
   { bx: 0, by: 14, bust: 2, dos: 3, cou: 4, tete: -8, f1x: 1.8, f2x: -1.8, m1x: 4.4, m1y: -4 }, { bx: -2, by: 9.4, bust: 34, dos: 12, cou: -16, tete: -8, f1x: 2.6, f2x: -3, m1x: 5.4, m1y: -4, m2x: -4, m2y: -5 },

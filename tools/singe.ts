@@ -255,9 +255,9 @@ export function singe(lieu: string, graine: number, minutes: number, depart?: Sa
     // tout ce qui se ramasse doit rester à portée, sur une rive ou l'autre
     if (!w.player.frozen && w.player.z === 0) { const n = nav(); for (const o of [...w.objects.filter(q => w.pickable(q)).map(q => ({ nom: q.model as string, ...q.pos })), ...(w.lantern.carried ? [] : [{ nom: 'lanterne', ...w.lantern.pos }])]) { let bon = false; for (let k = 0; k < 24 && !bon; k++) for (const d of [10, 20, REACH - 12]) { const x = o.x + Math.cos(k * Math.PI / 12) * d, y = o.y + Math.sin(k * Math.PI / 12) * d; if (n.free(x, y)) { bon = true; break; } } if (!bon) dis(`hors de portée : ${o.nom}`, `${o.x.toFixed(0)},${o.y.toFixed(0)}`); } }
   }
-  // et après tout ça, peut-on encore finir ? deux essais, comme un joueur qui sait
+  // et après tout ça, peut-on encore finir ? quelques essais par reprise, comme un joueur qui sait
   let resolu: boolean | null = null;
-  if (process.env.FINIR && !fini) { geste = 'finir'; for (let k = 0; k < 4 && !fini; k++) { try { SOLUTION[lieu]?.(r, w, input, libre); } catch { /* il réessaiera */ } libre(); } resolu = fini; if (!fini) dis('IMPOSSIBLE DE FINIR', JSON.stringify({ d: w.checkpointId, sac: w.player.bag, f: w.flags, p: w.player.pos, l: w.lantern.pos, o: w.objects.filter(o => w.pickable(o)).map(o => [o.model, Math.round(o.pos.x), Math.round(o.pos.y), Math.round(o.pos.z)].join()) })); }
+  if (process.env.FINIR && !fini) { geste = 'finir'; const vus = new Set<string>(); for (let k = 0; k < 4 && !fini; k++) { if (!vus.has(w.checkpointId)) { vus.add(w.checkpointId); k = 0; } try { SOLUTION[lieu]?.(r, w, input, libre); } catch { /* il réessaiera */ } libre(); } resolu = fini; if (!fini) dis('IMPOSSIBLE DE FINIR', JSON.stringify({ d: w.checkpointId, sac: w.player.bag, f: w.flags, p: w.player.pos, l: w.lantern.pos, o: w.objects.filter(o => w.pickable(o)).map(o => [o.model, Math.round(o.pos.x), Math.round(o.pos.y), Math.round(o.pos.z)].join()) })); }
   return { trouve, t, fini, resolu };
 }
 

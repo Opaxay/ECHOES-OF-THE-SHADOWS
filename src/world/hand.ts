@@ -5,7 +5,7 @@
  * Une lampe à pied en main suit la même règle : le clic la pose là où l'on montre, la molette règle sa hauteur. Seul ce qu'on montre en plein passe avant.
  * Main pleine, un point d'action à portée passe avant la pose, sauf si le joueur vise une place libre : on ne lâche pas un objet devant une porte en voulant l'ouvrir. Montré en plein mais trop loin, il s'en approche, l'objet toujours en main.
  */
-import type { Flip, ItemId, PlacedObject, PropId, Vec2, Vec3 } from '../core/types';
+import type { Flip, ItemId, PlacedObject, PropId, SfxOpts, Vec2, Vec3 } from '../core/types';
 import type { GameInput } from '../input/input';
 import { voxelFrame } from '../art/voxsprite';
 import { damp, dist, inPoly, inRect, polyDist } from './geom';
@@ -124,7 +124,7 @@ export class Hand {
     if (this.item) {
       const pose = this.pose[p.slot]!;
       if (turn || flip) this.passages.tourne(MAIN, turn, flip);
-      if (turn) { pose.yaw = (pose.yaw + turn + 16) % 16; w.sfx('item_rotate', p.pos, { of: this.item, gain: .5, rate: 1 + (pose.yaw % 4 === 0 ? .16 : 0) }); }
+      if (turn) { pose.yaw = (pose.yaw + turn + 16) % 16; this.cran(p.pos, pose.yaw, { of: this.item, gain: .5 }); }
       if (flip) { pose.flip = ((pose.flip + 1) % 3) as Flip; w.sfx('item_flip', p.pos, { of: this.item, gain: .7 }); }
       if (this.envoi && (Math.hypot(inp.move.x, inp.move.y) > .15 || !this.chose(this.envoi))) this.envoi = null;
       const sur = this.onto(ptr, this.item, pose.flip); this.ghost = sur ?? this.place(ptr.at, this.item, pose.flip);
@@ -347,6 +347,11 @@ export class Hand {
     const on = w.surfaceUnder(o); w.removeObject(o.uid); p.bag[i] = id; p.slot = i; this.pose[i] = { yaw: o.yaw, flip: o.flip }; this.out = true; this.vise(); this.target = null; this.from = { ...o.pos };
     this.regarde(o.pos); w.hero.play('pick', .28, () => { w.sfx('item_take', o.pos, { of: id, on }); }); this.passages.prend(o, w.hero.gesture?.at ?? 0); w.noise(o.pos, 25); w.burst('dust', { ...o.pos, z: o.pos.z + 1 }, 3); w.level.onPick?.(w, o); return true;
   }
+  private cranT = -9;
+  /** Un cran s'entend, plus clair au quart de tour. Tourné vite, on n'entend plus que les quarts et de quoi suivre : seize fois de suite, c'était une crécelle. */
+  private cran(at: Vec2, yaw: number, o: SfxOpts) {
+    const w = this.w, quart = yaw % 4 === 0; if (!quart && Math.abs(w.time - this.cranT) < .3) return; this.cranT = w.time; w.sfx('item_rotate', at, { ...o, rate: quart ? 1.16 : 1 });
+  }
   /** Tourne ou bascule un objet posé, avec ce qu'il porte. */
   spin(o: PlacedObject, turn: number, flip: boolean) {
     const w = this.w; this.last = o.uid;
@@ -354,7 +359,7 @@ export class Hand {
       const a = (turn * Math.PI) / 8, c = Math.cos(a), s = Math.sin(a);
       this.passages.tourne(o.uid, turn, false);
       for (const q of w.stackedOn(o)) { this.passages.tourne(q.uid, turn, false, { ...o.pos }); const dx = q.pos.x - o.pos.x, dy = q.pos.y - o.pos.y; q.pos.x = o.pos.x + dx * c - dy * s; q.pos.y = o.pos.y + dx * s + dy * c; q.yaw = (q.yaw + turn + 16) % 16; }
-      o.yaw = (o.yaw + turn + 16) % 16; w.sfx('item_rotate', o.pos, { of: o.model, on: w.surfaceUnder(o), rate: 1 + (o.yaw % 4 === 0 ? .16 : 0) }); w.noise(o.pos, 18);
+      o.yaw = (o.yaw + turn + 16) % 16; this.cran(o.pos, o.yaw, { of: o.model, on: w.surfaceUnder(o) }); w.noise(o.pos, 18);
     }
     if (flip) { this.passages.tourne(o.uid, 0, true); o.flip = ((o.flip + 1) % 3) as Flip; w.sfx('item_flip', o.pos, { of: o.model, on: w.surfaceUnder(o) }); w.noise(o.pos, 40); w.burst('dust', { ...o.pos, z: o.pos.z + 1 }, 3); }
     this.regarde(o.pos); w.hero.play('push_rotate', .25); w.settle();

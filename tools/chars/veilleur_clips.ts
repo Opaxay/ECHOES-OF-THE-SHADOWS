@@ -72,7 +72,7 @@ function foot(s: number, A: number, lift: number) {
 }
 const reach = (g: Gait, cap: number) => strideOf(g, cap) * STANCE / 2 * Math.hypot(...ahead(cap));
 interface Body { drop?: number; lift?: number; swing?: number }
-function gait(t: number, b: VPose, g: Gait, cap: number, o: Body = {}): VPose {
+export function gait(t: number, b: VPose, g: Gait, cap: number, o: Body = {}): VPose {
   const A = reach(g, cap), R = foot(t, A, o.lift ?? 4.5), L = foot(t + .5, A, o.lift ?? 4.5), c = Math.cos(TAU * t), lag = Math.cos(TAU * (t - .1)), D = o.drop ?? 3.8, sw = o.swing ?? 6.5, bear = Math.sin(TAU * (t - .06));
   return { ...b, hz: b.hz + 1.2 - D * fall(t * 2), hx: -3 * bear, hroll: 3.6 * Math.sin(TAU * t), hyaw: -7 * c, twist: 10 * lag, side: -5 * Math.sin(TAU * (t - .09)), lean: b.lean + 4.4 * fall(t * 2 - .08),
     bp: b.bp + 8 * fall(t * 2 - .16), br: b.br + 6 * Math.sin(TAU * (t - .16)), frx: -5.4, fry: R.y, frz: R.z, frp: R.p, flx: 5.4, fly: L.y, flz: L.z, flp: L.p,
@@ -105,6 +105,8 @@ const elan = seq(9, P({ hz: 28, fry: 13, fly: -13, flp: 26, frp: 0 }, RUSH), [
   [8, { hz: 35.6, lean: -15, bp: -58, up: 6, rx: -27, ry: -2, rz: 87, lx: 20, ly: 8, lz: 93, fry: 5, fly: -8, flp: 0 }]]);
 /** mise en route : il se tasse, la cloche part en arrière, puis tout le poids bascule en avant */
 const go = seq(6, STAND, [[1, { hz: 30.4, lean: 15, bp: 1, ry: 10, ly: 8 }], [3, { hz: 31.4, lean: 25, bp: 7, hy: 1.5, ry: 16, ly: 14 }, 'in'], [5, { hz: 32, lean: 21, bp: 15, hy: 0, ry: 14, ly: 12 }]]);
+/** la même, quand il écoutait, une main levée : elle redescend pendant qu'il s'ébranle, et sa cloche se redresse */
+const part = seq(6, P({ bp: 2, by: 30, br: 22, lean: 14, twist: 8, rz: 33, ry: 24, rc: .1, rb: -18 }), [[1, { hz: 30.4, lean: 15, bp: 2, by: 19, br: 13, twist: 5, ry: 20, rz: 30.6, rb: -10, ly: 8 }], [3, { hz: 31.4, lean: 25, bp: 7, hy: 1.5, by: 5, br: 3, twist: 1, ry: 16, rz: 27.4, rc: .3, rb: 0, ly: 14 }, 'in'], [5, { hz: 32, lean: 21, bp: 15, hy: 0, by: 0, br: 0, twist: 0, ry: 14, rz: STAND.rz, rc: STAND.rc, rb: STAND.rb, ly: 12 }]]);
 /** arrêt : les pieds sont posés, mais la masse continue, la cloche surtout ; puis tout revient */
 const halt = seq(6, P({ hz: 31.4, lean: 21, bp: 13 }), [[1, { hz: 30, hy: 3, lean: 28, bp: 24, ry: 20, ly: 18, rz: 25, lz: 22 }, 'out'], [3, { hz: 32.4, hy: -1.2, lean: 13, bp: 1, ry: 9, ly: 7, rz: 27, lz: 24.5 }], [5, { ...STAND, bp: 11 }]]);
 
@@ -125,6 +127,7 @@ const ACTS: Record<string, [readonly Dir[], Act]> = {
   search: [ALL, { n: 20, fps: 7, loop: true, pose: search }],
   alert: [ALL, { n: 8, fps: 15, events: { 4: 'toll' }, ring: i => (i < 4 ? 0 : (i & 1 ? 1 : -1) * 1.3), pose: alert }],
   go: [ALL, { n: 6, fps: 12, flow: i => i * 6, pose: go }],
+  part: [ALL, { n: 6, fps: 12, flow: i => i * 6, pose: part }],
   halt: [ALL, { n: 6, fps: 10, flow: i => Math.max(0, 27 - i * 22), pose: halt }],
   walk: [ALL, { n: 16, fps: 10, loop: true, gait: GAITS.walk, speed: 28, pose: (t, cap) => gait(t, STAND, GAITS.walk, cap) }],
   grope: [ALL, { n: 12, fps: 8, loop: true, gait: GAITS.grope, speed: 20, pose: grope }],

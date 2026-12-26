@@ -131,16 +131,18 @@ export default function fonderie(): Level {
   // ───── l'autre ─────
   /** On ne s'approche pas de celui-là : on obéit. Ils ouvrent d'un coup, et viennent où il a sonné. */
   function* obeir(bruit: Vec3): Script {
-    etape = 'chasse'; sonne = []; jouer('veilleur', .8); for (const v of geants()) { v.state = 'script'; v.cap = Math.PI / 2; pose(v, 'reveil_debout'); } yield .4; for (const v of geants()) son('watcher_toll', v.pos, .9); yield .9;
+    etape = 'chasse'; sonne = []; jouer('veilleur', .8); for (const v of geants()) { v.state = 'script'; v.cap = Math.PI / 2; pose(v, 'reveil_debout'); } yield .4; for (const v of geants()) son('watcher_toll', v.pos, .9); yield .6; for (const v of geants()) empoigner(v); yield .3;
     w.flags.fonderie = -1; w.weigh(-.3); w.camera.shake(3, .6); w.unload(); yield* tirer(1); lacher(); w.noise(bruit, 520); reprise('chasse');
   }
   function lacher() { geants().forEach((v, i) => { v.path = RONDES[i]!.map(q => ({ ...q })); v.hearing = K.eveille; v.speed = 30; v.state = 'ronde'; pose(v, 'listen'); }); }
 
   // ───── la porte ─────
-  /** Chacun son battant, la main dans l'anneau. */
+  /** Il se tourne vers son jambage et prend l'anneau. */
+  function empoigner(v: Watcher) { v.state = 'script'; v.cap = v === ouest ? Math.PI : 0; if (v.anim !== 'empoigne') pose(v, 'empoigne'); }
+  /** Chacun son battant, la main dans l'anneau : rien ne bouge avant qu'elle se soit refermée. */
   function* tirer(s: number): Script {
-    const vite = s < 2; for (const h of w.hotspots) if (h.id.startsWith('chariot')) h.enabled = false; for (const v of geants()) { v.state = 'script'; v.cap = v === ouest ? Math.PI : 0; pose(v, 'walk'); } son(vite ? 'gate' : 'bronze_push', { x: P.cx, y: G.wallY }, 1, vite ? 1.15 : .82); son('chain', { x: P.cx, y: G.wallY }, vite ? .9 : .4, .8);
-    let pas = 0; yield* pendant(s, k => { porte.k = vite ? k * k : k * k * (3 - 2 * k); for (const v of geants()) v.pos = poste(v); if (porte.k > .55) degager(); if (Math.floor(k * 3.99) > pas) { pas = Math.floor(k * 3.99); son('watcher_step', (pas % 2 ? ouest : est).pos, vite ? 1 : .7); w.burst('dust', { x: P.cx + (pas % 2 ? -1 : 1) * P.course * porte.k, y: G.wallY + 4, z: 3 }, 5); } });
+    const vite = s < 2, prise = vite ? .4 : .3; for (const h of w.hotspots) if (h.id.startsWith('chariot')) h.enabled = false; for (const v of geants()) empoigner(v); son(vite ? 'gate' : 'bronze_push', { x: P.cx, y: G.wallY }, 1, vite ? 1.15 : .82); son('chain', { x: P.cx, y: G.wallY }, vite ? .9 : .4, .8);
+    let pas = 0; yield* pendant(s, k => { const u = Math.max(0, (k - prise) / (1 - prise)); porte.k = vite ? u ** 1.5 : u * u * (3 - 2 * u); for (const v of geants()) { if (u > 0 && v.anim !== 'ouvre') pose(v, 'ouvre'); v.pos = poste(v); } if (porte.k > .55) degager(); if (Math.floor(u * 3.99) > pas) { pas = Math.floor(u * 3.99); son('watcher_step', (pas % 2 ? ouest : est).pos, vite ? 1 : .7); w.burst('dust', { x: P.cx + (pas % 2 ? -1 : 1) * P.course * porte.k, y: G.wallY + 4, z: 3 }, 5); } });
     porte.k = 1; degager(); if (vite) { w.camera.shake(4, .35); son('beam', { x: P.cx, y: G.wallY }, 1, .8); } if (etape !== 'ouverte') return;
     for (const v of geants()) { v.path = [poste(v)]; v.hearing = 1; v.cap = Math.PI / 2; v.state = 'dort'; pose(v, 'dort_debout'); }
   }

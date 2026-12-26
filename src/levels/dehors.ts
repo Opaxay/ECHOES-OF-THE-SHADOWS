@@ -6,7 +6,9 @@ import type { ItemId, MusicId, Pixels, Puppet, RGB } from '../core/types';
 import type { Level, Script, World } from './api';
 import { PUPPET_ANIMS, setAnim } from '../puppets/index';
 import { chargerGens, guetteur, ville, type Guetteur, type Ville } from './dehors.gens';
-import { DEHORS, PERCHOIR, PLAN } from './dehors.room';
+import { DEHORS, PERCHOIR, PLAN, SOLEIL_ECRAN } from './dehors.room';
+import { CONTACT } from '../puppets/contacts';
+import { jusqua } from './puits.echos';
 import { joue, pendant } from './seuil.echos';
 
 const S = DEHORS.spawn, PAS = 1 / 60;
@@ -19,6 +21,9 @@ const GUET = { x: 431, y: PLAN.nord - 8 };
 /** Entre leurs deux corps quand ils se tiennent la main, à l'échelle 1. */
 const MAIN = 13;
 const borne = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+
+/** Bord gauche de ce qu'on voit quand il est en x. */
+const vue = (x: number) => borne(x - 240, 0, PLAN.w - 480);
 
 /** Ses jambes vont à `v` px/s, comme lui. */
 const auPas = (p: Puppet, v: number) => { p.allure = v / (Math.abs(PUPPET_ANIMS[p.kind][p.anim]!.vitesse ?? 20) * p.scale); };
@@ -43,7 +48,7 @@ export default function dehors(): Level {
   // ───── ceux qui partent ─────
   /** Toutes les ombres de la ville fuient le soleil. Ces deux-là marchent la tête vers lui. */
   function* ensemble(): Script {
-    const at = S.adieu!, E = .73, couche = (h: number) => ({ y: at.y, dx: h * E * .1, dy: -h * E, nord: PLAN.nord + 4 }); // à leur taille vraie : allongées plus court que ça, les têtes s'écrasaient
+    const at = S.adieu!, E = .7, couche = (h: number) => ({ y: at.y, dx: h * E * .1, dy: -h * E, nord: PLAN.nord + 4 }); // à leur taille vraie : allongées plus court que ça, les têtes s'écrasaient
     const m = w.puppet('mere', { kind: 'mere', x: at.x, screenId: '', anim: 'debout', facing: 1, alpha: 0, scale: E, floor: couche(56) }), e = w.puppet('enfant', { kind: 'enfant', x: at.x + MAIN * E, screenId: '', anim: 'debout', facing: 1, alpha: 0, scale: E, floor: couche(32) });
     w.run(pendant(2.2, k => { m.alpha = e.alpha = k; })); e.lookAt = { x: m.x, z: 40 }; yield 3; e.lookAt = undefined; joue(m, 'marche_main'); joue(e, 'marche_main'); const but = S.breche!.x - 9; let v = 0; // là où rien, au pied du parapet, ne se confond avec sa tête
     // ils suivent les petits pas noirs, à l'endroit cette fois ; ils n'attendent personne
@@ -60,34 +65,43 @@ export default function dehors(): Level {
   /** Lui se glisse sous le parapet et ressort derrière. Il n'en bougera plus : il regarde de notre côté. */
   function* rester(e: Puppet): Script {
     yield .5; joue(e, 'marche'); const x0 = e.x, y0 = e.floor!.y, pied = PLAN.nord + 30; let v = 4; while (e.x < GUET.x) { v = Math.min(22, v + 30 * PAS); e.x += v * PAS; auPas(e, v); e.floor!.y = y0 + (pied - y0) * borne((e.x - x0) / (GUET.x - x0), 0, 1); yield 0; }
-    arret(e); yield .5; w.audio.sfx('step_cloth', { x: e.x, y: PLAN.nord, gain: .5, rate: 1.2 }); yield* pendant(.5, k => { e.floor!.y = pied - 28 * k * k; }); w.removePuppet('enfant');
+    arret(e); yield .5; joue(e, 'marche'); auPas(e, 24); w.audio.sfx('step_cloth', { x: e.x, y: PLAN.nord, gain: .5, rate: 1.2 }); // il entre sous la pierre en marchant : glissé, il partait comme un tiroir
+    yield* pendant(1.3, k => { e.floor!.y = pied - 31 * k; e.alpha = borne((1 - k) * 8, 0, 1); }); w.removePuppet('enfant');
     yield .25; guet = guetteur(planche, GUET.x, GUET.y); w.extraSprites.push(guet.d);
   }
 
   // ───── celui qui attendait ─────
   /** La porte est ouverte. Il n'y a plus personne pour lui dire d'entrer. */
   function* seul(): Script {
-    const at = S.attente!, E = .86, e = w.puppet('enfant', { kind: 'enfant', x: at.x, screenId: '', anim: 'assis', facing: -1, alpha: 0, scale: E, floor: { y: at.y, dx: -3, dy: 32 * E * 1.2, nord: PLAN.nord + 3 } });
+    // la tête vers le haut, comme les deux autres : couchée vers nous, son ombre n'est plus celle d'un enfant
+    const at = S.attente!, E = .94, e = w.puppet('enfant', { kind: 'enfant', x: at.x, screenId: '', anim: 'assis', facing: -1, alpha: 0, scale: E, floor: { y: at.y, dx: 0, dy: -32 * E * 1.1, nord: PLAN.nord + 3 } });
     // ce qui brûle dans la maison éclaire encore son seuil
-    const feu = { id: 'maison', pos: { x: 104, y: 252, z: 16 }, radius: 95, color: [1.2, .56, .2] as RGB, intensity: 0, flicker: .7, castsShadow: false }; w.lights.push(feu); w.run(pendant(3, k => { feu.intensity = .42 * k; }));
+    const feu = { id: 'maison', pos: { x: 92, y: 282, z: 14 }, radius: 112, color: [1.2, .56, .2] as RGB, intensity: 0, flicker: .7, castsShadow: false }; w.lights.push(feu); w.run(pendant(3, k => { feu.intensity = .42 * k; }));
     w.run(pendant(1.6, k => { e.alpha = k; }));
     yield 2.6; w.audio.sfx('child_cough', { ...at, gain: .4 }); yield 1.6; yield* debout(e); e.lookAt = { x: w.player.pos.x, z: 30 }; yield 2.4; e.lookAt = undefined;
     // il attend que le passage soit libre. Il est bien élevé.
     e.lookAt = { x: S.porte!.x, z: 30 }; yield () => w.player.pos.x > at.x + 34; e.lookAt = undefined;
-    joue(e, 'marche'); const but = S.porte!.x + 27; let v = 3; while (e.x > but) { v = Math.min(18, v + 26 * PAS); e.x -= v * PAS; auPas(e, v); yield 0; }
-    arret(e); yield 2.6; w.audio.sfx('child_call', { x: e.x, y: 246, gain: .5 }); yield 3.4;
-    // on ne lui a jamais ouvert : devant une porte ouverte, il frappe
-    joue(e, 'frappe_porte'); yield 10.6; setAnim(e, 's_assoit_contre', { fondu: .5 }); yield 3; setAnim(e, 'assis', { fondu: .6 }); yield 4; for (;;) { w.audio.sfx('child_cough', { x: e.x, y: 246, gain: .3 }); yield 9; }
+    // il contourne le battant et s'arrête sur le seuil, là où sa main l'atteint
+    joue(e, 'marche'); const de = e.x, but = PLAN.battant.x0 - CONTACT.porteEnfant * E, pied = at.y + 5; let v = 3; while (e.x > but) { v = Math.max(3, Math.min(18, v + 26 * PAS, 3 + (e.x - but) * 2)); e.x = Math.max(but, e.x - v * PAS); e.floor!.y = at.y + (pied - at.y) * (de - e.x) / (de - but); auPas(e, v); yield 0; }
+    arret(e); yield 2.2; w.audio.sfx('child_call', { x: e.x, y: 246, gain: .5 }); yield 2.4; volte(e); yield* jusqua(e);
+    // on ne lui a jamais ouvert : devant une porte ouverte, il frappe. Les mêmes coups qu'autrefois, jusqu'au dernier
+    joue(e, 'frappe_porte'); yield 23; joue(e, 'paume_assis'); yield 6; setAnim(e, 'assis', { fondu: .6 }); yield 4; for (;;) { w.audio.sfx('child_cough', { x: e.x, y: 246, gain: .3 }); yield 9; }
   }
 
   // ───── ceux qui n'ont pas ouvert ─────
   /** De quel côté d'elle il se tient, si elle le cache. */
-  let abri = 1;
+  let abri = 1, tourne = 0, contourne = false;
+  /** Il passe de l'autre côté d'elle, derrière ses jupes : il se tourne, il marche, il se retourne. */
+  function* contourner(m: Puppet, e: Puppet): Script {
+    contourne = true; const s = abri as 1 | -1, but = m.x + 14 * s, vers = (c: 1 | -1) => { if (e.facing === c) return 0; volte(e); return .8; };
+    yield vers(s); joue(e, 'marche'); let v = 2; while (e.x !== but) { const d = Math.abs(but - e.x); v = Math.max(2, Math.min(20, v + 34 * PAS, 2 + d * 3)); e.x += s * Math.min(d, v * PAS); auPas(e, v); yield 0; }
+    arret(e); yield .3; yield vers(-s as 1 | -1); setAnim(e, 'mains_dos', { fondu: .5 }); contourne = false;
+  }
   function voisins(dt: number) {
     const m = w.puppets.get('voisine')!, e = w.puppets.get('petit')!, x = w.player.pos.x, d = Math.abs(x - m.x), z = 22, vus = d < 190 ? .9 : .35; m.eyes += (vus - m.eyes) * Math.min(1, dt * 2);
     m.lookAt = d < 230 ? { x, z } : undefined; if (!passe) e.lookAt = m.lookAt;
     if (juste) {
-      e.eyes = m.eyes; if (d < 230 && Math.abs(x - m.x) > 5) { m.facing = x < m.x ? -1 : 1; if (!passe) e.facing = x < e.x ? -1 : 1; }
+      e.eyes = m.eyes; if (d < 230 && Math.abs(x - m.x) > 5) { m.facing = x < m.x ? -1 : 1; const c = x < e.x ? -1 : 1; tourne -= dt; if (!passe && tourne <= 0 && c !== e.facing && Math.abs(x - e.x) > 12) { e.facing = c; tourne = 1.4; } }
       // on passe : il cherche la main de sa mère derrière lui. Il se met d'abord dos à elle
       if (!tenu && d < 26) { tenu = passe = true; e.lookAt = undefined; e.facing = 1; w.run((function* (): Script { yield .5; joue(e, 'donne_main'); yield 3; joue(e, 'debout'); passe = false; })()); }
       return;
@@ -96,9 +110,7 @@ export default function dehors(): Level {
     if (!cache) { if (d < 230) m.facing = e.facing = x < m.x ? -1 : 1; e.eyes = m.eyes; return; }
     // elle se met entre nous et lui, de quelque côté qu'on soit ; il fait le tour par derrière ses jupes
     if (abri > 0 ? x > m.x + 16 : x < m.x - 16) { abri = -abri; m.facing = -m.facing as 1 | -1; }
-    const but = m.x + 14 * abri, reste = but - e.x, seuil = Math.abs(e.x - m.x) < 9; e.eyes += ((seuil ? 0 : vus) - e.eyes) * Math.min(1, dt * 12);
-    if (Math.abs(reste) > .4) { const s = Math.sign(reste) as 1 | -1; if (Math.abs(reste) > 3 && e.anim !== 'marche') { joue(e, 'marche'); e.facing = s; } e.x += s * Math.min(Math.abs(reste), 18 * dt); auPas(e, 18); }
-    else if (e.anim === 'marche') { arret(e, 'mains_dos'); e.facing = -abri as 1 | -1; }
+    e.eyes += ((Math.abs(e.x - m.x) < 9 ? 0 : vus) - e.eyes) * Math.min(1, dt * 12); if (!contourne && Math.abs(m.x + 14 * abri - e.x) > 3) w.run(contourner(m, e));
   }
 
   /** Ils étaient là tous les trois avant qu'on sorte. La tête nous suit ; quand on passe devant lui, l'homme au chapeau baisse la sienne. */
@@ -113,8 +125,10 @@ export default function dehors(): Level {
     for (let i = 1; i < VACILLE.length; i++) { const [t0, k0] = VACILLE[i - 1]!, [t1, k1] = VACILLE[i]!; yield* pendant(t1 - t0, k => { soleil = k0 + (k1 - k0) * k; }); }
     yield 2.2; souffler(vent); yield .5; envol(); jouer('ciel', 5); p.frozen = true; yield .4;
     // il s'approche du vide, il respire, et il lève les yeux ; il ne les garde pas levés
-    const b = S.belvedere!; yield* marcher(borne(p.pos.x, b.x - 26, b.x + 20), p.pos.y, 24); yield* marcher(p.pos.x, Math.min(p.pos.y, Math.max(PLAN.nord + 10, p.pos.y - 14)), 15); p.facing = 'n'; yield 1.1;
-    p.anim = 'look_up'; p.animSpeed = .6; yield 1.5; p.animSpeed = 0; yield 1.8; jouer('silence', 2.4); p.animSpeed = -.6; yield 1.35; p.anim = null; p.animSpeed = 1; yield 1.3; w.endEpisode({ level: 'toits', checkpoint: 'start' });
+    const b = S.belvedere!; yield* marcher(borne(p.pos.x, b.x - 26, b.x + 20), p.pos.y, 24); yield* marcher(p.pos.x, Math.min(p.pos.y, Math.max(PLAN.nord + 10, p.pos.y - 14)), 15); p.facing = 'n'; yield .7;
+    // la tenue de la tête est dans le geste même : arrêter l'image en plus le changeait en statue
+    p.anim = 'look_up'; p.animSpeed = .6; yield 1.5; jouer('silence', 2.4); p.animSpeed = -.6; yield 1.4; p.anim = null; p.animSpeed = 1; yield .5;
+    w.endEpisode({ level: 'toits', checkpoint: 'start' }, { x: Math.round(SOLEIL_ECRAN.x - vue(p.pos.x) * DEHORS.art.layers!.find(l => l.sun)!.vitesse), y: SOLEIL_ECRAN.y });
   }
   /** Ce qu'il a emporté de la maison ; sinon, une chose qu'on n'a pas gardée. */
   function objet(): ItemId { return w.flags.seuil_paquet ? 'manteau' : BUTIN.find(i => !w.kept(i) && !(i === 'balle' && w.flags.puits_chien === 1)) ?? 'cerfvolant'; }
@@ -126,8 +140,8 @@ export default function dehors(): Level {
     id: 'dehors', room: DEHORS, echoes: [],
     init(monde, point) {
       w = monde; const p = w.player; juste = (w.flags.seuil ?? 1) >= 0; p.facing = 'n'; p.frozen = true; if (point === 'porte') p.pos.y = S.porte!.y + 4; w.unload(true); w.audio.hush?.({ depth: 1, fade: 0 }); jouer('silence', .1); vent = juste ? .4 : .55; souffler(1.3); w.checkpoint(point);
-      w.puppet('voisine', { kind: 'mere', x: 582, screenId: 'facade', anim: 'debout', facing: -1, eyes: .35, scale: .9 }); w.puppet('petit', { kind: 'enfant', x: 597, screenId: 'facade', anim: 'debout', facing: -1, eyes: .35, scale: .94 });
-      w.puppet('vieille', { kind: 'voisin', forme: 14, x: 651, screenId: 'facade', anim: 'accoude', animTime: 4, facing: -1, eyes: 0, scale: .92 }); w.puppet('homme', { kind: 'voisin', forme: 13, x: 682, screenId: 'facade', anim: 'ecoute', facing: 1, eyes: 0, scale: .96 }); w.puppet('femme', { kind: 'voisin', forme: 10, x: 20, screenId: 'pilier', anim: 'ecoute', animTime: 3, facing: 1, eyes: 0, scale: .96 });
+      w.puppet('petit', { kind: 'enfant', x: 597, screenId: 'facade', anim: 'debout', facing: -1, eyes: .35, scale: .94 }); w.puppet('voisine', { kind: 'mere', x: 582, screenId: 'facade', anim: 'debout', facing: -1, eyes: .35, scale: .9, fil: 130 }); // elle après lui : c'est derrière ses jupes qu'il passe, et un fil de jour les sépare
+      w.puppet('vieille', { kind: 'voisin', forme: 18, x: 653, screenId: 'facade', anim: 'ecoute', animTime: 5, facing: -1, eyes: 0, scale: .96 }); w.puppet('homme', { kind: 'voisin', forme: 13, x: 682, screenId: 'facade', anim: 'ecoute', facing: 1, eyes: 0, scale: .96 }); w.puppet('femme', { kind: 'voisin', forme: 10, x: 20, screenId: 'pilier', anim: 'ecoute', animTime: 3, facing: 1, eyes: 0, scale: .96 });
       gens = null; const entree = {}; ici = entree; void chargerGens()?.then(p => { if (ici === entree && w.level.id === 'dehors') { planche = p; gens = ville(p); w.extraSprites.push(...gens.sprites); } });
       w.run((function* (): Script {
         // mille ans de nuit, puis ça : les yeux mettent du temps à voir la ville
@@ -139,7 +153,7 @@ export default function dehors(): Level {
       })());
     },
     update(_, dt) {
-      const p = w.player, x = p.pos.x, a = w.ambience, r = DEHORS.ambience; voisins(dt); passants(dt); gens?.avance(x, borne(x - 240, 0, PLAN.w - 480), borne((x - S.porte!.x) / (S.belvedere!.x - 60 - S.porte!.x), 0, 1), dt); if (clair > 0) w.post.flash = clair;
+      const p = w.player, x = p.pos.x, a = w.ambience, r = DEHORS.ambience; voisins(dt); passants(dt); gens?.avance(x, vue(x), borne((x - S.porte!.x) / (S.belvedere!.x - 60 - S.porte!.x), 0, 1), dt); if (clair > 0) w.post.flash = clair;
       a.sunColor = r.sunColor.map(c => c * soleil) as RGB; const s = .45 + .55 * Math.min(1, soleil); a.ambient = r.ambient.map(c => c * s) as RGB; a.ambientGround = r.ambientGround.map(c => c * s) as RGB;
       // le vent de la plaine de face : on n'avance pas ici comme dans une cave. Freiner l'élan garde les pas justes.
       const pres = Math.abs(x - 590) < 90 ? 20 : x > S.belvedere!.x - 60 ? 18 : 26; allure += (pres - allure) * Math.min(1, dt * 1.5); const v = Math.hypot(p.vel.x, p.vel.y); if (v > allure) { p.vel.x *= allure / v; p.vel.y *= allure / v; }

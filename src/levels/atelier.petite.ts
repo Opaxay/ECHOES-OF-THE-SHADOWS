@@ -34,6 +34,8 @@ export class Petite {
   /** 0 elle fait semblant .. 1 elle dort */
   get repos() { return this.dort ? 1 : Math.max(0, Math.min(1, (this.calme - K.semblant) / K.duree)); }
   get main() { return attache(this.p, 'main') ?? { x: P.couche.x, z: 33 }; } get bout() { return attache(this.p, 'bout') ?? this.main; }
+  /** son bras, de l'épaule au poignet */
+  get bras() { return ['epaule', 'coude', 'main'].map(n => attache(this.p, n) ?? this.main); }
   /** 0 le poing fermé .. 1 la main grande ouverte */
   get ouverte() { const m = this.main, b = this.bout; return Math.max(0, Math.min(1, (Math.hypot(b.x - m.x, b.z - m.z) / this.p.scale - DOIGTS[0]) / (DOIGTS[1] - DOIGTS[0]))); }
   private va(e: Etat, anim: string, o?: { fondu?: number; relance?: boolean }) { this.etat = e; this.t = this.hesite = 0; this.p.allure = 1; setAnim(this.p, anim, o); }

@@ -196,7 +196,7 @@ export default function atelier(): Level {
     },
     update(_, dt) {
       if (parti) return; const p = w.player, l = lui; chevet(dt); tenir(dt); elle.update(dt, clarte(), !!l && assis > 0, { x: p.pos.x, z: Math.max(0, 40 - (p.pos.y - P.mur) * .4) }); pendre(dt); piste(dt); fil.mou += ((elle.donne ? .5 : (elle.regarde ? .3 : .6) * (1 - elle.gagne)) - vol.z * .06 - fil.mou) * Math.min(1, dt * 9);
-      doigts.update(elle.main, elle.ouverte); fil.update(dt, (cerf?.pos.z ?? 0) + VOL.z, elle.bout, { x: bobine?.pos.x ?? P.crochets[1]!.x, z: P.lit.z + 8 }); souffler(dt); if (nuit !== 'non' && nuit !== 'vide') veiller(dt);
+      doigts.update(elle.bras, elle.ouverte); fil.update(dt, (cerf?.pos.z ?? 0) + VOL.z, elle.bout, { x: bobine?.pos.x ?? P.crochets[1]!.x, z: P.lit.z + 8 }); souffler(dt); if (nuit !== 'non' && nuit !== 'vide') veiller(dt);
       // il l'a vue lutter : tant qu'elle ne dort pas vraiment, il ne se relève plus
       if (l && assis > 0 && nuit === 'non') { l.halted = elle.etat === 'tient' && elle.repos > .45; }
       const f = point('flamme'); f.enabled = !!l && nuit === 'non' && !assis && !penche && l.power > .6 && loin(l.at, lit) > 60; if (l) { f.x = l.at.x; f.y = l.at.y; }

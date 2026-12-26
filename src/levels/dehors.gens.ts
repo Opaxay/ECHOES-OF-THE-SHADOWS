@@ -6,19 +6,21 @@ import type { DrawSprite, Frame, Pixels } from '../core/types';
 import { DEHORS } from './dehors.room';
 import { YEUX } from './dehors.yeux';
 
-/** Une case de la planche : les pieds à `sol`, au milieu. Colonnes : ce qu'il faisait avant nous (0..3), deux où il se tourne, puis son regard, à gauche, vers nous, à droite. Ensuite une ligne pour le drap, deux pour celui qui guette. */
+/** Une case de la planche : les pieds à `sol`, au milieu. Colonnes : ce qu'il faisait avant nous (0..3), deux où il se tourne, puis son regard, à gauche, vers nous, à droite. Ensuite une ligne pour le drap, puis celui qui guette. */
 export const CASE = { w: 56, h: 54, sol: 44, passage: 2, colonnes: 9 } as const;
-/** `cote` : où est le soleil. `avant` : où il regardait, -2 .. 2. `loin` : plus haut dans la ville, plus petit et plus pâle. `rythme` : images par seconde de ce qu'il faisait. */
-export interface Passant { id: string; x: number; y: number; cote: 1 | -1; loin?: boolean; avant: number; rythme?: number; marionnettes?: { forme: number; dx: number; s: number; anim: string; t: number; avant: number }[] }
+/** Ses images : cran par cran, ce qui lui manque pour être debout (0 : accroupi, 5 : les yeux au ras de la pierre) ; puis, au rang donné, la joue sur le bras, ses regards, et l'entre-deux. */
+export const GUET = { crans: [21, 21, 17, 14, 12, 11, 9, 7, 5, 3, 1], joue: 11, regards: 13, entre: 23, total: 24 } as const;
+/** `cote` : où est le soleil. `avant` : où il regardait, -2 .. 2. `rythme` : images par seconde de ce qu'il faisait. */
+export interface Passant { id: string; x: number; y: number; cote: 1 | -1; avant: number; rythme?: number; marionnettes?: { forme: number; dx: number; s: number; anim: string; t: number; avant: number }[] }
 export const PASSANTS: readonly Passant[] = [
   { id: 'perche', x: 88, y: 146, cote: 1, avant: 2, rythme: 5 },
-  { id: 'pere', x: 131, y: 168, cote: 1, avant: 2 },
+  { id: 'pere', x: 130, y: 168, cote: 1, avant: 2 },
   { id: 'lavandiere', x: 193, y: 169, cote: 1, avant: -2, rythme: 1.6 },
-  { id: 'vieux', x: 124, y: 129, cote: 1, loin: true, avant: 2, marionnettes: [{ forme: 18, dx: 0, s: .5, anim: 'ecoute', t: 3, avant: 2 }] },
   { id: 'couple', x: 508, y: 168, cote: -1, avant: -1, marionnettes: [{ forme: 13, dx: -4, s: .58, anim: 'ecoute', t: 3, avant: 1 }, { forme: 10, dx: 4, s: .56, anim: 'accoude', t: 8.2, avant: -1 }] },
   { id: 'berceau', x: 598, y: 168, cote: -1, avant: 2, marionnettes: [{ forme: 17, dx: 0, s: .56, anim: 'ecoute', t: 3, avant: -1.6 }] },
-  { id: 'chapeau', x: 589, y: 115, cote: -1, loin: true, avant: -2, marionnettes: [{ forme: 11, dx: 0, s: .46, anim: 'accoude', t: 1, avant: -2 }] },
 ];
+/** Lignes de la planche. */
+export const RANGS = PASSANTS.length + 1 + Math.ceil(GUET.total / CASE.colonnes);
 const L = CASE.w, H = CASE.h, CYAN = [98, 200, 214] as const, NOIR = [16, 10, 34] as const;
 /** Rangs des couches dans DEHORS.art.layers. */
 const PRES = 3, LOIN = 2, vitesse = (c: number) => DEHORS.art.layers![c]!.vitesse;
@@ -28,19 +30,21 @@ const decouper = (p: Pixels, X: number, Y: number, w: number, h: number, ax: num
 };
 /** Celui qui s'est glissé derrière le parapet. Il se hisse, croise les bras sur la pierre, et nous suit des yeux ; de temps en temps, la joue sur le bras. */
 export interface Guetteur { d: DrawSprite; avance(x: number, dt: number): void }
+/** Quand il commence à se lever, et quand il l'est. */
+const YEUX_SEULS = 3, DEBOUT = YEUX_SEULS + .1 * (GUET.crans.length - 6);
 /** Sans sa planche il est là quand même, invisible : la partie ne dépend pas d'une image. */
 export function guetteur(planche: Pixels | null, x: number, y: number): Guetteur {
-  const p = planche ?? { w: L * CASE.colonnes, h: H * (PASSANTS.length + 3), data: new Uint8ClampedArray(L * CASE.colonnes * H * (PASSANTS.length + 3) * 4) };
+  const p = planche ?? { w: L * CASE.colonnes, h: H * RANGS, data: new Uint8ClampedArray(L * CASE.colonnes * H * RANGS * 4) };
   const image = (n: number, fermes = false): Frame => {
     const f = decouper(p, n % CASE.colonnes * L, (PASSANTS.length + 1 + Math.floor(n / CASE.colonnes)) * H, L, H, L / 2, CASE.sol - 1, fermes), { albedo } = f.surface, geo: Pixels = { w: L, h: H, data: new Uint8ClampedArray(L * H * 4) }, mat: Pixels = { w: L, h: H, data: new Uint8ClampedArray(L * H * 4) };
     // ses bords et ses yeux brillent d'eux-mêmes : notre lampe n'éclaire pas une ombre
     for (let i = 0; i < albedo.data.length; i += 4) if (albedo.data[i + 3]) { geo.data.set([128, 128, Math.max(0, CASE.sol - 1 - Math.floor(i / 4 / L)), 255], i); mat.data.set([albedo.data[i] === NOIR[0] ? 0 : 200, 0, 0, 255], i); } return { ...f, surface: { albedo, geo, mat } };
   };
-  const paire = (n: number) => [image(n), image(n, true)] as const, leve = [0, 1, 2, 3].map(paire), joue = [4, 5].map(paire), entre = paire(16), regards = [6, 11].map(n => [0, 1, 2, 3, 4].map(r => paire(n + r))), d: DrawSprite = { frame: leve[0]![0], x, y, alpha: 0 }; let t = 0, r = 0;
+  const paire = (n: number) => [image(n), image(n, true)] as const, leve = GUET.crans.map((_, n) => paire(n)), joue = [0, 1].map(n => paire(GUET.joue + n)), entre = paire(GUET.entre), regards = [0, 5].map(n => GUET.regards + n).map(n => [0, 1, 2, 3, 4].map(r => paire(n + r))), d: DrawSprite = { frame: leve[0]![0], x, y, alpha: 0 }; let t = 0, r = 0;
   return { d, avance(ici, dt) {
     t += dt; d.alpha = Math.min(1, t / .3); const clin = t % 4.7 < .13 ? 1 : 0;
-    // les doigts, puis les yeux seuls au ras de la pierre, un bon moment ; et il se décide
-    if (t < 2.7) { d.frame = leve[t < .7 ? 0 : t < .8 ? 1 : t < 2.5 ? 2 : 3]![t > 1.6 && t < 1.73 ? 1 : 0]; return; }
+    // accroupi derrière les balustres ; les doigts ; puis les yeux seuls au ras de la pierre, un bon moment ; et il se décide
+    if (t < DEBOUT) { d.frame = leve[t < .6 ? 0 : t < 1 ? 1 : t < YEUX_SEULS ? Math.min(5, 2 + Math.floor((t - 1) / .1)) : 6 + Math.floor((t - YEUX_SEULS) / .1)]![t > 2.1 && t < 2.23 ? 1 : 0]; return; }
     r += borne(borne((ici - x) / 45, -2, 2) - r, -dt * 3, dt * 3); const s = t % 3.2 > 1.7 ? 1 : 0; d.frame = (t % 19 > 15 ? t % 19 < 15.12 || t % 19 > 18.88 ? entre : joue[s]! : regards[s]![2 + Math.round(r)]!)[clin];
   } };
 }

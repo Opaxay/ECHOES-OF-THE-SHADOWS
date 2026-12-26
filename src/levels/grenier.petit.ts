@@ -32,9 +32,11 @@ export class Petit {
   /** Faux quand on n'a plus besoin de lui. */
   update(dt: number, r: Ronde | null): boolean {
     const p = this.at, but = r ? this.place(r.at.x - K.garde) : 0; this.t += dt; let pose: number = COURSE.debout;
-    if (this.etat !== 'dort') this.alpha = Math.max(this.alpha, r?.power ?? 0);
     if (this.etat === 'debout') { if (r && r.travelled > 9) this.va('court'); }
-    else if (!r || r.power < .3 || r.dir.x < 0) { if (this.etat !== 'dort' && this.etat !== 'tombe') { this.ranger(); return true; } }
+    else if (this.etat !== 'dort' && this.etat !== 'tombe' && (!r || r.power < .3 || r.dir.x < 0)) { // elle s'en va, il s'éteint avec elle
+      this.alpha -= dt / .35; if (this.alpha <= 0) this.ranger(); else this.montrer(this.etat === 'saute' ? COURSE.saute : COURSE.debout, dt); return true;
+    }
+    if (this.etat !== 'dort') this.alpha = Math.max(this.alpha, r?.power ?? 0);
     if (this.etat === 'court') {
       const q = DETOUR[this.etape];
       if (q) { const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy), v = K.vite * dt; if (d <= v) this.etape++; else { p.x += dx / d * v; p.y += dy / d * v; } this.pied(K.vite, dt); pose = this.course(); }
@@ -51,10 +53,10 @@ export class Petit {
     if (this.etat === 'saute') { const k = Math.min(1, this.t / K.saut); pose = COURSE.saute; p.x = this.saut.de + (this.saut.a - this.saut.de) * k; this.z = K.haut * 4 * k * (1 - k); if (k >= 1) { this.z = 0; this.va('court'); } }
     if (this.etat === 'tombe') {
       let i = 0, s = this.t; while (i < CHUTE.length && s >= CHUTE[i]![1]) s -= CHUTE[i++]![1]; pose = i < CHUTE.length ? COURSE.tombe + CHUTE[i]![0] : COURSE.fin; if (this.t < TERRE) p.x += (1 - this.t / TERRE) * K.vite * .8 * dt;
-      if (this.tenue && this.t > LAMPE) { this.tenue = false; const m = this.main(pose); this.lache({ x: p.x + m.x + 3, y: p.y + 1 }, m.z - 9); } if (i >= CHUTE.length) this.va('dort');
+      if (this.tenue && this.t > LAMPE) { this.tenue = false; const m = this.pend ?? this.main(pose); this.lache({ x: p.x + m.x + 3, y: p.y + 1 }, m.z - 9); } if (i >= CHUTE.length) this.va('dort');
     }
     if (this.etat === 'dort') { pose = COURSE.fin; this.alpha = Math.max(0, 1 - this.t / 1.3); if (!this.alpha) { this.effacer(); return false; } }
-    this.montrer(pose); return true;
+    this.montrer(pose, dt); return true;
   }
   /** Où se tenir près d'elle : jamais sur nous. Il reste du côté où il est, et n'en change que si elle l'emmène franchement de l'autre. */
   private place(x: number): number {
@@ -64,9 +66,11 @@ export class Petit {
   private main(k: number) { return coureur().mains[k]!; }
   private effacer() { this.w.extraSprites = this.w.extraSprites.filter(s => !this.sprites.includes(s)); this.sprites = []; }
   /** Elle est repartie sans lui, ou on l'a rappelée : il recommencera au passage suivant. */
-  private ranger() { this.at = { ...DETOUR[0]! }; this.z = 0; this.etape = 1; this.alpha = 0; this.lueur.intensity = 0; this.effacer(); this.va('debout'); }
-  private montrer(k: number) {
-    this.effacer(); const x = Math.round(this.at.x), y = Math.round(this.at.y), m = this.main(k), tient = this.etat === 'tombe' ? this.tenue : this.etat !== 'dort';
+  private ranger() { this.at = { ...DETOUR[0]! }; this.z = 0; this.etape = 1; this.alpha = 0; this.pend = null; this.lueur.intensity = 0; this.effacer(); this.va('debout'); }
+  /** ce que pèse sa lampe : elle suit sa main avec un peu de retard, elle ne saute pas d'une image à l'autre avec elle */
+  private pend: { x: number; z: number } | null = null;
+  private montrer(k: number, dt: number) {
+    this.effacer(); const x = Math.round(this.at.x), y = Math.round(this.at.y), h = this.main(k), a = this.pend ?? h, v = Math.min(1, dt * 14), p = this.pend = { x: a.x + (h.x - a.x) * v, z: a.z + (h.z - a.z) * v }, m = { x: Math.round(p.x), z: Math.round(p.z) }, tient = this.etat === 'tombe' ? this.tenue : this.etat !== 'dort';
     Object.assign(this.lueur.pos, { x: x + m.x, y: y + 6, z: this.z + 14 }); this.lueur.intensity = .55 * this.alpha * (tient ? 1 : this.etat === 'tombe' ? Math.max(0, 1 - (this.t - LAMPE) / .3) : 0); if (this.alpha <= 0) return;
     this.sprites.push({ frame: coureur().images[k]!, x, y, z: Math.round(this.z), alpha: this.alpha });
     if (tient) { const z = Math.round(this.z) + m.z; this.sprites.push({ frame: voxelFrame(MODELS.veilleuse, 0, 0), x: x + m.x + 3, y: y + 1, z: z - 9, alpha: this.alpha }, { frame: FLAMME[Math.floor(this.w.time * 10) % 3]!, x: x + m.x + 3, y: y + 1.5, z, alpha: this.alpha }); }

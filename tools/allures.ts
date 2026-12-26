@@ -43,7 +43,7 @@ function derive(kind: PuppetKind, anim: string, forme: number): number {
   naturel.set(cle, m); return m;
 }
 
-interface Suivi { p: Puppet; sol: number; x: number; z: number; alpha: number; vu: boolean; o: { x: number; z: number }[]; facing: number; anim: string; t: number; forme: number; tire: number; calme: number; vx: number; mal: number; tours: number[]; relances: number[]; changes: number[]; sens: number; bascules: number[]; tourne: number; neuf: number; leve: number; creux: number }
+interface Suivi { p: Puppet; sol: number; x: number; z: number; alpha: number; vu: boolean; o: { x: number; z: number }[]; facing: number; anim: string; t: number; forme: number; tire: number; calme: number; vx: number; mal: number; tours: number[]; relances: number[]; changes: number[]; sens: number; bascules: number[]; tourne: number; neuf: number; leve: number; creux: number; rebours: boolean }
 interface Dessin { s: DrawSprite; x: number; y: number; z: number; a: number; vu: boolean; bascules: number[]; sens: number }
 
 export class Guet {
@@ -71,9 +71,9 @@ export class Guet {
       const e = w.room.screens.find(q => q.id === p.screenId), y = p.floor ? p.floor.y : (e?.y ?? -9999) - p.z, nom = id.replace(/^echo_/, '');
       const revele = !p.echo || w.ambience.echo > .35 || (onde > 0 && onde * 590 > Math.hypot(p.x - w.player.pos.x, y - w.player.pos.y) + 20), vu = !noir && p.alpha > .1 && revele && (p.floor !== undefined || (!!e && p.x > e.x0 && p.x < e.x1)) && this.cadre(p.x, y - 20);
       articulations(p); const o = visibles(p); let m = this.gens.get(id);
-      if (!m) { if (vu && this.neuf > 6 && p.alpha > SEUIL.alpha) this.dis('surgit', nom, p.anim, p.alpha, 'd\'un coup', p.x, y); this.gens.set(id, (m = { p, sol: p.floor?.y ?? 0, x: p.x, z: p.z, alpha: p.alpha, vu, o, facing: p.facing, anim: p.anim, t: p.animTime, forme: p.forme ?? 0, tire: 0, calme: 0, vx: 0, mal: 0, tours: [], relances: [], changes: [], sens: 0, bascules: [], tourne: 9, neuf: 0, leve: 0, creux: 0 })); continue; }
+      if (!m) { if (vu && this.neuf > 6 && p.alpha > SEUIL.alpha) this.dis('surgit', nom, p.anim, p.alpha, 'd\'un coup', p.x, y); this.gens.set(id, (m = { p, sol: p.floor?.y ?? 0, x: p.x, z: p.z, alpha: p.alpha, vu, o, facing: p.facing, anim: p.anim, t: p.animTime, forme: p.forme ?? 0, tire: 0, calme: 0, vx: 0, mal: 0, tours: [], relances: [], changes: [], sens: 0, bascules: [], tourne: 9, neuf: 0, leve: 0, creux: 0, rebours: false })); continue; }
       const a = PUPPET_ANIMS[p.kind][p.anim], dx = p.x - m.x, dz = p.z - m.z, qui = `${nom} (${p.kind}${p.forme ? ' ' + p.forme : ''})`, deux = vu && m.vu, r = <T extends number>(l: T[], s: number) => { while (l.length && this.t - l[0]! > s) l.shift(); return l.length; }, geste = p.anim === m.anim ? p.anim : `${m.anim} > ${p.anim}`;
-      m.neuf++; m.tourne += DT; if (p.facing !== m.facing) { m.tourne = 0; m.tours.push(this.t); } if (p.anim !== m.anim) m.changes.push(this.t); else if (p.animTime < m.t - .02) m.relances.push(this.t);
+      m.neuf++; m.tourne += DT; if (p.facing !== m.facing) { m.tourne = 0; m.tours.push(this.t); } if (p.anim !== m.anim) m.changes.push(this.t); else if (p.animTime < m.t - .02) { if (p.allure !== 0 || !m.rebours) m.relances.push(this.t); m.rebours = true; } else if (p.animTime > m.t) m.rebours = false; // parcouru à la main (allure 0), un geste peut se rejouer à l'envers : seul le demi-tour compte
       if (process.env.TEMOIN === nom) console.log(`${this.scene} ${(this.t - this.debut).toFixed(2)} ${p.anim}@${p.animTime.toFixed(2)} x${p.x.toFixed(1)} z${p.z.toFixed(1)} v${(dx / DT).toFixed(0)} f${p.facing} a${p.alpha.toFixed(2)} al${(p.allure ?? 1).toFixed(2)}`);
       if (deux) {
         const loin = Math.hypot(dx, dz), ec = Math.max(.5, p.scale);
@@ -193,7 +193,7 @@ export function partie(lieu: string, point = 'start', etat: Partial<SaveData> = 
 }
 /** Du début à la sortie, comme un joueur qui sait. */
 export function parcours(lieu: string): Partie {
-  const p = partie(lieu); if (lieu !== 'frise') p.libre(); p.r.wait(1); for (let k = 0; k < 3 && !p.fini(); k++) { try { SOLUTION[lieu]?.(p.r, p.w, p.input, p.libre); } catch (e) { console.log(`  (${lieu}, essai ${k + 1} : ${(e as Error).message})`); } p.libre(); } return p;
+  const p = partie(lieu); if (lieu !== 'frise') p.libre(); p.r.wait(1); const vus = new Set<string>(); for (let k = 0; k < 3 && !p.fini(); k++) { if (!vus.has(p.w.checkpointId)) { vus.add(p.w.checkpointId); k = 0; } /* trois essais par reprise */ try { SOLUTION[lieu]?.(p.r, p.w, p.input, p.libre); } catch (e) { console.log(`  (${lieu}, essai ${k + 1} : ${(e as Error).message})`); } p.libre(); } return p;
 }
 /** Un souvenir, du coup de cloche à la fin, dans un lieu tout neuf. */
 export function souvenir(lieu: string, id: string): Partie {

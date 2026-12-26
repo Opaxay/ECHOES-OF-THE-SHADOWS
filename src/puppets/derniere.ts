@@ -25,7 +25,7 @@ const YEUX = { y1: 1, y2: 1, ser: 0 }, CLOS = { y1: 0, y2: 0 };
 /** la main sur la couverture, paume en l'air, là où on l'a laissée */
 const POSEE: PuppetPose = { mx: -4.6, my: 18.9, ma: -86, mo: 0.8, pa: -1, tenu: 0 };
 /** la main dans une autre : le bras tombe droit de l'épaule, le poignet au pied du mur, les doigts sur le drap */
-const TENUE: PuppetPose = { mx: 7.2, my: 1, ma: -172, mo: 0.05, pa: 1, tenu: 1 };
+const TENUE: PuppetPose = { mx: 10, my: 1, ma: -178, mo: 0.05, pa: 1, tenu: 1 };
 const DORT: PuppetPose = { ...CLOS, ser: 0, bou: 0.7, hr: 48, ht: 0.35, hy: -0.6, gen: 0.3, ep: -0.4 };
 /** la même, endormie : elle ne tient plus, elle est tenue */
 const LOURDE: PuppetPose = { ...TENUE, mo: 0.66, ma: -164, my: 0.2 };
@@ -46,7 +46,7 @@ const anims: Record<string, Anim> = {
 
   // Elle se croit seule. Elle tire un peu sur le fil, et regarde là-haut ce que ça fait. Encore. Elle n'a jamais été si réveillée.
   tire: cles(3.2, false, [
-    [0, { ...YEUX, ht: -0.4, hr: 25, mo: 0.05, my: 27.4, yh: 0 }], [0.25, { my: 27.9 }], [0.6, { my: 24.8, mx: 0.3, ma: -92 }], [0.8, { yh: 0 }], [1.2, { my: 27.6, mx: 0, ma: -96, ht: -0.1, hr: 20 }], [0.95, { yh: 1.3 }], [1.55, { my: 27.8 }], [1.9, { my: 24.4, mx: 0.4, ma: -91 }], [2.5, { my: 27.6, mx: 0, ma: -96 }],
+    [0, { ...YEUX, ht: -0.4, hr: 25, mo: 0.05, my: 27.4, yh: 0 }], [0.25, { my: 27.9 }], [0.6, { my: 22, mx: 0.3, ma: -92 }], [0.8, { yh: 0 }], [1.2, { my: 27.6, mx: 0, ma: -96, ht: -0.1, hr: 20 }], [0.95, { yh: 1.3 }], [1.55, { my: 27.8 }], [1.9, { my: 21.4, mx: 0.4, ma: -91 }], [2.5, { my: 27.6, mx: 0, ma: -96 }],
     [2.3, { ...YEUX, yh: 1.3 }], [2.38, CLOS], [2.5, { ...YEUX, yh: 1.3 }], [3.2, { ...YEUX, my: 27.4, yh: 1.3, ht: -0.1, hr: 20 }],
   ], { fondu: 0.35, plus: respire(0.24, 0.6), evts: [{ t: 0.6, nom: 'tire' }, { t: 1.9, nom: 'tire' }] }),
   // Deux fois, lentement, pour qu'il n'y ait pas d'erreur. C'est une réponse.
@@ -62,7 +62,7 @@ const anims: Record<string, Anim> = {
   // Elle donne. Vite. Trop vite : quelqu'un qui dort ne fait pas ça.
   ouvre_main: cles(1.6, false, [[0, { ...CLOS, ...TENUE, mo: 0, my: 1.8 }], [0.12, { mo: 1.15, ma: -160 }, 'choc'], [0.5, { mo: 1, ser: 0.6 }], [0.7, { ser: 1.3 }], [1.6, { mo: 1, my: 1, ma: -166, ser: 0.8 }]], { fondu: 0.1, evts: [{ t: 0.08, nom: 'ouvre' }] }),
   // On l'a lâchée. La main reste où elle était, cherche un peu à gauche, un peu à droite, et rentre toute seule.
-  lachee: cles(5.2, false, [[0, { ...TENUE, mo: 0.2 }], [0.3, { mo: 0.6, tenu: 0.6 }], [0.9, { mx: 7.2, my: 0.6 }], [1.3, { mo: 0, mx: 5.2, ma: -166 }], [1.7, { mo: 0.7 }], [2.2, { mx: 8.8, my: 1, mo: 0.1, ma: -184 }], [2.6, { mo: 0.7, tenu: 0.3 }], [3.1, { mx: 7, my: 0.8, ma: -172, pa: 1 }], [3.7, { mx: 1.6, my: 14, pa: 0.2 }], [4.3, { ...POSEE, my: 18.6 }], [4.5, { my: 19.5 }], [4.7, { my: 18.9 }], [5.2, { ...POSEE, mo: 0.7 }]], { fondu: 0.3, evts: [{ t: 4.3, nom: 'retombe' }] }),
+  lachee: cles(5.2, false, [[0, { ...TENUE, mo: 0.2 }], [0.3, { mo: 0.6, tenu: 0.6 }], [0.9, { mx: 10, my: 0.6 }], [1.3, { mo: 0, mx: 8, ma: -170 }], [1.7, { mo: 0.7 }], [2.2, { mx: 11.8, my: 1, mo: 0.1, ma: -186 }], [2.6, { mo: 0.7, tenu: 0.3 }], [3.1, { mx: 10, my: 0.8, ma: -178, pa: 1 }], [3.7, { mx: 3, my: 12, pa: 0.2 }], [4.3, { ...POSEE, my: 18.6 }], [4.5, { my: 19.5 }], [4.7, { my: 18.9 }], [5.2, { ...POSEE, mo: 0.7 }]], { fondu: 0.3, evts: [{ t: 4.3, nom: 'retombe' }] }),
   // Elle a donné. La main est restée là, ouverte, au cas où. Elle refait semblant de dormir, moins bien.
   offre: cles(9, true, [[0, { ...POSEE, ...CLOS, ser: 0.6, mo: 0.95 }], [2.6, { mo: 0.95 }], [3.5, { mo: 0.35 }], [4.2, { mo: 0.4 }], [5.6, { mo: 0.95 }], [6.4, { ser: 0.6 }], [6.7, { ser: 1 }], [7.6, { ser: 0.6 }]], { fondu: 0.6 }),
   // Seule, les yeux ouverts, la main ouverte.
@@ -133,8 +133,8 @@ export const derniere: Personnage<Corps> = {
     return { tete: o, r: q.hr!, ht: borne(q.ht!, -1, 1), ep, coude: os.coude, m: os.bout, air: souffle, natte: c.natte!.pts };
   },
   tete: c => c.tete,
-  oeil: (c, i) => ([[-1, i.q.y1!], [1, i.q.y2!]] as const).filter(([, y]) => y > 0.5).flatMap(([s]) => { const o = va(oeil(c, s), p(0, i.q.yh!)); return [o, va(o, p(0, 1))]; }), // hauts, ouverts : le contraire des deux traits
-  points: (c, i) => ({ main: c.m, bout: dans(c.m, i.q.ma!, 0, mel(...DOIGTS, borne(i.q.mo!))), tete: c.tete }),
+  oeil: (c, i) => ([[-1, i.q.y1!], [1, i.q.y2!]] as const).filter(([, y]) => y > 0.5).flatMap(([s]) => { const o = va(oeil(c, s), p(0, i.q.yh!)); return [0, 0.42, 0.84].map(d => va(o, p(0, d))); }), // hauts, ouverts : le contraire des deux traits. À son échelle (1,2), un pas de plus sauterait un pixel et couperait l'oeil en deux
+  points: (c, i) => ({ main: c.m, coude: c.coude, epaule: c.ep, bout: dans(c.m, i.q.ma!, 0, mel(...DOIGTS, borne(i.q.mo!))), tete: c.tete }),
   articulations: c => [c.ep, c.coude, c.m, c.tete, dans(c.tete, c.r, 0, 6)],
   dessiner(pl, c, i) {
     const q = i.q, a = c.air, g = q.gen!, L = LIT; if (!((i.forme ?? 0) & 1)) lit(pl);
@@ -143,6 +143,6 @@ export const derniere: Personnage<Corps> = {
     // la couverture : un petit corps, un genou, deux pieds ; elle pend un peu
     pl.doux([p(11, L + 1), p(9.8, L + 6.6 + a), p(5, L + 7.4 + a * 1.3), p(-1, L + 5.8 + a * 0.8), p(-7, L + 6 + 3.4 * g), p(-11, L + 5 + 1.4 * g), p(-16, L + 4.4), p(-19.4, L + 6), p(-22.4, L + 4), p(-23.6, L), p(-22, L - 4), p(-12, L - 3.2), p(-2, L - 4.4), p(8, L - 3.4)], 60);
     pl.galon(p(-21, L - 2.4), p(8, L - 2), 2, 90); pl.ligne([p(-22, L - 4), p(-22, L - 5)]);
-    pl.membre(c.ep, 1.9, c.coude, 1.6, 90); pl.membre(c.coude, 1.5, entre(c.coude, c.m, 0.6), 1.7, 90); pl.membre(c.coude, 1.05, c.m, 0.85, 90); mainVide(pl, c.m, q.ma!, q.mo!, q.pa!);
+    pl.membre(c.ep, 1.9, c.coude, 1.6, 140); pl.membre(c.coude, 1.5, entre(c.coude, c.m, 0.6), 1.7, 140); pl.membre(c.coude, 1.05, c.m, 0.85, 140); mainVide(pl, c.m, q.ma!, q.mo!, q.pa!);
   },
 };

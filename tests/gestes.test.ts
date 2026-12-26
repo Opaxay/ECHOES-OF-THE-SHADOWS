@@ -64,6 +64,14 @@ it('pousser une chose lourde : dès qu\'une scène le déplace, il marche pench�
   expect(filme(o, .6).vus).toEqual(['pushwalk_l_e']); p.anim = null; expect(filme(o, .6).vus).toEqual(['pushwalk_l_e', 'lache_pousse_l_e', 'idle_l_e']);
 });
 
+it('au demi-tour, lanterne levée ou voilée, ses jambes restent sous la cape : aucune botte ne passe par le travers', () => {
+  for (const touche of ['raise', 'veil'] as const) for (let k = 0; k < 24; k++) {
+    const o = libre(), { world: w, input, robot: r } = o; r.press(touche, true); input.injectMove({ x: 1, y: 0 }); r.step(40 + k); input.injectMove({ x: -1, y: 0 }); let tours = 0;
+    for (let i = 0; i < 20; i++) { r.step(1); if (!/^volte_(haut|voile)_ew/.test(w.hero.image.clip)) continue; tours++; for (const l of w.hero.legs) expect([0, 8], `${touche}, pas ${k}, image ${i}`).toContain(l.heading); }
+    expect(tours).toBeGreaterThan(3);
+  }
+});
+
 describe('l\'échelle', () => {
   const pose = () => { const o = play({ chars, level: { update: g => { g.setSolidShadow('e', true, { x: 192, y: 0, w: 16, h: 70 }, false, 'mur'); } } }); o.robot.walkTo(200, 112); o.input.injectMove({ x: 0, y: -1 }); expect(o.robot.until(() => o.world.player.z > 24, 6)).toBe(true); return o; };
   it('arrivé en bas, touche lâchée : ses mains la quittent, il ne marche pas', () => {

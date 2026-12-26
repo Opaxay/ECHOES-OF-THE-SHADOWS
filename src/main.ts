@@ -1,5 +1,5 @@
 /** ASSEMBLAGE : chargement, titre, jeu, pause, erreurs. Tout le jeu vit dans World ; ici on ne fait que brancher. */
-import { DT, type AudioEngine, type ItemId, type SaveData } from './core/types';
+import { DT, type AudioEngine, type ItemId, type SaveData, type Vec2 } from './core/types';
 import type { Level, LevelId } from './levels/api';
 import { CACHES } from './levels/episodes';
 import { EPISODES, episodeOf, LEVELS, loadLevel, opened, type Episode } from './levels/registry';
@@ -44,7 +44,7 @@ class Game {
     await this.renderer.init(canvas); this.renderer.registerModels(Object.values(MODELS)); prepareShapes();
     this.ui = createUI({ canvas: overlay, input: this.input, audio, chars }); this.input.attach(overlay, this.ui.toView);
     this.world = createWorld({ audio, input: this.input, models: MODELS, chars,
-      onGoto: (l, c) => { void this.open(l, c); }, onPrepare: (l, c) => { this.prepare(l, c); }, ready: l => this.take(l), onSave: d => { this.save(d); }, onHint: (id, at) => { if (!this.ui.blocking) this.ui.showHint(id, at); }, onDid: id => { this.ui.hints = [...this.ui.hints, id]; }, onEnd: next => { this.end(next); }, onFull: () => { this.ui.showBag(true); }, onShed: gone => { this.ui.shed(gone); }, onRegistre: s => this.ui.openRegistre(s), onFeuille: () => this.ui.openFeuille(), onCredits: t => { this.ui.openCredits(t); } });
+      onGoto: (l, c) => { void this.open(l, c); }, onPrepare: (l, c) => { this.prepare(l, c); }, ready: l => this.take(l), onSave: d => { this.save(d); }, onHint: (id, at) => { if (!this.ui.blocking) this.ui.showHint(id, at); }, onDid: id => { this.ui.hints = [...this.ui.hints, id]; }, onEnd: (next, soleil) => { this.end(next, soleil); }, onFull: () => { this.ui.showBag(true); }, onShed: gone => { this.ui.shed(gone); }, onRegistre: s => this.ui.openRegistre(s), onFeuille: () => this.ui.openFeuille(), onCredits: t => { this.ui.openCredits(t); } });
     this.ui.onEscape = () => { if (this.phase !== 'play' || !this.world.inEcho) return false; this.world.leaveEcho(); return true; };
     this.ui.onOptions = () => { this.layout(); };
     addEventListener('resize', () => { this.layout(); });
@@ -79,11 +79,11 @@ class Game {
     this.visit = null; saveGame(d); const n = episodeOf(d.level), debut = EPISODES[n]!.level === d.level && EPISODES[n]!.checkpoint === d.checkpoint; reach(n); garder(n, debut ? 'depart' : 'ici', d);
   }
   /** Fin d'un épisode. Le début du suivant est enregistré tout de suite : fermer l'onglet devant le carton ne perd rien. */
-  private end(next?: Episode) {
+  private end(next?: Episode, soleil?: Vec2) {
     this.next = next && opened(next.level) ? next : null; const n = this.next;
     garder(episodeOf(this.world.level.id), 'ici', null); // fini : le rouvrir, c'est le rejouer
     if (n) { this.save({ version: 1, ...n, ...this.world.progress() }); loadLevel(n.level).then(l => this.renderer.loadRoom(l.room.art)).catch(() => { /* open() réessaiera, et le dira */ }); } // le décor se charge derrière le carton : le noir sera court
-    this.ui.endCard({ episode: episodeOf(this.world.level.id) + 1, next: n !== null });
+    this.ui.endCard({ episode: episodeOf(this.world.level.id) + 1, next: n !== null, soleil });
   }
   /** Lieu chargé d'avance, où l'on passera sans noir. Un seul : la carte graphique garde deux salles, celle qu'on voit et celle-là. */
   private early: { id: LevelId; level: Level | null } | null = null; private loading: Promise<unknown> = Promise.resolve();

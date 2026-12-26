@@ -9,10 +9,12 @@ import { type Chose, corps, type Decoupe, decouper, naitre, profil, saisir } fro
 const borne = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lisse = (k: number) => k * k * (3 - 2 * k);
 /** Images par seconde d'un corps qui fait un geste, et de celui qui attend ; la durée des gestes de la marionnette (src/puppets/marcheur.ts) ; et, quand il quitte ce qu'il faisait n'importe quand, le temps d'y venir, s. */
 const CADENCE = 16, LENT = 8, TOUR = 2.8, REFUS = 2.4, RACCORD = .35;
-const attend = (anim: string) => anim === 'face' || anim === 'assis' || anim === 'face_porte', pasDe = (anim: string) => (attend(anim) ? LENT : CADENCE);
+/** S'asseoir fait bouger tout le corps et les deux bras d'un coup : à 16 images, le coude claque. */
+const ASSIED_PAR_S = 24;
+const attend = (anim: string) => anim === 'face' || anim === 'assis' || anim === 'face_porte', pasDe = (anim: string) => (attend(anim) ? LENT : anim === 's_assied' ? ASSIED_PAR_S : CADENCE);
 /** Il s'assied : ce que cela dure, et les instants où sa main prend le coussin dans son dos, le tient au bout du bras, le couche au sol, et l'a poussé sous lui (`s_assied`, marcheur.ts). */
 export const ASSIED = 2.1;
-const COUSSIN = { prend: .42, tient: .7, couche: 1.2, plat: 1.4, dessous: 1.6 };
+const COUSSIN = { prend: .56, tient: .82, couche: 1.2, plat: 1.4, dessous: 1.6 };
 /** Les instants du retournement qui s'entendent : le talon levé depuis mille ans qui se pose, puis deux pas. */
 const TALON = .3, PAS = [1.54, 2.1];
 
@@ -22,8 +24,8 @@ const ENTIER = 2.4;
 const VIF = 24, BORD = 14;
 /** Celui qui marche est redessiné assez souvent pour que ses jambes suivent ce qu'il parcourt. */
 const VA = 20;
-/** Le grand pas du géant : ce qu'il avance d'un appui, et sa vitesse naturelle, à la taille 1. */
-const GRAND = PUPPET_ANIMS.eteigneur.grand_pas!, unPas = GRAND.vitesse! * GRAND.duree / 2;
+/** Les pas du géant, du plus long au plus court ; et ce qu'il avance d'un appui, à la taille 1. */
+const ENJAMBE = ['grand_pas', 'pas_moyen', 'pas_court'] as const, clip = (n: string) => PUPPET_ANIMS.eteigneur[n]!, unPas = (n: string) => clip(n).vitesse! * clip(n).duree / 2;
 
 /** Ses genoux passent au-dessus, ses tibias devant. */
 const SOUS_LUI = { chose: 'assise', u: 0, v: 4, derriere: true } as const;
@@ -88,22 +90,25 @@ export class Vivant {
     if (k > 0 && !this.volte) { const la = this.w.player.pos.x - 37 < this.at.x; const u = borne(this.balance - 1); this.volte = la ? 'volte' : 'fait_face'; this.elan = la ? .95 * (1 - (1 - u) ** 2) : .6 * u; this.joue(this.volte, la ? -1 : 1, this.elan); }
     const va = Math.abs(this.balance - this.etait) > 1e-4; this.etait = this.balance; // il traverse le milieu sans s'y redresser d'un coup
     const pese = !this.volte && (va || Math.abs(this.balance - 1) > .01); if (pese) this.pencher(); else if (!this.volte && p.anim !== this.dos) this.joue(this.dos, 1);
-    const tourne = p.anim === this.volte && k < 1, avant = this.vu; p.allure = tourne || pese ? 0 : p.anim === 'grand_pas' ? this.pousse : 1; if (tourne) p.animTime = this.elan + (t - this.elan) * k;
+    const tourne = p.anim === this.volte && k < 1, avant = this.vu, enPas = p.anim === this.enjambe; p.allure = tourne || pese ? 0 : enPas ? this.pousse : 1; if (tourne) p.animTime = this.elan + (t - this.elan) * k;
     // un pied par appui, à l'instant où il touche
-    if (p.anim === 'grand_pas' && p.anim === avant.anim) { const n = (q: number) => Math.floor(q / GRAND.duree * 2); if (n(p.animTime) > n(avant.t)) this.w.audio.sfx('watcher_step', { x: this.at.x, y: this.at.y, gain: .5, rate: n(p.animTime) % 2 ? 1 : .94 }); }
+    if (enPas && p.anim === avant.anim) { const n = (q: number) => Math.floor(q / clip(p.anim).duree * 2); if (n(p.animTime) > n(avant.t)) this.w.audio.sfx('watcher_step', { x: this.at.x, y: this.at.y, gain: .5, rate: n(p.animTime) % 2 ? 1 : .94 }); }
     if (p.anim === avant.anim) for (const e of PUPPET_ANIMS.eteigneur[p.anim]?.evts ?? []) if (e.nom === 'pas' && avant.t < e.t && p.animTime >= e.t) this.w.audio.sfx('watcher_step', { x: this.at.x, y: this.at.y, gain: .34, rate: .94 }); this.vu = { anim: p.anim, t: p.animTime };
     if (pese) return this.balancer();
-    const vite = PUPPET_ANIMS.eteigneur[p.anim]?.evts?.some(e => e.nom === 'pas') && p.animTime < ENTIER, cle = p.anim === 'grand_pas' ? `pas|${Math.floor(this.w.time * VA)}` : this.volte ? `${p.anim}|${Math.floor(p.animTime * (vite ? 30 : CADENCE))}` : 'dos'; if (cle === this.cle) return this.image!;
+    const vite = PUPPET_ANIMS.eteigneur[p.anim]?.evts?.some(e => e.nom === 'pas') && p.animTime < ENTIER, cle = enPas ? `pas|${Math.floor(this.w.time * VA)}` : this.volte ? `${p.anim}|${Math.floor(p.animTime * (vite ? 30 : CADENCE))}` : 'dos'; if (cle === this.cle) return this.image!;
     const m = this.volte ? p : this.modele, d = this.volte ? saisir(p, borne((k - .3) * 3)) : decouper({ ...m, eyes: 0 }); this.cle = cle; return this.image = this.avecCloche(m, d);
   }
   private avecCloche(m: Puppet, d: Decoupe) { const c = attache(m, 'cloche')!, b = attache(m, 'battant')!, h = Math.max(1, c.z - b.z); return { f: corps(d, { chose: 'cloche', u: c.x - m.x, v: c.z + 2.3, penche: (b.x - c.x) / h }), d }; }
   /** Ce que ses pieds poussent, 1 = son pas naturel : on le lit dans ce qu'il vient de parcourir, si bien que ses jambes ne mentent jamais. */
   private pousse = 0;
   /** Se met en marche, un pied sous lui. `foulee` : voir plus haut. */
-  marche(foulee = 1) { this.foulee = foulee; this.ou = { ...this.at }; this.pousse = 0; this.joue('grand_pas', this.cap, .3 * GRAND.duree); }
+  marche(foulee = 1, enjambe: string = 'grand_pas') { this.enjambe = enjambe; this.foulee = foulee; this.ou = { ...this.at }; this.pousse = 0; this.joue(enjambe, this.cap, .3 * clip(enjambe).duree); }
+  private enjambe = 'grand_pas';
+  /** Pour faire `l` px sans glisser : quel pas, combien, et ce que dure chacun, s. */
+  pour(l: number) { return ENJAMBE.map(nom => { const u = unPas(nom) * this.puppet.scale, n = Math.max(1, Math.round(l / u)); return { nom, n, foulee: l / (n * u), dure: clip(nom).duree * .545 }; }).sort((a, b) => Math.abs(Math.log(a.foulee)) - Math.abs(Math.log(b.foulee)))[0]!; }
   /** Se tourne de l'autre bord sans cesser ce qu'il fait. */
   vers(cap: 1 | -1) { this.cap = this.puppet.facing = cap; }
-  /** px par appui ; px/s */ get unPas() { return unPas * this.puppet.scale; } get allant() { return GRAND.vitesse! * this.puppet.scale; }
+  /** px/s */ get allant() { return clip(this.enjambe).vitesse! * this.puppet.scale; }
   /** Il est sur la balance : la pose est l'endroit où elle en est. */
   private pencher() {
     const p = this.puppet, dx = this.w.player.pos.x - this.at.x; if (Math.abs(dx) > BORD) this.bord = dx < 0 ? 'balance_dos' : 'balance_face';

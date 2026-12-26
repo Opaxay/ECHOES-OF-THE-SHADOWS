@@ -13,6 +13,7 @@ export interface DefHumain {
   hauteur: number; gabarit: Gabarit; base: PuppetPose; anims: Record<string, Anim>; liens: Record<string, Lien>;
   attaches(c: Corps, i: Instant): Record<string, Attache>;
   dessiner(pl: Plume, c: Corps, i: Instant): void;
+  meuble?: Personnage<Corps>['meuble'];
   oeil(c: Corps, i: Instant): P[];
   flamme?: Personnage<Corps>['flamme'];
   /** carrure du moment, quand elle change */
@@ -67,7 +68,7 @@ export function humain(d: DefHumain): Personnage<Corps> {
       i.mue?.avancer(i.mueVoulue ?? 0, c, i.dt, i.du, i.dv);
       return c;
     },
-    tete: c => c.crane, points: d.points, volte, oeil: d.oeil, flamme: d.flamme,
+    tete: c => c.crane, points: d.points, volte, oeil: d.oeil, flamme: d.flamme, meuble: d.meuble,
     dessiner: crane ? (pl, c, i) => { if (Math.abs(c.tf) < 0.97) pl.rond(c.crane, crane); d.dessiner(pl, c, i); } : d.dessiner,
     articulations: c => [c.bassin, c.taille, c.nuque, c.crane, dans(c.crane, c.aTete, 4 * c.tf, 0), c.co1, c.po1, c.co2, c.po2, c.ge1, c.ch1, c.ge2, c.ch2],
   };

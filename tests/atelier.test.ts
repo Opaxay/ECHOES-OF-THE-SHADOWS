@@ -31,7 +31,7 @@ describe('l\'atelier', { timeout: 60_000 }, () => {
   });
   it('un appui bref ne casse rien et n\'enlève rien : sa main cherche, puis on revient', () => {
     const p = start(), { w, r } = p; r.walkTo(232, 200); for (let i = 0; i < 4; i++) { expect(r.use('main')).toBe(true); r.wait(2); expect(['cede', 'fait_semblant']).toContain(p.elle()!.anim); expect(w.player.frozen).toBe(false); }
-    expect(w.flags.derniere).toBeUndefined(); p.prendre(); r.wait(5); expect(w.flags.derniere).toBe(1); p.lacher(); p.prendre(); r.wait(3.4); expect(p.elle()!.anim).toBe('tient');
+    expect(w.flags.derniere).toBeUndefined(); p.prendre(); r.wait(5); expect(w.flags.derniere).toBe(1); p.lacher(); p.prendre(); r.wait(4); expect(p.elle()!.anim).toBe('tient');
   });
   it('la main tenue : le cerf-volant descend cran après cran, le souffle change ; lâchée trop tôt, tout remonte ; reprise en route, on repart de là', () => {
     const p = start(), { w, r } = p, z = () => w.objects.find(o => o.model === 'grand_cerfvolant')!.pos.z, haut = z(); p.prendre(); r.until(() => p.elle()!.anim === 'cede', 2); const vus = [z()], air = [p.boucles.get('souffle')!.rate!]; for (let i = 0; i < 3; i++) { r.wait(.9); vus.push(z()); air.push(p.boucles.get('souffle')!.rate!); }
@@ -48,7 +48,7 @@ describe('l\'atelier', { timeout: 60_000 }, () => {
     for (const [x, y] of [[214, 200], [223, 200], [250, 204], [262, 184], [292, 192]] as const) {
       const p = start(), { w, r, input } = p; r.walkTo(x, y, { near: 2 }); input.injectAim(null); r.wait(.5); r.tap('use'); expect(r.until(() => p.elle()!.anim === 'cede', 1.6), `${x},${y}`).toBe(true); expect(Math.hypot(w.player.pos.x - P.genoux.x, w.player.pos.y - P.genoux.y)).toBeLessThan(3.1); r.wait(2.4); expect(w.player.anim).toBeNull();
     }
-    const p = start(), { w, r, input } = p; r.walkTo(290, 196, { near: 2 }); expect(r.use('main')).toBe(true); r.wait(.4); input.injectMove({ x: 1, y: 0 }); r.wait(.8); input.injectMove({ x: 0, y: 0 }); expect(w.player.pos.x).toBeGreaterThan(290); expect(w.player.anim).toBeNull(); expect(p.elle()!.anim).toBe('fait_semblant');
+    const p = start(), { w, r, input } = p; r.walkTo(222, 204, { near: 2 }); expect(r.use('main')).toBe(true); r.wait(.4); input.injectMove({ x: -1, y: 0 }); r.wait(.8); input.injectMove({ x: 0, y: 0 }); expect(w.player.pos.x).toBeLessThan(222); expect(w.player.anim).toBeNull(); expect(p.elle()!.anim).toBe('fait_semblant');
   });
   it('sa lampe s\'en va, la nôtre se cache : elle ouvre les yeux. On revient : elle dort', () => {
     const p = start(), { w, r } = p; r.walkTo(420, 226); r.press('veil', true); expect(r.until(() => p.elle()!.anim === 'ouvre_yeux', 30)).toBe(true); expect(r.until(() => p.elle()!.anim === 'ferme_yeux', 30)).toBe(true);
@@ -56,7 +56,7 @@ describe('l\'atelier', { timeout: 60_000 }, () => {
   });
   it('on frappe une fois, qu\'on tienne sa main ou qu\'on l\'ait lâchée', () => {
     const a = start(); a.prendre(); a.r.wait(16); expect(a.sons.filter(s => s === 'knock')).toHaveLength(1); expect(a.w.flags.dos_camp).toBeTruthy();
-    const b = start(); b.prendre(); b.r.wait(3.6); b.lacher(); expect(b.r.pick('grand_cerfvolant')).toBe(true); b.r.walkTo(200, 180); b.r.wait(16); expect(b.sons.filter(s => s === 'knock')).toHaveLength(1);
+    const b = start(); b.prendre(); b.r.wait(4.2); b.lacher(); expect(b.r.pick('grand_cerfvolant')).toBe(true); b.r.walkTo(200, 180); b.r.wait(16); expect(b.sons.filter(s => s === 'knock')).toHaveLength(1);
   });
   it('qui reste : elle s\'endort, tout se tait, il peut rentrer ; elle appelle, il revient s\'asseoir', () => {
     const p = start(), { w, r } = p; p.prendre(); expect(r.until(() => w.flags.derniere === 2, 90)).toBe(true); expect(p.points).toEqual(['main', 'sommeil']); expect(p.elle()!.anim).toBe('dort'); r.step(2); expect(p.silences.at(-1)).toBe(1); expect(p.boucles.has('souffle')).toBe(false);
@@ -88,7 +88,7 @@ describe('l\'atelier', { timeout: 60_000 }, () => {
   });
   it('« un appui » : il tient sans qu\'on garde la touche, et l\'appui suivant lâche', () => {
     const p = start(), { w, r, input } = p; input.latch = true; r.walkTo(232, 200); expect(r.use('main')).toBe(true); r.wait(8); expect(w.holding?.id).toBe('main'); expect(w.flags.derniere).toBe(1); r.tap('use'); expect(w.holding).toBeNull(); r.wait(1); expect(w.holding).toBeNull(); expect(w.player.anim).toBeNull();
-    expect(r.use('main')).toBe(true); r.wait(2); input.injectMove({ x: -1, y: 0 }); r.wait(1); input.injectMove({ x: 0, y: 0 }); expect(w.holding).toBeNull(); expect(w.player.pos.x).toBeLessThan(225);
+    expect(r.use('main')).toBe(true); r.wait(2); input.injectMove({ x: -1, y: 0 }); r.wait(1); input.injectMove({ x: 0, y: 0 }); expect(w.holding).toBeNull(); expect(w.player.pos.x).toBeLessThan(P.genoux.x - 12);
   });
   it('toucher sa lampe quand il passe : elle s\'arrête, se penche, puis reprend', () => {
     const p = start(), { w, r } = p, q = () => w.rondes[0]!; r.walkTo(130, 214); expect(r.until(() => Math.abs(q().at.x - 130) < 6 && q().power > .9, 60)).toBe(true); const h = q().pos.z; r.aim(q().at.x, q().at.y - 4, 4); r.step(1); r.tap('use'); r.wait(1);

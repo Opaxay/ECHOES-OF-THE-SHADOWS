@@ -20,8 +20,6 @@ const base: PuppetPose = { ...REPOS, by: 34.6, bust: 1, dos: 9, cou: 17, tete: 2
   pare: 0,
   // dansDos : la hampe a quitté ses mains et tient en travers de son dos ; bas : celle qu'il porte est encore couchée au ras du sol
   dansDos: 0, bas: 0 };
-/** `grand_pas` : demi-longueur d'un appui, part du cycle au sol, durée de deux pas (s). */
-const GRAND = { demi: 16.6, appui: 0.58, cycle: 1.14 };
 const { cles } = atelier(base), F = CONTACT.flamme, FH = CONTACT.flammeHaut, HAUT = 26, BAS = 34;
 /** ce qu'il avance pendant `souleve` */
 export const SOULEVE = 54;
@@ -52,16 +50,19 @@ const balance = (a: number, s: 1 | -1): Anim => cles(2, false, [
   [2, { yt: a, yb: 0.92 * a, yr: 0.42 * a, y1: 0.6 * a, y2: 0.3 * a, yh: 0.8 * a, yc: 0.86 * a, yq: 0.18 * a, bust: 19, tete: 52, cou: 25, dos: 16, hx: 14, hy: 37.6, ha: 68, by: 33.4 }],
 ], { fondu: 0.3 });
 
+// Quelqu'un marche à côté de lui, et n'attend pas : il allonge. La jambe porte loin devant, la hanche tombe à chaque appui et remonte au passage ; la hampe va chercher le sol en avant, un pas sur deux.
+// `demi` : demi-longueur d'un appui ; `cycle` : durée de deux pas (s). Trois longueurs : où qu'il aille, il tombe juste sans que ses pieds glissent.
+const allonge = (demi: number, cycle: number): Anim => ({ duree: cycle, boucle: true, vitesse: vitesse(demi, 0.58, cycle), fondu: 0.35, jeu: (t, q) => {
+  const f = t / cycle, k = demi / 16.6, c = k * Math.cos(f * TAU * 2 - 0.5), s = k * Math.sin(f * TAU); Object.assign(q, { by: 34.6 - 0.8 * k, bust: 6, dos: 11, cou: 19, tete: 27 - 2.4 * c, hx: 13 + 1.8 * s, hy: 40.4 - 1.1 * c, ha: 5 + 5 * s, hb: 5.4 }); pas(f, q, demi, 3.4 * k, { bob: 3.4 * k, appui: 0.58 }); q.bust! -= 2.6 * c;
+} });
+
 const anims: Record<string, Anim> = {
   debout: cles(8, true, [[0, {}], [4, { ha: 3, tete: 27 }]]),
   // Un pas, un arrêt. Un pas, un arrêt. La cloche marque le temps mort.
   marche: { duree: 2.1, boucle: true, vitesse: vitesse(6.6, 0.68, 2.1), jeu: (t, q) => {
     const f = t / 2.1, g = f - 0.06 * Math.sin(f * TAU * 2), c = Math.cos(f * TAU * 2); Object.assign(q, { bust: 2, tete: 25 + 2 * c, hy: 40 - 1.2 * (0.5 + 0.5 * c), ha: 2 + 1.4 * Math.sin(f * TAU) }); pas((g + 1) % 1, q, 6.6, 2, { bob: 1.2, appui: 0.68 });
   } },
-  // Quelqu'un marche à côté de lui, et n'attend pas : il allonge. La jambe porte loin devant, la hanche tombe à chaque appui et remonte au passage ; la hampe va chercher le sol en avant, un pas sur deux.
-  grand_pas: { duree: GRAND.cycle, boucle: true, vitesse: vitesse(GRAND.demi, GRAND.appui, GRAND.cycle), fondu: 0.35, jeu: (t, q) => {
-    const f = t / GRAND.cycle, c = Math.cos(f * TAU * 2 - 0.5), s = Math.sin(f * TAU); Object.assign(q, { by: 33.8, bust: 6, dos: 11, cou: 19, tete: 27 - 2.4 * c, hx: 13 + 1.8 * s, hy: 40.4 - 1.1 * c, ha: 5 + 5 * s, hb: 5.4 }); pas(f, q, GRAND.demi, 3.4, { bob: 3.4, appui: GRAND.appui }); q.bust! -= 2.6 * c;
-  } },
+  grand_pas: allonge(16.6, 1.14), pas_moyen: allonge(13.4, 1.06), pas_court: allonge(10.8, 0.98),
   // La cloche descend, s'arrête au-dessus de la flamme le temps d'un regard, et la couvre comme on ferme des yeux.
   couvre_flamme: cles(7.6, false, [
     [0, { cierge: 1, flamme: 1 }], [1.6, { hx: 13, hy: 41, ha: 42, hb: 6, bust: 4, tete: 26, cou: 17 }], [2.4, { hx: 11.6, hy: 34, ha: 68, bust: 9, tete: 32, hb: 7, dos: 9, by: 34.2 }], [3.3, { hx: 11.6, hy: 34, ha: 68.6, bust: 9, tete: 33, dos: 9, flamme: 1 }],
@@ -205,7 +206,7 @@ function tournant(pl: Plume, c: Corps, i: Instant) {
   // étole : de face, ses deux pans s'écartent
   const pans: P[] = []; for (let k = 0; k < 5; k++) { const o = entre(dans(c.nuque, c.aBuste, 1.6, -6), dans(c.bassin, c.aBassin, 2, -12), k / 4), y = vrille(o.v), s = Math.max(0, sin(y)); for (const r of s > 0.25 ? [-1.9, 1.9] : [0]) pans.push(en(p(mel(o.u, m.avant(o.v) - 1, s), o.v), y, r)); }
   const [g3, d3] = m.bords(3.5), [g5, d5] = m.bords(5.5);
-  const tr = ch.traine!.pts, T = m.vider(), g = c.ge1.u < c.ge2.u ? c.ge1 : c.ge2; T.plein(enveloppe([[p(Math.min(0, g.u), g.v), 2], [tr[1]!, 0.8], [tr[2]!, 0.5], [p(ar.u + 3, 0), 0]])); m.peindre(pl, { angle: () => yq, large: v => 6.8 * borne(1 - v / 17) ** 0.7, leve });
+  const tr = ch.traine!.pts, T = m.vider(), g = c.ge1.u < c.ge2.u ? c.ge1 : c.ge2; T.plein(enveloppe([[p(Math.min(0, g.u), g.v), 2], [pli(tr[1]!, 1.2), 1.2], [pli(tr[2]!, 1), 1], [p(ar.u + 3, 0), 0]])); m.peindre(pl, { angle: () => yq, large: v => 6.8 * borne(1 - v / 17) ** 0.7, leve });
   pl.galon(p(g3 + 1, 3.4), p(d3 - 1.4, 3.4)); pl.galon(p(g5 + 2, 5.4), p(d5 - 2, 5.4), 4);
   for (const o of pans) { pl.ajour(o); pl.ajour(va(o, p(0, 1))); }
   const n = (x: number, y: number) => dans(c.nuque, c.aBuste, x, y), h = (x: number, y: number) => dans(c.crane, c.aTete, x, y, c.tf);

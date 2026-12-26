@@ -6,7 +6,8 @@ import type { DrawSprite, Light, MusicId, SfxId, Vec2 } from '../core/types';
 import type { Level, Script, Watcher, World } from './api';
 import { aPortee, Bloque } from './bloque';
 import { Cape, CAPE, emporter } from './cape';
-import { CHAINE, chaine, chargerPieces, enMains, gravure, tinte, type Pieces } from './dortoir.dessins';
+import { inPoly } from '../world/geom';
+import { CHAINE, chaine, chargerPieces, enMains, gravure, rabattue, tinte, type Pieces } from './dortoir.dessins';
 import { Dormeurs, HEURE } from './dortoir.dormeurs';
 import { voeu } from './dortoir.echos';
 import { Portier } from './dortoir.portier';
@@ -17,12 +18,12 @@ import { Nuit } from './nuit';
 import { pendant } from './seuil.echos';
 
 /** Ce que le coeur sait faire de plus que le contrat : le poser ailleurs d'un coup, sans que l'image ni les bottes ne croient qu'il y a marché. */
-interface Coeur { hero: { teleport(at: Vec2): void } }
+interface Coeur { hero: { teleport(at: Vec2): void; /** où en est son geste, 0..1 */ phase: number } }
 
 const S = DORTOIR.spawn, P = PLAN, PAS = 1 / 60;
 /** Lit où l'on se réveille quand on a été repris dans la nef, selon jusqu'où l'on était arrivé : on ne perd jamais plus que le dernier bond. */
 const PALIERS = [{ id: 'seuil', y: 1452, lit: null }, { id: 'jour', y: 1310, lit: 'o15' }, { id: 'poele', y: 975, lit: 'o9' }, { id: 'gamelles', y: 655, lit: 'o4' }, { id: 'parvis', y: 455, lit: 'o2' }] as const;
-const COUVERTURE = SPRITES.couverture.at, PIED: Vec2 = { x: 134, y: 1494 }, SEUIL_PORTE = SPRITES.porte.at;
+const COUVERTURE = SPRITES.couverture.at, PIED: Vec2 = { x: 134, y: 1494 }, SEUIL_PORTE = SPRITES.porte.at, AVANCE = 9;
 /** Du chevet à sa place, en trois coups de trois pas : on le regarde faire depuis l'oreiller. */
 const RETOUR: Vec2[] = [{ x: 198, y: 1512 }, { x: 266, y: 1514 }, { x: P.placeE, y: 1514 }];
 const BRAS = CAPE.bras;
@@ -35,7 +36,7 @@ const chambre = (q: Vec2) => q.y > P.cloison.y - 8 && q.x < 488;
 const ecart = (q: Vec2, l: readonly Vec2[]) => Math.min(...l.slice(1).map((b, i) => { const a = l[i]!, dx = b.x - a.x, dy = b.y - a.y, k = borne(((q.x - a.x) * dx + (q.y - a.y) * dy) / (dx * dx + dy * dy), 0, 1); return loin(q, { x: a.x + dx * k, y: a.y + dy * k }); }));
 
 export default function dortoir(): Level {
-  const salle = { ...DORTOIR, solids: [...DORTOIR.solids, PORTE_CLOSE, ARCHE_GARDEE] }, nuit = new Nuit();
+  /** les battants reculent devant nous, d'AVANCE px à chaque cran : on avance avec eux */ const battants = PORTE_CLOSE.map(q => ({ ...q })), salle = { ...DORTOIR, solids: [...DORTOIR.solids, battants, ARCHE_GARDEE] }, nuit = new Nuit();
   let w!: World, geants!: Dormeurs, images: Pieces | null = null, ou: 'rampe' | 'nef' | 'vestiaire' = 'nef', musique = '', occupe = false, t = 0;
   /** couché : le meuble est un obstacle, et le coeur l'en repousserait */
   let allonge: Vec2 | null = null;
@@ -52,7 +53,7 @@ export default function dortoir(): Level {
   /** la couverture : sur nous, ou là où nous l'avons laissée */
   let laine: { id: 'couverture' | 'grande_couverture'; i: number; at: Vec2 } | null = null, tissu: DrawSprite | null = null;
   /** ce qui répond sans servir : la vieille cloche fendue qui chauffe la salle, et les bouts de chaîne qui pendent */
-  let cape!: Cape, portier: Portier | null = null, bloque!: Bloque, braise = 0, poele: Light | undefined; const trait: DrawSprite = { frame: gravure[0]!, x: P.poele.x, y: P.poele.y + 11 };
+  let cape!: Cape, portier: Portier | null = null, bloque!: Bloque, braise = 0, /** ce qu'on en voit : le feu monte, il ne saute pas */ lueur = 0, poele: Light | undefined; const trait: DrawSprite = { frame: gravure[0]!, x: P.poele.x, y: P.poele.y + 11 };
   const pend = CHAINES.map(at => ({ at, elan: 0, t: 0, tire: 0, s: { frame: chaine[CHAINE.repos]!, ...at } as DrawSprite }));
   const bols = PIEGES.filter(g => g.at).map(g => ({ at: { ...g.at! }, r: g.r, tombe: false, s: null as DrawSprite | null }));
 
@@ -116,11 +117,16 @@ export default function dortoir(): Level {
     } finally { w.extraSprites = w.extraSprites.filter(o => o !== s); w.lights = w.lights.filter(l => l !== eclat); p.hasHelmet = true; }
     p.animSpeed = -1; son('cape', p.pos, .6); yield .11; p.anim = null; p.animSpeed = 1;
   }
+  /** de : l'instant de `wake` où il ramène ses genoux sous lui, 0..1 ; rabat : la couverture, s ; pas, bord : jusqu'où il marche sur le lit, px/s et px ; plus : ce que tout cela prend de plus que l'heure ne l'attendait, s */
+  const LEVE = { de: 43.5 / 66, rabat: .36, pas: 95, bord: 110, plus: 1.03 };
   function* grandLit(y: number): Script {
     const p = w.player, vite = grands++ > 0; border(false, y); yield vite ? .1 : .4; w.run(w.fade(0, vite ? .45 : 1.1)); yield vite ? .25 : .9; attente = 0; yield () => { attente += PAS; return vite || envie || attente > 14; };
-    defaire(); son('sheet_off', p.pos, .5); p.anim = 'rise'; p.animSpeed = vite ? 1.8 : 1; allonge = null; const x = p.pos.x; yield* pendant(vite ? .45 : .8, k => { p.pos.x = x + 44 * k; }); p.animSpeed = 1; p.anim = null; p.facing = 'e';
-    // un lit de géant : il faut sauter
-    const x1 = p.pos.x, saut = P.placeO + 4 - x1; yield* pendant(.42, k => { p.pos.x = x1 + saut * k; p.z = Math.max(0, P.lit.h * (1 - k * k) + 18 * k * (1 - k)); }); p.z = 0; son('land', p.pos, .35); yield .15; p.frozen = occupe = false;
+    // il rabat la couverture et se lève sur le matelas : la fin de son réveil, sans le début
+    son('sheet_off', p.pos, .5); if (vite) heure.reste += LEVE.plus; w.run(pendant(LEVE.rabat, k => { const d = Math.round(50 * k * k * (3 - 2 * k)); if (images && tissu) tissu.frame = rabattue(images.grande_couverture[0]!, d); })); (w as unknown as Coeur).hero.phase = LEVE.de; p.animSpeed = vite ? 3.2 : 1.7; yield (1 - LEVE.de) * 6.6 / p.animSpeed;
+    // le lit nous porte : le temps d'aller au bout, il n'est plus un obstacle. Un lit de géant : il faut sauter
+    const lit = salle.solids.findIndex(q => inPoly(q, p.pos.x, p.pos.y)), bloc = lit < 0 ? [] : salle.solids.splice(lit, 1); allonge = null; defaire(); p.facing = 'e'; p.anim = 'walk'; p.animSpeed = 1; const x = p.pos.x, y0 = p.pos.y; yield* pendant((LEVE.bord - x) / LEVE.pas, k => { p.pos.x = x + (LEVE.bord - x) * k; });
+    p.anim = 'kneel'; p.animSpeed = 3; yield .15; p.anim = 'fall'; p.animSpeed = 1; const saut = P.placeO + 4 - LEVE.bord; yield* pendant(.42, k => { p.pos.x = LEVE.bord + saut * k; p.pos.y = y0 + (y + 6 - y0) * k; p.z = Math.max(0, P.lit.h * (1 - k * k) + 44 * k * (1 - k)); });
+    salle.solids.push(...bloc); p.z = 0; p.anim = 'land'; p.animSpeed = 2; son('land', p.pos, .35); yield .25; p.anim = null; p.animSpeed = 1; p.frozen = occupe = false;
   }
 
   // ───── la rampe ─────
@@ -189,28 +195,28 @@ export default function dortoir(): Level {
    * Un appui fait pendant la poussée en vaut une autre, jugée à l'instant où il a été fait ; tenir la touche, c'est ne plus la lâcher du tout. S'acharner entre deux coups finit par éveiller quelqu'un.
    */
   function* pousser(): Script {
-    const p = w.player, x0 = p.pos.x, y0 = p.pos.y, tient = () => w.input.held('use'); let sous: boolean | null = heure.couvert > .1, pris: Watcher | undefined; occupe = p.frozen = true; porte.poids = 0; p.facing = 'n'; yield* pendant(.12, k => { p.pos.x = x0 + (SEUIL_PORTE.x - x0) * k; p.pos.y = y0 + (S.porte!.y - y0) * k; });
+    const p = w.player, x0 = p.pos.x, y0 = p.pos.y, tient = () => w.input.held('use'); let sous: boolean | null = heure.couvert > .1, pris: Watcher | undefined; occupe = p.frozen = true; p.facing = 'n'; yield* pendant(.12, k => { p.pos.x = x0 + (SEUIL_PORTE.x - x0) * k; p.pos.y = y0 + (S.porte!.y - AVANCE * porte.crans - y0) * k; });
     while (sous !== null) {
-      const de = porte.crans * 4, cede = sous, encore = (s: number, f: (k: number) => void) => pendant(s, k => { f(k); if (w.input.pressed('use')) sous = heure.couvert > .1; }); sous = null; p.anim = null; p.animSpeed = 1; yield 0; p.anim = 'push_rotate'; w.ping({ ...SEUIL_PORTE, z: 40 }, .6);
+      const de = porte.k, base = porte.crans * 4, y = p.pos.y, cede = sous, encore = (s: number, f: (k: number) => void) => pendant(s, k => { f(k); if (w.input.pressed('use')) sous = heure.couvert > .1; }); sous = null; p.anim = null; p.animSpeed = 1; yield 0; p.anim = 'push_rotate'; w.ping({ ...SEUIL_PORTE, z: 40 }, .6);
       if (cede) {
-        porte.crans++; w.cover(1.1); w.audio.sfx('bronze_push', { ...SEUIL_PORTE, takes: porte.crans < 3 ? [1, 2] : [3] }); w.camera.shake(1, .3); yield* encore(.85, k => { porte.k = de + 4 * k * (2 - k); }); w.burst('dust', { x: SEUIL_PORTE.x, y: P.nord + 4, z: 40 }, 8);
+        porte.crans++; battants.forEach((q, i) => { q.y = PORTE_CLOSE[i]!.y - AVANCE * porte.crans; }); w.cover(1.1); w.audio.sfx('bronze_push', { ...SEUIL_PORTE, takes: porte.crans < 3 ? [1, 2] : [3] }); w.camera.shake(1, .3); yield* encore(.85, k => { porte.k = de + (base + 4 - de) * k * (2 - k); p.pos.y = y - AVANCE * k * (2 - k); }); w.burst('dust', { x: SEUIL_PORTE.x, y: P.nord + 4, z: 40 }, 8);
         if (porte.crans >= 3) { ouvrir(); break; }
-      } else { w.audio.sfx('gate', { ...SEUIL_PORTE, rate: .62 }); if (geants.debout.length < 3) geants.choc(SEUIL_PORTE, 340, ++porte.vain > 3 ? 1 : 0); yield* encore(.7, k => { porte.k = de + 1.4 * Math.sin(k * Math.PI); }); }
+      } else { w.audio.sfx('gate', { ...SEUIL_PORTE, rate: .62 }); if (geants.debout.length < 3) geants.choc(SEUIL_PORTE, 340, ++porte.vain > 3 ? 1 : 0); yield* encore(.7, k => { porte.k = base + (de - base) * (1 - k) + 1.4 * Math.sin(k * Math.PI); }); }
       if (sous !== null || (cede && !tient())) continue;
-      p.anim = null; yield 0; p.anim = 'push_rotate'; let u = 0; const repos = porte.crans * 4, lache = () => { const m = w.input.move; return Math.hypot(m.x, m.y) > .4 && m.y > -.3; };
-      while (heure.couvert <= .1 && !pris && !lache()) { if (w.input.pressed('use')) { sous = false; break; } u += PAS; if (u > .25) p.animSpeed = 0; porte.k = repos + Math.min(1, u * 3); if (u % 2.6 < PAS) { son('gate', SEUIL_PORTE, .16, .5); w.burst('dust', { x: SEUIL_PORTE.x, y: P.nord + 4, z: 30 }, 2); } pris = geants.debout.find(v => loin(v.pos, p.pos) < 26); yield 0; }
-      p.animSpeed = 1; if (pris) break; if (sous === null && heure.couvert > .1) sous = true; porte.k = repos;
+      p.anim = null; yield 0; p.anim = 'push_rotate'; let u = 0; const tenue = porte.k, repos = porte.crans * 4, lache = () => { const m = w.input.move; return Math.hypot(m.x, m.y) > .4 && m.y > -.3; };
+      while (heure.couvert <= .1 && !pris && !lache()) { if (w.input.pressed('use')) { sous = false; break; } u += PAS; if (u > .25) p.animSpeed = .18 * Math.cos((u - .25) * 2.42); /* il souffle, sans lâcher */ porte.k = tenue + (repos + 1 - tenue) * Math.min(1, u * 3); if (u % 2.6 < PAS) { son('gate', SEUIL_PORTE, .16, .5); w.burst('dust', { x: SEUIL_PORTE.x, y: P.nord + 4, z: 30 }, 2); } pris = geants.debout.find(v => loin(v.pos, p.pos) < 26); yield 0; }
+      p.animSpeed = 1; if (pris) break; if (sous === null && heure.couvert > .1) sous = true;
     }
-    p.anim = null; p.animSpeed = 1; p.frozen = occupe = false; if (pris) w.run(capture(pris));
+    p.anim = null; p.animSpeed = 1; p.frozen = occupe = false; porte.poids = borne((porte.k - porte.crans * 4) / 1.3, 0, .99); if (pris) w.run(capture(pris));
   }
   /** Marcher contre elle ne l'ouvre pas, mais elle le sent : elle rentre d'un rien, elle geint, elle fait de la poussière. Trop bas pour réveiller qui que ce soit. */
   function peser(dt: number) {
     const p = w.player, contre = !w.flags.dortoir_porte && w.input.move.y < -.35 && p.pos.y < P.nord + 14 && Math.abs(p.pos.x - SEUIL_PORTE.x) < 34; porte.plainte -= dt;
-    if (contre && porte.poids === 0) { p.anim = 'push_rotate'; p.animSpeed = 1; if (porte.plainte <= 0) { porte.plainte = 2.6; son('gate', SEUIL_PORTE, .24, .5); w.burst('dust', { x: SEUIL_PORTE.x, y: P.nord + 4, z: 34 }, 4); } }
+    if (contre && p.anim === null) { p.anim = 'push_rotate'; p.animSpeed = 1; if (porte.plainte <= 0) { porte.plainte = 2.6; son('gate', SEUIL_PORTE, .24, .5); w.burst('dust', { x: SEUIL_PORTE.x, y: P.nord + 4, z: 34 }, 4); } }
     if (!contre && porte.poids > 0 && p.anim === 'push_rotate') { p.anim = null; p.animSpeed = 1; }
-    porte.poids = contre ? Math.min(1, porte.poids + dt * 4) : 0; if (porte.poids >= 1) p.animSpeed = 0; porte.k = porte.crans * 4 + 1.3 * porte.poids;
+    porte.poids = contre ? Math.min(1, porte.poids + dt * 4) : Math.max(0, porte.poids - dt * 6); if (contre && porte.poids >= 1) p.animSpeed = 0; porte.k = porte.crans * 4 + 1.3 * porte.poids;
   }
-  function ouvrir() { porte.crans = 3; porte.k = 12; w.flags.dortoir_porte = 1; const i = salle.solids.indexOf(PORTE_CLOSE); if (i >= 0) salle.solids.splice(i, 1); const h = w.hotspots.find(q => q.id === 'porte'); if (h) h.enabled = false; }
+  function ouvrir() { porte.crans = 3; porte.k = 12; w.flags.dortoir_porte = 1; const i = salle.solids.indexOf(battants); if (i >= 0) salle.solids.splice(i, 1); const h = w.hotspots.find(q => q.id === 'porte'); if (h) h.enabled = false; }
 
   // ───── ce qui répond sans servir ─────
   /** Le vieux bronze fendu n'a plus sa voix : une note fausse, et les braises qui remontent. Alors on voit au travers ce qu'un petit y a gravé. */
@@ -225,7 +231,7 @@ export default function dortoir(): Level {
     }, null, () => occupe); occupe = false;
   }
   function vivre(dt: number) {
-    braise = Math.max(0, braise - dt / 3.4); const k = braise * braise * (3 - 2 * braise); trait.frame = gravure[Math.round(5 * k)]!; if (poele) poele.intensity = .8 + .9 * k;
+    braise = Math.max(0, braise - dt / 3.4); lueur = Math.min(braise, lueur + dt * 4); const k = lueur * lueur * (3 - 2 * lueur); trait.frame = gravure[Math.round(5 * k)]!; if (poele) poele.intensity = .8 + .9 * k;
     for (const q of pend) { q.t += dt; if (q.tire > 0) { if ((q.tire -= dt) <= 0) { q.elan = 1; q.t = 0; } } else q.elan = Math.max(0, q.elan - dt / 3.5); q.s.frame = chaine[q.tire > 0 ? CHAINE.tiree : CHAINE.repos + Math.round(4 * q.elan * q.elan * Math.sin(q.t * 5.4))]!; }
   }
 

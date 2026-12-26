@@ -18,7 +18,7 @@ const S = LAMPES.spawn, PAS = 1 / 60, N = G.nord;
 /** La nôtre, sur la banquette. Toute la largeur de l'allée est à portée : on ne peut pas passer devant sans pouvoir la prendre. */
 const NOTRE = { x: S.lanterne!.x, y: S.lanterne!.y, z: G.banquette.h }, PRISE = { x: NOTRE.x, y: S.devant!.y + 6, rx: 52 };
 /** Le bras levé, sa main droite se referme juste au-dessus d'elle (clip `saisit`). De là elle descend à sa hanche, image par image : `monte` et `descend` disent à quelle allure. */
-const PRES: Vec2 = { x: NOTRE.x - 1.7, y: N + 13 }, BRAS = { fps: 15, prise: 19, hanche: 2, porte: 6, monte: 1.6, descend: 1.35 };
+const PRES: Vec2 = { x: NOTRE.x - 1.7, y: N + 17 }, BRAS = { fps: 15, prise: 19, hanche: 2, porte: 6, monte: 1.6, descend: 1.35 };
 /** Quand la flamme remonte : durée, puis ce qu'on lui laisse avant de rendre la main ; et le silence d'après, s ou px. */
 const AUBE = { monte: 5, tient: 1.8, silence: 9, pas: 60 };
 /** Mille lampes répondent, on n'en entend que cinq, de plus en plus loin : [quand, dans la montée, 0..1 ; écart en px, d'un bord puis de l'autre ; force, que la distance diminue encore]. */

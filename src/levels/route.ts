@@ -76,8 +76,8 @@ export default function route(): Level {
   }
   /** Il vient à nous sur ses jambes : tant de pas, ni plus ni moins ; il s'ébranle au premier, et le dernier le pose. */
   function* venir(a: Vec2): Script {
-    const g = gens.geant, de = { ...g.at }, l = Math.hypot(a.x - de.x, a.y - de.y), n = Math.max(1, Math.round(l / g.unPas)), e = .5 / (n + .4); if (l < 5) return; g.marche(l / (n * g.unPas));
-    yield* pendant(.62 * n + .35, k => { const s = k < e ? k * k / (2 * e * (1 - e)) : k < 1 - e ? (k - e / 2) / (1 - e) : 1 - (1 - k) ** 2 / (2 * e * (1 - e)); g.at.x = de.x + (a.x - de.x) * s; g.at.y = de.y + (a.y - de.y) * s; });
+    const g = gens.geant, de = { ...g.at }, l = Math.hypot(a.x - de.x, a.y - de.y), { nom, n, foulee, dure } = g.pour(l), e = .5 / (n + .4); if (l < 5) return; g.marche(foulee, nom);
+    yield* pendant(dure * n + .35, k => { const s = k < e ? k * k / (2 * e * (1 - e)) : k < 1 - e ? (k - e / 2) / (1 - e) : 1 - (1 - k) ** 2 / (2 * e * (1 - e)); g.at.x = de.x + (a.x - de.x) * s; g.at.y = de.y + (a.y - de.y) * s; });
   }
   /** Il suit à son pas : il part après nous, allonge, reste un peu en arrière, et s'arrête sans se presser. Si l'on change de bord, il se retourne et passe derrière. */
   function dessous(dt: number) {

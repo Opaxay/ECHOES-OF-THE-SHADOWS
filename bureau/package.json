@@ -1,0 +1,13 @@
+{
+  "name": "echoes-of-the-shadows",
+  "productName": "Echoes of the Shadows",
+  "version": "0.5.0",
+  "description": "Echoes of the Shadows",
+  "author": "Tom et Théo",
+  "private": true,
+  "main": "main.cjs",
+  "devDependencies": {
+    "@electron/asar": "^4.0.0",
+    "resedit": "^3.1.1"
+  }
+}

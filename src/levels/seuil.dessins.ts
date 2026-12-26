@@ -46,7 +46,7 @@ export interface Pieces extends Record<NomPiece, DrawSprite> {
   verrou(k: number): Frame; montant: Frame;
   /** ce qu'on voit par la porte ; `lisible` : les ombres s'y découpent à contre-jour */
   ciel(lisible: boolean): Frame;
-  /** les volets en chemin : 0 ouverts .. 1 fermés */
+  /** les volets en chemin : 0 ouverts .. 1 fermés ; de 1 à 2, la barre descend dans ses crochets */
   volets(k: number): Frame;
 }
 let pieces: Promise<Pieces> | null = null;
@@ -89,22 +89,37 @@ function porte(mur: Surface, ouverte: Surface): Pick<Pieces, 'battant' | 'montan
   };
 }
 
-/** Deux volets, chacun sur son gond : celui de gauche quitte le mur où il était rabattu, celui de droite la tranche d'où il était parti. La barre ne tombe qu'une fois fermés. `mur` : le décor volets ouverts ; `fond` : ce que l'image pose dessous, si le décor, lui, les a fermés. */
+/** px dont la barre descend dans ses crochets */
+export const BARRE = 6;
+/** Deux volets, chacun sur son gond : celui de gauche quitte le mur où il était rabattu, celui de droite la tranche d'où il était parti. La barre ne descend qu'une fois fermés. `mur` : le décor volets ouverts ; `fond` : ce que l'image pose dessous, si le décor, lui, les a fermés. */
 export function volets(mur: Surface, fermes: Surface, fond?: Surface): Pieces['volets'] {
   const { x0, z0, z1 } = PLAN.volets, Y = PLAN.mur, X = PIECES.volets_fermes.x, haut = PIECES.volets_fermes.ay, W = 66, H = 78, x1 = PLAN.volets.x1 + 9, mid = Math.round((x0 + x1) / 2), G = x0 - 6, tous = new Map<number, Frame>();
   const ferme = (x: number, z: number): Texel => lire(fermes, x - X, haut - (z > 58 && z < 74 && x > x0 + 5 && x < x1 - 5 ? 74 + z % 5 : z)); // sous la barre, les mêmes planches
   return k => {
-    const cran = Math.round(k * 12), deja = tous.get(cran); if (deja) return deja; const s = vide(W, H), e = cran / 12;
+    const cran = k <= 1 ? Math.round(k * 12) : 12 + Math.round((k - 1) * BARRE), deja = tous.get(cran); if (deja) return deja; const s = vide(W, H), e = Math.min(1, cran / 12);
     if (fond) for (let y = 0; y < fond.albedo.h; y++) for (let x = 0; x < fond.albedo.w; x++) { const t = lire(fond, x, y); if (t[0][3]) ecrire(s, x, y, t, t[1][2]!, (t[1][0]! - 128) / 127); }
-    for (let z = z0 - 1; z <= z1; z++) for (let x = X; x < G; x++) if (fermes.albedo.data[((haut - z) * fermes.albedo.w + x - X) * 4 + 3]) ecrire(s, x - X, haut - z, ferme(x, z), z); // le mur derrière celui de gauche
+    // le mur derrière celui de gauche, et le bout de tablette derrière celui de droite, dès la première image : le relief des vantaux ouverts est plus proche de nous, il faut passer devant
+    for (let y = 0; y < fermes.albedo.h; y++) for (let x = X; x < X + fermes.albedo.w; x++) { const z = haut - y; if ((x < G || (cran && (z < z0 || z > z1))) && fermes.albedo.data[(y * fermes.albedo.w + x - X) * 4 + 3]) { const t = lire(fermes, x - X, y); ecrire(s, x - X, y, t, t[1][2]!, (t[1][0]! - 128) / 127); } }
     const pan = (gond: number, sens: number, long: number, a: number, dedans: (r: number, z: number) => Texel, dehors: (r: number, z: number) => Texel) => {
-      const c = Math.cos(a), n = Math.sin(a), l = Math.max(1, Math.round(long * Math.abs(c))); for (let i = 0; i < l; i++) { const r = Math.min(long - 1, Math.floor((i + .5) / l * long)), x = c > 0 ? gond + sens * i : gond - sens * (i + 1); for (let z = z0; z <= z1; z++) ecrire(s, (sens > 0 ? x : x - 1) - X, haut - z + Math.round(r * n), (c > 0 ? dedans : dehors)(r, z), z, -sens * n * Math.sign(c || 1)); }
+      const c = Math.cos(a), n = Math.sin(a), l = Math.max(1, Math.round(long * Math.abs(c))); for (let i = 0; i < l; i++) { const r = Math.min(long - 1, Math.floor((i + .5) / l * long)), x = c > 0 ? gond + sens * i : gond - sens * (i + 1); for (let z = z0; z <= z1; z++) ecrire(s, (sens > 0 ? x : x - 1) - X, haut - z + Math.round(r * n), (c > 0 ? dedans : dehors)(r, z), z + (x < G ? 4 : 0), -sens * n * Math.sign(c || 1)); }
     };
     pan(e > .5 ? x0 : G, 1, 20, Math.PI * (1 - e), (r, z) => ferme(Math.min(mid - 1, x0 + r), z), (r, z) => lire(mur, G - 1 - r, Y - z));
     // tout au bout, celui de droite est déjà contre sa tranche : le fond le montre
     if (!fond || cran > 1) pan(x1, -1, x1 - mid, Math.PI * .34 * (1 - e), (r, z) => ferme(x1 - 1 - r, z), (r, z) => ferme(x1 - 1 - r, z));
+    // la barre et ses crochets : tout ce qui, là, n'est pas du bois
+    if (cran > 12) for (let z = 74; z > 58; z--) for (let x = x0 + 6; x < x1 - 5; x++) { const t = lire(fermes, x - X, haut - z); if (t[0][2]! > t[0][0]! - 14) ecrire(s, x - X, haut - z - (12 + BARRE - cran), t, z + 2); }
     const f = { surface: s, ax: 0, ay: haut }; tous.set(cran, f); return f;
   };
+}
+
+/** Une image debout que l'on renverse vers la droite, de `deg` autour de ses pieds, l'ancre dessus : ce qui tombe ne passe pas d'un coup de debout à couché. */
+export function renversee(f: Frame, deg: number): Frame {
+  const { albedo: A, geo: G, mat: M } = f.surface, R = 34, w = 2 * R + 1, a = deg * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), s = vide(w, w);
+  for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+    const u = x - R, v = y - R, X = Math.round(u * c + v * n) + f.ax, Y = Math.round(v * c - u * n) + f.ay; if (X < 0 || Y < 0 || X >= A.w || Y >= A.h) continue; const j = (Y * A.w + X) * 4, i = (y * w + x) * 4; if (!A.data[j + 3]) continue;
+    s.albedo.data.set(A.data.subarray(j, j + 4), i); s.mat.data.set(M.data.subarray(j, j + 4), i); const nx = G.data[j]! - 128, nz = G.data[j + 1]! - 128; s.geo.data.set([128 + nx * c + nz * n, 128 + nz * c - nx * n, Math.max(0, R - y), 255], i);
+  }
+  return { surface: s, ax: R, ay: R };
 }
 
 // ───── la trace ─────

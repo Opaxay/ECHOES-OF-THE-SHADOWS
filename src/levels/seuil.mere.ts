@@ -50,6 +50,8 @@ export class Mere {
   menee = false;
   /** réfugiée dans l'âtre */
   tapie = false;
+  /** elle arrive sur les cendres : il y dormait encore des braises */
+  attise = false;
   /** présence, atténuée pendant les souvenirs */
   presence = 1;
   private vu: Vu = { quoi: 'rien' }; private nom = 'rien'; private attendu = 'rien'; private depuis = 0;
@@ -57,7 +59,7 @@ export class Mere {
   /** dernière fois que chaque scène a été jouée : la seconde fois, elle écourte */
   private souvenir = new Map<string, number>();
   private fond = { yeux: .3, peur: 0 };
-  /** elle glisse le long de la porte pour être à portée de main */
+  /** elle glisse le long de la porte pour être à portée de main ; de lui, à un bras presque tendu : plus près, les deux ne font qu'une tache */
   private place = MERE_X;
   private coups = { n: 0, t: 0, ecarts: [] as number[] };
   /** elle a quitté la porte, un moment, d'elle-même : rien ne la distrait */
@@ -131,7 +133,7 @@ export class Mere {
   /** Le moment où elle cesse de pousser. */
   private *reconnait(): Script {
     const p = this.p, ici = () => { const v = this.vu; if (v.quoi === 'enfant') this.regarde(v.x - 4, borne(v.h - 8, 18, 30)); }; this.fond.peur = 0; this.fond.yeux = 1;
-    joue(p, 'se_fige'); ici(); if (this.vu.quoi === 'enfant') this.place = borne(this.vu.x - 17, MERE_X - 12, MERE_X + 16); yield 1.1; this.son('belief_rise', .8); yield 1.3; this.son('mother_breath', .8, .8); yield .9;
+    joue(p, 'se_fige'); ici(); if (this.vu.quoi === 'enfant') this.place = borne(this.vu.x - 25, MERE_X - 20, MERE_X + 10); yield 1.1; this.son('belief_rise', .8); yield 1.3; this.son('mother_breath', .8, .8); yield .9;
     // la main d'abord. Puis tout le reste.
     joue(p, 'caresse'); ici(); this.taire(); yield 2.6; this.touche = true; yield 9;
     // qui ne frappe pas n'est pas puni : elle finit par pleurer, et la maison revient avec elle
@@ -186,7 +188,7 @@ export class Mere {
 
   // ───── au fil du temps ─────
   update(dt: number, v: Vu, ferme: boolean) {
-    const p = this.p; p.alpha += (this.presence - p.alpha) * Math.min(1, dt * 2.6); if (this.menee) return;
+    const p = this.p; p.alpha += (this.presence - p.alpha) * Math.min(1, dt * 2.6); p.lisere = borne((p.lisere ?? 0) + (this.touche ? dt / .9 : -dt / .7), 0, .7); if (this.menee) return;
     if (this.absente) { p.dread += (this.fond.peur - p.dread) * Math.min(1, dt * 3); p.eyes += (this.fond.yeux - p.eyes) * Math.min(1, dt * 3); return; }
     p.x += (this.place - p.x) * Math.min(1, dt * 2.4);
     this.vu = v; const c = cle(v), grave = v.quoi === 'cloche' || v.quoi === 'demon', lui = v.quoi === 'enfant' && v.la && v.taille === 'juste';
@@ -223,12 +225,12 @@ export class Mere {
   mener() { this.tu = false; this.stop?.(); this.stop = null; this.menee = true; this.p.dread = 0; }
   /** Elle s'arrache à la porte et court jusqu'à l'âtre. Entre les deux, en pleine vue, elle se retourne. */
   *fuir(): Script {
-    const p = this.p; joue(p, 'hurle'); p.eyes = 1; p.dread = 1; yield 1; p.lookAt = undefined; yield* this.court(ARRET); joue(p, 'freine'); yield .56;
+    const p = this.p; this.touche = false; joue(p, 'hurle'); p.eyes = 1; p.dread = 1; yield 1; p.lookAt = undefined; yield* this.court(ARRET); joue(p, 'freine'); yield .56;
     // elle a lâché la porte
     p.facing = 1; joue(p, 'recule'); this.regarde(PORTE_X, 60); yield 1.1; this.regarde(PORTE_X, 24); yield .7; joue(p, 'hurle', .4); yield .9; p.lookAt = undefined;
     // le fond de l'âtre est plus loin que le mur : elle y rapetisse derrière le jambage, sans qu'on la voie changer
     const w = this.w, fond = S.mere_atre!.x - 6; w.run((function* (): Script { yield () => p.x < PLAN.atre.x1 + 8; const x = p.x, z = p.z, e = p.scale; while (p.x > PLAN.atre.bouche.x1 - 10) { const k = borne((x - p.x) / (x - PLAN.atre.bouche.x1 + 10), 0, 1); p.scale = e + (.78 - e) * k; p.z = z + (8 - z) * k; yield 0; } p.scale = .78; p.z = 8; })());
-    yield* this.court(fond + 16); this.tapie = true; joue(p, 'se_terre'); yield .46; this.son('brazier_out', .5, .8); w.burst('ash', { x: p.x, y: PLAN.atre.avant, z: 12 }, 14); yield .5; const x0 = p.x; p.facing = 1; w.run(pendant(.5, k => { p.x = x0 + (fond - x0) * k; })); yield .5; this.terrer();
+    this.attise = true; yield* this.court(fond + 16); this.tapie = true; joue(p, 'se_terre'); yield .46; this.son('brazier_out', .5, .8); w.burst('ash', { x: p.x, y: PLAN.atre.avant, z: 12 }, 14); yield .5; const x0 = p.x; p.facing = 1; w.run(pendant(.5, k => { p.x = x0 + (fond - x0) * k; })); yield .5; this.terrer();
   }
   /** Elle court, de l'élan à la dernière foulée : toujours un nombre entier d'appuis, pour que le geste suivant la prenne sur le bon pied. */
   private *court(x: number): Script {

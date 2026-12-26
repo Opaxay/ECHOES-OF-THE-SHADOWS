@@ -70,9 +70,12 @@ function heat(w: GameWorld, mid: Vec2): Sonar['heat'] {
   return out.map(q => ({ q, d: Math.hypot(q.pos.x - mid.x, q.pos.y - q.pos.z - mid.y) })).sort((a, b) => a.d - b.d).slice(0, loin ? 11 : 12).map(o => o.q).concat(loin ? [{ pos: loin.pos, r: loin.r, k: loin.k }] : []);
 }
 /** Le géant en trois cylindres (robe, épaules, cloche) : les sprites n'ont pas d'ombre, et la sienne doit se voir venir sur les murs. */
-const giant = (v: Watcher, at: Vec2, cap: number): Occluder[] => { const x = Math.cos(cap), y = Math.sin(cap) * .5; return v.anim === 'sleep' ? [{ kind: 'cyl', x: at.x, y: at.y, r: 12, z0: 0, z1: 32 }] : [
-  { kind: 'cyl', x: at.x, y: at.y, r: 8, z0: 0, z1: 40 }, { kind: 'cyl', x: at.x + x * 3, y: at.y + y * 3, r: 10, z0: 34, z1: 48 }, { kind: 'cyl', x: at.x + x * 9, y: at.y + y * 9, r: 7, z0: 46, z1: 66 },
+const giant = (v: Watcher, at: Vec2, cap: number, k = 1): Occluder[] => { const x = Math.cos(cap) * k, y = Math.sin(cap) * .5 * k; return v.anim === 'sleep' ? [{ kind: 'cyl', x: at.x, y: at.y, r: 12, z0: 0, z1: 32 }] : [
+  { kind: 'cyl', x: at.x, y: at.y, r: lerp(10, 8, k), z0: 0, z1: 40 }, { kind: 'cyl', x: at.x + x * 3, y: at.y + y * 3, r: 10, z0: 34, z1: 48 }, { kind: 'cyl', x: at.x + x * 9, y: at.y + y * 9, r: lerp(10, 7, k), z0: 46, z1: lerp(60, 66, k) },
 ]; };
+/** Endormi, il n'est qu'un bloc (choix.ts). Quand il s'éveille son ombre prend sa forme peu à peu : près d'une flamme, d'un coup, elle balayait tout un mur. */
+const formes = new WeakMap<Watcher, { t: number; k: number }>();
+function forme(v: Watcher, t: number): number { const f = formes.get(v), calme = still(v), k = calme ? 0 : f && t - f.t < .1 && t >= f.t ? Math.min(1, f.k + (t - f.t) / .6) : 1; formes.set(v, { t, k }); return k * k * (3 - 2 * k); }
 const sunken = new WeakMap<Frame, Frame[]>();
 /** La même image, enfoncée de `depth` px dans l'eau : ce qui passe sous la surface disparaît. */
 function sunk(f: Frame, depth: number): Frame {
@@ -170,8 +173,9 @@ export function buildScene(w: GameWorld, a: number): Scene {
   // traqué, le monde pâlit et se resserre ; seul son souffle bat encore dans l'image
   const pale = w.watcherAI.pale, bat = pale * .05 * Math.sin(w.time * 7.4);
   const post = { ...w.post, fade: Math.max(w.post.fade, w.heroFade), shake: w.post.shake + w.camera.shakePower, jolt: w.camera.jolt, desat: Math.max(w.post.desat, pale * .54 + bat), vignette: w.post.vignette + pale * .3 + bat };
+  for (const v of w.watchers) if (still(v)) forme(v, w.time);
   // seize blocs au plus : les géants éveillés, puis ceux dont l'ombre compte (choix.ts)
-  const giants = c && !dark ? w.watchers.filter(v => !still(v) && v.pos.x > cam.x - 60 && v.pos.x < cam.x + VIEW_W + 60 && v.pos.y > cam.y - 60 && v.pos.y < cam.y + VIEW_H + 90).slice(0, 3).flatMap(v => giant(v, mix2(w.watcherAI.prevOf(v), v.pos, a), w.watcherAI.look(v).cap)) : [];
+  const giants = c && !dark ? w.watchers.filter(v => !still(v) && v.pos.x > cam.x - 60 && v.pos.x < cam.x + VIEW_W + 60 && v.pos.y > cam.y - 60 && v.pos.y < cam.y + VIEW_H + 90).slice(0, 3).flatMap(v => giant(v, mix2(w.watcherAI.prevOf(v), v.pos, a), w.watcherAI.look(v).cap, forme(v, w.time))) : [];
   const occluders = [...w.choix.blocks(w.choix.max - giants.length), ...giants];
   // le rendu range ses images sous le nom du décor : un lieu peut reprendre celui d'un autre
   return { roomId: w.room.art.id, cam, time: w.clock, ambience, lights, objects, occluders, screens: w.room.screens, sprites, puppets: dark > .98 ? [] : [...w.puppets.values()], particles, belief: w.beliefs.scene().slice(0, 8), heroShadow: { ...w.heroShadow(), pos: at }, post, ...(helm > 0 ? { sonar: { k: helm, waves: w.sons.waves, heat: heat(w, mid), moi: { pos: { ...on, z }, k: !p.visible ? 0 : p.veiled && h.speed < 7 ? .55 : 1 } } } : {}) };

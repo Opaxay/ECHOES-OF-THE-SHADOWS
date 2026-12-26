@@ -58,7 +58,7 @@ export interface WorldDeps {
   onHint?: (id: HintId, at?: Vec3) => void;
   /** geste réussi pour la première fois depuis le lancement : inutile de l'enseigner */
   onDid?: (id: HintId) => void;
-  onEnd?: (next?: { level: LevelId; checkpoint: string }) => void;
+  onEnd?: (next?: { level: LevelId; checkpoint: string }, soleil?: Vec2) => void;
   /** le sac déborde : l'interface le secoue */
   onFull?: () => void;
   /** ces objets viennent de quitter le sac pour toujours : l'interface les montre tomber en cendre */
@@ -478,7 +478,7 @@ export class GameWorld implements World {
     this.grace = clamp(this.grace + delta, -1, 1); this.heavy = 1.6; this.sfx('choice_low'); this.input.rumble(.25, 0, 500);
   }
   hint(id: HintId, at?: Vec3) { if (!this.level.sansAide) this.deps.onHint?.(id, at); }
-  endEpisode(next?: { level: LevelId; checkpoint: string }) { this.player.frozen = true; this.deps.onEnd?.(next); }
+  endEpisode(next?: { level: LevelId; checkpoint: string }, soleil?: Vec2) { this.player.frozen = true; this.deps.onEnd?.(next, soleil); }
   behind(id: string, o: { knocks: number; at?: Vec2 }) { this.back.ask(id, o); }
   trace(name: string, values: number[]) { this.traces.add(name, values); }
   private done = new Set<HintId>(); private stroll = 0; private nudge = 0;

@@ -17,6 +17,8 @@ export const PLAN = {
   /** pans de parapet écroulés : le soleil passe à flots */
   breches: [{ x0: 306, x1: 404 }, { x0: 866, x1: 936 }],
   seuil: { x0: 73, x1: 119 },
+  /** la porte d'où l'on sort, ouverte vers la maison contre son montant (la même que dans seuil.ts) : on la voit par la tranche */
+  battant: { x0: 113, x1: 119, y0: 255, z1: 62 },
   arbre: { x: 786, y: 216 },
   escalier: { x0: 1000, x1: 1060 },
 } as const;
@@ -62,7 +64,7 @@ export const DEHORS: RoomDef = {
     // là où l'on s'arrête, face au soleil
     breche: { x: 354, y: 230 }, belvedere: { x: 902, y: 230 },
     // d'où la mère et l'enfant partent, et où l'autre enfant attend
-    adieu: { x: 126, y: 253 }, attente: { x: 148, y: 212 },
+    adieu: { x: 142, y: 256 }, attente: { x: 150, y: 250 },
   },
   // une fenêtre ouverte et noire, à l'étage
   guet: { x: 627, y: 207, z: 106 },
