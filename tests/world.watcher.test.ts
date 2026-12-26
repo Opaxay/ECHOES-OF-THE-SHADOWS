@@ -11,11 +11,11 @@ describe('veilleurs', () => {
     const { world: w, robot: r, log } = play({ room: hall, init: q => { q.player.pos = { x: 400, y: 200 }; q.watchers.push(watcher({ pos: { x: 500, y: 200 }, path: [{ x: 500, y: 200 }] })); } }); const v = w.watchers[0]!, states: string[] = [];
     for (let i = 0; i < 900 && !w.inSnuff; i++) { if (states[states.length - 1] !== v.state) states.push(v.state); r.step(); } expect(states.slice(0, 2)).toEqual(['ronde', 'ecoute']); expect(states).toContain('charge'); expect(w.inSnuff).toBe(true); expect(log).toContain('watcher_alert');
   });
-  it('repéré : un seul cri, les couleurs s\'en vont tant qu\'il court, et reviennent quand il lâche', () => {
+  it('repéré : aucun cri, les couleurs s\'en vont tant qu\'il court, et reviennent quand il lâche', () => {
     const { world: w, robot: r, log, input } = play({ room: { ...hall, art: { ...hall.art, w: 2600 } }, init: q => { q.player.pos = { x: 300, y: 200 }; q.watchers.push(watcher({ pos: { x: 215, y: 200 }, path: [{ x: 215, y: 200 }], speed: 30 })); } }), v = w.watchers[0]!, gris = () => { const s = w.scene(1).post; return s.desat; };
-    r.step(2); expect(gris()).toBeLessThan(.05); expect(log).not.toContain('repere');
+    r.step(2); expect(gris()).toBeLessThan(.05); log.length = 0;
     r.press('sprint', true); input.injectMove({ x: 1, y: 0 }); for (let i = 0; i < 300; i++) { w.hero.breath = 1; r.step(); }
-    expect(w.watcherAI.chasse).toBe(true); expect(log.filter(x => x === 'repere')).toHaveLength(1); expect(gris()).toBeGreaterThan(.5); expect(gris()).toBeLessThan(.75); expect(w.watcherAI.tension).toBeGreaterThan(.8);
+    expect(w.watcherAI.chasse).toBe(true); expect(log.filter(x => !/^(step_|watcher_(alert|step|toll)|cape|lantern_swing|music:)/.test(x))).toEqual([]); expect(gris()).toBeGreaterThan(.5); expect(gris()).toBeLessThan(.75); expect(w.watcherAI.tension).toBeGreaterThan(.8);
     input.injectMove({ x: 0, y: 0 }); r.press('sprint', false); r.press('veil', true); expect(r.until(() => v.state === 'retour', 20)).toBe(true); r.step(400); expect(gris()).toBeLessThan(.05); expect(w.inSnuff).toBe(false);
   });
   it('lanterne voilée et immobile : il passe à deux pas sans trouver', () => {

@@ -86,8 +86,8 @@ export class Watchers {
       tense = Math.max(tense, base * clamp(1.35 - d / 300, court ? .85 : 0, 1));
     }
     this.noises.length = 0; this.breathe(dt);
-    // repéré : un cri glace le sang, et les couleurs s'en vont le temps de la course
-    chasse &&= !w.inSnuff && !w.inEcho; this.repit -= dt; if (chasse && !this.chasse && this.repit <= 0) { this.repit = 6; w.sfx('repere'); w.input.rumble(.35, .5, 260); } this.chasse = chasse;
+    // repéré : aucun cri, c'est l'image qui le dit ; les couleurs s'en vont le temps de la course
+    chasse &&= !w.inSnuff && !w.inEcho; this.repit -= dt; if (chasse && !this.chasse && this.repit <= 0) { this.repit = 6; w.input.rumble(.35, .5, 260); } this.chasse = chasse;
     this.pale = damp(this.pale, chasse ? 1 : 0, chasse ? 5 : w.inSnuff ? 6 : .9, dt);
     this.tension = damp(this.tension, w.inSnuff ? 0 : tense, tense > this.tension ? 3.5 : .9, dt); w.audio.tension(this.tension, near);
   }
