@@ -130,7 +130,7 @@ export class Music {
     if (id === 'silence') { this.now?.down(fade); this.last = this.now ?? this.last; this.now = null; return; }
     // pas de morceau propre : celui du lieu continue, ou revient s'il s'était tu
     const t = TRACKS[id], d = t ? this.deck(t) : this.now ?? this.last; if (!d || (d === this.now && (!t || t.gain === d.track.gain))) return; if (t) d.track = t;
-    // le souvenir s'ouvre d'un coup de cloche, la poursuite d'un cri : leurs morceaux doivent déjà être là
+    // le souvenir s'ouvre d'un coup de cloche, la poursuite dès qu'il court : leurs morceaux doivent déjà être là
     for (const next of [TRACKS.echo, TRACKS.veilleur]) if (next) this.deck(next);
     if (d !== this.now) this.now?.down(fade); this.now = d; d.up(Math.max(.05, fade), this.hunt && t?.file !== TRACKS.veilleur?.file ? .14 : 1);
   }
