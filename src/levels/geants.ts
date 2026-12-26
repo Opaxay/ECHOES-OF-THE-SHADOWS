@@ -64,18 +64,22 @@ function* ecouler(o: Watcher, but: Vec2, p: Vec2, delai: number): Script {
 }
 
 // ───── le soupçon ─────
-/** La petite cloche sous la cape : elle dépasse de son côté à lui, et c'est elle qu'il touche. Elle sort de dessous l'étoffe, et y rentre ; elle ne surgit pas. */
+/** Où la petite cloche pend à découvert, de son côté : la place que lui donne ceinture.ts quand il est de profil. */
+const HANCHE = { x: 7, z: 8 };
+/** La petite cloche sous la cape : elle dépasse de son côté à lui, et c'est elle qu'il touche. Elle sort de dessous l'étoffe, et y rentre ; elle ne surgit pas. À découvert, c'est celle de sa hanche : il se détourne, elle est du bon côté. */
 class Dessous {
-  private s: DrawSprite; private sort = 0; private frappe = -1; private readonly at: Vec2;
-  constructor(private w: World, private cote: 1 | -1) { this.at = { ...w.player.pos }; this.s = { frame: montree(1, 0, .06), x: 0, y: 0, z: 0, mute: true }; this.poser(); w.extraSprites.push(this.s); }
-  private poser() { const c = EFFLEURE.cloche, k = smooth(this.sort); this.s.x = this.at.x - this.cote * Math.round(3 + (c.x - 3) * k); this.s.y = this.at.y + c.y; this.s.z = Math.round(5 + (c.z - 5) * k); }
+  private s: DrawSprite; private sort = 0; /** à découvert : 0 à sa hanche .. 1 là où le doigt l'attend */ private tend = 0; private frappe = -1; private readonly at: Vec2;
+  constructor(private w: World, private cote: 1 | -1) { const e = w.room.clarte ?? 1; this.at = { ...w.player.pos }; this.s = { frame: montree(1, 0, .06), x: 0, y: 0, z: 0, alpha: 0, tint: [e, e, e], mute: true }; this.poser(); w.extraSprites.push(this.s); }
+  private poser() { const c = EFFLEURE.cloche; if (this.w.player.montree) { const k = smooth(this.tend), H = HANCHE; this.s.x = this.at.x - this.cote * Math.round(H.x + (c.x - H.x) * k); this.s.y = this.at.y; this.s.z = Math.round(H.z + (c.z - H.z) * k); return; } const k = smooth(this.sort); this.s.x = this.at.x - this.cote * Math.round(3 + (c.x - 3) * k); this.s.y = this.at.y + c.y; this.s.z = Math.round(5 + (c.z - 5) * k); }
+  private get cape() { const p = this.w.player; return p.veiled || /^(veil|cape_)/.test(p.anim ?? ''); }
   touche() { this.frappe = 0; }
   update(vue: boolean) {
-    this.sort = Math.max(0, Math.min(1, this.sort + (vue ? PAS : -PAS) / .3)); this.poser(); if (this.frappe < 0) return;
+    const p = this.w.player, cape = this.cape; if (cape) p.montree = false; else if (vue && p.frozen) { p.facing = this.cote === 1 ? 'e' : 'w'; if (this.sort >= 1) p.montree = true; }
+    this.sort = Math.max(0, Math.min(1, this.sort + (vue ? PAS : -PAS) / .3)); if (p.montree) this.tend = Math.max(0, Math.min(1, this.tend + (vue ? PAS : -PAS) / .4)); this.poser(); this.s.alpha = cape || p.montree ? 1 : 0; if (this.frappe < 0) return;
     // le doigt la pousse vers nous, elle revient, et finit de se balancer toute seule
     const u = this.frappe += PAS; this.s.frame = montree(1, Math.round(this.cote * 2.6 * Math.exp(-1.7 * u) * Math.sin(13 * u + .5)), .06);
   }
-  retirer() { this.w.extraSprites = this.w.extraSprites.filter(o => o !== this.s); }
+  retirer() { this.w.player.montree = false; this.w.extraSprites = this.w.extraSprites.filter(o => o !== this.s); }
 }
 /**
  * LE SOUPÇON. Il vient à nos côtés, se penche, et son doigt touche la petite cloche : une note claire, elle se balance. Il se fige, descend sa propre cloche comme une oreille, attend, et retire sa main.

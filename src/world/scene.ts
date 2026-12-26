@@ -145,14 +145,14 @@ export function buildScene(w: GameWorld, a: number): Scene {
     // à l'instant où il la lâche, l'image est encore celle d'avant, la lanterne au poing : elle n'est pas déjà au sol
     const av = Math.round(h.devant), lache = h.letting || (h.gesture?.name === 'put' && !h.gesture.lampe && h.gesture.t === 0);
     if (p.visible) { const eclat = w.room.clarte ?? 1, tint: RGB | undefined = eclat !== 1 ? [eclat, eclat, eclat] : undefined, stride = h.image.clip.startsWith('run') && c.hero.leg_run_0 ? 'leg_run_' : 'leg_'; for (const l of h.legs) { const f = clipFrame(c.hero, `${stride}${l.heading}`, l.cycle, 0); if (f) sprites.push({ frame: f, x: l.at.x, y: l.at.y + av, z: z + av, flipX: l.flip, mute: true, tint, ...w.jour.paleur }); } const { clip: vue, frame: im } = h.image, clip = c.hero[vue], n = clip?.frames.length ?? 0, fr = clip?.frames[Math.max(0, Math.min(n - 1, im))]; if (fr) sprites.push({ frame: (p.hasLantern && w.lantern.carried || lache) && !w.lantern.lit && !w.inSnuff && w.lamp.power < .1 ? morte(fr) : fr, x: on.x, y: on.y + av, z: z + av, through: w.room.clarte === undefined ? true : .8, mute: true, tint, ...w.jour.paleur });
-      const sorti = pend(w.bare || !w.inHand, w.time), cloche = fr && sorti && !p.helmet && !w.casque.worn && (p.hasHelmet || w.room.ceinture) ? ceinture(h.cote, vue, fr, /^(walk|run)/.test(vue) ? im / n : 0, on.x, on.y + av, z + av) : null; if (cloche) sprites.push({ ...cloche, tint, alpha: sorti }); }
+      const sorti = pend(w.bare || !w.inHand, w.time), cloche = fr && sorti && !p.helmet && !p.montree && !w.casque.worn && (p.hasHelmet || w.room.ceinture) ? ceinture(h.cote, vue, fr, /^(walk|run)/.test(vue) ? im / n : 0, on.x, on.y + av, z + av) : null; if (cloche) sprites.push({ ...cloche, tint, alpha: sorti }); }
     const l = w.lantern; if ((h.taking && !h.gesture?.lampe) || (!l.carried && !lache)) { const f = clipFrame(c.hero, l.lit ? 'lantern_lit' : 'lantern_out', null, w.time); if (f) sprites.push({ frame: f, ...l.pos }); }
     // une lanterne que personne ne tient : la nôtre, un peu passée
     for (const q of w.rondes) { const f = q.power > .02 ? clipFrame(c.hero, 'lantern_lit', null, w.time) : null; if (f) sprites.push({ frame: f, ...mix2(q.prevShown, q.shown, a), z: lerp(q.prevShown.z, q.shown.z, a) - 10, alpha: q.power * .9, tint: [.95, .9, .82], mute: true }); }
     for (const v of w.watchers) {
       const pos = mix2(w.watcherAI.prevOf(v), v.pos, a), o = w.watcherAI.look(v), wet = Math.round(o.sink / 2) * 2;
       for (const l of o.legs) { const f = clipFrame(c.veilleur, l.clip, l.cycle, 0), s = l.sole !== null && !wet ? c.veilleur.shade?.frames[l.sole] : null; if (s) sprites.push({ frame: s, ...l.at }); if (f) sprites.push({ frame: sunk(f, wet), ...l.at, z: l.z, flipX: l.flip }); }
-      const f = clipFrame(c.veilleur, grave(c.veilleur, o.clip, v.oiseau), o.cycle, o.time); if (f) sprites.push({ frame: sunk(f, wet), x: pos.x, y: pos.y });
+      const f = clipFrame(c.veilleur, grave(c.veilleur, o.clip, v.oiseau), o.cycle, o.time); if (f && v.alpha !== 0) sprites.push({ frame: sunk(f, wet), x: pos.x, y: pos.y, ...(v.alpha === undefined ? {} : { alpha: v.alpha }) });
     }
     // le corbeau, ce qui tient à son bec, et le manteau qu'il vient de lâcher
     const k = w.crowBird, chute = k.chute, vu = k.alive ? k.image : null, o = k.alive && k.ombre;

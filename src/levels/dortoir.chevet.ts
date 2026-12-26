@@ -141,6 +141,8 @@ export class Chambre {
     const w = this.w, p = w.player, v = this.oiseau, f = w.flags, la = p.pos.y > P.cloison.y - P.cloison.ep, h = (id: string) => w.hotspots.find(q => q.id === id)!; this.voisins.update(dt, couvert || !la);
     if (v.anim === 'chevet_salue' && v.animTime >= (C.n.salue - 1) / C.fps) { v.anim = 'chevet_veille'; v.animTime = 0; } if (v.anim === 'chevet_serre' && v.animTime >= (C.n.serre - 1) / C.fps) { v.anim = 'chevet_veille'; v.animTime = 0; }
     if (this.releve > 0 && v.state === 'dort' && v.anim === 'salue') { this.releve -= dt; v.animTime = this.releve > 0 ? Math.max(3.4, v.animTime - dt * 2.5) : 3.85; if (this.releve <= 0) { v.anim = 'dort_debout'; v.animTime = 1.3; } }
+    // à genoux, sa cloche est devant l'enduit : le temps d'un souvenir il s'efface, celui de l'ombre est à sa place
+    const vu = v.alpha ?? 1, cache = w.inEcho && v.anim.startsWith('chevet_') && !!f.dortoir_lit; if (cache || vu < 1) v.alpha = Math.max(0, Math.min(1, vu + (cache ? -dt : dt) / .8));
     if (this.remonte && v.anim === 'chevet_borde') { const i = drapImage(v.animTime); if (i !== this.bord) { this.bord = i; this.o.drap(i === C.drap.n - 1 ? 0 : 2 + i); } } else this.bord = -1;
     this.dessiner(); const lib = this.o.libre(), a = !!p.hasHelmet;
     h('traversin').enabled = !f.dortoir_lit && (this.traversin === 'grand' || this.traversin === 'sol'); if (this.traversin === 'sol') Object.assign(h('traversin'), { x: this.ou.x, y: this.ou.y }); h('petit_lit').enabled = !f.dortoir_lit && (this.traversin === 'bras' || (a && (!!f.vu_vide || this.traversin === 'lit') && !this.surOreiller)); h('oreiller').enabled = this.surOreiller && !p.charge;
