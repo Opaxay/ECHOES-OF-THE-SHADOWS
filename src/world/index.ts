@@ -27,8 +27,8 @@ import { bears, bodyRadius, shapeOf, topAt, topsOf, type Models } from './items'
 import { Jour } from './jour';
 import { Lampes } from './lampes';
 import { LanternCtl, brazierLight, fireZ, smallFire, type Flamme } from './lantern';
-import { Particles } from './particles';
 import { Peur } from './peur';
+import { Particles } from './particles';
 import { Hero } from './player';
 import { Ronde } from './ronde';
 import { buildScene } from './scene';

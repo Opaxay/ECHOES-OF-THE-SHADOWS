@@ -15,10 +15,10 @@ export function hear(dx: number, dy: number, reach = 150, helm = 0) {
   return { gain: d > reach * 7 ? 0 : g, wet: Math.sqrt(g), pan: (.8 + .15 * helm) * Math.tanh(dx / (150 - 40 * helm)), cutoff: clamp(19000 * Math.exp(-Math.max(0, d - 50) / (reach * 1.7)), 700, 19000) };
 }
 interface Voice { id: string; rank: number; bus: Mix['bus']; src: AudioBufferSourceNode; out: GainNode; tail: AudioNode; end: number; /** passage à côté du rideau, pour un son qu'un silence épargne */ aside: GainNode | null }
-/** Voix à la fois. Au-delà, la moins importante cède ; et le décor n'entre plus dès que la scène est occupée. */
-const MAX = 14, BUSY = 6;
 /** Ce qui vient d'un géant : la peur l'étouffe moins que le reste. Et ce qui dit au joueur quand agir : elle n'y touche pas. */
 const SIENS = /^(watcher_|breath_giant|battant)/, SIGNAUX: ReadonlySet<string> = new Set<SfxId>(['hour', 'lamp_tick']);
+/** Voix à la fois. Au-delà, la moins importante cède ; et le décor n'entre plus dès que la scène est occupée. */
+const MAX = 14, BUSY = 6;
 /** s entre deux « il t'a vu » : plus souvent, on n'y croirait plus. */
 const UN_CRI = 6;
 /** Au-delà de ce retard de chargement, un son ne correspond plus à rien à l'image. */
@@ -34,10 +34,10 @@ export class Voices {
   private spotted = -99;
   /** secondes depuis que le veilleur nous a vus : le temps du cri, tout le reste du danger se retient */
   get seen() { return this.g.now - this.spotted; }
-  /** dernier battement de celui qui nous cherche */
-  battu = -99;
   /** secondes depuis la fin du dernier son d'avant-plan */
   get calm() { return this.g.now - this.leadEnd; }
+  /** dernier battement de celui qui nous cherche */
+  battu = -99;
   constructor(private g: Graph, private loader: Loader) {}
 
   /** Silence voulu en cours, fermé tout à fait à l'instant `at`. `clear` : plus rien ne sonne derrière le rideau. */
