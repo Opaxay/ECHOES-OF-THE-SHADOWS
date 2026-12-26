@@ -332,7 +332,8 @@ function masque(d: Deco, bords: Set<number>): Pixels {
     if (plan(P.rail.y, x, y, z, (a, h) => a > P.rail.x0 + 24 && a < P.rail.x0 + 32 && h < 16)) return false;
     if (plan(P.mat.y, x, y, z, (a, h) => Math.abs(a - P.mat.x) < 2.8 && h < P.mat.z)) return false;
     if (plan(P.corde.ay, x, y, z, (a, h) => Math.abs(a - P.corde.ax) < 2 && h < P.corde.z + 6)) return false;
-    return !(drap && plan(dr.y, x, y, z, (a, h) => a > dr.x0 && a < dr.x1 && h > dr.z0 && h < dr.z1));
+    // entre la toile et la maison d'à côté, le jour ferait un trait de feu en travers du pavé : la toile compte jusqu'au mur
+    return !(drap && plan(dr.y, x, y, z, (a, h) => a > dr.x0 && a < P.breche.x1 && h > dr.z0 && h < dr.z1));
   };
   for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) {
     const i = (y * d.w + x) * 4; out.data[i + 3] = 255; if (!d.s.albedo.data[i + 3] || y >= P.sud + 1) continue; if (bords.has(y * d.w + x)) { out.data[i] = out.data[i + 1] = 255; continue; }

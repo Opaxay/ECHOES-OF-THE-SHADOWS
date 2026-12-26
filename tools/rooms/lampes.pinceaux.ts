@@ -4,6 +4,7 @@
  * d'après la normale du pixel (src/render/shaders/air.ts). La normale compte donc plus que la couleur : chaque éteignoir est peint bosselé et un peu de travers,
  * pour que deux voisins ne s'allument jamais ensemble quand la flamme bouge.
  */
+import { LAMPE_H } from '../../src/levels/lampes.room';
 import { ramp, type Mat, type Rng } from '../paint/kit';
 import { M as D, Pinceau, clamp01, fbm, noise, rng, smooth } from './dortoir.pinceaux';
 
@@ -22,7 +23,7 @@ export const M = {
 } satisfies Record<string, Mat>;
 
 /** Hauteur totale (lampe, éteignoir, anneau) pour un rayon : la niche se taille dessus. */
-export const LAMPE = { h: [0, 0, 8, 12, 15, 18], socle: [0, 0, 1, 2, 3, 3], corps: [0, 0, 5, 7, 9, 11] } as const;
+export const LAMPE = { h: LAMPE_H, socle: [0, 0, 1, 2, 3, 3], corps: [0, 0, 5, 7, 9, 11] } as const;
 
 /** Une petite lampe sous son éteignoir. (cx, z0) : milieu du pied. `r` : 2 à 5. `nu` : lampe sans éteignoir ; `vide` : la place est libre. */
 export function lampe(d: Pinceau, cx: number, y: number, z0: number, r: number, R: Rng, o: { t?: number; nu?: boolean; poli?: number } = {}) {

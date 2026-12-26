@@ -22,7 +22,6 @@ export const LIEUX: typeof CONNUS = { ...CONNUS, frise: { make: frise, bag: [] }
 /** Les lieux que le singe finit sans aide. */
 const SOLUTION: typeof SOLUTIONS = {
   ...SOLUTIONS,
-  dehors: (r, w) => { r.until(() => !w.player.frozen, 14); r.walkTo(700, 236, { near: 6, seconds: 60 }); r.walkTo(990, 234, { near: 6, seconds: 60 }); r.wait(20); },
   frise: (r, w, input) => { r.until(() => { const q = w.puppets.get('nous'); input.injectMove({ x: q?.screenId === 'bas' && q.x < 700 ? -1 : 1, y: 0 }); return false; }, 120); },
 };
 export type Regle = 'glisse' | 'allure' | 'recule' | 'saute' | 'coupe' | 'surgit' | 'efface' | 'tremble' | 'flotte' | 'enfonce' | 'carton';
@@ -186,7 +185,7 @@ export class Guet {
 // ───────────── jouer un lieu ─────────────
 export interface Partie { w: GameWorld; r: Robot; g: Guet; input: ReturnType<typeof createInput>; fini: () => boolean; libre: () => void }
 export function partie(lieu: string, point = 'start', etat: Partial<SaveData> = {}): Partie {
-  const ici = LIEUX[lieu]!, input = createInput(); let fini = false; const w = createWorld({ audio: quietAudio(), input, models: MODELS, chars: bodies(), onGoto: () => { fini = true; }, onEnd: () => { fini = true; } }), g = new Guet(w);
+  const ici = LIEUX[lieu]!, input = createInput(); let fini = false; const w = createWorld({ audio: quietAudio(), input, models: MODELS, chars: bodies(), neuf: () => ici.make(), onGoto: () => { fini = true; }, onEnd: () => { fini = true; } }), g = new Guet(w);
   w.enter(ici.make(), point, { bag: [...ici.bag], grace: 0, flags: {}, journal: [], playSeconds: 0, ...etat }); g.titre(`${point}, entrée`, true);
   let c = w.checkpointId, scene = ''; const r = new Robot({ world: w, input, step: () => { if (fini) return; input.update(); w.step(); const e = (w as unknown as { echoOf: { scene: EchoScene } | null }).echoOf?.scene.id ?? ''; if (e !== scene) { if (e) g.titre(`souvenir ${e}`); else g.titre(`${w.checkpointId}, après ${scene}`); scene = e; } else if (w.checkpointId !== c) { c = w.checkpointId; g.titre(c); } g.pas(); } });
   return { w, r, g, input, fini: () => fini, libre: () => { for (let i = 0; i < 90 * 60 && (w.player.frozen || w.inEcho || w.inSnuff) && !fini; i++) r.step(); } };

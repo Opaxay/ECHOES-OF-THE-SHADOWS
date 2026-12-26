@@ -83,6 +83,5 @@ export default function sandbox(id: LevelId = 'puits'): Level {
       if (h === 'crochet') { w.flags.crochet = 1; w.hotspots.find(q => q.id === 'crochet')!.enabled = false; w.setLadder('echelle', true, rungs, 'mur_ouest'); w.audio.sfx('chain', { x: G.ladder.x, y: G.wallY }); w.crow({ x: 300, y: 200 }, { carrying: 'branche', drop: true }); }
       if (h === 'porte') w.goto(NEXT[id] ?? 'puits', 'start');
     },
-    onSnuffed(w) { if (w.player.pos.x > G.canal.x1) w.player.pos = { x: 470, y: 260 }; },
   };
 }

@@ -22,7 +22,7 @@ const RATE = 44100;
 /** les sons de l'accueil, avant tout le reste */
 const ACCUEIL = /^(ui_|bell$|title_hit|lantern_light)/;
 /** ordre d'arrivée : ce que la main déclenche d'abord, le reste ensuite, les fonds avec leur lieu */
-const FIRST = ['ui_', 'title_hit', 'step_stone', 'cape', 'lantern_', 'bell', 'item_', 'drip', 'step_', 'belief_', 'shadow_', 'echo_', 'choice', 'bag', 'journal_', 'crow', 'watcher_', 'fire', 'dog_', 'splash', 'battant'];
+const FIRST = ['ui_', 'title_hit', 'step_stone', 'cape', 'lantern_', 'bell', 'item_', 'drip', 'step_', 'belief_', 'shadow_', 'echo_', 'choice', 'bag', 'journal_', 'crow', 'watcher_', 'capture_', 'fire', 'dog_', 'splash', 'battant'];
 const LATER = /^(danger_|crowd|water|hum|great_bell)/, LOCAL = new Set(Object.keys(PLACES).flatMap(p => localFiles(p as PlaceId)));
 
 export interface Studio extends AudioEngine { /** octets de musique décodée */ readonly weight: number; readonly graph: Graph | null; readonly voices: Voices | null; readonly loader: Loader; readonly chasing: boolean; readonly air: Air | null }
@@ -31,7 +31,7 @@ export interface Studio extends AudioEngine { /** octets de musique décodée */
 export function createAudio(ctx?: BaseAudioContext): Studio {
   const loader = new Loader(ctx?.sampleRate ?? RATE); let g: Graph | null = null, voices: Voices | null = null, loops: Loops | null = null, music: Music | null = null, danger: Danger | null = null, air: Air | null = null, held: Held | null = null;
   // ce que le jeu a demandé, à appliquer dès que le son s'ouvre
-  const want = { music: 'silence' as MusicId, place: 'puits' as PlaceId, bare: false, told: false, paused: false, helm: 0, part: 0, tension: 0, echo: 0, vol: { master: 1, music: 1, sfx: 1 }, hush: null as Silence | null, note: null as SfxOpts | null, loops: new Map<string, [SfxId | BedId, SfxOpts]>() };
+  const want = { music: 'silence' as MusicId, place: 'puits' as PlaceId, bare: false, told: false, paused: false, helm: 0, peur: 0, part: 0, tension: 0, echo: 0, vol: { master: 1, music: 1, sfx: 1 }, hush: null as Silence | null, note: null as SfxOpts | null, loops: new Map<string, [SfxId | BedId, SfxOpts]>() };
   let ear = { x: 0, y: 0 };
 
   const order = (n: string) => { const i = FIRST.findIndex(p => n.startsWith(p)); return i < 0 ? 99 : i; };
@@ -51,7 +51,7 @@ export function createAudio(ctx?: BaseAudioContext): Studio {
 
   const open = (c: BaseAudioContext) => {
     g = new Graph(c); voices = new Voices(g, loader); loops = new Loops(g, loader, voices); air = new Air(g, loader, voices, loops); music = new Music(g); danger = new Danger(g, loader, music, voices); held = new Held(g); held.ask(want.note); Object.assign(voices.ear, ear); ear = voices.ear;
-    volumes(); g.setHelm(want.helm); settle(want.place, want.bare, false, want.music === 'silence' && !want.told && !ctx ? 'menu' : undefined); music.part(want.part); music.pause(want.paused); music.play(want.music, 1.2); air.alone = want.music === 'generique'; for (const [k, [id, o]] of want.loops) loops.set(k, id, o); if (want.hush) hush({ ...want.hush, fade: 0 }, 0);
+    volumes(); g.setHelm(want.helm); g.setPeur(want.peur, 0); settle(want.place, want.bare, false, want.music === 'silence' && !want.told && !ctx ? 'menu' : undefined); music.part(want.part); music.pause(want.paused); music.play(want.music, 1.2); air.alone = want.music === 'generique'; for (const [k, [id, o]] of want.loops) loops.set(k, id, o); if (want.hush) hush({ ...want.hush, fade: 0 }, 0);
     if (typeof document === 'undefined' || !(c instanceof AudioContext)) return; const awake = () => { if (!document.hidden && c.state !== 'running' && c.state !== 'closed') void c.resume().catch(() => {}); };
     // un système qui reprend la sortie (casque débranché, appel) suspend le son sans prévenir : il repart dès que possible, au plus tard au geste suivant
     document.addEventListener('visibilitychange', () => { if (document.hidden) void c.suspend().catch(() => {}); else awake(); }); c.addEventListener('statechange', awake); for (const e of ['pointerdown', 'keydown']) window.addEventListener(e, awake);
@@ -76,10 +76,11 @@ export function createAudio(ctx?: BaseAudioContext): Studio {
     pause(v) { want.paused = v; safe(() => { music?.pause(v); if (loops) loops.paused = v; }); },
     place(level) { reste(); const p = whereIs(level); if (p) { want.told = true; /* un lieu qui emprunte son air attend tout de même son propre morceau */ safe(() => settle(p.place, p.bare, p.slide, Object.hasOwn(TRACKS, level) ? level as MusicId : undefined)); } if (want.hush && !p?.slide) safe(() => hush(null, .5)); },
     helm(k) { want.helm = clamp(k, 0, 1); safe(() => g?.setHelm(want.helm)); },
+    peur(k) { want.peur = clamp(k, 0, 1); safe(() => g?.setPeur(want.peur)); },
     tension(v, from) { want.tension = clamp(v, 0, 1); if (danger) danger.from = from ?? null; },
     hush(s, back = 1.5) { safe(() => hush(s, Math.max(0, back))); },
     echo(v) { want.echo = clamp(v, 0, 1); if (voices) voices.echo = want.echo; safe(() => g?.setEcho(want.echo)); },
-    sfx(id: SfxId, o?: SfxOpts) { if (g && sonne()) safe(() => { if (id === 'lantern_snuff' && voices!.taken(o)) { danger!.still(); air!.gasp(); if (want.hush) hush(null, 0); } voices!.play(id, o); air!.answer(id, o); }); },
+    sfx(id: SfxId, o?: SfxOpts) { if (g && sonne()) safe(() => { if (id === 'capture_ecrase' || (id === 'lantern_snuff' && voices!.taken(o))) { danger!.still(); air!.gasp(); if (want.hush) hush(null, 0); } voices!.play(id, o); air!.answer(id, o); }); },
     loop(key, id, o) {
       // la note tenue sonne d'elle-même partout : cet appel la baisse, la pose ou la coupe, null la rend
       if (id === 'note') { want.note = o; held?.ask(o); return; }

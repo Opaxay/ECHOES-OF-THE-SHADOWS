@@ -37,7 +37,7 @@ export default function route(): Level {
   function* franchir(): Script {
     passe = w.player.frozen = true; w.post.fadeColor = BLANC; w.run(w.fade(1, .9)); yield* parDessus(w, .94, ici.x + ici.passe); const p = w.player, n = PLIS.findIndex(q => q.id === ici.id) + 1;
     if (n >= PLIS.length) { w.goto('attelage', 'start'); return; }
-    const id = PLIS[n]!.id; p.pos = { ...S[id]! }; p.vel = { x: 0, y: 0 }; p.facing = 'n'; p.hasLantern = w.lantern.carried = w.lantern.lit = true; entrer(id); w.checkpoint(id); yield .35; p.frozen = false; yield* w.fade(0, 1.4); passe = false;
+    const id = PLIS[n]!.id; p.pos = { ...S[id]! }; p.vel = { x: 0, y: 0 }; p.facing = 'n'; p.hasLantern = w.lantern.carried = w.lantern.lit = true; entrer(id); w.checkpoint(id, true); /* chaque pli est une salle : on ne refait que le sien */ yield .35; p.frozen = false; yield* w.fade(0, 1.4); passe = false;
   }
 
   // ───── le début ─────
@@ -104,7 +104,7 @@ export default function route(): Level {
   function* ouvrir(at: Vec2): Script { son('door_open', at, .8, .8); if (portes.some(q => q.k > .5)) return; w.audio.hush?.({ depth: .9, fade: .7, keep: ['corps', 'door_open'] }); yield 3.6; w.audio.hush?.(null, 2.5); }
 
   return {
-    id: 'route', room: salle, echoes: [],
+    id: 'route', room: salle, echoes: [], touchePrise: () => true, // ici la touche la lève sans la mettre (Clochette)
     init(world, point) {
       w = world; const loin = point === 'portes', f = (id: PliId) => foyer(pli(id)), a = salle.shades, p = w.player; p.hasLantern = p.hasBell = true; w.unload(true); w.sunHurts = SOLEIL; w.ownShadow = 1; w.crew = equipage(w); passe = false; abri = loin ? 'fini' : 'non';
       const hold = 12 + 4 * w.grace, tourne = w.grace < -.15 ? 1.8 : 2.8, commun = { hold, tourne }; // qui a peur de nous se retourne plus vite
@@ -119,7 +119,7 @@ export default function route(): Level {
       portes = V.portes.map((q, i) => new Porteur(w, i, q, q.f, f('champ'), a, () => { w.run(ouvrir(q)); }));
       w.hotspots.push(...V.portes.map((q, i) => ({ id: 'porte' + i, x: q.x, y: q.y + 6, r: 15, enabled: true })));
       w.extraSprites.push(bord); entrer(loin ? 'champ' : (PLIS.find(q => q.id === point)?.id ?? 'start')); w.ambience.sunDir = versSoleil(foyer(ici), p.pos);
-      w.audio.music('route', 4); w.audio.loop('vent', 'wind', { gain: .3 }); if (point === 'start' && !w.flags.route_vu) { w.flags.route_vu = 1; w.run(arrivee()); }
+      w.audio.music('route', 4); w.audio.loop('vent', 'wind', { gain: .3 }); if (point === 'start' && !w.flags.route_vu) { w.flags.route_vu = 1; if (!w.revenu) w.run(arrivee()); }
     },
     update(_, dt) {
       const p = w.player.pos; // seuls bougent ceux du pli où l'on est

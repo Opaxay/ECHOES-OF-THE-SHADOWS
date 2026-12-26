@@ -1,6 +1,6 @@
 /** EFFETS PONCTUELS : prises tirées au sort, placées selon l'écouteur, polyphonie tenue. */
 import type { SfxId, Silence, SfxOpts } from '../core/types';
-import { BANK, BODY, BY_MATTER, EXTRA, LANDS, MATTER, SURFACE, type Mix } from './bank';
+import { BANK, BODY, BY_MATTER, EXTRA, LANDS, MATTER, SURFACE, TOUJOURS, type Mix } from './bank';
 import { clamp, db, glide, type Graph } from './graph';
 import { impact, sfxPath, type Clip, type Loader } from './loader';
 import { TAKES } from './manifest';
@@ -15,10 +15,10 @@ export function hear(dx: number, dy: number, reach = 150, helm = 0) {
   return { gain: d > reach * 7 ? 0 : g, wet: Math.sqrt(g), pan: (.8 + .15 * helm) * Math.tanh(dx / (150 - 40 * helm)), cutoff: clamp(19000 * Math.exp(-Math.max(0, d - 50) / (reach * 1.7)), 700, 19000) };
 }
 interface Voice { id: string; rank: number; bus: Mix['bus']; src: AudioBufferSourceNode; out: GainNode; tail: AudioNode; end: number; /** passage à côté du rideau, pour un son qu'un silence épargne */ aside: GainNode | null }
+/** Ce qui vient d'un géant : la peur l'étouffe moins que le reste. Et ce qui dit au joueur quand agir : elle n'y touche pas. */
+const SIENS = /^(watcher_|breath_giant|battant)/, SIGNAUX: ReadonlySet<string> = new Set<SfxId>(['hour', 'lamp_tick', 'spoon']);
 /** Voix à la fois. Au-delà, la moins importante cède ; et le décor n'entre plus dès que la scène est occupée. */
 const MAX = 14, BUSY = 6;
-/** s entre deux « il t'a vu » : plus souvent, on n'y croirait plus. */
-const UN_CRI = 6;
 /** Au-delà de ce retard de chargement, un son ne correspond plus à rien à l'image. */
 const LATE = .3;
 
@@ -29,11 +29,10 @@ export class Voices {
   /** la lanterne est en main ; jusqu'à quand les bottes rendent de l'eau (s) */
   carrying = false; private soaked = 0;
   private live: Voice[] = []; private bags = new Map<string, number[]>(); private lastGrand = -99; private leadEnd = -99; private quaked = -99;
-  private spotted = -99;
-  /** secondes depuis que le veilleur nous a vus : le temps du cri, tout le reste du danger se retient */
-  get seen() { return this.g.now - this.spotted; }
   /** secondes depuis la fin du dernier son d'avant-plan */
   get calm() { return this.g.now - this.leadEnd; }
+  /** dernier battement de celui qui nous cherche */
+  battu = -99;
   constructor(private g: Graph, private loader: Loader) {}
 
   /** Silence voulu en cours, fermé tout à fait à l'instant `at`. `clear` : plus rien ne sonne derrière le rideau. */
@@ -47,7 +46,7 @@ export class Voices {
     // un son déjà épargné le reste jusqu'au bout, même si le silence suivant ne le nomme plus : c'est l'appel qui compte
     for (const v of this.live) if (this.spares(v.id)) this.pass(v); return false;
   }
-  spares(id: string): boolean { const k = this.quiet?.keep; return !!k && (k.includes(id) || (k.includes('corps') && BODY.has(id))); }
+  spares(id: string): boolean { const k = this.quiet?.keep; return !!k && (TOUJOURS.has(id) || k.includes(id) || (k.includes('corps') && BODY.has(id))); }
   /** Plus aucun son derrière le rideau : ce qui y sonnait encore s'arrête, la musique peut attendre sur place. */
   sealed(): boolean {
     const q = this.quiet; if (!q || q.depth < 1 || this.g.now < q.at + .06) return false;
@@ -68,9 +67,6 @@ export class Voices {
     const away = id === 'lantern_snuff' && !this.taken(o), base: Mix = away ? { ...BANK.lantern_snuff, bus: 'monde', gain: -4, wet: .4, reach: 260 } : id in BANK ? BANK[id as SfxId] : EXTRA[id as keyof typeof EXTRA], mix: Mix = o.dry ? { ...base, bus: 'menu', wet: 0 } : base, name = this.file(id, o), path = this.take(name, o.takes ?? (this.echo > .35 && mix.recalled || mix.usual)); if (!path) return;
     if (mix.rank === 0 && !sure && this.live.filter(v => v.end > this.g.now).length >= BUSY) return;
     // rideau fermé : ce qui n'est pas épargné au moment de l'appel est perdu, pas remis à plus tard
-    // un seul cri à la fois, même s'ils sont plusieurs à courir ; et le fer qui se tend ne le couvre pas (celui de l'extinction, plus fort, passe toujours)
-    if (id === 'repere') { if (this.seen < UN_CRI) return; this.spotted = this.g.now; for (const v of this.live) if (v.id === 'watcher_alert') glide(v.out.gain, 0, .12, this.g.now); }
-    if (id === 'watcher_alert' && this.seen < 2.5 && (o.gain ?? 1) <= 1) return;
     if (id.startsWith('watcher_') && o.x !== undefined && o.y !== undefined) this.giant = { x: o.x, y: o.y };
     const asked = this.g.now, clip = this.loader.get(path), q = this.quiet, spared = !!q && mix.bus !== 'menu' && this.spares(id); if (q && q.depth >= 1 && !spared && mix.bus !== 'menu' && asked >= q.at) return;
     if (clip) this.start(id, mix, clip, o, asked + (o.delay ?? 0), spared);
@@ -111,7 +107,8 @@ export class Voices {
     const dull = Math.min(spot?.cutoff ?? 20000, (o.on && LANDS.has(id) && SURFACE[o.on]?.cutoff) || 20000);
     if (dull < 18000) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = dull; f.Q.value = .3; tail = tail.connect(f); }
     tail = tail.connect(out); if (spot) { const p = ctx.createStereoPanner(); p.pan.value = spot.pan; tail = tail.connect(p); }
-    tail.connect(bus === 'menu' ? g.menu : bus === 'devant' ? g.front : bus === 'souvenir' ? g.past : g.world.in);
+    tail.connect(bus === 'menu' ? g.menu : bus === 'devant' || bus === 'contre' ? g.front : bus === 'souvenir' ? g.past : SIENS.test(id) ? g.lui : SIGNAUX.has(id) ? g.signal : g.world.in);
+    if (mix.creuse) { this.battu = now; g.duck([g.music.duck, g.world.duck, ...g.decor], 1 - mix.creuse * Math.sqrt(Math.min(1, (o.gain ?? 1) * (spot?.gain ?? 1))), .03, .45, at - now, .01); }
     if (mix.wet && !(spared && BODY.has(id))) { const s = ctx.createGain(); s.gain.value = mix.wet * (spot ? spot.wet / Math.max(spot.gain, .02) : 1); out.connect(s).connect(bus === 'souvenir' ? g.pastSend : g.roomSend); }
     // ses propres gestes lui arrivent aussi par les os
     if (g.helm && BODY.has(id) && this.own(o)) tail.connect(g.bone);
@@ -124,10 +121,12 @@ export class Voices {
       if (hit - this.quaked > .9) g.quake(mix.quake * far * Math.min(1, level), hit); this.quaked = hit;
     }
     // l'avant-plan : le décor s'incline le temps qu'il parle, la musique un peu. Assez doucement pour qu'on ne l'entende pas reculer
-    if (mix.rank === 2 && level * (spot?.gain ?? 1) > .1) { const hold = Math.min(3, voice.end - at); this.leadEnd = Math.max(this.leadEnd, at + hold); if (!mix.duck && id !== 'lantern_snuff') { g.duck(g.decor, db(-4.5), hold, 3, at - now, .2); g.duck([g.music.duck], db(-2.5), hold, 3, at - now, .2); } }
+    if (mix.rank === 2 && level * (spot?.gain ?? 1) > .1) { const hold = Math.min(3, voice.end - at); this.leadEnd = Math.max(this.leadEnd, at + hold); if (!mix.duck && id !== 'lantern_snuff' && id !== 'capture_ecrase') { g.duck(g.decor, db(-4.5), hold, 3, at - now, .2); g.duck([g.music.duck], db(-2.5), hold, 3, at - now, .2); } }
     if (mix.duck) g.duck([g.music.duck, ...g.decor], db(mix.duck.db), mix.duck.hold, mix.duck.back, at - now);
     // l'exécution de la lanterne : le choc, sec, puis deux secondes sans rien. Les effets se rouvrent un peu avant la cloche lointaine qui rend le monde ; l'air du lieu, lui, revient lentement (Air.gasp)
     if (id === 'lantern_snuff' && bus === 'devant') { g.duck([g.music.duck, g.beds.duck], 0, 1.7, 3, at - now); g.duck([g.world.duck], 0, 1.4, .2, at - now + .56); }
+    // la capture : le vide se fait dès l'appel, le choc tombe dedans, et rien ne revient avant la même cloche lointaine
+    if (id === 'capture_ecrase') { const vide = at - now; g.duck([g.music.duck, g.beds.duck], 0, vide + 1.7, 3); g.duck([g.world.duck], 0, vide + 1.96, .2); }
   }
   private cut(v: Voice) { glide(v.out.gain, 0, .04, this.g.now); try { v.src.stop(this.g.now + .1); } catch { /* déjà finie */ } this.live.splice(this.live.indexOf(v), 1); }
   get count() { return this.live.length; }

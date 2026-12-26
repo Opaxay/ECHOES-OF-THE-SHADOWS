@@ -3,9 +3,9 @@ import type { MusicId, SfxId } from '../core/types';
 import { MAISONS, PLAN as ARCHE_PLAN } from '../levels/arche.room';
 import { PLAN as COUR_PLAN } from '../levels/cour.room';
 import { PLAN as DEHORS_PLAN, RESTES } from '../levels/dehors.room';
-import { PLAN as DORTOIR_PLAN, TACHES, VEST } from '../levels/dortoir.room';
+import { PLAN as DORTOIR_PLAN, TACHES } from '../levels/dortoir.room';
 import { FONDERIE_GEO } from '../levels/fonderie.room';
-import { LAMPES_GEO, SOLEIL_COIN } from '../levels/lampes.room';
+import { LAMPES_GEO } from '../levels/lampes.room';
 import { LAVOIR_GEO } from '../levels/lavoir.room';
 import { PLAN as MURS_PLAN, pan } from '../levels/murs.room';
 import { PUITS_GEO } from '../levels/puits.room';
@@ -146,8 +146,8 @@ export const PLACES: Record<PlaceId, Place> = {
   // ici le bruit est un danger : le décor ne fait rien qu'on puisse prendre pour un dormeur qui remue, une gamelle ou une cloche
   dortoir: {
     wind: 'fond_dortoir', draft: 'soupirail', beds: { wind: -13 }, every: [18, 40], own: ['hour', 'bronze_push', 'helm_on', 'helm_off'], shell: 'coquille',
-    sources: [...TACHES.map(t => s('soupirail', t.x, t.y - 60, 130, -11, { wind: true })), s('soupirail', mid(VEST.arche), VEST.nord, 120, -12, { wind: true, rate: .88 }), s('coals', N.poele.x, N.poele.y, 85, -10, { rate: .9 })],
-    events: [e('poele_tic', 2, [N.poele]), e('braise_tombe', 1, [N.poele]), e('pierre_travaille', 1.5, N.arcs.flatMap(y => [{ x: N.ouest + 20, y }, { x: N.est - 20, y }])), e('fond_gravats', .5, [{ x: N.ouest + 30, y: 420 }, { x: N.est - 30, y: 1290 }], { rare: 90 })],
+    sources: [...TACHES.map(t => s('soupirail', t.x, t.y - 60, 130, -11, { wind: true })), s('coals', N.poele.x, N.poele.y, 85, -10, { rate: .9 })],
+    events: [e('poele_tic', 2, [N.poele]), e('braise_tombe', 1, [N.poele]), e('pierre_travaille', 1.5, N.arcs.flatMap(y => [{ x: N.ouest + 20, y }, { x: N.est - 20, y }])), e('fond_gravats', .5, [{ x: N.ouest + 30, y: 420 }, { x: N.est - 30, y: 922 }], { rare: 90 })],
   },
   // la chaleur est par terre, par taches ; au milieu, un grand creux où l'air tourne
   fonderie: {
@@ -158,7 +158,7 @@ export const PLACES: Record<PlaceId, Place> = {
   // le mur le plus haut du jeu, et presque aucun bruit. Des coups se comptent ici : rien ne frappe
   lampes: {
     wind: 'fond_lampes', draft: 'soupirail', beds: { wind: -11 }, every: [13, 28], own: ['lamp_tick', 'iron_bend', 'helm_on', 'helm_off'], shell: 'coquille',
-    sources: [s('mur_lampes', W.rose.x, W.nord - 70, 230, -4, { wind: true }), s('soupirail', W.trappe.x, W.loge.n, 110, -12, { wind: true }), s('soupirail', SOLEIL_COIN.x, SOLEIL_COIN.y - 40, 150, -7, { wind: true })],
+    sources: [s('mur_lampes', W.rose.x, W.nord - 70, 230, -4, { wind: true }), s('soupirail', W.trappe.x, W.loge.n, 110, -12, { wind: true }), s('soupirail', W.theatre.x, W.ruelle.mur, 150, -7, { wind: true })],
     events: [e('eteignoir', 4, [90, 170, 240, 322, 400, 480, 560].map((x, i) => ({ x, y: W.nord - [20, 90, 50, 130, 60, 110, 30][i]! }))), e('pierre_travaille', 1, [{ x: mid(W.pilierO), y: W.nord }, { x: mid(W.pilierE), y: W.nord }])],
   },
   // les coulisses, la salle, le dessous : un seul bâtiment, un seul air. Ce qui y vit (le public, les cordages qu'on tire) appartient au jeu

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SilenceZone } from '../src/core/types';
 import type { EchoScene } from '../src/levels/api';
+import { Voices } from '../src/audio/voices';
 import { play, watcher } from './world.kit';
 
 const zone = (o: Partial<SilenceZone> = {}): SilenceZone => ({ id: 'z', rect: { x: 100, y: 230, w: 40, h: 40 }, depth: 1, fade: .5, back: 2, ...o });
@@ -81,6 +82,25 @@ describe('le niveau et les souvenirs passent avant la zone', () => {
       const [z, e] = scene(once), { log, go, world, robot } = start(z, { echoes: [e] }); go(IN); expect(shut(log)).toBe(true);
       robot.ring(); robot.until(() => world.inEcho, 3); expect(shut(log)).toBe(false); robot.until(() => !world.inEcho, 12); robot.step(300);
       expect(shut(log)).toBe(!once);
+    }
+  });
+});
+
+/** Un moteur sonore qui ne fait que compter les prises lancées. */
+function oreille() {
+  let lances = 0; const rien = () => { /* muet */ }, param = () => ({ value: 1, cancelScheduledValues: rien, setTargetAtTime: rien });
+  const noeud = () => ({ gain: param(), frequency: param(), Q: param(), pan: param(), playbackRate: param(), buffer: null, connect: (q: unknown) => q, disconnect: rien, stop: rien, start: () => { lances++; } });
+  const veil = { in: noeud(), duck: noeud() }, ctx = { createGain: noeud, createBiquadFilter: noeud, createStereoPanner: noeud, createBufferSource: noeud };
+  const g = { now: 0, ctx, decor: [], world: veil, music: veil, beds: veil, kept: noeud(), near: noeud(), menu: noeud(), front: noeud(), past: noeud(), pastSend: noeud(), roomSend: noeud(), bone: noeud(), ground: noeud(), helm: 0, quake: rien, duck: rien }, loader = { get: () => ({ buffer: { duration: 2 }, lead: 0 }), load: () => Promise.resolve(null) };
+  const voix = new Voices(g as unknown as ConstructorParameters<typeof Voices>[0], loader as unknown as ConstructorParameters<typeof Voices>[1]);
+  return { voix, g, joue: (id: 'bell' | 'crow') => { const n = lances; voix.play(id); return lances > n; } };
+}
+
+describe('sa cloche répond toujours', () => {
+  it('aucun silence voulu ne l\'éteint, même total, même s\'il ne la nomme pas', () => {
+    for (const keep of [undefined, [], ['corps'], ['rope'], ['corps', 'bell']] as const) for (const depth of [.6, 1]) {
+      const { voix, g, joue } = oreille(); expect(joue('bell')).toBe(true); voix.hush({ depth, fade: .5, ...(keep ? { keep } : {}) }); g.now = 3; voix.sealed();
+      expect(joue('bell'), `${depth} ${keep?.join() ?? '-'}`).toBe(true); expect(voix.spares('bell')).toBe(true); expect(joue('crow'), 'le reste du monde se tait').toBe(depth < 1);
     }
   });
 });

@@ -7,7 +7,7 @@ import { clamp, lerp, smooth } from './geom';
 import type { GameWorld } from './index';
 
 /** Durées des clips peints (tools/chars/corbeau.ts), en secondes ; et les coups d'aile qu'on y entend. */
-const D: Record<string, number> = { land: 17 / 15, takeoff: 10 / 15, plane: 8 / 15, turn: 8 / 15, look: 12 / 14, stare: 3, pince: 15 / 14, drop: 14 / 11, croak: 9 / 13, fly: 8 / 14, land_manteau: 30 / 15, takeoff_manteau: 29 / 15, emporte_manteau: 29 / 15, prend_manteau: 36 / 15, tombe_manteau: 18 / 15, fly_manteau: 16 / 15 };
+const D: Record<string, number> = { land: 17 / 15, takeoff: 10 / 15, plane: 8 / 15, turn: 8 / 15, look: 12 / 14, stare: 3, pince: 20 / 14, drop: 14 / 11, croak: 9 / 13, fly: 8 / 14, land_manteau: 30 / 15, takeoff_manteau: 29 / 15, emporte_manteau: 29 / 15, prend_manteau: 36 / 15, tombe_manteau: 18 / 15, fly_manteau: 16 / 15 };
 const AILES: Record<string, readonly number[]> = { fly: [1 / 14], land: [4 / 15, 8 / 15], takeoff: [6 / 15], fly_manteau: [1 / 15, 9 / 15], land_manteau: [2 / 15, 8 / 15, 12 / 15], depose_manteau: [2 / 15, 8 / 15, 14 / 15], takeoff_manteau: [13 / 15, 21 / 15], emporte_manteau: [13 / 15, 21 / 15], prend_manteau: [13 / 15, 17 / 15, 20 / 15] };
 /** Le bec quand aucune image n'est chargée ; le bec au sol, devant ses pattes, quand il prend une petite chose. */
 const BEC: Vec3 = { x: 6, y: 1, z: 8 }, DEVANT = 6;
@@ -113,9 +113,9 @@ export class Crow {
     if (this.t > this.stay && calme) { this.partir(); return; }
     if (this.charge) { if (this.clip !== this.repos) this.montre(this.repos, 0); return; }
     if (stare) { const s: 1 | -1 = stare.x < this.x ? -1 : 1; if (s !== this.facing) this.tourner(s, () => {}); else if (this.clip !== 'idle') this.montre('idle', 0); return; }
-    // de temps en temps il tourne la tête et nous regarde, sans bouger, un peu trop longtemps
+    // de temps en temps il tourne la tête et nous regarde, sans bouger, un peu trop longtemps ; pas avec une chose au bec, elle lui passerait au travers du corps
     if (this.clip === 'stare') { if (this.phase >= D.stare!) { this.look = 0; this.montre('idle', 0); } return; }
-    if (this.clip !== 'idle') this.montre('idle', 0); if ((this.look += dt) > 1.6 && calme && w.rand.chance(dt * .6)) this.joue('look', () => this.montre('stare', 0));
+    if (this.clip !== 'idle') this.montre('idle', 0); if (!this.held && (this.look += dt) > 1.6 && calme && w.rand.chance(dt * .6)) this.joue('look', () => this.montre('stare', 0));
   }
   /** Le bec descend, se ferme dessus : à cet instant, et pas avant, la chose quitte le sol. */
   private saisir() {

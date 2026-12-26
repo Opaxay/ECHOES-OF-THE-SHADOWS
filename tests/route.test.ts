@@ -10,15 +10,14 @@ import { quietAudio } from '../src/world/quiet';
 import { Robot } from '../src/world/robot';
 
 function start(point = 'start', flags: Record<string, number> = { route_vu: 1 }, grace = 0) {
-  const log: string[] = [], saves: SaveData[] = [], gone: string[] = [], input = createInput(), w = createWorld({ audio: quietAudio(log), input, models: MODELS, onSave: d => { saves.push(structuredClone(d)); }, onGoto: (l, c) => { gone.push(`${l}:${c}`); } });
-  const niveau = route(); let defaits = 0; niveau.onFaded = () => { defaits++; };
-  w.enter(niveau, point, { bag: [], grace, flags, journal: [], playSeconds: 0 }); const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); } }); r.wait(.4);
+  const log: string[] = [], saves: SaveData[] = [], gone: string[] = [], input = createInput(), w = createWorld({ audio: quietAudio(log), input, models: MODELS, onSave: d => { saves.push(structuredClone(d)); }, onGoto: (l, c) => { gone.push(`${l}:${c}`); }, neuf: () => route() });
+  w.enter(route(), point, { bag: [], grace, flags, journal: [], playSeconds: 0 }); const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); } }); r.wait(.4);
   /** va d'ombre en ombre, en coordonnées du pli, et se repose à chacune */
   const par = (id: PliId, pts: readonly (readonly [number, number])[], repos = 1.7) => { const p = pli(id); for (const [x, y] of pts) { r.walkTo(p.x + x, p.y + y, { near: 3, seconds: 12 }); if (repos) r.wait(repos); } };
   const geste = (a: 'raise' | 'veil' | 'bell', s = .9) => { r.press(a, true); r.wait(a === 'bell' ? .05 : s); r.press(a, false); r.wait(.1); };
   /** monte passer la crête */
   const monte = (id: PliId) => { const p = pli(id), x = p.x + p.passe; r.walkTo(x, crete(p, x) + 16, { near: 4, seconds: 12 }); input.injectMove({ x: 0, y: -1 }); const n = PLIS.findIndex(q => q.id === id) + 1, ok = r.until(() => gone.length > 0 || w.checkpointId === PLIS[n]?.id, 5); input.injectMove({ x: 0, y: 0 }); r.wait(2.2); return ok; };
-  return { w, r, log, saves, gone, input, par, geste, monte, defaits: () => defaits };
+  return { w, r, log, saves, gone, input, par, geste, monte, defaits: () => log.filter(l => l.includes('sun_wake')).length };
 }
 type Jeu = ReturnType<typeof start>;
 const suite = {
@@ -74,7 +73,7 @@ describe('la route', { timeout: 120_000 }, () => {
   it('dans le noir avant d’être près de lui : il vient dès qu’on l’est', () => {
     const j = start('champ'); j.r.press('veil', true); expect(j.r.until(() => j.w.player.frozen, 2)).toBe(false); j.r.walkTo(V.geant.x - 40, V.geant.y + 70, { near: 4, seconds: 14 }); expect(j.r.until(() => j.w.player.helmet, 12)).toBe(true); j.r.press('veil', false);
   });
-  it('lanterne posée, la touche prend la petite cloche à la ceinture, et la lui rend', () => {
+  it('lanterne posée, la touche lève la petite cloche, et la rend à son bras', () => {
     const j = aupres(), p = j.w.player, g = V.geant; j.r.putLantern(g.x - 50, g.y + 92); expect(p.anim).toBe(null); j.r.walkTo(g.x - 16, g.y + 26, { near: 3 });
     j.r.tap('lantern'); expect(p.anim).toBe('helm_prend'); j.r.wait(.7); expect([p.anim, p.facing]).toEqual(['helm_tient', 'n']); expect(p.frozen).toBe(false); expect(j.course(1).haut).toBeGreaterThan(1.8); j.r.wait(1.4); expect([p.anim, p.helmet, j.w.lantern.carried]).toEqual([null, false, false]);
     // un pas l'interrompt, et de nombreux appuis ne la laissent jamais sur sa tête
@@ -85,7 +84,13 @@ describe('la route', { timeout: 120_000 }, () => {
   it('en courant, le champ nu ne se traverse pas', () => {
     for (const dy of [0, .22, .4]) { const { r, par, input, defaits, w } = start('champ'); par('champ', [[118, 290], [262, 240]], 2.5); r.press('sprint', true); input.injectMove({ x: 1, y: dy }); r.wait(7); r.press('sprint', false); input.injectMove({ x: 0, y: 0 }); expect(defaits(), 'pente ' + dy).toBe(1); expect(w.player.pos.x - pli('champ').x).toBeLessThan(330); }
   });
-  it('resté au soleil, on revient à la dernière ombre', () => { const { w, r, par, defaits } = start(); par('start', [[190, 420]], 0); r.wait(6.5); expect(defaits()).toBe(1); expect(w.shade(w.player.pos)).toBeGreaterThan(.95); expect(w.player.frozen).toBe(false); });
+  it('resté au soleil, on recommence le pli où l’on est, et lui seul', () => {
+    const j = start(), { w, r } = j; expect(suite.start(j)).toBe(true); expect(w.checkpointId).toBe('faille'); j.par('faille', [[276, 300], [362, 300]]); j.geste('raise'); r.wait(4.6); expect(w.beliefs.corridor(pli('faille').x + 358, 232)).not.toBe(null);
+    // le nu le plus proche, sans une ombre à portée de botte
+    const p = { ...w.player.pos }, tour = (c: { x: number; y: number }, d: number) => [0, 1, 2, 3, 4, 5, 6, 7].map(k => ({ x: c.x + d * Math.cos(k * Math.PI / 4), y: c.y + d * Math.sin(k * Math.PI / 4) })), nu = [30, 45, 60, 80, 100].flatMap(d => tour(p, d)).find(q => [q, ...tour(q, 12), ...tour(q, 20)].every(c => w.shade(c) < .05))!; expect(nu).toBeDefined(); r.walkTo(nu.x, nu.y, { near: 6, seconds: 3 }); r.until(() => j.defaits() > 0, 8); r.wait(2); expect(j.defaits()).toBe(1);
+    const at = ROUTE.spawn.faille!; expect(Math.hypot(w.player.pos.x - at.x, w.player.pos.y - at.y)).toBeLessThan(2); expect([w.checkpointId, w.player.frozen]).toEqual(['faille', false]); expect(w.shade(w.player.pos)).toBeGreaterThan(.95); expect(w.beliefs.corridor(pli('faille').x + 358, 232)).toBe(null);
+    expect(suite.faille(j)).toBe(true); expect(w.checkpointId).toBe('arbre');
+  });
   it('tous les rythmes d’appui', () => {
     for (const n of [1, 3, 7]) { const { w, r, par } = start('faille'); par('faille', [[276, 300], [362, 300]]); for (let i = 0; i < n; i++) { r.press('raise', true); r.wait(n > 3 ? .42 : .6); r.press('raise', false); r.wait(.1); } r.wait(4.4); expect(w.beliefs.corridor(pli('faille').x + 358, 232), n + ' appuis').not.toBe(null); }
     for (const n of [1, 6]) { const { w, r } = start('portes'); r.walkTo(V.portes[1].x, V.portes[1].y + 14, { near: 2 }); for (let i = 0; i < n; i++) r.tap('use'); r.wait(3); expect(w.player.frozen).toBe(false); expect(w.player.anim).toBe(null); }

@@ -93,6 +93,8 @@ export interface Light {
   intensity: number;       // 0 = éteinte
   flicker: number;         // 0..1
   castsShadow: boolean;
+  /** elle vient de trop loin pour qu'on en voie la source : elle éclaire, mais rien ne brille à l'endroit où on la pose, ni dans l'air, ni dans l'eau, ni sur le bronze. Seulement pour une lumière sans ombres */
+  lointaine?: boolean;
 }
 /** Occulteurs analytiques du décor (piliers, blocs), en plus des voxels. Bas (z1 <= 24), ils servent aussi de table : on peut poser un objet dessus, sauf `noSupport`. */
 export type Occluder =
@@ -163,8 +165,6 @@ export interface RoomDef {
   frames?: FrameZone[];
   /** dans une nuit sans lampe, ses couleurs à lui sont multipliées d'autant, et sa trame derrière un drap est plus serrée (défaut 1) ; le lieu peut l'écrire à chaque update : voir src/levels/nuit.ts */
   clarte?: number;
-  /** tant qu'il n'a pas de lanterne, la petite cloche pend dans son dos même quand la touche ne la met pas (`hasHelmet` faux) */
-  ceinture?: boolean;
   /** x du milieu du sac ouvert, px à l'image (défaut 240) : là où il ne couvre rien de ce que le lieu montre au bord bas */
   sac?: number;
 }
@@ -250,7 +250,7 @@ export interface Tenu { readonly w: number; readonly h: number; readonly bits: U
 export interface Quittee { readonly x: number; readonly z: number; readonly w: number; readonly h: number; readonly bits: Uint8Array; tete: number; pieds: number }
 
 // ───────────────────────── CE QUE LE RENDU REÇOIT CHAQUE IMAGE ─────────────────────────
-export interface DrawSprite { frame: Frame; x: number; y: number; z?: number; flipX?: boolean; tint?: RGB; alpha?: number; /** uid de l'objet (Scene.objects) dont cette image EST le corps, montré ailleurs ou en trame : il ne se fait pas d'ombre à lui-même */ corps?: number; /** rang d'une couche de lointain (RoomArt.layers) : l'image y est collée telle quelle, sans lumière, et avance avec elle ; x, y en px de cette couche */ loin?: number; /** caché par un pilier ou un drap, il se devine en trame au travers ; un nombre : la densité de cette trame, 0..1 (défaut .5) */ through?: boolean | number; /** drap tendu qu'on peut déplacer : sa matière est du tissu, les ombres s'y lisent comme sur un drap peint ; poser l'écran du même endroit avec World.setScreen */ cloth?: boolean; /** morceau du décor qui bouge (battant, volet) : éclairé comme le mur, et là où sa matière dit « écran » les ombres s'y lisent */ mur?: boolean; /** le son ne le dessine pas : sous la cloche, un vide à sa place (le héros) */ mute?: boolean; /** 0..1 : le plein soleil le mange. Il perd ses couleurs, se creuse jusqu'à son contour, et à 1 il n'en reste presque rien */ pale?: number }
+export interface DrawSprite { frame: Frame; x: number; y: number; z?: number; flipX?: boolean; tint?: RGB; alpha?: number; /** uid de l'objet (Scene.objects) dont cette image EST le corps, montré ailleurs ou en trame : il ne se fait pas d'ombre à lui-même */ corps?: number; /** rang d'une couche de lointain (RoomArt.layers) : l'image y est collée telle quelle, sans lumière, et avance avec elle ; x, y en px de cette couche */ loin?: number; /** caché par un pilier ou un drap, il se devine en trame au travers ; un nombre : la densité de cette trame, 0..1 (défaut .5) */ through?: boolean | number; /** drap tendu qu'on peut déplacer : sa matière est du tissu, les ombres s'y lisent comme sur un drap peint ; poser l'écran du même endroit avec World.setScreen */ cloth?: boolean; /** morceau du décor qui bouge (battant, volet) : éclairé comme le mur, et là où sa matière dit « écran » les ombres s'y lisent */ mur?: boolean; /** le son ne le dessine pas : sous la cloche, un vide à sa place (le héros) */ mute?: boolean; /** y du monde : aucun de ses pixels ne passe derrière ce plan (il recouvre pour de bon ce qui s'y tient) ; négatif : il recule de tant, sans changer de place ni de lumière */ devant?: number; /** 0..1 : le plein soleil le mange. Il perd ses couleurs, se creuse jusqu'à son contour, et à 1 il n'en reste presque rien */ pale?: number }
 export interface Particle { x: number; y: number; z: number; size: number; color: RGB; alpha: number; glow: number }
 /** Un bruit qui dessine. `pos` : d'où il part (jamais dans un mur). `r` : chemin fait par le front en px, sans plafond (r / age = sa vitesse). `power` 0..1. Rien au-delà de `reach` px. Voir src/world/son.ts, qui les fabrique. */
 export interface SoundWave { pos: Vec3; r: number; power: number; age: number; reach: number }
@@ -289,7 +289,8 @@ export interface Scene {
   sonar?: Sonar;
   /** l'ombre du héros : voir docs/SPOILERS.md. strength : ~0..0.2 naissante, .5 à .9 elle devient franche, noire jusqu'au bout, ses cornes ou ses ailes grandes ouvertes ; nature -1 (cornes) .. +1 (ailes). `crew` : ceux qui voyagent dedans, au soleil ; un par entrée, sa taille (1 = adulte), 8 au maximum */
   heroShadow: { pos: Vec2; strength: number; nature: number; crew?: readonly number[] };
-  post: { fade: number; fadeColor: RGB; shake: number; jolt?: number; flash: number; vignette: number; snuff: number; echoWave: number; desat: number };
+  /** 0..1, absents = 0. `peur` : tout passe au gris, seul ce qui est rouge le reste, les bords se ferment ; `battement` : ils se serrent un instant ; `brule` : un silence si fort que l'image sature */
+  post: { fade: number; fadeColor: RGB; shake: number; jolt?: number; flash: number; vignette: number; snuff: number; echoWave: number; desat: number; peur?: number; battement?: number; brule?: number };
 }
 
 export interface Renderer {
@@ -354,7 +355,9 @@ export type SfxId =
   | 'dog_whine' | 'dog_bark' | 'dog_happy' | 'dog_growl'
   | 'child_laugh' | 'child_cough' | /** tout bas, seul : 1 deux hoquets et une plainte, 2 l'air qui sort en tremblant, 3 il se retient */ 'child_sob' | 'child_call' | 'knock' | 'mother_voice' | 'mother_sob' | 'mother_scream' | 'mother_breath' | 'mother_hum'
   | 'dying_murmur' | 'dying_terror' | 'dying_relief'
-  | 'watcher_step' | 'watcher_toll' | 'watcher_alert' | 'watcher_slam' | /** il t'a vu, il court : dans la tête du joueur, sans position */ 'repere'
+  | 'watcher_step' | 'watcher_toll' | 'watcher_alert' | 'watcher_slam'
+  // la cloche tombe sur quelqu'un : une seule prise, sans métal. `delay` : le vide qu'elle fait avant de frapper, s
+  | 'capture_ecrase'
   | 'crow' | 'crow_wings' | 'splash' | 'drip' | 'wheel' | 'chain' | 'gate' | 'shutter' | 'door_open' | 'brazier_light' | 'brazier_out'
   | 'choice_low' | 'ui_move' | 'ui_ok' | 'ui_back' | 'title_hit'
   // gestes du héros : lever et baisser la lanterne, sac, carnet, main posée sur une chose, prise d'un barreau, genou, relevé, réception, objet refusé ou lâché
@@ -395,12 +398,14 @@ export type SfxId =
   // quelqu'un pèse de tout son poids contre une vieille porte, entendu de l'autre côté : 1 la plus forte .. 3 la plus faible
   | 'door_push'
   // la masse et ceux qui la tirent d'un pas : les chaînes, son départ, son arrêt, ce qui la retient, leurs pieds, leur souffle quand c'est fini
+  // celui qui nous cherche, quand la peur couvre tout le reste : ce qui bat dans sa poitrine de bronze, et son souffle. Toujours situés sur lui, jamais sur le héros
+  | 'coeur_bronze' | 'souffle_bronze'
   | 'chaines_tendues' | 'masse_glisse' | 'masse_arrete' | 'masse_retenue' | 'foule_pas' | 'foule_souffle';
 /**
  * SILENCE VOULU : le monde se coupe pour faire ressentir. `depth` 1 = plus rien du tout. `fade` en s, 0 = coupure nette, queue de réverbération comprise.
  * `keep` : ce qui reste audible ; 'corps' = pas, manteau, anse de la lanterne, gestes des mains.
  */
-export interface Silence { depth: number; fade: number; keep?: readonly (SfxId | 'corps')[] }
+export interface Silence { depth: number; fade: number; keep?: readonly (SfxId | 'corps')[]; /** l'image sature avec lui, jusqu'au bout en tant de secondes, et revient net avec le son. À garder pour les rares silences qui comptent : un par épisode au plus */ brule?: number }
 /** Le silence tient tant que le héros est dans `rect` ; `back` = temps du retour des sons (s) ; `once` : ne sert qu'une fois par partie ; `after` : secondes à y rester d'abord, pour qu'un simple passage n'éteigne rien. */
 export interface SilenceZone extends Silence { id: string; rect: Rect; back: number; once?: boolean; after?: number }
 export interface SfxOpts { /** surface touchée : un objet posé ou lâché sonne aussi selon elle */ on?: FloorMat; x?: number; y?: number; gain?: number; rate?: number; delay?: number; /** prises permises (1..n), quand elles n'ont pas toutes la même humeur : mother_voice 1-2 tendre, 3-4 inquiète, 5-6 suppliante */ takes?: readonly number[]; /** tel quel, contre l'oreille : ni salle, ni souvenir, ni distance ; aucun silence voulu ne le retient */ dry?: boolean; /** `note` seulement, et posée quelque part : la boussole. Une seconde voix à `beat` Hz de la première ; 0 = à l'unisson */ beat?: number; /** objet manipulé : item_take, item_put, item_rotate, item_flip sonnent selon sa matière */ of?: ItemId | PropId }
@@ -424,6 +429,8 @@ export interface AudioEngine {
   hush?(s: Silence | null, back?: number): void;
   /** 0 = présent, 1 = souvenir : étouffe et désaccorde le présent */
   echo(v: number): void;
+  /** la peur, 0..1 : le monde s'étouffe comme sous l'eau et s'éloigne ; ce qui vient du veilleur reste plus près, son coeur et son souffle passent devant. Appelé seulement quand elle change */
+  peur?(k: number): void;
   /** la petite cloche sur la tête : 0 tête nue, 1 dessous. Appelé seulement quand il change ; de l'un à l'autre en 0,35 s */
   helm?(k: number): void;
   sfx(id: SfxId, o?: SfxOpts): void;
@@ -451,4 +458,8 @@ export interface ShapeMatch { score: number; scale: number; x: number; z: number
 // ───────────────────────── NIVEAUX ─────────────────────────
 export interface SaveData { version: 1; level: string; checkpoint: string; bag: ItemId[]; grace: number; flags: Record<string, number>; journal: string[]; playSeconds: number;
   /** petits enregistrements de la partie, relus bien plus tard : suites de nombres, une par nom. Voir src/world/traces.ts */
-  traces?: Record<string, number[]> }
+  traces?: Record<string, number[]>;
+  /** la salle où l'on est, telle qu'on y est entré : la mort y ramène (src/world/reprise.ts). Absente des vieilles parties */
+  salle?: Salle }
+/** Ce qu'on avait en entrant dans une salle, et par où. `morts` : combien de fois on y est mort depuis. */
+export interface Salle extends Pick<SaveData, 'level' | 'checkpoint' | 'bag' | 'grace' | 'flags' | 'journal' | 'traces'> { helmet?: boolean; morts: number }

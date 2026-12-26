@@ -1,8 +1,8 @@
 /** ASSEMBLAGE : chargement, titre, jeu, pause, erreurs. Tout le jeu vit dans World ; ici on ne fait que brancher. */
-import { DT, type AudioEngine, type ItemId, type SaveData, type Vec2 } from './core/types';
+import { DT, type AudioEngine, type ItemId, type SaveData, type Scene, type Vec2 } from './core/types';
 import type { Level, LevelId } from './levels/api';
 import { CACHES } from './levels/episodes';
-import { EPISODES, episodeOf, LEVELS, loadLevel, opened, type Episode } from './levels/registry';
+import { EPISODES, episodeOf, LEVELS, loadLevel, neuf, opened, type Episode } from './levels/registry';
 import { lateChars, loadChars } from './art/chars';
 import { MODELS } from './art/models/index';
 import { createInput } from './input/input';
@@ -35,7 +35,7 @@ class Game {
   readonly input = createInput(); readonly renderer = createRenderer(); audio!: AudioEngine; ui!: UI; world!: GameWorld;
   private acc = 0; private last = 0; private idle = 0; private dark = false;
   /** épisode qui suit le carton de fin */
-  private next: Episode | null = null;
+  private next: Episode | null = null; /** ce qu'il emporte s'il commence une partie, au lieu de la progression en cours */ private neuf: Progress | null = null;
   /** départ d'un chapitre ouvert depuis le titre : l'enregistrer effacerait la partie en cours pour rien */
   private visit: Episode | null = null;
 
@@ -44,7 +44,7 @@ class Game {
     await this.renderer.init(canvas); this.renderer.registerModels(Object.values(MODELS)); prepareShapes();
     this.ui = createUI({ canvas: overlay, input: this.input, audio, chars }); this.input.attach(overlay, this.ui.toView);
     this.world = createWorld({ audio, input: this.input, models: MODELS, chars,
-      onGoto: (l, c) => { void this.open(l, c); }, onPrepare: (l, c) => { this.prepare(l, c); }, ready: l => this.take(l), onSave: d => { this.save(d); }, onHint: (id, at) => { if (!this.ui.blocking) this.ui.showHint(id, at); }, onDid: id => { this.ui.hints = [...this.ui.hints, id]; }, onEnd: (next, soleil) => { this.end(next, soleil); }, onFull: () => { this.ui.showBag(true); }, onShed: gone => { this.ui.shed(gone); }, onRegistre: s => this.ui.openRegistre(s), onFeuille: () => this.ui.openFeuille(), onCredits: t => { this.ui.openCredits(t); } });
+      onGoto: (l, c) => { void this.open(l, c); }, onPrepare: (l, c) => { this.prepare(l, c); }, ready: l => this.take(l), neuf, onSave: d => { this.save(d); }, onHint: (id, at) => { if (!this.ui.blocking) this.ui.showHint(id, at); }, onDid: id => { this.ui.hints = [...this.ui.hints, id]; }, onEnd: (next, soleil) => { this.end(next, soleil); }, onFull: () => { this.ui.showBag(true); }, onShed: gone => { this.ui.shed(gone); }, onRegistre: s => this.ui.openRegistre(s), onFeuille: () => this.ui.openFeuille(), onCredits: t => { this.ui.openCredits(t); } });
     this.ui.onEscape = () => { if (this.phase !== 'play' || !this.world.inEcho) return false; this.world.leaveEcho(); return true; };
     this.ui.onOptions = () => { this.layout(); };
     addEventListener('resize', () => { this.layout(); });
@@ -67,8 +67,8 @@ class Game {
     this.ui.openTitle({ canContinue: d !== null, chapters: EPISODES.map((_, i) => i <= far), enRoute: EPISODES.map((_, i) => chapitre(i, 'ici') !== null) }); this.phase = 'title';
   }
   private async start(d: SaveData | null) {
-    if (!d) clearGame(); else d = this.entier(d); this.visit = null;
-    await this.open(d?.level ?? 'puits', d?.checkpoint ?? 'start', d ?? blank());
+    this.visit = null; if (d) { d = this.entier(d); await this.open(d.level, d.checkpoint, d); return; }
+    clearGame(); this.phase = 'load'; await lateChars(); this.next = EPISODES[0]!; this.neuf = blank(); this.derriere(this.next); this.ui.endCard({ episode: 0, next: true }); this.phase = 'play'; // le premier passage, puis le premier lieu
   }
   /** Une partie commencée au milieu du jeu, du temps où un chapitre s'ouvrait sur un livre vide, retrouve les pages d'avant. */
   private entier(d: SaveData): SaveData { const n = episodeOf(d.level); return n && !chapitre(n, 'depart') ? { ...d, journal: completer(n, d.journal) } : d; }
@@ -79,15 +79,19 @@ class Game {
   }
   private save(d: SaveData) {
     if (params.has('level') || (this.visit?.level === d.level && this.visit.checkpoint === d.checkpoint)) return;
-    this.visit = null; saveGame(d); const n = episodeOf(d.level), debut = EPISODES[n]!.level === d.level && EPISODES[n]!.checkpoint === d.checkpoint; reach(n); garder(n, debut ? 'depart' : 'ici', d);
+    this.visit = null; saveGame(d); const n = episodeOf(d.level), debut = EPISODES[n]!.level === d.level && EPISODES[n]!.checkpoint === d.checkpoint; reach(n);
+    // mort dans la première salle : l'épisode est à refaire, il n'en reste rien en route
+    if (debut) { const { salle, ...neuve } = d; garder(n, 'depart', neuve); if (salle?.morts) garder(n, 'ici', null); } else garder(n, 'ici', d);
   }
   /** Fin d'un épisode. Le début du suivant est enregistré tout de suite : fermer l'onglet devant le carton ne perd rien. */
   private end(next?: Episode, soleil?: Vec2) {
     this.next = next && opened(next.level) ? next : null; const n = this.next;
     garder(episodeOf(this.world.level.id), 'ici', null); // fini : le rouvrir, c'est le rejouer
-    if (n) { this.save({ version: 1, ...n, ...this.world.progress() }); loadLevel(n.level).then(l => this.renderer.loadRoom(l.room.art)).catch(() => { /* open() réessaiera, et le dira */ }); } // le décor se charge derrière le carton : le noir sera court
+    if (n) { this.save({ version: 1, ...n, ...this.world.progress() }); this.derriere(n); } this.world.quiet();
     this.ui.endCard({ episode: episodeOf(this.world.level.id) + 1, next: n !== null, soleil });
   }
+  /** Le décor du chapitre se charge pendant son passage : le noir sera court. */
+  private derriere(n: Episode) { loadLevel(n.level).then(l => this.renderer.loadRoom(l.room.art)).catch(() => { /* open() réessaiera, et le dira */ }); }
   /** Lieu chargé d'avance, où l'on passera sans noir. Un seul : la carte graphique garde deux salles, celle qu'on voit et celle-là. */
   private early: { id: LevelId; level: Level | null } | null = null; private loading: Promise<unknown> = Promise.resolve();
   private prepare(id: LevelId, checkpoint: string) {
@@ -121,20 +125,20 @@ class Game {
     const { input, ui, world } = this; input.update();
     if (this.phase === 'title') { const c = ui.updateTitle(DT); if (c === 'new') void this.start(null); else if (c === 'continue') void this.start(loadGame()); else if (c === 'quit') window.close(); else if (c) void this.chapter(c.chapter, c.enRoute); return; }
     if (this.phase !== 'play') return;
-    const c = ui.update(DT); if (c === 'title') { void this.title(); return; } if (c === 'next') { void this.open(this.next!.level, this.next!.checkpoint); return; }
+    const c = ui.update(DT); if (c === 'title') { void this.title(); return; } if (c === 'next') { const k = this.neuf; this.neuf = null; void this.open(this.next!.level, this.next!.checkpoint, k ?? undefined); return; }
     // un lieu ouvert directement (essais) laisse le titre ouvert derrière lui : il ne fige rien
     if (ui.blocking && ui.screen !== 'title') { world.forget(); return; }
     // Échap fait d'abord sortir d'un souvenir, puis range l'objet en main ; la pause vient à l'appui suivant
     const handy = (world.inEcho || world.hand.item !== null) && input.pressed('cancel'), lost = input.takeBlur();
     if ((input.pressed('pause') && !handy) || (lost && !this.manual)) { ui.openPause(); return; }
     if (input.pressed('journal') && !world.player.frozen && !world.inSnuff) { world.level.onBook?.(world); ui.openJournal(world.journal); return; }
-    world.step(); const parti = world.inSnuff || world.jour.active; if (parti !== this.dark) { this.dark = parti; if (this.dark) ui.settle(); } // rien ne se lit par-dessus une extinction, ni quand il se défait
+    const lieu = world.level; world.step(); const parti = world.inSnuff || world.jour.active; if ((parti && !this.dark) || (world.level !== lieu && world.revenu)) ui.settle(); this.dark = parti; // rien ne se lit par-dessus une extinction, ni quand il se défait ; et le sac d'avant la mort revient sans surgir
   }
   draw(alpha = 1) {
     const { ui, world } = this;
     if (this.phase === 'title') { const s = ui.titleScene(); if (s) this.renderer.render(s); ui.drawTitle(); return; }
-    if (this.phase !== 'play') return;
-    const s = world.scene(alpha), o = ui.options; if (o.reduceShake) s.post.shake = s.post.jolt = 0; if (o.reduceFlash) { s.post.flash = 0; for (const b of s.belief) b.eclat = 0; s.lights = s.lights.map(l => ({ ...l, flicker: l.flicker * .25 })); if (s.sonar) s.sonar.soft = true; }
+    if (this.phase !== 'play') return; if (ui.screen === 'end' && ui.couvre) { ui.drawHud(null); return; } // un passage : le monde d'avant est parti, celui d'après n'est pas là
+    const s = world.scene(alpha), o = ui.options; if (o.reduceShake) { s.post.shake = s.post.jolt = 0; calmer(s.post); } if (o.reduceFlash) { s.post.flash = 0; calmer(s.post); for (const b of s.belief) b.eclat = 0; s.lights = s.lights.map(l => ({ ...l, flicker: l.flicker * .25 })); if (s.sonar) s.sonar.soft = true; }
     if (!ui.couvre) this.renderer.render(s); ui.drawHud(world, s.cam);
   }
   private frame = (t: number) => {
@@ -149,6 +153,9 @@ class Game {
     } catch (e) { fail(e); }
   };
 }
+
+/** « Réduire les flashs », « réduire les secousses » : le bord de l'image ne bat presque plus, et un silence qui brûle ne fait que chauffer. Le gris de la peur, lui, ne clignote pas : il reste. */
+const calmer = (q: Scene['post']) => { q.battement = Math.min(q.battement ?? 0, .25); q.brule = Math.min(q.brule ?? 0, .35); };
 
 /** Curseur : un losange de braise dessiné à la taille des pixels du jeu. */
 function pointerCursor(k: number) {

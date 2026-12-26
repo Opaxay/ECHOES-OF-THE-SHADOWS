@@ -8,9 +8,10 @@ import type { FloorMat, ItemId, PropId, SfxId } from '../core/types';
  *  monde : situé dans le lieu, réverbéré, étouffé quand un souvenir passe
  *  passe : pareil, mais appartient au souvenir pendant un écho (il reste alors clair)
  *  devant : signe ou choc qui porte déjà son espace ; rien ne l'étouffe
+ *  contre : situé comme « monde », mais la peur le laisse passer devant tout le reste
  *  menu : interface, sec
  */
-export type Bus = 'monde' | 'passe' | 'devant' | 'menu';
+export type Bus = 'monde' | 'passe' | 'devant' | 'contre' | 'menu';
 export interface Mix {
   bus: Bus;
   /** dB */
@@ -25,6 +26,8 @@ export interface Mix {
   reach?: number;
   /** le reste s'efface : dB, tenue et retour en s */
   duck?: { db: number; hold: number; back: number };
+  /** 0..1 : à chaque coup, tout ce qui n'est pas lui se creuse un instant */
+  creuse?: number;
   /** 0..1 : l'impact fait trembler la musique et les fonds, et son grave passe à travers les murs */
   quake?: number;
   /** rang : 0 décor (cède sa place, ne sort pas s'il y a mieux à entendre), 1 gestes (d'office), 2 avant-plan (le décor s'incline devant lui) */
@@ -52,10 +55,12 @@ export const BANK: Record<SfxId, Mix> = {
   knock: m('passe', -2, { vary: .35, poly: 3, wet: .35, reach: 260, rank: 2 }),
   // loin, on le devine ; à vingt pas, on ne doit plus entendre que lui
   watcher_step: m('monde', -5, { vary: .3, poly: 2, wet: .25, reach: 130, quake: .3 }), watcher_toll: m('monde', -1, { vary: .15, poly: 1, wet: .6, reach: 420, rank: 2 }), watcher_alert: m('monde', 0, { vary: .3, poly: 1, wet: .45, reach: 420, rank: 2 }), watcher_slam: m('monde', -3, { vary: .3, poly: 1, wet: .1, reach: 420, quake: .85, rank: 2 }),
-  // dans la tête, pas dans la salle : ni place, ni hasard de hauteur (il est accordé contre la poursuite). Il fait le vide le temps du cri, puis la poursuite sort de dessous
-  repere: m('devant', 0, { poly: 1, rank: 2, duck: { db: -9, hold: .9, back: 1.4 } }),
+  // quelqu'un sous la cloche. Tel quel, sans hasard : il porte sa pièce et son plafond, et il est seul (voir `Voices.start`)
+  capture_ecrase: m('devant', 1.5, { poly: 1, rank: 2 }),
   crow: m('monde', -3, { vary: .5, poly: 1, wet: .7, reach: 420, rank: 2 }), crow_wings: m('monde', -7, { vary: .8, poly: 1, wet: .3, reach: 220 }),
   splash: m('monde', -2, { vary: .4, poly: 1, wet: .45, reach: 300 }), drip: m('monde', -8, { vary: 2.2, poly: 2, wet: .9 }),
+  // la peur (src/world/peur.ts) : le coeur de celui qui cherche, et son souffle
+  coeur_bronze: m('contre', 6.5, { poly: 2, reach: 320, rank: 1, creuse: .62 }), souffle_bronze: m('contre', 2, { vary: .5, poly: 1, reach: 260, rank: 1 }),
   wheel: m('passe', -3, { poly: 1, wet: .35, reach: 420, rank: 2 }), chain: m('passe', -3, { vary: .4, poly: 1, wet: .35, reach: 320, rank: 2 }), gate: m('passe', -3, { poly: 1, wet: .4, reach: 520, rank: 2 }), shutter: m('passe', -3, { vary: .3, poly: 1, wet: .3, reach: 300, rank: 2 }), door_open: m('passe', -3, { poly: 1, wet: .35, reach: 420, rank: 2 }),
   brazier_light: m('monde', -3, { vary: .5, poly: 2, wet: .3, reach: 220 }), brazier_out: m('monde', -2, { vary: .4, poly: 2, wet: .35, reach: 260 }),
   choice_low: m('devant', -5, { poly: 1, rank: 2, duck: { db: -4, hold: 1.5, back: 5 } }), title_hit: m('devant', 0, { poly: 1, rank: 2, duck: { db: -24, hold: 3.5, back: 5 } }),
@@ -104,6 +109,9 @@ export const BANK: Record<SfxId, Mix> = {
 /** Le corps du héros : ce que `keep: ['corps']` laisse entendre pendant un silence voulu. */
 export const BODY: ReadonlySet<string> = new Set<SfxId | ExtraId>(['step_stone', 'step_water', 'step_wood', 'step_cloth', 'step_dirt', 'step_shadow', 'cape', 'lantern_swing', 'lantern_raise', 'lantern_lower', 'lantern_take', 'lantern_put', 'lantern_veil',
   'touch', 'grip', 'kneel', 'rise', 'land', 'item_take', 'item_put', 'item_rotate', 'item_flip', 'item_refuse', 'item_drop', 'bag_open', 'bag_close', 'bag_full', 'helm_on', 'helm_off', 'sur_bois', 'sur_tissu', 'sur_terre', 'sur_eau', 'pas_mouille']);
+
+/** Ce qu'aucun silence voulu n'éteint, qu'il le nomme ou non : sa cloche est une touche, et une touche qui ne répond pas paraît cassée. */
+export const TOUJOURS: ReadonlySet<string> = new Set<SfxId>(['bell']);
 
 /** Sons semés par le moteur, sans identifiant de jeu. */
 export const EXTRA = {

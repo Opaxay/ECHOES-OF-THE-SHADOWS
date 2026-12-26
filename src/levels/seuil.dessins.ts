@@ -5,7 +5,7 @@ import { PIECES, PLAN, SEUIL } from './seuil.room';
 
 const toile = (w: number, h: number): Pixels => ({ w, h, data: new Uint8ClampedArray(w * h * 4) });
 /** Image dressée face à nous ; z = 0 en bas. */
-function image(w: number, h: number, peint: (x: number, z: number) => { c: RGB; e?: number } | null): Frame {
+export function image(w: number, h: number, peint: (x: number, z: number) => { c: RGB; e?: number } | null): Frame {
   const s: Surface = { albedo: toile(w, h), geo: toile(w, h), mat: toile(w, h) };
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const z = h - 1 - y, q = peint(x, z); if (!q) continue; const i = (y * w + x) * 4;
@@ -24,8 +24,6 @@ export const BOL_OMBRE = souvenir(9, 3, (x, z) => Math.abs(x - 4) <= (z ? 4 : 2)
 /** Sa petite lampe à huile, posée : le corps est une ombre, la flamme non. */
 const LAMPE = ['.....i.....', '....iff....', '....fbf....', '....fbf....', '.....f.....', '....ooo....', '..ooxxxoo..', '..oxxxxxo..', '..ooxxxoo..', '....oxo....', '..ooxxxoo..', '..oxxxxxo..'];
 export const LAMPE_OMBRE = image(11, 12, (x, z) => ({ x: { c: [8, 6, 20] }, o: { c: [232, 206, 150], e: .3 }, i: { c: [236, 140, 58], e: 1 }, f: { c: [255, 196, 96], e: 1 }, b: { c: [255, 246, 208], e: 1 } } as Record<string, { c: RGB; e?: number }>)[LAMPE[11 - z]![x]!] ?? null);
-/** Le jour d'une lampe à travers un losange de volet. */
-export const LOSANGE = image(9, 9, (x, z) => { const u = Math.abs(x - 4) + Math.abs(z - 4); return u <= 4 ? { c: u > 3 ? [226, 140, 62] : [255, 198, 104], e: 1 } : null; });
 
 // ───── pièces mobiles du décor ─────
 type NomPiece = keyof typeof PIECES;

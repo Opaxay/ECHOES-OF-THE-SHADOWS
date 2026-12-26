@@ -1,5 +1,5 @@
 /**
- * LA PETITE CLOCHE, À LA CEINTURE. Lanterne posée et hors de portée, la touche de la lanterne ne prend plus rien : la main trouve la cloche. Il la lève jusqu'à son visage, regarde ceux qui en portent une, hésite, et la rend à sa ceinture.
+ * LA PETITE CLOCHE, À SON BRAS. Lanterne posée et hors de portée, la touche de la lanterne ne prend plus rien : la main trouve la cloche. Il la lève jusqu'à son visage, regarde ceux qui en portent une, hésite, et la rend à sa ceinture.
  * Une seule écriture pour `route` et `attelage`. Elle ne change rien au lieu ; dans `fenetre`, la même touche va au bout du geste (world/casque.ts).
  *   init :   cloche = new Clochette(w, () => positions de ceux qui en portent une, () => vrai quand ce n'est pas le moment, () => ce que le lieu en fait)
  *   update : cloche.update(dt), à chaque pas, même quand ce n'est pas le moment
@@ -15,15 +15,17 @@ const VUE = 340;
 /** Il n'y a pas de dessin à part : ce sont les images du héros qui la met et qui l'ôte, dans un autre ordre. [geste, image, combien de fois] */
 const CLIPS = {
   helm_prend: [['on', 0, 2], ['on', 1, 2], ['off', 4, 1]], helm_tient: [['off', 4, 1]],
-  helm_range: [['on', 2, 5], ['off', 4, 3], ['off', 5, 2], ['off', 6, 2]],
+  helm_range: [['on', 2, 5], ['off', 4, 3], ['off', 5, 2], ['off', 6, 1], ['off', 7, 1]],
 } as const satisfies Record<string, readonly (readonly ['on' | 'off', number, number])[]>;
 function apprendre(w: World) {
-  const h = (w as unknown as { chars?: { hero: CharSet } | null }).chars?.hero; if (!h?.helm_on_s || h.helm_prend_s) return; // essais : sans images
-  for (const [nom, suite] of Object.entries(CLIPS)) for (const d of ['n', 's', 'e', 'w']) h[`${nom}_${d}`] = { fps: 12, loop: false, frames: suite.flatMap(([g, i, n]) => Array.from({ length: n }, () => h[`helm_${g}_${d}`]!.frames[i]!)) };
+  const h = (w as unknown as { chars?: { hero: CharSet } | null }).chars?.hero; if (!h?.helm_on_s || h.helm_prend_s || h.helm_prend_b_s) return; // essais : sans images
+  // elle part de sa main droite et y revient : ce geste-là a une image de plus au début, celle où elle pend encore
+  const b = h.helm_on_b_s ? '_b' : '', de = { on: b ? 1 : 0, off: 0 };
+  for (const [nom, suite] of Object.entries(CLIPS)) for (const d of ['n', 's', 'e', 'w']) h[`${nom}${b}_${d}`] = { fps: 12, loop: false, frames: suite.flatMap(([g, i, n]) => Array.from({ length: n }, () => h[`helm_${g}${b}_${d}`]!.frames[i + de[g]]!)) };
 }
 
 export class Clochette {
-  /** où en est le geste, s ; négatif : la cloche est à sa ceinture */ private t = -1;
+  /** où en est le geste, s ; négatif : la cloche pend au bout de son bras */ private t = -1;
   private vide = false; private cote: 'e' | 'w' = 'e'; private eux: Vec2 | null = null;
   constructor(private w: World, private porteurs: () => readonly Vec2[], private pasMaintenant: () => boolean = () => false, private montre?: () => void) { apprendre(w); w.player.hasHelmet = true; w.player.helmet = false; }
   get leve() { return this.t >= 0; }
@@ -31,7 +33,7 @@ export class Clochette {
   update(dt: number) {
     const { w } = this, p = w.player, vide = !p.hasLantern && !w.lantern.carried, presse = w.input.pressed('lantern') && vide && this.vide; this.vide = vide; // le même appui vient de la poser, ou de la reprendre
     if (this.t < 0) { if (presse && !p.frozen && !p.helmet && !p.anim && !w.inEcho && !this.pasMaintenant()) this.prendre(); return; }
-    // rien ne le retient : un pas, un autre geste, et elle retourne à sa ceinture
+    // rien ne le retient : un pas, un autre geste, et elle retourne à son bras
     const m = w.input.move; if (!vide || p.frozen || p.helmet || this.pasMaintenant() || !p.anim?.startsWith('helm_') || Math.hypot(m.x, m.y) > .2 || (['use', 'bell', 'raise', 'veil'] as const).some(a => w.input.pressed(a))) return this.lacher();
     const t = this.t, u = this.t += dt, passe = (s: number) => t < s && u >= s;
     if (passe(MONTE)) { p.anim = 'helm_tient'; if (this.eux) { const dx = this.eux.x - p.pos.x, dy = this.eux.y - p.pos.y; if (Math.abs(dy) > Math.abs(dx)) p.facing = dy < 0 ? 'n' : 's'; this.montre?.(); } }

@@ -17,7 +17,7 @@ export const PLAN = {
   canal: { x0: 340, x1: 704, y0: 186, y1: 222 },
   /** le grand drap, d'un mât à la maison de gauche */
   drap: { y: 176, x0: 376, x1: 604, z0: 3, z1: 114 },
-  mat: { x: 611, y: 177, z: 124 },
+  mat: { x: 628, y: 177, z: 115 },
   /** aile ouest : la ruelle la longe ; un porche profond où un géant n'entre pas */
   ouest: { y: 248, x1: 340, z: 150, porche: { x0: 138, x1: 186, z: 66, fond: 26 } },
   /** la loge en saillie : on y voit quelqu'un de profil, tourné vers le drap */
@@ -85,6 +85,8 @@ export const COUR: RoomDef = {
     [{ x: 0, y: 0 }, { x: 0, y: P.ouest.y }, { x: po.x0, y: P.ouest.y }, { x: po.x0, y: P.ouest.y - po.fond }, { x: po.x1, y: P.ouest.y - po.fond }, { x: po.x1, y: P.ouest.y }, { x: P.ouest.x1, y: P.ouest.y }, { x: P.ouest.x1, y: 0 }],
     quad(P.est.x0, P.nord + 40, P.w, P.est.y), quad(P.ouest.x1, 0, P.breche.x0, P.nord + 2), quad(P.breche.x0, 0, P.breche.x1, P.nord + 6),
     [{ x: P.breche.x1, y: 0 }, { x: P.breche.x1, y: P.nord + 2 }, { x: P.voute.x0, y: P.nord + 2 }, { x: P.voute.x0, y: P.nord - 14 }, { x: P.voute.x1, y: P.nord - 14 }, { x: P.voute.x1, y: P.nord + 2 }, { x: P.w, y: P.nord + 2 }, { x: P.w, y: 0 }],
+    // sous la loge on ne tient pas debout : son rebord lui mangeait la tête. On passe devant
+    quad(P.loge.x0 - 8, P.ouest.y, P.loge.x1 + 8, P.loge.y - 5),
     quad(P.est.x0 - 4, P.nord, P.w, P.canal.y1), quad(0, P.sud, P.w, P.h), quad(-20, 0, 6, P.h), quad(P.w - 6, 0, P.w + 20, P.h),
     quad(P.pierre.x0, P.pierre.y0, P.pierre.x1, P.pierre.y1), quad(P.treuil.x - 9, P.treuil.y - 5, P.treuil.x + 9, P.treuil.y + 4),
   ],

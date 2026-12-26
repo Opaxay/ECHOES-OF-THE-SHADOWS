@@ -67,9 +67,9 @@ describe('ce qu\'une flamme fait, celle-ci le fait', () => {
   it('un veilleur la vise et l\'éteint', () => {
     const { world: w, robot: r } = play({ init: q => { q.lamps.push(ramp({ pos: { x: 236, y: 200, z: 0 } })); q.watchers.push(watcher({ pos: { x: 236, y: 262 }, path: [{ x: 236, y: 262 }] })); } }); r.press('veil', true); r.until(() => !w.lamps[0]!.lit, 14); r.press('veil', false); r.wait(.5); expect(w.lamps[0]!.lit).toBe(false); expect(light(w)).toBeUndefined();
   });
-  it('capturé, il la retrouve à la main, allumée', () => {
+  it('capturé, tout est revenu à sa place : la lampe au sol, la lanterne à la main, allumées', () => {
     const { world: w, robot: r } = play({ init: q => { q.lamps.push(ramp()); } }); r.putLantern(230, 230); r.takeLamp('a'); w.watchers.push(watcher({ pos: { x: w.player.pos.x + 60, y: w.player.pos.y }, path: [{ x: w.player.pos.x + 60, y: w.player.pos.y }] })); expect(r.until(() => w.inSnuff, 14)).toBe(true); w.watchers.length = 0; r.until(() => !w.inSnuff, 14); r.wait(.5);
-    expect(w.lampes.held?.state.lit).toBe(true); expect(w.lampes.held!.power).toBeGreaterThan(.5); expect(w.player.hasLantern).toBe(false);
+    expect(w.lampes.held).toBeNull(); expect(w.lampes.get('a')!.state).toMatchObject({ lit: true, carried: false, pos: { x: 160, y: 190, z: 0 } }); expect(w.player.hasLantern).toBe(true); expect(w.lamp.power).toBeGreaterThan(.5);
   });
 });
 

@@ -79,3 +79,11 @@ describe('le menu et la souris', () => {
   it('un mouvement se voit à l\'image suivante, du premier au dernier instant', async () => { const j = lancer({ permis: true }); j.ouvrir(); await j.menu(); for (let n = 0; n < 40; n++) { const i = n * 7 % 5; j.souris(70 + n % 3, Y(i)); await j.pas(); expect(Math.abs(j.ligne()! - Y(i)), `${n}`).toBeLessThan(6); } });
   it('au clavier, une souris oubliée sur une ligne ne reprend pas la main', async () => { const j = lancer({ permis: true }); j.ouvrir(); await j.menu(); j.souris(80, Y(4)); await j.pas(); for (let i = 0; i < 3; i++) await j.touche('ArrowDown'); expect(Math.abs(j.ligne()! - Y(2))).toBeLessThan(6); await j.touche('Enter'); await j.pas(.5); await j.touche('Escape'); await j.pas(.6); expect(Math.abs(j.ligne()! - Y(2))).toBeLessThan(6); });
 });
+
+describe('le générique de fin', { timeout: 60_000 }, () => {
+  it('aucune touche, aucun clic ne le passe ni ne l\'abrège', async () => {
+    const j = lancer({ permis: true }), duree = (geste: (i: number) => void) => { j.ui.openCredits({}); for (let i = 0; i < 60 * 300; i++) { geste(i); j.input.update(); if (j.ui.update(DT) === 'title') return i; } return -1; };
+    const TOUT = ['cancel', 'pause', 'confirm', 'use', 'bell'] as Action[], seul = duree(() => { /* on regarde */ }); expect(seul).toBeGreaterThan(60 * 60);
+    const presse = duree(i => { for (const a of TOUT) j.input.inject(a, i % 40 > 30); }); await j.touche('Escape'); expect(Math.abs(presse - seul)).toBeLessThan(90);
+  });
+});

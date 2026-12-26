@@ -11,12 +11,12 @@ describe('veilleurs', () => {
     const { world: w, robot: r, log } = play({ room: hall, init: q => { q.player.pos = { x: 400, y: 200 }; q.watchers.push(watcher({ pos: { x: 500, y: 200 }, path: [{ x: 500, y: 200 }] })); } }); const v = w.watchers[0]!, states: string[] = [];
     for (let i = 0; i < 900 && !w.inSnuff; i++) { if (states[states.length - 1] !== v.state) states.push(v.state); r.step(); } expect(states.slice(0, 2)).toEqual(['ronde', 'ecoute']); expect(states).toContain('charge'); expect(w.inSnuff).toBe(true); expect(log).toContain('watcher_alert');
   });
-  it('repéré : un seul cri, les couleurs s\'en vont tant qu\'il court, et reviennent quand il lâche', () => {
-    const { world: w, robot: r, log, input } = play({ room: { ...hall, art: { ...hall.art, w: 2600 } }, init: q => { q.player.pos = { x: 300, y: 200 }; q.watchers.push(watcher({ pos: { x: 215, y: 200 }, path: [{ x: 215, y: 200 }], speed: 30 })); } }), v = w.watchers[0]!, gris = () => { const s = w.scene(1).post; return s.desat; };
-    r.step(2); expect(gris()).toBeLessThan(.05); expect(log).not.toContain('repere');
+  it('repéré : aucun cri, les couleurs s\'en vont tant qu\'il court, et reviennent quand il lâche', () => {
+    const { world: w, robot: r, log, input } = play({ room: { ...hall, art: { ...hall.art, w: 2600 } }, init: q => { q.player.pos = { x: 300, y: 200 }; q.watchers.push(watcher({ pos: { x: 215, y: 200 }, path: [{ x: 215, y: 200 }], speed: 30 })); } }), v = w.watchers[0]!, gris = () => w.scene(1).post.peur ?? 0;
+    r.step(2); expect(gris()).toBeLessThan(.05); log.length = 0;
     r.press('sprint', true); input.injectMove({ x: 1, y: 0 }); for (let i = 0; i < 300; i++) { w.hero.breath = 1; r.step(); }
-    expect(w.watcherAI.chasse).toBe(true); expect(log.filter(x => x === 'repere')).toHaveLength(1); expect(gris()).toBeGreaterThan(.5); expect(gris()).toBeLessThan(.75); expect(w.watcherAI.tension).toBeGreaterThan(.8);
-    input.injectMove({ x: 0, y: 0 }); r.press('sprint', false); r.press('veil', true); expect(r.until(() => v.state === 'retour', 20)).toBe(true); r.step(400); expect(gris()).toBeLessThan(.05); expect(w.inSnuff).toBe(false);
+    expect(w.watcherAI.chasse).toBe(true); expect(log.filter(x => !/^(step_|watcher_(alert|step|toll)|(coeur|souffle)_bronze|cape|lantern_swing|music:)/.test(x))).toEqual([]); expect(gris()).toBeGreaterThan(.95); expect(w.watcherAI.tension).toBeGreaterThan(.8);
+    input.injectMove({ x: 0, y: 0 }); r.press('sprint', false); r.press('veil', true); expect(r.until(() => v.state === 'retour', 20)).toBe(true); r.step(400); expect(gris()).toBeLessThan(.3); /* il rentre, et passe encore près de nous */ expect(w.inSnuff).toBe(false);
   });
   it('lanterne voilée et immobile : il passe à deux pas sans trouver', () => {
     const { world: w, robot: r } = play({ room: hall, init: q => { q.player.pos = { x: 400, y: 200 }; q.watchers.push(watcher({ pos: { x: 520, y: 180 }, path: [{ x: 280, y: 180 }, { x: 520, y: 180 }] })); } }); r.press('veil', true); r.step(1500); expect(w.inSnuff).toBe(false); expect(w.watchers[0]!.state).toBe('ronde');
@@ -47,11 +47,11 @@ describe('veilleurs', () => {
 });
 
 describe('extinction', () => {
-  it('trois secondes et demie, réveil plus tôt, lanterne rallumée, l\'énigme garde son état', () => {
-    const { world: w, robot: r, log } = play({ room: hall, init: q => { q.player.pos = { x: 100, y: 200 }; q.addObject('chaise', { x: 480, y: 220, z: 0 }, 3); } }); r.walkTo(200, 200); r.wait(8); r.walkTo(420, 200); const at = { ...w.player.pos }, t = w.tick; w.snuff(); r.step(60); expect(w.lantern.lit).toBe(false); expect(r.until(() => !w.inSnuff, 8)).toBe(true); const s = (w.tick - t) / 60; expect(s).toBeGreaterThan(2.8); expect(s).toBeLessThan(5);
-    expect(dist(w.player.pos, at)).toBeGreaterThan(80); expect(w.lantern.lit).toBe(true); expect(w.player.frozen).toBe(false); expect(w.objects[0]).toMatchObject({ model: 'chaise', yaw: 3 }); expect(w.post.snuff).toBe(0); expect(log).toEqual(expect.arrayContaining(['lantern_snuff', 'watcher_slam', 'watcher_toll', 'music:silence']));
+  it('quatre secondes, réveil à l\'entrée de la salle, lanterne rallumée, l\'énigme repart de zéro', () => {
+    const { world: w, robot: r, log } = play({ room: hall, init: q => { q.player.pos = { x: 100, y: 200 }; q.addObject('chaise', { x: 480, y: 220, z: 0 }, 3); } }); r.walkTo(200, 200); r.wait(8); r.walkTo(420, 200); w.objects[0]!.yaw = 7; const t = w.tick; w.snuff(); r.step(60); expect(w.lantern.lit).toBe(false); expect(r.until(() => !w.inSnuff, 8)).toBe(true); const s = (w.tick - t) / 60; expect(s).toBeGreaterThan(2.8); expect(s).toBeLessThan(5);
+    expect(w.player.pos).toEqual({ x: 100, y: 200 }); expect(w.lantern.lit).toBe(true); expect(w.player.frozen).toBe(false); expect(w.objects[0]).toMatchObject({ model: 'chaise', yaw: 3 }); expect(w.post.snuff).toBe(0); expect(log).toEqual(expect.arrayContaining(['capture_ecrase', 'watcher_toll', 'music:silence']));
   });
-  it('coupe un écho en cours et ne se déclenche qu\'une fois', () => { let n = 0; const { world: w, robot: r } = play({ level: { onSnuffed: () => { n++; } }, echoes: [{ id: 'e', at: { x: 100, y: 180 }, r: 90, *play(q) { q.puppet('p', { kind: 'chien', x: 100, screenId: 'mur' }); yield 60; } }] }); r.ring(); r.wait(2); expect(w.inEcho).toBe(true); w.snuff(); w.snuff(); r.wait(6); expect(w.inEcho).toBe(false); expect(w.puppets.size).toBe(0); expect(n).toBe(1); expect(w.ambience.echo).toBe(0); });
+  it('coupe un écho en cours et ne se déclenche qu\'une fois', () => { let n = -1; const { world: w, robot: r } = play({ init: () => { n++; }, echoes: [{ id: 'e', at: { x: 100, y: 180 }, r: 90, *play(q) { q.puppet('p', { kind: 'chien', x: 100, screenId: 'mur' }); yield 60; } }] }); r.ring(); r.wait(2); expect(w.inEcho).toBe(true); w.snuff(); w.snuff(); r.wait(6); expect(w.inEcho).toBe(false); expect(w.puppets.size).toBe(0); expect(n).toBe(1); expect(w.ambience.echo).toBe(0); });
   it('éteint une lanterne posée en laissant tomber la cloche exactement dessus', () => {
     const { world: w, robot: r } = play({ room: hall, init: q => { q.player.pos = { x: 400, y: 200 }; q.watchers.push(watcher({ pos: { x: 500, y: 180 }, path: [{ x: 500, y: 180 }] })); } }); const v = w.watchers[0]!;
     w.lamp.put(); w.hero.teleport({ x: 60, y: 260 }, 0); let hit: { x: number; y: number } | null = null; const sfx = w.sfx.bind(w); w.sfx = (id, at, o) => { if (id === 'watcher_slam') hit = { ...at! }; sfx(id, at, o); };

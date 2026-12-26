@@ -21,19 +21,45 @@ void main() {
 const FINISH = /* glsl */ `
 uniform vec4 u_fx;     // fondu, éclair, vignettage, désaturation
 uniform vec3 u_fadeCol;
-vec3 finish(vec3 c, vec2 p, float dz, float s) {
+vec3 tenue(vec3 c, vec2 p, float dz, float s) {
   if (s > 0.) c *= 1. - smoothstep(.93, 1., s);
   vec2 n = (p - vec2(240., 135.)) / vec2(240., 135.); float vg = u_fx.z * smoothstep(.35, 1.75, dot(n, n) + dz * .06); c = mix(c, INDIGO * .28, clamp(vg, 0., 1.));
-  c = mix(c, vec3(lum(c)) * vec3(.92, .96, 1.08), u_fx.w);
+  return mix(c, vec3(lum(c)) * vec3(.92, .96, 1.08), u_fx.w);
+}
+vec3 sortie(vec3 c, float dz) {
   c = mix(c, vec3(1., .95, .82), clamp(floor(u_fx.y * 8. + .5 + dz * .8) / 8., 0., 1.));
   float fd = clamp(floor(u_fx.x * 12. + .5 + dz * .9 * step(.001, u_fx.x) * step(u_fx.x, .999)) / 12., 0., 1.); c = mix(c, u_fadeCol, fd);
   return clamp(c, 0., 1.) + dz * .010 * (1. - fd); // juste de quoi lier les dégradés sombres ; un fondu complet est exactement noir
 }
+vec3 finish(vec3 c, vec2 p, float dz, float s) { return sortie(tenue(c, p, dz, s), dz); }
+`;
+
+/** Ce que ressent celui qui joue, posé sur l'image finie : la peur (src/world/peur.ts) et le silence qui brûle (src/world/hushes.ts). À zéro, rien n'est touché. */
+const FEEL = /* glsl */ `
+uniform sampler2D u_g0; uniform vec3 u_feel; // peur, battement, brûlure
+/** Le rouge se lit sur la couleur propre des choses : sous une lanterne orangée, une pierre reste une pierre. v : la clarté reçue, car dans le noir le rouge ne se voit pas non plus. */
+float rouge(vec3 a, float v) {
+  float m = max3(a), d = m - min(a.r, min(a.g, a.b)) + 1e-4, h = a.r >= m ? (a.g - a.b) / d * 60. : 99.;
+  return (1. - smoothstep(9., 15., h)) * smoothstep(-45., -25., h) * smoothstep(.5, .68, d / (m + 1e-4)) * smoothstep(.06, .20, v);
+}
+/** Tout devient gris, les rouges montent, et les bords se referment à chaque battement. propre : couleur propre du pixel, noire là où rien n'est peint. */
+vec3 effroi(vec3 c, vec3 propre, vec2 p, float k, float bat) {
+  c = clamp(c, 0., 1.); float m = max3(c), l = dot(c, vec3(.32, .46, .36)), g = pow(l * .6 + smoothstep(0., 1., l) * .4, .88), r = length((p - vec2(240., 135.)) / vec2(240., 135.));
+  g *= 1. - k * (.42 + .22 * bat) * smoothstep(.62 - .10 * bat, 1.35, r);
+  return mix(c, mix(g * vec3(.97, .985, 1.03), vec3(min(1., m * 1.35 + .10), l * .16, l * .20), rouge(propre, m)), k);
+}
+/** Comme une pellicule restée devant la lampe : les noirs se bouchent, les demi-teintes se gorgent, les clairs fondent en crème, le grain sort. Les teintes restent celles du lieu, jamais des couleurs pures d'écran ; rien ne tremble. */
+vec3 brulure(vec3 c, vec2 v, float dz, float k) {
+  c = clamp(c, 0., 1.); float y = lum(c) + 1e-4, n = y < .34 ? .34 * pow(y / .34, 1. + .38 * k) : 1. - .66 * pow((1. - y) / .66, 1. + .6 * k);
+  c = n + (c - y) * (n / y) * (1. + .8 * k * smoothstep(0., .16, n)); float lo = min(c.r, min(c.g, c.b)), hi = max3(c), t = min(lo < 0. ? n / (n - lo) : 1., hi > 1. ? (1. - n) / (hi - n) : 1.); c = n + (c - n) * t;
+  c = mix(c, vec3(1., .93, .80), .8 * k * smoothstep(.58, 1., n));
+  return c + (hash(v + floor(u_time * 12.) * vec2(17.3, 9.1)) - .5) * .19 * k * sqrt(n) * (1. - .7 * smoothstep(.5, 1., n)) + dz * .03 * k;
+}
 `;
 
 /** Étalonnage, écho, extinction, fondu. Travaille en 480x270 : tout effet reste fait de pixels du jeu. */
-export const POST_FS = HEAD + FINISH + /* glsl */ `
-uniform sampler2D u_scene, u_bloom; uniform ivec2 u_cam; uniform float u_time;
+export const POST_FS = HEAD + FINISH + 'uniform float u_time;' + FEEL + /* glsl */ `
+uniform sampler2D u_scene, u_bloom; uniform ivec2 u_cam;
 uniform vec4 u_echo;   // écho global, rayon de l'onde (0 = pas d'onde), centre
 uniform vec3 u_snuff;  // avancement, x et y de la flamme
 out vec4 o;
@@ -66,9 +92,10 @@ void main() {
     float band = exp(-w * w / 90.); q -= e / d * band * 7. * sign(-w + .01); ring = exp(-w * w / 7.) + .35 * exp(-(w + 13.) * (w + 13.) / 12.) + .15 * exp(-(w + 27.) * (w + 27.) / 20.);
   }
 
-  vec4 px = sceneAt(q); vec3 c = px.rgb, b = texture(u_bloom, q / vec2(480., 270.)).rgb;
+  vec4 px = sceneAt(q); if (u_feel.z > 0.) { vec2 e = floor((q - vec2(240., 135.)) / 240. * 1.6 * u_feel.z + .5), M = vec2(479., 269.); px.r = mix(px.r, sceneAt(clamp(q + e, vec2(0), M)).r, .6); px.b = mix(px.b, sceneAt(clamp(q - e, vec2(0), M)).b, .6); } // les couleurs se décollent un peu, vers les bords ; une étoile d'un pixel reste une étoile
+  vec3 c = px.rgb, b = texture(u_bloom, q / vec2(480., 270.)).rgb;
   b *= (1. - (px.a < .5 ? 1.7 * px.a : .6)) / (1. + .8 * max3(b)); // un corps se découpe sur l'éblouissement, et le plein soleil ne noie pas l'image
-  c = (c + b * mix(.55, .95, past)) * glow;
+  c = (c + b * (mix(.55, .95, past) + .5 * u_feel.z)) * glow;
 
   // courbe : les noirs tombent vers l'indigo, les hautes lumières fondent en crème sans jamais se voiler
   float m = max3(c); c *= m > .7 ? (.7 + .36 * (1. - exp(-(m - .7) / 1.05))) / m : 1.;
@@ -85,6 +112,7 @@ void main() {
   }
   c += vec3(1., .84, .54) * floor(ring * 4. + .5 + dz) / 4. * .75;
 
+  bool peint = true; // la cloche qui tombe cache ce qu'il y a dessous, rouge compris
   if (s > 0.) {
     float d = length(f * vec2(1., 1.2)), k = floor(clamp((open - d) / (open * .45 + 3.), 0., 1.) * 6. + .5 + dz * .8) / 6.; // la poche de lumière se referme par paliers
     c = mix(INDIGO * .22 * (1. - suck), c, clamp(k, 0., 1.));
@@ -99,7 +127,7 @@ void main() {
       if (h > 26. && h < 52.) t -= .10 * step(.5, fract((u * (1. + u * u * .18)) * 7. + step(39., h) * .5)) * step(abs(h - 39.), 11.); // frise de silhouettes usées
       t -= .16 * smoothstep(.55, .8, fbm(vec2(u * 9., h * .11))); if (w - abs(x) < 1.6) t = min(t, .12);
       vec3 b = bronzeTone(t + dz * .10); b = mix(b, lum(b) * vec3(.62, 1.02, .98), .6 * step(.60, fbm(vec2(u * 7. + 3., h * .09)))); // vert-de-gris
-      c = mix(INDIGO * .22, b, life);
+      c = mix(INDIGO * .22, b, life); peint = false;
     } else if (abs(abs(x) - 0.) < 11. && h > 134. && h < 150. && life > 0. && length(vec2(x, h - 140.)) < 10. && length(vec2(x, h - 141.)) > 5.) c = bronzeTone(.14 * life);
     // choc : la lumière prisonnière fuse sous la lèvre, puis noir total et braises qui meurent
     if (hit > 0.) {
@@ -109,7 +137,10 @@ void main() {
       float ghost = exp(-dot(f, f) / 90.) * smoothstep(.05, .14, hit) * (1. - smoothstep(.20, .58, hit)); c += vec3(.16, .40, .52) * floor(ghost * 5. + .5 + dz) / 5. * .42; // la flamme reste imprimée sur la rétine
     }
   }
-  o = vec4(finish(c, p, dz, s), 1);
+  c = tenue(c, p, dz, s);
+  if (u_feel.z > 0.) c = brulure(c, vec2(v), dz, u_feel.z);
+  if (u_feel.x > 0.) c = effroi(c, peint && q.x >= 0. && q.y >= 0. && q.x < 480. && q.y < 270. ? texelFetch(u_g0, ivec2(q), 0).rgb : vec3(0), p, u_feel.x, u_feel.y);
+  o = vec4(sortie(c, dz), 1);
 }`;
 
 /** Les braises que l'éteignoir fait jaillir, un petit carré chacune : les chercher à chaque pixel coûtait le prix de toutes les ombres. */

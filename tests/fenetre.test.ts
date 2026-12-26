@@ -12,8 +12,8 @@ import { Robot } from '../src/world/robot';
 function start(point = 'start', flags: Record<string, number> = {}, grace = 0) {
   const log: string[] = [], saves: SaveData[] = [], fins: unknown[] = [], input = createInput(), audio = quietAudio(log), notes: ({ x?: number; y?: number; beat?: number } | null)[] = [], boucle = audio.loop.bind(audio);
   audio.loop = (cle, id, o) => { if (cle === 'soleil') notes.push(o ? { ...o } : null); boucle(cle, id, o); };
-  const w = createWorld({ audio, input, models: MODELS, onSave: d => { saves.push(structuredClone(d)); }, onEnd: n => { fins.push(n); } }), niveau = fenetre(); let defaits = 0; niveau.onFaded = () => { defaits++; };
-  w.enter(niveau, point, { bag: [], grace, flags, journal: [], playSeconds: 0 }); const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); } }); r.wait(.4);
+  const w = createWorld({ audio, input, models: MODELS, onSave: d => { saves.push(structuredClone(d)); }, onEnd: n => { fins.push(n); }, neuf: () => fenetre() });
+  w.enter(fenetre(), point, { bag: [], grace, flags, journal: [], playSeconds: 0 }); const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); } }); r.wait(.4);
   const va = (x: number, y: number, s: number) => { input.injectMove({ x, y }); r.wait(s); input.injectMove({ x: 0, y: 0 }); }, touche = (a: 'lantern' | 'use', n = 4) => { r.press(a, true); r.step(n); r.press(a, false); r.step(2); };
   /** du cerf-volant au corps, puis tout droit */
   const marcher = (s = 6) => { r.walkTo(478, 925, { near: 4, seconds: 6 }); r.walkTo(462, 850, { near: 4, seconds: 6 }); r.walkTo(500, 790, { near: 4, seconds: 6 }); va(0, -1, s); };
@@ -28,7 +28,7 @@ function start(point = 'start', flags: Record<string, number> = {}, grace = 0) {
   };
   const oter = () => { touche('lantern'); r.wait(3.4); return w.checkpointId === 'fenetre'; };
   const lire = () => { touche('use'); return r.until(() => w.checkpointId === 'page', 40); }, revoir = () => { touche('use'); return r.until(() => w.checkpointId === 'echo', 60); }, prendre = () => { touche('use'); return r.until(() => fins.length > 0, 25); };
-  return { w, r, log, saves, fins, input, notes, va, touche, marcher, coiffer, chercher, oter, lire, revoir, prendre, defaits: () => defaits };
+  return { w, r, log, saves, fins, input, notes, va, touche, marcher, coiffer, chercher, oter, lire, revoir, prendre, defaits: () => log.filter(l => l.includes('sun_wake')).length };
 }
 
 describe('la fenêtre', { timeout: 120_000 }, () => {

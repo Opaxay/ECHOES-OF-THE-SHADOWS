@@ -20,7 +20,7 @@ const PORTE = { x: 716, y: 166 };
 export function partie() {
   const input = createInput(), saves: SaveData[] = [], route: string[] = [], temps: Record<string, number> = {}, son = { tu: null as Silence | null, fins: 0 };
   let demande: [string, string] | null = null, lieu = 'puits', pas = 0;
-  const w = createWorld({ audio: { ...quietAudio(), hush: s => { son.tu = s; } }, input, models: MODELS, chars: bodies(), onSave: d => { saves.push(JSON.parse(JSON.stringify(d)) as SaveData); }, onGoto: (l, c) => { demande = [l, c]; }, onEnd: () => { son.fins++; } });
+  const w = createWorld({ audio: { ...quietAudio(), hush: s => { son.tu = s; } }, input, models: MODELS, chars: bodies(), onSave: d => { saves.push(JSON.parse(JSON.stringify(d)) as SaveData); }, onGoto: (l, c) => { demande = [l, c]; }, onEnd: () => { son.fins++; }, neuf: id => LIEUX[id]?.() ?? null });
   const entre = (id: string, point: string, keep = w.progress()) => { lieu = id; route.push(`${id}:${point}`); w.enter(LIEUX[id]!(), point, keep); };
   const step = () => { input.update(); w.step(); pas++; temps[lieu] = (temps[lieu] ?? 0) + 1 / 60; if (demande) { const [l, c] = demande; demande = null; entre(l, c); } };
   entre('puits', 'start', { bag: [], grace: 0, flags: {}, journal: [], playSeconds: 0 }); const r = new Robot({ world: w, input, step });
@@ -44,12 +44,12 @@ export function sortDuPuits(p: Partie) { const { w, r } = p; for (const i of ['c
 
 /** De l'entrée à la rive est : la leçon, le leurre, le pont, la roue. La chaise reste derrière, le seau suit. */
 export function leLavoir({ w, r }: Partie) {
-  const v = w.watchers[0]!, near = () => Math.hypot(v.pos.x - w.player.pos.x, v.pos.y - w.player.pos.y); expect(r.until(() => !w.player.frozen, 14)).toBe(true); r.walkTo(250, 336); expect(r.echo(50)).toBe(true); expect(r.until(() => !w.braziers[0]!.lit && !w.player.frozen, 50)).toBe(true);
+  const v = w.watchers[0]!; expect(r.until(() => !w.player.frozen, 14)).toBe(true); r.walkTo(250, 336); expect(r.echo(50)).toBe(true); expect(r.until(() => !w.braziers[0]!.lit && !w.player.frozen, 50)).toBe(true);
   expect(r.pick('seau')).toBe(true); expect(r.place('seau', 402, 267)).not.toBeNull(); expect(r.place('chaise', 484, 298, 4)).not.toBeNull();
   r.walkTo(120, 214, { veiled: true }); expect(r.until(() => v.state === 'ronde' && v.pos.x > 640, 100)).toBe(true); r.kindle('B1'); r.walkTo(250, 180, { veiled: true }); expect(r.until(() => ['ecoute', 'cherche'].includes(v.state) && v.pos.x < 330, 100)).toBe(true);
   r.kindle('B2'); r.putLantern(450, 298); expect(r.until(() => r.state().solids.includes('pont'), 8)).toBe(true); r.walkTo(586, 298, { seconds: 8 }); expect(w.player.pos.x).toBeGreaterThan(560);
-  expect(r.use('roue')).toBe(true); r.until(() => v.state === 'cherche', 5); r.until(() => v.state === 'retour' || w.inSnuff, 30); expect(w.inSnuff).toBe(false); r.until(() => near() > 170, 60);
-  expect(r.until(() => v.pos.x > 560 || v.pos.x < 330, 60) && r.takeLantern()).toBe(true); expect(r.pick('seau')).toBe(true); r.until(() => v.pos.x < 420, 100); r.walkTo(800, 300);
+  expect(r.use('roue')).toBe(true); r.until(() => v.state === 'cherche', 5); r.until(() => v.state === 'retour' || w.inSnuff, 30); expect(w.inSnuff).toBe(false); // pris ici, tout serait à refaire : il attend que le géant soit loin, et rentre la flamme couverte
+  expect(r.until(() => v.state === 'ronde' && (v.pos.x > 690 || v.pos.x < 300), 120) && r.takeLantern()).toBe(true); expect(r.pick('seau')).toBe(true); r.walkTo(620, 298, { veiled: true }); r.press('veil', true); r.until(() => v.pos.x < 420, 100); r.press('veil', false); r.walkTo(800, 300);
 }
 export function sortDuLavoir(p: Partie) { p.r.wait(6); p.r.takeLantern(); p.r.walkTo(950, 142, { seconds: 14 }); p.arrive('seuil'); }
 export const pose = ({ r }: Partie, id: ItemId, at = PORTE, yaw = 0, flip: 0 | 1 = 0) => { expect(r.place(id, at.x, at.y, yaw, flip), id).not.toBeNull(); };

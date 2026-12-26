@@ -31,7 +31,7 @@ describe('derrière lui', () => {
     r.until(() => !w.inEcho, 9); w.player.frozen = true; r.wait(2); expect(kid()).toBeNull(); w.player.frozen = false;
     const v = watcher({ pos: { x: 440, y: 60 }, path: [], state: 'script' }); w.watchers.push(v); v.state = 'cherche'; r.step(3); expect(kid()).toBeNull(); w.watchers.pop(); r.wait(.5); expect(kid()).not.toBeNull();
   });
-  it('un souvenir ou une extinction l\'emporte sans un geste', () => { const { w, r, kid } = deep(); w.behind('essai', { knocks: 3 }); r.wait(1.5); expect(kid()).not.toBeNull(); w.snuff(); r.wait(2.2); expect(kid()).toBeNull(); r.wait(6); expect(kid()).toBeNull(); expect(w.flags.dos_essai).toBe(-1); });
+  it('un souvenir ou une extinction l\'emporte sans un geste', () => { const { w, r, kid } = deep(); w.behind('essai', { knocks: 3 }); r.wait(1.5); expect(kid()).not.toBeNull(); w.snuff(); r.wait(2.2); expect(kid()).toBeNull(); r.wait(6); expect(kid()).toBeNull(); expect(w.flags.dos_essai).toBeUndefined(); /* la salle a recommencé, ceci avec */ });
   it('la place demandée par le niveau, et aucun son de niveau déclenché par ses coups', () => {
     const heard: string[] = [], { w, r, kid } = deep({ level: { onPuppetEvent: (_, id, ev) => { heard.push(id + ev); } } }); w.behind('essai', { knocks: 3, at: { x: 300, y: 230 } }); r.wait(4); expect(place(kid()!)).toEqual({ x: 300, y: 230 }); expect(heard).toEqual([]);
   });

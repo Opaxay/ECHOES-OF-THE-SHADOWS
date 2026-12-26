@@ -23,12 +23,12 @@ export const watcher = (o: Partial<Watcher> = {}): Watcher => ({ id: 'v', pos: {
 /** Les vrais corps sans leurs pixels : durées, évènements et points d'attache, tels que livrés. */
 export function bodies(): Record<CharId, CharSet> {
   const read = (id: string): CharSet => { const j = JSON.parse(readFileSync(new URL(`../public/art/chars/${id}.json`, import.meta.url), 'utf8')) as AtlasJson; return Object.fromEntries(Object.entries(j.clips).map(([k, c]) => [k, { ...c, frames: c.frames.map(() => ({})) }])) as unknown as CharSet; };
-  return { hero: { ...read('hero'), ...read('hero2') }, veilleur: { ...read('veilleur'), ...read('veilleur2') }, corbeau: read('corbeau') };
+  return { hero: { ...read('hero'), ...read('hero2'), ...read('hero3') }, veilleur: { ...read('veilleur'), ...read('veilleur2') }, corbeau: read('corbeau') };
 }
 
 export function play(o: { chars?: Record<CharId, CharSet>; room?: Partial<RoomDef>; echoes?: EchoScene[]; init?: (w: GameWorld) => void; level?: Partial<Level>; checkpoint?: string; keep?: Progress; onHint?: (id: string) => void; onDid?: (id: string) => void } = {}) {
   const log: string[] = [], saves: SaveData[] = [], gone: string[] = [], ends: ({ level: string; checkpoint: string } | undefined)[] = [], input = createInput();
-  const world = createWorld({ audio: quietAudio(log), input, models: MODELS, chars: o.chars, onSave: d => { saves.push(d); }, onGoto: (l, c) => { gone.push(`${l}:${c}`); }, onEnd: n => { ends.push(n); }, ...(o.onHint ? { onHint: o.onHint } : {}), ...(o.onDid ? { onDid: o.onDid } : {}) });
+  const world = createWorld({ audio: quietAudio(log), input, models: MODELS, chars: o.chars, onSave: d => { saves.push(d); }, onGoto: (l, c) => { gone.push(`${l}:${c}`); }, onEnd: n => { ends.push(n); }, neuf: () => level, ...(o.onHint ? { onHint: o.onHint } : {}), ...(o.onDid ? { onDid: o.onDid } : {}) });
   const level: Level = { id: 'puits', room: room(o.room), echoes: o.echoes ?? [], init: w => o.init?.(w as GameWorld), update: () => {}, ...o.level };
   world.enter(level, o.checkpoint ?? 'start', o.keep);
   const step = () => { input.update(); world.step(); };

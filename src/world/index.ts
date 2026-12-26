@@ -27,7 +27,9 @@ import { bears, bodyRadius, shapeOf, topAt, topsOf, type Models } from './items'
 import { Jour } from './jour';
 import { Lampes } from './lampes';
 import { LanternCtl, brazierLight, fireZ, smallFire, type Flamme } from './lantern';
+import { Peur } from './peur';
 import { Particles } from './particles';
+import { Reprise } from './reprise';
 import { Hero } from './player';
 import { Plumes } from './plumes';
 import { Ronde } from './ronde';
@@ -49,6 +51,8 @@ export interface WorldDeps {
   onGoto?: (level: LevelId, checkpoint: string) => void;
   /** charger ce lieu et son décor sans quitter celui-ci ; `ready` le rend une fois prêt à être dessiné, null d'ici là */
   onPrepare?: (level: LevelId, checkpoint: string) => void; ready?: (level: LevelId) => Level | null;
+  /** ce lieu, tout neuf et tout de suite : après une mort il repart de zéro. Sans elle, le même niveau est relancé tel quel */
+  neuf?: (level: LevelId) => Level | null;
   /** le générique, dessiné avec les traces de la partie */
   onCredits?: (traces: Record<string, number[]>) => void;
   /** le livre qui s'écrit sous nos yeux ; sans interface, chaque étape finit aussitôt */
@@ -70,7 +74,7 @@ export type HintId = Action | 'move' | 'aim' | 'helmet' | 'notch';
 /** Objet qui a quitté le sac : sa poche, et comment il y était tourné. */
 export interface Shed { pocket: number; id: ItemId; yaw: number; flip: Flip }
 /** Progression passée d'un lieu à l'autre. */
-export type Progress = Pick<SaveData, 'bag' | 'grace' | 'flags' | 'journal' | 'playSeconds' | 'traces'> & { /** la petite cloche reste sur la tête d'un lieu à l'autre */ helmet?: boolean };
+export type Progress = Pick<SaveData, 'bag' | 'grace' | 'flags' | 'journal' | 'playSeconds' | 'traces' | 'salle'> & { /** la petite cloche reste sur la tête d'un lieu à l'autre */ helmet?: boolean };
 interface Meta { pickable: boolean; top?: number }
 /** Au-delà de cette hauteur, un bloc du décor est un mur ; en dessous, on peut poser dessus. */
 const TABLE_MAX = 24;
@@ -95,9 +99,10 @@ export class GameWorld implements World {
   readonly hero = new Hero(this); readonly hand = new Hand(this); readonly lamp = new LanternCtl(this); readonly lampes = new Lampes(this); readonly beliefs = new Beliefs(this);
   readonly watcherAI = new Watchers(this); readonly snuffing = new Snuff(this); readonly crowBird = new Crow(this); readonly camera = new Camera();
   readonly hushes: Hushes; readonly traces = new Traces(this); readonly back = new Derriere(this); readonly semis = new Semis(this); readonly plumes = new Plumes(this);
-  readonly casque: Casque; /** les bruits qui dessinent */ readonly sons = new Sons();
+  readonly peur: Peur; readonly casque: Casque; /** les bruits qui dessinent */ readonly sons = new Sons();
   readonly cadres = new Cadres(this); readonly choix = new Choix(this); readonly jour = new Jour(this); readonly blocs = new Blocs(this); private appels = new Appels(this);
   readonly dots = new Particles(this.rand); readonly scripts = new Scripts();
+  readonly reprise = new Reprise(this);
   /** scripts du coeur, sur le temps réel : ni ralentis ni figés */
   readonly system = new Scripts();
   journal: string[] = []; playSeconds = 0; checkpointId = 'start';
@@ -116,30 +121,32 @@ export class GameWorld implements World {
     const a = deps.audio; this.appuis = new Appuis(this, deps.input); this.input = this.appuis.input; this.models = deps.models; this.chars = deps.chars ?? null;
     // on retient la musique demandée pour pouvoir la faire taire un instant puis la rendre
     this.audio = { unlock: () => a.unlock(), music: (id, f) => { this.musicId = id; if (!this.hushed) a.music(id, f); }, tension: (v, from) => a.tension(v, from), echo: v => a.echo(v), sfx: (id, o) => { a.sfx(id, o); this.draws(id, o); }, loop: (k, id, o) => this.setLoop(k, id, o), listener: (x, y) => a.listener(x, y), volumes: v => a.volumes(v), update: dt => a.update(dt), hush: (s, back) => this.hushes.ask(s, back), place: l => a.place?.(l), musicReady: id => a.musicReady?.(id), musicTime: () => a.musicTime?.() ?? null, musicPart: n => a.musicPart?.(n) };
-    this.hushes = new Hushes(this, a); this.casque = new Casque(this, a);
+    this.hushes = new Hushes(this, a); this.casque = new Casque(this, a); this.peur = new Peur(this, a);
   }
 
   // ═════════ entrée dans un lieu ═════════
   /** `net` : passage sans noir. L'image, la musique, les boucles et le silence en cours continuent ; à init() de placer la caméra et de reprendre ce qui sonnait. */
-  enter(level: Level, checkpoint: string, keep?: Progress, net = false) {
+  enter(level: Level, checkpoint: string, keep?: Progress, net = false, /** la même salle, refaite après une mort : ce qui sonnait et sonne encore ne se coupe pas */ encore = false) {
     const seen = net ? { ...this.camera.pos } : null, running = [...this.loops]; if (net) { this.cancelEcho(); this.arrival = { level: this.level.id, puppets: new Map(this.puppets), camera: { ...this.camera.pos } }; }
     this.forget(); this.system.clear(); this.scripts.clear(); this.snuffing.clear(); this.beliefs.clear(); this.watcherAI.clear(); this.hand.reset(); if (!net) this.dots.clear(); this.crowBird.clear(); this.back.clear(); this.sons.clear(); this.covered = 0;
-    if (net) { this.hushes.cross(); this.loops.clear(); } else this.quiet();
+    if (net) { this.hushes.cross(); this.loops.clear(); } else if (encore) { if (this.hushes.depth) this.hushes.reset(); else this.hushes.cross(); this.loops.clear(); } else this.quiet();
     if (keep) { this.player.bag = [0, 1, 2, 3].map(i => keep.bag[i] ?? null); this.grace = keep.grace; this.flags = { ...keep.flags }; this.journal = [...keep.journal]; this.playSeconds = keep.playSeconds; this.traces.load(keep.traces); this.player.helmet = !!keep.helmet; }
+    this.reprise.entre(level.id, checkpoint, keep?.salle);
     this.blocs.clear(); this.attelages = []; this.marcheurs = []; this.jour.clear(); this.appels.clear(); this.sunHurts = 0; this.ownShadow = this.endless = this.warm = this.carriedSun = null; this.crew = []; this.laps = 0;
-    this.leans.clear(); this.level = level; this.room = { ...level.room, screens: level.room.screens.map(q => ({ ...q })), ...(level.room.frames ? { frames: level.room.frames.map(q => ({ ...q })) } : {}) }; this.checkpointId = checkpoint; this.leaving = null; this.echoOf = null; this.echoRuns = []; this.left = false; this.echoOwn.clear(); this.echoGone.clear(); this.echoAmount = 0; this.sleeping = false; this.heroFade = 0; this.heavy = 0; if (!net) this.hushed = false;
+    this.leans.clear(); this.level = level; this.room = { ...level.room, screens: level.room.screens.map(q => ({ ...q })), ...(level.room.frames ? { frames: level.room.frames.map(q => ({ ...q })) } : {}) }; this.checkpointId = checkpoint; this.leaving = null; this.echoOf = null; this.echoRuns = []; this.left = false; this.echoOwn.clear(); this.echoGone.clear(); this.echoAmount = 0; this.sleeping = false; this.heroFade = 0; this.heavy = 0; if (!net && !encore) this.hushed = false;
     this.objects = []; this.platforms.clear(); this.meta.clear(); this.lifts.clear(); this.falling.clear(); this.puppets.clear(); this.watchers = []; this.braziers = []; this.lamps = []; this.rondes = []; this.lampes.clear(); this.fires.clear(); this.fireProps.clear(); this.hotspots = []; this.extraSprites = [];
     // copies : un niveau peut moduler lumières et ambiance sans abîmer la définition de la salle
     this.lights = structuredClone(this.room.lights); this.ambience = structuredClone(this.room.ambience); if (!net) this.post = newPost(); this.lightsCache = this.castersCache = null;
-    Object.assign(this.player, { frozen: false, anim: null, animSpeed: 1, charge: false, visible: true, veiled: false, raised: false, facing: 's', hasBell: true, hasHelmet: false }); Object.assign(this.lantern, { lit: true, carried: true }); this.player.hasLantern = true;
+    Object.assign(this.player, { frozen: false, anim: null, animSpeed: 1, charge: false, montree: false, visible: true, veiled: false, raised: false, facing: 's', hasBell: true, hasHelmet: false }); Object.assign(this.lantern, { lit: true, carried: true }); this.player.hasLantern = true;
     this.hero.teleport(this.spawnOf(checkpoint) ?? { x: this.room.art.w / 2, y: this.room.art.h / 2 });
-    this.camera.focus = null; this.camera.frame(null, 0); this.cadres.clear(); this.camera.bounds = { x: 0, y: 0, w: this.room.art.w, h: this.room.art.h }; this.camera.snap();
+    if (!net) this.peur.clear(); this.camera.focus = null; this.camera.frame(null, 0); this.cadres.clear(); this.camera.bounds = { x: 0, y: 0, w: this.room.art.w, h: this.room.art.h }; this.camera.snap();
     if (!net) this.audio.musicPart?.(0); this.deps.audio.place?.(level.id); this.hushes.settle(); this.traces.enter(); this.semis.enter(); this.plumes.enter();
-    if (!net) this.post.fade = 1; const runs = this.fadeRuns; level.init(this, checkpoint); this.arrival = null;
+    if (!net) this.post.fade = 1; const runs = this.fadeRuns; this.entrant = true; level.init(this, checkpoint); this.entrant = false; this.arrival = null;
     // un niveau qui s'ouvre sur une cinématique (héros gelé) ou lance son propre fondu garde la main sur le noir
-    if (!net && this.fadeRuns === runs && !this.player.frozen) this.system.run(this.fade(0, 1.1));
-    this.hero.prev = { ...this.player.pos }; this.hero.shore = { ...this.player.pos }; this.lamp.power = this.lantern.lit && !this.bare ? 1 : 0; this.syncFires(0); this.lampes.sync(); this.lamp.settleIn(); this.crewShown = this.crew.slice(0, PASSAGERS); if (!this.player.hasHelmet) this.player.helmet = false; this.casque.snap();
+    if (!net && !encore && this.fadeRuns === runs && !this.player.frozen) this.system.run(this.fade(0, 1.1));
+    this.hero.prev = { ...this.player.pos }; this.lamp.power = this.lantern.lit && !this.bare ? 1 : 0; this.syncFires(0); this.lampes.sync(); this.lamp.settleIn(); this.crewShown = this.crew.slice(0, PASSAGERS); if (!this.player.hasHelmet) this.player.helmet = false; this.casque.snap();
     this.cadres.update(0); this.camera.update(DT, this.player.pos, this.player.z, this.player.vel, { x: 0, y: 0 }); this.lightsCache = null; this.choix.reset();
+    if (encore) for (const [k, q] of running) if (!this.loops.has(k)) this.orphans.set(k, { ...q, t: 0 });
     if (!seen) return; const dx = this.camera.pos.x - seen.x, dy = this.camera.pos.y - seen.y;
     this.dots.shift(dx, dy); // la poussière reste où l'oeil la voyait, et ce qui sonne là où l'oreille l'entendait
     for (const [k, { id, o }] of running) if (!this.loops.has(k)) this.orphans.set(k, { id, o: o.x === undefined || o.y === undefined ? o : { ...o, x: o.x + dx, y: o.y + dy }, t: 0 });
@@ -167,23 +174,25 @@ export class GameWorld implements World {
     if (!this.level) return;
     this.appuis.avant(DT); this.unlean(); this.tick++; this.playSeconds += DT; this.lightsCache = this.castersCache = null;
     this.system.update(DT);
-    const dt = DT * this.timeScale(); this.time += dt; if (!this.snuffing.freeze || this.post.snuff > 0) this.clock += DT;
+    const dt = DT * this.timeScale(); this.time += dt; if (!this.snuffing.freeze || this.post.snuff > 0 || this.snuffing.veille) this.clock += DT;
     if (dt > 0) {
       this.left = this.inEcho && this.input.pressed('cancel'); if (this.left) this.leaveEcho();
       this.bellCool = Math.max(0, this.bellCool - dt); if (!this.player.frozen && !this.hero.busy && this.input.pressed('bell')) this.ring();
       this.hero.update(dt); if (this.endless || this.laps) this.wrap(); this.lightsCache = null; this.lamp.update(dt); this.lightsCache = null; this.casque.update(dt); this.sons.update(dt);
       this.hand.update(dt); this.castersCache = null; this.syncFires(dt); if (this.rondes.length) { for (const q of [...this.rondes]) q.update(dt); this.rondes = this.rondes.filter(q => !q.dead || q.power > 0); }
       for (const q of [...this.attelages]) q.update(dt); for (const q of [...this.marcheurs]) q.update(dt); this.attelages = this.attelages.filter(q => !q.dead); this.marcheurs = this.marcheurs.filter(q => !q.dead); this.appels.update();
-      this.watcherAI.update(dt); this.covered = Math.max(0, this.covered - dt); this.lightsCache = null; this.snuffing.record(dt);
+      this.watcherAI.update(dt); this.covered = Math.max(0, this.covered - dt); this.lightsCache = null;
       this.scripts.update(dt); this.level.update(this, dt);
       this.updatePuppets(dt); this.lightsCache = this.castersCache = null; this.beliefs.update(dt); this.jour.update(dt); this.embark(dt); this.crowBird.update(dt); this.back.update(dt); this.traces.update(dt);
       for (const [k, v] of this.lifts) { const n = v - (60 + (6 - Math.min(6, v)) * 10) * dt; if (n <= 0) { this.lifts.delete(k); const o = this.object(k); if (o) this.landed(o); } else this.lifts.set(k, n); }
       this.dots.update(dt, this.time, this.room, { ...this.camera.pos, w: VIEW_W, h: VIEW_H }, (at, mat) => this.drip(at, mat), (x, y) => this.floorAt(x, y));
     }
-    this.updateEcho(DT); this.updateMood(DT); this.semis.update(DT); this.plumes.update(DT); this.lean(DT); this.cadres.update(DT);
+    else if (this.snuffing.veille) { this.updatePuppets(DT); this.dots.update(DT, this.clock, this.room, { ...this.camera.pos, w: VIEW_W, h: VIEW_H }, () => {}, (x, y) => this.floorAt(x, y)); } // tout s'est tu, mais ce qui respire respire encore
+    this.updateEcho(DT); this.peur.update(DT); this.updateMood(DT); this.semis.update(DT); this.plumes.update(DT); this.lean(DT); this.cadres.update(DT);
     this.camera.update(DT, this.player.pos, this.player.z, this.snuffing.active ? { x: 0, y: 0 } : this.player.vel, { x: 0, y: 0 });
     this.choix.update(DT); this.hushes.update(DT); this.teach(); this.audio.listener(this.player.pos.x, this.player.pos.y); this.syncLoops();
     this.appuis.apres(); if (this.leaving?.wait !== undefined) this.cross();
+    this.reprise.apres();
   }
   // ═════════ plein soleil, foule en marche ═════════
   get occluders() { return this.blocs.all; }
@@ -492,7 +501,7 @@ export class GameWorld implements World {
     if (this.echoOf && this.post.echoWave > 0 && this.flags['echo_' + this.echoOf.scene.id]) this.hint('cancel'); // un souvenir déjà vu en entier : on montre comment en sortir
     if (p.frozen || this.inEcho || this.inSnuff || this.hero.busy) return;
     if (this.time > 1.5 && this.hero.speed < 1) this.hint('move');
-    if (p.hasHelmet && this.bare && !p.helmet && this.hero.speed < 40) this.hint('helmet');
+    if (p.hasHelmet && this.bare && !p.helmet && this.hero.speed < 40 && !this.level.touchePrise?.()) this.hint('helmet');
     if (h.target?.kind === 'lamp') { const q = this.lampes.get(h.target.id)!; this.hint('notch', { ...q.at, z: q.at.z + 14 }); } else if (this.lampes.held && !h.item) this.hint('notch');
     if (!l.carried && this.lamp.near && this.hero.speed < 40) this.hint('lantern', { ...l.pos, z: l.pos.z + 18 });
     if (h.item && h.ghost?.ok) { const g = { ...h.ghost, z: h.ghost.z + 34 };
@@ -520,9 +529,15 @@ export class GameWorld implements World {
     if (quiet) return; this.deps.onShed?.(gone); this.sfx('bag_open', p.pos, { gain: .8 }); this.sfx('cape', p.pos, { gain: .5, rate: .8, delay: .7 }); if (held) this.burst('ash', held.pos, 10);
   }
   kept(id: ItemId) { return this.player.bag.includes(id) || !!this.flags['garde_' + id]; }
-  checkpoint(id: string) { this.checkpointId = id; this.deps.onSave?.({ version: 1, level: this.level.id, checkpoint: id, ...this.progress() }); }
-  snuff(by?: Watcher) { if (by && this.level.onCaught) { by.facing = this.player.pos.x < by.pos.x ? -1 : 1; if (this.level.onCaught(this, by)) return; } this.snuffing.start(by); }
-  releaseHeroFade() { const w = this; this.system.run((function* (): Script { while (w.heroFade > 0) { w.heroFade = Math.max(0, w.heroFade - DT / .5); yield 0; } })()); }
+  checkpoint(id: string, salle = false) { this.checkpointId = id; if (salle && !this.entrant) this.reprise.ouvre(id); this.enregistre({ version: 1, level: this.level.id, checkpoint: id, ...this.progress(), salle: this.reprise.salle ?? undefined }); }
+  enregistre(d: SaveData) { this.deps.onSave?.(d); }
+  /** init() est en cours : la salle est déjà ouverte, telle qu'on y est entré ou qu'on la reprend */
+  private entrant = false;
+  recommencer(lever?: (w: GameWorld) => Script) { if (!this.leaving) this.reprise.demande(lever); }
+  get revenu() { return (this.reprise.salle?.morts ?? 0) > 0; }
+  /** Voir reprise.ts, qui seul l'appelle. */
+  refaire(checkpoint: string, keep: Progress) { this.enter(this.deps.neuf?.(this.level.id) ?? this.level, checkpoint, keep, false, true); }
+  snuff(by?: Watcher) { if (by && this.level.onCaught) { by.facing = this.player.pos.x < by.pos.x ? -1 : 1; if (this.level.onCaught(this, by)) return; } if (!this.inSnuff && !this.leaving) this.reprise.inscrit(); this.snuffing.start(by); }
   prepare(level: LevelId, checkpoint = 'start') { this.deps.onPrepare?.(level, checkpoint); }
   get paume() { return this.hero.paume; }
   heroFrame(clip: string) { const f = this.chars?.hero[clip]?.frames; return f?.[f.length - 1] ?? null; }

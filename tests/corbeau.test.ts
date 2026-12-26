@@ -8,7 +8,7 @@ import type { CrowOpts } from '../src/levels/api';
 import { MODELS } from '../src/art/models/index';
 import { voxelFrame } from '../src/art/voxsprite';
 import { Clochette } from '../src/levels/puits.cloche';
-import { CHARGES, cordon, pendu, suspendre } from '../src/world/bec';
+import { CHARGES, cordon, parLeBout, pendu, suspendre } from '../src/world/bec';
 import { bodies, play } from './world.kit';
 
 const lire = (f: string) => readFileSync(new URL(`../public/art/chars/corbeau.${f}`, import.meta.url)), albedo = ((): Pixels => { const p = PNG.sync.read(lire('albedo.png')); return { w: p.width, h: p.height, data: new Uint8ClampedArray(p.data) }; })();
@@ -72,6 +72,16 @@ describe('le corbeau', () => {
       const q = pendu(MODELS[id], facing, k)!, c = CHARGES[id]!, f = voxelFrame(MODELS[id]!, c.yaw ?? 0, c.flip ?? 0), pleins = (d: Uint8ClampedArray) => { let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; };
       expect(pleins(q.frame.surface.albedo.data)).toBe(pleins(f.surface.albedo.data));
     }
+  });
+  it.each([1, -1] as const)('une chose longue et plate : prise par son bout, puis pendue, sans jamais lui traverser le corps (%s)', sens => {
+    const w0 = 34, h0 = 5, data = new Uint8ClampedArray(w0 * h0 * 4).fill(200), px: Pixels = { w: w0, h: h0, data }, posee = { frame: { surface: { albedo: px, geo: px, mat: px }, ax: 17, ay: 5 }, x: 200, y: 200 }, { at, facing, held } = parLeBout(posee, sens);
+    let prise = -1, n = 0, pire = 0, bas = 0; const { vues } = venue(at, { facing, held, seconds: 3, take: () => { prise = n; } }, undefined, w => {
+      const c = w.crowBird, im = c.image; n++; if (!im || !c.tenu.length) return; const s = c.tenu[0]!, a = im.surface.albedo, b = s.frame.surface.albedo, x0 = Math.round(c.ancre) - im.ax, y0 = Math.round(c.y) - Math.round(c.z) - im.ay, x1 = Math.round(s.x) - s.frame.ax, y1 = Math.round(s.y) - Math.round(s.z ?? 0) - s.frame.ay, bx = c.bec.x, by = Math.round(c.bec.y) - Math.round(c.bec.z);
+      // ce qui se touche hors du bec : rien, ou un ourlet
+      let q = 0; for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) { if (!b.data[(y * b.w + x) * 4 + 3]) continue; const X = x + x1, Y = y + y1, u = X - x0, v = Y - y0; bas = Math.max(bas, Y - by); if (Math.hypot(X - bx, Y - by) > 6 && u >= 0 && v >= 0 && u < a.w && v < a.h && a.data[(v * a.w + u) * 4 + 3]) q++; } pire = Math.max(pire, q);
+    });
+    expect(prise).toBeGreaterThan(0); const porte = vues.filter(v => v.tenu.length); expect(porte.length).toBeGreaterThan(60); for (const v of porte) expect(v.tenu[0]!.loin, v.clip).toBeLessThanOrEqual(1);
+    expect(vues.every(v => v.clip !== 'stare' || !v.tenu.length)).toBe(true); expect(bas, 'elle finit par pendre').toBeGreaterThan(26); expect(pire).toBeLessThanOrEqual(6); expect(pas(porte, v => v.tenu[0]!).d).toBeLessThan(6);
   });
   it('un fil et une chose pendue suivent le bec sans retard', () => {
     const f = voxelFrame(MODELS.balle!, 0, 0), fil = cordon(f, 12, 1.7), chose = suspendre(f, 2, 2, 3); let bec = { x: 0, y: 0, z: 100 };

@@ -9,20 +9,30 @@ const dansNef = (x: number, y: number) => x >= P.ouest && x < P.est && y >= P.no
 
 // ───────────── SOL ─────────────
 /** Usure : mille ans du même pas au milieu, et deux creux au pied de chaque lit. */
-const usure = (x: number, y: number) => { const c = P.axe + Math.sin(y * .008) * 7; return y > P.cloison.y - 8 ? .25 : smooth(46, 6, Math.abs(x - c)) * .9; };
+const usure = (x: number, y: number) => { const c = P.axe + Math.sin(y * .008) * 7; return y > P.cloison.y - 8 ? .12 + passage(x, y) : smooth(46, 6, Math.abs(x - c)) * .9; };
+/** Dans la chambre : du petit lit à l'ouverture, toujours le même chemin, en contournant le tapis. */
+const CHEMIN = [[112, 1142], [140, 1148], [186, 1143], [236, 1133], [284, 1126], [308, 1112], [313, 1090]] as const;
+/** 0..1 : combien ces pas ont poli la pierre ici. Bord mangé, et le milieu des dalles plus que leurs joints. */
+export function passage(x: number, y: number) {
+  if (y < P.cloison.y - 8 || y > 1172) return 0; let d = 99;
+  for (let i = 1; i < CHEMIN.length; i++) { const [ax, ay] = CHEMIN[i - 1]!, [bx, by] = CHEMIN[i]!, dx = bx - ax, dy = by - ay, k = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); d = Math.min(d, Math.hypot(x - ax - dx * k, (y - ay - dy * k) * 1.35)); }
+  return smooth(17, 7, d + (fbm(x * .05, y * .09, 41) - .5) * 9) * Math.min(1, .72 + fbm(x * .13, y * .2, 12) * .6);
+}
 function sol(d: Pinceau) {
   const R = rng(5150), [fo, fe] = P.filet, allee = (x: number, y: number) => dansNef(x, y) && x >= fo && x < fe && y < P.cloison.y + 1, cote = (x: number, y: number) => dansNef(x, y) && !allee(x, y);
   // l'allée : longues dalles posées en travers, calmes ; sous les lits, un pavage plus serré
   for (let y = P.nord - 2; y < P.cloison.y + 1;) { const h = R.int(27, 36); let x: number = fo; const n = R.pick([2, 3, 3]), cuts = Array.from({ length: n - 1 }, (_, i) => (i + 1) / n + R.range(-.09, .09)); for (const c of [...cuts, 1]) { const x1 = Math.round(fo + (fe - fo) * c); d.pierre(x, y, x1 - x, h, M.allee, .46, R, allee, usure); x = x1; } y += h; }
   for (const [a, b] of [[P.ouest, fo], [fe, P.est]] as const) for (let y = P.nord - 2; y < P.cloison.y + 1;) { const h = R.int(15, 20); for (let x = a - R.int(0, 14); x < b;) { const w = R.int(20, 34); d.pierre(x, y, w, h, R.chance(.72) ? M.dalle : M.dalleB, .36, R, (X, Y) => cote(X, Y) && Y <= P.cloison.y && X >= a && X < b); x += w; } y += h; }
   for (let y = P.cloison.y + 1; y < P.sud;) { const h = R.int(18, 25); for (let x = P.ouest - R.int(0, 20); x < P.est;) { const w = R.int(28, 46); d.pierre(x, y, w, h, R.chance(.66) ? M.dalle : M.dalleB, .42, R, (X, Y) => dansNef(X, Y) && Y > P.cloison.y, usure); x += w; } y += h; }
+  // le chemin de la chambre : la pierre y est plus claire, creusée ; son bord d'en bas accroche la lumière. Les joints restent.
+  for (let y = P.cloison.y - 8; y < 1172; y++) for (let x = P.ouest; x < P.est; x++) { if (d.s.albedo.data[(y * d.w + x) * 4 + 1]! < 62) continue; const k = passage(x, y), n = Math.floor(k * 3 + (((x + y) & 1) * .5 + (x & 1) * .25)) / 3; if (n > 0) d.shade(x, y, 1 + .26 * n + (k > .5 && passage(x, y + 3) < .5 ? .2 : 0)); }
   // filets de bronze : deux traits qui courent d'un bout à l'autre, usés là où les orteils s'arrêtent
   for (const x of [fo - 1, fe]) for (let y = P.nord + 2; y < P.cloison.y; y++) { const n = noise(y * .11, x, 5), manque = n > .86; d.put(x, y, M.dalle, .1, -.6, .74, 0); d.put(x + 1, y, manque ? M.dalle : M.bronzeNu, manque ? .12 : .5 + (n - .5) * .5 + (y % 37 === 0 ? -.4 : 0), 0, manque ? .8 : 1, 0); }
   // où chacun se tient : deux creux de pied, polis
   for (const l of LITS) for (const s of [-1, 1]) {
     const cx = l.place.x + s * 8, cy = l.place.y + (s * l.cote > 0 ? 2 : -1); for (let y = cy - 5; y <= cy + 5; y++) for (let x = cx - 8; x <= cx + 8; x++) { const u = (x - cx - l.cote * -1.5) / 7, v = (y - cy) / 4, q = Math.hypot(u, v); if (q < 1) d.put(x, y, { ...M.allee, wet: .5 }, .5 + q * .18 + (v > .4 ? .12 : v < -.3 ? -.2 : 0), u * .5, .84 - q * .1, 0); else if (q < 1.26) d.shade(x, y, 1.2); }
   }
-  for (const [x, y, rx, ry] of [[118, 1400, 26, 12], [250, 1396, 34, 12], [400, 1240, 30, 10], [196, 1000, 20, 8], [262, 500, 30, 9], [90, 654, 30, 9]] as const) flaque(d, x, y, rx, ry, x);
+  for (const [x, y, rx, ry] of [[118, 1032, 26, 12], [250, 1028, 34, 12], [400, 872, 30, 10], [196, 632, 20, 8], [262, 500, 30, 9], [90, 654, 30, 9]] as const) flaque(d, x, y, rx, ry, x);
 }
 /** Eau qui a suinté de la voûte : bord franc, fond sombre. */
 function flaque(d: Pinceau, cx: number, cy: number, rx: number, ry: number, s: number) {
@@ -69,9 +79,9 @@ function lit(d: Pinceau, l: Lit) {
   const px = l.cote < 0 ? P.poteauO : P.poteauE, py = y0 + 13; for (let z = 1; z <= 62; z++) for (const i of [0, 1]) d.put(px + i, py - z, M.boisGris, .46 - i * .2 + (z === 62 ? .2 : 0) + (noise(z * .3, px, s) - .5) * .2, i ? .5 : -.5, z === 62 ? .7 : 0, z);
   for (const [i, z] of [[0, P.crochet + 2], [0, P.crochet + 1], [1, P.crochet], [0, P.crochet - 1]] as const) d.put(px + i, py + 1 - z, M.fer, .66, 0, .3, z);
   const c = CHAPEAUX[l.chapeau]!, larg = c.r[0]!.length; poser(d, c, l.cote < 0 ? Math.max(P.ouest + 1, px + 1 - c.c) : Math.min(P.est - 1 - larg, px + 1 - c.c), py + 3, P.crochet - c.r.length + 3, { flip: l.cote > 0 });
-  // les souliers, cirés, la pointe vers l'allée ; au dix-septième lit, une autre paire à côté
+  // les souliers, cirés, la pointe vers l'allée ; au lit de celui à l'oiseau, une autre paire à côté
   const so = SOULIERS[l.souliers]!, su = 42 + (s % 3) * 3, w = so.r[0]!.length; poser(d, so, dir > 0 ? X(su) : X(su) - w + 1, y1 - 1, 0, { flip: dir < 0, wet: .5 });
-  if (l.id === 'o16') poser(d, PETITS_SOULIERS, X(su + 19), y1 - 1, 0, { wet: .5 });
+  if (l.id === 'o10') poser(d, PETITS_SOULIERS, X(su + 19), y1 - 1, 0, { wet: .5 });
 }
 
 /** Une chaîne tombée : maillons couchés, un sur deux de chant. */
@@ -112,12 +122,13 @@ function cloison(d: Pinceau) {
     for (let x = a; x < b; x++) for (let z = 1; z < 7; z++) d.put(x, y + 1 - z, M.taille, .34 + (z === 6 ? .26 : 0) - (z === 1 ? .16 : 0) + (noise(x * .1, z, 2) - .5) * .14, 0, z === 6 ? .7 : 0, z);
     for (let i = 0; i < 7; i++) for (let x = a; x < b; x++) if ((x * 3 + i * 5) % 7 > i) d.shade(x, y + 1 + i, .55);
   }
-  // l'enduit clair au-dessus du petit lit : quelqu'un l'a refait, d'une main trop grande
-  const dans = (x: number, z: number) => Math.min(x - 34, 246 - x, z - 7, 100 - z) + (fbm(x * .05, z * .07, 12, 2) - .5) * 18 + (noise(x * .35, z * .35, 13) - .5) * 2.4 > 4;
-  for (let z = 7; z < 101; z++) for (let x = 30; x < 250; x++) {
+  // l'enduit clair au-dessus du petit lit : quelqu'un l'a refait, d'une main trop grande ; et le reste du seau, au-dessus de celui d'à côté
+  for (const [g0, d0, h0] of [[34, 246, 100], [393, 457, 99]] as const) {
+  const dans = (x: number, z: number) => Math.min(x - g0, d0 - x, z - 7, h0 - z) + (fbm(x * .05, z * .07, 12, 2) - .5) * 18 + (noise(x * .35, z * .35, 13) - .5) * 2.4 > (g0 > 300 ? 0 : 4);
+  for (let z = 7; z < 101; z++) for (let x = g0 - 4; x < Math.min(d0 + 4, P.est); x++) {
     if (!dans(x, z)) continue; const haut = !dans(x, z + 1), bas = !dans(x, z - 1), g = !dans(x - 1, z), r = !dans(x + 1, z), passe = Math.sin(Math.hypot(x - 20, (z + 150)) * .34 + fbm(x * .03, z * .05, 5) * 5);
     d.put(x, y - z, M.enduit, .5 + (fbm(x * .03, z * .05, 9, 3) - .5) * .4 + (passe > .72 ? .07 : 0) + (haut || g ? .16 : 0) - (bas || r ? .2 : 0), g ? -.5 : r ? .5 : 0, haut ? .5 : bas ? -.5 : 0, z);
-  }
+  } }
   const c = P.petitCrochet; for (const [i, z] of [[0, 3], [0, 2], [0, 1], [0, 0], [1, 0], [2, 0], [2, 1]] as const) d.put(c.x + i, y + 1 - c.z - z, M.fer, i ? .8 : .6, 0, .3, c.z + z); d.shade(c.x + 1, y - c.z + 2, .7); d.shade(c.x + 2, y - c.z + 2, .75);
 }
 /** Le rideau qu'on a tendu pour lui, tiré contre le jambage. */
@@ -146,9 +157,9 @@ function petitLit(d: Pinceau) {
 function coulee(d: Pinceau) {
   const f = P.flaque, bord = (x: number, y: number) => Math.hypot((x - f.x) / f.rx, (y - f.y) / f.ry) + (noise(x * .13, y * .2, 31) - .5) * .5 - .1 * Math.sin(Math.atan2((y - f.y) * 2.4, x - f.x) * 5);
   for (let y = f.y - 20; y < f.y + 20; y++) for (let x = f.x - 40; x < f.x + 40; x++) { const q = bord(x, y); if (q < 1) { const e = q > .84; d.put(x, y, { ...M.bronzeNu, wet: e ? .5 : 1, dither: .15 }, e ? (y < f.y ? .4 : .96) : .3 + (fbm(x * .05, y * .1, 5) - .5) * .14, e ? (x - f.x) / f.rx * .5 : 0, e ? .74 : 1, 0); } else if (q < 1.35 && (x + y) % 2) d.tint(x, y, SUIE, .45); }
-  for (const [x, y] of [[240, 1549], [246, 1553], [172, 1534], [167, 1537]] as const) { d.put(x, y, { ...M.bronzeNu, wet: .8 }, .7, 0, .8, 0); d.put(x + 1, y, { ...M.bronzeNu, wet: .8 }, .4, .5, .8, 0); }
+  for (const [x, y] of [[240, 1181], [246, 1185], [172, 1166], [167, 1169]] as const) { d.put(x, y, { ...M.bronzeNu, wet: .8 }, .7, 0, .8, 0); d.put(x + 1, y, { ...M.bronzeNu, wet: .8 }, .4, .5, .8, 0); }
   // deux coques d'argile, l'empreinte en creux
-  for (const [cx, cy, s] of [[232, 1523, 1], [252, 1534, -1]] as const) for (let v = -9; v <= 9; v++) for (let u = -9; u <= 9; u++) {
+  for (const [cx, cy, s] of [[232, 1155, 1], [252, 1166, -1]] as const) for (let v = -9; v <= 9; v++) for (let u = -9; u <= 9; u++) {
     const k = (v + 9) / 18, l = 4.6 + 4 * Math.sqrt(k), casse = noise(u * .5, v * .5, cx) > .72 ? 1.4 : 0; if (Math.abs(u) > l - casse || (v === -9 && Math.abs(u) > 3)) continue; const dedans = Math.abs(u) < l - 2.4 && v > -7 && v < 8, z = dedans ? 1 : 3; d.put(cx + u, cy + v - z, M.argile, dedans ? .24 + u * s * .02 + k * .1 : .76 + (noise(u * .6, v * .6, 3) - .5) * .2 - u * .02, dedans ? -u / l * .6 : 0, dedans ? .8 : 1, z); if (!dedans) for (let q = z - 1; q > 0; q--) d.put(cx + u, cy + v - q + 1, M.argile, .34, 0, .1, q);
   }
 }

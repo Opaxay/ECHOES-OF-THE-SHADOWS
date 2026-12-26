@@ -48,6 +48,7 @@ Tout est mesuré dans les vraies salles (`src/levels/*.room.ts`) par `npx tsx to
 - La coupe ne passe jamais pour une cloche : le seau debout plafonne à 0,67 sur ce modèle (0,45 au brasero), le seau couché à 0,78, pour un seuil de 0,86 (0,83 au plus crédule que ce lieu permette).
 - Pont : couloir `{ x: 498, y: 282, w: 56, h: 32 }`, direction `'x'`, vrai à partir de 0,98. Jour maximal enjambé : 28 px.
 - Mesuré avec les portées et les fenêtres du niveau (B2 170, B3 190 ; coupe de 28 à 66 px, bord droit entre 832 et 880 ; cloche dont le sommet est à 50 px et plus). Avec B3 en x 826, la coupe tient même si sa portée descend à 140.
+- **Après la roue, le bruit ramène le géant au pont** : rester à l'est, voilé, et n'aller reprendre la lanterne et le seau que lui revenu à sa ronde (x > 690 ou < 300). Pris, tout le Lavoir est à refaire.
 
 ## Lieu 3, le Seuil
 | Énigme | Lampe | Objets | Marge | À la main | Bric-à-brac |
@@ -101,12 +102,12 @@ Tout est mesuré dans les vraies salles (`src/levels/*.room.ts`) par `npx tsx to
 
 ### Lieu 2, la Cour (`src/levels/cour.ts`)
 - **Passer la ruelle** : attendre voilé sous le porche (162, 232) que le géant s'éloigne. Il court à notre vitesse s'il nous repère ou nous entend courir : dans la ruelle, marcher.
-- **Le treuil** (hotspot `treuil`) : tenir ou tapoter. Barrée, la barque bute à x 630 ; dénouer le `taquet` ; elle descend alors jusqu'à 470 et y roule seule dès qu'on lâche passé x 560. **On ne peut pas se bloquer** : une fois en place, la manivelle ne sait que l'en hisser (jusqu'à x 558) et la pente l'y ramène. À chaque bout, un choc et un cran qui saute. La barque en place, on se réveille au treuil (point `barque`).
+- **Le treuil** (hotspot `treuil`) : tenir ou tapoter. Barrée, la barque bute à x 630 ; dénouer le `taquet` ; elle descend alors jusqu'à 470 et y roule seule dès qu'on lâche passé x 560. **On ne peut pas se bloquer** : une fois en place, la manivelle ne sait que l'en hisser (jusqu'à x 558) et la pente l'y ramène. À chaque bout, un choc et un cran qui saute. Le fracas du taquet attire le géant, et la manivelle aussi : s'écarter en (744, 292), voilé et immobile, jusqu'à ce qu'il soit rentré dans la ruelle. Pris, toute la cour est à refaire.
 - **Ce qui efface la figure du drap** : la lampe de la boutique. La rafale (toutes les 10 à 14 s, et juste après chaque butée ou chaque main sur la lampe) pousse l'enseigne devant elle : on le voit 3 s, les yeux s'ouvrent ensuite. La rafale ne fait que l'entrevoir : ce qu'elle découvre ne compte jamais pour une réponse (`sansVent`).
 - **Une issue** (`cour = 1`, grâce +.3) : prendre la `corde` du manteau, reculer jusqu'à (572, 262), lever la lanterne deux fois.
 - **L'autre** (`cour = -1`, grâce -.3) : le manteau du linge et le chapeau en (748, 254), au même point que le portemanteau (`valet`, qui porte le chapeau au départ et se rhabille d'un clic), lanterne en main vers (742, 291), lever deux fois.
 - **La lampe** (hotspot `lampe`) répond à la main, même de loin : elle la prend contre elle et la vue se tourne vers elle. Rien ne l'éteint que son geste à elle.
-- **La lanterne oubliée dans la ruelle** se reprend en sens inverse : attendre voilé sous le porche que le géant reparte vers l'est.
+- **La lanterne oubliée dans la ruelle** se reprend en sens inverse : attendre voilé sous le porche que le géant reparte vers l'est. Il revient avant qu'on ait regagné le porche : l'attendre au bout de la ruelle, voilé et immobile, puis marcher derrière lui.
 - `tests/cour.test.ts` (vingt coups de treuil au hasard, puis la fin) ; `FINIR=1 npx tsx tools/singe.ts cour 0-9 3`.
 
 ### Lieu 3, l'Arche (`src/levels/arche.ts`)
@@ -120,21 +121,19 @@ Tout est mesuré dans les vraies salles (`src/levels/*.room.ts`) par `npx tsx to
 - Pire coin accepté : objets à y 270 et flamme à y 296, note .82.
 - **Dernière place** : lever deux fois raccourcit l'attente ; rien n'y bloque.
 
-### Épisode 3, lieu 1, le Dortoir (`src/levels/dortoir.ts`)
-Aucune silhouette ici : tout se joue au rythme de l'heure. Cotes : `dortoir.room.ts` ; réglages : `HEURE`, `PAS` et `K` (dortoir.dormeurs.ts), `CAPE` (cape.ts).
+### Épisode 3, lieu 1, le Dortoir (`src/levels/dortoir.ts`, la chambre : `dortoir.chevet.ts`)
+Cotes : `dortoir.room.ts` ; réglages : `HEURE`, `PAS` et `K` (dortoir.dormeurs.ts), `CAPE` (cape.ts), `CHEVET` (src/art/chevet.ts, gestes au bord du lit).
 
+- **La chambre, le lit vide.** Celui à l'oiseau dort debout derrière la cloison. Passer le seuil avec la petite cloche, ou réveiller le voisin : il vient. La première fois il sonne devant le voisin (son ombre au mur), puis au pied du petit lit (l'ombre d'un lit plat, 2,7 s) ; il tâte, nous trouve et nous recouche. Ce n'est pas une mort. Ensuite il ne resonne que si le lit a changé.
+- **Remplir le lit** : le traversin, plié sur le grand lit du voisin (`traversin`, à deux mains), sous la couverture (`petit_lit`), puis la petite cloche sur l'oreiller (`petit_lit` encore). Une moitié seule ne suffit pas : il défait, tout est par terre à portée. L'ordre est libre.
+- **Reprendre la cloche** (`oreiller`) : pendant l'heure seulement. Il lève la tête à la note, sa main quitte l'oreiller de 0,75 s à 2,6 s. À découvert il la serre, on recule d'un pas, rien n'est perdu. Sans elle on ne passe pas le seuil. `dortoir_lit` : 1 rempli, 2 cloche reprise.
 - **L'heure** tombe toutes les 5,4 s et couvre nos pas 1,95 s : avancer tant que les têtes sont baissées, se figer ensuite. Un faux pas se pardonne à qui se fige. Un pas qu'on entend fait un rond au sol, large comme le bruit (`dortoir.ronds.ts`) ; sous l'heure, il n'en fait pas.
-- **La cape, une seule règle dans tout l'épisode** (`src/levels/cape.ts`) : voilé ET immobile (moins de 14 px/s), on n'est plus là ; un géant qui cherche s'arrête à 60 px, se penche 2,7 s sans nous toucher, et rentre. Un pas ou la cape lâchée sous sa main : pris. Il ne nous touche que quand il nous prend. Voilé en marchant, le pas pèse trois fois moins ; on n'est pris qu'au contact (26 px). Elle se montre une fois, toute seule, à la sortie de la chambre (`dortoir_cape`), et finit par quatre pas voilés.
-- **La porte** : trois poussées, chacune pendant l'heure. Un appui à contretemps la fait gronder, il reste arc-bouté contre elle, et elle cède au coup suivant ; s'écarter la lâche. Tenir le clic : elle cède toute seule à chaque heure, ouverte en 14 s au plus. Quatre appuis pour rien entre deux coups éveillent un dormeur. Marcher contre elle ne fait que la faire geindre.
-- **Le vestiaire** (après la porte, `dortoir.vestiaire.ts`) : une seconde cloche de l'heure, dans le coin de l'entrée ; son sonneur la tire une dernière fois et s'endort. À nous de sonner, au même pas. Réglages dans `K` :
-  - **Bon coup** : 3,6 s au moins après le précédent (le nôtre ou le sien). Toute la salle s'incline d'un bloc, redressés compris, la grande cloche résonne, et l'on marche 1,95 s.
-  - **Trop tôt** : le plus proche se redresse, et l'attente repart de zéro.
-  - **Silence** : à 5,4 s les têtes attendent l'heure et se relèvent ; à 8 s l'un se redresse, puis un autre toutes les 2,2 s. Un pas à découvert en redresse un aussi.
-  - Au **troisième redressé**, le plus proche vient, à 46 px/s : un bon coup l'arrête et le renvoie dormir ; voilé et immobile, il ne trouve rien ; sinon il nous reprend, et l'on repart de l'entrée de la salle, en deux secondes.
-  - Marge : un quart de trop ou de moins sur chaque intervalle passe toujours.
-- **L'arche de la forge** : un géant y dort debout. Il pose la main sur la tête de qui vient (à 66 px du mur, si personne n'est redressé) ; il ne s'écarte que si l'on porte la petite cloche (`dortoir_tete`). C'est le seul endroit du lieu où elle est obligatoire : la nef et le vestiaire se finissent tête nue.
-- **Sans effet sur la suite** : le vieux poêle fendu (le toucher, ou sonner à moins de 130 px), les deux bouts de chaîne, la corde du sonneur endormi. Ils répondent, et font remuer les plus proches si l'heure ne couvre pas.
-- Un nouveau plan se vérifie en relançant `tests/dortoir.test.ts`.
+- **La cape, une seule règle dans tout l'épisode** (`src/levels/cape.ts`) : voilé ET immobile (moins de 14 px/s), on n'est plus là ; un géant qui cherche vient à nos côtés, touche la petite cloche du doigt, écoute, et rentre (`geants.ts`, 3,8 s ; sa main s'en va à 2,8 s). Un pas ou la cape lâchée avant : pris. Un mur entre lui et nous : il fait le tour (`voie.ts`). Voilé en marchant, le pas pèse trois fois moins ; on n'est pris qu'au contact (26 px). Elle se montre une fois, toute seule, au premier dormeur de la nef (`vu_cape`), et finit par quatre pas voilés.
+- **La porte** : une seule poussée, à n'importe quelle heure, et l'on est à la fonderie.
+- **Sans effet sur la suite** : le vieux poêle fendu (le toucher, ou sonner à moins de 130 px), les deux bouts de chaîne. Ils répondent, et font remuer les plus proches si l'heure ne couvre pas.
+- **Pris dans la nef** : elle recommence à son entrée (`nef`), le petit lit reste plein. La petite cloche est par terre à côté de lui, à ramasser (`petite_cloche.ts`) ; il ne s'éloigne pas sans elle, il se retourne de lui-même. Dans la chambre on ne meurt pas.
+- **Anciens points** (`vestiaire`, `arche`, `gamelles`…) : l'entrée de la nef si la petite cloche a été trouvée, sinon `start`.
+- Un nouveau plan se vérifie en relançant `tests/dortoir.test.ts` et `tests/voie.test.ts`.
 
 ### Épisode 3, lieu 2, la Fonderie (`src/levels/fonderie.ts`)
 Ici la lampe est un bruit : la place qui compte est celle du **héros quand il sonne**. L'ombre se lit sur la grande porte (x 575 à 1005), tant que le son la dessine (1,4 s).
@@ -156,18 +155,25 @@ Ici la lampe est un bruit : la place qui compte est celle du **héros quand il s
 - Un nouveau plan des pierres, des crans ou de la porte se vérifie en relançant `tests/fonderie.test.ts`.
 
 ### Épisode 3, lieu 3, les Lampes (`src/levels/lampes.ts`)
-Une seule silhouette, et une seconde issue sans silhouette. Cotes : `lampes.room.ts`, `LAMPES_GEO` ; calcul : `npx tsx tools/rooms/lampes.ts`.
+On cherche à l'oreille, entre des rondes ; puis une seule silhouette, et une seconde issue sans silhouette. Cotes : `lampes.room.ts`, `LAMPES_GEO`.
 
 | Silhouette | Lampe | Marge | Notes |
 |---|---|---|---|
 | **L'échelle** (seuil .60, au bord de la trappe) | la nôtre, posée au sol dans la loge, spawn `juste` | 91 places justes sur la grille d'essai | la veilleuse la fait aussi (1.00), mais elle ne compte pas seule : il faut qu'il regarde, donc que notre flamme soit posée |
 
-- **Première issue** (`souffrant = -1`, grâce -.3) : l'échelle reconnue 1,2 s, puis monter jusqu'en haut. Reprendre la lanterne en chemin fait redescendre.
+- **Où est la nôtre** : une des trois `caches` (x 122, 412, 536), tirée à l'entrée et gardée dans `flags.lampes_ou` (1, 2, 3). Les deux autres places portent une lampe comme les autres.
+- **La vague** (`lampes.vague.ts`) : sonner. De loin, cinq temps d'ouest en est (travée 1, 2, la niche seule et très aiguë, 3, 4) ; la travée de la nôtre reste noire et muette. À moins de 62 px du mur et 16 px d'une travée, ses sept lampes répondent une à une, de gauche à droite ; la nôtre se tait. L'éclat et la note partent toujours ensemble ; quand la vague est passée, tout le mur garde une braise 2,2 s de plus, sauf un endroit. Une vague chasse l'autre : un second coup ne la relance pas.
+- **La reprendre** : la touche de la lanterne ou « agir », sous la cloche ou non, à 13 px de côté et 44 au sud du mur. Entrer dans la loge sans elle est permis.
+- **Les rondes** (`lampes.rondes.ts`) : trois, aux trois allées. Un coup de cloche les attire de 480 px ; notre flamme découverte se sent à 118 px. Voilé et immobile, on n'est plus là (`cape.ts`) : il se penche, ne trouve personne, s'en retourne de 110 px, écoute, puis reprend son tour ; on a neuf secondes. Un reste de ciel les suit (`CIEL` dans `lampes.rondes.ts`, lumière `lointaine` : sans halo ni reflet) : un fil froid sur la cloche et l'épaule, un peu de clarté sous leurs pieds. Celui du mur s'arrête 5,6 s devant la niche à chaque passage : alors on passe dans son dos. Derrière la grille, ils ne nous cherchent plus. Tant qu'ils cherchent, l'image est grise et le son sourd (`peur`, fond .3) ; elle monte quand l'un d'eux tend l'oreille, vient ou se penche, et ne retombe jamais tant qu'il est à moins de 90 px (`PEUR`) ; tout revient avec notre flamme, dans la loge, et quand c'est fini.
+- **Pris** : la salle recommence à son entrée (`start`), ou au pied du mur si la nôtre était reprise (`lueur`), ou derrière la grille (`nuit`). La petite cloche est par terre ; on ne passe pas la grille sans elle.
+- **Première issue** (`souffrant = -1`, grâce -.3) : l'échelle reconnue 1,2 s, puis monter jusqu'en haut. Reprendre la lanterne en chemin fait redescendre. La petite cloche reste dans la loge.
 - **Seconde issue** (`souffrant = 1`, grâce +.3) : manteau devant la veilleuse, à 34 px au plus (rien au-delà de 74), notre flamme cachée ou restée dehors, 30 s ; 24 s après un premier essai rompu. Lâcher trop tôt : il sursaute, on recommence.
-- **Ensuite** : 4,5 s au moins, 9,5 s au plus, puis la grille s'ouvre toute seule ; repartir par l'ouest, lanterne en main. Laissée dans l'allée, elle se reprend au passage.
-- **La lanterne** se reprend avec sa touche ou en touchant, sous la cloche ou non, à 52 px de part et d'autre. Entrer dans la loge sans elle est permis.
-- **Dernier plan** : toucher la flaque, lanterne en main. Après la première issue elle arrive éteinte ; un appui donné pendant qu'elle glisse compte.
-- Un nouveau plan de la loge se vérifie en relançant `tests/lampes.test.ts`.
+- **Ensuite** : à la niche du milieu (x 322, 24 px de côté), la touche pose notre lampe, un second appui la couvre de la petite cloche. Puis suivre celui qui se lève jusqu'à la baie de l'est : il ne la force que si l'on est à moins de 230 px. Passer entre les barreaux.
+- **Le souvenir** (`refus`, `lampes.echos.ts`) : sonner dans la loge, à moins de 60 px de la chaise (898,236). Plume au mur, x 917. Facultatif.
+- **La ruelle** : on arrive sans rien. La lampe puis la petite cloche nous sont rendues ; la lampe se reprend avec sa touche, la cloche avec « agir ». La flaque ne répond qu'avec les deux.
+- Reprises : `start`, `lueur`, `loge`, `nuit`, `coin`, `miroir` ; un autre nom ramène à `start`.
+- **Durée** : 2 min 15 par le haut, 3 min 05 par la petite place, pour qui connaît tout et ne se trompe jamais (robot, de l'entrée à la salle suivante).
+- `tests/lampes.test.ts` ; `FINIR=1 npx tsx tools/singe.ts lampes 0-9 3`.
 
 ### Épisode 4, lieu 1, les Coulisses (`src/levels/coulisses.ts`)
 | Ce qu'il faut voir | Lanterne | Lampe à pied | Objet | Marge |
@@ -230,8 +236,9 @@ Aucune silhouette à composer : des lampes à remettre à leur place, puis une a
 - **Une place est juste** à 9 px près dans chaque sens : la personne se dresse aussitôt, lampe de ronde ou pas (`shadow_solid`, le seul moment où on l'entend). Jusqu'à 22 px en x et 34 en y, elle remue tout de suite, d'autant plus haut que c'est près, et des étincelles vont de la mèche vers elle. Notre lanterne à sa place : elle remue aussi, rien de plus.
 - **Prendre la lampe de quelqu'un** demande deux appuis à moins de 3 s : au premier il lève la tête, au second elle est à nous. Seules les lampes égarées portent le liseré. Deux lampes à la même place : la plus loin du centre est en trop, elle se prend d'un seul appui.
 - **La file** : il manque n = 4 (sa lampe est contre la banquette, x 256, y 613) et n = 7 (roulée dans l'allée, x 366, y 666). Les deux remises, la file ne s'interrompt plus.
-- **Passer** : suivre la lampe sur la bande, de 24 px devant à 90 px derrière (à 190 on tombe). Au retour de la lampe, on revient avec elle. La cloche la rappelle au début ; tomber aussi (0,5 s après), et l'attendre 1 s au bord de l'accès (x < 126, y < 590) quand elle est déjà passée.
-- **Au premier passage** (point `start` seulement), quelqu'un de petit prend la bande derrière la lampe, saute les deux places vides et lâche en (606, 576) la lampe du porteur (`grenier.petit.ts`). La lampe rappelée avant la fin, il recommence.
+- **Passer** : suivre la lampe sur la bande, de 24 px devant à 90 px derrière (à 190 on tombe). Au retour de la lampe, on revient avec elle. La cloche la rappelle au début, et l'attendre 1 s au bord de l'accès (x < 126, y < 590) quand elle est déjà passée.
+- **Tomber** : tout le grenier recommence, les lampes remises sont de nouveau égarées ; celle du porteur est déjà sur la bande, sans rejouer le petit.
+- **Au premier passage** (point `start` seulement, jamais après une chute), quelqu'un de petit prend la bande derrière la lampe, saute les deux places vides et lâche en (606, 576) la lampe du porteur (`grenier.petit.ts`). La lampe rappelée avant la fin, il recommence.
 - **Toucher la flamme qui passe** : elle s'arrête 1,5 s et se penche ; ceux qui sont debout se tournent. Rien d'autre.
 - **Sons** : un passage où l'on ne fait rien ne donne que deux ruptures (`belief_break`), une par place vide, et seulement à moins de 300 px du héros.
 - **Le porteur** (place (796, 630)) : sa lampe est tombée sur la bande, (606, 576), à prendre en passant ; ou n'importe quelle autre. Il tend les mains 7 s quand la ronde s'arrête devant lui : monter vers lui ou « agir ». Trop tard, il recommence au passage suivant. Tant qu'on est de l'autre côté du vide, la lampe fait demi-tour en x 500 (`DEMI`) : 16 s d'absence au lieu de 45.
@@ -262,7 +269,7 @@ Une ombre à montrer à celui qui passe avec sa lampe : le cerf-volant pendu à 
 - **Le seuil** : porte ouverte, avancer vers la lumière à moins de 112 px de (92, 222) lance la fin, d'où qu'on vienne (`devant`). La page du carnet s'écrit au moment où l'épisode finit : elle s'annonce à l'épisode suivant.
 
 ### Épisode 6, lieu 1, la Route (`src/levels/route.ts`)
-Quatre plis dans une seule image, un point de reprise à chacun (`start`, `faille`, `arbre`, `champ`), plus `portes`. Coordonnées du pli (`PLIS` de `route.room.ts`). Au soleil, il se défait en 3,5 s ; à l'ombre, 1,6 s le remettent d'aplomb.
+Quatre plis dans une seule image, un point de reprise à chacun (`start`, `faille`, `arbre`, `champ`), plus `portes`. Chaque pli est une salle : s'y défaire recommence ce pli-là, le champ depuis son bas même arrivé aux portes. Coordonnées du pli (`PLIS` de `route.room.ts`). Au soleil, il se défait en 3,5 s ; à l'ombre, 1,6 s le remettent d'aplomb.
 
 | Pli | Ce qu'il faut | Qui | Geste | Marge |
 |---|---|---|---|---|

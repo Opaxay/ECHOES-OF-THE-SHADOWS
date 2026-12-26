@@ -3,7 +3,7 @@
  * Vérité et solutions du lieu : docs/SPOILERS_HISTOIRE.md, épisode 4 ; docs/SOLUTIONS.md. Cotes : salle.room.ts.
  * Le public : salle.gens.ts. Les ombres que la salle garde : salle.conte.ts ; de combien on en est loin : salle.presque.ts. Les souvenirs : salle.echos.ts. Le dernier balcon : salle.loin.ts.
  */
-import type { DrawSprite, ItemId, Light, MusicId, Puppet, SfxId, Vec2 } from '../core/types';
+import type { DrawSprite, ItemId, Light, MusicId, Puppet, SfxId, Silence, Vec2 } from '../core/types';
 import { attache, setAnim } from '../puppets/index';
 import type { EchoScene, Level, Script, World } from './api';
 import { aPortee, Bloque } from './bloque';
@@ -232,8 +232,8 @@ export default function salle(): Level {
   }
   /** Elle souffle. */
   function* souffler(): Script {
-    tenir(); const p = w.player, s = elle!; gens.applaudit = 0; gens.agitation = 0; w.audio.hush?.({ depth: 1, fade: 1.6, keep: ['corps', 'blow_out', 'prompter_breath', 'seat_up'] }); jouer('silence', 2.4); s.facing = w.lantern.pos.x > A ? 1 : -1; geste(s, 'souffle'); reaction = 99; w.camera.focus = { x: A, y: N + 38 }; if (loin(p.pos, w.lantern.pos) < 16) yield* aller({ x: p.pos.x + (p.pos.x < A ? -14 : 14), y: p.pos.y - 8 }, 30); p.facing = p.pos.x < A ? 'e' : 'w';
-    yield 4.1; w.audio.sfx('prompter_breath', { x: A, y: G.trou.y1 }); yield 1; eteindre();
+    tenir(); const p = w.player, s = elle!; gens.applaudit = 0; gens.agitation = 0; const tu: Silence = { depth: 1, fade: 1.6, keep: ['corps', 'blow_out', 'prompter_breath', 'seat_up'] }; w.audio.hush?.({ ...tu, brule: 5 }); jouer('silence', 2.4); s.facing = w.lantern.pos.x > A ? 1 : -1; geste(s, 'souffle'); reaction = 99; w.camera.focus = { x: A, y: N + 38 }; if (loin(p.pos, w.lantern.pos) < 16) yield* aller({ x: p.pos.x + (p.pos.x < A ? -14 : 14), y: p.pos.y - 8 }, 30); p.facing = p.pos.x < A ? 'e' : 'w';
+    yield 4.1; w.audio.sfx('prompter_breath', { x: A, y: G.trou.y1 }); yield 1; w.audio.hush?.({ ...tu, fade: 0 }); eteindre();
     // le souffle passe sur la salle : les petites lampes, un rang après l'autre
     for (let r = 0; r < G.rangs.n; r++) { gens.tous(q => (q.s.rang === r ? 'droit' : null), q => q.q * .16); yield .17; } yield* pendant(1.2, k => { nuit = k; }); w.removePuppet('souffleuse'); elle = null; w.weigh(.35); yield* sieges();
   }

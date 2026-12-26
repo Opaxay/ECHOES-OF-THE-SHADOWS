@@ -1,6 +1,6 @@
 /**
  * DÉCOR DU DORTOIR. Lancer : npx tsx tools/rooms/dortoir.ts
- * Une seule image pour la nef, la rampe et le vestiaire ; les cotes viennent de src/levels/dortoir.room.ts.
+ * Une seule image pour la nef et la rampe ; les cotes viennent de src/levels/dortoir.room.ts.
  * Le masque du jour est calculé, pas peint : chaque tache des soupiraux est projetée sur ce qu'elle touche, barreaux et ombres compris.
  */
 import { dirname, join } from 'node:path';
@@ -9,10 +9,9 @@ import type { Pixels } from '../../src/core/types';
 import { JOUR, LITS, NEF, PLAN as P, TACHES } from '../../src/levels/dortoir.room';
 import { savePng, saveSurface } from '../paint/kit';
 import { BANDES } from './dortoir.bandes';
-import { nef } from './dortoir.nef';
+import { nef, passage } from './dortoir.nef';
 import { Pinceau, fbm } from './dortoir.pinceaux';
 import { rampe, soleil } from './dortoir.rampe';
-import { vestiaire } from './dortoir.vestiaire';
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '../../public/art/rooms');
 
@@ -29,10 +28,12 @@ function veille(x: number, y: number, z: number): number {
   }
   return v;
 }
+/** La pierre polie par les pas rend un peu du ciel, de moins en moins loin de la fenêtre ; les joints, non. */
+const accroche = (d: Pinceau, x: number, y: number) => { const k = passage(x, y); return k <= 0 || d.s.albedo.data[(y * d.w + x) * 4 + 1]! < 62 ? 0 : k * (.17 - Math.max(0, x - 120) * .0004); };
 function jour(d: Pinceau): Pixels {
   const p: Pixels = { w: d.w, h: d.h, data: new Uint8ClampedArray(d.w * d.h * 4) }, haut = relief(d), kx = JOUR.x / JOUR.z, ky = JOUR.y / JOUR.z;
   for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) {
-    const i = (y * d.w + x) * 4; p.data[i + 3] = 255; if (x >= NEF.w) continue; const z = d.zAt(x, y), wy = d.wyAt(x, y), fx = x - kx * z, fy = wy - ky * z; let v = veille(x, wy, z);
+    const i = (y * d.w + x) * 4; p.data[i + 3] = 255; if (x >= NEF.w) continue; const z = d.zAt(x, y), wy = d.wyAt(x, y), fx = x - kx * z, fy = wy - ky * z; let v = Math.max(veille(x, wy, z), z ? 0 : accroche(d, x, y));
     for (const t of TACHES) {
       const u = (fx - t.x) / t.w + .5, w = (fy - t.y) / t.h + .5; if (u < -.06 || u > 1.06 || w < -.06 || w > 1.06) continue;
       const bord = Math.min(u * t.w, (1 - u) * t.w, w * t.h, (1 - w) * t.h) + (fbm(fx * .2, fy * .2, 3) - .5) * 3, b = Math.abs((((u * (t.barres + 1)) % 1) + 1) % 1 - .5) * t.w / (t.barres + 1), barre = u > .1 && u < .9 && t.w / (t.barres + 1) / 2 - b < 1.7, trav = Math.abs(w - .5) * t.h < 1.6;
@@ -46,7 +47,7 @@ function jour(d: Pinceau): Pixels {
 }
 
 const d = new Pinceau(P.w, P.h), t0 = Date.now();
-nef(d); vestiaire(d); rampe(d);
+nef(d); rampe(d);
 const sol = jour(d); soleil(d, sol.data);
 saveSurface(d.s, `${OUT}/dortoir`); savePng(sol, `${OUT}/dortoir.sun.png`);
 for (const [file, b] of BANDES) saveSurface(b.s, `${OUT}/${file.split('/').pop()!}`);

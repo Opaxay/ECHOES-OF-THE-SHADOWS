@@ -111,7 +111,7 @@ class Dormeur extends HeroSim {
   }
   /** Debout, cape et écharpe finissent là où l'attente les prend : la cape retombe par-dessus ses bras. `reste` secondes avant d'y être, sur `sur`. */
   private rejoint(d: V, reste: number, sur: number, dt: number) {
-    const but = repris(attendNu(), 's', 0), k = Math.min(1, 2 * dt / (reste + dt)) * smooth(0, .5, 1 - reste / sur);
+    const but = repris(attendNu(), 's', 0).sim, k = Math.min(1, 2 * dt / (reste + dt)) * smooth(0, .5, 1 - reste / sur);
     for (const [c, b] of [[this.cape, but.cape], ...this.tails.map((c, i) => [c, but.tails[i]!])] as [Cloth, Cloth][]) for (let i = 0; i < c.p.length; i++) c.p[i]! += (b.p[i]! + d[i % 3]! - c.p[i]!) * k;
   }
   avance(p: Pose, dt: number, o: Couvre) {

@@ -38,7 +38,7 @@ export interface Player {
   veiled: boolean; raised: boolean;
   /** la petite cloche est sur sa tête : noir complet, chaque bruit dessine (Scene.sonar) */
   helmet: boolean;
-  /** il a cette cloche avec lui : sans lanterne du tout, la touche de la lanterne la met et l'ôte. Faux à l'entrée d'un lieu : à redire dans init(). `helmet` passe d'un lieu à l'autre, pas d'une partie à l'autre */
+  /** il a cette cloche avec lui : elle se voit sur lui, et la main libre la touche de la lanterne la met et l'ôte ; faux, elle n'est nulle part sur lui. Faux à l'entrée d'un lieu : à redire dans init(). `helmet` passe d'un lieu à l'autre, pas d'une partie à l'autre */
   hasHelmet: boolean;
   frozen: boolean;                         // cinématique
   /** force une animation (ex. 'wake', 'climb', 'kneel', 'knock') ; null = automatique */
@@ -47,6 +47,8 @@ export interface Player {
   animSpeed?: number;
   /** ses deux mains tiennent une chose que le lieu dessine lui-même (à `World.paume`) : il marche, s'arrête et se tourne comme un homme qui porte. Remis à faux à l'entrée d'un lieu */
   charge?: boolean;
+  /** la scène en cours dessine elle-même la petite cloche à sa main (elle se balance) : on ne la peint pas deux fois */
+  montree?: boolean;
   visible: boolean;
 }
 export interface Lantern { lit: boolean; carried: boolean; pos: Vec3 /* si posée */ }
@@ -96,8 +98,14 @@ export interface Watcher {
   cap?: number;
   /** rayon de ce sur quoi on bute quand il dort debout, px ; défaut 9. 0 : adossé à un mur, il ne gêne personne, on glisse contre son manteau */
   corps?: number;
+  /** après le coup, il revient sur celui qu'il a pris (src/world/veille.ts) */
+  veille?: boolean;
+  /** tout à ce qu'il fait : il ne nous voit pas, et rien ne se tend autour de lui */
+  occupe?: boolean;
   /** celui à l'oiseau gravé : mêmes gestes, sa cloche, et une seconde petite note à chaque coup (src/world/oiseau.ts) */
   oiseau?: boolean;
+  /** 0..1, défaut 1 : il s'efface le temps d'un souvenir, pour ne pas en cacher les ombres */
+  alpha?: number;
 }
 /** Brasero (ou bougie). Le coeur pose l'objet, la flamme et la lumière ; « use » avec la lanterne allumée l'allume, un veilleur l'éteint. */
 export interface BrazierState { id: string; pos: Vec2; lit: boolean; radius: number; /** défaut 'brasero' */ model?: PropId; /** hauteur de flamme, défaut selon le modèle */ flameZ?: number; /** hauteur de l'appui, défaut 0 */ z?: number }
@@ -161,6 +169,7 @@ export interface World {
   kept(id: ItemId): boolean;
   /** hauteur de l'appui le plus haut sous (x, y) : sol, table, objet plat */
   supportAt(x: number, y: number): number;
+  /** le point libre le plus proche de `p` pour un corps de rayon `r` : ni mur, ni meuble, ni `round` */ clearSpot(p: Vec2, r: number, round?: { x: number; y: number; r: number }[]): Vec2;
 
   // ombres
   /** lumière active la plus forte éclairant ce point, avec ombres (lanterne ou brasero) */
@@ -203,7 +212,18 @@ export interface World {
   /** null : il n'est plus là, d'un coup (écran noir, trou noir) */
   crow(at: Vec2 | null, opts?: CrowOpts): void;
   sketch(id: string): void;                // ajoute un croquis au carnet
-  checkpoint(id: string): void;
+  /** un point de passage : quitter et revenir ramène ici. `salle` : une nouvelle salle y commence, et mourir ensuite n'ira pas plus loin en arrière ; init() doit savoir s'ouvrir à ce point comme à l'entrée du lieu */
+  checkpoint(id: string, salle?: boolean): void;
+  /**
+   * LA MORT. À appeler une fois l'image noire (ou blanche) : la salle repart de zéro à son entrée, avec exactement ce qu'on avait en y entrant (src/world/reprise.ts), dans un niveau tout neuf.
+   * Rien à remettre en place, et plus rien à faire après : le script qui l'appelle s'arrête là. `init()` est rejouée au point d'entrée de la salle, `revenu` à vrai ; puis il se relève dans le noir, sauf si init() garde le héros figé ou lance son propre fondu.
+   * Le coeur l'appelle déjà après une extinction, une chute dans le vide et le plein soleil.
+   */
+  recommencer(): void;
+  /** Un lieu qui a sa propre capture appelle `inscrit()` dès l'instant où l'on est pris, avant toute image : fermer le jeu n'y échappe pas. */
+  readonly reprise: { inscrit(): void };
+  /** on est mort dans cette salle : init() met tout en place d'un coup et rend la main, sans rejouer une longue entrée */
+  readonly revenu: boolean;
   snuff(by?: Watcher): void;               // mise à mort de la lanterne
   /**
    * Un fondu au noir, puis l'autre lieu. `net` : pas de noir, pas une image perdue. Le lieu a été préparé avant (`prepare`), on y entre entre deux images ;
@@ -275,7 +295,7 @@ export interface World {
   registre(s?: ScenarioRegistre): Registre;
 
   // ── épisode 6 ──
-  /** s de plein soleil avant qu'il ne se défasse (l'idée : 3,5) ; 0, par défaut : le soleil ne lui fait rien. À poser dans init(). La petite cloche n'en protège pas : c'est au lieu de remettre 0 s'il le veut. Chaque point de reprise doit être à l'ombre : c'est là qu'il revient si plus aucun abri ne tient */
+  /** s de plein soleil avant qu'il ne se défasse (l'idée : 3,5) ; 0, par défaut : le soleil ne lui fait rien. À poser dans init(). La petite cloche n'en protège pas : c'est au lieu de remettre 0 s'il le veut. Chaque point de reprise doit être à l'ombre */
   sunHurts: number;
   /** part 0..1 du soleil cachée au sol à cet endroit : blocs, objets, blocs mobiles, et ombres peintes (`RoomDef.shades`). 1 sans soleil */
   shade(at: Vec2): number;
@@ -325,10 +345,23 @@ export interface World {
  * À l'arrivée, l'écran est noir : le coeur ouvre seul le fondu, SAUF si init() lance w.fade(...) ou gèle le héros (cinématique : à vous d'éclaircir).
  * findShape / bridgeCoverage : à appeler à chaque update ; le coeur étale le calcul et ne recalcule que si quelque chose a bougé.
  */
+/**
+ * LA PEUR DE FOND d'un lieu où l'on se cache : l'image tire vers le gris, le son s'étouffe, et cela tient tant qu'on n'est pas tiré d'affaire (src/world/peur.ts).
+ * Les veilleurs qui cherchent d'eux-mêmes la font monter sans qu'on ait rien à écrire ; `danger` ne dit que ce que le coeur du jeu ne voit pas.
+ */
+export interface PeurDuLieu {
+  /** ce qu'il en reste quand rien ne bouge. 0 rien, 1 autant qu'une poursuite ; on cherche encore son chemin avec .5 */
+  fond: number;
+  /** lu à chaque pas : null, rien à craindre ici (accueil, salle ouverte, scène qu'on nous joue) ; 0, tout dort ; 1, on nous cherche partout. Absent : toujours 0 */
+  danger?(w: World): number | null;
+}
 export interface Level {
   id: LevelId; room: RoomDef; echoes: EchoScene[];
+  peur?: PeurDuLieu;
   /** aucune aide de touche ne s'affiche ici : le joueur sait tout, et rien ne doit passer devant l'image */
   sansAide?: boolean;
+  /** ici, et maintenant, la touche de la lanterne prend autre chose : elle ne met pas la petite cloche, que le héros garde pourtant avec lui ; 'tout' : elle ne pose pas non plus la lanterne qu'il tient */
+  touchePrise?(): boolean | 'tout';
   init(w: World, checkpoint: string): void;
   update(w: World, dt: number): void;
   onUse?(w: World, hotspotId: string): void;
@@ -349,9 +382,6 @@ export interface Level {
   onCall?(w: World, how: Appel, at: Vec2): void;
   /** il vient d'ouvrir son livre. Le lieu ne bouge plus tant qu'il lit : ce qu'on y change se voit quand il relève la tête */
   onBook?(w: World): void;
-  /** le soleil l'a défait : il est déjà à la dernière ombre, l'image est encore blanche. Le lieu peut le déplacer, ou remettre un abri */
-  onFaded?(w: World): void;
   /** `endless` : la bande vient de repasser (`laps` fois en tout) ; à lui de faire glisser ses propres figurants de `by` px */
   onLap?(w: World, laps: number): void;
-  onSnuffed?(w: World): void;              // après le noir : remettre veilleurs et héros à une position juste
 }

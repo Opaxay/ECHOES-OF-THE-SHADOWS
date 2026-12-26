@@ -1,4 +1,5 @@
 /** Ce qui bouge dans le dortoir : la porte de bronze, la cloche de l'heure, les couvertures, une gamelle. Une bande par chose, images côte à côte. */
+import { CHEVET, drapX } from '../../src/art/chevet';
 import { DORTOIR_SPRITES as S, PLAN as P } from '../../src/levels/dortoir.room';
 import type { Mat } from '../paint/kit';
 import { cloche } from './dortoir.objets';
@@ -51,13 +52,17 @@ function bourdon(d: Pinceau, k: number, ax: number, ay: number) {
 }
 
 // ───────────── LES COUVERTURES ─────────────
-/** La petite, faite de bouts de toutes les autres. Tirée jusqu'au menton ; ou rejetée au pied du lit. */
+/** La petite, faite de bouts de toutes les autres. Tirée jusqu'au menton ; rejetée au pied du lit ; ou à mi-chemin, tirée par quelqu'un : ce qui est couché dessous dépasse encore, et l'ourlet se soulève entre ses doigts. */
 function couverture(d: Pinceau, k: number, ax: number, ay: number) {
   const l = P.petitLit, x0 = ax - (l.x1 - l.x0) / 2, y1 = ay, y0 = ay - (l.y1 - l.y0), h = l.h, coudre = (x: number, y: number, z: number) => patchwork(x - x0, (y - y0) * 1.35 + Math.max(0, h + 9 - z) * (y > y0 + 11 ? .9 : 0) - 3);
-  const corps = (x: number, y: number) => { const u = x - x0; if (u < 17 || u > 53 || y < y0 + 1 || y >= y1) return null; const v = (y - (y0 + 10.5)) / 7, q = v * v, dos = u < 20 ? .7 + (u - 17) * .1 : 1 - Math.max(0, u - 30) / 40; return h + 2 + (q < 1 ? Math.sqrt(1 - q) * 7.6 * dos + Math.sin(u * .5) * .4 : 0); };
+  const n = CHEVET.drap.n - 1, i = k === 0 ? n : k - 2, haut = Math.round(P.chevet.x + drapX(n) - l.x0), bord = k === 1 ? 0 : Math.round(P.chevet.x + drapX(i) - l.x0), tire = Math.sin(Math.PI * i / n), linge = (u: number) => u < bord + 3;
+  const corps = (x: number, y: number) => {
+    const u = x - x0; if (u < haut || u > 53 || y < y0 + 1 || y >= y1) return null; const v = (y - (y0 + 10.5)) / 7, q = v * v, dos = u < haut + 3 ? .7 + (u - haut) * .1 : 1 - Math.max(0, u - 30) / 40, rond = q < 1 ? Math.sqrt(1 - q) * dos : 0;
+    if (u < bord) return q < .82 ? h + 1 + rond * 6.4 : null; const pli = tire * Math.max(0, 1 - Math.abs(u - bord - 2) / 3.5) * 2.4 + tire * Math.sin((u - bord) * 1.15 + y * .22) * .8 * Math.max(0, 1 - (u - bord) / 20); return h + 2 + rond * 7.6 + (q < 1 ? Math.sin(u * .5) * .4 : 0) + pli;
+  };
   const boule = (x: number, y: number) => { const u = x - x0; if (u < 33 || u > 55 || y < y0 || y >= y1 + 1) return null; const q = Math.hypot((u - 44) / 11, (y - y0 - 11) / 10); return q >= 1 ? null : h + 1 + 8.5 * Math.sqrt(1 - q * q) + Math.sin(u * .9 + y * .5) * 1.5 + Math.cos(y * .9 - u * .3) * 1.1; };
-  const zf = k ? boule : corps; d.bosse(x0, x0 + 58, y0 - 1, y1 + 2, zf, (x, y, z) => (!k && x - x0 < 20 ? M.lin : coudre(x, y, z).m), (x, y, z) => (!k && x - x0 < 20 ? .72 : coudre(x, y, z).t) + (z - h - 5) * .03, { pied: h });
-  if (!k) for (let x = x0 + 17; x < x0 + 53; x++) for (let z = 8; z <= h + 2; z++) { const q = coudre(x, y1, z), lin = x - x0 < 20; d.put(x, y1 - z, lin ? M.lin : q.m, (lin ? .56 : q.t - .1) - (z === 8 ? .2 : 0), 0, z === 8 ? -.5 : 0, z); }
+  const zf = k === 1 ? boule : corps, nu = (x: number) => k !== 1 && x - x0 < bord; d.bosse(x0, x0 + 58, y0 - 1, y1 + 2, zf, (x, y, z) => (k !== 1 && linge(x - x0) ? M.lin : coudre(x, y, z).m), (x, y, z) => (nu(x) ? .56 : k !== 1 && linge(x - x0) ? .74 : coudre(x, y, z).t) + (z - h - 5) * .03 - (k !== 1 && Math.floor(x - x0) === bord - 1 ? .3 : 0), { pied: h });
+  if (k !== 1) for (let x = x0 + bord; x < x0 + 53; x++) for (let z = 8 + Math.round(tire * Math.max(0, 1 - (x - x0 - bord) / 9) * 4); z <= h + 2; z++) { const q = coudre(x, y1, z), lin = linge(x - x0), bas = z < 9; d.put(x, y1 - z, lin ? M.lin : q.m, (lin ? .56 : q.t - .1) - (bas ? .2 : 0), 0, bas ? -.5 : 0, z); }
   else for (let x = x0 + 40; x < x0 + 55; x++) for (let z = 1; z < h + 3; z++) { const v = (h + 3 - z) / (h + 2), w = 7 - v * 3 + Math.sin(z * .5) * .8; if (Math.abs(x - x0 - 47 - v * 2) > w) continue; const q = patchwork(x - x0 - v * 2, 21 + v * 14), pli = Math.sin((x - x0) * .8 + v); d.put(x, y1 + 1 - z, q.m, q.t - .08 + pli * .1 - (z === 1 ? .2 : 0), pli * .5, 0, z); }
 }
 /** Celle d'un grand lit de l'ouest, bordée serrée sur quelqu'un de trop petit. */
