@@ -56,6 +56,15 @@ describe('marionnettes', () => {
     }
   });
 
+  it("sans tête, aucun crâne ne reste au mur quand il se retourne", () => {
+    const out = new Uint8ClampedArray(480 * 270 * 4), mur = [{ id: 'mur', y: 200, x0: 0, x1: 480, z0: 0, z1: 200 }];
+    // il ne lui reste que son chapeau, par terre : au-dessus, rien, d'où qu'on le fasse regarder
+    for (const dx of [-60, -12, -4, 0, 4, 12, 60]) {
+      const p = naitre('acteur', 'pose', { forme: 15, lookAt: { x: 200 + dx, z: 30 } }); for (let i = 0; i < 240; i++) updatePuppet(p, DT);
+      peindre({ cam: { x: 0, y: 0 }, time: 0, screens: mur, puppets: [p] }, out); let haut = 0; for (let i = 0; i < 480 * 165; i++) if (out[i * 4]! > 60) haut++; expect(haut, `regard à ${dx} px`).toBe(0);
+    }
+  });
+
   it('signalent chaque évènement une fois', () => {
     const p = naitre('enfant', 'frappe_porte'); let n = 0; for (let i = 0; i < 23 * 60; i++) n += updatePuppet(p, DT).filter(e => e === 'coup').length; expect(n).toBe(9);
   });

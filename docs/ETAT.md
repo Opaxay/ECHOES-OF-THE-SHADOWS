@@ -1,0 +1,43 @@
+# Où en est le jeu (fiche courte, à lire en premier)
+
+Règle : cette fiche remplace la relecture des gros fichiers. Elle dit où trouver chaque chose, pas son contenu. On la met à jour à chaque étape, en 90 lignes au plus.
+Sans spoiler : aucune solution, aucun sens caché ici.
+
+## Lire peu, ne rien perdre
+1. Lire cette fiche, puis seulement le passage utile d'un fichier (`grep -n`, puis `sed -n 'a,bp'`), jamais le fichier entier « pour voir ».
+2. Une sortie longue va dans un fichier ; dans la conversation, seulement le résultat (nombre d'essais, première erreur).
+3. Une image vérifiée est résumée en une ligne ici ou dans la tâche, puis on ne la rouvre plus.
+4. Un rapport d'agent : 15 lignes au plus (fait, pas fait, fichiers, comment vérifier, ce que le créateur doit savoir).
+5. Une décision du créateur s'écrit ici le jour même, avec ses mots.
+
+## Où est quoi
+| Sujet | Où |
+|---|---|
+| Règles du jeu, touches, piliers | `docs/DESIGN.md` |
+| Moteur, API de test, organisation | `docs/TEAM.md` |
+| Animations, modèle des monstres | `docs/ART.md` |
+| Histoire et solutions (**spoilers**) | `docs/SPOILERS_HISTOIRE.md`, `docs/SPOILERS.md`, `docs/SOLUTIONS.md` |
+| Un lieu | `src/levels/<lieu>.ts`, cotes dans `<lieu>.room.ts`, peintre `tools/rooms/<lieu>.ts`, essai `tests/<lieu>.test.ts` |
+| Ombres vivantes | `src/puppets/<nom>.ts` |
+| Corps cuits | `tools/chars/`, cuisson `npx tsx tools/chars/build.ts [perso] [motif]` |
+| Sons | `src/audio/`, fabrication `tools/audio/` |
+| Programme Windows | `bureau/`, fabriqué par GitHub Actions |
+
+Ordre des lieux : I puits, lavoir, seuil, dehors · II toits, cour, arche · III dortoir, fonderie, lampes · IV coulisses, salle, dessous · V grenier, atelier, porte · VI route, attelage, fenetre · VII murs, foyer, fond, frise, rond.
+
+## Décisions du créateur (26/12/2026)
+- Chapitres : I Éveil, II Barricades, III Infiltration, IV Illusion, V Vestiges, VI Traversée, VII Échos (proposés, avis attendu).
+- Mourir : on recommence la salle depuis zéro.
+- Peur : gris, rouge qui ressort, son étouffé, coeur bien audible (version A). Silences forts : image saturée.
+- Capture : bruit d'écrasement n° 1, plus de métal ; plus de « rrrou » quand on est repéré.
+- Cloche portée : une seule image à la fois ; après une capture elle est par terre, à reprendre.
+- Chapitre III : à refaire, trop confus, plus d'histoire et de vraies énigmes qui la font avancer.
+- Passage I : les maisons ne doivent pas disparaître. Passage II : garder le début, rien ne s'empile tout seul.
+- Signe discret d'un souvenir à jouer : onze idées données, son choix est attendu.
+- Ne jamais lui dévoiler la fin, les solutions ni le sens caché.
+
+## En cours
+Une branche locale par équipe : lancement, passages, episode1, peur, monstre, punition, dortoir, lampes, gestes. Fusion ensuite, tout recuire, essais complets, puis nouveau .exe.
+
+## Fait depuis la version 1.0.0
+- Coulisses : la boule noire au mur, quand il ne reste que le chapeau (`src/puppets/humain.ts`).
