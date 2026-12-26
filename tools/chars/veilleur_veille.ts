@@ -13,7 +13,7 @@ import { type CMat, Mesh } from './mesh';
 import { type Capsule, Cloth, breeze } from './cloth';
 import { KD, shoot, type Stamp } from './pixel';
 import { STAND, VSim, bellBone, buildVeilleur, vrig, type VPose, type VRig } from './veilleur';
-import { capOf } from './veilleur_clips';
+import { PRAY, type Act, bake, capOf, envers, seq } from './veilleur_clips';
 import { torsoYaw } from '../../src/art/stride';
 import type { Baked, Jobs, Shot } from './types';
 
@@ -90,9 +90,37 @@ const LIT = keys<Pose>(depart({}), [
   // il se relève
   [7.85, { ...PENCHE, hz: 24, hy: 0, hpitch: 10, lean: 33, bp: 26, flp: 30, fly: -12, flz: 0 }, 'in'], [8.2, { ...STAND, hz: 32, lean: 24, bp: 17, frx: -7, fry: 9, frz: 3.6, flx: 5.4, fly: -5, flp: 8 }], [8.4, { ...STAND, hz: 32.4, lean: 20 }], [T_LIT, STAND],
 ]);
+/** On l'a dérangé : la flamme éteinte, il relève la tête, écoute, une main encore sur le lit, puis se met debout. Secondes, depuis `QUITTE`. */
+const QUITTE = 5.25, T_QUITTE = 2.2;
+const DERANGE = keys<Pose>(LIT(QUITTE), [
+  [.12, {}], [.4, { ...PENCHE, hx: -4, hy: 3, hz: 19.6, hpitch: 20, lean: 26, hyaw: -12, twist: -8, bp: 10, bz: 0, va: 0, rx: -14, ry: 22, rz: 16, rc: .3, rb: -20, lx: 6, ly: 30, lz: 9, lb: -40, lc: .15 }],
+  [.72, { hx: 0, hy: -2, hz: 20.6, hpitch: 6, hyaw: 0, twist: 6, lean: 13, bp: -5, by: 16, br: 9, ry: 17, rz: 20, lx: 12, ly: 22, lz: 15, lb: -24 }, 'out'], [1.2, { by: 18, br: 10, bp: -4 }],
+  [1.5, { hz: 24, hpitch: 10, lean: 30, bp: 16, by: 6, br: 3, twist: 0, flp: 30, fly: -12, flz: 0, lx: 13, ly: 14, lz: 18, lb: -8 }, 'in'], [1.86, { ...STAND, hz: 32, lean: 23, bp: 16, frx: -7, fry: 9, frz: 3.6, flx: 5.4, fly: -5, flp: 8 }], [2.02, { ...STAND, hz: 32.5, lean: 20 }], [T_QUITTE, STAND],
+]);
+/** Il retourne à sa place et s'y remet à genoux, l'un après l'autre : la première image est `idle`, la dernière `sleep`. */
+const AGENOUILLE: Act = { n: 27, fps: 10, legs: true, events: { 9: 'genou', 14: 'genou', 18: 'main' }, pose: seq(27, STAND, [
+  [3, { hz: 32, lean: 23, bp: 15 }], [6, { hz: 27, hy: -1, hpitch: 5, lean: 28, bp: 20, frx: -6.4, fry: 8, flx: 6, fly: -10, flz: .6, flp: 26, ry: 18, rz: 22, ly: 17, lz: 21 }, 'in'], [9, { hz: 19.6, hy: -2, hpitch: 9, lean: 33, bp: 27, fry: 8, fly: -16.6, flz: 1.5, flp: 60, ry: 21, rz: 15, ly: 20, lz: 14 }, 'in'],
+  [10.4, { hz: 20.2, bp: 23 }, 'out'], [12, { hz: 19, lean: 35, frz: 2.2, fry: -4, frp: 18, bp: 25 }], [14, { hz: 16.2, hy: -3.4, hpitch: 13, lean: 37, frx: -6, fry: -17, frz: 1.5, frp: 62, fly: -18, flp: 62, bp: 30, rz: 11, lz: 12 }, 'in'],
+  [15.4, { hz: 16.6, bp: 27 }, 'out'], [18, { ...PRAY, hz: 14.6, bp: 28, lean: 38 }], [22, { ...PRAY, hz: 13.6, lean: 40.6, bp: 32 }], [26, PRAY]]) };
+
+// ── PENDANT : c'est la lampe qu'il veut ──
+/** Ses deux mains autour d'un point à hauteur `z`, à l'aplomb de là où sa cloche tombera, `e` px de part et d'autre. */
+const autour = (z: number, e: number): Partial<Pose> => ({ ...main(C[0] - 1, C[1] + e, z), ...gauche(C[0] + 1, C[1] - e, z), va: 1, vb: 1 });
+const ELANCE: Partial<VPose> = { hz: 29, hpitch: 10, lean: 32, bp: 24, elb: .8 };
+const cote = (pose: (t: number) => Pose): Act['pose'] => (t, cap) => { const p = vise(pose(t)); return Math.cos(cap) < 0 ? envers(p) : p; };
+/** Le temps de son petit pas (src/world/snuff.ts, PAS), sans ses jambes : ses mains vont à la lampe, se referment autour comme autour d'une bougie, et la suivent quand le héros la lève. */
+const VERS = keys<Pose>(depart({ ...ELANCE, ...main(23, 28, 32), ...gauche(27, 10, 32), va: 1, vb: 1, rc: .1, lc: .1, rb: -20, lb: -20 }), [[.05, {}], [.15, { ...autour(37, 6), lean: 33, bp: 20, rc: .45, lc: .45, rb: -4, lb: -4 }], [.25, { ...autour(41, 4.6), rc: .6, lc: .6, bp: 8, lean: 29 }]]);
+/** Il la tient, il la tire à lui ; elle lui échappe, et ce sont les bras de son coup qui montent. Finit sur les bras levés de `slam`. */
+const ARRACHE = keys<Pose>(VERS(.22), [[.03, { fry: 13, fly: -13, flp: 26, frp: 0 }], [.11, { ...autour(47, 5.6), hz: 31, lean: 16, bp: -14, hy: -2, rc: .5, lc: .5 }],
+  [.24, { hz: 33.6, hy: -4, hpitch: -3, lean: -7, bp: -50, up: 4, va: 0, vb: 0, rx: -24, ry: 10, rz: 80, lx: 19, ly: 16, lz: 84, rc: .1, lc: .1, rb: -20, lb: -20, elb: 1, fry: 7, fly: -9, flp: 6 }], [.4, { hz: 35.6, lean: -15, bp: -58, up: 6, rx: -27, ry: -2, rz: 87, lx: 20, ly: 8, lz: 93, rc: 0, lc: 0, fry: 5, fly: -8, flp: 0 }]]);
+export const GESTES: Record<string, Act> = {
+  vers: { n: 6, fps: 20, flow: () => 50, pose: cote(t => VERS(t * .25)) },
+  arrache: { n: 9, fps: 20, legs: true, quand: [1, 2, 3, 4, 5, 6, 7], flow: i => Math.max(20, 60 - i * 10), grip: .12, pose: cote(t => ARRACHE(t * .4)) },
+  agenouille: AGENOUILLE,
+};
 
 // ── APRÈS ──
-const T_APRES = 7, MAIN_SUR = 2.02, CAPE = 3.3, APRES_SALUE = 5.1;
+const T_APRES = 7, MAIN_SUR = 1.72, CAPE = 3.3, APRES_SALUE = 5.1;
 /** La lampe éteinte, tombée hors de sa main ; l'endroit de son bras où la main de pierre se pose. */
 const LAMPE: V = [46, 47, 0], BRAS: V = [29, 25, 7.6];
 /** La cloche au sol : la dernière image de son coup, avant qu'il se relève. */
@@ -107,11 +135,11 @@ const RETIRE = (t: number): Cle[] => [
 const APRES = keys<Pose>(depart(FRAPPE), [
   [0, {}], [.3, {}],
   // elle pèse, puis cède
-  [.52, { hz: 14.6, lean: 45, bz: -11.6, bp: -3 }, 'in'], [1, { ...PENCHE, hz: 19.6, hy: -3, hpitch: 14, lean: 32, bz: 0, bp: 25, rx: -15, ry: 24, rz: 12, lx: 14, ly: 24, lz: 10, rb: -30, lb: -30, rc: .2, lc: .2 }, 'out'],
+  [.5, { hz: 14.6, lean: 45, bz: -11.6, bp: -3 }, 'in'], [.92, { ...PENCHE, hz: 19.6, hy: -3, hpitch: 14, lean: 32, bz: 0, bp: 25, rx: -15, ry: 24, rz: 12, lx: 14, ly: 24, lz: 10, rb: -30, lb: -30, rc: .2, lc: .2 }, 'out'],
   // elle ne voit rien, il cherche la lampe : deux tapes sur la pierre, de plus en plus près
-  [1.2, { va: 1, ...main(16, 41, 7), hz: 18.4, lean: 36, twist: -9, bp: 30, by: -14, br: -8, rb: -44 }], [1.32, { ...main(18, 42, 1.2) }, 'in'], [1.46, { ...main(23, 43, 5.6) }, 'out'], [1.6, { ...main(27, 41, 1.2), twist: -7 }, 'in'], [1.8, { ...main(28, 34, 9.5), by: -6, br: -4 }, 'out'],
+  [1.06, { va: 1, ...main(16, 41, 6.4), hz: 18.4, lean: 36, twist: -9, bp: 30, by: -14, br: -8, rb: -44 }], [1.16, { ...main(18, 42, 1.2) }, 'in'], [1.27, { ...main(23, 43, 5) }, 'out'], [1.38, { ...main(27, 41, 1.2), twist: -7 }, 'in'], [1.54, { ...main(28, 34, 9.5), by: -6, br: -4 }, 'out'],
   ...RETIRE(MAIN_SUR).map(([t, p, e], i): Cle => (i ? [t, p, e] : [t, { by: 0, br: 0, ...p }, 'in'])),
-  // rien ne bouge
+  // rien ne bouge : c'est là qu'on comprend, ne pas l'écourter
   [2.98, { bp: 10.6 }],
   // puis il revient, très lentement, les deux mains ouvertes
   [CAPE, { hz: 19, hy: -2.4, hpitch: 14, lean: 28, twist: 0, side: 0, bp: 30, rx: -14, ry: 22, rz: 17, rc: .15, rb: -24, lx: 14, ly: 22, lz: 16, lc: .15, lb: -24 }],
@@ -200,16 +228,16 @@ export const vueCorps = (s: Etendu, r: Rig): Shot => { const m = new Mesh(); bui
 const sousLaMain = (de: number) => heros(100, TOMBE, [[de * 10 - .6, {}], [de * 10, { hz: 2.4, rz: .8, nyaw: -58 }], [de * 10 + 1.4, {}], [de * 10 + 2.6, { hz: 2.8, rx: -9.2, ry: -2.6, rz: 1.6, nyaw: -65 }, 'out'], [de * 10 + 5, { hz: 2.7, rz: 1, nyaw: -62 }]] as Parameters<typeof heros>[2]) as unknown as (t: number) => Gisant;
 
 // ── cuisson ──
-interface Scene { T: number; fps: number; pose: (t: number) => Pose; borde: number | null; corps?: (t: number) => Gisant; flamme?: number; /** vitesse de l'air qui le prend de face, par instant */ air?: (t: number) => number; events: Record<number, string> }
+interface Scene { /** seconde d'où l'on commence à peindre ; ce qui précède est joué pour l'étoffe */ de?: number; T: number; fps: number; pose: (t: number) => Pose; borde: number | null; corps?: (t: number) => Gisant; flamme?: number; /** vitesse de l'air qui le prend de face, par instant */ air?: (t: number) => number; events: Record<number, string> }
 /** Joue la scène d'un bout à l'autre. Lui, et ce qu'il touche, image par image. `quand` : les seules images à peindre. */
 export function joue(s: Scene, quand?: (i: number) => boolean): { lui: Shot[]; reste: Shot[]; ecart: string[] } {
   const p0 = vise(s.pose(0)), sim = new VSim({ ...p0, hpitch: 0, lean: 0 }, YV, { gust: 4, period: 4, wind: [0, 0, 0], ground: [0, 0, 0], grip: .12 }), lit = s.corps ? null : new Couchette(), mort = s.corps ? new Etendu() : null, ecart: string[] = [];
   // on l'habille debout, puis il prend sa pose
   for (let k = 0; k < HZ * .6; k++) { const u = k / (HZ * .6); sim.step({ ...p0, hpitch: p0.hpitch * u, lean: p0.lean * u }, YV, 1 / HZ); } for (let k = 0; k < HZ * 1.5; k++) sim.step(p0, YV, 1 / HZ);
-  const n = Math.round(s.T * s.fps) + 1, lui: Shot[] = [], reste: Shot[] = []; let r = mort && corps(s.corps!(0));
+  const n = Math.round(s.T * s.fps) + 1, i0 = Math.round((s.de ?? 0) * s.fps), lui: Shot[] = [], reste: Shot[] = []; let r = mort && corps(s.corps!(0));
   for (let i = 0; i < n; i++) {
     const t = i / s.fps, brut = s.pose(t), p = vise(brut), v = vrig(p, YV);
-    if (!quand || quand(i)) {
+    if (i >= i0 && (!quand || quand(i - i0))) {
       const m = new Mesh(), b = buildVeilleur(m, v, sim, p, 0, true); lui.push({ frame: shoot(m, { w: 230, h: 160, ax: 115, ay: 120, ss: 4, crumb: 30 }), hand: ((q: V) => [q[0], q[1] * KD, q[2]] as V)(doigts(v, p, 0)), bell: [b.o[0], b.o[1] * KD, b.o[2]] });
       reste.push(lit ? vueLit(lit, i >> 1, t < (s.flamme ?? 0)) : vueCorps(mort!, r!));
       const d = (k: 0 | 1, but: V, va: number) => (va > .99 ? Math.hypot(...sub(doigts(v, p, k), but)).toFixed(1) : '-'); ecart.push(`${t.toFixed(2)}:${d(0, [brut.ax, brut.ay, brut.az], brut.va)}/${d(1, [brut.bx, brut.by2, brut.bz2], brut.vb)}`);
@@ -222,12 +250,13 @@ export function joue(s: Scene, quand?: (i: number) => boolean): { lui: Shot[]; r
   return { lui, reste, ecart };
 }
 export const SCENES = {
-  chevet: { T: T_LIT, fps: 12, pose: LIT, borde: LIT_BORDE, flamme: LIT_COUVRE + 1.95, events: { 7: 'genou', 16: 'prise', 61: 'couvre', 80: 'salue' } },
-  apres: { T: T_APRES, fps: 15, pose: APRES, borde: CAPE + .2, corps: sousLaMain(MAIN_SUR), air: t => (t < .3 ? 60 : 8), events: { 20: 'tape', 24: 'tape', 30: 'touche', 34: 'retire', 55: 'prise', 92: 'salue' } },
+  chevet: { T: T_LIT, fps: 12, pose: LIT, borde: LIT_BORDE, flamme: LIT_COUVRE + 1.8, events: { 7: 'genou', 16: 'prise', 61: 'couvre', 80: 'salue' } },
+  quitte: { de: QUITTE, T: QUITTE + T_QUITTE, fps: 12, pose: t => (t < QUITTE ? LIT(t) : DERANGE(t - QUITTE)), borde: LIT_BORDE, events: { 9: 'ecoute', 19: 'pas' } },
+  apres: { T: T_APRES, fps: 15, pose: APRES, borde: CAPE + .2, corps: sousLaMain(MAIN_SUR), air: t => (t < .3 ? 60 : 8), events: { 17: 'tape', 21: 'tape', 26: 'touche', 30: 'retire', 55: 'prise', 92: 'salue' } },
   court: { T: T_COURT, fps: 15, pose: COURT, borde: null, corps: sousLaMain(.42), events: { 10: 'retire', 32: 'salue' } },
 } satisfies Record<string, Scene>;
 
 /** Une seule partie joue pour les deux planches : on ne la rejoue pas dans le même processus. */
 const DEJA = new Map<string, ReturnType<typeof joue>>(), une = (k: keyof typeof SCENES) => { let r = DEJA.get(k); if (!r) DEJA.set(k, (r = joue(SCENES[k]))); return r; };
-export const veilleJobs = (): Jobs => Object.fromEntries((Object.keys(SCENES) as (keyof typeof SCENES)[]).flatMap(k => { const s: Scene = SCENES[k]; return [[`${k}_lui`, (): Baked => ({ fps: s.fps, loop: false, events: s.events, shots: une(k).lui })], [`${k}_reste`, (): Baked => ({ fps: s.fps, loop: false, shots: une(k).reste })]]; }));
+export const veilleJobs = (): Jobs => Object.fromEntries((Object.keys(SCENES) as (keyof typeof SCENES)[]).flatMap(k => { const s: Scene = SCENES[k]; return [[`${k}_lui`, (): Baked => ({ fps: s.fps, loop: false, events: s.events, shots: une(k).lui })], [`${k}_reste`, (): Baked => ({ fps: s.fps, loop: false, shots: une(k).reste })]]; }).concat(Object.entries(GESTES).flatMap(([k, a]) => (['e', 'w'] as const).map(d => [`${k}_${d}`, (): Baked => bake(a, capOf(d))]))));
 export { bellBone, mix };
