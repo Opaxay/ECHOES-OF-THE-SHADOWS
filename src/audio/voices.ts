@@ -1,6 +1,6 @@
 /** EFFETS PONCTUELS : prises tirées au sort, placées selon l'écouteur, polyphonie tenue. */
 import type { SfxId, Silence, SfxOpts } from '../core/types';
-import { BANK, BODY, BY_MATTER, EXTRA, LANDS, MATTER, SURFACE, type Mix } from './bank';
+import { BANK, BODY, BY_MATTER, EXTRA, LANDS, MATTER, SURFACE, TOUJOURS, type Mix } from './bank';
 import { clamp, db, glide, type Graph } from './graph';
 import { impact, sfxPath, type Clip, type Loader } from './loader';
 import { TAKES } from './manifest';
@@ -47,7 +47,7 @@ export class Voices {
     // un son déjà épargné le reste jusqu'au bout, même si le silence suivant ne le nomme plus : c'est l'appel qui compte
     for (const v of this.live) if (this.spares(v.id)) this.pass(v); return false;
   }
-  spares(id: string): boolean { const k = this.quiet?.keep; return !!k && (k.includes(id) || (k.includes('corps') && BODY.has(id))); }
+  spares(id: string): boolean { const k = this.quiet?.keep; return !!k && (TOUJOURS.has(id) || k.includes(id) || (k.includes('corps') && BODY.has(id))); }
   /** Plus aucun son derrière le rideau : ce qui y sonnait encore s'arrête, la musique peut attendre sur place. */
   sealed(): boolean {
     const q = this.quiet; if (!q || q.depth < 1 || this.g.now < q.at + .06) return false;

@@ -105,6 +105,9 @@ export const BANK: Record<SfxId, Mix> = {
 export const BODY: ReadonlySet<string> = new Set<SfxId | ExtraId>(['step_stone', 'step_water', 'step_wood', 'step_cloth', 'step_dirt', 'step_shadow', 'cape', 'lantern_swing', 'lantern_raise', 'lantern_lower', 'lantern_take', 'lantern_put', 'lantern_veil',
   'touch', 'grip', 'kneel', 'rise', 'land', 'item_take', 'item_put', 'item_rotate', 'item_flip', 'item_refuse', 'item_drop', 'bag_open', 'bag_close', 'bag_full', 'helm_on', 'helm_off', 'sur_bois', 'sur_tissu', 'sur_terre', 'sur_eau', 'pas_mouille']);
 
+/** Ce qu'aucun silence voulu n'éteint, qu'il le nomme ou non : sa cloche est une touche, et une touche qui ne répond pas paraît cassée. */
+export const TOUJOURS: ReadonlySet<string> = new Set<SfxId>(['bell']);
+
 /** Sons semés par le moteur, sans identifiant de jeu. */
 export const EXTRA = {
   // le battement du danger porte loin et traverse les murs : on doit pouvoir dire de quel côté il est
