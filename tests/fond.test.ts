@@ -25,6 +25,8 @@ type Partie = ReturnType<typeof start>;
 /** ce qui est sombre au mur, dans le rectangle où l'on reconnaît l'homme */
 const COIN = { x: 346, y: 0, w: 46, h: 48 };
 function peinte({ w }: Partie) { const out = new Uint8ClampedArray(480 * 270 * 4), s = w.scene(); peindre(s, out); return Array.from({ length: COIN.w * COIN.h }, (_, i) => +(out[((196 - s.cam.y - 1 - Math.floor(i / COIN.w)) * 480 + COIN.x + i % COIN.w - s.cam.x) * 4]! > 90)); }
+/** hauteur au mur de cette ombre-là, seule, en pixels */
+function taille({ w }: Partie, id: string) { const out = new Uint8ClampedArray(480 * 270 * 4), s = w.scene(); peindre({ ...s, puppets: s.puppets.filter(q => q === w.puppets.get(id)) }, out); let h = 0, b = -1; for (let y = 0; y < 270; y++) for (let x = 0; x < 480; x++) if (out[(y * 480 + x) * 4]! > 90) { if (b < 0) b = y; h = y - b + 1; } return h; }
 function descendre(p: Partie) { p.input.injectMove({ x: 0, y: 1 }); expect(p.r.until(() => p.w.player.z < .1, 9)).toBe(true); p.input.injectMove({ x: 0, y: 0 }); }
 function composer(p: Partie, tete = 'balle') {
   const { r, w } = p; descendre(p);
@@ -36,10 +38,10 @@ describe('le fond', { timeout: 60_000 }, () => {
   it('porter, poser, composer ; puis on appuie, et c\'est l\'autre qui marche, sans couture', () => {
     const p = start('start'), { w, r, input } = p; composer(p); expect(r.until(() => !!p.nous(), 6)).toBe(true); expect(p.sons.filter(s => s === 'crow')).toHaveLength(2); expect(w.player.frozen).toBe(true); expect(w.player.bag.every(b => !b)).toBe(true); expect(w.objects.find(o => o.model === 'manteau')!.pos.x).toBeCloseTo(PLACE.enfant.x, 1);
     // l'ombre qui respire recouvre celle du tas au pixel près, puis c'est elle qui tressaille, et enfin seulement qui marche
-    const l = w.allLights().find(q => q.id === 'lanterne')!, tas = w.objects.find(o => o.model === 'tas_puits')!, mur = () => [...w.mask({ light: l, target: { kind: 'wall', y: 196, rect: COIN }, cell: 1 }).bits]; expect(p.nous().anim).toBe('tas_vit'); expect(tas.castsShadow).toBe(false);
-    const elle0 = peinte(p), petit = mur(); tas.castsShadow = true; r.step(1); const vraie = mur(); tas.castsShadow = false; const elle = elle0.map((v, i) => v || petit[i]); let ecart = 0; vraie.forEach((v, i) => { if (!!v !== !!elle[i]) ecart++; }); expect(ecart / vraie.filter(Boolean).length).toBeLessThan(.03);
+    const l = w.allLights().find(q => q.id === 'lanterne')!, tas = w.objects.find(o => o.model === 'tas_puits')!, mur = () => [...w.mask({ light: l, target: { kind: 'wall', y: 196, rect: COIN }, cell: 1 }).bits]; expect(p.nous().anim).toBe('tas_vit'); expect(tas.auSol).toBe(true); expect(tas.castsShadow).toBe(true); // au sol, son ombre reste
+    const elle0 = peinte(p), petit = mur(); tas.auSol = false; r.step(1); const vraie = mur(); tas.auSol = true; const elle = elle0.map((v, i) => v || petit[i]); let ecart = 0; vraie.forEach((v, i) => { if (!!v !== !!elle[i]) ecart++; }); expect(ecart / vraie.filter(Boolean).length).toBeLessThan(.03);
     const hero = { ...w.player.pos }, sent = () => { r.wait(.3); expect(p.nous().anim).toBe('tas_frisson'); expect(p.sons).not.toContain('crumple'); expect(p.nous().x).toBe(PLACE.pere); }; r.wait(1); input.inject('use', true); r.wait(.05); input.inject('use', false); sent(); r.wait(2); expect(p.nous().anim).toBe('tas_vit'); input.injectMove({ x: 1, y: 0 }); sent(); expect(w.player.pos).toEqual(hero);
-    expect(w.scene().objects.find(o => o.model === 'tas_puits')!.castsShadow).toBe(false); r.wait(4); expect(w.player.pos).toEqual(hero); expect(p.sons).toEqual(expect.arrayContaining(['crumple', 'bell'])); expect(p.nous().x).toBeGreaterThan(PLACE.pere + 14); expect(p.gone.at(-1)).toMatch(/^\((frise:start|fond:retour)\)$/);
+    expect(w.scene().objects.find(o => o.model === 'tas_puits')!.auSol).toBe(true); r.wait(4); expect(w.player.pos).toEqual(hero); expect(p.sons).toEqual(expect.arrayContaining(['crumple', 'bell'])); expect(p.nous().x).toBeGreaterThan(PLACE.pere + 14); expect(p.gone.at(-1)).toMatch(/^\((frise:start|fond:retour)\)$/);
   });
   it('la balle que le chien avait gardée : il l\'apporte, et elle se ramasse', () => { const p = start('start', { puits_chien: 1 }); composer(p); p.r.wait(2.4); expect(p.w.player.frozen).toBe(true); });
   /** le petit posé loin de sa place, la lampe à côté : reconnu, seul, et rien d'autre n'avance */
@@ -111,7 +113,7 @@ describe('le fond', { timeout: 60_000 }, () => {
   it('au milieu de l\'éclipse, il lève les yeux et l\'on repart ; au matin, le générique', () => {
     for (const cote of [0, 1]) {
       const e = start('eclipse', { fond_px: 320, fond_sens: 1, fond_cote: cote }); e.repos(5); expect(e.nous().anim).toBe('leve_les_yeux'); if (!cote) expect(e.petit().anim).toBe('dort_genoux'); e.repos(4); expect(e.gone).toContain('(rond:eclipse)');
-      const m = start('matin', { fond_cote: cote, puits_chien: 1, seuil: 1 }); expect(m.boucles.get('soleil')).toEqual({ gain: 0 }); m.repos(MATIN.plein); const haut = () => m.w.findShape('passeur', 'mur', { x: 330, y: 0, w: 78, h: 66 }, { loose: true })?.heightPx ?? 0; const petit = haut(); m.repos(MATIN.arrive - MATIN.plein); expect(haut()).toBeGreaterThan(petit + 10);
+      const m = start('matin', { fond_cote: cote, puits_chien: 1, seuil: 1 }); expect(m.boucles.get('soleil')).toEqual({ gain: 0 }); m.repos(MATIN.plein); const haut = () => taille(m, 'nous'); const petit = haut(); m.repos(MATIN.arrive - MATIN.plein); expect(haut()).toBeGreaterThan(petit + 10);
       expect(m.fin()).toBe(0); m.repos(12); expect(m.fin()).toBe(1);
     }
   });

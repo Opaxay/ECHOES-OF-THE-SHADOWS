@@ -41,8 +41,8 @@ export class Ami extends Pattes {
   private foulee = 1; private tour = 1;
   /** Un pas, puis un autre : jamais deux allures dans la même foulée. */
   protected override allure(a: number, dt: number) {
-    const p = this.p, n = p.anim, v = PUPPET_ANIMS.chien[n]!.vitesse; this.foulee += dt; if (v && p.allure !== 0 && this.foulee < .45 && a < v * 1.7) { p.allure = Math.max(.35, a / v); return; }
-    super.allure(a, dt); if (p.anim !== n) this.foulee = 0;
+    const p = this.p, n = p.anim, v = PUPPET_ANIMS.chien[n]!.vitesse; this.foulee += dt; if (v && p.allure !== 0 && this.foulee < .45 && a < v * 1.7 && a > v * .5) { p.allure = Math.max(.35, a / v); return; }
+    super.allure(n === 'trotte' && a > 72 ? Math.max(a, 91) : a, dt); if (p.anim !== n) { this.foulee = 0; p.allure = Math.max(.35, a / PUPPET_ANIMS.chien[p.anim]!.vitesse!); }
   }
   private choisir(nous: Puppet, petit: Puppet, couche: boolean) {
     const x = this.p.x, a = nous.x, b = petit.x; if (couche) { this.but = a - nous.facing * PLACE; return; }

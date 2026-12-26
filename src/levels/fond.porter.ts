@@ -42,7 +42,7 @@ export class Porter {
   /** la lampe qui glisse ; le petit qui rejoint l'homme, son manteau derrière lui */
   private glisse: { x: number; y: number; t: number; T: number } | null = null; private va: { x: number; y: number; t: number; T: number; /** au mur : d'où, jusqu'où, et sa taille au départ */ x0: number; x1: number; s0: number } | null = null;
   /** l'ombre composée, quand elle est devenue quelqu'un ; depuis quand ; on l'a déjà reconnue une fois */
-  private lui: Puppet | null = null; private corps: PlacedObject[] = []; private tLui = 0; private pas = 0; private connu = false; private lu: { cle: string; t: number; m: Lu | null } = { cle: '', t: 0, m: null };
+  private lui: Puppet | null = null; private reste: Puppet | null = null; private corps: PlacedObject[] = []; private tLui = 0; private pas = 0; /** où il était, et de combien il va, au mur */ private xLui = 0; private vLui = 0; private biais = 0; private connu = false; private lu: { cle: string; t: number; m: Lu | null } = { cle: '', t: 0, m: null };
   private balle: PlacedObject | null = null; private chien: Puppet | null = null; private tas!: PlacedObject;
   private tache: Light = { id: 'reflet', pos: { x: P.pere, y: MUR + 7, z: 30 }, radius: 27, color: [1, .84, .56], intensity: 0, flicker: .1, castsShadow: false };
   private reflet: DrawSprite = { frame: REFLETS[0]!, x: P.eclat.x, y: P.eclat.y - 1, z: 0, alpha: 0 };
@@ -60,10 +60,10 @@ export class Porter {
 
   /** Vrai quand l'homme et le petit sont au mur, chacun à sa place. */
   update(dt: number): boolean {
-    this.t += dt; this.apporter(dt); this.homme(dt); const la = this.petit(dt); this.eclat(); this.regards(dt); this.arche(dt); return la;
+    this.t += dt; this.fondre(dt); this.apporter(dt); this.homme(dt); const la = this.petit(dt); this.eclat(); this.regards(dt); this.arche(dt); return la;
   }
   /** On cesse de porter : le mur redevient ce que les objets y dessinent. */
-  fini() { const w = this.w; this.rendre(); for (const id of ['pere', 'petit']) w.setBelief(id, 0, PERE); w.lights.splice(w.lights.indexOf(this.tache), 1); w.extraSprites.splice(w.extraSprites.indexOf(this.reflet), 1); w.hotspots.length = 0; if (this.chien) lookAt(this.chien, null); }
+  fini() { const w = this.w; this.rendre(); this.fondre(9); for (const id of ['pere', 'petit']) w.setBelief(id, 0, PERE); w.lights.splice(w.lights.indexOf(this.tache), 1); w.extraSprites.splice(w.extraSprites.indexOf(this.reflet), 1); w.hotspots.length = 0; if (this.chien) lookAt(this.chien, null); }
   signal() { if (this.chien && this.roule >= 1) setAnim(this.chien, 'assis_ordre', { relance: true, depuis: 1.6 }) /* il est déjà assis */; }
   entendre(id: string, e: string) { if (id === 'petit' && (e === 'pas' || e === 'pas_court')) this.w.audio.sfx('step_shadow', { x: this.lui?.x ?? 0, y: MUR, gain: .4, rate: 1.3 }); }
 
@@ -121,21 +121,26 @@ export class Porter {
   private caler(dt: number, m: PlacedObject, tete: PlacedObject) { const u = Math.hypot(P.enfant.x - m.pos.x, P.enfant.y - m.pos.y) < .3 ? 1 : 1 - Math.exp(-6 * dt); for (const o of [m, tete]) { o.pos.x += (P.enfant.x - o.pos.x) * u; o.pos.y += (P.enfant.y - o.pos.y) * u; o.pos.z += ((o === m ? 0 : P.tete) - o.pos.z) * u; } }
   /** Ce qu'on a composé devient quelqu'un : la marionnette prend la place de l'ombre, à sa taille. */
   private naitre(m: PlacedObject) {
-    if (this.lui) return; const q = this.projette(m.pos); this.lui = this.w.puppet('petit', { kind: 'enfant', x: serre(q?.x ?? m.pos.x, 156, 606), screenId: 'mur', anim: 'ecoute', facing: P.pere < (q?.x ?? m.pos.x) ? -1 : 1, scale: 33 / HAUT }); this.tLui = this.pas = 0;
+    if (this.lui) return; const q = this.projette(m.pos); this.lui = this.w.puppet('petit', { kind: 'enfant', x: serre(q?.x ?? m.pos.x, 156, 606), screenId: 'mur', anim: 'ecoute', facing: P.pere < (q?.x ?? m.pos.x) ? -1 : 1, scale: 33 / HAUT }); this.tLui = this.pas = this.vLui = 0;
     this.corps = [m, this.coiffe(m)!]; for (const o of this.corps) o.auSol = true; this.suivre(m);
   }
-  private rendre() { if (!this.lui) return; this.w.removePuppet('petit'); this.lui = this.va = null; for (const o of this.corps) o.auSol = false; }
+  /** Il n'y a plus que des objets : leur ombre revient, et ce qu'il était s'y fond, il ne s'efface pas d'un coup. */
+  private rendre() { if (!this.lui) return; const P = this.w.puppets; P.delete('petit'); P.set('reste', this.reste = this.lui); this.lui = this.va = null; for (const o of this.corps) o.auSol = false; }
+  private fondre(dt: number) { const r = this.reste; if (!r) return; r.alpha -= dt / .4; if (r.alpha <= 0) { this.w.removePuppet('reste'); this.reste = null; } }
   private taille(o: Vec2) { const q = this.projette(o); return q ? (q.z + (CORPS - q.z) * q.r) / HAUT : 33 / HAUT; }
   /** Il reste l'ombre de son manteau : la lampe le déplace et le grandit. Faux quand elle ne dessine plus rien de crédible. */
   private suivre(m: PlacedObject): boolean {
-    const q = this.projette(m.pos), p = this.lui!; if (!q) return false; const h = q.z + (CORPS - q.z) * q.r; if (q.x < 154 || q.x > 608 || h < 18 || h > 78 || q.biais > 1.6) return false;
+    const q = this.projette(m.pos), p = this.lui!; if (!q) return false; const h = q.z + (CORPS - q.z) * q.r; if (q.x < 154 || q.x > 608 || h < 18 || h > 78 || q.biais > 1.6) return false; this.biais = q.biais;
     p.x = q.x + this.pas; p.scale = h / HAUT; return true;
   }
   /** Il cherche quelqu'un : il se tourne vers l'ombre du tas, sort de derrière son manteau, et tend la main là où il devrait y en avoir une autre. */
   private chercher(dt: number) {
-    const p = this.lui!, x0 = p.x - this.pas, x = this.projette(P.tas)?.x ?? P.pere, sens = x < x0 ? -1 : 1, va = sens * Math.min(LAISSE, Math.max(0, Math.abs(x - x0) - 26)), avant = this.tLui; this.tLui += dt;
-    if (this.tLui > 1.4) { const d = va - this.pas, pas = 24 * dt; this.pas += serre(d, -pas, pas); const anim = Math.abs(d) > pas ? 'marche' : 'cherche_main'; if (p.anim !== anim) setAnim(p, anim); if (anim === 'marche') p.facing = d < 0 ? -1 : 1; else p.facing = sens; }
-    else if (avant < .5 && this.tLui >= .5) p.facing = sens; lookAt(p, { x: x0 + this.pas + 26 * sens, z: 36 }); p.x = x0 + this.pas;
+    const p = this.lui!, x0 = p.x - this.pas, x = this.projette(P.tas)?.x ?? P.pere, sens = x < x0 ? -1 : 1, reste = 1 - doux(.6, 1.2, this.biais), va = reste * sens * Math.min(LAISSE, Math.max(0, Math.abs(x - x0) - 26)), avant = this.tLui; this.tLui += dt;
+    // la lampe s'éloigne, son manteau ne va plus dessiner personne : il court se remettre dessous
+    const pas = (reste < 1 ? 78 : 24) * dt; if (this.tLui > 1.4) this.pas += serre(va - this.pas, -pas, pas); p.x = x0 + this.pas;
+    // la lampe bouge, son ombre avec elle : il ne glisse pas au bout de son manteau, ce sont ses pas
+    const T = PUPPET_ANIMS.enfant, a = p.anim, v = dt > 0 && avant > 0 ? (p.x - this.xLui) / dt : 0; this.vLui += (v - this.vLui) * (1 - Math.exp(-9 * dt)); this.xLui = p.x; const vite = Math.abs(this.vLui), anim = vite > (a === 'marche' || a === 'court' ? 5 : 10) ? (vite > (a === 'court' ? 36 : 48) ? 'court' : 'marche') : this.tLui > 1.4 ? 'cherche_main' : 'ecoute';
+    if (a !== anim) setAnim(p, anim); const marche = T[anim]!.vitesse; p.allure = marche ? serre(vite / (marche * p.scale), .3, 2.4) : 1; if (marche) p.facing = this.vLui < 0 ? -1 : 1; else if (this.tLui >= .5) p.facing = sens; lookAt(p, { x: p.x + 26 * sens, z: 36 });
   }
   private rejoindre(dt: number, m: PlacedObject, tete: PlacedObject) {
     const v = this.va!, p = this.lui!, w = this.w; if (!this.pere) { this.va = null; this.tLui = 0; p.allure = 1; setAnim(p, 'ecoute'); return; }
