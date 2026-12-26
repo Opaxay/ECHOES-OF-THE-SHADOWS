@@ -87,7 +87,7 @@ export default function dortoir(): Level {
   /** En entier une fois ; ensuite on sait ce que c'est (`vite`). */
   function* saisir(v: Watcher, vite = false): Script { occupe = w.player.frozen = true; yield* avaler(w, v, vite); }
   /** Pris dans la nef, elle recommence à son entrée. La chambre, elle, est faite : ce lit-là reste plein. */
-  function* capture(v: Watcher): Script { yield* saisir(v, w.revenu); w.recommencer(); }
+  function* capture(v: Watcher): Script { geants.tient = true; yield* saisir(v, w.revenu); w.recommencer(); }
   function border() { const p = w.player; ou = 'nef'; p.hasLantern = false; w.lantern.carried = true; p.facing = 's'; p.animSpeed = 1; p.anim = 'lit_dort'; coucher(COUVERTURE); draper(null); w.camera.snap(); w.audio.sfx('sheet_on', { gain: .5, rate: .8 }); }
   /** La première fois, on se lève quand on veut, et on le voit faire. Ensuite c'est l'affaire de deux secondes, et de personne. */
   function* debout(vite = false): Script {
@@ -204,6 +204,8 @@ export default function dortoir(): Level {
 
   return {
     id: 'dortoir', room: salle, echoes: [souvenir],
+    /** On s'y cache dès qu'on est debout, d'autant plus fort qu'on les réveille ; ce qu'un géant tout près en a fait monter ne redescend pas tant qu'il est là. Rien tant qu'on nous borde. */
+    peur: { fond: .5, danger: () => (ou === 'rampe' || allonge || w.flags.dortoir_porte ? null : geants.danger) },
     init(monde, point) {
       w = monde; const p = w.player, f = w.flags; geants = new Dormeurs(w, (a, b) => chambre(a) === chambre(b)); w.unload(true); poele = w.lights.find(l => l.id === 'poele'); bloque = new Bloque(w); w.extraSprites.push(trait, ...pend.map(q => q.s));
       cape = new Cape(w, { pris: v => { if (!occupe) { w.player.frozen = true; w.run(capture(v)); } }, rentre: v => { geants.rentrer(v); } }); ronds = new Ronds(w);

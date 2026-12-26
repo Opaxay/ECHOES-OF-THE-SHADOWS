@@ -338,8 +338,19 @@ export interface World {
  * À l'arrivée, l'écran est noir : le coeur ouvre seul le fondu, SAUF si init() lance w.fade(...) ou gèle le héros (cinématique : à vous d'éclaircir).
  * findShape / bridgeCoverage : à appeler à chaque update ; le coeur étale le calcul et ne recalcule que si quelque chose a bougé.
  */
+/**
+ * LA PEUR DE FOND d'un lieu où l'on se cache : l'image tire vers le gris, le son s'étouffe, et cela tient tant qu'on n'est pas tiré d'affaire (src/world/peur.ts).
+ * Les veilleurs qui cherchent d'eux-mêmes la font monter sans qu'on ait rien à écrire ; `danger` ne dit que ce que le coeur du jeu ne voit pas.
+ */
+export interface PeurDuLieu {
+  /** ce qu'il en reste quand rien ne bouge. 0 rien, 1 autant qu'une poursuite ; on cherche encore son chemin avec .5 */
+  fond: number;
+  /** lu à chaque pas : null, rien à craindre ici (accueil, salle ouverte, scène qu'on nous joue) ; 0, tout dort ; 1, on nous cherche partout. Absent : toujours 0 */
+  danger?(w: World): number | null;
+}
 export interface Level {
   id: LevelId; room: RoomDef; echoes: EchoScene[];
+  peur?: PeurDuLieu;
   /** aucune aide de touche ne s'affiche ici : le joueur sait tout, et rien ne doit passer devant l'image */
   sansAide?: boolean;
   init(w: World, checkpoint: string): void;

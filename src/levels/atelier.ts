@@ -154,7 +154,7 @@ export default function atelier(): Level {
   // ───── elle dort ─────
   /** Deux notes, dans son sommeil. Ce n'est pas nous qu'elle appelle. */
   function* appeler(): Script { w.run(elle.appeler()); yield .8; son('child_two', lit, .6, { takes: [5, 6] }); }
-  function dormir() { w.flags.derniere = 2; nuit = 'silence'; t = 0; la = { ...w.player.pos }; w.audio.loop('souffle', 'sleep_breath', null); w.audio.hush?.({ depth: 1, fade: 2.6 }); w.checkpoint('sommeil'); }
+  function dormir() { w.flags.derniere = 2; nuit = 'silence'; t = 0; la = { ...w.player.pos }; w.audio.loop('souffle', 'sleep_breath', null); w.audio.hush?.({ depth: 1, fade: 2.6, brule: 7 }); w.checkpoint('sommeil'); }
   function veiller(dt: number) {
     t += dt; if (nuit === 'silence' && (t > K.silence || (t > 2 && loin(w.player.pos, la) > K.pas))) { nuit = 'part'; t = 0; w.audio.hush?.(null, 5); assis = 0;
       // elle dort : il peut rentrer

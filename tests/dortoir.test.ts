@@ -116,6 +116,15 @@ describe('le dortoir', { timeout: 120_000 }, () => {
       expect(pris(), `${bouge}`).toBe(bouge ? 1 : 0); if (!bouge) expect(v.state).toBe('dort');
     }
   });
+  it('la peur ne retombe pas pendant que la main se tend : seulement quand il s\'est recouché, et pleine jusqu\'au noir s\'il nous prend', () => {
+    for (const bouge of [false, true]) {
+      const { w, r, d, pris, input } = start('jour', CLOCHE), danger = () => w.level.peur!.danger!(w) ?? 0; d.coup(); r.until(() => !w.watchers.some(v => v.anim === 'salue'), 6); r.press('veil', true); r.wait(.5); const v = w.watchers.filter(q => q.standing && !q.anim.startsWith('chevet_') && q.id !== 'sonneur').sort((a, b) => Math.hypot(a.pos.x - w.player.pos.x, a.pos.y - w.player.pos.y) - Math.hypot(b.pos.x - w.player.pos.x, b.pos.y - w.player.pos.y))[0]!;
+      v.pos = { x: w.player.pos.x + 70, y: w.player.pos.y }; v.state = 'ronde'; v.hearing = 380; w.noise(w.player.pos, 120); let avant = 0, chute = 0, haut = 0, heures = 0, sonne = false, noir = false;
+      r.until(() => { const k = danger(), pres = v.state !== 'dort' && Math.hypot(v.pos.x - w.player.pos.x, v.pos.y - w.player.pos.y) < 88, h = w.watchers.some(q => q !== v && q.anim === 'salue'); if (h && !sonne && pres) heures++; sonne = h; noir ||= w.post.fade > .98; if ((pres || pris()) && !noir) chute = Math.max(chute, avant - k); avant = k; haut = Math.max(haut, k);
+        if (bouge && v.anim === 'effleure' && v.animTime > 1.6 && !pris()) input.injectMove({ x: -1, y: 0 }); if (pris() && !noir) expect(k).toBe(1); return noir || (v.state === 'dort' && k === 0); }, 30); input.injectMove({ x: 0, y: 0 });
+      expect(haut).toBeGreaterThan(.25); expect(chute, `${bouge}`).toBeLessThan(1e-6); expect(noir).toBe(bouge); expect(pris()).toBe(bouge ? 1 : 0); if (!bouge) { expect(heures).toBeGreaterThan(0); expect(danger()).toBe(0); }
+    }
+  });
   it('le vieux bronze et les bouts de chaîne répondent, sans éveiller personne', () => {
     const { w, r, log, debout, pris } = start('poele', CLOCHE); r.wait(2); for (const [id, x, y, son] of [['poele', 240, 598, 'bell_cracked'], ['chaine0', 47, 860, 'chain'], ['chaine1', 431, 676, 'chain']] as const) { w.hero.teleport({ x, y }); r.wait(.4); const n = log.filter(q => q === son).length; expect(r.use(id), id).toBe(true); r.wait(1); expect(log.filter(q => q === son).length, id).toBe(n + 1); expect(w.player.frozen, id).toBe(false); }
     w.hero.teleport({ x: 240, y: 622 }); r.wait(.5); const n = log.filter(q => q === 'bell_cracked').length; r.ring(); r.wait(1.2); expect(log.filter(q => q === 'bell_cracked').length).toBe(n + 1); expect(debout()).toBe(0); expect(pris()).toBe(0);

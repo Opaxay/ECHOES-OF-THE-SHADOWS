@@ -119,9 +119,9 @@ export class Jeu {
   }
   // ───── (H) deux fois ─────
   private *repondre(): Script {
-    const m = this.mur, n = this.nous, p = this.petit; this.acte = 'attend'; this.w.audio.hush?.({ depth: 1, fade: .4 }); m.x0 = p.x + LOIN.garde; m.autres = false; this.toux = 1; const leve = p.anim === 'ecoute_mur' ? 1.9 : 0; yield .7 + leve; this.geste('releve_tete', { depuis: leve }); yield 4.3 - leve; this.geste('leve_bras_deux'); yield 1.7;
+    const m = this.mur, n = this.nous, p = this.petit; this.acte = 'attend'; this.w.audio.hush?.({ depth: 1, fade: .4, brule: 8 }); m.x0 = p.x + LOIN.garde; m.autres = false; this.toux = 1; const leve = p.anim === 'ecoute_mur' ? 1.9 : 0; yield .7 + leve; this.geste('releve_tete', { depuis: leve }); yield 4.3 - leve; this.geste('leve_bras_deux'); yield 1.7;
     // ce qu'on portait tombe : dessous, il n'y avait qu'un homme
-    n.mue = 0; this.w.flags.fond_mains = 1; yield 1.1; m.lache(); n.facing = p.x < n.x ? -1 : 1; setAnim(n, 's_agenouille'); yield 2.5; setAnim(n, 'a_genoux');
+    n.mue = 0; this.w.flags.fond_mains = 1; yield 1.1; m.lache(); this.w.audio.hush?.({ depth: 1, fade: 0 }); n.facing = p.x < n.x ? -1 : 1; setAnim(n, 's_agenouille'); yield 2.5; setAnim(n, 'a_genoux');
     this.geste('un_pas_hesite'); yield* this.attendre(3); this.geste('regarde_mains'); yield* this.attendre(4.2); this.geste('mains_dos');
     let genou = true, debout = 0;
     while (true) {
