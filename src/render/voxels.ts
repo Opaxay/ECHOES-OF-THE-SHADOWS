@@ -48,7 +48,8 @@ export class VoxelAtlas {
 export class PosedVoxels {
   readonly r0 = new Float32Array(4); readonly r1 = new Float32Array(4); readonly r2 = new Float32Array(4);
   readonly min = new Float32Array(4); readonly max = new Float32Array(4); // min.w = tuile, max.w = identifiant de pixel
-  auSol = false;
+  /** 0 : son ombre va où elle veut ; .5 : pas aux murs ; 1 + h : aux murs, jusqu'à h px */
+  auSol = 0;
   /** sphère englobante (monde) et emprise au sol pour l'occlusion de contact */
   cx = 0; cy = 0; cz = 0; rad = 0; foot = 0; low = 0;
 

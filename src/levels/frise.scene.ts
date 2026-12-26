@@ -71,7 +71,7 @@ export class Frise {
   *va(p: Puppet, x: number, v: number, anim = 'marche', naturel = 20): Script {
     const s = Math.sign(x - p.x) || 1; p.facing = s as 1 | -1; setAnim(p, anim, { fondu: .25 }); p.allure = v / (naturel * p.scale); while ((x - p.x) * s > 0) { p.x += s * v * PAS; yield 0; } p.x = x; p.allure = 1;
   }
-  apparait(p: { alpha?: number; coule?: boolean }, k: number, s: number) { const a = p.alpha ?? 1; p.coule = true; this.w.run(pendant(s, q => { p.alpha = a + (k - a) * q; })); }
+  apparait(p: { alpha?: number; coule?: boolean | 'sol' }, k: number, s: number) { const a = p.alpha ?? 1; p.coule = true; this.w.run(pendant(s, q => { p.alpha = a + (k - a) * q; })); }
   /** Les autres sont des souvenirs : là où l'air l'est aussi, ils en ont le liseré. Pas nous. */
   quelquun(id: string, kind: Puppet['kind'], x: number, o: Partial<Puppet> = {}) { return this.w.puppet(id, { kind, x, screenId: this.nous.screenId, echo: this.vaPasse > 0, ...o }); }
   retire(...ids: string[]) { for (const id of ids) this.w.removePuppet(id); }

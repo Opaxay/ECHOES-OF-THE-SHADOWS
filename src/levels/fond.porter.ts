@@ -10,6 +10,7 @@ import type { Script, World } from './api';
 import { FOND, PLACE as P } from './fond.room';
 import { image } from './puits.dessins';
 import { PUITS_GEO as G } from './puits.room';
+import { remonter } from '../world/remonte';
 
 const S = FOND.spawn, MUR = G.wallY,
   /** peu profonde : plus au fond, sa tête passerait derrière la clef de l'arche */
@@ -125,7 +126,7 @@ export class Porter {
     this.corps = [m, this.coiffe(m)!]; for (const o of this.corps) o.auSol = true; this.suivre(m);
   }
   /** Il n'y a plus que des objets : leur ombre revient, et ce qu'il était s'y fond, il ne s'efface pas d'un coup. */
-  private rendre() { if (!this.lui) return; const P = this.w.puppets; P.delete('petit'); P.set('reste', this.reste = this.lui); this.lui = this.va = null; for (const o of this.corps) o.auSol = false; }
+  private rendre() { if (!this.lui) return; const P = this.w.puppets; P.delete('petit'); P.set('reste', this.reste = this.lui); this.reste.coule = true; this.lui = this.va = null; this.w.run(remonter(this.corps, .5)); }
   private fondre(dt: number) { const r = this.reste; if (!r) return; r.alpha -= dt / .4; if (r.alpha <= 0) { this.w.removePuppet('reste'); this.reste = null; } }
   private taille(o: Vec2) { const q = this.projette(o); return q ? (q.z + (CORPS - q.z) * q.r) / HAUT : 33 / HAUT; }
   /** Il reste l'ombre de son manteau : la lampe le déplace et le grandit. Faux quand elle ne dessine plus rien de crédible. */

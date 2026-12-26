@@ -248,12 +248,12 @@ const joindre = (a: number, b: number, r: number) => { const h = Math.max(r - Ma
 /**
  * La silhouette rangée dans S (et mesurée dans D) vient au monde, ou s'en va : ce qu'il en est là, en distances, dans F0. `k` 0..1.
  * Elle naît : l'encre sort du mur à la tête, descend en coulures, déborde un peu, et se resserre en silhouette. Elle part : elle ne tient plus, elle glisse à ses pieds et s'y boit.
- * (X0, Y0) : la fenêtre dans le mur, pour que le grain ne la suive pas ; `haut`, `bas` : ses lignes.
+ * (X0, Y0) : la fenêtre dans le mur, pour que le grain ne la suive pas ; `haut`, `bas` : ses lignes ; `epais` : de combien elle déborde avant de se resserrer.
  */
-function lever(w: number, h: number, haut: number, bas: number, k: number, part: boolean, X0: number, Y0: number, t: number, graine: number) {
+function lever(w: number, h: number, haut: number, bas: number, k: number, part: boolean, X0: number, Y0: number, t: number, graine: number, epais = 1) {
   const p = w + 2, H0 = Math.max(8, bas - haut + 1), u = 1 - k, long = Math.min(26, H0 * (part ? 0.4 : 0.5));
   // où en est le bord de l'encre, colonne par colonne
-  const av = part ? haut - 5 + (H0 + long * 0.75) * u ** 1.1 : haut - 3 + (H0 + long + 10) * lisse(-0.15, 0.8, k), gonfle = part ? 0 : 2.4 * (1 - lisse(0.35, 1, k)), bu = 5 * lisse(0.78, 1, u);
+  const av = part ? haut - 5 + (H0 + long * 0.75) * u ** 1.1 : haut - 3 + (H0 + long + 10) * lisse(-0.15, 0.8, k), gonfle = part ? 0 : 2.4 * epais * (1 - lisse(0.35, 1, k)), bu = 5 * lisse(0.78, 1, u);
   for (let x = 0; x < w; x++) CG[x] = av - long * grain((x + X0) * 2.3 + graine * 61, 7 + graine * 23);
   if (F0.length < w * h) F0 = new Float32Array(Math.ceil(w * h * 1.3));
   for (let y = 0, n = 0; y < h; y++) {
@@ -291,7 +291,7 @@ function image(f: Frame, k: number, part: boolean): Frame {
   const M = 5, { albedo: A, geo: Q, mat: R } = f.surface, w = A.w + 2 * M, h = A.h + M, px = (): Pixels => ({ w, h, data: new Uint8ClampedArray(w * h * 4) }), s: Surface = { albedo: px(), geo: px(), mat: px() };
   let haut = -1, bas = -1, noir = 0, m = 1e4; S.fill(0, 0, w * h);
   for (let y = 0, i = 0; y < A.h; y++) for (let x = 0; x < A.w; x++, i += 4) { if (!A.data[i + 3]) continue; S[(y + M) * w + x + M] = 1; if (haut < 0) haut = y + M; bas = y + M; const v = A.data[i]! + A.data[i + 1]! + A.data[i + 2]! + R.data[i]! * 9; if (v < m) { m = v; noir = i; } }
-  if (bas < 0) return f; mesurer(w, h, true); lever(w, h, haut, bas, k, part, 0, 0, 0, 0.37); const net = clair(k, part), N = [A.data[noir]!, A.data[noir + 1]!, A.data[noir + 2]!];
+  if (bas < 0) return f; mesurer(w, h, true); lever(w, h, haut, bas, k, part, 0, 0, 0, 0.37, borne((bas - haut) / 48)); const net = clair(k, part), N = [A.data[noir]!, A.data[noir + 1]!, A.data[noir + 2]!];
   for (let y = 0, n = 0; y <= bas; y++) for (let x = 0; x < w; x++, n++) {
     if (F0[n]! >= 0) continue; const o = n * 4, dedans = S[n], i = ((y - M) * A.w + x - M) * 4;
     for (let c = 0; c < 3; c++) { s.albedo.data[o + c] = dedans ? mel(N[c]!, A.data[i + c]!, net) : N[c]!; s.geo.data[o + c] = dedans ? Q.data[i + c]! : c < 2 ? 128 : borne(f.ay + M - y, 0, 255); s.mat.data[o + c] = dedans ? R.data[i + c]! * net : 0; }

@@ -6,6 +6,7 @@ import { MODELS } from '../art/models/index';
 import { coureur, COURSE } from '../art/rangs';
 import { voxelFrame } from '../art/voxsprite';
 import type { DrawSprite, Light, Vec2 } from '../core/types';
+import { coulerImage } from '../puppets';
 import type { Ronde, World } from './api';
 import { FLAMME } from './grenier.dessins';
 import { LIGNE, PLAN as P } from './grenier.room';
@@ -19,7 +20,7 @@ const CHUTE = [[0, .07], [1, .07], [2, .06], [3, .09], [4, .11], [3, .42], [4, .
 type Etat = 'debout' | 'court' | 'guette' | 'saute' | 'tombe' | 'dort';
 
 export class Petit {
-  private at: Vec2 = { ...DETOUR[0]! }; private z = 0; private etat: Etat = 'debout'; private t = 0; private etape = 1; private foulee = 0; private saut = { de: 0, a: 0 }; private alpha = 0; private tenue = false;
+  private at: Vec2 = { ...DETOUR[0]! }; private z = 0; private etat: Etat = 'debout'; private t = 0; private etape = 1; private foulee = 0; private saut = { de: 0, a: 0 }; private alpha = 0; /** l'encre s'en va : elle glisse à ses pieds ; sinon elle descend de sa tête */ private part = false; private tenue = false;
   private cote: 1 | -1 = -1; private sprites: DrawSprite[] = []; private lueur: Light = { id: 'petit', pos: { x: 0, y: 0, z: 14 }, radius: 62, color: [1, .72, .4], intensity: 0, flicker: .3, castsShadow: false };
   /** `porte(x)` : quelqu'un est-il debout là, ou le plancher y est-il ? `lache` : sa lampe lui échappe, d'ici */
   constructor(private w: World, private porte: (x: number) => boolean, private lache: (de: Vec2, z: number) => void) { w.lights.push(this.lueur); }
@@ -34,9 +35,9 @@ export class Petit {
     const p = this.at, but = r ? this.place(r.at.x - K.garde) : 0; this.t += dt; let pose: number = COURSE.debout;
     if (this.etat === 'debout') { if (r && r.travelled > 9) this.va('court'); }
     else if (this.etat !== 'dort' && this.etat !== 'tombe' && (!r || r.power < .3 || r.dir.x < 0)) { // elle s'en va, il s'éteint avec elle
-      this.alpha -= dt / .35; if (this.alpha <= 0) this.ranger(); else this.montrer(this.etat === 'saute' ? COURSE.saute : COURSE.debout, dt); return true;
+      this.part = true; this.alpha -= dt / .5; if (this.alpha <= 0) this.ranger(); else this.montrer(this.etat === 'saute' ? COURSE.saute : COURSE.debout, dt); return true;
     }
-    if (this.etat !== 'dort') this.alpha = Math.max(this.alpha, r?.power ?? 0);
+    if (this.etat !== 'dort') { this.part = false; this.alpha = Math.max(this.alpha, r?.power ?? 0); }
     if (this.etat === 'court') {
       const q = DETOUR[this.etape];
       if (q) { const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy), v = K.vite * dt; if (d <= v) this.etape++; else { p.x += dx / d * v; p.y += dy / d * v; } this.pied(K.vite, dt); pose = this.course(); }
@@ -55,7 +56,7 @@ export class Petit {
       let i = 0, s = this.t; while (i < CHUTE.length && s >= CHUTE[i]![1]) s -= CHUTE[i++]![1]; pose = i < CHUTE.length ? COURSE.tombe + CHUTE[i]![0] : COURSE.fin; if (this.t < TERRE) p.x += (1 - this.t / TERRE) * K.vite * .8 * dt;
       if (this.tenue && this.t > LAMPE) { this.tenue = false; const m = this.pend ?? this.main(pose); this.lache({ x: p.x + m.x + 3, y: p.y + 1 }, m.z - 9); } if (i >= CHUTE.length) this.va('dort');
     }
-    if (this.etat === 'dort') { pose = COURSE.fin; this.alpha = Math.max(0, 1 - this.t / 1.3); if (!this.alpha) { this.effacer(); return false; } }
+    if (this.etat === 'dort') { pose = COURSE.fin; this.part = true; this.alpha = Math.max(0, 1 - this.t / 1.3); if (!this.alpha) { this.effacer(); return false; } }
     this.montrer(pose, dt); return true;
   }
   /** Où se tenir près d'elle : jamais sur nous. Il reste du côté où il est, et n'en change que si elle l'emmène franchement de l'autre. */
@@ -72,7 +73,7 @@ export class Petit {
   private montrer(k: number, dt: number) {
     this.effacer(); const x = Math.round(this.at.x), y = Math.round(this.at.y), h = this.main(k), a = this.pend ?? h, v = Math.min(1, dt * 14), p = this.pend = { x: a.x + (h.x - a.x) * v, z: a.z + (h.z - a.z) * v }, m = { x: Math.round(p.x), z: Math.round(p.z) }, tient = this.etat === 'tombe' ? this.tenue : this.etat !== 'dort';
     Object.assign(this.lueur.pos, { x: x + m.x, y: y + 6, z: this.z + 14 }); this.lueur.intensity = .55 * this.alpha * (tient ? 1 : this.etat === 'tombe' ? Math.max(0, 1 - (this.t - LAMPE) / .3) : 0); if (this.alpha <= 0) return;
-    this.sprites.push({ frame: coureur().images[k]!, x, y, z: Math.round(this.z), alpha: this.alpha });
+    this.sprites.push({ frame: coulerImage(coureur().images[k]!, this.alpha, this.part), x, y, z: Math.round(this.z) });
     if (tient) { const z = Math.round(this.z) + m.z; this.sprites.push({ frame: voxelFrame(MODELS.veilleuse, 0, 0), x: x + m.x + 3, y: y + 1, z: z - 9, alpha: this.alpha }, { frame: FLAMME[Math.floor(this.w.time * 10) % 3]!, x: x + m.x + 3, y: y + 1.5, z, alpha: this.alpha }); }
     this.w.extraSprites.push(...this.sprites);
   }
