@@ -1,5 +1,5 @@
 /** Ce que le corbeau tient au bec, hors le manteau (peint avec lui) : l'objet du jeu, pendu par le point où il le pince, et qui balance un peu. */
-import type { DrawSprite, Flip, Frame, ItemId, Pixels, VoxelModel } from '../core/types';
+import type { DrawSprite, Flip, Frame, ItemId, Pixels, Vec2, VoxelModel } from '../core/types';
 import type { Held } from '../levels/api';
 import { voxelFrame } from '../art/voxsprite';
 import { clamp } from './geom';
@@ -41,5 +41,47 @@ export function cordon(f: Frame, n: number, pas: number): Held {
     l.forEach((p, i) => { if (!i) { p.x = bec.x; p.z = bec.z; return; } const x = p.x, z = p.z; p.x += borne(x - p.ox) * frein; p.z += borne(z - p.oz) * frein - 420 * dt * dt; p.ox = x; p.oz = z; });
     for (let k = 0; k < 4; k++) for (let i = 1; i < n; i++) { const a = l[i - 1]!, b = l[i]!, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1, r = Math.min(1, pas / d); b.x = a.x + dx * r; b.z = a.z + dz * r; }
     return l.map((p): DrawSprite => ({ frame: f, x: Math.round(p.x), y: bec.y, z: Math.round(p.z) }));
+  };
+}
+
+/** Une image plate, tenue par son pixel (px, py) et tournée comme une vraie planche. `f` 1 : elle s'étend vers la droite ; `a` : 0 pendue, 90 couchée devant lui ; `t` : 0 vue comme au sol, 90 sa face vers nous. */
+const tournees = new WeakMap<Frame, Map<number, Pendu>>(), PAS_A = 4, PAS_T = 15, RAD = Math.PI / 180;
+function tournee(f: Frame, px: number, py: number, sens: 1 | -1, a: number, t: number): Pendu {
+  a = Math.round(a / PAS_A) * PAS_A; t = Math.round(t / PAS_T) * PAS_T; let l = tournees.get(f); if (!l) tournees.set(f, (l = new Map())); const cle = ((a + 90) * 256 + t) * 2 + (sens > 0 ? 1 : 0), deja = l.get(cle); if (deja) return deja;
+  const { w: L, h: H } = f.surface.albedo, sa = Math.sin(a * RAD), ca = Math.cos(a * RAD), st = Math.sin(t * RAD), ct = Math.cos(t * RAD);
+  // la longueur, puis la largeur, à l'écran ; ce qui se présente par la tranche garde l'épaisseur du bois
+  const ux = sa * sens, uy = ca, vx = st * ca * sens, vy = ct - st * sa, det = ux * vy - uy * vx, R = Math.ceil(Math.hypot(L, H)) + 2, w = 2 * R + 1, s = { albedo: vide(w, w), geo: vide(w, w), mat: vide(w, w) }, k = f.surface;
+  const pose = (x: number, y: number, i: number, ombre: number) => { if (x < 0 || y < 0 || x >= w || y >= w) return; const o = (y * w + x) * 4; for (const q of ['albedo', 'geo', 'mat'] as const) for (let c = 0; c < 4; c++) s[q].data[o + c] = q === 'albedo' && c < 3 ? k[q].data[i + c]! * ombre : k[q].data[i + c]!; };
+  const lit = (u: number, v: number) => { const x = Math.round(px + u * sens), y = Math.round(py + v); if (x < 0 || y < 0 || x >= L || y >= H) return -1; const i = (y * L + x) * 4; return k.albedo.data[i + 3] ? i : -1; };
+  if (Math.abs(det) > .3) { for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const X = x - R, Y = y - R, i = lit((X * vy - Y * vx) / det, (Y * ux - X * uy) / det); if (i >= 0) { pose(x, y, i, 1); } } }
+  // de profil, on ne voit que la tranche : deux pixels, le clair et le sombre
+  else for (let u = 0; u < L; u += .5) for (let v = -H; v < H; v += .5) { const i = lit(u, v); if (i < 0) continue; const x = Math.round(R + u * ux + v * vx), y = Math.round(R + u * uy + v * vy); pose(x, y, i, .8); if (!s.albedo.data[(y * w + x + 1) * 4 + 3]) pose(x + 1, y, i, .55); }
+  const r: Pendu = { frame: { surface: s, ax: R, ay: R }, x: 0, z: 0 }; l.set(cle, r); return r;
+}
+/** Le bout par où il la prend : la rangée du milieu, au bord le plus proche de lui. */
+function bout(f: Frame, sens: 1 | -1): { px: number; py: number; long: number } {
+  const { w, h, data } = f.surface.albedo, plein = (x: number, y: number) => data[(y * w + x) * 4 + 3]! > 0; let y0 = h, y1 = -1; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (plein(x, y)) { y0 = Math.min(y0, y); y1 = y; }
+  const py = Math.round((y0 + y1) / 2); let x0 = 0, x1 = w - 1; while (x0 < w && !plein(x0, py)) x0++; while (x1 >= 0 && !plein(x1, py)) x1--; return { px: sens > 0 ? x0 : x1, py, long: x1 - x0 };
+}
+/**
+ * UNE CHOSE LONGUE ET PLATE, PRISE PAR TERRE PAR SON BOUT. Il se pose à côté, jamais dessus : elle s'étend devant lui.
+ * Le bec monte, l'autre bout traîne encore ; puis elle quitte le sol, pend, tourne sa face vers nous, et suit avec son poids. Jamais elle ne passe derrière son bec au point de toucher son corps.
+ * `s` : là où elle est dessinée au sol. À donner tel quel à `World.crow`.
+ */
+export function parLeBout(s: DrawSprite, sens: 1 | -1 = 1): { at: Vec2; facing: 1 | -1; held: Held } {
+  const f = s.frame, { px, py, long } = bout(f, sens); let a = 90, va = 0, t = 0, sol: number | null = null, x0 = 0, vx = 0, libre = false;
+  return {
+    at: { x: s.x + px - f.ax, y: s.y + py - f.ay - 1 }, facing: sens,
+    held: (bec, dt) => {
+      if (sol === null) { sol = bec.z; x0 = bec.x; }
+      if (dt > 0) {
+        const v = clamp((bec.x - x0) / dt * sens, -260, 260), acc = clamp((v - vx) / dt, -700, 700); vx += (v - vx) * Math.min(1, dt * 9); x0 = bec.x;
+        // son poids la ramène sous le bec, l'air et l'élan la laissent en arrière
+        const r = a * RAD, g = 420 / long; va += (-g * Math.sin(r) - (vx * 1.1 + acc * .12) / long * Math.cos(r) - va * 3.2) * dt; a += va / RAD * dt; const bas = Math.min(1, Math.max(0, (bec.z - sol) / long)), appui = libre || bas >= 1 ? -90 : Math.acos(bas) / RAD;
+        if (a <= appui) { a = appui; va = Math.max(0, va); } else if (bas < 1 && a > appui && !libre) { a = Math.max(appui, a - 240 * dt); } if (bas >= 1) libre = true; if (a < -26) { a = -26; va = Math.max(0, va); }
+        t += ((libre && a < 40 ? 90 : 0) - t) * Math.min(1, dt * 7);
+      }
+      return { frame: tournee(f, px, py, sens, a, t).frame, x: bec.x, y: bec.y, z: bec.z };
+    },
   };
 }

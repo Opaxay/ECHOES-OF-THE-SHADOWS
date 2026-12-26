@@ -13,6 +13,7 @@
  *   walk run raisewalk veilwalk veilwalkgo (et `_l`) sont peints sans les bottes : `leg_0..15` = botte droite, une tous les 22,5°, sens des aiguilles depuis l'est ; `leg_run_0..15` à la course.
  *   Planche 2 :
  *   `<anim>_c_<dir>` : la petite cloche sur la tête, sans lanterne (tout sauf wake et snuffed). Livrée en calque : la cloche seule, recomposée ici sur l'image nue.
+ *   Planche 3 (tools/chars/hero_portee.ts), quand il a la petite cloche sur lui sans l'avoir sur la tête : `_b` à la main droite, `_ob` à la sangle, dans son dos, les deux mains prises. Images entières. `take_lb` : elle rentre sous la cape, il prend sa lanterne ; `put_b` : l'inverse ; `sort_b` (0,25 s) : elle en sort. `helm_on_b helm_off_b` : de sa main à sa tête, et retour.
  *   helm_on helm_off (0,36 s) : 'helm' = l'instant où elle touche la tête (0,18 s), où elle la quitte (0,09 s).
  *   lit_dort_s (boucle) -> lit_reveil_s (7,7 s : 'retient' 'tire' 'rejette' 'pieds' 'pas') ; lit_vide_s : la couverture là où il l'a laissée.
  *     Ancre = DORTOIR_SPRITES.couverture.at ; drap et couverture compris. Il finit debout, de face, en (+2, +7) de l'ancre.
@@ -123,5 +124,5 @@ export function loadChars(): Promise<Record<CharId, CharSet>> {
 let late: Promise<void> | null = null;
 /** Les planches des épisodes 3 et 6, puis la cloche gravée qui se pose dessus, fondues dans les mêmes clips : on les attend devant un écran noir, avant d'entrer dans un lieu. Sans elles le jeu tourne : il se rabat sur les poses communes. */
 export function lateChars(): Promise<void> {
-  return (late ??= loadChars().then(c => Promise.all(([['hero', 'hero2'], ['veilleur', 'veilleur2'], ['veilleur', 'veilleur3']] as const).map(async ([id, planche]) => { Object.assign(c[id], await load(planche, c[id])); })).then(async () => { Object.assign(c.veilleur, await load('oiseau', c.veilleur)); })).then(() => undefined, e => { console.warn(e); late = null; }));
+  return (late ??= loadChars().then(c => Promise.all(([['hero', 'hero2'], ['hero', 'hero3'], ['veilleur', 'veilleur2'], ['veilleur', 'veilleur3']] as const).map(async ([id, planche]) => { Object.assign(c[id], await load(planche, c[id])); })).then(async () => { Object.assign(c.veilleur, await load('oiseau', c.veilleur)); })).then(() => undefined, e => { console.warn(e); late = null; }));
 }

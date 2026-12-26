@@ -37,11 +37,11 @@ const etat = ({ w, son, boucles }: Partie) => { const p = w.player, n = (v: numb
 }; };
 
 describe('mourir remet la salle à zéro, et on peut encore la finir', () => {
-  for (const lieu of ['lavoir', 'cour', 'grenier', 'route', 'attelage', 'fenetre', 'murs']) for (const part of [.3, .6, .9]) it(`${lieu}, à ${part * 100} % du chemin`, { timeout: 240_000 }, () => {
+  for (const lieu of ['lavoir', 'cour', 'grenier', 'route', 'attelage', 'fenetre', 'murs', 'lampes']) for (const part of [.3, .6, .9]) it(`${lieu}, à ${part * 100} % du chemin`, { timeout: 240_000 }, () => {
     const long = (durees[lieu] ??= (() => { const j = partie(lieu), n = j.jouer(); expect(j.fini(), 'la solution finit le lieu').toBe(true); return n; })());
     const j = partie(lieu); j.jouer(Math.round(long * part)); expect(j.fini()).toBe(false); const attente = j.mourir(), s = j.w.reprise.salle!; expect(attente).toBeLessThan(3.3); expect(s.morts).toBeGreaterThan(0);
-    // une seule salle, sauf la route : un pli, une salle
-    if (lieu !== 'route') { expect(s.checkpoint).toBe('start'); expect(s.flags).toEqual(ACQUIS.flags); } expect(j.w.flags.avant).toBe(7); expect([s.grace, s.journal.includes('temoin')]).toEqual([.1, true]); expect(j.saves.at(-1)!.salle!.morts).toBe(s.morts);
+    // une seule salle, sauf la route (un pli, une salle) et la chambre des lampes, où ce qu'on y a vécu compte dès la salle suivante
+    if (lieu !== 'route' && lieu !== 'lampes') { expect(s.checkpoint).toBe('start'); expect(s.flags).toEqual(ACQUIS.flags); } expect(j.w.flags.avant).toBe(7); if (lieu !== 'lampes') expect([s.grace, s.journal.includes('temoin')]).toEqual([.1, true]); expect(j.saves.at(-1)!.salle!.morts).toBe(s.morts);
     // la même salle, pour qui y meurt à peine entré
     const { morts: _, level: __, checkpoint, ...keep } = s, neuf = partie(lieu, checkpoint, keep as Partial<SaveData>); neuf.jouer(1); neuf.mourir(); expect(etat(j)).toEqual(etat(neuf));
     j.jouer(); expect(j.fini(), 'finir après la mort').toBe(true);

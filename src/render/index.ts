@@ -185,6 +185,19 @@ class GameRenderer implements Renderer {
   private readonly allure = new Allure(); private montre: Montre | null = null; private drawn = false; private card = '';
   pace(ms: number) { if (this.drawn) this.allure.pas(ms, this.montre?.prendre()); this.drawn = false; } // rien de dessiné entre-temps (une page couvre tout) : ça ne dit rien
   get measure() { const a = this.allure, r = (x: number) => Math.round(x * 10) / 10; return { frame: r(a.image), gpu: r(a.carte), level: a.palier, card: this.card }; }
+  /**
+   * Sous le noir du lancement (les scènes données sont fondues au noir). Le pilote ne finit ses programmes qu'à la première image qui s'en sert : dessinées ici, elles ne figeront pas le menu une ou plusieurs secondes sous la souris.
+   * Puis on chronomètre : une carte lente part tout de suite du palier qu'elle tient, au lieu d'y arriver après cinq secondes de retard.
+   */
+  async roder(scenes: readonly Scene[]) {
+    const last = scenes[scenes.length - 1]; if (!last || !this.gpu) return; for (const s of scenes) { this.render(s); this.finir(); await new Promise(r => { setTimeout(r); }); } // un souffle entre deux : la braise vit, la musique se prépare
+    this.allure.partir(this.mesurer(last), () => this.mesurer(last)); this.drawn = false;
+  }
+  private finir() { this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, new Uint8Array(4)); }
+  /** ce que la carte met à finir une image, ms : la meilleure de trois, le premier essai la trouve parfois endormie. Occupée ailleurs (processeur), elle n'attend pas : 0 */
+  private mesurer(s: Scene): number {
+    let best = Infinity; for (let i = 0; i < 3 && best > 8; i++) { const a = performance.now(); this.render(s); const b = performance.now(); this.finir(); const c = performance.now(); best = Math.min(best, c - b < 3 ? 0 : c - a); } return best;
+  }
   /** Palier imposé, pour comparer au labo. */
   set level(n: number) { this.allure.palier = n; }
   toView(cssX: number, cssY: number): Vec2 { const v = this.view; return { x: (cssX * this.dpr - v.x) / v.scale, y: (cssY * this.dpr - v.y) / v.scale }; }
@@ -240,7 +253,7 @@ class GameRenderer implements Renderer {
     const c = s.ambience.sunColor, room = this.rooms.get(s.roomId), day = room?.day ? dayAt(room.day, s.ambience.sunChannel ?? 'r', l.pos.x, l.pos.y) * Math.min(1, Math.max(c[0], c[1], c[2])) : 0;
     const k = l.intensity * (1 + l.flicker * .16 * w) * (1 - .62 * day), o = i * 4;
     this.lp[o] = l.pos.x; this.lp[o + 1] = l.pos.y; this.lp[o + 2] = l.pos.z; this.lp[o + 3] = l.radius * (1 + l.flicker * .025 * w);
-    this.lc[o] = l.color[0] * k; this.lc[o + 1] = l.color[1] * k; this.lc[o + 2] = l.color[2] * k; this.lc[o + 3] = l.castsShadow ? 1 : l.sansHalo ? -1 : 0; this.front[o] = l.intensity * (s.ambience.sunWash ?? 1); this.front[o + 1] = l.radius; this.carried[i] = isLantern(l) || l.id.startsWith('lampe:'); this.relief[i] = !!l.relief;
+    this.lc[o] = l.color[0] * k; this.lc[o + 1] = l.color[1] * k; this.lc[o + 2] = l.color[2] * k; this.lc[o + 3] = l.castsShadow ? 1 : l.lointaine ? .25 : 0; this.front[o] = l.intensity * (s.ambience.sunWash ?? 1); this.front[o + 1] = l.radius; this.carried[i] = isLantern(l) || l.id.startsWith('lampe:'); this.relief[i] = !!l.relief;
   }
 
   // ───────────── passes ─────────────
@@ -300,7 +313,7 @@ class GameRenderer implements Renderer {
     const p = this.shadowPass(gpu, 0).tex('u_noon', 4, room?.noon ?? null).i('u_noonCh', !room?.noon ? -1 : s.ambience.sunChannel === 'g' ? 1 : 0), level = this.allure.palier;
     gl.enable(gl.SCISSOR_TEST);
     for (let i = 0; i < this.nLSun; i++) {
-      const o = i * 4, sun = i === this.nL, x = this.lp[o]!, y = this.lp[o + 1]!, z = this.lp[o + 2]!, r = this.lp[o + 3]!; if (!sun && this.lc[o + 3]! <= 0) continue;
+      const o = i * 4, sun = i === this.nL, x = this.lp[o]!, y = this.lp[o + 1]!, z = this.lp[o + 2]!, r = this.lp[o + 3]!; if (!sun && this.lc[o + 3]! < .5) continue;
       const ch = sun ? 6 : i; p.f('u_soft', level < 1 || (level < 2 && (sun || this.carried[i])) ? .55 : 0); // pénombre : d'abord ôtée aux lampes fixes, puis à toutes
       const rel = !sun && room !== null && this.relief[i] === true; if (rel) p.tex('u_relief', 5, room.relief ??= reliefTexture(gl, reliefOf(room.tall))); p.i('u_rel', rel ? 1 : 0); // la carte se fait la première fois qu'une lumière la demande
       this.cast(p, x, y, z, r, ch < 4 ? gpu.sh0 : gpu.sh1, ch & 3, s.occluders);
@@ -316,7 +329,7 @@ class GameRenderer implements Renderer {
   }
   /** Lisières des formes reconnues, vues à la lumière comme au son. */
   private putBeliefs(s: Scene) {
-    let n = 0; for (const b of s.belief) if (b.amount > 0 && n < MAX_BELIEF) { const o = n++ * 4, r = b.rect; this.bRect[o] = r.x; this.bRect[o + 1] = r.y; this.bRect[o + 2] = r.w; this.bRect[o + 3] = r.h; this.bAmt[o] = Math.min(1, b.amount) * (b.vide ? -1 : 1); this.bAmt[o + 1] = b.onFloor ? 1 : 0; this.bAmt[o + 2] = unit(b.trouble ?? 0); this.bAmt[o + 3] = b.pale ? Math.floor(unit(b.pale.u) * 63) + Math.min(.99, unit(b.pale.k)) : 0; }
+    let n = 0; for (const b of s.belief) if (b.amount > 0 && n < MAX_BELIEF) { const o = n++ * 4, r = b.rect; this.bRect[o] = r.x; this.bRect[o + 1] = r.y; this.bRect[o + 2] = r.w; this.bRect[o + 3] = r.h; this.bAmt[o] = Math.min(1, b.amount) * (b.vide ? -1 : 1); this.bAmt[o + 1] = (b.onFloor ? 1 : 0) + unit(b.prise ?? 0) * .4; this.bAmt[o + 2] = unit(b.trouble ?? 0) - unit(b.eclat ?? 0); this.bAmt[o + 3] = b.pale ? Math.floor(unit(b.pale.u) * 63) + Math.min(.99, unit(b.pale.k)) : 0; }
     return n;
   }
   private shadowPass(gpu: Gpu, soft: number) {

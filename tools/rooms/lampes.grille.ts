@@ -14,16 +14,20 @@ function barreau(d: Pinceau, x: number, y: number, z0: number, z1: number, dx: (
 export const X_BARREAUX = Array.from({ length: g.n }, (_, k) => g.x0 + k * g.pas);
 export function grille(d: Pinceau) {
   for (const x of X_BARREAUX) {
-    if ((g.tordus as readonly number[]).includes(x)) continue;
     if (x === g.manque) { barreau(d, x, g.y, 0, 5); barreau(d, x, g.y, g.traverses[1] - 13, g.h, z => (g.h - z) * .14); continue; } // il a cassé net au pied, et en haut il en pend un bout
     const s = x === g.manque - g.pas ? -1 : x === g.manque + g.pas ? 1 : 0; // ses deux voisins ont cédé un peu, à hauteur d'épaule d'enfant
     barreau(d, x, g.y, 0, g.h, s ? z => s * 3.4 * Math.exp(-(((z - 26) / 17) ** 2)) : undefined);
   }
   for (const z0 of g.traverses) for (let x = G.loge.x0; x < G.loge.x1; x++) for (let k = 0; k < 4; k++) { const rivet = (x - g.x0 + 160) % g.pas < 2 && k > 0 && k < 3; d.put(x, g.y + 1 - z0 - k, M.fer, [.26, .42, .52, .74][k]! + (rivet ? .24 : 0) + (noise(x * .13, k, z0) - .5) * .16, 0, k === 3 ? .48 : k ? 0 : -.4, z0 + k); }
 }
-/** Les deux barreaux du milieu, de droits à écartés. */
+/** Les barreaux de la baie : les mêmes, sans un trou. Ceux du milieu sont une pièce mobile. */
+export function baieBarreaux(d: Pinceau) {
+  const b = G.baie; for (const x of b.barreaux) if (!(b.tordus as readonly number[]).includes(x)) barreau(d, x, G.nord, 0, b.h);
+  for (const z0 of g.traverses) for (let x = b.x0; x < b.x1; x++) for (let k = 0; k < 4; k++) d.put(x, G.nord + 1 - z0 - k, M.fer, [.26, .42, .52, .74][k]! + (noise(x * .13, k, z0) - .5) * .16, 0, k === 3 ? .48 : k ? 0 : -.4, z0 + k);
+}
+/** Les deux du milieu, de droits à écartés. */
 export function barreauxTordus() {
   const s = LAMPES_SPRITES.barreaux, d = new Pinceau(s.w * s.frames, s.h);
-  for (let f = 0; f < s.frames; f++) { const k = f / (s.frames - 1); for (const [n, x] of g.tordus.entries()) barreau(d, f * s.w + s.ax + x - s.at.x, s.ay, 0, g.h, z => (n ? 1 : -1) * 13.6 * k * Math.exp(-(((z - 34) / 25) ** 2))); }
+  for (let f = 0; f < s.frames; f++) { const k = f / (s.frames - 1); for (const [n, x] of G.baie.tordus.entries()) barreau(d, f * s.w + s.ax + x - s.at.x, s.ay, 0, G.baie.h, z => (n ? 1 : -1) * 13.6 * k * Math.exp(-(((z - 34) / 25) ** 2))); }
   return d.s;
 }

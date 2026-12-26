@@ -133,7 +133,7 @@ export const FONDERIE: RoomDef = {
     // la barre sur l'enclume : elle éclate à chaque coup (fonderie.forge.ts)
     { id: 'enclume', pos: { x: G.enclume.x + 1, y: G.enclume.y + 3, z: G.enclume.h + 7 }, radius: 150, color: [1, .6, .26], intensity: .42, flicker: .2, castsShadow: true },
     // les deux géants font écran aux braises : sans ce rappel, la marche, les encoches et la main qui les suit restaient dans leur ombre
-    { id: 'seuil', pos: { x: G.marche.place + 4, y: 226, z: 62 }, radius: 150, color: [1, .64, .36], intensity: .34, flicker: .3, castsShadow: false, sansHalo: true },
+    { id: 'seuil', pos: { x: G.marche.place + 4, y: 226, z: 62 }, radius: 150, color: [1, .64, .36], intensity: .34, flicker: .3, castsShadow: false, lointaine: true },
     // la cloche qu'on sonne devant la porte : un bruit est une lampe, et l'ombre qu'il laisse au mur se voit (fonderie.ts, `luire`)
     { id: 'bruit', pos: { x: G.marche.place, y: 250, z: OREILLE }, radius: 210, color: [1, .84, .58], intensity: 0, flicker: .1, castsShadow: true },
     { id: 'four', pos: { x: G.four.gueule.x + 6, y: G.four.y1 + 40, z: 40 }, radius: 300, color: [1, .5, .18], intensity: 1.15, flicker: .45, castsShadow: true },

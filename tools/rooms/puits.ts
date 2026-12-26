@@ -3,6 +3,7 @@
  * La géométrie vient de src/levels/puits.room.ts : ce qu'on voit est ce qui bloque.
  */
 import { Painter, RAMPS, fbm, noise, ramp, rng, savePng, saveSurface, type Col, type Mat, type Rng } from '../paint/kit';
+import { ECHELLE, bois } from '../../src/levels/puits.dessins';
 import { HOLE, PUITS, PUITS_GEO as G, poolK, southRim, wallFoot } from '../../src/levels/puits.room';
 import type { Pixels, Vec2 } from '../../src/core/types';
 
@@ -62,6 +63,8 @@ class Stage extends Painter {
     const i = s * this.w + x; if (z < this.depth[i]! - .01) return false;
     this.put(x, s, m, clamp(t), nx, nz, z); this.depth[i] = z; this.prop[i] = this.cur; this.part[i] = this.sub; return true;
   }
+  /** Pixel d'un dessin tout fait, couleur telle quelle. */
+  brut(x: number, s: number, z: number, c: readonly number[], nx: number) { if (this.dot(x, s, z, mat([[...c] as Col], { dither: 0 }), 0, nx, 0)) this.depth[s * this.w + x] = z; }
   /** Parallélogramme plan o + u·e1 + v·e2. Le peintre renvoie null pour découper une forme. */
   para(o: V, e1: V, e2: V, m: Mat, sh: Shader) {
     const ax = e1[0], ay = e1[1] - e1[2], bx = e2[0], by = e2[1] - e2[2], det = ax * by - ay * bx; if (Math.abs(det) < .3) return;
@@ -499,14 +502,14 @@ function exit(p: Stage, R: Rng) {
   for (const s of [-1, 1]) for (let z = 1; z < L.z0 + 2; z++) for (let i = 0; i < 3; i++) if (noise(z * .24, i + s * 3, 6) > .2) p.tint(L.x + s * (w - 2) - 1 + i, G.wallY - z, C.mur[6]!, .3);
   for (let z = 3; z < L.z0 - 2; z += 13) for (let i = -w + 3; i < w - 2; i++) if (noise(i * .3, z, 8) > .42) p.tint(L.x + i, G.wallY - z, C.mur[6]!, .17);
   p.begin(0); for (const z of [17, 39, 57]) for (const s of [-1, 1]) { const hx = L.x + s * (w - 2) - 1; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) p.dot(hx + i, G.wallY - z + j, z + 2 - j, mat(C.brule, { dither: 0 }), i === 1 && j === 1 ? 0 : .2, 0, -.4); const n = R.int(7, 15); for (let k = 0; k < n; k++) { p.tint(hx + 1, G.wallY - z + 3 + k, C.rouille[2]!, .55 * (1 - k / n)); if (k < n * .6) p.tint(hx + 2, G.wallY - z + 3 + k, C.rouille[1]!, .35); } }
-  // ce qu'il reste d'elle
-  const b = mat(C.bois), y = G.wallY + 3; p.begin(.62);
-  for (let z = L.z0 + 5; z < L.z1 + 2; z += 13) { const half = z < L.z0 + 6; p.piece(); for (let x = L.x - w + 2; x < L.x + (half ? 2 : w - 2); x++) for (let k = 0; k < 3; k++) p.dot(x, y - z - k - (half ? Math.round((x - L.x + w) * -.22) : 0), z + k, b, [.34, .52, .74][k]! + (noise(x * .3, z, 3) - .5) * .16, 0, k === 2 ? .7 : 0); }
-  for (const s of [-1, 1]) { p.piece(); for (let i = 0; i < 5; i++) { const cut = L.z0 + [2, 0, 1, 3, 6][s < 0 ? i : 4 - i]! + (s > 0 ? 2 : 0); for (let z = cut; z < L.z1 + 5; z++) p.dot(L.x + (s < 0 ? -w + i : w - 5 + i), y + 2 - z, z + 1, b, [.64, .58, .52, .44, .32][i]! + (noise(i * 2, z * .12, 5 + s) - .5) * .2 + (z > L.z1 + 3 ? .2 : 0) + (z < cut + 2 ? .24 : 0), [-.6, -.2, 0, .2, .6][i]!, z > L.z1 + 3 ? .7 : 0); }
-    for (let i = -1; i < 6; i++) for (const z of [L.z1 - 3, L.z1 - 4]) p.dot(L.x + (s < 0 ? -w + i : w - 5 + i), y + 3 - z, z + 2, mat(C.rouille), z === L.z1 - 3 ? .6 : .36, 0, .2); }
-  p.begin(.4).pix(['.pp..', '.pH..', '.aa..', '..a..', '..a.a', '..a.b', '..abb', '...b.'], { p: [mat(C.rouille), .4], H: [mat(C.fer), .8], a: [mat(C.fer), .7], b: [mat(C.fer), .45] }, cx + hw + 10, G.wallY + 2, { lift: 112 });
+  // ce qu'il reste d'elle : le même bois que l'échelle de la galerie, au même plan, rompu à mi-hauteur
+  for (let k = L.z0 + 4; k < ECHELLE.haut - 3; k++) for (let i = 0; i < ECHELLE.large; i++) {
+    const m = Math.min(i, ECHELLE.large - 1 - i), g = i < 16, bout = m < ECHELLE.montant ? (g ? [6, 3, 4, 2, 5] : [8, 7, 4, 5, 9])[m]! : k < 80 ? (g && i < 12 - (k % 3) ? 0 : 99) : 0, q = k - L.z0 < bout ? null : bois(i, k); if (!q) continue;
+    p.brut(L.x - ECHELLE.large / 2 + i, ECHELLE.y - k, k, k - L.z0 < bout + 2 && m > 0 && m < 4 ? [172, 116, 76] : q.c, q.nx ?? 0);
+  }
+  p.begin(.4).pix(['.pp..', '.pH..', '.aa..', '..a..', '..a.a', '..a.b', '..abb', '...b.'], { p: [mat(C.rouille), .4], H: [mat(C.fer), .8], a: [mat(C.fer), .7], b: [mat(C.fer), .45] }, PUITS.spawn.crochet!.x - 2, G.wallY + 2, { lift: 130 });
   // il a dessiné les barreaux qui manquaient, à la pierre blanche, au pas des vrais, jusqu'où montait son bras ; repassés souvent
-  for (const [n, z, a, b, d] of [[0, 4, -10, 10, 1], [1, 16, -11, 10, -1], [2, 29, -10, 11, 1], [3, 41, -9, 8, 2]] as const) { scratch(p, [[[a, z], [-1, z + d], [b, z - d * .5]]], L.x, 0, C.os[5]!, .92, n * 7 + 3); scratch(p, [[[a + 2, z + 1], [2, z + d + .6], [b - 1, z + 1]]], L.x, 0, C.os[5]!, .6, n * 7 + 5); if (n < 2) scratch(p, [[[a - 1, z - 1], [3, z - 1]]], L.x, 0, C.os[4]!, .4, n + 40); }
+  for (const [n, z, a, b, d] of [[0, 2, -10, 10, 1], [1, 15, -11, 10, -1], [2, 28, -10, 11, 1], [3, 41, -9, 8, 1]] as const) { scratch(p, [[[a, z], [-1, z + d], [b, z - d * .5]]], L.x, 0, C.os[5]!, .92, n * 7 + 3); scratch(p, [[[a + 2, z + 1], [2, z + d + .6], [b - 1, z + 1]]], L.x, 0, C.os[5]!, .6, n * 7 + 5); if (n < 2) scratch(p, [[[a - 1, z - 1], [3, z - 1]]], L.x, 0, C.os[4]!, .4, n + 40); }
   // au-dessus du dernier, il n'y a plus que des ongles
   for (const [gx, gz, n, k] of [[-7, 57, 10, .62], [3, 54, 8, .5]] as const) for (let f = 0; f < 4; f++) scratch(p, [[[gx + f * 3, gz - [2, 0, 1, 4][f]!], [gx + f * 3 + 1, gz - n + [1, -2, 0, 3][f]!]]], L.x, 0, C.os[4]!, k, f + gx + 30);
   p.end();

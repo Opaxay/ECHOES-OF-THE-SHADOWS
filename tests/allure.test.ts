@@ -18,4 +18,8 @@ describe('l\'allure', () => {
   it('un allègement qui a servi n\'est pas défait par un pic de charge', () => { const a = new Allure(); jouer(a, 30, p => [90, 80, 60, 45][p]!); expect(a.palier).toBe(PALIERS); jouer(a, 30, () => 120); expect(a.palier).toBe(PALIERS); });
   it('si la carte se repose, le retard vient d\'ailleurs : rien ne change', () => expect(jouer(new Allure(), 100, () => 30, () => 3)).toEqual([0]));
   it('la carte encore chargée : on ne tente pas de remonter', () => { const a = new Allure(); jouer(a, 300, p => (p ? 16.7 : 30), p => (p ? 12 : 25)); expect(a.palier).toBe(1); });
+  it('au lancement, le palier qui tient est choisi avant la première image, et on y reste', () => {
+    for (const [cout, but] of [[[9, 8, 7, 6], 0], [[24, 18, 13, 11], 2], [[40, 34, 30, 26], PALIERS], [[60, 59, 58, 60], PALIERS]] as const) { const a = new Allure(); a.partir(cout[0], () => cout[a.palier]!); expect(a.palier).toBe(but); expect(jouer(a, 30, p => Math.max(16.7, cout[p]!), p => cout[p]!)).toEqual([but]); }
+  });
+  it('au lancement aussi, une lenteur passagère se rattrape', () => { const a = new Allure(); a.partir(30, () => 10); expect(a.palier).toBe(1); jouer(a, 60, () => 16.7, () => 5); expect(a.palier).toBe(0); });
 });

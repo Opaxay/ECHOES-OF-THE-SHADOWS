@@ -2,7 +2,7 @@
 import type { Lang } from './options';
 
 const FR = {
-  continue: 'Continuer', new: 'Nouvelle partie', chapters: 'Chapitres', options: 'Options', credits: 'Crédits', quit: 'Quitter', begin: 'Appuyez pour commencer',
+  continue: 'Continuer', new: 'Nouvelle partie', chapters: 'Chapitres', options: 'Options', credits: 'Crédits', quit: 'Quitter', begin: 'Appuyez pour commencer', ring: 'Appuyez sur {}', space: 'Espace',
   overwrite: 'Une partie est en cours. La recommencer ?', midway: 'Ce chapitre est déjà commencé.', whereLeft: 'Reprendre en route', fromStart: 'Depuis le début', unseen: 'Pas encore atteint. L’ouvrir ?', yes: 'Oui', no: 'Non',
   pause: 'Pause', resume: 'Reprendre', toTitle: 'Écran titre',
   lang: 'Langue', langName: 'Français', master: 'Volume', music: 'Musique', sfx: 'Sons', fullscreen: 'Plein écran', scale: 'Taille d’affichage', bright: 'Luminosité', auto: 'Automatique',
@@ -14,7 +14,7 @@ const FR = {
 };
 export type Key = keyof typeof FR;
 const EN: Record<Key, string> = {
-  continue: 'Continue', new: 'New game', chapters: 'Chapters', options: 'Options', credits: 'Credits', quit: 'Quit', begin: 'Press to begin',
+  continue: 'Continue', new: 'New game', chapters: 'Chapters', options: 'Options', credits: 'Credits', quit: 'Quit', begin: 'Press to begin', ring: 'Press {}', space: 'Space',
   overwrite: 'A game is in progress. Start over?', midway: 'This chapter is already under way.', whereLeft: 'Pick up where I left', fromStart: 'From the beginning', unseen: 'Not reached yet. Open it?', yes: 'Yes', no: 'No',
   pause: 'Paused', resume: 'Resume', toTitle: 'Title screen',
   lang: 'Language', langName: 'English', master: 'Volume', music: 'Music', sfx: 'Sounds', fullscreen: 'Full screen', scale: 'Display size', bright: 'Brightness', auto: 'Automatic',
@@ -28,5 +28,7 @@ export const tr = (lang: Lang, k: Key) => (lang === 'fr' ? FR : EN)[k];
 const RANG = { fr: ['premier', 'deuxième', 'troisième', 'quatrième', 'cinquième', 'sixième', 'septième', 'huitième'], en: ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'] };
 /** « Fin du deuxième épisode » : `n` = 1, 2… */
 export const endOf = (lang: Lang, n: number) => tr(lang, 'end').replace('{}', RANG[lang][n - 1] ?? String(n));
-/** Un chapitre n'a pas de nom, seulement son numéro. */
 export const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+/** Les noms des chapitres. Ils se lisent dans les passages (src/ui/passages) et au menu, une fois le chapitre atteint. */
+const NOMS: Record<Lang, readonly string[]> = { fr: ['Éveil', 'Barricades', 'Infiltration', 'Illusion', 'Vestiges', 'Traversée', 'Échos'], en: ['Awakening', 'Barricades', 'Infiltration', 'Illusion', 'Vestiges', 'Crossing', 'Echoes'] };
+export const nomDe = (lang: Lang, n: number) => NOMS[lang][n] ?? '';

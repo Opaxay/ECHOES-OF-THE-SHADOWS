@@ -167,18 +167,25 @@ Ici la lampe est un bruit : la place qui compte est celle du **héros quand il s
 - Un nouveau plan de la marche, des crans ou de la porte se vérifie en relançant `tests/fonderie.test.ts`.
 
 ### Épisode 3, lieu 3, les Lampes (`src/levels/lampes.ts`)
-Une seule silhouette, et une seconde issue sans silhouette. Cotes : `lampes.room.ts`, `LAMPES_GEO` ; calcul : `npx tsx tools/rooms/lampes.ts`.
+On cherche à l'oreille, entre des rondes ; puis une seule silhouette, et une seconde issue sans silhouette. Cotes : `lampes.room.ts`, `LAMPES_GEO`.
 
 | Silhouette | Lampe | Marge | Notes |
 |---|---|---|---|
 | **L'échelle** (seuil .60, au bord de la trappe) | la nôtre, posée au sol dans la loge, spawn `juste` | 91 places justes sur la grille d'essai | la veilleuse la fait aussi (1.00), mais elle ne compte pas seule : il faut qu'il regarde, donc que notre flamme soit posée |
 
-- **Première issue** (`souffrant = -1`, grâce -.3) : l'échelle reconnue 1,2 s, puis monter jusqu'en haut. Reprendre la lanterne en chemin fait redescendre.
+- **Où est la nôtre** : une des trois `caches` (x 122, 412, 536), tirée à l'entrée et gardée dans `flags.lampes_ou` (1, 2, 3). Les deux autres places portent une lampe comme les autres.
+- **La vague** (`lampes.vague.ts`) : sonner. De loin, cinq temps d'ouest en est (travée 1, 2, la niche seule et très aiguë, 3, 4) ; la travée de la nôtre reste noire et muette. À moins de 62 px du mur et 16 px d'une travée, ses sept lampes répondent une à une, de gauche à droite ; la nôtre se tait. L'éclat et la note partent toujours ensemble ; quand la vague est passée, tout le mur garde une braise 2,2 s de plus, sauf un endroit. Une vague chasse l'autre : un second coup ne la relance pas.
+- **La reprendre** : la touche de la lanterne ou « agir », sous la cloche ou non, à 13 px de côté et 44 au sud du mur. Entrer dans la loge sans elle est permis.
+- **Les rondes** (`lampes.rondes.ts`) : trois, aux trois allées. Un coup de cloche les attire de 480 px ; notre flamme découverte se sent à 118 px. Voilé et immobile, on n'est plus là (`cape.ts`) : il se penche, ne trouve personne, s'en retourne de 110 px, écoute, puis reprend son tour ; on a neuf secondes. Un reste de ciel les suit (`CIEL` dans `lampes.rondes.ts`, lumière `lointaine` : sans halo ni reflet) : un fil froid sur la cloche et l'épaule, un peu de clarté sous leurs pieds. Celui du mur s'arrête 5,6 s devant la niche à chaque passage : alors on passe dans son dos. Derrière la grille, ils ne nous cherchent plus. Tant qu'ils cherchent, l'image est grise et le son sourd (`peur`, fond .3) ; elle monte quand l'un d'eux tend l'oreille, vient ou se penche, et ne retombe jamais tant qu'il est à moins de 90 px (`PEUR`) ; tout revient avec notre flamme, dans la loge, et quand c'est fini.
+- **Pris** : la salle recommence à son entrée (`start`), ou au pied du mur si la nôtre était reprise (`lueur`), ou derrière la grille (`nuit`). La petite cloche est par terre ; on ne passe pas la grille sans elle.
+- **Première issue** (`souffrant = -1`, grâce -.3) : l'échelle reconnue 1,2 s, puis monter jusqu'en haut. Reprendre la lanterne en chemin fait redescendre. La petite cloche reste dans la loge.
 - **Seconde issue** (`souffrant = 1`, grâce +.3) : manteau devant la veilleuse, à 34 px au plus (rien au-delà de 74), notre flamme cachée ou restée dehors, 30 s ; 24 s après un premier essai rompu. Lâcher trop tôt : il sursaute, on recommence.
-- **Ensuite** : 4,5 s au moins, 9,5 s au plus, puis la grille s'ouvre toute seule ; repartir par l'ouest, lanterne en main. Laissée dans l'allée, elle se reprend au passage.
-- **La lanterne** se reprend avec sa touche ou en touchant, sous la cloche ou non, à 52 px de part et d'autre. Entrer dans la loge sans elle est permis.
-- **Dernier plan** : toucher la flaque, lanterne en main. Après la première issue elle arrive éteinte ; un appui donné pendant qu'elle glisse compte.
-- Un nouveau plan de la loge se vérifie en relançant `tests/lampes.test.ts`.
+- **Ensuite** : à la niche du milieu (x 322, 24 px de côté), la touche pose notre lampe, un second appui la couvre de la petite cloche. Puis suivre celui qui se lève jusqu'à la baie de l'est : il ne la force que si l'on est à moins de 230 px. Passer entre les barreaux.
+- **Le souvenir** (`refus`, `lampes.echos.ts`) : sonner dans la loge, à moins de 60 px de la chaise (898,236). Plume au mur, x 917. Facultatif.
+- **La ruelle** : on arrive sans rien. La lampe puis la petite cloche nous sont rendues ; la lampe se reprend avec sa touche, la cloche avec « agir ». La flaque ne répond qu'avec les deux.
+- Reprises : `start`, `lueur`, `loge`, `nuit`, `coin`, `miroir` ; un autre nom ramène à `start`.
+- **Durée** : 2 min 15 par le haut, 3 min 05 par la petite place, pour qui connaît tout et ne se trompe jamais (robot, de l'entrée à la salle suivante).
+- `tests/lampes.test.ts` ; `FINIR=1 npx tsx tools/singe.ts lampes 0-9 3`.
 
 ### Épisode 4, lieu 1, les Coulisses (`src/levels/coulisses.ts`)
 | Ce qu'il faut voir | Lanterne | Lampe à pied | Objet | Marge |

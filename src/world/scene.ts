@@ -2,7 +2,6 @@
 import { VIEW_H, VIEW_W, type DrawSprite, type Frame, type Light, type Occluder, type PlacedObject, type RGB, type Scene, type Sonar, type Surface, type Vec2 } from '../core/types';
 import type { CharFrame, CharSet } from '../art/chars';
 import { voxelFrame } from '../art/voxsprite';
-import { ceinture, pend } from './ceinture';
 import { still } from './choix';
 import { clamp, lerp } from './geom';
 import { PRISE } from './hand';
@@ -114,7 +113,7 @@ export function buildScene(w: GameWorld, a: number): Scene {
   else if (ghost && w.lampes.held) { const f = vox({ model: w.lampes.held.model, yaw: 0, flip: 0 }), s = w.hand.shown ?? ghost; if (f) { sprites.push({ frame: f, x: s.x, y: s.y, z: s.z, alpha: ghost.ok ? .5 : .3, tint: ghost.ok ? [1, 1, 1] : [1.3, .45, .45] }); if (ghost.ok && !under) sprites.push({ frame: rim(f), x: s.x, y: s.y, z: s.z, alpha: .6 }); } }
   // ── objet tenu : il se voit dans la main, son ombre est celle du fantôme quand il y en a un ──
   // pris, il reste où il était, ombre comprise, jusqu'à ce que la main le touche ; et il n'est jamais montré à deux endroits à la fois
-  const held = w.hand.carried(), vu = held && passe.vu(held, MAIN), paume = /_oc?(_[nsew])?$/.test(h.image.clip) ? h.paume : null, cadence = paume ? Math.round(paume.z - PRISE) : h.speed > 7 && h.mode === 'walk' ? Math.round(.7 * Math.cos(4 * Math.PI * (h.phase - .32))) : 0;
+  const held = w.hand.carried(), vu = held && passe.vu(held, MAIN), paume = /_o[cb]?(_[nsew])?$/.test(h.image.clip) ? h.paume : null, cadence = paume ? Math.round(paume.z - PRISE) : h.speed > 7 && h.mode === 'walk' ? Math.round(.7 * Math.cos(4 * Math.PI * (h.phase - .32))) : 0;
   const main = vu && { x: on.x + Math.round(vu.pos.x - p.pos.x), y: on.y + Math.round(vu.pos.y - p.pos.y), z: vu.pos.z + cadence };
   if (vu && main && !attend) { const f = vox(vu); if (f && !enRoute) sprites.push({ frame: f, ...main, corps: -2 }); if (!ghost?.ok && !w.inHand) objects.push({ ...vu, pos: { x: at.x + vu.pos.x - p.pos.x, y: at.y + vu.pos.y - p.pos.y, z: vu.pos.z }, visible: false }); }
   passe.vols.forEach((v, i) => {
@@ -144,8 +143,7 @@ export function buildScene(w: GameWorld, a: number): Scene {
   if (c) {
     // à l'instant où il la lâche, l'image est encore celle d'avant, la lanterne au poing : elle n'est pas déjà au sol
     const av = Math.round(h.devant), lache = h.letting || (h.gesture?.name === 'put' && !h.gesture.lampe && h.gesture.t === 0);
-    if (p.visible) { const eclat = w.room.clarte ?? 1, tint: RGB | undefined = eclat !== 1 ? [eclat, eclat, eclat] : undefined, stride = h.image.clip.startsWith('run') && c.hero.leg_run_0 ? 'leg_run_' : 'leg_'; for (const l of h.legs) { const f = clipFrame(c.hero, `${stride}${l.heading}`, l.cycle, 0); if (f) sprites.push({ frame: f, x: l.at.x, y: l.at.y + av, z: z + av, flipX: l.flip, mute: true, tint, ...w.jour.paleur }); } const { clip: vue, frame: im } = h.image, clip = c.hero[vue], n = clip?.frames.length ?? 0, fr = clip?.frames[Math.max(0, Math.min(n - 1, im))]; if (fr) sprites.push({ frame: (p.hasLantern && w.lantern.carried || lache) && !w.lantern.lit && !w.inSnuff && w.lamp.power < .1 ? morte(fr) : fr, x: on.x, y: on.y + av, z: z + av, through: w.room.clarte === undefined ? true : .8, mute: true, tint, ...w.jour.paleur });
-      const sorti = pend(w.bare || !w.inHand, w.time), cloche = fr && sorti && !p.helmet && !w.casque.worn && (p.hasHelmet || w.room.ceinture) ? ceinture(h.cote, vue, fr, /^(walk|run)/.test(vue) ? im / n : 0, on.x, on.y + av, z + av) : null; if (cloche) sprites.push({ ...cloche, tint, alpha: sorti }); }
+    if (p.visible) { const eclat = w.room.clarte ?? 1, tint: RGB | undefined = eclat !== 1 ? [eclat, eclat, eclat] : undefined, stride = h.image.clip.startsWith('run') && c.hero.leg_run_0 ? 'leg_run_' : 'leg_'; for (const l of h.legs) { const f = clipFrame(c.hero, `${stride}${l.heading}`, l.cycle, 0); if (f) sprites.push({ frame: f, x: l.at.x, y: l.at.y + av, z: z + av, flipX: l.flip, mute: true, tint, ...w.jour.paleur }); } const { clip: vue, frame: im } = h.image, clip = c.hero[vue], n = clip?.frames.length ?? 0, fr = clip?.frames[Math.max(0, Math.min(n - 1, im))]; if (fr) sprites.push({ frame: (p.hasLantern && w.lantern.carried || lache) && !w.lantern.lit && !w.inSnuff && w.lamp.power < .1 ? morte(fr) : fr, x: on.x, y: on.y + av, z: z + av, through: w.room.clarte === undefined ? true : .8, mute: true, tint, ...w.jour.paleur }); }
     const l = w.lantern; if ((h.taking && !h.gesture?.lampe) || (!l.carried && !lache)) { const f = clipFrame(c.hero, l.lit ? 'lantern_lit' : 'lantern_out', null, w.time); if (f) sprites.push({ frame: f, ...l.pos }); }
     // une lanterne que personne ne tient : la nôtre, un peu passée
     for (const q of w.rondes) { const f = q.power > .02 ? clipFrame(c.hero, 'lantern_lit', null, w.time) : null; if (f) sprites.push({ frame: f, ...mix2(q.prevShown, q.shown, a), z: lerp(q.prevShown.z, q.shown.z, a) - 10, alpha: q.power * .9, tint: [.95, .9, .82], mute: true }); }

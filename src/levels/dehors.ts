@@ -139,14 +139,14 @@ export default function dehors(): Level {
   return {
     id: 'dehors', room: DEHORS, echoes: [],
     init(monde, point) {
-      w = monde; const p = w.player; juste = (w.flags.seuil ?? 1) >= 0; p.facing = 'n'; p.frozen = true; if (point === 'porte') p.pos.y = S.porte!.y + 4; w.unload(true); w.audio.hush?.({ depth: 1, fade: 0 }); jouer('silence', .1); vent = juste ? .4 : .55; souffler(1.3); w.checkpoint(point);
+      w = monde; const p = w.player; juste = (w.flags.seuil ?? 1) >= 0; p.facing = 'n'; p.frozen = true; if (point === 'porte') p.pos.y = S.porte!.y + 4; w.unload(true); w.audio.hush?.({ depth: .4, fade: .9, keep: ['corps'] }); jouer('silence', .1); vent = juste ? .4 : .55; souffler(1.3); w.checkpoint(point);
       w.puppet('petit', { kind: 'enfant', x: 597, screenId: 'facade', anim: 'debout', facing: -1, eyes: .35, scale: .94 }); w.puppet('voisine', { kind: 'mere', x: 582, screenId: 'facade', anim: 'debout', facing: -1, eyes: .35, scale: .9, fil: 130 }); // elle après lui : c'est derrière ses jupes qu'il passe, et un fil de jour les sépare
       w.puppet('vieille', { kind: 'voisin', forme: 18, x: 653, screenId: 'facade', anim: 'ecoute', animTime: 5, facing: -1, eyes: 0, scale: .96 }); w.puppet('homme', { kind: 'voisin', forme: 13, x: 682, screenId: 'facade', anim: 'ecoute', facing: 1, eyes: 0, scale: .96 }); w.puppet('femme', { kind: 'voisin', forme: 10, x: 20, screenId: 'pilier', anim: 'ecoute', animTime: 3, facing: 1, eyes: 0, scale: .96 });
       gens = null; const entree = {}; ici = entree; void chargerGens()?.then(p => { if (ici === entree && w.level.id === 'dehors') { planche = p; gens = ville(p); w.extraSprites.push(...gens.sprites); } });
       w.run((function* (): Script {
         // mille ans de nuit, puis ça : les yeux mettent du temps à voir la ville
-        // Et presque pas un bruit : le vent hurlait à la porte, il n'y a plus de vent. Il se lève avec la ville qui sort du blanc.
-        clair = 1; w.run(w.fade(0, .5)); yield* pendant(1.8, k => { clair = Math.min(1, 1.25 - .56 * k); }); w.audio.hush?.(null, 3.5); // il passe le seuil quand on commence à le voir
+        // Et presque pas un bruit : le vent hurlait à la porte, il retombe, on n'entend que son manteau pris par l'air et ses propres pas. Il se relève avec la ville qui sort du blanc. Jamais coupé net : on croirait le son en panne.
+        clair = 1; w.run((function* (): Script { yield .25; w.audio.sfx('cape', { ...S.porte!, gain: .8, rate: .8 }); yield .85; w.audio.sfx('step_cloth', { ...S.porte!, gain: 1.3, rate: .75 }); })()); w.run(w.fade(0, .5)); yield* pendant(1.8, k => { clair = Math.min(1, 1.25 - .56 * k); }); w.audio.hush?.(null, 3.5); // il passe le seuil quand on commence à le voir
         if (point === 'porte') w.run((function* (): Script { yield .5; yield* marcher(p.pos.x, S.porte!.y - 14, 15); })()); yield* pendant(2.2, k => { clair = Math.min(1, .69 - .69 * k); }); clair = 0;
         w.audio.sfx('step_cloth', { ...S.porte!, rate: .8 }); w.run(pendant(5, k => { souffler(1.3 - (1.3 - vent) * k); }));
         w.run(juste ? ensemble() : seul()); yield juste ? 2.4 : 3.8; p.frozen = false; jouer('ciel', juste ? 6 : 14); w.audio.loop('ville', 'crowd', { gain: juste ? .16 : .07 });

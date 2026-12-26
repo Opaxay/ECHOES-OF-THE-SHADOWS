@@ -21,8 +21,10 @@ describe('la petite cloche', () => {
     input.inject('lantern', true); r.step(1); input.inject('lantern', false); expect(w.player.helmet).toBe(true); expect(w.scene().sonar!.k).toBeLessThan(.1); r.step(20); expect(w.scene().sonar!.k).toBe(1); expect(ks.length).toBe(21); expect(ks.at(-1)).toBe(1); r.wait(1); expect(ks.length).toBe(21);
     r.tap('lantern'); expect(w.player.helmet).toBe(false); r.wait(.4); expect(w.scene().sonar).toBeUndefined(); expect(ks.at(-1)).toBe(0);
   });
-  it('rien tant qu\'il a une lanterne, même posée au loin, ou qu\'il n\'a pas encore cette cloche', () => {
-    const a = play(); a.world.player.hasHelmet = true; a.robot.tap('lantern'); a.robot.wait(.4); expect(a.world.lantern.carried).toBe(false); a.robot.walkTo(200, 260); a.robot.tap('lantern'); a.robot.wait(.4); expect(a.world.player.helmet).toBe(false);
+  it('rien tant qu\'il a une lanterne en main ou à portée, ou qu\'il n\'a pas encore cette cloche ; la main libre, elle va sur sa tête', () => {
+    const a = play(), p = a.world.player; p.hasHelmet = true; a.robot.tap('lantern'); a.robot.wait(.5); expect([a.world.lantern.carried, p.helmet]).toEqual([false, false]); a.robot.tap('lantern'); a.robot.wait(.5); expect([a.world.lantern.carried, p.helmet]).toEqual([true, false]);
+    // elle se voit dans sa main : la touche doit la mettre, même si sa lanterne l\'attend plus loin ; et l\'ôter, même revenu près d\'elle
+    a.robot.tap('lantern'); a.robot.wait(.5); const l = { ...a.world.lantern.pos }; a.robot.walkTo(200, 260); a.robot.tap('lantern'); a.robot.wait(.5); expect(p.helmet).toBe(true); a.robot.walkTo(l.x, l.y, { near: 8, seconds: 20 }); a.robot.tap('lantern'); a.robot.wait(.5); expect([a.world.lantern.carried, p.helmet]).toEqual([false, false]); a.robot.tap('lantern'); a.robot.wait(.5); expect([a.world.lantern.carried, p.helmet]).toEqual([true, false]);
     const b = play({ init: w => { w.player.hasLantern = false; } }); b.robot.tap('lantern'); b.robot.wait(.4); expect(b.world.player.helmet).toBe(false); expect(b.log).not.toContain('lantern_put');
   });
   it('un souvenir l\'ôte et la refuse ; une extinction l\'arrache', () => {

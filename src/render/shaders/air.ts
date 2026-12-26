@@ -7,6 +7,8 @@ uniform int u_nL; uniform vec4 u_lp[7]; uniform vec4 u_lc[7];
 uniform vec3 u_fog, u_amb; uniform float u_fogAmt; uniform int u_ease; // palier d'allègement, voir src/render/allure.ts
 uniform int u_nS; uniform vec4 u_s0[8]; uniform vec4 u_s1[8]; uniform vec3 u_sunCol;
 out vec4 o;
+/** elle éclaire, et rien n'en brille : voir Light.lointaine */
+bool lointaine(int i) { return u_lc[i].a > .1 && u_lc[i].a < .5; }
 
 /** Rayon réfléchi par une flaque : il monte de t et recule de t, donc remonte de 2t à l'écran. */
 vec3 mirror(ivec2 v, vec3 P, float wet, out float hit) {
@@ -34,7 +36,7 @@ void main() {
     // éclats de la flamme brisés par les rides
     vec3 n = normalize(vec3((noise(vec2(P.x * .33, P.y * .9 + u_time * .8)) - .5) * .5, (noise(vec2(P.x * .21 + 9., P.y * .7 - u_time * .6)) - .5) * .34, 1.));
     for (int i = 0; i < u_nL; i++) {
-      vec3 d = u_lp[i].xyz - P; float D = length(d); if (D > u_lp[i].w || u_lp[i].w < 0.) continue; d /= D;
+      vec3 d = u_lp[i].xyz - P; float D = length(d); if (D > u_lp[i].w || u_lp[i].w < 0. || lointaine(i)) continue; d /= D;
       float s = pow(max(0., dot(reflect(vec3(0, -.7071, -.7071), n), d)), 46.), sh = i < 4 ? texelFetch(u_sh0, v, 0)[i] : texelFetch(u_sh1, v, 0)[i - 4], a = 1. - D / u_lp[i].w;
       col += u_lc[i].rgb * floor(s * 3. + .5 + dz * .5) / 3. * a * sh * wet * .95;
     }
@@ -45,7 +47,7 @@ void main() {
   if (kind == DECOR && wet > .79 && N.z <= .5) {
     float poli = clamp((wet - .8) * 5., 0., 1.);
     for (int i = 0; i < u_nL; i++) {
-      vec3 d = u_lp[i].xyz - P; float D = length(d), a = 1. - D / (u_lp[i].w * 2.3); if (a <= 0. || u_lp[i].w < 0. || d.y < -2.) continue; d /= D;
+      vec3 d = u_lp[i].xyz - P; float D = length(d), a = 1. - D / (u_lp[i].w * 2.3); if (a <= 0. || u_lp[i].w < 0. || d.y < -2. || lointaine(i)) continue; d /= D;
       float s = pow(max(0., dot(N, normalize(d + vec3(0, .7071, .7071)))), mix(12., 40., poli)), sh = i < 4 ? texelFetch(u_sh0, v, 0)[i] : texelFetch(u_sh1, v, 0)[i - 4];
       col += u_lc[i].rgb * floor(s * 4. + .5 + dz * .4) / 4. * (.7 + 1.5 * a) * mix(.55, 2.6, poli * poli) * sh;
     }
@@ -56,10 +58,10 @@ void main() {
   for (int i = 0; i < u_nL; i++) {
     if (u_lp[i].w < 0.) continue;
     vec3 d = u_lp[i].xyz - P; float a = max(0., 1. - length(d) / u_lp[i].w), sh = i < 4 ? texelFetch(u_sh0, v, 0)[i] : texelFetch(u_sh1, v, 0)[i - 4];
-    air += u_lc[i].rgb * a * a * mix(.35, 1., sh);
+    air += u_lc[i].rgb * a * a * mix(.35, 1., sh); if (lointaine(i)) continue;
     vec2 s = vec2(u_lp[i].x, u_lp[i].y - u_lp[i].z) - vec2(r) - .5; float h = length(s), front = kind == VOID || P.y < u_lp[i].y + 1. ? 1. : .35;
     if (kind == CLOTH && P.y > u_lp[i].y) front = .55;
-    if (u_lc[i].a >= 0.) halo += u_lc[i].rgb * front * (exp(-h * h / 26.) * .55 + exp(-h / 15.) * .20 + .05 * max(0., 1. - h / (u_lp[i].w * .8)));
+    halo += u_lc[i].rgb * front * (exp(-h * h / 26.) * .55 + exp(-h / 15.) * .20 + .05 * max(0., 1. - h / (u_lp[i].w * .8)));
   }
   if (u_fogAmt > 0. && kind != VOID) {
     // la brume va par paliers : le bruit, cher, n'est calculé que là où il peut en faire changer

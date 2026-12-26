@@ -1,5 +1,5 @@
 /** LES DEUX SOUVENIRS DU PUITS (docs/SPOILERS.md §2) : la balle, puis l'échelle. Ils se rejouent à volonté. */
-import type { DrawSprite, Puppet } from '../core/types';
+import type { DrawSprite, Puppet, SfxId } from '../core/types';
 import type { EchoScene, Script, World } from './api';
 import { attache, CONTACT, PUPPET_ANIMS, setAnim } from '../puppets/index';
 import { Balle, SUR_TERRE } from './balle';
@@ -73,7 +73,7 @@ export const ECHO_ECHELLE: EchoScene = {
     const x = G.ladder.x, bas: DrawSprite = { frame: ECHELLE_OMBRE, x, y: MUR + .5, z: 0, alpha: 0 };
     return avec(w, bas, (function* (): Script {
       const c = w.puppet('echo_chien', { kind: 'chien', x: x - 36, screenId: 'mur', anim: 'regarde_haut', facing: 1, alpha: 0, fin: true }), e = w.puppet('echo_enfant', { kind: 'enfant', x: x + 5, z: 69, screenId: 'mur', anim: 'descend_barreau', facing: 1, alpha: 0, allure: 0, fin: true });
-      const son = (id: 'dog_bark' | 'dog_whine' | 'child_cough' | 'step_wood' | 'step_cloth' | 'knock' | 'gate' | 'child_sob', gain = 1, rate = 1, takes?: number[]) => { w.audio.sfx(id, { x, y: MUR, gain, rate, takes }); };
+      const son = (id: 'dog_bark' | 'dog_whine' | 'child_cough' | 'step_wood' | 'step_cloth' | 'knock' | 'plank_fall' | 'child_sob', gain = 1, rate = 1, takes?: number[]) => { w.audio.sfx(id, { x, y: MUR, gain, rate, takes }); };
       let suit = true; w.run((function* () { while (suit) { const t = attache(e, 'tete')!; c.lookAt = { x: t.x, z: t.z }; yield 0; } c.lookAt = undefined; })());
       yield* pendant(1.2, k => { bas.alpha = c.alpha = Math.min(1, k * 2); cadrer(w, x - 40); }); son('dog_bark', .6, 1.15); w.run(pendant(.5, k => { e.alpha = k; }));
       /** `n` barreaux de plus */
@@ -81,8 +81,8 @@ export const ECHO_ECHELLE: EchoScene = {
       yield* descend(2, 1.25); joue(e, 'tousse_barreau'); yield* jusqua(e); yield* descend(2, 1.05);
       // un craquement, une seconde où rien ne bouge. Deux secousses tenues trois images (plus vite, l'œil ne voit que du flou) ; il tient les montants, il bouge avec eux
       joue(e, 'fige_barreau'); son('knock', 1, .6); w.camera.shake(1.5, .15); w.run(pendant(.2, k => { const d = k < 1 && k * 4 % 2 < 1 ? 1 : 0; bas.x = x + d; e.x = x + 5 + d; })); yield* jusqua(e);
-      suit = false; son('gate', 1, 1.3); joue(e, 'tombe_assis'); joue(c, 'bondit_arriere'); w.run(pendant(.3, k => { bas.z = -20 * k * k; bas.alpha = 1 - k * k; }));
-      yield* jusqua(e, 'sol'); w.camera.shake(3, .3); w.burst('dust', { x, y: MUR + 6, z: 2 }, 14); son('step_wood', 1, .6); yield* jusqua(e, 'assis'); son('step_cloth', .8, .7); yield .5;
+      suit = false; w.audio.sfx('fond_craque' as SfxId, { x, y: MUR, gain: 1.6, takes: [5] }); joue(e, 'tombe_assis'); joue(c, 'bondit_arriere'); w.run(pendant(.3, k => { bas.z = -20 * k * k; bas.alpha = 1 - k * k; }));
+      yield* jusqua(e, 'sol'); w.camera.shake(3, .3); w.burst('dust', { x, y: MUR + 6, z: 2 }, 14); son('plank_fall', .7, 1.1); yield* jusqua(e, 'assis'); son('step_cloth', .8, .7); yield .5;
       // le chien d'abord, à pas comptés. Puis il se met à genoux, il tend la main vers là-haut, où il n'y a plus rien
       joue(c, 'approche_renifle'); yield* jusqua(e); joue(e, 'pleure_genoux'); w.run((function* () { while (e.anim === 'pleure_genoux') { cadrer(w, x - 20); yield 0; } })()); yield* jusqua(e, 'genoux'); son('step_cloth', .6, .8); yield* jusqua(e, 'pleure'); son('child_sob', 1, 1, [2]); w.run((function* () { yield* jusqua(e, 'mains'); son('child_sob', .8, 1, [3]); yield* jusqua(e, 'encore'); son('child_sob', .85, 1, [1]); })());
       // le chien vient s'asseoir contre lui, et lui parle à sa façon

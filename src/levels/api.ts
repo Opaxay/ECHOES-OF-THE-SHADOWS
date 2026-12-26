@@ -37,7 +37,7 @@ export interface Player {
   veiled: boolean; raised: boolean;
   /** la petite cloche est sur sa tête : noir complet, chaque bruit dessine (Scene.sonar) */
   helmet: boolean;
-  /** il a cette cloche avec lui : sans lanterne du tout, la touche de la lanterne la met et l'ôte. Faux à l'entrée d'un lieu : à redire dans init(). `helmet` passe d'un lieu à l'autre, pas d'une partie à l'autre */
+  /** il a cette cloche avec lui : elle se voit sur lui, et la main libre la touche de la lanterne la met et l'ôte ; faux, elle n'est nulle part sur lui. Faux à l'entrée d'un lieu : à redire dans init(). `helmet` passe d'un lieu à l'autre, pas d'une partie à l'autre */
   hasHelmet: boolean;
   frozen: boolean;                         // cinématique
   /** force une animation (ex. 'wake', 'climb', 'kneel', 'knock') ; null = automatique */
@@ -161,6 +161,7 @@ export interface World {
   kept(id: ItemId): boolean;
   /** hauteur de l'appui le plus haut sous (x, y) : sol, table, objet plat */
   supportAt(x: number, y: number): number;
+  /** le point libre le plus proche de `p` pour un corps de rayon `r` : ni mur, ni meuble, ni `round` */ clearSpot(p: Vec2, r: number, round?: { x: number; y: number; r: number }[]): Vec2;
 
   // ombres
   /** lumière active la plus forte éclairant ce point, avec ombres (lanterne ou brasero) */
@@ -182,7 +183,7 @@ export interface World {
   shadowRect(o: PlacedObject, lightId: string, screenId?: string): Rect | null;
   /** rend un corridor (sol) ou une échelle (mur) praticable tant que c'est vrai ; affiche la lisière et joue shadow_solid. Le rectangle peut bouger à chaque update : l'ombre emporte alors le héros qui marche dessus, ou qui y grimpe */
   setSolidShadow(id: string, on: boolean, rect: Rect, onFloor: boolean, /** mur : écran porteur ; défaut, le plus proche du héros */ screenId?: string): void;
-  setBelief(id: string, amount: number, rect: Rect, onFloor?: boolean, /** le bord tremble (`trouble`), ou pâlit du côté d'une lumière qui gêne (`pale`), ou l'ombre a quitté le tissu (`vide`) : voir Scene.belief */ edge?: { trouble?: number; pale?: { u: number; k: number }; vide?: boolean }): void;
+  setBelief(id: string, amount: number, rect: Rect, onFloor?: boolean, /** le bord tremble (`trouble`), ou pâlit du côté d'une lumière qui gêne (`pale`), ou l'ombre a quitté le tissu (`vide`) : voir Scene.belief */ edge?: { trouble?: number; pale?: { u: number; k: number }; vide?: boolean; /** elle est devenue réelle : l'encre la remplit et elle durcit (setSolidShadow le fait seul) */ reelle?: boolean }): void;
   /**
    * L'ombre qui répond presque à une question `findShape` du lieu, posée à chaque update : `k` 0..1, `dim` la lampe qui l'efface. Le coeur en fait déjà trembler le bord, et regarder celui que le lieu ne fait rien regarder ; au lieu d'en faire plus, un geste, un regard de foule.
    * null si rien n'en approche, si une lisière du lieu est déjà là, ou pendant une scène. Pas pour les questions `loose`, `aimed`, `sound` ou `quiet`.
@@ -212,7 +213,7 @@ export interface World {
    * Le coeur l'appelle déjà après une extinction, une chute dans le vide et le plein soleil.
    */
   recommencer(): void;
-  /** Un lieu qui a sa propre prise appelle `reprise.inscrit()` à l'instant où le joueur est pris : la mort est écrite, fermer le jeu n'y échappe pas. */
+  /** Un lieu qui a sa propre capture appelle `inscrit()` dès l'instant où l'on est pris, avant toute image : fermer le jeu n'y échappe pas. */
   readonly reprise: { inscrit(): void };
   /** on est mort dans cette salle : init() met tout en place d'un coup et rend la main, sans rejouer une longue entrée */
   readonly revenu: boolean;
@@ -353,6 +354,8 @@ export interface Level {
   peur?: PeurDuLieu;
   /** aucune aide de touche ne s'affiche ici : le joueur sait tout, et rien ne doit passer devant l'image */
   sansAide?: boolean;
+  /** ici, et maintenant, la touche de la lanterne prend autre chose : elle ne met pas la petite cloche, que le héros garde pourtant avec lui ; 'tout' : elle ne pose pas non plus la lanterne qu'il tient */
+  touchePrise?(): boolean | 'tout';
   init(w: World, checkpoint: string): void;
   update(w: World, dt: number): void;
   onUse?(w: World, hotspotId: string): void;

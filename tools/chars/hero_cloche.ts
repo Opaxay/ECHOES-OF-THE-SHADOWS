@@ -9,7 +9,7 @@ import type { Jobs } from './types';
 const BRONZE = ramp('1c1420 44283a 744832 a06e3c cc9e56 f8e09c');
 /** le creux qu'elle a pris en tombant : angle et hauteur */
 const DENT = { a: .95, z: 5.2 }, dent = (a: number, z: number) => Math.max(0, 1 - Math.hypot(Math.atan2(Math.sin(a - DENT.a), Math.cos(a - DENT.a)) / .34, (z - DENT.z) / 1.7));
-const M: Record<'cloche' | 'anse' | 'creux', CMat> = {
+export const M: Record<'cloche' | 'anse' | 'creux', CMat> = {
   // lisse et simple : une lèvre claire, un filet, rien d'autre ; à cette taille chaque détail de plus serait du bruit
   cloche: { ramp: BRONZE, base: .4, form: .9, wet: .5, pri: 1.8, tex: (u, v) => (v < .75 ? .24 : v < 1.7 ? -.2 : 0) - (dent(u, v) > .2 ? .13 : 0) },
   anse: { ramp: BRONZE, base: .5, form: 1, wet: .4, pri: 2.4 }, creux: { ramp: ramp('07060c 100c14'), base: .3, form: .2 },
@@ -18,16 +18,16 @@ const M: Record<'cloche' | 'anse' | 'creux', CMat> = {
 const PROFILE: [number, number][] = [[5.6, .9], [6.7, 0], [6.75, .7], [5.9, 1.6], [5.2, 2.8], [4.85, 4.4], [4.65, 6.2], [4.1, 7.9], [2.8, 9], [0, 9.4]];
 /** Le bronze poli prend le jour d'un côté : un éclat étroit à gauche de l'image, une joue sombre à droite. */
 const polish = (m: Mesh, from: number) => { for (let k = from; k < m.K.length; k++) { const nx = m.N[k * 3]!, ny = m.N[k * 3 + 1]!, nz = m.N[k * 3 + 2]!, h = Math.max(0, -.52 * nx + .8 * ny + .3 * nz); m.K[k]! += .5 * h ** 9 - .16 * Math.max(0, nx) + .05; } };
-/** Cloche posée dans le repère `b` : origine au milieu de sa bouche. */
-export function petiteCloche(m: Mesh, b: Bone) {
+/** Cloche posée dans le repère `b` : origine au milieu de sa bouche. `anse` : sans elle, à qui la tient de peindre celle que serre sa main. */
+export function petiteCloche(m: Mesh, b: Bone, anse = true) {
   const k = m.K.length; m.lathe(b, PROFILE, M.cloche, { seg: 30, warp: (a, _i, p) => { const q = 1 - .1 * dent(a, p[2]); return [p[0] * q, p[1] * q, p[2]]; } }); polish(m, k);
   m.lathe(b, [[5.4, .6], [4.6, 3], [4, 6], [0, 8]], M.creux, { seg: 16 });
-  m.tube(Array.from({ length: 7 }, (_, i): V => { const a = i / 6 * Math.PI; return at(b, [Math.cos(a) * 1.4, 0, 8.9 + Math.sin(a) * 2.2]); }), .6, M.anse, 6);
+  if (anse) m.tube(Array.from({ length: 7 }, (_, i): V => { const a = i / 6 * Math.PI; return at(b, [Math.cos(a) * 1.4, 0, 8.9 + Math.sin(a) * 2.2]); }), .6, M.anse, 6);
 }
 /** Où elle repose : la lèvre au ras de l'écharpe, un peu en arrière pour couvrir la pointe de la capuche. */
 export const SEAT: V = [0, -.5, 1.2];
 /** Elle pèse et n'est tenue par rien : ce que la tête accélère, elle le contredit. */
-class Ballant {
+export class Ballant {
   a: V = [0, 0, 0]; private v: V = [0, 0, 0]; private p: V | null = null; private pv: V = [0, 0, 0];
   step(r: Rig, dt: number) {
     const q = r.head.o, v: V = this.p ? mul(sub(q, this.p), 1 / dt) : [0, 0, 0], ac = this.p ? mul(sub(v, this.pv), 1 / dt) : [0, 0, 0] as V; this.p = q; this.pv = v;

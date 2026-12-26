@@ -93,7 +93,8 @@ export interface Light {
   intensity: number;       // 0 = éteinte
   flicker: number; /** sa force quand les flashs sont réduits, si elle éclate en jouant (l'enclume) */ douce?: number;         // 0..1
   castsShadow: boolean;
-  /** elle éclaire, et l'on ne voit pas de flamme : un reflet. Pour une lumière sans ombre */ sansHalo?: boolean;
+  /** elle vient de trop loin pour qu'on en voie la source : elle éclaire, mais rien ne brille à l'endroit où on la pose, ni dans l'air, ni dans l'eau, ni sur le bronze. Seulement pour une lumière sans ombres */
+  lointaine?: boolean;
 }
 /** Occulteurs analytiques du décor (piliers, blocs), en plus des voxels. Bas (z1 <= 24), ils servent aussi de table : on peut poser un objet dessus, sauf `noSupport`. */
 export type Occluder =
@@ -164,8 +165,6 @@ export interface RoomDef {
   frames?: FrameZone[];
   /** dans une nuit sans lampe, ses couleurs à lui sont multipliées d'autant, et sa trame derrière un drap est plus serrée (défaut 1) ; le lieu peut l'écrire à chaque update : voir src/levels/nuit.ts */
   clarte?: number;
-  /** tant qu'il n'a pas de lanterne, la petite cloche pend dans son dos même quand la touche ne la met pas (`hasHelmet` faux) */
-  ceinture?: boolean;
   /** x du milieu du sac ouvert, px à l'image (défaut 240) : là où il ne couvre rien de ce que le lieu montre au bord bas */
   sac?: number;
 }
@@ -283,7 +282,7 @@ export interface Scene {
   particles: Particle[];
   /** silhouette attendue qui « prend vie » : contour lumineux sur un écran ou au sol, 0..1 */
   /** `trouble` : 0 = calme, 1 = le contour se brise et tremble (presque juste). `pale` : une lumière gêne ; u 0..1 : sa place sur la largeur du rectangle, k 0..1 : combien le bord y pâlit. `vide` : au contraire, l'ombre du soleil s'est décrochée de ce tissu, qui la perd d'autant */
-  belief: { amount: number; rect: Rect; onFloor: boolean; trouble?: number; pale?: { u: number; k: number }; vide?: boolean }[];
+  belief: { amount: number; rect: Rect; onFloor: boolean; trouble?: number; pale?: { u: number; k: number }; vide?: boolean; /** 0..1 : l'encre la remplit, et à 1 elle a durci */ prise?: number; /** 0..1 : son bord, à l'instant où elle a durci */ eclat?: number }[];
   /** absent : on ne porte pas la cloche */
   sonar?: Sonar;
   /** l'ombre du héros : voir docs/SPOILERS.md. strength : ~0..0.2 naissante, .5 à .9 elle devient franche, noire jusqu'au bout, ses cornes ou ses ailes grandes ouvertes ; nature -1 (cornes) .. +1 (ailes). `crew` : ceux qui voyagent dedans, au soleil ; un par entrée, sa taille (1 = adulte), 8 au maximum */
@@ -300,6 +299,8 @@ export interface Renderer {
   resize(cssW: number, cssH: number, dpr: number): void;
   /** `ms` depuis l'image précédente, à chaque image jouée en vrai : si elles tardent durablement le rendu s'allège sans que ça se voie (src/render/allure.ts). Jamais appelé, il reste entier */
   pace(ms: number): void;
+  /** au lancement, dessine une fois tout ce qui va servir (des scènes fondues au noir), puis choisit le palier que cette carte tient : la première image visible est déjà fluide */
+  roder(scenes: readonly Scene[]): Promise<void>;
   /** relevé : temps moyens en ms (entre deux images ; sur la carte, 0 si inconnu), palier d'allègement 0..3, nom de la carte */
   readonly measure: { frame: number; gpu: number; level: number; card: string };
   /** convertit une position de la souris (px CSS relatifs au canvas) en px internes 480x270 */
@@ -409,10 +410,13 @@ export interface Silence { depth: number; fade: number; keep?: readonly (SfxId |
 export interface SilenceZone extends Silence { id: string; rect: Rect; back: number; once?: boolean; after?: number }
 export interface SfxOpts { /** surface touchée : un objet posé ou lâché sonne aussi selon elle */ on?: FloorMat; x?: number; y?: number; gain?: number; rate?: number; delay?: number; /** prises permises (1..n), quand elles n'ont pas toutes la même humeur : mother_voice 1-2 tendre, 3-4 inquiète, 5-6 suppliante */ takes?: readonly number[]; /** tel quel, contre l'oreille : ni salle, ni souvenir, ni distance ; aucun silence voulu ne le retient */ dry?: boolean; /** `note` seulement, et posée quelque part : la boussole. Une seconde voix à `beat` Hz de la première ; 0 = à l'unisson */ beat?: number; /** objet manipulé : item_take, item_put, item_rotate, item_flip sonnent selon sa matière */ of?: ItemId | PropId }
 export interface AudioEngine {
-  unlock(): Promise<void>;     // au premier geste du joueur
+  /** demande au son de sortir : au lancement, puis au premier geste du joueur. La promesse ne finit que lorsqu'il sort (ou qu'il n'y en aura pas) */
+  unlock(): Promise<void>;
+  /** le son sort vraiment ; absent : moteur muet */
+  readonly sonne?: boolean;
   music(id: MusicId, fade?: number): void;
-  /** prépare un morceau (chargé, décodé) sans le jouer, pour qu'il parte à l'instant où on le demandera */
-  musicReady?(id: MusicId): void;
+  /** prépare un morceau (chargé, décodé) sans le jouer, pour qu'il parte à l'instant où on le demandera ; la promesse finit quand il est prêt */
+  musicReady?(id: MusicId): Promise<void> | void;
   /** secondes écoulées dans le morceau en cours, null si rien ne sonne */
   musicTime?(): number | null;
   /** morceau à couplets : quitte le couplet en cours pour le couplet `n` (0 au départ) à la fin de la phrase qui sonne. Sans effet sur les autres morceaux */

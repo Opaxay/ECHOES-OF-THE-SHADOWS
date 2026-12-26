@@ -105,7 +105,7 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
     for (const k of [0.1, 0.45, 0.8]) { const f = entre(fr[1]!, fr[2]!, k); if (f.v > 2.5) pl.trait(f, p(f.u - 0.8, f.v - 2)); }
     bras(pl, c, 1, 90);
   }
-  const o = pied(c, i); if (o) { lampeHuile(pl, o, q.fl!, i.t); if (q.fume! > 0) fumee(pl, va(o, p(0, 5)), q.fume!, 0); }
+  const o = pied(c, i); if (o) { pl.raide(() => lampeHuile(pl, o, q.fl!, i.t)); if (q.fume! > 0) fumee(pl, va(o, p(0, 5)), q.fume!, 0); }
   // le rideau vient en dernier : c'est derrière lui qu'on la devine
   if (q.rid! > 0.01) { const u = mel(mel(R, -R, borne(q.rid!)), c.po1.u + 1.5, q.bord!), tendu = 1 - 0.45 * q.rid!; pl.voile(p(R, CONTACT.rideauHaut), p(u, 0), (x, y) => { const pli = Math.sin(x * 1.25 * tendu + 0.5 * Math.sin(y * 0.16)); return y < 2 ? 40 : pli > 0.55 ? 34 : pli < -0.5 ? 104 : 70; }); }
 }
@@ -128,7 +128,7 @@ function tete(pl: Plume, c: Corps, m: number, ch: Instant['c']) {
 function pied(c: Corps, i: Instant): P | null { const q = i.q; return (i.forme ?? 0) % 2 || q.lampe! > 0.5 ? entre(p(L, 0), va(c.po1, p(1.2, 1)), lisse(0, 1, q.prise!)) : null; }
 
 export const vieille = humain({
-  hauteur: 30, base, anims, gabarit,
+  hauteur: 30, base, anims, gabarit, encre: 0.9,
   liens: {
     chale: { n: 2, l: 4.6, a: -170, suit: 0.5, hz: 1.9, z: 0.4, poids: 0.4 }, chignon: { n: 1, l: 4.8, a: 0, suit: 1, hz: 3, z: 0.4 }, meche: { n: 3, l: 1.6, a: 0, suit: 0.3, hz: 2, z: 0.3, poids: 0.3 },
   },

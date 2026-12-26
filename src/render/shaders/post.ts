@@ -53,7 +53,7 @@ vec3 brulure(vec3 c, vec2 v, float dz, float k) {
   c = clamp(c, 0., 1.); float y = lum(c) + 1e-4, n = y < .34 ? .34 * pow(y / .34, 1. + .38 * k) : 1. - .66 * pow((1. - y) / .66, 1. + .6 * k);
   c = n + (c - y) * (n / y) * (1. + .8 * k * smoothstep(0., .16, n)); float lo = min(c.r, min(c.g, c.b)), hi = max3(c), t = min(lo < 0. ? n / (n - lo) : 1., hi > 1. ? (1. - n) / (hi - n) : 1.); c = n + (c - n) * t;
   c = mix(c, vec3(1., .93, .80), .8 * k * smoothstep(.58, 1., n));
-  return c + (hash(v + floor(u_time * 12.) * vec2(17.3, 9.1)) - .5) * .17 * k * smoothstep(0., .10, n) * (1. - .7 * smoothstep(.5, 1., n)) + dz * .03 * k;
+  return c + (hash(v + floor(u_time * 12.) * vec2(17.3, 9.1)) - .5) * .19 * k * sqrt(n) * (1. - .7 * smoothstep(.5, 1., n)) + dz * .03 * k;
 }
 `;
 
