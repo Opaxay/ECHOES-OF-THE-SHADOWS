@@ -153,12 +153,14 @@ export default function fonderie(): Level {
    * UN BRUIT EST UNE LAMPE, et ici on le voit. Le coup de cloche éclaire la porte de l'endroit même où il a sonné, le temps que la main cherche : ce qui l'arrête laisse au mur la forme noire que le géant touchera, à côté des encoches.
    * C'est la même ombre que celle qu'il entend (`findShape`, `sound`) : même point de départ, même mur. Elle monte sans éclat, et s'en va avec lui.
    */
-  const lueur = { k: 0, reste: 0 };
+  const lueur = { k: 0, reste: 0, /** ce geste-là répond à une cloche, même si un souvenir s'est joué entre les deux */ sonnee: false };
   function luire(dt: number) {
     const l = w.lights.find(q => q.id === 'bruit'), b = w.sons.bell; if (!l) return; lueur.reste -= dt;
-    if (b && b.age < .1 && etape !== 'chasse' && devant(b.pos)) { if (loin(l.pos, b.pos) > 3) lueur.k *= .35; l.pos = { ...b.pos }; lueur.reste = 3; }
-    const oui = !w.inEcho && lueur.reste > 0 || etape === 'epreuve' || (etape === 'ouverte' && occupe && porte.k < .02); if (etape === 'geste' && lueur.reste > 0) lueur.reste = Math.max(lueur.reste, .3);
+    if (b && b.age < .1 && etape !== 'chasse' && devant(b.pos)) { if (loin(l.pos, b.pos) > 3) lueur.k *= .35; l.pos = { ...b.pos }; lueur.reste = 3; lueur.sonnee = true; } if (etape === 'tient' && !guet.lu && lueur.reste <= 0 && !w.inEcho) lueur.sonnee = false;
+    const oui = !w.inEcho && lueur.reste > 0 || etape === 'epreuve' || (etape === 'ouverte' && occupe && porte.k < .02); if (etape === 'geste' && lueur.sonnee) lueur.reste = Math.max(lueur.reste, .3);
     lueur.k += borne(+oui - lueur.k, -dt / 1.6, dt / .3); l.intensity = .68 * lueur.k * (1 - w.echoAmount);
+    // sans cloche, quand il refait son geste tout seul, c'est le reflet des braises qui monte sur la marche
+    const s = w.lights.find(q => q.id === 'seuil'), q = feux.get('seuil'); if (s && q) s.intensity = q.i * jour * (1 + tirage.k * (1.6 - 1.1 * lueur.k));
   }
   /** Le cadre se pose sur la marche, l'anneau et la planche tant que la main cherche ; s'il s'écarte, il reste à l'image. */
   let cadree = false;
@@ -269,7 +271,7 @@ export default function fonderie(): Level {
     if (balance.s) balance.s.frame = balance.images![i]!;
   }
   /** Les feux d'aujourd'hui : baissés par un souvenir, ravivés près de la porte quand quelqu'un s'y penche. */
-  function feu(k = jour) { jour = k; if (forge) forge.sourdine = k; for (const l of w.lights) { const q = feux.get(l.id); if (!q || l.id === 'enclume' || l.id === 'bruit') continue; const plus = l.id === 'braise2' || l.id === 'braise3' ? tirage.k : 0; l.intensity = q.i * jour * (1 + .45 * plus + (l.id === 'seuil' ? .5 * tirage.k : 0)); l.radius = q.r * (1 + .4 * plus); } }
+  function feu(k = jour) { jour = k; if (forge) forge.sourdine = k; for (const l of w.lights) { const q = feux.get(l.id); if (!q || l.id === 'enclume' || l.id === 'bruit' || l.id === 'seuil') continue; const plus = l.id === 'braise2' || l.id === 'braise3' ? tirage.k : 0; l.intensity = q.i * jour * (1 + .45 * plus); l.radius = q.r * (1 + .4 * plus); } }
 
   const regie: Regie = { feux: k => feu(k), musique: (id, f) => jouer(id, f), silence: (q, back) => { w.audio.hush?.(q, back); } };
   /** Un coup sonné là réveille un souvenir. Celui de la porte ne se joue qu'une fois : après, c'est le géant lui-même qui refait le geste. */
