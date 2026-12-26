@@ -38,7 +38,18 @@ describe('le puits', { timeout: 60_000 }, () => {
     expect(r.use('crochet')).toBe(true); r.wait(4); expect(saves.at(-1)?.checkpoint).toBe('remonte'); p.pousse(1, () => w.player.z < .1);
     expect(r.takeLantern() && r.pick('balle')).toBe(true); expect(r.place('balle', 236, 222)).not.toBeNull(); expect(r.kindle('bougie')).toBe(true); r.wait(3); expect(Math.abs(chien().x - 236)).toBeLessThan(32);
     expect(p.monte()).toBe(true); expect(p.sort()).toBe(true); expect(gone).toEqual(['lavoir']); expect(w.grace).toBeCloseTo(.35); expect(w.flags.puits_chien).toBe(1);
-    expect(p.son.sons.map(q => q.id)).toEqual(expect.arrayContaining(['grip', 'touch', 'chain', 'wheel', 'gate', 'brazier_light'])); // chaque geste du lieu s'entend
+    expect(p.son.sons.map(q => q.id)).toEqual(expect.arrayContaining(['grip', 'touch', 'chain', 'step_wood', 'plank_fall', 'brazier_light'])); // chaque geste du lieu s'entend
+  });
+  it('il n\'y a qu\'une échelle : la même en haut, dans sa chute et au sol ; elle tombe devant la corniche, et le choc s\'entend quand elle touche', () => {
+    const p = start('ami'), { w, r, son } = p; compose(p); const la = () => w.extraSprites.filter(q => q.x === G.ladder.x && q.frame.surface.albedo.w === 32); expect(la()).toHaveLength(1); const seule = la()[0]!, haut = seule.z ?? 0; expect(haut).toBe(G.gallery.z); expect(seule.y).toBeLessThan(G.wallY);
+    expect(p.monte()).toBe(true); expect(r.use('crochet')).toBe(true); let sol = -1, avant = haut, saute = 0; const n = son.sons.length;
+    for (let i = 0; i < 300; i++) {
+      r.step(1); const z = seule.z ?? 0; expect(la()).toEqual([seule]); if (z < haut && seule.y !== undefined) expect(seule.y, 'devant la corniche').toBeGreaterThan(G.wallY + 5);
+      if (sol < 0 && z === 0) sol = son.t; if (sol >= 0) saute = Math.max(saute, z); expect(avant - z).toBeLessThan(9); avant = z;
+    }
+    expect(sol).toBeGreaterThan(0); expect(saute).toBeGreaterThan(0); expect(saute).toBeLessThan(5); expect(seule.z).toBe(0); // un rebond, un seul, et elle ne bouge plus
+    const choc = son.sons.slice(n).filter(q => q.id === 'plank_fall'); expect(choc).toHaveLength(1); expect(Math.abs(choc[0]!.t - sol)).toBeLessThan(.04); expect(w.player.frozen).toBe(false); expect(p.saves.at(-1)?.checkpoint).toBe('remonte');
+    const q = start('remonte'), posee = q.w.extraSprites.find(e => e.x === G.ladder.x && e.frame.surface.albedo.w === 32)!; expect(posee.z).toBe(0); expect(posee.y).toBe(seule.y); expect(posee.frame).toBe(seule.frame); // reprise : la même, au même endroit
   });
   it('presque juste suffit : l\'ombre tire la chaise à elle, et tout ce qui se ramasse tient dans le sac', () => {
     for (const [dx, dy] of [[5, 0], [-5, 2], [4, -6], [-3, 5]] as const) {
@@ -117,7 +128,7 @@ describe('le puits', { timeout: 60_000 }, () => {
     r.wait(1); expect(son.sons.map(q => q.id)).toEqual(expect.arrayContaining(['dog_growl', 'dog_bark', 'cape', 'land'])); r.wait(3); expect(son.tu).toBeNull();
   });
   it('la balle prise au chien : une plainte, et le monde continue ; le vent monte avec les barreaux', () => {
-    const p = start('ami'), { r, w, son } = p; compose(p); p.monte(); r.use('crochet'); r.wait(4); p.pousse(1, () => w.player.z < .1); r.wait(1); expect(son.sons.map(q => q.id)).toEqual(expect.arrayContaining(['chain', 'wheel', 'gate']));
+    const p = start('ami'), { r, w, son } = p; compose(p); p.monte(); r.use('crochet'); r.wait(4); p.pousse(1, () => w.player.z < .1); r.wait(1); expect(son.sons.map(q => q.id)).toEqual(expect.arrayContaining(['chain', 'step_wood', 'plank_fall']));
     const n = son.sons.length; expect(r.pick('balle')).toBe(true); r.walkTo(520, 262); r.wait(8); expect(son.sons.slice(n).filter(q => q.id === 'dog_whine')).toHaveLength(1); expect(son.tu).toBeNull(); expect(son.musique).not.toBe('silence'); expect(son.vent).toBe(0); expect(r.takeLantern()).toBe(true);
     r.walkTo(G.ladder.x, G.wallY + 10); p.pousse(-1, () => w.player.z > 6); const bas = son.vent; expect(bas).toBeGreaterThan(.25); p.monte(); expect(son.vent).toBeGreaterThan(bas); expect(p.sort()).toBe(true); expect(son.tu).toBeNull();
   });

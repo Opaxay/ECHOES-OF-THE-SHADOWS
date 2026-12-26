@@ -130,8 +130,8 @@ export const PUITS: RoomDef = {
     balle: { x: 252, y: 318 },
     // il l'avait tirée sous l'échelle : qui vient de l'ouest la lanterne en main voit son ombre traverser les barreaux dessinés
     chaise: { x: 548, y: 218 },
-    // sortie : pied de l'échelle, seuil de la galerie (z = PUITS_GEO.gallery.z), crochet au mur
-    echelle: { x: G.ladder.x, y: 204 }, galerie: { x: G.gallery.x, y: 188 }, crochet: { x: 609, y: G.wallY },
+    // sortie : pied de l'échelle, seuil de la galerie (z = PUITS_GEO.gallery.z), crochet scellé dans l'arche, à portée de main
+    echelle: { x: G.ladder.x, y: 204 }, galerie: { x: G.gallery.x, y: 188 }, crochet: { x: 602, y: G.wallY },
     // perchoirs du corbeau : larmiers des contreforts (z = butL.z1 / butR.z1)
     corbeau: { x: 631, y: 224 },
   },
