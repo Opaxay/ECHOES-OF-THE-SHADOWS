@@ -37,7 +37,7 @@ Ordre des lieux : I puits, lavoir, seuil, dehors · II toits, cour, arche · III
 - Tous les passages : à la fin on attend le clic du joueur ; la musique continue et les mouvements naturels aussi (corde, flamme, eau), ce n'est pas une image figée.
 - Le chapitre III reste un chapitre d'infiltration. Il a compris l'histoire des chapitres I et II, pas celle du III ni du IV : les rendre lisibles par l'image.
 - Passage du III au IV : le théâtre plein et heureux d'avant, puis la même salle aujourd'hui ; au IV on est dans le présent, seuls les souvenirs montrent l'époque d'avant.
-- Signe discret d'un souvenir à jouer : onze idées données, son choix est attendu.
+- Signe discret d'un souvenir à jouer : onze idées données, son choix est attendu. 1 plume du corbeau, 2 le corbeau, 3 l'ombre en trop, 4 papillons de nuit, 5 la petite cloche qui frémit, 6 la flamme qui penche, 7 la poussière arrêtée, 8 la fissure éclairée, 9 le bruit dans le mur, 10 les pas mouillés, 11 l'air qui tremble. Conseil : 1 et 5.
 - Ombres vivantes : elles s'étirent, se tordent et coulent d'une pose à l'autre ; d'abord le machiniste, puis toutes si le geste reste lisible.
 - PDF : un petit rapport par problème cité (ses mots, la cause, la correction, avant et après) ; « en cours » si pas réglé.
 - Ne jamais lui dévoiler la fin, les solutions ni le sens caché.
