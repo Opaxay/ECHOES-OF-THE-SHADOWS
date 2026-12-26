@@ -2,7 +2,7 @@
  * LE SEUIL. Une maison, une porte, quelqu'un contre la porte. Aucun mot, aucun commentaire : ce sont les souvenirs qui retournent la scène.
  * Solutions et vérité du lieu : docs/SPOILERS.md §3. La mère elle-même est dans seuil.mere.ts, les souvenirs dans seuil.echos.ts.
  */
-import type { DrawSprite, ItemId, MusicId, PlacedObject, Rect, RGB, Silence } from '../core/types';
+import type { DrawSprite, ItemId, MusicId, PlacedObject, Rect, RGB, Silence, Vec3 } from '../core/types';
 import type { Held, Level, Script, World } from './api';
 import { MODELS } from '../art/models/index';
 import { voxelFrame } from '../art/voxsprite';
@@ -30,8 +30,8 @@ const PENTE = .325;
 const borne = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** Les gonds de la porte, et la longueur de son battant, px. */
 const GOND = { x: PLAN.porte.x1, y: MUR }, BATTANT = PLAN.porte.x1 - PLAN.porte.x0;
-/** Le milieu du manteau au bec du corbeau, px devant et dessous, depuis l'instant où il le prend : ses images (tools/chars/corbeau.ts) le tirent, le soulèvent, puis le laissent pendre. */
-const PAQUET = { x: courbe([[0, 9], [.3, 9], [.47, 6], [.87, 6], [1, 4], [1.13, 0], [1.33, -5], [1.6, -3], [2, -4]], 2), z: courbe([[0, 3], [.2, 6], [.47, 10], [.87, 12], [1.07, 15], [1.3, 16], [2, 15]], 2) };
+/** De l'instant où le corbeau tient le manteau à celui où il pousse sur ses pattes et l'arrache du sol, s (tools/chars/corbeau.ts). */
+const PRISE = .8;
 /** Entre leurs deux ombres couchées, px : elles se tiennent à bout de bras, et le jour passe entre elles. */
 const ECART = 17;
 
@@ -55,7 +55,7 @@ export default function seuil(): Level {
   /** ce que la porte a renversé en s'ouvrant (uid), et combien de choses ont roulé à côté du manteau */
   const tombes = new Set<number>(); let tetes = 0;
 
-  const silence = (q: Silence | null) => { w.audio.hush?.(q, 0); };
+  const silence = (q: Silence | null, retour = 0) => { w.audio.hush?.(q, retour); };
   const jouer = (id: MusicId, fondu: number) => { if (musique !== id) { musique = id; w.audio.music(id, fondu); } };
   const point = (id: string) => w.hotspots.find(h => h.id === id)!;
   const PORTES = ['porte', 'porte_e'];
@@ -145,7 +145,7 @@ export default function seuil(): Level {
   }
   function balayer() {
     const pris = (q: { x: number; y: number }, demi: number) => { const d = Math.hypot(q.x - GOND.x, q.y - GOND.y), a = (porte * Math.PI / 180) + demi / Math.max(d, demi); if (d > BATTANT + demi / 2 || q.x > GOND.x + 6 || Math.atan2(q.y - GOND.y, GOND.x - q.x) > a) return false; q.x = GOND.x - d * Math.cos(a); q.y = GOND.y + d * Math.sin(a); return true; };
-    for (const o of w.objects) if (TAILLE[o.model as ItemId] && !tombes.has(o.uid) && pris({ ...o.pos }, 6)) { const la = o.model === 'manteau' ? { x: 727, y: 211 } : { x: 721 - 13 * tetes, y: 222 + 3 * tetes++ }; tombes.add(o.uid); w.run(renverser(o, la)); }
+    for (const o of w.objects) if (TAILLE[o.model as ItemId] && !tombes.has(o.uid) && pris({ ...o.pos }, 6)) { const la = o.model === 'manteau' ? { x: 727, y: 211 } : { x: tetes ? 721 - 13 * tetes : 746, y: 222 + 3 * tetes++ }; tombes.add(o.uid); w.run(renverser(o, la)); }
     if (!w.lantern.carried) pris(w.lantern.pos, 5);
   }
   /** La porte cède. `tire` : ce que des mains lui font faire d'abord, s et degrés ; ensuite son poids l'emmène jusqu'au mur, et le jour entre avec elle. */
@@ -186,20 +186,45 @@ export default function seuil(): Level {
     if (w.flags.seuil_tas || !l || Math.hypot(l.pos.x - t.x - 24, l.pos.y - t.y - 36) > 12 || !w.findShape('pere_enfant', 'niche', { x: 382, y: 58, w: 32, h: 40 })) { veille = 0; return; }
     if ((veille += dt) < 1.4) return; w.flags.seuil_tas = 1; w.audio.sfx('crow', { x: S.volets!.x, y: -160, gain: .35, rate: .92 });
   }
-  /** Le manteau, et ce qui lui faisait une tête, partent en un seul paquet au bec de l'oiseau. S'il n'y a pas de manteau par terre, il prend ce qui dépasse du sac. */
+  /** Où ira ce qui tombe du manteau : loin de l'oiseau et de son vol, hors du pas de la porte. Noté tout de suite, pour qu'une partie reprise l'y retrouve. */
+  function ouTombe(o: PlacedObject, at: { x: number; y: number }, devant: number) {
+    const l = w.lantern, la = w.clearSpot({ x: at.x + 24, y: at.y + devant }, 7, [{ ...w.player.pos, r: 10 }, { x: PORTE_X, y: MUR + 20, r: 20 }, ...(l.carried ? [] : [{ ...l.pos, r: 5 }])]);
+    Object.assign(w.flags, { seuil_tete: OBJETS.indexOf(o.model as ItemId) + 1, seuil_tete_x: la.x, seuil_tete_y: la.y, seuil_tete_a: 0 }); return la;
+  }
+  /** De tout son poids, d'où elle est, lancée à `vz` px/s : elle retombe, rebondit une fois, roule un peu et se pose. Ensuite, plus personne n'y touche. */
+  function* choir(o: PlacedObject, la: { x: number; y: number }, vz = 0): Script {
+    const de = { ...o.pos }, rond = o.model === 'balle', haut = !rond && o.flip !== 2 && de.z > 6, a0 = haut ? 0 : o.yaw, G = 340, T1 = (vz + Math.sqrt(vz * vz + 2 * G * de.z)) / G, v = .4 * (G * T1 - vz), T2 = 2 * v / G, T3 = rond ? .8 : .5, T = T1 + T2 + T3, D = T1 + T2 + T3 / 2, d = Math.hypot(la.x - de.x, la.y - de.y);
+    const son = (id: 'item_drop' | 'item_rotate' | 'item_put', gain: number, rate = 1) => { w.audio.sfx(id, { x: o.pos.x, y: o.pos.y, of: o.model as ItemId, on: 'wood', gain, rate }); }, f0 = MODELS[o.model], droit = haut && f0 ? voxelFrame(f0, o.yaw, o.flip) : null, chute: DrawSprite | null = droit && { frame: droit, ...de, corps: o.uid };
+    let coups = 0; if (chute) { o.visible = false; w.extraSprites.push(chute); }
+    for (let t = 0; t < T; t += PAS) {
+      const r = Math.max(0, t - T1 - T2), k = (Math.min(t, T1 + T2) + r - r * r / (2 * T3)) / D, z = t < T1 ? de.z + vz * t - G * t * t / 2 : t < T1 + T2 ? v * (t - T1) - G * (t - T1) ** 2 / 2 : 0; o.pos = { x: de.x + (la.x - de.x) * k, y: de.y + (la.y - de.y) * k, z: Math.max(0, z) };
+      if (coups === 0 && t >= T1) { coups = 1; if (chute) { w.extraSprites.splice(w.extraSprites.indexOf(chute), 1); o.visible = true; o.flip = 2; } son('item_drop', 1); w.burst('dust', { ...o.pos, z: 1 }, 6); } else if (coups === 1 && t >= T1 + T2) { coups = 2; son('item_drop', .4, 1.1); w.burst('dust', { ...o.pos, z: 1 }, 2); if (!rond) son('item_rotate', .3); }
+      // en l'air elle tourne ; le choc renvoie ses bois dans l'autre sens, elle dépasse sa place et y revient
+      if (chute && !coups) { const u = (t / T1) ** 2; chute.frame = renversee(droit!, Math.round(84 * u / 6) * 6); chute.x = Math.round(o.pos.x - 11 * u); chute.y = Math.round(o.pos.y); chute.z = z; }
+      else o.yaw = (rond ? Math.floor(d * k / 3.2) : a0 + (t < T1 * .5 ? 0 : t < T1 ? -1 : t < T1 + T2 + T3 * .25 ? 0 : t < T1 + T2 + T3 * .75 ? 1 : 0)) & 15; yield 0;
+    }
+    o.pos = { ...la, z: 0 }; if (!rond) son('item_put', .3, 1.1); w.flags.seuil_tete_a = o.yaw; emballe = false;
+  }
+  /** Couché contre le manteau, il y tient par un bois : traîné quand l'oiseau le ramasse, arraché du sol quand il pousse pour s'envoler, puis lâché en l'air. */
+  function* accroche(o: PlacedObject, at: Vec3, la: { x: number; y: number }): Script {
+    const a = { ...o.pos }, b = { x: at.x + 9, y: at.y + 7 }, rond = o.model === 'balle', a0 = o.yaw; yield .12; w.audio.sfx('item_rotate', { ...a, of: o.model as ItemId, gain: .35, rate: .8 });
+    yield* pendant(.5, k => { const e = k * k * (3 - 2 * k); o.pos = { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, z: at.z }; if (!rond) o.yaw = (a0 + (k < .5 ? 0 : 1)) & 15; }); yield PRISE - .62;
+    yield* pendant(.32, k => { o.pos = { x: b.x, y: b.y, z: at.z + 11 * k * k }; if (!rond && k > .6) o.yaw = (a0 + 2) & 15; }); w.audio.sfx('cape', { ...b, gain: .45, rate: 1.2 }); yield* choir(o, la, 30);
+  }
+  /** L'oiseau part avec le manteau, et lui seul. Ce qui lui faisait une tête en tombe, et reste par terre. S'il n'y a pas de manteau, il prend ce qui dépasse du sac. */
   function* paquet(): Script {
     const p = w.player, par_terre = w.objects.find(q => q.model === 'manteau'), id: ItemId | null = par_terre || p.bag.includes('manteau') ? 'manteau' : p.bag.find(b => b) ?? null; if (!id) return;
     const o = par_terre ?? w.addObject(id, { x: p.pos.x, y: p.pos.y + 1, z: 12 }), at = par_terre ? { ...o.pos } : { x: p.pos.x + 26, y: p.pos.y + 8, z: 0 };
     if (!par_terre) { w.audio.sfx('bag_open', { ...p.pos, gain: .8 }); const de = { ...o.pos }; w.run((function* (): Script { yield* pendant(.45, k => { o.pos = { x: de.x + (at.x - de.x) * k, y: de.y + (at.y - de.y) * k, z: 12 * (1 - k) + 26 * k * (1 - k) }; }); w.audio.sfx('item_drop', { ...at, of: id, on: 'wood' }); w.burst('dust', { ...at, z: 1 }, 4); })()); }
-    // ce qui lui faisait une tête glisse dans le col quand la manche tire
-    const autres = () => w.objects.filter(q => q !== o && TAILLE[q.model as ItemId] && (tombes.has(q.uid) || Math.hypot(q.pos.x - at.x, q.pos.y - at.y) < 14)); emballe = true;
-    // et on la revoit dans le paquet, entre les pans, où que l'oiseau le balance
-    const tete = autres()[0], m = tete && MODELS[tete.model]; let t = 0;
-    const dedans: Held | undefined = m && ((bec, dt) => { t += dt; return { frame: voxelFrame(m, 0, tete.model === 'balle' ? 0 : 2), x: bec.x + Math.round(PAQUET.x(t)) * (w.crowAt?.facing ?? -1), y: bec.y + 4, z: Math.max(0, bec.z + 4 - Math.round(PAQUET.z(t))) }; }); // 4 px devant l'étoffe, à la même place à l'écran
-    w.crow(at, { z: at.z, carrying: id, held: dedans, seconds: .3, take: quand => {
-      // couché, il ne le tire pas longtemps ; debout, il bascule d'abord, et ce qui était dessus tombe avec lui
-      if (quand === 'mord') for (const q of autres()) { const de = { ...q.pos }, haut = de.z - at.z > 6, d = haut ? .75 : .1, T = haut ? .5 : .42; w.run((function* (): Script { yield d; yield* pendant(T, k => { q.castsShadow = false; q.pos = { x: de.x + (at.x + 6 - de.x) * k, y: de.y + (at.y + 2 - de.y) * k, z: de.z + (at.z + 1 - de.z) * k * k }; q.yaw = Math.floor(k * 5) & 15; }); })()); }
-      if (quand === 'prise') { for (const q of autres()) w.removeObject(q.uid); if (id === 'manteau') w.flags.seuil_paquet = 1; else { w.removeObject(o.uid); w.audio.sfx('item_take', { ...at, gain: .5 }); } emballe = false; if (porte > 60) w.crow({ x: PORTE_X + 2, y: MUR + 1 }, { z: 26, carrying: id, vanish: true }); } // la porte est ouverte : il sort par là
+    // ce qui lui faisait une tête : posé dessus, ou couché contre lui depuis que la porte l'a renversé. Une seule chose s'y prend ; le reste ne bouge pas
+    const loin = (q: PlacedObject) => Math.hypot(q.pos.x - at.x, q.pos.y - at.y), couche = o.flip !== 0, tete = par_terre && w.objects.filter(q => q !== o && TAILLE[q.model as ItemId] && (couche ? loin(q) < 23 : loin(q) < 15 && q.pos.z - at.z > 6)).sort((a, b) => b.pos.z - a.pos.z || loin(a) - loin(b))[0];
+    const la = tete ? ouTombe(tete, at, couche ? 7 : 22) : at; emballe = true; if (id === 'manteau') w.flags.seuil_paquet = 1;
+    // il se tient à gauche, du côté libre, pas contre le battant
+    w.crow(at, { z: at.z, carrying: id, ...(par_terre ? { facing: 1 } : {}), seconds: .3, take: quand => {
+      // debout, le manteau bascule vers lui : ce qui était dessus tombe de l'autre côté
+      if (quand === 'mord' && tete && !couche) w.run((function* (): Script { yield .8; yield* choir(tete, la); })());
+      if (quand !== 'prise') return; if (tete && couche) w.run(accroche(tete, at, la)); if (!tete) emballe = false;
+      if (id !== 'manteau') { w.removeObject(o.uid); w.audio.sfx('item_take', { ...at, gain: .5 }); } if (porte > 60) w.crow({ x: PORTE_X + 2, y: MUR + 1 }, { z: 26, carrying: id, vanish: true }); // la porte est ouverte : il sort par là
     } });
     yield 1; yield () => !w.crowAlive; emballe = false;
   }
@@ -317,8 +342,9 @@ export default function seuil(): Level {
     init(monde, depart) {
       w = monde; const p = w.player, f = w.flags, a = (id: ItemId) => p.bag.includes(id); if (depart === 'ouverte') f.seuil ??= 1; if (depart === 'fuite') f.seuil_fuite = 1;
       for (const b of p.bag) if (b) apportes.add(b);
-      if (!a('pot')) w.addObject('pot', { ...S.pot!, z: HAUTEURS.pot }, 5);
-      if (!a('bois_cerf')) { if (f.seuil_bois) w.addObject('bois_cerf', { x: 500, y: 190, z: 0 }, 1); else w.addObject('bois_cerf', { ...S.bois_cerf!, z: HAUTEURS.bois_cerf }, 0, 0, { pickable: false }); }
+      const chue = OBJETS[(f.seuil_tete ?? 0) - 1]; if (chue) w.addObject(chue, { x: f.seuil_tete_x!, y: f.seuil_tete_y!, z: 0 }, f.seuil_tete_a ?? 0, chue === 'balle' ? 0 : 2); // tombée du manteau, elle est restée là
+      if (!a('pot') && chue !== 'pot') w.addObject('pot', { ...S.pot!, z: HAUTEURS.pot }, 5);
+      if (!a('bois_cerf') && chue !== 'bois_cerf') { if (f.seuil_bois) w.addObject('bois_cerf', { x: 500, y: 190, z: 0 }, 1); else w.addObject('bois_cerf', { ...S.bois_cerf!, z: HAUTEURS.bois_cerf }, 0, 0, { pickable: false }); }
       w.addObject('patere', { ...S.patere!, z: 0 }); w.addObject('panier', { ...S.panier!, z: 0 }); w.addObject('tas_niche', { ...S.tas_niche!, z: PLAN.niche.z0 }, 0, 0, { pickable: false });
       w.lights.push({ id: 'foyer', pos: { x: 516, y: 160, z: 12 }, radius: 150, color: [1.15, .6, .24], intensity: 0, flicker: .6, castsShadow: false }, { id: 'jour', pos: { x: PORTE_X, y: MUR + 22, z: 26 }, radius: 190, color: [1.2, .72, .36], intensity: 0, flicker: .03, castsShadow: false }, { id: 'eclat', pos: { x: 556, y: 184, z: 26 }, radius: 100, color: [1.3, .8, .42], intensity: 0, flicker: .1, castsShadow: false });
       mere = new Mere(w);

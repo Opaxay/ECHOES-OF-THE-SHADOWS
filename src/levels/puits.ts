@@ -3,10 +3,10 @@
  * La vérité du lieu est dans docs/SPOILERS.md §3 ; rien ici ne doit la souligner.
  */
 import type { DrawSprite, Frame, Light, PlacedObject, Rect, Vec2 } from '../core/types';
-import type { Level, Script, World } from './api';
+import type { EchoScene, Level, Script, World } from './api';
 import { Chien, type Disque } from './puits.chien';
 import { Clochette } from './puits.cloche';
-import { TACHE, echelle } from './puits.dessins';
+import { ECHELLE, TACHE, echelle } from './puits.dessins';
 import { ECHO_BALLE, ECHO_ECHELLE, pendant } from './puits.echos';
 import { PUITS, PUITS_GEO as G } from './puits.room';
 import { Silences } from './puits.silences';
@@ -17,8 +17,12 @@ const BARREAUX: Rect = { x: G.ladder.x - G.ladder.half, y: 0, w: G.ladder.half *
 const CADRE: Rect = { x: BARREAUX.x - 44, y: 0, w: BARREAUX.w + 88, h: G.ladder.z0 + 8 };
 /** Écart admis au raccord, px au mur : la projection agrandit presque trois fois ce que fait la main. */
 const RACCORD = 21;
+/** la vraie échelle, hissée : debout au fond de la galerie, un pas derrière lui */
+const FOND = 189;
 /** peu profonde : plus au fond, sa tête passerait derrière la clef de l'arche */
 const GALERIE: Rect = { x: G.gallery.x - G.gallery.half, y: 190, w: G.gallery.half * 2, h: MUR - 190 };
+/** ce qui la tire vers le bas, px/s² */
+const CHUTE = 380;
 /** Rien d'autre ne se ramasse ici : chacun sert, dans ce lieu ou plus loin, et le sac les contient tous. */
 const OBJETS = ['balle', 'chaise', 'manteau', 'cerfvolant'] as const;
 const GARDES: readonly string[] = ['manteau', 'cerfvolant'];
@@ -43,7 +47,7 @@ export default function puits(): Level {
   /** là où l'ombre tire la chaise ; dernier réglage déjà calé ; approche déjà saluée d'un souffle */
   let tire: Vec2 | null = null, essai = 0, cale = '', enPlace = '', finie = '', reprises = 0, pose = 0, approche = 0;
   /** objets posés par le joueur : autour d'eux, la musique devient celle du théâtre */
-  const poses = new Set<number>(), vraie: DrawSprite = { frame: echelle(98), x: G.ladder.x, y: MUR - 3, z: 98 };
+  const poses = new Set<number>(), vraie: DrawSprite = echelle(G.gallery.z, FOND);
   /** une tache au mur, là où il dormait ; secondes depuis qu'elle s'en va */
   const tache: DrawSprite = { frame: TACHE, x: HUMIDE, y: MUR + 1, z: 0, alpha: 0 }; let part = -1;
   const jouer = (id: 'puits' | 'theatre' | 'echo' | 'silence', fondu: number) => { if (musique !== id) { musique = id; w.audio.music(id, fondu); } };
@@ -143,12 +147,23 @@ export default function puits(): Level {
   }
 
   // ───── la vraie échelle ─────
-  function poserEchelle(z: number) { const q = Math.round(z / 2) * 2; vraie.frame = echelle(q); vraie.z = q; vraie.y = q > 90 ? MUR - 3 : MUR + 1; }
+  const poserEchelle = (z: number, y?: number, penche?: number) => { Object.assign(vraie, echelle(z, y, penche)); };
+  /** Il s'écarte, il décroche ; elle glisse jusqu'au bord, passe devant le rebord et ce qui reste au mur, et tombe de tout son poids. */
+  /** Ce souvenir-là date d'avant elle : une fois descendue, elle s'y efface, sinon elle couvrirait celui qui descend. */
+  let autrefois = false; const avantElle: EchoScene = { ...ECHO_ECHELLE, play: q => (function* () { autrefois = vraie.z === 0; try { yield* ECHO_ECHELLE.play(q); } finally { autrefois = false; } })() };
   function* liberer(): Script {
-    const at = { x: G.ladder.x, y: MUR }; w.flags.puits_echelle = 1; chien.tombe(98); w.audio.sfx('chain', { x: S.crochet!.x, y: MUR }); yield .5;
-    for (let z = 98, v = 0, cran = 0; z > 0; yield 0) { v += 150 * PAS; z = Math.max(0, z - v * PAS); if ((cran += v * PAS) > 13) { cran = 0; w.audio.sfx('wheel', { ...at, gain: .25, rate: 1.6 }); } poserEchelle(z); chien.tombe(z); }
-    w.audio.sfx('gate', at); w.camera.shake(5, .5); w.input.rumble(.6, .3, 220); w.burst('dust', { x: at.x, y: MUR + 6, z: 1 }, 18); yield* pendant(.24, k => { poserEchelle(3 * Math.sin(k * Math.PI)); });
-    w.setLadder('vraie', true, BARREAUX, 'mur'); w.checkpoint('remonte'); yield 1.6; w.crow(S.corbeau!, { z: G.butR.z1, seconds: 1e4 });
+    const p = w.player, h = S.crochet!, haut = G.gallery.z, at = { x: G.ladder.x, y: ECHELLE.y }, bois = { ...at, of: 'chaise' } as const; w.flags.puits_echelle = 1;
+    const va = function* (x: number, y: number): Script { const a = { ...p.pos }, d = Math.hypot(x - a.x, y - a.y); p.facing = x > a.x ? 'e' : 'w'; p.anim = 'walk'; if (d > 1) yield* pendant(d / 46, k => { p.pos = { x: a.x + (x - a.x) * k, y: a.y + (y - a.y) * serre(k * 1.6, 0, 1) }; }); p.anim = null; };
+    // la corniche déborde du mur : c'est de là qu'on atteint le crochet, et qu'on laisse passer l'échelle
+    p.frozen = true; p.vel = { x: 0, y: 0 }; w.setPlatform('galerie', true, { ...GALERIE, w: h.x + 8 - GALERIE.x, h: ECHELLE.y - GALERIE.y }, haut); yield* va(h.x - 2, ECHELLE.y - 2);
+    p.facing = 'n'; p.anim = 'saisit'; p.animSpeed = 1.6; yield .65; w.audio.sfx('chain', { x: h.x, y: MUR }); w.run((function* () { yield .1; p.animSpeed = -2; yield .5; p.anim = null; p.animSpeed = 1; yield .05; p.facing = 'w'; })()); // le bras redescend par où il est monté
+    // le bruit de la chaîne finit sur un choc, 1,5 s plus tard : l'échelle touche le sol à cet instant
+    yield .14; yield* pendant(.1, k => { poserEchelle(haut, FOND + 2 * k); }); w.audio.sfx('item_rotate', { ...bois, rate: .7 }); yield .16; yield* pendant(.38, k => { poserEchelle(haut, FOND + 2 + (ECHELLE.y - FOND - 2) * k * k); });
+    chien.tombe(haut); for (let z: number = haut, v = 16, cran = 0; z > 0; yield 0) { v += CHUTE * PAS; z = Math.max(0, z - v * PAS); if ((cran += v * PAS) > ECHELLE.pas * 2) { cran = 0; w.audio.sfx('step_wood', { ...at, gain: .5 + .5 * (1 - z / haut), rate: .8 }); } poserEchelle(z); chien.tombe(z); }
+    w.audio.sfx('plank_fall', { ...at, gain: 1.2, rate: .85 }); w.camera.shake(5, .5); w.input.rumble(.6, .3, 220); for (const s of [-1, 1]) w.burst('dust', { x: at.x + s * 13, y: at.y + 1, z: 1 }, 9);
+    // un pied rebondit plus haut que l'autre ; il retombe, elle boite encore une fois, et ne bouge plus
+    yield* pendant(.24, k => { const saut = Math.round(8 * k * (1 - k)); poserEchelle(saut, undefined, saut); }); w.audio.sfx('step_wood', { ...at, gain: 1.2, rate: .7 }); w.burst('dust', { x: at.x - 13, y: at.y + 1, z: 1 }, 3); yield* pendant(.12, k => { poserEchelle(0, undefined, k < 1 ? -1 : 0); });
+    w.setLadder('vraie', true, BARREAUX, 'mur'); yield .5; yield* va(G.ladder.x + 8, MUR - .5); p.frozen = false; w.checkpoint('remonte'); yield .5; w.crow(S.corbeau!, { z: G.butR.z1, seconds: 1e4 });
   }
 
   // ───── partir ─────
@@ -210,7 +225,7 @@ export default function puits(): Level {
   }
 
   return {
-    id: 'puits', room: PUITS, echoes: [ECHO_BALLE, ECHO_ECHELLE],
+    id: 'puits', room: PUITS, echoes: [ECHO_BALLE, avantElle],
     init(monde, point) {
       w = monde; const p = w.player, f = w.flags; if (point === 'remonte') f.puits_echelle = f.puits_ami = 1; if (point === 'ami') f.puits_ami = 1;
       const ami = !!f.puits_ami, debut = point !== 'ami' && point !== 'remonte';
@@ -223,7 +238,7 @@ export default function puits(): Level {
         // il ne garde plus rien contre nous : on peut toucher à ce qu'il gardait
         onAmi: () => { f.puits_ami = 1; silences.ouvrir(); rendre(GARDES); w.sketch('temoin'); w.checkpoint('ami'); },
       });
-      w.hotspots.push({ id: 'crochet', x: 590, y: MUR - 6, r: 26, enabled: false, hint: true });
+      w.hotspots.push({ id: 'crochet', x: S.crochet!.x, y: MUR, r: 40, enabled: false, hint: true });
       w.setLadder('reste', true, { x: BARREAUX.x, y: G.ladder.z0, w: BARREAUX.w, h: G.gallery.z - G.ladder.z0 }, 'mur'); w.setPlatform('galerie', true, GALERIE, G.gallery.z);
       w.extraSprites.push(tache, vraie); if (!w.objects.some(o => o.model === 'manteau') || f.puits_petit) part = 9; if (f.puits_echelle) { poserEchelle(0); w.setLadder('vraie', true, BARREAUX, 'mur'); w.crow(S.corbeau!, { z: G.butR.z1, perched: true, seconds: 1e4 }); }
       voit = !debut; if (debut) { p.hasLantern = false; Object.assign(w.lantern, { lit: false, carried: false, pos: { ...S.lantern!, z: 0 } }); }
@@ -233,6 +248,7 @@ export default function puits(): Level {
       const p = w.player, d = disque(dt), ici = echelleOmbre(false), enMain = w.held !== null && w.held.model !== 'balle',
         // tant qu'on tient la chaise, l'ombre peut être belle : elle ne porte personne
         note = enMain ? 0 : ici.note / (solide ? .8 : 1), presque = Math.max(note, enMain ? Math.min(.95, ici.note) : 0, w.aimed && !w.held ? Math.min(.95, echelleOmbre(true).note) : 0), libre = !!w.flags.puits_echelle, perdue = libre && p.bag.includes('balle'), pied = Math.hypot(p.pos.x - G.ladder.x, p.pos.y - MUR);
+      vraie.alpha = serre((vraie.alpha ?? 1) + (autrefois ? -dt : dt) / .5, 0, 1);
       chien.update(dt, { disque: d, echelle: presque, depart: perdue && (p.z > 8 || pied < 60), perdue });
       if (d) rond = { x: d.x - d.r - 1, y: Math.max(0, d.z - d.r - 1), w: d.r * 2 + 2, h: d.r + 1 + Math.min(d.r + 1, d.z) }; w.setBelief('balle', !d ? 0 : chien.joue ? .75 : chien.etat === 'eveil' ? .4 : 0, rond);
       // la lanterne d'abord : rien d'autre ne s'offre à la main tant qu'on est dans le noir
