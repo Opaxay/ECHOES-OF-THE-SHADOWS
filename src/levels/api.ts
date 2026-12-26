@@ -334,8 +334,8 @@ export interface Level {
   id: LevelId; room: RoomDef; echoes: EchoScene[];
   /** aucune aide de touche ne s'affiche ici : le joueur sait tout, et rien ne doit passer devant l'image */
   sansAide?: boolean;
-  /** ici, et maintenant, la touche de la lanterne prend autre chose : elle ne met pas la petite cloche, que le héros garde pourtant avec lui */
-  touchePrise?(): boolean;
+  /** ici, et maintenant, la touche de la lanterne prend autre chose : elle ne met pas la petite cloche, que le héros garde pourtant avec lui ; 'tout' : elle ne pose pas non plus la lanterne qu'il tient */
+  touchePrise?(): boolean | 'tout';
   init(w: World, checkpoint: string): void;
   update(w: World, dt: number): void;
   onUse?(w: World, hotspotId: string): void;

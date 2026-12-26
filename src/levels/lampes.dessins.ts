@@ -43,15 +43,12 @@ const MAINS = [
   ['.....hmhm....', '...hmhmhsms..', '...hmmdmdmsm.', 'h..mdmmmmmds.', 'hm.hmmmmmmms.', '.mdhmmsmsmms.', '..mmhmdmdms..', '...mhmdmdss..', '....hmmmss...', '....hmmss....'],
 ] as const;
 const PEAU: Record<string, RGB> = { n: [196, 180, 172], h: [170, 160, 160], m: [138, 130, 138], s: [98, 91, 110], d: [68, 62, 86] };
-/**
- * Un bras passé entre les barreaux, vu de dos, tendu vers le fond. Ils ne l'ont pas tous vide : certains ont pris de quoi couvrir une flamme.
- * [main ouverte, main qui se referme sur rien, main à l'éteignoir]. Ancre : là où le bras passe la grille.
- */
-export const BRAS: readonly Frame[] = [0, 1, 2].map(genre => {
-  const w = 20, h = 42, s = vide(w, h), main = MAINS[genre ? 1 : 0]!;
+/** Un bras vu de dos, tendu vers le fond. `genre` : 0 main ouverte, 1 refermée, 2 refermée sur un éteignoir. `etoffe`, `avant` : longueur de manche, puis d'avant-bras, px. Ancre : le bas de la manche. */
+function bras(genre: number, etoffe = 9, avant = 19): Frame {
+  const w = 20, L = etoffe + avant, h = L + 14, s = vide(w, h), main = MAINS[genre ? 1 : 0]!;
   const met = (x: number, z: number, c: RGB, nx: number, haut: number, mouille = 0) => { if (x < 0 || x >= w || z < 0 || z >= h) return; const i = ((h - 1 - z) * w + x) * 4; s.albedo.data.set([...c, 255], i); s.geo.data.set([128 + nx * 70, haut, z, 255], i); s.mat.data.set([0, mouille, 0, 255], i); };
-  for (let z = 0; z < 28; z++) for (let x = 0; x < w; x++) {
-    const axe = 7 + Math.sin(z * .09) * 1.3, u = x - axe, bord = 9 + [0, 2, 1, 4, 2, 0, 3, 1][x & 7]!, manche = z < bord, r = manche ? 4.6 - z * .07 : 2.9 - Math.max(0, z - 9) * .03; if (Math.abs(u) > r) continue; const k = u / r;
+  for (let z = 0; z < L; z++) for (let x = 0; x < w; x++) {
+    const axe = 7 + Math.sin(z * .09) * 1.3, u = x - axe, bord = etoffe + [0, 2, 1, 4, 2, 0, 3, 1][x & 7]!, manche = z < bord, r = manche ? 4 + (etoffe - z) * .07 : 2.9 - Math.max(0, z - etoffe) * .03; if (Math.abs(u) > r) continue; const k = u / r;
     // la manche : des plis qui tombent, un bord en loques ; l'avant-bras : des bandes, chacune passe sur la précédente
     if (manche) { const pli = Math.sin(x * 1.5 + z * .32); met(x, z, z >= bord - 1 ? [104, 88, 118] : k > .55 ? [40, 32, 58] : pli > .45 ? [92, 78, 112] : pli < -.5 ? [48, 39, 66] : [70, 58, 88], k, 176); }
     else { const tour = (z + Math.round(u * .7) + 50) % 5; met(x, z, tour === 0 ? [62, 58, 80] : k > .5 ? [104, 98, 112] : tour === 4 || k < -.55 ? [184, 176, 168] : [146, 139, 144], k, 176); }
@@ -61,11 +58,15 @@ export const BRAS: readonly Frame[] = [0, 1, 2].map(genre => {
     for (const [x, z] of [[9, 36], [9, 37], [10, 38], [10, 39], [11, 40], [12, 41], [13, 41], [14, 41], [15, 40]] as const) met(x, z, ETAIN[z > 39 ? 3 : 2]!, 0, 190, 120);
     for (let z = 0; z < 9; z++) for (let x = -4; x <= 4; x++) if (Math.abs(x) <= 4.4 - z * .46) met(15 + x, 31 + z, etain(x / (4.4 - z * .46), z), x / 5, 190, 150);
   }
-  main.forEach((l, y) => { for (let x = 0; x < l.length; x++) { const c = PEAU[l[x]!]; if (c) met(1 + x, 26 + main.length - y, c, (x - 6.5) / 8, 190); } });
+  main.forEach((l, y) => { for (let x = 0; x < l.length; x++) { const c = PEAU[l[x]!]; if (c) met(1 + x, L - 2 + main.length - y, c, (x - 6.5) / 8, 190); } });
   // ce qui les attire est devant eux : la lueur ourle le haut des doigts et de la manche
   const a = s.albedo.data; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (a[i + 3] && (!y || !a[i - w * 4 + 3])) s.geo.data[i + 1] = 62; }
   return { surface: s, ax: 7, ay: h - 1 };
-});
+}
+/** Passés entre les barreaux. Ils ne l'ont pas tous vide : certains ont pris de quoi couvrir une flamme. [main ouverte, main qui se referme sur rien, main à l'éteignoir] */
+export const BRAS: readonly Frame[] = [0, 1, 2].map(g => bras(g));
+/** Le bras qui rend, dehors : si long qu'on n'en voit pas le bout. [ouverte, refermée]. Ancre : sous les doigts, là où pend ce qu'il tient. */
+export const RENDRE: readonly Frame[] = [0, 1].map(g => { const f = bras(g, 74, 26); return { ...f, ax: 7, ay: 5 }; });
 
 /**
  * Dans la flaque : la cloche, rien d'autre. Couchée au sol, la tête en bas ; `n` images où l'eau la fait à peine trembler : une onde longue, d'un pixel, sans quoi on ne la reconnaît plus.
