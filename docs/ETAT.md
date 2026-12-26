@@ -20,6 +20,7 @@ Sans spoiler : aucune solution, aucun sens caché ici.
 | Un lieu | `src/levels/<lieu>.ts`, cotes dans `<lieu>.room.ts`, peintre `tools/rooms/<lieu>.ts`, essai `tests/<lieu>.test.ts` |
 | Ombres vivantes | `src/puppets/<nom>.ts` |
 | Corps cuits | `tools/chars/`, cuisson `npx tsx tools/chars/build.ts [perso] [motif]` |
+| Journal des corrections | `docs/CHANGEMENTS.md`, images avant et après dans le PDF |
 | Sons | `src/audio/`, fabrication `tools/audio/` |
 | Programme Windows | `bureau/`, fabriqué par GitHub Actions |
 
@@ -34,10 +35,12 @@ Ordre des lieux : I puits, lavoir, seuil, dehors · II toits, cour, arche · III
 - Chapitre III : à refaire, trop confus, plus d'histoire et de vraies énigmes qui la font avancer.
 - Passage I : les maisons ne doivent pas disparaître. Passage II : garder le début, rien ne s'empile tout seul.
 - Signe discret d'un souvenir à jouer : onze idées données, son choix est attendu.
+- Ombres vivantes : elles s'étirent, se tordent et coulent d'une pose à l'autre ; d'abord le machiniste, puis toutes si le geste reste lisible.
+- PDF : un petit rapport par problème cité (ses mots, la cause, la correction, avant et après) ; « en cours » si pas réglé.
 - Ne jamais lui dévoiler la fin, les solutions ni le sens caché.
 
 ## En cours
-Une branche locale par équipe : lancement, passages, episode1, peur, monstre, punition, dortoir, lampes, gestes. Fusion ensuite, tout recuire, essais complets, puis nouveau .exe.
+Une branche locale par équipe : lancement, passages, episode1, peur, monstre, punition, dortoir, lampes, gestes, ombres. Fusion ensuite, tout recuire, essais complets, puis nouveau .exe.
 
 ## Fait depuis la version 1.0.0
-- Coulisses : la boule noire au mur, quand il ne reste que le chapeau (`src/puppets/humain.ts`).
+Voir `docs/CHANGEMENTS.md`.

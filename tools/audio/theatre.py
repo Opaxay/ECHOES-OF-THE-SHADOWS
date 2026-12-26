@@ -105,6 +105,14 @@ def planche(rng,k):
     for g,t in ((1.,.004),(.30,rng.uniform(.10,.17)),(.10,rng.uniform(.24,.31))):
         pose(x,E(prise(s,0,None,70,3000,v,None,.001,.12),.085*g),t); pose(x,E(bois(rng,f,.20,.0032,1.1,1.1),.085*g),t); pose(x,E(masse(rng,f*.62,.05,.35,.4),.050*g),t)
     pose(x,E(lp(souffle(rng,.30,110,1300,.004,.05,-2.2),1300),.060),.004); pose(x,grain(rng,.8,36*np.exp(-T(N(.8))/.18),(800,2600),(.002,.007),.014,.08),.03); return hp(lp(x,4600,1),50,2)
+@son('marteau',6,cible=-19,plafond=-4,fin=.12)
+def marteau(rng,k):
+    # la tête de fer sur le clou, la planche qui prend le coup, le mur derrière ; le clou s'enfonce, le son se ferme
+    x=vide(.62); e=[0,.35,.7,.1,.5,.85][k]; v=rng.uniform(.94,1.06)
+    pose(x,E(corps(rng,np.array([2140,3320,4790,6350])*v*(1-.12*e),[1,.7,.45,.22],np.array([.055,.045,.03,.02])*(1-.45*e),.2,.0004),.030*(1-.35*e)),.003)
+    pose(x,E(bois(rng,(196+34*e)*v,.075,.0011,.4,.9),.085),.003); pose(x,E(masse(rng,(104+18*e)*v,.030,.26,.5),.060),.003)
+    pose(x,E(prise(MW2+['wood_hit_08','wood_hit_09','wood_slam_04'][k%3]+'.ogg',0,None,90,3600,rng.uniform(.92,1.1),None,.001,.07),.060),.002)
+    pose(x,E(souffle(rng,.05,900,5200,.0006,.005,-1.),.020),.002); pose(x,grain(rng,.25,20*np.exp(-T(N(.25))/.05),(1200,3400),(.001,.004),.006,.03),.03); return piece(x,.13)
 @fond('applause_below',stereo=True,cible=-27,plafond=-13)
 def dessus(rng):
     # la salle applaudit encore, de l'autre côté du plancher : plus une seule main, un roulement dans le bois

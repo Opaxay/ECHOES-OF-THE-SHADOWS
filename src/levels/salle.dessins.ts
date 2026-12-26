@@ -52,17 +52,18 @@ export const SOULEVE: readonly Frame[] = [1, 2, 3].map(n => {
   } return { surface: s, ax: 0, ay: haut };
 });
 
-/** La roue du petit treuil, `a` en tours : jante, six rayons, la manivelle de cuivre sur l'un d'eux. */
+/** La roue du petit treuil, `a` en tours : jante, six rayons, la manivelle de cuivre sur l'un d'eux. Son moyeu est à ROUE px au-dessus de son point d'appui. */
+export const ROUE = 13;
 const CRANS = 72, roues: Frame[] = [];
 export function roueScene(a: number): Frame {
   const n = ((Math.round(a * CRANS) % CRANS) + CRANS) % CRANS, r = 11, L = r + 2, b = n / CRANS * Math.PI * 2; if (roues[n]) return roues[n]!;
   const w = L * 2 + 1, s = vide(w, w); for (let Y = 0; Y < w; Y++) for (let X = 0; X < w; X++) {
     const x = X - L, z = L - Y, q = Math.hypot(x, z), jour = (z - x * .5) / r, cote = Math.hypot(x - Math.cos(b) * (r - 1.6), z - Math.sin(b) * (r - 1.6));
     if (cote < 2) { met(s, X, Y, cote < 1 ? [255, 222, 150] : [196, 128, 70], .3, .3, z + L); continue; } if (q > r + .4) continue;
-    if (q > r - 2.4) met(s, X, Y, fois([150, 98, 68], (q > r - .6 ? .6 : 1) * (1 + jour * .25)), x / r * .6, z / r * .4, z + L); else if (q < 2.6) met(s, X, Y, [214, 148, 88], 0, .2, z + L);
+    if (q > r - 2.4) met(s, X, Y, fois([112, 68, 48], (q > r - .6 ? .55 : 1) * (1 + jour * .25)), x / r * .6, z / r * .4, z + L); else if (q < 2.6) met(s, X, Y, [168, 108, 66], 0, .2, z + L);
     else for (let k = 0; k < 6; k++) { const c = b + k * Math.PI / 3, l = x * Math.cos(c) + z * Math.sin(c), d = -x * Math.sin(c) + z * Math.cos(c); if (l > 0 && Math.abs(d) < .9) { met(s, X, Y, d > .1 ? [150, 100, 70] : [96, 60, 52], 0, 0, z + L); break; } }
   }
-  return roues[n] = { surface: s, ax: L, ay: L };
+  return roues[n] = { surface: s, ax: L, ay: L * 2 }; // posée par le bas, comme toutes les images : sa hauteur dit si elle est devant ou derrière quelqu'un
 }
 /** La corde qui court du treuil à la trappe, quand on tire dessus : trois images d'une corde qui tremble, et une quatrième, tendue à se rompre. À plat sur le plancher. */
 export const CORDE: readonly Frame[] = [1, -1, .5, 0].map(k => { const w = 7, h = 102, s = vide(w, h); for (let y = 0; y < h; y++) { const x = 3 + Math.round(k * 2 * Math.sin(y / h * Math.PI) * Math.cos(y / h * Math.PI * 3)); met(s, x, y, fois([206, 158, 104], y % 4 < 2 ? 1.1 : .8), 0, .9, 1); if (!k) met(s, x + 1, y, fois([206, 158, 104], y % 4 < 2 ? .7 : 1.2), 0, .9, 1); } return { surface: s, ax: 3, ay: 0 }; });

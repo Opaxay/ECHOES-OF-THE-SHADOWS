@@ -8,7 +8,7 @@ import { attache, setAnim } from '../puppets/index';
 import type { EchoScene, Level, Script, World } from './api';
 import { aPortee, Bloque } from './bloque';
 import { Conte } from './salle.conte';
-import { CLOISON, CORDE, ETOILE, FLAMMES, RIDEAU, roueScene, SOULEVE, TOMBE, TRAPPE_OUVERTE } from './salle.dessins';
+import { CLOISON, CORDE, ETOILE, FLAMMES, RIDEAU, ROUE, roueScene, SOULEVE, TOMBE, TRAPPE_OUVERTE } from './salle.dessins';
 import { dernierSoir, signe, type Regie } from './salle.echos';
 import { Salle } from './salle.gens';
 import { Loin, preparer } from './salle.loin';
@@ -281,7 +281,7 @@ export default function salle(): Level {
       if (f.salle !== 1) { conte.refaire({ ...(etape > E.perdu ? { pere: f.sl_pere ?? 128 } : {}), ...(etape > E.fenetre ? { fenetre: f.sl_fen ?? 262 } : {}), ...(etape > E.revient ? { enfant: f.sl_enf ?? 332 } : {}) }); elle = w.puppet('souffleuse', { kind: 'souffleuse', x: A, screenId: 'trou', anim: 'retient', facing: etape === E.perdu ? -1 : 1, scale: G.trou.h / 40 }); }
       if (etape === E.deux) for (const o of [conte.pere, conte.fenetre, conte.enfant]) if (o) o.sure = false;
       w.hotspots.push({ id: 'porte', x: PORTE.x, y: PORTE.y, r: 30, enabled: true }, { id: 'trappe', x: TROU.x, y: TROU.y, r: 48, enabled: false, hint: true }, { id: 'treuil', x: G.treuil.x, y: N + 10, r: 24, enabled: true }, { id: 'battants', x: TROU.x, y: TROU.y, r: 30, enabled: true });
-      volant = { frame: roueScene(tour), x: G.treuil.x, y: N + 7, z: G.treuil.z, mur: true }; corde = { frame: CORDE[0]!, x: G.treuil.x - 1, y: N + 6, z: 0, alpha: 0, mur: true }; joints = { frame: SOULEVE[0]!, x: G.trappe.x0, y: G.trappe.y0 - .5, z: 0, alpha: 0, mur: true }; petite = { frame: FLAMMES.grande[0]!, x: A, y: G.trou.y1 + .4, z: 0, alpha: 0 }; w.extraSprites.push(volant, corde, joints, petite);
+      volant = { frame: roueScene(tour), x: G.treuil.x, y: N + 7, z: G.treuil.z - ROUE, mur: true }; corde = { frame: CORDE[0]!, x: G.treuil.x - 1, y: N + 6, z: 0, alpha: 0, mur: true }; joints = { frame: SOULEVE[0]!, x: G.trappe.x0, y: G.trappe.y0 - .5, z: 0, alpha: 0, mur: true }; petite = { frame: FLAMMES.grande[0]!, x: A, y: G.trou.y1 + .4, z: 0, alpha: 0 }; w.extraSprites.push(volant, corde, joints, petite);
       rideau = { frame: RIDEAU, x: 0, y: N + 112, z: 150, alpha: 0 }; w.extraSprites.push(rideau); cloison(); if (etape > E.signe) ouvrirTrappe(true); if (f.salle === 1) { nuitVide(); chandelle.intensity = 0; if (cp === 'retour') veille = 1.2; else w.lantern.lit = false; } souvenirs();
       if (f.salle !== 1) preparer(); if (etape === 0) murmurer(); else gens.agitation = .4; if (etape === 0 && !f.sl_vu) w.run(arriver());
     },
