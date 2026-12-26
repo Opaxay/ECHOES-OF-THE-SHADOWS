@@ -70,7 +70,7 @@ export default function porte(): Level {
   }
   function accrocher(i: number, muet = false) {
     w.flags.porte_clou = i + 1; if (!muet) w.flags.porte_cran = 1; const b = w.player.bag, p = w.player.pos, tenu = (w as unknown as { hand?: { shown: Vec3 | null } }).hand?.shown; for (const id of ['grand_cerfvolant', 'bobine'] as const) { const k = b.indexOf(id); if (k >= 0) b[k] = null; }
-    const la = { x: P.crocs.x[i]!, y: P.crocs.y + 2, z: pied() }, de = muet ? la : { ...(tenu ?? { x: p.x, y: p.y + 1 }), z: 2 };
+    const la = { x: P.crocs.x[i]!, y: P.crocs.y + 2, z: pied() }, de = muet ? la : { ...(tenu ?? { x: p.x, y: p.y + 1 }), z: 16 }; // à bout de bras : plus bas, elle le repousserait
     const yaw = muet || tenu ? 0 : 4; cerf = w.addObject('grand_cerfvolant', { ...de }, yaw, 0, { pickable: false }); bobine = w.addObject('bobine', muet ? { ...P.bobine } : { x: p.x, y: p.y + 1, z: HISSE.main }, 2, 0, { pickable: false }); bobine.castsShadow = false; hisse = muet ? null : { t: 0, de: { x: p.x, y: p.y, z: HISSE.main + 4 }, toile: de, yaw, pose: false }; tendre(); prises();
     if (!muet) { touche = pose = t; son('rope', la, .7, 1.1); w.sketch('clou_fil'); w.checkpoint('pendu'); }
   }

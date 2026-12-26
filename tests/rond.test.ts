@@ -4,7 +4,7 @@ import type { AudioEngine, SfxOpts, Silence } from '../src/core/types';
 import { createInput } from '../src/input/input';
 import type { World } from '../src/levels/api';
 import rond, { AUBE, DORMEURS, ECLIPSE, ETOILES, NOIR } from '../src/levels/rond';
-import { DEPARTS, enTrain, occupe, PARTIR, PLACES, SALUT, suivre, VEILLE, VEILLEE } from '../src/levels/rond.gens';
+import { ARRIVEES, DEPARTS, enTrain, occupe, PARTIR, PLACES, SALUT, suivre, VEILLE, VEILLEE, VENIR } from '../src/levels/rond.gens';
 import { cielOuverture } from '../src/levels/rond.image';
 import { MATIN } from '../src/levels/rond.toile';
 import { createWorld } from '../src/world/index';
@@ -60,6 +60,15 @@ describe('le rond', () => {
       for (const [im, , pas] of q.suite) { expect(im).toBeLessThan(10); if (pas) expect(im).toBeGreaterThan(7); } expect(q.suite.reduce((a, [, , c = 0]) => a + c, 0)).toBeCloseTo(1); expect(suivre(q.suite, 0)).toEqual([q.suite[0]![0], 0]); expect(suivre(q.suite, duree(q.suite) + .01)).toBeNull();
     }
     expect(vus.size).toBe(PLACES.length); expect(debuts.size).toBe(PLACES.length); fins.sort((a, b) => a[1] - b[1]); expect(fins.at(-1)![0]).toBe('garcon'); expect(fins.at(-1)![1]).toBeLessThanOrEqual(PARTIR + 1e-6); expect(fins.at(-1)![1] - fins.at(-2)![1]).toBeGreaterThan(.7);
+  });
+  it('les arrivées : personne ne glisse, personne ne vient comme un autre, et tous sont accoudés avant que les visages sortent de l\'ombre', () => {
+    const duree = (s: readonly (readonly [number, number, number?])[]) => s.reduce((a, [, d]) => a + d, 0), vus = new Set<string>(), debuts = new Set<number>();
+    for (const p of PLACES) {
+      const q = ARRIVEES[p.id]!; vus.add(JSON.stringify(q.suite)); debuts.add(q.de); expect(q.de).toBeGreaterThan(0); expect(q.de + duree(q.suite)).toBeLessThan(VENIR);
+      // on n'avance que debout, face au bord ; une fois arrivé, on se penche sur place
+      for (const [im, , pas] of q.suite) if (pas) expect([2, 3, 4]).toContain(im); expect(q.suite[0]![2]).toBeGreaterThan(0); expect(q.suite.at(-1)![2] ?? 0).toBe(0); expect(q.suite.reduce((a, [, , c = 0]) => a + c, 0)).toBeCloseTo(1);
+    }
+    expect(vus.size).toBe(PLACES.length); expect(debuts.size).toBe(PLACES.length); expect(ETOILES.tous - ETOILES.venus).toBe(VENIR);
   });
   it('un geste pendant la veillée a sa réponse aussitôt, les étoiles ; puis quelqu\'un dont on voit le visage, si personne ne bougeait ; sans geste, rien', () => {
     const q = jouer('etoiles'), appuie = () => { q.input.inject('bell', true); q.pas(1 / 60); q.input.inject('bell', false); q.pas(1 / 60); t += 1 / 30; }; let t = 0; const vus = new Set<number>(), pas = (s: number) => { q.pas(s); t += s; };

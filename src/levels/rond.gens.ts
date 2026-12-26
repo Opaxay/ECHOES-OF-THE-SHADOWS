@@ -3,8 +3,8 @@ export interface Place {
   id: string;
   /** angle autour du rond (degrés, 0 à droite, 90 en bas) ; recul du coude derrière le bord, px (négatif : penché dedans) ; hauteur d'une tête, px ; roulis en plus (radians) */
   a: number; recul: number; px: number; rot?: number;
-  /** 0..1 : son tour d'arriver ; quand son visage sort de l'ombre. `fond` : jusqu'où on le verra (1 = autant qu'on verra jamais quelqu'un) */
-  vient: number; vu: number; fond: number;
+  /** 0..1 : quand son visage sort de l'ombre. `fond` : jusqu'où on le verra (1 = autant qu'on verra jamais quelqu'un) */
+  vu: number; fond: number;
   /** on voit son souffle dans le froid */ buee?: boolean;
   /** ce qu'il fait de temps en temps, quand personne ne fait rien d'autre */
   boucle?: boolean;
@@ -15,22 +15,22 @@ export const CASE = 96, IMAGES = 26, PIED = 1.05, SALUT = 14, DEPART = 16;
 export const sens = (q: { a: number; rot?: number }) => { const d = ((90 - q.a + 540) % 360) - 180; return -d * Math.PI / 180 * .92 + (q.rot ?? 0); };
 /** Du plus loin au plus près : l'ordre où on les peint. Quatre groupes, quelqu'un seul, et du vide entre eux. */
 export const PLACES: Place[] = [
-  { id: 'loin', a: 148, recul: 2, px: 19, vient: .8, vu: .9, fond: .6 },
-  { id: 'chignon', a: 131, recul: -4, px: 27, vient: 0, vu: .1, fond: 1, buee: true },
-  { id: 'barbu', a: 109, recul: -3, px: 30, vient: .36, vu: .25, fond: 1.05 },
-  { id: 'epaule', a: 88, recul: -2, px: 25, vient: .52, vu: .55, fond: .85 },
-  { id: 'garcon', a: 66, recul: -8, px: 25, vient: .44, vu: 0, fond: 1.05, buee: true },
-  { id: 'ronde', a: 18, recul: 3, px: 21, vient: .72, vu: .85, fond: .65 },
-  { id: 'maigre', a: 43, recul: 2, px: 23, vient: .5, vu: .75, fond: .8, buee: true },
-  { id: 'vieille', a: 30, recul: -6, px: 27, vient: .2, vu: .15, fond: 1.05 },
-  { id: 'nu', a: 1, recul: -2, px: 26, vient: .46, vu: .6, fond: .95, boucle: true },
-  { id: 'jeune', a: 222, recul: 0, px: 23, vient: .62, vu: .8, fond: .75 },
-  { id: 'profil', a: 203, recul: 1, px: 25, vient: .66, vu: .5, fond: .9 },
-  { id: 'ciel', a: 176, recul: -3, px: 25, vient: .4, vu: .4, fond: 1, buee: true },
-  { id: 'face3', a: 285, recul: 4, px: 19, vient: .88, vu: 1, fond: .5 },
-  { id: 'face2', a: 318, recul: 1, px: 20, vient: .76, vu: 1, fond: .45 },
-  { id: 'face1', a: 301, recul: -2, px: 24, vient: .58, vu: .9, fond: .6 },
-  { id: 'seul', a: 253, recul: 1, px: 21, vient: .28, vu: .95, fond: .7 },
+  { id: 'loin', a: 148, recul: 2, px: 19, vu: .9, fond: .6 },
+  { id: 'chignon', a: 131, recul: -4, px: 27, vu: .1, fond: 1, buee: true },
+  { id: 'barbu', a: 109, recul: -3, px: 30, vu: .25, fond: 1.05 },
+  { id: 'epaule', a: 88, recul: -2, px: 25, vu: .55, fond: .85 },
+  { id: 'garcon', a: 66, recul: -8, px: 25, vu: 0, fond: 1.05, buee: true },
+  { id: 'ronde', a: 18, recul: 3, px: 21, vu: .85, fond: .65 },
+  { id: 'maigre', a: 43, recul: 2, px: 23, vu: .75, fond: .8, buee: true },
+  { id: 'vieille', a: 30, recul: -6, px: 27, vu: .15, fond: 1.05 },
+  { id: 'nu', a: 1, recul: -2, px: 26, vu: .6, fond: .95, boucle: true },
+  { id: 'jeune', a: 222, recul: 0, px: 23, vu: .8, fond: .75 },
+  { id: 'profil', a: 203, recul: 1, px: 25, vu: .5, fond: .9 },
+  { id: 'ciel', a: 176, recul: -3, px: 25, vu: .4, fond: 1, buee: true },
+  { id: 'face3', a: 285, recul: 4, px: 19, vu: 1, fond: .5 },
+  { id: 'face2', a: 318, recul: 1, px: 20, vu: 1, fond: .45 },
+  { id: 'face1', a: 301, recul: -2, px: 24, vu: .9, fond: .6 },
+  { id: 'seul', a: 253, recul: 1, px: 21, vu: .95, fond: .7 },
 ];
 /** Image, durée (s), part du chemin faite pendant ce temps (rien : il est sur place). */
 export type Temps = readonly [number, number, number?];
@@ -70,8 +70,37 @@ export const DEPARTS: Record<string, Depart> = {
   // le petit dormait : il voit qu'il est seul, reste encore, et court
   garcon: { de: 9.6, vers: 1, suite: [[0, .5], [1, .5], [4, .5], [5, 1.9], [6, .16], [5, .7], [7, .18], ...pas(.24)] },
 };
-/** Combien de temps ils mettent tous, s. */
-export const PARTIR = 15;
+/** Combien de temps ils mettent tous à venir, puis à partir, s. */
+export const VENIR = 15, PARTIR = 15;
+/**
+ * VENIR, dans le noir : les mêmes images à l'envers. Il marche vers le bord, face à nous, s'arrête, pose sa cloche et s'accoude. `de` : secondes après `ETOILES.venus`, pour que sa tête passe la pierre à son heure ; `vers` : l'épaule du côté d'où il vient.
+ */
+const marche = (d: number, n = 3, chemin = 1, autre = 2): Temps[] => Array.from({ length: n }, (_, i) => [i % 2 ? autre : 3, d, chemin / n]);
+/** Avec une cloche au bout du bras : elle ne sort de derrière la pierre qu'au dernier moment, quand il la hisse. */
+const charge = (d: number): Temps[] => marche(d, 3, 1, 4);
+export const ARRIVEES: Record<string, Depart> = {
+  // la première : on ne l'attendait pas, elle non plus
+  chignon: { de: 0.8, vers: -1, suite: [...marche(.5, 2, .72), [2, .4], [3, .4, .28], [2, .3], [1, .35], [0, .35]] },
+  // de petits pas, et du mal à se pencher
+  vieille: { de: 3.05, vers: 1, suite: [...marche(.42, 5), [2, .3], [1, .55], [0, .55]] },
+  // à l'écart : il s'arrête avant le bord, hésite, puis vient
+  seul: { de: 4.45, vers: 1, suite: [...marche(.45, 2, .6), [2, .9], ...marche(.45, 2, .4), [1, .35], [0, .3]] },
+  barbu: { de: 5.05, vers: -1, suite: [...marche(.52), [2, .25], [1, .4], [0, .35]] },
+  ciel: { de: 5.75, vers: 1, suite: [...marche(.44), [4, .3], [2, .35], [1, .3], [0, .35]] },
+  // il arrive en courant, et s'endort
+  garcon: { de: 6.5, vers: 1, suite: [...marche(.2, 6), [2, .3], [4, .4], [1, .35], [0, .7]] },
+  nu: { de: 6.35, vers: 1, suite: [...charge(.42), [2, .4], [1, .3], [0, .4]] },
+  maigre: { de: 6.7, vers: 1, suite: [...marche(.4, 4), [2, .5], [1, .3], [0, .3]] },
+  epaule: { de: 7.2, vers: 1, suite: [...charge(.46), [2, .4]] },
+  face1: { de: 7.8, vers: 1, suite: [...charge(.42), [2, .3], [1, .3], [0, .25]] },
+  jeune: { de: 8.5, vers: -1, suite: [...marche(.3, 4), [2, .3], [1, .25], [0, .3]] },
+  // le vieux cherche où s'asseoir
+  profil: { de: 8.6, vers: 1, suite: [...charge(.5), [4, .4], [2, .35], [1, .4], [0, .45]] },
+  ronde: { de: 9.55, vers: 1, suite: [...charge(.42), [2, .35], [1, .25], [0, .35]] },
+  face2: { de: 10.15, vers: -1, suite: [...marche(.34, 4), [1, .35], [0, .3]] },
+  loin: { de: 10.5, vers: 1, suite: [...marche(.46, 3), [2, .4], [1, .3], [0, .25]] },
+  face3: { de: 11.3, vers: 1, suite: [...marche(.42), [2, .3], [1, .3], [0, .3]] },
+};
 /** L'heure de l'image (`Etat.t`) où la nuit s'ouvre. */
 export const VEILLE = 60;
 /**

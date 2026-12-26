@@ -58,16 +58,21 @@ export class Vivant {
     const d = this.def; if (this.refus > 0 && !this.geant) return ['refuse', REFUS - this.refus]; if (this.tour <= 0) return [this.dos, 0]; if (this.tour < 1) return [d.porte ? 'se_retourne_porte' : 'se_retourne', TOUR * this.tour];
     this.depuis += dt; if (d.assis) { if (this.assis >= 1) return this.repos('assis', dt); this.calme = 0; return ['s_assied', ASSIED * this.assis]; } if (d.geste && this.depuis < d.geste[1]) { this.calme = 0; return [d.geste[0], this.depuis]; } return this.repos(d.porte ? 'face_porte' : 'face', dt);
   }
-  /** ce que son corps jouait, et combien de temps il met encore à le quitter */ private jouait = { anim: '', cle: '' }; private lien = 0;
+  /** ce que son corps jouait, à quelle seconde, et combien de temps il met encore à le quitter */ private jouait = { anim: '', cle: '', t: 0 }; private lien = 0;
   /** depuis quand il ne fait plus rien, s */ private calme = 0;
   private repos(anim: string, dt: number): [string, number] { return [anim, (this.calme += dt) % PUPPET_ANIMS.marcheur[anim]!.duree]; }
   /** L'image de ce corps dans cette pose, avec sa chose là où la main ou le dos la tient. */
   private vue(anim: string, t: number): { f: Frame; d: Decoupe } {
     const f = pasDe(anim), n = Math.floor(t * f), cle = `${anim}|${n}|${this.cap}`, p = this.modele, c = this.def.chose;
     // il quittait une attente ou un geste : la pose où il était rejoint celle-ci, sans que la tête saute
-    if (anim !== this.jouait.anim) { this.lien = attend(this.jouait.anim) || this.jouait.anim === 'refuse' || this.jouait.anim === this.def.geste?.[0] ? RACCORD : 0; setAnim(p, anim, { fondu: this.lien, depuis: n / f }); updatePuppet(p, 0); this.jouait = { anim, cle: '' }; }
+    if (anim !== this.jouait.anim) {
+      this.lien = attend(this.jouait.anim) || this.jouait.anim === 'refuse' || this.jouait.anim === this.def.geste?.[0] ? RACCORD : 0;
+      // ses images déjà dessinées ne passent plus par la marionnette : on la remet où on le voit, sans élan, avant qu'elle en parte
+      if (this.lien) { Object.assign(p, { animTime: this.jouait.t, allure: 0 }); updatePuppet(p, 1 / f); updatePuppet(p, 1 / f); }
+      setAnim(p, anim, { fondu: this.lien, depuis: n / f }); updatePuppet(p, 0); this.jouait = { anim, cle: '', t: 0 };
+    }
     if (this.lien > 0) { if (cle === this.jouait.cle && this.d) return { f: this.sprite.frame, d: this.d }; this.lien -= 1 / f; Object.assign(p, { animTime: n / f, allure: 0 }); updatePuppet(p, 1 / f); }
-    this.jouait.cle = cle; const lie = this.lien > 0; let v = lie ? undefined : this.vues.get(cle); if (v) return v;
+    this.jouait.cle = cle; this.jouait.t = n / f; const lie = this.lien > 0; let v = lie ? undefined : this.vues.get(cle); if (v) return v;
     Object.assign(p, { anim, animTime: n / f, allure: 0 }); const q = lie ? p : { ...p }, d = lie ? saisir(p, 1) : decouper(p), a = tournure(q), at = attache(q, c === 'coussin' ? 'dos' : 'main'), large = c === 'coussin' ? Math.max(.2, Math.abs(Math.cos(a * Math.PI / 180))) : 1;
     const o = c === 'coussin' ? anim === 'assis' ? SOUS_LUI : anim === 's_assied' ? this.coussin(q, n / f) : { chose: c, u: at!.x - q.x, v: at!.z + 6, large, derriere: a <= 92 } : c && at ? { chose: c, u: at.x - q.x, v: at.z + 1 } : {};
     v = { f: corps(d, o), d }; if (lie) return v; if (this.vues.size > 200) this.vues.clear(); this.vues.set(cle, v); return v;
