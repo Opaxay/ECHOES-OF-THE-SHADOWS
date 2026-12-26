@@ -26,7 +26,7 @@ const ECART = 21, FER = souvenir(ECART * 2 + 2, 118, (x, z) => x % ECART < 2 || 
 
 export function refus(r: Regie): EchoScene {
   return {
-    id: 'refus', at: { x: G.chaise.x, y: G.chaise.y + 14 }, r: 60, sketches: [],
+    id: 'refus', at: { x: G.chaise.x, y: G.chaise.y + 14 }, r: 60, plume: { x: 912, y: MUR, z: 66 }, sketches: [],
     *play(w) {
       const son = (id: SfxId, x: number, gain = 1, rate = 1, takes?: number[]) => { w.audio.sfx(id, { x, y: MUR, gain, rate, takes }); }, qui = (id: string, q: Pick<Puppet, 'kind' | 'x' | 'anim' | 'facing'> & Partial<Puppet>) => w.puppet('refus_' + id, { screenId: 'chevet', alpha: 0, ...q });
       const fer: DrawSprite = { frame: FER, x: X.barreaux + ECART, y: MUR + 1, z: 0, alpha: 0 }, echelle: DrawSprite = { frame: ECHELLE, x: T.x, y: MUR + .5, z: 0, alpha: 0 }; w.extraSprites.push(echelle, fer);

@@ -91,7 +91,7 @@ const PORTE = { petit: 730, marche: 6, z: 48, planche: 768, maitre: 688, autre: 
  */
 export function encoche(r: Regie): EchoScene {
   return {
-    id: 'encoche', at: { x: 735, y: 226 }, r: 92, sketches: [],
+    id: 'encoche', at: { x: 735, y: 226 }, r: 92, plume: { x: 781, y: MUR, z: 80 }, sketches: [],
     *play(w) {
       const son = (id: SfxId, x: number, gain = 1, rate = 1) => { w.audio.sfx(id, { x, y: MUR, gain, rate }); }, qui = (id: string, q: Pick<Puppet, 'kind' | 'x' | 'anim' | 'facing'> & Partial<Puppet>) => w.puppet('encoche_' + id, { screenId: 'porte', alpha: 0, ...q });
       const lui = qui('petit', { kind: 'garcon', x: PORTE.petit, z: PORTE.marche, anim: 'tient_cloche', facing: -1, ...petit(2, 'mains'), scale: TAILLE }), maitre = qui('maitre', { kind: 'geant', x: PORTE.maitre, anim: 'debout', facing: 1, scale: TAILLE, forme: 1 }), autre = qui('autre', { kind: 'geant', x: PORTE.autre, anim: 'debout', facing: -1, scale: TAILLE, forme: 0 });
