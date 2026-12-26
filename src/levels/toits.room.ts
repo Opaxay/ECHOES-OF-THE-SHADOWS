@@ -40,7 +40,7 @@ export const PLAN = {
   tapis: { x0: 516, x1: 560, y0: 206, y1: 234 },
   /** la corde du passage */
   corde0: { y: 300, x0: 341, x1: 411, z0: 4, z1: 70 },
-  /** une potence, derrière elle : dessous de la poutre, et l'aplomb de ce qui y pend */
+  /** une potence, derrière elle : dessous du fer, et l'aplomb de ce qui y pend */
   potence: { x: 377, y: 285, z: 75 },
 } as const;
 const P = PLAN;
