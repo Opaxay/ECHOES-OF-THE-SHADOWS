@@ -14,8 +14,8 @@ import { Robot } from '../src/world/robot';
 function start(point = 'start', flags: Record<string, number> = {}, grace = 0) {
   const log: string[] = [], sons: { id: string; t: number }[] = [], saves: SaveData[] = [], gone: string[] = [], input = createInput(), audio = quietAudio(log), sfx = audio.sfx.bind(audio);
   audio.sfx = (id, o) => { sons.push({ id, t: w.time }); sfx(id, o); };
-  const w = createWorld({ audio, input, models: MODELS, onSave: d => { saves.push(structuredClone(d)); }, onGoto: (l, c) => { gone.push(`${l}:${c}`); } }), niveau = attelage(), fin = niveau.onSnuffed; let defaits = 0, pris = 0; niveau.onFaded = () => { defaits++; }; niveau.onSnuffed = q => { fin?.(q); pris++; };
-  w.enter(niveau, point, { bag: [], grace, flags: { ...flags }, journal: [], playSeconds: 0 }); const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); } }); r.wait(.4);
+  const w = createWorld({ audio, input, models: MODELS, onSave: d => { saves.push(structuredClone(d)); }, onGoto: (l, c) => { gone.push(`${l}:${c}`); }, neuf: () => attelage() }), defaits = () => sons.filter(s => s.id === 'sun_wake').length;
+  w.enter(attelage(), point, { bag: [], grace, flags: { ...flags }, journal: [], playSeconds: 0 }); const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); } }); r.wait(.4);
   const cran = () => w.flags.at_cran ?? 0, gardes = () => w.watchers.filter(v => v.id.startsWith('haleur'));
   /** Laisser passer ce que le coup a réveillé : un, on s'écarte ; deux, on passe sous celui du rail pendant que l'autre longe le bord ; un en travers, on passe quand il est de l'autre côté. Rend le temps resté caché sans rien faire. */
   const cache = () => {
@@ -35,7 +35,7 @@ function start(point = 'start', flags: Record<string, number> = {}, grace = 0) {
   const mener = () => { const l: number[] = []; let n = 0; while (cran() < CRANS && n++ < 12) { const vers = suivant(cran()); r.walkTo(queue(vers) + 300, 270, { near: 4 }); r.ring(); r.until(() => cran() === vers, 9); expect(cran()).toBe(vers); l.push(cache()); } return l; };
   const lever = (n = 2, s = .8) => { for (let i = 0; i < n; i++) { r.press('raise', true); r.wait(s); r.press('raise', false); r.wait(.5); } }, voiler = (s = 1.1) => { r.press('veil', true); r.wait(s); r.press('veil', false); r.wait(.1); };
   const rendre = () => { for (let i = 0; i < 3; i++) { r.use('cloche'); r.wait(1.2); } r.walkTo(CHEVET.x + 4, CHEVET.y, { near: 3 }); }, toc = (n = 3, f = 24) => { r.use('bois'); for (let i = 1; i < n; i++) { r.step(f - 2); r.tap('use'); } r.wait(.9); };
-  return { w, r, sons, saves, gone, input, cran, gardes, cache, suivre, sortir, mener, lever, voiler, rendre, toc, defaits: () => defaits, pris: () => pris };
+  return { w, r, sons, saves, gone, input, cran, gardes, cache, suivre, sortir, mener, lever, voiler, rendre, toc, defaits, pris: () => w.reprise.salle!.morts - defaits() };
 }
 const FIN = { at_cran: CRANS, at_aig: 1, at_vu: 1, at_ou: 600 };
 
@@ -125,10 +125,10 @@ describe('le Grand Éteignoir', { timeout: 180_000 }, () => {
     for (const c of ARRETS.filter(a => a !== BUTE)) { const j = start('masse', { at_cran: c, at_vu: 1, at_aig: c > BUTE ? 1 : 0 }); j.r.ring(); for (let k = c + 1; k <= suivant(c); k++) { j.r.wait(.9); j.r.walkTo(masse(k).x - 10, 290, { near: 6 }); j.r.wait(.3); } j.r.until(() => j.w.flags.at_cran === suivant(c), 9); j.r.walkTo(masse(suivant(c)).x - 10, 300, { near: 6 }); expect(j.suivre(), 'suivre ' + c).toBe(true); expect(j.w.player.pos.x, 'suivre ' + c).toBeGreaterThan(queue(suivant(c)) - 30); expect(j.defaits() + j.pris(), 'suivre ' + c).toBe(0); }
   });
   it('sonner trop tôt, au bout de l’ombre, n’enferme personne au soleil', () => {
-    const { w, r, defaits, cran } = start('start'); for (let i = 0; i < 3; i++) { r.ring(); r.wait(2.4); } expect(cran()).toBeGreaterThan(1); r.wait(14); expect(w.shade(w.player.pos)).toBeGreaterThan(.95); expect(w.player.frozen).toBe(false); expect(defaits()).toBeLessThan(3);
+    const { w, r, defaits, cran } = start('start'); let loin = 0; for (let i = 0; i < 3; i++) { r.ring(); r.until(() => { loin = Math.max(loin, cran()); return false; }, 2.4); } expect(loin).toBeGreaterThan(0); r.wait(14); expect(w.shade(w.player.pos)).toBeGreaterThan(.95); expect(w.player.frozen).toBe(false); expect(defaits()).toBeLessThan(3);
   });
-  it('pris, on se relève à l’ombre et rien n’est perdu', () => {
-    for (const [id, x] of [['masse', masse(1).x], ['file', queue(1) + 300]] as const) { const j = start(id, { at_cran: 1, at_vu: 1, at_ou: 300 }); j.r.walkTo(x, 268, { near: 4 }); j.r.ring(); expect(j.r.until(() => j.pris() > 0, 30), id).toBe(true); j.r.wait(5); expect(j.w.player.frozen).toBe(false); expect(j.w.shade(j.w.player.pos), id).toBeGreaterThan(.95); expect(j.cran()).toBe(3); expect(j.gardes().length).toBe(0); }
+  it('pris, on se relève à l’ombre, tout étant comme en entrant', () => {
+    for (const [id, x] of [['masse', masse(1).x], ['file', queue(1) + 300]] as const) { const j = start(id, { at_cran: 1, at_vu: 1, at_ou: 300 }); j.r.walkTo(x, 268, { near: 4 }); j.r.ring(); expect(j.r.until(() => j.pris() > 0, 30), id).toBe(true); j.r.wait(5); expect(j.w.player.frozen).toBe(false); expect(j.w.shade(j.w.player.pos), id).toBeGreaterThan(.95); expect(j.cran()).toBe(1); expect(j.gardes().length).toBe(0); }
   });
   it('ce que personne ne demande', () => {
     const j = start('tete', FIN), { w, r } = j; j.rendre(); expect(w.flags.at_roule).toBe(3); expect(Math.abs(w.player.pos.x - CLOCHE.a.x)).toBeLessThan(40); r.ring(); r.wait(2.4); j.toc(); j.lever(); j.voiler(); expect(w.flags.vieil_eteigneur).toBe(1); expect(w.grace).toBeCloseTo(.35); expect(r.until(() => !w.player.frozen, 20)).toBe(true); expect(j.gardes().length).toBe(0); expect(w.checkpointId).toBe('tete'); expect(j.sortir()).toBe(true); expect(w.grace).toBeCloseTo(.35);

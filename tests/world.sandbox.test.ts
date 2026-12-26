@@ -9,7 +9,7 @@ import { quietAudio } from '../src/world/quiet';
 import { Robot } from '../src/world/robot';
 
 function start(checkpoint = 'start', keep?: Progress) {
-  const saves: SaveData[] = [], gone: string[] = [], log: string[] = [], input = createInput(), world = createWorld({ audio: quietAudio(log), input, models: MODELS, onSave: d => { saves.push(d); }, onGoto: l => { gone.push(l); } });
+  const saves: SaveData[] = [], gone: string[] = [], log: string[] = [], input = createInput(), world = createWorld({ audio: quietAudio(log), input, models: MODELS, onSave: d => { saves.push(d); }, onGoto: l => { gone.push(l); }, neuf: () => sandbox('puits') });
   world.enter(sandbox('puits'), checkpoint, keep); const robot = new Robot({ world, input, step: () => { input.update(); world.step(); } }); robot.wait(1.2); return { world, robot, saves, gone, log };
 }
 describe('bac à sable', { timeout: 30_000 }, () => {

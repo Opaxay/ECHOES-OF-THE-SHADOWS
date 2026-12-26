@@ -73,7 +73,7 @@ export default function attelage(): Level {
     const lache = veille === 'non' && w.player.pos.x < queue(avant) - 20 && vers - avant === 1; if (lache) reveil(ou, avant, false);
     // sinon, c'est pendant la dernière tirée qu'on ôte sa sangle : rien à attendre une fois l'ombre posée. Le plus grand pas, lui, se regarde
     let parti = lache; if (!parti && veille === 'non' && vers !== avant && vers !== CRANS) { yield () => m.index >= vers - 1; if (veille === 'non') { reveil(sonne, avant, false, vers); parti = true; } }
-    if (!w.flags.at_vu) { w.flags.at_vu = 1; const p = w.player.pos; if (p.x < m.at.x + 240 && p.y < BANDE.y1) { w.camera.focus = { x: p.x + 172, y: BANDE.vue + 135 }; yield 2.4; w.camera.focus = null; } }
+    if (!w.flags.at_vu) { w.flags.at_vu = 1; const p = w.player.pos; if (!w.revenu && p.x < m.at.x + 240 && p.y < BANDE.y1) { w.camera.focus = { x: p.x + 172, y: BANDE.vue + 135 }; yield 2.4; w.camera.focus = null; } }
     yield () => !m.moving; const grand = bout() && avant < CRANS; if (grand) { yield 1.1; if (veille === 'non') lever(); }
     const la = sonne; sonne = null; if (veille === 'non' && !parti) reveil(la, avant, neuf); if (grand && !occupe) yield* suivreFoule();
   }
@@ -199,7 +199,7 @@ export default function attelage(): Level {
       vides.forEach((s, i) => { const h = file.hommes[i]!, a = file.attache(i); s.x = a.x - 14; s.alpha = file.libre(h) ? 1 : 0; }); regarder(dt); veiller(dt); montrer(dt); contourner(dt); cloche.update(dt);
       // en haut pour la première fois : personne ne tire. Une écaille tombe du sommet, le bronze tinte à peine, et mille chaînes se tendent
       if (!w.flags.at_vu && q.y < 340 && !p.frozen && (eclat -= dt) <= 0) { eclat = 15; w.run((function* (): Script { const x = m.at.x + 34; yield* pendant(.75, k => { w.burst('ash', { x: x + 34 * k, y: 208, z: 190 - 172 * k * k }, 1); }); son('touch', { x, y: 206 }, .9, 1.5); son('watcher_toll', { x, y: 206 }, .5, 1.7); w.ping({ x, y: 208, z: 18 }, .5); if (m.moving) return; yield .15; file.tous('force', .3); son('chaines_tendues', { x: x + 90, y: 206 }, .5, .94); yield* pendant(1.1, k => { sursaut = Math.sin(Math.PI * k) * .9; }); })()); }
-      if (zone === 'start' && q.y < 300 && !p.frozen) { reprise('masse'); if (!w.flags.at_vu) w.run(grandeur()); } if (zone === 'masse' && q.x > queue(m.index) + 26 && w.shade(q) > .95 && !p.frozen) reprise('file');
+      if (zone === 'start' && q.y < 300 && !p.frozen) { reprise('masse'); if (!w.flags.at_vu && !w.revenu) w.run(grandeur()); } if (zone === 'masse' && q.x > queue(m.index) + 26 && w.shade(q) > .95 && !p.frozen) reprise('file');
       // sa longe est en travers : on marche dessus, il le sent
       const c = Math.sign(q.x - LONGE.reduce((a, b) => (Math.abs(b.y - q.y) < Math.abs(a.y - q.y) ? b : a)).x); if (c && cote && c !== cote && t - longe > 2.4) { longe = t; son('rope', { x: q.x, y: q.y }, .8, .9); if (w.flags.vieil_eteigneur !== 1) w.run((function* (): Script { yield* pendant(.5, k => { corps.x = VIEUX.x - Math.round(1.4 * Math.sin(Math.PI * k)); }); corps.x = VIEUX.x; })()); } if (c) cote = c;
       if ((souffle -= dt) <= 0) { souffle = 11 + 7 * Math.random(); if (q.x > queue(m.index) && veille === 'non' && !p.frozen) son('breath_giant', { x: q.x + (Math.random() - .5) * 200, y: 206 }, .5, .9); }

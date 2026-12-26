@@ -23,7 +23,7 @@ const LAMPES: readonly { n: number; ou?: Vec2; couchee?: boolean }[] = [
 const CHEMIN: Vec2[] = [{ x: 18, y: LIGNE }, { x: P.lutrin.x, y: LIGNE }, place(N), { x: 18, y: LIGNE }], AU_BOUT = 2;
 /** Rentré jusque-là, plus personne ne peut le rejoindre depuis l'autre bord : si on y est resté, il s'arrête `arret` s et revient sur ses pas. Tout le tour, c'était 45 s à ne rien faire. */
 const DEMI = { x: 500, arret: .9 }, aller = (x: number) => x - CHEMIN[0]!.x;
-/** Au bord du vide, à l'ouest : là où on l'attend. Passée `x`, elle est perdue pour cette fois ; qui l'attend depuis `s` la voit reprendre du début, et qui tombe aussi. */
+/** Au bord du vide, à l'ouest : là où on l'attend. Passée `x`, elle est perdue pour cette fois ; qui l'attend depuis `s` la voit reprendre du début. */
 const ATTENTE = { x1: 126, y1: A + 30, x: 250, s: 1 };
 /** Toucher la lampe de quelqu'un : s pendant lesquelles on peut encore la lui prendre. */
 const OFFERTE_S = 3;
@@ -37,7 +37,7 @@ type Etat = 'couche' | 'remue' | 'leve' | 'regarde' | 'tend' | 'souleve' | 'reco
 export default function grenier(): Level {
   let w!: World, vague!: Vague, ronde: Ronde | null = null, t = 0, attente = 0;
   let page = 0, lueur: DrawSprite | null = null, vue = false, passee = false;
-  let petit: Petit | null = null, suivie: RondeDef, penche = false, bord = 0, plonge = false, leve = false;
+  let petit: Petit | null = null, suivie: RondeDef, penche = false, bord = 0, leve = false;
   /** la lampe de quelqu'un, qu'on vient de toucher ; celle qu'on vient de poser */
   let offerte: { n: number; s: number } | null = null, posee: { uid: number; s: number } | null = null; const prise = new Map<number, boolean>();
   let lui!: Puppet, etat: Etat = 'couche', depuis = 0, trace: DrawSprite[] = [], porte = false;
@@ -103,9 +103,9 @@ export default function grenier(): Level {
     if (volte > 0) { if ((volte -= dt) <= 0) { volte = 0; r.halted = false; r.seek(aller(r.at.x)); } }
     else if (p.pos.x > P.bande.x1 && r.travelled > r.length - aller(DEMI.x) && r.travelled < r.length) { volte = DEMI.arret; r.halted = true; }
   }
-  /** De ce côté-ci, tomber ou l'attendre au bord la fait reprendre du début : tout le tour, c'était 45 s à ne rien faire. */
+  /** De ce côté-ci, l'attendre au bord la fait reprendre du début : tout le tour, c'était 45 s à ne rien faire. */
   function rappeler(dt: number) {
-    const r = ronde, p = w.player; if (!r || p.z > 0 || p.pos.x > P.bande.x1) return; const tombe = !p.visible; if (tombe && !plonge) w.run((function* (): Script { yield .5; r.restart(); })()); plonge = tombe;
+    const r = ronde, p = w.player; if (!r || p.z > 0 || p.pos.x > P.bande.x1) return;
     const perdue = r.dir.x > 0 ? r.at.x > ATTENTE.x : r.at.x > 60; bord = p.pos.x < ATTENTE.x1 && p.pos.y < ATTENTE.y1 && perdue && r.power > .9 ? bord + dt : 0; if (bord > ATTENTE.s) { bord = 0; r.restart(); }
   }
   /** La main dans la flamme : tous ceux qui sont debout se tournent. */
@@ -187,8 +187,8 @@ export default function grenier(): Level {
     init(monde: World, point: string) {
       w = monde; const loin = ['rangs', 'est', 'haut'].includes(point); disposer(loin); passee = loin; w.hotspots.push({ id: 'mains', x: LUI, y: A + 10, r: 20, enabled: false, hint: true });
       w.hotspots.push({ id: 'flamme', x: 0, y: 0, r: 20, enabled: false }); vague = new Vague(w, eveil, x => { if (Math.abs(w.player.pos.x - x) < 300) son('belief_break', { x, y: A }, .5); });
-      if (point === 'start') { const o = w.objects.find(q => Math.abs(q.pos.x - 606) < 1)!; o.visible = false; petit = new Petit(w, x => x < P.bande.x0 || x > P.bande.x1 || vague.files().some(f => x >= f.x0 && x < f.x1), (de, z) => { w.run(lacher(o, de, z)); }); } lui = w.puppet('porteur', { kind: 'porteur', x: LUI, screenId: 'mezza', anim: 'couche', eyes: .8, alpha: 0 }); w.audio.music('grenier', 3); w.player.facing = 'e';
-      if (point === 'haut') { w.setPlatform('mezza', true, SOL_HAUT, HAUT); w.player.z = HAUT; w.unload(true); w.run(partirDeHaut()); } else if (point !== 'start') { partir(); if (point === 'est') ronde!.seek(aller(DEMI.x)); }
+      if (point === 'start' && !w.revenu) { const o = w.objects.find(q => Math.abs(q.pos.x - 606) < 1)!; o.visible = false; petit = new Petit(w, x => x < P.bande.x0 || x > P.bande.x1 || vague.files().some(f => x >= f.x0 && x < f.x1), (de, z) => { w.run(lacher(o, de, z)); }); } lui = w.puppet('porteur', { kind: 'porteur', x: LUI, screenId: 'mezza', anim: 'couche', eyes: .8, alpha: 0 }); w.audio.music('grenier', 3); w.player.facing = 'e';
+      if (point === 'haut') { w.setPlatform('mezza', true, SOL_HAUT, HAUT); w.player.z = HAUT; w.unload(true); w.run(partirDeHaut()); } else if (point !== 'start' || w.revenu) { partir(); if (point === 'est') ronde!.seek(aller(DEMI.x)); }
     },
     update(_w: World, dt: number) {
       t += dt; const p = w.player; if (!ronde && (p.pos.x > 74 || (attente += dt) > 7)) partir();
