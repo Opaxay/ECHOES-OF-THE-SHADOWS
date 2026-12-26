@@ -7,6 +7,8 @@ import type { DrawSprite, SfxId, Vec2 } from '../core/types';
 import type { Script, Watcher, World } from './api';
 import { CAPE, type Cape } from './cape';
 import { HEURE, type Dormeurs } from './dortoir.dormeurs';
+import { atteint } from './geants';
+import { chemin, CORPS } from './voie';
 import { MUET, VEST } from './dortoir.room';
 import type { Pieces } from './dortoir.dessins';
 
@@ -14,7 +16,7 @@ import type { Pieces } from './dortoir.dessins';
  * tot : avant ce silence, un coup est de trop. seul : le silence après lequel ils se redressent d'eux-mêmes, un toutes les `encore` s. nombre : redressés, il en faut tant pour que l'un vienne, `delai` s plus tard, puis au mieux toutes les `repos` s.
  * Entre `tot` et `seul`, on a le droit de se tromper d'un quart, dans les deux sens.
  */
-const K = { tot: 3.6, seul: 8, encore: 2.2, nombre: 3, delai: 1.2, repos: 6, allure: 46, cherche: 2.6, dernier: 1.8, reprise: 1 };
+const K = { tot: 3.6, seul: 8, encore: 2.2, nombre: 3, delai: 1.2, repos: 6, allure: 46, cherche: 2.6, dernier: 1.8 };
 const loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y), PAS = 1 / 60;
 
 export class Vestiaire {
@@ -26,8 +28,6 @@ export class Vestiaire {
     w.watchers.push(this.sonneur); geants.ajouter(...VEST.places.map(q => ({ id: q.id, x: q.x, y: q.y, cap: q.cote < 0 ? 0 : Math.PI }))); geants.guet = true; this.dernier = K.dernier; heure.depuis = HEURE.rythme - K.dernier;
   }
   partir() { for (const f of this.stops) f(); this.stops = []; this.quete = null; const i = this.w.watchers.indexOf(this.sonneur); if (i >= 0) this.w.watchers.splice(i, 1); if (this.s) this.w.extraSprites = this.w.extraSprites.filter(q => q !== this.s); this.s = null; }
-  /** Repris : tout le monde est à sa place, et lui dort toujours. */
-  reprendre() { for (const f of this.stops) f(); this.stops = []; this.quete = null; this.geants.recoucher(); this.heure.depuis = K.reprise; this.heure.couvert = this.dernier = this.elan = 0; this.delai = K.delai; this.pose('sonneur_dort'); }
   get calme() { return this.geants.calme && !this.quete; }
   private pose(anim: string) { if (this.sonneur.anim !== anim) { this.sonneur.anim = anim; this.sonneur.animTime = 0; } }
   private son(id: SfxId, at: Vec2, gain: number, rate = 1) { this.w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); }
@@ -70,19 +70,21 @@ export class Vestiaire {
     while (!rendormi() && t < K.cherche) {
       if (!this.o.libre()) { yield 0; continue; }
       const bruit = !p.veiled && Math.hypot(p.vel.x, p.vel.y) > CAPE.bouge, d = loin(v.pos, p.pos); if (bruit) { vers = { ...p.pos }; t = 0; }
-      if (d < CAPE.pres && cape.tient) { const g = cape.examiner(v); let n = g.next(); for (; !n.done && !rendormi(); n = g.next()) yield n.value; if (n.done && n.value) { this.quete = null; this.o.pris(v); return; } g.return(false); break; }
-      if (d <= CAPE.bras + 4) { this.quete = null; this.o.pris(v); return; }
+      if (d < CAPE.pres && cape.tient && atteint(w, v)) { const g = cape.examiner(v); let n = g.next(); for (; !n.done && !rendormi(); n = g.next()) yield n.value; if (n.done && n.value) { this.quete = null; this.o.pris(v); return; } g.return(false); break; }
+      if (d <= CAPE.bras + 4 && atteint(w, v)) { this.quete = null; this.o.pris(v); return; }
       const e = loin(v.pos, vers); if (e < 5) { if (v.anim !== 'search') { v.anim = 'search'; v.animTime = 0; } t += PAS; yield 0; continue; }
-      const k = Math.min(1, K.allure * PAS / e); v.anim = 'walk'; v.cap = Math.atan2(vers.y - v.pos.y, vers.x - v.pos.x); v.facing = Math.cos(v.cap) < 0 ? -1 : 1; v.pos = { x: v.pos.x + (vers.x - v.pos.x) * k, y: v.pos.y + (vers.y - v.pos.y) * k }; if ((pas += PAS) > .44) { pas = 0; this.son('watcher_step', v.pos, .8); } yield 0;
+      this.pas(v, vers); if ((pas += PAS) > .44) { pas = 0; this.son('watcher_step', v.pos, .8); } yield 0;
     }
     yield* this.rentrer(v); this.quete = null;
   }
+  /** Un pas de temps vers ce point, en contournant ce qui bloque : il n'entre ni dans un banc ni dans un mur. */
+  private pas(v: Watcher, but: Vec2) { const q = chemin(this.w, v.pos, but, CORPS.heros)?.[0] ?? v.pos, d = loin(v.pos, q); if (d < .01) return; const k = Math.min(1, K.allure * PAS / d); v.anim = 'walk'; v.cap = Math.atan2(q.y - v.pos.y, q.x - v.pos.x); v.facing = Math.cos(v.cap) < 0 ? -1 : 1; v.pos = { x: v.pos.x + (q.x - v.pos.x) * k, y: v.pos.y + (q.y - v.pos.y) * k }; }
   /** Il regagne sa place, tête basse, et n'entend plus rien : ce qui est donné ne se reprend pas. */
   *rentrer(v: Watcher): Script {
     const chez = v.path[0]!; let pas = 0; v.state = 'script';
     for (;;) {
-      if (v.anim === 'salue') { yield 0; continue; } const d = loin(v.pos, chez); if (d < 2) break;
-      const k = Math.min(1, K.allure * PAS / d); v.anim = 'walk'; v.cap = Math.atan2(chez.y - v.pos.y, chez.x - v.pos.x); v.facing = Math.cos(v.cap) < 0 ? -1 : 1; v.pos = { x: v.pos.x + (chez.x - v.pos.x) * k, y: v.pos.y + (chez.y - v.pos.y) * k }; if ((pas += PAS) > .5) { pas = 0; this.son('watcher_step', v.pos, .4); } yield 0;
+      if (v.anim === 'salue') { yield 0; continue; } if (loin(v.pos, chez) < 2) break;
+      this.pas(v, chez); if ((pas += PAS) > .5) { pas = 0; this.son('watcher_step', v.pos, .4); } yield 0;
     }
     v.pos = { ...chez }; v.anim = 'dort_debout'; v.animTime = 0; v.state = 'dort';
   }

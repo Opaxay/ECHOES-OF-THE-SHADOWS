@@ -5,10 +5,11 @@
  */
 import type { Vec2 } from '../core/types';
 import type { Watcher, World } from './api';
+import { atteint } from './geants';
 
 /**
  * portee : d'où un pas s'entend, px. Le tapage est du temps passé à faire du bruit (s, au pas de marche) : il fait remuer, éveille, puis donne l'alarme ; il s'oublie de `oubli` par seconde.
- * bras : un géant réveillé attrape ce qui fait du bruit à moins de cette part de la portée. `appel` : une fois debout il tend l'oreille, même un pas glissé le guide, toutes les tant de secondes. `relais` : ceux qui se passent le mot le font un par un, et jamais juste après qu'un pas en a éveillé un.
+ * bras : un géant réveillé attrape ce qui fait du bruit à moins de cette part de la portée, si aucun mur ne les sépare. `appel` : une fois debout il tend l'oreille, même un pas glissé le guide, toutes les tant de secondes. `relais` : ceux qui se passent le mot le font un par un, et jamais juste après qu'un pas en a éveillé un.
  */
 const K = { portee: 104, remue: .1, eveil: .6, encore: .45, alarme: 1.7, oubli: .22, bras: .6, loin: 330, debout: 4, eveille: 380, appel: .7, relais: .5 };
 /**
@@ -110,7 +111,7 @@ export class Dormeurs {
     if (!force || !leves.length) return null; if ((this.appel -= dt) < 0) { this.appel = K.appel; w.noise(at, 60); }
     // on ne se cache plus : devant, assez loin pour avoir le temps de se lever, ils se passent le mot un par un
     if (this.tapage > K.alarme && libres > 0 && this.relais < 0) { const l = this.endormis(at, K.loin).filter(devant), q = l.find(o => loin(o.pos, at) > K.portee) ?? l[0]; if (q) { this.relais = K.relais; this.eveiller(q, at); } }
-    return leves.find(q => q.state !== 'dort' && loin(q.pos, at) < K.portee * K.bras * force) ?? null;
+    return leves.find(q => q.state !== 'dort' && loin(q.pos, at) < K.portee * K.bras * force && this.relie(q.pos, at) && atteint(w, q)) ?? null;
   }
   /** Le coeur sonne quand le geste passe l'instant du glas : trop tôt après un autre, on le lui fait franchir sans bruit. Le réveil, lui, ne change pas. */
   private taire(dt: number) {

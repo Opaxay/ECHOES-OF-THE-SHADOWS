@@ -19,7 +19,7 @@ import { TRACKS } from './tracks';
 
 const RATE = 44100;
 /** ordre d'arrivée : ce que la main déclenche d'abord, le reste ensuite, les fonds avec leur lieu */
-const FIRST = ['ui_', 'title_hit', 'step_stone', 'cape', 'lantern_', 'bell', 'item_', 'drip', 'step_', 'belief_', 'shadow_', 'echo_', 'choice', 'bag', 'journal_', 'crow', 'watcher_', 'fire', 'dog_', 'splash', 'battant'];
+const FIRST = ['ui_', 'title_hit', 'step_stone', 'cape', 'lantern_', 'bell', 'item_', 'drip', 'step_', 'belief_', 'shadow_', 'echo_', 'choice', 'bag', 'journal_', 'crow', 'watcher_', 'capture_', 'fire', 'dog_', 'splash', 'battant'];
 const LATER = /^(danger_|crowd|water|hum|great_bell)/, LOCAL = new Set(Object.keys(PLACES).flatMap(p => localFiles(p as PlaceId)));
 
 export interface Studio extends AudioEngine { /** octets de musique décodée */ readonly weight: number; readonly graph: Graph | null; readonly voices: Voices | null; readonly loader: Loader; readonly chasing: boolean; readonly air: Air | null }
@@ -69,7 +69,7 @@ export function createAudio(ctx?: BaseAudioContext): Studio {
     tension(v, from) { want.tension = clamp(v, 0, 1); if (danger) danger.from = from ?? null; },
     hush(s, back = 1.5) { safe(() => hush(s, Math.max(0, back))); },
     echo(v) { want.echo = clamp(v, 0, 1); if (voices) voices.echo = want.echo; safe(() => g?.setEcho(want.echo)); },
-    sfx(id: SfxId, o?: SfxOpts) { if (g && (g.ctx.state === 'running' || !(g.ctx instanceof AudioContext))) safe(() => { if (id === 'lantern_snuff' && voices!.taken(o)) { danger!.still(); air!.gasp(); if (want.hush) hush(null, 0); } voices!.play(id, o); air!.answer(id, o); }); },
+    sfx(id: SfxId, o?: SfxOpts) { if (g && (g.ctx.state === 'running' || !(g.ctx instanceof AudioContext))) safe(() => { if (id === 'capture_ecrase' || (id === 'lantern_snuff' && voices!.taken(o))) { danger!.still(); air!.gasp(); if (want.hush) hush(null, 0); } voices!.play(id, o); air!.answer(id, o); }); },
     loop(key, id, o) {
       // la note tenue sonne d'elle-même partout : cet appel la baisse, la pose ou la coupe, null la rend
       if (id === 'note') { want.note = o; held?.ask(o); return; }

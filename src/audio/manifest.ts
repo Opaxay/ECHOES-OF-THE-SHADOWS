@@ -38,6 +38,7 @@ export const TAKES: Record<string, number> = {
   bronze_slide: 1,
   canal_sec: 1,
   cape: 8,
+  capture_ecrase: 1,
   cave: 1,
   chain: 2,
   chaines_tendues: 3,

@@ -124,10 +124,12 @@ export class Voices {
       if (hit - this.quaked > .9) g.quake(mix.quake * far * Math.min(1, level), hit); this.quaked = hit;
     }
     // l'avant-plan : le décor s'incline le temps qu'il parle, la musique un peu. Assez doucement pour qu'on ne l'entende pas reculer
-    if (mix.rank === 2 && level * (spot?.gain ?? 1) > .1) { const hold = Math.min(3, voice.end - at); this.leadEnd = Math.max(this.leadEnd, at + hold); if (!mix.duck && id !== 'lantern_snuff') { g.duck(g.decor, db(-4.5), hold, 3, at - now, .2); g.duck([g.music.duck], db(-2.5), hold, 3, at - now, .2); } }
+    if (mix.rank === 2 && level * (spot?.gain ?? 1) > .1) { const hold = Math.min(3, voice.end - at); this.leadEnd = Math.max(this.leadEnd, at + hold); if (!mix.duck && id !== 'lantern_snuff' && id !== 'capture_ecrase') { g.duck(g.decor, db(-4.5), hold, 3, at - now, .2); g.duck([g.music.duck], db(-2.5), hold, 3, at - now, .2); } }
     if (mix.duck) g.duck([g.music.duck, ...g.decor], db(mix.duck.db), mix.duck.hold, mix.duck.back, at - now);
     // l'exécution de la lanterne : le choc, sec, puis deux secondes sans rien. Les effets se rouvrent un peu avant la cloche lointaine qui rend le monde ; l'air du lieu, lui, revient lentement (Air.gasp)
     if (id === 'lantern_snuff' && bus === 'devant') { g.duck([g.music.duck, g.beds.duck], 0, 1.7, 3, at - now); g.duck([g.world.duck], 0, 1.4, .2, at - now + .56); }
+    // la capture : le vide se fait dès l'appel, le choc tombe dedans, et rien ne revient avant la même cloche lointaine
+    if (id === 'capture_ecrase') { const vide = at - now; g.duck([g.music.duck, g.beds.duck], 0, vide + 1.7, 3); g.duck([g.world.duck], 0, vide + 1.96, .2); }
   }
   private cut(v: Voice) { glide(v.out.gain, 0, .04, this.g.now); try { v.src.stop(this.g.now + .1); } catch { /* déjà finie */ } this.live.splice(this.live.indexOf(v), 1); }
   get count() { return this.live.length; }

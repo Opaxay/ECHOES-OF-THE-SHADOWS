@@ -45,6 +45,7 @@
  *   slam : 'swing' -> 'impact' (la cloche touche le sol au point `bell` de cette image) -> 'snuffed'.
  *   Planche 2, sans ses jambes : dort_debout (boucle, 5 s) remue (2,2 s, 'toll' 0,5 s) reveil_debout (1,6 s, 'toll' 0,4 s ; finit dans idle) : e se s sw w n.
  *     salue : n s e w ('main' 'salue' 'releve', 4,5 s) | penche_ecoute : n e w ('main' 'contact' 1,5 s, reste contre le mur ; pieds à 17 px d'un mur au nord, 33 px sur les côtés)
+ *     effleure : e w ('souffle' 'contact' 1,5 s : son index touche la petite cloche ; 'retire' ; 3,8 s) | avale : e w, jambes comprises ('empoigne' 'haut' 'avale' 1 s 'ecrase' 1,5 s 'mange' 2,1 s), se tient sur sa dernière image : tools/chars/gardiens_prise.ts, distances et instants dans src/art/prise.ts.
  *     tend_n (boucle, 6 s) | tord_n (4 s : 'prise' 'force' 'cede' 2,7 s 'lache') : `hand` = main droite, la gauche est en face ; barreaux à 10 px au nord, de ±8 à ±21,6.
  *     empoigne (0,57 s, 'main') ouvre (marche, une main derrière lui) : e w, un battant et son anneau, à 25 px au nord et 48 px de haut.
  *   sonneur_attend (boucle) sonneur_sonne (2,2 s, 'toll' 0,5 s) sonneur_s_endort sonneur_dort (boucle) sonneur_se_reveille : d'un bloc, sans direction, corde comprise.

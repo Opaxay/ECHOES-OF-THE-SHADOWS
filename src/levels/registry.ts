@@ -18,9 +18,14 @@ export const opened = (id: string) => EPISODES.some(e => e.level === id);
 export const episodeOf = (id: string) => Math.max(0, EPISODES.filter(e => LEVELS.indexOf(e.level) <= LEVELS.indexOf(id as LevelId)).length - 1);
 export const isLevel = (id: string): id is LevelId => (LEVELS as string[]).includes(id);
 
+/** Les lieux déjà chargés, prêts à repartir de zéro sans attendre. */
+const prets = new Map<string, () => Level>();
+/** Un niveau tout neuf d'un lieu déjà chargé ; null s'il ne l'est pas. */
+export const neuf = (id: string): Level | null => prets.get(id)?.() ?? null;
+
 export async function loadLevel(id: string): Promise<Level> {
   const key = isLevel(id) ? id : 'puits', load = id === 'sandbox' ? undefined : found[`./${key}.ts`];
-  if (!load) return sandbox(key);
+  if (!load) { prets.set(key, () => sandbox(key)); return sandbox(key); }
   const m = (await load()).default;
-  return typeof m === 'function' ? m(key) : m;
+  if (typeof m !== 'function') return m; prets.set(key, () => m(key)); return m(key);
 }

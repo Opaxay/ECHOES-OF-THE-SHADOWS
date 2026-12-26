@@ -41,7 +41,7 @@ const ESSAIS: Record<string, Essai[]> = {
   attelage: [{ nom: 'la traverse', va: () => { const v = lieu(attelage(), 'tete', { flags: { at_cran: CRANS, at_aig: 1, at_vu: 1, at_ou: 600, at_roule: 3 } }); v.r.walkTo(CHEVET.x + 4, CHEVET.y, { near: 3 }); return v; }, point: 'bois', coups: knock }],
   coulisses: [{ nom: 'la porte de la rue', va: () => lieu(coulisses(), 'start'), point: 'rue', coups: force }],
   dessous: [{ nom: 'la porte', va: () => lieu(dessous(), 'loge'), point: 'porte', coups: knock }],
-  dortoir: [{ nom: 'la porte, à découvert', va: () => lieu(dortoir(), 'porte', { flags: { dortoir_cloche: 1, dortoir_cape: 1 } }), point: 'porte', coups: v => v.sons.filter(s => s.id === 'gate' && s.o.rate === .62).length }],
+  dortoir: [{ nom: 'la porte, à découvert', va: () => lieu(dortoir(), 'porte', { flags: { dortoir_cloche: 1, vu_cape: 1 } }), point: 'porte', coups: v => v.sons.filter(s => s.id === 'gate' && s.o.rate === .62).length }],
   fonderie: [{ nom: 'le chariot', va: () => lieu(fonderie(), 'porte', { bag: ['habit'] }), point: 'chariot_s', coups: v => v.sons.filter(s => s.id === 'wheel').length }],
   porte: [{ nom: 'la grande cloche', va: () => lieu(porte(), 'page', { bag: ['grand_cerfvolant', 'bobine'] }), point: 'cloche_o', coups: v => v.sons.filter(s => s.id === 'wheel').length }],
   salle: [{ nom: 'la porte', va: () => lieu(salle(), 'start'), point: 'porte', coups: knock }, { nom: 'le treuil', va: () => lieu(salle(), 'start'), point: 'treuil', coups: force }],

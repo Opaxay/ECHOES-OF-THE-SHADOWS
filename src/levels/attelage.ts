@@ -209,6 +209,5 @@ export default function attelage(): Level {
     onCaught() { return occupe || frappe; },
     onCall(_, how, at) { if (how !== 'bell' || veille === 'finie') return; if (auChevet() && (w.flags.at_roule ?? 0) >= 3) return adieu(); renoncer(); const neuf = !w.flags.at_bute; m.pull(); w.run(sonner(at, neuf)); },
     onUse(_, id) { if (occupe) return; if (id === 'levier') w.run(basculer()); else if (id === 'cloche') { debut = t; w.run(rouler()); } else if (id === 'bois') { attente = 0; debut = t; w.run(toc()); } },
-    onSnuffed() { if (w.shade(w.player.pos) < .95) { replacer(); w.player.pos = { ...room.spawn[zone]! }; } },
   };
 }
