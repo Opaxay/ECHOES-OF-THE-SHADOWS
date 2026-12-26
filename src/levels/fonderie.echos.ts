@@ -20,6 +20,8 @@ const T = G.adieu.tas, L = G.adieu.lampe, MUR = G.wallY;
 const X = { sonneur: 145, frappeur: 179, poseuse: 214, mort: 247, eteigneur: L.x + CONTACT.flamme, leveur: 366 };
 /** La flamme portée, à hauteur de main ; posée ; où elle attend, contre le tas. */
 const MAIN = 15, POSEE = 10, DEPART = { x: T.x + 13, y: T.y + 7 };
+/** Le geste de celle qui pose : elle fait elle-même son chemin. */
+const POSE = PUPPET_ANIMS.voisin.pose_affaires!;
 type Chars = { chars: { hero: Record<string, { frames: Frame[]; fps: number }> } | null };
 
 /** Un geste jusqu'au bout ; `f` à chacun de ses contacts. */
@@ -42,13 +44,13 @@ export function veillee(r: Regie): EchoScene {
       const flamme = (k: number) => { feu.intensity = 1.15 * k; if (corps) corps.alpha = Math.min(1, k * 3); };
       let feux = 1; const baisser = (k: number) => { r.feux(feux = k); }; r.musique('echo', 1.2); w.camera.focus = { x: 262, y: 168 }; if (p.pos.y > 150 && !p.frozen) p.facing = 'n';
       try {
-        const sonneur = qui('sonneur', 'voisin', X.sonneur, 16, 1), frappeur = qui('frappeur', 'voisin', X.frappeur, 11, 1), poseuse = qui('poseuse', 'voisin', X.poseuse, 10, 1), leveur = qui('leveur', 'voisin', X.leveur, 13, -1), noir = qui('eteigneur', 'eteigneur', X.eteigneur, 0, -1);
-        const gens = [sonneur, frappeur, poseuse, leveur], tous = [...gens, noir]; gens.forEach((q, i) => { attendre(q); q.animTime = i * 1.7; }); mettre(DEPART.x, DEPART.y, 0);
-        w.audio.loop('veillee', 'crowd', { x: 250, y: MUR, gain: .3 }); yield* pendant(1.5, k => { for (const q of tous) q.alpha = k; baisser(1 - .86 * k); flamme(k); }); yield 1.2;
-        // poser : la dernière chose qui manquait au tas
-        yield* geste(poseuse, 'pose_affaires', 'pose', () => { w.audio.sfx('item_put', { ...T, of: 'panier', on: 'stone', gain: .8 }); }); attendre(poseuse); yield .7;
+        const sonneur = qui('sonneur', 'voisin', X.sonneur, 16, 1), frappeur = qui('frappeur', 'voisin', X.frappeur, 11, 1), poseuse = qui('poseuse', 'voisin', X.poseuse - POSE.avance!(POSE.duree), 10, 1), leveur = qui('leveur', 'voisin', X.leveur, 13, -1), noir = qui('eteigneur', 'eteigneur', X.eteigneur, 0, -1);
+        const gens = [sonneur, frappeur, poseuse, leveur], tous = [...gens, noir]; gens.forEach((q, i) => { attendre(q); q.animTime = i * 1.7; }); joue(poseuse, 'pose_affaires'); mettre(DEPART.x, DEPART.y, 0);
+        w.audio.loop('veillee', 'crowd', { x: 250, y: MUR, gain: .3 }); yield* pendant(1.5, k => { for (const q of tous) q.alpha = k; baisser(1 - .86 * k); flamme(k); });
+        // poser : la dernière chose qui manquait au tas. Elle arrive pendant que les feux baissent, le panier au bras, et nous fait face de nouveau quand la cloche part
+        yield () => poseuse.animTime >= POSE.evts![0]!.t; w.audio.sfx('item_put', { ...T, of: 'panier', on: 'stone', gain: .8 }); yield 2.8;
         // sonner : tout le monde se tait
-        yield* geste(sonneur, 'sonne', 'sonne', () => { son('bell', X.sonneur, MUR, .7, .8); w.audio.loop('veillee', 'crowd', null); r.musique('silence', 1.6); }); attendre(sonneur); yield 1.1;
+        yield* geste(sonneur, 'sonne', 'sonne', () => { son('bell', X.sonneur, MUR, .7, .8); w.audio.loop('veillee', 'crowd', null); r.musique('silence', 1.6); }); attendre(sonneur); attendre(poseuse); yield 1.1;
         // elle quitte la pierre. Deux pas à droite, trois devant ; ils la suivent des yeux, et leur regard s'arrête plus bas que la main qui devrait la tenir
         son('lantern_take', DEPART.x, DEPART.y, .7); const suivre = () => { for (const q of tous) q.lookAt = { x: feu.pos.x, z: 26 }; }; suivre(); yield* pendant(.7, k => { mettre(DEPART.x, DEPART.y, MAIN * k * (2 - k)); });
         const chemin = [{ x: (T.x + L.x) / 2 + 4, y: DEPART.y }, { x: L.x, y: DEPART.y }, { x: L.x, y: DEPART.y + 10 }, { x: L.x, y: DEPART.y + 20 }, { x: L.x, y: L.y }]; let de: { x: number; y: number } = DEPART;
