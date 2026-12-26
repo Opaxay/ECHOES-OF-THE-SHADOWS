@@ -96,6 +96,10 @@ export interface Watcher {
   cap?: number;
   /** rayon de ce sur quoi on bute quand il dort debout, px ; défaut 9. 0 : adossé à un mur, il ne gêne personne, on glisse contre son manteau */
   corps?: number;
+  /** après le coup, il revient sur celui qu'il a pris (src/world/veille.ts) */
+  veille?: boolean;
+  /** tout à ce qu'il fait : il ne nous voit pas, et rien ne se tend autour de lui */
+  occupe?: boolean;
   /** celui à l'oiseau gravé : mêmes gestes, sa cloche, et une seconde petite note à chaque coup (src/world/oiseau.ts) */
   oiseau?: boolean;
 }

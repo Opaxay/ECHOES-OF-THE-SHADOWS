@@ -55,8 +55,6 @@ export const BANK: Record<SfxId, Mix> = {
   knock: m('passe', -2, { vary: .35, poly: 3, wet: .35, reach: 260, rank: 2 }),
   // loin, on le devine ; à vingt pas, on ne doit plus entendre que lui
   watcher_step: m('monde', -5, { vary: .3, poly: 2, wet: .25, reach: 130, quake: .3 }), watcher_toll: m('monde', -1, { vary: .15, poly: 1, wet: .6, reach: 420, rank: 2 }), watcher_alert: m('monde', 0, { vary: .3, poly: 1, wet: .45, reach: 420, rank: 2 }), watcher_slam: m('monde', -3, { vary: .3, poly: 1, wet: .1, reach: 420, quake: .85, rank: 2 }),
-  // dans la tête, pas dans la salle : ni place, ni hasard de hauteur (il est accordé contre la poursuite). Il fait le vide le temps du cri, puis la poursuite sort de dessous
-  repere: m('devant', 0, { poly: 1, rank: 2, duck: { db: -9, hold: .9, back: 1.4 } }),
   // quelqu'un sous la cloche. Tel quel, sans hasard : il porte sa pièce et son plafond, et il est seul (voir `Voices.start`)
   capture_ecrase: m('devant', 1.5, { poly: 1, rank: 2 }),
   crow: m('monde', -3, { vary: .5, poly: 1, wet: .7, reach: 420, rank: 2 }), crow_wings: m('monde', -7, { vary: .8, poly: 1, wet: .3, reach: 220 }),

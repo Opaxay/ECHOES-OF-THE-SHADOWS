@@ -34,7 +34,7 @@ Verbes : marcher, porter/poser/lever/voiler la lanterne, ramasser (sac de **4** 
 - **Sac** : ce qui ne sert plus à rien le quitte tout seul et tombe en cendre. Aucun objet ramassable ne reste sans usage.
 - **Souvenirs** : on peut en sortir à tout moment. La cloche les rejoue depuis le début.
 - **Veilleurs** : géants aveugles, une cloche de bronze à la place de la tête. Ils sentent la lumière (chaleur) et le bruit, pas les ombres. S'ils t'atteignent, ils éteignent ta lanterne, avec une violence d'exécution. Tu te relèves à l'entrée de la salle, et tout y est à refaire.
-- **Mourir** (pris, tombé, défait par le soleil) : la salle recommence de zéro à son entrée. Ce qu'on y a posé, ouvert, compris ou choisi est perdu ; ce qui vient d'avant reste acquis. On reprend la main un peu plus de quatre secondes après avoir été pris, sans revoir les scènes d'entrée. Quitter le jeu, lui, ne punit pas.
+- **Mourir** (pris, tombé, défait par le soleil) : la salle recommence de zéro à son entrée. Ce qu'on y a posé, ouvert, compris ou choisi est perdu ; ce qui vient d'avant reste acquis. On reprend la main quatre à cinq secondes après avoir été pris, sans revoir les scènes d'entrée ; pris, on se réveille couché, sa lampe à côté de soi. Le Veilleur du lavoir, lui, revient sur celui qu'il a pris : dix secondes en tout la première fois, cinq et demie ensuite, et jamais de noir vide. Quitter le jeu, lui, ne punit pas.
 
 ## Contrôles
 | Action | Clavier / souris (touches physiques, AZERTY et QWERTY) | Manette |

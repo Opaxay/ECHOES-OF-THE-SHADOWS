@@ -301,7 +301,7 @@ class GameRenderer implements Renderer {
     const slot = gpu.atlas.get(f); if (!slot) return false;
     const a = this.inst, o = this.nInst++ * SPRITE_STRIDE, t = d?.tint;
     a[o] = X; a[o + 1] = Y; a[o + 2] = w; a[o + 3] = h; a[o + 4] = slot.u; a[o + 5] = slot.v; a[o + 6] = flip ? 1 : 0; a[o + 7] = Math.round(z);
-    a[o + 8] = t ? t[0] : 1; a[o + 9] = t ? t[1] : 1; a[o + 10] = t ? t[2] : 1; a[o + 11] = d?.alpha ?? 1; a[o + 12] = kind; a[o + 13] = id; a[o + 14] = kind === KIND_CLOTH ? 0 : 1; a[o + 15] = d?.pale ?? 0; // à égalité de profondeur, un corps passe devant un drap
+    a[o + 8] = t ? t[0] : 1; a[o + 9] = t ? t[1] : 1; a[o + 10] = t ? t[2] : 1; a[o + 11] = d?.alpha ?? 1; a[o + 12] = kind; a[o + 13] = id; a[o + 14] = d?.devant ?? (kind === KIND_CLOTH ? 0 : 1); a[o + 15] = d?.pale ?? 0; // à égalité de profondeur, un corps passe devant un drap ; au-delà de 1, c'est le plan `devant`
     return true;
   }
 
