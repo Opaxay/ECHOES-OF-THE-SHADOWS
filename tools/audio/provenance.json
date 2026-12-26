@@ -76,18 +76,22 @@
   "seat_up"
  ],
  "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_cracking_01.ogg": [
+  "capture_ecrase",
   "item_drop_bois",
   "pierre_travaille"
  ],
  "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_cracking_02.ogg": [
+  "capture_ecrase",
   "item_drop_bois",
   "pierre_travaille"
  ],
  "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_cracking_03.ogg": [
+  "capture_ecrase",
   "item_drop_bois",
   "pierre_travaille"
  ],
  "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_cracking_04.ogg": [
+  "capture_ecrase",
   "pierre_travaille"
  ],
  "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/wood_hit_01.ogg": [
@@ -134,10 +138,14 @@
  "12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor/wet_towel_on_floor/wet_towel_on_floor-01.flac": [
   "linge_lourd"
  ],
+ "12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor/wet_towel_on_floor/wet_towel_on_floor-03.flac": [
+  "capture_ecrase"
+ ],
  "12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor/wet_towel_on_floor/wet_towel_on_floor-04.flac": [
   "linge_lourd"
  ],
  "12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor/wet_towel_on_floor/wet_towel_on_floor-07.flac": [
+  "capture_ecrase",
   "linge_lourd"
  ],
  "12-wet-towel-hittingfallingpunching-floor-sounds/wet_towel_on_floor/wet_towel_on_floor/wet_towel_on_floor-09.flac": [
@@ -241,7 +249,11 @@
   "step_dirt"
  ],
  "25-cc0-mud-sfx/25-CC0-mud-sfx/mud_03.ogg": [
+  "capture_ecrase",
   "sur_terre"
+ ],
+ "25-cc0-mud-sfx/25-CC0-mud-sfx/mud_04.ogg": [
+  "capture_ecrase"
  ],
  "25-cc0-mud-sfx/25-CC0-mud-sfx/mud_05.ogg": [
   "step_dirt"
@@ -261,6 +273,9 @@
  "25-cc0-mud-sfx/25-CC0-mud-sfx/mud_16.ogg": [
   "step_dirt"
  ],
+ "25-cc0-mud-sfx/25-CC0-mud-sfx/mud_17.ogg": [
+  "capture_ecrase"
+ ],
  "25-cc0-mud-sfx/25-CC0-mud-sfx/mud_20.ogg": [
   "step_dirt"
  ],
@@ -268,6 +283,7 @@
   "step_dirt"
  ],
  "25-cc0-mud-sfx/25-CC0-mud-sfx/mud_24.ogg": [
+  "capture_ecrase",
   "step_dirt"
  ],
  "3-103401-A-33": [
@@ -309,6 +325,12 @@
  ],
  "4-212604-C-15": [
   "linge_goutte"
+ ],
+ "40-cc0-water-splash-slime-sfx/water-splash-slime-sfx/slime_04.ogg": [
+  "capture_ecrase"
+ ],
+ "40-cc0-water-splash-slime-sfx/water-splash-slime-sfx/slime_09.ogg": [
+  "capture_ecrase"
  ],
  "40-cc0-water-splash-slime-sfx/water-splash-slime-sfx/splash_02.ogg": [
   "sur_eau"
