@@ -12,15 +12,20 @@ import { Robot } from '../src/world/robot';
 import { bodies } from './world.kit';
 
 function start(point = 'start', keep: Partial<SaveData> = {}) {
-  const log: string[] = [], saves: SaveData[] = [], gone: string[] = [], input = createInput(), w = createWorld({ audio: quietAudio(log), input, models: MODELS, chars: bodies(), onSave: d => { saves.push(structuredClone(d)); }, onGoto: l => { gone.push(l); } });
+  const log: string[] = [], saves: SaveData[] = [], gone: string[] = [], input = createInput(), w = createWorld({ audio: quietAudio(log), input, models: MODELS, chars: bodies(), neuf: () => fonderie(), onSave: d => { saves.push(structuredClone(d)); }, onGoto: l => { gone.push(l); } });
   w.enter(fonderie(), point, { bag: ['habit'] as ItemId[], grace: 0, flags: {}, journal: [], playSeconds: 0, ...keep }); const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); } }); r.wait(.3);
-  const [o, e] = w.watchers as [typeof w.watchers[0], typeof w.watchers[0]], obj = (m: string) => w.objects.find(q => q.model === m);
+  /** ceux de cette vie-ci : après une capture, le lieu est tout neuf */ const geants = () => w.watchers as [typeof w.watchers[0], typeof w.watchers[0]], [o, e] = geants(), obj = (m: string) => w.objects.find(q => q.model === m);
   /** la petite robe sur la pierre, le seau dessus */
   const composer = (x = 731, y = 190) => { if (!w.player.bag.includes('seau')) expect(r.pick('seau')).toBe(true); expect(r.place('habit', x, y)).not.toBeNull(); expect(r.place('seau', x, y, 0, 1)).not.toBeNull(); r.stow(); };
   const avancer = () => { r.use('chariot_s'); r.wait(1.8); };
   /** piétine sur place jusqu'à ce qu'une main se pose sur lui */
   const pietiner = (s = 30) => { for (let i = 0; i < s * 60 && !w.player.frozen; i++) { input.injectMove({ x: Math.floor(i / 20) % 2 ? .8 : -.8, y: 0 }); r.step(); } input.injectMove({ x: 0, y: 0 }); return w.player.frozen; };
-  return { w, r, o, e, log, saves, gone, input, obj, composer, avancer, pietiner, sonner: (x: number, y: number) => { r.walkTo(x, y); r.ring(); }, sortir: () => { r.walkTo(G.porte.cx, 176); r.walkTo(G.porte.cx, 140, { seconds: 4 }); r.wait(3); } };
+  /** pris pour de bon : la salle repart de son entrée, la petite cloche est par terre à côté de lui ; il la reprend d'un geste */
+  const repris = () => {
+    expect(r.until(() => geants().some(v => v.anim === 'avale'), 4)).toBe(true); expect(r.until(() => w.revenu && !w.player.frozen, 12)).toBe(true); expect(w.player.anim).toBeNull(); expect(w.player.z).toBe(0); expect(w.player.hasHelmet || w.player.helmet).toBe(false); expect(geants().every(dort)).toBe(true); expect(w.flags.fonderie).toBeUndefined();
+    const c = obj('cloche_petite')!, d = Math.hypot(c.pos.x - w.player.pos.x, c.pos.y - w.player.pos.y); expect(d).toBeGreaterThan(10); expect(d).toBeLessThan(40); expect(r.use('casque')).toBe(true); expect(r.until(() => w.player.hasHelmet && !w.player.frozen, 8)).toBe(true); expect(obj('cloche_petite')).toBeUndefined();
+  };
+  return { repris, geants, w, r, o, e, log, saves, gone, input, obj, composer, avancer, pietiner, sonner: (x: number, y: number) => { r.walkTo(x, y); r.ring(); }, sortir: () => { r.walkTo(G.porte.cx, 176); r.walkTo(G.porte.cx, 140, { seconds: 4 }); r.wait(3); } };
 }
 const dort = (v: { state: string }) => v.state === 'dort';
 
@@ -33,18 +38,19 @@ describe('la fonderie', { timeout: 120_000 }, () => {
     sortir(); expect(gone).toEqual(['lampes']); expect([o, e].every(dort)).toBe(true);
   });
 
-  it('seconde issue : le chariot avancé, ils ouvrent et cherchent celui qui a sonné ; pris, on est reposé plus loin', () => {
-    const { w, r, o, e, saves, gone, avancer, sonner, obj, pietiner } = start('porte'); const y0 = obj('chariot')!.pos.y; sonner(790, 278); r.wait(3); expect(w.flags.fonderie).toBeUndefined(); // de là, il déborde du mur
+  it('seconde issue : le chariot avancé, ils ouvrent et cherchent celui qui a sonné ; pris, on recommence la salle', () => {
+    const { w, r, o, e, saves, gone, avancer, sonner, obj, pietiner, repris, geants } = start('porte'); const y0 = obj('chariot')!.pos.y; sonner(790, 278); r.wait(3); expect(w.flags.fonderie).toBeUndefined(); // de là, il déborde du mur
     avancer(); expect(obj('chariot')!.pos.y).toBeLessThan(y0); sonner(770, 270); expect(r.until(() => w.flags.fonderie === -1, 6)).toBe(true); expect(w.grace).toBeLessThan(0);
     expect(r.until(() => saves.at(-1)?.checkpoint === 'chasse', 5)).toBe(true); expect(r.until(() => [o, e].some(v => /ecoute|cherche/.test(v.state)), 1)).toBe(true); expect(w.player.frozen).toBe(false);
     // il reste planté là où il a sonné, puis court : on le prend
-    expect(pietiner()).toBe(true); expect(r.until(() => !w.player.frozen, 12)).toBe(true); expect(Math.hypot(w.player.pos.x - FONDERIE.spawn.chasse!.x, w.player.pos.y - FONDERIE.spawn.chasse!.y)).toBeLessThan(6); expect(w.player.z).toBe(0); expect(w.player.anim).toBeNull();
+    expect(pietiner()).toBe(true); repris(); expect(w.checkpointId).toBe('porte'); expect(obj('chariot')!.pos.y).toBe(y0); expect(Math.hypot(w.player.pos.x - FONDERIE.spawn.porte!.x, w.player.pos.y - FONDERIE.spawn.porte!.y)).toBeLessThan(40);
+    avancer(); sonner(770, 270); expect(r.until(() => w.flags.fonderie === -1, 6)).toBe(true); r.until(() => !w.player.frozen, 6);
     // prudent, à pas de loup, par le sud ; les deux font leur ronde pour de vrai
-    for (let k = 0; k < 3 && !gone.length; k++) { r.until(() => [o, e].every(v => Math.abs(v.pos.x - G.porte.cx) > 120), 20); r.walkTo(740, 268, { veiled: true, seconds: 40 }); r.walkTo(806, 172, { veiled: true, seconds: 40 }); r.walkTo(798, 140, { seconds: 4 }); r.wait(3); r.until(() => !w.player.frozen || gone.length > 0, 10); } expect(gone).toEqual(['lampes']);
+    for (let k = 0; k < 3 && !gone.length; k++) { if (w.flags.fonderie !== -1) { repris(); avancer(); sonner(770, 270); r.until(() => w.flags.fonderie === -1, 6); } r.press('veil', true); r.wait(12); r.press('veil', false); /* sans un geste sous la cape : ils viennent, touchent, et repartent */ r.until(() => geants().every(v => Math.abs(v.pos.x - G.porte.cx) > 120), 20); r.walkTo(740, 268, { veiled: true, seconds: 40 }); r.walkTo(806, 172, { veiled: true, seconds: 40 }); r.walkTo(798, 140, { seconds: 4 }); r.wait(3); r.until(() => !w.player.frozen || gone.length > 0, 10); } expect(gone).toEqual(['lampes']);
   });
 
   it('le joueur qui se trompe : mauvaise pile, mauvais endroit, un geste de trop, trop près', () => {
-    const { w, r, o, e, composer, sonner, obj, pietiner } = start(); sonner(430, 300); r.wait(3); expect([o, e].every(v => dort(v) && v.anim === 'dort_debout')).toBe(true);
+    const { w, r, o, e, composer, sonner, obj, pietiner, repris } = start(); sonner(430, 300); r.wait(3); expect([o, e].every(v => dort(v) && v.anim === 'dort_debout')).toBe(true);
     // la robe seule : ils s'intéressent, sans plus
     expect(r.place('habit', 731, 190)).not.toBeNull(); r.stow(); sonner(705, 262); r.wait(4); expect(w.flags.fonderie).toBeUndefined(); expect([o, e].every(dort)).toBe(true); expect(r.pick('habit')).toBe(true);
     // de travers : l'ombre file hors du compte
@@ -53,16 +59,16 @@ describe('la fonderie', { timeout: 120_000 }, () => {
     sonner(705, 262); expect(r.until(() => o.state === 'retour', 6)).toBe(true); r.walkTo(716, 268); expect(r.until(() => dort(o) && Math.abs(o.pos.x - G.porte.anneaux[0]) < 6 && o.anim === 'dort_debout', 14)).toBe(true); r.wait(4); expect(w.flags.fonderie).toBeUndefined();
     // on sonne pendant qu'il vient
     sonner(705, 262); expect(r.until(() => o.state === 'retour', 6)).toBe(true); r.ring(); r.wait(2); expect(w.flags.fonderie).toBeUndefined(); expect(r.until(() => dort(o) && Math.abs(o.pos.x - G.porte.anneaux[0]) < 6, 14)).toBe(true);
-    // à ses pieds : il se réveille, il nous prend, tout ce qu'on avait posé est encore là
-    r.walkTo(676, 184); r.ring(); r.wait(2); expect(dort(o)).toBe(false); expect(pietiner()).toBe(true); expect(r.until(() => !w.player.frozen, 12)).toBe(true); expect(w.player.pos.x).toBeLessThan(540); expect([o, e].every(dort)).toBe(true); expect(obj('habit')).toBeDefined(); expect(obj('seau')!.pos.z).toBeGreaterThan(20);
-    r.wait(3); expect([o, e].every(dort)).toBe(true); sonner(705, 262); expect(r.until(() => w.flags.fonderie === 1, 14)).toBe(true);
+    // à ses pieds : il se réveille, il nous prend, et tout est à refaire : la robe est dans le sac, le seau à sa place
+    r.walkTo(676, 184); r.ring(); r.wait(2); expect(dort(o)).toBe(false); expect(pietiner()).toBe(true); repris(); expect(w.checkpointId).toBe('start'); expect(w.player.pos.x).toBeLessThan(540); expect(obj('habit')).toBeUndefined(); expect(w.player.bag).toContain('habit'); expect(obj('seau')!.pos.z).toBe(0);
+    r.wait(3); composer(); sonner(705, 262); expect(r.until(() => w.flags.fonderie === 1, 14)).toBe(true);
   });
 
   it('la cape : la même règle qu\'au dortoir, porte fermée ou pendant la chasse', () => {
     for (const bouge of [false, true]) {
       // réveillé par la cloche sonnée à ses pieds, il vient ; voilé sans un geste, on n'est plus là
-      const { w, r, o, e } = start('porte'); r.walkTo(676, 184); r.ring(); r.press('veil', true); expect(r.until(() => [o, e].some(v => v.anim === 'penche_ecoute' && v.state === 'script'), 14)).toBe(true); r.wait(1.8);
-      if (bouge) { r.walkTo(w.player.pos.x - 60, w.player.pos.y + 20, { veiled: true, seconds: 1.5 }); expect(r.until(() => w.player.anim === 'fall', 4)).toBe(true); } else { r.wait(12); expect(w.player.frozen).toBe(false); expect(w.player.pos.y).toBeLessThan(200); expect([o, e].every(dort)).toBe(true); expect(w.flags.fonderie).toBeUndefined(); }
+      const { w, r, o, e } = start('porte'); r.walkTo(676, 184); r.ring(); r.press('veil', true); expect(r.until(() => [o, e].some(v => v.anim === 'effleure' && v.state === 'script'), 14)).toBe(true); r.wait(1.8);
+      if (bouge) { r.walkTo(w.player.pos.x - 60, w.player.pos.y + 20, { veiled: true, seconds: 1.5 }); expect(r.until(() => [o, e].some(v => v.anim === 'avale'), 4)).toBe(true); } else { r.wait(12); expect(w.player.frozen).toBe(false); expect(w.player.pos.y).toBeLessThan(200); expect([o, e].every(dort)).toBe(true); expect(w.flags.fonderie).toBeUndefined(); }
     }
     const { w, r } = start('chasse'); r.press('veil', true); r.wait(1); w.hero.teleport({ x: 640, y: 230 }); r.wait(60); expect(w.player.frozen).toBe(false); expect(Math.round(w.player.pos.x)).toBe(640);
   });

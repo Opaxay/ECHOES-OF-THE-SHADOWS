@@ -2,8 +2,8 @@
  * L'EXTINCTION. Trois secondes et demie d'une violence d'exécution pour une lampe qu'on éteint.
  *   0,00  arrêt sur image : il est là, trop près, tout se fige
  *   0,13  il est saisi, soulevé de terre
- *   0,33  la lumière est aspirée, le bronze tombe (post.snuff 0 -> 0,34)
- *   0,63  choc, vibration, braises qui meurent (0,34 -> 1), plus aucun son
+ *   0,33  la lumière est aspirée et le son avec elle, le bronze tombe (post.snuff 0 -> 0,34)
+ *   0,63  il est écrasé, vibration, braises qui meurent (0,34 -> 1), plus aucun son
  *   1,95  noir complet : la salle recommence, on est à son entrée (reprise.ts)
  *   2,20  une braise
  *   2,75  un coup de cloche, très loin
@@ -37,7 +37,7 @@ export class Snuff {
     const ecart = by ? { x: ici.x + side * BLOW.x - near.x, y: ici.y - BLOW.y - near.y } : { x: 0, y: 0 }, vers = (k: number) => ({ x: near.x + ecart.x * k, y: near.y + ecart.y * k }), tire = (k: number) => ({ x: ici.x - ecart.x * k, y: ici.y - ecart.y * k });
     const part = w.watcherAI.libre(tire(TIRE)) ? TIRE : 0, pas = Math.hypot(ecart.x, ecart.y) > 3 ? PAS : 0;
     this.freeze = true; w.hushMusic(.05); a.tension(0); post.flash = .3; w.input.rumble(.2, 1, 120);
-    yield .13; w.sfx('watcher_alert', p.pos, { gain: 1.2 }); // son choc arrive 0,5 s plus tard, avec celui du bronze
+    yield .13;
     // la cloche du veilleur et le héros touchent le sol 0,5 s après le début de leur geste : tout tombe ensemble, au même endroit
     // seuls lui et le veilleur bougent encore : saisi, soulevé, puis le bronze
     p.anim = 'snuffed'; let t0 = 0; const act = () => {
@@ -47,8 +47,10 @@ export class Snuff {
       else if (by.anim !== 'slam') { by.anim = 'slam'; by.animTime = t0; by.facing = side === 1 ? -1 : 1; w.watcherAI.shift(by, pas ? vers(1 - part) : near, cap, DT); }
     };
     for (let i = 0; i < 12; i++) { act(); yield 0; }
+    // le son s'éteint avec la lumière ; le corps écrasé tombe dans ce vide, sur l'image du choc. Aucun métal, et rien ne roule après
+    w.sfx('capture_ecrase', p.pos, { delay: 18 * DT });
     for (let t = 0; t < 1; t += 1 / 18) { act(); post.snuff = Math.max(.001, .34 * t); yield 0; }
-    post.snuff = .341; w.sfx('watcher_slam', p.pos, { gain: 1.5 }); w.sfx('lantern_snuff', p.pos, { gain: had && lamp.state.lit ? 1.3 : 0 }); /* sans flamme, rien ne s'éteint : il ne reste que le souffle coupé */ w.input.rumble(1, 1, 520); w.camera.shake(12, .55); w.haltLoops();
+    post.snuff = .341; w.input.rumble(1, 1, 520); w.camera.shake(12, .55); w.haltLoops();
     if (had) { lamp.state.lit = false; lamp.power = 0; }
     for (let t = 0; t < 1; t += 1 / 80) { yield 0; act(); post.snuff = .341 + .659 * t; }
     // tout se remet en place dans le noir : la salle recommence, et `lever` la rouvre

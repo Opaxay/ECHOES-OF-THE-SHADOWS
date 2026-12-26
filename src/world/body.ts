@@ -12,14 +12,14 @@ const TAU = Math.PI * 2, EIGHTH = TAU / 8;
 /** durées : mise en route, arrêt, un pas sur place ; profondeur du gué et vitesse à laquelle il s'y enfonce */
 const GO = .5, HALT = .66, STEP = .3, FORD = 20, SINK = 70;
 /** Poses peintes d'un bloc, pieds compris : de côté seulement, ou d'un seul point de vue (le sonneur, assis). */
-const WHOLE = new Set(['sleep', 'wake', 'slam']), seated = (a: string) => a.startsWith('sonneur_'), whole = (a: string) => WHOLE.has(a) || seated(a);
+const WHOLE = new Set(['sleep', 'wake', 'slam', 'avale']), seated = (a: string) => a.startsWith('sonneur_'), whole = (a: string) => WHOLE.has(a) || seated(a);
 /**
  * Ce qui passe d'un geste à l'autre. FOND : le plongeon entre l'alerte et la course (il n'en joue que la fin s'il était déjà lancé), s.
  * Dans le coup, à ces instants-là : CHUTE, les bras au milieu de leur chute, jusqu'à l'image du choc ; ARME, le moment où ils sont levés, quand il frappe au sortir d'une course (`elan`, joué dans le temps qui reste).
  */
 const FOND = 4 / 18, LANCE = .4, CHUTE = 28 / 60, CHOC = 10 / 20, ARME = .4, ELAN = 7 / 20;
 /** Poses sur place, sans les jambes, et les caps où elles sont peintes ; leur instant est celui du veilleur (`animTime`), pour que chacun ait sa phase. */
-const RANG = [0, 1, 2, 3, 4, 6], POSES: Record<string, readonly number[]> = { dort_debout: RANG, remue: RANG, reveil_debout: RANG, salue: [0, 2, 4, 6], penche_ecoute: [0, 4, 6], tend: [6], tord: [6], empoigne: [0, 4] };
+const RANG = [0, 1, 2, 3, 4, 6], POSES: Record<string, readonly number[]> = { dort_debout: RANG, remue: RANG, reveil_debout: RANG, salue: [0, 2, 4, 6], penche_ecoute: [0, 4, 6], effleure: [0, 4], tend: [6], tord: [6], empoigne: [0, 4] };
 const ASLEEP = new Set(['dort_debout', 'remue', 'reveil_debout']);
 /** Ce qu'on quitte en repassant les mêmes images à l'envers : [pose, instant d'où l'on part, durée], s. Il se rendort comme il s'éveille ; il décolle sa cloche du mur comme il l'y a posée. */
 const NOD = ['reveil_debout', 1.5, 2.2] as const, PEEL = ['penche_ecoute', 1.5, .9] as const;

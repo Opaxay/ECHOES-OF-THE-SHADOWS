@@ -5,7 +5,8 @@
  */
 import type { SfxId, Vec2 } from '../core/types';
 import type { Script, Watcher, World } from './api';
-import { CAPE, venir } from './cape';
+import { CAPE } from './cape';
+import { venir } from './geants';
 import { VEST } from './dortoir.room';
 import { pendant } from './seuil.echos';
 
@@ -34,7 +35,7 @@ export class Portier {
     const { v, w } = this, p = w.player;
     for (;;) {
       yield () => this.pres && !p.frozen && this.o.calme(); this.engage = true; v.state = 'script'; this.pose('idle'); this.son('watcher_toll', v.pos, .4); this.o.glas(); yield .4;
-      yield* venir(w, v, { ...p.pos }, K.allure); this.pose('penche_ecoute'); this.son('breath_giant', v.pos, .8); yield () => v.animTime >= K.main;
+      yield* venir(w, v, K.allure, CAPE.bras); this.pose('penche_ecoute'); this.son('breath_giant', v.pos, .8); yield () => v.animTime >= K.main;
       const la = () => Math.abs(p.pos.x - v.pos.x) < CAPE.bras + 16 && Math.abs(p.pos.y - v.pos.y) < 26;
       if (la() && this.coiffe) break;
       if (la()) {

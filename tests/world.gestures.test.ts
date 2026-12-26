@@ -58,11 +58,11 @@ describe('lanterne et corps', () => {
 });
 
 describe('l\'extinction', () => {
-  it('le bronze touche à 0,63 s ; la lanterne roule juste après ; rien d\'autre ne sonne avant le réveil', () => {
+  it('le bronze touche à 0,63 s ; on n\'entend qu\'un corps qu\'on écrase, aucun métal, et rien d\'autre avant le réveil', () => {
     const { r, w, heard, only, now, clear } = start({ room: { floors: [cloth] }, init: q => { q.watchers.push(watcher({ pos: { x: 160, y: 190 }, state: 'script' })); } });
-    w.hero.teleport({ x: 140, y: 190 }, 0); r.step(5); clear(); const t = now(); w.snuff(w.watchers[0]); r.step(110);
-    expect((only('lantern_snuff')[0]!.t - t) / 60).toBeCloseTo(.63, 1); expect(only('watcher_slam').map(h => [h.t, h.o.delay ?? 0])).toEqual([[only('lantern_snuff')[0]!.t, 0]]);
-    expect(w.watchers[0]!.anim).toBe('slam'); const roll = only('item_drop'); expect(roll).toHaveLength(1); expect(roll[0]!.o.on).toBe('cloth'); expect((roll[0]!.t - t) / 60).toBeCloseTo(.13 + 8 / 14, 1);
-    expect(heard.filter(h => h.t > roll[0]!.t)).toEqual([]);
+    w.hero.teleport({ x: 140, y: 190 }, 0); r.step(5); clear(); const t = now(); w.snuff(w.watchers[0]); while (w.post.snuff < .341) r.step(1); const choc = now(); r.step(110 - (choc - t));
+    expect((choc - t) / 60).toBeCloseTo(.63, 1); expect(w.watchers[0]!.anim).toBe('slam'); const cri = only('capture_ecrase'); expect(cri).toHaveLength(1);
+    // demandé avant le choc, pour que le vide se fasse ; il frappe à l'image où le bronze touche
+    const vide = cri[0]!.o.delay!; expect(vide).toBeGreaterThan(.1); expect(vide).toBeLessThan(.4); expect(cri[0]!.t + vide * 60).toBeCloseTo(choc, 5); expect([...new Set(heard.map(h => h.id))].sort()).toEqual(['cape', 'capture_ecrase']); expect(heard.filter(h => h.t > cri[0]!.t)).toEqual([]);
   });
 });
