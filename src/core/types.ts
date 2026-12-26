@@ -192,7 +192,9 @@ export type PuppetKind = 'chien' | 'enfant' | 'mere' | 'gisant' | 'eteigneur' | 
   /** l'ombre du grand cerf-volant, qui s'envole seule. Origine : le noeud du fil, en l'air ; `lookAt` : l'autre bout du fil ; `patron` : sa forme au départ */
   | 'cerfvolant'
   /** épisode 6 : les gens de la rue (`forme` 10 à 19), de dos, et qui se retournent pour de vrai */
-  | 'marcheur';
+  | 'marcheur'
+  /** un gardien, sa cloche sur la tête ; `forme` 0..1 : ce qui est gravé dessus */
+  | 'geant';
 export interface PuppetPose { [joint: string]: number }
 export interface Puppet {
   kind: PuppetKind;
@@ -280,7 +282,7 @@ export interface Scene {
   particles: Particle[];
   /** silhouette attendue qui « prend vie » : contour lumineux sur un écran ou au sol, 0..1 */
   /** `trouble` : 0 = calme, 1 = le contour se brise et tremble (presque juste). `pale` : une lumière gêne ; u 0..1 : sa place sur la largeur du rectangle, k 0..1 : combien le bord y pâlit. `vide` : au contraire, l'ombre du soleil s'est décrochée de ce tissu, qui la perd d'autant */
-  belief: { amount: number; rect: Rect; onFloor: boolean; trouble?: number; pale?: { u: number; k: number }; vide?: boolean }[];
+  belief: { amount: number; rect: Rect; onFloor: boolean; trouble?: number; pale?: { u: number; k: number }; vide?: boolean; /** 0..1 : l'encre la remplit, et à 1 elle a durci */ prise?: number; /** 0..1 : son bord, à l'instant où elle a durci */ eclat?: number }[];
   /** absent : on ne porte pas la cloche */
   sonar?: Sonar;
   /** l'ombre du héros : voir docs/SPOILERS.md. strength : ~0..0.2 naissante, .5 à .9 elle devient franche, noire jusqu'au bout, ses cornes ou ses ailes grandes ouvertes ; nature -1 (cornes) .. +1 (ailes). `crew` : ceux qui voyagent dedans, au soleil ; un par entrée, sa taille (1 = adulte), 8 au maximum */

@@ -96,6 +96,8 @@ export interface Watcher {
   cap?: number;
   /** rayon de ce sur quoi on bute quand il dort debout, px ; défaut 9. 0 : adossé à un mur, il ne gêne personne, on glisse contre son manteau */
   corps?: number;
+  /** celui à l'oiseau gravé : mêmes gestes, sa cloche, et une seconde petite note à chaque coup (src/world/oiseau.ts) */
+  oiseau?: boolean;
 }
 /** Brasero (ou bougie). Le coeur pose l'objet, la flamme et la lumière ; « use » avec la lanterne allumée l'allume, un veilleur l'éteint. */
 export interface BrazierState { id: string; pos: Vec2; lit: boolean; radius: number; /** défaut 'brasero' */ model?: PropId; /** hauteur de flamme, défaut selon le modèle */ flameZ?: number; /** hauteur de l'appui, défaut 0 */ z?: number }
@@ -118,7 +120,9 @@ export interface MarcheurDef { id: string; at: Vec2; call: Appel; /** combien de
 export interface Marcheur { readonly id: string; at: Vec2; /** 0 de dos .. 1 face à nous */ readonly turned: number; readonly facing: boolean; /** retourné, voit-il cet endroit du sol (x, y) ? */ sees(r: Rect): boolean; /** qu'il regarde encore au moins ce temps, s */ stay(seconds: number): void; remove(): void }
 
 /** Scène d'écho : jouée par des marionnettes pendant que le présent s'étouffe. */
-export interface EchoScene { id: string; at: Vec2; r: number; once?: boolean; play(w: World): Script; /** croquis ajoutés au carnet à la fin */ sketches?: string[] }
+/** Où la plume du corbeau est fichée dans le mur (x, y du mur, hauteur). `a` : penchée de combien ; `sol` : hauteur de ce qu'elle rencontre en tombant. Voir src/world/plumes.ts. */
+export interface PlumeAt { x: number; y: number; z: number; a?: number; sol?: number }
+export interface EchoScene { id: string; at: Vec2; r: number; once?: boolean; /** le signe discret qu'il reste ici un souvenir à voir */ plume?: PlumeAt; play(w: World): Script; /** croquis ajoutés au carnet à la fin */ sketches?: string[] }
 
 /** Ce que le lieu met lui-même au bec du corbeau : appelé après chaque pas de l'oiseau, avec la pointe du bec au pixel où elle est peinte. */
 export type Held = (bec: Vec3, dt: number) => DrawSprite | DrawSprite[] | null;
@@ -178,7 +182,7 @@ export interface World {
   shadowRect(o: PlacedObject, lightId: string, screenId?: string): Rect | null;
   /** rend un corridor (sol) ou une échelle (mur) praticable tant que c'est vrai ; affiche la lisière et joue shadow_solid. Le rectangle peut bouger à chaque update : l'ombre emporte alors le héros qui marche dessus, ou qui y grimpe */
   setSolidShadow(id: string, on: boolean, rect: Rect, onFloor: boolean, /** mur : écran porteur ; défaut, le plus proche du héros */ screenId?: string): void;
-  setBelief(id: string, amount: number, rect: Rect, onFloor?: boolean, /** le bord tremble (`trouble`), ou pâlit du côté d'une lumière qui gêne (`pale`), ou l'ombre a quitté le tissu (`vide`) : voir Scene.belief */ edge?: { trouble?: number; pale?: { u: number; k: number }; vide?: boolean }): void;
+  setBelief(id: string, amount: number, rect: Rect, onFloor?: boolean, /** le bord tremble (`trouble`), ou pâlit du côté d'une lumière qui gêne (`pale`), ou l'ombre a quitté le tissu (`vide`) : voir Scene.belief */ edge?: { trouble?: number; pale?: { u: number; k: number }; vide?: boolean; /** elle est devenue réelle : l'encre la remplit et elle durcit (setSolidShadow le fait seul) */ reelle?: boolean }): void;
   /**
    * L'ombre qui répond presque à une question `findShape` du lieu, posée à chaque update : `k` 0..1, `dim` la lampe qui l'efface. Le coeur en fait déjà trembler le bord, et regarder celui que le lieu ne fait rien regarder ; au lieu d'en faire plus, un geste, un regard de foule.
    * null si rien n'en approche, si une lisière du lieu est déjà là, ou pendant une scène. Pas pour les questions `loose`, `aimed`, `sound` ou `quiet`.

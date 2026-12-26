@@ -6,6 +6,7 @@
 import type { Tenu } from '../core/types';
 import { Calque } from './raster';
 import { dans, dir, entre, p, RAD, va, type Corps, type P } from './squelette';
+import type { Souplesse } from './encre';
 
 export interface Visee { x: number; y: number; ux: number; uy: number; vx: number; vy: number; peur: number; t: number; h: number }
 
@@ -19,8 +20,20 @@ export class Plume {
   private U(a: P) { const { peur, t, h } = this.v; return peur ? a.u * (1 - 0.1 * peur) + Math.sin(a.v * 0.33 + t * 7) * peur * 1.1 * Math.min(1, Math.max(0, a.v / h)) : a.u; }
   /** rien ne passe sous le sol : ce qui s'y enfonce s'y aplatit */
   private V(a: P) { const v = Math.max(this.bas, a.v); return this.v.peur ? v * (1 + 0.2 * this.v.peur) : v; }
-  X(a: P) { const v = this.v; return v.x + this.U(a) * v.ux + this.V(a) * v.vx; }
-  Y(a: P) { const v = this.v; return v.y + this.U(a) * v.uy + this.V(a) * v.vy; }
+  /** ce qui bouge vite se courbe et traîne ; null : raide */
+  souple: Souplesse | null = null;
+  private x0(a: P) { const v = this.v; return v.x + this.U(a) * v.ux + this.V(a) * v.vx; }
+  private y0(a: P) { const v = this.v; return v.y + this.U(a) * v.uy + this.V(a) * v.vy; }
+  X(a: P) { const x = this.x0(a), s = this.souple; if (!s) return x; s.en(x, this.y0(a)); return x + s.dx; }
+  Y(a: P) { const y = this.y0(a), s = this.souple; if (!s) return y; s.en(this.x0(a), y); return y + s.dy; }
+  /** ce qui est en bois ou en fer attend ici que l'encre ait coulé ; null : rien ne coule, on dessine à mesure */
+  durs: { f: () => void; v: Visee; bas: number; fond: number; dessous: boolean }[] | null = null;
+  /** dessine `f`, un objet et non un corps : il ne plie pas, il ne fond pas. `dessous` : ce qui est déjà peint passe devant lui */
+  raide(f: () => void, dessous = false) { if (this.durs) this.durs.push({ f, v: this.v, bas: this.bas, fond: this.c.fond, dessous }); else f(); }
+  poserDurs() {
+    const l = this.durs, { v, bas } = this, { fond } = this.c; this.durs = null; if (!l) return;
+    for (const d of l) { this.v = d.v; this.bas = d.bas; this.c.fond = d.fond; this.c.dessous = d.dessous; d.f(); } this.v = v; this.bas = bas; this.c.fond = fond; this.c.dessous = false;
+  }
 
   /** dessine `f` affaissé sur le sol : 1 debout, 0 à plat */
   tasser(k: number, f: () => void) { const v = this.v; this.v = { ...v, vx: v.vx * k, vy: v.vy * k }; f(); this.v = v; }
@@ -40,7 +53,13 @@ export class Plume {
   }
 
   /** Polygone à arêtes vives. `lisere` 0..255 : jour laissé au bord de la pièce quand elle passe devant une autre. */
-  plein(pts: P[], lisere = 0) { const b = this.pts; b.length = 0; for (const a of pts) b.push(this.X(a), this.Y(a)); this.c.remplir(b, lisere); }
+  plein(pts: P[], lisere = 0) {
+    const b = this.pts, s = this.souple; b.length = 0; if (!s) { for (const a of pts) b.push(this.x0(a), this.y0(a)); this.c.remplir(b, lisere); return; }
+    // un bord droit ne sait pas plier : on le coupe tous les 5 px
+    let q = pts[pts.length - 1]!, xa = this.x0(q), ya = this.y0(q);
+    for (const a of pts) { const x = this.x0(a), y = this.y0(a), n = Math.min(16, Math.ceil(Math.hypot(x - xa, y - ya) / 5)); for (let k = 1; k <= n; k++) { const X = xa + (x - xa) * k / n, Y = ya + (y - ya) * k / n; s.en(X, Y); b.push(X + s.dx, Y + s.dy); } xa = x; ya = y; }
+    this.c.remplir(b, lisere);
+  }
   /** contour adouci passant par les points (Catmull-Rom fermé) */
   doux(pts: P[], lisere = 0, pas = 4) {
     const n = pts.length, b = this.pts; b.length = 0;
@@ -54,12 +73,15 @@ export class Plume {
     this.c.remplir(b, lisere);
   }
   /** segment à bouts ronds, rayons différents */
-  membre(a: P, ra: number, b: P, rb: number, lisere = 0) { this.plein(enveloppe([[a, ra], [b, rb]]), lisere); }
+  membre(a: P, ra: number, b: P, rb: number, lisere = 0) {
+    const s = this.souple; if (s) { s.en((this.x0(a) + this.x0(b)) / 2, (this.y0(a) + this.y0(b)) / 2); const k = 1 / (1 + 0.055 * Math.hypot(s.dx, s.dy)); ra *= k; rb *= k; } // il s'étire : il s'amincit
+    this.plein(enveloppe([[a, ra], [b, rb]]), lisere);
+  }
   rond(o: P, r: number, lisere = 0) { this.plein(cercle(o, r), lisere); }
   trait(a: P, b: P) { this.c.trait(this.X(a), this.Y(a), this.X(b), this.Y(b)); }
   ligne(pts: P[]) { for (let i = 1; i < pts.length; i++) this.trait(pts[i - 1]!, pts[i]!); }
   point(a: P) { this.c.pixel(Math.floor(this.X(a)), Math.floor(this.Y(a))); }
-  ajour(a: P, v = 255) { this.c.ajour(this.X(a), this.Y(a), v); }
+  ajour(a: P, v = 255, or = 0) { this.c.ajour(this.X(a), this.Y(a), v, or); }
   /** un grand jour rectangulaire découpé dans une pièce déjà peinte : `f` rend sa clarté 0..255, (u, v) de 0 à 1 depuis le coin `a` */
   jour(a: P, b: P, f: (u: number, v: number) => number) {
     const x0 = Math.round(Math.min(this.X(a), this.X(b))), x1 = Math.round(Math.max(this.X(a), this.X(b))), y0 = Math.round(Math.min(this.Y(a), this.Y(b))), y1 = Math.round(Math.max(this.Y(a), this.Y(b)));

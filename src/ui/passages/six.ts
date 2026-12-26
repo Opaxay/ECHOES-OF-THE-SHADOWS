@@ -73,9 +73,9 @@ export class Six implements Passage {
     const o = this.vol(t); if (o && o.y > 0) { const z = o.z, u = (o.x + o.bec[0] - SX) / o.s, n = this.fil[this.fil.length - 1]; if (!n || Math.hypot(n.u - u, n.v - this.av - z) > 5) this.fil.push({ u, v: this.av + z, h: Math.max(1, (rangDe(z) - o.y - o.bec[1]) / o.s), vh: 0, a: hash(this.fil.length, 3, 1) * 6 }); }
     for (const q of this.fil) if (q.h > 0) { q.vh = Math.min(46, q.vh + 60 * dt); q.h = Math.max(0, q.h - q.vh * dt); q.u += Math.sin(this.vie * 2.1 + q.v * .03) * 5 * dt; }
   }
-  /** Le corbeau vient de derrière nous, passe, et franchit la crête. */
+  /** Le corbeau vient de derrière nous : il entre par le bord, vite, puis s'éloigne et franchit la crête. */
   private vol(t: number): (Vol & { z: number }) | null {
-    const u = (t - T.corbeau) / (T.passe - T.corbeau); if (u <= 0 || u >= 1) return null; const z = mix(-44, 640, u ** 1.7), y0 = rangDe(z), s = grand(y0), x = SX + mix(-215, 0, smooth(0, .62, u)) + (this.place[0] - SX + 4) * smooth(.3, 1, u), k = clamp(.24 + s * .8, .34, 1.15);
+    const u = (t - T.corbeau) / (T.passe - T.corbeau); if (u <= 0 || u >= 1) return null; const z = mix(-44, 640, u ** 1.7), y0 = rangDe(z), s = grand(y0), x = SX + mix(-215, 0, smooth(0, .62, u)) - 66 * (1 - Math.min(1, u / .17)) ** 2 + (this.place[0] - SX + 4) * smooth(.3, 1, u), k = clamp(.24 + s * .8, .34, 1.15);
     const f = image(this.oiseau.fly_e, t), y = mix(y0 - 74 * s, CR + 9 - 34 * smooth(1, .55, u), smooth(.12, .6, u)); return { x, y, s, f, z, bec: [this.pointe(f)[0] * k, this.pointe(f)[1] * k] };
   }
   /** le bout du bec : le point le plus en avant de cette image */

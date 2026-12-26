@@ -20,6 +20,8 @@ const RESTES: Record<string, Forme> = {
 /** (où, quoi, son) ; et, au bord de la table, le corbeau : (de côté, à quelle hauteur) */
 const LA = [[972, 'charrette', 'wheel'], [772, 'patere', 'cape'], [684, 'papier', 'child_laugh'], [584, 'cloche', 'watcher_toll'], [474, 'meubles', 'shutters']] as const;
 const POSE = { x: 474 - 20, z: 27 };
+/** la trame, déjà à l'échelle des tons (et le demi qui arrondit) */
+const G = Float32Array.from(BAYER, v => (v - .5) * 1.05 + .5);
 interface Chose { x: number; w: number; h: number; m: Uint8Array; /** la même, trois fois plus fine : son ombre est grande */ fin: Uint8Array; fw: number; fh: number; son: string; dit: boolean; /** ligne du sol */ y: number }
 
 export class Sept implements Passage {
@@ -78,8 +80,8 @@ export class Sept implements Passage {
   draw(b: Buf) {
     const { A, B, ombre: O, vie, t } = this, cam = Math.round(this.cam), L = this.feu, doux = this.doux ? .45 : 1, coup = smooth(0, .2, this.depuis) * Math.exp(-this.depuis * 3) * this.reste * doux, onde = this.depuis * 300, fo = smooth(0, .12, this.depuis) * Math.exp(-this.depuis * 1.5) * this.reste * doux, ne = smooth(PREMIER, PREMIER + 1.7, vie), lx = L.x - cam, ly = SOL - L.z, vac = 1 + .03 * Math.sin(vie * 9) + .02 * Math.sin(vie * 23);
     O.fill(0); const oiseau = this.perche;
-    for (const c of [...this.choses].sort((p, q) => Math.abs(p.x - L.x) - Math.abs(q.x - L.x)).slice(0, 2)) { // les suivantes jettent leur ombre hors de l'image
-      const on = (u: number, z: number) => { const a = Math.floor(u * 3 + c.fw / 2), j = c.fh - 1 - Math.floor(z * 3); return a >= 0 && a < c.fw && j >= 0 && j < c.fh && c.fin[j * c.fw + a]! > 0; }; for (const [k, e] of [[.96, 1], [.42 * fo, 1 + .1 + .34 * this.depuis], [.24 * fo, 1 + .2 + .6 * this.depuis]] as const) if (k > .1) this.jeter(c.x, c.y, c.w, c.h, on, L, cam, k, e);
+    for (const [n, c] of this.choses.filter(c => Math.abs(c.x - L.x) < 330).sort((p, q) => Math.abs(p.x - L.x) - Math.abs(q.x - L.x)).entries()) { // au-delà des deux plus proches, l'ombre est hors de l'image, sauf son trait par terre : elle n'a pas d'écho
+      const on = (u: number, z: number) => { const a = Math.floor(u * 3 + c.fw / 2), j = c.fh - 1 - Math.floor(z * 3); return a >= 0 && a < c.fw && j >= 0 && j < c.fh && c.fin[j * c.fw + a]! > 0; }; for (const [k, e] of [[.96, 1], [.42 * fo, 1 + .1 + .34 * this.depuis], [.24 * fo, 1 + .2 + .6 * this.depuis]] as const) if (k > .1 && (n < 2 || e === 1)) this.jeter(c.x, c.y, c.w, c.h, on, L, cam, k, e);
     }
     {
       if (oiseau.f) { const f = oiseau.f, a = f.surface.albedo, W = Math.max(f.ax, a.w - f.ax) * 2; this.jeter(oiseau.x, RANG, W, oiseau.z + f.ay, (u, z) => { const U = u + f.ax - .5, Z = f.ay - (z - oiseau.z) - .5, p = Math.floor(U), j = Math.floor(Z), q = U - p, w = Z - j, al = (i: number, k: number) => i >= 0 && k >= 0 && i < a.w && k < a.h && a.data[(k * a.w + i) * 4 + 3]! > 127 ? 1 : 0; return mix(mix(al(p, j), al(p + 1, j), q), mix(al(p, j + 1), al(p + 1, j + 1), q), w) > .5; }, L, cam, .96); }
@@ -87,10 +89,10 @@ export class Sept implements Passage {
     const n = MURS.length - 1, m = HERBE.length - 1, P = 1 / (mix(26, 138, ne) + 26 * coup), force = (.35 + 1.15 * ne) * vac * (1 + .22 * coup), F2 = smooth(PREMIER, PREMIER + .3, vie);
     // la clarté selon la distance (au carré, par paquets de 16), avec le cercle que chaque battement envoie
     const lum = this.lum; for (let i = 0; i < lum.length; i++) { const d = Math.sqrt(i * 16 + 8), an = d - onde, q = an < 6 && an > -34 ? 1 - Math.abs(an + 8) / 27 : 0; lum[i] = force * fonte(d * P) * F2 + (q > 0 ? .34 * fo * q : 0); }
-    for (let y = 0; y < 270; y++) { const r = y * LARGE + cam, by = (y & 7) << 3, mur = y < MUR, ey = y - ly, prof = mur ? SOL - MUR : 0, dy2 = ey * ey * (mur ? 1 : 1.7) + prof * prof, dl2 = ey < 0 ? ey * ey * 5 : dy2; for (let x = 0; x < 480; x++) {
-      const X = x + cam, o = y * 480 + x, plaine = X >= COIN && (mur || X > COIN + 6), a = X >= 0 && X < LARGE ? A[r + x]! : 0; if (!a) { b.px[o] = MURS[y < PLAINE && bayer(x, y) < .25 * smooth(40, PLAINE, y) ? 1 : 0]!; continue; }
+    const px = b.px, M = MURS, H = HERBE; for (let y = 0; y < 270; y++) { const r = y * LARGE + cam, by = (y & 7) << 3, mur = y < MUR, ey = y - ly, prof = mur ? SOL - MUR : 0, dy2 = ey * ey * (mur ? 1 : 1.7) + prof * prof, dl2 = ey < 0 ? ey * ey * 5 : dy2; for (let x = 0; x < 480; x++) {
+      const X = x + cam, o = y * 480 + x, plaine = X >= COIN && (mur || X > COIN + 6), a = X >= 0 && X < LARGE ? A[r + x]! : 0; if (!a) { px[o] = M[y < PLAINE && bayer(x, y) < .25 * smooth(40, PLAINE, y) ? 1 : 0]!; continue; }
       const dx = x - lx; let l = lum[Math.min(LUM - 1, (dx * dx + (plaine ? dl2 : dy2)) >> 4)]!; const e = B[r + x]!; if (e) l *= e < 0 === dx < 0 ? .72 : 1.28; const s = O[o]!; if (s) l *= 1 - s;
-      const v = Math.round((.03 + .045 * a * ne + l * a) * (plaine ? m : n) + (BAYER[by | X & 7]! - .5) * 1.05); b.px[o] = plaine ? HERBE[v < 0 ? 0 : v > m ? m : v]! : MURS[v < 0 ? 0 : v > n ? n : v]!;
+      const v = (.03 + (.045 * ne + l) * a) * (plaine ? m : n) + G[by | X & 7]! | 0; px[o] = plaine ? H[v > m ? m : v]! : M[v > n ? n : v]!;
     } }
     this.nommer(b, lx, ly);
     for (const c of this.choses) this.chose(b, c, cam, lx, ly, P, force * F2); if (oiseau.f) { const X = oiseau.x - cam, d = Math.hypot(X - lx, oiseau.z - L.z); if (X > -30 && X < 510) corps(b, oiseau.f, X, RANG - oiseau.z, { ramp: SOIR, vers: [lx < X ? -1 : 1, .4], fil: .5 * fonte(d * P) + .05, fond: .1 + .4 * fonte(d * P) }); }

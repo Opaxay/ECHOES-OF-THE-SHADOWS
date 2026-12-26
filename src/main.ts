@@ -133,7 +133,7 @@ class Game {
     const { ui, world } = this;
     if (this.phase === 'title') { const s = ui.titleScene(); if (s) this.renderer.render(s); ui.drawTitle(); return; }
     if (this.phase !== 'play') return; if (ui.screen === 'end' && ui.couvre) { ui.drawHud(null); return; } // un passage : le monde d'avant est parti, celui d'après n'est pas là
-    const s = world.scene(alpha), o = ui.options; if (o.reduceShake) s.post.shake = s.post.jolt = 0; if (o.reduceFlash) { s.post.flash = 0; s.lights = s.lights.map(l => ({ ...l, flicker: l.flicker * .25 })); if (s.sonar) s.sonar.soft = true; }
+    const s = world.scene(alpha), o = ui.options; if (o.reduceShake) s.post.shake = s.post.jolt = 0; if (o.reduceFlash) { s.post.flash = 0; for (const b of s.belief) b.eclat = 0; s.lights = s.lights.map(l => ({ ...l, flicker: l.flicker * .25 })); if (s.sonar) s.sonar.soft = true; }
     if (!ui.couvre) this.renderer.render(s); ui.drawHud(world, s.cam);
   }
   private frame = (t: number) => {

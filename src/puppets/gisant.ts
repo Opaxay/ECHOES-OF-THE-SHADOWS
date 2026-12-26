@@ -72,8 +72,6 @@ const anims: Record<string, Anim> = {
 // ───────────────────────── COUPE ─────────────────────────
 function dessiner(pl: Plume, c: Corps, i: Instant) {
   const q = i.q, a = c.air * q.ra! * 0.9, n = (x: number, y: number) => dans(c.nuque, c.aBuste, x, y), t = (x: number, y: number) => dans(c.taille, (c.aBuste + c.aBassin) / 2, x, y);
-  // billot sous la nuque, resté là quand il se redresse
-  pl.plein([p(-25, 0), p(-24.4, 1.9), p(-19.6, 1.9), p(-19, 0)]);
   const la = q.vide! < 0.5;
   if (la && q.b2! > 0.05) bras(pl, c, 2, q.b2!, 0);
   if (la) { pl.membre(c.taille, 3, c.nuque, 2.3); pl.membre(n(0, -1), 1.3, entre(c.nuque, c.crane, 0.7), 1.1); tete(pl, c, q.bouche!); if (i.forme === 1) barbe(pl, c, n, q.bouche!); if (i.forme === 2) natte(pl, c); }
@@ -85,8 +83,12 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
   pl.galon(p(c.bassin.u - 6, 1.5), p(pied.u + 1, 1.5));
   if (la) { pl.galon(p(g.u - 1, g.v + 0.4), p(g.u - 6, 2.6), 1, 90); pl.galon(p(pied.u - 1.4, 5.4), p(pied.u - 6, 2.8), 1, 90); }
   if (la && q.b1! > 0.05) bras(pl, c, 1, q.b1!, 90);
-  if (q.chaine! > 0.02) chaine(pl, i.t, 14 + (1 - q.chaine!) * 60);
   if (q.coupe! > 0.5) { const m = va(entre(c.po1, c.po2, 0.5), p(0.6, 2.4)), k = (x: number, y: number) => dans(m, c.aTete * 0.7 - 4, x, y); pl.plein([k(-2.8, 1.6), k(2.8, 1.6), k(1.5, -1.6), k(-1.5, -1.6)]); }
+}
+/** le billot sous la nuque, resté là quand il se redresse, et la chaîne : du bois et du fer, ils ne fondent pas avec lui */
+function meuble(pl: Plume, _: Corps, { q, t }: Instant) {
+  pl.plein([p(-25, 0), p(-24.4, 1.9), p(-19.6, 1.9), p(-19, 0)]);
+  if (q.chaine! > 0.02) chaine(pl, t, 14 + (1 - q.chaine!) * 60);
 }
 function bras(pl: Plume, c: Corps, n: 1 | 2, k: number, l: number) {
   const e = n === 1 ? c.ep1 : c.ep2, d = entre(e, n === 1 ? c.co1 : c.co2, k), m = entre(d, n === 1 ? c.po1 : c.po2, k);
@@ -112,12 +114,12 @@ function chaine(pl: Plume, t: number, bas: number) {
 }
 
 export const gisant = humain({
-  hauteur: 46, base, anims, gabarit, liens: {}, attaches: () => ({}),
+  hauteur: 46, base, anims, gabarit, encre: 0.6, liens: {}, attaches: () => ({}),
   viser(q, cible, k) {
     // la main libre va vers la cible, à bout de bras ; elle se laisse prendre ou lâcher peu à peu, sinon elle saute quand le geste change
     const u = cible.u + 14, v = cible.v - 6, d = Math.hypot(u, v) || 1, l = Math.min(d, 16), g = k * 0.8 * borne((q.b1! - 0.3) / 0.5) * (1 - borne(q.c1!)) * (1 - borne(2 * q.coupe!)); if (g <= 0) return;
     q.m1x = q.m1x! + (u / d * l - q.m1x!) * g; q.m1y = q.m1y! + (v / d * l - q.m1y!) * g;
   },
   oeil: c => [dans(c.crane, c.aTete, 1.9, 0.5, c.tf)],
-  dessiner,
+  dessiner, meuble,
 });

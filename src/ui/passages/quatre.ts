@@ -2,6 +2,7 @@
  *  Puis, sans que le cadre bouge, le temps passe sur la salle. Les mêmes têtes, les mêmes chapeaux, le même lustre ; et lui, qui arrive. */
 import type { CharSet } from '../../art/chars';
 import { dos, GENS } from '../../levels/salle.dos';
+import { couler, Encre } from '../../puppets/encre';
 import { Calque, poser } from '../../puppets/raster';
 import { bayer, blendOpaque, Buf, clamp, expand, hash, mix, noise, ramp, rng, smooth, type Color } from '../gfx';
 import { halo, Heros, type Jour } from './corps';
@@ -11,7 +12,7 @@ import { Nom } from './lettres';
 const W = 480, H = 270, SOL = 214, V = 72, FW = 580, OUEST = 40;
 /** dehors : où il part, où il s'arrête ; l'affiche de la salle (l'image imprimée, sans sa marge) */
 const DEPART = 36, ARRET = 296, AF = { x: 286, y: 118, w: 72, h: 40 }, CAM = AF.x + AF.w / 2 - 240;
-const T = { arret: (ARRET - DEPART) / V, leve: 3.85, zoom: 4.5, la: 5.7, meurt: 8.9, passe: 10.7, fini: 12.5, entre: 12.2, craque: 11.9, halte: 14, nom: 14.4 };
+const T = { arret: (ARRET - DEPART) / V, leve: 3.85, zoom: 4.5, la: 5.7, meurt: 8.9, boit: 10, passe: 10.7, fini: 12.5, entre: 12.2, craque: 11.9, halte: 14, nom: 14.4 };
 /** dedans : la toile, le lustre, son pas dans l'allée ; les lampes des loges, dans l'ordre où elles meurent */
 const TO = { x0: 104, x1: 376, y0: 42, y1: 128 }, LU = { x: 240, y: 23 }, PAS_N = 30, LAMPES: readonly Pt[] = [[453, 98], [27, 40], [27, 98], [453, 40]];
 const pack = (r: number, g: number, b: number): Color => (0xff000000 | b << 16 | g << 8 | r) >>> 0;
@@ -50,6 +51,9 @@ const oiseau = (bat: number, sens: number): Pt[][] => ([[[10, .2], [6.6, -1.6], 
 const DEBOUT: Record<string, 1 | 2> = { '-1:1:3': 1, '-1:3:2': 2, '-1:4:1': 1, '1:1:2': 2, '1:3:3': 1, '1:4:1': 2 };
 const TEINTES = [1, 3, 1, 3, 1, 3, 0, 0, 3, 1, 3, 1] as const;
 
+/** l'instant où l'oiseau passe derrière la danseuse, à son troisième tour */
+const RENTRE = Math.PI * 3;
+
 export class Quatre implements Passage {
   readonly dur = 16.2; readonly notes: Note[] = []; private t = 0; private vie = 0; private cam = 0; private readonly R = rng(77);
   private readonly dehors: Heros; private readonly lui: Heros; private readonly nom = new Nom('IV', 'ILLUSION', false, 12);
@@ -57,7 +61,7 @@ export class Quatre implements Passage {
   private readonly ciel = new Ciel(-30, 176, 46); private readonly loin = maisons(700, 92, 31, [14, 32, 24, 74], { fen: 'points' }); private readonly mur = new Float32Array(FW * H); private readonly cloches = new Plan(106, 270); private readonly dalles = new Float32Array(1500 * (H - SOL));
   // dedans : de quoi c'est fait, ce que ça renvoie ; puis, par pixel, ce que chaque lumière y ajoute : `k` avant (l'air, les loges, le lustre, la toile), `n` maintenant (le jour, sa lampe, la toile qui en reçoit la lueur)
   private readonly m = new Uint8Array(W * H); private readonly a0 = new Float32Array(W * H); private readonly k = [0, 1, 2, 3].map(() => new Float32Array(W * H)); private readonly pr = new Uint8Array(W * H); private readonly n = [0, 1, 2].map(() => new Float32Array(W * H)); private readonly nr = new Uint8Array(W * H).fill(4); private readonly jour = new Float32Array(W * H);
-  private readonly gens: Quelquun[] = []; private readonly S = new Buf(W, H); private imprime = false; private readonly poussiere: Grain[] = []; private vuePoussiere = 0; private readonly pellicule = Float32Array.from({ length: 8192 }, (_, i) => hash(i, 3) - .5); private readonly calque = new Calque(); private readonly vu = new Uint8ClampedArray(W * H * 4);
+  private readonly gens: Quelquun[] = []; private readonly S = new Buf(W, H); private imprime = false; private readonly poussiere: Grain[] = []; private vuePoussiere = 0; private readonly pellicule = Float32Array.from({ length: 8192 }, (_, i) => hash(i, 3) - .5); private readonly calque = new Calque(); private readonly encres = [new Encre(), new Encre()] as const; private readonly vu = new Uint8ClampedArray(W * H * 4);
   constructor(hero: CharSet) { this.dehors = new Heros(hero, DEPART, SOL + 6); this.lui = new Heros(hero, 240, 262 + 34, 'n'); this.facade(); this.salle(); this.public(); this.fige(); this.cam = -36; }
 
   // ───── dehors ─────
@@ -153,10 +157,10 @@ export class Quatre implements Passage {
   }
   /** Le souvenir : les couleurs passées, la pellicule qui grouille. */
   private jadis(b: Buf) {
-    const { t, vie, a0, pr, pellicule: G } = this, [k0, k1, k2, k3] = this.k as [Float32Array, Float32Array, Float32Array, Float32Array], vac = (s: number) => 1 + .05 * Math.sin(vie * 11 + s) + .04 * Math.sin(vie * 23 + s * 3), g1 = (1 - smooth(T.meurt, T.meurt + .9, t)) * vac(1), g2 = (1 - smooth(T.meurt + .6, T.meurt + 1.7, t)) * vac(2), g3 = (1 - smooth(T.meurt + 1.2, T.passe + .4, t)) * vac(3), o0 = Math.floor(vie * 14) * 2711 & 8191, P = b.px, nm = NT - 1;
+    const { t, vie, a0, pr, pellicule: G } = this, [k0, k1, k2, k3] = this.k as [Float32Array, Float32Array, Float32Array, Float32Array], vac = (s: number) => 1 + .05 * Math.sin(vie * 11 + s) + .04 * Math.sin(vie * 23 + s * 3), g1 = (1 - smooth(T.meurt, T.meurt + .9, t)) * vac(1), g2 = (1 - smooth(T.meurt + .6, T.meurt + 1.7, t)) * vac(2), g3 = (1 - smooth(T.meurt + 1.35, T.passe + .4, t)) * vac(3), o0 = Math.floor(vie * 14) * 2711 & 8191, P = b.px, nm = NT - 1;
     const met = (i: number, a: number, rampe: number) => { const v = (a * (k0[i]! + g1 * k1[i]! + g2 * k2[i]! + g3 * k3[i]!) + G[o0 + i * 7 & 8191]! * .055) * nm + TRAME[i]! * 1.4 + .5; P[i] = RAMPES[rampe * NT + (v < 0 ? 0 : v > nm ? nm : v | 0)]!; };
     for (let i = 0; i < W * H; i++) met(i, a0[i]!, pr[i]!);
-    if (g3 > .02) this.danse(b, Math.min(1, g3 * 1.2)); this.foule((x, y, ton, rampe) => { if (x >= 0 && y >= 0 && x < W && y < H) met(y * W + x, ton, rampe); }, this.joie);
+    if (g3 > .02) this.danse(b, Math.min(1, g3 * 1.6)); this.foule((x, y, ton, rampe) => { if (x >= 0 && y >= 0 && x < W && y < H) met(y * W + x, ton, rampe); }, this.joie);
   }
   /** Maintenant : le jour gris, et ce que sa lanterne éclaire. */
   private present(b: Buf) {
@@ -175,8 +179,10 @@ export class Quatre implements Passage {
   }
   /** Une ombre danse sur la toile, un oiseau lui tourne autour. On ne voit pas qui les montre. */
   private danse(b: Buf, k: number) {
-    const v = this.vie, { calque, vu } = this, X = 240 + 44 * Math.sin(v * .9), a = v * 1.5, ox = X + 66 * Math.cos(a), oy = 78 + 13 * Math.sin(a * 1.3), pose = (l: Pt[][], x: number, y: number) => { for (const f of l) calque.remplir(f.flatMap(([p, q]) => [x + p, y + q])); }; pose(danseuse(v), X, 126.5); pose(oiseau(Math.sin(v * 15), -Math.sin(a) > 0 ? 1 : -1), ox, oy);
-    poser(vu, calque.detacher(0, 0, 0), 0, 0, 1, (x, y) => this.m[y * W + x] !== 4); const C = RAMPES[2 * NT + 5]!; for (let y = TO.y0; y < TO.y1; y++) for (let x = Math.max(TO.x0, Math.floor(X - 84)); x < Math.min(TO.x1, X + 84); x++) { const o = (y * W + x) * 4; if (vu[o]) { b.px[y * W + x] = blendOpaque(b.px[y * W + x]!, C, Math.round(vu[o]! * k * .94)); vu[o] = vu[o + 1] = vu[o + 2] = 0; } }
+    const v = this.vie, { calque, vu } = this, X = 240 + 44 * Math.sin(v * .9), a = v * 1.5, cache = (x: number, y: number) => this.m[y * W + x] !== 4;
+    // chacun son encre : un geste vif traîne un peu. L'oiseau revient derrière elle ; puis la lumière qui la porte faiblit, elle s'affaisse, et la toile la boit
+    const pose = (n: 0 | 1, l: Pt[][], x: number, y: number, r = 1) => { if (r <= 0) return; for (const f of l) calque.remplir(f.flatMap(([p, q]) => [x + p, y + q])); const e = this.encres[n]; e.souple.allure = 99; e.passer(calque, v, 0, 0, x, n ? y + 12 : 126.5, 1, !n); if (r < 1) couler(calque, r, true, 0, 0, v, 1); poser(vu, calque.detacher(0, 0, 0), 0, 0, 1, cache); };
+    pose(0, danseuse(v), X, 126.5, 1 - (v - T.boit) / .7); if (v < RENTRE) { const q = smooth(RENTRE - .8, RENTRE, v); pose(1, oiseau(Math.sin(v * 15) * (1 - .45 * q), -Math.sin(a) > 0 ? 1 : -1), X + 66 * Math.cos(a), mix(78 + 13 * Math.sin(a * 1.3), 109, q)); } const C = RAMPES[2 * NT + 5]!; for (let y = TO.y0; y < TO.y1; y++) for (let x = Math.max(TO.x0, Math.floor(X - 84)); x < Math.min(TO.x1, X + 84); x++) { const o = (y * W + x) * 4; if (vu[o]) { b.px[y * W + x] = blendOpaque(b.px[y * W + x]!, C, Math.round(vu[o]! * k * .94)); vu[o] = vu[o + 1] = vu[o + 2] = 0; } }
   }
   /** un point de cuivre : dans le souvenir ou maintenant, selon où le temps est descendu */
   private cuivre(b: Buf, x: number, y: number, a: number, fr: number, feu: number) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= W || y >= H) return; const i = y * W + x, now = this.ligne[i]! < fr; b.px[i] = RAMPES[(now ? 4 : 2) * NT + Math.round(clamp(now ? a * .34 + .03 : a * (.4 + .55 * feu)) * (NT - 1))]!; }
@@ -205,20 +211,22 @@ export class Quatre implements Passage {
   }
   draw(b: Buf) {
     const { t, vie } = this, z = smooth(T.zoom, T.la, t);
-    if (z < 1) { const cam = Math.round(this.cam); this.laRue(b, cam); this.affiche(b, cam, z); vignette(b, .7 * (1 - z)); }
+    if (z < 1) { const cam = Math.round(this.cam); if (z <= 0 || !this.gele || (z < .35 && this.tour++ % 2)) { this.laRue(b, cam); if (z > 0) { this.agrandi.set(b.px); this.gele = true; } } this.affiche(b, cam, z); vignette(b, .7 * (1 - z)); }
     else {
       this.dedans(b); if (t > T.entre) { const f = this.lui, fl = f.flamme(0), k = 1 + .035 * Math.sin(vie * 9) + .025 * Math.sin(vie * 23); for (let i = -12; i < 13; i++) for (let j = -3; j < 5; j++) if (Math.hypot(i / 12, (j - .5) / 3.4) < 1 && bayer(Math.round(f.x) + i, j + 8) < .75) b.set(f.x + i, Math.round(f.y) + j - 1, SOIR[1]!); if (fl) halo(b, fl.x, fl.y, 34 * k, .4); f.draw(b, 0, { ramp: SOIR, vers: [.5, -1], fil: .26, fond: .34, rouge: 1.15, ...(fl ? { lampe: { ...fl, k: .85 * k, r: 28 } } : {}) }); if (fl) { b.set(fl.x, fl.y, SOIR[SOIR.length - 1]!); b.set(fl.x, fl.y - 1, SOIR[SOIR.length - 1]!); } }
       const n = smooth(T.passe, T.fini, t); if (n > 0) voltige(b, vie, Math.round(70 * n), 180, 150, 150, 110, SOIR[17]!, .5, 11); grains(b, this.poussiere, vie - this.vuePoussiere, 0, SOIR, 240, 60); this.vuePoussiere = vie; vignette(b, .5 + .3 * n); this.nom.draw(b, 240, 79, smooth(T.nom, T.nom + 1.6, t), { x: 250, y: 220 }, vie);
     }
     noir(b, 1 - smooth(0, .9, t));
   }
+  /** en s'approchant, la rue sort du cadre : on n'en repeint plus qu'une image sur deux, puis plus rien */
+  private gele = false; private tour = 0;
   /** L'image imprimée sur l'affiche. En s'approchant, ses points s'affinent, et elle se met à vivre. */
   private readonly loupe = new Uint32Array(W * H); private readonly agrandi = new Uint32Array(W * H);
   private affiche(b: Buf, cam: number, z: number) {
     const e = mix(1, W / AF.w, z * z * (3 - 2 * z)), cx = AF.x + AF.w / 2 - cam, cy = AF.y + AF.h / 2, ox = mix(cx, 240, z), oy = mix(cy, 135, z), q = Math.max(1, Math.round(W / AF.w / e)), w = Math.ceil(W / q), M = this.loupe;
     // les gros points d'imprimerie : la moyenne de q x q pixels. Tant qu'elle n'est qu'imprimée, elle ne change pas
     if (z > 0 || !this.imprime) { this.dedans(this.S); this.imprime = true; const S = this.S.px; for (let j = 0; j * q < H; j++) for (let i = 0; i < w; i++) { let r = 0, g = 0, u = 0, n = 0; for (let y = j * q; y < Math.min(H, j * q + q); y++) for (let x = i * q; x < Math.min(W, i * q + q); x++) { const c = S[y * W + x]!; r += c & 255; g += c >>> 8 & 255; u += c >>> 16 & 255; n++; } const p = .34 * (1 - z); M[j * w + i] = pack(Math.round(mix(r / n, 150, p)), Math.round(mix(g / n, 104, p)), Math.round(mix(u / n, 92, p))); } }
-    const D = this.agrandi; if (z > 0) { D.set(b.px); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const X = Math.floor((x - ox) / e + cx), Y = Math.floor((y - oy) / e + cy); b.px[y * W + x] = X >= 0 && Y >= 0 && X < W && Y < H ? D[Y * W + X]! : SOIR[1]!; } }
+    const D = this.agrandi; if (z > 0) { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const X = Math.floor((x - ox) / e + cx), Y = Math.floor((y - oy) / e + cy); b.px[y * W + x] = X >= 0 && Y >= 0 && X < W && Y < H ? D[Y * W + X]! : SOIR[1]!; } }
     const hw = AF.w / 2 * e, hh = AF.h / 2 * e; for (let y = Math.max(0, Math.ceil(oy - hh)); y < Math.min(H, oy + hh); y++) for (let x = Math.max(0, Math.ceil(ox - hw)); x < Math.min(W, ox + hw); x++) { const U = (x - ox + hw) / (2 * hw), V1 = (y - oy + hh) / (2 * hh), u = Math.floor(U * W / q), v = Math.floor(V1 * H / q); if (z < .5 && noise((x - ox) / e * .13 + 40, (y - oy) / e * .15, 9) > .52 + 1.3 * Math.min(U, 1 - U, V1, 1 - V1) + z) continue; b.px[y * W + x] = M[Math.min(v, Math.ceil(H / q) - 1) * w + Math.min(u, w - 1)]!; }
   }
 }

@@ -186,7 +186,7 @@ export default function arche(): Level {
   // ───── un souvenir ─────
   /** Le même mur, un soir. Il n'a plus la force que d'un seul coup. */
   const souvenir: EchoScene = {
-    id: 'arche_dernier', at: { x: 838, y: PIED + 44 }, r: 120,
+    id: 'arche_dernier', at: { x: 838, y: PIED + 44 }, r: 120, plume: { x: 776, a: .5, y: MAISONS.find(m => m.id === 'm5')!.n, z: 52 },
     *play() {
       const m = maison('m5'), but = (m.porte.x0 + m.porte.x1) / 2 - 11; let vide = false;
       try {

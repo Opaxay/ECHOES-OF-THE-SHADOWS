@@ -3,8 +3,6 @@ import type { CharClip, CharFrame, CharSet } from '../../art/chars';
 import { GAITS, HERO, heroReach, onGround, REST_FEET, STANCE, strideOf, yawOf, HERO_FEET, HERO_YAW, capOf } from '../../art/stride';
 import { carry, legOf, march, plant, swing, type Foot, type Tread } from '../../world/feet';
 import { ALLURES, encore, INSTANTS, parti } from '../../art/envol';
-import type { Puppet, PuppetKind } from '../../core/types';
-import { peindre, PUPPET_HEIGHT, setAnim, updatePuppet } from '../../puppets';
 import { bayer, blendOpaque, Buf, clamp, expand, hex, mix, RAMP, ramp, type Color } from '../gfx';
 
 export const ROUGE = expand(ramp('2a0612 5c1024 a02030 e0382c ff6a3c ffb070'), 2);
@@ -71,22 +69,6 @@ export function arriver(set: CharSet, sens: 1 | -1, reste: number): Oiseau {
 }
 /** Il quitte son perchoir ; `t` : depuis le début de l'élan. */
 export function partir(set: CharSet, sens: 1 | -1, t: number): Oiseau { const d = sens > 0 ? 'e' : 'w', u = Math.max(0, t - INSTANTS.pousse); return { x: sens * parti(V, u), z: V.plonge(u), f: t < 10 / 15 ? image(set[`takeoff_${d}`], t) : image(set[`fly_${d}`], t - 10 / 15) }; }
-/** L'ombre d'un corps sur ce qui est déjà peint, plus grande que lui. */
-export function ombre(b: Buf, f: CharFrame | undefined, x: number, y: number, ech: number, k: number, c: Color = 0xff0f0607) {
-  if (!f || k <= 0) return; const a = f.surface.albedo, d = a.data, n = Math.round(k * 256); for (let j = 0; j < a.h * ech; j++) for (let i = 0; i < a.w * ech; i++) { const u = i / ech | 0, v = j / ech | 0; if (d[(v * a.w + u) * 4 + 3]! < 128) continue; const X = Math.round(x) + i - Math.round(f.ax * ech), Y = Math.round(y) + j - Math.round(f.ay * ech); if (X >= 0 && Y >= 0 && X < b.w && Y < b.h) b.px[Y * b.w + X] = blendOpaque(b.px[Y * b.w + X]!, c, n); }
-}
-/** Une ombre d'habitant, jouée par sa marionnette, sur un pan de mur dont le bas est à la ligne `y`. */
-export class Habitant {
-  readonly p: Puppet; private readonly vu = new Uint8ClampedArray(480 * 270 * 4);
-  constructor(kind: PuppetKind, x: number, private readonly y: number, anim: string, scale: number, facing: 1 | -1 = 1) { this.p = { kind, x, z: 0, screenId: 'mur', scale, facing, anim, animTime: 0, alpha: 1, eyes: 0, dread: 0 }; }
-  joue(a: string, fondu?: number) { if (this.p.anim !== a) setAnim(this.p, a, fondu === undefined ? {} : { fondu }); }
-  step(dt: number) { return updatePuppet(this.p, dt); }
-  /** `voit(x, y)` : cette ombre se lit ici */
-  draw(b: Buf, cam: number, k: number, voit?: (x: number, y: number) => boolean, c: Color = 0xff0f0607) {
-    const { p, y } = this, X = Math.round(p.x - cam), H = PUPPET_HEIGHT[p.kind] * p.scale; if (X < -140 || X > 620) return; peindre({ cam: { x: Math.round(cam), y: 0 }, puppets: [p], screens: [{ id: 'mur', y, x0: -9999, x1: 9999, z0: 0, z1: 400 }], time: 0 }, this.vu);
-    for (let j = Math.max(0, Math.floor(y - H * 1.5)); j < Math.min(270, y); j++) for (let i = Math.max(0, Math.floor(X - H)); i < Math.min(480, X + H); i++) { const q = this.vu[(j * 480 + i) * 4]!; if (q && (!voit || voit(i, j))) b.px[j * 480 + i] = blendOpaque(b.px[j * 480 + i]!, c, Math.round(q / 255 * k * 256)); }
-  }
-}
 /** Halo d'une flamme sur ce qui est déjà peint, par paliers. */
 export function halo(b: Buf, x: number, y: number, r: number, k: number, c: Color = hex('f0a659')) {
   for (let j = Math.max(0, Math.floor(y - r)); j < Math.min(b.h, y + r); j++) for (let i = Math.max(0, Math.floor(x - r)); i < Math.min(b.w, x + r); i++) { const ex = i - x, ey = (j - y) * 1.15, d = Math.sqrt(ex * ex + ey * ey) / r; if (d >= 1) continue; const q = Math.floor(((1 - d) ** 2 * k) * 9 + bayer(i, j)) / 9; if (q > 0) b.blend(i, j, c, q); }

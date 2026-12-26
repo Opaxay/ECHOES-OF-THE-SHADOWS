@@ -120,7 +120,7 @@ export function loadChars(): Promise<Record<CharId, CharSet>> {
   return (once ??= Promise.all([load('hero'), load('veilleur'), load('corbeau')]).then(([hero, veilleur, corbeau]) => ({ hero, veilleur, corbeau })));
 }
 let late: Promise<void> | null = null;
-/** Les planches des épisodes 3 et 6, fondues dans les mêmes clips : on les attend devant un écran noir, avant d'entrer dans un lieu. Sans elles le jeu tourne : il se rabat sur les poses communes. */
+/** Les planches des épisodes 3 et 6, puis la cloche gravée qui se pose dessus, fondues dans les mêmes clips : on les attend devant un écran noir, avant d'entrer dans un lieu. Sans elles le jeu tourne : il se rabat sur les poses communes. */
 export function lateChars(): Promise<void> {
-  return (late ??= loadChars().then(c => Promise.all(([['hero', 'hero2'], ['veilleur', 'veilleur2'], ['veilleur', 'veilleur3']] as const).map(async ([id, planche]) => { Object.assign(c[id], await load(planche, c[id])); }))).then(() => undefined, e => { console.warn(e); late = null; }));
+  return (late ??= loadChars().then(c => Promise.all(([['hero', 'hero2'], ['veilleur', 'veilleur2'], ['veilleur', 'veilleur3']] as const).map(async ([id, planche]) => { Object.assign(c[id], await load(planche, c[id])); })).then(async () => { Object.assign(c.veilleur, await load('oiseau', c.veilleur)); })).then(() => undefined, e => { console.warn(e); late = null; }));
 }

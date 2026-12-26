@@ -215,7 +215,7 @@ function fige({ q, forme, avant, depuis }: Instant): PuppetPose {
 }
 
 export const souffleuse: Personnage<Corps> = {
-  base, anims, hauteur: 32, tremble: { px: 0.3, pen: 0.8, yaw: 0.05, roll: 1.2, pitch: 0.06, jo: 0.05, '1x': 0.4, '1y': 0.3, '1a': 2, '2x': 0.4, '2y': 0.3, '2a': 2 },
+  base, anims, hauteur: 32, encre: 0.7, tremble: { px: 0.3, pen: 0.8, yaw: 0.05, roll: 1.2, pitch: 0.06, jo: 0.05, '1x': 0.4, '1y': 0.3, '1a': 2, '2x': 0.4, '2y': 0.3, '2a': 2 },
   liens: { ruban: { n: 2, l: 3.6, a: 150, suit: 0.4, courbe: 14, hz: 1.8, z: 0.2 } },
   // elle joue pour nous, mais ne quitte pas ses mains des yeux ; quand elle attend, elle ne regarde que toi
   regarder(q, cible, tete, k) {

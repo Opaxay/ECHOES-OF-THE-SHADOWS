@@ -20,6 +20,8 @@ const COUPS_H = [.12, .38], COUPS_F = [.25, .5], LACHE = .54, MONTE = .4;
 interface Bras { x: number; y: number }
 /** le pavé fuit vers nous ; il ne glisse pas sous ses bottes, qui sont à la ligne 3 */
 const PASR = 20, FAIBLIT = Float32Array.from({ length: PASR }, (_, k) => .955 ** k / PASR);
+/** ce qu'il reste du jour, loin de la fente où il entre ; et ce que renvoie chaque face des pierres */
+const LOIN = Float32Array.from({ length: 121 * 69 }, (_, i) => Math.exp(-Math.hypot(Math.min(W - 1, i % 121 * 4) - SX, Math.min(H - 1, Math.floor(i / 121) * 4) - SY) / 85) + .1), RENVOI = [0, .5, .55, 1.5, 0, 1.7, 1.2];
 const zone = (d: number) => (1 + d / 40) / (1 + 3 / 40), DL = 2600;
 
 export class Deux implements Passage {
@@ -79,12 +81,12 @@ export class Deux implements Passage {
   get coeur(): Pt { return [SX, SY + 60]; }
   draw(b: Buf) {
     const t = this.t, y = this.secousse > .3 ? Math.round(this.secousse * (Math.floor(t * 30) % 2 ? .5 : -.5)) : 0, cam = Math.round(this.cam);
-    const r = smooth(5.1, 7.3, t), D = this.dehors; if (r >= 1 && D && this.tour++ % 2) b.px.set(D); else { this.laRue(b, cam); if (r >= 1) (this.dehors ??= new Uint32Array(W * H)).set(b.px); }
+    const r = smooth(5.1, 7.3, t), D = this.dehors; if (r > .1 && D && this.tour++ % 2) b.px.set(D); else { this.laRue(b, cam); if (r > .1) (this.dehors ??= new Uint32Array(W * H)).set(b.px); }
     if (r > 0) this.dedans(b, 1 / mix(1 / 2.4, 1, r), y);
     vignette(b, .75); this.nom.draw(b, 240, 50, smooth(FINI - .1, FINI + 1.2, t), { x: SX, y: 170 }, this.vie);
     noir(b, 1 - smooth(0, .9, t));
   }
-  /** La rue, et lui. Une fois la fenêtre devant, une image sur deux suffit : on n'en voit que des fentes. */
+  /** La rue, et lui. Dès que la fenêtre passe devant, une image sur deux suffit : rien n'y bouge plus que son souffle. */
   private dehors: Uint32Array | null = null; private tour = 0; private claque = -1;
   private laRue(b: Buf, cam: number) {
     const t = this.t, f = this.h; this.ciel.draw(b, cam * .02, 0); this.loin.draw(b, cam * .08 + 20, 96, { R: SOIR, fond: .36, voile: .34, fil: .3, sx: SX, sy: SY, portee: 90, fen: w => ({ k: 1.1 * smooth(w.x * .012 + 1.6, w.x * .012 + 1.2, t), ouvert: 1 }) });
@@ -145,11 +147,11 @@ export class Deux implements Passage {
     }
   }
   /** la lueur d'un âtre dans notre dos */
-  private feu(x: number, y: number) { return this.feuX[x]! * this.feuY[y]! * (this.lampe * .5 + .5); }
   private readonly M0 = new Uint8Array(W * H); private readonly T0 = new Float32Array(W * H); private fige = -1;
   /** le mur, qui rentre par les bords, et les `n` premières planches */
+  private readonly U = new Uint16Array(W);
   private fond(s: number, sec: number, n: number) {
-    const { M, T } = this; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, u = Math.round((x - CX) / s + CX), v = Math.round((y - sec - CY) / s + CY), j = clamp(v, 0, H - 1) * W + clamp(u, 0, W - 1), m = this.mur[j]!; M[i] = m < 0 ? 0 : 1; T[i] = m; }
+    const { M, T, U, mur } = this; for (let y = 0, i = 0; y < H; y++) { const j = clamp(Math.round((y - sec - CY) / s + CY), 0, H - 1) * W; for (let x = 0; x < W; x++, i++) { const m = mur[j + U[x]!]!; M[i] = m < 0 ? 0 : 1; T[i] = m; } }
     for (let i = 0; i < n; i++) this.planche(this.planches[i]!, s, sec);
   }
   private planche(p: Planche, s: number, sec: number) {
@@ -158,27 +160,27 @@ export class Deux implements Passage {
     if (s < 1.01) { const cloue = (x: number, n: number) => { for (let q = 0; q < n; q++) { const X = x + (q ? 5 : -3), Y = Math.round(o.y + (X - 240) * ta) + (q ? 7 : -6) + sec; for (const [i, j, k] of [[0, 0, .1], [1, 0, .06], [0, 1, .04], [1, 1, .02], [0, -1, .34]] as const) if (Y + j >= 0 && Y + j < H) T[(Y + j) * W + X + i] = k; } }; cloue(CLOU_H - 8, COUPS_H.filter(c => t >= p.t + c).length); cloue(CLOU_F - 2, COUPS_F.filter(c => t >= p.t + c).length); }
   }
   private dedans(b: Buf, s: number, sec: number) {
-    const { M, T, F, O } = this, t = this.t; this.z = 1 + (s - 1) * 1.5; this.dy = sec; this.gens();
+    const { M, T, F, O } = this, t = this.t; this.z = 1 + (s - 1) * 1.5; this.dy = sec; this.gens(); for (let x = 0; x < W; x++) this.U[x] = clamp(Math.round((x - CX) / s + CX), 0, W - 1);
     // le mur et les planches clouées ne changent qu'à chaque planche : on garde leur image. Seules celles qui bougent se redessinent.
     const repos = s < 1.0001 && !sec, clouees = this.planches.filter(p => t >= p.t + COUPS_F[1]!).length; if (!repos || this.fige !== clouees) { this.fond(s, sec, clouees); this.fige = repos ? clouees : -1; this.M0.set(M); this.T0.set(T); } else { M.set(this.M0); T.set(this.T0); }
     for (let n = clouees; n < this.planches.length; n++) this.planche(this.planches[n]!, s, sec);
     for (let i = 0; i < W * H; i++) if (F[i]! < 0) M[i] = 3; else if (O[i]! < 0) M[i] = 4;
     // la lumière qui passe encore, et ses rais
     const J = this.jour, Q = this.rais, w = 121, voile = 1 + .07 * Math.sin(this.vie * .41) + .05 * Math.sin(this.vie * .73 + 2); // un nuage, dehors, passe devant le soleil
-    for (let j = 0; j < 69; j++) for (let i = 0; i < w; i++) { const x = Math.min(W - 1, i * 4), y = Math.min(H - 1, j * 4); let n = 0; for (let q = 0; q < 4; q++) { const Y = Math.min(H - 1, y + q); if (!M[Y * W + x]) n++; } J[j * w + i] = n / 4 * voile * (Math.exp(-Math.hypot(x - SX, y - SY) / 85) + .1); }
+    for (let j = 0; j < 69; j++) for (let i = 0; i < w; i++) { const x = Math.min(W - 1, i * 4), y = Math.min(H - 1, j * 4); let n = 0; for (let q = 0; q < 4; q++) { const Y = Math.min(H - 1, y + q); if (!M[Y * W + x]) n++; } J[j * w + i] = n / 4 * voile * LOIN[j * w + i]!; }
     const V = this.vers; for (let i = 0, o = 0; i < Q.length; i++) { let a = 0; for (let k = 0; k < PASR; k++) a += J[V[o++]!]! * FAIBLIT[k]!; Q[i] = a; }
-    const vide = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && !M[y * W + x], at = (x: number, y: number) => F[clamp(y, 0, H - 1) * W + clamp(x, 0, W - 1)]!;
+    const px = b.px, n1 = SOIR.length - 1, chaud = this.lampe * .5 + .5, at = (x: number, y: number) => F[clamp(y, 0, H - 1) * W + clamp(x, 0, W - 1)]!;
     const at4 = (x: number, y: number) => O[clamp(y, 0, H - 1) * W + clamp(x, 0, W - 1)]!;
-    const li = this.rai; for (let y = 0; y < H; y++) { const j = y >> 2, v = (y & 3) / 4; for (let q = 0; q < w; q++) li[q] = Q[j * w + q]! * (1 - v) + Q[j * w + w + q]! * v; for (let x = 0; x < W; x++) {
+    const li = this.rai; for (let y = 0; y < H; y++) { const j = y >> 2, v = (y & 3) / 4; for (let q = 0; q < w; q++) li[q] = Q[j * w + q]! * (1 - v) + Q[j * w + w + q]! * v; const fy = this.feuY[y]! * chaud, jy = clamp(Math.round((y - sec - CY) / s + CY), 0, H - 1) * W; for (let x = 0; x < W; x++) {
       const i = y * W + x, m = M[i]!; if (!m) continue; const c = x >> 2, h = (x & 3) / 4, r = li[c]! * (1 - h) + li[c + 1]! * h; let k: number;
-      if (m === 4) { const h = at4(x, y - 2) > 0 || at4(x - 1, y - 1) > 0; k = .27 + (h ? .2 : 0) + r * .5; }
+      if (m === 4) { k = .27 + (at4(x, y - 2) > 0 || at4(x - 1, y - 1) > 0 ? .2 : 0) + r * .5; }
       else if (m === 3) {
-        const d = -F[i]!, bord = clamp(1 - d / 2.6); k = this.etoffe[i]! + .045 * clamp(d / 16) + r * .22 + .3 * this.feu(x, y); if (bord > 0) { const gx = at(x + 1, y) - at(x - 1, y), gy = at(x, y + 1) - at(x, y - 1), g = Math.hypot(gx, gy) || 1, fx = SX - x, fy = SY - y, D0 = Math.hypot(fx, fy) || 1, l = Math.max(0, (gx * fx + gy * fy) / (g * D0)); k += bord * (.1 + (.25 + .75 * l) * Math.min(1.1, r * 3.4)); }
+        const d = -F[i]!, bord = clamp(1 - d / 2.6); k = this.etoffe[i]! + .045 * clamp(d / 16) + r * .22 + .3 * this.feuX[x]! * fy; if (bord > 0) { const gx = at(x + 1, y) - at(x - 1, y), gy = at(x, y + 1) - at(x, y - 1), g = Math.hypot(gx, gy) || 1, sx = SX - x, sy = SY - y, D0 = Math.hypot(sx, sy) || 1, l = Math.max(0, (gx * sx + gy * sy) / (g * D0)); k += bord * (.1 + (.25 + .75 * l) * Math.min(1.1, r * 3.4)); }
       } else {
-        k = T[i]! + (m === 1 ? .7 : 1) * this.feu(x, y); const f = m === 1 ? this.face[clamp(Math.round((y - sec - CY) / s + CY), 0, H - 1) * W + clamp(Math.round((x - CX) / s + CX), 0, W - 1)]! : 0; k += r * (m === 2 ? .62 : [0, .5, .55, 1.5, 0, 1.7, 1.2][f]!);
-        if (vide(x, y - 1) || vide(x, y + 1)) k += .1 + 1.1 * r; else if (vide(x - 1, y) || vide(x + 1, y)) k += .06 + .8 * r;
+        k = T[i]! + (m === 1 ? .7 : 1) * this.feuX[x]! * fy; const f = m !== 1 ? 0 : repos ? this.face[i]! : this.face[jy + this.U[x]!]!; k += r * (m === 2 ? .62 : RENVOI[f]!);
+        if ((y > 0 && !M[i - W]) || (y < H - 1 && !M[i + W])) k += .1 + 1.1 * r; else if ((x > 0 && !M[i - 1]) || (x < W - 1 && !M[i + 1])) k += .06 + .8 * r;
       }
-      b.px[i] = teinte(SOIR, Math.min(k, .92), x, y);
+      const v = Math.round((k > .92 ? .92 : k) * n1 + (bayer(x, y) - .5) * 1.05); px[i] = SOIR[v < 0 ? 0 : v > n1 ? n1 : v]!;
     } }
     for (const p of this.planches) for (const [x, cs] of [[CLOU_H - 8, COUPS_H], [CLOU_F - 2, COUPS_F]] as const) cs.forEach((c, n) => { const q = t - p.t - c; if (q < 0 || q > .07) return; const X = x + (n ? 5 : -3), Y = Math.round(p.y + (X - 240) * Math.tan(p.a)) + (n ? 7 : -6) + sec, l = q < .035 ? 3 : 5; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) for (let k = q < .035 ? 0 : 3; k < l; k++) b.set(X + i * k, Y + j * k, SOIR[SOIR.length - 1 - k]!); });
     if (s < 1.01) voltige(b, this.vie, 60, SX - 40, 168, 190, 84, SOIR[20]!, .75, 7); grains(b, this.poussiere, 1 / 60, 0, SOIR, SX, SY);

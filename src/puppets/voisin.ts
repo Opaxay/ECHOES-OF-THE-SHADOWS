@@ -7,7 +7,7 @@
  * Repère de face : u vers la droite de la marionnette (`facing` la retourne), et la tête tourne de -1 (profil gauche) à 1 (profil droit).
  */
 import type { PuppetPose } from '../core/types';
-import { atelier, borne, lisse, mel, type Anim } from './pose';
+import { atelier, borne, enRoute, lisse, mel, type Anim, type Cle } from './pose';
 import { enveloppe, type Plume } from './plume';
 import type { Instant, Personnage } from './personnage';
 import { lampeHuile } from './lampe';
@@ -20,10 +20,19 @@ import { angle, dans, deuxOs, entre, p, RAD, va, type P } from './squelette';
  * plie 1 = accroupi (debout seulement) · coude : la droite, 0 = d'instinct, -1 = levé
  * Debout, il peut se tourner pour de vrai (voir marcheur.ts) : at ab ah aj am, de combien la tête, le buste, le bassin, la jupe et les bras se détournent de nous (0 face, 90 de profil, 180 de dos)
  * f1_ f2_ ses pieds, posés sur le sol et non sur lui : k place, d vers nous, a cap, l levé · voute les épaules en avant · bg bd balancement des mains · bret les mains aux bretelles · sol assis par terre, en tailleur
- * Ce qu'il tient sort de devant son ventre et y retourne, là où l'ombre le cache : panier (ox, oy : l'anse ; pris : la droite la suit), clochette (ca : son angle), planche (pa)
+ * Ce qu'il tient sort de devant son ventre et y retourne, là où l'ombre le cache : clochette (ca : son angle), planche (pa)
+ * panier : pris, pris2 la main droite et la gauche vont en (ox, oy), à l'anse ; aubras 1 = l'anse est passée au bras ; terre 1 = il est par terre, à ox, et n'en bouge plus
+ * appui 1 = la main droite sur son genou · genoux 1 = sous la jupe, ses genoux avancent quand elle descend, ses reins reculent, son dos s'arrondit ; ourlet : le bas de la jupe, en retard sur elle
  */
-const base: PuppetPose = { px: 0, py: 0, pen: 0, tx: 0, ty: 0, yaw: 0, pitch: 0.12, roll: 0, gw: 0, gx: -6, gy: -8, dw: 0, dx: 6, dy: -8, od: 0.2, doigt: 0, yeux: 0, loin: 0, lampe: 0, lx: 7.4, lv: -0.45, fl: 1, plie: 0, coude: 0, panier: 0, pris: 0, ox: 1, oy: 29, clochette: 0, ca: 0, planche: 0, pa: 176, at: 0, ab: 0, ah: 0, aj: 0, am: 0, f1k: -1, f1d: 0, f1a: 0, f1l: 0, f2k: 1, f2d: 0, f2a: 0, f2l: 0, voute: 0, bg: 0, bd: 0, bret: 0, sol: 0, trem: 0, rf: 0.25, ra: 1 };
+const base: PuppetPose = { px: 0, py: 0, pen: 0, tx: 0, ty: 0, yaw: 0, pitch: 0.12, roll: 0, gw: 0, gx: -6, gy: -8, dw: 0, dx: 6, dy: -8, od: 0.2, doigt: 0, yeux: 0, loin: 0, lampe: 0, lx: 7.4, lv: -0.45, fl: 1, plie: 0, coude: 0, panier: 0, pris: 0, pris2: 0, aubras: 0, terre: 0, ox: 1, oy: 29, clochette: 0, ca: 0, planche: 0, pa: 176, at: 0, ab: 0, ah: 0, aj: 0, am: 0, f1k: -1, f1d: 0, f1a: 0, f1l: 0, f2k: 1, f2d: 0, f2a: 0, f2l: 0, voute: 0, bg: 0, bd: 0, bret: 0, sol: 0, genoux: 0, ourlet: 0, appui: 0, trem: 0, rf: 0.25, ra: 1 };
 const { cles } = atelier(base);
+
+const COTE: PuppetPose = { at: 74, ab: 74, ah: 76, aj: 78, am: 74, f1a: 82, f2a: 82 };
+/** Ses quatre pas, puis deux petits pour nous faire face. Les pieds sont écrits en px au sol (`enRoute`) ; la jupe les compte en demi-écarts. */
+const aPetitsPas = (a: Anim): Anim => {
+  const r = enRoute(a, [[0, 0], [1.9, 18, 'lin'], [2.6, 20]], { s1: [-3, [0.1, 0.5, 7], [1.1, 1.5, 16.6], [2.1, 2.45, 18.4], [6.36, 6.64, 17.4, 1.2]], s2: [3, [0.6, 1, 12], [1.6, 2, 22.4], [6.7, 6.98, 22.6, 1.2]] });
+  return { ...r, jeu: (t, q) => { r.jeu(t, q); for (const i of [1, 2]) { q[`f${i}k`] = q[`s${i}x`]! / 2.6; q[`f${i}l`] = q[`s${i}y`]!; for (const c of 'xy') delete q[`s${i}${c}`]; } } };
+};
 
 const anims: Record<string, Anim> = {
   // Le poids passe d'un coude sur l'autre. On n'attend rien, on regarde.
@@ -76,11 +85,26 @@ const anims: Record<string, Anim> = {
   baisse_tete: cles(2.6, false, [
     [0, { pitch: 0.34, gw: 0, dw: 0, gx: 5.4, gy: -11, dx: -5, dy: -10.6 }], [0.6, { py: 0.9, pitch: 0.24 }], [1.5, { gw: 1, dw: 1 }], [1.9, { pitch: 1, ty: -1.7, roll: -2 }], [2.2, { py: -1.4 }], [2.6, { pitch: 0.96 }],
   ], { fondu: 0.5 }),
-  // Les yeux y sont avant la main. L'anse ne quitte pas les doigts d'un coup : il vérifie que ça tient debout.
-  pose_affaires: cles(3.4, false, [
-    [0, { panier: 0, pris: 1, ox: 1, oy: 29, pitch: 0.4 }], [0.22, { panier: 1 }], [0.34, { ox: 2, oy: 29.6, py: 0, plie: 0, pen: 0 }], [0.5, { py: 1.4, pen: -2.4, yaw: 0.3 }], [0.7, { yaw: 0.72, pitch: 0.7, gw: 0 }], [0.86, { ox: 13, oy: 24, pen: 8, plie: 0.34 }],
-    [1.3, { ox: 15.6, oy: 9, plie: 1, pen: 25, px: 2.6, py: 0, gw: 1, gx: 0.6, gy: -12 }, 'choc'], [1.44, { plie: 0.93 }], [1.7, { plie: 1, pris: 1, pen: 26 }], [1.95, { pris: 0, dw: 0 }], [2.1, { pen: 24, dw: 0.5, dx: 5, dy: -10 }], [2.25, { plie: 0.95, gw: 1 }], [2.95, { plie: 0, pen: 1, px: 0.4, gw: 0, dw: 0 }], [3.1, { py: 1, yaw: 0.6 }], [3.4, { py: 0, pen: 0, px: 0, yaw: 0.4, pitch: 0.7 }],
-  ], { fondu: 0.45, evts: [{ t: 1.3, nom: 'pose' }] }),
+  // Une vieille femme arrive, son panier au bras. Quatre petits pas, le dernier pour se placer ; l'anse glisse du bras dans ses deux mains. Elle descend sur ses genoux autant que sur son dos,
+  // et le panier touche avant qu'elle ne le lâche. Se relever est plus long : une main sur le genou, l'autre aux reins, une halte à mi-chemin.
+  pose_affaires: aPetitsPas(cles(7.2, false, [
+    [0, { ...COTE, panier: 1, pris: 1, aubras: 1, genoux: 1, terre: 0, ox: 10, oy: 29.4, od: 0, voute: 2.6, pen: 7, px: -0.6, pitch: 0.34, ty: -0.8, plie: 0.04 }],
+    ...[0.3, 0.8, 1.3, 1.8, 2.28].flatMap((t, i): Cle[] => [[t, { py: 0.7, ourlet: -0.9, roll: i % 2 ? 1.4 : -1 }], [t + 0.25, { py: -0.3, ourlet: 0.2 }]]),
+    [1.7, { pen: 7, pitch: 0.36 }], [2.3, { pitch: 0.72, pen: 9 }],
+    // l'anse passe du bras aux deux mains
+    [2.2, { ox: 10, oy: 29.4, aubras: 1, pris2: 0 }], [2.72, { pris2: 1, ox: 11.6, oy: 26.4 }], [3, { aubras: 0 }],
+    [2.6, { px: -0.6, plie: 0.04, pen: 10, voute: 2.6 }], [3.98, { px: -4.6, plie: 0.66, pen: 50, voute: 4, py: 0, ourlet: -0.6 }],
+    [2.9, { ox: 12.6, oy: 24 }], [4, { ox: 15.6, oy: 9 }],
+    [4, { terre: 0 }], [4.02, { terre: 1 }], [4.22, { px: -4.9, plie: 0.69, pen: 52 }], [4.3, { pitch: 0.84, pris: 1, pris2: 1, od: 0 }],
+    // elle s'assure qu'il tient debout, puis ses mains s'en vont l'une après l'autre ; la droite trouve son genou, et pousse
+    [4.56, { pris2: 1, plie: 0.69, pen: 52 }], [4.7, { pris: 1, appui: 0 }], [4.9, { pris2: 0 }], [5.02, { appui: 1, pris: 0, pitch: 0.7 }],
+    [5, { plie: 0.64, pen: 49, px: -4.7, voute: 4 }], [5.44, { plie: 0.33, px: -3.6, pen: 35 }], [5.66, { plie: 0.29, pen: 32, px: -3.3, voute: 3.4 }], [5.76, { appui: 1, gw: 0, gx: -2, gy: -11 }], [6.1, { gw: 1, gx: -4.6, gy: -11.4 }], [6.24, { appui: 0 }], [6.34, { plie: 0, pen: -2.4, px: 1, voute: 0.6, pitch: 0.24, py: 0.9 }],
+    [6.3, { at: 74, ab: 74, ah: 76, f1a: 82, genoux: 1 }], [6.5, { aj: 78, am: 74, gw: 1 }], [6.64, { f1a: 0 }], [6.7, { f2a: 82 }], [6.8, { at: 0 }], [6.98, { f2a: 0, ab: 0, ah: 0 }], [7.2, { aj: 0, am: 0, gw: 0, voute: 0, pen: 0, px: 0, py: 0, ty: -0.3, genoux: 0, pitch: 0.34 }],
+  ], { fondu: 0.6, evts: [{ t: 4, nom: 'pose' }] })),
+  // Tournée vers quelqu'un, les mains l'une dans l'autre.
+  de_cote: cles(9, true, [[0, { ...COTE, voute: 1.6, pitch: 0.3, ty: -0.4, gw: 1, gx: 3, gy: -10, dw: 1, dx: 4, dy: -10.4, od: 0 }], [3.6, { pitch: 0.24, px: 0.5 }], [6, { pitch: 0.34, px: -0.3 }]], { fondu: 0.6 }),
+  // Elle se penche, elle lui prend les deux mains, elle les abaisse, et ne les lâche pas.
+  prend_mains: cles(6, false, [[0, { ...COTE, voute: 1.6, pitch: 0.3, ty: -0.4, gw: 1, gx: 3, gy: -10, dw: 1, dx: 4, dy: -10.4, od: 0 }], [0.5, { pen: 5, gy: -8, dy: -8.4 }], [1.3, { gx: 13.4, gy: -11, dx: 14.4, dy: -10.6, od: 0.5, pen: 12, voute: 3.4, px: 1.6, pitch: 0.5 }], [1.7, { od: 0 }], [2.6, { gy: -14, dy: -13.6, pen: 14, pitch: 0.6 }], [4.4, { pitch: 0.5 }], [6, { gx: 13.4, gy: -14, dx: 14.4, dy: -13.6, od: 0, pen: 14, voute: 3.4, px: 1.6, pitch: 0.56 }]], { fondu: 0.5, evts: [{ t: 1.4, nom: 'prend' }] }),
   // Un seul coup, donné du poignet. Il écoute la note, puis il la reprend contre lui.
   sonne: cles(3, false, [
     [0, { clochette: 0, ca: 0, dw: 1, dx: -5, dy: -9, pitch: 0.3, coude: 0 }], [0.16, { clochette: 1 }], [0.2, { py: -0.6, dx: -4, dy: -9 }], [0.36, { coude: -1 }], [0.6, { dx: 7.8, dy: 9.6, ca: 22, py: 1.8, pen: -3, yaw: 0.5, pitch: -0.1 }], [0.68, { ca: 26, dy: 10.0 }], [0.8, { dx: 9.4, dy: 7.2, ca: -46 }, 'choc'], [0.98, { ca: 14, dx: 9.0 }], [1.14, { ca: -10 }], [1.3, { ca: 4 }], [1.46, { ca: 0, dy: 7.6, dx: 9.0 }],
@@ -111,7 +135,7 @@ interface Gens {
   une?: 1 | -1;
   tete: Coiffe; corps?: (pl: Plume, s: Voisin) => void; devant?: (pl: Plume, s: Voisin) => void;
 }
-interface Voisin { gens: Gens; sol: number; cache: boolean; /** les deux bords du buste, et un point de lui (x de côté, y devant lui, haut) */ bords: [P, P]; vu: (x: number, y: number, v: number) => P; q: PuppetPose; t: Tete; t2?: Tete; eg: P; ed: P; cg: P; cd: P; mg: P; md: P; ag: number; ad: number; nuque: P; bas: Trait; pan: P[]; lampe: P | null; feu: number; yeux: number; loin: number; plie: number; anse: P; battant: P[] }
+interface Voisin { gens: Gens; sol: number; /** où pousse son genou, sous la jupe */ genou: P; cache: boolean; /** les deux bords du buste, et un point de lui (x de côté, y devant lui, haut) */ bords: [P, P]; vu: (x: number, y: number, v: number) => P; q: PuppetPose; t: Tete; t2?: Tete; eg: P; ed: P; cg: P; cd: P; mg: P; md: P; ag: number; ad: number; nuque: P; bas: Trait; pan: P[]; lampe: P | null; feu: number; yeux: number; loin: number; plie: number; anse: P; battant: P[] }
 
 const visage = (pl: Plume, t: Tete, x: Trait, lisere = 0) => {
   // de face un ovale ; de profil un nez, une lèvre, un menton : on passe de l'un à l'autre sans rupture
@@ -164,7 +188,7 @@ const GENS: Gens[] = [
 ];
 
 export const voisin: Personnage<Voisin> = {
-  base, anims, hauteur: 48, tremble: { px: 0.5, pen: 0.9, yaw: 0.07, roll: 1.6, pitch: 0.1, dx: 0.5, dy: 0.5 },
+  base, anims, hauteur: 48, encre: 0.9, tremble: { px: 0.5, pen: 0.9, yaw: 0.07, roll: 1.6, pitch: 0.1, dx: 0.5, dy: 0.5 },
   liens: { panier: { n: 1, l: 5, a: 180, suit: 0, hz: 1.5, z: 0.16 }, battant: { n: 1, l: 7.6, a: 180, suit: 0.3, hz: 3, z: 0.08 }, pan: { n: 2, l: 2, a: 180, suit: 0, hz: 2.4, z: 0.32 }, suite: { n: 1, l: 6, a: 0, suit: 1, hz: 1.1, z: 0.8 } },
   // la tête est de face : elle tourne vers la cible, elle ne se retourne pas. Le doigt, lui, prend le bras qui est du bon côté.
   regarder(q, cible, tete, k) {
@@ -195,17 +219,17 @@ export const voisin: Personnage<Voisin> = {
     const chez = (m: P, s: number): P => gens.devant && m.v > 3 ? vu(m.u, 4, m.v) : tient(s, debout ? gens.jupe ? bas(cote(M, s * 1.4, gens.ventre * 0.9), -0.4 + s * 0.4) : bas(cote(M, s * (gens.ep + 1.2), s < 0 ? q.bg! : q.bd!), -3.4) : m);
     // sur les yeux : l'une contre l'autre, ou une seule, en travers. La lampe : à côté du visage, ou cachée en bas
     const yeux = (s: number) => (gens.une ? x(t.yaw * 2.2 + s * 0.5, 0.5 - t.pitch) : x(t.yaw * 2.2 + s * 2.1, 0.3 - t.pitch)), lampe = p(debout ? mel(0, t.o.u + q.lx!, lisse(-0.3, 0.4, q.lv!)) : t.o.u + q.lx!, debout ? mel(sol + 1, t.o.v, Math.max(0, q.lv!)) : t.o.v * q.lv!);
-    const main = (e: P, m: P, w: number, gx: number, gy: number, s: number, prise = 0, coude = 0, tient = 0) => {
-      const couvre = gens.une && gens.une !== s ? 0 : q.yeux!, l = gens.bras, o = entre(entre(entre(entre(m, va(e, p(gx * l / 7.6, gy * l / 7.6)), gens.une && gens.une !== s ? w * (1 - lisse(0, 0.1, q.yeux!)) : w), p(q.ox!, q.oy!), prise), yeux(s), couvre), lampe, tient), haut = lisse(-0.4, 0.5, (o.v - e.v) / l) * (1 + coude) * (1 - q.bret!);
+    const genou = deuxOs(p(q.px!, sol + 1), p(0, 2), 12.2, 12.2, -1).coude, main = (e: P, m: P, w: number, gx: number, gy: number, s: number, prise = 0, coude = 0, tient = 0) => {
+      const couvre = gens.une && gens.une !== s ? 0 : q.yeux!, l = gens.bras, o = entre(entre(entre(entre(m, va(e, p(gx * l / 7.6, gy * l / 7.6)), gens.une && gens.une !== s ? w * (1 - lisse(0, 0.1, q.yeux!)) : w), s > 0 && q.appui! > 0 ? entre(p(q.ox!, q.oy!), va(genou, p(1.4, 1.6)), q.appui! / (q.appui! + q.pris!)) : p(q.ox!, q.oy!), prise), yeux(s), couvre), lampe, tient), haut = lisse(-0.4, 0.5, (o.v - e.v) / l) * (1 + coude) * (1 - q.bret!);
       // main en bas, le coude s'écarte sur l'appui ; main levée, il s'ouvre ; sur les yeux, il reste haut et près du corps ; sous la lampe, il pend
       const pli = 2 * haut - 1, r = deuxOs(e, o, l, l, B ? borne(cote(B, s * pli, -pli), -1, 1) : s * pli), c = entre(entre(r.coude, p(e.u + s * 2.2, Math.min(e.v, r.bout.v - 5) - 1.6), couvre), p(e.u + s * 1.8, e.v - mel(6, 3.4, lisse(0, 1, q.lv!))), tient);
       return { c, m: r.bout, a: angle(c, r.bout) };
     };
-    const g = main(eg, chez(gens.g, -1), q.gw!, q.gx!, q.gy!, -1), d = main(ed, gens.menton && !debout ? x(1.6, -5.4) : chez(gens.d, 1), q.dw!, q.dx!, q.dy!, 1, q.pris!, q.coude!, borne(q.lampe!));
+    const g = main(eg, chez(gens.g, -1), q.gw!, q.gx!, q.gy!, -1, debout ? q.pris2! : 0), d = main(ed, gens.menton && !debout ? x(1.6, -5.4) : chez(gens.d, 1), q.dw!, q.dx!, q.dy!, 1, borne(q.pris! + q.appui!), q.coude!, borne(q.lampe!));
     // tant qu'il tient l'anse, le panier est au bout de ses doigts ; lâché, il reste là, même quand le geste est fini
-    const anse = entre(p(q.ox!, q.oy!), d.m, q.pris!); anse.v = Math.max(anse.v, ANSE); if (q.pris! > 0.5) i.laisse = undefined; else if (q.panier! > 0.9) i.laisse = p(q.ox!, ANSE);
+    const anse = entre(entre(p(q.ox!, q.oy!), entre(d.m, entre(d.c, d.m, 0.4), q.aubras!), q.pris!), p(q.ox!, ANSE), q.terre!); anse.v = Math.max(anse.v, ANSE); if (q.panier! > 0.9) i.laisse = q.terre! > 0.5 ? i.laisse ?? p(q.ox!, ANSE) : undefined;
     c.panier!.suivre(anse, 0, dt, du, dv); c.battant!.suivre(dans(d.m, q.ca!, 0, -1.6), q.ca!, dt, du, dv);
-    return { gens, sol, cache: loin > 0.985, bords: [bord(-1), bord(1)], vu, q, t, t2, eg, ed, cg: g.c, cd: d.c, mg: g.m, md: d.m, ag: g.a, ad: d.a, nuque, bas, pan: c.pan!.pts, lampe: q.lampe! > 0.96 ? va(d.m, p(0, 1)) : null, feu: q.fl! * (debout ? lisse(0, 0.4, q.lv!) : 1), yeux: q.yeux!, loin, plie, anse, battant: c.battant!.pts };
+    return { gens, sol, genou, cache: loin > 0.985, bords: [bord(-1), bord(1)], vu, q, t, t2, eg, ed, cg: g.c, cd: d.c, mg: g.m, md: d.m, ag: g.a, ad: d.a, nuque, bas, pan: c.pan!.pts, lampe: q.lampe! > 0.96 ? va(d.m, p(0, 1)) : null, feu: q.fl! * (debout ? lisse(0, 0.4, q.lv!) : 1), yeux: q.yeux!, loin, plie, anse, battant: c.battant!.pts };
   },
   tete: s => s.t.o,
   oeil: s => s.loin > 0.7 || s.yeux > 0.4 || Math.cos(s.q.at! * RAD) < 0.2 ? [] : [...regards(s.t), ...(s.t2 ? regards(s.t2) : [])], // les mains sur les yeux les éteignent
@@ -228,9 +252,9 @@ function peindre(pl: Plume, s: Voisin, i: Instant) {
   };
   // sous le menton ou sur les yeux, les mains passent devant le visage
   const devant = s.yeux > 0.15; if (!devant) { bras(true); bras(false); } coiffe(s.t, gens.tete); if (devant) { bras(true); bras(false); if (s.t2) petites(pl, s.t2, s.yeux); }
-  if (i.laisse) panier(pl, i.laisse, 0, 1); else if (q.panier! > 0.02) { const b = i.c.panier!.pts[1]!; panier(pl, s.anse, s.anse.v > ANSE + 0.5 ? angle(b, s.anse) : 0, q.panier!); }
-  if (q.clochette! > 0.02) clochette(pl, s, q.ca!, q.clochette!); if (q.planche! > 0.02) planche(pl, s.mg, q.pa!, q.planche!);
-  gens.devant?.(pl, s); if (s.lampe) lampeHuile(pl, s.lampe, s.feu, i.t);
+  const l = i.laisse, h = s.lampe; if (l) pl.raide(() => panier(pl, l, 0, 1)); else if (q.panier! > 0.02) { const b = i.c.panier!.pts[1]!; pl.raide(() => panier(pl, s.anse, angle(b, s.anse) * lisse(ANSE, ANSE + 5, s.anse.v), q.panier!)); }
+  if (q.clochette! > 0.02) pl.raide(() => clochette(pl, s, q.ca!, q.clochette!)); if (q.planche! > 0.02) pl.raide(() => planche(pl, s.mg, q.pa!, q.planche!));
+  gens.devant?.(pl, s); if (h) pl.raide(() => lampeHuile(pl, h, s.feu, i.t));
 }
 /** Une main à plat sur les yeux, doigts vers le front (`travers` : en travers du visage, le poignet du côté du coude). Le jour passe entre les deux mains et entre les doigts. */
 function paume(pl: Plume, o: P, coude: P, s: number, k: number, travers: boolean) {
@@ -259,13 +283,19 @@ function clochette(pl: Plume, s: Voisin, a: number, k: number) {
 function planche(pl: Plume, m: P, a: number, k: number) {
   const h = (x: number, y: number) => dans(m, a, x, y * k); pl.plein([h(-1.4, -3), h(1.4, -3), h(1.4, 16), h(-1.4, 16)], 90); pl.galon(h(0, 0), h(0, 14), 4, 120);
 }
+/** Sa jupe quand elle descend : devant, l'étoffe se tend sur les genoux et retombe ; derrière, elle suit les reins. */
+function genoux(pl: Plume, g: P, u0: number, h: number, l: number, o: number, y: number, q: PuppetPose) {
+  const k = q.genoux!, e = q.ourlet!, m = mel(0.5 * (u0 + l + o), Math.max(g.u + 2.2, 0.5 * (u0 + l + o)), k), d = Math.min(0, u0) * -0.4;
+  const arc = (a: P, b: P, c: P) => [0, 0.25, 0.5, 0.75, 1].map(t => entre(entre(a, b, t), entre(b, c, t), t));
+  pl.plein([...arc(p(u0 + l, h), p(2 * m - 0.5 * (u0 + l + o + e), g.v), p(o + e, y)), ...arc(p(e - o, y), p(0.5 * (u0 - l - o) + d, h * 0.62), p(u0 - l, h))]);
+}
 function jambes(pl: Plume, s: Voisin) {
   const u0 = s.bas(0, 0).u, v = s.gens.ventre, h = s.sol + 1, q = s.q, jupe = s.gens.jupe, w = jupe ? 1.7 : Math.min(v * 0.5, 3.6);
   // un pied vers le fond est plus haut dans l'image ; de profil, il montre sa pointe
   const pied = (c: 1 | -1) => { const i = c < 0 ? 1 : 2, a = q[`f${i}a`]!, y = q[`f${i}l`]! + Math.max(0, -q[`f${i}d`]!) * 0.3, u = q[`f${i}k`]! * (w + 0.9), o = c * 0.4 * Math.cos(a * RAD), pte = 2.6 * Math.sin(a * RAD); return { u, y, o, g: 2 + Math.max(0, -pte), d: 2 + Math.max(0, pte), genou: pte * 0.35 * Math.min(1, y) }; };
   if (jupe) {
     const l = large(q.ah!, v, v * 0.8), o = large(q.aj!, 1, 0.78) * (v + 2.6 + 2.4 * s.plie), a = q.aj! * RAD, y = mel(3 - 2 * s.plie, 3.2, q.sol!); // ses plis ne sont pas les mêmes tout autour : l'ourlet ondule quand elle tourne
-    pl.plein([p(u0 - l, h), p(u0 + l, h), p(o * (1 + 0.09 * Math.sin(2 * a)), y), p(-o * (1 + 0.09 * Math.sin(3 * a)), y)]); for (const c of [-1, 1] as const) { const f = pied(c); pl.plein([p(f.u - 1.6, f.y + 3), p(f.u + 1.6, f.y + 3), p(f.u + f.d, f.y), p(f.u - f.g, f.y)]); } return;
+    if (q.genoux! > 0.01) genoux(pl, s.genou, u0, h, l, large(q.aj!, 1, 0.78) * (v + 2.6), y, q); else pl.plein([p(u0 - l, h), p(u0 + l, h), p(o * (1 + 0.09 * Math.sin(2 * a)), y), p(-o * (1 + 0.09 * Math.sin(3 * a)), y)]); for (const c of [-1, 1] as const) { const f = pied(c); pl.plein([p(f.u - 1.6, f.y + 3), p(f.u + 1.6, f.y + 3), p(f.u + f.d, f.y), p(f.u - f.g, f.y)]); } return;
   }
   if (q.sol! > 0.6) { const l = 5 * lisse(0.6, 1, q.sol!); pl.membre(p(u0 - l, 2.8), 1.7, p(u0 + l, 2.8), 1.7); } // en tailleur, les chevilles se croisent
   for (const c of [-1, 1] as const) {
