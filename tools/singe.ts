@@ -109,7 +109,7 @@ export const SOLUTION: Record<string, Aide> = {
     r.stow(); r.takeLantern(); const v = w.watchers[0]!, moudre = () => { r.use('treuil'); r.press('use', true); r.wait(12); r.press('use', false); r.wait(.3); };
     if (w.flags.cour === undefined) {
       if (w.player.pos.x < 300) { r.walkTo(162, 232, { veiled: true }); r.press('veil', true); r.until(() => v.state === 'ronde' && v.pos.x < 110, 60); r.press('veil', false); r.walkTo(420, 262); }
-      if (!w.flags.cour_barque) { moudre(); if (!w.flags.cour_barricade) { r.use('taquet'); r.wait(3); } moudre(); } libre();
+      if (!w.flags.cour_barque) { moudre(); if (!w.flags.cour_barricade) { r.use('taquet'); r.wait(1); /* le fracas l'attire : immobile dans le noir, le temps qu'il cherche et qu'il rentre */ r.walkTo(744, 292, { veiled: true }); r.press('veil', true); r.wait(6); r.until(() => v.state === 'ronde' && v.pos.x < 260, 90); r.press('veil', false); } moudre(); } libre();
       if (w.flags.cour === undefined) { if (w.player.bag.includes(null) && w.objects.some(o => o.model === 'grand_manteau' && w.pickable(o))) r.pick('grand_manteau'); else if (!w.player.bag.includes(null) && !w.player.bag.includes('grand_manteau')) { r.place(w.player.bag[0]!, w.player.pos.x + 20, w.player.pos.y); r.stow(); r.pick('grand_manteau'); }
         if (w.player.bag.includes('grand_manteau')) { r.use('corde'); r.wait(1); } r.use('corde'); r.walkTo(572, 262); r.wait(1); for (let i = 0; i < 2; i++) { r.press('raise', true); r.wait(.45); r.press('raise', false); r.wait(.4); } r.wait(1); libre(); r.press('cancel', true); r.press('cancel', false); }
     }
@@ -177,13 +177,15 @@ export const SOLUTION: Record<string, Aide> = {
     prend(r, w, 'chaise', 'manteau'); haut(); pousse(r, input, -1, () => w.player.frozen, 3); r.until(() => !w.player.frozen, 6); libre();
   },
   lavoir: (r, w, _input, libre) => {
-    const v = w.watchers[0]!, calme = () => { r.walkTo(120, 214, { veiled: true }); r.until(() => v.state === 'ronde' && v.pos.x > 640, 100); }; r.stow(); r.takeLantern();
+    const v = w.watchers[0]!, calme = () => { r.walkTo(120, 214, { veiled: true }); r.until(() => v.state === 'ronde' && v.pos.x > 640, 100); }; r.stow(); if (!w.flags.lavoir_roue) r.takeLantern();
     if (!w.flags.lavoir_roue) {
       if (w.player.pos.x > 526) { r.use('roue'); r.wait(8); libre(); return; }
       r.until(() => v.state === 'ronde' || v.state === 'dort', 60); if (v.state === 'dort') { r.walkTo(250, 336); r.echo(50); r.until(() => !w.braziers[0]!.lit && !w.player.frozen, 50); }
       prend(r, w, 'seau', 'chaise'); r.place('seau', 402, 267); r.place('chaise', 484, 298, 4); calme(); r.kindle('B1'); r.walkTo(250, 180, { veiled: true }); r.until(() => ['ecoute', 'cherche'].includes(v.state) && v.pos.x < 330, 100); r.kindle('B2'); r.putLantern(450, 298); r.until(() => r.state().solids.includes('pont'), 8); r.walkTo(530, 298, { seconds: 2 }); r.walkTo(586, 298, { seconds: 8 }); r.use('roue'); r.until(() => v.state === 'retour' || w.inSnuff, 40); libre(); return;
     }
-    if (!w.flags.lavoir_herse) { r.until(() => v.pos.x < 420 && v.state === 'ronde', 100); prend(r, w, 'seau'); r.walkTo(800, 300); r.place('seau', 832, 231); r.kindle('B3'); r.until(() => !!w.flags.lavoir_herse, 14); libre(); }
+    // pris, tout serait à refaire : on ne repasse le pont que lui loin, et la flamme couverte
+    if (!w.lantern.carried || !w.player.bag.includes('seau')) { r.press('veil', true); r.until(() => v.state === 'ronde' && (v.pos.x > 690 || v.pos.x < 300), 120); r.press('veil', false); r.takeLantern(); prend(r, w, 'seau'); r.walkTo(620, 298, { veiled: true }); r.press('veil', true); }
+    if (!w.flags.lavoir_herse) { r.until(() => v.pos.x < 420 && v.state === 'ronde', 100); r.press('veil', false); prend(r, w, 'seau'); r.walkTo(800, 300); r.place('seau', 832, 231); r.kindle('B3'); r.until(() => !!w.flags.lavoir_herse, 14); libre(); }
     r.takeLantern(); r.walkTo(950, 142, { seconds: 14 }); r.wait(3); libre();
   },
   seuil: (r, w, input, libre) => {
@@ -223,11 +225,12 @@ export function singe(lieu: string, graine: number, minutes: number, depart?: Sa
   const trouve = new Map<string, { n: number; quand: string }>(), sons = new Map<string, number[]>(), saves: SaveData[] = [], input = createInput(), ici = LIEUX[lieu]!; let tu: Silence | null = null, tuT = 0, gel = 0, t = 0, geste = 'entrée', fini = false, repos = false, horsVue = 0;
   const dis = (genre: string, detail = '') => { const q = trouve.get(genre); if (q) q.n++; else trouve.set(genre, { n: 1, quand: `graine ${graine}, ${t.toFixed(0)} s, ${geste}${detail ? ' : ' + detail : ''}` }); };
   const audio = { ...quietAudio(), sfx: (id: string, o: SfxOpts = {}) => { if (/^step_|cape|lantern_swing|drip|ui_|watcher_step/.test(id) || (id === 'item_rotate' && (geste === 'tourne' || geste === 'pose'))) return; if (process.env.SON === id) console.log(t.toFixed(2), geste, w.inEcho ? 'souvenir' : '', id, JSON.stringify(o)); const k = `${id}${o.of ? ' ' + String(o.of) : ''}`, l = sons.get(k) ?? []; l.push(t); while (l.length && l[0]! < t - 6) l.shift(); sons.set(k, l); if (l.length === 13 && l[0]! > t - 6) dis(`son répété : ${k}`, `13 fois en ${(t - l[0]!).toFixed(1)} s${repos ? ', sans rien toucher' : ''}`); }, hush: (q: Silence | null) => { tu = q; tuT = 0; } };
-  const w = createWorld({ audio, input, models: MODELS, chars: bodies(), onSave: d => { saves.push(structuredClone(d)); }, onGoto: () => { fini = true; }, onEnd: () => { fini = true; } });
+  const w = createWorld({ audio, input, models: MODELS, chars: bodies(), neuf: () => ici.make(), onSave: d => { saves.push(structuredClone(d)); }, onGoto: () => { fini = true; }, onEnd: () => { fini = true; } });
   if (depart) { saves.push(depart); w.enter(ici.make(), depart.checkpoint, structuredClone(depart)); } else w.enter(ici.make(), 'start', { bag: [...ici.bag], grace: 0, flags: {}, journal: [], playSeconds: 0 });
-  const tout = () => [...w.player.bag.filter(Boolean), ...w.objects.filter(o => w.pickable(o)).map(o => o.model), ...(ici.tendu?.(w) ?? [])].sort().join(' '); let inventaire = '', pris = false;
+  const tout = () => [...w.player.bag.filter(Boolean), ...w.objects.filter(o => w.pickable(o)).map(o => o.model), ...(ici.tendu?.(w) ?? [])].sort().join(' '); let inventaire = '', pris = false, morts = 0, resout = false;
   const step = () => {
-    input.update(); w.step(); t += 1 / 60; const p = w.player, c = w.camera.pos;
+    input.update(); w.step(); t += 1 / 60; const m = w.reprise.salle?.morts ?? 0; const meurt = m > morts; morts = m; if (meurt) inventaire = ''; if (meurt && resout) throw new Error('mort'); // la salle recommence : chaque chose est rentrée chez elle
+    const p = w.player, c = w.camera.pos;
     for (const [n, v] of Object.entries({ x: p.pos.x, y: p.pos.y, z: p.z, cx: c.x, cy: c.y, lx: w.lantern.pos.x, ly: w.lantern.pos.y, lz: w.lantern.pos.z })) if (!Number.isFinite(v)) dis('valeur folle : ' + n);
     if (w.inSnuff || w.jour.active || p.anim === 'snuffed' || (p.anim === 'fall' && p.frozen)) pris = true; // pris aussi par les gardiens qu'un lieu mène lui-même
     gel = p.frozen && !w.inEcho ? gel + 1 / 60 : 0; if (gel > 60 && !fini) { dis('héros gelé plus de 60 s'); gel = -1e6; }
@@ -263,7 +266,7 @@ export function singe(lieu: string, graine: number, minutes: number, depart?: Sa
   }
   // et après tout ça, peut-on encore finir ? quelques essais par reprise, comme un joueur qui sait
   let resolu: boolean | null = null;
-  if (process.env.FINIR && !fini) { geste = 'finir'; const vus = new Set<string>(); for (let k = 0; k < 4 && !fini; k++) { if (!vus.has(w.checkpointId)) { vus.add(w.checkpointId); k = 0; } try { SOLUTION[lieu]?.(r, w, input, libre); } catch { /* il réessaiera */ } libre(); } resolu = fini; if (!fini) dis('IMPOSSIBLE DE FINIR', JSON.stringify({ d: w.checkpointId, sac: w.player.bag, f: w.flags, p: w.player.pos, l: w.lantern.pos, o: w.objects.filter(o => w.pickable(o)).map(o => [o.model, Math.round(o.pos.x), Math.round(o.pos.y), Math.round(o.pos.z)].join()) })); }
+  if (process.env.FINIR && !fini) { geste = 'finir'; const vus = new Set<string>(); for (let k = 0; k < 4 && !fini; k++) { if (!vus.has(w.checkpointId)) { vus.add(w.checkpointId); k = 0; } try { resout = true; SOLUTION[lieu]?.(r, w, input, libre); } catch { /* il réessaiera */ } resout = false; input.injectMove({ x: 0, y: 0 }); for (const a of ACTIONS) input.inject(a, false); libre(); } resolu = fini; if (!fini) dis('IMPOSSIBLE DE FINIR', JSON.stringify({ d: w.checkpointId, sac: w.player.bag, f: w.flags, p: w.player.pos, l: w.lantern.pos, o: w.objects.filter(o => w.pickable(o)).map(o => [o.model, Math.round(o.pos.x), Math.round(o.pos.y), Math.round(o.pos.z)].join()) })); }
   return { trouve, t, fini, resolu };
 }
 

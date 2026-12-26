@@ -16,7 +16,7 @@ type Flags = Record<string, number>;
 function start(point = 'start', o: { bag?: ItemId[]; flags?: Flags; grace?: number } = {}) {
   const sons: string[] = [], boucles = new Map<string, SfxOpts>(), gone: string[] = [], points: string[] = [], silences: (number | null)[] = [], input = createInput();
   const audio = { ...quietAudio(), sfx: (id: string) => { sons.push(id); }, hush: (h: { depth?: number } | null) => { silences.push(h ? h.depth ?? 1 : null); }, loop: (k: string, _: string, q: SfxOpts | null) => { if (q) boucles.set(k, q); else boucles.delete(k); } };
-  const w = createWorld({ audio, input, models: MODELS, onGoto: (l, c) => { gone.push(`${l}:${c}`); }, onSave: d => { points.push(d.checkpoint); } });
+  const w = createWorld({ audio, input, models: MODELS, onGoto: (l, c) => { gone.push(`${l}:${c}`); }, onSave: d => { points.push(d.checkpoint); }, neuf: () => murs() });
   const bag = [0, 1, 2, 3].map(i => o.bag?.[i] ?? null); w.enter(murs(), point, { bag, grace: o.grace ?? 0, flags: { ...o.flags }, journal: [], playSeconds: 0, traces: {} } as never);
   const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); audio.update(1 / 60); } }); r.step(2);
   /** le joystick, tout droit, en restant au milieu du chemin */
