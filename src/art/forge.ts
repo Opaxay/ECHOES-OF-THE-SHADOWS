@@ -10,7 +10,7 @@ export const FORGE = {
  * va : elle suit le bois du bas vers le haut, un cran après l'autre (`crans` : l'image de chacun), et se lève au-dessus de la place. Puis une seule suite : personne, trop petit, trop grand, ou lui.
  */
 export const MAIN = {
-  x: 42, y: -13, haut: 51, leve: 13, manque: 9, encoches: [20, 27, 34, 41, 48],
+  x: 42, y: -13, haut: 51, leve: 13, manque: 14, encoches: [20, 27, 34, 41, 48],
   va: { n: 34, fps: 10, crans: [7, 11, 15, 19, 23] }, cherche: { n: 74, fps: 10, contact: 7, retour: 51 }, bas: { n: 50, fps: 10, passe: 5, contact: 10, retour: 32 }, trop: { n: 38, fps: 10, contact: 3, pousse: 17 },
-  juste: { n: 26, fps: 10, contact: 8 }, tient: { n: 16, fps: 4 }, quitte: { n: 22, fps: 10 },
+  juste: { n: 30, fps: 10, contact: 8 }, tient: { n: 16, fps: 4 }, quitte: { n: 22, fps: 10 },
 };
