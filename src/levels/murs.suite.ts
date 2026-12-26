@@ -34,11 +34,11 @@ export class Elle {
       if (loin < 26) return false; if (p.facing !== s) { p.facing = s; this.tour = .4; } if ((this.tour -= dt) > 0) return false; this.va = true; this.v = 0; setAnim(p, 'marche', { depuis: .3 * G.marche!.duree, fondu: .25 });
     }
     const suit = vh * s > 0 ? Math.abs(vh) : 0, retourne = p.facing !== s, arrive = retourne || (loin < 6 && suit < 8);
-    this.v = vers(this.v, retourne ? 12 : Math.max(17, Math.min(this.presse ? 112 : Math.max(80, suit + 8), suit + loin * .8)), 120 * dt); p.x += p.facing * this.v * dt;
+    const lent = G.marche!.vitesse!; this.v = vers(this.v, retourne ? lent : Math.max(lent, Math.min(this.presse ? 112 : Math.max(80, suit + 8), suit + loin * .8)), 120 * dt); // jamais plus lente que sa marche : au ralenti, on la verrait flotter jusqu'à son dernier pas
     // son pas change avec sa vitesse, sans perdre le pied qui porte
     const n = p.anim, nom = this.v > (n === 'court' ? 78 : 86) ? 'court' : this.v > (n === 'marche' ? 36 : 28) ? 'marche_vive' : 'marche', f = p.animTime / G[n]!.duree, demi = Math.floor(f * 2), pied = demi !== this.demi;
-    if (n !== nom) setAnim(p, nom, { depuis: f % 1 * G[nom]!.duree }); p.allure = this.v / G[nom]!.vitesse!; this.demi = n === nom ? demi : Math.floor(f % 1 * 2);
-    if (arrive && pied && n === nom && nom === 'marche' && this.v < 26) { this.va = false; p.allure = 1; setAnim(p, demi % 2 ? 's_arrete_autre' : 's_arrete'); }
+    if (arrive && pied && n === nom && nom === 'marche' && this.v < 26) { this.va = false; p.allure = 1; setAnim(p, demi % 2 ? 's_arrete_autre' : 's_arrete'); return false; } // c'est le geste qui la porte, désormais
+    if (n !== nom) setAnim(p, nom, { depuis: f % 1 * G[nom]!.duree }); p.allure = this.v / G[nom]!.vitesse!; p.x += p.facing * this.v * dt; this.demi = n === nom ? demi : Math.floor(f % 1 * 2);
     return p.x > FIN + 18;
   }
 }

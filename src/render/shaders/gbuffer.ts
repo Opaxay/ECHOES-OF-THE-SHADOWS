@@ -52,7 +52,7 @@ void main() {
   if (v_pale > 0.) {
     // le soleil l'use par flocons, qui montent ; puis (Jour.defait) il s'en va de la tête aux pieds, là où tient son ombre
     vec2 q = vec2(r) - floor(u_pied); float grain = noise(vec2(q.x * .40, q.y * .30 + v_pale * 15.)) * .74 + hash(q) * .26, fin = clamp((v_pale - .56) / .44, 0., 1.);
-    float use = .40 * smoothstep(.12, .56, v_pale) * (brink(p - ivec2(v_box.xy)) ? .7 : 1.) + smoothstep(0., .45, fin * 1.45 - clamp(1. + q.y / 42., 0., 1.)); if (grain < use) discard;
+    float use = .36 * smoothstep(.12, .56, v_pale) * (brink(p - ivec2(v_box.xy)) ? .7 : 1.) + smoothstep(0., .45, fin * 1.45 - clamp(1. + q.y / 42., 0., 1.)); if (grain < use) discard;
     a.rgb = mix(a.rgb, vec3(lum(a.rgb)) * vec3(1.02, .98, .94) * (1. + .5 * v_pale) + .22 * v_pale, smoothstep(0., .55, v_pale));
     lueur = smoothstep(.09, .02, grain - use) * smoothstep(.10, .40, v_pale); a.rgb = mix(a.rgb, vec3(1., .93, .74), lueur);
   }

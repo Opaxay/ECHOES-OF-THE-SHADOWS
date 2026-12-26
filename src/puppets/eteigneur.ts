@@ -153,8 +153,14 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
 }
 /** De combien l'ourlet traîne : quand il allonge le pas, la jambe le reprend, et la robe ne se couche pas derrière lui. */
 const retard = (i: Instant) => { const l = i.c.ourlet!.pts[1]!.u - i.c.ourlet!.pts[0]!.u; return 6 * Math.tanh(l / 6); };
-/** L'étoffe va jusqu'au sol, sauf là où un pied la soulève : sans ce doigt de tissu, il flotte au-dessus de son ombre. */
-const tomber = (pl: Plume, ar: P, av: P) => pl.plein([va(ar, p(0.3, 1)), va(av, p(-0.3, 1)), p(av.u - 0.8, Math.max(0, av.v - 2.8)), p(ar.u + 0.8, Math.max(0, ar.v - 2.8))]);
+/** Le bout de la traîne a l'épaisseur d'un pli posé sur le sol : plus fin, il s'émiette. */
+const pli = (a: P, r: number) => p(a.u, Math.max(r, a.v));
+/** L'étoffe va jusqu'au sol, sauf là où un pied la soulève : sans ce doigt de tissu, il flotte au-dessus de son ombre. Là où un pied porte, elle le couvre jusqu'à la semelle. */
+function tomber(pl: Plume, ar: P, av: P, c: Corps, q: PuppetPose) {
+  pl.plein([va(ar, p(0.3, 1)), va(av, p(-0.3, 1)), p(av.u - 0.8, Math.max(0, av.v - 2.8)), p(ar.u + 0.8, Math.max(0, ar.v - 2.8))]);
+  const dedans = (u: number) => borne(u, ar.u + 0.6, av.u - 0.6);
+  if (c.bassin.v > 28) for (const [h, y] of [[c.ch1, q.f1y!], [c.ch2, q.f2y!]] as const) if (y < 3) pl.plein([p(dedans(h.u - 11), 4), p(dedans(h.u + 11), 4), p(dedans(h.u + 6), y), p(dedans(h.u - 6), y)]);
+}
 /** la robe, l'étole, la hampe ; `tete` : ce qu'il a sur les épaules (l'ancien, lui, a rejeté son capuchon) */
 export function officiant(pl: Plume, c: Corps, i: Instant, tete: (pl: Plume, c: Corps, i: Instant) => void) {
   const q = i.q, ch = i.c, lag = retard(i), haut = va(p(q.hx!, q.hy!), dir(q.ha!), HAUT);
@@ -167,7 +173,7 @@ export function officiant(pl: Plume, c: Corps, i: Instant, tete: (pl: Plume, c: 
   manche(pl, c, 2, 0, ch.manche2!.pts);
   // robe à traîne : l'ourlet balaie, les pieds ne se voient pas
   const tr = ch.traine!.pts, [ar, av] = robe(pl, c, { hanche: 5, genou: 4.6, ourlet: 8.4, sol: 0, tombe: 1 }, lag);
-  tomber(pl, ar, av); pl.plein(enveloppe([[c.ge1, 2], [c.ge2, 2], [tr[1]!, 0.8], [tr[2]!, 0.5], [p(ar.u + 3, 0), 0]]));
+  tomber(pl, ar, av, c, q); pl.plein(enveloppe([[c.ge1, 2], [c.ge2, 2], [pli(tr[1]!, 1.2), 1.2], [pli(tr[2]!, 1), 1], [p(ar.u + 3, 0), 0]]));
   const lz = (a: P, u: number, k: number) => p(a.u + u, Math.max(3.4, a.v + 0.8) + k); pl.galon(lz(ar, 1, 0), lz(av, -1.4, 0)); pl.galon(lz(ar, 2, 2), lz(av, -2, 2), 4); // la dentelle suit l'ourlet : elle monte avec le pied
   buste(pl, c, { hanche: 4.6, taille: 3.8, poitrine: 4, dos: 3.6, epaule: 3.4 });
   // étole : deux pans de jours en croix, de la gorge aux genoux
@@ -193,7 +199,7 @@ function tournant(pl: Plume, c: Corps, i: Instant) {
   const tient = q.hampe! > 0.5, devant = sin(yh) > 0.3 && q.dansDos! < 0.5; if (tient && !devant) hampe();
   // les pieds : un seul se soulève à la fois, et la robe avec lui
   const leve: [number, number] = [0, 0]; for (const [l, y, u, r] of [[q.l1!, q.y1!, q.f1x!, 3.2], [q.l2!, q.y2!, q.f2x!, -3.2]] as const) if (l > 0.2) { const o = tourner(p(u, l * 0.6), y, r), k = Math.cos(y * RAD); leve[o.u < 0 ? 0 : 1] = l; pl.plein([p(o.u - 1.7 + Math.min(0, k * 3), o.v), p(o.u + 1.7 + Math.max(0, k * 3), o.v), p(o.u + 1.5 + Math.max(0, k * 2), o.v + 2), p(o.u - 1.5 + Math.min(0, k * 2), o.v + 3)]); }
-  const R = m.vider(), [ar, av] = robe(R, c, { hanche: 5, genou: 4.6, ourlet: 8.4, sol: 0, tombe: 1 }, lag); buste(R, c, { hanche: 4.6, taille: 3.8, poitrine: 4, dos: 3.6, epaule: 3.4 }); tomber(R, ar, av);
+  const R = m.vider(), [ar, av] = robe(R, c, { hanche: 5, genou: 4.6, ourlet: 8.4, sol: 0, tombe: 1 }, lag); buste(R, c, { hanche: 4.6, taille: 3.8, poitrine: 4, dos: 3.6, epaule: 3.4 }); tomber(R, ar, av, c, q);
   const vrille = (v: number) => mel(yr, yb, lisse(12, 48, v)), ample = (v: number) => q.ev! * borne(1 - v / 24) ** 1.5;
   m.peindre(pl, { angle: vrille, large: v => v < 34 ? mel(9.8, 6.4, (v / 34) ** 0.8) : mel(6.4, 5.4, lisse(34, 42, v)) + 1.4 * lisse(42, 52, v), ample, cote, leve });
   // étole : de face, ses deux pans s'écartent

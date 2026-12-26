@@ -25,6 +25,17 @@ describe('la porte de la plaine', { timeout: 60_000 }, () => {
     const p = partie(); p.page(); p.accrocher(4, 2); p.r.use('cloche_o'); p.libre(5); recule(p); expect(p.r.until(() => p.w.flags.porte_recul === 2, 40)).toBe(true); expect(p.w.flags.porte_fin).toBeUndefined(); expect(fini(p)).toBe(true); expect(p.w.flags.porte_fin).toBe(-1); dehors(p);
     const q = partie(); q.page(); q.accrocher(4, 2); q.r.use('cloche_o'); q.libre(5); recule(q); q.r.until(() => q.w.flags.porte_recul === 1, 30); q.r.use('cloche_o'); q.libre(5); recule(q); expect(fini(q)).toBe(true); expect(q.w.flags.porte_fin).toBe(1);
   });
+  it('retombée, elle n\'est plus nulle part : un bruit de papier, et le mur est vide bien avant que la porte s\'ouvre', () => {
+    const p = partie('pendu', { flags: { porte_clou: 5, porte_cran: 3, porte_cloche: 2, porte_recul: 2 } }); recule(p); expect(fini(p)).toBe(true); expect(p.w.flags.porte_fin).toBe(-1); const n = p.sons.length; expect(p.w.puppets.has('vol')).toBe(true);
+    expect(p.r.until(() => p.sons.slice(n).includes('crumple'), 6)).toBe(true); p.r.wait(1.2); expect(p.w.puppets.has('vol')).toBe(false); expect(p.points.at(-1)).toBe('vol'); dehors(p);
+  });
+  it('quand il a peur il revient sur ses pas : sa lampe ne saute jamais d\'un endroit à l\'autre', () => {
+    const p = partie(); p.page(); p.accrocher(3, 2); recule(p); const l = () => p.w.rondes[0]!; expect(p.r.until(() => l().halted, 30)).toBe(true); let a = { ...l().at }, pire = 0;
+    for (let k = 0; k < 60 * 9; k++) { p.r.step(1); const b = l().at; pire = Math.max(pire, Math.hypot(b.x - a.x, b.y - a.y)); a = { ...b }; } expect(pire).toBeLessThan(4); expect(a.x).toBeLessThan(300);
+  });
+  it('c\'est elle qui ouvre : l\'ombre est à la porte quand la porte cède', () => {
+    const p = partie('vol', { flags: { porte_clou: 4, porte_cran: 2, porte_cloche: 0, porte_fin: 1 } }); let x = 999; expect(p.r.until(() => { const o = p.w.puppets.get('vol'); if (o) x = o.x; return !o; }, 60)).toBe(true); expect(Math.abs(x - P.plaine.x)).toBeLessThan(30); expect(p.points.at(-1)).toBe('vol'); dehors(p);
+  });
   it('mal placé, trop bas, ou sous notre propre lumière : il cherche peut-être, il repart, rien n\'est perdu', () => {
     for (const [i, n] of [[0, 4], [1, 2], [3, 0], [3, 1], [4, 1]] as const) { const p = partie('pendu', { flags: { porte_clou: i + 1, porte_cran: n, porte_cloche: 0 } }); recule(p); expect(fini(p, 26), `crochet ${i}, cran ${n}`).toBe(false); expect(p.w.player.frozen).toBe(false); }
     const p = partie('pendu', { flags: { porte_clou: 4, porte_cran: 2, porte_cloche: 0 } }); p.r.walkTo(440, 326); expect(fini(p, 26)).toBe(false); recule(p); expect(fini(p)).toBe(true);

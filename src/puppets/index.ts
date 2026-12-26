@@ -265,7 +265,7 @@ export function peindre(scene: Pick<Scene, 'cam' | 'puppets' | 'screens' | 'time
     const ecran = scene.screens.find(s => s.id === p.screenId); if (!ecran && !p.floor) continue;
     const e = voir(p), def = TROUPE[p.kind], q = e.i.q, ec = p.scale * (q.ech ?? 1), cap = largeur(e.cap) * ec;
     const sol = p.floor, X = colonne(p) - cx + 0.5 + (q.x ?? 0) * Math.sign(e.cap) * ec, dz = (q.dz ?? 0) * ec, H = def.hauteur * p.scale;
-    const Y = Math.round(sol ? sol.y : ecran!.y - p.z) - cy, monte = sol ? { x: sol.dx / H, y: sol.dy / H } : { x: 0, y: -1 };
+    const Y = Math.round(sol ? sol.y : ecran!.y - p.z) - cy, monte = sol ? { x: sol.dx / H, y: sol.dy / H } : { x: (p.penche ?? 0) / H, y: -1 };
     if (X < -140 || X > VIEW_W + 140 || Y < -140 || Y > VIEW_H + 180) continue;
     const fx = p.fin ? p.x - Math.round(p.x) : 0, fy = p.fin && ecran ? ecran.y - p.z - cy - Y : 0;
     const O = colonne(p) - cx; // la découpe est relative à ce point entier : elle suit la caméra sans être refaite

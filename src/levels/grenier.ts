@@ -86,8 +86,10 @@ export default function grenier(): Level {
       w.addObject('veilleuse', { ...at, z: 0 }, flip ? 5 : 0, flip as 0 | 1, { pickable: true });
     });
   }
-  /** Celle du porteur : le petit la lui apportait. */
-  function* lacher(o: PlacedObject, de: Vec2, z: number): Script { const a = { ...o.pos }; o.visible = true; yield* pendant(.34, k => { o.pos = { x: de.x + (a.x - de.x) * k, y: de.y + (a.y - de.y) * k, z: Math.max(0, z * (1 - k * k)) }; }); o.pos = a; w.audio.sfx('item_drop', { x: a.x, y: a.y, gain: .5, of: 'veilleuse' }); }
+  /** Celle du porteur : le petit la lui apportait. Elle quitte sa main droite, et se couche en l'air. */
+  function* lacher(o: PlacedObject, de: Vec2, z: number): Script {
+    const a = { ...o.pos }, { yaw, flip } = o; o.visible = true; yield* pendant(.34, k => { o.pos = { x: de.x + (a.x - de.x) * k, y: de.y + (a.y - de.y) * k, z: Math.max(0, z * (1 - k) + 34 * k * (1 - k)) }; o.yaw = Math.round(yaw * k); o.flip = k < .3 ? 0 : flip; }); o.pos = a; w.audio.sfx('item_drop', { x: a.x, y: a.y, gain: .5, of: 'veilleuse' });
+  }
   const garder = (id: string) => { noter(); w.checkpoint(id); };
 
   // ───── sa ronde ─────
@@ -157,9 +159,9 @@ export default function grenier(): Level {
     devenir('souleve', 'souleve'); son('cape', p.pos, .8, .8); p.anim = 'look_up'; w.input.rumble(.2, .4, 200);
     // dans ses mains, le mur ne le repousse pas
     while (depuis < SOULEVE) { p.pos.y = A + 5; p.z = attache(lui, 'mains')?.z ?? 14 + (HAUT - 14) * doux(depuis / SOULEVE); yield 0; }
-    // le dernier pas, on le fait seul
-    w.setPlatform('mezza', true, SOL_HAUT, HAUT); p.anim = 'climb'; for (let k = 0; k < 1; k += 1 / 16) { p.pos.y = A + 5 - 17 * doux(k); p.z = HAUT + Math.sin(k * Math.PI) * 3; yield 0; }
-    p.z = HAUT; p.anim = null; son('land', p.pos, .5); w.burst('dust', { ...p.pos, z: HAUT + 1 }, 4); p.frozen = false;
+    // le dernier pas, on le fait seul. Le plancher déborde le temps qu'on y soit : sinon le mur nous retient, et la lanterne avec, jusqu'à ce qu'elle saute
+    w.setPlatform('mezza', true, { ...SOL_HAUT, h: SOL_HAUT.h + 8 }, HAUT); p.anim = 'climb'; for (let k = 0; k < 1; k += 1 / 16) { p.pos.y = A + 5 - 17 * doux(k); p.z = HAUT + Math.sin(k * Math.PI) * .9; yield 0; }
+    w.setPlatform('mezza', true, SOL_HAUT, HAUT); p.z = HAUT; p.anim = null; son('land', p.pos, .5); w.burst('dust', { ...p.pos, z: HAUT + 1 }, 4); p.frozen = false;
     // ce qu'on a pris à quelqu'un, il ne l'aura plus jamais
     const volees = LAMPES.filter(l => l.n < N && eveil(l.n).k < 1).length; w.weigh(volees ? -.1 * Math.min(2, volees) : .1); w.unload(); garder('haut'); yield .6; yield* partirDeHaut();
   }
@@ -175,7 +177,9 @@ export default function grenier(): Level {
       // d'abord ceux d'à côté, puis on lève les yeux jusqu'au pignon
       if (vague.tous !== null && vague.tous > 3.2) w.camera.focus = { x: 380, y: Math.max(136, 356 - (vague.tous - 3.2) * 70) }; yield 0;
     }
-    son('door_open', { x: SEUIL.x, y: P.mezza.y0 }, .35, .7); yield 2.2; w.camera.focus = null; yield .7; p.anim = null; p.frozen = false;
+    son('door_open', { x: SEUIL.x, y: P.mezza.y0 }, .35, .7); yield 1.7;
+    // on revient à lui comme on était parti, d'un seul mouvement lent : lâchée d'un coup, l'image traversait la salle en une demi-seconde
+    const de = w.camera.focus ?? p.pos, a = { x: P.w - 240, y: p.pos.y - HAUT * .8 - 34 }; yield* pendant(1.3, k => { const q = doux(k); w.camera.focus = { x: de.x + (a.x - de.x) * q, y: de.y + (a.y - de.y) * q }; }); yield .5; w.camera.focus = null; yield .1; p.anim = null; p.frozen = false;
   }
 
   return {

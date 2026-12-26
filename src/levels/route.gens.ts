@@ -37,7 +37,7 @@ export class Vivant {
   readonly m: Marcheur; readonly sprite: DrawSprite; readonly puppet: Puppet; at: Vec2; /** quelqu'un croit à cette ombre : son bord s'allume */ cru = false; /** de quel côté est le géant */ cap: 1 | -1 = 1;
   /** 0 de dos .. 1 face à nous, au rythme de son propre corps : assis, il se relève d'abord */ tour = 0;
   /** 0 debout .. 1 assis */ assis = 0;
-  /** en marche : combien sa foulée est plus longue que la sienne, pour tomber juste */ foulee = 1; private ou: Vec2 = { x: 0, y: 0 };
+  /** en marche : combien sa foulée est plus longue que la sienne, pour tomber juste */ foulee = 1; private ou: Vec2 = { x: 0, y: 0 }; /** la balance au pas d'avant */ private etait = 1;
   /** ce que notre lumière fait au géant : 0 ébloui .. 1 rien .. 2 penché sur nous (route.geant.ts) */ balance = 1;
   private modele: Puppet; private vues = new Map<string, { f: Frame; d: Decoupe }>(); private d!: Decoupe; private depuis = 0; private refus = 0; private lu = 0; private de: Vec2[] = [];
   /** le tour que fait le géant ; sa dernière image, et l'instant qu'on en a entendu */ private volte = ''; /** où son tour commence, s : déjà tourné vers nous, il n'en a plus que la fin à faire */ private elan = 0; private bord: 'balance_dos' | 'balance_face' = 'balance_dos'; private cle = ''; private image?: { f: Frame; d: Decoupe }; private vu = { anim: '', t: 0 };
@@ -86,7 +86,8 @@ export class Vivant {
   private vueGeant(): { f: Frame; d: Decoupe } {
     const p = this.puppet, k = this.tour, t = this.def.tourne ?? TOUR; if (k <= 0 && this.volte) { this.volte = ''; this.joue(this.dos, 1); }
     if (k > 0 && !this.volte) { const la = this.w.player.pos.x - 37 < this.at.x; const u = borne(this.balance - 1); this.volte = la ? 'volte' : 'fait_face'; this.elan = la ? .95 * (1 - (1 - u) ** 2) : .6 * u; this.joue(this.volte, la ? -1 : 1, this.elan); }
-    const pese = !this.volte && Math.abs(this.balance - 1) > .01; if (pese) this.pencher(); else if (!this.volte && p.anim !== this.dos) this.joue(this.dos, 1);
+    const va = Math.abs(this.balance - this.etait) > 1e-4; this.etait = this.balance; // il traverse le milieu sans s'y redresser d'un coup
+    const pese = !this.volte && (va || Math.abs(this.balance - 1) > .01); if (pese) this.pencher(); else if (!this.volte && p.anim !== this.dos) this.joue(this.dos, 1);
     const tourne = p.anim === this.volte && k < 1, avant = this.vu; p.allure = tourne || pese ? 0 : p.anim === 'grand_pas' ? this.pousse : 1; if (tourne) p.animTime = this.elan + (t - this.elan) * k;
     // un pied par appui, à l'instant où il touche
     if (p.anim === 'grand_pas' && p.anim === avant.anim) { const n = (q: number) => Math.floor(q / GRAND.duree * 2); if (n(p.animTime) > n(avant.t)) this.w.audio.sfx('watcher_step', { x: this.at.x, y: this.at.y, gain: .5, rate: n(p.animTime) % 2 ? 1 : .94 }); }

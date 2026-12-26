@@ -59,10 +59,21 @@ describe('frapper', () => {
   });
 });
 
+it('pousser une chose lourde : dès qu\'une scène le déplace, il marche penché dessus, y reste arrêté, puis se redresse', () => {
+  const o = libre(), { world: w } = o, p = w.player; p.frozen = true; p.facing = 'e'; o.robot.wait(.6); p.anim = 'push_rotate'; const a = filme(o, 1.2, () => { p.pos.x += 50 / 60; }); expect(a.vus.at(-1)).toBe('pushwalk_l_e'); expect(a.glisse).toBeLessThanOrEqual(1);
+  expect(filme(o, .6).vus).toEqual(['pushwalk_l_e']); p.anim = null; expect(filme(o, .6).vus).toEqual(['pushwalk_l_e', 'lache_pousse_l_e', 'idle_l_e']);
+});
+
 describe('l\'échelle', () => {
   const pose = () => { const o = play({ chars, level: { update: g => { g.setSolidShadow('e', true, { x: 192, y: 0, w: 16, h: 70 }, false, 'mur'); } } }); o.robot.walkTo(200, 112); o.input.injectMove({ x: 0, y: -1 }); expect(o.robot.until(() => o.world.player.z > 24, 6)).toBe(true); return o; };
   it('arrivé en bas, touche lâchée : ses mains la quittent, il ne marche pas', () => {
     const o = pose(), { world: w, input, robot: r } = o; input.injectMove({ x: 0, y: 1 }); expect(r.until(() => w.hero.mode === 'walk', 4)).toBe(true); input.injectMove(RIEN); expect(w.hero.speed).toBe(0); const { vus } = filme(o, .8); expect(vus.join()).not.toMatch(/walk/); expect(vus.slice(-2)).toEqual(['lache_echelle_l_n', 'idle_l_n']);
+  });
+  it('elle s\'efface sous ses mains : il glisse aussitôt, et s\'y rattrape si elle revient', () => {
+    for (const revient of [false, true]) {
+      let la = true; const o = play({ chars, level: { update: g => { g.setSolidShadow('e', la, { x: 192, y: 0, w: 16, h: 70 }, false, 'mur'); } } }), { world: w, input, robot: r } = o; r.walkTo(200, 112); input.injectMove({ x: 0, y: -1 }); expect(r.until(() => w.player.z > 40, 6)).toBe(true); input.injectMove(RIEN); r.wait(.2);
+      const z = w.player.z; la = false; r.until(() => w.player.z < z, .3); expect(w.hero.mode).toBe('climb'); r.step(4); expect(w.player.z).toBeLessThan(z - .5); la = revient; r.wait(.8); expect(w.hero.mode).toBe(revient ? 'climb' : 'walk'); expect(w.player.z > 20).toBe(revient);
+    }
   });
 });
 

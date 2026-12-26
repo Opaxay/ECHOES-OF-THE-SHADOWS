@@ -1,10 +1,10 @@
 /**
- * LA DERNIÈRE. Une petite fille dans un lit de camp. Sa main est en l'air, et tient une main qui n'est pas là.
+ * LA DERNIÈRE. Une petite fille dans un lit de camp. Sa main est en l'air, et tient une main qui n'est pas là. Qu'une autre se tende, et la sienne descend jusqu'à elle, au pied du mur ; ce qui en dépasse sur le drap, c'est au lieu de le peindre.
  * Elle fait semblant de dormir : un souffle trop régulier, des paupières trop serrées. Presque rien d'autre ne bouge ; tout se joue dans deux yeux et cinq doigts.
  *
  * `facing` : le côté de sa tête. `x` : le milieu du lit. `forme` 1 : sans le lit (le décor a déjà le sien).
  * Les yeux fermés sont deux petits traits ; ouverts, deux points que `eyes` fait luire. `s_endort` se parcourt aussi : `allure: 0`, puis `animTime` de 0 à 16 ; `cede`, de 0 à 3.
- * Sa main en l'air peut tenir un fil : `attache(p, 'main')` ; elle le lâche à 'ouvre'. `cligne` : la main posée ; `cligne_tient` : la main en l'air.
+ * Sa main en l'air peut tenir un fil : `attache(p, 'main')`, et `attache(p, 'bout')` le bout de ses doigts ; elle le lâche à 'ouvre'. `cligne` : la main posée ; `cligne_tient` : la main en l'air. `main_prise` part de la couverture, `main_reprise` d'où elle est, `appelle_tenue` : on la tient.
  * Évènements : 'yeux' (ils s'ouvrent), 'clos' (ils se ferment), 'prise', 'ouvre' (la main s'ouvre), 'retombe', 'dort', 'note' (deux fois, dans son sommeil), 'tire' et 'cligne' (deux fois).
  */
 import type { PuppetPose } from '../core/types';
@@ -24,9 +24,14 @@ const { cles } = atelier(base);
 const YEUX = { y1: 1, y2: 1, ser: 0 }, CLOS = { y1: 0, y2: 0 };
 /** la main sur la couverture, paume en l'air, là où on l'a laissée */
 const POSEE: PuppetPose = { mx: -4.6, my: 18.9, ma: -86, mo: 0.8, pa: -1, tenu: 0 };
+/** la main dans une autre : le bras tombe droit de l'épaule, le poignet au pied du mur, les doigts sur le drap */
+const TENUE: PuppetPose = { mx: 7.2, my: 1, ma: -172, mo: 0.05, pa: 1, tenu: 1 };
 const DORT: PuppetPose = { ...CLOS, ser: 0, bou: 0.7, hr: 48, ht: 0.35, hy: -0.6, gen: 0.3, ep: -0.4 };
+/** la même, endormie : elle ne tient plus, elle est tenue */
+const LOURDE: PuppetPose = { ...TENUE, mo: 0.66, ma: -164, my: 0.2 };
 const respire = (rf: number, ra: number) => (_: number, q: PuppetPose) => { q.rf = rf; q.ra = ra; };
 const cligner = (main: PuppetPose) => cles(1.4, false, [[0, { ...main, ...YEUX, ht: 0, hr: 28 }], [0.16, YEUX], [0.26, CLOS], [0.52, CLOS], [0.62, YEUX], [0.84, YEUX], [0.94, CLOS], [1.2, CLOS], [1.3, YEUX], [1.4, YEUX]], { fondu: 0.3, plus: respire(0.24, 0.6), evts: [{ t: 0.22, nom: 'cligne' }, { t: 0.9, nom: 'cligne' }] });
+const appeler = (main: PuppetPose) => cles(5, false, [[0, { ...DORT, ...main }], [0.5, { bou: 0.2, hr: 43, ht: 0.1 }], [0.9, { bou: 1, hy: 0.6 }], [1.5, { bou: 0.3 }], [1.8, { bou: 1.1, hy: 0.8, mo: 0.2 }], [2.8, { bou: 0.2, hy: 0 }], [3.4, { mo: 0.2 }], [4.2, { mo: 0.6 }], [5, { ...DORT, ...main }]], { fondu: 0.8, evts: [{ t: 0.85, nom: 'note' }, { t: 1.75, nom: 'note' }], plus: respire(0.2, 1.4) });
 
 const anims: Record<string, Anim> = {
   // Elle fait semblant. Une paupière la trahit ; elle avale ; elle recommence à respirer comme on compte.
@@ -48,15 +53,16 @@ const anims: Record<string, Anim> = {
   cligne: cligner(POSEE), cligne_tient: cligner({ mo: 0.05 }),
 
   // Une main dans la sienne. Une autre. Les doigts s'ouvrent, comparent, et se referment quand même.
-  main_prise: cles(3, false, [[0, { ...CLOS, tenu: 1, mo: 0.25 }], [0.14, { mo: 1, my: 28.6, ser: 1.2 }, 'choc'], [0.9, { mo: 0.9, my: 28.2 }], [1.3, { mo: 0.7 }], [1.6, { mo: 0.8 }], [2.5, { mo: 0, my: 27.4, ser: 0.7 }], [3, { mo: 0.05, ser: 0.6 }]], { fondu: 0.16, evts: [{ t: 0.1, nom: 'prise' }] }),
+  main_prise: cles(3, false, [[0, { ...POSEE, ...CLOS }], [0.35, { ...POSEE, my: 21, ser: 1.2, tenu: 1, pa: 0.4 }], [1.05, { ...TENUE, mo: 1, my: 0.4 }], [1.2, { ...TENUE, mo: 0.9 }], [1.5, { mo: 0.7 }], [1.8, { mo: 0.8, ser: 1 }], [2.5, { mo: 0, my: 1.6, ser: 0.7 }], [3, { ...TENUE, ser: 0.6 }]], { fondu: 0.16, evts: [{ t: 1.05, nom: 'prise' }] }),
+  main_reprise: cles(3, false, [[0, { ...TENUE, ...CLOS, mo: 0.25 }], [0.4, { mo: 0.9, ser: 1.2 }], [1.05, { mo: 1, my: 0.4 }], [1.2, { mo: 0.9, my: 1 }], [1.5, { mo: 0.7 }], [1.8, { mo: 0.8, ser: 1 }], [2.5, { mo: 0, my: 1.6, ser: 0.7 }], [3, { ...TENUE, ser: 0.6 }]], { fondu: 0.3, evts: [{ t: 1.05, nom: 'prise' }] }),
   // La même main, tant qu'elle tient encore le fil : les doigts cèdent par trois fois, un peu plus à chaque fois. Se parcourt dans les deux sens, `allure: 0`.
-  cede: cles(3, false, [[0, { ...CLOS, tenu: 1, mo: 0.05, my: 27.4, ma: -96, ser: 0.6, gen: 0.5 }], [0.16, { ser: 1.4, my: 28.2 }], [0.5, { mo: 0.05, my: 27.6 }], [0.9, { mo: 0.42, my: 28.4 }], [1.2, { ser: 1 }], [1.4, { mo: 0.34 }], [1.8, { mo: 0.72, my: 29.2, ma: -92 }], [2.1, { ser: 0.6 }], [2.4, { mo: 0.64 }], [2.8, { mo: 1, my: 30, ma: -88 }], [3, { ser: 0.3, mo: 1 }]], { fondu: 0.16, evts: [{ t: 0.1, nom: 'prise' }] }),
+  cede: cles(3, false, [[0, { ...CLOS, tenu: 1, mo: 0.05, mx: 0, my: 27.4, ma: -96, ser: 0.6, gen: 0.5 }], [0.16, { ser: 1.4 }], [0.2, { mx: 0, my: 28, ma: -96 }], [1.08, { ...TENUE, my: 0.4, ser: 1 }], [1.2, { my: 1 }], [0.5, { mo: 0.05 }], [0.9, { mo: 0.42 }], [1.4, { mo: 0.34, my: 1 }], [1.8, { mo: 0.72, my: 1.6 }], [2.1, { ser: 0.6 }], [2.4, { mo: 0.64, my: 1.2 }], [2.8, { mo: 1, my: 2 }], [3, { ser: 0.3, mo: 1, my: 1.8 }]], { fondu: 0.16, evts: [{ t: 1.05, nom: 'prise' }] }),
   // Elle tient. De temps en temps elle vérifie, en serrant un peu, que c'est toujours là.
-  tient: cles(7.4, true, [[0, { ...CLOS, ser: 0.5, mo: 0.05, my: 27.4 }], [3.1, { mo: 0.05, my: 27.4 }], [3.4, { mo: -0.2, my: 27 }], [4.1, { mo: -0.2 }], [4.7, { mo: 0.05, my: 27.4 }]], { fondu: 0.4 }),
+  tient: cles(7.4, true, [[0, { ...CLOS, ...TENUE, ser: 0.5 }], [3.1, { mo: 0.05, my: 1 }], [3.4, { mo: -0.2, my: 1.8 }], [4.1, { mo: -0.2, my: 1.8 }], [4.7, { mo: 0.05, my: 1 }]], { fondu: 0.4 }),
   // Elle donne. Vite. Trop vite : quelqu'un qui dort ne fait pas ça.
-  ouvre_main: cles(1.6, false, [[0, { ...CLOS, mo: 0 }], [0.12, { mo: 1.15, ma: -84 }, 'choc'], [0.5, { mo: 1, ser: 0.6 }], [0.7, { ser: 1.3 }], [1.6, { mo: 1, ma: -88, ser: 0.8 }]], { fondu: 0.1, evts: [{ t: 0.08, nom: 'ouvre' }] }),
-  // On l'a lâchée. La main reste en l'air, cherche un peu à gauche, un peu à droite, et finit par descendre toute seule.
-  lachee: cles(5.2, false, [[0, { tenu: 1, mo: 0.2 }], [0.3, { mo: 0.6, tenu: 0.6 }], [0.9, { mx: 0, my: 26.8 }], [1.3, { mo: 0, mx: -1.4 }], [1.7, { mo: 0.7 }], [2.2, { mx: 0.8, my: 26.2, mo: 0.1 }], [2.6, { mo: 0.7, tenu: 0.3 }], [3.2, { mx: -0.6, my: 25.6 }], [3, { pa: 1 }], [4.3, { ...POSEE, my: 18.6 }], [4.5, { my: 19.5 }], [4.7, { my: 18.9 }], [5.2, { ...POSEE, mo: 0.7 }]], { fondu: 0.3, evts: [{ t: 4.3, nom: 'retombe' }] }),
+  ouvre_main: cles(1.6, false, [[0, { ...CLOS, ...TENUE, mo: 0, my: 1.8 }], [0.12, { mo: 1.15, ma: -160 }, 'choc'], [0.5, { mo: 1, ser: 0.6 }], [0.7, { ser: 1.3 }], [1.6, { mo: 1, my: 1, ma: -166, ser: 0.8 }]], { fondu: 0.1, evts: [{ t: 0.08, nom: 'ouvre' }] }),
+  // On l'a lâchée. La main reste où elle était, cherche un peu à gauche, un peu à droite, et rentre toute seule.
+  lachee: cles(5.2, false, [[0, { ...TENUE, mo: 0.2 }], [0.3, { mo: 0.6, tenu: 0.6 }], [0.9, { mx: 7.2, my: 0.6 }], [1.3, { mo: 0, mx: 5.2, ma: -166 }], [1.7, { mo: 0.7 }], [2.2, { mx: 8.8, my: 1, mo: 0.1, ma: -184 }], [2.6, { mo: 0.7, tenu: 0.3 }], [3.1, { mx: 7, my: 0.8, ma: -172, pa: 1 }], [3.7, { mx: 1.6, my: 14, pa: 0.2 }], [4.3, { ...POSEE, my: 18.6 }], [4.5, { my: 19.5 }], [4.7, { my: 18.9 }], [5.2, { ...POSEE, mo: 0.7 }]], { fondu: 0.3, evts: [{ t: 4.3, nom: 'retombe' }] }),
   // Elle a donné. La main est restée là, ouverte, au cas où. Elle refait semblant de dormir, moins bien.
   offre: cles(9, true, [[0, { ...POSEE, ...CLOS, ser: 0.6, mo: 0.95 }], [2.6, { mo: 0.95 }], [3.5, { mo: 0.35 }], [4.2, { mo: 0.4 }], [5.6, { mo: 0.95 }], [6.4, { ser: 0.6 }], [6.7, { ser: 1 }], [7.6, { ser: 0.6 }]], { fondu: 0.6 }),
   // Seule, les yeux ouverts, la main ouverte.
@@ -66,21 +72,24 @@ const anims: Record<string, Anim> = {
   s_endort: cles(16, false, [
     [0, { ...CLOS, ser: 0.6, bou: 0, hr: 30, ht: 0 }], [2.4, { ser: 0.6 }], [5, { ser: 0.2 }], [6, { ser: 0.45 }], [8.6, { ser: 0 }], [5.6, { bou: 0 }], [8, { bou: 0.3 }], [8.6, { bou: 0.1 }], [12, { bou: 0.7 }],
     [6.2, { hr: 30, ht: 0, hy: 0, gen: 0.5, ep: 0 }], [7.6, { hr: 36, ht: 0.2 }], [8, { hr: 31, ht: 0.05 }], [11.4, { hr: 48, ht: 0.35, hy: -0.6, gen: 0.3, ep: -0.4 }],
-    [4, { mo: 0.05, ma: -96, my: 27.4 }], [6.6, { mo: 0.3 }], [7.2, { mo: 0.05 }], [10.6, { mo: 0.45, ma: -110, my: 26.6 }], [13, { mo: 0.62, ma: -122, my: 26 }], [16, { ...DORT, mo: 0.66, ma: -124, my: 25.8 }],
+    [0, TENUE], [4, { mo: 0.05, ma: -172, my: 1 }], [6.6, { mo: 0.3 }], [7.2, { mo: 0.05 }], [10.6, { mo: 0.45, ma: -168, my: 0.7 }], [13, { mo: 0.62, ma: -164, my: 0.3 }], [16, { ...DORT, ...LOURDE }],
   ], { fondu: 0.8, evts: [{ t: 12.6, nom: 'dort' }], plus: (t, q) => { const k = lisse(3, 13, t); q.rf = mel(0.3, 0.17, k); q.ra = mel(1, 1.9, k); } }),
   // Elle dort. Personne ne respire aussi mal exprès. La main ne tient plus : elle est tenue.
-  dort: cles(13, true, [[0, { ...DORT, mo: 0.66, ma: -124, my: 25.8 }], [4.2, { mo: 0.66 }], [4.36, { mo: 0.4 }], [4.7, { mo: 0.68 }], [7, { bou: 0.7, hr: 48 }], [8, { bou: 0.2 }], [8.3, { bou: 0.35 }], [8.6, { bou: 0.15, hr: 49.4 }], [10.4, { bou: 0.75, hr: 48 }]], { fondu: 1, plus: (t, q) => { q.rf = 0.17; q.ra = 1.9 + 0.5 * bruit(t * 0.15, 3); } }),
+  dort: cles(13, true, [[0, { ...DORT, ...LOURDE }], [4.2, { mo: 0.66 }], [4.36, { mo: 0.4 }], [4.7, { mo: 0.68 }], [7, { bou: 0.7, hr: 48 }], [8, { bou: 0.2 }], [8.3, { bou: 0.35 }], [8.6, { bou: 0.15, hr: 49.4 }], [10.4, { bou: 0.75, hr: 48 }]], { fondu: 1, plus: (t, q) => { q.rf = 0.17; q.ra = 1.9 + 0.5 * bruit(t * 0.15, 3); } }),
   // Elle dort, et on l'a laissée. La main est descendue toute seule ; elle monte et descend avec le reste. On peut rester longtemps : il ne se passe rien.
   dort_lachee: cles(41, true, [
     [0, { ...DORT, ...POSEE }], [11, { hr: 48, bou: 0.7 }], [12.4, { bou: 0.25 }], [13, { bou: 0.4, hr: 49.6 }], [15, { bou: 0.75, hr: 48 }], [23, { mo: 0.8 }], [23.2, { mo: 0.55 }], [23.7, { mo: 0.82 }], [33, { ht: 0.35, gen: 0.3 }], [35, { gen: 0.42, ht: 0.25 }], [38, { gen: 0.3, ht: 0.35 }],
   ], { fondu: 1.5, plus: (t, q) => { q.rf = 0.17; q.ra = 2 + 0.4 * bruit(t * 0.15, 9); } }),
   // Dans son sommeil, deux notes. Ce n'est pas nous qu'elle appelle.
-  appelle: cles(5, false, [[0, { ...DORT, mo: 0.66, ma: -124, my: 25.8 }], [0.5, { bou: 0.2, hr: 43, ht: 0.1 }], [0.9, { bou: 1, hy: 0.6 }], [1.5, { bou: 0.3 }], [1.8, { bou: 1.1, hy: 0.8, mo: 0.2 }], [2.8, { bou: 0.2, hy: 0 }], [3.4, { mo: 0.2 }], [4.2, { mo: 0.6 }], [5, { ...DORT, mo: 0.66, ma: -124, my: 25.8 }]], { fondu: 0.8, evts: [{ t: 0.85, nom: 'note' }, { t: 1.75, nom: 'note' }], plus: respire(0.2, 1.4) }),
+  appelle: appeler({ mo: 0.66, ma: -124, my: 25.8 }),
+  appelle_tenue: appeler(LOURDE),
   // Le lit garde la forme. C'est tout ce qui part.
   s_efface: cles(4, false, [[0, { ...DORT, ...POSEE }], [4, { ...DORT, ...POSEE, mo: 0.9, hy: -0.8 }]], { fondu: 1.4, plus: respire(0.12, 0.8) }),
 };
 
 // ───────────────────────── COUPE ─────────────────────────
+/** du poignet au bout des doigts, la main fermée puis ouverte */
+export const DOIGTS = [2.4, 7] as const;
 interface Corps { tete: P; r: number; ht: number; ep: P; coude: P; m: P; air: number; natte: P[] }
 type Trait = (x: number, y: number) => P;
 
@@ -125,7 +134,7 @@ export const derniere: Personnage<Corps> = {
   },
   tete: c => c.tete,
   oeil: (c, i) => ([[-1, i.q.y1!], [1, i.q.y2!]] as const).filter(([, y]) => y > 0.5).flatMap(([s]) => { const o = va(oeil(c, s), p(0, i.q.yh!)); return [o, va(o, p(0, 1))]; }), // hauts, ouverts : le contraire des deux traits
-  points: c => ({ main: c.m, tete: c.tete }),
+  points: (c, i) => ({ main: c.m, bout: dans(c.m, i.q.ma!, 0, mel(...DOIGTS, borne(i.q.mo!))), tete: c.tete }),
   articulations: c => [c.ep, c.coude, c.m, c.tete, dans(c.tete, c.r, 0, 6)],
   dessiner(pl, c, i) {
     const q = i.q, a = c.air, g = q.gen!, L = LIT; if (!((i.forme ?? 0) & 1)) lit(pl);

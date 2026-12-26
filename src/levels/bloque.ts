@@ -23,7 +23,7 @@ export class Bloque {
   /** `heurte` : l'instant où la chose résiste. `pied` : là où l'on se met pour l'empoigner. `libre` : faux si une autre scène tient déjà le héros. */
   *forcer(anim: string, facing: Player['facing'], heurte: () => void, pied: Vec2 | null = null, libre: () => boolean = () => true): Script {
     const p = this.w.player; this.actif = p.frozen = true; this.attente = this.t = 0; p.facing = facing; p.vel.x = p.vel.y = 0;
-    for (let premier = true; premier || this.attente > 0 || this.w.input.pressed('use'); premier = false) { if (!premier && this.attente > 0) this.attente--; p.anim = null; yield 0; yield* aPortee(this.w, (premier && pied || p.pos).x, (premier && pied || p.pos).y, anim, .18); heurte(); yield .36; }
+    for (let premier = true; premier || this.attente > 0 || this.w.input.pressed('use'); premier = false) { if (!premier && this.attente > 0) this.attente--; p.anim = null; yield 0; yield* aPortee(this.w, (premier && pied || p.pos).x, (premier && pied || p.pos).y, anim, .18); heurte(); yield anim === 'epaule' ? .42 : .36; }
     p.anim = null; this.actif = false; if (libre()) p.frozen = false;
   }
 }

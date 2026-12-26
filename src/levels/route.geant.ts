@@ -12,6 +12,8 @@ const PRES = 180, LOIN = 255, CONTRE = 115;
 const VERS = 2, RECUL = 1.2, REPOS = 5.5;
 /** Deux bruits de lui ne se suivent pas de plus près, s. */
 const SILENCE = 2.4;
+/** Le plus vite qu'il aille sur la balance, par s : si haut, on ne passe pas de penché à détourné en trois images. */
+const POIDS = 2;
 
 export class Humeur {
   /** où il en est de son essai, s ; négatif : il attend */
@@ -46,7 +48,7 @@ export class Humeur {
     } else this.essai = Math.min(this.essai, -.8);
     if (this.reste > 0 && !p.hasLantern) vers = Math.max(vers, this.tire);
     // la cible elle-même arrive en douceur : il ne fait rien d'un coup, même se couvrir : un corps si haut met une demi-seconde à se détourner
-    this.but += (1 + vers * pres - this.but) * (1 - Math.exp(-vif * 1.8 * dt)); const avant = g.balance; g.balance = avant + (this.but - avant) * (1 - Math.exp(-vif * 1.8 * dt));
+    this.but += (1 + vers * pres - this.but) * (1 - Math.exp(-vif * 1.8 * dt)); const avant = g.balance; g.balance = avant + borne((this.but - avant) * (1 - Math.exp(-vif * 1.8 * dt)), -POIDS * dt, POIDS * dt);
     if (avant >= .62 && g.balance < .62) this.bruit('cape', 1.6, .7); else if (avant <= 1.78 && g.balance > 1.78) this.bruit('touch', .5, .62);
     if (this.echo > 0 && (this.echo -= dt) <= 0) this.bruit('touch', .9, .74);
   }

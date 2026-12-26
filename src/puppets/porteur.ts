@@ -15,7 +15,7 @@ import { angle, dans, deuxOs, entre, p, va, type P } from './squelette';
 const BAS = 14, HAUT = 75;
 /**
  * by le bassin, th de là aux épaules (plus court quand il se penche vers nous), bust penché de côté, ep les épaules haussées, eb elles se referment · tx ty roll yaw la tête, ty négatif : rentrée
- * l_ et r_ : chaque main depuis son épaule, ld rd le pli du coude · noue 1 : les deux mains n'en font qu'une, dessus à (mx, mh) · co le coude de côté (1) ou devant lui (0)
+ * l_ et r_ : chaque main depuis son épaule, ld rd le pli du coude · noue 1 : les deux mains n'en font qu'une, dessus à (mx, mh) · co le coude de côté (1), devant lui (0.4), ou serré contre les côtes, dessous (0)
  * f1x f2x les pieds, tal les talons décollés, ge les genoux ouverts · couv 1 sous sa couverture, 0 elle est par terre · yo les yeux
  */
 const base: PuppetPose = {
@@ -26,8 +26,8 @@ const { cles } = atelier(base);
 /** accroupi sous sa couverture, le front sur les genoux */
 const TAS: PuppetPose = { bx: 0, by: 4.6, th: 7, bust: 0, ep: 0, eb: 1, tx: 0, ty: -8, roll: 0, yaw: 0, lx: 4, ly: -5, ld: 0.6, rx: -4, ry: -5, rd: 0.6, ge: 0.55, couv: 1, yo: 0, f1x: 6, f2x: -6 };
 const DEBOUT: PuppetPose = { bx: 0, by: 26, th: 19.4, bust: 0, ep: 0, eb: 0, tx: 0, ty: 0, roll: 0, lx: -2.4, ly: -19.6, ld: 0.45, rx: 2.4, ry: -19.6, rd: 0.45, ge: 0.4, couv: 0, yo: 1, f1x: 5, f2x: -5 };
-/** les jambes en arche, et les mains dedans : c'est la marche d'un escalier */
-const ARCHE: PuppetPose = { by: 22.6, th: 11.6, ep: -0.4, eb: 0.3, ty: -4.6, noue: 1, mx: 0, mh: BAS, co: 0.4, f1x: 12, f2x: -12, ge: 0.8, tal: 0 };
+/** les jambes en arche, les coudes sur les genoux et les mains dedans : c'est la marche d'un escalier. Du jour entre les bras et le corps, sinon on ne voit qu'un tronc carré */
+const ARCHE: PuppetPose = { by: 20.4, th: 10.4, ep: 0, eb: 0.2, ty: -3.6, noue: 1, mx: 0, mh: BAS, co: 1, f1x: 13, f2x: -13, ge: 1, tal: 0 };
 const PORTE: PuppetPose = { by: 26, th: 20, ep: 4, eb: 0.7, ty: 0.2, noue: 1, mh: HAUT, co: 1, f1x: 9, f2x: -9, ge: 0.4, tal: 3 };
 
 const anims: Record<string, Anim> = {
@@ -43,13 +43,15 @@ const anims: Record<string, Anim> = {
     [0, DEBOUT], [2.2, { bx: 0, bust: 0 }], [3.2, { bx: 1.2, bust: 1.6 }], [6, { bx: 1.2, bust: 1.6 }], [7, { bx: 0, bust: 0 }], [4, { ld: 0.45, ly: -19.6, ry: -19.6 }], [4.5, { ld: 0.8, ly: -18.4 }], [5.2, { ly: -19.6, ld: 0.45 }], [5.4, { ep: 0 }], [5.9, { ep: 1.1 }], [6.8, { ep: 0 }],
   ], { fondu: 0.6 }),
   // Il a compris avant nous. Les pieds s'écartent, les genoux, puis les deux mains se trouvent sans qu'il les regarde.
-  courte_echelle: cles(0.9, false, [
-    [0, { ...DEBOUT, noue: 0, mh: 21, co: 0.7 }], [0.14, { by: 26.6, ep: 0.8, f1x: 5, f2x: -5 }], [0.34, { f1x: 12, f2x: -12, by: 24, ep: 0 }], [0.3, { noue: 0, th: 17, ge: 0.5 }], [0.6, { noue: 1, mh: 15.6 }], [0.74, { by: 21.8, th: 11.2, mh: 13.4, ty: -5, ge: 0.84, ep: -0.6 }], [0.9, { ...ARCHE, yaw: 0, roll: 0 }],
+  // Puis il attend, et rien ne bouge que lui : une jambe se fatigue, l'autre la relaie, il relève les yeux, il recale ses épaules. Ses mains, non.
+  courte_echelle: cles(7.4, false, [
+    [0, { ...DEBOUT, noue: 0, mh: 21, co: 0.7 }], [0.14, { by: 26.6, ep: 0.8, f1x: 5, f2x: -5 }], [0.34, { f1x: 13, f2x: -13, by: 24, ep: 0 }], [0.3, { noue: 0, th: 17, ge: 0.5 }], [0.6, { noue: 1, mh: 15.6 }], [0.74, { by: 19.6, th: 10, mh: 13.4, ty: -4.4, ge: 1, ep: -0.6 }], [0.9, { ...ARCHE, bx: 0, bust: 0, yaw: 0, roll: 0 }],
+    [1.6, { bx: 0, bust: 0, by: 20.4, ty: -3.6 }], [2.3, { bx: 1.8, bust: 3, by: 20.8, ty: -2.8, roll: 3 }], [3.5, { bx: 1.8, bust: 3, by: 20.8, ty: -2.8, roll: 3, ep: 0 }], [3.8, { ep: 1.4 }], [4.2, { ep: 0 }], [4.5, { bx: -1.6, bust: -2.6, by: 20.6, ty: -4.2, roll: -2 }], [5.7, { bx: -1.6, bust: -2.6, by: 20.6, ty: -3, roll: -2 }], [6.6, { bx: 0, bust: 0, by: 20.4, ty: -3.6, roll: 0 }],
   ], { fondu: 0.25, evts: [{ t: 0.62, nom: 'pret' }] }),
   // Les jambes d'abord. Un temps à hauteur d'épaules, où il change de prise. Puis les bras, et la pointe des pieds : le peu qui manque.
   souleve: cles(1.8, false, [
-    [0, { ...ARCHE, yaw: 0, roll: 0, trem: 0 }], [0.22, { mh: 12.8, by: 21.4, th: 11.2, ty: -5.2 }], [0.6, { by: 24, ty: -2 }], [0.85, { by: 26, th: 18.6, mh: 38, co: 0.9, ep: 0.6 }], [1.05, { mh: 44, by: 25.4, th: 19, co: 1.1, ty: -0.4, tal: 0 }], [1.2, { mh: 48, ep: 1, trem: 0 }],
-    [1.5, { ep: 2.4, tal: 0.6, by: 26 }], [1.62, { mh: 71.8 }], [1.8, { ...PORTE, trem: 0.55 }],
+    [0, { ...ARCHE, yaw: 0, roll: 0, trem: 0 }], [0.22, { mh: 12.8, by: 21.4, th: 11.2, ty: -5.2 }], [0.6, { by: 24, ty: -2 }], [0.7, { co: 0.05 }], [0.85, { by: 26, th: 18.6, mh: 38, ep: 0.6 }], [1.05, { mh: 44, by: 25.4, th: 19, ty: -0.4, tal: 0 }], [1.2, { mh: 48, ep: 1, trem: 0, co: 0 }],
+    [1.5, { ep: 2.4, tal: 0.6, by: 26, co: 0.9 }], [1.62, { mh: 71.8 }], [1.8, { ...PORTE, trem: 0.55 }],
   ], { fondu: 0.15, evts: [{ t: 0.24, nom: 'porte' }, { t: 1.78, nom: 'haut' }] }),
   // Les bras retombent. Il regarde ses mains, vides. Il ramasse sa couverture, et le reste se replie dessous.
   se_recouche: cles(1.8, false, [
@@ -75,7 +77,7 @@ export const porteur: Personnage<Corps> = {
     const bras = ([[-1, 'l'], [1, 'r']] as const).map(([c, k]) => {
       const e = b(c * 9.6 * ferme, H - 1.4 + q.ep!), libre = va(e, p(q[k + 'x']!, q[k + 'y']! + s * 0.3)), os = deuxOs(e, entre(libre, p(haut.u + c * 2.2, haut.v - 3), n), OS[0], OS[1], -c * q[k + 'd']!);
       // jointes, les mains sont tenues : ce sont les coudes qui s'arrangent, de côté tant qu'il y a la place, et c'est eux qui tremblent
-      const m = os.bout, d = Math.hypot(m.u - e.u, m.v - e.v), l = Math.sqrt(Math.max(0, OS[0] * OS[0] - d * d / 4)), mi = entre(e, m, 0.5), x = p(mi.u + c * (l * mel(0.35, 0.8, borne(q.co!)) + 0.8), mi.v - l * 0.3);
+      const m = os.bout, d = Math.hypot(m.u - e.u, m.v - e.v), l = Math.sqrt(Math.max(0, OS[0] * OS[0] - d * d / 4)), mi = entre(e, m, 0.5), x = p(mi.u + c * (l * mel(0.35, 0.8, borne(q.co!)) + 0.8), mi.v - l * mel(0.95, 0.3, borne(q.co! / 0.4)));
       return { e, m, c: va(entre(os.coude, x, n), p(tr * 0.7 * bruit(t * 11, c + 2), tr * 0.5 * bruit(t * 9, c + 7))) };
     });
     const jambes = ([[1, 'f1x'], [-1, 'f2x']] as const).map(([c, k]) => { const e = b(c * 3.6, 0), a = p(q[k]!, 2 + q.tal!), o = deuxOs(e, a, 12.6, 12.4, -c).coude, mi = entre(e, a, 0.5); return { e, c: a, g: va(entre(mi, o, q.ge!), p(tr * 0.4 * bruit(t * 8, c + 4), 0)) }; });

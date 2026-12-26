@@ -205,6 +205,8 @@ export interface Puppet {
   eyes: number;
   /** torsion de peur 0..1 (l'ombre s'étire, tremble) */
   dread: number;
+  /** px vers la droite, à hauteur de tête : tout le corps s'incline, les pieds restent où ils sont */
+  penche?: number;
   /** glisse au sol au lieu du mur : l'ombre s'allonge vers (dx, dy) ; `nord` (y monde) : rien ne se peint au-delà, là où commence le mur */
   floor?: { y: number; dx: number; dy: number; nord?: number };
   /** appartient à un écho (contour doré) */

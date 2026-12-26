@@ -16,10 +16,10 @@ export const PLAN = {
   /** la porte du fond, celle qu'on prendra */
   porte: { x: 150, demi: 17, z: 62 },
   /** le grand cerf-volant, pendu devant elle ; `haut` : de combien le fil le tient au-dessus du sol, `cede` : ce qu'il en descend avant qu'elle ouvre la main */
-  cerf: { x: 150, y: 174, haut: 20, cede: 15 }, /** où passe le fil, sous la poutre */ crochets: [{ x: 152, z: 97 }, { x: 251, z: 97 }] as readonly { x: number; z: number }[],
+  cerf: { x: 150, y: 174, haut: 20, cede: 15 }, /** rendu, il se couche contre la porte, la tête à droite */ rendu: { x: 137, y: 166 }, /** où passe le fil, sous la poutre */ crochets: [{ x: 152, z: 97 }, { x: 251, z: 97 }] as readonly { x: number; z: number }[],
   lit: { x0: 222, x1: 278, y0: 156, y1: 172, z: 12 }, /** elle, sur le mur */ couche: { x: 250, scale: 1.2 },
-  /** le tapis usé par deux genoux, et le rond que la lampe a laissé */
-  genoux: { x: 237, y: 190 }, rond: { x: 252, y: 190 }, tapis: { x: 246, y: 190, rx: 35, ry: 13 },
+  /** le tapis usé par deux genoux, tout contre le lit à hauteur de l'oreiller, et le rond que la lampe a laissé à leur gauche : quand elle part, elle ne traverse personne */
+  genoux: { x: 271, y: 180 }, rond: { x: 252, y: 190 }, tapis: { x: 260, y: 188, rx: 35, ry: 13 },
   caisse: { x0: 285, x1: 301, y0: 157, y1: 168, z: 12 },
   etabli: { x0: 314, x1: 440, y0: 148, y1: 167, z: 24 }, patron: { x: 372, z: 66 }, jour: { x0: 414, x1: 432, z0: 52, z1: 74 },
   /** ses pas, un soir : du chevet à la porte, un arrêt, et dehors */

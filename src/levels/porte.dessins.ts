@@ -50,7 +50,7 @@ export function brins(l: readonly (readonly [Points[number], Points[number], num
   const f = image(w, h, (x, z) => (pts.has(z * w + x) ? { c: ROUGE[(x + z) % 5 === 0 ? 2 : 1]! } : null)); f.ax = 0; return { frame: f, x: x0, z: z0 };
 }
 
-const FER: RGB[] = [[10, 10, 22], [28, 28, 44], [52, 52, 63], [84, 84, 98], [116, 116, 122]];
+const FER: RGB[] = [[10, 10, 22], [28, 28, 44], [42, 41, 54], [66, 65, 78], [94, 94, 100]];
 /** Les roues du chariot, de face : quatre images d'un quart de tour, à la mesure de celles du modèle. */
 export const ROUES: Frame[] = [0, 1, 2, 3].map(n => image(9, 9, (x, z) => { const u = x - 4, v = z - 4, d = Math.hypot(u, v), a = Math.atan2(v, u) + n * Math.PI / 8; if (d > 4.5) return null; return { c: FER[d < 1.2 ? 4 : d > 3.3 ? (v > 1 ? 3 : 2) : Math.abs(Math.sin(2 * a)) * d < 1.1 ? 3 : 0]!, nx: u * .1 }; }));
 /** De combien elle roule entre deux de ces images, px. */

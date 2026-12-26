@@ -69,7 +69,7 @@ const auLit = (r0: number, a: Anim, route: readonly (readonly [t: number, x: num
 const LOIN: PuppetPose = { by: 28.2, bust: 0, dos: 6, cou: 1, tete: 18, tf: -1, m1x: 2.8, m1y: -4, a1: 100, o1: 0.05, k1: 1, m2x: 3.6, m2y: -7.4, a2: 60, o2: 0.05, k2: 1 };
 const arrete = (av: string, ar: string): Anim => enRoute(cles(0.8, false, [
   [0, { bust: 4, dos: 9, tete: 14, by: 27.4, m1y: -15.6 }], [0.3, { by: 28, bust: 2 }], [0.8, LOIN],
-], { fondu: 0.15 }), [[0, 0, 'lin'], [0.1, 1.9, 'lin'], [0.46, 6.6], [0.8, 7.2]], { [av]: [7.6, [0.52, 0.72, 8.7, 0.9]], [ar]: [-5.1, [0.06, 0.42, 5.6, 2.2]] });
+], { fondu: 0.15 }), [[0, 0, 'lin'], [0.1, 1.9, 'lin'], [0.24, 4.2], [0.46, 6.5], [0.8, 7.2]], { [av]: [7.6, [0.52, 0.72, 8.7, 0.9]], [ar]: [-5.1, [0.06, 0.42, 5.6, 2.2]] });
 const BARRE: PuppetPose = { by: 27.2, bx: 0, bust: -4, dos: 0, cou: 4, tete: -2, tf: -1, c1: 0, c2: 0, m1x: -11.5, m1y: -10, k1: -0.5, a1: -10, o1: 0.9, m2x: 12, m2y: -7, a2: -30, o2: 0.8, ep: 1.4, rf: 0.7, trem: 0.18 };
 /** Son corps en toit : un genou sur le matelas, les manches passées par-dessus sa tête à lui et refermées dans son dos. Le jour doit rester entre eux : sans lui, on ne les voit plus deux. */
 const VOUTE: PuppetPose = { by: 29.5, bx: 0, bust: 36, dos: 22, cou: 14, tete: 62, tf: 1, c1: 1, t1x: 49, t1y: 32, a1: 125, o1: 0.2, k1: -1, c2: 1, t2x: 51, t2y: 29, a2: 130, o2: 0.2, k2: -1, f1a: -36, f2x: 12, f2y: 14, f2a: -62, ep: 1, rf: 0.7, trem: 0.18 };

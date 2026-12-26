@@ -106,7 +106,7 @@ export class Vague {
       if (seul < 1 && !g.rang && g.x > P.bande.x0) met({ frame: REFLETS[Math.floor(this.t * 6 + g.n * 3) % 16]!, x: g.x, y: y + .3 });
       const v = this.vue(g.rang), d = v.x - g.x, clarte = this.tous !== null ? 0 : v.force * borne((V.bosse - Math.abs(d)) / 60), la = clarte > 0 || g.k > 0 || g.vu.k > 0, i = this.pose(g, d, la, dt); if (!la) continue;
       // un tas qu'on devine, puis quelqu'un : il se remplit à mesure qu'il se dresse
-      met({ frame: gens((g.n * 5 + g.rang) % 12, i), x: g.x, y: y + .4, flipX: g.vu.cote < 0 && g.vu.tour <= 2, alpha: clarte * .9 + (1 - clarte * .9) * borne(g.vu.k / .12) }); if (g.k <= .05) continue;
+      met({ frame: gens((g.n * 5 + g.rang) % 12, i), x: g.x, y: y + .4, flipX: g.vu.cote < 0 && g.vu.tour <= 2, alpha: clarte * .9 + (1 - clarte * .9) * borne(g.vu.k / .16) }); if (g.k <= .05) continue;
       if (g.rang) met({ frame: traine(g.k), x: g.x, y: y + 1 }); else met({ frame: dalle(seul < 1 ? Math.min(1, Math.floor(etendue(g.k) * 5)) : g.k >= PORTE ? PLEINE : Math.floor(etendue(g.k) / etendue(PORTE) * PLEINE), !tient(g.n - 1) && g.x > P.bande.x0 + 20, !tient(g.n + 1)), x: g.x, y: y + 1 });
     }
     w.extraSprites.push(...this.sprites);

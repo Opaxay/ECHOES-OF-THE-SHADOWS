@@ -98,11 +98,11 @@ function bosse(pl: Plume, n: number, e: number, k: number) {
 }
 
 const NUIT = [11, 8, 26] as const, CHAUD = [236, 164, 96] as const, DOS = [74, 60, 112] as const, OEIL = [92, 214, 206] as const, X = 240, Y = 200;
-/** `chaud` : la lampe marche à côté de lui, juste devant ; elle lui fait un fil de lumière, et le soir un autre dans le dos : sans eux, une ombre devant des ombres. */
-function decoupe(c: Calque, yeux: P[], chaud = false): Frame {
+/** `chaud` 1 : la lampe marche à côté de lui, juste devant ; elle lui fait un fil de lumière, et le soir un autre dans le dos : sans eux, une ombre devant des ombres. 2 : elle l'a quitté, il ne reste que le soir. */
+function decoupe(c: Calque, yeux: P[], chaud: 0 | 1 | 2 = 0): Frame {
   const s = c.silhouette(), g = Math.min(s.x, X - 1), d = Math.max(s.x + s.w, X + 1), w = d - g, h = Y - s.y, px = (): Pixels => ({ w, h, data: new Uint8ClampedArray(w * h * 4) }), albedo = px(), geo = px(), mat = px();
   const met = (x: number, y: number, c: readonly [number, number, number], lueur: number) => { const i = (y * w + x) * 4; albedo.data.set([...c, 255], i); geo.data.set([128, 128, h - 1 - y, 255], i); mat.data.set([lueur, 0, 0, 255], i); };
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (s.plein(x + g, y + s.y)) { const bord = chaud && (!s.plein(x + g + 1, y + s.y) || !s.plein(x + g, y + s.y - 1)), dos = chaud && !s.plein(x + g - 1, y + s.y); met(x, y, bord ? CHAUD : dos ? DOS : NUIT, bord ? 150 : dos ? 60 : 0); }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (s.plein(x + g, y + s.y)) { const bord = chaud && (!s.plein(x + g + 1, y + s.y) || !s.plein(x + g, y + s.y - 1)), dos = chaud && !s.plein(x + g - 1, y + s.y); met(x, y, bord && chaud === 1 ? CHAUD : bord || dos ? DOS : NUIT, bord && chaud === 1 ? 150 : bord || dos ? 60 : 0); }
   for (const o of yeux) met(Math.floor(X + 0.5 + o.u) - g, Math.floor(Y - o.v) - s.y, OEIL, 220);
   c.vider(); return { surface: { albedo, geo, mat }, ax: X - g, ay: h - 1 };
 }
@@ -144,7 +144,7 @@ function peindreCoureur(): Coureur {
   const images = Array.from({ length: COURSE.pas + POSES.length }, (_, k): Frame => {
     const q: PuppetPose = { ...base, couv: 0, m2x: 0, m2y: -9 }; if (k < COURSE.pas) { const f = k / COURSE.pas, s = Math.sin(f * Math.PI * 2); Object.assign(q, { by: 13.6, bust: 15, dos: 4, cou: -4, tete: -6, m1x: 5 + s, m1y: -3.4, m2x: 1 + 6 * s, m2y: -6 - 1.5 * s }); pas(f, q, 6.6, 4, { bob: 1.4, appui: 0.42, centre: -0.6 }); } else Object.assign(q, POSES[k - COURSE.pas]);
     pl.viser({ x: X + 0.5, y: Y, ux: 1, uy: 0, vx: 0, vy: -1, peur: 0, t: 0, h: 30 }); const o = corps(q, PETIT, 0.5); profil(pl, g, o, 0); mains.push({ x: Math.round(o.po1.u + 2), z: Math.round(o.po1.v) });
-    return decoupe(c, q.tete! > 60 ? [] : [2.2, -0.2].map(x => dans(o.crane, o.aTete, x, 0.6)), true);
+    return decoupe(c, q.tete! > 60 ? [] : [2.2, -0.2].map(x => dans(o.crane, o.aTete, x, 0.6)), k === COURSE.fin ? 2 : 1);
   });
   return { images, mains };
 }

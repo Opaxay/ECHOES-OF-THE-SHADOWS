@@ -262,8 +262,9 @@ export class Hero {
     // un script qui redonne le même geste le lâche un pas : l'image d'avant reste, et le geste repart du début sans passer par « debout »
     if (!p.anim && this.pris && !mene) { this.pris = false; this.neuf = true; return; }
     const relance = !this.pris && !!p.anim && this.neuf; this.pris = !!p.anim;
-    const roule = p.anim === 'push_rotate' && this.train > ROULE;
-    if (roule) { name = 'walk'; travel = true; }
+    // ce qu'il pousse s'arrête, lui reste penché dessus, les pieds posés, tant que la scène ne lui dit rien
+    const roule = p.anim === 'push_rotate' && (this.train > ROULE || this.clip.startsWith('pushwalk'));
+    if (roule) { name = 'pushwalk'; travel = this.train > ROULE; mene &&= travel; }
     else if (p.anim && !ALLURE.test(p.anim)) { name = p.anim; mene = false; }
     else if (p.anim) { name = mene ? p.anim : p.anim.startsWith('veil') || p.veiled ? 'veiled' : p.raised ? 'raised' : 'idle'; travel = mene; }
     else if (this.mode === 'climb') name = this.coyote > .04 ? 'fall' : 'climb'; // plus de barreau sous ses mains : il tombe déjà
@@ -274,7 +275,7 @@ export class Hero {
     else if (this.mode === 'walk' && (mene || ((this.speed > 7 || (this.pousse && this.creux < PIED.creux)) && (this.pousse || p.veiled || p.raised || !this.trouve({ nom: 'arret', de: p.facing, tour: false }))))) { name = p.veiled ? 'veilwalk' : p.raised ? 'raisewalk' : this.running ? 'run' : 'walk'; travel = true; }
     else if (this.gesture) name = this.gesture.name;
     else name = p.veiled ? 'veiled' : p.raised ? 'raised' : 'idle';
-    const clip = resolveClip(this.w.chars?.hero ?? null, this.through(name), p.facing, this.gesture?.lampe && name === this.gesture.name ? 'lampe' : this.holds || (roule && 'objet'), this.w.casque.worn), c = this.clipOf(clip), n = c?.frames.length ?? 10, fps = c?.fps ?? 12;
+    const clip = resolveClip(this.w.chars?.hero ?? null, this.through(name), p.facing, this.gesture?.lampe && name === this.gesture.name ? 'lampe' : this.holds, this.w.casque.worn), c = this.clipOf(clip), n = c?.frames.length ?? 10, fps = c?.fps ?? 12;
     // le même geste redemandé repart du début ; d'ici là l'image d'avant reste : un corps n'est jamais sans image
     if (clip !== this.clip || relance || (this.neuf && this.gesture?.name === name)) {
       // marche <-> marche voilée, ou course : on garde le pied levé ; départ arrêté : le premier pas vient tout de suite
@@ -286,7 +287,7 @@ export class Hero {
     // de côté, il fait de tout petits pas et garde les bottes devant lui
     const v = VEC[p.facing], d = { x: p.pos.x - this.prev.x + this.mene.x, y: p.pos.y - this.prev.y + this.mene.y }, face = (d.x * v.x + d.y * v.y) / (Math.hypot(d.x, d.y) || 1), crabe = mene && Math.abs(face) < .5; this.dos = mene && face <= -.5;
     const k = mene ? clamp(this.train / 52, .5, 1) * (crabe ? .55 : 1) : 1, stride = (c as (Clip & { stride?: number }) | null)?.stride;
-    this.phase += travel ? (mene ? Math.hypot(d.x, d.y) : this.speed * dt) / ((stride ?? STRIDE) * k) : name === 'climb' && !p.anim ? (p.z - this.prevZ) / (stride ?? 12) : this.retenu && this.gesture!.name === name ? 0 : (dt * fps * (p.anim && name === p.anim ? p.animSpeed ?? 1 : 1)) / n;
+    this.phase += travel ? (mene ? Math.hypot(d.x, d.y) : this.speed * dt) / ((stride ?? STRIDE) * k) : name === 'climb' && !p.anim ? (p.z - this.prevZ) / (stride ?? 12) : roule || (this.retenu && this.gesture!.name === name) ? 0 : (dt * fps * (p.anim && name === p.anim ? p.animSpeed ?? 1 : 1)) / n;
     this.foule = name === 'run' ? 0 : this.foule + dt;
     const couvert = !!this.raccords.tete, r = this.raccords.suit({ nom: name, d: p.facing }, dt, { trouve: q => this.trouve(q), elan: q => p.vel.x * VEC[q].x + p.vel.y * VEC[q].y, lance: this.va > PIED.lance, course: this.foule < PIED.foule, haut: p.z > 4, reste: Math.max(0, was0.frame + 1) / (this.clipOf(was0.clip)?.fps ?? 12) }); this.va = travel ? this.va + dt : 0;
     if (couvert && !r && name === 'idle') this.phase = 0; // son étoffe retombe là où le repos commence
@@ -321,9 +322,12 @@ export class Hero {
     const nu = r !== null && NU.test(r.nom);
     if (nu && this.feet && (r.nom === 'frein' || (r.nom === 'derape' && r.t < PIED.cale))) { this.abat(this.feet, dt); this.plante = true; return; }
     if (!stride) { if (nu) this.ramene(r, dt); else this.feet = null; this.plante = nu; return; }
-    const vers = r?.tour ? VEC[r.vers] : d, cap = Math.atan2(vers.y, vers.x);
-    if (this.feet && Math.hypot(vers.x, vers.y) > .01 && (this.plante || (r?.tour && r.t === 0 && BACK[r.de] === r.vers))) this.repart(this.feet, cap, stride, court);
-    this.plante = false; this.tread(stride, d, court, devant);
+    const vers = r?.tour ? VEC[r.vers] : d, cap = Math.atan2(vers.y, vers.x), demi = !!r?.tour && BACK[r.de] === r.vers, sec = demi && /haut|voile/.test(r!.nom);
+    if (this.feet && Math.hypot(vers.x, vers.y) > .01 && (this.plante || (demi && r!.t === 0))) this.repart(this.feet, cap, stride, court);
+    this.plante = false;
+    // sans coup de frein, ses jambes sont prises en pleine enjambée : une botte qui passerait par le travers sortirait la jambe de la cape. Celle en l'air part déjà dans l'autre sens, celle qui porte se retourne quand le corps passe au-dessus
+    if (sec) for (const f of this.feet ?? []) if (f.k < 1 || r!.t >= r!.dur / 2) f.cap = cap;
+    this.tread(stride, sec ? vers : d, court, devant); if (sec) return;
     if (r?.tour) for (const f of this.feet ?? []) if (f.k === 1) f.cap += swing(f.cap, cap) * (1 - Math.exp(-30 * dt)); // le pied d'appui tourne sur place
   }
   /** Le pied en l'air s'abat devant lui : il s'arc-boute. */
@@ -377,7 +381,7 @@ export class Hero {
 }
 
 /** Gestes voisins quand un clip manque (les noms sont ceux de tools/chars/hero_clips.ts). */
-const NEAR: Record<string, string[]> = { run: ['walk'], veilwalk: ['walk'], raisewalk: ['walk'], veiled: ['idle'], raised: ['idle'], put: ['place'], take: ['pick'], use: ['push_rotate'], refuse: ['look_up'], land: ['rise', 'kneel'], fall: ['climb'], tombe: ['fall'] };
+const NEAR: Record<string, string[]> = { run: ['walk'], veilwalk: ['walk'], raisewalk: ['walk'], veiled: ['idle'], raised: ['idle'], pushwalk: ['walk'], put: ['place'], take: ['pick'], use: ['push_rotate'], refuse: ['look_up'], land: ['rise', 'kneel'], fall: ['climb'], tombe: ['fall'] };
 /** ce qu'il a dans la main : la lanterne, peinte avec lui, ou une lampe à pied ou un objet, que le moteur y dessine */
 type Tenue = boolean | 'lampe' | 'objet';
 /** `<geste>_l_<dir>` avec la lanterne en main, `<geste>_p_<dir>` le même bras sans elle, `<geste>_o_<dir>` les deux mains sur un objet, `<geste>_c_<dir>` la petite cloche sur la tête, `<geste>_oc_<dir>` les deux, `<geste>_<dir>` sinon ; certains gestes n'existent que dans une direction. */

@@ -1,4 +1,4 @@
-/** CEUX QU'ON RETROUVE. Chacun se tient un peu devant son mur : quand notre lampe passe, son ombre grandit et glisse, comme tout le reste. Qui vient, et qui manque, dépend de ce que la partie a gardé d'eux. */
+/** CEUX QU'ON RETROUVE. Chacun se tient contre son mur : quand notre lampe passe, son ombre grandit et se couche de l'autre côté, mais ses pieds restent où ils sont. Quelqu'un qui glisserait debout n'aurait plus de poids. Qui vient, et qui manque, dépend de ce que la partie a gardé d'eux. */
 import { setAnim } from '../puppets/index';
 import type { Puppet, Vec2 } from '../core/types';
 import type { World } from './api';
@@ -10,13 +10,15 @@ type Mur = Parameters<typeof pan>[0];
 interface Temoin { X: number; d: number; n: number; s: number; p: Puppet }
 /** L'Acteur, moins ce qu'on ne lui a pas rendu : sans tête. */
 const SANS_TETE = 14;
+/** De combien une tête s'écarte de la lampe, au plus, px */
+const COUCHE = 7;
 
 export class Gens {
   private readonly tous: Temoin[] = []; private readonly foules: Foule[] = []; private acteur: { p: Puppet; joue: string; dit: boolean } | null = null; private chien: Puppet | null = null;
   constructor(private readonly w: World, peur: boolean) {
     const f = w.flags, rue = f.rue ?? 0;
     // devant le fossé : la rue, une moitié de chaque côté. Elle vient toute entière si on lui a ouvert ; personne, si on l'a effrayée
-    if (!peur) this.foule('rempart', ([[676, 9, 13], [652, 5, 11], [900, 6, 16], [926, 9, 12], [634, 3, 10], [948, 3, 11], [712, 4, 14], [972, 7, 18]] as const).slice(0, rue > 0 ? 8 : 4));
+    if (!peur) this.foule('rempart', ([[682, 9, 13], [651, 5, 11], [898, 6, 16], [929, 9, 12], [624, 3, 10], [953, 3, 11], [715, 4, 14], [980, 7, 18]] as const).slice(0, rue > 0 ? 8 : 4));
     // la ruine : ceux qu'on a laissés dans la salle attendent encore quelque chose
     if (f.salle === -1) this.foule('m3', [[1534, 4, 12], [1546, 7, 15], [1558, 3, 10], [1570, 6, 17], [1582, 4, 11], [1594, 8, 14], [1606, 3, 19], [1614, 6, 13]]);
     // la cour : elle à sa fenêtre du bas et lui contre l'appui, ou lui seul, le bras en l'air
@@ -32,7 +34,7 @@ export class Gens {
   }
   /** `lampe` : où est le soleil ; `vers` : ce que la rue regarde (sinon, nous) */
   update(dt: number, lampe: Vec2, hero: Vec2, vers: { x: number; y: number; z: number } | null) {
-    for (const q of this.tous) { if (Math.abs(q.X - hero.x) > 420) continue; const o = porte({ x: lampe.x, y: Math.max(lampe.y, nord(lampe.x) + 12) + q.n - nord(lampe.x) }, q.X, q.d); q.p.x = o.x; q.p.scale = q.s * Math.min(1.7, o.k); }
+    for (const q of this.tous) { if (Math.abs(q.X - hero.x) > 420) continue; const o = porte({ x: lampe.x, y: Math.max(lampe.y, nord(lampe.x) + 12) + q.n - nord(lampe.x) }, q.X, q.d); q.p.penche = COUCHE * Math.tanh((o.x - q.X) / 14); q.p.scale = q.s * Math.min(1.7, o.k); }
     this.foules.forEach((f, i) => { f.regarde(i === 0 && vers ? vers : hero); f.update(dt); });
     const a = this.acteur; if (a && !a.dit && Math.abs(hero.x - 2018) < 74) { a.dit = true; a.p.facing = hero.x < 2018 ? -1 : 1; setAnim(a.p, a.joue); }
     if (this.chien && this.chien.anim === 'couche' && Math.abs(hero.x - 408) < 40) this.chien.lookAt = { x: hero.x, z: 30 };

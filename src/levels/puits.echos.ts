@@ -79,15 +79,15 @@ export const ECHO_ECHELLE: EchoScene = {
       /** `n` barreaux de plus */
       const descend = function* (n: number, allure: number): Script { joue(e, 'descend_barreau'); e.allure = allure; const T = PUPPET_ANIMS.enfant.descend_barreau!, pose = T.evts![0]!.t; for (let i = 0; i < n; i++) { while (e.animTime < i * T.duree + pose) yield 0; son('step_wood', .5, 1.15); while (e.animTime < (i + 1) * T.duree - 1e-6) yield 0; } };
       yield* descend(2, 1.25); joue(e, 'tousse_barreau'); yield* jusqua(e); yield* descend(2, 1.05);
-      // un craquement, une seconde où rien ne bouge
-      joue(e, 'fige_barreau'); son('knock', 1, .6); w.camera.shake(1.5, .15); w.run(pendant(.2, k => { bas.x = x + (k < 1 && k * 12 % 2 < 1 ? 1 : 0); })); yield* jusqua(e);
+      // un craquement, une seconde où rien ne bouge. Deux secousses tenues trois images (plus vite, l'œil ne voit que du flou) ; il tient les montants, il bouge avec eux
+      joue(e, 'fige_barreau'); son('knock', 1, .6); w.camera.shake(1.5, .15); w.run(pendant(.2, k => { const d = k < 1 && k * 4 % 2 < 1 ? 1 : 0; bas.x = x + d; e.x = x + 5 + d; })); yield* jusqua(e);
       suit = false; son('gate', 1, 1.3); joue(e, 'tombe_assis'); joue(c, 'bondit_arriere'); w.run(pendant(.3, k => { bas.z = -20 * k * k; bas.alpha = 1 - k * k; }));
       yield* jusqua(e, 'sol'); w.camera.shake(3, .3); w.burst('dust', { x, y: MUR + 6, z: 2 }, 14); son('step_wood', 1, .6); yield* jusqua(e, 'assis'); son('step_cloth', .8, .7); yield .5;
       // le chien d'abord, à pas comptés. Puis il se met à genoux, il tend la main vers là-haut, où il n'y a plus rien
       joue(c, 'approche_renifle'); yield* jusqua(e); joue(e, 'pleure_genoux'); w.run((function* () { while (e.anim === 'pleure_genoux') { cadrer(w, x - 20); yield 0; } })()); yield* jusqua(e, 'genoux'); son('step_cloth', .6, .8); yield* jusqua(e, 'pleure'); son('child_sob', 1, 1, [2]); w.run((function* () { yield* jusqua(e, 'mains'); son('child_sob', .8, 1, [3]); yield* jusqua(e, 'encore'); son('child_sob', .85, 1, [1]); })());
       // le chien vient s'asseoir contre lui, et lui parle à sa façon
       w.run((function* () {
-        yield .9; yield* file(c, e.x - 29, 'marche', { v: 15, de: .6, a: .6, depart: 6 }); joue(c, 'assied'); yield* jusqua(c); joue(c, 'attend_assis'); son('dog_whine', .6);
+        yield .9; yield* file(c, e.x - 29, 'marche', { v: 15, de: .1, a: .6, depart: 6 }); joue(c, 'assied'); yield* jusqua(c); joue(c, 'attend_assis'); son('dog_whine', .6);
         while (c.alpha > .01) { const t = attache(e, 'tete')!; c.lookAt = { x: t.x, z: t.z }; yield 0; }
       })());
       // une larme de temps en temps, qui brille en tombant

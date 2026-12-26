@@ -74,7 +74,7 @@ export class Jour {
   }
 
   /** Ce qu'il lui reste d'ombre au sol, 0..1 : elle s'use et s'en va avec lui, jamais après (même compte que `use` dans gbuffer.ts). */
-  get ombre() { return 1 - .22 * smooth(clamp((this.pale - .12) / (FIN - .12), 0, 1)) - .78 * smooth(clamp((this.pale - FIN) / (1 - FIN), 0, 1)); }
+  get ombre() { return 1 - .36 * smooth(clamp((this.pale - .12) / (FIN - .12), 0, 1)) - .64 * smooth(clamp((this.pale - FIN) / (1 - FIN), 0, 1)); }
   /** Ce que l'image en montre. */
   get paleur(): Pick<DrawSprite, 'pale'> { return this.pale > .01 ? { pale: this.pale } : {}; }
 }

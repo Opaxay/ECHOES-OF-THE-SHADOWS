@@ -13,7 +13,7 @@ import { LIGNE, PLAN as P } from './grenier.room';
 /** Sa ligne sur la bande : au ras de la cloison, derrière nous. Du pied de la lampe jusque-là, par le bout de la banquette. */
 const BANDE = P.a + 6, DETOUR: Vec2[] = [{ x: 25, y: LIGNE + 5 }, { x: 28, y: P.a + 40 }, { x: 34, y: P.a + 14 }, { x: 46, y: BANDE }];
 /** px/s ; ce qu'il garde de distance avec elle, et avec nous ; le saut : s, hauteur, de combien au moins et au plus ; s ramassé avant ; px d'une foulée ; où son pied accroche */
-const K = { vite: 76, garde: 14, large: 25, saut: .5, haut: 15, min: 26, max: 64, elan: .22, foulee: 31, chute: 578 };
+const K = { vite: 76, garde: 14, large: 25, saut: .5, haut: 15, min: 26, max: 64, elan: .22, foulee: 31, chute: 568 };
 /** La chute, image par image : laquelle, s. Il bascule, touche, reste là ; puis la tête, et une main qui cherche devant. Sa lampe part pendant qu'il bascule, et il ne glisse plus dès qu'il est à terre. */
 const CHUTE = [[0, .07], [1, .07], [2, .06], [3, .09], [4, .11], [3, .42], [4, .1], [5, .2], [6, .12], [7, .26], [8, .14], [7, .3], [8, .1]] as const, LAMPE = .12, TERRE = .2;
 type Etat = 'debout' | 'court' | 'guette' | 'saute' | 'tombe' | 'dort';
@@ -51,7 +51,7 @@ export class Petit {
     if (this.etat === 'saute') { const k = Math.min(1, this.t / K.saut); pose = COURSE.saute; p.x = this.saut.de + (this.saut.a - this.saut.de) * k; this.z = K.haut * 4 * k * (1 - k); if (k >= 1) { this.z = 0; this.va('court'); } }
     if (this.etat === 'tombe') {
       let i = 0, s = this.t; while (i < CHUTE.length && s >= CHUTE[i]![1]) s -= CHUTE[i++]![1]; pose = i < CHUTE.length ? COURSE.tombe + CHUTE[i]![0] : COURSE.fin; if (this.t < TERRE) p.x += (1 - this.t / TERRE) * K.vite * .8 * dt;
-      if (this.tenue && this.t > LAMPE) { this.tenue = false; const m = this.main(pose); this.lache({ x: p.x + m.x, y: p.y }, m.z); } if (i >= CHUTE.length) this.va('dort');
+      if (this.tenue && this.t > LAMPE) { this.tenue = false; const m = this.main(pose); this.lache({ x: p.x + m.x + 3, y: p.y + 1 }, m.z - 9); } if (i >= CHUTE.length) this.va('dort');
     }
     if (this.etat === 'dort') { pose = COURSE.fin; this.alpha = Math.max(0, 1 - this.t / 1.3); if (!this.alpha) { this.effacer(); return false; } }
     this.montrer(pose); return true;
@@ -67,7 +67,7 @@ export class Petit {
   private ranger() { this.at = { ...DETOUR[0]! }; this.z = 0; this.etape = 1; this.alpha = 0; this.lueur.intensity = 0; this.effacer(); this.va('debout'); }
   private montrer(k: number) {
     this.effacer(); const x = Math.round(this.at.x), y = Math.round(this.at.y), m = this.main(k), tient = this.etat === 'tombe' ? this.tenue : this.etat !== 'dort';
-    Object.assign(this.lueur.pos, { x: x + m.x, y: y + 6, z: this.z + 14 }); this.lueur.intensity = tient ? .55 * this.alpha : 0; if (this.alpha <= 0) return;
+    Object.assign(this.lueur.pos, { x: x + m.x, y: y + 6, z: this.z + 14 }); this.lueur.intensity = .55 * this.alpha * (tient ? 1 : this.etat === 'tombe' ? Math.max(0, 1 - (this.t - LAMPE) / .3) : 0); if (this.alpha <= 0) return;
     this.sprites.push({ frame: coureur().images[k]!, x, y, z: Math.round(this.z), alpha: this.alpha });
     if (tient) { const z = Math.round(this.z) + m.z; this.sprites.push({ frame: voxelFrame(MODELS.veilleuse, 0, 0), x: x + m.x + 3, y: y + 1, z: z - 9, alpha: this.alpha }, { frame: FLAMME[Math.floor(this.w.time * 10) % 3]!, x: x + m.x + 3, y: y + 1.5, z, alpha: this.alpha }); }
     this.w.extraSprites.push(...this.sprites);

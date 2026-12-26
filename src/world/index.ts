@@ -150,12 +150,15 @@ export class GameWorld implements World {
   spawnOf(id: string): Vec2 | null { const s = this.room.spawn; return s[id] ?? s.start ?? Object.values(s)[0] ?? null; }
   progress(): Progress { return { bag: this.player.bag.filter((b): b is ItemId => b !== null), grace: this.grace, flags: { ...this.flags }, journal: [...this.journal], playSeconds: this.playSeconds, traces: structuredClone(this.traces.data), ...(this.player.helmet ? { helmet: true } : {}) }; }
 
-  /** docs/SPOILERS.md §4 : les ombres s'inclinent d'un rien vers nous, ou loin de nous. Retiré avant que le niveau ne lise les positions. */
+  /** docs/SPOILERS.md §4 : les ombres s'inclinent d'un rien vers nous, ou loin de nous. Leurs pieds ne bougent pas. Retiré avant que le niveau ne règle leur pose. */
   private leans = new Map<Puppet, number>();
-  private unlean() { for (const [p, d] of this.leans) p.x -= d; this.leans.clear(); }
-  private lean() {
-    if (Math.abs(this.grace) < .12) return; const h = this.player.pos;
-    for (const p of this.puppets.values()) { if (p.echo || p.floor) continue; const y = this.screen(p.screenId)?.y ?? -999, dx = h.x - p.x, d = Math.hypot(dx, h.y - y); if (d > 80 || h.y < y || Math.abs(dx) < 3) continue; const k = Math.sign(dx) * this.grace * 3 * (1 - d / 80); p.x += k; this.leans.set(p, k); }
+  private unlean() { for (const [p, d] of this.leans) p.penche = (p.penche ?? 0) - d; }
+  private lean(dt: number) {
+    const h = this.player.pos, g = Math.abs(this.grace) < .12 ? 0 : this.grace, avant = this.leans; this.leans = new Map();
+    for (const p of this.puppets.values()) {
+      if (p.echo || p.floor) continue; const y = this.screen(p.screenId)?.y ?? -999, dx = h.x - p.x, d = Math.hypot(dx, h.y - y), vers = !g || d > 80 || h.y < y ? 0 : clamp(dx / 10, -1, 1) * g * 3 * (1 - d / 80);
+      const k = damp(avant.get(p) ?? 0, vers, 4, dt); if (Math.abs(k) > .02) { p.penche = (p.penche ?? 0) + k; this.leans.set(p, k); }
+    }
   }
 
   // ═════════ un pas ═════════
@@ -176,7 +179,7 @@ export class GameWorld implements World {
       for (const [k, v] of this.lifts) { const n = v - (60 + (6 - Math.min(6, v)) * 10) * dt; if (n <= 0) { this.lifts.delete(k); const o = this.object(k); if (o) this.landed(o); } else this.lifts.set(k, n); }
       this.dots.update(dt, this.time, this.room, { ...this.camera.pos, w: VIEW_W, h: VIEW_H }, (at, mat) => this.drip(at, mat), (x, y) => this.floorAt(x, y));
     }
-    this.updateEcho(DT); this.updateMood(DT); this.semis.update(DT); this.lean(); this.cadres.update(DT);
+    this.updateEcho(DT); this.updateMood(DT); this.semis.update(DT); this.lean(DT); this.cadres.update(DT);
     this.camera.update(DT, this.player.pos, this.player.z, this.snuffing.active ? { x: 0, y: 0 } : this.player.vel, { x: 0, y: 0 });
     this.choix.update(DT); this.hushes.update(DT); this.teach(); this.audio.listener(this.player.pos.x, this.player.pos.y); this.syncLoops();
     this.appuis.apres(); if (this.leaving?.wait !== undefined) this.cross();

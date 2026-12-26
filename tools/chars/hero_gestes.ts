@@ -42,7 +42,10 @@ const volte = (a: Dir, b: Dir, m: Mains, etat: Etat = '') => (): Act => {
   const [y0, y1] = lacets(a, b), loin = a + b === 'ew' || a + b === 'we' || a + b === 'ns' || a + b === 'sn', lourd = loin && m === '_o', haut = etat === 'haut_', n = lourd ? 7 : loin ? 5 : 3, p = pose(a), q = pose(b), sens = Math.sign(y1 - y0);
   return { n, fps: loin ? 30 : 22, de: 1, a: n - 1, nu: true, ...(etat === 'voile_' && m ? { lan: () => 2 as const } : lan(m)), pose: t => {
     const k = smooth(0, 1, t), o = Math.sin(t * Math.PI), out = { ...p } as Record<string, number>; for (const c in q) out[c] = lerp(p[c as keyof HeroPose], q[c as keyof HeroPose], k);
-    const r = out as unknown as HeroPose; return { ...r, ryaw: (y1 - y0) * k, rz: r.rz + (haut ? 5 * o : 0), ry: r.ry * (haut ? 1 - .8 * o : 1), hz: r.hz - .5 + (haut ? 1.4 : lourd ? -1.7 : loin ? -.9 : -.3) * o, lean: r.lean + (loin ? 4 : 3) * (haut ? 1 - .6 * o : 1), nyaw: r.nyaw + sens * (loin ? 26 : 14) * o, twist: r.twist + sens * (loin ? 12 : 6) * o };
+    const r = out as unknown as HeroPose;
+    // il ne freine pas d'abord : ses pieds sont encore écartés d'un pas, là où le jeu les tient au sol ; la cape s'ouvre autour d'eux
+    const a = (y1 - y0) * k * Math.PI / 180, e = etat && loin ? (haut ? 6 : 4.4) : 0, pieds = e ? { frx: -HERO.wide + e * Math.sin(a), fry: e * Math.cos(a), flx: HERO.wide - e * Math.sin(a), fly: -e * Math.cos(a) } : {};
+    return { ...r, ...pieds, ryaw: (y1 - y0) * k, rz: r.rz + (haut ? 5 * o : 0), ry: r.ry * (haut ? 1 - .8 * o : 1), hz: r.hz - .5 + (haut ? 1.4 : lourd ? -1.7 : loin ? -.9 : -.3) * o, lean: r.lean + (loin ? 4 : 3) * (haut ? 1 - .6 * o : 1), nyaw: r.nyaw + sens * (loin ? 26 : 14) * o, twist: r.twist + sens * (loin ? 12 : 6) * o };
   } };
 };
 const TOURS: [Dir, Dir][] = DIRS.flatMap(a => DIRS.filter(b => b !== a).map(b => [a, b] as [Dir, Dir]));

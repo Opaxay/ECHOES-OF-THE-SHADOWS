@@ -29,6 +29,8 @@
  *     nu : frein (3 images, il plante le pied et regarde encore devant) -> volte_<de><vers> sans autre direction (volte_ew_l : 3 images, 5 les bras chargés, 1 pour un quart de tour) | arret (0,35 s) derape (0,5 s)
  *     nu : depart (2 images, du repos au premier pas) | volte_haut_<de><vers>_l (lanterne levée) volte_voile_<de><vers>(_l _c) (voilé) : 3 images en demi-tour, 1 en quart de tour
  *     nu : cape_vient cape_va (marche <-> marche voilée), bras_monte_l bras_baisse_l (marche <-> lanterne levée), 0,2 s | sur place, bottes comprises : decouvre_l rabaisse_l | leve_poing_n(_l _c) (2 images) -> knock -> baisse_poing_n(_l _c) (0,3 s)
+ *     pushwalk(_l _c) : marche de poussée, sans les bottes ; `push_rotate` y passe seul dès qu'un script déplace le corps. Mains à 14 px devant lui, z 20 (la gauche seule avec la lanterne). -> nu : lache_pousse (0,35 s)
+ *     epaule_n(_l _c) (0,6 s) : un coup d'épaule dans ce qui ne cède pas, 'choc' à 0,17 s ; il est renvoyé d'un petit pas, dessiné sur place.
  *     échelle, n seulement : prend_echelle -> climb(_l) -> lache_echelle (en bas), enjambe (en haut, nu), descend (d'en haut). fall_l.
  *     tombe(_l) (0,5 s) : déséquilibre, bascule, 'plouf' (0,23 s), puis il s'enfonce, coupé à la surface.
  *     renverse(_l) (1,3 s) : 'choc' -> 'land' (assis) -> 'rise' ; il garde la lanterne. gisant_s (boucle, 4,8 s) : à terre, il respire ; se raccorde à la première image de wake.

@@ -16,7 +16,7 @@ export interface Alentour { trouve(r: Pick<Raccord, 'nom' | 'de' | 'tour'>): Cli
 
 const LIBRE = /^(idle|walk|run)$/, VA = /^(walk|run)$/;
 /** Poses qui partent debout, les pieds sous lui : il peut s'y tourner d'abord. */
-const DEBOUT = /^(kneel|look_up|refuse|pick|place|put|take|use|bell|knock|push_rotate|helm_o|land|saisit|roue_prend|raise$|veil$)/;
+const DEBOUT = /^(kneel|chevet$|look_up|refuse|pick|place|put|take|use|bell|knock|push_rotate|helm_o|land|saisit|roue_prend|raise$|veil$)/;
 /** Finis debout, ou lâchés en route : il se tourne sans repasser par une image droite. */
 const REDRESSE = /^(look_up|refuse|pick|place|put|take|use|bell|knock|land)$/;
 /** En marche, ce que fait son bras pour en venir là. */
@@ -24,9 +24,9 @@ const PORTE: Record<string, string> = { veilwalk: 'cape_vient', raisewalk: 'bras
 /** Voilée ou levée, qu'il marche ou non : au demi-tour sa vitesse passe par zéro, le bras n'a pas à recommencer. */
 const bras = (nom: string) => (/^veil/.test(nom) ? 'voile_' : /^raise/.test(nom) ? 'haut_' : '');
 /** Coupés avant la fin, ils la jouent quand même tant qu'il ne bouge pas. */
-const FINIT = /^(rise|renverse|enjambe)$/;
+const FINIT = /^(rise|chevet_fin|renverse|enjambe)$/;
 /** Peints sans les bottes : le jeu les pose lui-même au sol. */
-export const NU = /^(depart|frein|volte|arret|derape|cape|bras|enjambe)/;
+export const NU = /^(depart|frein|volte|arret|derape|cape|bras|enjambe|lache_pousse)/;
 /** Un pas de côté n'a pas d'élan à arrêter : de l'arrêt il ne garde que la fin, à partir de cet instant, s. */
 const COURT = .15;
 
@@ -63,6 +63,7 @@ export class Raccords {
     else if (/^veil(walk|ed)$/.test(was.nom)) { if (va) met('cape_va'); else if (now.nom === 'idle') met('decouvre'); }
     else if (/^raise(walk|d)?$/.test(was.nom)) { if (va) met('bras_baisse'); else if (now.nom === 'idle') met('rabaisse'); }
     else if (now.nom === 'knock' && LIBRE.test(was.nom) && r?.nom !== 'baisse_poing') met('leve_poing'); else if (was.nom === 'knock' && now.nom === 'idle') met('baisse_poing');
+    else if (was.nom === 'pushwalk' && now.nom === 'idle') met('lache_pousse');
     else if (va && was.nom === 'idle' && !/^(arret|derape)$/.test(r?.nom ?? '')) met('depart');
     return out;
   }

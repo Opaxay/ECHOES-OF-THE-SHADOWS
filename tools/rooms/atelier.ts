@@ -78,7 +78,7 @@ function sol(d: Deco) {
 }
 
 function tapis(d: Deco) {
-  const { x: cx, y: cy, rx, ry } = P.tapis, trous = [blob(P.genoux.x - 1, 186, 4.6, 3, 12, .5), blob(P.genoux.x - 2, 195, 4.8, 3, 13, .5)];
+  const { x: cx, y: cy, rx, ry } = P.tapis, trous = [blob(P.genoux.x - 5, P.genoux.y + 1, 3.6, 2.6, 12, .5), blob(P.genoux.x + 4, P.genoux.y + 2, 3.8, 2.6, 13, .5)];
   d.flat(0, cx - rx - 1, cx + rx + 2, cy - ry - 1, cy + ry + 2, M.lin, (x, y) => {
     const dx = (x - cx) / rx, dy = (y - cy) / ry, r = Math.hypot(dx, dy) + (noise(x * .15, y * .15, 4) - .5) * .04; if (r > 1) return null;
     if (trous.some(t => t(x, y))) return { m: M.plancher, t: .62 + grain(x, y, 9) * .5 - (trous.some(t => t(x, y - 1)) ? 0 : .3) }; // deux genoux, un grand nombre de nuits
