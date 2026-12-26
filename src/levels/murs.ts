@@ -104,8 +104,8 @@ export default (): Level => {
       mains = new Mains(w, peur, passe || !!f.murs_pont); gens = new Gens(w, peur); if (passe) f.murs_pont = 1;
       ville = new ImageVille(w); ville.etat.veille.fill(1); vuFosse = point === 'fosse'; place = passe ? 1 + ['arche', 'rue', 'cour', 'gradins', 'ouvert'].indexOf(point) : 0; grille = { frame: GRILLE[0]!, x: G.grille.x, y: G.n + 2, z: 0 }; w.extraSprites.push(grille); poserGrille(0); poserVolets();
       w.hotspots.push(...DESSINS.map((q, i) => ({ id: `pied${i}`, x: q.x + 1, y: q.n + 16, r: 26, enabled: true, hint: i === 0 })));
-      if ((f.seuil ?? 0) > 0 && point !== 'ouvert') mere = new Elle(w.puppet('mere', { kind: 'mere', x: p.pos.x - 110, screenId: 'place', anim: 'attend_loin', facing: 1, eyes: .5, alpha: 0 }));
-      if ((f.puits_chien ?? 0) > 0) chien = new Compagnon(w.puppet('chien', { kind: 'chien', x: Math.min(P.gradins.x0 - 30, p.pos.x + 40), screenId: 'place', anim: 'debout', facing: 1, eyes: .8, alpha: 0 }));
+      if ((f.seuil ?? 0) > 0 && point !== 'ouvert') mere = new Elle(w.puppet('mere', { kind: 'mere', x: p.pos.x - 110, screenId: 'place', anim: 'attend_loin', facing: 1, eyes: .5, alpha: 0, coule: true }));
+      if ((f.puits_chien ?? 0) > 0) chien = new Compagnon(w.puppet('chien', { kind: 'chien', x: Math.min(P.gradins.x0 - 30, p.pos.x + 40), screenId: 'place', anim: 'debout', facing: 1, eyes: .8, alpha: 0, coule: true }));
       if (point === 'gradins' || point === 'ouvert') ferme = true;
       if (point === 'ouvert') { ville.heure.fill(-9, 0, GROUPES); if ((f.rue ?? 0) < 0) for (let i = 0; i < GROUPES - 11; i++) if ((i * 61 % 100) / 100 >= .72) ville.heure[11 + i] = Infinity; ville.etat.air = (f.rue ?? 0) < 0 ? .72 : 1; ville.etat.veille.fill(0); ouvrir(); percher({ frame: POSE_LOIN[0]!, ...FAITE }); }
       else if (point === 'gradins') { ville.etat.veille.fill(0); poserGrille(1); }

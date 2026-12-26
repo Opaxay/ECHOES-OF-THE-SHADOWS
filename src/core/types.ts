@@ -213,6 +213,8 @@ export interface Puppet {
   floor?: { y: number; dx: number; dy: number; nord?: number };
   /** appartient à un écho (contour doré) */
   echo?: boolean;
+  /** hors d'un souvenir aussi, elle naît de l'encre quand `alpha` monte, et y retourne quand il descend (un souvenir le fait seul) */
+  coule?: boolean;
   /** 0..1 : un contour de lumière au présent, pour qu'elle ne se perde pas, noire, devant du bois noir */
   lisere?: number;
   /** point du mur (x, z) que la marionnette regarde, vise ou touche selon l'animation */

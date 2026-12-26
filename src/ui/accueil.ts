@@ -6,7 +6,7 @@ import type { Light, Particle, Puppet, RGB, Scene, Vec2 } from '../core/types';
 import type { CharFrame, CharId, CharSet } from '../art/chars';
 import { HERO, heroReach } from '../art/stride';
 import { ACCUEIL, ACCUEIL_DOS, ACCUEIL_GEO as G, crete, DOS } from '../levels/accueil.room';
-import { lookAt, setAnim, updatePuppet } from '../puppets/index';
+import { lookAt, setAnim, updatePuppet, verser } from '../puppets/index';
 import { legOf, march, type Foot } from '../world/feet';
 import { clamp, easeOut, hash, mix, noise, smooth } from './gfx';
 
@@ -24,8 +24,9 @@ const TROUPES: Record<Acte, (chapitres: number) => Puppet[]> = {
   credits: () => [ombre({ kind: 'enfant', x: G.axe - 34, scale: 3.2, facing: 1, anim: 'rit' }), ombre({ kind: 'enfant', x: G.axe + 48, scale: 2.7, facing: -1, anim: 'rit', animTime: .9 })],
   quit: () => [ombre({ kind: 'eteigneur', x: G.axe + 48, scale: 2.25, facing: -1, anim: 'incline_tete', eyes: .6 })],
 };
-/** L'ombre d'une ligne met ce temps à se lever, la précédente s'efface plus vite. */
-const LEVE = .55, EFFACE = .22, POUSSIERES = 34;
+const vers = (l: readonly Puppet[], x: number) => l.reduce<Puppet | null>((a, p) => a && Math.abs(a.x - x) <= Math.abs(p.x - x) ? a : p, null);
+/** La première ombre met ce temps à naître du mur ; ensuite l'une coule dans l'autre. Celles qui n'ont personne en qui couler s'en vont plus vite. */
+const LEVE = .55, EFFACE = .3, POUSSIERES = 34;
 /** Il sonne (geste du jeu, pris une image avant le contact), puis sort la lanterne de sous sa cape. Images, et images par seconde. */
 const SONNE = { de: 4, coup: 5, fin: 12, fps: 15 }, DECOUVRE = { feu: 3, fin: 7, fps: 20 };
 /** les mêmes instants, en secondes depuis l'appui */
@@ -82,9 +83,11 @@ export class Accueil {
   /** le corbeau n'attend pas la suite */
   private envole() { if (this.corbeau.t < 0) this.corbeau.t = 0; }
   montrer(a: Acte) {
-    if (this.acte === a || this.dos) return; this.acte = a; for (const f of this.figures) if (f.acte !== 'passant') f.sort = true;
-    const encore = this.figures.find(f => f.acte === a); if (encore) { encore.sort = false; return; }
-    this.figures.push({ acte: a, troupe: TROUPES[a](this.chapitres), k: 0, sort: false, t: 0 });
+    if (this.acte === a || this.dos) return; this.acte = a; const de = this.figures.filter(f => f.acte !== 'passant' && !f.sort).flatMap(f => f.troupe), troupe = TROUPES[a](this.chapitres), k = Math.max(0, ...this.figures.map(f => f.acte === 'passant' || f.sort ? 0 : f.k));
+    // celle qu'on voyait coule dans la nouvelle, et se partage en deux au plus ; les autres naissent du mur, ou s'y boivent
+    const verse = new Set<Puppet>(); for (const p of [...troupe].sort((p, q) => Math.abs(p.x - G.axe) - Math.abs(q.x - G.axe)).slice(0, 2)) { const d = vers(de, p.x); if (d && verser(d, p)) { p.alpha = d.alpha; verse.add(d); } }
+    for (const f of this.figures) if (f.acte !== 'passant') { f.sort = true; f.troupe = f.troupe.filter(p => !verse.has(p)); }
+    this.figures.push({ acte: a, troupe, k: verse.size ? k : 0, sort: false, t: 0 });
   }
   /** 'nuit' : la flamme baisse, et c'est tout */
   partir(vers: Depart) { this.depart = { vers, t: 0 }; }
@@ -104,7 +107,7 @@ export class Accueil {
     for (const f of this.figures) {
       f.t += dt; f.k = clamp(f.k + (f.sort ? -dt / EFFACE : this.power > .35 ? dt / LEVE : 0));
       for (const [i, p] of f.troupe.entries()) {
-        const but = easeOut(f.k) * .96; updatePuppet(p, dt); p.alpha = f.acte === 'chapters' && this.choix !== null && this.choix !== i ? Math.max(but * .3, p.alpha - dt * 2.4) : Math.min(but, p.alpha + dt * 6); p.dread = (1 - f.k) * .8;
+        const but = easeOut(f.k) * .96; p.coule = f.sort || f.t < LEVE + .3; updatePuppet(p, dt); p.alpha = f.acte === 'chapters' && this.choix !== null && this.choix !== i ? Math.max(but * .3, p.alpha - dt * 2.4) : Math.min(but, p.alpha + dt * 6);
         if (f.acte === 'passant') { p.x += p.facing * 9.24 * p.scale * dt; if (Math.abs(p.x - G.axe) > 330) f.sort = true; continue; }
         lookAt(p, !this.oeil && (f.acte === 'credits' || f.acte === 'new' || f.acte === 'options' || f.acte === 'chapters') ? null : regard);
         if (f.acte === 'options' && p.animTime > 6.4) setAnim(p, 'mains', { relance: true });

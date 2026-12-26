@@ -83,7 +83,7 @@ export class Porter {
     const g = this.glisse; if (g) { g.t += dt; const u = doux(0, g.T, g.t); l.pos = u < 1 ? { x: mel(g.x, P.lampe.x, u), y: mel(g.y, P.lampe.y, u), z: 0 } : { ...P.lampe, z: 0 }; if (u >= 1) this.glisse = null; }
     const lui = d < .01 && (this.pere || !!w.findShape('passeur', 'mur', PERE)); this.vuPere = lui ? this.vuPere + dt : 0; if (!lui) this.pere = false;
     if (lui && !this.pere && this.vuPere > 1) { this.pere = true; if (!w.flags.fond_cri) { w.flags.fond_cri = 1; this.crier(.5, .92); } }
-    if (lui) w.setBelief('pere', .3 + .4 * doux(0, 1.4, this.vuPere), PERE);
+    if (lui) w.setBelief('pere', .3 + .4 * doux(0, 1.4, this.vuPere), PERE, false, { reelle: this.pere });
     else if (vu && this.appel > .06) w.setBelief('pere', .1 + .55 * this.appel, { x: vu.x - vu.widthPx / 2 - 5, y: 0, w: vu.widthPx + 10, h: vu.heightPx + 8 }, false, { trouble: this.appel }); else w.setBelief('pere', 0, PERE);
     this.sonne = Math.max(0, this.sonne - dt); if (k > .8 && !lui) { if (!this.sonne) w.audio.sfx('belief_rise', { x: P.pere, y: MUR, gain: .4 }); this.sonne = 4; }
   }
@@ -97,7 +97,7 @@ export class Porter {
 
   // ───── le petit ─────
   private petit(dt: number): boolean {
-    const w = this.w, m = this.manteau, tete = m && w.held !== m ? this.coiffe(m) : null, dire = (k: number, x = 0, larg = 0, h = 0) => { w.setBelief('petit', k, { x: x - larg / 2 - 4, y: 0, w: larg + 8, h: h + 6 }); };
+    const w = this.w, m = this.manteau, tete = m && w.held !== m ? this.coiffe(m) : null, dire = (k: number, x = 0, larg = 0, h = 0) => { w.setBelief('petit', k, { x: x - larg / 2 - 4, y: 0, w: larg + 8, h: h + 6 }, false, { reelle: this.connu }); };
     if (!m || !tete || w.held === tete) { this.rendre(); this.connu = false; this.vuPetit = 0; dire(0); return false; }
     if (this.va) { this.rejoindre(dt, m, tete); return false; }
     const loin = Math.hypot(P.enfant.x - m.pos.x, P.enfant.y - m.pos.y);

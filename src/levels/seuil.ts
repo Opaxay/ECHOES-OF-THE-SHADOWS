@@ -263,7 +263,7 @@ export default function seuil(): Level {
     occupe = true; p.frozen = true; mere.mener(); silence({ depth: .5, fade: 1.6, keep: ['corps', 'knock', 'choice_low', 'mother_breath', 'chain'] }); jouer('silence', 7); w.camera.focus = { x: 700, y: 176 }; for (const id of PORTES) point(id).enabled = false; point('volets').enabled = false;
     // le troisième coup : elle ne respire plus
     fige(m); m.eyes = 1; m.lookAt = { x: PORTE_X + 11, z: 17 }; yield 2.4;
-    w.weigh(.4); w.flags.seuil = 1; m.lookAt = { x: ex, z: eh - 8 }; yield 2.2; w.setBelief('lui', 1, lisiere(ex, eh)); yield 2.4; w.audio.sfx('mother_breath', { x: m.x, y: MUR, gain: 1, rate: .8 }); yield .9;
+    w.weigh(.4); w.flags.seuil = 1; m.lookAt = { x: ex, z: eh - 8 }; yield 2.2; w.setBelief('lui', 1, lisiere(ex, eh), false, { reelle: true }); yield 2.4; w.audio.sfx('mother_breath', { x: m.x, y: MUR, gain: 1, rate: .8 }); yield .9;
     // ses mains vont au loquet sans qu'elle les regarde
     m.lookAt = undefined; mere.touche = false; const x0 = m.x; joue(m, 'ouvre_porte'); let fait = 0; w.run(pendant(1.2, k => { const d = (MERE_X - x0) * k * k * (3 - 2 * k); m.x += d - fait; fait = d; })); w.run(ecart());
     // le fer puis le bois vont où vont ses mains, pas l'inverse
