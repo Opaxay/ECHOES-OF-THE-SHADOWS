@@ -19,14 +19,17 @@ export class Reprise {
   ouvre(checkpoint: string) { this.salle = this.photo(this.w.level.id, checkpoint); }
   private photo(level: LevelId, checkpoint: string): Salle { const { playSeconds: _, ...reste } = this.w.progress(); return { level, checkpoint, morts: 0, ...reste }; }
 
+  /** La partie telle que la mort la laisse. Ce qu'il a déjà vu (`vu_…` : une touche montrée, une scène qui ne se joue qu'une fois) reste vu, et le temps passé reste passé. */
+  private partie(s: Salle) { const w = this.w, { level, checkpoint, morts: _, ...reste } = structuredClone(s); return { version: 1 as const, level, checkpoint, ...reste, flags: { ...reste.flags, ...Object.fromEntries(Object.entries(w.flags).filter(([k]) => k.startsWith('vu_'))) }, playSeconds: w.playSeconds, salle: structuredClone(s) }; }
+  /** Au premier instant de la mort, elle est écrite : fermer le jeu avant de se relever n'y échappe pas. */
+  inscrit() { const s = this.salle; if (s) this.w.enregistre(this.partie({ ...s, morts: s.morts + 1 })); }
+
   /** `lever` : comment l'image se rouvre ; défaut, celui de l'extinction. */
   demande(lever?: (w: GameWorld) => Script) { this.due ??= lever ?? (w => w.snuffing.lever()); }
   /** Fin d'un pas : tous les scripts sont à l'arrêt, le lieu peut se refaire sans que l'un d'eux y touche encore. */
   apres() {
     const w = this.w, lever = this.due, s = this.salle; if (!lever || !s) return; this.due = null; s.morts++; w.hero.wet = 0;
-    // ce qu'il a déjà vu (`vu_…` : une touche montrée, une scène qui ne se joue qu'une fois) reste vu, et le temps passé reste passé
-    const { level, checkpoint, morts: _, ...reste } = structuredClone(s), keep = { ...reste, flags: { ...reste.flags, ...Object.fromEntries(Object.entries(w.flags).filter(([k]) => k.startsWith('vu_'))) }, playSeconds: w.playSeconds };
-    w.enregistre({ version: 1, level, checkpoint, ...keep, salle: structuredClone(s) }); w.refaire(checkpoint, { ...keep, salle: s });
+    const d = this.partie(s), { version: _, level: __, checkpoint, ...keep } = d; w.enregistre(structuredClone(d)); w.refaire(checkpoint, { ...keep, salle: s });
     // un lieu qui garde le héros figé, ou qui a lancé son propre fondu, rouvre l'image lui-même
     if (w.player.frozen || w.post.fade < 1) { w.wakeMusic(2); return; } w.post.fade = 0; w.system.run(lever(w));
   }

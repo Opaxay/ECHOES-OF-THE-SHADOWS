@@ -24,6 +24,10 @@ describe('mourir', () => {
     const d = loadGame()!; expect(d).toMatchObject({ checkpoint: 'start', bag: ['seau'], flags: { avant: 1 }, salle: { checkpoint: 'start', morts: 1 } }); expect(d.flags.ici).toBeUndefined();
     const b = lieu({ checkpoint: d.checkpoint, keep: d }); intact(b.w); expect(b.revenus).toEqual([true]); agir(b.w); b.w.checkpoint('loin'); b.w.snuff(); libre(b); intact(b.w); expect(b.saves.at(-1)!.salle!.morts).toBe(2);
   });
+  it('fermer le jeu au premier instant de la prise n\'y échappe pas, et la mort ne compte qu\'une fois', () => {
+    const q = lieu(), { w, r } = q; agir(w); w.checkpoint('loin'); const n = q.saves.length; w.snuff(); expect(q.saves.length).toBe(n + 1); const d = q.saves.at(-1)!; expect(d).toMatchObject({ level: w.level.id, checkpoint: 'start', bag: ['seau'], flags: { avant: 1 }, salle: { checkpoint: 'start', morts: 1 } }); expect(d.flags.ici).toBeUndefined();
+    const b = lieu({ checkpoint: d.checkpoint, keep: d }); intact(b.w); expect(b.revenus).toEqual([true]); r.step(3); w.snuff(); expect(q.saves.length).toBe(n + 1); libre(q); intact(w); expect(q.saves.at(-1)!.salle!.morts).toBe(1);
+  });
   it('quitter sans mourir garde le point de passage ; mourir ensuite ramène au début de la salle', () => {
     const q = lieu(); agir(q.w); q.w.checkpoint('loin'); expect(saveGame(q.saves.at(-1)!)).toBe(true); const d = loadGame()!, b = lieu({ checkpoint: d.checkpoint, keep: d });
     expect(b.w.player.pos).toEqual({ x: 60, y: 260 }); expect(b.w.flags.ici).toBe(1); expect(b.w.player.bag).toContain('chaise'); b.w.snuff(); libre(b); intact(b.w); expect(b.w.player.pos).toEqual({ x: 100, y: 180 });
@@ -45,7 +49,7 @@ describe('mourir', () => {
     const q = lieu({ init: g => { g.flags.pose = 1; g.checkpoint('start', true); } }); q.w.snuff(); libre(q); expect(q.saves.at(-1)!.salle).toMatchObject({ morts: 1 }); expect(q.saves.at(-1)!.salle!.flags.pose).toBeUndefined();
   });
   it('tombé dans le vide : la même chose', () => {
-    const q = lieu(), { w, r } = q; agir(w); const pont = { x: 276, y: 180, w: 48, h: 26 }; w.setSolidShadow('pont', true, pont, true); r.walkTo(300, 193); w.setSolidShadow('pont', false, pont, true); expect(r.until(() => w.hero.mode === 'plunge', 3)).toBe(true); let noir = 0; expect(r.until(() => { noir = Math.max(noir, w.scene(1).post.fade); return w.inSnuff; }, 3)).toBe(true); expect(noir).toBe(1); libre(q); intact(w); expect(w.player.pos).toEqual({ x: 100, y: 180 }); expect(w.player.visible).toBe(true); expect(w.hero.mode).toBe('walk');
+    const q = lieu(), { w, r } = q; agir(w); const pont = { x: 276, y: 180, w: 48, h: 26 }; w.setSolidShadow('pont', true, pont, true); r.walkTo(300, 193); w.setSolidShadow('pont', false, pont, true); expect(r.until(() => w.hero.mode === 'plunge', 3)).toBe(true); expect(q.saves.at(-1)).toMatchObject({ checkpoint: 'start', salle: { morts: 1 } }); let noir = 0; expect(r.until(() => { noir = Math.max(noir, w.scene(1).post.fade); return w.inSnuff; }, 3)).toBe(true); expect(noir).toBe(1); libre(q); intact(w); expect(w.player.pos).toEqual({ x: 100, y: 180 }); expect(w.player.visible).toBe(true); expect(w.hero.mode).toBe('walk');
   });
   it('un lieu qui prend lui-même : `recommencer` arrête son script, et rien d\'avant n\'y touche plus', () => {
     let suite = 0; const q = lieu(), { w, r } = q; agir(w); w.player.frozen = true; w.run((function* () { try { yield* w.fade(1, .3); w.recommencer(); yield 0; suite++; } finally { w.flags.ici = 5; } })()); r.until(() => q.revenus.length > 1, 3); libre(q); r.wait(1); expect(suite).toBe(0); intact(w);
