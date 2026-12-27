@@ -163,9 +163,11 @@ export default function fonderie(): Level {
    */
   let dessous = false;
   function* toucher(v: Watcher, x: number): Script {
-    const p = w.player, T = MAIN.tete, c = p.helmet, la = { x, y: G.wallY + 12 }; occupe = p.frozen = dessous = true;
+    const p = w.player, T = MAIN.tete, c = p.helmet, la = { x, y: G.wallY + 12 }, clip = c ? 'main_tete_c' : 'main_tete'; occupe = p.frozen = dessous = true;
     w.run((function* (): Script { yield* aller({ x: x + 1, y: 163 }); p.facing = 's'; p.anim = 'look_up'; yield () => v.animTime >= im(T.contact, T) || v.anim !== clip; p.anim = null; })());
-    const clip = c ? 'main_tete_c' : 'main_tete'; yield* geste(v, clip, T, [[T.encoche, () => { cran_(.4); }], [T.contact, () => { son('touch', la, .9, .8); if (c) son('helm_on', la, .25, .7); }], [T.etoffe, () => { son('cape', la, .35, .7); }], [T.lache, () => { son('breath_giant', v.pos, .6); occupe = p.frozen = dessous = false; }], [T.montre, () => { cran_(.55); }]]);
+    /** sous la cloche on ne voit que ce qui sonne et ce qui est tiède : la main se dessine quand elle touche, et sa chaleur reste sur nous, du sommet à l'épaule, tant qu'elle y est */ const luit = (z: number, f: number) => { w.ping({ x: x - 6, y: la.y, z }, f); };
+    w.run((function* (): Script { const h = T.haut[c ? 'cloche' : 'capuche'], a = im(T.contact, T), b = im(T.etoffe, T), f = im(T.lache, T); yield .05; while (v.anim === clip && v.animTime < f + .4) { const q = borne((v.animTime - a - .45) / (b - a - .7), 0, 1), k = borne((v.animTime - a + .5) / .5, 0, 1) * borne((f + .4 - v.animTime) / .4, 0, 1); w.warm = { pos: { x: x - 7 * q, y: la.y, z: h + (26 - h) * q * q * (3 - 2 * q) }, r: 9, k: .8 * k }; yield 0; } w.warm = null; })());
+    yield* geste(v, clip, T, [[T.encoche, () => { cran_(.4); luit(48, .5); }], [T.contact, () => { son('touch', la, .9, .8); luit(T.haut[c ? 'cloche' : 'capuche'], .75); if (c) son('helm_on', la, .25, .7); }], [T.etoffe, () => { son('cape', la, .35, .7); luit(24, .55); }], [T.lache, () => { luit(24, .4); son('breath_giant', v.pos, .6); occupe = p.frozen = dessous = false; }], [T.montre, () => { cran_(.55); }]]);
   }
   /** Un geste jusqu'à sa dernière image, et ce qui sonne en route. */
   function* geste(v: Watcher, anim: string, c: { n: number; fps: number }, quand: Temps[] = []): Script { pose(v, anim); let t = 0; for (const [n, f] of quand) { yield im(n, c) - t; t = im(n, c); f(); } yield im(c.n - 1, c) - t; }
