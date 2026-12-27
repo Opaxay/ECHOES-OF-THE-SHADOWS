@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { outilsPoses } from '../chars/gardiens_forge';
 import { rng, savePng, saveSurface } from '../paint/kit';
-import { FONDERIE_GEO as G, FONDERIE_SPRITES as S, dansMoule } from '../../src/levels/fonderie.room';
+import { FONDERIE, FONDERIE_GEO as G, FONDERIE_SPRITES as S, dansMoule } from '../../src/levels/fonderie.room';
 import { Atelier, CENDRE, M, SUIE, VERDIGRIS, appareil, clamp01, dallage, fbm, hash, metal, noise, seg, smooth, tram } from './fonderie.brushes';
 import { derriere, murs, profil } from './fonderie.murs';
 
@@ -79,6 +79,7 @@ function adieu(p: Atelier) {
 /** Coupe de la fosse, du bord vers le fond : [échelle du contour, profondeur du haut, profondeur du bas]. Les filets sont ceux d'une cloche. */
 const FOSSE: [number, number, number][] = [[1, 0, 11], [.972, 11, 14], [.956, 14, 17], [.94, 17, 20], [.925, 20, 35], [.908, 35, 38], [.893, 38, 41], [.868, 41, 53]];
 const FOND = 53;
+const ROBE = FONDERIE.spawn.robe!;
 const JOUR = { x: Q.cx + (Q.jour.x - Q.cx) * .868, y: Q.yc + (Q.jour.y - Q.yc) * .868 + FOND, rx: Q.jour.rx * .868, ry: Q.jour.ry * .868 };
 /** Frise en creux : une foule de gens tout petits, en marche vers l'est. Une lettre par personne. */
 const GENS = [['.x..', 'xxx.', '.x..', 'xxx.', 'xxx.', 'xxx.', '.x..', 'x.x.', 'x.x.'], ['....', '.x..', '.x..', 'xxxx', '.xx.', '.xx.', '.xx.', '.x.x', '.x.x'], ['....', '....', '.x..', '.x..', 'xx..', '.x..', '.xx.', 'xxx.', 'xxx.'], ['....', '....', '....', '.x..', '.x..', 'xxx.', '.x..', 'x.x.', '....']];
@@ -179,20 +180,27 @@ function four(p: Atelier) {
   p.lit(cx, cy + 3, f.h - 6, (R0 - 18) * .74, k, 5, .9);
 }
 
-function soufflet(p: Atelier) {
-  const s = G.soufflet, y = s.y1, L = s.x1 - s.x0;
-  p.pied((s.x0 + s.x1) / 2, y - 6, L * .62, 20, .5);
-  const haut = (x: number) => 9 + (x - s.x0) / L * 16, bas = (x: number) => 5 - (x - s.x0) / L * 2;
-  for (let q = s.y0; q <= y; q++) for (let x = s.x0; x < s.x1; x++) { const e = Math.abs(q - (s.y0 + y) / 2) / 14, w = .45 + (x - s.x0) / L * .55; if (e > w) continue; const z = haut(x) + 3; p.pose(x, q, z, M.bois, .54 + (fbm(x * .05, q * .5, 3) - .5) * .5 + (e > w - .1 ? .1 : 0) - ((q - s.y0) % 9 === 0 ? .26 : 0), 0, .92); }
+/** `k` : 0 vidé, 1 plein. Le décor le garde vidé, sans son levier ; le jeu pose par-dessus l'image du moment (SPRITES.soufflet), qui le recouvre toujours. `D` : la case où on le peint. */
+function soufflet(p: Atelier, k = 0, D?: { x: number; y: number }) {
+  const s = G.soufflet, y = s.y1, L = s.x1 - s.x0, pose: Atelier['pose'] = (x, q, z, ...r) => p.pose(x - (D?.x ?? 0), q - (D?.y ?? 0), z, ...r);
+  if (!D) p.pied((s.x0 + s.x1) / 2, y - 6, L * .62, 20, .5);
+  const haut = (x: number) => 9 + (x - s.x0) / L * (8 + 11 * k), bas = (x: number) => 5 - (x - s.x0) / L * 2;
+  for (let q = s.y0; q <= y; q++) for (let x = s.x0; x < s.x1; x++) { const e = Math.abs(q - (s.y0 + y) / 2) / 14, w = .45 + (x - s.x0) / L * .55; if (e > w) continue; const z = haut(x) + 3; pose(x, q, z, M.bois, .54 + (fbm(x * .05, q * .5, 3) - .5) * .5 + (e > w - .1 ? .1 : 0) - ((q - s.y0) % 9 === 0 ? .26 : 0), 0, .92); }
   for (let x = s.x0; x < s.x1; x++) {
-    const w = .45 + (x - s.x0) / L * .55, yy = (s.y0 + y) / 2 + 14 * w, h = haut(x), b = bas(x);
-    for (let z = Math.floor(b); z < h; z++) { const v = (z - b) / (h - b) * 4, c = v - Math.floor(v); p.pose(x, yy - (c < .5 ? c * 4 : (1 - c) * 4), z, M.cuir, .3 + (c < .5 ? .1 : .36) + (noise(x * .2, z * .3, 4) - .5) * .2 - (c < .14 ? .2 : 0), 0, c < .5 ? -.6 : .6); }
-    for (let z = 0; z < 4; z++) { p.pose(x, yy, h + z, M.bois, .5 + (z === 3 ? .28 : z === 0 ? -.2 : 0), 0, z === 3 ? .7 : 0); p.pose(x, yy, b - 3 + z, M.bois, .44 + (z === 3 ? .2 : 0), 0, 0); }
-    if ((x - s.x0) % 9 === 4) p.pose(x, yy + 1, h + 1, M.bronze, .9, 0, 0);
+    const w = .45 + (x - s.x0) / L * .55, yy = (s.y0 + y) / 2 + 14 * w, h = haut(x), b = bas(x), creux = 2.4 + 1.6 * k;
+    for (let z = Math.floor(b); z < h; z++) { const v = (z - b) / (h - b) * 4, c = v - Math.floor(v); pose(x, yy - (c < .5 ? c * creux : (1 - c) * creux), z, M.cuir, .3 + (c < .5 ? .1 : .36) + (noise(x * .2, z * .3, 4) - .5) * .2 - (c < .14 ? .2 : 0), 0, c < .5 ? -.6 : .6); }
+    for (let z = 0; z < 4; z++) { pose(x, yy, h + z, M.bois, .5 + (z === 3 ? .28 : z === 0 ? -.2 : 0), 0, z === 3 ? .7 : 0); pose(x, yy, b - 3 + z, M.bois, .44 + (z === 3 ? .2 : 0), 0, 0); }
+    if ((x - s.x0) % 9 === 4) pose(x, yy + 1, h + 1, M.bronze, .9, 0, 0);
   }
-  for (const [x0, x1] of [[s.x1 - 5, s.x1], [s.x0 + 30, s.x0 + 35]] as const) for (let x = x0; x < x1; x++) for (let z = 0; z < (x0 > s.x0 + 40 ? 32 : 9); z++) p.pose(x, y + 1, z, M.bois, .5 + (x === x0 ? .18 : x === x1 - 1 ? -.2 : 0) + (z > 29 ? .16 : 0) + (noise(x, z * .2, 6) - .5) * .2, x === x0 ? -.7 : x === x1 - 1 ? .7 : 0, z > 30 ? .6 : 0);
-  for (let x = 172; x < s.x0 + 2; x++) for (let k = -4; k <= 4; k++) p.pose(x, 336 + Math.sqrt(16.5 - k * k), 8 + k, M.fer, .5 + k * .07 - (x % 7 === 0 ? .2 : 0), 0, k / 4.6);
-  for (let x = s.x1 - 6; x < s.x1 + 20; x++) for (let k = 0; k < 5; k++) p.pose(x, 338, 27 + (x - s.x1) * .2 + k, M.bois, .5 + (k === 4 ? .26 : k === 0 ? -.2 : 0), 0, k === 4 ? .7 : 0);
+  for (const [x0, x1] of [[s.x1 - 5, s.x1], [s.x0 + 30, s.x0 + 35]] as const) for (let x = x0; x < x1; x++) for (let z = 0; z < (x0 > s.x0 + 40 ? 32 : 9); z++) pose(x, y + 1, z, M.bois, .5 + (x === x0 ? .18 : x === x1 - 1 ? -.2 : 0) + (z > 29 ? .16 : 0) + (noise(x, z * .2, 6) - .5) * .2, x === x0 ? -.7 : x === x1 - 1 ? .7 : 0, z > 30 ? .6 : 0);
+  for (let x = 172; x < s.x0 + 2; x++) for (let c = -4; c <= 4; c++) pose(x, 336 + Math.sqrt(16.5 - c * c), 8 + c, M.fer, .5 + c * .07 - (x % 7 === 0 ? .2 : 0), 0, c / 4.6);
+  // le levier : son bout est tenu, le plateau le lève
+  if (D) { const a = haut(s.x1) + 3; for (let x = s.x1 - 6; x < s.x1 + 20; x++) for (let c = 0; c < 5; c++) pose(x, 338, a + (31 - a) * Math.max(0, x - s.x1) / 20 + c, M.bois, .5 + (c === 4 ? .26 : c === 0 ? -.2 : 0), 0, c === 4 ? .7 : 0); }
+}
+/** Le soufflet qui respire : une image par degré, du vide au plein. */
+function souffle() {
+  const D = S.soufflet, p = new Atelier(D.w * D.frames, D.h); for (let f = 0; f < D.frames; f++) soufflet(p, f / (D.frames - 1), { x: D.at.x - D.ax - f * D.w, y: D.at.y - D.ay });
+  saveSurface(p.s, join(OUT, 'fonderie.soufflet'));
 }
 
 function braises(p: Atelier) {
@@ -239,7 +247,8 @@ function soleil(p: Atelier) {
   const s = { w: G.w, h: G.h, data: new Uint8ClampedArray(G.w * G.h * 4) };
   const rond = (x: number, y: number, cx: number, cy: number, rx: number, ry: number, sd: number) => smooth(1.06, .86, Math.hypot((x - cx) / rx, (y - cy) / ry) + (fbm(x * .07, y * .1, sd) - .5) * .5);
   for (let y = 0; y < G.h; y++) for (let x = 0; x < G.w; x++) {
-    let k = 0, doux = 0; if (y > W + 20) { k = anneau(x, y) < 1 ? rond(x, y, JOUR.x, JOUR.y, JOUR.rx, JOUR.ry, 3) * .62 : 0; const traine = Math.max(0, 1 - Math.hypot((x - JOUR.x) / 210, (y - JOUR.y + 16) / 105)), autour = Math.max(0, 1 - Math.hypot((x - G.goutte.x) / 90, (y - G.goutte.y) / 48)), voie = Math.max(0, 1 - Math.hypot((x - Q.cx - 6) / 86, (y - 232) / 62)); doux = Math.max(traine ** 1.5 * .46, voie * .42) + autour ** 1.5 * .3; doux = Math.max(doux, Math.max(0, 1 - Math.hypot((x - 400) / 190, (y - 318) / 92)) ** 1.3 * .4); if (Math.abs(x - Q.cx - 9 - (Q.yc + FOND - y) * .28) < 3 && y < Q.yc + FOND) k *= .2; if (p.zAt(x, y) < 1) k = Math.max(k, Math.max(rond(x, y, G.goutte.x, G.goutte.y + 2, 27, 13, 8), rond(x, y, G.goutte2.x, G.goutte2.y, 21, 9, 9) * .8) * .8); }
+    let k = 0, doux = 0; if (y > W + 20) { k = anneau(x, y) < 1 ? rond(x, y, JOUR.x, JOUR.y, JOUR.rx, JOUR.ry, 3) * .62 : 0; const traine = Math.max(0, 1 - Math.hypot((x - JOUR.x) / 210, (y - JOUR.y + 16) / 105)), autour = Math.max(0, 1 - Math.hypot((x - G.goutte.x) / 90, (y - G.goutte.y) / 48)), voie = Math.max(0, 1 - Math.hypot((x - Q.cx - 6) / 86, (y - 232) / 62)); doux = Math.max(traine ** 1.5 * .46, voie * .42) + autour ** 1.5 * .3; doux = Math.max(doux, Math.max(0, 1 - Math.hypot((x - 400) / 190, (y - 318) / 92)) ** 1.3 * .4); doux = Math.max(doux, Math.max(0, 1 - Math.hypot((x - ROBE.x) / 40, (y - ROBE.y + 4) / 24)) * .5); // un peu de jour froid sur la robe : dans l'orange du four, elle garde sa couleur à elle
+      if (Math.abs(x - Q.cx - 9 - (Q.yc + FOND - y) * .28) < 3 && y < Q.yc + FOND) k *= .2; if (p.zAt(x, y) < 1) k = Math.max(k, Math.max(rond(x, y, G.goutte.x, G.goutte.y + 2, 27, 13, 8), rond(x, y, G.goutte2.x, G.goutte2.y, 21, 9, 9) * .8) * .8); }
     if (y < W) doux = Math.max(0, 1 - Math.hypot((x - G.porte.petit.x) / 30, (y - W + 20) / 30)) ** 1.2 * .4; // un reste de jour jusqu'au petit anneau
     const i = (y * G.w + x) * 4, q = k > .9 ? 1 : (Math.floor(k * 4) + (tram(x, y, (k * 4) % 1) ? 1 : 0)) / 4; s.data[i] = s.data[i + 1] = s.data[i + 2] = Math.min(1, Math.max(q, doux)) * 255; s.data[i + 3] = 255;
   }
@@ -282,4 +291,4 @@ export function peindre(mur?: (p: Atelier) => void): Atelier {
   for (let y = 262; y < 452; y++) for (let x = 545; x < 1036; x++) { const s = anneau(x, y); if (s >= 1 && s < 1.13 && fbm(x * .05, y * .08, 72) > .6 && tram(x, y, .5)) p.tint(x, y, VERDIGRIS, .3); }
   return p;
 }
-if (process.argv[1]?.endsWith('fonderie.ts')) { const p = peindre(porte); saveSurface(p.s, join(OUT, 'fonderie')); soleil(p); poche(); outils(); }
+if (process.argv[1]?.endsWith('fonderie.ts')) { const p = peindre(porte); saveSurface(p.s, join(OUT, 'fonderie')); soleil(p); poche(); outils(); souffle(); }

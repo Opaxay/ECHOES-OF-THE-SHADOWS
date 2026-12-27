@@ -55,7 +55,11 @@ describe('une ombre devient réelle', { timeout: 120_000 }, () => {
     const N = SA.nord; bien(jouer(salle(), 'epaules', ['mannequin'], {}, dit('belief_lock'), r => { r.place('mannequin', 170, N + 26); r.putLantern(130, N + 118); r.takeLamp('rampe'); r.putLamp(170, N + 49); r.notch('rampe', 2); r.takeLantern(); r.putLantern(172, N + 116); }), 'salle', 2);
   });
   it('à la fonderie, seulement quand l\'autre l\'a reconnue', () => {
-    bien(jouer(fonderie(), 'start', ['habit'], {}, w => w.player.frozen, r => { r.pick('seau'); r.place('habit', 731, 190); r.place('seau', 731, 190, 0, 1); r.stow(); r.walkTo(705, 262); r.ring(); }), 'fonderie');
+    bien(jouer(fonderie(), 'start', ['habit'], {}, w => w.player.frozen, (r, w) => {
+      r.pick('seau'); r.place('habit', 730, 170); r.place('seau', 730, 170, 0, 1); r.stow(); r.walkTo(730, 250);
+      // le premier coup devant cette porte n'est qu'un souvenir, puis une main dans le vide ; c'est le suivant qui compte
+      r.ring(); r.until(() => w.inEcho, 3); r.until(() => !w.inEcho, 40); r.until(() => w.watchers.some(v => v.anim.startsWith('main_')), 6); r.until(() => w.watchers.every(v => !v.anim.startsWith('main_')), 20); r.wait(1); r.ring();
+    }), 'fonderie');
   });
   it('au dessous', () => {
     const S = DESSOUS.spawn; bien(jouer(dessous(), 'start', [], { salle: 1 }, dit('belief_lock'), r => { r.takeLantern(); r.putLantern(S.ailes!.x, S.ailes!.y); }), 'dessous');
