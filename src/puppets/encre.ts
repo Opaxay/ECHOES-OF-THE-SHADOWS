@@ -5,7 +5,7 @@
  *  - fondre : d'un geste à l'autre, la silhouette s'affaisse comme de la cire, et la suivante s'en relève.
  * Rien ici ne change ce que le jeu calcule : articulations, contacts, évènements et durées viennent du squelette, pas de l'image.
  */
-import { VIEW_H, VIEW_W } from '../core/types';
+import { VIEW_H, VIEW_W, type Frame, type Pixels, type Surface } from '../core/types';
 import { borne, lisse, mel } from './pose';
 import { BITS, PLEIN, type Calque, type Decoupe } from './raster';
 
@@ -246,26 +246,76 @@ function tenir(N: Float32Array, w: number, h: number, sol: number) {
 /** Deux distances en une, sans arête là où elles se croisent. */
 const joindre = (a: number, b: number, r: number) => { const h = Math.max(r - Math.abs(a - b), 0) / r; return Math.max(a, b) + h * h * r / 4; };
 /**
- * Ce qui est peint dans `c` vient au monde, ou s'en va. `k` 0..1 : ce qu'il en est là.
- * Il naît : l'encre sort du mur à la tête, descend en coulures, déborde un peu, et se resserre en silhouette. Il part : elle ne tient plus, elle glisse à ses pieds et s'y boit.
+ * La silhouette rangée dans S (et mesurée dans D) vient au monde, ou s'en va : ce qu'il en est là, en distances, dans F0. `k` 0..1.
+ * Elle naît : l'encre sort du mur à la tête, descend en coulures, déborde un peu, et se resserre en silhouette. Elle part : elle ne tient plus, elle glisse à ses pieds et s'y boit.
+ * (X0, Y0) : la fenêtre dans le mur, pour que le grain ne la suive pas ; `haut`, `bas` : ses lignes ; `epais` : de combien elle déborde avant de se resserrer.
  */
-export function couler(c: Calque, k: number, part: boolean, cx: number, cy: number, t: number, graine: number) {
-  const b = c.cadre(); if (b.x1 < b.x0) return; const M = 5, x0 = Math.max(0, b.x0 - M), y0 = Math.max(0, b.y0 - M), x1 = Math.min(W - 1, b.x1 + M), y1 = Math.min(H - 1, b.y1 + M), w = x1 - x0 + 1, h = y1 - y0 + 1, p = w + 2, { masque, jour, lueur, or } = c;
-  let haut = -1, bas = -1; for (let y = 0, n = 0; y < h; y++) for (let x = 0, i = (y + y0) * W + x0; x < w; x++, n++, i++) if ((S[n] = BITS[masque[i]!]! >= PLEIN ? 1 : 0)) { if (haut < 0) haut = y; bas = y; } if (bas < 0) return; mesurer(w, h, true);
-  const H0 = Math.max(8, bas - haut + 1), u = 1 - k, net = part ? lisse(0.7, 1, k) : lisse(0.72, 1, k), long = Math.min(26, H0 * (part ? 0.4 : 0.5));
+function lever(w: number, h: number, haut: number, bas: number, k: number, part: boolean, X0: number, Y0: number, t: number, graine: number, epais = 1) {
+  const p = w + 2, H0 = Math.max(8, bas - haut + 1), u = 1 - k, long = Math.min(26, H0 * (part ? 0.4 : 0.5));
   // où en est le bord de l'encre, colonne par colonne
-  const av = part ? haut - 5 + (H0 + long * 0.75) * u ** 1.1 : haut - 3 + (H0 + long + 10) * lisse(-0.15, 0.8, k), gonfle = part ? 0 : 2.4 * (1 - lisse(0.35, 1, k)), bu = 5 * lisse(0.78, 1, u);
-  for (let x = 0; x < w; x++) CG[x] = av - long * grain((x + x0 + cx) * 2.3 + graine * 61, 7 + graine * 23);
+  const av = part ? haut - 5 + (H0 + long * 0.75) * u ** 1.1 : haut - 3 + (H0 + long + 10) * lisse(-0.15, 0.8, k), gonfle = part ? 0 : 2.4 * epais * (1 - lisse(0.35, 1, k)), bu = 5 * lisse(0.78, 1, u);
+  for (let x = 0; x < w; x++) CG[x] = av - long * grain((x + X0) * 2.3 + graine * 61, 7 + graine * 23);
   if (F0.length < w * h) F0 = new Float32Array(Math.ceil(w * h * 1.3));
   for (let y = 0, n = 0; y < h; y++) {
     const r = borne((bas - y) / H0, 0, 1), sy = Math.max(0, bas - (bas - y) * (1 + 0.45 * u)), mare = Math.max(0, 1 - (bas - y) / 7) * 5 * u * (1 - r) + 1.8 * u * (1 - r) - bu; // au bord du sol, elle s'étale avant d'être bue
     for (let x = 0; x < w; x++, n++) F0[n] = part ? joindre(lire(D, p, p + 1, w, h, x, sy, 9) - mare, Math.min((CG[x]! - y) * 0.45, y > bas - 3 ? -1 : 99), 4)
-      : joindre(D[(y + 1) * p + x + 1]! - gonfle - 1.1 * u * (GRAIN[(((y + y0 + cy) * 2 + (t * 26 | 0)) & 63) * G + (((x + x0 + cx) * 2) & 63)]! - 0.5), (y - CG[x]!) * 0.45, 4);
+      : joindre(D[(y + 1) * p + x + 1]! - gonfle - 1.1 * u * (GRAIN[(((y + Y0) * 2 + (t * 26 | 0)) & 63) * G + (((x + X0) * 2) & 63)]! - 0.5), (y - CG[x]!) * 0.45, 4);
   }
   adoucir(F0, w, h, Math.min(1, u * 4)); adoucir(F0, w, h, Math.min(1, u * 2));
   if (part) tenir(F0, w, h, bas - 2);
+}
+/** Ce qui était découpé en clair revient quand elle s'est resserrée, et se perd dès qu'elle s'en va. */
+const clair = (k: number, part: boolean) => (part ? lisse(0.7, 1, k) : lisse(0.72, 1, k));
+/** Ce qui est peint dans `c` vient au monde, ou s'en va. `k` 0..1 : ce qu'il en est là. */
+export function couler(c: Calque, k: number, part: boolean, cx: number, cy: number, t: number, graine: number) {
+  const b = c.cadre(); if (b.x1 < b.x0) return; const M = 5, x0 = Math.max(0, b.x0 - M), y0 = Math.max(0, b.y0 - M), x1 = Math.min(W - 1, b.x1 + M), y1 = Math.min(H - 1, b.y1 + M), w = x1 - x0 + 1, h = y1 - y0 + 1, { masque, jour, lueur, or } = c;
+  let haut = -1, bas = -1; for (let y = 0, n = 0; y < h; y++) for (let x = 0, i = (y + y0) * W + x0; x < w; x++, n++, i++) if ((S[n] = BITS[masque[i]!]! >= PLEIN ? 1 : 0)) { if (haut < 0) haut = y; bas = y; } if (bas < 0) return; mesurer(w, h, true);
+  const net = clair(k, part); lever(w, h, haut, bas, k, part, x0 + cx, y0 + cy, t, graine);
   for (let y = 0, n = 0; y < h; y++) for (let x = 0, i = (y + y0) * W + x0; x < w; x++, n++, i++) {
     if (F0[n]! < 0 && y <= bas) { if (!S[n]) { masque[i] = 65535; jour[i] = lueur[i] = or[i] = 0; } else { jour[i] = jour[i]! * net; lueur[i] = lueur[i]! * net; or[i] = or[i]! * net; } } else if (S[n]) masque[i] = jour[i] = lueur[i] = or[i] = 0; else { masque[i] = 0; or[i] = or[i]! * net; lueur[i] = lueur[i]! * net; }
   }
   c.etendre(x0, y0); c.etendre(x1, y1);
+}
+
+/** instants gardés d'une image qui naît ou s'en va */
+const INSTANTS = 12;
+const coulees = new WeakMap<Frame, Frame[]>();
+/**
+ * La même chose pour une ombre peinte une fois pour toutes, une image fixe : ce qu'on en voit quand l'encre en est à `k`, 0..1.
+ * `part` sert aussi à l'envers : ce qui n'a pas de tête, un tas, sourd du sol comme il s'y boit. Chaque instant n'est peint qu'une fois.
+ */
+export function coulerImage(f: Frame, k: number, part: boolean): Frame {
+  const n = Math.max(1, Math.ceil(borne(k) * INSTANTS)); if (n >= INSTANTS) return f; const l = coulees.get(f) ?? []; coulees.set(f, l); const id = n + (part ? INSTANTS : 0); return l[id] ??= image(f, n / INSTANTS, part);
+}
+function image(f: Frame, k: number, part: boolean): Frame {
+  const M = 5, { albedo: A, geo: Q, mat: R } = f.surface, w = A.w + 2 * M, h = A.h + M, px = (): Pixels => ({ w, h, data: new Uint8ClampedArray(w * h * 4) }), s: Surface = { albedo: px(), geo: px(), mat: px() };
+  let haut = -1, bas = -1, noir = 0, m = 1e4; S.fill(0, 0, w * h);
+  for (let y = 0, i = 0; y < A.h; y++) for (let x = 0; x < A.w; x++, i += 4) { if (!A.data[i + 3]) continue; S[(y + M) * w + x + M] = 1; if (haut < 0) haut = y + M; bas = y + M; const v = A.data[i]! + A.data[i + 1]! + A.data[i + 2]! + R.data[i]! * 9; if (v < m) { m = v; noir = i; } }
+  if (bas < 0) return f; mesurer(w, h, true); lever(w, h, haut, bas, k, part, 0, 0, 0, 0.37, borne((bas - haut) / 48)); const net = clair(k, part), N = [A.data[noir]!, A.data[noir + 1]!, A.data[noir + 2]!];
+  for (let y = 0, n = 0; y <= bas; y++) for (let x = 0; x < w; x++, n++) {
+    if (F0[n]! >= 0) continue; const o = n * 4, dedans = S[n], i = ((y - M) * A.w + x - M) * 4;
+    for (let c = 0; c < 3; c++) { s.albedo.data[o + c] = dedans ? mel(N[c]!, A.data[i + c]!, net) : N[c]!; s.geo.data[o + c] = dedans ? Q.data[i + c]! : c < 2 ? 128 : borne(f.ay + M - y, 0, 255); s.mat.data[o + c] = dedans ? R.data[i + c]! * net : 0; }
+    s.albedo.data[o + 3] = s.geo.data[o + 3] = s.mat.data[o + 3] = 255;
+  }
+  return { surface: s, ax: f.ax + M, ay: f.ay + M };
+}
+
+/** Une forme pleine coule dans une autre, sur la même fenêtre : `de` et `vers` valent 1 où elles sont noires, rangées de `w`, la ligne du haut d'abord. */
+export class Coulee {
+  private de: Float32Array; private vers: Float32Array;
+  constructor(de: ArrayLike<number>, vers: ArrayLike<number>, readonly w: number, readonly h: number) { this.de = this.sdf(de); this.vers = this.sdf(vers); }
+  private sdf(m: ArrayLike<number>) { const { w, h } = this, o = new Float32Array(w * h); for (let i = 0; i < w * h; i++) S[i] = m[i] ? 1 : 0; mesurer(w, h, true); for (let y = 0; y < h; y++) o.set(D.subarray((y + 1) * (w + 2) + 1, (y + 1) * (w + 2) + 1 + w), y * w); return o; }
+  /** Où elle est noire à `k`, 0..1. Elle s'affaisse un peu, comme de la cire (`m`), et se relève en l'autre ; `sol` : la ligne où elle pose. */
+  forme(k: number, sol = this.h - 1, m = 0.3): Uint8Array {
+    const { w, h, de, vers } = this, o = new Uint8Array(w * h), fond = m * Math.sin(Math.PI * borne(k)), part = lisse(0, 1, k), N = new Float32Array(w * h);
+    for (let x = 0; x < w; x++) CG[x] = grain(x * 1.7, 9 + k * 4) - 0.5;
+    for (let y = 0, n = 0; y < h; y++) {
+      const mou = 0.4 * borne(1.1 - (sol - y) / h, 0.15); for (let x = 0; x < w; x++, n++) {
+        const sy = sol - (sol - y) * (1 + fond * (0.38 + CG[x]! * mou)), X = Math.min(x, w - 1.002), Y = borne(sy, 0, h - 1.002), a = lire(de, w, 0, w, h, X, Y, 9), b = lire(vers, w, 0, w, h, X, Y, 9);
+        // le bord balaie tout ce qui les sépare, à une allure un peu inégale : rien ne s'allume ni ne s'éteint d'un bloc
+        N[n] = mel(a, b, part) + (GRAIN[(y & 63) * G + (x & 63)]! - 0.5) * 4 * Math.sin(Math.PI * part) - fond * 0.9;
+      }
+    }
+    adoucir(N, w, h, Math.min(1, fond * 6)); for (let i = 0; i < w * h; i++) o[i] = N[i]! < 0 ? 1 : 0; return o;
+  }
 }

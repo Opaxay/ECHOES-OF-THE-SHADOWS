@@ -3,7 +3,7 @@
  * Points : `start`, `plaine` ; puis `fenetre`, `page`, `echo`. Aucune musique, d'un bout à l'autre.
  */
 import type { DrawSprite, Frame, Light, Puppet, RGB, SfxId, Silence, Vec2, Vec3 } from '../core/types';
-import { setAnim } from '../puppets/index';
+import { coulerImage, setAnim } from '../puppets/index';
 import type { Hotspot, Level, Script, World } from './api';
 import { chiffon as etoffe, FEUILLE, NUE, ombre as ombreDe, PLIEE, PORTEE } from './fenetre.dessins';
 import { type Appui, ICI, souvenir } from './fenetre.echo';
@@ -83,7 +83,7 @@ export default function fenetre(): Level {
     w.camera.bounds = { x: SOIR.x, y: 0, w: SOIR.w, h: SOIR.h }; w.camera.focus = { x: CADRE.x, y: 135 }; w.camera.snap(); p.hasLantern = false; w.lantern.carried = true; oublier(); vent = 0; souffle = 3.4;
     const f = w.heroFrame('lantern_lit'); if (f) w.extraSprites.push(lampe = { frame: f, x: CADRE.x, y: CADRE.y + 2, z: CADRE.appui }); w.lights.push(feu); w.extraSprites.push(ombre, nue, feuille, chiffon); w.hotspots.push(appui);
     // elle n'est là que si elle a ouvert d'elle-même, le premier soir
-    if (w.flags.seuil === 1) { const x = CADRE.x - 74, y = CADRE.y + 48, q = w.puppet('mere', { kind: 'mere', x, screenId: '', anim: 'bras_leve', scale: 1.3, facing: 1, eyes: .3, floor: { y, dx: -150, dy: 92 } }); mere = { p: q, s: { frame: image(q), x, y }, vues: new Map(), la: 1 }; w.extraSprites.push(mere.s); }
+    if (w.flags.seuil === 1) { const x = CADRE.x - 74, y = CADRE.y + 48, q = w.puppet('mere', { kind: 'mere', x, screenId: '', anim: 'bras_leve', scale: 1.3, facing: 1, eyes: .3, floor: { y, dx: -150, dy: 92 }, coule: 'sol' }); mere = { p: q, s: { frame: image(q), x, y }, vues: new Map(), la: 1 }; w.extraSprites.push(mere.s); }
   }
   /** Son corps, découpé dans son ombre : l'une et l'autre font le même geste. */
   const image = (q: Puppet) => corps(decouper({ ...q, floor: undefined, alpha: 1, scale: .72 }));
@@ -102,8 +102,9 @@ export default function fenetre(): Level {
     Object.assign(feu.pos, { x: L.x, y: L.y + 1, z: L.z + 7 }); feu.intensity = 1.2 * f * (1 - .56 * c); if (lampe) Object.assign(lampe, L, { alpha: a.lanterne }); Object.assign(nue, { x: L.x, y: L.y + 1, z: L.z + 4, frame: NUE[Math.floor(t * 9) % 3]!, alpha: Math.min(1, f * 1.5) * a.lanterne });
     Object.assign(chiffon, { x: N.x, y: N.y, z: N.z, frame: a.noeud ? etoffe(a.noeud.vent, a.noeud.long) : etoffe(passe() + .05 * (1 + Math.sin(t * 1.7))), flipX: a.noeud?.d === -1, alpha: a.chiffon }); page(dt, vif * f * (1 - .65 * c));
     if (mere) {
-      const { p, s, vues } = mere, cle = p.anim + Math.round(p.animTime * 10), pris = w.inEcho && (front === 0 || touche(s.x, s.y)); let u = vues.get(cle); if (!u) vues.set(cle, u = image(p)); s.frame = u;
-      mere.la = borne(mere.la + dt / (pris ? -.2 : .9)); s.alpha = p.alpha = doux(mere.la);
+      const { p, s, vues } = mere, cle = p.anim + Math.round(p.animTime * 10), pris = w.inEcho && (front === 0 || touche(s.x, s.y)); let u = vues.get(cle); if (!u) vues.set(cle, u = image(p));
+      // son corps et son ombre sont la même encre : l'onde les verse dans l'herbe, et ils en sourdent ensemble quand le souvenir s'éteint
+      mere.la = borne(mere.la + dt / (pris ? -.35 : .9)); p.alpha = doux(mere.la); s.alpha = mere.la > 0 ? 1 : 0; s.frame = coulerImage(u, p.alpha, true);
     }
     if (dans && !w.inEcho) { dans = false; vu = true; if (lue) w.checkpoint('echo'); /* sonné avant d'avoir lu : la reprise ne doit pas compter la feuille pour lue */ } if (w.inEcho) dans = true;
     appui.enabled = !occupe && !w.inEcho && !w.player.frozen; if (!occupe && !w.inEcho && oiseau >= 0 && (oiseau += dt) > 9) { oiseau = -1; w.crow({ x: CADRE.x + 24, y: CADRE.y }, { z: CADRE.h, seconds: 1e4 }); }

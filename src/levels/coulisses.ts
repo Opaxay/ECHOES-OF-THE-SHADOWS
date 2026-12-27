@@ -10,6 +10,7 @@ import { Acteur, Machiniste, TREUILLE, enTours } from './coulisses.gens';
 import { echos } from './coulisses.echos';
 import { AMBIANCE, CADRE, COULISSES, COULISSES_GEO as G, FERME, LUMIERES, PLACES } from './coulisses.room';
 import { pendant } from './seuil.echos';
+import { remonter } from '../world/remonte';
 import { PUPPET_ANIMS } from '../puppets/index';
 
 const N = G.nord, C = G.crochets, T = G.toile, LAMPE = 'lampe:rampe', /** la porte barrée */ RUE: Vec2 = { x: 71, y: N + 8 };
@@ -80,10 +81,10 @@ export default function coulisses(): Level {
   }
   /** d'où viennent les deux ombres ; où elles en sont : -1..0, le poids monte dans l'ombre ; 0..1, il va se pendre d'aplomb */
   let nees: Vec2[] = [], aplomb = 1;
-  /** L'encre les a remplies et elles ont durci : elles ne tiennent plus au cerceau. Il en refait dès qu'on le bouge, lui ou une lampe. */
-  let sans: { o: PlacedObject; etait: string } | null = null;
+  /** L'encre les a remplies et elles ont durci : elles ne tiennent plus au cerceau, qui n'en fait plus que par terre. Le mur les lui rend quand la toile est en haut, ou dès qu'on le bouge, lui ou une lampe. */
+  let sans: { o: PlacedObject; etait: string } | null = null; const rendreOmbre = (s: number) => { if (sans) w.run(remonter([sans.o], s, 1, C.z + 60)); sans = null; };
   const ou = (o: PlacedObject) => [o.pos, ...w.allLights().filter(l => l.id === 'lanterne' || l.id === LAMPE).map(l => l.pos)].map(q => Math.round(q.x / 6) + ',' + Math.round(q.y / 6)).join();
-  function detacher() { const o = w.objects.find(q => q.model === 'cerceau' && q.castsShadow); if (o) { o.castsShadow = false; sans = { o, etait: ou(o) }; } }
+  function detacher() { const o = w.objects.find(q => q.model === 'cerceau' && q.castsShadow); if (o) { o.auSol = true; sans = { o, etait: ou(o) }; } }
   function pendre(k: number) { lests.forEach((s, i) => { const m = MARQUES[i]!, d = nees[i] ?? m, a = Math.max(0, aplomb); s.x = Math.round(d.x + (m.x - d.x) * a); s.z = Math.round(d.y + (m.y - d.y) * a - C.r - 1 - 46 * k + (s.y - N) * (1 - a)); /* accroché devant le mur, il se voit plus bas que son ombre */ s.alpha = Math.min(1, 1 + aplomb); }); }
   /** Les ombres pèsent. Il crache dans ses mains : trois tours, chacun plus lourd, et la nuit s'envole dans les cintres. */
   function* lever(): Script {
@@ -97,7 +98,7 @@ export default function coulisses(): Level {
       // la vue suit la toile, sans jamais perdre le héros de vue
       w.camera.bounds.y = Math.max(CADRE.y - 56 * Math.sin(Math.PI * borne((s - 6.6) / 2.8)), Math.min(CADRE.y, w.player.pos.y + 12 - CADRE.h));
     });
-    w.camera.bounds.y = CADRE.y; mach.fait('tient'); yield .3; garder(); w.checkpoint('ouvert');
+    w.camera.bounds.y = CADRE.y; mach.fait('tient'); rendreOmbre(1.2); yield .3; garder(); w.checkpoint('ouvert');
   }
   /** `k` : 0 la toile touche le plancher, 1 elle est dans les cintres ; `tours` de la roue. */
   function poser(k: number, tours = 0) {
@@ -160,7 +161,7 @@ export default function coulisses(): Level {
       if (debut) { salle.solids.push(FERME); w.run(entree()); } else { ouvert = true; poser(1); mach.fait('tient'); acteur.habitue(); w.checkpoint(point); } lumiere();
     },
     update(_, dt) {
-      const p = w.player; t += dt; lumiere(); salleComble(dt); bloque.update(dt); if (!ouvert) tirer(dt); if (sans && ou(sans.o) !== sans.etait) { sans.o.castsShadow = true; sans = null; } const flamme = (id: string): Vec2 | null => { const l = w.allLights().find(q => q.id === id); return l && l.intensity > .3 ? l.pos : null; };
+      const p = w.player; t += dt; lumiere(); salleComble(dt); bloque.update(dt); if (!ouvert) tirer(dt); if (sans && ou(sans.o) !== sans.etait) rendreOmbre(.5); const flamme = (id: string): Vec2 | null => { const l = w.allLights().find(q => q.id === id); return l && l.intensity > .3 ? l.pos : null; };
       acteur.update(dt, flamme(LAMPE), flamme('lanterne')); acteur.presence = present; mach.p.alpha = present; if (ouvert && aplomb >= 0 && lests[0]!.alpha! > .4) for (const q of lests) q.alpha = Math.max(.5, present); if (!ouvert && !w.inEcho) compter(dt);
       if (!fin && !p.frozen && (w.flags.salle ?? 0) !== 0 && !manque() && lampeChezElle()) w.run(entier());
       if (ouvert && !parti && haut >= 1 && !p.frozen && p.pos.y < N - 12) w.run(sortir());

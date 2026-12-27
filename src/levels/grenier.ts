@@ -134,7 +134,7 @@ export default function grenier(): Level {
   function devenir(e: Etat, anim: string, at = 0) { etat = e; depuis = 0; lui.anim = anim; lui.animTime = at; }
   function veiller(dt: number) {
     depuis += dt; const r = ronde, q = place(N), d = r ? Math.hypot(r.at.x - q.x, r.at.y - q.y) : 999, clair = r ? r.power : 0, { k: sa, meche } = eveil(N), feu = sa === 1 ? q : meche, la = clair > .4 && d < 92;
-    const vu = vague.tous !== null ? 1 : clair * borne((190 - d) / 80); const vise = etat === 'couche' ? vu * .9 : 1; lui.alpha += borne(vise - lui.alpha, -1.6 * dt, 6 * dt); if (r) lui.lookAt = { x: r.at.x, z: r.pos.z };
+    const vu = vague.tous !== null ? 1 : clair * borne((190 - d) / 80); const vise = etat === 'couche' ? vu : 1; lui.alpha += borne(vise - lui.alpha, -1.6 * dt, 6 * dt); if (r) lui.lookAt = { x: r.at.x, z: r.pos.z };
     if (etat === 'couche') { if (la && sa === 1) { devenir('leve', 'se_leve'); son('sheet_off', S.haut!, .4, .7); } else if (la && sa > 0 && d < 60 && depuis > 3) devenir('remue', 'se_leve'); }
     else if (etat === 'remue') { if (depuis > .44 && lui.anim === 'se_leve') { lui.anim = 'se_recouche'; lui.animTime = 1.15; } if (depuis > 1.4) devenir('couche', 'couche'); }
     else if (etat === 'leve') { if (depuis > 1.2) devenir('regarde', 'regarde'); }
@@ -187,7 +187,7 @@ export default function grenier(): Level {
     init(monde: World, point: string) {
       w = monde; const loin = ['rangs', 'est', 'haut'].includes(point); disposer(loin); passee = loin; w.hotspots.push({ id: 'mains', x: LUI, y: A + 10, r: 20, enabled: false, hint: true });
       w.hotspots.push({ id: 'flamme', x: 0, y: 0, r: 20, enabled: false }); vague = new Vague(w, eveil, x => { if (Math.abs(w.player.pos.x - x) < 300) son('belief_break', { x, y: A }, .5); });
-      if (point === 'start' && !w.revenu) { const o = w.objects.find(q => Math.abs(q.pos.x - 606) < 1)!; o.visible = false; petit = new Petit(w, x => x < P.bande.x0 || x > P.bande.x1 || vague.files().some(f => x >= f.x0 && x < f.x1), (de, z) => { w.run(lacher(o, de, z)); }); } lui = w.puppet('porteur', { kind: 'porteur', x: LUI, screenId: 'mezza', anim: 'couche', eyes: .8, alpha: 0 }); w.audio.music('grenier', 3); w.player.facing = 'e';
+      if (point === 'start' && !w.revenu) { const o = w.objects.find(q => Math.abs(q.pos.x - 606) < 1)!; o.visible = false; petit = new Petit(w, x => x < P.bande.x0 || x > P.bande.x1 || vague.files().some(f => x >= f.x0 && x < f.x1), (de, z) => { w.run(lacher(o, de, z)); }); } lui = w.puppet('porteur', { kind: 'porteur', x: LUI, screenId: 'mezza', anim: 'couche', eyes: .8, alpha: 0, coule: 'sol' }); w.audio.music('grenier', 3); w.player.facing = 'e';
       if (point === 'haut') { w.setPlatform('mezza', true, SOL_HAUT, HAUT); w.player.z = HAUT; w.unload(true); w.run(partirDeHaut()); } else if (point !== 'start' || w.revenu) { partir(); if (point === 'est') ronde!.seek(aller(DEMI.x)); }
     },
     update(_w: World, dt: number) {

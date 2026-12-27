@@ -1,6 +1,7 @@
 /** Petites images du dessous, faites par le code : l'ombre du géant qui pose son aile, celle de qui se tient devant la lampe, la porte ouverte, la flamme du miroir. */
 import { GEANT } from '../art/models/dessous';
 import type { DrawSprite, Frame, Pixels, RGB, ShadowMask, Surface } from '../core/types';
+import { Coulee } from '../puppets';
 import { DESSOUS_GEO as G } from './dessous.room';
 
 const N = G.nord, px = (w: number, h: number): Pixels => ({ w, h, data: new Uint8ClampedArray(w * h * 4) }), vide = (w: number, h: number): Surface => ({ albedo: px(w, h), geo: px(w, h), mat: px(w, h) });
@@ -56,6 +57,18 @@ export function ombreAilee(n: number): { mur: Frame; sol: Frame } {
   }
   return { mur: mur[n]!, sol: sol[n]! };
 }
+/** L'ombre que fait le bois sous cette lampe-là (`m`, de cellule 1, sa colonne de gauche à `BOIS.x0` du milieu) coule jusqu'à la sienne : les images d'un seul geste, dans l'ordre. Leur bord garde ce qui reste de lumière à celui qu'on vient d'accorder. */
+export function* verse(m: ShadowMask, n: number): Generator<void, Frame[]> {
+  const w = F.w, h = F.haut, but = silhouette(0, 0), de = new Uint8Array(w * h); for (let r = 0; r < Math.min(h, m.h); r++) for (let c = 0; c < Math.min(w, m.w); c++) de[(h - 1 - r) * w + c] = m.bits[r * m.w + c]!;
+  yield; const l = new Coulee(de, but, w, h), out: Frame[] = [];
+  for (let i = 0; i <= n; i++) {
+    yield; const k = i / n, f = i ? i < n ? l.forme(lisse(k)) : but : de, s = vide(w, h), plein = (x: number, y: number) => x < 0 || x >= w || y < 0 || y >= h || f[y * w + x]! > 0, e = .85 * (1 - lisse(k * 1.15));
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (!f[y * w + x]) continue; const v = e > .02 && !(plein(x - 1, y) && plein(x + 1, y) && plein(x, y - 1) && plein(x, y + 1)) ? e : 0; met(s, x, y, [mel(NUIT[0], LISIERE[0], v), mel(NUIT[1], LISIERE[1], v), mel(NUIT[2], LISIERE[2], v)], 0, h - 1 - y, v * .7); }
+    out.push({ surface: s, ax: -F.x0, ay: h - 1 });
+  } return out;
+}
+/** la fenêtre de ces images, depuis le milieu du géant */
+export const BOIS = { x0: F.x0, w: F.w, h: F.haut } as const;
 /** Ses yeux : fermés sur le bois, ouverts dans l'ombre. `k` 0..1. */
 const yeux = [1, 2, 3].map(h => { const s = vide(5, h); for (let y = 0; y < h; y++) for (let x = 0; x < 5; x++) if (h < 3 || x > 0 && x < 4 || y === 1) met(s, x, y, [200, 244, 244], 0, 100, 1); return { surface: s, ax: 2, ay: h - 1 } as Frame; });
 export const oeil = (k: number): Frame => yeux[Math.max(0, Math.min(2, Math.round(k * 2)))]!;

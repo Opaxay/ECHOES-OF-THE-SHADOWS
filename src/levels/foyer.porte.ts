@@ -27,11 +27,11 @@ export class Porte {
   private get w() { return this.l.w; }
   /** Elle nous a suivis, elle nous a dépassés : elle rentre la première, une main devant elle pour le battant, et elle referme. */
   *devancer(): Script {
-    const w = this.w, m = w.puppet('devant', { kind: 'mere', x: P.fenetre.x0 - 8, screenId: 'facade', anim: 'marche', facing: 1, alpha: 0, eyes: .5 }), v = PUPPET_ANIMS.mere.marche!.vitesse!; m.allure = 1.9; yield .5; w.run(pendant(.7, k => { m.alpha = k; }));
+    const w = this.w, m = w.puppet('devant', { kind: 'mere', x: P.fenetre.x0 - 8, screenId: 'facade', anim: 'marche', facing: 1, alpha: 0, eyes: .5, coule: true }), v = PUPPET_ANIMS.mere.marche!.vitesse!; m.allure = 1.9; yield .5; w.run(pendant(.7, k => { m.alpha = k; }));
     const va = function* (x: number, f?: (k: number) => void): Script { const a = m.x; while (m.x < x) { m.x += v * m.allure! / 60; f?.(borne((m.x - a) / (x - a))); yield 0; } };
     yield* va(C - 52); setAnim(m, 'marche_pousse', { fondu: .35, depuis: m.animTime % PUPPET_ANIMS.mere.marche!.duree }); m.allure = 1.5; yield* va(C - 34); this.l.son('door_open', { x: C, y: N }, .7, 1.1); w.run(this.tourner(1, .8));
     // passé le montant, elle n'est plus sur le mur : elle est dans la pièce, et le plancher la monte dans l'image
-    yield* va(C - 14); m.cadre = { x0: C - 23, x1: C + 23, z0: 0, z1: 70 }; yield* va(C + 12, k => { m.z = 9 * k; m.alpha = 1 - borne(k * 1.5); }); w.removePuppet('devant'); yield .45;
+    yield* va(C - 14); m.coule = false; m.cadre = { x0: C - 23, x1: C + 23, z0: 0, z1: 70 }; yield* va(C + 12, k => { m.z = 9 * k; m.alpha = 1 - borne(k * 1.5); }); w.removePuppet('devant'); yield .45;
     yield* this.tourner(0, .55, k => k * k); this.l.son('beam', { x: C, y: N }, .8, .9); w.burst('dust', { x: C, y: N + 2, z: 70 }, 5); w.camera.shake(.6, .12); yield .3; this.l.son('chain', { x: C, y: N }, .4, 1.2);
   }
   /** Le battant va jusqu'à `vers` en `s` secondes. */

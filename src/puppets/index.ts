@@ -49,6 +49,7 @@ import { vieille } from './vieille';
 import { voisin } from './voisin';
 
 export { CONTACT } from './contacts';
+export { Coulee, coulerImage } from './encre';
 export { petit, CLOCHE_PENDUE, CLOCHE_POSEE, CORDE } from './garcon';
 export { FLAMME, grave, SOL } from './garcon.jeu';
 export { GRILLE, pointe, SUR_GENOUX } from './geant';
@@ -319,7 +320,7 @@ export function peindre(scene: Pick<Scene, 'cam' | 'puppets' | 'screens' | 'time
       plume.souple = null; if (vif && !e.encre.mince) e.encre.passer(calque, e.horloge, cx, cy, O + cx, Y + monte.y * dz, vif, !sol); else if (vif) e.encre.passerSans(e.horloge, O + cx); plume.poserDurs();
       calque.herisser(p.dread, Math.floor(e.horloge * 11), Math.floor(X), Y, -Math.sign(cap)); def.meuble?.(plume, e.s, e.i);
       const o = p.quitte; if (o && ecran && o.tete + o.pieds < 2) calque.resserrer(o, o.x - cx, Math.round(ecran.y) - cy - o.z - 1, r => mel(o.pieds, o.tete, lisse(0.1, 0.9, (o.z + r - p.z) / H)));
-      if (nait < 1) couler(calque, nait, e.vie.part, cx, cy, e.horloge, e.graine);
+      if (nait < 1) couler(calque, nait, p.coule === 'sol' ? !(sol && sol.dy > 0) : e.vie.part, cx, cy, e.horloge, e.graine);
       e.d = calque.detacher(O, Y, p.echo ? def.contour ?? 1 : p.lisere ?? 0, liens.has(p) ? jour(p) : Math.max(p.fil ?? 0, FIL * (q.touche ?? 0)), p.echo ? 1 : p.lisere); e.quand = e.horloge + 1 / (e.cadence || 1); e.ou = ou; e.pied = Y + cy;
     }
     // un écran plus proche de nous (drap tendu devant le mur) masque la marionnette du fond

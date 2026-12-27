@@ -28,12 +28,15 @@ export const traine = (k: number): Frame => TRAINES[Math.min(7, Math.floor(etend
  * L'ombre d'une personne de la travée jouée, sur ce qui reste du plancher. `k` de 0 à `PLEINE` : elle s'étend, puis elle porte, et cela seul se voit à sa lisière.
  * Bord à bord avec sa voisine ; un côté libre s'arrête net sur l'eau. Longueur, demi-largeur, et de combien ses coins se carrent.
  */
-const OMBRE: RGB = [17, 12, 36], LISIERE: Point = { c: [150, 226, 222], e: .75 }, dalles = new Map<number, Frame>(), TAILLES = [[5, 8, 2], [9, 12, 2], [13, 16, 2], [17, 19, 2.3], [20, 21.4, 3], [23, 22.6, 5], [26, 22, 0]] as const;
+const OMBRE: RGB = [17, 12, 36], LISIERE: Point = { c: [150, 226, 222], e: .75 }, CRETE: Point = { c: [74, 150, 168], e: .4 }, dalles = new Map<number, Frame>(), TAILLES = [[5, 8, 2], [9, 12, 2], [13, 16, 2], [17, 19, 2.3], [20, 21.4, 3], [23, 22.6, 5], [26, 22, 0]] as const;
 export const PLEINE = TAILLES.length - 1;
-export function dalle(k: number, gauche: boolean, droite: boolean): Frame {
-  const id = k * 4 + (gauche ? 2 : 0) + (droite ? 1 : 0), g = dalles.get(id); if (g) return g; const [l, demi, p] = TAILLES[k]!;
+/** instants où l'encre court sur celle qui se met à porter : de la cloison à la banquette, son bord s'allume derrière elle */
+const COURT = 9;
+export function dalle(k: number, gauche: boolean, droite: boolean, prise = 1): Frame {
+  const q = k < PLEINE ? COURT : Math.round(prise * COURT), id = (k * 4 + (gauche ? 2 : 0) + (droite ? 1 : 0)) * 16 + q, g = dalles.get(id); if (g) return g; const [l, demi, p] = TAILLES[k]!;
   const bord = (u: number, y: number) => { const libre = u < 0 ? gauche : droite; return (k < PLEINE ? demi * (1 - (y / l) ** p) ** (1 / p) : libre ? demi - 1 - ((y * 7 + (u < 0 ? 3 : 0)) % 5 > 2 ? 1 : 0) - (y >> 3) % 2 : 99) - Math.abs(u + .5); };
-  const f = image(48, 26, (x, y) => { const u = x - 24; if (y >= l || u < -22 || u > 21) return null; const d = bord(u, y); if (d < 0) return null; return k === PLEINE && (d < 1.4 || y === 20) ? LISIERE : { c: OMBRE }; }, true); dalles.set(id, f); return f;
+  const f = image(48, 26, (x, y) => { const u = x - 24; if (y >= l || u < -22 || u > 21) return null; const d = bord(u, y); if (d < 0) return null; const va = q / COURT * 25 - y + Math.sin(u * .42) * 1.5 + Math.sin(u * .95 + 1) * .9;
+    if (k === PLEINE && q < COURT) return va < 0 ? { c: OMBRE } : va < 1.2 ? CRETE : d < 1.4 ? LISIERE : { c: OMBRE }; return k === PLEINE && (d < 1.4 || y === 20) ? LISIERE : { c: OMBRE }; }, true); dalles.set(id, f); return f;
 }
 /** L'eau qui remue en bas, renvoyée sur la cloison : seulement là où personne ne se lève, il n'y a plus rien devant elle. Des rides lentes qui montent, seize instants. */
 export const REFLETS = Array.from({ length: 16 }, (_, n) => { const t = n / 16 * Math.PI * 2; return image(44, 44, (x, y) => {

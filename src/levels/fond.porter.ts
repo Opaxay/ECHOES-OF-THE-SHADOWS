@@ -10,6 +10,7 @@ import type { Script, World } from './api';
 import { FOND, PLACE as P } from './fond.room';
 import { image } from './puits.dessins';
 import { PUITS_GEO as G } from './puits.room';
+import { remonter } from '../world/remonte';
 
 const S = FOND.spawn, MUR = G.wallY,
   /** peu profonde : plus au fond, sa tête passerait derrière la clef de l'arche */
@@ -98,12 +99,12 @@ export class Porter {
   // ───── le petit ─────
   private petit(dt: number): boolean {
     const w = this.w, m = this.manteau, tete = m && w.held !== m ? this.coiffe(m) : null, dire = (k: number, x = 0, larg = 0, h = 0) => { w.setBelief('petit', k, { x: x - larg / 2 - 4, y: 0, w: larg + 8, h: h + 6 }, false, { reelle: this.connu }); };
-    if (!m || !tete || w.held === tete) { this.rendre(); this.connu = false; this.vuPetit = 0; dire(0); return false; }
+    if (!m || !tete || w.held === tete) { this.rendre(true); this.connu = false; this.vuPetit = 0; dire(0); return false; }
     if (this.va) { this.rejoindre(dt, m, tete); return false; }
     const loin = Math.hypot(P.enfant.x - m.pos.x, P.enfant.y - m.pos.y);
     // dès que l'homme est là, le petit qu'on a déjà vu court à lui, d'où qu'il soit
     if (this.connu && this.pere && (this.lui || loin > AIMANT.manteau)) { this.naitre(m); const x1 = this.projette(P.enfant)!.x, x0 = this.lui!.x; this.va = { x: m.pos.x, y: m.pos.y, t: 0, T: Math.max(.6, loin / 88, Math.abs(x1 - x0) / 58), x0, x1, s0: this.lui!.scale }; setAnim(this.lui!, 'court'); lookAt(this.lui!, null); w.audio.sfx('cape', { ...m.pos, gain: .8, rate: .8 }); dire(0); return false; }
-    if (this.lui) { if (!this.suivre(m)) this.rendre(); else { this.chercher(dt); dire(.45, this.lui.x, 20, this.lui.scale * HAUT); return false; } }
+    if (this.lui) { if (!this.suivre(m)) this.rendre(true); else { this.chercher(dt); dire(.45, this.lui.x, 20, this.lui.scale * HAUT); return false; } }
     const ici = this.projette(m.pos), r = ici && (this.pere && loin < AIMANT.manteau ? PETIT : cadre(ici)), vu = r && (w.findShape('enfant', 'mur', r, { strict: .8, ...TAILLE }) ?? this.isole(m, tete, r));
     this.vuPetit = vu ? this.vuPetit + dt : 0; if (vu) dire(.3 + .5 * doux(0, .8, this.vuPetit), vu.x, vu.widthPx, vu.heightPx); else dire(0);
     if (this.vuPetit <= .35) return false;
@@ -124,8 +125,8 @@ export class Porter {
     if (this.lui) return; const q = this.projette(m.pos); this.lui = this.w.puppet('petit', { kind: 'enfant', x: serre(q?.x ?? m.pos.x, 156, 606), screenId: 'mur', anim: 'ecoute', facing: P.pere < (q?.x ?? m.pos.x) ? -1 : 1, scale: 33 / HAUT }); this.tLui = this.pas = this.vLui = 0;
     this.corps = [m, this.coiffe(m)!]; for (const o of this.corps) o.auSol = true; this.suivre(m);
   }
-  /** Il n'y a plus que des objets : leur ombre revient, et ce qu'il était s'y fond, il ne s'efface pas d'un coup. */
-  private rendre() { if (!this.lui) return; const P = this.w.puppets; P.delete('petit'); P.set('reste', this.reste = this.lui); this.lui = this.va = null; for (const o of this.corps) o.auSol = false; }
+  /** Il n'y a plus que des objets : leur ombre revient, et ce qu'il était s'y fond. `defait` : on a défait l'image, il coule à ses pieds pendant qu'elle remonte ; sinon elle est déjà la sienne, au pixel près, et rien ne doit bouger. */
+  private rendre(defait = false) { if (!this.lui) return; const P = this.w.puppets; P.delete('petit'); P.set('reste', this.reste = this.lui); this.lui = this.va = null; if (defait) { this.reste.coule = true; this.w.run(remonter(this.corps, .5)); } else for (const o of this.corps) o.auSol = false; }
   private fondre(dt: number) { const r = this.reste; if (!r) return; r.alpha -= dt / .4; if (r.alpha <= 0) { this.w.removePuppet('reste'); this.reste = null; } }
   private taille(o: Vec2) { const q = this.projette(o); return q ? (q.z + (CORPS - q.z) * q.r) / HAUT : 33 / HAUT; }
   /** Il reste l'ombre de son manteau : la lampe le déplace et le grandit. Faux quand elle ne dessine plus rien de crédible. */

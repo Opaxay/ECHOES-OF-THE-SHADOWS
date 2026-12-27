@@ -3,11 +3,11 @@
  * Solution et vérité du lieu : docs/SPOILERS_HISTOIRE.md, épisode 4, lieu 3. Cotes : dessous.room.ts.
  */
 import { AILES, EPAULES, MAISON } from '../art/models/dessous';
-import type { DrawSprite, Light, PlacedObject, RGB, Rect, Vec2, Vec3 } from '../core/types';
+import type { DrawSprite, Frame, Light, PlacedObject, RGB, Rect, Vec2, Vec3 } from '../core/types';
 import type { Level, Script, World } from './api';
 import { suspendre } from '../world/bec';
 import { castMask } from '../world/shadowmask';
-import { BATTANTS, FIGURINE, FLAMME, YEUX, decalque, laPorte, oeil, ombreAilee, ombreDebout, porteOuverte, POSES } from './dessous.dessins';
+import { BATTANTS, BOIS, FIGURINE, FLAMME, YEUX, decalque, laPorte, oeil, ombreAilee, ombreDebout, porteOuverte, POSES, verse } from './dessous.dessins';
 import { Famille, image, vraie, type Image } from './dessous.gens';
 import { DESSOUS, DESSOUS_GEO as G, PONT, RUELLE } from './dessous.room';
 import { pendant } from './seuil.echos';
@@ -18,6 +18,8 @@ const N = G.nord, P = G.porte;
 const GEANT = 285;
 /** Ce qu'on pardonne à deux ombres qui se rejoignent, px au mur ; et le temps d'y croire, s : lampe posée, ou tenue immobile. */
 const JOINT = { dx: 17, dz: 22, pose: .9, main: 1.3 };
+/** L'ombre du bois coule jusqu'à celle du géant : s après l'accord, une fois pleine ; s qu'il lui faut ; en combien d'images. */
+const COULE = { apres: .62, s: .46, n: 14 };
 /** Notre place : l'ombre sur la porte, à taille d'homme ; s'y tenir, s. */
 const PLACE = { dx: 32, bas: 56, haut: 132, tenir: 1, passer: 2.6 };
 /** poser la lanterne avec le vrai geste : la main qui la lâche est vide après */
@@ -46,13 +48,17 @@ export default function dessous(): Level {
   function dresser(x: number, n: number) { if (!geant || !aile) return; const o = ombreAilee(n); geant.frame = o.mur; aile.frame = o.sol; geant.x = aile.x = Math.round(x); fixer(x + YEUX.penche * n / (POSES - 1)); }
   /** Les deux yeux d'un seul tenant : arrondis chacun de son côté, ils se rapprochaient et s'écartaient d'un pixel. */
   function fixer(x: number) { const m = Math.round(x), e = Math.round(YEUX.x); yeux.forEach((y, i) => { y.x = m + (i ? e : -e); y.z = Math.round(YEUX.z); }); }
-  /** L'ombre du bois devient la sienne : elle ne dépend plus d'aucune lampe. */
-  function detacher() { for (const id of ['geant_bois', 'ailes_bois'] as const) { const o = objet(id); if (o) o.castsShadow = false; } }
+  const BOIS_IDS = ['geant_bois', 'ailes_bois'] as const;
+  /** L'ombre du bois devient la sienne : elle ne dépend plus d'aucune lampe. Il ne reste au bois que ce qu'il en fait par terre. */
+  function detacher() { for (const id of BOIS_IDS) { const o = objet(id); if (o) o.auSol = true; } }
   function lever(x: number, n: number) {
     const o = ombreAilee(n); geant = { frame: o.mur, x, y: N + .6, z: 0 }; aile = { frame: o.sol, x, y: N + .7, z: 0 }; yeux = [0, 1].map(() => ({ frame: oeil(0), x, y: N + .8, z: 0, alpha: 0 })); w.extraSprites.push(geant, aile, ...yeux); dresser(x, n);
   }
   function* eveiller(x: number): Script {
-    pont = occupe = true; const p = w.player; p.frozen = true; son('belief_lock', { x, y: N }, .8); w.audio.hush?.({ depth: .7, fade: .8, keep: ['corps', 'cape', 'shadow_solid', 'sheet_on'] }); w.camera.focus = { x: 262, y: 135 }; yield .62; lever(x, 0); yield* pendant(.26, k => { geant!.alpha = aile!.alpha = k; }); detacher(); yield .04; // l'encre a rempli l'ombre du bois ; la sienne y monte, puis se détache
+    pont = occupe = true; const p = w.player; p.frozen = true; son('belief_lock', { x, y: N }, .8); w.audio.hush?.({ depth: .7, fade: .8, keep: ['corps', 'cape', 'shadow_solid', 'sheet_on'] }); w.camera.focus = { x: 262, y: 135 }; 
+    // pendant que l'encre remplit l'ombre du bois, on peint ce qui l'attend, une image par pas : elle coule d'un trait jusqu'à la sienne
+    const X = Math.round(x), f = flamme(), l: Frame[] = []; let i = 0; if (f) { const g = verse(castMask({ light: f, objects: w.objects.filter(o => (BOIS_IDS as readonly string[]).includes(o.model)), occluders: [], target: { kind: 'wall', y: N, rect: { x: X + BOIS.x0, y: 0, w: BOIS.w, h: BOIS.h } }, cell: 1 }), COULE.n); for (let r = g.next(); ; r = g.next()) { if (r.done) { l.push(...r.value); break; } i++; yield 0; } }
+    yield COULE.apres - i / 60; lever(x, 0); if (l.length) { geant!.frame = l[0]!; yield* pendant(.1, k => { geant!.alpha = k; }); detacher(); yield* pendant(COULE.s, k => { geant!.frame = l[Math.round(k * COULE.n)]!; }); } aile!.alpha = geant!.alpha = 1; detacher(); dresser(x, 0); yield .06;
     for (const [k, a] of [[0, 1], [.5, 1], [1, 1]] as const) { for (const y of yeux) { y.frame = oeil(k); y.alpha = a; } yield .14; } yield .7; son('cape', { x, y: N }, .8, .7);
     let n = -1; yield* pendant(2.7, k => { const m = Math.round(k * (POSES - 1)); dresser(x + (GEANT - x) * lisse(Math.min(1, k / .35)), m); if (m !== n) { n = m; if (m === 7) son('sheet_on', { x: GEANT + 50, y: N }, .7, .8); } });
     w.camera.shake(.8, .14); w.burst('dust', { x: PONT.x + PONT.w / 2, y: PONT.y + PONT.h, z: 2 }, 6); poser(); w.sketch('affiche_ailee'); yield .5; w.audio.hush?.(null, 2.4); w.camera.focus = null; p.frozen = occupe = false; w.checkpoint('pont');
