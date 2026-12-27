@@ -99,7 +99,8 @@ export const FONDERIE: RoomDef = {
   ],
   occluders: [
     { kind: 'box', x0: G.marche.x0, x1: G.marche.x1, y0: G.marche.y0, y1: G.marche.y1, z0: 0, z1: G.marche.h },
-    { kind: 'box', x0: G.enclume.x - 11, x1: G.enclume.x + 13, y0: G.enclume.y - 5, y1: G.enclume.y + 5, z0: 0, z1: G.enclume.h, noSupport: true },
+    // plus basse et ronde qu'elle n'est : la barre rouge brûle juste au-dessus, et une table carrée jetait autour d'elle un grand rectangle noir
+    { kind: 'cyl', x: G.enclume.x + 1, y: G.enclume.y + 1, r: 10, z0: 0, z1: G.enclume.h - 9, noSupport: true },
     // bas et étroits : leur propre lueur, posée juste au-dessus, en ferait sinon des ronds noirs
     ...G.braises.map((b): Occluder => ({ kind: 'cyl', x: b.x, y: b.y, r: b.r - 3, z0: 0, z1: b.h - 11, noSupport: true })),
     { kind: 'box', x0: G.four.x0 + 6, x1: G.four.x1 - 6, y0: G.four.y0 + 8, y1: G.four.y1 - 10, z0: 0, z1: G.four.h - 30 },
