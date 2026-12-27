@@ -137,7 +137,7 @@ export const FONDERIE: RoomDef = {
     // les deux géants font écran aux braises : sans ce rappel, la marche, les encoches et la main qui les suit restaient dans leur ombre
     { id: 'seuil', pos: { x: G.marche.place + 4, y: 226, z: 62 }, radius: 150, color: [1, .64, .36], intensity: .5, flicker: .3, castsShadow: false, lointaine: true },
     // la cloche qu'on sonne devant la porte : un bruit est une lampe, et l'ombre qu'il laisse au mur se voit (fonderie.ts, `luire`)
-    { id: 'seuil_e', pos: { x: 884, y: 230, z: 66 }, radius: 170, color: [1, .6, .34], intensity: .52, flicker: .3, castsShadow: false, lointaine: true },
+    { id: 'seuil_e', pos: { x: 858, y: 232, z: 66 }, radius: 205, color: [1, .62, .38], intensity: .62, flicker: .3, castsShadow: false, lointaine: true },
     { id: 'bruit', pos: { x: G.marche.place, y: 250, z: OREILLE }, radius: 210, color: [1, .84, .58], intensity: 0, flicker: .1, castsShadow: true },
     { id: 'four', pos: { x: G.four.gueule.x + 6, y: G.four.y1 + 40, z: 40 }, radius: 300, color: [1, .5, .18], intensity: 1.15, flicker: .45, castsShadow: true },
   ],
@@ -170,6 +170,8 @@ export const FONDERIE_SPRITES = {
   porte: { file: 'art/rooms/fonderie.porte', frames: 1, w: 430, h: 150, ax: 0, ay: 150 },
   /** la poche au bout de sa chaîne ; image i : écart de (i - 10) * `pas` px. Déplacer ses occulteurs avec elle (voir pocheOmbre). */
   poche: { file: 'art/rooms/fonderie.poche', frames: 21, pas: 1, w: 48, h: 200, ax: 24, ay: 200, at: { x: 482, y: 196 } },
+  /** le soufflet, de vidé à plein ; voir fonderie.souffle.ts */
+  soufflet: { file: 'art/rooms/fonderie.soufflet', frames: 8, w: 124, h: 80, ax: 18, ay: 77, at: { x: G.soufflet.x0, y: G.soufflet.y1 + 1 } },
   /** le marteau et la barre couchés sur l'enclume, tant que le forgeron est loin ; ancrés à ses pieds à lui */
   outils: { file: 'art/rooms/fonderie.outils', frames: 1, w: 90, h: 70, ax: 30, ay: 50, at: { x: G.forgeron.x, y: G.forgeron.y } },
 } as const;

@@ -119,7 +119,7 @@ function relief(p: Atelier) {
 /** Un ton et une normale pour chaque point du battant : x monde (porte fermée), z. Sert aussi aux images de l'ouverture. */
 export function battant(x: number, z: number): { m: Mat; t: number; nx: number; nz: number } {
   const P = G.porte, dx = x + .5 - P.cx, ax = Math.abs(dx), s = Math.sign(dx), r = Math.hypot(ax, z), th = Math.atan2(z, ax), rx = ax / (r || 1) * s, rz = z / (r || 1), tx = -rz * s, tz = ax / (r || 1);
-  const poli = smooth(62, 10, ax) * smooth(6, 20, z) * smooth(78, 40, z), haut = smooth(80, 160, z) * .1;
+  const poli = smooth(62, 10, ax) * smooth(6, 20, z) * smooth(78, 40, z), haut = smooth(80, 160, z) * .1, use = usure(x, z);
   if (z <= 2) return { m: M.nuit, t: .1, nx: 0, nz: 0 };
   if (ax < 1) return { m: M.nuit, t: .15, nx: 0, nz: 0 };
   if (ax < 7) { const clou = z % 11 === 5 && ax > 3 && ax < 5.5, k = ax < 2 || ax > 6; return { m: M.bronze, t: (k ? .28 : .5) + poli * .3 + (clou ? .3 : 0) + (noise(x * .3, z * .12, 6) - .5) * .16, nx: ax < 2 ? -.7 * s : ax > 6 ? .75 * s : clou ? (ax > 4 ? .5 : -.5) * s : 0, nz: 0 }; }
@@ -129,14 +129,17 @@ export function battant(x: number, z: number): { m: Mat; t: number; nx: number; 
   const L = 22, e = 9, jonc = 6, pas = e * 4 + jonc;
   if (r < L) { const k = Math.floor(th / Math.PI * 22), up = k & 1; return { m: M.bronze, t: (r < 10 ? .8 : up ? .66 : .42) + poli * .1, nx: r < 10 ? 0 : (up ? .5 : -.5) * tx, nz: r < 10 ? 0 : (up ? .5 : -.5) * tz }; }
   const q = r - L, g = Math.floor(q / pas), v = q - g * pas, c = L + g * pas;
-  if (v < jonc) { const n = v < 2 ? -.8 : v < 4 ? 0 : .8, N = Math.max(6, Math.round((c + 3) * Math.PI / 15)), f = Math.abs(((th / Math.PI * N) % 1) - .5) * (c + 3) * Math.PI / N, clou = v >= 1.6 && v < 4.4 && f < 1.5; return { m: M.bronze, t: .5 + n * (rz * .2 - rx * .16) + (clou ? .34 : 0) - haut + poli * .15, nx: rx * n, nz: rz * n }; }
+  if (v < jonc) { const n = v < 2 ? -.8 : v < 4 ? 0 : .8, N = Math.max(6, Math.round((c + 3) * Math.PI / 15)), f = Math.abs(((th / Math.PI * N) % 1) - .5) * (c + 3) * Math.PI / N, clou = v >= 1.6 && v < 4.4 && f < 1.5; return lisse(use * .85, { m: M.bronze, t: .5 + n * (rz * .2 - rx * .16) + (clou ? .34 : 0) - haut + poli * .15, nx: rx * n, nz: rz * n }, x, z); }
   let w = v - jonc, k = 0; const rang = (i: number) => { const m = c + jonc + (i + .5) * e, N = Math.round(m * Math.PI / 9.6); const a = th / Math.PI * N + (i & 1 ? .5 : 0), col = Math.floor(a); return { u: a - col - .5, col, N }; };
   while (k < 3 && w > (k + 1) * e - 4.6 * (2 * rang(k).u) ** 2) k++;
   const o = rang(k), u = o.u, tip = (k + 1) * e - 4.6 * (2 * u) ** 2 - w, id = hash(o.col + (s > 0 ? 500 : 0), g * 4 + k, 91), vert = hash(o.col + (s > 0 ? 500 : 0), g * 4 + k, 14);
-  if (id > .988 && r > 60) return { m: M.bois, t: .2 + noise(x * .8, z * .1, 4) * .2, nx: 0, nz: 0 }; // une écaille manque
+  if (id > .988 && r > 60 && !use) return { m: M.bois, t: .2 + noise(x * .8, z * .1, 4) * .2, nx: 0, nz: 0 }; // une écaille manque
   const nt = u * 1.5, nr = tip < 1.5 ? .55 : 0, nx = nt * tx + nr * rx, nz = nt * tz + nr * rz, clou = Math.abs(u) < .1 && tip > 4 && tip < 5.6;
-  return { m: vert > .86 ? M.vert : M.bronze, t: .3 + (id - .5) * .2 + (-nx * .5 + nz * .5) * .24 + (tip < 1.2 ? .22 : 0) + (tip > 6.5 ? -.12 : 0) + (clou ? .3 : 0) - haut + poli * .26, nx, nz };
+  return lisse(use, { m: vert > .86 && use < .3 ? M.vert : M.bronze, t: .3 + (id - .5) * .2 + (-nx * .5 + nz * .5) * .24 + (tip < 1.2 ? .22 : 0) + (tip > 6.5 ? -.12 : 0) + (clou ? .3 : 0) - haut + poli * .26, nx, nz }, x, z);
 }
+/** Autour de la planche aux encoches, le bronze est usé jusqu'à être lisse : tant de dos s'y sont tenus. C'est le seul calme de cette porte, et l'oeil y va. */
+const usure = (x: number, z: number) => smooth(1, .62, Math.hypot((x + .5 - 741) / 47, Math.max(0, z - 40) / 62) + (fbm(x * .06, z * .06, 33) - .5) * .22);
+const lisse = (k: number, q: { m: Mat; t: number; nx: number; nz: number }, x: number, z: number) => k <= 0 ? q : { m: q.m, t: q.t * (1 - k) + k * (.3 + (fbm(x * .05, z * .09, 12) - .5) * .16 + smooth(70, 10, z) * .06), nx: q.nx * (1 - k), nz: q.nz * (1 - k) };
 function porte(p: Atelier) {
   const P = G.porte;
   for (let z = 1; z <= W; z++) for (let x = P.x0; x < P.x1; x++) { const b = battant(x, z); p.pose(x, W, z, b.m, b.t, b.nx, b.nz); }
@@ -180,8 +183,8 @@ export function derriere(p: Atelier) {
     const k = clamp01(z / fuite), rail = Math.min(Math.abs(Math.abs(dx) - 15 * (1 - k)), 9), loin = Math.hypot(dx * 1.6, (z - fuite - 3) * 1.1);
     if (z < fuite) { const fer = rail < 1.3 - k * .6; p.pose(x, W - z, 0, fer ? M.fer : M.dalle, fer ? .72 - k * .4 : .3 - k * .3 + ((Math.floor(9 / (1.04 - k)) & 1) ? .05 : 0), 0, .9); continue; }
     const e = Math.max(Math.abs(dx) / d, (z - fuite) / 104), j = (2.2 / Math.max(.05, e)) % 1; let m: Mat = M.pierre, t = Math.max(.02, e * .42 - .06) * (j < .16 ? .3 : 1), nx = Math.abs(dx) / d > (z - fuite) / 104 ? -Math.sign(dx) * .6 : 0, nz = j < .16 ? -.5 : 0;
-    // très loin, une fente
-    if (Math.abs(dx) < 1 && z < fuite + 9) { m = { ...M.braise, emit: .7 }; t = .62; nx = nz = 0; } else if (loin < 9 && tram(x, z, (1 - loin / 9) * .7)) { m = { ...M.braise, emit: .3 }; t = .2; nx = nz = 0; }
+    // très loin, l'autre bout : une arche tiède et basse. Rien de net ni de vif, on la prenait pour un signe
+    if (loin < 11 && tram(x, z, (1 - loin / 11) * .8)) { m = { ...M.braise, emit: .16 }; t = .14 + (1 - loin / 11) * .1; nx = nz = 0; }
     p.pose(x, W - fuite, z - fuite, m, t, nx, nz);
   }
 }

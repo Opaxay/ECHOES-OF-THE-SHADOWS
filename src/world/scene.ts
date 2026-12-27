@@ -115,7 +115,7 @@ export function buildScene(w: GameWorld, a: number): Scene {
   for (const v of w.watchers) if (v.anim === 'slam' && v.animTime >= POSEE[0] && v.animTime < POSEE[1]) objects = objects.map(o => o.model === 'brasero' && Math.hypot(o.pos.x - v.pos.x - v.facing * BLOW.x, o.pos.y - v.pos.y - BLOW.y) < 5 ? { ...o, visible: false } : o);
 
   // ── ce qui cache sa propre ombre se laisse voir au travers, quand le lieu le demande ──
-  objects = objects.map(o => { const f = o.trame && o.visible && !under ? vox(o) : null; if (f) sprites.push({ frame: f, ...o.pos, corps: o.uid, alpha: 1 - .62 * o.trame! }); return f ? { ...o, visible: false } : o; });
+  objects = objects.map(o => { const f = (o.trame || o.image) && o.visible && !under ? o.image ?? vox(o) : null; if (f) sprites.push({ frame: f, ...o.pos, corps: o.uid, alpha: 1 - .62 * (o.trame || 0) }); return f ? { ...o, visible: false } : o; });
 
   // ── fantôme : l'objet là où on le poserait. Devant une lanterne posée, c'est sa seule ombre, et elle compte (Hand.held) ──
   const enRoute = passe.versMain(item), attend = passe.attend(item), nait = enRoute ? clamp((enRoute.t - enRoute.attend) / .1, 0, 1) : 1;
@@ -165,7 +165,7 @@ export function buildScene(w: GameWorld, a: number): Scene {
     for (const q of w.rondes) { const f = q.power > .02 ? clipFrame(c.hero, 'lantern_lit', null, w.time) : null; if (f) sprites.push({ frame: f, ...mix2(q.prevShown, q.shown, a), z: lerp(q.prevShown.z, q.shown.z, a) - 10, alpha: q.power * .9, tint: [.95, .9, .82], mute: true }); }
     for (const v of w.watchers) {
       const pos = mix2(w.watcherAI.prevOf(v), v.pos, a), o = w.watcherAI.look(v), wet = Math.round(o.sink / 2) * 2, efface = v.alpha === undefined || v.alpha >= 1 ? {} : { alpha: v.alpha };
-      for (const l of o.legs) { const f = clipFrame(c.veilleur, l.clip, l.cycle, 0), s = l.sole !== null && !wet ? c.veilleur.shade?.frames[l.sole] : null; if (s) sprites.push({ frame: s, ...l.at }); if (f) sprites.push({ frame: sunk(f, wet), ...l.at, z: l.z, flipX: l.flip, ...efface }); }
+      for (const l of o.legs) { const f = clipFrame(c.veilleur, l.clip, l.cycle, 0), s = l.sole !== null && !wet ? c.veilleur.shade?.frames[l.sole] : null; if (s && v.alpha !== 0) sprites.push({ frame: s, ...l.at, ...efface }); if (f) sprites.push({ frame: sunk(f, wet), ...l.at, z: l.z, flipX: l.flip, ...efface }); }
       const f = clipFrame(c.veilleur, grave(c.veilleur, o.clip, v.oiseau), o.cycle, o.time); if (f && v.alpha !== 0) sprites.push({ frame: sunk(f, wet), x: pos.x, y: pos.y, ...(o.flip ? { flipX: true } : {}), ...efface });
       const b = f && /^(slam|chute)_/.test(o.clip) ? cloche(sunk(f, wet)) : null; if (b) sprites.push({ frame: b, x: pos.x, y: pos.y, devant: pos.y + BLOW.y + AVALE });
     }

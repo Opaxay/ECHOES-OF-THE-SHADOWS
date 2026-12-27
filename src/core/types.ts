@@ -80,7 +80,7 @@ export type PropId = 'poupee' | 'panier' | 'patere' | 'tas_puits' | 'tas_puits_a
 /** 0 = debout, 1 = à l'envers, 2 = couché (haut du modèle vers +x local) */
 export type Flip = 0 | 1 | 2;
 /** Orientation : 16 pas de 22,5°, sens horaire vu de dessus. */
-export interface PlacedObject { uid: number; model: ItemId | PropId; pos: Vec3; yaw: number; flip: Flip; castsShadow: boolean; visible: boolean; /** 0..1 : il laisse voir au travers ce qu'il cache, son ombre par exemple. Pour l'image seulement ; on le prend et on le pose comme avant */ trame?: number; /** son ombre ne monte pas aux murs : quelqu'un y a pris sa place. Elle reste au sol et sur lui. Un nombre : elle y remonte, et n'en est qu'à cette hauteur, px ; pour le jeu elle n'y est pas encore (`remonter`, src/world/remonte.ts) */ auSol?: boolean | number }
+export interface PlacedObject { uid: number; model: ItemId | PropId; pos: Vec3; yaw: number; flip: Flip; castsShadow: boolean; visible: boolean; /** 0..1 : il laisse voir au travers ce qu'il cache, son ombre par exemple. Pour l'image seulement ; on le prend et on le pose comme avant */ trame?: number; /** son image du moment, quand il bouge sur place (une étoffe dans un souffle). Sa forme à l'ombre, elle, reste celle de son modèle */ image?: Frame; /** son ombre ne monte pas aux murs : quelqu'un y a pris sa place. Elle reste au sol et sur lui. Un nombre : elle y remonte, et n'en est qu'à cette hauteur, px ; pour le jeu elle n'y est pas encore (`remonter`, src/world/remonte.ts) */ auSol?: boolean | number }
 
 // ───────────────────────── LUMIÈRES ─────────────────────────
 export interface Light {
