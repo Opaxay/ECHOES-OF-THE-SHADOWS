@@ -183,8 +183,8 @@ export function derriere(p: Atelier) {
     const k = clamp01(z / fuite), rail = Math.min(Math.abs(Math.abs(dx) - 15 * (1 - k)), 9), loin = Math.hypot(dx * 1.6, (z - fuite - 3) * 1.1);
     if (z < fuite) { const fer = rail < 1.3 - k * .6; p.pose(x, W - z, 0, fer ? M.fer : M.dalle, fer ? .72 - k * .4 : .3 - k * .3 + ((Math.floor(9 / (1.04 - k)) & 1) ? .05 : 0), 0, .9); continue; }
     const e = Math.max(Math.abs(dx) / d, (z - fuite) / 104), j = (2.2 / Math.max(.05, e)) % 1; let m: Mat = M.pierre, t = Math.max(.02, e * .42 - .06) * (j < .16 ? .3 : 1), nx = Math.abs(dx) / d > (z - fuite) / 104 ? -Math.sign(dx) * .6 : 0, nz = j < .16 ? -.5 : 0;
-    // très loin, l'autre bout : une arche tiède et basse. Rien de net ni de vif, on la prenait pour un signe
-    if (loin < 11 && tram(x, z, (1 - loin / 11) * .8)) { m = { ...M.braise, emit: .16 }; t = .14 + (1 - loin / 11) * .1; nx = nz = 0; }
+    // très loin, l'autre bout : un peu de pierre pâle. Rien qui brille : une braise y gardait son rouge quand les couleurs s'en vont, et on la prenait pour un signe
+    if (loin < 12 && tram(x, z, (1 - loin / 12) * .9)) { t = .16 + (1 - loin / 12) * .3; nx = nz = 0; }
     p.pose(x, W - fuite, z - fuite, m, t, nx, nz);
   }
 }
