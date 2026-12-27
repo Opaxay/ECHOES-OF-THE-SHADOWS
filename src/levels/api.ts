@@ -59,7 +59,8 @@ export interface Lantern { lit: boolean; carried: boolean; pos: Vec3 /* si posé
 export interface Lamp { id: string; pos: Vec3; carried: boolean; lit: boolean; notch: 0 | 1 | 2; /** défaut : la portée de la lanterne dans ce lieu */ radius?: number; intensity?: number; color?: RGB }
 
 export interface Hotspot { id: string; x: number; y: number; r: number; enabled: boolean; /** icône de touche montrée la première fois */ hint?: boolean;
-  /** geste qui DURE : après onUse, il reste là, tourné vers le point, tant que la touche est gardée. Le nom du clip tenu, `kneel` par exemple ; voir `World.holding` et `Level.onRelease` */ hold?: string }
+  /** geste qui DURE : après onUse, il reste là, tourné vers le point, tant que la touche est gardée. Le nom du clip tenu, `kneel` par exemple ; voir `World.holding` et `Level.onRelease` */ hold?: string;
+  /** numéro de l'objet posé qu'on manie ici (un chariot, une machine) : on le montre du doigt sur n'importe quel point de son image, et c'est lui qui s'allume, pas une étincelle au-dessus du sol */ prop?: number }
 
 /** Une lampe portée par personne qui suit un chemin : vraie lumière, vraies ombres. Nom de sa lumière : `ronde:<id>`. */
 export interface RondeDef {

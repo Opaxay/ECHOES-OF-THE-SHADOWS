@@ -48,7 +48,7 @@ export const FONDERIE_GEO = {
    * Il attend au dernier : de là, son ombre de bruit déborde du mur et n'est plus que du noir. Il faut l'avancer pour qu'elle redevienne quelqu'un.
    */
   chariot: { x: CX, crans: [178, 202, 226, 248], depart: 3, demi: { x: 20, y: 11 } },
-  /** une marche basse au pied de la porte, creusée au milieu : la place de quelqu'un de petit. Ce qu'on y pose se lit au mur à la hauteur de la dernière encoche ; posé au sol, il manque six pixels et le son en mange trois autres. */
+  /** une marche basse au pied de la porte, creusée au milieu : la place de quelqu'un de petit. Ce qu'on y pose se lit au mur à la hauteur de la dernière encoche ; posé au sol, il manque six pixels et le son en mange trois autres. On y monte aussi soi-même (fonderie.ts, `monter`) : la main répond. */
   marche: { x0: 711, x1: 749, y0: 160, y1: 180, h: 6, place: 730 },
   /** l'enclume sur son billot ; le forgeron se tient à l'ouest, de profil (src/art/forge.ts) */
   enclume: { x: 208 + FORGE.enclume.x, y: 267 + FORGE.enclume.y, h: FORGE.enclume.h }, forgeron: { x: 208, y: 267 },
@@ -111,7 +111,7 @@ export const FONDERIE: RoomDef = {
     box(0, 0, G.west, G.h), box(G.east, 0, G.w, G.h), box(0, G.south, G.w, G.h),
     ...G.pilastres.map(x => box(x - G.pilastreHalf, G.wallY - 4, x + G.pilastreHalf, G.wallY + 7)),
     ...G.braises.map(b => ring(b.x, b.y, b.r, b.r * .62)),
-    box(G.marche.x0, G.marche.y0, G.marche.x1, G.marche.y1), box(G.enclume.x - 13, G.enclume.y - 7, G.enclume.x + 15, G.enclume.y + 7),
+    box(G.enclume.x - 13, G.enclume.y - 7, G.enclume.x + 15, G.enclume.y + 7),
     // le four est haut : l'obstacle monte derrière lui, sinon on y disparaîtrait tout entier
     [{ x: 66, y: 222 }, { x: 152, y: 222 }, { x: 163, y: 240 }, { x: 170, y: 275 }, { x: 174, y: G.four.y0 + 1 }, { x: 44, y: G.four.y0 + 1 }, { x: 48, y: 275 }, { x: 55, y: 240 }],
     box(G.four.x0, G.four.y0, G.four.x1, G.four.y1), box(G.four.gueule.x - 13, G.four.y1, G.four.gueule.x + 13, G.four.y1 + 18), box(G.soufflet.x0, G.soufflet.y0, G.soufflet.x1, G.soufflet.y1),

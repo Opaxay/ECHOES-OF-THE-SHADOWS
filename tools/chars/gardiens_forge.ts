@@ -77,10 +77,12 @@ const LEVER = keys<Outil>({ ...outil(T.ecoute + 8) }, [[0, {}], [2, { fx: -11, f
 const guette = (s: 1 | -1): Act['pose'] => { const c = guetteur(s); return t => { const i = t * (GU.n - 1); return tenir(c(i), LEVER(i)); }; };
 /** Il se redresse d'un coup, et la bande de son bras droit, lancée par-dessus le coude, s'y tenait toute raide un tiers de seconde : ici elle pèse comme une étoffe mouillée, et retombe avec lui. */
 class Mouillee extends VSim {
+  /** les bandes qui pèsent : celle du bras droit, puis celle du gauche */ protected n = 1;
   override step(p: VPose, yaw: number, dt: number, way?: number): VRig {
-    const r = super.step(p, yaw, dt, way), v = this.bands[0]!.v; for (let k = 0; k < v.length; k++) v[k] = v[k]! * (1 - 14 * dt) - (k % 3 === 2 ? 1400 * dt : 0); return r;
+    const r = super.step(p, yaw, dt, way); for (const { v } of this.bands.slice(0, this.n)) for (let k = 0; k < v.length; k++) v[k] = v[k]! * (1 - 14 * dt) - (k % 3 === 2 ? 1400 * dt : 0); return r;
   }
 }
+class Mouillees extends Mouillee { protected override n = 2; }
 const GUETTE_ACT = (s: 1 | -1): Act => ({ n: GU.n, fps: GU.fps, gust: 2.4, air: () => 8, sim: Mouillee, pose: guette(s), events: { [GU.haut]: 'guette' }, plus: (m, r, t) => { const o = LEVER(t * (GU.n - 1)); marteau(m, r, o.ma); pince(m, r, o); } });
 /** On l'a tiré de son ouvrage : la cloche déjà tournée vers nous, il couche le marteau et la pince sur l'enclume, et se redresse les mains vides. */
 const N_LAISSE = FORGE.laisse.n, LAISSE = (s: 1 | -1) => keys<VPose>({ ...guetteur(s)(GU.tient) }, [[0, {}], [2, { by: 72 * s, bp: -11 }], [7, { by: 26 * s, br: 0, bp: 20, lean: 27, hz: 31.6, up: 0, twist: 0 }], [9, { rc: .25, lc: .25 }], [N_LAISSE - 1, STAND]]), COUCHER = keys<Outil>({ ...LEVER(GU.tient) }, [[0, {}], [2, { fz: 81 }], [5, { fx: -10, fy: 12, fz: 54, ma: 60 }], [7, outil(T.ecoute + 8), 'in'], [N_LAISSE, {}]]);
@@ -115,6 +117,15 @@ const BAS = MAIN.bas, B = H - MAIN.manque, bas = main(BAS.n, P(HAUTE), [[BAS.pas
 // trop grand : elle bute bien avant l'encoche, saute en l'air, il se rejette en arrière ; et il repousse, la paume devant lui
 const TROP = MAIN.trop, trop = main(TROP.n, P(HAUTE), [[TROP.contact, { lean: 19, bp: 24 }, 'lin'], [TROP.contact + 2, { hz: 36, hy: -5, hpitch: -6, lean: -5, bp: -26, by: 20, br: 0, up: 3, lc: 0, lb: -34, side: -3 }, 'out'], [12, { bp: -22, lean: -3 }], [TROP.pousse, { hz: 33.4, hy: 1, hpitch: 3, lean: 20, bp: -4, by: 24, up: 1, lb: -58, side: 2 }, 'out'], [25, { lean: 21 }], [31, { bp: 6, lean: 13, lb: -10, up: 0 }], [TROP.n - 1, STAND]], DESSUS,
   [[TROP.contact, { z: H + 8 }, 'in'], [TROP.contact + 2, { x: MAIN.x - 14, z: H + 30 }, 'out'], [12, { x: MAIN.x - 15, z: H + 27 }], [TROP.pousse, { x: MAIN.x - 1, z: H - 3 }, 'out'], [25, {}], [TROP.n - 4, { ...REPOS }]]);
+/**
+ * Nous, sur la marche. Elle passe l'encoche sans rien trouver, et se pose plus bas, doucement, à plat ; elle reste. Puis elle descend à l'épaule et prend l'étoffe entre deux doigts, deux fois. Il écoute ce que sa main lui dit, la rouvre, et la remonte à l'encoche.
+ * Aucun recul, aucun geste contre nous : il s'est trompé de personne, c'est tout.
+ */
+const TET = MAIN.tete, tete = (z: number) => { const T: Main = { ...LA, x: MAIN.x + 3, y: TET.y, z }, E: Main = { x: MAIN.x - 5, y: TET.y + 3, z: 27, k: 1 }; return main(TET.n, P(HAUTE), [[TET.encoche, { ...VERS, lc: .2, lb: 8 }], [TET.contact, { hz: 31.6, hpitch: 6, lean: 26, bp: 33, by: 25, br: 8, lc: .2, lb: 14 }], [17, { bp: 35 }], [TET.etoffe, { hz: 30.4, lean: 29, bp: 38, by: 22, br: 4, lc: .55 }], [26, { lc: .85 }], [30, { by: 14, br: 12 }], [TET.lache - 2, {}], [TET.lache, { lc: .3, bp: 30, by: 4, br: 0 }], [TET.montre, { ...VERS, bp: 28, by: 2 }], [55, { by: 14 }], [57, {}], [TET.n - 1, STAND]], DESSUS,
+  [[TET.encoche, { z: H, y: MAIN.y + 2 }, 'lin'], [TET.contact, T, 'out'], [12, { z: z - .8 }], [16, {}], [TET.etoffe, E], [26, { x: E.x + 1.4, z: E.z + 1.5 }], [29, { x: E.x - 1, z: E.z - 1 }], [32, { x: E.x + 1.4, z: E.z + 1.5 }], [35, { x: E.x - .6, z: E.z }], [TET.lache, {}], [TET.lache + 3, { x: MAIN.x - 9, z: 38, y: -8 }], [TET.montre, { z: H, x: BOIS, y: MAIN.y }], [57, {}], FIN(TET.n)]); };
+/** Devant la grande cloche du chariot, qui ne passe pas la porte. Il lui met la main dessus comme à quelqu'un, avec respect ; elle descend sur la robe, cherche l'épaule, et s'enfonce : l'étoffe est vide. Il la retire d'un coup et se redresse. */
+const LEU = MAIN.leurre, leurre = main(LEU.n, STAND, [[8, { ...VERS, hz: 35.4, lean: 11, bp: 8, by: 24, lb: -20 }], [LEU.contact, { hz: 34.6, lean: 15, bp: 18, lb: -34, lc: .2 }], [18, { bp: 22 }], [LEU.robe, { hz: 31.6, lean: 26, bp: 34, by: 22, br: 6, lb: 0, lc: .3 }], [LEU.creux, { hz: 30, lean: 31, bp: 42, lc: .8 }], [33, { br: 14 }], [LEU.recule, { hz: 36, hy: -4.5, hpitch: -6, lean: -5, bp: -22, by: 22, br: 0, up: 3, lc: 0, lb: -20, side: -3, rx: STAND.rx, ry: STAND.ry, rz: STAND.rz }, 'out'], [44, { bp: -16, lean: -2 }], [LEU.n - 1, STAND]], { x: MAIN.x - 14, y: -2, z: 36, k: 0 },
+  [[2, {}], [8, { x: MAIN.x - 3, y: -LEU.y, z: LEU.haut + 11, k: 1 }], [LEU.contact, { z: LEU.haut }, 'io'], [18, {}], [21, { x: MAIN.x - 11, y: -LEU.y + 5, z: 42 }], [LEU.robe, { x: MAIN.x - 9, z: 23 }], [27, {}], [LEU.creux, { x: MAIN.x + 1, y: -LEU.y + 3, z: 19 }, 'in'], [31, { x: MAIN.x - 1 }], [33, { x: MAIN.x + 2, z: 21 }], [LEU.recule, { x: MAIN.x - 18, y: 0, z: 58 }, 'out'], [44, { z: 54 }], [LEU.n - 4, { x: MAIN.x - 14, y: -2, z: 36, k: 0 }]]);
 /** Il est là. La main ne tremble pas ; une seconde après, la cloche s'incline. */
 const TIENT: Partial<VPose> = { ...VERS, hz: 32.4, lean: 25, bp: 48, by: 9, br: 14, lc: .24, lb: 16 };
 const JUS = MAIN.juste, juste = main(JUS.n, P(HAUTE), [[JUS.contact, { ...VERS, lc: .22, lb: 16 }], [JUS.contact + 10, {}], [JUS.n - 5, TIENT], [JUS.n - 1, {}]], DESSUS, [[JUS.contact, { ...LA }, 'io'], [JUS.n - 1, {}]]);
@@ -122,9 +133,11 @@ const tient: Act['pose'] = (t, cap) => main(2, P({ ...TIENT, hz: TIENT.hz! + .3 
 const QUI = MAIN.quitte, quitte = main(QUI.n, P(TIENT), [[4, {}], [10, { ...HAUTE, bp: 26, br: 4 }], [QUI.n - 1, STAND]], LA, [[3, {}], [10, { z: H + 8, x: MAIN.x - 3 }], [12, {}], FIN(QUI.n)]);
 const VA_ACT: Act = { n: VA.n, fps: VA.fps, gust: 2.4, air: () => 9, events: Object.fromEntries(VA.crans.map(c => [c, 'cran'])), pose: va }, apres = (o: Pick<Act, 'n' | 'fps' | 'pose'> & Partial<Act>, de = VA_ACT): Act => ({ gust: 2.4, air: () => 9, apres: de, ...o });
 const JUSTE_ACT = apres({ n: JUS.n, fps: JUS.fps, events: { [JUS.contact]: 'touche' }, pose: juste });
+const TETE_ACT = (z: number) => apres({ n: TET.n, fps: TET.fps, events: { [TET.contact]: 'touche', [TET.etoffe]: 'etoffe', [TET.lache]: 'lache' }, pose: tete(z) });
 const ACTS: Record<string, Act> = {
   forge: FORGERON_ACT, forge_guette: GUETTE_ACT(1), forge_guette_s: GUETTE_ACT(-1), forge_laisse: LAISSE_ACT(1), forge_laisse_s: LAISSE_ACT(-1), main_va: VA_ACT, main_juste: JUSTE_ACT,
   main_cherche: apres({ n: CHE.n, fps: CHE.fps, events: { [CHE.contact]: 'cran' }, pose: cherche }), main_bas: apres({ n: BAS.n, fps: BAS.fps, events: { [BAS.passe]: 'cran', [BAS.contact]: 'touche' }, pose: bas }), main_trop: apres({ n: TROP.n, fps: TROP.fps, events: { [TROP.contact]: 'touche', [TROP.pousse]: 'pousse' }, pose: trop }),
+  main_leurre: { n: LEU.n, fps: LEU.fps, gust: 2.4, air: () => 9, sim: Mouillees, events: { [LEU.contact]: 'touche', [LEU.creux]: 'creux', [LEU.recule]: 'recule' }, pose: leurre }, main_tete: TETE_ACT(TET.haut.capuche), main_tete_c: TETE_ACT(TET.haut.cloche),
   main_tient: { n: MAIN.tient.n, fps: MAIN.tient.fps, loop: true, gust: 2.4, pose: tient }, main_quitte: apres({ n: QUI.n, fps: QUI.fps, pose: quitte }, JUSTE_ACT),
 };
 export const forgeJobs = (): Jobs => Object.fromEntries(Object.entries(ACTS).map(([n, a]) => [`${n}_e`, () => bake(a, CAP)]));

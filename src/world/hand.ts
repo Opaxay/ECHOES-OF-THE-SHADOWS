@@ -234,7 +234,10 @@ export class Hand {
       const g = view && this.over(o, view) ? -100 - o.pos.y - o.pos.z * .1 : gap(o.pos.x - s.r - 2, o.pos.x + s.r + 2, o.pos.y - o.pos.z - s.height - 2, o.pos.y - o.pos.z + s.r * .7 + 2);
       out.push({ t: { kind: 'object', uid: o.uid }, at: o.pos, lack: d - REACH - s.r, gap: g, face: d < 36 + s.r ? 40 + front(o.pos) - (o.uid === this.last ? 14 : 0) : Infinity });
     }
-    for (const h of w.hotspots) if (h.enabled) out.push({ t: { kind: 'hotspot', id: h.id }, at: h, lack: dist(p.pos, h) - Math.max(MIN_R, h.r), gap: gap(h.x - 9, h.x + 9, h.y - p.z - 42, h.y - p.z + 6) - 2, face: 34 + front(h) }); // jusqu'à l'étincelle qui le signale
+    for (const h of w.hotspots) if (h.enabled) {
+      const o = h.prop === undefined ? null : w.object(h.prop), s = o && shapeOf(w.models, o.model, o.flip);
+      out.push({ t: { kind: 'hotspot', id: h.id }, at: h, lack: dist(p.pos, h) - Math.max(MIN_R, h.r), gap: o && s ? (view && this.over(o, view) ? -100 : gap(o.pos.x - s.r, o.pos.x + s.r, o.pos.y - o.pos.z - s.height, o.pos.y - o.pos.z + s.r * .7)) : gap(h.x - 9, h.x + 9, h.y - p.z - 42, h.y - p.z + 6) - 2, face: 34 + front(h) }); // jusqu'à l'étincelle qui le signale
+    }
     for (const { prop, state: l } of w.lampes.all) {
       if (l.carried || Math.abs(l.pos.z - p.z) >= 40) continue; const h = NOTCH[l.notch];
       out.push({ t: { kind: 'lamp', id: l.id }, at: l.pos, lack: dist(l.pos, p.pos) - LANTERN.takeReach + 1e-6, gap: prop && view && this.over(prop, view) ? -100 - l.pos.y - l.pos.z * .1 : gap(l.pos.x - 7, l.pos.x + 7, l.pos.y - l.pos.z - h - 8, l.pos.y - l.pos.z + 5), face: 40 + front(l.pos) });
