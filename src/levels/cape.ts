@@ -15,6 +15,7 @@ const loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export class Cape {
   private sur: Watcher | null = null; /** ceux qui se tiennent devant nous, la main tendue : le chemin qu'ils auraient encore, px, et leur allure */ private retenus = new Map<Watcher, { reste: number; allure: number }>();
+  /** là où chacun a déjà touché, et n'a trouvé personne : sa ronde n'y revient pas ; un bruit, si */ private vus = new Map<Watcher, Vec2>();
   /** `pris` : sa main s'est refermée. `rentre` : il n'a rien trouvé. */
   constructor(private w: World, private o: { pris(v: Watcher): void; rentre(v: Watcher): void }) {}
   /** Voilé, sans un geste : pour eux, personne. */
@@ -26,8 +27,9 @@ export class Cape {
   /** À chaque pas du lieu, avec ceux qui sont debout. Celui qui cherche vient voir ; celui dont la ronde passe sur nous s'arrête aussi. Un seul se penche, les autres le laissent faire et rentrent. */
   update(geants: readonly Watcher[]) {
     this.retenir(geants);
+    const la = this.tient ? { ...this.w.player.pos } : null; for (const v of geants) v.evite = la;
     if (!this.tient || this.w.inEcho) return;
-    for (const v of geants) { const d = loin(v.pos, this.w.player.pos); if (d > CAPE.pres || (v.state !== 'cherche' && v.state !== 'ronde') || !atteint(this.w, v)) continue; if (this.sur) v.state = 'retour'; else { this.sur = v; this.w.run(this.pencher(v)); } }
+    for (const v of geants) { const d = loin(v.pos, this.w.player.pos); if (d > CAPE.pres || (v.state !== 'cherche' && v.state !== 'ronde') || !atteint(this.w, v)) continue; const vu = v.state === 'ronde' && this.vus.get(v); if (vu && loin(vu, this.w.player.pos) < CAPE.bouge) continue; if (this.sur) v.state = 'retour'; else { this.sur = v; this.w.run(this.pencher(v)); } }
   }
   /**
    * Sans un geste mais à découvert, là où il a entendu : il allait nous marcher dessus. Il s'arrête à longueur de bras, et ne nous prend qu'à l'instant où il nous aurait touchés :
@@ -43,7 +45,7 @@ export class Cape {
   }
   private *pencher(v: Watcher): Script {
     const trouve = yield* this.examiner(v); if (v.state !== 'script') return; // une autre scène l'a repris
-    if (trouve) { v.state = 'cherche'; this.o.pris(v); } else this.o.rentre(v);
+    if (trouve) { v.state = 'cherche'; this.o.pris(v); } else { this.vus.set(v, { ...this.w.player.pos }); this.o.rentre(v); }
   }
   /** Il se penche sur nous et touche. Rend `true` si l'on a bougé avant qu'il retire sa main. */
   *examiner(v: Watcher): Generator<number | (() => boolean), boolean, void> {

@@ -15,7 +15,7 @@ import { note } from './oiseau';
 import { SPEED } from './player';
 import type { GameWorld } from './index';
 
-const K = { listenNoise: .85, listenLight: .6, search: 3.4, las: .3, walk: 1, seek: 1.6, grope: .8, near: 54, alert: .5, turn: 1.25, look: .5, wake: 3.3, slamAt: .5, bowAt: 1.6, done: 4.2, touch: 26, bump: 8, wade: .62, body: 11 };
+const K = { listenNoise: .85, listenLight: .6, search: 3.4, las: .3, walk: 1, seek: 1.6, grope: .8, near: 54, alert: .5, turn: 1.25, look: .5, wake: 3.3, slamAt: .5, bowAt: 1.6, done: 4.2, touch: 26, /** le tour qu'il fait de qui se cache, px : large, serré, puis aucun */ tour: [30, 20, 0], bump: 8, wade: .62, body: 11 };
 /** Où la cloche touche le sol quand il frappe, depuis ses pieds, tourné vers l'est (point `bell` de l'image d'impact). */
 export const BLOW: Vec2 = { x: 28, y: 9 };
 /** Ce qu'un dormeur debout peut faire sans s'éveiller, quand le niveau le lui demande ; et le temps qu'il met à s'éveiller pour de bon, s. */
@@ -32,7 +32,7 @@ interface Brain {
   aim: { kind: 'noise' | 'light'; at: Vec2; id: string } | null; searching: boolean; /** cap autour duquel il tâtonne */ sweep: number;
   waking: boolean; route: Vec2[]; to: Vec2 | null; repath: number; prev: Vec2; struck: boolean; body: Body;
   /** ce qu'il fixe en marchant, au lieu de regarder devant lui */ gaze: number | null;
-  /** il s'en retourne : il se tourne d'abord, sur place, vers son chemin */ demi: boolean;
+  /** il s'en retourne : il se tourne d'abord, sur place, vers son chemin */ demi: boolean; /** le côté par où il fait le tour de qui se cache : -1, 1, 0 */ cote: number; /** combien de fois la place a manqué */ serre: number;
   /** il a entendu courir : il court aussi, tant que les pas de course continuent */ rush: boolean;
 }
 
@@ -48,7 +48,7 @@ export class Watchers {
 
   private brain(v: Watcher): Brain {
     let b = this.brains.get(v);
-    if (!b) { let i = 0; v.path.forEach((q, k) => { if (dist(q, v.pos) < dist(v.path[i]!, v.pos)) i = k; }); b = { state: v.state, t: 0, idx: i, pause: 0, attention: 0, speed: 0, aim: null, searching: false, sweep: 0, waking: false, route: [], to: null, repath: 0, prev: { ...v.pos }, struck: false, body: new Body(v), gaze: null, rush: false, demi: false }; this.brains.set(v, b); }
+    if (!b) { let i = 0; v.path.forEach((q, k) => { if (dist(q, v.pos) < dist(v.path[i]!, v.pos)) i = k; }); b = { state: v.state, t: 0, idx: i, pause: 0, attention: 0, speed: 0, aim: null, searching: false, sweep: 0, waking: false, route: [], to: null, repath: 0, prev: { ...v.pos }, struck: false, body: new Body(v), gaze: null, rush: false, demi: false, cote: 0, serre: 0 }; this.brains.set(v, b); }
     if (b.state !== v.state) { b.state = v.state; b.t = 0; b.searching = false; b.struck = false; b.route = []; b.to = null; b.waking = false; b.demi = v.state === 'retour'; } // le niveau a repris la main
     return b;
   }
@@ -102,7 +102,7 @@ export class Watchers {
   private think(v: Watcher, b: Brain, dt: number) {
     const w = this.w, heat = v.state === 'dort' ? null : this.sense(v), noise = this.hears(v, v.state === 'dort' ? .5 : 1), hero = w.player.pos, dh = dist(v.pos, hero);
     v.target = b.aim?.at ?? null; if (noise) b.rush = w.hero.running && dist(noise, hero) < 12;
-    if (v.state !== 'dort' && v.state !== 'eteint' && this.touches(v, dh)) { w.snuff(v); return; }
+    if (v.state !== 'dort' && v.state !== 'eteint' && !v.evite && this.touches(v, dh)) { w.snuff(v); return; }
     const listen = (kind: 'noise' | 'light', at: Vec2, id: string) => { b.aim = { kind, at: { ...at }, id }; this.set(v, b, 'ecoute'); this.face(v, b, at, K.look); if (this.cri <= 0) { this.cri = 1.4; w.sfx('watcher_alert', v.pos, { gain: kind === 'noise' ? .55 : .7 }); } };
 
     switch (v.state) {
@@ -214,9 +214,19 @@ export class Watchers {
     // il tombe sur sa jambe, puis se hisse : la vitesse suit le pas, sa moyenne ne change pas
     let left = b.speed * dt / linger(GAITS[v.anim as keyof typeof GAITS], b.body.phase);
     while (left > 0 && b.route.length) { const q = b.route[0]!, d = dist(v.pos, q); if (d <= left) { v.pos = { ...q }; b.route.shift(); left -= d; } else { v.pos = { x: v.pos.x + ((q.x - v.pos.x) / d) * left, y: v.pos.y + ((q.y - v.pos.y) / d) * left }; left = 0; } }
+    if (v.evite && (v.state === 'retour' || v.state === 'ronde')) this.tour(v, b, v.evite); else b.cote = b.serre = 0;
     if (b.route.length) return false;
     if (dist(b.to, to) > 10) { b.repath = 0; return false; }  // le but a bougé entre-temps
     return true;                                              // l'arrivée peut être dans un mur : au plus près suffit
+  }
+  /** Sous la cape, il ne nous a pas trouvés et reprend sa route : si elle passe sur nous, il fait le tour, du côté où il est déjà. Pas la place ? Par l'autre côté ; puis en serrant ; et sinon il passe quand même : jamais il ne reste à marcher sur place. */
+  private tour(v: Watcher, b: Brain, h: Vec2) {
+    const d = dist(v.pos, h); if (d > K.tour[0] + 6) { b.cote = b.serre = 0; return; } const R = K.tour[b.serre >> 1]; if (!R) return;
+    while (b.route.length > 1 && dist(b.route[0]!, h) < R) b.route.shift(); const q = b.route[0]; if (!q || d >= R) return;
+    if (dist(q, h) < R) { b.route = []; return; } // son but est sous nous : au plus près suffit
+    const a = Math.atan2(b.prev.y - h.y, b.prev.x - h.x), pas = dist(v.pos, b.prev); b.cote ||= swing(a, Math.atan2(q.y - h.y, q.x - h.x)) < 0 ? -1 : 1;
+    const n = a + (b.cote * pas) / R, at = { x: h.x + Math.cos(n) * R, y: h.y + Math.sin(n) * R }, e = dist(at, b.prev), la = e > pas ? { x: b.prev.x + ((at.x - b.prev.x) / e) * pas, y: b.prev.y + ((at.y - b.prev.y) / e) * pas } : at;
+    if (this.libre(la)) v.pos = la; else { v.pos = { ...b.prev }; b.cote = -b.cote; b.serre++; }
   }
   /** Sa course vaut celle du héros : fuir en courant garde l'écart, sans jamais le creuser. */
   private gallop(v: Watcher) { return SPEED.run / Math.max(1, v.speed); }

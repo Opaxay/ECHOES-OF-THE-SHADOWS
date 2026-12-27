@@ -99,6 +99,8 @@ export interface Watcher {
   corps?: number;
   /** après le coup, il revient sur celui qu'il a pris (src/world/veille.ts) */
   veille?: boolean;
+  /** nous, immobiles sous la cape : pour lui il n'y a personne, il fait le tour au lieu de buter contre nous (src/levels/cape.ts) */
+  evite?: Vec2 | null;
   /** tout à ce qu'il fait : il ne nous voit pas, et rien ne se tend autour de lui */
   occupe?: boolean;
   /** celui à l'oiseau gravé : mêmes gestes, sa cloche, et une seconde petite note à chaque coup (src/world/oiseau.ts) */
