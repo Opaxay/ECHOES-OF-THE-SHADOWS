@@ -10,7 +10,7 @@ import { play } from './world.kit';
 
 const rien = () => {}, r = { feux: rien, musique: rien, silence: rien, couche: rien };
 /** le souvenir, et ce qu'il dure en secondes */
-const LISTE: [() => EchoScene, number, number][] = [[() => voeu(() => 90, rien), 40, 51], [() => veillee(r), 45, 60], [() => encoche(r), 8, 15], [() => refus(r), 25, 40]];
+const LISTE: [() => EchoScene, number, number][] = [[() => voeu(() => 90, rien), 40, 51], [() => veillee(r), 25, 30], [() => encoche(r), 8, 15], [() => refus(r), 25, 40]];
 /** les pieds dans la liste des articulations ; `NEZ` change de bord quand une tête passe de face */
 const PIEDS = [10, 12], NEZ = 4;
 

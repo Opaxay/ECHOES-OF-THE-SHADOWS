@@ -164,6 +164,12 @@ describe('la fonderie', { timeout: 120_000 }, () => {
     const b = start('start', { flags: { echo_encoche: 1 } }); b.r.walkTo(250, 210); b.r.ring(); expect(b.r.until(() => b.w.inEcho, 2)).toBe(true); b.r.wait(12); b.r.tap('cancel'); b.r.wait(2); expect(b.w.inEcho).toBe(false); expect(b.r.until(() => b.w.lights.every((l, i) => l.intensity === feux[i]), 9)).toBe(true); expect(b.w.player.frozen).toBe(false);
   });
 
+  it('à chaque souffle le four éclaire plus loin et la robe bouge ; prise ou portée ailleurs, elle est comme avant', () => {
+    const { w, r, obj } = start('start', { bag: [] }), four = w.lights.find(l => l.id === 'four')!, robe = () => obj('habit')!; let clair = 0, sombre = 9, bouge = 0, calme = 0;
+    r.until(() => { clair = Math.max(clair, four.intensity); sombre = Math.min(sombre, four.intensity); if (robe().image) bouge++; else calme++; return false; }, 9.2); expect(clair / sombre).toBeGreaterThan(1.25); expect(bouge / 60).toBeGreaterThan(1.5); expect(calme / 60).toBeGreaterThan(3);
+    robe().pos.x = 400; bouge = 0; r.wait(2); r.until(() => { if (robe().image) bouge++; return false; }, 5); expect(bouge).toBe(0);
+  });
+
   it('le souvenir de la porte ne se joue qu\'une fois, au premier coup ; puis le vrai géant refait le geste', () => {
     const { w, r, sonner, reponse, o } = start('porte', { flags: {} }); sonner(M.place, 250); expect(r.until(() => w.inEcho, 2)).toBe(true); expect(r.until(() => !w.inEcho, 20)).toBe(true); expect(w.flags.echo_encoche).toBe(1); expect(reponse()).toBe('cherche'); expect(r.until(() => dort(o) && o.anim === 'dort_debout', 20)).toBe(true);
     r.ring(); r.wait(1.5); expect(w.inEcho).toBe(false); expect(reponse()).toBe('cherche');
