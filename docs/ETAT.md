@@ -43,7 +43,8 @@ Ordre des lieux : I puits, lavoir, seuil, dehors · II toits, cour, arche · III
 - Ne jamais lui dévoiler la fin, les solutions ni le sens caché.
 
 ## En cours
-Une branche locale par équipe : lancement, passages, episode1, peur, monstre, punition, dortoir, lampes, gestes, ombres. Fusion ensuite, tout recuire, essais complets, puis nouveau .exe.
+Version 1.1.0 (27/12/2026) : toutes les équipes sont réunies, le chapitre III est refait. Programme Windows : fabrication GitHub 52031798219. Tous les essais passent ; les sept chapitres se finissent par un robot.
+Reste : un joueur neuf sur tout le chapitre III (l'issue principale de la forge se trouve-t-elle seule ?), l'étape « détails » de la forge, le chapitre IV plus lisible (avec l'accord du créateur), son avis sur les noms des chapitres et sur les sons, la souris au premier menu à confirmer sur son PC, puis les vidéos Instagram.
 
 ## Fait depuis la version 1.0.0
 Voir `docs/CHANGEMENTS.md`.
