@@ -4,7 +4,7 @@
  */
 import type { DrawSprite, Frame, Light, MusicId, Puppet, RGB, SfxId, Silence } from '../core/types';
 import { attache, CONTACT, flamme, PUPPET_ANIMS } from '../puppets/index';
-import type { EchoScene, PlumeAt, Script, World } from './api';
+import type { EchoScene, GravureAt, Script, World } from './api';
 import { Balle, LACHER, SUR_BOIS } from './balle';
 import { jusqua } from './puits.echos';
 import { image, LAMPE_OMBRE, PORTE_X, souvenir, TABLE_OMBRE } from './seuil.dessins';
@@ -49,15 +49,15 @@ const PLANCHE = image(3, PLAN.porte.z1 - 2, (x, z) => [13, 14, 55, 56].includes(
 /** Un bol qui se renverse vers la droite, par huitièmes de tour : 0 droit, 8 à l'envers. Son milieu est en (6, 5). */
 const BOLS = Array.from({ length: 9 }, (_, i) => { const a = i * Math.PI / 8, c = Math.cos(a), s = Math.sin(a); return souvenir(11, 11, (x, z) => { const u = (x - 5) * c - (z - 5) * s, v = (x - 5) * s + (z - 5) * c; return v > -1.6 && v < 1.6 && Math.abs(u) < (v > -.6 ? 4.6 : 2.6); }); });
 
-/** Où le corbeau a laissé ses plumes, au-dessus de chaque chose dont ce mur se souvient. */
-const PLUMES: Record<string, PlumeAt> = { E1: { x: 436, y: MUR, z: 74 }, E2: { x: 84, y: MUR, z: 62 }, E3: { x: 582, y: MUR, z: 66 }, E4: { x: 676, y: MUR, z: 66 } };
+/** Où le mur est gravé, près de chaque chose dont il se souvient. */
+const GRAVURES: Record<string, GravureAt> = { E1: { x: 364, y: MUR, z: 62 }, E2: { x: 219, y: MUR, z: 64 }, E3: { x: 433, y: MUR, z: 72 }, E4: { x: 676, y: MUR, z: 66 } };
 
 export function echos(r: Regie): EchoScene[] {
   /** Montre la scène sans jamais perdre le héros de vue. */
   const cadrer = (w: World, x: number) => { const p = w.player.pos; w.camera.focus = { x: Math.max(p.x - 185, Math.min(p.x + 185, x)), y: Math.min(196, p.y - 24) }; };
   /** Tout ce qu'une scène emprunte au lieu lui est rendu, même si elle est coupée. */
   const scene = (id: string, r0: number, sketches: string[], x: number, jeu: (o: Outils) => Script): EchoScene => ({
-    id, at: S[id]!, r: r0, sketches, plume: PLUMES[id]!,
+    id, at: S[id]!, r: r0, sketches, gravure: GRAVURES[id]!,
     *play(w) {
       const prets: DrawSprite[] = [], lampes: Light[] = []; let fini = false; r.musique('echo', 1.2); r.presente(.35); cadrer(w, x);
       try {
@@ -76,7 +76,7 @@ export function echos(r: Regie): EchoScene[] {
 
   // ───── la table : trois couverts, deux places prises ─────
   // tout se joue juste à droite de la niche : à genoux, elle y laissait la moitié de son visage
-  const table = scene('E1', 84, ['table_trois', 'mains_noires'], 407, function* (o) {
+  const table = scene('E1', 108, ['table_trois', 'mains_noires'], 407, function* (o) {
     const { w, son, dessin, lumiere, paraitre, partir } = o, m = w.puppet('echo_mere', { kind: 'mere', x: 445, screenId: 'mur', anim: 'leve_lampe_deux', facing: 1, alpha: 0, fin: true }), e = w.puppet('echo_enfant', { kind: 'enfant', x: 406, screenId: 'mur', anim: 'rit', facing: -1, alpha: 0, fin: true });
     const t = dessin(TABLE_OMBRE, 372), bol = dessin(BOLS[0]!, 395), pose = (x: number, z: number, n: number) => { bol.x = Math.round(x); bol.z = Math.round(z) - 5; bol.frame = BOLS[Math.max(0, Math.min(8, Math.round(n)))]!; }; pose(395, 24, 0);
     // sa lampe éclaire la scène : quand elle s'écarte, la lumière s'en va avec elle

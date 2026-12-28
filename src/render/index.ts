@@ -30,7 +30,7 @@ const MAX_LIGHTS = 6, MAX_OBJ = 16, MAX_OCC = 32, MAX_CLOTH = 8, MAX_SCREEN = 16
 const LIT: Partial<Record<VoxelModel['id'], VoxelModel>> = { brasero: braseroAllume(), bougie: bougieAllumee(), lampe_fenetre: lampeAllumee(), lampe_rampe: rampe(0, true), lampe_rampe_mi: rampe(1, true), lampe_rampe_haut: rampe(2, true) };
 /** Ce que le son en dit : le métal répond longtemps et serré, l'étoffe presque pas, le reste entre les deux. */
 const METAL = new Set<string>(['cage', 'poisson_tole', 'seau', 'chandelier', 'brasero', 'lampe_fenetre', 'patere', 'cloche_petite', 'lampe_rampe', 'lampe_rampe_mi', 'lampe_rampe_haut', 'chariot', 'tas_lampiste']), SOFT = new Set<string>(['manteau', 'grand_manteau', 'manteau_linge', 'drap', 'chapeau', 'poupee', 'cerfvolant', 'habit', 'chale', 'cape_theatre', 'grand_cerfvolant']);
-const KIND_DECOR = 1, KIND_CLOTH = 2, KIND_SPRITE = 3, KIND_VOXEL = 4, /** drap mobile : au soleil partout */ LOOSE = 2, /** corps que le son ne dessine pas */ MUTE = 1, SPRITE_STRIDE = 16, PART_STRIDE = 9;
+const KIND_DECOR = 1, KIND_CLOTH = 2, KIND_SPRITE = 3, KIND_VOXEL = 4, /** drap mobile : au soleil partout */ LOOSE = 2, /** corps que le son ne dessine pas */ MUTE = 1, /** trait creusé dans le décor */ CREUX = 3, SPRITE_STRIDE = 16, PART_STRIDE = 9;
 
 /** Masque du soleil réduit par carreaux de 8 px : dit si une flamme se trouve en plein jour. */
 interface DayMap { w: number; h: number; r: Float32Array; g: Float32Array }
@@ -266,7 +266,8 @@ class GameRenderer implements Renderer {
     if (!this.packSprites(gpu, s)) this.packSprites(gpu, s); // l'atlas a débordé et s'est vidé : un second essai suffit
     if (this.nInst) {
       gl.bindVertexArray(gpu.vaoSprite); gl.bindBuffer(gl.ARRAY_BUFFER, gpu.bufSprite); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.inst, 0, this.nInst * SPRITE_STRIDE);
-      gpu.pSprite.use().i2('u_cam', this.camX, this.camY).f2('u_pied', s.heroShadow.pos.x, s.heroShadow.pos.y).tex('u_alb', 0, gpu.atlas.tex[0]!).tex('u_geo', 1, gpu.atlas.tex[1]!).tex('u_mat', 2, gpu.atlas.tex[2]!);
+      gpu.pSprite.use().i2('u_cam', this.camX, this.camY).f2('u_pied', s.heroShadow.pos.x, s.heroShadow.pos.y).tex('u_alb', 0, gpu.atlas.tex[0]!).tex('u_geo', 1, gpu.atlas.tex[1]!).tex('u_mat', 2, gpu.atlas.tex[2]!)
+        .tex('u_murA', 3, room?.albedo ?? null).tex('u_murG', 4, room?.geo ?? null).tex('u_murM', 5, room?.mat ?? null);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.nInst);
       this.drawThrough(gpu, s);
     }
@@ -289,7 +290,7 @@ class GameRenderer implements Renderer {
     }
     for (const d of s.sprites) {
       const i = d.corps === undefined ? 0 : s.objects.findIndex(o => o.uid === d.corps) + 1; // le corps d'un objet montré ailleurs : sans son rang, il recevrait sa propre ombre
-      if (d.loin !== undefined ? !gpu.atlas.get(d.frame) : !this.push(gpu, d.frame, d.x, d.y, d.z ?? 0, d.cloth ? KIND_CLOTH : i ? KIND_VOXEL : d.mur ? KIND_DECOR : KIND_SPRITE, d.cloth ? LOOSE : d.mute ? MUTE : i, d)) return false;
+      if (d.loin !== undefined ? !gpu.atlas.get(d.frame) : !this.push(gpu, d.frame, d.x, d.y, d.z ?? 0, d.cloth ? KIND_CLOTH : i ? KIND_VOXEL : d.mur ? KIND_DECOR : KIND_SPRITE, d.cloth ? LOOSE : d.mute ? MUTE : d.creux ? CREUX : i, d)) return false;
     }
     return true;
   }

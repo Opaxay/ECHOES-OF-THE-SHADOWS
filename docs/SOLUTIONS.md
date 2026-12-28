@@ -157,7 +157,7 @@ Ici la lampe est un bruit : la place qui compte est celle du **héros quand il s
 - Personne n'est jamais puni devant la porte pour avoir sonné, même à leurs pieds. Y courir à moins de 23 px d'eux les réveille.
 - Un coup de cloche pendant le geste compte : il recommence avec ce que ce coup-là a dessiné. Si l'on n'y touche pas, il refait son geste tout seul (16 s, puis toutes les 34 s).
 - **Le premier coup sonné devant la porte ne l'ouvre jamais**, même si tout est en place : il montre le souvenir, puis la main dans le vide. C'est le coup suivant qui compte. Rien ne s'ouvre pendant un souvenir.
-- Le souvenir de la porte (780, 200, rayon 206 ; sa plume est sur la planche, au-dessus de la dernière encoche) ne se joue qu'une fois ; ensuite c'est le vrai géant qui répond.
+- Le souvenir de la porte (780, 200, rayon 226 ; sa gravure est sur le pilastre à gauche de la porte, x 560) ne se joue qu'une fois ; ensuite c'est le vrai géant qui répond.
 - La porte ouverte, ce qui est posé reste là et ne se ramasse plus ; ce qu'on porte reste dans le sac. En sortant, les deux géants s'inclinent de part et d'autre.
 
 **3. L'autre issue** (`fonderie = -1`, grâce -.3) : **l'Ancien** (`ancien`), ombre de 100 px au moins, à 24 px au plus de sa place, sonné derrière le `chariot`, à 50 px au plus de l'axe, collé à lui ou plus loin, c'est pareil : à moins de 35, 37 ou 42 px selon le cran, le coup est lu comme donné de là. Crans y 178, 202, 226 : oui ; cran 248, celui du départ : jamais. Toute la forge s'incline, ils ouvrent. L'un reste incliné ; l'autre va au chariot, pose la main sur la cloche, cherche l'épaule, ne trouve qu'une robe vide et recule : c'est là qu'ils comprennent, se tournent vers nous 1,2 s, puis viennent où l'on a sonné. Rien ne nous retient pendant ces 8 s ; si l'on est déjà au seuil, on se retourne et on les voit comprendre avant de sortir. S'écarter, et passer par le sud à pas de loup quand les deux sont à plus de 120 px de l'axe.
@@ -183,7 +183,7 @@ On cherche à l'oreille, entre des rondes ; puis une seule silhouette, et une se
 - **Première issue** (`souffrant = -1`, grâce -.3) : l'échelle reconnue 1,2 s, puis monter jusqu'en haut. Reprendre la lanterne en chemin fait redescendre. La petite cloche reste dans la loge.
 - **Seconde issue** (`souffrant = 1`, grâce +.3) : manteau devant la veilleuse, à 34 px au plus (rien au-delà de 74), notre flamme cachée ou restée dehors, 30 s ; 24 s après un premier essai rompu. Lâcher trop tôt : il sursaute, on recommence.
 - **Ensuite** : à la niche du milieu (x 322, 24 px de côté), la touche pose notre lampe, un second appui la couvre de la petite cloche. Puis suivre celui qui se lève jusqu'à la baie de l'est : il ne la force que si l'on est à moins de 230 px. Passer entre les barreaux.
-- **Le souvenir** (`refus`, `lampes.echos.ts`) : sonner dans la loge, à moins de 60 px de la chaise (898,236). Plume au mur, x 917. Facultatif.
+- **Le souvenir** (`refus`, `lampes.echos.ts`) : sonner dans la loge, à moins de 60 px de la chaise (898,236). Gravure au mur, x 917. Facultatif.
 - **La ruelle** : on arrive sans rien. La lampe puis la petite cloche nous sont rendues ; la lampe se reprend avec sa touche, la cloche avec « agir ». La flaque ne répond qu'avec les deux.
 - Reprises : `start`, `lueur`, `loge`, `nuit`, `coin`, `miroir` ; un autre nom ramène à `start`.
 - **Durée** : 2 min 15 par le haut, 3 min 05 par la petite place, pour qui connaît tout et ne se trompe jamais (robot, de l'entrée à la salle suivante).

@@ -12,8 +12,11 @@ import { joue, pendant, va } from './seuil.echos';
 const N = G.nord, A = G.axe, PORTE: Vec2 = { x: G.porte.x, y: N + 4 };
 export interface Regie { gens(): Salle; /** la roue du treuil, en tours */ roue(tours: number): void; /** le conte d'aujourd'hui s'efface pendant qu'on se souvient, 0..1 */ present(k: number): void; /** les battants lâchent, et restent ouverts aujourd'hui */ trappe(): void; /** le souvenir est vu, ou quitté */ fini(id: 'dernier_soir' | 'signe', entier: boolean): void }
 
+/** Au-dessus de la porte peinte : les deux souvenirs de cette scène sont dans le même mur, et le même signe se rouvre pour le second. */
+export const GRAVURE = { x: 423, y: N, z: 88 };
+
 export function dernierSoir(r: Regie): EchoScene {
-  return { id: 'dernier_soir', at: { x: A, y: N + 70 }, r: 420, plume: { x: 390, y: N, z: 64, a: -.62 }, sketches: ['lampe_scene'],
+  return { id: 'dernier_soir', at: { x: A, y: N + 70 }, r: 420, gravure: GRAVURE, sketches: ['lampe_scene'],
     *play(w) {
       const son = (id: SfxId, at: Vec2, gain = 1, rate = 1) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); }, g = r.gens(), foule = { ...w.lights.find(l => l.id === 'reflet')! }; let entier = false, lampe: ReturnType<World['ronde']> | null = null;
       try {
@@ -41,7 +44,7 @@ export function dernierSoir(r: Regie): EchoScene {
 
 /** Elle se retourne sur son siège. Ce n'est pas à la lampe d'alors qu'elle fait signe. */
 export function signe(r: Regie): EchoScene {
-  return { id: 'signe', at: { x: A, y: N + 70 }, r: 420, plume: { x: 390, y: N, z: 64, a: -.62 },
+  return { id: 'signe', at: { x: A, y: N + 70 }, r: 420, gravure: GRAVURE,
     *play(w) {
       const g = r.gens(), petite = g.petite, son = (id: SfxId, at: Vec2, gain = 1, rate = 1) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); }, tr = { x: (G.trappe.x0 + G.trappe.x1) / 2, y: (G.trappe.y0 + G.trappe.y1) / 2 }; let entier = false;
       const m = w.puppet('machiniste', { kind: 'machiniste', x: G.treuil.x - 15, screenId: 'treuil', anim: 'attend_main', facing: 1, alpha: 0, echo: true, forme: 1 });

@@ -9,7 +9,7 @@ import type { EchoScene, Level, Script, World } from './api';
 import { aPortee, Bloque } from './bloque';
 import { Conte } from './salle.conte';
 import { CLOISON, CORDE, ETOILE, FLAMMES, RIDEAU, ROUE, roueScene, SOULEVE, TOMBE, TRAPPE_OUVERTE } from './salle.dessins';
-import { dernierSoir, signe, type Regie } from './salle.echos';
+import { GRAVURE, dernierSoir, signe, type Regie } from './salle.echos';
 import { Salle } from './salle.gens';
 import { Loin, preparer } from './salle.loin';
 import { Presque, type Reste, type Tableau } from './salle.presque';
@@ -273,7 +273,7 @@ export default function salle(): Level {
   function souvenirs() { echoes.length = 0; if (etape === E.soir) echoes.push(dernierSoir(regie)); if (etape === E.signe) echoes.push(signe(regie)); }
 
   return {
-    id: 'salle', room, echoes,
+    id: 'salle', room, echoes, gravures: [GRAVURE],
     init(m, cp) {
       w = m; room.solids = w.room.solids; reflet = w.lights.find(l => l.id === 'reflet')!; chandelle = w.lights.find(l => l.id === 'chandelle')!; jour = { ...PASSAGE.lumiere, pos: { ...PASSAGE.lumiere.pos } }; leur = { id: 'leur', pos: { x: 116, y: G.sud + 112, z: 46 }, radius: 190, color: [1, .7, .38], intensity: 0, flicker: .1, castsShadow: false }; w.lights.push(jour, leur); w.camera.bounds = JEU;
       const f = w.flags, n = ETAPES.indexOf(cp as (typeof ETAPES)[number]); etape = n > 0 ? n : f.sl_etape ?? 0; musique = ''; jouer(etape === E.fin && f.salle === 1 ? 'silence' : 'salle', 3); w.audio.musicPart?.(COUPLET[etape]!);

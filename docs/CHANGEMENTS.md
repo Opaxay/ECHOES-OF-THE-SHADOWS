@@ -2,6 +2,19 @@
 
 Un rapport par problème cité par le créateur : ses mots, la cause, la correction. Les images avant et après sont dans le PDF. Sans spoiler.
 
+## Après la 1.1.0
+
+### tous : Des gravures dans le mur à la place des plumes
+- Demande : « le truc des plummes qui tombe quand on a un indice a jeter absolument c'est ignonble autant rester sur la version precedenet et voir pour des gravure dans le mur pour les endroits avec souvenir »
+- Cause : la plume était un objet posé sur le mur. Elle frémissait, tombait, restait par terre : on regardait l'effet, pas le lieu.
+- Correction : plus aucune plume ne marque un souvenir. À la place, un signe est creusé dans la matière même du mur, pierre, bois ou brique, avec ses joints et ses taches, et il est éclairé comme lui. Il ne bouge jamais. Quand le souvenir commence, l'encre des ombres remplit le creux, une seule fois. Vu en entier : le trait est comblé, pâle, à plat. Quitté avant la fin : l'encre se retire, il est comme avant. Trois motifs au choix, un seul réglage.
+- Emplacements : revus un par un à l'image dans les douze lieux ; douze signes sur vingt ont changé de place (un pilier de bois, un mobile, un battant de porte, un poteau, une corde dorée n'étaient pas des murs). Sonner devant une gravure réveille toujours le souvenir de cette gravure.
+- Vérifié : photos avant et après de chaque lieu, et un essai automatique (état, immobilité, vrai pan de mur, bon souvenir).
+
+### II : Les souvenirs de la cour passaient pour déjà vus
+- Cause : ils portaient le même nom de code que deux souvenirs de la maison du chapitre I. Vus là-bas, ils comptaient comme vus ici : la cour n'avait plus son signe.
+- Correction : chaque souvenir a un nom à lui. Un essai automatique refuse deux noms pareils.
+
 ## Passage du chapitre I : les maisons disparaissent
 - Demande : « il ya un bug quand la plume descend les maison disparaissent »
 - Cause : le fond n'était plus dessiné dès que la vue était assez basse, alors que l'horizon était encore à l'écran.

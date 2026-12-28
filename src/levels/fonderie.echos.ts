@@ -38,7 +38,7 @@ const attendre = (p: Puppet) => joue(p, 'ecoute');
 
 export function veillee(r: Regie): EchoScene {
   return {
-    id: 'veillee', at: { x: 262, y: 194 }, r: 92, plume: { x: 304, y: MUR, z: 64 }, sketches: ['veillee'],
+    id: 'veillee', at: { x: 262, y: 194 }, r: 92, gravure: { x: 304, y: MUR, z: 64 }, sketches: ['veillee'],
     *play(w) {
       let fini = false; const son = (id: SfxId, x: number, y: number = MUR, gain = 1, rate = 1) => { if (!fini) w.audio.sfx(id, { x, y, gain, rate }); }, p = w.player;
       const qui = (id: string, kind: Puppet['kind'], x: number, forme: number, facing: 1 | -1) => w.puppet('veillee_' + id, { kind, x, forme, facing, anim: 'debout', screenId: 'mur_veillee', alpha: 0 });
@@ -91,13 +91,13 @@ const PORTE = { petit: 730, marche: 6, /** l'ourlet au-dessus de ses pieds */ ro
 
 /**
  * L'ENCOCHE. Il sonne, on vient, on lui met une main sur la tête, et on marque où elle arrive : c'est ainsi que s'ouvre la grande porte.
- * Il se réveille où qu'on sonne devant la porte. La plume est fichée dans la planche elle-même, noire sur le bois clair : on la voit en arrivant, au-dessus de la dernière encoche.
+ * Il se réveille où qu'on sonne devant la porte. La gravure est sur le pilastre à gauche de la porte, dans la lueur du brasero : les battants, eux, s'ouvrent.
  * Sa robe est la vraie : la même image, la même couleur que celle qui attend au pied du soufflet, et la seule chose de ce souvenir qui ne soit pas une ombre. Elle s'efface la dernière.
  * Treize secondes. Le souvenir finit la main posée : aujourd'hui, le vrai géant refera le même geste, au même endroit, dans le vide.
  */
 export function encoche(r: Regie): EchoScene {
   return {
-    id: 'encoche', at: { x: 780, y: 200 }, r: 206, plume: { x: 738, y: MUR, z: 58, a: .14 }, sketches: [],
+    id: 'encoche', at: { x: 780, y: 200 }, r: 226, gravure: { x: G.pilastres[2], y: MUR, z: 44 }, sketches: [],
     *play(w) {
       const son = (id: SfxId, x: number, gain = 1, rate = 1) => { w.audio.sfx(id, { x, y: MUR, gain, rate }); }, qui = (id: string, q: Pick<Puppet, 'kind' | 'x' | 'anim' | 'facing'> & Partial<Puppet>) => w.puppet('encoche_' + id, { screenId: 'porte', alpha: 0, ...q });
       const lui = qui('petit', { kind: 'garcon', x: PORTE.petit, z: PORTE.marche, anim: 'tient_cloche', facing: -1, ...petit(2, 'mains'), scale: TAILLE }), maitre = qui('maitre', { kind: 'geant', x: PORTE.maitre, anim: 'debout', facing: 1, scale: TAILLE, forme: 1 }), autre = qui('autre', { kind: 'geant', x: PORTE.autre, anim: 'debout', facing: -1, scale: TAILLE, forme: 0 });

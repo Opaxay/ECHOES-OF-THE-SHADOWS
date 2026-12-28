@@ -130,9 +130,9 @@ export interface MarcheurDef { id: string; at: Vec2; call: Appel; /** combien de
 export interface Marcheur { readonly id: string; at: Vec2; /** 0 de dos .. 1 face à nous */ readonly turned: number; readonly facing: boolean; /** retourné, voit-il cet endroit du sol (x, y) ? */ sees(r: Rect): boolean; /** qu'il regarde encore au moins ce temps, s */ stay(seconds: number): void; remove(): void }
 
 /** Scène d'écho : jouée par des marionnettes pendant que le présent s'étouffe. */
-/** Où la plume du corbeau est fichée dans le mur (x, y du mur, hauteur). `a` : penchée de combien ; `sol` : hauteur de ce qu'elle rencontre en tombant. Voir src/world/plumes.ts. */
-export interface PlumeAt { x: number; y: number; z: number; a?: number; sol?: number }
-export interface EchoScene { id: string; at: Vec2; r: number; once?: boolean; /** le signe discret qu'il reste ici un souvenir à voir */ plume?: PlumeAt; play(w: World): Script; /** croquis ajoutés au carnet à la fin */ sketches?: string[] }
+/** Où le mur porte la gravure d'un souvenir : le milieu du signe (x, y du mur, hauteur). Il lui faut un pan nu d'une trentaine de px. Voir src/world/gravures.ts. */
+export interface GravureAt { x: number; y: number; z: number; /** échelle, là où le pan de mur est trop bas (défaut 1) */ e?: number }
+export interface EchoScene { id: string; at: Vec2; r: number; once?: boolean; /** le signe creusé dans le mur : ici dort un souvenir */ gravure?: GravureAt; play(w: World): Script; /** croquis ajoutés au carnet à la fin */ sketches?: string[] }
 
 /** Ce que le lieu met lui-même au bec du corbeau : appelé après chaque pas de l'oiseau, avec la pointe du bec au pixel où elle est peinte. */
 export type Held = (bec: Vec3, dt: number) => DrawSprite | DrawSprite[] | null;
@@ -361,6 +361,8 @@ export interface PeurDuLieu {
 }
 export interface Level {
   id: LevelId; room: RoomDef; echoes: EchoScene[];
+  /** murs dont le souvenir ne viendra que plus tard : leur gravure est déjà là, comblée, et se rouvrira */
+  gravures?: GravureAt[];
   peur?: PeurDuLieu;
   /** aucune aide de touche ne s'affiche ici : le joueur sait tout, et rien ne doit passer devant l'image */
   sansAide?: boolean;

@@ -1,5 +1,6 @@
 import { GB_WRITE, HEAD, KINDS } from './common';
 
+const CREUX = `const int CREUX = 3;`; // le même numéro que dans index.ts
 const DEPTH = /* glsl */ `uniform ivec2 u_cam; float depthOf(float y) { return clamp(1. - (y - float(u_cam.y) + 64.) / 1024., 0., 1.); }`;
 
 export const DECOR_FS = HEAD + GB_WRITE + KINDS + DEPTH + /* glsl */ `
@@ -38,9 +39,9 @@ void main() {
   v_uv = c * a_dst.zw; v_box = vec4(a_src.xy, a_dst.zw); v_flip = a_src.z; v_tint = a_tint; v_misc = vec4(a_misc.xy, a_src.w, a_misc.z); v_pale = a_misc.w;
 }`;
 
-export const SPRITE_FS = HEAD + GB_WRITE + KINDS + DEPTH + /* glsl */ `
+export const SPRITE_FS = HEAD + GB_WRITE + KINDS + CREUX + DEPTH + /* glsl */ `
 in vec2 v_uv; flat in vec4 v_box; flat in vec4 v_tint; flat in vec4 v_misc; flat in float v_flip, v_pale;
-uniform sampler2D u_alb, u_geo, u_mat; uniform vec2 u_pied; // où il se tient, px du monde
+uniform sampler2D u_alb, u_geo, u_mat, u_murA, u_murG, u_murM; uniform vec2 u_pied; // où il se tient, px du monde
 bool bare(ivec2 q) { ivec2 s = ivec2(v_box.zw); return q.x < 0 || q.y < 0 || q.x >= s.x || q.y >= s.y || texelFetch(u_alb, q + ivec2(v_box.xy), 0).a < .5; }
 /** Pixel au bord de la silhouette, le plus long à s'user. Un vide d'un seul pixel n'est pas le dehors : c'est la trame du tissu. */
 bool brink(ivec2 q) { for (int i = 0; i < 4; i++) { ivec2 d = ivec2(i == 0 ? 1 : i == 1 ? -1 : 0, i == 2 ? 1 : i == 3 ? -1 : 0); if (bare(q + d) && bare(q + 2 * d)) return true; } return false; }
@@ -48,6 +49,12 @@ void main() {
   ivec2 p = ivec2(v_uv); if (v_flip > .5) p.x = int(v_box.z) - 1 - p.x; p += ivec2(v_box.xy);
   vec4 a = texelFetch(u_alb, p, 0); ivec2 r = ivec2(gl_FragCoord.xy) + u_cam;
   if (a.a < .5 || v_tint.a <= bayer(r) + .5) discard; // la transparence d'un sprite est un tramage : il reste dans le G-buffer
+  if (int(v_misc.y) == CREUX) { // creusé dans le mur : on reprend la matière du décor, on l'assombrit, on la fait pencher ; elle garde sa place, ses joints et ses ombres
+    ivec2 t = textureSize(u_murA, 0); if (r.x < 0 || r.y < 0 || r.x >= t.x || r.y >= t.y) discard; vec4 s = texelFetch(u_murA, r, 0); if (s.a < .5) discard;
+    vec4 h = texelFetch(u_murG, r, 0), e = texelFetch(u_murM, r, 0); vec2 n = clamp((h.rg * 255. - 128.) / 127. + (texelFetch(u_geo, p, 0).rg * 255. - 128.) / 127., -1., 1.); n /= max(1., length(n) * 1.05); float g = texelFetch(u_mat, p, 0).r;
+    vec3 c = mix(s.rgb * a.r * 1.9922, vec3(lum(s.rgb)) * vec3(1.02, 1., .98) * 1.2 + .05, a.b); c = mix(mix(c, vec3(.040, .030, .085), a.g), vec3(.20, .74, .88), g);
+    float z = max(0., h.b * 255. - .5 * (1. - clamp((h.g * 255. - 128.) / 127., 0., 1.))), y = float(r.y) + .5 + z; writeG(c, max(e.r, g * .7), n, e.g, e.b, z, DECOR, 0); gl_FragDepth = depthOf(y + 1.); return;
+  }
   float lueur = 0.;
   if (v_pale > 0.) {
     // le soleil l'use par flocons, qui montent ; puis (Jour.defait) il s'en va de la tête aux pieds, là où tient son ombre

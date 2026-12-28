@@ -15,7 +15,7 @@ const LISTE: [() => EchoScene, number, number][] = [[() => voeu(() => 90, rien),
 const PIEDS = [10, 12], NEZ = 4;
 
 function ouvre(fait: () => EchoScene) {
-  const s = fait(), k = play({ echoes: [{ ...s, at: { x: 100, y: 180 }, r: 90, plume: undefined, play: w => s.play(w) }] }); k.robot.ring(); expect(k.robot.until(() => k.world.inEcho, 2)).toBe(true); return k;
+  const s = fait(), k = play({ echoes: [{ ...s, at: { x: 100, y: 180 }, r: 90, gravure: undefined, play: w => s.play(w) }] }); k.robot.ring(); expect(k.robot.until(() => k.world.inEcho, 2)).toBe(true); return k;
 }
 
 describe('les souvenirs du chapitre III', { timeout: 120_000 }, () => {

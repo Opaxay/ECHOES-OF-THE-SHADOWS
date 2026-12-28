@@ -30,7 +30,7 @@ const corde = (bas: number): Frame => { const h = -Math.max(1, HAUT - Math.round
 
 export function refus(r: Regie): EchoScene {
   return {
-    id: 'refus', at: { x: G.chaise.x, y: G.chaise.y + 14 }, r: 60, plume: { x: 917, y: MUR, z: 66 }, sketches: [],
+    id: 'refus', at: { x: G.chaise.x, y: G.chaise.y + 14 }, r: 60, gravure: { x: 917, y: MUR, z: 66 }, sketches: [],
     *play(w) {
       const son = (id: SfxId, x: number, gain = 1, rate = 1, takes?: number[]) => { w.audio.sfx(id, { x, y: MUR, gain, rate, takes }); }, qui = (id: string, q: Pick<Puppet, 'kind' | 'x' | 'anim' | 'facing'> & Partial<Puppet>) => w.puppet('refus_' + id, { screenId: 'chevet', alpha: 0, ...q });
       const fer: DrawSprite = { frame: FER, x: X.barreaux + ECART, y: MUR + 1, z: 0, alpha: 0 }, echelle: DrawSprite = { frame: echelleA(HAUT - 1), x: T.x, y: MUR + .5, z: HAUT - 1, alpha: 0 }, fil: DrawSprite = { frame: corde(BOUT), x: T.x - 2, y: MUR + .5, z: BOUT, alpha: 0 }; w.extraSprites.push(echelle, fil, fer);
