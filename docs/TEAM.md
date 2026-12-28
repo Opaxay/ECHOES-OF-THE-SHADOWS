@@ -37,3 +37,8 @@ Contrats partagés (`src/core/types.ts`, `src/levels/api.ts`, `tools/paint/kit.t
 - Machine partagée à 4 coeurs : commandes courtes (~1 min), pas de boucle d'attente, fichiers temporaires dans `/tmp/claude-0/s/199910938364/scratchpad/<équipe>/`.
 - **Ne pas faire de commit git, ni toucher aux branches** : la direction s'en charge.
 - Rapport final court, en français : ce qui est fait, vérifié comment, ce qui manque ou reste faible (honnêtement), ajouts aux contrats.
+
+## Essais dans un vrai navigateur (`tools/essais/`, mode d'emploi en tête de chaque fichier)
+- `node tools/essais/joueur.cjs <port> <lieu>` puis `node tools/essais/jouer.cjs <port> "<gestes>"` (`--aide`) : un joueur qui n'a rien lu, avec images et sons.
+- `node tools/essais/parcours.cjs [1-7] [douce|dure]` : les chapitres d'un bout à l'autre par de vraies entrées ; un blocage accuse d'abord le robot.
+- `node tools/essais/immobile.cjs [lieu]` : 75 s sans rien toucher, avant et après une mort.
