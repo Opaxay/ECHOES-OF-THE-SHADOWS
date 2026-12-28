@@ -40,9 +40,9 @@ async function assembler(entree) {
   });
   return [r].flat()[0].output[0].code;
 }
-/** Une page sur le jeu, à 960x540 ; `erreurs` reçoit les erreurs de page. */
+/** Une page sur le jeu, à 960x540, en français comme chez Tom ; `erreurs` reçoit les erreurs de page. */
 async function page(nav, url, erreurs, plus = {}) {
-  const p = await nav.newPage({ ...plus, viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
+  const p = await nav.newPage({ locale: 'fr-FR', ...plus, viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
   p.on('pageerror', e => erreurs.push(e.message)); p.on('console', m => { if (m.type() === 'error') erreurs.push(m.text()); }); p.setDefaultTimeout(120000);
   await p.goto(url); await p.waitForFunction(() => window.__game?.ready, null, { timeout: 120000 });
   return p;

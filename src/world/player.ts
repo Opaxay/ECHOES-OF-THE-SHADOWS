@@ -190,7 +190,7 @@ export class Hero {
     if (BACK[old] === p.facing && this.speed > 20) this.w.sfx('cape', p.pos, { gain: clamp(this.speed / SPEED.walk, .5, 1) });
   }
   private move(to: Vec2) {
-    const p = this.p, w = this.w, r = p.radius, plat = w.platformUnder(p.pos, p.z);
+    const p = this.p, w = this.w; to = w.retenir(to, p.pos); const r = p.radius, plat = w.platformUnder(p.pos, p.z);
     if (plat) { p.pos = { x: clamp(to.x, plat.rect.x + r, plat.rect.x + plat.rect.w - r), y: clamp(to.y, plat.rect.y, plat.rect.y + plat.rect.h) }; return; }
     // l'ombre a cédé sous lui : plus de bord où s'appuyer, il tombe
     const open = w.openCorridor(to.x, to.y, r + 4), voids = open || w.overVoid(p.pos.x, p.pos.y) ? [] : w.room.voids;

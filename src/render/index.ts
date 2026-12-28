@@ -148,7 +148,7 @@ class GameRenderer implements Renderer {
   /** ce que la cloche écrase : la lanterne près du héros telle qu'on l'a vue brûler (le jeu l'a peut-être déjà coupée), sinon lui */
   private readonly lamp = { x: 0, y: 0, z: 0, radius: 150, r: 1, g: .7, b: .4, lit: false };
   private readonly carried: boolean[] = []; private readonly relief: boolean[] = [];
-  private camX = 0; private camY = 0; private shakeX = 0; private shakeY = 0; private heroOn = false; private ghost = 0;
+  private camX = 0; private camY = 0; private shakeX = 0; private shakeY = 0; private heroOn = false; private ghost = 0; private vu = 0;
 
   async init(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -276,7 +276,8 @@ class GameRenderer implements Renderer {
   /** Derrière un pilier ou un grand drap on ne savait plus où l'on était : le corps presque entièrement caché revient en trame, là seulement où quelque chose le couvre. */
   private drawThrough(gpu: Gpu, s: Scene) {
     const gl = this.gl, d = s.sprites.find(q => q.through), t = this.rooms.get(s.roomId)?.tall, k = d && t ? hiddenAt(t, d.x, d.y, d.z ?? 0, s.sprites.filter(q => q.y > d.y && (q.cloth || (q.frame.surface.albedo.h > 50 && !q.mute && (q.alpha ?? 1) > .6)))) : 0;
-    this.ghost += ((k > .55 ? 1 : k < .4 ? 0 : this.ghost > .5 ? 1 : 0) - this.ghost) * .16; if (!d || this.ghost < .06) return;
+    // au temps du jeu, pas au nombre d'images : à 30 images par seconde il mettait deux fois plus longtemps à reparaître
+    const dt = Math.max(0, Math.min(1, s.time - this.vu)); this.vu = s.time; this.ghost += ((k > .55 ? 1 : k < .4 ? 0 : this.ghost > .5 ? 1 : 0) - this.ghost) * (1 - Math.exp(-10.5 * dt)); if (!d || this.ghost < .06) return;
     this.nInst = 0; if (!this.push(gpu, d.frame, d.x, d.y, d.z ?? 0, KIND_SPRITE, 0, { ...d, alpha: (typeof d.through === 'number' ? d.through : .5) * this.ghost }) || !this.nInst) return;
     gl.depthFunc(gl.GREATER); gl.depthMask(false); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.inst, 0, this.nInst * SPRITE_STRIDE); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.nInst);
   }

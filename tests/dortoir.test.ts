@@ -51,6 +51,11 @@ describe('le dortoir', { timeout: 120_000 }, () => {
     const { w, r, d, pris, log } = start('reveil'); r.wait(24); let nord = 1232; for (let i = 0; i < 12; i++) { r.walkTo(300, 1060, { seconds: 2 }); if (!w.player.frozen) nord = Math.min(nord, w.player.pos.y); }
     expect(pris()).toBe(0); expect(nord).toBeGreaterThan(1078); expect(log).toContain('bell'); expect(w.player.hasHelmet).toBe(false); expect(w.flags.vu_vide).toBeUndefined(); r.until(() => !w.player.frozen, 4); d.clochette(); expect(w.player.hasHelmet).toBe(true); r.walkTo(214, 1150); r.walkTo(300, 1130); r.walkTo(300, 1070, { seconds: 4 }); expect(w.player.frozen).toBe(true); expect(w.watchers.find(v => v.id === 'oiseau')!.state).toBe('script');
   });
+  it('le seuil tient aussi pendant un souvenir : on ne se retrouve pas dans la nef sans la cloche, sans se voir', () => {
+    const { w, r, d, input } = start('reveil'); d.lever(); r.wait(12); r.ring(); expect(r.until(() => w.inEcho, 2)).toBe(true); r.wait(2); r.walkTo(322, 1112, { near: 4, seconds: 6 }); expect(w.inEcho).toBe(true);
+    let haut = Infinity, vu = true; for (let n = 0; n < 20 * 60; n++) { input.injectMove({ x: 0, y: -1 }); r.step(1); haut = Math.min(haut, w.player.pos.y); const c = w.cameraPos, p = w.player.pos; vu &&= p.y - 40 > c.y && p.y < c.y + 270 && p.x > c.x && p.x < c.x + 480; }
+    expect(vu).toBe(true); expect(haut).toBeGreaterThan(1060); expect(w.inEcho).toBe(false); expect(w.flags.echo_voeu).toBeUndefined(); expect(w.gravures.etat('voeu')).toBe('creuse');
+  });
   it('un faux pas se pardonne à qui se fige', () => { const { w, r, d, pris, debout } = start('jour', CLOCHE); d.aller(240, 837); r.until(() => !w.watchers.some(v => v.anim === 'salue'), 3); r.walkTo(240, 782, { near: 2, seconds: .9 }); expect(debout()).toBeGreaterThan(0); expect(r.until(() => debout() === 0, 16)).toBe(true); expect(pris()).toBe(0); });
 
   it('la porte : une seule poussée, à n\'importe quelle heure, et personne ne s\'éveille', () => {
