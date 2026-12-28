@@ -3,7 +3,7 @@
   "productName": "Echoes of the Shadows",
   "version": "1.1.0",
   "description": "Echoes of the Shadows",
-  "author": "Tom et Théo",
+  "author": "Tom",
   "private": true,
   "main": "main.cjs",
   "devDependencies": {

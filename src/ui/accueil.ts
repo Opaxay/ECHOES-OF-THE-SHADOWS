@@ -21,7 +21,7 @@ const TROUPES: Record<Acte, (chapitres: number) => Puppet[]> = {
   // autant que de chapitres, chacun un peu plus grand que le précédent
   chapters: n => { const pas = Math.min(48, 116 / n); return Array.from({ length: n }, (_, i) => ombre({ kind: 'enfant', x: G.axe + (i - (n - 1) / 2) * pas, scale: 2 + 1.5 * (i + 1) / n, facing: 1, anim: 'debout', animTime: i * 1.3 })); },
   options: () => [ombre({ kind: 'enfant', x: G.axe - 12, scale: 3.4, facing: 1, anim: 'mains' })],
-  credits: () => [ombre({ kind: 'enfant', x: G.axe - 34, scale: 3.2, facing: 1, anim: 'rit' }), ombre({ kind: 'enfant', x: G.axe + 48, scale: 2.7, facing: -1, anim: 'rit', animTime: .9 })],
+  credits: () => [ombre({ kind: 'enfant', x: G.axe + 6, scale: 3.2, facing: 1, anim: 'rit' })],
   quit: () => [ombre({ kind: 'eteigneur', x: G.axe + 48, scale: 2.25, facing: -1, anim: 'incline_tete', eyes: .6 })],
 };
 const vers = (l: readonly Puppet[], x: number) => l.reduce<Puppet | null>((a, p) => a && Math.abs(a.x - x) <= Math.abs(p.x - x) ? a : p, null);

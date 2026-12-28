@@ -20,7 +20,7 @@ VIProductVersion "${VERSION}.0"
 VIAddVersionKey /LANG=1036 "ProductName" "Echoes of the Shadows"
 VIAddVersionKey /LANG=1036 "FileDescription" "Installation de Echoes of the Shadows"
 VIAddVersionKey /LANG=1036 "FileVersion" "${VERSION}"
-VIAddVersionKey /LANG=1036 "LegalCopyright" "Tom et Théo"
+VIAddVersionKey /LANG=1036 "LegalCopyright" "Tom"
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
@@ -43,7 +43,7 @@ Section
   WriteUninstaller "$INSTDIR\Desinstaller.exe"
   WriteRegStr HKCU "${CLE}" "DisplayName" "Echoes of the Shadows"
   WriteRegStr HKCU "${CLE}" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "${CLE}" "Publisher" "Tom et Théo"
+  WriteRegStr HKCU "${CLE}" "Publisher" "Tom"
   WriteRegStr HKCU "${CLE}" "DisplayIcon" "$INSTDIR\${EXE}"
   WriteRegStr HKCU "${CLE}" "UninstallString" '"$INSTDIR\Desinstaller.exe"'
   WriteRegDWORD HKCU "${CLE}" "NoModify" 1

@@ -13,4 +13,4 @@ npm run dev
 
 Sept épisodes d'une vingtaine de minutes, au clavier et à la souris ou à la manette. Un épisode n'apparaît dans le jeu que lorsqu'on peut le jouer d'un bout à l'autre.
 
-Première version (projet de NSI, Python/pygame) par Tom et Théo : voir l'historique Git.
+Un jeu de Tom, d'après son projet de NSI (première version en Python/pygame).

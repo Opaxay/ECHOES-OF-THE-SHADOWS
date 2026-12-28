@@ -1,6 +1,6 @@
 # ⚠️ SPOILERS : L'HISTOIRE ENTIÈRE, DU DÉBUT À LA FIN ⚠️
 
-> **Tom, Théo : si vous voulez jouer à l'aveugle, fermez ce fichier.** Il dit tout, la fin comprise.
+> **Tom : si tu veux jouer à l'aveugle, ferme ce fichier.** Il dit tout, la fin comprise.
 > Rien d'ici ne doit apparaître dans le jeu, le README, un commit ou un message.
 
 Complète `docs/SPOILERS.md` (détail de l'épisode 1). En cas de désaccord sur le passé ou la fin, c'est ce fichier-ci qui fait foi.

@@ -9,7 +9,7 @@ const FR = {
   rumble: 'Vibration', shake: 'Réduire les secousses', flash: 'Réduire les flashs', latch: 'Gestes maintenus', keep: 'Tenir', once: 'Un appui', pad: 'Boutons affichés', keys: 'Touches', back: 'Retour',
   up: 'Haut', down: 'Bas', left: 'Gauche', right: 'Droite', use: 'Prendre, poser', lantern: 'Lanterne', bell: 'Cloche', veil: 'Voiler{}', raise: 'Lever{}', hold: ' (tenir)',
   sprint: 'Courir (tenir)', rotR: 'Tourner', flip: 'Retourner', journal: 'Livre des souvenirs', press: 'Appuyez sur une touche…', reset: 'Rétablir les touches',
-  idea: 'Idée originale', people: 'Tom et Théo', from: 'D’après leur projet de NSI, en Python', made: 'Code, dessins et lettres', madeBy: 'Réalisés avec Claude', thanks: 'Merci d’avoir porté la lanterne',
+  idea: 'Idée originale', people: 'Tom', from: 'D’après son projet de NSI, en Python', made: 'Code, dessins et lettres', madeBy: 'Réalisés avec Claude', thanks: 'Merci d’avoir porté la lanterne',
   end: 'Fin du {} épisode', soon: 'À suivre', next: 'Continuer', game: 'Echoes of the Shadows',
 };
 export type Key = keyof typeof FR;
@@ -21,7 +21,7 @@ const EN: Record<Key, string> = {
   rumble: 'Vibration', shake: 'Reduce screen shake', flash: 'Reduce flashes', latch: 'Held gestures', keep: 'Hold', once: 'Press once', pad: 'Button icons', keys: 'Controls', back: 'Back',
   up: 'Up', down: 'Down', left: 'Left', right: 'Right', use: 'Take, put down', lantern: 'Lantern', bell: 'Bell', veil: 'Veil{}', raise: 'Raise{}', hold: ' (hold)',
   sprint: 'Run (hold)', rotR: 'Turn', flip: 'Flip over', journal: 'Book of memories', press: 'Press a key…', reset: 'Reset controls',
-  idea: 'Original idea', people: 'Tom and Théo', from: 'After their school project, in Python', made: 'Code, drawings and lettering', madeBy: 'Made with Claude', thanks: 'Thank you for carrying the lantern',
+  idea: 'Original idea', people: 'Tom', from: 'After a school project, in Python', made: 'Code, drawings and lettering', madeBy: 'Made with Claude', thanks: 'Thank you for carrying the lantern',
   end: 'End of episode {}', soon: 'To be continued', next: 'Continue', game: 'Echoes of the Shadows',
 };
 export const tr = (lang: Lang, k: Key) => (lang === 'fr' ? FR : EN)[k];

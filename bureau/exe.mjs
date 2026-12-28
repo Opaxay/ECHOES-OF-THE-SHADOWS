@@ -26,7 +26,7 @@ const groupe = ResEdit.Resource.IconGroupEntry.fromEntries(res.entries)[0];
 ResEdit.Resource.IconGroupEntry.replaceIconsForResource(res.entries, groupe.id, groupe.lang, ResEdit.Data.IconFile.from(readFileSync(ico)).icons.map(i => i.data));
 const v = ResEdit.Resource.VersionInfo.fromEntries(res.entries)[0], n = version.split('.').map(Number);
 v.setFileVersion(n[0], n[1], n[2], 0); v.setProductVersion(n[0], n[1], n[2], 0);
-v.setStringValues(LANG, { ProductName: productName, FileDescription: productName, CompanyName: 'Tom et Théo', LegalCopyright: 'Tom et Théo', InternalName: productName, OriginalFilename: `${productName}.exe` });
+v.setStringValues(LANG, { ProductName: productName, FileDescription: productName, CompanyName: 'Tom', LegalCopyright: 'Tom', InternalName: productName, OriginalFilename: `${productName}.exe` });
 v.outputToResourceEntries(res.entries); res.outputResource(pe); writeFileSync(exe, Buffer.from(pe.generate()));
 
 const setup = join(sortie, 'Echoes-of-the-Shadows.exe');

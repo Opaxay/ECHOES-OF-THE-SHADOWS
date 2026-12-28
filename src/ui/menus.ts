@@ -8,6 +8,7 @@ import { canFull, maxScale, type Options } from './options';
 import { tr, type Key } from './strings';
 import { DISPLAY, drawCandle, drawLantern, TEXT, Wall, type Lamp } from './wall';
 import { field, limb, robe, type Field } from './lettering';
+import type { Pt } from './ink';
 
 export type PageId = 'pause' | 'options' | 'keys' | 'credits' | 'confirm' | 'enRoute';
 /** pages qui posent une question */
@@ -46,9 +47,9 @@ const LAYOUT: Record<PageId, Layout> = {
 };
 /** hauteur de la ligne `i` d'une page */
 export const rowY = (p: PageId, i: number) => { const l = LAYOUT[p], rows = ROWS[p]; return l.y + i * l.pitch + (rows[i]?.id === 'back' && rows.length > 2 ? (p === 'keys' ? 1 : 6) : 0) + (p === 'keys' && !rows[i]?.bind ? 4 : 0); };
-/** Tom et Théo, le bras de l'un sur l'épaule de l'autre */
-const PAIR = [{ x: 0, s: { w: 88, add: [limb(16, 0, 21, 24, 4, 5), limb(34, 0, 29, 24, 4, 5), ...robe(25, 53, 16, 17, 21, 6), limb(34, 36, 52, 38, 3, 2.2), limb(52, 38, 62, 35, 2.2, 2), limb(16, 36, 11, 18, 3, 2),
-  limb(50, 0, 54, 22, 3.6, 4.6), limb(67, 0, 62, 22, 3.6, 4.6), ...robe(58, 47, 14, 15, 19, 6), limb(66, 32, 74, 24, 2.8, 2), limb(74, 24, 82, 31, 2, 1.6)] } }];
+/** Tom, la lanterne au bout du bras */
+const TOM = [{ x: 0, s: { w: 88, add: [limb(31, 0, 37, 24, 4, 5), limb(50, 0, 44, 24, 4, 5), ...robe(40, 55, 16, 17, 21, 6), limb(31, 37, 26, 18, 3, 2),
+  limb(49, 38, 60, 32, 3, 2.3), limb(60, 32, 71, 41, 2.3, 1.8), limb(71, 42, 71, 36, .7, .7), [[66, 35], [71, 38], [76, 35]], [[67, 34], [75, 34], [76, 22], [66, 22]], [[65, 22], [77, 22], [77, 20], [65, 20]]] as Pt[][] } }];
 const CANDLE_X = 16, CANDLE_STEP = 9;
 
 export class Menus {
@@ -59,7 +60,7 @@ export class Menus {
   private readonly lamp: Lamp & { vy: number; swing: number } = { x: 240, y: -30, r: 170, k: 0, vy: 0, swing: 0 };
   private question: Key = 'overwrite';
   private capturing: Action | null = null; private drag: string | null = null; private refused = 0;
-  private wall: Wall | null = null; private pair: { big: Field; small: Field } | null = null;
+  private wall: Wall | null = null; private tom: { big: Field; small: Field } | null = null;
   constructor(private readonly input: GameInput, private readonly audio: AudioEngine, readonly options: Options, private readonly changed: () => void) {}
 
   /** Bâtit le mur d'avance : à faire quand rien ne bouge à l'écran. */
@@ -181,9 +182,9 @@ export class Menus {
     W.write(b, TEXT, T('idea'), 240, 62, lamp, { align: 'center', k }); W.write(b, DISPLAY, T('people'), 240, 78, lamp, { align: 'center', hot: true, k }); W.write(b, TEXT, T('from'), 240, 104, lamp, { align: 'center', dim: true, k });
     W.write(b, TEXT, T('made'), 240, 138, lamp, { align: 'center', k }); W.write(b, TEXT, T('madeBy'), 240, 154, lamp, { align: 'center', hot: true, k });
     W.write(b, TEXT, T('thanks'), 240, 190, lamp, { align: 'center', k });
-    // deux amis, une bougie : leurs ombres montent sur le mur, bien plus grandes
-    this.pair ??= { big: field(PAIR, 90, 108, 1, 1.9, 2, true), small: field(PAIR, 34, 24, .3, .4, 1, true) };
-    const { big, small } = this.pair, sway = Math.sin(this.time * 1.9) * .8;
+    // une bougie, et son ombre monte sur le mur, bien plus grande
+    this.tom ??= { big: field(TOM, 90, 108, 1, 1.9, 2, true), small: field(TOM, 34, 24, .3, .4, 1, true) };
+    const { big, small } = this.tom, sway = Math.sin(this.time * 1.9) * .8;
     for (let j = 0; j < big.h; j++) for (let i = 0; i < big.w; i++) { const d = big.d[j * big.w + i]!, soft = 1.6 - j / big.h; if (d / soft + .5 > bayer(i, j)) b.blend(357 + i + Math.round(sway * (1 - j / big.h)), 118 + j, hex('0d0b1e'), .8 * k); }
     for (let j = 0; j < small.h; j++) for (let i = 0; i < small.w; i++) if (small.d[j * small.w + i]! > 0) b.blend(387 + i, 219 + j, small.d[j * small.w + i]! < 1.1 && j < 12 ? hex('8f4a5c') : hex('0d0b1e'), k);
     drawCandle(b, 400, 246, true, this.time, 4);
