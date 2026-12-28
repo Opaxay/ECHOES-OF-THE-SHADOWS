@@ -55,6 +55,11 @@ describe('la voie libre', { timeout: 120_000 }, () => {
       expect(fini, ici).toBe(true); expect(travers, ici).toEqual([]); expect(log.filter(q => q === 'bell').length - n, `${ici} ${i}`).toBe(touche ? 1 : 0); expect(w.extraSprites.length, ici).toBe(m);
     } expect(faits).toBeGreaterThan(12);
   });
+  it('le soupçon à découvert, dans le noir : une lueur tombe sur sa main, elle vient et s\'en va sans à-coup, et ne reste pas', () => {
+    const { w, r, sauter } = start('dortoir', 'nef', VU), v = w.watchers.find(q => q.id === 'o9')!, lueur = () => w.lights.find(l => l.id === 'soupcon'); w.player.frozen = true; v.pos = { x: 300, y: 760 }; v.state = 'script'; sauter({ x: 200, y: 762 }); r.step(12); let fini = false, au = 0, a = 0, saut = 0;
+    w.run((function* () { yield* effleurer(w, v, () => false); fini = true; })()); r.until(() => { const l = lueur(), k = l?.intensity ?? 0; saut = Math.max(saut, Math.abs(k - a)); a = k; if (v.anim === 'effleure' && v.animTime >= EFFLEURE.contact && !au) { au = k; const c = w.player.pos.x - v.facing * EFFLEURE.cloche.x; expect(Math.hypot(l!.pos.x - c, l!.pos.y - w.player.pos.y)).toBeLessThan(40); } return fini && !l; }, 20);
+    expect(fini).toBe(true); expect(au).toBeGreaterThan(.8); expect(saut).toBeLessThan(.08); expect(lueur()).toBeUndefined();
+  });
   it('la chasse entière, de la rampe au lit et à la forge : aucun déplacement de scène ne coupe un mur', () => {
     for (const [lieu, point, x, y] of [['dortoir', 'start', 1000, 236], ['dortoir', 'reveil', 300, 1060], ['dortoir', 'veille', 300, 1060], ['dortoir', 'nef', 240, 330], ['dortoir', 'jour', 240, 330], ['fonderie', 'porte', 676, 184], ['fonderie', 'chasse', 640, 230]] as const) {
       const { w, r, travers } = start(lieu, point, point === 'start' || point === 'reveil' ? {} : VU); r.press('sprint', true); for (let i = 0; i < 40; i++) { if (!w.player.hasHelmet && w.hotspots.some(h => h.id === 'casque') && !w.player.frozen && i % 4 > 1) r.use('casque'); r.walkTo(x, y, { near: 6, seconds: 1 }); if (i % 5 === 4) r.ring(); } r.press('sprint', false); expect(travers, `${lieu} ${point}`).toEqual([]);

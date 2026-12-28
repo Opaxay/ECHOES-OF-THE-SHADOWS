@@ -3,9 +3,10 @@
  * Il ne marche, n'étend la main et n'abat sa cloche que là où aucun mur ne le sépare de nous (voie.ts) : il contourne, il change de côté, ou c'est nous qui reculons d'un pas ; s'il n'y a pas la place, il ne nous touche pas.
  */
 import { AVALE, EFFLEURE } from '../art/prise';
-import type { DrawSprite, Frame, SfxId, Vec2 } from '../core/types';
+import type { DrawSprite, Frame, Light, SfxId, Vec2 } from '../core/types';
 import { smooth } from '../world/geom';
 import type { Script, Watcher, World } from './api';
+import { eclairement } from './nuit';
 import { pendant } from './seuil.echos';
 import { chemin, CORPS, droite, libre, longueur, suivre } from './voie';
 
@@ -91,6 +92,21 @@ class Dessous {
   retirer() { if (!this.w.player.montree || this.tend <= 0) { this.range(); return; } const d = this; this.w.run((function* (): Script { while (d.tend > 0 && d.w.player.montree && d.w.player.hasHelmet) { d.update(false); d.update(false); yield 0; } d.range(); })()); }
 }
 /**
+ * Sa main se tend dans le noir : sans rien, elle se perd sur la dalle. Un reste de ciel tombe sur elle, entre lui et nous, du côté de la caméra : la paume, les doigts et la petite cloche se détachent, la salle reste grise.
+ * `dx` : de nous vers lui ; `r` : à peine plus large que le geste ; `monte` : le temps de s'y faire, s ; `assez` : là où il y a déjà tant de lumière, elle ne sert à rien.
+ */
+const LUEUR = { dx: 26, dy: 20, z: 62, r: 92, force: 1.25, color: [.62, .76, 1] as [number, number, number], monte: .7, tombe: .5, assez: .55 };
+class Lueur {
+  private readonly l: Light; private k = 0; private readonly noir: number;
+  constructor(private w: World, cote: 1 | -1, nous: Vec2) {
+    const L = LUEUR; this.noir = Math.max(0, 1 - eclairement(nous, w.lights.filter(l => l.id !== 'oeil')) / L.assez);
+    this.l = { id: 'soupcon', pos: { x: nous.x - cote * L.dx, y: nous.y + L.dy, z: L.z }, radius: L.r, color: L.color, intensity: 0, flicker: 0, castsShadow: false, lointaine: true }; w.lights.push(this.l);
+  }
+  update(vue: boolean) { this.k = Math.max(0, Math.min(1, this.k + (vue ? PAS / LUEUR.monte : -PAS / LUEUR.tombe))); this.l.intensity = LUEUR.force * this.noir * smooth(this.k); return this.k; }
+  /** Quoi qui l'interrompe, elle s'éteint, elle ne claque pas. */
+  retirer() { const { w, l } = this, u = () => this.update(false); w.run((function* (): Script { try { while (u() > 0) yield 0; } finally { w.lights = w.lights.filter(q => q !== l); } })()); }
+}
+/**
  * LE SOUPÇON. Il vient à nos côtés, se penche, et son doigt touche la petite cloche : une note claire, elle se balance. Il se fige, descend sa propre cloche comme une oreille, attend, et retire sa main.
  * `perdu` : lu à chaque pas jusqu'à ce qu'il retire sa main ; vrai, on s'est trahi. `calme` : il vient sans hâte, la première fois. Rend `true` si l'on s'est trahi : la suite est à `avaler`, qui part de là où il en est.
  */
@@ -98,18 +114,18 @@ export function* effleurer(w: World, v: Watcher, perdu: () => boolean, allure = 
   const p = w.player, sans = p.hasHelmet && !p.helmet ? 0 : EFFLEURE.cloche.x - 5, l = place(w, v, EFFLEURE.ecart - sans, EFFLEURE.y); v.state = 'script';
   // nulle part où se mettre : il écoute de là où il est, et n'étend pas la main
   if (!l) { v.cap = Math.atan2(p.pos.y - v.pos.y, p.pos.x - v.pos.x); v.anim = 'listen'; v.animTime = 0; for (let t = 0; t < EFFLEURE.retire; t += PAS) { if (perdu()) return true; yield 0; } return false; }
-  const E = EFFLEURE, d = sans ? null : new Dessous(w, l.s);
+  const E = EFFLEURE, d = sans ? null : new Dessous(w, l.s), lueur = new Lueur(w, l.s, l.nous);
   try {
-    const va = marcher(w, v, l.la, allure, l.s === 1 ? 0 : Math.PI, l.route); for (let n = va.next(); !n.done; n = va.next()) { if (perdu()) return true; d?.update(loin(v.pos, l.la) < 60); yield n.value; }
+    const va = marcher(w, v, l.la, allure, l.s === 1 ? 0 : Math.PI, l.route); for (let n = va.next(); !n.done; n = va.next()) { if (perdu()) return true; const la = loin(v.pos, l.la) < 60; d?.update(la); lueur.update(la); yield n.value; }
     v.anim = 'effleure'; v.animTime = 0; let t = 0; const passe = (s: number) => t < s && v.animTime >= s;
     while (v.animTime < E.fin && v.state === 'script') {
-      if (v.animTime < E.retire && perdu()) return true; d?.update(v.animTime < E.retire + .5);
+      if (v.animTime < E.retire && perdu()) return true; d?.update(v.animTime < E.retire + .5); lueur.update(v.animTime < E.retire + .5);
       if (passe(E.penche)) son(w, 'breath_giant', v.pos, .7);
       if (passe(E.contact)) { const c = { x: p.pos.x - l.s * E.cloche.x, y: p.pos.y }; d?.touche(); if (p.hasHelmet) { son(w, 'bell', c, .3, 1.6); w.ping({ ...c, z: p.helmet ? 34 : E.cloche.z + 4 }, .35); } else son(w, 'touch', c, .5); }
       if (passe(2.3)) son(w, 'breath_giant', v.pos, .9); t = v.animTime; yield 0;
     }
     return false;
-  } finally { d?.retirer(); }
+  } finally { d?.retirer(); lueur.retirer(); }
 }
 
 // ───── la prise ─────
