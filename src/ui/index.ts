@@ -336,7 +336,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
       if (end) drawEnd(end); else if (journal.visible) journal.draw(buf, options.reduceFlash); else if (registre?.visible) { registre.draw(buf); if (menus.visible) menus.draw(buf, false); } else if (relecture.visible) { relecture.draw(buf, options.reduceFlash); hud.livre.draw(buf); if (menus.visible) menus.draw(buf, false); } else { hud.draw(buf, world, cam, menus.visible); if (menus.visible) menus.draw(buf, false); }
       flush();
     },
-    showBag: full => hud.showBag(full), shed: gone => hud.shed(gone), showHint: (id, at) => hud.show(id, at ?? null), hideHint: id => hud.hide(id), get hints() { return [...hud.learned]; }, set hints(done) { hud.learned.clear(); for (const h of done) hud.learned.add(h); }, settle: () => { hud.forget(); relecture.oublier(); if (registre?.visible) registre = null; /* celui du lieu qu'on quitte ; le nouveau n'a encore rien montré */ },
+    showBag: full => hud.showBag(full), shed: gone => hud.shed(gone), showHint: (id, at) => hud.show(id, at ?? null), hideHint: id => hud.hide(id), get hints() { return [...hud.learned]; }, set hints(done) { hud.learned.clear(); for (const h of done) hud.learned.add(h); }, settle: () => { if (screen === 'title') { screen = null; scene = null; } /* un lieu ouvert sans passer par le menu (essais) : le titre resté ouvert gèlerait le registre et la feuille, et le héros avec eux */ hud.forget(); relecture.oublier(); if (registre?.visible) registre = null; /* celui du lieu qu'on quitte ; le nouveau n'a encore rien montré */ },
 
     fit(winW, winH, dpr) {
       const r = fitView(winW, winH, dpr || 1, options.scale), whole = Number.isInteger(r.scale), z = whole ? 1 : Math.ceil(r.scale);

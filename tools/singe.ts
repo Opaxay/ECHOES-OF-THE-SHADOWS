@@ -15,8 +15,9 @@ import atelier from '../src/levels/atelier';
 import foyer from '../src/levels/foyer';
 import murs from '../src/levels/murs';
 import coulisses from '../src/levels/coulisses';
+import { COULISSES_GEO, PLACES } from '../src/levels/coulisses.room';
 import attelage from '../src/levels/attelage';
-import { AIGUILLE, BUTE, CRANS, PASSAGE, POSTE, queue, suivant } from '../src/levels/attelage.room';
+import { AIGUILLE, BUTE, CHEVET, CRANS, PASSAGE, POSTE, queue, suivant } from '../src/levels/attelage.room';
 import fenetre from '../src/levels/fenetre';
 import route from '../src/levels/route';
 import { crete, pli } from '../src/levels/route.room';
@@ -25,14 +26,16 @@ import dehors from '../src/levels/dehors';
 import dessous from '../src/levels/dessous';
 import dortoir from '../src/levels/dortoir';
 import grenier from '../src/levels/grenier';
-import { place } from '../src/levels/grenier.room';
+import { PLAN, place } from '../src/levels/grenier.room';
 import fond from '../src/levels/fond';
 import fonderie from '../src/levels/fonderie';
 import lampes from '../src/levels/lampes';
+import { LAMPES } from '../src/levels/lampes.room';
 import lavoir from '../src/levels/lavoir';
 import porte from '../src/levels/porte';
 import puits from '../src/levels/puits';
 import salle from '../src/levels/salle';
+import { SALLE_GEO } from '../src/levels/salle.room';
 import seuil from '../src/levels/seuil';
 import toits from '../src/levels/toits';
 import { inPoly } from '../src/world/geom';
@@ -49,13 +52,21 @@ import { bodies } from '../tests/world.kit';
 export const LIEUX: Record<string, { make: () => Level; bag: ItemId[]; vent?: string[]; tendu?: (w: GameWorld) => string[] }> = { foyer: { make: foyer, bag: [] }, fond: { make: fond, bag: [] }, coulisses: { make: coulisses, bag: [] }, route: { make: route, bag: [] }, attelage: { make: attelage, bag: [] }, fenetre: { make: fenetre, bag: [] }, grenier: { make: grenier, bag: [], tendu: w => w.objects.filter(o => o.model === 'veilleuse' && !w.pickable(o)).map(o => o.model) }, dessous: { make: dessous, bag: ['mannequin'], tendu: w => w.checkpointId === 'porte' ? ['mannequin'] : [] }, fonderie: { make: fonderie, bag: [], tendu: w => w.flags.fonderie ? ['habit', 'seau'] : [] }, cour: { make: cour, bag: [], tendu: w => w.objects.some(o => o.model === 'grand_manteau' && !w.pickable(o)) ? ['grand_manteau'] : [], vent: ['grand_manteau', 'manteau_linge', 'poisson_tole', 'barque', 'tas_barque', 'lampe_fenetre'] }, puits: { make: puits, bag: [] }, lavoir: { make: lavoir, bag: ['balle', 'chaise', 'manteau'] }, seuil: { make: seuil, bag: ['seau', 'manteau', 'chaise', 'balle'] }, dehors: { make: dehors, bag: ['manteau'] }, arche: { make: arche, bag: ['manteau', 'chaise'] }, toits: { make: toits, bag: [], vent: ['cage'], tendu: w => w.flags.toits_drap ? ['drap'] : [] }, dortoir: { make: dortoir, bag: [] }, murs: { make: murs, bag: [] }, atelier: { make: atelier, bag: [], vent: ['grand_cerfvolant'], tendu: w => w.objects.filter(o => !w.pickable(o)).map(o => o.model) }, porte: { make: porte, bag: ['grand_cerfvolant', 'bobine'], vent: ['grand_cerfvolant'], tendu: w => w.objects.filter(o => !w.pickable(o)).map(o => o.model) }, lampes: { make: lampes, bag: [] }, salle: { make: salle, bag: ['mannequin', 'cape_theatre', 'perche'] } };
 const ACTIONS = ['use', 'lantern', 'bell', 'veil', 'raise', 'sprint', 'rotR', 'rotL', 'flip', 'slot1', 'slot2', 'slot3', 'slot4', 'cancel'] as const;
 
-type Aide = (r: Robot, w: GameWorld, input: ReturnType<typeof createInput>, libre: () => void) => void;
+/** `voie` : laquelle des deux issues le parcours veut (parcours.page.ts) ; sans elle, la plus courte. */
+type Aide = (r: Robot, w: GameWorld, input: ReturnType<typeof createInput>, libre: () => void, voie?: 'douce' | 'dure') => void;
+const leve = (r: Robot, s: number, n = 2) => { for (let i = 0; i < n; i++) { r.press('raise', true); r.wait(s); r.press('raise', false); r.wait(.45); } };
 const pousse = (r: Robot, input: ReturnType<typeof createInput>, y: number, f: () => boolean, s = 12) => { input.injectMove({ x: 0, y }); r.until(f, s); input.injectMove({ x: 0, y: 0 }); r.wait(.2); };
 const prend = (r: Robot, w: GameWorld, ...l: ItemId[]) => { for (const i of l) if (!w.player.bag.includes(i)) { if (!w.player.bag.includes(null)) { const autre = w.player.bag.find(b => b && !l.includes(b)); if (autre) for (const [x, y] of [[0, 26], [26, 0], [-26, 0], [0, -26]] as const) if (r.place(autre, w.player.pos.x + x, w.player.pos.y + y)) break; } r.pick(i); } };
 const COSTUME = ['mannequin', 'cape_theatre', 'perche'] as const;
 export const SOLUTION: Record<string, Aide> = {
   dehors: (r, w) => { r.until(() => !w.player.frozen, 14); r.walkTo(700, 236, { near: 6, seconds: 60 }); r.walkTo(990, 234, { near: 6, seconds: 60 }); r.wait(20); },
   coulisses: (r, w, input, libre) => {
+    // la représentation finie, on revient tout rendre à celui qui le portait
+    if (w.flags.salle && !w.flags.acteur) {
+      r.stow(); if (!w.lantern.carried) r.takeLantern(); r.putLantern(180, 340); r.takeLamp('rampe'); r.putLamp(COULISSES_GEO.lampe.x, COULISSES_GEO.lampe.y);
+      for (const q of [...PLACES].reverse()) { if (!w.player.bag.includes(q.id)) r.pick(q.id); r.stow(); r.place(q.id, q.x, q.y); r.stow(); } r.until(() => w.flags.acteur === 1, 5); r.wait(12); libre(); if (!w.flags.acteur) return;
+    }
+    if (w.flags.acteur) { r.takeLantern(); r.walkTo(836, 278, { seconds: 20 }); pousse(r, input, -1, () => w.player.frozen, 3); libre(); return; }
     r.stow(); if (w.checkpointId === 'start') {
       // ce qui traîne devant le mur du treuil ferait d'autres ombres
       if (!w.lantern.carried) { if (w.lamps[0]!.carried) r.putLamp(480, 330); r.takeLantern(); }
@@ -73,7 +84,7 @@ export const SOLUTION: Record<string, Aide> = {
     else if (c === 'arbre') { if (w.player.pos.y > 700) { va('arbre', [186, 344], [350, 336]); r.ring(); r.wait(7); va('arbre', [350, 180]); } va('arbre', [207, 170]); crete2('arbre'); }
     else { if (c === 'champ') { va('champ', [118, 290], [262, 240]); tient('veil'); r.until(() => !w.player.frozen, 14); input.injectMove({ x: 1, y: 0 }); r.until(() => w.checkpointId === 'portes', 14); input.injectMove({ x: 0, y: 0 }); r.wait(2); } va('champ', [762, 160]); r.use('porte1'); r.wait(4.4); r.walkTo(pli('champ').x + 766, 634, { seconds: 4 }); input.injectMove({ x: .1, y: -1 }); r.wait(3); input.injectMove({ x: 0, y: 0 }); libre(); }
   },
-  attelage: (r, w, input, libre) => {
+  attelage: (r, w, input, libre, voie) => {
     r.stow(); r.takeLantern(); const f = w.flags, c = () => f.at_cran ?? 0, l = () => w.watchers.filter(v => v.id.startsWith('haleur')), calme = () => { if (!l().length) return; r.press('veil', true); r.until(() => !l().length, 40); r.press('veil', false); r.wait(.2); };
     r.press('veil', false); libre();
     if (w.player.pos.y > 330) { r.walkTo(230, 470, { near: 6, seconds: 8 }); } if (w.player.pos.x < queue(c()) - 20) {
@@ -87,6 +98,7 @@ export const SOLUTION: Record<string, Aide> = {
       else if (l().length > 1) { r.wait(1.6); const [bas, haut] = [...l()].sort((a, b) => b.pos.y - a.pos.y); if (bas && haut) r.walkTo(x + Math.sign(haut.pos.x - bas.pos.x) * 130, 300, { near: 6 }); } else r.walkTo(x + (v.pos.x > x ? -74 : 74), 298, { near: 6 }); };
     for (let i = 0; i < 12 && c() < CRANS; i++) { passer(); calme(); const vers = suivant(c()); r.walkTo(queue(vers) + 300, 270, { near: 6 }); r.ring(); r.until(() => c() === vers, 9); r.until(() => l().length > 0, 8); passer(); calme(); libre(); }
     if (w.player.pos.x < POSTE.x) passer();
+    if (voie === 'douce' && !f.vieil_eteigneur) { calme(); for (let i = 0; i < 6 && (f.at_roule ?? 0) < 3; i++) { r.use('cloche'); r.wait(1.2); } r.walkTo(CHEVET.x + 4, CHEVET.y, { near: 3 }); r.ring(); r.wait(2.4); r.use('bois'); for (let i = 0; i < 2; i++) { r.step(22); r.tap('use'); } r.wait(.9); leve(r, .8); r.press('veil', true); r.wait(1.1); r.press('veil', false); r.wait(.5); libre(); }
     calme(); r.walkTo(1790, 236, { near: 4 }); r.walkTo(PASSAGE.x - 6, 190, { near: 4, seconds: 6 }); pousse(r, input, -1, () => w.player.frozen, 4); r.wait(4); libre();
   },
   dessous: (r, w, input, libre) => {
@@ -94,13 +106,16 @@ export const SOLUTION: Record<string, Aide> = {
     if (!w.flags.dessous) { const m = w.objects.find(o => o.model === 'mannequin' && o.pos.x > 560); if (m) { r.pick(m.uid); r.stow(); } lampe(640, 232); r.wait(1.6); r.walkTo(676, 206); r.until(() => au('porte'), 16); libre(); }
     r.takeLantern(); r.walkTo(744, 184); pousse(r, input, -1, () => w.player.frozen, 3); libre();
   },
-  fonderie: (r, w, _input, libre) => {
+  fonderie: (r, w, _input, libre, voie) => {
     r.stow(); const a = (id: string) => w.watchers.find(v => v.id === id)!, reste = (x: number, y: number) => Math.hypot(w.player.pos.x - x, w.player.pos.y - y);
     // repris, sa petite cloche a roulé à deux pas : il ne s'en va jamais sans elle
     const sienne = () => { if (!w.player.hasHelmet && w.hotspots.some(h => h.id === 'casque')) { r.use('casque'); r.until(() => w.player.hasHelmet && !w.player.frozen, 10); } }; if (w.player.pos.x < 200 || w.flags.fonderie) sienne();
     /** au pas du marteau : il ne marche que pendant que le métal chante */
     const rythme = (x: number, y: number, s = 80) => { const fin = w.time + s; while (reste(x, y) > 6 && w.time < fin && !w.player.frozen) { const f = a('forgeron'); if (f.anim !== 'forge') { r.press('veil', true); r.until(() => f.anim === 'forge', 40); r.press('veil', false); } else if (f.animTime > .05 && f.animTime < 2.4) r.walkTo(x, y, { seconds: 2.8 - f.animTime, near: 4 }); else r.step(); } };
-    if (!w.flags.fonderie) {
+    if (!w.flags.fonderie && voie === 'dure') {
+      if (w.player.pos.x < 560) { rythme(290, 286); rythme(476, 284); rythme(600, 262); } for (let k = 0; k < 3 && (w.flags.fonderie_cran ?? 3) > 2; k++) { r.use('chariot_s'); r.wait(1.8); }
+      for (let k = 0; k < 3 && !w.flags.fonderie; k++) { r.walkTo(770, 270); r.ring(); r.wait(1); libre(); r.until(() => !!w.flags.fonderie, 24); } r.wait(2);
+    } else if (!w.flags.fonderie) {
       if (!w.player.bag.includes('habit') && !w.objects.some(o => o.model === 'habit' && o.pos.x > 560)) { rythme(240, 366); prend(r, w, 'habit'); r.stow(); rythme(290, 286); rythme(476, 284); }
       prend(r, w, 'seau', 'habit'); r.stow(); if (w.player.pos.x < 560) rythme(600, 262);
       const o = a('geant_o'); r.until(() => o.anim === 'dort_debout', 40); r.place('habit', 730, 170); r.place('seau', 730, 170, 0, 1); r.stow(); r.walkTo(730, 250); r.ring(); r.until(() => !!w.flags.fonderie, 45); libre(); r.until(() => w.checkpointId === 'ouverte', 30);
@@ -108,37 +123,45 @@ export const SOLUTION: Record<string, Aide> = {
     if (w.flags.fonderie! < 0) { r.walkTo(520, 268, { veiled: true, seconds: 60 }); r.until(() => ['geant_o', 'geant_e'].every(id => a(id).state === 'ronde' && Math.abs(a(id).pos.x - 790) > 120), 40); r.walkTo(740, 268, { veiled: true, seconds: 40 }); r.walkTo(806, 172, { veiled: true, seconds: 40 }); } else r.walkTo(806, 172);
     r.walkTo(798, 140, { seconds: 4 }); r.wait(3); libre();
   },
-  cour: (r, w, input, libre) => {
+  cour: (r, w, input, libre, voie) => {
     // oubliée dans la ruelle, elle se reprend comme on est venu : en attendant sous le porche que le géant s'éloigne
     if (!w.lantern.carried && w.lantern.pos.x < 300 && w.player.pos.x > 300) { const g = w.watchers[0]!; r.walkTo(350, 266); r.until(() => g.state === 'ronde' && g.facing < 0 && g.pos.x < 200, 60); r.walkTo(162, 232, { veiled: true }); r.press('veil', true); r.until(() => g.state === 'ronde' && g.pos.x > 225, 60); r.press('veil', false); }
     r.stow(); r.takeLantern(); const v = w.watchers[0]!, moudre = () => { r.use('treuil'); r.press('use', true); r.wait(12); r.press('use', false); r.wait(.3); };
     if (w.flags.cour === undefined) {
       if (w.player.pos.x < 300) { r.walkTo(162, 232, { veiled: true }); r.press('veil', true); r.until(() => v.state === 'ronde' && v.pos.x < 110, 60); r.press('veil', false); r.walkTo(420, 262); }
       if (!w.flags.cour_barque) { moudre(); if (!w.flags.cour_barricade) { r.use('taquet'); r.wait(1); /* le fracas l'attire : immobile dans le noir, le temps qu'il cherche et qu'il rentre */ r.walkTo(744, 292, { veiled: true }); r.press('veil', true); r.wait(6); r.until(() => v.state === 'ronde' && v.pos.x < 260, 90); r.press('veil', false); } moudre(); } libre();
+      if (w.flags.cour === undefined && voie === 'dure') {
+        if (!w.objects.some(o => o.model === 'grand_manteau' && w.pickable(o)) && !w.player.bag.includes('grand_manteau')) { r.use('manteau'); r.wait(1); }
+        for (const b of [...w.player.bag]) if (b && b !== 'grand_manteau' && b !== 'chapeau' && w.player.bag.filter(q => !q).length < 2) { r.place(b, w.player.pos.x - 60, w.player.pos.y + 20); r.stow(); } prend(r, w, 'grand_manteau', 'chapeau'); r.place('grand_manteau', 744, 252); r.place('chapeau', 744, 252); r.stow(); r.takeLantern(); r.walkTo(742, 291); input.injectMove({ x: 0, y: -.3 }); r.step(3); input.injectMove({ x: 0, y: 0 }); r.wait(.4); leve(r, .45); libre(); r.until(() => w.flags.cour === -1, 60); libre();
+      }
       if (w.flags.cour === undefined) { if (w.player.bag.includes(null) && w.objects.some(o => o.model === 'grand_manteau' && w.pickable(o))) r.pick('grand_manteau'); else if (!w.player.bag.includes(null) && !w.player.bag.includes('grand_manteau')) { r.place(w.player.bag[0]!, w.player.pos.x + 20, w.player.pos.y); r.stow(); r.pick('grand_manteau'); }
         if (w.player.bag.includes('grand_manteau')) { r.use('corde'); r.wait(1); } r.use('corde'); r.walkTo(572, 262); r.wait(1); for (let i = 0; i < 2; i++) { r.press('raise', true); r.wait(.45); r.press('raise', false); r.wait(.4); } r.wait(1); libre(); r.press('cancel', true); r.press('cancel', false); }
     }
     r.takeLantern(); r.walkTo(470, 236); r.walkTo(470, 180); r.walkTo(661, 128, { seconds: 12 }); r.wait(3); libre();
   },
-  arche: (r, w, input, libre) => {
+  arche: (r, w, input, libre, voie) => {
     r.stow(); r.takeLantern(); const coups: Record<string, number[]> = { m2: [.55, .55], m4: [.55, .55], m1: [.55], m5: [] };
     if (!w.flags.arche_porte) { if (w.player.pos.y < 250) r.walkTo(w.player.pos.x, 300); for (const id of ['m2', 'm4', 'm1', 'm5']) { r.use(id); for (const g of coups[id]!) { r.wait(g - 3 / 60); r.tap('use'); } r.wait(3); } r.until(() => !!w.flags.arche_porte, 6); r.wait(5); libre(); }
+    if (voie === 'douce' && w.flags.rue !== 1 && w.player.pos.x < 1200) { prend(r, w, 'manteau', 'pot'); r.place('manteau', 1128, 260); r.place('pot', 1128, 260, 4); r.stow(); r.putLantern(1128, 302); r.until(() => w.flags.rue === 1, 8); libre(); r.takeLantern(); }
     if (w.player.pos.x < 1200) { r.walkTo(1044, 253, { near: 3 }); pousse(r, input, -1, () => w.checkpointId === 'place', 8); r.wait(1.2); }
     r.walkTo(1462, 262, { seconds: 40 }); r.wait(40); libre();
   },
-  grenier: (r, w, input, libre) => {
+  grenier: (r, w, input, libre, voie) => {
     const g = rang(r, w, input); r.stow(); if (w.player.z > 0) { g.sortir(); libre(); return; } if (!w.lantern.carried) r.takeLantern();
     // d'abord les places vides de la file, avec n'importe quelle lampe qui n'y est pas ; de l'autre côté, on rentre avec la lampe
     const vides = () => [2, 3, 4, 5, 6, 7, 8, 9, 13, 14].filter(n => !g.juste(n)), libres = () => w.objects.filter(o => o.model === 'veilleuse' && w.pickable(o));
+    if (voie === 'dure' && !g.estLa() && !vides().filter(n => n < 10).length && g.juste(0) && !w.player.bag.includes('veilleuse')) { g.voler(0); r.stow(); if (!g.traverser(false)) return; r.walkTo(770, PLAN.a + 92); }
     const est = (x: number) => x > 640, poser = (n: number) => { r.wait(1.3); if (!w.player.bag.includes('veilleuse')) { const o = libres().filter(q => est(q.pos.x) === g.estLa() && (q.pos.y > 600 || q.pos.x < 122 || est(q.pos.x))).sort((a, b) => Math.abs(a.pos.x - place(n).x) - Math.abs(b.pos.x - place(n).x))[0]; if (o) r.pick(o.uid); } r.stow(); const o = g.lampe(place(n).x, place(n).y); if (o && !g.juste(n) && Math.hypot(o.pos.x - place(n).x, o.pos.y - place(n).y) < 13) { r.pick(o.uid); r.stow(); } r.place('veilleuse', place(n).x, place(n).y); r.stow(); };
     for (let k = 0; k < 14; k++) {
       const v = vides(), a = g.estLa(), ici = v.find(n => (n > 9) === a); if (ici !== undefined) { poser(ici); continue; } if (v.length) { if (a) g.rentrer(); else g.traverser(); continue; }
       if (!a) { g.traverser(); continue; } if (g.juste(15)) { if (g.monter()) { r.wait(1); g.sortir(); libre(); } return; } poser(15); if (!g.juste(15) && !w.player.bag.includes('veilleuse')) g.rentrer();
     }
   },
-  porte: (r, w, _, libre) => {
+  porte: (r, w, _, libre, voie) => {
     const pousser = (id: string) => { r.use(id); r.wait(.4); libre(); }; if (!w.lantern.carried) r.takeLantern(); r.stow();
     if (w.checkpointId === 'start') { r.walkTo(270, 372); r.wait(1); libre(); } const f = w.flags;
+    // la grande cloche poussée d'un seul rang : son ombre avale l'autre
+    if (!f.porte_fin && voie === 'dure') { if (!f.porte_clou) { prend(r, w, 'grand_cerfvolant', 'bobine'); r.stow(); r.use('clou4'); r.wait(.4); } for (let k = 0; k < 5 && f.porte_cran !== 2; k++) r.use('bobine'); for (let k = 0; k < 4 && f.porte_cloche !== 2; k++) pousser('cloche_o'); r.stow(); r.walkTo(300, 410); r.until(() => !!f.porte_fin, 120); }
     if (!f.porte_fin) { if (f.porte_clou && f.porte_clou !== 4) r.use(`clou${f.porte_clou - 1}`); for (let k = 0; k < 4 && (f.porte_cloche ?? 3) > 0; k++) pousser('cloche_o'); if (!f.porte_clou) { prend(r, w, 'grand_cerfvolant', 'bobine'); r.stow(); r.use('clou3'); r.wait(.4); } for (let k = 0; k < 5 && f.porte_cran !== 3; k++) r.use('bobine'); r.stow(); r.walkTo(300, 410); r.until(() => !!f.porte_fin, 40); }
     r.until(() => w.checkpointId === 'ouverte', 60); libre(); r.walkTo(214, 344, { near: 4 }); r.wait(30);
   },
@@ -155,7 +178,12 @@ export const SOLUTION: Record<string, Aide> = {
     if (dehors()) { r.walkTo(408, 582, { near: 4 }); pousse(r, input, -1, () => !dehors(), 14); libre(); r.wait(2); }
     if (!w.lantern.carried) r.takeLantern(); r.walkTo(309, 302, { near: 6 }); if (w.checkpointId !== 'trappe') { r.use('trappe'); r.until(() => w.checkpointId === 'trappe' && !w.player.frozen, 60); } r.walkTo(309, 300, { near: 5 }); pousse(r, input, -1, () => w.player.frozen, 4); r.wait(6); libre();
   },
-  fond: (r, w, input, libre) => {
+  fond: (r, w, input, libre, voie) => {
+    // au retour de la frise, c'est l'ombre qui obéit : le héros, lui, reste figé jusqu'au bout
+    if (/^(retour|jeu|eclipse|matin)$/.test(w.checkpointId)) {
+      if (w.checkpointId === 'retour') { r.wait(3); input.injectMove({ x: -1, y: 0 }); r.wait(1.4); input.injectMove({ x: 0, y: 0 }); r.wait(4); if (voie !== 'dure') { leve(r, .6); r.until(() => w.checkpointId === 'jeu', 90); } }
+      r.wait(200); return;
+    }
     const la = (id: 'manteau' | 'balle') => w.objects.find(o => o.model === id), ici = (id: 'manteau' | 'balle') => { const o = la(id); return !!o && Math.hypot(o.pos.x - 402, o.pos.y - 204) < 7; };
     if (w.checkpointId !== 'pret') {
       r.stow(); if (w.lantern.pos.z > 50 && !w.player.hasLantern) { if (w.player.z < 90) { r.walkTo(572, 206); pousse(r, input, -1, () => w.player.z >= 95.9); } r.wait(3); r.takeLantern(); }
@@ -171,8 +199,9 @@ export const SOLUTION: Record<string, Aide> = {
     if (!w.lantern.carried) { va(w.lantern.pos.x); r.takeLantern(); } va(2760); r.wait(3); if (w.checkpointId !== 'ouvert') { r.walkTo(2840, 308, { near: 3 }); r.wait(1); for (let i = 0; i < 2; i++) { r.press('raise', true); r.wait(.7); r.press('raise', false); r.wait(.5); } r.until(() => w.checkpointId === 'ouvert', 40); r.wait(1); }
     r.walkTo(2840, 300, { near: 3 }); pousse(r, input, -1, () => w.player.frozen, 4); r.wait(3); libre();
   },
-  atelier: (r, w, _, libre) => {
-    r.stow(); r.takeLantern(); if (!w.flags.derniere) { r.walkTo(232, 200); r.use('main'); r.press('use', true); r.wait(1.4); r.press('use', false); r.wait(1); r.aim(252, 180); r.press('use', true); r.wait(6); r.press('use', false); r.wait(1); }
+  atelier: (r, w, _, libre, voie) => {
+    r.stow(); r.takeLantern(); if (voie === 'dure' && w.flags.derniere !== 2) { r.walkTo(232, 200); const h = w.hotspots.find(q => q.id === 'main')!; r.approach(h.x, h.y, 20); r.aim(h.x, h.y); r.press('use', true); r.until(() => w.flags.derniere === 2, 100); r.wait(12); r.press('use', false); r.wait(1); }
+    if (!w.flags.derniere) { r.walkTo(232, 200); r.use('main'); r.press('use', true); r.wait(1.4); r.press('use', false); r.wait(1); r.aim(252, 180); r.press('use', true); r.wait(6); r.press('use', false); r.wait(1); }
     prend(r, w, 'grand_cerfvolant', 'bobine'); r.stow(); r.walkTo(150, 174); r.use('porte'); r.wait(4); libre();
   },
   puits: (r, w, input, libre) => {
@@ -206,24 +235,28 @@ export const SOLUTION: Record<string, Aide> = {
   dortoir: (r, w, input, libre) => {
     const d = dormeur(r, w, input); if (w.player.hasLantern) { r.walkTo(1000, 236, { seconds: 14 }); r.until(() => w.player.anim === 'lit_dort', 20); } if (w.player.frozen) d.lever(); d.clochette(); r.wait(6); if (d.chambre() && d.nef()) d.porte(); libre();
   },
-  lampes: (r, w, input, libre) => {
+  lampes: (r, w, input, libre, voie) => {
     const N = 316, dehors = () => /^(coin|miroir)$/.test(w.checkpointId), pres = (d: number) => w.checkpointId !== 'nuit' && w.watchers.some(v => v.id.startsWith('ronde') && Math.hypot(v.pos.x - w.player.pos.x, v.pos.y - w.player.pos.y) < (v.state === 'dort' ? 70 : v.state === 'script' ? 68 : d));
     /** l'un d'eux approche : la cape, et plus un geste */
     const va = (x: number, y: number, near = 5) => { for (let i = 0; i < 500 && Math.hypot(w.player.pos.x - x, w.player.pos.y - y) > near + 2; i++) { if (w.player.frozen) { r.until(() => !w.player.frozen, 12); casque(); } if (w.player.pos.y > N && pres(w.player.hasLantern ? 136 : 96)) { r.press('veil', true); r.until(() => !pres(w.player.hasLantern ? 152 : 112) || w.player.frozen, 60); r.press('veil', false); r.step(4); } else r.walkTo(x, y, { near, seconds: .4 }); } };
     const casque = () => { if (!w.player.hasHelmet && w.hotspots.some(h => h.id === 'casque')) { r.use('casque'); r.wait(1.5); } }, lampe = () => { if (!w.flags.lampes_notre) { const h = w.hotspots.find(q => q.id === 'lanterne'); if (!h) return; for (let k = 0; k < 4 && !w.player.frozen; k++) { va(h.x, h.y, 3); r.until(() => !pres(70), 20); r.tap('lantern'); r.wait(.1); } libre(); } else if (!w.lantern.carried) { va(w.lantern.pos.x, w.lantern.pos.y + 14, 8); r.takeLantern(); } };
     r.stow(); casque();
+    // l'ombre de l'échelle, jusqu'à la trappe
+    if (!dehors() && voie === 'dure' && !w.flags.souffrant) { lampe(); va(724, N + 34); r.walkTo(724, 286, { near: 6 }); const J = LAMPES.spawn.juste!, T = LAMPES.spawn.trappe!; r.putLantern(J.x, J.y); r.wait(2.5); r.walkTo(T.x, T.y + 4, { near: 3 }); input.injectMove({ x: 0, y: -1 }); r.until(() => w.flags.souffrant === -1, 14); input.injectMove({ x: 0, y: 0 }); r.wait(3); libre(); r.until(dehors, 20); libre(); if (!dehors()) return; }
     if (!dehors() && w.flags.souffrant !== 1) { if (w.player.z > 0) { input.injectMove({ x: 0, y: 1 }); r.until(() => w.player.z === 0 || w.player.frozen, 6); input.injectMove({ x: 0, y: 0 }); libre(); } lampe(); va(724, N + 34); r.walkTo(724, 286, { near: 6 }); r.walkTo(842, 236, { near: 6 }); r.press('veil', true); r.until(() => w.flags.souffrant === 1, 40); r.press('veil', false); libre(); }
     if (!dehors() && w.flags.souffrant === 1) { r.until(() => w.checkpointId === 'nuit', 20); lampe(); for (let k = 0; k < 2 && w.player.hasHelmet; k++) { r.walkTo(322, N + 28, { near: 4, seconds: 40 }); r.tap('lantern'); r.wait(.2); libre(); r.wait(.3); } r.walkTo(900, 420, { near: 6, seconds: 30 }); r.walkTo(1104, N + 40, { near: 5, seconds: 20 }); r.wait(8); r.walkTo(1144, N + 10, { near: 4, seconds: 12 }); input.injectMove({ x: 0, y: -1 }); r.until(() => w.player.frozen, 6); input.injectMove({ x: 0, y: 0 }); r.until(dehors, 10); libre(); }
     if (dehors()) { r.wait(2); libre(); r.takeLantern(); r.wait(.5); casque(); r.use('flaque'); libre(); }
   },
-  salle: (r, w, _, libre) => {
+  salle: (r, w, input, libre, voie) => {
     const N = 216, etape = () => w.flags.sl_etape ?? 0, suivre = (n: number, s = 40) => { r.until(() => etape() > n, s); libre(); }, tout = () => { for (const id of ['mannequin', 'cape_theatre', 'perche'] as const) if (!w.player.bag.includes(id)) r.pick(id); }, prends = () => { if (!w.lantern.carried) r.takeLantern(); };
     const lampes = (rampe: [number, number], lanterne: [number, number]) => { prends(); if (w.lamps[0]!.carried) r.putLamp(...rampe); r.putLantern(130, N + 118); r.takeLamp('rampe'); r.putLamp(...rampe); r.notch('rampe', 2); prends(); r.putLantern(...lanterne); }, signe = () => { for (let i = 0; i < 2; i++) { r.hold('raise', 14); r.step(16); } };
     for (let k = 0; k < 12; k++) {
-      const n = etape(); if (w.lamps[0]!.carried && n !== 1 && n !== 3) r.putLamp(396, N + 122); if (n > 0 && n !== 2 && n !== 9) tout();
+      const n = etape(); if (w.lamps[0]!.carried && n !== 1 && n !== 3) r.putLamp(396, N + 122); if (n > 0 && n !== 2 && n !== 9 && !w.flags.acteur) tout();
       if (n === 0 || n === 4) { r.ring(); r.wait(1); libre(); suivre(n, 20); } else if (n === 1) { r.place('mannequin', 170, N + 26); lampes([170, N + 49], [172, N + 116]); suivre(n); } else if (n === 2) { prends(); r.putLantern(250, N + 92); suivre(n, 12); if (etape() === 2) { tout(); r.place('mannequin', 170, N + 26); lampes([170, N + 49], [250, N + 92]); suivre(n); } }
       else if (n === 3) { r.place('cape_theatre', 300, N + 42); r.place('perche', 300, N + 46); lampes([300, N + 24], [300, N + 116]); suivre(n); } else if (n === 5) { prends(); r.place('mannequin', 352, N + 26); r.walkTo(352, N + 124); r.walkTo(352, N + 60, { seconds: 8 }); suivre(n, 14); }
-      else if (n === 6) { prends(); signe(); r.wait(1); r.use('porte'); r.step(20); r.tap('use'); suivre(n); } else if (n === 7) { prends(); r.ring(); r.wait(5); signe(); libre(); suivre(n, 20); } else { prends(); tout(); r.use('trappe'); r.wait(12); libre(); return; }
+      else if (n === 6) { prends(); signe(); r.wait(1); r.use('porte'); r.step(20); r.tap('use'); suivre(n); } else if (n === 7) { prends(); r.ring(); r.wait(5); signe(); libre(); suivre(n, 20); } else if (voie === 'douce' && !w.flags.salle) { tout(); r.stow(); prends(); r.putLantern(SALLE_GEO.axe - 10, N + 100); r.until(() => w.flags.salle === 1, 12); libre(); }
+      else if (voie === 'douce' && !w.flags.acteur) { tout(); r.stow(); r.takeLantern(); r.walkTo(30, N + 68); input.injectMove({ x: -1, y: 0 }); r.wait(6); input.injectMove({ x: 0, y: 0 }); libre(); return; }
+      else { if (w.flags.salle !== 1) prends(); if (!w.flags.acteur) tout(); r.use('trappe'); r.wait(12); libre(); return; }
     }
   },
 };
