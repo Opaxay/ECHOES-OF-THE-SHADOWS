@@ -87,6 +87,8 @@ export const COUR: RoomDef = {
     [{ x: P.breche.x1, y: 0 }, { x: P.breche.x1, y: P.nord + 2 }, { x: P.voute.x0, y: P.nord + 2 }, { x: P.voute.x0, y: P.nord - 14 }, { x: P.voute.x1, y: P.nord - 14 }, { x: P.voute.x1, y: P.nord + 2 }, { x: P.w, y: P.nord + 2 }, { x: P.w, y: 0 }],
     // sous la loge on ne tient pas debout : son rebord lui mangeait la tête. On passe devant
     quad(P.loge.x0 - 8, P.ouest.y, P.loge.x1 + 8, P.loge.y - 5),
+    // le poteau du linge : entre l'eau et lui, il barrait le visage. Ses deux pans mènent devant, sans accrocher celui qui longe le quai
+    [{ x: P.corde.ax - 14, y: P.canal.y1 }, { x: P.corde.ax + 14, y: P.canal.y1 }, { x: P.corde.ax + 4, y: P.corde.ay + 2 }, { x: P.corde.ax - 4, y: P.corde.ay + 2 }],
     quad(P.est.x0 - 4, P.nord, P.w, P.canal.y1), quad(0, P.sud, P.w, P.h), quad(-20, 0, 6, P.h), quad(P.w - 6, 0, P.w + 20, P.h),
     quad(P.pierre.x0, P.pierre.y0, P.pierre.x1, P.pierre.y1), quad(P.treuil.x - 9, P.treuil.y - 5, P.treuil.x + 9, P.treuil.y + 4),
   ],
