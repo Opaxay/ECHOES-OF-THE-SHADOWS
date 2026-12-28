@@ -54,7 +54,7 @@ class Operateur {
     this.finPlanche = im[im.length - 1]!.t; this.sons = this.sons.filter(s => s.t > this.finPlanche); this.images = [];
   }
   /** Fin de la prise. */
-  finir() { if (this.images.length) this.ranger(); return { planches: this.planche, images: this.n, duree: Math.round(this.t) }; }
+  finir() { if (this.noir) { this.images.pop(); this.n--; } if (this.images.length) this.ranger(); return { planches: this.planche, images: this.n, duree: Math.round(this.t) }; }
 }
 
 /** Un lieu joué depuis son propre départ, avec ce qu'on y apporte d'ordinaire. */
@@ -70,12 +70,15 @@ async function lieu(id: string, o: Reglage) {
   const joue = (l: readonly Pas[]) => { for (const [quoi, a = 0, b = 0] of l) {
     if (quoi === 'va') r.walkTo(a, b, { near: 4, seconds: 14 }); else if (quoi === 'attend') r.wait(a); else if (quoi === 'leve') { r.press('raise', true); r.wait(a || 1.6); r.press('raise', false); r.wait(.3); }
     else if (quoi === 'sonne') { const e = w.level.echoes.length; r.ring(); r.wait(1); const ici = w.echoId; libre(); r.wait(.8); notes.push(`sonné en ${Math.round(w.player.pos.x)},${Math.round(w.player.pos.y)} : ${ici ?? `rien (${e} dans le lieu)`}`); }
-    else if (quoi === 'sans') { r.takeLantern(); } libre();
+    else if (quoi === 'ramasse') { for (let k = 0; k < 6; k++) { const q = w.objects.find((v: Jeu) => w.pickable(v)); if (!q || !w.player.bag.includes(null)) break; if (!r.pick(q.uid)) r.walkTo(q.pos.x + (k % 2 ? 34 : -34), q.pos.y + 26, { near: 4, seconds: 5 }); } r.stow(); }
+    else r.takeLantern(); libre();
   } };
   const p = partie(w, r, input, () => op.t), suite: Tour = avec; let raison = '', bloque: string | null = null, deja = new Set<string>();
   // ce qu'un joueur prend le temps de regarder à chaque étape, que la solution sauterait
   const etape = () => { const k = suite.etape?.(w); if (k && !deja.has(k)) { deja.add(k); const l = suite.arrets?.[k] ?? suite.arrets?.['*']; if (l) joue(l); } };
   const essaie = (f: () => void) => { try { f(); return true; } catch (e) { if (e !== FIN) { raison = e instanceof Error ? `${e.message}` : String(e); notes.push(`incident à ${op.t.toFixed(0)} s : ${raison}`); } try { relacher(input); if (e !== FIN) r.wait(3); } catch { /* la salle change */ } return false; } };
+  // la main du robot est trop vive pour l'oeil : après chaque prise et chaque pose, le temps de voir ce qui a changé
+  const reel = { pick: r.pick, place: r.place, putLantern: r.putLantern, takeLantern: r.takeLantern }, pause = avec.pause ?? .6; for (const [k, f] of Object.entries(reel)) r[k] = (...a: unknown[]) => { const av = signe(), q = (f as (...a: unknown[]) => unknown).apply(r, a); if (signe() !== av) r.wait(pause); return q; };
   essaie(() => { libre(); r.wait(1.5); });
   if (o.ecart) { for (const l of avec.ecart ?? []) essaie(() => { joue(l); }); }
   else {
@@ -86,7 +89,7 @@ async function lieu(id: string, o: Reglage) {
       essaie(() => { libre(); etape(); const suivi = () => { libre(); etape(); }; const f = DOUCE[id]; if (f) f(p); else SOLUTION[id]!(r, w, input, suivi); relacher(input); libre(); r.wait(20); });
     }
   }
-  host.step = step0; const fin = op.finir(); return { ...fin, morts, bloque, notes, souvenirs: Object.keys(w.flags).filter(k => k.startsWith('echo_')) };
+  host.step = step0; Object.assign(r, reel); const fin = op.finir(); return { ...fin, morts, bloque, notes, souvenirs: Object.keys(w.flags).filter(k => k.startsWith('echo_')) };
 }
 const ORDRE = ['puits', 'lavoir', 'seuil', 'dehors', 'toits', 'cour', 'arche', 'dortoir', 'fonderie', 'lampes', 'coulisses', 'salle', 'dessous', 'grenier', 'atelier', 'porte', 'route', 'attelage', 'fenetre', 'murs', 'foyer', 'fond', 'frise', 'rond'];
 

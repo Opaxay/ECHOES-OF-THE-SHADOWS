@@ -63,7 +63,7 @@ export const SOLUTION: Record<string, Aide> = {
       prend(r, w, ...COSTUME, 'cerceau'); r.stow(); r.place('cerceau', 640, 296); r.stow(); r.putLantern(596, 360); r.takeLamp('rampe'); r.putLamp(686, 360); r.notch('rampe', 0); r.until(() => w.checkpointId !== 'start', 16); libre();
     }
     // sans les trois, la salle ne se joue pas : elle nous renverrait les chercher ici
-    prend(r, w, ...COSTUME); r.stow(); r.walkTo(836, 278, { seconds: 20 }); pousse(r, input, -1, () => w.player.frozen, 3); libre();
+    prend(r, w, ...COSTUME); r.stow(); r.takeLantern(); r.walkTo(836, 278, { seconds: 20 }); pousse(r, input, -1, () => w.player.frozen, 3); libre();
   },
   route: (r, w, input, libre) => {
     r.stow(); r.takeLantern(); const c = w.checkpointId, va = (id: Parameters<typeof pli>[0], ...l: (readonly [number, number])[]) => { const p = pli(id); for (const [x, y] of l) { r.walkTo(p.x + x, p.y + y, { near: 3, seconds: 12 }); r.wait(2); libre(); } }, tient = (a: 'raise' | 'veil') => { r.press(a, true); r.wait(.9); r.press(a, false); r.wait(4.6); };
