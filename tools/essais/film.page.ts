@@ -63,7 +63,7 @@ async function lieu(id: string, o: Reglage) {
   await g.load(id, 'start', { bag: avec.sac ?? fiche.bag, flags: { ...avec.flags }, journal: livreDe(rang) });
   const notes: string[] = [], croit = () => [...w.beliefs.solids.values()].filter((s: Jeu) => s.on).length;
   const signe = () => `${Object.entries(w.flags).join()}|${w.checkpointId}|${w.player.bag.join()}|${w.lantern.carried}${w.lantern.lit}|${w.lamps.map((l: Jeu) => `${l.carried}${l.notch}`).join()}|${w.objects.length}|${[...w.puppets.keys()].join()}|${croit()}|${w.watchers.map((v: Jeu) => v.state).join()}|${w.braziers.map((b: Jeu) => b.lit).join()}`;
-  const op = new Operateur(g, o.lache, () => w.player.pos, () => w.player.frozen || w.inEcho || w.inSnuff, signe);
+  const op = new Operateur(g, o.lache / (avec.serre ?? 1), () => w.player.pos, () => w.player.frozen || w.inEcho || w.inSnuff, signe);
   let duLieu = 0, morts = 0; const m0 = w.reprise.salle?.morts ?? 0; let vus = m0; const fini = () => g.ui.screen === 'end', change = () => w.level.id !== id || g.phase !== 'play' || fini();
   host.step = () => { if (change()) throw FIN; step0(); op.pas(); if (++duLieu > 60 * 60 * 25) throw new Error('vingt-cinq minutes dans le même lieu'); const m = w.reprise.salle?.morts ?? 0; if (m > vus) { morts += m - vus; vus = m; throw new Error('mort'); } vus = m; };
   const libre = () => { for (let i = 0; i < 90 * 60 && (w.player.frozen || w.inEcho || w.inSnuff); i++) host.step(); };
