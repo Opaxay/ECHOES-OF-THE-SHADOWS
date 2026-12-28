@@ -215,4 +215,13 @@ describe('la fonderie', { timeout: 120_000 }, () => {
     // un appui donné pendant que le chariot roule n'est pas perdu, quel que soit son rythme
     for (const n of [14, 20, 27, 33, 40]) { const { r, obj, w } = start('porte'); r.use('chariot_s'); r.step(n); r.tap('use'); r.wait(4); expect(obj('chariot')!.pos.y, `${n} images`).toBe(G.chariot.crans[1]); expect(w.player.frozen).toBe(false); }
   });
+
+  it('les braises et l\'enclume ne se jettent pas aux pieds un rond noir plus large qu\'elles', () => {
+    const feux = FONDERIE.lights.filter(l => /^(braise\d|enclume)$/.test(l.id)); expect(feux).toHaveLength(G.braises.length + 1);
+    for (const l of feux) {
+      const dessous = FONDERIE.occluders.filter(o => o.kind === 'cyl' && Math.hypot(o.x - l.pos.x, o.y - l.pos.y) < 6); expect(dessous, l.id).toHaveLength(1);
+      // le rond que la flamme, posée au-dessus, dessine au sol autour de ce qui la porte
+      const o = dessous[0]!; if (o.kind === 'cyl') expect(o.r * l.pos.z / (l.pos.z - o.z1), l.id).toBeLessThan(9);
+    }
+  });
 });
