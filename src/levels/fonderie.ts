@@ -370,7 +370,7 @@ export default function fonderie(): Level {
       if (typeof createImageBitmap === 'function') for (const id of ['porte', 'poche', 'outils', 'soufflet'] as const) void bande(id).then(images => { if (w.level !== this) return; if (id === 'porte') porte.image = new Porte(w, images[0]!); else if (id === 'soufflet') souffle.charger(images); else if (id === 'outils') w.extraSprites.push(forge.outils = { frame: images[0]!, ...SPRITES.outils.at, alpha: 0 }); else { balance.images = images; w.extraSprites.push(balance.s = { frame: images[balance.i]!, ...SPRITES.poche.at }); } });
     },
     update(_, dt) {
-      t += dt; const p = w.player; for (const q of [...sonne]) if ((q.s -= dt) <= 0) { sonne.splice(sonne.indexOf(q), 1); q.f(); }
+      t += dt; const p = w.player; w.room.sac = p.pos.x > 600 ? 380 : 240; /* devant la porte, le sac s'ouvre à côté des rails : au milieu il cachait le chariot */ for (const q of [...sonne]) if ((q.s -= dt) <= 0) { sonne.splice(sonne.indexOf(q), 1); q.f(); }
       // même quand une scène le tient, il choisit comment il la voit
       if (occupe && p.frozen && !dessous && p.anim === null && !w.inEcho && w.input.pressed('lantern')) p.helmet = !p.helmet;
       if (occupe && !appui && w.input.pressed('use')) encore = true; appui = false;

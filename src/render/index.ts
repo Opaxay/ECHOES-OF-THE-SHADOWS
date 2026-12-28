@@ -11,6 +11,7 @@ import { depthFactor, voxelFrame } from '../art/voxsprite';
 import { paintShade } from '../puppets';
 import { Allure, Montre } from './allure';
 import { type TallMap, reliefOf, reliefTexture } from './relief';
+import { couvert, Trame } from './trame';
 import { SpriteAtlas } from './atlas';
 import { bindTarget, Program, target, texture, type GL, type Target } from './gl';
 import { AIR_FS, PARTICLE_FS, PARTICLE_VS } from './shaders/air';
@@ -110,11 +111,6 @@ function tallMap(geo: ImageBitmap): TallMap {
   const w = geo.width, h = geo.height, c = new OffscreenCanvas(w, h).getContext('2d')!; c.drawImage(geo, 0, 0); const px = c.getImageData(0, 0, w, h).data, z = new Uint8Array(w * h);
   for (let i = 0; i < z.length; i++) z[i] = px[i * 4 + 2]!; return { w, h, z };
 }
-/** Part du corps (0..1) masquée par un pilier, un drap, un mur, un géant : quinze points, des bottes au capuchon. `front` : draps mobiles et grands corps, absents du décor peint. */
-function hiddenAt(t: TallMap, x: number, y: number, z: number, front: readonly DrawSprite[]): number {
-  const veiled = (X: number, Y: number) => front.some(d => { const a = d.frame.surface.albedo, w = a.w, i = X - Math.round(d.x) + (d.flipX ? w - 1 - d.frame.ax : d.frame.ax), j = Y - Math.round(d.y) + Math.round(d.z ?? 0) + d.frame.ay; return i >= 0 && j >= 0 && i < w && j < a.h && a.data[(j * w + (d.flipX ? w - 1 - i : i)) * 4 + 3]! > 127; });
-  let n = 0; for (const up of [6, 13, 20, 27, 34]) for (const dx of [-5, 0, 5]) { const X = Math.round(x + dx), Y = Math.round(y - z - up); if (veiled(X, Y) || (X >= 0 && Y >= 0 && X < t.w && Y < t.h && Y + t.z[Y * t.w + X]! > y + 3)) n++; } return n / 15;
-}
 /** Ensoleillement 0..1 autour d'un point du sol, assez flou pour qu'un rayon de roue ne fasse pas clignoter la lanterne. */
 function dayAt(d: DayMap, ch: 'r' | 'g', x: number, y: number): number {
   const v = d[ch];
@@ -148,7 +144,7 @@ class GameRenderer implements Renderer {
   /** ce que la cloche écrase : la lanterne près du héros telle qu'on l'a vue brûler (le jeu l'a peut-être déjà coupée), sinon lui */
   private readonly lamp = { x: 0, y: 0, z: 0, radius: 150, r: 1, g: .7, b: .4, lit: false };
   private readonly carried: boolean[] = []; private readonly relief: boolean[] = [];
-  private camX = 0; private camY = 0; private shakeX = 0; private shakeY = 0; private heroOn = false; private ghost = 0; private vu = 0;
+  private camX = 0; private camY = 0; private shakeX = 0; private shakeY = 0; private heroOn = false; private ghost = 0; private readonly trame = new Trame();
 
   async init(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -275,9 +271,7 @@ class GameRenderer implements Renderer {
   }
   /** Derrière un pilier ou un grand drap on ne savait plus où l'on était : le corps presque entièrement caché revient en trame, là seulement où quelque chose le couvre. */
   private drawThrough(gpu: Gpu, s: Scene) {
-    const gl = this.gl, d = s.sprites.find(q => q.through), t = this.rooms.get(s.roomId)?.tall, k = d && t ? hiddenAt(t, d.x, d.y, d.z ?? 0, s.sprites.filter(q => q.y > d.y && (q.cloth || (q.frame.surface.albedo.h > 50 && !q.mute && (q.alpha ?? 1) > .6)))) : 0;
-    // au temps du jeu, pas au nombre d'images : à 30 images par seconde il mettait deux fois plus longtemps à reparaître
-    const dt = Math.max(0, Math.min(1, s.time - this.vu)); this.vu = s.time; this.ghost += ((k > .55 ? 1 : k < .4 ? 0 : this.ghost > .5 ? 1 : 0) - this.ghost) * (1 - Math.exp(-10.5 * dt)); if (!d || this.ghost < .06) return;
+    const gl = this.gl, d = s.sprites.find(q => q.through); this.ghost = this.trame.update(d ? couvert(this.rooms.get(s.roomId)?.tall, d, s.sprites) : 0, s.time); if (!d || this.ghost < .06) return;
     this.nInst = 0; if (!this.push(gpu, d.frame, d.x, d.y, d.z ?? 0, KIND_SPRITE, 0, { ...d, alpha: (typeof d.through === 'number' ? d.through : .5) * this.ghost }) || !this.nInst) return;
     gl.depthFunc(gl.GREATER); gl.depthMask(false); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.inst, 0, this.nInst * SPRITE_STRIDE); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.nInst);
   }

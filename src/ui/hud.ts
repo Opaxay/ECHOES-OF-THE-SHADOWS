@@ -68,13 +68,15 @@ export class Hud {
     for (let x = 0; x < BAG_W - 2; x++) { const y = 3 + Math.round(Math.sin(x * .13) * .8); b.set(x + 5, y, RAMP.echarpe[1]!); if (x % 3 === 0) b.set(x + 5, y, RAMP.echarpe[2]!); }
     return b;
   }
+  /** x du milieu du sac : là où le lieu le demande, mais jamais d'un saut pendant qu'on le voit */
+  private milieu = 240;
   /** Le héros, sa lanterne posée ou ce qu'il vise passent-ils sous le sac ? */
   private sous(w: HudWorld, cam: Vec2) {
-    const p = w.player, g = w.hand?.ghost, l = w.lantern, a = this.input.aim, m = w.room?.sac ?? 240, L = m - (BAG_W >> 1) - 4, R = m + (BAG_W >> 1) + 4, T = 270 - BAG_H - 6;
+    const p = w.player, g = w.hand?.ghost, l = w.lantern, a = this.input.aim, m = this.milieu, L = m - (BAG_W >> 1) - 4, R = m + (BAG_W >> 1) + 4, T = 270 - BAG_H - 6;
     const sur = (x: number, bas: number, r: number) => x + r > L && x - r < R && bas > T; return sur(p.pos.x - cam.x, p.pos.y - p.z - cam.y, 9) || !!g && sur(g.x - cam.x, g.y - g.z - cam.y, 6) || !!l && !l.carried && sur(l.pos.x - cam.x, l.pos.y - l.pos.z - cam.y, 5) || !!w.lamps?.some(q => !q.carried && sur(q.pos.x - cam.x, q.pos.y - q.pos.z - cam.y, 8)) || !!a && sur(a.x, a.y, 2);
   }
   private drawBag(b: Buf, w: HudWorld, cam: Vec2) {
-    const k = easeOut(this.bagT); this.dessous = this.sous(w, cam) && !this.ash.length; if (k <= 0) return; const m = w.room?.sac ?? 240; if (this.voile <= 0 && m === 240) { this.sac(b, w, k); return; }
+    const k = easeOut(this.bagT); if (k <= 0) this.milieu = w.room?.sac ?? 240; this.dessous = this.sous(w, cam) && !this.ash.length; if (k <= 0) return; const m = this.milieu; if (this.voile <= 0 && m === 240) { this.sac(b, w, k); return; }
     // tramé comme tout ce qui s'efface ici : on devine encore les poches, on voit à travers
     const c = this.calque; c.clear(); this.sac(c, w, k); const reste = 1 - .8 * easeOut(this.voile), x0 = m - (c.w >> 1);
     for (let y = 270 - c.h; y < 270; y++) for (let x = 0; x < c.w; x++) { const q = c.get(x, y - 270 + c.h); if (q && (reste > bayer(x, y) * .98 || this.frais[Math.floor((x - 17) / POCKET)]! > 0)) b.set(x0 + x, y, q); }
