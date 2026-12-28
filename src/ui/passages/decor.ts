@@ -3,10 +3,12 @@ import { bayer, BAYER, blendOpaque, Buf, clamp, expand, fbm, hash, hex, mix, noi
 export type Pt = readonly [number, number];
 export const SOIR = expand(RAMP.pierre, 3), FOND = expand(ramp('07060f 141036 241c5c 3a2f86 6a5aa8 a884b0 e0a878 ffe0a0'), 3), CENDRE = expand(ramp('060608 15151b 2a2a33 44444d 65656c 8f8f93 c2c1c0 f2f0ea'), 3);
 export const teinte = (R: Uint32Array, t: number, x: number, y: number, d = 1.05): Color => { const n = R.length - 1, v = Math.round(t * n + (bayer(x, y) - .5) * d); return R[v < 0 ? 0 : v > n ? n : v]!; };
+/** La trame de `teinte` et son arrondi, tout faits : `t * n + GRAIN[…] | 0` donne la même case, bornes comprises, sans appel. */
+export const GRAIN = Float64Array.from(BAYER, v => (v - .5) * 1.05 + .5);
 /** exp(-d), lu dans une table : un point lumineux se demande des centaines de milliers de fois par image. */
-const EXP = Float32Array.from({ length: 1025 }, (_, i) => Math.exp(-i / 128)); export const fonte = (d: number) => d >= 8 ? 0 : EXP[(d * 128 + .5) | 0]!;
+export const FONTE = Float32Array.from({ length: 1025 }, (_, i) => Math.exp(-i / 128)); export const fonte = (d: number) => d >= 8 ? 0 : FONTE[(d * 128 + .5) | 0]!;
 /** Pose sur la ligne `y` des tons déjà calculés (`de` : où ils commencent dans `T`), tramés. */
-export function ligne(b: Buf, y: number, T: Float32Array, de: number, R: Uint32Array, x0 = 0, x1 = b.w, tx = 0, ty = y, k = 1) { const n = R.length - 1, B = (ty & 7) << 3, o = y * b.w; for (let x = x0; x < x1; x++) { const v = Math.round(T[de + x]! * k * n + (BAYER[B | (x + tx & 7)]! - .5) * 1.05); b.px[o + x] = R[v < 0 ? 0 : v > n ? n : v]!; } }
+export function ligne(b: Buf, y: number, T: Float32Array, de: number, R: Uint32Array, x0 = 0, x1 = b.w, tx = 0, ty = y, k = 1) { const n = R.length - 1, B = (ty & 7) << 3, o = y * b.w, px = b.px; for (let x = x0; x < x1; x++) { const v = T[de + x]! * k * n + GRAIN[B | (x + tx & 7)]! | 0; px[o + x] = R[v < 0 ? 0 : v > n ? n : v]!; } }
 
 /** Le grand ciel et son soleil. `hor` : l'horizon, à l'écran. */
 export class Ciel {
@@ -44,7 +46,7 @@ export class Plan {
     cam = Math.round(cam); y0 = Math.round(y0); const B = this.bord, P = 1 / (o.portee ?? 110), M = this.m, T = this.t, px = b.px, W = this.w, { sx, sy, fond, fil, R } = o, R2 = o.k2 ? o.R2 : undefined, k2 = o.k2 ?? 0, voile = o.voile ?? 0, n = R.length - 1, x0 = Math.max(0, -cam), x1 = Math.min(b.w, W - cam);
     for (let y = Math.max(0, y0); y < Math.min(b.h, y0 + this.h); y++) { const dy2 = (y - sy) ** 2, r = (y - y0) * W + cam, o0 = y * b.w, by = (y & 7) << 3, dessus = sy < y + 40; for (let x = x0; x < x1; x++) {
       const i = r + x; if (!M[i]) continue; const e = B[i]!; let t = fond + T[i]!; if (voile || e) { const dx = x - sx, g = fonte(Math.sqrt(dx * dx + dy2) * P); t += voile * g; if (e) t += fil * (.25 + g * 1.1) * Math.min(1, (e & 1 && dessus ? .8 : e & 8 ? .3 : 0) + (dx > 0 ? e & 2 : e & 4 ? 2 : 0) * .45); }
-      const v = Math.round(t * n + (BAYER[by | (x + cam & 7)]! - .5) * 1.05); px[o0 + x] = (R2 && bayer(x + 3, y + 5) < k2 ? R2 : R)[v < 0 ? 0 : v > n ? n : v]!;
+      const v = t * n + GRAIN[by | (x + cam & 7)]! | 0; px[o0 + x] = (R2 && bayer(x + 3, y + 5) < k2 ? R2 : R)[v < 0 ? 0 : v > n ? n : v]!;
     } }
     if (o.fen) for (const f of this.fen) { const X = f.x - cam, Y = f.y + y0; if (X > b.w || X + f.w < 0) continue; const { k, ouvert } = o.fen(f); if (f.w > 5 && k * ouvert > .02) for (let j = -16; j < f.h + 16; j++) for (let i = -18; i < f.w + 18; i++) { const x = X + i, y = Y + j, ex = i < 0 ? -i : i > f.w ? i - f.w : 0, ey = j < 0 ? -j : j > f.h ? j - f.h : 0, d = Math.sqrt(ex * ex + ey * ey) / 17; if (d <= 0 || d >= 1 || x < 0 || y < 0 || x >= b.w || y >= b.h || !this.plein(x + cam, y - y0)) continue; const q = (1 - d) ** 2 * .34 * k * ouvert; b.blend(x, y, o.R[Math.round(o.R.length * .74)]!, Math.floor(q * 12 + bayer(x, y)) / 12); } fenetre(b, X, Y, f, k, ouvert, o.R); }
   }
@@ -132,9 +134,9 @@ export function grains(b: Buf, l: Grain[], dt: number, cam: number, R: Uint32Arr
 export function noir(b: Buf, k: number, c: Color = 0xff000000) { if (k <= 0) return; if (k >= 1) { b.clear(c); return; } const L = PALIERS; for (let i = 0; i < 64; i++) L[i] = Math.round(Math.min(1, Math.floor(k * 10 + BAYER[i]!) / 10) * 256); for (let y = 0, i = 0; y < b.h; y++) { const B = (y & 7) << 3; for (let x = 0; x < b.w; x++, i++) { const q = L[B | (x & 7)]!; if (q) b.px[i] = blendOpaque(b.px[i]!, c, q); } } }
 const PALIERS = new Uint16Array(64);
 /** Où tombe la vignette, et de combien : le même ovale à chaque image. */
-let OVALE: { i: Uint32Array; q: Float32Array } | null = null;
-const ovale = (w: number, h: number) => { const i: number[] = [], q: number[] = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = smooth(.72, 1.25, Math.hypot((x - 240) / 290, (y - 135) / 175)); if (v > .02) { i.push(y * w + x); q.push(v); } } return { i: Uint32Array.from(i), q: Float32Array.from(q) }; };
-export function vignette(b: Buf, k: number, c: Color = hex('07060f')) { const { i: I, q: Q } = OVALE ??= ovale(b.w, b.h); for (let n = 0; n < I.length; n++) { const q = Q[n]! * k; if (q <= .03) continue; const i = I[n]!, v = Math.floor(q * 8 + BAYER[((i / 480 | 0) & 7) << 3 | (i % 480 & 7)]!); if (v) b.px[i] = blendOpaque(b.px[i]!, c, v >= 8 ? 256 : v * 32); } }
+let OVALE: { i: Uint32Array; q: Float32Array; /** la trame à cet endroit */ t: Float32Array } | null = null;
+const ovale = (w: number, h: number) => { const i: number[] = [], q: number[] = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = smooth(.72, 1.25, Math.hypot((x - 240) / 290, (y - 135) / 175)); if (v > .02) { i.push(y * w + x); q.push(v); } } return { i: Uint32Array.from(i), q: Float32Array.from(q), t: Float32Array.from(i, o => BAYER[((o / w | 0) & 7) << 3 | (o % w & 7)]!) }; };
+export function vignette(b: Buf, k: number, c: Color = hex('07060f')) { const { i: I, q: Q, t: T } = OVALE ??= ovale(b.w, b.h), px = b.px; for (let n = 0; n < I.length; n++) { const q = Q[n]! * k; if (q <= .03) continue; const v = q * 8 + T[n]! | 0; if (v) { const i = I[n]!; px[i] = blendOpaque(px[i]!, c, v >= 8 ? 256 : v * 32); } } }
 /** Une brume toute faite, 256 x 256, qui se raccorde à elle-même : on la fait glisser au lieu de la recalculer. */
 let BRUME: Float32Array | null = null;
 export const brume = () => BRUME ??= Float32Array.from({ length: 65536 }, (_, i) => { const x = (i & 255) / 256, y = (i >> 8) / 256, n = (f: number, s: number) => { const X = x * f, Y = y * f, a = Math.floor(X), b = Math.floor(Y), u = smooth(0, 1, X - a), v = smooth(0, 1, Y - b), h = (p: number, q: number) => hash(p % f, q % f, s); return mix(mix(h(a, b), h(a + 1, b), u), mix(h(a, b + 1), h(a + 1, b + 1), u), v); }; return (n(12, 1) * .5 + n(25, 2) * .3 + n(51, 3) * .2); });
