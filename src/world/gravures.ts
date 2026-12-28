@@ -7,7 +7,7 @@ import type { DrawSprite, Frame } from '../core/types';
 import type { GravureAt } from '../levels/api';
 import type { GameWorld } from './index';
 
-/** LE MOTIF, le même dans tout le jeu : 1 la cloche, 2 les ondes, 3 la coquille. */
+/** LE MOTIF, le même dans tout le jeu : 1 la cloche, 2 les cernes, 3 la coquille. */
 export const MOTIF: Motif = 1;
 export type Motif = 1 | 2 | 3;
 export type EtatGravure = 'creuse' | 'encre' | 'comblee';
