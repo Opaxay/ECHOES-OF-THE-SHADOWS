@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
  * LE FILM : une partie jouée par le robot, gardée en planches de six images comme par-dessus l'épaule d'un ami.
- * Mode d'emploi : node tools/essais/film.cjs <lieu> [--flane] [--lache=2] [--ecart]      ou      node tools/essais/film.cjs passage:3
+ * Mode d'emploi : node tools/essais/film.cjs <lieu> [--flane] [--lache=2] [--planches=3] [--ecart]      ou      node tools/essais/film.cjs passage:3
  *   --flane : on flâne avant de chercher ; --lache=2 : deux fois moins d'images ; --ecart : seulement les souvenirs hors du chemin (sous-dossier a-l-ecart)
+ *   --planches=3 : un rappel court, trois planches au plus, les images qui apprennent le plus (sous-dossier rappel)
  *   passage:n : ce qui se joue avant le chapitre n + 1 (0 : la toute première scène)
  * Sortie : $FILM_DOSSIER (défaut /tmp/work/film)/<lieu>/001.png et 001.txt (les bruits, sans un nom du jeu), LISEZMOI.txt pour la direction seule.
  */
@@ -19,7 +20,7 @@ function construit() {
 }
 (async () => {
   const args = process.argv.slice(2), lieu = args.find(a => !a.startsWith('--')), dit = k => args.find(a => a === `--${k}` || a.startsWith(`--${k}=`)); if (!lieu) { console.log('node tools/essais/film.cjs <lieu|passage:n> [--flane] [--lache=2] [--ecart]'); process.exit(1); }
-  const o = { lache: Number(dit('lache')?.split('=')[1] ?? 1), flane: !!dit('flane'), ecart: !!dit('ecart') }, racine = path.join(SORTIE, lieu.replace(':', '-')), dir = o.ecart ? path.join(racine, 'a-l-ecart') : racine;
+  const o = { lache: Number(dit('lache')?.split('=')[1] ?? 1), flane: !!dit('flane'), ecart: !!dit('ecart'), planches: Number(dit('planches')?.split('=')[1] ?? 0) }, racine = path.join(SORTIE, lieu.replace(':', '-')), ou = o.ecart ? 'a-l-ecart' : o.planches ? 'rappel' : '', dir = path.join(racine, ou);
   fs.mkdirSync(dir, { recursive: true }); for (const f of fs.readdirSync(dir)) if (/^\d{3}\.(png|txt)$/.test(f)) fs.unlinkSync(path.join(dir, f));
   const inconnus = new Set(), planche = (q, r) => {
     const m = []; q.on('data', d => m.push(d)); q.on('end', () => {
@@ -33,6 +34,9 @@ function construit() {
     const p = await page(nav, `${jeu.url}?mute`, erreurs, { locale: 'fr-FR' }); p.setDefaultTimeout(0); await p.addScriptTag({ url: '/film.js' });
     const [, n] = lieu.split(':'), r = await p.evaluate(([l, n, o]) => n === undefined ? window.__film.lieu(l, o) : window.__film.passage(Number(n), o), [lieu, n, o]);
     fs.writeFileSync(path.join(dir, 'prise.json'), JSON.stringify({ ...r, erreurs }, null, 1));
+    // pour la direction seule : ce qui est obligatoire, ce qui ne l'est pas, ce que vaut chaque prise
+    const notes = path.join(racine, 'LISEZMOI.txt'), ici = ou || 'suite', garde = fs.existsSync(notes) ? fs.readFileSync(notes, 'utf8').split('\n').filter(l => l.startsWith('- ') && !l.startsWith(`- ${ici} `)) : [];
+    fs.writeFileSync(notes, [`${lieu} (pour la direction ; ne pas donner aux lecteurs, ni prise.json)`, r.note || 'Passage obligatoire, on ne peut pas le couper.', ...[...garde, `- ${ici} : ${r.planches} planches, ${r.images} images, ${r.duree} s de jeu ; souvenirs montrés : ${r.souvenirs.map(s => s.replace('echo_', '')).join(', ') || 'aucun'}${r.bloque ? ` ; INCOMPLET : ${r.bloque}` : ''}`].sort().reverse()].join('\n') + '\n');
     console.log(`${lieu}${o.ecart ? ' (à l’écart)' : ''} : ${r.planches} planches, ${r.images} images, ${r.duree} s de jeu, morts ${r.morts}, erreurs ${erreurs.length}${r.bloque ? `, BLOQUE : ${r.bloque}` : ''}`);
     for (const l of [...r.notes, `souvenirs vus : ${r.souvenirs.join(' ') || 'aucun'}`, ...(inconnus.size ? [`bruits sans mot : ${[...inconnus].join(' ')}`] : []), ...erreurs.slice(0, 3)]) console.log('  ' + l);
   } finally { await nav.close(); jeu.serveur.close(); }
