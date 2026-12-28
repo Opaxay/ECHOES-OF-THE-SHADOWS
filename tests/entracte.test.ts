@@ -44,6 +44,11 @@ describe.each(FICHES.map((_, n) => n))('le passage %i', n => {
     expect(p.sons.filter(s => s.t > dur + .5 && s.id !== 'coeur_bronze')).toEqual([]); expect(p.sons.filter(s => s.t > dur + 8)).toEqual([]);
     const avant = p.t; expect(p.appuie('bell')).toBe(false); expect(p.sons.filter(s => s.id === 'bell')).toHaveLength(1); expect(p.e.attend).toBe(false); expect(p.appuie('bell')).toBe(false); expect(p.pas(4)).toBe(true); expect(p.t - avant).toBeLessThan(3); expect(p.sons.filter(s => s.id === 'bell')).toHaveLength(1);
   });
+  it('aucun point ne reste percé : rien du chapitre d\'avant ne se voit au travers', () => {
+    const p = passage(n), b = new Buf(); p.pas(1.2); for (let s = 0; s < 18; s += 1.5) { p.e.draw(b); expect(b.px.reduce((a, c) => a + (c >>> 24 < 255 ? 1 : 0), 0), `à ${p.t.toFixed(1)} s`).toBe(0); p.pas(1.5); }
+    // et dans la mémoire du décor, aucun ton n'est resté sans valeur
+    const nus = (o: object): string[] => Object.entries(o).flatMap(([k, v]) => (v instanceof Float32Array || v instanceof Float64Array) && v.some(q => q !== q) ? [k] : []); expect(nus(p.e.passage!)).toEqual([]);
+  });
   it('tous ses sons existent, et ils se suivent', () => {
     const p = passage(n); p.pas(20); const notes = p.e.passage!.notes; expect(notes.length).toBeGreaterThan(3); for (const [, id] of notes) expect(BANK, id).toHaveProperty(id); expect(notes.map(x => x[0])).toEqual([...notes.map(x => x[0])].sort((a, b) => a - b));
   });
