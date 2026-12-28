@@ -8,13 +8,13 @@ import { bayer, blendOpaque, Buf, clamp, expand, hex, mix, RAMP, ramp, type Colo
 export const ROUGE = expand(ramp('2a0612 5c1024 a02030 e0382c ff6a3c ffb070'), 2);
 export interface Jour { /** rampe des corps, du noir à la lumière */ ramp: Uint32Array; /** d'où vient la lumière, en pixels d'image : (-1, 0) à gauche */ vers: [number, number]; /** force du liseré */ fil: number; /** ce que la lumière d'ambiance montre du corps */ fond: number; /** la petite flamme qu'il porte */ lampe?: { x: number; y: number; k: number; r: number }; /** 0..1 : l'écharpe */ rouge?: number; alpha?: number; /** ce que le bronze de la cloche prend en plus */ bronze?: number }
 export function corps(b: Buf, f: { surface: CharFrame['surface']; ax: number; ay: number } | undefined, x: number, y: number, o: Jour, flip = false, coupe = 999) {
-  if (!f) return; const a = f.surface.albedo, d = a.data, n = o.ramp.length - 1, X0 = Math.round(x), Y0 = Math.round(y) - f.ay, plein = (i: number, j: number) => i >= 0 && j >= 0 && i < a.w && j < a.h && d[(j * a.w + i) * 4 + 3]! > 127, dx = flip ? -o.vers[0] : o.vers[0], dy = o.vers[1];
+  if (!f) return; const a = f.surface.albedo, d = a.data, n = o.ramp.length - 1, X0 = Math.round(x), Y0 = Math.round(y) - f.ay, plein = (i: number, j: number) => i >= 0 && j >= 0 && i < a.w && j < a.h && d[(j * a.w + i) * 4 + 3]! > 127, dx = flip ? -o.vers[0] : o.vers[0], dy = o.vers[1], x1 = Math.round(dx), y1 = Math.round(dy), x2 = Math.round(dx * 2), y2 = Math.round(dy * 2), L = o.lampe, m = ROUGE.length - 1;
   for (let j = 0; j < Math.min(a.h, coupe); j++) for (let i = 0; i < a.w; i++) {
-    if (!plein(i, j)) continue; const q = (j * a.w + i) * 4, r = d[q]!, g = d[q + 1]!, u = d[q + 2]!, X = X0 + (flip ? f.ax - i : i - f.ax), Y = Y0 + j; if (X < 0 || Y < 0 || X >= b.w || Y >= b.h) continue;
-    const l = (r * .32 + g * .5 + u * .18) / 255, bord = !plein(Math.round(i + dx), Math.round(j + dy)) ? 1 : !plein(Math.round(i + dx * 2), Math.round(j + dy * 2)) ? .42 : 0; let t = .03 + l * o.fond + bord * o.fil;
-    if (o.lampe) { const ex = X - o.lampe.x, ey = (Y - o.lampe.y) * 1.1, D = Math.sqrt(ex * ex + ey * ey); if (D < o.lampe.r) t += o.lampe.k * (1 - D / o.lampe.r) ** 1.4 * (.25 + l * .9); }
+    const q = (j * a.w + i) * 4; if (d[q + 3]! <= 127) continue; const r = d[q]!, g = d[q + 1]!, u = d[q + 2]!, X = X0 + (flip ? f.ax - i : i - f.ax), Y = Y0 + j; if (X < 0 || Y < 0 || X >= b.w || Y >= b.h) continue;
+    const l = (r * .32 + g * .5 + u * .18) / 255, bord = !plein(i + x1, j + y1) ? 1 : !plein(i + x2, j + y2) ? .42 : 0; let t = .03 + l * o.fond + bord * o.fil;
+    if (L) { const ex = X - L.x, ey = (Y - L.y) * 1.1, D = Math.sqrt(ex * ex + ey * ey); if (D < L.r) t += L.k * (1 - D / L.r) ** 1.4 * (.25 + l * .9); }
     if (o.bronze && g > r * 1.12 && g > u * .9) t += o.bronze * (.35 + l * 1.5); const B = bayer(X, Y) - .5, ech = r > 96 && r > g * 1.7 && r > u * 1.35; if (o.alpha !== undefined && o.alpha <= B + .5) continue;
-    let c: Color; if (ech && o.rouge) { const m = ROUGE.length - 1; c = ROUGE[Math.max(0, Math.min(m, Math.round((.24 + l * .75 + (t - .1) * .5) * o.rouge * m + B * .8)))]!; } else c = o.ramp[Math.max(0, Math.min(n, Math.round(t * n + B * .9)))]!;
+    let c: Color; if (ech && o.rouge) { c = ROUGE[Math.max(0, Math.min(m, Math.round((.24 + l * .75 + (t - .1) * .5) * o.rouge * m + B * .8)))]!; } else c = o.ramp[Math.max(0, Math.min(n, Math.round(t * n + B * .9)))]!;
     b.px[Y * b.w + X] = c;
   }
 }
@@ -73,8 +73,14 @@ export function partir(set: CharSet, sens: 1 | -1, t: number): Oiseau { const d 
 export function halo(b: Buf, x: number, y: number, r: number, k: number, c: Color = hex('f0a659')) {
   for (let j = Math.max(0, Math.floor(y - r)); j < Math.min(b.h, y + r); j++) for (let i = Math.max(0, Math.floor(x - r)); i < Math.min(b.w, x + r); i++) { const ex = i - x, ey = (j - y) * 1.15, d = Math.sqrt(ex * ex + ey * ey) / r; if (d >= 1) continue; const q = Math.floor(((1 - d) ** 2 * k) * 9 + bayer(i, j)) / 9; if (q > 0) b.blend(i, j, c, q); }
 }
-/** Passe une image au gris, sauf ce qui est rouge. `k` 0..1 */
+/** Passe une image au gris, sauf ce qui est rouge. `k` 0..1. Une image du jeu n'a que quelques centaines de couleurs : là où le gris est entier, chacune ne se calcule qu'une fois. */
 export function griser(b: Buf, k: number, xk?: (x: number) => number) {
-  if (k <= 0) return; const Q = Float32Array.from({ length: b.w }, (_, x) => xk ? k * xk(x) : k), px = b.px; for (let y = 0, i = 0; y < b.h; y++) for (let x = 0; x < b.w; x++, i++) { const q = Q[x]!; if (q <= 0) continue; const c = px[i]!, r = c & 255, g = c >>> 8 & 255, u = c >>> 16 & 255; if (r > 84 && r > g * 2.2 && r > u * 1.8) continue; const l = Math.min(250, (r * .36 + g * .44 + u * .2) * 1.22 + 2); px[i] = (0xff000000 | (u + (l * 1.02 - u) * q + .5 | 0) << 16 | (g + (l - g) * q + .5 | 0) << 8 | (r + (l * .99 - r) * q + .5 | 0)) >>> 0; }
+  if (k <= 0) return; const Q = Float32Array.from({ length: b.w }, (_, x) => xk ? k * xk(x) : k), px = b.px, w = b.w; let x0 = w; while (x0 > 0 && Q[x0 - 1] === 1) x0--;
+  for (let o = 0; o < px.length; o += w) {
+    for (let x = 0; x < x0; x++) { const q = Q[x]!; if (q > 0) px[o + x] = gris(px[o + x]!, q); }
+    for (let i = o + x0; i < o + w; i++) { const c = px[i]!, h = (c ^ c >>> 7 ^ c >>> 13) & 2047; if (VUES[h] !== c) { VUES[h] = c; GRISES[h] = gris(c, 1); } px[i] = GRISES[h]!; }
+  }
 }
+const VUES = new Uint32Array(2048), GRISES = new Uint32Array(2048);
+const gris = (c: Color, q: number): Color => { const r = c & 255, g = c >>> 8 & 255, u = c >>> 16 & 255; if (r > 84 && r > g * 2.2 && r > u * 1.8) return c; const l = Math.min(250, (r * .36 + g * .44 + u * .2) * 1.22 + 2); return (0xff000000 | (u + (l * 1.02 - u) * q + .5 | 0) << 16 | (g + (l - g) * q + .5 | 0) << 8 | (r + (l * .99 - r) * q + .5 | 0)) >>> 0; };
 export const PIERRE = expand(RAMP.pierre, 3), PIERRE2 = expand(RAMP.pierre, 2);

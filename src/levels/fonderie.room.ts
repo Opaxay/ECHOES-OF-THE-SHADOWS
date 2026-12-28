@@ -88,6 +88,9 @@ function murNord(): Vec2[] {
 }
 const mur = (id: string, x0: number, x1: number, z0: number, z1: number): Screen => ({ id, y: G.wallY, x0, x1, z0, z1 });
 
+/** ce qui reste d'une chose posée sous sa propre flamme : px */
+const SOCLE = { r: 5, z0: 0, z1: 6 };
+
 export const FONDERIE: RoomDef = {
   id: 'fonderie',
   art: { id: 'fonderie', w: G.w, h: G.h, albedo: 'art/rooms/fonderie.albedo.png', geo: 'art/rooms/fonderie.geo.png', mat: 'art/rooms/fonderie.mat.png', sun: 'art/rooms/fonderie.sun.png' },
@@ -99,10 +102,9 @@ export const FONDERIE: RoomDef = {
   ],
   occluders: [
     { kind: 'box', x0: G.marche.x0, x1: G.marche.x1, y0: G.marche.y0, y1: G.marche.y1, z0: 0, z1: G.marche.h },
-    // plus basse et ronde qu'elle n'est : la barre rouge brûle juste au-dessus, et une table carrée jetait autour d'elle un grand rectangle noir
-    { kind: 'cyl', x: G.enclume.x + 1, y: G.enclume.y + 1, r: 10, z0: 0, z1: G.enclume.h - 9, noSupport: true },
-    // bas et étroits : leur propre lueur, posée juste au-dessus, en ferait sinon des ronds noirs
-    ...G.braises.map((b): Occluder => ({ kind: 'cyl', x: b.x, y: b.y, r: b.r - 3, z0: 0, z1: b.h - 11, noSupport: true })),
+    // l'enclume et les braises brûlent juste au-dessus d'elles-mêmes : à leur vraie taille, elles se jetaient aux pieds un grand rond noir. Ce qui arrête la lumière tient donc sous leur socle, et leur ombre avec
+    { kind: 'cyl', x: G.enclume.x + 1, y: G.enclume.y + 1, ...SOCLE, noSupport: true },
+    ...G.braises.map((b): Occluder => ({ kind: 'cyl', x: b.x, y: b.y, ...SOCLE, noSupport: true })),
     { kind: 'box', x0: G.four.x0 + 6, x1: G.four.x1 - 6, y0: G.four.y0 + 8, y1: G.four.y1 - 10, z0: 0, z1: G.four.h - 30 },
     { kind: 'box', x0: G.soufflet.x0, x1: G.soufflet.x1, y0: G.soufflet.y0 + 4, y1: G.soufflet.y1 - 3, z0: 4, z1: G.soufflet.h - 6 },
     ...G.chapes.slice(0, 4).map((c): Occluder => ({ kind: 'cyl', x: c.x, y: c.y, r: c.r - 3, z0: 0, z1: c.h - 12 })),

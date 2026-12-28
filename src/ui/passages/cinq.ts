@@ -2,7 +2,7 @@
 import type { CharSet } from '../../art/chars';
 import { bayer, Buf, clamp, fbm, hash, mix, noise, rng, smooth } from '../gfx';
 import { corps, halo, image, type Jour } from './corps';
-import { fonte, FORMES, grains, noir, poudre, SOIR, teinte, tourner, vignette, voltige, type Grain, type Note, type Passage, type Pt } from './decor';
+import { FONTE, fonte, FORMES, GRAIN, grains, noir, poudre, SOIR, teinte, tourner, vignette, voltige, type Grain, type Note, type Passage, type Pt } from './decor';
 import { Nom } from './lettres';
 
 const W = 480, HT = 650, X = 112, V = 45;
@@ -101,23 +101,29 @@ export class Cinq implements Passage {
     if (passe(T.debout)) this.note('step_wood', .4, .9); if (passe(T.leve)) this.note('lantern_raise', .45); for (const [r, g, x] of [[0, .3, 130], [4, .19, 220], [8, .11, 262]] as const) if (passe(repond(r * PAS, 0))) this.note('lamp_tick', g, 1.1, x);
     const but = clamp(this.z - mix(172, 219, smooth(330, 240, this.z)), 0, HT - 270); this.cy += (but - this.cy) * Math.min(1, dt * 4);
   }
+  private readonly vers = new Int16Array(W);
   draw(b: Buf) {
     const t = this.t, cy = Math.round(this.cy), { A, q, loin, B } = this, f = this.corpsVu, z = Math.round(this.z), vie = this.vie, vac = 1 + .035 * Math.sin(vie * 9) + .025 * Math.sin(vie * 23), fl = f?.flame ? { x: X + f.flame.x, y: z + f.flame.y - f.flame.z } : { x: X, y: z - 16 };
     // sa lampe éclaire l'étage où il est ; dans les autres, elle n'entre que par la trappe
     const haut = smooth(T.leve + .1, T.leve + 2.4, t), P = 1 / mix(104, 235, haut), N = SOIR.length - 1, K = .8;
     // la vague passe sur les bancs, les ballots, la charpente ; derrière elle il reste un peu de sa clarté
     const onde = this.onde, vague = t > VAGUE; if (vague) for (let z = 0; z < onde.length; z++) { const a = vie - repond(z, 0); onde[z] = a < -.12 ? 0 : (a < 0 ? 1 + a / .12 : .2 + .8 * Math.exp(-a * 4.2)) * .42; }
+    // vu de la flamme, ce qui cache chaque colonne est à cette place-ci
+    const R = SOIR, px = b.px, SX = this.vers; for (let x = 0; x < W; x++) SX[x] = Math.round(fl.x + (x - fl.x) * K);
     for (let y = 0; y < 270; y++) {
       const Y = y + cy, r = Y * W, dy = Y - fl.y, n = ET.findIndex(e => Y >= e.mur && Y < e.coupe), e = ET[n]!; let ouvre = 999, force = 1.3 * vac;
       if (Y >= e.bas) force *= fl.y < e.trappe && fl.y >= e.mur ? 1 : 0; else if (fl.y > e.trappe) { ouvre = Y < e.trappe && fl.y < ET[n - 1]!.sol ? 13 * -dy / (fl.y - e.trappe) : 0; force *= smooth(120, 30, fl.y - e.trappe); } else if (fl.y < e.mur) { ouvre = fl.y > ET[n + 1]!.trappe - 34 ? 13 * dy / (e.mur - fl.y) : 0; force *= smooth(60, 20, e.mur - fl.y); }
       if (Y >= e.sol && Y < e.bas) force *= smooth(-2, 16, e.trappe - fl.y); // une flamme au ras du plancher ne l'éclaire pas encore
-      const y2 = Math.round(fl.y + dy * K), ombre = Y < e.sol && n < 3 && y2 >= e.mur, by = y * W, clair = force > .01 && ouvre > 1; for (let x = 0; x < W; x++) {
-        const i = r + x, a = A[i]!; let k = .03 + .15 * a; if (clair) { const dx = x - fl.x, bord = ouvre - Math.abs(dx); if (bord > -2) {
-          const zz = loin[i]!, d = Math.sqrt(dx * dx + dy * dy + zz * zz), m = q[i]!; let l = force * fonte(d * P); if (bord < 2) l *= (bord + 2) / 4;
-          if (!m) { if (ombre && Math.abs(dx) > 18 && q[y2 * W + Math.round(fl.x + dx * K)] === 1) l *= .12; } else { const o = B[i]!; if (o && ((o & 2 && dx > 0) || (o & 4 && dx < 0) || (o & 1 && dy > 0) || (o & 8 && dy < 0))) l *= 1.5; else if (m === 3) l *= .6; } k += l * a;
+      const y2 = Math.round(fl.y + dy * K), ombre = Y < e.sol && n < 3 && y2 >= e.mur, clair = force > .01 && ouvre > 1, passe = vague && n === 3 && Y < e.bas, o = y * W, G = (Y & 7) << 3, dy2 = dy * dy, h = y2 * W;
+      for (let x = 0; x < W; x++) {
+        const i = r + x, a = A[i]!; let k = .03 + .15 * a; if (clair) { const dx = x - fl.x, bord = ouvre - (dx < 0 ? -dx : dx); if (bord > -2) {
+          const zz = loin[i]!, d = Math.sqrt(dx * dx + dy2 + zz * zz) * P; if (d < 8) {
+            const m = q[i]!; let l = force * FONTE[(d * 128 + .5) | 0]!; if (bord < 2) l *= (bord + 2) / 4;
+            if (!m) { if (ombre && (dx > 18 || dx < -18) && q[h + SX[x]!] === 1) l *= .12; } else { const c = B[i]!; if (c && ((c & 2 && dx > 0) || (c & 4 && dx < 0) || (c & 1 && dy > 0) || (c & 8 && dy < 0))) l *= 1.5; else if (m === 3) l *= .6; } k += l * a;
+          }
         } }
-        if (vague && n === 3 && Y < e.bas) k += onde[Math.min(1023, loin[i]! + Math.floor(Math.abs(x - fl.x) * .238))]! * (.1 + a);
-        const v = Math.round(k * N + (bayer(x, Y) - .5) * 1.05); b.px[by + x] = SOIR[v < 0 ? 0 : v > N ? N : v]!;
+        if (passe) k += onde[Math.min(1023, loin[i]! + (Math.abs(x - fl.x) * .238 | 0))]! * (.1 + a);
+        const v = k * N + GRAIN[G | (x & 7)]! | 0; px[o + x] = R[v < 0 ? 0 : v > N ? N : v]!;
       }
     }
     // chaque verre éteint rend un point de sa flamme

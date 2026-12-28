@@ -1,19 +1,19 @@
 /** II -> III, INFILTRATION. Il longe la grande muraille. La couleur s'en va, le son avec elle ; dans les niches, des géants à cloche dorment debout. Il cache sa lampe et retient ses pas. */
 import type { CharSet } from '../../art/chars';
-import { bayer, Buf, clamp, hash, hex, mix, noise, smooth } from '../gfx';
+import { bayer, blendOpaque, Buf, clamp, hash, hex, mix, noise, smooth } from '../gfx';
 import { corps, Geant, griser, halo, Heros, type Jour } from './corps';
-import { brume, fonte, ligne, noir, Plan, SOIR, teinte, vignette, type Note, type Passage, type Pt } from './decor';
+import { brume, fonte, GRAIN, noir, Plan, SOIR, teinte, vignette, type Note, type Passage, type Pt } from './decor';
 import { Nom } from './lettres';
 
 const SOL = 214, NICHES = [98, 230, 362, 494, 626, 758], REVEIL = 2, DEMI = 33, HAUT = 126;
 /** Les dalles vues en biais. À la hauteur de ses bottes elles défilent d'autant que lui : un pas posé ne glisse pas. */
-const zone = (d: number) => (1 + d / 36) / (1 + 8 / 36), DL = 3400;
+const zone = (d: number) => (1 + d / 36) / (1 + 8 / 36), DL = 3400, /** le sol qu'on peut voir passer : de `-BORD` à `LARGE - BORD` */ LARGE = 1300, BORD = 200;
 export class Trois implements Passage {
   readonly dur = 15; readonly notes: Note[] = []; private t = 0; private vie = 0; private cam = -40; private readonly h: Heros; private readonly geants: Geant[]; private readonly mur = new Plan(980, 270); private readonly avant = new Plan(1500, 270); private readonly nom = new Nom('III', 'INFILTRATION', true, 9); private peur = 0; private battu = 0; private dernier = -9; private lampe = 1;
   /** les tons du mur et des dalles, calculés une fois ; les dalles par demi-pixel, une ligne par rangée d'écran */
-  private readonly peint = new Float32Array(980 * SOL); private readonly dalles = new Float32Array(DL * (270 - SOL)); private readonly joue = new Uint8Array(256);
+  private readonly peint = new Float32Array(980 * SOL); private readonly dalles = new Float32Array(DL * (270 - SOL)); /** la muraille en couleurs, sa trame comprise : elle tient au mur, pas à l'écran, il n'y a plus qu'à la copier */ private readonly pierre = new Uint32Array(980 * SOL); /** ce que le couchant et les fentes posent sur les dalles, à chaque place du sol */ private readonly jours = new Float64Array(LARGE * (270 - SOL)); private readonly joue = new Uint8Array(256);
   constructor(hero: CharSet, veilleur: CharSet) {
-    this.h = new Heros(hero, 36, SOL + 6); this.geants = NICHES.map((x, i) => new Geant(veilleur, x + (i === REVEIL ? -2 : 0), SOL - 6, i === REVEIL ? 'dort_debout_e' : i % 3 === 1 ? 'dort_debout_s' : i % 3 === 0 ? 'dort_debout_e' : 'dort_debout_w', i * 1.37)); this.macon(); this.colonnes(); this.peindre();
+    this.h = new Heros(hero, 36, SOL + 6); this.geants = NICHES.map((x, i) => new Geant(veilleur, x + (i === REVEIL ? -2 : 0), SOL - 6, i === REVEIL ? 'dort_debout_e' : i % 3 === 1 ? 'dort_debout_s' : i % 3 === 0 ? 'dort_debout_e' : 'dort_debout_w', i * 1.37)); this.macon(); this.colonnes(); this.peindre(); this.poser();
   }
   private macon() {
     const m = this.mur; for (let y = 0; y < SOL; y++) for (let x = 0; x < m.w; x++) { const r = Math.floor(y / 17), q = x + (r % 2) * 19, c = Math.floor(q / 38), jx = q % 38, jy = y % 17; m.pix(x, y, (hash(c, r, 3) - .5) * .055 + (noise(x * .09, y * .16, 5) - .5) * .06 + (jx < 1 || jy < 1 ? -.075 : jy < 2 ? .035 : jx < 2 ? .02 : 0) - .05 * smooth(120, 0, y)); }
@@ -30,6 +30,11 @@ export class Trois implements Passage {
   private peindre() {
     const m = this.mur; for (let y = 0; y < SOL; y++) for (let X = 0; X < m.w; X++) { const v = m.t[y * m.w + X]!, chaud = Math.exp(-Math.max(0, X + 40) / 165); this.peint[y * m.w + X] = v > .5 ? .82 : .3 + v * (1.15 + chaud) + .34 * chaud * smooth(20, 150, y) + .035 * smooth(0, 90, y); }
     for (let d = 0; d < 270 - SOL; d++) { const z = zone(d), rang = (q: number) => Math.floor(Math.log(1 + q / 12) * 6), r = rang(d); for (let i = 0; i < DL; i++) { const wx = i / 2 - 400, q = wx + (r % 2) * 20, c = Math.floor(q / 40), bord = (((q % 40) + 40) % 40) < 1.1 / z + .3 || rang(d + 1) !== r; this.dalles[d * DL + i] = .25 + (hash(c, r, 6) - .5) * .06 + (noise(wx * .12, d * .5, 2) - .5) * .05 - (bord ? .07 : 0) - d * .0024 - (d < 2 ? .08 : 0); } }
+  }
+  /** Ce qui ne change pas d'une image à l'autre, une fois pour toutes. */
+  private poser() {
+    const m = this.mur; for (let y = 0, i = 0; y < SOL; y++) for (let X = 0; X < m.w; X++, i++) this.pierre[i] = teinte(SOIR, this.peint[i]!, X, y);
+    for (let d = 0, i = 0; d < 270 - SOL; d++) for (let k = 0; k < LARGE; k++, i++) { const X = k - BORD; let t = .36 * fonte(Math.max(0, X + 40) / 165); for (const n of NICHES) { const ex = (X - (n + 66 - (SOL - 8) * .42)) / 30, ey = (d - 13) / 9, e = ex * ex + ey * ey; if (e < 1) t += .13 * (1 - Math.sqrt(e)) * 1.6 * smooth(60, 260, n); } this.jours[i] = t; }
   }
   private colonnes() { for (const x of [170, 1400]) { const a = this.avant; a.rect(x, 0, 44, 270); a.rect(x - 6, 226, 56, 44); a.rect(x - 3, 0, 50, 12); } }
   private note(nom: string, gain = .5, rate = 1, x = 240) { this.notes.push([this.t, nom, { x, gain, rate }]); }
@@ -49,7 +54,7 @@ export class Trois implements Passage {
   draw(b: Buf) {
     const t = this.t, cam = Math.round(this.cam), h = this.h, S = { sx: -70 - cam * .7, sy: 120 }, B = this.battu * smooth(0, .09, this.vie - this.dernier), P = this.peur, m = this.mur;
     // la muraille : le couchant à gauche, puis plus rien que du jour froid
-    const a = clamp(-cam, 0, 480), z = clamp(m.w - cam, 0, 480); for (let y = 0; y < SOL; y++) { ligne(b, y, this.peint, y * m.w + cam, SOIR, a, z, cam); for (let x = 0; x < a; x++) b.px[y * 480 + x] = teinte(SOIR, this.peint[y * m.w]!, x + cam, y); }
+    const a = clamp(-cam, 0, 480), z = clamp(m.w - cam, 0, 480); for (let y = 0; y < SOL; y++) { const r = y * m.w + cam; b.px.set(this.pierre.subarray(r + a, r + z), y * 480 + a); for (let x = 0; x < a; x++) b.px[y * 480 + x] = teinte(SOIR, this.peint[y * m.w]!, x + cam, y); }
     this.sol(b, cam);
     for (const g of this.geants) if (g.x - cam > -60 && g.x - cam < 540) { const eveil = g === this.geants[REVEIL] ? P : 0, chaud = Math.exp(-Math.max(0, g.x) / 190), j: Jour = { ramp: SOIR, vers: g.x < 180 ? [-1, -.5] : [.35, -1], fil: .36 + .3 * chaud + .16 * eveil, fond: .62 + .16 * eveil, bronze: .17 + .14 * eveil }; g.draw(b, cam, j); }
     this.rais(b, cam);
@@ -63,7 +68,10 @@ export class Trois implements Passage {
     this.nom.draw(b, 240, 56, smooth(9.9, 11.7, t), { x: 240, y: -40 }, this.vie); noir(b, 1 - smooth(0, 1, t));
   }
   /** Le jour tombe des fentes, en biais, et s'arrête sur les dalles. */
-  private rais(b: Buf, cam: number) { const V = brume(), g = Math.round(this.vie * 4), C = SOIR[SOIR.length - 2]!; for (const cx of NICHES) { const x0 = cx + 66 - cam; if (x0 < -160 || x0 > 520) continue; const f = .2 * smooth(60, 260, cx); if (f < .02) continue; for (let y = 8; y < SOL + 26; y++) { const u = y - 8, c = x0 - u * .42, w = 3 + u * .085, bas = f * (1 - u / 420); for (let x = Math.max(0, Math.floor(c - w)); x < Math.min(480, c + w); x++) { const k = bas * smooth(w, w * .55, Math.abs(x - c)) * (.8 + .4 * V[(y - g & 255) << 8 | (x + cam & 255)]!), q = Math.floor(k * 14 + bayer(x, y)) / 14; if (q > 0) b.blend(x, y, C, q); } } } }
-  private sol(b: Buf, cam: number) { const T = this.dalles; for (let y = SOL; y < 270; y++) { const d = y - SOL, z = zone(d); for (let x = 0; x < 480; x++) { const X = x + cam; let t = T[d * DL + Math.round(((x - 240) / z + 640 + cam) * 2)]! + .36 * fonte(Math.max(0, X + 40) / 165); for (const n of NICHES) { const ex = (X - (n + 66 - (SOL - 8) * .42)) / 30, ey = (d - 13) / 9, e = ex * ex + ey * ey; if (e < 1) t += .13 * (1 - Math.sqrt(e)) * 1.6 * smooth(60, 260, n); } b.px[y * 480 + x] = teinte(SOIR, t, X, y); } } }
+  private rais(b: Buf, cam: number) { const V = brume(), g = Math.round(this.vie * 4), C = SOIR[SOIR.length - 2]!, px = b.px; for (const cx of NICHES) { const x0 = cx + 66 - cam; if (x0 < -160 || x0 > 520) continue; const f = .2 * smooth(60, 260, cx); if (f < .02) continue; for (let y = 8; y < SOL + 26; y++) { const u = y - 8, c = x0 - u * .42, w = 3 + u * .085, bas = f * (1 - u / 420), r = (y - g & 255) << 8, o = y * 480, fin = Math.min(480, c + w); for (let x = Math.max(0, Math.floor(c - w)); x < fin; x++) { const k = bas * smooth(w, w * .55, Math.abs(x - c)) * (.8 + .4 * V[r | (x + cam & 255)]!), q = k * 14 + bayer(x, y) | 0; if (q > 0) px[o + x] = blendOpaque(px[o + x]!, C, Math.round(q / 14 * 256)); } } } }
+  private sol(b: Buf, cam: number) {
+    const T = this.dalles, J = this.jours, R = SOIR, n = R.length - 1, px = b.px;
+    for (let y = SOL; y < 270; y++) { const d = y - SOL, z = zone(d), D = d * DL, l = d * LARGE + BORD + cam, G = (y & 7) << 3, o = y * 480; for (let x = 0; x < 480; x++) { const v = (T[D + ((((x - 240) / z + 640 + cam) * 2 + .5) | 0)]! + J[l + x]!) * n + GRAIN[G | (x + cam & 7)]! | 0; px[o + x] = R[v < 0 ? 0 : v > n ? n : v]!; } }
+  }
 }
 export { corps };

@@ -94,7 +94,7 @@ export interface UI {
   openPause(): void;
   openJournal(sketches: readonly string[]): void;
   /** `episode` : 1, 2… celui qui finit (0 : nouvelle partie, l'écran est déjà noir) ; `next` : la suite existe, son passage se joue (src/ui/passages) */
-  endCard(o?: { episode?: number; next?: boolean; soleil?: Vec2 }): void;
+  endCard(o?: { episode?: number; next?: boolean; soleil?: Vec2; /** on vient du titre, l'écran est déjà noir */ couvert?: boolean }): void;
   /** Le registre (src/ui/registre.ts). N'ouvre rien : l'image se prépare pendant qu'on joue, `joue('ouvre')` la montre. Le monde continue dessous ; la pause se pose dessus et arrête tout. */
   openRegistre(s?: ScenarioRegistre): Registre;
   /** La feuille et le livre (src/ui/feuille.ts), à la même place et de la même manière que le registre. */
@@ -297,7 +297,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
     openPause() { if (screen) return; screen = 'pause'; menus.push('pause'); audio.sfx('ui_ok', { rate: .8 }); },
     openRegistre(s = {}) { const r = new RegistrePlein(audio, input, s, () => journal.premiere(drawn)); registre = r; return r; }, openFeuille() { const f = new FeuillePleine(audio, () => journal.premiere(drawn)); registre = f; return f; },
     openJournal(sketches) { if (screen || registre?.visible || relecture.visible) return; screen = 'journal'; input.unlatch(); hud.livre.opened(); hud.learned.add('journal'); journal.show(sketches); },
-    endCard({ episode = 1, next = false, soleil } = {}) { if (next && chars && Entracte.existe(episode)) { hud.forget(); input.unlatch(); entracte = new Entracte(episode, { chars, input, audio, options, couvert: !episode }); screen = 'end'; return; } final ??= new CartonDeFin(); final.reset(soleil); end = { scene: final, t: 0, episode, next, vers: null, noir: 0 }; screen = 'end'; },
+    endCard({ episode = 1, next = false, soleil, couvert = !episode } = {}) { if (next && chars && Entracte.existe(episode)) { hud.forget(); input.unlatch(); entracte = new Entracte(episode, { chars, input, audio, options, couvert }); screen = 'end'; return; } final ??= new CartonDeFin(); final.reset(soleil); end = { scene: final, t: 0, episode, next, vers: null, noir: 0 }; screen = 'end'; },
 
     openCredits(traces) { finir('1'); menus.close(); generique = new Generique({ ...traces }, T, ailleurs); screen = 'credits'; input.unlatch(); cache(true); sonne = false; audio.musicReady?.('generique'); },
 

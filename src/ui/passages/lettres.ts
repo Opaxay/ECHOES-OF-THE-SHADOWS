@@ -29,22 +29,24 @@ const CHAUD = expand(ramp('1c1636 5a3560 8f4a5c c9704f f0a659 ffe0a0 fff6d8'), 3
 const NUIT = hex('07060f'), NUITG = hex('050507');
 const CAP = 36, PAD = 14;
 export class Nom {
-  readonly w: number; private readonly f: Field; /** pente du relief (deux nombres par point) et grain de la pierre : calculés une fois */ private readonly n: Float32Array; private readonly grain: Float32Array;
+  readonly w: number; private readonly f: Field; /** pente du relief (deux nombres par point) et grain de la pierre : calculés une fois */ private readonly n: Float32Array; private readonly grain: Float32Array; private readonly col: Float64Array;
   constructor(readonly rang: string, mot: string, private readonly gris = false, blanc = 11) {
     const ls = [...mot].map(lettre), sx = CAP / LETTER_H * .98; let x = 0; const list = ls.map((s, i) => { const q = { s, x }; x += s.w + blanc - (PRES[mot.slice(i, i + 2)] ?? 0); return q; }); this.w = Math.ceil((x - blanc) * sx);
     this.f = field(list.map(q => ({ ...q, x: q.x + PAD / sx })), this.w + PAD * 2, CAP + PAD * 2, sx, CAP / LETTER_H, PAD);
-    const { w, h, d } = this.f, at = (i: number, j: number) => i < 0 || j < 0 || i >= w || j >= h ? -9 : d[j * w + i]!; this.n = new Float32Array(w * h * 2); this.grain = new Float32Array(w * h);
+    const { w, h, d } = this.f, at = (i: number, j: number) => i < 0 || j < 0 || i >= w || j >= h ? -9 : d[j * w + i]!; this.n = new Float32Array(w * h * 2); this.grain = new Float32Array(w * h); this.col = new Float64Array(w * 4);
     for (let j = 0, q = 0; j < h; j++) for (let i = 0; i < w; i++, q++) if (d[q]! > 0) { const gx = at(i + 1, j) - at(i - 1, j), gy = at(i, j + 1) - at(i, j - 1), g = Math.hypot(gx, gy) || 1; this.n[q * 2] = gx / g; this.n[q * 2 + 1] = gy / g; this.grain[q] = (noise(i * .22, j * .3, 7) - .5) * .1 - .1 * j / h; }
   }
   /** (cx, y) : milieu, haut des lettres. `k` 0..1 : elles s'allument de gauche à droite (`retour` : de droite à gauche) ; `s` : d'où vient la lumière, à l'écran ; `nuit` : ce qu'il faut de noir derrière. */
   draw(b: Buf, cx: number, y: number, k: number, s: { x: number; y: number }, t: number, retour = false) {
-    if (k <= 0) return; const { w, h, d } = this.f, X0 = Math.round(cx - this.w / 2) - PAD, Y0 = Math.round(y) - PAD, R = this.gris ? GRIS : CHAUD, N = this.gris ? NUITG : NUIT;
+    if (k <= 0) return; const { w, h, d } = this.f, X0 = Math.round(cx - this.w / 2) - PAD, Y0 = Math.round(y) - PAD, R = this.gris ? GRIS : CHAUD, N = this.gris ? NUITG : NUIT, m = R.length - 1;
+    // ce qui ne dépend que de la colonne : où en est la lumière qui passe, et le frisson de la pierre
+    const C = this.col; for (let i = 0; i < w; i++) { const vu = clamp(k * 2 - (retour ? w - i : i) / w); C[i * 4] = smooth(0, .7, vu); C[i * 4 + 1] = smooth(0, .55, vu); C[i * 4 + 2] = .2 * (smooth(.9, .35, Math.abs(vu - .55)) * (1 - smooth(.75, 1, k))); C[i * 4 + 3] = .015 * Math.sin(t * 2.1 + i * .05); }
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-      const o1 = j * w + i, v = d[o1]!, X = X0 + i, Y = Y0 + j; if (v < -7 || X < 0 || Y < 0 || X >= b.w || Y >= b.h) continue; const o = Y * b.w + X, vu = clamp(k * 2 - (retour ? w - i : i) / w), B = bayer(X, Y);
-      if (v <= 0) { const q = clamp(1 + v / 6.5) * smooth(0, .7, vu) * .8; if (q > .02) b.px[o] = blendOpaque(b.px[o]!, N, Math.round((Math.floor(q * 5 + B) / 5) * 256)); continue; }
-      if (smooth(0, .55, vu) < B) continue;
+      const o1 = j * w + i, v = d[o1]!, X = X0 + i, Y = Y0 + j; if (v < -7 || X < 0 || Y < 0 || X >= b.w || Y >= b.h) continue; const o = Y * b.w + X, B = bayer(X, Y);
+      if (v <= 0) { const q = clamp(1 + v / 6.5) * C[i * 4]! * .8; if (q > .02) b.px[o] = blendOpaque(b.px[o]!, N, Math.round((Math.floor(q * 5 + B) / 5) * 256)); continue; }
+      if (C[i * 4 + 1]! < B) continue;
       const bord = clamp(1 - (v - .4) / 2.1), fx = s.x - X, fy = s.y - Y, D = Math.sqrt(fx * fx + fy * fy) || 1, n = -(this.n[o1 * 2]! * fx + this.n[o1 * 2 + 1]! * fy) / D;
-      const chaud = smooth(.9, .35, Math.abs(vu - .55)) * (1 - smooth(.75, 1, k)), q = .60 + .30 * n * bord + .2 * chaud + this.grain[o1]! + .015 * Math.sin(t * 2.1 + i * .05), m = R.length - 1;
+      const q = .60 + .30 * n * bord + C[i * 4 + 2]! + this.grain[o1]! + C[i * 4 + 3]!;
       b.px[o] = R[Math.max(0, Math.min(m, Math.round(q * m + (B - .5) * 1.1)))]!;
     }
     this.numero(b, cx, Math.round(y) - 31, smooth(.45, .95, k), this.gris ? hex('d8322c') : hex('f0a659'), N);

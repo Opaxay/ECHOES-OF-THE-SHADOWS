@@ -7,9 +7,15 @@ import { Buf } from '../src/ui/gfx';
 import { createUI, type UI } from '../src/ui/index';
 import { loadOptions } from '../src/ui/options';
 import { Entracte, FICHES } from '../src/ui/passages';
+import { griser } from '../src/ui/passages/corps';
+import { GRAIN, SOIR, teinte } from '../src/ui/passages/decor';
 import { Sept } from '../src/ui/passages/sept';
 import { Six } from '../src/ui/passages/six';
+import { livreDe } from '../src/levels/livre.depart';
+import { ouverture } from '../src/levels/ouverture';
+import { EPISODES } from '../src/levels/registry';
 import { quietAudio } from '../src/world/quiet';
+import { garder } from '../src/world/save';
 import { bodies } from './world.kit';
 
 /** les corps livrés, chacune de leurs images réduite à un point : de quoi peindre sans charger les planches */
@@ -38,8 +44,23 @@ describe.each(FICHES.map((_, n) => n))('le passage %i', n => {
     expect(p.sons.filter(s => s.t > dur + .5 && s.id !== 'coeur_bronze')).toEqual([]); expect(p.sons.filter(s => s.t > dur + 8)).toEqual([]);
     const avant = p.t; expect(p.appuie('bell')).toBe(false); expect(p.sons.filter(s => s.id === 'bell')).toHaveLength(1); expect(p.e.attend).toBe(false); expect(p.appuie('bell')).toBe(false); expect(p.pas(4)).toBe(true); expect(p.t - avant).toBeLessThan(3); expect(p.sons.filter(s => s.id === 'bell')).toHaveLength(1);
   });
+  it('aucun point ne reste percé : rien du chapitre d\'avant ne se voit au travers', () => {
+    const p = passage(n), b = new Buf(); p.pas(1.2); for (let s = 0; s < 18; s += 1.5) { p.e.draw(b); expect(b.px.reduce((a, c) => a + (c >>> 24 < 255 ? 1 : 0), 0), `à ${p.t.toFixed(1)} s`).toBe(0); p.pas(1.5); }
+    // et dans la mémoire du décor, aucun ton n'est resté sans valeur
+    const nus = (o: object): string[] => Object.entries(o).flatMap(([k, v]) => (v instanceof Float32Array || v instanceof Float64Array) && v.some(q => q !== q) ? [k] : []); expect(nus(p.e.passage!)).toEqual([]);
+  });
   it('tous ses sons existent, et ils se suivent', () => {
     const p = passage(n); p.pas(20); const notes = p.e.passage!.notes; expect(notes.length).toBeGreaterThan(3); for (const [, id] of notes) expect(BANK, id).toHaveProperty(id); expect(notes.map(x => x[0])).toEqual([...notes.map(x => x[0])].sort((a, b) => a - b));
+  });
+});
+
+describe('le calcul allégé des passages', () => {
+  it('la trame toute faite donne la même case que `teinte`, bornes comprises', () => {
+    const n = SOIR.length - 1; for (let i = 0; i < 6000; i++) { const t = i / 5000 - .1, x = i % 8, y = (i >> 3) % 8, v = t * n + GRAIN[y << 3 | x]! | 0; expect(SOIR[v < 0 ? 0 : v > n ? n : v]).toBe(teinte(SOIR, t, x, y)); }
+  });
+  it('le gris gardé en mémoire est celui qu\'on calculerait, et le rouge reste rouge', () => {
+    const a = new Buf(), b = new Buf(); for (let i = 0; i < a.px.length; i++) a.px[i] = b.px[i] = (0xff000000 | Math.imul(i, 2654435761) >>> 8) >>> 0; griser(a, 1); griser(b, 1); expect(a.px).toEqual(b.px);
+    for (let i = 0; i < 4000; i++) { const u = new Buf(1, 1); u.px[0] = (0xff000000 | Math.imul(i, 2654435761) >>> 8) >>> 0; griser(u, 1); expect(a.px[i]).toBe(u.px[0]); } const r = new Buf(1, 1); r.px[0] = 0xff2020e0; griser(r, 1); expect(r.px[0]).toBe(0xff2020e0);
   });
 });
 
@@ -67,6 +88,16 @@ describe('dans le jeu', () => {
     for (let n = 0; n < FICHES.length; n++) {
       const { ui, pas, appuie } = ouvrir(), va = () => ui.update(DT); ui.endCard({ episode: n, next: true }); expect(ui.screen).toBe('end'); expect(ui.entracte!.n).toBe(n); expect(pas(24, va)).toBeNull(); expect(ui.entracte!.attend).toBe(true); expect(ui.couvre).toBe(true);
       expect(appuie('bell', va) ?? pas(3, va)).toBe('next'); expect(ui.entracte).toBeNull(); expect(ui.screen).toBeNull(); expect(ui.couvre).toBe(false);
+    }
+  });
+  it('un chapitre choisi au titre joue son passage, sur le noir déjà fait ; repris en route, il n\'en joue pas', () => {
+    const garde = new Map<string, string>(); vi.stubGlobal('localStorage', { getItem: (k: string) => garde.get(k) ?? null, setItem: (k: string, v: string) => { garde.set(k, v); }, removeItem: (k: string) => { garde.delete(k); } });
+    for (let n = 0; n < FICHES.length; n++) {
+      const neuf = ouverture(n), jamais = ouverture(n, true); expect(neuf.reprise).toBeNull(); expect(jamais.reprise).toBeNull(); if (!neuf.reprise) expect(neuf.avec.journal).toEqual(livreDe(n));
+      const e = EPISODES[n]!; garder(n, 'depart', { version: 1, ...e, bag: [], grace: .2, flags: {}, journal: ['chien_balle'], playSeconds: 9 }); garder(n, 'ici', { version: 1, level: e.level, checkpoint: 'plus_loin', bag: [], grace: 0, flags: {}, journal: [], playSeconds: 30 });
+      const debut = ouverture(n), route = ouverture(n, true); expect(debut.reprise === null && debut.avec.journal).toEqual(['chien_balle']); expect(route.reprise?.checkpoint).toBe('plus_loin');
+      // du titre, l'image n'a pas à s'éteindre une seconde fois : rien du menu ne se revoit
+      const { ui, pas } = ouvrir(), va = () => ui.update(DT); ui.endCard({ episode: n, next: true, couvert: true }); expect(ui.couvre).toBe(true); pas(.1, va); expect(ui.entracte!.passage).not.toBeNull(); expect(ui.entracte!.n).toBe(n);
     }
   });
   it('après le dernier, rien ne passe : le carton de fin, et le titre', () => {
