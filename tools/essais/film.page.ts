@@ -16,7 +16,7 @@ export interface Reglage { /** 1 : cadence normale, 2 : deux fois plus lâche */
 
 /** L'OPÉRATEUR : regarde le jeu avancer et ne garde que ce qui change. */
 class Operateur {
-  t = 0; private n = 0; private planche = 0; private images: { n: number; t: number; c: HTMLCanvasElement; v: Float32Array }[] = []; private avant: Float32Array | null = null;
+  t = 0; private n = 0; private planche = 0; private images: { n: number; t: number; c: HTMLCanvasElement; v: Float32Array; /** ce qu'elle vaut pour un rappel : un souvenir plus qu'une marche, un fondu au noir rien */ vaut: number }[] = []; private avant: Float32Array | null = null;
   private prochaine = 0; private vif = 0; private etat = ''; private finPlanche = 0; private sons: Jeu[] = []; private boucles = new Map<string, string>(); private derniere = 0;
   private petit = document.createElement('canvas'); private noir = false;
   constructor(private g: Jeu, private lache: number, private oreille: () => Vec2, private scene: () => boolean, private signe: () => string, private max = 0) { this.petit.width = 96; this.petit.height = 54; this.ecouter(); }
@@ -45,7 +45,7 @@ class Operateur {
     let change = 0; if (this.avant) for (let i = 0; i < v.length; i++) { const a = this.avant[i]!, q = Math.abs(v[i]! - a); if (q > 5 + .22 * Math.max(a, v[i]!)) change++; }
     if (this.avant && change / v.length < seuil) { this.prochaine = this.t + (pas <= 1 ? .5 : 1) * Math.min(2, this.lache); return; }
     if (somme / v.length < 4 && (!this.avant || this.noir)) { this.prochaine = this.t + .4; return; } this.noir = somme / v.length < 4;
-    this.avant = v; this.images.push({ n: ++this.n, t: this.t, c: url, v }); this.derniere = this.t; this.prochaine = this.t + pas * this.lache; if (this.images.length === 6 && !this.max) { this.ranger(this.images); this.images = []; }
+    this.avant = v; this.images.push({ n: ++this.n, t: this.t, c: url, v, vaut: somme / v.length < 10 ? 0 : this.g.world.inEcho ? 2 : 1 }); this.derniere = this.t; this.prochaine = this.t + pas * this.lache; if (this.images.length === 6 && !this.max) { this.ranger(this.images); this.images = []; }
   }
   private ranger(im: typeof this.images) {
     const fin = im[im.length - 1]!.t, c = document.createElement('canvas'), l = Math.ceil(im.length / 3); c.width = 3 * L + 4 * 6; c.height = l * (H + MARGE) + 6; const x = c.getContext('2d')!; x.fillStyle = '#26262a'; x.fillRect(0, 0, c.width, c.height); x.font = '11px sans-serif'; x.fillStyle = '#8f8f98';
@@ -56,7 +56,7 @@ class Operateur {
   /** Trop d'images pour un rappel : on ôte une à une celle qui ressemble le plus à ses voisines, ou qui les suit de trop près. */
   private trier() {
     const im = this.images, ecart = (a: Float32Array, b: Float32Array) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.min(40, Math.abs(a[i]! - b[i]!)); return s / a.length; };
-    while (im.length > this.max * 6) { let pire = 1, note = Infinity; for (let i = 1; i < im.length - 1; i++) { const q = im[i]!, p = im[i - 1]!, s = im[i + 1]!, k = Math.min(ecart(p.v, q.v), ecart(q.v, s.v)) * Math.sqrt(Math.min(40, s.t - p.t)); if (k < note) { note = k; pire = i; } } im.splice(pire, 1); }
+    while (im.length > this.max * 6) { let pire = 1, note = Infinity; if (!im[0]!.vaut) { im.shift(); continue; } if (!im[im.length - 1]!.vaut) { im.pop(); continue; } for (let i = 1; i < im.length - 1; i++) { const q = im[i]!, p = im[i - 1]!, s = im[i + 1]!, k = Math.min(ecart(p.v, q.v), ecart(q.v, s.v)) * Math.sqrt(Math.min(40, s.t - p.t)) * q.vaut; if (k < note) { note = k; pire = i; } } im.splice(pire, 1); }
     im.forEach((q, i) => { q.n = i + 1; }); this.n = im.length;
   }
   /** Fin de la prise. */
