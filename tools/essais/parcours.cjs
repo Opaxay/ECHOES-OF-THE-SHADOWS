@@ -6,31 +6,15 @@
  * le vérifier avec le joueur neuf avant d'accuser le jeu. Détail : $ESSAIS_DOSSIER (défaut /tmp/work/controles)/parcours/
  */
 const fs = require('node:fs'), path = require('node:path');
-const { RACINE, figer, servir, ouvrir, page } = require('./commun.cjs');
+const { figer, servir, ouvrir, page, assembler } = require('./commun.cjs');
 const DIR = path.join(process.env.ESSAIS_DOSSIER || '/tmp/work/controles', 'parcours');
 const ROMAIN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
-
-/** Les solutions, assemblées pour le navigateur : ce qui n'y sert pas (essais, fichiers) est remplacé par du vide. */
-async function assembler() {
-  const { build } = await import('vite');
-  const vides = {
-    'node:fs': 'export const readFileSync = () => "";',
-    vitest: 'const rien = new Proxy(() => rien, { get: () => rien }); export const expect = rien;',
-    'world.kit': 'export const bodies = () => ({});',
-  };
-  const r = await build({
-    configFile: false, root: RACINE, logLevel: 'error', define: { 'process.argv': '[]', 'process.env': '{}' },
-    plugins: [{ name: 'vides', enforce: 'pre', resolveId: id => { const k = Object.keys(vides).find(v => id === v || id.endsWith('/' + v)); return k ? '\0' + k : null; }, load: id => id[0] === '\0' ? vides[id.slice(1)] : null }],
-    build: { write: false, minify: false, target: 'es2022', lib: { entry: path.join(__dirname, 'parcours.page.ts'), formats: ['iife'], name: 'parcours' }, rolldownOptions: { output: { codeSplitting: false } } },
-  });
-  return [r].flat()[0].output[0].code;
-}
 
 (async () => {
   const args = process.argv.slice(2), voies = args.filter(a => a === 'douce' || a === 'dure'), nums = args.filter(a => /^[1-7]$/.test(a)).map(a => a - 1);
   const chapitres = nums.length ? nums : [0, 1, 3, 4, 5, 6, 2];
   fs.mkdirSync(DIR, { recursive: true });
-  const code = await assembler(), jeu = await servir(figer(path.join(DIR, 'jeu')), 0, { '/parcours.js': code }), nav = await ouvrir();
+  const code = await assembler('parcours.page.ts'), jeu = await servir(figer(path.join(DIR, 'jeu')), 0, { '/parcours.js': code }), nav = await ouvrir();
   for (const n of chapitres) for (const voie of voies.length ? voies : ['douce', 'dure']) {
     const erreurs = []; let p;
     try {

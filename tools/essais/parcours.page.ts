@@ -25,7 +25,7 @@ const DURE: Record<string, (p: Partie) => void> = {
 };
 
 /** La voie douce du chapitre I, celle de tests/episode.juste.test.ts (le singe, lui, ne la suit pas jusqu'au bout avec le vrai sac). */
-const DOUCE: Record<string, (p: Partie) => void> = {
+export const DOUCE: Record<string, (p: Partie) => void> = {
   // la frise : on pousse vers la droite, sauf quand l'image va de l'autre côté (tests/frise.test.ts) ; le rond : on ne touche à rien
   frise: ({ w, r, input }) => { for (let i = 0; i < 330 * 4; i++) { const n = w.puppets.get('nous'); input.injectMove({ x: n && n.screenId === 'bas' && n.x < 700 ? -1 : 1, y: 0 }); r.wait(.25); } },
   rond: ({ r }) => { r.wait(600); },
@@ -33,6 +33,14 @@ const DOUCE: Record<string, (p: Partie) => void> = {
   lavoir: p => { const { w, r } = p; if (!w.flags.lavoir_roue) leLavoir(p); r.place('seau', 832, 231); r.kindle('B3'); r.until(() => w.flags.lavoir_herse === 1, 14); sortDuLavoir(p); },
   seuil: p => { const { w, r } = p; if (!w.flags.seuil) { r.use('volets'); r.wait(2); r.pick('pot'); pose(p, 'manteau'); pose(p, 'pot', undefined, 4); r.putLantern(716, 252); r.wait(8); for (const c of ['porte', 'porte_e', 'porte']) { r.use(c); r.wait(.9); } r.until(() => w.flags.seuil === 1, 6); } sortDeLaMaison(p); },
 };
+
+/** Ce que les solutions des essais attendent autour du robot. `duree` : s de jeu écoulées. */
+export function partie(w: Partie['w'], r: Partie['r'], input: Partie['input'], duree: () => number): Partie {
+  const pousse = (y: number, f: () => boolean, s = 12) => { input.injectMove({ x: 0, y }); const ok = r.until(f, s); input.injectMove({ x: 0, y: 0 }); r.wait(.2); return ok; };
+  return { w, r, input, son: { tu: null }, saves: [], route: [], temps: {}, arrive: () => {}, reprend: () => {}, duree, sac: () => w.player.bag.filter(Boolean), pousse,
+    monte: () => { r.walkTo(G.ladder.x, G.wallY + 10); return pousse(-1, () => w.player.z >= G.gallery.z - .1); } } as unknown as Partie;
+}
+export const relacher = (input: Jeu) => { input.injectMove({ x: 0, y: 0 }); input.injectAim(null); for (const a of ['use', 'veil', 'raise', 'sprint', 'bell', 'lantern', 'cancel']) input.inject(a, false); };
 
 /** Joue un chapitre (n de 0 à 6) ; rend ce qui s'est passé, sans rien arranger. */
 async function chapitre(n: number, voie: 'douce' | 'dure') {
@@ -47,10 +55,7 @@ async function chapitre(n: number, voie: 'douce' | 'dure') {
     const m = w.reprise.salle?.morts ?? 0; if (m > vuMorts) { morts += m - vuMorts; vuMorts = m; throw new Error('mort'); } vuMorts = m;
   };
   const libre = () => { for (let i = 0; i < 90 * 60 && (w.player.frozen || w.inEcho || w.inSnuff); i++) host.step(); };
-  const relache = () => { input.injectMove({ x: 0, y: 0 }); input.injectAim(null); for (const a of ['use', 'veil', 'raise', 'sprint', 'bell', 'lantern', 'cancel']) input.inject(a, false); };
-  const p = { w, r, input, son: { tu: null }, saves: [], route: [], temps: {}, arrive: () => {}, reprend: () => {}, duree: () => images / 60, sac: () => w.player.bag.filter(Boolean),
-    pousse: (y: number, f: () => boolean, s = 12) => { input.injectMove({ x: 0, y }); const ok = r.until(f, s); input.injectMove({ x: 0, y: 0 }); r.wait(.2); return ok; },
-    monte: () => { r.walkTo(G.ladder.x, G.wallY + 10); return p.pousse(-1, () => w.player.z >= G.gallery.z - .1); } } as unknown as Partie;
+  const relache = () => { relacher(input); }, p = partie(w, r, input, () => images / 60);
   let bloque: string | null = null;
   while (!fini() && !bloque) {
     for (let i = 0; i < 2000 && g.phase !== 'play'; i++) await new Promise(ok => setTimeout(ok, 30));
