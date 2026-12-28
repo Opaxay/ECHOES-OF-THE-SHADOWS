@@ -9,7 +9,11 @@ import { loadOptions } from '../src/ui/options';
 import { Entracte, FICHES } from '../src/ui/passages';
 import { Sept } from '../src/ui/passages/sept';
 import { Six } from '../src/ui/passages/six';
+import { livreDe } from '../src/levels/livre.depart';
+import { ouverture } from '../src/levels/ouverture';
+import { EPISODES } from '../src/levels/registry';
 import { quietAudio } from '../src/world/quiet';
+import { garder } from '../src/world/save';
 import { bodies } from './world.kit';
 
 /** les corps livrés, chacune de leurs images réduite à un point : de quoi peindre sans charger les planches */
@@ -67,6 +71,16 @@ describe('dans le jeu', () => {
     for (let n = 0; n < FICHES.length; n++) {
       const { ui, pas, appuie } = ouvrir(), va = () => ui.update(DT); ui.endCard({ episode: n, next: true }); expect(ui.screen).toBe('end'); expect(ui.entracte!.n).toBe(n); expect(pas(24, va)).toBeNull(); expect(ui.entracte!.attend).toBe(true); expect(ui.couvre).toBe(true);
       expect(appuie('bell', va) ?? pas(3, va)).toBe('next'); expect(ui.entracte).toBeNull(); expect(ui.screen).toBeNull(); expect(ui.couvre).toBe(false);
+    }
+  });
+  it('un chapitre choisi au titre joue son passage, sur le noir déjà fait ; repris en route, il n\'en joue pas', () => {
+    const garde = new Map<string, string>(); vi.stubGlobal('localStorage', { getItem: (k: string) => garde.get(k) ?? null, setItem: (k: string, v: string) => { garde.set(k, v); }, removeItem: (k: string) => { garde.delete(k); } });
+    for (let n = 0; n < FICHES.length; n++) {
+      const neuf = ouverture(n), jamais = ouverture(n, true); expect(neuf.reprise).toBeNull(); expect(jamais.reprise).toBeNull(); if (!neuf.reprise) expect(neuf.avec.journal).toEqual(livreDe(n));
+      const e = EPISODES[n]!; garder(n, 'depart', { version: 1, ...e, bag: [], grace: .2, flags: {}, journal: ['chien_balle'], playSeconds: 9 }); garder(n, 'ici', { version: 1, level: e.level, checkpoint: 'plus_loin', bag: [], grace: 0, flags: {}, journal: [], playSeconds: 30 });
+      const debut = ouverture(n), route = ouverture(n, true); expect(debut.reprise === null && debut.avec.journal).toEqual(['chien_balle']); expect(route.reprise?.checkpoint).toBe('plus_loin');
+      // du titre, l'image n'a pas à s'éteindre une seconde fois : rien du menu ne se revoit
+      const { ui, pas } = ouvrir(), va = () => ui.update(DT); ui.endCard({ episode: n, next: true, couvert: true }); expect(ui.couvre).toBe(true); pas(.1, va); expect(ui.entracte!.passage).not.toBeNull(); expect(ui.entracte!.n).toBe(n);
     }
   });
   it('après le dernier, rien ne passe : le carton de fin, et le titre', () => {

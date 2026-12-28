@@ -13,7 +13,8 @@ import { createWorld, type GameWorld, type Progress } from './world/index';
 import { quietAudio } from './world/quiet';
 import { prepareShapes } from './world/shadowmask';
 import { Robot } from './world/robot';
-import { completer, livreDe } from './levels/livre.depart';
+import { completer } from './levels/livre.depart';
+import { ouverture } from './levels/ouverture';
 import { chapitre, clearGame, garder, loadGame, reach, reached, saveGame } from './world/save';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -68,14 +69,16 @@ class Game {
   }
   private async start(d: SaveData | null) {
     this.visit = null; if (d) { d = this.entier(d); await this.open(d.level, d.checkpoint, d); return; }
-    clearGame(); this.phase = 'load'; await lateChars(); this.next = EPISODES[0]!; this.neuf = blank(); this.derriere(this.next); this.ui.endCard({ episode: 0, next: true }); this.phase = 'play'; // le premier passage, puis le premier lieu
+    clearGame(); await this.passer(0, blank());
   }
+  /** Depuis le titre, déjà au noir : le passage qui mène au chapitre `n`, puis son premier lieu, avec ce qu'on y emporte. */
+  private async passer(n: number, avec: Progress) { this.phase = 'load'; await lateChars(); this.next = EPISODES[n]!; this.neuf = avec; this.derriere(this.next); this.ui.endCard({ episode: n, next: true, couvert: true }); this.phase = 'play'; }
   /** Une partie commencée au milieu du jeu, du temps où un chapitre s'ouvrait sur un livre vide, retrouve les pages d'avant. */
   private entier(d: SaveData): SaveData { const n = episodeOf(d.level); return n && !chapitre(n, 'depart') ? { ...d, journal: completer(n, d.journal) } : d; }
-  /** Un épisode choisi au titre : là où on l'avait laissé, ou son début, avec le livre qu'on avait en y arrivant. « Continuer » n'y perd rien tant qu'il n'a pas passé un point de passage plus loin. */
+  /** Un épisode choisi au titre : son passage et son début, avec le livre qu'on avait en y arrivant ; ou là où on l'avait laissé. « Continuer » n'y perd rien tant qu'il n'a pas passé un point de passage plus loin. */
   private async chapter(n: number, enRoute = false) {
-    const e = EPISODES[n]!, d = chapitre(n, enRoute ? 'ici' : 'depart'); this.visit = e;
-    if (d && enRoute) await this.open(d.level, d.checkpoint, this.entier(d)); else await this.open(e.level, e.checkpoint, d ?? { ...blank(), journal: livreDe(n) });
+    const o = ouverture(n, enRoute); this.visit = EPISODES[n]!; if (!o.reprise) { await this.passer(n, o.avec); return; }
+    const d = this.entier(o.reprise); await this.open(d.level, d.checkpoint, d);
   }
   private save(d: SaveData) {
     if (params.has('level') || (this.visit?.level === d.level && this.visit.checkpoint === d.checkpoint)) return;
