@@ -77,7 +77,7 @@ describe('la cour', { timeout: 120_000 }, () => {
   it('ne laisse rien prendre ni casser pendant un souvenir', () => {
     for (const [x, y, id] of [[424, 262, 'E1'], [226, 264, 'E2']] as const) {
       const c = start('cour', [], { cour_vue: 1, cour_E1: 1 }), { w, r } = c; c.loin(); r.walkTo(x, y); r.wait(9); const avant = [w.extraSprites.length, w.objects.length, w.lights.length, c.obj('barque').pos.x]; r.ring(); expect(r.until(() => w.inEcho, 2)).toBe(true); r.wait(2);
-      for (const [a, b] of [[641, 284], [652, 248], [490, 246], [462, 246]] as const) { r.walkTo(a, b, { seconds: 8 }); w.player.facing = 'n'; for (let i = 0; i < 4; i++) { r.tap('use'); r.wait(.4); } expect(w.hotspots.some(h => h.enabled), id).toBe(false); expect(w.inEcho).toBe(true); if (id === 'E2') break; }
+      /* il ne quitte plus l'image d'un souvenir (souvenirs.cadre.test.ts) : au puits, la barque est hors de portée tant qu'il dure */ for (const [a, b] of id === 'E2' ? [[380, 262]] as const : [[641, 284], [652, 248], [490, 246], [462, 246]] as const) { r.walkTo(a, b, { seconds: 8 }); w.player.facing = 'n'; for (let i = 0; i < 4; i++) { r.tap('use'); r.wait(.4); } expect(w.hotspots.some(h => h.enabled), id).toBe(false); expect(w.inEcho).toBe(true); }
       expect(r.until(() => !w.inEcho, 70)).toBe(true); r.wait(8); expect(w.flags.cour_barricade).toBeUndefined(); expect([w.extraSprites.length, w.objects.length, w.lights.length, c.obj('barque').pos.x], id).toEqual(avant); expect(w.player.frozen).toBe(false); expect(w.hotspots.every(h => h.enabled || h.id === 'valet')).toBe(true); expect(c.obj('manteau_linge')).toBeDefined();
     }
   });
