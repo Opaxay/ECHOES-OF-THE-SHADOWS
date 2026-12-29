@@ -29,7 +29,7 @@ const SOIR = { assis: 9, seuil: 1.9, dehors: 5, cuillere: [2.2, 3.7, 5.6] };
 /** Main tenue depuis tant de secondes, le fil rendu : on frappe, une fois. `silence` : ce que dure le vrai sommeil sans un son ; `souffle` : quand il n'y en a plus, si l'on est toujours là. `bref` : un simple appui. */
 /** Le cerf-volant qui bascule, dessiné d'un angle à l'autre ; et où est sa croix une fois couché (`flip` 2), depuis son ancre. */
 const TOILE = (deg: number) => penchee(voxelFrame(MODELS.grand_cerfvolant, 0, 0), deg), COUCHE = { x: 13, z: 22 };
-const K = { coup: 2.6, silence: 8, pas: 26, souffle: 170, bref: .9 };
+const K = { coup: 2.6, silence: 8, pas: 26, souffle: 170, bref: 1.3 };
 /** Quand elle cède, le fil file par trois fois : où en est sa main, et ce que chaque fois dure. */
 const CRANS = { a: [.17, .47, .8], dure: .13 };
 const file = (k: number) => CRANS.a.reduce((n, a) => n + lisse(a, a + CRANS.dure, k), 0) / CRANS.a.length;

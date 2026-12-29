@@ -47,9 +47,9 @@ describe('une ombre devient réelle', { timeout: 120_000 }, () => {
   it('à l\'arche', () => {
     bien(jouer(arche(), 'placette', [], {}, drapeau('rue'), r => { r.walkTo(1060, 282); r.pick('manteau'); r.pick('pot'); r.place('manteau', 1128, 260); r.place('pot', 1128, 260, 4); r.putLantern(1128, 302); }), 'arche');
   });
-  it('dans les coulisses, deux d\'un coup : la seconde un dixième après', () => {
-    const v = jouer(coulisses(), 'start', [], { echo_coulisses_attente: 1 }, dit('belief_lock'), r => { r.pick('cerceau'); r.stow(); r.place('cerceau', CO.crochets.x, CO.nord + 32); r.stow(); r.putLantern(CO.crochets.x - 44, CO.nord + 96); r.takeLamp('rampe'); r.putLamp(CO.crochets.x + 46, CO.nord + 96); r.notch('rampe', 0); });
-    bien(v, 'coulisses', 2); expect(v.debuts).toEqual([0, 6]);
+  it('dans les coulisses, les deux ronds ont leur encre à eux (coulisses.test.ts) : jamais une seconde par-dessus, et une seule fois', () => {
+    let sons: string[] = []; const v = jouer(coulisses(), 'start', [], { echo_coulisses_attente: 1 }, (_, log) => { sons = log; return dit('belief_lock')(_, log); }, r => { r.pick('cerceau'); r.stow(); r.place('cerceau', CO.crochets.x, CO.nord + 32); r.stow(); r.putLantern(CO.crochets.x - 44, CO.nord + 96); r.takeLamp('rampe'); r.putLamp(CO.crochets.x + 46, CO.nord + 96); r.notch('rampe', 0); });
+    expect([v.avant, v.prise, v.reflets]).toEqual([0, 0, 0]); const n = (son: string) => sons.filter(l => l.startsWith(son)).length; expect([n('belief_lock'), n('shadow_solid')]).toEqual([1, 1]); expect(sons.findIndex(l => l.startsWith('shadow_solid'))).toBeGreaterThan(sons.findIndex(l => l.startsWith('belief_lock')));
   });
   it('dans la salle, un petit sur les épaules d\'un grand', () => { const N = SA.nord; bien(jouer(salle(), 'epaules', ['mannequin'], {}, dit('belief_lock'), r => { r.place('mannequin', HOMME.x, N + 46); r.stow(); r.putLantern(HOMME.x, N + 120); }), 'salle'); });
   it('à la fonderie, seulement quand l\'autre l\'a reconnue', () => {

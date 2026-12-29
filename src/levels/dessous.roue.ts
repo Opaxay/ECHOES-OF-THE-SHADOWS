@@ -33,7 +33,7 @@ export class Roue {
   /** tours, tours/s */ private a = .12; private v = 0; private cran = 0; private poudre = 0; private readonly bloque: Bloque; private readonly image: DrawSprite; private readonly cordes: DrawSprite[];
   constructor(private readonly w: World) {
     this.bloque = new Bloque(w); this.image = { frame: roue(this.a), x: X, y: T.y1 - 4, z: T.z - L, mur: true }; this.cordes = [X - R + 6, X + R - 5].map(x => ({ frame: brins[0]!, x, y: T.y1 - 5, z: T.z + 6, alpha: 0, mur: true }));
-    w.extraSprites.push(...this.cordes, this.image); w.hotspots.push({ id: 'tambour', x: X, y: T.y1 + 4, r: 20, enabled: true });
+    w.extraSprites.push(...this.cordes, this.image); w.hotspots.push({ id: 'tambour', x: X, y: T.y1 + 4, r: 40, enabled: true, vise: { l: R + 3, h: T.z + R + 10 } });
   }
   /** Elle tourne encore. */
   get tourne() { return this.v > 0; }

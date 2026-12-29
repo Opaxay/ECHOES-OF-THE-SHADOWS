@@ -37,6 +37,8 @@ const S = 2, VW = 480, VH = 270;
 const BOIS = ramp('140c18 1f1220 2e1a28 402530 56343a 704a44'), NUIT = hex('0c0716'), CHAUD = hex('ffd890'), SEC = hex('faf4e0');
 /** s : recul, amorce, arrêt, reprise, arrêt, la longue, l'envol, ce qui reste */
 const DECHIRE = { recul: 1.5, un: 1.75, stop: 2.05, deux: 2.85, stop2: 3.15, trois: 3.5, part: 4.05, vide: 5.05, fin: 5.9 };
+/** Ces moments-là se lisent plus vite qu'ils n'avaient été réglés : de combien on les presse. */
+const VITE = { ouvre: 1.2, dechire: 1.15, livres: 1.25 };
 const LIVRES = { nuit: .9, part: .35, glisse: 2, monte: .8, monte2: 1.8, reflet: 2.6, reflet2: 3.8, rejoint: 4.3, un: 6.2, fin: 7.4 };
 
 /** Le bois, les deux livres, l'encrier. `s` pixels par point. */
@@ -145,8 +147,8 @@ export class RegistrePlein implements Registre {
       const e = this.file[0]!, avant = e !== 'ouvre' && e !== 'trace'; if (avant && !this.trace && !this.rattraper(this.f.trajets.trace)) return; if (avant) this.trace = true;
       if (e !== 'ouvre' && e !== 'trace' && e !== 'quitte' && e !== 'yeux' && !this.yeux) { if (!this.rattraper(this.f.trajets[this.peur ? 'peur' : 'yeux'])) return; this.yeux = true; } this.commencer(this.file.shift()!);
     }
-    if (!this.k && !this.cible) return; this.t += dt; this.temps += dt; this.k = clamp(this.k + (this.cible > this.k ? dt / .7 : this.cible < this.k ? -dt / .8 : 0));
-    if (this.tl >= 0) this.tl += dt; this.tremble *= Math.exp(-dt * 5); const L = this.L, v = this.voulue, q = 1 - Math.exp(-dt * 2.2); L.x += (v.x - L.x) * q; L.y += (v.y - L.y) * q; L.f += (v.f - L.f) * q;
+    if (!this.k && !this.cible) return; const e0 = this.etape, va = e0 === 'livres' || e0 === 'dechire' ? dt * VITE[e0] : dt; this.t += va; this.temps += dt; this.k = clamp(this.k + (this.cible > this.k ? dt / .7 : this.cible < this.k ? -dt / .8 : 0));
+    if (this.tl >= 0) this.tl += va; this.tremble *= Math.exp(-dt * 5); const L = this.L, v = this.voulue, q = 1 - Math.exp(-dt * 2.2); L.x += (v.x - L.x) * q; L.y += (v.y - L.y) * q; L.f += (v.f - L.f) * q;
     for (const g of this.poudre) { g.t -= dt; g.x += g.vx * dt; g.y += g.vy * dt; g.vy += 16 * dt; g.vx *= Math.exp(-dt * 1.6); } this.poudre = this.poudre.filter(g => g.t > 0);
     const e = this.etape; if (e === 'ouvre') this.ouvre(dt); else if (e === 'trace' || e === 'yeux') this.ecrire(dt); else if (e === 'dechire') this.dechire(dt); else if (e === 'livres') { if (this.livres()) this.finir(); } else if (e && !this.k) this.finir();
     this.secher();
@@ -156,7 +158,7 @@ export class RegistrePlein implements Registre {
   private vise(x: number, y: number) { return { x: clamp((NEUF + mix(PAGE_W / 2, x, .32)) * S - VW / 2, 0, LARGE * S - VW), y: clamp((TOP + y) * S - VH / 2, 0, HAUT * S - VH) }; }
   private ouvre(dt: number) {
     // le registre plein, puis le neuf : la plume part de l'un et va à l'encrier de l'autre
-    const t = this.t, u = smooth(2, 4.1, t), but = this.vise(60, 78), m = this.main, c = this.f.fil, d = .5; this.cam.x = mix(44, but.x, u); this.cam.y = mix(140, but.y, u); m.la = true;
+    dt *= VITE.ouvre; const t = this.t * VITE.ouvre, u = smooth(2, 4.1, t), but = this.vise(60, 78), m = this.main, c = this.f.fil, d = .5; this.cam.x = mix(44, but.x, u); this.cam.y = mix(140, but.y, u); m.la = true;
     if (t >= d) { if (!this.point) this.son('moyen'); for (; this.point < c.n && c.t[this.point]! <= t - d; this.point++) this.poser(c, this.point, VIEUX); }
     const i = Math.min(this.point, c.n - 1), f = d + c.dt + .25, v = smooth(f, 4, t); m.x = this.cam.x / S - NEUF + mix(VIEUX + c.x[i]! - 22, ENCRIER.x - but.x / S, v) - 105 * Math.sin(v * Math.PI); m.y = mix(c.y[i]!, ENCRE.y, v); m.z = this.point < c.n ? 0 : 22 * Math.sin(v * Math.PI) + 3 * smooth(0, .2, t - f + .25) * (1 - v); m.a = -.95 + .25 * Math.sin(v * Math.PI); if (t - dt < 4 && t >= 4) this.son('trempe'); if (t > 4.3) this.finir();
   }
@@ -169,10 +171,10 @@ export class RegistrePlein implements Registre {
       if (!this.point) this.entendre(c); const u = t - P.vol; for (; this.point < c.n && c.t[this.point]! <= u; this.point++) this.poser(c, this.point); if (this.point < c.n) break; this.rang++; this.point = 0;
     }
     if (this.rang >= pas.length) { // elle se relève, et ne sait plus où aller
-      const s = t - P.fin; m.z = 4 + 20 * easeOut(s / 1.6); m.x += dt * 9 * Math.exp(-s); m.y -= dt * 7 * Math.exp(-s); if (s > (this.etape === 'yeux' ? 3 : 1.5)) this.finir();
+      const s = t - P.fin; m.z = 4 + 20 * easeOut(s / 1.6); m.x += dt * 9 * Math.exp(-s); m.y -= dt * 7 * Math.exp(-s); if (s > (this.etape === 'yeux' ? 2.4 : 1)) this.finir();
     } else if (t < P.vol) this.voler(P, t); else { const c = P.c, i = Math.min(this.point, c.n - 1); m.x = c.x[i]!; m.y = c.y[i]!; m.z = c.g.goutte ? 9 : 0; const j = Math.min(c.n - 1, i + 12), k = Math.max(0, i - 12), dx = (c.x[j]! - c.x[k]!) / 8, dy = (c.y[j]! - c.y[k]!) / 8; m.a += (-.95 + dx * .13 + dy * .1 - m.a) * Math.min(1, dt * 9); if (c.g.goutte) { m.x += 1.5; m.y -= 6; } }
     // la vue suit la main de loin, et se penche quand elle s'arrête
-    const fixe = this.etape === 'yeux' ? this.vise(YEUX[0][0] + 6, YEUX[0][1]) : this.vise(m.x, this.rang > 37 ? mix(m.y, 122, .6) : m.y), q = 1 - Math.exp(-dt * 1.7); C.x += (fixe.x - C.x) * q; C.y += (fixe.y - C.y) * q;
+    const fixe = this.etape === 'yeux' ? this.vise(YEUX[0][0] + 6, YEUX[0][1]) : this.vise(m.x, this.rang > 37 ? mix(m.y, 122, .6) : m.y), q = 1 - Math.exp(-dt * 2.4); C.x += (fixe.x - C.x) * q; C.y += (fixe.y - C.y) * q;
   }
   private voler(P: Pas, t: number) {
     const m = this.main, d = P.vol - P.de, a = t - P.de, g = P.c.g, A = P.depuis, B = { x: P.c.x[0]!, y: P.c.y[0]! }, n = (k: number) => (noise(this.temps * 3.1, k, 5) - .5) * 2;
@@ -213,6 +215,7 @@ export class RegistrePlein implements Registre {
   /** jusqu'où la déchirure est descendue */
   private front(t = this.t) { const D = DECHIRE; return mix(0, 26, smooth(D.un, D.stop, t)) + mix(0, 46, smooth(D.deux, D.stop2, t)) + mix(0, PAGE_H - 72, clamp((t - D.trois) / (D.part - D.trois)) ** 1.6); }
   private dechire(dt: number) {
+    dt *= VITE.dechire;
     const t = this.t, D = DECHIRE, C = this.cam, passe = (a: number) => t >= a && t - dt < a, u = smooth(0, D.recul, t), v = this.vise(YEUX[0][0] + 6, YEUX[0][1]); C.z = 1 + u; C.x = mix(v.x, (NEUF - 240) * S, u); C.y = mix(v.y, 0, u);
     const m = this.main; if (this.tombee < 0) { m.z = 24 + 6 * u + noise(this.temps * 2, 1) * 2; if (t > D.un - .25) { this.tombee = 0; } } else if (this.tombee < 1) { this.tombee = Math.min(1, this.tombee + dt / .62); if (this.tombee >= 1) { m.la = false; this.loin.blit(this.f.plumee, NEUF - PAGE_W, TOP); this.son('tombe'); } }
     if (passe(D.un)) { this.loin.blit(this.f.vide, NEUF, TOP); this.son('amorce'); this.input.rumble(.1, .1, 160); } if (passe(D.deux)) { this.son('reprise'); this.input.rumble(.12, .14, 220); } if (passe(D.trois)) { this.son('dechire'); this.input.rumble(.3, .25, 480); }

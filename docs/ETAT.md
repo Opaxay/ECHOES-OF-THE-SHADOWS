@@ -38,20 +38,21 @@ Ordre des lieux : I puits, lavoir, seuil, dehors · II toits, cour, arche · III
 - Tous les passages : à la fin on attend le clic du joueur ; la musique continue et les mouvements naturels aussi (corde, flamme, eau), ce n'est pas une image figée.
 - Le chapitre III reste un chapitre d'infiltration. Il a compris l'histoire des chapitres I et II, pas celle du III ni du IV : les rendre lisibles par l'image.
 - Passage du III au IV : le théâtre plein et heureux d'avant, puis la même salle aujourd'hui ; au IV on est dans le présent, seuls les souvenirs montrent l'époque d'avant.
-- Signe d'un souvenir à jouer (28/12/2026, remplace la plume) : « le truc des plummes qui tombe quand on a un indice a jeter absolument c'est ignonble autant rester sur la version precedenet et voir pour des gravure dans le mur pour les endroits avec souvenir ». Donc une GRAVURE creusée dans le mur, qui ne bouge jamais : creuse, il reste un souvenir ; l'encre y entre quand il commence ; pâle et comblée une fois vu. `src/world/gravures.ts`, champ `gravure` de chaque souvenir. Trois motifs au choix de Tom, réglage unique `MOTIF` : 1 la cloche (par défaut), 2 les cernes, 3 la coquille. Planche : `gravures/trois-gravures.png` dans les fichiers du projet. Avis attendu.
+- Signe d'un souvenir à jouer (28/12/2026, remplace la plume)  : le créateur a refusé la plume et proposé des gravures dans le mur. Donc une GRAVURE creusée dans le mur, qui ne bouge jamais : creuse, il reste un souvenir ; l'encre y entre quand il commence ; pâle et comblée une fois vu. `src/world/gravures.ts`, champ `gravure` de chaque souvenir. Trois motifs au choix de Tom, réglage unique `MOTIF` : 1 la cloche (par défaut), 2 les cernes, 3 la coquille. Planche : `gravures/trois-gravures.png` dans les fichiers du projet. Avis attendu.
 - Ombres vivantes : elles s'étirent, se tordent et coulent d'une pose à l'autre ; d'abord le machiniste, puis toutes si le geste reste lisible.
 - PDF : un petit rapport par problème cité (ses mots, la cause, la correction, avant et après) ; « en cours » si pas réglé.
 - Ne jamais lui dévoiler la fin, les solutions ni le sens caché.
 
 ## En cours
-Version 1.2.0 (29/12/2026) : chapitre IV refait sur ses trois lieux, chapitres I et III corrigés après huit joueurs neufs. Tous les essais passent ; le robot finit le chapitre IV des deux côtés. Depuis : la troisième page de la pièce, où un joueur neuf était resté bloqué, est rejouée avec ses gestes et passe ; à revoir par un autre joueur neuf.
-- Le dessous (29/12, manche 6) : la petite maison a une porte, on y entre, on la referme et l'on s'assoit ; la tablée reste au mur tant qu'on ne reprend pas la lampe. Le pantin reprend ses ailes devant nous, son affiche montre la scène d'au-dessus, l'établi est habillé en petit théâtre. À revoir par des joueurs neufs.
-- Signe des souvenirs : la gravure de la cloche, choisie par le créateur le 29/12.
-- L'homme au chapeau à plume : « il a enfin son moment sur scène », choisi par le créateur le 29/12.
-- Méthode : « bots de lore » (des joueurs simulés racontent ce qu'ils ont compris, comparé à une liste écrite avant). Ni la liste ni les récits ne sont dans ce dépôt.
-- Salle des lampes (29/12) : un joueur neuf en est sorti en 56 coups ; vue, éteignoir, étoffe, ombre trop prompte et lanterne éteinte corrigés, pas encore rejoués par un joueur neuf. Lampe à pied : molette vers le haut = la flamme monte, partout.
-Reste : des joueurs neufs sur la salle des lampes, les chapitres II, V, VI, VII ; aucun nouveau son écouté (le créateur écoute et guide) ; son avis sur les noms des chapitres ; la souris au premier menu à confirmer sur son PC.
-- Lavoir (29/12, après deux joueurs neufs bloqués au même endroit) : quand il manque quelqu'un, l'image le montre ; un souvenir ne nous met plus en danger, nulle part ; relu en jouant, pas encore par un joueur neuf.
+Version 1.2.1 (29/12/2026) : chapitre IV refait sur ses trois lieux, chapitres I et III corrigés. Tous les essais passent ; le robot finit les sept chapitres des deux côtés.
+- Joueurs neufs (sans aucune aide) : quatre ont fini tout le IV (128 à 169 coups, plaisir 7 à 8 sur 10) ; un a fini le V (100 coups, 8,5) ; un a fini le VI (134 coups, 8,5) ; un est sorti de la salle des lampes (56 coups). Le lavoir et les lampes corrigés n'ont pas été rejoués par un joueur neuf.
+- IV, où l'on perd encore du temps : le premier rond des coulisses et les deux chapeaux de craie ; la roue sous la scène, qui ne sert qu'à répondre ; trouver la porte dans la dernière pièce ; un clic trop loin reste parfois muet.
+- VI, relevé et pas corrigé : on repart du bas après une chute tardive (règle « on recommence la salle ») ; une énigme peu claire vers la fin ; un collier muet ; les touches du clavier affichées en trop ; la lanterne montrée en main alors qu'elle est posée ; un mur invisible.
+- Signe des souvenirs : la gravure de la cloche. L'homme au chapeau à plume a enfin son moment sur scène. Choisis par le créateur le 29/12.
+- Lavoir : l'énigme ne change pas (choix du créateur) ; quand il manque quelqu'un, l'image le montre. Un souvenir ne nous met plus en danger, nulle part. Lampe à pied : molette vers le haut = la flamme monte.
+- Méthode : « bots de lore » (des joueurs simulés racontent ce qu'ils ont compris, comparé à une liste écrite avant). De vrais joueurs neufs comprennent bien mieux que des bots devant des planches d'images : mesurer avec eux. Ni la liste ni les récits ne sont dans ce dépôt.
+- Le programme Windows ne se fabrique que sur la branche principale, en changeant la version dans `bureau/` : une fois, à la fin d'une session de travail.
+Reste : des joueurs neufs sur les chapitres II et VII ; aucun nouveau son écouté (le créateur écoute et guide) ; la manette, pas essayée ; son avis sur les noms des chapitres ; la souris au premier menu à confirmer sur son PC.
 
 ## Fait depuis la version 1.0.0
 Voir `docs/CHANGEMENTS.md`.

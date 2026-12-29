@@ -148,11 +148,14 @@ export class Hand {
     } else if (w.lampes.held) this.perche(ptr, turn, flip, dt);
     else {
       this.ghost = null; this.aimAt(this.pick(ptr, 'any'));
-      const use = inp.pressed('use'); if (turn || flip) this.manie(this.target, turn, flip);
-      if (use && this.target) { this.elan = null; this.act(this.target); } else if ((use || turn || flip) && !this.target) this.vers(ptr, use, turn, flip);
+      const use = inp.pressed('use'); if (turn || flip) this.manie(this.target?.kind === 'lantern' && !this.montree ? this.w.lampes.pres : this.target, turn, flip);
+      if (use && this.target) { this.elan = null; this.act(this.target); } else if ((use || turn || flip) && !this.target) { this.vers(ptr, use, turn, flip); if (use && !this.elan) this.auSac(); }
       if (this.elan) this.avance(dt);
     }
   }
+  private depuisSac = 0;
+  /** Un clic dans le vide, la chose qu'on croyait tenir dans le sac : il tâte son sac, et on l'y voit. */
+  private auSac() { const w = this.w, p = w.player, id = p.bag[p.slot] ?? p.bag.find(b => !!b); if (!id || w.time - this.depuisSac < 1.2) return; this.depuisSac = w.time; w.sfx('bag_open', p.pos, { of: id, gain: .4 }); w.montreSac(); }
   /** Une lampe à pied dans la main. Sans rien viser, « use » la pose sous la main, comme sa touche. */
   private perche(ptr: { at: Vec2; view: Vec2 | null }, turn: number, flip: boolean, dt: number) {
     const w = this.w, l = w.lampes.held!, vu = this.pick(ptr, 'vu'), loin = this.beyond, g = this.aims && !vu && !loin ? this.place(ptr.at, l.model, 0, this.pas(ptr)) : null;
@@ -260,8 +263,8 @@ export class Hand {
   /** Tout ce qui se manipule ici, à portée ou non. */
   private choses(view: Vec2 | null): Chose[] {
     const w = this.w, p = w.player, f = facingVec(p.facing), out: Chose[] = [], front = (at: Vec2) => ahead(p.pos, f, at);
-    /** écart entre le pointeur et le dessin de la chose ; 0 à l'intérieur */
-    const gap = (x0: number, x1: number, y0: number, y1: number) => { if (!view) return Infinity; const dx = Math.max(x0 - view.x, 0, view.x - x1), dy = Math.max(y0 - view.y, 0, view.y - y1), c = Math.hypot(view.x - (x0 + x1) / 2, view.y - (y0 + y1) / 2); return Math.hypot(dx, dy) * 1.5 + c * .3; };
+    /** écart entre le pointeur et le dessin de la chose ; 0 à l'intérieur. `centre` : ce que coûte de la montrer loin de son milieu (une porte se montre aussi bien par le haut) */
+    const gap = (x0: number, x1: number, y0: number, y1: number, centre = .3) => { if (!view) return Infinity; const dx = Math.max(x0 - view.x, 0, view.x - x1), dy = Math.max(y0 - view.y, 0, view.y - y1), c = Math.hypot(view.x - (x0 + x1) / 2, view.y - (y0 + y1) / 2); return Math.hypot(dx, dy) * 1.5 + c * centre; };
     for (const o of w.objects) {
       if (!w.pickable(o) || Math.abs(o.pos.z - p.z) > 44) continue; const s = shapeOf(w.models, o.model, o.flip), d = dist(p.pos, o.pos);
       // pointeur sur un pixel dessiné : sans discussion, l'objet le plus en avant
@@ -269,11 +272,11 @@ export class Hand {
       out.push({ t: { kind: 'object', uid: o.uid }, at: o.pos, lack: d - REACH - s.r, gap: g, face: d < 36 + s.r ? 40 + front(o.pos) - (o.uid === this.last ? 14 : 0) : Infinity });
     }
     for (const h of w.hotspots) if (h.enabled) {
-      const o = h.prop === undefined ? null : w.object(h.prop), s = o && shapeOf(w.models, o.model, o.flip);
-      out.push({ t: { kind: 'hotspot', id: h.id }, at: h, lack: dist(p.pos, h) - Math.max(MIN_R, h.r), gap: o && s ? (view && this.over(o, view) ? -100 : gap(o.pos.x - s.r, o.pos.x + s.r, o.pos.y - o.pos.z - s.height, o.pos.y - o.pos.z + s.r * .7)) : gap(h.x - 9, h.x + 9, h.y - p.z - 42, h.y - p.z + 6) - 2, face: 34 + front(h) }); // jusqu'à l'étincelle qui le signale
+      const o = h.prop === undefined ? null : w.object(h.prop), s = o && shapeOf(w.models, o.model, o.flip), q = h.sol, dedans = !!q && !!view && view.x >= q.x0 && view.x <= q.x1 && view.y >= q.y0 - p.z && view.y <= q.y1 - p.z;
+      out.push({ t: { kind: 'hotspot', id: h.id }, at: h, lack: dist(p.pos, h) - Math.max(MIN_R, h.r), gap: dedans ? -20 : o && s ? (view && this.over(o, view) ? -100 : gap(o.pos.x - s.r, o.pos.x + s.r, o.pos.y - o.pos.z - s.height, o.pos.y - o.pos.z + s.r * .7)) : gap(h.x - (h.vise?.l ?? 9), h.x + (h.vise?.l ?? 9), h.y - p.z - (h.vise?.h ?? 42), h.y - p.z + 6, h.vise && .08) - 2, face: 34 + front(h) }); // jusqu'à l'étincelle qui le signale
     }
     for (const { prop, state: l } of w.lampes.all) {
-      if (l.carried || Math.abs(l.pos.z - p.z) >= 40) continue; const h = NOTCH[l.notch];
+      if (l.carried || l.fixe || Math.abs(l.pos.z - p.z) >= 40) continue; const h = NOTCH[l.notch];
       out.push({ t: { kind: 'lamp', id: l.id }, at: l.pos, lack: dist(l.pos, p.pos) - LANTERN.takeReach + 1e-6, gap: prop && view && this.over(prop, view, MAT) ? -100 - l.pos.y - l.pos.z * .1 : gap(l.pos.x - 7, l.pos.x + 7, l.pos.y - l.pos.z - h - 8, l.pos.y - l.pos.z + 5), face: 40 + front(l.pos) });
     }
     // un feu éteint : on montre ses braises, c'est lui, même si un objet touche son pied. Sans flamme en main il ne s'offre pas, mais il répond à qui le montre (`froid`)
@@ -281,7 +284,7 @@ export class Hand {
       const z = fireZ(b), corps = view && w.objects.find(o => !w.pickable(o) && o.model === (b.model ?? 'brasero') && Math.hypot(o.pos.x - b.pos.x, o.pos.y - b.pos.y) < 1.5), vu = corps && this.over(corps, view!) ? -100 - b.pos.y : null;
       if (w.canKindle || vu !== null) out.push({ t: { kind: 'brazier', id: b.id }, at: b.pos, lack: dist(p.pos, b.pos) - 38, gap: vu ?? gap(b.pos.x - 9, b.pos.x + 9, b.pos.y - z - 6, b.pos.y + 5), face: w.canKindle ? 38 + front(b.pos) : Infinity });
     }
-    const l = w.lantern; if (!l.carried && !w.bare && Math.abs(l.pos.z - p.z) < 40) { const g = gap(l.pos.x - 4, l.pos.x + 4, l.pos.y - l.pos.z - 14, l.pos.y - l.pos.z + 2); if (g < 8) out.push({ t: { kind: 'lantern', id: 'lanterne' }, at: l.pos, lack: dist(l.pos, p.pos) - LANTERN.takeReach + 1e-6, gap: g, face: Infinity }); }
+    const l = w.lantern; if (!l.carried && !w.bare && Math.abs(l.pos.z - p.z) < 40) { const g = gap(l.pos.x - 4, l.pos.x + 4, l.pos.y - l.pos.z - 14, l.pos.y - l.pos.z + 2); const dessus = view && Math.abs(view.x - l.pos.x) <= 5 && view.y <= l.pos.y - l.pos.z + 2 && view.y >= l.pos.y - l.pos.z - 14; /* montrée elle-même, la plus en avant l'emporte, comme partout */ if (g < 8) out.push({ t: { kind: 'lantern', id: 'lanterne' }, at: l.pos, lack: dist(l.pos, p.pos) - LANTERN.takeReach + 1e-6, gap: dessus ? -100 - l.pos.y - l.pos.z * .1 : g, face: Infinity }); }
     return out;
   }
   /**
@@ -290,15 +293,25 @@ export class Hand {
    * Main pleine, seulement les lieux d'action et les feux. 'strict' : pile sous le pointeur, il passe avant la pose ; de loin, son pied reste une place où poser. 'near' : à portée, où qu'on regarde.
    */
   private pick(ptr: { view: Vec2 | null }, mode: 'any' | 'vu' | 'strict' | 'near'): Target | null {
-    const garde = this.regle && (mode === 'any' || mode === 'vu') ? this.chose(this.regle) : null; if (garde && garde.lack <= 0) { this.beyond = null; return garde.t; }
+    const garde = this.regle && (mode === 'any' || mode === 'vu') ? this.chose(this.regle) : null; if (garde && garde.lack <= 0) { this.beyond = null; this.montree = true; return garde.t; }
     let best: Chose | null = mode === 'strict' && this.envoi ? this.chose(this.envoi) : null, bs = best ? -Infinity : Infinity; this.beyond = null;
     for (const c of this.choses(ptr.view)) {
       const near = c.lack <= 0; if (mode !== 'any' && mode !== 'vu' && ((mode === 'near' && !near) || (c.t.kind !== 'hotspot' && c.t.kind !== 'brazier'))) continue;
       // le contour d'une chose lointaine n'est qu'une approximation : à montrer aussi bien, la plus proche l'emporte
       const plein = mode === 'strict' || mode === 'vu'; let s = c.gap < (plein ? 5 : 15) - (near ? 0 : plein && c.t.kind === 'hotspot' ? LOIN.lieu : plein && c.t.kind === 'brazier' ? LOIN.feu : LOIN.tout) ? c.gap + (near ? 0 : LOIN.tout) : !plein && near ? c.face : Infinity; if (same(c.t, this.target)) s -= 4; if (s < bs) { bs = s; best = c; }
     }
+    if (mode === 'any') {
+      this.montree = !!best && best.gap < 15;
+      // deux flammes à ses pieds et rien de montré : la nôtre d'abord, jamais la lampe à pied à sa place
+      if (best?.t.kind === 'lamp' && !this.montree && this.w.lamp.near && !this.w.bare && !this.dosA(this.w.lantern.pos, best.at)) { this.beyond = null; return { kind: 'lantern', id: 'lanterne' }; }
+    }
     if (best && best.lack > 0) { this.beyond = best; return null; } return best?.t ?? null;
   }
+
+  /** La chose visée l'est vraiment : le pointeur est dessus, ou l'on vient de la régler. Sinon elle est seulement devant lui. */
+  montree = false;
+  /** Sans souris, on montre du corps : il tourne le dos à `a`, et `b` est juste devant lui. */
+  dosA(a: Vec2, b: Vec2) { const w = this.w, p = w.player, f = facingVec(p.facing), vers = (q: Vec2) => ((q.x - p.pos.x) * f.x + (q.y - p.pos.y) * f.y) / (dist(q, p.pos) || 1); return !(this.aims && w.input.aim && w.input.device !== 'pad') && dist(a, p.pos) > 6 && vers(a) < -.3 && vers(b) > .7; }
 
   /** `marge` : à tant de px d'un pixel dessiné, c'est encore dessus. */
   private over(o: PlacedObject, v: Vec2, marge = 0) {
@@ -341,6 +354,8 @@ export class Hand {
     for (const o of w.objects) if (o.visible && crosses(w.models, { model: item, yaw, flip }, { x, y, z }, o)) return null;
     for (const b of w.braziers) if (Math.hypot(x - b.pos.x, y - b.pos.y) < 9 + s.r * .4 && z < fireZ(b)) return null;
     const l = w.lantern; if (!l.carried && Math.abs(l.pos.z - z) < 8 && Math.hypot(x - l.pos.x, y - l.pos.y) < 4 + s.r * .5) return null;
+    // une lampe à pied plantée juste devant notre lanterne la cacherait tout entière
+    if (!l.carried && !w.bare && l.pos.z < 4 && z < 4 && item.startsWith('lampe_rampe') && Math.abs(x - l.pos.x) < 9 && y >= l.pos.y && y < l.pos.y + 24) return null;
     for (const { state: q } of w.lampes.all) if (!q.carried && z < q.pos.z + NOTCH[q.notch] && Math.hypot(x - q.pos.x, y - q.pos.y) < 6 + s.r * .4) return null;
     for (const v of w.watchers) if (dist(v.pos, { x, y }) < 12) return null;
     return z;

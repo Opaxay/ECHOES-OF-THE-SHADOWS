@@ -86,7 +86,7 @@ describe('le dessous', { timeout: 120_000 }, () => {
     for (const issue of ['joie', 'peur'] as const) {
       const g = start('loge'), { w, r } = g, de = (id: string) => w.puppets.get(id); g.poser(S.maison!.x, S.maison!.y);
       // l'ombre du bois reste sous eux le temps qu'ils naissent, puis s'en va
-      const bois = () => w.extraSprites.filter(q => Math.abs(q.y - N - .4) < .01 && (q.alpha ?? 1) > 0).length; expect(r.until(() => w.puppets.size === 3, 3)).toBe(true); r.step(1); /* eux trois, ce qu'il y a sur la chaise, et la porte de chez eux, qui ne bouge pas */ expect(bois(), issue).toBe(5); r.wait(2.8); expect(bois(), issue).toBe(1);
+      const bois = () => w.extraSprites.filter(q => Math.abs(q.y - N - .4) < .01 && (q.alpha ?? 1) > 0).length; expect(r.until(() => w.puppets.size === 3, 3)).toBe(true); r.step(1); /* eux trois, ce qu'il y a sur la chaise, la chaise, et la porte de chez eux */ expect(bois(), issue).toBe(6); r.wait(2.8); expect(bois(), issue).toBe(2);
       const debout: string[] = []; let saut = 0, loin = -99; const x: number[] = [], pas = w.step.bind(w);
       // les yeux tournés vers la porte, elle reste sur son tabouret
       r.until(() => { debout.push(de('dame')!.anim); return false; }, 9); expect([...new Set(debout)], issue).toEqual(['veille_assise']);
@@ -98,11 +98,49 @@ describe('le dessous', { timeout: 120_000 }, () => {
 
   it('dans la petite maison, le cerf-volant bouge le premier, puis le chien, qui saute après ; la dame en dernier', () => {
     const g = start('loge'), { w, r } = g, de = (id: string) => w.puppets.get(id)!, ne = (id: string) => (de(id).alpha ?? 1) > .9, t: Record<string, number> = {}, gestes: string[] = []; g.poser(S.maison!.x, S.maison!.y); expect(r.until(() => w.puppets.size === 3, 3)).toBe(true); expect(de('petit').anim).toBe('cerf_volant'); const t0 = w.time;
-    r.until(() => { for (const id of ['petit', 'chien', 'dame']) if (ne(id)) t[id] ??= w.time - t0; const a = de('chien').anim; if (gestes.at(-1) !== a) gestes.push(a); return false; }, 8.5);
-    expect(t.petit).toBeLessThan(.7); expect(t.chien! - t.petit!).toBeGreaterThan(.6); expect(t.dame! - t.chien!).toBeGreaterThan(.8); expect(gestes).toEqual(['attend_assis', 'trotte', 'saute_vers', 'trotte', 'attend_assis']);
-    // il finit devant la chaise vide, tourné vers elle, et la dame la regarde aussi ; il n'y a plus rien dessus
-    const im = image(w.allLights().find(l => l.id === 'lanterne')!.pos)!, chaise = im.x + MAISON.chaise * im.k; expect(de('chien').x).toBeGreaterThan(chaise); expect(de('chien').x).toBeLessThan(de('petit').x - 8); expect(de('chien').facing).toBe(-1); for (const q of ['dame', 'chien']) expect(Math.abs(de(q).lookAt!.x - chaise)).toBeLessThan(1); expect(g.obj('maison_murs')).toBeDefined();
-    expect(de('petit').anim).toBe('cerf_volant'); expect(r.until(() => de('petit').anim === 'ecoute', 3), 'puis ils écoutent la porte').toBe(true); expect(de('chien').facing).toBe(1);
+    const joues: string[] = [], x: number[] = []; let vole = 99;
+    r.until(() => { for (const id of ['petit', 'chien', 'dame']) if (ne(id)) t[id] ??= w.time - t0; const a = de('chien').anim, b = de('petit'); if (gestes.at(-1) !== a) gestes.push(a); if (joues.at(-1) !== b.anim) joues.push(b.anim); if (b.anim === 'court_cerfvolant') { x.push(b.x); vole = Math.min(vole, w.time - t0); } return false; }, 9.5);
+    expect(t.petit).toBeLessThan(.7); expect(t.chien! - t.petit!).toBeGreaterThan(.6); expect(t.dame! - t.chien!).toBeGreaterThan(.8); expect(gestes.slice(0, 3)).toEqual(['attend_assis', 'trotte', 'saute_vers']); expect(gestes.at(-1)).toBe('attend_assis');
+    // debout sous sa ficelle on croyait qu'il tirait une sonnette : il court, le cerf-volant vole derrière lui, d'un bout à l'autre de la maison
+    expect(joues).toContain('court_cerfvolant'); expect(vole).toBeLessThan(4); expect(Math.max(...x) - Math.min(...x)).toBeGreaterThan(50); expect(joues.at(-1)).toBe('debout');
+    // puis le chien est devant la chaise vide, tourné vers elle, et les deux autres la regardent aussi ; il n'y a plus rien dessus
+    const im = image(w.allLights().find(l => l.id === 'lanterne')!.pos)!, chaise = im.x + MAISON.chaise * im.k; expect(de('chien').x).toBeGreaterThan(chaise); expect(de('chien').x).toBeLessThan(de('petit').x - 8); expect(de('chien').facing).toBe(-1); for (const q of ['dame', 'chien', 'petit']) expect(Math.abs(de(q).lookAt!.x - chaise)).toBeLessThan(1); expect(g.obj('maison_murs')).toBeDefined();
+    // et l'on rejoue
+    joues.length = 0; r.until(() => { joues.push(de('petit').anim); return false; }, 8); expect(joues).toContain('court_cerfvolant');
+  });
+
+  it('notre ombre passe chez eux : ils se tournent vers elle, on tire la chaise vide, le chien l\'attend à la porte ; elle s\'en va, il fait signe, et rien n\'est joué', () => {
+    // entre la lampe et la maison sans s'arrêter, puis derrière la maison, où l'on s'attarde
+    for (const [lampe, a, b] of [[244, [640, 229], [590, 236]], [232, [650, 190], [650, 190]]] as const) {
+      const g = start('loge'), { w, r } = g, de = (id: string) => w.puppets.get(id)!; g.poser(640, lampe); expect(r.until(() => w.puppets.size === 3, 3)).toBe(true); r.walkTo(700, 238); r.wait(3);
+      const im = image(w.allLights().find(l => l.id === 'lanterne')!.pos)!, chaise = () => w.extraSprites.find(q => Math.abs(q.y - N - .4) < .01 && Math.abs(q.x - im.x - (MAISON.chaise + .8) * im.k) < 8)!.x, x0 = chaise(); let tiree = 0, chien = 0; const vus = new Set<string>();
+      const voir = () => { if (w.puppets.size < 3) return; tiree = Math.max(tiree, chaise() - x0); chien = Math.max(chien, de('chien').x); vus.add(de('petit').anim); }, pas = w.step.bind(w); w.step = () => { pas(); voir(); };
+      r.walkTo(a[0], a[1], { near: 3 }); r.walkTo(b[0], b[1], { near: 3 }); r.wait(3); expect(tiree, `${lampe}`).toBeGreaterThan(2); expect(chien).toBeGreaterThan(im.x + (MAISON.porte - 6) * im.k); expect(vus.has('ecoute') && vus.has('leve_bras_deux')).toBe(true);
+      r.walkTo(560, 236); r.wait(6); expect(chaise()).toBe(x0); expect(['debout', 'marche', 'lance_cerfvolant', 'court_cerfvolant']).toContain(de('petit').anim); expect(w.flags.dessous).toBeUndefined(); expect(w.player.frozen).toBe(false);
+    }
+  });
+
+  it('un seul coup à la porte : ils s\'arrêtent net et ils écoutent ; un second tant qu\'ils écoutent, et ils savent. Trop tard, c\'est de nouveau le premier', () => {
+    for (const apres of [2.6, 7]) {
+      const g = start('loge'), { w, r } = g, de = (id: string) => w.puppets.get(id)!; g.poser(S.maison!.x, S.maison!.y); expect(r.until(() => w.puppets.size === 3, 3)).toBe(true); r.walkTo(G.porte.x, N + 18); expect(r.until(() => de('petit').anim === 'court_cerfvolant', 12)).toBe(true); r.tap('use'); expect(r.until(() => de('petit').anim === 'ecoute', .6)).toBe(true);
+      expect(de('chien').anim).toBe('dresse_oreilles'); for (const q of ['dame', 'petit', 'chien']) expect(de(q).lookAt!.x).toBe(G.porte.x); const x = [de('petit').x, de('chien').x]; r.wait(2); expect([de('petit').x, de('chien').x]).toEqual(x); expect(de('petit').anim).toBe('ecoute'); expect(w.player.frozen).toBe(false);
+      r.wait(apres - 2); r.tap('use'); r.wait(2); expect(w.puppets.get('chien')?.anim, `${apres}`).toBe(apres < 3 ? 'grogne' : 'dresse_oreilles'); r.wait(4); expect(w.flags.dessous).toBe(apres < 3 ? -1 : undefined);
+    }
+  });
+
+  it('ce qu\'on montre du doigt répond, d\'où qu\'on soit et où qu\'on le montre : la roue par son moyeu, la porte par le haut, le coffre par son couvercle', () => {
+    const clic = (r: Robot, x: number, y: number, z: number) => { r.aim(x, y, z); r.step(2); r.tap('use'); r.wait(2.4); };
+    const g = start('pont'); g.r.walkTo(150, 215); let n = g.log.length; clic(g.r, 116, G.tambour.y1, G.tambour.z + 6); expect(g.log.slice(n).some(l => l.startsWith('wheel'))).toBe(true);
+    const h = start('loge'); h.r.walkTo(790, 206); n = h.log.length; clic(h.r, G.malle.x0 + 8, G.malle.y1, G.malle.h - 3); expect(h.log.slice(n)).toContain('item_refuse'); expect(h.w.player.frozen).toBe(false);
+    h.r.walkTo(722, 200); n = h.log.length; clic(h.r, G.porte.x + 6, N + 3, G.porte.h - 12); expect(h.log.slice(n).some(l => l.startsWith('knock'))).toBe(true); expect(h.w.flags.dessous).toBeUndefined();
+  });
+
+  it('derrière la petite maison, on se voit au travers, et la lanterne aussi ; devant, elle est pleine', () => {
+    const g = start('loge'), { r } = g, t = () => g.obj('maison_poupee')!.trame ?? 0; expect(t()).toBe(0); r.walkTo(640, 190); r.wait(.5); expect(t()).toBeGreaterThan(.6); r.putLantern(640, 196); r.walkTo(560, 236); r.wait(.5); expect(t()).toBeGreaterThan(.6); r.takeLantern(); r.walkTo(640, 240); r.wait(.5); expect(t()).toBe(0);
+  });
+
+  it('il ne sort pas par la porte : il suit le corbeau par l\'échelle, sous nos yeux, là où le passage qui vient le reprend', () => {
+    const g = start('porte', { flags: { dessous: 1 } }), { w, r } = g; expect(g.sortir()).toBe(true); const p = w.player; expect(p.anim).toBe('climb'); expect(p.pos.x).toBe(G.echelle.x); expect(p.z).toBeGreaterThan(30); expect(p.pos.y).toBeGreaterThan(N + 4); expect(w.ambience.sunColor).toEqual([0, 0, 0]); r.step(1);
   });
 
   it('il vient de dehors et referme derrière lui ; le petit n\'approche jamais de la porte avec lui, personne ne se touche, et tout finit à table : quatre, et plus une chaise vide', () => {

@@ -4,8 +4,16 @@ Un rapport par problème cité par le créateur : ses mots, la cause, la correct
 
 ## Après la 1.1.0
 
+### IV : Ce qui arrêtait encore les joueurs neufs (29/12/2026, 1.2.1)
+- Cause : quatre joueurs neufs. Coulisses : deux ombres bonnes à l'oeil, refusées par le jeu. Scène : la troisième page ne disait jamais oui ; la trappe posait le chapeau au lieu de s'ouvrir ; après le noir, on reprenait la mauvaise lampe ; le dernier moment pouvait se gagner d'un coup, par hasard. Dessous : la petite maison ne réagissait pas à nous, un chapeau rouge en trop, et l'on partait sans savoir comment.
+- Correction : le jeu juge les ronds comme l'oeil les voit, et l'on sent qu'on s'approche ; le machiniste montre trop grand, trop petit, ou qu'il en manque un ; une bonne idée trop tôt reçoit une réponse ; la petite maison nous remarque ; on monte à l'échelle avant de changer de chapitre.
+- Vérifié : gestes des joueurs bloqués rejoués dans le jeu ; robot des deux côtés ; un quatrième joueur neuf a tout fini en 165 coups, plaisir 8 sur 10, clarté 6 sur 10.
+
+### Partout : la main, les lampes et les souvenirs (1.2.1)
+- Reprendre une lampe prend d'abord la nôtre ; deux lampes ne se posent plus l'une devant l'autre ; un clic dans le vide montre le sac si la chose y est ; la molette vers le haut fait monter la flamme ; un souvenir ne nous met plus en danger.
+
 ### IV : Le chapitre refait sur ses trois lieux (29/12/2026)
-- Demande : « j'y ai jouer ce weekend mais j'ai rien compris honntement » ; « l'homme au chapeau a plus on a pas le temps de savoir qui s'est on l'a sur la premiere partie de la premiere enigme puis on le demonte et plus rien » ; « ca me parait mieux ce que tu dis ».
+- Demande : le créateur y avait joué sans rien comprendre ; l'homme au chapeau à plume disparaissait avant qu'on sache qui il est.
 - Cause : l'homme au chapeau à plume n'apparaissait qu'au début, démonté par l'énigme avant qu'on sache qui il est. Dix joueurs simulés ont raconté l'ancienne version : personne n'avait saisi l'histoire.
 - Correction : il est le fil des trois lieux. On trouve d'abord ses traces, puis on le voit vivre sur scène, et il a enfin son moment. Nouvelles énigmes, nouveaux souvenirs (moins de 26 s), nouveaux gestes pour cinq personnages, nouveaux sons, passage du III au IV refait.
 - Vérifié : robot des deux côtés et reprise à chaque étape ; un joueur neuf l'a fini seul, puis ce qui l'avait bloqué a été corrigé.
@@ -17,7 +25,7 @@ Un rapport par problème cité par le créateur : ses mots, la cause, la correct
 ### III : La forge et la salle des lampes
 - Cause : cinq joueurs neufs. Chariot où l'on marchait sur place sans fin ; un géant qui refusait sans dire pourquoi ; une lumière qui arrivait en retard ; une salle où rien ne répondait à la main, un souvenir qui montrait la mauvaise piste, une fin qui attendait un geste sans le dire.
 - Correction : chariot réparé (0 départ coincé sur 537, contre 44) ; le géant montre la hauteur qu'il attend et distingue ses refus ; la lumière naît à l'instant dans sa main ; les objets répondent ; le souvenir montre d'abord le geste utile ; la fin se rappelle à nous.
-- Vérifié : un joueur neuf est sorti du dortoir et de la forge. La salle des lampes corrigée n'a pas encore été rejouée par un joueur neuf.
+- Vérifié : un joueur neuf est sorti du dortoir et de la forge. Un autre est ensuite sorti de la salle des lampes, en 56 coups.
 
 ### I : Le puits et le lavoir disent « presque »
 - Cause : un joueur neuf est resté bloqué au lavoir, avec la bonne idée, sans aucun signe.
@@ -30,7 +38,7 @@ Un rapport par problème cité par le créateur : ses mots, la cause, la correct
 - La pause ne reste plus ouverte après « Écran titre ». Le bruit d'une flamme ne continue plus sous le carton d'un chapitre.
 
 ### tous : Des gravures dans le mur à la place des plumes
-- Demande : « le truc des plummes qui tombe quand on a un indice a jeter absolument c'est ignonble autant rester sur la version precedenet et voir pour des gravure dans le mur pour les endroits avec souvenir »
+- Demande : enlever la plume qui tombe, et chercher du côté d'une gravure dans le mur.
 - Cause : la plume était un objet posé sur le mur. Elle frémissait, tombait, restait par terre : on regardait l'effet, pas le lieu.
 - Correction : plus aucune plume ne marque un souvenir. À la place, un signe est creusé dans la matière même du mur, pierre, bois ou brique, avec ses joints et ses taches, et il est éclairé comme lui. Il ne bouge jamais. Quand le souvenir commence, l'encre des ombres remplit le creux, une seule fois. Vu en entier : le trait est comblé, pâle, à plat. Quitté avant la fin : l'encre se retire, il est comme avant. Trois motifs au choix, un seul réglage.
 - Emplacements : revus un par un à l'image dans les douze lieux ; douze signes sur vingt ont changé de place (un pilier de bois, un mobile, un battant de porte, un poteau, une corde dorée n'étaient pas des murs). Sonner devant une gravure réveille toujours le souvenir de cette gravure.

@@ -57,7 +57,7 @@ export abstract class Flamme {
     l.carried = false;
   }
   take() { const w = this.w; w.did('lantern'); this.glide(); this.state.carried = true; w.hero.play('take', .28, () => { w.sfx('lantern_take', w.player.pos); }); if (!this.state.lit) this.light(); }
-  light() { const w = this.w; if (this.state.lit) return; this.state.lit = true; this.power = 0; w.sfx('lantern_light', this.state.carried ? w.player.pos : this.state.pos); w.burst('ember', this.at, 5); }
+  light() { const w = this.w; if (this.state.lit || w.level.sansFlamme) return; this.state.lit = true; this.power = 0; w.sfx('lantern_light', this.state.carried ? w.player.pos : this.state.pos); w.burst('ember', this.at, 5); }
   protected glide() { this.from = { ...this.at }; this.slide = 0; }
 
   /** Après un saut (réveil, chargement) : la flamme est déjà à sa place, sans glissade. */

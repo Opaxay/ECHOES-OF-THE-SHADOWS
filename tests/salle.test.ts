@@ -15,14 +15,14 @@ import { ombreDuPetit } from '../src/world/shadowscene';
 
 const N = G.nord, A = G.axe;
 async function start(point = 'start', keep: Partial<SaveData> = {}) {
-  const log: string[] = [], saves: SaveData[] = [], partis: string[] = [], input = createInput(), w = createWorld({ audio: quietAudio(log), input, models: MODELS, onSave: d => { saves.push(structuredClone(d)); }, onGoto: (l, c) => { partis.push(`${l}/${c}`); } });
+  const log: string[] = [], saves: SaveData[] = [], partis: string[] = [], boucles = new Map<string, { id: string; gain: number }>(), touches = new Set<string>(), input = createInput(), w = createWorld({ audio: { ...quietAudio(log), loop: (k, id, o) => { if (o) boucles.set(k, { id, gain: o.gain ?? 1 }); else boucles.delete(k); } }, input, models: MODELS, onHint: id => { touches.add(id); }, onSave: d => { saves.push(structuredClone(d)); }, onGoto: (l, c) => { partis.push(`${l}/${c}`); } });
   w.enter(salle(), point, { bag: [], grace: 0, flags: {}, journal: [], playSeconds: 0, ...keep }); await chargerPublic(); await Promise.resolve();
   let sprites = 0, lights = 0, n = 0; const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); if (++n % 12 === 0) { const s = w.scene(1); sprites = Math.max(sprites, s.objects.length + s.sprites.filter(q => { const a = q.frame.surface.albedo, X = q.x - q.frame.ax - s.cam.x, Y = q.y - (q.z ?? 0) - q.frame.ay - s.cam.y; return (q.alpha ?? 1) > 0 && X < 480 && X + a.w > 0 && Y < 270 && Y + a.h > 0; }).length); lights = Math.max(lights, s.lights.filter(l => l.intensity > 0).length); } } });
   const jusque = (c: string, s = 60) => { expect(r.until(() => w.checkpointId === c, s), `jusqu'à ${c}, resté à ${w.checkpointId}`).toBe(true); expect(r.until(() => !w.player.frozen, 10)).toBe(true); };
   /** lever deux fois, `n` images entre les deux */
   const signe = (n = 30) => { r.hold('raise', 14); r.step(Math.max(1, n - 14)); r.hold('raise', 14); r.step(14); };
   const toctoc = (n = 24) => { r.use('porte'); r.step(n - 1); r.tap('use'); };
-  return { w, r, log, saves, partis, input, jusque, signe, toctoc, cout: () => ({ sprites, lights }) };
+  return { w, r, log, saves, partis, input, boucles, touches, jusque, signe, toctoc, cout: () => ({ sprites, lights }) };
 }
 type Partie = Awaited<ReturnType<typeof start>>;
 /** il pose le petit devant la lanterne : son ombre vient s'asseoir */
@@ -88,11 +88,28 @@ describe('la salle', { timeout: 240_000 }, () => {
   });
   it('le dernier salut : ce qui reste, et ce qu\'on peut rapporter', async () => {
     const p = await start('salut'), { w, r } = p, la = (id: string) => w.objects.find(o => o.model === id); p.jusque('souffle', 90); expect(w.puppets.has('homme')).toBe(false); expect(w.puppets.has('petit')).toBe(false); expect(la('porte_habit')).toBeUndefined(); expect(la('habits_tombes')).toBeTruthy(); expect(la('mannequin')!.pos).toMatchObject({ x: G.croix.x, y: G.croix.y }); expect(la('chapeau_plume')!.pos).toMatchObject({ ...G.chapeau });
-    // le chapeau ne quitte pas la scène ; rien ne l'exige
-    const s = structuredClone(p.saves.at(-1)!), q = await start('souffle', structuredClone(s)); expect(q.r.pick('chapeau_plume')).toBe(true); expect(q.r.use('trappe')).toBe(true); expect(q.r.until(() => q.partis.length > 0, 20)).toBe(true); expect(q.w.player.bag.filter(Boolean)).toEqual([]); expect(q.w.flags).toMatchObject({ salle: -1 }); expect(q.w.flags.acteur).toBeUndefined(); expect(q.w.grace).toBeCloseTo(s.grace - .3);
+    // le chapeau ne quitte pas la scène : à la trappe, il va le rendre de lui-même, puis il descend
+    const s = structuredClone(p.saves.at(-1)!), q = await start('souffle', structuredClone(s)); expect(q.r.pick('chapeau_plume')).toBe(true); expect(q.r.use('trappe')).toBe(true); expect(q.r.until(() => q.partis.length > 0, 20)).toBe(true); expect(q.w.player.bag.filter(Boolean)).toEqual([]); expect(q.w.flags).toMatchObject({ salle: -1 }); expect(q.w.flags.acteur).toBe(1); expect(q.w.grace).toBeCloseTo(s.grace);
     // rapporté : il est chez lui, et il y reste
     const u = await start('souffle', structuredClone(s)); expect(u.r.pick('chapeau_plume')).toBe(true); expect(u.r.place('chapeau_plume', G.croix.x - 18, G.croix.y + 12)).toBeTruthy(); u.r.wait(1); expect(u.w.flags.acteur).toBe(1); expect(u.w.grace).toBeCloseTo(s.grace + .3); expect(u.w.objects.filter(o => o.model === 'chapeau_plume').length).toBe(1);
     const v = await start('souffle', { flags: { ...u.w.flags }, grace: u.w.grace }); expect(v.w.objects.filter(o => o.model === 'chapeau_plume').length).toBe(1); expect(v.w.objects.find(o => o.model === 'chapeau_plume')!.pos.x).toBeGreaterThan(G.croix.x - 40);
+  });
+  it('un chapeau à la main, un clic n\'importe où dans la trappe ouverte fait descendre, et le chapeau est sur la veste', async () => {
+    const T = G.trappe; for (const [dx, y] of [[4, T.y0 + 4], [28, T.y0 + 18], [52, T.y1 - 4], [50, T.y0 + 5]] as const) {
+      const p = await start('fin', { bag: ['chapeau_plume'], flags: { salle: 1, sl_etape: 8, sl_v: 2, sl_cloison: 1, sl_vu: 1 } }), { w, r } = p, poses: number[] = []; r.wait(1); r.walkTo(118, N + 104); r.tap('slot1'); r.aim(T.x0 + dx, y); r.step(3); expect(w.hand.item).toBe('chapeau_plume'); expect(w.hand.ghost, `${dx},${y}`).toBeNull();
+      r.tap('use'); r.until(() => { const c = w.objects.find(o => o.model === 'chapeau_plume'); if (c) poses.push(c.pos.x); return p.partis.length > 0; }, 14); expect(p.partis).toEqual(['dessous/start']); expect(w.flags.acteur).toBe(1); expect(new Set(poses).size).toBe(1); expect(Math.abs(poses[0]! - G.croix.x)).toBeLessThan(30); expect(w.player.bag.filter(Boolean)).toEqual([]);
+    }
+  });
+  it('après le noir : notre lanterne d\'abord, aucun bruit de flamme sans flamme, et une salle vide qui se tait', async () => {
+    const p = await start('souffle'), { w, r, log, boucles } = p, gens = () => [...boucles.values()].filter(b => /crowd|audience|applause/.test(b.id)); r.wait(1); expect(gens().length).toBeGreaterThan(0); JEU.fin!(p); p.jusque('fin', 90); r.wait(2); expect(gens()).toEqual([]); expect([...boucles.values()].filter(b => b.id === 'fire' && b.gain > .02)).toEqual([]);
+    // sa petite lampe est juste à côté : la touche et le clic prennent la nôtre
+    const l = w.lamps[0]!; const n = log.length; r.walkTo(l.pos.x + 26, l.pos.y + 20); r.putLantern(l.pos.x + 12, l.pos.y + 4); r.walkTo(l.pos.x - 4, l.pos.y + 14); r.tap('lantern'); r.wait(1); expect(w.lantern.carried).toBe(true); expect(l.carried).toBe(false);
+    r.tap('lantern'); r.wait(.6); r.aim(l.pos.x, l.pos.y, 10); r.step(3); expect(w.hand.target?.kind).not.toBe('lamp'); r.tap('lantern'); r.wait(1); expect(w.lantern).toMatchObject({ carried: true, lit: false }); expect(l.lit).toBe(false); expect(log.slice(n)).not.toContain('lantern_light');
+    // et s'il part sans elle, elle l'appelle, mais sans flamme non plus
+    r.putLantern(300, N + 70); r.use('trappe'); r.wait(4); expect(p.partis).toEqual([]); expect(log.slice(n)).not.toContain('lantern_light');
+  });
+  it('la touche qui retourne ne se montre pas pour le décor de fenêtre, sauf s\'il est à l\'envers', async () => {
+    const p = await start('fenetre'), { r, touches, w } = p; r.wait(1); expect(r.pick('cape_theatre')).toBe(true); r.aim(300, N + 60); r.wait(3); expect(w.hand.item).toBe('cape_theatre'); expect(touches.has('use')).toBe(true); expect(touches.has('flip')).toBe(false); r.tap('flip'); r.wait(.5); expect(touches.has('flip')).toBe(true);
   });
   it('la lampe ne se donne pas par mégarde, et se reprend', async () => {
     const p = await start('salut'), { w, r } = p; r.putLantern(A, N + 98); if (r.until(() => w.checkpointId === 'souffle', 90)) { r.wait(5); expect(w.lantern.lit).toBe(true); }
@@ -204,6 +221,13 @@ describe('la salle', { timeout: 240_000 }, () => {
   it('trop tôt : la salle retient son souffle, et elle lève le doigt', async () => {
     const p = await start('epaules', { bag: ['mannequin'] }), { w, r, log } = p, elle = w.puppets.get('souffleuse')!; r.wait(1); const g = () => log.filter(l => /gasp/.test(l)).length, a = g(); cadrer(p); expect(r.until(() => elle.anim === 'non', 5), 'le châssis au bon endroit').toBe(true); expect(g()).toBeGreaterThan(a); r.wait(3); expect(w.checkpointId).toBe('epaules'); expect(w.puppets.get('homme')).toBeTruthy();
   });
+  it('trop tôt : cela se joue sur la fenêtre et sur l\'homme, et tant qu\'elle y reste on le redit', async () => {
+    for (const point of ['start', 'epaules', 'soir']) {
+      const p = await start(point, { bag: ['mannequin'], ...(point === 'start' ? { flags: { sl_vu: 1, sl_etape: 0, sl_v: 2 } } : {}) }), { w, r } = p; libre(p); r.wait(1); cadrer(p); let plein = 0, gauche = 0, droite = 0, fois = 0, av = 0, s = 0; const n = w.checkpointId;
+      r.until(() => { const b = w.scene(1).belief.find(q => q.jauge && Math.abs(q.rect.x + q.rect.w / 2 - G.marque.x) < 20)?.amount ?? 0, h = w.puppets.get('homme')!; plein = Math.max(plein, b); if (b > .3) s++; if (b > .3 && av <= .3) fois++; av = b; if (h.lookAt?.x === G.marque.x) droite++; if (h.lookAt && h.lookAt.x < h.x) gauche++; return false; }, 20);
+      expect(plein, point).toBeGreaterThan(.5); expect(plein).toBeLessThan(.8); expect(s).toBeGreaterThan(60); expect(droite).toBeGreaterThan(60); expect(gauche).toBeGreaterThan(20); expect(fois).toBeGreaterThanOrEqual(2); expect(w.checkpointId).toBe(n); expect(w.player.frozen).toBe(false);
+    }
+  });
   it('une lampe posée au pied de la fenêtre suffit, même au plus bas ; pas celle qui y était déjà', async () => {
     const flags = { sl_v: 2, sl_etape: 3, sl_vu: 1, sl_fen: 304 }, p = await start('fenetre', { flags }); p.r.putLantern(250, N + 96); p.r.takeLamp('rampe'); p.r.putLamp(G.marque.x, N + 36); expect(p.w.lamps[0]!.notch).toBe(0); p.jusque('revient');
     const q = await start('fenetre', { flags }); q.r.takeLantern(); q.r.putLantern(G.marque.x + 12, N + 40); q.jusque('revient');
@@ -246,6 +270,13 @@ describe('le petit qui revient', { timeout: 240_000 }, () => {
     suivre(g, [[226, 26, 226, 44, .3]]); expect(g.vu).toBeGreaterThan(v - .15); suivre(g, [[226, 26, 226, 66, .1], [226, 26, 150, 66, .3]]); expect(g.vu).toBeGreaterThan(v - .2); expect(suivre(g, [[226, 26, 226, 66, 1.2]])).toBe(1);
     // de l'autre côté de la fenêtre, jamais
     const c = new Grandir(); expect(suivre(c, [[346, 26, 346, 104, 1], [346, 26, 346, 60, 4]])).toBe(0); expect(ombre(346, 26, 346, 60)!.ecart).toBe('cote'); expect(GRANDIT.x1).toBeLessThan(G.marque.x - G.marque.w / 2);
+  });
+  it('la petite ombre d\'une lampe et la grande d\'une autre ne font pas un petit qui grandit ; et l\'on voit toujours l\'ombre se remplir une seconde', () => {
+    const g = new Grandir(), a = { ...ombre(226, 26, 226, 104)!, lampe: 'a' }, b = { ...ombre(226, 26, 226, 60)!, lampe: 'b' }; expect(b.h).toBeGreaterThan(a.h * 1.3); for (let i = 0; i < 60; i++) g.update(a, 1 / 60); for (let i = 0; i < 180; i++) g.update(b, 1 / 60); expect(g.vu).toBe(0);
+    // presque pleine, elle disparaît un instant, elle revient : on la revoit avant que ce soit gagné
+    const h = new Grandir(); suivre(h, [[226, 26, 226, 104, .5], [226, 26, 226, 66, 1.1]]); expect(h.vu).toBeGreaterThan(.8); for (let i = 0; i < 70; i++) h.update(null, 1 / 60); let n = 0; while (h.update(ombre(226, 26, 226, 66), 1 / 60) < 1 && n < 200) n++; expect(n).toBeGreaterThanOrEqual(58); expect(n).toBeLessThan(120);
+    // un éclair de petite ombre ne compte pas
+    const e = new Grandir(); e.update(b, 1 / 60); e.update({ ...a, lampe: 'b' }, 1 / 60); for (let i = 0; i < 120; i++) e.update(b, 1 / 60); expect(e.vu).toBeLessThan(.4);
   });
   it('dans le vrai jeu : d\'une ombre moyenne, en regardant de tous côtés, sans jamais reculer jusqu\'au trou', async () => {
     const p = await start('revient', { bag: ['mannequin'] }), { w, r } = p; r.walkTo(214, N + 84); expect(r.place('mannequin', 228, N + 26)).toBeTruthy(); r.stow(); r.wait(2); expect(reparti(p)).toBe(false);

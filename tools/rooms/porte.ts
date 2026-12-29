@@ -133,7 +133,8 @@ C.x.forEach((x, i) => {
   d.box(x - 10, x + 9, y - 4, y + 4, 0, 4, m.vieux, { t: .42, seed: 4 }); d.box(x - 4, x + 4, y - 3, y + 3, 4, 27, m.vieux, { t: .5, seed: 6, vert: true });
   for (let v = -9; v <= 7; v++) for (let i = -17; i <= 16; i++) {
     const z = 34 - v * .55, page = Math.abs(i + .5) < 15 && v < 7 && v > -9, dos = Math.abs(i + .5) < 1.2, ligne = page && v > -7 && v < 5 && v % 2 === 0 && i < -3 && i > -13 && noise(i * .8, v, 3) > .3;
-    d.put(x + i, Math.round(y + v - z), page ? M.lin : m.vieux, page ? .78 - (dos ? .34 : 0) - (ligne ? .4 : 0) - Math.abs(i) * .006 : .5 + (v === 7 ? .16 : 0), page ? -i * .012 : 0, .8, Math.round(z));
+    // le plan penché descend de plus d'un point par ligne : sans la seconde, on voyait le sol au travers du livre
+    for (const k of [0, 1]) d.put(x + i, Math.round(y + v - z) + k, page ? M.lin : m.vieux, page ? .78 - (dos ? .34 : 0) - (ligne ? .4 : 0) - Math.abs(i) * .006 : .5 + (v === 7 ? .16 : 0), page ? -i * .012 : 0, .8, Math.round(z));
   }
   for (let i = -17; i <= 16; i++) for (let k = 0; k < 4; k++) d.put(x + i, y + 8 - 30 + k, m.vieux, .4 - k * .06, 0, .1, 30 - k);
   for (const [dx, dy, z, w, s] of [[-52, 7, 0, 22, 1], [-51, 7, 6, 20, 2], [-53, 8, 12, 21, 3], [-46, 25, 0, 20, 4]] as const) { d.box(x + dx, x + dx + w, y + dy - 8, y + dy + 5, z, z + 6, s % 2 ? M.cuir : M.laineRouille, { t: .48, seed: s }); d.face(y + dy + 6, x + dx + 1, x + dx + w - 1, z + 1, z + 5, M.lin, (q, k) => .5 + (k % 2) * .12 + noise(q, k, s) * .1); }

@@ -16,7 +16,7 @@ import type { Hotspot, Level, Ronde, Script, World } from './api';
 import { Bloque } from './bloque';
 import { ALLURE, PENCHE } from './grenier.allure';
 import { cordon } from '../world/bec';
-import { BRIN, ROUES, TOUR, brins, fil, pan, penchee, silhouette, type Points } from './porte.dessins';
+import { BRIN, FEUILLETS, PAGE, ROUES, TOUR, brins, fil, pan, penchee, silhouette, type Points } from './porte.dessins';
 import { CONTACT, Empreinte } from './porte.pas';
 import { ECLAT, PASSAGE, PLAN as P, PORTE, caisse } from './porte.room';
 import { CHUTE, TEMPS, TOUCHE, auLoin, feuille, fuite, patron, route, vue } from './porte.vol';
@@ -31,8 +31,12 @@ const SEUIL = { vol: .6, presque: .2, pale: .34 };
 const PEUR = { part: .5, temps: .7, fois: 2 };
 /** Des essais pour rien : au bout de `des` passages, et tant qu'on a touché à quelque chose depuis `essai` s, il ne va plus jusqu'à la porte ; il revient sur ses pas et repasse, de tant avant la chose pendue, px. */
 const RETOUR = { des: 2, essai: 25, avant: 130 };
-/** Montrer le crochet ou sa corde suffit : à `large` px près, depuis `haut` px au-dessus, si l'on est à `pas` px ; `garde` : s pendant lesquelles un clic de trop ne décroche pas. */
-const CROC = { large: 26, haut: 28, pas: 110, garde: 1.1 };
+/** Montrer le crochet ou sa corde suffit : à `large` px près, de `haut` px au-dessus à `bas` px au-dessous, si l'on est à `pas` px ; `garde` : s pendant lesquelles un clic de trop ne décroche pas. */
+const CROC = { large: 26, haut: 28, bas: 30, pas: 110, garde: 1.1 };
+/** Ses derniers pas dans le sable, les seuls qu'on voie bien, tout contre la porte : on y met le pied à `pres` px, ou en arrivant sous l'arche. `sort` : là, on est dehors. */
+const SEUIL_SABLE = { pas: P.pas.slice(3), pres: 12, y: MUR + 12, sort: MUR - 14 };
+/** La page qui se soulève : ce que ça dure, s. */
+const EFFLEURE = 1.15;
 /** La poutre de la porte barrée : où l'on peut y mettre les mains, de part et d'autre du milieu, px. */
 const POUTRE = [-44, -22, 0, 22, 44];
 /** Accrocher, s : le fil est au crochet, la toile est pendue ; la bobine quitte sa main, puis roule jusqu'à son piquet à cette allure, px/s ; `main` : la hauteur de sa main, px */
@@ -108,10 +112,15 @@ export default function porte(): Level {
   }
   /** Sur ce qui pend : il se décroche. Mais pas au clic de trop qui suit celui qui l'a pendu : il se balance, c'est tout. */
   function reprendre() { if (t - pose > CROC.garde) { decrocher(); return; } balance = Math.max(balance, .8); son('rope', cerf!.pos, .2, 1.5); }
+  /** Ce que montre la souris, dans le lieu ; null à la manette, ou tant qu'elle n'a pas bougé. */
+  function souris(): Vec2 | null { const a = w.input.device === 'pad' ? null : w.input.aim, c = (w as unknown as { cameraPos: Vec2 }).cameraPos; return a && { x: a.x + c.x, y: a.y + c.y }; }
+  /** Rien ne s'accroche ni ne se tourne parce qu'on est à côté : il faut montrer le crochet, ce qui y pend, ou sa place juste dessous. À la manette, être devant suffit. */
+  function montre(i: number) { const q = souris(); if (!q) return true; const dx = Math.abs(q.x - P.crocs.x[i]!), croc = P.crocs.y - P.crocs.z; return (dx <= CROC.large && q.y >= croc - CROC.haut && q.y <= (cerf ? P.crocs.y + 14 : croc + CROC.bas)) || (dx <= 15 && q.y > P.crocs.y - 40 && q.y <= P.crocs.y + 18); }
+  function montreBobine() { const q = souris(), b = P.bobine; return !q || (Math.abs(q.x - b.x - 2) <= 20 && q.y >= b.y - 40 && q.y <= b.y + 18); }
   /** Le crochet que la souris montre, là-haut sur le mur : `h` va sous elle, et l'on ira. Faux s'il n'y en a pas, si c'est trop loin, ou si la grande cloche barre le chemin. */
   function viser(h: Hotspot) {
-    const a = w.input.device === 'pad' ? null : w.input.aim, p = w.player.pos; if (!a) return false; const c = (w as unknown as { cameraPos: Vec2 }).cameraPos, x = a.x + c.x, y = a.y + c.y, i = P.crocs.x.findIndex(q => Math.abs(q - x) <= CROC.large), q = P.crocs.x[i];
-    if (q === undefined || y > MUR || y < P.crocs.y - P.crocs.z - CROC.haut || ecart(p, { x: q, y: P.crocs.y + 8 }) > CROC.pas) return false; if (p.y > C.y - C.demi.y && Math.min(p.x, q) < cloche.pos.x + C.demi.x + 8 && Math.max(p.x, q) > cloche.pos.x - C.demi.x - 8) return false;
+    const a = souris(), p = w.player.pos; if (!a) return false; const { x, y } = a, i = P.crocs.x.findIndex(q => Math.abs(q - x) <= CROC.large), q = P.crocs.x[i];
+    if (q === undefined || y > P.crocs.y - P.crocs.z + CROC.bas || y < P.crocs.y - P.crocs.z - CROC.haut || ecart(p, { x: q, y: P.crocs.y + 8 }) > CROC.pas) return false; if (p.y > C.y - C.demi.y && Math.min(p.x, q) < cloche.pos.x + C.demi.x + 8 && Math.max(p.x, q) > cloche.pos.x - C.demi.x - 8) return false;
     vise = i; h.x = x; h.y = y + 34; return true;
   }
   function* venir(i: number): Script { const p = w.player; p.frozen = true; p.vel = { x: 0, y: 0 }; yield* mener({ x: P.crocs.x[i]!, y: P.crocs.y + 4 }); p.anim = null; if (occupe) return; p.facing = 'n'; p.frozen = false; if (!cerf) accrocher(i); }
@@ -122,7 +131,22 @@ export default function porte(): Level {
   }
   function prises() {
     const libre = !occupe && !cerf && w.player.bag.includes('grand_cerfvolant') && w.player.bag.includes('bobine');
-    for (const h of w.hotspots) { const d = SENS[h.id]; if (d) h.x = C.crans[rang()]! + d * 15; h.enabled = !occupe && !pousse && !fini && (d ? C.crans[rang() + d] !== undefined : h.id === 'bobine' ? !!cerf : h.id.startsWith('ville') ? !bloque.actif : h.id === 'croc' ? libre && viser(h) : libre || (!!cerf && h.id === 'clou' + clou())); }
+    // le chariot se pousse du côté où l'on est, en montrant n'importe quel point de son image ; face à lui, du côté que montre la souris
+    const cx = C.crans[rang()]!, dx = w.player.pos.x - cx, cote = Math.sign(Math.abs(dx) > 10 ? dx : (souris()?.x ?? cx + 1) - cx) || 1, seul = C.crans[rang() - cote] === undefined || C.crans[rang() + cote] === undefined;
+    for (const h of w.hotspots) {
+      const d = SENS[h.id]; if (d) { h.x = cx + d * 15; if (d === cote || seul) h.prop = cloche.uid; else delete h.prop; }
+      if (h.id === 'pupitre') { h.enabled = !occupe && !pousse && !effleure && !!w.flags.porte_page; continue; }
+      h.enabled = !occupe && !pousse && !fini && (d ? C.crans[rang() + d] !== undefined : h.id === 'bobine' ? !!cerf && montreBobine() : h.id.startsWith('ville') ? !bloque.actif : h.id === 'croc' ? libre && viser(h) : (libre || (!!cerf && h.id === 'clou' + clou())) && montre(+h.id.slice(4)));
+    }
+  }
+
+  /** On pose la main sur le livre : la page se soulève, hésite, et se recouche. Rien n'y est écrit pour nous. */
+  let effleure = false;
+  function* feuilleter(): Script {
+    const p = w.player, q = P.pupitre, s: DrawSprite = { frame: FEUILLETS[0]!, x: q.x + PAGE.dx, y: q.y + 6, z: PAGE.z + 6, alpha: 0 }; effleure = true; prises(); p.facing = Math.abs(p.pos.x - q.x) > Math.abs(p.pos.y - q.y) ? (p.pos.x > q.x ? 'w' : 'e') : p.pos.y > q.y ? 'n' : 's';
+    yield .16; w.extraSprites.push(s); w.audio.sfx('page_tourne', { x: q.x, y: q.y, gain: .45, rate: 1.12 });
+    yield* pendant(EFFLEURE, k => { const h = Math.sin(Math.PI * Math.min(1, k * 1.05) ** .62) * (1 + .16 * Math.sin(k * 26) * (1 - k)), n = Math.round(h * PAGE.images) - 1; s.alpha = n < 0 ? 0 : 1; s.frame = FEUILLETS[Math.max(0, Math.min(PAGE.images - 1, n))]!; });
+    w.extraSprites = w.extraSprites.filter(e => e !== s); effleure = false; prises();
   }
 
   // ───── la cloche sur ses rails ─────
@@ -220,7 +244,7 @@ export default function porte(): Level {
   /** Très longtemps, il ne bouge plus. Puis il revient à sa page, sans la quitter des yeux. */
   function* envol(): Script {
     prendre(); lui!.halted = true; w.flags.porte_fin = 1; w.checkpoint('vol'); const o = decoller(); w.audio.music('silence', 2); w.audio.hush?.({ depth: 1, fade: 1.6, keep: ['rope'] });
-    w.run(voler(o, { x: o.x, z: o.z, scale: o.scale })); w.run(pendant(7, k => { clarte = k; })); yield 11; yield* aller(retour(), 30); yield 1.2; w.weigh(.3); yield* denouer(o);
+    w.run(voler(o, { x: o.x, z: o.z, scale: o.scale })); w.run(pendant(7, k => { clarte = k; })); yield 8.4; yield* aller(retour(), 44); yield .8; w.weigh(.3); yield* denouer(o);
   }
   /** Il l'a cachée d'une cloche : elle tombe, et lui court arracher sa page. */
   function* effroi(): Script {
@@ -232,7 +256,7 @@ export default function porte(): Level {
   }
   /** La page, puis tout ce qui était fermé s'ouvre. `o` : l'ombre est encore au bout de son fil. */
   function* denouer(o: Puppet | null): Script {
-    livre.peur = !o; w.audio.musicPart?.(0); w.audio.musicReady?.('porte'); yield* livre.joue('yeux', 'dechire', 'livres', 'ferme'); yield o ? 1.4 : .5;
+    livre.peur = !o; w.audio.musicPart?.(0); w.audio.musicReady?.('porte'); yield* livre.joue('yeux', 'dechire', 'livres', 'ferme'); yield o ? 1 : .5;
     let touchee = !o; const ou = [{ x: 158, y: MUR + 58 }, { x: 106, y: MUR + 12 }, { x: P.plaine.x, y: MUR - 14 }];
     if (o) { // le fil lâche ; le vrai tombe, puisque plus rien ne le tient. L'ombre et lui arrivent à la porte ensemble : c'est elle qui l'ouvre
       w.flags.porte_casse = 1; const de = { x: o.x, z: o.z, scale: o.scale }, T = Math.max(TOUCHE.temps, .95 + ou.reduce((s, q, i) => s + ecart(q, ou[i - 1] ?? lui!.at), 0) / 112); setAnim(o, 'file'); w.audio.hush?.(null, .4); son('rope', P.bobine, 1, 1.9); w.run(tomber());
@@ -291,22 +315,28 @@ export default function porte(): Level {
   // ───── au début, à la fin ─────
   /** Il fait la page, comme pour les autres. */
   function* dessiner(): Script {
-    prendre(); regard = { x: 250, y: MUR + 60 }; yield .9; yield* livre.joue('ouvre', 'trace', 'quitte'); yield .4; regard = null; occupe = false; w.player.frozen = false; marcher({ de: 3 }); w.checkpoint('page');
+    prendre(); regard = { x: 250, y: MUR + 60 }; yield .5; yield* livre.joue('ouvre', 'trace', 'quitte'); yield .2; regard = null; occupe = false; w.player.frozen = false; marcher({ de: 3 }); w.checkpoint('page');
   }
-  /** Le pas où l'on va mettre le pied : celui sur lequel on est, ou, si l'on s'avance vers la lumière d'où que ce soit, le plus proche en chemin. */
+  /** Le pas où l'on va mettre le pied : celui sur lequel on marche, ou, si l'on arrive sous l'arche sans en avoir croisé, le plus proche. De plus loin, rien ne part : c'est à nous d'aller jusqu'à la porte. */
   function devant(): Vec2 | undefined {
-    const p = w.player.pos, m = w.input.move, dx = P.plaine.x - p.x, dy = MUR - 40 - p.y, sur = P.pas.slice(0, 4).find(q => ecart(q, p) < 11); if (sur || Math.hypot(dx, dy) > 112 || m.x * dx + m.y * dy <= 0) return sur;
-    const detour = (q: Vec2) => ecart(q, p) + .6 * Math.hypot(P.plaine.x - q.x, MUR - 40 - q.y); return P.pas.slice(0, 5).reduce((a, b) => (detour(b) < detour(a) ? b : a));
+    const p = w.player.pos, { pas: l, pres, y } = SEUIL_SABLE, sur = l.find(q => ecart(q, p) < pres); if (sur || p.y > y || Math.abs(p.x - P.plaine.x) > P.plaine.demi || w.input.move.y >= 0) return sur;
+    return l.reduce((a, b) => (ecart(b, p) < ecart(a, p) ? b : a));
   }
   /** Le pied dans le pas de l'autre. */
   function* marcherDedans(at: Vec2): Script {
     prendre(); const p = w.player, de = { ...p.pos }, l = ecart(de, at); if (l > 12) { p.anim = 'walk'; if (Math.abs(at.x - de.x) > Math.abs(at.y - de.y)) p.facing = at.x < de.x ? 'w' : 'e'; }
     yield* pendant(Math.max(.6, l / 70), k => { p.pos.x = de.x + (at.x - de.x) * k; p.pos.y = de.y + (at.y - de.y) * k; }); p.anim = null; p.facing = 'n'; yield .5;
-    w.post.fadeColor = [1, .8, .5]; yield* w.fade(1, 1.1); const c = w.camera; pas.ouvrir(w); gros = 0; c.snap(); yield .1; yield* w.fade(0, 1.6); yield 2.4;
-    const pied = (gain: number, rate: number) => w.audio.sfx('step_dirt', { x: p.pos.x, y: p.pos.y, dry: true, gain, rate }); let u = 0; yield* pendant(3.4, k => { if (u < CONTACT.pointe && k >= CONTACT.pointe) pied(.3, 1.15); if (u < CONTACT.talon && k >= CONTACT.talon) pied(.8, .8); u = gros = k; }); yield 4;
+    w.post.fadeColor = [1, .8, .5]; yield* w.fade(1, 1.1); const c = w.camera; pas.ouvrir(w); gros = 0; c.snap(); yield .1; yield* w.fade(0, 1.6); yield 1.8;
+    const pied = (gain: number, rate: number) => w.audio.sfx('step_dirt', { x: p.pos.x, y: p.pos.y, dry: true, gain, rate }); let u = 0; yield* pendant(3.4, k => { if (u < CONTACT.pointe && k >= CONTACT.pointe) pied(.3, 1.15); if (u < CONTACT.talon && k >= CONTACT.talon) pied(.8, .8); u = gros = k; }); yield 3.2;
     yield* w.fade(1, 1.4); pas.fermer(w); gros = -1; regard = { x: 200, y: MUR + 20 }; c.snap(); yield .1; yield* w.fade(0, 1.4); w.post.fadeColor = [0, 0, 0]; yield .6;
     // il vient de la salle, le fil rouge au bec, il passe la porte avant nous ; la vue lève les yeux derrière lui, jusqu'à la route
-    w.crow({ x: 492, y: MUR + 92 }, { perched: true, seconds: .05, held: cordon(BRIN, 12, 1.7) }); yield 1.5; yield* pendant(4.6, k => { regard = { x: 200, y: MUR + 20 - 84 * k * k * (3 - 2 * k) }; }); yield 1.4;
+    w.crow({ x: 492, y: MUR + 92 }, { perched: true, seconds: .05, held: cordon(BRIN, 12, 1.7) }); yield 1.5; w.run(pendant(4.6, k => { if (regard) regard = { x: 200, y: MUR + 20 - 84 * k * k * (3 - 2 * k) }; })); yield 1.8;
+    // il est passé : la suite est à nous. On ne quitte ce lieu qu'à pied
+    w.flags.porte_pas = 1; occupe = p.frozen = false; prises(); w.checkpoint('ouverte');
+  }
+  /** Le dernier pas, celui qui passe la porte. */
+  function* sortir(): Script {
+    prendre(); const p = w.player; yield* mener({ x: borne(p.pos.x, P.plaine.x - 26, P.plaine.x + 26), y: MUR - 21 }); p.anim = null; p.facing = 'n';
     w.sketch('pas_sable'); w.endEpisode({ level: 'route', checkpoint: 'start' }); // à la même image que le carton : la page neuve ne s'annonce qu'à l'épisode d'après, où l'on pourra l'ouvrir
   }
   /** Le mur s'éclaire avec elle. Cette lampe-là est sous l'image : on ne voit que ce qu'elle fait. */
@@ -325,7 +355,7 @@ export default function porte(): Level {
       w.lights.push(lueur = { id: 'ville', pos: { x: P.ville.x, y: MUR + 8, z: P.ville.jour.z0 + 8 }, radius: 70, color: [1, .58, .3], intensity: .8, flicker: .35, castsShadow: false }, reve = { id: 'reve', pos: { x: 330, y: MUR + 150, z: 40 }, radius: 430, color: [1, .76, .5], intensity: 0, flicker: .1, castsShadow: false });
       // ils sont là, derrière : leurs têtes et leurs cloches passent dans le jour grillagé, et un autre va et vient dans leur dos
       [-RONDE, -33, 34].forEach((x, i) => w.puppet('guet' + i, { kind: 'eteigneur', x: P.ville.x + x, z: [80, 82, 78][i]!, scale: i ? 1 : .88, screenId: 'jour', facing: i > 1 ? -1 : 1, anim: i ? 'debout' : 'grand_pas', animTime: i * 2.6 }));
-      P.crocs.x.forEach((x, i) => w.hotspots.push({ id: 'clou' + i, x, y: P.crocs.y + 8, r: 24, enabled: false, hint: true })); POUTRE.forEach((dx, i) => w.hotspots.push({ id: 'ville' + i, x: P.ville.x + dx, y: MUR - 22, r: 76, enabled: false })); w.hotspots.push({ id: 'croc', x: 0, y: 0, r: 400, enabled: false }, { id: 'bobine', x: P.bobine.x + 4, y: P.bobine.y + 8, r: 24, enabled: false, hint: true }); for (const id in SENS) w.hotspots.push({ id, x: 0, y: C.y, r: 36, enabled: false, hint: true });
+      P.crocs.x.forEach((x, i) => w.hotspots.push({ id: 'clou' + i, x, y: P.crocs.y + 8, r: 24, enabled: false, hint: true })); POUTRE.forEach((dx, i) => w.hotspots.push({ id: 'ville' + i, x: P.ville.x + dx, y: MUR - 22, r: 76, enabled: false })); w.hotspots.push({ id: 'croc', x: 0, y: 0, r: 400, enabled: false }, { id: 'pupitre', x: P.pupitre.x, y: P.pupitre.y + 2, r: 30, enabled: false }, { id: 'bobine', x: P.bobine.x + 4, y: P.bobine.y + 8, r: 24, enabled: false, hint: true }); for (const id in SENS) w.hotspots.push({ id, x: 0, y: C.y, r: 36, enabled: false, hint: true });
       if (f.porte_clou) { accrocher(clou(), true); if (donne) cerf!.castsShadow = false; } else for (const id of ['grand_cerfvolant', 'bobine'] as const) if (!b.includes(id) && !w.objects.some(o => o.model === id)) { const k = b.indexOf(null); if (k >= 0) b[k] = id; }
       marcher({ attend: point === 'start', de: 0 }); w.checkpoint(point); w.audio.musicReady?.('porte');
       if (point === 'vol') {
@@ -348,9 +378,12 @@ export default function porte(): Level {
         // derrière l'autre porte, ils frappent, sans se presser ; quand sa lampe arrive, ils écoutent
         if ((coup -= dt) <= 0) { const pres = lui && lui.at.x > P.ville.x - 60 && lui.power > .3; serie = pres ? 0 : (serie + 1) % 3; coup = pres ? 1 : serie ? .9 : 5.4; if (!pres) frapper(.42); }
       }
-      if (fini && !occupe) { const at = devant(); if (at) w.run(marcherDedans(at)); }
+      if (fini && !occupe) {
+        if (regard && (p.pos.y > MUR + 76 || p.pos.x > 330)) regard = null; // il s'en retourne : la vue le suit
+        const at = w.flags.porte_pas ? undefined : devant(); if (at) w.run(marcherDedans(at)); else if (w.flags.porte_pas && p.pos.y < SEUIL_SABLE.sort && w.input.move.y < -.2) w.run(sortir());
+      }
     },
-    onUse(_, id) { const d = SENS[id]; if (d) { if (!pousse) w.run(pousser(d)); } else if (id === 'bobine') lever(1, true); else if (id.startsWith('ville')) { if (!bloque.actif) w.run(forcer(P.ville.x + POUTRE[+id.slice(5)]!)); } else if (id === 'croc') { if (!cerf) w.run(venir(vise)); } else if (cerf) reprendre(); else accrocher(+id.slice(4)); },
+    onUse(_, id) { const d = SENS[id]; if (id === 'pupitre') { if (!effleure) w.run(feuilleter()); } else if (d) { if (!pousse) w.run(pousser(d)); } else if (id === 'bobine') lever(1, true); else if (id.startsWith('ville')) { if (!bloque.actif) w.run(forcer(P.ville.x + POUTRE[+id.slice(5)]!)); } else if (id === 'croc') { if (!cerf) w.run(venir(vise)); } else if (cerf) reprendre(); else accrocher(+id.slice(4)); },
     onPuppetEvent(_, id, e) { if (id === 'vol' && e === 'tire') { son('rope', P.bobine, .35, 1.5); if (bobine) bobine.yaw = (bobine.yaw + 1) % 16; } },
   };
 }

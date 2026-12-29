@@ -63,3 +63,8 @@ describe('sac et placement', () => {
   });
   it('allume un brasero avec la lanterne', () => { const { world: w, robot: r, log } = play({ init: q => { q.braziers.push({ id: 'b', pos: { x: 150, y: 230 }, lit: false, radius: 120 }); } }); expect(r.kindle('b')).toBe(true); r.step(60); expect(log).toContain('brazier_light'); expect(w.allLights().some(l => l.id === 'feu:b')).toBe(true); });
 });
+it('un clic dans le vide, la chose rangée dans le sac : il tâte son sac ; le sac vide, rien', () => {
+  // (joueur 5351, coup 43)
+  const { world: w, robot: r, log } = play({ init: q => { q.addObject('mannequin', { x: 150, y: 200, z: 0 }); } }), n = () => log.filter(l => l.startsWith('bag_open')).length; r.walkTo(250, 240); r.aim(280, 236); r.step(3); const vide = n(); r.tap('use'); r.wait(.3); expect(n()).toBe(vide);
+  expect(r.pick('mannequin')).toBe(true); r.stow(); r.walkTo(230, 240); r.aim(260, 230); r.step(3); const a = n(); r.tap('use'); r.wait(.3); expect(n()).toBe(a + 1); expect(w.player.bag).toContain('mannequin');
+});

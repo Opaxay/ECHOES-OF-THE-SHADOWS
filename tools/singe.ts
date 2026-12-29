@@ -61,7 +61,7 @@ const prend = (r: Robot, w: GameWorld, ...l: ItemId[]) => { for (const i of l) i
 export const SOLUTION: Record<string, Aide> = {
   dehors: (r, w) => { r.until(() => !w.player.frozen, 14); r.walkTo(700, 236, { near: 6, seconds: 60 }); r.walkTo(990, 234, { near: 6, seconds: 60 }); r.wait(20); },
   coulisses: (r, w, input, libre) => {
-    r.stow(); if (w.checkpointId === 'start') {
+    r.stow(); r.until(() => w.lamps.length > 0, 8); /* un souvenir tout juste fini : la lampe d'aujourd'hui se rallume */ if (w.checkpointId === 'start') {
       // pourquoi le petit attend là : sans ce souvenir, personne ne tourne la roue
       const c = COULISSES_GEO.croix.petite; if (!w.flags.echo_coulisses_attente) { r.walkTo(c.x + 6, c.y + 30, { seconds: 20 }); r.ring(); r.until(() => w.inEcho, 4); libre(); }
       // ce qui traîne devant le mur du treuil ferait d'autres ombres
@@ -97,9 +97,9 @@ export const SOLUTION: Record<string, Aide> = {
     if (voie === 'douce' && !f.vieil_eteigneur) { calme(); for (let i = 0; i < 6 && (f.at_roule ?? 0) < 3; i++) { r.use('cloche'); r.wait(1.2); } r.walkTo(CHEVET.x + 4, CHEVET.y, { near: 3 }); r.ring(); r.wait(2.4); r.use('bois'); for (let i = 0; i < 2; i++) { r.step(22); r.tap('use'); } r.wait(.9); leve(r, .8); r.press('veil', true); r.wait(1.1); r.press('veil', false); r.wait(.5); libre(); }
     calme(); r.walkTo(1790, 236, { near: 4 }); r.walkTo(PASSAGE.x - 6, 190, { near: 4, seconds: 6 }); pousse(r, input, -1, () => w.player.frozen, 4); r.wait(4); libre();
   },
-  dessous: (r, w, input, libre) => {
+  dessous: (r, w, input, libre, voie) => {
     r.stow(); const lampe = (x: number, y: number) => { r.takeLantern(); if (x > 420 && w.player.pos.x < 420) r.walkTo(460, 200); r.putLantern(x, y); }, au = (c: string) => w.checkpointId === c; if (au('start')) { lampe(166, 248); r.until(() => au('pont'), 12); libre(); }
-    if (!w.flags.dessous) { lampe(640, 232); r.wait(1.6); r.walkTo(676, 206); r.until(() => au('porte'), 16); libre(); }
+    if (!w.flags.dessous) { lampe(640, 232); r.wait(1.6); if (voie === 'dure') { r.walkTo(744, 170); r.tap('use'); r.step(30); r.tap('use'); } else r.walkTo(676, 206); r.until(() => au('porte'), 16); libre(); }
     r.takeLantern(); r.walkTo(744, 184); pousse(r, input, -1, () => w.player.frozen, 3); libre();
   },
   fonderie: (r, w, _input, libre, voie) => {
@@ -153,13 +153,13 @@ export const SOLUTION: Record<string, Aide> = {
       if (!a) { g.traverser(); continue; } if (g.juste(15)) { if (g.monter()) { r.wait(1); g.sortir(); libre(); } return; } poser(15); if (!g.juste(15) && !w.player.bag.includes('veilleuse')) g.rentrer();
     }
   },
-  porte: (r, w, _, libre, voie) => {
+  porte: (r, w, input, libre, voie) => {
     const pousser = (id: string) => { r.use(id); r.wait(.4); libre(); }; if (!w.lantern.carried) r.takeLantern(); r.stow();
     if (w.checkpointId === 'start') { r.walkTo(270, 372); r.wait(1); libre(); } const f = w.flags;
     // la grande cloche poussée d'un seul rang : son ombre avale l'autre
     if (!f.porte_fin && voie === 'dure') { if (!f.porte_clou) { prend(r, w, 'grand_cerfvolant', 'bobine'); r.stow(); r.use('clou4'); r.wait(.4); } for (let k = 0; k < 5 && f.porte_cran !== 2; k++) r.use('bobine'); for (let k = 0; k < 4 && f.porte_cloche !== 2; k++) pousser('cloche_o'); r.stow(); r.walkTo(300, 410); r.until(() => !!f.porte_fin, 120); }
     if (!f.porte_fin) { if (f.porte_clou && f.porte_clou !== 4) r.use(`clou${f.porte_clou - 1}`); for (let k = 0; k < 4 && (f.porte_cloche ?? 3) > 0; k++) pousser('cloche_o'); if (!f.porte_clou) { prend(r, w, 'grand_cerfvolant', 'bobine'); r.stow(); r.use('clou3'); r.wait(.4); } for (let k = 0; k < 5 && f.porte_cran !== 3; k++) r.use('bobine'); r.stow(); r.walkTo(300, 410); r.until(() => !!f.porte_fin, 40); }
-    r.until(() => w.checkpointId === 'ouverte', 60); libre(); r.walkTo(214, 344, { near: 4 }); r.wait(30);
+    r.until(() => w.checkpointId === 'ouverte', 60); libre(); if (!f.porte_pas) { r.walkTo(214, 330); r.walkTo(148, 292, { near: 4 }); r.until(() => !!f.porte_pas, 30); libre(); } r.walkTo(112, 262, { near: 4 }); input.injectMove({ x: 0, y: -1 }); r.until(() => w.player.frozen, 3); input.injectMove({ x: 0, y: 0 }); r.wait(8);
   },
   fenetre: (r, w, input, libre) => {
     const c = () => w.checkpointId; r.press('veil', false); if (c() === 'start' || c() === 'plaine') {

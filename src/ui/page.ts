@@ -114,8 +114,8 @@ const TETE: Geste[] = [
 /** Comme toutes les autres pages : deux petits traits. */
 const FERMES: Geste[] = [
   // la plume se pose, ne trace rien, s'écarte ; une goutte tombe
-  { p: [[YEUX[0][0] - 3, YEUX[0][1]], YEUX[0]], w: 1, v: 6, avant: 1.7, vide: true }, { p: [[152, 131], [152.3, 131.2]], w: 4.6, v: 60, avant: 1.3, goutte: true },
-  { p: clos(YEUX[0], .1), w: [1.7, 1.9, 1.3], v: 12, avant: 1.5, arret: [[.45, .45]], j: .16 }, { p: clos(YEUX[1], -.2), w: [1.7, 1.9, 1.1], v: 10, avant: .95, arret: [[.2, .3], [.7, .5]], j: .22 },
+  { p: [[YEUX[0][0] - 3, YEUX[0][1]], YEUX[0]], w: 1, v: 6.6, avant: 1, vide: true }, { p: [[152, 131], [152.3, 131.2]], w: 4.6, v: 60, avant: .75, goutte: true },
+  { p: clos(YEUX[0], .1), w: [1.7, 1.9, 1.3], v: 13, avant: 1.05, arret: [[.45, .45]], j: .16 }, { p: clos(YEUX[1], -.2), w: [1.7, 1.9, 1.1], v: 12, avant: .7, arret: [[.2, .3], [.7, .5]], j: .22 },
 ];
 const gratter = ([x, y]: Pt, avant: number): Geste[] => [0, 1, 2].map(k => ({ p: Array.from({ length: 9 }, (_, i): Pt => [x + (i % 2 ? 4.3 : -4.3) * (1 - .1 * k), y - 1.6 + (i / 8) * 3.6 + (k - 1) * .5]), w: 2.1, v: 135, droit: true, gratte: true, avant: k ? .16 : avant }));
 const oeil = ([X, Y]: Pt, k: number, avant: number): Geste[] => ([
@@ -124,14 +124,14 @@ const oeil = ([X, Y]: Pt, k: number, avant: number): Geste[] => ([
   { p: [[1.2, -2.9], [3, -.6], [2.3, 2.2], [-.4, 3.1], [-2.6, 1.5], [-2.4, -.1], [-.3, 1.4], [1.3, .8], [1.4, -1], [.2, 0], [.5, 1.8]], w: [1.5, 2.3, 1.9], v: 24 * k, avant: .36, j: .06 },
 ] as Geste[]).map(g => ({ ...g, p: g.p.map(([u, v]): Pt => [X + u * .86, Y + v * .88]) }));
 /** On enlève les deux petits traits. Puis ce qu'il met à la place. */
-const OUVERTS: Geste[] = [...gratter(YEUX[0], 1.5), ...gratter(YEUX[1], .55), ...oeil(YEUX[0], 1, 1.7).map((g, i) => i ? g : { ...g, trempe: true }), ...oeil(YEUX[1], 1.25, .75)];
+const OUVERTS: Geste[] = [...gratter(YEUX[0], 1.1), ...gratter(YEUX[1], .4), ...oeil(YEUX[0], 1.2, 1.35).map((g, i) => i ? g : { ...g, trempe: true }), ...oeil(YEUX[1], 1.5, .6)];
 /** La même chose, quand on frappe à la porte : la main tremble, et n'attend plus. */
 const pressee = (l: Geste[]): Geste[] => l.map(g => ({ ...g, v: g.v * 1.9, avant: Math.min(.34, (g.avant ?? 0) * .4), j: (g.j ?? .32) * 2.4 }));
 
-/** Une fois lancée, la main court : le milieu de la page va plus vite que ses bords. Elle garde le temps d'aller à l'encrier. */
-const courir = (l: Geste[]): Geste[] => l.map((g, i) => (i < 3 ? g : { ...g, v: g.v * 1.5, avant: g.trempe ? g.avant! : (g.avant ?? 0) * .6 }));
+/** Une fois lancée, la main court : le milieu de la page va plus vite que ses bords, et le visage plus lentement que tout le reste. Elle garde le temps d'aller à l'encrier. `v` : l'allure ; `a` : ce qu'il reste des attentes. On regarde, on ne patiente pas. */
+const courir = (l: Geste[], v: number, a: number, de = 0): Geste[] => l.map((g, i) => (i < de ? g : { ...g, v: g.v * v, avant: (g.avant ?? 0) * (g.trempe ? Math.max(a, .9) : a) }));
 
-export const ENFANT = { trace: [...VETEMENT, ...courir(CERF), ...TETE, ...FERMES], yeux: OUVERTS, peur: pressee(OUVERTS) };
+export const ENFANT = { trace: [...courir(VETEMENT, 2.3, .45, 1), ...courir(CERF, 2.2, .5, 1), ...courir(TETE, 1.65, .6), ...FERMES], yeux: OUVERTS, peur: pressee(OUVERTS) };
 
 /** Deux pages d'avant : les yeux fermés, eux aussi, et un coin de papier usé. */
 const tete = (x: number, y: number, rx: number, ry: number): Geste => ({ p: rond(x, y, rx, ry), w: [1.6, 2, 1.4], v: 60 });

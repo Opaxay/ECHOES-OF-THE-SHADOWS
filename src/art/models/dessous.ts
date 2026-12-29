@@ -60,7 +60,7 @@ export const MAISON = { l: 25, mur: 25, faite: 39, sol: 2, dame: -19.4, table: -
 type Etage = 'maison' | 'murs' | 'sans_enfant';
 /**
  * Petite maison sans façade : une table mise pour trois, une dame assise, un tabouret d'enfant, un enfant et son cerf-volant, un chien. En face de la dame, sur l'autre chaise, un bout de bois à peine dégrossi.
- * `murs` : la maison et ses meubles sans personne, pour l'ombre seule, quand ceux de l'ombre bougent : la chaise y est vide. Le fond est un papier huilé : la lumière y passe, il n'est donc jamais dans l'ombre (`fond` = l'image seule).
+ * `murs` : la maison et ses meubles sans personne, pour l'ombre seule, quand ceux de l'ombre bougent ; la chaise vide n'y est pas, elle bouge aussi. Le fond est un papier huilé : la lumière y passe, il n'est donc jamais dans l'ombre (`fond` = l'image seule).
  */
 function maison(id: 'maison_poupee' | 'maison_ombre' | 'maison_murs' | 'maison_sans_enfant', o: { quoi: Etage; fond: boolean }): VoxelModel {
   const P = .875, s = new Sculpt(id, 173, 64), M = MAISON, k = (v: number) => v / P;
@@ -77,7 +77,8 @@ function maison(id: 'maison_poupee' | 'maison_ombre' | 'maison_murs' | 'maison_s
   const S = M.sol, H = S + M.plateau, A = S + M.siege; boite(M.table - M.long, M.table + M.long, H - 1.3, H, chene, .7, 1.8); for (const c of [1 - M.long, M.long - 1]) boite(M.table + c - .55, M.table + c + .55, S, H - 1.2, chene, .46);
   for (const c of [-4.8, 0, 3.2]) boite(M.table + c - .9, M.table + c + .9, H, H + 1.1, brut, .6); boite(M.table - 1.8, M.table + 1.8, S + M.tabouret - .9, S + M.tabouret, chene, .62); for (const c of [-1.3, 1.3]) boite(M.table + c - .4, M.table + c + .4, S, S + M.tabouret - .8, chene, .4);
   const chaise = (x: number, c: 1 | -1) => { boite(x - 2.8, x + 2.8, A - 1.3, A, chene, .66); for (const d of [-2.3, 2.3]) boite(x + d - .5, x + d + .5, S, A - 1.2, chene, .44); boite(x - c * 2.4 - .6, x - c * 2.4 + .6, A - .6, S + 13.4, chene, .56); boite(x - c * 2.4 - .95, x - c * 2.4 + .95, S + 12.4, S + 14, chene, .7); };
-  chaise(M.dame, 1); chaise(M.chaise, -1);
+  // celle qui est vide n'est pas dans l'ombre des murs seuls : on la tire (`siege`, src/levels/dessous.dessins.ts)
+  chaise(M.dame, 1); if (o.quoi !== 'murs') chaise(M.chaise, -1);
   // la porte. Dans l'ombre des murs seuls il n'y en a pas : c'est qu'elle va s'ouvrir
   if (o.quoi !== 'murs') boite(M.porte - .5, M.porte + .6, S, M.mur - 3.4, chene, .5, 1.6);
   if (o.quoi !== 'murs') {

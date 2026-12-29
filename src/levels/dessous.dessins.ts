@@ -180,6 +180,14 @@ export function battant(k: number, l: number, h: number, e: number): Frame {
     const s = vide(w, h); for (let x = 0; x < w; x++) { const loin = w - 1 - x, fuite = Math.round(loin / Math.max(1, l) * 5); for (let y = 0; y < h; y++) { const z = h - 1 - y; if (y < fuite) continue; const u = loin / w * 3; if (w > e * 2 && loin >= e && (Math.abs(u - Math.round(u)) * w / 3 < .5 && z > 3 && z < h - 8 && z % 17 > 2)) continue; if (w > l * .5 && x > 2 && x < 5 && z > h * .42 && z < h * .42 + 4) continue; met(s, x, y, PENOMBRE, 0, z); } } return { surface: s, ax: w - 1, ay: h - 1 };
   })();
 }
+const sieges: Record<string, Frame> = {};
+/** La chaise vide, à l'échelle `k` de leur maison, dossier à droite : les mesures de la figurine (`chaise`, src/art/models/dessous.ts). `penche` : px dont le haut du dossier part en arrière quand on la tire. Origine : sous le milieu du siège. */
+export function siege(k: number, penche: number): Frame {
+  const q = Math.round(k * 20) / 20; return sieges[`${q},${penche}`] ??= (() => {
+    const g = Math.round(3 * q), w = g + Math.round(4 * q) + 4, h = Math.round(14 * q), s = vide(w, h), barre = (x0: number, x1: number, z0: number, z1: number) => { for (let z = Math.round(z0 * q); z < Math.round(z1 * q) && z < h; z++) for (let x = Math.round(x0 * q); x < Math.max(Math.round(x0 * q) + 1, Math.round(x1 * q)); x++) met(s, g + x + Math.round(penche * z / h), h - 1 - z, PENOMBRE, 0, z); };
+    barre(-2.8, 2.8, 3.6, 4.9); for (const d of [-2.3, 2.3]) barre(d - .5, d + .5, 0, 3.8); barre(1.8, 3, 4.3, 13.4); barre(1.45, 3.35, 12.4, 14); return { surface: s, ax: g, ay: h - 1 };
+  })();
+}
 /** Notre lanterne, posée sur leur table : la même que dans sa main, et son verre éclaire. Origine : sous son pied. */
 export const LANTERNE: Frame = (() => {
   const L = ['...##...', '..#..#..', '..#..#..', '...##...', '..####..', '.######.', '#fFFFFf#', '#FJJJJF#', '#FJJJJF#', '#FJJJJF#', '#fFJJFf#', '#fFFFFf#', '.######.', '########'], C: Record<string, [RGB, number]> = { '#': [NUIT, 0], f: [[226, 132, 60], .8], F: [[255, 196, 104], .9], J: [[255, 244, 196], 1] }, s = vide(8, L.length);

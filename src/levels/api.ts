@@ -56,11 +56,13 @@ export interface Lantern { lit: boolean; carried: boolean; pos: Vec3 /* si posé
  * Lampe à pied, qu'on prend et qu'on pose comme la lanterne : même touche, une seule flamme dans la main. À côté d'elle, les touches qui tournent haussent ou baissent la flamme d'un cran.
  * `pos` : son pied (dans la main, il suit). Posée, sa flamme est droit au-dessus, à 14, 38 ou 62 px ; portée, à la hauteur de la lanterne. Sa lumière s'appelle `lampe:<id>`. Son pied ne fait pas d'ombre.
  */
-export interface Lamp { id: string; pos: Vec3; carried: boolean; lit: boolean; notch: 0 | 1 | 2; /** défaut : la portée de la lanterne dans ce lieu */ radius?: number; intensity?: number; color?: RGB }
+export interface Lamp { id: string; pos: Vec3; carried: boolean; lit: boolean; /** on ne la prend plus : elle n'est que du décor */ fixe?: boolean; notch: 0 | 1 | 2; /** défaut : la portée de la lanterne dans ce lieu */ radius?: number; intensity?: number; color?: RGB }
 
 export interface Hotspot { id: string; x: number; y: number; r: number; enabled: boolean; /** icône de touche montrée la première fois */ hint?: boolean;
+  /** au sol, tout ce qui le montre du doigt : une trappe est plus large que son milieu */ sol?: { x0: number; y0: number; x1: number; y1: number };
   /** geste qui DURE : après onUse, il reste là, tourné vers le point, tant que la touche est gardée. Le nom du clip tenu, `kneel` par exemple ; voir `World.holding` et `Level.onRelease` */ hold?: string;
-  /** numéro de l'objet posé qu'on manie ici (un chariot, une machine) : on le montre du doigt sur n'importe quel point de son image, et c'est lui qui s'allume, pas une étincelle au-dessus du sol */ prop?: number }
+  /** numéro de l'objet posé qu'on manie ici (un chariot, une machine) : on le montre du doigt sur n'importe quel point de son image, et c'est lui qui s'allume, pas une étincelle au-dessus du sol */ prop?: number;
+  /** ce qu'on montre du doigt, quand c'est plus grand qu'une étincelle : demi-largeur et hauteur du dessin au-dessus du point, px (défaut 9 et 42) */ vise?: { l: number; h: number } }
 
 /** Une lampe portée par personne qui suit un chemin : vraie lumière, vraies ombres. Nom de sa lumière : `ronde:<id>`. */
 export interface RondeDef {
@@ -366,6 +368,10 @@ export interface Level {
   peur?: PeurDuLieu;
   /** aucune aide de touche ne s'affiche ici : le joueur sait tout, et rien ne doit passer devant l'image */
   sansAide?: boolean;
+  /** plus rien ne s'allume ici : une lampe éteinte se prend sans un bruit de flamme */
+  sansFlamme?: boolean;
+  /** ce qui n'a qu'un sens ici : la touche qui retourne ne se montre que s'il est déjà à l'envers */
+  droits?: readonly ItemId[];
   /** ici, et maintenant, la touche de la lanterne prend autre chose : elle ne met pas la petite cloche, que le héros garde pourtant avec lui ; 'tout' : elle ne pose pas non plus la lanterne qu'il tient */
   touchePrise?(): boolean | 'tout';
   init(w: World, checkpoint: string): void;

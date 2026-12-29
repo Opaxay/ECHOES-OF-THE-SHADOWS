@@ -61,6 +61,18 @@ export function poids(r: number): DrawSprite {
   return { frame: f, x: 0, y: G.nord + 3, z: c.z - R(r) - 1, alpha: 0 };
 }
 
+/** L'ombre qui a trouvé son rond : pleine de clair, le même disque que lui. `n` 0..ENCRE : l'encre y monte par le bas, une crête claire devant elle, et elle devient poids. */
+export const ENCRE = 12; const pleines = new Map<number, Frame>();
+export function pleine(n: number): Frame {
+  n = Math.max(0, Math.min(ENCRE, R(n))); let f = pleines.get(n); if (f) return f; const r = G.crochets.r, m = R(r) + 1, haut = -r - 1 + (n / ENCRE) * (2 * r + 2);
+  f = image(m * 2 + 1, m * 2 + 1, (x, z) => {
+    const u = x - m, v = z - m, q = Math.hypot(u, v); if (q >= r + .6) return null; const noir = n > 0 && v < haut + Math.sin(u * .5 + n) * 1.1;
+    if (q > r - 1) return { c: noir ? [70, 150, 170] : [150, 232, 232], e: .75 }; if (noir) return v > haut - 1.4 ? { c: [170, 240, 236], e: .9 } : { c: [9, 6, 20] };
+    const g = Math.abs(Math.sin(x * 127.1 + z * 311.7) * 43758.5) % 1; return { c: [44 + 20 * g, 118 + 26 * g, 150 + 20 * g], e: .45 };
+  }); pleines.set(n, f); return f;
+}
+export const lOmbrePleine = (): DrawSprite => ({ frame: pleine(0), x: 0, y: G.nord + 2, z: 0, alpha: 0 });
+
 // ───── les crochets ─────
 const cordes = new Map<number, Frame>();
 /** Une corde qui descend de sa poulie, un crochet de fer au bout, rien dessus. `a` -3..3 : de combien elle balance, en px au crochet. */

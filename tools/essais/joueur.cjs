@@ -25,6 +25,8 @@ const DIR = path.join(process.env.ESSAIS_DOSSIER || '/tmp/work/controles', `joue
     const { sfx, loop, music, hush } = a;
     a.sfx = (id, o) => { note('son', id, o); sfx.call(a, id, o); };
     a.loop = (k, id, o) => { if (o) boucles.set(k, { id, x: o.x, y: o.y, gain: o.gain ?? 1 }); else boucles.delete(k); loop.call(a, k, id, o); };
+    // au changement de lieu, le monde coupe lui-même ses boucles, sans passer par ici : sans cela on « entendait » le lieu d'avant jusqu'à la fin
+    const fond = g.world.deps.audio, coupe = fond.loop; fond.loop = (k, id, o) => { if (!o) boucles.delete(k); coupe.call(fond, k, id, o); };
     a.music = (id, f) => { if (id !== window.__musique) { window.__musique = id; note('musique', id); } music.call(a, id, f); };
     a.hush = (s, b) => { if (!!s !== window.__tu) { window.__tu = !!s; note('silence', s ? 'oui' : 'non'); } hush?.call(a, s, b); };
   });

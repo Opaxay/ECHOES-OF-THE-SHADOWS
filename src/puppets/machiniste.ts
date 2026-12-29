@@ -60,6 +60,18 @@ const anims: Record<string, Anim> = {
     [3.22, { mat: 0, by: 14.8, bx: 0.6, bust: 14, dos: 13, tete: 8 }, 'choc'], [3.5, { tete: 5, by: 15, ep: 0 }], [3.85, { tete: -22, by: 17, bust: 10, dos: 10 }], [4.1, { mma: 1, tete: -20, by: 17.6 }], [4.3, { mma: 0, by: 19.8, bx: 0, bust: 6, dos: 8, tete: 0, f1x: 8, f2x: -0.5 }],
     [4.26, { cap: -1, lp: 1, man: 0 }], [4.42, { cap: 1 }], [4.6, { man: 0.1, vu: 0, f1x: 4, f2x: -4 }], [4.95, { lp: 0, man: 1 }], [5, { mat: 0 }], [5.2, { mat: 1, vu: 1 }],
   ], { fondu: 0.4, evts: [{ t: 1.7, nom: 'mat' }, { t: 3.2, nom: 'mat' }] }),
+  // Le doigt vers le rond qui manque, la tête penchée de côté, puis de l'autre : là. Encore un peu.
+  montre: cles(4.2, true, [
+    [0, { doigt: 1, vise: 1, m1x: 11, m1y: 8, k1: 0.6, o1: 0, bust: 3, tete: -10, m2x: -3, m2y: -11, k2: -0.8, o2: 0.3 }], [0.8, { tete: -22, bust: 5, bx: 0.6 }], [1.3, { m1x: 9, m1y: 7, tete: -20 }], [1.6, { m1x: 12, m1y: 9 }], [2, { m1x: 11, m1y: 8, tete: 2, bust: 0, bx: -1 }], [2.9, { tete: 6, bust: -2 }], [3.5, { tete: -4, bust: 2 }],
+  ], { fondu: 0.4 }),
+  // Trop grand. Ses mains, au-dessus du treuil, tiennent une grosse boule d'air ; il la serre, la serre encore, et montre ce qu'il en reste.
+  trop_grand: cles(4.4, true, [
+    [0, { m1x: 11, m1y: 15, k1: 0.6, o1: 0.7, m2x: 14, m2y: -4, k2: 0.6, o2: 0.7, bust: -4, tete: -10, ep: 1.2 }], [0.7, { m1x: 10.6, m1y: 15.6, m2x: 14, m2y: -4.6 }], [1.5, { m1x: 14, m1y: 9.4, m2x: 15.4, m2y: 1.6, bust: 4, tete: 0, ep: 0 }], [1.8, { m1x: 13.4, m1y: 10.8, m2x: 15.2, m2y: 0.4 }], [2.2, { m1x: 14.6, m1y: 7.6, m2x: 15.6, m2y: 2.6, bust: 6, tete: 4 }], [3.3, { m1x: 14.6, m1y: 7.6, m2x: 15.6, m2y: 2.6, tete: -12 }], [3.8, { bust: 2, tete: -8 }],
+  ], { fondu: 0.4 }),
+  // Trop petit. Une noix entre ses paumes ; il l'étire, bras ouverts, jusqu'à la bonne grosseur.
+  trop_petit: cles(4.4, true, [
+    [0, { m1x: 14.6, m1y: 7.6, k1: 0.6, o1: 0.7, m2x: 15.6, m2y: 2.6, k2: 0.6, o2: 0.7, bust: 6, tete: 4 }], [0.8, { tete: 6, bust: 7 }], [1.5, { m1x: 13, m1y: 12, m2x: 15, m2y: -1, bust: 1, tete: -6 }], [1.8, { m1x: 13.4, m1y: 11, m2x: 15.2, m2y: 0 }], [2.3, { m1x: 10.6, m1y: 15.6, m2x: 14, m2y: -4.6, bust: -4, tete: -12, ep: 1.2 }], [3.3, { m1x: 10.6, m1y: 15.6, m2x: 14, m2y: -4.6, tete: -14 }], [3.8, { ep: 0, bust: 2, tete: -2 }],
+  ], { fondu: 0.4 }),
   tourne: { duree: CRAN, boucle: true, fondu: 0.45, evts: [{ t: 0.42, nom: 'cran' }], jeu: (t, q) => { const u = t / CRAN, a = 360 * (u + 0.07 * Math.sin(u * TAU)); Object.assign(q, POSTE, { man2: 1, f1x: 7, f2x: -7, trs: Math.sin(a * TAU / 360), trc: Math.cos(a * TAU / 360), rot: 1 }); effort(q, a, 1); } },
   // Le frein tenu. Il souffle. Il pourrait rester là mille ans.
   tient: cles(9, true, [

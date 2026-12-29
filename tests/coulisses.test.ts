@@ -78,7 +78,7 @@ describe('les coulisses', { timeout: 120_000 }, () => {
     for (const point of ['ouvert', 'retour']) { const { w, r, ouvert, pantin } = start(point, ['perche', 'cape_theatre'] as ItemId[], { cl_vu: 1, cl_perche: 1, acteur: 1, salle: 1 }); r.until(() => !w.player.frozen, 12); expect(ouvert()).toBe(false); expect(w.player.bag.every(b => !b)).toBe(true); expect(pantin()).toBeTruthy(); expect(w.flags.acteur).toBeUndefined(); expect(w.flags.salle).toBeUndefined(); expect(w.flags.sl_v).toBe(2); }
   });
   it('un seul rond bien pendu soulève un peu la toile, sans rien ouvrir ni montrer l\'autre ; repris, elle retombe', () => {
-    const { w, r, ouvert } = start('start', [], VU), toile = () => w.extraSprites.find(s => s.x === G.toile.x)!.z!, noirs = () => w.extraSprites.slice(-2).map(s => s.alpha); expect(toile()).toBe(0);
+    const { w, r, ouvert } = start('start', [], VU), toile = () => w.extraSprites.find(s => s.x === G.toile.x)!.z!, noirs = () => w.extraSprites.slice(-4, -2).map(s => s.alpha); expect(toile()).toBe(0);
     r.pick('cerceau'); r.stow(); r.place('cerceau', X, N + 32); r.stow(); r.walkTo(X, 356); r.wait(1); expect(toile()).toBe(0);
     r.putLantern(X - 44, N + 96); expect(r.until(() => toile() > 6, 4)).toBe(true); r.wait(3); expect(toile()).toBeLessThan(12); expect(noirs()).toEqual([0, 0]); expect(ouvert()).toBe(false);
     r.takeLantern(); r.walkTo(X - 90, 356); expect(r.until(() => toile() === 0, 4)).toBe(true);
@@ -92,8 +92,22 @@ describe('les coulisses', { timeout: 120_000 }, () => {
     const { w, r, ouvert } = start('start', [], VU), geste = () => w.puppets.get('machiniste')!.anim, attend = (g: string) => { r.stow(); expect(r.until(() => geste() === g, 5), g).toBe(true); r.wait(2); expect(ouvert()).toBe(false); };
     expect(geste()).toBe('treuil'); r.pick('cerceau'); r.stow(); r.place('cerceau', X, N + 32); r.stow(); r.walkTo(X, 356); r.putLantern(X - 44, N + 96); attend('compte');
     // trop près, un rond trop gros
-    r.takeLamp('rampe'); r.putLamp(X + 26, N + 66); r.notch('rampe', 0); attend('pese');
+    r.takeLamp('rampe'); r.putLamp(X + 26, N + 66); r.notch('rampe', 0); attend('trop_grand');
+    // trop loin, un rond trop petit
+    r.takeLamp('rampe'); r.putLamp(X + 100, 370); r.pick('cerceau'); r.stow(); r.place('cerceau', X, N + 12); r.stow(); attend('trop_petit'); r.pick('cerceau'); r.stow(); r.place('cerceau', X, N + 32); r.stow();
     r.takeLamp('rampe'); r.putLamp(X + 46, N + 96); expect(r.until(() => geste() === 'treuille', 6)).toBe(true); expect(r.until(ouvert, 14)).toBe(true);
+  });
+  it('ce que l\'oeil voit couvert est accepté : les places de deux joueurs, l\'une ou l\'autre lampe de chaque côté, posée ou en main', () => {
+    // rond, lampe à pied, lanterne ; relevés sur leurs images : refusés, les deux ombres sur les deux ronds
+    for (const [nom, o, a, l] of [['5352, coup 41', [652, 292], [636, 344], [724, 354]], ['5353, coup 49', [632, 296], [587, 353], [653, 351]], ['5353, coup 56', [633, 293], [671, 366], [565, 357]]] as const) for (const main of [false, true]) {
+      const { w, r, ouvert, geste } = start('start', [], VU); r.pick('cerceau'); r.stow(); r.place('cerceau', o[0], o[1]); r.stow(); r.putLantern(560, 350); r.takeLamp('rampe'); r.putLamp(a[0], a[1]); r.notch('rampe', 0); r.wait(1); expect(geste()).not.toBe('treuille');
+      r.walkTo(574, 356); expect(r.takeLantern()).toBe(true); if (main) { for (let i = 0; i < 4; i++) r.walkTo(l[0] - w.hero.hand.x, l[1]); } else r.putLantern(l[0], l[1]); expect(r.until(ouvert, 14), `${nom} ${main ? 'en main' : 'posée'}`).toBe(true); expect(w.player.frozen).toBe(false);
+    }
+  });
+  it('il brûle : à chaque pas vers le rond l\'ombre s\'emplit et une note monte ; bonne, elle glisse et s\'y emboîte', () => {
+    const { w, r, log } = start('start', [], VU), sc = () => w.scene().belief.filter(b => !b.onFloor), M = X + G.crochets.ecart; r.pick('cerceau'); r.stow(); r.place('cerceau', X, N + 32); r.stow(); r.walkTo(X - 130, N + 96); r.wait(2); expect(sc().length).toBe(0); const n0 = log.filter(q => q.startsWith('belief_rise')).length;
+    const pleins: number[] = []; for (const d of [112, 100, 88, 76]) { r.walkTo(X - d, N + 96); r.wait(1.2); pleins.push(Math.max(0, ...sc().map(b => b.amount))); } expect(pleins).toEqual([...pleins].sort((a, b) => a - b)); expect(pleins[3]).toBeGreaterThan(pleins[0]! + .2); expect(log.filter(q => q.startsWith('belief_rise')).length).toBeGreaterThan(n0);
+    const rond = w.extraSprites.at(-7)!; /* puis crochets, poids, craies */ expect(rond.alpha).toBe(0); r.walkTo(X - 46, N + 96); r.wait(1.5); expect(rond.alpha).toBe(1); expect(rond.x).toBe(M); expect(Math.abs(rond.z! + 14.5 - 2 - G.crochets.z)).toBeLessThan(2); expect(sc().length).toBe(0); r.walkTo(X - 130, N + 96); r.wait(1.5); expect(rond.alpha).toBe(0);
   });
   it('la hauteur de la flamme compte', () => {
     for (const cran of [1, 2] as const) {

@@ -355,9 +355,9 @@ Fait. Détail dans `SPOILERS.md`. Ce qu'on y ajoute sans rien changer : §11.
 
 - *Écho « c'est l'heure »*, facultatif. La lampe est penchée sur la petite maison. Deux coups gais ; l'homme au chapeau à plume passe la porte, le soulève, et fait signe : ils arrivent. Elle fait un pas vers lui, revient se pencher une dernière fois, et le suit. La petite maison reste dans le noir.
 - *La chaise vide.* Quand la lampe les éveille, il n'y a plus de bout de bois : la chaise est vide, la dame la regarde, le chien s'assoit devant.
-- *Notre ombre rentre.* Elle rapetisse jusqu'à leur taille et entre par leur porte. Un genou à terre, les bras ouverts : le geste d'en haut. Le petit lui saute au cou, la mère se lève. Puis le petit grimpe sur son tabouret, le chien se couche contre nous, et nous nous asseyons sur la chaise vide. **Personne n'est emmené** : la dernière image est une tablée au complet.
+- *Notre ombre rentre.* Elle rapetisse jusqu'à leur taille. Un coup à la porte : le monde se tait, ils écoutent ; un second, et on leur ouvre. Elle entre, referme derrière elle et s'assoit sur la chaise vide. **Personne n'est emmené** : la dernière image est une tablée de quatre, et elle reste au mur tant qu'on ne reprend pas la lampe.
 
-**Dernier plan.** Le corbeau, sur l'établi. Il prend la figurine de l'enfant et s'envole par le soupirail.
+**Dernier plan.** Le corbeau, sur l'établi. Il prend la figurine de l'enfant et s'envole par le soupirail. Notre héros ne sort pas : des ailes passent sur les planches, il lève la tête, laisse la porte ouverte et remonte à l'échelle.
 
 ---
 

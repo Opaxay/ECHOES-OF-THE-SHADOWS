@@ -7,10 +7,15 @@ import { SAC, partie } from './porte.kit';
 type Partie = ReturnType<typeof partie>;
 /** loin du mur : notre lanterne n'y pâlit rien */
 const recule = (p: Partie) => { p.r.stow(); p.r.walkTo(300, 410); }, fini = (p: Partie, s = 40) => p.r.until(() => !!p.w.flags.porte_fin, s);
-/** De l'instant où l'on a répondu jusqu'au pied dans l'empreinte. */
+const appuis = (p: Partie) => p.w.hotspots.filter(h => h.enabled).map(h => h.id);
+/** De l'instant où l'on a répondu jusqu'au pied dans l'empreinte, puis, à pied, jusque de l'autre côté de la porte. */
 function dehors(p: Partie) {
-  expect(p.r.until(() => p.points.at(-1) === 'ouverte', 60)).toBe(true); expect(p.libre()).toBe(true); expect(p.silences.at(-1)).toBe(1); expect(p.sac()).toEqual([]); expect(p.w.hotspots.some(h => h.enabled)).toBe(false);
-  expect(p.w.puppets.size).toBe(0); p.r.walkTo(P.pas[0]!.x + 26, P.pas[0]!.y + 22); expect(p.fins).toEqual([]); p.r.walkTo(P.pas[0]!.x, P.pas[0]!.y, { near: 4 }); expect(p.r.until(() => p.fins.length > 0, 40)).toBe(true); p.r.wait(4); expect(p.fins).toEqual(['route:start']);
+  expect(p.r.until(() => p.points.at(-1) === 'ouverte', 60)).toBe(true); expect(p.libre()).toBe(true); expect(p.silences.at(-1)).toBe(1); expect(p.sac()).toEqual([]); expect(appuis(p)).toEqual(['pupitre']);
+  expect(p.w.puppets.size).toBe(0); p.r.walkTo(214, 344); p.r.wait(.5); expect(p.w.player.frozen).toBe(false); p.r.walkTo(P.pas[3]!.x, P.pas[3]!.y, { near: 4 }); expect(p.r.until(() => p.w.player.frozen, 2)).toBe(true); expect(p.r.until(() => !!p.w.flags.porte_pas, 40)).toBe(true); passe(p);
+}
+/** Le pas est vu : tant qu'on ne va pas soi-même jusqu'à la porte, on reste là. */
+function passe(p: Partie) {
+  expect(p.w.player.frozen).toBe(false); p.r.wait(8); expect(p.fins).toEqual([]); expect(p.w.journal).not.toContain('pas_sable'); expect(p.w.player.pos.y).toBeGreaterThan(P.mur - 14); p.input.injectMove({ x: 0, y: -1 }); expect(p.r.until(() => p.fins.length > 0, 4)).toBe(false); p.input.injectMove({ x: -.6, y: -.8 }); expect(p.r.until(() => p.fins.length > 0, 4)).toBe(true); p.input.injectMove({ x: 0, y: 0 }); p.r.wait(2); expect(p.fins).toEqual(['route:start']); expect(p.w.journal).toContain('pas_sable'); expect(p.w.player.anim).toBeNull();
 }
 
 describe('la porte de la plaine', { timeout: 60_000 }, () => {
@@ -65,11 +70,23 @@ describe('la porte de la plaine', { timeout: 60_000 }, () => {
   it('la porte de la ville est barrée : on force, rien ne bouge, et de l\'autre côté on répond', () => {
     const p = partie('page'); p.r.walkTo(620, 296); p.r.stow(); const n = p.sons.length; expect(p.r.use('ville2')).toBe(true); p.r.wait(.8); expect(p.sons.slice(n)).toContain('beam'); expect(p.r.until(() => p.sons.slice(n).includes('knock_loud'), 3)).toBe(true); p.r.wait(1); expect(p.w.player.frozen).toBe(false); expect(p.w.player.anim).toBeNull(); expect(p.w.flags.porte_fin).toBeUndefined();
   });
-  it('la porte ouverte : s\'avancer vers la lumière suffit, d\'où qu\'on vienne ; la page neuve ne s\'annonce qu\'avec le carton', () => {
+  it('la porte ouverte : rien ne part de loin ; il faut aller soi-même jusqu\'à elle, d\'où qu\'on vienne', () => {
+    for (const [x, y] of [[214, 344], [190, 328], [216, 372], [150, 330], [92, 300]] as const) { const p = partie('ouverte'); p.r.walkTo(x, y); const c = { x: 92, y: 222 }, q = p.w.player.pos, d = Math.hypot(c.x - q.x, c.y - q.y); p.input.injectMove({ x: (c.x - q.x) / d, y: (c.y - q.y) / d }); p.r.wait(.12); expect(p.w.player.frozen, `${x},${y}`).toBe(false); }
     for (const [x, y] of [[60, 360], [92, 356], [150, 360], [250, 300]] as const) {
       const p = partie('ouverte'); p.r.wait(.5); p.r.walkTo(x, y); p.r.wait(1); expect(p.w.player.frozen, `${x},${y}`).toBe(false); const c = { x: 92, y: 222 }, q = p.w.player.pos, d = Math.hypot(c.x - q.x, c.y - q.y); p.input.injectMove({ x: (c.x - q.x) / d, y: (c.y - q.y) / d });
-      expect(p.r.until(() => p.w.player.frozen, 4), `${x},${y}`).toBe(true); p.input.injectMove({ x: 0, y: 0 }); while (!p.fins.length) { expect(p.w.journal).not.toContain('pas_sable'); p.r.wait(1); } expect(p.w.journal).toContain('pas_sable'); expect(p.w.player.anim).toBeNull();
+      expect(p.r.until(() => p.w.player.frozen, 4), `${x},${y}`).toBe(true); const de = p.w.player.pos; expect(Math.hypot(de.x - P.plaine.x, de.y - P.mur), `${x},${y}`).toBeLessThan(76); p.input.injectMove({ x: 0, y: 0 }); expect(p.r.until(() => !!p.w.flags.porte_pas, 40)).toBe(true); expect(p.fins).toEqual([]);
+      const a = p.w.player.pos, l = Math.hypot(92 - a.x, 222 - a.y); p.input.injectMove({ x: (92 - a.x) / l, y: (222 - a.y) / l }); expect(p.r.until(() => p.fins.length > 0, 4), `${x},${y}`).toBe(true);
     }
+  });
+  it('le pas déjà vu ne se rejoue pas quand on revient', () => { const p = partie('ouverte', { flags: { porte_pas: 1 } }); p.r.walkTo(148, 292, { near: 3 }); p.r.wait(1); expect(p.w.player.frozen).toBe(false); p.r.walkTo(120, 262, { near: 3 }); p.input.injectMove({ x: -.3, y: -1 }); expect(p.r.until(() => p.fins.length > 0, 4)).toBe(true); });
+  it('à la souris, rien ne s\'accroche parce qu\'on est à côté : il faut montrer le crochet ; montrer le chariot le pousse', () => {
+    const p = partie('page'), clic = (x: number, y: number) => { p.r.aim(x, y); p.r.step(3); p.r.tap('use'); p.r.wait(1.2); }; p.r.stow(); p.r.walkTo(445, 300, { near: 3 });
+    for (const [x, y] of [[369, 310], [430, 240], [470, 330], [500, 290]] as const) { clic(x, y); expect(p.w.flags.porte_clou, `${x},${y}`).toBeFalsy(); expect(p.sac()).toHaveLength(2); }
+    const q = partie('page'), c = () => q.w.objects.find(o => o.model === 'chariot')!; q.r.stow(); for (const [x, d] of [[440, 1], [340, -1]] as const) { const n = q.w.flags.porte_cloche ?? P.cloche.depart; q.r.walkTo(x, x > 400 ? 300 : 340); q.r.walkTo(c().pos.x + d * 34, 322, { near: 3 }); q.r.aim(c().pos.x + d * 8, 296); q.r.step(3); q.r.tap('use'); q.r.wait(.4); q.libre(5); expect(q.w.flags.porte_clou).toBeFalsy(); expect(q.w.flags.porte_cloche).toBe(n + d); }
+    p.r.walkTo(440, 300, { near: 3 }); clic(430, P.crocs.y - P.crocs.z + 4); p.r.wait(1); expect(p.w.flags.porte_clou).toBe(4); const n = p.w.flags.porte_cran; p.r.walkTo(530, 312, { near: 3 }); clic(470, 330); expect(p.w.flags.porte_cran).toBe(n); clic(549, 285); expect(p.w.flags.porte_cran).toBe(n! + 1);
+  });
+  it('le livre sur son pupitre répond à la main : la page se soulève et se recouche, avant comme après', () => {
+    for (const point of ['page', 'ouverte']) { const p = partie(point), nb = p.w.extraSprites.length; p.r.walkTo(216, 396, { near: 4 }); const n = p.sons.length; p.r.aim(198, 356); p.r.step(3); p.r.tap('use'); p.r.wait(.6); expect(p.sons.slice(n), point).toContain('page_tourne'); expect(p.w.extraSprites.length).toBe(nb + 1); expect(p.w.player.frozen).toBe(false); p.r.wait(1.2); expect(p.w.extraSprites.length).toBe(nb); p.r.tap('use'); p.r.wait(.6); expect(p.sons.slice(n).filter(s => s === 'page_tourne')).toHaveLength(2); }
   });
   it('la cloche va d\'un bout à l\'autre de ses rails, garde l\'appui donné en route, et ne passe pas sur une lanterne', () => {
     const p = partie('page'), chariot = () => p.w.objects.find(o => o.model === 'chariot')!; for (let k = 0; k < 6 && p.w.hotspots.find(h => h.id === 'cloche_o')!.enabled; k++) { expect(p.r.use('cloche_o')).toBe(true); p.r.wait(.5); p.r.tap('use'); expect(p.libre(6)).toBe(true); }

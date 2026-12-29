@@ -97,13 +97,15 @@ export function mannequin_assis(): VoxelModel {
   return s.build();
 }
 
+/** Le disque de la lune de papier : son milieu, son rayon, px. Le mur du treuil calcule son ombre avec. */
+export const LUNE = { z: 51, r: 8.6 } as const;
 /** Lune de papier huilé sur sa hampe : cercle de bois, visage passé. Disque de 17 px, centre à 51. De profil, un trait. */
 export function cerceau(): VoxelModel {
   const s = new Sculpt('cerceau', 137, 64);
   const bois = s.material(BOIS, { grain: .2, wear: .3 }), papier = s.material('6c5460 a88c80 dcc8a0 f8ecc4 fffce4', { grain: .12, wear: 0, dirt: .2 }), encre = s.material('4c3c5c 8878a0', { grain: 0, wear: 0, dirt: 0 });
   for (const [x, y] of [[-6, 3.4], [6, 3.4], [0, -6]] as const) s.tube([[0, 0, 6], [x, y, .8]], 1, bois, .5);
   s.lathe(0, 0, 4, 44, () => 1.05, bois, .66); s.lathe(0, 0, 20, 21.6, () => 1.9, bois, .8);
-  const Z = 51; s.fill([-9, -2, Z - 9], [9, 2, Z + 9], papier, (u, v, w) => { const d = Math.hypot(u, w - Z); return d < 8.6 && Math.abs(v) < (d > 7.2 ? 1.6 : .8) ? .74 - (d > 5 ? .06 : 0) : -1; });
+  const Z = LUNE.z; s.fill([-9, -2, Z - 9], [9, 2, Z + 9], papier, (u, v, w) => { const d = Math.hypot(u, w - Z); return d < LUNE.r && Math.abs(v) < (d > 7.2 ? 1.6 : .8) ? .74 - (d > 5 ? .06 : 0) : -1; });
   s.paint((u, _v, w, m) => {
     if (m !== papier) return null; const h = w - Z, d = Math.hypot(u, h); if (d > 7.2) return [bois, .72 + (u < 0 ? .14 : 0)];
     // deux paupières closes, une bouche qui sourit à peine, l'ombre d'un croissant

@@ -7,7 +7,7 @@ import type { World } from './api';
 import { COULISSES_GEO as G } from './coulisses.room';
 
 const borne = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-export type Geste = 'treuil' | 'casquette_leve' | 'casquette_basse' | 'compte' | 'pese' | 'regle' | 'leve_deux' | 'treuille' | 'tient';
+export type Geste = 'treuil' | 'casquette_leve' | 'casquette_basse' | 'compte' | 'montre' | 'trop_grand' | 'trop_petit' | 'regle' | 'leve_deux' | 'treuille' | 'tient';
 /** Place du machiniste : entre les crochets et la roue. L'ombre du treuil est devant lui, du côté des poids. */
 export const POSTE = 706;
 /** Son grand geste, `treuille` : trois tours, chacun plus lourd, puis tout cède. Instants en s, à lire avec src/puppets/machiniste.ts. */

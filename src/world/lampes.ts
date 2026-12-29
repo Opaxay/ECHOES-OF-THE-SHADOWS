@@ -18,6 +18,7 @@ const GLOW: { color: RGB; intensity: number } = { color: [1, .76, .46], intensit
 export class Lampe extends Flamme {
   readonly id: string; /** hauteur du mât, qui coulisse */ mast: number = NOTCH[0]; /** l'objet dans le lieu ; null dans la main */ prop: PlacedObject | null = null;
   protected override readonly room = 6;
+  override get near() { return !this.state.fixe && super.near; }
   constructor(w: GameWorld, readonly state: Lamp) { super(w); this.id = 'lampe:' + state.id; this.mast = NOTCH[state.notch]; this.power = state.lit ? 1 : 0; this.settleIn(); this.sync(); }
   /** En main elle garde sa hauteur : l'ombre qu'on voit en la portant est celle qu'elle fera posée. */
   protected override get lift() { return this.mast - NOTCH[0]; }
@@ -48,12 +49,17 @@ export class Lampes {
   sync() { const l = this.w.lamps; for (const s of l) if (!this.ctl.has(s)) this.ctl.set(s, new Lampe(this.w, s)); for (const [s, c] of this.ctl) if (!l.includes(s)) { c.drop(); this.ctl.delete(s); } }
   update(dt: number) { this.sync(); for (const c of this.ctl.values()) c.update(dt); }
 
-  /** Pieds des lampes déjà posées, contre lesquels une autre ne se pose pas. */
-  feet(but: Flamme) { return [this.w.lamp, ...this.all].filter(c => c !== but && !c.state.carried && c.state.pos.z < 4 && this.ctl.size > 0).map(c => ({ x: c.state.pos.x, y: c.state.pos.y, r: 5 })); }
-  /** Celle que la touche prendrait : cernée par la visée, sinon la plus proche devant lui. */
+  /** Pieds des lampes déjà posées, contre lesquels une autre ne se pose pas. Ni notre lanterne derrière une lampe à pied, ni l'une devant l'autre : on ne la verrait plus. */
+  feet(but: Flamme) {
+    const la = this.w.lamp, cache = (c: Flamme) => (but === la ? -1 : c === la ? 1 : 0);
+    return [la, ...this.all].filter(c => c !== but && !c.state.carried && c.state.pos.z < 4 && this.ctl.size > 0).flatMap(c => { const { x, y } = c.state.pos, s = cache(c); return [{ x, y, r: 5 }, ...(s ? [{ x, y: y + s * 8, r: 6 }, { x, y: y + s * 16, r: 5 }] : [])]; });
+  }
+  /** La lampe à pied la plus proche devant lui, pour la main. */
+  get pres(): { kind: 'lamp'; id: string } | null { const p = this.w.player, f = facingVec(p.facing), l = this.all.filter(c => c.near).sort((a, b) => front(p.pos, f, a.state.pos) - front(p.pos, f, b.state.pos))[0]; return l ? { kind: 'lamp', id: l.state.id } : null; }
+  /** Celle que la touche prendrait : celle qu'on montre ; sinon la nôtre, si elle est à portée ; sinon la plus proche devant lui. */
   get next(): Flamme | null {
-    const w = this.w, t = w.hand.target, p = w.player, f = facingVec(p.facing), aimed = t?.kind === 'lamp' ? this.get(t.id) : null; if (aimed?.near) return aimed;
-    let best: Flamme | null = null, bs = Infinity; for (const c of [w.lamp, ...this.all]) { if (!c.near) continue; const s = front(p.pos, f, c.state.pos); if (s < bs) { bs = s; best = c; } } return best;
+    const w = this.w, t = w.hand.target, p = w.player, f = facingVec(p.facing), aimed = t?.kind === 'lamp' ? this.get(t.id) : null; if (aimed?.near && (w.hand.montree || !w.lamp.near || w.hand.dosA(w.lantern.pos, aimed.state.pos))) return aimed; if (w.lamp.near) return w.lamp;
+    let best: Flamme | null = null, bs = Infinity; for (const c of this.all) { if (!c.near) continue; const s = front(p.pos, f, c.state.pos); if (s < bs) { bs = s; best = c; } } return best;
   }
   key() { const had = this.w.inHand; if (had) had.put(); else this.next?.take(); }
   /** « Use » sur une lampe cernée : on la prend, en posant d'abord ce qu'on tient ; éteinte, on l'allume à la flamme qu'on porte. */

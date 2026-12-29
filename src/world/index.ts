@@ -68,6 +68,8 @@ export interface WorldDeps {
   onEnd?: (next?: { level: LevelId; checkpoint: string }, soleil?: Vec2) => void;
   /** le sac déborde : l'interface le secoue */
   onFull?: () => void;
+  /** un clic dans le vide : ce qu'on cherche est dans le sac, qu'il se montre */
+  onSac?: () => void;
   /** ces objets viennent de quitter le sac pour toujours : l'interface les montre tomber en cendre */
   onShed?: (gone: Shed[]) => void;
 }
@@ -312,6 +314,7 @@ export class GameWorld implements World {
     if (!this.castersCache) { this.castersCache = this.objects.filter(o => o.castsShadow); const h = this.hand.held(); if (h) this.castersCache.push(h); }
     const g = aimed && !this.hand.held() ? this.hand.aimed() : null; return g ? [...this.castersCache, g] : this.castersCache;
   }
+  montreSac() { this.deps.onSac?.(); }
   bagFull() { this.sfx('bag_full', this.player.pos); this.deps.onFull?.(); }
   drop(o: PlacedObject, from: number) { this.lifts.set(o.uid, from); if (from > PUT_DOWN) this.falling.add(o.uid); }
   /** Matière sous un objet, pour le son : ce qui le porte (meuble, bloc, autre objet), sinon le sol. */
@@ -523,7 +526,7 @@ export class GameWorld implements World {
     else if (this.surMat) this.deps.onHintEnd?.('notch'); this.surMat = !!mat;
     if (!l.carried && this.lamp.near && this.hero.speed < 40) this.hint('lantern', { ...l.pos, z: l.pos.z + 18 });
     if (h.item && h.ghost?.ok) { const g = { ...h.ghost, z: h.ghost.z + 34 };
-      this.hint('rotR', g); this.hint('flip', g); this.hint('use', g); return; }
+      this.hint('rotR', g); if (!this.level.droits?.includes(h.item) || h.pose[p.slot]?.flip) this.hint('flip', g); this.hint('use', g); return; }
     const t = h.target, o = t?.kind === 'object' ? this.object(t.uid) : null; if (o) this.hint('use', { ...o.pos, z: o.pos.z + shapeOf(this.models, o.model, o.flip).height + 4 });
     if (t?.kind === 'hotspot') { const k = this.hotspots.find(q => q.id === t.id); if (k?.hint) this.hint('use', { x: k.x, y: k.y, z: p.z + 40 }); }
     if (t?.kind === 'brazier' && this.canKindle) { const b = this.braziers.find(q => q.id === t.id); if (b) this.hint('use', { x: b.pos.x, y: b.pos.y, z: fireZ(b) + 14 }); }

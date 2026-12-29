@@ -105,7 +105,7 @@ export class Robot {
   /** Met ou ôte la petite cloche. */
   helmet(on: boolean): boolean { const p = this.w.player; if (p.helmet !== on) { this.tap('lantern'); this.step(30); } return p.helmet === on; }
   use(hotspot: string): boolean {
-    const w = this.w, h = w.hotspots.find(q => q.id === hotspot); if (!h?.enabled) return false; this.stow(); const r = Math.max(MIN_R, h.r);
+    const w = this.w, h = w.hotspots.find(q => q.id === hotspot); if (h && !h.enabled) { this.aim(h.x, h.y, w.player.z + 10); this.step(2); } /* certaines prises ne répondent que si on les montre */ if (!h?.enabled) return false; this.stow(); const r = Math.max(MIN_R, h.r);
     if (dist(w.player.pos, h) > r * .8) this.approach(h.x, h.y, r * .8); if (dist(w.player.pos, h) > r) this.walkTo(h.x, h.y, { near: r * .7 });
     // un objet peut masquer le point : on vise plus haut, puis à côté, comme on le ferait à la souris
     for (const [dx, dz] of [[0, 10], [0, 24], [0, 34], [-7, 16], [7, 16], [0, 0]] as const) { this.aim(h.x + dx, h.y, w.player.z + dz); this.step(2); const t = w.hand.target; if (t?.kind === 'hotspot' && t.id === hotspot) { this.tap('use'); return true; } }

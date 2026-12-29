@@ -69,3 +69,17 @@ export function penchee(f: Frame, deg: number): Frame {
 }
 /** un bout de fil de deux points, pour ce qui pend et ce qui flotte */
 export const BRIN: Frame = image(1, 2, (_, z) => ({ c: ROUGE[z ? 2 : 1]! }));
+
+/** La page de droite du registre, du dos au bord, px ; où en est le bas, sur l'image, depuis le pied du pupitre. */
+const FEUILLET = { l: 14, h: 23, monte: 16 };
+export const PAGE = { dx: 1, z: 23, images: 6 };
+/** Elle se soulève par le bord, le dos ne bouge pas : de 0, presque couchée, à la dernière, dressée. Dessous, la suivante prend son ombre. */
+export const FEUILLETS: Frame[] = Array.from({ length: PAGE.images }, (_, n) => {
+  const { l, h, monte } = FEUILLET, a = (n + 1) / PAGE.images * 1.2, col: { s: number; z: number; p: number }[] = []; let X = 0, Z = 0;
+  // le papier plie : il part à plat du dos, et se redresse vers le bord
+  for (let s = 0; s < l; s += .25) { const p = a * Math.min(1, .25 + s / l * 1.1); const x = Math.floor(X); if (!col[x]) col[x] = { s, z: Math.round(Z), p }; X += Math.cos(p) * .25; Z += Math.sin(p) * .25; }
+  const f = image(l, h + monte, (x, z) => {
+    const c = col[x]; if (c) { const q = z - c.z; if (q >= 0 && q < h) { const bord = x === col.length - 1, t = bord ? 1.06 : .97 - .3 * Math.sin(c.p); return { c: [220 * t, 216 * t, 204 * t], nx: -.7 * Math.sin(c.p) }; } }
+    return x < col.length + 3 && x >= col.length - 1 && z < h ? { c: [150, 144, 158] } : null;
+  }); f.ax = 0; return f;
+});

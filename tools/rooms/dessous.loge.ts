@@ -80,17 +80,13 @@ export function perchoir(d: Deco) {
 }
 
 /**
- * L'établi, étroit : un plateau, quatre pieds. On l'a habillé en petite scène : la même jupe de velours à franges d'or que là-haut, trois coquilles de rampe,
- * et, à côté de la petite maison, un petit chapeau à plume. Elle a servi au théâtre : c'est un décor, pas un jouet.
+ * L'établi, étroit : un plateau, quatre pieds. On l'a habillé en petite scène : la même jupe de velours à franges d'or que là-haut, trois coquilles de rampe.
+ * Elle a servi au théâtre : c'est un décor, pas un jouet. Rien d'autre dessus : ce qui y traînait, on voulait le prendre.
  */
 export function etabli(d: Deco) {
   const { x0, x1, y0, y1, z } = G.etabli; d.under(x0, x1, y0, y1, .42, 5);
   for (const x of [x0 + 2, x1 - 6]) for (const y of [y0 + 4, y1 - 1]) d.box(x, x + 4, y - 3, y, 0, z - 3, M.chene, { t: .42, vert: true }); d.box(x0 + 4, x1 - 4, y0 + 4, y0 + 6, 5, 7, M.chene, { t: .4 });
   d.box(x0, x1, y0, y1, z - 3, z, M.pin, { t: .56 }); for (let i = 0; i < 40; i++) d.shade(x0 + 2 + (i * 37) % 26, y0 + 2 - z + (i * 13) % 8, .78);
-  // un petit chapeau à plume, comme ceux de là-haut : un large bord, une calotte, un ruban ; la plume part en arrière
-  const CX = x0 + 11, Y = y1 - 2; for (let u = -8; u <= 8; u++) { const c = Math.abs(u) > 6 ? 1 : 0; d.put(CX + u, Y - z - c, M.velours, .22, 0, .8, z + c); d.put(CX + u, Y - z - 1 - c, M.velours, .6, 0, .9, z + 1 + c); }
-  for (let v = 2; v < 10; v++) { const l = v < 4 ? 4.6 : v < 8 ? 4 : v < 9 ? 3.4 : 2.2; for (let u = Math.ceil(-l); u <= l; u++) d.put(CX + u, Y - z - v, v < 4 ? M.or : M.velours, v < 4 ? .8 : .52 - u * .05 + (v === 9 ? .2 : 0), u / 6, .2, z + v); }
-  for (let i = 0; i < 15; i++) { const q = i / 14, X = CX - 4 - Math.round(q * 9), Z = z + 3 + Math.round(14 * Math.sin(q * 2.1)); for (let w = 0; w < (i < 2 ? 1 : i > 12 ? 2 : 3); w++) d.put(X, Y + 1 - Z + w, M.lin, w ? .8 : 1, 0, .2, Z - w); }
   // la jupe de scène, en festons, sa frange ; et la rampe
   const jupe = (x: number) => 8 - 3.4 * Math.abs(Math.sin((x - x0) / (x1 - x0) * Math.PI * 5));
   d.face(y1 + .3, x0, x1, 3, z - 1, M.velours, (x, z1) => { const b = jupe(x + .5); if (z1 < b - 1) return null; if (z1 < b + 1.2) return { m: M.or, t: (x & 1) ? .9 : .55 }; return { t: z1 > z - 4 ? (z1 > z - 3 ? .86 : .4) : .46 + (Math.sin((x - x0) * .95) + 1) * .2, m: z1 > z - 3 ? M.or : M.velours }; });

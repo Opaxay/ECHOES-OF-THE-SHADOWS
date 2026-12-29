@@ -45,6 +45,19 @@ describe('prendre et poser', () => {
       r.tap(geste(haut)); r.wait(.5); expect(light(w)!.pos.z, `${haut}, main ${main}`).toBeGreaterThan(z + 10); r.tap(geste(bas)); r.tap(geste(bas)); r.wait(.6); expect(light(w)!.pos.z, `${bas}, main ${main}`).toBeLessThan(z - 10);
     }
   });
+  it('côte à côte et rien de montré, la touche et le clic prennent la nôtre ; montrée du doigt, ou nous dans le dos, c\'est l\'autre', { timeout: 30_000 }, () => {
+    // (joueur 5353, coup 53 ; 5352, coups 10 à 16)
+    for (const geste of ['lantern', 'use'] as const) for (const [dx, dy] of [[16, 0], [-16, 0], [6, 18], [12, -12]] as const) {
+      const { world: w, robot: r } = play({ init: q => { q.lamps.push(ramp({ pos: { x: 160, y: 220, z: 0 } })); } }); r.putLantern(160 + dx, 220 + dy); r.walkTo(160 - dx * .6, 230); r.walkTo(162 - dx * .6, 229); expect(w.lamp.near && w.lampes.all[0]!.near).toBe(true); r.tap(geste); r.wait(.5); expect([w.lantern.carried, w.lamps[0]!.carried], `${geste} ${dx},${dy}`).toEqual([true, false]);
+    }
+    const { world: w, robot: r } = play({ init: q => { q.lamps.push(ramp({ pos: { x: 160, y: 220, z: 0 } })); } }); r.putLantern(180, 222); r.walkTo(168, 236); r.aim(160, 220, 8); r.step(3); r.tap('lantern'); r.wait(.5); expect(w.lamps[0]!.carried).toBe(true);
+    const b = play({ init: q => { q.lamps.push(ramp({ pos: { x: 160, y: 220, z: 0 } })); } }); b.robot.putLantern(140, 220); b.robot.walkTo(148, 220); b.robot.walkTo(152, 221); expect(b.world.player.facing).toBe('e'); b.robot.tap('lantern'); b.robot.wait(.5); expect(b.world.lamps[0]!.carried, 'dans le dos').toBe(true);
+  });
+  it('notre lanterne ne se perd jamais derrière une lampe à pied', () => {
+    const cachee = (w: GameWorld) => { const l = w.lantern.pos, a = w.lamps[0]!.pos; return Math.abs(l.x - a.x) < 7 && a.y >= l.y && a.y < l.y + 20; };
+    for (const dy of [-4, -9, -14]) { const { world: w, robot: r } = play({ init: q => { q.lamps.push(ramp({ pos: { x: 160, y: 220, z: 0 } })); } }); r.walkTo(156, 220 + dy); r.tap('lantern'); r.wait(.5); expect(w.lantern.carried).toBe(false); expect(cachee(w), `${dy}`).toBe(false); }
+    for (const clic of [false, true]) { const { world: w, robot: r } = play({ init: q => { q.lamps.push(ramp({ pos: { x: 220, y: 230, z: 0 } })); } }); r.putLantern(160, 210); r.takeLamp('a'); r.walkTo(156, 226); if (clic) { r.aim(160, 222); r.step(3); } r.tap(clic ? 'use' : 'lantern'); r.wait(.5); expect(w.lamps[0]!.carried).toBe(false); expect(cachee(w), clic ? 'au clic' : 'à la touche').toBe(false); }
+  });
   it('en main, un clic la pose là où l\'on montre, un fantôme le dit avant ; ce qu\'on touche en plein passe d\'abord', () => {
     const { world: w, robot: r } = play({ init: q => { q.lamps.push(ramp({ notch: 2 })); q.addObject('mannequin', { x: 150, y: 250, z: 0 }); } }), l = w.lamps[0]!; r.putLantern(230, 230); r.takeLamp('a'); r.walkTo(120, 230);
     r.aim(90, 210); r.step(3); expect(w.hand.ghost).toMatchObject({ x: 90, y: 210, z: 0, ok: true }); expect(w.hand.target).toBeNull(); expect(w.hand.held()).toBeNull(); expect(w.objects.filter(o => o.model !== 'mannequin')).toEqual([]);

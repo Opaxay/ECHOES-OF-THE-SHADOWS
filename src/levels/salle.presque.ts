@@ -28,19 +28,26 @@ export interface Lueur { x: number; z: number; d: number; dedans: boolean; bas: 
  */
 export const GRANDIT = { x0: 168, x1: 274, autour: 46, d0: 5, d1: 58, tete: 134, fois: 1.18, moins: 52, assez: 62, encore: 1.1, juste: .7, monte: 1.2, descend: 3 } as const;
 export type Ecart = 'cote' | 'grande';
-/** L'ombre du petit, par la lampe qui la jette le mieux ; `ecart` null : elle est où il faut. `chez` : c'est près de sa croix qu'on tient son pantin. */
-export interface Retour { x: number; z: number; h: number; ecart: Ecart | null; chez: boolean }
+/** L'ombre du petit, par la lampe (`lampe`) qui la jette le mieux ; `ecart` null : elle est où il faut. `chez` : c'est près de sa croix qu'on tient son pantin. */
+export interface Retour { x: number; z: number; h: number; ecart: Ecart | null; chez: boolean; lampe?: string }
 export function jugerRetour(o: Pick<PlacedObject, 'pos'>, p: { x: number; z: number; h: number }): Retour {
   const R = GRANDIT, d = o.pos.y - G.nord, chez = Math.abs(o.pos.x - G.croix.x) <= R.autour && d >= R.d0 && d <= R.d1; return { ...p, chez, ecart: !chez || p.x < R.x0 || p.x > R.x1 ? 'cote' : p.z + p.h > R.tete ? 'grande' : null };
 }
+/** s : tant qu'on n'a pas vu l'ombre se remplir ce temps-là, rien n'est gagné ; et de combien elle peut rapetisser par seconde, px : une ombre qui passe en un éclair n'a pas été vue petite. */
+const VOIR = 1, VUE = 90;
 /** De combien il a grandi. Rien ne se perd d'un coup : une ombre qui saute parce que la lanterne change de main, qui déborde ou qui passe à côté redescend doucement, et reprend où elle en était. */
 export class Grandir {
-  /** 0..1, ce dont son ombre est pleine */ vu = 0; /** la plus petite qu'on ait vue de lui ici */ bas = Infinity;
+  /** 0..1, ce dont son ombre est pleine */ vu = 0; /** la plus petite qu'on ait vue de lui ici, lampe par lampe : la petite de l'une et la grande de l'autre ne font pas un petit qui grandit */ private bas = new Map<string, number>(); private temps = 0;
   /** la taille où il sera assez grand */
-  get but() { const R = GRANDIT; return Math.max(Math.min(Math.max(this.bas * R.fois, R.moins), R.assez), this.bas * R.encore); }
-  update(m: Retour | null, dt: number): number {
-    const R = GRANDIT; if (m?.chez && m.h < this.bas) this.bas = m.h; const part = m && !m.ecart ? Math.max(0, (m.h - this.bas) / (this.but - this.bas)) : 0, veut = part >= R.juste ? 1 : part;
-    return this.vu = veut > this.vu ? Math.min(veut, this.vu + dt / R.monte) : Math.max(veut, this.vu - dt / R.descend);
+  private but(bas: number) { const R = GRANDIT; return Math.max(Math.min(Math.max(bas * R.fois, R.moins), R.assez), bas * R.encore); }
+  /** Ce que cette lampe-là montre : on retient sa plus petite ombre, et l'on rend le chemin fait depuis, 0..1. Une fois par image et par lampe. */
+  voir(m: Retour, dt: number): number {
+    const k = m.lampe ?? '', av = this.bas.get(k); if (m.chez && (av === undefined || m.h < av)) this.bas.set(k, av === undefined ? m.h : Math.max(m.h, av - VUE * dt));
+    const bas = this.bas.get(k); return m.ecart || bas === undefined ? 0 : Math.max(0, (m.h - bas) / (this.but(bas) - bas));
+  }
+  update(m: Retour | null, dt: number, part = m ? this.voir(m, dt) : 0): number {
+    const R = GRANDIT, veut = part >= R.juste ? 1 : part; this.temps = m && !m.ecart && this.vu > .02 ? this.temps + dt : Math.max(0, this.temps - dt);
+    const v = veut > this.vu ? Math.min(veut, this.vu + dt / R.monte) : Math.max(veut, this.vu - dt / R.descend); return this.vu = v >= 1 && this.temps < VOIR ? Math.min(v, .99) : v;
   }
 }
 
@@ -86,9 +93,9 @@ export class Presque {
   }
 
   /** Le petit qui revient : son ombre à chaque image, par un calcul qui ne tremble pas ; debout sur le plancher ou tenu à bout de bras, la lampe dans la main ou posée. */
-  retour(): Retour | null {
-    const o = this.w.objects.find(q => q.model === 'mannequin') ?? this.tenu(); let best: Retour | null = null; if (!o) return null; const note = (q: Retour) => (q.ecart ? (q.ecart === 'grande' ? 1 : 0) : 2);
-    for (const l of this.lampes()) { const p = ombreDuPetit(o, l, G.nord); if (!p || p.x < G.toile.x0 || p.x > G.toile.x1 || p.z > G.lambrequin.z || p.z + p.h < 20) continue; const q = jugerRetour(o, p); if (!best || note(q) > note(best) || note(q) === note(best) && q.h > best.h) best = q; }
+  retour(part: (q: Retour) => number = () => 0): (Retour & { part: number }) | null {
+    const o = this.w.objects.find(q => q.model === 'mannequin') ?? this.tenu(); let best: (Retour & { part: number }) | null = null; if (!o) return null; const note = (q: Retour) => (q.ecart ? (q.ecart === 'grande' ? 1 : 0) : 2);
+    for (const l of this.lampes()) { const p = ombreDuPetit(o, l, G.nord); if (!p || p.x < G.toile.x0 || p.x > G.toile.x1 || p.z > G.lambrequin.z || p.z + p.h < 20) continue; const j = { ...jugerRetour(o, p), lampe: l.id }, q = { ...j, part: part(j) }, d = best ? note(q) - note(best) || q.part - best.part || q.h - best.h : 1; if (d > 0) best = q; }
     return best;
   }
   /** Le petit qu'on tient, là où son ombre se fait. */

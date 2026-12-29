@@ -33,6 +33,10 @@ describe('l\'atelier', { timeout: 60_000 }, () => {
     const p = start(), { w, r } = p; r.walkTo(232, 200); for (let i = 0; i < 4; i++) { expect(r.use('main')).toBe(true); r.wait(2); expect(['cede', 'fait_semblant']).toContain(p.elle()!.anim); expect(w.player.frozen).toBe(false); }
     expect(w.flags.derniere).toBeUndefined(); p.prendre(); r.wait(5); expect(w.flags.derniere).toBe(1); p.lacher(); p.prendre(); r.wait(4); expect(p.elle()!.anim).toBe('tient');
   });
+  it('un appui bref : sa main ne se retire pas aussitôt, elle s\'avance encore vers nous, puis renonce', () => {
+    const p = start(), { w, r } = p, geste = () => p.elle()!.animTime; r.walkTo(270, 184); expect(r.use('main')).toBe(true); expect(r.until(() => w.player.anim === 'chevet', 3)).toBe(true); expect(r.until(() => w.player.anim !== 'chevet', 3)).toBe(true); const a = geste(); expect(a).toBeGreaterThan(.9);
+    r.wait(.3); expect(geste()).toBeCloseTo(a, 1); r.wait(1); expect(geste()).toBeGreaterThan(a + .3); expect(w.flags.derniere).toBeUndefined(); r.wait(1); expect(geste()).toBeGreaterThan(a + .3); r.wait(3.5); expect(p.elle()!.anim).toBe('fait_semblant'); expect(w.flags.derniere).toBeUndefined();
+  });
   it('la main tenue : le cerf-volant descend cran après cran, le souffle change ; lâchée trop tôt, tout remonte ; reprise en route, on repart de là', () => {
     const p = start(), { w, r } = p, z = () => w.objects.find(o => o.model === 'grand_cerfvolant')!.pos.z, haut = z(); p.prendre(); r.until(() => p.elle()!.anim === 'cede', 2); const vus = [z()], air = [p.boucles.get('souffle')!.rate!]; for (let i = 0; i < 3; i++) { r.wait(.9); vus.push(z()); air.push(p.boucles.get('souffle')!.rate!); }
     for (let i = 1; i < 4; i++) { expect(vus[i]!).toBeLessThan(vus[i - 1]! - 2); expect(air[i]!).toBeLessThan(air[i - 1]!); } expect(p.sons.filter(x => x === 'rope')).toHaveLength(3); expect(w.flags.derniere).toBeUndefined();
