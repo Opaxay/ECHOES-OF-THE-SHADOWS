@@ -32,7 +32,7 @@ Verbes : marcher, porter/poser/lever/voiler la lanterne, ramasser (sac de **4** 
 - **Cloche** : réveille l'écho du lieu (scène du passé jouée par les ombres) et s'entend de loin.
 - **Livre des souvenirs** : le héros y dessine seul des croquis de ce qu'il a vu. Aucun mot, aucune solution. À chaque nouveau dessin, un petit livre monte en bas à droite, avec la touche ; son signet dépasse tant que le dessin n'a pas été regardé. On l'ouvre aussi depuis la pause.
 - **Sac** : ce qui ne sert plus à rien le quitte tout seul et tombe en cendre. Aucun objet ramassable ne reste sans usage.
-- **Souvenirs** : on peut en sortir à tout moment. La cloche les rejoue depuis le début.
+- **Souvenirs** : on peut en sortir à tout moment, par la touche ou en s'en allant (pousser une seconde contre le bord de l'image). Le héros ne quitte jamais l'image pendant qu'il les regarde. La cloche les rejoue depuis le début.
 - **Veilleurs** : géants aveugles, une cloche de bronze à la place de la tête. Ils sentent la lumière (chaleur) et le bruit, pas les ombres. S'ils t'atteignent, ils éteignent ta lanterne, avec une violence d'exécution. Tu te relèves à l'entrée de la salle, et tout y est à refaire.
 - **Mourir** (pris, tombé, défait par le soleil) : la salle recommence de zéro à son entrée. Ce qu'on y a posé, ouvert, compris ou choisi est perdu ; ce qui vient d'avant reste acquis. On reprend la main quatre à cinq secondes après avoir été pris, sans revoir les scènes d'entrée ; pris, on se réveille couché, sa lampe à côté de soi. Le Veilleur du lavoir, lui, revient sur celui qu'il a pris : dix secondes en tout la première fois, cinq et demie ensuite, et jamais de noir vide. Quitter le jeu, lui, ne punit pas.
 

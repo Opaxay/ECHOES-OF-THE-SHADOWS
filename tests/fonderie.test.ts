@@ -209,6 +209,14 @@ describe('la fonderie', { timeout: 120_000 }, () => {
     const { w, r, qui } = start('start', { bag: [] }), l = qui('ecouteur'); r.wait(14); w.hero.teleport({ x: 540, y: 300 }); r.wait(.2); r.ring(); expect(r.until(() => l.state === 'ecoute' || l.state === 'cherche', 5)).toBe(true);
   });
 
+  it('frôlé, celui des moules se dresse d\'abord : on voit qui nous a entendus, et un pas de côté suffit encore', () => {
+    for (const fuit of [false, true]) {
+      const { w, r, qui, input } = start('start', { bag: [], flags: { vu_cape: 1 } }), l = qui('ecouteur'); r.wait(3); r.until(() => l.anim === 'listen' && l.state === 'ronde', 20); w.hero.teleport({ x: l.pos.x, y: l.pos.y - 34 }); let signe = 0;
+      for (let n = 0; n < 300 && l.anim !== 'avale'; n++) { const pres = Math.hypot(l.pos.x - w.player.pos.x, l.pos.y - w.player.pos.y); input.injectMove({ x: 0, y: signe ? (fuit ? -1 : 0) : pres > 20 ? 1 : 0 }); r.step(1); if (l.anim === 'alert' || l.state === 'ecoute') signe += 1 / 60; if (fuit && signe > .7) break; }
+      expect(signe).toBeGreaterThan(.6); expect(w.player.frozen).toBe(!fuit); if (!fuit) expect(l.anim).toBe('avale');
+    }
+  });
+
   it('le chariot avance et recule d\'un cran à la fois, et s\'arrête devant ce qu\'on a posé', () => {
     const { w, r, obj, avancer } = start('porte'), y = () => obj('chariot')!.pos.y; for (let i = 2; i >= 0; i--) { avancer(); expect(y()).toBe(G.chariot.crans[i]); } expect(r.use('chariot_s')).toBe(false); r.use('chariot_n'); r.wait(1.8); expect(y()).toBe(G.chariot.crans[1]); expect(w.player.frozen).toBe(false);
     expect(r.place('habit', 790, 234)).not.toBeNull(); r.stow(); r.use('chariot_n'); r.wait(1.8); expect(y()).toBe(G.chariot.crans[1]); expect(w.player.frozen).toBe(false); expect(r.pick('habit')).toBe(true);
