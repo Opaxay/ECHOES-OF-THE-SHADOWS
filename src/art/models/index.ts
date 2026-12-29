@@ -24,7 +24,7 @@ export const MODELS: Record<ItemId | PropId, VoxelModel> = {
   ...manteauQuiTombe(), ...potQuiRoule(pot),
   cloche_petite: cloches.cloche_petite(), habit: cloches.habit(), chale: cloches.chale(), chariot: cloches.chariot(),
   ratelier: lampes.ratelier(), grille: lampes.grille(), grille_trou: lampes.grille_trou(), grille_tordue: lampes.grille_tordue(),
-  mannequin: theatre.mannequin(), cerceau: theatre.cerceau(), cape_theatre: theatre.cape_theatre(), perche: theatre.perche(),
+  mannequin: theatre.mannequin(), mannequin_assis: theatre.mannequin_assis(), cerceau: theatre.cerceau(), cape_theatre: theatre.cape_theatre(), perche: theatre.perche(),
   chapeau_plume: costume.chapeau_plume(), porte_habit: portant.porte_habit(0), porte_habit_tete_nue: portant.porte_habit(1), porte_habit_nu: portant.porte_habit(2), habits_tombes: costume.habits_tombes(), souliers: costume.souliers(),
   lampe_rampe: theatre.rampe(0, false), lampe_rampe_mi: theatre.rampe(1, false), lampe_rampe_haut: theatre.rampe(2, false),
   geant_bois: dessous.geant_bois(), ailes_bois: dessous.ailes_bois(), maison_poupee: dessous.maison_poupee(), maison_sans_enfant: dessous.maison_sans_enfant(), maison_ombre: dessous.maison_ombre(), maison_murs: dessous.maison_murs(),

@@ -5,7 +5,7 @@ import { MODELS } from '../src/art/models/index';
 import { PAIRE, portantSeul } from '../src/art/models/portant';
 import { voxelFrame } from '../src/art/voxsprite';
 import type { Frame, VoxelModel } from '../src/core/types';
-import { ombreDebout, type Tenue } from '../src/levels/dessous.dessins';
+import { ombreDebout } from '../src/levels/dessous.dessins';
 import { dos, GENS, type Bras } from '../src/levels/salle.dos';
 import { SOULIERS } from '../src/levels/salle.dessins';
 
@@ -33,14 +33,11 @@ describe('le portant', () => {
 
 /** Relevé sur l'ancien calcul, plus lent (29/12). Changer un dessin change ces lignes ; un calcul plus rapide, jamais. */
 const ATTENDU = {
-  nous: ['fcb42f471346', '405f4b28e0db', 'be74a2b98c63', 'fea3683328bb', '9c7346ce51b4', 'cf561a2a918b'],
+  nous: ['fcb42f471346', '405f4b28e0db'],
   gens: ['5d9d1992e921', 'aaed5ad21d83', 'b6ba1e13d1e0', 'e8d2395947e0', 'd61d4f9f730b', 'b8f802673742', 'f61fdbf1d57a', '963e3c1cc307', 'f1f1a4cdb9cd', '14cddcf86ddf', 'a841f68856af', 'e62ebea60c7c'],
 };
 describe('ce qui se peint pendant qu\'on joue', () => {
   const image = (f: Frame) => sha(f.surface.albedo.data, f.surface.geo.data, f.surface.mat.data, [f.ax, f.ay, f.surface.albedo.w].join());
-  it('notre ombre au mur, debout, à genoux, le petit dans les bras', () => {
-    const p = (u: number, v: number, serre: number, jambes: number) => ({ u, v, serre, jambes }), t = (genou = 0, bras = 0, recul = 0, petit: Tenue['petit'] = null): Tenue => ({ genou, bras, recul, petit });
-    expect([[2.9, 0, 0, 0, t()], [6.4, 12, 4, 0, t()], [2.5, 0, 3, 3, t(.5, .2)], [2.5, 0, 1, 3, t(1, 1, 0, p(-22, 12, 0, 0))], [2.5, 0, 2, 3, t(1, 1, 2.2, p(-8.8, 8.4, 1, 1.4))], [2.7, 0, 5, 3, t(1, 1, -.4, p(-9.6, 9.1, .8, -.6))]].map(a => image(ombreDebout(...a as Parameters<typeof ombreDebout>)))).toEqual(ATTENDU.nous);
-  });
+  it('notre ombre au mur', () => { expect([ombreDebout(2.9), ombreDebout(6.4, 12, 4)].map(image)).toEqual(ATTENDU.nous); });
   it('les gens vus de dos', () => { expect(GENS.map((g, n) => image(dos(g, [2.6, 4.5, 8, 17.9][n % 4]!, n % 3 - 1, 4.6, n, n % 5 === 0, (n % 3 === 1 ? n % 5 : 0) as Bras)))).toEqual(ATTENDU.gens); });
 });

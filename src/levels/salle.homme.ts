@@ -16,8 +16,8 @@ const SANS_FIN = 1e9;
 const COTE = 26;
 /** le mince fil clair au bord de l'encre : sans lui, le noir se perd là où la toile est sombre */
 const FIL = .35;
-/** Plus près de la lampe : de combien leurs ombres grandissent, et de combien leurs pieds passent sous le bord de la toile, px. */
-const PRES = { grand: .4, pieds: 11, pas: 14 } as const;
+/** Plus près de la lampe : de combien leurs ombres grandissent, et de combien leurs pieds passent sous le bord de la toile, px. Jamais jusqu'au portant : il n'a pas à s'effacer devant eux. */
+const PRES = { grand: .3, pieds: 9, pas: 3 } as const;
 
 export class Homme {
   readonly p: Puppet; petit: Puppet | null = null; /** 0 : ils s'effacent devant un souvenir */ presence = 1; /** ce qu'on voit de lui : 1, puis 0 quand il est parti */ la = 1;

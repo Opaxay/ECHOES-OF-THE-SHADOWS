@@ -52,15 +52,10 @@ function echelle(d: Deco) {
   const { x, l } = G.echelle, a = x - l / 2 - 3, b = x + l / 2 + 3;
   for (const u of [a, b - 3]) d.box(u, u + 3, N + 3, N + 6, 0, 158, M.pin, { t: .56, vert: true }); for (let z = 9; z < 156; z += 11) d.box(a + 3, b - 3, N + 4, N + 6, z, z + 3, M.pin, { t: .62 });
 }
-/** Le tambour : une grande roue de bois, sa corde, et les fils qui montent faire bouger le monde du dessus. */
+/** Le tambour, sans sa roue : elle tourne, c'est une image à part (dessous.roue.ts). Ses montants, ses cordes, et les fils qui montent faire bouger le monde du dessus. */
 function tambour(d: Deco) {
   const { x0, x1, y1, z, r } = G.tambour, cx = (x0 + x1) >> 1; d.under(x0, x1, N + 2, y1, .4, 6);
   for (const x of [x0, x1 - 7]) d.box(x, x + 7, N + 2, y1 - 6, 0, z + 8, M.chene, { t: .44, vert: true }); d.box(x0 - 2, x1 + 2, y1 - 8, y1, 0, 6, M.chene, { t: .46 });
-  d.face(y1 - 4, cx - r - 2, cx + r + 3, z - r - 2, z + r + 2, M.chene, (x, q) => {
-    const u = x - cx, v = q - z, h = Math.hypot(u, v), a = Math.atan2(v, u) + .2; if (h > r + .6) return null; const jour = (v - u * .5) / r;
-    if (h < 4.4) return { m: M.fer, t: h < 1.8 ? .1 : .5 + jour * .3 }; if (h > r - 4) return { t: h > r - .7 || h < r - 3.2 ? .22 : .5 + jour * .22 + grain(a * 14, h, 4) * .5 };
-    if (h > r - 8 && h <= r - 4) return { m: M.corde, t: .46 + ((a * 26 | 0) & 1 ? .2 : -.08) }; const s = ((a / (Math.PI / 4)) % 1 + 1) % 1, e = Math.min(s, 1 - s) * h * Math.PI / 4; return e < 1.8 ? { t: .54 + (v > 0 ? .1 : 0) } : null;
-  });
   for (const [x, t] of [[cx - r + 5, .5], [cx + r - 6, .6]] as const) corde(d, x, y1 - 5, z + 6, 140, { t, gros: true }); for (const [x, q, l] of [[101, 96, 26], [131, 90, 32]] as const) glene(d, x, N + 3, q, l, x);
 }
 /** Planches de pin chaulées : c'est l'écran du géant. Elles continuent derrière la fosse, avec les deux glissières. */

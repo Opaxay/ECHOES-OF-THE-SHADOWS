@@ -20,6 +20,8 @@ export function affiche(d: Deco) {
     const x = u - CX, a = Math.abs(x), z = v - SOL;
     // la cloche, ses paupières baissées, son sourire
     if (z > 33 && z < 46) { const q = z - 34, l = q < 2 ? 7.6 : q < 9 ? 6.2 - (q - 2) * .12 : 3.2; if (a < l) { if (z === 39 && (a > 1.4 && a < 4.4)) return { m: M.suie, t: .2 }; if (z === 36 && a < 1.8) return { m: M.velours, t: .5 }; return { m: M.or, t: q < 2 ? .9 : .72 - x * .02 }; } }
+    // son cercle d'or, derrière la tête : c'est à lui qu'on reconnaît un ange
+    { const q = Math.hypot(x, z - 40); if (z > 32 && Math.abs(q - 9.8) < .9) return { m: M.or, t: 1 }; if (z > 32 && q > 11.6 && q < 13.4 && Math.abs(((Math.atan2(x, z - 40) * 12 / (2 * Math.PI) + 12.5) % 1) - .5) < .16) return { m: M.or, t: .8 }; }
     // la robe, la lampe sur le coeur
     if (z >= 0 && z <= 33) { if (Math.hypot(x, z - 22) < 2.3) return { m: M.or, t: 1 }; const l = z > 28 ? 6.8 - (z - 28) * .5 : 5.4 + (28 - z) * .11; if (a < l) return { m: M.lin, t: .66 - (Math.abs(x) % 3 < 1 ? .16 : 0) - (a > l - 1.2 ? .2 : 0) }; }
     // trois enfants sur l'aile, le premier bras en l'air ; celui du milieu a un chapeau trop grand et sa plume
@@ -27,7 +29,7 @@ export function affiche(d: Deco) {
     // l'aile posée : cinq rangs de plumes
     if (u >= 25 && u < 51) { const p = pente(u), q = p - v, ep = 11 - (u - 25) * .26 - ((u % 4) === 0 ? 1.6 : 0); if (q >= -.5 && q < ep) return { m: q < 1.4 ? M.or : M.lin, t: q < 1.4 ? .85 : .72 - ((u + (q | 0)) % 4 === 0 ? .26 : 0) }; }
     // l'aile levée
-    if (u < CX - 3) { const k = (CX - 3 - u) / 14, haut = SOL + 30 + 16 * Math.sin(Math.min(1, k * 1.15) * 1.57), bas = SOL + 25 + k * 5 - (u % 4 === 0 ? 0 : 2.4); if (k < 1.02 && v < haut && v > bas) return { m: v > haut - 1.6 ? M.or : M.lin, t: v > haut - 1.6 ? .85 : .72 - (u % 4 === 0 ? .28 : 0) }; }
+    if (u < CX - 3) { const k = (CX - 3 - u) / 14, haut = SOL + 30 + 27 * Math.sin(Math.min(1, k * 1.25) * 1.5) - Math.max(0, k - .8) * 26, bas = SOL + 22 + k * 13 - (u % 3 === 0 ? 0 : 2.6), rang2 = haut - 9 - (u % 3 === 0 ? 1.6 : 0); if (k < 1.02 && v < haut && v > bas) return { m: v > haut - 1.6 ? M.or : M.lin, t: v > haut - 1.6 ? .9 : Math.abs(v - rang2) < .8 ? .42 : .78 - (u % 3 === 0 ? .3 : 0) }; }
     // deux bords, et rien entre eux
     if (v < SOL) return u > CX + 8 && u < 47 ? { m: M.suie, t: .06 } : { m: M.sapin, t: v === SOL - 1 ? .72 : .4 + (noise(u, v, 3) - .5) * .2 };
     const e = noise(u * 3.1, v * 2.7, 77); return e > .955 ? { m: M.or, t: .9 } : { m: NUIT, t: .4 + (1 - v / H) * .3 + (noise(u * .4, v * .4, 5) - .5) * .1 };
@@ -38,20 +40,28 @@ export function affiche(d: Deco) {
   for (const [x, z] of [[x0 + 2, z1 - 2], [x1 - 3, z1 - 2], [x0 + 2, z0 + 3]] as const) d.put(x, y + 1 - z, M.fer, .9, 0, 0, z);
 }
 
-/** Le grand miroir. Il lui manque un éclat, en bas à droite ; on voit la planche. Trois plumes noires, glissées dans le cadre. */
+/**
+ * Le grand miroir. On l'a cassé d'un coup, en bas à droite : les fêlures partent toutes du même point, un long morceau pointu a sauté et il n'est plus là ; dessous, des miettes.
+ * De travers, tout en pointes, et noir au fond : droit et bordé de clair, on y voyait une petite maison. Trois plumes noires, glissées dans le cadre.
+ */
 export function miroir(d: Deco) {
   const { x0, x1, z0, z1 } = G.miroir, cx = (x0 + x1) / 2, y = N + 7, l = (x1 - x0) / 2, arc = (x: number) => z1 - 14 + 14 * Math.sqrt(Math.max(0, 1 - ((x - cx) / l) ** 2));
   d.under(x0, x1, N + 2, N + 12, .4, 5); d.box(x0 + 3, x1 - 3, N + 3, N + 12, 0, 7, M.chene, { t: .5 });
-  // l'éclat : un triangle long, et les fêlures qui en partent
-  const eclat = (x: number, z: number) => { const u = x - (x1 - 25), v = z - z0 - 12; return u > 0 && v > 0 && v < 34 - Math.abs(u - 8) * 2.6 && u + v * .1 < 15; };
+  // l'éclat manquant : quatre coins, aucun côté droit. Et les fêlures : du point d'impact, `PX, PZ`, en lignes brisées, vers les bords
+  const PX = x1 - 21, PZ = z0 + 35, COINS = [[PX - 3, PZ + 7], [PX + 6, PZ - 6], [PX + 12, PZ - 25], [PX - 5, PZ - 9]] as const;
+  const eclat = (x: number, z: number) => COINS.every(([ax, az], i) => { const [bx, bz] = COINS[(i + 1) % 4]!; return (bx - ax) * (z - az) - (bz - az) * (x - ax) <= 0; });
+  const FELURES = [[[-3, 7], [-8, 22], [-5, 38], [-12, 58]], [[-5, -9], [-14, -13], [-18, -22], [-27, -25]], [[6, -6], [10, 3], [16, 6]], [[-3, 7], [-13, 9], [-26, 18]], [[2, 1], [8, 18], [7, 27], [15, 39]]] as const;
+  const loin = (x: number, z: number) => Math.min(...FELURES.flatMap(l => l.slice(1).map(([bx, bz], i) => { const [ax, az] = l[i]!, u = bx - ax, v = bz - az, k = Math.max(0, Math.min(1, ((x - PX - ax) * u + (z - PZ - az) * v) / (u * u + v * v))); return Math.hypot(x - PX - ax - u * k, z - PZ - az - v * k); })));
   d.face(y, x0, x1, z0 - 1, z1 + 1, M.or, (x, z) => {
     const h = arc(x + .5), b = Math.min(x - x0, x1 - 1 - x, z - z0, (h - z) * .9); if (z > h) return null;
     if (b < 6) return { t: .46 + (b > 1 && b < 4 ? .2 : 0) + (b === 5 ? -.3 : 0) + ((x * 3 + z * 2) % 7 < 2 && b > 1 && b < 5 ? .16 : 0) - (noise(x * .3, z * .3, 8) > .72 ? .2 : 0), nz: z > h - 4 ? .5 : 0 };
-    if (eclat(x, z)) return { m: M.chene, t: .32 + grain(z, x, 8) }; if (eclat(x - 1, z) || eclat(x + 1, z) || eclat(x, z - 1) || eclat(x, z + 1)) return { m: VERRE, t: .98 };
+    if (eclat(x, z)) return { m: M.suie, t: .1 + (x % 5 === 0 ? .1 : 0) }; if (eclat(x + 1, z) || eclat(x, z + 1)) return { m: VERRE, t: .98 }; if (eclat(x - 1, z) || eclat(x, z - 1)) return { m: VERRE, t: .62 };
     // ce qu'il montre : la cave en face, vide ; le bout du plancher, un poteau
-    const fel = Math.abs((x - x1 + 26) * .9 + (z - z0 - 42)) < .6 && x < x1 - 24 && x > x0 + 16 || Math.abs((x - x1 + 14) - (z - z0 - 44) * .4) < .5 && z > z0 + 44 && z < z0 + 78; if (fel) return { m: VERRE, t: .9 };
+    const fel = loin(x, z); if (fel < .5) return { m: VERRE, t: .92 };
     const refl = ((x - x0) + (z - z0) * .55) % 46, tache = fbm(x * .13, z * .1, 15) > .66; return { m: VERRE, t: .3 + (z < z0 + 26 ? .14 : 0) + (z === z0 + 26 ? .1 : 0) + (x > x0 + 13 && x < x0 + 18 ? -.12 : 0) + (refl > 30 && refl < 35 || refl > 37 && refl < 38.5 ? .16 : 0) - (tache ? .12 : 0) };
   });
+  // ce qui est tombé : quelques miettes sur le socle et au pied
+  for (const [u, v, k] of [[-9, 0, 1], [-4, 1, .8], [-1, 0, 1], [4, 1, .7], [8, 0, .9], [-6, 5, .9], [2, 6, 1], [11, 5, .7], [-14, 6, .8]] as const) d.tint(PX + u, N + 13 + v, hex('b8dcd8'), k);
   // les plumes
   for (const [x, z, p, h] of [[x0 + 5, z1 - 19, -.5, 17], [x0 + 9, z1 - 16, -.22, 19], [x0 + 13, z1 - 13, .06, 15]] as const) for (let i = 0; i < h; i++) { const w = i < 3 ? 0 : i < h - 3 ? 1 + (i % 5 === 0 ? -1 : 0) : 0, X = Math.round(x + p * i); for (let u = -w; u <= w; u++) d.put(X + u, y + 2 - z - i, PLUME, u === 0 ? .95 : u < 0 ? .2 : .5, 0, 0, z + i); }
 }

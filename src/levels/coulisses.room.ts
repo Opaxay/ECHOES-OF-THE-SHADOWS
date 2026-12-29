@@ -20,11 +20,11 @@ export const COULISSES_GEO = {
   cadre: 122,
   velours: { x0: 0, x1: 46 },
   lattes: { x0: 92, x1: 352, h: 146 },
-  croix: { petite: PETITE, grande: { x: PETITE.x - 48, y: N + 40 } as Vec2 }, lampe: { x: PETITE.x - 14, y: PETITE.y + 44 } as Vec2,
-  /** au mur, la marque pâle de deux chapeaux : le grand au clou d'un homme, le petit à hauteur d'enfant */
-  chapeaux: { grand: { x: PETITE.x - 56, z: 72 }, petit: { x: PETITE.x - 22, z: 38 } },
-  /** le signe creusé dans le mur, au-dessus d'eux */
-  signe: { x: PETITE.x - 8, z: 100 },
+  croix: { petite: PETITE, grande: { x: PETITE.x - 48, y: N + 44 } as Vec2 }, lampe: { x: PETITE.x - 14, y: PETITE.y + 44 } as Vec2,
+  /** au mur, à la craie, deux chapeaux, le même : `e`, sa taille ; `k`, ce qu'une ombre a grandi quand il lui va. Une flamme basse là où est la lampe, et chaque croix a le sien (src/levels/coulisses.craie.ts) */
+  chapeaux: { grand: { x: PETITE.x - 91, z: 100, e: 1.04, k: 2.27 }, petit: { x: PETITE.x + 10, z: 77, e: .78, k: 1.69 } },
+  /** le signe creusé dans le mur, entre les deux */
+  signe: { x: PETITE.x - 36, z: 100 },
   /** châssis rangés debout, vus de dos ; la malle aux étoffes ; le tableau où chaque chose avait sa place */
   chassis: { x0: 366, x1: 468, y1: N + 24, h: 132 },
   malle: { x0: 488, x1: 548, y1: N + 20, h: 26 },

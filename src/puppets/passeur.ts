@@ -86,6 +86,10 @@ const TERRE: PuppetPose = { by: 3.2, bx: -6, bust: -19, dos: 13, cou: 12, tete: 
 const UN_PAS = (n: 1 | 2, a: number, b: number, x: number, y: number): Cle[] => { const X = `f${n}x`, Y = `f${n}y`; return [[a, { [X]: x, [Y]: 0 }], [(a + b) / 2, { [Y]: 1.8 }], [b, { [X]: y, [Y]: 0 }]]; };
 /** Assis au bord d'un lit, le bol dans une main. */
 const LIT: PuppetPose = { by: 7.2, bx: 0, bust: 5, dos: 15, cou: 12, tete: 22, f1x: 8.4, f2x: 6.2, pan: 1, tient: 0, sol: 1, lx: -11 };
+/** Un genou à terre, les bras grands ouverts : le petit n'a plus qu'à courir. */
+const OUVERT: PuppetPose = { ...GENOU, bust: -3, dos: 4, cou: 4, tete: 2, c1: 0, c2: 0, m1x: 12.4, m1y: 3.6, a1: -24, o1: 1, k1: 1, m2x: -10.4, m2y: 3.4, a2: 24, o2: 1, k2: -0.7 };
+/** Assis à table, le dos au dossier, les avant-bras sur le bois. */
+const ATTABLE: PuppetPose = { ...LIT, pan: 0, by: 8.4, bx: -1.4, bust: 5, dos: 11, cou: 9, tete: 14, f1x: 9, f2x: 7, c1: 1, t1x: 10.6, t1y: 18.8, a1: 96, o1: 0.3, c2: 1, t2x: 8.6, t2y: 18.6, a2: 92, o2: 0.2 };
 const BOL: PuppetPose = { ...LIT, bol: 1, cuil: 1, c2: 1, t2x: 10.2, t2y: 12.6, a2: 80, o2: 0.4, c1: 1, t1x: 9.4, t1y: 17.6, a1: 142, o1: 0 };
 /** La cuillère en l'air. Rien ne bouge : ni la main, ni la tête. */
 const ARRET: PuppetPose = { ...BOL, bust: 4, dos: 14, tete: 16, t1x: 11.8, t1y: 18, a1: 96, vif: 0 };
@@ -261,6 +265,17 @@ const anims: Record<string, Anim> = {
     [0, { tient: 0, sol: 1, lx: -13, tete: 8 }], [0.16, { by: 12.8, bust: 8, m1x: 11, m1y: -5, m2x: 11.6, m2y: -1, o1: 0.5, o2: 0.5, a1: 20, a2: 10, f1x: 3, f2x: -3.6 }], [0.44, { by: 12.4, bust: 6, m1x: 12, ldos: 0 }], [0.56, { bust: -12, bx: -2.4, by: 12.2, dos: 4, ldos: 1, tete: 10, o1: 0.2, o2: 0.2, f1x: 3 }, 'choc'], [0.6, { f2x: -3.6, f2y: 0.6 }], [0.76, { f2x: -8, f2y: 0 }, 'choc'], [0.95, { f1x: 3, f1y: 0 }], [1.2, { bust: -10, bx: -3 }], [1.3, { f1x: 1, f1y: 1 }], [1.45, { f1x: -0.6, f1y: 0 }],
     [2, { bust: -4, dos: 12, tete: 26, by: 13.4, bx: -3.4, ldos: 1 }], [3, { bust: -2, tete: 28 }], [4.4, { bust: -6 }], [6, { bust: -4, tete: 26, dos: 12, ldos: 1, by: 13.4, bx: -3.4 }],
   ], { reprise: 2, fondu: 0.2, evts: [{ t: 0.55, nom: 'serre' }] }),
+  // La même chose à genoux, pour un petit qui court : la lanterne derrière lui, puis les deux bras d'un coup.
+  bras_ouverts: cles(6, false, [
+    [0, {}], [0.14, { by: 14.2, bust: 3 }], [0.2, { f2x: -2.2, f2y: 0 }], [0.34, { f2x: -6, f2y: 1.2 }], [0.46, { f2x: -9.6, f2y: 0, f2a: -40, sol: 0, tient: 1 }], [0.52, { sol: 1, tient: 0, lx: -9 }], [0.62, { by: 8, bust: 10, tete: 8, f1x: 6.4, m1x: 5, m1y: -8, m2x: 1, m2y: -10 }, 'choc'], [0.95, OUVERT], [2, { m1y: 5 }], [3, OUVERT], [4.4, { m1y: 5 }], [6, OUVERT],
+  ], { reprise: 0.95, fondu: 0.2, evts: [{ t: 0.6, nom: 'genou' }] }),
+  recoit_genou: cles(6, false, [
+    [0, OUVERT], [0.4, { m1x: 13 }], [0.54, { bust: -9, bx: -3, tete: 8, ldos: 1, m1x: 9, m1y: -4, m2x: 9, m2y: -2, o1: 0.2, o2: 0.2, k2: 1 }, 'choc'], [1, { bust: -2, bx: -1.6, dos: 12, tete: 24, ldos: 1 }], [2, { bust: 1, tete: 28 }], [4, { bust: -3 }], [6, { bust: 1, tete: 26, dos: 12, bx: -1.6, ldos: 1 }],
+  ], { reprise: 2, fondu: 0.15, evts: [{ t: 0.54, nom: 'serre' }] }),
+  // La chaise était vide. Il s'y assoit comme on rentre chez soi : d'un coup, puis les deux bras sur la table.
+  s_attable: cles(6, false, [
+    [0, { m1y: -12.8 }], [0.2, { bust: 12, by: 13.4, tete: 14 }], ...UN_PAS(1, 0.08, 0.32, 1.6, 9), ...UN_PAS(2, 0.3, 0.54, -2.2, 7), [0.5, { by: 12, bust: 20, dos: 13, pan: 0.4, sol: 0, tient: 1 }], [0.78, { by: 8, bx: -1.4, bust: 14, pan: 0 }, 'choc'], [0.84, { sol: 1, tient: 0, lx: -11 }], [1.2, ATTABLE], [2.6, { tete: 20 }], [4, { tete: 10 }], [6, ATTABLE],
+  ], { reprise: 1.2, evts: [{ t: 0.76, nom: 'assis' }] }),
   // Il se penche avec lui, jusqu'au sol ; ses bras s'ouvrent les derniers.
   repose_saut: cles(1.9, false, [
     [0, { tient: 0, sol: 1, lx: -13, bust: -4, dos: 12, tete: 26, by: 13.4, bx: -3.4, f1x: -0.6, f2x: -8, ldos: 1 }], [0.25, { bust: -7, bx: -3.6 }], [0.95, { by: 11.4, bx: -2.6, bust: 20, dos: 16, tete: 24, ldos: 1 }, 'choc'], [1.15, { ldos: 1, by: 11.6 }], [1.3, { f2x: -8, f2y: 0 }], [1.5, { f2y: 1, ldos: 0, m1x: 8, m1y: -6, m2x: 9, m2y: -5, o1: 0.4, o2: 0.4 }], [1.7, { f2x: -2.2, f2y: 0 }], [1.9, { by: 14, bx: 0, bust: 5, dos: 9, tete: 20, f1x: 1.6, m1x: 4.4, m1y: -12.4, m2x: 1.6, m2y: -13, sol: 1 }],

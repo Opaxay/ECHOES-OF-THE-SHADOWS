@@ -62,6 +62,8 @@ export class Vague {
     for (const l of LAMPES_BANC) { if (l.travee !== t) continue; if (l.x !== nx) { this.note(l.x, GAMME[i]!, 1.1); this.eclat(l.x - 1, N + 8, G.banquette.h + 9, 3, 0, K.vie + (G.parTravee - i) * K.pres); this.eclaire(l.x, .55); this.w.ping({ x: l.x, y: N + 13, z: 30 }, .16); } i++; yield K.pres; }
     this.court = false;
   }
+  /** Une seule : on l'a touchée, ou elle appelle. */
+  une(x: number, k = 1) { const l = LAMPES_BANC.findIndex(q => q.x === x), n = l < 0 ? SEULE : GAMME[l % G.parTravee]!; this.note(x, n, k); this.eclat(x - 1, N + 8, G.banquette.h + 9, 3); this.eclaire(x, .5 * k); this.w.ping({ x, y: N + 13, z: 30 }, .16); }
   private eclaire(x: number, k: number) { this.lueur.pos.x = x; this.lueur.intensity = Math.max(this.lueur.intensity, .9 * k); }
   update(dt: number) {
     this.lueur.intensity *= Math.exp(-dt * 4.5); if (this.lueur.intensity < .01) this.lueur.intensity = 0; if (!this.vifs.length) return;

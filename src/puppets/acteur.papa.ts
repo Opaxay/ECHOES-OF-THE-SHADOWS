@@ -54,6 +54,8 @@ export function encreDeFenetre(t: number): readonly (readonly [P, P])[] {
 
 export function papa(cles: Cles, POSE: PuppetPose): Record<string, Anim> {
   const DEBOUT: PuppetPose = { ...POSE, joue: 1, plante: 1, ap: 1, c1: 0, a1: 0, o1: 0, c2: 1, t2x: 11.6, t2y: 29, a2: 60, o2: 0, k2: 1, ch: 0, plat: 0, doigt: 0, tm: 0, pench: 0, tf: 1, cap: 1, kt: 0, cal: 0, kx: 13.6, ky: 0 };
+  /** debout, le petit dans ses bras */
+  const PORTE: PuppetPose = { ...DEBOUT, kt: 1, c2: 0, k2: 1, o1: 0, o2: 0, ldos: 1, ldos2: 1, bust: -8, dos: 6, cou: 10, tete: 11, bx: -1.8, pench: -13 };
   /** la canne passe derrière lui : devant, la main qui parle est toute seule. Puis elle revient */
   const DERRIERE: PuppetPose = { kx: -17, ky: 0, t2x: -13.4, t2y: 28.8, k2: -1, c2: 1 };
   const derriere = (t: number): Cle[] => [[t, { kx: 13.6, ky: 0, t2x: 11.6, t2y: 29, k2: 1 }], [t + 0.24, { kx: 0, ky: 5, t2x: 1, t2y: 33.6, k2: 0 }], [t + 0.48, { ...DERRIERE }]];
@@ -115,6 +117,27 @@ export function papa(cles: Cles, POSE: PuppetPose): Record<string, Anim> {
       [3.9, { tete: 27, cou: 14, bust: 12, dos: 6, t1y: 30 }], [4.45, { t1y: 32.4 }], [4.62, { t1y: 30 }, 'choc'], [4.85, { t1y: 32.4 }], [5.02, { t1y: 30 }, 'choc'], [6, { tete: 25 }], [7, { ...DEBOUT, ...DERRIERE, c1: 1, plat: 1, t1x: 19.6, t1y: 30, a1: 88, k1: 0.9, bust: 11, dos: 6, bx: 0, by: 25.6, cou: 14, tete: 26 }],
     ], { reprise: 2.3, fondu: 0.35, evts: [{ t: 1.32, nom: 'tapote' }, { t: 1.72, nom: 'tapote' }] }),
 
+    // « Vous n'auriez pas vu un petit ? Haut comme ça ? » Un grand pas, la main à plat, très loin, tout en bas ; ses yeux descendent le long du bras, et il n'y a personne dessous. Puis la visière, d'un côté, de l'autre. Et la main revient. (la main : 1,2 s ; un côté : 3,9 s ; l'autre : 5,5 s ; la main encore : 7,6 s)
+    demande: cles(9.6, false, [
+      [0, DEBOUT], ...derriere(0.1), [0.3, { by: 27.6, bust: -7, m1x: 3, m1y: -6, o1: 0.4 }], [0.34, { f1x: 6.6, f1y: 0 }], [0.54, { f1y: 2.4 }], [0.76, { f1x: 13, f1y: 0 }], [0.72, { c1: 0, t1x: 22, t1y: 44, a1: 88 }], [0.76, { plat: 1, by: 26.4, bust: 4 }],
+      [1.2, { c1: 1, t1x: 25.6, t1y: 26, bust: 22, dos: 9, bx: 3.6, by: 24, cou: 15, tete: 27, k1: 0.9 }], [1.5, { t1y: 30 }], [1.7, { t1y: 26 }, 'choc'], [1.95, { t1y: 30 }], [2.15, { t1y: 26, tete: 31 }, 'choc'], [2.3, { t1x: 25.6, tete: 30, ep: 0 }], [3.2, { t1x: 25.6, t1y: 26, c1: 1, tete: 30, cou: 15, bust: 22, dos: 9, bx: 3.6, by: 24, f1x: 13, f1y: 0 }],
+      // et lui, où est-il ?
+      [3.4, { f1y: 1.6 }], [3.6, { f1x: 6.6, f1y: 0, by: 26.4, bx: 0 }], [3.5, { c1: 0, m1x: 12, m1y: 0, tm: 0, tete: 0 }], [3.9, { tm: 1, tmx: 9.6, tmy: 1.2, tma: 86, bust: 5, dos: 5, cou: 13, tete: 2, by: 27.4 }], [4.3, { bust: 10, dos: 7, bx: 1.2, cou: 17 }], [4.96, { tm: 1 }], [5.06, { bust: 11, tete: -2, bx: 1.4, cap: 1, ky: 0, t2y: 28.8 }],
+      [5.24, { tm: 0, m1x: 4, m1y: -5, cap: 1 }], [5.46, { cap: -1, bust: 1, bx: 0 }], [5.36, { ky: 4, t2y: 32, by: 26 }], [5.5, { tm: 0 }], [5.7, { ky: 0, t2y: 28.8, by: 27.4 }], [5.84, { tm: 1 }], [5.9, { bust: 10, dos: 7, bx: 1.2, tete: 2 }], [6.7, { tm: 1, m1x: 4, m1y: -5 }], [6.8, { bust: 11, tete: -2, bx: 1.4, ky: 0, t2y: 28.8 }], [6.96, { tm: 0, cap: -1 }], [7.18, { cap: 1, bust: 2, bx: 0 }], [7.08, { ky: 4, t2y: 32, by: 26 }], [7.26, { c1: 0, m1x: 8, m1y: -2, f1x: 6.6, f1y: 0 }], [7.4, { ky: 0, t2y: 28.8, f1y: 2 }], [7.6, { f1x: 13, f1y: 0 }],
+      [7.9, { c1: 1, t1x: 25.6, t1y: 26, bust: 22, dos: 9, bx: 3.6, by: 24, cou: 15, tete: 27 }], [8.2, { t1y: 30 }], [8.4, { t1y: 26, tete: 31 }, 'choc'], [9.6, { ...DEBOUT, ...DERRIERE, c1: 1, plat: 1, t1x: 25.6, t1y: 26, a1: 88, k1: 0.9, bust: 22, dos: 9, bx: 3.6, by: 24, cou: 15, tete: 30, f1x: 13 }],
+    ], { reprise: 2.3, fondu: 0.35, evts: [{ t: 1.7, nom: 'tapote' }, { t: 2.15, nom: 'tapote' }, { t: 8.4, nom: 'tapote' }] }),
+
+    // « C'est vous. » Le chapeau, haut ; puis le chapeau sur le coeur, le menton qui descend, et il reste ainsi. (en l'air : 0,9 s ; le coeur : 1,8 à 3,2 s ; coiffé : 3,8 s)
+    merci: cles(4.4, false, [
+      [0, DEBOUT], ...derriere(0.05), [0.2, { by: 26, bust: -2, m1x: 1, m1y: -11 }], [0.5, { m1x: 8, m1y: 11.4, k1: 0.75, o1: 0.4, tete: -12, by: 27 }], [0.56, { ch: 0, cha: -9, o1: 0 }], [0.68, { ch: 1 }], [0.95, { m1x: 14.4, m1y: 13.4, k1: 0.4, cha: 22, by: 28, bust: -9, dos: -3, tete: -14 }], [1.35, { m1x: 14.8, m1y: 12.6, cha: 34, tete: -12 }],
+      [1.6, { m1x: 15, m1y: -2, cha: 60, bust: -2 }], [1.86, { m1x: 10, m1y: -11.4, k1: 1, cha: 84, bust: 5, dos: 4, tete: 8, cou: 9, by: 26.6 }], [2.2, { bust: 12, dos: 7, tete: 27, cou: 14, by: 26 }], [3, { bust: 12.6, tete: 28, m1x: 10, m1y: -11.4, cha: 84, dos: 7 }], [3.3, { m1x: 15, m1y: 0, k1: 0.75, cha: 40, bust: 0, dos: 1, tete: 0, cou: 7, by: 27 }],
+      [3.6, { m1x: 8, m1y: 12.4, cha: -8, tete: -8 }], [3.64, { ch: 1 }], [3.78, { ch: 0 }], [3.86, { m1x: 7, m1y: 15, bust: -6 }], ...devant(3.86), [4, { m1x: 3, m1y: -4 }], [4.4, DEBOUT],
+    ], { fondu: 0.35, evts: [{ t: 0.62, nom: 'chapeau' }, { t: 3.7, nom: 'chapeau' }] }),
+    // On a bousculé ses affaires : il penche avec elles, il rattrape son chapeau, il se redresse, vexé. (0,3 s ; droit : 1,3 s)
+    vacille: cles(2, false, [
+      [0, DEBOUT], [0.28, { bust: 16, dos: 6, bx: 2.6, by: 26, tete: 14, m1x: 9, m1y: 9, k1: 0.8, o1: 0.6 }], [0.5, { bust: -15, dos: -5, bx: -3.4, tete: -16, m1x: 7, m1y: 15, o1: 0 }], [0.78, { bust: 7, bx: 0.4, tete: 4, m1x: 7, m1y: 14.4 }], [1.02, { bust: -8, bx: -1.6, tete: -8, m1x: 7, m1y: 14.6 }], [1.4, { bust: -5, tete: -12, m1x: 6, m1y: 6 }], [2, DEBOUT],
+    ], { fondu: 0.2, evts: [{ t: 0.5, nom: 'cape' }] }),
+
     // La main en visière, il se hausse pour voir par-dessus le monde. Il cherche loin, plus loin. (0,8 s ; il cherche tant qu'on veut)
     visiere: cles(8, false, [
       [0, DEBOUT], ...derriere(0.05), [0.2, { by: 26, m1x: 2, m1y: -9 }], [0.5, { tm: 0, m1x: 9, m1y: 4 }], [0.62, { plat: 1 }], [0.8, { tm: 1, tmx: 9.6, tmy: 1.2, tma: 86, bust: 3, dos: 4, cou: 12, tete: 2, by: 27, bx: 0 }],
@@ -174,6 +197,10 @@ export function papa(cles: Cles, POSE: PuppetPose): Record<string, Anim> {
       [0, { ...DEBOUT, ...GENOU, ...PERCHE, t2x: 12, t2y: 28 }], [0.22, { by: 15.2, ep: -1.4, tete: 12 }, 'choc'], [0.5, { by: 16.6, ep: 0, tete: -2 }], [0.6, { t2x: 12, t2y: 28 }], ...monter(0.7), [1, { bust: 11, dos: 5 }], [1.5, { bust: 4, t2x: 11.8, t2y: 28.6, kx: 13.6, ky: 0 }], [1.72, { ky: 3, t2y: 31 }], [1.95, { ...LOIN }, 'choc'], [2.05, { bust: -5, dos: 1, tete: -6 }], [2.4, { bust: -2, by: 24 }], [2.7, { by: 24.8, bust: -4, bx: -1.4, tete: 2, ...PERCHE, ...LOIN }],
       [4.4, { bx: 0.2, by: 24.4, tete: -4 }], [6, { bx: -1.8, by: 25, tete: 8 }], [7.6, { bx: -0.4, tete: 0 }], [9, { ...DEBOUT, ...PERCHE, ...LOIN, by: 24.8, bust: -4, tete: 5 }],
     ], { reprise: 2.7, fondu: 0.4, evts: [{ t: 0.2, nom: 'perche' }] }),
+    // Avec lui là-haut, un signe de tête, bien bas, vers nous : merci. (0,45 à 1 s)
+    epaules_merci: cles(1.8, false, [
+      [0, { ...DEBOUT, ...PERCHE, ...LOIN, by: 24.8, bust: -4, tete: 5 }], [0.45, { bust: 10, dos: 7, tete: 24, by: 24 }], [1, { bust: 10.6, dos: 7, tete: 26, by: 24 }], [1.4, { bust: -7, dos: 0, tete: -3, by: 25 }], [1.8, { ...DEBOUT, ...PERCHE, ...LOIN, by: 24.8, bust: -4, tete: 5 }],
+    ], { fondu: 0.3 }),
     // Il le prend sous les bras, il le fait passer par-dessus le chapeau, et il descend avec lui jusqu'à ce que les petits souliers touchent. (à terre : 1,5 s)
     pose_a_terre: cles(3.2, false, [
       [0, { ...DEBOUT, ...PERCHE, ...LOIN, by: 24.8, ldos: 0, ldos2: 0, sx: 0, sy: 46, cal: 0, bust: -4, tete: 5 }], [0.2, { perche: 1, cal: 0, c2: 1 }], [0.34, { ldos: 1, cal: 1, by: 26.4 }], [0.42, { ldos2: 1 }], [0.44, { perche: 0, sx: 2, sy: 50 }], [0.7, { sx: 13, sy: 49, bust: -7, tete: 8, plu: 0.6 }], [0.8, { cou: 12, plu: 0 }],
@@ -185,6 +212,11 @@ export function papa(cles: Cles, POSE: PuppetPose): Record<string, Anim> {
       [0.95, { bust: -3, dos: 5, bx: -5.6, by: 16.6 }], [1.25, { cou: 10, tete: 4, pench: -12 }], [1.55, { bust: -2, dos: 6, bx: -5, tete: 11, pench: -13 }], [2, { ep: 0 }], [2.4, { ep: 1.6, bust: -4, tete: 8 }], [2.9, { ep: -0.4, bust: -1, dos: 7, tete: 13 }],
       ...monter(3), [3.5, { bust: 6, ep: 0 }], [4.4, { bust: -9, dos: 5, tete: 9 }], [4.8, { ldos: 1, ldos2: 1, bust: -8, dos: 6, cou: 10, tete: 11, by: 27, bx: -1.8, pench: -13, ep: 0 }], [6.2, { bx: -0.2, tete: 13, by: 26.7 }], [7.8, { bx: -2.6, tete: 8, by: 27, ep: 1 }], [9, { bx: -1, ep: 0, tete: 13 }], [10.4, { bx: -1.8, bust: -8, dos: 6, cou: 10, tete: 11, pench: -13, by: 27, ldos: 1, ldos2: 1, kt: 1, o1: 0, o2: 0 }],
     ], { reprise: 4.8, fondu: 0.2, evts: [{ t: 0.55, nom: 'serre' }] }),
+    // Lui sur un bras. De l'autre il ôte son chapeau, le lève par-dessus eux deux, et baisse la tête vers nous : merci. (en l'air : 0,95 s ; la tête baissée : 1,5 à 2,5 s ; coiffé : 3 s)
+    merci_bras: cles(3.4, false, [
+      [0, PORTE], [0.3, { ldos: 1, tete: -2, cou: 6 }], [0.46, { ldos: 0, m1x: 8, m1y: 8, k1: 0.75, o1: 0.3 }], [0.62, { m1x: 7.6, m1y: 11.6, ch: 0, cha: -9, o1: 0, pench: 0 }], [0.74, { ch: 1 }], [1, { m1x: 7, m1y: 17.6, k1: 0.4, cha: 6, bust: -11, dos: 0, tete: -10 }], [1.25, { tete: -10, cou: 6 }],
+      [1.55, { tete: 26, cou: 14, dos: 6, bust: -5 }], [2.45, { tete: 27, cou: 14, m1x: 7, m1y: 17.2, cha: 8 }], [2.7, { tete: -4, cou: 6, m1x: 7.6, m1y: 12, cha: -9 }], [2.74, { ch: 1 }], [2.88, { ch: 0 }], [2.98, { m1x: 7, m1y: 15 }], [3.05, { ldos: 0 }], [3.4, PORTE],
+    ], { fondu: 0.3, evts: [{ t: 0.68, nom: 'chapeau' }, { t: 2.8, nom: 'chapeau' }] }),
     // Il redescend avec lui ; ses bras s'ouvrent les derniers, et il reste à sa hauteur, un genou à terre. (à terre : 0,95 s)
     repose_saut: cles(3.4, false, [
       [0, { ...DEBOUT, kt: 1, c2: 0, k2: 1, o1: 0, o2: 0, ldos: 1, ldos2: 1, bust: -8, dos: 6, cou: 10, tete: 11, bx: -1.8, pench: -13 }], ...descendre(0.08), [0.95, { bust: 11, dos: 12, tete: 24, ldos: 1, ldos2: 1 }, 'choc'], [1.2, { ldos: 1 }], [1.3, { ldos2: 1, m1x: 12, m1y: -8, m2x: 9, m2y: -11 }], [1.55, { ldos: 0, o1: 0.4 }], [1.75, { ldos2: 0, bust: 6, dos: 6, pench: 0 }],

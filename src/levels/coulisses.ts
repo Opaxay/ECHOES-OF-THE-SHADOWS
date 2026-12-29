@@ -5,6 +5,7 @@
 import type { DrawSprite, ItemId, Light, PlacedObject, RGB, Rect, Vec2 } from '../core/types';
 import type { Lamp, Level, Script, World } from './api';
 import { Bloque } from './bloque';
+import { Craies } from './coulisses.craie';
 import { crochet, laRoue, leCrochet, leSac, poids, roue, sac, sacCreve, toile } from './coulisses.dessins';
 import { Machiniste, TREUILLE, enTours } from './coulisses.gens';
 import { echos } from './coulisses.echos';
@@ -26,29 +27,35 @@ const NIVEAU = { taille: 2.6, haut: 7, vu: 19.7 }, /** ce que fonce une marque d
 const UN = { toile: 9, crochet: 2, roue: .14, temps: .7 };
 /** Le cran où l'on trouve la lampe : le plus haut. Le treuil la veut au plus bas : c'est ici, où rien ne presse, qu'on apprend à la régler. */
 const TROUVEE: Lamp['notch'] = 2;
+/** le jour qui tombe du toit sur le petit */
+const JOUR_PETIT = LUMIERES.find(q => q.id === 'fente')!, FENTE = JOUR_PETIT.intensity;
 /** la nouvelle salle : une partie d'avant, arrêtée au milieu, reprend le lieu à son début */
 const VERSION = 2;
+/** ce que la nuit du souvenir laisse au mur et au plancher, quand la scène s'est éteinte */
+const NUIT = [[AMBIANCE.ambient, .8], [AMBIANCE.ambientGround, .8]] as const, /** l'air clair d'un souvenir, à retirer avec le reste (src/render/shaders/light.ts) */ CLAIR = [.112, .104, .086], /** le tour de l'image */ BORDS = { ordinaire: .35, noir: 1 };
 /** Rendu à sa place : à tant de px de sa craie, de face ou de dos. */
 const RENDU = 11;
 const lisse = (k: number) => k * k * (3 - 2 * k), borne = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
 export default function coulisses(): Level {
   const salle = { ...COULISSES, solids: [...COULISSES.solids] };
-  let w!: World, mach!: Machiniste, lampe!: Lamp, nuit!: DrawSprite, volant!: DrawSprite, lests: DrawSprite[] = [], crochets: DrawSprite[] = [], /** les deux charges d'alors, pleines ; ce qu'il en reste */ pleins: DrawSprite[] = [], creves: DrawSprite[] = [], signe!: Light, fente: Light | undefined;
-  let haut = 0, fuite = 0, present = 1, /** 1 → 0 : la roue qu'on force avance d'un cran et revient */ secousse = 0, grince = -9, t = 0, bloque!: Bloque, ouvert = false, foi = 0, parti = false, calme = 0, /** la toile et le jour qu'un souvenir demande, 0..1 */ jadis = 0, /** s : l'éclat du signe, quand le grelot tinte */ eclat = 0, tinte = 0, /** s avant que le machiniste ne se tourne encore vers le petit */ songe = 0, frole = false, /** les poids pendent juste, et il ne tourne pas : une fois, la vue va voir pourquoi */ rappele = 0, /** ce qu'un seul poids soulève, 0..1 */ gagne = 0, balance = 0, foule = 0, voile = 0, peur = 0;
+  let w!: World, mach!: Machiniste, craies!: Craies, lampe!: Lamp, nuit!: DrawSprite, volant!: DrawSprite, lests: DrawSprite[] = [], crochets: DrawSprite[] = [], /** les deux charges d'alors, pleines ; ce qu'il en reste */ pleins: DrawSprite[] = [], creves: DrawSprite[] = [], signe!: Light, fente: Light | undefined;
+  let haut = 0, fuite = 0, present = 1, /** 1 → 0 : la roue qu'on force avance d'un cran et revient */ secousse = 0, grince = -9, t = 0, bloque!: Bloque, ouvert = false, foi = 0, parti = false, calme = 0, /** la toile et le jour qu'un souvenir demande, 0..1 */ jadis = 0, /** 0..1 : la nuit où il finit, et d'où l'on revient */ noir = 0, etait = 0, /** s : l'éclat du signe, quand le grelot tinte */ eclat = 0, tinte = 0, /** s avant que le machiniste ne se tourne encore vers le petit */ songe = 0, frole = false, /** les poids pendent juste, et il ne tourne pas : une fois, la vue va voir pourquoi */ rappele = 0, /** ce qu'un seul poids soulève, 0..1 */ gagne = 0, balance = 0, foule = 0, voile = 0, peur = 0;
 
   const son = (id: Parameters<World['audio']['sfx']>[0], at: Vec2, gain = 1, rate = 1) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); };
   const drapeau = (id: string, v: number) => { w.flags['cl_' + id] = v; }, lu = (id: string) => w.flags['cl_' + id] ?? 0;
 
   // ───── ce qui se prend ─────
   const place = (id: ItemId | string) => PLACES.find(p => p.id === id);
-  /** Remet une chose à sa place. */
-  function rendre(id: ItemId) { const p = place(id)!; w.addObject(id, { x: p.x, y: p.y, z: 0 }, 0, 0); drapeau(id, 0); }
+  /** Remet une chose à sa place. `assis` : le petit attend, comme on l'a trouvé ; on le relève en le prenant. */
+  function rendre(id: ItemId, assis = false) { const p = place(id)!; w.addObject(assis ? 'mannequin_assis' : id, { x: p.x, y: p.y, z: 0 }, 0, 0, { pickable: true }); drapeau(id, 0); if (id === 'mannequin') drapeau('leve', assis ? 0 : 1); }
   const aSaPlace = (o: PlacedObject) => { const p = place(o.model); return !!p && Math.hypot(o.pos.x - p.x, o.pos.y - p.y) <= RENDU && o.pos.z < 2 && o.flip === 0 && Math.min(o.yaw % 8, 8 - o.yaw % 8) <= 1; };
+  /** Le petit posé sur la grande croix, à peu près : au milieu, pour que son ombre aille droit au grand chapeau. */
+  const surLaGrande = (o: PlacedObject) => Math.hypot(o.pos.x - G.croix.grande.x, o.pos.y - G.croix.grande.y) <= RENDU && o.pos.z < 2;
   function noter(o: PlacedObject) { drapeau(o.model, 2); drapeau(o.model + '_x', Math.round(o.pos.x)); drapeau(o.model + '_y', Math.round(o.pos.y)); drapeau(o.model + '_z', o.pos.z); drapeau(o.model + '_r', o.yaw + 16 * o.flip); }
 
   // ───── le petit de bois ─────
-  const PETIT = G.croix.petite, /** sait-on pourquoi il attend ? */ vu = () => !!w.flags.echo_coulisses_attente, pantin = () => w.objects.find(o => o.model === 'mannequin') ?? null;
+  const PETIT = G.croix.petite, /** sait-on pourquoi il attend ? */ vu = () => !!w.flags.echo_coulisses_attente, pantin = () => w.objects.find(o => o.model === 'mannequin' || o.model === 'mannequin_assis') ?? null;
   /** où il est, pour ceux qui le regardent : sur sa croix, ou contre nous */
   const ouIlEst = (): Vec2 => pantin()?.pos ?? w.player.pos;
   /** Son grelot, et le signe au-dessus de lui y répond : c'est ici qu'il faut sonner. */
@@ -145,10 +152,17 @@ export default function coulisses(): Level {
   // ───── la lumière, et ceux qui attendent derrière la toile ─────
   function lumiere() {
     // au mur du treuil on recule pour comparer deux ombres : les flammes portent plus loin. Devant l'Acteur, elles ne doivent pas le délaver
-    const loin = (x: number) => lisse(borne((x - 400) / 150)); salle.reach = 150 + 65 * loin(w.lantern.carried ? w.player.pos.x : w.lantern.pos.x); lampe.radius = 150 + 65 * loin(lampe.pos.x); lampe.intensity = (.9 + .15 * loin(lampe.pos.x)) * (.4 + .6 * present);
+    const loin = (x: number) => lisse(borne((x - 400) / 150)); salle.reach = 150 + 65 * loin(w.lantern.carried ? w.player.pos.x : w.lantern.pos.x); lampe.radius = 150 + 65 * loin(lampe.pos.x); lampe.intensity = (.9 + .15 * loin(lampe.pos.x)) * (lampe.carried ? .4 + .6 * present : lisse(borne(present * 1.6 - .6))); /* elle n'est pas de ce soir-là : posée, elle s'en va, elle ne revient qu'après, et se rallume */ if (!lampe.carried) eclipser();
     const a = w.ambience, c = AMBIANCE.sunColor!, H = Math.max(haut, jadis), bas = H < .16, k = bas ? 1 - H / .16 : lisse((H - .16) / .84); a.sunChannel = bas ? 'r' : 'g'; a.sunColor = c.map(v => v * k * (bas ? 1 + 1.6 * Math.max(fuite, .9 * lisse(gagne)) : 1.1)) as RGB;
     const l = w.lights.find(q => q.id === 'toile'); if (l) { const d = LUMIERES.find(q => q.id === 'toile')!; l.intensity = d.intensity * (1 + 1.3 * Math.max(H, fuite)); l.radius = d.radius + 70 * H; l.pos.z = d.pos.z + 26 * H; }
-    eclat = Math.max(0, eclat - 1 / 150); signe.intensity = .8 * Math.sin(Math.PI * Math.min(1, eclat * 1.15)) ** 2; allumer(signe, eclat > 0); allumer(fente, present > .5);
+    eclat = Math.max(0, eclat - 1 / 150); signe.intensity = .8 * Math.sin(Math.PI * Math.min(1, eclat * 1.15)) ** 2; allumer(signe, eclat > 0); allumer(fente, present > .5 || noir > .3);
+  }
+  /** La lampe à pied, le temps d'un souvenir : elle pâlit, puis elle n'est plus là. */
+  function eclipser() {
+    const la = w.lamps.includes(lampe), oui = present > .04; if (la !== oui) w.lamps = oui ? [lampe, ...w.lamps] : w.lamps.filter(l => l !== lampe); const o = w.objects.find(q => q.model.startsWith('lampe_rampe')); if (o) o.trame = present < 1 ? 1 - present : undefined;
+    // il ne reste que la fente du toit, sur lui ; notre lanterne se fait toute petite
+    if (noir > 0 || etait > 0) { w.room.reach = COULISSES.reach! * (1 - .78 * noir); w.post.vignette = BORDS.ordinaire + (BORDS.noir - BORDS.ordinaire) * noir; if (fente) { const d = JOUR_PETIT, m = (a: number, b: number) => a + (b - a) * noir; fente.intensity = m(d.intensity, 1.5); fente.radius = m(d.radius, 80); fente.pos = { x: m(d.pos.x, PETIT.x + 4), y: m(d.pos.y, PETIT.y + 12), z: m(d.pos.z, 34) }; } } etait = noir;
+    const a = w.ambience; NUIT.forEach(([de, k], i) => { const v = i ? a.ambientGround : a.ambient; for (let j = 0; j < 3; j++) v[j] = de[j]! * (1 - k * noir) - CLAIR[j]! * noir * (a.echo ?? 0); });
   }
   /** Le rendu ne montre que six flammes : un souvenir en apporte trois, la fente du toit et le signe laissent leur place. */
   function allumer(l: Light | undefined, oui: boolean) { if (!l || w.lights.includes(l) === oui) return; if (oui) w.lights.push(l); else w.lights = w.lights.filter(q => q !== l); }
@@ -165,6 +179,12 @@ export default function coulisses(): Level {
     yield* pendant(3, k => { w.camera.bounds.y = Math.round(CADRE.y * lisse(k)); }); w.camera.bounds.y = CADRE.y;
     p.anim = 'walk_l'; const x = p.pos.x; yield* pendant(.95, k => { p.pos.x = x + (COULISSES.spawn.start!.x - x) * k; }); p.anim = null; p.frozen = false; w.checkpoint('start');
   }
+  /** On s'en va, et lui reste. Un grelot, là-bas : on se retourne, la vue y va, il s'est tourné vers nous. Une seule fois ; rien n'empêche de partir quand même. */
+  function* regarde(o: PlacedObject): Script {
+    const p = w.player; p.frozen = true; drapeau('regarde', 1); tinte = 0; tinter(.9); yield .4; p.facing = o.pos.x < p.pos.x ? 'w' : 'e'; if (o.flip === 0) o.yaw = o.pos.x < p.pos.x ? 15 : 1; yield .3;
+    w.camera.focus = { x: Math.max(240, o.pos.x), y: p.pos.y - 30 }; const f = fente, l = f && { ...f.pos }, jour = (k: number) => { if (f) f.intensity = FENTE * (1 + 2.6 * lisse(k)); }; if (f) f.pos = { x: o.pos.x + 12, y: o.pos.y + 26, z: 70 };
+    yield* pendant(1.3, jour); tinte = 0; tinter(.6); yield 1.2; w.camera.focus = null; yield* pendant(.7, k => { jour(1 - k); }); if (f && l) f.pos = l; p.frozen = false; p.pos.y = Math.max(p.pos.y, N - 11);
+  }
   function* sortir(): Script {
     const p = w.player; parti = true; p.frozen = true; p.facing = 'n'; const bord = { x: G.passage.x1 + 14, y: N + 24, z: 0 };
     // la lampe d'ici et le rond ne servent plus de l'autre côté : il les laisse au bord du passage
@@ -178,8 +198,18 @@ export default function coulisses(): Level {
     id: 'coulisses', room: salle,
     echoes: echos({
       presents(k) { present = k; charger(); }, jour(k) { fuite = k; }, toile(k) { jadis = k; montrer(); },
-      pantin(la) { const o = pantin(); if (!o) return; if (!la) o.visible = o.castsShadow = false; else if (!o.visible) { o.visible = o.castsShadow = o.auSol = true; w.run(remonter([o], .7, 1, 110)); } },
-      rendre() { const f = fuite, q = present, j = jadis; w.run(pendant(1.2, k => { present = q + (1 - q) * k; charger(); fuite = f * (1 - k); jadis = j * (1 - k); montrer(); })); },
+      nuit(k) { noir = k; },
+      pantin(la) {
+        const o = pantin(); if (!o) return; if (!la) { o.visible = o.castsShadow = false; return; } if (o.visible) return; o.visible = o.castsShadow = true;
+        // chez lui, il se retrouve assis comme on vient de le voir s'asseoir : la même découpe, à la même place
+        if (o.model === 'mannequin' && aSaPlace(o)) { w.removeObject(o.uid); rendre('mannequin', true); } const q = pantin()!; q.auSol = true; w.run((function* (): Script { while (w.inEcho) yield 0; yield 1.1; yield* remonter([q], .9, 1, 110); })());
+      },
+      rendre() {
+        const f = fuite, q = present, j = jadis, n = noir; w.run((function* (): Script {
+          // la nuit d'alors est encore là : c'est lui, sur la même croix ; puis la lampe d'aujourd'hui se rallume
+          if (n > .5) yield* pendant(.9, () => {}); yield* pendant(1.2, k => { present = q + (1 - q) * k; charger(); fuite = f * (1 - k); jadis = j * (1 - k); noir = n * (1 - k); montrer(); });
+        })());
+      },
     }),
     init(monde, point) {
       w = monde; const p = w.player, debut = (point !== 'ouvert' && point !== 'retour') || w.flags.sl_v !== VERSION, sac = debut ? [] : p.bag.filter(b => !!b); w.unload(true); if (debut) for (const k of Object.keys(w.flags)) if (k.startsWith('cl_') || k === 'acteur' || k === 'salle') delete w.flags[k]; w.flags.sl_v = VERSION;
@@ -187,28 +217,29 @@ export default function coulisses(): Level {
       for (const { id } of PLACES) {
         if (sac.includes(id)) { drapeau(id, 1); continue; } const ou = lu(id);
         // parti, et pas dans le sac : il est resté sur la scène ; si l'on n'y est jamais allé, il n'a pas pu partir
-        if (ou === 0 || ou === 1 && !lu('vu')) rendre(id); else if (ou === 2) { const r = lu(id + '_r'); w.addObject(id, { x: lu(id + '_x'), y: lu(id + '_y'), z: lu(id + '_z') }, r % 16, r >> 4 as 0 | 1 | 2); }
+        if (ou === 0 || ou === 1 && !lu('vu')) rendre(id, id === 'mannequin' && !lu('leve')); else if (ou === 2) { const r = lu(id + '_r'); w.addObject(id, { x: lu(id + '_x'), y: lu(id + '_y'), z: lu(id + '_z') }, r % 16, r >> 4 as 0 | 1 | 2); }
       }
       lampe = debut || !lu('lx') ? { id: 'rampe', pos: { ...G.lampe, z: 0 }, carried: false, lit: true, notch: TROUVEE } : { id: 'rampe', pos: { x: lu('lx'), y: lu('ly'), z: 0 }, carried: false, lit: lu('le') > 0, notch: borne(lu('ln'), 0, 2) as Lamp['notch'] }; w.lamps.push(lampe);
-      nuit = toile(); volant = laRoue(); lests = [poids(C.r), poids(C.r)]; crochets = [leCrochet(-1), leCrochet(1)]; pleins = [leSac(-1), leSac(1)]; creves = [sacCreve(-1), sacCreve(1)]; w.extraSprites.push(nuit, volant, ...creves, ...pleins, ...crochets, ...lests); mach = new Machiniste(w);
+      nuit = toile(); volant = laRoue(); lests = [poids(C.r), poids(C.r)]; crochets = [leCrochet(-1), leCrochet(1)]; pleins = [leSac(-1), leSac(1)]; creves = [sacCreve(-1), sacCreve(1)]; w.extraSprites.push(nuit, volant, ...creves, ...pleins, ...crochets, ...lests); mach = new Machiniste(w); craies = new Craies(w, LAMPE, (i, v) => { if (v !== undefined) drapeau('craie' + i, v); return lu('craie' + i); }, tinter);
       signe = { id: 'signe', pos: { x: G.signe.x, y: N + 14, z: G.signe.z - 22 }, radius: 92, color: [.35, 1, .95], intensity: 0, flicker: 0, castsShadow: false, lointaine: true }; fente = w.lights.find(l => l.id === 'fente'); w.camera.bounds = { ...CADRE }; w.audio.music('coulisses', 3);
       bloque = new Bloque(w); w.hotspots.push({ id: 'roue', x: G.tambour.x, y: N + 24, r: 24, enabled: debut }, { id: 'rue', x: RUE.x, y: RUE.y, r: 22, enabled: true });
       if (debut) { salle.solids.push(FERME); w.run(entree()); } else { ouvert = true; poser(1); mach.fait('tient', { x: T.x, z: 70 }); w.checkpoint(point); } lumiere();
     },
     update(_, dt) {
-      const p = w.player; t += dt; lumiere(); salleComble(dt); bloque.update(dt); if (!ouvert) tirer(dt); if (sans && ou(sans.o) !== sans.etait) rendreOmbre(.5);
+      const p = w.player; t += dt; craies.update(dt, present); lumiere(); salleComble(dt); bloque.update(dt); if (!ouvert) tirer(dt); if (sans && ou(sans.o) !== sans.etait) rendreOmbre(.5);
       tinte = Math.max(0, tinte - dt); rappele = Math.max(0, rappele - dt); balancer(dt); mach.p.alpha = present; if (ouvert && aplomb >= 0 && lests[0]!.alpha! > .4) for (const q of lests) q.alpha = Math.max(.5, present); if (!ouvert && !w.inEcho) { compter(dt); if (!ouvert) soulever(dt); }
       // on l'effleure en passant : son grelot tinte, une fois
       if (!frole && !w.inEcho && !p.frozen) { const o = pantin(); if (o && Math.hypot(p.pos.x - o.pos.x, (p.pos.y - o.pos.y) * 1.3) < 34) { frole = true; tinter(); } }
-      if (ouvert && !parti && haut >= 1 && !p.frozen && p.pos.y < N - 12) w.run(sortir());
+      if (ouvert && !parti && haut >= 1 && !p.frozen && p.pos.y < N - 12) { const o = pantin(); if (o && !lu('regarde') && !lu('vu')) w.run(regarde(o)); else w.run(sortir()); }
     },
-    onPick(_, o) { if (!place(o.model)) return; drapeau(o.model, 1); if (o.model === 'mannequin') { frole = true; tinter(); } },
+    onPick(_, o) { if (!place(o.model)) return; drapeau(o.model, 1); if (o.model === 'mannequin') { frole = true; drapeau('leve', 1); tinter(); } },
     onPlace(_, o) {
-      if (!place(o.model)) return; if (!aSaPlace(o)) { noter(o); return; } w.removeObject(o.uid); rendre(o.model as ItemId); if (o.model === 'mannequin') tinter(.4);
+      if (!place(o.model)) return; if (!aSaPlace(o)) { if (o.model === 'mannequin' && surLaGrande(o)) Object.assign(o.pos, G.croix.grande); noter(o); return; } w.removeObject(o.uid); rendre(o.model as ItemId); if (o.model === 'mannequin') tinter(.4);
     },
     onBell() { if (w.inEcho) return; calme = 6; w.run((function* (): Script { yield 4.6; if (calme > 0 && (w.flags.salle ?? 0) <= 0) son('elder_cough', { x: T.x - 30, y: N - 40 }, .22, 1.1); })()); },
     // le mât qu'il fait coulisser s'entend, les deux premières fois
-    onPuppetEvent(_, id, e) { const p = mach.p, d = PUPPET_ANIMS.machiniste.regle!.duree; if (id === 'machiniste' && e === 'mat' && p.animTime < 2 * d) w.audio.sfx('item_rotate', { x: p.x + 20, y: N, of: 'lampe_rampe', gain: .4, rate: p.animTime % d < d / 2 ? 1.02 : .9 }); },
+    // celui qui tient la lampe du souvenir, on ne le voit pas : ses pas s'entendent, et le plancher poudroie sous lui
+    onPuppetEvent(_, id, e) { if (id === 'echo_lampe' && e.startsWith('pas')) { const x = w.puppets.get(id)!.x; w.burst('dust', { x, y: PETIT.y + 2, z: 1 }, 3); w.audio.sfx('step_wood', { x, y: PETIT.y, gain: e === 'pas' ? .8 : .55, rate: .84 }); return; } const p = mach.p, d = PUPPET_ANIMS.machiniste.regle!.duree; if (id === 'machiniste' && e === 'mat' && p.animTime < 2 * d) w.audio.sfx('item_rotate', { x: p.x + 20, y: N, of: 'lampe_rampe', gain: .4, rate: p.animTime % d < d / 2 ? 1.02 : .9 }); },
     onUse(_, id) { if (id === 'rue' || id === 'roue' && !ouvert) w.run(forcer(id)); },
     onSignal(_, at) { if (at.x > 540) { if (!ouvert && vu()) mach.repond(); } else tinter(); },
   };

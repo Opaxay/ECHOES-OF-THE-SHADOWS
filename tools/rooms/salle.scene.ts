@@ -80,11 +80,15 @@ export function cotes(d: Deco) {
     const gx = s < 0 ? 17 : G.w - 18; for (let z = 0; z < 15; z++) for (let i = -2; i <= 2; i++) if (Math.abs(i) < (z < 4 ? 1.2 : 2.4)) d.put(gx + i, y + 2 - (noeud - 2 - z), M.dorure, .7 - z * .02 + (z > 5 && (i & 1) ? -.2 : 0) - (z === 5 ? .3 : 0), i * .3, 0, noeud - 2 - z);
   }
 }
-/** Le panneau du treuil : planches chaulées, le chevalet, la corde qui file sous le plancher. La roue tourne : c'est une image à part (salle.dessins.ts). */
+/** Le panneau du treuil : le dos d'un vieux décor, sa toile clouée sur un cadre, quatre goussets aux coins. Ni planches ni corniche : on le prenait pour une porte. Devant, le chevalet, la corde qui file sous le plancher. La roue tourne : c'est une image à part (salle.dessins.ts). */
 export function treuil(d: Deco) {
   const { x0, x1, h, x: cx, z: cz } = G.treuil, m = mur(M.chaux), Y = N + 6;
-  d.face(N, x0, x1, 0, h, m, (x, z) => { const u = (x - x0) % 12, j = u === 0; return { t: .62 + grain(z, u + ((x - x0) / 12 | 0) * 9, 17) * .5 - (j ? .2 : 0) - smooth(24, 0, z) * .12 - smooth(.52, .74, fbm(x * .07, z * .06, 3, 3)) * .16, nx: j ? .3 : 0 }; });
-  for (const [a, b] of [[x0 - 4, x0], [x1, x1 + 4]] as const) d.box(a, b, N - 1, N + 3, 0, h + 4, M.pin, { t: .46, vert: true }); d.box(x0 - 4, x1 + 4, N - 1, N + 3, h, h + 5, M.pin, { t: .52 });
+  d.face(N, x0 - 3, x1 + 3, 0, h + 3, m, (x, z) => ({ t: .6 + ((x + z) & 1 ? .025 : -.025) + (fbm(x * .06, z * .05, 3, 3) - .5) * .26 - smooth(.56, .74, fbm(x * .05, z * .09, 8, 3)) * .16 - smooth(18, 0, z) * .12, nx: 0 }));
+  const cadre = (x: number, z: number) => Math.min(x - x0 + 3, x1 + 2 - x, h + 2 - z), clou = new Set(['2,2', '9,2', '2,9']);
+  for (let z = 0; z < h + 3; z++) for (let x = x0 - 3; x < x1 + 3; x++) {
+    const b = cadre(x, z), u = Math.min(x - x0 + 3, x1 + 2 - x), v = Math.min(h + 2 - z, z), coin = u + v < 13; if (b >= 3 && !coin) { if (b === 3) d.put(x, N + 1 - z, M.suie, .3, 0, 0, z); continue; }
+    d.put(x, N + 1 - z, coin ? M.pin : M.chene, coin ? .52 + (u + v === 12 ? -.24 : 0) + (clou.has(`${u},${v}`) ? .3 : 0) + (noise(x * .5, z * .5, 4) - .5) * .16 : .4 + (b === 0 ? .14 : b === 2 ? -.12 : 0) + (noise(x * .2, z * .7, 6) - .5) * .2, 0, .1, z);
+  }
   // chevalet : bas, contre le mur ; rien ne dépasse où l'on marche
   d.box(cx - 13, cx - 10, N + 1, Y, 0, 27, M.chene, { t: .46, vert: true }); d.box(cx + 10, cx + 13, N + 1, Y, 0, 27, M.chene, { t: .46, vert: true });
   for (const x of [cx - 4, cx - 2, cx + 1, cx + 3]) for (let z = cz - 9; z < cz - 5; z++) d.put(x, Y - z, M.corde, .6 + ((z & 1) ? .12 : -.1), 0, 0, z);
@@ -110,9 +114,7 @@ export function plancher(d: Deco, R: Rng) {
   const craie = (x: number, y: number, k = .8) => { if (noise(x * .7, y * .7, 5) > .16) d.tint(Math.round(x), Math.round(y), hex('ece4d4'), k); };
   const croix = (c: { x: number; y: number }, r: number, k: number) => { for (let q = -r; q <= r; q += .5) for (const e of [0, 1]) for (const s of [-1, 1]) craie(c.x + q + e, c.y + s * q * .62, k * (1 - .25 * e)); };
   croix({ x: G.portant.x, y: G.portant.y + 5 }, 17, .62); croix(G.croix, 9, .92);
-  const { x: cx, y: cy } = G.sienne; for (let q = 0; q < 4; q++) { const ox = Math.sin(q * 2.4) * q * .8, oy = Math.cos(q * 1.9) * q * .5, r = 7 + (q % 2) * .6; for (let a = 0; a < 44; a++) { const g = a / 44 * 6.283; if (noise(a * .5, q, 4) > .36) d.tint(Math.round(cx + ox + Math.cos(g) * r), Math.round(cy + oy + Math.sin(g) * r * .62), hex('f0dcae'), .4); } }
-  // à droite, deux tasseaux cloués : le décor d'après attend entre eux
-  for (const y of [G.arche.y]) for (const s of [-1, 1]) d.box(G.arche.x + s * 14 - 3, G.arche.x + s * 14 + 3, y - 5, y + 6, 0, 1, M.pin, { t: .6 });
+  const { x: cx, y: cy } = G.sienne; for (let q = 0; q < 4; q++) { const ox = Math.sin(q * 2.4) * q * .8, oy = Math.cos(q * 1.9) * q * .5, r = 7 + (q % 2) * .6; for (let a = 0; a < 44; a++) { const g = a / 44 * 6.283; if (noise(a * .5, q, 4) > .36) d.tint(Math.round(cx + ox + Math.cos(g) * r), Math.round(cy + oy + Math.sin(g) * r * .62), hex('f0dcae'), .2); } }
   // la corde du treuil court dans une rainure jusqu'à la trappe
   const tr = G.trappe, rx = G.treuil.x - 1; for (let y = N + 6; y < tr.y0; y++) { d.put(rx - 1, y, M.suie, .12, .3, .8, 0); d.put(rx, y, M.corde, .44 + (y % 4 < 2 ? .13 : -.1), 0, .9, 0); d.put(rx + 1, y, M.suie, .16, -.3, .8, 0); }
   trappeFermee(d);

@@ -6,6 +6,7 @@ import type { DrawSprite, Frame, Light, Pixels, Puppet, RGB } from '../core/type
 import { duo, peindre, updatePuppet } from '../puppets/index';
 import type { Script, World } from './api';
 import { dos, GENS, paquet, type Bras } from './salle.dos';
+import { toileEntre } from './salle.dessins';
 import { bruit, qui } from './salle.gens';
 import { ETOILES, HOMME, LOIN as L, LUMIERE_LOIN, PLACES_LOIN, SALLE_GEO as G, type Place } from './salle.room';
 
@@ -86,12 +87,16 @@ function* fete(): Generator<void> { toileA(8); yield; for (const l of GROUPES) i
 let chantier: Generator<void> | null = null, prete = false;
 /** Pendant qu'on joue, `ms` par image au plus : un paquet entier en prenait vingt, et cela se voyait. Vrai quand tout est prêt. */
 export const preparerFete = (ms = .8) => { chantier ??= fete(); const t = performance.now(); while (!prete) { prete = !!chantier.next().done; if (performance.now() - t >= ms) break; } return prete; };
+/** Au premier plan : [rang, côté, le combientième]. */
+const TISSEES = [[7, 1, 1], [8, -1, 1], [8, 1, 2], [6, -1, 2], [9, 1, 0]] as const;
 export class Loin {
-  readonly groupes: Groupe[] = []; readonly heros: DrawSprite; private ecran: DrawSprite; private lui: DrawSprite; private cloison: DrawSprite | null = null; private jour: Light; private t = 0; /** clarté de la toile, 0..1 */ clarte = 0; marche = false; /** ils l'ont vu entrer */ vus = false; private noir = false; private etoiles: DrawSprite[] = []; private veille: DrawSprite[] = []; private deux: Deux | null = null;
+  readonly groupes: Groupe[] = []; readonly heros: DrawSprite; private ecran: DrawSprite; private lui: DrawSprite; private cloison: DrawSprite | null = null; private jour: Light; private t = 0; /** clarté de la toile, 0..1 */ clarte = 0; marche = false; /** ils l'ont vu entrer */ vus = false; private noir = false; private etoiles: DrawSprite[] = []; private veille: DrawSprite[] = []; private deux: Deux | null = null; private toiles: DrawSprite[] = [];
   constructor(private w: World, plein: boolean, cloison = plein) {
     const poser = (l: Place[]) => { const p = l[0]!, images = vus(l), u = bruit(p.rang * 13 + p.k * 5 + p.cote);
       const sprite: DrawSprite = { frame: images[0], x: l.length > 1 ? 0 : Math.round(p.x), y: Math.round(p.y + p.r * 2.3) }; this.groupes.push({ sprite, images, rang: p.rang, cote: p.cote, q: u, vers: 0, dans: 0, envie: 1 + u * 7 }); w.extraSprites.push(sprite); };
     if (plein) for (const l of GROUPES) poser(l);
+    // personne n'a bougé depuis : d'un chapeau à l'autre, au premier plan, les toiles d'araignée
+    if (cloison) for (const [rang, cote, k] of TISSEES) { const l = PLACES_LOIN.filter(p => p.rang === rang && p.cote === cote).sort((a, b) => a.x - b.x), a = l[k], b = l[k + 1]; if (!a || !b) continue; const s: DrawSprite = { frame: toileEntre(Math.round(b.x - a.x - a.r * 1.2), 3 - (k & 1) * 6), x: Math.round(a.x + a.r * .6), y: Math.round(a.y + a.r * 2.3) + .4, z: Math.round(a.r * 3.2), alpha: .8 }; this.toiles.push(s); w.extraSprites.push(s); }
     if (cloison) w.extraSprites.push(this.cloison = { frame: CLOISON, x: L.axe, y: L.h - 1 });
     this.ecran = { frame: toileA(0), x: T.x0, y: T.y1 - 1, alpha: 0 }; this.heros = { frame: PETIT[0]!, x: L.axe - 74, y: L.scene.y1 - 5, alpha: 0 }; this.lui = { frame: homme(), x: Math.round(T.x0 + (HOMME.x - G.toile.x0) / (G.toile.x1 - G.toile.x0) * TW), y: T.y1 - .8, alpha: 0 }; w.extraSprites.push(this.ecran, this.lui, this.heros); this.jour = { ...LUMIERE_LOIN, pos: { ...LUMIERE_LOIN.pos } }; w.lights.push(this.jour); this.veille = [...VEILLE.map(([x, y, a, b]) => ({ frame: LAMPION(a, b), x: L.x0 + x, y: y + .5 })), { frame: TROU, x: L.axe, y: L.scene.y1 - .5 }]; w.extraSprites.push(...this.veille); this.eclaire();
   }
@@ -128,5 +133,5 @@ export class Loin {
     for (let n = 0; n < N; n++) { oter(l[n]!, n); yield n === 0 ? 2.6 : n === 1 ? 1.7 : n < 5 ? 1.1 - n * .1 : n > N - 5 ? .5 + (n - N + 5) * .28 : .05 + .3 * Math.exp(-(n - 5) * .16) + bruit(n) * .05; }
     yield 1.6; derniere.sprite.frame = derniere.images[2]; yield 1.8; derniere.sprite.frame = derniere.images[0]; yield 1.4; oter(derniere, N); this.groupes.length = 0;
   }
-  vider() { const s = new Set<DrawSprite>([this.ecran, this.lui, this.heros, ...(this.cloison ? [this.cloison] : []), ...this.groupes.map(g => g.sprite)]); this.w.extraSprites = this.w.extraSprites.filter(q => !s.has(q) && !this.etoiles.includes(q) && !this.veille.includes(q)); this.w.lights = this.w.lights.filter(q => q !== this.jour); }
+  vider() { const s = new Set<DrawSprite>([...this.toiles, this.ecran, this.lui, this.heros, ...(this.cloison ? [this.cloison] : []), ...this.groupes.map(g => g.sprite)]); this.w.extraSprites = this.w.extraSprites.filter(q => !s.has(q) && !this.etoiles.includes(q) && !this.veille.includes(q)); this.w.lights = this.w.lights.filter(q => q !== this.jour); }
 }

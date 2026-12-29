@@ -9,6 +9,8 @@ import { CADRE } from './salle.conte';
 import { HOMME, SALLE_GEO as G } from './salle.room';
 
 const CELL = 2;
+/** Le pied de la fenêtre, px : de part et d'autre, et devant la toile ; de combien il faut avoir bougé une lampe qui y était déjà ; et la hauteur d'une flamme qu'on lève */
+const PIED = { x: 34, y: 62, bouge: 6, leve: 30 } as const;
 /** Ce qu'une lampe montre à elle seule du petit, et sa netteté, 1 quand il y est. */
 interface Lu { cle: string; net: number; x: number; z: number; w: number; h: number; juste?: boolean }
 const RIEN = { net: 0, x: 0, z: 0, w: 0, h: 0 };
@@ -47,8 +49,14 @@ export class Presque {
     for (const l of this.lampes()) { const p = ombreDuChassis(o, l, G.nord); if (!p || Math.abs(p.x - F.x) > 74 + p.w / 2) continue; const j = jugerFenetre(p, F); if (!best || j.pres > best.pres) best = { ...p, ...j, lampe: l.id }; }
     return best;
   }
+  /** Où chaque lampe était posée quand la fenêtre est née : celles-là n'y sont pour rien tant qu'on n'y a pas touché. */
+  private deja = new Map<string, { x: number; y: number }>();
+  private posees() { const w = this.w; return [...(w.lantern.carried ? [] : [{ id: 'lanterne', pos: w.lantern.pos }]), ...w.lamps.filter(l => !l.carried).map(l => ({ id: 'lampe:' + l.id, pos: l.pos }))]; }
+  noter() { this.deja = new Map(this.posees().map(l => [l.id, { x: l.pos.x, y: l.pos.y }])); }
+  /** Une lampe qu'on a posée au pied de la fenêtre, haute ou basse : c'est une lampe à la fenêtre, et cela suffit. Celle qu'on tient, il faut la lever : on passe devant cette fenêtre toute la journée, une lampe à la main. */
+  private aupied(f: Light) { if (Math.abs(f.pos.x - G.marque.x) > PIED.x || f.pos.y - G.nord > PIED.y) return false; const l = this.posees().find(q => q.id === f.id), a = this.deja.get(f.id); return !l ? f.pos.z >= PIED.leve : (!a || Math.hypot(a.x - l.pos.x, a.y - l.pos.y) > PIED.bouge); }
   /** Second temps : une flamme contre les carreaux. */
   lueur(): Lueur | null {
-    let best: Lueur | null = null; for (const l of this.lampes()) { const q = flammeDans(l.pos, G.nord, G.marque); if (q.d < 70 && (!best || q.d < best.d)) best = { ...q, chaud: Math.max(0, 1 - q.d / 70), lampe: l.id }; } return best;
+    let best: Lueur | null = null; for (const l of this.lampes()) { const v = flammeDans(l.pos, G.nord, G.marque), q = !v.dedans && this.aupied(l) ? { ...v, d: 0, dedans: true, bas: false } : v; if (q.d < 70 && (!best || q.d < best.d)) best = { ...q, chaud: Math.max(0, 1 - q.d / 70), lampe: l.id }; } return best;
   }
 }

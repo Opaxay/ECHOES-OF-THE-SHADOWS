@@ -3,6 +3,8 @@ import { VOX, type Flip, type ItemId, type PlacedObject, type PropId, type Vec3,
 import { voxelBounds } from '../art/models/pose';
 import { clamp } from './geom';
 
+/** Ce qu'une chose devient quand on la prend : le petit pantin assis se relève. */
+export const DEBOUT: Partial<Record<ItemId | PropId, ItemId>> = { mannequin_assis: 'mannequin' };
 export type Models = Partial<Record<ItemId | PropId, VoxelModel>>;
 export interface Shape {
   /** hauteur du dessus de chaque colonne (0 = vide), dans le repère local déjà basculé */

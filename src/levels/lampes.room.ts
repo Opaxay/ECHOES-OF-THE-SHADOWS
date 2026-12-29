@@ -53,7 +53,8 @@ export const LAMPES_GEO = {
   grille: { y: N, x0: 676, pas: 16, n: 24, h: 124, traverses: [60, 118], manque: 724, panneaux: [730, 858, 986], trou: { x0: 710, x1: 738 } },
   tas: TAS, lampe: { x: TAS.x + 24, y: TAS.y + 36 } as Vec2,
   /** milieu et visage de l'ombre couchée ; la tête est à l'est */
-  couche: { x: LIT_X, visage: LIT_X + 21, z: 12 },
+  /** `scale` : plus grand que nature, comme toute ombre jetée de près ; son geste doit se lire de l'autre bout de la pièce ; `ombre` : où poser la marionnette pour que son visage reste à `visage` */
+  couche: { x: LIT_X, ombre: LIT_X - 7, visage: LIT_X + 21, z: 12, scale: 1.3 },
   chaise: { x: 898, y: 222, yaw: 4 },
   /**
    * Le râtelier où séchaient les éteignoirs : fixe, parallèle au mur. Calculé avec la trappe (shadowcast + findShape 'echelle') :

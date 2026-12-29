@@ -18,7 +18,7 @@ import { chemin, CORPS, suivre } from './voie';
 
 const PAS = 1 / 60, L = P.petitLit, loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
 /** Où l'on se tient pour toucher à l'oreiller, à la couverture, au traversin sur le grand lit ; où tombe ce qu'on avait dans les bras quand il nous recouche. */
-const PLACE = { oreiller: { x: L.x0 + 17, y: L.y1 + 8 }, laine: { x: 128, y: 1118 }, grand: { x: 380, y: 1168 }, tombe: { x: 152, y: 1152 }, roule: { x: 134, y: 1126 } } as const;
+const PLACE = { oreiller: { x: L.x0 + 17, y: L.y1 + 8 }, laine: { x: 128, y: 1118 }, grand: { x: 380, y: 1168 }, tombe: { x: 152, y: 1152 }, roule: { x: 134, y: 1126 }, /** contre le montant du seuil, du côté où il ne passe pas */ montant: { x: 368, y: 1080 } } as const;
 const OREILLER: Vec2 = { x: P.chevet.x + C.oreiller.x, y: P.chevet.y + C.oreiller.y }, COUVERTURE = SPRITES.couverture.at;
 /** Où passe le seuil ; à quelle distance du dormeur agenouillé un pas le fait remuer, px ; combien de temps, s. */
 const SEUIL = P.cloison.y - 13, SENT = { r: 62, s: .4 };
@@ -40,11 +40,12 @@ export class Chambre {
   readonly oiseau: Watcher; readonly voisins: Dormeurs; private voisin: Watcher; /** un reste de ciel au-dessus et derrière chacun des deux : un fil froid sur le bronze et l'épaule, même quand tout passe au gris. Moitié moins fort sur celui qui dort que sur celui qui marche, et plus court : il ne traîne pas une lueur sur les murs */ private ciels = [ciel('ciel_voisin', 138), ciel('ciel_oiseau', 104)] as const;
   /** où est le traversin */ traversin: 'grand' | 'bras' | 'sol' | 'lit' = 'grand';
   private s: DrawSprite = { frame: TRAVERSIN.pose, ...P.traversin }; private ou: Vec2 = { ...PLACE.tombe }; private creux: DrawSprite = { frame: CREUX, x: OREILLER.x, y: OREILLER.y - 3, z: C.tete - 3 };
+  /** ce qu'on laisse sous sa main en reprenant la cloche */ private tete: DrawSprite = { frame: TRAVERSIN.tete, x: OREILLER.x, y: OREILLER.y, z: C.tete - 2, alpha: 0 };
   private bruit = 0; /** ce qu'il a trouvé la dernière fois : le même lit, il ne le resonne pas */ private su = ''; private alerte = 0; private part: (() => void) | null = null;
   constructor(private w: World, private o: Salle) {
     const f = w.flags, v = this.oiseau = { id: 'oiseau', pos: { ...P.guette }, facing: 1, state: 'dort', path: [{ ...P.guette }], speed: 48, hearing: 1, heat: 0, target: null, anim: 'dort_debout', animTime: 1.3, standing: true, cap: 0, oiseau: true }; w.watchers.push(v);
     this.voisins = new Dormeurs(w, (a, b) => Math.abs(a.y - b.y) < 90 && b.y > P.cloison.y - P.cloison.ep); [this.voisin] = this.voisins.ajouter({ id: 'voisin', ...P.voisin, cap: Math.PI }) as [Watcher]; w.lights.push(...this.ciels); this.voisins.guet = true;
-    w.extraSprites.push(this.s, this.creux); w.hotspots.push({ id: 'traversin', x: P.traversin.x - 6, y: P.traversin.y + 8, r: 30, enabled: true, hint: true }, { id: 'petit_lit', x: 96, y: L.y1 + 4, r: 34, enabled: false, hint: true }, { id: 'oreiller', ...PLACE.oreiller, r: 26, enabled: false, hint: true });
+    w.extraSprites.push(this.s, this.creux, this.tete); w.hotspots.push({ id: 'traversin', x: P.traversin.x - 6, y: P.traversin.y + 8, r: 30, enabled: true, hint: true }, { id: 'petit_lit', x: 96, y: L.y1 + 4, r: 34, enabled: false, hint: true }, { id: 'oreiller', ...PLACE.oreiller, r: 26, enabled: false, hint: true });
     if (f.dortoir_lit) { this.traversin = 'lit'; this.agenouille(); if (f.dortoir_lit === 1) this.coucherCloche(); } o.drap(f.dortoir_lit ? 0 : 1);
   }
   get plein() { return this.traversin === 'lit' && this.surOreiller; }
@@ -81,7 +82,9 @@ export class Chambre {
     if (garde && !(v.anim === 'chevet_salue' && v.animTime > S.lache - .1 && v.animTime < S.revient - .34)) {
       if (v.anim === 'chevet_veille') { v.anim = 'chevet_serre'; v.animTime = 0; } this.son('bell', OREILLER, .2, 1.45); yield .25; p.anim = 'walk'; const q = { x: p.pos.x + 2, y: p.pos.y + 18 }; if (chemin(w, p.pos, q, CORPS.heros)) yield* suivre(p, [q], 60); p.anim = null; p.facing = 'n'; this.o.tient(false); return;
     }
-    yield .34; this.son('item_take', OREILLER, .7); this.o.cloche().enlever(); p.hasHelmet = true; yield .4; p.anim = null; if (garde) w.flags.dortoir_lit = 2; this.o.tient(false);
+    yield .34; this.son('item_take', OREILLER, .7); this.o.cloche().enlever(); p.hasHelmet = true; yield .4;
+    // sa main se refermait sur rien, et il ne s'en apercevait pas : à la place de la cloche on remonte le bout du traversin, et c'est lui qu'il caresse
+    if (garde) { p.anim = 'place_haut'; yield .45; w.flags.dortoir_lit = 2; this.son('sheet_on', OREILLER, .4, 1.15); yield .45; } p.anim = null; this.o.tient(false);
   }
 
   /** Il serre ce qu'il tient : c'est sous sa main qu'elle tinte. */
@@ -104,8 +107,12 @@ export class Chambre {
   private *saluerEt(coup: Script): Script { const v = this.oiseau; v.anim = 'salue'; v.animTime = .25; yield 1.3; let fini = false; this.w.run((function* (): Script { yield* coup; fini = true; })()); const l = () => this.w.lights.find(q => q.id === 'glas'); yield .4; let haut = 0; yield () => { const k = l()?.intensity ?? 0, meurt = k < haut * .97; haut = Math.max(haut, k); if (!meurt && !fini && v.animTime > 3.3) v.animTime = 3.3; return fini && v.animTime > 4.2; }; v.anim = 'idle'; }
   /** Son bruit, et ce qu'il découpe. `quoi` : ce qui est là pour l'arrêter, en plus des murs. */
   private *sonner(at: Vec2, z: number, quoi: readonly Occluder[], tient: number): Script {
-    const w = this.w, l: Light = { id: 'glas', pos: { ...at, z }, radius: 20, color: ONDE.color, intensity: 0, flicker: 0, castsShadow: true }; quoi.forEach((q, i) => { w.setBlock('coup' + i, q); }); w.lights.push(l); w.ping({ ...at, z }, 1); glas(w, at);
+    const w = this.w, l: Light = { id: 'glas', pos: { ...at, z }, radius: 20, color: ONDE.color, intensity: 0, flicker: 0, castsShadow: true, vive: true }; quoi.forEach((q, i) => { w.setBlock('coup' + i, q); }); w.lights.push(l); w.ping({ ...at, z }, 1); glas(w, at);
     try { yield* pendant(ONDE.ouvre, k => { l.radius = 20 + (ONDE.r - 20) * k; l.intensity = ONDE.force * k; }); yield tient; yield* pendant(ONDE.meurt, k => { l.intensity = ONDE.force * (1 - k) * (1 - k); }); } finally { w.lights = w.lights.filter(q => q !== l); quoi.forEach((_, i) => { w.setBlock('coup' + i, null); }); }
+  }
+  /** Resté au milieu du seuil, on se faisait marcher dessus : son corps passait devant le nôtre. On l'entend se lever, on se range contre le montant, et on le regarde passer. */
+  private *ranger(): Script {
+    const p = this.w.player, la = PLACE.montant, l = p.pos.x < la.x - 6 ? chemin(this.w, p.pos, la, CORPS.heros - 1) : null; if (l) { p.anim = 'walk'; yield* suivre(p, l, 84, c => { p.facing = Math.cos(c) > 0 ? 'e' : 'w'; }); p.anim = null; } p.facing = 'w';
   }
   /** Il passe près de nous sans nous voir : il fait le tour. */
   private *venir(la: Vec2, allure: number, cap: number): Script { const w = this.w, v = this.oiseau; yield* marcher(w, v, la, allure, cap, chemin(w, v.pos, la, CORPS.geant - 1, Infinity, [{ ...w.player.pos, r: 20 }]) ?? undefined); }
@@ -115,7 +122,7 @@ export class Chambre {
    */
   *revient(appele = false): Script {
     const w = this.w, p = w.player, v = this.oiseau, f = w.flags, etat = (this.traversin === 'lit' ? 't' : '') + (this.surOreiller ? 'c' : ''), sonne = !appele && (!f.vu_vide || etat !== this.su), compte = sonne && !f.vu_vide; this.o.tient(true); p.vel.x = p.vel.y = 0; p.helmet = false; this.o.heure.marche = false; this.part?.(); this.part = null;
-    v.state = 'script'; v.cap ??= 0; v.anim = 'reveil_debout'; v.animTime = 0; yield .45; p.facing = 'w'; w.camera.focus = { x: 240, y: P.h - 135 }; yield 1.15;
+    v.state = 'script'; v.cap ??= 0; v.anim = 'reveil_debout'; v.animTime = 0; yield .45; w.camera.focus = { x: 240, y: P.h - 135 }; if (sonne) w.run(this.ranger()); else p.facing = 'w'; yield 1.15;
     if (sonne) {
       if (compte) { yield* this.venir(ICI.voisin, 124, -.5); p.facing = 's'; yield* this.saluerEt(this.sonner(ICI.coupVoisin, ICI.coupVoisin.z, VOISIN, 1.3)); }
       yield* this.venir(ICI.lit, 124, -.3); p.facing = 's'; yield* this.saluerEt(this.sonner(ICI.coupLit, ICI.coupLit.z, this.traversin === 'lit' ? [...LIT, ...BOSSE] : LIT, ONDE.tient)); this.su = etat; f.vu_vide = 1;
@@ -161,7 +168,7 @@ export class Chambre {
     // à genoux, la fenêtre l'éclaire déjà ; et pendant un coup, rien d'autre ne doit toucher l'enduit où tombe son ombre
     const [cv, co] = this.ciels, glas = this.w.lights.find(l => l.id === 'glas')?.intensity ?? 0; planer(cv, this.voisin.pos); planer(co, this.oiseau.pos); co.intensity = CIEL.marche * smooth((loin(this.oiseau.pos, P.chevet) - 16) / 50) * Math.max(0, 1 - glas / ONDE.force * 1.5);
     const v = this.oiseau, t0 = C.tate[0]!; this.creux.alpha = this.surOreiller || (v.anim === 'chevet_tate' && ((v.animTime > t0 && v.animTime < t0 + .3) || (v.animTime > 2.8 && v.animTime < 3.35))) ? 1 : 0;
-    const p = this.w.player, s = this.s, t = this.traversin; s.alpha = t === 'lit' ? 0 : 1; if (t === 'grand') { s.frame = TRAVERSIN.pose; Object.assign(s, P.traversin); } else if (t === 'sol') { s.frame = TRAVERSIN.pose; Object.assign(s, { ...this.ou, z: 0 }); }
+    this.tete.alpha = this.w.flags.dortoir_lit === 2 && !this.surOreiller ? 1 : 0; const p = this.w.player, s = this.s, t = this.traversin; s.alpha = t === 'lit' ? 0 : 1; if (t === 'grand') { s.frame = TRAVERSIN.pose; Object.assign(s, P.traversin); } else if (t === 'sol') { s.frame = TRAVERSIN.pose; Object.assign(s, { ...this.ou, z: 0 }); }
     else if (t === 'bras') { const q = this.w.paume, cote = p.facing === 'e' || p.facing === 'w'; s.frame = cote ? TRAVERSIN.profil : TRAVERSIN.face; s.x = Math.round(p.pos.x) + (q ? Math.round(q.x) : 0) * (cote ? 1 : 0); const d = p.facing === 'n' ? -2 : 8; /* devant la petite cloche qui pend à sa hanche */ s.y = p.pos.y + d; s.z = (q ? Math.round(q.z) : 14) - 8 + d; if (d < 0) s.z += 5; }
   }
 }

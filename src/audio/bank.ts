@@ -140,7 +140,7 @@ export const MATTER: Record<ItemId | PropId, Matter> = {
   drap: 'tissu', grand_manteau: 'tissu', manteau_linge: 'tissu', poisson_tole: 'metal', valet: 'bois', chapeau: 'tissu', echelle_toit: 'bois', barque: 'bois', tas_barque: 'bois', lampe_fenetre: 'metal', tas_niche: 'tissu',
   habit: 'tissu', cloche_petite: 'metal', chale: 'tissu', chariot: 'bois', ratelier: 'bois', grille: 'metal', grille_trou: 'metal', grille_tordue: 'metal', tas_lampiste: 'cuir', tas_fondeur: 'cuir',
   chapeau_plume: 'tissu', porte_habit: 'bois', porte_habit_tete_nue: 'bois', porte_habit_nu: 'bois', habits_tombes: 'tissu', souliers: 'cuir',
-  mannequin: 'bois', cerceau: 'bois', cape_theatre: 'tissu', perche: 'bois', lampe_rampe: 'metal', lampe_rampe_mi: 'metal', lampe_rampe_haut: 'metal', grand_cerfvolant: 'tissu', bobine: 'bois', veilleuse: 'metal', geant_bois: 'bois', ailes_bois: 'bois', maison_poupee: 'bois', maison_sans_enfant: 'bois', maison_ombre: 'bois', maison_murs: 'bois',
+  mannequin: 'bois', mannequin_assis: 'bois', cerceau: 'bois', cape_theatre: 'tissu', perche: 'bois', lampe_rampe: 'metal', lampe_rampe_mi: 'metal', lampe_rampe_haut: 'metal', grand_cerfvolant: 'tissu', bobine: 'bois', veilleuse: 'metal', geant_bois: 'bois', ailes_bois: 'bois', maison_poupee: 'bois', maison_sans_enfant: 'bois', maison_ombre: 'bois', maison_murs: 'bois',
   manteau_1: 'tissu', manteau_2: 'tissu', manteau_3: 'tissu', manteau_4: 'tissu', manteau_5: 'tissu', manteau_6: 'tissu', pot_penche: 'terre', pot_1: 'terre', pot_2: 'terre', pot_3: 'terre', pot_4: 'terre', pot_5: 'terre', pot_6: 'terre', pot_7: 'terre',
 };
 /** gestes déclinés par matière, et matière supposée quand le jeu ne la dit pas */

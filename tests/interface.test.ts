@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Action } from '../src/core/types';
 import { createInput, type GameInput } from '../src/input/input';
 import { Buf } from '../src/ui/gfx';
+import { keyName } from '../src/ui/icons';
+import { Journal } from '../src/ui/journal';
 import { Livre } from '../src/ui/livre';
 import { Menus, ROWS, rowY, type PageId } from '../src/ui/menus';
 import { loadOptions, type Options } from '../src/ui/options';
@@ -35,6 +37,15 @@ describe('le petit livre', () => {
     const l = new Livre(brancher(), loadOptions(), () => true, () => false), b = new Buf(); let pages = ['a']; const va = (s: number) => { for (let i = 0; i < s * 60; i++) { l.watch(pages, false, false); l.update(1 / 60); b.clear(); l.draw(b); } }, peint = (de: number, a: number) => { let n = 0; for (let y = 200; y < 270; y++) for (let x = de; x < a; x++) if (b.get(x, y)) n++; return n; };
     va(6); expect(peint(400, 438)).toBeGreaterThan(40); va(20); expect(peint(400, 438)).toBe(0); expect(peint(442, 470)).toBeGreaterThan(20); pages = ['a', 'b']; va(5); expect(peint(400, 438)).toBeGreaterThan(40);
   });
+});
+
+describe('le livre ouvert', () => {
+  it('au bout, la page se soulève, on l\'entend, puis l\'autre coin répond : les pages sont de ce côté-là', () => {
+    const sons: string[] = [], i = brancher(), j = new Journal(i, quietAudio(sons), () => {}); const dessins = ['temoin', 'echelle', 'veilleur', 'laveuses']; for (const d of dessins) j.known.add(d); j.show(dessins); const va = (s: number) => { for (let k = 0; k < s * 60; k++) { i.update(); j.update(1 / 60); } };
+    const etat = j as unknown as { spread: number; last: number; nudge: number }; va(1); const droite = () => { touche('ArrowRight', true); va(.05); touche('ArrowRight', false); }; for (let k = 0; k < 4 && etat.spread < etat.last; k++) { droite(); va(1); }
+    expect(etat.spread).toBe(etat.last); expect(etat.last).toBeGreaterThan(0); const n = sons.length; droite(); expect(etat.nudge).toBeGreaterThan(.4); expect(sons.slice(n)).toEqual(['touch']); let gauche = 0; for (let k = 0; k < 40; k++) { va(1 / 60); gauche = Math.min(gauche, etat.nudge); } expect(gauche).toBeLessThan(-.5); va(1.5); expect(Math.abs(etat.nudge)).toBeLessThan(.05);
+  });
+  it('la touche du livre se lit par son nom', () => { expect(keyName('Tab', brancher())).toBe('Tab'); });
 });
 
 describe('les menus', () => {

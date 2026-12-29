@@ -112,6 +112,8 @@ export class LanternCtl extends Flamme {
     const w = this.w; if (w.hero.canAct && w.input.pressed('lantern') && !w.inSnuff && !w.player.helmet && w.level.touchePrise?.() !== 'tout') w.lampes.key(); // la cloche sur la tête, la touche l'ôte d'abord
     this.creak(dt); this.place(dt); w.lampes.update(dt); this.sign();
   }
+  /** Posée quelque part, elle se rappelle à lui : la flamme se redresse un instant, avec quelques étincelles. */
+  sursaut() { const l = this.w.lantern; this.power = 2.1; this.w.sfx('lantern_light', l.pos, { gain: .4, rate: 1.25 }); this.w.burst('ember', this.at, 7); }
   private high = false; private rose = -9;
   /** Le niveau l'apprend ; le joueur, lui, n'en voit que la lumière qui monte. */
   private sign() {

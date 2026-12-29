@@ -85,13 +85,18 @@ export class Rondes {
     this.finie = true; for (const v of this.tous) { v.state = 'script'; v.standing = false; v.hearing = 1; v.heat = 0; this.pose(v, 'idle'); v.cap = Math.atan2(N - v.pos.y, G.rose.x - v.pos.x); }
     const v = this.ami; if (dejaLa) { v.pos = { ...A_COTE }; v.cap = O; } else this.mener(v, marcher(this.w, v, A_COTE, 44, O));
   }
+  /** Lui, à côté de la petite place : sa cloche se penche vers elle, et sa petite note répond. */
+  repondre() { const v = this.ami; if (v.state !== 'script' || v.anim !== 'idle' || loin(v.pos, A_COTE) > 6) return; note(this.w, v.pos, .7); this.w.run((function* (me: Rondes): Script { me.pose(v, 'listen'); yield 2.4; if (v.anim === 'listen') me.pose(v, 'idle'); })(this)); }
   /** Tous sauf lui : la tête basse. */
   saluer() { for (const v of this.tous) if (v !== this.ami) { v.cap = v.pos.x > G.rose.x ? O : 0; this.pose(v, 'salue'); } }
   /** Il pose la main sur ce qu'on a laissé, longtemps. */
   *toucher(): Script { const v = this.ami; yield* marcher(this.w, v, { x: G.rose.x, y: N + 24 }, 40, NORD); this.pose(v, 'penche_ecoute'); this.son('breath_giant', v.pos, .8); yield 3.4; this.pose(v, 'idle'); yield .4; }
   /** Puis il va à la baie. Il attend qu'on l'ait suivi, et il ouvre. `plier` : écart des barreaux, 0 .. 1. */
   *ouvrir(plier: (k: number) => void, suivi: () => boolean): Script {
-    const v = this.ami; let pas = 0; v.anim = 'walk'; yield* suivre(v, DEHORS, 58, c => { v.cap = c; if ((pas += 1 / 60) > .52) { pas = 0; this.son('watcher_step', v.pos, .7); } }); v.cap = NORD; this.pose(v, 'idle'); yield suivi; note(this.w, v.pos, .8); yield .5; yield* this.tordre(v, plier);
+    const v = this.ami; let pas = 0; v.anim = 'walk'; yield* suivre(v, DEHORS, 58, c => { v.cap = c; if ((pas += 1 / 60) > .52) { pas = 0; this.son('watcher_step', v.pos, .7); } }); v.cap = NORD; this.pose(v, 'idle');
+    // on tarde : il se retourne vers la salle, et sa petite note appelle, de loin en loin
+    for (let t = 0, n = 0; !suivi(); t += 1 / 60) { if (t > 4 + n * 6) { n++; v.cap = O; note(this.w, v.pos, .9); } else if (t > n * 6) v.cap = NORD; yield 0; }
+    v.cap = NORD; note(this.w, v.pos, .8); yield .5; yield* this.tordre(v, plier);
   }
   /** [instant du geste, écart des mains en px], dans le clip `tord`. Il essaie, ça bouge, ça revient ; puis ça cède d'un coup. */
   private *tordre(v: Watcher, plier: (k: number) => void): Script {

@@ -3,7 +3,7 @@
  * la même ombre à toutes les tailles, d'où que vienne la lampe. C'est ce qui permet à un seul pantin d'en jouer deux.
  */
 import type { VoxelModel } from '../../core/types';
-import { petiteCoiffe } from './costume';
+import { FEUTRE, petiteCoiffe, PLUME } from './costume';
 import { noise3, Sculpt } from './sculpt';
 
 const BOIS = '1e1220 3a2030 60343a 8a5040 b87850 e0a870', FER = '141828 2c3448 4c5a68 7c8c88 b8bc9c', LAITON = '4a3430 8a5c34 d0a048 f8dc88 fff8d0';
@@ -36,6 +36,64 @@ export function mannequin(): VoxelModel {
   s.ball([0, .4, F + 15.2], 1.3, laiton, .74);
   s.carve((_u, v, w) => w > F && w < F + 23 && Math.abs(v) > 1);   // deux px d'épaisseur : vu de très loin sur le côté, il doit encore se lire
   petiteCoiffe(s, [0, 0, F + 23.2]);
+  return s.build();
+}
+
+/**
+ * LE MÊME, ASSIS : c'est ainsi qu'on le trouve, sur sa croix de craie, les bras autour des genoux. On le relève en le prenant (`DEBOUT`, src/world/items.ts).
+ * Sa découpe est, au point près, celle du petit du souvenir quand il s'est assis (`s_assoit_seul`, enfant forme 1, à 1,42) : l'un prend la place de l'autre sans que rien ne bouge. Un essai les compare (tests/coulisses.test.ts).
+ * p la plume, f le feutre, o le galon, r les cheveux, v le visage, y l'oeil et la bouche, b la blouse, c la manche, m les mains, j les braies, s les souliers, g le grelot. `ASSIS.x` : la première colonne, depuis le milieu de sa place.
+ */
+export const ASSIS = { x: -9, vu: [
+  '....ppppppp................',
+  '..pppppppppp...............',
+  '.pppppppppppp..............',
+  '.ppppppppppppp.............',
+  'pppppppppppppp.............',
+  'ppppppppppppppp............',
+  'pppp.....ppppfffff.........',
+  'pp.........pfffffff........',
+  '...........ffffffffff......',
+  '...........ffffffffff......',
+  '.....ff.....oooooffff......',
+  '.....fffffffffooooooo......',
+  '......ffffffffffffoo.......',
+  '.........fffffffffff.......',
+  '.......rrrrfffffffffff.....',
+  '.......rrrrrrvffffffffffff.',
+  '........rrrrrvvvvvvffffffff',
+  '.......rrrrrrvvvyvvvv......',
+  '......rrrrrrrvvvyvvvv......',
+  '......rrrrrrvvvvvvvv.......',
+  '.........rrrvvvvvvvv.......',
+  '.........rrvvvvvvvyyv......',
+  '..........rvvvvvvvv........',
+  '.........bbvvvvvvv.........',
+  '......bbbbbgg.vvv..........',
+  '.....bbbbbbg...............',
+  '.....bbbccbb...............',
+  '.....bbbccbbb..............',
+  '....bbbbccbbb..............',
+  '...bbbbbccbbbbb............',
+  '...bbbbbbccbbjjjj..........',
+  '..bbbbbbbbccjjjjjjjjj......',
+  '..bbbbbbbbbccccccccjmmmm...',
+  '.bbbbbbbbbbbccccccccmmmm...',
+  'bbbbbbbbbbbbbbbbbbccmmmm...',
+  'bbbbbbbbbbbbbbjjjjjjjmmm...',
+  'bbbbbbbbbbbbbbjjjjjjjj.....',
+  'bbbbbbbbbbbbbbjjjjjjj......',
+  '.bbbbbbbbbbb..jjjjjjjj.....',
+  '..bbbbbbbb....ssssssss.....',
+  '...bbbb.......sssssssss....',
+] } as const;
+export function mannequin_assis(): VoxelModel {
+  const s = new Sculpt('mannequin_assis', 131, 64), H = ASSIS.vu.length, M: Record<string, [number, number]> = {
+    p: [s.material(PLUME, { grain: 0, wear: 0, dirt: 0 }), .62], f: [s.material(FEUTRE, { grain: 0, wear: .3, dirt: .3 }), .5], o: [s.material(LAITON, { grain: 0 }), .6], r: [s.material('4c1c24 84342c b8542c e08444', { grain: .1, wear: .1 }), .55], v: [s.material('5c3438 a06850 d8a070 f8d8a0', { grain: .06, wear: .1 }), .7],
+    y: [s.material('120c20 2c1a30 4e2c3a 7c4a48', { grain: 0 }), 0], b: [s.material('1c2c58 2c4c84 4878b4 7cacd8 b4d8ec', { grain: .06, wear: .1, dirt: .5 }), .46], j: [s.material('3c2030 6c3c40 a06850 d09c70', { grain: .1 }), .5], s: [s.material('120c20 2c1a30 4e2c3a 7c4a48', { grain: .1, wear: .3 }), .5],
+  }; M.c = [M.b![0], .74]; M.m = [M.v![0], .72]; M.g = [M.o![0], .8];
+  const la = (u: number, w: number) => ASSIS.vu[H - 1 - Math.floor(w)]?.[Math.floor(u) - ASSIS.x] ?? '.';
+  for (const [c, [m, ton]] of Object.entries(M)) s.fill([ASSIS.x, -1, 0], [ASSIS.x + 28, 1, H], m, (u, _v, w) => la(u, w) !== c ? -1 : ton && Math.max(0, ton + (la(u, w + 1) === '.' ? .16 : 0) - (la(u, w - 1) === '.' || c === 'b' && la(u + 1, w) === 'c' ? .16 : 0) + (c === 'p' ? Math.sin(u * .9 - w * .7) * .1 : 0)));
   return s.build();
 }
 

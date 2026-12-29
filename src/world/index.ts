@@ -61,6 +61,8 @@ export interface WorldDeps {
   /** touche à montrer au joueur ; appelé à chaque pas tant que c'est utile */
   /** sans `at` : l'invite est au héros, elle le suit */
   onHint?: (id: HintId, at?: Vec3) => void;
+  /** ce que cette touche montrait n'est plus ce qu'elle ferait : qu'elle s'en aille tout de suite */
+  onHintEnd?: (id: HintId) => void;
   /** geste réussi pour la première fois depuis le lancement : inutile de l'enseigner */
   onDid?: (id: HintId) => void;
   onEnd?: (next?: { level: LevelId; checkpoint: string }, soleil?: Vec2) => void;
@@ -131,7 +133,7 @@ export class GameWorld implements World {
   enter(level: Level, checkpoint: string, keep?: Progress, net = false, /** la même salle, refaite après une mort : ce qui sonnait et sonne encore ne se coupe pas */ encore = false) {
     const seen = net ? { ...this.camera.pos } : null, running = [...this.loops]; if (net) { this.cancelEcho(); this.arrival = { level: this.level.id, puppets: new Map(this.puppets), camera: { ...this.camera.pos } }; }
     this.forget(); this.system.clear(); this.scripts.clear(); this.snuffing.clear(); this.beliefs.clear(); this.watcherAI.clear(); this.hand.reset(); if (!net) this.dots.clear(); this.crowBird.clear(); this.back.clear(); this.sons.clear(); this.covered = 0;
-    if (net) { this.hushes.cross(); this.loops.clear(); } else if (encore) { if (this.hushes.depth) this.hushes.reset(); else this.hushes.cross(); this.loops.clear(); } else this.quiet();
+    if (net) { this.hushes.cross(); this.loops.clear(); } else if (encore) { if (this.hushes.depth) this.hushes.reset(); else this.hushes.cross(); this.loops.clear(); } else this.quiet(); this.tu = false;
     if (keep) { this.player.bag = [0, 1, 2, 3].map(i => keep.bag[i] ?? null); this.grace = keep.grace; this.flags = { ...keep.flags }; this.journal = [...keep.journal]; this.playSeconds = keep.playSeconds; this.traces.load(keep.traces); this.player.helmet = !!keep.helmet; }
     this.reprise.entre(level.id, checkpoint, keep?.salle);
     this.blocs.clear(); this.attelages = []; this.marcheurs = []; this.jour.clear(); this.appels.clear(); this.sunHurts = 0; this.ownShadow = this.endless = this.warm = this.carriedSun = null; this.crew = []; this.laps = 0;
@@ -502,7 +504,7 @@ export class GameWorld implements World {
   endEpisode(next?: { level: LevelId; checkpoint: string }, soleil?: Vec2) { this.player.frozen = true; this.deps.onEnd?.(next, soleil); }
   behind(id: string, o: { knocks: number; at?: Vec2 }) { this.back.ask(id, o); }
   trace(name: string, values: number[]) { this.traces.add(name, values); }
-  private done = new Set<HintId>(); private stroll = 0; private nudge = 0;
+  private done = new Set<HintId>(); private stroll = 0; private nudge = 0; private surMat = false;
   /** Le joueur vient de réussir ce geste : on ne lui en montrera plus la touche. */
   did(id: HintId) { if (this.done.has(id)) return; this.done.add(id); this.deps.onDid?.(id); }
   /** Gestes de base, chacun à sa première utilité. L'interface n'en montre qu'un à la fois et oublie ceux déjà faits. */
@@ -513,13 +515,15 @@ export class GameWorld implements World {
     if (p.frozen || this.inEcho || this.inSnuff || this.hero.busy) return;
     if (this.time > 1.5 && this.hero.speed < 1) this.hint('move');
     if (p.hasHelmet && this.bare && !p.helmet && this.hero.speed < 40 && !this.level.touchePrise?.()) this.hint('helmet');
-    if (h.target?.kind === 'lamp') { const q = this.lampes.get(h.target.id)!; this.hint('notch', { ...q.at, z: q.at.z + 14 }); } else if (this.lampes.held && !h.item) this.hint('notch');
+    const mat = h.target?.kind === 'lamp' ? this.lampes.get(h.target.id) : null; if (mat) this.hint('notch', { ...mat.at, z: mat.at.z + 14 }); else if (this.lampes.held && !h.item) this.hint('notch');
+    // la molette règle ce que la bulle montre : dès qu'on montre autre chose, la bulle quitte la lampe
+    else if (this.surMat) this.deps.onHintEnd?.('notch'); this.surMat = !!mat;
     if (!l.carried && this.lamp.near && this.hero.speed < 40) this.hint('lantern', { ...l.pos, z: l.pos.z + 18 });
     if (h.item && h.ghost?.ok) { const g = { ...h.ghost, z: h.ghost.z + 34 };
       this.hint('rotR', g); this.hint('flip', g); this.hint('use', g); return; }
     const t = h.target, o = t?.kind === 'object' ? this.object(t.uid) : null; if (o) this.hint('use', { ...o.pos, z: o.pos.z + shapeOf(this.models, o.model, o.flip).height + 4 });
     if (t?.kind === 'hotspot') { const k = this.hotspots.find(q => q.id === t.id); if (k?.hint) this.hint('use', { x: k.x, y: k.y, z: p.z + 40 }); }
-    if (t?.kind === 'brazier') { const b = this.braziers.find(q => q.id === t.id); if (b) this.hint('use', { x: b.pos.x, y: b.pos.y, z: fireZ(b) + 14 }); }
+    if (t?.kind === 'brazier' && this.canKindle) { const b = this.braziers.find(q => q.id === t.id); if (b) this.hint('use', { x: b.pos.x, y: b.pos.y, z: fireZ(b) + 14 }); }
     if (p.hasLantern && l.lit && this.watchers.some(v => v.state !== 'dort' && v.state !== 'script' && dist(v.pos, p.pos) < 210)) { this.hint('veil'); return; }
     // une longue marche tranquille : le moment de montrer qu'on peut courir. Deux fois au plus dans toute la partie ; jamais à portée d'un gardien, où l'on lirait « cours ! »
     if (this.watchers.some(v => dist(v.pos, p.pos) < 280)) { this.stroll = this.nudge = 0; return; }
@@ -562,9 +566,11 @@ export class GameWorld implements World {
   }
 
   // ═════════ ambiances sonores ═════════
+  /** Le monde s'est tu jusqu'au prochain lieu : un chapitre finit au milieu d'un pas, et la fin de ce pas ne doit rien rallumer sous le carton. */
+  private tu = false;
   /** Plus aucun son tenu ni aucun silence en cours, ceux du niveau compris : changement de lieu, retour au titre. */
-  quiet() { this.hushes.reset(); this.deps.audio.helm?.(0); for (const [k, { id }] of [...this.loops, ...this.orphans]) this.deps.audio.loop(k, id, null); this.loops.clear(); this.orphans.clear(); }
-  private setLoop(k: string, id: LoopId, o: SfxOpts | null) { if (o) { this.loops.set(k, { id, o }); this.orphans.delete(k); this.deps.audio.loop(k, id, o); } else if (this.loops.delete(k)) this.deps.audio.loop(k, id, null); }
+  quiet() { this.tu = true; this.hushes.reset(); this.deps.audio.helm?.(0); for (const [k, { id }] of [...this.loops, ...this.orphans]) this.deps.audio.loop(k, id, null); this.loops.clear(); this.orphans.clear(); }
+  private setLoop(k: string, id: LoopId, o: SfxOpts | null) { if (o && this.tu) return; if (o) { this.loops.set(k, { id, o }); this.orphans.delete(k); this.deps.audio.loop(k, id, o); } else if (this.loops.delete(k)) this.deps.audio.loop(k, id, null); }
   private syncLoops() {
     for (const [k, q] of this.orphans) { q.t += DT / 1.4; if (q.t >= 1) this.orphans.delete(k); this.deps.audio.loop(k, q.id, q.t >= 1 ? null : q.id === 'note' ? q.o : { ...q.o, gain: (q.o.gain ?? 1) * (1 - q.t) }); } // la note tenue, elle, ne s'éloigne pas : elle est rendue à elle-même
     const l = this.lamp, lit = !this.sleeping && l.power > .05; this.setLoop('lanterne', 'fire', lit ? { x: l.at.x, y: l.at.y, gain: .13 * l.power, rate: 1.35 } : null);
@@ -584,6 +590,6 @@ const CARRY = 14;
 const PASSAGERS = 8;
 const STEP = new Set<ItemId | PropId>(['balle', 'manteau', 'cerfvolant', 'poupee', 'tas_puits', 'bougie', 'drap', 'grand_manteau', 'chapeau', 'chapeau_plume', 'habits_tombes', 'souliers', 'lampe_fenetre', 'cloche_petite', 'habit', 'chale', 'bobine', 'veilleuse']);
 const SOFT = new Set<ItemId | PropId>(['manteau', 'poupee', 'cerfvolant', 'tas_puits', 'drap', 'grand_manteau', 'chapeau', 'chapeau_plume', 'habits_tombes', 'habit', 'chale', 'cape_theatre', 'grand_cerfvolant']), HARD = new Set<ItemId | PropId>(['seau', 'cruche', 'pot', 'cage']);
-const PROPS = new Set<ItemId | PropId>(['poupee', 'panier', 'patere', 'tas_puits', 'tas_puits_avant', 'brasero', 'roue', 'cruche', 'bougie', 'echelle_toit', 'barque', 'tas_barque', 'lampe_fenetre', 'tas_niche', 'cloche_petite', 'chale', 'chariot', 'ratelier', 'grille', 'grille_trou', 'grille_tordue', 'tas_lampiste', 'tas_fondeur', 'lampe_rampe', 'lampe_rampe_mi', 'lampe_rampe_haut', 'geant_bois', 'ailes_bois', 'maison_poupee', 'maison_sans_enfant', 'maison_ombre', 'maison_murs', 'porte_habit', 'porte_habit_tete_nue', 'porte_habit_nu', 'habits_tombes', 'souliers']);
+const PROPS = new Set<ItemId | PropId>(['poupee', 'panier', 'patere', 'tas_puits', 'tas_puits_avant', 'brasero', 'roue', 'cruche', 'bougie', 'echelle_toit', 'barque', 'tas_barque', 'lampe_fenetre', 'tas_niche', 'cloche_petite', 'chale', 'chariot', 'ratelier', 'grille', 'grille_trou', 'grille_tordue', 'tas_lampiste', 'tas_fondeur', 'lampe_rampe', 'lampe_rampe_mi', 'lampe_rampe_haut', 'geant_bois', 'ailes_bois', 'maison_poupee', 'maison_sans_enfant', 'maison_ombre', 'maison_murs', 'porte_habit', 'porte_habit_tete_nue', 'porte_habit_nu', 'habits_tombes', 'souliers', 'mannequin_assis']);
 
 export const createWorld = (deps: WorldDeps) => new GameWorld(deps);

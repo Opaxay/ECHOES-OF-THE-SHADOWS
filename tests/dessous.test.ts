@@ -1,11 +1,14 @@
 /** Le dessous joué par le robot dans le vrai moteur : les deux issues, le joueur qui se trompe, le retour à chaque point de passage. */
 import { describe, expect, it } from 'vitest';
-import type { ItemId, SaveData } from '../src/core/types';
+import type { ItemId, Puppet, SaveData } from '../src/core/types';
+import { MAISON } from '../src/art/models/dessous';
 import { MODELS } from '../src/art/models/index';
 import { createInput } from '../src/input/input';
 import dessous from '../src/levels/dessous';
-import { YEUX, ombreDebout } from '../src/levels/dessous.dessins';
+import { OUVRE, YEUX, ombreAilee } from '../src/levels/dessous.dessins';
 import { DESSOUS, DESSOUS_GEO as G, PONT } from '../src/levels/dessous.room';
+import { image } from '../src/levels/dessous.gens';
+import { PUPPET_HEIGHT } from '../src/puppets';
 import { createWorld } from '../src/world/index';
 import { quietAudio } from '../src/world/quiet';
 import { Robot } from '../src/world/robot';
@@ -83,21 +86,34 @@ describe('le dessous', { timeout: 120_000 }, () => {
     for (const issue of ['joie', 'peur'] as const) {
       const g = start('loge'), { w, r } = g, de = (id: string) => w.puppets.get(id); g.poser(S.maison!.x, S.maison!.y);
       // l'ombre du bois reste sous eux le temps qu'ils naissent, puis s'en va
-      const bois = () => w.extraSprites.filter(q => Math.abs(q.y - N - .4) < .01 && (q.alpha ?? 1) > 0).length; expect(r.until(() => w.puppets.size === 3, 3)).toBe(true); r.step(1); expect(bois(), issue).toBe(1); r.wait(1.2); expect(bois(), issue).toBe(0);
+      const bois = () => w.extraSprites.filter(q => Math.abs(q.y - N - .4) < .01 && (q.alpha ?? 1) > 0).length; expect(r.until(() => w.puppets.size === 3, 3)).toBe(true); r.step(1); /* eux trois, et ce qu'il y a sur la chaise */ expect(bois(), issue).toBe(4); r.wait(2.8); expect(bois(), issue).toBe(0);
       const debout: string[] = []; let saut = 0, loin = -99; const x: number[] = [], pas = w.step.bind(w);
       // les yeux tournés vers la porte, elle reste sur son tabouret
       r.until(() => { debout.push(de('dame')!.anim); return false; }, 9); expect([...new Set(debout)], issue).toEqual(['veille_assise']);
       w.step = () => { pas(); const petit = de('petit'), chien = de('chien'); if (!petit || !chien) return; [petit, chien].forEach((q, i) => { saut = Math.max(saut, Math.abs(q.x - (x[i] ?? q.x))); x[i] = q.x; }); if (petit.alpha === 1) loin = petit.x - chien.x; };
       if (issue === 'joie') r.walkTo(676, 206); else g.frapper(20); r.until(() => w.flags.dessous !== undefined, 16);
-      expect(w.flags.dessous, issue).toBeDefined(); expect(saut, issue).toBeLessThan(2.5); expect(Math.abs(loin), `${issue} : l'un devant l'autre`).toBeGreaterThan(14); expect(loin > 0, issue).toBe(issue !== 'peur');
+      expect(w.flags.dessous, issue).toBeDefined(); expect(saut, issue).toBeLessThan(2.5); expect(Math.abs(loin), `${issue} : l'un devant l'autre`).toBeGreaterThan(14); /* à table avec elle, ou dans ses jupes */ expect(loin, issue).toBeLessThan(0);
     }
   });
 
-  it('il se met à leur hauteur avant qu\'on coure vers lui, et on les voit tous les deux, entiers, plus de deux secondes', () => {
-    const debout = ombreDebout(2.9).surface.albedo.h, g = start('loge'), { w, r } = g; g.poser(S.maison!.x, S.maison!.y); r.wait(1.6); r.walkTo(676, 206); const moi = () => w.extraSprites.find(q => Math.abs(q.x - G.porte.x) < 50 && Math.abs(q.y - N - 6.5) < .01)!;
-    expect(r.until(() => w.player.anim === 'kneel', 6)).toBe(true); const petit = w.puppets.get('petit')!, x0 = petit.x; expect(r.until(() => petit.x > x0 + 1, 4)).toBe(true); const bas = moi().frame.surface.albedo.h; expect(bas).toBeLessThan(debout * .75);
-    // il a sauté : la marionnette n'y est plus, celui qui est peint y est ; et de lui, rien ne passe sous l'ombre qui le tient
-    expect(r.until(() => petit.alpha === 0, 4)).toBe(true); r.wait(.6); let n = 0; r.until(() => { if (w.player.anim === 'kneel') n++; return w.player.anim !== 'kneel'; }, 6); expect(n / 60).toBeGreaterThan(2); expect(r.until(() => w.flags.dessous === 1, 2)).toBe(true); expect(r.until(() => !w.player.frozen, 5)).toBe(true); expect(w.player.anim).not.toBe('kneel'); expect(w.ownShadow).toBeCloseTo(.5);
+  it('dans la petite maison, le cerf-volant bouge le premier, puis le chien, qui saute après ; la dame en dernier', () => {
+    const g = start('loge'), { w, r } = g, de = (id: string) => w.puppets.get(id)!, ne = (id: string) => (de(id).alpha ?? 1) > .9, t: Record<string, number> = {}, gestes: string[] = []; g.poser(S.maison!.x, S.maison!.y); expect(r.until(() => w.puppets.size === 3, 3)).toBe(true); expect(de('petit').anim).toBe('cerf_volant'); const t0 = w.time;
+    r.until(() => { for (const id of ['petit', 'chien', 'dame']) if (ne(id)) t[id] ??= w.time - t0; const a = de('chien').anim; if (gestes.at(-1) !== a) gestes.push(a); return false; }, 8.5);
+    expect(t.petit).toBeLessThan(.7); expect(t.chien! - t.petit!).toBeGreaterThan(.6); expect(t.dame! - t.chien!).toBeGreaterThan(.8); expect(gestes).toEqual(['attend_assis', 'trotte', 'saute_vers', 'trotte', 'attend_assis']);
+    // il finit devant la chaise vide, tourné vers elle, et la dame la regarde aussi ; il n'y a plus rien dessus
+    const im = image(w.lantern.pos)!, chaise = im.x + MAISON.chaise * im.k; expect(de('chien').x).toBeGreaterThan(chaise); expect(de('chien').x).toBeLessThan(de('petit').x - 8); expect(de('chien').facing).toBe(-1); for (const q of ['dame', 'chien']) expect(Math.abs(de(q).lookAt!.x - chaise)).toBeLessThan(1); expect(g.obj('maison_murs')).toBeDefined();
+    expect(de('petit').anim).toBe('cerf_volant'); expect(r.until(() => de('petit').anim === 'ecoute', 3), 'puis ils écoutent la porte').toBe(true); expect(de('chien').facing).toBe(1);
+  });
+
+  it('il entre chez eux à leur taille, le petit ne sort jamais, et tout finit à table : quatre, et plus une chaise vide', () => {
+    const g = start('loge'), { w, r } = g, de = (id: string) => w.puppets.get(id)!; g.poser(S.maison!.x, S.maison!.y); r.wait(1.6); r.walkTo(676, 206); expect(r.until(() => w.puppets.has('nous'), 8)).toBe(true);
+    const im = image(w.lantern.pos)!, seuil = im.x + (MAISON.l + 1) * im.k, chaise = im.x + MAISON.chaise * im.k, nous = de('nous'), haut = (q: Puppet) => PUPPET_HEIGHT[q.kind] * q.scale; expect(haut(nous) / haut(de('dame'))).toBeGreaterThan(.9); expect(haut(nous) / haut(de('dame'))).toBeLessThan(1.1); expect(nous.x).toBeLessThan(seuil + 1);
+    // un genou à terre, les bras ouverts, avant qu'il ne coure
+    const x0 = de('petit').x; let ouvert = false, loin = 0, assis = 0, serre = false; const t0 = w.time;
+    r.until(() => { const e = w.puppets.get('petit'); if (!e || w.flags.dessous) return true; ouvert ||= nous.anim === 'bras_ouverts' && e.x <= x0; serre ||= nous.anim === 'recoit_genou' && e.anim === 'saute_au_cou'; loin = Math.max(loin, e.x); expect(e.alpha).toBe(1); expect(nous.z).toBe(de('dame').z); if (nous.anim === 's_attable' && Math.abs(nous.x - chaise) < 4) assis++; return false; }, 14);
+    expect(ouvert).toBe(true); expect(serre).toBe(true); expect(loin).toBeLessThan(seuil - 10); expect(w.flags.dessous).toBe(1); expect(assis / 60).toBeGreaterThan(2.9); expect(w.time - t0).toBeLessThan(10);
+    // tous du même côté de la porte, chacun à sa place : elle, le petit, nous, le chien
+    const x = ['dame', 'petit', 'nous', 'chien'].map(q => de(q).x); for (let i = 1; i < 4; i++) expect(x[i]! - x[i - 1]!).toBeGreaterThan(12); expect(x[3]).toBeLessThan(seuil - 20); expect(r.until(() => !w.player.frozen, 5)).toBe(true); expect(w.puppets.size).toBe(0); expect(w.player.anim).not.toBe('kneel'); expect(w.ownShadow).toBeCloseTo(.5);
   });
 
   it('en arrivant, le jour de là-haut tombe sur le géant ; notre flamme approche, et il ne pâlit pas les ombres', () => {
@@ -114,6 +130,48 @@ describe('le dessous', { timeout: 120_000 }, () => {
     const g = start('loge'), { w, r } = g; g.poser(S.maison!.x, S.maison!.y); r.wait(1.6); expect(w.puppets.size).toBe(3); r.ring(); r.wait(2); expect(w.inEcho).toBe(false); expect(w.puppets.size).toBe(3);
     // au début, le géant d'abord
     const h = start(); h.r.ring(); h.r.wait(2); expect(h.w.inEcho).toBe(false);
+  });
+
+  it('l\'ombre qui s\'éveille est un ange avant d\'être un pont : deux ailes ouvertes plus haut que sa tête, un cercle d\'or, une bonne seconde', () => {
+    const g = start(), { w, r } = g; g.poser(S.ailes!.x, S.ailes!.y); const ouvert = ombreAilee(OUVRE - 1), sprite = () => w.extraSprites.some(q => q.frame === ouvert.mur && (q.alpha ?? 1) > 0); expect(r.until(sprite, 14)).toBe(true); let n = 0;
+    while (sprite()) { expect(w.objects.length && r.state().solids.includes('aile'), 'le pont vient après').toBe(false); n++; r.step(); } expect(n / 60).toBeGreaterThan(1); expect(r.until(() => w.checkpointId === 'pont', 6)).toBe(true); expect(w.lights.find(l => l.id === 'aureole')!.intensity).toBeGreaterThan(.4);
+    // à gauche comme à droite, une aile large, dont le haut dépasse la tête ; et de l'or des deux côtés
+    const { albedo: a } = ouvert.mur.surface, X = ouvert.mur.ax, haut = (x0: number, x1: number) => { for (let y = 0; y < a.h; y++) for (let x = x0; x < x1; x++) if (a.data[(y * a.w + x) * 4 + 3]! && a.data[(y * a.w + x) * 4]! < 100) return a.h - 1 - y; return 0; }, or = (x0: number, x1: number) => { let q = 0; for (let y = 0; y < a.h; y++) for (let x = x0; x < x1; x++) if (a.data[(y * a.w + x) * 4 + 3]! && a.data[(y * a.w + x) * 4]! > 200) q++; return q; };
+    const tete = haut(X - 6, X + 6); expect(haut(X - 60, X - 40)).toBeGreaterThan(tete); expect(haut(X + 40, X + 60)).toBeGreaterThan(tete); expect(or(X - 40, X)).toBeGreaterThan(60); expect(or(X, X + 40)).toBeGreaterThan(60);
+    // une partie reprise plus loin le retrouve tel quel
+    const h = start('loge'); expect(h.w.lights.some(l => l.id === 'aureole' && l.intensity > .4)).toBe(true);
+  });
+
+  it('en arrivant, l\'affiche est éclairée : c\'est elle qu\'on voit en descendant', () => { for (const salle of [1, -1]) { const g = start('start', { flags: { salle } }); g.r.wait(2); expect(g.w.lights.find(l => l.id === 'affiche')!.intensity).toBeGreaterThan(.8); } });
+
+  it('le murmure de la salle ne descend pas avec nous : plus rien n\'en sonne au dessous, ni sous le carton du chapitre', () => {
+    // ce que la carte son joue vraiment, et non ce que le lieu lui a demandé
+    const sonne = new Map<string, string>(), q = quietAudio(), input = createInput(), w = createWorld({ audio: { ...q, loop: (k, id, o) => { if (o) sonne.set(k, id); else sonne.delete(k); } }, input, models: MODELS, chars: bodies(), onSave: () => {}, onEnd: () => {} }), garde = { bag: [], grace: 0, flags: { salle: 1 }, journal: [], playSeconds: 0 };
+    w.enter(dessous(), 'start', garde); w.audio.loop('assis', 'audience', { x: 240, y: 100, gain: .7 }); w.audio.loop('foule', 'crowd', { gain: .5 }); expect([...sonne.values()].sort()).toEqual(expect.arrayContaining(['audience', 'crowd']));
+    w.enter(dessous(), 'start', garde); for (let i = 0; i < 120; i++) { input.update(); w.step(); } expect([...sonne.values()].filter(id => id === 'audience' || id === 'crowd')).toEqual([]);
+    w.quiet(); expect(sonne.size).toBe(0);
+  });
+
+  it('la fin du chapitre fait taire le monde au milieu d\'un pas : ce pas-là s\'achève sans rien rallumer, et le lieu suivant sonne de nouveau', () => {
+    const sonne = new Map<string, string>(), q = quietAudio(), input = createInput(), garde = { bag: [], grace: 0, flags: {}, journal: [], playSeconds: 0 }; let fin = 0;
+    // comme main.ts : au signal de la fin, plus un son. Il arrive pendant un pas, d'un script du lieu
+    const w = createWorld({ audio: { ...q, loop: (k, id, o) => { if (o) sonne.set(k, id); else sonne.delete(k); } }, input, models: MODELS, chars: bodies(), onSave: () => {}, onEnd: () => { fin++; w.quiet(); } }), pas = (n: number) => { for (let i = 0; i < n; i++) { input.update(); w.step(); } };
+    w.enter(dessous(), 'loge', garde); pas(60); expect(sonne.get('lanterne')).toBe('fire');
+    w.run((function* () { yield .1; w.endEpisode({ level: 'grenier', checkpoint: 'start' }); w.audio.loop('vent', 'wind', { gain: .2 }); })()); pas(7); expect(fin).toBe(1); expect([...sonne]).toEqual([]);
+    w.enter(dessous(), 'loge', garde); pas(60); expect(sonne.get('lanterne')).toBe('fire');
+  });
+
+  it('la roue des machines répond : elle part, le bois claque, ses cordes courent, puis elle s\'arrête ; on la relance quand on veut', () => {
+    for (const point of ['start', 'porte']) {
+      const g = start(point), { w, r } = g; if (point === 'start') r.takeLantern(); const images = new Set<unknown>(), roue = () => w.extraSprites.find(q => q.mur && q.frame.surface.albedo.w === 2 * G.tambour.r + 3)!, repos = roue().frame, courent = () => w.extraSprites.filter(q => q.mur && q.frame.surface.albedo.w === 3 && q.alpha).length;
+      expect(courent()).toBe(0); if (point === 'porte') r.walkTo(300, 200); const n = g.log.length; expect(r.use('tambour'), point).toBe(true); expect(r.until(() => courent() === 2, 3)).toBe(true); r.until(() => { images.add(roue().frame); return !w.player.frozen; }, 3); expect(w.player.frozen).toBe(false);
+      expect(r.until(() => { images.add(roue().frame); return !courent(); }, 8), 'elle finit par s\'arrêter').toBe(true); expect(images.size).toBeGreaterThan(20); expect(roue().frame).not.toBe(repos); expect(g.log.slice(n).filter(l => l.includes('step_wood')).length).toBeGreaterThan(6); expect(r.use('tambour')).toBe(true); expect(r.until(() => courent() === 2, 3)).toBe(true); expect(w.flags.dessous ?? 0).toBe(point === 'porte' ? -1 : 0);
+    }
+  });
+
+  it('jamais plus de six lumières à la fois : la septième ne se verrait pas', () => {
+    const g = start('start', { flags: { salle: 1 } }), { w, r } = g, compte = () => w.allLights().filter(l => l.intensity > 0).length; let max = 0; expect(ailes(g)).toBe(true); r.takeLantern(); const pas = () => { max = Math.max(max, compte()); };
+    for (const [x, y] of [[60, 200], [300, 200], [378, 200], [420, 200], [470, 200], [520, 200], [600, 200], [650, 200], [760, 200], [840, 210]] as const) { for (let i = 0; i < 12 && Math.hypot(w.player.pos.x - x, w.player.pos.y - y) > 8; i++) { r.walkTo(x, y, { seconds: .4 }); pas(); } r.wait(.2); pas(); } expect(w.player.pos.x).toBeGreaterThan(800); expect(max).toBeLessThanOrEqual(6);
   });
 
   it('les deux yeux avancent ensemble', () => {

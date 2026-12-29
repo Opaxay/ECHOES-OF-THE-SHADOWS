@@ -32,4 +32,9 @@ const releve = (lampe: boolean, grelot: boolean): Act => {
       if (lampe) p = tend(p, 0, [LAMPE[0] - 2, LAMPE[1], lerp(3, 12, smooth(PREND.lampe + .2, PREND.lampe + 1, i))], smooth(8.6, PREND.lampe - .4, i) * smooth(PREND.lampe + 5, PREND.lampe + 1, i)); if (grelot) p = tend(p, 1, [GRELOT[0], GRELOT[1], 2.6], smooth(10.6, PREND.grelot - .2, i) * smooth(PREND.grelot + 4, PREND.grelot + .8, i)); return p;
     } };
 };
-export const releveJobs = (): Jobs => ({ revient_s: () => bake(releve(false, true), 's'), revient_l_s: () => bake(releve(true, true), 's'), revient_seul_s: () => bake(releve(false, false), 's'), revient_seul_l_s: () => bake(releve(true, false), 's') });
+/** SA TÊTE EST NUE. Il allait partir sans sa petite cloche : les deux mains montent où elle devrait être, comme pour la mettre (`mise`, hero_cloche.ts), et se referment sur rien ; elles tapent deux fois dans l'étoffe, et restent là. Écartées du corps : à cette taille, des mains contre la capuche ne se voient pas. */
+const deux = (x: number, y: number, z: number): Partial<HeroPose> => ({ rx: -x, ry: y, rz: z, lx: x, ly: y, lz: z });
+const tete_nue = (): Act => ({ n: 16, fps: 14, suite: attendNu, events: { 5: 'tape', 8: 'tape' }, pose: seq(16, REST, [
+  [1.5, { hz: 13.4, lean: 5, npitch: 8, ...deux(8, 8, 20), openR: .6, openL: .6 }], [3, { hz: 14.6, lean: -3, npitch: -6, ...deux(8.4, 4, 35) }, 'out'], [5, { hz: 13.2, lean: 2, npitch: 8, ...deux(6.2, 2.6, 31.4) }, 'in'], [6.5, { hz: 14, npitch: 0, ...deux(8.2, 3, 34.6) }], [8, { hz: 13, npitch: 12, ...deux(6, 2.4, 31) }, 'in'],
+  [12, { hz: 13.2, npitch: 9, ...deux(6.2, 2.6, 31.2) }], [13.5, { ...deux(8.4, 6.6, 21), npitch: 5 }], [15, REST]]) });
+export const releveJobs = (): Jobs => ({ ...Object.fromEntries((['s', 'n', 'e', 'w'] as const).map(d => [`tete_nue_${d}`, () => bake(tete_nue(), d)])), revient_s: () => bake(releve(false, true), 's'), revient_l_s: () => bake(releve(true, true), 's'), revient_seul_s: () => bake(releve(false, false), 's'), revient_seul_l_s: () => bake(releve(true, false), 's') });

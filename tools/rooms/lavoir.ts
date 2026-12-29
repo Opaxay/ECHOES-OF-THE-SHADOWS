@@ -482,7 +482,7 @@ function slab(b: B3, seed: number, o: { form?: Relief; s?: number; rub: Col; can
 }
 
 // ───────────── DRAPS ─────────────
-interface ClothArt { pins: number; seed: number; patches: number[][]; stains: number[][]; holes?: number[][]; ghost?: [number, number]; border?: boolean; tags: number; crease?: boolean }
+interface ClothArt { pins: number; seed: number; patches: number[][]; stains: number[][]; holes?: number[][]; ghost?: [number, number]; border?: boolean; tags: number; crease?: boolean; /** où leurs mains sont venues, nuit après nuit : [bout des doigts x, y, vers où ils ont glissé (±1), force] */ doigts?: number[][] }
 /** Grand drap tendu : relief des plis d'abord, puis couleur et normales tirées du même relief. */
 function drape(c: { x0: number; x1: number; y: number; z0: number; z1: number }, a: ClothArt) {
   const w = c.x1 - c.x0, h = c.z1 - c.z0, step = w / (a.pins - 1), R = rng(a.seed);
@@ -523,6 +523,11 @@ function drape(c: { x0: number; x1: number; y: number; z0: number; z1: number },
     }
   }
   for (const [px0, py0, pw, ph0, tone] of a.patches) for (let j = 0; j < ph0!; j++) for (let i = 0; i < pw!; i++) { const bx = i === 0 || i === pw! - 1, by = j === 0 || j === ph0! - 1, Xx = X(px0! + i), Yy = Y(py0! + j); if (bx || by) { if ((i + j) % 3 !== 0) P.tint(Xx, Yy, hex('54425c'), .7); } else P.tint(Xx, Yy, hex(tone ? 'a8b0b4' : 'c8a888'), .42); }
+  // des doigts ont usé la toile, toujours vers le même endroit : l'empreinte au bout, puis ce qu'ils ont laissé en glissant
+  for (const [fx, fy, sens, k] of a.doigts ?? []) for (let d = 0; d < 4; d++) {
+    const x0 = fx! - sens! * [0, -1.6, -1, 1.4][d]!, y0 = fy! + d * 2.9, L = Math.round((13 + hash(d, fx!, a.seed) * 7) * (.6 + .4 * k!));
+    for (let q = 0; q < L; q++) { const u = q / L, x = Math.round(x0 + sens! * q), y = Math.round(y0 + u * u * (4 + d * 1.2)), f = k! * (q < 2 ? 1 : (1 - u) * (.55 + .45 * noise(q * .5, d * 3 + fx!, a.seed))); if (f < .08) continue; P.tint(X(x), Y(y), hex('4a2a38'), f); if (q < 2) P.tint(X(x), Y(y + 1), hex('4a2a38'), f * .85); }
+  }
   // pinces et rubans
   pinX.forEach((p, k) => { const x = X(Math.round(p)); for (let q = -2; q < 4; q++) { P.put(x, Y(q), M.bois, q < 0 ? .8 : .62, -.3, .3, c.z1 - q); P.put(x + 1, Y(q), M.bois, .32, .4, .3, c.z1 - q); } if (k < a.tags) ribbon(P, x + 5, c.y + 1, c.z1 - 2, 9 + (k * 5) % 6, RUBANS[(k * 2 + a.seed) % 7]!, k + a.seed); });
 }
@@ -697,7 +702,7 @@ add(d3!.y1, () => slab(d3!, 13, { form: recroqueville, rub: RUBANS[1]!, candle: 
 add(d5!.y1, () => slab(d5!, 29, { form: allonge, s: .62, rub: RUBANS[0]!, candle: true }));
 const cl = Object.fromEntries(G.cloths.map(c => [c.id, c]));
 add(200, () => { pole(194, 200); pole(312, 200); rope(196, 310, 200, 87, 2); drape(cl.drap_nord!, { pins: 7, seed: 3, patches: [[70, 34, 13, 11, 1], [22, 48, 9, 8, 0]], stains: [[34, 30, 13, 10, .8]], holes: [[88, 22, 3, 4]], tags: 1 }); });
-add(231.5, () => { rope(342, 464, 231, 87, 2); drape(cl.drap_canal!, { pins: 7, seed: 12, patches: [[92, 46, 11, 9, 1]], stains: [[20, 52, 12, 7, .6]], tags: 1, crease: true }); });
+add(231.5, () => { rope(342, 464, 231, 87, 2); drape(cl.drap_canal!, { pins: 7, seed: 12, patches: [], stains: [], tags: 1, crease: true, doigts: [[46, 36, -1, .9], [38, 25, -1, .5], [65, 38, 1, .9], [75, 28, 1, .45]] }); });
 add(364.5, () => { rope(192, 314, 364, 87, 2); drape(cl.drap_sud!, { pins: 7, seed: 21, patches: [[12, 40, 10, 10, 0]], stains: [[86, 18, 13, 9, .7]], ghost: [55, 9], tags: 2 }); });
 add(362.5, () => { rope(738, 860, 362, 87, 2); drape(cl.drap_est!, { pins: 7, seed: 34, patches: [], stains: [[80, 40, 14, 9, .5]], border: true, tags: 6, crease: true }); });
 add(252, smallLinen);

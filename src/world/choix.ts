@@ -48,10 +48,12 @@ export class Choix {
     const all = this.w.collectLights(true), key = name(), named = all.map(l => ({ id: key(l), l })), on = this.lamps, ids = new Set(named.map(q => q.id));
     for (const id of on.keys()) if (!ids.has(id)) on.delete(id);
     if (all.length <= MAX_LIGHTS) { for (const { id } of named) on.set(id, cut || !this.known.has(id) ? 1 : Math.min(1, (on.get(id) ?? 0) + dt / RELAY)); this.known = ids; return; }
-    const rank = named.map(({ id, l }) => ({ id, v: l.id === 'lanterne' || l.id.startsWith('lampe:') ? 1e9 : worth(l, cam) * (on.has(id) ? HOLD : 1) + 1e-6 * l.intensity })).sort((a, b) => b.v - a.v), chosen = rank.slice(0, MAX_LIGHTS);
+    const rank = named.map(({ id, l }) => ({ id, v: l.id === 'lanterne' || l.id.startsWith('lampe:') ? 1e9 : l.vive ? 1e6 : worth(l, cam) * (on.has(id) ? HOLD : 1) + 1e-6 * l.intensity })).sort((a, b) => b.v - a.v), chosen = rank.slice(0, MAX_LIGHTS);
     if (cut) { on.clear(); for (const q of chosen) on.set(q.id, 1); this.known = ids; return; }
     const good = new Set(chosen.map(q => q.id)), v = new Map(rank.map(q => [q.id, q.v]));
     for (const [id, k] of on) { const n = clamp(k + (good.has(id) ? dt : -dt) / RELAY, 0, 1); if (n > 0 && (good.has(id) || v.get(id)! > 1e-3)) on.set(id, n); else on.delete(id); } // ce qui n'éclaire plus l'image s'en va tout de suite
+    // née d'un geste : la moins utile lui cède sa place d'un coup. En attendant le relais, elle se levait une seconde après son bruit, et semblait s'allumer toute seule
+    for (const { id, l } of named) if (l.vive && !on.has(id)) { if (on.size >= MAX_LIGHTS) { const cede = [...on.keys()].filter(q => !(v.get(q)! >= 1e6)).sort((a, b) => v.get(a)! - v.get(b)!)[0]; if (!cede) continue; on.delete(cede); } on.set(id, 1); }
     for (const { id, v: worthy } of chosen) if (!on.has(id) && on.size < MAX_LIGHTS) on.set(id, this.known.has(id) && worthy > 1e-3 ? .001 : 1);
     this.known = ids;
   }

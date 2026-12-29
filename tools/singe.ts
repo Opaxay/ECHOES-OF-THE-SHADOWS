@@ -44,6 +44,7 @@ import { createWorld, type GameWorld } from '../src/world/index';
 import { Nav } from '../src/world/nav';
 import { quietAudio } from '../src/world/quiet';
 import { Robot } from '../src/world/robot';
+import { DEBOUT } from '../src/world/items';
 import { dormeur } from '../tests/dortoir.robot';
 import { rang } from '../tests/grenier.robot';
 import { bodies } from '../tests/world.kit';
@@ -273,7 +274,7 @@ export function singe(lieu: string, graine: number, minutes: number, depart?: Sa
   const audio = { ...quietAudio(), sfx: (id: string, o: SfxOpts = {}) => { if (/^step_|cape|lantern_swing|drip|ui_|watcher_step/.test(id) || (id === 'item_rotate' && (geste === 'tourne' || geste === 'pose'))) return; if (process.env.SON === id) console.log(t.toFixed(2), geste, w.inEcho ? 'souvenir' : '', id, JSON.stringify(o)); const k = `${id}${o.of ? ' ' + String(o.of) : ''}`, l = sons.get(k) ?? []; l.push(t); while (l.length && l[0]! < t - 6) l.shift(); sons.set(k, l); if (l.length === 13 && l[0]! > t - 6) dis(`son répété : ${k}`, `13 fois en ${(t - l[0]!).toFixed(1)} s${repos ? ', sans rien toucher' : ''}`); }, hush: (q: Silence | null) => { tu = q; tuT = 0; } };
   const w = createWorld({ audio, input, models: MODELS, chars: bodies(), neuf: () => ici.make(), onSave: d => { saves.push(structuredClone(d)); }, onGoto: () => { fini = true; }, onEnd: () => { fini = true; } });
   if (depart) { saves.push(depart); w.enter(ici.make(), depart.checkpoint, structuredClone(depart)); } else w.enter(ici.make(), 'start', { bag: [...ici.bag], grace: 0, flags: {}, journal: [], playSeconds: 0 });
-  const tout = () => [...w.player.bag.filter(Boolean), ...w.objects.filter(o => w.pickable(o)).map(o => o.model), ...(ici.tendu?.(w) ?? [])].sort().join(' '); let inventaire = '', pris = false, morts = 0, resout = false;
+  const tout = () => [...w.player.bag.filter(Boolean), ...w.objects.filter(o => w.pickable(o)).map(o => DEBOUT[o.model] ?? o.model), ...(ici.tendu?.(w) ?? [])].sort().join(' '); let inventaire = '', pris = false, morts = 0, resout = false;
   const step = () => {
     input.update(); w.step(); t += 1 / 60; const m = w.reprise.salle?.morts ?? 0; const meurt = m > morts; morts = m; if (meurt) inventaire = ''; if (meurt && resout) throw new Error('mort'); // la salle recommence : chaque chose est rentrée chez elle
     const p = w.player, c = w.camera.pos;

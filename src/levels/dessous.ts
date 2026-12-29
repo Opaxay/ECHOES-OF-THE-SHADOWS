@@ -7,8 +7,9 @@ import type { DrawSprite, Frame, Light, PlacedObject, RGB, Rect, ShadowMask, Vec
 import type { Level, Script, World } from './api';
 import { suspendre } from '../world/bec';
 import { castMask } from '../world/shadowmask';
-import { BATTANTS, BOIS, FIGURINE, FLAMME, FLOTTE, YEUX, decalque, incline, laPorte, oeil, ombreAilee, ombreDebout, porteOuverte, AU_COU, DEBOUT, type Tenue, POSES, SALUTS, verse } from './dessous.dessins';
-import { Famille, image, vraie, type Image } from './dessous.gens';
+import { BATTANTS, BOIS, FIGURINE, FLAMME, FLOTTE, YEUX, decalque, laPorte, oeil, ombreAilee, ombreDebout, OUVRE, porteOuverte, regard, POSES, SALUTS, verse } from './dessous.dessins';
+import { Roue } from './dessous.roue';
+import { Famille, MORCEAUX, aQui, image, vraie, type Image } from './dessous.gens';
 import { Dessus } from './dessous.dessus';
 import { appel } from './dessous.echos';
 import { DESSOUS, DESSOUS_GEO as G, PONT, RUELLE } from './dessous.room';
@@ -17,7 +18,7 @@ import { aPortee } from './bloque';
 
 const N = G.nord, P = G.porte;
 /** Le milieu du géant au mur, une fois éveillé : son aile tombe juste sur la fosse. */
-const GEANT = 285;
+const GEANT = 292;
 /** Ce qu'on pardonne à deux ombres qui se rejoignent, px au mur ; et le temps d'y croire, s : lampe posée, ou tenue immobile. */
 const JOINT = { dx: 17, dz: 22, pose: .9, main: 1.3 };
 /** L'ombre du bois coule jusqu'à celle du géant : s après l'accord, une fois pleine ; s qu'il lui faut ; en combien d'images. */
@@ -26,8 +27,6 @@ const COULE = { apres: .62, s: .52, n: 18 };
 const PLACE = { dx: 32, bas: 56, haut: 132, tenir: 1, passer: 2.6 };
 /** Elle passe devant ce qui est pendu au mur, px : au même pixel, mais plus près de nous. */
 const DEVANT = 5;
-/** Notre ombre à genoux : sa grandeur pour des gens de taille 1, et jamais plus ; à quelle distance du bout de leur plancher ; le saut, s. */
-const GENOU = { k: 2.5, max: 2.7, loin: 13, vol: .46 };
 /** poser la lanterne avec le vrai geste : la main qui la lâche est vide après */
 interface Coeur { lamp: { put(): void } }
 const lisse = (k: number) => k * k * (3 - 2 * k), borne = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -35,7 +34,7 @@ const lisse = (k: number) => k * k * (3 - 2 * k), borne = (v: number, a = 0, b =
 export default function dessous(): Level {
   const salle = { ...DESSOUS, solids: [...DESSOUS.solids], lights: DESSOUS.lights.map(l => ({ ...l })) };
   const souvenir = appel(), PORTEE = souvenir.r;
-  let w!: World, gens!: Famille, dessus!: Dessus, geant: DrawSprite | null = null, aile: DrawSprite | null = null, yeux: DrawSprite[] = [], porte: DrawSprite | null = null, /** l'ombre des figurines, le temps d'un échange */ bois: DrawSprite | null = null, reflet!: DrawSprite, moi!: DrawSprite, maison!: PlacedObject;
+  let w!: World, gens!: Famille, dessus!: Dessus, roue!: Roue, geant: DrawSprite | null = null, aile: DrawSprite | null = null, yeux: DrawSprite[] = [], porte: DrawSprite | null = null, /** l'ombre des figurines, une par une (MORCEAUX), le temps d'un échange */ bois: DrawSprite[] = [], reflet!: DrawSprite, moi!: DrawSprite, maison!: PlacedObject;
   let pont = false, foi = 0, tenu = 0, la = 0, ouverte = false, final = false, occupe = false, coups = { n: 0, at: -9 }, frappe = false, attente = 0, t = 0, cligne = 4, arrivee = false, vue = false, salue = false, passe = false;
 
   const son = (id: Parameters<World['audio']['sfx']>[0], at: Vec2, gain = 1, rate = 1) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); };
@@ -52,9 +51,12 @@ export default function dessous(): Level {
     foi = borne(foi + (ok ? dt / (w.lantern.carried ? JOINT.main : JOINT.pose) : -dt * 1.8)); const r: Rect = { x: Math.round((c?.x ?? GEANT) - 66), y: 0, w: 132, h: 148 };
     if (foi > 0 || av > 0) w.setBelief('ailes', foi > 0 ? .2 + .7 * foi : 0, r); if (ok && av === 0) son('belief_rise', { x: r.x + 66, y: N }, .5); if (foi >= 1 && c) { w.setBelief('ailes', 1, r, false, { reelle: 1 }); w.run(eveiller(c.x)); }
   }
-  function dresser(x: number, n: number) { if (!geant || !aile) return; const o = ombreAilee(n); geant.frame = o.mur; aile.frame = ombreAilee(Math.min(n, POSES - 1)).sol; geant.x = aile.x = Math.round(x); const q = incline(YEUX.z, Math.max(0, n - POSES + 1) / SALUTS); fixer(x + YEUX.penche * Math.min(1, n / (POSES - 1)) + q.x, q.z); }
+  let droit = { x: 0, z: 0 }, or: Light | null = null;
+  function dresser(x: number, n: number) { if (!geant || !aile) return; geant.frame = ombreAilee(n).mur; aile.frame = ombreAilee(Math.min(n, POSES - 1)).sol; geant.x = aile.x = Math.round(x); droit = regard(n); fixer(x + droit.x); }
   /** Les deux yeux d'un seul tenant : arrondis chacun de son côté, ils se rapprochaient et s'écartaient d'un pixel. */
-  function fixer(x: number, bas = 0) { const m = Math.round(x), e = Math.round(YEUX.x); yeux.forEach((y, i) => { y.x = m + (i ? e : -e); y.z = Math.round(YEUX.z - bas); }); }
+  function fixer(x: number) { const m = Math.round(x), e = Math.round(YEUX.x); yeux.forEach((y, i) => { y.x = m + (i ? e : -e); y.z = Math.round(droit.z); }); }
+  /** L'or de son cercle éclaire pour de bon : le mur derrière lui se réchauffe, et l'on voit ses deux ailes jusqu'au bout. */
+  function dorer(k: number) { if (!or) { or = { id: 'aureole', pos: { x: GEANT, y: N + 26, z: 84 }, radius: 170, color: [1, .74, .4], intensity: 0, flicker: .04, castsShadow: false }; w.lights.push(or); } or.intensity = .62 * k; }
   const BOIS_IDS = ['geant_bois', 'ailes_bois'] as const;
   /** L'ombre du bois devient la sienne : elle ne dépend plus d'aucune lampe. Il ne reste au bois que ce qu'il en fait par terre. */
   function detacher() { for (const id of BOIS_IDS) { const o = objet(id); if (o) o.auSol = true; } }
@@ -62,12 +64,14 @@ export default function dessous(): Level {
     const o = ombreAilee(n); geant = { frame: o.mur, x, y: N + .6, z: 0 }; aile = { frame: o.sol, x, y: N + .7, z: 0 }; yeux = [0, 1].map(() => ({ frame: oeil(0), x, y: N + .8, z: 0, alpha: 0 })); w.extraSprites.push(geant, aile, ...yeux); dresser(x, n);
   }
   function* eveiller(x: number): Script {
-    pont = occupe = true; const p = w.player; p.frozen = true; son('belief_lock', { x, y: N }, .8); w.audio.hush?.({ depth: .7, fade: .8, keep: ['corps', 'cape', 'shadow_solid', 'sheet_on'] }); w.camera.focus = { x: 262, y: 135 }; 
+    let souffle = false; pont = occupe = true; const p = w.player; p.frozen = true; son('belief_lock', { x, y: N }, .8); w.audio.hush?.({ depth: .7, fade: .8, keep: ['corps', 'cape', 'shadow_solid', 'sheet_on'] }); w.camera.focus = { x: 262, y: 135 }; 
     // pendant que l'encre remplit l'ombre du bois, on peint ce qui l'attend, une image par pas : elle coule d'un trait jusqu'à la sienne
     const X = Math.round(x), f = flamme(), l: Frame[] = []; let i = 0; if (f) { const g = verse(castMask({ light: f, objects: w.objects.filter(o => (BOIS_IDS as readonly string[]).includes(o.model)), occluders: [], target: { kind: 'wall', y: N, rect: { x: X + BOIS.x0, y: 0, w: BOIS.w, h: BOIS.h } }, cell: 1, lisse: true }), COULE.n); for (let r = g.next(); ; r = g.next()) { if (r.done) { l.push(...r.value); break; } i++; yield 0; } }
     yield COULE.apres - i / 60; lever(x, 0); if (l.length) { geant!.frame = l[0]!; yield* pendant(.1, k => { geant!.alpha = k; }); detacher(); yield* pendant(COULE.s, k => { geant!.frame = l[Math.round(k * COULE.n)]!; }); } aile!.alpha = geant!.alpha = 1; detacher(); dresser(x, 0); yield .06;
-    for (const [k, a] of [[0, 1], [.5, 1], [1, 1]] as const) { for (const y of yeux) { y.frame = oeil(k); y.alpha = a; } yield .14; } yield .7; son('cape', { x, y: N }, .8, .7);
-    let n = -1; yield* pendant(2.7, k => { const m = Math.round(k * (POSES - 1)); dresser(x + (GEANT - x) * lisse(Math.min(1, k / .35)), m); if (m !== n) { n = m; if (m === 7) son('sheet_on', { x: GEANT + 50, y: N }, .7, .8); } });
+    // un ange, avant tout : ses deux ailes s'ouvrent en grand, son cercle d'or s'allume derrière lui. Ensuite seulement il ouvre les yeux, et l'on a le temps de le voir ; alors il nous tend la droite
+    son('cape', { x, y: N }, .9, .6); let n = -1; const va = (m: number, vers: number) => { if (m !== n) { n = m; dresser(vers, m); } };
+    yield* pendant(.85, k => { va(Math.round(lisse(k) * (OUVRE - 1)), x + (GEANT - x) * lisse(k)); dorer(lisse(borne(k * 2 - 1))); if (k > .45 && !souffle) { souffle = true; son('sheet_on', { x: GEANT, y: N }, .8, .7); son('belief_rise', { x: GEANT, y: N }, .6); w.camera.shake(.7, .2); w.burst('dust', { x: GEANT - 60, y: N + 12, z: 118 }, 5); w.burst('dust', { x: GEANT + 60, y: N + 12, z: 118 }, 5); } });
+    yield .3; for (const k of [0, .5, 1]) { for (const y of yeux) { y.frame = oeil(k); y.alpha = 1; } yield .12; } yield 1; son('cape', { x: GEANT, y: N }, .8, .7); yield* pendant(1.9, k => { const m = OUVRE - 1 + Math.round(k * (POSES - OUVRE)); if (m === OUVRE + 7 && n !== m) son('sheet_on', { x: GEANT + 50, y: N }, .6, .8); va(m, GEANT); });
     w.camera.shake(.8, .14); w.burst('dust', { x: PONT.x + PONT.w / 2, y: PONT.y + PONT.h, z: 2 }, 6); poser(); w.sketch('affiche_ailee'); yield .5; w.audio.hush?.(null, 2.4); w.camera.focus = null; p.frozen = occupe = false; w.checkpoint('pont'); w.run(saluer());
   }
   /** Il salue, comme on salue ici : tout le haut du corps, l'aile libre en l'air, les yeux fermés un instant. Une fois quand il s'éveille, une fois quand on lui passe sur l'aile. */
@@ -79,22 +83,23 @@ export default function dessous(): Level {
   /** Il respire à peine, et il nous suit des yeux. */
   function regarder(dt: number) {
     if (!yeux.length || occupe || salue) return; const q = w.player.pos; if (!passe && q.x > PONT.x + 20 && q.x < PONT.x + PONT.w) { passe = true; w.run(saluer()); return; }
-    cligne -= dt; const k = cligne > .16 ? 1 : cligne > .08 ? .5 : 0; if (cligne < 0) cligne = 3 + 4 * Math.abs(Math.sin(t * 3.1)); const d = borne((w.player.pos.x - GEANT) / 60, -1, 1); for (const y of yeux) { y.frame = oeil(k); y.alpha = 1; } fixer(GEANT + YEUX.penche + d * 1.4); }
+    cligne -= dt; const k = cligne > .16 ? 1 : cligne > .08 ? .5 : 0; if (cligne < 0) cligne = 3 + 4 * Math.abs(Math.sin(t * 3.1)); const d = borne((w.player.pos.x - GEANT) / 60, -1, 1); for (const y of yeux) { y.frame = oeil(k); y.alpha = 1; } fixer(GEANT + droit.x + d * 1.4); }
 
   // ───── la petite maison ─────
   /** L'ombre des figurines, ou celle des murs seuls quand leurs vrais gens sont là. */
   function meubler(habitee: boolean) { const id = habitee ? 'maison_ombre' : 'maison_murs', o = objet(habitee ? 'maison_murs' : 'maison_ombre'); if (o) w.removeObject(o.uid); if (!objet(id)) w.addObject(id, { ...G.maison }).visible = false; }
-  let decoupe: { cle: string; l: ShadowMask[]; frame?: Frame } = { cle: '', l: [] };
+  let decoupe: { cle: string; l: ShadowMask[]; frames?: Frame[] } = { cle: '', l: [] };
   /** L'ombre des figurines seules, à part de celle des murs : posée sur le vrai mur, elle prend ou rend la place en fondu. */
-  function figurines(f: Light, i: Image): DrawSprite { let d: ReturnType<typeof decouper>; do d = decouper(f, i); while (!d); const s: DrawSprite = { frame: d.frame, x: d.x, y: N + .4, z: 0, alpha: 0 }; w.extraSprites.push(s); return s; }
+  function figurines(f: Light, i: Image): DrawSprite[] { let d: ReturnType<typeof decouper>; do d = decouper(f, i); while (!d); const { x } = d, s = d.frames.map((frame): DrawSprite => ({ frame, x, y: N + .4, z: 0, alpha: 0 })); w.extraSprites.push(...s); return s; }
+  const ranger = () => { bois.forEach(ote); bois = []; };
   /** Cette ombre-là, un tiers à chaque appel, gardée tant que la lampe ne bouge pas : d'un coup elle prend 25 ms, et l'on attend toujours un peu avant d'en avoir besoin. */
-  function decouper(f: Light, i: Image): { frame: Frame; x: number } | null {
+  function decouper(f: Light, i: Image): { frames: Frame[]; x: number } | null {
     const l = Math.ceil((MAISON.l + 1) * i.k), rect: Rect = { x: Math.round(i.x) - l, y: 0, w: 2 * l, h: Math.min(144, Math.ceil(i.z + MAISON.mur * i.k)) }, prend = (model: PlacedObject['model']) => castMask({ light: f, objects: [{ uid: -1, model, pos: { ...G.maison }, yaw: 0, flip: 0, castsShadow: true, visible: true }], occluders: [], target: { kind: 'wall', y: N, rect }, cell: 1, lisse: true });
     const cle = [f.pos.x, f.pos.y, f.pos.z, f.radius, rect.x, rect.w, rect.h].join(); if (decoupe.cle !== cle) decoupe = { cle, l: [] }; const q = decoupe;
-    if (!q.frame) { if (q.l.length < 2) q.l.push(prend(q.l.length ? 'maison_murs' : 'maison_ombre')); else q.frame = decalque(q.l[0]!, q.l[1]!); } return q.frame ? { frame: q.frame, x: rect.x } : null;
+    if (!q.frames) { if (q.l.length < 2) q.l.push(prend(q.l.length ? 'maison_murs' : 'maison_ombre')); else q.frames = decalque(q.l[0]!, q.l[1]!, MORCEAUX.length, (x, z) => MORCEAUX.indexOf(aQui((x + rect.x - i.x) / i.k, (z - i.z) / i.k))); } return q.frames ? { frames: q.frames, x: rect.x } : null;
   }
   /** Les vrais gens prennent la place des figurines : l'ombre du bois s'efface sous eux. */
-  function remplacer(f: Light, i: Image) { ote(bois); bois = figurines(f, i); bois.alpha = 1; meubler(false); }
+  function remplacer(f: Light, i: Image) { ranger(); bois = figurines(f, i); for (const b of bois) b.alpha = 1; meubler(false); }
   /** Notre ombre au mur. */
   function mienne(f: Light | null) { const p = w.player; if (!f || w.lantern.carried || !p.visible) return null; const q = tombe(f.pos, p.pos.x, p.pos.y, 33); return q && p.pos.y > N + 4 ? q : null; }
   function habiter(dt: number) {
@@ -104,7 +109,7 @@ export default function dessous(): Level {
     const vivant = gens.vif > 0, m = mienne(f), pres = !!m && Math.abs(m.x - P.x) < 84 && m.z > PLACE.bas - 10, sur = pres && Math.abs(m.x - P.x) < PLACE.dx && m.z > PLACE.bas && m.z < PLACE.haut;
     gens.update(dt, bon ? i : null, vivant && pres ? m.x : null);
     // la lampe bouge : l'ombre du bois revient sous eux avant qu'ils ne s'effacent, et non après ; elle s'arrête : ils la reprennent
-    if (vivant && !bon && !objet('maison_ombre')) { ote(bois); bois = null; meubler(true); } else if (gens.vif > 0 && bon && objet('maison_ombre')) remplacer(f!, i); if (bois) { bois.alpha = 1 - gens.vif; if (gens.vif >= 1) { ote(bois); bois = null; } }
+    if (vivant && !bon && !objet('maison_ombre')) { ranger(); meubler(true); } else if (gens.vif > 0 && bon && objet('maison_ombre')) remplacer(f!, i); bois.forEach((b, n) => { b.alpha = 1 - gens.ne(MORCEAUX[n]!); }); if (gens.ne('dame') >= 1) ranger();
     const v = w.player.vel, bouge = Math.hypot(v.x, v.y) > 14; la = borne(la + (gens.la && sur ? dt / (bouge ? PLACE.passer : PLACE.tenir) : -dt * 1.4));
     if (m && !occupe) { const bas = Math.round(f!.pos.z * (1 - m.k)); moi.frame = ombreDebout(m.k, Math.max(0, -bas), Math.floor(t * 8) % FLOTTE); moi.x = Math.round(m.x); moi.z = Math.max(0, bas) + DEVANT; } moi.alpha = lisse(la); w.ownShadow = .5 - .36 * lisse(la);
     if (la >= 1) w.run(rentrer(1, m!.x, m!.k, Math.max(0, -Math.round(f!.pos.z * (1 - m!.k)))));
@@ -113,18 +118,12 @@ export default function dessous(): Level {
   function* rentrer(issue: 1 | -1, x = 0, k = 1, sous = 0): Script {
     occupe = true; const p = w.player; p.frozen = true; p.facing = 'n'; w.audio.hush?.({ depth: .75, fade: .7, keep: ['corps', 'cape', 'dog_happy', 'dog_whine', 'dog_growl', 'child_laugh', 'mother_breath', 'door_open', 'knock'] });
     if (issue > 0) {
-      // on l'a reconnue : le bord s'allume, elle vit tant qu'on lui fait fête. Il met un genou à terre, et son ombre se met à leur taille : une grande chose noire sur une porte ferait peur
-      son('belief_lock', { x: P.x, y: N }, .7); const b = gens.seuil!, K = Math.min(GENOU.max, GENOU.k * b.taille), la = borne(x, b.x + GENOU.loin * K, b.x + (GENOU.loin + 5) * K), noire = w.ownShadow ?? .14, tenue: Tenue = { ...DEBOUT }; let fete = true, n = 0, g = 0;
-      w.run((function* (): Script { while (fete) { n = Math.min(3, n + 1 / 8); const q = lisse(g), bas = Math.round(sous * (1 - q)); moi.frame = ombreDebout(k + (K - k) * q, bas, Math.floor(t * 8) % FLOTTE, Math.round(n), tenue); moi.x = Math.round(x + (la - x) * q); moi.z = DEVANT; w.ownShadow = noire * (1 - q); yield 0; } })());
-      w.run((function* (): Script { yield .3; p.anim = 'kneel'; yield* pendant(1, q => { g = q; tenue.genou = lisse(q); tenue.bras = lisse(borne((q - .4) / .6)); }); })());
-      yield* gens.joie(function* (de) {
-        // il a sauté : un arc, les bras devant ; puis le choc, qui nous fait reculer d'un rien, et ses jambes qui battent
-        const u = (de.x - la) / K, v = de.z / K + 4.2, petit = tenue.petit = { u, v, serre: 0, jambes: 0 }; yield* pendant(GENOU.vol, q => { petit.u = u + (AU_COU.u - u) * q; petit.v = v + (AU_COU.v - v) * q * q + 3 * Math.sin(q * Math.PI); petit.serre = lisse(borne((q - .7) / .3)); });
-        son('cape', { x: la, y: N }, .8, 1.1); const t0 = t; w.run((function* (): Script { yield .8; son('child_laugh', { x: la, y: N }, .5, 1.06); })()); w.run((function* (): Script { while (fete) { const s = t - t0; /* par cinquièmes : moins d'un pixel, et les mêmes images resservent */ tenue.recul = Math.round(11 * Math.exp(-2.6 * s) * Math.cos(4.4 * s) + 1.25 * Math.sin(s * 1.7)) / 5; petit.jambes = Math.round(8.5 * Math.exp(-.9 * s) * Math.sin(8 * s) + 2 * Math.sin(2.4 * s)) / 5; yield 0; } })());
-      });
-      fete = false; p.anim = 'rise';
+      // on l'a reconnue : le bord s'allume. Il va vers le mur, son ombre rapetisse, comme toujours : à leur taille, elle est au pas de leur porte
+      son('belief_lock', { x: P.x, y: N }, .7); const b = gens.seuil!, K = 1.6 * b.taille, noire = w.ownShadow ?? .14, de = { ...p.pos }, but = { x: b.x + 6, y: N + 30 }; p.anim = 'walk';
+      yield* pendant(1.05, v => { const q = lisse(v); moi.frame = ombreDebout(k + (K - k) * q, Math.round(sous * (1 - q)), Math.floor(t * 8) % FLOTTE, Math.min(3, Math.round(v * 8))); moi.x = Math.round(x + (b.x - 2 - x) * q); moi.z = Math.round(b.z * q) + DEVANT; w.ownShadow = noire * (1 - q); p.pos.x = de.x + (but.x - de.x) * v; p.pos.y = de.y + (but.y - de.y) * v; });
+      p.anim = 'idle_n'; w.run(pendant(.2, q => { moi.alpha = 1 - q; })); w.run((function* (): Script { yield .5; p.anim = 'kneel'; })()); yield* gens.joie(); p.anim = 'rise';
     } else yield* gens.peur();
-    w.flags.dessous = issue; w.weigh(issue > 0 ? .3 : -.2); const a = moi.alpha ?? 0; const f = flamme(), i = f && image(f.pos); ote(bois); bois = f && i ? figurines(f, i) : null; w.run(gens.effacer(.9)); yield* pendant(.9, k => { moi.alpha = a * (1 - k); if (bois) bois.alpha = k; if (issue > 0) w.ownShadow = .5 * k; }); p.anim = null; la = 0; meubler(true); ote(bois); bois = null; son('door_open', { x: P.x, y: N }, .8, .9); yield* pendant(1.7, ouvrir); w.audio.hush?.(null, 3); w.unload(); ouverte = true; p.frozen = occupe = false; w.checkpoint('porte');
+    w.flags.dessous = issue; w.weigh(issue > 0 ? .3 : -.2); const a = moi.alpha ?? 0; const f = flamme(), i = f && image(f.pos); ranger(); if (f && i) bois = figurines(f, i); w.run(gens.effacer(.9)); yield* pendant(.9, k => { moi.alpha = a * (1 - k); for (const b of bois) b.alpha = k; if (issue > 0) w.ownShadow = .5 * k; }); p.anim = null; la = 0; meubler(true); ranger(); son('door_open', { x: P.x, y: N }, .8, .9); yield* pendant(1.7, ouvrir); w.audio.hush?.(null, 3); w.unload(); ouverte = true; p.frozen = occupe = false; w.checkpoint('porte');
   }
   function ouvrir(k: number) { if (!porte) { porte = laPorte(1); w.extraSprites.push(porte); } porte.frame = porteOuverte(Math.max(1, Math.round(k * BATTANTS))); w.ambience.sunColor = RUELLE.map(c => c * lisse(k)) as RGB; const l = w.lights.find(q => q.id === 'ruelle')!; l.intensity = .85 * lisse(k); }
 
@@ -166,13 +165,13 @@ export default function dessous(): Level {
       if (debut) { delete f.dessous; delete f.ds_pantin; } w.unload(true);
       p.hasLantern = l.carried = l.lit = true; p.facing = 'e'; w.ownShadow = .5; w.camera.bounds = { x: 0, y: 0, w: G.w, h: G.h }; w.audio.music('dessous', 3);
       w.addObject('geant_bois', { ...G.geant, z: 0 }); w.addObject('ailes_bois', { ...G.ailes }); maison = w.addObject('maison_poupee', { ...G.maison }); maison.castsShadow = false; meubler(true);
-      gens = new Famille(w); dessus = new Dessus(w, (f.salle ?? 0) > 0, !debut); reflet = { frame: FLAMME, x: 0, y: N + 7.5, z: 0, alpha: 0 }; moi = { frame: ombreDebout(2.9), x: P.x, y: N + 1.5 + DEVANT, z: DEVANT, alpha: 0 }; w.extraSprites.push(reflet, moi); w.lights.push({ id: 'ruelle', pos: { x: P.x, y: N + 14, z: 40 }, radius: 250, color: [1, .72, .4], intensity: 0, flicker: 0, castsShadow: false });
+      gens = new Famille(w); dessus = new Dessus(w, (f.salle ?? 0) > 0, !debut); roue = new Roue(w); reflet = { frame: FLAMME, x: 0, y: N + 7.5, z: 0, alpha: 0 }; moi = { frame: ombreDebout(2.9), x: P.x, y: N + 1.5 + DEVANT, z: DEVANT, alpha: 0 }; w.extraSprites.push(reflet, moi); w.lights.push({ id: 'ruelle', pos: { x: P.x, y: N + 14, z: 40 }, radius: 250, color: [1, .72, .4], intensity: 0, flicker: 0, castsShadow: false });
       w.hotspots.push({ id: 'porte', x: P.x, y: N + 12, r: 22, enabled: !fini });
-      for (let n = 0; n < POSES; n++) ombreAilee(n); if (!debut) { pont = true; detacher(); lever(GEANT, POSES - 1); poser(); } if (fini) { f.dessous ||= -1; ouverte = true; ouvrir(1); } vue = point === 'loge' || fini; if (debut) w.run(arriver((f.salle ?? 0) > 0)); else w.checkpoint(point);
+      for (let n = 0; n < POSES; n++) ombreAilee(n); if (!debut) { pont = true; detacher(); lever(GEANT, POSES - 1); dorer(1); poser(); } if (fini) { f.dessous ||= -1; ouverte = true; ouvrir(1); } vue = point === 'loge' || fini; if (debut) w.run(arriver((f.salle ?? 0) > 0)); else w.checkpoint(point);
     },
     update(_, dt) {
       // le mur ne se souvient que s'il est libre : ni géant à éveiller, ni gens de la petite maison, ni porte ouverte
-      t += dt; const p = w.player, l = w.lantern; souvenir.r = pont && !occupe && !ouverte && gens.vif <= 0 ? PORTEE : 0; dessus.update(dt);
+      t += dt; const p = w.player, l = w.lantern; souvenir.r = pont && !occupe && !ouverte && gens.vif <= 0 ? PORTEE : 0; dessus.update(dt); roue.update(dt);
       if (!pont && !arrivee) joindre(dt); regarder(dt); if (pont && !ouverte && !occupe) habiter(dt); else if (occupe && !ouverte) gens.update(dt, image(flamme()?.pos ?? { x: 0, y: 0, z: 0 }), null);
       // dans le miroir, il n'y a que la lampe
       const o = flamme(), M = G.miroir, d = o ? o.pos.y - N - 14 : 0, vu = !!o && o.pos.x > M.x0 + 9 && o.pos.x < M.x1 - 9 && d > 0 && d < 110; reflet.alpha = vu ? borne(1 - d / 130) * borne(Math.min(o.pos.x - M.x0 - 9, M.x1 - 9 - o.pos.x) / 8) * borne(Math.min(d, 110 - d) / 8) : 0; if (o && vu) { reflet.x = Math.round(o.pos.x); reflet.z = Math.round(20 + d * .3 + o.pos.z * .6); }
@@ -180,7 +179,7 @@ export default function dessous(): Level {
       if (ouverte && !final && !p.frozen && Math.abs(p.pos.x - P.x) < P.l / 2 - 2 && p.pos.y < N + 17 && p.facing === 'n') { if (l.carried && l.lit) w.run(partir()); else if (w.input.move.y < -.3) { p.facing = 's'; w.hint('lantern', { ...l.pos, z: 18 }); } }
       if (frappe && w.input.pressed('use') && t > coups.at) attente = Math.min(3, attente + 1);
     },
-    onUse(_, id) { if (id === 'porte' && !frappe && !occupe) { attente = 0; w.run(toc()); } },
+    onUse(_, id) { if (id === 'porte' && !frappe && !occupe) { attente = 0; w.run(toc()); } else if (id === 'tambour' && !w.player.frozen) w.run(roue.pousser(() => !occupe)); },
     onBell() { if (!occupe && gens.la) son('dog_whine', { x: 676, y: N }, .25, 1.15); },
   };
 }

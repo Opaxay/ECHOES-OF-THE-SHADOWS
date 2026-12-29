@@ -5,11 +5,13 @@
  * L'idée se montre toute seule avant d'être demandée : deux gouttes tombent l'une après l'autre devant la même poche, et son trou noir saute d'un endroit du mur à l'autre.
  * À la porte, un seul geste répond à chaque coup de cloche : la main de l'un d'eux descend à la hauteur de la dernière encoche, là où quelqu'un manque. Ce qu'elle trouve dit au joueur ce qui ne va pas.
  */
-import type { DrawSprite, Flip, Frame, ItemId, MusicId, PlacedObject, SfxId, Vec2, Vec3 } from '../core/types';
+import type { DrawSprite, Flip, Frame, ItemId, Light, MusicId, PlacedObject, SfxId, Vec2, Vec3 } from '../core/types';
 import { MAIN } from '../art/forge';
 import type { Level, Script, Watcher, World } from './api';
 import { Cape } from './cape';
 import { glas } from '../world/oiseau';
+import { Ronds } from './dortoir.ronds';
+import { ChosesForge } from './fonderie.choses';
 import { encoche, veillee, type Regie } from './fonderie.echos';
 import { Forge } from './fonderie.forge';
 import { Souffle } from './fonderie.souffle';
@@ -39,6 +41,8 @@ type Temps = [number, () => void];
 interface Lu { quoi: 'vide' | 'bas' | 'trop' | 'juste' | 'ecoute'; x: number; h: number; l: number; bruit: Vec3; figure: string }
 /** D'où la petite cloche alerte le forgeron, px : au mur des adieux, oui ; à la grande porte, non. */
 const K_CLOCHE = 330, /** ce qu'un géant arrêté net reprend d'allure, px/s */ K_ALLURE = 40;
+/** Un coup de cloche vu comme une lumière : d'où à où il s'ouvre, px ; en combien de temps, s ; sa force au mur. */
+const ONDE = { r0: 34, r: 215, vie: .55, force: .95 };
 /** Les deux gouttes : sur le seau, puis dans la flaque ; un souffle entre les deux, un plus long après. */
 const GOUTTES = { cycle: 4.4, seconde: 1.7 };
 const RONDES: [Vec2[], Vec2[]] = [[{ x: 692, y: 226 }, { x: 590, y: 240 }, { x: 640, y: 172 }], [{ x: 888, y: 226 }, { x: 990, y: 240 }, { x: 940, y: 172 }]];
@@ -76,7 +80,7 @@ export default function fonderie(): Level {
   const poche = pocheOmbre(0), poches = Array.from({ length: SPRITES.poche.frames }, (_, i) => pocheOmbre((i - MI) * SPRITES.poche.pas)); salle.occluders.push(...poche);
   /** tient : la porte est fermée, on peut essayer. geste : sa main cherche. epreuve : elle s'est posée, on ne bouge plus. ouverte, chasse : les deux issues. */
   let w!: World, etape: 'tient' | 'geste' | 'epreuve' | 'ouverte' | 'chasse' = 'tient', t = 0, cran: number = C.depart, musique = '', occupe = false, sorti = false, salues = false, encore = false, /** l'appui qui vient de lancer la scène : il ne compte pas deux fois */ appui = false;
-  let ouest!: Watcher, est!: Watcher, ecouteur!: Watcher, forge!: Forge, souffle!: Souffle, chariot!: PlacedObject, cape!: Cape, cloche!: PetiteCloche; const nuit = new Nuit(1.9, false);
+  let ouest!: Watcher, est!: Watcher, ecouteur!: Watcher, forge!: Forge, souffle!: Souffle, chariot!: PlacedObject, cape!: Cape, cloche!: PetiteCloche, ronds!: Ronds, choses!: ChosesForge; const nuit = new Nuit(1.9, false);
   /** ce qu'on guette après un coup de cloche */
   const guet = { coups: 0, vu: 0, lu: null as Lu | null, /** s depuis son dernier geste, et ce qu'il attend avant de le refaire tout seul */ seul: 0, attend: K.attente.vide as number, /** où étaient les objets */ figure: '', /** s sans bouger sur la marche ; et si l'on y a déjà été touché */ la: 0, touche: false, /** on vient d'y monter */ vif: false, fois: 0, /** l'ombre de l'autre est au mur : d'où l'on a sonné */ ancien: null as Vec3 | null, /** ce coup-là a rompu l'épreuve : il l'a dérangé, il ne lui a rien demandé */ rompu: false };
   /** les cinq secondes */
@@ -220,22 +224,28 @@ export default function fonderie(): Level {
   const effacer = () => { const k = w.player.pos.x > 480 /* on réveille ce souvenir d'aussi loin : il restait alors devant, et cachait la main */ ? w.echoAmount : 0; ouest.alpha = 1 - .94 * k; est.alpha = 1 - .6 * k; };
   /**
    * UN BRUIT EST UNE LAMPE, et ici on le voit. Le coup de cloche éclaire la porte de l'endroit même où il a sonné, le temps que la main cherche : ce qui l'arrête laisse au mur la forme noire que le géant touchera, à côté des encoches.
-   * C'est la même ombre que celle qu'il entend (`findShape`, `sound`) : même point de départ, même mur. Elle monte sans éclat, et s'en va avec lui.
+   * C'est la même ombre que celle qu'il entend (`findShape`, `sound`) : même point de départ, même mur. Elle s'en va avec lui.
+   * QUI l'allume : on a cru qu'une lampe s'était allumée toute seule. La clarté part donc de NOTRE cloche, blanche comme un bruit et non orangée comme les braises : elle naît dans sa main, s'ouvre en rond jusqu'au mur, où l'ombre se lève quand elle y arrive ; et tant que le bronze chante, il luit là où l'on a sonné.
    */
-  const lueur = { k: 0, reste: 0, /** ce geste-là répond à une cloche, même si un souvenir s'est joué entre les deux */ sonnee: false };
+  const lueur = { k: 0, reste: 0, /** ce geste-là répond à une cloche, même si un souvenir s'est joué entre les deux */ sonnee: false, /** s depuis le coup */ age: 9, /** le bronze qui luit dans sa main */ main: { id: 'bruit_main', pos: { x: 0, y: 0, z: 0 }, radius: 40, color: [.7, .9, 1], intensity: 0, flicker: 0, castsShadow: false, vive: true } as Light };
   function luire(dt: number) {
-    const l = w.lights.find(q => q.id === 'bruit'), b = w.sons.bell; if (!l) return; lueur.reste -= dt;
-    if (b && b.age < .1 && etape !== 'chasse' && devant(b.pos)) { if (loin(l.pos, b.pos) > 3) lueur.k *= .35; l.pos = { ...b.pos }; lueur.reste = 3; lueur.sonnee = true; } if (etape === 'tient' && !guet.lu && lueur.reste <= 0 && !w.inEcho) lueur.sonnee = false;
+    const l = w.lights.find(q => q.id === 'bruit'), b = w.sons.bell; if (!l) return; lueur.reste -= dt; lueur.age += dt;
+    if (b && b.age < .1 && etape !== 'chasse' && devant(b.pos)) { if (lueur.age > .2) { lueur.age = 0; lueur.k *= .35; ronds.onde(b.pos, ONDE.r, ONDE.vie); } l.pos = { ...b.pos }; lueur.reste = 3; lueur.sonnee = true; } if (etape === 'tient' && !guet.lu && lueur.reste <= 0 && !w.inEcho) lueur.sonnee = false;
     const oui = !w.inEcho && lueur.reste > 0 || etape === 'epreuve' || (etape === 'ouverte' && occupe && porte.k < .02); if (etape === 'geste' && lueur.sonnee) lueur.reste = Math.max(lueur.reste, .3);
-    lueur.k += borne(+oui - lueur.k, -dt / 1.6, dt / .3); l.intensity = .68 * lueur.k * (1 - w.echoAmount);
+    lueur.k += borne(+oui - lueur.k, -dt / 1.6, dt / .3); const va = 1 - w.echoAmount, u = borne(lueur.age / ONDE.vie, 0, 1); l.intensity = ONDE.force * lueur.k * va; l.radius = ONDE.r0 + (ONDE.r - ONDE.r0) * u * (2 - u);
+    const m = lueur.main; m.pos = { x: l.pos.x, y: l.pos.y + 10, z: 22 }; m.intensity = va * lueur.k * (1 + 1.6 * Math.max(0, 1 - lueur.age / .7) + .7 * Math.max(0, calme.echo - .6)); if (m.intensity > .01 !== w.lights.includes(m)) w.lights = m.intensity > .01 ? [...w.lights, m] : w.lights.filter(o => o !== m);
     // sans cloche, quand il refait son geste tout seul, c'est le reflet des braises qui monte sur la marche
     const s = w.lights.find(q => q.id === 'seuil'), q = feux.get('seuil'); if (s && q) s.intensity = q.i * jour * (1 + tirage.k * (.6 - .7 * lueur.k));
   }
   /** Le cadre se pose sur la marche, l'anneau et la planche tant que la main cherche ; s'il s'écarte, il reste à l'image. */
   let cadree = false;
   function cadrer() {
+    // une chose à la main, il vise : la vue glissait sous la souris quand le géant s'éveillait, et la chose tombait à côté. Elle attend qu'il l'ait posée
+    if (enMain() && (etape === 'geste' || etape === 'tient') && !w.inEcho) return;
     const oui = (etape === 'geste' || etape === 'epreuve' || (etape === 'ouverte' && occupe)) && !w.inEcho, p = w.player.pos; if (oui) w.camera.focus = { x: borne(PLACE + 18, p.x - 200, p.x + 200), y: borne(168, p.y - 104, p.y + 104) }; else if (cadree && !w.inEcho) w.camera.focus = null; cadree = oui;
   }
+
+  const enMain = () => !!(w as unknown as { hand: { item: ItemId | null } }).hand.item;
 
   // ───── la première issue ─────
   function commencer(lu: Lu) {
@@ -258,7 +268,7 @@ export default function fonderie(): Level {
   /** Les cinq secondes. Le bronze chante encore : l'ombre reste au mur tant que rien ne bouge. */
   function tenir(dt: number) {
     if (etape !== 'epreuve' && !(etape === 'ouverte' && occupe)) return;
-    if ((calme.echo -= dt) <= 0) { calme.echo = 1.1; w.ping({ ...calme.bruit, z: OREILLE }, .55); }
+    if ((calme.echo -= dt) <= 0) { calme.echo = 1.1; w.ping({ ...calme.bruit, z: OREILLE }, .55); ronds.onde(calme.bruit, 46, .8); }
     if (etape !== 'epreuve' || w.inEcho) return; const p = w.player; calme.t += dt; if (calme.t < K.sursis) calme.ancre = { ...p.pos }; else if (loin(p.pos, calme.ancre) > 2.5 || figure() !== calme.figure) { rompre(); return; }
     w.setBelief('petit', borne(calme.t / K.calme, 0, 1), calme.ombre);
   }
@@ -431,7 +441,7 @@ export default function fonderie(): Level {
   return {
     id: 'fonderie', room: salle, peur: { fond: PEUR.fond, danger: () => (etape === 'ouverte' || etape === 'epreuve' || (danger.k <= 0 && (etape === 'geste' || devant(w.player.pos))) ? null : danger.k) }, echoes: [{ ...veillee(regie), once: true }, { ...encoche(regie), once: true }],
     init(monde, point) {
-      w = monde; const p = w.player, f = w.flags; p.hasLantern = false; if (!(point in S)) point = 'start';
+      w = monde; ronds = new Ronds(w); const p = w.player, f = w.flags; p.hasLantern = false; if (!(point in S)) point = 'start';
       if (point === 'start' || point === 'dortoir') for (const k of Object.keys(f)) if (k.startsWith('fonderie')) delete f[k];
       for (const l of w.lights) feux.set(l.id, { i: l.intensity, r: l.radius });
       if (point === 'ouverte') f.fonderie = 1; if (point === 'chasse') f.fonderie = -1; const issue = f.fonderie ?? 0; etape = issue > 0 ? 'ouverte' : issue < 0 ? 'chasse' : 'tient';
@@ -444,7 +454,8 @@ export default function fonderie(): Level {
       for (const id of ['chariot_s', 'chariot_n']) w.hotspots.push({ id, x: C.x, y: C.crans[cran]!, r: 38, enabled: false, hint: true, prop: chariot.uid }); prises(); guet.figure = figure(); pile = empiler(); if (seul()) guet.attend = K.attente.arrivee;
       if (issue > 0) { tirage.k = tirage.vers = .3; feu(); } if (issue) { degager(); for (const v of geants()) { v.pos = poste(v); v.path = [poste(v)]; v.hearing = 1; } forge.sourd = true; ecouteur.hearing = 1; if (issue < 0) { compris = true; forge.tendre(true); arreter(); lacher(); } }
       p.facing = point === 'start' || point === 'dortoir' || point === 'chasse' ? 'e' : 'n';
-      cloche = new PetiteCloche(w, 'fonderie', { libre: () => !occupe && !p.frozen, tient: oui => { occupe = p.frozen = oui; } }); cloche.commencer(); jouer(issue < 0 ? 'veilleur' : 'fonderie', 4); if (etape === 'tient') w.crow({ ...PERCHOIR }, { perched: true, z: 93, seconds: 90, stare: G.forgeron });
+      cloche = new PetiteCloche(w, 'fonderie', { libre: () => !occupe && !p.frozen, tient: oui => { occupe = p.frozen = oui; } }); cloche.commencer();
+      choses = new ChosesForge(w, { tenir: () => { occupe = p.frozen = true; p.vel.x = p.vel.y = 0; }, rendre: () => { p.anim = null; p.animSpeed = 1; occupe = p.frozen = false; }, son, pousser: () => { balance.elan = 1.6; }, souffler: () => { souffle.froler(.6); } }); jouer(issue < 0 ? 'veilleur' : 'fonderie', 4); if (etape === 'tient') w.crow({ ...PERCHOIR }, { perched: true, z: 93, seconds: 90, stare: G.forgeron });
       if (typeof createImageBitmap === 'function') for (const id of ['porte', 'poche', 'outils', 'soufflet'] as const) void bande(id).then(images => { if (w.level !== this) return; if (id === 'porte') porte.image = new Porte(w, images[0]!); else if (id === 'soufflet') souffle.charger(images); else if (id === 'outils') w.extraSprites.push(forge.outils = { frame: images[0]!, ...SPRITES.outils.at, alpha: 0 }); else { balance.images = images; w.extraSprites.push(balance.s = { frame: images[balance.i]!, ...SPRITES.poche.at }); } });
     },
     update(_, dt) {
@@ -455,8 +466,8 @@ export default function fonderie(): Level {
       if (Math.abs(tirage.k - tirage.vers) > .001) { tirage.k += borne(tirage.vers - tirage.k, -dt / 2.2, dt / 2.2); feu(); }
       su = ecouteur.state === 'ronde' || ecouteur.state === 'retour' ? 0 : su + dt;
       if (appel && !forge.couvre && (attend -= dt) <= 0) { w.noise(appel, 520); appel = null; } if (!appel) attend = .08;
-      poser(); goutter(dt); remplir(dt); balancer(dt); lire(); veiller(dt); tenir(dt); luire(dt); forge.update(dt); souffle.update(dt, chose('habit') ?? null); feu(); monter(); saluerCorbeau(); cadrer(); effacer(); repousser(dt); craindre(dt); prises(); nuit.update(w, dt, undefined, cape.fondu); if (!occupe && etape !== 'ouverte' && etape !== 'epreuve') cape.update(tous());
-      porte.image?.ouvrir(porte.k); cloche.update(dt);
+      poser(); goutter(dt); remplir(dt); balancer(dt); lire(); veiller(dt); tenir(dt); luire(dt); ronds.update(dt); forge.update(dt); souffle.update(dt, chose('habit') ?? null); feu(); monter(); saluerCorbeau(); cadrer(); effacer(); repousser(dt); craindre(dt); prises(); nuit.update(w, dt, undefined, cape.fondu); if (!occupe && etape !== 'ouverte' && etape !== 'epreuve') cape.update(tous());
+      porte.image?.ouvrir(porte.k); cloche.update(dt); choses.guetter(); if (!occupe && etape !== 'epreuve' && etape !== 'chasse' && danger.k < .3 /* cherché, on a mieux à faire, et la main qui touche ne protège de rien */) choses.montrer();
       if (etape === 'tient' && !occupe && !w.flags.fonderie_porte && p.pos.x > 640 && geants().every(v => v.state === 'dort')) { w.flags.fonderie_porte = 1; reprise('porte'); }
       if (etape === 'ouverte' && !salues && porte.k >= 1 && !occupe && p.pos.y < 218 && Math.abs(p.pos.x - P.cx) < 74) { salues = true; w.run(effacement()); }
       if (!sorti && porte.k >= 1 && !occupe && !cloche.oubliee(p.pos.y < G.wallY + 12 && Math.abs(p.pos.x - P.cx) < P.course) && p.pos.y < G.wallY + 1 && Math.abs(p.pos.x - P.cx) < P.course) { sorti = true; w.run(sortir()); }

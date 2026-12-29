@@ -15,7 +15,7 @@ const pagesDe = (sketches: readonly string[]) => [...new Set(sketches.map(sketch
 
 export class Journal {
   private pages: string[] = []; private spread = 0; private a = 0; private open_ = false; private time = 0;
-  private turn: { dir: 1 | -1; t: number; from: number } | null = null; private nudge = 0;
+  private turn: { dir: 1 | -1; t: number; from: number } | null = null; private nudge = 0; /** s avant que l'autre coin réponde : les autres pages sont de ce côté-là */ private autre = 0;
   /** la lampe passée derrière la feuille ; la page à tourner attend qu'elle s'écarte */
   private readonly jour = new ContreJour(); private attend: 1 | -1 | 0 = 0; private eteint: Uint32Array | null = null;
   /** croquis déjà vus se dessiner ; tenu par l'interface, qui l'enregistre */
@@ -36,7 +36,7 @@ export class Journal {
   private ids(s: number): [number, number] { return [2 * s - 1, 2 * s]; }
 
   show(sketches: readonly string[]) {
-    this.pages = pagesDe(sketches); this.open_ = true; this.turn = null; this.fresh.clear(); this.live.clear(); this.nudge = 0; this.attend = 0;
+    this.pages = pagesDe(sketches); this.open_ = true; this.turn = null; this.fresh.clear(); this.live.clear(); this.nudge = this.autre = 0; this.attend = 0;
     // on ouvre sur le premier dessin que l'on n'a pas encore vu, sinon là où l'on s'était arrêté
     const n = this.pages.findIndex(p => !this.known.has(p)); if (n >= 0) this.spread = Math.ceil(n / 2); this.spread = Math.min(this.spread, this.last);
     this.audio.sfx('journal_open'); this.reveal(.55);
@@ -46,14 +46,14 @@ export class Journal {
     let d = delay; for (const p of this.ids(this.spread)) { const id = this.pages[p]; if (id && !this.known.has(id) && !this.fresh.has(id)) { this.fresh.set(id, -d); this.audio.sfx('journal_sketch', { delay: d }); d += 2.2; } }
   }
   private go(dir: 1 | -1) {
-    if (this.turn) return; const to = this.spread + dir; if (to < 0 || to > this.last) { this.nudge = dir; return; } if (this.jour.actif) { this.attend = dir; return; }
+    if (this.turn) return; const to = this.spread + dir; if (to < 0 || to > this.last) { this.nudge = dir; this.autre = this.last > 0 ? .42 : 0; this.audio.sfx('touch', { gain: .55, rate: .72 }); return; } if (this.jour.actif) { this.attend = dir; return; }
     for (const [id] of this.fresh) this.known.add(id); this.fresh.clear(); this.learned();
-    this.turn = { dir, t: 0, from: this.spread }; this.spread = to; this.audio.sfx('journal_page', { rate: .94 + Math.random() * .12 }); this.reveal(TURN);
+    this.autre = 0; this.turn = { dir, t: 0, from: this.spread }; this.spread = to; this.audio.sfx('journal_page', { rate: .94 + Math.random() * .12 }); this.reveal(TURN);
   }
 
   /** Renvoie vrai quand le joueur referme le carnet. */
   update(dt: number): boolean {
-    this.time += dt; this.a = clamp(this.a + (this.open_ ? dt / .34 : -dt / .22)); this.nudge *= Math.exp(-dt * 9);
+    this.time += dt; this.a = clamp(this.a + (this.open_ ? dt / .34 : -dt / .22)); this.nudge *= Math.exp(-dt * 7); if (this.autre > 0 && (this.autre -= dt) <= 0 && this.open_ && !this.turn) this.nudge = this.spread === 0 ? .8 : -.8;
     const leve = this.open_ && this.a >= 1 && !this.turn && !this.attend && this.input.held('raise'), was = this.jour.actif; this.jour.update(dt, leve, !!this.attend, this.input, TOP, this.ids(this.spread).map(n => this.pages[n] ?? null));
     if (this.jour.actif !== was) this.audio.sfx(was ? 'lantern_lower' : 'lantern_raise'); if (!this.open_) return false; if (this.attend && !this.jour.actif) { const d = this.attend; this.attend = 0; this.go(d); }
     if (this.turn && (this.turn.t += dt / TURN) >= 1) this.turn = null;
@@ -124,7 +124,7 @@ export class Journal {
   private corners(b: Buf, y0: number) {
     const p = this.input.pointer, near = this.input.device === 'kbm' && p.y > 60 && p.y < y0 + PAGE_H + 8 ? (p.x - GX) / PAGE_W : 0;
     if (near > .6 && near < 1.05 && this.spread < this.last) this.corner(b, y0, 11, 1); if (near < -.6 && near > -1.05 && this.spread > 0) this.corner(b, y0, 11, -1);
-    if (Math.abs(this.nudge) > .05) this.corner(b, y0, 9 * Math.abs(this.nudge), this.nudge > 0 ? 1 : -1);
+    if (Math.abs(this.nudge) > .05) this.corner(b, y0, 13 * Math.abs(this.nudge), this.nudge > 0 ? 1 : -1);
   }
   private book: Buf | null = null;
   /** Signet taillé dans l'écharpe. */

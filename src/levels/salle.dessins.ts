@@ -123,3 +123,30 @@ export const CINTRES: Frame = (() => {
   const H = 180, D = 9, W = D * 2 + 3, s = vide(W, H); for (const c of [1, W - 2]) for (let z = 0; z < H; z++) { const k: RGB = z < 3 ? [196, 190, 160] : z % 5 < 2 ? [214, 172, 116] : [150, 104, 72]; met(s, c, H - 1 - z, k, c < W / 2 ? -.3 : .3, .3, z); if (z > 2 && z % 5 === 0) met(s, c + 1, H - 1 - z, [96, 62, 56], .5, .2, z); if (z === 0) met(s, c + (c < W / 2 ? 1 : -1), H - 1, k, 0, .4, z); }
   return { surface: s, ax: D + 1, ay: H - 1 };
 })();
+/** « Ici » : un rond de craie au bord du trou, là où elle voudrait une lampe. `n` 0..1 : ce qu'elle en a tracé. */
+export const ROND: readonly Frame[] = [.25, .5, .75, 1].map(n => {
+  const W = 35, H = 17, s = vide(W, H); for (let a = 0; a < 150 * n; a++) { const g = -Math.PI / 2 + a / 150 * Math.PI * 2, tremble = .5 * Math.sin(a * .9) + .3 * Math.sin(a * 2.3); for (const e of [0, 1]) { if (e && a % 5 < 2) continue; const x = Math.round(17 + Math.cos(g) * (15.5 - e + tremble * .5)), y = Math.round(8 + Math.sin(g) * (7 - e * .8 + tremble * .3)); met(s, x, y, a % 7 === 0 ? [214, 190, 150] : [255, 238, 200], 0, .9, 1, .36); } }
+  return { surface: s, ax: 17, ay: 8 };
+});
+/** Ce que `a` a de plus que `b`, les deux vues du même endroit : une image ancrée au milieu de son bas ; `haut`, `dx` : où ce bas était, depuis leur point d'appui. */
+export function seulement(a: Frame, b: Frame): { f: Frame; haut: number; dx: number } {
+  const A = a.surface.albedo, B = b.surface.albedo, l: [number, number][] = []; for (let y = 0; y < A.h; y++) for (let x = 0; x < A.w; x++) { const i = (y * A.w + x) * 4; if (!A.data[i + 3]) continue; const X = x - a.ax + b.ax, Y = y - a.ay + b.ay, j = (Y * B.w + X) * 4, la = X >= 0 && Y >= 0 && X < B.w && Y < B.h && B.data[j + 3]; if (!la || Math.abs(A.data[i]! - B.data[j]!) + Math.abs(A.data[i + 1]! - B.data[j + 1]!) + Math.abs(A.data[i + 2]! - B.data[j + 2]!) > 24) l.push([x, y]); }
+  // le bord du chapeau est sa ligne la plus large : le milieu de celle-là
+  const rang = new Map<number, [number, number]>(); for (const [x, y] of l) { const r = rang.get(y); if (r) { r[0] = Math.min(r[0], x); r[1] = Math.max(r[1], x); } else rang.set(y, [x, x]); } const y1 = Math.max(...rang.keys()), bas = [...rang].filter(([y]) => y > y1 - 5).sort((p, q) => q[1][1] - q[1][0] - p[1][1] + p[1][0])[0]![1], xm = Math.round((bas[0] + bas[1]) / 2);
+  const s = vide(A.w, A.h); for (const [x, y] of l) { const i = (y * A.w + x) * 4; for (const n of ['albedo', 'geo', 'mat'] as const) s[n].data.set(a.surface[n].data.subarray(i, i + 4), i); }
+  return { f: { surface: s, ax: xm, ay: y1 }, haut: a.ay - y1, dx: xm - a.ax };
+}
+/** La même image, tournée autour de son point d'appui, `deg` vers la droite. */
+export function tourner(f: Frame, deg: number): Frame {
+  const { w, h } = f.surface.albedo, a = f.surface.albedo.data; let R = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (a[(y * w + x) * 4 + 3]) R = Math.max(R, Math.ceil(Math.hypot(x - f.ax, y - f.ay))); R++;
+  const W = R * 2 + 1, s = vide(W, W), c = Math.cos(deg * Math.PI / 180), q = Math.sin(deg * Math.PI / 180);
+  for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) { const X = Math.round(f.ax + x * c + y * q), Y = Math.round(f.ay - x * q + y * c); if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const i = (Y * w + X) * 4; if (!a[i + 3]) continue; const o = ((y + R) * W + x + R) * 4; for (const n of ['albedo', 'geo', 'mat'] as const) s[n].data.set(f.surface[n].data.subarray(i, i + 4), o); }
+  return { surface: s, ax: R, ay: R };
+}
+/** Une toile d'araignée, d'un chapeau à celui d'à côté, `w` px plus loin et `d` px plus bas : accrochée haut d'un côté, elle s'ouvre en éventail et pend de travers ; des fils, et des barreaux qui les relient. Ancrée au premier chapeau. */
+export function toileEntre(w: number, d: number): Frame {
+  const h = Math.ceil(Math.abs(d) + w * .7 + 6), s = vide(w + 1, h), y0 = d < 0 ? -d : 0, L = [[1, .06, 0], [1, .16, 4], [.72, .3, 9], [.4, .34, 13]] as const, y = (x: number, n: number) => { const [l, c, b] = L[n]!, u = x / (w * l); return y0 + d * u + b * u + c * w * 4 * u * (1 - u) * (1 - .35 * u); }, trait = (x: number, Y: number, c: number) => met(s, x, Math.round(Y), fois([170, 164, 186], c), 0, .7, 30, .05 * c);
+  for (const n of [0, 1, 2, 3]) for (let x = 0; x <= w * L[n]![0]; x++) trait(x, y(x, n), n ? .8 : 1);
+  for (const u of [.16, .3, .46, .64]) for (const n of [0, 1, 2]) { if (u > L[n + 1]![0] - .04) continue; const x = w * u, a = y(x, n), b = y(x, n + 1); for (let k = 0; k <= 1; k += 1 / Math.max(1, b - a)) trait(Math.round(x - 1.6 * Math.sin(k * Math.PI)), a + (b - a) * k, .6); }
+  return { surface: s, ax: 0, ay: y0 };
+}

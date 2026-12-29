@@ -1,6 +1,6 @@
 /** Les Coulisses jouées par de vraies entrées : le souvenir, le chemin entier, les erreurs qu'on peut y faire, et chaque reprise. */
 import { describe, expect, it } from 'vitest';
-import type { ItemId, SaveData } from '../src/core/types';
+import type { ItemId, Puppet, SaveData, Scene } from '../src/core/types';
 import { MODELS } from '../src/art/models/index';
 import { createInput } from '../src/input/input';
 import coulisses from '../src/levels/coulisses';
@@ -8,6 +8,8 @@ import { COULISSES_GEO as G, PLACES } from '../src/levels/coulisses.room';
 import { createWorld } from '../src/world/index';
 import { quietAudio } from '../src/world/quiet';
 import { Robot } from '../src/world/robot';
+import { ASSIS } from '../src/art/models/theatre';
+import { flamme, peindre, updatePuppet } from '../src/puppets/index';
 
 const N = G.nord, X = G.crochets.x, VU = { echo_coulisses_attente: 1 };
 export function start(point = 'start', bag: ItemId[] = [], flags: Record<string, number> = {}) {
@@ -16,13 +18,13 @@ export function start(point = 'start', bag: ItemId[] = [], flags: Record<string,
   if (point === 'start') r.until(() => !w.player.frozen, 12); else r.wait(.4);
   /** devant le petit, un coup de cloche, et l'on regarde jusqu'au bout ; rend ce que le souvenir a duré */
   const souvenir = () => { r.walkTo(200, 346); r.wait(.4); r.tap('bell'); if (!r.until(() => w.inEcho, 6)) return -1; const t0 = w.time; r.until(() => !w.inEcho, 60); const d = w.time - t0; r.wait(1.5); return d; };
-  const geste = () => w.puppets.get('machiniste')!.anim, pantin = () => w.objects.find(o => o.model === 'mannequin');
+  const geste = () => w.puppets.get('machiniste')!.anim, pantin = () => w.objects.find(o => o.model === 'mannequin' || o.model === 'mannequin_assis');
   /** le rond devant les crochets, la lanterne et la lampe de part et d'autre */
   const compose = (dl = 44, dr = 46, cran: 0 | 1 | 2 = 0) => {
     r.pick('cerceau'); r.stow(); r.place('cerceau', X, N + 32); r.stow(); r.putLantern(X - dl, N + 96); r.takeLamp('rampe'); r.putLamp(X + dr, N + 96); r.notch('rampe', cran);
   };
   const ouvert = () => w.checkpointId === 'ouvert';
-  const sort = () => { r.walkTo(G.toile.x, N + 14); input.injectMove({ x: 0, y: -1 }); const ok = r.until(() => gone.length > 0, 5); input.injectMove({ x: 0, y: 0 }); return ok; };
+  const sort = () => { r.walkTo(G.toile.x, N + 14); input.injectMove({ x: 0, y: -1 }); const ok = r.until(() => gone.length > 0, 9); input.injectMove({ x: 0, y: 0 }); return ok; };
   return { w, r, log, saves, gone, input, souvenir, geste, pantin, compose, ouvert, sort };
 }
 
@@ -40,6 +42,27 @@ describe('les coulisses', { timeout: 120_000 }, () => {
     // on garde la main ; la vue ne repart pas aussitôt
     r.wait(6); expect(w.camera.focus).toBe(null); expect(w.player.frozen).toBe(false);
     expect(souvenir()).toBeGreaterThan(0); expect(r.until(ouvert, 16)).toBe(true);
+  });
+  it('le petit de bois assis a la découpe exacte du petit du souvenir, quand il a fini de s\'asseoir', () => {
+    const W = 480, H = 270, X = 200, Y = 200, out = new Uint8ClampedArray(W * H * 4), p: Puppet = { kind: 'enfant', forme: 1, x: X, z: 0, screenId: 's', scale: 1.42, facing: 1, anim: 's_assoit_seul', animTime: 0, alpha: 1, eyes: 0, dread: 0, echo: true };
+    for (let i = 0; i < 60 * 5; i++) updatePuppet(p, 1 / 60); peindre({ cam: { x: 0, y: 0 }, puppets: [p], screens: [{ id: 's', y: Y, x0: 0, x1: W, z0: 0, z1: Y }], time: 5 } as unknown as Scene, out);
+    let faux = 0; for (let z = 0; z < 60; z++) for (let x = -40; x < 40; x++) { const bois = (ASSIS.vu[ASSIS.vu.length - 1 - z]?.[x - ASSIS.x] ?? '.') !== '.', ombre = out[((Y - 1 - z) * W + X + x) * 4]! > 110; if (bois !== ombre) faux++; } expect(faux).toBeLessThan(12);
+  });
+  it('on le trouve assis ; pris, il est debout, et remis sur sa croix il y reste ; le souvenir le rassoit', () => {
+    const { w, r, pantin, souvenir, saves } = start(), P = G.croix.petite; expect(pantin()!.model).toBe('mannequin_assis'); expect(r.pick('mannequin')).toBe(true); expect(w.player.bag).toContain('mannequin'); expect(w.flags.cl_mannequin).toBe(1); r.place('mannequin', P.x + 3, P.y); r.stow(); r.wait(.5); expect(pantin()!.model).toBe('mannequin');
+    // debout sur sa croix, il l'est encore à la reprise
+    const b = start('retour', [], { ...w.flags, sl_v: 2, cl_vu: 1 }); expect(b.pantin()!.model).toBe('mannequin'); expect(saves.length).toBeGreaterThan(0);
+    souvenir(); r.wait(3); expect(pantin()!.model).toBe('mannequin_assis'); expect(pantin()!.pos).toMatchObject(P); expect(!!pantin()!.auSol).toBe(false); expect(r.pick('mannequin')).toBe(true); expect(w.player.bag).toContain('mannequin');
+  });
+  it('le souvenir : la lampe est tenue plus haut que lui, elle s\'en va ; il reste trois secondes assis dans le noir, et c\'est là qu\'est le petit de bois', () => {
+    const { w, r, pantin } = start(), l0 = w.lamps[0]!, force = l0.intensity ?? 1, gris = [...w.ambience.ambient]; r.walkTo(200, 346); r.tap('bell'); expect(r.until(() => w.inEcho, 6)).toBe(true); const t0 = w.time;
+    let bas = 999, seule = 0, assis = 0, fin = 0, sombre = 1; const gestes = new Set<string>(); r.until(() => {
+      const l = w.puppets.get('echo_lampe'), e = w.puppets.get('echo_petit'), f = l && l.alpha > .5 ? flamme(l) : null; if (f) { bas = Math.min(bas, f.z); gestes.add(e!.anim); } if (w.lamps.length) seule = w.time - t0;
+      if (e?.anim === 's_assoit_seul' && e.animTime > 1.3) { assis ||= w.time; sombre = Math.min(sombre, w.ambience.ambient[0] + .1); if (pantin()!.visible) { fin ||= w.time; expect([pantin()!.pos.x, pantin()!.pos.y, pantin()!.model]).toEqual([e.x, w.screen('ici')!.y, 'mannequin_assis']); } } return !w.inEcho;
+    }, 40);
+    expect(bas).toBeGreaterThan(36); expect([...gestes].sort()).toEqual(['chapeau_tombe', 'debout', 'recoiffe']); expect(seule).toBeLessThan(1.6); expect(fin - assis).toBeGreaterThan(2.8); expect(sombre).toBeLessThan(.1); expect(w.time - t0).toBeLessThanOrEqual(28);
+    // la même nuit au retour, puis la lampe d'aujourd'hui se rallume, et tout est comme avant
+    r.wait(.5); expect(w.lamps.length).toBe(0); r.wait(3.5); expect(w.lamps).toEqual([l0]); expect(l0.intensity).toBeCloseTo(force, 2); expect(w.ambience.ambient).toEqual(gris); expect(w.post.vignette).toBeCloseTo(.35); expect(w.room.reach).toBe(215); expect(w.lights.find(l => l.id === 'fente')!.radius).toBe(100);
   });
   it('un souvenir quitté en route ne compte pas : la roue attend toujours, et il se rejoue', () => {
     const { w, r, geste } = start(); r.walkTo(200, 346); r.tap('bell'); expect(r.until(() => w.inEcho, 6)).toBe(true); r.wait(3); r.tap('cancel'); expect(r.until(() => !w.inEcho, 5)).toBe(true); r.wait(2); expect(!!w.flags.echo_coulisses_attente).toBe(false); expect(geste()).toBe('treuil');
@@ -107,9 +130,35 @@ describe('les coulisses', { timeout: 120_000 }, () => {
   });
   it('un souvenir coupé n\'importe quand rend tout', () => {
     for (const s of [.2, 1.1, 3, 6.5, 9, 13, 16, 18, 20, 22, 24, 26]) {
-      const { w, r, pantin } = start(); r.walkTo(200, 346); r.wait(1); const n = w.puppets.size, l = w.lights.length, d = w.extraSprites.length; r.tap('bell'); expect(r.until(() => w.inEcho, 6)).toBe(true); r.wait(s); if (w.inEcho) r.tap('cancel'); r.until(() => !w.inEcho, 30); r.wait(3);
+      const { w, r, pantin } = start(); r.walkTo(200, 346); r.wait(4); /* le signe a fini de luire */ const n = w.puppets.size, l = w.lights.length, d = w.extraSprites.length; r.tap('bell'); expect(r.until(() => w.inEcho, 6)).toBe(true); r.wait(s); if (w.inEcho) r.tap('cancel'); r.until(() => !w.inEcho, 30); r.wait(3);
       expect([w.puppets.size, w.lights.length, w.extraSprites.length], `${s}`).toEqual([n, l, d]); expect(w.puppets.get('machiniste')!.alpha).toBe(1); expect(w.camera.focus).toBe(null); const p = pantin()!; expect([p.visible, p.castsShadow, !!p.auSol], `${s}`).toEqual([true, true, false]); expect(w.checkpointId).toBe('start');
     }
+  });
+  it('les deux chapeaux de craie : la flamme baissée, le petit se coiffe du petit ; sur la grande croix il a grandi, et c\'est le grand', () => {
+    const { w, r, log, pantin } = start('start', [], VU), n = (q: string) => log.filter(l => l === q).length, g0 = n('grelot'); r.walkTo(110, 350); r.wait(2); expect(w.flags.cl_craie0).toBeUndefined(); // la lampe est trop haute : l'ombre passe dessous
+    r.notch('rampe', 0); r.walkTo(110, 350); r.wait(2); expect(w.flags.cl_craie0).toBeUndefined(); // assis, il est trop bas
+    r.pick('mannequin'); r.place('mannequin', G.croix.petite.x + 2, G.croix.petite.y); r.stow(); r.walkTo(110, 350); expect(r.until(() => w.flags.cl_craie0 === 1, 3)).toBe(true); expect(n('grelot')).toBeGreaterThan(g0); expect(n('belief_lock')).toBe(1); r.wait(4); expect(w.flags.cl_craie0).toBe(1); expect(w.puppets.has('grandi')).toBe(false);
+    const c = G.croix.grande; r.pick('mannequin'); r.place('mannequin', c.x + 6, c.y - 4); r.stow(); expect(pantin()!.pos).toMatchObject(c); r.walkTo(110, 350); expect(r.until(() => w.puppets.has('grandi') || w.flags.cl_craie1 === 1, 3)).toBe(true); expect(r.until(() => log.includes('child_laugh'), 3)).toBe(true); expect(w.player.frozen).toBe(false);
+    expect(r.until(() => !w.puppets.has('grandi'), 8)).toBe(true); r.wait(1); expect(pantin()!.auSol).toBeFalsy(); r.wait(6); expect(w.flags.cl_craie1).toBe(1); expect(w.checkpointId).toBe('start');
+  });
+  it('la lampe partie, notre lanterne sur le rond, ou à la main, coiffe aussi bien', () => {
+    const c = G.croix.grande, sansLampe = () => { const p = start('start', [], { ...VU, sl_v: 2 }); p.r.pick('mannequin'); p.r.place('mannequin', G.croix.petite.x, G.croix.petite.y); p.r.stow(); p.r.putLantern(320, 340); p.r.takeLamp('rampe'); p.r.putLamp(560, 344); p.r.takeLantern(); p.r.wait(.5); return p; };
+    for (const [dx, dy] of [[0, 0], [-5, 2], [4, -3]] as const) { const { w, r } = sansLampe(); r.putLantern(G.lampe.x + dx, G.lampe.y + dy); expect(r.until(() => w.flags.cl_craie0 === 1, 3), `petit ${dx},${dy}`).toBe(true); r.pick('mannequin'); r.place('mannequin', c.x, c.y); r.stow(); r.walkTo(110, 352); expect(r.until(() => w.flags.cl_craie1 === 1, 3), `grand ${dx},${dy}`).toBe(true); }
+    const { w, r } = sansLampe(); r.walkTo(318, 330); expect(w.flags.cl_craie1).toBeUndefined(); let ok = false; for (let y = 344; y > 306 && !ok; y -= 3) for (let x = 286; x < 316 && !ok; x += 4) { r.walkTo(x, y); r.wait(.7); ok = w.flags.cl_craie1 === 1; } expect(ok).toBe(true);
+  });
+  it('repris, ou un souvenir sonné, pendant qu\'il joue au grand : rien ne reste au mur, et son ombre lui revient', () => {
+    for (const quoi of ['pris', 'souvenir'] as const) for (const s of [.1, .8, 2]) {
+      const { w, r, pantin } = start(), c = G.croix.grande; r.notch('rampe', 0); r.pick('mannequin'); r.place('mannequin', c.x, c.y); r.stow(); expect(r.until(() => w.puppets.has('grandi'), 4)).toBe(true); r.wait(s);
+      if (quoi === 'pris') { expect(r.pick('mannequin')).toBe(true); r.wait(.6); } else { r.tap('bell'); r.until(() => w.inEcho, 6); r.wait(1); expect(w.puppets.has('grandi')).toBe(false); r.tap('cancel'); r.until(() => !w.inEcho, 30); r.wait(3); expect(pantin()!.auSol).toBeFalsy(); expect(pantin()!.visible).toBe(true); }
+      expect(w.puppets.has('grandi'), `${quoi} ${s}`).toBe(false); expect(w.player.frozen).toBe(false);
+    }
+  });
+  it('partir sans lui : un grelot, la vue va le voir, une seule fois ; et l\'on part quand même, ou l\'on va le chercher', () => {
+    const { w, r, log, compose, ouvert, pantin, gone, input } = start('start', [], VU); compose(); expect(r.until(ouvert, 14)).toBe(true); r.wait(4); r.walkTo(G.toile.x, N + 14); const n = log.filter(l => l === 'grelot').length, f = w.lights.find(l => l.id === 'fente')!, av = { ...f, pos: { ...f.pos } }; let loin = 999, clair = 0;
+    input.injectMove({ x: 0, y: -1 }); expect(r.until(() => w.player.frozen, 2)).toBe(true); input.injectMove({ x: 0, y: 0 }); r.until(() => { loin = Math.min(loin, w.camera.focus?.x ?? 999); clair = Math.max(clair, f.intensity); return !w.player.frozen; }, 8);
+    expect(loin).toBeLessThan(260); expect(clair).toBeGreaterThan(av.intensity * 2); expect(f.intensity).toBeCloseTo(av.intensity); expect(f.pos).toEqual(av.pos); expect(log.filter(l => l === 'grelot').length).toBe(n + 2); expect(pantin()!.yaw).toBe(15); expect(gone).toEqual([]); expect(w.camera.focus).toBe(null); expect(w.player.frozen).toBe(false); r.wait(1); expect(gone).toEqual([]);
+    input.injectMove({ x: 0, y: -1 }); expect(r.until(() => gone.length > 0, 2)).toBe(true); expect(gone).toEqual(['salle:start']);
+    const b = start('start', [], VU); expect(b.r.pick('mannequin')).toBe(true); b.r.stow(); b.compose(); expect(b.r.until(b.ouvert, 14)).toBe(true); b.r.walkTo(G.toile.x, N + 14); b.input.injectMove({ x: 0, y: -1 }); expect(b.r.until(() => b.gone.length > 0, 2)).toBe(true); expect(b.w.flags.cl_regarde).toBeUndefined();
   });
   it('l\'homme n\'est plus là : personne d\'autre que le machiniste ne vit au mur', () => { const { w } = start(); expect([...w.puppets.keys()]).toEqual(['machiniste']); });
   it('tout prendre à la file, à tous les rythmes', () => {

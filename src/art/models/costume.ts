@@ -6,7 +6,7 @@ import type { VoxelModel } from '../../core/types';
 import { Sculpt, type P3 } from './sculpt';
 
 export const BOIS = '1e1220 3a2030 60343a 8a5040 b87850 e0a870', LAITON = '4a3430 8a5c34 d0a048 f8dc88 fff8d0';
-const FEUTRE = '140c22 281a3c 40285c 64407c 946498', PLUME = '8c4c3c c8805c ecc8a4 f8ecdc fffcf4';
+export const FEUTRE = '140c22 281a3c 40285c 64407c 946498', PLUME = '8c4c3c c8805c ecc8a4 f8ecdc fffcf4';
 /** Le bois du portant : du tilleul, bien plus pâle que les planches et que l'étoffe, c'est lui qu'on doit voir d'abord. */
 export const TILLEUL = '3a2438 7c5448 b88c64 e4c490 fcecc4';
 export const VELOURS = '1c1026 381e3c 5a3052 824a66 aa7486 d8aca4';

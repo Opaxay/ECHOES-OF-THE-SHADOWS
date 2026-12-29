@@ -21,14 +21,14 @@ const CORPS = 7;
 const PRISE = { dx: 19, y: N0 - 8, z: 41, gagne: 9, cache: 54, tour: 6 };
 const loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
 
-interface Homme { v: Watcher; i: number; /** chacun son temps pour sentir la chaleur */ lent: number; chaud: number; /** 0 debout .. 1 tête en bas */ salut: number; /** depuis quand il dort, s */ dort: number; bras: DrawSprite | null; /** 0 baissé .. 1 tendu */ tendu: number }
+interface Homme { v: Watcher; i: number; /** chacun son temps pour sentir la chaleur */ lent: number; chaud: number; /** 0 debout .. 1 tête en bas */ salut: number; /** depuis quand il dort, s */ dort: number; bras: DrawSprite | null; /** 0 baissé .. 1 tendu */ tendu: number; /** on lui a touché la main : il la retire un instant, s */ frole: number }
 export class Gardiens {
   readonly tous: Homme[]; private signe = 0; private t = 0; private heure = -1; /** ils ont compris : chacun se tourne vers la petite place, l'un après l'autre */ private tourne = -1; /** notre flamme, la dernière fois qu'elle brûlait à découvert, était derrière la grille */ private derriere = false;
   constructor(private w: World, points: readonly Vec2[] = RANGS) {
     this.tous = points.map((q, i) => {
       const v: Watcher = { id: 'g' + i, pos: { ...q }, facing: 1, state: 'dort', path: [{ ...q }], speed: 30, hearing: 1, heat: 0, target: null, anim: 'dort_debout', animTime: (i * 1.37) % 5, standing: true, cap: N, corps: i >= PREMIER && i < DERNIER ? CORPS : 0 };
       const manie = i < PREMIER ? { frame: BRAS[i % 2 ? 2 : 0]!, x: q.x + PRISE.dx, y: PRISE.y, z: PRISE.z } : null; if (manie) w.extraSprites.push(manie);
-      w.watchers.push(v); return { v, i, lent: .25 + (i * .53) % .9, chaud: 0, salut: 0, dort: 9, bras: manie, tendu: 1 };
+      w.watchers.push(v); return { v, i, lent: .25 + (i * .53) % .9, chaud: 0, salut: 0, dort: 9, bras: manie, tendu: 1, frole: 0 };
     });
   }
   vider() { for (const h of this.tous) { const i = this.w.watchers.indexOf(h.v); if (i >= 0) this.w.watchers.splice(i, 1); this.w.extraSprites = this.w.extraSprites.filter(s => s !== h.bras); } this.tous.length = 0; }
@@ -37,11 +37,11 @@ export class Gardiens {
   update(dt: number, flamme: Vec2 | null, repos: number) {
     this.t += dt; this.signe = Math.max(0, this.signe - dt); if (this.heure >= 0) this.heure += dt; if (this.tourne >= 0) this.tourne += dt; if (flamme) this.derriere = flamme.y < N0;
     for (const h of this.tous) {
-      const v = h.v, pres = flamme && loin(flamme, v.pos) < (this.signe > 0 ? 260 : 120);
+      h.frole = Math.max(0, h.frole - dt); const v = h.v, pres = flamme && loin(flamme, v.pos) < (this.signe > 0 ? 260 : 120);
       h.chaud += Math.max(-dt / (h.lent + .5), Math.min(dt / h.lent, (pres ? 1 : 0) - h.chaud));
       // toutes les cloches s'inclinent, pas ensemble : chacun quand il a compris
       let bas = 0; if (this.heure >= 0) { const u = this.heure - (h.i * .37) % 1.1; bas = u < 0 ? 0 : u < SALUT.tient ? 1 : 0; }
-      const compris = this.tourne > .4 + (h.i * .61) % 2.2, tend = h.i < PREMIER && !compris && (repos < (h.i * 5 % PREMIER + 1.5) / (PREMIER + 2)) && (h.chaud < .5 || this.derriere);
+      const compris = this.tourne > .4 + (h.i * .61) % 2.2, tend = h.i < PREMIER && !compris && h.frole <= 0 && (repos < (h.i * 5 % PREMIER + 1.5) / (PREMIER + 2)) && (h.chaud < .5 || this.derriere);
       if (!h.salut) v.cap = compris ? Math.PI : h.chaud > .5 && flamme ? Math.atan2(flamme.y - v.pos.y, flamme.x - v.pos.x) : h.chaud > .5 ? v.cap! : N;
       if (h.bras) this.tendre(h, tend, dt);
       if (bas && !h.salut && h.dort > SALUT.assoupi) h.salut = (SALUT.fin - SALUT.dort) / (SALUT.fin - SALUT.bas);
@@ -56,6 +56,8 @@ export class Gardiens {
     const k = h.tendu * h.tendu * (3 - 2 * h.tendu); b.alpha = k > .02 ? 1 : 0; b.z = PRISE.z + PRISE.gagne * e - PRISE.cache * (1 - k); b.x = h.v.pos.x + PRISE.dx + Math.round(Math.sin(this.t * .8 + h.i * 1.9) * 2 * e); if (h.i % 2 === 0) b.frame = BRAS[u > .5 && u < .72 ? 1 : 0]!;
   }
   private pose(v: Watcher, anim: string, state: 'dort' | 'script', phase = 0) { v.state = state; if (v.anim !== anim) { v.anim = anim; v.animTime = phase; } }
+  /** Une main d'enfant sur la sienne : elle se retire. */
+  frole(x: number) { const h = this.tous.filter(q => q.i < PREMIER).reduce<Homme | null>((a, q) => (!a || Math.abs(q.v.pos.x - x) < Math.abs(a.v.pos.x - x) ? q : a), null); if (h) h.frole = 1.8; }
   /** On nous a vus saluer, à leur façon de voir : toutes les cloches se tournent. */
   signal() { this.signe = 3.2; }
   /** Celui qu'ils attendaient dort. Les bras retombent, et toutes les cloches se tournent du même côté. */

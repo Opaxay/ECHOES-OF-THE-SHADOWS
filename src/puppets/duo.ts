@@ -40,6 +40,10 @@ export const DUOS = {
   // au matin, un homme et un enfant, à bout de bras
   matin: { a: 'tient_la_main', b: 'tient_la_main', ecart: cote(10, 9.4), sens: -1, glisse: 0.6 },
   saute_au_cou: { a: 'recoit_saut', b: 'saute_au_cou', ecart: cote(4, 6), sens: -1, glisse: 0.5 },
+  // un genou à terre : le petit court, et il lui saute au cou sans quitter le sol de beaucoup
+  saut_genou: { a: 'recoit_genou', b: 'saute_au_cou', ecart: cote(4, 6), sens: -1, glisse: 0.4 },
+  // le petit nous montre, l'homme ôte son chapeau (`acteur`)
+  merci_bras: { a: 'merci_bras', b: 'etreinte_signe', ecart: cote(4, 7), sens: -1, glisse: 0.5 },
   // il se penche jusqu'à ce que les petites chaussures touchent, et seulement là, il ouvre les bras
   repose_saut: { a: 'repose_saut', b: 'retombe_saut', ecart: cote(6, 9), sens: -1, glisse: 0.9 },
   // à bout de bras au-dessus de la capuche, puis derrière elle : on ne le perd jamais de vue. `hisse` part des bras, `epaules` part du sol
@@ -48,6 +52,8 @@ export const DUOS = {
   epaules_marche: { a: 'epaules_marche', b: 'sur_epaules', ecart: cote(0, 0), sens: 1, depuis: 2.4, derriere: true, fil: 235 },
   epaules_court: { a: 'epaules_court', b: 'sur_epaules', ecart: cote(0, 0), sens: 1, depuis: 2.4, derriere: true, fil: 235 },
   pose_a_terre: { a: 'pose_a_terre', b: 'descend_epaules', ecart: cote(10, 0), sens: 1, derriere: true, fil: 235 },
+  // toujours là-haut : un merci de la tête, un signe de la main (`acteur`)
+  merci_epaules: { a: 'epaules_merci', b: 'juche_signe', ecart: cote(0, 0), sens: 1, derriere: true, fil: 235 },
   // le petit salue avec lui, à côté de lui, avec son chapeau à lui (`enfant.salue`)
   salut_deux: { a: 'salut_deux', b: 'salue', ecart: cote(13, 6), sens: 1, glisse: 0.6 },
   tourne_autour: { a: 'debout', b: 'tourne_autour', ecart: cote(0, 0), sens: 1 },

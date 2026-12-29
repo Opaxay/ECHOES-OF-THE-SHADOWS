@@ -7,9 +7,10 @@
  */
 import type { Flip, ItemId, PlacedObject, PropId, SfxOpts, Vec2, Vec3 } from '../core/types';
 import type { GameInput } from '../input/input';
+import type { BrazierState } from '../levels/api';
 import { voxelFrame } from '../art/voxsprite';
 import { damp, dist, inPoly, inRect, polyDist } from './geom';
-import { crosses, shapeOf } from './items';
+import { crosses, DEBOUT, shapeOf } from './items';
 import { front as ahead, NOTCH } from './lampes';
 import { fireZ, LANTERN } from './lantern';
 import { MAIN, Passages } from './passages';
@@ -25,6 +26,8 @@ const LEAVES = 16;
 const PAS = { max: 26, un: 14 };
 /** De combien une chose hors de portée doit être mieux montrée qu'une proche. Main pleine, `lieu` laisse libre le sol à son pied, où l'on peut vouloir poser. */
 const LOIN = { tout: 7, lieu: 2.6, feu: 1 };
+/** Un mât de lampe n'a que trois px de large : à tant de px de son dessin, on le montre encore. */
+const MAT = 3;
 /** Le dessus d'un objet attire celui qu'on tient : px à l'image, sur son dessin et à côté ; px au sol sans souris ; et ce qu'il faut de plus pour s'en détacher. */
 const AIMANT = { dessus: 16, autour: 8, sol: 8, pris: 14, garde: 3 };
 /** `lantern` : la nôtre, posée. On ne la prend ainsi qu'en la montrant. */
@@ -39,7 +42,7 @@ export const PRISE = 12;
 const BAS = 8;
 /** De quel côté du corps il tient un objet, selon où il regarde ; de face, un peu de côté : il ne doit pas disparaître derrière. */
 const COTE = { e: .09, s: .95, w: Math.PI - .09, n: -Math.PI / 2 } as const;
-export interface Ghost { x: number; y: number; z: number; ok: boolean }
+export interface Ghost { x: number; y: number; z: number; ok: boolean; /** il fera d'abord un pas ou deux : l'objet ira là où l'on voit le fantôme, pas au bout de son bras */ pas?: boolean }
 
 const same = (a: Target | null, b: Target | null) => a?.kind === b?.kind && (a && b ? (a.kind === 'object' ? a.uid === (b as { uid: number }).uid : (a as { id: string }).id === (b as { id: string }).id) : a === b);
 /** Décalages triés par distance : du plus proche au plus lointain, pour glisser jusqu'à la première place libre. */
@@ -64,8 +67,11 @@ export class Hand {
   /** il choisit une place : il a bougé la souris ou le stick, ou vient de sortir l'objet, et n'est pas reparti depuis */
   private aims = false; private mouse: Vec2 | null = null; /** px marchés depuis */ private walked = 0;
   private last: number | null = null;
+  /** Ce qu'il vient de régler : une lampe qui descend, un objet qui bascule ne sont plus sous le curseur. Tant qu'on n'a pas bougé la souris ni fait un pas, c'est encore eux. */
+  private regle: Target | null = null;
   /** ce qu'on montre, hors d'atteinte */
   private beyond: Chose | null = null; private elan: Elan | null = null; /** main pleine, ce vers quoi un clic l'a envoyé : le curseur le désigne encore tant qu'il n'a pas bougé, même si l'image a glissé dessous */ private envoi: Target | null = null; /** objet sur lequel le fantôme est posé */ private perch: number | null = null;
+  /** la place qu'il rejoint pour y poser ce qu'il tient */ private depose: { g: Ghost; left: number; slow: number } | null = null;
   /** d'où vient l'objet qu'on vient de prendre : son ombre part de là */
   private from: Vec3 | null = null;
 
@@ -95,7 +101,7 @@ export class Hand {
   /** Où l'image montre en ce moment l'objet qu'il tient. */
   private tenu(model: ItemId): Vec3 { const c = this.carried()?.pos ?? null, a = c ?? this.corps(model), v = this.passages.versMain(model); return v ? this.passages.ou(v, a, !c) : a; }
   stow() { if (!this.out) return false; const id = this.item, c = id && this.carried(); if (id && c) { const de = this.tenu(id); this.passages.sac(id, c.yaw, c.flip, de, false); } this.w.sfx('bag_close', this.w.player.pos, { of: this.item ?? undefined }); this.out = false; this.ghost = null; return true; }
-  reset() { this.holding = null; this.out = false; this.suite = []; this.ghost = null; this.shown = this.prevShown = null; this.target = null; this.passages.clear(); this.last = null; this.aims = false; this.beyond = this.elan = this.envoi = null; this.montre.t = 0; }
+  reset() { this.holding = null; this.out = false; this.suite = []; this.ghost = null; this.shown = this.prevShown = null; this.target = null; this.passages.clear(); this.last = this.regle = null; this.aims = false; this.beyond = this.elan = this.envoi = this.depose = null; this.montre.t = 0; }
 
   update(dt: number) {
     this.suite.shift()?.(); this.passages.update(this.w.hero.retenu ? 0 : dt); this.aimStep(dt); this.follow(dt); }
@@ -112,7 +118,7 @@ export class Hand {
     let tour = COTE[p.facing] - this.cap; tour = Math.atan2(Math.sin(tour), Math.cos(tour)); if (Math.abs(tour) > 2.6) tour = this.cap > 0 && this.cap < 1.57 ? Math.abs(tour) : -Math.abs(tour); // d'un flanc à l'autre, par devant
     this.cap += tour * (1 - Math.exp(-15 * dt)); this.cap = Math.atan2(Math.sin(this.cap), Math.cos(this.cap));
     if (this.holding) { this.keep(dt); this.ghost = null; this.target = null; return; }
-    if (!w.hero.canAct || w.inSnuff) { this.ghost = null; this.target = null; this.elan = null; return; }
+    if (!w.hero.canAct || w.inSnuff) { this.ghost = null; this.target = null; this.elan = this.depose = null; return; }
     this.slots();
     // préférence au dernier objet manié, pour défaire d'un geste ; elle tombe dès qu'on s'en éloigne
     const last = this.last === null ? null : w.object(this.last); if (!last || dist(last.pos, p.pos) > REACH) this.last = null;
@@ -121,19 +127,20 @@ export class Hand {
 
     const ptr = this.pointer(dt), turn = (inp.pressed('rotR') ? 1 : 0) - (inp.pressed('rotL') ? 1 : 0), flip = inp.pressed('flip');
     if (turn && (this.item || this.target)) w.did('rotR'); if (flip && (this.item || this.target)) w.did('flip');
+    if (this.depose) { if (this.rejoint(dt)) return; }
     if (this.item) {
       const pose = this.pose[p.slot]!;
       if (turn || flip) this.passages.tourne(MAIN, turn, flip);
       if (turn) { pose.yaw = (pose.yaw + turn + 16) % 16; this.cran(p.pos, pose.yaw, { of: this.item, gain: .5 }); }
       if (flip) { pose.flip = ((pose.flip + 1) % 3) as Flip; w.sfx('item_flip', p.pos, { of: this.item, gain: .7 }); }
       if (this.envoi && (Math.hypot(inp.move.x, inp.move.y) > .15 || !this.chose(this.envoi))) this.envoi = null;
-      const sur = this.onto(ptr, this.item, pose.flip); this.ghost = sur ?? this.place(ptr.at, this.item, pose.flip);
+      const sur = this.onto(ptr, this.item, pose.flip); this.ghost = sur ?? this.place(ptr.at, this.item, pose.flip, this.pas(ptr));
       const vise = this.aims || !!this.envoi, montre = this.pick(ptr, 'strict'), loin = (sur && !this.envoi) || (!vise && (inp.device === 'pad' || !inp.aim)) ? null : this.beyond;
       const proche = vise && (this.ghost.ok || loin) ? null : this.pick(ptr, 'near'), t = vise ? montre ?? proche : proche ?? montre;
       if (t || loin) this.ghost = null; this.aimAt(t);
       if (inp.pressed('use')) {
         if (loin && !t) { this.beyond = loin; this.envoi = loin.t; this.vers(ptr, true, 0, false); }
-        else { this.elan = null; if (this.ghost) this.put(); else if (t) this.act(t); }
+        else { this.elan = null; if (this.ghost?.pas) this.depose = { g: this.ghost, left: PAS.max + 8, slow: 0 }; else if (this.ghost) this.put(); else if (t) this.act(t); }
       }
       if (this.elan) this.avance(dt);
     } else if (w.lampes.held) this.perche(ptr, turn, flip, dt);
@@ -146,15 +153,27 @@ export class Hand {
   }
   /** Une lampe à pied dans la main. Sans rien viser, « use » la pose sous la main, comme sa touche. */
   private perche(ptr: { at: Vec2; view: Vec2 | null }, turn: number, flip: boolean, dt: number) {
-    const w = this.w, l = w.lampes.held!, vu = this.pick(ptr, 'vu'), loin = this.beyond, g = this.aims && !vu && !loin ? this.place(ptr.at, l.model, 0) : null;
+    const w = this.w, l = w.lampes.held!, vu = this.pick(ptr, 'vu'), loin = this.beyond, g = this.aims && !vu && !loin ? this.place(ptr.at, l.model, 0, this.pas(ptr)) : null;
     const t = vu ?? (loin || g?.ok ? null : this.pick(ptr, 'near')); this.beyond = loin; this.aimAt(t); this.ghost = t ? null : g;
     if (vu && vu.kind !== 'hotspot' && vu.kind !== 'brazier') this.manie(vu, turn, flip); else if (turn && !loin) { w.lampes.turn(l.state.id, turn); w.did('notch'); }
     const use = w.input.pressed('use');
     if (loin && (use || turn || flip)) this.vers(ptr, use, turn, flip);
     else if (use && t) { this.elan = null; this.act(t); }
     else if (use && g && !g.ok) this.refuse(g, l.model);
-    else if (use) { if (g) this.face(g); w.did('use'); l.put(g ? { x: g.x, y: g.y, z: g.z } : undefined); this.ghost = null; }
+    else if (use && g?.pas) this.depose = { g, left: PAS.max + 8, slow: 0 };
+    else if (use) this.plante(g);
     if (this.elan) this.avance(dt);
+  }
+  /** Il pose la lampe là, ou sous sa main. */
+  private plante(g: Ghost | null) { const w = this.w; if (g) this.face(g); w.did('use'); w.lampes.held!.put(g ? { x: g.x, y: g.y, z: g.z } : undefined); this.ghost = null; }
+  /** De combien il s'avancerait pour poser : seulement quand la souris montre vraiment une place. */
+  private pas(ptr: { view: Vec2 | null }) { return this.aims && ptr.view && this.w.input.device !== 'pad' && this.w.input.aim ? PAS.max : 0; }
+  /** Il va jusqu'à la place montrée, ce qu'il tient à la main ; le fantôme l'y attend. Vrai tant qu'il y va, ou s'il vient d'y poser. */
+  private rejoint(dt: number): boolean {
+    const w = this.w, d = this.depose!, l = w.lampes.held, m = w.input.move, tient = this.item ?? l?.model, fin = () => { this.depose = null; };
+    if (!tient || Math.hypot(m.x, m.y) > .15 || (['use', 'lantern', 'bell', 'flip', 'rotL', 'rotR', 'veil'] as const).some(a => w.input.pressed(a))) { fin(); return false; }
+    this.aimAt(null); this.ghost = d.g; if (dist(d.g, w.player.pos) <= REACH) { fin(); const ok = this.fits(d.g.x, d.g.y, tient, this.item ? this.pose[w.player.slot]!.flip : 0) !== null; if (!ok) this.refuse(d.g, tient); else if (this.item) this.put(); else this.plante(d.g); return true; }
+    d.left -= w.hero.speed * dt; d.slow = w.hero.speed < 12 ? d.slow + dt : 0; if (d.left > 0 && d.slow <= .15) return true; fin(); this.refuse(d.g, tient); return true;
   }
   private aimAt(t: Target | null) { if (!same(t, this.target)) this.target = t; }
 
@@ -164,13 +183,13 @@ export class Hand {
 
   /** Tourne, bascule, ou règle la flamme : ce que la molette fait à la chose. */
   private manie(t: Target | null, turn: number, flip: boolean) {
-    const w = this.w, o = t?.kind === 'object' ? w.object(t.uid) : null;
+    const w = this.w, o = t?.kind === 'object' ? w.object(t.uid) : null; if (o || t?.kind === 'lamp') this.regle = t;
     if (o) this.spin(o, turn, flip); else if (turn && t?.kind === 'lamp') { for (let k = Math.abs(turn); k > 0; k--) w.lampes.turn(t.id, Math.sign(turn)); w.did('notch'); }
   }
 
   // ── un pas vers la chose ──
   /** Où l'emmène son élan, tant que le joueur ne le mène pas lui-même. */
-  get lead(): Vec2 | null { const c = this.elan && this.chose(this.elan.t), p = this.w.player.pos; if (!c) return null; const d = dist(p, c.at) || 1; return { x: (c.at.x - p.x) / d, y: (c.at.y - p.y) / d }; }
+  get lead(): Vec2 | null { const c = this.depose ? { at: this.depose.g } : this.elan && this.chose(this.elan.t), p = this.w.player.pos; if (!c) return null; const d = dist(p, c.at) || 1; return { x: (c.at.x - p.x) / d, y: (c.at.y - p.y) / d }; }
   private chose(t: Target) { return this.choses(null).find(c => same(c.t, t)) ?? null; }
   /** Rien à portée : ce qu'on montre plus loin, ou, sans rien montrer, ce qu'il a juste devant lui. */
   private vers(ptr: { view: Vec2 | null }, use: boolean, turn: number, flip: boolean) {
@@ -189,22 +208,26 @@ export class Hand {
   }
 
   // ── sac ──
+  /** Sorti de sa poche par sa touche. Sinon il vient d'être pris : la première pression de sa touche dit « je le veux en main », et il y est déjà. */
+  private voulu = false;
+  /** Il l'avance un instant devant lui : c'est bien ce qu'il tient. La même touche, ensuite, le range. */
+  private brandit() { const w = this.w, p = w.player, f = facingVec(p.facing); this.voulu = true; w.sfx('bag_open', p.pos, { of: this.item ?? undefined, gain: .5 }); this.montre = { x: f.x * 8, y: f.y * 5 + 2, t: 1 }; }
   private slots() {
     const w = this.w, p = w.player, inp = w.input;
-    const show = (i: number) => { p.slot = i; this.out = !!p.bag[i]; this.vise(); const id = this.item; if (id) { w.sfx('bag_open', p.pos, { of: id }); const q = this.pose[i]!; this.passages.sac(id, q.yaw, q.flip, this.corps(id), true); } };
-    (['slot1', 'slot2', 'slot3', 'slot4'] as const).forEach((a, i) => { if (inp.pressed(a)) { if (this.out && p.slot === i) this.stow(); else show(i); } });
+    const show = (i: number) => { this.voulu = true; p.slot = i; this.out = !!p.bag[i]; this.vise(); const id = this.item; if (id) { w.sfx('bag_open', p.pos, { of: id }); const q = this.pose[i]!; this.passages.sac(id, q.yaw, q.flip, this.corps(id), true); } };
+    (['slot1', 'slot2', 'slot3', 'slot4'] as const).forEach((a, i) => { if (inp.pressed(a)) { if (!this.out || p.slot !== i) show(i); else if (this.voulu) this.stow(); else this.brandit(); } });
     const d = (inp.pressed('slotNext') ? 1 : 0) - (inp.pressed('slotPrev') ? 1 : 0); if (!d) return;
     if (!this.out && p.bag[p.slot]) return show(p.slot);
     for (let k = 1; k <= 4; k++) { const i = (p.slot + d * k + 8) % 4; if (p.bag[i]) return show(i); }
   }
 
   // ── visée ──
-  private vise() { this.aims = true; this.walked = 0; this.envoi = null; }
+  private vise() { this.aims = true; this.walked = 0; this.envoi = this.regle = null; }
   /** Point visé au sol. `free` : le joueur montre vraiment un endroit (souris proche ou stick). */
   private pointer(dt: number): { at: Vec2; view: Vec2 | null } {
     const w = this.w, p = w.player, inp = w.input, f = facingVec(p.facing), base = { x: f.x * 26, y: f.y * 22 + (f.y ? 0 : 3) };
     const s = inp.aimStick, m = Math.hypot(s.x, s.y); this.stickIdle = m > 0 ? 0 : this.stickIdle + dt;
-    if ((this.walked += w.hero.speed * dt) > LEAVES) this.aims = false; if (m > 0) this.vise();
+    if ((this.walked += w.hero.speed * dt) > LEAVES) this.aims = false; if (Math.hypot(inp.move.x, inp.move.y) > .15) this.regle = null; if (m > 0) this.vise();
     if (inp.device === 'pad' || !inp.aim) {
       // stick (déjà adouci par les entrées) : on pousse le fantôme, vite de loin, au pixel de près ; repartir en marchant le ramène devant soi
       if (m > 0) { const v = 186 * m + 14; this.stick.x += (s.x / m) * v * dt; this.stick.y += (s.y / m) * v * dt; }
@@ -216,7 +239,7 @@ export class Hand {
     }
     const c = w.cameraPos, v = { x: inp.aim.x + c.x, y: inp.aim.y + c.y }, near = Math.hypot(v.x - p.pos.x, v.y - (p.pos.y - p.z)) < REACH + 34;
     // la souris ne vise que près de lui, et d'un vrai geste : ni une main qui tremble, ni l'écart du clic lui-même ne changent ce qu'il voyait
-    if (!this.mouse || dist(inp.aim, this.mouse) > 6) { this.mouse = { ...inp.aim }; this.envoi = null; if (near && !inp.pressed('use')) this.vise(); }
+    if (!this.mouse || dist(inp.aim, this.mouse) > 6) { this.mouse = { ...inp.aim }; this.envoi = this.regle = null; if (near && !inp.pressed('use')) this.vise(); }
     // la souris montre ce qu'on VOIT : le dessus d'une table est dessiné plus haut que son pied
     let at: Vec2 = { x: v.x, y: v.y + p.z };
     for (const h of w.supportHeights(v)) { const q = w.supportAt(v.x, v.y + h); if (Math.abs(q - h) < 1.6 && v.y + h > at.y) at = { x: v.x, y: v.y + h }; }
@@ -240,9 +263,13 @@ export class Hand {
     }
     for (const { prop, state: l } of w.lampes.all) {
       if (l.carried || Math.abs(l.pos.z - p.z) >= 40) continue; const h = NOTCH[l.notch];
-      out.push({ t: { kind: 'lamp', id: l.id }, at: l.pos, lack: dist(l.pos, p.pos) - LANTERN.takeReach + 1e-6, gap: prop && view && this.over(prop, view) ? -100 - l.pos.y - l.pos.z * .1 : gap(l.pos.x - 7, l.pos.x + 7, l.pos.y - l.pos.z - h - 8, l.pos.y - l.pos.z + 5), face: 40 + front(l.pos) });
+      out.push({ t: { kind: 'lamp', id: l.id }, at: l.pos, lack: dist(l.pos, p.pos) - LANTERN.takeReach + 1e-6, gap: prop && view && this.over(prop, view, MAT) ? -100 - l.pos.y - l.pos.z * .1 : gap(l.pos.x - 7, l.pos.x + 7, l.pos.y - l.pos.z - h - 8, l.pos.y - l.pos.z + 5), face: 40 + front(l.pos) });
     }
-    if (w.canKindle) for (const b of w.braziers) if (!b.lit) { const z = fireZ(b); out.push({ t: { kind: 'brazier', id: b.id }, at: b.pos, lack: dist(p.pos, b.pos) - 38, gap: gap(b.pos.x - 9, b.pos.x + 9, b.pos.y - z - 6, b.pos.y + 5), face: 38 + front(b.pos) }); }
+    // un feu éteint : on montre ses braises, c'est lui, même si un objet touche son pied. Sans flamme en main il ne s'offre pas, mais il répond à qui le montre (`froid`)
+    for (const b of w.braziers) if (!b.lit) {
+      const z = fireZ(b), corps = view && w.objects.find(o => !w.pickable(o) && o.model === (b.model ?? 'brasero') && Math.hypot(o.pos.x - b.pos.x, o.pos.y - b.pos.y) < 1.5), vu = corps && this.over(corps, view!) ? -100 - b.pos.y : null;
+      if (w.canKindle || vu !== null) out.push({ t: { kind: 'brazier', id: b.id }, at: b.pos, lack: dist(p.pos, b.pos) - 38, gap: vu ?? gap(b.pos.x - 9, b.pos.x + 9, b.pos.y - z - 6, b.pos.y + 5), face: w.canKindle ? 38 + front(b.pos) : Infinity });
+    }
     const l = w.lantern; if (!l.carried && !w.bare && Math.abs(l.pos.z - p.z) < 40) { const g = gap(l.pos.x - 4, l.pos.x + 4, l.pos.y - l.pos.z - 14, l.pos.y - l.pos.z + 2); if (g < 8) out.push({ t: { kind: 'lantern', id: 'lanterne' }, at: l.pos, lack: dist(l.pos, p.pos) - LANTERN.takeReach + 1e-6, gap: g, face: Infinity }); }
     return out;
   }
@@ -252,6 +279,7 @@ export class Hand {
    * Main pleine, seulement les lieux d'action et les feux. 'strict' : pile sous le pointeur, il passe avant la pose ; de loin, son pied reste une place où poser. 'near' : à portée, où qu'on regarde.
    */
   private pick(ptr: { view: Vec2 | null }, mode: 'any' | 'vu' | 'strict' | 'near'): Target | null {
+    const garde = this.regle && (mode === 'any' || mode === 'vu') ? this.chose(this.regle) : null; if (garde && garde.lack <= 0) { this.beyond = null; return garde.t; }
     let best: Chose | null = mode === 'strict' && this.envoi ? this.chose(this.envoi) : null, bs = best ? -Infinity : Infinity; this.beyond = null;
     for (const c of this.choses(ptr.view)) {
       const near = c.lack <= 0; if (mode !== 'any' && mode !== 'vu' && ((mode === 'near' && !near) || (c.t.kind !== 'hotspot' && c.t.kind !== 'brazier'))) continue;
@@ -261,9 +289,10 @@ export class Hand {
     if (best && best.lack > 0) { this.beyond = best; return null; } return best?.t ?? null;
   }
 
-  private over(o: PlacedObject, v: Vec2) {
+  /** `marge` : à tant de px d'un pixel dessiné, c'est encore dessus. */
+  private over(o: PlacedObject, v: Vec2, marge = 0) {
     const m = this.w.models[o.model]; if (!m) return false; const f = voxelFrame(m, o.yaw, o.flip), a = f.surface.albedo, x = Math.floor(v.x) - Math.round(o.pos.x) + f.ax, y = Math.floor(v.y) - Math.round(o.pos.y) + Math.round(o.pos.z) + f.ay;
-    return x >= 0 && y >= 0 && x < a.w && y < a.h && a.data[(y * a.w + x) * 4 + 3]! > 0;
+    for (let j = Math.max(0, y - marge); j <= Math.min(a.h - 1, y + marge); j++) for (let i = Math.max(0, x - marge); i <= Math.min(a.w - 1, x + marge); i++) if (a.data[(j * a.w + i) * 4 + 3]! > 0) return true; return false;
   }
 
   // ── pose ──
@@ -277,16 +306,18 @@ export class Hand {
     }
     l.sort((a, b) => a.d - b.d); for (const q of l.slice(0, 12)) { const z = this.fits(q.x, q.y, item, flip); if (z !== null && Math.abs(z - q.z) < 2) { this.perch = q.uid; return { x: q.x, y: q.y, z, ok: true }; } } return null;
   }
-  /** Où l'objet irait vraiment : à portée, au pixel près, glissé jusqu'à la place libre la plus proche. */
-  place(want: Vec2, item: ItemId | PropId, flip: Flip): Ghost {
-    const p = this.w.player, dx = want.x - p.pos.x, dy = want.y - p.pos.y, l = Math.hypot(dx, dy), k = l > REACH ? REACH / l : 1;
+  /** Où l'objet irait vraiment : à portée, au pixel près, glissé jusqu'à la place libre la plus proche. `pas` : il s'avancerait d'autant au plus, si rien ne l'en empêche ; montré plus loin encore, l'objet revient au bout de son bras. */
+  place(want: Vec2, item: ItemId | PropId, flip: Flip, pas = 0): Ghost {
+    const p = this.w.player, dx = want.x - p.pos.x, dy = want.y - p.pos.y, l = Math.hypot(dx, dy), va = pas > 0 && l > REACH && l <= REACH + pas + 8 && this.passe({ x: dx / l, y: dy / l }, Math.min(l, REACH + pas) - REACH + 2), max = va ? REACH + pas : REACH, k = l > max ? max / l : 1;
     const x = Math.round(p.pos.x + dx * k), y = Math.round(p.pos.y + dy * k);
-    for (const o of SPIRAL) { const q = { x: x + o.x, y: y + o.y }, z = this.fits(q.x, q.y, item, flip); if (z !== null) return { ...q, z, ok: true }; }
+    for (const o of SPIRAL) { const q = { x: x + o.x, y: y + o.y }, z = this.fits(q.x, q.y, item, flip, max); if (z !== null) return { ...q, z, ok: true, ...(va && dist(q, p.pos) > REACH ? { pas: true } : {}) }; }
     return { x, y, z: 0, ok: false };
   }
+  /** Peut-il avancer de `d` px par là, sans mur ni vide ? */
+  private passe(u: Vec2, d: number) { const w = this.w, p = w.player; if (p.z > .5) return false; for (let k = 3; k < d + 3; k += 3) { const x = p.pos.x + u.x * Math.min(k, d), y = p.pos.y + u.y * Math.min(k, d); if (w.room.solids.some(q => polyDist(q, x, y) < 6) || w.room.voids.some(q => inPoly(q, x, y) || polyDist(q, x, y) < 6)) return false; } return true; }
   /** Hauteur de pose en (x, y), ou null si c'est impossible. */
-  fits(x: number, y: number, item: ItemId | PropId, flip: Flip): number | null {
-    const w = this.w, p = w.player; if (Math.hypot(x - p.pos.x, y - p.pos.y) > REACH + 3) return null;
+  fits(x: number, y: number, item: ItemId | PropId, flip: Flip, allonge = REACH): number | null {
+    const w = this.w, p = w.player; if (Math.hypot(x - p.pos.x, y - p.pos.y) > allonge + 3) return null;
     const s = shapeOf(w.models, item, flip), plat = w.platformUnder(p.pos, p.z), yaw = this.item === item ? this.pose[p.slot]!.yaw : 0;
     if (plat && !inRect(plat.rect, x, y)) return null;
     const z = plat ? plat.z : w.supportAt(x, y);
@@ -327,7 +358,12 @@ export class Hand {
     }
     else if (t.kind === 'lamp') w.lampes.use(t.id);
     else if (t.kind === 'lantern') { w.inHand?.put(); w.lamp.take(); }
-    else if (t.kind === 'brazier') { const b = w.braziers.find(q => q.id === t.id); if (b) this.regarde(b.pos); w.hero.play('use', .35, () => { if (!w.inSnuff) w.setBrazier(t.id, true); }); }
+    else if (t.kind === 'brazier') { const b = w.braziers.find(q => q.id === t.id); if (b && !w.canKindle) { this.froid(b); return; } if (b) this.regarde(b.pos); w.hero.play('use', .35, () => { if (!w.inSnuff) w.setBrazier(t.id, true); }); }
+  }
+  /** Rien à lui donner : sa main fouille les cendres et en ressort vide. Puis il se tourne vers sa flamme, si elle brûle quelque part, et elle se redresse : c'est elle qui manque. */
+  private froid(b: BrazierState) {
+    const w = this.w, at = { ...b.pos, z: fireZ(b) }, l = w.lantern; this.face(b.pos); w.hero.play('use', .35, () => { w.sfx('item_refuse', b.pos, { gain: .7 }); w.burst('ash', at, 5); });
+    w.run((function* (h: Hand) { yield .55; if (w.inSnuff || !l.lit || dist(l.pos, w.player.pos) > 240) return; if (!l.carried) { if (w.hero.speed < 7) h.face(l.pos); w.lamp.sursaut(); } else if (w.player.veiled) w.sfx('lantern_veil', w.player.pos, { gain: .5 }); })(this));
   }
   // ── un geste qui dure : tant que la touche est gardée, il reste ──
   holding: { id: string; seconds: number; /** clip tenu */ pose: string } | null = null;
@@ -344,10 +380,10 @@ export class Hand {
     this.holding = null; w.level.onRelease?.(w, h.id, h.seconds);
   }
   take(o: PlacedObject): boolean {
-    const w = this.w, p = w.player, chez = this.cases.get(o.model as ItemId) ?? p.slot, i = p.bag[chez] === null ? chez : p.bag[p.slot] === null ? p.slot : p.bag.indexOf(null);
+    const w = this.w, p = w.player, chez = this.cases.get(DEBOUT[o.model] ?? o.model as ItemId) ?? p.slot, i = p.bag[chez] === null ? chez : p.bag[p.slot] === null ? p.slot : p.bag.indexOf(null);
     if (i < 0) { w.bagFull(); w.hero.play('refuse', .3); return false; }
-    const id = o.model as ItemId;
-    const on = w.surfaceUnder(o); w.removeObject(o.uid); p.bag[i] = id; p.slot = i; this.pose[i] = { yaw: o.yaw, flip: o.flip }; this.out = true; this.vise(); this.target = null; this.from = { ...o.pos };
+    const id = o.model = DEBOUT[o.model] ?? o.model as ItemId; // c'est lui qu'on prend, qu'on a en main et qu'on nomme : assis, il ne l'était que là
+    const on = w.surfaceUnder(o); w.removeObject(o.uid); p.bag[i] = id; p.slot = i; this.pose[i] = { yaw: o.yaw, flip: o.flip }; this.out = true; this.voulu = false; this.vise(); this.target = null; this.from = { ...o.pos };
     this.regarde(o.pos); w.hero.play('pick', .28, () => { w.sfx('item_take', o.pos, { of: id, on }); }); this.passages.prend(o, w.hero.gesture?.at ?? 0); w.noise(o.pos, 25); w.burst('dust', { ...o.pos, z: o.pos.z + 1 }, 3); w.level.onPick?.(w, o); return true;
   }
   private cranT = -9;

@@ -4,6 +4,31 @@ Un rapport par problème cité par le créateur : ses mots, la cause, la correct
 
 ## Après la 1.1.0
 
+### IV : Le chapitre refait sur ses trois lieux (29/12/2026)
+- Demande : « j'y ai jouer ce weekend mais j'ai rien compris honntement » ; « l'homme au chapeau a plus on a pas le temps de savoir qui s'est on l'a sur la premiere partie de la premiere enigme puis on le demonte et plus rien » ; « ca me parait mieux ce que tu dis ».
+- Cause : l'homme au chapeau à plume n'apparaissait qu'au début, démonté par l'énigme avant qu'on sache qui il est. Dix joueurs simulés ont raconté l'ancienne version : personne n'avait saisi l'histoire.
+- Correction : il est le fil des trois lieux. On trouve d'abord ses traces, puis on le voit vivre sur scène, et il a enfin son moment. Nouvelles énigmes, nouveaux souvenirs (moins de 26 s), nouveaux gestes pour cinq personnages, nouveaux sons, passage du III au IV refait.
+- Vérifié : robot des deux côtés et reprise à chaque étape ; un joueur neuf l'a fini seul, puis ce qui l'avait bloqué a été corrigé.
+
+### IV : Chaque bonne idée mal faite reçoit une réponse
+- Cause : une ombre bien placée trop tôt, un seul coup frappé, une seule lampe levée ne donnaient rien. Une moitié gagnée s'oubliait à l'image alors que le jeu la comptait.
+- Correction : le lieu retient son souffle, hésite, montre ce qui manque ; ce qui est gagné reste visible jusqu'au bout.
+
+### III : La forge et la salle des lampes
+- Cause : cinq joueurs neufs. Chariot où l'on marchait sur place sans fin ; un géant qui refusait sans dire pourquoi ; une lumière qui arrivait en retard ; une salle où rien ne répondait à la main, un souvenir qui montrait la mauvaise piste, une fin qui attendait un geste sans le dire.
+- Correction : chariot réparé (0 départ coincé sur 537, contre 44) ; le géant montre la hauteur qu'il attend et distingue ses refus ; la lumière naît à l'instant dans sa main ; les objets répondent ; le souvenir montre d'abord le geste utile ; la fin se rappelle à nous.
+- Vérifié : un joueur neuf est sorti du dortoir et de la forge. La salle des lampes corrigée n'a pas encore été rejouée par un joueur neuf.
+
+### I : Le puits et le lavoir disent « presque »
+- Cause : un joueur neuf est resté bloqué au lavoir, avec la bonne idée, sans aucun signe.
+- Correction : les malades répondent à toute ombre qui s'approche ; marques d'usure à la place des cibles invisibles ; le chien montre pourquoi l'échelle casse ; le clic prend le feu qu'on vise ; un répit quand on est sur la bonne voie.
+- Vérifié : robot et essais. Pas encore rejoué par un joueur neuf.
+
+### Partout : les gestes
+- La molette règle toujours ce que la bulle montre ; on pose jusqu'à un pas plus loin ; la première pression sur la poche montre l'objet au lieu de le ranger.
+- Le bord des ombres agrandies est plus net. Le troisième objet de chaque salle était peint comme un trou : corrigé.
+- La pause ne reste plus ouverte après « Écran titre ». Le bruit d'une flamme ne continue plus sous le carton d'un chapitre.
+
 ### tous : Des gravures dans le mur à la place des plumes
 - Demande : « le truc des plummes qui tombe quand on a un indice a jeter absolument c'est ignonble autant rester sur la version precedenet et voir pour des gravure dans le mur pour les endroits avec souvenir »
 - Cause : la plume était un objet posé sur le mur. Elle frémissait, tombait, restait par terre : on regardait l'effet, pas le lieu.

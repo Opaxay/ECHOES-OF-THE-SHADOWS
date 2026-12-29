@@ -16,8 +16,8 @@ export const GABARIT_ENFANT: Gabarit = { cuisse: 5.3, tibia: 5, reins: 3, buste:
 const base: PuppetPose = {
   ...REPOS, by: 11.9, bust: 1, dos: 3, cou: 6, tete: 0, m1x: 1.6, m1y: -10.6, m2x: 2.4, m2y: -10.4, f1x: 2.2, f2x: -2, o1: 0, o2: 0, rf: 0.34, ra: 0.7,
   bouche: 0, balle: 0, jx: 0, jy: 0, jl: 0, cerf: 0,
-  // avec quelqu'un (voir duo.ts). lmain lmain2 : cette main dans la sienne ; lcou : les bras à son cou ; lbuste : contre sa poitrine ; lsiege : sur ses épaules, lpieds : chevilles tenues ; lcapuche : une main sur sa tête ; ltete : la tête sur ses genoux
-  lmain: 0, lmain2: 0, lcou: 0, lbuste: 0, lsiege: 0, lpieds: 0, lcapuche: 0, ltete: 0,
+  // avec quelqu'un (voir duo.ts). lmain lmain2 : cette main dans la sienne ; lcou : les bras à son cou, dont un seul si libre vaut 1 ; lbuste : contre sa poitrine ; lsiege : sur ses épaules, lpieds : chevilles tenues ; lcapuche : une main sur sa tête ; ltete : la tête sur ses genoux
+  lmain: 0, lmain2: 0, lcou: 0, libre: 0, lbuste: 0, lsiege: 0, lpieds: 0, lcapuche: 0, ltete: 0,
   // en l'air : pend 1 = les pieds se comptent depuis le bassin, en (p1x, p1y)
   pend: 0, p1x: 1.6, p1y: -9.4, p2x: 0, p2y: -9.8,
   // son petit chapeau : 0 sur la tête, 1 dans la main 1, cha son inclinaison alors ; pench : de travers
@@ -45,6 +45,8 @@ const AVANCE: PuppetPose = { by: 11.7, bx: 1, bust: 1, dos: 5, cou: 5, tete: 0, 
 const DOS: PuppetPose = { m1x: -4.6, m1y: -8.4, m2x: -4, m2y: -8, k1: -1, k2: -1, a1: 60, a2: 50, o1: 0, o2: 0, bust: 2, dos: 4, cou: 8, tete: 14, ep: 1.1 };
 /** assis par terre, les genoux remontés, les mains autour */
 const POSE: PuppetPose = { by: 3.8, bx: 1.6, bust: 7, dos: 15, cou: 8, tete: 14, f1x: 8, f2x: 9.2, m1x: 5.8, m1y: -5.2, a1: 20, m2x: 6.4, m2y: -5.4, a2: 20, g1: 1, g2: 1 };
+/** le même, tout seul, plus serré : il attend depuis longtemps */
+const SEUL: PuppetPose = { ...POSE, bx: -2.4, by: 3.2, bust: 4, dos: 24, tete: 20, f1x: 5, f2x: 6.4, m1x: 7.6, m1y: -3.8, m2x: 8, m2y: -4.2 };
 /** roulé en boule, la tête sur ses genoux à lui */
 const NICHE: PuppetPose = { by: 3.8, bx: 0, bust: 62, dos: 26, cou: 2, tete: 84, f1x: 5.6, f2x: 4.4, f1a: 0, f2a: 0, g1: 1, g2: 0.9, m1x: 5.4, m1y: -4.4, a1: 40, k1: 0.6, m2x: 5, m2y: -4.8, a2: 40, o1: 0, o2: 0 };
 /** durée de deux pas, et d'une prise de main, quand il n'en peut plus */
@@ -502,6 +504,11 @@ const anims: Record<string, Anim> = {
     // il se blottit ; il s'écarte un peu, pour être sûr que c'est lui ; il se blottit encore
     [3, { tete: 13, bust: -5, p1x: -1, ep: 1 }], [4.2, { tete: 13, bust: -6, ep: 0 }], [4.7, { tete: -6, bust: -13 }], [5.6, { tete: -4, bust: -12, p2x: -2, p2y: -9.4 }], [6.2, { tete: 13, bust: -5, ep: 1.2 }], [7, { tete: 11, bust: -6, ep: 0, p1x: -2.4 }], [8, { p1x: -1.6, p1y: -9.6, p2x: 0.4, p2y: -9.8, bust: -8, dos: 3, tete: 8, vole: 1, lbuste: 1, lcou: 1, pend: 1, bx: 6, by: 16 }],
   ], { reprise: 2, fondu: 0.16, evts: [{ t: 0.24, nom: 'saute' }, { t: 0.5, nom: 'serre' }, { t: 0.94, nom: 'chapeau' }] }),
+  // Dans ses bras, il se retourne et il nous montre : c'est lui, là ! Et il nous fait signe, l'autre bras autour du cou. (le bras tendu : 0,5 s ; le signe : 1,1 à 2,9 s)
+  etreinte_signe: cles(3.4, false, [
+    [0, { p1x: -1.6, p1y: -9.6, p2x: 0.4, p2y: -9.8, bust: -8, dos: 3, tete: 8, vole: 1, lbuste: 1, lcou: 1, pend: 1, bx: 6, by: 16, m1x: 2, m1y: 0 }], [0.2, { libre: 0, tf: 1 }], [0.32, { tf: -1, tete: 0, bust: -14 }], [0.44, { libre: 1, m1x: -9, m1y: 0, k1: -0.3 }], [0.56, { m1x: -12.4, m1y: -0.6, o1: 0.4, bust: -17 }, 'choc'], [0.95, { m1x: -12.4, m1y: -0.8, o1: 0.4 }],
+    [1.15, { m1x: -7, m1y: 10.4, o1: 1, bust: -14 }], ...[1.4, 1.65, 1.9, 2.15, 2.4, 2.65].map((t, n): [number, PuppetPose] => [t, n & 1 ? { m1x: -6.4, m1y: 10.8 } : { m1x: -12, m1y: 4.4 }]), [2.75, { libre: 1, tf: -1 }], [2.87, { tf: 1 }], [3.1, { libre: 0, m1x: 2, m1y: 2, k1: 0.3, o1: 0, bust: -8, tete: 8 }], [3.4, { p1x: -1.6, p2x: 0.4 }],
+  ], { fondu: 0.2 }),
   // On le repose. Le cou, il ne le lâche qu'une fois les deux souliers à terre. Il se retourne, il ramasse son chapeau, et il se recoiffe pour son papa. (le sol : 0,95 s ; coiffé : 2,3 s)
   retombe_etreinte: cles(3, false, [
     [0, { lbuste: 1, lcou: 1, pend: 1, vole: 1, ch: 0, tete: 8, dos: 3, bust: -8, bx: 6, by: 16, p1x: -1.6, p1y: -9.6, p2x: 0.4, p2y: -9.8 }], [0.3, { p1x: 1.4, p1y: -9.4, p2x: 0.6, p2y: -9.8, lbuste: 1, tete: 14 }], [0.94, { lbuste: 0, pend: 0, by: 9.8, bx: 0.6, bust: 6, tete: -4, f1x: 2, f2x: -2 }, 'choc'], [0.8, { pend: 1 }], [1, { lcou: 1, by: 10.2 }], [1.2, { lcou: 0, m1x: 5, m1y: -4, m2x: 5.6, m2y: -3, by: 11.9, bx: 0, bust: 0, tete: -10 }],
@@ -512,11 +519,35 @@ const anims: Record<string, Anim> = {
     [0, {}], [0.2, { tete: -20 }], [0.6, { by: 11, m1x: 4, m1y: -4 }], [0.92, { m1x: 4.4, m1y: 8, k1: 0.8, by: 12 }], [0.96, { ch: 0, cha: -6 }], [1.06, { ch: 1 }], [1.4, { m1x: 6.6, m1y: 10.6, k1: 0.3, cha: 20, by: 13.2, f1a: -28, f2a: -28, bust: -8, tete: -14, m2x: -3, m2y: -8.6 }], [1.7, { tete: 14 }], [2, { tete: -14 }], [2.8, { m1x: 7, m1y: 10.4, k1: 0.3, cha: 26, by: 13, f1a: -24, f2a: -24, bust: -8 }],
     [3.1, { m1x: 4.4, m1y: 8.4, k1: 0.8, cha: -4, by: 11.8, f1a: 0, f2a: 0, ch: 1 }], [3.22, { ch: 0, pench: 0 }], [3.3, { pench: 0 }], [3.44, { pench: 26, tete: 10, m1x: 3.4, m1y: 2, bust: 0 }, 'choc'], [3.9, { pench: 26, tete: 6 }], [4.1, { m1x: 6, m1y: 6.4, k1: 1 }], [4.3, { pench: 0, m1y: 9, tete: -8 }], [4.7, { m1x: 2, m1y: -10 }], [5.2, { m2x: 2.4, m2y: -10.4, k1: 1 }],
   ], { fondu: 0.3, evts: [{ t: 1, nom: 'chapeau' }, { t: 3.2, nom: 'chapeau' }] }),
+  // C'est lui, là ! Tout le bras tendu vers nous. Et puis il fait signe, en grand, sur la pointe des pieds. (le bras : 0,35 s ; le signe : 1,2 à 3,6 s)
+  fait_signe: cles(4.2, false, [
+    [0, {}], [0.18, { by: 11, bust: -6, m1x: 2, m1y: -4, tete: -14 }], [0.36, { m1x: 11.6, m1y: -0.6, k1: 0.3, o1: 0.4, bust: 9, bx: 1.4, by: 11.8, tete: 2 }, 'choc'], [0.6, { m1x: 10, m1y: -0.4 }], [0.75, { m1x: 11.6, m1y: -1 }, 'choc'], [1.05, { m1x: 11.6, m1y: -0.6, bust: 8, bx: 1.4, f1a: 0, f2a: 0 }],
+    [1.3, { m1x: 8, m1y: 10, k1: 0.3, o1: 1, bust: -6, bx: 0, by: 13.2, f1a: -28, f2a: -28, tete: -10 }], ...[1.55, 1.8, 2.05, 2.3, 2.55, 2.8, 3.05, 3.3].map((t, n): [number, PuppetPose] => [t, n & 1 ? { m1x: 7.8, m1y: 10.6 } : { m1x: 12, m1y: 3.6 }]),
+    [3.4, { by: 13, f1a: -26, f2a: -26, bust: -6, tete: -10 }], [3.7, { by: 11.6, f1a: 0, f2a: 0, m1x: 6, m1y: 0, o1: 0.4, bust: 0 }], [4.2, {}],
+  ], { fondu: 0.25 }),
+  // Et de là-haut, sur ses épaules : un bras s'accroche, l'autre nous fait signe.
+  juche_signe: cles(1.8, false, [
+    [0, { lsiege: 1, lpieds: 1, pend: 1, p1x: 5.4, p1y: -5.2, p2x: 6.4, p2y: -4.6, lcapuche: 0, dresse: 1, bust: -3, dos: 0, tete: -8, m1x: 8.4, m1y: 7.6, k1: 0.3, m2x: -9, m2y: 7, k2: -0.3, o1: 1, o2: 1, bouche: 0.6 }],
+    [0.3, { m2x: -5, m2y: -3, o2: 0, bust: 6, tete: 8 }], ...[0.3, 0.5, 0.7, 0.9, 1.1, 1.3].map((t, n): [number, PuppetPose] => [t, n & 1 ? { m1x: 11, m1y: 3.4 } : { m1x: 6, m1y: 9.6 }]), [1.4, { m2x: -5, m2y: -3, bust: 5, tete: 6 }],
+    [1.8, { m1x: 8.4, m1y: 7.6, m2x: -9, m2y: 7, o2: 1, bust: -3, tete: -8, lsiege: 1, lpieds: 1, pend: 1, dresse: 1 }],
+  ], { fondu: 0.25 }),
   // Comme papa aussi : les bras grands ouverts. Trop haut. Il vérifie l'un, il vérifie l'autre, il bascule un peu, et il tient, très sérieux.
   bras_ouverts: cles(8, false, [
     [0, {}], [0.25, { by: 11, m1x: 1, m1y: -10, m2x: 0, m2y: -10 }], [0.6, { m1x: 7, m1y: 9, k1: 0.6, o1: 1, by: 12.6, bust: -8, tete: -14 }], [0.7, { m2x: -7, m2y: 8.6, k2: -0.6, o2: 1 }], [1.1, { tf: 1, tete: -10 }], [1.3, { m1x: 11, m1y: 1.4, by: 11.8 }], [1.5, { m2x: -7.4, m2y: 8.4 }], [1.62, { tf: -1, tete: -6 }], [1.95, { m2x: -11, m2y: 0.6, bust: 6, bx: 0.8 }], [2.3, { tf: -1, bust: -9, bx: -1, f1y: 0, f1a: 0 }], [2.5, { f1y: 1.6, f1a: 14, tf: 1 }], [2.8, { f1y: 0, f1a: 0, bust: -3, bx: 0, tete: -12 }],
     [3.4, { m1x: 11, m1y: 1.6, m2x: -11, m2y: 1.4, bust: -4 }], [5, { m1y: -1, m2y: 0.4, tete: -8 }], [5.4, { m1y: 2.6, by: 12.2 }], [6.4, { m2y: -1 }], [6.8, { m2y: 2.4 }], [8, { m1x: 11, m1y: 1.6, m2x: -11, m2y: 1.4, bust: -4, tete: -12, by: 11.8 }],
   ], { reprise: 3.4, fondu: 0.35 }),
+  // Quelqu'un vient ! Il saute sur place, et son chapeau, trop grand, lui tombe sur les yeux. Il n'y voit plus rien, il attend qu'on l'aide. (il retombe : 0,5 s)
+  chapeau_tombe: cles(1.6, false, [
+    [0, { tete: -8 }], [0.16, { by: 10.4, bust: 8, m1x: 0, m1y: -9.6, m2x: -1, m2y: -9.6, dz: 0 }], [0.34, { by: 12.6, bust: -4, dz: 4.4, m1x: 7, m1y: 7, k1: 0.5, o1: 1, m2x: -7, m2y: 6.6, k2: -0.5, o2: 1, tete: -16, f1a: -22, f2a: -22 }], [0.5, { dz: 0, by: 10, pench: 0, f1a: 0, f2a: 0 }, 'choc'], [0.56, { pench: 34, tete: 12, bust: 6 }, 'choc'], [0.8, { by: 11.7, m1x: 6.6, m1y: -4, k1: 0.6, m2x: -6, m2y: -5.6, k2: -0.6 }], [1.2, { pench: 34, tete: 6, bust: 0, m1x: 5.6, m1y: -6.4 }], [1.6, { pench: 34, tete: 8, bust: 1, by: 11.8, dz: 0, m1x: 5, m1y: -7, o1: 1, m2x: -4.4, m2y: -7.4, k2: -0.6, o2: 1 }],
+  ], { fondu: 0.2, evts: [{ t: 0.5, nom: 'sol' }] }),
+  // On le lui remet droit : une petite tape d'un côté, une de l'autre, et la tête s'enfonce un peu dessous. Ce n'est pas lui qui le fait, ses mains n'ont pas bougé. Dessous, il y a son sourire, et il lève les yeux vers quelqu'un de grand. (les tapes : 0,3 et 0,7 s)
+  recoiffe: cles(2, false, [
+    [0, { pench: 34, tete: 8, bust: 1, by: 11.8, m1x: 5, m1y: -7, o1: 1, m2x: -4.4, m2y: -7.4, k2: -0.6, o2: 1 }], [0.22, { pench: 34 }], [0.3, { pench: 12, tete: 12, by: 11.2, cou: 9 }, 'choc'], [0.6, { pench: 12, tete: 2, by: 11.8, cou: 6 }], [0.7, { pench: -3, tete: 6, by: 11 }, 'choc'], [0.95, { pench: 0, by: 11.9 }], [1.3, { tete: -26, cou: 2, bust: -4, m1x: 2, m1y: -10.2, o1: 0, m2x: 1, m2y: -10.4, k2: 1, o2: 0 }], [2, { tete: -28, cou: 2, bust: -4, bouche: 0.3 }],
+  ], { fondu: 0.15, evts: [{ t: 0.3, nom: 'tape' }, { t: 0.7, nom: 'tape' }] }),
+  // Il n'y a plus personne. Il s'assoit où on lui a dit d'attendre, il ramène ses genoux, il les entoure de ses bras ; un dernier regard là-bas, et son menton se pose. Il ne bouge plus : c'est la pose du petit de bois (`pantin_assis`). (assis : 0,95 s ; plus rien ne bouge à 2,2 s)
+  s_assoit_seul: cles(2.4, false, [
+    [0, { tete: 10, dos: 8 }], [0.3, { by: 10.6, bust: 14, tete: 18 }], [0.8, { by: 5.4, bust: 22, bx: -1.6, f1x: 4, f2x: 5, m1x: 0, m1y: -8, m2x: -3, m2y: -7 }], [0.95, { by: 3.6, bust: 8, bx: -1 }, 'choc'], [1.3, { ...SEUL, tete: 0, dos: 15 }], [1.7, { ...SEUL, tete: 2, dos: 15 }], [2.1, SEUL], [2.4, SEUL],
+  ], { fondu: 0.35, evts: [{ t: 0.94, nom: 'assis' }] }),
   // ───── fin du petit du conte ─────
   // Il ne dort pas. Il ne dort pas du tout. Regarde.
   lutte_sommeil: cles(8, true, [
@@ -643,7 +674,7 @@ export const enfant = humain({
       q.bx = mel(mel(q.bx!, e.poitrine!.u + 6.6 * Math.sign(e.poitrine!.u - e.nuque!.u), b), e.siege.u, s); q.by = mel(mel(q.by!, e.poitrine!.v, b), e.siege.v + 2.6, s);
       if (q.ltete! > 0) poserTete(q, va(e.genoux!, p(0, 4.2)), borne(q.ltete!));
       lie(1, va(e.main!, dir(e.main!.u > 0 ? 100 : -100), -1.6), borne(q.lmain!), 100); lie(2, va(e.main!, p(0.6, 1)), borne(q.lmain2!), -140);
-      lie(1, e.nuque!, borne(q.lcou!), 100); lie(2, va(e.nuque!, p(0.6, -1.8)), borne(q.lcou!), 100); lie(1, e.capuche!, borne(q.lcapuche!), 160);
+      lie(1, e.nuque!, borne(q.lcou!) * (1 - borne(q.libre!)), 100); lie(2, va(e.nuque!, p(0.6, -1.8)), borne(q.lcou!), 100); lie(1, e.capuche!, borne(q.lcapuche!), 160);
     }
     if (q.pend! > 0) for (const n of [1, 2] as const) { q[`f${n}x`] = mel(q[`f${n}x`]!, q.bx! + q[`p${n}x`]!, q.pend!); q[`f${n}y`] = mel(q[`f${n}y`]!, q.by! + q[`p${n}y`]! - 2, q.pend!); }
     if (e?.pieds && q.lpieds! > 0) for (const n of [1, 2] as const) { q[`f${n}x`] = mel(q[`f${n}x`]!, e.pieds.u + (n - 1), q.lpieds!); q[`f${n}y`] = mel(q[`f${n}y`]!, e.pieds.v - 2 + (n - 1) * 0.8, q.lpieds!); }

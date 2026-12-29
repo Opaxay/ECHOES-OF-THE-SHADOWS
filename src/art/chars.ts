@@ -14,6 +14,7 @@
  *   Planche 2 :
  *   `<anim>_c_<dir>` : la petite cloche sur la tête, sans lanterne (tout sauf wake et snuffed). Livrée en calque : la cloche seule, recomposée ici sur l'image nue.
  *   Planche 3 (tools/chars/hero_portee.ts), quand il a la petite cloche sur lui sans l'avoir sur la tête : `_b` à la main droite, `_ob` à la sangle, dans son dos, les deux mains prises. Images entières. `take_lb` : elle rentre sous la cape, il prend sa lanterne ; `put_b` : l'inverse ; `sort_b` (0,25 s) : elle en sort. `helm_on_b helm_off_b` : de sa main à sa tête, et retour.
+ *   tete_nue (1,1 s, 'tape' à 0,36 et 0,57 s ; planche 4) : il allait partir sans sa petite cloche, les deux mains montent à sa tête et ne trouvent rien.
  *   helm_on helm_off (0,36 s) : 'helm' = l'instant où elle touche la tête (0,18 s), où elle la quitte (0,09 s).
  *   lit_dort_s (boucle) -> lit_reveil_s (7,7 s : 'retient' 'tire' 'rejette' 'pieds' 'pas') ; lit_vide_s : la couverture là où il l'a laissée.
  *     Ancre = DORTOIR_SPRITES.couverture.at ; drap et couverture compris. Il finit debout, de face, en (+2, +7) de l'ancre.

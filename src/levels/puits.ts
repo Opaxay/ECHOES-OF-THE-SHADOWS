@@ -135,14 +135,14 @@ export default function puits(): Level {
 
   /**
    * L'ombre est à sa place, et personne ne la regarde : elle porte une seconde, puis il ne reste qu'une image.
-   * La première fois, le regard va d'où vient le silence.
+   * Chaque fois, on voit pourquoi : lui, resté loin, accourt, s'arrête avant elle et gémit. L'image s'écarte juste assez pour les tenir tous les deux, sans quitter le héros ; plus court quand on l'a déjà vu.
    */
   function* ceder(): Script {
     const p = w.player, at = { x: G.ladder.x, y: MUR }, x0 = p.pos.x; p.frozen = true; p.vel = { x: 0, y: 0 }; p.facing = 'n'; p.anim = 'climb'; w.audio.sfx('grip', p.pos); w.audio.sfx('step_shadow', { ...at, gain: .6 });
     yield* pendant(.42, k => { p.z = 9 * Math.sin(k * Math.PI / 2); p.pos.x = x0 + (G.ladder.x - x0) * k; }); yield .12;
     w.audio.sfx('belief_break', at); w.burst('ash', { ...at, y: MUR + 3, z: 22 }, 12); p.anim = 'fall'; yield* pendant(.15, k => { p.z = 9 * (1 - k * k); }); p.z = 0; p.anim = 'land'; w.audio.sfx('land', { ...p.pos, gain: .5 }); w.burst('dust', { ...p.pos, z: 1 }, 5); yield .6; p.anim = null;
-    // il ne lève la tête qu'une fois à l'image
-    if (!w.flags.puits_seul) { w.flags.puits_seul = 1; yield .25; p.facing = 'w'; w.camera.focus = { x: chien.p.x + 30, y: 184 }; yield .75; chien.entendre(); yield 1.95; w.camera.focus = null; }
+    const neuf = !w.flags.puits_seul, cx = serre((p.pos.x + chien.p.x) / 2, p.pos.x - 190, p.pos.x + 190); w.flags.puits_seul = 1; if (neuf) yield .25;
+    p.facing = chien.p.x < p.pos.x ? 'w' : 'e'; if (Math.abs(chien.p.x - p.pos.x) > 90) w.camera.focus = { x: cx, y: 184 }; if (neuf) yield .75; chien.gemir(neuf ? 4 : 3); yield neuf ? 3.3 : 2.4; w.camera.focus = null;
     p.frozen = false;
   }
 

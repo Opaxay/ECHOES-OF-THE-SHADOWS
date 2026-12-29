@@ -44,6 +44,15 @@ describe('le puits', { timeout: 60_000 }, () => {
     expect(p.monte()).toBe(true); expect(p.sort()).toBe(true); expect(gone).toEqual(['lavoir']); expect(w.grace).toBeCloseTo(.35); expect(w.flags.puits_chien).toBe(1);
     expect(p.son.sons.map(q => q.id)).toEqual(expect.arrayContaining(['grip', 'touch', 'chain', 'step_wood', 'plank_fall', 'brazier_light'])); // chaque geste du lieu s'entend
   });
+  it('sans le chien, l\'échelle d\'ombre casse, et chaque fois on voit pourquoi : il gémit vers elle, dans la même image que nous', () => {
+    const { w, r, input, son, chien } = start('ami'); expect(r.pick('balle') && r.pick('chaise')).toBe(true); r.putLantern(572, 298); expect(r.place('chaise', 572, 262, 8)).not.toBeNull(); r.wait(3); expect(r.state().solids).not.toContain('echelle');
+    for (const fois of [1, 2, 3]) {
+      r.walkTo(G.ladder.x, G.wallY + 10); const n = son.sons.length; input.injectMove({ x: 0, y: -1 }); expect(r.until(() => w.player.frozen, 3), `essai ${fois}`).toBe(true); input.injectMove({ x: 0, y: 0 }); let gemit = 0, ensemble = 0;
+      for (let i = 0; i < 600 && w.player.frozen; i++) { r.step(1); if (chien().anim === 'gemit' && chien().facing === 1 && (chien().lookAt?.x ?? 0) > chien().x) gemit++; { const x = w.cameraPos.x; if (chien().x > x && chien().x < x + 480 && w.player.pos.x > x && w.player.pos.x < x + 480) ensemble++; } }
+      expect(son.depuis(n)).toEqual(expect.arrayContaining(['belief_break', 'dog_whine'])); for (let i = 0; i < 90; i++) { r.step(1); if (chien().anim === 'gemit') gemit++; } expect(gemit, `essai ${fois}`).toBeGreaterThan(45); expect(ensemble).toBeGreaterThan(60); expect(chien().x).toBeGreaterThan(400); expect(chien().x).toBeLessThan(430); expect(w.player.frozen).toBe(false);
+    }
+    r.wait(14); expect(chien().x).toBeLessThan(230); expect(r.state().solids).not.toContain('echelle');
+  });
   it('il n\'y a qu\'une échelle : la même en haut, dans sa chute et au sol ; elle tombe devant la corniche, et le choc s\'entend quand elle touche', () => {
     const p = start('ami'), { w, r, son } = p; compose(p); const la = () => w.extraSprites.filter(q => q.x === G.ladder.x && q.frame.surface.albedo.w === 32); expect(la()).toHaveLength(1); const seule = la()[0]!, haut = seule.z ?? 0; expect(haut).toBe(G.gallery.z); expect(seule.y).toBeLessThan(G.wallY);
     expect(p.monte()).toBe(true); expect(r.use('crochet')).toBe(true); let sol = -1, avant = haut, saute = 0; const n = son.sons.length;
@@ -84,14 +93,14 @@ describe('le puits', { timeout: 60_000 }, () => {
   });
   it('sans chien, la même ombre n\'est qu\'une ombre', () => {
     const p = start('ami'), { r, w } = p; r.pick('chaise'); r.putLantern(572, 298); r.place('chaise', 572, 262, 8); r.wait(6); expect(r.state().solids).not.toContain('echelle');
-    // il se hisse d'un pas, elle cède ; la première fois l'image va jusqu'à celui qui manque, ensuite elle ne quitte plus le héros
-    for (const [fois, montre] of [[1, true], [2, false]] as const) {
+    // il se hisse d'un pas, elle cède ; la première fois l'image va jusqu'à celui qui manque, et encore ensuite, en plus court
+    for (const [fois, montre] of [[1, true], [2, true]] as const) {
       r.walkTo(G.ladder.x, G.wallY + 10); r.wait(1); let haut = 0, vers = false, tenu = 0; p.input.injectMove({ x: 0, y: -1 });
       for (let i = 0; i < 90 && !w.player.frozen; i++) r.step(1); p.input.injectMove({ x: 0, y: 0 }); expect(w.player.frozen, `essai ${fois}`).toBe(true);
       while (w.player.frozen && tenu++ < 360) { r.step(1); haut = Math.max(haut, w.player.z); if (w.camera.focus) vers = true; }
       expect(haut).toBeGreaterThan(6); expect(haut).toBeLessThan(10); expect(w.player.z).toBe(0); expect(w.player.frozen).toBe(false); expect(vers).toBe(montre); expect(w.camera.focus).toBeNull(); expect(r.state().solids).not.toContain('echelle');
     }
-    expect(p.chien().x).toBeLessThan(300);
+    expect(G.ladder.x - p.chien().x).toBeGreaterThan(140); // il accourt, mais il ne va pas jusqu'à elle
   });
   it('la chaise là où l\'enfant l\'a laissée : son ombre passe sur le mur, elle ne fait pas une échelle', () => {
     const p = start('ami'), { r, w } = p; r.takeLantern(); let vue = 0; expect(w.objects.find(o => o.model === 'chaise')!.pos).toMatchObject(PUITS.spawn.chaise!);

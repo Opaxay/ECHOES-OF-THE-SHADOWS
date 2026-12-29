@@ -29,6 +29,8 @@ const MUR = { y: 196, x0: 160, x1: 602 }, ACC = 250;
 const VITE = { marche: 25, trotte: 56, court: 122 } as const;
 /** Il voit l'échelle s'il est assis à moins de cette distance de son pied. */
 const VUE_ECHELLE = 84;
+/** Sans sa balle, il n'approche pas plus près de l'échelle, px. */
+const OSE = 160;
 /** Comment chaque geste le tient : 0 couché, 1 assis, 2 sur ses pattes. D'une tenue à l'autre il y a toujours un geste, jamais un fondu. */
 const TENUE: Record<string, number> = { couche: 0, dort: 0, dresse_oreilles: 0, se_couche: 0, s_allonge: 0, attend_assis: 1, regarde_haut: 1, assis_ordre: 1, hurle: 1, assied: 1 };
 const tenue = (a: string) => TENUE[a] ?? 2;
@@ -113,7 +115,7 @@ export class Chien extends Pattes {
   private excite = 0;
   /** ce qu'il a compris du disque, un peu en retard sur l'image */
   private vu = { x: 0, z: 0, v: 0 }; private perdu = 0;
-  private oreille = 0; private geste: { anim: string; reste: number } | null = null; private calme = 0; private pressent = 0;
+  private oreille = 0; /** s : l'échelle a cassé sans lui, il gémit vers elle */ private plainte = 0; private geste: { anim: string; reste: number } | null = null; private calme = 0; private pressent = 0;
   /** secondes depuis qu'il se tapit, puis depuis qu'il s'est jeté ; 0 : il n'attaque pas */
   private assaut = 0;
   /** secondes depuis qu'on n'est plus à sa portée */
@@ -140,6 +142,13 @@ export class Chien extends Pattes {
     const visible = r.disque; this.perdu = visible ? 0 : this.perdu + dt; if (visible) this.percevoir(visible, dt); else this.vu.v *= Math.exp(-4 * dt);
     if (this.etat !== 'garde') { this.colere = vers(this.colere, 0, dt * 1.5); p.scale = 1 + 1.15 * doux(this.colere); p.dread = vers(p.dread, 0, dt * .6); }
     if (this.etat !== 'suit') this.croit = vers(this.croit, 0, dt * 1.8);
+    // quoi qu'il fasse, il accourt jusqu'où il ose, s'arrête loin d'elle, et le dit : c'est de lui qu'elle avait besoin. S'il a sa balle sous les yeux, ou qu'il garde, il gémit de là où il est
+    if (visible && this.etat !== 'suit' && this.etat !== 'garde') this.plainte = 0;
+    if (this.plainte > 0 && this.colere < .02 && !this.assaut && (this.etat === 'garde' || this.etat === 'repos' || this.etat === 'suit' || this.etat === 'cherche' || this.etat === 'rentre')) {
+      const E = this.o.echelle, la = this.etat === 'suit' || this.etat === 'garde' ? p.x : p.x < E ? Math.max(p.x, E - OSE) : Math.min(p.x, E + OSE); this.regarde(E, 40); this.yeux(1, dt);
+      if (Math.abs(la - p.x) > 2 ? !this.aller(la, VITE.court, dt) : this.v && !this.freiner(dt)) return;
+      this.plainte -= dt; if (this.versLui(E, 4) && p.anim !== 'gemit' && this.debout() && this.anim('gemit')) p.animTime = 1.9; if (this.plainte <= 0 && this.etat === 'repos') this.va('rentre'); return;
+    }
     if ((this.oreille -= dt) > 0 && !visible && this.colere < .02 && (this.etat === 'garde' || this.etat === 'repos')) { if (this.face(1)) this.anim('dresse_oreilles'); this.regarde(this.o.echelle, 20); this.yeux(1, dt); return; }
     if (this.obeit > 0) {
       const h = this.w.player.pos; this.yeux(1, dt); if (this.v && !this.freiner(dt)) return;
@@ -293,6 +302,7 @@ export class Chien extends Pattes {
   }
   /** Un bruit au pied de l'échelle : il lève la tête un instant, puis la repose. */
   entendre() { this.oreille = 2.4; }
+  gemir(s: number) { this.plainte = s; this.w.audio.sfx('dog_whine', { x: this.p.x, y: MUR.y, gain: 1, delay: .35 }); this.w.audio.sfx('dog_whine', { x: this.o.echelle - OSE, y: MUR.y, gain: .9, delay: 2.9, rate: .94 }); }
 
   /** La vraie échelle descend : tout près, il la suit des yeux et recule d'un bond quand elle touche (0). De loin, il dresse l'oreille. */
   tombe(z: number) { if ((this.etat === 'suit' || this.etat === 'cherche') && Math.abs(this.p.x - this.o.echelle) < VUE_ECHELLE) { if (z > 0 || this.chute > 0) this.chute = z; } else if (z === 0) this.entendre(); }

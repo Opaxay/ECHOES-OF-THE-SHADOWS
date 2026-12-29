@@ -20,6 +20,9 @@ describe('plus de six lumières', () => {
   });
   it('immobile, le choix ne bouge plus', () => { const { world: w, robot: r } = play({ room: { ...long, lights: Array.from({ length: 13 }, (_, i) => lamp(i, { pos: { x: 260 + (i % 4), y: 140, z: 30 } })) } }); r.wait(2); const a = [...power(w)].join(); for (let i = 0; i < 120; i++) { r.step(); expect([...power(w)].join()).toBe(a); } });
   it('une lumière qui s\'allume à portée se voit tout de suite quand il reste une place', () => { const { world: w, robot: r } = play({ room: { ...long, lights: [lamp(0), lamp(1)] } }); w.lights.push(lamp(2)); r.step(1); expect(power(w).get('l2')).toBeCloseTo(.8); });
+  it('celle qu\'un geste fait naître a sa place à l\'instant, même quand elles sont déjà six ; les autres ne bougent pas', () => {
+    const { world: w, robot: r } = play({ room: { ...long, lights: Array.from({ length: 13 }, (_, i) => lamp(i)) } }); r.wait(1); const avant = power(w); w.lights.push(lamp(2, { id: 'coup', vive: true, intensity: .5 })); r.step(1); const on = power(w); expect(on.size).toBe(6); expect(on.get('coup')).toBeCloseTo(.5); expect(on.has('lanterne')).toBe(true); expect([...avant].filter(([id, k]) => Math.abs((on.get(id) ?? 0) - k) > .01).length).toBe(1);
+  });
 });
 
 describe('plus de seize blocs', () => {

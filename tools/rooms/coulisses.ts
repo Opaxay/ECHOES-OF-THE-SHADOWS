@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import type { Pixels } from '../../src/core/types';
 import { COULISSES_GEO as G, JOUR } from '../../src/levels/coulisses.room';
 import { ETOILES } from '../../src/levels/coulisses.ciel';
+import { trait } from '../../src/levels/coulisses.craie';
 import { hex, savePng, saveSurface } from '../paint/kit';
 import type { Rng } from '../paint/kit';
 import { M, chassis, cintres, corde, glene, malle, mur, poutre, tableau, treuil } from './coulisses.bric';
@@ -41,10 +42,9 @@ function marques(d: Deco) {
   for (let a = 0; a < 60; a++) craie(G.lampe.x + 10 * Math.cos(a / 9), G.lampe.y + 6.4 * Math.sin(a / 9));
 }
 /** Un chapeau à plume a pendu là toute une vie : le bois dessous est resté clair, la fumée des lampes l'a cerné. `e` : sa taille. */
-function chapeauPale(d: Deco, cx: number, cz: number, e: number) {
-  const plume = (x: number, z: number) => { for (let i = 0; i <= 24; i++) { const t = i / 24, a = 2.5 - 3.5 * t, px = 9.5 + 8.4 * Math.cos(a), pz = 8 + 8.4 * Math.sin(a), r = .7 + 2.5 * Math.sin(Math.PI * Math.min(1, .1 + .86 * t)); if (Math.hypot(x - px, z - pz) < r) return true; } return false; };
+function chapeauPale(d: Deco, { x: cx, z: cz, e }: { x: number; z: number; e: number }) {
   // le grand bord relevé devant, la calotte, le ruban creusé entre les deux ; puis la plume, qui retombe en arrière
-  const forme = (u: number, v: number) => { const x = u / e, z = v / e, bord = -1.6 + .011 * x * x; if (x > -14 && x < 12.5 && Math.abs(z - bord) < 1.7 - Math.abs(x) * .055) return 1; if (z > .9 && z < 9.6 - .05 * (x + 1.5) ** 2 && x > -7.4 + z * .16 && x < 4.6 - z * .12) return z < 2.6 ? 2 : 1; return plume(x, z) ? 3 : 0; };
+  const forme = (u: number, v: number) => trait(u / e, v / e);
   const R = Math.ceil(21 * e); for (let v = -R; v <= R; v++) for (let u = -R; u <= R; u++) { const x = Math.round(cx + u), y = N - Math.round(cz + v), f = forme(u, v), voisin = [forme(u + 1, v), forme(u - 1, v), forme(u, v + 1), forme(u, v - 1)]; if (f === 2 || f === 3 && voisin.some(q => q === 1 || q === 2)) d.shade(x, y, .74); else if (f) d.tint(x, y, hex('fff4d8'), .6); else if (voisin.some(q => q > 0)) d.shade(x, y, .5); }
 }
 
@@ -143,7 +143,7 @@ function pots(d: Deco) {
 }
 
 export function coulisses(): Deco {
-  const d = new Deco(G.w, G.h); plancher(d, rng(41)); carcasse(d); cintres(d, rng(17)); lattes(d); chapeauPale(d, G.chapeaux.grand.x, G.chapeaux.grand.z, 1.15); chapeauPale(d, G.chapeaux.petit.x, G.chapeaux.petit.z, .56); murTreuil(d); passage(d); porteRue(d); tableau(d); poutre(d); treuil(d); ratelier(d); malle(d); chassis(d); masques(d); pots(d);
+  const d = new Deco(G.w, G.h); plancher(d, rng(41)); carcasse(d); cintres(d, rng(17)); lattes(d); chapeauPale(d, G.chapeaux.grand); chapeauPale(d, G.chapeaux.petit); murTreuil(d); passage(d); porteRue(d); tableau(d); poutre(d); treuil(d); ratelier(d); malle(d); chassis(d); masques(d); pots(d);
   velours(d, 0, 40, N + 38, 1); velours(d, 0, 15, S + 2, 4, .62); velours(d, 936, G.w, S - 6, 2, .7); devant(d); return d;
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) { const d = coulisses(); saveSurface(d.s, join(OUT, 'coulisses')); savePng(masque(d), join(OUT, 'coulisses.sun.png')); }

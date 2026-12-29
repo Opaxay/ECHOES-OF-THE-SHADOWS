@@ -67,6 +67,32 @@ describe('le lavoir', { timeout: 120_000 }, () => {
   });
 });
 
+describe('presque juste, au lavoir', { timeout: 60_000 }, () => {
+  const suivre = (g: ReturnType<typeof start>, s: number) => { const vu = new Set<string>(); for (let i = 0; i < s * 60; i++) { g.r.step(1); vu.add(g.w.puppets.get('noye_o')!.anim); } return vu; };
+  it('une ombre qui n\'est pas la bonne, tout contre eux : la main la touche, se referme sur rien et retombe, une seule fois ; la bonne ne la lâche plus', () => {
+    const g = start('draps', ['manteau']), { w, r, son } = g; g.away(); r.kindle('B2'); r.walkTo(402, 300); const n = son.su.length; r.place('manteau', 402, 267); const vu = suivre(g, 9); expect([...vu]).toEqual(expect.arrayContaining(['tend_main', 'se_detend'])); expect(son.audible('dying_murmur', n) && son.audible('dying_relief', n)).toBe(true);
+    const m = son.su.length; expect(suivre(g, 8).has('tend_main')).toBe(false); expect(son.audible('dying_relief', m)).toBe(false); expect(g.pont()).toBe(false);
+    const h = start('draps', ['seau']); h.away(); h.r.kindle('B2'); h.r.walkTo(402, 300); h.r.place('seau', 399, 264); h.r.wait(1); expect(suivre(h, 10)).toEqual(new Set(['tend_main']));
+  });
+  it('le souffle se presse à mesure que l\'ombre approche', () => {
+    const fort = (x: number) => { const g = start('draps', ['manteau']); g.away(); g.r.kindle('B2'); g.r.walkTo(402, 300); g.w.addObject('manteau', { x, y: 267, z: 16 }); const n = g.son.su.length; g.r.wait(.5); return Math.max(0, ...g.son.su.slice(n).filter(q => q.id === 'dying_murmur').map(q => q.q.gain ?? 1)); };
+    expect(fort(402)).toBeGreaterThan(.35); expect(fort(402)).toBeGreaterThan(fort(452) + .1);
+  });
+  it('le seau posé près de la trace ronde de la pierre s\'y cale, et cela s\'entend ; ailleurs, non', () => {
+    const { w, r, son, away } = start('draps', ['seau', 'manteau']); away(); r.walkTo(402, 300); let n = son.su.length; r.place('seau', 406, 265); r.wait(.4); const o = w.objects.find(q => q.model === 'seau')!; expect([o.pos.x, o.pos.y]).toEqual([402, 267]); expect(son.audible('grip', n)).toBe(true);
+    r.pick('seau'); n = son.su.length; r.place('seau', 384, 267); r.wait(.4); expect(w.objects.find(q => q.model === 'seau')!.pos.x).toBeLessThan(388); expect(son.audible('grip', n)).toBe(false);
+  });
+  it('une ombre qui n\'arrive pas en face : la main montre où elle manque, une fois par essai, et rend la marche', () => {
+    const { w, r, input, son, away, v } = start('draps'); away(); r.pick('chaise'); r.place('chaise', 470, 298, 12); r.putLantern(456, 298); r.wait(1); r.walkTo(484, 306, { near: 2 }); r.wait(.5); v.state = 'ronde'; v.pos = { x: 900, y: 372 };
+    const pousser = () => { input.injectMove({ x: 1, y: 0 }); for (let i = 0; i < 90 && !w.player.frozen; i++) r.step(1); input.injectMove({ x: 0, y: 0 }); return w.player.frozen; }; const n = son.su.length; expect(pousser()).toBe(true);
+    let t = 0; while (w.player.frozen && t++ < 400) r.step(1); expect(w.player.frozen).toBe(false); const la = son.su.slice(n).find(q => q.id === 'belief_break')!.q.x!; expect(la).toBeGreaterThan(505); expect(la).toBeLessThan(545); expect(w.camera.focus).toBeNull(); r.wait(2); expect(pousser()).toBe(false);
+  });
+  it('tant que l\'ombre répond, il ne quitte pas sa ronde pour une flamme ; mais pas plus de quinze secondes, et il finit par venir', () => {
+    const quand = (bon: boolean) => { const { w, r, v } = start('draps', ['manteau']); v.state = 'script'; v.pos = { x: 900, y: 300 }; r.kindle('B2'); r.walkTo(402, 300); if (bon) r.place('manteau', 402, 267); r.walkTo(250, 180, { veiled: true }); r.wait(1); v.pos = { x: 480, y: 384 }; v.path.forEach(q => { q.x = 480; q.y = 384; }); v.state = 'ronde'; let t = 0; while (v.state === 'ronde' && t < 60 * 60) { r.step(1); t++; } return t / 60; };
+    const seul = quand(false), bon = quand(true); expect(seul).toBeLessThan(6); expect(bon).toBeGreaterThan(seul + 8); expect(bon).toBeLessThan(seul + 18);
+  });
+});
+
 describe('les silences du lavoir', { timeout: 60_000 }, () => {
   const tete = (w: ReturnType<typeof start>['w']) => ['noye_o', 'noye_e', 'nord', 'sud'].every(id => w.puppets.get(id)!.anim === 'tourne_tete');
   const arrive = () => { const g = start('start'), { w, r } = g; r.until(() => !w.player.frozen, 12); r.walkTo(150, 226); r.wait(2); r.walkTo(262, 236); expect(r.until(() => !!g.son.tu, 8)).toBe(true); return g; };

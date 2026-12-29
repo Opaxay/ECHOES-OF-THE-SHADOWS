@@ -385,9 +385,9 @@ const corps = humain({
   oeil: (c, i) => a(i, TETE) ? [dans(c.crane, c.aTete, 2.4, 1, c.tf)] : [],
   points: (c, i) => {
     // `taille` : la grandeur du petit contre la sienne ; ce qu'il porte se place à sa mesure
-    const q = i.q, r = i.autre?.taille?.u ?? 0.9, b = (x: number, y: number) => dans(c.nuque, c.aBuste, x, y, c.tb), haut = b(SIEGE.u, SIEGE.v);
+    const q = i.q, ch = coiffe(c, i), r = i.autre?.taille?.u ?? 0.9, b = (x: number, y: number) => dans(c.nuque, c.aBuste, x, y, c.tb), haut = b(SIEGE.u, SIEGE.v);
     return {
-      main: q.rempl! > 0.5 ? c.po2 : c.po1, tete: c.crane, canne: canne(c, i).bas, main2: c.po2, siege: entre(p(q.sx!, q.sy! > 12 ? q.sy! : q.sy! * r), haut, borne(q.perche!)), pieds: b(q.pdu!, PIEDS), capuche: dans(c.crane, c.aTete, -1, 9.4, c.tf),
+      chapeau: ch.o, calotte: dans(ch.o, ch.a, 0, 6), main: q.rempl! > 0.5 ? c.po2 : c.po1, tete: c.crane, canne: canne(c, i).bas, main2: c.po2, siege: entre(p(q.sx!, q.sy! > 12 ? q.sy! : q.sy! * r), haut, borne(q.perche!)), pieds: b(q.pdu!, PIEDS), capuche: dans(c.crane, c.aTete, -1, 9.4, c.tf),
       // serré contre lui, sa tête arrive à la hauteur de la sienne, un peu plus bas
       nuque: b(0.4, 1.4), poitrine: va(c.nuque, p(6.4, -10.4 * r)), coude: c.co1, coude2: c.co2, genoux: va(entre(c.ge1, c.ch1, 0.3), p(0, 2.7)), epaule: c.ep1,
     };

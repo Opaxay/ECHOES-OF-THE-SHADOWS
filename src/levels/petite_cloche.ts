@@ -16,7 +16,7 @@ const AUTOUR: readonly Vec2[] = [22, 28, 34, 18].flatMap(r => [20, 160, 0, 180, 
 
 export class PetiteCloche {
   /** où elle est, au sol ; null quand il l'a */ at: Vec2 | null = null;
-  private uid = 0; /** où l'on se tient pour elle, quand elle est posée sur un meuble */ private pied: Vec2 | null = null; private attend = 0; private lueur: Light | null = null;
+  private uid = 0; /** où l'on se tient pour elle, quand elle est posée sur un meuble */ private pied: Vec2 | null = null; private attend = 0; /** avant qu'elle ne réponde encore, s */ private retient = 0; private lueur: Light | null = null;
   /** `salle` : un nom par salle, elle s'y ramasse une fois par vie. `libre` : aucune scène ne tient le héros. `tient` : elle le prend, elle le rend. `prise` : il l'a. `appelle` : il allait la laisser, elle tinte ; le lieu montre qui la fait tinter. */
   constructor(private w: World, private salle: string, private o: { libre(): boolean; tient(oui: boolean): void; prise?(): void; appelle?(): void }) {}
   /** L'a-t-il en entrant ici ? Oui, sauf s'il vient d'y mourir et ne l'a pas encore reprise. */
@@ -38,18 +38,39 @@ export class PetiteCloche {
 
   /** À donner à onUse : vrai si c'était pour elle. */
   utiliser(id: string) { if (id !== 'casque' || !this.at) return false; if (this.o.libre()) this.w.run(this.ramasser()); return true; }
-  update(dt: number) { this.attend = Math.max(0, this.attend - dt); }
+  update(dt: number) {
+    this.attend = Math.max(0, this.attend - dt); this.retient = Math.max(0, this.retient - dt); const w = this.w, p = w.player;
+    if (p.frozen && p.hasHelmet && !p.helmet && !w.inEcho && w.post.fade < .5 && this.retient <= 0 && w.input.pressed('lantern')) { this.retient = .7; w.run(this.empecher()); }
+  }
+  /**
+   * On demande sa cloche pendant que quelqu'un le tient ou le cherche. Rien ne répondait, et l'on croyait la touche morte. Il commence à la lever, se retient, et la couvre de sa main ; sous la cape, elle bouge et tinte, étouffée. Personne ne l'entend : ce n'est qu'une réponse.
+   * Un pas plus tard : si le lieu la lui laisse mettre, c'est qu'il n'était pas empêché.
+   */
+  private *empecher(): Script {
+    const w = this.w, p = w.player, son = (id: 'cape' | 'bell' | 'grip', gain: number, rate: number) => { w.audio.sfx(id, { ...p.pos, gain, rate }); }; yield 0; if (p.helmet || !p.frozen) return; son('cape', .5, 1.35);
+    // une scène qui lui fait déjà faire quelque chose garde son geste : on n'entend que la cloche
+    if (p.anim === null && Math.hypot(p.vel.x, p.vel.y) < 8) { const a = p.anim = 'helm_on', tient = () => p.anim === a; try { yield .13; if (!tient()) return; son('bell', .16, 1.35); son('grip', .3, 1.2); p.animSpeed = 0; yield .16; if (!tient()) return; p.animSpeed = -1; yield .13; } finally { if (tient()) { p.anim = null; p.animSpeed = 1; } } return; }
+    yield .1; son('bell', .16, 1.35); son('grip', .3, 1.2); if (p.anim !== 'veiled') return; const x = p.pos.x; try { for (const d of [1, -1, 1, 0]) { p.pos.x = x + d; yield .05; } } finally { if (Math.abs(p.pos.x - x) <= 1) p.pos.x = x; }
+  }
   /** À chaque pas, là où l'on ne doit pas partir sans elle : `part`, il est en train de s'en aller. */
   oubliee(part: boolean): boolean { if (!this.at || !part || !this.o.libre()) return !!this.at && part; this.w.run(this.seRetourner()); return true; }
 
-  /** Il allait la laisser. Il s'arrête et se tourne vers elle AVANT qu'elle tinte : on la regarde quand son bruit l'éclaire, là où elle est. Il fait non de la tête, et revient d'un pas vers elle. Le tout pas plus d'une fois toutes les `encore` s ; sinon il revient, rien de plus. */
+  /**
+   * Il allait la laisser, et l'on croyait à un mur. Il s'arrête, les deux mains à sa tête, comme pour l'ôter : rien ; ALORS il se tourne vers elle, et elle répond, là où elle est. Il revient d'un pas vers elle. Le tout pas plus d'une fois toutes les `encore` s ; sinon il revient, rien de plus.
+   * Sa lanterne à la main, il n'en a qu'une de libre : il fait non de la tête.
+   */
   private *seRetourner(): Script {
-    const w = this.w, p = w.player, at = this.at!, l = this.lueur!, z = l.pos.z - 22; this.o.tient(true); p.vel.x = p.vel.y = 0; yield .1; this.vers(at); yield .25;
+    const w = this.w, p = w.player, at = this.at!, l = this.lueur!, z = l.pos.z - 22; this.o.tient(true); p.vel.x = p.vel.y = 0; yield .1;
     if (this.attend <= 0) {
-      this.o.appelle?.(); yield .15; w.audio.sfx('bell', { ...at, gain: .26, rate: 1.6 }); w.ping({ ...at, z: z + 4 }, .3); w.run(pendant(1.6, k => { const s = Math.sin(k * Math.PI); l.intensity = .6 + 1.6 * s; l.radius = 40 + 40 * s; }));
-      yield .45; p.anim = 'refuse'; yield .6; p.anim = null; this.attend = K.encore;
-    }
+      if (p.hasLantern) { this.vers(at); p.anim = 'refuse_l'; yield .6; } else { w.run(this.eclairer(1.5)); p.anim = 'tete_nue'; for (const [s, g] of [[.36, .5], [.21, .4]] as const) { yield s; w.audio.sfx('touch', { ...p.pos, gain: g, rate: 1.5 }); } yield .4; } p.anim = null; this.vers(at); yield .2;
+      this.o.appelle?.(); yield .15; w.audio.sfx('bell', { ...at, gain: .34, rate: 1.6 }); w.ping({ ...at, z: z + 4 }, .3); w.run(pendant(2, k => { const s = Math.sin(k * Math.PI); l.intensity = .6 + 2.2 * s; l.radius = 40 + 44 * s; })); yield .8; this.attend = K.encore;
+    } else { this.vers(at); yield .25; }
     this.vers(at); yield .1; const route = chemin(w, p.pos, this.pied ?? at, CORPS.heros) ?? []; let d = 0; if (route.length) { const g = suivre(p, route, K.allure, c => { this.face(c); }); p.anim = 'walk'; for (let n = g.next(); !n.done && d < K.pas; n = g.next()) { d += K.allure / 60; yield 0; } } p.anim = null; this.o.tient(false);
+  }
+  /** Un peu de jour sur lui, le temps d'un geste : dans le noir d'un passage, on ne le voyait pas faire. */
+  private *eclairer(s: number): Script {
+    const w = this.w, { x, y } = w.player.pos, l: Light = { id: 'cloche_lui', pos: { x: x + 8, y: y + 26, z: 34 }, radius: 54, color: [.72, .84, 1], intensity: 0, flicker: 0, castsShadow: false };
+    w.lights.push(l); try { yield* pendant(s, k => { l.intensity = 1.3 * Math.min(1, k * 7, (1 - k) * 3); }); } finally { w.lights = w.lights.filter(q => q !== l); }
   }
   private face(c: number) { const x = Math.cos(c), y = Math.sin(c); this.w.player.facing = Math.abs(x) >= Math.abs(y) ? (x > 0 ? 'e' : 'w') : y > 0 ? 's' : 'n'; }
   private vers(q: Vec2) { const p = this.w.player.pos; this.face(Math.atan2(q.y - p.y, q.x - p.x)); }

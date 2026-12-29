@@ -15,7 +15,6 @@ export const ICON_H = 14;
 const SIGN: Record<string, string[]> = {
   // flèche CREUSE, comme sur un vrai clavier : pleine, on la prendrait pour la flèche haut
   Shift: ['....#....', '...#.#...', '..#...#..', '.#.....#.', '###...###', '..#...#..', '..#...#..', '..#...#..', '..#####..'],
-  Tab: ['.........', '.....#..#', '.....##.#', '#######.#', '#########', '#######.#', '.....##.#', '.....#..#', '.........'],
   Enter: ['.......##', '.......##', '..#....##', '.##....##', '#########', '#########', '.##......', '..#......', '.........'],
   Backspace: ['.........', '...#.....', '..##.....', '.########', '#########', '.########', '..##.....', '...#.....', '.........'],
   Space: ['...............', '...............', '...............', '...............', '##...........##', '##...........##', '###############', '###############', '...............'],
@@ -24,7 +23,7 @@ const SIGN: Record<string, string[]> = {
   ArrowLeft: ['.......', '...#...', '..##...', '.######', '#######', '.######', '..##...', '...#...', '.......'],
   ArrowRight: ['.......', '...#...', '...##..', '######.', '#######', '######.', '...##..', '...#...', '.......'],
 };
-const NAMES: Record<string, string> = { ControlLeft: 'Ctrl', ControlRight: 'Ctrl', AltLeft: 'Alt', AltRight: 'Alt', Escape: 'Esc', CapsLock: 'Caps', Delete: 'Del', Insert: 'Ins', Home: 'Home', End: 'End', PageUp: 'PgUp', PageDown: 'PgDn' };
+const NAMES: Record<string, string> = { ControlLeft: 'Ctrl', ControlRight: 'Ctrl', AltLeft: 'Alt', AltRight: 'Alt', Escape: 'Esc', CapsLock: 'Caps', Delete: 'Del', Insert: 'Ins', Home: 'Home', End: 'End', PageUp: 'PgUp', PageDown: 'PgDn', /* son nom, pas la double flèche des vrais claviers : on la lisait « passer » */ Tab: 'Tab' };
 
 const PS: Record<string, { rows: string[]; c: Color }> = {
   Pad0: { rows: ['##...##', '###.###', '.#####.', '..###..', '.#####.', '###.###', '##...##'], c: hex('7aa0f0') },

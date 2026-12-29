@@ -2,6 +2,7 @@
 import type { DrawSprite, Frame, RGB, Surface } from '../core/types';
 import { ETOILES } from './coulisses.ciel';
 import { COULISSES_GEO as G } from './coulisses.room';
+import { CRANS, grand_a_la_porte } from '../puppets/grand_a_la_porte';
 
 
 interface Point { c: RGB; /** émission */ e?: number; nx?: number; nz?: number }
@@ -73,24 +74,24 @@ export function crochet(a: number): Frame {
 }
 export const leCrochet = (cote: -1 | 1): DrawSprite => ({ frame: crochet(0), x: G.crochets.x + cote * G.crochets.ecart, y: G.nord + 4, z: G.crochets.z + R(G.crochets.r) - 5 });
 // ───── la porte de la rue, ce soir-là ─────
-/** Ce qu'elle laisse voir : le bleu du dehors, quelqu'un sur le seuil, une cloche pour tête, qui n'entre pas. Il baisse le front, et c'est tout. `ouverte`, `salue` et `lueur` (la lampe qui vient vers lui) : 0..1. */
+/**
+ * Ce qu'elle laisse voir : le bleu du dehors, et sur le seuil le grand à cloche (src/puppets/grand_a_la_porte.ts), qui n'entre pas : la porte est trop basse pour lui.
+ * `ouverte` et `lueur` (la lampe qui vient vers lui) : 0..1. `salue` : 0 debout, le linteau coupe sa cloche ; `TINTE` elle le cogne ; 1 il s'est baissé, on la voit toute.
+ */
 export const RUE = { x0: 56, x1: 86, h: 72, crans: 6 } as const;
 const portes = new Map<string, Frame>();
 export function porteRue(ouverte: number, salue: number, lueur = 0): Frame {
-  const o = R(Math.max(0, Math.min(1, ouverte)) * RUE.crans), s = R(Math.max(0, Math.min(1, salue)) * RUE.crans), l = R(Math.max(0, Math.min(1, lueur)) * 5), id = `${o}|${s}|${l}`; let f = portes.get(id); if (f) return f;
-  const w = RUE.x1 - RUE.x0, h = RUE.h, k0 = s / RUE.crans, a = k0 * .25, cou = { x: 14.5 + 1.2 * k0, z: 45 - 1.4 * k0 }, ca = Math.cos(a), sa = Math.sin(a), chaud = l / 5;
-  // droit, du jour des deux côtés, entre les jambes et sous les bras : quelqu'un, debout, une cloche à la place de la tête. Il attend.
-  const cloche = (x: number, z: number) => { const X = x + .5 - cou.x, Z = z + .5 - cou.z, u = X * ca - Z * sa, v = X * sa + Z * ca, q = Math.hypot(u, v - 17.4); return q < 2.7 && q > 1.1 || v >= 0 && v < 15.4 && Math.abs(u) < (v < 1.4 ? 8.3 : v < 2.8 ? 7.2 : v < 8.6 ? 5.7 - (v - 2.6) * .05 : 5.4 * Math.sqrt(Math.max(0, 1 - ((v - 8.6) / 6.8) ** 2))); };
-  const corps = (x: number, z: number) => { const u = x + .5 - 14.5 - .6 * k0 * Math.min(1, z / 40), d = Math.abs(u); return z < 2 ? d > 1.4 && d < 6.4 : z < 9 ? d > .9 && d < 4.9 : z < 39 ? d < (z < 27 ? 7.4 - (z - 9) * .12 : 5.2 + (z - 27) * .14) || z > 19 && Math.abs(d - 7.5 + Math.max(0, z - 32) * .16) < 1.1 : z < 43 ? d < 7.4 - (z - 39) * 1.6 : z < 47 && d < 1.8; };
-  const quelquun = (x: number, z: number) => cloche(x, z) || corps(x, z), jour = w * o / RUE.crans;
+  const cran = (v: number, n: number) => R(Math.max(0, Math.min(1, v)) * n), o = cran(ouverte, RUE.crans), s = cran(salue, CRANS), l = cran(lueur, 5), id = `${o}|${s}|${l}`; let f = portes.get(id); if (f) return f;
+  const w = RUE.x1 - RUE.x0, h = RUE.h, chaud = l / 5, lui = grand_a_la_porte(s / CRANS), est = (x: number, z: number) => lui(x, z) > .5, jour = w * o / RUE.crans;
+  // le bas de sa cloche : au-dessus, du bronze ; au-dessous, de l'étoffe. Elle est ce qu'il a de plus large sous le linteau
+  let levre: number = h; for (let z = 34, m = 0; z < h; z++) { let n = 0; for (let x = 8; x < w; x++) if (est(x, z)) n++; if (n > m + 5) { m = n; levre = z; } }
   f = image(w, h, (x, z) => {
     if (o === 0) return null; if (x > jour) return x > jour + 2 ? null : { c: [40, 26, 40] }; // le battant se rabat contre le mur du dehors
-    if (quelquun(x, z)) {
-      // la lampe vient vers lui : le bronze et l'étoffe la prennent, du côté d'où elle arrive
-      let bord = true; for (let i = 1; i < 9 && bord; i++) if (quelquun(x + i, z)) bord = false; const haut = !quelquun(x, z + 1); if (chaud > 0 && bord) return { c: mel([10, 10, 24], [255, 190, 104], chaud), e: .7 * chaud };
-      if (haut) return { c: [70, 92, 140], e: .3 }; return { c: [8, 8, 20] };
-    }
-    const k = 1 - z / h, pave = z < 9 ? (z % 4 === 0 || (x + (z >> 2) * 5) % 11 === 0 ? -.2 : 0) : 0, brume = .62 + .34 * k + pave + (bruit(x, z) - .5) * .05; return { c: mel(mel([44, 70, 128], [176, 212, 240], brume), [255, 200, 130], .3 * chaud * Math.max(0, 1 - z / 40) * (x / w)), e: .62 };
+    const k = 1 - z / h, pave = z < 9 ? (z % 4 === 0 || (x + (z >> 2) * 5) % 11 === 0 ? -.2 : 0) : 0, brume = .62 + .34 * k + pave + (bruit(x, z) - .5) * .05, dehors = mel(mel([44, 70, 128], [176, 212, 240], brume), [255, 200, 130], .3 * chaud * Math.max(0, 1 - z / 40) * (x / w)), v = lui(x, z);
+    if (v < .06) return { c: dehors, e: .62 };
+    // la lampe vient vers lui : le bronze d'abord, puis l'étoffe, la prennent du côté d'où elle arrive
+    const bronze = z >= levre - 1; let d = 0; while (d < 9 && est(x + 1 + d, z)) d++; const prend = chaud * (bronze ? Math.max(d < 1 ? 1 : 0, .62 - d * .075) : d < 1 ? .8 : 0), nuit: RGB = !est(x, z + 1) || !est(x - 1, z) && bronze ? [70, 92, 140] : bronze ? [20, 20, 40] : [8, 8, 20];
+    return { c: mel(mel(nuit, [255, 190, 104], prend), dehors, (1 - v) * .7), e: Math.max(nuit[0] > 60 ? .3 : 0, .7 * prend, (1 - v) * .4) };
   }, 0); portes.set(id, f); return f;
 }
 

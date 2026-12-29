@@ -80,6 +80,8 @@ export type PropId = 'poupee' | 'panier' | 'patere' | 'tas_puits' | 'tas_puits_a
   // deux tas : les affaires d'un lampiste (sans ombre à elles), celles d'un fondeur (place juste du tas du puits, mur à 22 px) ; épisode 4 : la lampe de rampe à ses trois hauteurs (flamme à 14, 38, 62)
   | 'tas_lampiste' | 'tas_fondeur' | 'lampe_rampe' | 'lampe_rampe_mi' | 'lampe_rampe_haut'
   // ses affaires sur leur portant : entières, sans le chapeau, le bois nu ; les mêmes tombées, la manche en arc autour de leur milieu ; et ses souliers, restés droits
+  // le petit pantin, assis sur sa croix : il se relève en main
+  | 'mannequin_assis'
   | 'porte_habit' | 'porte_habit_tete_nue' | 'porte_habit_nu' | 'habits_tombes' | 'souliers'
   // sous la scène : le géant de bois et ses ailes ; la petite maison sans façade, la même une figurine en moins, et ses deux ombres (habitée, vide)
   | 'geant_bois' | 'ailes_bois' | 'maison_poupee' | 'maison_sans_enfant' | 'maison_ombre' | 'maison_murs';
@@ -90,6 +92,8 @@ export interface PlacedObject { uid: number; model: ItemId | PropId; pos: Vec3; 
 
 // ───────────────────────── LUMIÈRES ─────────────────────────
 export interface Light {
+  /** un geste vient de la faire naître : elle a sa place dans l'image à l'instant, sans attendre qu'une autre s'éteigne (src/world/choix.ts) */
+  vive?: boolean;
   /** le décor peint lui-même fait de l'ombre à cette lumière : tas, maisons, poteaux, sans rien déclarer. Pour l'image seulement : les formes à reconnaître n'en savent rien, ne pas s'en servir devant un écran où l'on compose */
   relief?: boolean;
   id: string;

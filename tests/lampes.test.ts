@@ -125,6 +125,34 @@ describe('la chambre des lampes', { timeout: 240_000 }, () => {
     const p = start('lueur'), { w, r } = p; for (let i = 0; i < 5 && !w.revenu; i++) { r.ring(); r.until(() => w.player.frozen, 14); r.until(() => w.revenu, 9); } expect(w.revenu).toBe(true); expect(r.until(() => !w.player.frozen, 4)).toBe(true); expect(w.checkpointId).toBe('lueur'); expect(w.player.hasLantern && w.lantern.lit).toBe(true); expect(w.player.hasHelmet).toBe(false);
     w.hero.teleport({ x: 724, y: N + 16 }); p.input.injectMove({ x: 0, y: -1 }); r.wait(5); p.input.injectMove({ x: 0, y: 0 }); expect(w.player.pos.y).toBeGreaterThan(N);
   });
+  it('la petite place, notre lampe posée : s\'en aller rend la vue, revenir la reprend, et rester sans rien faire mène quand même à la fin', () => {
+    const p = start('nuit', { souffrant: 1 }), { w, r } = p; expect(p.libre(12)).toBe(true); const poser = () => { r.walkTo(S.niche!.x, S.niche!.y + 6, { near: 4, seconds: 40 }); expect(p.libre(8)).toBe(true); r.tap('lantern'); r.wait(.1); expect(w.player.frozen).toBe(true); expect(p.libre(14)).toBe(true); }; poser();
+    expect(w.lantern.carried).toBe(false); expect(w.camera.focus).not.toBeNull(); r.walkTo(480, 366, { near: 6, seconds: 14 }); r.wait(.2); expect(w.camera.focus).toBeNull(); r.wait(30); expect(w.lantern.lit).toBe(true); expect(w.player.hasHelmet).toBe(true);
+    r.walkTo(S.niche!.x, S.niche!.y + 6, { near: 4, seconds: 14 }); r.wait(.2); expect(w.camera.focus).not.toBeNull(); let leve = 0, tenait = true; expect(r.until(() => { if (tenait && !w.player.hasHelmet) leve++; tenait = w.player.hasHelmet; return !w.lantern.lit; }, 50)).toBe(true); expect(leve).toBeGreaterThanOrEqual(3); expect(p.libre(30)).toBe(true); expect(w.player.hasHelmet).toBe(false);
+    expect(p.va(900, 420, 30)).toBe(true); r.walkTo(S.baie!.x - 40, N + 40, { near: 5, seconds: 20 }); expect(r.until(() => !w.room.solids.includes(BAIE), 30)).toBe(true);
+  });
+  it('dans la loge, tout ce qui a l\'air de servir répond à la main, et la rend ; devant la flamme, le dormeur bronche', () => {
+    const p = start('loge'), { w, r, log, input } = p; w.hero.teleport({ x: 890, y: 250 }); r.wait(.5);
+    const touche = (x: number, y: number) => { const c = w.cameraPos; input.injectAim({ x: x - c.x, y: y - c.y }); r.step(3); r.tap('use'); r.step(2); };
+    for (const [nom, x, y] of [['la trappe', 875, 80], ['le râtelier', 863, 150], ['la chaise', 898, 205], ['les mesures', 1022, 88], ['la jarre', 1000, 175], ['lui', 800, 160], ['la bobine', 728, 165], ['les mains', 880, 290], ['la flamme', 844, 212]] as const) {
+      const de = log.length, plein = p.veilleuse(); touche(x, y); expect(w.player.frozen, nom).toBe(true); let bas = 1, geste = ''; expect(r.until(() => { bas = Math.min(bas, p.veilleuse() / plein); if (p.lui()!.anim === 'se_detend') geste = 'se_detend'; return !w.player.frozen; }, 14), nom).toBe(true); expect(w.player.anim, nom).toBeNull(); expect(log.length, nom).toBeGreaterThan(de + 1);
+      if (nom === 'la flamme') { expect(bas).toBeLessThan(.85); expect(geste).toBe('se_detend'); r.wait(1); expect(p.lui()!.anim).not.toBe('se_detend'); expect(p.veilleuse()).toBeGreaterThan(.75); } r.wait(.6);
+    }
+    expect(w.objects.find(o => o.model === 'ratelier')!.pos.x).toBe(G.ratelier.x); expect(w.flags.souffrant).toBeUndefined();
+  });
+  it('le dormeur dit tout de suite qu\'on fait bien : à moitié de loin, puis le bras quitte ses yeux ; et vingt secondes suffisent', () => {
+    const p = start('loge'), { w, r } = p; r.putLantern(724, 300); expect(p.lui()!.anim).toBe('bras_sur_yeux'); w.hero.teleport({ x: 785, y: 250 }); r.press('veil', true); r.wait(1.5); expect(p.lui()!.anim).toBe('se_detend'); const demi = p.lui()!.animTime; expect(demi).toBeGreaterThan(3.4); r.wait(30); expect(p.lui()!.animTime).toBeLessThan(6.7); expect(w.flags.souffrant).toBeUndefined();
+    r.press('veil', false); r.wait(1); expect(p.lui()!.anim).toBe('bras_sur_yeux'); r.takeLantern(); r.walkTo(S.chevet!.x + 6, S.chevet!.y + 12, { near: 6 }); r.press('veil', true); r.wait(2); expect(p.lui()!.animTime).toBeGreaterThan(6); const t0 = w.time; expect(r.until(() => w.flags.souffrant === 1, 30)).toBe(true); expect(w.time - t0).toBeLessThan(20);
+  });
+  it('le souvenir : l\'étoffe ouverte, la flamme baisse et il dort ; elle se referme, il se cache de nouveau ; la page est écrite aussitôt', () => {
+    const p = start('loge'), { w, r } = p; w.hero.teleport({ x: S.chaise!.x, y: 246 }); r.wait(.3); r.ring(); expect(r.until(() => w.inEcho, 3)).toBe(true); let ouvre = 0, dort = 0; const q = (id: string) => w.puppets.get('refus_' + id), t0 = w.time;
+    expect(r.until(() => { if (q('petit')?.anim === 'ouvre' && p.veilleuse() < .2) { ouvre++; if (q('homme')!.anim === 'se_detend' && q('homme')!.animTime > 27) dort++; } return !w.inEcho; }, 60)).toBe(true); expect(ouvre).toBeGreaterThan(6 * 60); expect(dort).toBeGreaterThan(2 * 60); expect(w.time - t0).toBeLessThan(36);
+    r.wait(1); expect(w.journal).toContain('chaise_vide'); expect(p.veilleuse()).toBeGreaterThan(.75); expect(p.lui()!.alpha).toBe(1); expect(w.extraSprites.every(s => s.y !== G.loge.n + .7)).toBe(true);
+  });
+  it('quand tout dort, la vue glisse vers la nôtre si elle attend encore, sinon vers la petite place, et quelque chose y luit', () => {
+    const p = debout(start('start', {}, 0)), { w, r } = p; expect(p.loge()).toBe(true); expect(p.voiler(36)).toBe(true); r.press('veil', false); expect(r.until(() => w.checkpointId === 'nuit', 20)).toBe(true); r.wait(1); expect(w.camera.focus!.x).toBe(p.x); expect(p.libre(6)).toBe(true); r.wait(.2); expect(w.camera.focus).toBeNull(); const l = () => w.lights.find(q => q.id === 'appel'); expect(l()!.pos.x).toBe(p.x); expect(l()!.intensity).toBeGreaterThan(.1);
+    const n = start('nuit', { souffrant: 1 }); r.wait(.1); n.r.wait(1.6); expect(n.w.camera.focus!.x).toBe(G.rose.x); expect(n.libre(6)).toBe(true); expect(n.w.lights.find(q => q.id === 'appel')!.pos.x).toBe(G.rose.x);
+  });
   it('chaque reprise mène à la fin, et un nom inconnu ramène à l\'entrée', () => {
     for (const point of ['lueur', 'loge']) { const p = start(point); expect(p.w.player.hasLantern && p.w.lantern.lit).toBe(true); expect(p.loge()).toBe(true); expect(p.voiler(36)).toBe(true); p.r.press('veil', false); expect(p.r.until(() => p.w.checkpointId === 'nuit', 20)).toBe(true); }
     const n = start('nuit', { souffrant: 1 }, 1, .3); expect(n.lui()).toBeUndefined(); n.r.wait(1); expect(n.va(724, N + 34)).toBe(true); donner(n); expect(finir(n)).toBe(true); expect(n.w.grace).toBeCloseTo(.3);

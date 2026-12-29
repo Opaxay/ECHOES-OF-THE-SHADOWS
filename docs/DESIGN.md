@@ -49,7 +49,7 @@ Verbes : marcher, porter/poser/lever/voiler la lanterne, ramasser (sac de **4** 
 | Lever la lanterne (maintenu) | Ctrl ou clic molette | RT |
 | Tourner l'objet | molette, et rien d'autre | LB / RB |
 | Retourner l'objet | T | clic stick droit |
-| Emplacements du sac | 1-4 | croix gauche/droite |
+| Emplacements du sac (la même touche range ; juste après une prise, elle montre d'abord l'objet tenu) | 1-4 | croix gauche/droite |
 | Livre des souvenirs | Tab | Select |
 | Sortir d'un souvenir, ranger l'objet tenu | Échap | B |
 | Pause | Échap | Start |

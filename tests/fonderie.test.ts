@@ -44,6 +44,25 @@ describe('la fonderie', { timeout: 120_000 }, () => {
     r.walkTo(G.porte.cx, 200); expect(r.until(() => [o, e].every(v => v.anim === 'salue'), 2)).toBe(true); sortir(); expect(gone).toEqual(['lampes']);
   });
 
+  it('la vue ne glisse pas sous la main de celui qui pose, même si le géant s\'éveille à cet instant', () => {
+    const { w, r, o } = start('porte'); r.walkTo(M.place - 6, 214); expect(r.place('habit', M.place, 170)).not.toBeNull(); r.stow(); expect(r.pick('seau') || w.player.bag.includes('seau')).toBe(true); r.walkTo(M.place - 6, 214); r.until(() => dort(o) && o.anim === 'dort_debout', 30); r.stow(); r.tap('slot1'); if (w.hand.item !== 'seau') r.tap('slot2'); expect(w.hand.item).toBe('seau'); r.aim(M.place, 170, w.supportAt(M.place, 170)); r.wait(.8);
+    const vue = { ...w.camera.pos }, ou = { ...w.hand.ghost! }; let glisse = 0, but = 0; expect(r.until(() => { glisse = Math.max(glisse, Math.hypot(w.camera.pos.x - vue.x, w.camera.pos.y - vue.y)); if (w.hand.ghost) but = Math.max(but, Math.hypot(w.hand.ghost.x - ou.x, w.hand.ghost.y - ou.y)); return o.anim === 'main_tete'; }, 30)).toBe(true); expect(glisse).toBeLessThan(1); expect(but).toBeLessThan(1);
+    // posée, la vue reprend sa place sur la marche
+    r.tap('use'); r.stow(); expect(r.until(() => !!w.camera.focus, 2)).toBe(true);
+  });
+  it('ce qui a l\'air de servir répond à la main, et rien d\'autre ne change : la poche, le tas, un brasero, une chape, le bas-relief', () => {
+    const B = G.poche, T = G.adieu.tas, b = G.braises[1]!, c = G.chapes[1]!, R = G.relief;
+    for (const [nom, son, x, y, de] of [['poche', 'chain', B.x, B.y - 60, { x: B.x - 14, y: 206 }], ['tas', 'spoon', T.x, T.y - 16, { x: 250, y: 206 }], ['brasero', 'lamp_tick', b.x, b.y - 12, { x: 370, y: 214 }], ['chape', 'knock', c.x, c.y - 16, { x: 350, y: 322 }], ['relief', 'touch', (R.x0 + R.x1) / 2 + 24, 90, { x: 500, y: 186 }]] as const) {
+      const { w, r, log } = start('start'); w.watchers.length = 0; w.hero.teleport({ ...de }); for (let i = 0; i < 12; i++) { r.aim(x, y); r.wait(.2); } const n = log.filter(q => q === son).length, bag = [...w.player.bag], objets = w.objects.map(o => o.pos.x); r.tap('use'); r.step(2); expect(w.player.frozen, nom).toBe(true);
+      expect(r.until(() => log.filter(q => q === son).length > n, 3), nom).toBe(true); expect(r.until(() => !w.player.frozen, 3), nom).toBe(true); r.wait(.6); expect(w.player.anim, nom).toBeNull(); expect(w.player.bag).toEqual(bag); expect(w.objects.map(o => o.pos.x)).toEqual(objets);
+    }
+  });
+  it('la clarté qui lève l\'ombre part de sa cloche, à l\'instant du coup : ce n\'est pas une lampe qui s\'allume toute seule', () => {
+    const { w, r, composer } = start('porte'); composer(); r.walkTo(M.place, 250); r.wait(1); const vue = (id: string) => w.scene().lights.find(l => l.id === id); expect(vue('bruit')).toBeUndefined(); r.ring(); r.until(() => !!w.sons.bell && w.sons.bell.age > .1, 1); const p = w.player.pos;
+    for (const id of ['bruit', 'bruit_main']) { const l = vue(id)!; expect(l, id).toBeDefined(); expect(Math.hypot(l.pos.x - p.x, l.pos.y - p.y), id).toBeLessThan(16); expect(l.color[2], id).toBeGreaterThan(l.color[0]); } const r0 = vue('bruit')!.radius; expect(r0).toBeLessThan(150); r.wait(.5); expect(vue('bruit')!.radius).toBeGreaterThan(200);
+    // tant que la main cherche, le bronze luit ; ensuite, plus rien
+    expect(r.until(() => w.flags.fonderie === 1, 30)).toBe(true); expect(vue('bruit_main')!.intensity).toBeGreaterThan(.5); expect(r.until(() => !w.lights.some(l => l.id === 'bruit_main'), 30)).toBe(true);
+  });
   it('la main répond à chaque coup de cloche, sans jamais punir : personne, trop petit, trop grand', () => {
     const { w, r, o, e, composer, sonner, reponse } = start('porte'), rendu = () => { expect(r.until(() => dort(o) && o.anim === 'dort_debout', 20)).toBe(true); expect(w.player.frozen).toBe(false); expect(w.flags.fonderie).toBeUndefined(); expect(w.camera.focus).toBeNull(); expect(dort(e)).toBe(true); };
     const t = w.time; sonner(M.place, 250); expect(reponse()).toBe('cherche'); rendu(); expect(w.time - t).toBeGreaterThan(9);

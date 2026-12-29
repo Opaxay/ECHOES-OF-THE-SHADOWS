@@ -17,6 +17,8 @@ import cour from '../src/levels/cour';
 import dessous from '../src/levels/dessous';
 import dortoir from '../src/levels/dortoir';
 import fonderie from '../src/levels/fonderie';
+import lampes from '../src/levels/lampes';
+import { LAMPES_GEO } from '../src/levels/lampes.room';
 import porte from '../src/levels/porte';
 import salle from '../src/levels/salle';
 import seuil from '../src/levels/seuil';
@@ -34,21 +36,23 @@ function lieu(level: Level, point: string, o: { bag?: ItemId[]; flags?: Record<s
   return { w, r, geste: n => gestes.filter(g => g === n).length, sons };
 }
 /** `coups` : ce que le lieu a fait depuis le début */
-interface Essai { nom: string; va(): Vu; point: string; coups(v: Vu): number }
+interface Essai { nom: string; va(): Vu; point: string; /** ce n'est pas un point : la main sur ce que montre la souris */ vise?: { x: number; y: number }; coups(v: Vu): number }
 const knock = (v: Vu) => v.geste('knock'), force = (v: Vu) => v.geste('push_rotate');
 const ESSAIS: Record<string, Essai[]> = {
   arche: [{ nom: 'une porte', va: () => lieu(arche(), 'start'), point: 'm1', coups: knock }],
   attelage: [{ nom: 'la traverse', va: () => { const v = lieu(attelage(), 'tete', { flags: { at_cran: CRANS, at_aig: 1, at_vu: 1, at_ou: 600, at_roule: 3 } }); v.r.walkTo(CHEVET.x + 4, CHEVET.y, { near: 3 }); return v; }, point: 'bois', coups: knock }],
   coulisses: [{ nom: 'la porte de la rue', va: () => lieu(coulisses(), 'start'), point: 'rue', coups: force }],
   dessous: [{ nom: 'la porte', va: () => lieu(dessous(), 'loge'), point: 'porte', coups: knock }],
+  'dessous.roue': [{ nom: 'la roue des machines', va: () => lieu(dessous(), 'pont'), point: 'tambour', coups: force }],
   dortoir: [{ nom: 'un bout de chaîne', va: () => { const v = lieu(dortoir(), 'poele', { flags: { dortoir_cloche: 1, vu_cape: 1 } }); (v.w as unknown as { hero: { teleport(at: { x: number; y: number }): void } }).hero.teleport({ x: 431, y: 676 }); v.r.wait(.3); return v; }, point: 'chaine1', coups: force }],
   fonderie: [{ nom: 'le chariot', va: () => lieu(fonderie(), 'porte', { bag: ['habit'] }), point: 'chariot_s', coups: v => v.sons.filter(s => s.id === 'wheel').length }],
+  lampes: [{ nom: 'une jarre de la loge', va: () => lieu(lampes(), 'loge'), point: '', vise: { x: LAMPES_GEO.jarres[0]!.x, y: LAMPES_GEO.jarres[0]!.y - 8 }, coups: v => v.sons.filter(s => s.id === 'knock' && s.o.gain === .5).length }],
   porte: [{ nom: 'la grande cloche', va: () => lieu(porte(), 'page', { bag: ['grand_cerfvolant', 'bobine'] }), point: 'cloche_o', coups: v => v.sons.filter(s => s.id === 'wheel').length }],
   salle: [{ nom: 'la porte', va: () => lieu(salle(), 'start'), point: 'porte', coups: knock }, { nom: 'le treuil', va: () => lieu(salle(), 'start'), point: 'treuil', coups: force }],
   seuil: [{ nom: 'la porte', va: () => lieu(seuil(), 'start'), point: 'porte', coups: knock }],
 };
 /** Ils guettent la touche sans qu'un appui sur un point y mène : rien à compter. */
-const SANS = { bloque: 'les lieux qui forcent sont essayés un par un', 'foyer.porte': 'deux coups et deux coups, écrits d\'avance', 'frise.vie': 'aucun point : la touche seule', grenier: 'un appui dans le vide', route: 'chaque porte ne se frappe qu\'une fois' };
+const SANS = { bloque: 'les lieux qui forcent sont essayés un par un', 'foyer.porte': 'deux coups et deux coups, écrits d\'avance', 'frise.vie': 'aucun point : la touche seule', grenier: 'un appui dans le vide', route: 'chaque porte ne se frappe qu\'une fois', toucher: 'essayé par les lieux qui s\'en servent' };
 
 describe('un appui, un coup', { timeout: 120_000 }, () => {
   it('la scène que lance un appui ne le voit pas ; le suivant, si', () => {
@@ -57,9 +61,9 @@ describe('un appui, un coup', { timeout: 120_000 }, () => {
       expect(r.use('h')).toBe(true); r.step(12); if (n === 2) r.tap('use'); r.wait(1.2); expect(lance).toBe(1); expect(vus).toBe(n - 1);
     }
   });
-  for (const [id, essais] of Object.entries(ESSAIS)) for (const { nom, va, point, coups } of essais) it(`${id} : ${nom}`, async () => {
+  for (const [id, essais] of Object.entries(ESSAIS)) for (const { nom, va, point, vise, coups } of essais) it(`${id} : ${nom}`, async () => {
     if (id === 'salle') await chargerPublic();
-    for (const n of [1, 2]) { const v = va(), de = coups(v); expect(v.r.use(point), 'à portée').toBe(true); v.r.step(12); if (n === 2) v.r.tap('use'); v.r.wait(4); expect(coups(v) - de, `${n} appui(s)`).toBe(n); }
+    for (const n of [1, 2]) { const v = va(), de = coups(v); if (vise) { v.r.aim(vise.x, vise.y); v.r.step(3); v.r.tap('use'); } else expect(v.r.use(point), 'à portée').toBe(true); v.r.step(12); if (n === 2) v.r.tap('use'); v.r.wait(vise ? 9 : 4); expect(coups(v) - de, `${n} appui(s)`).toBe(n); }
   });
   it('cour : le treuil donne un élan, deux en donnent plus', () => {
     const va = (n: number) => { const v = lieu(cour(), 'start'); Object.assign(v.w.watchers[0]!, { state: 'script', pos: { x: 60, y: 284 } }); const b = () => v.w.objects.find(o => o.model === 'barque')!.pos.x, x = b(); expect(v.r.use('treuil')).toBe(true); r2(v.r, n); return { px: Math.abs(b() - x), prises: v.geste('roue_prend') }; }, r2 = (r: Robot, n: number) => { r.wait(1); if (n === 2) r.tap('use'); r.wait(3); };

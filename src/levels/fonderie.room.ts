@@ -145,7 +145,7 @@ export const FONDERIE: RoomDef = {
     { id: 'seuil', pos: { x: G.marche.place + 4, y: 226, z: 62 }, radius: 150, color: [1, .64, .36], intensity: .5, flicker: .3, castsShadow: false, lointaine: true },
     // la cloche qu'on sonne devant la porte : un bruit est une lampe, et l'ombre qu'il laisse au mur se voit (fonderie.ts, `luire`)
     { id: 'seuil_e', pos: { x: 858, y: 232, z: 66 }, radius: 205, color: [1, .62, .38], intensity: .62, flicker: .3, castsShadow: false, lointaine: true },
-    { id: 'bruit', pos: { x: G.marche.place, y: 250, z: OREILLE }, radius: 210, color: [1, .84, .58], intensity: 0, flicker: .1, castsShadow: true },
+    { id: 'bruit', pos: { x: G.marche.place, y: 250, z: OREILLE }, radius: 210, color: [.7, .9, 1], intensity: 0, flicker: 0, castsShadow: true, vive: true }, // la couleur d'un bruit, la même qu'au dortoir : ni braise ni lampe
     { id: 'four', pos: { x: G.four.gueule.x + 6, y: G.four.y1 + 40, z: 40 }, radius: 300, color: [1, .5, .18], intensity: 1.15, flicker: .45, castsShadow: true },
   ],
   spawn: {

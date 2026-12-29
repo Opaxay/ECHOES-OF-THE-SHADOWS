@@ -7,7 +7,8 @@ import type { Level, Script, Watcher, World } from './api';
 import { Bloque } from './bloque';
 import { Cape, CAPE } from './cape';
 import { Chambre } from './dortoir.chevet';
-import { CHAINE, chaine, chargerPieces, gravure, type Pieces } from './dortoir.dessins';
+import { ChosesChambre } from './dortoir.choses';
+import { CHAINE, chaine, chargerPieces, couple, gravure, type Pieces } from './dortoir.dessins';
 import { Dormeurs, HEURE } from './dortoir.dormeurs';
 import { voeu } from './dortoir.echos';
 import { Ronds } from './dortoir.ronds';
@@ -51,7 +52,7 @@ export default function dortoir(): Level {
   /** notre premier coup à contretemps ne fait que les remuer */
   let prevenu = false;
   /** la porte : l'image montrée, 0 close, 12 ouverte */
-  const porte = { k: 0, s: null as DrawSprite | null }; let bourdon: DrawSprite | null = null, cloche: PetiteCloche | null = null;
+  const porte = { k: 0, s: null as DrawSprite | null }; let bourdon: DrawSprite | null = null, cloche: PetiteCloche | null = null, choses: ChosesChambre | null = null;
   /** la couverture : sur nous, ou là où nous l'avons laissée */
   let laine: { id: 'couverture'; i: number; at: Vec2 } | null = null, tissu: DrawSprite | null = null;
   /** ce qui répond sans servir : la vieille cloche fendue qui chauffe la salle, et les bouts de chaîne qui pendent */
@@ -132,6 +133,7 @@ export default function dortoir(): Level {
     // sans elle on ne sort pas de la chambre, et dans la nef on ne s'en éloigne pas : le héros se retourne de lui-même (`oubliee`)
     const libre = () => !occupe && !p.frozen && !w.inEcho, tient = (oui: boolean) => { occupe = p.frozen = oui; }; cloche = new PetiteCloche(w, chambre(p.pos) ? 'chambre' : 'nef', { libre, tient, prise: () => { if (chevet?.fini) return; f.dortoir_cloche = 1; w.checkpoint('casque'); }, appelle: () => { chevet?.serrer(); } });
     if (f.dortoir_lit !== 1) cloche.commencer(!f.dortoir_cloche, f.dortoir_cloche ? undefined : PIED);
+    choses = new ChosesChambre(w, { tenir: () => { tient(true); p.vel.x = p.vel.y = 0; }, rendre: () => { p.anim = null; p.animSpeed = 1; tient(false); }, son });
     chevet = new Chambre(w, { heure, libre, tient, border, debout, drap: i => { draper({ id: 'couverture', i, at: COUVERTURE }); }, cloche: () => cloche! });
   }
   function* renverser(b: (typeof bols)[number]): Script {
@@ -156,6 +158,15 @@ export default function dortoir(): Level {
   // ───── ce qui répond sans servir ─────
   /** Le vieux bronze fendu n'a plus sa voix : une note fausse, et les braises qui remontent. Alors on voit au travers ce qu'un petit y a gravé. */
   function repondre(gain: number) { braise = 1; son('bell_cracked', P.poele, gain, .8); w.burst('ember', { x: P.poele.x, y: P.poele.y + 12, z: 14 }, 9); }
+  /** Sonné tout près, il fait plus : ce qu'on y a gravé passe avec la lueur, et se couche sur la dalle. Le grand et le petit glissent l'un vers l'autre, leurs mains se touchent, et la lueur retombe. Tout ici disait « sonne », et rien ne venait. */
+  let jete = false;
+  function* jeter(): Script {
+    if (jete) return; jete = true; const at = { x: P.poele.x, y: P.poele.y + 62 }, s: DrawSprite = { frame: couple[0]!, x: at.x, y: at.y, alpha: 0 }; w.extraSprites.push(s);
+    try {
+      yield* pendant(.7, k => { braise = Math.max(braise, .9); s.alpha = .9 * k; }); yield* pendant(1.1, k => { braise = Math.max(braise, .9); s.frame = couple[Math.round(8 * k * k * (3 - 2 * k))]!; });
+      for (const [g, r] of [[.2, 1.25], [.16, 1.9]] as const) { son('bell', at, g, r); yield .16; } yield* pendant(1.3, () => { braise = Math.max(braise, .75); }); yield* pendant(1.2, k => { s.alpha = .9 * (1 - k); });
+    } finally { jete = false; w.extraSprites = w.extraSprites.filter(o => o !== s); }
+  }
   function* toucher(id: string): Script {
     const p = w.player, q = id === 'poele' ? null : pend[+id.slice(-1)]!, at = q?.at ?? P.poele, dx = at.x - p.pos.x; occupe = true;
     yield* bloque.forcer('push_rotate', q || Math.abs(dx) < 16 ? (p.pos.y > at.y ? 'n' : 's') : dx > 0 ? 'e' : 'w', () => {
@@ -225,10 +236,10 @@ export default function dortoir(): Level {
       if (f.dortoir_porte) ouvrir(); palier = PALIERS.filter(q => S[point]!.y < q.y).length - 1; entrerNef(); heure.marche = true; p.facing = 'n';
     },
     update(_, dt) {
-      t += dt; if (allonge) placer(allonge, w.player.z); envie ||= w.post.fade < .5 && veut(); compter(dt); if (ou === 'rampe') { rampe(dt); return; } touches(dt); ronds.update(dt); cloche?.update(dt);
+      t += dt; if (allonge) placer(allonge, w.player.z); envie ||= w.post.fade < .5 && veut(); compter(dt); if (ou === 'rampe') { rampe(dt); return; } touches(dt); ronds.update(dt); cloche?.update(dt); const p = w.player;
       bloque.update(dt); vivre(dt); nuit.update(w, dt, jour, cape.fondu);
       // tant qu'il cherche sa cloche par terre, la salle le laisse faire
-      if (!chevet) return; const couvert = heure.couvert > 0 || (!!cloche?.at && !chevet.surOreiller), v = geants.update(dt, couvert); if (v && !occupe) w.run(capture(v)); chevet.update(dt, couvert); nef(dt);
+      if (!chevet) return; const couvert = heure.couvert > 0 || (!!cloche?.at && !chevet.surOreiller), v = geants.update(dt, couvert); if (v && !occupe) w.run(capture(v)); chevet.update(dt, couvert); nef(dt); choses?.guetter(); if (!occupe && chambre(p.pos)) choses?.montrer();
       if (!images) return; const lache = heure.couvert > 0 && !w.flags.dortoir_porte && !occupe ? Math.max(0, Math.sin(t * 46)) * .9 : 0;
       porte.s!.frame = images.porte[borne(Math.round(porte.k + lache), 0, 12)]!; bourdon!.frame = images.bourdon[4 + Math.round(4 * heure.elan * Math.sin(heure.depuis * 3.9))]!;
       // le trait rouge sous le bronze s'élargit quand le coup le fait trembler
@@ -237,7 +248,7 @@ export default function dortoir(): Level {
     onUse(_, id) { if (occupe || w.inEcho) return; if (cloche?.utiliser(id) || chevet?.onUse(id)) return; if (id === 'porte') w.run(pousser()); else w.run(toucher(id)); },
     /** Notre clochette : pour eux, ce n'est qu'un bruit. */
     onBell(_, at) {
-      if (w.player.helmet) w.flags.dortoir_ouie = 1; if (ou === 'rampe' || occupe) return; if (loin(at, P.poele) < 130) w.run((function* (): Script { yield .5; repondre(.7); })());
+      if (w.player.helmet) w.flags.dortoir_ouie = 1; if (ou === 'rampe' || occupe) return; if (loin(at, P.poele) < 130) w.run((function* (): Script { yield .5; repondre(.7); yield* jeter(); })());
       if (heure.couvert > 0) return; if (chambre(at)) { chevet?.entendre(); return; }
       geants.choc(at, 260, prevenu ? 2 : 0); prevenu = true;
     },

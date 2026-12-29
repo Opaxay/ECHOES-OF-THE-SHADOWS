@@ -94,6 +94,11 @@ const anims: Record<string, Anim> = {
   se_leve: cles(2, false, [[0, ASSIS], [0.5, { bust: 30, by: 17, bx: -7 }], [1.5, { by: 26.5, bx: 0, bust: 14, f1x: 7, f2x: 3 }], [2, { bust: 9, dos: 25 }]]),
   // derrière des barreaux, à GRILLE px devant lui. Une main en tient un ; l'autre passe au travers, et montre
   envoie: cles(5, true, [[0, { ...BARREAUX, c1: 1, t1x: 45, t1y: 30, a1: 96, o1: 0.7, bust: 11, tete: 12 }], [2.4, { t1x: 46.4, t1y: 30.8, tete: 15, bust: 12 }], [3.4, { tete: 14 }]]),
+  // sur le seuil d'une porte trop basse pour lui (src/puppets/grand_a_la_porte.ts) : sa cloche passe au-dessus du linteau ; il avance d'un pas, elle le cogne et tinte ; alors il plie les genoux, le dos, la nuque, elle descend dans l'ouverture, et il reste là, courbé, à regarder dedans
+  a_la_porte: cles(1.6, false, [
+    [0, { bx: 0, by: 28, bust: 2, dos: 12, cou: 14, tete: 2, m1x: 4, m1y: -33, m2x: 8, m2y: -33 }], [0.3, { bx: 0, bust: 4, tete: 5 }], [0.44, { bx: 0.6, tete: 7, bust: 5 }], [0.54, { tete: -8, bx: -1.4, bust: 2, dos: 13 }, 'choc'], [0.7, { tete: 4 }],
+    [0.62, { by: 27.6, dos: 14, cou: 15 }], [1.08, { bx: -7.6, by: 20, bust: 14, dos: 30, cou: 30, tete: 20 }], [1.22, { tete: 9 }], [1.38, { tete: 15, by: 20.6 }], [1.6, { tete: 12, by: 20.4, bx: -7.6, bust: 13, dos: 29, cou: 30, m1x: 6, m1y: -31, m2x: 12, m2y: -29 }],
+  ], { evts: [{ t: 0.46, nom: 'tinte' }], fondu: 0.3 }),
   // les deux poings sur les barreaux ; puis la cloche s'avance, touche le fer, et y reste
   appuie: cles(9, false, [[0, { ...BARREAUX, c1: 0, bust: 9, tete: 9, bx: 0 }], [1, { c1: 1 }], [1.6, { bust: 9, bx: 0, tete: 9 }], [2.6, { bx: 2.4, bust: 13, tete: 13 }], [5.4, { tete: 16, bust: 13.6 }], [9, { bx: 2.4, bust: 13, tete: 13 }]], { evts: [{ t: 2.6, nom: 'touche' }], reprise: 2.6 }),
 };

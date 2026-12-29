@@ -88,3 +88,9 @@ export const reflets: Frame[] = Array.from({ length: 8 }, (_, n) => {
   return { surface: s, ax: f.ax + 2, ay: 0 };
 });
 export const reflet = (x: number, y: number): DrawSprite => ({ frame: reflets[0]!, x, y, alpha: 0 });
+
+/** Un lambeau d'étoffe violette pris au barreau tordu, à hauteur d'enfant : la robe de celui qui passait là. Ancre : là où elle est accrochée. */
+export const LAMBEAU: Frame = (() => {
+  const D = ['...bb.....', '..bccb....', '.bcccbb...', 'bccdcccb..', '.bcdccdcb.', '..bccdccb.', '..abccdcb.', '...abccdcb', '...abcccb.', '....abccb.', '....abcab.', '.....ab.b.', '.....a..b.', '........a.'], C: Record<string, RGB> = { a: [70, 40, 104], b: [122, 72, 168], c: [172, 108, 214], d: [214, 158, 240] }, w = 10, h = D.length, s = vide(w, h);
+  D.forEach((l, y) => { for (let x = 0; x < w; x++) { const c = C[l[x]!]; if (!c) continue; const i = (y * w + x) * 4; s.albedo.data.set([...c, 255], i); s.geo.data.set([128 + (x - 5) * 8, 180, h - 1 - y, 255], i); s.mat.data.set([46, 0, 0, 255], i); } }); return { surface: s, ax: 1, ay: h - 1 };
+})();

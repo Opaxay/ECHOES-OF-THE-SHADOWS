@@ -142,7 +142,7 @@ export function buildScene(w: GameWorld, a: number): Scene {
   if (!w.inSnuff && !w.inEcho && !p.frozen && !under) for (const brut of w.objects) { if ((!w.pickable(brut) && !manie.has(brut.uid)) || brut.uid === montre || passe.descend(brut.uid)) continue; const o = passe.vu(brut, brut.uid), d = Math.hypot(o.pos.x - p.pos.x, o.pos.y - p.pos.y), f = d < 92 && (w.hand.target?.kind !== 'object' || w.hand.target.uid !== o.uid) ? vox(o) : null; if (f) sprites.push({ frame: rim(f), x: o.pos.x, y: o.pos.y, z: o.pos.z + (w.lifts.get(o.uid) ?? 0), alpha: clamp((92 - d) / 40, 0, 1) * (.3 + .06 * Math.sin(w.time * 2.2 + o.uid)) }); }
   // ── cible ──
   const t = w.hand.target;
-  if (t && !w.inSnuff && !w.inEcho && !under) {
+  if (t && !w.inSnuff && !w.inEcho && !under && (t.kind !== 'brazier' || w.canKindle)) {
     const o = t.kind === 'object' ? w.object(t.uid) : montre !== undefined ? w.object(montre) : t.kind === 'lamp' ? w.lampes.get(t.id)?.prop : t.kind === 'brazier' ? w.objects.find(q => { const b = w.braziers.find(k => k.id === t.id); return b && q.model === (b.model ?? 'brasero') && q.pos.x === b.pos.x && q.pos.y === b.pos.y; }) : null;
     const q = o && !passe.descend(o.uid) ? passe.vu(o, o.uid) : null, f = q && vox(q); if (q && f) sprites.push({ frame: rim(f), x: q.pos.x, y: q.pos.y, z: q.pos.z + (w.lifts.get(q.uid) ?? 0), alpha: .8 + .2 * Math.sin(w.time * 5) });
     if (t.kind === 'lantern' && c) { const f = clipFrame(c.hero, w.lantern.lit ? 'lantern_lit' : 'lantern_out', null, w.time); if (f) sprites.push({ frame: rim(f), ...w.lantern.pos, alpha: .8 }); }
@@ -150,7 +150,7 @@ export function buildScene(w: GameWorld, a: number): Scene {
   }
   // ── deux flammes à portée de main : celle que la touche prendrait se devine ──
   const next = w.lamps.length && !w.inHand && !w.inSnuff && !w.inEcho && !p.frozen && !under ? w.lampes.next : null, bord = next && (next === w.lamp ? c && clipFrame(c.hero, 'lantern_lit', null, w.time) : t?.kind === 'lamp' && next === w.lampes.get(t.id) ? null : vox(w.lampes.all.find(q => q === next)!.body()));
-  if (next && bord) sprites.push({ frame: rim(bord), ...next.state.pos, alpha: .5 + .1 * Math.sin(w.time * 2.2) });
+  if (next && bord) sprites.push({ frame: rim(bord), ...next.state.pos, alpha: (.5 + .1 * Math.sin(w.time * 2.2)) * (t ? .5 : 1) }); // on montre autre chose : un seul bord franc à la fois, celui de ce que la molette tourne
 
   // ── traces d'eau ──
   if (!under) for (const q of w.rondes.length ? [...h.prints, ...w.rondes.flatMap(r => r.prints)] : h.prints) sprites.push({ frame: PRINTS[q.facing][q.left ? 1 : 0], x: q.x, y: q.y, alpha: clamp((5 - q.t) / 1.6, 0, 1) }); // entières, puis bues d'un coup : tramées dès le début, on n'en lirait pas la forme

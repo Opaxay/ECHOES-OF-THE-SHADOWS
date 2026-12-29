@@ -6,7 +6,7 @@ import type { Action, Flip, Input, ItemId, PlacedObject, Vec2 } from '../core/ty
 import { dist } from './geom';
 import { MIN_R, REACH } from './hand';
 import type { GameWorld } from './index';
-import { shapeOf } from './items';
+import { DEBOUT, shapeOf } from './items';
 import { FLAME, fireZ } from './lantern';
 import { Nav } from './nav';
 import { HAND, facingVec } from './player';
@@ -49,7 +49,7 @@ export class Robot {
     for (let r = 14; r <= reach; r += 7) for (let k = 0; k < 16; k++) { const q = { x: x + Math.cos((k * Math.PI) / 8) * r, y: y + Math.sin((k * Math.PI) / 8) * r }; if (!nav.free(q.x, q.y)) continue; const path = nav.path(p, q); if (!path || dist(path[path.length - 1]!, q) > 3) continue; let l = 0, a: Vec2 = p; for (const s of path) { l += dist(a, s); a = s; } if (l < bs) { bs = l; best = q; } }
     if (!best) return false; this.walkTo(best.x, best.y, { near: 3 }); return dist(w.player.pos, { x, y }) <= reach + 6;
   }
-  find(what: number | ItemId): PlacedObject | null { const p = this.w.player.pos, l = this.w.objects.filter(o => (typeof what === 'number' ? o.uid === what : o.model === what) && this.w.pickable(o)); return l.sort((a, b) => dist(a.pos, p) - dist(b.pos, p))[0] ?? null; }
+  find(what: number | ItemId): PlacedObject | null { const p = this.w.player.pos, l = this.w.objects.filter(o => (typeof what === 'number' ? o.uid === what : (DEBOUT[o.model] ?? o.model) === what) && this.w.pickable(o)); return l.sort((a, b) => dist(a.pos, p) - dist(b.pos, p))[0] ?? null; }
   /** Pointe l'objet là où il est visible : le milieu, sinon les pieds, le haut, les côtés. */
   private point(o: PlacedObject) {
     const s = shapeOf(this.w.models, o.model, o.flip), r = s.r * .7;

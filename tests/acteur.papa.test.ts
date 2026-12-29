@@ -4,7 +4,7 @@ import type { Puppet, PuppetPose } from '../src/core/types';
 import { articulations, attache, duo, peindre, PUPPET_ANIMS, setAnim, updatePuppet, type Duo } from '../src/puppets/index';
 
 const DT = 1 / 60, A = PUPPET_ANIMS.acteur, NEZ = 4, F1 = 10, F2 = 12, MAIN = 6;
-const PLACE = 'genou bras_ouverts se_releve chapeau_leve haut_comme_ca visiere oreille_gauche oreille_droite cadre_fenetre appelle attends_ici mine_triste salut_deux assis'.split(' ');
+const PLACE = 'genou bras_ouverts se_releve chapeau_leve haut_comme_ca visiere oreille_gauche oreille_droite cadre_fenetre appelle attends_ici mine_triste salut_deux assis demande merci vacille'.split(' ');
 const naitre = (o: Partial<Puppet> = {}): Puppet => ({ kind: 'acteur', anim: 'pose', x: 200, z: 0, screenId: 'mur', scale: 1, facing: 1, animTime: 0, alpha: 1, eyes: 0, dread: 0, fin: true, ...o });
 const petit = (o: Partial<Puppet> = {}) => naitre({ kind: 'enfant', anim: 'debout', forme: 1, x: 230, facing: -1, ...o });
 const passer = (l: Puppet[], s: number, f?: () => void) => { for (let i = 0; i < Math.round(s * 60); i++) { for (const p of l) updatePuppet(p, DT); f?.(); } };

@@ -44,8 +44,11 @@ Ordre des lieux : I puits, lavoir, seuil, dehors · II toits, cour, arche · III
 - Ne jamais lui dévoiler la fin, les solutions ni le sens caché.
 
 ## En cours
-Version 1.1.0 (27/12/2026) : toutes les équipes sont réunies, le chapitre III est refait. Programme Windows : fabrication GitHub 52031798219. Tous les essais passent ; les sept chapitres se finissent par un robot.
-Reste : un joueur neuf sur tout le chapitre III (l'issue principale de la forge se trouve-t-elle seule ?), l'étape « détails » de la forge, le chapitre IV plus lisible (avec l'accord du créateur), son avis sur les noms des chapitres et sur les sons, la souris au premier menu à confirmer sur son PC, puis les vidéos Instagram.
+Version 1.2.0 (29/12/2026) : chapitre IV refait sur ses trois lieux, chapitres I et III corrigés après huit joueurs neufs. Tous les essais passent ; le robot finit le chapitre IV des deux côtés.
+- Signe des souvenirs : la gravure de la cloche, choisie par le créateur le 29/12.
+- L'homme au chapeau à plume : « il a enfin son moment sur scène », choisi par le créateur le 29/12.
+- Méthode : « bots de lore » (des joueurs simulés racontent ce qu'ils ont compris, comparé à une liste écrite avant). Ni la liste ni les récits ne sont dans ce dépôt.
+Reste : des joueurs neufs sur le lavoir, la salle des lampes, les chapitres II, V, VI, VII ; aucun nouveau son écouté (le créateur écoute et guide) ; son avis sur les noms des chapitres ; la souris au premier menu à confirmer sur son PC.
 
 ## Fait depuis la version 1.0.0
 Voir `docs/CHANGEMENTS.md`.

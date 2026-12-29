@@ -64,6 +64,13 @@ export const gravure: Frame[] = Array.from({ length: 6 }, (_, n) => {
   return { surface: s, ax: 20, ay: h - 1 };
 });
 
+/** Les mêmes, que les braises jettent sur la dalle quand la cloche fendue répond : la fente ne les sépare plus. 0 : chacun de son côté ; 8 : leurs mains se touchent. À plat, au double de leur taille ; ancre : entre les deux, à leurs pieds. */
+export const couple: Frame[] = Array.from({ length: 9 }, (_, n) => {
+  const w = 61, h = 25, s = vide(w, h), e = Math.round((1 - n / 8) * 9);
+  for (const [dessin, x0] of [[GRAND, 12 - e], [PETIT, 30 + e]] as const) dessin.forEach((l, y) => { for (let x = 0; x < l.length; x++) if (l[x] === 'X') for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) met(s, x0 + x * 2 + a, h - 1 - (dessin.length - 1 - y) * 2 - b, b ? [255, 228, 164] : [255, 196, 110], [0, 1], 0, .85); });
+  return { surface: s, ax: 30, ay: h - 1 };
+});
+
 const LINGE: readonly RGB[] = [[44, 42, 74], [84, 80, 112], [132, 126, 146], [176, 170, 172], [210, 204, 194], [234, 228, 214]];
 /** Un boudin de toile, serré d'un lien au milieu, ses bouts froncés. `l` : sa longueur ; `e` : son épaisseur ; `mou` : de combien ses bouts pendent. Couché en travers de l'image, son milieu sur l'ancre. */
 function boudin(l: number, e: number, mou: number): Frame {
@@ -74,6 +81,6 @@ function boudin(l: number, e: number, mou: number): Frame {
   return { surface: s, ax: Math.floor(m), ay: h - 1 };
 }
 /** LE TRAVERSIN : posé (sur un lit, par terre) ; dans ses bras, vu de face ou de dos, plus long que lui n'est large ; de profil, on n'en voit que le bout. */
-export const TRAVERSIN = { pose: boudin(38, 9, 0), face: boudin(32, 9, 4), profil: boudin(13, 10, 1) } as const;
+export const TRAVERSIN = { pose: boudin(38, 9, 0), face: boudin(32, 9, 4), profil: boudin(13, 10, 1), /** remonté sur l'oreiller, son bout rond fait une tête sous la main de celui qui veille */ tete: boudin(17, 12, 0) } as const;
 /** Ce que creuse dans l'oreiller une main posée, ou la petite cloche. Ancre : le fond du creux. */
 export const CREUX: Frame = (() => { const w = 15, h = 8, s = vide(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = (x - 7) / 7.4, v = (y - 3.5) / 3.9, q = u * u + v * v; if (q > 1) continue; const k = q > .7 && v > .2 ? 5 : 4.1 - .9 * (1 - q) + ((x + y) & 1 ? .4 : -.1); met(s, x, y, LINGE[Math.round(k)]!, [-u * .7, v * .7], h - y); } return { surface: s, ax: 7, ay: 4 }; })();

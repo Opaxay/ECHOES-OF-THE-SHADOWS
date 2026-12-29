@@ -54,8 +54,9 @@ function trappe(d: Pinceau) {
   for (let z = T.z0; z < T.z1; z++) for (let x = x0; x < x1; x++) { const u = (x - T.x) / T.half, v = (z - T.z0) / (T.z1 - T.z0); d.put(x, W - z, { ramp: NUIT, dither: .5, emit: .5 * (1 - v) }, .1 + (1 - v) ** 1.5 * .8 - u * u * .1, -u * .6, 0, z); if (z < T.z0 + 9) d.put(x, W - z, M.taille, .7 - (z - T.z0) * .05, 0, .48, z); }
   const b = (a0: number, a1: number, z0: number, z1: number, t: number, seed: number) => { for (let z = z0; z < z1; z++) for (let x = a0; x < a1; x++) d.put(x, W + 1 - z, M.bois, t + (noise(z1 - z0 > a1 - a0 ? x * .8 : x * .08, z1 - z0 > a1 - a0 ? z * .08 : z * .8, seed) - .5) * .3 + (z === z1 - 1 ? .2 : 0) - (z === z0 ? .22 : 0), x === a0 ? -.6 : x === a1 - 1 ? .6 : 0, z === z1 - 1 ? .48 : 0, z); };
   b(x0 - 5, x0, T.z0 - 2, T.z1, .56, 1); b(x1, x1 + 5, T.z0 - 2, T.z1, .46, 2); b(x0 - 8, x1 + 8, T.z1, T.z1 + 6, .6, 3); b(x0 - 7, x1 + 7, T.z0 - 6, T.z0 - 1, .62, 4);
-  // un bout de corde pend encore du bas du trou, coupé trop court pour nous
-  d.fil([[T.x - 2, W + 1.5, T.z0 + 1], [T.x - 2, W + 1.5, T.z0 - 9]], M.lin, .62); d.fil([[T.x - 3, W + 1.5, T.z0 - 9], [T.x - 3, W + 1.5, T.z0 - 11]], M.lin, .5); d.fil([[T.x - 1, W + 1.5, T.z0 - 8], [T.x - 1, W + 1.5, T.z0 - 10]], M.lin, .74);
+  // la corde a cassé : elle est par terre, au pied du mur, et plus rien ne pend. Ce chemin-là est mort, on le voit d'un coup d'oeil
+  const cy = W + 9, cx = T.x + 21; for (const [r, z, t] of [[8, 0, .56], [6.4, 1, .66], [4.6, 2, .74]] as const) d.fil(Array.from({ length: 15 }, (_, k) => { const a = k / 14 * Math.PI * 2; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r * .5, z] as [number, number, number]; }), M.lin, t);
+  d.fil([[cx - 8, cy, 0], [cx - 14, cy + 2, 0], [cx - 18, cy - 1, 0], [cx - 23, cy + 1, 0]], M.lin, .62); d.fil([[cx - 23, cy + 1, 0], [cx - 26, cy - 1, 0]], M.lin, .8); d.fil([[cx - 23, cy + 1, 0], [cx - 25, cy + 3, 0]], M.lin, .74);
   for (const s of [-1, 1]) for (const [i, k, t] of [[0, 0, .6], [0, 1, .7], [0, 2, .7], [0, 3, .8], [s, 0, .5], [2 * s, 0, .5], [2 * s, 1, .6], [2 * s, 2, .8]] as const) for (let e = 0; e < 2; e++) d.put(T.x + s * c.half + i + e * s, W + 2 - (c.z + k), M.fer, t - e * .2, i * .2, .2, c.z + k);
 }
 /** Un matelas de paille à même le sol, le creux d'un corps, une couverture pliée au pied. L'ombre du mur y est couchée. */
