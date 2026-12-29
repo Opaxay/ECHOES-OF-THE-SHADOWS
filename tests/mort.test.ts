@@ -2,7 +2,7 @@
  * La mort, lieu par lieu : on joue la vraie solution jusqu'à un point du chemin, on meurt, et la salle doit être celle d'un joueur qui n'y a encore rien fait.
  * Puis on la finit. Les morts elles-mêmes (extinction, vide, soleil) sont essayées dans world.mort.test.ts.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MODELS } from '../src/art/models/index';
 import type { SaveData, Silence } from '../src/core/types';
 import { createInput } from '../src/input/input';
@@ -37,6 +37,9 @@ const etat = ({ w, son, boucles }: Partie) => { const p = w.player, n = (v: numb
 }; };
 
 describe('mourir remet la salle à zéro, et on peut encore la finir', () => {
+  // la salle des lampes tire au sort la place de notre cloche : sans la même graine, « 90 % du chemin » pouvait déjà être la sortie
+  beforeEach(() => { let g = 7; vi.spyOn(Math, 'random').mockImplementation(() => (g = (g * 16807) % 2147483647) / 2147483647); });
+  afterEach(() => { vi.restoreAllMocks(); });
   for (const lieu of ['lavoir', 'cour', 'grenier', 'route', 'attelage', 'fenetre', 'murs', 'lampes']) for (const part of [.3, .6, .9]) it(`${lieu}, à ${part * 100} % du chemin`, { timeout: 240_000 }, () => {
     const long = (durees[lieu] ??= (() => { const j = partie(lieu), n = j.jouer(); expect(j.fini(), 'la solution finit le lieu').toBe(true); return n; })());
     const j = partie(lieu); j.jouer(Math.round(long * part)); expect(j.fini()).toBe(false); const attente = j.mourir(), s = j.w.reprise.salle!; expect(attente).toBeLessThan(3.3); expect(s.morts).toBeGreaterThan(0);
