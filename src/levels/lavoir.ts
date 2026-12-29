@@ -420,8 +420,8 @@ export default function lavoir(): Level {
     // elle touche notre rive et n'arrive pas en face : la même main, une fois par essai, montre où elle manque
     else if (spans < .98 && !solid && !q.frozen && !q.veiled && !w.inEcho && w.input.move.x > .5 && q.pos.x > BRIDGE.x - 18 && q.pos.x < BRIDGE.x && q.pos.y > BRIDGE.y - 2 && q.pos.y < BRIDGE.y + BRIDGE.h + 2 && (asleep || giant.state === 'ronde') && heroNear(w, giant.pos) > 150) { if ((essai += dt) > .22) { essai = -1.5; const m = manque(w); if (m && m.cle !== courte) { courte = m.cle; w.run(sonder(w, m.x < G.canal.x1 - 4 ? m.x : BRIDGE.x + BRIDGE.w * Math.max(.2, spans))); } } }
     else essai = Math.min(0, essai + dt);
-    // sans témoin, l'ombre complète frissonne à peine, et ne s'éclaire que le temps que des mains la cherchent : il lui manque quelqu'un
-    w.setBelief('pont', solid || spans < .35 ? 0 : spans * (eager ? .7 : quete >= 0 ? .12 + .7 * portent() : .2 + .3 * thirst), LANE, true);
+    // sans témoin, l'ombre complète frissonne à peine, et ne s'éclaire que le temps que des mains la cherchent : il lui manque quelqu'un. Son bord se brise et tremble : franc, on la croyait déjà vraie
+    w.setBelief('pont', solid || spans < .35 ? 0 : spans * (eager ? .7 : quete >= 0 ? .12 + .5 * portent() : .2 + .3 * thirst), LANE, true, eager || solid ? undefined : { trouble: 1 });
   }
 
   /** La coupe leur a rouvert les yeux ; ce n'est pas elle qu'ils regardent maintenant : c'est l'eau, et ce qui la traverse s'il y a de quoi. */

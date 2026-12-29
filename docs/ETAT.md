@@ -45,14 +45,16 @@ Ordre des lieux : I puits, lavoir, seuil, dehors · II toits, cour, arche · III
 
 ## En cours
 Version 1.2.1 (29/12/2026) : chapitre IV refait sur ses trois lieux, chapitres I et III corrigés. Tous les essais passent ; le robot finit les sept chapitres des deux côtés.
-- Joueurs neufs (sans aucune aide) : quatre ont fini tout le IV (128 à 169 coups, plaisir 7 à 8 sur 10) ; un a fini le V (100 coups, 8,5) ; un a fini le VI (134 coups, 8,5) ; un est sorti de la salle des lampes (56 coups). Le lavoir et les lampes corrigés n'ont pas été rejoués par un joueur neuf.
+- Joueurs neufs (sans aucune aide) : quatre ont fini tout le IV (128 à 169 coups, plaisir 7 à 8 sur 10) ; un a fini le V (100 coups, 8,5) ; un a fini le VI (134 coups, 8,5) ; un est sorti de la salle des lampes (56 coups). Trois autres ne sont pas allés au bout, après la 1.2.1 : lavoir (130 coups, 7), toits du II (120 coups, 6), VII (123 coups, 8 ; arrêté au dernier lieu, où l'ombre à moitié faite a l'air finie). Les lampes corrigées n'ont pas été rejouées.
 - IV, où l'on perd encore du temps : le premier rond des coulisses et les deux chapeaux de craie ; la roue sous la scène, qui ne sert qu'à répondre ; trouver la porte dans la dernière pièce ; un clic trop loin reste parfois muet.
 - VI, relevé et pas corrigé : on repart du bas après une chute tardive (règle « on recommence la salle ») ; une énigme peu claire vers la fin ; un collier muet ; les touches du clavier affichées en trop ; la lanterne montrée en main alors qu'elle est posée ; un mur invisible.
 - Signe des souvenirs : la gravure de la cloche. L'homme au chapeau à plume a enfin son moment sur scène. Choisis par le créateur le 29/12.
-- Lavoir : l'énigme ne change pas (choix du créateur) ; quand il manque quelqu'un, l'image le montre. Un souvenir ne nous met plus en danger, nulle part. Lampe à pied : molette vers le haut = la flamme monte.
+- Lavoir : l'énigme ne change pas (choix du créateur) ; quand il manque quelqu'un, l'image le montre. Son bord bleu était franc : un joueur neuf y a vu un encouragement. Il se brise et tremble maintenant tant que l'ombre n'est pas vraie (pas dans la 1.2.1). Un souvenir ne nous met plus en danger, nulle part. Lampe à pied : molette vers le haut = la flamme monte.
 - Méthode : « bots de lore » (des joueurs simulés racontent ce qu'ils ont compris, comparé à une liste écrite avant). De vrais joueurs neufs comprennent bien mieux que des bots devant des planches d'images : mesurer avec eux. Ni la liste ni les récits ne sont dans ce dépôt.
 - Le programme Windows ne se fabrique que sur la branche principale, en changeant la version dans `bureau/` : une fois, à la fin d'une session de travail.
-Reste : des joueurs neufs sur les chapitres II et VII ; aucun nouveau son écouté (le créateur écoute et guide) ; la manette, pas essayée ; son avis sur les noms des chapitres ; la souris au premier menu à confirmer sur son PC.
+- À vérifier partout : un trait bleu franc veut dire « c'est vrai » ; il ne doit jamais entourer une ombre à qui il manque quelque chose. Trois joueurs neufs sur trois s'y sont trompés.
+- Toits (après la 1.2.1) : un clic sur la corde elle-même y tend le drap, sur toute sa hauteur.
+Reste : aucun nouveau son écouté (le créateur écoute et guide) ; la manette, pas essayée ; son avis sur les noms des chapitres ; la souris au premier menu à confirmer sur son PC.
 
 ## Fait depuis la version 1.0.0
 Voir `docs/CHANGEMENTS.md`.

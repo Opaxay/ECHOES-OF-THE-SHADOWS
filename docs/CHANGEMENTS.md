@@ -2,6 +2,18 @@
 
 Un rapport par problème cité par le créateur : ses mots, la cause, la correction. Les images avant et après sont dans le PDF. Sans spoiler.
 
+## Après la 1.2.1
+
+### I : Au lavoir, la lueur ne trompe plus
+- Cause : une ombre que personne ne regarde s'entourait d'un trait bleu franc, le même que celui d'une ombre devenue vraie. Un joueur neuf a cru avoir réussi et s'est obstiné.
+- Correction : tant qu'il manque quelqu'un, le trait est pâle, brisé, et il tremble. L'énigme ne change pas.
+- Vérifié : jeu regardé avant et après, essais du lieu, robot des deux côtés.
+
+### II : La corde prend le drap quand on clique dessus
+- Cause : seul le bas du mur répondait. Un clic sur la corde elle-même ne faisait rien, ou tendait le drap sur la corde d'à côté.
+- Correction : toute la hauteur répond, sur les trois cordes.
+- Vérifié : un essai automatique qui échouait avant, robot des deux côtés.
+
 ## Après la 1.1.0
 
 ### IV : Ce qui arrêtait encore les joueurs neufs (29/12/2026, 1.2.1)

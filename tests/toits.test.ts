@@ -30,6 +30,9 @@ describe('les toits', { timeout: 120_000 }, () => {
     r.walkTo(392, 250); r.walkTo(520, 250); expect(w.checkpointId).toBe('toit'); expect(r.use('corde2')).toBe(true); r.wait(1); expect(vide()).toBe(true);
     expect(cache(2)).toBe(true); expect(monte(2)).toBeCloseTo(HAUT, 0); r.wait(.3); expect(w.checkpointId).toBe('coursive'); expect(sort()).toBe(true); expect(gone).toEqual(['cour:start']); expect(vide()).toBe(true); expect(saves.map(s => s.checkpoint)).toEqual(['start', 'toit', 'coursive']);
   });
+  it('un clic sur une corde nue, de haut en bas et d\'un bout à l\'autre, y tend le drap', () => {
+    for (const i of [1, 2, 3]) for (const [dx, z] of [[0, 68], [-26, 66], [26, 60], [0, 30], [-18, 4]] as const) { const { w, r, vide } = start('toit', ['drap']), c = CORDES[i - 1]!, mi = (c.drap.x0 + c.drap.x1) / 2; r.walkTo(mi - 18, c.y - 22 < 170 ? c.y + 22 : c.y - 22, { near: 4 }); r.aim(mi + dx, c.y, z); r.step(3); r.tap('use'); r.wait(2.5); expect(vide(), `corde ${i}, ${dx}, ${z}`).toBe(true); expect(w.flags.toits_drap).toBe(i + 1); }
+  });
   it('les deux autres cordes ne mènent pas en haut', () => {
     for (const i of [1, 3]) { const { r, w, cache, monte } = start('toit', ['drap']); expect(r.use('corde' + i)).toBe(true); r.wait(1); expect(cache(i), `corde ${i}`).toBe(false); expect(monte(i), `corde ${i}`).toBeLessThan(4); r.wait(1); expect(w.checkpointId).toBe('toit'); expect(w.player.z).toBeLessThan(HAUT - 20); }
   });
