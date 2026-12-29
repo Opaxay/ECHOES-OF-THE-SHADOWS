@@ -40,6 +40,6 @@ Contrats partagés (`src/core/types.ts`, `src/levels/api.ts`, `tools/paint/kit.t
 
 ## Essais dans un vrai navigateur (`tools/essais/`, mode d'emploi en tête de chaque fichier)
 - `node tools/essais/joueur.cjs <port> <lieu>` puis `node tools/essais/jouer.cjs <port> "<gestes>"` (`--aide`) : un joueur qui n'a rien lu, avec images et sons.
-- `node tools/essais/parcours.cjs [1-7] [douce|dure]` : les chapitres d'un bout à l'autre par de vraies entrées ; un blocage accuse d'abord le robot.
+- `node tools/essais/parcours.cjs [1-7] [douce|dure]` : les chapitres d'un bout à l'autre par de vraies entrées, depuis le vrai menu ; un blocage accuse d'abord le robot. `--suite` : une seule partie, passages et générique compris ; `--reprise` : la page est fermée et rouverte par « Continuer » à chaque point enregistré. Les solutions des deux voies sont dans `tools/singe.ts`.
 - `node tools/essais/immobile.cjs [lieu]` : 75 s sans rien toucher, avant et après une mort.
 - `node tools/essais/film.cjs <lieu|passage:n> [--flane] [--lache=n] [--planches=n] [--ecart]` : la partie du robot en planches de six images, avec les bruits à côté ; `LISEZMOI.txt` est pour la direction, jamais pour les lecteurs.

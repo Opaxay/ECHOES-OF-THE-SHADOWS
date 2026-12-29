@@ -197,7 +197,7 @@ export default function grenier(): Level {
       const f = w.hotspots.find(h => h.id === 'flamme')!; f.enabled = !!ronde && ronde.power > .7 && !penche && vague.tous === null && !p.z && ronde.at.x < P.bande.x1; if (ronde) { f.x = ronde.at.x; f.y = ronde.at.y; }
       // une étoffe qui se déplie, au tout premier qui se lève. Ensuite ils sont trop nombreux : on les voit
       if (!leve && vague.gens[0]!.k > .2) { leve = true; son('rise', { x: vague.gens[0]!.x, y: A }, .3, .7); }
-      if (!flag('vague') && passee) { w.flags.grenier_vague = 1; garder('vague'); }
+      if (!flag('vague') && passee) { w.flags.grenier_vague = 1; garder(flag('rangs') ? 'rangs' : 'vague'); }
       if (!flag('rangs') && EGARES.every(n => eveil(n).k === 1)) { w.flags.grenier_rangs = 1; garder('rangs'); }
       if (!flag('est') && p.pos.x > P.bande.x1 + 3 && !p.z && !p.frozen) { w.flags.grenier_est = 1; garder('est'); }
       if (porte && p.z > 0 && Math.abs(p.pos.x - SEUIL.x) < SEUIL.demi && p.pos.y < P.mezza.y0 + 6 && w.input.move.y < -.2) { porte = false; w.goto('atelier', 'start'); }
