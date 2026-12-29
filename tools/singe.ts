@@ -142,7 +142,7 @@ export const SOLUTION: Record<string, Aide> = {
   arche: (r, w, input, libre, voie) => {
     r.stow(); r.takeLantern(); const coups: Record<string, number[]> = { m2: [.55, .55], m4: [.55, .55], m1: [.55], m5: [] };
     if (!w.flags.arche_porte) { if (w.player.pos.y < 250) r.walkTo(w.player.pos.x, 300); for (const id of ['m2', 'm4', 'm1', 'm5']) { r.use(id); for (const g of coups[id]!) { r.wait(g - 3 / 60); r.tap('use'); } r.wait(3); } r.until(() => !!w.flags.arche_porte, 6); r.wait(5); libre(); }
-    if (voie === 'douce' && w.flags.rue !== 1 && w.player.pos.x < 1200) { prend(r, w, 'manteau', 'pot'); r.place('manteau', 1128, 260); r.place('pot', 1128, 260, 4); r.stow(); r.putLantern(1128, 302); r.until(() => w.flags.rue === 1, 8); libre(); r.takeLantern(); }
+    if (voie === 'douce' && w.flags.rue !== 1 && w.player.pos.x < 1200) { r.walkTo(1060, 282); r.until(() => w.objects.some(o => o.model === 'pot') && w.objects.some(o => o.model === 'manteau'), 20); libre(); prend(r, w, 'manteau', 'pot'); r.stow(); r.place('manteau', 1128, 260); r.place('pot', 1128, 260, 4); r.stow(); r.putLantern(1128, 302); r.until(() => w.flags.rue === 1, 8); libre(); r.takeLantern(); }
     if (w.player.pos.x < 1200) { r.walkTo(1044, 253, { near: 3 }); pousse(r, input, -1, () => w.checkpointId === 'place', 8); r.wait(1.2); }
     r.walkTo(1462, 262, { seconds: 40 }); r.wait(40); libre();
   },
@@ -150,10 +150,10 @@ export const SOLUTION: Record<string, Aide> = {
     const g = rang(r, w, input); r.stow(); if (w.player.z > 0) { g.sortir(); libre(); return; } if (!w.lantern.carried) r.takeLantern();
     // d'abord les places vides de la file, avec n'importe quelle lampe qui n'y est pas ; de l'autre côté, on rentre avec la lampe
     const vides = () => [2, 3, 4, 5, 6, 7, 8, 9, 13, 14].filter(n => !g.juste(n)), libres = () => w.objects.filter(o => o.model === 'veilleuse' && w.pickable(o));
-    if (voie === 'dure' && !g.estLa() && !vides().filter(n => n < 10).length && g.juste(0) && !w.player.bag.includes('veilleuse')) { g.voler(0); r.stow(); if (!g.traverser(false)) return; r.walkTo(770, PLAN.a + 92); }
     const est = (x: number) => x > 640, poser = (n: number) => { r.wait(1.3); if (!w.player.bag.includes('veilleuse')) { const o = libres().filter(q => est(q.pos.x) === g.estLa() && (q.pos.y > 600 || q.pos.x < 122 || est(q.pos.x))).sort((a, b) => Math.abs(a.pos.x - place(n).x) - Math.abs(b.pos.x - place(n).x))[0]; if (o) r.pick(o.uid); } r.stow(); const o = g.lampe(place(n).x, place(n).y); if (o && !g.juste(n) && Math.hypot(o.pos.x - place(n).x, o.pos.y - place(n).y) < 13) { r.pick(o.uid); r.stow(); } r.place('veilleuse', place(n).x, place(n).y); r.stow(); };
     for (let k = 0; k < 14; k++) {
       const v = vides(), a = g.estLa(), ici = v.find(n => (n > 9) === a); if (ici !== undefined) { poser(ici); continue; } if (v.length) { if (a) g.rentrer(); else g.traverser(); continue; }
+      if (!a && voie === 'dure' && !w.player.bag.includes('veilleuse')) { g.voler(0); r.stow(); g.traverser(false); continue; }
       if (!a) { g.traverser(); continue; } if (g.juste(15)) { if (g.monter()) { r.wait(1); g.sortir(); libre(); } return; } poser(15); if (!g.juste(15) && !w.player.bag.includes('veilleuse')) g.rentrer();
     }
   },
@@ -309,6 +309,16 @@ export function singe(lieu: string, graine: number, minutes: number, depart?: Sa
   let resolu: boolean | null = null;
   if (process.env.FINIR && !fini) { geste = 'finir'; const vus = new Set<string>(); for (let k = 0; k < 4 && !fini; k++) { if (!vus.has(w.checkpointId)) { vus.add(w.checkpointId); k = 0; } try { resout = true; SOLUTION[lieu]?.(r, w, input, libre); } catch { /* il réessaiera */ } resout = false; input.injectMove({ x: 0, y: 0 }); for (const a of ACTIONS) input.inject(a, false); libre(); } resolu = fini; if (!fini) dis('IMPOSSIBLE DE FINIR', JSON.stringify({ d: w.checkpointId, sac: w.player.bag, f: w.flags, p: w.player.pos, l: w.lantern.pos, o: w.objects.filter(o => w.pickable(o)).map(o => [o.model, Math.round(o.pos.x), Math.round(o.pos.y), Math.round(o.pos.z)].join()) })); }
   return { trouve, t, fini, resolu };
+}
+
+/** Un joueur qui sait, mais qui arrive avec CE sac-là : va-t-il jusqu'à la sortie du lieu ? Rend le lieu d'après, ou null s'il y reste enfermé. */
+export function finit(lieu: string, bag: ItemId[], voie?: 'douce' | 'dure', flags: Record<string, number> = {}): string | null {
+  const input = createInput(); let sortie: string | null = null;
+  const w = createWorld({ audio: quietAudio(), input, models: MODELS, chars: bodies(), neuf: () => LIEUX[lieu]!.make(), onGoto: l => { sortie ??= l; }, onEnd: n => { sortie ??= n?.level ?? 'fin'; } });
+  w.enter(LIEUX[lieu]!.make(), 'start', { bag, grace: 0, flags: { ...flags }, journal: [], playSeconds: 0 }); const FIN = new Error('sorti'); let pas = 0;
+  const r = new Robot({ world: w, input, step: () => { if (sortie || ++pas > 60 * 60 * 20) throw FIN; input.update(); w.step(); } }), libre = () => { for (let i = 0; i < 90 * 60 && (w.player.frozen || w.inEcho || w.inSnuff); i++) r.step(); };
+  for (let k = 0, point = ''; k < 4 && !sortie; k++) { if (point !== w.checkpointId) { point = w.checkpointId; k = 0; } try { libre(); SOLUTION[lieu]!(r, w, input, libre, voie); libre(); } catch (e) { if (e !== FIN) throw e; if (!sortie) return null; } input.injectMove({ x: 0, y: 0 }); input.injectAim(null); for (const a of ACTIONS) input.inject(a, false); }
+  return sortie;
 }
 
 if (process.argv[1]?.endsWith('singe.ts')) {

@@ -315,6 +315,7 @@ export default function porte(): Level {
     id: 'porte', room: { ...PORTE, solids: [...PORTE.solids], lights: PORTE.lights.map(l => ({ ...l })) }, echoes: [],
     init(monde, point) {
       w = monde; bloque = new Bloque(w); const f = w.flags, p = w.player, b = p.bag, donne = point === 'vol' || point === 'ouverte'; p.facing = 'n'; livre = w.registre({ peur: f.porte_fin === -1 });
+      w.unload(true, ['grand_cerfvolant', 'bobine']); // un sac plein d'autre chose ne laisserait pas de place à ce qu'on doit accrocher
       if (point === 'start' || point === 'page') for (const k of Object.keys(f)) if (k.startsWith('porte_')) delete f[k];
       if (point !== 'start') f.porte_page = 1;
       if (donne) { f.porte_clou ||= P.crocs.fil + 1; f.porte_cran ??= 2; f.porte_fin ||= 1; delete f.porte_casse; }

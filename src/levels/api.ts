@@ -166,7 +166,7 @@ export interface World {
   addObject(model: ItemId | PropId, pos: Vec3, yaw?: number, flip?: Flip, opts?: { pickable?: boolean; /** surface d'appui : hauteur du dessus */ top?: number }): PlacedObject;
   removeObject(uid: number): void;
   /** l'énigme est finie et plus aucun objet ne servira, ni ici ni plus loin : le sac se vide sous les yeux du joueur (`quiet` : sans rien montrer), et rien dans le lieu ne se ramasse plus */
-  unload(quiet?: boolean): void;
+  unload(quiet?: boolean, /** ce que le lieu attend, qui reste dans le sac */ sauf?: readonly ItemId[]): void;
   /** a-t-il encore cet objet, ou l'avait-il gardé jusqu'à ce que le sac se vide ? */
   kept(id: ItemId): boolean;
   /** hauteur de l'appui le plus haut sous (x, y) : sol, table, objet plat */

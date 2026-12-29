@@ -185,7 +185,8 @@ export default function grenier(): Level {
   return {
     id: 'grenier', room: GRENIER, echoes: [],
     init(monde: World, point: string) {
-      w = monde; const loin = ['rangs', 'est', 'haut'].includes(point); disposer(loin); passee = loin; w.hotspots.push({ id: 'mains', x: LUI, y: A + 10, r: 20, enabled: false, hint: true });
+      w = monde; if (point !== 'haut') w.unload(true, ['veilleuse']); // les objets d'ailleurs prendraient la place de ceux d'ici
+      const loin = ['rangs', 'est', 'haut'].includes(point); disposer(loin); passee = loin; w.hotspots.push({ id: 'mains', x: LUI, y: A + 10, r: 20, enabled: false, hint: true });
       w.hotspots.push({ id: 'flamme', x: 0, y: 0, r: 20, enabled: false }); vague = new Vague(w, eveil, x => { if (Math.abs(w.player.pos.x - x) < 300) son('belief_break', { x, y: A }, .5); });
       if (point === 'start' && !w.revenu) { const o = w.objects.find(q => Math.abs(q.pos.x - 606) < 1)!; o.visible = false; petit = new Petit(w, x => x < P.bande.x0 || x > P.bande.x1 || vague.files().some(f => x >= f.x0 && x < f.x1), (de, z) => { w.run(lacher(o, de, z)); }); } lui = w.puppet('porteur', { kind: 'porteur', x: LUI, screenId: 'mezza', anim: 'couche', eyes: .8, alpha: 0, coule: 'sol' }); w.audio.music('grenier', 3); w.player.facing = 'e';
       if (point === 'haut') { w.setPlatform('mezza', true, SOL_HAUT, HAUT); w.player.z = HAUT; w.unload(true); w.run(partirDeHaut()); } else if (point !== 'start' || w.revenu) { partir(); if (point === 'est') ronde!.seek(aller(DEMI.x)); }

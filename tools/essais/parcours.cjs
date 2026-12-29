@@ -4,6 +4,7 @@
  *   --reprise    à chaque point enregistré, la page est fermée en plein jeu puis rouverte par « Continuer » : on compare le lieu, le point et le sac
  *   --suite      une seule partie, d'un chapitre au suivant par les vrais passages ; après le dernier, le générique jusqu'à l'accueil
  *   --lieu=<id>  un seul lieu depuis son début, sac vide ou --sac=a,b : pour voir vite où le robot se trompe
+ *   --bavard     une ligne par reprise
  * Une ligne par chapitre et par voie : fini ou non, morts, erreurs de page, durée de jeu, où ça bloque, et si les choix voulus ont bien été faits.
  * Un blocage accuse d'abord le robot : le vérifier avec le joueur neuf avant d'accuser le jeu. Détail : $ESSAIS_DOSSIER (défaut /tmp/work/controles)/parcours/
  */
@@ -24,8 +25,8 @@ const ROMAIN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
     const q = { images: 0, morts: 0, lieux: [], trace: [], coupes: [], ecarts: [] }, deja = a('reprise') ? [] : null; let r;
     for (;;) {
       r = await p.evaluate(([v, d]) => window.__parcours.jouer(v, d), [voie, deja]); q.images += r.images; q.morts += r.morts; q.lieux.push(...r.lieux); q.trace.push(...r.trace); if (!r.coupe) break;
-      const { cle, ecrite, avant } = r.coupe; deja.push(cle); await p.reload(); await pret(p); const e = await p.evaluate(() => window.__parcours.menu('continuer')); if (e) { r.bloque = `reprise à ${cle} : ${e}`; break; }
-      await p.evaluate(() => window.__game.step(20)); const apres = await p.evaluate(() => window.__parcours.ou()), ici = apres.lieu === ecrite.level && apres.point === ecrite.checkpoint; q.coupes.push({ cle, avant, apres });
+      const { cle, ecrite, avant } = r.coupe, t0 = Date.now(); deja.push(cle); await p.reload(); await pret(p); const e = await p.evaluate(() => window.__parcours.menu('continuer')); if (e) { r.bloque = `reprise à ${cle} : ${e}`; break; }
+      await p.evaluate(() => window.__game.step(20)); const apres = await p.evaluate(() => window.__parcours.ou()), ici = apres.lieu === ecrite.level && apres.point === ecrite.checkpoint; q.coupes.push({ cle, avant, apres }); if (a('bavard')) console.log(`      ${cle} : quitté à ${Math.round(q.images / 60)} s de jeu, rouvert en ${((Date.now() - t0) / 1000).toFixed(1)} s`);
       const reste = [...apres.sac, ...apres.tout], perdu = [...avant.sac, ...avant.choses].filter(i => { const k = reste.indexOf(i); if (k >= 0) reste.splice(k, 1); return k < 0; }), sac = [...ecrite.bag].sort().join() !== apres.sac.join();
       if (!ici) q.ecarts.push(`${cle} rouvre ${apres.lieu}/${apres.point}`); if (sac) q.ecarts.push(`${cle} : sac écrit [${ecrite.bag}], rendu [${apres.sac}]`); if (perdu.length) q.ecarts.push(`${cle} : plus là [${perdu}]`); if (avant.grace !== apres.grace || avant.livre > apres.livre) q.ecarts.push(`${cle} : grâce ${avant.grace} → ${apres.grace}, livre ${avant.livre} → ${apres.livre}`);
     }

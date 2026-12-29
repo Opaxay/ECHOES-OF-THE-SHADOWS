@@ -53,7 +53,7 @@ async function avance(f: () => boolean, secondes: number, geste?: () => void) {
 const enJeu = () => jeu().phase === 'play' && jeu().ui.screen === null;
 /** Au titre : la cloche ouvre le menu, puis on choisit. `n` : un chapitre, de 0 à 6. Rend la main une fois en jeu, le passage joué. */
 async function menu(choix: 'nouvelle' | 'continuer' | number) {
-  const g = jeu(); g.manual = true; let cloches = 0; await avance(() => cloches >= 60, 40, () => { cloches++; g.tap('bell'); });
+  const g = jeu(); g.manual = true; let cloches = 0; await avance(() => cloches >= 18, 40, () => { cloches++; g.tap('bell'); });
   const bouge = (a: string, n = 1) => { for (let i = 0; i < n; i++) { g.tap(a); g.step(20); } };
   if (typeof choix === 'number') { bouge('down'); bouge('confirm'); g.step(60); bouge('up', STARTS.length - 1 - choix); } bouge('confirm');
   if (!await avance(() => g.phase !== 'title', 8)) return 'le menu ne répond pas'; return passage();

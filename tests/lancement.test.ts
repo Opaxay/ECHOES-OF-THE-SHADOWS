@@ -87,3 +87,10 @@ describe('le générique de fin', { timeout: 60_000 }, () => {
     const presse = duree(i => { for (const a of TOUT) j.input.inject(a, i % 40 > 30); }); await j.touche('Escape'); expect(Math.abs(presse - seul)).toBeLessThan(90);
   });
 });
+
+describe('un lieu ouvert sans passer par le menu', { timeout: 60_000 }, () => {
+  // il restait « titre » pour toujours : le registre n'avançait plus, et la scène qui l'attend tenait le héros figé
+  it('ferme l\'accueil, et ce qui s\'écrit dans le livre avance', () => {
+    const j = lancer({ permis: true }); j.ouvrir(); j.ui.settle(); expect(j.ui.screen).toBeNull(); const attend = j.ui.openRegistre().joue('ouvre').next().value as () => boolean; let n = 0; while (!attend() && n++ < 60 * 40) { j.input.update(); j.ui.update(DT); } expect(attend()).toBe(true);
+  });
+});

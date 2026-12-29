@@ -522,10 +522,10 @@ export class GameWorld implements World {
   sketch(id: string) { if (this.journal.includes(id)) return; this.journal.push(id); this.sfx('journal_sketch', undefined, { gain: .6 }); }
   /**
    * Plus rien de ce qu'il porte ne servira : le sac se vide, et ce qui reste dans le lieu n'est plus que du décor.
-   * La suite se souvient de ce qu'il avait gardé jusque-là (`kept`). `quiet` : sans rien montrer, pour une partie qu'on reprend.
+   * La suite se souvient de ce qu'il avait gardé jusque-là (`kept`). `quiet` : sans rien montrer, pour une partie qu'on reprend ; `sauf` : ce que le lieu attend, qui reste dans le sac.
    */
-  unload(quiet = false) {
-    const p = this.player, gone = p.bag.flatMap((id, pocket): Shed[] => id ? [{ pocket, id, ...this.hand.pose[pocket]! }] : []), held = this.hand.carried();
+  unload(quiet = false, sauf: readonly ItemId[] = []) {
+    const p = this.player, gone = p.bag.flatMap((id, pocket): Shed[] => id && !sauf.includes(id) ? [{ pocket, id, ...this.hand.pose[pocket]! }] : []), held = this.hand.carried();
     for (const m of this.meta.values()) m.pickable = false; this.hand.reset(); if (!gone.length) return;
     for (const g of gone) { this.flags['garde_' + g.id] = 1; p.bag[g.pocket] = null; }
     if (quiet) return; this.deps.onShed?.(gone); this.sfx('bag_open', p.pos, { gain: .8 }); this.sfx('cape', p.pos, { gain: .5, rate: .8, delay: .7 }); if (held) this.burst('ash', held.pos, 10);
