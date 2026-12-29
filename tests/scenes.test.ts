@@ -7,7 +7,7 @@ import { RAMPE } from '../src/art/models/theatre';
 import { icon } from '../src/ui/hud';
 import { topAt } from '../src/world/items';
 import { castMask, matchShape } from '../src/world/shadowmask';
-import { Approche, EPAULES, flammeDans, flight, jugerFenetre, matchScene, ombreDuChassis, ombreDuPetit, onScreen, surSesEpaules, type SceneId } from '../src/world/shadowscene';
+import { EPAULES, flammeDans, flight, jugerFenetre, matchScene, ombreDuChassis, ombreDuPetit, onScreen, surSesEpaules, type SceneId } from '../src/world/shadowscene';
 
 // Tout se joue devant un mur en y = 0. Objets : [modèle, x, y, z, cran, retournement] ; lampes : [x, y, z, portée].
 type O = [model: ItemId | PropId, x: number, y: number, z?: number, yaw?: number, flip?: Flip]; type L = [x: number, y: number, z: number, r?: number];
@@ -89,21 +89,6 @@ describe('le petit sur les épaules de l\'homme', () => {
   });
   it('l\'homme le sent venir : la même pente, sans à-coup', () => { let avant = 0; for (let lx = 0; lx <= 84; lx += 2) { const p = essai(32, 46, [lx, 120, 18])!; expect(p.pres).toBeGreaterThanOrEqual(avant); expect(p.pres - avant).toBeLessThan(lx ? .06 : 1); avant = p.pres; } expect(avant).toBe(1); });
   it('l\'ombre calculée est bien celle qu\'on voit', () => { for (const l of [[0, 120, 10], [40, 110, 18], [-50, 130, 10]] as L[]) { const p = ombreDuPetit(place([['mannequin', 8, 40]])[0]!, lamp(l), 0)!, m = sees('marionnette', l, [['mannequin', 8, 40]])!; expect(Math.abs(p.x - m.x + 150)).toBeLessThan(5); expect(Math.abs(p.z - m.z)).toBeLessThan(6); expect(Math.abs(p.h - m.heightPx)).toBeLessThan(7); } expect(EPAULES.z).toBe(44); });
-});
-
-describe('l\'ombre qui avance', () => {
-  /** x, distance à l'écran au temps t ; 8 lectures par seconde, lanterne portée */
-  const walk = (at: (t: number) => [number, number], T = 9) => { const a = new Approche(); let lost = 0, best = 0; for (let t = 0; t <= T; t += 1 / 8) { const [x, y] = at(t), m = sees('marionnette', [x, y, 18], [['mannequin', 0, 36]]); best = Math.max(best, a.update(m && { x: m.x, z: m.z, h: m.heightPx }, 1 / 8)); if (a.perdu) lost++; } return { lost, best }; };
-  const vers = (a: number, b: number, k: number) => a + (b - a) * Math.min(1, Math.max(0, k));
-  it('on y croit si elle revient sans saut, lentement ou par à-coups', () => {
-    expect(walk(t => [vers(80, 0, t / 6), vers(125, 90, t / 6)])).toEqual({ lost: 0, best: 1 });
-    expect(walk(t => { const k = (Math.floor(t / 1.5) + Math.min(1, t % 1.5)) / 5; return [vers(80, 0, k), vers(125, 90, k)]; })).toEqual({ lost: 0, best: 1 });
-  }, 20000);
-  it('on la perd si elle recule, disparaît ou saute', () => {
-    expect(walk(t => [0, vers(90, 140, t / 4)], 6).lost).toBeGreaterThan(0); expect(walk(t => [0, t < 2 ? 130 : 70], 4).lost).toBeGreaterThan(0);
-    const a = new Approche(); a.update({ x: 0, z: 0, h: 40 }, .1); let lost = false; for (let i = 0; i < 8; i++) { a.update(null, .1); lost ||= a.perdu; } expect(lost).toBe(true);
-  }, 20000);
-  it('immobile, elle ne revient pas', () => { expect(walk(() => [0, 110], 6).best).toBeLessThan(.05); }, 20000);
 });
 
 describe('le cerf-volant et la lampe qui passe', () => {

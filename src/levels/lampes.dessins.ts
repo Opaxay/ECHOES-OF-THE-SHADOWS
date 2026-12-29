@@ -37,6 +37,37 @@ export const ETEIGNOIR: Frame = (() => {
   return { surface: s, ax: 4, ay: h - 1 };
 })();
 
+/** Le même, penché de `deg` vers la droite, sa gueule noire tournée vers nous. À plat, il repose sur son flanc : plus rien d'une cloche debout, ni d'un signe gravé. Ancre : le milieu de sa gueule. */
+function penche(deg: number): Frame {
+  const w = 27, h = 27, C = 13, s = vide(w, h), a = deg * Math.PI / 180, sx = Math.sin(a), sz = Math.cos(a), L = 9.4, NOIR: RGB = [20, 18, 32];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const dx = x - C, dz = C - y, k = dx * sx + dz * sz, c = dx * sz - dz * sx, r = 4.2 - Math.max(0, k) * .39, i = (y * w + x) * 4, e = 1.7 * Math.sqrt(Math.max(0, 1 - (c / 4.2) ** 2)); let q: RGB | null = null;
+    if (Math.abs(c) <= 4.2 && k >= -e && k <= e) q = Math.abs(c) > 3.3 || k < -e + .75 ? ETAIN[3]! : NOIR; else if (k > 0 && k <= L && Math.abs(c) <= Math.max(.6, r)) { const u = (c * sz + k * .2 * sx) / r; q = deg < 90 ? ETAIN[u < .1 ? 2 : 1]! : k > L - 1.4 ? ETAIN[3]! : ETAIN[c < -r * .35 ? 3 : u < .25 ? 2 : u < .7 ? 1 : 0]!; }
+    // l'anse, du côté du ciel ; glissé contre la nôtre, elle est derrière
+    else if (deg > 90 && k > 2.6 && k < 7.4 && c < 0 && Math.abs(Math.hypot((k - 5) / 2.2, (c + r + .6) / 2.2) - 1) < .3) q = ETAIN[2]!;
+    if (q) { s.albedo.data.set([...q, 255], i); s.geo.data.set([128 + (q === NOIR ? 0 : dx * 6), 170, Math.max(0, dz), 255], i); s.mat.data.set([q === NOIR ? 0 : 16, q === NOIR ? 0 : 150, 0, 255], i); }
+  }
+  // un trait sombre autour, comme tout ce qui est posé là
+  const plein = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && s.albedo.data[(y * w + x) * 4 + 3] === 255; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!plein(x, y) && (plein(x - 1, y) || plein(x + 1, y) || plein(x, y - 1) || plein(x, y + 1))) s.albedo.data.set([30, 24, 40, 254], (y * w + x) * 4);
+  return { surface: s, ax: C, ay: C };
+}
+/** Glissé contre l'épaule de la nôtre, que son anneau a gardée de finir étouffée. Puis par terre. */
+export const GLISSE = penche(58), COUCHE = penche(112);
+/** La nôtre, éteinte, parmi mille cloches : le même dessin que dans sa main, son bronze à peine éclairé par ce qui lui reste, pour que l'anneau et les montants se voient dans la nuit. */
+export function tiede(f: Frame): Frame {
+  if (!f.surface) return f; // la simulation sans images s'en passe
+  const { albedo: a, geo, mat } = f.surface, m = { ...mat, data: new Uint8ClampedArray(mat.data) }, d = { ...a, data: new Uint8ClampedArray(a.data) };
+  for (let i = 0; i < d.data.length; i += 4) { if (!d.data[i + 3]) continue; const [r, , b] = [d.data[i]!, d.data[i + 1]!, d.data[i + 2]!]; if (r > b + 16) { for (let k = 0; k < 3; k++) d.data[i + k] = Math.min(255, d.data[i + k]! * 1.35); m.data[i] = 54; } }
+  return { ...f, surface: { albedo: d, geo, mat: m } };
+}
+/** Sa mèche : un point de braise dans le verre, et un fil de fumée qui passe par l'anneau. Il monte, il ondule, il se défait. Ancre : le pied de la lanterne. */
+export const MECHE: readonly Frame[] = Array.from({ length: 16 }, (_, n) => {
+  const w = 13, h = 38, s = vide(w, h), t = n / 16 * Math.PI * 2, met = (x: number, z: number, c: RGB, l: number) => { if (x < 0 || x >= w || z < 0 || z >= h) return; const i = ((h - 1 - z) * w + x) * 4; s.albedo.data.set([...c, 255], i); s.geo.data.set([128, 128, z, 255], i); s.mat.data.set([l, 0, 0, 255], i); };
+  met(6, 3, [255, 138 + 40 * Math.sin(t), 52], 235); met(6, 4, [150, 60, 40], 120);
+  for (let z = 11; z < h; z++) { const k = (z - 11) / (h - 11), x = 6 + Math.sin(z * .42 - t) * (.3 + 2.6 * k) + Math.sin(z * .19 - t) * 1.2 * k; if (k > .45 && Math.sin(z * 1.9 - 2 * t) > 1.5 - 1.9 * k) continue; const g = 1 - .75 * k, c: RGB = [120 * g + 34, 114 * g + 34, 138 * g + 44]; met(Math.round(x), z, c, 74 * g); if (k > .3) met(Math.round(x) + (Math.cos(z * .42 - t) > 0 ? 1 : -1), z, c, 40 * g); }
+  return { surface: s, ax: 6, ay: h - 1 };
+});
+
 /** Le dos d'une main droite, du bout des doigts au poignet : ouverte, puis refermée. n ongle, h clair, m chair, s ombre, d pli. */
 const MAINS = [
   ['......nm.....', '...n..hm..n..', '...hm.hm..hs.', '...hm.md.hm..', '....hmhm.hs.n', '....mdhm.md.m', 'n...hmmm.msms', 'hm..hmmmmm.ms', '.hm.hmmmmmms.', '.mdhmmsmsmms.', '..mmhmdmdms..', '...mhmdmdss..', '....hmmmss...', '....hmmss....'],
@@ -89,8 +120,10 @@ export const reflets: Frame[] = Array.from({ length: 8 }, (_, n) => {
 });
 export const reflet = (x: number, y: number): DrawSprite => ({ frame: reflets[0]!, x, y, alpha: 0 });
 
-/** Un lambeau d'étoffe violette pris au barreau tordu, à hauteur d'enfant : la robe de celui qui passait là. Ancre : là où elle est accrochée. */
-export const LAMBEAU: Frame = (() => {
-  const D = ['...bb.....', '..bccb....', '.bcccbb...', 'bccdcccb..', '.bcdccdcb.', '..bccdccb.', '..abccdcb.', '...abccdcb', '...abcccb.', '....abccb.', '....abcab.', '.....ab.b.', '.....a..b.', '........a.'], C: Record<string, RGB> = { a: [70, 40, 104], b: [122, 72, 168], c: [172, 108, 214], d: [214, 158, 240] }, w = 10, h = D.length, s = vide(w, h);
-  D.forEach((l, y) => { for (let x = 0; x < w; x++) { const c = C[l[x]!]; if (!c) continue; const i = (y * w + x) * 4; s.albedo.data.set([...c, 255], i); s.geo.data.set([128 + (x - 5) * 8, 180, h - 1 - y, 255], i); s.mat.data.set([46, 0, 0, 255], i); } }); return { surface: s, ax: 1, ay: h - 1 };
-})();
+/** Un lambeau d'étoffe violette pris au barreau tordu, à hauteur d'enfant : la robe de celui qui passait là. Ancre : là où elle est accrochée. `leve` 0..1 : une main en soulève le bout. */
+const lambeau = (leve: number): Frame => {
+  const D = ['...bb.....', '..bccb....', '.bcccbb...', 'bccdcccb..', '.bcdccdcb.', '..bccdccb.', '..abccdcb.', '...abccdcb', '...abcccb.', '....abccb.', '....abcab.', '.....ab.b.', '.....a..b.', '........a.'], C: Record<string, RGB> = { a: [70, 40, 104], b: [122, 72, 168], c: [172, 108, 214], d: [214, 158, 240] }, w = 10, h = D.length, s = vide(w + 3, h);
+  D.forEach((l, y) => { for (let x = 0; x < w; x++) { const c = C[l[x]!]; if (!c) continue; const u = (x + y) / (w + h), Y = Math.round(y - leve * 9 * u), X = Math.round(x + leve * 3 * u); if (X >= w + 3 || Y < 0) continue; const i = (Y * (w + 3) + X) * 4; s.albedo.data.set([...c, 255], i); s.geo.data.set([128 + (x - 5) * 8, 180, h - 1 - Y, 255], i); s.mat.data.set([46, 0, 0, 255], i); } }); return { surface: s, ax: 1, ay: h - 1 };
+};
+/** pendu, puis de plus en plus haut dans sa main */
+export const LAMBEAUX: readonly Frame[] = [0, .25, .5, .75, 1].map(lambeau);

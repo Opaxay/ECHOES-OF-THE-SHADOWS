@@ -165,12 +165,26 @@ export function ombreDebout(k: number, sous = 0, flotte = 0, lisiere = 0): Frame
   const K = Math.round(k * 20) / 20, g = Math.ceil(11 * K), w = g + Math.ceil(23 * K), h = Math.max(1, Math.ceil(35 * K) - sous), E = new Encre(w, h, g, K, sous); nous(E, flotte / FLOTTE);
   const f = { surface: encrer(E, lisiere / 3, (x, y) => { const u = (x - g) / K, v = (h - 1 - y + sous) / K; return verre(u, v) ? v < 8 && Math.abs(u - 13.6) < .9 ? 2 : 1 : 0; }), ax: g, ay: h - 1 }; corps.set(id, f); pesent += w * h; return f;
 }
-const pans: Frame[] = [];
-/** Notre écharpe seule, pour notre ombre quand elle est à la taille de ceux de la petite maison : le noeud est à l'origine, elle part à droite. */
-export function echarpe(k: number, flotte: number): Frame {
-  const n = Math.round(k * 20), K = n / 20, t = flotte / FLOTTE, bas = Math.ceil(7 * K);
-  return pans[n * FLOTTE + flotte] ??= (() => { const E = new Encre(Math.ceil(21 * K), bas * 2, 1, K, -bas); E.zone(-1, 20, -7, 7, (u, v) => pan(u + .2, v, t) || bout(u + .2, v + 1, t)); return { surface: encrer(E, 1), ax: 1, ay: bas - 1 }; })();
+const pans: Record<string, Frame> = {}, CHUTE = 6;
+/** Notre écharpe seule, pour notre ombre quand elle est à la taille de ceux de la petite maison : le noeud est à l'origine, elle part à droite. `chute` 0 le vent la tient .. 1 plus de vent : elle pend dans son dos. */
+export function echarpe(k: number, flotte: number, chute = 0): Frame {
+  const n = Math.round(k * 20), K = n / 20, c = Math.round(chute * CHUTE), t = (c === CHUTE ? 1 : flotte) / FLOTTE, haut = Math.ceil(7 * K), bas = Math.ceil((c ? 21 : 7) * K), g = c ? Math.ceil(4 * K) : 1, a = c / CHUTE * 1.2, ca = Math.cos(a), sa = Math.sin(a);
+  return pans[`${n},${c},${flotte}`] ??= (() => { const E = new Encre(g + Math.ceil(20 * K), haut + bas, g, K, -bas); E.zone(-4, 20, -21, 7, (x, y) => { const u = x * ca - y * sa, v = x * sa + y * ca; return pan(u + .2, v, t) || bout(u + .2, v + 1, t); }); return { surface: encrer(E, 1 - .45 * c / CHUTE), ax: g, ay: haut - 1 }; })();
 }
+
+// ───── chez eux ─────
+const huis: Record<string, Frame> = {};
+/** La porte de la petite maison, vue par la tranche quand elle est close ; `k` 0..1 : elle s'ouvre vers le dedans, à gauche de ses gonds. Des planches, une jointure sur trois laisse passer le jour, et un trou de serrure. `h` : sa hauteur, `l` : sa largeur, px. */
+export function battant(k: number, l: number, h: number, e: number): Frame {
+  const n = Math.round(k * 14), w = Math.max(e, Math.round(e + (l - e) * Math.sin(n / 14 * Math.PI / 2))); return huis[`${n},${l},${h},${e}`] ??= (() => {
+    const s = vide(w, h); for (let x = 0; x < w; x++) { const loin = w - 1 - x, fuite = Math.round(loin / Math.max(1, l) * 5); for (let y = 0; y < h; y++) { const z = h - 1 - y; if (y < fuite) continue; const u = loin / w * 3; if (w > e * 2 && loin >= e && (Math.abs(u - Math.round(u)) * w / 3 < .5 && z > 3 && z < h - 8 && z % 17 > 2)) continue; if (w > l * .5 && x > 2 && x < 5 && z > h * .42 && z < h * .42 + 4) continue; met(s, x, y, PENOMBRE, 0, z); } } return { surface: s, ax: w - 1, ay: h - 1 };
+  })();
+}
+/** Notre lanterne, posée sur leur table : la même que dans sa main, et son verre éclaire. Origine : sous son pied. */
+export const LANTERNE: Frame = (() => {
+  const L = ['...##...', '..#..#..', '..#..#..', '...##...', '..####..', '.######.', '#fFFFFf#', '#FJJJJF#', '#FJJJJF#', '#FJJJJF#', '#fFJJFf#', '#fFFFFf#', '.######.', '########'], C: Record<string, [RGB, number]> = { '#': [NUIT, 0], f: [[226, 132, 60], .8], F: [[255, 196, 104], .9], J: [[255, 244, 196], 1] }, s = vide(8, L.length);
+  L.forEach((r, y) => { for (let x = 0; x < 8; x++) { const c = C[r[x]!]; if (c) met(s, x, y, c[0], 0, L.length - 1 - y, c[1]); } }); return { surface: s, ax: 4, ay: L.length - 1 };
+})();
 
 // ───── la porte ─────
 const P = G.porte, portes: Frame[] = [];

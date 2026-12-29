@@ -1,10 +1,10 @@
 /**
  * LE CONTE. Ce que la salle a cru RESTE sur la toile : l'ombre quitte l'objet qui la faisait, et finit de se dessiner toute seule.
- * Ici : lire le petit qui approche, garder la fenêtre, d'abord froide, puis la réchauffer. L'homme et le petit : salle.homme.ts. Aucune logique de progression.
+ * Ici : garder la fenêtre, d'abord froide, puis la réchauffer. L'homme et le petit : salle.homme.ts. Aucune logique de progression.
  */
 import type { DrawSprite, Frame, Light, PlacedObject, ItemId, Rect, RGB, ShadowMask } from '../core/types';
-import { castMask, rateShape } from '../world/shadowmask';
-import { Approche, type Ouverture } from '../world/shadowscene';
+import { castMask } from '../world/shadowmask';
+import type { Ouverture } from '../world/shadowscene';
 import type { Script, World } from './api';
 import { SALLE_GEO as G } from './salle.room';
 import { pendant } from './seuil.echos';
@@ -74,17 +74,8 @@ function fondre(de: Frame, dx: number, vers: Frame, k: number): Frame {
 export interface Fenetre extends Ombre { flamme: DrawSprite; lampe: Light; /** les volets sont ouverts */ finie: boolean }
 export class Conte {
   fenetre: Fenetre | null = null; /** 0..1, ce qu'on voit de la fenêtre et de sa lueur */ feu = 1; /** 0 : éteinte, froide .. 1 : elle brûle */ chaud = 0; /** 0..1, la marque pâle */ marque = 0; private trace: DrawSprite;
-  readonly marche = new Approche(); private lu = { t: 0, m: null as { x: number; z: number; h: number } | null }; private t = 0; /** 0..1, la flamme de la fenêtre prend en montant */ private prise = 0;
+  private t = 0; /** 0..1, la flamme de la fenêtre prend en montant */ private prise = 0;
   constructor(private w: World) { this.trace = { frame: MARQUE, x: G.marque.x, y: N + .2, z: G.marque.z - 4, alpha: 0 }; w.extraSprites.push(this.trace); }
-
-  // ───── lire ─────
-  /** L'ombre du pantin que fait la flamme qu'on PORTE. Lue dix fois par seconde. */
-  portee(dt: number): { x: number; z: number; h: number } | null | undefined {
-    const w = this.w; this.lu.t -= dt; if (this.lu.t > 0) return undefined; this.lu.t = .1; const l = w.allLights().find(q => q.id === this.main); if (!l || w.player.veiled) return (this.lu.m = null);
-    const k = rateShape(w.mask({ light: l, target: { kind: 'wall', y: N, rect: CADRE }, cell: 2 }), 'marionnette', 2); return (this.lu.m = k && k.score >= .72 * w.threshold(1, 'confiance') ? { x: CADRE.x + k.x, z: k.z, h: k.heightPx } : null);
-  }
-  /** la lumière qu'il porte */
-  private get main() { const w = this.w; return w.lantern.carried ? 'lanterne' : w.lamps.filter(l => l.carried).map(l => 'lampe:' + l.id)[0]; }
 
   // ───── garder ─────
   private garde(light: Pick<Light, 'pos'>, objets: readonly PlacedObject[], x: number, demi: number, h: number): Ombre {

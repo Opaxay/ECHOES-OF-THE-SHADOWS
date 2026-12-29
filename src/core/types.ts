@@ -108,11 +108,11 @@ export interface Light {
 }
 /** Occulteurs analytiques du décor (piliers, blocs), en plus des voxels. Bas (z1 <= 24), ils servent aussi de table : on peut poser un objet dessus, sauf `noSupport`. */
 export type Occluder =
-  | { kind: 'box'; x0: number; y0: number; x1: number; y1: number; z0: number; z1: number; noSupport?: boolean }
+  | { kind: 'box'; x0: number; y0: number; x1: number; y1: number; z0: number; z1: number; noSupport?: boolean; /** une table où l'on compose : montrer son flanc, ou l'air juste au-dessus d'elle, c'est y poser */ aimant?: boolean }
   | { kind: 'cyl'; x: number; y: number; r: number; z0: number; z1: number; noSupport?: boolean };
 
 /** Plan de projection : mur ou drap tendu. Les habitants-ombres y vivent, les ombres composées s'y lisent. */
-export interface Screen { id: string; y: number; x0: number; x1: number; z0: number; z1: number; cloth?: boolean; /** le soleil le frappe par derrière : les ombres du soleil s'y lisent (findShape avec `sun`) */ sunny?: boolean }
+export interface Screen { id: string; y: number; x0: number; x1: number; z0: number; z1: number; cloth?: boolean; /** montré de face, une main pleine, il ne laisse rien passer derrière lui : la chose se pose à son pied, de notre côté */ devant?: boolean; /** le soleil le frappe par derrière : les ombres du soleil s'y lisent (findShape avec `sun`) */ sunny?: boolean }
 
 export interface Ambience {
   ambient: RGB; ambientGround: RGB;
@@ -294,7 +294,7 @@ export interface Scene {
   particles: Particle[];
   /** silhouette attendue qui « prend vie » : contour lumineux sur un écran ou au sol, 0..1 */
   /** `trouble` : 0 = calme, 1 = le contour se brise et tremble (presque juste). `pale` : une lumière gêne ; u 0..1 : sa place sur la largeur du rectangle, k 0..1 : combien le bord y pâlit. `vide` : au contraire, l'ombre du soleil s'est décrochée de ce tissu, qui la perd d'autant */
-  belief: { amount: number; rect: Rect; onFloor: boolean; trouble?: number; pale?: { u: number; k: number }; vide?: boolean; /** 0..1 : l'encre la remplit, et à 1 elle a durci */ prise?: number; /** 0..1 : son bord, à l'instant où elle a durci */ eclat?: number }[];
+  belief: { amount: number; rect: Rect; onFloor: boolean; trouble?: number; pale?: { u: number; k: number }; vide?: boolean; /** 0..1 : l'encre la remplit, et à 1 elle a durci */ prise?: number; /** 0..1 : son bord, à l'instant où elle a durci */ eclat?: number; /** `amount` est ce dont elle est pleine : elle se remplit, franche, des pieds à la tête */ jauge?: boolean }[];
   /** absent : on ne porte pas la cloche */
   sonar?: Sonar;
   /** l'ombre du héros : voir docs/SPOILERS.md. strength : ~0..0.2 naissante, .5 à .9 elle devient franche, noire jusqu'au bout, ses cornes ou ses ailes grandes ouvertes ; nature -1 (cornes) .. +1 (ailes). `crew` : ceux qui voyagent dedans, au soleil ; un par entrée, sa taille (1 = adulte), 8 au maximum */

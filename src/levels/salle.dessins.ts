@@ -128,6 +128,8 @@ export const ROND: readonly Frame[] = [.25, .5, .75, 1].map(n => {
   const W = 35, H = 17, s = vide(W, H); for (let a = 0; a < 150 * n; a++) { const g = -Math.PI / 2 + a / 150 * Math.PI * 2, tremble = .5 * Math.sin(a * .9) + .3 * Math.sin(a * 2.3); for (const e of [0, 1]) { if (e && a % 5 < 2) continue; const x = Math.round(17 + Math.cos(g) * (15.5 - e + tremble * .5)), y = Math.round(8 + Math.sin(g) * (7 - e * .8 + tremble * .3)); met(s, x, y, a % 7 === 0 ? [214, 190, 150] : [255, 238, 200], 0, .9, 1, .36); } }
   return { surface: s, ax: 17, ay: 8 };
 });
+/** « Là » : la petite croix de craie, trait pour trait celle du plancher (tools/rooms/salle.scene.ts), quand elle s'éclaire. */
+export const CROIX: Frame = (() => { const s = vide(23, 15); for (let q = -9; q <= 9; q += .5) for (const e of [0, 1]) for (const c of [-1, 1]) met(s, Math.round(11 + q + e), Math.round(7 + c * q * .62), e ? [255, 226, 168] : [255, 246, 220], 0, .9, 1, .9); return { surface: s, ax: 11, ay: 7 }; })();
 /** Ce que `a` a de plus que `b`, les deux vues du même endroit : une image ancrée au milieu de son bas ; `haut`, `dx` : où ce bas était, depuis leur point d'appui. */
 export function seulement(a: Frame, b: Frame): { f: Frame; haut: number; dx: number } {
   const A = a.surface.albedo, B = b.surface.albedo, l: [number, number][] = []; for (let y = 0; y < A.h; y++) for (let x = 0; x < A.w; x++) { const i = (y * A.w + x) * 4; if (!A.data[i + 3]) continue; const X = x - a.ax + b.ax, Y = y - a.ay + b.ay, j = (Y * B.w + X) * 4, la = X >= 0 && Y >= 0 && X < B.w && Y < B.h && B.data[j + 3]; if (!la || Math.abs(A.data[i]! - B.data[j]!) + Math.abs(A.data[i + 1]! - B.data[j + 1]!) + Math.abs(A.data[i + 2]! - B.data[j + 2]!) > 24) l.push([x, y]); }

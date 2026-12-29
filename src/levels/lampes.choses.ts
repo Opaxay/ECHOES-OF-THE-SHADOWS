@@ -14,12 +14,18 @@ const K = { va: 90, loge: 460 };
 export interface Main extends Base {
   /** la main passe devant la flamme, 0..1 */ devant(k: number): void; /** il se cache un peu plus */ gemir(): void; /** celui dont la main passe là se retire */ frole(x: number): void;
   /** une lampe du mur répond ; faux si c'est la nôtre, qui ne sait pas */ repond(x: number): void;
+  /** le bout d'étoffe pris au barreau se soulève, 0..1 */ etoffe(k: number): void; /** l'éteignoir qu'il a laissé par terre, s'il y est */ terre(): { x: number; y: number } | null;
 }
 export class Choses extends Toucher {
   constructor(w: World, protected override a: Main) {
     super(w, a);
     const T = G.trappe, R = G.ratelier, C = G.chaise, J = G.jarres, L = G.lampe, moi = this;
+    const Q = { x: G.grille.manque - 9, y: N + 4 }, tissu = zone(Q.x - 9, Q.x + 13, N - 36, N - 10);
     this.liste = [
+      // l'étoffe au barreau tordu, des deux côtés de la grille : il la prend entre deux doigts, il la soulève, il la laisse retomber
+      ...[N + 15, N - 11].map((y): Chose => ({ zone: tissu, pied: () => ({ x: Q.x + 6, y }), geste: () => moi.etoffe(Q, y > N ? 'n' : 's') })),
+      // l'éteignoir de la nôtre, par terre : de l'étain creux, rien de plus
+      { get zone() { const q = a.terre(); return q ? zone(q.x - 8, q.x + 14, q.y - 12, q.y + 5) : zone(-9, -9, -9, -9); }, si: () => !!a.terre(), pied: () => { const q = a.terre()!; return { x: q.x - 2, y: q.y + 7 }; }, geste: () => moi.baisse(a.terre()!, [['item_put', .3, 1.9], ['spoon', .16, 1.5]]) },
       // la flamme, avant ce qui est derrière elle
       { zone: zone(L.x - 9, L.x + 9, L.y - 32, L.y + 4), pied: () => ({ x: L.x + 14, y: L.y + 5 }), geste: () => moi.flamme() },
       { zone: zone(C.x - 12, C.x + 13, C.y - 32, C.y + 5), pied: () => ({ x: C.x + 15, y: C.y + 5 }), geste: () => moi.secoue(['chaise', 'chale'], C, [['step_wood', .55, 1.3]]) },
@@ -44,6 +50,11 @@ export class Choses extends Toucher {
     if (lan) { yield .5; } else { p.anim = 'saisit'; p.animSpeed = 1.7; yield 14 / 15 / 1.7; for (let i = 0; i < 2; i++) { p.animSpeed = -1.4; yield .16; p.animSpeed = 1.7; a.son('cape', p.pos, .35, 1.3); yield .14; } }
     if (tinte) for (const i of [0, 1, 2]) { a.son('spoon', { x: x + i * 8, y: M }, .18, 1.3 + i * .2); yield .09; } else a.son('grip', { x, y: M }, .25, 1.2);
     p.animSpeed = lan ? 1 : -1.8; yield .3; p.animSpeed = 1; p.anim = lan ? 'refuse_l' : 'refuse'; yield .6; p.anim = null;
+  }
+  /** Il la soulève, il la regarde, et la laisse retomber : elle se balance encore un peu. */
+  private *etoffe(at: Vec2, face: 'n' | 's'): Script {
+    const p = this.w.player, a = this.a; let lache = false; p.facing = face; p.anim = p.hasLantern ? 'push_rotate_l' : 'push_rotate'; yield .2; a.son('cape', at, .3, 1.7);
+    try { yield* pendant(.35, k => { a.etoffe(k * (2 - k)); }); yield .75; a.son('cape', at, .2, 1.9); lache = true; this.w.run(pendant(.9, k => { a.etoffe((1 - k) * Math.abs(Math.cos(k * 8))); })); yield .3; } finally { p.anim = null; if (!lache) a.etoffe(0); }
   }
   /** L'ombre d'une échelle, quand personne n'y croit : la main passe au travers. */
   *traverse(): Script { const p = this.w.player; this.a.tenir(); try { p.facing = 'n'; p.anim = p.hasLantern ? 'push_rotate_l' : 'push_rotate'; yield .25; this.a.son('step_shadow', p.pos, .5, .8); this.a.gemir(); yield .35; p.anim = p.hasLantern ? 'refuse_l' : 'refuse'; yield .6; p.anim = null; } finally { this.a.rendre(); } }

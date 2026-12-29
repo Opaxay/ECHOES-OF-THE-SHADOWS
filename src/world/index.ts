@@ -181,7 +181,7 @@ export class GameWorld implements World {
     const dt = DT * this.timeScale(); this.time += dt; if (!this.snuffing.freeze || this.post.snuff > 0 || this.snuffing.veille) this.clock += DT;
     if (dt > 0) {
       this.left = this.inEcho && (this.input.pressed('cancel') || this.bute > INSISTE); if (this.left) this.leaveEcho(); if (!this.inEcho) this.bute = 0;
-      this.bellCool = Math.max(0, this.bellCool - dt); if (!this.player.frozen && !this.hero.busy && this.input.pressed('bell')) this.ring();
+      this.bellCool = Math.max(0, this.bellCool - dt); if (!this.inEcho) this.depuisEcho += dt; if (!this.player.frozen && !this.hero.busy && this.input.pressed('bell')) this.ring();
       this.hero.update(dt); if (this.endless || this.laps) this.wrap(); this.lightsCache = null; this.lamp.update(dt); this.lightsCache = null; this.casque.update(dt); this.sons.update(dt);
       this.hand.update(dt); this.castersCache = null; this.syncFires(dt); if (this.rondes.length) { for (const q of [...this.rondes]) q.update(dt); this.rondes = this.rondes.filter(q => !q.dead || q.power > 0); }
       for (const q of [...this.attelages]) q.update(dt); for (const q of [...this.marcheurs]) q.update(dt); this.attelages = this.attelages.filter(q => !q.dead); this.marcheurs = this.marcheurs.filter(q => !q.dead); this.appels.update();
@@ -270,7 +270,7 @@ export class GameWorld implements World {
   platformNear(x: number, z: number) { for (const f of this.platforms.values()) if (Math.abs(f.z - z) < 9 && x >= f.rect.x && x <= f.rect.x + f.rect.w) return f; return null; }
   /** corps ronds contre lesquels le héros bute ; ce qui est mou ou minuscule s'enjambe */
   bodies() {
-    const out = this.objects.map(o => ({ x: o.pos.x, y: o.pos.y, r: o.pos.z < 16 && !STEP.has(o.model) ? bodyRadius(this.models, o) : 0 })).filter(c => c.r > 0);
+    const out = this.objects.map(o => ({ x: o.pos.x, y: o.pos.y, r: o.pos.z < 16 && !STEP.has(o.model) && !this.level.frole?.(o) ? bodyRadius(this.models, o) : 0 })).filter(c => c.r > 0);
     if (!this.lantern.carried && this.lantern.pos.z < 4) out.push({ x: this.lantern.pos.x, y: this.lantern.pos.y, r: 1.5 });
     for (const v of this.watchers) if (still(v) && v.corps !== 0) out.push({ x: v.pos.x, y: v.pos.y, r: v.corps ?? 9 }); return out;
   }
@@ -443,10 +443,13 @@ export class GameWorld implements World {
       this.hushes.lift(); this.sfx('bell', at); this.sons.ring({ ...p.pos, z: p.z + OREILLE }); for (const q of this.rondes) if (q.def.bell !== false) q.restart(); for (const q of this.attelages) if (q.def.bell !== false) q.hear(at); this.call('bell', at); this.input.rumble(0, .35, 160);
       for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; this.burst('spark', { x: at.x + Math.cos(a) * 7, y: at.y + Math.sin(a) * 4, z: p.z + 20 }, 1); }
     });
-    const e = this.level.echoes.filter(s => dist(s.at, at) <= s.r && !(s.once && this.flags['echo_' + s.id])).sort((a, b) => dist(a.at, at) - dist(b.at, at))[0];
+    const e = this.level.echoes.filter(s => dist(s.at, at) <= s.r && !(s.once && this.flags['echo_' + s.id]) && this.revient(s, at)).sort((a, b) => dist(a.at, at) - dist(b.at, at))[0];
     const w = this; if (e) this.system.run((function* (): Script { yield .45; if (!w.inSnuff) w.playEcho(e); })());
     this.level.onBell?.(this, at);
   }
+  /** depuis la fin du dernier souvenir, s : on en revient, et rien ne nous prend pendant ce temps-là */ depuisEcho = 99;
+  /** Déjà vu : il faut sonner tout contre sa gravure, et l'avoir voulu. Au bord de l'eau, la cloche qui appelle le géant n'y ramenait que trop. */
+  private revient(s: EchoScene, at: Vec2) { return !s.revoir || !this.flags['echo_' + s.id] || (dist(s.gravure ?? s.at, at) <= s.revoir && this.depuisEcho > 8); }
   playEcho(scene: EchoScene) {
     if (this.inEcho || this.inSnuff) return;
     const w = this, gen = scene.play(this); this.hushes.lift();
@@ -459,7 +462,7 @@ export class GameWorld implements World {
     })();
     this.echoOf.stop = this.scripts.run(body);
   }
-  private endEcho() { if (!this.echoOf) return; this.echoOf = null; this.sfx('echo_out', this.player.pos); this.post.echoWave = 0; for (const id of this.echoOwn) this.echoGone.set(id, 1); this.echoOwn.clear(); this.echoRuns = []; }
+  private endEcho() { if (!this.echoOf) return; this.echoOf = null; this.depuisEcho = 0; this.sfx('echo_out', this.player.pos); this.post.echoWave = 0; for (const id of this.echoOwn) this.echoGone.set(id, 1); this.echoOwn.clear(); this.echoRuns = []; }
   /** Arrête la scène et tous les gestes qu'elle avait lancés. Chacun rend ce qu'il avait emprunté au lieu. */
   private haltEcho() { this.echoOf!.stop(); for (const stop of this.echoRuns) stop(); this.camera.focus = null; }
   /**

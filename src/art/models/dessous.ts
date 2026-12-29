@@ -56,7 +56,7 @@ export function ailes_bois(): VoxelModel {
 }
 
 /** La petite maison, px : demi-largeur dedans, plafond, faîte, et le pas de la porte. Tout ce qui y vit est donné par `u` (depuis le milieu), pieds au plancher (`sol`). */
-export const MAISON = { l: 25, mur: 25, faite: 39, sol: 2, dame: -18.8, table: -10.4, enfant: 11.8, chien: 17.4, /** la chaise vide, en face d'elle */ chaise: .4, /** au-dessus du plancher : les sièges, la table, le petit tabouret */ siege: 4.9, plateau: 8.4, tabouret: 2.8 } as const;
+export const MAISON = { l: 25, mur: 25, faite: 39, sol: 2, dame: -19.4, table: -9, /** demi-longueur de la table : on y tient à trois sans se toucher */ long: 6.8, enfant: 15, chien: 20.2, /** la chaise vide, en face d'elle */ chaise: 3.4, /** la porte de chez eux, fermée : une planche vue par la tranche. Dehors, c'est après elle */ porte: 25, /** au-dessus du plancher : les sièges, la table, le petit tabouret */ siege: 4.9, plateau: 8.4, tabouret: 2.8 } as const;
 type Etage = 'maison' | 'murs' | 'sans_enfant';
 /**
  * Petite maison sans façade : une table mise pour trois, une dame assise, un tabouret d'enfant, un enfant et son cerf-volant, un chien. En face de la dame, sur l'autre chaise, un bout de bois à peine dégrossi.
@@ -68,16 +68,18 @@ function maison(id: 'maison_poupee' | 'maison_ombre' | 'maison_murs' | 'maison_s
   const peau = s.material('8c5444 d89c74 f8d8ac', { grain: 0, wear: .1 }), robe = s.material('5c2038 a03848 d8685c', { grain: .06, wear: .2 }), bleu = s.material('20386c 3c68a4 7cacd0', { grain: .06, wear: .2 }), poil = s.material('3c2428 74483c b07c54', { grain: .1 }), brut = s.material('8c6c4c c4a070 ecd4a0 fff0c8', { grain: .5, wear: .1 }), rouge = s.material('b02c34 f05848', { grain: 0 });
   const boite = (x0: number, x1: number, z0: number, z1: number, m: number, t = .5, e = 1) => { s.box([k(x0), -e, k(z0)], [k(x1), e, k(z1)], m, t); }, trait = (a: [number, number], b: [number, number], r: number, m: number, t = .5) => { s.tube([[k(a[0]), 0, k(a[1])], [k(b[0]), 0, k(b[1])]], k(r), m, t); }, rond = (x: number, z: number, r: number, m: number, t = .6) => { s.ball([k(x), 0, k(z)], k(r), m, t); };
   if (o.fond) s.fill([k(-M.l), -4, k(M.sol)], [k(M.l), -3, k(M.mur + 12)], papier, (u, _v, w) => { const x = u * P, z = w * P; return z < M.mur + 1 || Math.abs(x) < (M.faite - z) * 1.5 ? .52 + (((x + 90) / 4 | 0) & 1 ? .1 : 0) - (Math.abs(z - 14) < .5 ? .3 : 0) : -1; });
-  // plancher, mur de gauche plein ; à droite le mur s'arrête au-dessus de la porte
+  // plancher, mur de gauche plein ; à droite le mur s'arrête au-dessus de la porte, et le plancher dépasse un peu : le pas de la porte
   s.box([k(-M.l - 1), -4, 0], [k(M.l + 1), 3, k(M.sol)], pin, .6); s.box([k(-M.l - 1), -2, 0], [k(-M.l + .4), 2, k(M.mur)], pin, .5); s.box([k(M.l - .4), -2, k(M.mur - 3.4)], [k(M.l + 1), 2, k(M.mur)], pin, .5); s.box([k(-M.l - 1), -2, k(M.mur - 1)], [k(M.l + 1), 2, k(M.mur + .6)], pin, .56);
   // deux pentes, et une cheminée
   s.fill([-32, -3, k(M.mur - 2)], [32, 3, k(M.faite + 1)], tuile, (u, _v, w) => { const x = Math.abs(u * P), z = w * P, h = M.faite - x * (M.faite - M.mur + 1.4) / (M.l + 3); return x < M.l + 3 && z < h && z > h - 2.6 ? .5 + (((u | 0) % 4) === 0 ? -.24 : 0) + (z > h - .9 ? .16 : 0) : -1; });
   boite(-15, -10.6, M.mur + 5, M.faite + 2, tuile, .36, 2);
   // la table, un bol devant chacun ; deux chaises face à face, et entre elles le tabouret du petit
-  const S = M.sol, H = S + M.plateau, A = S + M.siege; boite(M.table - 4.7, M.table + 4.7, H - 1.3, H, chene, .7, 1.8); for (const c of [-3.8, 3.8]) boite(M.table + c - .55, M.table + c + .55, S, H - 1.2, chene, .46);
-  for (const c of [-3.1, 0, 3.1]) boite(M.table + c - .9, M.table + c + .9, H, H + 1.1, brut, .6); boite(M.table - 1.8, M.table + 1.8, S + M.tabouret - .9, S + M.tabouret, chene, .62); for (const c of [-1.3, 1.3]) boite(M.table + c - .4, M.table + c + .4, S, S + M.tabouret - .8, chene, .4);
+  const S = M.sol, H = S + M.plateau, A = S + M.siege; boite(M.table - M.long, M.table + M.long, H - 1.3, H, chene, .7, 1.8); for (const c of [1 - M.long, M.long - 1]) boite(M.table + c - .55, M.table + c + .55, S, H - 1.2, chene, .46);
+  for (const c of [-4.8, 0, 3.2]) boite(M.table + c - .9, M.table + c + .9, H, H + 1.1, brut, .6); boite(M.table - 1.8, M.table + 1.8, S + M.tabouret - .9, S + M.tabouret, chene, .62); for (const c of [-1.3, 1.3]) boite(M.table + c - .4, M.table + c + .4, S, S + M.tabouret - .8, chene, .4);
   const chaise = (x: number, c: 1 | -1) => { boite(x - 2.8, x + 2.8, A - 1.3, A, chene, .66); for (const d of [-2.3, 2.3]) boite(x + d - .5, x + d + .5, S, A - 1.2, chene, .44); boite(x - c * 2.4 - .6, x - c * 2.4 + .6, A - .6, S + 13.4, chene, .56); boite(x - c * 2.4 - .95, x - c * 2.4 + .95, S + 12.4, S + 14, chene, .7); };
   chaise(M.dame, 1); chaise(M.chaise, -1);
+  // la porte. Dans l'ombre des murs seuls il n'y en a pas : c'est qu'elle va s'ouvrir
+  if (o.quoi !== 'murs') boite(M.porte - .5, M.porte + .6, S, M.mur - 3.4, chene, .5, 1.6);
   if (o.quoi !== 'murs') {
     // le bout de bois : trois coups de couteau, et l'on s'est arrêté
     s.fill([k(M.chaise - 2.4), -1, k(A)], [k(M.chaise + 1.9), 1, k(A + 8.6)], brut, (u, _v, w) => { const x = u * P - M.chaise + .3, z = w * P - A; return x > -2 + (z > 5.6 ? (z - 5.6) * .5 : 0) && x < 1.9 - (z > 4.2 && z < 5.6 ? .8 : 0) ? .56 + (z > 5.6 ? .3 : 0) : -1; });

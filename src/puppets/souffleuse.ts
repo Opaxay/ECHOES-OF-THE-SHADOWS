@@ -140,11 +140,11 @@ const anims: Record<string, Anim> = {
     [5.6, { '1o': 1, ly: 13, '2y': 6, lx: 13, '2x': 13, roll: -4 }], [5.9, { '1o': 0 }], [6, { ly: 13 }], [6.3, { ly: 1, '2y': -6, lx: 13, '2x': 13 }], [7, { lx: 44, '2x': 44, ly: 1, '2y': -6 }], [7.3, { ly: -20, '2y': -20, '1y': 4, '1o': 0, yaw: 0.75 }],
   ], { fondu: 0.45, evts: [{ t: 2.7, nom: 'cran' }, { t: 3.3, nom: 'cran' }] }),
 
-  // La fenêtre, toujours éclairée. Tout au bout, un point. Il vient. Il ne s'arrête pas.
-  mime_revient: mime(10.6, 'cad', 'pan', { '1x': 0, '1s': 0.84, '1o': 0, '2x': 39, '2s': 0.18, ty: 4 }, [
-    [0.5, SOUS1], [1, { '1y': 4 }], [1.4, { '1o': 1 }], [1.6, SOUS2], [2, { '2y': 9, '2s': 0.18, '2x': 39 }, 'lin'], [7, { '2x': 28, '2s': 1.1, '2y': 7.6 }, 'lin'], [7.3, { '2x': 27, '2s': 1.12, '2y': 7 }],
-    [5, { roll: -4, py: 0 }], [6.6, { roll: -9, py: 1.6, ep: 1.4 }], [7.3, { '2b': 0, '2a': 0 }], [7.7, { '2b': 1, '2a': -8 }], [9.3, { '1y': 4, '1o': 1, '2y': 7, '2b': 1, ep: 0 }], [9.95, { ...SOUS1, ...SOUS2, '1o': 0.2, '2x': 27, '2s': 1.12 }],
-  ], { plus: (t, q) => dandine(q, 2, t * 0.8, 0.8 * lisse(1.9, 2.3, t) * (1 - lisse(6.7, 7.1, t))) }),
+  // Comme sur la grande toile, de gauche à droite : l'homme, sa place à lui, vide, et la fenêtre qui brûle. Un point naît entre les deux. Il n'en bouge pas : il grandit, il grandit encore. Et l'homme lève les bras.
+  mime_revient: mime(10.6, 'cad', 'pan', { '1x': 29, '1s': 0.66, '1o': 0, '2x': 10.5, '2s': 0.16, ty: 6, px: -31, pen: -10, fx: -7, fy: -20, fs: 1.02, fb: 0 }, [
+    [0.4, { fy: -20 }], [0.5, SOUS1], [0.95, { fy: 5.6 }], [1.1, { '1y': 6.6 }], [1.15, { fy: 5 }], [1.3, { '1y': 6 }], [1.5, { '1o': 1 }], [1.7, { ...SOUS2, '2s': 0.16 }], [2.1, { '2y': 5, '2s': 0.16, '2x': 10.5 }], [3, { '2s': 0.2, '2y': 5 }], [4.2, { '2s': 0.46, '2y': 5 }], [4.9, { '2s': 0.48, '2y': 5 }], [6.4, { '2s': 0.84, '2y': 5 }], [6.8, { '2s': 0.82, '2y': 5, '2x': 10.5 }],
+    [5, { roll: -4, py: 0 }], [6.6, { roll: -9, py: 1.6, ep: 1.4 }], [6.9, { fb: 0, '2b': 0 }], [7.3, { fb: 1, '2b': 1 }], [9.3, { '1y': 6, '1o': 1, '2y': 5, '2b': 1, fb: 1, fy: 5, ep: 0 }], [9.95, { ...SOUS1, ...SOUS2, '1o': 0.2, '2s': 0.82, fy: -20, fb: 0.2 }],
+  ], { plus: (t, q) => dandine(q, 2, t * 0.8, 0.5 * lisse(1.9, 2.3, t) * (1 - lisse(6.4, 6.8, t))) }),
 
   // À ceux de gauche, on lève sa lampe, une, deux, trois fois. À ceux de droite, on frappe : un, deux, trois.
   mime_deux: cles(11, true, [...lever(0), ...frapper(5.2), [10.4, { pitch: 0 }], [10.6, { pitch: 0.3 }], [10.8, { pitch: 0 }]], { fondu: 0.45, evts: [...LEVE(0), ...TOC(5.2)] }),

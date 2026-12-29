@@ -68,7 +68,7 @@ void main() {
   #define HOLE(b, o) if (b) { hole0 = min(hole0, SW(u_sw0, o)); hole1 = min(hole1, SW(u_sw1, o)); }
   if (kind < SPRITE) { HOLE(on.x, -E) HOLE(on.y, E) HOLE(on.z, -S) HOLE(on.w, S) }
   float known = 0.; // dans une forme reconnue, le bord du trou reste vif tant que le dessin vit
-  for (int i = 0; i < u_nB; i++) { vec4 b = u_bRect[i]; bool ground = u_bA[i].y > .5; vec2 p = abs((ground ? P.xy : P.xz) - b.xy - b.zw * .5) - b.zw * .5; if ((ground ? N.z : N.y) > .5 && max(p.x, p.y) < 3.) known = max(known, u_bA[i].x); }
+  for (int i = 0; i < u_nB; i++) { vec4 b = u_bRect[i]; bool ground = u_bA[i].y > .5; vec2 p = abs((ground ? P.xy : P.xz) - b.xy - b.zw * .5) - b.zw * .5; if ((ground ? N.z : N.y) > .5 && max(p.x, p.y) < 3.) known = max(known, min(1., u_bA[i].x)); }
   float line = 0., fill = 0., shiver = 0., rive = 0.; vec3 F = N.z > .78 ? vec3(0, 0, 1) : N.y > .78 ? vec3(0, 1, 0) : N; // l'usure de la pierre ne doit pas hacher les cercles
   for (int i = 0; i < u_nW; i++) {
     vec3 L = P - u_w[i].xyz; float d = length(L) + 1e-3, reach = u_w[i].w, R = u_wv[i].x, age = u_wv[i].y, pw = u_wv[i].z; if (d > reach || R <= d) continue;

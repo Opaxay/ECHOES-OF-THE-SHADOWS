@@ -16,7 +16,7 @@ import type { EchoScene, Level, Script, Watcher, World } from './api';
 import { LAVOIR, LAVOIR_GEO as G, LAVOIR_SPRITES as SPRITES } from './lavoir.room';
 import { Offres } from './lavoir.presque';
 import { Silences } from './lavoir.silences';
-import { pushOut } from '../world/geom';
+import { pushOut, smooth } from '../world/geom';
 import type { CharSet } from '../art/chars';
 
 const S = LAVOIR.spawn as Record<string, Vec2>, STEP = 1 / 60;
@@ -41,6 +41,17 @@ const REPIT = { dure: 14, recharge: .4, pres: 120 } as const;
 const TRACE = { x: [402, 832], r: 7 } as const;
 /** Son travail au chevet du lit vide (images : tools/chars/veilleur_veille.ts), s : ce qu'il fait entendre, quand la flamme meurt, l'instant après lequel il ne se laisse plus déranger avant la fin ; `presse` : de combien il se hâte si on l'appelle. */
 const CHEVET = { ...G.chevet, dure: 8.8, eteint: 4.85, laisse: 5.25, quitte: 2.2, presse: .25, pas: 28, sons: [[1.36, 'step_cloth', .6, .75], [2.4, 'step_cloth', .4, .62], [4.85, 'lantern_snuff', .6, .8], [6.95, 'bell_cracked', .85, .56]] as const };
+/**
+ * L'ombre va d'une rive à l'autre et personne n'y croit : ce que font alors ceux du drap, s (geste `cherche`). La main se tend vers l'eau, puis vers la place vide entre eux deux, et retombe ; l'ombre vit et meurt avec elle.
+ * `vide` : ils regardent cette place ; `lache` : la main s'abat ; `repos` : avant qu'ils essaient encore, et de combien ils se lassent.
+ */
+const QUETE = { monte: 1.3, vide: 2.3, lache: 3.75, fin: 5.8, repos: 3, lasse: 2, retard: .3 } as const;
+/** L'image qui tient ensemble le drap et l'eau, sans perdre le héros ; `voile` : ce que le reste s'assombrit. */
+const ENSEMBLE = { x: 466, y: 238, voile: .42, bord: .35 } as const;
+/** Ils ont la coupe : ils la regardent, puis ils se tournent vers l'eau, s. */
+const BU = { coupe: 1.7, eau: 5.2 } as const;
+/** Un souvenir se joue, puis le temps d'en revenir, s : il s'arrête à `loin` px de nous, écoute, et rentre chez lui. */
+const RECUEILLI = { apres: 7, pris: 3, loin: 96 } as const;
 /** Reprises : ce qui est déjà acquis quand on se réveille là. */
 const ORDER = ['start', 'draps', 'berge_est', 'passerelle', 'herse'];
 
@@ -66,6 +77,7 @@ function note(w: World) { for (const m of KEEP) { const o = w.objects.find(q => 
 
 // ───────────── gestes communs ─────────────
 const act = (p: Puppet, anim: string, from = 0) => { if (p.anim !== anim) { p.anim = anim; p.animTime = from; } };
+const rampe = (a: number, b: number, t: number) => smooth((t - a) / (b - a));
 const ease = (v: number, to: number, perSecond: number, dt: number) => (v < to ? Math.min(to, v + perSecond * dt) : Math.max(to, v - perSecond * dt));
 function* each(seconds: number, f: (k: number) => void): Script { for (let t = 0; t < seconds; t += STEP) { f(t / seconds); yield 0; } f(1); }
 /** Marche au pas de l'animation : les pieds ne glissent pas. Il part du bon pied pour arriver sur un talon, les deux pieds au sol : l'arrêt ne traîne rien. */
@@ -87,7 +99,7 @@ function* framed(w: World, at: Vec2, scene: () => Script): Script { w.camera.foc
 // ───────────── souvenirs ─────────────
 /** Ce qu'ils désirent. Il n'y a qu'une coupe, et deux bouches. */
 const THIRST: EchoScene = {
-  id: 'lavoir_soif', at: { x: 236, y: 330 }, r: 134, gravure: { x: 178, y: 364 + G.pillarR, z: 56 }, sketches: ['laveuses'],
+  id: 'lavoir_soif', at: { x: 236, y: 330 }, r: 134, revoir: 44, gravure: { x: 178, y: 364 + G.pillarR, z: 56 }, sketches: ['laveuses'],
   *play(w) {
     const on = 'drap_sud', z = 18, y = 364;
     yield* framed(w, { x: 253, y: 306 }, function* () {
@@ -128,7 +140,7 @@ function* vigil(w: World, y: number, z: number, man: Puppet, sick: Puppet, v: Pu
 }
 /** Ce qu'ils redoutent. Il ne tue personne : il éteint la bougie de ceux qui vont mourir. Et on accuse l'enfant. */
 const DREAD: EchoScene = {
-  id: 'lavoir_eteigneur', at: { x: 402, y: 190 }, r: 118, gravure: { x: 436, y: G.wallY, z: 66 }, sketches: ['eteigneur_bougie', 'enfant_doigt'],
+  id: 'lavoir_eteigneur', at: { x: 402, y: 190 }, r: 118, revoir: 44, gravure: { x: 436, y: G.wallY, z: 66 }, sketches: ['eteigneur_bougie', 'enfant_doigt'],
   *play(w) {
     const on = 'mur_cerfvolant', z = 12, y = G.wallY;
     yield* framed(w, { x: 403, y: 172 }, function* () {
@@ -169,8 +181,12 @@ export default function lavoir(): Level {
   let giant: Watcher, silences: Silences, offres: Offres, asleep = true, seen = false, leaving = false, choosing = false, reached = 'start';
   /** éveil des gisants du canal, leur peur, et tenue du pont (positif : il porte) */
   let thirst = 0, fright = 0, firm = 0, cupHeld = 0, bellHeld = 0, murmur = 5, score: MusicId = 'silence', scoreWait = 0, sound = false, grazed = 0, /** d'où il vient, de quel côté il nous passe, sa direction en arrivant ; `passe` : -99 tant qu'il n'est pas à notre hauteur, puis le temps avant de pouvoir changer encore de route */ vu: Vec2 | null = null, bord = 0, venu: Vec2 = { x: 0, y: 0 }, passe = 0, ecarte = false, staged = false, reaching = false, shown = '', stir = 0;
-  /** le héros éprouve une ombre que personne ne regarde ; la soif qu'on voit alors aux gisants */
-  let essai = 0, appel = 0;
+  /** le héros éprouve une ombre que personne ne regarde ; où en est leur geste vers elle (-1 : ils ne cherchent pas), son allure, le temps avant le prochain, combien de fois ; depuis quand ils ont la coupe */
+  let essai = 0, quete = -1, hate = 1, attente = .9, lassitude = 0, bu = 0, /** 0 : à la coupe, 1 : vers l'eau, 2 : et elle se traverse */ tournes = 0;
+  /** ce qu'il reste à l'image qui tient le drap et l'eau, s ; elle est à nous ; ce qu'elle a voilé du reste */
+  let regard = 0, tenue = false, voile = 0;
+  /** ce qu'il reste au géant de recueillement, s ; il s'est arrêté pour écouter */
+  let recueilli = 0, ecoute = false;
   /** part du canal que l'ombre couvre ; ce qu'il reste au géant de distraction, s ; c'est nous qui la lui donnons */
   let portee = 0, reste: number = REPIT.dure, distrait = false, /** la dernière ombre trop courte qu'il ait éprouvée */ courte = '';
 
@@ -324,21 +340,42 @@ export default function lavoir(): Level {
   }
   /** Ce que la main fait sur l'ombre court le long d'elle, rond après rond, jusqu'où elle va. */
   function* courir(w: World, y: number, x: number): Script { for (let q = G.canal.x0 + 16; q < x - 3; q += 9) { w.ripple({ x: q, y }, .9); w.burst('splash', { x: q, y, z: 0 }, 2); yield .07; } }
+  /** On peut regarder ailleurs : il est loin, et ne vient pas. */
+  const tranquille = (w: World, d = 150) => (asleep || giant.state === 'ronde' || giant.state === 'retour' || giant.state === 'script') && heroNear(w, giant.pos) > d;
+  /** L'image prend ensemble ceux du drap et l'eau, `s` secondes ; faux si une autre scène la tient, si le héros est loin ou si le grand approche. */
+  const ensemble = (w: World, s: number) => { if (!tranquille(w) || heroNear(w, { x: 440, y: 280 }) > 190 || (w.camera.focus && !tenue)) return false; regard = Math.max(regard, s); return true; };
   /**
-   * L'ombre va d'une rive à l'autre et personne ne la regarde : il y pose la main, le rond court jusqu'en face, puis elle s'enfonce dans l'eau. Sous le drap, on l'a senti : les mains se tendent.
-   * La première fois, si rien ne le menace, son regard remonte vers ceux qui ont les yeux fermés.
+   * L'ombre va d'une rive à l'autre et personne n'y croit : il y pose la main, le rond court jusqu'en face, puis elle s'enfonce dans l'eau.
+   * Chaque fois, on voit de qui elle avait besoin : il se retourne, l'image s'écarte pour les tenir tous, et sous le drap ils la cherchent à leur tour. Entier la première fois, plus court ensuite.
    * `court` : elle ne va pas jusqu'en face ; le rond s'arrête où elle manque, et l'eau s'y ouvre.
    */
   function* sonder(w: World, court?: number): Script {
-    const p = w.player, at = { x: p.pos.x + 13, y: p.pos.y }, seul = !w.flags['lavoir_seul'] && (asleep || giant.state === 'ronde') && heroNear(w, giant.pos) > 190;
+    const p = w.player, at = { x: p.pos.x + 13, y: p.pos.y };
     p.frozen = true; p.vel = { x: 0, y: 0 }; p.facing = 'e'; p.anim = 'sonde'; yield .68; w.audio.sfx('step_shadow', { ...at, gain: .6 }); w.run(courir(w, at.y, court ?? G.canal.x1)); yield .4;
     if (court !== undefined) { const la = { x: Math.max(at.x, court), y: at.y }; yield Math.max(0, (court - G.canal.x0 - 16) / 9 * .07 - .3); w.audio.sfx('belief_break', { ...la, gain: .5, rate: 1.15 }); w.audio.sfx('splash', { ...la, gain: .35, rate: 1.3 }); w.ripple(la, 2.2); w.ripple(la, 1.1); w.burst('splash', { ...la, z: 1 }, 16); yield .75; p.anim = 'sonde_sort'; yield 1.45; p.anim = null; p.frozen = false; return; }
-    appel = 3; w.audio.sfx('belief_break', { ...at, gain: .8 }); w.audio.sfx('step_water', { ...at, gain: .7 }); w.ripple(at, 1.4); w.burst('splash', { ...at, z: 1 }, 5); yield .3; w.ripple(at, 1); yield .47;
-    if (!seul) w.audio.sfx('dying_murmur', { x: 392, y: 231, gain: .55 }); else { w.flags['lavoir_seul'] = 1; appel = 3; p.anim = 'sonde_tient'; w.camera.focus = { x: 424, y: 244 }; yield .5; w.audio.sfx('dying_murmur', { x: 392, y: 231, gain: .8 }); 
-      // si le grand approche, on rend la main tout de suite
-      for (let t = 0; t < 2.1 && (asleep || giant.state === 'ronde') && heroNear(w, giant.pos) > 150; t += .1) yield .1;
-      w.camera.focus = null; }
+    const neuf = !w.flags['lavoir_seul'], voit = tranquille(w); w.audio.sfx('belief_break', { ...at, gain: .8 }); w.audio.sfx('step_water', { ...at, gain: .7 }); w.ripple(at, 1.4); w.burst('splash', { ...at, z: 1 }, 5); if (quete < 0 || quete > QUETE.vide - .5) chercher(w, 1); if (!neuf) hate = 1.25;
+    const tombe = (QUETE.lache - quete) / hate; if (voit && ensemble(w, tombe + (neuf ? 1.5 : 1))) w.flags['lavoir_seul'] = 1; yield .3; w.ripple(at, 1); yield .47;
+    // si le grand approche, on rend la main tout de suite
+    if (voit) { p.anim = 'sonde_tient'; for (let t = 0; t < tombe - (neuf ? 1.2 : 1.5) && tranquille(w); t += .1) yield .1; }
     p.anim = 'sonde_sort'; yield .2; w.audio.sfx('drip', { ...at, gain: .7 }); w.ripple(at, .7); yield 1.25; p.anim = null; p.frozen = false;
+  }
+  /** Ils ont senti l'ombre sur l'eau : ils se dressent, et la cherchent à tâtons. */
+  function chercher(w: World, allure: number) { quete = 0; hate = allure; for (const p of dead(w).slice(0, 2)) if (p.anim === 'cherche') act(p, 'respire'); w.audio.sfx('step_cloth', { x: 403, y: 231, gain: .5, rate: .8 }); w.audio.sfx('dying_murmur', { x: 435, y: 231, gain: .75, rate: 1.08 }); w.audio.sfx('dying_murmur', { x: 372, y: 231, gain: .5, rate: .96, delay: .5 }); }
+  /** Jusqu'où leur main la soulève, 0..1 : l'ombre s'éclaire, puis retombe d'un coup avec elle. */
+  const portent = () => (quete < 0 ? 0 : quete < QUETE.lache ? rampe(.5, QUETE.monte + .5, quete) * (1 - .45 * rampe(QUETE.vide, QUETE.lache, quete)) : .55 * (1 - rampe(QUETE.lache, QUETE.lache + .35, quete)));
+  /** Où vont leurs yeux et leur main : l'eau, puis la place entre eux deux, où il n'y a rien. */
+  const versEau = (p: Puppet) => ({ x: G.canal.x0 + 20, z: 18 + (G.canal.x0 + 20 - p.x) * .3 });
+  function cherche(w: World, dt: number, seul: boolean) {
+    if (!seul) { if (quete >= 0 && quete < QUETE.lache && thirst <= .05 && fright <= .05) quete = QUETE.lache; if (quete < 0) attente = Math.max(attente, .9); }
+    else if (quete < 0 && !silences.on && !w.inEcho && (attente -= dt) <= 0) { const neuf = !w.flags['lavoir_seul'] && Math.hypot(w.player.vel.x, w.player.vel.y) < 12 && !w.held; chercher(w, 1); if (neuf && ensemble(w, QUETE.lache + 1.4)) w.flags['lavoir_seul'] = 1; }
+    if (quete < 0) return; const avant = quete; quete += dt * hate;
+    if (avant < QUETE.lache && quete >= QUETE.lache && seul) { w.audio.sfx('dying_relief', { x: 435, y: 231, gain: .6, rate: .78 }); w.audio.sfx('belief_break', { x: 526, y: 298, gain: .3, rate: .8 }); for (let x = G.canal.x0 + 8; x < G.canal.x1; x += 12) { w.ripple({ x, y: 298 }, .6); w.burst('ash', { x, y: 298, z: 2 }, 2); } }
+    if (quete > QUETE.fin || thirst > .05 || fright > .05) { quete = -1; lassitude = Math.min(4, lassitude + 1); attente = QUETE.repos + QUETE.lasse * lassitude; }
+  }
+  /** L'image tient le drap et l'eau tant qu'on le lui demande, et le reste s'assombrit. */
+  function cadrer(w: World, dt: number) {
+    const la = regard > 0 && !w.inEcho && tranquille(w, 110); if (la) { regard -= dt; tenue = true; w.camera.focus = { x: ENSEMBLE.x, y: ENSEMBLE.y }; } else { regard = 0; if (tenue) { tenue = false; w.camera.focus = null; } }
+    const de = voile; voile = ease(voile, la ? 1 : 0, 1.3, dt); if (voile !== de && !w.inEcho) w.post.vignette = ENSEMBLE.bord + ENSEMBLE.voile * voile;
   }
   function* moan(w: World): Script { const near = dead(w).filter(p => heroNear(w, { x: p.x, y: screenY(p) }) < 210); const p = near[Math.floor(w.time * 7) % Math.max(1, near.length)]; if (p) w.audio.sfx('dying_murmur', { x: p.x, y: screenY(p), gain: silences.on ? .13 : .32, rate: .9 + (w.time % 1) * .2 }); }
   const screenY = (p: Puppet) => room.screens.find(s => s.id === p.screenId)!.y;
@@ -367,23 +404,30 @@ export default function lavoir(): Level {
     if (was < .5 && fright >= .5) { w.audio.sfx('dying_terror', { x: o.x, y: 231, gain: .7 }); w.noise({ x: 403, y: 240 }, 190); }
     // une main sort du drap vers la coupe
     if (!reaching && thirst > .15) { reaching = true; w.audio.sfx('step_cloth', { x: 403, y: 231, gain: .4, rate: .8 }); w.audio.sfx('dying_murmur', { x: o.x, y: 231, gain: .5, rate: 1.1 }); } else if (thirst < .02) reaching = false;
-    const spans = w.flags['lavoir_roue'] ? 0 : w.bridgeCoverage(BRIDGE, 'x'), eager = thirst > .85; portee = spans;
+    const spans = w.flags['lavoir_roue'] ? 0 : w.bridgeCoverage(BRIDGE, 'x'), eager = thirst > .85, passe = spans > .4; portee = spans;
+    cherche(w, dt, spans >= .98 && thirst < .05 && fright < .05); const deja = tournes; bu = eager ? bu + dt : 0; tournes = !eager ? 0 : spans >= .98 ? 2 : passe || bu % (BU.coupe + BU.eau) > BU.coupe ? 1 : 0; if (tournes > deja) seTournent(w, tournes > 1);
     for (const [id, p] of [['noye_o', o], ['noye_e', e]] as const) {
-      p.dread = fright; p.eyes = ease(p.eyes, silences.on ? .7 : Math.max(offres.eveil(id), thirst * (eager && spans > .4 ? 1 : .7)), 1.6, dt);
-      if (fright > .15) { act(p, 'terreur'); p.lookAt = undefined; } else if (appel > 0 && thirst <= .15) { act(p, 'tend_main'); p.lookAt = { x: p.x + 10, z: 62 }; } else if (thirst > .15) { act(p, 'tend_main'); /* la main suit le regard : assez haut pour qu'on la voie au-dessus du corps */ p.lookAt = eager && spans > .4 ? { x: G.canal.x0 + 20, z: 18 + (G.canal.x0 + 20 - p.x) * .6 } : cup ? { x: cup.x, z: 74 } : p.lookAt; } else if (!offrir(w, id, p, dt, presqueCoupe(w, id, p))) idle(w, p);
+      p.dread = fright; if (quete < 0) p.allure = 1; p.eyes = ease(p.eyes, silences.on ? .7 : Math.max(offres.eveil(id), thirst * (tournes ? 1 : .7), quete >= 0 ? .85 * portent() + .1 : 0), 1.6, dt);
+      if (fright > .15) { act(p, 'terreur'); p.lookAt = undefined; } else if (quete >= 0) { if (quete > (id === 'noye_o' ? QUETE.retard : 0)) act(p, 'cherche'); p.allure = hate; p.lookAt = quete < QUETE.vide ? versEau(p) : quete < QUETE.lache ? { x: 403, z: 30 } : undefined; } else if (tournes) { act(p, 'se_tend'); p.lookAt = versEau(p); } else if (thirst > .15) { act(p, 'tend_main'); /* la main suit le regard : assez haut pour qu'on la voie au-dessus du corps */ p.lookAt = cup ? { x: cup.x, z: 74 } : p.lookAt; } else if (!offrir(w, id, p, dt, presqueCoupe(w, id, p))) idle(w, p);
     }
     if (cup) w.setBelief('coupe', thirst * .8, { x: cup.x - cup.widthPx / 2 - 2, y: cup.z, w: cup.widthPx + 4, h: cup.heightPx + 3 }); else w.setBelief('coupe', 0, LINEN);
     if (w.flags['lavoir_roue']) return;
     // un instant d'avance pour naître, un instant de sursis pour mourir : on a le temps de le sentir céder
     firm = eager && spans >= .98 ? Math.min(.5, Math.max(0, firm) + dt) : Math.max(0, firm - dt); const solid = w.player.pos.x > BRIDGE.x && w.player.pos.x < BRIDGE.x + BRIDGE.w ? firm > 0 : firm > .3;
     w.setSolidShadow('pont', solid, LANE, true);
-    const q = w.player; appel -= dt;
+    const q = w.player;
     if (spans >= .98 && !solid && thirst < .05 && fright < .05 && !q.frozen && !q.veiled && !w.inEcho && w.input.move.x > .5 && q.pos.x > BRIDGE.x - 18 && q.pos.x < BRIDGE.x && q.pos.y > BRIDGE.y - 2 && q.pos.y < BRIDGE.y + BRIDGE.h + 2) { if ((essai += dt) > .16) { essai = -1.5; w.run(sonder(w)); } }
     // elle touche notre rive et n'arrive pas en face : la même main, une fois par essai, montre où elle manque
     else if (spans < .98 && !solid && !q.frozen && !q.veiled && !w.inEcho && w.input.move.x > .5 && q.pos.x > BRIDGE.x - 18 && q.pos.x < BRIDGE.x && q.pos.y > BRIDGE.y - 2 && q.pos.y < BRIDGE.y + BRIDGE.h + 2 && (asleep || giant.state === 'ronde') && heroNear(w, giant.pos) > 150) { if ((essai += dt) > .22) { essai = -1.5; const m = manque(w); if (m && m.cle !== courte) { courte = m.cle; w.run(sonder(w, m.x < G.canal.x1 - 4 ? m.x : BRIDGE.x + BRIDGE.w * Math.max(.2, spans))); } } }
     else essai = Math.min(0, essai + dt);
-    // sans témoin, l'ombre complète frissonne à peine : il lui manque quelqu'un
-    w.setBelief('pont', solid || spans < .35 ? 0 : spans * (eager ? .7 : .26 + .24 * thirst), LANE, true);
+    // sans témoin, l'ombre complète frissonne à peine, et ne s'éclaire que le temps que des mains la cherchent : il lui manque quelqu'un
+    w.setBelief('pont', solid || spans < .35 ? 0 : spans * (eager ? .7 : quete >= 0 ? .12 + .7 * portent() : .2 + .3 * thirst), LANE, true);
+  }
+
+  /** La coupe leur a rouvert les yeux ; ce n'est pas elle qu'ils regardent maintenant : c'est l'eau, et ce qui la traverse s'il y a de quoi. */
+  function seTournent(w: World, passe: boolean) {
+    if (w.flags['lavoir_roue']) return; w.audio.sfx('step_cloth', { x: 435, y: 231, gain: .5, rate: .75 }); w.audio.sfx('dying_murmur', { x: 435, y: 231, gain: .6, rate: 1.15 });
+    const f = passe ? 'lavoir_ensemble' : 'lavoir_vers_eau'; if (!w.flags[f] && ensemble(w, passe ? 3 : BU.eau - .6)) w.flags[f] = 1;
   }
 
   function chain(w: World, dt: number) {
@@ -399,9 +443,15 @@ export default function lavoir(): Level {
     if (m && (cupHeld >= 1 || bellHeld >= 1)) { w.setBelief('chaine', 1, { x: m.x - m.widthPx / 2 - 2, y: m.z, w: m.widthPx + 4, h: m.heightPx + 3 }, false, { reelle: true }); w.run(release(w, cupHeld >= 1)); }
   }
 
+  /** Un souvenir étouffe le présent, pour lui aussi : il s'arrête à quelques pas, il l'écoute avec nous. Après, il a oublié ce qu'il venait chercher, et l'on a le temps de couvrir sa flamme. */
+  function recueillir(w: World, dt: number) {
+    recueilli = w.inEcho ? RECUEILLI.apres : Math.max(0, recueilli - dt); if (asleep || travaille) return; const v = giant, d = heroNear(w, v.pos), tient = recueilli > RECUEILLI.apres - RECUEILLI.pris;
+    if (!ecoute && tient && d < RECUEILLI.loin && ['ronde', 'retour', 'ecoute', 'cherche', 'charge'].includes(v.state)) { ecoute = true; v.state = 'script'; v.anim = 'listen'; v.animTime = 0; v.facing = w.player.pos.x < v.pos.x ? -1 : 1; }
+    else if (ecoute && !tient) { ecoute = false; if (v.state === 'script') v.state = 'retour'; } else if (!ecoute && !w.inEcho && tient && ['cherche', 'charge'].includes(v.state)) v.state = 'retour';
+  }
   function repit(w: World, dt: number) {
-    const voie = offres.pres > .55 || portee > .35 || thirst > .1 || cupHeld > .05 || bellHeld > .05, libre = giant.state === 'ronde' && heroNear(w, giant.pos) > REPIT.pres && voie && reste > 0;
-    if (libre) reste -= dt; else if (!voie) reste = Math.min(REPIT.dure, reste + REPIT.recharge * dt);
+    const voie = offres.pres > .55 || portee > .35 || thirst > .1 || cupHeld > .05 || bellHeld > .05, sourd = recueilli > 0 && heroNear(w, giant.pos) < 260, libre = sourd || (giant.state === 'ronde' && heroNear(w, giant.pos) > REPIT.pres && voie && reste > 0);
+    if (sourd) { /* il écoute encore */ } else if (libre) reste -= dt; else if (!voie) reste = Math.min(REPIT.dure, reste + REPIT.recharge * dt);
     if (libre !== distrait && (libre ? giant.heat === HEAT : giant.heat === 0)) { distrait = libre; giant.heat = libre ? 0 : HEAT; }
   }
   /** Au pied du mur de la chaîne, le regard monte : l'ombre, les mains et la herse tiennent dans la même image. */
@@ -471,7 +521,7 @@ export default function lavoir(): Level {
         if (glare || fire(w, 'B1') || fire(w, 'B2') || p.x > G.canal.x1) w.run(wake(w));
       }
       if (!asleep) graze(w, dt);
-      offres.update(dt, new Map(GISANTS.map(id => [id, w.puppets.get(id)!]))); linen(w, dt); chain(w, dt); frame(w); repit(w, dt);
+      offres.update(dt, new Map(GISANTS.map(id => [id, w.puppets.get(id)!]))); linen(w, dt); chain(w, dt); frame(w); cadrer(w, dt); recueillir(w, dt); repit(w, dt);
       for (const id of ['nord', 'sud', 'est']) autre(w, id, w.puppets.get(id)!, dt);
       if (silences.on) murmur = Math.min(murmur, 3); if ((murmur -= dt) < 0) { murmur = 13 + (w.time % 7); w.run(moan(w)); }
 
@@ -489,6 +539,8 @@ export default function lavoir(): Level {
       w.run(function* () { yield* each(.12, k => { if (w.objects.includes(o)) { o.pos.x = de.x + (la.x - de.x) * k * k; o.pos.y = de.y + (la.y - de.y) * k * k; } }); w.audio.sfx('item_put', { ...la, of: 'seau', gain: .9, rate: 1.4 }); w.audio.sfx('grip', { ...la, gain: .5, rate: 1.3 }); w.burst('dust', { ...la, y: la.y + 4, z: b.h + 1 }, 4); }());
     },
     onBell(w) { if (asleep) w.run(wake(w)); },
+    // la chaise se pose au bord de l'eau, en plein sur le chemin qu'ouvre son ombre : là, on la frôle
+    frole: o => o.pos.z < 1 && o.pos.x > BRIDGE.x - 34 && o.pos.x < BRIDGE.x + 4 && o.pos.y > BRIDGE.y - 12 && o.pos.y < BRIDGE.y + BRIDGE.h + 12,
     // la bougie du souvenir meurt sous l'éteignoir
     onPuppetEvent(w, id, event) { if (event === 'eteint') w.audio.sfx('brazier_out', { x: w.puppets.get(id)?.x ?? 402, y: G.wallY, gain: .45, rate: 1.5 }); },
   };

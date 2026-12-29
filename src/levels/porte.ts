@@ -9,6 +9,7 @@ import { voxelFrame } from '../art/voxsprite';
 import type { DrawSprite, Light, PlacedObject, Puppet, Rect, RGB, SfxId, Vec2, Vec3 } from '../core/types';
 import { PUPPET_ANIMS, setAnim, visibles } from '../puppets/index';
 import type { Registre } from '../ui/registre';
+import { hausse } from '../world/lampes';
 import { flight } from '../world/shadowscene';
 import { frontLight } from '../world/soleil';
 import type { Hotspot, Level, Ronde, Script, World } from './api';
@@ -340,7 +341,7 @@ export default function porte(): Level {
       if (cerf && (!hisse || hisse.pose) && !occupe && !fini && balance > 0) { balance = Math.max(0, balance - dt * .9); cerf.pos.x = P.crocs.x[clou()]! + 3 * balance * balance * Math.sin(t * 9); }
       if (cerf && (!hisse || hisse.pose) && !occupe && !fini) { const but = pied(), z = cerf.pos.z; if (z !== but) { cerf.pos.z = Math.abs(but - z) < .4 ? but : z + (but - z) * Math.min(1, dt * 7); tendre(); } }
       cadrer(dt);
-      if (cerf && ecart(p.pos, P.bobine) < 30 && !occupe && !pousse && !fini) { const d = (w.input.pressed('rotR') ? 1 : 0) - (w.input.pressed('rotL') ? 1 : 0); if (d) lever(d, false); }
+      if (cerf && ecart(p.pos, P.bobine) < 30 && !occupe && !pousse && !fini) { const d = (w.input.pressed('rotR') ? 1 : 0) - (w.input.pressed('rotL') ? 1 : 0); if (d) lever(hausse(d, w.input.device), false); }
       if (!occupe && !fini) {
         if (!w.flags.porte_page && (p.pos.y < MUR + 116 || ecart(p.pos, P.pupitre) < 92)) { w.flags.porte_page = 1; w.run(dessiner()); }
         else if (!w.flags.porte_page && (plume -= dt) <= 0) { plume = 1.1 + Math.random() * 1.6; w.audio.sfx('plume_trait', { gain: .55 * borne(1 - (ecart(p.pos, P.pupitre) - 60) / 240, 0, 1), takes: [5, 6, 7, 8, 9] }); }

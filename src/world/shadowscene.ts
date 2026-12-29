@@ -93,27 +93,6 @@ export function flammeDans(flamme: { x: number; y: number; z: number }, mur: num
   const { x, z } = onScreen(flamme, mur), dx = Math.max(0, Math.abs(x - m.x) - m.w / 2), dz = Math.max(0, m.z - z, z - m.z - m.h), d = Math.hypot(dx, dz); return { x, z, d, dedans: d <= FENETRE.flamme, bas: d > FENETRE.flamme && z < m.z && dx <= FENETRE.flamme && z > m.z - 46 };
 }
 
-// ───────────────────────── UNE OMBRE QUI AVANCE ─────────────────────────
-/** Réglages de la croyance dans une ombre en mouvement. Longueurs en fraction de la hauteur de l'ombre au départ. */
-export const MARCHE = { /** s à la montrer, arrêts compris */ duree: 4, /** ce qui fait un retour entier : grandir d'autant, ou glisser d'autant, ou un peu des deux */ grandir: .3, glisser: 1.2,
-  /** saut entre deux lectures au-delà duquel on perd le fil */ saut: .3, /** s sans la voir, tolérées */ absence: .5, /** recul de taille admis : la main tremble */ recul: .09 };
-/** Elle avance, elle ne rapetisse pas, on ne la perd jamais. À nourrir à chaque lecture ; `vu` 0..1 monte tant qu'on y croit, `perdu` n'est vrai que la lecture où l'on n'y croit plus. */
-export class Approche {
-  vu = 0; perdu = false; private h0 = 0; private h = 0; private max = 0; private x0 = 0; private at = { x: 0, z: 0, h: 0 }; private t = 0; private gone = 0;
-  update(m: { x: number; z: number; h: number } | null, dt: number): number {
-    this.perdu = false;
-    if (!m) { this.gone += dt; if (this.h0 && this.gone > MARCHE.absence) this.lose(); return this.vu; }
-    if (!this.h0) { this.h0 = this.h = this.max = m.h; this.x0 = m.x; this.at = m; this.gone = 0; return this.vu; }
-    // la mesure tremble d'une cellule ou deux : on juge la taille lissée
-    this.h += (m.h - this.h) * Math.min(1, dt * 4);
-    if (Math.hypot(m.x - this.at.x, m.z - this.at.z, m.h - this.at.h) > MARCHE.saut * this.at.h || this.h < this.max * (1 - MARCHE.recul)) { this.lose(); return 0; }
-    this.t += dt + this.gone; this.gone = 0; this.at = m; this.max = Math.max(this.max, this.h);
-    const chemin = (this.max / this.h0 - 1) / MARCHE.grandir + Math.abs(m.x - this.x0) / (this.h0 * MARCHE.glisser);
-    return this.vu = Math.max(this.vu, Math.min(1, this.t / MARCHE.duree, chemin));
-  }
-  private lose() { this.vu = this.h0 = this.t = this.gone = 0; this.perdu = true; }
-}
-
 // ───────────────────────── UNE OMBRE QUI VOLE ─────────────────────────
 /** px au mur : ce que le milieu de la voile doit monter et traverser pendant que la lampe passe, l'altitude de la queue, et la part du passage où l'on doit reconnaître l'ombre. */
 export const VOL_PLEIN = { monter: 34, glisser: 60, altitude: 20, vue: .8 };

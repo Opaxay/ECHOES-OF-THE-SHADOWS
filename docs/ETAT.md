@@ -44,11 +44,14 @@ Ordre des lieux : I puits, lavoir, seuil, dehors · II toits, cour, arche · III
 - Ne jamais lui dévoiler la fin, les solutions ni le sens caché.
 
 ## En cours
-Version 1.2.0 (29/12/2026) : chapitre IV refait sur ses trois lieux, chapitres I et III corrigés après huit joueurs neufs. Tous les essais passent ; le robot finit le chapitre IV des deux côtés.
+Version 1.2.0 (29/12/2026) : chapitre IV refait sur ses trois lieux, chapitres I et III corrigés après huit joueurs neufs. Tous les essais passent ; le robot finit le chapitre IV des deux côtés. Depuis : la troisième page de la pièce, où un joueur neuf était resté bloqué, est rejouée avec ses gestes et passe ; à revoir par un autre joueur neuf.
+- Le dessous (29/12, manche 6) : la petite maison a une porte, on y entre, on la referme et l'on s'assoit ; la tablée reste au mur tant qu'on ne reprend pas la lampe. Le pantin reprend ses ailes devant nous, son affiche montre la scène d'au-dessus, l'établi est habillé en petit théâtre. À revoir par des joueurs neufs.
 - Signe des souvenirs : la gravure de la cloche, choisie par le créateur le 29/12.
 - L'homme au chapeau à plume : « il a enfin son moment sur scène », choisi par le créateur le 29/12.
 - Méthode : « bots de lore » (des joueurs simulés racontent ce qu'ils ont compris, comparé à une liste écrite avant). Ni la liste ni les récits ne sont dans ce dépôt.
-Reste : des joueurs neufs sur le lavoir, la salle des lampes, les chapitres II, V, VI, VII ; aucun nouveau son écouté (le créateur écoute et guide) ; son avis sur les noms des chapitres ; la souris au premier menu à confirmer sur son PC.
+- Salle des lampes (29/12) : un joueur neuf en est sorti en 56 coups ; vue, éteignoir, étoffe, ombre trop prompte et lanterne éteinte corrigés, pas encore rejoués par un joueur neuf. Lampe à pied : molette vers le haut = la flamme monte, partout.
+Reste : des joueurs neufs sur la salle des lampes, les chapitres II, V, VI, VII ; aucun nouveau son écouté (le créateur écoute et guide) ; son avis sur les noms des chapitres ; la souris au premier menu à confirmer sur son PC.
+- Lavoir (29/12, après deux joueurs neufs bloqués au même endroit) : quand il manque quelqu'un, l'image le montre ; un souvenir ne nous met plus en danger, nulle part ; relu en jouant, pas encore par un joueur neuf.
 
 ## Fait depuis la version 1.0.0
 Voir `docs/CHANGEMENTS.md`.

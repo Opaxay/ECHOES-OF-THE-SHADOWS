@@ -21,6 +21,8 @@ export const BLOW: Vec2 = { x: 28, y: 9 };
 /** Ce qu'un dormeur debout peut faire sans s'éveiller, quand le niveau le lui demande ; et le temps qu'il met à s'éveiller pour de bon, s. */
 const ASLEEP = /^(dort_debout|remue|salue|penche_ecoute|tend|tord|sonneur_)/, STIR = 1.6;
 /** Souffles des dormeurs debout : un à la fois, à portée d'oreille (px), et le temps entre deux, s. */
+/** Au sortir d'un souvenir, rien ne nous prend pendant ce temps-là, s. */
+const REVENIR = 3;
 const BREATH = { near: 170, every: [1.3, 2.6], power: .15, z: 44 } as const;
 /** Bruits de ses poses sur place : seconde du clip où cela arrive. */
 const MARKS: Record<string, [number, 'toll' | 'foot'][]> = { remue: [[.5, 'toll']], reveil_debout: [[.4, 'toll']], wake: [[.8, 'toll'], [2.5, 'foot'], [3.1, 'foot']], alert: [[.27, 'toll']] };
@@ -169,9 +171,9 @@ export class Watchers {
       }
     }
   }
-  /** Contact : il t'a. Immobile dans le noir, il peut passer à un mètre. */
+  /** Contact : il t'a. Immobile dans le noir, il peut passer à un mètre. Au sortir d'un souvenir, on a le temps de revenir à soi. */
   private touches(v: Watcher, d: number) {
-    const w = this.w, h = w.hero; if (h.mode === 'plunge' || w.player.z > 30 || w.player.frozen || w.inEcho || !w.player.visible) return false;
+    const w = this.w, h = w.hero; if (h.mode === 'plunge' || w.player.z > 30 || w.player.frozen || w.inEcho || w.depuisEcho < REVENIR || !w.player.visible) return false;
     const glow = w.canKindle;
     return d < K.bump || (d < K.touch && (glow || h.speed > 14));
   }

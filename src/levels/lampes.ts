@@ -14,7 +14,7 @@ import { Cape } from './cape';
 import { enMains, tinte } from './dortoir.dessins';
 import { atteint, avaler } from './geants';
 import { Appel, Choses } from './lampes.choses';
-import { chargerPieces, ETEIGNOIR, LAMBEAU, type Pieces } from './lampes.dessins';
+import { chargerPieces, COUCHE, ETEIGNOIR, GLISSE, LAMBEAUX, MECHE, type Pieces, tiede as veillee } from './lampes.dessins';
 import { Gardiens } from './lampes.gardiens';
 import { refus } from './lampes.echos';
 import { Rondes } from './lampes.rondes';
@@ -35,8 +35,12 @@ const BRAS = { dx: -1.7, y: N + 17, fps: 15, prise: 19, hanche: 2, porte: 6, mon
 const AUBE = { monte: 5, tient: 1.8, silence: 9, pas: 60 };
 /** Mille lampes répondent, on n'en entend que cinq, de plus en plus loin : [quand, dans la montée, 0..1 ; écart en px ; force]. */
 const REPONSES: readonly (readonly [number, number, number])[] = [[.08, -38, .55], [.24, 76, .5], [.43, -124, .45], [.65, 188, .4], [.9, -262, .35]];
-/** L'échelle d'ombre : où on la cherche, ce qu'on demande, combien de temps il doit la regarder ; prise. */
-const CIBLE: Rect = { x: G.trappe.x - 60, y: 0, w: 120, h: 130 }, ECHELLE: Rect = { x: G.trappe.x - 21, y: 0, w: 42, h: G.trappe.z1 }, JUSTE = .6, CROIRE = 1.2;
+/** L'échelle d'ombre : où on la cherche, ce qu'on demande, combien de temps il doit la regarder, s ; prise. */
+const CIBLE: Rect = { x: G.trappe.x - 60, y: 0, w: 120, h: 130 }, ECHELLE: Rect = { x: G.trappe.x - 21, y: 0, w: 42, h: G.trappe.z1 }, JUSTE = .6, CROIRE = 2;
+/** Elle se fait désirer. Tant que la lumière bouge (`marche`, px/s), elle s'offre, son bord s'allume, mais elle ne tient pas : `offre`, part de CROIRE. Dès qu'on s'arrête ou qu'on pose, elle prend. `bois` : à quels moments il craque ; `tait` : pas plus d'une fois toutes les tant de s. */
+const DESIR = { marche: 9, offre: .62, bois: [.08, .55], tait: .9 };
+/** Le fil de fumée de la nôtre, images par seconde. */
+const FUMEE = 7;
 /** La petite place : où l'on se tient, ce qu'on y pose, et à quelle hauteur la petite cloche l'attend. */
 const NICHE = { x: G.rose.x, rx: 24, bas: 46, z: G.banquette.h + 2 };
 /**
@@ -46,6 +50,11 @@ const NICHE = { x: G.rose.x, rx: 24, bas: 46, z: G.banquette.h + 2 };
 const OFFRE = { encore: 6.5, seul: 20, quitte: 74 };
 /** Pousser contre l'ombre d'une échelle à laquelle personne ne croit : au bout de combien elle répond ; et pas plus d'une fois toutes les `repos` s. */
 const VIDE = { pousse: .3, repos: 4 };
+/**
+ * La vue tient le grand mur, et lui est tout en bas de l'image : qu'il fasse un pas vers nous, ou vers un bord, et il en sort. Donc elle le suit dès qu'il s'en va.
+ * `bas` : jusqu'où au sud on le voit entier, px ; `cote` : plus loin du milieu que cela, `pas` px suffisent.
+ */
+const BORD = { bas: N + 30, cote: 190, pas: 8 };
 /** dans une tache de nuit, on voit clair */
 const auClair = (q: Vec2) => (LUNES.some(l => Math.abs(q.x - l.x) < l.w * .5 && Math.abs(q.y - l.y) < l.h * .5) ? .6 : 0);
 const borne = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)), loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -59,8 +68,8 @@ export default function lampes(): Level {
   /** une scène tient le héros ; l'un d'eux le tient */ let occupe = false, attrape = false;
   /** où en est la petite place : rien, notre lampe, notre lampe couverte ; la baie est ouverte */ let place: 'vide' | 'lampe' | 'couverte' = 'vide', ouverte = false, parti = false;
   /** x de la nôtre, sur la banquette : tiré une fois par partie */ let notreX: number = G.caches[1]!;
-  let banc: { lampe: DrawSprite | null; cone: DrawSprite; tiede: Light } | null = null, tic = 6, aube = 1, apres: { x: number; t: number } | null = null;
-  let vue = { x: 0, y: 0, z: 0, score: 0, t: 0 }, cru = 0, barreaux: DrawSprite | null = null, ecart = 0;
+  let banc: { lampe: DrawSprite | null; cone: DrawSprite; meche: DrawSprite; tiede: Light } | null = null, tic = 6, aube = 1, apres: { x: number; y: number; t: number } | null = null;
+  let vue = { x: 0, y: 0, z: 0, score: 0, t: 0 }, cru = 0, /** où elle en est de se faire croire : ce qu'on en a déjà entendu */ dit = 0, tait = 0, lambeau: DrawSprite | null = null, /** l'éteignoir de la nôtre, là où il l'a laissé */ terre: DrawSprite | null = null, barreaux: DrawSprite | null = null, ecart = 0;
   /** devant la petite place, notre lampe posée : depuis quand, et depuis le dernier signe, s */ let offre = 0, signe = 0, /** la première fois qu'on repasse la grille quand tout dort, on nous montre où aller */ montree = false, pousse = 0, vide = 0;
 
   /** ce que le contrat ne dit pas, et dont une cinématique a besoin */
@@ -89,8 +98,8 @@ export default function lampes(): Level {
   function claquer(x: number, gain: number) { son('lamp_tick', { x, y: N }, gain, .9 + ((x * 7) % 10) / 40); }
   function poserNotre() {
     const f = coeur().chars?.hero.lantern_out?.frames[0], at = { x: notreX, y: N + 7, z: G.banquette.h };
-    banc = { lampe: f ? { frame: f, ...at } : null, cone: { frame: ETEIGNOIR, x: at.x, y: at.y + .2, z: at.z + 5 }, tiede: { id: 'tiede', pos: { x: at.x, y: at.y + 6, z: at.z + 6 }, radius: 24, color: [1, .5, .2], intensity: .3, flicker: .1, castsShadow: false } };
-    if (banc.lampe) w.extraSprites.push(banc.lampe); w.extraSprites.push(banc.cone); w.lights.push(banc.tiede); w.hotspots.push({ id: 'lanterne', x: at.x, y: N + 32, r: 20, enabled: true, hint: true });
+    banc = { lampe: f ? { frame: veillee(f), ...at } : null, cone: { frame: GLISSE, x: at.x + 5, y: at.y + .2, z: at.z + 4 }, meche: { frame: MECHE[0]!, x: at.x, y: at.y + .1, z: at.z }, tiede: { id: 'tiede', pos: { x: at.x, y: at.y + 6, z: at.z + 6 }, radius: 24, color: [1, .5, .2], intensity: .3, flicker: .1, castsShadow: false } };
+    if (banc.lampe) w.extraSprites.push(banc.lampe); w.extraSprites.push(banc.meche, banc.cone); w.lights.push(banc.tiede); w.hotspots.push({ id: 'lanterne', x: at.x, y: N + 32, r: 20, enabled: true, hint: true });
   }
   const devant = () => !!banc && !occupe && w.player.pos.y > N && w.player.pos.y < N + PRISE.bas && Math.abs(w.player.pos.x - notreX) < PRISE.rx;
   /** L'image qu'il montre, et ce qu'il tient de la main droite : la chose la suit au pixel. `sous` : de combien elle pend sous ses doigts. */
@@ -102,25 +111,25 @@ export default function lampes(): Level {
   function* ramener(jusque: number, f: (k: number) => void): Script { const p = w.player; p.animSpeed = -BRAS.descend; yield* pendant((BRAS.prise - jusque) / BRAS.fps / BRAS.descend, f); p.animSpeed = 0; }
   /** Rien ne presse. Elle est là, elle est tiède, et mille autres la regardent se rallumer. */
   function* reprendre(): Script {
-    const p = w.player, b = banc!, { cone, lampe, tiede } = b, la = { x: notreX, y: N + 7 }, pres = { x: notreX + BRAS.dx, y: BRAS.y }; banc = null; w.warm = null; tenir(); rondes?.ecarter(notreX); coeur().did('lantern'); w.hotspots.find(h => h.id === 'lanterne')!.enabled = false; w.camera.focus = { ...GRAND_MUR };
+    const p = w.player, b = banc!, { cone, lampe, meche, tiede } = b, la = { x: notreX, y: N + 7 }, pres = { x: notreX + BRAS.dx, y: BRAS.y }; banc = null; w.warm = null; tenir(); rondes?.ecarter(notreX); coeur().did('lantern'); w.hotspots.find(h => h.id === 'lanterne')!.enabled = false; w.camera.focus = { ...GRAND_MUR };
     if (p.helmet) { p.helmet = false; yield .7; } yield* aller(pres); p.facing = 'n'; w.audio.hush?.({ depth: 1, fade: 1.2, keep: ['corps', 'lantern_take', 'lantern_light', 'lamp_tick'] }); yield .6;
     // l'éteignoir d'abord : il le soulève, et le laisse à ses pieds
-    yield* tendre(); son('item_put', la, .35, 1.7); yield .12;
+    yield* tendre(); cone.frame = ETEIGNOIR; oter(meche); son('item_put', la, .35, 1.7); yield .12;
     const feu = coeur().chars?.hero.lantern_lit?.frames, chaud = tiede.intensity; let air = 0;
     yield* ramener(BRAS.hanche, k => { suit(cone, 7 - 2 * Math.min(1, k * 3)); if (k > .3) braise(); });
-    p.anim = 'place'; p.animSpeed = 1; yield* pendant(1 / 3, () => { suit(cone, 5 - 2 * Math.min(1, cone.z! < 8 ? 1 : 0)); braise(); }); Object.assign(cone, { x: pres.x + 2.4, y: G.banquette.y1 + 1, z: 0 }); son('item_put', la, .25, 1.9); yield* pendant(.4, braise);
+    p.anim = 'place'; p.animSpeed = 1; yield* pendant(1 / 3, () => { suit(cone, 5 - 2 * Math.min(1, cone.z! < 8 ? 1 : 0)); braise(); }); const la0 = { x: cone.x, y: cone.y, z: cone.z! }, bas = { x: pres.x + 13, y: N + 27, z: 4 }; cone.frame = COUCHE; terre = cone; /* il se couche et roule : debout, on le prenait pour une petite cloche, ou pour un signe */ son('item_put', la, .25, 1.9); son('spoon', la, .12, 1.6); yield* pendant(.4, k => { braise(); const u = k * (2 - k); cone.x = la0.x + (bas.x - la0.x) * u; cone.y = la0.y + (bas.y - la0.y) * u; cone.z = la0.z + (bas.z - la0.z) * u; });
     // puis elle
     yield* tendre(); son('lantern_take', p.pos, .8); yield* pendant(.12, braise);
     yield* ramener(BRAS.porte, k => { suit(lampe, 12 - 1.5 * k); braise(); if (lampe) Object.assign(tiede.pos, { x: lampe.x, y: lampe.y + 2, z: lampe.z! + 6 }); });
     aube = 0; w.lantern.carried = p.hasLantern = w.lantern.lit = true; w.flags.lampes_notre = 1; p.anim = 'take_l'; p.animSpeed = 21; yield 0; /* le geste est déjà fait : on n'en prend que la fin, où il l'écarte de lui */ p.animSpeed = 1; oter(lampe); yield .5; yield* aller({ x: notreX, y: N + 22 }, 34, 'n'); p.anim = 'idle_l'; yield .3; son('lantern_light', p.pos, .5); p.anim = 'look_up_l';
     // la lumière gagne le mur de proche en proche ; ce qu'elle atteint répond
     let n = 0; const reste = tiede.intensity; yield* pendant(AUBE.monte, k => { aube = .02 + .98 * k * k * (3 - 2 * k); tiede.intensity = reste * Math.max(0, 1 - k * 2.5); const c = REPONSES[n]; if (c && k >= c[0]) { n++; claquer(notreX + c[1], c[2]); } }); aube = 1; w.lights = w.lights.filter(l => l !== tiede);
-    yield AUBE.tient; rendre(); apres = { x: p.pos.x, t: 0 }; if (!w.flags.souffrant) w.checkpoint('lueur', true);
+    yield AUBE.tient; rendre(); apres = { ...p.pos, t: 0 }; if (!w.flags.souffrant) w.checkpoint('lueur', true);
     /** elle respire de nouveau : une petite flamme lui revient */
     function braise() { air += PAS; tiede.intensity = chaud + .28 * Math.min(1, air / .8); if (lampe && feu) lampe.frame = feu[Math.floor(air * 8) % feu.length]!; }
   }
   /** La main est rendue ; le silence reste tant qu'il ne s'en va pas, et les rondes attendent avec lui. */
-  function contempler(dt: number) { const a = apres!; a.t += dt; if (Math.abs(w.player.pos.x - a.x) < AUBE.pas && a.t < AUBE.silence) return; apres = null; rondes?.reprendre(); w.camera.focus = null; w.audio.hush?.(null, 5); jouer('lampes', 6); }
+  function contempler(dt: number) { const a = apres!; a.t += dt; const q = w.player.pos, d = loin(q, a); if (q.y > Math.max(a.y + 4, BORD.bas) || d > AUBE.pas || (Math.abs(q.x - GRAND_MUR.x) > BORD.cote && d > BORD.pas)) w.camera.focus = null; if (d < AUBE.pas && a.t < AUBE.silence) return; apres = null; rondes?.reprendre(); w.camera.focus = null; w.audio.hush?.(null, 5); jouer('lampes', 6); }
 
   // ───── le mur de la loge ─────
   /** L'ombre d'échelle que fait NOTRE lanterne, à la trappe. La veilleuse la fait déjà ; mais ce n'est pas elle qui l'empêche de détourner les yeux. */
@@ -130,9 +139,14 @@ export default function lampes(): Level {
     const m = matchLadder(w.mask({ light: l, target: { kind: 'wall', y: G.loge.n, rect: CIBLE }, cell: 2 }), 2, { fit: { x0: ECHELLE.x - CIBLE.x, x1: ECHELLE.x + ECHELLE.w - CIBLE.x, top: G.trappe.z0, tol: G.fit.tol } });
     vue = { ...l.pos, score: m?.score ?? 0, t: .1 }; return vue.score;
   }
+  /** On a le temps de voir ce qu'on fait : l'ombre approche, le bois craque, le bord s'allume ; elle ne tient qu'une fois la lumière au repos. */
+  function desirer(dt: number, juste: boolean) {
+    const p = w.player, bouge = w.lantern.carried && Math.hypot(p.vel.x, p.vel.y) > DESIR.marche, part = CROIRE * DESIR.offre, trop = bouge && cru < CROIRE && cru >= part; cru = !juste ? Math.max(0, cru - dt * 2) : trop ? Math.max(part, cru - dt) : Math.min(CROIRE, cru + dt); tait = Math.max(0, tait - dt);
+    if (!cru) dit = 0; const b = DESIR.bois[dit]; if (juste && b !== undefined && cru >= b * CROIRE && !tait) { tait = DESIR.tait; son('step_wood', { x: G.trappe.x, y: G.loge.n }, .4 + .2 * dit, .62 + .14 * dit); dit++; }
+  }
   function loge(dt: number) {
     const p = w.player, q = lui!; let ou: { x: number; z: number } | null = null;
-    if (q.humeur === 'regarde') { const juste = echelle(dt) >= JUSTE * w.threshold(1, 'confiance'); ou = juste ? { x: G.trappe.x, z: 62 } : null; if (!ou) { const f = w.findShape('echelle', 'chevet', { x: 764, y: 0, w: 220, h: 132 }, { loose: true }); if (f) ou = { x: f.x, z: f.z + f.heightPx / 2 }; } cru = borne(cru + (juste ? dt : -dt * 2), 0, CROIRE); } else cru = Math.max(0, cru - dt * 4);
+    if (q.humeur === 'regarde') { const juste = echelle(dt) >= JUSTE * w.threshold(1, 'confiance'); ou = juste ? { x: G.trappe.x, z: 62 } : null; if (!ou) { const f = w.findShape('echelle', 'chevet', { x: 764, y: 0, w: 220, h: 132 }, { loose: true }); if (f) ou = { x: f.x, z: f.z + f.heightPx / 2 }; } desirer(dt, juste); } else desirer(dt * 2, false);
     // monter à une ombre que personne ne regarde : la main passe au travers, et on l'entend se cacher davantage
     vide = Math.max(0, vide - dt); pousse = !occupe && !p.frozen && p.pos.y < G.loge.n + 13 && Math.abs(p.pos.x - G.trappe.x) < 17 && w.input.move.y < -.5 && cru <= 0 ? pousse + dt : 0; if (pousse > VIDE.pousse && !vide) { vide = VIDE.repos; w.run(choses.traverse()); }
     q.update(dt, ou); const tient = cru >= CROIRE || (cru > 0 && p.z > 0); w.setBelief('echelle', cru / CROIRE, ECHELLE); w.setSolidShadow('echelle', tient && q.humeur === 'regarde', ECHELLE, false, 'chevet');
@@ -185,8 +199,8 @@ export default function lampes(): Level {
   }
   /** Elle est posée, et l'on attend. Loin d'elle, la vue nous suit ; près d'elle, il recommence, l'autre répond, et à la fin il le fait seul. */
   function offrir(dt: number) {
-    const p = w.player, d = loin(p.pos, { x: NICHE.x, y: N + 24 }); if (d > OFFRE.quitte) { if (offre) { w.camera.focus = null; offre = signe = 0; } return; } if (d > 40) return;
-    if (!offre) w.camera.focus = { ...GRAND_MUR }; offre += dt; signe += dt; if (!p.hasHelmet) return; if (offre > OFFRE.seul) { w.run(couvrir()); return; }
+    const p = w.player, d = loin(p.pos, { x: NICHE.x, y: N + 24 }); if (d > OFFRE.quitte) { if (offre) { w.camera.focus = null; offre = signe = 0; } return; } if (d > 40) { if (offre && p.pos.y > BORD.bas) w.camera.focus = null; return; }
+    w.camera.focus = p.pos.y > BORD.bas ? null : w.camera.focus ?? { ...GRAND_MUR }; offre += dt; signe += dt; if (!p.hasHelmet) return; if (offre > OFFRE.seul) { w.run(couvrir()); return; }
     if (signe > OFFRE.encore && w.input.idle > 1.5) { signe = 0; rondes?.repondre(); w.run((function* (): Script { tenir(); yield* lever(); rendre(); })()); }
   }
   /** Puis il fait ce qu'il a vu faire : la petite cloche, à deux mains, lentement. Personne ne l'en empêche. */
@@ -229,10 +243,10 @@ export default function lampes(): Level {
       if (loinDici) { entrer(); if (point === 'miroir') dehors!.dejaRendu(); else { w.run(w.fade(0, 2)); w.run(dehors!.arriver()); } return; }
       veilleuse = w.lights.find(l => l.id === 'veilleuse')!; w.camera.bounds = point === 'loge' || fini ? LOGE : NEF; gens = new Gardiens(w); lui = new Souffrant(w, veilleuse); rondes = new Rondes(w, S[point] ?? null); vague = new Vague(w, () => (banc ? notreX : null));
       cape = new Cape(w, { pris: v => { if (!occupe) { tenir(); w.run(prendre(v)); } }, rentre: v => { rondes?.rentrer(v); } }); cloche = new PetiteCloche(w, 'lampes_' + (debut ? 'a' : 'b'), { libre: () => !occupe && !p.frozen, tient: oui => { occupe = p.frozen = oui; } });
-      choses = new Choses(w, { tenir, rendre, son, devant: k => { lui?.main_devant(k); }, gemir: () => { lui?.gemir(); }, frole: x => { gens?.frole(x); }, repond: x => { if (banc && x === notreX) son('lamp_tick', { x, y: N }, .3, .7); else vague.une(x); } });
+      choses = new Choses(w, { tenir, rendre, son, devant: k => { lui?.main_devant(k); }, gemir: () => { lui?.gemir(); }, frole: x => { gens?.frole(x); }, repond: x => { if (banc && x === notreX) son('lamp_tick', { x, y: N }, .3, .7); else vague.une(x); }, etoffe: k => { if (lambeau) lambeau.frame = LAMBEAUX[Math.round(k * (LAMBEAUX.length - 1))]!; }, terre: () => terre });
       appel = new Appel(w, x => { if (banc) { claquer(x, .9); son('bell', { x, y: N }, .2, 1.9); } else { son('bell', { x, y: N }, .22, 1.7); rondes?.repondre(); } });
       // un lambeau de sa robe est resté au barreau tordu, à hauteur d'enfant : c'est par là qu'il passait ; et la dernière lampe luit au travers
-      w.extraSprites.push({ frame: LAMBEAU, x: G.grille.manque - 14, y: N + 3.6, z: 21 }); w.lights.push({ id: 'breche', pos: { x: G.grille.manque, y: N + 20, z: 46 }, radius: 80, color: [1, .64, .34], intensity: 1.05, flicker: .3, castsShadow: false, lointaine: true });
+      w.extraSprites.push(lambeau = { frame: LAMBEAUX[0]!, x: G.grille.manque - 14, y: N + 3.6, z: 21 }); w.lights.push({ id: 'breche', pos: { x: G.grille.manque, y: N + 20, z: 46 }, radius: 80, color: [1, .64, .34], intensity: 1.05, flicker: .3, castsShadow: false, lointaine: true });
       const c = S.chaise!, fixe = { pickable: false }, sec = (...a: Parameters<World['addObject']>) => { const o = w.addObject(...a); o.castsShadow = false; return o; };
       w.addObject('ratelier', { ...S.ratelier!, z: 0 }, 0, 0, fixe); w.addObject('chaise', { ...c, z: 0 }, G.chaise.yaw, 0, fixe); w.addObject('chale', { ...c, z: 0 }, G.chaise.yaw, 0, fixe); sec('tas_lampiste', { ...S.tas!, z: 0 }, 0, 0, fixe); sec('lampe_fenetre', { ...G.lampe, z: 0 }, 0, 0, fixe);
       G.grille.panneaux.forEach((x, i) => { w.addObject(i ? 'grille' : 'grille_trou', { x, y: N, z: 0 }, 0, 0, fixe).visible = false; });
@@ -246,7 +260,7 @@ export default function lampes(): Level {
       rondes?.sourd(p.pos.y < N + 4); rondes?.update(); vague.update(dt); nuit.update(w, dt, auClair, cape.fondu); cloche.update(dt); if (!occupe && rondes && !rondes.finie) cape.update(rondes.tous);
       if (banc) {
         // elle garde un peu de la veille : c'est la seule. Sous la cloche on la sent de loin ; à l'oeil, il faut être devant
-        const pres = borne(1.4 - loin(p.pos, { x: notreX, y: N + 14 }) / 34, 0, 1); banc.tiede.intensity = pres * (.28 + .06 * Math.sin(t * 1.7)); w.warm = { pos: { x: notreX, y: N + 8, z: G.banquette.h + 6 }, r: 8, k: .6 }; if (!occupe && (tic -= dt) < 0) { tic = 3 + 2.4 * Math.abs(Math.sin(t * 12.9)); const x = borne(p.pos.x + 150 * Math.sin(t * 5.3), G.mur.x0 + 20, G.mur.x1 - 20); if (Math.abs(x - notreX) > 40) { claquer(x, .4); w.ping({ x, y: N + 14, z: 40 + 130 * Math.abs(Math.sin(t * 3.1)) }, .25); } }
+        const pres = borne(1.4 - loin(p.pos, { x: notreX, y: N + 14 }) / 34, 0, 1); banc.tiede.intensity = pres * (.28 + .06 * Math.sin(t * 1.7)); banc.meche.frame = MECHE[Math.floor(t * FUMEE) % MECHE.length]!; w.warm = { pos: { x: notreX, y: N + 8, z: G.banquette.h + 6 }, r: 8, k: .6 }; if (!occupe && (tic -= dt) < 0) { tic = 3 + 2.4 * Math.abs(Math.sin(t * 12.9)); const x = borne(p.pos.x + 150 * Math.sin(t * 5.3), G.mur.x0 + 20, G.mur.x1 - 20); if (Math.abs(x - notreX) > 40) { claquer(x, .4); w.ping({ x, y: N + 14, z: 40 + 130 * Math.abs(Math.sin(t * 3.1)) }, .25); } }
         if (devant()) { w.hint('lantern', { x: notreX, y: N + 7, z: G.banquette.h + 18 }); if (w.input.pressed('lantern')) { w.run(reprendre()); return; } }
       }
       if (apres) contempler(dt); if (lui && !lui.parti) loge(dt);

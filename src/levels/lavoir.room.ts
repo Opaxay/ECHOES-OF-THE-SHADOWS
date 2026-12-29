@@ -97,7 +97,7 @@ export const LAVOIR: RoomDef = {
     wall('mur_cerfvolant', 340, 466, 10, 118),
     wall('mur_bougies', 190, 316, 74, 118),
     // l'ourlet ondule de deux pixels autour de la ligne nominale : l'écran l'englobe
-    ...G.cloths.map(c => ({ id: c.id, y: c.y, x0: c.x0 - 1, x1: c.x1 + 1, z0: c.z0 - 2, z1: c.z1 + 1, cloth: true })),
+    ...G.cloths.map(c => ({ id: c.id, y: c.y, x0: c.x0 - 1, x1: c.x1 + 1, z0: c.z0 - 2, z1: c.z1 + 1, cloth: true, devant: true })),
   ],
   occluders: [
     ...G.pillars.map((p): Occluder => ({ kind: 'cyl', x: p.x, y: p.y, r: G.pillarR, z0: 0, z1: G.pillarH })),
@@ -105,7 +105,7 @@ export const LAVOIR: RoomDef = {
     ...G.basins.map((b): Occluder => ({ kind: 'box', x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, z0: 0, z1: b.h - 7, noSupport: true })),
     // la dalle de l'escalier est isolée au milieu du passage ; les autres touchent le bord sud, leur ombre sort de l'image
     ...G.slabs.filter(s => s.id === 'd5').map((s): Occluder => ({ kind: 'box', x0: s.x0, x1: s.x1, y0: s.y0, y1: s.y1, z0: 0, z1: 10, noSupport: true })),
-    ...G.blocks.map((b): Occluder => ({ kind: 'box', x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, z0: 0, z1: b.h })),
+    ...G.blocks.map((b): Occluder => ({ kind: 'box', x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, z0: 0, z1: b.h, aimant: true })),
   ],
   solids: [
     northWall(),

@@ -23,7 +23,7 @@ interface Best { score: number; m: Found | null; scene?: SceneMatch | null; near
 interface Job { key: string; /** ce qui la périme, voir signature() */ kind: number; /** les lampes qui comptent ; absent : toutes */ near?: Near; /** ce que la question a de mobile */ salt: number; used: number; sig: number; steps: (best: Best) => (() => number)[]; queue: (() => number)[] | null; run: Best; runSig: number; out: Best; /** passe après les vraies questions, une à la fois */ low: boolean }
 type Near = (l: Light) => boolean;
 /** Comment se tient le bord : voir Scene.belief. */
-export type Edge = Pick<Scene['belief'][number], 'trouble' | 'pale' | 'vide'> & { /** l'ombre est devenue réelle : l'encre la remplit, puis elle durcit. Un nombre : elle se tient là ces secondes, puis s'efface seule, quoi qu'en dise le lieu */ reelle?: boolean | number };
+export type Edge = Pick<Scene['belief'][number], 'trouble' | 'pale' | 'vide' | 'jauge'> & { /** l'ombre est devenue réelle : l'encre la remplit, puis elle durcit. Un nombre : elle se tient là ces secondes, puis s'efface seule, quoi qu'en dise le lieu */ reelle?: boolean | number };
 /** s qu'il lui faut pour prendre, et pour se défaire. */
 const PRENDRE = .44, LACHER = .3;
 /** À partir d'où elle durcit, et s que met le reflet à la parcourir. */
@@ -216,7 +216,7 @@ export class Beliefs {
   }
   /** Le lieu montre-t-il déjà quelque chose là ? */
   private shown(r: Rect) { for (const g of this.glows.values()) if (!g.onFloor && g.want > 0 && croise(g.rect, r)) return true; return false; }
-  scene(): Scene['belief'] { const n = this.near.glow(), l: Scene['belief'] = [...this.glows.values()].filter(g => g.amount > .01).map(g => ({ amount: g.amount, rect: g.rect, onFloor: g.onFloor, trouble: g.edge?.trouble, pale: g.edge?.pale, vide: g.edge?.vide, prise: g.prise, eclat: g.eclat })); return n ? [...l, n] : l; }
+  scene(): Scene['belief'] { const n = this.near.glow(), l: Scene['belief'] = [...this.glows.values()].filter(g => g.amount > .01).map(g => ({ amount: g.amount, rect: g.rect, onFloor: g.onFloor, trouble: g.edge?.trouble, pale: g.edge?.pale, vide: g.edge?.vide, jauge: g.edge?.jauge, prise: g.prise, eclat: g.eclat })); return n ? [...l, n] : l; }
 
   // ── matière ──
   solid(id: string, on: boolean, rect: Rect, floor: boolean, shadow: boolean, screenId?: string) {

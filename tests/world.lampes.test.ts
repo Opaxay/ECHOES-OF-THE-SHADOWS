@@ -1,7 +1,8 @@
 /** Les lampes à pied : jouées par les vraies touches. */
 import { describe, expect, it } from 'vitest';
+import type { Action } from '../src/core/types';
+import { FIXED } from '../src/input/bindings';
 import type { Lamp } from '../src/levels/api';
-import { Approche } from '../src/world/shadowscene';
 import type { GameWorld } from '../src/world/index';
 import { bodies, play, watcher } from './world.kit';
 
@@ -34,8 +35,15 @@ describe('prendre et poser', () => {
   });
   it('en main, la molette la règle aussi, et chaque cran s\'entend ; il n\'en appelle personne', () => {
     let calls = 0; const { world: w, robot: r, log } = play({ init: q => { q.lamps.push(ramp({ notch: 1 })); }, level: { onSignal: () => { calls++; } } }); r.putLantern(230, 230); r.takeLamp('a'); r.walkTo(120, 240); log.length = 0;
-    for (const [k, n, son] of [['rotR', 2, 'item_rotate'], ['rotR', 2, 'item_refuse'], ['rotL', 1, 'item_rotate'], ['rotL', 0, 'item_rotate'], ['rotL', 0, 'item_refuse']] as const) { log.length = 0; r.tap(k); r.wait(.4); expect(w.lamps[0]!.notch).toBe(n); expect(log, `${k} vers ${n}`).toContain(son); expect(w.lamps[0]!.carried).toBe(true); }
-    expect(light(w)!.pos.z).toBeCloseTo(18, 0); r.tap('rotR'); r.tap('rotR'); r.wait(.2); r.tap('rotL'); r.tap('rotL'); r.wait(.8); expect(calls).toBe(0);
+    for (const [k, n, son] of [['rotL', 2, 'item_rotate'], ['rotL', 2, 'item_refuse'], ['rotR', 1, 'item_rotate'], ['rotR', 0, 'item_rotate'], ['rotR', 0, 'item_refuse']] as const) { log.length = 0; r.tap(k); r.wait(.4); expect(w.lamps[0]!.notch).toBe(n); expect(log, `${k} vers ${n}`).toContain(son); expect(w.lamps[0]!.carried).toBe(true); }
+    expect(light(w)!.pos.z).toBeCloseTo(18, 0); r.cran(true); r.cran(true); r.wait(.2); r.cran(false); r.cran(false); r.wait(.8); expect(calls).toBe(0);
+  });
+  it('la molette vers le haut monte la flamme, vers le bas la descend, posée ou en main ; à la manette, RB monte et LB descend', () => {
+    for (const main of [false, true]) for (const pad of [false, true]) {
+      const { world: w, robot: r, input } = play({ init: q => { q.lamps.push(ramp({ notch: 1 })); } }), haut = pad ? 'Pad5' : 'WheelUp', bas = pad ? 'Pad4' : 'WheelDown', geste = (c: string) => (Object.keys(input.bindings) as Action[]).find(a => [...input.bindings[a], ...(FIXED[a] ?? [])].includes(c))!;
+      if (main) { r.putLantern(230, 230); r.takeLamp('a'); } else { r.walkTo(150, 196); r.aim(160, 190, 20); r.step(3); expect(w.hand.target).toEqual({ kind: 'lamp', id: 'a' }); } if (pad) w.input.device = 'pad'; const z = light(w)!.pos.z;
+      r.tap(geste(haut)); r.wait(.5); expect(light(w)!.pos.z, `${haut}, main ${main}`).toBeGreaterThan(z + 10); r.tap(geste(bas)); r.tap(geste(bas)); r.wait(.6); expect(light(w)!.pos.z, `${bas}, main ${main}`).toBeLessThan(z - 10);
+    }
   });
   it('en main, un clic la pose là où l\'on montre, un fantôme le dit avant ; ce qu\'on touche en plein passe d\'abord', () => {
     const { world: w, robot: r } = play({ init: q => { q.lamps.push(ramp({ notch: 2 })); q.addObject('mannequin', { x: 150, y: 250, z: 0 }); } }), l = w.lamps[0]!; r.putLantern(230, 230); r.takeLamp('a'); r.walkTo(120, 230);
@@ -82,11 +90,6 @@ describe('l\'image que deux lampes composent', () => {
     // un peu loin : ce mur-ci n'a que 90 px, et sa plume ne doit pas toucher le bord
     r.walkTo(150, 243); r.putLantern(130, 222); expect(see()).toBeNull(); expect(r.notch('a', 2)).toBe(true); const m = see(); expect(m?.a.lamp).toBe('lampe:a'); expect(m?.b.lamp).toBe('lanterne'); expect(m!.a.h).toBeGreaterThan(m!.b.h);
     expect(r.notch('a', 1)).toBe(true); expect(see()).toBeNull();
-  });
-  it('l\'ombre qui avance se croit à la durée, lanterne à la main', () => {
-    const { world: w, robot: r } = play({ init: q => { q.addObject('mannequin', { x: 130, y: 131, z: 0 }); q.room.reach = 240; } }), a = new Approche(); r.walkTo(165, 274);
-    for (let i = 0; i < 600 && a.vu < .9; i++) { const m = w.findShape('marionnette', 'mur', LARGE); a.update(m && { x: m.x, z: m.z, h: m.heightPx }, 1 / 60); w.input.injectMove(w.player.pos.y > 206 ? { x: -.24, y: -.24 } : { x: 0, y: 0 }); r.step(); } w.input.injectMove({ x: 0, y: 0 });
-    expect(a.vu).toBeGreaterThanOrEqual(.9); expect(a.perdu).toBe(false);
   });
 });
 

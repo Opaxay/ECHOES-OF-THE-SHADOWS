@@ -5,6 +5,7 @@
 import type { Action, Flip, Input, ItemId, PlacedObject, Vec2 } from '../core/types';
 import { dist } from './geom';
 import { MIN_R, REACH } from './hand';
+import { hausse } from './lampes';
 import type { GameWorld } from './index';
 import { DEBOUT, shapeOf } from './items';
 import { FLAME, fireZ } from './lantern';
@@ -97,7 +98,9 @@ export class Robot {
   /** Prend une lampe à pied, la main vide, en la montrant. */
   takeLamp(id: string): boolean { const c = this.w.lampes.get(id); if (!c || this.w.inHand) return !!c?.state.carried; if (!this.toward(id)) return false; this.tap('lantern'); this.step(10); return c.state.carried; }
   /** Règle la hauteur d'une lampe posée. */
-  notch(id: string, n: 0 | 1 | 2): boolean { const l = this.w.lampes.get(id)?.state; if (!l || l.carried || !this.toward(id)) return false; for (let k = 0; k < 3 && l.notch !== n; k++) this.tap(n > l.notch ? 'rotR' : 'rotL'); this.step(30); return l.notch === n; }
+  notch(id: string, n: 0 | 1 | 2): boolean { const l = this.w.lampes.get(id)?.state; if (!l || l.carried || !this.toward(id)) return false; for (let k = 0; k < 3 && l.notch !== n; k++) this.cran(n > l.notch); this.step(30); return l.notch === n; }
+  /** Un cran de plus ou de moins au mât qu'il montre ou qu'il tient : la molette vers le haut le monte ; à la manette, RB. */
+  cran(haut: boolean) { this.tap(hausse(1, this.w.input.device) > 0 === haut ? 'rotR' : 'rotL'); }
   private toward(id: string) { const c = this.w.lampes.get(id)!, { x, y } = c.state.pos; this.stow(); if (!this.approach(x, y, 28)) return false; this.aim(x, y, c.state.pos.z + c.mast * .5); this.step(2); const t = this.w.hand.target; return t?.kind === 'lamp' && t.id === id; }
   /** Met ou ôte la petite cloche. */
   helmet(on: boolean): boolean { const p = this.w.player; if (p.helmet !== on) { this.tap('lantern'); this.step(30); } return p.helmet === on; }

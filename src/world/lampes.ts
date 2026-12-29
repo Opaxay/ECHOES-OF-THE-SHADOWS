@@ -64,5 +64,7 @@ export class Lampes {
     if (n < 0 || n > 2) { w.sfx('item_refuse', at, { of: 'lampe_rampe', gain: .4 }); return; } c.state.notch = n as Lamp['notch']; w.sfx('item_rotate', at, { of: 'lampe_rampe', rate: .9 + n * .12 }); w.noise(at, 18);
   }
 }
+/** Ce que veut un tour, pour un mât : la molette poussée vers le haut (rotL) le monte, vers le bas (rotR) le descend ; à la manette, RB (rotR) le monte et LB le descend. */
+export const hausse = (turn: number, dev: 'kbm' | 'pad') => (dev === 'pad' ? turn : -turn);
 /** Écart au héros, plus petit pour ce qu'il a devant lui. */
 export const front = (from: Vec2, f: Vec2, at: Vec2) => { const dx = at.x - from.x, dy = at.y - from.y, d = dist(from, at) || 1; return d * (1.3 - .5 * ((dx * f.x + dy * f.y) / d)); };

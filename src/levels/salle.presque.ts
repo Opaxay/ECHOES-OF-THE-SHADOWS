@@ -1,9 +1,9 @@
 /**
  * CE QUI EST PRESQUE JUSTE. Une salle ne dit pas seulement oui ou non : elle se penche, elle retombe, et elle dit ce qui cloche.
- * Le petit sur ses épaules, la fenêtre, la flamme dedans : chaque fois une seule chose à lire, et c'est ici qu'on la juge.
+ * Le petit sur ses épaules, la fenêtre, la flamme dedans, le petit qui revient : chaque fois une seule chose à lire, et c'est ici qu'on la juge.
  */
-import type { Light, ShadowMask } from '../core/types';
-import { flammeDans, jugerFenetre, ombreDuChassis, surSesEpaules, type Faute, type Ouverture } from '../world/shadowscene';
+import type { Light, PlacedObject, ShadowMask, Vec2 } from '../core/types';
+import { flammeDans, jugerFenetre, ombreDuChassis, ombreDuPetit, surSesEpaules, type Faute, type Ouverture } from '../world/shadowscene';
 import type { World } from './api';
 import { CADRE } from './salle.conte';
 import { HOMME, SALLE_GEO as G } from './salle.room';
@@ -18,6 +18,31 @@ const RIEN = { net: 0, x: 0, z: 0, w: 0, h: 0 };
 export interface Vue extends Ouverture { faute: Faute | null; pres: number; lampe: string }
 /** La flamme la plus proche des carreaux. `chaud` 0..1 : ce qu'ils en sentent. */
 export interface Lueur { x: number; z: number; d: number; dedans: boolean; bas: boolean; chaud: number; lampe: string }
+
+/**
+ * LE PETIT QUI REVIENT. Son ombre, entre l'homme et la fenêtre, petite puis nettement plus grande. px sur la toile, sauf `autour`.
+ * Large exprès : `x0`, `x1`, où doit tomber son milieu ; `autour`, `d0`, `d1` : son pantin, de côté et depuis la toile ; `tete` : au-delà, le lambrequin lui mange le chapeau.
+ * Il faut l'avoir vue `fois` plus petite. Mais jamais plus grande que `assez` : le trou de la souffleuse empêche de reculer, on part souvent d'une ombre déjà moyenne ; et alors `encore` suffit. Jamais plus petite que `moins`.
+ * `juste` : pleine de cette part-là, elle finit de se remplir toute seule. Jamais une ombre presque entièrement claire à qui l'on ne répond pas.
+ * `monte`, `descend` : s pour se remplir, et pour se vider.
+ */
+export const GRANDIT = { x0: 168, x1: 274, autour: 46, d0: 5, d1: 58, tete: 134, fois: 1.18, moins: 52, assez: 62, encore: 1.1, juste: .7, monte: 1.2, descend: 3 } as const;
+export type Ecart = 'cote' | 'grande';
+/** L'ombre du petit, par la lampe qui la jette le mieux ; `ecart` null : elle est où il faut. `chez` : c'est près de sa croix qu'on tient son pantin. */
+export interface Retour { x: number; z: number; h: number; ecart: Ecart | null; chez: boolean }
+export function jugerRetour(o: Pick<PlacedObject, 'pos'>, p: { x: number; z: number; h: number }): Retour {
+  const R = GRANDIT, d = o.pos.y - G.nord, chez = Math.abs(o.pos.x - G.croix.x) <= R.autour && d >= R.d0 && d <= R.d1; return { ...p, chez, ecart: !chez || p.x < R.x0 || p.x > R.x1 ? 'cote' : p.z + p.h > R.tete ? 'grande' : null };
+}
+/** De combien il a grandi. Rien ne se perd d'un coup : une ombre qui saute parce que la lanterne change de main, qui déborde ou qui passe à côté redescend doucement, et reprend où elle en était. */
+export class Grandir {
+  /** 0..1, ce dont son ombre est pleine */ vu = 0; /** la plus petite qu'on ait vue de lui ici */ bas = Infinity;
+  /** la taille où il sera assez grand */
+  get but() { const R = GRANDIT; return Math.max(Math.min(Math.max(this.bas * R.fois, R.moins), R.assez), this.bas * R.encore); }
+  update(m: Retour | null, dt: number): number {
+    const R = GRANDIT; if (m?.chez && m.h < this.bas) this.bas = m.h; const part = m && !m.ecart ? Math.max(0, (m.h - this.bas) / (this.but - this.bas)) : 0, veut = part >= R.juste ? 1 : part;
+    return this.vu = veut > this.vu ? Math.min(veut, this.vu + dt / R.monte) : Math.max(veut, this.vu - dt / R.descend);
+  }
+}
 
 export class Presque {
   /** 0 rien .. 1 l'image entière */ note = 0;
@@ -59,4 +84,15 @@ export class Presque {
   lueur(): Lueur | null {
     let best: Lueur | null = null; for (const l of this.lampes()) { const v = flammeDans(l.pos, G.nord, G.marque), q = !v.dedans && this.aupied(l) ? { ...v, d: 0, dedans: true, bas: false } : v; if (q.d < 70 && (!best || q.d < best.d)) best = { ...q, chaud: Math.max(0, 1 - q.d / 70), lampe: l.id }; } return best;
   }
+
+  /** Le petit qui revient : son ombre à chaque image, par un calcul qui ne tremble pas ; debout sur le plancher ou tenu à bout de bras, la lampe dans la main ou posée. */
+  retour(): Retour | null {
+    const o = this.w.objects.find(q => q.model === 'mannequin') ?? this.tenu(); let best: Retour | null = null; if (!o) return null; const note = (q: Retour) => (q.ecart ? (q.ecart === 'grande' ? 1 : 0) : 2);
+    for (const l of this.lampes()) { const p = ombreDuPetit(o, l, G.nord); if (!p || p.x < G.toile.x0 || p.x > G.toile.x1 || p.z > G.lambrequin.z || p.z + p.h < 20) continue; const q = jugerRetour(o, p); if (!best || note(q) > note(best) || note(q) === note(best) && q.h > best.h) best = q; }
+    return best;
+  }
+  /** Le petit qu'on tient, là où son ombre se fait. */
+  private tenu() { const h = (this.w as World & { casters?(): PlacedObject[] }).casters?.().find(q => q.model === 'mannequin'); return h && !this.w.objects.includes(h) ? h : null; }
+  /** Où est le pantin qu'on a dans la main ; null, s'il n'y est pas. */
+  enMain(): Vec2 | null { const o = this.tenu(); return o && { x: o.pos.x, y: o.pos.y }; }
 }

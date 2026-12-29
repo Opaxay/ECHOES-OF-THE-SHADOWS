@@ -5,11 +5,13 @@ import { MODELS } from '../src/art/models/index';
 import { chargerPublic } from '../src/art/public';
 import { createInput } from '../src/input/input';
 import salle from '../src/levels/salle';
+import { GRANDIT, Grandir, jugerRetour, type Retour } from '../src/levels/salle.presque';
 import { HOMME, SALLE_GEO as G } from '../src/levels/salle.room';
 import { attache } from '../src/puppets/index';
 import { createWorld } from '../src/world/index';
 import { quietAudio } from '../src/world/quiet';
 import { Robot } from '../src/world/robot';
+import { ombreDuPetit } from '../src/world/shadowscene';
 
 const N = G.nord, A = G.axe;
 async function start(point = 'start', keep: Partial<SaveData> = {}) {
@@ -123,7 +125,7 @@ describe('la salle', { timeout: 240_000 }, () => {
     for (const main of ['lampe posée', 'lampe tenue', 'lanterne levée'] as const) {
       const p = await start('fenetre'), { w, r } = p, elle = w.puppets.get('souffleuse')!, fen = () => w.lights.find(l => l.id === 'fenetre'); r.wait(.5); expect(elle.anim).toBe('mime_grandit'); cadrer(p); expect(r.until(() => !!fen(), 3), 'une seconde suffit').toBe(true); expect(r.until(() => froide(p), 6)).toBe(true);
       expect(fen()!.intensity).toBeLessThan(.1); expect(w.checkpointId).toBe('fenetre'); r.wait(3); expect(w.objects.some(o => o.model === 'cape_theatre'), 'il est remonté').toBe(false); expect(elle.anim).toBe('mime_allume'); expect(w.checkpointId).toBe('fenetre');
-      if (main === 'lampe posée') allumer(p); else if (main === 'lampe tenue') { expect(r.takeLamp('rampe')).toBe(true); for (let i = 0; i < 2; i++) { r.tap('rotR'); r.step(6); } r.walkTo(G.marque.x, N + 26, { near: 4 }); } else { r.takeLantern(); r.walkTo(G.marque.x, N + 14, { near: 4 }); r.wait(2); expect(w.checkpointId, 'pas levée').toBe('fenetre'); r.press('raise', true); }
+      if (main === 'lampe posée') allumer(p); else if (main === 'lampe tenue') { expect(r.takeLamp('rampe')).toBe(true); for (let i = 0; i < 2; i++) { r.cran(true); r.step(6); } r.walkTo(G.marque.x, N + 26, { near: 4 }); } else { r.takeLantern(); r.walkTo(G.marque.x, N + 14, { near: 4 }); r.wait(2); expect(w.checkpointId, 'pas levée').toBe('fenetre'); r.press('raise', true); }
       expect(r.until(() => fen()!.intensity > .45, 4), main).toBe(true); r.press('raise', false); p.jusque('revient');
     }
   });
@@ -146,7 +148,7 @@ describe('la salle', { timeout: 240_000 }, () => {
     const v = await start('revient', { bag: ['mannequin', 'perche', 'cape_theatre'], flags: { sl_v: 2, sl_etape: 4, sl_vu: 1, sl_fen: 298 } }); v.r.wait(.5); expect(v.w.player.bag.filter(Boolean)).toEqual(['mannequin']);
   });
   it('sa lampe dans la main, la molette règle son mât et le clic la pose, même devant le châssis', async () => {
-    const p = await start('fenetre'), { w, r } = p, o = () => w.objects.find(q => q.model === 'cape_theatre')!; cadrer(p, 200, 60, 100); expect(r.takeLamp('rampe')).toBe(true); r.walkTo(200, N + 40, { near: 4 }); r.aim(200, N + 60, 28); r.step(3); const yaw = o().yaw, n = w.lamps[0]!.notch; r.tap('rotR'); r.step(6); expect(o().yaw).toBe(yaw); expect(w.lamps[0]!.notch).toBe(n + 1);
+    const p = await start('fenetre'), { w, r } = p, o = () => w.objects.find(q => q.model === 'cape_theatre')!; cadrer(p, 200, 60, 100); expect(r.takeLamp('rampe')).toBe(true); r.walkTo(200, N + 40, { near: 4 }); r.aim(200, N + 60, 28); r.step(3); const yaw = o().yaw, n = w.lamps[0]!.notch; r.cran(true); r.step(6); expect(o().yaw).toBe(yaw); expect(w.lamps[0]!.notch).toBe(n + 1);
     r.tap('use'); r.wait(.6); expect(w.lamps[0]!.carried).toBe(false); expect(w.player.bag.includes('cape_theatre')).toBe(false); expect(o()).toBeTruthy(); r.wait(.2); expect(r.pick('cape_theatre'), 'main vide, on le reprend').toBe(true);
   });
   it('elle recommence quand on sonne, et quand on s\'approche', async () => {
@@ -201,7 +203,6 @@ describe('la salle', { timeout: 240_000 }, () => {
   });
   it('trop tôt : la salle retient son souffle, et elle lève le doigt', async () => {
     const p = await start('epaules', { bag: ['mannequin'] }), { w, r, log } = p, elle = w.puppets.get('souffleuse')!; r.wait(1); const g = () => log.filter(l => /gasp/.test(l)).length, a = g(); cadrer(p); expect(r.until(() => elle.anim === 'non', 5), 'le châssis au bon endroit').toBe(true); expect(g()).toBeGreaterThan(a); r.wait(3); expect(w.checkpointId).toBe('epaules'); expect(w.puppets.get('homme')).toBeTruthy();
-    const q = await start('start', { bag: ['mannequin'] }); libre(q); const e = q.w.puppets.get('souffleuse')!; q.r.walkTo(416, N + 24); q.r.ring(); expect(q.r.until(() => e.anim === 'non', 4), 'la clochette gravée').toBe(true);
   });
   it('une lampe posée au pied de la fenêtre suffit, même au plus bas ; pas celle qui y était déjà', async () => {
     const flags = { sl_v: 2, sl_etape: 3, sl_vu: 1, sl_fen: 304 }, p = await start('fenetre', { flags }); p.r.putLantern(250, N + 96); p.r.takeLamp('rampe'); p.r.putLamp(G.marque.x, N + 36); expect(p.w.lamps[0]!.notch).toBe(0); p.jusque('revient');
@@ -214,5 +215,60 @@ describe('la salle', { timeout: 240_000 }, () => {
   });
   it('partir sans sa lanterne : elle l\'appelle, et il la regarde', async () => {
     const p = await start('soir'), { w, r } = p; r.putLantern(330, N + 60); for (const o of [...w.objects]) if (o.model === 'mannequin') w.removeObject(o.uid); w.player.bag.fill(null); r.wait(1.5); r.walkTo(30, N + 68); p.input.injectMove({ x: -1, y: 0 }); expect(r.until(() => w.lights.some(l => l.id === 'appel' && l.intensity > .8), 4)).toBe(true); p.input.injectMove({ x: 0, y: 0 }); expect(w.player.facing).toBe('e'); expect(p.partis).toEqual([]); libre(p, 6); expect(w.lights.some(l => l.id === 'appel')).toBe(false);
+  });
+});
+
+/** Ce qu'un joueur neuf a fait soixante et onze coups durant, sans que rien ne lui dise oui. */
+describe('le petit qui revient', { timeout: 240_000 }, () => {
+  beforeAll(async () => { await chargerPublic(); });
+  const plein = (v: Partie) => v.w.scene(1).belief.find(b => b.jauge)?.amount ?? 0, reparti = ({ w }: Partie) => w.puppets.has('petit');
+  /** l'ombre du pantin en (px, d), lampe tenue en (lx, dl) */
+  const ombre = (px: number, d: number, lx: number, dl: number): Retour | null => { const o = { uid: 1, model: 'mannequin', pos: { x: px, y: N + d, z: 0 }, yaw: 0, flip: 0, castsShadow: true, visible: true } as never, p = ombreDuPetit(o, { pos: { x: lx, y: N + dl, z: 18 } }, N); return p && jugerRetour(o, p); };
+  /** on tient chaque place `s` secondes */
+  const suivre = (g: Grandir, l: readonly (readonly [px: number, d: number, lx: number, dl: number, s: number])[]) => { for (const [px, d, lx, dl, s] of l) for (let i = 0; i < s * 60; i++) if (g.update(ombre(px, d, lx, dl), 1 / 60) >= 1) return 1; return g.vu; };
+  it('petite puis plus grande : de partout sur la scène, et le trou de la souffleuse laisse toujours assez de recul', () => {
+    const fond = G.trou.y0 - N; let n = 0;
+    for (const px of [196, 210, 226, 240, 256]) for (const d of [8, 14, 20, 26, 34, 42]) for (const dep of [fond, fond - 14, fond - 28]) {
+      // il avance lentement, et il s'arrête quand il voit que cela monte
+      const g = new Grandir(); let ok = false, dl = dep; for (let i = 0; i < 1800 && !ok; i++) { const av = g.vu; ok = g.update(ombre(px, d, px, dl), 1 / 60) >= 1; if (g.vu <= av && dl > d + 9) dl -= .1; } n++; expect(ok, `pantin ${px},${d} ; parti de ${dep}`).toBe(true);
+    } expect(n).toBe(90);
+  });
+  it('à la même place, même réponse, d\'où qu\'on soit parti une fois qu\'on l\'a vu petit ; et pleine, c\'est gagné', () => {
+    // il arrive de près, recule un peu, revient : ce qui le faisait perdre
+    const g = new Grandir(); expect(suivre(g, [[228, 26, 226, 74, 2]])).toBeLessThan(.2); expect(suivre(g, [[228, 26, 226, 88, .4], [228, 26, 226, 66, 2]])).toBe(1);
+    const h = new Grandir(); expect(suivre(h, [[228, 26, 226, 104, 1], [228, 26, 226, 66, 2]])).toBe(1);
+  });
+  it('jamais une ombre presque pleine à qui l\'on ne répond pas : passé les deux tiers, elle finit seule', () => {
+    for (let dl = 104; dl > 50; dl -= .25) { const g = new Grandir(); suivre(g, [[226, 26, 226, 104, .2]]); const v = suivre(g, [[226, 26, 226, dl, 2]]); expect(v < .71 || v === 1, `lampe à ${dl} : ${v}`).toBe(true); }
+  });
+  it('trop grande, à côté, ou la lanterne qui change de main : elle redescend doucement, et reprend', () => {
+    const g = new Grandir(); suivre(g, [[226, 26, 226, 104, .5], [226, 26, 226, 66, .9]]); const v = g.vu; expect(v).toBeGreaterThan(.6);
+    suivre(g, [[226, 26, 226, 44, .3]]); expect(g.vu).toBeGreaterThan(v - .15); suivre(g, [[226, 26, 226, 66, .1], [226, 26, 150, 66, .3]]); expect(g.vu).toBeGreaterThan(v - .2); expect(suivre(g, [[226, 26, 226, 66, 1.2]])).toBe(1);
+    // de l'autre côté de la fenêtre, jamais
+    const c = new Grandir(); expect(suivre(c, [[346, 26, 346, 104, 1], [346, 26, 346, 60, 4]])).toBe(0); expect(ombre(346, 26, 346, 60)!.ecart).toBe('cote'); expect(GRANDIT.x1).toBeLessThan(G.marque.x - G.marque.w / 2);
+  });
+  it('dans le vrai jeu : d\'une ombre moyenne, en regardant de tous côtés, sans jamais reculer jusqu\'au trou', async () => {
+    const p = await start('revient', { bag: ['mannequin'] }), { w, r } = p; r.walkTo(214, N + 84); expect(r.place('mannequin', 228, N + 26)).toBeTruthy(); r.stow(); r.wait(2); expect(reparti(p)).toBe(false);
+    // à petits pas, la lanterne change de main à chaque regard
+    let sommet = 0, chutes = 0, av = 0; for (let y = 82; y > 50 && !reparti(p); y -= 3) { r.walkTo(y % 2 ? 210 : 216, N + y, { near: 2 }); for (let i = 0; i < 60 && !reparti(p); i++) { r.step(1); const v = plein(p); if (v < av - .1 && !reparti(p)) chutes++; av = v; sommet = Math.max(sommet, v); } }
+    expect(reparti(p), `au mieux ${sommet}`).toBe(true); expect(chutes).toBe(0); p.jusque('deux');
+  });
+  it('le pantin à la main, la lanterne par terre : cela compte aussi, et il ne reste pas dans la main', async () => {
+    const p = await start('revient', { bag: ['mannequin'] }), { w, r } = p; r.walkTo(200, N + 88); r.putLantern(222, N + 92); r.hold('slot1', 2); r.walkTo(214, N + 22, { near: 3 }); r.aim(226, N + 14, 2); r.wait(1.5); for (let d = 16; d < 54 && !reparti(p); d += 3) { r.walkTo(214, N + d + 6, { near: 3 }); r.aim(226, N + d, 2); r.wait(.5); }
+    expect(reparti(p)).toBe(true); r.wait(.5); expect(w.player.bag).not.toContain('mannequin'); expect(w.objects.filter(o => o.model === 'mannequin').length).toBe(1); p.jusque('deux');
+  });
+  it('lever sa lampe pour chercher ne fait dire non à personne', async () => {
+    const p = await start('revient', { bag: ['mannequin'] }), { w, r } = p, elle = w.puppets.get('souffleuse')!; let non = 0; r.walkTo(214, N + 84); r.place('mannequin', 228, N + 26); r.stow(); p.signe(); p.signe(); r.until(() => { if (elle.anim === 'non') non++; return false; }, 3); expect(non).toBe(0); expect(w.checkpointId).toBe('revient');
+  });
+  it('du mauvais côté de la fenêtre, on lui montre sa place ; et personne ne frappe pendant qu\'il cherche', async () => {
+    const p = await start('revient', { bag: ['mannequin'] }), { w, r } = p, craie = () => w.lights.find(l => l.id === 'craie')!.intensity; let dos = 0, vu = 0, montre = 0; r.walkTo(330, N + 80); r.place('mannequin', 344, N + 30); r.stow();
+    r.until(() => { vu = Math.max(vu, craie()); const h = w.puppets.get('homme')!; if (h.anim === 'montre' && h.facing > 0 && h.lookAt?.x === G.croix.x) montre++; return false; }, 6); expect(vu).toBeGreaterThan(1); expect(montre).toBeGreaterThan(60);
+    r.until(() => { if (w.puppets.has('dos')) dos++; return false; }, 20); r.pick('mannequin'); ramener(p); r.until(() => { if (w.puppets.has('dos')) dos++; return w.checkpointId === 'deux'; }, 40); expect(dos).toBe(0); expect(w.checkpointId).toBe('deux');
+    // quand il n'y a plus rien à trouver, oui
+    const q = await start('souffle'); expect(q.r.until(() => q.w.puppets.has('dos'), 14)).toBe(true);
+  });
+  it('la gravure n\'est au mur que quand son souvenir y est ; avant, sonner dessous ne promet rien', async () => {
+    const p = await start('start', { bag: ['mannequin'] }), { w, r } = p; libre(p); expect(w.gravures.sprites.length).toBe(0); JEU.epaules!(p); p.jusque('epaules'); expect(w.gravures.sprites.length).toBe(0); JEU.soir!(p); p.jusque('soir'); r.wait(3.5); expect(w.gravures.etat('dernier_soir')).toBe('creuse');
+    const q = await start('revient', { bag: ['mannequin'] }); q.r.wait(.2); expect(q.w.gravures.sprites.length).toBe(1);
   });
 });

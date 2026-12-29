@@ -42,7 +42,9 @@ describe('la gravure', { timeout: 90_000 }, () => {
       expect(moy(lu[1]!, 1)).toBeGreaterThan(80); expect(moy(lu[0]!, 1)).toBe(0); expect(moy(lu[2]!, 2)).toBeGreaterThan(40); expect(moy(lu[0]!, 0)).toBeLessThan(moy(lu[2]!, 0));
     }
   });
-  it('le théâtre : son souvenir dort au-dessus de la porte peinte', () => { expect(LIEUX.salle!.make().gravures).toEqual([dernierSoir({} as Regie).gravure]); });
+  it('le théâtre : au-dessus de la porte peinte, et pas avant l\'heure ; après, elle y reste', () => {
+    expect(LIEUX.salle!.make().gravures).toEqual([]); for (const point of ['soir', 'deux']) { const { w } = dans(LIEUX.salle!.make(), point); expect(w.level.gravures, point).toEqual([dernierSoir({} as Regie).gravure]); }
+  });
   for (const lieu of AVEC) it(`${lieu} : sur un vrai pan de mur, et sonner devant elle réveille le bon souvenir`, () => {
     const { w, r } = dans(LIEUX[lieu]!.make(), 'start'), l = w.level; r.step(2); const geo = loadPng(`public/${l.room.art.geo}`), toutes: [GravureAt, EchoScene | null][] = [...(l.gravures ?? []).map((g): [GravureAt, null] => [g, null]), ...l.echoes.map((e): [GravureAt, EchoScene] => { expect(e.gravure, e.id).toBeTruthy(); expect('plume' in e).toBe(false); return [e.gravure!, e]; })];
     for (const [g, e] of toutes) {

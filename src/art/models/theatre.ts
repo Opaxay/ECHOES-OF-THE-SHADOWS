@@ -169,7 +169,11 @@ export function rampe(cran: 0 | 1 | 2, lit: boolean): VoxelModel {
   if (Z > four) { s.lathe(0, 0, four, Z, () => 1.05, laiton, .56); s.paint((_u, v, w, m, t) => m === laiton && v > 0 && (w | 0) % 3 === 0 ? [laiton, t - .34] : null); }
   if (Z > 12) { s.lathe(0, 0, four - 1.6, four + .4, () => 2.4, laiton, .7); s.box([1, -.8, 13], [4.6, .8, 14.6], fonte, .7); s.box([3.8, -.8, 11], [5, .8, 14.6], laiton, .7); }
   s.lathe(0, 0, Z - 2, Z + 1, w => 2 + (w - Z + 2) * .5, laiton, .6); s.lathe(0, 0, Z, Z + 3, w => 3.6 + (w - Z) * .7, tole, .62, w => 2.4 + (w - Z) * .7);
-  if (!lit) s.lathe(0, 0, Z + 1, Z + 4, () => .8, s.material('0d0b1e 2a2030'), .3);
+  // éteinte, c'est encore une lampe : l'huile affleure dans la corolle, et il en sort une grosse mèche de coton, brûlée du bout, où un point rougeoie. Un trou noir au milieu, et l'on y voyait une serrure
+  if (!lit) {
+    s.lathe(0, 0, Z + .4, Z + 2.2, w => 2.6 + (w - Z) * .7, s.material('2c1a2c 4c2c2c 74503c', { grain: .1, wear: 0 }), .5); s.lathe(0, 0, Z + 2, Z + 7.4, () => 1.35, s.material('9c8468 dcc8a0 fff4d4', { grain: .14, wear: 0 }), .86);
+    s.lathe(.2, 0, Z + 7.2, Z + 9.4, w => 1.3 - (w - Z - 7.2) * .2, s.material('120e1c 2c2230', { grain: .1, wear: 0 }), .4); s.ball([1, .8, Z + 9.6], .8, s.material('ff5a24 ffa040', { emissive: 1, grain: 0, wear: 0, dirt: 0 }), .8);
+  }
   else s.lathe(0, 0, Z + 1, Z + 9, w => { const h = w - Z - 1; return h < 2.4 ? 1.3 + h * .3 : 2 * Math.sqrt(Math.max(0, (8 - h) / 5.6)); }, s.material('ff8a2c ffc04c fff0a8', { emissive: 1, grain: 0, wear: 0, dirt: 0 }), (_u, _v, w) => w < Z + 5 ? .9 : .3);
   return s.build();
 }

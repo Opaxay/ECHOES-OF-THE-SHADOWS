@@ -272,6 +272,10 @@ const anims: Record<string, Anim> = {
   recoit_genou: cles(6, false, [
     [0, OUVERT], [0.4, { m1x: 13 }], [0.54, { bust: -9, bx: -3, tete: 8, ldos: 1, m1x: 9, m1y: -4, m2x: 9, m2y: -2, o1: 0.2, o2: 0.2, k2: 1 }, 'choc'], [1, { bust: -2, bx: -1.6, dos: 12, tete: 24, ldos: 1 }], [2, { bust: 1, tete: 28 }], [4, { bust: -3 }], [6, { bust: 1, tete: 26, dos: 12, bx: -1.6, ldos: 1 }],
   ], { reprise: 2, fondu: 0.15, evts: [{ t: 0.54, nom: 'serre' }] }),
+  // Il est entré : la main du fond pousse le battant jusqu'au bout, et tout le poids suit.
+  pousse_porte: cles(1.3, false, [[0, { hx: 5, c2: 1, t2x: 6, t2y: 20, a2: 20, o2: 0.6 }], [0.3, { hx: 4, t2x: 11, t2y: 20.6, bust: 4 }], [0.8, { t2x: 15.4, t2y: 20.6, bust: 13, dos: 9, by: 13.6 }, 'choc'], [1.05, { t2x: 14.6, bust: 11 }], [1.3, { t2x: 9, t2y: 17, bust: 5 }]], { fondu: 0.25, evts: [{ t: 0.78, nom: 'ferme' }] }),
+  // La lanterne passe par-dessus le bord et se pose. Il la lâche à la fin : c'est l'image qui la reprend (`forme` 0).
+  pose_table: cles(1.3, false, [[0, {}], [0.45, { hx: 16, hy: 50, bust: 4, tete: 8 }], [0.9, { hx: 20, hy: 44.6, bust: 11, dos: 11, tete: 18, by: 13.6 }, 'choc'], [1.3, { hx: 20, hy: 44.6, bust: 11, dos: 11, tete: 18, by: 13.6 }]], { fondu: 0.25, evts: [{ t: 0.88, nom: 'pose' }] }),
   // La chaise était vide. Il s'y assoit comme on rentre chez soi : d'un coup, puis les deux bras sur la table.
   s_attable: cles(6, false, [
     [0, { m1y: -12.8 }], [0.2, { bust: 12, by: 13.4, tete: 14 }], ...UN_PAS(1, 0.08, 0.32, 1.6, 9), ...UN_PAS(2, 0.3, 0.54, -2.2, 7), [0.5, { by: 12, bust: 20, dos: 13, pan: 0.4, sol: 0, tient: 1 }], [0.78, { by: 8, bx: -1.4, bust: 14, pan: 0 }, 'choc'], [0.84, { sol: 1, tient: 0, lx: -11 }], [1.2, ATTABLE], [2.6, { tete: 20 }], [4, { tete: 10 }], [6, ATTABLE],

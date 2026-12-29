@@ -2,7 +2,7 @@
  * LA MAIN : prendre, viser, tourner, basculer, poser. Le geste le plus répété du jeu.
  * Règle de lecture, sans exception : un fantôme visible = « use » pose ici ; une lisière visible = « use » agit là. Jamais les deux.
  * Ce que le pointeur montre passe avant ce qui est aux pieds. Main pleine, un appui pose et ne reprend jamais rien. Main vide, rien de ce qui se manipule n'est sourd : trop loin, il fait un pas vers la chose.
- * Une lampe à pied en main suit la même règle : le clic la pose là où l'on montre, la molette règle sa hauteur. Seul ce qu'on montre en plein passe avant.
+ * Une lampe à pied en main suit la même règle : le clic la pose là où l'on montre, la molette règle sa hauteur : vers le haut, elle monte. Seul ce qu'on montre en plein passe avant.
  * Main pleine, un point d'action à portée passe avant la pose, sauf si le joueur vise une place libre : on ne lâche pas un objet devant une porte en voulant l'ouvrir. Montré en plein mais trop loin, il s'en approche, l'objet toujours en main.
  */
 import type { Flip, ItemId, PlacedObject, PropId, SfxOpts, Vec2, Vec3 } from '../core/types';
@@ -11,7 +11,7 @@ import type { BrazierState } from '../levels/api';
 import { voxelFrame } from '../art/voxsprite';
 import { damp, dist, inPoly, inRect, polyDist } from './geom';
 import { crosses, DEBOUT, shapeOf } from './items';
-import { front as ahead, NOTCH } from './lampes';
+import { front as ahead, hausse, NOTCH } from './lampes';
 import { fireZ, LANTERN } from './lantern';
 import { MAIN, Passages } from './passages';
 import { facingVec } from './player';
@@ -22,6 +22,8 @@ export const REACH = 56;
 export const MIN_R = 20;
 /** Reparti de tant de px sans plus rien montrer, il ne vise plus : quelques pas pour ajuster ne comptent pas. */
 const LEAVES = 16;
+/** Autour d'une table, ce qui est encore elle : l'air au-dessus, son ombre devant, ses côtés, px. */
+const AIR = { haut: 18, bas: 3, cote: 5 } as const;
 /** Trop loin, il s'avance d'autant de px au plus pour finir le geste ; au-delà, un seul pas de `un` px et la main tendue. */
 const PAS = { max: 26, un: 14 };
 /** De combien une chose hors de portée doit être mieux montrée qu'une proche. Main pleine, `lieu` laisse libre le sol à son pied, où l'on peut vouloir poser. */
@@ -155,7 +157,7 @@ export class Hand {
   private perche(ptr: { at: Vec2; view: Vec2 | null }, turn: number, flip: boolean, dt: number) {
     const w = this.w, l = w.lampes.held!, vu = this.pick(ptr, 'vu'), loin = this.beyond, g = this.aims && !vu && !loin ? this.place(ptr.at, l.model, 0, this.pas(ptr)) : null;
     const t = vu ?? (loin || g?.ok ? null : this.pick(ptr, 'near')); this.beyond = loin; this.aimAt(t); this.ghost = t ? null : g;
-    if (vu && vu.kind !== 'hotspot' && vu.kind !== 'brazier') this.manie(vu, turn, flip); else if (turn && !loin) { w.lampes.turn(l.state.id, turn); w.did('notch'); }
+    if (vu && vu.kind !== 'hotspot' && vu.kind !== 'brazier') this.manie(vu, turn, flip); else if (turn && !loin) { w.lampes.turn(l.state.id, hausse(turn, w.input.device)); w.did('notch'); }
     const use = w.input.pressed('use');
     if (loin && (use || turn || flip)) this.vers(ptr, use, turn, flip);
     else if (use && t) { this.elan = null; this.act(t); }
@@ -184,7 +186,7 @@ export class Hand {
   /** Tourne, bascule, ou règle la flamme : ce que la molette fait à la chose. */
   private manie(t: Target | null, turn: number, flip: boolean) {
     const w = this.w, o = t?.kind === 'object' ? w.object(t.uid) : null; if (o || t?.kind === 'lamp') this.regle = t;
-    if (o) this.spin(o, turn, flip); else if (turn && t?.kind === 'lamp') { for (let k = Math.abs(turn); k > 0; k--) w.lampes.turn(t.id, Math.sign(turn)); w.did('notch'); }
+    if (o) this.spin(o, turn, flip); else if (turn && t?.kind === 'lamp') { for (let k = Math.abs(turn); k > 0; k--) w.lampes.turn(t.id, hausse(Math.sign(turn), w.input.device)); w.did('notch'); }
   }
 
   // ── un pas vers la chose ──
@@ -243,7 +245,16 @@ export class Hand {
     // la souris montre ce qu'on VOIT : le dessus d'une table est dessiné plus haut que son pied
     let at: Vec2 = { x: v.x, y: v.y + p.z };
     for (const h of w.supportHeights(v)) { const q = w.supportAt(v.x, v.y + h); if (Math.abs(q - h) < 1.6 && v.y + h > at.y) at = { x: v.x, y: v.y + h }; }
-    return { at, view: v };
+    return { at: this.item ? this.vraiment(v, at) : at, view: v };
+  }
+  /**
+   * Main pleine, on montre où l'on VEUT la chose, pas où son pied tombe : à hauteur de ce qu'elle aura de haut, au-dessus de la table, ou sur le drap où son ombre doit venir. Au pied de la lettre, elle finissait derrière, cachée.
+   */
+  private vraiment(v: Vec2, at: Vec2): Vec2 {
+    const w = this.w, p = w.player; if (p.z > .5) return at;
+    for (const o of w.room.occluders) if (o.kind === 'box' && o.aimant && p.pos.y > o.y0 && v.x > o.x0 - AIR.cote && v.x < o.x1 + AIR.cote && v.y > o.y0 - o.z1 - AIR.haut && v.y < o.y1 + AIR.bas) return { x: Math.max(o.x0 + 3, Math.min(o.x1 - 3, v.x)), y: v.y + o.z1 >= o.y0 && v.y + o.z1 <= o.y1 ? v.y + o.z1 : (o.y0 + o.y1) / 2 };
+    for (const s of w.room.screens) if (s.devant && p.pos.y > s.y + 4 && v.x > s.x0 && v.x < s.x1 && v.y > s.y - s.z1 && v.y < s.y + 2) return { x: v.x, y: s.y + 8 };
+    return at;
   }
 
   /** Tout ce qui se manipule ici, à portée ou non. */

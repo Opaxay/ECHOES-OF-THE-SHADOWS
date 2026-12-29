@@ -32,6 +32,16 @@ const anims: Record<string, Anim> = {
     [0, { m1x: 5, m1y: -1.6 }], [0.7, { b1: 0.4, tete: -60, cou: 8 }], [1.7, { b1: 1, m1x: 8, m1y: 9, a1: -10, o1: 0.7, k1: 0.6, bust: -78, dos: 8, cou: 22, tete: -22, bouche: 0.35 }],
     [2.5, { m1x: 11, m1y: 11.6, o1: 1, a1: 0, bust: -74, k1: 0.2 }], [3.4, { m1x: 11.4, m1y: 11.8, o1: 1, bust: -73, b1: 1, tete: -20 }], [4.4, { m1x: 9.4, m1y: 6, o1: 0.5, a1: 50, k1: 0.8, bust: -79, tete: -28 }], [5, { m1x: 9, m1y: 5.4 }], [5.9, { m1x: 11, m1y: 11, o1: 1, a1: 0, k1: 0.2 }], [7, { m1x: 11, m1y: 11.6, o1: 1, a1: 0, k1: 0.2, bust: -74, tete: -22 }],
   ], { reprise: 2.5, plus: (t, q) => { const k = lisse(1.2, 2.2, t); plus(q, 'm1x', bruit(t * 9, 3) * 1 * k); plus(q, 'm1y', bruit(t * 8, 8) * 1 * k); } }),
+  // Il se hisse sur un coude et tâtonne devant lui ; rien ne vient dans sa main : elle s'abat, et lui avec. Les yeux sont menés par le lieu (`lookAt`).
+  cherche: cles(6, false, [
+    [0, {}], [0.5, { b1: 0.5, tete: -56, cou: 8, m1x: 6, m1y: 4 }], [1.3, { by: 4.4, bust: -48, dos: 18, cou: 16, tete: -16, b1: 1, m1x: 12, m1y: 11, a1: -6, o1: 1, k1: 0.2, bouche: 0.45, b2: 0.8, m2x: 3, m2y: -7 }],
+    [2, { bust: -42, m1x: 13.6, m1y: 9 }], [2.6, { bust: -45, m1x: 11.6, m1y: 13 }], [3.2, { bust: -41, m1x: 13.8, m1y: 10.4 }], [3.6, { bust: -46, m1x: 12, m1y: 8, o1: 0.7, bouche: 0.2 }],
+    [4.05, { bust: -62, dos: 10, cou: 8, tete: -44, m1x: 11, m1y: -5, a1: 60, o1: 0.35, k1: 0.7, b2: 0.3 }, 'choc'], [4.9, { by: 3.4, bust: -86, dos: 2, cou: 0, tete: -78, m1x: 9, m1y: -2.4, a1: 10, b2: 0, bouche: 0.3 }], [6, { tete: -66, cou: -6, b1: 0.35 }],
+  ], { fondu: 0.4, plus: (t, q) => { const k = lisse(1, 1.6, t) * (1 - lisse(3.4, 3.8, t)); plus(q, 'm1x', bruit(t * 7, 3) * 1.4 * k); plus(q, 'm1y', bruit(t * 6, 8) * 1.4 * k); q.rf = 0.7; } }),
+  // Il y croit : dressé sur son coude, la main ouverte, il ne lâche plus ce qu'il regarde.
+  se_tend: cles(5, false, [
+    [0, {}], [0.5, { b1: 0.5, tete: -56, cou: 8, m1x: 6, m1y: 4 }], [1.4, { by: 4.4, bust: -46, dos: 18, cou: 16, tete: -16, b1: 1, m1x: 13, m1y: 10, a1: -6, o1: 1, k1: 0.2, bouche: 0.3, b2: 0.8, m2x: 3, m2y: -7 }], [3.2, { bust: -43, m1y: 11 }], [5, { bust: -46, m1y: 10 }],
+  ], { reprise: 1.4, fondu: 0.5 }),
   // Les deux mains sur la coupe, comme un enfant.
   boit: cles(5, false, [
     [0, { m1x: 5, m1y: -1.6 }], [0.9, { bust: -46, dos: 18, cou: 10, tete: -20, b1: 1, b2: 1, m1x: 8, m1y: 3, m2x: 8.6, m2y: 4, a1: -30, a2: -30, o1: 0.4, o2: 0.4, coupe: 1, bouche: 0.4 }], [1.6, { tete: -34, m1x: 5, m1y: 4, m2x: 5.6, m2y: 5, bouche: 0.3 }],

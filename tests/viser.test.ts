@@ -78,7 +78,7 @@ describe('ce que la molette règle', () => {
   const colles = (quoi: ItemId = 'chaise', notch: 0 | 1 | 2 = 2) => { const p = play({ init: q => { q.addObject(quoi, { x: 124, y: 206, z: 0 }); q.lamps.push({ id: 'rampe', pos: { x: 118, y: 218, z: 0 }, carried: false, lit: true, notch }); } }); p.robot.walkTo(96, 222); return { ...p, l: p.world.lamps[0]!, o: p.world.objects.find(q => q.model === quoi)! }; };
   it('la lampe descend sous le curseur : c\'est elle qu\'on règle encore, pas ce qui est derrière', () => {
     const { world: w, robot: r, l, o } = colles('mannequin'); r.aim(120, 218, 58); r.step(3); expect(w.hand.target).toEqual({ kind: 'lamp', id: 'rampe' });
-    for (const n of [1, 0]) { r.tap('rotL'); r.wait(.5); expect(l.notch).toBe(n); expect(o.yaw).toBe(0); expect(w.hand.target).toEqual({ kind: 'lamp', id: 'rampe' }); }
+    for (const n of [1, 0]) { r.cran(false); r.wait(.5); expect(l.notch).toBe(n); expect(o.yaw).toBe(0); expect(w.hand.target).toEqual({ kind: 'lamp', id: 'rampe' }); }
     // la souris repart : on manie de nouveau ce qu'elle montre
     r.aim(125, 206, 40); r.step(3); expect(w.hand.target).toEqual({ kind: 'object', uid: o.uid }); r.tap('rotL'); r.wait(.4); expect(o.yaw).toBe(15); expect(l.notch).toBe(0);
   });
@@ -110,11 +110,11 @@ describe('un geste n\'est jamais sourd', () => {
     const { world: w, robot: r, log } = play({ init: q => { q.addObject('balle', { x: 192, y: 146, z: 0 }); } }); r.walkTo(192, 191); const o = w.objects[0]!; o.pos.y = 122; r.aim(192, 118); r.step(2); log.length = 0; r.tap('use'); r.wait(1); expect(w.hero.gesture?.name === 'use' || log.includes('item_refuse')).toBe(true); expect(log).toContain('item_refuse'); expect(w.objects).toHaveLength(1);
   });
   it('la molette aussi : chaque cran donné en route compte', () => {
-    const a = devant(48); a.robot.aim(230, 200); a.robot.step(3); a.robot.tap('rotR'); a.robot.wait(1); expect(a.l.notch).toBe(2); expect(a.l.carried).toBe(false);
+    const a = devant(48); a.robot.aim(230, 200); a.robot.step(3); a.robot.cran(true); a.robot.wait(1); expect(a.l.notch).toBe(2); expect(a.l.carried).toBe(false);
     const { world: w, robot: r } = play({ init: q => { q.addObject('chaise', { x: 250, y: 220, z: 0 }); } }), o = w.objects[0]!; r.walkTo(172, 220); r.aim(250, 210); r.step(3); expect(w.hand.target).toBeNull(); r.tap('rotR'); r.tap('rotR'); r.wait(1); expect(o.yaw).toBe(2); expect(w.objects).toHaveLength(1);
   });
   it('au clavier et à la manette, ce qu\'il a juste devant lui', () => {
-    for (const pad of [false, true]) { const { world: w, robot: r, l, input } = devant(70); if (pad) manette(w); pas(r, input, 1, 0, .25); expect(dist(w.player.pos, l.pos)).toBeGreaterThan(35); r.tap('use'); r.wait(1); expect(l.carried).toBe(true); const q = devant(70); if (pad) manette(q.world); pas(q.robot, q.input, 1, 0, .25); q.robot.tap('rotL'); q.robot.wait(1); expect(q.l.notch).toBe(0); }
+    for (const pad of [false, true]) { const { world: w, robot: r, l, input } = devant(70); if (pad) manette(w); pas(r, input, 1, 0, .25); expect(dist(w.player.pos, l.pos)).toBeGreaterThan(35); r.tap('use'); r.wait(1); expect(l.carried).toBe(true); const q = devant(70); if (pad) manette(q.world); pas(q.robot, q.input, 1, 0, .25); q.robot.cran(false); q.robot.wait(1); expect(q.l.notch).toBe(0); }
     // il lui tourne le dos : rien ne l'entraîne
     const { world: w, robot: r, l, input } = devant(50); pas(r, input, -1, 0, .1); const x = w.player.pos.x; r.tap('use'); r.wait(.6); expect(l.carried).toBe(false); expect(Math.abs(w.player.pos.x - x)).toBeLessThan(1);
     // le stick montre une lampe à deux pas

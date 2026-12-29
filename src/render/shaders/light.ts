@@ -8,7 +8,7 @@ uniform int u_nL; uniform vec4 u_lp[7]; uniform vec4 u_lc[7]; uniform vec4 u_fro
 uniform vec3 u_amb, u_ambG, u_sunDir, u_sunCol; uniform int u_sun, u_sunCh; // 0 absent, 1 partout, 2 masque ; canal du masque
 uniform int u_nCt; uniform vec4 u_ct[16]; uniform vec4 u_ctLow[16];
 uniform int u_shadeOn; uniform ivec2 u_shake; // bit 0 : murs, bit 1 : sol
-uniform int u_nB; uniform vec4 u_bRect[8]; uniform vec4 u_bA[8]; // force (négative : l'ombre a quitté le tissu), au sol ? + .4 * prise, trouble (négatif : éclat du bord qui durcit), pâleur (place * 63 + force)
+uniform int u_nB; uniform vec4 u_bRect[8]; uniform vec4 u_bA[8]; // force (négative : l'ombre a quitté le tissu ; + 2 : c'est ce dont l'ombre est pleine), au sol ? + .4 * prise, trouble (négatif : éclat du bord qui durcit), pâleur (place * 63 + force)
 uniform vec4 u_hero; // x = force, y = nature
 uniform vec4 u_echo; // x = écho global, y = rayon de l'onde (vue), zw = centre
 out vec4 o;
@@ -96,7 +96,7 @@ void main() {
   // lisière de croyance : le contour de l'ombre composée prend feu en turquoise, de bas en haut
   if (sunny) { w0 = vec4(0); w1 = vec4(0, 0, best, 0); s1.b = 1. - swallow; } // la tache d'une lampe n'est pas l'ombre qu'on croit
   if (u_nB > 0 && !figure) for (int i = 0; i < u_nB; i++) {
-    vec4 b = u_bRect[i]; float am = u_bA[i].x; if (am <= 0.) continue; bool floorB = u_bA[i].y > .5; vec2 p = floorB ? P.xy : P.xz;
+    vec4 b = u_bRect[i]; float am = u_bA[i].x; if (am <= 0.) continue; bool jauge = am > 1.5; if (jauge) am -= 2.; bool floorB = u_bA[i].y > .5; vec2 p = floorB ? P.xy : P.xz;
     if (floorB ? (N.z < .5 || P.z > 3.) : g1.a < .5) continue;
     vec2 inr = min(p - b.xy, b.xy + b.zw - p); float edge = min(inr.x, inr.y); if (edge < -1.) continue; edge = clamp(edge * .34 + .34, 0., 1.);
     vec4 k0 = min(vec4(1), w0 / best * 1.6) * smoothstep(.02, .12, w0), k1 = min(vec4(1), w1 / best * 1.6) * smoothstep(.02, .12, w1), b0 = step(.5, s0), b1 = step(.5, s1), in0 = (1. - b0) * k0, in1 = (1. - b1) * k1; in1.a = 0.;
@@ -114,6 +114,11 @@ void main() {
     float pr = fract(u_bA[i].y) * 2.5, bord = halo, encre = 0., crete = 0.; if (pr > 0.) { // elle devient réelle : l'encre monte dans la forme, déborde d'un pixel, se resserre et durcit
       float vague = noise(vec2((p.x + p.y * .3) * .075 + u_time * 1.4, u_time * 1.9)) - .5, d = mix(-6., b.w + 8., pr * (1.25 - .25 * pr)) + vague * 11. - hgt * b.w, coule = step(pr, .97);
       encre = step(0., d) * max(smoothstep(.15, .5, inside), step(.8, bord) * step(d, 9. + 14. * noise(p * .11 + 3.)) * coule); crete = encre * step(d, 1.6) * coule; front = max(front, step(0., d)); }
+    if (jauge) { // pleine d'encre claire, des pieds à la tête : un niveau franc, une crête, un trait épais. Elle se lit de loin, sur l'ombre même
+      float d = am * b.w * 1.04 - (p.y - b.y) + (noise(vec2(p.x * .16 + u_time * .9, u_time * 1.3)) - .5) * 3., plein = step(0., d) * smoothstep(.1, .4, inside), bordure = step(0., d) * max(line, halo);
+      col = mix(col, INDIGO * vec3(.5, .9, 1.1), smoothstep(.1, .4, inside) * edge * .5);
+      col = mix(col, mix(TURQ_LO, TURQ_HI, .04 + .24 * quiver + .2 * am) * (.6 + .22 * am), plein * edge * .8);
+      col = mix(col, TURQ_HI * 1.15, clamp(max(plein * step(d, 1.8), bordure), 0., 1.) * edge * breath); continue; }
     float tr = max(0., u_bA[i].z), ec = max(0., -u_bA[i].z), reflet = ec > 0. ? 1. - smoothstep(.0, .17, abs(hgt + .22 * (p.x - b.x) / b.z - 1.5 + 1.75 * ec)) : 0., /* il court le long du bord, comme sur une laque qui sèche */ pk = fract(u_bA[i].w); if (pk > 0.) edge *= 1. - pk * (1. - smoothstep(.08, .5, abs((p.x - b.x) / b.z - floor(u_bA[i].w) / 63.)));
     if (tr > 0.) { float n = noise(p * .24 + vec2(sin(u_time * 1.3) * 1.5, u_time * 2.1)); line = (noise(p * .17 - u_time * 3.4) < .42 * tr ? step(.9, halo) : line) * step(.62 * tr, n + .12); halo *= 1. - .6 * tr; } // des trous courent le long du trait, et il saute d'un pixel
     col = mix(col, INDIGO * vec3(.7, 1.15, 1.25) * .8, clamp(inside * 1.3, 0., 1.) * edge * am * .72);

@@ -106,7 +106,7 @@ describe('les coulisses', { timeout: 120_000 }, () => {
       const { w, r, log, ouvert } = start('start', [], VU), vus: string[] = [], hint = w.hint.bind(w); w.hint = (id, at) => { vus.push(id); hint(id, at); };
       expect(w.lamps[0]!.notch).toBe(2); r.pick('cerceau'); r.stow(); r.place('cerceau', X, N + 32); r.stow(); r.putLantern(X - 44, N + 96); vus.length = 0; r.takeLamp('rampe'); r.wait(1); expect(vus).toContain('notch');
       const crans = () => log.filter(l => l === 'item_rotate').length, bruit = (f: () => void) => { const n = crans(); f(); expect(crans()).toBeGreaterThan(n); };
-      const tourne = () => { for (let i = 0; i < 2; i++) bruit(() => { r.tap('rotL'); r.wait(.5); }); };
+      const tourne = () => { for (let i = 0; i < 2; i++) bruit(() => { r.cran(false); r.wait(.5); }); };
       if (!enMain) { r.putLamp(X + 46, N + 96); expect(r.until(() => w.puppets.get('machiniste')!.anim === 'regle', 5)).toBe(true); bruit(() => r.wait(4)); r.wait(6); expect(ouvert()).toBe(false); expect(w.puppets.get('machiniste')!.anim).toBe('regle'); r.notch('rampe', 0); }
       else { tourne(); r.putLamp(X + 46, N + 96); }
       expect(w.lamps[0]!.notch).toBe(0); expect(r.until(ouvert, 14)).toBe(true);

@@ -132,7 +132,7 @@ export interface Marcheur { readonly id: string; at: Vec2; /** 0 de dos .. 1 fac
 /** Scène d'écho : jouée par des marionnettes pendant que le présent s'étouffe. */
 /** Où le mur porte la gravure d'un souvenir : le milieu du signe (x, y du mur, hauteur). Il lui faut un pan nu d'une trentaine de px. Voir src/world/gravures.ts. */
 export interface GravureAt { x: number; y: number; z: number; /** échelle, là où le pan de mur est trop bas (défaut 1) */ e?: number }
-export interface EchoScene { id: string; at: Vec2; r: number; once?: boolean; /** le signe creusé dans le mur : ici dort un souvenir */ gravure?: GravureAt; play(w: World): Script; /** croquis ajoutés au carnet à la fin */ sketches?: string[] }
+export interface EchoScene { id: string; at: Vec2; r: number; once?: boolean; /** déjà vu, il ne revient qu'à qui sonne tout contre sa gravure, à tant de px d'elle ; et jamais dans la foulée. Absent : partout où on l'a entendu */ revoir?: number; /** le signe creusé dans le mur : ici dort un souvenir */ gravure?: GravureAt; play(w: World): Script; /** croquis ajoutés au carnet à la fin */ sketches?: string[] }
 
 /** Ce que le lieu met lui-même au bec du corbeau : appelé après chaque pas de l'oiseau, avec la pointe du bec au pixel où elle est peinte. */
 export type Held = (bec: Vec3, dt: number) => DrawSprite | DrawSprite[] | null;
@@ -184,7 +184,7 @@ export interface World {
     o?: { minH?: number; maxH?: number; strict?: number; fit?: { x0: number; x1: number; top: number; tol?: number }; loose?: boolean; /** ne rien montrer quand c'est presque ça (un secret) : voir `almost` */ quiet?: boolean; /** compte aussi l'objet encore en l'air, là où on le poserait (défaut : non) */ aimed?: boolean; /** lit l'ombre du SOLEIL sur un écran `sunny`, moins ce qu'une lampe efface en éclairant le tissu de face */ sun?: boolean; /** lit le trou que l'objet laisse dans le dessin du dernier coup de cloche du héros (origine : sa tête, là où il était). null tant que le son n'a pas atteint l'écran, et quand le dessin s'est effacé */ sound?: boolean }): (ShapeMatch & { widthPx: number; light: Light }) | null;
   /**
    * L'image que DEUX lampes composent sur un écran, ou null si on ne la verrait pas : `a` le grand (ou l'ouverture), `b` le petit (ou la flamme), en coordonnées du monde ; `lamp` : laquelle dessine quoi.
-   * Lanterne posée ou portée, lampes à pied, feux : tout ce qui éclaire l'écran compte. Pour une ombre qui doit AVANCER ou VOLER, nourrir `Approche` et `flight` (world/shadowscene.ts) avec findShape à chaque update.
+   * Lanterne posée ou portée, lampes à pied, feux : tout ce qui éclaire l'écran compte. Pour une ombre qui doit VOLER, nourrir `flight` (world/shadowscene.ts) avec findShape à chaque update ; pour une ombre qui doit GRANDIR, voir `Grandir` (salle.presque.ts).
    */
   findScene(id: SceneId, screenId: string, rect: Rect, o?: { /** sévérité, voir threshold */ strict?: number; aimed?: boolean }): SceneMatch | null;
   /** part 0..1 du polygone de vide couverte de bord à bord par une ombre portée au sol, dans la direction dir */
@@ -193,7 +193,7 @@ export interface World {
   shadowRect(o: PlacedObject, lightId: string, screenId?: string): Rect | null;
   /** rend un corridor (sol) ou une échelle (mur) praticable tant que c'est vrai ; affiche la lisière et joue shadow_solid. Le rectangle peut bouger à chaque update : l'ombre emporte alors le héros qui marche dessus, ou qui y grimpe */
   setSolidShadow(id: string, on: boolean, rect: Rect, onFloor: boolean, /** mur : écran porteur ; défaut, le plus proche du héros */ screenId?: string): void;
-  setBelief(id: string, amount: number, rect: Rect, onFloor?: boolean, /** le bord tremble (`trouble`), ou pâlit du côté d'une lumière qui gêne (`pale`), ou l'ombre a quitté le tissu (`vide`) : voir Scene.belief */ edge?: { trouble?: number; pale?: { u: number; k: number }; vide?: boolean; /** elle est devenue réelle : l'encre la remplit et elle durcit (setSolidShadow le fait seul) ; un nombre : elle se tient là ces secondes, puis s'efface seule. Seulement une fois le joueur juste, jamais pendant qu'il compare */ reelle?: boolean | number }): void;
+  setBelief(id: string, amount: number, rect: Rect, onFloor?: boolean, /** le bord tremble (`trouble`), ou pâlit du côté d'une lumière qui gêne (`pale`), ou l'ombre a quitté le tissu (`vide`), ou elle se remplit d'autant que `amount` (`jauge`) : voir Scene.belief */ edge?: { trouble?: number; pale?: { u: number; k: number }; vide?: boolean; jauge?: boolean; /** elle est devenue réelle : l'encre la remplit et elle durcit (setSolidShadow le fait seul) ; un nombre : elle se tient là ces secondes, puis s'efface seule. Seulement une fois le joueur juste, jamais pendant qu'il compare */ reelle?: boolean | number }): void;
   /**
    * L'ombre qui répond presque à une question `findShape` du lieu, posée à chaque update : `k` 0..1, `dim` la lampe qui l'efface. Le coeur en fait déjà trembler le bord, et regarder celui que le lieu ne fait rien regarder ; au lieu d'en faire plus, un geste, un regard de foule.
    * null si rien n'en approche, si une lisière du lieu est déjà là, ou pendant une scène. Pas pour les questions `loose`, `aimed`, `sound` ou `quiet`.
@@ -378,6 +378,8 @@ export interface Level {
   onStep?(w: World, at: Vec2, radius: number): void;
   onPick?(w: World, o: PlacedObject): void;
   onPlace?(w: World, o: PlacedObject): void;
+  /** cet objet, là où il est, barrerait un chemin qu'il ouvre : on le frôle au lieu d'y buter */
+  frole?(o: PlacedObject): boolean;
   /** le joueur a levé la lanterne deux fois de suite, lanterne en main, allumée et non voilée ; jamais pendant un souvenir. `at` : ses pieds */
   onSignal?(w: World, at: Vec2): void;
   /** évènement franchi par l'animation d'une marionnette (voir PUPPET_ANIMS) : à caler avec les sons */

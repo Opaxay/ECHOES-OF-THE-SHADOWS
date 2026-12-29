@@ -46,7 +46,7 @@ describe('la porte de la plaine', { timeout: 60_000 }, () => {
   });
   it('on décroche, on change de crochet, on tourne la bobine dans les deux sens : le sac s\'y retrouve toujours', () => {
     const p = partie(); p.page(); for (const i of [0, 2, 4, 1]) { expect(p.accrocher(i, 1)).toBe(true); expect(p.sac()).toEqual([]); expect(p.w.objects.filter(o => o.model === 'bobine')).toHaveLength(1); p.r.stow(); p.r.wait(1.2); expect(p.r.use('clou' + i)).toBe(true); expect(p.sac().sort()).toEqual([...SAC].sort()); expect(p.cerf()).toBeUndefined(); }
-    p.accrocher(3, 4); p.r.use('bobine'); expect(p.w.flags.porte_cran).toBe(0); p.r.tap('rotL'); p.r.wait(.3); expect(p.w.flags.porte_cran).toBe(0); for (let k = 0; k < 7; k++) { p.r.tap('rotR'); p.r.wait(.1); } expect(p.w.flags.porte_cran).toBe(4); p.r.wait(1); expect(p.cerf()!.pos.z).toBe(48);
+    p.accrocher(3, 4); p.r.use('bobine'); expect(p.w.flags.porte_cran).toBe(0); p.r.tap('rotR'); p.r.wait(.3); expect(p.w.flags.porte_cran).toBe(0); for (let k = 0; k < 7; k++) { p.r.tap('rotL'); p.r.wait(.1); } expect(p.w.flags.porte_cran).toBe(4); p.r.wait(1); expect(p.cerf()!.pos.z).toBe(48);
   });
   it('montrer le crochet là-haut suffit, le cerf-volant en main ; et le clic de trop le balance sans le décrocher', () => {
     const p = partie(); p.page(); p.r.walkTo(420, 292, { near: 3 }); p.r.tap('slot1'); p.r.wait(.2); expect(p.w.hand.item).toBe('grand_cerfvolant');

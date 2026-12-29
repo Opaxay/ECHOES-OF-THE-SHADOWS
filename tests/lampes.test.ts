@@ -4,6 +4,7 @@ import type { SaveData } from '../src/core/types';
 import { MODELS } from '../src/art/models/index';
 import { createInput } from '../src/input/input';
 import lampes from '../src/levels/lampes';
+import { COUCHE, ETEIGNOIR, LAMBEAUX, MECHE } from '../src/levels/lampes.dessins';
 import { BAIE, LAMPES, LAMPES_GEO as G } from '../src/levels/lampes.room';
 import { createWorld } from '../src/world/index';
 import { quietAudio } from '../src/world/quiet';
@@ -74,6 +75,26 @@ describe('la chambre des lampes', { timeout: 240_000 }, () => {
       // tout de suite, puis dans le silence qui reste : chaque coup s'entend
       for (let i = 0; i < 3; i++) { p.log.length = 0; for (const v of p.rondes()) v.hearing = 1; r.tap('bell'); r.wait(.3); expect(p.log.some(l => /^bell\b/.test(l)), `coup ${i}`).toBe(true); r.wait(1.5); }
     }
+  });
+  it('la nôtre reprise, on s\'en va par où l\'on veut : l\'image ne le perd jamais', () => {
+    for (const [ou, dx, dy] of [[1, 0, 1], [2, 1, 1], [0, 1, 0], [1, -1, 1]] as const) {
+      const p = debout(start('start', {}, ou)), { w, r, input } = p; expect(reprendre(p)).toBe(true); for (const v of p.rondes()) { v.state = 'script'; v.pos = { x: 1150, y: 505 }; }
+      const c = () => ({ x: w.player.pos.x - w.cameraPos.x, y: w.player.pos.y - w.cameraPos.y }); let bord = 999; input.injectMove({ x: dx, y: dy }); for (let i = 0; i < 180; i++) { r.step(); const q = c(); bord = Math.min(bord, q.x, 480 - q.x, q.y - 30, 272 - q.y); } input.injectMove({ x: 0, y: 0 }); expect(bord, `place ${ou}, cap ${dx},${dy}`).toBeGreaterThanOrEqual(0);
+    }
+  });
+  it('la nôtre se reconnaît : sa mèche fume ; son éteignoir finit couché par terre, et ne passe pas pour un signe', () => {
+    const p = debout(start()), { w, r, log } = p, fume = () => w.extraSprites.some(s => MECHE.includes(s.frame)); expect(fume()).toBe(true); expect(reprendre(p)).toBe(true); expect(fume()).toBe(false);
+    expect(w.extraSprites.some(s => s.frame === ETEIGNOIR), 'debout, on dirait une petite cloche').toBe(false); const bas = w.extraSprites.find(s => s.frame === COUCHE)!; expect(bas).toBeDefined(); expect(bas.y).toBeGreaterThan(N + 20);
+    for (const v of p.rondes()) { v.state = 'script'; v.pos = { x: 1150, y: 505 }; } r.wait(1); r.aim(bas.x, bas.y, 4); log.length = 0; r.tap('use'); r.wait(1.2); expect(log).toContain('spoon');
+  });
+  it('l\'étoffe au barreau tordu répond, des deux côtés de la grille', () => {
+    for (const y of [N + 22, N - 24]) { const p = start('lueur'), { w, r, log } = p; for (const v of p.rondes()) { v.state = 'script'; v.pos = { x: 1150, y: 505 }; } w.hero.teleport({ x: 726, y }); r.wait(.3); const s = w.extraSprites.find(q => q.frame === LAMBEAUX[0])!; r.aim(s.x + 5, s.y, s.z! + 6); log.length = 0; r.tap('use'); expect(w.player.frozen).toBe(true); expect(r.until(() => s.frame === LAMBEAUX.at(-1), 4), `y ${y}`).toBe(true); expect(log).toContain('cape'); r.wait(2); expect(s.frame).toBe(LAMBEAUX[0]); expect(w.player.frozen).toBe(false); }
+  });
+  it('l\'ombre se fait désirer : en marchant elle s\'offre sans tenir, le bois craque ; à l\'arrêt elle prend', () => {
+    const p = start('loge'), { w, r, log } = p; r.walkTo(792, 250, { near: 4 }); log.length = 0; for (let i = 0; i < 6; i++) r.walkTo(i % 2 ? 792 : 812, 250, { near: 4 });
+    expect(log).not.toContain('shadow_solid'); expect(log.filter(l => l === 'step_wood').length).toBeGreaterThanOrEqual(1); const t0 = w.time; r.walkTo(800, 250, { near: 3 }); expect(r.until(() => log.includes('shadow_solid'), 4)).toBe(true); expect(w.time - t0).toBeLessThan(3); expect(w.time - t0).toBeGreaterThan(.4);
+    // d'un coup à la bonne place, sans bouger : deux craquements, puis elle prend ; on a eu le temps de voir
+    const q = start('loge'); q.w.hero.teleport({ x: 800, y: 250 }); q.log.length = 0; const t1 = q.w.time; expect(q.r.until(() => q.log.includes('shadow_solid'), 6)).toBe(true); expect(q.w.time - t1).toBeGreaterThan(1.8); expect(q.w.time - t1).toBeLessThan(3); expect(q.log.filter(l => l === 'step_wood').length).toBe(2);
   });
   it('par le haut, d\'un bout à l\'autre', () => {
     const p = debout(start()), { w, r, lui } = p; expect(reprendre(p)).toBe(true); expect(p.loge()).toBe(true); r.putLantern(S.juste!.x, S.juste!.y); expect(w.lantern.carried).toBe(false); r.wait(2.5); expect(lui()!.eyes).toBeGreaterThan(.2);
