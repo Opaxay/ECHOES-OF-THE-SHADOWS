@@ -328,8 +328,8 @@ export default function porte(): Level {
       if (f.porte_clou) { accrocher(clou(), true); if (donne) cerf!.castsShadow = false; } else for (const id of ['grand_cerfvolant', 'bobine'] as const) if (!b.includes(id) && !w.objects.some(o => o.model === id)) { const k = b.indexOf(null); if (k >= 0) b[k] = id; }
       marcher({ attend: point === 'start', de: 0 }); w.checkpoint(point); w.audio.musicReady?.('porte');
       if (point === 'vol') {
-        w.run(w.fade(0, 1.4)); prendre(); lui!.seek(jusque(cerf!.pos.x + 14)); lui!.halted = true; const bon = f.porte_fin === 1; if (bon) { clarte = 1; const o = decoller({ x: cerf!.pos.x + 14, y: MUR + 88, z: ALLURE.height }), de = { x: o.x, z: o.z, scale: o.scale }; o.anim = 'tire'; Object.assign(o, route(9, de)); w.run(voler(o, de, 9)); w.audio.hush?.({ depth: 1, fade: 0, keep: ['rope'] }); w.run((function* () { yield 3; yield* denouer(o); })()); }
-        else w.run((function* () { yield 1; yield* denouer(null); })());
+        w.run(w.fade(0, 1.4)); prendre(); lui!.seek(jusque(cerf!.pos.x + 14)); lui!.halted = true; const bon = f.porte_fin === 1; if (bon) { clarte = 1; const o = decoller({ x: cerf!.pos.x + 14, y: MUR + 88, z: ALLURE.height }), de = { x: o.x, z: o.z, scale: o.scale }; o.anim = 'tire'; Object.assign(o, route(9, de)); w.run(voler(o, de, 9)); w.audio.hush?.({ depth: 1, fade: 0, keep: ['rope'] }); w.run((function* () { yield 3; w.weigh(.3); yield* denouer(o); })()); } // le point s'écrit avant que la réponse pèse : à la reprise, elle pèse ici
+        else w.run((function* () { yield 1; w.weigh(-.3); yield* denouer(null); })());
       } else if (point === 'ouverte') { cerf!.pos.z = 0; cerf!.flip = 2; tendre(false); ouvrir(false).next(); rendre(); }
       else { w.audio.musicPart?.(1); w.audio.music('porte', 3); } // le même air, patient : on le reconnaîtra quand il s'emportera
       cadrer(9);
