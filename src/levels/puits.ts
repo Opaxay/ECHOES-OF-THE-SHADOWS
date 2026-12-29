@@ -250,7 +250,7 @@ export default function puits(): Level {
         note = enMain ? 0 : ici.note / (solide ? .8 : 1), presque = Math.max(note, enMain ? Math.min(.95, ici.note) : 0, w.aimed && !w.held ? Math.min(.95, echelleOmbre(true).note) : 0), libre = !!w.flags.puits_echelle, perdue = libre && p.bag.includes('balle'), pied = Math.hypot(p.pos.x - G.ladder.x, p.pos.y - MUR);
       vraie.alpha = serre((vraie.alpha ?? 1) + (autrefois ? -dt : dt) / .5, 0, 1);
       chien.update(dt, { disque: d, echelle: presque, depart: perdue && (p.z > 8 || pied < 60), perdue });
-      if (d) rond = { x: d.x - d.r - 1, y: Math.max(0, d.z - d.r - 1), w: d.r * 2 + 2, h: d.r + 1 + Math.min(d.r + 1, d.z) }; w.setBelief('balle', !d ? 0 : chien.joue ? .75 : chien.etat === 'eveil' ? .4 : 0, rond);
+      if (d) rond = { x: d.x - d.r - 1, y: Math.max(0, d.z - d.r - 1), w: d.r * 2 + 2, h: d.r + 1 + Math.min(d.r + 1, d.z) }; w.setBelief('balle', !d ? 0 : chien.joue ? .75 : chien.etat === 'eveil' ? .4 : 0, rond, false, { trouble: 0 });
       // la lanterne d'abord : rien d'autre ne s'offre à la main tant qu'on est dans le noir
       if (p.hasLantern && !voit) { voit = true; rendre(OBJETS.filter(id => !GARDES.includes(id))); }
       if (!enMain && !libre) emboiter(dt, ici); else tire = null;

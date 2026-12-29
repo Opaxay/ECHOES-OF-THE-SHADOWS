@@ -22,6 +22,9 @@ interface Best { score: number; m: Found | null; scene?: SceneMatch | null; near
 /** Travail découpé en petites étapes : pour chaque lampe, projeter puis reconnaître. Chaque étape rend son coût estimé, en µs. */
 interface Job { key: string; /** ce qui la périme, voir signature() */ kind: number; /** les lampes qui comptent ; absent : toutes */ near?: Near; /** ce que la question a de mobile */ salt: number; used: number; sig: number; steps: (best: Best) => (() => number)[]; queue: (() => number)[] | null; run: Best; runSig: number; out: Best; /** passe après les vraies questions, une à la fois */ low: boolean }
 type Near = (l: Light) => boolean;
+/** Un trait franc veut dire « c'est vrai ». Tant qu'une ombre n'est pas devenue réelle, son bord se brise et tremble ; il se calme à mesure que l'on y croit pour de bon. Un lieu peut dire autre chose (`trouble`). */
+const FRANC = { de: .6, a: .95 } as const;
+const incomplete = (g: { amount: number; prise: number; edge?: Edge }) => (g.prise > 0 || g.edge?.reelle || g.edge?.jauge || g.edge?.vide ? undefined : clamp((FRANC.a - g.amount) / (FRANC.a - FRANC.de), 0, 1));
 /** Comment se tient le bord : voir Scene.belief. */
 export type Edge = Pick<Scene['belief'][number], 'trouble' | 'pale' | 'vide' | 'jauge'> & { /** l'ombre est devenue réelle : l'encre la remplit, puis elle durcit. Un nombre : elle se tient là ces secondes, puis s'efface seule, quoi qu'en dise le lieu */ reelle?: boolean | number };
 /** s qu'il lui faut pour prendre, et pour se défaire. */
@@ -216,7 +219,7 @@ export class Beliefs {
   }
   /** Le lieu montre-t-il déjà quelque chose là ? */
   private shown(r: Rect) { for (const g of this.glows.values()) if (!g.onFloor && g.want > 0 && croise(g.rect, r)) return true; return false; }
-  scene(): Scene['belief'] { const n = this.near.glow(), l: Scene['belief'] = [...this.glows.values()].filter(g => g.amount > .01).map(g => ({ amount: g.amount, rect: g.rect, onFloor: g.onFloor, trouble: g.edge?.trouble, pale: g.edge?.pale, vide: g.edge?.vide, jauge: g.edge?.jauge, prise: g.prise, eclat: g.eclat })); return n ? [...l, n] : l; }
+  scene(): Scene['belief'] { const n = this.near.glow(), l: Scene['belief'] = [...this.glows.values()].filter(g => g.amount > .01).map(g => ({ amount: g.amount, rect: g.rect, onFloor: g.onFloor, trouble: g.edge?.trouble ?? incomplete(g), pale: g.edge?.pale, vide: g.edge?.vide, jauge: g.edge?.jauge, prise: g.prise, eclat: g.eclat })); return n ? [...l, n] : l; }
 
   // ── matière ──
   solid(id: string, on: boolean, rect: Rect, floor: boolean, shadow: boolean, screenId?: string) {

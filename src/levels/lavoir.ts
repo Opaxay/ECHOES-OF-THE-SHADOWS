@@ -410,7 +410,7 @@ export default function lavoir(): Level {
       p.dread = fright; if (quete < 0) p.allure = 1; p.eyes = ease(p.eyes, silences.on ? .7 : Math.max(offres.eveil(id), thirst * (tournes ? 1 : .7), quete >= 0 ? .85 * portent() + .1 : 0), 1.6, dt);
       if (fright > .15) { act(p, 'terreur'); p.lookAt = undefined; } else if (quete >= 0) { if (quete > (id === 'noye_o' ? QUETE.retard : 0)) act(p, 'cherche'); p.allure = hate; p.lookAt = quete < QUETE.vide ? versEau(p) : quete < QUETE.lache ? { x: 403, z: 30 } : undefined; } else if (tournes) { act(p, 'se_tend'); p.lookAt = versEau(p); } else if (thirst > .15) { act(p, 'tend_main'); /* la main suit le regard : assez haut pour qu'on la voie au-dessus du corps */ p.lookAt = cup ? { x: cup.x, z: 74 } : p.lookAt; } else if (!offrir(w, id, p, dt, presqueCoupe(w, id, p))) idle(w, p);
     }
-    if (cup) w.setBelief('coupe', thirst * .8, { x: cup.x - cup.widthPx / 2 - 2, y: cup.z, w: cup.widthPx + 4, h: cup.heightPx + 3 }); else w.setBelief('coupe', 0, LINEN);
+    if (cup) w.setBelief('coupe', thirst * .8, { x: cup.x - cup.widthPx / 2 - 2, y: cup.z, w: cup.widthPx + 4, h: cup.heightPx + 3 }, false, { trouble: 1 - thirst }); else w.setBelief('coupe', 0, LINEN);
     if (w.flags['lavoir_roue']) return;
     // un instant d'avance pour naître, un instant de sursis pour mourir : on a le temps de le sentir céder
     firm = eager && spans >= .98 ? Math.min(.5, Math.max(0, firm) + dt) : Math.max(0, firm - dt); const solid = w.player.pos.x > BRIDGE.x && w.player.pos.x < BRIDGE.x + BRIDGE.w ? firm > 0 : firm > .3;
@@ -421,7 +421,7 @@ export default function lavoir(): Level {
     else if (spans < .98 && !solid && !q.frozen && !q.veiled && !w.inEcho && w.input.move.x > .5 && q.pos.x > BRIDGE.x - 18 && q.pos.x < BRIDGE.x && q.pos.y > BRIDGE.y - 2 && q.pos.y < BRIDGE.y + BRIDGE.h + 2 && (asleep || giant.state === 'ronde') && heroNear(w, giant.pos) > 150) { if ((essai += dt) > .22) { essai = -1.5; const m = manque(w); if (m && m.cle !== courte) { courte = m.cle; w.run(sonder(w, m.x < G.canal.x1 - 4 ? m.x : BRIDGE.x + BRIDGE.w * Math.max(.2, spans))); } } }
     else essai = Math.min(0, essai + dt);
     // sans témoin, l'ombre complète frissonne à peine, et ne s'éclaire que le temps que des mains la cherchent : il lui manque quelqu'un. Son bord se brise et tremble : franc, on la croyait déjà vraie
-    w.setBelief('pont', solid || spans < .35 ? 0 : spans * (eager ? .7 : quete >= 0 ? .12 + .5 * portent() : .2 + .3 * thirst), LANE, true, eager || solid ? undefined : { trouble: 1 });
+    w.setBelief('pont', solid || spans < .35 ? 0 : spans * (eager ? .7 : quete >= 0 ? .12 + .5 * portent() : .2 + .3 * thirst), LANE, true, { trouble: eager || solid ? 0 : 1 });
   }
 
   /** La coupe leur a rouvert les yeux ; ce n'est pas elle qu'ils regardent maintenant : c'est l'eau, et ce qui la traverse s'il y a de quoi. */
@@ -439,7 +439,7 @@ export default function lavoir(): Level {
     for (const g of gs) { g.lookAt = m ? { x: m.x, z: m.z + m.heightPx * .7 } : undefined; g.eyes = ease(g.eyes, cup ? .35 + .65 * cupHeld : 0, 1.4, dt); g.dread = ease(g.dread, bell ? Math.min(.9, height * .6 + bellHeld * .3) : 0, 1.6, dt); }
     // on leur montre quelque chose : ils remuent, et la chaîne avec eux
     stir -= dt; const what = cup ? 'coupe' : bell ? 'cloche' : ''; if (what && what !== shown && stir <= 0) { stir = 3; const at = { x: gs[0]!.x, y: G.wallY }; w.audio.sfx('dying_murmur', { ...at, gain: .55, rate: cup ? 1.12 : .8 }); w.audio.sfx('chain', { ...CHAIN, gain: cup ? .16 : .4, rate: 1.2 }); } shown = what;
-    if (m) w.setBelief('chaine', cup ? .2 + .8 * cupHeld : .15 + .5 * bellHeld, { x: m.x - m.widthPx / 2 - 2, y: m.z, w: m.widthPx + 4, h: m.heightPx + 3 }); else w.setBelief('chaine', 0, CHAIN_WALL);
+    if (m) w.setBelief('chaine', cup ? .2 + .8 * cupHeld : .15 + .5 * bellHeld, { x: m.x - m.widthPx / 2 - 2, y: m.z, w: m.widthPx + 4, h: m.heightPx + 3 }, false, { trouble: 1 - Math.max(cupHeld, bellHeld) }); else w.setBelief('chaine', 0, CHAIN_WALL);
     if (m && (cupHeld >= 1 || bellHeld >= 1)) { w.setBelief('chaine', 1, { x: m.x - m.widthPx / 2 - 2, y: m.z, w: m.widthPx + 4, h: m.heightPx + 3 }, false, { reelle: true }); w.run(release(w, cupHeld >= 1)); }
   }
 

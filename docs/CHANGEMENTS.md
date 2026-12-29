@@ -4,6 +4,11 @@ Un rapport par problème cité par le créateur : ses mots, la cause, la correct
 
 ## Après la 1.2.1
 
+### Partout : un trait franc veut dire « c'est vrai »
+- Cause : dans plusieurs lieux, une ombre à qui il manquait quelque chose s'entourait du même trait bleu net qu'une ombre réussie. Au puits, une chaise un peu mal placée avait l'air bonne.
+- Correction : tant que ce n'est pas vrai, le trait est brisé et tremble ; il se calme à mesure qu'on s'approche, et devient franc quand l'ombre prend. Aucune énigme ne change.
+- Vérifié : puits et lavoir regardés avant et après, essais de tous les lieux touchés, un essai qui surveille la règle, robot sur les sept chapitres.
+
 ### I : Au lavoir, la lueur ne trompe plus
 - Cause : une ombre que personne ne regarde s'entourait d'un trait bleu franc, le même que celui d'une ombre devenue vraie. Un joueur neuf a cru avoir réussi et s'est obstiné.
 - Correction : tant qu'il manque quelqu'un, le trait est pâle, brisé, et il tremble. L'énigme ne change pas.
