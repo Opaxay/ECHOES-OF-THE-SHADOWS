@@ -130,7 +130,7 @@ export default function dortoir(): Level {
     const f = w.flags, p = w.player; ou = 'nef'; w.hotspots.push({ id: 'porte', x: SEUIL_PORTE.x, y: P.nord + 6, r: 34, enabled: !f.dortoir_porte, hint: true }, { id: 'poele', x: P.poele.x, y: P.poele.y + 10, r: 36, enabled: true }, ...CHAINES.map((q, i) => ({ id: `chaine${i}`, x: q.x, y: q.y + 2, r: 28, enabled: true })));
     geants.ajouter(...LITS.filter(l => l.dort).map(l => ({ id: l.id, ...l.place, cap: l.cote < 0 ? 0 : Math.PI }))); jouer('dortoir', 4); sonneur = geant('sonneur', { x: P.axe, y: 203 }, Math.PI / 2); sonneur.anim = 'sonneur_attend';
     // sans elle on ne sort pas de la chambre, et dans la nef on ne s'en éloigne pas : le héros se retourne de lui-même (`oubliee`)
-    const libre = () => !occupe && !p.frozen && !w.inEcho, tient = (oui: boolean) => { occupe = p.frozen = oui; }; cloche = new PetiteCloche(w, chambre(p.pos) ? 'chambre' : 'nef', { libre, tient, prise: () => { if (chevet?.fini) return; f.dortoir_cloche = 1; w.checkpoint('casque'); } });
+    const libre = () => !occupe && !p.frozen && !w.inEcho, tient = (oui: boolean) => { occupe = p.frozen = oui; }; cloche = new PetiteCloche(w, chambre(p.pos) ? 'chambre' : 'nef', { libre, tient, prise: () => { if (chevet?.fini) return; f.dortoir_cloche = 1; w.checkpoint('casque'); }, appelle: () => { chevet?.serrer(); } });
     if (f.dortoir_lit !== 1) cloche.commencer(!f.dortoir_cloche, f.dortoir_cloche ? undefined : PIED);
     chevet = new Chambre(w, { heure, libre, tient, border, debout, drap: i => { draper({ id: 'couverture', i, at: COUVERTURE }); }, cloche: () => cloche! });
   }

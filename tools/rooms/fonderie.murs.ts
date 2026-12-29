@@ -196,7 +196,12 @@ export function murs(p: Atelier) {
   // baie : claveaux, intrados, nuit
   for (let z = 1; z <= e.h + 12; z++) for (let x = e.x0 - 12; x < e.x1 + 12; x++) { const d = arc(x, z); if (d < 0 || d >= 9) continue; const c = 72, a = z > e.h - 26 ? Math.atan2(z - e.h + 26, x + .5 - c) * 30 : (x < c ? -1 : 1) * (z + 60), k = Math.floor(a / 13), j = ((a / 13) % 1 + 1) % 1 < .08; p.pose(x, W + 1, z, M.pierre, j ? .14 : .54 + (hash(k, 3, 8) - .5) * .16 + (d >= 8 ? .16 : 0) - (d < 1 ? .2 : 0) + (fbm(x * .2, z * .2, 5) - .5) * .2, k & 1 ? .3 : -.3, d >= 8 ? .6 : 0); }
   p.flat(0, e.x0, e.x1, W - e.depth, W + 1, M.dalle, (x, y) => ({ t: .34 - (W - y) / e.depth * .3 + ((y - W + 30) % 9 === 0 ? -.1 : 0), nz: (y - W + 30) % 9 === 0 ? .8 : 1 }));
-  p.face(W - e.depth, e.x0, e.x1, 0, e.h - e.depth + 24, M.nuit, (x, z) => arc(x, z + e.depth) < 0 ? { t: .1 + smooth(30, 0, z) * .35 } : null);
+  // deux battants de chêne clos : planches, pentures de fer, une barre d'usure où l'on pousse ; un trait de noir entre eux
+  p.face(W - e.depth, e.x0, e.x1, 0, e.h - e.depth + 24, M.bois, (x, z) => {
+    const v = arc(x, z + e.depth); if (v >= 0) return null; const c = (e.x0 + e.x1) / 2, i = x + .5 - c, l = Math.floor(Math.abs(i) / 6.5), j = Math.abs(i) % 6.5 < 1, fil = (fbm(x * .55, z * .06, 31 + l) - .5) * .42;
+    if (Math.abs(i) < 1) return { m: M.nuit, t: .12 }; const fer = [15, 46].some(q => Math.abs(z - q) < 2.5) && Math.abs(i) > 5; if (fer) { const clou = Math.abs(Math.abs(i) % 7 - 3.5) < .8 && [15, 46].includes(z); return { m: M.fer, t: clou ? .8 : .42 + ((z - 15) % 31 === 2 ? .22 : 0) - (Math.abs(i) > 21 ? .1 : 0), nz: (z - 15) % 31 === 2 ? .6 : 0 }; }
+    return { t: (j ? .14 : .4 + (l & 1 ? .05 : 0)) + fil * (j ? .2 : 1) - smooth(50, 90, z) * .12 - (v > -3 ? .16 : 0) - smooth(6, 0, z) * .12 + (Math.abs(z - 30) < 7 && Math.abs(i) < 14 ? .08 : 0), nx: j ? (i < 0 ? -.5 : .5) : 0 };
+  });
   veillee(p); suie(p, 146, 1, 20); suie(p, 384, 1, 20); planches(p); relief(p); porte(p);
   // corniche sous les planches : une planche de chêne sur corbeaux
   p.face(W + 3, 129, 391, 91, 96, M.bois, (x, z) => ({ t: .46 + (fbm(x * .05, z * .7, 4) - .5) * .4 + (z === 96 ? .26 : z === 92 ? -.2 : 0) - ((x - 129) % 87 === 0 ? .3 : 0), nz: z === 96 ? .8 : z === 92 ? -.6 : 0, nx: (x - 129) % 87 === 0 ? .6 : 0 }));

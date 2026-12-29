@@ -12,7 +12,7 @@ import fonderie from '../src/levels/fonderie';
 import lavoir from '../src/levels/lavoir';
 import puits from '../src/levels/puits';
 import salle from '../src/levels/salle';
-import { SALLE_GEO as SA } from '../src/levels/salle.room';
+import { HOMME, SALLE_GEO as SA } from '../src/levels/salle.room';
 import seuil from '../src/levels/seuil';
 import type { Level } from '../src/levels/api';
 import { createWorld } from '../src/world/index';
@@ -48,12 +48,10 @@ describe('une ombre devient réelle', { timeout: 120_000 }, () => {
     bien(jouer(arche(), 'placette', [], {}, drapeau('rue'), r => { r.walkTo(1060, 282); r.pick('manteau'); r.pick('pot'); r.place('manteau', 1128, 260); r.place('pot', 1128, 260, 4); r.putLantern(1128, 302); }), 'arche');
   });
   it('dans les coulisses, deux d\'un coup : la seconde un dixième après', () => {
-    const v = jouer(coulisses(), 'start', [], {}, dit('belief_lock'), r => { r.pick('cerceau'); r.stow(); r.place('cerceau', CO.crochets.x, CO.nord + 32); r.stow(); r.putLantern(CO.crochets.x - 44, CO.nord + 96); r.takeLamp('rampe'); r.putLamp(CO.crochets.x + 46, CO.nord + 96); r.notch('rampe', 0); });
+    const v = jouer(coulisses(), 'start', [], { echo_coulisses_attente: 1 }, dit('belief_lock'), r => { r.pick('cerceau'); r.stow(); r.place('cerceau', CO.crochets.x, CO.nord + 32); r.stow(); r.putLantern(CO.crochets.x - 44, CO.nord + 96); r.takeLamp('rampe'); r.putLamp(CO.crochets.x + 46, CO.nord + 96); r.notch('rampe', 0); });
     bien(v, 'coulisses', 2); expect(v.debuts).toEqual([0, 6]);
   });
-  it('dans la salle, un grand et un petit', () => {
-    const N = SA.nord; bien(jouer(salle(), 'epaules', ['mannequin'], {}, dit('belief_lock'), r => { r.place('mannequin', 170, N + 26); r.putLantern(130, N + 118); r.takeLamp('rampe'); r.putLamp(170, N + 49); r.notch('rampe', 2); r.takeLantern(); r.putLantern(172, N + 116); }), 'salle', 2);
-  });
+  it('dans la salle, un petit sur les épaules d\'un grand', () => { const N = SA.nord; bien(jouer(salle(), 'epaules', ['mannequin'], {}, dit('belief_lock'), r => { r.place('mannequin', HOMME.x, N + 46); r.stow(); r.putLantern(HOMME.x, N + 120); }), 'salle'); });
   it('à la fonderie, seulement quand l\'autre l\'a reconnue', () => {
     bien(jouer(fonderie(), 'start', ['habit'], {}, w => w.player.frozen, (r, w) => {
       r.pick('seau'); r.place('habit', 730, 170); r.place('seau', 730, 170, 0, 1); r.stow(); r.walkTo(730, 250);

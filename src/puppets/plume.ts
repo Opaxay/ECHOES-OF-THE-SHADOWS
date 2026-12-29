@@ -79,13 +79,15 @@ export class Plume {
   }
   rond(o: P, r: number, lisere = 0) { this.plein(cercle(o, r), lisere); }
   trait(a: P, b: P) { this.c.trait(this.X(a), this.Y(a), this.X(b), this.Y(b)); }
+  /** deux pixels d'épaisseur partout, où que tombe le trait : `membre` en ferait tantôt un, tantôt deux */
+  barre(a: P, b: P) { const x = this.X(a), y = this.Y(a), u = this.X(b), v = this.Y(b), d = Math.abs(u - x) < Math.abs(v - y) ? 1 : 0; this.c.trait(x, y, u, v); this.c.trait(x + d, y + d - 1, u + d, v + d - 1); }
   ligne(pts: P[]) { for (let i = 1; i < pts.length; i++) this.trait(pts[i - 1]!, pts[i]!); }
   point(a: P) { this.c.pixel(Math.floor(this.X(a)), Math.floor(this.Y(a))); }
   ajour(a: P, v = 255, or = 0) { this.c.ajour(this.X(a), this.Y(a), v, or); }
-  /** un grand jour rectangulaire découpé dans une pièce déjà peinte : `f` rend sa clarté 0..255, (u, v) de 0 à 1 depuis le coin `a` */
-  jour(a: P, b: P, f: (u: number, v: number) => number) {
+  /** un grand jour rectangulaire découpé dans une pièce déjà peinte : `f` rend sa clarté 0..255, (x, y) en pixels depuis son coin bas gauche, sur `w` et `h` : un croisillon tombe toujours juste. `or` : ce qu'elle a de feu, 0..1 */
+  jour(a: P, b: P, f: (x: number, y: number, w: number, h: number) => number, or = 0) {
     const x0 = Math.round(Math.min(this.X(a), this.X(b))), x1 = Math.round(Math.max(this.X(a), this.X(b))), y0 = Math.round(Math.min(this.Y(a), this.Y(b))), y1 = Math.round(Math.max(this.Y(a), this.Y(b)));
-    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) this.c.ajour(x, y, f((x - x0 + 0.5) / (x1 - x0), (y1 - y - 0.5) / (y1 - y0)));
+    const k = Math.sign(this.v.ux || 1); for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const v = f(k > 0 ? x - x0 : x1 - 1 - x, y1 - 1 - y, x1 - x0, y1 - y0); if (v) this.c.ajour(x, y, v, or * v / 255); }
   }
   /** dentelle entre deux points */
   galon(a: P, b: P, pas = 2, v = 255) { this.c.galon(this.X(a), this.Y(a), this.X(b), this.Y(b), pas, v); }

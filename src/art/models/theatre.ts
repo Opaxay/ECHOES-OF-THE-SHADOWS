@@ -3,38 +3,39 @@
  * la même ombre à toutes les tailles, d'où que vienne la lampe. C'est ce qui permet à un seul pantin d'en jouer deux.
  */
 import type { VoxelModel } from '../../core/types';
+import { petiteCoiffe } from './costume';
 import { noise3, Sculpt } from './sculpt';
 
 const BOIS = '1e1220 3a2030 60343a 8a5040 b87850 e0a870', FER = '141828 2c3448 4c5a68 7c8c88 b8bc9c', LAITON = '4a3430 8a5c34 d0a048 f8dc88 fff8d0';
 
 /**
- * Pantin de bois peint sur sa tige : le personnage va de z = 33 à 64, ni tout à fait un homme ni tout à fait un enfant.
- * La tige est là pour l'énigme : une lampe haute lui met les pieds au sol, une lampe basse le perche à mi-hauteur de l'autre.
+ * LE PETIT DU CONTE, pantin de bois peint sur sa tige : blouse bleue, tête rousse, un grelot au cou, et le chapeau à plume de l'autre, en tout petit.
+ * Il va de z = 33 à 64, chapeau compris. La tige est là pour l'énigme : elle met ses pieds à hauteur d'épaule sur la toile, d'où que vienne une lampe basse.
  */
+export const PETIT = { pied: 33, haut: 31 } as const;
 export function mannequin(): VoxelModel {
-  const s = new Sculpt('mannequin', 131, 64);
-  const bois = s.material(BOIS, { fiber: [.5, .5, .1], grain: .2, wear: .24 }), peau = s.material('5c3438 a06850 d8a070 f8d8a0', { grain: .08, wear: .1 });
-  const habit = s.material('14283c 20485c 38788c 6cb0b0 b8e0cc', { grain: .1, wear: .1 }), braies = s.material('3c2030 6c3c40 a06850 d09c70', { grain: .1 }), cuir = s.material('120c20 2c1a30 4e2c3a 7c4a48', { grain: .1, wear: .3 }), laiton = s.material(LAITON, { grain: 0 });
-  s.lathe(0, 0, 0, 3, w => w < 1.4 ? 7 : 5.4, bois, .5); s.lathe(0, 0, 2, 5, () => 2.2, bois, .66); s.lathe(0, 0, 4, 46, () => 1.05, bois, .7);
-  const F = 33, flat = (v: number, t = 1) => Math.abs(v) < t;
-  // jambes un peu écartées : un jour entre elles
+  const s = new Sculpt('mannequin', 131, 64), F = PETIT.pied, plat = (v: number, t = 1) => Math.abs(v) < t;
+  const bois = s.material(BOIS, { fiber: [.5, .5, .1], grain: .2, wear: .24 }), peau = s.material('5c3438 a06850 d8a070 f8d8a0', { grain: .06, wear: .1 }), roux = s.material('4c1c24 84342c b8542c e08444', { grain: .1, wear: .1 });
+  const bleu = s.material('1c2c58 2c4c84 4878b4 7cacd8 b4d8ec', { grain: .06, wear: .1, dirt: .5 }), braies = s.material('3c2030 6c3c40 a06850 d09c70', { grain: .1 }), cuir = s.material('120c20 2c1a30 4e2c3a 7c4a48', { grain: .1, wear: .3 }), laiton = s.material(LAITON, { grain: 0, dirt: .2 });
+  s.lathe(0, 0, 0, 3, w => w < 1.4 ? 7 : 5.4, bois, .5); s.lathe(0, 0, 2, 5, () => 2.2, bois, .66); s.lathe(0, 0, 4, F + 12, () => 1.05, bois, .7);
+  // des jambes courtes, un jour entre elles
   for (const x of [-1, 1]) {
-    s.fill([-7, -2, F], [7, 2, F + 12], braies, (u, v, w) => flat(v) && Math.abs(u - x * (3.7 - (w - F) * .11)) < 1.7 ? .5 + (Math.abs(w - F - 6.4) < .6 ? -.3 : 0) : -1);
-    s.fill([-9, -2, F], [9, 3, F + 2.4], cuir, (u, v, w) => { const e = u * x; return flat(v) && e > 1.8 && e < (w - F > 1.3 ? 5.4 : 6.8) ? .6 : -1; });
+    s.fill([-5, -2, F], [5, 2, F + 9], braies, (u, v) => plat(v) && Math.abs(u - x * 3.6) < 1.35 ? .52 : -1);
+    s.fill([-7, -2, F], [7, 3, F + 2.4], cuir, (u, v, w) => { const e = u * x; return plat(v) && e > 2.3 && e < (w - F > 1.3 ? 5 : 6.4) ? .6 : -1; });
   }
-  // blouse évasée, épaules rondes, ceinture
-  const HW = (w: number) => { const q = w - F; return q > 20.4 ? 5.2 - (q - 20.4) * 1.5 : q > 13 ? 4.1 + (q - 13) * .15 : 5.5 - (q - 10.4) * .5; };
-  s.fill([-7, -2, F + 10.4], [7, 2, F + 23], habit, (u, v, w) => flat(v) && Math.abs(u) < HW(w) ? .52 + Math.sin(u * 1.5) * .08 + (w - F > 19 ? .1 : 0) : -1);
-  s.paint((u, v, w, m, t) => m === habit && Math.abs(w - F - 14) < .8 ? [cuir, .8] : m === habit && v > 0 && Math.abs(u) < .6 && w > F + 15 ? [habit, t - .3] : null);
-  // bras : épaule, coude, main ouverte ; écartés du corps
+  // la blouse, trop large pour lui
+  s.fill([-6, -2, F + 6.6], [6, 2, F + 17], bleu, (u, v, w) => { const q = w - F - 6.6; return plat(v) && Math.abs(u) < (q > 8 ? 3.9 - (q - 8) * .9 : 4.9 - q * .13) ? .5 + Math.sin(u * 1.7) * .1 - (q < 1 ? .16 : 0) : -1; });
+  // bras articulés, un clou à l'épaule, un au coude
   for (const x of [-1, 1]) {
-    s.tube([[x * 5, 0, F + 20], [x * 7.4, 0, F + 15.4], [x * 8.6, 0, F + 10.6]], 1.55, habit, .5, 1.4); s.ball([x * 8.9, 0, F + 9.4], 1.6, peau, .66);
-    for (const p of [[x * 5, F + 20], [x * 7.4, F + 15.4]] as const) s.fill([p[0] - 1, 0, p[1] - 1], [p[0] + 1, 1, p[1] + 1], laiton, () => .7);
+    s.tube([[x * 3.8, 0, F + 14.8], [x * 7.2, 0, F + 12.2], [x * 9, 0, F + 9]], 1.4, bleu, .56, 1.3); s.ball([x * 9.5, 0, F + 7.8], 1.5, peau, .66);
+    for (const [a, h] of [[4, 14.4], [7.2, 12]] as const) s.fill([x * a - .6, 0, F + h - .6], [x * a + .6, 1, F + h + .6], laiton, () => .5);
   }
-  s.box([-1.4, -1, F + 21], [1.4, 1, F + 24], peau, .4);
-  s.fill([-5, -2, F + 22], [5, 2, F + 31], peau, (u, v, w) => flat(v) && Math.hypot(u / 3.7, (w - F - 26.8) / 4.1) < 1 ? .66 : -1);
-  s.carve((_u, v, w) => w > F && Math.abs(v) > 1);              // deux px d'épaisseur : vu de très loin sur le côté, il doit encore se lire
-  s.paint((u, v, w, m) => { if (m !== peau || w < F + 23) return null; const h = w - F - 26.8; if (h > 1.4 - Math.abs(u) * .1 || Math.abs(u) > 3) return [cuir, .45 + Math.sin(u * 2) * .2]; return v > 0 && Math.abs(Math.abs(u) - 1.5) < .6 && Math.abs(h) < .8 ? [cuir, 0] : null; });
+  // une grosse tête : c'est elle qui dit que c'est un petit
+  s.fill([-5, -2, F + 15.6], [5, 2, F + 26], peau, (u, v, w) => plat(v) && Math.hypot(u / 4.1, (w - F - 20.4) / 4.4) < 1 ? .7 : -1);
+  s.paint((u, v, w, m) => { if (m !== peau || w < F + 15) return null; const h = w - F - 20.4; if (Math.abs(u) > 2.7 && h > -2.6 || h > 1.9) return [roux, .5 + Math.sin(u * 2 + h) * .2]; return v > 0 && Math.abs(Math.abs(u) - 1.5) < .5 && Math.abs(h) < .8 ? [cuir, 0] : null; });
+  s.ball([0, .4, F + 15.2], 1.3, laiton, .74);
+  s.carve((_u, v, w) => w > F && w < F + 23 && Math.abs(v) > 1);   // deux px d'épaisseur : vu de très loin sur le côté, il doit encore se lire
+  petiteCoiffe(s, [0, 0, F + 23.2]);
   return s.build();
 }
 
@@ -54,23 +55,33 @@ export function cerceau(): VoxelModel {
   return s.build();
 }
 
-/** Cape d'opéra ouverte sur son portant : deux longs pans, un jour droit entre eux (22 px de large, jusqu'à z = 35), des épaules et un col raide. 44 px de haut, 46 de large. */
+/** Le jour de la fenêtre de décor, dans son cadre : demi-largeur, bas, hauteur, px. Deux fois plus grand, c'est exactement celui de la toile. */
+export const CHASSIS = { demi: 8.5, z: 17.5, haut: 20 } as const;
+/**
+ * Un châssis de décor, vu de dos : des tasseaux, une croisée, de la toile de jute clouée sur les battants, deux pieds et leurs équerres.
+ * Rien n'y est peint de ce côté-ci : il faut une lampe pour voir ce que c'est. Plat et de face, donc la même ombre à toutes les tailles. 42 px de haut, 34 de large.
+ */
 export function cape_theatre(): VoxelModel {
-  const s = new Sculpt('cape_theatre', 139, 64);
-  const velours = s.material('1c0c28 38163c 602450 94386c c8648c f0a8b4', { grain: .08, wear: .2, dirt: .5 }), doublure = s.material('6a3c28 a86c34 dca44c f8d880', { grain: .1, wear: .1 }), or = s.material(LAITON, { grain: .06 }), bois = s.material(BOIS, { grain: .2 });
-  for (const x of [-1, 1]) { s.box([x * 16 - .8, -.8, 0], [x * 16 + .8, .8, 37], bois, .5); s.box([x * 16 - 1.2, -6, 0], [x * 16 + 1.2, 6, 1.6], bois, .56); }
-  s.fill([-24, -4, .8], [24, 4, 40], velours, (u, v, w) => {
-    const e = Math.abs(u), pli = Math.sin(e * 1.1 + (w < 30 ? .4 : 0)), large = 22.8 - (w < 30 ? (30 - w) * .02 : (w - 30) ** 2 * .075), dedans = w < 35 ? 11 : -1; if (e > large || e < dedans) return -1;
-    if (w < 1 + Math.max(0, pli) * .8) return -1; return Math.abs(v - pli * .7 * Math.min(1, (40 - w) / 12)) < 1.3 ? .46 + pli * .22 + (w > 36 ? .16 : 0) : -1;
-  });
-  // les bords retournés montrent la doublure ; semis d'étoiles cousues
-  s.paint((u, v, w, m) => {
-    if (m !== velours) return null; const e = Math.abs(u); if (e < 13 && w < 36.4) return [doublure, .56 + Math.sin(w * .5) * .12]; if (w < 3) return [or, .5 + (((e + 40) | 0) % 2) * .24];
-    const a = Math.round(u / 5.2), b = Math.round(w / 7), du = u - a * 5.2 - (b % 2) * 1.6, dw = w - b * 7; return v > 0 && (Math.abs(du) < .6 && Math.abs(dw) < 1.2 || Math.abs(dw) < .6 && Math.abs(du) < 1.2) ? [or, .72] : null;
-  });
-  // col raide, relevé derrière la tête qui manque
-  s.fill([-9, -4, 36], [9, 3, 44], doublure, (u, v, w) => { const e = Math.abs(u), h = w - 36; return e < 4.4 + h * .42 && Math.abs(v + 1.6 - e * .12) < 1.1 && h < 7.6 - (e < 2 ? 2 - e : 0) * .6 ? .5 + (h > 6 ? .3 : 0) : -1; });
-  s.ball([0, 1.6, 36.4], 1.6, or, .8); s.tube([[-6, 1.4, 37.4], [0, 1.9, 35.8], [6, 1.4, 37.4]], .7, or, .7);
+  const s = new Sculpt('cape_theatre', 139, 64), { demi: D, z: Z, haut: H } = CHASSIS, Z1 = Z + H, MI = Z + H * .56;
+  const bois = s.material('1c1220 38222c 5c3834 80543c a47850 cca874', { fiber: [.5, .5, .1], grain: .24, wear: .26 }), toile = s.material('4c5870 7c90a4 b0c4cc dcecec ffffff', { grain: .16, wear: .02, dirt: .3 }), fer = s.material(FER, { grain: .2, wear: .4 }), plat = (v: number, t = 1.1) => Math.abs(v) < t;
+  // les pieds : deux montants jusqu'au sol, un patin sous chacun, une équerre derrière
+  for (const x of [-1, 1]) {
+    s.box([x * 9.6 - 1, -1, 0], [x * 9.6 + 1, 1, Z], bois, .5); s.box([x * 9.6 - 1.2, -8, 0], [x * 9.6 + 1.2, 6, 1.8], bois, .42);
+    s.tube([[x * 9.6, -7, 1.6], [x * 9.6, -1, 13]], .8, bois, .46);
+  }
+  // le cadre et sa croisée
+  s.fill([-11, -2, Z - 2], [11, 2, Z1 + 2], bois, (u, v, w) => { const e = Math.abs(u); if (!plat(v) || e > D + 2) return -1; return e > D || w < Z || w > Z1 ? .6 : e < .9 || Math.abs(w - MI) < .8 ? .5 : -1; });
+  // l'appui, qui déborde ; le chapeau du linteau
+  s.fill([-14, -2, Z - 4.4], [14, 3, Z - 2], bois, (u, v) => Math.abs(u) < 12.4 && Math.abs(v) < 1.6 ? .7 : -1);
+  s.fill([-14, -2, Z1 + 1.8], [14, 2, Z1 + 6], bois, (u, v, w) => plat(v) && Math.abs(u) < (w < Z1 + 3.2 ? 13 : 12.4 - (w - Z1 - 3.2) * 4.2) ? (w < Z1 + 3.2 ? .74 : .54) : -1);
+  // deux battants étroits, un jour entre eux et le cadre : des tasseaux, la toile tendue dessus, ses clous ; deux pentures les tiennent
+  for (const x of [-1, 1]) {
+    s.fill([-18, -1, Z - 1], [18, 1, Z1 + 1], toile, (u, _v, w) => { const e = u * x - D - 3.2; return e > 0 && e < 5 && w > Z - .6 && w < Z1 + .4 ? .66 : -1; });
+    s.paint((u, v, w, m) => { if (m !== toile || u * x < 0) return null; const e = u * x - D - 3.2, bord = e < 1 || e > 4 || w < Z + .8 || w > Z1 - 1; return bord ? [bois, .36] : Math.abs(w - MI) < .7 ? [bois, .5] : v > 0 && ((w * 2) | 0) % 7 === 0 ? [toile, .5] : null; });
+    for (const w of [Z + 4, Z1 - 4]) s.fill([x * (D + 2.6) - 1.4, -1, w - .8], [x * (D + 2.6) + 1.4, 1.4, w + .8], fer, () => .6);
+  }
+  // les équerres d'angle
+  for (const x of [-1, 1]) for (const w of [Z - .8, Z1 + .8]) s.fill([x * (D + 1) - .8, .6, w - .8], [x * (D + 1) + .8, 1.8, w + .8], fer, () => .62);
   return s.build();
 }
 

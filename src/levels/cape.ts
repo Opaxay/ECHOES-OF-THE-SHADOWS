@@ -1,6 +1,6 @@
 /**
  * LA CAPE DEVANT DES AVEUGLES. Une seule règle, au dortoir comme à la forge : voilé ET immobile, on n'est plus là.
- * Celui qui nous cherche vient tout près, se penche, et son doigt touche la petite cloche qui dépasse de la cape : elle tinte, il écoute, et rentre. Un pas, ou la cape lâchée sous sa main, et il nous tient.
+ * Celui qui nous cherche vient tout près, se penche, et son doigt touche la petite cloche qui dépasse de la cape : elle tinte, il écoute, et rentre. Un pas, ou la cape lâchée pour de bon sous sa main, et il nous tient.
  * Ce qu'on voit de lui, son doigt, sa cloche qui tombe : geants.ts.
  * Voilé en marchant, on n'est que discret : le pas pèse trois fois moins, partout pareil (PAS dans dortoir.dormeurs.ts, `step` dans src/world/player.ts).
  */
@@ -9,8 +9,8 @@ import type { Script, Watcher, World } from './api';
 import { atteint, effleurer } from './geants';
 
 const PAS = 1 / 60, /** près du but, il ralentit d'autant (K.grope, src/world/watcher.ts) */ TATE = .8;
-/** bras : jusqu'où il étend la main, px. pres : d'où il sent qu'il y a peut-être quelqu'un. bouge : au-delà on n'est plus immobile, px/s. */
-export const CAPE = { bras: 42, pres: 62, bouge: 14 } as const;
+/** bras : jusqu'où il étend la main, px. pres : d'où il sent qu'il y a peut-être quelqu'un. bouge : au-delà on n'est plus immobile, px/s. sursis : la cape retombe, s ; un doigt qui glisse et se rattrape sans un pas ne perd pas la partie, comme au dortoir quand l'heure tombe. */
+export const CAPE = { bras: 42, pres: 62, bouge: 14, sursis: .35 } as const;
 const loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export class Cape {
@@ -19,7 +19,8 @@ export class Cape {
   /** `pris` : sa main s'est refermée. `rentre` : il n'a rien trouvé. */
   constructor(private w: World, private o: { pris(v: Watcher): void; rentre(v: Watcher): void }) {}
   /** Voilé, sans un geste : pour eux, personne. */
-  get tient() { const p = this.w.player; return p.veiled && Math.hypot(p.vel.x, p.vel.y) < CAPE.bouge; }
+  get tient() { const w = this.w, p = w.player; if (Math.hypot(p.vel.x, p.vel.y) >= CAPE.bouge) return false; if (p.veiled) { this.tenue = w.time; return true; } return !p.frozen && w.time - this.tenue < CAPE.sursis; }
+  /** quand on l'a tenue pour la dernière fois */ private tenue = -9;
   /** Ce que l'image en montre, y compris la première fois. */
   get fondu() { return this.tient || this.w.player.anim === 'veiled'; }
   private son(id: SfxId, at: Vec2, gain: number) { this.w.audio.sfx(id, { x: at.x, y: at.y, gain }); }

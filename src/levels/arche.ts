@@ -125,7 +125,7 @@ export default function arche(): Level {
     const p = w.player, m6 = maison('m6'), h = m.heightPx, cadre = (x: number): Rect => ({ x: x - 13, y: 0, w: 26, h: h + 3 }); occupe = true; p.frozen = true; w.flags.rue = 1; w.camera.focus = { x: 1010, y: 175 };
     w.audio.hush?.({ depth: .8, fade: 1.2, keep: ['corps', 'choice_low', 'sheet_off', 'item_drop', 'step_stone', 'shutter_open'] }); w.setBelief('lui', 1, cadre(m.x), false, { reelle: true }); w.weigh(.3); yield 1.3;
     // son ombre, telle qu'on l'a composée : c'est d'elle qu'il sort. Près du bord du battant, il naît déjà à portée de main
-    const coin = { x: Math.round(m.x) - 40, z: 0 }, tenu = w.held, releve = w.mask({ light: m.light, target: { kind: 'wall', y: m6.n, rect: { x: coin.x, y: 0, w: 80, h: 76 } }, cell: 1 });
+    const coin = { x: Math.round(m.x) - 40, z: 0 }, tenu = w.held, releve = w.mask({ light: m.light, target: { kind: 'wall', y: m6.n, rect: { x: coin.x, y: 0, w: 80, h: 76 } }, cell: 1, lisse: true });
     // ce qu'il avait encore en main, il le pose à ses pieds : son ombre, elle, est déjà prise
     if (tenu) { const o = w.addObject(tenu.model, tenu.pos, tenu.yaw, tenu.flip), z = tenu.pos.z; w.run(pendant(.3, k => { o.pos = { ...o.pos, z: z * (1 - k * k) }; if (k >= 1 && z) son('item_put', o.pos, .5, 1.1); })); } w.unload(true);
     const scale = borne(h / 33, .8, 1.4), bord = BATTANT + 8 * scale, pres = Math.abs(m.x - bord) < 8, ombre = { ...coin, w: releve.w, h: releve.h, bits: releve.bits, tete: 0, pieds: 0 };

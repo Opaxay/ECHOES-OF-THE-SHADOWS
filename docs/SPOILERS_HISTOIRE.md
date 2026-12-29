@@ -244,9 +244,9 @@ Fait. Détail dans `SPOILERS.md`. Ce qu'on y ajoute sans rien changer : §11.
 
 **Lieu 2. La Fonderie (~8 min).** Des braises sous des cloches. Au milieu, un moule vide **grand comme la bouche d'un puits**, et des rails qui sortent vers la plaine.
 - *Écho « une veillée » :* la seule fois du jeu où l'on en voit une entière, en moins d'une demi-minute : les gestes s'enchaînent, se chevauchent, comme chez des gens qui les ont toujours faits. Cinq métiers, un geste chacun. On sonne, tout le monde se tait. Une lampe **que personne ne tient** part du tas, deux pas à droite, trois devant, et se pose. Trois coups. On lève deux fois. Un silence. Une seule note grave. L'éteigneur incline la tête. À côté de lui, un garçon de dix ans refait chaque geste avec sa petite cloche, toujours un temps trop tard. Quand tout est fini, l'éteigneur lui met la main sur la tête. On n'aura plus jamais peur d'eux de la même façon.
-- *Écho « l'encoche » :* treize secondes, au pied de la grande porte. Tout y est ombre sauf une chose : la robe du garçon, violette, la même que celle qui attend près du four, et qui s'efface la dernière. Il sonne, se coiffe de sa petite cloche, se hausse sur la pointe des pieds. Le géant à l'oiseau lui pose la main dessus : ses talons redescendent. Un autre marque au couteau, sur la planche, l'endroit où arrive la main. **C'est comme ça qu'on ouvrait la porte.**
-- *Au travail.* Quatre géants, dont celui à l'oiseau. L'un bat le fer : tant que le métal chante, nos pas n'existent pas ; quand il se tait, il écoute. Un autre va d'un moule à l'autre. On va chercher derrière eux la petite robe et le seau.
-- *Énigme « le petit à la porte ».* Deux géants tiennent la grande porte, au pied d'une marche creusée par deux petits pieds, contre une planche marquée au couteau. On sonne : la première fois, le souvenir vient d'abord, toujours, et la porte ne s'ouvre pas, quoi qu'on ait déjà posé. Puis le géant à l'oiseau s'éveille, suit les encoches du doigt, et sa main descend sur personne, à la hauteur de la dernière. Il ne nous cherche pas. Si l'on monte soi-même sur la marche, la main se pose sur nous, un peu trop bas, tâte la cape, et nous rend doucement : nous ne sommes pas lui. **Un bruit est une lampe** : ce qui arrête le son laisse au mur une forme noire, et des aveugles y croient. On lui compose son petit, la robe et un seau renversé sur la marche, à la bonne hauteur, et on sonne du bon endroit. La main trouve une tête. Cinq secondes sans un geste, toute la forge se tait, et ils ouvrent ; quand on passe entre eux, les deux cloches s'inclinent (`+`). L'autre voie : la cloche immense de l'Ancien. Toute la forge s'incline, ils ouvrent pour lui. Il ne passe pas : l'un va le chercher, sa main descend de la cloche à l'épaule et ne trouve qu'une robe vide. Ils comprennent qu'on les a trompés, et se mettent en chasse (`−`).
+- *Écho « l'encoche » :* treize secondes, au pied de la grande porte. Tout y est ombre sauf une chose : la robe du garçon, violette, la même que celle qui attend sur la marche, et qui s'efface la dernière. Il sonne, se coiffe de sa petite cloche, se hausse sur la pointe des pieds. Le géant à l'oiseau lui pose la main dessus : ses talons redescendent. Un autre marque au couteau, sur la planche, l'endroit où arrive la main. **C'est comme ça qu'on ouvrait la porte.**
+- *Au travail.* Quatre géants, dont celui à l'oiseau. L'un bat le fer : tant que le métal chante, nos pas n'existent pas ; quand il se tait, il écoute. Un autre va d'un moule à l'autre. On va chercher derrière eux le seau ; la petite robe attend déjà sur la marche, à la porte.
+- *Énigme « le petit à la porte ».* Deux géants tiennent la grande porte, au pied d'une marche creusée par deux petits pieds, contre une planche marquée au couteau. Dès qu'on arrive, celui à l'oiseau donne l'exemple : sa main suit les encoches jusqu'à la dernière, redescend dans le vide, ne trouve qu'une étoffe, la lâche. On sonne : la première fois, le souvenir vient d'abord, toujours, et la porte ne s'ouvre pas, quoi qu'on ait déjà posé. Puis le géant à l'oiseau s'éveille, suit les encoches du doigt, et sa main descend sur personne, à la hauteur de la dernière. Il ne nous cherche pas. Si l'on monte soi-même sur la marche, la main se pose sur nous, un peu trop bas, tâte la cape, et nous rend doucement : nous ne sommes pas lui. **Un bruit est une lampe** : ce qui arrête le son laisse au mur une forme noire, et des aveugles y croient. On lui compose son petit, la robe et un seau renversé sur la marche, à la bonne hauteur, et on sonne du bon endroit. La main trouve une tête. Cinq secondes sans un geste, toute la forge se tait, et ils ouvrent ; quand on passe entre eux, les deux cloches s'inclinent (`+`). L'autre voie : la cloche immense de l'Ancien. Toute la forge s'incline, ils ouvrent pour lui. Il ne passe pas : l'un va le chercher, sa main descend de la cloche à l'épaule et ne trouve qu'une robe vide. Ils comprennent qu'on les a trompés, et se mettent en chasse (`−`).
 
 **Lieu 3. La Chambre des lampes (~8 min).** Des milliers de lampes éteintes, chacune sous son petit éteignoir. La nôtre est là, la seule encore tiède. Au milieu du grand mur, une niche vide, la plus petite, à hauteur d'enfant : la place de sa lampe à lui. Trois géants font le tour des allées ; celui à l'oiseau s'arrête à chaque passage devant la niche et y pose le front.
 - *Énigme « celle qui se tait ».* On sonne : toutes les lampes répondent, l'une après l'autre, d'un éclat et d'une note. La nôtre n'est pas tout à fait morte, elle ne sait pas répondre. Le silence dit où elle est.
@@ -261,29 +261,35 @@ Fait. Détail dans `SPOILERS.md`. Ce qu'on y ajoute sans rien changer : §11.
 ---
 
 ### Épisode 4 · La Dernière Scène
-**En bref.** Un théâtre plein à craquer. Trois cents ombres assises devant un écran vide. La représentation s'est arrêtée avant la fin. On va la leur jouer.
+**En bref.** Un acteur au chapeau à plume jouait un papa. Un soir, la lampe est partie avant qu'on lui ramène le petit. Il attend depuis, les bras ouverts, devant une salle pleine. **C'est nous qui lui ramenons le petit.** Il le serre, on l'applaudit, et il s'en va.
 
-**La lumière.** Deux lampes à la fois. **Un seul objet, deux lampes, deux ombres** : on n'a qu'une marionnette d'homme, et il faut jouer le père et l'enfant.
+**Quatre signes, partout les mêmes.** Le chapeau à plume : le papa, et son petit au même chapeau, en petit. Les bras ouverts : il attend. Le grelot : le petit. La lampe que personne ne tient : celui qui est parti. On n'en montre jamais plus.
 
-**Le peuple.** Il se tait quand on sonne. Voiler l'affole : voiler, c'est la fin. Une cloison de planches, montée à la hâte, coupe la salle en deux : à gauche les Fenêtres, à droite les Portes. Ils sont assis de biais, pour ne pas voir l'autre côté. Une image ne tient que si les deux moitiés y croient.
+**La lumière.** Deux lampes à la fois, qu'on règle l'une par rapport à l'autre, et une ombre vivante avec qui l'on joue.
 
-**Lieu 1. Les Coulisses (~5 min).** Le magasin d'accessoires, et au mur **l'Acteur**, qui nous salue avec beaucoup de manières.
-- Il nous faut quatre accessoires. Ils sont là, sous notre nez, dans un beau fouillis. On prend le cerceau. **L'Acteur n'a plus de tête.** Il se tâte. Il cherche. Il nous salue quand même, un peu de travers.
-- C'est ici que le joueur comprend ce que sont les gens de cette ville. On n'a pas le choix de prendre. **On a le choix de rendre.** Rien ne le rappelle : il faut revenir après la représentation et tout remettre à sa place, dans le bon sens (`+`), ou le laisser ainsi (`−`).
+**Le peuple.** Il se tait quand on sonne. Voiler l'affole : voiler, c'est la fin. Une cloison de planches, montée à la hâte, coupe la salle en deux : à gauche les Fenêtres, à droite les Portes. Ils sont assis de biais, pour ne pas voir l'autre côté.
 
-**Lieu 2. La Salle (~10 min).** L'écran, la rampe, le trou du souffleur, et dedans **la Souffleuse** : les joues gonflées, prête à souffler la lampe à la fin du conte. **Elle retient son souffle depuis mille ans.** Elle mime la scène suivante avec les mains. C'est le seul personnage du jeu qui aide.
-- *Énigme « le conte »*, de plus en plus dure :
-  1. *Un père et son petit.* Une lampe haute et proche fait le grand, une lampe basse et loin fait le petit, **debout sur ses épaules**. Puis, dans le même tableau, le petit se perd : c'est sa lampe qu'on éloigne, sans toucher à l'autre.
-  2. *Une lampe à la fenêtre.* Le décor de la fenêtre a disparu : au mur des accessoires, il n'en reste que la marque pâle. Il faut la composer, avec une vraie flamme dans le trou.
-  3. *Il revient.* Il doit grandir pendant qu'il approche, sous les yeux de la salle, sans que l'image se défasse. À la fin les deux moitiés de la salle doivent y croire : à gauche on lève, à droite on frappe. La cloison tombe. **Trois cents nuques pivotent. Elles ne nous regardent plus. Elles se regardent.**
-  4. *On souffle.*
-- *Écho « le dernier soir » :* la même salle. La clochette sonne, **notre clochette**, et tout le monde se tait. Une lampe entre en scène toute seule. Les ombres dansent, personne ne les fait danser. Au tableau du retour, on frappe à la porte du théâtre : on vient chercher quelqu'un pour un mort. La lampe s'arrête, hésite, sort. Le conte n'a jamais eu de fin.
-- *Le premier écho qui s'arrête.* Une petite fille se retourne sur son siège et nous fait signe. Le machiniste, la main sur le treuil, attend. Rien ne vient. Il faut lever la lanterne deux fois. Il ouvre la trappe. L'écho s'efface, et la trappe est ouverte, pleine de toiles d'araignées : elle l'a toujours été.
+**Lieu 1. Les Coulisses (~5 min).** L'homme n'est pas là. Au mur, deux marques pâles, un grand chapeau à plume et un tout petit. Au sol, deux croix de craie : la grande est vide ; sur la petite, un pantin de bois attend, sous sa lampe. Le machiniste, les mains sur sa roue, le regarde.
+- *Écho « attends-moi ici »*, obligatoire. L'homme pose le petit sur sa croix, main à plat, un doigt levé : attends, on viendra te chercher. Il répète sa mine triste, beaucoup trop, et le petit l'imite. Il part en scène. Deux coups à la porte de la rue. La lampe que personne ne tient venait chercher le petit ; elle s'arrête devant lui, se penche, et sort sans lui. **Le petit n'a pas bougé.**
+- *Énigme « les deux poids ».* Deux crochets vides, un seul rond, deux lampes : deux ombres égales, et la toile de nuit se lève. Le machiniste soulève sa casquette devant le petit : c'est à lui.
+
+**Lieu 2. La Salle (~10 min).** La toile, l'homme dessus, les bras ouverts ; sur les planches, ses affaires sur un portant, et une petite croix vide. Dans son trou, **la Souffleuse**, les joues gonflées. **Elle retient son souffle depuis mille ans.** Elle mime la suite avec deux figures de carton, aux mêmes chapeaux.
+- *Énigme « le conte »* :
+  1. *Sur ses épaules.* On rallume sa lampe, il se réveille, il demande un petit haut comme ça. On pose le petit devant notre lanterne : son ombre vient s'asseoir sur ses épaules, et vit. Puis il saute à terre, il court, il disparaît du côté des coulisses. L'homme rouvre les bras.
+  2. *Une lampe à la fenêtre.* On compose la fenêtre, avec une vraie flamme dans le trou ; elle se finit toute seule, volets et croisée. Il s'assoit dessous et il guette.
+  3. *Il revient.* Le petit sur sa croix, on avance la lanterne en main : son ombre grandit, et saute au cou de l'homme. **Les bras se referment.** On entend enfin la dernière note de l'air du conte, qui manque partout avant.
+  4. *Les bravos.* À gauche on lève, à droite on frappe. La cloison tombe. **Ils se voient, et ils applaudissent.**
+- *Écho « le dernier soir »*, obligatoire : la même minute que dans les coulisses, de l'autre côté du mur. La lampe éclaire la petite croix, à côté de lui : il n'y a personne. Elle part le chercher, on frappe, elle s'arrête, revient d'un pas, et sort par la gauche : la toile s'assombrit derrière elle. Il tient la pose, il appelle du bout des doigts, il meuble ; on rit, puis on ne rit plus. Sa petite lampe baisse, cran par cran. Il comprend, il remet son chapeau droit, et **il rouvre les bras, pour eux.** Noir. Au présent, la même pose, au même endroit.
 - **Derrière nous :** deux coups, au tableau du retour. Exactement là où, le dernier soir, on avait frappé aussi.
-- **Choix.** *Souffler* (`+`) : le dernier tableau demande d'éteindre notre propre lampe. La Souffleuse souffle enfin. Dans le noir, trois cents sièges se relèvent, un par un. *Ne pas finir* (`−`) : tant qu'ils attendent, leur regard rend solide tout ce qu'on projette. On traverse sous les applaudissements et on les laisse là.
-- *Silence :* entre le souffle et le premier siège.
+- *Le dernier salut.* Ils saluent la gauche, la droite, puis nous. Il salue une dernière fois, très bas, et ne se relève pas : il n'attend plus rien. Ses habits tombent, la manche se pose autour du petit de bois, le chapeau roule jusqu'à la trappe. **On l'a libéré, donc on l'a perdu.**
+- **Le chapeau.** On peut le rapporter sur ses habits (`+`). Rien ne le demande. La petite fille, au premier rang, l'a vu.
+- **Choix.** *Souffler* (`+`) : donner notre flamme à la Souffleuse. Elle souffle enfin. Dans le noir, les sièges se relèvent, un par un, et l'on voit les étoiles. *Partir avec la lumière* (`−`) : toutes les têtes quittent la toile et nous suivent ; ils attendent encore.
+- *Silence :* à l'étreinte ; quand il est tombé ; entre le souffle et le premier siège.
 
-**Lieu 3. Sous la scène (~4 min).** Les machines, et la loge du montreur. Une affiche : le même géant que sur le mur de suie, mais **avec des ailes**, et des enfants autour. Un perchoir vide. Un grand miroir auquel manque un éclat, trois plumes noires sur le cadre. Sur l'établi, une petite maison sans façade, et dedans trois figurines peintes avec amour : une dame à sa table, un enfant avec un cerf-volant, un chien. Trois chaises. Sur la troisième, un bout de bois brut, à peine commencé.
+**Lieu 3. Sous la scène (~4 min).** Au plafond, le plancher, le carré de la trappe, et des pas qui s'en vont, ou des gens qui toussent. En haut une attente est finie ; ici, une autre continue. Les machines, un géant qui se réveille, plisse les yeux et salue, puis la loge du montreur. Une affiche : le même géant que sur le mur de suie, mais **avec des ailes**, et des enfants autour, dont un au petit chapeau à plume. Un perchoir vide. Un grand miroir auquel manque un éclat, trois plumes noires sur le cadre. Sur l'établi, une petite maison sans façade, et dedans trois figurines peintes avec amour : une dame à sa table, un enfant avec un cerf-volant, un chien. Trois chaises. Sur la troisième, un bout de bois brut, à peine commencé.
+
+- *Écho « c'est l'heure »*, facultatif. La lampe est penchée sur la petite maison. Deux coups gais ; l'homme au chapeau à plume passe la porte, le soulève, et fait signe : ils arrivent. Elle fait un pas vers lui, revient se pencher une dernière fois, et le suit. La petite maison reste dans le noir.
+- *Notre ombre à la porte.* Un genou à terre, la lanterne posée, les bras ouverts : le geste d'en haut. Le petit court et lui saute au cou.
 
 **Dernier plan.** Le corbeau, sur l'établi. Il prend la figurine de l'enfant et s'envole par le soupirail.
 
@@ -460,7 +466,7 @@ Aucun n'est signalé. `grace` va de −1 à +1. Mais chaque personne garde aussi
 | 2 | la rue | elle a ouvert | elle s'est cachée | plus ou moins de fenêtres répondent |
 | 3 | les géants de la porte | ils ont salué leur petit | on les a trompés | présents ou absents au premier rang des mille |
 | 3 | le Souffrant | endormi | toujours allumé | sa lampe est éteinte, ou notre passage l'éteint enfin |
-| 4 | l'Acteur | tout est rendu | il lui manque quelque chose | il salue très bas, ou il salue sans tête |
+| 4 | l'Acteur | son chapeau rapporté | il lui manque son chapeau | il salue très bas, ou il salue sans tête |
 | 4 | la salle | libérée | elle attend | sièges vides, ou trois cents têtes qui nous suivent |
 | 5 | la Dernière | (pas de jugement) | | le lit fait, ou une main ouverte |
 | 5 | le Passeur | parti d'espoir | parti de peur | la frise (E6) montre l'un ou l'autre |
@@ -489,7 +495,7 @@ Pour ceux qui recommencent, qui comparent, qui cherchent. Rien de ceci n'est né
 
 | Motif | Où il s'apprend | Où il paie |
 |---|---|---|
-| **Deux fois** (lever) | 2, la Vieille | le machiniste (4), la ville entière (7), l'enfant (H) |
+| **Deux fois** (lever) | 2, la Vieille | la moitié gauche de la salle (4), la ville entière (7), l'enfant (H) |
 | **La lampe à la fenêtre** | 2, puis le conte (4) | la Fenêtre (6), la dernière fenêtre (7) |
 | **Ne plus bouger** | 1, par peur, devant le Veilleur | la porte de la Mère (7), l'enfant qui vient (H), le sommeil (I) |
 | **Trois, trois, deux, un** | 1, la porte | derrière nous (2 à 5), trois coups (N) |
@@ -577,7 +583,7 @@ Le reste (ombres, témoins, ombres solides, échos, Veilleurs, silences, livre) 
 | 1 (semis) | « levée deux fois » reconnue ; lampe d'écho sans porteur ; rythme des coups ; note tenue ; livre à contre-jour ; jour qui baisse deux fois | |
 | 2 | soleil comme lampe : ombres sur drap à contre-jour, drap sur plusieurs cordes ; lampe de face qui efface, ombre dans cette lumière ; foule de témoins qui se détourne ; « derrière toi » et son enregistrement | la Vieille, son fils, la rue, l'enfant qui suit |
 | 3 | vue « cloche » : le bruit dessine les arêtes ; ombre du bruit ; bruit masqué par le bruit ; jouer sans lanterne ; voiler longtemps | le Sonneur, le jeune garçon, le Souffrant, éteigneurs en groupe |
-| 4 | deux lampes qu'on règle ; suite de tableaux ; ombre jugée en mouvement ; échos qui attendent un geste ; habitant dont le tas perd une pièce | l'Acteur, la Souffleuse, le public |
+| 4 | deux lampes qu'on règle ; suite de tableaux ; ombre jugée en mouvement ; ombre d'objet posée sur un habitant vivant ; duos (épaules, étreinte) ; habitant dont le tas tombe | l'Acteur et son petit, la Souffleuse, le machiniste, le public |
 | 5 | lampe d'écho qui éclaire vraiment et suit un chemin ; ombre animée par sa marche ; dessin qui se trace | la Dernière |
 | 6 | héros qui pâlit à la lumière ; ombre du héros comme outil ; foule qui se retourne ; très grand objet mobile ; soleil dont la taille varie | les Partis, les mille |
 | 7 | soleil porté, nuit derrière ; faces nord des murs ; ville qui répond ; diriger une ombre au mur ; frise des échos ; immobilité ; vrai lever de jour ; générique au fil rouge | le Passeur, l'enfant qui joue et s'endort, les visages |

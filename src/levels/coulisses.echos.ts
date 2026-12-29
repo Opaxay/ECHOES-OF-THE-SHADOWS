@@ -1,71 +1,94 @@
-/** LES DEUX SOUVENIRS DES COULISSES : le même soir, avant et pendant (docs/SPOILERS_HISTOIRE.md, épisode 4). Celui qui porte la lampe ne s'y voit jamais. */
-import type { DrawSprite, Light } from '../core/types';
+/** LE SOUVENIR DES COULISSES : le dernier soir, de ce côté-ci du mur (docs/SPOILERS_HISTOIRE.md, épisode 4). L'homme s'en va vers la scène, la lampe vers la rue, et le petit est toujours là. Celui qui tient la lampe ne s'y voit jamais. */
+import type { DrawSprite, Light, Puppet } from '../core/types';
 import type { EchoScene, Script, World } from './api';
-import { poids } from './coulisses.dessins';
-import { POSTE, TREUILLE } from './coulisses.gens';
-import { COULISSES_GEO as G } from './coulisses.room';
-import { PUPPET_ANIMS } from '../puppets/index';
+import { porteRue, RUE } from './coulisses.dessins';
+import { POSTE } from './coulisses.gens';
+import { CADRE, COULISSES_GEO as G } from './coulisses.room';
+import { duo, PUPPET_ANIMS, seul } from '../puppets/index';
 import { joue, pendant, va } from './seuil.echos';
 
-/** Ce que les souvenirs empruntent au lieu. */
+/** Ce que le souvenir emprunte au lieu. */
 export interface Regie {
   /** ceux d'aujourd'hui, 0..1 : ils s'effacent le temps d'un souvenir */
   presents(k: number): void;
+  /** le petit de bois et son ombre : celui d'alors prend sa place sur sa croix */
+  pantin(la: boolean): void;
+  /** la toile de nuit, 0 baissée .. 1 dans les cintres */
+  toile(k: number): void;
   /** la lumière de la scène passe plus fort sous la toile, 0..1 */
   jour(k: number): void;
   rendre(): void;
 }
-const N = G.nord, C = G.crochets, HAUT = C.z - C.r - 1;
+const N = G.nord, L = G.lattes, /** où se tient le petit : là où tombe, aujourd'hui, l'ombre du pantin */ PETIT = G.croix.petite.x + 18, GRAND = 1.5, HAUT = 1.42, /** milieu du cadre : la porte de la rue à gauche, la scène à droite */ ICI = 240, /** le treuil et le passage vers la scène, dans une même image */ LA_BAS = 672, /** la toile monte un peu plus haut que d'habitude : on doit voir son chapeau */ LEVEE = 1.12;
+const duree = (kind: 'acteur' | 'enfant', nom: string, max: number) => Math.min(max, PUPPET_ANIMS[kind][nom]?.duree ?? max);
 
 export function echos(r: Regie): EchoScene[] {
-  const scene = (id: string, at: { x: number; y: number }, rayon: number, cadre: number, noms: string[], jeu: (w: World, o: ReturnType<typeof outils>) => Script): EchoScene => ({
-    id, at, r: rayon, sketches: [id], gravure: id === 'coulisses_toile' ? { x: 698, y: N, z: 90 } : { x: 298, y: N, z: 80 },
+  return [{
+    id: 'coulisses_attente', at: { x: G.signe.x + 6, y: 330 }, r: 128, sketches: ['coulisses_toile', 'coulisses_attente'], gravure: { x: G.signe.x, y: N, z: G.signe.z },
     *play(w) {
-      const o = outils(w), p = w.player.pos; w.camera.focus = { x: Math.max(p.x - 190, Math.min(p.x + 190, cadre)), y: p.y - 30 }; w.run(pendant(1, k => { if (w.inEcho) r.presents(1 - k); }));
-      try { yield* jeu(w, o); } finally { w.camera.focus = null; for (const n of noms) w.removePuppet(n); w.extraSprites = w.extraSprites.filter(s => !o.dessins.includes(s)); w.lights = w.lights.filter(l => !o.lampes.includes(l)); r.rendre(); }
+      const o = outils(w), noms = ['echo_papa', 'echo_petit', 'echo_lampe', 'echo_ami', 'echo_papa2']; w.camera.focus = { x: ICI, y: w.player.pos.y - 30 }; w.run(pendant(1, k => { if (w.inEcho) r.presents(1 - k); }));
+      try { yield* soir(w, r, o); } finally { w.camera.focus = null; delete w.room.frames; w.setScreen('passage', null); if (o.tenu) w.player.frozen = false; for (const n of noms) w.removePuppet(n); w.extraSprites = w.extraSprites.filter(s => !o.dessins.includes(s)); w.lights = w.lights.filter(l => !o.lampes.includes(l)); r.pantin(true); r.rendre(); }
     },
-  });
-  return [
-    // Deux poids pareils, deux crochets : c'est ainsi que la nuit se lève. Et quelqu'un de petit n'a pas payé sa place.
-    scene('coulisses_toile', { x: 706, y: 320 }, 128, 700, ['echo_machiniste', 'echo_petit'], function* (w, o) {
-      const m = w.puppet('echo_machiniste', { kind: 'machiniste', x: POSTE, screenId: 'treuil', facing: -1, scale: 1.2, anim: 'treuil', alpha: 0, echo: true }), un = o.poids(-1), deux = o.poids(1); un.z = HAUT;
-      yield* pendant(1, k => { m.alpha = k; un.alpha = k; }); m.lookAt = { x: C.x - C.ecart, z: C.z }; joue(m, 'compte', .5); yield 3.2;
-      // on hisse le second, du plancher jusque sous sa marque. Il pend trop bas : ce n'est pas la corde, c'est la lampe. Deux crans de mât, et il monte d'autant
-      o.son('rope', C.x + C.ecart, .7); deux.z = -4; yield* pendant(2.1, k => { deux.alpha = Math.min(1, k * 5); deux.z = Math.round(-4 + (HAUT - 22) * k * (2 - k)); m.lookAt = { x: C.x + C.ecart, z: deux.z! + C.r }; }); yield .5; joue(m, 'regle'); yield 1.68;
-      for (const [n, de] of [HAUT - 26, HAUT - 13].entries()) { if (n) yield 1.3; w.audio.sfx('item_rotate', { x: POSTE + 20, y: N, of: 'lampe_rampe', gain: 1, rate: n ? .9 : 1.02 }); yield* pendant(.2, k => { deux.z = Math.round(de + 13 * k * (2 - k)); m.lookAt = { x: C.x + C.ecart, z: deux.z! + C.r }; }); }
-      yield .3; o.son('belief_lock', C.x, .5); yield 1;
-      joue(m, 'treuille', .3); const t0 = .3, fin = TREUILLE.tours[3]; let n = 0;
-      const petit = w.puppet('echo_petit', { kind: 'enfant', x: G.treuil.x0 + 12, screenId: 'treuil', facing: 1, anim: 'se_cache', alpha: 0, echo: true });
-      w.run((function* (): Script { yield 1.8; yield* pendant(.7, k => { petit.alpha = k; }); })());
-      yield* pendant(fin - t0, k => { const t = t0 + k * (fin - t0); while (n < 3 && t >= TREUILLE.tours[n]!) { o.son('chain', G.tambour.x, .4, .98 - n * .07); n++; } const s = Math.max(0, t - 2.5) / 4.9; un.z = deux.z = Math.round(HAUT - 14 * s); r.jour(.35 * s); });
-      o.son('wheel', G.tambour.x, .7, 1.15); w.run(pendant(1.2, k => { un.z = deux.z = Math.round(HAUT - 14 - 32 * k * (2 - k)); if (w.inEcho) r.jour(.35 + .65 * k); }));
-      // pendant que tout le monde regarde là-haut
-      yield .3; joue(petit, 'court'); w.run((function* (): Script { yield () => petit.x > G.treuil.x1 - 34 || !w.inEcho; yield* pendant(.4, k => { petit.alpha = 1 - k; }); })()); yield* va(petit, G.treuil.x1 - 4, 'court'); m.lookAt = { x: G.treuil.x1, z: 20 }; yield 1; joue(m, 's_efface'); yield 2.8; yield* pendant(.4, k => { m.alpha = un.alpha = deux.alpha = 1 - k; });
-    }),
-    // Il était le suivant.
-    scene('coulisses_attente', { x: 214, y: 330 }, 128, 214, ['echo_acteur', 'echo_lampe'], function* (w, o) {
-      const a = w.puppet('echo_acteur', { kind: 'acteur', x: 206, screenId: 'lattes', facing: -1, scale: 1.5, anim: 'pose', alpha: 0, echo: true }), l = w.puppet('echo_lampe', { kind: 'lampe', x: G.lattes.x0 + 6, screenId: 'lattes', facing: 1, scale: 1.5, anim: 'portee', alpha: 0, echo: true }), feu = o.lumiere();
-      const suit = () => { feu.pos.x = l.x + 12 * l.facing; feu.intensity = .32 * l.alpha; };
-      /** `presse` : au pas de quelqu'un qu'on est venu chercher. */
-      const marche = function* (x: number, presse = 1): Script { const v = PUPPET_ANIMS.lampe.portee!.vitesse! * l.scale * presse / 60, d = l.facing; if (l.anim !== 'portee') joue(l, 'portee'); l.allure = presse; while ((x - l.x) * d > v) { l.x += d * v; suit(); a.lookAt = { x: l.x, z: 50 }; yield 0; } l.allure = 1; };
-      yield* pendant(1, k => { a.alpha = k; }); w.run(pendant(.6, k => { l.alpha = k; })); yield* marche(154); joue(l, 'tenue');
-      // est-ce maintenant ? il salue déjà
-      joue(a, 'salue'); yield 2.9; joue(l, 'levee', .2); yield 1.8; joue(a, 'pose'); yield* marche(G.lattes.x1 - 12); yield* pendant(.5, k => { l.alpha = 1 - k; suit(); });
-      joue(a, 'attend'); r.jour(.8); yield 2.8;
-      // on frappe à la porte de la rue. Pas pour le théâtre
-      o.son('knock_loud', 72, .9); yield .5; o.son('knock_loud', 72, .85); r.jour(0); yield 1.5; l.facing = -1; joue(l, 'portee'); w.run(pendant(.35, k => { l.alpha = k; })); joue(a, 'pose');
-      yield* marche(270, 1.6); joue(a, 'montre'); yield* marche(118, 1.6); joue(l, 'tenue'); yield 1.5; l.facing = 1; suit(); yield 1.3; l.facing = -1; yield* marche(G.lattes.x0 + 2, 1.6); yield* pendant(.5, k => { l.alpha = 1 - k; suit(); });
-      // il attend le signe, la plume au plancher
-      yield .5; joue(a, 'salue_bas'); yield 5.4; yield* pendant(.4, k => { a.alpha = 1 - k; });
-    }),
-  ];
+  }];
 }
+
+function* soir(w: World, r: Regie, o: ReturnType<typeof outils>): Script {
+  const papa = w.puppet('echo_papa', { kind: 'acteur', x: L.x1 + 16, screenId: 'lattes', facing: -1, scale: GRAND, anim: 'epaules_marche', alpha: 0, echo: true }), petit = w.puppet('echo_petit', { kind: 'enfant', forme: 1, x: L.x1 + 16, screenId: 'lattes', facing: -1, scale: HAUT, anim: 'sur_epaules', alpha: 0, echo: true });
+  // la scène est là-bas, à droite : toute sa lumière vient de ce côté, et elle ne s'éteindra qu'à la fin
+  const scene = o.lumiere([1.15, .78, .42], 190); scene.pos = { x: L.x1 + 34, y: N + 40, z: 60 }; const eclaire = (k: number) => { scene.intensity = .85 * k; r.jour(k); };
+  // ── il rentre de scène, le petit sur ses épaules, et le pose devant la petite croix
+  duo(papa, petit, 'epaules_marche'); /* les bras en l'air : on lui voit un corps à lui */ petit.animTime = 2.95; r.pantin(false); papa.alpha = petit.alpha = 1; w.run(pendant(.5, k => { if (w.inEcho) eclaire(k); })); o.son('grelot', papa.x, .7); yield* va(papa, PETIT + 34, 'epaules_marche');
+  duo(papa, petit, 'pose_a_terre'); yield duree('acteur', 'pose_a_terre', 1.9); o.son('grelot', PETIT, .8); seul(petit); petit.x = papa.x - 15; papa.lookAt = { x: PETIT, z: 34 }; yield* va(petit, PETIT); petit.facing = 1; joue(petit, 'debout'); petit.lookAt = { x: papa.x, z: 76 };
+  // attends ici. Je viens te chercher : ses bras s'ouvrent, et le petit fait pareil
+  joue(papa, 'attends_ici'); yield duree('acteur', 'attends_ici', 5.1) - 1.05; joue(petit, 'bras_ouverts'); yield 1.05;
+  // sa mine triste, celle de tout à l'heure, beaucoup trop : il joue, et le petit rit
+  joue(papa, 'mine_triste'); yield .9; joue(petit, 'rit'); o.son('child_laugh', PETIT, .6); yield duree('acteur', 'mine_triste', 2.25) - .9;
+  // ── on l'appelle : la roue tourne, la nuit se lève, la lumière grandit. Il y va ; du bord, il se retourne une fois
+  papa.lookAt = undefined; o.son('chain', L.x1 + 60, .4); w.run((function* (): Script { yield .7; if (!w.inEcho) return; joue(petit, 'debout'); petit.lookAt = { x: L.x1, z: 60 }; })());
+  yield* pas(w, papa, .75); yield* laBas(w, r, o, papa); petit.lookAt = { x: L.x1, z: 60 };
+  // ── il attend. On frappe à la rue
+  o.son('knock_loud', 72, .9); yield .5; o.son('knock_loud', 72, .85); petit.facing = -1; petit.lookAt = { x: 70, z: 40 }; yield .5;
+  // la lampe arrive de la scène, pressée : c'est lui qu'elle venait chercher. Il l'a vue, il ouvre les bras
+  const l = w.puppet('echo_lampe', { kind: 'lampe', x: L.x1 + 16, screenId: 'lattes', facing: -1, scale: GRAND, anim: 'portee', alpha: 0, echo: true }), feu = o.lumiere(); let penchee = 0; const suit = () => { feu.pos.x = l.x + 12 * l.facing; feu.intensity = (.5 + .25 * penchee) * l.alpha; };
+  const marche = function* (x: number, presse: number): Script { const v = PUPPET_ANIMS.lampe.portee!.vitesse! * l.scale * presse / 60, d = l.facing; if (l.anim !== 'portee') joue(l, 'portee'); l.allure = presse; while ((x - l.x) * d > v) { l.x += d * v; suit(); yield 0; } l.allure = 1; };
+  petit.facing = 1; petit.lookAt = { x: l.x, z: 50 }; joue(petit, 'debout'); l.alpha = 1; yield* marche(PETIT + 40, 2); joue(l, 'tenue'); joue(petit, 'bras_ouverts'); o.son('grelot', PETIT, .5);
+  // devant lui, elle se penche, une seconde et demie ; puis la porte s'ouvre, et ce n'est pas pour lui
+  yield* pendant(.6, k => { penchee = k * k * (3 - 2 * k); l.penche = -13 * penchee; suit(); }); yield .5;
+  const porte = o.pose({ frame: porteRue(0, 0), x: RUE.x0, y: N + 3, z: 0 }), froid = o.lumiere([.45, .7, 1.3], 104); froid.pos = { x: 71, y: N + 40, z: 30 }; let salue = 0, ouvre = 0, lueur = 0; const battre = () => { porte.frame = porteRue(ouvre, salue, lueur); froid.intensity = .8 * ouvre; };
+  o.son('door_open', 72, .7); yield* pendant(.45, k => { ouvre = k; battre(); }); yield .25; w.run(pendant(.7, k => { salue = k; battre(); }));
+  // elle se redresse, elle hésite, elle sort, sans lui
+  yield* pendant(.5, k => { penchee = 1 - k; l.penche = -13 * penchee; suit(); }); yield .2; yield* marche(PETIT - 30, 2.1); petit.facing = -1; petit.lookAt = { x: 70, z: 50 }; w.run((function* (): Script { while (w.inEcho && lueur < 1) { lueur = Math.max(0, Math.min(1, (190 - l.x) / 100)); battre(); yield .05; } })()); yield* marche(L.x0 - 8, 2.2); lueur = 1;
+  // elle passe le seuil ; celui qui l'attendait la regarde s'éloigner, puis la porte se referme sur le bleu
+  yield* pendant(.2, k => { l.alpha = 1 - k; suit(); }); joue(petit, 'debout'); yield* pendant(.55, k => { lueur = .99 * (1 - k); salue = 1 - k; battre(); }); yield* pendant(.3, k => { ouvre = 1 - k; battre(); }); o.son('door_open', 72, .4, .8);
+  // sous la toile, la lumière meurt. Lui, il reste où on lui a dit
+  o.son('blow_out', L.x1, .3, .8); w.run(pendant(1.1, k => { if (w.inEcho) eclaire(1 - k); })); yield .3; /* là-bas, deux charges tombent : on verra lesquelles */ o.son('land', G.crochets.x - 60, .9, .7); yield .25; o.son('land', G.crochets.x - 40, .8, .62); yield .15; petit.facing = 1; petit.lookAt = { x: L.x1, z: 60 }; yield .6; o.son('grelot', PETIT, .25, .94);
+  r.pantin(true); yield* pendant(.5, k => { petit.alpha = 1 - k; });
+}
+/** Il marche pendant `s` secondes, au pas de son geste, et la suite n'attend pas qu'il soit arrivé. */
+function* pas(w: World, p: Puppet, s: number): Script { w.run((function* (): Script { for (const _ of va(p, L.x1 + 18)) { if (!w.inEcho) return; yield 0; } p.alpha = 0; })()); yield s; }
+/**
+ * LA TOILE MONTE. On quitte le petit un instant : au mur du treuil, deux sacs ronds pendent aux crochets, l'ami tourne sa roue, les sacs descendent et la nuit s'envole.
+ * Derrière elle, l'homme est déjà là, tout noir sur la lumière. Il lève son chapeau à celui qui lui ouvre, et il y va.
+ */
+function* laBas(w: World, r: Regie, o: ReturnType<typeof outils>, papa: Puppet): Script {
+  // le héros sort de l'image : il ne bouge pas pendant ce temps-là. Le lieu passe d'un cadre à l'autre, d'un glissement réglé à la seconde
+  const cadre = (x: number, seconds: number) => { w.camera.focus = null; w.room.frames = [{ id: `souvenir${x}`, rect: { x: 0, y: 0, w: G.w, h: G.h }, bounds: { x: x - 240, y: CADRE.y, w: 480, h: CADRE.h }, seconds }]; };
+  o.tenu = !w.player.frozen; w.player.frozen = true; w.setScreen('passage', { y: G.passage.fond, x0: G.passage.x0, x1: G.passage.x1, z0: 0, z1: 72, cloth: false, sunny: false });
+  const ami = w.puppet('echo_ami', { kind: 'machiniste', x: POSTE, screenId: 'treuil', facing: -1, scale: 1.2, anim: 'tourne', alpha: 0, echo: true }); ami.alpha = 1; const lui = w.puppet('echo_papa2', { kind: 'acteur', x: G.toile.x - 4, screenId: 'passage', facing: -1, scale: SCENE, anim: 'pose', alpha: 0, echo: true });
+  // la lanterne de l'ami : sans elle, on ne verrait pas ce qui pend au mur
+  const feu = o.lumiere([1.15, .8, .46], 150); feu.pos = { x: POSTE - 30, y: N + 44, z: 72 }; const brille = (k: number) => { feu.intensity = .8 * k; }; w.run(pendant(.5, k => { if (w.inEcho) brille(k); }));
+  cadre(LA_BAS, 1.2); yield .6; lui.alpha = 1; o.son('wheel', G.tambour.x, .7, 1.1); o.son('curtain_rise', G.toile.x, .5);
+  yield* pendant(1.7, k => { r.toile(LEVEE * k * k * (3 - 2 * k)); }); lui.lookAt = { x: G.passage.x0 - 30, z: 50 }; joue(lui, 'chapeau_leve'); joue(ami, 'casquette_leve'); yield 1.55;
+  lui.lookAt = undefined; w.run((function* (): Script { for (const _ of va(lui, G.passage.x1 + 20)) { if (!w.inEcho) return; yield 0; } lui.alpha = 0; })()); yield .45; cadre(ICI, 1.05); papa.alpha = 0; w.run(pendant(.8, k => { if (w.inEcho) brille(1 - k); })); yield .25;
+}
+/** sa taille, là-bas, sous la toile */
+const SCENE = .93;
 function outils(w: World) {
   const dessins: DrawSprite[] = [], lampes: Light[] = [];
   return {
-    dessins, lampes,
+    dessins, lampes, /** le héros est tenu, le temps que l'image s'en aille */ tenu: false,
     son: (id: Parameters<World['audio']['sfx']>[0], x: number, gain = 1, rate = 1) => { w.audio.sfx(id, { x, y: N, gain, rate }); },
-    poids: (cote: -1 | 1) => { const s = poids(C.r); s.x = C.x + cote * C.ecart; dessins.push(s); w.extraSprites.push(s); return s; },
-    lumiere: () => { const l: Light = { id: 'echo_lampe', pos: { x: 0, y: N + 14, z: 30 }, radius: 78, color: [1.2, .7, .3], intensity: 0, flicker: .2, castsShadow: false }; lampes.push(l); w.lights.push(l); return l; },
+    pose: (s: DrawSprite) => { dessins.push(s); w.extraSprites.push(s); return s; },
+    lumiere: (color: Light['color'] = [1.2, .7, .3], radius = 84) => { const l: Light = { id: 'echo_lampe' + lampes.length, pos: { x: 0, y: N + 14, z: 34 }, radius, color, intensity: 0, flicker: .2, castsShadow: false }; lampes.push(l); w.lights.push(l); return l; },
   };
 }

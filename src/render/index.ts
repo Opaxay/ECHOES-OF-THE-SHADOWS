@@ -30,8 +30,8 @@ const MAX_LIGHTS = 6, MAX_OBJ = 16, MAX_OCC = 32, MAX_CLOTH = 8, MAX_SCREEN = 16
 /** Mêmes formes, braises en plus : l'image change quand une flamme brûle là, l'ombre non. */
 const LIT: Partial<Record<VoxelModel['id'], VoxelModel>> = { brasero: braseroAllume(), bougie: bougieAllumee(), lampe_fenetre: lampeAllumee(), lampe_rampe: rampe(0, true), lampe_rampe_mi: rampe(1, true), lampe_rampe_haut: rampe(2, true) };
 /** Ce que le son en dit : le métal répond longtemps et serré, l'étoffe presque pas, le reste entre les deux. */
-const METAL = new Set<string>(['cage', 'poisson_tole', 'seau', 'chandelier', 'brasero', 'lampe_fenetre', 'patere', 'cloche_petite', 'lampe_rampe', 'lampe_rampe_mi', 'lampe_rampe_haut', 'chariot', 'tas_lampiste']), SOFT = new Set<string>(['manteau', 'grand_manteau', 'manteau_linge', 'drap', 'chapeau', 'poupee', 'cerfvolant', 'habit', 'chale', 'cape_theatre', 'grand_cerfvolant']);
-const KIND_DECOR = 1, KIND_CLOTH = 2, KIND_SPRITE = 3, KIND_VOXEL = 4, /** drap mobile : au soleil partout */ LOOSE = 2, /** corps que le son ne dessine pas */ MUTE = 1, /** trait creusé dans le décor */ CREUX = 3, SPRITE_STRIDE = 16, PART_STRIDE = 9;
+const METAL = new Set<string>(['cage', 'poisson_tole', 'seau', 'chandelier', 'brasero', 'lampe_fenetre', 'patere', 'cloche_petite', 'lampe_rampe', 'lampe_rampe_mi', 'lampe_rampe_haut', 'chariot', 'tas_lampiste']), SOFT = new Set<string>(['manteau', 'grand_manteau', 'manteau_linge', 'drap', 'chapeau', 'chapeau_plume', 'habits_tombes', 'poupee', 'cerfvolant', 'habit', 'chale', 'cape_theatre', 'grand_cerfvolant']);
+const KIND_DECOR = 1, KIND_CLOTH = 2, KIND_SPRITE = 3, KIND_VOXEL = 4, /** drap mobile : au soleil partout */ LOOSE = 2, /** corps que le son ne dessine pas */ MUTE = 1, /** trait creusé dans le décor ; hors des rangs d'objets (1 à MAX_OBJ), qui passent par la même case : à 3, le troisième objet de chaque lieu était peint comme un trou */ CREUX = 99, SPRITE_STRIDE = 16, PART_STRIDE = 9;
 
 /** Masque du soleil réduit par carreaux de 8 px : dit si une flamme se trouve en plein jour. */
 interface DayMap { w: number; h: number; r: Float32Array; g: Float32Array }
@@ -230,7 +230,7 @@ class GameRenderer implements Renderer {
     this.nBase = Math.min(MAX_OBJ, s.objects.length); this.nPosed = 0;
     for (let i = 0; i < s.objects.length && this.nPosed < MAX_OBJ; i++) {
       const o = s.objects[i]!, m = this.models.get(o.model); if (!m || !o.castsShadow) continue;
-      const p = this.posed[this.nPosed]!, q = this.nPosed++ * 4; p.set(o, shadowModel(m.model), this.gpu!.vox.tile[m.tile]!, i + 1); p.auSol = typeof o.auSol === 'number' ? 1 + o.auSol : o.auSol ? .5 : 0;
+      const p = this.posed[this.nPosed]!, q = this.nPosed++ * 4; p.set(o, shadowModel(m.model), this.gpu!.vox.tile[m.tile]!, m.model.dessin ? -i - 1 : i + 1); p.auSol = typeof o.auSol === 'number' ? 1 + o.auSol : o.auSol ? .5 : 0;
       this.contact[q] = p.cx; this.contact[q + 1] = p.cy; this.contact[q + 2] = o.visible ? Math.max(3, p.foot + 2.5) : .01; this.contactLow[q] = p.low;
     }
     let c = 0;

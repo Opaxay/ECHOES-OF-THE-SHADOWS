@@ -40,7 +40,12 @@ export function chemin(w: World, a: Vec2, b: Vec2, r: number, max = Infinity, /*
   let d = 0, de = a; for (const q of l) { if (l.length > 1 && !droite(w, de, q)) return null; d += loin(de, q); de = q; } return d <= max ? l : null;
 }
 export const longueur = (a: Vec2, l: readonly Vec2[]) => { let d = 0, de = a; for (const q of l) { d += loin(de, q); de = q; } return d; };
-/** Mène quelqu'un (le héros, un géant) le long de ce chemin, à `allure` px/s ; `f` : à chaque pas, le cap (rad). Sa position est relue à chaque pas : le coeur la remplace. */
+/** s : le coeur repousse des murs celui qu'on mène ; passé ce temps sans gagner un pixel, ce point-là est à lui, on vise le suivant. */
+const BUTE = .2;
+/**
+ * Mène quelqu'un (le héros, un géant) le long de ce chemin, à `allure` px/s ; `f` : à chaque pas, le cap (rad). Sa position est relue à chaque pas : le coeur la remplace.
+ * Un point trop près d'un coin ne s'atteint jamais : il marchait sur place, sans fin, tenu par la scène. Il renonce à ce point et continue : un chemin suivi finit toujours.
+ */
 export function* suivre(o: { pos: Vec2 }, l: readonly Vec2[], allure: number, f?: (cap: number) => void): Script {
-  for (const q of l) for (let d = loin(o.pos, q); d > .01; d = loin(o.pos, q)) { const { pos } = o, k = Math.min(1, allure * PAS / d); f?.(Math.atan2(q.y - pos.y, q.x - pos.x)); pos.x += (q.x - pos.x) * k; pos.y += (q.y - pos.y) * k; yield 0; }
+  for (const q of l) { let pres = Infinity, bute = 0; for (let d = loin(o.pos, q); d > .01 && bute < BUTE; d = loin(o.pos, q)) { if (d < pres - .05) { pres = d; bute = 0; } else bute += PAS; const { pos } = o, k = Math.min(1, allure * PAS / d); f?.(Math.atan2(q.y - pos.y, q.x - pos.x)); pos.x += (q.x - pos.x) * k; pos.y += (q.y - pos.y) * k; yield 0; } }
 }

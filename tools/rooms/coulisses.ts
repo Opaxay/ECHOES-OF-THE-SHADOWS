@@ -6,7 +6,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Pixels } from '../../src/core/types';
-import { COULISSES_GEO as G, JOUR, PLACES } from '../../src/levels/coulisses.room';
+import { COULISSES_GEO as G, JOUR } from '../../src/levels/coulisses.room';
 import { ETOILES } from '../../src/levels/coulisses.ciel';
 import { hex, savePng, saveSurface } from '../paint/kit';
 import type { Rng } from '../paint/kit';
@@ -30,19 +30,22 @@ function plancher(d: Deco, R: Rng) {
   // bord sud : la première poutre d'un praticable, puis le noir
   d.face(S + 7, 0, G.w, 0, 7, M.poutre, (x, z) => .4 + grain(x, z, 3) + (z === 7 ? .24 : 0) - (x % 83 === 0 ? .2 : 0)); d.flat(7, 0, G.w, S + 7, G.h + 8, M.suie, (x, y) => .26 - (y - S - 7) * .012 + grain(x, y, 9) * .4);
 }
-/** La craie autour des pieds de chaque accessoire : le seul mode d'emploi du tas. */
+/** La craie : deux croix, la grande presque effacée d'avoir servi, la petite presque neuve ; et de la grande jusqu'à la scène, un trait poli par mille passages. */
 function marques(d: Deco) {
-  const craie = (x: number, y: number, k = .72) => { if (noise(x * .7, y * .7, 5) > .2) d.tint(Math.round(x), Math.round(y), hex('ece4d4'), k); };
-  const boite = (x0: number, x1: number, y0: number, y1: number) => { for (let x = x0; x <= x1; x++) { craie(x, y0); craie(x, y1); } for (let y = y0; y <= y1; y++) { craie(x0, y); craie(x1, y); } };
-  for (const { id, x, y } of PLACES) {
-    if (id === 'mannequin') for (let a = 0; a < 44; a++) craie(x + 9.4 * Math.cos(a / 7), y + 6 * Math.sin(a / 7));
-    if (id === 'cerceau') for (const [u, v] of [[-6, 3.4], [6, 3.4], [0, -6]] as const) for (let a = 0; a < 12; a++) craie(x + u + 2.4 * Math.cos(a / 2), y + v * .8 + 1.8 * Math.sin(a / 2));
-    if (id === 'cape_theatre') for (const s of [-1, 1]) boite(x + s * 16 - 3, x + s * 16 + 3, y - 7, y + 7);
-    if (id === 'perche') for (const s of [-1, 1]) boite(x + s * 21 - 2, x + s * 21 + 2, y - 8, y + 8);
-  }
-  // une entrée répétée cent fois, du tas jusqu'à la scène : un trait de craie qu'on a usé en marchant dessus
-  for (let k = 0; k <= 560; k++) { const u = k / 560, x = 286 + 548 * u, y = 322 + 30 * Math.sin(u * Math.PI * .92) - 42 * smooth(.72, 1, u) + 3 * Math.sin(u * 19); if (k % 17 < 9) { craie(x, y, .34); if (noise(x * .3, y, 9) > .5) craie(x, y + 1, .18); } }
+  const craie = (x: number, y: number, k = .72, use = .2) => { if (noise(x * .7, y * .7, 5) > use) d.tint(Math.round(x), Math.round(y), hex('ece4d4'), k); }, { grande: g, petite: p } = G.croix;
+  const croix = (x: number, y: number, r: number, k: number, use: number) => { for (let i = -r; i <= r; i += .5) for (const s of [-1, 1]) for (const e of [0, 1]) craie(x + i + e, y + s * i * .52, k, use); };
+  // l'usure : un rond de plancher poli autour de la grande croix, puis le chemin
+  const poli = (x: number, y: number, rx: number, ry: number, k: number) => { for (let v = -ry * 2; v <= ry * 2; v++) for (let u = -rx * 2; u <= rx * 2; u++) { const q = Math.hypot(u / rx, v / ry); if (q < 1.6) d.tint(Math.round(x + u), Math.round(y + v), hex('d8b890'), k * smooth(1.6, .3, q)); } };
+  poli(g.x, g.y, 15, 7, .3); croix(g.x, g.y, 13, .62, .42); croix(p.x, p.y + 1, 12, .95, .05);
+  for (let k = 0; k <= 700; k++) { const u = k / 700, x = g.x + 12 + (836 - g.x - 12) * u, y = g.y + 6 + 26 * Math.sin(u * Math.PI * .92) - 40 * smooth(.74, 1, u) + 3 * Math.sin(u * 19); for (let e = -3; e <= 3; e++) if (noise(x * .11, (y + e) * .5, 4) > .34) d.tint(Math.round(x), Math.round(y + e), hex('d8b890'), .17 * (1 - Math.abs(e) / 4)); if (k % 17 < 9) { craie(x, y, .42); if (noise(x * .3, y, 9) > .5) craie(x, y + 1, .2); } }
   for (let a = 0; a < 60; a++) craie(G.lampe.x + 10 * Math.cos(a / 9), G.lampe.y + 6.4 * Math.sin(a / 9));
+}
+/** Un chapeau à plume a pendu là toute une vie : le bois dessous est resté clair, la fumée des lampes l'a cerné. `e` : sa taille. */
+function chapeauPale(d: Deco, cx: number, cz: number, e: number) {
+  const plume = (x: number, z: number) => { for (let i = 0; i <= 24; i++) { const t = i / 24, a = 2.5 - 3.5 * t, px = 9.5 + 8.4 * Math.cos(a), pz = 8 + 8.4 * Math.sin(a), r = .7 + 2.5 * Math.sin(Math.PI * Math.min(1, .1 + .86 * t)); if (Math.hypot(x - px, z - pz) < r) return true; } return false; };
+  // le grand bord relevé devant, la calotte, le ruban creusé entre les deux ; puis la plume, qui retombe en arrière
+  const forme = (u: number, v: number) => { const x = u / e, z = v / e, bord = -1.6 + .011 * x * x; if (x > -14 && x < 12.5 && Math.abs(z - bord) < 1.7 - Math.abs(x) * .055) return 1; if (z > .9 && z < 9.6 - .05 * (x + 1.5) ** 2 && x > -7.4 + z * .16 && x < 4.6 - z * .12) return z < 2.6 ? 2 : 1; return plume(x, z) ? 3 : 0; };
+  const R = Math.ceil(21 * e); for (let v = -R; v <= R; v++) for (let u = -R; u <= R; u++) { const x = Math.round(cx + u), y = N - Math.round(cz + v), f = forme(u, v), voisin = [forme(u + 1, v), forme(u - 1, v), forme(u, v + 1), forme(u, v - 1)]; if (f === 2 || f === 3 && voisin.some(q => q === 1 || q === 2)) d.shade(x, y, .74); else if (f) d.tint(x, y, hex('fff4d8'), .6); else if (voisin.some(q => q > 0)) d.shade(x, y, .5); }
 }
 
 // ───────────────────────── MURS ─────────────────────────
@@ -79,7 +82,7 @@ function murTreuil(d: Deco) {
 
 /** Le passage vers la scène : ce qu'on y voit quand la toile monte. Déjà éclairé, par ceux d'en face. */
 function passage(d: Deco) {
-  const { x0, x1, h, fond } = G.passage, or = { ...M.or, emit: .74 }, ambre = { ...M.rose, emit: .6 }, planche = { ...M.pin, emit: .42 };
+  const { x0, x1, h, fond } = G.passage, /* un écran, comme les autres murs : quelqu'un peut s'y découper */ or = mur({ ...M.or, emit: .74 }), ambre = mur({ ...M.rose, emit: .6 }), planche = { ...M.pin, emit: .42 };
   d.carve(x0, N - h, x1, N + 2);
   for (let y = fond; y < N; y++) for (let x = x0; x < x1; x++) d.put(x, y, planche, .44 + smooth(N, fond, y) * .5 - ((y - fond) % 7 === 0 ? .22 : 0) + grain(x, y, 4) * .8 + smooth(30, 0, Math.abs(x - 836)) * .08, 0, 1, 0);
   d.face(fond, x0, x1, 0, h - (N - fond), or, (x, z) => { const pli = Math.sin((x - x0) * .42 + Math.sin(z * .05) * .6), k = smooth(80, 0, Math.hypot(x - 846, (z - 4) * 1.2)); return { m: pli < -.35 ? ambre : or, t: .4 + pli * .2 + k * .42 }; });
@@ -140,7 +143,7 @@ function pots(d: Deco) {
 }
 
 export function coulisses(): Deco {
-  const d = new Deco(G.w, G.h); plancher(d, rng(41)); carcasse(d); cintres(d, rng(17)); lattes(d); murTreuil(d); passage(d); porteRue(d); tableau(d); poutre(d); treuil(d); ratelier(d); malle(d); chassis(d); masques(d); pots(d);
+  const d = new Deco(G.w, G.h); plancher(d, rng(41)); carcasse(d); cintres(d, rng(17)); lattes(d); chapeauPale(d, G.chapeaux.grand.x, G.chapeaux.grand.z, 1.15); chapeauPale(d, G.chapeaux.petit.x, G.chapeaux.petit.z, .56); murTreuil(d); passage(d); porteRue(d); tableau(d); poutre(d); treuil(d); ratelier(d); malle(d); chassis(d); masques(d); pots(d);
   velours(d, 0, 40, N + 38, 1); velours(d, 0, 15, S + 2, 4, .62); velours(d, 936, G.w, S - 6, 2, .7); devant(d); return d;
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) { const d = coulisses(); saveSurface(d.s, join(OUT, 'coulisses')); savePng(masque(d), join(OUT, 'coulisses.sun.png')); }

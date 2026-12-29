@@ -15,7 +15,7 @@ import { Forge } from './fonderie.forge';
 import { Souffle } from './fonderie.souffle';
 import { FONDERIE, FONDERIE_GEO as G, FONDERIE_SPRITES as SPRITES, OREILLE, pocheOmbre, PORTE_FERMEE } from './fonderie.room';
 import { Porte } from './fonderie.porte';
-import { atteint, avaler, marcher } from './geants';
+import { atteint, avaler, effleurer, marcher } from './geants';
 import { Nuit } from './nuit';
 import { PetiteCloche } from './petite_cloche';
 import { pendant } from './seuil.echos';
@@ -27,18 +27,18 @@ const S = FONDERIE.spawn, P = G.porte, C = G.chariot, MUR = { x: P.x0, y: 0, w: 
 /**
  * Réglages. ouie : distance où un géant endormi entend la cloche, 70 px : on ne sonne pas à leurs pieds. ancien : hauteur de l'ombre, px. calme : s sans un geste, une fois la main posée ; sursis : le temps de s'arrêter ;
  * ecart : ce que l'ombre lue peut s'écarter de celle qu'on attend (un géant endormi en fait une aussi). lire : quand on lit le mur après un coup, s ; en face : les deux feuilles de route du porteur. ecouteur : son ouïe pour la cloche, et ce qu'un pas y gagne.
- * attente : s passées devant la porte sans rien faire avant qu'il refasse son geste tout seul, puis entre deux ; monte : la même attente, quand c'est nous qui nous tenons sur la marche.
+ * attente : s passées devant la porte avant qu'il fasse son geste tout seul. arrivee : la robe est là, personne n'y a touché ; presque tout de suite, pour qu'on ait vu qui il cherche avant d'avoir rien essayé. vide : la marche est vide. encore : entre deux. pose : on vient de poser quelque chose à côté de lui, il l'a entendu ; monte : la même attente, quand c'est nous qui nous tenons sur la marche ; la première fois il répond aussitôt, et sa main va `vif` fois plus vite : on sait tout de suite que ce n'est pas nous. ecoute : s qu'il passe la cloche tendue, à attendre un bruit.
  * recul : collé au chariot, l'ombre du coup débordait du mur, et deux pas plus loin elle se lisait ; à chaque cran, d'où le bronze sonne au moins, px derrière lui.
  */
-const K = { ouie: 27, eveille: 92, allure: 40, ancien: 60, recul: [35, 37, 42], calme: 5, sursis: .9, ecart: 16, lire: .4, bruit: 230, ecouteur: { ouie: 34, pas: 2.6 }, attente: [16, 34], monte: [2.2, 14] } as const;
+const K = { ouie: 27, eveille: 92, allure: 40, ancien: 60, recul: [35, 37, 42], calme: 5, sursis: .9, ecart: 16, lire: .4, bruit: 230, ecouteur: { ouie: 34, pas: 2.6 }, attente: { arrivee: 1.6, vide: 16, encore: 26, pose: 5 }, monte: [.9, 5], vif: 1.9, ecoute: 4.5 } as const;
 /** La taille de celui qu'on attend : le haut de l'ombre, px. En dessous, on est trop petit ; au-dessus, ce n'est plus un enfant. `cote` : de combien le géant se décale pour que sa main tombe juste. */
 const TAILLE = { min: 44.5, max: 54.5, pas: 14 };
 const im = (n: number, c: { fps: number }) => n / c.fps, PLACE = G.marche.place, M = G.marche;
-/** Ce qu'un coup de cloche a dessiné à la place vide : rien, trop petit, trop grand, ou lui. `figure` : où étaient les objets à cet instant. */
+/** Ce qu'un coup de cloche a dessiné à la place vide : rien, trop petit, trop grand, ou lui ; ecoute : tout y est, il ne manque qu'un bruit. `figure` : où étaient les objets à cet instant. */
 type Temps = [number, () => void];
-interface Lu { quoi: 'vide' | 'bas' | 'trop' | 'juste'; x: number; h: number; l: number; bruit: Vec3; figure: string }
+interface Lu { quoi: 'vide' | 'bas' | 'trop' | 'juste' | 'ecoute'; x: number; h: number; l: number; bruit: Vec3; figure: string }
 /** D'où la petite cloche alerte le forgeron, px : au mur des adieux, oui ; à la grande porte, non. */
-const K_CLOCHE = 330;
+const K_CLOCHE = 330, /** ce qu'un géant arrêté net reprend d'allure, px/s */ K_ALLURE = 40;
 /** Les deux gouttes : sur le seau, puis dans la flaque ; un souffle entre les deux, un plus long après. */
 const GOUTTES = { cycle: 4.4, seconde: 1.7 };
 const RONDES: [Vec2[], Vec2[]] = [[{ x: 692, y: 226 }, { x: 590, y: 240 }, { x: 640, y: 172 }], [{ x: 888, y: 226 }, { x: 990, y: 240 }, { x: 940, y: 172 }]];
@@ -78,7 +78,7 @@ export default function fonderie(): Level {
   let w!: World, etape: 'tient' | 'geste' | 'epreuve' | 'ouverte' | 'chasse' = 'tient', t = 0, cran: number = C.depart, musique = '', occupe = false, sorti = false, salues = false, encore = false, /** l'appui qui vient de lancer la scène : il ne compte pas deux fois */ appui = false;
   let ouest!: Watcher, est!: Watcher, ecouteur!: Watcher, forge!: Forge, souffle!: Souffle, chariot!: PlacedObject, cape!: Cape, cloche!: PetiteCloche; const nuit = new Nuit(1.9, false);
   /** ce qu'on guette après un coup de cloche */
-  const guet = { coups: 0, vu: 0, lu: null as Lu | null, /** il l'a déjà fait, tout seul ou pour nous : s depuis */ seul: 0, /** s sans bouger sur la marche ; et si l'on y a déjà été touché */ la: 0, touche: false, fois: 0, /** l'ombre de l'autre est au mur : d'où l'on a sonné */ ancien: null as Vec3 | null, /** ce coup-là a rompu l'épreuve : il l'a dérangé, il ne lui a rien demandé */ rompu: false };
+  const guet = { coups: 0, vu: 0, lu: null as Lu | null, /** s depuis son dernier geste, et ce qu'il attend avant de le refaire tout seul */ seul: 0, attend: K.attente.vide as number, /** où étaient les objets */ figure: '', /** s sans bouger sur la marche ; et si l'on y a déjà été touché */ la: 0, touche: false, /** on vient d'y monter */ vif: false, fois: 0, /** l'ombre de l'autre est au mur : d'où l'on a sonné */ ancien: null as Vec3 | null, /** ce coup-là a rompu l'épreuve : il l'a dérangé, il ne lui a rien demandé */ rompu: false };
   /** les cinq secondes */
   const calme = { t: 0, bruit: { x: 0, y: 0 } as Vec2, ancre: { x: 0, y: 0 } as Vec2, figure: '', echo: 0, ombre: { x: 0, y: 0, w: 0, h: 0 }, fin: null as (() => void) | null };
   /** la main qui descend : à arrêter si l'on sonne pour l'autre, ou s'il nous trouve */ let main: (() => void) | null = null;
@@ -94,7 +94,8 @@ export default function fonderie(): Level {
   const anneau = (v: Watcher): Vec2 => ({ x: P.anneaux[v === ouest ? 0 : 1] + (v === ouest ? -1 : 1) * P.course * porte.k, y: S.geant_o!.y }), poste = (v: Watcher): Vec2 => (porte.k > 0 || v !== ouest ? anneau(v) : { ...S.geant_o! });
   const pose = (v: Watcher, anim: string) => { v.anim = anim; v.animTime = 0; }, vers = (v: Watcher, x: number) => { v.cap = x < v.pos.x ? Math.PI : 0; };
   /** Chaque objet, exactement où il est : le déplacer d'un rien, c'est bouger. */
-  const figure = () => GARDE.map(m => { const o = chose(m); return o ? range(o) : 0; }).join();
+  const figure = () => GARDE.map(m => { const o = chose(m); return o ? range(o) + Math.round(assise(o)) - Math.round(o.pos.x) : 0; }).join();
+  /** Un seau qui branle est toujours posé là où on l'a posé : c'est cette place-là qui compte. */ const branle = { uid: -1, x: 0 }, assise = (o: PlacedObject) => (o.uid === branle.uid ? branle.x : o.pos.x);
   function noter() { for (const m of GARDE) { const o = chose(m); if (o) w.flags[case_(m)] = range(o); else delete w.flags[case_(m)]; } w.flags.fonderie_cran = cran; }
   const reprise = (id: string) => { noter(); w.checkpoint(id); };
 
@@ -118,7 +119,7 @@ export default function fonderie(): Level {
     const b = w.sons.bell; if (b && w.sons.strikes !== guet.vu) { guet.vu = w.sons.strikes; if (etape !== 'chasse') Object.assign(b.pos, recule(b.pos)); } if (!b || w.sons.strikes === guet.coups || b.age < K.lire) return; guet.coups = w.sons.strikes; if (guet.rompu) { guet.rompu = false; return; } if (occupe && etape !== 'geste' || etape === 'epreuve' || etape === 'ouverte' || etape === 'chasse' || !devant(b.pos)) return;
     const a = w.findShape('ancien', 'porte', MUR, { sound: true, minH: K.ancien }), h = chose('habit'), m = h ? petit(h, { maxH: 140 }, b.pos) : null;
     // LE PREMIER COUP DEVANT LA PORTE NE L'OUVRE JAMAIS, même si tout était en place sans qu'on le sache : il montre le souvenir, puis la main dans le vide. L'histoire passe avant la réussite. Le bronze s'est tu entre-temps, il n'y a plus d'ombre à toucher.
-    const premier = !w.flags.fonderie_appel && souvient(b.pos); w.flags.fonderie_appel = 1; if (premier) { lueur.sonnee = !m && !a; guet.ancien = null; guet.lu = { quoi: 'vide', x: PLACE, h: 0, l: 0, bruit: { ...b.pos }, figure: figure() }; return; }
+    const premier = !w.flags.fonderie_appel && souvient(b.pos); w.flags.fonderie_appel = 1; if (premier) { lueur.sonnee = !m && !a; guet.ancien = null; guet.lu = { quoi: entiere() ? 'ecoute' : 'vide', x: PLACE, h: 0, l: 0, bruit: { ...b.pos }, figure: figure() }; return; }
     // le petit, d'abord : si les deux ombres sont au mur, c'est lui qu'ils cherchent
     if (!m && a && Math.abs(a.x - projete(chariot.pos, a.light.pos)) <= K.ecart * 1.5) { guet.ancien = { ...a.light.pos }; return; } guet.ancien = null;
     const haut = m ? m.z + m.heightPx : 0, ici = !!m && Math.abs(m.x - PLACE) <= TAILLE.pas, l = m?.widthPx ?? 0;
@@ -131,6 +132,10 @@ export default function fonderie(): Level {
     return { ...b, x: C.x + borne(dx, -30, 30), y: Math.max(b.y, y0 + K.recul[cran]!) };
   }
   const surMarche = (q: Vec2, d = 0) => q.x > M.x0 + d && q.x < M.x1 - d && q.y < M.y1 - d;
+  /** Ce qui est sur la marche, du plus bas au plus haut. */
+  const dessus = () => GARDE.map(chose).filter((o): o is PlacedObject => !!o && surMarche(o.pos)).sort((a, b) => a.pos.z - b.pos.z);
+  /** La robe, et le seau retourné dessus : il ne lui manque que d'être entendu. */
+  const entiere = () => { const [r, q] = dessus(); return r?.model === 'habit' && q?.model === 'seau' && q.flip === 1 && q.pos.z > r.pos.z + 8 && Math.abs(assise(q) - r.pos.x) < 5; };
   /** On y monte comme on veut : six pixels, sans un geste, le pied trouve la dalle. */
   function monter() { const p = w.player, q = p.pos; if (danger.tient || p.z > M.h + .5) return; const k = borne(Math.min(q.x - M.x0, M.x1 - q.x, M.y1 - q.y) / 3 + .5, 0, 1); p.z = Math.round(M.h * k * 2) / 2; }
 
@@ -145,18 +150,32 @@ export default function fonderie(): Level {
     forge.tendre(true, ouest.pos); // le marteau aussi attend
     w.audio.hush?.({ depth: .85, fade: .9, keep: ['watcher_step', 'watcher_toll', 'breath_giant', 'touch', 'knock', 'bell', 'helm_on', 'helm_off'] });
     while (guet.lu) {
-      const lu: Lu = guet.lu; guet.lu = null; if (!debout) { pose(v, 'reveil_debout'); yield 1.5; debout = true; }
-      if (lu.quoi === 'vide' && surMarche(w.player.pos)) lu.x = borne(w.player.pos.x, PLACE - 10, PLACE + 10); const x = S.geant_o!.x + lu.x - PLACE; if (Math.abs(x - v.pos.x) > 2.5) { yield* marcher(w, v, { x, y: S.geant_o!.y }, 34, 0); pose(v, 'idle'); yield .5; }
-      son('breath_giant', v.pos, .8); yield* geste(v, 'main_va', MAIN.va, MAIN.va.crans.map((n, i): Temps => [n, () => { cran_(.3 + .05 * i, 1.62 + .05 * i); }]));
+      const lu: Lu = guet.lu; guet.lu = null; if (lu.quoi === 'ecoute') { yield* tendre(v, !debout, PLACE); debout = true; continue; } if (!debout) { pose(v, 'reveil_debout'); yield 1.5; debout = true; }
+      if (lu.quoi === 'vide' && (surMarche(w.player.pos) || seul())) lu.x = borne((surMarche(w.player.pos) ? w.player.pos : seul()!.pos).x, PLACE - 12, PLACE + 12); yield* decaler(v, S.geant_o!.x + lu.x - PLACE);
+      const vif = guet.vif; guet.vif = false; if (vif) w.run((function* (): Script { while (v.anim === 'main_va' || v.anim === 'idle') { if (v.anim === 'main_va') v.animTime += (K.vif - 1) / 60; yield 0; } })());
+      son('breath_giant', v.pos, .8); yield* geste(v, 'main_va', vif ? { ...MAIN.va, fps: MAIN.va.fps * K.vif } : MAIN.va, MAIN.va.crans.map((n, i): Temps => [n, () => { cran_(.3 + .05 * i, 1.62 + .05 * i, i); }]));
       const quoi = figure() === lu.figure ? lu.quoi : 'vide', la = { x: lu.x, y: G.wallY }; if (quoi === 'juste') { main = null; commencer(lu); return; }
       if (quoi === 'vide' && surMarche(w.player.pos) && Math.abs(w.player.pos.x - lu.x) < 13) yield* toucher(v, lu.x);
-      else if (quoi === 'bas') yield* geste(v, 'main_bas', MAIN.bas, [[MAIN.bas.passe, () => { cran_(.5); }], [MAIN.bas.contact, () => { son('touch', la, .7, .8); }], [MAIN.bas.retour, () => { cran_(.55); }]]);
-      else if (quoi === 'trop') yield* geste(v, 'main_trop', MAIN.trop, [[MAIN.trop.contact, () => { son('touch', la, 1, .6); son('watcher_alert', v.pos, .25, .8); }], [MAIN.trop.pousse, () => { son('cape', v.pos, .5, .8); }]]);
+      else if (quoi === 'vide' && seul()) yield* tater(v, lu.x);
+      else if (quoi === 'vide' && entiere() && figure() !== lu.figure) yield* tendre(v, false, PLACE); // on vient de finir de le composer sous sa main : il écoute
+      else if (quoi === 'bas') yield* geste(v, 'main_bas', MAIN.bas, [[MAIN.bas.passe, () => { cran_(.5); }], ...[0, 4, 8, 12].map((n, i): Temps => [MAIN.bas.contact + n, () => { son('touch', la, .5, 1.3); son('spoon', la, .5 - .07 * i, 1.75 + .06 * i); w.ping({ ...la, z: MAIN.haut - MAIN.manque }, .35); }]), [MAIN.bas.retour, () => { cran_(.6); }], [MAIN.bas.retour + 5, () => { cran_(.6); }]]);
+      else if (quoi === 'trop') yield* geste(v, 'main_trop', MAIN.trop, [[MAIN.trop.contact, () => { son('touch', la, 1, .6); son('beam', la, .8, .62); son('watcher_alert', v.pos, .6, .7); w.camera.shake(2, .3); w.ping({ ...la, z: MAIN.haut + MAIN.leve }, .9); w.run(bondir(v)); }], [MAIN.trop.pousse, () => { son('cape', v.pos, .7, .8); son('breath_giant', v.pos, 1, .75); }]]);
       else yield* geste(v, 'main_cherche', MAIN.cherche, [[MAIN.cherche.contact, () => { cran_(.55); }], [MAIN.cherche.retour, () => { cran_(.5); }]]);
       pose(v, 'idle'); yield .3;
     }
-    main = null; w.audio.hush?.(null, 1.4); tirage.vers = 0; etape = 'tient'; forge.relacher(); est.hearing = K.ouie; guet.seul = 0; if (Math.abs(v.pos.x - S.geant_o!.x) > 2.5) yield* rendormir(v); else { v.state = 'dort'; v.path = [poste(v)]; pose(v, 'dort_debout'); v.hearing = K.ouie; }
+    main = null; w.audio.hush?.(null, 1.4); tirage.vers = 0; etape = 'tient'; forge.relacher(); est.hearing = K.ouie; guet.seul = 0; guet.attend = K.attente.encore; yield* decaler(v, S.geant_o!.x); if (v.state !== 'script' || etape !== 'tient') return; v.pos = { ...S.geant_o! }; v.state = 'dort'; v.path = [poste(v)]; pose(v, 'dort_debout'); v.hearing = K.ouie;
   }
+  /** Un pas de côté, sans se détourner de la marche. Revenu à sa place en marchant, il tournait le dos et allait vers son anneau : on croyait qu'il ouvrait. */
+  function* decaler(v: Watcher, x: number): Script { const x0 = v.pos.x, d = Math.abs(x - x0); if (d < 1) return; v.cap = 0; pose(v, 'idle'); son('watcher_step', v.pos, .4); yield* pendant(d / 26, k => { v.pos.x = x0 + (x - x0) * k; }); yield .25; }
+  /** Trop grand : sa main a heurté quelqu'un d'immense. Il saute en arrière, et reste à distance. */
+  function* bondir(v: Watcher): Script { const x0 = v.pos.x; w.burst('dust', { x: x0, y: v.pos.y + 2, z: 2 }, 6); yield* pendant(.28, k => { v.pos.x = x0 - 15 * k * (2 - k); }); son('watcher_step', v.pos, .9, .85); const autre = () => est.state === 'dort' && est.anim; if (autre() !== 'dort_debout') return; pose(est, 'remue'); yield 2.2; if (autre() === 'remue') pose(est, 'dort_debout'); /* l'autre l'a entendu sursauter */ }
+  /** Posé de travers, le seau branle sur la robe et ferraille : c'est le bronze qui le dit, dès qu'on le pose, et de nouveau quand la main le trouve. */
+  function* branler(o: PlacedObject, fort = 1): Script {
+    if (branle.uid === o.uid) return; const x0 = o.pos.x; branle.uid = o.uid; branle.x = x0; let cote = 0; try { yield* pendant(1.05, k => { if (!w.objects.includes(o)) return; const u = 2.6 * fort * Math.exp(-2.6 * k) * Math.sin(k * 23), n = Math.sign(Math.round(u)); if (n && n !== cote) { cote = n; son('bell_cracked', o.pos, .34 * fort * (1 - .6 * k), 1.7 + .12 * n); son('spoon', o.pos, .5 * fort * (1 - .6 * k), .8); w.ping({ x: x0, y: o.pos.y, z: o.pos.z + 12 }, .3); } o.pos.x = x0 + Math.round(u); }); } finally { o.pos.x = x0; branle.uid = -1; }
+  }
+  /** Ce que la petite pile dit d'elle-même quand on vient de la composer : d'aplomb, le seau coiffe la robe et tinte clair ; de travers, il branle. */
+  let pile = ''; const empiler = () => { const [a, b] = dessus(); return !b ? '' : entiere() ? 'juste' : b.pos.z > a!.pos.z + 8 ? 'travers' : ''; };
+  function poser() { const q = empiler(); if (q === pile) return; pile = q; const o = dessus()[1]; if (!o || etape !== 'tient' && etape !== 'geste') return; if (q === 'juste') { son('helm_on', o.pos, .5, 1.25); son('bell', o.pos, .16, 1.7); souffle.froler(.5); w.ping({ ...o.pos, z: o.pos.z + 12 }, .5); } else if (q === 'travers') w.run(branler(o)); }
   /**
    * Il s'est mis lui-même à la place vide. La main passe l'encoche, se pose sur sa tête, un peu trop bas ; elle descend à l'épaule, tâte la cape, la rend, et remonte montrer l'encoche. Personne ne le punit : il n'est pas celui qu'on attend, et c'est ce qu'il doit lire.
    * Le lieu ne le tient que le temps où elle est sur lui.
@@ -164,25 +183,41 @@ export default function fonderie(): Level {
   let dessous = false;
   function* toucher(v: Watcher, x: number): Script {
     const p = w.player, T = MAIN.tete, c = p.helmet, la = { x, y: G.wallY + 12 }, clip = c ? 'main_tete_c' : 'main_tete'; occupe = p.frozen = dessous = true;
-    w.run((function* (): Script { yield* aller({ x: x + 1, y: 163 }); p.facing = 's'; p.anim = 'look_up'; yield () => v.animTime >= im(T.contact, T) || v.anim !== clip; p.anim = null; })());
+    w.run((function* (): Script { yield* aller({ x: dessus().length ? p.pos.x : x + 1, y: 163 }); p.facing = 's'; p.anim = 'look_up'; yield () => v.animTime >= im(T.contact, T) || v.anim !== clip; p.anim = null; })());
     /** sous la cloche on ne voit que ce qui sonne et ce qui est tiède : la main se dessine quand elle touche, et sa chaleur reste sur nous, du sommet à l'épaule, tant qu'elle y est */ const luit = (z: number, f: number) => { w.ping({ x: x - 6, y: la.y, z }, f); };
     w.run((function* (): Script { const h = T.haut[c ? 'cloche' : 'capuche'], a = im(T.contact, T), b = im(T.etoffe, T), f = im(T.lache, T); yield .05; while (v.anim === clip && v.animTime < f + .4) { const q = borne((v.animTime - a - .45) / (b - a - .7), 0, 1), k = borne((v.animTime - a + .5) / .5, 0, 1) * borne((f + .4 - v.animTime) / .4, 0, 1); w.warm = { pos: { x: x - 7 * q, y: la.y, z: h + (26 - h) * q * q * (3 - 2 * q) }, r: 9, k: .8 * k }; yield 0; } w.warm = null; })());
-    yield* geste(v, clip, T, [[T.encoche, () => { cran_(.4); luit(48, .5); }], [T.contact, () => { son('touch', la, .9, .8); luit(T.haut[c ? 'cloche' : 'capuche'], .75); if (c) son('helm_on', la, .25, .7); }], [T.etoffe, () => { son('cape', la, .35, .7); luit(24, .55); }], [T.lache, () => { luit(24, .4); son('breath_giant', v.pos, .6); occupe = p.frozen = dessous = false; }], [T.montre, () => { cran_(.55); }]]);
+    yield* geste(v, clip, T, [[T.encoche, () => { cran_(.4); luit(48, .5); }], [T.contact, () => { son('touch', la, .9, .8); luit(T.haut[c ? 'cloche' : 'capuche'], .75); }], [T.contact + 7, () => { if (c && p.helmet) { son('helm_off', la, .7, .9); p.helmet = false; } /* il nous l'ôte : ce qu'il y a dessous n'est pas lui, et la suite se voit au grand jour */ }], [T.etoffe, () => { son('cape', la, .35, .7); luit(24, .55); }], [T.lache, () => { luit(24, .4); son('breath_giant', v.pos, .6); occupe = p.frozen = dessous = false; }], [T.montre, () => { cran_(.55); }]]);
+  }
+  /** Il y a quelque chose sur la marche, et ce n'est pas encore lui. */
+  const seul = () => (entiere() ? null : dessus()[0] ?? null);
+  /**
+   * CE QU'IL ATTEND, ET POURQUOI IL REFUSE. La même main que sur nous, sur ce qui est posé là : à la dernière encoche elle cherche une tête et ne trouve que de l'air, elle descend jusqu'à l'étoffe, la prend entre deux doigts, la lâche, l'étoffe retombe vide, et l'ongle revient à l'encoche.
+   * Elle dit qui (sa robe), quelle taille (l'encoche) et ce qui manque (tout ce qu'il y a entre les deux). Elle ne dit pas avec quoi.
+   */
+  function* tater(v: Watcher, x: number): Script {
+    const T = MAIN.tete, haut = dessus()[1], la = { x, y: G.wallY + 12 }, etoffe = () => !haut && dessus()[0]?.model === 'habit', secoue = (f: number) => { const o = dessus()[1]; if (o && o === haut) w.run(branler(o, f)); };
+    yield* geste(v, 'main_tete', T, [[T.encoche, () => { cran_(.45); }], [T.contact, () => { if (haut) son('touch', la, .8, .8); secoue(1); w.ping({ ...la, z: T.haut.capuche }, .4); }],
+      [T.etoffe, () => { son(etoffe() ? 'cape' : 'touch', la, .55, .8); w.ping({ ...la, z: 26 }, .5); if (etoffe()) souffle.froler(1); secoue(.8); }], [T.lache, () => { if (etoffe()) { son('cape', la, .3, 1.2); souffle.froler(-.7); } son('breath_giant', v.pos, .6); }], [T.montre, () => { cran_(.6); }]]);
+  }
+  /** Rien à montrer : il tend sa cloche et attend qu'on sonne. C'est comme ça qu'ils entendent venir quelqu'un. */
+  function* tendre(v: Watcher, dort: boolean, x: number): Script {
+    const y = x === PLACE ? M.y0 : C.crans[cran]!; if (dort) { pose(v, 'reveil_debout'); yield 1.5; } son('watcher_toll', v.pos, .35); v.cap = Math.atan2(y - v.pos.y, x - v.pos.x); pose(v, 'listen'); let s = K.ecoute; while (s > 0 && !guet.lu && !guet.ancien) { s -= 1 / 60; yield 0; } v.cap = 0; pose(v, 'idle'); if (guet.lu) yield .2;
   }
   /** Un geste jusqu'à sa dernière image, et ce qui sonne en route. */
   function* geste(v: Watcher, anim: string, c: { n: number; fps: number }, quand: Temps[] = []): Script { pose(v, anim); let t = 0; for (const [n, f] of quand) { yield im(n, c) - t; t = im(n, c); f(); } yield im(c.n - 1, c) - t; }
   /** L'ongle dans une encoche : du bois, tout petit. */
-  const cran_ = (gain: number, rate = 1.9) => { son('knock', { x: G.porte.encoches.x0, y: G.wallY }, gain, rate); };
+  const cran_ = (gain: number, rate = 1.9, n = 4) => { son('knock', { x: G.porte.encoches.x0, y: G.wallY }, gain, rate); /* ce qui sonne se dessine : sous la cloche aussi, on suit son doigt */ w.ping({ x: G.porte.encoches.x0, y: G.wallY, z: G.porte.encoches.z[n]! }, .3 + .5 * gain); };
   /** Rien ne vient ? Il le fait aussi en dormant : il attend quelqu'un, avec ou sans nous. */
   function veiller(dt: number) {
     if (w.inEcho || occupe) return; // rien ne s'ouvre derrière un souvenir
+    if (heurter) { heurter = false; if (etape === 'tient' && est.state === 'dort') w.run(cogner()); }
     if (guet.ancien && (etape === 'tient' || etape === 'geste')) { const de = guet.ancien; guet.ancien = guet.lu = null; main?.(); main = null; w.audio.hush?.(null, .4); w.run(obeir(de)); return; }
     if (etape !== 'tient') return; if (guet.lu && (ouest.state === 'dort' || ouest.state === 'retour')) { main = w.run(chercher()); return; }
-    if (!devant(w.player.pos) || ouest.state !== 'dort' || ouest.anim !== 'dort_debout') return; guet.seul += dt; const monte = surMarche(w.player.pos, 3) && Math.hypot(w.player.vel.x, w.player.vel.y) < 8; guet.la = monte ? guet.la + dt : 0; if (guet.la > K.monte[guet.touche ? 1 : 0] || guet.seul > K.attente[guet.fois ? 1 : 0]) { if (monte) guet.touche = true; guet.la = 0; guet.seul = 0; guet.lu = { quoi: 'vide', x: PLACE, h: 0, l: 0, bruit: { ...w.player.pos, z: OREILLE }, figure: figure() }; }
+    if (!devant(w.player.pos) || ouest.state !== 'dort' || ouest.anim !== 'dort_debout') return; guet.seul += dt; if (figure() !== guet.figure) { guet.figure = figure(); guet.seul = 0; guet.attend = dessus().length ? K.attente.pose : K.attente.encore; } const monte = surMarche(w.player.pos, dessus().length ? 0 : 3) && Math.hypot(w.player.vel.x, w.player.vel.y) < 8; guet.la = monte ? guet.la + dt : 0; if (guet.la > K.monte[guet.touche ? 1 : 0] || guet.seul > guet.attend) { guet.vif = monte && !guet.touche; if (monte) guet.touche = true; guet.la = 0; guet.seul = 0; guet.lu = { quoi: entiere() ? 'ecoute' : 'vide', x: PLACE, h: 0, l: 0, bruit: { ...w.player.pos, z: OREILLE }, figure: figure() }; }
   }
 
   /** Le souvenir de la porte se joue sur le mur juste derrière lui : le vrai s'efface devant, et revient à la même place, dans la même pose. */
-  const effacer = () => { const k = devant(w.player.pos) ? w.echoAmount : 0; ouest.alpha = 1 - .94 * k; est.alpha = 1 - .6 * k; };
+  const effacer = () => { const k = w.player.pos.x > 480 /* on réveille ce souvenir d'aussi loin : il restait alors devant, et cachait la main */ ? w.echoAmount : 0; ouest.alpha = 1 - .94 * k; est.alpha = 1 - .6 * k; };
   /**
    * UN BRUIT EST UNE LAMPE, et ici on le voit. Le coup de cloche éclaire la porte de l'endroit même où il a sonné, le temps que la main cherche : ce qui l'arrête laisse au mur la forme noire que le géant touchera, à côté des encoches.
    * C'est la même ombre que celle qu'il entend (`findShape`, `sound`) : même point de départ, même mur. Elle monte sans éclat, et s'en va avec lui.
@@ -215,6 +250,7 @@ export default function fonderie(): Level {
     const v = ouest, autre = est; for (const g of geants()) g.hearing = 1; tirage.vers = 1; yield* geste(v, 'main_juste', MAIN.juste, [[MAIN.juste.contact, () => { cran_(.55); son('touch', { x, y: G.wallY }, .8, .7); }], [MAIN.juste.contact + 10, () => { glas(w, v.pos, .16, .62); }]]); pose(v, 'main_tient'); yield () => calme.t >= K.calme;
     // c'est lui
     const p = w.player; etape = 'ouverte'; occupe = p.frozen = true; calme.fin = null; w.setBelief('petit', 1, calme.ombre, false, { reelle: true }); w.flags.fonderie = 1; w.weigh(.3); yield* geste(v, 'main_quitte', MAIN.quitte); pose(v, 'salue'); yield 1.9; vers(autre, x); pose(autre, 'salue'); for (const o of ouvriers()) if (o === ecouteur) pose(o, 'bow'); yield 2.4; w.setBelief('petit', 0, calme.ombre); w.run(liberer(.8)); yield 2; autre.state = 'script'; pose(autre, 'idle'); // il attend l'autre : à se rendormir, il partirait la tête encore basse
+    yield* ranger(autre);
     // ils ouvrent eux-mêmes ce qu'ils tenaient fermé depuis mille ans
     pose(v, 'idle'); yield .2; yield* marcher(w, v, anneau(v), 40, Math.PI); w.audio.hush?.(null, 2.5); delaisser(); yield* tirer(3.6); tirage.vers = .3; reprendre(); reprise('ouverte');
   }
@@ -234,7 +270,20 @@ export default function fonderie(): Level {
   }
 
   /** Plus rien ici n'attend quoi que ce soit : ce qui est posé devient du décor. Ce qu'il porte reste dans son sac : rien n'en sort sans lui. */
-  function delaisser() { for (const m of GARDE) { const o = chose(m); if (o) { w.removeObject(o.uid); w.addObject(m, { ...o.pos }, o.yaw, o.flip, { pickable: false }); } } }
+  function delaisser() { const l = GARDE.map(chose).filter((o): o is PlacedObject => !!o).map(o => ({ m: o.model as ItemId, pos: { ...o.pos }, yaw: o.yaw, flip: o.flip, uid: o.uid })).sort((a, b) => a.pos.z - b.pos.z); /* tout ensemble : ôtée la première, la robe laissait tomber le seau, qu'on retrouvait derrière elle */ for (const o of l) w.removeObject(o.uid); for (const o of l) w.addObject(o.m, o.pos, o.yaw, o.flip, { pickable: false }); }
+
+  /** Le chariot barrait le passage : avant d'ouvrir, celui de l'est pose la main dessus et le remmène au bout de sa voie, puis revient à son anneau. */
+  function* ranger(v: Watcher): Script {
+    const bout = C.crans.length - 1; if (cran >= bout) return; const cote = C.demi.x + 17, p = w.player;
+    yield* marcher(w, v, { x: C.x + cote, y: C.crans[cran]! + 1 }, 58, Math.PI); pose(v, 'idle'); yield .25; son('touch', chariot.pos, .8, .6); yield .3;
+    const y0 = C.crans[cran]!, y1 = C.crans[bout]!; son('wheel', chariot.pos, .9, .74); pose(v, 'walk'); v.cap = Math.PI / 2;
+    yield* pendant((y1 - y0) / 30, k => {
+      const y = y0 + (y1 - y0) * k * k * (3 - 2 * k); rouler(y); v.pos.x = C.x + cote; v.pos.y = y + 1; ceder(v);
+      // si l'on est sur sa voie, il nous écarte, sans plus
+      const dx = p.pos.x - C.x, d = dx < 8 ? -1 : 1; if (Math.abs(dx) < C.demi.x + CORPS.heros && Math.abs(p.pos.y - y) < C.demi.y + CORPS.heros + 1) p.pos.x += d * 1.6;
+    });
+    cran = bout; rouler(y1); borner(); w.flags.fonderie_cran = cran; son('beam', chariot.pos, .5, .85); w.camera.shake(1, .15); pose(v, 'idle'); yield .3; yield* marcher(w, v, anneau(v), 58, 0); pose(v, 'idle');
+  }
 
   // ───── l'autre ─────
   /** On ne s'approche pas de celui-là : on obéit. Ils ouvrent d'un coup, et viennent où il a sonné. */
@@ -292,12 +341,21 @@ export default function fonderie(): Level {
       const devant = [...w.objects.filter(o => o !== chariot).map(o => o.pos), ...w.watchers.map(v => v.pos)].some(q => Math.abs(q.x - C.x) < C.demi.x + 9 && (q.y - y0) * d > 0 && Math.abs(q.y - y0) < Math.abs(y1 - y0) + C.demi.y + 9);
       if (devant) { son('beam', chariot.pos, .35, 1.1); yield* pendant(.5, k => { const a = 2 * d * Math.sin(k * Math.PI); rouler(y0 + a); p.pos.y = by + a; }); encore = false; break; }
       son('wheel', chariot.pos, .9, .8); w.noise(chariot.pos, K.bruit); forge.entendre(chariot.pos, K.bruit, false); yield* pendant(1.15, k => { const a = (y1 - y0) * k * k * (3 - 2 * k); rouler(y0 + a); p.pos.y = by + a; });
-      cran += d; rouler(y1); borner(); son('beam', chariot.pos, .45, .9); w.camera.shake(1, .2); w.flags.fonderie_cran = cran; yield .12;
+      cran += d; rouler(y1); borner(); son('beam', chariot.pos, cran ? .45 : .8, cran ? .9 : .7); w.camera.shake(cran ? 1 : 2, .2); w.flags.fonderie_cran = cran; if (!cran) heurter = true; yield .12;
     }
     p.anim = null; occupe = p.frozen = encore = false; prises();
   }
+  /** Le chariot vient de cogner la porte, au bout de sa voie : celui de l'est tend sa cloche vers lui, et attend. Il ne vient pas : ce n'est que du bronze sur des roues, tant que rien n'a sonné. */
+  let heurter = false; function* cogner(): Script { const v = est; v.state = 'script'; pose(v, 'reveil_debout'); yield 1.5; if (etape !== 'tient' && etape !== 'geste' || v.state !== 'script') return; son('watcher_toll', v.pos, .35); v.cap = Math.atan2(chariot.pos.y - v.pos.y, chariot.pos.x - v.pos.x); pose(v, 'listen'); let s = K.ecoute; while (s > 0) { if (v.anim !== 'listen') return; s -= 1 / 60; yield 0; } v.path = [poste(v)]; yield* rendormir(v); }
   /** Quelques pas menés par une scène, en contournant le chariot. */
-  function* aller(b: Vec2): Script { const p = w.player, d = loin(p.pos, b), l = chemin(w, p.pos, b, 3) ?? [b]; if (d < 1) return; if (d > 6) p.anim = 'walk'; yield* suivre(p, l, 90, c => { if (d > 6) p.facing = Math.abs(Math.cos(c)) > Math.abs(Math.sin(c)) ? (Math.cos(c) > 0 ? 'e' : 'w') : Math.sin(c) > 0 ? 's' : 'n'; }); }
+  function* aller(b: Vec2): Script { const p = w.player, d = loin(p.pos, b), l = chemin(w, p.pos, b, CORPS.heros) ?? chemin(w, p.pos, b, 3) ?? [b]; if (d < 1) return; if (d > 6) p.anim = 'walk'; yield* suivre(p, l, 90, c => { if (d > 6) p.facing = Math.abs(Math.cos(c)) > Math.abs(Math.sin(c)) ? (Math.cos(c) > 0 ? 'e' : 'w') : Math.sin(c) > 0 ? 's' : 'n'; }); }
+
+  /** La porte par où l'on est venu est refermée : poussée, elle répond, et ne cède pas. */
+  const clos = { t: 0 };
+  function repousser(dt: number) {
+    const p = w.player, E = G.entree, pousse = !p.frozen && !w.inEcho && p.pos.x > E.x0 && p.pos.x < E.x1 && p.pos.y < G.wallY + 6 && w.input.move.y < -.5; if (!pousse) { clos.t = 0; return; }
+    const avant = clos.t; clos.t += dt; if (avant < .2 && clos.t >= .2) { son('beam', { x: p.pos.x, y: G.wallY }, .45, 1.25); w.camera.shake(1, .12); w.burst('dust', { x: (E.x0 + E.x1) / 2, y: G.wallY, z: 2 }, 3); }
+  }
 
   // ───── le corbeau montre la règle ─────
   const PERCHOIR = { x: 378, y: 152 }; let corbeau = 0;
@@ -315,8 +373,21 @@ export default function fonderie(): Level {
     while (su < SURSAUT) { if (etape !== 'tient' && etape !== 'geste') return; /* la porte l'a arrêté */ if (occupe || w.inEcho) { v.state = 'ronde'; return; } yield 0; } if (v.state !== 'script') return; v.state = 'ronde'; if (cape.tient) return;
     if (loin(p.pos, v.pos) < 27 && atteint(w, v) && !p.frozen) { occupe = p.frozen = true; w.run(prendre(v)); } else w.noise(p.pos, K.eveille * 3);
   }
+  /**
+   * LA PREMIÈRE FOIS QU'ON NOUS REJOINT ICI, c'est le héros qui se souvient : il tire la cape sur lui, d'instinct, et ne bouge plus. La main passe, touche la petite cloche, et s'en va ; il ne se découvre qu'au premier coup de marteau.
+   * Les deux règles du dortoir et de la nef, remontrées une fois, sans rien perdre. La fois d'après, on est pris.
+   */
+  const epargne = () => etape === 'tient' && !w.revenu && !w.flags.forge_cape;
+  function* rappeler(v: Watcher): Script {
+    const p = w.player; w.flags.forge_cape = 1; su = 0; p.vel.x = p.vel.y = 0; v.state = 'script'; v.speed ||= K_ALLURE; v.cap = Math.atan2(p.pos.y - v.pos.y, p.pos.x - v.pos.x); pose(v, 'listen'); son('watcher_alert', v.pos, .5, .9); p.facing = Math.abs(v.pos.x - p.pos.x) > 12 ? (v.pos.x > p.pos.x ? 'e' : 'w') : v.pos.y > p.pos.y ? 's' : 'n';
+    w.audio.hush?.({ depth: .7, fade: .4, keep: ['breath_giant', 'cape', 'bell', 'touch', 'watcher_step', 'watcher_toll', 'watcher_alert', 'forge'] });
+    try {
+      yield .25; p.anim = 'veiled'; son('cape', p.pos, 1); yield .45; yield* effleurer(w, v, () => false, 58); pose(v, 'idle'); yield .3; if (v === forge.v) forge.rentrer(); else v.state = 'retour';
+      let s = 0; yield () => (forge.etat === 'bat' && forge.couvre && forge.t > .3 && forge.t < 1.6) || (s += 1 / 60) > 16; yield .3;
+    } finally { p.anim = null; occupe = p.frozen = false; w.audio.hush?.(null, 1.2); }
+  }
   /** La forge recommence entière, à son entrée. */
-  function* prendre(v: Watcher): Script { w.reprise.inscrit(); danger.tient = true; yield* avaler(w, v, w.revenu); w.recommencer(); }
+  function* prendre(v: Watcher): Script { if (epargne()) { yield* rappeler(v); return; } w.reprise.inscrit(); danger.tient = true; yield* avaler(w, v, w.revenu); w.recommencer(); }
 
   /**
    * LE DANGER, 0..1 (Level.peur) : le plus grand de ceux qui nous cherchent. Tant que l'un d'eux est debout et cherche à moins de `pres` px, il ne redescend jamais ; ensuite il s'en va en `s` s. Une main s'est refermée : il reste entier jusqu'au noir.
@@ -366,11 +437,11 @@ export default function fonderie(): Level {
       if (point === 'ouverte') f.fonderie = 1; if (point === 'chasse') f.fonderie = -1; const issue = f.fonderie ?? 0; etape = issue > 0 ? 'ouverte' : issue < 0 ? 'chasse' : 'tient';
       // la même règle qu'au dortoir : voilé et immobile, il n'y a personne
       cape = new Cape(w, { pris: v => { if (!occupe) { occupe = w.player.frozen = true; w.run(prendre(v)); } }, rentre: v => { if (v === forge.v) forge.rentrer(); else if (v === ecouteur || etape === 'chasse') v.state = 'retour'; else w.run(rendormir(v)); } });
-      if (issue) porte.k = 1; ouest = naitre('geant_o'); est = naitre('geant_e'); souffle = new Souffle(w, S.robe!); forge = new Forge(w, () => (w.inEcho ? 0 : etape === 'ouverte' ? .45 : etape === 'geste' ? .3 : 1)); ecouteur = engager(); cran = borne(f.fonderie_cran ?? C.depart, 0, C.crans.length - 1); chariot = w.addObject('chariot', { x: C.x, y: C.crans[cran]!, z: 0 }, 0, 0, { pickable: false }); rouler(C.crans[cran]!); borner();
+      if (issue) porte.k = 1; ouest = naitre('geant_o'); est = naitre('geant_e'); souffle = new Souffle(w, { x: 214, y: 364 }); forge = new Forge(w, () => (w.inEcho ? 0 : etape === 'ouverte' ? .45 : etape === 'geste' ? .3 : 1)); ecouteur = engager(); cran = borne(f.fonderie_cran ?? C.depart, 0, C.crans.length - 1); chariot = w.addObject('chariot', { x: C.x, y: C.crans[cran]!, z: 0 }, 0, 0, { pickable: false }); rouler(C.crans[cran]!); borner();
       w.addObject('tas_fondeur', { ...G.adieu.tas, z: 0 }, 0, 0, { pickable: false });
-      // la robe est au pied du soufflet, derrière le forgeron, sauf si on l'a déjà ; le seau est sous sa goutte
-      for (const m of GARDE) { if (p.bag.includes(m)) continue; const v = f[case_(m)], q = v ? sors(v) : m === 'seau' ? { ...S.seau!, z: 0, yaw: 0, flip: 0 as Flip } : { ...S.robe!, z: 0, yaw: 0, flip: 0 as Flip }; w.addObject(m, { x: q.x, y: q.y, z: q.z }, q.yaw, q.flip, { pickable: !issue }); }
-      for (const id of ['chariot_s', 'chariot_n']) w.hotspots.push({ id, x: C.x, y: C.crans[cran]!, r: 38, enabled: false, hint: true, prop: chariot.uid }); prises();
+      // la robe attend sur la marche, sauf si on l'a déjà ; le seau est retourné sous sa goutte, qui le fait tinter
+      for (const m of GARDE) { if (p.bag.includes(m)) continue; const v = f[case_(m)], q = v ? sors(v) : m === 'seau' ? { ...S.seau!, z: 0, yaw: 0, flip: 1 as Flip } : { ...S.robe!, z: M.h, yaw: 0, flip: 0 as Flip }; w.addObject(m, { x: q.x, y: q.y, z: q.z }, q.yaw, q.flip, { pickable: !issue }); }
+      for (const id of ['chariot_s', 'chariot_n']) w.hotspots.push({ id, x: C.x, y: C.crans[cran]!, r: 38, enabled: false, hint: true, prop: chariot.uid }); prises(); guet.figure = figure(); pile = empiler(); if (seul()) guet.attend = K.attente.arrivee;
       if (issue > 0) { tirage.k = tirage.vers = .3; feu(); } if (issue) { degager(); for (const v of geants()) { v.pos = poste(v); v.path = [poste(v)]; v.hearing = 1; } forge.sourd = true; ecouteur.hearing = 1; if (issue < 0) { compris = true; forge.tendre(true); arreter(); lacher(); } }
       p.facing = point === 'start' || point === 'dortoir' || point === 'chasse' ? 'e' : 'n';
       cloche = new PetiteCloche(w, 'fonderie', { libre: () => !occupe && !p.frozen, tient: oui => { occupe = p.frozen = oui; } }); cloche.commencer(); jouer(issue < 0 ? 'veilleur' : 'fonderie', 4); if (etape === 'tient') w.crow({ ...PERCHOIR }, { perched: true, z: 93, seconds: 90, stare: G.forgeron });
@@ -384,7 +455,7 @@ export default function fonderie(): Level {
       if (Math.abs(tirage.k - tirage.vers) > .001) { tirage.k += borne(tirage.vers - tirage.k, -dt / 2.2, dt / 2.2); feu(); }
       su = ecouteur.state === 'ronde' || ecouteur.state === 'retour' ? 0 : su + dt;
       if (appel && !forge.couvre && (attend -= dt) <= 0) { w.noise(appel, 520); appel = null; } if (!appel) attend = .08;
-      goutter(dt); remplir(dt); balancer(dt); lire(); veiller(dt); tenir(dt); luire(dt); forge.update(dt); souffle.update(dt, chose('habit') ?? null); feu(); monter(); saluerCorbeau(); cadrer(); effacer(); craindre(dt); prises(); nuit.update(w, dt, undefined, cape.fondu); if (!occupe && etape !== 'ouverte' && etape !== 'epreuve') cape.update(tous());
+      poser(); goutter(dt); remplir(dt); balancer(dt); lire(); veiller(dt); tenir(dt); luire(dt); forge.update(dt); souffle.update(dt, chose('habit') ?? null); feu(); monter(); saluerCorbeau(); cadrer(); effacer(); repousser(dt); craindre(dt); prises(); nuit.update(w, dt, undefined, cape.fondu); if (!occupe && etape !== 'ouverte' && etape !== 'epreuve') cape.update(tous());
       porte.image?.ouvrir(porte.k); cloche.update(dt);
       if (etape === 'tient' && !occupe && !w.flags.fonderie_porte && p.pos.x > 640 && geants().every(v => v.state === 'dort')) { w.flags.fonderie_porte = 1; reprise('porte'); }
       if (etape === 'ouverte' && !salues && porte.k >= 1 && !occupe && p.pos.y < 218 && Math.abs(p.pos.x - P.cx) < 74) { salues = true; w.run(effacement()); }

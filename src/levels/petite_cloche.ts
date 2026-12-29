@@ -17,8 +17,8 @@ const AUTOUR: readonly Vec2[] = [22, 28, 34, 18].flatMap(r => [20, 160, 0, 180, 
 export class PetiteCloche {
   /** où elle est, au sol ; null quand il l'a */ at: Vec2 | null = null;
   private uid = 0; /** où l'on se tient pour elle, quand elle est posée sur un meuble */ private pied: Vec2 | null = null; private attend = 0; private lueur: Light | null = null;
-  /** `salle` : un nom par salle, elle s'y ramasse une fois par vie. `libre` : aucune scène ne tient le héros. `tient` : elle le prend, elle le rend. `prise` : il l'a. */
-  constructor(private w: World, private salle: string, private o: { libre(): boolean; tient(oui: boolean): void; prise?(): void }) {}
+  /** `salle` : un nom par salle, elle s'y ramasse une fois par vie. `libre` : aucune scène ne tient le héros. `tient` : elle le prend, elle le rend. `prise` : il l'a. `appelle` : il allait la laisser, elle tinte ; le lieu montre qui la fait tinter. */
+  constructor(private w: World, private salle: string, private o: { libre(): boolean; tient(oui: boolean): void; prise?(): void; appelle?(): void }) {}
   /** L'a-t-il en entrant ici ? Oui, sauf s'il vient d'y mourir et ne l'a pas encore reprise. */
   get gardee() { return !this.w.revenu || !!this.w.flags['cloche_' + this.salle]; }
   /** Dans init() : sur lui, ou au sol. `jamais` : il ne l'a encore jamais eue. `la` : là où elle doit être ; défaut, tout près de lui. */
@@ -42,10 +42,14 @@ export class PetiteCloche {
   /** À chaque pas, là où l'on ne doit pas partir sans elle : `part`, il est en train de s'en aller. */
   oubliee(part: boolean): boolean { if (!this.at || !part || !this.o.libre()) return !!this.at && part; this.w.run(this.seRetourner()); return true; }
 
-  /** Il allait la laisser. Il s'arrête, se retourne, et revient d'un pas vers elle ; elle tinte tout bas, un éclat passe dessus, pas plus d'une fois toutes les `encore` s. */
+  /** Il allait la laisser. Il s'arrête et se tourne vers elle AVANT qu'elle tinte : on la regarde quand son bruit l'éclaire, là où elle est. Il fait non de la tête, et revient d'un pas vers elle. Le tout pas plus d'une fois toutes les `encore` s ; sinon il revient, rien de plus. */
   private *seRetourner(): Script {
-    const w = this.w, p = w.player, at = this.at!, l = this.lueur!; this.o.tient(true); p.vel.x = p.vel.y = 0; yield .15; if (this.attend <= 0) { this.attend = K.encore; w.audio.sfx('bell', { ...at, gain: .14, rate: 1.6 }); w.run(pendant(1.2, k => { l.intensity = .6 + 1.3 * Math.sin(k * Math.PI); })); }
-    this.vers(at); yield .35; const route = chemin(w, p.pos, this.pied ?? at, CORPS.heros) ?? []; let d = 0; if (route.length) { const g = suivre(p, route, K.allure, c => { this.face(c); }); p.anim = 'walk'; for (let n = g.next(); !n.done && d < K.pas; n = g.next()) { d += K.allure / 60; yield 0; } } p.anim = null; this.o.tient(false);
+    const w = this.w, p = w.player, at = this.at!, l = this.lueur!, z = l.pos.z - 22; this.o.tient(true); p.vel.x = p.vel.y = 0; yield .1; this.vers(at); yield .25;
+    if (this.attend <= 0) {
+      this.o.appelle?.(); yield .15; w.audio.sfx('bell', { ...at, gain: .26, rate: 1.6 }); w.ping({ ...at, z: z + 4 }, .3); w.run(pendant(1.6, k => { const s = Math.sin(k * Math.PI); l.intensity = .6 + 1.6 * s; l.radius = 40 + 40 * s; }));
+      yield .45; p.anim = 'refuse'; yield .6; p.anim = null; this.attend = K.encore;
+    }
+    this.vers(at); yield .1; const route = chemin(w, p.pos, this.pied ?? at, CORPS.heros) ?? []; let d = 0; if (route.length) { const g = suivre(p, route, K.allure, c => { this.face(c); }); p.anim = 'walk'; for (let n = g.next(); !n.done && d < K.pas; n = g.next()) { d += K.allure / 60; yield 0; } } p.anim = null; this.o.tient(false);
   }
   private face(c: number) { const x = Math.cos(c), y = Math.sin(c); this.w.player.facing = Math.abs(x) >= Math.abs(y) ? (x > 0 ? 'e' : 'w') : y > 0 ? 's' : 'n'; }
   private vers(q: Vec2) { const p = this.w.player.pos; this.face(Math.atan2(q.y - p.y, q.x - p.x)); }

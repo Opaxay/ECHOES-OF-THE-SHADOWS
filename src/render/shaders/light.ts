@@ -120,7 +120,7 @@ void main() {
     col += TURQ_LO * inside * edge * front * (.05 * am + quiver * (.05 + .15 * am)) * (1. - encre); col = mix(col, vec3(.016, .015, .034), encre * edge * .9) + (mix(TURQ_LO, TURQ_HI, .6) * crete * .9 + TURQ_LO * encre * reflet * .3) * edge;
     col += (mix(TURQ_LO, TURQ_HI, am * am) * line * 1.45 + TURQ_LO * halo * .34) * edge * front * mix(breath, 1. + .6 * reflet, pr) * (.35 + .65 * am) * (1. - encre * step(inside, .15));
   }
-  o = vec4(col, figure ? 1. : .49 * swallow * past); // alpha = être réel : dans le souvenir, lui seul garde ses couleurs ; sous .5, l'habitant d'un souvenir, qu'un halo n'a pas à recouvrir
+  o = vec4(col, figure ? 1. : .49 * swallow); // alpha = être réel : dans le souvenir, lui seul garde ses couleurs ; sous .5, l'habitant d'un souvenir, qu'un halo n'a pas à recouvrir
 }`;
 
 const GLOW = /* glsl */ `

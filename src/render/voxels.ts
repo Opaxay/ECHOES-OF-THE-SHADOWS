@@ -1,6 +1,6 @@
 import { VOX, type PlacedObject, type VoxelModel } from '../core/types';
 import { posedBounds, toGrid, YAW_STEP } from '../art/models/pose';
-import { distanceField } from '../art/models/ray';
+import { smoothField } from '../art/models/lisse';
 import type { GL } from './gl';
 
 /** Côté de l'atlas, en tuiles de VOX voxels : 256 texels, ce que toute carte WebGL2 accepte. En hauteur, il ne prend que ce qu'il faut (4 Mo par double étage). */
@@ -24,7 +24,7 @@ export function packModels(models: readonly VoxelModel[]): { at: number[]; big: 
   return { at, big, tiles: used.size, floors };
 }
 
-/** Modèles rangés dans une texture 3D : chaque texel porte la distance au voxel plein le plus proche (0 = plein). */
+/** Modèles rangés dans une texture 3D : chaque texel porte la distance au voxel plein le plus proche et, tout près, à la surface lissée (src/art/models/lisse.ts). */
 export class VoxelAtlas {
   readonly tex: WebGLTexture;
   /** par modèle : le numéro de sa première tuile, à donner au shader */
@@ -33,11 +33,11 @@ export class VoxelAtlas {
     const { at, big, floors } = packModels(models);
     this.tex = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_3D, this.tex);
     gl.texStorage3D(gl.TEXTURE_3D, 1, gl.R8, T * VOX, T * VOX, Math.max(1, floors) * VOX);
-    for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D, p, gl.NEAREST);
+    for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D, p, gl.LINEAR); // la surface lissée passe entre les centres ; texelFetch lit le reste sans mélange
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     models.forEach((m, n) => {
       const p = at[n]!, span = big[n] ? 2 * VOX : VOX;
-      gl.texSubImage3D(gl.TEXTURE_3D, 0, (p % T) * VOX, (Math.floor(p / T) % T) * VOX, Math.floor(p / (T * T)) * VOX, span, span, span, gl.RED, gl.UNSIGNED_BYTE, distanceField(shadowModel(m)));
+      gl.texSubImage3D(gl.TEXTURE_3D, 0, (p % T) * VOX, (Math.floor(p / T) % T) * VOX, Math.floor(p / (T * T)) * VOX, span, span, span, gl.RED, gl.UNSIGNED_BYTE, smoothField(shadowModel(m)));
       this.tile[n] = p + (big[n] ? FINE : 0);
     });
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);

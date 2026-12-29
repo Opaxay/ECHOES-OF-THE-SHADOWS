@@ -9,7 +9,7 @@ export const M = {
   ...C, dorure: mat('2c1626 5e3030 96603a cc9a48 f0ce74 fff4c0', { dither: .3, wet: .25 }), cuivre: mat('1c1422 4a2a30 84503a bc8450 e8bc78 fff0c0', { dither: .25, wet: .5 }),
   parquet: mat('0e0a18 1c1226 301c30 482a38 684244 8c6456'), ciel: mat('0c0e28 161c44 24306a 3a4c8c 6078ac a0b4cc'), siege: mat('10081a 240c24 441630 6a2438 924044 c07060', { dither: .3 }),
 };
-const N = G.nord, S = G.sud, A = G.axe, T = G.toile;
+const N = G.nord, S = G.sud, A = G.axe, T = G.toile, F = G.marque;
 
 /** La toile. Presque unie : c'est là que tout se lit. Quatre lés cousus, des reprises, l'auréole d'un ancien orage. */
 export function toile(d: Deco) {
@@ -19,6 +19,8 @@ export function toile(d: Deco) {
     let t = .69 + (fbm(x * .018, z * .024, 21, 3) - .5) * .16 + (k & 1 ? .018 : 0) + (noise(x * .9, z * .5, 4) - .5) * .05 - smooth(36, 0, z) * .07 + pli * .022 - smooth(26, 0, Math.min(x - T.x0, T.x1 - 1 - x)) * .09, nx = Math.cos((x - T.x0) * .097) * .05;
     const aur = Math.hypot((x - 356) / 30, (z - 96) / 22) + (fbm(x * .06, z * .06, 8) - .5) * .7; if (aur < 1) t -= .035 + (aur > .9 ? .05 : 0);
     if (cout) { t -= z % 5 < 3 ? .13 : .05; nx = .22; } else if (u < 2 && x > T.x0 + 3) t += .05;
+    // là où, chaque soir, on accrochait la fenêtre : la toile a moins jauni dessous ; on devine le cadre, la croisée, les deux volets ouverts
+    const mx = Math.abs(x + .5 - F.x), mz = z - F.z, vol = mx - F.w / 2 - 5; if (mz >= -4 && mz < F.h + 4 && mx < F.w / 2 + 4) { const bord = mz < 0 || mz >= F.h || mx > F.w / 2, croix = mx < 1.6 || Math.abs(mz - F.h * .56) < 1.2; t += bord ? -.075 : croix ? -.03 : .12; } else if (mz >= -1 && mz < F.h + 1 && vol >= 0 && vol < 14) t += vol < 1 || vol >= 13 || mz < 0 || mz >= F.h ? -.035 : .045; else if (mz >= -8 && mz < -5 && mx < F.w / 2 + 7) t -= .06;
     for (const [px, pz, pw, ph] of pieces) { const a = Math.abs(x - px), b = Math.abs(z - pz); if (a <= pw / 2 && b <= ph / 2) { t += .05; if (a > pw / 2 - 1 || b > ph / 2 - 1) t -= (x + z) % 3 ? .15 : .02; } }
     return { t, nx };
   });
@@ -104,11 +106,13 @@ export function porte(d: Deco) {
 export function plancher(d: Deco, R: Rng) {
   const use = (x: number, y: number) => { const v = y - N; return .13 * smooth(1, .2, Math.hypot((x - A) / 170, (v - 62) / 52)) + .06 * smooth(16, 0, Math.abs(v - 68)) + (fbm(x * .025, y * .05, 7, 3) - .5) * .2 - .17 * smooth(12, 0, v) - .1 * smooth(40, 0, Math.min(x, G.w - x)); };
   d.planks(0, G.w, N - 2, S, M.plancher, R, use);
-  const { pied, haute, basse } = G.usure, dent = (x: number, y: number, rx: number, ry: number, k: number) => { for (let v = -ry; v <= ry; v++) for (let u = -rx; u <= rx; u++) if (Math.hypot(u / (rx + .3), v / (ry + .3)) <= 1) d.shade(x + u, y + v, k); };
-  // un pied de pantin a creusé le bois ; deux anneaux de cire, l'un près, l'autre loin
-  for (let q = 0; q < 3; q++) dent(pied.x + (q - 1) * 2, pied.y + (q & 1), 7 - q, 3, .9); dent(pied.x, pied.y, 3, 1, .6);
-  const cire = (cx: number, cy: number, n: number) => { for (let q = 0; q < n; q++) { const ox = Math.sin(q * 2.4) * q * .8, oy = Math.cos(q * 1.9) * q * .5, r = 5.4 + (q % 2) * .5; for (let a = 0; a < 40; a++) { const g = a / 40 * 6.283; if (noise(a * .5, q, 4) > .36) d.tint(Math.round(cx + ox + Math.cos(g) * r), Math.round(cy + oy + Math.sin(g) * r * .62), hex('f0dcae'), .4); } } };
-  cire(haute.x, haute.y, 3); cire(basse.x, basse.y, 4);
+  // deux croix de craie : la grande sous ses affaires, la petite à côté, propre, que personne n'a foulée. Et un anneau de cire là où sa lampe a coulé
+  const craie = (x: number, y: number, k = .8) => { if (noise(x * .7, y * .7, 5) > .16) d.tint(Math.round(x), Math.round(y), hex('ece4d4'), k); };
+  const croix = (c: { x: number; y: number }, r: number, k: number) => { for (let q = -r; q <= r; q += .5) for (const e of [0, 1]) for (const s of [-1, 1]) craie(c.x + q + e, c.y + s * q * .62, k * (1 - .25 * e)); };
+  croix({ x: G.portant.x, y: G.portant.y + 5 }, 17, .62); croix(G.croix, 9, .92);
+  const { x: cx, y: cy } = G.sienne; for (let q = 0; q < 4; q++) { const ox = Math.sin(q * 2.4) * q * .8, oy = Math.cos(q * 1.9) * q * .5, r = 7 + (q % 2) * .6; for (let a = 0; a < 44; a++) { const g = a / 44 * 6.283; if (noise(a * .5, q, 4) > .36) d.tint(Math.round(cx + ox + Math.cos(g) * r), Math.round(cy + oy + Math.sin(g) * r * .62), hex('f0dcae'), .4); } }
+  // à droite, deux tasseaux cloués : le décor d'après attend entre eux
+  for (const y of [G.arche.y]) for (const s of [-1, 1]) d.box(G.arche.x + s * 14 - 3, G.arche.x + s * 14 + 3, y - 5, y + 6, 0, 1, M.pin, { t: .6 });
   // la corde du treuil court dans une rainure jusqu'à la trappe
   const tr = G.trappe, rx = G.treuil.x - 1; for (let y = N + 6; y < tr.y0; y++) { d.put(rx - 1, y, M.suie, .12, .3, .8, 0); d.put(rx, y, M.corde, .44 + (y % 4 < 2 ? .13 : -.1), 0, .9, 0); d.put(rx + 1, y, M.suie, .16, -.3, .8, 0); }
   trappeFermee(d);

@@ -96,6 +96,8 @@ export const BANK: Record<SfxId, Mix> = {
   // une salle pleine n'est jamais plus forte que ce qui se joue devant elle
   applause: m('monde', -12, { reach: 420 }), applause_end: m('monde', -12, { vary: .3, poly: 1, wet: .25, reach: 420 }), clap: m('monde', -10, { vary: 1.4, poly: 4, rank: 0, wet: .4, reach: 260 }), audience: m('monde', -6, { reach: 420 }), audience_cough: m('monde', -4, { vary: .8, poly: 1, wet: .5, reach: 320 }),
   seat_up: m('monde', -2, { vary: 1.6, poly: 6, wet: .5, reach: 420 }), curtain_fall: m('monde', -2, { vary: .3, poly: 1, wet: .4, reach: 320 }), curtain_rise: m('monde', -4, { vary: .3, poly: 1, wet: .35, reach: 320 }), prompter_breath: m('monde', 3, { vary: .3, poly: 1, wet: .25, reach: 260, rank: 2 }),
+  grelot: m('passe', -2, { usual: [1, 2, 3, 4], vary: .15, poly: 2, wet: .35, reach: 260, rank: 2 }), chapeau_roule: m('monde', 0, { poly: 1, wet: .3, reach: 300, rank: 2 }), souffle_manches: m('monde', 0, { vary: .3, poly: 1, wet: .3, reach: 280, rank: 2 }),
+  air_conte: m('passe', -4, { usual: [1], recalled: [2], poly: 1, wet: .35, reach: 420, rank: 2 }), note_finale: m('devant', -2, { poly: 1, rank: 2 }),
   marteau: m('monde', -1, { vary: .3, poly: 4, wet: .4, reach: 300, rank: 2 }), plank_fall: m('monde', -1, { vary: 1, poly: 4, wet: .5, reach: 300, rank: 2 }), applause_below: m('monde', -1, { reach: 420 }),
   // l'autre côté des murs : aucune musique pour couvrir, tout y est posé bas
   rails_loin: m('monde', -2, { vary: .5, poly: 1, wet: .3, reach: 900, rank: 0 }), mille_volets: m('devant', -3, { poly: 1, rank: 2 }), grille_claque: m('monde', -1, { poly: 1, wet: .5, reach: 420, rank: 2 }), craie: m('devant', -2, { vary: 1, poly: 1, wet: .12 }), ombres_plongent: m('devant', -1, { vary: .4, poly: 2, rank: 2 }), mains_prises: m('monde', 0, { poly: 1, wet: .12, reach: 200, rank: 2 }), door_push: m('monde', 0, { vary: .4, poly: 1, wet: .2, reach: 220, rank: 2 }),
@@ -137,6 +139,7 @@ export const MATTER: Record<ItemId | PropId, Matter> = {
   poupee: 'tissu', panier: 'bois', patere: 'bois', tas_puits: 'bois', tas_puits_avant: 'bois', brasero: 'metal', roue: 'bois', cruche: 'terre', bougie: 'cuir',
   drap: 'tissu', grand_manteau: 'tissu', manteau_linge: 'tissu', poisson_tole: 'metal', valet: 'bois', chapeau: 'tissu', echelle_toit: 'bois', barque: 'bois', tas_barque: 'bois', lampe_fenetre: 'metal', tas_niche: 'tissu',
   habit: 'tissu', cloche_petite: 'metal', chale: 'tissu', chariot: 'bois', ratelier: 'bois', grille: 'metal', grille_trou: 'metal', grille_tordue: 'metal', tas_lampiste: 'cuir', tas_fondeur: 'cuir',
+  chapeau_plume: 'tissu', porte_habit: 'bois', porte_habit_tete_nue: 'bois', porte_habit_nu: 'bois', habits_tombes: 'tissu', souliers: 'cuir',
   mannequin: 'bois', cerceau: 'bois', cape_theatre: 'tissu', perche: 'bois', lampe_rampe: 'metal', lampe_rampe_mi: 'metal', lampe_rampe_haut: 'metal', grand_cerfvolant: 'tissu', bobine: 'bois', veilleuse: 'metal', geant_bois: 'bois', ailes_bois: 'bois', maison_poupee: 'bois', maison_sans_enfant: 'bois', maison_ombre: 'bois', maison_murs: 'bois',
   manteau_1: 'tissu', manteau_2: 'tissu', manteau_3: 'tissu', manteau_4: 'tissu', manteau_5: 'tissu', manteau_6: 'tissu', pot_penche: 'terre', pot_1: 'terre', pot_2: 'terre', pot_3: 'terre', pot_4: 'terre', pot_5: 'terre', pot_6: 'terre', pot_7: 'terre',
 };

@@ -48,6 +48,8 @@ export const DUOS = {
   epaules_marche: { a: 'epaules_marche', b: 'sur_epaules', ecart: cote(0, 0), sens: 1, depuis: 2.4, derriere: true, fil: 235 },
   epaules_court: { a: 'epaules_court', b: 'sur_epaules', ecart: cote(0, 0), sens: 1, depuis: 2.4, derriere: true, fil: 235 },
   pose_a_terre: { a: 'pose_a_terre', b: 'descend_epaules', ecart: cote(10, 0), sens: 1, derriere: true, fil: 235 },
+  // le petit salue avec lui, à côté de lui, avec son chapeau à lui (`enfant.salue`)
+  salut_deux: { a: 'salut_deux', b: 'salue', ecart: cote(13, 6), sens: 1, glisse: 0.6 },
   tourne_autour: { a: 'debout', b: 'tourne_autour', ecart: cote(0, 0), sens: 1 },
   // par terre, l'un devant l'autre : la tête n'a plus qu'à tomber
   assis: { a: 'assis', b: 's_assoit_contre', ecart: cote(4, 13), sens: -1, glisse: 0.9 },
@@ -57,6 +59,14 @@ export const DUOS = {
   reveil: { a: 'assis', b: 'reveil_sourit', ecart: cote(4, 13), sens: -1 },
 } satisfies Record<string, Accord>;
 export type Duo = keyof typeof DUOS;
+/** Les mêmes noms quand l'homme est l'Acteur : il est plus grand, son petit a un chapeau, et il ne l'a pas hissé du sol, il se lève avec lui. */
+export const DUOS_ACTEUR: Partial<Record<Duo, Accord>> = {
+  epaules: { a: 'epaules', b: 'juche', ecart: cote(0, 0), sens: 1, derriere: true, fil: 235 },
+  epaules_marche: { a: 'epaules_marche', b: 'juche', ecart: cote(0, 0), sens: 1, depuis: 2.4, derriere: true, fil: 235 },
+  pose_a_terre: { a: 'pose_a_terre', b: 'descend_juche', ecart: cote(18.4, 0), sens: 1, derriere: true, devant: 99, fil: 235 },
+  saute_au_cou: { a: 'recoit_saut', b: 'etreinte', ecart: cote(4, 7), sens: -1, glisse: 0.5 },
+  repose_saut: { a: 'repose_saut', b: 'retombe_etreinte', ecart: cote(10, 7), sens: -1, glisse: 0.9 },
+};
 
 /** celui qu'on suit, et ce qui reste de l'écart au départ */
 export interface Lien2 { autre: Puppet; accord: Accord; mene: boolean; reste: number; t: number; /** le jour qu'il y avait entre eux au geste d'avant : il change en douceur */ fil: number; /** de quel côté regardait celui qui mène */ face: 1 | -1 }

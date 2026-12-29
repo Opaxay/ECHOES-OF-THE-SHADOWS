@@ -12,7 +12,7 @@ const COVER = 6;                   // rayons touchés (sur 16) pour qu'un pixel 
  * Raccourci de la profondeur PROPRE de l'objet (sy = y·f - z) : à f = 1 une sphère s'affiche comme un oeuf, un seau comme un puits.
  * L'ancre, elle, suit le repère du monde ; l'écart (< 3 px sur la profondeur d'un objet) ne se voit pas au sol.
  */
-const DEPTH = .62, ROUND: Partial<Record<VoxelModel['id'], number>> = { balle: .2, pot: .42 };
+const DEPTH = .62, ROUND: Partial<Record<VoxelModel['id'], number>> = { balle: .2, pot: .42, /* à plat sur les planches, ils se lisent comme un dessin */ habits_tombes: 1, souliers: .9 };
 /** f du raccourci. Un pixel du sprite, à l'écran en sy et de hauteur z, est au point réel y = pos.y + (sy + z - pos.y) / f. */
 export const depthFactor = (model: VoxelModel): number => ROUND[model.id] ?? DEPTH;
 const INK = [13, 11, 30];          // indigo du contour, teinté par la matière voisine
@@ -35,12 +35,15 @@ function smoothNormals(m: VoxelModel): Float32Array {
   normals.set(m, out); return out;
 }
 
+/** Ce qui se dessine d'un modèle : son dessin s'il en a un à lui, au plus fin. */
+const vu = (m: VoxelModel): VoxelModel => (m.dessin ?? m).fine ?? m.dessin ?? m;
+
 const blank = (w: number, h: number): Pixels => ({ w, h, data: new Uint8ClampedArray(w * h * 4) });
 
 export function voxelFrame(model: VoxelModel, yaw: number, flip: Flip): Frame {
   let byPose = cache.get(model); if (!byPose) cache.set(model, byPose = new Map());
   const key = (((yaw % 16) + 16) % 16) * 3 + flip; let frame = byPose.get(key);
-  if (!frame) byPose.set(key, frame = render(model.fine ?? model, yaw * YAW_STEP, flip));
+  if (!frame) byPose.set(key, frame = render(vu(model), yaw * YAW_STEP, flip));
   return frame;
 }
 

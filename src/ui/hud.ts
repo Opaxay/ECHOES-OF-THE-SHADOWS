@@ -170,13 +170,19 @@ interface Icon { w: number; h: number; on: Uint8Array }
 const DESSINS: Partial<Record<ItemId, { w: number; l: string }>> = {
   drap: { w: 26, l: '180060 180060 3ffffff 7ffff8 7ffff8 7feff8 7feff8 7deff8 7deff8 7def78 7def78 7def78 7def78 7def78 7def78 7ef7b8 7effb8 7effb8 7effb8 468f18 60e18 0' },
   grand_manteau: { w: 22, l: '3f00 7f80 7380 1e1e0 7f3f8 ff3fc 1ff3fe 1ff7fe 1ff7fe 3df7ef 3df6ef 3df7ef 3df7ef 3df7ef 3df6ef 3df7ef 3df7ef 3df7ef 1df6ee 1df7ee 3f7f0 3f7f0 3f7f0 3e7f0 3e3f0 3c3f0' },
+  // tout en tige : réduits, il n'en restait que des miettes. La tige est raccourcie, on voit QUI c'est
+  mannequin: { w: 14, l: '1c 7e 1c6 3c2 ff0 3c0 7e0 7e0 3c0 ff0 1ff8 1bd8 33cc 37ec 7e0 660 660 180 180 180 180 180 7e0 ff0' },
+  chapeau_plume: { w: 24, l: '3e0 ff8 1ffc 3c7e 383e 781e 7016 7e00c fe018 1fe000 1fe000 3fe000 3ff000 3ff000 3ff000 201000 3ff803 bffc0f ffffff 7ffffe 1ffff0' },
+  cerceau: { w: 14, l: '1e0 7f8 ffc 1ffe 18c6 1ffe 1ffe 1dee 1e1e ffc 7f8 1e0 c0 c0 c0 c0 c0 c0 c0 c0 1e0 330 618 c0c' },
 };
 const dessin = (w: number, l: string): Icon => { const n = l.split(' ').map(v => parseInt(v, 16)), on = new Uint8Array(w * n.length); n.forEach((v, y) => { for (let x = 0; x < w; x++) on[y * w + x] = v >> (w - 1 - x) & 1; }); return { w, h: n.length, on }; };
 const icons = new Map<string, Icon>();
-/** Silhouette de l'objet réduite pour tenir dans une poche, par vote de surface : les barreaux restent des barreaux. */
+/** La colonne de poche où passe la tige, à cette ligne de la silhouette. */
+function tige(s: Pixels, y: number, w: number): number { let n = 0, t = 0; for (let x = 0; x < s.w; x++) if (s.data[(y * s.w + x) * 4 + 3]) { n++; t += x + .5; } return n ? Math.min(w - 1, Math.floor(t / n * w / s.w)) : w >> 1; }
+/** Silhouette de l'objet réduite pour tenir dans une poche, par vote de surface : les barreaux restent des barreaux. Une tige trop fine pour gagner le vote garde un point par ligne : rien ne flotte. */
 export function icon(id: ItemId, yaw: number, flip: Flip, max = 24): Icon {
   const key = `${id},${yaw},${flip},${max}`; let r = icons.get(key); if (r) return r; const d = yaw === 0 && flip === 0 ? DESSINS[id] : undefined; if (d) { icons.set(key, r = dessin(d.w, d.l)); return r; }
   const s: Pixels = silhouette(MODELS[id], yaw, flip), k = Math.max(1, s.w / (max + 2), s.h / max), w = Math.max(1, Math.round(s.w / k)), h = Math.max(1, Math.round(s.h / k)), on = new Uint8Array(w * h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let n = 0; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const X = Math.min(s.w - 1, Math.floor((x + (i + .5) / 4) * s.w / w)), Y = Math.min(s.h - 1, Math.floor((y + (j + .5) / 4) * s.h / h)); if (s.data[(Y * s.w + X) * 4 + 3]) n++; } on[y * w + x] = n >= 7 ? 1 : 0; }
+  for (let y = 0; y < h; y++) { let vide = true; for (let x = 0; x < w; x++) { let n = 0; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const X = Math.min(s.w - 1, Math.floor((x + (i + .5) / 4) * s.w / w)), Y = Math.min(s.h - 1, Math.floor((y + (j + .5) / 4) * s.h / h)); if (s.data[(Y * s.w + X) * 4 + 3]) n++; } if (n >= 7) { on[y * w + x] = 1; vide = false; } } if (vide) on[y * w + tige(s, Math.floor((y + .5) * s.h / h), w)] = 1; }
   icons.set(key, r = { w, h, on }); return r;
 }

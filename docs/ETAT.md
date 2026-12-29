@@ -19,6 +19,7 @@ Sans spoiler : aucune solution, aucun sens caché ici.
 | Histoire et solutions (**spoilers**) | `docs/SPOILERS_HISTOIRE.md`, `docs/SPOILERS.md`, `docs/SOLUTIONS.md` |
 | Un lieu | `src/levels/<lieu>.ts`, cotes dans `<lieu>.room.ts`, peintre `tools/rooms/<lieu>.ts`, essai `tests/<lieu>.test.ts` |
 | Ombres vivantes | `src/puppets/<nom>.ts` |
+| Bords des ombres agrandies | `src/art/models/lisse.ts` : pour ce qu'on dessine seulement ; la reconnaissance lit les voxels bruts |
 | Corps cuits | `tools/chars/`, cuisson `npx tsx tools/chars/build.ts [perso] [motif]` |
 | Journal des corrections | `docs/CHANGEMENTS.md`, images avant et après dans le PDF |
 | Sons | `src/audio/`, fabrication `tools/audio/` |

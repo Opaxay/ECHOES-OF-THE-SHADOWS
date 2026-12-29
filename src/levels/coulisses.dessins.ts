@@ -1,7 +1,8 @@
-/** Petites images des coulisses, faites par le code : la toile de nuit vue de dos, la roue du treuil, les poids auxquels on croit. */
+/** Petites images des coulisses, faites par le code : la toile de nuit vue de dos, la roue du treuil, les crochets au bout de leurs cordes, les poids auxquels on croit ; et, dans le souvenir, la porte de la rue. */
 import type { DrawSprite, Frame, RGB, Surface } from '../core/types';
 import { ETOILES } from './coulisses.ciel';
 import { COULISSES_GEO as G } from './coulisses.room';
+
 
 interface Point { c: RGB; /** émission */ e?: number; nx?: number; nz?: number }
 const R = Math.round, bruit = (x: number, y: number) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -57,4 +58,67 @@ export function poids(r: number): DrawSprite {
     return v > 0 && u === 0 ? { c: z & 1 ? [255, 196, 110] : [150, 96, 70], e: .3 } : null;
   });
   return { frame: f, x: 0, y: G.nord + 3, z: c.z - R(r) - 1, alpha: 0 };
+}
+
+// ───── les crochets ─────
+const cordes = new Map<number, Frame>();
+/** Une corde qui descend de sa poulie, un crochet de fer au bout, rien dessus. `a` -3..3 : de combien elle balance, en px au crochet. */
+export function crochet(a: number): Frame {
+  a = Math.max(-3, Math.min(3, R(a))); let f = cordes.get(a); if (f) return f; const c = G.crochets, h = G.poutre.z0 - c.z - R(c.r) + 5, w = 19, m = w >> 1;
+  f = image(w, h, (x, z) => {
+    const k = 1 - z / (h - 1), u = x - m - a * k * k * (2 - k); if (z > 10) return Math.abs(u) <= .5 ? { c: z % 4 < 2 ? [226, 178, 112] : [150, 100, 70] } : Math.abs(u - 1) <= .5 ? { c: z % 4 < 2 ? [120, 78, 60] : [78, 48, 50] } : null;
+    if (z > 7) return Math.abs(u - .5) < 1.9 ? { c: z === 10 ? [210, 206, 200] : [120, 116, 128], nz: .4 } : null;
+    const q = Math.hypot(u - .5, z - 3.4); return q > 1.7 && q < 3.9 && !(u < -.4 && z > 3.4 && z < 6.4) ? { c: q > 3.1 || z > 5 ? [186, 180, 178] : [96, 92, 110], nz: .3 } : null;
+  }); cordes.set(a, f); return f;
+}
+export const leCrochet = (cote: -1 | 1): DrawSprite => ({ frame: crochet(0), x: G.crochets.x + cote * G.crochets.ecart, y: G.nord + 4, z: G.crochets.z + R(G.crochets.r) - 5 });
+// ───── la porte de la rue, ce soir-là ─────
+/** Ce qu'elle laisse voir : le bleu du dehors, quelqu'un sur le seuil, une cloche pour tête, qui n'entre pas. Il baisse le front, et c'est tout. `ouverte`, `salue` et `lueur` (la lampe qui vient vers lui) : 0..1. */
+export const RUE = { x0: 56, x1: 86, h: 72, crans: 6 } as const;
+const portes = new Map<string, Frame>();
+export function porteRue(ouverte: number, salue: number, lueur = 0): Frame {
+  const o = R(Math.max(0, Math.min(1, ouverte)) * RUE.crans), s = R(Math.max(0, Math.min(1, salue)) * RUE.crans), l = R(Math.max(0, Math.min(1, lueur)) * 5), id = `${o}|${s}|${l}`; let f = portes.get(id); if (f) return f;
+  const w = RUE.x1 - RUE.x0, h = RUE.h, k0 = s / RUE.crans, a = k0 * .25, cou = { x: 14.5 + 1.2 * k0, z: 45 - 1.4 * k0 }, ca = Math.cos(a), sa = Math.sin(a), chaud = l / 5;
+  // droit, du jour des deux côtés, entre les jambes et sous les bras : quelqu'un, debout, une cloche à la place de la tête. Il attend.
+  const cloche = (x: number, z: number) => { const X = x + .5 - cou.x, Z = z + .5 - cou.z, u = X * ca - Z * sa, v = X * sa + Z * ca, q = Math.hypot(u, v - 17.4); return q < 2.7 && q > 1.1 || v >= 0 && v < 15.4 && Math.abs(u) < (v < 1.4 ? 8.3 : v < 2.8 ? 7.2 : v < 8.6 ? 5.7 - (v - 2.6) * .05 : 5.4 * Math.sqrt(Math.max(0, 1 - ((v - 8.6) / 6.8) ** 2))); };
+  const corps = (x: number, z: number) => { const u = x + .5 - 14.5 - .6 * k0 * Math.min(1, z / 40), d = Math.abs(u); return z < 2 ? d > 1.4 && d < 6.4 : z < 9 ? d > .9 && d < 4.9 : z < 39 ? d < (z < 27 ? 7.4 - (z - 9) * .12 : 5.2 + (z - 27) * .14) || z > 19 && Math.abs(d - 7.5 + Math.max(0, z - 32) * .16) < 1.1 : z < 43 ? d < 7.4 - (z - 39) * 1.6 : z < 47 && d < 1.8; };
+  const quelquun = (x: number, z: number) => cloche(x, z) || corps(x, z), jour = w * o / RUE.crans;
+  f = image(w, h, (x, z) => {
+    if (o === 0) return null; if (x > jour) return x > jour + 2 ? null : { c: [40, 26, 40] }; // le battant se rabat contre le mur du dehors
+    if (quelquun(x, z)) {
+      // la lampe vient vers lui : le bronze et l'étoffe la prennent, du côté d'où elle arrive
+      let bord = true; for (let i = 1; i < 9 && bord; i++) if (quelquun(x + i, z)) bord = false; const haut = !quelquun(x, z + 1); if (chaud > 0 && bord) return { c: mel([10, 10, 24], [255, 190, 104], chaud), e: .7 * chaud };
+      if (haut) return { c: [70, 92, 140], e: .3 }; return { c: [8, 8, 20] };
+    }
+    const k = 1 - z / h, pave = z < 9 ? (z % 4 === 0 || (x + (z >> 2) * 5) % 11 === 0 ? -.2 : 0) : 0, brume = .62 + .34 * k + pave + (bruit(x, z) - .5) * .05; return { c: mel(mel([44, 70, 128], [176, 212, 240], brume), [255, 200, 130], .3 * chaud * Math.max(0, 1 - z / 40) * (x / w)), e: .62 };
+  }, 0); portes.set(id, f); return f;
+}
+
+// ───── les deux charges ─────
+/** Ce qui les fait reconnaître, pleines ou crevées : la même grosse toile, la même bande rouge. */
+const TOILE: RGB = [200, 182, 152], ROUGE: RGB = [178, 48, 44], CORDE: RGB = [226, 178, 112], charges = new Map<number, Frame>();
+/** Un sac de lest rond et plein, sa corde jusqu'à la poutre ; il est descendu de `d` px. Même place et même taille que les marques pâles du mur. */
+export function sac(d: number): Frame {
+  const n = Math.max(0, R(d / 4)); let f = charges.get(n); if (f) return f; const c = G.crochets, r = c.r, h = G.poutre.z0 - c.z + R(r) + n * 4, w = R(r) * 2 + 5, m = w >> 1;
+  f = image(w, h, (x, z) => {
+    const u = x - m, v = z - R(r), /* un sac, pas une balle : il pèse vers le bas et se fronce vers son noeud */ q = Math.hypot(u / (v > 0 ? 1 - .16 * (v / r) ** 2 : 1), v); if (q < r) {
+      const jour = .5 + (-u * .35 + v * .8) / r * .42, pli = v > r * .2 && Math.abs(Math.sin(Math.atan2(u, r + 3 - v) * 9)) > .8 ? -.2 * (v / r) - .06 : 0, couture = Math.abs(u - 5 + v * v * .012) < .6 && (z & 1) ? -.22 : 0, k = Math.abs(v + 1 + u * u * .012); if (k < 2.6 && q < r - 1) return { c: mel([112, 28, 36], ROUGE, Math.max(0, Math.min(1, jour + .3))) };
+      return { c: q > r - 1 ? [96, 66, 58] : mel([112, 90, 82], [232, 220, 194], Math.max(0, Math.min(1, jour + pli + couture + (bruit(x, z) - .5) * .12))), nx: u / r * .6, nz: v / r * .6 };
+    }
+    if (v > 0 && v < r + 2 && Math.abs(u) < 2.4) return { c: v > r - .5 ? [120, 72, 52] : TOILE }; if (v >= r + 2 && v < r + 6 && Math.abs(u) < 1.6 + (v - r - 2) * .7) return { c: u < 0 ? [238, 214, 176] : [158, 126, 98] };
+    return v >= r + 6 ? Math.abs(u) <= .5 ? { c: z % 4 < 2 ? CORDE : [150, 100, 70] } : null : null;
+  }); charges.set(n, f); return f;
+}
+export const leSac = (cote: -1 | 1): DrawSprite => ({ frame: sac(0), x: G.crochets.x + cote * G.crochets.ecart, y: G.nord + 3, z: G.crochets.z - R(G.crochets.r), alpha: 0 });
+/** Les mêmes, aujourd'hui, sous leurs crochets : la toile affaissée, fendue, le sable répandu, un bout de corde. */
+export function sacCreve(cote: -1 | 1): DrawSprite {
+  const w = 45, h = 17, f = image(w, h, (X, z) => {
+    const x = cote < 0 ? X : w - 1 - X, u = x - 20, sable = 5 * (1 - ((u - 8) / 9.5) ** 2) - (bruit(x, 3) - .5) * 1.2, dos = 14.4 * Math.sqrt(Math.max(0, 1 - ((u + 3) / 13) ** 2)) - 4.4 * Math.exp(-(((u + .5) / 3.6) ** 2)) - .8 * Math.sin(u * .9);
+    if (z < sable) return { c: mel([176, 122, 66], [255, 214, 128], Math.min(1, z / 5 + bruit(x, z) * .4)), nz: .5 };
+    const t = Math.hypot((u - 4) / 5, (z - 6.4) / 3.8) + (bruit(x, z) - .5) * .16; if (t < 1 && z < dos) return { c: [26, 18, 30] };
+    if (z < dos) { if (t < 1.32) return { c: [246, 226, 188] }; if (Math.abs(u + 8.6 - (z - 4) * .3) < 2.1) return { c: mel([112, 28, 36], ROUGE, .4 + z / 14) }; return { c: z > dos - 1.2 ? [240, 218, 178] : mel([112, 90, 82], TOILE, Math.max(0, Math.min(1, .35 + z / 13 + .28 * Math.sin(u * 1.1 + z * .6)))), nz: z / 14 }; }
+    // le col noué, et sa corde rompue qui retombe
+    if (Math.abs(z - 3.6 - (u + 20) * -.5) < 1.5 && u > -20 && u < -14) return { c: u < -17 ? [130, 80, 56] : TOILE }; return null;
+  });
+  return { frame: f, x: G.crochets.x + cote * (G.crochets.ecart + 6), y: G.nord + 17, z: 0 };
 }

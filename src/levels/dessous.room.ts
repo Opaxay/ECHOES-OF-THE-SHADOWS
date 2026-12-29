@@ -14,6 +14,8 @@ export const DESSOUS_GEO = {
   w: 880, h: 270, nord: N, sud: S, ouest: 30, est: 858,
   /** l'échelle descend du plancher de la scène, contre le mur */
   echelle: { x: 66, l: 18 },
+  /** le trou par où l'on descend, dans le plancher de la scène */
+  trappe: { x0: 45, x1: 87 },
   /** le grand tambour des machines, éteint depuis longtemps */
   tambour: { x0: 90, x1: 142, y1: N + 26, z: 40, r: 25 },
   /** le mur de planches où tombent les ombres du géant */
@@ -35,6 +37,8 @@ export const DESSOUS_GEO = {
   soupirail: { x0: 794, x1: 832, z0: 92, z1: 120 },
 } as const;
 const G = DESSOUS_GEO;
+/** Les fentes entre les lames de la scène, vues d'en dessous : le peintre les creuse, la lumière de là-haut y passe (dessous.dessus.ts). */
+export const FENTES: readonly number[] = (() => { const l: number[] = []; for (let x = 7, i = 0; x < G.w; x += 9 + (i * 7 + (i >> 1)) % 5, i++) l.push(x); return l; })();
 
 /** Le soleil arrêté vient du nord, bas. Sa tache sous le soupirail est peinte : tant que `sunColor` vaut 0, notre ombre reste entière au mur ; il ne s'allume qu'avec la porte. */
 export const JOUR: Vec3 = { x: .3, y: -.5, z: .8 };
@@ -47,8 +51,8 @@ export const AMBIANCE: Ambience = {
 export const RUELLE: RGB = [1.25, .8, .4];
 export const LUMIERES: readonly Light[] = [
   { id: 'soupirail', pos: { x: (G.soupirail.x0 + G.soupirail.x1) / 2 - 12, y: N + 34, z: 60 }, radius: 170, color: [1, .64, .38], intensity: .42, flicker: .03, castsShadow: false },
-  // la nuit des caves : assez pour lire les bois, pas assez pour jouer
-  { id: 'cave', pos: { x: 250, y: N + 300, z: 190 }, radius: 620, color: [.42, .5, 1], intensity: .4, flicker: 0, castsShadow: false },
+  // la nuit des caves : assez pour lire les bois, pas assez pour jouer. Sa source reste hors de l'image : plus haut, son halo faisait une bille bleue au bas du plancher
+  { id: 'cave', pos: { x: 250, y: N + 300, z: 150 }, radius: 620, color: [.42, .5, 1], intensity: .4, flicker: 0, castsShadow: false },
   // ce que la trappe laisse tomber de là-haut
   { id: 'trappe', pos: { x: G.echelle.x + 6, y: N + 26, z: 120 }, radius: 130, color: [.7, .66, .9], intensity: .3, flicker: 0, castsShadow: false },
 ];

@@ -171,7 +171,7 @@ export const DORTOIR: RoomDef = {
     { id: 'voisin', y: P.cloison.y, x0: 397, x1: P.est, z0: 6, z1: 104 },
     { id: 'fond', y: P.nord, x0: 40, x1: 172, z0: 24, z1: 150 },
   ],
-  occluders: OCCULTEURS, devant: [...ARCS, { y: 1090, x0: 357, x1: 382, z0: 4, z1: 97 /* le rideau du petit lit */ }], solids: solides(), voids: [],
+  occluders: OCCULTEURS, devant: [...ARCS, { y: 1090, x0: 360, x1: 382, z0: 52, z1: 97 /* le rideau du petit lit, noué au-dessus de sa tête */ }], solids: solides(), voids: [],
   ambience: AMBIANCE_NEF, lights: LUMIERES,
   spawn: {
     // la rampe

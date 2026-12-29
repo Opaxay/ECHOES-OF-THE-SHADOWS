@@ -233,6 +233,8 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
     titleTrial: n => { accueil.dos = fini === '2'; accueil.chapitres = n; return accueil.repetition(); },
     updateTitle(dt) {
       if (!scene) return null; const s = scene, p = input.pointer; stale = true; padWake(); s.reduceFlash = options.reduceFlash;
+      // la pause d'où l'on vient finit de s'effacer pendant l'arrivée ; sinon elle restait peinte par-dessus tant que rien n'était allumé
+      if (!menus.open && menus.visible && !struck) menus.update(dt);
       if (waiting) { attente += dt; if (begun) { waiting = false; input.clear(); } return null; }
       const any = p.moved || p.click || input.device === 'pad' && Math.hypot(input.move.x, input.move.y) > .3 || (['confirm', 'cancel', 'up', 'down', 'pause', 'left', 'right'] as const).some(a => input.pressed(a));
       s.update(dt, p.moved && !menus.open && !leaving ? p : null, any);

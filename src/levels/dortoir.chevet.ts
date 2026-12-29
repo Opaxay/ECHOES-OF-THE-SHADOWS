@@ -84,8 +84,10 @@ export class Chambre {
     yield .34; this.son('item_take', OREILLER, .7); this.o.cloche().enlever(); p.hasHelmet = true; yield .4; p.anim = null; if (garde) w.flags.dortoir_lit = 2; this.o.tient(false);
   }
 
+  /** Il serre ce qu'il tient : c'est sous sa main qu'elle tinte. */
+  serrer() { const v = this.oiseau; if (v.anim === 'chevet_veille') { v.anim = 'chevet_serre'; v.animTime = 0; } }
   /** Notre clochette, d'ici : le voisin remue ; celui qui veille serre ce qu'il tient. */
-  entendre() { if (this.oiseau.anim === 'chevet_veille') { this.oiseau.anim = 'chevet_serre'; this.oiseau.animTime = 0; } if (this.voisin.state === 'dort' && this.voisin.anim === 'dort_debout') this.voisins.remuer(this.voisin); }
+  entendre() { this.serrer(); if (this.voisin.state === 'dort' && this.voisin.anim === 'dort_debout') this.voisins.remuer(this.voisin); }
 
   // ───── ce qu'il fait ─────
   /** À la fin de la capture : il finit de nous border, se relève, et passe de l'autre côté du mur. Ses pas s'arrêtent là, tout près. */

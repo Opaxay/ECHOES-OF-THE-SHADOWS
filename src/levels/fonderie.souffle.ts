@@ -1,6 +1,6 @@
 /**
- * LE SOUFFLET, ET LA PETITE ROBE À SES PIEDS. Il se remplit, il se vide tout seul sous son propre poids ; à chaque souffle le four éclaire plus loin, et la robe posée devant lui bouge comme si quelqu'un était dedans.
- * On ne la montre pas du doigt : dans cette salle où tout est de bronze, c'est la seule étoffe que l'air remue.
+ * LE SOUFFLET, ET CE QUI REMUE LA PETITE ROBE. Il se remplit, il se vide tout seul sous son propre poids ; à chaque souffle le four éclaire plus loin, et la robe, si on la pose devant lui, bouge comme si quelqu'un était dedans.
+ * Sur la marche, c'est une main qui la fait bouger (`froler`) : elle prend l'étoffe, la lâche, et l'étoffe revient toute seule. Il n'y a personne dedans, et ça se voit.
  */
 import type { DrawSprite, Frame, Pixels, PlacedObject, Vec2 } from '../core/types';
 import { MODELS } from '../art/models/index';
@@ -22,16 +22,19 @@ export function pencher(f: Frame, bas: number, mi: number): Frame {
 export class Souffle {
   /** images de la bande, une fois chargées */ images: Frame[] | null = null; private s: DrawSprite | null = null; private t = K.plein + K.vide; private bas = { x: 0, v: 0 }; private mi = { x: 0, v: 0 }; private vues = new Map<string, Frame>();
   /** ce que le four gagne en ce moment : 1 au repos */ eclat = 1;
-  constructor(private w: World, /** où la robe attend */ private place: Vec2) {}
+  /** s : la main vient de la toucher, l'étoffe n'est pas encore calmée */ private frolee = 0;
+  constructor(private w: World, /** au pied du soufflet, dans son souffle */ private place: Vec2) {}
+  /** Une main la prend (`k` > 0) ou la rend. */
+  froler(k: number) { this.frolee = 3.2; this.bas.v += 30 * k; this.mi.v += 18 * k; }
   /** 0 vidé, 1 plein */ get plein() { const t = this.t; return t < K.plein ? doux(t / K.plein) : t < K.plein + K.vide ? 1 - doux((t - K.plein) / K.vide) : 0; }
   /** 0..1 : la force de l'air qui sort */ get air() { const t = this.t - K.plein; return t > 0 && t < K.vide ? Math.sin(t / K.vide * Math.PI) : 0; }
   charger(images: Frame[]) { this.images = images; this.w.extraSprites.push(this.s = { frame: images[0]!, ...S.soufflet.at }); }
   update(dt: number, robe: PlacedObject | null) {
     const avant = this.t; this.t = (this.t + dt) % CYCLE; if (this.s && this.images) this.s.frame = this.images[Math.round(this.plein * (this.images.length - 1))]!;
     const air = this.air; this.eclat = 1 + K.feu * air; if (avant < K.plein + .3 && this.t >= K.plein + .3) this.w.burst('ember', { x: G.four.gueule.x, y: G.four.y1 + 4, z: 24 }, 1);
-    const pres = !!robe && Math.hypot(robe.pos.x - this.place.x, robe.pos.y - this.place.y) < K.portee && robe.pos.z < 8, o = 2 * Math.PI * K.hz;
+    this.frolee = Math.max(0, this.frolee - dt); const pres = !!robe && Math.hypot(robe.pos.x - this.place.x, robe.pos.y - this.place.y) < K.portee && robe.pos.z < 8, o = 2 * Math.PI * K.hz;
     for (const [q, k, f] of [[this.bas, K.air, 1], [this.mi, K.air * .7, 1.5]] as const) { q.v += ((pres ? air * k : 0) - q.x) * (o * f) ** 2 * dt - 2 * K.frein * o * f * q.v * dt; q.x += q.v * dt; }
-    if (!robe) return; const b = Math.round(this.bas.x), m = Math.round(this.mi.x); robe.image = pres && (b || m) ? this.image(robe, b, m) : undefined;
+    if (!robe) return; const b = Math.round(this.bas.x), m = Math.round(this.mi.x); robe.image = (pres || this.frolee) && (b || m) ? this.image(robe, b, m) : undefined;
   }
   private image(o: PlacedObject, b: number, m: number): Frame { const c = `${o.yaw},${o.flip},${b},${m}`; let f = this.vues.get(c); if (!f) this.vues.set(c, f = pencher(voxelFrame(MODELS[o.model], o.yaw, o.flip), b, m)); return f; }
 }

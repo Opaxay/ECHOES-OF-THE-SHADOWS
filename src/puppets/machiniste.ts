@@ -13,10 +13,10 @@ import type { Instant, Personnage } from './personnage';
 import { CONTACT } from './contacts';
 
 const gabarit: Gabarit = { cuisse: 10.8, tibia: 10.6, reins: 6.8, buste: 10.4, cou: 1.8, crane: 4.4, bras: 9.6, avant: 9.4, carrure: 1.6 }, T = CONTACT.treuil, AXE = p(T.x, T.z);
-/** doigt : l'index tendu · fc : la tête de face · tr : la manivelle, en degrés (rot 1 : elle tourne, en trs et trc) ; man, man2 : ce que chaque main y tient · fr : le frein, 0 lâché, 1 tiré ; mfr : les mains dessus · bal : -1..1, la main basse d'une balance, +1 devant · lp : la lampe sur pied, 0 dans le plancher, 1 sortie ; mat : son mât, 1 déplié, 0 replié ; mma : ses mains dessus · vu : 0, il ne suit plus des yeux ce qu'on lui montre · cq : la casquette dans la main */
+/** doigt : l'index tendu · fc : la tête de face · tr : la manivelle, en degrés (rot 1 : elle tourne, en trs et trc) ; man, man2 : ce que chaque main y tient · fr : le frein, 0 lâché, 1 tiré ; mfr : les mains dessus · bal : -1..1, la main basse d'une balance, +1 devant · lp : la lampe sur pied, 0 dans le plancher, 1 sortie ; mat : son mât, 1 déplié, 0 replié ; mma : ses mains dessus · vu : 0, il ne suit plus des yeux ce qu'on lui montre · cq : la casquette dans la main, inclinée de cqa */
 const base: PuppetPose = {
   ...REPOS, by: 21.6, bx: -1, bust: 2, dos: 6, cou: 8, tete: 4, f1x: 4, f2x: -4, g1: 0.5, g2: 0.5, m1x: 2, m1y: -17.4, m2x: 1, m2y: -17.4, o1: 0.2, o2: 0.2, rf: 0.24, ra: 1.2,
-  doigt: 0, vise: 0, fc: 0, rot: 0, tr: 120, trs: 0, trc: 1, man: 0, man2: 0, fr: 0, mfr: 0, bal: 0, cq: 0, lp: 0, mat: 1, mma: 0, vu: 1, cap: 1,
+  doigt: 0, vise: 0, fc: 0, rot: 0, tr: 120, trs: 0, trc: 1, man: 0, man2: 0, fr: 0, mfr: 0, bal: 0, cq: 0, cqa: 78, lp: 0, mat: 1, mma: 0, vu: 1, cap: 1,
 };
 const { cles } = atelier(base);
 
@@ -85,6 +85,17 @@ const anims: Record<string, Anim> = {
   marche: { duree: 1.02, boucle: true, vitesse: vitesse(6.6, 0.6, 1.02), fondu: 0.4, evts: [{ t: 0.02, nom: 'pas' }, { t: 0.53, nom: 'pas' }], jeu: (t, q) => { const f = t / 1.02, s = Math.sin(f * TAU); Object.assign(q, { by: 21.6, bust: 6, tete: 3, m1x: 2 - 6 * s, m2x: 2 + 6 * s, m1y: -16.6, m2y: -16.6 }); pas(f, q, 6.6, 2.2, { bob: 1.3 }); } },
 };
 
+// Devant plus petit que lui, il se découvre. La casquette descend contre la poitrine, l'autre main vient dessus, et le dos s'arrondit. Il reste comme ça. (ôtée : 0,9 s ; elle y est : 1,7 s)
+anims.casquette_basse = cles(8, false, [
+  [0, { cq: 0, cqa: 10 }], [0.25, { by: 22, tete: -4, m1x: 5, m1y: -8 }], [0.62, { m1x: 6.6, m1y: 9, k1: 0.9, o1: 0.4, tete: 4 }], [0.78, { o1: 0, cq: 0, m1x: 6, cqa: 10 }], [0.96, { cq: 1, m1x: 9.6, m1y: 14, k1: 0.6, tete: -4, cqa: 12 }], [1.2, { cqa: 30, m1x: 13, m1y: 7 }], [1.74, { m1x: 11, m1y: -9.4, k1: 0.9, cqa: 112 }], [1.6, { m2x: 4, m2y: -14 }], [2.1, { m2x: 11, m2y: -10.4, k2: 0.9, o2: 0 }], [1.9, { bust: 1, tete: 12, cou: 12 }], [2.5, { bust: 3, dos: 9, tete: 24, ep: -0.6, by: 21.4 }],
+  [2.8, { m1x: 11, m1y: -9.4, m2x: 11, m2y: -10.4, cqa: 112 }], [4.4, { ep: 0.8, tete: 22 }], [5.2, { cqa: 118 }], [5.4, { ep: -0.6, tete: 12 }], [5.7, { cqa: 106 }], [6.4, { tete: 14 }], [8, { cq: 1, cqa: 112, m1x: 11, m1y: -9.4, k1: 0.9, o1: 0, m2x: 11, m2y: -10.4, k2: 0.9, o2: 0, bust: 3, dos: 9, tete: 24, cou: 12, ep: -0.6, by: 21.4 }],
+], { reprise: 2.8, fondu: 0.5, evts: [{ t: 0.86, nom: 'chapeau' }] });
+// Un salut d'homme de métier : la casquette, deux doigts plus haut que la tête, un hochement, et on la revisse. (en l'air : 1 à 1,9 s)
+anims.casquette_leve = cles(3.4, false, [
+  [0, { cq: 0, cqa: 0 }], [0.22, { by: 21, m1x: 5, m1y: -8 }], [0.6, { m1x: 7, m1y: 9, k1: 0.9, o1: 0.4 }], [0.72, { o1: 0, cq: 0, m1x: 6.4 }], [0.86, { cq: 1, cqa: 4 }], [1.05, { m1x: 11.4, m1y: 13, k1: 0.6, by: 22, bust: -3, tete: -4, cqa: -14 }], [1.35, { tete: 16, bust: 3, cou: 11, cqa: 16 }], [1.65, { tete: 14, cqa: 10 }], [1.9, { tete: -2, bust: 0, cou: 8, m1x: 11, m1y: 13 }],
+  [2.2, { cq: 1, m1x: 7, m1y: 11.4, k1: 0.9, cqa: 4 }], [2.34, { cq: 0 }], [2.44, { m1y: 8.6, tete: 7 }, 'choc'], [2.55, { m1x: 7.6 }], [2.66, { m1x: 6, tete: 4 }], [3, { m1x: 5, m1y: -9 }], [3.4, { m1x: 2, m1y: -17.4 }],
+], { fondu: 0.4, evts: [{ t: 0.8, nom: 'chapeau' }, { t: 2.36, nom: 'chapeau' }] });
+
 // ───────────────────────── COUPE ─────────────────────────
 /** la manivelle est gardée en sinus et cosinus quand elle tourne : un angle qui repasse par zéro ferait un tour à l'envers dans les raccords. `s` : le bord d'où il se montre, car le treuil, lui, ne se retourne pas */
 const poignee = (q: PuppetPose, s = 1) => { const r = borne(q.rot!), d = dir(q.tr!), x = mel(d.u, q.trs!, r), y = mel(d.v, q.trc!, r), l = Math.hypot(x, y) || 1, o = va(AXE, p(x / l, y / l), T.r); return p(o.u * s, o.v); };
@@ -131,7 +142,7 @@ function tete(pl: Plume, c: Corps, i: Instant) {
   if (face) { pl.doux([h(-4.4, 1), h(-3.8, 3.8), h(0, 4.8), h(3.8, 3.8), h(4.4, 1), h(3.8, -2.4), h(1.6, -4.2), h(-1.6, -4.2), h(-3.8, -2.4)]); pl.membre(h(-1.6, -1.8), 1, h(-3.6, -3), 0.6); pl.membre(h(1.6, -1.8), 1, h(3.6, -3), 0.6); }
   else { pl.plein([h(-1, 4.6), h(2.6, 3.8), h(3.8, 1.8), h(5.8, 0.8), h(6, -0.8), h(4.2, -1.2), h(5.4, -3.6), h(3.2, -3.4), h(2.6, -4.6), h(-0.6, -4.4), h(-3.6, -2.4), h(-4.4, 0.6), h(-3.6, 3.4)]); }
   // la casquette, et son ombre à elle
-  const m = va(c.po1, p(0.6, 1.2)), g = (x: number, y: number) => entre(h(x, y), dans(m, 78, x * 0.9, y - 4), cq);
+  const m = va(c.po1, p(0.6, 1.2)), g = (x: number, y: number) => entre(h(x, y), dans(m, q.cqa!, x * 0.9, y - 4), cq);
   if (face) pl.plein([g(-5.4, 2.6), g(-5, 5.4), g(-2, 6.8), g(2, 6.8), g(5, 5.4), g(5.4, 2.6), g(3.4, 1.6), g(-3.4, 1.6)]); else pl.plein([g(-5.2, 2.4), g(-5.4, 5), g(-2.4, 6.6), g(2.4, 6.4), g(4.8, 4.6), g(8.4, 3), g(8, 2), g(3.6, 2.4)]);
 }
 

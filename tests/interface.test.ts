@@ -31,6 +31,10 @@ describe('le petit livre', () => {
     va(.1); pages = ['a']; va(1.6); expect(peint(442, 470)).toBeGreaterThan(200); va(3); expect(peint(400, 480)).toBe(0); va(20); expect(peint(400, 480)).toBe(0);
     pris = false; va(2); expect(peint(442, 470)).toBeGreaterThan(200); expect(peint(400, 438)).toBeGreaterThan(40); va(9); expect(peint(400, 438)).toBe(0); expect(peint(442, 470)).toBeGreaterThan(20);
   });
+  it('le livre attend sans fin, sa touche non : elle s\'efface après un moment, et revient au dessin suivant', () => {
+    const l = new Livre(brancher(), loadOptions(), () => true, () => false), b = new Buf(); let pages = ['a']; const va = (s: number) => { for (let i = 0; i < s * 60; i++) { l.watch(pages, false, false); l.update(1 / 60); b.clear(); l.draw(b); } }, peint = (de: number, a: number) => { let n = 0; for (let y = 200; y < 270; y++) for (let x = de; x < a; x++) if (b.get(x, y)) n++; return n; };
+    va(6); expect(peint(400, 438)).toBeGreaterThan(40); va(20); expect(peint(400, 438)).toBe(0); expect(peint(442, 470)).toBeGreaterThan(20); pages = ['a', 'b']; va(5); expect(peint(400, 438)).toBeGreaterThan(40);
+  });
 });
 
 describe('les menus', () => {

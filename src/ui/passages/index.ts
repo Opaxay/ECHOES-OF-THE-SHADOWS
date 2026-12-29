@@ -32,10 +32,10 @@ export const FICHES: readonly Fiche[] = [
   { faire: c => new Deux(c.hero), lieu: 'toits', musiques: [['toits', 8.5, 5]] },
   // la couleur s'en va, le son avec elle : le même étouffoir que la petite cloche
   { faire: c => new Trois(c.hero, c.veilleur), lieu: 'dortoir', musiques: [['dortoir', 10.4, 5]], seule: true, suivre: (a, t) => { a.helm?.(t === null ? 0 : .8 * smooth(1.6, 4.6, t)); } },
-  // la salle s'entend d'abord à travers le papier de l'affiche, puis pleine ; elle se tait avec ses lumières, une par une. Quand il entre : cent personnes qui retiennent leur souffle
-  { faire: c => new Quatre(c.hero), lieu: 'coulisses', musiques: [['theatre', 4.8, 1.2], ['silence', 9.2, 2], ['coulisses', 14.4, 6]], suivre: (a, t) => {
+  // la salle s'entend d'abord à travers le papier de l'affiche, puis pleine : elle se tait dès que le conte commence, on n'entend plus qu'elle respirer, et ses rires. Quand il entre : cent personnes qui retiennent leur souffle
+  { faire: c => new Quatre(c.hero), lieu: 'coulisses', musiques: [['silence', 4, 2], ['coulisses', 15.05, 6]], suivre: (a, t) => {
     const q = t ?? 99, dit = (cle: string, id: 'applause' | 'applause_below' | 'audience', g: number) => { a.loop(cle, id, t !== null && g > .01 ? { gain: g } : null); };
-    dit('passage_papier', 'applause_below', 1.1 * smooth(1.8, 3.8, q) * (1 - smooth(5, 5.8, q))); dit('passage_salle', 'applause', 1 * smooth(5, 6, q) * Quatre.feux(q)); dit('passage_souffle', 'audience', .3 * smooth(12.2, 13.4, q) * (1 - .5 * smooth(15, 19, q)));
+    dit('passage_papier', 'applause_below', 1.1 * smooth(1.4, 3.2, q) * (1 - smooth(4, 4.7, q))); dit('passage_salle', 'applause', .8 * smooth(4.1, 4.7, q) * (1 - smooth(5, 6.1, q))); dit('passage_souffle', 'audience', .4 * smooth(5, 6.2, q) * (1 - .8 * smooth(9.6, 10.4, q)) + .3 * smooth(13.7, 14.7, q) * (1 - .5 * smooth(15.7, 19.7, q)));
   } },
   { faire: c => new Cinq(c.hero), lieu: 'grenier', musiques: [['grenier', 9, 5]] },
   // l'air du dehors vient à nous avec le jour, et la musique quand il a passé la porte

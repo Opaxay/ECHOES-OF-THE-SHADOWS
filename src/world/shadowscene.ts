@@ -2,7 +2,8 @@
  * IMAGES COMPOSÉES : deux lampes, un seul objet, deux ombres qui racontent quelque chose ensemble. Fonctions pures.
  * On lit UN MASQUE PAR LAMPE : là où les ombres se chevauchent, l'image commune n'a plus de contour, mais l'oeil, lui, sépare encore les deux gris.
  */
-import type { Rect, ShadowMask } from '../core/types';
+import { CHASSIS, PETIT } from '../art/models/theatre';
+import type { Light, PlacedObject, Rect, ShadowMask } from '../core/types';
 import type { ShapeId } from '../levels/api';
 import { rateShape, type Match } from './shadowmatch';
 import { SHAPES } from './templates';
@@ -10,8 +11,6 @@ import { SHAPES } from './templates';
 type Range = readonly [min: number, max: number];
 /** `b` par rapport à `a`, tout en fraction de la hauteur de `a`. `side` est une distance sans signe ; `foot`, le pied de b au-dessus de celui de a. */
 interface PairDef { kind: 'pair'; a: ShapeId; b: ShapeId; size: Range; side: Range; foot: Range }
-/** un jour rectangulaire fermé par l'ombre, et une vraie flamme dedans ; côtés en px */
-interface WindowDef { kind: 'window'; w: Range; h: Range; /** part du rectangle réellement claire */ full: number; /** px entre la flamme et le bord */ margin: number }
 
 export const SCENES = {
   /** le même pantin deux fois : le petit perché sur les épaules du grand */
@@ -20,8 +19,7 @@ export const SCENES = {
   grand_et_petit: { kind: 'pair', a: 'marionnette', b: 'marionnette', size: [.3, .84], side: [.44, 4], foot: [-.1, .95] },
   /** deux ronds égaux côte à côte, tirés d'un seul cerceau */
   deux_pareils: { kind: 'pair', a: 'disque', b: 'disque', size: [.86, 1.14], side: [1.05, 9], foot: [-.25, .25] },
-  fenetre_allumee: { kind: 'window', w: [24, 90], h: [18, 80], full: .84, margin: 4 },
-} as const satisfies Record<string, PairDef | WindowDef>;
+} as const satisfies Record<string, PairDef>;
 export type SceneId = keyof typeof SCENES;
 
 export interface SceneView {
@@ -30,7 +28,7 @@ export interface SceneView {
   /** une entrée par lampe allumée ; `flame` : où l'on voit la flamme sur l'écran, voir `onScreen` */
   lamps: { id: string; mask: ShadowMask; flame: { x: number; z: number } }[];
 }
-/** x et z au monde. `a` : le grand (ou l'ouverture), `b` : le petit (ou la flamme). `score` atteint 1 au centre des tolérances, 0 à leur bord. */
+/** x et z au monde. `a` : le grand, `b` : le petit. `score` atteint 1 au centre des tolérances, 0 à leur bord. */
 export interface SceneMatch { score: number; a: { x: number; z: number; w: number; h: number; lamp: string }; b: { x: number; z: number; w: number; h: number; lamp: string } }
 
 /** Le point de l'écran devant lequel on voit une flamme : à l'image, y - z est la ligne (plan de l'écran : `y`). */
@@ -41,7 +39,7 @@ const inside = (v: number, [a, b]: Range, soft: number) => Math.max(0, Math.min(
 
 /** L'image composée, ou null si l'on ne la verrait pas. `strict` multiplie le seuil des silhouettes, comme dans findShape. */
 export function matchScene(id: SceneId, view: SceneView, strict = 1): SceneMatch | null {
-  const def: PairDef | WindowDef = SCENES[id]; return def.kind === 'pair' ? pair(def, view, strict) : window(def, view);
+  return pair(SCENES[id], view, strict);
 }
 
 function pair(def: PairDef, { rect, cell, lamps }: SceneView, strict: number): SceneMatch | null {
@@ -56,30 +54,43 @@ function pair(def: PairDef, { rect, cell, lamps }: SceneView, strict: number): S
   return best;
 }
 
-function window(def: WindowDef, { rect, cell, lamps }: SceneView): SceneMatch | null {
-  let best: SceneMatch | null = null;
-  for (const frame of lamps) {
-    const { w, h } = frame.mask, dark = closed(frame.mask);
-    for (const lit of lamps) {
-      if (lit === frame) continue; const c = Math.floor((lit.flame.x - rect.x) / cell), r = Math.floor((lit.flame.z - rect.y) / cell); if (c < 0 || r < 0 || c >= w || r >= h || dark[r * w + c]) continue;
-      // la clarté autour de la flamme : fermée de tous côtés, ou ce n'est pas une fenêtre
-      const seen = new Uint8Array(w * h), stack = [r * w + c]; seen[stack[0]!] = 1; let n = 0, c0 = w, c1 = 0, r0 = h, r1 = 0, open = false;
-      while (stack.length) {
-        const q = stack.pop()!, x = q % w, y = (q / w) | 0; n++; c0 = Math.min(c0, x); c1 = Math.max(c1, x); r0 = Math.min(r0, y); r1 = Math.max(r1, y); if (!x || !y || x === w - 1 || y === h - 1) { open = true; break; }
-        for (const t of [q - 1, q + 1, q - w, q + w]) if (!dark[t] && !seen[t]) { seen[t] = 1; stack.push(t); }
-      }
-      if (open) continue; const W = (c1 - c0 + 1) * cell, H = (r1 - r0 + 1) * cell, full = n * cell * cell / (W * H), x0 = rect.x + c0 * cell, z0 = rect.y + r0 * cell, { x, z } = lit.flame;
-      if (W < def.w[0] || W > def.w[1] || H < def.h[0] || H > def.h[1] || full < def.full) continue;
-      const near = Math.min(x - x0, x0 + W - x, z - z0, z0 + H - z) - def.margin; if (near < 0) continue;
-      const score = Math.min(1, .5 + near / 12) * Math.min(1, .5 + (full - def.full) * 5); if (!best || score > best.score) best = { score, a: { x: x0 + W / 2, z: z0, w: W, h: H, lamp: frame.id }, b: { x, z, w: 0, h: 0, lamp: lit.id } };
-    }
-  }
-  return best;
+// ───────────────────────── SUR SES ÉPAULES ─────────────────────────
+/** Le petit au bout de sa tige, l'homme un genou à terre. Large exprès : on joue avec deux ombres, on ne passe pas un examen. px sur la toile. */
+export const EPAULES = { /** hauteur des épaules de l'homme agenouillé */ z: 44, /** écart admis, de part et d'autre */ large: 13, bas: 13, haut: 14, /** le petit, chapeau compris */ min: 34, max: 68, /** note à partir de laquelle on le reconnaît, tout près d'une autre ombre */ net: .6, /** au-delà, l'homme ne le sent plus venir */ sent: 70 };
+/** Où tombe l'ombre du petit : son pied, sa taille. Un calcul, pas une lecture : elle ne tremble pas, et vaut à chaque image. null : aucune, ou de travers. */
+export function ombreDuPetit(o: PlacedObject, lampe: Pick<Light, 'pos'>, mur: number): { x: number; z: number; h: number } | null {
+  const a = lampe.pos.y - o.pos.y, d = o.yaw % 8; if (!o.castsShadow || o.flip !== 0 || a < 8 || o.pos.y <= mur || (d > 2 && d < 6)) return null;
+  const k = (lampe.pos.y - mur) / a, l = lampe.pos; return { x: l.x + (o.pos.x - l.x) * k, z: l.z + (o.pos.z + PETIT.pied - l.z) * k, h: PETIT.haut * k };
 }
-/** L'ombre, ses fentes de deux cellules bouchées : un jour entre deux objets mal joints n'ouvre pas la fenêtre. Hors de portée de la lampe compte comme clair. */
-function closed({ w, h, bits }: ShadowMask): Uint8Array {
-  const grow = (src: Uint8Array, v: 0 | 1) => { const out = src.slice(); for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) { const n = r * w + c; if (src[n] !== v && ((c > 0 && src[n - 1] === v) || (c < w - 1 && src[n + 1] === v) || (r > 0 && src[n - w] === v) || (r < h - 1 && src[n + w] === v))) out[n] = v; } return out; };
-  return grow(grow(bits, 1), 0);
+/** `dx`, `dz` : ce qui sépare ses pieds des épaules (> 0 : trop à droite, trop haut). `pres` 0..1 : ce que l'homme sent venir, pour pencher la tête. `juste` : il y est, et ça se voit. */
+export interface Perche { x: number; z: number; h: number; dx: number; dz: number; pres: number; juste: boolean }
+/** `mask` : l'ombre de cette lampe-là, à relire dix fois par seconde (null entre deux : on suit sans juger). `x`, `z` : le milieu de ses épaules, au monde. */
+export function surSesEpaules(o: PlacedObject, lampe: Pick<Light, 'pos'>, mur: number, homme: { x: number; z?: number }, vue: { mask: ShadowMask; rect: Rect; cell: number } | null): Perche | null {
+  const p = ombreDuPetit(o, lampe, mur); if (!p) return null; const E = EPAULES, dx = p.x - homme.x, dz = p.z - (homme.z ?? E.z), pres = Math.max(0, 1 - Math.max(0, Math.hypot(dx, dz) - E.large) / E.sent);
+  const la = Math.abs(dx) <= E.large && dz >= -E.bas && dz <= E.haut && p.h >= E.min && p.h <= E.max, m = la && vue ? rateShape(vue.mask, 'marionnette', vue.cell) : null;
+  // reconnu, et reconnu LÀ : pas une autre ombre plus loin
+  return { ...p, dx, dz, pres, juste: !!m && m.score >= E.net && Math.abs(vue!.rect.x + m.x - p.x) < 9 && Math.abs(vue!.rect.y + m.z - p.z) < 14 };
+}
+
+// ───────────────────────── LA FENÊTRE DE DÉCOR ─────────────────────────
+/** px sur la toile. Large : on règle une ombre avec ses pieds, parfois avec un stick. `petit`, `grand` : la taille, en fraction de celle qu'il faut. `flamme` : à tant de px des carreaux, elle est dedans. `sent` : d'où l'on commence à la sentir venir. */
+export const FENETRE = { cote: 16, haut: 17, petit: .78, grand: 1.36, flamme: 14, sent: 64 } as const;
+export interface Ouverture { /** milieu, bas, largeur, hauteur du jour */ x: number; z: number; w: number; h: number; /** debout et de face */ droit: boolean }
+/** Où tombe le jour du châssis. Un calcul, pas une lecture : il ne tremble pas. null : aucune ombre. */
+export function ombreDuChassis(o: PlacedObject, lampe: Pick<Light, 'pos'>, mur: number): Ouverture | null {
+  const a = lampe.pos.y - o.pos.y, d = o.yaw % 8; if (!o.castsShadow || a < 6 || o.pos.y <= mur + 2) return null;
+  const k = (lampe.pos.y - mur) / a, l = lampe.pos; return { x: l.x + (o.pos.x - l.x) * k, z: l.z + (o.pos.z + CHASSIS.z - l.z) * k, w: CHASSIS.demi * 2 * k * Math.abs(Math.cos(o.yaw * Math.PI / 8)), h: CHASSIS.haut * k, droit: o.flip === 0 && (d < 2 || d > 6) };
+}
+/** Ce qui cloche, une seule chose à la fois, la plus grosse. `cote` : à côté, ou trop bas. null : elle est juste. */
+export type Faute = 'travers' | 'petite' | 'grande' | 'cote';
+/** `pres` 0..1 : de combien on en est près ; 1, elle y est. */
+export function jugerFenetre(p: Ouverture, m: { x: number; z: number; h: number }): { faute: Faute | null; pres: number } {
+  const F = FENETRE, r = p.h / m.h, taille = Math.log(r) / Math.log(r < 1 ? F.petit : F.grand), place = Math.max(Math.abs(p.x - m.x) / F.cote, Math.abs(p.z + p.h / 2 - m.z - m.h / 2) / F.haut), pire = Math.max(taille, place);
+  return { faute: !p.droit ? 'travers' : pire <= 1 ? null : taille > place ? (r < 1 ? 'petite' : 'grande') : 'cote', pres: Math.max(0, Math.min(1, 1 - (pire - 1) / 3)) * (p.droit ? 1 : .4) };
+}
+/** Une flamme vue contre les carreaux. `d` : px qui l'en séparent ; `bas` : il ne lui manque que de la hauteur. */
+export function flammeDans(flamme: { x: number; y: number; z: number }, mur: number, m: { x: number; z: number; w: number; h: number }): { x: number; z: number; d: number; dedans: boolean; bas: boolean } {
+  const { x, z } = onScreen(flamme, mur), dx = Math.max(0, Math.abs(x - m.x) - m.w / 2), dz = Math.max(0, m.z - z, z - m.z - m.h), d = Math.hypot(dx, dz); return { x, z, d, dedans: d <= FENETRE.flamme, bas: d > FENETRE.flamme && z < m.z && dx <= FENETRE.flamme && z > m.z - 46 };
 }
 
 // ───────────────────────── UNE OMBRE QUI AVANCE ─────────────────────────

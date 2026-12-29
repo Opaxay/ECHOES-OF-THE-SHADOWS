@@ -81,3 +81,45 @@ export const FLAMMES: Record<'grande' | 'petite', readonly Frame[]> = (() => {
     petite: [['...r...', '...o...', '..ooo..', '..oOo..', '.oOOOo.', '.oOWOo.', '.oOWOo.', '..omo..'], ['..r....', '..oo...', '..ooo..', '.ooOo..', '.oOOOo.', '.oOWOo.', '.oOWOo.', '..omo..'], ['....r..', '...oo..', '..ooo..', '..oOoo.', '.oOOOo.', '.oOWOo.', '.oOWOo.', '..omo..']].map(faire),
   };
 })();
+/** Son chapeau qui roule comme une roue, sur son bord, la calotte vers nous : seize seizièmes de tour. C'est la plume qui dit qu'il tourne. Son milieu est à 11 px du plancher. */
+export const CHAPEAU: { roule: readonly Frame[] } = { roule: (() => {
+  const R = 11, L = 16, trait: RGB = [16, 10, 28], feutre: RGB = [64, 40, 92], clair: RGB = [148, 100, 152], or: RGB = [222, 168, 84], plume: readonly RGB[] = [[255, 252, 244], [240, 214, 180], [176, 112, 84]];
+  // la plume, dans le repère du chapeau : elle sort du galon, dépasse du bord et se recourbe
+  const tige = Array.from({ length: 22 }, (_, n) => { const t = n / 21, a = .2 + t * 2.1, r = 5 + 9.4 * Math.sin(t * 1.9); return { x: Math.cos(a) * r, y: Math.sin(a) * r, e: 2.9 - 1.5 * t }; });
+  return Array.from({ length: 16 }, (_, k) => {
+    const s = vide(L * 2 + 1, L * 2 + 1), a = k / 16 * Math.PI * 2, c = Math.cos(a), q = Math.sin(a);
+    for (let j = -L; j <= L; j++) for (let i = -L; i <= L; i++) {
+      const u = i / .88, r = Math.hypot(u, j), p = u * c + j * q, v = -u * q + j * c, cr = Math.hypot(u + 1.4, j - 1), haut = (j - u * .5) / R; let d = 9; for (const g of tige) d = Math.min(d, Math.hypot(p - g.x, v - g.y) / g.e);
+      // un côté du bord est relevé : il prend la lumière
+      const releve = Math.abs(Math.atan2(v, p) + 1.7) < .75, col = d < 1.25 ? (d < .45 ? plume[0]! : d < .95 ? plume[1]! : plume[2]!) : r > R + .6 ? null : r > R - .5 ? trait : cr < 5.2 ? (cr < 4.4 ? fois(feutre, 1.15 + .5 * haut) : fois(clair, .8 + .4 * haut)) : cr < 6.4 ? fois(or, .85 + .3 * haut) : cr < 7.2 ? trait : releve ? fois(clair, 1 + .2 * haut) : fois(feutre, .95 + .4 * haut);
+      if (col) met(s, i + L, L - j, col, i / L * .4, .35 + .25 * haut, L + j, .1);
+    }
+    return { surface: s, ax: L, ay: L + R };
+  });
+})() };
+
+/** Une chose debout qui se couche : son image tourne autour de son pied, `deg` vers la droite. `bas` : ce qui reste debout, tout en bas, et ne tourne pas avec elle, px. */
+export function basculer(f: Frame, deg: number, bas: number): Frame {
+  const { w, h } = f.surface.albedo, R = Math.ceil(Math.hypot(w, h)), W = R * 2 + 1, H = R + 8, s = vide(W, H), c = Math.cos(deg * Math.PI / 180), q = Math.sin(deg * Math.PI / 180);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const u = x - R, v = H - 8 - y, X = Math.round(f.ax + u * c - v * q), haut = u * q + v * c, Y = Math.round(f.ay - haut); if (haut < bas || X < 0 || X >= w || Y < 0 || Y >= h) continue; const i = (Y * w + X) * 4, o = (y * W + x) * 4; if (!f.surface.albedo.data[i + 3]) continue;
+    for (const n of ['albedo', 'geo', 'mat'] as const) s[n].data.set(f.surface[n].data.subarray(i, i + 4), o); s.geo.data[o + 2] = Math.max(0, Math.min(255, v));
+  }
+  return { surface: s, ax: R, ay: H - 8 };
+}
+/** Une étoffe qui s'affaisse : la même image, `k` fois plus haute, puis de moins en moins. */
+export function gonfler(f: Frame, k: number): Frame {
+  const { w, h } = f.surface.albedo, H = Math.round(h * k), s = vide(w, H); for (let y = 0; y < H; y++) for (const n of ['albedo', 'geo', 'mat'] as const) { const Y = Math.min(h - 1, Math.floor(y / k)) * w * 4; s[n].data.set(f.surface[n].data.subarray(Y, Y + w * 4), y * w * 4); }
+  return { surface: s, ax: f.ax, ay: Math.round(f.ay * k) };
+}
+/** Une paire de souliers à boucle, vides, bien droits, talon contre talon et les pointes en dehors, comme sur le portant : on voit le noir dedans. */
+export const SOULIERS: Frame = (() => {
+  const l = ['KKKKK.....', 'KvvvvK....', 'KdvvhK....', 'KddGGK....', 'KbdGGhKK..', 'KbbbbbhhK.', 'KbbbbbbhhK', 'KKKKKKKKKK', 'KKK.......'], n = l[0]!.length, s = vide(n * 2, l.length);
+  const C: Record<string, RGB> = { K: [30, 18, 34], d: [140, 84, 70], v: [14, 8, 18], b: [104, 56, 52], h: [196, 132, 102], G: [250, 204, 104] };
+  l.forEach((q, y) => { [...q].forEach((c, x) => { const k = C[c]; if (k) for (const d of [0, 1]) met(s, d ? n + x : n - 1 - x, y, k, d ? .4 : -.4, .5, l.length - 1 - y); }); }); return { surface: s, ax: n, ay: l.length - 1 };
+})();
+/** Deux cordes qui descendent des cintres, avec leurs crochets : ce qui a fini de servir remonte. */
+export const CINTRES: Frame = (() => {
+  const H = 180, D = 9, W = D * 2 + 3, s = vide(W, H); for (const c of [1, W - 2]) for (let z = 0; z < H; z++) { const k: RGB = z < 3 ? [196, 190, 160] : z % 5 < 2 ? [214, 172, 116] : [150, 104, 72]; met(s, c, H - 1 - z, k, c < W / 2 ? -.3 : .3, .3, z); if (z > 2 && z % 5 === 0) met(s, c + 1, H - 1 - z, [96, 62, 56], .5, .2, z); if (z === 0) met(s, c + (c < W / 2 ? 1 : -1), H - 1, k, 0, .4, z); }
+  return { surface: s, ax: D + 1, ay: H - 1 };
+})();

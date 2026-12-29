@@ -11,7 +11,7 @@ const DIR = path.join(process.env.ESSAIS_DOSSIER || '/tmp/work/controles', 'immo
 const LIEUX = ['puits', 'lavoir', 'seuil', 'dehors', 'toits', 'cour', 'arche', 'dortoir', 'fonderie', 'lampes', 'coulisses', 'salle', 'dessous', 'grenier', 'atelier', 'porte', 'route', 'attelage', 'fenetre', 'murs', 'foyer', 'fond', 'frise', 'rond'];
 const DANGER = ['lavoir', 'cour', 'dortoir', 'fonderie', 'lampes', 'grenier', 'route', 'attelage', 'fenetre', 'murs'];
 // ce qu'on emporte en arrivant (comme tools/singe.ts) et ce que le vent balance de plein droit
-const SAC = { lavoir: 'balle,chaise,manteau', seuil: 'seau,manteau,chaise,balle', dehors: 'manteau', arche: 'manteau,chaise', porte: 'grand_cerfvolant,bobine', salle: 'mannequin,cape_theatre,perche', dessous: 'mannequin' };
+const SAC = { lavoir: 'balle,chaise,manteau', seuil: 'seau,manteau,chaise,balle', dehors: 'manteau', arche: 'manteau,chaise', porte: 'grand_cerfvolant,bobine', salle: 'mannequin' };
 const VENT = ['grand_manteau', 'manteau_linge', 'poisson_tole', 'barque', 'tas_barque', 'lampe_fenetre', 'cage', 'grand_cerfvolant'];
 const SECONDES = 75;
 

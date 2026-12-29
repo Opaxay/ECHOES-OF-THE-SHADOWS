@@ -8,7 +8,7 @@ import type { Watcher } from '../src/levels/api';
 import dortoir from '../src/levels/dortoir';
 import fonderie from '../src/levels/fonderie';
 import { avaler, effleurer } from '../src/levels/geants';
-import { CORPS, droite, libre } from '../src/levels/voie';
+import { CORPS, droite, libre, suivre } from '../src/levels/voie';
 import { inPoly, segCrossesPoly } from '../src/world/geom';
 import { createWorld } from '../src/world/index';
 import { quietAudio } from '../src/world/quiet';
@@ -64,5 +64,9 @@ describe('la voie libre', { timeout: 120_000 }, () => {
     for (const [lieu, point, x, y] of [['dortoir', 'start', 1000, 236], ['dortoir', 'reveil', 300, 1060], ['dortoir', 'veille', 300, 1060], ['dortoir', 'nef', 240, 330], ['dortoir', 'jour', 240, 330], ['fonderie', 'porte', 676, 184], ['fonderie', 'chasse', 640, 230]] as const) {
       const { w, r, travers } = start(lieu, point, point === 'start' || point === 'reveil' ? {} : VU); r.press('sprint', true); for (let i = 0; i < 40; i++) { if (!w.player.hasHelmet && w.hotspots.some(h => h.id === 'casque') && !w.player.frozen && i % 4 > 1) r.use('casque'); r.walkTo(x, y, { near: 6, seconds: 1 }); if (i % 5 === 4) r.ring(); } r.press('sprint', false); expect(travers, `${lieu} ${point}`).toEqual([]);
     }
+  });
+  it('un point que le mur refuse n\'arrête pas la marche : celui qu\'on mène passe au suivant, et la scène finit', () => {
+    const o = { pos: { x: 0, y: 0 } }, l = [{ x: 30, y: 0 }, { x: 30, y: 40 }]; let n = 0; for (const _ of suivre(o, l, 80)) { if (++n > 600) break; if (o.pos.x > 25) o.pos = { x: 25, y: o.pos.y }; } // un mur à x 25
+    expect(n).toBeLessThan(120); expect(o.pos.y).toBeGreaterThan(38);
   });
 });

@@ -10,6 +10,7 @@
 import { VOX, type Light, type Occluder, type PlacedObject, type Rect, type ShadowMask, type ShadowQuery } from '../core/types';
 import { MODELS } from '../art/models/index';
 import { posedBounds, toGrid, voxelBounds, YAW_STEP } from '../art/models/pose';
+import { traceSmooth } from '../art/models/lisse';
 import { distanceField, trace } from '../art/models/ray';
 
 const EPS = 1e-9;
@@ -22,7 +23,7 @@ export function castMask(q: ShadowQuery): ShadowMask {
   const { light: L, target: T, cell } = q, wall = T.kind === 'wall', R = T.rect;
   const w = Math.max(1, Math.round(R.w / cell)), h = Math.max(1, Math.round(R.h / cell)), bits = new Uint8Array(w * h);
   if (L.intensity <= 0) return { w, h, bits };
-  for (const o of q.objects) if (o.castsShadow && !(wall && o.auSol)) castObject(o, L, wall ? T.y : null, R, cell, w, h, bits);
+  for (const o of q.objects) if (o.castsShadow && !(wall && o.auSol)) castObject(o, L, wall ? T.y : null, R, cell, w, h, bits, q.lisse);
   for (const o of q.occluders) castOccluder(o, L, wall ? T.y : null, R, cell, w, h, bits);
 
   // portée : au-delà, la lumière est morte et l'ombre ne se voit plus
@@ -48,7 +49,7 @@ function shaded(corners: Corner[], L: Light, wallY: number | null, R: Rect, cell
   return ca >= cb || ra >= rb ? null : [ca, cb, ra, rb];
 }
 
-function castObject(o: PlacedObject, L: Light, wallY: number | null, R: Rect, cell: number, w: number, h: number, bits: Uint8Array) {
+function castObject(o: PlacedObject, L: Light, wallY: number | null, R: Rect, cell: number, w: number, h: number, bits: Uint8Array, lisse = false) {
   const base = MODELS[o.model], model = base.fine ?? base, C = (model.size ?? VOX) / 2, S = model.scale ?? 1, B = posedBounds(model, o.flip), G = toGrid(model, o.flip), dist = distanceField(model), M = G.m;
   const cs = Math.cos(o.yaw * YAW_STEP), sn = Math.sin(o.yaw * YAW_STEP);
 
@@ -72,7 +73,7 @@ function castObject(o: PlacedObject, L: Light, wallY: number | null, R: Rect, ce
     if (Math.abs(dx) > EPS) { const p = (lo[0]! - ox) / dx, q = (hi[0]! - ox) / dx; if (p < q) { if (p > t0) t0 = p; if (q < t1) t1 = q; } else { if (q > t0) t0 = q; if (p < t1) t1 = p; } } else if (ox < lo[0]! || ox > hi[0]!) continue;
     if (Math.abs(dy) > EPS) { const p = (lo[1]! - oy) / dy, q = (hi[1]! - oy) / dy; if (p < q) { if (p > t0) t0 = p; if (q < t1) t1 = q; } else { if (q > t0) t0 = q; if (p < t1) t1 = p; } } else if (oy < lo[1]! || oy > hi[1]!) continue;
     if (Math.abs(dz) > EPS) { const p = (lo[2]! - oz) / dz, q = (hi[2]! - oz) / dz; if (p < q) { if (p > t0) t0 = p; if (q < t1) t1 = q; } else { if (q > t0) t0 = q; if (p < t1) t1 = p; } } else if (oz < lo[2]! || oz > hi[2]!) continue;
-    if (t0 < t1 && trace(dist, ox, oy, oz, dx, dy, dz, t0, t1) >= 0) bits[n] = 1;
+    if (t0 < t1 && (lisse ? traceSmooth(model, S, ox, oy, oz, dx, dy, dz, t0, t1) : trace(dist, ox, oy, oz, dx, dy, dz, t0, t1) >= 0)) bits[n] = 1;
   }
 }
 

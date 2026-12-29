@@ -6,7 +6,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Pixels } from '../../src/core/types';
-import { DESSOUS_GEO as G, JOUR } from '../../src/levels/dessous.room';
+import { DESSOUS_GEO as G, FENTES, JOUR } from '../../src/levels/dessous.room';
 import { hex, savePng, saveSurface } from '../paint/kit';
 import type { Mat, Rng } from '../paint/kit';
 import { M, corde, glene, mat, mur } from './coulisses.bric';
@@ -46,10 +46,11 @@ function fosse(d: Deco) {
 /** À l'ouest, la carcasse : gros moellons, et l'échelle vers la trappe. */
 function fondations(d: Deco) {
   d.face(N - 1, 0, G.planches.x0 + 4, 0, 152, MOELLON, (x, z) => { const r = z / 13 | 0, u = x + (r & 1) * 13 + (r * 7) % 9, j = z % 13 === 0 || u % 25 === 0, q = fbm(x * .06, z * .06, 9, 3); return { t: (j ? .16 : .46 + (noise(r, u / 25 | 0, 5) - .5) * .26 + (z % 13 === 12 ? .1 : 0)) + (q - .5) * .3 - smooth(20, 0, z) * .1, nz: z % 13 === 12 ? .4 : 0 }; });
+}
+/** L'échelle monte par la trappe et sort de l'image. */
+function echelle(d: Deco) {
   const { x, l } = G.echelle, a = x - l / 2 - 3, b = x + l / 2 + 3;
-  // la trappe : un carré de nuit moins noire
-  d.face(N + 6, a - 8, b + 8, 137, 152, { ...M.nuit, emit: .34 }, (u, z) => .4 + (z - 137) * .02 + ((u - a) % 9 === 0 ? -.1 : 0));
-  for (const u of [a, b - 3]) d.box(u, u + 3, N + 3, N + 6, 0, 150, M.pin, { t: .56, vert: true }); for (let z = 9; z < 148; z += 11) d.box(a + 3, b - 3, N + 4, N + 6, z, z + 3, M.pin, { t: .62 });
+  for (const u of [a, b - 3]) d.box(u, u + 3, N + 3, N + 6, 0, 158, M.pin, { t: .56, vert: true }); for (let z = 9; z < 156; z += 11) d.box(a + 3, b - 3, N + 4, N + 6, z, z + 3, M.pin, { t: .62 });
 }
 /** Le tambour : une grande roue de bois, sa corde, et les fils qui montent faire bouger le monde du dessus. */
 function tambour(d: Deco) {
@@ -100,10 +101,28 @@ function soupirail(d: Deco) {
   d.face(N + 1, x0, x1, z0, z1, { ...M.or, emit: .95 }, (x, z) => { const u = (x - x0) / (x1 - x0), toit = z0 + 7 + (u < .4 ? u * 22 : u < .56 ? 4 : 13 - (u - .56) * 16); return { t: z < toit ? .42 : .74 + (z - z0) * .008, m: z < toit ? { ...M.rose, emit: .5 } : { ...M.or, emit: .95 } }; });
   for (const x of [x0 + 9, x0 + 28]) for (let z = z0 + 1; z <= z1; z++) { d.put(x, N + 2 - z, M.fer, .2, 0, 0, z); d.put(x + 1, N + 2 - z, M.fer, .5, 0, 0, z); }
 }
-/** Le plafond : le dessous de la scène. Tout ce qui s'y passait faisait ici un bruit de pas. */
-function solives(d: Deco) {
-  const e = G.echelle, trou = (x: number) => Math.abs(x - e.x) < e.l / 2 + 11;
-  d.face(N + 9, 0, G.w, 143, 160, M.poutre, (x, z) => trou(x) ? null : .3 + grain(x, z, 14) + (z === 144 ? -.12 : 0)); for (let x = 6; x < G.w; x += 34) if (!trou(x + 5)) d.box(x, x + 10, N + 2, N + 16, 139, 160, M.poutre, { t: .42 });
+/**
+ * Le plafond : le DESSOUS de la scène. Ses lames viennent vers nous, une grosse lambourde les porte contre le mur, une autre plus près ; entre elles, des fentes (FENTES).
+ * La lumière qui passe par ces fentes et par la trappe est une image à part (src/levels/dessous.dessus.ts) : elle change avec ce qu'on a laissé là-haut.
+ */
+function scene(d: Deco) {
+  const T = G.trappe, trou = (x: number) => x >= T.x0 && x < T.x1, y = N + 9, bas = 140;
+  d.face(N + 1, T.x0, T.x1, 128, 153, { ...M.nuit, emit: .2 }, () => .3);
+  d.face(y, 0, G.w, bas, 162, M.poutre, (x, z) => {
+    if (trou(x)) return null; let i = 0; while (i < FENTES.length && FENTES[i]! <= x) i++; const g = FENTES[i - 1] ?? 0, u = x - g;
+    // au loin le bois se perd ; deux clous par lame sur la lambourde proche ; un bout de lame de temps en temps
+    const bout = 145 + (i * 29) % 13; return { m: M.pin, t: u === 0 ? .06 : .4 + (noise(i, 4, 6) - .5) * .2 + grain(z, x, i * 7) * .55 - smooth(10, 0, z - bas) * .16 - (u === 1 ? .1 : 0) - (z === bout ? .22 : 0) };
+  });
+  for (const [a, b] of [[0, T.x0 - 3], [T.x1 + 3, G.w]] as const) {
+    d.box(a, b, N + 2, N + 9, 134, 141, M.chene, { t: .46 }); d.box(a, b, N + 10, N + 14, 162, 170, M.chene, { t: .38 });
+    for (let x = a + 9; x < b - 4; x += 23) { d.put(x, N + 9 - 137, M.fer, .7, 0, .5, 137); d.put(x, N + 9 - 139, M.fer, .4, 0, .5, 139); }
+  }
+  // le cadre de la trappe, plus clair d'avoir servi ; ses deux battants pendent, ouverts pour toujours
+  for (const [a, b] of [[T.x0 - 4, T.x0], [T.x1, T.x1 + 4]] as const) d.box(a, b, N + 2, N + 15, 134, 168, M.pin, { t: .64, vert: true });
+  for (const [a, b, c] of [[T.x0 - 10, T.x0 - 4, 1], [T.x1 + 4, T.x1 + 10, -1]] as const) {
+    d.box(a, b, N + 4, N + 16, 108, 143, M.pin, { t: .54, vert: true }); for (const z of [114, 132]) d.box(a - (c > 0 ? 0 : 1), b + (c > 0 ? 1 : 0), N + 15, N + 17, z, z + 3, M.fer, { t: .6 });
+    d.box(c > 0 ? b - 1 : a - 1, c > 0 ? b + 2 : a + 2, N + 14, N + 18, 140, 145, M.fer, { t: .8 });
+  }
   const a = G.ailes; for (const u of [-13, 13]) corde(d, a.x + u, a.y, a.z + 24, 146, { t: .56 });
 }
 
@@ -128,6 +147,6 @@ function masque(d: Deco): Pixels {
 }
 
 export function dessous(): Deco {
-  const d = new Deco(G.w, G.h); plancher(d, rng(23)); fosse(d); fondations(d); planches(d); loge(d); tambour(d); affiche(d); miroir(d); perchoir(d); etabli(d); porte(d); pateres(d); soupirail(d); pantins(d); solives(d); tache(d); return d;
+  const d = new Deco(G.w, G.h); plancher(d, rng(23)); fosse(d); fondations(d); planches(d); loge(d); tambour(d); affiche(d); miroir(d); perchoir(d); etabli(d); porte(d); pateres(d); soupirail(d); pantins(d); scene(d); echelle(d); tache(d); return d;
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) { const d = dessous(); saveSurface(d.s, join(OUT, 'dessous')); savePng(masque(d), join(OUT, 'dessous.sun.png')); }

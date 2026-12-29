@@ -22,7 +22,7 @@ import { couler, Encre, type Noeud } from './encre';
 import { Plume } from './plume';
 import { Calque, hacher, poser, type Decoupe } from './raster';
 import { Chaine, type P } from './squelette';
-import { DUOS, type Accord, type Duo, type Lien2, type Points } from './duo';
+import { DUOS, DUOS_ACTEUR, type Accord, type Duo, type Lien2, type Points } from './duo';
 import { acteur } from './acteur';
 import { ancien } from './ancien';
 import { balle } from './balle';
@@ -98,7 +98,7 @@ interface Tour { t: number; T: number; pose: number; pieds: { k: string; x: numb
 const etats = new WeakMap<Puppet, Etat>();
 /** le côté vers lequel il est découpé */
 const cote = (p: Puppet) => TROUPE[p.kind].envers ? -p.facing : p.facing;
-const geste = (p: Puppet, avant: number) => TROUPE[p.kind].variante?.(p.anim, p.forme ?? 0, avant) ?? p.anim;
+const geste = (p: Puppet, avant: number) => TROUPE[p.kind].variante?.(p.anim, p.forme ?? 0, avant, p.facing) ?? p.anim;
 /** Combien il coule. */
 const fluide = (p: Puppet) => { const d = TROUPE[p.kind]; return d.objet?.(p.forme ?? 0) ? 0 : d.encre ?? 0; };
 let naissances = 0;
@@ -137,7 +137,7 @@ const FIL = 84;
 const jour = (p: Puppet) => { const l = liens.get(p)!; return passe(l) ? 190 : mel(l.fil, l.accord.fil ?? FIL, lisse(0, 0.3, l.t)); };
 /** Met `b` à sa place auprès de `a` et lance leurs deux gestes ensemble. Ensuite, ne bouger que `a`. */
 export function duo(a: Puppet, b: Puppet, nom: Duo, o: { fondu?: number } = {}) {
-  const accord: Accord = DUOS[nom], fil = liens.has(b) ? jour(b) : accord.fil ?? FIL, l: Lien2 = { autre: a, accord, mene: false, reste: 0, t: 0, fil, face: a.facing }; l.reste = b.x - place(b, l);
+  const accord: Accord = (a.kind === 'acteur' && DUOS_ACTEUR[nom]) || DUOS[nom], fil = liens.has(b) ? jour(b) : accord.fil ?? FIL, l: Lien2 = { autre: a, accord, mene: false, reste: 0, t: 0, fil, face: a.facing }; l.reste = b.x - place(b, l);
   liens.set(b, l); liens.set(a, { autre: b, accord, mene: true, reste: 0, t: 0, fil, face: a.facing });
   if (a.anim !== accord.a) setAnim(a, accord.a, o); if (b.anim !== accord.b && !passe(l)) setAnim(b, accord.b, { ...o, depuis: accord.depuis });
 }
@@ -160,7 +160,7 @@ function points(de: Puppet, vers: Puppet): Points | undefined {
   const e = etats.get(de), pts = e?.s ? TROUPE[de.kind].points?.(e.s, e.i) : undefined; if (!pts) return;
   const ea = de.scale * (e!.i.q.ech ?? 1), eb = vers.scale, out: Points = {};
   for (const k in pts) { const o = pts[k]!; out[k] = { u: (de.x + ((e!.i.q.x ?? 0) + o.u) * de.facing * ea - vers.x) * vers.facing / eb, v: (de.z + ((e!.i.q.dz ?? 0) + o.v) * ea - vers.z) / eb }; }
-  return out;
+  out.taille = { u: ea / eb, v: 0 }; out.origine = { u: (de.x - vers.x) * vers.facing / eb, v: (de.z - vers.z) / eb }; return out; // `taille` : la grandeur de l'un contre celle de l'autre ; `origine` : où il se tient
 }
 /** Au moment de peindre, les deux se retouchent l'un l'autre : quel que soit l'ordre où ils ont été mis à jour, les mains se rejoignent. */
 function accorder(p: Puppet) {
@@ -232,6 +232,7 @@ export function updatePuppet(p: Puppet, dt: number): string[] {
     if (b < a ? v.t >= a || (v.t >= (anim.reprise ?? 0) && v.t < b) : v.t >= a && v.t < b) evts.push(v.nom);
   }
 
+  if (evts.includes('chute') && p.forme !== 15) { p.forme = 15; e.avant = e.forme; e.forme = 15; e.depuis = 0; } // l'Acteur, à son dernier salut : il n'y a plus que le chapeau
   if (evts.includes('tourne')) p.facing = -p.facing as 1 | -1; // le geste fait lui-même son demi-tour
 
   // la pose jouée, avant les ajouts du vivant (c'est elle que les raccords prolongent)
@@ -259,7 +260,7 @@ export function updatePuppet(p: Puppet, dt: number): string[] {
   if (L) { const c = { u: (L.x - p.x) / ec * sens, v: (L.z - p.z) / ec }; e.vise = e.vise && e.regard > 0.02 ? { u: mel(e.vise.u, c.u, kk), v: mel(e.vise.v, c.v, kk) } : c; }
   e.regard += ((L ? 1 : 0) - e.regard) * kk;
   if (p.tour !== undefined) q.tour = p.tour;
-  const inst: Instant = { q, air, t: h, dt, du, dv, cible: e.regard > 0.02 ? e.vise : null, c: e.c, forme: p.forme, avant: e.avant, depuis: e.depuis, echelle: p.scale, mueVoulue: p.mue, patron: p.patron, tenu: p.tenu, laisse: e.i.laisse, autre: l && points(l.autre, p), bord: Math.sign(e.cap) * cote(p) };
+  const inst: Instant = { q, air, t: h, dt, du, dv, cible: e.regard > 0.02 ? e.vise : null, c: e.c, forme: p.forme, avant: e.avant, depuis: e.depuis, echelle: p.scale, bas: Math.max(0, -p.z / ec), mueVoulue: p.mue, patron: p.patron, tenu: p.tenu, laisse: e.i.laisse, autre: l && points(l.autre, p), bord: Math.sign(e.cap) * cote(p) };
   if (inst.cible) {
     const tete = def.tete(e.s ?? def.poser({ ...inst, dt: 0 }));
     const arr = inst.cible.u < tete.u - 5 ? -1 : inst.cible.u > tete.u - 1 ? 1 : Math.sign(e.dos); e.dos += Math.max(-dt * 9, Math.min(dt * 9, arr - e.dos));

@@ -1,5 +1,6 @@
 /** Nombre de prises par son. Écrit par tools/audio/livrer.py manifeste : ne pas modifier à la main. */
 export const TAKES: Record<string, number> = {
+  air_conte: 2,
   applause: 1,
   applause_below: 1,
   applause_end: 2,
@@ -43,6 +44,7 @@ export const TAKES: Record<string, number> = {
   chain: 2,
   chaines_tendues: 3,
   chainon: 5,
+  chapeau_roule: 1,
   chiffon: 3,
   child_call: 4,
   child_cough: 4,
@@ -119,6 +121,7 @@ export const TAKES: Record<string, number> = {
   gasp: 2,
   gate: 1,
   great_bell: 3,
+  grelot: 7,
   grille: 1,
   grille_claque: 2,
   grip: 8,
@@ -191,6 +194,7 @@ export const TAKES: Record<string, number> = {
   mother_voice: 6,
   moule_vide: 1,
   mur_lampes: 1,
+  note_finale: 1,
   old_joy: 2,
   old_voice: 4,
   ombres_plongent: 2,
@@ -227,6 +231,7 @@ export const TAKES: Record<string, number> = {
   shutters: 2,
   sleep_breath: 4,
   souffle_bronze: 4,
+  souffle_manches: 2,
   soupirail: 1,
   sous_arche: 1,
   splash: 2,

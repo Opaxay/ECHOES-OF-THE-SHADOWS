@@ -1,6 +1,6 @@
 import { GB_WRITE, HEAD, KINDS } from './common';
 
-const CREUX = `const int CREUX = 3;`; // le même numéro que dans index.ts
+const CREUX = `const int CREUX = 99;`; // le même numéro que dans index.ts
 const DEPTH = /* glsl */ `uniform ivec2 u_cam; float depthOf(float y) { return clamp(1. - (y - float(u_cam.y) + 64.) / 1024., 0., 1.); }`;
 
 export const DECOR_FS = HEAD + GB_WRITE + KINDS + DEPTH + /* glsl */ `

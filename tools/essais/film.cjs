@@ -2,6 +2,7 @@
 /**
  * LE FILM : une partie jouée par le robot, gardée en planches de six images comme par-dessus l'épaule d'un ami.
  * Mode d'emploi : node tools/essais/film.cjs <lieu> [--flane] [--lache=2] [--planches=3] [--ecart]      ou      node tools/essais/film.cjs passage:3
+ *   --voie=douce : l'autre issue du lieu, quand le robot en connaît deux
  *   --flane : on flâne avant de chercher ; --lache=2 : deux fois moins d'images ; --ecart : seulement les souvenirs hors du chemin (sous-dossier a-l-ecart)
  *   --planches=3 : un rappel court, trois planches au plus, les images qui apprennent le plus (sous-dossier rappel)
  *   passage:n : ce qui se joue avant le chapitre n + 1 (0 : la toute première scène)
@@ -20,7 +21,7 @@ function construit() {
 }
 (async () => {
   const args = process.argv.slice(2), lieu = args.find(a => !a.startsWith('--')), dit = k => args.find(a => a === `--${k}` || a.startsWith(`--${k}=`)); if (!lieu) { console.log('node tools/essais/film.cjs <lieu|passage:n> [--flane] [--lache=2] [--ecart]'); process.exit(1); }
-  const o = { lache: Number(dit('lache')?.split('=')[1] ?? 1), flane: !!dit('flane'), ecart: !!dit('ecart'), planches: Number(dit('planches')?.split('=')[1] ?? 0) }, racine = path.join(SORTIE, lieu.replace(':', '-')), ou = o.ecart ? 'a-l-ecart' : o.planches ? 'rappel' : '', dir = path.join(racine, ou);
+  const o = { lache: Number(dit('lache')?.split('=')[1] ?? 1), flane: !!dit('flane'), voie: dit('voie')?.split('=')[1], ecart: !!dit('ecart'), planches: Number(dit('planches')?.split('=')[1] ?? 0) }, racine = path.join(SORTIE, lieu.replace(':', '-')), ou = o.ecart ? 'a-l-ecart' : o.planches ? 'rappel' : '', dir = path.join(racine, ou);
   fs.mkdirSync(dir, { recursive: true }); for (const f of fs.readdirSync(dir)) if (/^\d{3}\.(png|txt)$/.test(f)) fs.unlinkSync(path.join(dir, f));
   const inconnus = new Set(), planche = (q, r) => {
     const m = []; q.on('data', d => m.push(d)); q.on('end', () => {

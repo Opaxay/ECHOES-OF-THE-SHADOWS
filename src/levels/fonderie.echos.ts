@@ -92,7 +92,7 @@ const PORTE = { petit: 730, marche: 6, /** l'ourlet au-dessus de ses pieds */ ro
 /**
  * L'ENCOCHE. Il sonne, on vient, on lui met une main sur la tête, et on marque où elle arrive : c'est ainsi que s'ouvre la grande porte.
  * Il se réveille où qu'on sonne devant la porte. La gravure est sur le pilastre à gauche de la porte, dans la lueur du brasero : les battants, eux, s'ouvrent.
- * Sa robe est la vraie : la même image, la même couleur que celle qui attend au pied du soufflet, et la seule chose de ce souvenir qui ne soit pas une ombre. Elle s'efface la dernière.
+ * Sa robe est la vraie : la même image, la même couleur que celle qui attend sur la marche, et la seule chose de ce souvenir qui ne soit pas une ombre. Elle s'efface la dernière.
  * Treize secondes. Le souvenir finit la main posée : aujourd'hui, le vrai géant refera le même geste, au même endroit, dans le vide.
  */
 export function encoche(r: Regie): EchoScene {

@@ -56,9 +56,16 @@ export class Cinq implements Passage {
   }
   /** Le vestiaire : chacun son crochet, son chapeau au-dessus, ses souliers dessous. Un crochet, plus bas, n'a rien. */
   private vestiaire() {
-    const e = ET[1]!, y = e.mur + 27; this.rect(150, y - 3, 316, 4, .62); this.rect(18, y - 3, 66, 4, .62); this.rect(150, y - 1, 316, 1, .3); this.rect(18, y - 1, 66, 1, .3); const G = [[34, 2, 24, 34, 2], [66, 0, 27, 44, 0], [170, 0, 28, 46, 1], [203, 1, 25, 45, 5], [235, 2, 27, 35, 2], [266, 0, 30, 48, 4], [300, 1, 22, 38, 3], [331, 0, 27, 45, 0], [396, 0, 29, 47, 1], [428, 1, 25, 44, 5], [456, 2, 26, 34, 2]] as const;
+    const e = ET[1]!, y = e.mur + 27; this.rect(150, y - 3, 316, 4, .62); this.rect(18, y - 3, 66, 4, .62); this.rect(150, y - 1, 316, 1, .3); this.rect(18, y - 1, 66, 1, .3); const G = [[34, 2, 24, 34, 2], [66, 0, 27, 44, 0], [203, 1, 25, 45, 5], [235, 2, 27, 35, 2], [266, 0, 30, 48, 4], [300, 1, 22, 38, 3], [331, 0, 27, 45, 0], [396, 0, 29, 47, 1], [428, 1, 25, 44, 5], [456, 2, 26, 34, 2]] as const;
     for (const [x, g, w, h, c] of G) { this.rect(x - 1, y, 2, 4, .8); this.manteau(x, y + 4, w, h, g); this.chapeau(x, y - 3, c); for (const s of [-1, 1]) { const X0 = x + s * 4; for (let j = 0; j < 5; j++) for (let i = 0; i < 6; i++) if (j > 2 || (s < 0 ? i > 2 : i < 3) || (j === 2 && i > 0 && i < 5)) this.pix(X0 + i - 3, e.sol + 5 + j, .34 + (j === 4 ? -.14 : j ? 0 : .2)); } }
+    for (let j = 0; j < 7; j++) this.pix(170 + (j > 4 ? 1 : 0), y + j, .9); this.pix(172, y + 6, .9); this.pix(173, y + 5, .9); this.marque(168, y - 4);
     this.rect(362, e.mur + 50, 3, 4, .85); this.pix(363, e.mur + 54, .85); this.pix(364, e.mur + 54, .85);
+  }
+  /** Une patère vide, et au-dessus, le bois resté clair : un grand chapeau à plume a pendu là. Sa lampe passe, les autres ombres se lèvent ; ici, rien ne se lève. */
+  private marque(cx: number, bas: number) {
+    const plume = (x: number, z: number) => { for (let i = 0; i <= 24; i++) { const t = i / 24, a = 2.5 - 3.5 * t; if (Math.hypot(x - 9.5 - 8.4 * Math.cos(a), z - 8 - 8.4 * Math.sin(a)) < .7 + 2.4 * Math.sin(Math.PI * Math.min(1, .1 + .86 * t))) return true; } return false; };
+    const forme = (x: number, z: number) => x > -14 && x < 12.5 && Math.abs(z + .4 - .011 * x * x) < 1.7 - Math.abs(x) * .055 || z > .9 && z < 9.6 - .05 * (x + 1.5) ** 2 && x > -7.4 + z * .16 && x < 4.6 - z * .12 || plume(x, z);
+    for (let z = -4; z < 20; z++) for (let x = -17; x < 24; x++) { const i = (bas - z) * W + cx + x; if (forme(x, z)) this.A[i] = .92; else if (forme(x + 1, z) || forme(x - 1, z) || forme(x, z + 1) || forme(x, z - 1)) this.A[i] = this.A[i]! * .5; }
   }
   /** Les meubles sous leurs draps ; des cadres retournés contre le mur. */
   private meubles() {

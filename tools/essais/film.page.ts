@@ -12,7 +12,7 @@ import { DOUCE, partie, relacher } from './parcours.page';
 
 type Jeu = any; // eslint-disable-line -- l'API de test du jeu construit, vue de l'extérieur
 const L = 480, H = 270, MARGE = 15, FIN = { fin: true };
-export interface Reglage { /** 1 : cadence normale, 2 : deux fois plus lâche */ lache: number; flane: boolean; /** ne montre que les souvenirs à l'écart */ ecart?: boolean; /** pas plus de tant de planches : on ne garde que les images qui apprennent le plus */ planches?: number }
+export interface Reglage { /** 1 : cadence normale, 2 : deux fois plus lâche */ lache: number; flane: boolean; /** l'issue à filmer, quand le robot en connaît deux */ voie?: 'douce' | 'dure'; /** ne montre que les souvenirs à l'écart */ ecart?: boolean; /** pas plus de tant de planches : on ne garde que les images qui apprennent le plus */ planches?: number }
 
 /** L'OPÉRATEUR : regarde le jeu avancer et ne garde que ce qui change. */
 class Operateur {
@@ -92,7 +92,7 @@ async function lieu(id: string, o: Reglage) {
     let point = '', essais = 0;
     while (!change()) {
       if (w.checkpointId !== point) { point = w.checkpointId; essais = 0; } if (essais++ >= 4) { bloque = `${id}, point « ${point} » (${raison || 'la solution va au bout sans que le lieu finisse'})`; break; }
-      essaie(() => { libre(); etape(); const suivi = () => { libre(); etape(); }; const f = DOUCE[id]; if (f) f(p); else SOLUTION[id]!(r, w, input, suivi); relacher(input); libre(); r.wait(20); });
+      essaie(() => { libre(); etape(); const suivi = () => { libre(); etape(); }; const f = DOUCE[id]; if (f) f(p); else SOLUTION[id]!(r, w, input, suivi, o.voie); relacher(input); libre(); r.wait(20); });
     }
   }
   host.step = step0; Object.assign(r, reel); const fin = op.finir(); return { ...fin, morts, bloque, notes, note: avec.note, souvenirs: Object.keys(w.flags).filter(k => k.startsWith('echo_')) };

@@ -4,9 +4,10 @@ import type { ShapeId } from '../src/levels/api';
 import { MODELS } from '../src/art/models';
 import { FONDEUR_FIGURE, FONDEUR_WALL, TAS_LAMP } from '../src/art/models/tas';
 import { RAMPE } from '../src/art/models/theatre';
+import { icon } from '../src/ui/hud';
 import { topAt } from '../src/world/items';
 import { castMask, matchShape } from '../src/world/shadowmask';
-import { Approche, flight, matchScene, onScreen, type SceneId } from '../src/world/shadowscene';
+import { Approche, EPAULES, flammeDans, flight, jugerFenetre, matchScene, ombreDuChassis, ombreDuPetit, onScreen, surSesEpaules, type SceneId } from '../src/world/shadowscene';
 
 // Tout se joue devant un mur en y = 0. Objets : [modèle, x, y, z, cran, retournement] ; lampes : [x, y, z, portée].
 type O = [model: ItemId | PropId, x: number, y: number, z?: number, yaw?: number, flip?: Flip]; type L = [x: number, y: number, z: number, r?: number];
@@ -49,21 +50,45 @@ describe('images composées, deux lampes', () => {
     for (const id of tous) { expect(scene(id, [HAUT], P)).toBeNull(); expect(scene(id, [[0, 112, 10]], P)).toBeNull(); expect(scene(id, [HAUT, [0, 118, 10]], [['mannequin', 0, 36, 0, 3]])).toBeNull(); }
     for (const z of [RAMPE[0], RAMPE[1]]) expect(scene('sur_les_epaules', [[0, 66, z], [0, 118, 10]], P), `${z}`).toBeNull();
   });
-  const FEN: O[] = [['cape_theatre', 0, 42], ['perche', 0, 46]], LAN: L = [0, 105, 10], FEU: L = [0, 24, RAMPE[2]];
-  it('la lampe à la fenêtre', () => {
-    expect(scene('fenetre_allumee', [LAN, FEU], FEN)).not.toBeNull();
-    for (const f of [[8, 24, 62], [-8, 24, 62], [0, 20, 62], [0, 29, 62]] as L[]) expect(scene('fenetre_allumee', [LAN, f], FEN), JSON.stringify(f)).not.toBeNull();
-    for (const o of [[['cape_theatre', 0, 42, 0, 1], ['perche', 8, 50]], [['cape_theatre', 0, 48], ['perche', -8, 40]]] as O[][]) expect(scene('fenetre_allumee', [LAN, FEU], o), JSON.stringify(o)).not.toBeNull();
-  });
-  it('pas de fenêtre sans perche, sans cape, sans flamme dedans', () => {
-    for (const o of [FEN.slice(0, 1), FEN.slice(1), [['cape_theatre', 0, 42], ['perche', 40, 46]]] as O[][]) expect(scene('fenetre_allumee', [LAN, FEU], o), JSON.stringify(o)).toBeNull();
-    for (const f of [[0, 24, RAMPE[0]], [0, 24, RAMPE[1]], [30, 24, 62], [0, 60, 62]] as L[]) expect(scene('fenetre_allumee', [LAN, f], FEN), JSON.stringify(f)).toBeNull();
-    expect(scene('fenetre_allumee', [LAN], FEN)).toBeNull();
-  });
   it('un cerceau, deux ronds égaux', () => {
     const C: O[] = [['cerceau', 0, 32]]; for (const e of [-10, 0, 10]) expect(scene('deux_pareils', [[40, 95, 10], [-40, 95 + e, RAMPE[0]]], C), `${e}`).not.toBeNull();
     for (const l of [[-10, 95, 14], [-40, 60, 14], [-40, 95, 62]] as L[]) expect(scene('deux_pareils', [[40, 95, 10], l], C), JSON.stringify(l)).toBeNull();
   });
+});
+
+describe('la fenêtre de décor', () => {
+  const F = { x: 0, z: 25, w: 34, h: 40 }, juge = (l: L, o: O) => { const p = ombreDuChassis(place([o])[0]!, lamp(l), 0); return p && jugerFenetre(p, F); }, C = (x: number, d: number, yaw = 0, flip = 0): O => ['cape_theatre', x, d, 0, yaw, flip] as O;
+  it('le calcul dit ce que l\'ombre montre : quatre carreaux, là où il faut', () => {
+    for (const [l, d] of [[[0, 100, 10], 50], [[0, 120, 18], 50], [[20, 90, 10], 40]] as [L, number][]) {
+      const p = ombreDuChassis(place([C(0, d)])[0]!, lamp(l), 0)!, m = mask(l, [C(0, d)], { x: -150, y: 0, w: 300, h: 150 }, 1), noir = (x: number, z: number) => !!m.bits[Math.floor(z) * 300 + Math.floor(x + 150)];
+      for (const [u, v] of [[.25, .25], [.75, .25], [.25, .8], [.75, .8]] as const) expect(noir(p.x + (u - .5) * p.w, p.z + v * p.h), `un carreau, ${l}`).toBe(false);
+      for (const [u, v] of [[.5, .3], [.5, .8], [.2, .56], [.8, .56], [-.06, .4], [1.06, .4], [.5, -.05], [.5, 1.05]] as const) expect(noir(p.x + (u - .5) * p.w, p.z + v * p.h), `du bois, ${l}, ${u},${v}`).toBe(true);
+    }
+  });
+  it('large, à la lanterne posée ou portée ; et sinon, une seule chose cloche', () => {
+    for (const z of [10, 18]) for (const [x, d, lx, ld] of [[0, 50, 0, 100], [0, 50, 0, 84], [0, 50, 0, 128], [6, 50, 0, 100], [0, 50, 12, 100], [0, 42, 0, 84], [0, 60, 0, 116]] as const) expect(juge([lx, ld, z], C(x, d))?.faute, [x, d, lx, ld, z].join()).toBeNull();
+    expect(juge([0, 110, 10], C(0, 16))?.faute).toBe('petite'); expect(juge([0, 80, 10], C(0, 56))?.faute).toBe('grande'); expect(juge([0, 100, 10], C(20, 50))?.faute).toBe('cote'); expect(juge([0, 100, 10], C(0, 50, 3))?.faute).toBe('travers'); expect(juge([0, 100, 10], C(0, 50, 0, 1))?.faute).toBe('travers'); expect(juge([0, 40, 10], C(0, 50))).toBeNull();
+    const pres = [16, 24, 32, 40, 50].map(d => juge([0, 100, 10], C(0, d))!.pres); for (let i = 1; i < pres.length; i++) expect(pres[i]!).toBeGreaterThanOrEqual(pres[i - 1]!); expect(pres.at(-1)).toBe(1);
+  });
+  it('une flamme contre les carreaux, à quatorze px près ; trop basse, il ne lui manque que cela', () => {
+    for (const [x, y, z] of [[0, 24, RAMPE[2]], [0, 12, RAMPE[1]], [0, 24, RAMPE[1]], [28, 24, RAMPE[2]], [0, 48, RAMPE[2]], [0, 18, 36]] as L[]) expect(flammeDans({ x, y, z }, 0, F).dedans, `${x},${y},${z}`).toBe(true);
+    for (const [x, y, z] of [[0, 24, RAMPE[0]], [0, 16, 18], [0, 38, RAMPE[1]]] as L[]) expect(flammeDans({ x, y, z }, 0, F), `${x},${y},${z}`).toMatchObject({ dedans: false, bas: true });
+    expect(flammeDans({ x: 44, y: 24, z: 62 }, 0, F)).toMatchObject({ dedans: false, bas: false });
+  });
+});
+
+describe('le petit sur les épaules de l\'homme', () => {
+  // la vraie mise en place : l'homme en x = 0, ses affaires à 12 px de la toile (leur ombre est déjà la sienne), sa lampe à 40, et la nôtre
+  const essai = (px: number, pd: number, l: L, yaw = 0, plus: O[] = []) => { const objets = place([['mannequin', px, pd, 0, yaw], ['porte_habit', 0, 12], ['lampe_rampe', 0, 40], ...plus]), rect = { x: -106, y: 0, w: 292, h: 112 }; objets[1]!.auSol = true; return surSesEpaules(objets[0]!, lamp(l), 0, { x: 0 }, { mask: castMask({ light: lamp(l), objects: objets, occluders: [], target: { kind: 'wall', y: 0, rect }, cell: 2 }), rect, cell: 2 }); };
+  it('posée ou portée, en face ou de côté : large', () => {
+    for (const z of [10, 18]) for (const [px, pd, lx, ld] of [[0, 54, 0, 124], [32, 46, 84, 120], [32, 46, 68, 120], [32, 46, 100, 120], [32, 46, 84, 104], [32, 46, 84, 140], [26, 46, 84, 120], [38, 46, 84, 120], [32, 26, 135, 120], [0, 24, 0, 110]] as const) expect(essai(px, pd, [lx, ld, z])?.juste, [px, pd, lx, ld, z].join()).toBe(true);
+  });
+  it('rien s\'il est à côté, par terre à ses pieds, trop grand, ou de profil', () => {
+    for (const [px, pd, lx, ld, yaw] of [[32, 46, 32, 120, 0], [32, 46, 130, 120, 0], [0, 70, 0, 110, 0], [0, 54, 0, 124, 4], [0, 54, 0, 124, 5]] as const) expect(essai(px, pd, [lx, ld, 10], yaw)?.juste ?? false, [px, pd, lx, ld, yaw].join()).toBe(false);
+    expect(essai(32, 46, [84, 120, 10], 0, [['cape_theatre', 60, 80]])?.juste, 'la cape le couvre').toBe(false);
+  });
+  it('l\'homme le sent venir : la même pente, sans à-coup', () => { let avant = 0; for (let lx = 0; lx <= 84; lx += 2) { const p = essai(32, 46, [lx, 120, 18])!; expect(p.pres).toBeGreaterThanOrEqual(avant); expect(p.pres - avant).toBeLessThan(lx ? .06 : 1); avant = p.pres; } expect(avant).toBe(1); });
+  it('l\'ombre calculée est bien celle qu\'on voit', () => { for (const l of [[0, 120, 10], [40, 110, 18], [-50, 130, 10]] as L[]) { const p = ombreDuPetit(place([['mannequin', 8, 40]])[0]!, lamp(l), 0)!, m = sees('marionnette', l, [['mannequin', 8, 40]])!; expect(Math.abs(p.x - m.x + 150)).toBeLessThan(5); expect(Math.abs(p.z - m.z)).toBeLessThan(6); expect(Math.abs(p.h - m.heightPx)).toBeLessThan(7); } expect(EPAULES.z).toBe(44); });
 });
 
 describe('l\'ombre qui avance', () => {
@@ -89,4 +114,11 @@ describe('le cerf-volant et la lampe qui passe', () => {
     for (const k of [['grand_cerfvolant', 10, 42, 0], ['grand_cerfvolant', 10, 10, 30], ['grand_cerfvolant', 10, 66, 30], ['grand_cerfvolant', 10, 42, 30, 2], ['grand_cerfvolant', 10, 42, 30, 4]] as O[]) expect(pass(k), JSON.stringify(k)).toBeLessThan(.35);
     expect(pass(['grand_cerfvolant', 10, 42, 30], [-110, 110], [70, 110]), 'lampe parallèle au mur').toBeLessThan(.35); expect(pass(['grand_cerfvolant', 10, 42, 30], [70, 78], [-110, 150]), 'à rebours').toBeLessThan(.35);
   }, 20000);
+});
+
+describe('dans la poche', () => {
+  it('rien ne flotte : une chose toute en tige reste d\'un seul tenant, à tous les crans', () => {
+    const trouees: string[] = []; for (const id of ['mannequin', 'cerceau', 'valet', 'chapeau_plume', 'porte_habit_nu'] as (ItemId | PropId)[]) for (let yaw = 0; yaw < 16; yaw += 3) { const i = icon(id as ItemId, yaw, 0); for (let y = 0; y < i.h; y++) if (!i.on.subarray(y * i.w, (y + 1) * i.w).some(v => v)) { trouees.push(`${id} ${yaw}`); break; } } expect(trouees).toEqual([]);
+  });
+  it('le petit et le soleil de papier s\'y reconnaissent : assez larges pour qu\'on voie qui c\'est', () => { for (const id of ['mannequin', 'cerceau', 'chapeau_plume'] as const) expect(icon(id, 0, 0).w, id).toBeGreaterThanOrEqual(12); });
 });

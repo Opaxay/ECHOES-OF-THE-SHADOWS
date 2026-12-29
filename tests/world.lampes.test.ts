@@ -79,11 +79,12 @@ describe('l\'image que deux lampes composent', () => {
   it('jouée au sol, de ses mains ; une seule lampe ne suffit pas', () => {
     const { world: w, robot: r } = play({ init: q => { q.addObject('mannequin', { x: 130, y: 136, z: 0 }); q.lamps.push(ramp({ pos: { x: 130, y: 166, z: 0 }, radius: 240 })); q.room.reach = 240; } });
     const see = () => { let m = scene(w); r.until(() => { m = scene(w); return m !== null; }, .5); return m; };
-    r.walkTo(150, 235); r.putLantern(130, 214); expect(see()).toBeNull(); expect(r.notch('a', 2)).toBe(true); const m = see(); expect(m?.a.lamp).toBe('lampe:a'); expect(m?.b.lamp).toBe('lanterne'); expect(m!.a.h).toBeGreaterThan(m!.b.h);
+    // un peu loin : ce mur-ci n'a que 90 px, et sa plume ne doit pas toucher le bord
+    r.walkTo(150, 243); r.putLantern(130, 222); expect(see()).toBeNull(); expect(r.notch('a', 2)).toBe(true); const m = see(); expect(m?.a.lamp).toBe('lampe:a'); expect(m?.b.lamp).toBe('lanterne'); expect(m!.a.h).toBeGreaterThan(m!.b.h);
     expect(r.notch('a', 1)).toBe(true); expect(see()).toBeNull();
   });
   it('l\'ombre qui avance se croit à la durée, lanterne à la main', () => {
-    const { world: w, robot: r } = play({ init: q => { q.addObject('mannequin', { x: 130, y: 136, z: 0 }); q.room.reach = 240; } }), a = new Approche(); r.walkTo(165, 274);
+    const { world: w, robot: r } = play({ init: q => { q.addObject('mannequin', { x: 130, y: 131, z: 0 }); q.room.reach = 240; } }), a = new Approche(); r.walkTo(165, 274);
     for (let i = 0; i < 600 && a.vu < .9; i++) { const m = w.findShape('marionnette', 'mur', LARGE); a.update(m && { x: m.x, z: m.z, h: m.heightPx }, 1 / 60); w.input.injectMove(w.player.pos.y > 206 ? { x: -.24, y: -.24 } : { x: 0, y: 0 }); r.step(); } w.input.injectMove({ x: 0, y: 0 });
     expect(a.vu).toBeGreaterThanOrEqual(.9); expect(a.perdu).toBe(false);
   });

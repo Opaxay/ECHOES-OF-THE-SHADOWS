@@ -206,8 +206,8 @@ function souffle() {
 function braises(p: Atelier) {
   for (const [n, b] of G.braises.entries()) {
     p.pied(b.x, b.y + 2, b.r * 1.9, b.r * 1.2, .5);
-    // une cloche retournée, calée par trois pierres : sa couronne en bas, sa bouche en haut
-    for (const i of [-1, 0, 1]) for (let q = -4; q <= 4; q++) for (let z = 0; z < 7 - Math.abs(q) * .5; z++) p.pose(b.x + i * b.r * .72 + q, b.y + (i ? 2 : 6), z, M.pierre, .5 - q * .03 + (z > 5 ? .2 : 0) + (noise(q * .4, z * .4, i + 3) - .5) * .2, q < -2 ? -.6 : q > 2 ? .6 : 0, z > 5 ? .6 : 0);
+    // une cloche retournée, maçonnée dans une couronne de briques : trois pierres rondes dessous faisaient des roulettes, et l'on voulait la pousser
+    for (const [z0, r] of [[0, 1.02], [4, .9]] as const) { p.tour(b.x, b.y + 1, z0, Array.from({ length: 4 }, () => b.r * r), M.brique, .6, (nx, z) => { const a = Math.asin(Math.max(-1, Math.min(1, nx))) * b.r / 5.2 + z0 * .37 + n, joint = ((a % 1) + 1) % 1 < .16 || z - z0 >= 3; return { t: joint ? .16 : .44 - nx * .2 + (hash(Math.floor(a), z0, n) - .5) * .22, nz: joint ? -.3 : z - z0 === 2 ? .5 : 0, m: joint ? M.pierre : M.brique }; }); p.rond(b.x, b.y + 1, z0 + 4, b.r * r, .6, () => ({ m: M.brique, t: .5, nz: .9 })); }
     const prof = Array.from({ length: b.h }, (_, z) => Math.max(3, profil(1 - z / b.h) / .52 * b.r));
     p.tour(b.x, b.y, 0, prof, M.bronze, .62, (nx, z) => { const u = z / b.h, filet = Math.abs(u - .55) < .03 || Math.abs(u - .82) < .03; return { t: metal(nx) + (filet ? .24 : 0) - (1 - u) * .1 + (u > .95 ? .14 : 0), nz: filet ? .5 : u > .95 ? .4 : -.3, m: fbm(Math.asin(nx) * 2 + n * 5, z * .12, 6) > .66 ? M.vert : M.bronze }; });
     p.rond(b.x, b.y, b.h, b.r, .62, d => d > .8 ? { m: M.bronze, t: .86 - (d - .8), nz: .9 } : null);

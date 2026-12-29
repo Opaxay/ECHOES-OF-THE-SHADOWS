@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import type { SaveData } from '../src/core/types';
 import { MODELS } from '../src/art/models/index';
 import { createInput } from '../src/input/input';
+import { Cape } from '../src/levels/cape';
 import dortoir from '../src/levels/dortoir';
+import { DORTOIR } from '../src/levels/dortoir.room';
 import { createWorld } from '../src/world/index';
 import { quietAudio } from '../src/world/quiet';
 import { Robot } from '../src/world/robot';
@@ -154,6 +156,19 @@ describe('le dortoir', { timeout: 120_000 }, () => {
     for (const point of ['casque', 'veille', 'nef', 'seuil', 'jour', 'poele', 'parvis']) {
       const { w, r, d, sorties, pris } = start(point, CLOCHE), dedans = point === 'casque' || point === 'veille'; expect(w.player.hasHelmet, point).toBe(point !== 'veille'); expect(!w.player.hasLantern && w.lantern.carried, point).toBe(true); if (dedans) expect(d.chambre(), point).toBe(true); expect(d.nef() && d.porte(), point).toBe(true); r.wait(1.5); expect(sorties, point).toEqual(['fonderie:start']); expect(pris(), point).toBe(0);
     }
+  });
+  it('au seuil sans elle, on voit pourquoi il s\'arrête : il la regarde, l\'autre la serre, son bruit l\'éclaire, et il fait non', () => {
+    const { w, r, log } = start('veille', CLOCHE), v = w.watchers.find(q => q.id === 'oiseau')!, l = () => w.lights.find(q => q.id === 'cloche_sol')!; w.player.pos = { x: 330, y: 1125 }; r.until(() => v.anim === 'chevet_salue', 60); r.until(() => v.anim === 'chevet_veille', 12); const n = log.filter(q => q === 'bell').length;
+    r.press('up', true); expect(r.until(() => w.player.frozen, 3)).toBe(true); r.press('up', false); expect(r.until(() => log.filter(q => q === 'bell').length > n, 1)).toBe(true); expect(w.player.facing).toBe('w'); expect(v.anim).toBe('chevet_serre'); expect(w.player.pos.y).toBeLessThan(1090);
+    let clair = 0, non = false; expect(r.until(() => { clair = Math.max(clair, l().intensity * l().radius); non ||= w.player.anim === 'refuse'; return !w.player.frozen; }, 4)).toBe(true); expect(non).toBe(true); expect(clair).toBeGreaterThan(120); expect(w.player.pos.x).toBeLessThan(328);
+    // tout de suite après, il revient sans tout refaire
+    non = false; r.press('up', true); r.wait(.5); r.until(() => w.player.frozen, 2); r.press('up', false); r.until(() => { non ||= w.player.anim === 'refuse'; return !w.player.frozen; }, 3); expect(non).toBe(false);
+  });
+  it('le rideau noué ne cache personne : à hauteur du héros, rien n\'est peint devant lui', () => {
+    for (const y of [1084, 1089]) for (const x of [352, 360, 366]) expect(DORTOIR.devant!.some(q => q.y > y && q.y < 1110 && x >= q.x0 - 6 && x <= q.x1 && q.z0 < 26)).toBe(false);
+  });
+  it('sous la cape, un doigt qui glisse un quart de seconde ne perd pas la partie ; la lâcher vraiment, si', () => {
+    const { w, r } = start('nef', CLOCHE), c = new Cape(w, { pris: () => {}, rentre: () => {} }); r.press('veil', true); r.until(() => w.player.veiled, 3); r.wait(.5); expect(c.tient).toBe(true); r.press('veil', false); r.until(() => !w.player.veiled, 1); r.wait(.2); expect(c.tient).toBe(true); r.wait(.3); expect(c.tient).toBe(false);
   });
   it('une minute de n\'importe quoi, de chaque reprise', () => {
     for (const point of ['start', 'reveil', 'veille', 'nef', 'parvis']) { const { trouve } = singe('dortoir', 5, 1, { version: 1, level: 'dortoir', checkpoint: point, bag: [], grace: 0, flags: {}, journal: [], playSeconds: 0 }); expect([...trouve].map(([genre, v]) => `${genre} (${v.quand})`), point).toEqual([]); }

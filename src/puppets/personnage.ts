@@ -18,6 +18,8 @@ export interface Instant {
   avant?: number; depuis?: number;
   /** 1 : montré du côté `facing` ; -1 : un geste l'a retourné (`cap`), et ce qui n'est pas lui doit rester où c'était */
   bord?: number;
+  /** de combien ses pieds passent sous le bord de l'écran : ce qui est posé par terre reste, lui, au bord */
+  bas?: number;
   /** les points de l'autre, dans un geste à deux, vus de mon repère */
   autre?: Record<string, P>;
   /** la pose avant ses dernières retouches : elles se refont à chaque calcul */
@@ -77,7 +79,7 @@ export interface Personnage<S = unknown> {
   /** ce qu'un autre peut toucher ou tenir (gestes à deux) */
   points?(s: S, i: Instant): Record<string, P>;
   /** le geste joué pour de bon quand il dépend de `forme` ; `avant` : la forme d'avant */
-  variante?(nom: string, forme: number, avant: number): string;
+  variante?(nom: string, forme: number, avant: number, facing: 1 | -1): string;
   volte?: Volte;
   /** dessiné couché, la tête derrière : `facing` dit alors de quel côté est la tête */
   envers?: boolean;

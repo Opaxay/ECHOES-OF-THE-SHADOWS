@@ -1,8 +1,9 @@
+import { AVANCE, GRANDIT, LOIN, PAR, PETIT, SEUIL, VOXEL_VU } from '../../art/models/lisse';
 import { SUN_REACH } from '../../world/shadowcast';
 import { SIFT } from '../../world/soleil';
 import { GB_READ, HEAD } from './common';
 
-const REACH = SUN_REACH.toFixed(1);
+const REACH = SUN_REACH.toFixed(1), f = (v: number) => v.toFixed(5);
 
 /**
  * OMBRES EXACTES. Une passe par lumière, limitée au rectangle éclairé, écrit sa visibilité dans un canal.
@@ -19,17 +20,20 @@ uniform int u_nOcc; uniform vec4 u_occA[32], u_occB[32]; // boîte x0 y0 x1 y1 o
 uniform int u_nCloth; uniform vec4 u_cloth[8]; uniform vec4 u_clothY[8]; // y ; 1 : son ombre au sol est déjà dans le masque peint du soleil
 out vec4 o;
 
-/** Rayon p + d·t, t dans [t0, 1], dans la grille d'un modèle. */
+/** Rayon p + d·t, t dans [t0, 1], dans la grille d'un modèle. Là où l'ombre agrandit assez les voxels pour qu'on les voie, il s'arrête sur la surface lissée. */
 bool hitVoxels(int i, vec3 P, vec3 D, float t0) {
   vec3 p = vec3(dot(u_r0[i].xyz, P) + u_r0[i].w, dot(u_r1[i].xyz, P) + u_r1[i].w, dot(u_r2[i].xyz, P) + u_r2[i].w);
   vec3 d = vec3(dot(u_r0[i].xyz, D), dot(u_r1[i].xyz, D), dot(u_r2[i].xyz, D));
   d += vec3(equal(d, vec3(0))) * 1e-6; vec3 inv = 1. / d;
   vec3 a = (u_min[i].xyz - p) * inv, b = (u_max[i].xyz - p) * inv, lo = min(a, b), hi = max(a, b);
   float t = max(t0, max(lo.x, max(lo.y, lo.z))), t1 = min(1., min(hi.x, min(hi.y, hi.z))); if (t >= t1) return false;
-  int n = int(u_min[i].w); float top = n >= 1024 ? 63. : 31.; n &= 1023; ivec3 base = ivec3(n & 7, (n >> 3) & 7, n >> 6) * 32; vec3 up = step(0., d); float e = 1e-3 / length(d); t += e;
-  for (int k = 0; k < 130 && t < t1; k++) {
-    vec3 c = clamp(floor(p + d * t), 0., top); float q = floor(texelFetch(u_vox, base + ivec3(c), 0).r * 255. + .5);
-    if (q < .5) return true;
+  int n = int(u_min[i].w); float top = n >= 1024 ? 63. : 31.; n &= 1023; ivec3 base = ivec3(n & 7, (n >> 3) & 7, n >> 6) * 32; vec3 up = step(0., d); float len = length(d), e = 1e-3 / len;
+  bool fin = t0 <= 0. && 1. >= ${f(VOXEL_VU)} * (1. - t) * length(u_r0[i].xyz); t += e; // jamais sur son propre corps : son image est faite des voxels
+  for (int k = 0; k < 160 && t < t1; k++) {
+    vec3 g = p + d * t, c = clamp(floor(g), 0., top); float v = floor(texelFetch(u_vox, base + ivec3(c), 0).r * 255. + .5), q = 1.;
+    if (v < (fin ? 1.5 : ${f(SEUIL + .5)})) return true;
+    if (v >= ${f(LOIN)}) q = v - ${f(LOIN)};
+    else if (fin) { float s = texture(u_vox, (vec3(base) + clamp(g, .5, top + .5)) / vec3(textureSize(u_vox, 0))).r * 255. - ${f(SEUIL)}; if (s <= 0.) return true; t += max(${f(PETIT)} + ${f(GRANDIT)} * float(k), s * ${f(AVANCE / PAR)}) / len; continue; }
     vec3 x = (mix(c + 1. - q, c + q, up) - p) * inv; t = max(min(x.x, min(x.y, x.z)), t) + e;
   }
   return false;
@@ -95,7 +99,7 @@ void main() {
   }
   bool mur = kind == DECOR && N.z < .5; float encre = P.z + 1. + (sin(P.x * .31) + sin(P.x * .83 + 1.) * .6 + 1.6) * 3.; // l'ombre qui remonte au mur y va en coulures, chaque colonne à son heure
   for (int i = 0; i < u_nObj; i++) {
-    if (mur && u_ball[i].w > .25 && encre > u_ball[i].w) continue;
+    if (mur && u_ball[i].w > .25 && encre > u_ball[i].w || self > 0 && int(-u_max[i].w) == self) continue; // rang négatif : l'ombre n'est pas celle du dessin, elle ne s'y pose pas
     bool own = int(u_max[i].w) == self; if (!own && !near(P.xy, D.xy, dd, u_ball[i].xyz)) continue;
     vec3 off = own ? N * 1.1 : vec3(0), Q = P + off, e = own ? 1.6 / vec3(length(D), length(Da), length(Db)) : vec3(0); // sur son propre corps : décoller du voxel de départ
     if (a.x > 0. && hitVoxels(i, Q, D - off, e.x)) a.x = 0.; if (a.y > 0. && hitVoxels(i, Q, Da - off, e.y)) a.y = 0.; if (a.z > 0. && hitVoxels(i, Q, Db - off, e.z)) a.z = 0.;

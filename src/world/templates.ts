@@ -96,9 +96,10 @@ export const SHAPES: Record<ShapeId, SilhouetteDef | DiscDef | LadderDef> = {
     kind: 'silhouette', threshold: .84, slack: .035, clip: .3, minPx: 60, grounded: false, company: .12, bands: [0, .35, .6, 1],
     scenes: ([[0, 126, 28], [0, 96, 52], [50, 126, 28], [-50, 126, 28]] as const).map(([x, d, y]): Scene3 => ({ lamp: [x, d, 26], objects: [['chariot', 0, y, 0, 0, 0]] })),
   },
-  // lampe réglée pour que la tige tombe juste sous le sol : le gabarit est le pantin seul. Plat et de face, il fait la même ombre à toutes les tailles
+  // lampe réglée pour que la tige tombe juste sous le sol : le gabarit est le pantin seul. Plat et de face, il fait la même ombre à toutes les tailles.
+  // Bandes : jambes, blouse, tête, chapeau. Un manteau et une balle, le plus ressemblant des autres, n'atteignent que .73
   marionnette: {
-    kind: 'silhouette', threshold: .86, slack: .035, clip: .12, minPx: 30, grounded: false, company: .12, bands: [0, .3, .6, .75, 1],
+    kind: 'silhouette', threshold: .78, slack: .035, clip: .12, minPx: 30, grounded: false, company: .12, bands: [0, .22, .52, .78, 1],
     scenes: [{ lamp: [0, 52, 66], objects: [['mannequin', 0, 26, 0, 0, 0]] }],
   },
   // vu d'une lampe qui passe : de face, puis sous trois angles de chaque côté. Assez haut pour voler, plus grand que lui

@@ -131,15 +131,21 @@ function cloison(d: Pinceau) {
   } }
   const c = P.petitCrochet; for (const [i, z] of [[0, 3], [0, 2], [0, 1], [0, 0], [1, 0], [2, 0], [2, 1]] as const) d.put(c.x + i, y + 1 - c.z - z, M.fer, i ? .8 : .6, 0, .3, c.z + z); d.shade(c.x + 1, y - c.z + 2, .7); d.shade(c.x + 2, y - c.z + 2, .75);
 }
-/** Le rideau qu'on a tendu pour lui, tiré contre le jambage. */
+/** Le rideau qu'on a tendu pour lui, noué au jambage par un bout de drap. Trop étroit pour qu'on se mette derrière, et on le voit : plein et pendant jusqu'à terre, il avait l'air d'une cachette, et n'en était pas une. Le noeud est haut : la queue du drap finit au-dessus de sa tête, sinon elle la cachait seule quand on longe le jambage. */
 function rideau(d: Pinceau) {
-  const { x0, x1, y } = P.cloison, z1 = 97, Y = y - 8;
+  const { x0, x1, y } = P.cloison, z1 = 97, Y = y - 8, noeud = 71, bas = 52;
   for (let x = x0 - 3; x < x1 + 3; x++) for (const k of [0, 1]) d.put(x, Y - z1 - 1 - k, M.bronze, .4 + k * .26 + (noise(x * .2, k, 3) - .5) * .2, 0, k ? .8 : -.3, z1 + 1 + k);
-  for (let x = x1 - 27; x < x1; x++) for (let z = 5; z <= z1; z++) {
-    const v = (z1 - z) / z1, u = x - (x1 - 27) + Math.sin(v * 3.2) * 2.4 * (1 - (x - x1 + 27) / 27), pli = Math.sin(u * .92 + v * .5), pli2 = Math.cos(u * .92 + v * .5); if (x < x1 - 27 + Math.sin(v * 3) * 3 + (z < 7 ? 1 : 0)) continue;
-    const raie = z > 14 && z < 18; d.put(x, Y - z, raie ? M.raie : M.laineBleue, .42 + pli * .2 + (fbm(x * .1, z * .06, 4, 2) - .5) * .12 - (z < 7 ? .16 : 0) + (z === z1 ? .16 : 0), pli2 * .72, 0, z);
+  // il pend de ses anneaux, se serre au noeud, et la queue s'ouvre à peine dessous
+  const large = (z: number) => { if (z >= noeud) { const k = (z - noeud) / (z1 - noeud); return 5 + 19 * Math.pow(k, 1.5); } const k = (noeud - z) / (noeud - bas); return 5 + 5 * Math.sin(Math.min(1, k * 1.25) * Math.PI / 2); };
+  for (let z = bas; z <= z1; z++) {
+    const l = large(z), haut = z > noeud; for (let x = Math.floor(x1 - l); x < x1; x++) {
+      const u = (x1 - x) / l, pli = Math.sin(u * (haut ? 15 : 9) + .6), pli2 = Math.cos(u * (haut ? 15 : 9) + .6); if (z < bas + 2 && Math.sin(x * 1.7) > .2) continue; const bord = u > 1 - 1.3 / l, raie = z > bas + 5 && z < bas + 9;
+      d.put(x, Y - z, raie ? M.raie : M.laineBleue, .42 + pli * .2 + (bord ? .14 : 0) + (fbm(x * .1, z * .06, 4, 2) - .5) * .12 - (Math.abs(z - noeud) < 4 ? .12 : 0) + (z === z1 ? .16 : 0), -pli2 * .72, haut ? -.2 : .1, z);
+    }
   }
-  for (let i = 0; i < 6; i++) { const x = x1 - 25 + i * 4 + (i % 2); for (const [a, k] of [[0, 0], [1, 1], [0, 3], [-1, 1]] as const) d.put(x + a, Y + 1 - z1 - k, M.bronzeNu, .6, 0, .3, z1 + k); }
+  for (let x = x1 - 7; x < x1 + 3; x++) for (let k = 0; k < 3; k++) d.put(x, Y - noeud - k + (x > x1 - 2 ? -1 : 0), M.lin, .46 + k * .1 - (x === x1 - 7 ? .14 : 0) + (noise(x * .6, k, 5) - .5) * .12, x < x1 - 4 ? -.5 : .2, k === 2 ? .5 : -.1, noeud + k);
+  for (let k = 1; k < 7; k++) d.put(x1 - 5 - (k > 3 ? 1 : 0), Y - noeud + k, M.lin, .5 - k * .03, -.3, 0, noeud - k);
+  for (let i = 0; i < 6; i++) { const x = x1 - 23 + i * 4 + (i % 2); for (const [a, k] of [[0, 0], [1, 1], [0, 3], [-1, 1]] as const) d.put(x + a, Y + 1 - z1 - k, M.bronzeNu, .6, 0, .3, z1 + k); }
 }
 /** Pièces cousues : des bouts de toutes leurs couvertures. */
 const CLAIRES = [M.paille, M.raie, M.laineRouille, M.lin] as const, SOMBRES = [M.laineBleue, M.laine, M.feutre] as const;

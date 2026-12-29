@@ -66,7 +66,7 @@ function tiedeur(w: GameWorld, v: Watcher): Sonar['heat'][number] {
 function heat(w: GameWorld, mid: Vec2): Sonar['heat'] {
   const loin = w.warm, out: Sonar['heat'] = w.braziers.flatMap(b => (b.lit ? [{ pos: { ...b.pos, z: fireZ(b) }, r: smallFire(b) ? 9 : 17, k: smallFire(b) ? .7 : .95 }] : []));
   for (const l of w.flames) if (l.power > .05) out.push({ pos: l.at, r: 10, k: l.power * .8 });
-  for (const q of w.lights) if (q.intensity > .05 && q.color[0] > q.color[2] * 1.3) out.push({ pos: q.pos, r: clamp(q.radius * .12, 6, 18), k: Math.min(.9, q.intensity * .7), plat: q.pos.z > 0 && q.pos.z < 4 }); // les lumières froides viennent du dehors : elles ne chauffent rien
+  for (const q of w.lights) if (q.intensity > .05 && !q.lointaine && q.id !== 'bruit' && q.color[0] > q.color[2] * 1.3) out.push({ pos: q.pos, r: clamp(q.radius * .12, 6, 18), k: Math.min(.9, q.intensity * .7), plat: q.pos.z > 0 && q.pos.z < 4 }); // les lumières froides viennent du dehors : elles ne chauffent rien ; un reflet (`lointaine`) ou un bruit non plus : à la forge, ils posaient sur la marche deux pieds brûlants où il n'y a personne
   for (const v of w.watchers) out.push(tiedeur(w, v));
   return out.map(q => ({ q, d: Math.hypot(q.pos.x - mid.x, q.pos.y - q.pos.z - mid.y) })).sort((a, b) => a.d - b.d).slice(0, loin ? 11 : 12).map(o => o.q).concat(loin ? [{ pos: loin.pos, r: loin.r, k: loin.k }] : []);
 }

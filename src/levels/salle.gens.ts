@@ -23,7 +23,7 @@ export class Salle {
   private bravo = 0; private haut = 0; private bas = 0; private salve: 0 | 1 | 2 = 0; private dit = -1; private assis = -1; private toux = 38;
   /** 0 : ils n'osent pas bouger .. 1 : ils s'ennuient */ agitation = .6;
   /** assis de biais, pour ne pas voir l'autre moitié */ biais = true;
-  /** 0..1 : combien applaudissent */ applaudit = 0;
+  /** 0..1 : combien applaudissent */ applaudit = 0; /** ils s'arrêtent par petits groupes de voisins, et non un par un ; la petite du premier rang, la dernière */ plaques = false;
   constructor(private w: World, vide = false) {
     this.gens = SIEGES.map(s => ({ s, rang: qui(s.cote, bruit(s.i)), q: bruit(s.i + 7), petite: s.i === PETITE, sprite: null, pose: 'droit', vers: 'droit', dans: 0, envie: bruit(s.i + 90) * 9, haut: 0, la: !vide }));
     if (!vide) void chargerPublic().then(l => { this.images = l; for (const p of this.gens) if (p.la) { p.sprite = { frame: this.image(p), x: p.s.x, y: p.s.y - .4 }; w.extraSprites.push(p.sprite); } });
@@ -40,13 +40,15 @@ export class Salle {
   /** Une part de la salle se penche, `k` 0..1, toujours les mêmes d'abord ; quand elle y croit moins, elle retombe. */
   pencher(k: number) { for (const p of this.gens) { const v = bruit(p.s.i + 41) < k ? 'penche' : 'droit'; if (p.vers !== v && p.dans <= 0 && (p.vers === 'droit' || p.vers === 'penche')) { p.vers = v; p.dans = .08 + p.q * (v === 'penche' ? .7 : 1.2); } } }
   moitie(cote: -1 | 1, pose: Pose, retard: (p: Personne) => number = p => p.s.rang * .11 + p.q * .7) { this.tous(p => (p.s.cote === cote ? pose : null), retard); }
+  /** à partir de quand celui-ci applaudit */
+  private seuil(p: Personne) { return p.petite ? .01 : this.plaques ? .05 + .75 * bruit(Math.floor(p.s.x / 74) * 5 + Math.floor(p.s.rang / 2) * 31 + 3) + .2 * p.q : p.q; }
   update(dt: number) {
     this.t += dt; const a = this.applaudit;
     for (const p of this.gens) {
       if (!p.la || p.pose.startsWith('petite_')) continue;
       // qui se penche pour de bon se hausse sur son siège : c'est ce qu'on voit depuis la scène
       const vise = p.vers === 'penche' && p.pose === 'penche' && !a ? 3 + (p.s.i & 1) : 0; if (p.haut !== vise) { p.haut += borne(vise - p.haut, -dt * 11, dt * 16); if (p.sprite) p.sprite.z = Math.round(p.haut); }
-      if (p.q < a) { const m = Math.sin(this.t * (24 + p.q * 11) + p.q * 40) > 0 ? 'mains' : 'mains_2'; if (p.pose !== m) this.montre(p, m); continue; }
+      if (this.seuil(p) < a) { const m = Math.sin(this.t * (24 + p.q * 11) + p.q * 40) > 0 ? 'mains' : 'mains_2'; if (p.pose !== m) this.montre(p, m); continue; }
       if (p.pose === 'mains' || p.pose === 'mains_2') this.montre(p, p.vers);
       if (p.dans > 0) { if ((p.dans -= dt) <= 0) { this.montre(p, p.vers); p.envie = 1.5 + p.q * 8; } continue; }
       // chacun a ses fourmis : un cou qui penche, un voisin qu'on regarde

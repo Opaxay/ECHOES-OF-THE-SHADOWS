@@ -25,6 +25,13 @@ const PERSON = (h: number, w: number): Pt[] => blob([[0, -h], [h * .07, -h * .97
 const DEBOUT: Pt[] = blob([[-3, -49], [4, -47], [9, -38], [10, -25], [8, -12], [10, 0], [-9, 0], [-9, -14], [-11, -28], [-9, -41]], 4);
 /** Un enfant de dos ou de profil : tête, épis, manteau, jambes ; 40 px de haut. */
 const PETIT = (x: number, y: number, s = 1, flip = false): Pt[][] => [oval(0, -31, 7, 7.6), [[-6, -34], [-8, -39], [-4, -38], [-3, -41], [0, -38.6], [4, -41], [4, -38], [8, -38], [6, -34]] as Pt[], blob([[-4, -25], [4, -25], [7, -16], [9, -6], [-9, -6], [-7, -16]], 4), rect(-6, -7, -1.6, 0), rect(1.6, -7, 6, 0)].map(q => at(q, x, y, s, 0, flip));
+/** L'homme au chapeau à plume, pieds en (0, 0), 66 px de haut sans la plume. Toujours debout, les deux jambes visibles : un monsieur. Sa plume retombe à droite. */
+const CHAPEAU = (x: number, y: number, s = 1, r = 0): Pt[][] => [blob([[-14, 1], [-8, -1.6], [0, -1], [8, -2], [14, -4], [12, .6], [4, 2], [-6, 2.4]], 4), blob([[-6.4, -.6], [-5.8, -7], [-2, -10], [3, -9.6], [6, -6], [6.4, -.8]], 4), blob([[3.4, -2], [5, -11], [11, -17.4], [18, -18.6], [24.6, -14], [27.4, -6], [22, -11], [16.4, -12.8], [11, -10.4], [7.6, -2.4]], 4)].map(q => at(q, x, y, s, r));
+const HOMME = (x: number, y: number, bras: Pt[][], chapeau: [x: number, y: number, r: number], s = 1): Pt[][] => [
+  blob([[-6.4, -46], [6.4, -46], [7.8, -38], [5.6, -31], [9.6, -19], [3.4, -20.6], [0, -25], [-3.4, -20.6], [-9.6, -19], [-5.6, -31], [-7.8, -38]], 3), limb([[-3.4, -23], [-5, -12], [-6, -1.4]], 5.4, 3.2), limb([[3.4, -23], [5, -12], [6, -1.4]], 5.4, 3.2), blob([[-4.4, -3], [-4.2, .4], [-12, .6], [-11, -1.6]], 3), blob([[4.4, -3], [4.2, .4], [12, .6], [11, -1.6]], 3),
+  oval(0, -51.6, 4.5, 5.4), [[-2.4, -48], [0, -42.6], [2.4, -48]] as Pt[], ...bras].map(q => at(q, x, y, s)).concat(CHAPEAU(x + chapeau[0] * s, y + chapeau[1] * s, s, chapeau[2]));
+/** Le petit du conte sur sa tige : un vrai pantin de bois, donc au trait. Pied en (0, 0), 60 px de haut. */
+const PANTIN = { corps: [oval(0, -46.4, 4.8, 5.2), blob([[-3.6, -41.4], [3.6, -41.4], [5, -35], [6.4, -29], [-6.4, -29], [-5, -35]], 3), limb([[-3.8, -40], [-8, -36], [-10.4, -31]], 3.2, 2.6), limb([[3.8, -40], [8, -36], [10.4, -31]], 3.2, 2.6), rect(-5, -29, -1.8, -22), rect(1.8, -29, 5, -22)] as Pt[][], pied: [rect(-.9, -30, .9, -3), blob([[-8, 0], [-7, -3], [0, -4.4], [7, -3], [8, 0]], 3)] as Pt[][] };
 /** Une petite lampe allumée ; (x, y) : le milieu de son pied. */
 const lampe = (k: Ink, x: number, y: number, s = 1, r = 24) => { k.edge(rect(x - 6 * s, y - 16 * s, x + 6 * s, y), { w: 1.4, tone: 0, j: .4 }); k.pen([[x - 6 * s, y - 16 * s], [x, y - 24 * s], [x + 6 * s, y - 16 * s]], { w: 1.3, tone: 0, j: .3 }); k.line(x - 7.5 * s, y + 1, x + 7.5 * s, y + 1, { w: 1.5, tone: 0, j: .3 }); k.chalk(blob([[x, y - 2.5 * s], [x + 3 * s, y - 7 * s], [x, y - 14 * s], [x - 3 * s, y - 7 * s]]), 1); k.glow(x, y - 9 * s, r, .5); };
 
@@ -446,46 +453,50 @@ const SKETCH: Record<string, Draw> = {
     for (const [r, y] of [[44, 122], [52, 134], [40, 150], [26, 166]] as const) { k.pen([[90 - r, y], [90 - r * .7, y + 1.4], [90 - r * .52, y]], { tone: 3 }); k.pen([[90 + r * .52, y], [90 + r * .7, y + 1.4], [90 + r, y]], { tone: 3 }); } k.blot(34, 196, 1.8);
   },
 
-  // la nuit monte, à la force des bras ; dessous, quelqu'un n'a pas payé sa place
+  // la nuit monte, à la force des bras ; et lui passe dessous, le chapeau levé
   coulisses_toile(k) {
     const homme = [blob([[140, 176], [138, 158], [131, 144], [126, 130], [130, 121], [140, 119], [150, 126], [155, 142], [156, 160], [158, 176]], 4), oval(126, 113, 6.6, 7.2, -.3), blob([[119, 110], [121, 104], [130, 103], [134, 109], [129, 109]], 3), limb([[134, 128], [122, 137], [108, 141]], 7, 4.4), limb([[138, 134], [126, 146], [112, 152]], 7, 4.4), blob([[140, 176], [136, 181], [147, 181], [147, 175]], 3), blob([[153, 176], [150, 181], [163, 181], [160, 175]], 3)];
-    const toile: Pt[] = [[8, 34], [112, 30], [113, 126], [8, 130]], petit = [oval(63, 155, 6.2, 6.8), [[57.6, 152], [55, 147], [59.6, 149], [60, 145.6], [63.6, 148.6], [67, 145.4], [68, 149.4], [71, 151]] as Pt[], blob([[58, 160], [64, 160], [66, 168], [64, 178], [48, 175], [51, 166]], 4), limb([[60, 176], [70, 178], [72, 186]], 5, 4), limb([[52, 174], [44, 180], [36, 181]], 5, 3.6), limb([[62, 164], [70, 167], [77, 162]], 4, 3)];
+    const toile: Pt[] = [[8, 30], [112, 26], [113, 108], [8, 112]], lui = HOMME(56, 186, [limb([[-6, -44], [-14, -49], [-16, -58]], 6, 3.6), limb([[6, -44], [12.4, -36], [11.6, -28]], 6, 3.6)], [-18, -60, -14], .88), canne: Pt[] = [[66.4, 161], [70, 185]];
     // les cintres, les cordes
-    k.pen([[4, 14], [174, 10]], { w: 2, tone: 0 }); k.pen([[4, 19], [174, 15]], {}); for (const x of [22, 60, 98]) { k.edge(oval(x, 17, 3.4, 3.4), { w: 1.3, tone: 0, j: .2 }); k.pen([[x, 21], [x + .6, 33]], { w: 1.3, tone: 0, j: .3 }); } k.edge(oval(158, 15, 5, 5), { w: 1.5, tone: 0, j: .3 }); k.pen([[62, 14], [110, 11], [155, 10.6]], { tone: 1 }); k.outside(homme, () => { k.pen([[161, 19], [128, 92], [111, 134]], { w: 1.4, tone: 0, j: .3 }); });
+    k.pen([[4, 14], [174, 10]], { w: 2, tone: 0 }); k.pen([[4, 19], [174, 15]], {}); for (const x of [22, 60, 98]) { k.edge(oval(x, 17, 3.4, 3.4), { w: 1.3, tone: 0, j: .2 }); k.pen([[x, 21], [x + .6, 29]], { w: 1.3, tone: 0, j: .3 }); } k.edge(oval(158, 15, 5, 5), { w: 1.5, tone: 0, j: .3 }); k.pen([[62, 14], [110, 11], [155, 10.6]], { tone: 1 }); k.outside(homme, () => { k.pen([[161, 19], [128, 92], [111, 134]], { w: 1.4, tone: 0, j: .3 }); });
     // la grande toile : un soir sans rien dessus, encore lourd du bas
-    k.hatch(toile, 78, 3, { rag: 1, tone: 1 }); k.hatch([[8, 34], [112, 30], [112, 78], [8, 74]], 14, 3.6, { rag: 2, tone: 1 }); k.edge(toile, { w: 1.8, tone: 0, j: .8 }); k.pen([[6, 131], [60, 129.6], [115, 127]], { w: 3, tone: 0, j: .4 }); for (const x of [28, 52, 80, 98]) k.pen([[x, 40], [x + 2, 84], [x, 125]], { tone: 2, dry: .2 });
+    k.hatch(toile, 78, 3, { rag: 1, tone: 1 }); k.hatch([[8, 30], [112, 26], [112, 66], [8, 70]], 14, 3.6, { rag: 2, tone: 1 }); k.edge(toile, { w: 1.8, tone: 0, j: .8 }); k.pen([[6, 113], [60, 111.6], [115, 109]], { w: 3, tone: 0, j: .4 }); for (const x of [28, 52, 80, 98]) k.pen([[x, 34], [x + 2, 72], [x, 107]], { tone: 2, dry: .2 });
     // le jour de la scène passe dessous
-    k.outside([...petit, ...homme], () => { k.chalk([[8, 134], [114, 130], [150, 186], [2, 190]], .3, 5); k.chalk([[8, 134], [114, 130], [118, 144], [6, 148]], .6); });
+    k.outside([...lui, ...homme], () => { k.chalk([[8, 116], [114, 112], [150, 186], [2, 190]], .3, 5); k.chalk([[8, 116], [114, 112], [118, 130], [6, 134]], .6); });
     // le treuil
     k.outside(homme, () => { k.edge(oval(105, 146, 13, 14), { w: 1.8, tone: 0 }); k.edge(oval(105, 146, 4, 4.4), { w: 1.4, tone: 0 }); for (let i = 0; i < 6; i++) { const a = i * 1.047 + .3; k.line(105 + Math.cos(a) * 5, 146 + Math.sin(a) * 5, 105 + Math.cos(a) * 12, 146 + Math.sin(a) * 13, { w: 1.3, tone: 0, j: .2 }); } k.pen([[96, 158], [90, 184]], { w: 2, tone: 0 }); k.pen([[114, 158], [119, 184]], { w: 2, tone: 0 }); k.pen([[86, 184], [124, 184]], { w: 1.6, tone: 0 }); });
-    for (const q of [...homme, ...petit]) k.fill(q, { rough: .4 }); ground(k, 186, 4, 174); k.hatch([[60, 188], [172, 188], [164, 204], [40, 204]], 3, 3, { rag: 12 }); k.outside(homme, () => bricks(k, 122, 34, 3, 16, .3));
+    for (const q of [...homme, ...lui]) k.fill(q, { rough: .4 }); k.pen(canne, { w: 1.8, tone: 0, j: .2 }); ground(k, 186, 4, 174); k.hatch([[60, 188], [172, 188], [164, 204], [40, 204]], 3, 3, { rag: 12 }); k.outside(homme, () => bricks(k, 122, 34, 3, 16, .3));
   },
 
-  // il salue déjà ; ce n'était pas lui qu'on venait chercher
+  // on lui a dit d'attendre là. La lumière s'en va, et lui ne bouge pas
   coulisses_attente(k) {
-    // une jambe tendue devant, tout le buste couché, un bras rejeté derrière, l'autre qui balaie avec le chapeau
-    const buste = blob([[128, 146], [132, 134], [124, 124], [108, 120], [94, 124], [84, 134], [88, 143], [100, 141], [112, 144], [118, 150]], 4), tete = [oval(75, 146, 7.4, 8.6, .5), blob([[82, 134], [87, 141], [80, 147], [76, 140]], 3), blob([[70, 151], [66, 157], [72, 156]], 2)], jambes = [limb([[122, 142], [126, 164], [124, 184]], 13, 6), limb([[118, 144], [106, 164], [92, 184]], 12, 5), blob([[118, 187], [119, 182], [128, 181], [131, 187]], 3), blob([[82, 187], [84, 182], [94, 181], [96, 187]], 3)];
-    const cape = blob([[106, 119], [124, 122], [138, 132], [152, 152], [164, 178], [154, 174], [150, 184], [142, 170], [136, 176], [128, 150], [118, 140]], 3), arriere = limb([[106, 124], [124, 112], [142, 100]], 7, 4), bras = limb([[90, 134], [84, 156], [68, 170]], 7, 4), chapeau = [blob([[44, 171], [56, 168], [70, 172], [80, 179], [78, 182], [62, 180], [46, 175]], 3), blob([[54, 170], [56, 161], [66, 162], [71, 173]], 3)], plume = soft([[60, 164], [48, 154], [34, 156], [26, 168], [24, 182], [28, 186]], 8), noir = [buste, ...tete, ...jambes, cape, arriere, bras, ...chapeau];
-    // des lattes, et rien derrière
-    for (let i = 0; i < 15; i++) { const x = 8 + i * 11.6; k.outside(noir, () => { k.pen([[x, 26], [x + .8, 90], [x - .4, 160]], { tone: 1, j: .5, dry: .08 }); k.pen([[x + 5, 28], [x + 5.6, 90], [x + 5, 158]], { tone: 2, j: .5, dry: .2 }); if (i > 5) k.hatch(rect(x + 5.4, 28, x + 11, 158), 88, 2.6, { tone: 2, rag: 12, keep: .5 + i * .03 }); }); }
-    k.pen([[4, 25], [174, 22]], { w: 1.8, tone: 0 }); k.outside(noir, () => { k.pen([[4, 62], [174, 60]], { w: 1.4, tone: 1 }); k.pen([[4, 160], [174, 159]], { w: 1.4, tone: 0 }); });
+    const X = 104, Y = 187, Z = 1.42, corps = PANTIN.corps.map(q => at(q, X, Y, Z)), pied = PANTIN.pied.map(q => at(q, X, Y, Z)), petit = CHAPEAU(X, Y - 50.2 * Z, .5 * Z), noir = [...corps, ...pied, ...petit];
+    // son ombre sur les lattes, plus grande que lui : la lampe est basse
+    const O = (q: Pt[][]) => q.map(p => p.map(([u, v]): Pt => [X + 38 + (u - X) * 1.12 + (Y - v) * .06, 165 - (Y - v - 24) * 1.22])), ombre = O([...corps, ...petit]);
+    // le mur : deux marques pâles, un grand chapeau, un tout petit à hauteur d'enfant
+    const grand = CHAPEAU(56, 62, 1.25), menu = CHAPEAU(90, 84, .62), marques = [...grand, ...menu], devant = [...noir, ...ombre, ...marques];
+    for (let i = 0; i < 15; i++) { const x = 8 + i * 11.6; k.outside(devant, () => { k.pen([[x, 26], [x + .8, 90], [x - .4, 160]], { tone: 1, j: .5, dry: .08 }); k.pen([[x + 5, 28], [x + 5.6, 90], [x + 5, 158]], { tone: 2, j: .5, dry: .2 }); if (i > 4) k.hatch(rect(x + .6, 28, x + 11, 158), 88, 2.6, { tone: 2, rag: 12, keep: .4 + i * .035 }); }); }
+    k.pen([[4, 25], [174, 22]], { w: 1.8, tone: 0 }); k.outside(devant, () => { k.pen([[4, 160], [174, 159]], { w: 1.4, tone: 0 }); }); for (const m of [grand, menu]) for (const q of m) k.outside(m.filter(o => o !== q), () => k.edge(q, { tone: 3, j: .3, dry: .25 })); for (const q of marques) k.chalk(q, .55, 5);
     // la lampe s'en va par la gauche, à hauteur de main ; personne ne la porte
-    k.outside([...noir], () => { k.chalk([[2, 60], [40, 70], [84, 112], [70, 190], [2, 190]], .2, 5); }); lampe(k, 18, 134, .82, 27); k.pen([[18, 114], [18, 109], [22, 107]], { w: 1.2, tone: 0, j: .2 });
-    for (const q of noir) k.fill(q, { rough: .4 }); for (const d of [-2, 0, 2]) k.line(142, 100, 148 + d, 94 + Math.abs(d) * .4 + d, { w: 1.4, tone: 0, j: .2 });
-    // la plume balaie le plancher
-    k.pen(plume, { w: 2.2, tone: 0, j: .3 }); plume.forEach(([x, y], i) => { if (i % 3 === 1 && i < plume.length - 3) { k.pen([[x, y], [x - 5, y - 1], [x - 8, y + 4]], { tone: 0, w: 1.3, j: .2 }); k.pen([[x, y], [x + 4, y + 3], [x + 4, y + 8]], { tone: 0, w: 1.2, j: .2 }); } });
-    ground(k, 187, 6, 172); k.hatch([[78, 189], [168, 189], [176, 202], [90, 202]], 3, 2.8, { rag: 10 }); rature(k, 'coulisses_attente');
+    k.outside(devant, () => { k.chalk([[2, 60], [40, 70], [96, 120], [112, 190], [2, 190]], .2, 5); }); lampe(k, 18, 134, .82, 27); k.pen([[18, 114], [18, 109], [22, 107]], { w: 1.2, tone: 0, j: .2 });
+    for (const q of ombre) k.fill(q, { rough: .3 });
+    // lui, au trait : du bois peint, et la plume de l'autre en tout petit
+    k.pen([[X, Y - 30 * Z], [X, Y - 4 * Z]], { w: 2.4, tone: 0, j: .2 }); k.edge(pied[1]!, { w: 1.5, tone: 0, j: .2 }); k.hatch(pied[1]!, 20, 2, { tone: 1 });
+    for (const q of [corps[2]!, corps[3]!, corps[4]!, corps[5]!, corps[1]!, corps[0]!]) { k.chalk(q, .5, 5); k.edge(q, { w: 1.5, tone: 0, j: .15 }); } k.hatch(corps[1]!, 80, 2, { tone: 1, rag: 0 }); for (const u of [-2.6, 2.6]) k.fill(oval(X + u, Y - 45.6 * Z, 1, 1.4)); k.pen([[X - 2, Y - 43 * Z], [X, Y - 42.6 * Z], [X + 2, Y - 43 * Z]], { tone: 1, j: .1 }); k.edge(oval(X, Y - 40.6 * Z, 1.8, 1.8), { w: 1.2, tone: 0, j: .1 }); for (const q of petit.slice(0, 2)) k.fill(q, { rough: 0 }); k.chalk(petit[2]!, 1, 5); k.edge(petit[2]!, { w: 1.3, tone: 0, j: .1 });
+    // deux croix de craie : la sienne, et la grande, vide
+    ground(k, 187, 6, 172); k.outside(noir, () => { for (const [x, y, r] of [[72, 196, 12], [X, 196, 7]] as const) for (const f of [-1, 1]) { k.pen([[x - r, y - f * r * .4], [x + r, y + f * r * .4]], { w: 1.3, tone: 1, j: .3 }); } });
+    k.hatch([[122, 189], [172, 189], [176, 200], [130, 200]], 3, 2.8, { rag: 10 }); rature(k, 'coulisses_attente');
   },
 
-  // de dos, tout le monde regarde la même petite chose
+  // il est resté, les bras ouverts ; et de dos, tout le monde attend avec lui
   lampe_scene(k) {
     const Y = 150, nuques: Pt[][] = []; for (const [x, y, r] of [[14, 204, 15], [48, 208, 16], [82, 203, 15], [118, 208, 16.5], [152, 204, 15.5], [31, 184, 9], [62, 186, 9.4], [99, 184, 9], [134, 186, 9.6], [168, 185, 9]] as const) { nuques.push(oval(x, y - r * .5, r * .56, r * .66)); nuques.push(blob([[x - r * 1.05, y + r], [x - r, y + r * .5], [x - r * .5, y + r * .14], [x + r * .5, y + r * .14], [x + r, y + r * .5], [x + r * 1.05, y + r]], 3)); }
-    const porte: Pt[] = [[136, 98], [154, 98], [154, Y - 14], [136, Y - 14]];
+    const lui = HOMME(118, Y - 14, [limb([[-6, -44], [-16, -46], [-26, -50]], 6, 3.4), limb([[6, -44], [16, -46], [26, -50]], 6, 3.4), oval(-28, -51, 2.6, 2), oval(28, -51, 2.6, 2), blob([[-4, -46], [-12, -45], [-15, -36], [-14.6, -24], [-12.6, -9], [-7, -8], [-4, -24]], 3)], [0, -56, 0], 1.08);
     // le cadre, deux grands rideaux
     for (const f of [-1, 1]) { const X = (u: number) => f < 0 ? u : 178 - u; k.pen([[X(22), 14], [X(26), 60], [X(20), 110], [X(27), 166]], { w: 1.8, tone: 0 }); for (const u of [3, 8, 13, 18]) k.pen([[X(u), 16], [X(u + 2), 70], [X(u - 1), 166]], { tone: u % 2 ? 1 : 0, w: 1.3, j: .8 }); k.hatch([[X(1), 14], [X(21), 14], [X(25), 166], [X(1), 166]], 86, 2.8, { tone: 1, rag: 8 }); }
     k.pen([[2, 12], [46, 17], [89, 12], [132, 17], [176, 12]], { w: 2, tone: 0 }); for (let i = 0; i < 12; i++) k.pen([[6 + i * 14.6, 14], [8 + i * 14.6, 20], [6 + i * 14.6, 26]], { tone: 1, j: .4 }); k.hatch([[2, 4], [176, 4], [176, 12], [2, 12]], 4, 2.2, { tone: 0, rag: 2 });
-    // la toile du fond est claire, il n'y a rien dessus ; au fond, une petite porte
-    k.chalk([[28, 28], [150, 28], [150, Y - 14], [28, Y - 14]], .22, 5); k.edge([[28, 28], [150, 27], [150, Y - 14], [28, Y - 13]], { tone: 2, j: .8 }); k.edge(porte, { w: 1.6, tone: 0 }); k.hatch(porte, 86, 3, { rag: 1, tone: 1 }); k.fill(oval(140, 119, 1.2, 1.2));
+    // la toile du fond est claire ; son ombre y tient toute la place
+    k.outside(lui, () => k.chalk([[28, 28], [150, 28], [150, Y - 14], [28, Y - 14]], .3, 5)); k.edge([[28, 28], [150, 27], [150, Y - 14], [28, Y - 13]], { tone: 2, j: .8 }); for (const q of lui) k.fill(q, { rough: .3 });
     // les planches
     k.pen([[22, Y - 14], [156, Y - 14]], { w: 1.4, tone: 0 }); k.pen([[20, 167], [158, 166]], { w: 2, tone: 0 }); for (const u of [-3, -2, -1, 0, 1, 2, 3]) k.pen([[89 + u * 17, Y - 13], [89 + u * 21.4, 166]], { tone: 2, j: .4 });
     lampe(k, 77, 122, .8, 26); k.pen([[77, 102.6], [77, 98], [73, 96]], { w: 1.2, tone: 0, j: .2 }); k.chalk([[52, 140], [104, 140], [116, 160], [40, 160]], .3, 5); rature(k, 'lampe_scene');

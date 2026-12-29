@@ -100,8 +100,8 @@ export function poutre(d: Deco) {
   const { x0, x1, z0, z1 } = G.poutre, N = G.nord, c = G.crochets, t = G.toile;
   d.face(N + 5, x0, x1, z0, z1, M.poutre, (x, z) => .52 + grain(x, z, 71) + (z === z1 ? .22 : z === z0 + 1 ? -.22 : 0) - (x % 61 === 0 ? .2 : 0)); d.flat(z1, x0, x1, N - 1, N + 5, M.poutre, x => .7 + grain(x, 2, 72));
   const poulie = (x: number) => { d.face(N + 7, x - 5, x + 6, z0 - 5, z1 + 3, M.fer, (X, z) => { const q = Math.hypot(X - x, z - (z0 + 4)); return q < 5.4 ? { m: q < 1.6 ? M.suie : q < 4 ? M.or : M.fer, t: q < 1.6 ? .1 : .62 - (X - x) * .05 + (z - z0 - 4) * .04 } : Math.abs(X - x) < 1.6 && z > z0 + 4 ? .5 : null; }); };
-  // deux brins, l'un sur l'autre, qui courent vers l'est
-  for (const [de, a, z] of [[c.x - c.ecart, t.x - 38, z1 + 3], [c.x + c.ecart, t.x + 38, z1 + 1]] as const) for (let x = de; x <= a; x++) d.put(x, N + 7 - z, M.corde, x % 4 < 2 ? .72 : .46, 0, .4, z);
+  // deux brins, l'un sur l'autre, en travers de la poutre : de chaque crochet, l'oeil court vers l'est et redescend jusqu'à la toile
+  for (const [de, a, z] of [[c.x - c.ecart, t.x - 38, z0 + 8], [c.x + c.ecart, t.x + 38, z0 + 4]] as const) for (let x = de; x <= a; x++) { d.put(x, N + 7 - z, M.corde, x % 4 < 2 ? .92 : .66, 0, .5, z); d.put(x, N + 8 - z, M.corde, x % 4 < 2 ? .5 : .34, 0, -.3, z - 1); }
   for (const x of [c.x - c.ecart, c.x + c.ecart, t.x - 38, t.x + 38]) poulie(x);
 }
 

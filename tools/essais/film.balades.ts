@@ -35,13 +35,14 @@ export const BALADES: Record<string, Tour> = {
   fonderie: { ecart: [[['va', 262, 194], ['sonne']]], note: '« encoche » : sur le chemin, dans la suite. « veillee » : près de l’arrivée mais dans la ronde, pas obligatoire : à l’écart.' },
   lampes: { ecart: [], note: '« refus » se sonne dans la petite chambre de l’est, facultatif : pas filmé.' },
   coulisses: {
-    note: 'Aucun des deux n’est obligatoire, mais les deux murs gravés bordent le chemin : les deux sont dans la suite.',
-    balade: [['va', 150, 332], ['attend', 1.2], ['va', 214, 334], ['leve', 2], ['attend', 1], ['sonne'], ['va', 420, 326], ['leve', 1.6], ['va', 640, 332], ['leve', 2], ['attend', 1], ['va', 706, 322], ['sonne'], ['va', 836, 296], ['leve', 1.6], ['attend', .8]],
+    note: '« coulisses_attente » : obligatoire, personne ne tourne la roue avant. Le robot le sonne lui-même (tools/singe.ts).',
+    balade: [['va', 150, 332], ['attend', 1.2], ['va', 214, 334], ['leve', 1.6], ['attend', 1]],
+    etape: w => w.checkpointId, arrets: { ouvert: [['va', 836, 296], ['leve', 1.6], ['attend', .8]] },
   },
   salle: {
-    note: '« dernier_soir » et « signe » : obligatoires, l’histoire attend qu’on sonne.',
-    balade: [['va', 130, 316], ['attend', 1], ['va', 300, 300], ['leve', 1.8], ['attend', 1], ['va', 420, 270], ['leve', 1.6]],
-    etape: w => String(w.flags.sl_etape ?? 0), arrets: { '*': [['va', 240, 306], ['attend', 6]], 0: [], 4: [['va', 240, 306], ['attend', 3], ['ramasse'], ['va', 214, 300], ['attend', 1]], 9: [['va', 122, 330], ['attend', 1.5]] },
+    note: '« dernier_soir » : obligatoire, l’histoire attend qu’on sonne.',
+    balade: [['va', 110, 316], ['attend', 1.5]],
+    etape: w => String(w.flags.sl_etape ?? 0), arrets: { '*': [['va', 200, 306], ['attend', 5]], 0: [], 2: [['attend', 1.5]], 7: [['reprend'], ['va', 140, 326], ['attend', 2]], 8: [['va', 122, 330], ['attend', 1.5]] },
   },
   dessous: {
     note: 'Pas de souvenir gravé ici. Obligatoire : la traversée, puis la petite maison. La fin filmée est la première des deux issues.',

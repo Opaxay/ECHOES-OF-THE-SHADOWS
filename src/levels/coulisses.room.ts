@@ -1,7 +1,7 @@
 /**
  * LES COULISSES : définition de salle. Le peintre (tools/rooms/coulisses.ts), les collisions et la logique lisent CETTE géométrie.
  * Deux images de 480 px qui se recouvrent sur le magasin des décors :
- *  - à l'ouest, le mur de lattes et le tas d'accessoires, avec sa lampe à la place juste (30 px à droite, 38 devant) ;
+ *  - à l'ouest, le mur de lattes, deux croix de craie, un pantin de bois sur la petite, et la lampe à pied qui fait son ombre ;
  *  - à l'est, le mur du treuil, ses deux crochets, et la toile de nuit qui bouche le passage vers la scène.
  * Au-dessus du cadre ordinaire (z > 142), les cintres : on ne les voit qu'en entrant, et quand la toile monte.
  */
@@ -11,8 +11,8 @@ import type { Ambience, ItemId, Light, Occluder, Rect, RoomDef, Vec2, Vec3 } fro
 const N = 264, S = 376;
 /** milieu des deux crochets : tout le compte du treuil s'en déduit */
 const X0 = 640;
-/** le tas : le milieu du corps de l'Acteur */
-const TAS: Vec2 = { x: 236, y: N + 36 };
+/** la petite croix de craie, où quelqu'un attend ; la grande est à côté, vide */
+const PETITE: Vec2 = { x: 232, y: N + 32 };
 
 export const COULISSES_GEO = {
   w: 960, h: 392, nord: N, sud: S, ouest: 14, est: 926,
@@ -20,7 +20,11 @@ export const COULISSES_GEO = {
   cadre: 122,
   velours: { x0: 0, x1: 46 },
   lattes: { x0: 92, x1: 352, h: 146 },
-  tas: TAS, lampe: { x: TAS.x + 30, y: TAS.y + 38 } as Vec2,
+  croix: { petite: PETITE, grande: { x: PETITE.x - 48, y: N + 40 } as Vec2 }, lampe: { x: PETITE.x - 14, y: PETITE.y + 44 } as Vec2,
+  /** au mur, la marque pâle de deux chapeaux : le grand au clou d'un homme, le petit à hauteur d'enfant */
+  chapeaux: { grand: { x: PETITE.x - 56, z: 72 }, petit: { x: PETITE.x - 22, z: 38 } },
+  /** le signe creusé dans le mur, au-dessus d'eux */
+  signe: { x: PETITE.x - 8, z: 100 },
   /** châssis rangés debout, vus de dos ; la malle aux étoffes ; le tableau où chaque chose avait sa place */
   chassis: { x0: 366, x1: 468, y1: N + 24, h: 132 },
   malle: { x0: 488, x1: 548, y1: N + 20, h: 26 },
@@ -37,14 +41,8 @@ export const COULISSES_GEO = {
 } as const;
 const G = COULISSES_GEO;
 
-/**
- * Les quatre morceaux de l'Acteur, à leur place : la craie autour de leurs pieds est au sol. Tous de face.
- * `bit` : ce qu'ils sont dans son corps, voir Puppet.forme (src/puppets/acteur.ts).
- */
-export const PLACES: readonly { id: ItemId; x: number; y: number; bit: number }[] = [
-  { id: 'cerceau', x: TAS.x, y: TAS.y - 7, bit: 1 }, { id: 'mannequin', x: TAS.x + 37, y: TAS.y - 2, bit: 2 },
-  { id: 'cape_theatre', x: TAS.x, y: TAS.y, bit: 4 }, { id: 'perche', x: TAS.x, y: TAS.y + 13, bit: 8 },
-];
+/** Ce qui se prend ici, à sa place, de face. Le cerceau attend au pied du tableau des accessoires ; le petit pantin, sur sa croix. */
+export const PLACES: readonly { id: ItemId; x: number; y: number }[] = [{ id: 'cerceau', x: 560, y: N + 24 }, { id: 'mannequin', x: PETITE.x, y: PETITE.y }];
 
 /** Le jour de la scène vient du nord, bas : par la toile (r : un trait dessous, les trous des étoiles), puis à flots (g). */
 export const JOUR: Vec3 = { x: -.16, y: -.82, z: .55 };
@@ -53,9 +51,11 @@ export const AMBIANCE: Ambience = {
   sunDir: JOUR, sunColor: [1.05, .66, .3], sunChannel: 'r',
   fog: [.1, .09, .2], fogAmount: .16,
   // le toit a des fentes : la poussière des cintres y prend le soir
-  shafts: [{ x0: 118, x1: 132, top: 0, bottom: 236, slant: .3, strength: .2 }, { x0: 402, x1: 424, top: 0, bottom: 262, slant: .3, strength: .24 }, { x0: 588, x1: 598, top: 0, bottom: 220, slant: .3, strength: .16 }], echo: 0,
+  shafts: [/* celle-ci tombe sur la petite croix : même sans lampe, on voit qu'il attend */ { x0: PETITE.x - 72, x1: PETITE.x - 52, top: 0, bottom: PETITE.y - 60, slant: .3, strength: .2 }, { x0: 402, x1: 424, top: 0, bottom: 262, slant: .3, strength: .24 }, { x0: 588, x1: 598, top: 0, bottom: 220, slant: .3, strength: .16 }], echo: 0,
 };
 export const LUMIERES: readonly Light[] = [
+  // le jour de la fente, sur le petit qui attend
+  { id: 'fente', pos: { x: PETITE.x - 12, y: PETITE.y + 34, z: 96 }, radius: 100, color: [.56, .66, 1.1], intensity: .42, flicker: 0, castsShadow: false, lointaine: true },
   // ce que la toile laisse passer de la scène
   { id: 'toile', pos: { x: G.toile.x, y: N + 16, z: 34 }, radius: 150, color: [1.05, .62, .34], intensity: .34, flicker: .06, castsShadow: false },
   // la nuit des cintres : assez pour lire les bois, pas assez pour jouer

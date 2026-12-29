@@ -57,7 +57,7 @@ describe('l\'encre partout', { timeout: 60_000 }, () => {
     for (let i = 1; i < l.length; i++) expect(autres(l[i]!, l[i - 1]!), `image ${i}`).toBeLessThan(tout * .28); for (const id of ['geant_bois', 'ailes_bois']) expect(w.objects.find(o => o.model === id)).toMatchObject({ castsShadow: true, auSol: true });
   });
   it('aux coulisses, le rond garde son ombre par terre, et le mur lui rend l\'autre', () => {
-    const vu = new Set<string>(), { w, r } = entrer(coulisses(), 'start', {}, q => { const o = q.objects.find(k => k.model === 'cerceau'); if (!o) return; if (o.auSol === true) vu.add('au sol'); if (!vu.has('au sol')) return; expect(o.castsShadow).toBe(true); vu.add(typeof o.auSol); });
+    const vu = new Set<string>(), { w, r } = entrer(coulisses(), 'start', { echo_coulisses_attente: 1 }, q => { const o = q.objects.find(k => k.model === 'cerceau'); if (!o) return; if (o.auSol === true) vu.add('au sol'); if (!vu.has('au sol')) return; expect(o.castsShadow).toBe(true); vu.add(typeof o.auSol); });
     r.pick('cerceau'); r.stow(); r.place('cerceau', CO.crochets.x, CO.nord + 32); r.stow(); r.putLantern(CO.crochets.x - 44, CO.nord + 96); r.takeLamp('rampe'); r.putLamp(CO.crochets.x + 46, CO.nord + 96); r.notch('rampe', 0);
     expect(r.until(() => vu.has('au sol'), 12)).toBe(true); expect(r.until(() => vu.has('number'), 14)).toBe(true); r.wait(2); expect(w.objects.find(o => o.model === 'cerceau')!.auSol).toBe(false);
   });

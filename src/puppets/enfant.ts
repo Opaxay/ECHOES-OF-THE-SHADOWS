@@ -1,12 +1,14 @@
 /**
  * L'ENFANT. Sept ou huit ans, un manteau trop grand taillé dans celui d'un autre, des manches qui avalent les mains, une mèche qui ne tient pas.
  * Un manteau et une tête ronde : c'est tout ce qu'il faut pour le reconnaître.
+ * `forme` 1 : le petit du conte, coiffé du même chapeau à plume que son papa, en tout petit. Il l'ôte pour `salue`.
  */
 import type { PuppetPose } from '../core/types';
 import { atelier, borne, bruit, courbe, enRoute, lisse, mel, plus, sanglot, TAU, type Anim } from './pose';
 import { chaussure, robe, type Plume } from './plume';
 import { buste, humain, pas, vitesse } from './humain';
-import { corps, dans, dir, entre, p, REPOS, surTete, va, type Corps, type Gabarit, type P } from './squelette';
+import { feutre } from './chapeau';
+import { angle, corps, dans, dir, entre, p, REPOS, surTete, va, type Corps, type Gabarit, type P } from './squelette';
 import type { Instant } from './personnage';
 import { CONTACT } from './contacts';
 
@@ -18,6 +20,8 @@ const base: PuppetPose = {
   lmain: 0, lmain2: 0, lcou: 0, lbuste: 0, lsiege: 0, lpieds: 0, lcapuche: 0, ltete: 0,
   // en l'air : pend 1 = les pieds se comptent depuis le bassin, en (p1x, p1y)
   pend: 0, p1x: 1.6, p1y: -9.4, p2x: 0, p2y: -9.8,
+  // son petit chapeau : 0 sur la tête, 1 dans la main 1, cha son inclinaison alors ; pench : de travers
+  ch: 0, cha: 0, pench: 0, vole: 0, volx: 0, volz: 0, dresse: 0,
 };
 const { cles } = atelier(base);
 const D = CONTACT.porteEnfant, T_MAIN = 2 * 4 / (0.6 * vitesse(6.6, 0.6, 1.3)); // même allure que la mère quand il lui tient la main
@@ -477,6 +481,43 @@ const anims: Record<string, Anim> = {
   trebuche: cles(1.7, false, [
     [0, { bust: 6 }], [0.08, { f1x: -3, f1y: 0 }], [0.24, { bust: 34, dos: 10, bx: 3.6, by: 10, m1x: 8, m1y: 1, m2x: 6, m2y: 4, o1: 1, o2: 1, tete: -20, f1x: -5, f1y: 2.4, f1a: -50 }], [0.42, { f1x: 9.4, f1y: 0, f1a: 0, by: 8.6, bust: 30 }, 'choc'], [0.6, { bust: 22, m1x: 7, m1y: -5 }], [0.7, { f2x: -2, f2y: 0 }], [0.95, { f2x: 4, f2y: 1.4 }], [1.15, { f2x: 6, f2y: 0, by: 11.2, bx: 6.4 }], [1.7, { bust: 6, dos: 6, bx: 6.6, tete: 10, by: 11.6, m1x: 1.6, m1y: -10.4, m2x: 2.4, m2y: -10.4, o1: 0.1, o2: 0.1 }],
   ], { fondu: 0.12, evts: [{ t: 0.06, nom: 'trebuche' }, { t: 0.41, nom: 'pas' }] }),
+  // ───── LE PETIT DU CONTE (forme 1) ─────
+  // Sur les épaules de son papa qui se lève. Il s'accroche au grand chapeau ; et puis non, il lâche tout : les deux bras en l'air, et la plume toute droite !
+  juche: cles(8.4, false, [
+    [0, { lsiege: 1, lpieds: 1, pend: 1, p1x: 5.4, p1y: -5.2, p2x: 6.4, p2y: -4.6, lcapuche: 1, bust: 6, dos: 8, tete: 10, m1x: 4, m1y: 2, m2x: 6, m2y: -6, dresse: 0 }], [0.4, { bust: 12, tete: 18 }], [1.1, { bust: 14, dos: 10, tete: 16, ep: 1.4 }], [1.6, { lcapuche: 1, bust: 2, dos: 6, tete: -4 }], [1.9, { ep: 0, dresse: 0 }],
+    // un bras, puis l'autre, en grand V : rien ne les touche, on les compte de loin
+    [2, { m2x: 6, m2y: -5, o2: 0, k2: 1 }], [2.1, { lcapuche: 0.4, m1x: 9, m1y: 3, o1: 1 }], [2.5, { lcapuche: 0, m1x: 8.4, m1y: 7.6, k1: 0.3, bust: -3, dos: 0, tete: -8, bouche: 0.6, o1: 1, dresse: 1, m2x: -4, m2y: -4, k2: -0.3 }], [2.9, { m2x: -9, m2y: 7, o2: 1 }],
+    [2.8, { m1x: 9, m1y: 6.4 }], [3.3, { m1x: 6.6, m1y: 9.2, m2x: -10.4, m2y: 4.4 }], [3.8, { m1x: 10, m1y: 5, m2x: -7.4, m2y: 8.6, bust: -6 }], [4.3, { m1x: 6.6, m1y: 9.2, m2x: -10.4, m2y: 4.4, bust: -1 }], [4.8, { m1x: 9, m1y: 6.8, m2x: -9, m2y: 7, bust: -4, tete: -12 }],
+    [5.6, { m1x: 10.4, m1y: 4, m2x: -10.4, m2y: 3.6, tete: -4, bouche: 0.1 }], [6.4, { m1x: 10.4, m1y: 3.4, bust: -1, tete: 2 }], [7, { m1x: 7, m1y: 9, m2x: -10, m2y: 5, bouche: 0.6 }], [7.6, { m1x: 10, m1y: 5, m2x: -7, m2y: 8.8 }], [8.4, { m1x: 8.4, m1y: 7.6, k1: 0.3, m2x: -9, m2y: 7, k2: -0.3, o1: 1, o2: 1, bust: -3, dos: 0, tete: -8, lcapuche: 0, lsiege: 1, lpieds: 1, dresse: 1, bouche: 0.6 }],
+  ], { reprise: 2.9, fondu: 0.35 }),
+  // Par-dessus le chapeau, les jambes en l'air, et par terre. (le sol : 1,5 s)
+  descend_juche: cles(2.4, false, [
+    [0, { lsiege: 1, pend: 1, lpieds: 1, lcapuche: 0, dresse: 1, p1x: 5.4, p1y: -5.2, p2x: 6.4, p2y: -4.6, bust: -4, tete: -8, m1x: 7, m1y: 8, m2x: -6, m2y: 8, k2: -0.5, o1: 1, o2: 1 }], [0.36, { lpieds: 0, bust: 6, tete: 10, m1x: 7, m1y: 2, m2x: 6, m2y: 1, k2: 0.6 }], [0.7, { p1x: 5, p1y: -6, p2x: 7, p2y: -4.6, bust: -4 }], [1.1, { p1x: 0.6, p1y: -9.6, p2x: -2, p2y: -9, bust: 6, tete: 20 }], [1.4, { pend: 1, p1x: 2, p1y: -9.6, p2x: 0, p2y: -9.8, lsiege: 1 }],
+    [1.54, { lsiege: 0, pend: 0, by: 9.6, bx: 0, bust: 14, tete: 22, f1x: 2.2, f2x: -2 }, 'choc'], [1.8, { by: 12.2, bust: -2, m1x: 5, m1y: -5, m2x: 4, m2y: -7, o1: 0.2, o2: 0.2, dresse: 0 }], [2.4, { by: 11.9, bust: 1, tete: -4, k2: 1, m1x: 1.6, m1y: -10.6, m2x: 2.4, m2y: -10.4, o1: 0, o2: 0 }],
+  ], { evts: [{ t: 1.52, nom: 'sol' }] }),
+  // Il court, il saute, et ses deux bras se ferment autour du cou. Son chapeau, lui, n'a pas suivi : il tombe derrière lui. Deux têtes, l'une contre l'autre, et du jour entre les deux. (le choc : 0,5 s ; le chapeau par terre : 0,95 s ; un talon bat : 1,1 s)
+  etreinte: cles(8, false, [
+    [0, { bust: 14, by: 11.4, m1x: -5, m1y: -6, m2x: 5, m2y: -4, pend: 0, tete: -10, vole: 0 }], [0.14, { by: 9.6, bust: 20, f1x: 3, f2x: -3 }], [0.24, { pend: 0 }], [0.26, { by: 13.4, bx: 2, bust: 10, m1x: 8, m1y: 4, m2x: 8.6, m2y: 6, lbuste: 0, f1a: -40, f2a: -40, o1: 0.8 }], [0.34, { pend: 1, p1x: -5, p1y: -8, p2x: -6.4, p2y: -6.6, lcou: 0 }], [0.36, { vole: 0 }], [0.5, { lbuste: 1, lcou: 1, tete: 0, bust: 4, bx: 6, by: 16, o1: 0.3 }, 'choc'],
+    [0.94, { vole: 1 }, 'choc'], [0.78, { p1x: 4, p1y: -8.4, p2x: 5.4, p2y: -7.4, bust: -14, tete: -8 }], [1.1, { p1x: -6.4, p1y: -6.4, p2x: -0.6, p2y: -9.8, bust: -9 }], [1.35, { p1x: -3, p1y: -9 }], [1.6, { p1x: -6.2, p1y: -6.6, p2x: 0, p2y: -9.8, tete: 6, bust: -8, dos: 3 }], [2, { p1x: -1.6, p1y: -9.6, p2x: 0.4, p2y: -9.8, bust: -8, dos: 3, tete: 8 }],
+    // il se blottit ; il s'écarte un peu, pour être sûr que c'est lui ; il se blottit encore
+    [3, { tete: 13, bust: -5, p1x: -1, ep: 1 }], [4.2, { tete: 13, bust: -6, ep: 0 }], [4.7, { tete: -6, bust: -13 }], [5.6, { tete: -4, bust: -12, p2x: -2, p2y: -9.4 }], [6.2, { tete: 13, bust: -5, ep: 1.2 }], [7, { tete: 11, bust: -6, ep: 0, p1x: -2.4 }], [8, { p1x: -1.6, p1y: -9.6, p2x: 0.4, p2y: -9.8, bust: -8, dos: 3, tete: 8, vole: 1, lbuste: 1, lcou: 1, pend: 1, bx: 6, by: 16 }],
+  ], { reprise: 2, fondu: 0.16, evts: [{ t: 0.24, nom: 'saute' }, { t: 0.5, nom: 'serre' }, { t: 0.94, nom: 'chapeau' }] }),
+  // On le repose. Le cou, il ne le lâche qu'une fois les deux souliers à terre. Il se retourne, il ramasse son chapeau, et il se recoiffe pour son papa. (le sol : 0,95 s ; coiffé : 2,3 s)
+  retombe_etreinte: cles(3, false, [
+    [0, { lbuste: 1, lcou: 1, pend: 1, vole: 1, ch: 0, tete: 8, dos: 3, bust: -8, bx: 6, by: 16, p1x: -1.6, p1y: -9.6, p2x: 0.4, p2y: -9.8 }], [0.3, { p1x: 1.4, p1y: -9.4, p2x: 0.6, p2y: -9.8, lbuste: 1, tete: 14 }], [0.94, { lbuste: 0, pend: 0, by: 9.8, bx: 0.6, bust: 6, tete: -4, f1x: 2, f2x: -2 }, 'choc'], [0.8, { pend: 1 }], [1, { lcou: 1, by: 10.2 }], [1.2, { lcou: 0, m1x: 5, m1y: -4, m2x: 5.6, m2y: -3, by: 11.9, bx: 0, bust: 0, tete: -10 }],
+    [1.24, { cap: 1 }], [1.34, { cap: -1 }], [1.7, { by: 6.8, bx: 0.8, bust: 44, dos: 18, tete: 10, m1x: 6, m1y: -9, k1: 0.6, o1: 0.4, g1: 1, g2: 1 }], [1.68, { ch: 0 }], [1.8, { ch: 1, cha: 8, vole: 1 }], [1.82, { vole: 1 }], [1.9, { vole: 0 }], [2.1, { by: 11.9, bust: 0, dos: 4, tete: -4, m1x: 5, m1y: 6.6, cha: -8, k1: 0.8 }], [2.12, { cap: -1 }], [2.22, { cap: 1 }], [2.26, { ch: 1 }], [2.34, { ch: 0 }], [2.4, { m1x: 4.6, m1y: 6.4, by: 11, tete: 0 }, 'choc'], [2.6, { by: 12.2, tete: -16 }], [3, { by: 11.9, bust: 0, dos: 4, bx: 0, tete: -14, m1x: 1.6, m1y: -10.6, k1: 1, m2x: 2.4, m2y: -10.4, o1: 0 }],
+  ], { fondu: 0.25, evts: [{ t: 0.94, nom: 'sol' }, { t: 1.78, nom: 'chapeau' }, { t: 2.36, nom: 'chapeau' }] }),
+  // Comme papa : le chapeau, tout droit, sur la pointe des pieds. Il le remet ; il lui tombe sur les yeux.
+  salue: cles(5.2, false, [
+    [0, {}], [0.2, { tete: -20 }], [0.6, { by: 11, m1x: 4, m1y: -4 }], [0.92, { m1x: 4.4, m1y: 8, k1: 0.8, by: 12 }], [0.96, { ch: 0, cha: -6 }], [1.06, { ch: 1 }], [1.4, { m1x: 6.6, m1y: 10.6, k1: 0.3, cha: 20, by: 13.2, f1a: -28, f2a: -28, bust: -8, tete: -14, m2x: -3, m2y: -8.6 }], [1.7, { tete: 14 }], [2, { tete: -14 }], [2.8, { m1x: 7, m1y: 10.4, k1: 0.3, cha: 26, by: 13, f1a: -24, f2a: -24, bust: -8 }],
+    [3.1, { m1x: 4.4, m1y: 8.4, k1: 0.8, cha: -4, by: 11.8, f1a: 0, f2a: 0, ch: 1 }], [3.22, { ch: 0, pench: 0 }], [3.3, { pench: 0 }], [3.44, { pench: 26, tete: 10, m1x: 3.4, m1y: 2, bust: 0 }, 'choc'], [3.9, { pench: 26, tete: 6 }], [4.1, { m1x: 6, m1y: 6.4, k1: 1 }], [4.3, { pench: 0, m1y: 9, tete: -8 }], [4.7, { m1x: 2, m1y: -10 }], [5.2, { m2x: 2.4, m2y: -10.4, k1: 1 }],
+  ], { fondu: 0.3, evts: [{ t: 1, nom: 'chapeau' }, { t: 3.2, nom: 'chapeau' }] }),
+  // Comme papa aussi : les bras grands ouverts. Trop haut. Il vérifie l'un, il vérifie l'autre, il bascule un peu, et il tient, très sérieux.
+  bras_ouverts: cles(8, false, [
+    [0, {}], [0.25, { by: 11, m1x: 1, m1y: -10, m2x: 0, m2y: -10 }], [0.6, { m1x: 7, m1y: 9, k1: 0.6, o1: 1, by: 12.6, bust: -8, tete: -14 }], [0.7, { m2x: -7, m2y: 8.6, k2: -0.6, o2: 1 }], [1.1, { tf: 1, tete: -10 }], [1.3, { m1x: 11, m1y: 1.4, by: 11.8 }], [1.5, { m2x: -7.4, m2y: 8.4 }], [1.62, { tf: -1, tete: -6 }], [1.95, { m2x: -11, m2y: 0.6, bust: 6, bx: 0.8 }], [2.3, { tf: -1, bust: -9, bx: -1, f1y: 0, f1a: 0 }], [2.5, { f1y: 1.6, f1a: 14, tf: 1 }], [2.8, { f1y: 0, f1a: 0, bust: -3, bx: 0, tete: -12 }],
+    [3.4, { m1x: 11, m1y: 1.6, m2x: -11, m2y: 1.4, bust: -4 }], [5, { m1y: -1, m2y: 0.4, tete: -8 }], [5.4, { m1y: 2.6, by: 12.2 }], [6.4, { m2y: -1 }], [6.8, { m2y: 2.4 }], [8, { m1x: 11, m1y: 1.6, m2x: -11, m2y: 1.4, bust: -4, tete: -12, by: 11.8 }],
+  ], { reprise: 3.4, fondu: 0.35 }),
+  // ───── fin du petit du conte ─────
   // Il ne dort pas. Il ne dort pas du tout. Regarde.
   lutte_sommeil: cles(8, true, [
     [0, { by: 11.5, bust: 5, dos: 10, tete: 16 }], [1.7, { tete: 46, dos: 17, cou: 16, by: 10.9, bx: 1.6 }], [1.92, { tete: -4, dos: 3, cou: 4, by: 12, bx: -0.6, ep: 1.6 }, 'choc'], [2.6, { tete: 2, ep: 0 }], [3.1, { m1x: 1.6, m1y: -10.6, m2x: 2.4, m2y: -10.4 }], [3.6, { m1x: 4.4, m1y: 5.4, k1: 0.8, a1: -60, o1: 0, m2x: 5, m2y: 4.8, k2: 0.8, a2: -60, o2: 0, tete: 22, dos: 8 }], [4, { m1y: 4.6, m2y: 5.4 }], [4.3, { m1y: 5.4, m2y: 4.6 }], [4.6, { m1y: 4.6, m2y: 5.4, tete: 24 }],
@@ -516,6 +557,16 @@ const anims: Record<string, Anim> = {
 };
 
 // ───────────────────────── COUPE ─────────────────────────
+/** grandeur de son chapeau, contre celui du grand */
+const COIFFE = 0.78;
+/** le chapeau envolé : où il s'est posé (px, derrière lui) ; il n'en bouge plus, même si on emporte le petit */
+const TOMBE = -13, tombes = new WeakMap<object, { u: number; t: number }>();
+function coiffe(c: Corps, q: PuppetPose): { o: P; a: number; s: number } {
+  const h = borne(q.ch!), main = dans(c.po1, q.cha!, -3.4, 2.8), sur = dans(c.crane, c.aTete, -0.4, 3, c.tf), d = borne(q.vole!), e = Math.sin(d * Math.PI);
+  // il reste en l'air là où était la tête, bascule en arrière, et se pose à plat
+  const o = d > 0 ? p(mel(sur.u, q.volx!, d), mel(sur.v, 1.2 + q.volz!, d * d) + 5 * e) : sur;
+  return { o: entre(o, main, h), a: mel(mel(c.aTete + q.pench! * c.tf, 0, lisse(0.3, 1, d)) - 34 * e * c.tf, q.cha!, h), s: mel(mel(c.tf, 1, d), 1, h) };
+}
 function dessiner(pl: Plume, c: Corps, i: Instant) {
   const q = i.q, ch = i.c, lag = (ch.ourlet!.pts[1]!.u - c.bassin.u) * 0.5;
   if (q.cerf! > 0.5) cerfVolant(pl, entre(c.po1, c.po2, 0.6), p(q.jx!, q.jy!), ch.traine!.pts);
@@ -533,8 +584,11 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
   const n = (x: number, y: number) => dans(c.nuque, c.aBuste, x, y);
   pl.membre(n(0, -0.6), 1.3, entre(c.nuque, c.crane, 0.6), 1.2);
   pl.plein([n(-1.4, 0.2), n(-3.6, -1.4), n(-2.6, -2.8), n(2.8, -2.8), n(3.8, -1.4), n(1.4, 0.2)]);
-  tete(pl, c, q.bouche!, ch);
-  manche(pl, c, 1, 60);
+  const chapeau = () => { if (i.forme === 1) { const f = coiffe(c, q); feutre(pl, (x, y) => dans(f.o, f.a, x, y, f.s), ch.panache!.pts, COIFFE); } };
+  tete(pl, c, q.bouche!, ch, i.forme === 1 && q.ch! < 0.5 && q.vole! < 0.02); if (q.ch! < 0.5) chapeau();
+  // dans ses bras : l'avant-bras du grand passe par-dessus le petit dos, sinon on ne voit pas qui serre qui
+  const e = i.autre; if (i.forme === 1 && e?.coude && q.lbuste! > 0.6) for (const [k, m] of [[e.coude, e.main!], [e.coude2!, e.main2!]] as const) if (Math.abs(m.u) < 99) { pl.membre(k, 1.5, m, 1.1, 170); pl.main(m, angle(k, m), 0, 1, 170); }
+  manche(pl, c, 1, mel(60, 230, borne(q.lcou!))); if (q.ch! >= 0.5) chapeau();
   if (q.balle! > 0.5) { const b = entre(auBout(c), p(q.jx!, q.jy!), q.jl!); pl.rond(b, CONTACT.balle, 220); pl.ajour(b); }
 }
 /** ce qu'il tient dépasse de son poing */
@@ -545,10 +599,10 @@ function manche(pl: Plume, c: Corps, n: 1 | 2, l: number) {
   pl.main(m, n === 1 ? c.am1 : c.am2, Math.max(0.05, o), 0.72);
   pl.membre(e, 1.45, k, 1.25); pl.membre(k, 1.15, bout, 1.75, l);
 }
-function tete(pl: Plume, c: Corps, m: number, ch: Instant['c']) {
+function tete(pl: Plume, c: Corps, m: number, ch: Instant['c'], coiffe: boolean) {
   const h = (x: number, y: number) => dans(c.crane, c.aTete, x, y, c.tf);
   pl.plein([h(1.6, 4.9), h(3.6, 3.8), h(4.3, 2), h(4, 0.6), h(5.2, -0.5), h(4.2, -1.1), h(4.2, -1.7 + m * 0.4), h(2.6 - m, -1.9 - m * 0.4), h(3.9, -2.3 - m * 1.8), h(2.9, -3.7 - m * 1.6), h(0.8, -4.2 - m * 0.8), h(-2, -3.6), h(-3.4, -2.6), h(-5.6, -2.6), h(-4.5, -0.4), h(-5.8, 0.9), h(-4.4, 2.2), h(-4.6, 4), h(-2.8, 4.2), h(-1, 5.2)]);
-  const e = surTete(c, ch.meche!.pts); pl.membre(e[0]!, 1.3, e[1]!, 0.8); pl.membre(e[1]!, 0.7, e[2]!, 0.55);
+  if (coiffe) return; const e = surTete(c, ch.meche!.pts); pl.membre(e[0]!, 1.3, e[1]!, 0.8); pl.membre(e[1]!, 0.7, e[2]!, 0.55);
 }
 /** Losange de papier, croisillon ajouré, traîne à noeuds. */
 export function cerfVolant(pl: Plume, main: P, o: P, t: P[]) {
@@ -561,6 +615,7 @@ export function cerfVolant(pl: Plume, main: P, o: P, t: P[]) {
 
 anims.cerfvolant = anims.cerf_volant!;
 
+
 /** Penche le dos et glisse le bassin jusqu'à ce que la tête repose en `o`. */
 function poserTete(q: PuppetPose, o: P, k: number) {
   const avant = q.bust!, essai = (b: number) => { q.bust = b; return corps(q, GABARIT_ENFANT, 0.5).crane; }; let b = avant, c = essai(b);
@@ -572,13 +627,16 @@ export const enfant = humain({
   hauteur: 32, base, anims, gabarit: GABARIT_ENFANT, encre: 0.7,
   liens: {
     ourlet: { n: 1, l: 12, a: 180, suit: 0, hz: 2.3, z: 0.38 }, meche: { n: 2, l: 1.7, a: 0, suit: 1, courbe: 52, hz: 4.2, z: 0.22 },
-    traine: { n: 7, l: 3, a: 200, suit: 0, courbe: -5, hz: 1.5, z: 0.24 },
+    traine: { n: 7, l: 3, a: 200, suit: 0, courbe: -5, hz: 1.5, z: 0.24 }, panache: { n: 4, l: 3.4, a: 22, suit: 1, courbe: -46, hz: 2.8, z: 0.24 },
   },
   attaches: (c, i) => ({
+    panache: (f => ({ o: dans(f.o, f.a, -2.6 * f.s, 1.9), parent: f.a, a: mel(22, -14, i.q.dresse!) * f.s, courbe: mel(-46, -22, i.q.dresse!) * f.s }))(coiffe(c, i.q)),
     ourlet: { o: c.bassin }, meche: { o: dans(c.crane, c.hoche, -1.2, 4), parent: c.hoche, a: -34 },
     traine: { o: dans(p(i.q.jx!, i.q.jy!), 24, 0, -8), a: 205 + 14 * bruit(i.t * 1.3, 2), courbe: -6 + 12 * bruit(i.t * 1.7, 9) },
   }),
   preparer(q, i) {
+    // le chapeau par terre se mesure depuis le grand, qui ne bouge pas : ils peuvent grandir ou se séparer d'un pas, il est à sa place dans l'image. Seul, le petit s'en éloigne
+    if (q.vole! > 0) { const o = tombes.get(i.c) ?? { u: TOMBE, t: i.t }, g = i.autre?.origine; if (g) o.u = g.u + TOMBE - 11; else if (i.t !== o.t) o.u -= i.du * (i.bord ?? 1); o.t = i.t; tombes.set(i.c, o); q.volx = o.u; q.volz = i.bas ?? 0; } else tombes.delete(i.c);
     const e = i.autre, lie = (n: 1 | 2, o: P, k: number, a: number) => { if (k <= 0) return; const c = q[`c${n}`]!, t = c + (1 - c) * k, w = k / t; q[`t${n}x`] = mel(q[`t${n}x`]!, o.u, w); q[`t${n}y`] = mel(q[`t${n}y`]!, o.v, w); q[`a${n}`] = mel(q[`a${n}`]!, a, k); q[`c${n}`] = t; };
     if (e?.siege) {
       const s = borne(q.lsiege!), b = borne(q.lbuste!);
@@ -591,7 +649,7 @@ export const enfant = humain({
     if (e?.pieds && q.lpieds! > 0) for (const n of [1, 2] as const) { q[`f${n}x`] = mel(q[`f${n}x`]!, e.pieds.u + (n - 1), q.lpieds!); q[`f${n}y`] = mel(q[`f${n}y`]!, e.pieds.v - 2 + (n - 1) * 0.8, q.lpieds!); }
   },
   volte: { cotes: ['jx', 'p1x', 'p2x'], tete: ['meche'], crane: 4.2 },
-  points: c => ({ main: c.po1, bout: auBout(c), main2: c.po2, tete: c.crane, epaule: dans(c.nuque, c.aBuste, -1.6, 0), dos: dans(entre(c.taille, c.nuque, 0.55), c.aBuste, -2.6, 0), fesse: dans(c.bassin, c.aBassin, -2.6, 1), cheville: c.ch1, cheveux: dans(c.crane, c.aTete, -3.4, 3.4) }),
+  points: (c, i) => ({ chapeau: coiffe(c, i.q).o, main: c.po1, bout: auBout(c), main2: c.po2, tete: c.crane, epaule: dans(c.nuque, c.aBuste, -1.6, 0), dos: dans(entre(c.taille, c.nuque, 0.55), c.aBuste, -2.6, 0), fesse: dans(c.bassin, c.aBassin, -2.6, 1), cheville: c.ch1, cheveux: dans(c.crane, c.aTete, -3.4, 3.4) }),
   oeil: c => [dans(c.crane, c.aTete, 2.4, 0.2, c.tf)],
   dessiner,
 });

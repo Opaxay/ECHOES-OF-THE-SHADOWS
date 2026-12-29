@@ -5,7 +5,7 @@
  *  - au milieu, le plancher, sa trappe, et le trou de la souffleuse, éclairé, au bord ;
  *  - en bas, la salle : des rangs de nuques. En jeu on n'en voit que le premier, qui mord sur l'image.
  * À droite, un tableau à part (LOIN) : le même théâtre vu du dernier balcon. On ne le voit que deux fois : plein, puis vide.
- * Tous les tableaux se composent n'importe où devant la toile : rien n'y est marqué, sauf ce que mille soirs ont usé.
+ * Sur les planches, ce qu'un homme a laissé un soir : ses affaires sur un portant, deux croix de craie, sa lampe ; à droite, le décor du tableau d'après, prêt depuis.
  */
 import type { Ambience, Light, Rect, RoomDef, Vec2, Vec3 } from '../core/types';
 
@@ -22,12 +22,18 @@ export const SALLE_GEO = {
   trappe: { x0: 44, x1: 100, y0: N + 108, y1: N + 144, /** le milieu de son échelle, contre le bord du fond */ echelle: 87 },
   /** le trou de la souffleuse : l'ouverture dans le plancher, qui mord sur la face de la scène. Sa paroi est l'écran `trou`, debout au bord sud de l'ouverture (c'est la même image). Ce qu'on y montre doit se lire du fond de la salle : large, clair, et rien devant */
   trou: { x0: AXE - 56, x1: AXE + 56, y0: N + 104, y1: N + 158, h: 54 },
-  /** ce que mille soirs ont usé : le pied du pantin, l'anneau de cire de chaque lampe */
-  usure: { pied: { x: AXE - 40, y: N + 26 }, haute: { x: AXE - 40, y: N + 49 }, basse: { x: AXE - 40, y: N + 94 } },
+  /** ses affaires, sur la grande croix de craie ; la petite croix, celle du petit ; sa lampe à lui. Lui se tient à gauche, devant aucun trou : de là, on recule jusqu'au bord de la scène, une lanterne à la main ; et ses affaires, à côté de lui, se voient */
+  portant: { x: AXE - 43, y: N + 12 }, croix: { x: AXE - 14, y: N + 26 }, sienne: { x: AXE - 130, y: N + 34 },
+  /** le décor d'après, entre ses tasseaux, au bord droit ; et où finit un chapeau qui roule */
+  arche: { x: 444, y: N + 64 }, chapeau: { x: 112, y: N + 116 },
+  /** la fenêtre du conte : tous les soirs au même endroit, la toile y est restée plus claire. Le milieu, le bas et la taille du cadre */
+  marque: { x: AXE + 64, z: 25, w: 34, h: 40 },
   /** la salle : premier rang, écart des rangs, écart des sièges ; la cloison au milieu */
   rangs: { y0: S + 18, pas: 21, n: 8, siege: 27 }, cloison: { x: AXE, y0: S + 40, y1: H - 30, h: 34 },
 } as const;
 const G = SALLE_GEO;
+/** Son ombre sur la toile : où elle se tient, sa taille, celle du petit. Elle ne tient plus au portant : c'est elle qui vit. */
+export const HOMME = { x: AXE - 100, taille: 1.43, petit: 1.45 } as const;
 
 /**
  * LE DERNIER BALCON. Même théâtre, en vraie perspective : `x0` est le bord gauche du tableau, les autres cotes sont en px d'image.
@@ -79,7 +85,7 @@ export const PASSAGE = { x: 13, y0: N + 34, y1: N + 104, lumiere: { id: 'couliss
 /** Le cadre où l'on joue ; la salle entière, où la vue descend quand il faut regarder ceux qui regardent. */
 export const JEU: Rect = { x: 0, y: N - 112, w: G.w, h: 284 }, TOUT: Rect = { x: 0, y: 0, w: G.w, h: H }, BALCON: Rect = { x: LOIN.x0, y: 0, w: LOIN.w, h: LOIN.h };
 
-const SCENE: Vec2 = { x: 150, y: N + 92 };
+const SCENE: Vec2 = { x: 150, y: N + 84 };
 const box = (x0: number, y0: number, x1: number, y1: number): Vec2[] => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
 /** Le côté ouest, quand le rideau y est tombé. */
 export const FERME: Vec2[] = box(-20, N, PASSAGE.x, S);
@@ -101,11 +107,10 @@ export const SALLE: RoomDef = {
   ],
   voids: [],
   ambience: AMBIANCE, lights: LUMIERES.map(l => ({ ...l })),
-  /** la lanterne porte loin : le petit doit pouvoir se perdre de l'autre côté de la toile */
+  /** la lanterne porte loin : le petit doit pouvoir revenir de l'autre bout des planches */
   reach: 240,
   spawn: {
-    start: { x: 24, y: N + 66 }, retour: { x: 34, y: N + 66 }, epaules: SCENE, perdu: SCENE, fenetre: SCENE, soir: SCENE, revient: SCENE, deux: SCENE, signe: SCENE, souffle: SCENE, fin: { x: 122, y: N + 122 },
-    rampe: { x: 396, y: N + 122 },
+    start: { x: 24, y: N + 66 }, retour: { x: 34, y: N + 66 }, epaules: SCENE, soir: SCENE, fenetre: SCENE, revient: SCENE, deux: SCENE, salut: SCENE, souffle: { x: 176, y: N + 92 }, fin: { x: 122, y: N + 122 },
   },
   guet: { x: 404, y: N + 4, z: 130 },
   floors: [{ poly: box(G.trappe.x0, G.trappe.y0, G.trappe.x1, G.trappe.y1), mat: 'shadow' }, { poly: box(-20, N, G.w + 20, S), mat: 'wood' }],

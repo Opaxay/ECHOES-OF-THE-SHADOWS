@@ -54,6 +54,8 @@ export interface VoxelModel {
   size?: number;
   /** le même objet deux fois plus fin (grille double, voxels de moitié), pour ceux de plus de 32 px : images et ombres le prennent, la physique se contente du gros */
   fine?: VoxelModel;
+  /** ce qu'on en voit, quand son ombre raconte autre chose : les images le prennent, jamais les ombres ni la physique */
+  dessin?: VoxelModel;
 }
 export type ItemId = 'balle' | 'chaise' | 'cerfvolant' | 'manteau' | 'seau' | 'pot' | 'bois_cerf' | 'cage' | 'chandelier' | 'branche'
   // épisode 2 : drap plié (il se tend sur une corde), manteau d'homme, chapeau à large bord
@@ -62,6 +64,8 @@ export type ItemId = 'balle' | 'chaise' | 'cerfvolant' | 'manteau' | 'seau' | 'p
   | 'habit'
   // épisode 4, tous plats, à poser de face : pantin sur sa tige, lune de papier, cape ouverte, perche et sa frise
   | 'mannequin' | 'cerceau' | 'cape_theatre' | 'perche'
+  // et son chapeau à lui, quand il n'est plus à personne
+  | 'chapeau_plume'
   // épisode 5 : grand cerf-volant (à pendre de face), bobine de fil, petite lampe de veillée
   | 'grand_cerfvolant' | 'bobine' | 'veilleuse';
 export type PropId = 'poupee' | 'panier' | 'patere' | 'tas_puits' | 'tas_puits_avant' | 'brasero' | 'roue' | 'cruche' | 'bougie'
@@ -75,6 +79,8 @@ export type PropId = 'poupee' | 'panier' | 'patere' | 'tas_puits' | 'tas_puits_a
   | 'cloche_petite' | 'chale' | 'chariot' | 'ratelier' | 'grille' | 'grille_trou' | 'grille_tordue'
   // deux tas : les affaires d'un lampiste (sans ombre à elles), celles d'un fondeur (place juste du tas du puits, mur à 22 px) ; épisode 4 : la lampe de rampe à ses trois hauteurs (flamme à 14, 38, 62)
   | 'tas_lampiste' | 'tas_fondeur' | 'lampe_rampe' | 'lampe_rampe_mi' | 'lampe_rampe_haut'
+  // ses affaires sur leur portant : entières, sans le chapeau, le bois nu ; les mêmes tombées, la manche en arc autour de leur milieu ; et ses souliers, restés droits
+  | 'porte_habit' | 'porte_habit_tete_nue' | 'porte_habit_nu' | 'habits_tombes' | 'souliers'
   // sous la scène : le géant de bois et ses ailes ; la petite maison sans façade, la même une figurine en moins, et ses deux ombres (habitée, vide)
   | 'geant_bois' | 'ailes_bois' | 'maison_poupee' | 'maison_sans_enfant' | 'maison_ombre' | 'maison_murs';
 /** 0 = debout, 1 = à l'envers, 2 = couché (haut du modèle vers +x local) */
@@ -391,6 +397,9 @@ export type SfxId =
   // le théâtre : une salle qui applaudit (boucle), sa vraie fin, une paire de mains ; cent vingt personnes qui se taisent (boucle), quelqu'un qui tousse ; strapontin qui se relève ;
   // rideau de velours (touche le plancher à .78 s ; remonte en 1,25 s) ; la souffleuse : elle inspire, puis à 1 s tout l'air s'en va jusqu'à 2,9 s
   | 'applause' | 'applause_end' | 'clap' | 'audience' | 'audience_cough' | 'seat_up' | 'curtain_fall' | 'curtain_rise' | 'prompter_breath'
+  // le grelot du petit (1-4 un tintement, 5-6 il court, 7 un seul, tout bas) ; un chapeau qui roule sur les planches et se couche à 2,55 s ; une veste vide qui s'affaisse (à .5 s), puis une manche qui se pose (1,4 s) ;
+  // l'air du conte à la petite boîte, arrêté une note trop tôt (1 aujourd'hui, 12 s ; 2 dans un souvenir, 27 s, coupé à 26,8) ; et cette note, dans le ton du grelot
+  | 'grelot' | 'chapeau_roule' | 'souffle_manches' | 'air_conte' | 'note_finale'
   // une planche qui tombe à plat ; la salle qui applaudit encore, entendue sous le plancher (boucle)
   | 'marteau' | 'plank_fall' | 'applause_below'
   // le marteau d'un géant sur l'enclume : 1 à 3 un coup franc, 4 et 5 le dernier de la série, plus grave et plus long. Choisir avec `takes`
@@ -453,7 +462,9 @@ export interface AudioEngine {
 export interface ShadowMask { w: number; h: number; bits: Uint8Array; /** 1 = ombre effacée parce que la lampe ne porte pas jusque-là ; absent si rien n'est coupé */ faded?: Uint8Array }
 export interface ShadowQuery { /** portée infinie (radius: Infinity) : le soleil, posé très loin dans sa direction */ light: Light; objects: PlacedObject[]; occluders: Occluder[];
   /** mur : rect en (x, z) avec y = plan ; sol : rect en (x, y) avec z = 0 */
-  target: { kind: 'wall'; y: number; rect: Rect } | { kind: 'floor'; rect: Rect }; cell: number }
+  target: { kind: 'wall'; y: number; rect: Rect } | { kind: 'floor'; rect: Rect }; cell: number;
+  /** pour une ombre qu'on DESSINE, jamais pour en reconnaître une : bords lissés, comme à l'écran (src/art/models/lisse.ts) */
+  lisse?: boolean }
 /** x = milieu, z = pied visible (relatifs au rectangle dans matchShape, au monde dans World.findShape) ; tailles visibles en px */
 export interface ShapeMatch { score: number; scale: number; x: number; z: number; heightPx: number; widthPx?: number }
 

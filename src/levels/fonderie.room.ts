@@ -22,8 +22,8 @@ export const FONDERIE_GEO = {
   w: 1080, h: 500,
   /** pied du mur nord ; bords praticables */
   wallY: 150, west: 26, east: 1054, south: 478,
-  /** baie du dortoir */
-  entree: { x0: 46, x1: 98, h: 92, depth: 24 },
+  /** la porte du dortoir : lourde, elle s'est refermée derrière nous. On ne revient pas, et ça se voit : des battants clos, pas une arche ouverte */
+  entree: { x0: 46, x1: 98, h: 92, depth: 7 },
   /** pilastres engagés : axes et demi-largeur */
   pilastres: [118, 402, 560, 1020], pilastreHalf: 11,
   /** mur nu et clair où joue la veillée */
@@ -114,12 +114,16 @@ export const FONDERIE: RoomDef = {
     box(0, 0, G.west, G.h), box(G.east, 0, G.w, G.h), box(0, G.south, G.w, G.h),
     ...G.pilastres.map(x => box(x - G.pilastreHalf, G.wallY - 4, x + G.pilastreHalf, G.wallY + 7)),
     ...G.braises.map(b => ring(b.x, b.y, b.r, b.r * .62)),
+    // entre un brasero et le mur il n'y a pas de place : ce qu'on y posait disparaissait derrière lui
+    ...G.braises.filter(b => b.y < G.wallY + 40).map(b => box(b.x - b.r, G.wallY - 4, b.x + b.r, b.y)),
     box(G.enclume.x - 13, G.enclume.y - 7, G.enclume.x + 15, G.enclume.y + 7),
     // le four est haut : l'obstacle monte derrière lui, sinon on y disparaîtrait tout entier
     [{ x: 66, y: 222 }, { x: 152, y: 222 }, { x: 163, y: 240 }, { x: 170, y: 275 }, { x: 174, y: G.four.y0 + 1 }, { x: 44, y: G.four.y0 + 1 }, { x: 48, y: 275 }, { x: 55, y: 240 }],
     box(G.four.x0, G.four.y0, G.four.x1, G.four.y1), box(G.four.gueule.x - 13, G.four.y1, G.four.gueule.x + 13, G.four.y1 + 18), box(G.soufflet.x0, G.soufflet.y0, G.soufflet.x1, G.soufflet.y1),
     // son manche est à hauteur de visage : on le contourne
     box(G.soufflet.x1, 333, G.soufflet.x1 + 22, 341),
+    // sous ce manche, entre le soufflet et la première chape, un creux sans issue : sous la cloche on y butait sans voir contre quoi
+    box(G.soufflet.x1, 341, G.chapes[0].x, G.chapes[0].y),
     ...G.chapes.slice(0, 4).map(c => ring(c.x, c.y, c.r, c.r * .6)),
   ],
   voids: [mouleBord()],
@@ -148,7 +152,8 @@ export const FONDERIE: RoomDef = {
     start: { x: 72, y: 168 }, dortoir: { x: 72, y: 168 },
     goutte: { x: 506, y: 268 }, adieu: { ...G.adieu.lampe }, porte: { x: 700, y: 244 }, bord: { x: CX, y: 452 },
     seau: { x: G.goutte.x, y: G.goutte.y }, chariot: { x: G.chariot.x, y: G.chariot.crans[G.chariot.depart] },
-    robe: { x: 214, y: 364 },
+    /** la petite robe attend sur la marche, là où il se tenait : celui qui dort à côté est tourné vers elle */
+    robe: { x: G.marche.place, y: G.marche.y0 + 10 },
     /** les deux qui tiennent la porte : l'un devant son anneau, l'autre à côté de la marche, tourné vers elle */
     geant_o: { x: G.marche.place - MAIN.x, y: 166 }, geant_e: { x: G.porte.anneaux[1], y: 166 }, forgeron: { ...G.forgeron },
     /** reprises, la porte une fois ouverte */

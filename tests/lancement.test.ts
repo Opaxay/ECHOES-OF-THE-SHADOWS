@@ -24,12 +24,14 @@ function lancer({ permis = false, manette = false } = {}) {
   const touche = async (code: string, tenue = .1) => { if (code !== 'Escape') active.hasBeenActive = true; ev('keydown', { code }); await pas(tenue); ev('keyup', { code }); await pas(); };
   /** l'invitation à sonner : des lettres là où viendra la première ligne, et rien en dessous */
   const appel = () => { let n = 0, bas = 0; for (let y = 146; y < 250; y++) for (let x = 47; x < 150; x++) if (image[y * W + x]! >>> 24) { if (y < 176) n++; else bas++; } return n > 150 && !bas; };
+  /** le titre de la pause, en haut au milieu : il y a encore quelque chose de peint là où l'arrivée ne met rien */
+  const murs = () => { let n = 0; for (let y = 150; y < 240; y++) for (let x = 300; x < 470; x++) if (image[y * W + x]! >>> 24) n++; return n > 1000; };
   /** ordonnée moyenne de la ligne allumée du menu ; null s'il n'y en a pas, ou si ce n'est que l'invitation ou l'onde qui passe (haute de tout le mur) */
   const ligne = () => { let s = 0, n = 0, haut = 999, bas = 0; for (let y = 146; y < 250; y++) for (let x = 47; x < 130; x++) if (image[y * W + x] === IVORY) { s += y; n++; haut = Math.min(haut, y); bas = y; } return n > 12 && bas - haut < 16 && !appel() ? s / n : null; };
   /** l'arrivée entière, la cloche, et le menu */
   const menu = async () => { await pas(LONG); await touche('Space'); await pas(1.3); };
   const ouvrir = () => { ui.openTitle({ canContinue: false, chapters: [true, true], enRoute: [] }); };
-  return { ui, input, journal, pas, souris, clic, touche, ligne, appel, menu, ouvrir, boutons, active, noir: () => ui.titleScene() === null, partie: () => partie, ouvert: () => ouvert };
+  return { murs, ui, input, journal, pas, souris, clic, touche, ligne, appel, menu, ouvrir, boutons, active, noir: () => ui.titleScene() === null, partie: () => partie, ouvert: () => ouvert };
 }
 /** milieu de la ligne `i` du menu (cinq lignes) */
 const Y = (i: number) => 160 + i * 17 + 4;
@@ -45,6 +47,14 @@ describe('le son', () => {
   it('Espace vaut comme premier geste, sans sonner pour autant', async () => { const j = lancer(); j.ouvrir(); await j.pas(1); await j.touche('Space'); expect(j.noir()).toBe(false); await j.pas(LONG + 2); expect(j.appel()).toBe(true); expect(j.journal).not.toContain('bell'); });
   it('Échap ne vaut pas un geste pour le navigateur : on attend toujours', async () => { const j = lancer(); j.ouvrir(); await j.pas(1); await j.touche('Escape'); await j.pas(1); expect(j.noir()).toBe(true); await j.touche('KeyE'); expect(j.noir()).toBe(false); });
   it('un bouton de manette ouvre aussi', async () => { const j = lancer({ manette: true }); j.ouvrir(); await j.pas(1); j.boutons[0]!.pressed = true; await j.pas(.1); j.boutons[0]!.pressed = false; await j.pas(.1); expect(j.noir()).toBe(false); });
+});
+
+describe('le retour au titre', () => {
+  it('la pause d\'où l\'on vient s\'efface aussitôt : elle ne reste pas peinte sur l\'arrivée', async () => {
+    const j = lancer({ permis: true }), pause = async () => { j.ui.openPause(); for (let i = 0; i < 30; i++) { j.input.update(); expect(j.ui.update(DT)).toBeNull(); } let r: string | null = null; j.input.inject('up', true); j.input.update(); j.ui.update(DT); j.input.inject('up', false); j.input.inject('confirm', true); j.input.update(); r = j.ui.update(DT); j.input.inject('confirm', false); expect(r).toBe('title'); };
+    // le mur de la pause cachait tout jusqu'à la flamme : une seconde de trop d'habitude, et sans fin si l'accueil attendait la cloche
+    await pause(); j.ouvrir(); await j.pas(.3); expect(j.noir()).toBe(false); expect(j.murs()).toBe(false);
+  });
 });
 
 describe('l\'arrivée', { timeout: 60_000 }, () => {

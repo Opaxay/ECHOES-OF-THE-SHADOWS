@@ -1,7 +1,7 @@
 /**
  * LE LIVRE, EN JEU. Le héros le porte depuis toujours, mais rien ne le disait : chaque fois qu'il y dessine,
  * le livre monte au bord de l'image, s'ouvre, un trait s'y trace, il se referme, et la touche qui l'ouvre bat à côté.
- * Tant qu'un dessin n'a pas été regardé, le haut du livre et son signet dépassent encore du bord. Jamais un mot, jamais un chiffre.
+ * Tant qu'un dessin n'a pas été regardé, le haut du livre et son signet dépassent encore du bord ; la touche, elle, s'efface après un moment. Jamais un mot, jamais un chiffre.
  */
 import type { GameInput } from '../input/input';
 import { bayer, Buf, clamp, easeOut, hash, hex, INK, RAMP, smooth, type Color } from './gfx';
@@ -14,6 +14,8 @@ const W = 17, H = 22, X = 442, FOOT = 262;
 const OUVRE = .45, TRACE = .8, FERME = 2.5, CLOS = 2.8, RESTE = 8;
 /** hauteur qui dépasse encore quand un dessin attend d'être regardé */
 const GUETTE = 11;
+/** et combien de temps la touche bat encore à côté, s : ensuite le livre attend seul. Elle restait jusqu'au bout du lieu, devant tout ce qu'on y faisait. */
+const TOUCHE = 14;
 const CUIR = [hex('3a2030'), hex('60343a'), hex('8a5040'), hex('b87850')] as const, FER = RAMP.bronze, P = RAMP.papier, FIL = RAMP.echarpe;
 /** Un trait à la fois, comme il vient. À droite, celui qu'il trace sous nos yeux : un capuchon, une lampe à bout de bras. À gauche, un croquis d'avant. */
 type Lignes = [number, number][][];
@@ -23,13 +25,13 @@ const tracer = (l: Lignes) => l.flatMap(q => q.slice(1).flatMap(([x1, y1], i): [
 const points = tracer(TRAIT), avant = new Set(tracer(AVANT).map(([x, y]) => x + y * W));
 
 export class Livre {
-  private time = 0; private up = 0; private pen = Infinity; private pages = -1; private waiting = false; private hidden = false; private appele = false; private du = false;
+  private time = 0; private up = 0; private pen = Infinity; private pages = -1; private waiting = false; private hidden = false; private appele = false; private du = false; /** depuis quand la touche bat à côté du livre qui attend, s */ private bat = 0;
   private readonly layer = new Buf(W * 2 + 14, H + 14);
   constructor(private readonly input: GameInput, private readonly options: Options, private readonly unread: (sketches: readonly string[]) => boolean, private readonly learned: () => boolean) {}
 
   /** Lu à chaque image. Pendant une scène (`busy`), le dessin se trace, puis le livre s'efface : il ne revient avec sa touche qu'une fois qu'elle peut l'ouvrir. Pendant un souvenir (`echo`), rien ne se met devant. */
   watch(sketches: readonly string[], busy: boolean, echo: boolean) {
-    const n = sketches.length; if (this.pages >= 0 && n > this.pages) { if (this.pen > CLOS) this.pen = this.up > .5 ? OUVRE : 0; }
+    const n = sketches.length; if (this.pages >= 0 && n > this.pages) { this.bat = 0; if (this.pen > CLOS) this.pen = this.up > .5 ? OUVRE : 0; }
     this.pages = n; this.waiting = n > 0 && this.unread(sketches); this.hidden = busy || echo;
     if (this.hidden && this.pen < RESTE && (echo || (!this.appele && this.pen >= CLOS - .3))) { this.du = !this.appele; this.pen = Infinity; } else if (this.du && !this.hidden) { this.du = false; if (this.waiting) this.pen = CLOS - .3; }
   }
@@ -42,7 +44,7 @@ export class Livre {
   forget() { this.pages = -1; this.pen = Infinity; this.up = 0; this.appele = this.du = false; }
 
   update(dt: number) {
-    this.time += dt; this.pen += dt; if (this.appele && this.pen < Infinity) this.pen = Math.min(this.pen, FERME - .4); const to = this.pen < RESTE ? 1 : this.waiting && !this.hidden ? GUETTE / (H + 8) : 0, v = dt / (this.pen < 1 ? .32 : .6);
+    this.time += dt; this.pen += dt; if (this.pen >= RESTE && this.waiting && !this.hidden) this.bat += dt; else if (!this.waiting) this.bat = 0; if (this.appele && this.pen < Infinity) this.pen = Math.min(this.pen, FERME - .4); const to = this.pen < RESTE ? 1 : this.waiting && !this.hidden ? GUETTE / (H + 8) : 0, v = dt / (this.pen < 1 ? .32 : .6);
     this.up = this.up < to ? Math.min(to, this.up + v) : Math.max(to, this.up - v); if (!this.up && this.pen === Infinity) this.appele = false;
   }
 
@@ -53,9 +55,9 @@ export class Livre {
     const y = 270 - Math.round((270 - FOOT + H) * (wide ? easeOut(this.up) : this.up)) - bump, x = X - W - 5;
     // un cerne d'encre : il se lit sur la pierre comme dans la lumière
     for (let j = 0; j < l.h; j++) for (let i = 0; i < l.w; i++) { const c = l.get(i, j); if (c) b.set(x + i, y - 8 + j, c); else if (l.get(i - 1, j) || l.get(i + 1, j) || l.get(i, j - 1) || l.get(i, j + 1)) b.set(x + i, y - 8 + j, INK); }
-    if (this.appele || (wide ? t < CLOS - .3 : this.learned())) return;
+    if (this.appele || (wide ? t < CLOS - .3 : this.learned() || this.bat > TOUCHE)) return;
     const { input } = this, pad = input.device === 'pad', code = codeFor('journal', input, pad ? 'pad' : 'kbm'); if (!code) return;
-    const kind = this.options.pad === 'auto' ? input.padKind : this.options.pad, w = iconWidth(code, input, kind), k = wide ? smooth(CLOS - .3, CLOS, t) * (1 - smooth(RESTE - .3, RESTE, t)) : clamp(this.up * (H + 8) / GUETTE), beat = this.time % 1.5;
+    const kind = this.options.pad === 'auto' ? input.padKind : this.options.pad, w = iconWidth(code, input, kind), k = wide ? smooth(CLOS - .3, CLOS, t) * (1 - smooth(RESTE - .3, RESTE, t)) : clamp(this.up * (H + 8) / GUETTE) * (1 - smooth(TOUCHE - .5, TOUCHE, this.bat)), beat = this.time % 1.5;
     const key = this.key; key.clear(); drawIcon(key, code, 2, 2, input, { down: beat > .9 && beat < 1.15 }, kind); const X0 = X - 9 - w, Y0 = wide ? FOOT - ICON_H - 2 : 268 - ICON_H;
     for (let j = 0; j < key.h; j++) for (let i = 0; i < key.w; i++) { const c = key.get(i, j); if (c && k > bayer(i, j) * .98) b.set(X0 + i - 2, Y0 + j - 2, c); }
   }
