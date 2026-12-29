@@ -2,7 +2,17 @@
 
 Un rapport par problème cité par le créateur : ses mots, la cause, la correction. Les images avant et après sont dans le PDF. Sans spoiler.
 
-## Après la 1.2.1
+## 1.2.2
+
+### I : Ce qu'on pose tout contre un drap reste sous nos yeux
+- Cause : le héros collé au drap, la chose montrée dessus se posait derrière et disparaissait. Un joueur neuf y a perdu sa chaise.
+- Correction : elle tombe toujours devant, de près comme de loin.
+- Vérifié : un essai automatique qui échouait avant.
+
+### Partout : au pied d'une gravure, la cloche répond
+- Cause : le souvenir était centré ailleurs que son signe ; en sonnant juste sous le signe, on pouvait ne rien obtenir. Un autre signe invitait à sonner alors qu'il ne pouvait pas encore répondre.
+- Correction : au pied du signe, la cloche répond toujours. Un signe qui ne peut pas encore répondre a l'air fermé, puis se rouvre.
+- Vérifié : un essai automatique qui échouait avant, tous les essais du jeu.
 
 ### Partout : un trait franc veut dire « c'est vrai »
 - Cause : dans plusieurs lieux, une ombre à qui il manquait quelque chose s'entourait du même trait bleu net qu'une ombre réussie. Au puits, une chaise un peu mal placée avait l'air bonne.

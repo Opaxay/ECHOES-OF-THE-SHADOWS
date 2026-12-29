@@ -109,6 +109,12 @@ describe('presque juste, au lavoir', { timeout: 60_000 }, () => {
     for (const [x, y] of [[392, 228], [400, 236], [368, 240], [392, 268]] as const) { const g = vise(x, y); expect(g, `${x},${y}`).not.toBeNull(); expect(g!.pos.z, `${x},${y}`).toBe(16); }
     const d = vise(440, 212); expect(d!.pos.y).toBeGreaterThan(231);
   });
+  it('même collé au drap, ce qu\'on montre dessus tombe devant, sous nos yeux', () => {
+    for (const dy of [1, 2, 3, 5, 8]) {
+      const { w, r, input, away } = start('draps', ['chaise']); away(); r.walkTo(222, 392); r.tap('slot1'); r.wait(.6); w.player.pos = { x: 222, y: 364 + dy }; input.injectAim({ x: 10, y: 10 }); r.step(2);
+      for (let i = 0; i < 40; i++) { const c = w.cameraPos; input.injectAim({ x: 236 - c.x, y: 340 - c.y }); r.step(1); } const g = w.aimed; input.injectAim(null); expect(g, `à ${dy} px`).not.toBeNull(); expect(g!.pos.y, `à ${dy} px`).toBeGreaterThan(364);
+    }
+  });
   it('le seau posé près de la trace ronde de la pierre s\'y cale, et cela s\'entend ; ailleurs, non', () => {
     const { w, r, son, away } = start('draps', ['seau', 'manteau']); away(); r.walkTo(402, 300); let n = son.su.length; r.place('seau', 406, 265); r.wait(.4); const o = w.objects.find(q => q.model === 'seau')!; expect([o.pos.x, o.pos.y]).toEqual([402, 267]); expect(son.audible('grip', n)).toBe(true);
     r.pick('seau'); n = son.su.length; r.place('seau', 384, 267); r.wait(.4); expect(w.objects.find(q => q.model === 'seau')!.pos.x).toBeLessThan(388); expect(son.audible('grip', n)).toBe(false);

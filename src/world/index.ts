@@ -80,6 +80,8 @@ export interface Shed { pocket: number; id: ItemId; yaw: number; flip: Flip }
 /** Progression passée d'un lieu à l'autre. */
 export type Progress = Pick<SaveData, 'bag' | 'grace' | 'flags' | 'journal' | 'playSeconds' | 'traces' | 'salle'> & { /** la petite cloche reste sur la tête d'un lieu à l'autre */ helmet?: boolean };
 interface Meta { pickable: boolean; top?: number }
+/** Au pied de sa gravure, un souvenir répond toujours, même si son lieu est centré ailleurs : c'est elle qu'on voit, px. */
+const PIED = 48;
 /** Au-delà de cette hauteur, un bloc du décor est un mur ; en dessous, on peut poser dessus. */
 const TABLE_MAX = 24;
 type LoopId = Parameters<AudioEngine['loop']>[1];
@@ -446,7 +448,7 @@ export class GameWorld implements World {
       this.hushes.lift(); this.sfx('bell', at); this.sons.ring({ ...p.pos, z: p.z + OREILLE }); for (const q of this.rondes) if (q.def.bell !== false) q.restart(); for (const q of this.attelages) if (q.def.bell !== false) q.hear(at); this.call('bell', at); this.input.rumble(0, .35, 160);
       for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; this.burst('spark', { x: at.x + Math.cos(a) * 7, y: at.y + Math.sin(a) * 4, z: p.z + 20 }, 1); }
     });
-    const e = this.level.echoes.filter(s => dist(s.at, at) <= s.r && !(s.once && this.flags['echo_' + s.id]) && this.revient(s, at)).sort((a, b) => dist(a.at, at) - dist(b.at, at))[0];
+    const e = this.level.echoes.filter(s => s.r > 0 && (dist(s.at, at) <= s.r || (s.gravure && Math.hypot(s.gravure.x - at.x, s.gravure.y - at.y) <= PIED)) && !(s.once && this.flags['echo_' + s.id]) && this.revient(s, at)).sort((a, b) => dist(a.at, at) - dist(b.at, at))[0];
     const w = this; if (e) this.system.run((function* (): Script { yield .45; if (!w.inSnuff) w.playEcho(e); })());
     this.level.onBell?.(this, at);
   }

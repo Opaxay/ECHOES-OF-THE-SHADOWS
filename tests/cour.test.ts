@@ -164,4 +164,9 @@ describe('la cour', { timeout: 120_000 }, () => {
     const t = start('barque', [], { cour_lampe: -1 }); expect(t.r.until(() => t.w.flags.cour === -1, 60)).toBe(true); // elle était déjà partie quand on a quitté le jeu
     const neuf = start('start', [], { cour: 1, cour_barque: 1, cour_barricade: 1, cour_lampe: -1, cour_vue: 1 }); expect(neuf.obj('barque').pos.x).toBe(664); expect(neuf.lampe()).toBeGreaterThan(.8);
   });
+  it('au pied d\'une gravure, la cloche répond ; celle qui ne peut pas encore répondre reste fermée', () => {
+    const { w, r } = start('start'); r.wait(.5); expect(w.gravures.etat('cour_E1')).toBe('creuse'); expect(w.gravures.etat('cour_E2')).toBe('comblee');
+    w.watchers[0]!.state = 'script'; w.watchers[0]!.pos = { x: 900, y: 268 }; w.player.hasBell = true; w.player.pos = { x: 296, y: 262 }; r.wait(.2); r.tap('bell'); expect(r.until(() => w.inEcho, 3)).toBe(true); expect(w.echoId).toBe('cour_E1');
+    w.flags.echo_cour_E1 = w.flags.cour_E1 = 1; expect(r.until(() => w.gravures.etat('cour_E2') === 'creuse', 3)).toBe(true);
+  });
 });

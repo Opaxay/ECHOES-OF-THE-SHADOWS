@@ -90,7 +90,7 @@ export class Gravures {
       const vu = (id: string) => !!w.flags['echo_' + id], la = l.echoes.filter(e => q.ids.has(e.id)), reste = la.filter(e => !vu(e.id));
       // un souvenir hors de portée pour l'instant ne referme rien ; un trait comblé ne se rouvre que pour un souvenir qu'on peut vraiment réveiller
       const but: EtatGravure = joue && q.ids.has(joue) && !vu(joue) ? 'encre' : reste.some(e => e.r > 0) ? 'creuse' : reste.length && q.etat !== 'comblee' ? 'creuse' : 'comblee';
-      if (!this.pose) { q.etat = q.de = but; q.k = 1; } else if (but !== q.etat && (q.k >= 1 || q.etat === 'encre')) { q.k = q.k < 1 && but === q.de ? 1 - q.k : 0; q.de = q.etat; q.etat = but; }
+      if (!this.pose) { q.etat = q.de = reste.length && !joue && !reste.some(e => e.r > 0) ? 'comblee' : but; q.k = 1; } else if (but !== q.etat && (q.k >= 1 || q.etat === 'encre')) { q.k = q.k < 1 && but === q.de ? 1 - q.k : 0; q.de = q.etat; q.etat = but; }
       if (q.k < 1) q.k = Math.min(1, q.k + dt / (q.etat === 'encre' ? DUREE.entre : q.etat === 'comblee' ? DUREE.seche : q.de === 'encre' ? DUREE.retire : DUREE.rouvre));
       // l'encre qui se retire repart par où elle est entrée
       const recule = q.etat === 'creuse' && q.de === 'encre'; q.s.frame = recule ? imageGravure(this.motif, 'creuse', 'encre', Math.round((1 - q.k) * PAS), q.at.e) : imageGravure(this.motif, q.de, q.etat, Math.round(q.k * PAS), q.at.e);

@@ -256,7 +256,7 @@ export class Hand {
   private vraiment(v: Vec2, at: Vec2): Vec2 {
     const w = this.w, p = w.player; if (p.z > .5) return at;
     for (const o of w.room.occluders) if (o.kind === 'box' && o.aimant && p.pos.y > o.y0 && v.x > o.x0 - AIR.cote && v.x < o.x1 + AIR.cote && v.y > o.y0 - o.z1 - AIR.haut && v.y < o.y1 + AIR.bas) return { x: Math.max(o.x0 + 3, Math.min(o.x1 - 3, v.x)), y: v.y + o.z1 >= o.y0 && v.y + o.z1 <= o.y1 ? v.y + o.z1 : (o.y0 + o.y1) / 2 };
-    for (const s of w.room.screens) if (s.devant && p.pos.y > s.y + 4 && v.x > s.x0 && v.x < s.x1 && v.y > s.y - s.z1 && v.y < s.y + 2) return { x: v.x, y: s.y + 8 };
+    for (const s of w.room.screens) if (s.devant && p.pos.y >= s.y && v.x > s.x0 && v.x < s.x1 && v.y > s.y - s.z1 && v.y < s.y + 2) return { x: v.x, y: s.y + 8 };
     return at;
   }
 
