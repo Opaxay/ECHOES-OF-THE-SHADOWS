@@ -52,3 +52,9 @@ describe('le sac', () => {
     w.lantern.carried = false; w.lantern.pos = { x: cam.x + 220, y: cam.y + 262, z: 0 }; expect(plein(sac())).toBe(false); w.lantern.carried = true; expect(plein(sac())).toBe(true);
   });
 });
+
+describe('le sac', () => {
+  it('s\'ouvre où le lieu le demande, et ne saute pas pendant qu\'on le voit', () => {
+    const { w, hud, pas, peint } = table(), centre = () => peint(0, 270 - H, 480, 270).x; w.room.sac = 380; pas(DT); hud.showBag(); pas(.5); expect(centre()).toBeCloseTo(380, -1); w.room.sac = 240; pas(.3); expect(centre()).toBeCloseTo(380, -1); pas(8); expect(peint(0, 270 - H, 480, 270).n).toBe(0); hud.showBag(); pas(.5); expect(centre()).toBeCloseTo(240, -1);
+  });
+});

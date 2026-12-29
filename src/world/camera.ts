@@ -8,6 +8,10 @@ function follow(px: number, real: number, n: number, dir: number, late: number):
   return px + Math.sign(e) * Math.max(0, Math.ceil(Math.abs(e) - late));
 }
 
+const fit = (c: number, lo: number, size: number, view: number) => (size <= view ? lo + (size - view) / 2 : clamp(c - view / 2, lo, lo + size - view));
+/** Ce qu'il faut autour de ses pieds pour qu'on le voie en entier, px : la largeur du manteau, le capuchon, les bottes. */
+const CORPS = { x: 14, haut: 46, bas: 8 };
+
 /** Caméra : suit avec anticipation, ne tremble jamais au pixel, respecte les bornes du lieu. */
 export class Camera {
   focus: Vec2 | null = null;
@@ -15,11 +19,16 @@ export class Camera {
   /** coin haut-gauche, et sa valeur au pas précédent (interpolation) */
   pos: Vec2 = { x: 0, y: 0 }; prev: Vec2 = { x: 0, y: 0 };
   shakePower = 0;
+  /** un souvenir regarde un mur, mais le héros reste libre : l'image se décale juste assez pour qu'il y soit tout entier */
+  souvenir = false;
   /** cadrage demandé par la zone où se tient le héros ; `focus` passe avant */
   private zone: { focus?: Partial<Vec2>; bounds?: Rect } | null = null; private gentle = 9; private slide = { x: 0, y: 0, t: 1, d: 1, on: false };
   /** Change de cadre sans saut : l'écart entre les deux images se résorbe en `seconds`. */
   frame(z: { focus?: Partial<Vec2>; bounds?: Rect } | null, seconds: number) { if (z?.bounds || this.zone?.bounds) Object.assign(this.slide, { t: 0, d: Math.max(.01, seconds), on: true }); this.zone = z; this.gentle = 0; }
   get snapping() { return this.snapNext; }
+  /** Où peuvent être ses pieds pour qu'on le voie, dans l'image que la scène a choisie ; null si elle le suit. */
+  get place(): Rect | null { const f = this.focus, b = this.frameBounds; return f && { x: fit(f.x, b.x, b.w, VIEW_W) + CORPS.x, y: fit(f.y, b.y, b.h, VIEW_H) + CORPS.haut, w: VIEW_W - 2 * CORPS.x, h: VIEW_H - CORPS.haut - CORPS.bas }; }
+  private regard(hero: Vec2): Vec2 | null { const f = this.focus, q = this.souvenir ? this.place : null; if (!f || !q) return f; const dx = hero.x - clamp(hero.x, q.x, q.x + q.w), dy = hero.y - clamp(hero.y, q.y, q.y + q.h); return dx || dy ? { x: q.x + q.w / 2 + dx, y: q.y - CORPS.haut + VIEW_H / 2 + dy } : f; }
   private get frameBounds() { return this.zone?.bounds ?? this.bounds; }
   private lead: Vec2 = { x: 0, y: 0 }; private center: Vec2 = { x: 0, y: 0 }; private vel: Vec2 = { x: 0, y: 0 };
   private shakeT = 0; private shakeD = 1; private shakeP = 0; private snapNext = true;
@@ -52,13 +61,13 @@ export class Camera {
     this.prev = { ...this.pos };
     // on regarde un peu plus haut que les pieds : ce sont les murs qui parlent
     this.lead.x = damp(this.lead.x, clamp(vel.x * .42, -36, 36) + look.x, 2.2, dt); this.lead.y = damp(this.lead.y, clamp(vel.y * .3, -20, 20) + look.y, 2.2, dt);
-    const f = this.zone?.focus, want = this.focus ?? { x: f?.x ?? hero.x + this.lead.x, y: f?.y ?? hero.y - z * .8 - 34 + this.lead.y }; this.gentle += dt;
+    const f = this.zone?.focus, want = this.regard(hero) ?? { x: f?.x ?? hero.x + this.lead.x, y: f?.y ?? hero.y - z * .8 - 34 + this.lead.y }; this.gentle += dt;
     if (this.snapNext) { this.center = { ...want }; this.vel = { x: 0, y: 0 }; }
     else {
       // ressort critique : départ et arrivée doux ; plus lent quand la mise en scène guide le regard
       for (const k of ['x', 'y'] as const) { const w = this.focus || f?.[k] !== undefined ? 3.2 : 3.2 + 2.8 * clamp(this.gentle / 1.5, 0, 1), e = Math.exp(-w * dt), d = this.center[k] - want[k], t = (this.vel[k] + w * d) * dt; this.vel[k] = (this.vel[k] - w * t) * e; this.center[k] = want[k] + (d + t) * e; }
     }
-    const b = this.frameBounds, s = this.slide, fit = (c: number, lo: number, size: number, view: number) => (size <= view ? lo + (size - view) / 2 : clamp(c - view / 2, lo, lo + size - view));
+    const b = this.frameBounds, s = this.slide;
     this.pos = { x: fit(this.center.x, b.x, b.w, VIEW_W), y: fit(this.center.y, b.y, b.h, VIEW_H) };
     // les bornes ont changé d'un coup : l'image y va en glissant
     if (this.snapNext) s.t = 1; if (s.t < 1) { if (s.on) { s.on = false; s.x = this.prev.x - this.pos.x; s.y = this.prev.y - this.pos.y; } s.t = Math.min(1, s.t + dt / s.d); const k = 1 - smooth(s.t); this.pos.x += s.x * k; this.pos.y += s.y * k; }

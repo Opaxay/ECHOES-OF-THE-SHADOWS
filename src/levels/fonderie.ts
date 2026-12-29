@@ -308,6 +308,13 @@ export default function fonderie(): Level {
   }
 
   // ───── être pris ─────
+  /** depuis quand celui des moules nous a entendus, s ; 0 : il travaille */ let su = 0;
+  /** On l'a frôlé en plein ouvrage. Il ne prend pas d'un coup : il s'arrête, sa cloche se tourne vers nous, il gronde ; le temps de voir qui nous a entendus et de s'écarter d'un pas. */
+  function* sursauter(v: Watcher): Script {
+    const p = w.player; v.state = 'script'; v.cap = Math.atan2(p.pos.y - v.pos.y, p.pos.x - v.pos.x); pose(v, 'alert'); son('watcher_alert', v.pos, .8); danger.k = Math.max(danger.k, PEUR.tend);
+    while (su < SURSAUT) { if (etape !== 'tient' && etape !== 'geste') return; /* la porte l'a arrêté */ if (occupe || w.inEcho) { v.state = 'ronde'; return; } yield 0; } if (v.state !== 'script') return; v.state = 'ronde'; if (cape.tient) return;
+    if (loin(p.pos, v.pos) < 27 && atteint(w, v) && !p.frozen) { occupe = p.frozen = true; w.run(prendre(v)); } else w.noise(p.pos, K.eveille * 3);
+  }
   /** La forge recommence entière, à son entrée. */
   function* prendre(v: Watcher): Script { w.reprise.inscrit(); danger.tient = true; yield* avaler(w, v, w.revenu); w.recommencer(); }
 
@@ -315,7 +322,7 @@ export default function fonderie(): Level {
    * LE DANGER, 0..1 (Level.peur) : le plus grand de ceux qui nous cherchent. Tant que l'un d'eux est debout et cherche à moins de `pres` px, il ne redescend jamais ; ensuite il s'en va en `s` s. Une main s'est refermée : il reste entier jusqu'au noir.
    * Devant la porte et sans personne à nos trousses, rien à craindre : c'est là qu'on doit prendre le temps de regarder.
    */
-  const PEUR = { fond: .3, pres: 90, s: 2, tend: .35, vient: .7 }, danger = { k: 0, tient: false };
+  const SURSAUT = .75, PEUR = { fond: .3, pres: 90, s: 2, tend: .35, vient: .7 }, danger = { k: 0, tient: false };
   const cherche = (v: Watcher) => (v === forge.v ? forge.alarme >= .5 : v.state === 'cherche' || v.state === 'charge' || v.state === 'ecoute');
   function craindre(dt: number) {
     if (danger.tient) { danger.k = 1; return; } const at = w.player.pos, l = tous().filter(cherche), k = Math.max(forge.alarme, ...l.map(v => (v.state === 'ecoute' ? PEUR.tend : PEUR.vient)));
@@ -370,11 +377,12 @@ export default function fonderie(): Level {
       if (typeof createImageBitmap === 'function') for (const id of ['porte', 'poche', 'outils', 'soufflet'] as const) void bande(id).then(images => { if (w.level !== this) return; if (id === 'porte') porte.image = new Porte(w, images[0]!); else if (id === 'soufflet') souffle.charger(images); else if (id === 'outils') w.extraSprites.push(forge.outils = { frame: images[0]!, ...SPRITES.outils.at, alpha: 0 }); else { balance.images = images; w.extraSprites.push(balance.s = { frame: images[balance.i]!, ...SPRITES.poche.at }); } });
     },
     update(_, dt) {
-      t += dt; const p = w.player; for (const q of [...sonne]) if ((q.s -= dt) <= 0) { sonne.splice(sonne.indexOf(q), 1); q.f(); }
+      t += dt; const p = w.player; w.room.sac = p.pos.x > 600 ? 380 : 240; /* devant la porte, le sac s'ouvre à côté des rails : au milieu il cachait le chariot */ for (const q of [...sonne]) if ((q.s -= dt) <= 0) { sonne.splice(sonne.indexOf(q), 1); q.f(); }
       // même quand une scène le tient, il choisit comment il la voit
       if (occupe && p.frozen && !dessous && p.anim === null && !w.inEcho && w.input.pressed('lantern')) p.helmet = !p.helmet;
       if (occupe && !appui && w.input.pressed('use')) encore = true; appui = false;
       if (Math.abs(tirage.k - tirage.vers) > .001) { tirage.k += borne(tirage.vers - tirage.k, -dt / 2.2, dt / 2.2); feu(); }
+      su = ecouteur.state === 'ronde' || ecouteur.state === 'retour' ? 0 : su + dt;
       if (appel && !forge.couvre && (attend -= dt) <= 0) { w.noise(appel, 520); appel = null; } if (!appel) attend = .08;
       goutter(dt); remplir(dt); balancer(dt); lire(); veiller(dt); tenir(dt); luire(dt); forge.update(dt); souffle.update(dt, chose('habit') ?? null); feu(); monter(); saluerCorbeau(); cadrer(); effacer(); craindre(dt); prises(); nuit.update(w, dt, undefined, cape.fondu); if (!occupe && etape !== 'ouverte' && etape !== 'epreuve') cape.update(tous());
       porte.image?.ouvrir(porte.k); cloche.update(dt);
@@ -389,7 +397,7 @@ export default function fonderie(): Level {
     },
     // celui des moules a l'oreille dure pour la cloche, et fine pour les pas : c'est sa ronde qu'on évite, pas la porte qu'il garde
     onStep(_, at, porte) { forge.entendre(at, porte); if (!forge.couvre && etape === 'tient' && at.x < 600) w.noise(at, porte * K.ecouteur.pas); },
-    onCaught(_, v) { if (occupe || w.player.frozen || etape === 'ouverte' || etape === 'epreuve' || cape.tient || v.anim === 'reveil_debout' /* il se redresse à peine : il ne tient encore personne */ || !atteint(w, v) || (v === ouest && etape === 'geste')) return true; occupe = w.player.frozen = true; w.run(prendre(v)); return true; },
+    onCaught(_, v) { if (occupe || w.player.frozen || etape === 'ouverte' || etape === 'epreuve' || cape.tient || v.anim === 'reveil_debout' /* il se redresse à peine : il ne tient encore personne */ || !atteint(w, v) || (v === ouest && etape === 'geste')) return true; if (v === ecouteur && etape === 'tient' && su < SURSAUT) { w.run(sursauter(v)); return true; } occupe = w.player.frozen = true; w.run(prendre(v)); return true; },
   };
   /** Ils nous laissent passer : les deux cloches s'inclinent, l'une après l'autre, de part et d'autre du passage. */
   function* effacement(): Script { for (const v of [ouest, est]) { v.state = 'script'; vers(v, P.cx); pose(v, 'salue'); son('breath_giant', v.pos, .5); yield .35; } }

@@ -19,7 +19,7 @@ import { pendant } from './seuil.echos';
 import { chemin, CORPS, suivre } from './voie';
 
 /** Ce que le coeur sait faire de plus que le contrat : le poser ailleurs d'un coup, sans que l'image ni les bottes ne croient qu'il y a marché. */
-interface Coeur { hero: { teleport(at: Vec2): void }; reprise: { inscrit(): void } }
+interface Coeur { hero: { teleport(at: Vec2): void }; reprise: { inscrit(): void }; leaveEcho(): void }
 
 const S = DORTOIR.spawn, P = PLAN, PAS = 1 / 60;
 /** Jusqu'où l'on est arrivé, pour qui quitte et revient. Pris dans la nef, on la recommence à son entrée : voir src/world/reprise.ts. */
@@ -170,7 +170,10 @@ export default function dortoir(): Level {
   }
 
   function nef(dt: number) {
-    const p = w.player, f = w.flags, y = p.pos.y, dehors = y < P.cloison.y - P.cloison.ep; if (p.hasHelmet) pieges(dt); if (occupe || w.inEcho) return; cape.update(geants.tous);
+    const p = w.player, f = w.flags, y = p.pos.y, dehors = y < P.cloison.y - P.cloison.ep; if (p.hasHelmet) pieges(dt);
+    // le seuil compte aussi pendant un souvenir : on le passait sans que rien ne réponde, et l'on se retrouvait dans la nef sans elle. Le souvenir se dissipe, et la chambre reprend ses droits
+    if (w.inEcho && !f.dortoir_lit && y < P.cloison.y - 13) (w as unknown as Coeur).leaveEcho();
+    if (occupe || w.inEcho) return; cape.update(geants.tous);
     // sans elle, on ne passe pas le seuil ; dans la nef, on ne s'en va pas loin d'elle
     if (!p.hasHelmet) { cloche?.oubliee(cloche.at && chambre(cloche.at) ? y < P.cloison.y - 13 && !(chevet!.plein && !f.dortoir_lit) : loin(p.pos, cloche?.at ?? p.pos) > 60); return; }
     if (!f.dortoir_lit || !dehors) return; if (!sorti) { sorti = true; if (!w.revenu && palier < 0) w.checkpoint('nef', true); }

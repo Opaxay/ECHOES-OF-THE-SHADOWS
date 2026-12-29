@@ -79,6 +79,8 @@ interface Meta { pickable: boolean; top?: number }
 /** Au-delà de cette hauteur, un bloc du décor est un mur ; en dessous, on peut poser dessus. */
 const TABLE_MAX = 24;
 type LoopId = Parameters<AudioEngine['loop']>[1];
+/** Pousser contre le bord d'un souvenir pour en sortir, s : assez pour qu'un pas de trop ne le fasse pas perdre. */
+const INSISTE = .9;
 const newPost = (): Scene['post'] => ({ fade: 0, fadeColor: [0, 0, 0], shake: 0, flash: 0, vignette: .35, snuff: 0, echoWave: 0, desat: 0 });
 
 export class GameWorld implements World {
@@ -176,7 +178,7 @@ export class GameWorld implements World {
     this.system.update(DT);
     const dt = DT * this.timeScale(); this.time += dt; if (!this.snuffing.freeze || this.post.snuff > 0 || this.snuffing.veille) this.clock += DT;
     if (dt > 0) {
-      this.left = this.inEcho && this.input.pressed('cancel'); if (this.left) this.leaveEcho();
+      this.left = this.inEcho && (this.input.pressed('cancel') || this.bute > INSISTE); if (this.left) this.leaveEcho(); if (!this.inEcho) this.bute = 0;
       this.bellCool = Math.max(0, this.bellCool - dt); if (!this.player.frozen && !this.hero.busy && this.input.pressed('bell')) this.ring();
       this.hero.update(dt); if (this.endless || this.laps) this.wrap(); this.lightsCache = null; this.lamp.update(dt); this.lightsCache = null; this.casque.update(dt); this.sons.update(dt);
       this.hand.update(dt); this.castersCache = null; this.syncFires(dt); if (this.rondes.length) { for (const q of [...this.rondes]) q.update(dt); this.rondes = this.rondes.filter(q => !q.dead || q.power > 0); }
@@ -189,7 +191,7 @@ export class GameWorld implements World {
     }
     else if (this.snuffing.veille) { this.updatePuppets(DT); this.dots.update(DT, this.clock, this.room, { ...this.camera.pos, w: VIEW_W, h: VIEW_H }, () => {}, (x, y) => this.floorAt(x, y)); } // tout s'est tu, mais ce qui respire respire encore
     this.updateEcho(DT); this.peur.update(DT); this.updateMood(DT); this.semis.update(DT); this.gravures.update(DT); this.lean(DT); this.cadres.update(DT);
-    this.camera.update(DT, this.player.pos, this.player.z, this.snuffing.active ? { x: 0, y: 0 } : this.player.vel, { x: 0, y: 0 });
+    this.camera.souvenir = this.inEcho; this.camera.update(DT, this.player.pos, this.player.z, this.snuffing.active ? { x: 0, y: 0 } : this.player.vel, { x: 0, y: 0 });
     this.choix.update(DT); this.hushes.update(DT); this.teach(); this.audio.listener(this.player.pos.x, this.player.pos.y); this.syncLoops();
     this.appuis.apres(); if (this.leaving?.wait !== undefined) this.cross();
     this.reprise.apres();
@@ -385,6 +387,13 @@ export class GameWorld implements World {
   // ═════════ mise en scène ═════════
   get particles() { return this.dots.list; }
   get inEcho() { return this.echoOf !== null; }
+  /** depuis combien de temps il pousse contre le bord d'un souvenir, s */ private bute = 0;
+  /** UN SOUVENIR TIENT L'IMAGE : elle ne suit plus le héros, il ne la quitte donc pas, sinon l'on mènerait quelqu'un qu'on ne voit pas. S'il insiste contre le bord, c'est qu'il s'en va : le souvenir se dissipe, comme avec Échap. */
+  retenir(to: Vec2, de: Vec2): Vec2 {
+    const c = this.inEcho ? this.camera.place : null; if (!c) return to;
+    // déjà au-delà (il a sonné de loin) : il peut revenir, pas s'éloigner
+    const q = { x: clamp(to.x, Math.min(c.x, de.x), Math.max(c.x + c.w, de.x)), y: clamp(to.y, Math.min(c.y, de.y), Math.max(c.y + c.h, de.y)) }; this.bute = Math.hypot(to.x - q.x, to.y - q.y) > .01 ? this.bute + DT : 0; return q;
+  }
   /** le souvenir qui se joue en ce moment */
   get echoId(): string | null { return this.echoOf?.scene.id ?? null; }
   get inSnuff() { return this.snuffing.active; }
