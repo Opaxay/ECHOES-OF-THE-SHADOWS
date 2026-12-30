@@ -98,7 +98,7 @@ function* framed(w: World, at: Vec2, scene: () => Script): Script { w.camera.foc
 // ───────────── souvenirs ─────────────
 /** Ce qu'ils désirent. Il n'y a qu'une coupe, et deux bouches. */
 const THIRST: EchoScene = {
-  id: 'lavoir_soif', at: { x: 236, y: 330 }, r: 134, revoir: 44, gravure: { x: 178, y: 364 + G.pillarR, z: 56, m: 'croissant' }, sketches: ['laveuses'],
+  id: 'lavoir_soif', at: { x: 236, y: 330 }, r: 134, revoir: 44, gravure: { x: 178, y: 364 + G.pillarR, z: 56, m: 'ecuelle' }, sketches: ['laveuses'],
   *play(w) {
     const on = 'drap_sud', z = 18, y = 364;
     yield* framed(w, { x: 253, y: 306 }, function* () {
@@ -139,7 +139,7 @@ function* vigil(w: World, y: number, z: number, man: Puppet, sick: Puppet, v: Pu
 }
 /** Ce qu'ils redoutent. Il ne tue personne : il éteint la bougie de ceux qui vont mourir. Et on accuse l'enfant. */
 const DREAD: EchoScene = {
-  id: 'lavoir_eteigneur', at: { x: 402, y: 190 }, r: 118, revoir: 44, gravure: { x: 436, y: G.wallY, z: 66, m: 'applique' }, sketches: ['eteigneur_bougie', 'enfant_doigt'],
+  id: 'lavoir_eteigneur', at: { x: 402, y: 190 }, r: 118, revoir: 44, gravure: { x: 436, y: G.wallY, z: 66, m: 'eteignoir' }, sketches: ['eteigneur_bougie', 'enfant_doigt'],
   *play(w) {
     const on = 'mur_cerfvolant', z = 12, y = G.wallY;
     yield* framed(w, { x: 403, y: 172 }, function* () {

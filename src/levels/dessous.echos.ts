@@ -10,7 +10,7 @@ const N = G.nord, lisse = (k: number) => k * k * (3 - 2 * k);
 /** La taille de ceux d'alors ; où se tient celle qui veille sur la maison ; jusqu'où il entre ; la portée de notre lanterne, qui n'est pas de ce soir-là. */
 const GRAND = 1.5, VEILLE = G.maison.x - 18, ENTRE = 694, NOUS = 62;
 /** Au mur nu, entre le perchoir et l'établi : on passe devant en allant au miroir. */
-export const GRAVURE = { x: 556, y: N, z: 82, m: 'choc' } as const;
+export const GRAVURE = { x: 556, y: N, z: 82, m: 'pignon' } as const;
 
 export function appel(): EchoScene {
   return { id: 'loge_appel', at: { x: 590, y: N + 50 }, r: 150, gravure: GRAVURE,

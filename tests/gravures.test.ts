@@ -25,14 +25,14 @@ const AVEC = Object.keys(LIEUX).filter(l => { const n = LIEUX[l]!.make(); return
 describe('la gravure', { timeout: 90_000 }, () => {
   it('creuse, puis l\'encre y entre à la cloche, puis comblée ; jamais elle ne bouge', () => {
     const { w, r } = dans(puits(), 'ami'), g = w.gravures; r.wait(1); expect(g.etat('balle')).toBe('creuse'); expect(g.etat('echelle')).toBe('creuse'); w.player.hasBell = true;
-    const d = g.de('balle')!.s, la = [d.x, d.y, d.z], fixe = () => { expect([d.x, d.y, d.z]).toEqual(la); expect(d.alpha ?? 1).toBe(1); expect(w.gravures.sprites).toContain(d); }, vide = imageGravure('fente', 'creuse', 'creuse', 16);
+    const d = g.de('balle')!.s, la = [d.x, d.y, d.z], fixe = () => { expect([d.x, d.y, d.z]).toEqual(la); expect(d.alpha ?? 1).toBe(1); expect(w.gravures.sprites).toContain(d); }, vide = imageGravure('rebonds', 'creuse', 'creuse', 16);
     r.tap('bell'); expect(g.etat('balle')).toBe('creuse'); expect(r.until(() => { fixe(); return g.etat('balle') === 'encre'; }, 3)).toBe(true); expect(w.inEcho).toBe(true); expect(g.etat('echelle')).toBe('creuse');
-    r.wait(2); expect(d.frame).not.toBe(vide); expect(r.until(() => { fixe(); return !w.inEcho; }, 60)).toBe(true); r.wait(4); fixe(); expect(g.etat('balle')).toBe('comblee'); expect(d.frame).toBe(imageGravure('fente', 'comblee', 'comblee', 16)); expect(g.etat('echelle')).toBe('creuse');
+    r.wait(2); expect(d.frame).not.toBe(vide); expect(r.until(() => { fixe(); return !w.inEcho; }, 60)).toBe(true); r.wait(4); fixe(); expect(g.etat('balle')).toBe('comblee'); expect(d.frame).toBe(imageGravure('rebonds', 'comblee', 'comblee', 16)); expect(g.etat('echelle')).toBe('creuse');
     // revu, il ne la rouvre pas
     r.tap('bell'); expect(r.until(() => w.inEcho, 3)).toBe(true); r.wait(2); expect(g.etat('balle')).toBe('comblee');
   });
   it('un souvenir quitté avant la fin la laisse comme avant', () => {
-    const { w, r } = dans(puits(), 'ami'); r.wait(1); const d = w.gravures.de('balle')!.s, creuse = (f: typeof d.frame) => { const a = f.surface.albedo.data, b = imageGravure('fente', 'creuse', 'creuse', 16).surface.albedo.data; return a.every((v, i) => v === b[i]); }; expect(creuse(d.frame)).toBe(true); w.player.hasBell = true; r.tap('bell'); expect(r.until(() => w.gravures.etat('balle') === 'encre', 3)).toBe(true); r.wait(2); w.leaveEcho(); r.wait(3);
+    const { w, r } = dans(puits(), 'ami'); r.wait(1); const d = w.gravures.de('balle')!.s, creuse = (f: typeof d.frame) => { const a = f.surface.albedo.data, b = imageGravure('rebonds', 'creuse', 'creuse', 16).surface.albedo.data; return a.every((v, i) => v === b[i]); }; expect(creuse(d.frame)).toBe(true); w.player.hasBell = true; r.tap('bell'); expect(r.until(() => w.gravures.etat('balle') === 'encre', 3)).toBe(true); r.wait(2); w.leaveEcho(); r.wait(3);
     expect(w.gravures.etat('balle')).toBe('creuse'); expect(creuse(d.frame)).toBe(true); expect(w.flags.echo_balle).toBeUndefined();
   });
   it('déjà vu en entrant : elle est là, comblée', () => { const { w, r } = dans(puits(), 'ami', { echo_balle: 1 }); r.wait(.1); expect(w.gravures.etat('balle')).toBe('comblee'); expect(w.gravures.etat('echelle')).toBe('creuse'); });

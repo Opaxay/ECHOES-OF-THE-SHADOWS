@@ -44,6 +44,11 @@ Le créateur a rejoué les chapitres I à IV. Ses remarques, dans l'ordre du jeu
 - Cause : la même cloche gravée au même endroit de chaque mur.
 - Correction : une fente, une brique manquante, un accroc, une couture, une usure : chaque marque appartient à son décor.
 
+### Partout : chaque marque ressemble un peu à son souvenir
+- Demande (30/12) : « je veux qu'elles aient un rapport léger avec le souvenir ».
+- Correction : les vingt marques sont redessinées. C'est toujours une blessure du mur, dans la pierre, le plâtre, la brique ou la planche ; mais sa forme rappelle ce qu'on va voir. Assez pour qu'on y repense après, pas assez pour qu'on le devine avant.
+- Vérifié : chaque marque regardée dans son décor ; huit retouchées, parce qu'elles ressemblaient à autre chose ou en disaient trop.
+
 ## 1.2.2
 
 ### I : Ce qu'on pose tout contre un drap reste sous nos yeux

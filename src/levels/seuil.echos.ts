@@ -50,7 +50,7 @@ const PLANCHE = image(3, PLAN.porte.z1 - 2, (x, z) => [13, 14, 55, 56].includes(
 const BOLS = Array.from({ length: 9 }, (_, i) => { const a = i * Math.PI / 8, c = Math.cos(a), s = Math.sin(a); return souvenir(11, 11, (x, z) => { const u = (x - 5) * c - (z - 5) * s, v = (x - 5) * s + (z - 5) * c; return v > -1.6 && v < 1.6 && Math.abs(u) < (v > -.6 ? 4.6 : 2.6); }); });
 
 /** Où le mur est gravé, près de chaque chose dont il se souvient. */
-const GRAVURES: Record<string, GravureAt> = { E1: { x: 364, y: MUR, z: 62, m: 'lattes' }, E2: { x: 219, y: MUR, z: 64, m: 'ongles' }, E3: { x: 433, y: MUR, z: 72, m: 'clou' }, E4: { x: 676, y: MUR, z: 66, m: 'cadre' } };
+const GRAVURES: Record<string, GravureAt> = { E1: { x: 364, y: MUR, z: 62, m: 'couverts' }, E2: { x: 219, y: MUR, z: 64, m: 'chevet' }, E3: { x: 433, y: MUR, z: 72, m: 'langues' }, E4: { x: 676, y: MUR, z: 66, m: 'paume' } };
 
 export function echos(r: Regie): EchoScene[] {
   /** Montre la scène sans jamais perdre le héros de vue. */
