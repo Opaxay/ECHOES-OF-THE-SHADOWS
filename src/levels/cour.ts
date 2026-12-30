@@ -18,6 +18,8 @@ import { sortirAvecElle } from './oubli';
 import { joue, pendant, va } from './seuil.echos';
 
 const S = COUR.spawn, D = P.drap, L = P.lampe, B = P.barque, H = P.valet, C = P.corde, V = P.vieille, POULIE = { x: C.ax, y: C.ay }, LONG = Math.hypot(C.bx - C.ax, C.by - C.ay);
+/** s que met le bras à lever la lanterne, la corde sur l'épaule : six images à vingt par seconde (tools/chars, `hale_monte`) */
+const BRAS = .3;
 /** Le manteau sur sa corde : place au repos, chemin par pixel de marche, portée du bras de corde ; l'allure du héros qui hale, px/s, et ce que lui prend chaque effort. */
 const CORDE = { repos: .1, pas: .0049, bout: 190, allure: 32, peine: 8, /** le linge s'efface de tant derrière qui passe entre l'eau et lui : il lui cachait la tête */ recul: 12 };
 /** Par direction, où la corde sort du dos du héros qui hale (tools/chars, `hale`), ce qu'il avance en une boucle du geste, et où il regarde. */
@@ -70,7 +72,7 @@ export default function cour(): Level {
   /** lui, sur le drap ; ce qu'on en voit, 0..1, et depuis quand on ne le voit plus */
   let lui: Puppet | null = null, vu = 0, vuA = -99, fauxA = -99, tendu = true; let les: DrawSprite[] = [], toiles: Frame[] = [], /** les pans décrochés, à partir du dernier */ aTerre: number = LES.length, onde = 0; const amarres: DrawSprite[] = [];
   /** la corde à linge */
-  let manteau: PlacedObject | null = null, q = CORDE.repos, tenue = false, neuf = false, d0 = 0, tenueT = 0, grince = 0, /** la corde : 1 dans sa main, 0 rentrée ; son mou, px */ bout = 0, mou = 0, /** le linge, écarté de l'aplomb, px, et sa vitesse */ pan = 0, panV = 0; const brins: DrawSprite[] = [], prise: Vec3 = { x: 0, y: 1, z: 14 }, main: Vec3 = { x: 0, y: 0, z: 0 }; let linge: DrawSprite | null = null;
+  let manteau: PlacedObject | null = null, q = CORDE.repos, tenue = false, neuf = false, d0 = 0, tenueT = 0, grince = 0, /** la lanterne levée, corde à l'épaule ; ce qu'il reste au bras à faire, s */ haut = false, bras = 0, /** la corde : 1 dans sa main, 0 rentrée ; son mou, px */ bout = 0, mou = 0, /** le linge, écarté de l'aplomb, px, et sa vitesse */ pan = 0, panV = 0; const brins: DrawSprite[] = [], prise: Vec3 = { x: 0, y: 1, z: 14 }, main: Vec3 = { x: 0, y: 0, z: 0 }; let linge: DrawSprite | null = null;
   /** le vent */
   let rafale = 9, souffle = 99, dx = 0; let pendu!: DrawSprite, poisson!: PlacedObject;
   /** secondes avant que les volets se rouvrent ; secondes où le géant, au sortir d'un souvenir, ne nous cherche pas encore */
@@ -206,12 +208,12 @@ export default function cour(): Level {
   const place = (u: number) => ({ x: C.ax + (C.bx - C.ax) * u, y: C.ay + (C.by - C.ay) * u, z: C.z - 43 - Math.sin(Math.PI * u) * 4 });
   /** Son corps à l'image est une toile qui balance ; l'objet, lui, ne fait plus que l'ombre. */
   function suspendre() { const c = place(q = CORDE.repos); pan = panV = 0; manteau = w.addObject('manteau_linge', c, 1, 0, { pickable: false }); manteau.visible = false; linge = dessine({ frame: voxelFrame(MODELS.manteau_linge, 1, 0), ...c, corps: manteau.uid, devant: -CORDE.recul }); }
-  function lacher() { if (!tenue) return; tenue = false; tenueT = 0; const p = w.player; if (p.anim?.startsWith('hale')) p.anim = null; p.animSpeed = 1; son('rope', POULIE, .5, .8); }
+  function lacher() { if (!tenue) return; tenue = false; tenueT = 0; haut = false; bras = 0; const p = w.player; if (p.anim?.startsWith('hale')) p.anim = null; p.animSpeed = 1; son('rope', POULIE, .5, .8); }
   function tirer(dt: number) {
     const p = w.player, d = ecart(p.pos, POULIE); let vx = 0;
     if (tenue) {
       tenueT += dt; const libre = !neuf && (['use', 'cancel', 'bell', 'lantern'] as const).some(a => w.input.pressed(a)); neuf = false;
-      if (libre || p.frozen || w.inEcho || d > CORDE.bout) lacher(); else haler(d);
+      if (libre || (p.frozen && !(occupe && bras > 0)) || w.inEcho || d > CORDE.bout) lacher(); else haler(d, dt);
       if (tenueT > 7 && vu > .15) w.behind('cour', { knocks: 3 });
     }
     // les draps à terre, plus personne ne tire : il reste où il est
@@ -222,10 +224,12 @@ export default function cour(): Level {
     cordage(dt);
   }
   /** Le lin mouillé pèse : on ne court pas avec. Le dos à la poulie, la corde sur l'épaule, il tire de tout son poids, par à-coups. */
-  function haler(d: number) {
+  function haler(d: number, dt: number) {
     const p = w.player, g = HALE[p.facing], v = Math.hypot(p.vel.x, p.vel.y), va = CORDE.allure - CORDE.peine * Math.max(0, Math.sin((d - d0) * .3)), dos = ((p.pos.x - POULIE.x) * g.dx + (p.pos.y - POULIE.y) * g.dy) / (d || 1) > .3, vite = Math.min(v, va);
     if (v > va) { p.vel.x *= va / v; p.vel.y *= va / v; }
-    if (dos) { p.anim = vite > 4 ? 'hale' : p.anim?.startsWith('hale') ? 'hale_tient' : null; p.animSpeed = p.anim === 'hale' ? vite / g.pas : 1; } else if (p.anim?.startsWith('hale')) { p.anim = null; p.animSpeed = 1; }
+    // la lanterne levée monte à l'image aussi, à chaque fois, la corde sur l'épaule : le bras met `BRAS` s à monter, autant à retomber
+    if (p.raised !== haut) { haut = p.raised; bras = BRAS; } else bras = Math.max(0, bras - dt);
+    if (dos) { const va = vite > 4; p.anim = haut ? va && !bras ? 'hale_va_haut' : bras ? 'hale_monte' : 'hale_haut' : bras && p.anim?.startsWith('hale') ? 'hale_baisse' : va ? 'hale' : p.anim?.startsWith('hale') ? 'hale_tient' : null; p.animSpeed = /^hale(_va_haut)?$/.test(p.anim ?? '') ? vite / g.pas : 1; } else if (p.anim?.startsWith('hale')) { p.anim = null; p.animSpeed = 1; }
     const o = p.anim ? g : { x: g.dx * 6 + (g.dx ? 0 : p.pos.x < POULIE.x ? 4 : -4), y: 1, z: 14 }, k = tenueT < .05 ? 1 : .22; prise.x += (o.x - prise.x) * k; prise.y += (o.y - prise.y) * k; prise.z += (o.z - prise.z) * k;
     Object.assign(main, { x: p.pos.x + prise.x, y: p.pos.y + prise.y, z: prise.z });
   }
@@ -306,13 +310,15 @@ export default function cour(): Level {
 
   // ───── les deux réponses ─────
   function* prendre(vers: Vec2, garde: readonly (SfxId | 'corps')[]): Script {
-    const p = w.player; occupe = true; p.frozen = true; p.vel.x = p.vel.y = 0; const v = geant(); if (v && v.pos.x > 300) v.state = 'retour';
+    const p = w.player; occupe = true; const v = geant(); if (v && v.pos.x > 300) v.state = 'retour';
+    // le second lever va jusqu'en haut, puis le bras retombe : la réponse attend que le geste soit fini
+    const t0 = t; yield () => t - t0 > 1.3 || (!p.raised && w.raise < .12); p.frozen = true; p.vel.x = p.vel.y = 0;
     w.audio.hush?.({ depth: 1, fade: .6, keep: garde }); regard = vers; yield 1.6;
   }
   function rendre() { w.unload(); regard = null; w.player.frozen = false; w.player.anim = null; occupe = false; w.checkpoint('quai'); }
   /** Elle répond, comme tous les soirs. Puis on peut dormir. */
   function* repondre(): Script {
-    geste('se_redresse', 99); yield 2.6; geste('leve_lampe_deux', 99); yield 1.95; son('lantern_raise', L, .5, .9); yield 1.4; son('lantern_raise', L, .5, .96); yield 3.1;
+    geste('se_redresse', 99); yield 2.6; geste('leve_lampe_deux', 99); yield 1.95; son('lantern_raise', L, .5, .9); yield 1.66; son('lantern_raise', L, .5, .96); yield 2.84;
     geste('souffle', 99, .8); yield LACHEE + 1.1; son('blow_out', L, 1); yield .32; eclat = 0; w.burst('ash', { x: L.x, y: L.y, z: L.z }, 3);
   }
   /** Les amarres à l'angle `a`, rad : 0 tendues, un quart de tour, pendantes. */

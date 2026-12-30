@@ -33,7 +33,7 @@ describe('les souvenirs du chapitre III', { timeout: 120_000 }, () => {
           avant.set(id, { x: p.x, z: p.z, alpha: p.alpha ?? 1, o });
         }
       }
-      expect(n / 60).toBeGreaterThan(court); expect(n / 60).toBeLessThan(long); robot.wait(3); expect(w.puppets.size).toBe(0); expect(w.extraSprites).toEqual([]); expect(w.camera.focus).toBeNull(); expect(w.player.frozen).toBe(false);
+      expect(n / 60).toBeGreaterThan(court); /* et le temps que le sort vole de la cloche au mur */ expect(n / 60).toBeLessThan(long + .9); robot.wait(3); expect(w.puppets.size).toBe(0); expect(w.extraSprites).toEqual([]); expect(w.camera.focus).toBeNull(); expect(w.player.frozen).toBe(false);
     });
     it(`${nom} : quitté en route, tout est rendu`, () => {
       const { world: w, robot } = ouvre(fait);

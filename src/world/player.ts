@@ -79,7 +79,7 @@ export class Hero {
   constructor(private w: GameWorld) {}
   get p() { return this.w.player; }
   get busy() { return this.mode === 'fall' || this.mode === 'plunge' || this.stunned > 0; }
-  get canAct() { return !this.p.frozen && !this.busy && this.mode === 'walk' && !this.w.hand.holding; }
+  get canAct() { return !this.p.frozen && !this.w.captif && !this.busy && this.mode === 'walk' && !this.w.hand.holding; }
 
   teleport(at: Vec2, z = 0) {
     const p = this.p; p.pos = { ...at }; p.vel = { x: 0, y: 0 }; p.z = z; this.prev = { ...at }; this.prevZ = z; this.fin = { ...at }; this.train = 0; this.raccords.clear(); this.feet = null;
@@ -107,6 +107,10 @@ export class Hero {
   get retenu() { return !!this.gesture && !this.p.anim && !!this.raccords.tete?.tour; }
   /** Où l'image peint la flamme, depuis ses pieds. */
   get flamme(): Vec3 | null { return (this.clipOf(this.image.clip)?.frames[this.image.frame] as CharFrame | undefined)?.flame ?? null; }
+  /** Où l'image peint la petite cloche qu'il lève, depuis ses pieds. */
+  get grelot(): Vec3 | null { return (this.clipOf(this.image.clip)?.frames[this.image.frame] as CharFrame | undefined)?.bell ?? null; }
+  /** Il se tourne vers ce point, sans bouger d'un pas. */
+  versLe(q: Vec2) { const p = this.p, m = { x: q.x - p.pos.x, y: q.y - p.pos.y }; if (Math.hypot(m.x, m.y) > 6) this.face(m); }
   /** Le côté que montre l'image. */
   get cote(): Cote { return this.raccords.regard(this.p.facing); }
   /** Le point que serrent ses deux mains, depuis ses pieds, quand l'image le montre porter, prendre ou poser. */
@@ -123,7 +127,7 @@ export class Hero {
     const p = this.p, w = this.w, inp = w.input;
     const f = this.fin ?? p.pos, mx = p.pos.x - f.x, my = p.pos.y - f.y, m1 = Math.hypot(mx, my), va = this.mode === 'walk' && m1 < 14 && m1 / dt > (this.train ? 2 : 5); this.mene = va ? { x: mx, y: my } : { x: 0, y: 0 }; this.train = va ? (this.train ? damp(this.train, m1 / dt, 10, dt) : m1 / dt) : 0;
     this.prev = { ...p.pos }; this.prevZ = p.z; this.modeT += dt; this.stunned = Math.max(0, this.stunned - dt);
-    const can = !p.frozen && !this.busy && !w.hand.holding;
+    const can = !p.frozen && !w.captif && !this.busy && !w.hand.holding;
     const veiled = p.veiled, raised = p.raised; p.veiled = can && inp.held('veil'); p.raised = this.lifted(dt, can && !p.veiled && !!w.inHand);
     if (w.inHand) {
       const soft = w.inHand.state.lit ? 1 : .6;
@@ -154,7 +158,8 @@ export class Hero {
   /** Tient-il la lanterne levée ? */
   private lifted(dt: number, can: boolean): boolean {
     const l = this.lift, inp = this.w.input, up = this.p.raised, want = inp.held('raise') || inp.pressed('raise'); l.t += dt;
-    if (!can) { if (up) l.t = 0; l.again = false; return false; }
+    // une scène l'arrête au milieu du geste : le bras finit de monter avant de retomber
+    if (!can) { if (up && this.p.frozen && !this.busy && !this.p.anim && this.mode === 'walk' && l.t < LIFT.up) return true; if (up) l.t = 0; l.again = false; return false; }
     if (inp.pressed('raise') && (up || l.t < LIFT.down)) l.again = true;
     const now = up ? l.t < LIFT.up || (want && !l.again) : l.t >= LIFT.down && (want || l.again);
     if (now !== up) { l.t = 0; if (now) l.again = false; } return now;

@@ -7,6 +7,7 @@
  *   rue.regarde(w.player.pos)     à appeler autant qu'on veut : un point du MONDE qui bouge est suivi, un autre point est découvert, un par un
  *   rue.regarde(null)             ils l'ont perdu : ils doutent, puis cherchent, chacun à son rythme
  *   rue.voit(point)               0..1 : part de la foule dont le regard est posé là, maintenant (≥ 0,5 fait un bon témoin)
+ *   rue.qui(point)                qui, au juste ; `rue.yeuxDe(i)` : d'où part ce regard, dans l'image
  *   rue.effraie(point?)           ils rentrent tous, de proche en proche depuis ce point ; `rue.rassure()` les fait revenir, prudemment. Les deux rendent, pour chacun, dans combien de secondes
  *   rue.geste(i, 'cache_yeux')    un seul fait autre chose et ne regarde plus rien (null : il s'y remet). Aussi : leve_lampe, souffle, montre_du_doigt
  *   rue.retire()                  enlève tout le monde
@@ -92,18 +93,23 @@ export class Foule {
   }
 
   /** part 0..1 de la foule (absents compris) dont le regard est posé sur ce point ; `rayon` : écart toléré dans l'image */
-  voit(point: Point, rayon = 24): number {
-    const v = vue(point); let n = 0; for (const q of this.gens) if (!q.parti && !q.geste && q.pose > 0.25 && ecart({ x: q.est.x - q.dx, y: q.est.y - q.dy }, v) < rayon) n++; return this.gens.length ? n / this.gens.length : 0;
+  voit(point: Point, rayon = 24): number { return this.gens.length ? this.qui(point, rayon).length / this.gens.length : 0; }
+  /** Ceux dont le regard y est posé, par leur rang. */
+  qui(point: Point, rayon = 24): number[] {
+    const v = vue(point); return this.gens.flatMap((q, i) => (!q.parti && !q.geste && q.pose > 0.25 && ecart({ x: q.est.x - q.dx, y: q.est.y - q.dy }, v) < rayon ? [i] : []));
   }
+  /** Ses yeux, dans l'image. */
+  yeuxDe(i: number): Readonly<Vue> { return this.gens[i]!.oeil; }
 
   effraie(de?: Point): number[] {
     const v = de ? vue(de) : null; this.cible = null; this.avant = [];
     return this.gens.map(q => { const s = (v ? ecart(q.oeil, v) / 520 : 0) + this.hasard(0.02, 0.3); if (!q.parti) { q.tient = false; q.geste = 'se_retire'; this.dans(q, s, () => this.joue(q, 'se_retire')); } return s; });
   }
-  /** d'abord les enfants */
-  rassure(): number[] {
+  /** d'abord les enfants ; `lesquels` : les autres restent chez eux */
+  rassure(lesquels: (i: number) => boolean = () => true): number[] {
     this.avant = [];
-    return this.gens.map(q => {
+    return this.gens.map((q, i) => {
+      if (!lesquels(i)) return 0;
       if (!q.parti && q.p.anim !== 'se_retire') { if (q.geste === 'se_retire') q.geste = null; return 0; } // la peur n'était pas encore arrivée jusqu'à lui
       const s = ([2, 5].includes(q.p.forme! % 10) ? 0 : 0.8) + this.hasard(0.2, 2.6) * q.lent; this.dans(q, s, () => { this.joue(q, 'revient'); this.dans(q, PUPPET_ANIMS.voisin.revient!.duree, () => this.joue(q, null)); }); return s;
     });

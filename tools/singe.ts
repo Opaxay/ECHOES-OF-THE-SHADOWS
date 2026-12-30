@@ -140,7 +140,7 @@ export const SOLUTION: Record<string, Aide> = {
     if (!w.flags.arche_porte) { if (w.player.pos.y < 250) r.walkTo(w.player.pos.x, 300); for (const id of ['m2', 'm4', 'm1', 'm5']) { r.use(id); for (const g of coups[id]!) { r.wait(g - 3 / 60); r.tap('use'); } r.wait(3); } r.until(() => !!w.flags.arche_porte, 6); r.wait(5); libre(); }
     if (voie === 'douce' && w.flags.rue !== 1 && w.player.pos.x < 1200) { r.walkTo(1060, 282); r.until(() => w.objects.some(o => o.model === 'pot') && w.objects.some(o => o.model === 'manteau'), 20); libre(); prend(r, w, 'manteau', 'pot'); r.stow(); r.place('manteau', 1128, 260); r.place('pot', 1128, 260, 4); r.stow(); r.putLantern(1128, 302); r.until(() => w.flags.rue === 1, 8); libre(); r.takeLantern(); }
     if (w.player.pos.x < 1200) { r.walkTo(1044, 253, { near: 3 }); pousse(r, input, -1, () => w.checkpointId === 'place', 8); r.wait(1.2); }
-    r.walkTo(1462, 262, { seconds: 40 }); r.wait(40); libre();
+    r.walkTo(1462, 262, { seconds: 12 }); r.wait(34); libre();
   },
   grenier: (r, w, input, libre, voie) => {
     const g = rang(r, w, input); r.stow(); if (w.player.z > 0) { g.sortir(); libre(); return; } if (!w.lantern.carried) r.takeLantern();
@@ -211,7 +211,7 @@ export const SOLUTION: Record<string, Aide> = {
     if (!w.flags.lavoir_roue) {
       if (w.player.pos.x > 526) { r.use('roue'); r.wait(8); libre(); return; }
       r.until(() => v.state === 'ronde' || v.state === 'dort', 60); if (v.state === 'dort') { r.walkTo(250, 336); r.echo(50); r.until(() => !w.braziers[0]!.lit && !w.player.frozen, 50); }
-      prend(r, w, 'seau', 'chaise'); r.place('seau', 402, 267); r.place('chaise', 484, 298, 4); calme(); r.kindle('B1'); r.walkTo(250, 180, { veiled: true }); r.until(() => ['ecoute', 'cherche'].includes(v.state) && v.pos.x < 330, 100); r.kindle('B2'); r.putLantern(450, 298); r.until(() => r.state().solids.includes('pont'), 8); r.walkTo(530, 298, { seconds: 2 }); r.walkTo(586, 298, { seconds: 8 }); r.use('roue'); r.until(() => v.state === 'retour' || w.inSnuff, 40); libre(); return;
+      prend(r, w, 'chaise'); r.place('chaise', 484, 298, 4); calme(); r.kindle('B1'); r.walkTo(250, 180, { veiled: true }); r.until(() => ['ecoute', 'cherche'].includes(v.state) && v.pos.x < 330, 100); r.kindle('B2'); r.putLantern(450, 298); r.until(() => r.state().solids.includes('pont'), 16); r.walkTo(530, 298, { seconds: 2 }); r.walkTo(586, 298, { seconds: 8 }); r.use('roue'); r.until(() => v.state === 'retour' || w.inSnuff, 40); libre(); return;
     }
     // pris, tout serait à refaire : on ne repasse le pont que lui loin, et la flamme couverte
     if (!w.lantern.carried || !w.player.bag.includes('seau')) { r.press('veil', true); r.until(() => v.state === 'ronde' && (v.pos.x > 690 || v.pos.x < 300), 120); r.press('veil', false); r.takeLantern(); prend(r, w, 'seau'); r.walkTo(620, 298, { veiled: true }); r.press('veil', true); }
@@ -226,6 +226,7 @@ export const SOLUTION: Record<string, Aide> = {
   toits: (r, w, input, libre) => {
     r.stow(); r.takeLantern(); const d = w.flags.toits_drap; if (w.player.z > 60) { input.injectMove({ x: .8, y: 0 }); r.wait(.8); r.until(() => { const x = w.player.pos.x; input.injectMove({ x: x < 709 ? .5 : x > 719 ? -.5 : 0, y: -1 }); return w.player.frozen; }, 9); input.injectMove({ x: 0, y: 0 }); r.wait(2); return; }
     if (d && d !== 3) { r.use('drap'); r.wait(1); } if (!w.flags.toits_drap) { prend(r, w, 'drap'); r.stow(); r.use('corde2'); r.wait(1); }
+    if (!r.state().solids.includes('echelle')) { r.walkTo(570, 268); r.wait(.6); for (let k = 0; k < 4; k++) { r.press('raise', true); r.wait(.45); r.press('raise', false); r.wait(.4); if (k % 2) r.wait(1); } r.wait(6); } // deux fenêtres closes rouvertes
     r.walkTo(658, 265); r.press('veil', true); r.until(() => r.state().solids.includes('echelle'), 25); r.press('veil', false); r.walkTo(664, 263, { near: 1 }); pousse(r, input, -1, () => w.player.z >= 87.9, 8); libre();
   },
   dortoir: (r, w, input, libre) => {

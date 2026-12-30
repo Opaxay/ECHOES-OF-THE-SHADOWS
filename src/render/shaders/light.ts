@@ -95,12 +95,13 @@ void main() {
 
   // lisière de croyance : le contour de l'ombre composée prend feu en turquoise, de bas en haut
   if (sunny) { w0 = vec4(0); w1 = vec4(0, 0, best, 0); s1.b = 1. - swallow; } // la tache d'une lampe n'est pas l'ombre qu'on croit
+  float porte = 0.; // ce que l'ombre crue porte ici, au sol
   if (u_nB > 0 && !figure) for (int i = 0; i < u_nB; i++) {
     vec4 b = u_bRect[i]; float am = u_bA[i].x; if (am <= 0.) continue; bool jauge = am > 1.5; if (jauge) am -= 2.; bool floorB = u_bA[i].y > .5; vec2 p = floorB ? P.xy : P.xz;
     if (floorB ? (N.z < .5 || P.z > 3.) : g1.a < .5) continue;
     vec2 inr = min(p - b.xy, b.xy + b.zw - p); float edge = min(inr.x, inr.y); if (edge < -1.) continue; edge = clamp(edge * .34 + .34, 0., 1.);
     vec4 k0 = min(vec4(1), w0 / best * 1.6) * smoothstep(.02, .12, w0), k1 = min(vec4(1), w1 / best * 1.6) * smoothstep(.02, .12, w1), b0 = step(.5, s0), b1 = step(.5, s1), in0 = (1. - b0) * k0, in1 = (1. - b1) * k1; in1.a = 0.;
-    float inside = max(max(max(in0.x, in0.y), max(in0.z, in0.w)), max(in1.x, max(in1.y, in1.z))), line = 0., halo = 0.;
+    float inside = max(max(max(in0.x, in0.y), max(in0.z, in0.w)), max(in1.x, max(in1.y, in1.z))), line = 0., halo = 0.; if (floorB) porte = max(porte, inside * edge * am);
     for (int k = 0; k < 8; k++) {
       ivec2 d = k == 0 ? ivec2(1, 0) : k == 1 ? ivec2(-1, 0) : k == 2 ? ivec2(0, 1) : k == 3 ? ivec2(0, -1) : k == 4 ? ivec2(2, 1) : k == 5 ? ivec2(-2, 1) : k == 6 ? ivec2(1, -2) : ivec2(-1, -2);
       vec4 n2 = texelFetch(u_g2, v + d, 0); if (kindOf(n2) != kind || abs(worldOf(v + d, zOf(n2)).y - P.y) > 4.) continue;
@@ -125,6 +126,7 @@ void main() {
     col += TURQ_LO * inside * edge * front * (.05 * am + quiver * (.05 + .15 * am)) * (1. - encre); col = mix(col, vec3(.016, .015, .034), encre * edge * .9) + (mix(TURQ_LO, TURQ_HI, .6) * crete * .9 + TURQ_LO * encre * reflet * .3) * edge;
     col += (mix(TURQ_LO, TURQ_HI, am * am) * line * 1.45 + TURQ_LO * halo * .34) * edge * front * mix(breath, 1. + .6 * reflet, pr) * (.35 + .65 * am) * (1. - encre * step(inside, .15));
   }
+  if (porte > 0. && u_shadeOn > 1) { col = mix(col, INDIGO * vec3(.9, 1.9, 2.3), .75 * swallow * porte); col = max(col, mix(TURQ_LO, TURQ_HI, .5) * sh.b * 1.2); } // qui marche sur une ombre est du même noir qu'elle : son contour reste, et il est un peu moins noir
   o = vec4(col, figure ? 1. : .49 * swallow); // alpha = être réel : dans le souvenir, lui seul garde ses couleurs ; sous .5, l'habitant d'un souvenir, qu'un halo n'a pas à recouvrir
 }`;
 

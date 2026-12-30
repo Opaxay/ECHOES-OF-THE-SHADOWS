@@ -60,7 +60,7 @@ describe('les coulisses', { timeout: 120_000 }, () => {
       const l = w.puppets.get('echo_lampe'), e = w.puppets.get('echo_petit'), f = l && l.alpha > .5 ? flamme(l) : null; if (f) { bas = Math.min(bas, f.z); gestes.add(e!.anim); } if (w.lamps.length) seule = w.time - t0;
       if (e?.anim === 's_assoit_seul' && e.animTime > 1.3) { assis ||= w.time; sombre = Math.min(sombre, w.ambience.ambient[0] + .1); if (pantin()!.visible) { fin ||= w.time; expect([pantin()!.pos.x, pantin()!.pos.y, pantin()!.model]).toEqual([e.x, w.screen('ici')!.y, 'mannequin_assis']); } } return !w.inEcho;
     }, 40);
-    expect(bas).toBeGreaterThan(36); expect([...gestes].sort()).toEqual(['chapeau_tombe', 'debout', 'recoiffe']); expect(seule).toBeLessThan(1.6); expect(fin - assis).toBeGreaterThan(2.8); expect(sombre).toBeLessThan(.1); expect(w.time - t0).toBeLessThanOrEqual(28);
+    expect(bas).toBeGreaterThan(36); expect([...gestes].sort()).toEqual(['chapeau_tombe', 'debout', 'recoiffe']); /* le sort vole d'abord de la cloche au mur */ expect(seule).toBeLessThan(2.1); expect(fin - assis).toBeGreaterThan(2.8); expect(sombre).toBeLessThan(.1); expect(w.time - t0).toBeLessThanOrEqual(28);
     // la même nuit au retour, puis la lampe d'aujourd'hui se rallume, et tout est comme avant
     r.wait(.5); expect(w.lamps.length).toBe(0); r.wait(3.5); expect(w.lamps).toEqual([l0]); expect(l0.intensity).toBeCloseTo(force, 2); expect(w.ambience.ambient).toEqual(gris); expect(w.post.vignette).toBeCloseTo(.35); expect(w.room.reach).toBe(215); expect(w.lights.find(l => l.id === 'fente')!.radius).toBe(100);
   });
@@ -143,7 +143,7 @@ describe('les coulisses', { timeout: 120_000 }, () => {
     const b = start('retour', w.player.bag.filter(q => !!q) as ItemId[], w.flags); expect(b.r.pick('cerceau')).toBe(true); b.r.stow(); b.r.putLantern(760, 330); expect(b.r.takeLamp('rampe')).toBe(true);
   });
   it('un souvenir coupé n\'importe quand rend tout', () => {
-    for (const s of [.2, 1.1, 3, 6.5, 9, 13, 16, 18, 20, 22, 24, 26]) {
+    for (const s of [.2, 1.1, 3, 6.5, 9, 13, 16, 18, 20, 22, 24, 25.6, 26, 26.3]) {
       const { w, r, pantin } = start(); r.walkTo(200, 346); r.wait(4); /* le signe a fini de luire */ const n = w.puppets.size, l = w.lights.length, d = w.extraSprites.length; r.tap('bell'); expect(r.until(() => w.inEcho, 6)).toBe(true); r.wait(s); if (w.inEcho) r.tap('cancel'); r.until(() => !w.inEcho, 30); r.wait(3);
       expect([w.puppets.size, w.lights.length, w.extraSprites.length], `${s}`).toEqual([n, l, d]); expect(w.puppets.get('machiniste')!.alpha).toBe(1); expect(w.camera.focus).toBe(null); const p = pantin()!; expect([p.visible, p.castsShadow, !!p.auSol], `${s}`).toEqual([true, true, false]); expect(w.checkpointId).toBe('start');
     }

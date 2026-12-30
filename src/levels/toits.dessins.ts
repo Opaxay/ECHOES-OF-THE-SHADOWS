@@ -58,6 +58,12 @@ const teinte = (ici: boolean, bord: boolean): Point | null => (ici ? { c: [9, 6,
 export const OMBRES: readonly DrawSprite[] = CORDES.map((c, i) => {
   const { bas, h, noir } = bois(i); return { frame: image(LARGE * 2 + 5, h, (x, z) => { const u = x - LARGE - 2; return teinte(noir(u, z), noir(u - 1, z) || noir(u + 1, z)); }), x: Math.round(c.axe), y: c.y + 2, z: bas, alpha: 0 };
 });
+const montees = new Map<number, Frame>();
+/** Celle qui mène en haut, vraie jusqu'à `haut` px de son pied : le reste n'est encore qu'une ombre. Même ancre que l'image entière. */
+export function jusqu(haut: number): Frame {
+  const { h, noir } = bois(1), n = Math.max(1, Math.min(h, Math.round(haut))); if (n === h) return OMBRES[1]!.frame; let f = montees.get(n);
+  if (!f) montees.set(n, f = image(LARGE * 2 + 5, n, (x, z) => { const u = x - LARGE - 2; return teinte(noir(u, z), noir(u - 1, z) || noir(u + 1, z)); })); return f;
+}
 /** L'angle couché, en crans : assez fins pour que rien ne saute. */
 export const COUCHE = 45;
 const penchees = new Map<number, Frame>();

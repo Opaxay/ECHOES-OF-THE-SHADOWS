@@ -32,6 +32,7 @@ import { Particles } from './particles';
 import { Reprise } from './reprise';
 import { Hero } from './player';
 import { Gravures } from './gravures';
+import { Sort } from './sort';
 import { Ronde } from './ronde';
 import { buildScene } from './scene';
 import { Scripts } from './scripts';
@@ -106,7 +107,7 @@ export class GameWorld implements World {
   readonly rand = new Rand(20260);
   readonly hero = new Hero(this); readonly hand = new Hand(this); readonly lamp = new LanternCtl(this); readonly lampes = new Lampes(this); readonly beliefs = new Beliefs(this);
   readonly watcherAI = new Watchers(this); readonly snuffing = new Snuff(this); readonly crowBird = new Crow(this); readonly camera = new Camera();
-  readonly hushes: Hushes; readonly traces = new Traces(this); readonly back = new Derriere(this); readonly semis = new Semis(this); readonly gravures = new Gravures(this);
+  readonly hushes: Hushes; readonly traces = new Traces(this); readonly back = new Derriere(this); readonly semis = new Semis(this); readonly gravures = new Gravures(this); /** ce que la cloche lance quand elle sonne */ readonly sort = new Sort(this);
   readonly peur: Peur; readonly casque: Casque; /** les bruits qui dessinent */ readonly sons = new Sons();
   readonly cadres = new Cadres(this); readonly choix = new Choix(this); readonly jour = new Jour(this); readonly blocs = new Blocs(this); private appels = new Appels(this);
   readonly dots = new Particles(this.rand); readonly scripts = new Scripts();
@@ -148,7 +149,7 @@ export class GameWorld implements World {
     Object.assign(this.player, { frozen: false, anim: null, animSpeed: 1, charge: false, montree: false, visible: true, veiled: false, raised: false, facing: 's', hasBell: true, hasHelmet: false }); Object.assign(this.lantern, { lit: true, carried: true }); this.player.hasLantern = true;
     this.hero.teleport(this.spawnOf(checkpoint) ?? { x: this.room.art.w / 2, y: this.room.art.h / 2 });
     if (!net) this.peur.clear(); this.camera.focus = null; this.camera.frame(null, 0); this.cadres.clear(); this.camera.bounds = { x: 0, y: 0, w: this.room.art.w, h: this.room.art.h }; this.camera.snap();
-    if (!net) this.audio.musicPart?.(0); this.deps.audio.place?.(level.id); this.hushes.settle(); this.traces.enter(); this.semis.enter(); this.gravures.enter();
+    if (!net) this.audio.musicPart?.(0); this.deps.audio.place?.(level.id); this.hushes.settle(); this.traces.enter(); this.semis.enter(); this.gravures.enter(); this.sort.finir();
     if (!net) this.post.fade = 1; const runs = this.fadeRuns; this.entrant = true; level.init(this, checkpoint); this.entrant = false; this.arrival = null;
     // un niveau qui s'ouvre sur une cinématique (héros gelé) ou lance son propre fondu garde la main sur le noir
     if (!net && !encore && this.fadeRuns === runs && !this.player.frozen) this.system.run(this.fade(0, 1.1));
@@ -196,7 +197,7 @@ export class GameWorld implements World {
       this.dots.update(dt, this.time, this.room, { ...this.camera.pos, w: VIEW_W, h: VIEW_H }, (at, mat) => this.drip(at, mat), (x, y) => this.floorAt(x, y));
     }
     else if (this.snuffing.veille) { this.updatePuppets(DT); this.dots.update(DT, this.clock, this.room, { ...this.camera.pos, w: VIEW_W, h: VIEW_H }, () => {}, (x, y) => this.floorAt(x, y)); } // tout s'est tu, mais ce qui respire respire encore
-    this.updateEcho(DT); this.peur.update(DT); this.updateMood(DT); this.semis.update(DT); this.gravures.update(DT); this.lean(DT); this.cadres.update(DT);
+    this.updateEcho(DT); this.peur.update(DT); this.updateMood(DT); this.semis.update(DT); this.sort.update(DT); this.gravures.update(DT); this.lean(DT); this.cadres.update(DT);
     this.camera.souvenir = this.inEcho; this.camera.update(DT, this.player.pos, this.player.z, this.snuffing.active ? { x: 0, y: 0 } : this.player.vel, { x: 0, y: 0 });
     this.choix.update(DT); this.hushes.update(DT); this.teach(); this.audio.listener(this.player.pos.x, this.player.pos.y); this.syncLoops();
     this.appuis.apres(); if (this.leaving?.wait !== undefined) this.cross();
@@ -403,6 +404,8 @@ export class GameWorld implements World {
   }
   /** le souvenir qui se joue en ce moment */
   get echoId(): string | null { return this.echoOf?.scene.id ?? null; }
+  /** La première fois qu'un souvenir se joue, il le regarde : tourné vers lui, sans un pas ni un geste. Déjà vu, il va où il veut. Échap en sort toujours. */
+  get captif() { const e = this.echoOf?.scene; return !!e && !e.libre && !this.flags['echo_' + e.id]; }
   get inSnuff() { return this.snuffing.active; }
   get crowAlive() { return this.crowBird.alive; }
   get crowAt() { const { alive, x, y, z, facing, carrying, bec } = this.crowBird; return alive ? { x, y, z, facing, carrying, bec } : null; }
@@ -444,12 +447,15 @@ export class GameWorld implements World {
     // le bronze vibre encore : il ne donne qu'un tintement étouffé, que personne n'entend, mais l'appui a répondu
     if (this.bellCool > 0) { this.sfx('bell', p.pos, { gain: .1, rate: 1.9 }); return; }
     this.did('bell'); this.bellCool = 1.1; const at = { ...p.pos }; this.watcherAI.hear(at, 520);
+    const e = this.level.echoes.filter(s => s.r > 0 && (dist(s.at, at) <= s.r || (s.gravure && Math.hypot(s.gravure.x - at.x, s.gravure.y - at.y) <= PIED)) && !(s.once && this.flags['echo_' + s.id]) && this.revient(s, at)).sort((a, b) => dist(a.at, at) - dist(b.at, at))[0];
+    // la première fois, il se tourne vers ce qui l'attend avant même de sonner
+    if (e && !this.flags['echo_' + e.id]) this.hero.versLe(e.gravure ?? e.at); let frappe = false;
     this.hero.play('bell', .7, () => {
+      const g = this.hero.grelot ?? { x: 0, y: 0, z: 26 }; frappe = true; this.sort.lancer({ x: p.pos.x + g.x, y: p.pos.y + g.y, z: p.z + g.z }, e ? { x: (e.gravure ?? e.at).x, y: (e.gravure ?? e.at).y, z: e.gravure?.z ?? 34 } : null);
       this.hushes.lift(); this.sfx('bell', at); this.sons.ring({ ...p.pos, z: p.z + OREILLE }); for (const q of this.rondes) if (q.def.bell !== false) q.restart(); for (const q of this.attelages) if (q.def.bell !== false) q.hear(at); this.call('bell', at); this.input.rumble(0, .35, 160);
       for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; this.burst('spark', { x: at.x + Math.cos(a) * 7, y: at.y + Math.sin(a) * 4, z: p.z + 20 }, 1); }
     });
-    const e = this.level.echoes.filter(s => s.r > 0 && (dist(s.at, at) <= s.r || (s.gravure && Math.hypot(s.gravure.x - at.x, s.gravure.y - at.y) <= PIED)) && !(s.once && this.flags['echo_' + s.id]) && this.revient(s, at)).sort((a, b) => dist(a.at, at) - dist(b.at, at))[0];
-    const w = this; if (e) this.system.run((function* (): Script { yield .45; if (!w.inSnuff) w.playEcho(e); })());
+    const w = this; if (e) this.system.run((function* (): Script { let n = 0; yield () => frappe || ++n > 120; yield .12; if (!w.inSnuff) w.playEcho(e); })());
     this.level.onBell?.(this, at);
   }
   /** depuis la fin du dernier souvenir, s : on en revient, et rien ne nous prend pendant ce temps-là */ depuisEcho = 99;
@@ -458,16 +464,20 @@ export class GameWorld implements World {
   playEcho(scene: EchoScene) {
     if (this.inEcho || this.inSnuff) return;
     const w = this, gen = scene.play(this); this.hushes.lift();
-    this.echoOf = { scene, stop: () => {}, vignette: this.post.vignette }; this.sfx('echo_in', this.player.pos); this.post.echoWave = .001;
+    this.echoOf = { scene, stop: () => {}, vignette: this.post.vignette }; this.sfx('echo_in', this.player.pos); let regarde = false;
     // tout ce que l'écho crée lui appartient : contour doré, et disparition avec lui
     const body = (function* (): Script {
+      // le passé gagne l'image depuis la marque que le sort a touchée ; d'autour de lui, si aucune cloche ne l'a appelé
+      yield () => w.sort.arrive; const f = w.sort.foyer; w.post.echoAt = f ? { ...f } : undefined; w.post.echoWave = .001;
       yield .5; yield* w.echoed(gen);
       for (const s of scene.sketches ?? []) w.sketch(s);
       w.flags['echo_' + scene.id] = 1; w.endEcho();
     })();
     this.echoOf.stop = this.scripts.run(body);
+    // il regarde ce qui se joue, dès que l'image s'y pose
+    if (this.captif) this.echoRuns.push(this.scripts.run((function* (): Script { yield () => !w.captif || w.camera.focus !== null; if (w.captif && !regarde) { regarde = true; w.hero.versLe({ x: w.camera.focus!.x, y: w.camera.focus!.y - 24 }); } })()));
   }
-  private endEcho() { if (!this.echoOf) return; this.echoOf = null; this.depuisEcho = 0; this.sfx('echo_out', this.player.pos); this.post.echoWave = 0; for (const id of this.echoOwn) this.echoGone.set(id, 1); this.echoOwn.clear(); this.echoRuns = []; }
+  private endEcho() { if (!this.echoOf) return; this.echoOf = null; this.sort.finir(); this.depuisEcho = 0; this.sfx('echo_out', this.player.pos); this.post.echoWave = 0; for (const id of this.echoOwn) this.echoGone.set(id, 1); this.echoOwn.clear(); this.echoRuns = []; }
   /** Arrête la scène et tous les gestes qu'elle avait lancés. Chacun rend ce qu'il avait emprunté au lieu. */
   private haltEcho() { this.echoOf!.stop(); for (const stop of this.echoRuns) stop(); this.camera.focus = null; }
   /**

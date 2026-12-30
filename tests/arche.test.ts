@@ -46,6 +46,14 @@ describe('l\'arche', { timeout: 120_000 }, () => {
   it('chaque reprise, avec n\'importe quel sac', () => {
     for (const point of ['start', 'placette', 'place']) for (const bag of [[], ['chaise', 'balle'], ['manteau', 'pot', 'seau', 'cerfvolant']] as ItemId[][]) { const p = start(point, bag, { rue: point === 'place' ? 1 : 0 }); expect(p.w.player.bag.every(b => !b)).toBe(true); if (point === 'place') expect(finir(p)).toBe(true); }
   });
+  it('la dernière place : la scène part en quelques secondes, rend la main, attend notre réponse, et finit sans elle s\'il le faut', () => {
+    for (const repond of [true, false]) {
+      const p = start('place', [], { rue: 1 }), { w, r, ends } = p; let t = 0; const jusqua = (f: () => boolean, s: number) => { const n0 = t; while (!f() && t - n0 < s) { r.step(1); t += 1 / 60; } return f(); };
+      expect(jusqua(() => w.player.frozen, 5)).toBe(true); expect(jusqua(() => !w.player.frozen, 14)).toBe(true); expect(t).toBeLessThan(16); expect(w.player.pos.y).toBeLessThan(268);
+      const jour = () => w.ambience.sunColor[0]!, clair = jour(); if (repond) { for (let i = 0; i < 2; i++) { r.press('raise', true); r.wait(.45); r.press('raise', false); r.wait(.4); } } else { r.walkTo(1300, 380, { seconds: 2 }); expect(Math.hypot(w.player.pos.x - 1462, w.player.pos.y - 262)).toBeLessThan(36); }
+      expect(jusqua(() => jour() < clair * .5, 7)).toBe(true); expect(jusqua(() => ends.length > 0, 16)).toBe(true);
+    }
+  });
   it('un souvenir quitté en route rend tout ce qu\'il a emprunté', () => {
     for (const s of [2, 9, 15, null]) { const { w, r } = start(); const jour = w.ambience.sunColor[0]; r.walkTo(838, 300); r.ring(); expect(r.until(() => w.inEcho, 2)).toBe(true); if (s) { r.wait(s); r.tap('cancel'); } expect(r.until(() => !w.inEcho, 40)).toBe(true); r.wait(3); expect(w.ambience.sunColor[0]).toBeCloseTo(jour); expect(w.puppets.has('echo_petit')).toBe(false); expect(w.extraSprites.filter(q => (q.alpha ?? 1) > 0).length).toBe(1); }
   });

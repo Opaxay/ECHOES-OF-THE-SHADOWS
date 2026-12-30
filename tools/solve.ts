@@ -89,11 +89,6 @@ export const PUZZLES: Puzzle[] = [
     best: [{ lamp: { x: 456, y: 298, h: put }, on: [{ m: 'chaise', x: 486, y: 298, yaw: 12 }] }],
   },
   {
-    id: 'coupe_drap', title: 'Lavoir : la coupe tendue aux gisants (brasero B2, pierre à battre)', room: LAVOIR, zone: { x: 350, y: 240, w: 100, h: 76 }, kit: ['chaise', 'manteau', 'cage', 'branche', 'chandelier', 'balle'],
-    judge: onWall(LAVOIR, 'coupe', drap.y, { x: drap.x0, y: drap.z0 - 2, w: drap.x1 - drap.x0, h: drap.z1 - drap.z0 + 2 }, { minH: 22 }),
-    best: [{ lamp: B2, on: [{ m: 'seau', x: 390, y: 272, yaw: 8 }] }, { lamp: { x: 392, y: 304, h: put }, on: [{ m: 'seau', x: 392, y: 266, yaw: 8 }] }],
-  },
-  {
     id: 'coupe', title: 'Lavoir : la coupe au mur de la chaîne', room: LAVOIR, zone: { x: 790, y: 166, w: 120, h: 126 }, kit: ['chaise', 'manteau', 'cage', 'branche', 'chandelier', 'balle'],
     judge: onWall(LAVOIR, 'coupe', LAVOIR_GEO.wallY, chainWall, {}, s => s.h >= 28 && s.h <= 66 && s.x + s.w / 2 >= 832 && s.x + s.w / 2 <= 880 && s.z <= 46),
     best: [{ lamp: B3, on: [{ m: 'seau', x: 826, y: 230, yaw: 8 }] }, { lamp: { x: 854, y: 280, h: FLAME.carried }, on: [{ m: 'seau', x: 846, y: 230, yaw: 8 }] }],

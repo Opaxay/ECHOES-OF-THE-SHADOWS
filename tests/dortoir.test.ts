@@ -28,7 +28,7 @@ const auSol = ({ w }: Pick<Partie, 'w'>) => { const o = w.objects.filter(q => q.
 const reprendre = ({ w, r }: Pick<Partie, 'w' | 'r'>) => { const t = w.time; expect(r.use('casque')).toBe(true); expect(r.until(() => !w.player.frozen && w.player.hasHelmet, 4)).toBe(true); expect(w.time - t).toBeLessThan(2.5); expect(w.objects.some(q => q.model === 'cloche_petite')).toBe(false); };
 /** Il passe le seuil pendant l'heure, et s'arrête net si on vient. */
 const seuil = ({ w, r, d }: Pick<Partie, 'w' | 'r' | 'd'>) => { for (let i = 0; i < 10 && !w.player.frozen; i++) { d.coup(); for (let k = 0; k < 14 && !w.player.frozen; k++) r.walkTo(300, 1070, { near: 3, seconds: .1 }); } };
-const reveille = ({ w, r, pris, eteint, saves }: Partie) => { expect(r.until(() => w.player.anim === 'lit_dort', 30)).toBe(true); expect(pris()).toBe(1); expect(eteint()).toBe(false); expect(w.player.hasLantern).toBe(false); expect(w.checkpointId).toBe('reveil'); expect(saves.at(-1)?.checkpoint).toBe('reveil'); };
+const reveille = ({ w, r, pris, eteint, saves, log }: Partie) => { expect(r.until(() => w.player.anim === 'lit_dort', 30)).toBe(true); expect(pris()).toBe(1); expect(eteint()).toBe(false); expect(w.player.hasLantern).toBe(false); expect(w.checkpointId).toBe('reveil'); expect(saves.at(-1)?.checkpoint).toBe('reveil'); /* on ne meurt pas : jamais le bruit de la mort */ expect(log).not.toContain('capture_ecrase'); expect(log).toContain('helm_on'); };
 
 describe('le dortoir', { timeout: 120_000 }, () => {
   it('la rampe : il salue, et on vient le chercher', () => {
@@ -55,9 +55,9 @@ describe('le dortoir', { timeout: 120_000 }, () => {
     expect(pris()).toBe(0); expect(nord).toBeGreaterThan(1078); expect(log).toContain('bell'); expect(w.player.hasHelmet).toBe(false); expect(w.flags.vu_vide).toBeUndefined(); r.until(() => !w.player.frozen, 4); d.clochette(); expect(w.player.hasHelmet).toBe(true); r.walkTo(214, 1150); r.walkTo(300, 1130); r.walkTo(300, 1070, { seconds: 4 }); expect(w.player.frozen).toBe(true); expect(w.watchers.find(v => v.id === 'oiseau')!.state).toBe('script');
   });
   it('le seuil tient aussi pendant un souvenir : on ne se retrouve pas dans la nef sans la cloche, sans se voir', () => {
-    const { w, r, d, input } = start('reveil'); d.lever(); r.wait(12); r.ring(); expect(r.until(() => w.inEcho, 2)).toBe(true); r.wait(2); r.walkTo(322, 1112, { near: 4, seconds: 6 }); expect(w.inEcho).toBe(true);
+    const { w, r, d, input } = start('reveil', { /* déjà vu : la première fois, il ne bouge pas du tout */ echo_voeu: 1 }); d.lever(); r.wait(12); r.ring(); expect(r.until(() => w.inEcho, 2)).toBe(true); r.wait(2); r.walkTo(322, 1112, { near: 4, seconds: 6 }); expect(w.inEcho).toBe(true);
     let haut = Infinity, vu = true; for (let n = 0; n < 20 * 60; n++) { input.injectMove({ x: 0, y: -1 }); r.step(1); haut = Math.min(haut, w.player.pos.y); const c = w.cameraPos, p = w.player.pos; vu &&= p.y - 40 > c.y && p.y < c.y + 270 && p.x > c.x && p.x < c.x + 480; }
-    expect(vu).toBe(true); expect(haut).toBeGreaterThan(1060); expect(w.inEcho).toBe(false); expect(w.flags.echo_voeu).toBeUndefined(); expect(w.gravures.etat('voeu')).toBe('creuse');
+    expect(vu).toBe(true); expect(haut).toBeGreaterThan(1060); expect(w.inEcho).toBe(false); expect(w.gravures.etat('voeu')).toBe('comblee');
   });
   it('un faux pas se pardonne à qui se fige', () => { const { w, r, d, pris, debout } = start('jour', CLOCHE); d.aller(240, 837); r.until(() => !w.watchers.some(v => v.anim === 'salue'), 3); r.walkTo(240, 782, { near: 2, seconds: .9 }); expect(debout()).toBeGreaterThan(0); expect(r.until(() => debout() === 0, 16)).toBe(true); expect(pris()).toBe(0); });
 
@@ -83,9 +83,9 @@ describe('le dortoir', { timeout: 120_000 }, () => {
   });
   it('sur l\'oreiller, elle n\'est plus sur lui : sa touche ne fait rien, la clochette et le souvenir marchent, et l\'heure la rend', () => {
     const { w, r, d, log } = start('veille', CLOCHE), v = w.watchers.find(q => q.id === 'oiseau')!; r.wait(1); expect(w.player.hasHelmet).toBe(false); expect(v.anim).toMatch(/^chevet_/); const o = () => w.objects.filter(q => q.model === 'cloche_petite'); expect(o().length).toBe(1); expect(o()[0]!.pos.y).toBeLessThan(1124); expect(w.hotspots.some(h => h.id === 'casque')).toBe(false);
-    r.tap('lantern'); r.wait(.6); expect(w.player.helmet).toBe(false); expect(w.casque.k).toBe(0); const n = log.filter(q => q === 'bell').length; r.walkTo(150, 1140); r.ring(); r.wait(.2); expect(log.filter(q => q === 'bell').length).toBeGreaterThan(n);
+    r.tap('lantern'); r.wait(.6); expect(w.player.helmet).toBe(false); expect(w.casque.k).toBe(0); const n = log.filter(q => q === 'bell').length; r.walkTo(150, 1140); expect(w.gravures.etat('voeu')).toBe('creuse'); r.ring(); r.wait(.2); expect(log.filter(q => q === 'bell').length).toBeGreaterThan(n);
     // le souvenir du mur, et sa gravure, sans elle
-    expect(w.gravures.etat('voeu')).toBe('creuse'); r.walkTo(136, 1126); if (!w.inEcho) r.ring(); expect(r.until(() => w.inEcho, 3)).toBe(true); expect(w.gravures.etat('voeu')).toBe('encre'); r.wait(1.5); /* il est à genoux devant les ombres : il s'efface, et revient après */ expect(v.alpha).toBe(0); expect(r.until(() => !w.inEcho, 90)).toBe(true); r.wait(1); expect(v.alpha).toBe(1); expect(w.player.hasHelmet).toBe(false); expect(o().length).toBe(1); expect(w.player.frozen).toBe(false); expect(v.anim).toMatch(/^chevet_/);
+    expect(r.until(() => w.inEcho, 3)).toBe(true); expect(r.until(() => w.gravures.etat('voeu') === 'encre', 1.5)).toBe(true); r.wait(1.5); /* il est à genoux devant les ombres : il s'efface, et revient après */ expect(v.alpha).toBe(0); expect(r.until(() => !w.inEcho, 90)).toBe(true); r.wait(1); expect(v.alpha).toBe(1); expect(w.player.hasHelmet).toBe(false); expect(o().length).toBe(1); expect(w.player.frozen).toBe(false); expect(v.anim).toMatch(/^chevet_/);
     // hors de l'heure il la serre, et on n'y perd rien ; à l'heure sa main la quitte
     d.aller(88, 1140); r.until(() => v.anim === 'chevet_veille', 6); r.wait(.4); expect(r.use('oreiller')).toBe(true); expect(r.until(() => v.anim === 'chevet_serre', 2)).toBe(true); r.until(() => !w.player.frozen, 4); expect(w.player.hasHelmet).toBe(false); expect(o().length).toBe(1);
     // et sans elle on ne passe pas le seuil

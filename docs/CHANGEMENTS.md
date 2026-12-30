@@ -2,6 +2,48 @@
 
 Un rapport par problème cité par le créateur : ses mots, la cause, la correction. Les images avant et après sont dans le PDF. Sans spoiler.
 
+## Après la 1.2.2 (nuit du 29 au 30/12/2026)
+
+Le créateur a rejoué les chapitres I à IV. Ses remarques, dans l'ordre du jeu.
+
+### I : Au lavoir, ceux du drap veulent passer, comme nous
+- Cause : pour qu'on croie à l'ombre sur l'eau, il fallait montrer un seau à deux malades couchés. Rien ne disait pourquoi un seau leur rendait la foi.
+- Correction : deux nouvelles ombres, debout. Éclairées, elles vont à l'eau et montrent elles-mêmes ce qu'elles espèrent. Le seau attend maintenant plus loin, là où l'on voit à quoi il sert.
+- Vérifié : jeu regardé image par image, essais du lieu réécrits, pieds qui ne glissent pas.
+
+### I : Le pont sort de la rivière
+- Cause : il se levait en traversant le sol de la berge.
+- Correction : il remonte de l'eau, ruisselant, et se pose sur les deux bords.
+
+### I : La dernière scène ne nous ramène plus en arrière
+- Cause : elle partait trop tard ; on était déjà près des marches, à droite, et elle nous faisait revenir.
+- Correction : elle nous prend un peu avant, et c'est elle qui nous mène, en avant, jusqu'au soleil.
+- Vérifié : un essai qui pousse toujours à droite et mesure qu'on ne recule jamais.
+
+### II : Les toits : un regard, un morceau d'échelle
+- Cause : l'échelle devenait vraie sans qu'on voie pourquoi, et du premier coup.
+- Correction : on voit maintenant qui la rend vraie, et combien il en manque. Il y a une étape de plus.
+- Vérifié : essais du lieu, robot qui joue au hasard puis finit.
+
+### II : Cour : la lanterne levée deux fois se voit deux fois
+- Cause : la corde à la main, le second geste était caché.
+- Correction : la corde passe dans l'autre main, le bras monte et redescend à chaque fois.
+
+### II : La dernière place ne nous laisse plus tourner en rond
+- Cause : il fallait rester vingt-sept secondes devant le mur peint avant qu'il se passe quelque chose.
+- Correction : la scène part en quatre secondes au plus, montre tout le mur, puis nous rend la main avec quelque chose à faire.
+- Vérifié : un essai mesure ces délais, avec et sans notre geste.
+
+### III : L'entrée : plus de bruit d'écrasement quand on ne meurt pas
+- Correction : la prise de la rampe a son propre son, étouffé.
+
+### Partout : la cloche lance le souvenir, et on le regarde
+- Le son part de la petite cloche, traverse la pièce et ouvre la marque du mur. La première fois, le héros se tourne vers le souvenir et ne bouge plus ; ensuite il redevient libre.
+
+### Partout : vingt marques différentes
+- Cause : la même cloche gravée au même endroit de chaque mur.
+- Correction : une fente, une brique manquante, un accroc, une couture, une usure : chaque marque appartient à son décor.
+
 ## 1.2.2
 
 ### I : Ce qu'on pose tout contre un drap reste sous nos yeux

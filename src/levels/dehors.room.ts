@@ -61,8 +61,8 @@ export const DEHORS: RoomDef = {
   lights: [],
   spawn: {
     porte: { x: 96, y: 248 }, corbeau_arbre: { x: 820, y: 216 },
-    // là où l'on s'arrête, face au soleil
-    breche: { x: 354, y: 230 }, belvedere: { x: 902, y: 230 },
+    // là où l'on s'arrête, face au soleil ; et, un peu avant, passé l'arbre, là où la scène nous prend
+    breche: { x: 354, y: 230 }, belvedere: { x: 902, y: 230 }, halte: { x: 832, y: 230 },
     // d'où la mère et l'enfant partent, et où l'autre enfant attend
     adieu: { x: 142, y: 256 }, attente: { x: 150, y: 250 },
   },

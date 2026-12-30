@@ -51,6 +51,6 @@ describe('sortir d\'un souvenir', { timeout: 120_000 }, () => {
   });
   it('le même appui ne range pas l\'objet qu\'on tient ; l\'appui suivant, si', () => {
     const { world: w, robot: r } = play({ init: q => { q.player.bag[0] = 'balle'; }, echoes: [{ id: 'e', at: { x: 100, y: 180 }, r: 90, *play() { yield 30; } }] });
-    r.ring(); r.until(() => w.inEcho, 2); r.wait(1); r.tap('slot1'); expect(w.hand.item).toBe('balle'); r.tap('cancel'); expect(w.inEcho).toBe(false); expect(w.hand.item).toBe('balle'); r.tap('cancel'); expect(w.hand.item).toBeNull();
+    w.flags.echo_e = 1; r.ring(); r.until(() => w.inEcho, 2); r.wait(1); r.tap('slot1'); expect(w.hand.item).toBe('balle'); r.tap('cancel'); expect(w.inEcho).toBe(false); expect(w.hand.item).toBe('balle'); r.tap('cancel'); expect(w.hand.item).toBeNull();
   });
 });

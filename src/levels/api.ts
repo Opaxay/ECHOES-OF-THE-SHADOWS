@@ -2,6 +2,7 @@
  * CONTRAT entre le coeur du jeu (src/world/) et les niveaux (src/levels/*).
  * Le coeur implémente World ; chaque niveau implémente Level et ne touche qu'à World.
  */
+import type { Marque } from '../world/marques';
 import type {
   Action, AudioEngine, Flip, Input, ItemId, Light, Occluder, PlacedObject, PropId, Puppet, Rect, RGB, RoomDef, Scene, ShapeMatch, Vec2, Vec3, ShadowQuery, ShadowMask, Particle, DrawSprite, Screen, Frame, FloorMat } from '../core/types';
 import type { Feuille } from '../ui/feuille';
@@ -113,7 +114,7 @@ export interface Watcher {
 }
 /** Brasero (ou bougie). Le coeur pose l'objet, la flamme et la lumière ; « use » avec la lanterne allumée l'allume, un veilleur l'éteint. */
 export interface BrazierState { id: string; pos: Vec2; lit: boolean; radius: number; /** défaut 'brasero' */ model?: PropId; /** hauteur de flamme, défaut selon le modèle */ flameZ?: number; /** hauteur de l'appui, défaut 0 */ z?: number }
-export type BurstKind = 'dust' | 'ember' | 'drop' | 'splash' | 'ash' | /** cendre claire, qui monte */ 'pale' | 'feather' | 'spark' | /** une larme d'ombre : claire, comme le trait qui la dessine */ 'larme';
+export type BurstKind = 'dust' | 'ember' | 'drop' | /** une seule, lourde : elle tombe de 124 px en 1,11 s */ 'goutte' | 'splash' | 'ash' | /** cendre claire, qui monte */ 'pale' | 'feather' | 'spark' | /** une larme d'ombre : claire, comme le trait qui la dessine */ 'larme';
 
 /** Script en générateur : `yield 1.5` attend 1,5 s ; `yield () => cond` attend une condition ; `yield* autre()` enchaîne. */
 export type Script = Generator<number | (() => boolean), void, void>;
@@ -132,9 +133,9 @@ export interface MarcheurDef { id: string; at: Vec2; call: Appel; /** combien de
 export interface Marcheur { readonly id: string; at: Vec2; /** 0 de dos .. 1 face à nous */ readonly turned: number; readonly facing: boolean; /** retourné, voit-il cet endroit du sol (x, y) ? */ sees(r: Rect): boolean; /** qu'il regarde encore au moins ce temps, s */ stay(seconds: number): void; remove(): void }
 
 /** Scène d'écho : jouée par des marionnettes pendant que le présent s'étouffe. */
-/** Où le mur porte la gravure d'un souvenir : le milieu du signe (x, y du mur, hauteur). Il lui faut un pan nu d'une trentaine de px. Voir src/world/gravures.ts. */
-export interface GravureAt { x: number; y: number; z: number; /** échelle, là où le pan de mur est trop bas (défaut 1) */ e?: number }
-export interface EchoScene { id: string; at: Vec2; r: number; once?: boolean; /** déjà vu, il ne revient qu'à qui sonne tout contre sa gravure, à tant de px d'elle ; et jamais dans la foulée. Absent : partout où on l'a entendu */ revoir?: number; /** le signe creusé dans le mur : ici dort un souvenir */ gravure?: GravureAt; play(w: World): Script; /** croquis ajoutés au carnet à la fin */ sketches?: string[] }
+/** Où le mur porte la marque d'un souvenir : son milieu (x, y du mur, hauteur), et laquelle. Elle suit les joints, les briques et les planches de cet endroit : la déplacer, c'est la redessiner. Voir src/world/gravures.ts. */
+export interface GravureAt { x: number; y: number; z: number; /** la blessure de ce mur-là, à lui seul (src/world/marques.ts) */ m: Marque }
+export interface EchoScene { /** même la première fois, on peut y marcher : ce lieu le demande */ libre?: true; id: string; at: Vec2; r: number; once?: boolean; /** déjà vu, il ne revient qu'à qui sonne tout contre sa gravure, à tant de px d'elle ; et jamais dans la foulée. Absent : partout où on l'a entendu */ revoir?: number; /** le signe creusé dans le mur : ici dort un souvenir */ gravure?: GravureAt; play(w: World): Script; /** croquis ajoutés au carnet à la fin */ sketches?: string[] }
 
 /** Ce que le lieu met lui-même au bec du corbeau : appelé après chaque pas de l'oiseau, avec la pointe du bec au pixel où elle est peinte. */
 export type Held = (bec: Vec3, dt: number) => DrawSprite | DrawSprite[] | null;

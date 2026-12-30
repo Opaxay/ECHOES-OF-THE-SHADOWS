@@ -186,7 +186,7 @@ export interface FrameZone { id: string; rect: Rect; focus?: Partial<Vec2>; boun
 export type FloorMat = 'stone' | 'water' | 'wood' | 'cloth' | 'dirt' | 'shadow';
 
 // ───────────────────────── HABITANTS-OMBRES (marionnettes articulées) ─────────────────────────
-export type PuppetKind = 'chien' | 'enfant' | 'mere' | 'gisant' | 'eteigneur' | 'laveuse' | 'balle'
+export type PuppetKind = 'chien' | 'enfant' | 'mere' | 'gisant' | /** le même, debout */ 'alite' | 'eteigneur' | 'laveuse' | 'balle'
   // épisode 2 : la femme à la fenêtre, son fils, les gens de la rue (`forme` choisit lequel), une petite lampe que personne ne tient
   | 'vieille' | 'fils' | 'voisin' | 'lampe'
   /** ce que la rue a dressé en travers d'une cale, et qui bascule quand on défait la corde. Origine : le pied de la première porte */
@@ -300,7 +300,7 @@ export interface Scene {
   /** l'ombre du héros : voir docs/SPOILERS.md. strength : ~0..0.2 naissante, .5 à .9 elle devient franche, noire jusqu'au bout, ses cornes ou ses ailes grandes ouvertes ; nature -1 (cornes) .. +1 (ailes). `crew` : ceux qui voyagent dedans, au soleil ; un par entrée, sa taille (1 = adulte), 8 au maximum */
   heroShadow: { pos: Vec2; strength: number; nature: number; crew?: readonly number[] };
   /** 0..1, absents = 0. `peur` : tout passe au gris, seul ce qui est rouge le reste, les bords se ferment ; `battement` : ils se serrent un instant ; `brule` : un silence si fort que l'image sature */
-  post: { fade: number; fadeColor: RGB; shake: number; jolt?: number; flash: number; vignette: number; snuff: number; echoWave: number; desat: number; peur?: number; battement?: number; brule?: number };
+  post: { fade: number; fadeColor: RGB; shake: number; jolt?: number; flash: number; vignette: number; snuff: number; echoWave: number; /** d'où part cette onde (défaut : le héros) */ echoAt?: Vec3; desat: number; peur?: number; battement?: number; brule?: number };
 }
 
 export interface Renderer {

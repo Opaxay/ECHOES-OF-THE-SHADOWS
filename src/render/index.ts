@@ -394,7 +394,7 @@ class GameRenderer implements Renderer {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gpu.shade); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, c.canvas); gpu.shadeClean = !s.puppets.length;
   }
 
-  private echo(p: Program, s: Scene) { const w = s.post.echoWave, h = s.heroShadow.pos; return p.f4('u_echo', s.ambience.echo, w > 0 && w < 1 ? w * 590 : 0, h.x - this.camX, h.y - 14 - this.camY); }
+  private echo(p: Program, s: Scene) { const w = s.post.echoWave, h = s.post.echoAt ?? { ...s.heroShadow.pos, z: 14 }; return p.f4('u_echo', s.ambience.echo, w > 0 && w < 1 ? w * 590 : 0, h.x - this.camX, h.y - h.z - this.camY); }
 
   private drawLight(gpu: Gpu, room: RoomTextures | null, s: Scene) {
     const gl = this.gl, a = s.ambience, sun = this.nLSun > this.nL; bindTarget(gl, gpu.lit);

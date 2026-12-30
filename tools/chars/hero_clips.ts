@@ -95,7 +95,7 @@ function snap(sim: HeroSim, p: HeroPose, yaw: number, way: number | undefined, l
   const hip = add(r.hip.o, dir(r.hip, [-2.4, 3.6, .6])), sol = a.sol?.(t); if (sol?.lampe) stamps.push(lanternStamp(sol.lampe, { lit: false, flick: 0, fallen: true }));
   if (sol?.grelot) stamps.push({ rows: ['..dd.', 'dBHbd', 'dbBBd', '.dbd.'], key: BELL, at: sol.grelot, ax: 2, ay: 3, bias: 1.5 });
   else if (a.mur && hip[1] < -a.mur.y && hip[2] < a.mur.z) { /* derrière la pierre */ } else if (bell === null) stamps.push({ rows: ['.d.', 'dHb', 'dBb'], key: BELL, at: hip, ax: 1, ay: 0, bias: .9 });
-  else stamps.push({ rows: bell === 0 ? ['..d..', '.dHd.', '.dBb.', 'dBBbd'] : bell < 0 ? ['...d.', '.dHBd', '.dBBd', 'dbd..'] : ['.d...', 'dHBd.', 'dBBd.', '..dbd'], key: BELL, at: r.haL, ax: 2, ay: 0, bias: 1.5 });
+  else stamps.push({ rows: bell === 0 ? ['..dd..', '.dHBd.', '.dHBd.', 'dHBBbd', 'dBBbbd', '..Hd..'] : bell < 0 ? ['...dd.', '..dHBd', '.dHBBd', 'dHBBbd', 'dBbbd.', '.Hd...'] : ['.dd...', 'dHBd..', 'dHBBd.', 'dHBBbd', '.dBbbd', '...Hd.'], key: BELL, at: r.haL, ax: 3, ay: 0, bias: 1.5 });
   const lens = { w: 96, h: 84, ax: 48, ay: 62, stamps, water: a.eau, mur: a.mur, glow: lan === 2 && Math.abs(yaw) < 90 ? { at: add(flame, [0, 6, 0]), r: 5.4, c: hex('c8562e') } : undefined }, bare = extra && !extra.apart ? null : shoot(m, lens);
   extra?.mesh(m, r, t); const frame = extra ? (bare ? patch(bare, shoot(m, lens)) : shoot(m, lens)) : bare!;
   return { frame, hand: W(a.tient === 'deux' ? mul(add(r.haR, r.haL), .5) : a.tient === 'gauche' ? r.haL : a.tient ? at(r.chest, a.tient) : r.haR), ...(lan ? { flame: W(flame) } : {}), ...(bell !== null ? { bell: W(r.haL) } : {}) };
@@ -179,10 +179,11 @@ const gauche = (ev: 'pick' | 'place') => (d: Dir): Act => {
     [8, { ...h, hz: 12, lean: 15, npitch: 12, fry: 1.6, fly: -1.8, lx: 4.8, ly: 5, lz: 10.4 }], [9, { ...h, hz: 14, lean: 5 }], [10, breath(0, h)]]);
   return withL(() => ({ n: 11, fps: 15, events: { 5: ev }, tient: 'gauche', suite: attendNu, pose }))(d);
 };
+/** Il lève la cloche à bout de bras, au-dessus de sa tête : on la voit de partout, et c'est d'elle que tout part. */
 const bell = (d: Dir): Act => {
-  const X = side(d) ? 7.6 : 2.6, Y = side(d) ? 4.5 : 8.4, up: Partial<HeroPose> = { lx: X, ly: Y, lz: 25.5, lean: 0, openL: .55, npitch: 0 };
+  const X = d === 's' ? 9.4 : side(d) ? 5.6 : 6.2, Y = d === 'w' ? 8.4 : side(d) ? 3.4 : 4.6, up: Partial<HeroPose> = { lx: X, ly: Y, lz: 37, lean: -2.5, openL: .7, npitch: -9 };
   return { n: 16, fps: 15, events: { 5: 'bell' }, suite: attendNu, bell: t => { const i = Math.round(t * 15); return i < 2 || i > 13 ? null : i < 4 || i > 11 ? 0 : i % 4 < 2 ? -1 : 1; },
-    pose: seq(16, REST, [[2, { lx: 0, ly: 4.8, lz: 15.6, npitch: 14 }], [4, up, 'out'], [5, { lx: X + 1.6, lz: 25 }, 'in'], [7, { lx: X - 1.4, lz: 25.8 }], [9, { lx: X + 1.2 }], [11, { lx: X }], [13, { lx: 0, ly: 4.8, lz: 15.6, openL: .1 }], [15, REST]]) };
+    pose: seq(16, REST, [[2, { lx: 2, ly: 5.4, lz: 19, npitch: 8, hz: 13.8 }], [4, { ...up, lz: 38 }, 'out'], [5, { lx: X + 1.8, lz: 36.4 }, 'in'], [7, { lx: X - 1.6, lz: 37.4 }], [9, { lx: X + 1.2 }], [11, { lx: X }], [13, { lx: 2, ly: 5.2, lz: 20, openL: .2, npitch: 4 }], [15, REST]]) };
 };
 const turn = (_d: Dir): Act => {
   const h = (a: number): Partial<HeroPose> => ({ rx: -4.6 * Math.cos(a), ry: 7.6 - 4 * Math.sin(a), lx: 4.6 * Math.cos(a), ly: 7.6 + 4 * Math.sin(a), rz: 11.6, lz: 11.6 }), low: Partial<HeroPose> = { hz: 11.6, hy: -1.4, lean: 24, npitch: 6, fry: 2.4, fly: -3.6, flp: 14 };

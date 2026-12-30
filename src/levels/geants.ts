@@ -129,17 +129,20 @@ export function* effleurer(w: World, v: Watcher, perdu: () => boolean, allure = 
 }
 
 // ───── la prise ─────
+/** Ce qu'on entend quand une grande cloche se pose sur nous sans nous faire de mal : le bronze passe devant les oreilles et se cale, l'étoffe, puis deux coups de coeur dans le métal. */
+function couvrir(w: World, at: Vec2) { son(w, 'helm_on', at, 1.1, .62); son(w, 'step_cloth', at, .7, .7); w.run((function* (): Script { yield .5; son(w, 'coeur_bronze', at, .55, .85); yield .85; son(w, 'coeur_bronze', at, .4, .82); })()); }
 /** ruee : l'allure du dernier élan, px/s ; elan : le temps minimum de son pas, s. reprend : où commence le geste quand on l'a déjà vu, s. noir : combien il appuie encore avant le noir, s. ferme : le noir tombe en tant de s. recule : de combien nous pouvons céder pour qu'il ait la place, px. */
 const P = { ruee: 175, elan: .26, reprend: 4 / 20, noir: [.42, .1], ferme: [.3, .22], recule: 40, avance: .3 } as const;
 /**
  * LA PRISE. Il se jette sur nous, se redresse, s'arrache sa grande cloche des épaules, l'abat : elle nous couvre jusqu'aux genoux ; il se hisse, et se laisse tomber dessus de tout son poids. Rend la main dans le noir complet.
+ * `emmene` : il ne nous tue pas, il nous emporte. La cloche descend sur nous, il la tient à deux mains, et tout s'assourdit : ni poids, ni écrasement, ni leur bruit.
  * Ensuite, une seule ligne : `w.recommencer()` ; ou, si l'histoire continue, ce que le lieu veut montrer d'autre. `vite` : on a déjà vu ça. Le héros doit être figé par le lieu avant l'appel.
  */
-export function* avaler(w: World, v: Watcher, vite = false): Script {
+export function* avaler(w: World, v: Watcher, vite = false, emmene = false): Script {
   const p = w.player, i = vite ? 1 : 0; p.frozen = true; p.vel.x = p.vel.y = 0; p.helmet = false; p.animSpeed = 1; p.anim = null; const l = place(w, v, AVALE.x, -AVALE.y, P.recule); v.state = 'script';
   const vers = () => { const dx = v.pos.x - p.pos.x, dy = v.pos.y - p.pos.y; p.facing = Math.abs(dx) > Math.abs(dy) * .8 ? (dx > 0 ? 'e' : 'w') : dy > 0 ? 's' : 'n'; };
   if (!l) { // coincé là où sa cloche ne passe pas : on ne le voit pas nous prendre à travers un mur, on ne voit plus rien
-    vers(); w.audio.sfx('capture_ecrase', { delay: P.avance }); yield* w.fade(1, P.avance); w.camera.focus = null; yield .5; return;
+    vers(); if (emmene) couvrir(w, p.pos); else w.audio.sfx('capture_ecrase', { delay: P.avance }); yield* w.fade(1, P.avance); w.camera.focus = null; yield .5; return;
   }
   const calme = w.run(retirer(w, v, l.la)), d = longueur(v.pos, l.route);
   // nous cédons d'un pas ou deux, dos à lui ; puis on se retourne, trop tard
@@ -148,6 +151,12 @@ export function* avaler(w: World, v: Watcher, vite = false): Script {
   v.pos = { x: p.pos.x - l.s * AVALE.x, y: p.pos.y - AVALE.y }; v.cap = l.s === 1 ? 0 : Math.PI; v.facing = l.s; v.anim = 'avale'; v.animTime = vite ? P.reprend : 0; p.facing = l.s === 1 ? 'w' : 'e'; son(w, 'breath_giant', v.pos, .9);
   // quoi qu'on demande d'autre à ce géant pendant ce temps, il finit son geste : sans cela on resterait figé
   let u = v.animTime; const jusqua = (s: number) => () => { if (v.anim !== 'avale' || v.state !== 'script') { v.state = 'script'; v.anim = 'avale'; v.animTime = u; } u = v.animTime; return u >= s; };
+  if (emmene) {
+    yield jusqua(AVALE.empoigne + .1); p.anim = 'look_up'; yield jusqua(AVALE.avale - .12); couvrir(w, p.pos); yield jusqua(AVALE.avale); w.input.rumble(.3, .15, 220); w.burst('dust', { x: p.pos.x, y: p.pos.y + 6, z: 2 }, 5);
+    // il reste penché sur nous, sa cloche entre les mains : elle finit de se poser, et le noir vient d'en dessous
+    const tient = w.run((function* (): Script { let t = 0; for (;;) { v.state = 'script'; v.anim = 'avale'; v.animTime = AVALE.avale + .06 * (1 - Math.cos(Math.min(t, 1) * Math.PI)); t += PAS; yield 0; } })());
+    yield .55; yield* w.fade(1, .8); tient(); calme(); v.anim = 'idle'; w.camera.focus = null; p.anim = null; yield .5; return;
+  }
   yield jusqua(AVALE.empoigne + .1); p.anim = 'look_up'; yield jusqua(AVALE.avale - .01); p.hasHelmet = false; /* elle est dessous, avec lui */ yield jusqua(AVALE.ecrase - P.avance); w.audio.sfx('capture_ecrase', { delay: P.avance }); // le vide se fait pendant qu'elle est en l'air, le choc tombe avec elle
   yield jusqua(AVALE.ecrase); p.visible = false; w.input.rumble(1, 1, 520); for (const c of [-1, 0, 1]) w.burst('dust', { x: p.pos.x + c * 17, y: p.pos.y + 6 - 5 * Math.abs(c), z: 2 }, c ? 7 : 5);
   yield jusqua(AVALE.mange + P.noir[i]!); yield* w.fade(1, P.ferme[i]!); calme(); v.anim = 'idle'; w.camera.focus = null; p.visible = true; p.anim = null; yield vite ? .25 : .6;

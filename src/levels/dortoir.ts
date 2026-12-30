@@ -86,7 +86,7 @@ export default function dortoir(): Level {
 
   // ───── être pris ─────
   /** En entier une fois ; ensuite on sait ce que c'est (`vite`). */
-  function* saisir(v: Watcher, vite = false): Script { occupe = w.player.frozen = true; yield* avaler(w, v, vite); }
+  function* saisir(v: Watcher, vite = false, emmene = false): Script { occupe = w.player.frozen = true; yield* avaler(w, v, vite, emmene); }
   /** Pris dans la nef, elle recommence à son entrée. La chambre, elle, est faite : ce lit-là reste plein. */
   function* capture(v: Watcher): Script { (w as unknown as Coeur).reprise.inscrit(); geants.tient = true; yield* saisir(v, w.revenu); w.recommencer(); }
   function border() { const p = w.player; ou = 'nef'; p.hasLantern = false; w.lantern.carried = true; p.facing = 's'; p.animSpeed = 1; p.anim = 'lit_dort'; coucher(COUVERTURE); draper(null); w.camera.snap(); w.audio.sfx('sheet_on', { gain: .5, rate: .8 }); }
@@ -99,7 +99,8 @@ export default function dortoir(): Level {
   }
 
   // ───── la rampe ─────
-  function* emmener(v: Watcher): Script { yield* saisir(v); yield* reveil(); }
+  /** Sur la rampe, on ne meurt pas : il nous couvre, et nous porte au lit. */
+  function* emmener(v: Watcher): Script { yield* saisir(v, false, true); yield* reveil(); }
   /** Pour eux, c'est du feu qu'on agite : il vient voir. */
   function* approcher(v: Watcher, /** il passe d'abord par là */ par: Vec2 | null = null): Script {
     const p = w.player; v.state = 'script'; son('watcher_alert', v.pos, .4, .8);

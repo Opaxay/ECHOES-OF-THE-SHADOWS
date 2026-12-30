@@ -61,10 +61,10 @@ describe('scripts et mise en scène', () => {
     const stop = w.run((function* () { out.push('a'); yield .5; out.push('b'); yield () => go; out.push('c'); yield* (function* () { yield .1; out.push('d'); })(); yield 9; out.push('jamais'); })());
     expect(out).toEqual(['a']); r.step(29); expect(out).toEqual(['a']); r.step(2); expect(out).toEqual(['a', 'b']); r.step(60); go = true; r.step(1); expect(out).toContain('c'); r.step(7); expect(out).toContain('d'); stop(); r.step(700); expect(out).not.toContain('jamais');
   });
-  it('la cloche réveille l\'écho du lieu ; ses marionnettes sont marquées puis s\'effacent ; on peut marcher', () => {
-    const { world: w, robot: r } = play({ echoes: [{ id: 'e1', at: { x: 100, y: 180 }, r: 60, once: true, sketches: ['chien'], *play(q) { q.puppet('p', { kind: 'chien', x: 120, screenId: 'mur' }); yield 2; } }] });
-    r.ring(); r.until(() => w.inEcho, 2); expect(w.inEcho).toBe(true); r.wait(1.2); expect(w.puppets.get('p')?.echo).toBe(true); expect(w.ambience.echo).toBe(1);
-    const x = w.player.pos.x; r.walkTo(130, 180, { seconds: 1 }); expect(w.player.pos.x).toBeGreaterThan(x + 10); r.wait(3); expect(w.inEcho).toBe(false); expect(w.puppets.size).toBe(0); expect(w.ambience.echo).toBe(0); expect(w.journal).toEqual(['chien']);
+  it('la cloche réveille l\'écho du lieu ; ses marionnettes sont marquées puis s\'effacent ; on ne le rate pas en marchant', () => {
+    const { world: w, robot: r, input } = play({ echoes: [{ id: 'e1', at: { x: 100, y: 180 }, r: 60, once: true, sketches: ['chien'], *play(q) { q.puppet('p', { kind: 'chien', x: 120, screenId: 'mur' }); yield 2; } }] });
+    r.ring(); r.until(() => w.inEcho, 2); expect(w.inEcho).toBe(true); r.wait(1.6); expect(w.puppets.get('p')?.echo).toBe(true); expect(w.ambience.echo).toBe(1);
+    const x = w.player.pos.x; input.injectMove({ x: 1, y: 0 }); r.step(20); input.injectMove({ x: 0, y: 0 }); expect(w.player.pos.x).toBe(x); r.wait(3); expect(w.inEcho).toBe(false); expect(w.puppets.size).toBe(0); expect(w.ambience.echo).toBe(0); expect(w.journal).toEqual(['chien']);
     r.ring(); r.wait(1); expect(w.inEcho).toBe(false); // once
   });
   it('un instant qui compte change la nature sans dépasser ses bornes', () => { const { world: w, log } = play(); w.weigh(-.7); w.weigh(-.7); expect(w.grace).toBe(-1); expect(log).toContain('choice_low'); expect(w.threshold(.7, 'peur')).toBeCloseTo(.63); expect(w.threshold(.7, 'confiance')).toBeCloseTo(.756); });

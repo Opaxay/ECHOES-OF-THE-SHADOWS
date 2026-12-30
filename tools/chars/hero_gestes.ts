@@ -160,6 +160,13 @@ const hale = (m: Mains) => (d: Dir): Act => ({ n: 12, fps: 12, loop: true, botte
 const haleTient = (m: Mains) => (d: Dir): Act => ({ n: 16, fps: 8, loop: true, bottes: true, ...lan(m), tient: BRICOLE[4], pose: t => {
   const p = attele(m, d), s = Math.sin(TAU * t - .6), e = Math.sin(TAU * t - 1.5); return { ...p, hz: 12.6 + .55 * s, lean: 20 - 2.8 * s, npitch: -1 + 5 * e, frx: -HERO.wide, flx: HERO.wide, fry: 2.6, fly: -8, flz: .8, flp: 30, hx: .5, lz: p.lz + .7 * s, rz: p.rz + .7 * s, ly: p.ly - .4 * s, ry: p.ry - .4 * s };
 } });
+/** Une main sur la corde, l'autre qui lève la lanterne à bout de bras : il se redresse contre la corde pour monter plus haut, et elle le rappelle quand le bras retombe. */
+const cale = (d: Dir): HeroPose => ({ ...attele('_l', d), hz: 12.6, lean: 18, npitch: -2, frx: -HERO.wide, flx: HERO.wide, fry: 2.6, fly: -8, flz: .8, flp: 30, hx: .5 });
+const leve = (d: Dir): HeroPose => { const c = cale(d), h = high(d); return { ...c, hz: 13.8, lean: 6, npitch: -18, twist: -9, rx: h.rx, ry: h.ry + 1, rz: h.rz - .6, openR: 1.05 }; };
+const haleLeve = (monte: boolean) => (d: Dir): Act => { const a = monte ? cale(d) : leve(d), b = monte ? leve(d) : cale(d); return { n: 6, fps: 20, bottes: true, lan: on, tient: BRICOLE[4], pose: seq(6, a, monte ? [[1, { hz: 12, lean: 22, rz: a.rz + 1 }], [4, { ...b, hz: b.hz + .5, rz: b.rz + 1 }, 'out'], [5, b]] : [[2, { rx: lerp(a.rx, b.rx, .5) - 1.4, ry: lerp(a.ry, b.ry, .5) + 2, rz: lerp(a.rz, b.rz, .5), lean: 14, npitch: -8 }, 'lin'], [4, { ...b, hz: b.hz - .8, rz: b.rz - .8 }, 'in'], [5, b]]) }; };
+const haleHaut = (d: Dir): Act => ({ n: 16, fps: 8, loop: true, bottes: true, lan: on, tient: BRICOLE[4], pose: t => { const p = leve(d), s = Math.sin(TAU * t - .6); return { ...p, hz: p.hz + .35 * s, lean: p.lean - 1.4 * s, rz: p.rz + .5 * s, lz: p.lz + .5 * s }; } });
+/** Il tire et avance, la lanterne haute. */
+const haleHautVa = (d: Dir): Act => { const g = hale('_l')(d), h = leve(d); return { ...g, pose: (t, k) => { const p = g.pose(t, k); return { ...p, rx: h.rx, ry: h.ry + .6, rz: h.rz - .8 - .6 * Math.cos(2 * TAU * t - .9), lean: p.lean - 9, npitch: p.npitch - 8, openR: h.openR }; } }; };
 
 /** Les gestes qui n'ont pas besoin des quatre variantes à la main sont ici ; la cloche sur la tête, en calque, suit ceux des mains vides. `aussi` : reçoit ceux qu'il fait sans lanterne, pour les refaire autrement (hero_portee.ts). */
 export function passagesJobs(aussi?: (nom: string, d: Dir, a: () => Act, vers?: Dir) => void): Jobs {
@@ -178,6 +185,7 @@ export function passagesJobs(aussi?: (nom: string, d: Dir, a: () => Act, vers?: 
   for (const [a, b] of TOURS) for (const [e, m] of [['haut_', '_l'], ['voile_', '_l'], ['voile_', '']] as const) { const f = volte(a, b, m, e), n = `volte_${e}${a}${b}${m}`; out[n] = () => bake(f(), a); if (!m) aussi?.(n, a, f, b); if (!m) out[n + '_c'] = () => ({ ...bake(f(), a, coiffe()), over: n }); }
   for (const m of ['', '_l'] as const) for (const [k, a] of [...Object.entries(echelle(m)), ...Object.entries(poing).map(([k, f]) => [k, () => f(m)] as const)]) met(k + m, 'n', a, c(m));
   for (const d of DIRS) for (const m of ['', '_l'] as const) for (const [k, f] of [['hale', hale(m)], ['hale_tient', haleTient(m)]] as const) out[`${k}${m}_${d}`] = () => bake(f(d), d, bricole());
+  for (const d of DIRS) for (const [k, f] of [['hale_monte', haleLeve(true)], ['hale_haut', haleHaut], ['hale_baisse', haleLeve(false)], ['hale_va_haut', haleHautVa]] as const) out[`${k}_l_${d}`] = () => bake(f(d), d, bricole());
   for (const m of ['', '_l'] as const) { met(`epaule${m}`, 'n', () => epaule(m)('n'), c(m)); for (const d of DIRS) { met(`pushwalk${m}`, d, () => pushwalk(m)(d), c(m)); met(`lache_pousse${m}`, d, () => lachePousse(m)(d), c(m)); } }
   met('climb_l', 'n', () => ({ ...CORDE, lan: on, pose: grimpe('_l') }), null); met('gisant', 's', gisant, null);
   return out;

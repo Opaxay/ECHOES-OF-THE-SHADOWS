@@ -2,7 +2,7 @@
  * LES TOITS. Une rue entière aux fenêtres, une échelle contre le soleil, un drap.
  * Solution et vérité du lieu : docs/SPOILERS_HISTOIRE.md, épisode 2, lieu 1. Cotes : toits.room.ts.
  */
-import type { DrawSprite, Puppet, RGB, Rect, Screen, Vec2 } from '../core/types';
+import type { DrawSprite, Light, Particle, Puppet, RGB, Rect, Screen, Vec2 } from '../core/types';
 import { hang } from '../art/drap';
 import { PRISE, TEND, TOMBE, Toiles } from '../art/etoffe';
 import { ERASE, frontLight } from '../world/soleil';
@@ -10,7 +10,7 @@ import type { Level, Script, World } from './api';
 import { Foule } from './foule';
 import { sortirAvecElle } from './oubli';
 import { pendant } from './seuil.echos';
-import { CAGE, COQS, COUCHE, GIROUETTE, OMBRES, etendue, fentes, fil, penchee } from './toits.dessins';
+import { CAGE, COQS, COUCHE, GIROUETTE, OMBRES, etendue, fentes, fil, jusqu, penchee } from './toits.dessins';
 import { echo } from './toits.echos';
 import { BAIES, CORDES, PLAN, TOITS, VOLETS, basCamera, bord, type Baie, type Corde } from './toits.room';
 import { Volets } from './toits.volets';
@@ -23,8 +23,13 @@ const TENDU: readonly { y: number; x0: number; x1: number; z0: number; z1: numbe
 const GENS = [0, 3, 5, 6, 2, 8, 7, 1, 4];
 /** Part de la rue qui peut encore nous voir sans que cela compte : trois personnes sur neuf, trop loin sur le côté. */
 const PRESQUE = .34;
-/** Rythme d'une rue qui se laisse convaincre, s : elle nous perd, elle y croit ; et le temps d'un pas de côté qu'elle nous pardonne. Caché, on doit la voir venir tout de suite : une attente muette passe pour un refus. */
-const RUE = { cherche: .35, croit: .8, pardon: .45 };
+/**
+ * UN REGARD, UN BOUT D'ÉCHELLE. Chacun de ceux qui la voient en tient un morceau, du pied vers le haut : ce que six regards portent, quatre ne le portent qu'aux deux tiers.
+ * Le drap tombé, la rue a eu peur : les quatre fenêtres à battants se sont closes. Lever sa lanterne, à découvert, les rouvre une à une : on nous répond.
+ */
+const REGARD = { besoin: 6, /** ceux d'en face ; celui de la tour regarde ailleurs */ enFace: 8, /** le temps que met un regard à traverser la rue, s */ vole: .72, /** entre deux regards qui se posent, s */ ecart: .55, /** quand il en manque, une fente s'entrouvre toutes les tant de s */ manque: 4.5, /** personne ne nous a rien dit : une voisine lève sa lampe vers les volets clos */ montre: 9 } as const;
+/** Rythme d'une rue qui se laisse convaincre, s : elle nous perd ; et le temps d'un pas de côté qu'elle nous pardonne. Caché, on doit la voir venir tout de suite : une attente muette passe pour un refus. */
+const RUE = { cherche: .35, pardon: .45 };
 /** Une échelle ne tient que posée en bas ET appuyée en haut. Sous la première corde rien ne la porte : elle tombe. Sous la dernière elle s'arrête bien avant le bout scié : elle bascule. Chute en px/s², balancement puis bascule en s, puis s avant que la rue s'y laisse reprendre. */
 const CHUTE = { g: 260, hesite: .75, bascule: .58, repos: 3.6 };
 /** Part de l'échelle que notre lanterne peut manger sur le drap avant que personne n'y croie plus. */
@@ -46,6 +51,8 @@ export default function toits(): Level {
   /** corde où pend le drap, -1 : dans le sac ou par terre */
   let ou = -1, toile: DrawSprite | null = null, mur: Vec2[] | null = null; const etoffe = new Toiles(TOILE, MAINS);
   /** croyance de la rue */
+  /** les fenêtres closes ; ceux qui y croient, dans l'ordre où leur regard est arrivé, et ce qui en est déjà posé sur l'échelle ; ce qu'on en voit, en px */
+  const clos = new Set<number>(), tiennent: number[] = []; let poses = 0, monte = 0, manque = 0, montre = 0, leva = false, volee = 0, suivant = 0;
   let perdu = 0, vuDepuis = 0, foi = 0, lache = 0, cru = false, rentres = 0, murmure = 0, salue = -9;
   /** la main sur l'ombre : ce qu'il en reste de frisson, depuis quand il s'y appuie, et l'heure du dernier son de chaque sorte */
   let frisson = 0, pousse = 0, tire = 0; const dit: Record<string, number> = {};
@@ -72,7 +79,7 @@ export default function toits(): Level {
     const i = ou, T = TENDU[i]!, m = milieu(i), p = w.player, cote = p.pos.y > T.y ? 1 : -1, main = MAINS.filter(q => q.cote === cote).sort((a, b) => Math.abs(T.x0 + a.x - p.pos.x) - Math.abs(T.x0 + b.x - p.pos.x))[0]!, vues = etoffe.decroche(main);
     occupe = p.frozen = true; p.vel.x = p.vel.y = 0; p.facing = cote > 0 ? 'n' : 's'; p.animSpeed = 1.6; yield* aPortee(w, T.x0 + main.x, T.y + cote * 11, 'pick', .21); p.animSpeed = 1;
     const s: DrawSprite = { frame: vues[0]!, x: T.x0, y: T.y, z: 0, cloth: true }; w.extraSprites = w.extraSprites.filter(d => d !== toile); w.extraSprites.push(s); toile = null;
-    if (i > 0) { w.setBelief('rue', 0, montants(i - 1)); w.setBelief('rue_vide', 0, montants(i - 1), false, { vide: true }); } douter(); ou = -1; haut = false; w.flags.toits_drap = 0; salle.solids.splice(salle.solids.indexOf(mur!), 1); son('sheet_off', m);
+    if (i > 0) { w.setBelief('rue', 0, montants(i - 1)); w.setBelief('rue_vraie', 0, montants(i - 1)); w.setBelief('rue_vide', 0, montants(i - 1), false, { vide: true }); } douter(); ou = -1; haut = false; w.flags.toits_drap = 0; salle.solids.splice(salle.solids.indexOf(mur!), 1); son('sheet_off', m);
     w.run((function* (): Script { yield .32; w.setScreen('drap', null); for (const x of [-24, 0, 24]) w.burst('dust', { x: m.x + x, y: m.y, z: 40 }, 3); if (!decouvert) { decouvert = true; w.run(decouvrir()); } yield .1; p.anim = 'push_rotate'; son('crumple', { x: T.x0 + main.x, y: T.y }, .4); })());
     yield* pendant(TOMBE, k => { s.frame = Toiles.vue(vues, k * TOMBE); });
     const b = p.bag, poche = b[p.slot] === null ? p.slot : b.indexOf(null); if (poche >= 0) { b[poche] = 'drap'; p.slot = poche; } else w.addObject('drap', { x: m.x, y: m.y + 14, z: 0 });
@@ -86,7 +93,7 @@ export default function toits(): Level {
     if (x < P.ruelle.x1) return false; const s = TENDU[ou]; if (!s || y <= s.y) return true;
     const k = coupe(s.y), X = de.x + (x - de.x) * k, Z = de.z + (z - de.z) * k; return k < 0 || X < s.x0 || X > s.x1 || Z > s.z1;
   }
-  const regards = () => { const p = w.player; let n = 0; for (const b of BAIES) if (voit(b, p.pos.x, p.pos.y, p.z + 20)) n++; return n / BAIES.length; };
+  const regards = () => { const p = w.player; let n = 0, tous = 0; for (const [i, b] of BAIES.entries()) if (!clos.has(i)) { tous++; if (voit(b, p.pos.x, p.pos.y, p.z + 20)) n++; } return n / tous; };
   /** Notre lanterne allumée derrière le tissu : sa tache d'or, vue d'en face, et la part de l'échelle qu'elle mange. Même règle que l'image (world/soleil.ts) : ce qui gêne se voit. */
   function lueur(r: Rect): { x: number; y: number; z: number; k: number } | null {
     const q = w.allLights().find(l => l.id === 'lanterne'), y = TENDU[ou]!.y; if (!q) return null; const l = { ...q, intensity: q.intensity * (w.ambience.sunWash ?? 1) }; let n = 0;
@@ -95,8 +102,37 @@ export default function toits(): Level {
   /** L'ombre d'une échelle se lit-elle sur le drap tendu à cette corde ? */
   const dessinee = ({ drap: d }: Corde) => !!w.findShape('echelle', 'drap', { x: d.x0, y: d.z0, w: d.x1 - d.x0, h: d.z1 - d.z0 }, { sun: true, strict: w.threshold(1, 'confiance') });
   const montants = (i: number): Rect => { const { z0, z1 } = etendue(i); return { x: CORDES[i]!.axe - 9, y: z0, w: 18, h: z1 - z0 }; };
-  function croire() { cru = true; foi = 1; w.setSolidShadow('echelle', true, montants(ou - 1), false, 'drap'); }
-  function douter() { if (cru) w.setSolidShadow('echelle', false, montants(ou - 1), false, 'drap'); cru = false; foi = perdu = vuDepuis = lache = 0; }
+  function croire() { cru = true; foi = 1; monte = 99; w.setSolidShadow('echelle', true, montants(ou - 1), false, 'drap'); }
+  function douter() {
+    if (cru) w.setSolidShadow('echelle', false, montants(ou - 1), false, 'drap'); else if (poses > 0 && ou > 0) { const c = CORDES[ou - 1]!; rare('belief_break', { x: c.axe, y: c.y }, .45, 1.1); }
+    cru = false; foi = perdu = vuDepuis = lache = poses = manque = 0; tiennent.length = 0; volee++; suivant = .8;
+  }
+  /** Ceux d'en face qui sont à leur fenêtre. */
+  const presents = () => BAIES.reduce((n, _, i) => n + (i < REGARD.enFace && !clos.has(i) ? 1 : 0), 0), besoin = () => (ou === 2 ? REGARD.besoin : Math.min(REGARD.besoin, presents()));
+  /** Un regard s'est posé sur l'échelle : on le voit traverser la rue, et le bout qu'il porte devient vrai. */
+  function* porter(i: number, rang: number): Script {
+    const moi = volee, c = CORDES[ou - 1]!, r = montants(ou - 1), de = rue.yeuxDe(i), y = c.y + 4, z = r.y + r.h * (Math.min(rang, besoin() - 1) + .5) / besoin(), au = { x: c.axe, y: y - z };
+    const traine: Particle[] = Array.from({ length: 34 }, (_, n) => ({ x: de.x, y, z: y - de.y, size: n < 4 ? 3 : n < 16 ? 2 : 1, color: (n < 4 ? [1, 1, .94] : [.55, .92, 1]) as RGB, alpha: 0, glow: 1 })); w.particles.push(...traine);
+    // sa fenêtre s'éclaire quand il part, le bois s'éclaire quand il arrive : on relie les deux d'un coup d'oeil
+    const eclat = (x: number, z: number, radius: number, fort: number, s: number) => w.run((function* (): Script { const l: Light = { id: 'regard' + i, pos: { x, y: y + 6, z }, radius, color: [.6, .95, 1], intensity: 0, flicker: 0, castsShadow: false }; w.lights.push(l); yield* pendant(s, k => { l.intensity = fort * (1 - k) * Math.min(1, k * 9); }); w.lights = w.lights.filter(q => q !== l); })());
+    const place = (q: Particle, k: number) => { const e = borne(k, 0, 1), m = e * e * (3 - 2 * e); q.x = de.x + (au.x - de.x) * m; q.z = y - (de.y + (au.y - de.y) * m) + 9 * Math.sin(Math.PI * m); };
+    eclat(de.x, y - de.y, 30, .9, .5); w.burst('spark', { x: de.x, y, z: y - de.y }, 3); yield* pendant(REGARD.vole + .3, k => { const s = k * (REGARD.vole + .3); traine.forEach((q, n) => { const a = (s - n * .011) / REGARD.vole; place(q, a); q.alpha = a <= 0 || a >= 1 ? 0 : 1 - .027 * n; }); });
+    for (const q of traine) { const j = w.particles.indexOf(q); if (j >= 0) w.particles.splice(j, 1); } if (moi !== volee || cru) return;
+    poses++; w.burst('spark', { x: c.axe, y, z }, 9); eclat(c.axe, z, 46, 1.5, .7); son('belief_rise', { x: c.axe, y: c.y }, .5, .9 + .09 * rang);
+  }
+  /** Elle est restée derrière ses volets : on lui a fait signe, elle ouvre, et elle répond. */
+  function accueillir(i: number) {
+    clos.delete(i); montre = -99; volets.ouvrir(() => .15, x => son('shutter_open', { x, y: P.nord }, .5, 1.1), k => k === i);
+    w.run((function* (): Script { yield .7; rue.geste(i, 'revient'); yield 2.8; if (rentres > 0) return; rue.geste(i, 'leve_lampe'); son('lantern_raise', { x: BAIES[i]!.x0, y: P.nord }, .3, 1.15); yield 4.4; if (rentres <= 0) rue.geste(i, null); })());
+  }
+  /** Les volets clos les plus proches de là. */
+  const proche = (x: number) => [...clos].sort((a, b) => Math.abs(BAIES[a]!.x0 - x) - Math.abs(BAIES[b]!.x0 - x))[0] ?? -1;
+  /** La main levée une fois ne fait qu'entrouvrir ; personne n'a encore levé la sienne : une voisine le fait, vers les volets clos, et ils bougent. */
+  function guetter(dt: number) {
+    const p = w.player, haute = p.raised && !!w.lantern.carried, libre = decouvert && rentres <= 0 && !w.inEcho && !haut; if (haute && !leva && libre && regards() > PRESQUE) { const i = proche(p.pos.x); if (i >= 0) { volets.entrouvrir(i, .22); son('shutter_open', { x: BAIES[i]!.x0, y: P.nord }, .18, 1.5); } } leva = haute;
+    if (!libre || !clos.size || p.pos.x < 430 || cru) return; if (montre < 0) return; montre += dt; if (montre < REGARD.montre) return; montre = 0; const i = [3, 1, 5, 7].find(k => !tiennent.includes(k)) ?? 3; if (tiennent.length) return;
+    w.run((function* (): Script { rue.geste(i, 'leve_lampe'); son('lantern_raise', { x: BAIES[i]!.x0, y: P.nord }, .3, 1.1); yield 1.5; const v = proche(BAIES[i]!.x0); if (v >= 0) volets.entrouvrir(v, .22); yield 2.9; if (rentres <= 0) rue.geste(i, null); })());
+  }
   /** Au pied de l'ombre, contre le tissu. */
   const contre = (c: Corde) => { const p = w.player; return p.z < 4 && Math.abs(p.pos.x - c.axe) < 15 && p.pos.y > c.y && p.pos.y < c.y + 16; };
   /** La main dessus. Elle répond toujours : elle prend corps un instant, puis redevient ce qu'elle est. Devenue bois, il l'empoigne. */
@@ -116,7 +152,7 @@ export default function toits(): Level {
     const peur = rue.effraie(de), choc = Math.min(...volets.fermer((i, n) => Math.max(...VOLETS.slice(0, n + 1).map(j => peur[j]!)) + .42 + .36 * n)); w.run((function* (): Script { yield choc; son('shutters', { x: 470, y: P.nord }, .8); })());
     rentres = 9; if (cru && !haut) douter();
   }
-  function rassurer() { const retour = rue.rassure(); volets.ouvrir(i => Math.max(0, retour[i]! - .5), x => son('shutter_open', { x, y: P.nord }, .3, 1.1)); }
+  function rassurer() { const retour = rue.rassure(i => !clos.has(i)); volets.ouvrir(i => Math.max(0, retour[i]! - .5), x => son('shutter_open', { x, y: P.nord }, .3, 1.1), i => !clos.has(i)); }
   /** Durée d'une chute : tout droit si rien ne la porte, sur le côté si rien ne la retient. */
   const duree = (i: number) => (i === 0 ? Math.sqrt(2 * CORDES[0]!.pied / CHUTE.g) : CHUTE.hesite + CHUTE.bascule);
   /** Place de l'ombre `s` secondes après qu'elle a pris du poids ; faux quand elle n'est plus qu'une ombre. */
@@ -139,22 +175,35 @@ export default function toits(): Level {
     const p = w.player, c = ou > 0 ? CORDES[ou - 1]! : null, rects = c && montants(ou - 1), grimpe = p.z > 4, vu = regards() > PRESQUE, lisible = !!c && !cru && dessinee(c), l = rects && !cru ? lueur(rects) : null, ronge = !!l && (l.k > RONGE || !lisible); let point: { x: number; y: number; z: number } | null = null, ombre = false;
     if (rentres > 0) { if ((rentres -= dt) <= 0) rassurer(); perdu = 0; }
     else if (!decouvert) { /* personne n'a encore de raison de regarder par ici */ }
-    else if (haut || (vu && !(cru && grimpe))) { perdu = 0; point = { ...p.pos, z: p.z + 20 }; if (cru && !haut && (vuDepuis += dt) > RUE.pardon) douter(); }
+    else if (haut || (vu && !(cru && grimpe))) { perdu = 0; point = { ...p.pos, z: p.z + 20 }; if (!haut && (cru || tiennent.length) && (vuDepuis += dt) > RUE.pardon) douter(); }
     else {
       vuDepuis = 0; if (ronge) { perdu = 0; point = l; }
       else {
         perdu += dt; ombre = !!c && (cru || lisible);
-        if (ombre) { point = { x: c!.axe, y: c!.y, z: rects!.y + rects!.h / 2 }; if (!cru && lache <= 0 && perdu > RUE.cherche && rue.voit(point) >= .5) foi += 2 * dt / RUE.croit; }
+        if (ombre) {
+          point = { x: c!.axe, y: c!.y, z: rects!.y + rects!.h / 2 };
+          // l'un après l'autre : on doit pouvoir les compter
+          if (!cru && lache <= 0 && perdu > RUE.cherche && (suivant -= dt) <= 0 && tiennent.length < besoin()) { const i = rue.qui(point).find(i => i < REGARD.enFace && !tiennent.includes(i)); if (i !== undefined) { suivant = REGARD.ecart; w.run(porter(i, tiennent.length)); tiennent.push(i); } }
+        }
       }
     }
-    if (rentres <= 0 && decouvert) rue.regarde(point); if (!cru) { foi = borne(foi - dt / RUE.croit, 0, 1); if (ombre && foi >= .98) { if (ou === 2) croire(); else { lache = CHUTE.repos; foi = 0; } } }
+    if (rentres <= 0 && decouvert) rue.regarde(point); if (!cru) {
+      if (!ombre && !vu && tiennent.length) douter(); foi = ou > 0 ? poses / besoin() : 0; if (ombre && foi >= .98) { if (ou === 2) croire(); else { lache = CHUTE.repos; foi = poses = 0; tiennent.length = 0; } }
+      // tous ceux qui sont là la portent, et il en manque : derrière les volets clos, quelqu'un voudrait voir
+      if (ombre && ou === 2 && poses > 0 && poses >= Math.min(presents(), besoin())) { if ((manque += dt) > REGARD.manque) { manque = 0; const v = [...clos][Math.floor(t * 3) % Math.max(1, clos.size)]; if (v !== undefined) { volets.entrouvrir(v); son('shutter_open', { x: BAIES[v]!.x0, y: P.nord }, .16, 1.5); } } } else manque = Math.min(manque, REGARD.manque - 1.2);
+    }
     // il la touche : du bout du pied, ou en insistant
     if (c && !cru && !occupe && !w.inEcho && contre(c)) { const n = w.input.move.y < -.3; if (pousse === 0 || (n && pousse > .9)) { toucher(); pousse = .01; } pousse += n ? dt : pousse < .5 ? dt : 0; } else pousse = 0;
-    if (rects) w.setBelief('rue', cru || lache > 0 ? 0 : ombre ? .2 + .5 * foi : ronge && !vu ? .34 : 0, rects, false, { trouble: 1 - foi, ...(ronge ? { pale: { u: borne((l!.x - rects.x) / rects.w, 0, 1), k: Math.max(.5, l!.k) } } : {}) });
+    const haute = ou === 2 && c ? etendue(1).z1 - etendue(1).z0 : 0; monte = cru ? 99 : poses ? monte + borne(haute * foi - monte, 0, dt * 60) : 0; const vrai = ou === 2 && !cru ? Math.min(monte, haute) : 0;
+    if (rects) {
+      // jusque-là elle est vraie, et son bord est franc ; au-dessus il se brise et tremble encore
+      w.setBelief('rue_vraie', !cru && lache <= 0 && vrai > 1 ? .8 : 0, { ...rects, h: Math.max(1, vrai) }, false, { trouble: 0 });
+      w.setBelief('rue', cru || lache > 0 ? 0 : ombre ? .3 + (ou === 2 ? 0 : .4 * foi) : ronge && !vu ? .34 : 0, { ...rects, y: rects.y + vrai, h: Math.max(1, rects.h - vrai) }, false, { trouble: ou === 2 ? 1 : 1 - foi, ...(ronge ? { pale: { u: borne((l!.x - rects.x) / rects.w, 0, 1), k: Math.max(.5, l!.k) } } : {}) });
+    }
     const s = CHUTE.repos - lache + dt; if (rects) w.setBelief('rue_vide', lache > 0 && s < duree(ou - 1) + .5 ? 1 : 0, { x: rects.x - 3, y: rects.y, w: rects.w + 6, h: rects.h + 3 }, false, { vide: true }); if (lache > 0) lacher(s - dt, s); frisson = Math.max(0, frisson - dt * 1.7); tire = Math.max(0, tire - dt * 2.4); if (toile) toile.x = TENDU[ou]!.x0 + Math.round(1.6 * tire * Math.sin(t * 46));
     ombres.forEach((o, i) => {
       const a = OMBRES[i]!; o.frame = a.frame; o.x = a.x; o.z = a.z!; if (i === ou - 1 && lache > 0 && tombe(o, i, s)) return;
-      const touche = i === ou - 1 ? frisson : 0, vise = i === ou - 1 ? Math.max(cru ? 1 : foi * .7, .75 * touche) : 0; o.alpha! += borne(vise - o.alpha!, -dt * 4, dt * (touche > 0 ? 9 : 2.5)); o.x += Math.round(1.4 * touche * Math.sin(t * 40));
+      const touche = i === ou - 1 ? frisson : 0, vise = i === ou - 1 ? Math.max(cru ? 1 : i === 1 ? (vrai > 1 ? 1 : 0) : foi * .7, .75 * touche) : 0; if (i === 1) o.frame = touche > .1 || cru || vrai <= 1 ? a.frame : jusqu(vrai); o.alpha! += borne(vise - o.alpha!, -dt * 4, dt * (touche > 0 ? 9 : 2.5)); o.x += Math.round(1.4 * touche * Math.sin(t * 40));
     });
     lache = Math.max(0, lache - dt);
     // on entend qu'ils nous regardent, et surtout qu'ils ne nous regardent plus
@@ -162,7 +211,10 @@ export default function toits(): Level {
   }
   /** Le drap tombe, le soleil entre, et toute une rue tourne la tête. */
   function* decouvrir(): Script {
-    w.flags.toits_vu = 1; w.camera.focus = { x: 446, y: 206 }; yield .55; son('gasp', { x: 460, y: P.nord }, .9); yield 3; if (!w.inEcho) w.camera.focus = null;
+    w.flags.toits_vu = 1; w.camera.focus = { x: 446, y: 206 }; yield .55; son('gasp', { x: 460, y: P.nord }, .9); yield 1.5;
+    // ceux qui ont des volets les tirent : on ne sait pas qui on est
+    for (const i of VOLETS) { clos.add(i); rue.geste(i, 'se_retire'); } const choc = volets.fermer((_, n) => .5 + .34 * n); for (const [n, i] of VOLETS.entries()) w.run((function* (): Script { yield choc[n]!; son('shutters', { x: BAIES[i]!.x0, y: P.nord }, .45, .95 + .05 * n); })());
+    yield 2.6; if (!w.inEcho) w.camera.focus = null;
     corbeau = 1; w.crow({ x: P.echelle.x, y: P.echelle.y }, { z: P.echelle.z + P.echelle.h - 4, perched: true, seconds: 1e4 });
   }
 
@@ -208,7 +260,7 @@ export default function toits(): Level {
       w.addObject('echelle_toit', { x: P.echelle.x, y: P.echelle.y, z: P.echelle.z }, 0, 0, { pickable: false }); cage = w.addObject('cage', { x: CAGE.x, y: CAGE.y, z: CAGE.z }, 0, 0, { pickable: false });
       cordon = { frame: fil(0), x: CAGE.x, y: CAGE.y + 1, z: CAGE.z + CAGE.haut }; coq = { frame: COQS[cap]!, ...GIROUETTE }; w.extraSprites.push(cordon, coq, ...lampes, ...ombres);
       for (const [i, v] of P.volets.entries()) w.lights.push({ id: 'volet' + i, pos: { x: (v.x0 + v.x1) / 2, y: P.ruelle.y + 12, z: v.z0 + 8 }, radius: 78, color: [1.1, .64, .28], intensity: 0, flicker: .25, castsShadow: false });
-      rue = new Foule(w, BAIES.map((b, i) => ({ x: Math.round((b.x0 + b.x1) / 2) + [0, 1, 0, -1, 0, 0, 1, -1, 0][i]!, z: b.z0, screen: b.mur, cadre: b, forme: GENS[i]!, facing: (b.x0 > 500 ? -1 : 1) as 1 | -1 }))); volets = new Volets(w);
+      rue = new Foule(w, BAIES.map((b, i) => ({ x: Math.round((b.x0 + b.x1) / 2) + [0, 1, 0, -1, 0, 0, 1, -1, 0][i]!, z: b.z0, screen: b.mur, cadre: b, forme: GENS[i]!, facing: (b.x0 > 500 ? -1 : 1) as 1 | -1 }))); volets = new Volets(w); clos.clear(); tiennent.length = 0; if (point === 'toit') { volets.clore(); for (const i of VOLETS) { clos.add(i); rue.geste(i, 'se_retire'); } }
       P.portes.forEach((d, i) => { w.hotspots.push({ id: 'porte' + i, x: (d.x0 + d.x1) / 2, y: P.ruelle.y + 8, r: 28, enabled: true }); });
       TENDU.forEach((_, i) => { w.hotspots.push({ id: 'corde' + i, ...milieu(i), r: 46, enabled: false, /* on montre la corde elle-même, tout en haut, autant que le sol dessous */ vise: { l: 40, h: 78 } }); }); w.hotspots.push({ id: 'drap', x: 0, y: 0, r: 44, enabled: false, hint: true }, { id: 'echelle', x: 0, y: 0, r: 26, enabled: false }, { id: 'buches', ...BUCHES, r: 34, enabled: false });
       // la première lecture d'une échelle prend un dixième de seconde : elle se fait ici, dans le noir du chargement
@@ -218,7 +270,7 @@ export default function toits(): Level {
       bas = basCamera(p.pos.y); w.camera.bounds = { x: 0, y: 0, w: P.w, h: haut ? P.h : bas }; w.audio.music('toits', 3); plancher(); lumiere(); w.checkpoint(point);
     },
     update(_, dt) {
-      const p = w.player, x = p.pos.x, y = p.pos.y; t += dt; vent(dt); lumiere(); rue.update(dt); volets.update(dt); etoffe.prepare(); temoins(dt); plancher();
+      const p = w.player, x = p.pos.x, y = p.pos.y; t += dt; vent(dt); lumiere(); rue.update(dt); volets.update(dt); etoffe.prepare(); temoins(dt); guetter(dt); plancher();
       retour.forEach((s, i) => { if (s > 0 && (retour[i] = s - dt) <= 0) { retour[i] = 0; w.run(pendant(1.6, k => { if (!retour[i]) allumee[i] = Math.max(allumee[i]!, k); })); } });
       // sur le toit on regarde vers le nord ; le bas de l'image glisse, il ne saute jamais
       const vise = p.z > 4 ? P.h : basCamera(y); bas += (vise - bas) * Math.min(1, dt * 2.6); w.camera.bounds = { x: 0, y: 0, w: P.w, h: bas };
@@ -239,9 +291,9 @@ export default function toits(): Level {
     },
     /** Posé au pied d'une corde, il s'y tend. */
     onPlace(_, o) { if (o.model !== 'drap') return; const i = TENDU.findIndex(s => Math.abs(o.pos.y - s.y) < 30 && o.pos.x > s.x0 - 14 && o.pos.x < s.x1 + 14 && o.pos.z < 4); if (i < 0) return; w.removeObject(o.uid); tendre(i); },
-    /** On dit bonjour : le plus proche de ceux qui nous voient répond. */
+    /** On dit bonjour : des volets s'ouvrent ; ils le sont tous, le plus proche de ceux qui nous voient répond. */
     onSignal() {
-      if (!decouvert || rentres > 0 || t - salue < 9 || regards() <= PRESQUE) return; salue = t; const x = w.player.pos.x, i = BAIES.map((b, n) => ({ n, d: Math.abs(b.x0 - x) })).filter(q => ![2, 5].includes(GENS[q.n]!)).sort((a, b) => a.d - b.d)[0]!.n;
+      if (!decouvert || rentres > 0 || regards() <= PRESQUE) return; const v = proche(w.player.pos.x); if (v >= 0) { accueillir(v); return; } if (t - salue < 9) return; salue = t; const x = w.player.pos.x, i = BAIES.map((b, n) => ({ n, d: Math.abs(b.x0 - x) })).filter(q => ![2, 5].includes(GENS[q.n]!)).sort((a, b) => a.d - b.d)[0]!.n;
       w.run((function* (): Script { yield 1.1; rue.geste(i, 'leve_lampe'); yield 4.5; rue.geste(i, null); })());
     },
     onPuppetEvent(_, id, ev) { const q: Puppet | undefined = w.puppets.get(id); if (!q) return; if (ev === 'coup') { son('knock', { x: q.x, y: P.ruelle.y }, .85, 1.16); w.camera.shake(.4, .06); } else if (ev === 'toux') son('child_cough', { x: q.x, y: P.ruelle.y }, .6); },

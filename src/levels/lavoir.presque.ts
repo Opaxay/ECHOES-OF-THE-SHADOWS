@@ -56,7 +56,7 @@ export class Offres {
       if (e.t < GESTE.monte && k > .4) { poser('tend_main'); return true; }
       e.phase = 'lache'; e.t = 0; p.lookAt = undefined; poser('se_detend'); dire('dying_relief', .42, .78); return true;
     }
-    if (e.phase === 'lache') { e.t += dt; if (e.t < GESTE.lache) return true; e.phase = 'rien'; }
+    if (e.phase === 'lache') { e.t += dt; if (e.t >= GESTE.lache) e.phase = 'rien'; return true; }
     if (!o || su || e.k < .12) return false; // il a déjà touché celle-là : elle est vide, il n'y revient pas
     // la main ne sort que pour ce qui s'est posé là ; ce qu'on promène encore, il le suit des yeux
     if (e.calme > (second ? 1.05 : .55) || (attendu > .25 && k > .5)) { if (e.vains.size > 20) e.vains.clear(); e.vains.add(o.cle); e.phase = 'tend'; e.t = 0; e.souffle = 2.4; w.audio.sfx('step_cloth', { x: p.x, y, gain: .45, rate: .8 }); dire('dying_murmur', .5, 1.12); return true; }

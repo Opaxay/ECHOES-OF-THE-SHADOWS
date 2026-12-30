@@ -17,6 +17,8 @@ const base: PuppetPose = {
   rf: 0.17, ra: 1.9, bouche: 0.12, b1: 0, b2: 0, coupe: 0, chaine: 0,
   // vide : il n'y a plus personne sous le drap (1) ; pli : ce que l'étoffe se soulève quand on l'en tire
   vide: 0, pli: 0,
+  // 1 : la main sait où elle va, le regard ne la mène plus
+  seule: 0,
 };
 const { cles } = atelier(base), C = CONTACT.chaine;
 
@@ -64,6 +66,11 @@ const anims: Record<string, Anim> = {
     [0, accroche], [1.6, { bust: -16, tete: -38 }], [2.2, { t1y: 28, t2y: 33, bust: -17, by: 4.6 }], [2.5, { t1y: 24.6, t2y: 29.8, bust: -23, tete: -22, by: 3.8 }, 'choc'], [3, { t1x: C - 1, t1y: 24.6, o1: 0 }], [3.2, { t1x: C - 3.6, t1y: 30, o1: 0.8 }], [3.4, { t1x: C - 1, t1y: 34, o1: 0 }, 'choc'],
     [3.8, { t2x: C - 0.6, t2y: 29.8 }], [4, { t2x: C - 3, t2y: 33 }], [4.2, { t2x: C - 0.6, t2y: 33 }, 'choc'], [4.4, { t1y: 33.4, bust: -10, tete: -42, by: 4.8 }],
   ]),
+  // Une goutte se forme derrière lui, là-haut. Une main lâche la chaîne et va la chercher, paume ouverte ; elle se referme trop tard, sur rien, et revient au fer. Les mêmes instants que la goutte (lavoir.ts, `GOUTTE`) : elle passe à hauteur de sa main à 2,1 s.
+  soif: cles(3.5, false, [
+    [0, accroche], [0, { seule: 1 }], [0.3, { bouche: 0.6, cou: 14 }], [0.34, { o1: 0.9, c1: 1 }], [0.6, { c1: 0, m1x: 1, m1y: -12, k1: -0.6 }], [1.05, { m1x: -14.6, m1y: -6, k1: -0.3, a1: -30, o1: 1, bust: -25, dos: 4, bouche: 1, by: 4.2 }], [2.04, { m1x: -16, m1y: -4.6, k1: -0.1, o1: 1, bust: -28 }],
+    [2.16, { m1x: -15.4, m1y: -7, o1: 0 }, 'choc'], [2.5, { m1x: -15, m1y: -7.6, bouche: 0.9 }], [2.8, { bouche: 0.3, bust: -16, dos: 14, m1x: -6, m1y: -12, k1: -0.6 }], [3.15, { c1: 1, o1: 0.7, m1x: 5, m1y: 4, k1: 0.5 }], [3.3, { o1: 0 }, 'choc'], [3.5, accroche],
+  ], { fondu: 0.25 }),
   // Les doigts s'ouvrent un par un, puis tout le poids s'en va.
   lache: cles(3.4, false, [
     [0, accroche], [0.5, { o1: 0.3, o2: 0.2, tete: -6 }], [0.9, { o1: 1, o2: 0.8, trem: 0.1, c1: 1, c2: 1, bust: -12, dos: 16 }], [1.3, { c1: 0, c2: 0, m1x: 9.6, m1y: 6, m2x: 10.6, m2y: 8, chaine: 1, a1: 20, a2: 20 }], [2.7, { chaine: 0 }], [2, { bust: -52, tete: -30, m1x: 10, m1y: -2, m2x: 11, m2y: 0 }],
@@ -105,12 +112,12 @@ function bras(pl: Plume, c: Corps, n: 1 | 2, k: number, l: number) {
   pl.membre(e, 1.4, d, 1.05, l); pl.membre(d, 1.05, m, 0.75, l); pl.main(m, n === 1 ? c.am1 : c.am2, n === 1 ? c.o1 : c.o2, 1.05 * k, l);
 }
 /** crâne nu, joues creuses, la bouche qui tombe */
-function tete(pl: Plume, c: Corps, m: number) {
+export function tete(pl: Plume, c: Corps, m: number) {
   const h = (x: number, y: number) => dans(c.crane, c.aTete, x, y, c.tf);
   pl.plein([h(0.6, 4), h(2.4, 3.2), h(3.3, 1.7), h(3, 0.7), h(4.5, -0.6), h(3.4, -1.1), h(3.5, -1.7 + m * 0.6), h(2 - m * 1.4, -1.9 - m * 0.4), h(3 - m * 0.4, -2.5 - m * 2.4), h(2.5 - m * 0.6, -3.7 - m * 2), h(0.8 - m * 0.4, -3 - m * 1.4), h(-1.2, -2.2), h(-3, -0.8), h(-3.7, 1), h(-2.9, 3), h(-1.1, 4)]);
 }
 /** `forme` 1 : un vieil homme. La barbe part des joues et s'étale sur la poitrine. */
-function barbe(pl: Plume, c: Corps, n: (x: number, y: number) => P, m: number) {
+export function barbe(pl: Plume, c: Corps, n: (x: number, y: number) => P, m: number) {
   const h = (x: number, y: number) => dans(c.crane, c.aTete, x, y, c.tf); pl.plein([h(3.6 - m * 0.4, -2.4 - m * 2), h(4.2, -5.2 - m * 2), n(7.4, -4), n(6.8, -9.4), n(5.4, -12.4), n(4, -9), n(2.8, -4), h(-1.6, -2.6)], 40);
 }
 /** `forme` 2 : une grande fille, la tête lisse ; sa natte passe le billot et pend jusqu'au sol. La même que porte ensuite l'éteigneur. */
@@ -127,7 +134,7 @@ export const gisant = humain({
   hauteur: 46, base, anims, gabarit, encre: 0.6, liens: {}, attaches: () => ({}),
   viser(q, cible, k) {
     // la main libre va vers la cible, à bout de bras ; elle se laisse prendre ou lâcher peu à peu, sinon elle saute quand le geste change
-    const u = cible.u + 14, v = cible.v - 6, d = Math.hypot(u, v) || 1, l = Math.min(d, 16), g = k * 0.8 * borne((q.b1! - 0.3) / 0.5) * (1 - borne(q.c1!)) * (1 - borne(2 * q.coupe!)); if (g <= 0) return;
+    const u = cible.u + 14, v = cible.v - 6, d = Math.hypot(u, v) || 1, l = Math.min(d, 16), g = k * 0.8 * (1 - q.seule!) * borne((q.b1! - 0.3) / 0.5) * (1 - borne(q.c1!)) * (1 - borne(2 * q.coupe!)); if (g <= 0) return;
     q.m1x = q.m1x! + (u / d * l - q.m1x!) * g; q.m1y = q.m1y! + (v / d * l - q.m1y!) * g;
   },
   oeil: c => [dans(c.crane, c.aTete, 1.9, 0.5, c.tf)],

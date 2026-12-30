@@ -402,7 +402,7 @@ function basin(b: B3, seed: number, o: { scum?: number; linen?: boolean; boards?
   for (const x of o.boards ?? []) board(x, b, wz);
   if (o.ribbons) for (let k = 0; k < 5; k++) ribbon(P, b.x0 + 12 + k * 17 + R.int(-3, 3), b.y0 + 5, b.h, 5 + R.int(0, 4), RUBANS[(k * 3 + 1) % 7]!, k);
 }
-/** Pierre à battre : dessus plat et poli par le linge, et le rond mouillé qu'un seau y a laissé. */
+/** Pierre à battre : dessus plat et poli par le linge, et le rond mouillé qu'un seau y a laissé (`ringX`), là où la voûte goutte. */
 function beatingStone(b: B3, seed: number, ringX: number) {
   const m = M.poli, w = b.x1 - b.x0, cy = (b.y0 + b.y1) / 2;
   contact(b.x0 - 2, b.x1 + 2, b.y1 + 1, 5, .5); for (let y = b.y0 - 2; y < b.y1; y++) for (const x of [b.x0 - 1, b.x1, b.x1 + 1]) if (tram(x, y, .7)) P.shade(x, y, .55);
@@ -695,7 +695,7 @@ const [bl, bm, bd] = G.basins as unknown as [B3, B3, B3], [d1, d2, d3, d4, d5] =
 add(bl.y1, () => { basin(bl, 11, { scum: .8, linen: true, boards: [32, 70, 108] }); soap(58, bl.y1 - 2, bl.h, true); soap(76, bl.y1 - 3, bl.h); soap(94, bl.y0 + 5, bl.h, true); });
 add(bm.y1, () => { basin(bm, 23, { scum: .3, linen: false }); candle(P, 223, bm.y0 + 5, bm.h, 4, 7); candle(P, 278, bm.y0 + 5, bm.h, 3, 9); pix(P, 262, bm.y1 - 2 - bm.h, ['.ccccc..', 'cbbbbbcd', 'dcccccd.', '.dcccd..'], { b: [M.nuit, .3], c: [M.boisGris, .62], d: [M.boisGris, .36] }, bm.y1); });
 add(bd.y1, () => { basin(bd, 37, { linen: true, ribbons: true }); candle(P, 625, bd.y0 + 5, bd.h, 3, 3); candle(P, 697, bd.y0 + 5, bd.h, 5, 4); });
-G.blocks.forEach((b, i) => add(b.y1, () => beatingStone(b, 41 + i * 6, [402, 832][i]!)));
+G.blocks.forEach((b, i) => add(b.y1, () => beatingStone(b, 41 + i * 6, [-99, 832][i]!)));
 add(G.buckets.y1, () => { contact(88, 134, 323, 6, .5); bucket(97, 314, 0, true); bucket(97, 314, 8, true); bucket(97, 314, 16, true); bucket(112, 316, 0, true); bucket(112, 316, 8, true); bucket(125, 318, 0); });
 add(d1!.y1, () => slab(d1!, 5, { form: allonge, rub: RUBANS[0]!, candle: true })); add(d2!.y1, () => slab(d2!, 8, { rub: RUBANS[2]!, candle: true }));
 add(d3!.y1, () => slab(d3!, 13, { form: recroqueville, rub: RUBANS[1]!, candle: true })); add(d4!.y1, () => slab(d4!, 17, { form: enlaces, rub: RUBANS[3]!, candle: true }));
@@ -732,19 +732,37 @@ saveSurface(P.s, join(OUT, 'lavoir'));
 }
 
 // ───────────── PIÈCES MOBILES ─────────────
-{ // passerelle : tablier de planches, une lame arrachée, deux chaînes jusqu'aux montants
-  const S = LAVOIR_SPRITES.passerelle, p = new Painter(S.w * S.frames, S.h), L = G.canal.x1 - G.canal.x0 + 7, D = G.bridge.y1 - G.bridge.y0 - 4, br = G.bridge;
+{ // LE PONT NOYÉ : il dort au fond, à plat, entre quatre chaînes. La roue le remonte tout droit ; il crève le savon, l'eau s'en va, il s'arrête à fleur de rive. Rien ne barre jamais le passage au-dessus de l'eau.
+  const S = LAVOIR_SPRITES.pont, C = LAVOIR_SPRITES.pont_chaines, p = new Painter(S.w * S.frames, S.h), c = new Painter(C.w * C.frames, C.h), br = G.bridge, L = G.canal.x1 - G.canal.x0 - 2, D = br.y1 - br.y0 - 4, FOND = S.frames - 1, EAU = -3, ALGUE = hex('3f6a4c'), VASE = hex('1c3a40');
+  const chaine = (P: Painter, ox: number, oy: number, x: number, side: number, y: number, h: number, monte: number) => { // une potence de fer au bout du poteau ; la chaîne tombe droit dans l'eau, et ses maillons montent
+    for (let q = 0; q < 6; q++) { P.put(ox + x + side * q, oy + y - h, M.fer, .74, 0, .7, h); P.put(ox + x + side * q, oy + y - h + 1, M.fer, .3, 0, -.4, h - 1); }
+    for (let z = h - 1; z > EAU; z--) { const k = (((z - monte) % 5) + 5) % 5, X = ox + x, Y = oy + y - z; if (k < 3) { P.put(X - 1, Y, M.fer, .82, -.5, .2, Math.max(0, z)); P.put(X + 1, Y, M.fer, .36, .5, 0, Math.max(0, z)); if (k !== 1) P.put(X, Y, M.fer, .6, 0, 0, Math.max(0, z)); } else P.put(X, Y, M.fer, .7, 0, 0, Math.max(0, z)); if (hash(z - monte, x, 7) > .7) P.tint(X, Y, ROUILLE, .5); }
+    for (const [i, t] of [[-3, .5], [-2, .7], [2, .74], [3, .5]] as const) P.put(ox + x + i, oy + y - EAU, M.savon, t, 0, .9, 0);
+  };
+  const gone = (s: number, v: number) => (s > 24 && s < 30 && v > 13 + noise(s, 1, 2) * 5) || (s > 43 && s < 49 && v < 9 + noise(s, 2, 2) * 4);
   for (let f = 0; f < S.frames; f++) {
-    const th = 1.08 * (1 - f / (S.frames - 1)), co = Math.cos(th), si = Math.sin(th), ox = f * S.w + S.ax, gone = (s: number, v: number) => (s > 28 && s < 34 && v > 13 + noise(s, 1, 2) * 5) || (s > 49 && s < 55 && v < 9 + noise(s, 2, 2) * 4);
-    for (let v = 0; v < D; v++) for (let q = 0; q <= Math.round(L * co); q++) { // face de marche
-      const s = Math.min(L, q / co), z = s * si, k = Math.floor(s / 6.9), e = s - k * 6.9, beam = v < 3 || v >= D - 3; if (gone(s, v) && !beam) continue;
-      p.put(ox - q, Math.round(S.ay + v - z), { ramp: beam ? M.bois.ramp : M.boisGris.ramp, dither: .3, wet: .3 }, (beam ? .4 : .56 + (hash(k, 3, 1) - .5) * .22) + (noise(v * .14, k * 3, 6) - .5) * .26 - (!beam && e < 1.2 / Math.max(.4, co) ? .4 : 0) + (v === 0 ? .2 : 0) + (!beam && (v === 5 || v === D - 6) && Math.abs(e - 3.5) < .8 ? -.25 : 0), si * .9, co * .95, z);
+    const monte = f, ox = f * S.w + S.ax, haut = (s: number) => { const u = f / FOND, penche = 3 * Math.sin(Math.PI * Math.min(1, u * 1.15)) * (u < .87 ? 1 : 0); return -FOND + f + penche * (s / L - .5); }, mouille = 1 - smooth((f / FOND - .55) / .45) * .55;
+    for (let v = 0; v < D + 4; v++) for (let s = 0; s < L; s++) {
+      const face = v >= D, z = Math.round(haut(s)) - (face ? v - D + 1 : 0), X = ox + 1 + s, Y = S.ay + Math.min(v, D - 1) - z, prof = EAU - z, k = Math.floor(s / 6.9), e = s - k * 6.9, beam = v < 3 || v >= D - 3; if (gone(s, v) && !beam) continue;
+      const algue = fbm(s * .13, v * .3, 41, 3), bord = Math.min(v, D - 1 - v, 9) < 4 || s < 3 || s > L - 4;
+      let t = face ? .34 - (v - D) * .07 + (noise(s * .2, v, 4) - .5) * .16 : (beam ? .4 : .54 + (hash(k, 3, 1) - .5) * .22) + (noise(v * .14, k * 3, 6) - .5) * .26 - (!beam && e < 1.2 ? .4 : 0) + (v === 0 ? .2 : 0) - .1 * mouille;
+      if (prof > 0) { // sous l'eau : plus il est bas, moins on en voit
+        // tout au fond, on ne devine que ses longerons et l'arête de quelques lames, brouillés par le courant ; il s'éclaire en remontant
+        const vu = Math.pow(Math.max(0, 1 - prof / (FOND + 1)), 1.3), trouble = noise(s * .22 + f * .3, v * .5, 21); if (face || vu < .1 || trouble > .18 + vu * 1.1 || (vu < .35 && !beam && e > 2) || (vu < .8 && tram(X, Y, .5 - vu * .6))) continue;
+        p.put(X, Y, { ramp: M.eau.ramp, dither: .3, wet: .7 }, .24 + vu * .16 + t * .5, 0, .95, 0); p.tint(X, Y, VASE, .3 - .2 * vu); continue;
+      }
+      p.put(X, Y, { ramp: face || beam ? M.bois.ramp : M.boisGris.ramp, dither: .3, wet: .25 + .6 * mouille }, t, 0, face ? 0 : .95, Math.max(0, z));
+      if (algue > (bord ? .47 : .62)) p.tint(X, Y, ALGUE, face ? .55 : .42);
+      // le savon reste sur les planches, puis glisse
+      if (!face && fbm(s * .16, v * .22 - f * .1, 17, 3) > .44 + .3 * smooth((f / FOND - .72) / .28)) p.put(X, Y, { ...M.savon, dither: .4 }, .6 + (hash(s, v, f) - .5) * .4, 0, .95, Math.max(0, z));
     }
-    for (let q = 0; q <= Math.round(L * co); q++) { const s = q / co, z = s * si; for (let d = 1; d < 4; d++) p.put(ox - q, Math.round(S.ay + D - 1 - z) + d, M.bois, .34 - d * .07 + (noise(s * .2, d, 4) - .5) * .16, 0, 0, Math.max(0, z - d)); }
-    const link = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => { const n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - z1 - y0 + z0))), sag = 3 + f * .7; for (let i = 0; i <= n; i++) { const u = i / n, z = z0 + (z1 - z0) * u - 4 * u * (1 - u) * sag, X = ox + Math.round(x0 + (x1 - x0) * u), Y = Math.round(S.ay + y0 + (y1 - y0) * u - z); p.put(X, Y, M.fer, i % 4 < 2 ? .78 : .5, 0, .4, z); if (i % 4 < 2) p.put(X, Y + 1, M.fer, .24, 0, -.3, z - 1); } };
-    const px = br.postX - S.at.x - 2, end = -(L - 3) * co, ez = (L - 3) * si + 3; link(px, br.postN - S.at.y + 1, br.postH - 2, end, 1, ez); link(px, br.postS - S.at.y + 1, br.postH - 2, end, D - 2, ez);
+    // l'eau qu'il chasse : un ourlet d'écume là où il perce, puis des filets qui tombent du bois
+    for (let s = -2; s < L + 2; s++) for (const v of [-1, D] as const) { const z = Math.round(haut(Math.max(0, Math.min(L - 1, s)))), prof = EAU - z; if (prof < 7 && prof > -3) { const n = noise(s * .3, f * .8, 5 + v); if (n > .3) for (let q = 0; q < 1 + n * 3; q++) p.put(ox + 1 + s, S.ay + v - EAU + (v < 0 ? -q : q + (prof < 0 ? 3 : 0)), M.savon, .62 + n * .4 - q * .1, 0, .9, 0); } }
+    if (f < FOND) for (let s = 1; s < L; s++) { const z = Math.round(haut(s)); if (z > EAU && hash(s, 5, 9) > .72) for (let q = 0; q < 3 + 4 * hash(s, f, 3); q++) if ((q + f) % 4) p.put(ox + 1 + s, S.ay + D + 2 - z + q, M.savon, .7 - q * .05, 0, .4, 0); }
+    const e = br.postX - 4 - 6 - G.canal.x0, o = br.stubX + 5 + 5 - G.canal.x0; chaine(p, ox, S.ay - S.at.y, e, 1, br.postN + 2, br.postH - 5, monte); chaine(p, ox, S.ay - S.at.y, o, -1, br.postN + 2, 10, monte);
+    chaine(c, f * C.w + C.ax, C.ay - C.at.y, e, 1, br.postS + 2, br.postH - 5, monte); chaine(c, f * C.w + C.ax, C.ay - C.at.y, o, -1, br.postS + 2, 8, monte);
   }
-  saveSurface(p.s, join(OUT, 'lavoir.passerelle'));
+  saveSurface(p.s, join(OUT, 'lavoir.pont')); saveSurface(c.s, join(OUT, 'lavoir.pont_chaines'));
 }
 { // herse : montants de fer, pointes, rouille ; elle disparaît derrière l'arc en montant
   const S = LAVOIR_SPRITES.herse, p = new Painter(S.w * S.frames, S.h), a = G.stairs, c = (a.x0 + a.x1) / 2;

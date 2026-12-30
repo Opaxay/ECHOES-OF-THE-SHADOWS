@@ -22,7 +22,7 @@ export const LAVOIR_GEO = {
   stairs: { x0: 916, x1: 984, h: 108, depth: 22 },
   chain: { x: 897, z0: 30, z1: 112 },
   canal: { x0: 498, x1: 554 },
-  /** passerelle à bascule : charnière sur la rive est ; deux montants */
+  /** le pont noyé, qui remonte à plat entre quatre poteaux : les hauts à l'est, où court la chaîne de la roue, les bas à l'ouest */
   bridge: { y0: 278, y1: 316, postX: 563, postN: 273, postS: 321, postH: 36, stubX: 490 },
   /** pierres noyées où seul le veilleur a pied */
   ford: { y0: 366, y1: 408 },
@@ -136,8 +136,9 @@ export const LAVOIR: RoomDef = {
     /** reprises : berge ouest, berge est, pied de l'escalier */
     draps: { x: 150, y: 226 }, berge_ouest: { x: 446, y: 300 }, berge_est: { x: 586, y: 298 }, passerelle: { x: 586, y: 298 }, herse: { x: 950, y: 178 },
     ...G.braziers, roue: G.wheel, veilleur: { x: 649, y: 148 },
-    seau: { x: 158, y: 320 }, chaise: { x: 206, y: 408 },
-    /** feu de la rive est : il éclaire la passerelle levée et le géant endormi, vus de loin */
+    /** rangé au coin du bassin des morts : il ne sert que de ce côté-ci */
+    seau: { x: 716, y: 318 }, chaise: { x: 206, y: 408 },
+    /** feu de la rive est : il éclaire les chaînes du pont et le géant endormi, vus de loin */
     feu_rive: { x: 648, y: 262 },
     chaine: { x: G.chain.x, y: 170 }, escalier: { x: 950, y: 140 }, cerfvolant_dessin: { x: G.kite.x, y: 168 },
     chaise_ideale: { x: 484, y: 298 }, gue_ouest: { x: 470, y: 387 }, gue_est: { x: 584, y: 387 },
@@ -161,8 +162,10 @@ export const LAVOIR: RoomDef = {
  * `at` = où poser l'ancre (ax, ay) dans la salle.
  */
 export const LAVOIR_SPRITES = {
-  /** 0 = levée, dernière = posée d'une rive à l'autre. Ancre : charnière, bord nord (donc derrière qui la traverse). */
-  passerelle: { file: 'art/rooms/lavoir.passerelle', frames: 9, w: 76, h: 104, ax: 65, ay: 62, at: { x: G.canal.x1 + 2, y: G.bridge.y0 + 2 } },
+  /** 0 = au fond de l'eau, dernière = à fleur des deux rives ; un pixel par image. Ancre : bord nord (donc derrière qui le traverse). */
+  pont: { file: 'art/rooms/lavoir.pont', frames: 19, w: 76, h: 106, ax: 10, ay: 48, at: { x: G.canal.x0, y: G.bridge.y0 + 2 } },
+  /** ses deux chaînes du sud, devant qui le traverse */
+  pont_chaines: { file: 'art/rooms/lavoir.pont_chaines', frames: 19, w: 76, h: 48, ax: 10, ay: 38, at: { x: G.canal.x0, y: G.bridge.postS + 2 } },
   /** 0 = baissée, dernière = remontée dans son logement, pointes encore visibles */
   herse: { file: 'art/rooms/lavoir.herse', frames: 9, w: 72, h: 112, ax: 36, ay: 110, at: { x: (G.stairs.x0 + G.stairs.x1) / 2, y: G.wallY - 1 } },
   /** un tour complet, dans le sens des aiguilles ; la première image est celle de l'objet posé là */

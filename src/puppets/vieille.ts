@@ -43,9 +43,9 @@ const anims: Record<string, Anim> = {
   // Une fois, deux fois, et rester là, la lampe à bout de bras, jusqu'à ce que le bras ne puisse plus.
   leve_lampe_deux: cles(10.35, false, [
     [0, { ...accoudee, lampe: 1, prise: 0 }], [0.4, { bust: 15, tete: 10 }], [0.85, { c1: 1, t1x: L - 1.6, t1y: 4, a1: 90, o1: 0.2, bust: 18, tete: 14 }], [0.97, { prise: 0, t1x: L - 1.6, t1y: 4 }], [1.07, { prise: 1 }], [1.2, { c1: 1, bust: 17, by: -0.6 }], [1.6, { c1: 0, m1x: 11, m1y: 1, k1: 0.8, bust: 6, dos: 12, by: -0.4 }],
-    [2.1, { ...tient, m1x: 12, m1y: 11.4, tete: -10, cou: 6, k1: 0.3 }], [2.4, { m1y: 11 }], [2.85, { m1x: 12, m1y: 2.6, by: -0.4, bust: 4, tete: -4 }], [2.97, { m1x: 12, m1y: 2.6 }], [3.5, { m1x: 11.6, m1y: 12.4, by: 1.2, bust: -1, tete: -12 }],
+    [2.1, { ...tient, m1x: 12, m1y: 11.4, tete: -10, cou: 6, k1: 0.3 }], [2.4, { m1y: 11 }], [2.98, { m1x: 12, m1y: -2, by: -0.6, bust: 6, tete: -2 }], [3.18, { m1x: 12, m1y: -2 }], [3.78, { m1x: 11.6, m1y: 12.4, by: 1.2, bust: -1, tete: -12 }],
     [4.95, { m1x: 12, m1y: 11.6, by: 0.8 }], [7.35, { m1x: 13, m1y: 8, bust: 3, dos: 13, tete: -9 }], [7.85, { m1x: 12.4, m1y: 10.4, bust: 1, dos: 11, tete: -11 }], [10.35, { m1x: 13, m1y: 8, bust: 3, dos: 13, tete: -8, prise: 1, by: 0.4 }],
-  ], { reprise: 5.35, fondu: 0.6, evts: [{ t: 1.01, nom: 'prend' }, { t: 2, nom: 'leve' }, { t: 3.4, nom: 'leve' }], plus: (t, q) => { q.trem = 0.5 * lisse(4.75, 7.35, t); q.rf = 0.5; } }),
+  ], { reprise: 5.35, fondu: 0.6, evts: [{ t: 1.01, nom: 'prend' }, { t: 2, nom: 'leve' }, { t: 3.66, nom: 'leve' }], plus: (t, q) => { q.trem = 0.5 * lisse(4.75, 7.35, t); q.rf = 0.5; } }),
   // Le bras redescend, la main retrouve la pierre avant la lampe ; elle la lâche doigt après doigt, et reprend sa place. À jouer dès qu'elle l'a en main et doit faire autre chose.
   repose_lampe: cles(3.2, false, [
     [0, { ...tient, m1x: 12.6, m1y: 9, bust: 3, dos: 13, tete: -8, prise: 1 }], [0.55, { c1: 0, m1x: 12, m1y: 1, k1: 0.8, bust: 7, dos: 13, tete: 4, cou: 12, by: -0.2 }], [0.95, { c1: 1, t1x: L - 1.2, t1y: 1.6, a1: 80, k1: 1, bust: 18, dos: 19, tete: 15, by: -0.6, bx: -6 }], [1.12, { prise: 1, t1x: L - 1.2, t1y: 0 }, 'choc'], [1.2, { prise: 0, o1: 0.1 }],

@@ -26,6 +26,8 @@ const EPAISSEUR = [1, .74, .5, .28, 0];
 /** Devant la porte entrouverte : où l'enfant doit se tenir (sur le bois, pas dans le noir de l'embrasure), et où on le cherche. */
 const SEUIL = { x0: 1119, x1: 1160 }, /** tranche du battant */ BATTANT = 1116, CADRE_ENFANT: Rect = { x: 1068, y: 0, w: 110, h: 72 };
 const BOUCHON = [{ x: V.x0 - 2, y: 0 }, { x: V.x1 + 2, y: 0 }, { x: V.x1 + 2, y: PIED + 4 }, { x: V.x0 - 2, y: PIED + 4 }];
+/** La dernière place : jamais de temps mort. s avant que la scène parte d'elle-même, et l'endroit qui la fait partir ; le temps qu'on a pour répondre, quand on redit le signe et quand on montre la touche ; jusqu'où l'on s'écarte alors, px. */
+const FIN = { attend: 4, seuil: 352, repond: 11, redit: 5.5, touche: 2, laisse: 30 } as const;
 const borne = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)), lisse = (a: number, b: number, v: number) => { const k = borne((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 
 export default function arche(): Level {
@@ -37,7 +39,7 @@ export default function arche(): Level {
   let serie: { id: string; at: number[] } | null = null, attente = 0;
   let enfant = 0, passe = false, corbeau = 0, salue = -9;
   /** la place */
-  let devant = false, vu = 0, fini = false, signal = false, jour = 1, nuit = 0; const oiseau = { x: 758, y: 21, vx: 0, vy: 0, la: false, s: null as DrawSprite | null };
+  let devant = false, vu = 0, fini = false, signal = false, /** c'est à nous de répondre */ aNous = false, jour = 1, nuit = 0; const oiseau = { x: 758, y: 21, vx: 0, vy: 0, la: false, s: null as DrawSprite | null };
   const vitres = new Map<string, DrawSprite>(), clairs = new Map<string, DrawSprite>();
 
   const jouer = (id: MusicId, fondu: number) => { if (musique !== id) { musique = id; w.audio.music(id, fondu); } };
@@ -169,15 +171,27 @@ export default function arche(): Level {
   function* baisser(): Script {
     for (let n = 0; n < 2; n++) { w.input.rumble(.1, .04, 220); yield* pendant(.42, k => { jour = 1 - .68 * k * (2 - k); }); yield .3; yield* pendant(.5, k => { jour = .32 + .68 * k * k; }); jour = 1; yield n ? 0 : .62; }
   }
+  /**
+   * À peine entré, il monte de lui-même jusqu'au pied du mur et lève la tête ; la lumière baisse deux fois. Alors on reprend la main : c'est un bonjour, on sait y répondre.
+   * Sans réponse elle le redit une fois, puis la nuit passe. On n'attend jamais sans rien voir venir.
+   */
   function* regarder(): Script {
-    const p = w.player; fini = occupe = true; yield signal ? 1.6 : 0; p.frozen = true; p.facing = 'n'; p.anim = 'look_up'; w.audio.hush?.({ depth: 1, fade: 2.4, brule: 8 }); yield 3.2; yield* baisser(); w.sketch('geant_suie'); yield 5.4; // dans le silence : le crayon ne s'entend pas
-    w.audio.hush?.(null, 3); oiseau.vx = 3; oiseau.vy = -2; w.audio.sfx('crow_wings', { x: CADRE.x + 446, y: 30, gain: .16, rate: 1.1 }); yield 7.5; w.endEpisode({ level: 'dortoir', checkpoint: 'start' });
+    const p = w.player, b = S.fin!, x0 = p.pos.x, y0 = p.pos.y, d = Math.hypot(b.x - x0, b.y - y0); fini = occupe = true; p.frozen = true; p.vel.x = p.vel.y = 0; p.facing = 'n';
+    for (let q = 0, v = 20, pas = 6; q < d;) { v = Math.min(q > d - 30 ? 24 : 34, v + 40 * PAS); q = Math.min(d, q + v * PAS); p.pos.x = x0 + (b.x - x0) * q / d; p.pos.y = y0 + (b.y - y0) * q / d; if (q > pas) { pas += 12; w.audio.sfx('step_stone', { ...p.pos, gain: .5 }); } yield 0; }
+    w.audio.sfx('crow', { x: CADRE.x + 446, y: 30, gain: .16, rate: 1.06 }); p.anim = 'look_up'; w.audio.hush?.({ depth: 1, fade: 1.6, brule: 8 }); yield 2.4; yield* baisser(); w.sketch('geant_suie'); yield 1;
+    // à nous. Notre flamme se redresse : elle aussi, elle sait faire ça
+    p.anim = null; w.audio.hush?.(null, 2); signal = false; aNous = true; occupe = p.frozen = false; w.burst('ember', { x: p.pos.x + 6, y: p.pos.y + 2, z: 20 }, 5); w.audio.sfx('lantern_light', { ...p.pos, gain: .4, rate: 1.25 });
+    let s = 0, redit = false; while (!signal && s < FIN.repond) { s += PAS; if (s > FIN.touche && !w.player.raised) w.hint('raise'); if (!redit && s > FIN.redit) { redit = true; w.run(baisser()); } yield 0; }
+    aNous = false; const dit = signal; yield dit ? .9 : .2; occupe = p.frozen = true; p.vel.x = p.vel.y = 0; p.facing = 'n'; if (dit) { p.anim = 'look_up'; w.audio.hush?.({ depth: 1, fade: .8, brule: 8 }); yield .5; yield* baisser(); yield 1.8; }
+    w.audio.hush?.(null, 3); oiseau.vx = 3; oiseau.vy = -2; w.audio.sfx('crow_wings', { x: CADRE.x + 446, y: 30, gain: .16, rate: 1.1 }); yield 5; w.endEpisode({ level: 'dortoir', checkpoint: 'start' });
   }
   function place(dt: number) {
     const p = w.player, y = p.pos.y, k = borne(1 - (y - 266) / 116, 0, 1); w.camera.bounds = PLACE; w.camera.focus = { x: p.pos.x + (CADRE.x + 240 - p.pos.x) * k, y: borne((y - 266) * 1.12, 0, PLACE.h - 270) + 135 };
     // on n'approche pas ce mur en courant
     const v = Math.hypot(p.vel.x, p.vel.y), va = 34 - 12 * k; if (v > va) { p.vel.x *= va / v; p.vel.y *= va / v; }
-    if (k > .97) { vu += dt; if (vu - dt < 10 && vu >= 10) w.audio.sfx('crow', { x: CADRE.x + 446, y: 30, gain: .16, rate: 1.06 }); } if (!fini && (vu > 27 || (signal && vu > 3))) w.run(regarder());
+    if (!fini && !p.frozen && ((vu += dt) > FIN.attend || y < FIN.seuil)) w.run(regarder());
+    // il reste au pied du mur : c'est la main qui parle, pas les jambes
+    if (aNous) { const b = S.fin!, dx = p.pos.x - b.x, dy = p.pos.y - b.y, e = Math.hypot(dx, dy); if (e > FIN.laisse) { p.vel.x = p.vel.y = 0; p.pos.x = b.x + dx / e * FIN.laisse; p.pos.y = b.y + dy / e * FIN.laisse; } }
     // l'oiseau est posé sur une couche lointaine : il glisse avec elle, pas avec nous
     const s = oiseau.s!; if (oiseau.vx) { oiseau.vx = Math.min(26, oiseau.vx + 9 * dt); oiseau.vy = Math.min(-3, oiseau.vy + 1.2 * dt - Math.sin(t * 9) * .3); oiseau.x += oiseau.vx * dt; oiseau.y += oiseau.vy * dt; s.frame = oiseauLoin(Math.floor(t * 5) % 2 ? 1 : 2); s.flipX = true; }
     const c = w.camera as unknown as { pos: { x: number; y: number } }; s.x = Math.round(c.pos.x + oiseau.x - c.pos.x * .25); s.z = s.y - oiseau.y - Math.round(c.pos.y);
@@ -186,7 +200,7 @@ export default function arche(): Level {
   // ───── un souvenir ─────
   /** Le même mur, un soir. Il n'a plus la force que d'un seul coup. */
   const souvenir: EchoScene = {
-    id: 'arche_dernier', at: { x: 838, y: PIED + 44 }, r: 120, gravure: { x: 776, y: MAISONS.find(m => m.id === 'm5')!.n, z: 52 },
+    id: 'arche_dernier', at: { x: 838, y: PIED + 44 }, r: 120, gravure: { x: 776, y: MAISONS.find(m => m.id === 'm5')!.n, z: 52, m: 'suture' },
     *play() {
       const m = maison('m5'), but = (m.porte.x0 + m.porte.x1) / 2 - 11; let vide = false;
       try {

@@ -206,9 +206,9 @@ export default function coulisses(): Level {
       presents(k) { present = k; charger(); }, jour(k) { fuite = k; }, toile(k) { jadis = k; montrer(); },
       nuit(k) { noir = k; },
       pantin(la) {
-        const o = pantin(); if (!o) return; if (!la) { o.visible = o.castsShadow = false; return; } if (o.visible) return; o.visible = o.castsShadow = true;
+        const o = pantin(); if (!o) return; if (!la) { o.visible = o.castsShadow = false; return; } /* coupé dans la dernière seconde, déjà assis : son ombre n'est pas encore remontée, et ce qui la remontait vient de s'arrêter */ if (o.visible && o.auSol !== true) return; o.visible = o.castsShadow = true;
         // chez lui, il se retrouve assis comme on vient de le voir s'asseoir : la même découpe, à la même place
-        if (o.model === 'mannequin' && aSaPlace(o)) { w.removeObject(o.uid); rendre('mannequin', true); } const q = pantin()!; q.auSol = true; w.run((function* (): Script { while (w.inEcho) yield 0; yield 1.1; yield* remonter([q], .9, 1, 110); })());
+        if (o.model === 'mannequin' && !o.auSol && aSaPlace(o)) { w.removeObject(o.uid); rendre('mannequin', true); } const q = pantin()!; q.auSol = true; w.run((function* (): Script { while (w.inEcho) yield 0; yield 1.1; yield* remonter([q], .9, 1, 110); })());
       },
       rendre() {
         const f = fuite, q = present, j = jadis, n = noir; w.run((function* (): Script {

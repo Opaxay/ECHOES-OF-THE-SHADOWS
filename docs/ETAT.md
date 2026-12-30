@@ -44,18 +44,21 @@ Ordre des lieux : I puits, lavoir, seuil, dehors · II toits, cour, arche · III
 - Ne jamais lui dévoiler la fin, les solutions ni le sens caché.
 
 ## En cours
+Depuis la 1.2.2 (nuit du 29 au 30/12, pas de nouveau programme Windows) : retours du créateur sur I à IV, détail en haut de `docs/CHANGEMENTS.md`. Énigme du lavoir refaite (deux ombres debout veulent passer, `lavoir.passeurs.ts`), pont qui sort de la rivière, fin du I qui n'emmène qu'en avant, toits en deux temps (chaque regard rend vrai un morceau, volets fermés), dernière place du II (4 s d'attente au plus), geste de la cour, son de l'entrée du III, sort de la cloche visible, héros tourné et immobile au premier visionnage, vingt marques différentes.
+Il enverra des clips : animations où l'encre gêne, animations des géants à cloche pas fluides. Ne rien y changer avant.
+
 Version 1.2.2 (29/12/2026) : chapitre IV refait sur ses trois lieux, chapitres I et III corrigés. Tous les essais passent ; le robot finit les sept chapitres des deux côtés.
 - Joueurs neufs (sans aucune aide) : quatre ont fini tout le IV (128 à 169 coups, plaisir 7 à 8 sur 10) ; un a fini le V (100 coups, 8,5) ; un a fini le VI (134 coups, 8,5) ; un est sorti de la salle des lampes (56 coups). Trois autres ne sont pas allés au bout, après la 1.2.1 : lavoir (130 coups, 7), toits du II (120 coups, 6), VII (123 coups, 8 ; arrêté au dernier lieu, où l'ombre à moitié faite a l'air finie). Les lampes corrigées n'ont pas été rejouées.
 - IV, où l'on perd encore du temps : le premier rond des coulisses et les deux chapeaux de craie ; la roue sous la scène, qui ne sert qu'à répondre ; trouver la porte dans la dernière pièce ; un clic trop loin reste parfois muet.
 - VI, relevé et pas corrigé : on repart du bas après une chute tardive (règle « on recommence la salle ») ; une énigme peu claire vers la fin ; un collier muet ; les touches du clavier affichées en trop ; la lanterne montrée en main alors qu'elle est posée ; un mur invisible.
-- Signe des souvenirs : la gravure de la cloche. L'homme au chapeau à plume a enfin son moment sur scène. Choisis par le créateur le 29/12.
-- Lavoir : l'énigme ne change pas (choix du créateur) ; quand il manque quelqu'un, l'image le montre. Son bord bleu était franc : un joueur neuf y a vu un encouragement. Il se brise et tremble maintenant tant que l'ombre n'est pas vraie (pas dans la 1.2.1). Un souvenir ne nous met plus en danger, nulle part. Lampe à pied : molette vers le haut = la flamme monte.
+- Signe des souvenirs : une marque propre à chaque décor (fente, brique, accroc, couture, usure), jamais deux fois la même ; elle remplace la cloche gravée depuis le 30/12. L'homme au chapeau à plume a enfin son moment sur scène. Choisis par le créateur le 29/12.
+- Lavoir : énigme refaite le 30/12 à la demande du créateur ; quand il manque quelqu'un, l'image le montre. Son bord bleu était franc : un joueur neuf y a vu un encouragement. Il se brise et tremble maintenant tant que l'ombre n'est pas vraie (pas dans la 1.2.1). Un souvenir ne nous met plus en danger, nulle part. Lampe à pied : molette vers le haut = la flamme monte.
 - Méthode : « bots de lore » (des joueurs simulés racontent ce qu'ils ont compris, comparé à une liste écrite avant). De vrais joueurs neufs comprennent bien mieux que des bots devant des planches d'images : mesurer avec eux. Ni la liste ni les récits ne sont dans ce dépôt.
 - Le programme Windows ne se fabrique que sur la branche principale, en changeant la version dans `bureau/` : une fois, à la fin d'une session de travail.
 - Partout, un trait bleu franc veut dire « c'est vrai » (`beliefs.ts`, `incomplete` ; un lieu peut dire autre chose avec `trouble`). Surveillé par `tests/trait.test.ts`. Pas encore rejoué par un joueur neuf.
 - Derniers joueurs neufs : II (110 coups, plaisir 8, clarté 5, arrêté au deuxième lieu ; il lit bien le trait brisé et le trait franc) ; lavoir (110 coups, 6,5, clarté 4, pas sorti). Deux défauts corrigés : chose posée derrière le drap, gravure muette à son pied. Reste au lavoir : on ne sait pas si l'on se trompe d'objet, d'endroit ou de réglage. Pas rejoué depuis.
 - Toits : un clic sur la corde elle-même y tend le drap, sur toute sa hauteur.
-Reste : aucun nouveau son écouté (le créateur écoute et guide) ; la manette, pas essayée ; son avis sur les noms des chapitres ; la souris au premier menu à confirmer sur son PC.
+Reste : huit sons à refaire (le créateur choisit) ; la manette essayée par le créateur, elle marche ; son avis sur les noms des chapitres ; la souris au premier menu à confirmer sur son PC.
 
 ## Fait depuis la version 1.0.0
 Voir `docs/CHANGEMENTS.md`.

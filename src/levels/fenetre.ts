@@ -96,7 +96,7 @@ export default function fenetre(): Level {
     // le souvenir quitté en chemin, ce qu'il avait pris revient à sa place comme le reste, en fondu
     if (!w.inEcho) for (const q of ['flamme', 'lanterne', 'feuille', 'chiffon'] as const) a[q] = Math.min(1, a[q] + dt / .6);
     // et quand il commence, l'onde de la cloche emporte chaque chose en la touchant
-    const front = w.inEcho ? w.post.echoWave * 590 : 0, touche = (x: number, y: number) => front > Math.hypot(x - w.player.pos.x, y - w.player.pos.y);
+    const front = w.inEcho ? w.post.echoWave * 590 : 0, touche = (x: number, y: number) => front > Math.hypot(x - (w.post.echoAt ?? w.player.pos).x, y - (w.post.echoAt ? w.post.echoAt.y - w.post.echoAt.z : w.player.pos.y));
     if (front > 0) { for (const [q, at] of [['lanterne', ICI.lampe], ['feuille', ICI.page], ['chiffon', ICI.noeud]] as const) if (touche(at.x, at.y)) a[q] = Math.max(0, a[q] - dt / .16); a.flamme = Math.min(a.flamme, a.lanterne); }
     const L = a.lampe ?? ICI.lampe, N = a.noeud ?? ICI.noeud, c = a.noeud ? 0 : a.chiffon * cache(), vif = .86 + .08 * Math.sin(t * 7.3) + .06 * Math.sin(t * 11.9 + 1), f = a.flamme;
     Object.assign(feu.pos, { x: L.x, y: L.y + 1, z: L.z + 7 }); feu.intensity = 1.2 * f * (1 - .56 * c); if (lampe) Object.assign(lampe, L, { alpha: a.lanterne }); Object.assign(nue, { x: L.x, y: L.y + 1, z: L.z + 4, frame: NUE[Math.floor(t * 9) % 3]!, alpha: Math.min(1, f * 1.5) * a.lanterne });

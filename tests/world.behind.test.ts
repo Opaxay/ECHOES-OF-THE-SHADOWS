@@ -29,7 +29,7 @@ describe('derrière lui', () => {
     const scene = { id: 'e', at: { x: 240, y: 150 }, r: 200, *play() { yield 6; } } as never;
     const { w, r, kid } = deep({ echoes: [scene] }); r.ring(); r.until(() => w.inEcho, 2); w.behind('essai', { knocks: 3 }); r.wait(4); expect(w.inEcho).toBe(true); expect(kid()).toBeNull(); expect(w.flags.dos_essai).toBeUndefined();
     r.until(() => !w.inEcho, 9); w.player.frozen = true; r.wait(2); expect(kid()).toBeNull(); w.player.frozen = false;
-    const v = watcher({ pos: { x: 440, y: 60 }, path: [], state: 'script' }); w.watchers.push(v); v.state = 'cherche'; r.step(3); expect(kid()).toBeNull(); w.watchers.pop(); r.wait(.5); expect(kid()).not.toBeNull();
+    const v = watcher({ pos: { x: 440, y: 60 }, path: [], state: 'script' }); w.watchers.push(v); for (let i = 0; i < 40; i++) { v.state = 'ecoute'; r.step(1); expect(kid()).toBeNull(); } w.watchers.pop(); r.wait(.5); expect(kid()).not.toBeNull();
   });
   it('un souvenir ou une extinction l\'emporte sans un geste', () => { const { w, r, kid } = deep(); w.behind('essai', { knocks: 3 }); r.wait(1.5); expect(kid()).not.toBeNull(); w.snuff(); r.wait(2.2); expect(kid()).toBeNull(); r.wait(6); expect(kid()).toBeNull(); expect(w.flags.dos_essai).toBeUndefined(); /* la salle a recommencé, ceci avec */ });
   it('la place demandée par le niveau, et aucun son de niveau déclenché par ses coups', () => {

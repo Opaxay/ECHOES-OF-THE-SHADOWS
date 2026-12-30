@@ -20,7 +20,7 @@ const lisse = (k: number) => k * k * (3 - 2 * k), N = G.nord, A = G.axe;
 export interface Regie { gens(): Salle; /** ce qui vit aujourd'hui sur la toile s'efface pendant qu'on se souvient, 0..1 */ present(k: number): void; /** le souvenir est vu, ou quitté */ fini(id: 'dernier_soir', entier: boolean): void }
 
 /** Au-dessus de la porte peinte. */
-export const GRAVURE = { x: 423, y: N, z: 88 };
+export const GRAVURE = { x: 423, y: N, z: 88, m: 'couture' } as const;
 
 /** Ce que notre lanterne éclaire pendant le souvenir, px : elle n'est pas de ce soir-là. */
 const NOUS = 62;

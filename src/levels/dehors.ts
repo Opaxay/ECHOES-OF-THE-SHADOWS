@@ -119,13 +119,13 @@ export default function dehors(): Level {
   }
 
   // ───── le soleil ─────
-  /** Une fois. Tout s'arrête : le vent, la ville, la musique. Puis tout reprend, et personne n'en parlera. */
+  /** Une fois. Tout s'arrête : le vent, la ville, la musique, et lui. Puis tout reprend, et personne n'en parlera. Il n'a pas encore atteint la brèche : c'est d'ici que la scène l'y mène, sans jamais le faire revenir sur ses pas. */
   function* vaciller(): Script {
-    const p = w.player; jouer('silence', .9); w.audio.loop('vent', 'wind', null); w.audio.loop('ville', 'crowd', null); yield 1.7; w.audio.sfx('lantern_snuff', { gain: .5, rate: .5 }); w.camera.shake(1.4, .5); w.input.rumble(.25, .1, 420);
+    const p = w.player, b = S.belvedere!; p.frozen = true; p.facing = 'e'; jouer('silence', .9); w.audio.loop('vent', 'wind', null); w.audio.loop('ville', 'crowd', null); yield .9; p.facing = 'n'; yield .8; w.audio.sfx('lantern_snuff', { gain: .5, rate: .5 }); w.camera.shake(1.4, .5); w.input.rumble(.25, .1, 420);
     for (let i = 1; i < VACILLE.length; i++) { const [t0, k0] = VACILLE[i - 1]!, [t1, k1] = VACILLE[i]!; yield* pendant(t1 - t0, k => { soleil = k0 + (k1 - k0) * k; }); }
-    yield 2.2; souffler(vent); yield .5; envol(); jouer('ciel', 5); p.frozen = true; yield .4;
-    // il s'approche du vide, il respire, et il lève les yeux ; il ne les garde pas levés
-    const b = S.belvedere!; yield* marcher(borne(p.pos.x, b.x - 26, b.x + 20), p.pos.y, 24); yield* marcher(p.pos.x, Math.min(p.pos.y, Math.max(PLAN.nord + 10, p.pos.y - 14)), 15); p.facing = 'n'; yield .7;
+    yield .9; souffler(vent); yield .4; envol(); jouer('ciel', 5); yield .7;
+    // il va jusqu'à la brèche, il s'approche du vide, il respire, et il lève les yeux ; il ne les garde pas levés
+    yield* marcher(b.x, p.pos.y, 26); yield* marcher(p.pos.x, Math.min(p.pos.y, Math.max(PLAN.nord + 10, p.pos.y - 14)), 15); p.facing = 'n'; yield .7;
     // la tenue de la tête est dans le geste même : arrêter l'image en plus le changeait en statue
     p.anim = 'look_up'; p.animSpeed = .6; yield 1.5; jouer('silence', 2.4); p.animSpeed = -.6; yield 1.4; p.anim = null; p.animSpeed = 1; yield .5;
     w.endEpisode({ level: 'toits', checkpoint: 'start' }, { x: Math.round(SOLEIL_ECRAN.x - vue(p.pos.x) * DEHORS.art.layers!.find(l => l.sun)!.vitesse), y: SOLEIL_ECRAN.y });
@@ -160,7 +160,7 @@ export default function dehors(): Level {
       guet?.avance(x, dt);
       if (!vu && x > 250) { vu = true; w.sketch('cite_soleil'); }
       if (!corbeau && x > 726) poser();
-      if (!vacille && x > S.belvedere!.x - 8) { vacille = true; w.run(vaciller()); }
+      if (!vacille && x > S.halte!.x) { vacille = true; w.run(vaciller()); }
     },
     onPuppetEvent(_, id, ev) { const q = w.puppets.get(id); if (!q) return; if (ev === 'coup') w.audio.sfx('knock', { x: q.x, y: 246, gain: .55, rate: 1.2 }); else if (ev === 'toux') w.audio.sfx('child_cough', { x: q.x, y: 246, gain: .5 }); },
   };

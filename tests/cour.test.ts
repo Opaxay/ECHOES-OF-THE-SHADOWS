@@ -74,9 +74,16 @@ describe('la cour', { timeout: 120_000 }, () => {
     expect(w.puppets.has('echo_enfant')).toBe(false); expect(w.puppets.get('vieille')!.alpha).toBe(1); expect(w.ambience.sunColor).toEqual(w.room.ambience.sunColor); expect(w.flags.cour_E2).toBeUndefined(); expect(w.camera.focus).toBeNull();
   });
 
+  it('corde à l\'épaule, la lanterne levée deux fois se voit deux fois, jusqu\'en haut, et la réponse attend que le bras soit retombé', () => {
+    const c = start('barque'), { w, r } = c; c.loin(); expect(r.use('corde')).toBe(true); r.walkTo(572, 262); r.wait(.8); const p = w.player, gestes: string[] = [], hauts: number[] = []; let max = 0; expect(p.anim).toBe('hale_tient');
+    const suit = (s: number) => { for (let i = 0; i < s * 60; i++) { r.step(1); if (p.anim !== gestes.at(-1)) gestes.push(p.anim ?? '-'); if (p.anim === 'hale_baisse' && max) { hauts.push(max); max = 0; } else if (p.anim === 'hale_monte') { max = Math.max(max, w.raise); expect(p.frozen).toBe(false); } } };
+    for (let i = 0; i < 2; i++) { r.tap('raise'); suit(.8); } expect(gestes.filter(g => g === 'hale_monte').length).toBe(2); expect(gestes.filter(g => g === 'hale_baisse').length).toBe(2); expect(hauts.length).toBe(2); for (const h of hauts) expect(h).toBeGreaterThan(.75); expect(p.frozen).toBe(true);
+    // elle répond de la même façon : deux fois, et la lampe redescend bien entre les deux
+    const z: number[] = []; for (let i = 0; i < 90; i++) { r.wait(.1); if (w.puppets.get('vieille')!.anim === 'leve_lampe_deux') z.push(c.obj('lampe_fenetre').pos.z); } const premier = z.findIndex(v => v > 63), creux = Math.min(...z.slice(premier, premier + 14)); expect(premier).toBeGreaterThan(0); expect(creux).toBeLessThan(57); expect(Math.max(...z.slice(premier + 14))).toBeGreaterThan(63);
+  });
   it('ne laisse rien prendre ni casser pendant un souvenir', () => {
     for (const [x, y, id] of [[424, 262, 'E1'], [226, 264, 'E2']] as const) {
-      const c = start('cour', [], { cour_vue: 1, cour_E1: 1 }), { w, r } = c; c.loin(); r.walkTo(x, y); r.wait(9); const avant = [w.extraSprites.length, w.objects.length, w.lights.length, c.obj('barque').pos.x]; r.ring(); expect(r.until(() => w.inEcho, 2)).toBe(true); r.wait(2);
+      const c = start('cour', [], { cour_vue: 1, cour_E1: 1, /* déjà vus : la première fois, il ne bouge pas du tout */ echo_cour_E1: 1, echo_cour_E2: 1 }), { w, r } = c; c.loin(); r.walkTo(x, y); r.wait(9); const avant = [w.extraSprites.length, w.objects.length, w.lights.length, c.obj('barque').pos.x]; r.ring(); expect(r.until(() => w.inEcho, 2)).toBe(true); r.wait(2);
       /* il ne quitte plus l'image d'un souvenir (souvenirs.cadre.test.ts) : au puits, la barque est hors de portée tant qu'il dure */ for (const [a, b] of id === 'E2' ? [[380, 262]] as const : [[641, 284], [652, 248], [490, 246], [462, 246]] as const) { r.walkTo(a, b, { seconds: 8 }); w.player.facing = 'n'; for (let i = 0; i < 4; i++) { r.tap('use'); r.wait(.4); } expect(w.hotspots.some(h => h.enabled), id).toBe(false); expect(w.inEcho).toBe(true); }
       expect(r.until(() => !w.inEcho, 70)).toBe(true); r.wait(8); expect(w.flags.cour_barricade).toBeUndefined(); expect([w.extraSprites.length, w.objects.length, w.lights.length, c.obj('barque').pos.x], id).toEqual(avant); expect(w.player.frozen).toBe(false); expect(w.hotspots.every(h => h.enabled || h.id === 'valet')).toBe(true); expect(c.obj('manteau_linge')).toBeDefined();
     }

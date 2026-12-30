@@ -27,7 +27,7 @@ const duree = (kind: 'acteur' | 'enfant', nom: string, max: number) => Math.min(
 
 export function echos(r: Regie): EchoScene[] {
   return [{
-    id: 'coulisses_attente', at: { x: G.signe.x + 6, y: 330 }, r: 128, sketches: ['coulisses_toile', 'coulisses_attente'], gravure: { x: G.signe.x, y: N, z: G.signe.z },
+    id: 'coulisses_attente', at: { x: G.signe.x + 6, y: 330 }, r: 128, sketches: ['coulisses_toile', 'coulisses_attente'], gravure: { x: G.signe.x, y: N, z: G.signe.z, m: 'planches' },
     *play(w) {
       const o = outils(w), noms = ['echo_papa', 'echo_petit', 'echo_lampe', 'echo_ami', 'echo_papa2', 'echo_sol']; w.camera.focus = { x: ICI, y: w.player.pos.y - 30 }; w.run(pendant(1, k => { if (w.inEcho) r.presents(1 - k); }));
       try { yield* soir(w, r, o); } finally { w.camera.focus = null; delete w.room.frames; w.setScreen('passage', null); w.setScreen('ici', null); if (o.tenu) w.player.frozen = false; for (const n of noms) w.removePuppet(n); w.extraSprites = w.extraSprites.filter(s => !o.dessins.includes(s)); w.lights = w.lights.filter(l => !o.lampes.includes(l)); r.pantin(true); r.rendre(); }

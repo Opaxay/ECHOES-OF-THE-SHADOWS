@@ -12,6 +12,8 @@ const TRAME = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const RABATTU = 7, DESCEND = 3;
 /** s : claquer, rebondir, rouvrir */
 const CLAQUE = .3, REBOND = .2, ROUVRE = 1.25;
+/** le temps d'un regard entre deux battants, s */
+const FENTE = 1.9;
 
 /** Un battant. `c` : sa largeur à l'image depuis ses gonds, négative du côté du mur, positive devant la fenêtre. */
 function battant(gauche: boolean, c: number, plein: number, h: number, rampe: readonly RGB[], x0: number, y0: number): Frame {
@@ -25,12 +27,12 @@ function battant(gauche: boolean, c: number, plein: number, h: number, rampe: re
   return { surface: s, ax: 0, ay: H - 1 };
 }
 
-interface Paire { x0: number; x1: number; z0: number; h: number; plein: number; rampe: number; vus: Map<number, Frame>; s: [DrawSprite, DrawSprite]; /** 0 rabattus, 1 clos */ k: number; vers: 0 | 1; dans: number; t: number; de: number }
+interface Paire { x0: number; x1: number; z0: number; h: number; plein: number; rampe: number; vus: Map<number, Frame>; s: [DrawSprite, DrawSprite]; /** 0 rabattus, 1 clos */ k: number; vers: 0 | 1; dans: number; t: number; de: number; /** clos, on l'entrouvre : depuis quand, s ; jusqu'où */ fente: number; large: number }
 export class Volets {
   private readonly paires = new Map<number, Paire>();
   constructor(w: World) {
     for (const i of VOLETS) {
-      const b = BAIES[i]!, p: Paire = { x0: b.x0 - 1, x1: b.x1, z0: b.z0 + 1 - DESCEND, h: b.z1 - b.z0 + 1, plein: (b.x1 - b.x0) / 2 + 1, rampe: i < 3 ? 0 : 1, vus: new Map(), s: [0, 1].map(() => ({ frame: null as unknown as Frame, x: 0, y: PLAN.nord + .6, z: b.z0 + 1 - DESCEND, mur: true })) as [DrawSprite, DrawSprite], k: 0, vers: 0, dans: 0, t: 9, de: 0 };
+      const b = BAIES[i]!, p: Paire = { x0: b.x0 - 1, x1: b.x1, z0: b.z0 + 1 - DESCEND, h: b.z1 - b.z0 + 1, plein: (b.x1 - b.x0) / 2 + 1, rampe: i < 3 ? 0 : 1, vus: new Map(), s: [0, 1].map(() => ({ frame: null as unknown as Frame, x: 0, y: PLAN.nord + .6, z: b.z0 + 1 - DESCEND, mur: true })) as [DrawSprite, DrawSprite], k: 0, vers: 0, dans: 0, t: 9, de: 0, fente: 9, large: 0 };
       this.paires.set(i, p); this.poser(p); w.extraSprites.push(...p.s);
     }
   }
@@ -41,13 +43,18 @@ export class Volets {
       const gauche = d === 0, x = gauche ? (c > 0 ? p.x0 : p.x0 - 1 + c) : (c > 0 ? p.x1 + 1 - c : p.x1 + 2), cle = c * 2 + d; let f = p.vus.get(cle); if (!f) p.vus.set(cle, f = battant(gauche, c, p.plein, p.h, RAMPES[p.rampe]!, x, y0)); s.frame = f; s.x = x;
     });
   }
+  /** Clos dès qu'on arrive, sans bruit. */
+  clore() { for (const p of this.paires.values()) { p.k = 1; p.vers = 1; p.t = 9; p.dans = 0; this.poser(p); } }
+  /** Quelqu'un derrière un volet clos l'écarte d'un doigt, regarde, et le laisse retomber. */
+  entrouvrir(i: number, large = .15) { const p = this.paires.get(i); if (p?.vers === 1 && p.t > 1 && p.fente > FENTE) { p.fente = 0; p.large = large; } }
   /** `dans(i)` : secondes avant que ceux de la fenêtre `i` bougent. Rend celles qui restent avant chaque choc. */
   fermer(dans: (i: number, rang: number) => number): number[] { return [...this.paires].map(([i, p], n) => { const s = dans(i, n); if (p.vers === 0) { p.vers = 1; p.dans = s; p.t = -1; } return s + CLAQUE; }); }
   /** `bruit` au moment où ils cèdent */
-  ouvrir(dans: (i: number) => number, bruit: (x: number) => void) { for (const [i, p] of this.paires) if (p.vers === 1) { p.vers = 0; p.dans = dans(i); p.t = -1; this.bruit = bruit; } }
+  ouvrir(dans: (i: number) => number, bruit: (x: number) => void, lesquels: (i: number) => boolean = () => true) { for (const [i, p] of this.paires) if (p.vers === 1 && lesquels(i)) { p.vers = 0; p.dans = dans(i); p.t = -1; this.bruit = bruit; } }
   private bruit: (x: number) => void = () => {};
   update(dt: number) {
     for (const p of this.paires.values()) {
+      if (p.vers === 1 && p.t > 2 && p.fente <= FENTE) { p.fente += dt; const u = Math.min(1, p.fente / .35), v = Math.max(0, Math.min(1, (p.fente - 1.45) / .3)); p.k = 1 - p.large * u * u * (3 - 2 * u) * (1 - v * v); if (p.fente > FENTE) p.k = 1; this.poser(p); continue; }
       if (p.dans > 0) { p.dans -= dt; continue; } if (p.t < 0) { p.t = 0; p.de = p.k; if (!p.vers) this.bruit((p.x0 + p.x1) / 2); } if (p.t > 2) continue; p.t += dt; const t = p.t;
       if (p.vers) { const u = Math.min(1, t / CLAQUE), r = Math.max(0, Math.min(1, (t - CLAQUE) / REBOND)); p.k = p.de + (1 - p.de) * u * u - .15 * Math.sin(Math.PI * r); }
       // d'abord une fente, le temps de regarder ; puis en grand, jusqu'au mur

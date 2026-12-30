@@ -37,8 +37,6 @@ Tout est mesuré dans les vraies salles (`src/levels/*.room.ts`) par `npx tsx to
 | Énigme | Lampe | Objets | Marge | À la main | Bric-à-brac |
 |---|---|---|---|---|---|
 | **Pont** (56 px) | posée (456, 298) | `chaise` (486, 298) cran 12 : dossier vers la flamme | x -6/+17, y ±4, ±5 crans, lampe x -18/+10 | 100 % | 0,2 % sans la bonne chaise |
-| **Coupe pour les gisants**, `drap_canal` | brasero B2 (380, 324) | `seau` debout sur la pierre à battre (390, 272) | x -17/+20, y -14/+4 | 100 % | 0 % |
-| idem, sans B2 | posée (392, 304) | `seau` (392, 266) | x -6/+10, y -8/+5 | 97 % | 0 % |
 | **Coupe à la chaîne** | brasero B3 (826, 276) | `seau` debout sur la pierre (826, 230) | x ±8, y ±8 | 100 % | 0 % |
 | idem, sans B3 | portée (854, 280) | `seau` (846, 230) | x ±6, y -8/+7, lampe x ±11 | 99 % | 0 % |
 | **Cloche à la chaîne** (sommet 58 px) | brasero B3 (826, 276) | `seau` ↓ sur la marque de la pierre (830, 230) | x -18/+15, y -8/+10 | 100 % | 0,2 % |
@@ -47,17 +45,18 @@ Tout est mesuré dans les vraies salles (`src/levels/*.room.ts`) par `npx tsx to
 
 - **La cloche marche au brasero comme à la lanterne.** Le niveau compare son sommet, `z + heightPx`, à 50 px, et non `heightPx` seul : l'ombre de la pierre mange le pied de la figure, qui saute de 10 à 20 px d'un cran à l'autre. Au brasero le sommet va de 53 à 71 px selon l'endroit de la pierre (y 224 à 240) ; à la lanterne, de 53 px (loin) à 123 px (tout près).
 - La coupe ne passe jamais pour une cloche : le seau debout plafonne à 0,67 sur ce modèle (0,45 au brasero), le seau couché à 0,78, pour un seuil de 0,86 (0,83 au plus crédule que ce lieu permette).
-- **Ce que répondent les gisants** (`src/levels/lavoir.presque.ts`) : toute ombre d'objet près de leur main (78 px) leur fait tourner la tête et presser le souffle ; à 7 px, posée une demi-seconde, la main la touche. Seule la coupe la retient ; les mains d'ombre du manteau ou du cerf-volant sont lâchées, une fois par place. La coupe leur fait envie sur les quatre draps, mais seul `drap_canal` compte.
-- Le seau à moins de 7 px d'une trace ronde (402, 267) ou (832, 231) s'y cale avec un cran.
+- **Ce que répondent les gisants** (`src/levels/lavoir.presque.ts`) : toute ombre d'objet près de leur main (78 px) leur fait tourner la tête et presser le souffle ; à 7 px, posée une demi-seconde, la main la touche et la lâche, une fois par place. Rien de ce qu'on montre aux draps n'ouvre quoi que ce soit : seule l'ombre couchée sur l'eau compte.
+- Le seau à moins de 7 px de la trace ronde de la pierre de l'est (832, 231) s'y cale avec un cran.
 - Une ombre trop courte sur le canal : poussé contre le bord, il pose la main et l'eau s'ouvre là où l'ombre manque.
-- **Entière et sans témoin** (`QUETE`, `cherche`, `sonder`) : les deux gisants se dressent d'eux-mêmes, la main vers l'eau, puis vers la place vide entre eux (celle de la coupe) ; l'ombre s'éclaire tant qu'ils la cherchent et meurt quand la main tombe. La première fois l'image prend le drap et l'eau ensemble ; ensuite ils recommencent, de plus en plus rarement. Chaque fois qu'il y pose la main, elle s'enfonce et l'image les montre encore.
-- **La coupe crue** : ils la regardent 1,7 s, puis se tournent vers l'eau 5,2 s (`BU`, `seTournent`). Pont là : ils ne le quittent plus. L'ordre est libre.
+- **Ceux du drap du canal** (`src/levels/lavoir.passeurs.ts`) : deux ombres assises dans le noir. Éclairées (B2 allumé, ou la lanterne à moins de 56 px du drap), elles se lèvent, vont au bord, y mettent un pied, tendent la main vers l'autre rive, renoncent, reviennent, et recommencent. Ombre entière pendant qu'elles sont debout : elles sortent du drap et passent, et c'est leur pas qui la rend solide ; elles nous attendent en face. L'ombre manque sous elles : elles s'enfoncent, on les retrouve assises, elles recommencent. L'ordre est libre.
+- **Entière et sans témoin debout** (`QUETE`, `cherche`, `sonder`) : dans le noir elles la sentent, la main va vers l'eau puis vers le brasero éteint, qui rougit un instant ; l'ombre s'éclaire et meurt avec la main. La première fois l'image prend le drap et l'eau ensemble ; ensuite elles recommencent, de plus en plus rarement. Chaque fois que le héros y pose la main, elle s'enfonce et l'image les montre encore.
+- **La soif, à la chaîne** (`soif`) : toutes les 5 s une goutte tombe de la voûte sur la pierre de l'est ; son ombre tombe sur le mur, au bout de leurs doigts, et la main la manque. Le seau debout sur la pierre la reçoit (le bruit change). Le `seau` est à côté, contre le bassin des morts (716, 318) : il ne sert plus avant la roue.
 - La chaise au bord (34 px, dans le couloir du pont) se frôle (`Level.frole`). Main pleine, montrer l'air au-dessus d'une pierre à battre ou son flanc, c'est poser dessus ; montrer un drap de face, c'est poser à son pied, de notre côté (`aimant`, `devant`).
 - **Souvenirs** : pendant l'un d'eux le géant s'arrête à 96 px et écoute ; 3 s sans prise possible après (partout dans le jeu, `depuisEcho`), et il ne sent plus notre flamme pendant 7 s. Déjà vu, un souvenir ne revient qu'à 44 px de sa gravure et pas avant 8 s (`EchoScene.revoir`, ici seulement).
 - Répit : tant qu'une ombre répond, le géant ne sent pas les flammes pendant sa ronde, 14 s au plus (`REPIT`), sauf à moins de 120 px de nous.
 - Pont : couloir `{ x: 498, y: 282, w: 56, h: 32 }`, direction `'x'`, vrai à partir de 0,98. Jour maximal enjambé : 28 px.
-- Mesuré avec les portées et les fenêtres du niveau (B2 170, B3 190 ; coupe de 28 à 66 px, bord droit entre 832 et 880 ; cloche dont le sommet est à 50 px et plus). Avec B3 en x 826, la coupe tient même si sa portée descend à 140.
-- **Après la roue, le bruit ramène le géant au pont** : rester à l'est, voilé, et n'aller reprendre la lanterne et le seau que lui revenu à sa ronde (x > 690 ou < 300). Pris, tout le Lavoir est à refaire.
+- Mesuré avec les portées et les fenêtres du niveau (B2 170, B3 225 ; coupe de 28 à 66 px, bord droit entre 832 et 880 ; cloche dont le sommet est à 50 px et plus). Avec B3 en x 826, la coupe tient même si sa portée descend à 140.
+- **Après la roue, le bruit ramène le géant au pont** : rester à l'est, voilé, et n'aller reprendre la lanterne que lui revenu à sa ronde (x > 690 ou < 300). Pris, tout le Lavoir est à refaire.
 
 ## Lieu 3, le Seuil
 | Énigme | Lampe | Objets | Marge | À la main | Bric-à-brac |
@@ -101,7 +100,8 @@ Tout est mesuré dans les vraies salles (`src/levels/*.room.ts`) par `npx tsx to
 | 3 (368) | -27 à 34,8 | 63 à 88 | rien : il manque 28 px en haut ; dès qu'on y croit elle se balance, puis bascule sur le côté (`CHUTE`) ; de nouveau 3,6 s plus tard |
 
 - **Le drap** se prend au passage (`use`), se tend sur une corde (`use`, ou posé à moins de 30 px d'elle), se reprend autant qu'on veut.
-- **Être cru** : drap tendu, trois fenêtres sur neuf au plus nous voient (`PRESQUE` ; derrière le drap, contre la coursive), et notre lanterne ne mange pas l'échelle : voilée, ou assez loin pour en effacer moins de 12 % (`RONGE`, même règle que l'image). La rue y croit alors en 1,2 à 2,5 s, et l'échelle noircit à mesure. Vu plus de ,45 s, tout est à refaire.
+- **Un regard, un morceau** (`REGARD`, `porter`) : chacun de ceux d'en face dont le regard se pose sur l'ombre en tient un sixième, du pied vers le haut ; on voit le trait de lumière partir de ses yeux. Il en faut six. Le drap du passage tombé, les quatre fenêtres à battants se ferment (`clos`) : il n'en reste que quatre, l'échelle s'arrête aux deux tiers. **Lever sa lanterne deux fois, à découvert** (vu des fenêtres), en rouvre une, la plus proche ; deux fois ainsi suffisent. Une seule levée ne fait qu'entrouvrir. Sans signe de nous pendant 9 s, une voisine lève sa lampe vers un volet clos, qui bouge.
+- **Être cru** : drap tendu, trois fenêtres sur neuf au plus nous voient (`PRESQUE` ; derrière le drap, contre la coursive), et notre lanterne ne mange pas l'échelle : voilée, ou assez loin pour en effacer moins de 12 % (`RONGE`, même règle que l'image). Les regards se posent alors l'un après l'autre, en 2 à 5 s. Vu plus de ,45 s, tous retombent ; les fenêtres rouvertes le restent.
 - **La main sur l'ombre** : au pied de l'échelle, « agir » ou pousser vers elle la fait frémir (jamais décrocher le drap) ; rongée, son bord pâlit du côté de la lanterne. Devenue bois, « agir » l'empoigne. Du palier, tirer sur le drap le secoue sans le décrocher.
 - **Les bûches** (676, 385), au bout de la coursive : du bois scié et sa scie, du décor. Elles répondent à la main, ne se prennent pas, et ne laissent plus le clic partir vers le drap.
 - **Sortir sans la lanterne** : il se retourne vers elle, revient sur ses pas, et le noir tombe (`src/levels/oubli.ts`, aussi à la sortie de la cour).
@@ -128,7 +128,7 @@ Tout est mesuré dans les vraies salles (`src/levels/*.room.ts`) par `npx tsx to
 - **Raccourci** : « deux, deux » à n'importe quelle porte (moins de .62 s entre deux coups, une pause franche entre les paires).
 - **Deux sorties** : passer (`rue = -1`, grâce -.1) ou montrer l'enfant à la dernière porte et tenir 1,2 s (`rue = 1`, grâce +.3). Le manteau et le pot sont apportés en (1093, 251) et (1104, 255) quand la porte n'est plus là.
 - Pire coin accepté : objets à y 270 et flamme à y 296, note .82.
-- **Dernière place** : lever deux fois raccourcit l'attente ; rien n'y bloque.
+- **Dernière place** (`FIN`, `regarder`) : quatre secondes au plus, et la scène le mène au pied du mur ; la lumière baisse deux fois ; on reprend la main (la touche se montre), lever deux fois fait répondre la lumière et finit l'épisode. Sans réponse, elle le redit à 5,5 s et tout finit à 11 s.
 
 ### Épisode 3, lieu 1, le Dortoir (`src/levels/dortoir.ts`, la chambre : `dortoir.chevet.ts`)
 Cotes : `dortoir.room.ts` ; réglages : `HEURE`, `PAS` et `K` (dortoir.dormeurs.ts), `CAPE` (cape.ts), `CHEVET` (src/art/chevet.ts, gestes au bord du lit).
