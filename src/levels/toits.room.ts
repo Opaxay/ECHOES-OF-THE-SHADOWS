@@ -29,7 +29,7 @@ export const PLAN = {
   trouee: { x0: 600, x1: 692 },
   echelle: { x: 676, y: 142, z: 29, h: 62, demi: 11 },
   /** la cage d'escalier de la dernière maison, sa porte à hauteur de la coursive */
-  tour: { x0: 692, x1: 762, y: 150, porte: { x0: 704, x1: 726, z1: 126 }, baie: { x0: 738, x1: 754, z0: 101, z1: 124 } },
+  tour: { x0: 692, x1: 762, y: 150, porte: { x0: 704, x1: 726, z1: 126 }, baie: { x0: 738, x1: 754, z0: 101, z1: 124 }, /** sa porte, ouverte vers nous : le bord libre, et le chant du dessus */ battant: { x0: 686, z: 121 } },
   /** la coursive : elle longe le toit du nord au sud, exactement au bord de l'ombre de la tour */
   coursive: { y0: 150, y1: 388, large: 30, z: 88 },
   /** le toit voisin, à la même hauteur ; sa façade sud */
@@ -45,6 +45,8 @@ export const PLAN = {
 } as const;
 const P = PLAN;
 
+/** Où le corbeau se pose avec la lanterne : sur le chant du battant (src/levels/oubli.corbeau.ts). */
+export const PERCHE = { x: P.tour.battant.x0 + 2, y: P.tour.y + 9, z: P.tour.battant.z } as const;
 /** Bord ouest de la coursive : il suit le soleil. */
 export const bord = (y: number) => P.tour.x0 - SLIP * (y - P.tour.y);
 /** Une corde : son axe (celui de l'ombre et du bout d'échelle), le drap qu'on y tend, le pied de l'ombre. */

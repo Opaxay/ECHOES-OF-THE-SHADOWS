@@ -14,10 +14,9 @@ import { BARRICADE_A_TERRE, CHUTE, LACHE, ONDES, PIECE_SOIR, PIECE_VIDE, TAS, VO
 import { echos } from './cour.echos';
 import { PRISE } from '../art/models/lanterne.fenetre';
 import { monter, vivre } from './cour.lampe';
-import { BARRICADE, COUR, FENETRES, PLAN as P, SOLEIL } from './cour.room';
+import { BARRICADE, COUR, FENETRES, PERCHE, PLAN as P, SOLEIL } from './cour.room';
 import { Foule } from './foule';
 import { Coiffeur } from './chapeau.voisins';
-import { sortirAvecElle } from './oubli';
 import { Rapporteur } from './oubli.corbeau';
 import { joue, pendant, va } from './seuil.echos';
 
@@ -394,7 +393,7 @@ export default function cour(): Level {
     if (occupe || w.inEcho) return; rue.regarde(vb > 2 ? { x: bx, y: P.rail.y, z: 40 } : x > 30 ? { x: p.x, y: p.y, z: 20 } : null);
   }
   function sortir() {
-    occupe = true; w.run((function* (): Script { if (!w.lantern.carried) yield* bec!.attendre('s'); yield* sortirAvecElle(w, () => w.goto('arche', 'start'), f => { regard = f; }, S.sortie!.x); })());
+    occupe = true; w.run(bec!.sortir(() => w.goto('arche', 'start'), S.sortie!.x));
   }
   const souvenirs = echos({
     presente: a => { laVers = a; laT = 0; }, lampe: k => { jadis = k; }, nuit: k => { noir = k; }, volets: (f, pas) => { fermer(f || peur > 0, pas); }, cadre: c => { regard = c; },
@@ -405,7 +404,7 @@ export default function cour(): Level {
   return {
     id: 'cour', room: COUR, echoes: souvenirs,
     init(monde, point) {
-      w = monde; bec = new Rapporteur(w, () => ({ x: S.sortie!.x - 13, y: P.nord + 17, z: 0 }));
+      w = monde; bec = new Rapporteur(w, PERCHE);
       const f = w.flags, p = w.player, fini = point === 'quai' || point === 'sortie'; if (point === 'start') for (const k of ['cour', 'cour_vue', 'cour_barricade', 'cour_barque', 'cour_lampe']) delete f[k]; if (point === 'barque') f.cour_barricade = f.cour_barque = 1; if (fini) f.cour ??= 1; p.facing = fini ? 'n' : 'e';
       dresse = f.cour_barricade || fini ? 0 : 1; bx = f.cour_barque || fini ? B.place : B.depart; eclat = f.cour_lampe || fini ? 0 : 1;
       barque = w.addObject('barque', { x: bx, y: P.rail.y, z: B.z }, 8); tas = w.addObject('tas_barque', { x: bx, y: P.rail.y, z: B.z + B.pont }); tas.castsShadow = false;
@@ -439,8 +438,8 @@ export default function cour(): Level {
       if (v && p.pos.x > SEUIL.x) v.path[0]!.x = S.ronde0!.x;
       if (v) { v.heat = occupe || sourd > 0 || (!tendu && p.pos.x > 350) ? 0 : eclat > .5 && ecart(p.pos, L) < 100 ? 62 : FLAIR; v.hearing = occupe || sourd > 0 ? 0 : 100; }
       if (!tendu && !occupe && p.pos.y < P.nord + 13 && Math.abs(p.pos.x - S.sortie!.x) < 20) sortir();
-      if (bec?.libre && !tendu && !occupe && p.pos.y < 172 && p.pos.x > 560) bec.chercher(); // il le voit partir sans elle
-      bec?.update(dt); coiffeur?.update(dt, !occupe && !w.inEcho);
+      bec?.update(dt, !tendu && p.pos.y < 172 && p.pos.x > 560); // il le voit partir sans elle
+      coiffeur?.update(dt, !occupe && !w.inEcho);
     },
     onUse(_, id) {
       const p = w.player; if (occupe || w.inEcho || !tendu) return; // la main partie juste avant un souvenir arrive pendant : elle ne prend rien

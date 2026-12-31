@@ -20,7 +20,7 @@ export interface Allure {
   sol: (reste: number) => number; perchoir: (reste: number) => number;
   /** hauteur gagnée depuis la poussée */ monte: (t: number) => number; plonge: (t: number) => number;
 }
-export const ALLURES: Record<'leger' | 'charge', Allure> = {
+export const ALLURES: Record<'leger' | 'charge' | 'lanterne', Allure> = {
   leger: {
     vite: 185, frein: .9, lance: .3, sol: courbe([[0, 0], [.12, 2.5], [.3, 5.5], [.55, 7], [.9, 14], [1.5, 42], [2.3, 92], [3.4, 150]]), perchoir: courbe([[0, 0], [.1, 2], [.25, 3], [.5, -4], [.85, -7], [1.4, 12], [2.2, 58], [3.4, 128]]),
     monte: courbe([[0, 0], [.1, 6], [.25, 13], [.5, 23], [1, 54], [2, 132], [3, 212]]), plonge: courbe([[0, 0], [.1, 5], [.3, 9], [.6, 14], [1, 36], [2, 112], [3, 194]]),
@@ -29,6 +29,12 @@ export const ALLURES: Record<'leger' | 'charge', Allure> = {
   charge: {
     vite: 124, frein: 1, lance: 1, sol: courbe([[0, 0], [.15, 1], [.4, 5], [.7, 7], [1.1, 14], [1.8, 36], [2.8, 72], [4, 112]]), perchoir: courbe([[0, 0], [.12, 3], [.3, 4], [.6, -3], [1, -6], [1.7, 8], [2.6, 36], [4, 78]]),
     monte: courbe([[0, 0], [.12, 4], [.34, 10], [.52, 9], [.8, 17], [1.02, 17], [1.5, 32], [2.4, 66], [3.6, 116], [5, 176]]), plonge: courbe([[0, 0], [.2, 2.5], [.4, 3], [.75, -2], [1.1, -4], [1.6, 4], [2.5, 28], [3.6, 66], [5, 116]]),
+  },
+  // la lanterne ne pèse pas tant, mais elle balance : il va lentement, exprès. Chaque battement le porte, chaque plané le laisse descendre (RETOUR) ; au bout il passe sous le bord, et remonte s'y poser
+  lanterne: {
+    vite: 128, frein: 1.35, lance: .5, sol: courbe([[0, 0], [.15, 2], [.4, 5], [.7, 7], [1.1, 14], [1.8, 36], [2.8, 72], [4, 112]]),
+    perchoir: courbe([[0, 0], [.1, 2.5], [.25, 4], [.45, 1], [.7, -8], [1.05, -19], [1.35, -24], [1.7, -22], [2.07, -25], [2.5, -32], [2.87, -35], [3.2, -31], [3.6, -34], [3.95, -30], [4.35, -33], [5, -30]]),
+    monte: courbe([[0, 0], [.1, 5], [.25, 11], [.5, 18], [.9, 30], [1.5, 54], [2.4, 92], [3.6, 146]]), plonge: courbe([[0, 0], [.1, 4], [.3, 6], [.6, 5], [1, 10], [2, 44], [3, 84]]),
   },
 };
 /** Chemin fait `t` secondes après la poussée. */
@@ -47,6 +53,13 @@ export const INSTANTS = {
   /** le manteau debout, à cette distance devant lui, quand il va le tirer ; et de combien il saute en arrière quand il tombe */ devant: 17, recul: 10,
   /** couché, à cette distance de ses pattes ; et les bottines sous le bec, quand il le rend */ couche: 12, devantLache: 6,
 };
+/**
+ * LE RETOUR, la lanterne au bec, d'un seul film peint : un long plané, un battement ample, encore un plané, deux coups d'aile à contre-air, les pattes devant ; il touche, plie, se redresse, replie ses ailes. Images, à `fps` par seconde.
+ * Avant ce film il bat des ailes en boucle (`bat`) ; après, il attend (`garde`), puis se penche (`tend`, le bec arrive en `au`) et la tient au bout du bec (`offre`).
+ * D'un point à l'autre de l'image le trajet est plus court : le film se prend en route, à l'une des `entrees`, ailes basses, juste comme l'essor finit.
+ * Par terre, l'anneau est plus haut que lui : il se hausse pour le prendre (`prend`, le bec se ferme en `prise`), et s'arrache avec (`emporte`, la poussée en `pousse`).
+ */
+export const RETOUR = { fps: 15, bat: 11, touche: 43, n: 55, entrees: [0, 13, 24], garde: 40, tend: 13, au: 9, offre: 24, prend: 13, prise: 7, emporte: 18, pousse: 5 };
 /** Le chemin de ce petit saut en arrière, `t` secondes après le début du geste : le corps le fait dans l'image, dont l'ancre ne bouge pas. */
 export const bond = courbe([[0, 0], [15.5 / 15, 0], [17 / 15, 1], [19 / 15, 6], [21 / 15, INSTANTS.recul], [3, INSTANTS.recul]]);
 /** Hauteur de ses pattes quand le manteau qu'il porte touche le sol. */

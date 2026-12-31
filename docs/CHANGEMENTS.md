@@ -29,6 +29,27 @@ Le créateur a rejoué les chapitres I, II et le début du III. Pour chaque rema
 - Correction : chaque scène est peinte d'un trait, du premier pas au dernier ; sa marche reprend du bon pied. Il ne coupe plus jamais un mur, même quand il se faufile contre un lit.
 - Vérifié : aucun saut d'une image à l'autre, de tous les départs ; mêmes instants qu'avant pour ce qui compte.
 
+### II : Parti sans sa lanterne, le corbeau la lui rapporte
+- Cause : pour que l'échelle soit vraie, il faut poser la lanterne ; en sortant sans elle, le jeu faisait faire demi-tour dans le noir pour aller la chercher.
+- Correction : devant la porte il voit sa main vide. Le corbeau arrive de la gauche, la vraie lanterne au bec, se pose sur la porte et la lui tend ; sa main s'ouvre vers elle, et l'image s'éteint là. Même chose au bout de la cour.
+- Vérifié : d'où qu'on l'ait laissée, elle revient ; aucune attente sans fin ; il vient de la gauche, posé, la main tendue, puis le noir.
+
+### II : La lampe de la fenêtre est une lanterne
+- Cause : une bougie qui ne ressemblait à rien de connu.
+- Correction : une petite lanterne à anneau, sa bougie derrière les vitres ; la vieille la prend par l'anneau, la lève et la repose.
+
+### II : Le chapeau de la cour a une ombre qui sert
+- Correction : l'ombre du chapeau passe sur les fenêtres et coiffe les voisins, chacun à son tour ; ils s'en aperçoivent.
+
+### III : Un seul sol au dortoir
+- Cause : trois sols différents dans la même salle.
+- Correction : un plancher gris d'un bout à l'autre, de la pierre seulement au seuil, au pied du mur du fond et sous le poêle. Les pas y sonnent le bois. Les salles suivantes restent en pierre.
+
+### III : Recouché, on attend qu'il soit parti
+- Cause : on se levait alors qu'il était encore à deux pas ; il passait à travers nous et nous poussait. Dans un recoin, il n'avait pas la place de tendre la main : l'image devenait noire sans qu'on ait rien vu.
+- Correction : on reste au lit tant qu'il n'est pas à trois ou quatre mètres. Coincés, on recule d'un pas et il nous touche toujours avant le noir.
+- Vérifié : vingt-quatre reprises, de tout le seuil et de douze recoins : sa main à chaque fois, personne ne change de place d'un coup, jamais l'un dans l'autre.
+
 ## Après la 1.2.2 (nuit du 29 au 30/12/2026)
 
 Le créateur a rejoué les chapitres I à IV. Ses remarques, dans l'ordre du jeu.

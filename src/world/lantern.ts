@@ -41,7 +41,7 @@ export abstract class Flamme {
   protected get fed() { return true; }
   /** place qu'il lui faut autour d'elle, px */
   protected readonly room: number = 3;
-  get near() { const l = this.state, p = this.w.player; return !l.carried && dist(l.pos, p.pos) < LANTERN.takeReach && Math.abs(l.pos.z - p.z) < PORTEE; }
+  get near() { const l = this.state, p = this.w.player; return !l.carried && !l.auBec && dist(l.pos, p.pos) < LANTERN.takeReach && Math.abs(l.pos.z - p.z) < PORTEE; }
 
   /** Où elle se pose : exactement sous la main. L'ombre au mur ne saute pas, elle se couche. */
   protected spot(): Vec3 {
@@ -99,14 +99,15 @@ export abstract class Flamme {
 export class LanternCtl extends Flamme {
   readonly id = 'lanterne';
   get state() { return this.w.lantern; }
-  protected foot(): Vec3 { const l = this.w.lantern.pos; return { x: l.x, y: l.y + FLAME.south, z: l.z + this.heights[0] }; }
+  protected foot(): Vec3 { const l = this.w.lantern.pos; if (this.w.lantern.auBec) return { x: l.x, y: l.y + 2, z: l.z + 5 }; // pendue, sa flamme est dans la cage qu'on voit
+    return { x: l.x, y: l.y + FLAME.south, z: l.z + this.heights[0] }; }
   protected override get heights() { return this.w.carriedSun?.heights ?? super.heights; }
   /** le soleil est lourd au bout du bras : on voit les ombres partir */
   protected override get arm() { return this.w.carriedSun ? 5.5 : 9; }
   protected override get fed() { return !this.w.bare; }
   protected glow() { return this.w.carriedSun ? { flicker: .12, relief: true, ...this.w.carriedSun } : { radius: this.w.room.reach ?? LANTERN.radius, color: LANTERN.color, intensity: 1 }; }
   override put(at?: Vec3) { super.put(at); this.w.player.hasLantern = false; }
-  override take() { this.w.player.hasLantern = true; super.take(); }
+  override take() { this.w.lantern.auBec = false; this.w.player.hasLantern = true; super.take(); }
 
   update(dt: number) {
     const w = this.w; if (w.hero.canAct && w.input.pressed('lantern') && !w.inSnuff && !w.player.helmet && w.level.touchePrise?.() !== 'tout') w.lampes.key(); // la cloche sur la tête, la touche l'ôte d'abord

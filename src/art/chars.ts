@@ -62,11 +62,14 @@
  *     chevet (8,8 s : au chevet d'un lit ; part d'idle et y revient) quitte (2,2 s : on l'a dérangé ; part de chevet à 5,25 s) | apres (7 s) court (2,5 s) : après son coup, il se tient sur sa dernière image.
  *     vers (sans ses jambes) -> arrache (0,35 s, comme elan) : ses mains vont à la lampe, entre la course et slam. agenouille (2,7 s, idle -> sleep). e w.
  * HÉROS, planche 4 : revient_s(_l) (2,25 s) : couché, il reprend sa lanterne (`_l`) et sa clochette par terre et se relève ; revient_seul_s(_l) : la clochette est restée à sa ceinture.
+ *   main_vide_s (1,4 s, finit sur idle) : la main qui tient d'habitude la lanterne monte, vide ; il la regarde, la referme, la rouvre. tend_main_w (1,7 s, 'main' à 0,79 s, se tient sur sa dernière image) : la main ouverte va chercher ce qu'on lui tend, plus haut que ses yeux.
  * CORBEAU (e w). `hand` = la pointe du bec, image par image ; les lois du vol et les instants des gestes sont dans src/art/envol.ts, l'enchaînement dans src/world/crow.ts.
  *   idle look (tourne la tête vers nous) stare (nous regarde, en boucle) croak ('croak' : le bec s'ouvre) turn (demi-tour, finit de l'autre côté) pince ('prise') drop ('lache')
  *   takeoff ('pousse') -> fly (boucle) -> plane -> land ('wings' 'land') : chacun commence où finit l'autre, et commence ou finit sur `idle`.
  *   Avec le manteau, peint avec lui : prend_manteau ('mord' 'cede' 'tombe' 'prise') emporte_manteau (du sol) takeoff_manteau (d'un perchoir) fly_manteau land_manteau idle_manteau
  *     depose_manteau ('lache', encore en l'air) -> l'oiseau reprend `fly`, le manteau seul finit sur `tombe_manteau`, ancré où il s'arrête.
+ *   Avec la lanterne du héros, que le jeu pend à `hand` (src/levels/oubli.corbeau.ts ; images et instants : envol.ts, RETOUR) : prend_lanterne -> emporte_lanterne -> fly_lanterne (boucle)
+ *     vient_lanterne (planés, battements, freinage, il touche, plie, replie ses ailes) -> garde_lanterne (posé, il attend, en boucle) -> tend_lanterne -> offre_lanterne (penché, il la tient à portée de main).
  *
  * MARCHE SANS GLISSER : le jeu pose les pieds sur le sol (src/world/feet.ts) et les y laisse. L'origine d'une image de jambe est l'endroit où elle porte.
  * Le reste du corps avance selon la distance, pas le temps : une foulée (`stride`) par cycle.

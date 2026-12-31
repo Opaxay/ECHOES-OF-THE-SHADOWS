@@ -202,6 +202,8 @@ function fond(d: Deco, R: Rng) {
     d.put(x, N - z, M.pierre, .06 + prof * .2 + (fbm(x * .2, z * .3, 8) - .5) * .14 - (z % 8 === 0 ? .05 : 0) + (x < cx && Math.abs(x - cx - 1) < 11 && z > 18 && z < 38 ? .12 : 0), 0, 0, z);
   }
   d.face(N + 1, v.x0 - 6, v.x1 + 6, 0, v.z + 8, sc(M.pierre), (x, z) => { const q = Math.max(v.x0, Math.min(v.x1 - 1, x)); if ((x >= v.x0 && x < v.x1 && z <= haut(x)) || z > haut(q) + 7) return null; const a = Math.atan2(z - v.z + rv, x - cx); return .6 + (fbm(x * .2, z * .2, 12) - .5) * .3 - ((z > v.z - rv * .8 ? Math.abs(Math.sin(a * 9)) < .16 : z % 10 === 0) ? .3 : 0) + (z === Math.floor(haut(q)) + 7 ? .14 : 0); });
+  // les impostes : là où l'arc s'appuie, une pierre déborde du pied-droit de chaque côté
+  for (const x0 of [v.x0 - 9, v.x1 - 2]) for (let x = x0; x < x0 + 11; x++) { const bout = x === x0 || x === x0 + 10; for (let y = N + 1; y < N + 4; y++) d.put(x, y - v.imposte, M.pierre, .96 - (y === N + 1 ? .14 : 0) - (bout ? .08 : 0), 0, .9, v.imposte); for (let k = 1; k <= 4; k++) d.put(x, N + 4 - v.imposte + k - 1, M.pierre, k === 4 ? .3 : (k === 1 ? .8 : .62) + (noise(x * .4, k, 21) - .5) * .16 - (bout ? .14 : 0), 0, 0, v.imposte - k); for (let k = 0; k < 2; k++) if (x >= x0 + 1 && x < x0 + 10) d.shade(x, N + 4 - v.imposte + 4 + k, k ? .82 : .62); }
   for (const f of FENETRES) if (f.mur === 'nord_ouest' || f.mur === 'nord_est') or(d, N, f.x0, f.x1, f.z0, f.z1, f.x0, { arc: f.mur === 'nord_est', volets: false });
   volets(d, N, 619, 631, 16, 40, 9, M.bois);
   // balcon de fer qui déborde sur le vide, gouttière, descente

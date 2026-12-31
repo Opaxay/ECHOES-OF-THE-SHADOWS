@@ -275,7 +275,8 @@ function tour(d: Deco) {
   // il est au fond du passage, pas dans le plan du mur : celui qui sort y entre pour de bon, et le linteau passe devant lui
   const creux = 16, vide = (x: number, z: number) => x >= p.x0 && x < p.x1 && z > z0 && z <= p.z1 - arc(x, 6); d.carve(p.x0, Math.floor(y - p.z1), p.x1, y - z0 + 1, (x, Y) => vide(x, Math.ceil(y + .4 - Y - .999)));
   d.face(y + .4 - creux, p.x0, p.x1, z0 - creux, p.z1 - creux, M.suie, (x, q) => { const z = q + creux; if (!vide(x, z)) return null; const u = Math.abs(x - c) / 7.5, v = (z - z0) / 30; if (u < 1 && v < 1 && (v < .75 || Math.hypot(u, (v - .75) * 4) < 1)) return { m: M.or, t: .56 + v * .4 - u * .3 }; return { t: .34 - Math.abs(x - c) * .02 + (Math.abs(x - c) < 9 ? .12 : 0) }; });
-  for (let z = z0; z < p.z1 - 5; z++) for (let i = 0; i < 6; i++) d.put(p.x0 - 1 - i + 1, y + 3 + i - z + 0, M.bois, .5 - i * .04 + grain(z, i, 5) - ((z - z0) % 14 < 2 ? .2 : 0), -.5, 0, z); // le battant, rabattu
+  // le battant, à demi rabattu : trois planches, deux pentures, et le chant du dessus que le soleil frise. Il est assez large pour qu'on s'y perche
+  const b = t.battant, large = p.x0 - b.x0; for (let i = 0; i <= large; i++) { const x = p.x0 - i, Y = y + 3 + Math.round(i * .4); for (let z = z0; z < b.z; z++) { const fer = z === b.z - 7 || z === z0 + 7; d.put(x, Y - z, fer && i < large - 1 ? M.fer : M.bois, fer && i < large - 1 ? .34 : .17 + grain(z, i >> 2, 5) - (i % 4 === 3 ? .1 : 0) + (i === large ? .45 : 0) - (z === b.z - 1 ? .16 : 0), .3, 0, z); } d.put(x, Y - b.z, M.bois, .86 - (i % 4 === 3 ? .1 : 0), 0, .9, b.z); }
   baie(d, y, t.baie.x0, t.baie.x1, t.baie.z0, t.baie.z1, 97, M.bois, 1);
 }
 function coursive(d: Deco, R: Rng) {

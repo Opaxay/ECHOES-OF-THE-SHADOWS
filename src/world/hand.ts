@@ -284,7 +284,7 @@ export class Hand {
       const z = fireZ(b), corps = view && w.objects.find(o => !w.pickable(o) && o.model === (b.model ?? 'brasero') && Math.hypot(o.pos.x - b.pos.x, o.pos.y - b.pos.y) < 1.5), vu = corps && this.over(corps, view!) ? -100 - b.pos.y : null;
       if (w.canKindle || vu !== null) out.push({ t: { kind: 'brazier', id: b.id }, at: b.pos, lack: dist(p.pos, b.pos) - 38, gap: vu ?? gap(b.pos.x - 9, b.pos.x + 9, b.pos.y - z - 6, b.pos.y + 5), face: w.canKindle ? 38 + front(b.pos) : Infinity });
     }
-    const l = w.lantern; if (!l.carried && !w.bare && Math.abs(l.pos.z - p.z) < 40) { const g = gap(l.pos.x - 4, l.pos.x + 4, l.pos.y - l.pos.z - 14, l.pos.y - l.pos.z + 2); const dessus = view && Math.abs(view.x - l.pos.x) <= 5 && view.y <= l.pos.y - l.pos.z + 2 && view.y >= l.pos.y - l.pos.z - 14; /* montrée elle-même, la plus en avant l'emporte, comme partout */ if (g < 8) out.push({ t: { kind: 'lantern', id: 'lanterne' }, at: l.pos, lack: dist(l.pos, p.pos) - LANTERN.takeReach + 1e-6, gap: dessus ? -100 - l.pos.y - l.pos.z * .1 : g, face: Infinity }); }
+    const l = w.lantern; if (!l.carried && !l.auBec && !w.bare && Math.abs(l.pos.z - p.z) < 40) { const g = gap(l.pos.x - 4, l.pos.x + 4, l.pos.y - l.pos.z - 14, l.pos.y - l.pos.z + 2); const dessus = view && Math.abs(view.x - l.pos.x) <= 5 && view.y <= l.pos.y - l.pos.z + 2 && view.y >= l.pos.y - l.pos.z - 14; /* montrée elle-même, la plus en avant l'emporte, comme partout */ if (g < 8) out.push({ t: { kind: 'lantern', id: 'lanterne' }, at: l.pos, lack: dist(l.pos, p.pos) - LANTERN.takeReach + 1e-6, gap: dessus ? -100 - l.pos.y - l.pos.z * .1 : g, face: Infinity }); }
     return out;
   }
   /**

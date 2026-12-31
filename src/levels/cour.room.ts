@@ -37,13 +37,15 @@ export const PLAN = {
   /** la corde à linge à poulie, de la maison au poteau du quai */
   corde: { ax: 474, ay: 236, bx: 342, by: 188, z: 71 },
   /** passage voûté de la maison du fond, à l'est : on sort par là */
-  voute: { x0: 641, x1: 681, z: 45 },
+  voute: { x0: 641, x1: 681, z: 45, /** dessus des deux pierres d'où part l'arc */ imposte: 34 },
   /** portemanteau nu devant le grand mur, le chapeau dessus. `z` : son sommet, la hauteur du col du manteau */
   valet: { x: 748, y: 254, z: 40 },
   /** pierre basse au pied du mur de l'aile est */
   pierre: { x0: 772, x1: 806, y0: 266, y1: 284, z: 16 },
 } as const;
 const P = PLAN;
+/** Où le corbeau se pose avec la lanterne : sur la pierre d'où part l'arc de la sortie (src/levels/oubli.corbeau.ts). */
+export const PERCHE = { x: P.voute.x0 - 5, y: P.nord + 3, z: P.voute.imposte } as const;
 /** La barricade, pièce par pièce (x, largeur, hauteur) : deux portes, une chaise, une perche. Au soleil, ce sont ces découpes qu'on voit sur le drap. */
 export const BARRICADE: readonly { x0: number; x1: number; z0: number; z1: number }[] = PIECES.map(b => ({ ...b, x0: b.x0 + P.panneaux.x0, x1: b.x1 + P.panneaux.x0 }));
 export type Fenetre = { id: string; mur: 'aile_ouest' | 'nord_ouest' | 'nord_est' | 'aile_est'; x0: number; x1: number; z0: number; z1: number };

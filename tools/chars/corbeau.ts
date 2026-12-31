@@ -4,7 +4,7 @@
  * Chaque clip commence là où finit celui qui le précède : takeoff -> fly -> plane -> land -> idle.
  */
 import { hex, ramp } from '../paint/kit';
-import { ALLURES, encore, INSTANTS as T, parti, SUSPENDU } from '../../src/art/envol';
+import { ALLURES, encore, INSTANTS as T, parti, RETOUR as R, SUSPENDU } from '../../src/art/envol';
 import { Manteau, meler, miroir, peindre, type Pli, type Tenue } from './corbeau_manteau';
 import { Bone, ROOT, V, add, at, child, clamp, deg, dir, dot, keys, lerp, norm, smooth, TAU, type Ease } from './math';
 import { CMat, Mesh } from './mesh';
@@ -20,12 +20,12 @@ const M: Record<string, CMat> = {
   queue: { ramp: PLUME, base: .34 }, bec: { ramp: BEC, base: .62, pri: 1.9 }, patte: { ramp: BEC, base: .62, pri: 1.6, noLine: true },
 };
 /** ox : tout l'oiseau, vers l'avant, le temps d'un petit saut ; y : le corps seul, les pattes restent où elles sont */
-interface BPose { ox: number; z: number; y: number; pitch: number; hy: number; hz: number; hyaw: number; hpitch: number; hroll: number; open: number; spread: number; flap: number; sweep: number; leg: number; legb: number; tail: number; fan: number; blink: number; ryaw: number; /** en vol : de combien il se tourne vers nous, pour qu'on voie ses ailes */ face: number }
-const PERCH: BPose = { ox: 0, z: 5.2, y: 0, pitch: -26, hy: 3.3, hz: 2.7, hyaw: 0, hpitch: 4, hroll: 0, open: 0, spread: 0, flap: 0, sweep: 0, leg: 1, legb: 0, tail: 16, fan: 0, blink: 0, ryaw: 0, face: 0 };
+interface BPose { ox: number; z: number; y: number; pitch: number; hy: number; hz: number; hyaw: number; hpitch: number; hroll: number; open: number; spread: number; flap: number; sweep: number; leg: number; legb: number; tail: number; fan: number; blink: number; ryaw: number; /** en vol : de combien il se tourne vers nous, pour qu'on voie ses ailes */ face: number; /** il penche sur l'aile, vers nous */ roll: number }
+const PERCH: BPose = { ox: 0, z: 5.2, y: 0, pitch: -26, hy: 3.3, hz: 2.7, hyaw: 0, hpitch: 4, hroll: 0, open: 0, spread: 0, flap: 0, sweep: 0, leg: 1, legb: 0, tail: 16, fan: 0, blink: 0, ryaw: 0, face: 0, roll: 0 };
 const FLY: BPose = { ...PERCH, pitch: 2, hy: 4.4, hz: 1, hpitch: 4, spread: 1, leg: 0, tail: 0, fan: .5 };
 
 function os(p: BPose, yaw: number) {
-  const cote = Math.sign(yaw), root = child(ROOT, [p.ox * cote, 0, 0], (yaw + p.ryaw - p.face * cote) * deg), b = child(root, [0, p.y, p.z], 0, p.pitch * deg), hB: Bone = { ...child(root, [0, 0, 0], p.hyaw * deg, p.hpitch * deg, p.hroll * deg), o: at(b, [0, p.hy, p.hz]) }, tip = at(hB, [0, 4.7, -.35]);
+  const cote = Math.sign(yaw), root = child(ROOT, [p.ox * cote, 0, 0], (yaw + p.ryaw - p.face * cote) * deg), b = child(root, [0, p.y, p.z], 0, p.pitch * deg, p.roll * cote * deg), hB: Bone = { ...child(root, [0, 0, 0], p.hyaw * deg, p.hpitch * deg, p.hroll * deg), o: at(b, [0, p.hy, p.hz]) }, tip = at(hB, [0, 4.7, -.35]);
   return { root, b, hB, tip, bec: add(tip, dir(hB, [0, -.6, -.3])) };
 }
 function bird(p: BPose, yaw: number, pli?: Pli): Shot {
@@ -88,6 +88,41 @@ const ACTS: Record<string, Act> = {
   drop: { n: 14, fps: 11, events: { [Math.round(T.lache * 11)]: 'lache' }, pose: seq(PERCH, [[3, { hpitch: 40, hy: 3.8, hz: 1.4, pitch: -16, z: 4.4 }], [5, { hpitch: 50, hz: .6 }], [6, { open: .8, hpitch: 44 }, 'out'], [8, { open: 0, hpitch: 30, hz: 1.4, hroll: 16 }], [11, { ...PERCH, hroll: 14 }], [13, PERCH]]) },
 };
 const YAW: Record<string, number> = { e: 68, w: -68 };
+
+// ───────────────────────── AVEC LA LANTERNE ─────────────────────────
+/** Elle pend au bec, le jeu la dessine (src/levels/oubli.corbeau.ts) ; ici, son poids : la tête tirée vers le bas, le nez relevé pour la porter devant lui, l'aile ample et lente. */
+const PORTE = (t: number, amp = 1): BPose => { const b = beat(t, amp); return { ...FLY, ...b, pitch: b.pitch! - 9, hpitch: 14, hz: .7, tail: -4, fan: .8, face: 10 }; };
+/** Perché avec elle. */
+const TIENT: Partial<BPose> = { hpitch: 10, hz: 2.4, pitch: -28, tail: 18 };
+const G = (p: Partial<BPose> = {}): Partial<BPose> => ({ flap: 13, sweep: 9, z: 5.2, pitch: -5, hpitch: 11, hz: .9, tail: -2, fan: .9, face: 18, ...p });
+/** Le retour, image par image. Les battements sont écrits comme la boucle les écrit ; entre eux, des planés où rien ne bouge que l'air. */
+const VIENT = (() => {
+  const Q = R.touche, b0 = 13, b1 = b0 + R.bat, plane = seq(PORTE(0), [[2, G()], [5, G({ flap: 10, sweep: 11, roll: 7 })], [9, G({ flap: 12, sweep: 8, pitch: -7, roll: 4 })], [11, G({ flap: 10, sweep: 0, roll: 0 })], [b0, PORTE(0, 1.16)]]);
+  const pose = seq(PORTE(0, 1.16), [[2, G()], [5, G({ flap: 11, sweep: 11, pitch: -9, leg: .12 })],
+    // il se cabre : les ailes prennent l'air de face, les pattes passent devant
+    [7, { flap: 30, sweep: -14, pitch: -20, leg: .35, legb: 1, fan: 1.3, face: 26, hpitch: 16 }], [9, { flap: 62, sweep: -20, pitch: -38, leg: .7, legb: 2, fan: 1.7, face: 34, hz: 1.5 }], [11.5, { flap: -26, sweep: 28, pitch: -48, leg: .9, legb: 2.8 }], [14, { flap: 60, sweep: -18, pitch: -50, leg: .95, legb: 3, hz: 1.9, face: 32 }], [16.5, { flap: -18, sweep: 24, pitch: -44, legb: 2.6, face: 24 }],
+    [Q - b1, { z: 4.7, flap: 34, sweep: 2, pitch: -32, leg: 1, legb: 0, hy: 3.5, hz: 2.2, face: 8, tail: 4 }, 'in'],
+    // les pattes ont le bois : le corps arrive après elles, plie, passe un peu devant, se rattrape
+    [Q - b1 + 1.6, { z: 3.3, y: .8, flap: 58, sweep: 10, pitch: -10, hpitch: 22, hz: 1.7, tail: -6, fan: 1.2, face: 4 }, 'out'], [Q - b1 + 4, { z: 4.8, y: -.6, flap: 34, sweep: 16, pitch: -36, hpitch: 8, hz: 2.6, tail: 14 }], [Q - b1 + 6, { z: 5, y: -.1, flap: 64, sweep: 30, spread: .66, pitch: -30, fan: .5, face: 0 }],
+    [Q - b1 + 7.4, { spread: .5, flap: 70, sweep: 40 }, 'lin'], [Q - b1 + 7.5, { ...PERCH, ...TIENT, z: 4.6 }, 'lin'], [Q - b1 + 10, { z: 5.4, tail: 22 }], [Q - b1 + 12, { z: 5.2, tail: 16 }], [R.n - 1 - b1, { ...PERCH, ...TIENT }]]);
+  return (i: number): BPose => (i < b0 ? plane(i) : i < b1 ? PORTE((i - b0) / R.bat, 1.16) : pose(i - b1));
+})();
+/** Il attend, elle au bec : il souffle, change d'appui, et regarde venir. */
+const GARDE = (i: number): BPose => ({ ...seq({ ...PERCH, ...TIENT }, [[9, {}, 'hold'], [10.5, { hyaw: -16, hpitch: 6 }, 'out'], [20, {}, 'hold'], [21.5, { hyaw: 0, hpitch: 12, hroll: 10 }, 'out'], [30, {}, 'hold'], [32, { hroll: 0, hpitch: 10 }], [39, {}]])(i), z: 5.1 + .25 * Math.sin(TAU * i / 20) });
+/** Penché par-dessus le bord, le cou tendu : elle pend devant lui, à portée d'une main. */
+const OFFRE: Partial<BPose> = { pitch: 4, y: 1.5, z: 4.5, hy: 4.3, hz: .4, hpitch: 26, tail: 8 };
+const TEND = seq({ ...PERCH, ...TIENT }, [[2, { pitch: -34, z: 4.9, hz: 2.8, hpitch: 4, y: -.4 }], [6, { pitch: -8, y: .9, z: 4.4, hy: 4, hz: 1.2, hpitch: 20, tail: 4 }], [R.au, { ...OFFRE, pitch: 7, hz: 0, hpitch: 30, z: 4.2 }, 'out'], [R.tend - 1, OFFRE]]);
+const TENDU = (i: number): BPose => { const s = Math.sin(TAU * i / R.offre); return { ...PERCH, ...OFFRE, z: OFFRE.z! + .2 * s, pitch: OFFRE.pitch! - 1.4 * s, hpitch: OFFRE.hpitch! + 2 * Math.sin(TAU * i / R.offre - .8), hroll: i >= 13 && i < 20 ? 9 : 0, blink: i === 6 ? 1 : 0 }; };
+/** Haussé sur ses pattes, le cou tendu vers l'anneau d'une lanterne posée. */
+const HAUSSE: Partial<BPose> = { pitch: -44, z: 5.9, hy: 4.3, hz: 3.4, hpitch: 2, tail: 26, y: .3 };
+const SAISIT = seq(PERCH, [[3, { hyaw: 20, hz: 3 }], [5, { ...HAUSSE, hyaw: 0, open: .8 }, 'out'], [R.prise, { ...HAUSSE, open: 0, y: .9 }, 'in'], [9, { ...HAUSSE, y: -.3, pitch: -50 }], [R.prend - 1, HAUSSE]]);
+/** Il ne se tasse presque pas : la tête reste où est l'anneau, et ce sont les ailes qui l'enlèvent. */
+const ENLEVE = seq({ ...PERCH, ...HAUSSE }, [[2, { spread: .7, flap: 52, sweep: 8, fan: .8, z: 5.2 }], [R.pousse, { z: 5.6, spread: 1, flap: 64, sweep: -6, pitch: -48, fan: 1.4, face: 14 }], [R.pousse + 3, { flap: -40, sweep: 28, leg: .9, legb: -1.6, pitch: -40, hz: 2.4, hpitch: 8 }], [R.pousse + 6, { flap: 62, sweep: -14, leg: .6, legb: -2.6, pitch: -30, hy: 4.4 }], [R.pousse + 9, { flap: -38, sweep: 27, leg: .3, pitch: -24 }], [R.emporte - 1, PORTE(.8)]]);
+Object.assign(ACTS, {
+  prend_lanterne: { n: R.prend, fps: R.fps, events: { [R.prise]: 'prise' }, pose: SAISIT }, emporte_lanterne: { n: R.emporte, fps: R.fps, events: { [R.pousse]: 'pousse' }, pose: ENLEVE },
+  fly_lanterne: { n: R.bat, fps: R.fps, loop: true, pose: i => PORTE(i / R.bat) }, vient_lanterne: { n: R.n, fps: R.fps, events: { [R.touche]: 'land' }, pose: VIENT },
+  garde_lanterne: { n: R.garde, fps: R.fps, loop: true, pose: GARDE }, tend_lanterne: { n: R.tend, fps: R.fps, events: { [R.au]: 'tend' }, pose: TEND }, offre_lanterne: { n: R.offre, fps: R.fps, loop: true, pose: TENDU },
+} satisfies Record<string, Act>);
 
 // ───────────────────────── AVEC LE MANTEAU ─────────────────────────
 /** Un pas de l'histoire : où est l'oiseau, comment il se tient, ce qui tient l'étoffe. `i` compte les images, à 15 par seconde. */

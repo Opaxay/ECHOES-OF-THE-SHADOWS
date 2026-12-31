@@ -31,6 +31,18 @@ export class Balance {
   k = 0; private v = 0; private x: number | null = null;
   step(x: number, dt: number): number { if (dt > 0) { const but = clamp(-(this.x === null ? 0 : (x - this.x) / dt) / 210, -1, 1); this.v += ((but - this.k) * 60 - this.v * 5) * dt; this.k = clamp(this.k + this.v * dt, -1, 1); } this.x = x; return this.k; }
 }
+/** Une chose lourde au bout d'une anse : elle garde son élan, passe devant quand il freine, et met longtemps à se calmer. `a` : son angle, rad, vers la droite. */
+export class Pendule {
+  a = 0; private w = 0; private v = 0; private x: number | null = null;
+  constructor(private readonly long: number, /** tours par seconde */ private readonly pas = 1.05, private readonly frein = 1.5) {}
+  step(x: number, dt: number): number {
+    if (dt <= 0) return this.a; const v0 = this.v, vise = this.x === null ? 0 : (x - this.x) / dt; if (this.x === null) this.v = NaN; this.x = x;
+    if (Number.isNaN(this.v)) { this.v = 0; return this.a; } this.v += (clamp(vise, -260, 260) - this.v) * Math.min(1, dt * 9);
+    const k = (2 * Math.PI * this.pas) ** 2; this.w += (-k * Math.sin(this.a) - clamp((this.v - v0) / dt, -420, 420) / this.long * Math.cos(this.a) - this.frein * this.w) * dt; this.a = clamp(this.a + this.w * dt, -.62, .62); return this.a;
+  }
+}
+/** Une image pendue par son pixel (px, py), le bas à `bas` px de l'aplomb. */
+export const pencher = (f: Frame, px: number, py: number, bas: number) => trainant(f, px, py, bas);
 /** Un dessin du lieu, tenu par son pixel (px, py) ; `mou` : ce que balance le bas, en px. */
 export function suspendre(f: Frame, px: number, py: number, mou: number): Held { const b = new Balance(); return (bec, dt) => { const q = trainant(f, px, py, Math.round(b.step(bec.x, dt) * mou)); return { frame: q.frame, x: bec.x - q.x, y: bec.y, z: bec.z - q.z }; }; }
 /** Un fil de `n` bouts, chacun à `pas` px du précédent : il pend au bec, et file derrière lui quand il vole. */

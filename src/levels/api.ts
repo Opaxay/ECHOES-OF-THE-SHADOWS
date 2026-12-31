@@ -53,7 +53,7 @@ export interface Player {
   montree?: boolean;
   visible: boolean;
 }
-export interface Lantern { lit: boolean; carried: boolean; pos: Vec3 /* si posée */ }
+export interface Lantern { lit: boolean; carried: boolean; pos: Vec3 /* si posée */; /** le corbeau l'a au bec : c'est lui qui la dessine, et elle n'est pas à prendre */ auBec?: boolean }
 
 /**
  * Lampe à pied, qu'on prend et qu'on pose comme la lanterne : même touche, une seule flamme dans la main. À côté d'elle, les touches qui tournent haussent ou baissent la flamme d'un cran.
@@ -151,7 +151,7 @@ export interface CrowOpts {
   carrying?: ItemId; /** au bec, dessiné par le lieu */ held?: Held; seconds?: number; /** il ne perd pas de temps : il prend et repart */ presse?: boolean; /** hauteur du perchoir */ z?: number; /** déjà posé, sans arrivée */ perched?: boolean; /** dans quel sens il arrive */ facing?: 1 | -1;
   /** il vient le prendre par terre, en `at` : `carrying` ou `held` n'est à lui qu'à 'prise', où la chose doit quitter le monde (le manteau s'en va tout seul). Avant, pour le manteau : 'mord' la manche, 'cede' */ take?: (quand: 'mord' | 'cede' | 'prise') => void;
   /** lâche ce qu'il tient, tout de suite ou tant de secondes après s'être posé. Le manteau, il le pose en vol, debout, en `at` */ drop?: boolean | number; /** le bec vient de s'ouvrir */ onDrop?: (bec: Vec3) => void; /** soulagé, il va se percher là */ then?: Vec3;
-  /** il ne se pose pas : arrivé là, on ne le voit plus (un trou noir) */ vanish?: boolean; /** posé, il fixe ce point et plus jamais nous */ stare?: Vec2; /** il y vole de là où il est (c'est aussi ce qu'il fait sans qu'on le dise) */ hop?: boolean;
+  /** il ne se pose pas : arrivé là, on ne le voit plus (un trou noir) */ vanish?: boolean; /** posé, il fixe ce point et plus jamais nous */ stare?: Vec2; /** ce qu'il a au bec (`held`), c'est la lanterne du héros : il vole lentement, se pose, et la garde jusqu'à ce qu'on la lui demande (oubli.corbeau.ts) */ lanterne?: boolean; /** il la prend tourné de ce côté, et repart par là */ sort?: 1 | -1; /** il y vole de là où il est (c'est aussi ce qu'il fait sans qu'on le dise) */ hop?: boolean;
 }
 
 export interface World {
