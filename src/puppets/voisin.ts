@@ -22,9 +22,10 @@ import { angle, dans, deuxOs, entre, p, RAD, va, type P } from './squelette';
  * f1_ f2_ ses pieds, posés sur le sol et non sur lui : k place, d vers nous, a cap, l levé · voute les épaules en avant · bg bd balancement des mains · bret les mains aux bretelles · sol assis par terre, en tailleur
  * Ce qu'il tient sort de devant son ventre et y retourne, là où l'ombre le cache : clochette (ca : son angle), planche (pa)
  * panier : pris, pris2 la main droite et la gauche vont en (ox, oy), à l'anse ; aubras 1 = l'anse est passée au bras ; terre 1 = il est par terre, à ox, et n'en bouge plus
+ * hx hy le chapeau qu'on lui a mis (`Puppet.chapeau`), quand sa main le soulève
  * appui 1 = la main droite sur son genou · genoux 1 = sous la jupe, ses genoux avancent quand elle descend, ses reins reculent, son dos s'arrondit ; ourlet : le bas de la jupe, en retard sur elle
  */
-const base: PuppetPose = { px: 0, py: 0, pen: 0, tx: 0, ty: 0, yaw: 0, pitch: 0.12, roll: 0, gw: 0, gx: -6, gy: -8, dw: 0, dx: 6, dy: -8, od: 0.2, doigt: 0, yeux: 0, loin: 0, lampe: 0, lx: 7.4, lv: -0.45, fl: 1, plie: 0, coude: 0, panier: 0, pris: 0, pris2: 0, aubras: 0, terre: 0, ox: 1, oy: 29, clochette: 0, ca: 0, planche: 0, pa: 176, at: 0, ab: 0, ah: 0, aj: 0, am: 0, f1k: -1, f1d: 0, f1a: 0, f1l: 0, f2k: 1, f2d: 0, f2a: 0, f2l: 0, voute: 0, bg: 0, bd: 0, bret: 0, sol: 0, genoux: 0, ourlet: 0, appui: 0, trem: 0, rf: 0.25, ra: 1 };
+const base: PuppetPose = { px: 0, py: 0, pen: 0, tx: 0, ty: 0, yaw: 0, pitch: 0.12, roll: 0, gw: 0, gx: -6, gy: -8, dw: 0, dx: 6, dy: -8, od: 0.2, doigt: 0, yeux: 0, loin: 0, lampe: 0, lx: 7.4, lv: -0.45, fl: 1, plie: 0, coude: 0, panier: 0, pris: 0, pris2: 0, aubras: 0, terre: 0, ox: 1, oy: 29, clochette: 0, ca: 0, planche: 0, pa: 176, at: 0, ab: 0, ah: 0, aj: 0, am: 0, f1k: -1, f1d: 0, f1a: 0, f1l: 0, f2k: 1, f2d: 0, f2a: 0, f2l: 0, voute: 0, bg: 0, bd: 0, bret: 0, sol: 0, genoux: 0, ourlet: 0, appui: 0, trem: 0, rf: 0.25, ra: 1, hx: 0, hy: 0 };
 const { cles } = atelier(base);
 
 const COTE: PuppetPose = { at: 74, ab: 74, ah: 76, aj: 78, am: 74, f1a: 82, f2a: 82 };
@@ -116,6 +117,14 @@ const anims: Record<string, Anim> = {
     [1.3, { pitch: 0.34 }], [1.5, { dx: 9.6, dy: 3.2, py: 1.2 }], [1.64, { pa: 90 }], [1.7, { dx: 8.6, dy: -3, py: -0.6, pa: 94 }, 'choc'], [1.78, { pitch: 0.55 }], [1.85, { pa: 89 }], [1.95, { dy: -2 }], [2, { pa: 90 }], [2.2, { pitch: 0.3 }], [2.4, { dx: 9.6, dy: 5, py: 1.9 }], [2.54, { pa: 90 }], [2.6, { dx: 8.6, dy: -3.4, py: -1.2, pa: 96 }, 'choc'], [2.7, { pitch: 0.8 }], [2.8, { pa: 92 }],
     [3.3, { dx: 8.6, dy: -3.1, py: -1, pa: 92, dw: 1, coude: -1, gx: 12.4, gy: -7 }], [3.8, { dw: 0, coude: 0, pa: 170, gx: 8, gy: -8 }], [3.95, { planche: 1, py: 0 }], [4.1, { planche: 0, gw: 1 }], [4.2, { pitch: 0.4, yaw: 0, gw: 0.7 }],
   ], { fondu: 0.35, evts: [{ t: 0.8, nom: 'coup' }, { t: 1.7, nom: 'coup' }, { t: 2.6, nom: 'coup' }] }),
+  // Quelque chose vient de lui tomber sur la tête. Les deux mains le tâtent, trouvent le bord ; il se montre d'un côté, de l'autre.
+  essaie: cles(3, false, [
+    [0, { gw: 0, dw: 0 }], [0.1, { py: 2.6, ty: -0.8, pitch: -0.42 }], [0.3, { gw: 0, dw: 0, py: 0.4 }], [0.62, { gw: 1, dw: 1, gx: -2.4, gy: 9, dx: 2.4, dy: 9, pitch: 0.1 }, 'choc'], [0.9, { py: 1.4, yaw: 0 }], [1.2, { yaw: -0.8, roll: 5, pen: -3 }], [1.6, { yaw: -0.76 }], [1.95, { yaw: 0.8, roll: -5, pen: 3 }], [2.3, { yaw: 0.76, gw: 1, dw: 1, gy: 9, dy: 9 }], [2.6, { gw: 0, dw: 0, yaw: 0.1, roll: 0, pen: 0 }], [3, { py: 0, ty: 0, yaw: 0, pitch: 0.16 }],
+  ], { fondu: 0.12 }),
+  // Une main au bord du chapeau, et le chapeau suit la main ; la tête s'incline dessous.
+  salue: cles(2.5, false, [
+    [0, { dw: 0, hy: 0 }], [0.4, { dw: 1, dx: 2.6, dy: 9 }], [0.46, { hx: 0, hy: 0, dx: 2.6, dy: 9, py: 0.4 }], [0.8, { hx: 1.8, hy: 4.8, dx: 4.6, dy: 13.2, py: 1.6, pitch: -0.1 }, 'choc'], [1.05, { pitch: 0.85, ty: -1.4, pen: 2 }], [1.5, { hx: 1.6, hy: 4.6, dx: 4.4, dy: 13, pitch: 0.8, ty: -1.3 }], [1.9, { hx: 0, hy: 0, dx: 2.6, dy: 9, pitch: 0.2, ty: 0, pen: 0 }, 'choc'], [2.05, { dw: 1 }], [2.5, { dw: 0, py: 0, pitch: 0.14 }],
+  ], { fondu: 0.25 }),
   // Tout le monde est rentré. Il la tient devant lui, se penche, et la nuit peut venir.
   souffle: cles(3.4, false, [
     [0, { lampe: 1, lv: 0.5, lx: 7.4 }], [0.9, { py: 1.6, ty: 0.6, pitch: -0.1 }], [1.5, { yaw: 0.72, pitch: 0.7, px: 1.4, pen: 6, py: -1, tx: 1.6, ty: -1.6 }], [1.62, { fl: 1 }], [1.74, { fl: 0.4, tx: 2.4 }], [1.84, { fl: 0.7 }], [2, { fl: 0 }], [2.4, { tx: 2, pen: 6, px: 1.4, lv: 0.5 }], [3.1, { lv: -0.45 }], [3.3, { lampe: 1 }], [3.4, { yaw: 0.1, pitch: 0.2, px: 0, pen: 0, py: 0, tx: 0, ty: 0, lampe: 0 }],
@@ -144,6 +153,7 @@ const visage = (pl: Plume, t: Tete, x: Trait, lisere = 0) => {
 };
 const oreilles = (pl: Plume, t: Tete, x: Trait) => { for (const s of [-1, 1]) pl.rond(x(borne(s * 4 - t.yaw * 3.4, -4.3, 4.3), -0.2), 1.15 * t.k); };
 
+const feutre = (pl: Plume, t: Tete, x: Trait) => { const w = -t.yaw * 0.7, d = -t.pitch; pl.plein([x(-8.4 + w, 2.3 + d), x(-7.4 + w, 3.4 + d), x(7.4 + w, 3.4 + d), x(8.4 + w, 2.3 + d), x(4, 1.4 + d * 0.6), x(-4, 1.4 + d * 0.6)]); pl.plein([x(-4.2 + w, 2.8), x(-3.6 + w, 7.2), x(-1 + w, 7.9), x(0.6 + w, 7.1), x(2 + w, 7.9), x(3.8 + w, 7), x(4.2 + w, 2.8)]); };
 const TETES: Coiffe[] = [
   // fichu : une cloche de toile, de la tête aux épaules, nouée sous le menton
   (pl, t, x, pan) => { const w = t.yaw; pl.doux([x(-w * 0.9, 6), x(3.7 - w, 4.7), x(5 - w, 1), x(5.5 - w * 0.5, -3), x(5.2 + w * 0.6, -6.4), x(-5.2 + w * 0.6, -6.4), x(-5.5 - w * 0.5, -3), x(-5 - w, 1), x(-3.7 - w, 4.7)]); visage(pl, { ...t, k: t.k }, (a, b) => x(a * 0.9 + w * 0.5, b * 0.9 - 0.5), 90 * t.face); pl.membre(pan[0]!, 1.2, pan[1]!, 0.9, 90); pl.membre(pan[1]!, 0.8, pan[2]!, 0.5); pl.membre(pan[0]!, 1, va(pan[1]!, p(-1.8 - w, 0.5)), 0.6); },
@@ -151,7 +161,7 @@ const TETES: Coiffe[] = [
   (pl, t, x) => { visage(pl, t, x); const w = t.yaw * 2.4, y = -2.3 - t.pitch, a = (1 - 0.3 * Math.abs(t.yaw)) * (0.5 + 0.5 * t.face), v = t.yaw * 1.6; for (const s of [-1, 1]) pl.plein([x(w, y + 0.8), x(w + s * 2.6 * a, y + 0.5), x(w + s * 5 * a, y - 0.5), x(w + s * 6.6 * a, y + 1.4), x(w + s * 6.2 * a, y - 1), x(w + s * 4.6 * a, y - 2.2), x(w + s * 1.6 * a, y - 1.4), x(w, y - 0.7)]); pl.plein([x(-4.6 - v * 0.3, 2), x(-4.9 - v * 0.4, 4.4), x(-2 - v * 0.3, 5.9), x(2.6 - v * 0.3, 5.9), x(4.9 - v * 0.4, 4.4), x(4.6 - v * 0.3, 2)]); pl.plein([x(v * 1.1 - 3.4, 2.9), x(v * 1.1 + 3.4, 2.9), x(v * 2.2 + 3.8, 1.5 - t.pitch * 0.6), x(v * 2.2 - 3.8, 1.5 - t.pitch * 0.6)]); },
   (pl, t, x) => { visage(pl, t, x); oreilles(pl, t, x); pl.plein([x(-2.8, 3.4), x(-2.2, 5.6), x(-0.8, 4.6), x(0.6, 6.4), x(1.2, 4.7), x(2.8, 5.4), x(2.8, 3.2)]); },
   // chapeau de feutre, un peu trop grand
-  (pl, t, x) => { visage(pl, t, x); const w = -t.yaw * 0.7, d = -t.pitch; pl.plein([x(-8.4 + w, 2.3 + d), x(-7.4 + w, 3.4 + d), x(7.4 + w, 3.4 + d), x(8.4 + w, 2.3 + d), x(4, 1.4 + d * 0.6), x(-4, 1.4 + d * 0.6)]); pl.plein([x(-4.2 + w, 2.8), x(-3.6 + w, 7.2), x(-1 + w, 7.9), x(0.6 + w, 7.1), x(2 + w, 7.9), x(3.8 + w, 7), x(4.2 + w, 2.8)]); },
+  (pl, t, x) => { visage(pl, t, x); feutre(pl, t, x); },
   // bossue : un chignon maigre
   (pl, t, x) => { visage(pl, t, x); const w = -t.yaw * 3.4; pl.plein([x(-3.9 + w * 0.2, 1), x(-3.4 + w * 0.2, 4.4), x(w * 0.3, 5.5), x(3.4 + w * 0.2, 4.4), x(3.9 + w * 0.2, 1)]); pl.rond(x(w * 1.1, 5.4 - Math.abs(w) * 0.5), 1.9 * t.k); },
   // deux enfants : l'aîné en bonnet
@@ -251,7 +261,7 @@ function peindre(pl: Plume, s: Voisin, i: Instant) {
     if (q.doigt! > 0.3 && (q.gw! > q.dw!) === gauche) pl.membre(m, 0.8, dans(m, a, 0, 5.6), 0.55);
   };
   // sous le menton ou sur les yeux, les mains passent devant le visage
-  const devant = s.yeux > 0.15; if (!devant) { bras(true); bras(false); } coiffe(s.t, gens.tete); if (devant) { bras(true); bras(false); if (s.t2) petites(pl, s.t2, s.yeux); }
+  const devant = s.yeux > 0.15; if (!devant) { bras(true); bras(false); } coiffe(s.t, gens.tete); const c = i.chapeau ?? 0; if (c > 0.02) feutre(pl, s.t, (a, b) => dans(s.t.o, s.t.r, (a * c + q.hx!) * s.t.k * 1.1, (b * c + 1.6 + q.hy! + 5 * (1 - c)) * s.t.k * 1.1)); if (devant) { bras(true); bras(false); if (s.t2) petites(pl, s.t2, s.yeux); }
   const l = i.laisse, h = s.lampe; if (l) pl.raide(() => panier(pl, l, 0, 1)); else if (q.panier! > 0.02) { const b = i.c.panier!.pts[1]!; pl.raide(() => panier(pl, s.anse, angle(b, s.anse) * lisse(ANSE, ANSE + 5, s.anse.v), q.panier!)); }
   if (q.clochette! > 0.02) pl.raide(() => clochette(pl, s, q.ca!, q.clochette!)); if (q.planche! > 0.02) pl.raide(() => planche(pl, s.mg, q.pa!, q.planche!));
   gens.devant?.(pl, s); if (h) pl.raide(() => lampeHuile(pl, h, s.feu, i.t));

@@ -23,7 +23,7 @@ import type { World } from './api';
 
 export interface Place { x: number; z: number; screen: string; /** 0..9 à la fenêtre, +10 debout (voir src/puppets/voisin.ts) ; défaut : varié */ forme?: number; facing?: 1 | -1; scale?: number; cadre?: { x0: number; x1: number; z0: number; z1: number } }
 export interface Point { x: number; y: number; z?: number }
-export type GesteVoisin = 'cache_yeux' | 'montre_du_doigt' | 'leve_lampe' | 'souffle' | 'se_retire' | 'revient' | 'accoude';
+export type GesteVoisin = 'cache_yeux' | 'montre_du_doigt' | 'leve_lampe' | 'souffle' | 'se_retire' | 'revient' | 'accoude' | /** l'ombre d'un chapeau lui vient (chapeau.voisins.ts) */ 'essaie' | 'salue';
 
 interface Quelquun {
   readonly p: Puppet; readonly place: Place;

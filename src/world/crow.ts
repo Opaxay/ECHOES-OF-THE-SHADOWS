@@ -98,7 +98,7 @@ export class Crow {
     this.state = 'sit'; this.t = 0; const phase = v.t - pose;
     // le manteau se dépose en vol : les bottines touchent, le bec s'ouvre, et lui, soudain léger, remonte
     if (v.arrivee === 'depose_manteau') { this.geste = { clip: v.arrivee, dur: I.lacheCharge, faits: [], fin: () => this.lacheManteau() }; this.montre(v.arrivee, phase); return; }
-    this.geste = { clip: v.arrivee, dur: D[v.arrivee]!, faits: [], fin: () => { if (o.take) this.joue('look', () => this.saisir()); } }; this.montre(v.arrivee, phase);
+    this.geste = { clip: v.arrivee, dur: D[v.arrivee]!, faits: [], fin: () => { if (o.take) { if (o.presse) this.saisir(); else this.joue('look', () => this.saisir()); } } }; this.montre(v.arrivee, phase);
   }
 
   // ───── posé ─────
@@ -119,7 +119,7 @@ export class Crow {
   }
   /** Le bec descend, se ferme dessus : à cet instant, et pas avant, la chose quitte le sol. */
   private saisir() {
-    const o = this.o, w = this.w, prise = () => { o.take!('prise'); this.carrying = o.carrying ?? null; this.held = o.held ?? null; }; if (o.carrying !== 'manteau') { this.joue('pince', undefined, [[I.pince, prise]]); return; }
+    const o = this.o, w = this.w, prise = () => { o.take!('prise'); this.carrying = o.carrying ?? null; this.held = o.held ?? null; }; if (o.carrying !== 'manteau') { this.joue('pince', undefined, [[I.pince, prise], ...(o.presse ? [[I.pince + .22, () => { const s = this.suite; if (s) { this.suite = null; this.geste = null; this.partirVers(s.at, s.o); } }] as [number, () => void]] : [])]); return; }
     const f = this.facing, m = this.manteau({ x: this.x + f * I.devant, y: this.y }) ?? this.manteau({ x: this.x + f * I.couche, y: this.y }); if (!m) { this.stay = 0; return; } // on l'a pris avant lui
     const tirer = () => {
       const couche = m.flip !== 0, x = this.x; m.yaw = 0; m.visible = false; this.tire = m.uid; this.fondu = { o: { ...m }, peint: true, k: 0 }; this.recul = couche ? I.recul : 0; // son ombre reste, l'image peinte prend sa place

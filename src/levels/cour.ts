@@ -12,9 +12,13 @@ import { ERASE, frontLight } from '../world/soleil';
 import type { Level, Script, Watcher, World } from './api';
 import { BARRICADE_A_TERRE, CHUTE, LACHE, ONDES, PIECE_SOIR, PIECE_VIDE, TAS, VOLET, balance, brin, cable, cableLache, choit, monte, ondule, potence, roue, tasDrap, volet } from './cour.dessins';
 import { echos } from './cour.echos';
+import { PRISE } from '../art/models/lanterne.fenetre';
+import { monter, vivre } from './cour.lampe';
 import { BARRICADE, COUR, FENETRES, PLAN as P, SOLEIL } from './cour.room';
 import { Foule } from './foule';
+import { Coiffeur } from './chapeau.voisins';
 import { sortirAvecElle } from './oubli';
+import { Rapporteur } from './oubli.corbeau';
 import { joue, pendant, va } from './seuil.echos';
 
 const S = COUR.spawn, D = P.drap, L = P.lampe, B = P.barque, H = P.valet, C = P.corde, V = P.vieille, POULIE = { x: C.ax, y: C.ay }, LONG = Math.hypot(C.bx - C.ax, C.by - C.ay);
@@ -61,6 +65,8 @@ const RENTRE = { kind: 'voisin', forme: 3, x: 291, z: P.loge.baie.z0, screenId: 
 
 export default function cour(): Level {
   let w!: World, rue!: Foule, t = 0, musique = '', occupe = false, dedans = false, regard: Vec2 | null = null;
+  /** sorti sans sa lanterne, le corbeau la lui rapporte (oubli.corbeau.ts) ; l'ombre du chapeau coiffe les voisins (chapeau.voisins.ts) */
+  let bec: Rapporteur | null = null, coiffeur: Coiffeur | null = null;
   /** la cale : barque, ce qui la barre, le treuil */
   let barque!: PlacedObject, tas!: PlacedObject, bx: number = B.depart, vb = 0, dresse = 1, /** ce qui tombe, 0..1 : son ombre est alors une marionnette */ chute = 0, angle = 0, tic = 0, elan = 0, roule = false, force = 0, buteA = -9, /** arrivée une fois à sa place, on ne peut plus que l'en hisser ; la pente l'y ramène dès qu'on lâche */ hisse = false, tard = false; let laRoue!: DrawSprite, retenue: DrawSprite | null = null, tremble = 0;
   /** nos mains et la roue : il y va, la prend, pousse, la lâche ; `reste` : depuis quand il ne pousse plus ; `cale` : l'angle de la roue quand il l'a prise */
@@ -126,11 +132,11 @@ export default function cour(): Level {
     // la main monte, l'ombre de tout ce qui est devant descend : à peine, sinon c'est sa propre réponse qui lui couperait la tête, à lui
     const z = L.z + (f ? (f.z - 52.75) * .12 : 0); feu.pos.z += (z - feu.pos.z) * k;
     // la vraie lampe est dans sa main, avec sa lueur à elle
-    const u = f ? borne((f.z - 52.75) / 12, 0, 1) : 0, x = f ? f.x + 3 * u : L.x, zl = L.pied + (f ? (f.z - 52.75) * .6 : 0), h = tenueL;
+    const x = f ? f.x : L.x, zl = L.pied + (f ? f.z - 52.75 : 0), h = tenueL;
     if (Math.hypot(x - h.x, zl - h.z) > 3) { h.dx = lampe.pos.x - x; h.dz = lampe.pos.z - zl; h.s = 0; } h.x = x; h.z = zl; h.s += dt; const e = borne(h.s / POSE, 0, 1), reste = 1 - e * e * (3 - 2 * e);
-    lampe.pos.x = x + h.dx * reste; lampe.pos.z = zl + h.dz * reste; Object.assign(lueur.pos, { x: lampe.pos.x, z: lampe.pos.z + 21 });
+    lampe.pos.x = x + h.dx * reste; lampe.pos.z = zl + h.dz * reste; Object.assign(lueur.pos, { x: lampe.pos.x, z: lampe.pos.z + PRISE.flamme }); 
     // de l'autre bout de la cour, on doit voir sa lampe monter : la rue s'éclaire avec elle, deux fois, et retombe entre les deux
-    const haut = f ? borne((f.z - 71) / 11, 0, 1) : 0; feu.intensity = (w.inEcho ? jadis : eclat * (elle.anim === 'souffle' && f ? f.v : 1)) * (1 + .3 * haut); lueur.intensity = f ? feu.intensity * (.4 + .5 * haut) : 0; lueur.radius = 44 + 62 * haut;
+    const haut = f ? borne((f.z - 71) / 11, 0, 1) : 0; feu.intensity = (w.inEcho ? jadis : eclat * (elle.anim === 'souffle' && f ? f.v : 1)) * (1 + .3 * haut); lueur.intensity = f ? feu.intensity * (.4 + .5 * haut) : 0; lueur.radius = 44 + 62 * haut; vivre(dt, qui, lampe, f?.v ?? 1, feu.intensity > .05, w.inEcho);
     // la flamme morte, la pièce derrière elle s'éteint aussi
     piece.alpha = vide * (1 - passe); soir.alpha = borne(soir.alpha! + ((w.inEcho ? jadis : eclat) > .5 ? -dt : dt) * 3, 0, 1);
   }
@@ -387,6 +393,9 @@ export default function cour(): Level {
     w.camera.focus = regard ?? (versElle > 0 && !w.inEcho ? { x: 400, y: CADRE.y } : dedans ? { x: CADRE.x + 100 * borne((x - 676) / 80, 0, 1), y: CADRE.y } : null);
     if (occupe || w.inEcho) return; rue.regarde(vb > 2 ? { x: bx, y: P.rail.y, z: 40 } : x > 30 ? { x: p.x, y: p.y, z: 20 } : null);
   }
+  function sortir() {
+    occupe = true; w.run((function* (): Script { if (!w.lantern.carried) yield* bec!.attendre('s'); yield* sortirAvecElle(w, () => w.goto('arche', 'start'), f => { regard = f; }, S.sortie!.x); })());
+  }
   const souvenirs = echos({
     presente: a => { laVers = a; laT = 0; }, lampe: k => { jadis = k; }, nuit: k => { noir = k; }, volets: (f, pas) => { fermer(f || peur > 0, pas); }, cadre: c => { regard = c; },
     geant: on => { const v = geant(); if (!v) return; if (on) { v.state = 'script'; v.anim = 'listen'; return; } v.state = 'retour'; sourd = 4; },
@@ -396,12 +405,14 @@ export default function cour(): Level {
   return {
     id: 'cour', room: COUR, echoes: souvenirs,
     init(monde, point) {
-      w = monde; const f = w.flags, p = w.player, fini = point === 'quai' || point === 'sortie'; if (point === 'start') for (const k of ['cour', 'cour_vue', 'cour_barricade', 'cour_barque', 'cour_lampe']) delete f[k]; if (point === 'barque') f.cour_barricade = f.cour_barque = 1; if (fini) f.cour ??= 1; p.facing = fini ? 'n' : 'e';
+      w = monde; bec = new Rapporteur(w, () => ({ x: S.sortie!.x - 13, y: P.nord + 17, z: 0 }));
+      const f = w.flags, p = w.player, fini = point === 'quai' || point === 'sortie'; if (point === 'start') for (const k of ['cour', 'cour_vue', 'cour_barricade', 'cour_barque', 'cour_lampe']) delete f[k]; if (point === 'barque') f.cour_barricade = f.cour_barque = 1; if (fini) f.cour ??= 1; p.facing = fini ? 'n' : 'e';
       dresse = f.cour_barricade || fini ? 0 : 1; bx = f.cour_barque || fini ? B.place : B.depart; eclat = f.cour_lampe || fini ? 0 : 1;
       barque = w.addObject('barque', { x: bx, y: P.rail.y, z: B.z }, 8); tas = w.addObject('tas_barque', { x: bx, y: P.rail.y, z: B.z + B.pont }); tas.castsShadow = false;
-      lampe = w.addObject('lampe_fenetre', { x: L.x, y: L.y - 2, z: L.pied }); lampe.castsShadow = false; feu = { id: 'vieille', pos: { x: L.x, y: L.y, z: L.z }, radius: L.portee, color: [1, .74, .4] as RGB, intensity: eclat, flicker: .12, castsShadow: true }; lueur = { id: 'lueur', pos: { ...feu.pos }, radius: 44, color: [...feu.color], intensity: 0, flicker: .12, castsShadow: false }; w.lights.push(feu, lueur);
+      lampe = w.addObject('lampe_fenetre', { x: L.x, y: L.y - 2, z: L.pied }); lampe.castsShadow = false; feu = { id: 'vieille', pos: { x: L.x, y: L.y, z: L.z }, radius: L.portee, color: [1, .74, .4] as RGB, intensity: eclat, flicker: .12, castsShadow: true }; lueur = { id: 'lueur', pos: { ...feu.pos }, radius: 44, color: [...feu.color], intensity: 0, flicker: .12, castsShadow: false, lointaine: true }; w.lights.push(feu, lueur); monter(w, lampe);
       elle = w.puppet('vieille', { kind: 'vieille', x: V.x, z: P.loge.baie.z0, screenId: 'loge', scale: V.scale, anim: 'attend', facing: 1 });
       rue = new Foule(w, FENETRES.map((a, i) => ({ x: (a.x0 + a.x1) / 2, z: a.z0, cadre: a, screen: a.mur, forme: [4, 0, 9, 1, 8, 5, 2, 7, 6, 7, 4][i]!, facing: (i % 2 ? -1 : 1) as 1 | -1, scale: a.x1 - a.x0 < 18 ? .8 : .92 })));
+      coiffeur = new Coiffeur(w, rue, [8, 9, 10]);
       for (const v of vols) { v.s.y = w.room.screens.find(s => s.id === v.f.mur)!.y + 1; dessine(v.s); }
       laRoue = dessine({ frame: roue(angle), x: P.treuil.x, y: P.treuil.y + 5, z: 0 }); pendu = dessine({ frame: potence(0, AU_MUR), ...E }); poisson = w.addObject('poisson_tole', { ...E }, 0, 0, { pickable: false });
       if (dresse) retenue = dessine({ frame: cable(...HAUBAN, 0), x: P.taquet.x, y: P.taquet.y, z: 9 }); else dessine({ frame: BARRICADE_A_TERRE, x: 528, y: 171, z: 0 });
@@ -427,7 +438,9 @@ export default function cour(): Level {
       if (sourd > 0 && !w.inEcho && (sourd -= dt) <= 0 && v && ecart(v.pos, p.pos) > 150) w.noise({ x: p.pos.x + Math.sign(v.pos.x - p.pos.x) * COURT, y: p.pos.y }, 520); // il s'arrête un peu avant : sous la cape, sans bouger, on n'est pas trouvé
       if (v && p.pos.x > SEUIL.x) v.path[0]!.x = S.ronde0!.x;
       if (v) { v.heat = occupe || sourd > 0 || (!tendu && p.pos.x > 350) ? 0 : eclat > .5 && ecart(p.pos, L) < 100 ? 62 : FLAIR; v.hearing = occupe || sourd > 0 ? 0 : 100; }
-      if (!tendu && !occupe && p.pos.y < P.nord + 13 && Math.abs(p.pos.x - S.sortie!.x) < 20) { occupe = true; w.run(sortirAvecElle(w, () => w.goto('arche', 'start'), f => { regard = f; }, S.sortie!.x)); }
+      if (!tendu && !occupe && p.pos.y < P.nord + 13 && Math.abs(p.pos.x - S.sortie!.x) < 20) sortir();
+      if (bec?.libre && !tendu && !occupe && p.pos.y < 172 && p.pos.x > 560) bec.chercher(); // il le voit partir sans elle
+      bec?.update(dt); coiffeur?.update(dt, !occupe && !w.inEcho);
     },
     onUse(_, id) {
       const p = w.player; if (occupe || w.inEcho || !tendu) return; // la main partie juste avant un souvenir arrive pendant : elle ne prend rien
@@ -441,6 +454,7 @@ export default function cour(): Level {
         tenue = neuf = true; tenueT = 0; d0 = ecart(p.pos, POULIE); son('grip', POULIE, .6);
       }
     },
+    onPick(_, o) { if (o.model === 'chapeau') coiffeur?.pris(); },
     /** Posé sur le portemanteau, le chapeau se centre et le manteau descend sur les épaules. */
     onPlace(_, o) { if (o.pos.z < 30 || ecart(o.pos, H) > 12) return; if (o.model === 'grand_manteau') { Object.assign(o.pos, { x: H.x, y: H.y, z: 0 }); o.yaw = o.flip = 0; } else if (o.model === 'chapeau') Object.assign(o.pos, H); },
     onSignal(_, at) {

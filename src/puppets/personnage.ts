@@ -12,6 +12,8 @@ export interface Instant {
   /** cible du regard et des gestes (`lookAt`), en repère local ; null si aucune */
   cible: P | null;
   c: Record<string, Chaine>;
+  /** voir `Puppet.chapeau` */
+  chapeau?: number;
   /** variante du personnage, quand il en a (`Puppet.forme`) */
   forme?: number;
   /** celle d'avant, et depuis combien de secondes elle a changé */

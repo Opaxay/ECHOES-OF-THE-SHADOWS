@@ -56,6 +56,8 @@ export interface VoxelModel {
   fine?: VoxelModel;
   /** ce qu'on en voit, quand son ombre raconte autre chose : les images le prennent, jamais les ombres ni la physique */
   dessin?: VoxelModel;
+  /** peint à la main, au pixel : ce qu'on en voit de face, à cet instant. L'ombre et la physique gardent les voxels */
+  peint?: () => Frame;
 }
 export type ItemId = 'balle' | 'chaise' | 'cerfvolant' | 'manteau' | 'seau' | 'pot' | 'bois_cerf' | 'cage' | 'chandelier' | 'branche'
   // épisode 2 : drap plié (il se tend sur une corde), manteau d'homme, chapeau à large bord
@@ -229,6 +231,8 @@ export interface Puppet {
   lisere?: number;
   /** point du mur (x, z) que la marionnette regarde, vise ou touche selon l'animation */
   lookAt?: { x: number; z: number };
+  /** 0..1 : un chapeau de feutre qui lui vient sur la tête (`voisin`) */
+  chapeau?: number;
   /** angle (rad) de ce qui roule */
   tour?: number;
   /** variante d'un personnage qui en a plusieurs (voisin) */

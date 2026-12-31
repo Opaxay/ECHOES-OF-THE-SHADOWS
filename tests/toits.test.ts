@@ -59,10 +59,6 @@ describe('les toits', { timeout: 120_000 }, () => {
     for (const drap of [0, 4]) { if (drap) { r.use('corde3'); r.wait(1); r.walkTo(c.axe, 383); } for (const [x, y, z] of [[676, 385, 6], [688, 385, 4], [668, 385, 14]] as const) { r.aim(x, y, z); r.step(2); expect(w.hand.target).toEqual({ kind: 'hotspot', id: 'buches' }); const n = w.particles.length; r.tap('use'); r.wait(.4); expect(w.particles.length).toBeGreaterThan(n - 40); expect(w.flags.toits_drap).toBe(drap); expect(h().enabled).toBe(true); } }
     expect(r.use('drap')).toBe(true); r.wait(2); r.use('corde2'); r.wait(1); salue(); expect(cache(2)).toBe(true); expect(monte(2)).toBeCloseTo(HAUT, 0); for (let i = 0; i < 4; i++) { r.aim(CORDES[1]!.drap.x0 + 30, CORDES[1]!.y, 30); r.tap('use'); r.wait(.4); } expect(w.flags.toits_drap).toBe(3); expect(r.state().solids).toContain('echelle'); expect(w.player.frozen).toBe(false);
   });
-  it('parti sans sa lanterne, il se retourne et va la chercher', () => {
-    const { r, w, log, gone, croit, salue, monte, sort } = start('toit', ['drap']); r.use('corde2'); r.wait(1); salue(); const c = CORDES[1]!; r.putLantern(560, 260); expect(w.lantern.carried).toBe(false); r.walkTo(c.axe - 4, c.y + 12); expect(r.until(croit, 9)).toBe(true); // posée assez loin, elle ne gêne plus
-    expect(monte(2)).toBeCloseTo(HAUT, 0); expect(sort()).toBe(true); expect(gone).toEqual(['cour:start']); expect(log.some(l => l.includes('lantern_take'))).toBe(true); expect(w.player.facing).toBe('s');
-  });
   it('rien ne se prend, ne se tend ni ne se frappe pendant le souvenir', () => {
     for (const prend of [false, true]) { const { r, w, log } = start(); if (prend) { expect(r.use('drap')).toBe(true); r.wait(5); } r.walkTo(160, 335); r.ring(); expect(r.until(() => w.inEcho, 2)).toBe(true); r.wait(1);
       for (const [x, y] of [[247, 314], [376, 314]] as const) { r.walkTo(x, y, { seconds: 6 }); for (let k = 0; k < 4; k++) { r.tap('use'); r.wait(.4); expect(w.hotspots.some(h => h.enabled)).toBe(false); } } expect(w.inEcho).toBe(true); if (!prend) expect(log.some(l => l.includes('sheet_off'))).toBe(false); expect(w.flags.toits_drap).toBe(prend ? 0 : 1); }

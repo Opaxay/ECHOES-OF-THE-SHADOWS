@@ -173,6 +173,11 @@ export const DORTOIR: RoomDef = {
   ],
   occluders: OCCULTEURS, devant: [...ARCS, { y: 1090, x0: 360, x1: 382, z0: 52, z1: 97 /* le rideau du petit lit, noué au-dessus de sa tête */ }], solids: solides(), voids: [],
   ambience: AMBIANCE_NEF, lights: LUMIERES,
+  // du bois sous les pieds partout ; de la pierre au seuil, au pied du mur du fond et devant le poêle (les mêmes endroits que l'image)
+  floors: [
+    { poly: box(P.ouest, P.nord, P.est, P.sud), mat: 'wood' }, { poly: box(P.ouest, P.nord, P.est, P.nord + 12), mat: 'stone' },
+    { poly: box(P.poele.x - 42, P.poele.y - 24, P.poele.x + 42, P.poele.y + 27), mat: 'stone' }, { poly: box(P.cloison.x0, P.cloison.y - P.cloison.ep - 2, P.cloison.x1, P.cloison.y + 3), mat: 'stone' },
+  ],
   spawn: {
     // la rampe
     start: { x: 530, y: 208 }, rampe: { x: 530, y: 208 }, barrage: { x: 884, y: 222 }, prise: { x: 960, y: 236 }, bouche: { x: 1046, y: 198 },

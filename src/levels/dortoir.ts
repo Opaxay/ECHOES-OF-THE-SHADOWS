@@ -90,9 +90,9 @@ export default function dortoir(): Level {
   /** Pris dans la nef, elle recommence à son entrée. La chambre, elle, est faite : ce lit-là reste plein. */
   function* capture(v: Watcher): Script { (w as unknown as Coeur).reprise.inscrit(); geants.tient = true; yield* saisir(v, w.revenu); w.recommencer(); }
   function border() { const p = w.player; ou = 'nef'; p.hasLantern = false; w.lantern.carried = true; p.facing = 's'; p.animSpeed = 1; p.anim = 'lit_dort'; coucher(COUVERTURE); draper(null); w.camera.snap(); w.audio.sfx('sheet_on', { gain: .5, rate: .8 }); }
-  /** La première fois, on se lève quand on veut, et on le voit faire. Ensuite c'est l'affaire de deux secondes, et de personne. */
+  /** La première fois, on se lève quand on veut, et on le voit faire. Ensuite c'est l'affaire de deux secondes. Dans les deux cas, on reste couché tant qu'il est à moins de trois ou quatre mètres. */
   function* debout(vite = false): Script {
-    const p = w.player, allure = vite ? 4.5 : 1; attente = 0; yield () => { attente += PAS; if (attente > 3 && attente - PAS <= 3) w.hint('move'); return vite || envie || attente > 14; };
+    const p = w.player, allure = vite ? 4.5 : 1; attente = 0; yield () => { if (!(chevet?.parti ?? true)) return false; attente += PAS; if (attente > 3 && attente - PAS <= 3) w.hint('move'); return vite || envie || attente > 14; };
     p.anim = 'lit_reveil'; p.animSpeed = allure; yield 2 / allure; son('sheet_off', p.pos, .3, .8); yield 2.8 / allure; son('sheet_off', p.pos, .55); yield 1.8 / allure; for (const q of [.3, .24]) { son('step_stone', S.leve!, q); yield .4 / allure; } yield .3 / allure;
     // l'image d'abord, la place au pas d'après : son lit et ses bottes n'ont pas la même ancre, et la même image sur l'autre ancre tressaute
     p.anim = 'idle'; p.animSpeed = 1; p.facing = 's'; yield 0; allonge = null; (w as unknown as Coeur).hero.teleport(S.leve!); p.anim = null; p.frozen = occupe = false; defaire(); w.sketch('borde');

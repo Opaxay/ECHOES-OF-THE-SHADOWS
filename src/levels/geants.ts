@@ -35,6 +35,13 @@ function place(w: World, v: Watcher, dx: number, dy: number, recul = 0): Place |
 /** Peut-il seulement tendre la main vers nous ? Un mur entre lui et nous, et il ne nous a pas. */
 export const atteint = (w: World, v: Watcher, at: Vec2 = w.player.pos) => droite(w, v.pos, at);
 
+const face = (p: World['player'], q: Vec2) => { const dx = q.x - p.pos.x, dy = q.y - p.pos.y; p.facing = Math.abs(dx) > Math.abs(dy) * .8 ? (dx > 0 ? 'e' : 'w') : dy > 0 ? 's' : 'n'; };
+/** Coincés contre un meuble, nous reculons jusqu'à l'endroit où son geste a la place de se faire, puis nous nous tournons vers lui. Rend de quoi savoir si nous y sommes. */
+function ceder(w: World, v: Watcher, l: Place, allure: number): () => boolean {
+  const p = w.player, de = { ...p.pos }, dx = l.nous.x - de.x, dy = l.nous.y - de.y, d = Math.hypot(dx, dy); if (d <= 1) return () => true; let la = false;
+  w.run((function* (): Script { p.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'e' : 'w') : dy > 0 ? 's' : 'n'; p.anim = 'walk'; yield* pendant(d / allure, k => { p.pos.x = de.x + dx * k; p.pos.y = de.y + dy * k; }); p.anim = null; face(p, v.pos); la = true; })()); return () => la;
+}
+
 /** Il marche jusque-là en contournant les murs, à `allure` px/s, et s'y arrête tourné vers `cap`. Sans chemin, il va aussi loin qu'il peut. */
 export function* marcher(w: World, v: Watcher, la: Vec2, allure: number, cap?: number, route = chemin(w, v.pos, la, CORPS.geant - 1)): Script {
   v.state = 'script'; if (route && longueur(v.pos, route) > 4) { let t = K.foulee; v.anim = 'walk'; yield* suivre(v, route, allure, c => { v.cap = c; if ((t += PAS * allure / 80) > K.foulee) { t = 0; son(w, 'watcher_step', v.pos, .8); } }); }
@@ -110,13 +117,14 @@ class Lueur {
  * LE SOUPÇON. Il vient à nos côtés, se penche, et son doigt touche la petite cloche : une note claire, elle se balance. Il se fige, descend sa propre cloche comme une oreille, attend, et retire sa main.
  * `perdu` : lu à chaque pas jusqu'à ce qu'il retire sa main ; vrai, on s'est trahi. `calme` : il vient sans hâte, la première fois. Rend `true` si l'on s'est trahi : la suite est à `avaler`, qui part de là où il en est.
  */
-export function* effleurer(w: World, v: Watcher, perdu: () => boolean, allure = 80, /** comment il vient */ aller: typeof marcher = marcher): Generator<number | (() => boolean), boolean, void> {
-  const p = w.player, sans = p.hasHelmet && !p.helmet ? 0 : EFFLEURE.cloche.x - 5, l = place(w, v, EFFLEURE.ecart - sans, EFFLEURE.y); v.state = 'script';
+export function* effleurer(w: World, v: Watcher, perdu: () => boolean, allure = 80, /** comment il vient */ aller: typeof marcher = marcher, /** de combien nous pouvons céder pour qu'il ait la place de tendre le bras, px */ recul = 0): Generator<number | (() => boolean), boolean, void> {
+  const p = w.player, sans = p.hasHelmet && !p.helmet ? 0 : EFFLEURE.cloche.x - 5, l = place(w, v, EFFLEURE.ecart - sans, EFFLEURE.y, recul); v.state = 'script';
   // nulle part où se mettre : il écoute de là où il est, et n'étend pas la main
   if (!l) { v.cap = Math.atan2(p.pos.y - v.pos.y, p.pos.x - v.pos.x); v.anim = 'listen'; v.animTime = 0; for (let t = 0; t < EFFLEURE.retire; t += PAS) { if (perdu()) return true; yield 0; } return false; }
-  const E = EFFLEURE, d = sans ? null : new Dessous(w, l.s), lueur = new Lueur(w, l.s, l.nous);
+  const E = EFFLEURE, d = sans ? null : new Dessous(w, l.s), lueur = new Lueur(w, l.s, l.nous), la = ceder(w, v, l, 70);
   try {
-    const va = aller(w, v, l.la, allure, l.s === 1 ? 0 : Math.PI, l.route); for (let n = va.next(); !n.done; n = va.next()) { if (perdu()) return true; const la = loin(v.pos, l.la) < 60; d?.update(la); lueur.update(la); yield n.value; }
+    const va = aller(w, v, l.la, allure, l.s === 1 ? 0 : Math.PI, l.route); for (let n = va.next(); !n.done; n = va.next()) { if (perdu()) return true; const pres = loin(v.pos, l.la) < 60; d?.update(pres); lueur.update(pres); yield n.value; }
+    while (!la()) { if (v.anim !== 'idle') { v.anim = 'idle'; v.animTime = 0; } yield 0; }
     v.anim = 'effleure'; v.animTime = 0; let t = 0; const passe = (s: number) => t < s && v.animTime >= s;
     while (v.animTime < E.fin && v.state === 'script') {
       if (v.animTime < E.retire && perdu()) return true; d?.update(v.animTime < E.retire + .5); lueur.update(v.animTime < E.retire + .5);
@@ -132,7 +140,7 @@ export function* effleurer(w: World, v: Watcher, perdu: () => boolean, allure = 
 /** Ce qu'on entend quand une grande cloche se pose sur nous sans nous faire de mal : le bronze passe devant les oreilles et se cale, l'étoffe, puis deux coups de coeur dans le métal. */
 function couvrir(w: World, at: Vec2) { son(w, 'helm_on', at, 1.1, .62); son(w, 'step_cloth', at, .7, .7); w.run((function* (): Script { yield .5; son(w, 'coeur_bronze', at, .55, .85); yield .85; son(w, 'coeur_bronze', at, .4, .82); })()); }
 /** ruee : l'allure du dernier élan, px/s ; elan : le temps minimum de son pas, s. reprend : où commence le geste quand on l'a déjà vu, s. noir : combien il appuie encore avant le noir, s. ferme : le noir tombe en tant de s. recule : de combien nous pouvons céder pour qu'il ait la place, px. */
-const P = { ruee: 175, elan: .26, reprend: 4 / 20, noir: [.42, .1], ferme: [.3, .22], recule: 40, avance: .3 } as const;
+const P = { ruee: 175, elan: .26, reprend: 4 / 20, noir: [.42, .1], ferme: [.3, .22], recule: 96, avance: .3 } as const;
 /**
  * LA PRISE. Il se jette sur nous, se redresse, s'arrache sa grande cloche des épaules, l'abat : elle nous couvre jusqu'aux genoux ; il se hisse, et se laisse tomber dessus de tout son poids. Rend la main dans le noir complet.
  * `emmene` : il ne nous tue pas, il nous emporte. La cloche descend sur nous, il la tient à deux mains, et tout s'assourdit : ni poids, ni écrasement, ni leur bruit.
@@ -140,14 +148,14 @@ const P = { ruee: 175, elan: .26, reprend: 4 / 20, noir: [.42, .1], ferme: [.3, 
  */
 export function* avaler(w: World, v: Watcher, vite = false, emmene = false): Script {
   const p = w.player, i = vite ? 1 : 0; p.frozen = true; p.vel.x = p.vel.y = 0; p.helmet = false; p.animSpeed = 1; p.anim = null; const l = place(w, v, AVALE.x, -AVALE.y, P.recule); v.state = 'script';
-  const vers = () => { const dx = v.pos.x - p.pos.x, dy = v.pos.y - p.pos.y; p.facing = Math.abs(dx) > Math.abs(dy) * .8 ? (dx > 0 ? 'e' : 'w') : dy > 0 ? 's' : 'n'; };
+  const vers = () => { face(p, v.pos); };
   if (!l) { // coincé là où sa cloche ne passe pas : on ne le voit pas nous prendre à travers un mur, on ne voit plus rien
     vers(); if (emmene) couvrir(w, p.pos); else w.audio.sfx('capture_ecrase', { delay: P.avance }); yield* w.fade(1, P.avance); w.camera.focus = null; yield .5; return;
   }
   const calme = w.run(retirer(w, v, l.la)), d = longueur(v.pos, l.route);
   // nous cédons d'un pas ou deux, dos à lui ; puis on se retourne, trop tard
-  let cede = loin(p.pos, l.nous) > 1; if (!cede) vers(); else w.run((function* (): Script { const de = { ...p.pos }, dx = l.nous.x - de.x, dy = l.nous.y - de.y; p.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'e' : 'w') : dy > 0 ? 's' : 'n'; p.anim = 'walk'; yield* pendant(Math.hypot(dx, dy) / 95, k => { p.pos.x = de.x + dx * k; p.pos.y = de.y + dy * k; }); p.anim = null; vers(); cede = false; })());
-  son(w, 'watcher_step', l.la, .9); v.anim = 'charge'; yield* suivre(v, l.route, Math.min(P.ruee, d / P.elan), c => { v.cap = c; }); yield () => !cede;
+  const la = ceder(w, v, l, 95); if (la()) vers();
+  son(w, 'watcher_step', l.la, .9); v.anim = 'charge'; yield* suivre(v, l.route, Math.min(P.ruee, d / P.elan), c => { v.cap = c; }); yield la; vers();
   v.pos = { x: p.pos.x - l.s * AVALE.x, y: p.pos.y - AVALE.y }; v.cap = l.s === 1 ? 0 : Math.PI; v.facing = l.s; v.anim = 'avale'; v.animTime = vite ? P.reprend : 0; p.facing = l.s === 1 ? 'w' : 'e'; son(w, 'breath_giant', v.pos, .9);
   // quoi qu'on demande d'autre à ce géant pendant ce temps, il finit son geste : sans cela on resterait figé
   let u = v.animTime; const jusqua = (s: number) => () => { if (v.anim !== 'avale' || v.state !== 'script') { v.state = 'script'; v.anim = 'avale'; v.animTime = u; } u = v.animTime; return u >= s; };

@@ -12,7 +12,7 @@ import { CREUX, TRAVERSIN } from './dortoir.dessins';
 import { Dormeurs, HEURE } from './dortoir.dormeurs';
 import { ACTEUR, drapLisse } from '../art/gestes';
 import { Gestes } from './dortoir.gestes';
-import { DORTOIR_SPRITES as SPRITES, PLAN as P } from './dortoir.room';
+import { DORTOIR, DORTOIR_SPRITES as SPRITES, PLAN as P } from './dortoir.room';
 import { effleurer, marcher } from './geants';
 import type { PetiteCloche } from './petite_cloche';
 import { pendant } from './seuil.echos';
@@ -37,6 +37,9 @@ const boite = (x0: number, y0: number, x1: number, y1: number, z1: number): Occl
 const LIT = [tranche(L.x0 + 3, L.x1 - 3, L.h), tranche(L.x0, L.x0 + 3, L.chevet), tranche(L.x1 - 3, L.x1, L.pied)];
 const BOSSE = [[79, 81, 5], [81, 83, 8], [83, 90, 10], [90, 96, 9], [96, 101, 7.5], [101, 105, 6.5], [105, 110, 8], [110, 112, 6]].map(([a, b, z]) => tranche(a!, b!, L.h + z!));
 const VOISIN: Occluder[] = [[12.5, 40, 45], [11, 45, 52], [8.5, 52, 58], [5, 58, 64]].map(([r, z0, z1]) => ({ kind: 'cyl', x: P.voisin.x - 5, y: P.voisin.y, r: r!, z0: z0!, z1: z1!, noSupport: true }));
+
+/** Il nous touche toujours avant de nous recoucher : coincés entre deux meubles, nous reculons jusqu'à tant de px pour qu'il ait la place. Et l'on ne sort du lit qu'une fois lui à trois ou quatre mètres de l'endroit où l'on pose les pieds, px. */
+const CEDE = 96, METRES = 100, LEVE = DORTOIR.spawn.leve!;
 
 export interface Salle { heure: { marche: boolean; reste: number; couvert: number }; /** aucune scène ne tient le héros */ libre(): boolean; tient(oui: boolean): void; /** le recoucher, l'image au noir */ border(): void; debout(vite: boolean): Script; /** la couverture, une image de SPRITES.couverture */ drap(i: number): void; cloche(): PetiteCloche }
 
@@ -123,6 +126,7 @@ export class Chambre {
   /** Il s'en va pendant qu'on est encore au lit : une scène qui commence l'interrompt là où il est. */
   /** Il s'en va, et il passe devant l'enduit : rien ne peut encore s'y montrer. */
   get devant() { const v = this.oiseau; return v.state === 'script' && !this.w.flags.dortoir_lit && v.pos.y > P.cloison.y - P.cloison.ep; }
+  /** il est assez loin pour qu'on sorte du lit */ get parti() { const v = this.oiseau; return v.state === 'dort' || loin(v.pos, LEVE) > METRES; }
   lancer(q: Script) { this.part?.(); this.part = this.w.run(q); }
 
   /** Son bruit, et ce qu'il découpe. `quoi` : ce qui est là pour l'arrêter, en plus des murs. */
@@ -145,7 +149,7 @@ export class Chambre {
   }
   /** Il nous trouve comme les autres trouvent la petite cloche, du bout du doigt. Et il nous remet au lit. */
   private *recoucher(vite: boolean): Script {
-    const w = this.w, p = w.player, v = this.oiseau; const j = this.jeu, moi = this, viens: typeof marcher = function* (_w, _v, la, _a, cap, route) { const o = v.anim === 'chevet_part' ? j.sortieLit(P.chevet) : null; yield* j.marcher(o, route ?? [la], null, moi.pas); j.rendre(); v.cap = cap; }; let touche = false; const stop = w.run((function* (): Script { yield* effleurer(w, v, () => false, vite ? 104 : 84, viens); touche = true; })()); let t = 0; yield () => touche || (v.anim === 'effleure' && v.animTime > 2.1) || (t += PAS) > 9; stop();
+    const w = this.w, p = w.player, v = this.oiseau; const j = this.jeu, moi = this, viens: typeof marcher = function* (_w, _v, la, _a, cap, route) { const o = v.anim === 'chevet_part' ? j.sortieLit(P.chevet) : null; yield* j.marcher(o, route ?? [la], null, moi.pas); j.rendre(); v.cap = cap; }; let touche = false; const stop = w.run((function* (): Script { yield* effleurer(w, v, () => false, vite ? 104 : 84, viens, CEDE); touche = true; })()); let t = 0; yield () => touche || (v.anim === 'effleure' && v.animTime > 2.1) || (t += PAS) > 16; stop();
     yield* w.fade(1, .5); 
     // ce qu'on avait dans les bras, ou mis là à notre place, est par terre au pied du lit : lui l'en a ôté
     if (this.traversin === 'bras' || this.traversin === 'lit') this.traversin = 'sol'; p.charge = false; this.o.cloche().poser(PLACE.roule); this.su = ''; this.voisins.recoucher(); this.son('sheet_on', p.pos, .5, .8); yield .7; w.camera.focus = null; this.o.border(); v.pos = { ...P.chevet }; v.state = 'script'; v.cap = C.cap; v.anim = 'chevet_borde'; v.animTime = C.borde.pose; this.o.heure.marche = true; this.o.heure.reste = HEURE.rythme; this.lancer((function* (): Script { yield* j.jouer('chevet_borde', P.chevet, BORDE, BORDE - 1.2); yield* moi.sEnAller(); })()); yield .3; w.run(w.fade(0, .8)); yield .9; yield* this.o.debout(true);

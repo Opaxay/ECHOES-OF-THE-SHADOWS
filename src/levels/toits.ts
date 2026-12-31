@@ -9,6 +9,7 @@ import { ERASE, frontLight } from '../world/soleil';
 import type { Level, Script, World } from './api';
 import { Foule } from './foule';
 import { sortirAvecElle } from './oubli';
+import { Rapporteur } from './oubli.corbeau';
 import { pendant } from './seuil.echos';
 import { CAGE, COQS, COUCHE, GIROUETTE, OMBRES, etendue, fentes, fil, jusqu, penchee } from './toits.dessins';
 import { echo } from './toits.echos';
@@ -34,6 +35,8 @@ const RUE = { cherche: .35, pardon: .45 };
 const CHUTE = { g: 260, hesite: .75, bascule: .58, repos: 3.6 };
 /** Part de l'échelle que notre lanterne peut manger sur le drap avant que personne n'y croie plus. */
 const RONGE = .12;
+/** D'où le corbeau suit tout, la cheminée de la maison d'en face, contre le soleil. */
+const VEILLE = { x: 572, y: 169, z: 108 } as const;
 /** Le tas de bûches, sous le bout de la coursive : là où la main le touche. */
 const BUCHES = { x: 676, y: 385 } as const;
 const borne = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -43,7 +46,7 @@ const corps = (s: { y: number; x0: number; x1: number }): Vec2[] => [{ x: s.x0, 
 const TRAME = 5, TOILE = { w: TENDU[0]!.x1 - TENDU[0]!.x0, h: TENDU[0]!.z1 - TENDU[0]!.z0, z0: TENDU[0]!.z0, seed: TRAME }, MAINS = ([1, -1] as const).flatMap(cote => [PRISE, TOILE.w - PRISE].map(x => ({ x, cote })));
 
 /** Ce qu'on demande au coeur sans passer par l'API des lieux. */
-interface Coeur { hero: { grabLadder(m: Vec2): boolean; play(geste: string, s?: number): void } }
+interface Coeur { hero: { mode: string; grabLadder(m: Vec2): boolean; play(geste: string, s?: number): void } }
 
 export default function toits(): Level {
   const salle = { ...TOITS, solids: [...TOITS.solids] };
@@ -58,6 +61,8 @@ export default function toits(): Level {
   let frisson = 0, pousse = 0, tire = 0; const dit: Record<string, number> = {};
   let decouvert = false, haut = false, occupe = false, parti = false, corbeau = 0;
   let cage: { pos: { x: number }; yaw: number } | null = null, cordon: DrawSprite, coq: DrawSprite, cap = 1, tourne = 6;
+  /** monté sans sa lanterne, le corbeau la lui rapporte (oubli.corbeau.ts) */
+  let bec: Rapporteur | null = null;
   const lampes = P.volets.map((_, i) => fentes(i)), allumee = [1, 1], retour = [0, 0], ombres = OMBRES.map(o => ({ ...o }));
 
   const son = (id: Parameters<World['audio']['sfx']>[0], at: Vec2, gain = 1, rate = 1) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); };
@@ -236,7 +241,15 @@ export default function toits(): Level {
     // on ne redescend que par où l'on est monté
     const c = CORDES[1]!; w.setLadder('bout', cru && ou === 2 && Math.abs(p.pos.y - c.y) < 24, { x: c.axe - 9, y: P.scie, w: 18, h: HAUT - P.scie }, 'bout1');
   }
-  function sortir() { parti = occupe = true; w.unload(true); w.run(sortirAvecElle(w, () => w.goto('cour', 'start'), undefined, (P.tour.porte.x0 + P.tour.porte.x1) / 2)); }
+  function sortir() {
+    if (!w.lantern.carried) { parti = occupe = true; w.unload(true); w.run((function* (): Script { yield* bec!.attendre('s'); yield* sortirAvecElle(w, () => w.goto('cour', 'start'), undefined, (P.tour.porte.x0 + P.tour.porte.x1) / 2); })()); return; }
+    parti = occupe = true; w.unload(true); w.run(sortirAvecElle(w, () => w.goto('cour', 'start'), undefined, (P.tour.porte.x0 + P.tour.porte.x1) / 2));
+  }
+  /** Le corbeau et sa lanterne. */
+  function accompagner(dt: number) {
+    const p = w.player, l = w.lantern; bec?.update(dt);
+    if (bec && !l.carried && !w.inEcho) { if (p.z > 7 && l.pos.z < 4 && cru) bec.chercher(); if (bec.la && !occupe && p.z >= HAUT - .5 && Math.abs(l.pos.z - p.z) < 6 && Math.hypot(l.pos.x - p.pos.x, l.pos.y - p.pos.y) < 20) { occupe = true; w.run((function* (): Script { yield* bec.prendre(); occupe = false; })()); } }
+  }
 
   // ───── ce que le vent remue ─────
   function vent(dt: number) {
@@ -265,6 +278,7 @@ export default function toits(): Level {
       TENDU.forEach((_, i) => { w.hotspots.push({ id: 'corde' + i, ...milieu(i), r: 46, enabled: false, /* on montre la corde elle-même, tout en haut, autant que le sol dessous */ vise: { l: 40, h: 78 } }); }); w.hotspots.push({ id: 'drap', x: 0, y: 0, r: 44, enabled: false, hint: true }, { id: 'echelle', x: 0, y: 0, r: 26, enabled: false }, { id: 'buches', ...BUCHES, r: 34, enabled: false });
       // la première lecture d'une échelle prend un dixième de seconde : elle se fait ici, dans le noir du chargement
       w.setScreen('drap', CORDES[1]!.drap); dessinee(CORDES[1]!); w.setScreen('drap', null);
+      bec = new Rapporteur(w, () => ({ x: Math.round(bord(163) + 9), y: 163, z: HAUT })); // près de la porte : il n'a pas un pas à refaire
       if (debut) { f.toits_vu = f.toits_haut = 0; tendre(0, true); } else if (point === 'coursive') { tendre(2, true); croire(); haut = true; p.z = HAUT; f.toits_haut = 1; } else if (f.toits_drap && !garde) tendre(f.toits_drap - 1, true); else { p.bag[0] = 'drap'; f.toits_drap = 0; }
       if (!debut) { corbeau = haut ? 2 : 1; if (!haut) w.crow({ x: P.echelle.x, y: P.echelle.y }, { z: P.echelle.z + P.echelle.h - 4, perched: true, seconds: 1e4 }); }
       bas = basCamera(p.pos.y); w.camera.bounds = { x: 0, y: 0, w: P.w, h: haut ? P.h : bas }; w.audio.music('toits', 3); plancher(); lumiere(); w.checkpoint(point);
@@ -278,7 +292,7 @@ export default function toits(): Level {
       // le drap se prend par son bord libre : au pied de l'échelle, c'est elle qu'on touche. D'en haut, il tient bon
       const h = lieu('drap'), e = lieu('echelle'), c = CORDES[ou - 1], dessus = !!c && !occupe && !w.inEcho && p.z >= HAUT - .5 && Math.abs(x - c.axe) < 26 && Math.abs(y - c.y) < 26; h.enabled = (libre && ou >= 0) || dessus; if (dessus) Object.assign(h, { x: c.axe - 14, y: c.y }); else if (ou >= 0) Object.assign(h, { x: ou ? TENDU[ou]!.x0 + 18 : milieu(0).x, y: TENDU[ou]!.y });
       e.enabled = libre && !!c; if (c) Object.assign(e, { x: c.axe, y: c.y + 1 }); lieu('buches').enabled = libre;
-      if (corbeau === 1 && x > 604 && y > 180) { corbeau = 2; w.crow({ x: P.echelle.x, y: P.echelle.y }, { z: P.echelle.z + P.echelle.h - 4, perched: true, seconds: .05 }); son('crow', P.echelle, .7); }
+      accompagner(dt); if (corbeau === 1 && x > 604 && y > 180) { corbeau = 2; w.crow(VEILLE, { z: VEILLE.z, seconds: 1e4 }); son('crow', P.echelle, .7); }
       if (decouvert && x > 430 && w.flags.toits_vu === 1) { w.flags.toits_vu = 2; w.checkpoint('toit'); }
       if (!haut && p.z >= HAUT - .5) { haut = true; w.flags.toits_haut = 1; w.checkpoint('coursive'); }
       if (haut && !parti && p.z >= HAUT - .5 && y < P.coursive.y0 + 9 && w.input.move.y < -.3) sortir();

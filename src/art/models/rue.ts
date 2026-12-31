@@ -1,6 +1,7 @@
 /** OBJETS DE LA RUE (épisode 2). Les grands sont sculptés en 64^3, un voxel par pixel : leur ombre au soleil se lit grandeur nature. */
+import { lumiere } from './lanterne.fenetre';
 import type { VoxelModel } from '../../core/types';
-import { noise3, Sculpt, type P3 } from './sculpt';
+import { noise3, Sculpt } from './sculpt';
 
 /** Échelle de couvreur : deux montants francs, cinq barreaux tous les 12 px, crochets de faîtage. L'un des barreaux est recousu de corde. */
 export function echelle_toit(): VoxelModel {
@@ -198,20 +199,6 @@ export function chapeau(): VoxelModel {
   return s.build();
 }
 
-function lampeAs(lit: boolean): VoxelModel {
-  const s = new Sculpt('lampe_fenetre', 103);
-  const cuivre = s.material('2c1428 5c2838 94443a c87444 f0b060 fff0b8', { grain: 0, wear: .2, dirt: .1 });
-  // soucoupe relevée, tige à bague, cuve ventrue, col : la taille se resserre deux fois, c'est ce qui la dessine de loin
-  const R = (w: number) => w < 1 ? 6.4 : w < 2.2 ? 7.4 : w < 3.2 ? 3.4 : w < 5 ? 1.7 : w < 6 ? 2.6 : w < 7.4 ? 1.7 : w < 9 ? 4.4 : w < 13 ? 6.2 : w < 14.2 ? 5 : w < 15.2 ? 3 : w < 16.4 ? 1.8 : 2.6;
-  s.lathe(0, 0, 0, 17.4, R, cuivre, (u, v, w) => {
-    const eclat = Math.exp(-(((Math.atan2(v, u) - 2.3) / .34) ** 2)) * .34;       // le jour glisse sur la cuve, à gauche
-    return (w < 1 ? .4 : w < 2.2 ? .7 : w < 3.2 ? .36 : w < 7.4 ? .46 : w < 9 ? .3 : w < 13 ? .5 : w < 14.2 ? .72 : w < 16.4 ? .4 : .76) + (w > 9 && w < 14.2 ? eclat - Math.max(0, u) * .03 : 0);
-  }, w => w > 1 && w < 2.2 ? 5.4 : -1);
-  const arc: P3[] = []; for (let i = 0; i <= 10; i++) { const a = -2 + i * .4; arc.push([7.4 + Math.cos(a) * 3, 0, 10 + Math.sin(a) * 3.2]); } s.tube(arc, .8, cuivre, .56);      // anse : un vrai jour dedans
-  s.lathe(0, 0, 17, 19, () => .9, s.material(lit ? 'ff9030 ffd070' : '0d0b1e 2a2030', lit ? { emissive: 1 } : {}), .3);
-  if (lit) s.lathe(0, 0, 18, 27, w => w < 20.6 ? 1.6 + (w - 18) * .34 : 2.5 * Math.sqrt(Math.max(0, (27 - w) / 6.4)), s.material('ff8a2c ffc04c fff0a8', { emissive: 1, grain: 0, wear: 0, dirt: 0 }), (u, v, w) => w < 22.6 ? .9 : .3);
-  return s.build();
-}
-/** Petite lampe à huile de cuivre, flamme nue : elle attend sur un appui de fenêtre. Flamme à 21 px (FIRE_Z). */
-export const lampe_fenetre = () => lampeAs(false);
-export const lampeAllumee = () => lampeAs(true);
+/** Celle de la fenêtre. */
+export const lampe_fenetre = () => lumiere(false);
+export const lampeAllumee = () => lumiere(true);

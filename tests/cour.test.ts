@@ -161,9 +161,6 @@ describe('la cour', { timeout: 120_000 }, () => {
     const deux = essai(poser([['grand_manteau', 566, 234], ['chapeau', 566, 236]], 566, 276)); expect(deux.vu).toContain('main_en_visiere'); expect(deux.pres).toBeGreaterThan(3); expect(manteau.pres).toBeLessThan(2.5); expect(deux.retour).toBeLessThan(2.5);
   });
 
-  it('parti sans sa lanterne, il se retourne et va la chercher', () => {
-    const c = start('quai', [], { cour: 1 }), { w, r, log } = c; r.putLantern(510, 262); expect(w.lantern.carried).toBe(false); c.sortir(); expect(r.until(() => c.gone.length > 0, 3)).toBe(true); expect(c.gone).toEqual(['arche']); expect(log.some(l => l.includes('lantern_take'))).toBe(true); expect(w.player.facing).toBe('s');
-  });
 
   it('reprend à chaque point, dans l\'état où on l\'a laissé', () => {
     for (const cour of [1, -1]) { const c = start('quai', [], { cour }); expect(c.r.state().solids).toEqual(['coque']); expect(c.w.puppets.has('vieille')).toBe(cour === 1); expect(c.w.hotspots.some(h => h.enabled)).toBe(false); c.sortir(); expect(c.gone).toEqual(['arche']); }

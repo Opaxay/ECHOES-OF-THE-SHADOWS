@@ -41,6 +41,7 @@ const vu = (m: VoxelModel): VoxelModel => (m.dessin ?? m).fine ?? m.dessin ?? m;
 const blank = (w: number, h: number): Pixels => ({ w, h, data: new Uint8ClampedArray(w * h * 4) });
 
 export function voxelFrame(model: VoxelModel, yaw: number, flip: Flip): Frame {
+  if (model.peint) return model.peint();
   let byPose = cache.get(model); if (!byPose) cache.set(model, byPose = new Map());
   const key = (((yaw % 16) + 16) % 16) * 3 + flip; let frame = byPose.get(key);
   if (!frame) byPose.set(key, frame = render(vu(model), yaw * YAW_STEP, flip));

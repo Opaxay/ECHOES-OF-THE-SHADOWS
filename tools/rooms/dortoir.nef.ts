@@ -3,6 +3,7 @@ import { LITS, PIEGES, PLAN as P, type Lit } from '../../src/levels/dortoir.room
 import { hex, type Mat } from '../paint/kit';
 import { CHAPEAUX, PETITS_SOULIERS, SOULIERS, cloche, poser } from './dortoir.objets';
 import { M, clamp01, fbm, noise, rng, smooth, type Pinceau } from './dortoir.pinceaux';
+import { plancher } from './dortoir.sols';
 
 const SUIE = hex('0d0b1c');
 const dansNef = (x: number, y: number) => x >= P.ouest && x < P.est && y >= P.nord - 1 && y < P.sud;
@@ -20,17 +21,16 @@ export function passage(x: number, y: number) {
 }
 function sol(d: Pinceau) {
   const R = rng(5150), [fo, fe] = P.filet, allee = (x: number, y: number) => dansNef(x, y) && x >= fo && x < fe && y < P.cloison.y + 1, cote = (x: number, y: number) => dansNef(x, y) && !allee(x, y);
-  // l'allée : longues dalles posées en travers, calmes ; sous les lits, un pavage plus serré
-  for (let y = P.nord - 2; y < P.cloison.y + 1;) { const h = R.int(27, 36); let x: number = fo; const n = R.pick([2, 3, 3]), cuts = Array.from({ length: n - 1 }, (_, i) => (i + 1) / n + R.range(-.09, .09)); for (const c of [...cuts, 1]) { const x1 = Math.round(fo + (fe - fo) * c); d.pierre(x, y, x1 - x, h, M.allee, .46, R, allee, usure); x = x1; } y += h; }
-  for (const [a, b] of [[P.ouest, fo], [fe, P.est]] as const) for (let y = P.nord - 2; y < P.cloison.y + 1;) { const h = R.int(15, 20); for (let x = a - R.int(0, 14); x < b;) { const w = R.int(20, 34); d.pierre(x, y, w, h, R.chance(.72) ? M.dalle : M.dalleB, .36, R, (X, Y) => cote(X, Y) && Y <= P.cloison.y && X >= a && X < b); x += w; } y += h; }
-  for (let y = P.cloison.y + 1; y < P.sud;) { const h = R.int(18, 25); for (let x = P.ouest - R.int(0, 20); x < P.est;) { const w = R.int(28, 46); d.pierre(x, y, w, h, R.chance(.66) ? M.dalle : M.dalleB, .42, R, (X, Y) => dansNef(X, Y) && Y > P.cloison.y, usure); x += w; } y += h; }
+  plancher(d, R, usure);
   // le chemin de la chambre : la pierre y est plus claire, creusée ; son bord d'en bas accroche la lumière. Les joints restent.
   for (let y = P.cloison.y - 8; y < 1172; y++) for (let x = P.ouest; x < P.est; x++) { if (d.s.albedo.data[(y * d.w + x) * 4 + 1]! < 62) continue; const k = passage(x, y), n = Math.floor(k * 3 + (((x + y) & 1) * .5 + (x & 1) * .25)) / 3; if (n > 0) d.shade(x, y, 1 + .26 * n + (k > .5 && passage(x, y + 3) < .5 ? .2 : 0)); }
   // filets de bronze : deux traits qui courent d'un bout à l'autre, usés là où les orteils s'arrêtent
-  for (const x of [fo - 1, fe]) for (let y = P.nord + 2; y < P.cloison.y; y++) { const n = noise(y * .11, x, 5), manque = n > .86; d.put(x, y, M.dalle, .1, -.6, .74, 0); d.put(x + 1, y, manque ? M.dalle : M.bronzeNu, manque ? .12 : .5 + (n - .5) * .5 + (y % 37 === 0 ? -.4 : 0), 0, manque ? .8 : 1, 0); }
+  const bout = 964; // un seul sol : ils se referment avant la cloison, au lieu de couper l'ouverture en deux
+  for (let x = fo - 1; x <= fe + 1; x++) { const n = noise(x * .11, 7, 5), manque = n > .86; d.put(x, bout, M.boisGris, .1, 0, .8, 0); d.put(x, bout + 1, manque ? M.boisGris : M.bronzeNu, manque ? .12 : .5 + (n - .5) * .5 + (x % 37 === 0 ? -.4 : 0), 0, manque ? .8 : 1, 0); }
+  for (const x of [fo - 1, fe]) for (let y = P.nord + 2; y < bout; y++) { const n = noise(y * .11, x, 5), manque = n > .86; d.put(x, y, M.boisGris, .1, -.6, .74, 0); d.put(x + 1, y, manque ? M.boisGris : M.bronzeNu, manque ? .12 : .5 + (n - .5) * .5 + (y % 37 === 0 ? -.4 : 0), 0, manque ? .8 : 1, 0); }
   // où chacun se tient : deux creux de pied, polis
   for (const l of LITS) for (const s of [-1, 1]) {
-    const cx = l.place.x + s * 8, cy = l.place.y + (s * l.cote > 0 ? 2 : -1); for (let y = cy - 5; y <= cy + 5; y++) for (let x = cx - 8; x <= cx + 8; x++) { const u = (x - cx - l.cote * -1.5) / 7, v = (y - cy) / 4, q = Math.hypot(u, v); if (q < 1) d.put(x, y, { ...M.allee, wet: .5 }, .5 + q * .18 + (v > .4 ? .12 : v < -.3 ? -.2 : 0), u * .5, .84 - q * .1, 0); else if (q < 1.26) d.shade(x, y, 1.2); }
+    const cx = l.place.x + s * 8, cy = l.place.y + (s * l.cote > 0 ? 2 : -1); for (let y = cy - 5; y <= cy + 5; y++) for (let x = cx - 8; x <= cx + 8; x++) { const u = (x - cx - l.cote * -1.5) / 7, v = (y - cy) / 4, q = Math.hypot(u, v); if (q < 1) d.put(x, y, { ...M.boisGris, wet: .5 }, .5 + q * .18 + (v > .4 ? .12 : v < -.3 ? -.2 : 0), u * .5, .84 - q * .1, 0); else if (q < 1.26) d.shade(x, y, 1.2); }
   }
   for (const [x, y, rx, ry] of [[118, 1032, 26, 12], [250, 1028, 34, 12], [400, 872, 30, 10], [196, 632, 20, 8], [262, 500, 30, 9], [90, 654, 30, 9]] as const) flaque(d, x, y, rx, ry, x);
 }
