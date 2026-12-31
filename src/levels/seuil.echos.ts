@@ -9,6 +9,7 @@ import { Balle, LACHER, SUR_BOIS } from './balle';
 import { jusqua } from './puits.echos';
 import { image, LAMPE_OMBRE, PORTE_X, souvenir, TABLE_OMBRE } from './seuil.dessins';
 import { PLAN, SEUIL } from './seuil.room';
+import { tendVersLeLit } from './seuil.sonneur';
 
 const S = SEUIL.spawn, MUR = PLAN.mur, PAS = 1 / 60;
 /** Place de la mère qui tient la porte, aujourd'hui comme ce soir-là. */
@@ -121,11 +122,8 @@ export function echos(r: Regie): EchoScene[] {
     son('bell_cracked', 250, .62); w.run(pendant(1.8, k => { g.alpha = .62 * k; })); let foulee = 0; const avance = (x: number) => (function* (): Script { joue(g, 'marche', g.animTime); while (g.x > x) { g.x -= 15 * PAS; if ((foulee -= PAS) < 0) { foulee = 1.05; pas(.5); w.camera.shake(1, .12); } if (m.lookAt) m.lookAt = { x: g.x, z: 66 }; yield 0; } })();
     // alors elle se referme sur lui
     w.run((function* (): Script { yield .5; joue(m, 'couvre_lit'); yield .22; joue(e, 'se_tapit'); son('step_cloth', e.x, .9, .85); yield .66; son('step_wood', m.x, .5, .8); son('step_cloth', e.x, .8, .7); yield .7; m.lookAt = { x: g.x, z: 66 }; })());
-    yield* avance(206); joue(g, 'penche_ecoute'); yield 1.7;
-    // le pire moment
-    joue(e, 'tousse_tapi'); yield .16; son('child_cough', e.x, .2, 1.1); m.dread = .3; m.lookAt = undefined; joue(m, 'couvre_bouche'); yield .8; m.lookAt = { x: g.x, z: 66 };
-    // il a entendu. Et il fait non.
-    yield .3; joue(g, 'non_de_la_tete'); yield 2.6;
+    // il tend sa cloche vers eux, il sonne, il écoute. Et il fait non.
+    yield* tendVersLeLit({ ...o, g, m, e, l, avance });
     // son ombre s'en va avant les planches de la fenêtre, où elle finirait sans tête ; ses pas, eux, continuent
     son('bell_cracked', g.x, .75); yield .8; w.run(pendant(2, k => { g.alpha = .62 * (1 - k * k); })); yield* avance(125); son('bell_cracked', -60, .4); m.lookAt = undefined; yield* pendant(1.6, k => { m.dread = .3 * (1 - k); });
     // elle le serre contre elle ; puis elle regarde ses propres mains
@@ -199,7 +197,7 @@ export function echos(r: Regie): EchoScene[] {
   return [table, lit, atre, porte];
 }
 
-interface Outils {
+export interface Outils {
   w: World;
   son(id: SfxId, x: number, gain?: number, rate?: number, delay?: number): void;
   /** ajoute un petit dessin au mur, retiré avec la scène */

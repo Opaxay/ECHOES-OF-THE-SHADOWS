@@ -136,12 +136,21 @@ const PALIERS = new Uint16Array(64);
 /** Où tombe la vignette, et de combien : le même ovale à chaque image. */
 let OVALE: { i: Uint32Array; q: Float32Array; /** la trame à cet endroit */ t: Float32Array } | null = null;
 const ovale = (w: number, h: number) => { const i: number[] = [], q: number[] = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = smooth(.72, 1.25, Math.hypot((x - 240) / 290, (y - 135) / 175)); if (v > .02) { i.push(y * w + x); q.push(v); } } return { i: Uint32Array.from(i), q: Float32Array.from(q), t: Float32Array.from(i, o => BAYER[((o / w | 0) & 7) << 3 | (o % w & 7)]!) }; };
-export function vignette(b: Buf, k: number, c: Color = hex('07060f')) { const { i: I, q: Q, t: T } = OVALE ??= ovale(b.w, b.h), px = b.px; for (let n = 0; n < I.length; n++) { const q = Q[n]! * k; if (q <= .03) continue; const v = q * 8 + T[n]! | 0; if (v) { const i = I[n]!; px[i] = blendOpaque(px[i]!, c, v >= 8 ? 256 : v * 32); } } }
+/** Quand la force ne change plus d'une image à l'autre, ce qui est à foncer ne se calcule qu'une fois. */
+let FAITE: { k: number; w: number; i: Uint32Array; q: Uint16Array } | null = null, avant = -1;
+const COIN = hex('07060f');
+export function vignette(b: Buf, k: number, c: Color = COIN) {
+  const px = b.px;
+  if (FAITE && FAITE.k === k && FAITE.w === b.w) { const { i, q } = FAITE; for (let n = 0; n < i.length; n++) px[i[n]!] = blendOpaque(px[i[n]!]!, c, q[n]!); return; }
+  const { i: I, q: Q, t: T } = OVALE ??= ovale(b.w, b.h), garde = k === avant, gi: number[] = [], gq: number[] = []; avant = k;
+  for (let n = 0; n < I.length; n++) { const q = Q[n]! * k; if (q <= .03) continue; const v = q * 8 + T[n]! | 0; if (v) { const i = I[n]!, f = v >= 8 ? 256 : v * 32; px[i] = blendOpaque(px[i]!, c, f); if (garde) { gi.push(i); gq.push(f); } } }
+  if (garde) FAITE = { k, w: b.w, i: Uint32Array.from(gi), q: Uint16Array.from(gq) };
+}
 /** Une brume toute faite, 256 x 256, qui se raccorde à elle-même : on la fait glisser au lieu de la recalculer. */
 let BRUME: Float32Array | null = null;
 export const brume = () => BRUME ??= Float32Array.from({ length: 65536 }, (_, i) => { const x = (i & 255) / 256, y = (i >> 8) / 256, n = (f: number, s: number) => { const X = x * f, Y = y * f, a = Math.floor(X), b = Math.floor(Y), u = smooth(0, 1, X - a), v = smooth(0, 1, Y - b), h = (p: number, q: number) => hash(p % f, q % f, s); return mix(mix(h(a, b), h(a + 1, b), u), mix(h(a, b + 1), h(a + 1, b + 1), u), v); }; return (n(12, 1) * .5 + n(25, 2) * .3 + n(51, 3) * .2); });
 /** Ce que les passages gardent d'une image à l'autre et qu'on rend quand ils sont finis. */
-export const oublier = () => { OVALE = BRUME = null; };
+export const oublier = () => { OVALE = BRUME = FAITE = null; };
 /** Ce qu'un passage fait entendre : instant, son, réglages. */
 export type Note = [t: number, nom: string, o?: { x?: number; gain?: number; rate?: number }];
 /** Des poussières qui flottent autour d'un point, sans fin et sans reprise : chacune suit ses propres balancements. */

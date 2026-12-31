@@ -116,6 +116,12 @@ const anims: Record<string, Anim> = {
   penche_ecoute: cles(6, true, [
     [0, { hx: 17.4, hy: 37, ha: 13, hb: 5, bust: 21, dos: 18, cou: 24, tete: 48, bx: -6.4, by: 32.6, f1x: 4.4, f2x: -6 }], [1.8, { bust: 23, tete: 52 }], [2.6, { tete: 52, bust: 23 }], [3.1, { tete: 38, cou: 20 }], [4, { tete: 37, cou: 20, bust: 22 }], [4.8, { tete: 47, cou: 24 }],
   ], { fondu: 1.1 }),
+  // Il s'arrête, ramène la hampe contre son épaule, et la tend devant lui à bout de bras, un pied en avant : la cloche s'arrête net, et c'est son poids qui la fait sonner ('sonne'). Il ne la relève pas ; c'est la capuche qui s'approche, et il écoute ce qui revient.
+  tend_cloche: cles(7.4, false, [
+    [0, {}], [0.4, { by: 33.4, bust: 0, tete: 28 }], [1, { hx: 3.6, hy: 41, ha: -30, hb: 5.4, bust: -7, dos: 5, cou: 13, tete: 13, bx: -1.6, by: 34.2 }], [1.32, { hx: 3, hy: 41.2, ha: -33, bust: -7.6, tete: 12, bx: -2, by: 33.8, f1x: 2, f1y: 0 }], [1.5, { f1x: 9, f1y: 2.6 }],
+    [1.66, { hx: 19, hy: 41.6, ha: 71, hb: 6, bust: 15, dos: 12, cou: 18, tete: 30, bx: 3.4, by: 32.4, f1x: 13.4, f1y: 0 }, 'choc'], [2.05, { hx: 17.8, hy: 41, ha: 69, bust: 13 }], [2.4, { hx: 18.4, hy: 41.2, ha: 70, bust: 13.6, by: 32.8 }], [3, { tete: 30, cou: 18 }],
+    [3.9, { tete: 47, cou: 25, dos: 17, bust: 17, bx: 1.4, hx: 18.8, hy: 41, ha: 70.6 }], [5.4, { tete: 49, cou: 25, dos: 17, bust: 17.6, hx: 18.6, ha: 70 }], [7.4, { tete: 47, cou: 24, dos: 17, bust: 17, hx: 18.6, hy: 40.8, ha: 70.4, bx: 1.4, by: 32.6, f1x: 13.4 }],
+  ], { fondu: 0.4, evts: [{ t: 1.66, nom: 'sonne' }] }),
   // Deux officiants au même pas, une toile tendue entre eux, vide. Les sangles pendent.
   civiere: { duree: 2, boucle: true, vitesse: vitesse(6, 0.66, 2), jeu: (t, q) => { const f = t / 2, c = Math.cos(f * TAU * 2); Object.assign(q, { hampe: 0, civiere: 1, bust: 1, tete: 26 + 2 * c, m1x: 2.6, m1y: -21.4 + 0.5 * c, m2x: 3.4, m2y: -21 + 0.5 * c, o1: 0, o2: 0 }); pas(f, q, 6, 1.8, { bob: 1.4, appui: 0.66 }); } },
   // La hampe passe par-dessus l'épaule et reste dans son dos. Quatre pas ; il descend à genoux, glisse les bras dessous, attend un souffle, et se relève avec elle.

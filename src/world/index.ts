@@ -33,6 +33,7 @@ import { Reprise } from './reprise';
 import { Hero } from './player';
 import { Gravures } from './gravures';
 import { Sort } from './sort';
+import { Ondes, type DefOnde } from './ondes';
 import { Ronde } from './ronde';
 import { buildScene } from './scene';
 import { Scripts } from './scripts';
@@ -107,7 +108,7 @@ export class GameWorld implements World {
   readonly rand = new Rand(20260);
   readonly hero = new Hero(this); readonly hand = new Hand(this); readonly lamp = new LanternCtl(this); readonly lampes = new Lampes(this); readonly beliefs = new Beliefs(this);
   readonly watcherAI = new Watchers(this); readonly snuffing = new Snuff(this); readonly crowBird = new Crow(this); readonly camera = new Camera();
-  readonly hushes: Hushes; readonly traces = new Traces(this); readonly back = new Derriere(this); readonly semis = new Semis(this); readonly gravures = new Gravures(this); /** ce que la cloche lance quand elle sonne */ readonly sort = new Sort(this);
+  readonly hushes: Hushes; readonly traces = new Traces(this); readonly back = new Derriere(this); readonly semis = new Semis(this); readonly gravures = new Gravures(this); /** ce que la cloche lance quand elle sonne */ readonly sort = new Sort(this); /** le son d'une grande cloche, sur un mur, dans un souvenir */ readonly ondes = new Ondes();
   readonly peur: Peur; readonly casque: Casque; /** les bruits qui dessinent */ readonly sons = new Sons();
   readonly cadres = new Cadres(this); readonly choix = new Choix(this); readonly jour = new Jour(this); readonly blocs = new Blocs(this); private appels = new Appels(this);
   readonly dots = new Particles(this.rand); readonly scripts = new Scripts();
@@ -149,7 +150,7 @@ export class GameWorld implements World {
     Object.assign(this.player, { frozen: false, anim: null, animSpeed: 1, charge: false, montree: false, visible: true, veiled: false, raised: false, facing: 's', hasBell: true, hasHelmet: false }); Object.assign(this.lantern, { lit: true, carried: true }); this.player.hasLantern = true;
     this.hero.teleport(this.spawnOf(checkpoint) ?? { x: this.room.art.w / 2, y: this.room.art.h / 2 });
     if (!net) this.peur.clear(); this.camera.focus = null; this.camera.frame(null, 0); this.cadres.clear(); this.camera.bounds = { x: 0, y: 0, w: this.room.art.w, h: this.room.art.h }; this.camera.snap();
-    if (!net) this.audio.musicPart?.(0); this.deps.audio.place?.(level.id); this.hushes.settle(); this.traces.enter(); this.semis.enter(); this.gravures.enter(); this.sort.finir();
+    if (!net) this.audio.musicPart?.(0); this.deps.audio.place?.(level.id); this.hushes.settle(); this.traces.enter(); this.semis.enter(); this.gravures.enter(); this.sort.finir(); this.ondes.finir();
     if (!net) this.post.fade = 1; const runs = this.fadeRuns; this.entrant = true; level.init(this, checkpoint); this.entrant = false; this.arrival = null;
     // un niveau qui s'ouvre sur une cinématique (héros gelé) ou lance son propre fondu garde la main sur le noir
     if (!net && !encore && this.fadeRuns === runs && !this.player.frozen) this.system.run(this.fade(0, 1.1));
@@ -197,7 +198,7 @@ export class GameWorld implements World {
       this.dots.update(dt, this.time, this.room, { ...this.camera.pos, w: VIEW_W, h: VIEW_H }, (at, mat) => this.drip(at, mat), (x, y) => this.floorAt(x, y));
     }
     else if (this.snuffing.veille) { this.updatePuppets(DT); this.dots.update(DT, this.clock, this.room, { ...this.camera.pos, w: VIEW_W, h: VIEW_H }, () => {}, (x, y) => this.floorAt(x, y)); } // tout s'est tu, mais ce qui respire respire encore
-    this.updateEcho(DT); this.peur.update(DT); this.updateMood(DT); this.semis.update(DT); this.sort.update(DT); this.gravures.update(DT); this.lean(DT); this.cadres.update(DT);
+    this.updateEcho(DT); this.peur.update(DT); this.updateMood(DT); this.semis.update(DT); this.sort.update(DT); this.ondes.update(DT); this.gravures.update(DT); this.lean(DT); this.cadres.update(DT);
     this.camera.souvenir = this.inEcho; this.camera.update(DT, this.player.pos, this.player.z, this.snuffing.active ? { x: 0, y: 0 } : this.player.vel, { x: 0, y: 0 });
     this.choix.update(DT); this.hushes.update(DT); this.teach(); this.audio.listener(this.player.pos.x, this.player.pos.y); this.syncLoops();
     this.appuis.apres(); if (this.leaving?.wait !== undefined) this.cross();
@@ -406,6 +407,7 @@ export class GameWorld implements World {
   get echoId(): string | null { return this.echoOf?.scene.id ?? null; }
   /** La première fois qu'un souvenir se joue, il le regarde : tourné vers lui, sans un pas ni un geste. Déjà vu, il va où il veut. Échap en sort toujours. */
   get captif() { const e = this.echoOf?.scene; return !!e && !e.libre && !this.flags['echo_' + e.id]; }
+  onde(d: DefOnde) { return this.ondes.lancer(d); }
   get inSnuff() { return this.snuffing.active; }
   get crowAlive() { return this.crowBird.alive; }
   get crowAt() { const { alive, x, y, z, facing, carrying, bec } = this.crowBird; return alive ? { x, y, z, facing, carrying, bec } : null; }

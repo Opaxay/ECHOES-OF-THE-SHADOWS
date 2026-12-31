@@ -60,6 +60,10 @@ function piste(l: number) {
 /** Il se jette et il revient sans quitter sa place : le chemin est dans le geste, et il grandit avec lui (`ech`). */
 function surPlace(a: Anim): Anim { const r = a.avance!, { avance: _, ...reste } = a; return { ...reste, jeu: (t, q) => { a.jeu(t, q); q.x = r(t); } }; }
 
+/** Dressé : où ses pattes tiennent l'échelle, px devant lui et au-dessus du sol ; et comment il s'y tient. */
+const PRISE = { x1: 12.4, z1: 21, x2: 11.4, z2: 20.4 } as const;
+const DRESSE: PuppetPose = { py: 21.6, px: 4, hx: -2.2, hy: 11.2, arc: -0.4, cou: 20, tete: -42, o1: 1, o2: 0.6, qa: -134, qc: 2, a1x: PRISE.x1, a1y: PRISE.z1, a2x: PRISE.x2, a2y: PRISE.z2, p1x: -1.6, p1y: 0, p2x: -4.4, p2y: 0, j1: 16, j2: 16, rf: 0.9, ra: 1.2 };
+
 const anims: Record<string, Anim> = {
   debout: cles(5, true, [[0, {}], [1.6, { tete: 4, o1: 0.7 }], [2.8, { tete: 14, o1: 0.3 }], [3.4, { qa: -108 }]]),
 
@@ -243,10 +247,19 @@ const anims: Record<string, Anim> = {
   }),
   // ───── fin de la balle ─────
 
-  // Une seule note, tenue jusqu'au bout du souffle.
-  hurle: cles(6, false, [
-    [0, { ...assis, o1: 0.2, o2: 0.1, tete: 6 }], [0.7, { cou: 40, tete: 22, py: 12.2, px: 3 }], [1.6, { cou: 2, tete: -66, py: 13.6, px: 2, o1: -0.9, o2: -0.9, gueule: 0.1, ra: 0 }], [1.8, { gueule: 0.5 }], [3.9, { cou: -4, tete: -74, gueule: 0.42, py: 13.8 }], [4.4, { gueule: 0.05, cou: 6, tete: -56 }], [5.2, { cou: 34, tete: 16, py: 12.4, o1: -0.3, ra: 1 }], [6, { cou: 36, tete: 18, o1: 0, o2: 0 }],
-  ], { evts: [{ t: 1.75, nom: 'hurle' }], plus: (t, q) => { const k = lisse(1.8, 2.4, t) * (1 - lisse(3.9, 4.3, t)); plus(q, 'tete', 2 * Math.sin(t * 30) * k); plus(q, 'gueule', 0.06 * Math.sin(t * 26) * k); } }),
+  // ───── L'ADIEU DU PUITS (puits.adieu.ts) ─────
+  // Au pied de l'échelle : la croupe se tasse, l'avant s'envole, et les deux pattes se posent sur un barreau. Il ne monte pas plus haut.
+  se_hisse: enRoute(cles(1.15, false, [
+    [0, { cou: 36, tete: -10, o1: 1, o2: 0.6 }], [0.3, { py: 11, hy: 9.6, hx: -5, px: 5.4, cou: 28, tete: -26, arc: 1, j1: 34, j2: 34 }], [0.62, { py: 19.6, px: 2.6, hx: -3.6, hy: 10.6, arc: 0, cou: 20, tete: -30, qa: -128 }], [0.8, { py: 22, px: 4.2, hx: -2.2, hy: 11.6, j1: 12, j2: 12 }, 'choc'], [1.15, { py: 21.6, px: 4, hx: -2.2, hy: 11.2, cou: 20, tete: -42, arc: -0.4, qa: -134, qc: 2, j1: 16, j2: 16 }],
+    [0.3, { a1x: 7, a1y: 0 }], [0.36, { a2x: 5, a2y: 0 }], [0.52, { a1x: 10, a1y: 12 }], [0.72, { a1x: PRISE.x1, a1y: PRISE.z1 }, 'choc'], [0.58, { a2x: 8.6, a2y: 12 }], [0.8, { a2x: PRISE.x2, a2y: PRISE.z2 }, 'choc'],
+  ], { fondu: 0.2, evts: [{ t: 0.7, nom: 'barreau' }] }), [[0, 0], [1.15, 0]], { p1: [-6.4, [0.06, 0.24, -1.6, 1.4]], p2: [-8.6, [0.16, 0.34, -4.4, 1.4]] }),
+  // Debout contre l'échelle. Il cherche plus haut, la patte glisse ; il appelle deux fois ; puis son front se pose sur le bois.
+  // (six secondes de geste ; ensuite il reste ainsi, le front sur le bois)
+  appelle: cles(12.8, false, [
+    [0, { ...DRESSE }], [0.5, { a1x: PRISE.x1, a1y: PRISE.z1 }], [0.85, { a1x: PRISE.x1 - 0.6, a1y: PRISE.z1 + 6.4, py: 22.8, px: 4.6, cou: 14, tete: -50 }], [1.05, { a1x: PRISE.x1 + 0.2, a1y: PRISE.z1 + 6 }], [1.35, { a1x: PRISE.x1, a1y: PRISE.z1, py: 21.4, px: 4, cou: 20, tete: -42 }, 'choc'],
+    [1.7, { o1: 0.2, o2: 0 }], [2, { cou: 8, tete: -58, gueule: 0.06, o1: -0.7, o2: -0.7, py: 22.2 }], [2.1, { gueule: 0.42 }], [2.9, { gueule: 0.36, tete: -62 }], [3.1, { gueule: 0.04, tete: -52, cou: 14 }], [3.35, { cou: 6, tete: -62 }], [3.45, { gueule: 0.46 }], [4.3, { gueule: 0.34, tete: -66, py: 22.4 }], [4.6, { gueule: 0.02 }],
+    [5.7, { cou: 34, tete: 40, py: 20.4, px: 3.2, o1: -0.6, o2: -0.6, qa: -152, qc: -8 }], [6.4, { cou: 36, tete: 44, py: 20.2 }],
+  ], { fondu: 0.3, evts: [{ t: 0.8, nom: 'griffe' }, { t: 1.34, nom: 'barreau' }, { t: 1.92, nom: 'appelle' }, { t: 3.25, nom: 'appelle_bas' }], plus: (t, q) => { const k = lisse(2.1, 2.3, t) * (1 - lisse(2.8, 3, t)) + lisse(3.45, 3.7, t) * (1 - lisse(4.3, 4.6, t)); plus(q, 'gueule', 0.06 * Math.sin(t * 28) * k); plus(q, 'tete', 1.6 * Math.sin(t * 31) * k); } }),
 };
 
 // ───────────────────────── OS ─────────────────────────

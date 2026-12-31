@@ -2,8 +2,9 @@
  * LE PUITS. Réveil, premier témoin, remonter. Aucun mot : la règle du jeu s'apprend en regardant un chien.
  * La vérité du lieu est dans docs/SPOILERS.md §3 ; rien ici ne doit la souligner.
  */
-import type { DrawSprite, Frame, Light, PlacedObject, Rect, Vec2 } from '../core/types';
+import type { DrawSprite, Frame, Light, PlacedObject, Puppet, Rect, Vec2 } from '../core/types';
 import type { EchoScene, Level, Script, World } from './api';
+import { Adieu } from './puits.adieu';
 import { Chien, type Disque } from './puits.chien';
 import { Clochette } from './puits.cloche';
 import { ECHELLE, TACHE, echelle } from './puits.dessins';
@@ -175,9 +176,9 @@ export default function puits(): Level {
   }
   /** Ce qu'on laisse derrière soi, vu d'en haut. */
   function* adieu(): Script {
-    const p = w.player, prise = p.bag.includes('balle'), bougie = w.braziers[0]!.lit, y0 = p.pos.y, x0 = p.pos.x;
+    const ainsi = (q: Puppet, v: number) => new Adieu(q, v, G.ladder.x), p = w.player, prise = p.bag.includes('balle'), bougie = w.braziers[0]!.lit, y0 = p.pos.y, x0 = p.pos.x;
     // il s'enfonce : de plus en plus loin, il avance de moins en moins à l'image, et sa lueur baisse avec lui
-    p.frozen = true; p.vel = { x: 0, y: 0 }; p.facing = 'n'; p.anim = 'walk'; if (prise || !bougie) chien.resterSeul(); w.setPlatform('galerie', true, { ...GALERIE, y: y0 - LENT * PERDU - 1, h: MUR - y0 + LENT * PERDU + 1 }, G.gallery.z);
+    p.frozen = true; p.vel = { x: 0, y: 0 }; p.facing = 'n'; p.anim = 'walk'; if (prise || !bougie || !chien.joue) chien.partir(ainsi); w.setPlatform('galerie', true, { ...GALERIE, y: y0 - LENT * PERDU - 1, h: MUR - y0 + LENT * PERDU + 1 }, G.gallery.z);
     const peint: DrawSprite[] = [], haut = (y0 - NOIR) / .98, main = { x: 0, y: 0 }; let lueur: Light | null = null, force = 0, pas = 0;
     for (let t = PAS; t < PERDU; t += PAS, yield 0) { // déjà en route : il arrive en marchant
       const k = t / PERDU, loin = LENT * t, dy = loin - haut * (1 - Math.exp(-loin / haut)); p.pos = { x: x0 + (G.ladder.x - x0) * k, y: y0 - loin };
@@ -188,9 +189,13 @@ export default function puits(): Level {
     }
     p.anim = null; w.lights = w.lights.filter(l => l !== lueur); silhouette(peint, 0, 0); yield .4;
     // la flamme partie, il ne reste que ce qu'on lui a laissé
-    const joue = !prise && bougie && chien.joue; jouer('silence', 1.5); yield* pendant(2.2, () => { w.camera.focus = { x: chien.p.x + (joue ? 20 : 0), y: 178 }; });
-    w.flags.puits_chien = joue ? 1 : prise ? -1 : 0;
-    if (joue) { w.weigh(.35); yield 3.6; } else { chien.resterSeul(); w.weigh(prise ? (bougie ? -.2 : -.3) : bougie ? .1 : -.1); yield 1; chien.hurler(); yield 3.6; }
+    const joue = !prise && bougie && chien.joue;
+    // un seul mouvement, et l'image attend qu'il soit fini, jamais l'inverse
+    if (joue) chien.jouerEncore(); const lui = joue ? null : chien.partir(ainsi); jouer('silence', 1.5); w.run((function* () { yield 1.1; lui?.plaindre(); })());
+    // la flamme partie, l'oeil s'habitue au noir : la pierre s'éclaircit un peu, et lui s'y découpe
+    const nuit = structuredClone(w.ambience), oeil = (v: readonly number[], k: number) => v.map(c => c * (1 + .9 * k * k * (3 - 2 * k))) as [number, number, number];
+    yield* pendant(2.2, k => { w.camera.focus = { x: chien.p.x + (joue ? 20 : 0), y: 178 }; w.ambience.ambient = oeil(nuit.ambient, k); w.ambience.ambientGround = oeil(nuit.ambientGround ?? nuit.ambient, k); }); w.flags.puits_chien = joue ? 1 : prise ? -1 : 0; w.weigh(joue ? .35 : prise ? (bougie ? -.2 : -.3) : bougie ? .1 : -.1);
+    if (joue) yield 3.6; else yield* jusque(() => { w.camera.focus = { x: chien.p.x, y: 178 }; return !!lui?.fini; }, 12);
     w.goto('lavoir', 'start');
   }
   function sortie(dt: number) {

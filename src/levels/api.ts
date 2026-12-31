@@ -2,11 +2,13 @@
  * CONTRAT entre le coeur du jeu (src/world/) et les niveaux (src/levels/*).
  * Le coeur implémente World ; chaque niveau implémente Level et ne touche qu'à World.
  */
+import type { DefOnde, OndeVue } from '../world/ondes';
 import type { Marque } from '../world/marques';
 import type {
   Action, AudioEngine, Flip, Input, ItemId, Light, Occluder, PlacedObject, PropId, Puppet, Rect, RGB, RoomDef, Scene, ShapeMatch, Vec2, Vec3, ShadowQuery, ShadowMask, Particle, DrawSprite, Screen, Frame, FloorMat } from '../core/types';
 import type { Feuille } from '../ui/feuille';
 import type { Registre, ScenarioRegistre } from '../ui/registre';
+import type { Look } from '../world/body';
 import type { SceneId, SceneMatch } from '../world/shadowscene';
 
 export type LevelId = 'puits' | 'lavoir' | 'seuil' | 'dehors' | 'toits' | 'cour' | 'arche' | 'dortoir' | 'fonderie' | 'lampes' | 'coulisses' | 'salle' | 'dessous'
@@ -107,6 +109,8 @@ export interface Watcher {
   evite?: Vec2 | null;
   /** tout à ce qu'il fait : il ne nous voit pas, et rien ne se tend autour de lui */
   occupe?: boolean;
+  /** ce qu'on voit de lui à la place de son corps ordinaire, quand une scène peinte d'un bloc le tient (src/levels/dortoir.gestes.ts). `at` : où l'image se pose */
+  vue?: (Look & { at: Vec2 }) | null;
   /** celui à l'oiseau gravé : mêmes gestes, sa cloche, et une seconde petite note à chaque coup (src/world/oiseau.ts) */
   oiseau?: boolean;
   /** 0..1, défaut 1 : il s'efface le temps d'un souvenir, pour ne pas en cacher les ombres */
@@ -289,6 +293,8 @@ export interface World {
    * Inutile après `noise` ou `audio.sfx(id, { x, y })` : pas, chocs, portes, chaînes, voix et veilleurs dessinent déjà (src/world/bruits.ts) ; au même endroit au même instant, une seule onde, celle qui va le plus loin.
    * Sous .35, un bruit ne remplit pas les surfaces : il souligne. `o` : portée (px) et vitesse (px/s) à la main, pour une salle plus longue que ce que porte la cloche (560 px, 480 px/s) */
   ping(at: Vec3, power: number, o?: { reach?: number; speed?: number }): void;
+  /** le son d'une grande cloche qui passe sur un mur, dans un souvenir : on le voit s'ouvrir et s'éteindre (src/world/ondes.ts) */
+  onde(d: DefOnde): OndeVue;
   /** pendant ce temps, un bruit plus fort couvre tous les autres : aucun veilleur n'entend rien. Appelé dans onBell, il couvre aussi ce coup de cloche */
   cover(seconds: number): void;
   /** le dernier coup de sa petite cloche, tant qu'il se voit : d'où il part, son âge (s) ; et combien il en a donné ici */ readonly sons: { readonly bell: { readonly pos: Vec3; readonly age: number } | null; readonly strikes: number };

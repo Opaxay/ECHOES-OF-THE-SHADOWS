@@ -11,6 +11,7 @@ import type { Puppet, Vec2 } from '../core/types';
 import { PUPPET_ANIMS, tournure } from '../puppets/index';
 import { PISTE, PIVOT, TOUR } from '../puppets/chien';
 import type { World } from './api';
+import type { Adieu } from './puits.adieu';
 
 /** Disque d'ombre vu au mur : centre et rayon, en coordonnées du mur. */
 export interface Disque { x: number; z: number; r: number; /** la balle est là, posée ou tenue ; faux : on la promène du regard avant de la poser */ vrai: boolean }
@@ -23,7 +24,7 @@ export interface Regards {
   /** l'échelle est descendue et sa balle est dans notre sac : elle ne reviendra plus */
   perdue: boolean;
 }
-export type EtatChien = 'garde' | 'eveil' | 'suit' | 'cherche' | 'rentre' | 'repos' | 'veille' | 'seul' | 'hurle';
+export type EtatChien = 'garde' | 'eveil' | 'suit' | 'cherche' | 'rentre' | 'repos' | 'veille';
 
 const MUR = { y: 196, x0: 160, x1: 602 }, ACC = 250;
 const VITE = { marche: 25, trotte: 56, court: 122 } as const;
@@ -32,12 +33,12 @@ const VUE_ECHELLE = 84;
 /** Sans sa balle, il n'approche pas plus près de l'échelle, px. */
 const OSE = 160;
 /** Comment chaque geste le tient : 0 couché, 1 assis, 2 sur ses pattes. D'une tenue à l'autre il y a toujours un geste, jamais un fondu. */
-const TENUE: Record<string, number> = { couche: 0, dort: 0, dresse_oreilles: 0, se_couche: 0, s_allonge: 0, attend_assis: 1, regarde_haut: 1, assis_ordre: 1, hurle: 1, assied: 1 };
+const TENUE: Record<string, number> = { couche: 0, dort: 0, dresse_oreilles: 0, se_couche: 0, s_allonge: 0, attend_assis: 1, regarde_haut: 1, assis_ordre: 1, assied: 1 };
 const tenue = (a: string) => TENUE[a] ?? 2;
 /** [de][vers] : le geste, et son allure */
 const PASSE: [string, number][][] = [[['', 1], ['leve', 1.7], ['leve', 1.7]], [['s_allonge', 1], ['', 1], ['se_dresse', 1.5]], [['se_couche', 1.1], ['assied', 1.15], ['', 1]]];
 /** Ce qui ne se coupe pas : une patte serait en l'air. */
-const ENTIERS = new Set(['leve', 'se_dresse', 'assied', 's_allonge', 'se_couche', 'volte', 'bondit_arriere', 'apaise']);
+const ENTIERS = new Set(['leve', 'se_dresse', 'assied', 's_allonge', 'se_couche', 'volte', 'bondit_arriere', 'apaise', 'se_hisse']);
 /** Sa taille ne change que s'il bouge : retombé de son bond, il ne rapetisse qu'en revenant sur ses pas, de l'un à l'autre de ces instants du geste, s. */
 const REVIENT = [1.06, 2.4] as const;
 /** On est parti : il gronde encore ce temps-là, s, avant de se calmer. */
@@ -123,6 +124,8 @@ export class Chien extends Pattes {
   /** hauteur de la vraie échelle quand elle descend devant lui ; -1 : rien ne tombe */
   private chute = -1;
   private graine = 7; private obeit = 0;
+  /** l'adieu en cours ; on part, et il joue encore */
+  private adieu: Adieu | null = null; private encore = false;
 
   constructor(private w: World, private o: { foyer: number; echelle: number; x: number; ami: boolean; onAmi: () => void; onChasse: () => void }) {
     super(w.puppet('chien', { kind: 'chien', x: o.x, screenId: 'mur', anim: 'couche', facing: 1, eyes: .35 })); this.etat = o.ami ? 'repos' : 'garde';
@@ -142,6 +145,7 @@ export class Chien extends Pattes {
     const visible = r.disque; this.perdu = visible ? 0 : this.perdu + dt; if (visible) this.percevoir(visible, dt); else this.vu.v *= Math.exp(-4 * dt);
     if (this.etat !== 'garde') { this.colere = vers(this.colere, 0, dt * 1.5); p.scale = 1 + 1.15 * doux(this.colere); p.dread = vers(p.dread, 0, dt * .6); }
     if (this.etat !== 'suit') this.croit = vers(this.croit, 0, dt * 1.8);
+    if (this.adieu) { this.adieu.update(dt); this.yeux(this.adieu.regard, dt); return; }
     // quoi qu'il fasse, il accourt jusqu'où il ose, s'arrête loin d'elle, et le dit : c'est de lui qu'elle avait besoin. S'il a sa balle sous les yeux, ou qu'il garde, il gémit de là où il est
     if (visible && this.etat !== 'suit' && this.etat !== 'garde') this.plainte = 0;
     if (this.plainte > 0 && this.colere < .02 && !this.assaut && (this.etat === 'garde' || this.etat === 'repos' || this.etat === 'suit' || this.etat === 'cherche' || this.etat === 'rentre')) {
@@ -166,8 +170,6 @@ export class Chien extends Pattes {
       case 'garde': if (visible?.vrai && this.colere < .5 && !this.assaut) { this.va('eveil'); this.w.audio.sfx('dog_whine', { x: p.x, y: MUR.y, gain: .7 }); } else this.garder(dt, visible); break;
       case 'eveil': this.eveil(dt); break;
       case 'suit': if (this.perdu > (this.croit > .5 ? .7 : .25)) this.va('cherche'); else this.suivre(dt, r.echelle); break;
-      case 'seul': this.yeux(.7, dt); if (r.depart ? !this.auPied(dt) : this.v && !this.freiner(dt)) break; if (this.versLui(this.o.echelle, 0)) this.anim('attend_assis'); this.regarde(this.o.echelle, 112); break;
-      case 'hurle': this.anim('hurle'); this.yeux(.2, dt); break;
       default:
         if (visible) { if (this.t > 1.5) this.excite = Math.max(this.excite, .7); this.va('suit'); break; }
         if (r.depart && this.etat !== 'veille') this.va('veille');
@@ -244,7 +246,7 @@ export class Chien extends Pattes {
       if (g.reste > 0 && (g.anim === 'saute_vers' || loin < 26)) return; this.geste = null;
     }
     if (loin > (this.v ? 1.6 : 9) || bouge) { this.calme = 0; if (loin > 3 && !this.aller(but, loin > 74 ? VITE.court : loin > 20 ? VITE.trotte : VITE.marche, dt, true)) { this.croit = vers(this.croit, 0, dt * 2.4); return; } }
-    this.v = 0; this.calme += dt; const temoin = Math.abs(p.x - this.o.echelle) < VUE_ECHELLE;
+    this.v = 0; this.calme += dt; if (this.encore) { this.agir('joue'); return; } const temoin = Math.abs(p.x - this.o.echelle) < VUE_ECHELLE;
     if (temoin && this.calme > .5 && echelle >= 1) { this.croire(dt); return; }
     this.croit = vers(this.croit, 0, dt * 2.4); if (!this.versLui(u.x)) return;
     // presque : il hésite, un coup d'oeil, puis revient à sa balle
@@ -286,19 +288,19 @@ export class Chien extends Pattes {
   }
   private veiller(dt: number) {
     const h = this.w.player; this.yeux(.7, dt); if (!this.auPied(dt)) { this.t = 0; return; }
-    this.v = 0; if (this.face(1)) this.anim(this.t % 11 < 6 ? 'gemit' : 'attend_assis'); this.regarde(h.pos.x, h.z + 16);
+    this.v = 0; if (this.face(1)) this.anim('gemit'); this.regarde(h.pos.x, h.z + 16);
   }
   /** Au pied de l'échelle ; de loin, il court. */
   private auPied(dt: number) { const pied = this.o.echelle - 27, d = Math.abs(this.p.x - pied); return d < 3 || this.aller(pied, d > 74 ? VITE.court : VITE.trotte, dt, true); }
   /** On touche au manteau : il lève la tête, il se lève presque. */
   tressaillir() { if (this.etat === 'repos') { if (this.p.anim === 'couche') { this.p.anim = 'dresse_oreilles'; this.p.animTime = 0; } this.w.audio.sfx('dog_whine', { x: this.p.x, y: MUR.y, gain: .5 }); this.va('cherche'); } }
-  /** On s'en va : où qu'il soit, il s'assoit et il regarde le noir où l'on est entré. */
-  resterSeul() { this.va('seul'); }
-  hurler() { this.va('hurle'); }
+  /** On s'en va : l'adieu, en un seul mouvement (puits.adieu.ts). S'il joue avec sa balle, il joue jusqu'au bout. */
+  partir(ainsi: (p: Puppet, v: number) => Adieu) { this.geste = null; return this.adieu ??= ainsi(this.p, this.v); }
+  jouerEncore() { this.encore = true; }
   /** Deux fois, la lanterne : quelqu'un, il y a longtemps, lui demandait ça. Le gardien l'entend aussi, mais il garde. */
   ordre() {
     if (this.etat === 'garde') { if (this.colere < .02) this.oreille = 1.6; return; }
-    if (this.etat === 'eveil' || this.etat === 'seul' || this.etat === 'hurle' || this.croit > 0 || this.obeit > 0) return; this.obeit = 6.5; this.geste = null;
+    if (this.etat === 'eveil' || this.croit > 0 || this.obeit > 0) return; this.obeit = 6.5; this.geste = null;
   }
   /** Un bruit au pied de l'échelle : il lève la tête un instant, puis la repose. */
   entendre() { this.oreille = 2.4; }
@@ -310,9 +312,12 @@ export class Chien extends Pattes {
   /** Sons calés sur ses gestes. */
   bruit(ev: string) {
     const at: Vec2 = { x: this.p.x, y: MUR.y }, s = this.w.audio, k = this.p.alpha;
-    if (ev === 'grogne') s.sfx('dog_growl', { ...at, gain: .9 }); else if (ev === 'claque') s.sfx('dog_bark', { ...at, gain: 1, rate: .72 });
+    // l'adieu
+    if (ev === 'barreau') s.sfx('step_wood', { ...at, gain: .55, rate: 1.15 }); else if (ev === 'griffe') s.sfx('item_rotate', { ...at, of: 'chaise', gain: .5, rate: 1.3 });
+    else if (ev === 'appelle') s.sfx('dog_whine', { ...at, gain: 1, takes: [1, 2] }); else if (ev === 'appelle_bas') s.sfx('dog_whine', { ...at, gain: .85, rate: .88, takes: [4, 5] });
+    else if (ev === 'grogne') s.sfx('dog_growl', { ...at, gain: .9 }); else if (ev === 'claque') s.sfx('dog_bark', { ...at, gain: 1, rate: .72 });
     else if (ev === 'aboie') s.sfx('dog_happy', { ...at, gain: .55 * k }); else if (ev === 'gemit') s.sfx('dog_whine', { ...at, gain: .7 * k });
-    else if (ev === 'hurle') s.sfx('dog_whine', { ...at, gain: 1, rate: .55 }); else if (ev === 'croc') s.sfx('dog_happy', { ...at, gain: .35 * k, rate: 1.2 }); else if (ev === 'pose') s.sfx('step_dirt', { ...at, gain: .35 * k });
+    else if (ev === 'croc') s.sfx('dog_happy', { ...at, gain: .35 * k, rate: 1.2 }); else if (ev === 'pose') s.sfx('step_dirt', { ...at, gain: .35 * k });
     else if (ev === 'retombe') s.sfx('step_dirt', { ...at, gain: 1, rate: .6 });
   }
 }

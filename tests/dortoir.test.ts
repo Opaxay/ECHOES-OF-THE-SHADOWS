@@ -169,7 +169,7 @@ describe('le dortoir', { timeout: 120_000 }, () => {
   it('celui à l\'oiseau vient compter les lits : il ne passe jamais à travers nous, où qu\'on se soit arrêté au seuil', () => {
     for (const x of [268, 276, 290, 306, 324, 345, 368]) {
       const { w, r } = start('chambre', CLOCHE), v = w.watchers.find(q => q.id === 'oiseau')!; w.player.pos = { x, y: 1100 }; r.wait(.1); r.press('up', true); expect(r.until(() => w.player.frozen, 3)).toBe(true); r.press('up', false);
-      let pres = 99; r.until(() => { if (v.anim === 'walk') pres = Math.min(pres, Math.hypot(v.pos.x - w.player.pos.x, v.pos.y - w.player.pos.y)); return v.anim === 'chevet_agenouille'; }, 40); expect(v.anim).toBe('chevet_agenouille'); expect(pres, `${x}`).toBeGreaterThan(46);
+      let pres = 99; r.until(() => { if (v.anim === 'walk') pres = Math.min(pres, Math.hypot(v.pos.x - w.player.pos.x, v.pos.y - w.player.pos.y)); return v.anim === 'chevet_tate'; }, 40); expect(v.anim).toBe('chevet_tate'); expect(pres, `${x}`).toBeGreaterThan(46);
     }
   });
   it('la cloche reprise, il ne caresse pas le vide : le bout du traversin est sous sa main', () => {

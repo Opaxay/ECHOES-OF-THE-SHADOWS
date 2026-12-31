@@ -88,8 +88,8 @@ describe('le puits', { timeout: 60_000 }, () => {
     const p = start('ami'), { r, w } = p; r.pick('balle'); r.pick('chaise'); r.putLantern(572, 298); r.place('balle', 542, 224); r.walkTo(600, 292); for (let k = 0; k < 4 && w.hand.item !== 'chaise'; k++) r.tap('slotNext'); w.hand.pose[w.player.slot] = { yaw: 8, flip: 0 }; r.aim(572, 262); r.wait(5);
     expect(w.held?.model).toBe('chaise'); expect(r.state().solids).not.toContain('echelle'); expect(w.beliefs.scene().some(g => g.amount > .3 && g.rect.x === G.ladder.x - G.ladder.half)).toBe(true);
   });
-  it('la balle emportée : il suit jusqu\'au pied de l\'échelle, et reste', () => {
-    const p = start('remonte'); expect(p.r.pick('balle')).toBe(true); expect(p.monte()).toBe(true); expect(p.sort()).toBe(true); expect(p.w.grace).toBeCloseTo(-.3); expect(p.chien().anim).toBe('hurle'); expect(p.chien().x).toBeGreaterThan(530);
+  it('la balle emportée : il suit jusqu\'au pied de l\'échelle, s\'y dresse, et reste', () => {
+    const p = start('remonte'); expect(p.r.pick('balle')).toBe(true); expect(p.monte()).toBe(true); expect(p.sort()).toBe(true); expect(p.w.grace).toBeCloseTo(-.3); expect(p.chien().anim).toBe('appelle'); expect(Math.abs(p.chien().x - G.ladder.x)).toBeLessThan(30);
   });
   it('sans chien, la même ombre n\'est qu\'une ombre', () => {
     const p = start('ami'), { r, w } = p; r.pick('chaise'); r.putLantern(572, 298); r.place('chaise', 572, 262, 8); r.wait(6); expect(r.state().solids).not.toContain('echelle');

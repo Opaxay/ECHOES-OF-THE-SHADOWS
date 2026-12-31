@@ -18,6 +18,7 @@ import { LAVOIR, LAVOIR_GEO as G, LAVOIR_SPRITES as SPRITES } from './lavoir.roo
 import { Passeurs, QUETE } from './lavoir.passeurs';
 import { Offres } from './lavoir.presque';
 import { Silences } from './lavoir.silences';
+import { peur } from './lavoir.cloche';
 import { pushOut, smooth } from '../world/geom';
 import type { CharSet } from '../art/chars';
 
@@ -297,14 +298,7 @@ export default function lavoir(): Level {
       w.setBelief('chaine', 0, CHAIN_WALL); act(a, 'boit'); b.allure = .88; w.audio.sfx('dying_relief', { x: a.x, y }); save(w, 'herse'); yield .7;
       act(b, 'boit'); yield 5.7; // chacun le sien : deux corps, deux soifs, deux fins
       act(a, 'se_detend'); yield .9; act(b, 'se_detend'); w.audio.sfx('dying_relief', { x: b.x, y, gain: .7, rate: .85 }); yield 2.5; w.run(show(a, 0, 4)); yield .9; yield* show(b, 0, 4);
-    } else {
-      for (const g of [a, b]) { g.lookAt = undefined; g.dread = 1; } b.allure = .86; act(a, 'terreur'); act(b, 'terreur', .3); w.audio.sfx('dying_terror', { x: a.x, y }); w.noise(CHAIN, 1100); w.camera.shake(3, .5); yield 1.2;
-      // la grille cède : le jour du dehors tombe sur ce mur que la grande ombre tenait noir. On voit ce qu'on a fait
-      const jour: Light = { id: 'jour', pos: { x: 950, y: G.wallY + 40, z: 70 }, radius: 230, color: [1, .56, .26], intensity: 0, flicker: .04, castsShadow: false }; w.lights.push(jour); w.run(each(1.1, k => { jour.intensity = 1.6 * k; }));
-      act(a, 'lache', .9); act(b, 'lache', .7); w.audio.sfx('chain', CHAIN); w.audio.sfx('dying_terror', { x: b.x, y, rate: .85, gain: .8 }); w.noise(CHAIN, 1100); yield .5; w.audio.sfx('gate', { x: 950, y }); w.setBelief('chaine', 0, CHAIN_WALL);
-      yield* each(.9, k => { open.herse = k * k; }); w.camera.shake(7, .5); w.burst('dust', { x: 950, y: G.wallY + 2, z: 90 }, 16); unbar(); save(w, 'herse');
-      yield 2.4; act(a, 'terreur'); yield .35; act(b, 'terreur'); // chacun tremble pour soi
-    }
+    } else yield* peur({ w, a, b, mur: y, chaine: CHAIN, pan: CHAIN_WALL, grille: k => { open.herse = k; }, passage: () => { unbar(); save(w, 'herse'); } });
   }
   /**
    * Immobile dans le noir, on est invisible : la règle ne souffre pas d'exception. Son chemin ne passe donc jamais SUR un héros figé : il le contourne de quelques pas, avant d'y être, et le frôle.

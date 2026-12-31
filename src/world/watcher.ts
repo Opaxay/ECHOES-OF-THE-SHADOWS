@@ -46,7 +46,7 @@ export class Watchers {
   clear() { this.brains.clear(); this.noises = []; this.nav = null; this.tension = this.pale = this.repit = 0; this.chasse = false; }
   hear(at: Vec2, r: number) { this.noises.push({ at: { ...at }, r }); }
   prevOf(v: Watcher) { return this.brains.get(v)?.prev ?? v.pos; }
-  look(v: Watcher): Look { return this.brain(v).body.look(); }
+  look(v: Watcher): Look & { at?: Vec2 } { return v.vue ?? this.brain(v).body.look(); }
 
   private brain(v: Watcher): Brain {
     let b = this.brains.get(v);

@@ -2,6 +2,33 @@
 
 Un rapport par problème cité par le créateur : ses mots, la cause, la correction. Les images avant et après sont dans le PDF. Sans spoiler.
 
+## Retours du 31/12/2026
+
+Le créateur a rejoué les chapitres I, II et le début du III. Pour chaque remarque, trois versions différentes ont été filmées ; il a choisi, les autres sont effacées.
+
+### I : Le chien au pied de l'échelle, en un seul mouvement
+- Cause : on le faisait asseoir là où il se trouvait, même au milieu d'un demi-tour. Il se relevait, se tournait, se rasseyait, et alors seulement il pleurait.
+- Correction : il finit ce qu'il faisait, court à l'échelle, se dresse contre elle, les pattes sur un barreau, et il appelle vers le haut. L'image attend qu'il ait fini.
+- Vérifié : un essai par façon de partir (balle en poche, laissée, il joue, partie ordinaire) ; il ne s'assoit plus jamais deux fois.
+
+### I : Au lavoir, on voit pourquoi ils lâchent la chaîne
+- Cause : la cloche se posait sur eux, et ils disparaissaient sans qu'on sache pourquoi la grille s'ouvrait.
+- Correction : ils sursautent, on voit qui porte la cloche, ils se protègent la tête, la grille s'ouvre ; puis le jour entre, et ils respirent encore.
+- Vérifié : la grille s'ouvre dans le même temps qu'avant ; on peut partir au milieu sans rien casser.
+
+### I : Dans la maison, l'homme tend sa cloche et le son traverse la chambre
+- Correction : il s'arrête, tend sa cloche à bout de bras vers le lit et sonne. Un grand rond pâle traverse le mur et passe sur eux ; un tout petit en revient.
+- Vérifié : la scène jouée des deux endroits d'où l'on peut sonner ; rien n'en reste à l'image.
+
+### Du I au II : Ceux de la fenêtre ont un corps
+- Cause : c'étaient des silhouettes noires.
+- Correction : deux vraies personnes, vues de dos à la lueur du feu, qui soulèvent chaque planche des jambes et la clouent ensemble. Mêmes sons, même durée.
+
+### III : Celui à l'oiseau, dans la chambre, bouge d'un seul mouvement
+- Cause : ses gestes étaient des morceaux mis bout à bout, et l'on voyait les raccords.
+- Correction : chaque scène est peinte d'un trait, du premier pas au dernier ; sa marche reprend du bon pied. Il ne coupe plus jamais un mur, même quand il se faufile contre un lit.
+- Vérifié : aucun saut d'une image à l'autre, de tous les départs ; mêmes instants qu'avant pour ce qui compte.
+
 ## Après la 1.2.2 (nuit du 29 au 30/12/2026)
 
 Le créateur a rejoué les chapitres I à IV. Ses remarques, dans l'ordre du jeu.

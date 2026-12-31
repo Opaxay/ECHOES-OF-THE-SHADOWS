@@ -16,7 +16,7 @@ import type { Options } from '../options';
 import { nomDe } from '../strings';
 import { noir, oublier, type Passage } from './decor';
 import { Cinq } from './cinq';
-import { Deux } from './deux';
+import { Parents } from './parents';
 import { Quatre } from './quatre';
 import { Sept } from './sept';
 import { Six } from './six';
@@ -29,7 +29,7 @@ interface Fiche { faire(c: Corps, mot: string): Passage; lieu: string; musiques?
 const vent = (a: AudioEngine, gain: number) => { a.loop('passage_vent', 'wind', gain > .01 ? { gain } : null); };
 export const FICHES: readonly Fiche[] = [
   { faire: (c, mot) => new Un(c.hero, c.corbeau, mot), lieu: 'puits', musiques: [['puits', 9.4, 5]], seule: true, suivre: (a, t) => { vent(a, t === null ? 0 : .4 * smooth(0, 1.5, t) * (1 - .8 * smooth(3.6, 6, t))); } },
-  { faire: c => new Deux(c.hero), lieu: 'toits', musiques: [['toits', 8.5, 5]] },
+  { faire: c => new Parents(c.hero), lieu: 'toits', musiques: [['toits', 8.5, 5]] },
   // la couleur s'en va, le son avec elle : le même étouffoir que la petite cloche
   { faire: c => new Trois(c.hero, c.veilleur), lieu: 'dortoir', musiques: [['dortoir', 10.4, 5]], seule: true, suivre: (a, t) => { a.helm?.(t === null ? 0 : .8 * smooth(1.6, 4.6, t)); } },
   // la salle s'entend d'abord à travers le papier de l'affiche, puis pleine : elle se tait dès que le conte commence, on n'entend plus qu'elle respirer, et ses rires. Quand il entre : cent personnes qui retiennent leur souffle

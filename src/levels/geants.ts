@@ -110,13 +110,13 @@ class Lueur {
  * LE SOUPÇON. Il vient à nos côtés, se penche, et son doigt touche la petite cloche : une note claire, elle se balance. Il se fige, descend sa propre cloche comme une oreille, attend, et retire sa main.
  * `perdu` : lu à chaque pas jusqu'à ce qu'il retire sa main ; vrai, on s'est trahi. `calme` : il vient sans hâte, la première fois. Rend `true` si l'on s'est trahi : la suite est à `avaler`, qui part de là où il en est.
  */
-export function* effleurer(w: World, v: Watcher, perdu: () => boolean, allure = 80): Generator<number | (() => boolean), boolean, void> {
+export function* effleurer(w: World, v: Watcher, perdu: () => boolean, allure = 80, /** comment il vient */ aller: typeof marcher = marcher): Generator<number | (() => boolean), boolean, void> {
   const p = w.player, sans = p.hasHelmet && !p.helmet ? 0 : EFFLEURE.cloche.x - 5, l = place(w, v, EFFLEURE.ecart - sans, EFFLEURE.y); v.state = 'script';
   // nulle part où se mettre : il écoute de là où il est, et n'étend pas la main
   if (!l) { v.cap = Math.atan2(p.pos.y - v.pos.y, p.pos.x - v.pos.x); v.anim = 'listen'; v.animTime = 0; for (let t = 0; t < EFFLEURE.retire; t += PAS) { if (perdu()) return true; yield 0; } return false; }
   const E = EFFLEURE, d = sans ? null : new Dessous(w, l.s), lueur = new Lueur(w, l.s, l.nous);
   try {
-    const va = marcher(w, v, l.la, allure, l.s === 1 ? 0 : Math.PI, l.route); for (let n = va.next(); !n.done; n = va.next()) { if (perdu()) return true; const la = loin(v.pos, l.la) < 60; d?.update(la); lueur.update(la); yield n.value; }
+    const va = aller(w, v, l.la, allure, l.s === 1 ? 0 : Math.PI, l.route); for (let n = va.next(); !n.done; n = va.next()) { if (perdu()) return true; const la = loin(v.pos, l.la) < 60; d?.update(la); lueur.update(la); yield n.value; }
     v.anim = 'effleure'; v.animTime = 0; let t = 0; const passe = (s: number) => t < s && v.animTime >= s;
     while (v.animTime < E.fin && v.state === 'script') {
       if (v.animTime < E.retire && perdu()) return true; d?.update(v.animTime < E.retire + .5); lueur.update(v.animTime < E.retire + .5);

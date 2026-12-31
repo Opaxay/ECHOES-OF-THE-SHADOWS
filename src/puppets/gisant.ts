@@ -24,6 +24,9 @@ const { cles } = atelier(base), C = CONTACT.chaine;
 
 const accroche: PuppetPose = { bust: -12, dos: 16, cou: 6, tete: -32, by: 4.6, bx: 1, b1: 1, b2: 1, c1: 1, c2: 1, t1x: C - 1, t1y: 28, t2x: C - 0.6, t2y: 33, a1: 8, a2: 8, o1: 0, o2: 0, k1: 0.5, k2: 0.5, chaine: 1, trem: 0.28, rf: 0.55, ra: 1.3, f1x: 19, f2x: 16.5, bouche: 0.2 };
 
+/** Au plus bas, assis, tassé sur lui-même. */
+const TASSE: PuppetPose = { by: 3.8, bx: 1, bust: -20, dos: 56, cou: 20, tete: 70, b1: 1, b2: 1, c1: 1, c2: 1, t1x: 8, t1y: 14, t2x: 7, t2y: 14, o1: 0, o2: 0, a1: 0, a2: 0, k1: 0.5, k2: 0.5, f1x: 16, f2x: 14, chaine: 0, trem: 0.8, bouche: 0.2, rf: 0.9, ra: 1.6 };
+
 const anims: Record<string, Anim> = {
   // La poitrine se soulève, s'arrête trop longtemps, repart.
   respire: cles(11, true, [[0, {}], [3.2, { bouche: 0.12 }], [4.4, { bouche: 0.4, tete: -89 }], [5.4, { bouche: 0.1, tete: -84 }], [8, { tete: -83 }], [9.4, { b1: 0, m1x: 5 }]]),
@@ -76,6 +79,20 @@ const anims: Record<string, Anim> = {
     [0, accroche], [0.5, { o1: 0.3, o2: 0.2, tete: -6 }], [0.9, { o1: 1, o2: 0.8, trem: 0.1, c1: 1, c2: 1, bust: -12, dos: 16 }], [1.3, { c1: 0, c2: 0, m1x: 9.6, m1y: 6, m2x: 10.6, m2y: 8, chaine: 1, a1: 20, a2: 20 }], [2.7, { chaine: 0 }], [2, { bust: -52, tete: -30, m1x: 10, m1y: -2, m2x: 11, m2y: 0 }],
     [3.4, { bust: -86, dos: 2, cou: 2, tete: -70, by: 3.4, bx: 1, m1x: 8, m1y: -3, m2x: 7, m2y: -2, a1: 0, a2: 0, o1: 0.4, o2: 0.3, f1x: 20.6, f2x: 19.4, rf: 0.2, ra: 1.8 }],
   ]),
+  // ───── LA CLOCHE DU LAVOIR (lavoir.cloche.ts) ─────
+  // Il l'a vue. Le corps se raidit, la chaîne lui file d'un cran entre les doigts, il se retient encore. La tête est menée par le lieu (`lookAt`).
+  sursaute: cles(1.2, false, [
+    [0, accroche], [0.1, { t1y: 31, t2y: 35.4, bust: -4, by: 5.6, o1: 0.6, o2: 0.5 }, 'choc'], [0.22, { t1y: 33.6, t2y: 38, bust: 1, by: 6.2, o1: 0, o2: 0, bouche: 0.9 }, 'choc'], [0.6, { bust: 0, by: 6 }], [1.2, { t1y: 33, t2y: 37.4, bust: -1, by: 6 }],
+  ], { fondu: 0.3, plus: (t, q) => { q.trem = 0.9; q.rf = 1.2; } }),
+
+  // Au-dessus de lui, la petite cloche descend. Il lâche, il se tasse loin d'elle, les deux bras sur le crâne.
+  se_protege: cles(2.4, false, [
+    [0, { ...accroche, t1y: 33, t2y: 37.4, bust: -1, by: 6 }], [0.1, { o1: 1, o2: 1 }], [0.16, { chaine: 1 }], [0.6, { chaine: 0.45 }], [1.2, { chaine: 0 }], [0.36, { t1x: 14, t1y: 25, t2x: 16, t2y: 26, bust: 10, dos: 26, cou: 14, tete: 40, by: 5 }], [0.62, { bust: 16, dos: 34, cou: 20, tete: 62, by: 4, t1x: 13.6, t1y: 20.4, t2x: 18.6, t2y: 20.2, k1: -0.4, k2: 1, a1: 70, a2: -40, o1: 0.2, o2: 0.2, bouche: 0.8 }, 'choc'], [2.4, { bust: 18, dos: 35, tete: 64 }],
+  ], { fondu: 0.3, plus: (t, q) => { q.trem = 1 * lisse(0.4, 0.6, t); q.rf = 1.3; } }),
+  // Il n'y a plus rien au-dessus d'eux. Les bras redescendent, la tête se relève, la poitrine se vide.
+  respire_encore: cles(4, false, [
+    [0, { ...TASSE, bust: 18, dos: 35, cou: 20, tete: 64, t1x: 13.6, t1y: 20.4, t2x: 18.6, t2y: 20.2, k1: -0.4, k2: 1, a1: 70, a2: -40, o1: 0.2, o2: 0.2 }], [0.8, { t1x: 14, t1y: 19, t2x: 16, t2y: 19, tete: 44, bust: 14, a1: 50, a2: 60 }], [1.5, { t1x: 12, t1y: 13, t2x: 10, t2y: 12, bust: 8, dos: 22, cou: 10, tete: 4, o1: 0.4, o2: 0.4 }], [2.3, { bust: 0, dos: 14, tete: -8, bouche: 0.6, ra: 2.6 }], [3.1, { bust: 10, dos: 24, tete: 22, bouche: 0.2 }], [4, { bust: 9, dos: 22, tete: 16, ra: 1.6, t1x: 12, t1y: 12, t2x: 10, t2y: 11 }],
+  ], { fondu: 0.4, plus: (t, q) => { q.trem = 0.5 * (1 - lisse(0.8, 2, t)); q.rf = 0.45; } }),
   // L'expiration n'en finit pas. La tête roule. La main redescend, puis tombe.
   se_detend: cles(5, false, [
     [0, { b1: 1, m1x: 8, m1y: 9, o1: 0.5, a1: 20, bust: -84, tete: -80, bouche: 0.4, ra: 1.8 }], [1.5, { bouche: 0.55, tete: -90, m1x: 9, m1y: 7.4, a1: 40, o1: 0.4 }], [2.3, { m1x: 11, m1y: 5, a1: 60, o1: 0.3 }], [2.72, { m1x: 13, m1y: 0.4, a1: 10, o1: 0.35 }, 'choc'], [2.86, { m1y: 1.4 }], [3.02, { m1y: 0.4 }], [2.9, { tete: -86, cou: -2 }], [4.2, { tete: -52, cou: -8, bouche: 0.2 }], [5, { tete: -50, ra: 0.5, bouche: 0.14, bust: -88 }],

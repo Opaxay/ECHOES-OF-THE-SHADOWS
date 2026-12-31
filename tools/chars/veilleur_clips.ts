@@ -1,5 +1,5 @@
 /** LE VEILLEUR : jeu d'acteur. Lent, lourd, liturgique ; puis, une fois, d'une violence totale. */
-import { STAND, VPose, VSim, bell, buildLeg, buildVeilleur, vrig, type Peau, type VRig } from './veilleur';
+import { STAND, VPose, VSim, bell, buildLeg, buildVeilleur, vrig, type Peau, type VEnv, type VRig } from './veilleur';
 import { Mesh } from './mesh';
 import { shoot, trim } from './pixel';
 import { V, add, clamp, deg, keys, lerp, mul, smooth, TAU, type Ease } from './math';
@@ -24,7 +24,7 @@ export interface Act { n: number; fps: number; loop?: boolean; events?: Record<n
   air?: (i: number) => number; grip?: number; /** 0..1 : quand il se relève d'un coup, l'air s'épaissit, et l'étoffe ne saute pas plus haut que lui */ pese?: (i: number) => number;
   /** ce qui n'est pas lui (une corde), peint avec lui ; t : avancée dans le clip */ plus?: (m: Mesh, r: VRig, t: number, sim: VSim) => void;
   /** ses étoffes, s'il est assis sur quelque chose ; sa pierre, s'il est plus vieux ; cadre plus grand que celui de tous */ sim?: typeof VSim; /** d'où il vient quand on l'habille : k = 0, l'étoffe tombe droit ; 1, il a pris sa pose */ habille?: (p: VPose, k: number) => VPose; peau?: Peau; cadre?: { w: number; h: number; ax: number; ay: number };
-  /** livre la main droite, pour y accrocher ce qu'elle tient */ tient?: boolean;
+  /** livre la main droite, pour y accrocher ce qu'elle tient */ tient?: boolean; /** une autre cloche que celle de tous */ tete?: typeof bell;
   /** ce qu'il faisait juste avant : son étoffe et sa cloche en sortent, au lieu de repartir au repos */ apres?: Act; /** et avant cela encore, jusqu'au premier geste : il part de très loin d'ici (debout, s'il est à genoux) */ depuis?: boolean; /** il tournait sur lui-même : l'étoffe en sort, encore enroulée */ vire?: 1 | -1;
   /** les seuls instants peints, en images du clip (toutes, sinon) : ce qui manque entre deux gestes, ou au milieu d'un */ quand?: readonly number[] }
 
@@ -55,7 +55,7 @@ export function bake(a: Act, cap: number): Baked {
   }
   if (a.loop && a.depuis) tours();
   const shots: Shot[] = [], peint = (i: number) => {
-    const p = a.pose(i / N, cap), r = vrig(p, yawAt(i / N), way), vue = (tete = bell) => { const m = new Mesh(), b = buildVeilleur(m, r, sim, p, a.ring?.(i) ?? 0, a.legs ?? false, a.peau, tete); a.plus?.(m, r, i / N, sim); return { b, f: shoot(m, { w: 230, h: 160, ax: 115, ay: 120, ss: 4, crumb: 30, ...a.cadre }) }; }, { b, f } = vue();
+    const p = a.pose(i / N, cap), r = vrig(p, yawAt(i / N), way), vue = (tete = a.tete ?? bell) => { const m = new Mesh(), b = buildVeilleur(m, r, sim, p, a.ring?.(i) ?? 0, a.legs ?? false, a.peau, tete); a.plus?.(m, r, i / N, sim); return { b, f: shoot(m, { w: 230, h: 160, ax: 115, ay: 120, ss: 4, crumb: 30, ...a.cadre }) }; }, { b, f } = vue();
     shots.push({ frame: CALQUE.tete ? seuls(f, vue(CALQUE.tete).f) : f, ...(a.tient ? { hand: [r.ha[0][0], r.ha[0][1] * SQUASH, r.ha[0][2]] as V } : {}), bell: [b.o[0], b.o[1] * SQUASH, b.o[2]] });
   };
   for (let i = 0; i < a.n; i++) {
@@ -162,7 +162,7 @@ export function shade(cap: number): Shot {
   } return { frame: trim({ surface: s, ax: 20, ay: 12 }) };
 }
 /** Jambe droite d'une allure, l'origine de l'image étant le point du sol où porte le pied : posé, il ne bouge plus d'un pixel. La gauche est son miroir. */
-function leg(a: Act, cap: number): Baked {
+export function leg(a: Act, cap: number): Baked {
   const A = reach(a.gait!, cap), shots = Array.from({ length: a.n }, (_, i): Shot => {
     const t = i / a.n, r = vrig(a.pose(t, cap), torsoYaw(cap) / deg, yawOf(cap) / deg), m = new Mesh(), at = foot(t, A, 0).at, w = yawOf(cap), o: V = [Math.cos(w) * -5.4 + Math.sin(w) * at, Math.sin(w) * 5.4 + Math.cos(w) * at, 0];
     buildLeg(m, r, 0); for (let k = 0; k < m.P.length; k++) m.P[k]! -= o[k % 3]!; const f = shoot(m, { w: 150, h: 96, ax: 75, ay: 74, ss: 4 }), g = f.surface.geo.data;

@@ -164,7 +164,7 @@ export function buildScene(w: GameWorld, a: number): Scene {
     // une lanterne que personne ne tient : la nôtre, un peu passée
     for (const q of w.rondes) { const f = q.power > .02 ? clipFrame(c.hero, 'lantern_lit', null, w.time) : null; if (f) sprites.push({ frame: f, ...mix2(q.prevShown, q.shown, a), z: lerp(q.prevShown.z, q.shown.z, a) - 10, alpha: q.power * .9, tint: [.95, .9, .82], mute: true }); }
     for (const v of w.watchers) {
-      const pos = mix2(w.watcherAI.prevOf(v), v.pos, a), o = w.watcherAI.look(v), wet = Math.round(o.sink / 2) * 2, efface = v.alpha === undefined || v.alpha >= 1 ? {} : { alpha: v.alpha };
+      const o = w.watcherAI.look(v), pos = o.at ?? mix2(w.watcherAI.prevOf(v), v.pos, a), wet = Math.round(o.sink / 2) * 2, efface = v.alpha === undefined || v.alpha >= 1 ? {} : { alpha: v.alpha };
       for (const l of o.legs) { const f = clipFrame(c.veilleur, l.clip, l.cycle, 0), s = l.sole !== null && !wet ? c.veilleur.shade?.frames[l.sole] : null; if (s && v.alpha !== 0) sprites.push({ frame: s, ...l.at, ...efface }); if (f) sprites.push({ frame: sunk(f, wet), ...l.at, z: l.z, flipX: l.flip, ...efface }); }
       const f = clipFrame(c.veilleur, grave(c.veilleur, o.clip, v.oiseau), o.cycle, o.time); if (f && v.alpha !== 0) sprites.push({ frame: sunk(f, wet), x: pos.x, y: pos.y, ...(o.flip ? { flipX: true } : {}), ...efface });
       const b = f && /^(slam|chute)_/.test(o.clip) ? cloche(sunk(f, wet)) : null; if (b) sprites.push({ frame: b, x: pos.x, y: pos.y, devant: pos.y + BLOW.y + AVALE });
@@ -179,7 +179,7 @@ export function buildScene(w: GameWorld, a: number): Scene {
 
   // ── lumières : la lanterne, puis ce qui éclaire le plus l'image (choix.ts) ──
   let lights = w.choix.lights(w.collectLights(true)).map((l): Light => { const f = w.flames.find(q => q.id === l.id), q = f ?? w.rondes.find(r => r.light === l.id), pos = q ? { ...mix2(q.prevShown, q.shown, a), z: lerp(q.prevShown.z, q.shown.z, a) } : l.pos; return q && (f || !dark) ? { ...l, pos } : dark ? { ...l, pos, intensity: l.intensity * (1 - dark) } : l; });
-  const ember = w.snuffing.ember, particles = [...w.particles, ...(dark ? [] : w.sort.points())], eclat = dark ? null : w.sort.lumiere(); if (eclat && lights.length < 6) lights = [eclat, ...lights]; /* il n'éteint aucune lampe du lieu pour s'en faire une */
+  const ember = w.snuffing.ember, particles = [...w.particles, ...(dark ? [] : w.sort.points()), ...(dark ? [] : w.ondes.points())], eclat = dark ? null : w.sort.lumiere(); if (eclat && lights.length < 6) lights = [eclat, ...lights]; /* il n'éteint aucune lampe du lieu pour s'en faire une */
   if (ember > .02) { const e = w.snuffing.braise ?? (w.inHand ?? w.lamp).shown; particles.push({ x: e.x, y: e.y, z: e.z, size: ember > .5 ? 2 : 1, color: [1, .5, .16], alpha: ember, glow: 1 }); const glow: Light = { id: 'braise', pos: e, radius: 22, color: [1, .42, .14], intensity: ember * .55, flicker: 1, castsShadow: false }; lights = [glow, ...lights].slice(0, 6); }
 
   const eyes = w.semis.eyes, perch = w.semis.perch; if (eyes && perch) for (const dx of [-1, 2]) particles.push({ x: perch.x + dx, y: perch.y, z: perch.z, size: 1, color: [1, .84, .5], alpha: eyes, glow: .8 });

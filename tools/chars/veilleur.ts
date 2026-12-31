@@ -44,6 +44,8 @@ export interface VPose {
   plat?: number;
   /** une main qui se pose : doigts serrés 0..1 ; coude tenu haut 0..1 */
   joint?: number; coude?: number;
+  /** le corps entier s'est déplacé de tant (unités du modèle, au sol) ; lacet de chaque pied posé, en plus de celui des jambes, rad (tools/chars/chambre_scene.ts) */
+  tx?: number; ty?: number; frw?: number; flw?: number;
 }
 export const STAND: VPose = { hx: 0, hy: 0, hz: 33, hpitch: 3, hroll: 0, hyaw: 0, lean: 18, side: 0, twist: 0, bp: 9, br: 0, by: 0, up: 0, bz: 0, rx: -16.5, ry: 13, rz: 27, lx: 16.5, ly: 11, lz: 24.5, rc: .35, lc: .35, rb: 4, lb: 4,
   frx: REST_FEET[0][0], fry: REST_FEET[0][1], frz: 0, frp: 0, flx: REST_FEET[1][0], fly: REST_FEET[1][1], flz: 0, flp: 0, elb: .4, ryaw: 0 };
@@ -51,11 +53,11 @@ export const STAND: VPose = { hx: 0, hy: 0, hz: 33, hpitch: 3, hroll: 0, hyaw: 0
 export interface VRig { root: Bone; hip: Bone; chest: Bone; neck: V; sh: [V, V]; el: [V, V]; ha: [V, V]; hj: [V, V]; kn: [V, V]; an: [V, V]; foot: [Bone, Bone] }
 /** `way` : lacet des jambes, dans la direction exacte du déplacement, quand le buste, lui, reste de trois quarts. */
 export function vrig(p: VPose, yaw: number, way = yaw + p.ryaw): VRig {
-  const root = child(ROOT, [0, 0, 0], (yaw + p.ryaw) * deg), hip = child(root, [p.hx, p.hy, p.hz], p.hyaw * deg, p.hpitch * deg, p.hroll * deg), chest = child(hip, [0, 0, 5], p.twist * deg, p.lean * deg, p.side * deg);
+  const sol: V = [p.tx ?? 0, p.ty ?? 0, 0], root = child(ROOT, sol, (yaw + p.ryaw) * deg), hip = child(root, [p.hx, p.hy, p.hz], p.hyaw * deg, p.hpitch * deg, p.hroll * deg), chest = child(hip, [0, 0, 5], p.twist * deg, p.lean * deg, p.side * deg);
   if (p.plat) for (const b of [hip, chest]) b.y = mul(b.y, 1 - p.plat);
   const neck = at(chest, [0, 2.2, 27 + p.up]), sR = at(chest, [-11, .5, 21.5]), sL = at(chest, [11, .5, 21.5]);
   const o = lerp(-.1, 1, p.elb), h = -.3 + 1.1 * (p.coude ?? 0), aR = ik(sR, at(root, [p.rx, p.ry, p.rz]), 18, 19, dir(root, [-o, -.8, h])), aL = ik(sL, at(root, [p.lx, p.ly, p.lz]), 18, 19, dir(root, [o, -.8, h]));
-  const legs = child(ROOT, [0, 0, 0], way * deg), fR = child(legs, [p.frx, p.fry, p.frz], -.2, p.frp * deg), fL = child(legs, [p.flx, p.fly, p.flz], .2, p.flp * deg), jR = at(hip, [-5, 0, 0]), jL = at(hip, [5, 0, 0]);
+  const legs = child(ROOT, sol, way * deg), fR = child(legs, [p.frx, p.fry, p.frz], -.2 + (p.frw ?? 0), p.frp * deg), fL = child(legs, [p.flx, p.fly, p.flz], .2 + (p.flw ?? 0), p.flp * deg), jR = at(hip, [-5, 0, 0]), jL = at(hip, [5, 0, 0]);
   // vers le haut et le bas de l'image, un pas visible est un pas immense : la jambe s'étire un peu, sous la robe
   const leg = (h: V, f: Bone, s: number) => { const a = at(f, [0, -2.8, 5.4]), k = clamp(len(sub(a, h)) / 30.6, 1, 1.3); return ik(h, a, 16 * k, 15 * k, dir(legs, [s * .25, 1, .1])); }, lR = leg(jR, fR, -1), lL = leg(jL, fL, 1);
   return { root, hip, chest, neck, sh: [sR, sL], el: [aR.mid, aL.mid], ha: [aR.end, aL.end], hj: [jR, jL], kn: [lR.mid, lL.mid], an: [lR.end, lL.end], foot: [fR, fL] };
