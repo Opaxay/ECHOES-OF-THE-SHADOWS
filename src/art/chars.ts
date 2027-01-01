@@ -37,11 +37,11 @@
  *     tombe(_l) (0,5 s) : déséquilibre, bascule, 'plouf' (0,23 s), puis il s'enfonce, coupé à la surface.
  *     renverse(_l) (1,3 s) : 'choc' -> 'land' (assis) -> 'rise' ; il garde la lanterne. gisant_s (boucle, 4,8 s) : à terre, il respire ; se raccorde à la première image de wake.
  * VEILLEUR, sans ses jambes. Huit directions (e se s sw w nw n ne) :
- *   idle listen search alert | go (se met en marche) walk halt (finit son pas) | grope (cherche en marchant) charge
+ *   idle listen search alert | go (se met en marche) walk halt (finit son pas) | grope (cherche en marchant)
  *   spin_cw spin_ccw : tour complet sur lui-même, 32 images depuis l'est. bow_e bow_w (part de la dernière image de slam).
- *   Les passages, choisis par src/world/body.ts : fond (0,22 s, alert -> charge) | cherche_cw cherche_ccw : le même tour, penché, en cherchant ; cesse_cw_e... (0,47 s) : il finit ce tour dans ce cap -> search.
+ *   Les passages, choisis par src/world/body.ts : cherche_cw cherche_ccw : le même tour, penché, en cherchant ; cesse_cw_e... (0,47 s) : il finit ce tour dans ce cap -> search.
  *     part (0,5 s) : go, quand il écoutait la main levée. Planche 2 : sursaut (5 images à 30 par seconde : reveil_debout entre 0,23 et 0,4 s) | oreille (10 images à 18 par seconde : listen de 0,06 à 0,33 s, puis de 1,56 à 1,83 s) | somme_cw somme_ccw : le tour complet, en dormant | plonge (0,53 s) : dort_debout -> le bas de salue, n s e w.
- *   leg_walk_0..15 leg_charge_0..15 : jambe droite (la gauche est le miroir) ; shade : ombre de contact de chaque cap.
+ *   leg_walk_0..15 : jambe droite (la gauche est le miroir) ; shade : ombre de contact de chaque cap.
  *   Jambes comprises, e et w seulement : sleep wake slam | elan (0,35 s, charge -> les bras levés de slam) | chute (2 images à 60 par seconde : slam entre 0,467 s et le choc).
  *   slam : 'swing' -> 'impact' (la cloche touche le sol au point `bell` de cette image) -> 'snuffed'.
  *   Planche 2, sans ses jambes : dort_debout (boucle, 5 s) remue (2,2 s, 'toll' 0,5 s) reveil_debout (1,6 s, 'toll' 0,4 s ; finit dans idle) : e se s sw w n.
@@ -132,5 +132,5 @@ export function loadChars(): Promise<Record<CharId, CharSet>> {
 let late: Promise<void> | null = null;
 /** Les planches des épisodes 3 et 6, puis la cloche gravée qui se pose dessus, fondues dans les mêmes clips : on les attend devant un écran noir, avant d'entrer dans un lieu. Sans elles le jeu tourne : il se rabat sur les poses communes. */
 export function lateChars(): Promise<void> {
-  return (late ??= loadChars().then(c => Promise.all(([['hero', 'hero2'], ['hero', 'hero3'], ['veilleur', 'veilleur2'], ['veilleur', 'veilleur3'], ['veilleur', 'veilleur4'], ['hero', 'hero4']] as const).map(async ([id, planche]) => { Object.assign(c[id], await load(planche, c[id])); })).then(async () => { Object.assign(c.veilleur, await load('oiseau', c.veilleur)); const g = await load('veilleur5'); for (const k of Object.keys(g)) delete c.veilleur[`oiseau_${k}`]; Object.assign(c.veilleur, g); })).then(() => undefined, e => { console.warn(e); late = null; }));
+  return (late ??= loadChars().then(c => Promise.all(([['hero', 'hero2'], ['hero', 'hero3'], ['veilleur', 'veilleur2'], ['veilleur', 'veilleur3'], ['veilleur', 'veilleur4'], ['hero', 'hero4'], ['veilleur', 'course']] as const).map(async ([id, planche]) => { Object.assign(c[id], await load(planche, c[id])); })).then(async () => { Object.assign(c.veilleur, await load('oiseau', c.veilleur)); const g = await load('veilleur5'); for (const k of Object.keys(g)) delete c.veilleur[`oiseau_${k}`]; Object.assign(c.veilleur, g); })).then(() => undefined, e => { console.warn(e); late = null; }));
 }

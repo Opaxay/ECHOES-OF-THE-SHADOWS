@@ -30,7 +30,7 @@ export interface Act { n: number; fps: number; loop?: boolean; events?: Record<n
 
 /** Une autre tête, livrée seule : l'image ne garde que les pixels qui changent (oiseau.ts). */
 export const CALQUE: { tete: typeof bell | null } = { tete: null };
-const seuls = (f: Frame, g: Frame): Frame => {
+export const seuls = (f: Frame, g: Frame): Frame => {
   const a = f.surface.albedo, b = g.surface.albedo, X = f.ax - g.ax, Y = f.ay - g.ay; if (Math.abs(a.w - b.w) + Math.abs(a.h - b.h) > 4) throw new Error('le calque a changé la silhouette');
   // un trait gravé au bord de la cloche déborde parfois d'un point : ce qui sort de lui n'est pas à lui
   for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) { const i = (y * b.w + x) * 4, u = x + X, v = y + Y, j = u < 0 || v < 0 || u >= a.w || v >= a.h ? -1 : (v * a.w + u) * 4; if (j < 0 || !a.data[j + 3] || (a.data[j] === b.data[i] && a.data[j + 1] === b.data[i + 1] && a.data[j + 2] === b.data[i + 2])) for (const c of ['albedo', 'geo', 'mat'] as const) g.surface[c].data.fill(0, i, i + 4); } return trim(g);
@@ -96,7 +96,7 @@ const wake = seq(34, PRAY, [[3, { bp: 27, rc: .5 }], [4, { bp: 31 }, 'in'], [8, 
 export const listen = (t: number): VPose => { // la cloche s'incline comme une oreille, se fige, puis change de côté
   const k = keys<VPose>(P({ bp: 6 }), [[0, {}], [5, { by: 30, br: 22, bp: 2, lean: 14, twist: 8, rz: 33, ry: 24, rc: .1, rb: -18 }, 'back'], [11, { by: 31, br: 23 }], [14, { by: -28, br: -20, twist: -9, rz: 30 }], [21, { by: -29, br: -21 }], [25, { ...P({ bp: 6 }) }]]); return k(t * 25);
 };
-const search = (t: number): VPose => { const s = wave(t), c = Math.cos(TAU * t); return P({ hz: 30.5 + .6 * wave(t, 0, 2), lean: 30, twist: 17 * s, side: 4 * s, by: 26 * wave(t, -.06), bp: 20 + 5 * wave(t, .1, 2), br: 7 * c, rx: -10 + 9 * s, ry: 29 + 3 * c, rz: 25 + 3.5 * c, lx: 10 + 9 * s, ly: 28 - 3 * c, lz: 25 - 3.5 * c, rc: .1 + .12 * wave(t, 0, 4), lc: .1 + .12 * wave(t, .5, 4), rb: -30, lb: -30, elb: .8 }); };
+export const search = (t: number): VPose => { const s = wave(t), c = Math.cos(TAU * t); return P({ hz: 30.5 + .6 * wave(t, 0, 2), lean: 30, twist: 17 * s, side: 4 * s, by: 26 * wave(t, -.06), bp: 20 + 5 * wave(t, .1, 2), br: 7 * c, rx: -10 + 9 * s, ry: 29 + 3 * c, rz: 25 + 3.5 * c, lx: 10 + 9 * s, ly: 28 - 3 * c, lz: 25 - 3.5 * c, rc: .1 + .12 * wave(t, 0, 4), lc: .1 + .12 * wave(t, .5, 4), rb: -30, lb: -30, elb: .8 }); };
 const grope = (t: number, cap: number): VPose => { const s = wave(t, .1), c = 3 * Math.cos(TAU * t); return { ...gait(t, P({ hz: 31, lean: 28 }), GAITS.grope, cap, { drop: 2.6, lift: 3 }), by: 20 * s, bp: 18, rx: -10 + 7 * s, ry: 29, rz: 27 + c, lx: 10 + 7 * s, ly: 28, lz: 27 - c, rc: .15, lc: .15, rb: -30, lb: -30, elb: .8 }; };
 const slam = seq(32, P({ hz: 31, lean: 22 }), [
   [5, { hz: 35, hy: -4, hpitch: -4, lean: -12, bp: -44, up: 5, rx: -27, ry: -2, rz: 84, lx: 20, ly: 8, lz: 90, rc: 0, lc: 0, rb: -20, lb: -20, elb: 1, fry: 5, fly: -8 }, 'out'], [8, { hz: 35.6, lean: -15, bp: -54, up: 6, rz: 87, lz: 93 }],
@@ -104,9 +104,6 @@ const slam = seq(32, P({ hz: 31, lean: 22 }), [
   [27, { hz: 21, hpitch: 18, lean: 42, bz: 0, bp: 20, rx: -15, ry: 24, rz: 12, lx: 15, ly: 25, lz: 12, rb: -20, lb: -20, flp: 30, fry: 8, fly: -10 }], [31, STAND]]);
 const bow = seq(24, STAND, [[3, { bp: 5 }], [9, { lean: 31, bp: 40, rx: -4, ry: 19, rz: 45, rb: 30, rc: .3, elb: .6, lz: 19 }], [16, { lean: 31.6, bp: 41.5 }], [23, STAND]]);
 const alert = seq(8, P({ lean: 22 }), [[2, { hz: 30.6, bp: 16 }], [4, { hz: 35, lean: 4, bp: -9, up: 5, rx: -21, ry: 13, rz: 31, lx: 21, ly: 11, lz: 31, rc: 0, lc: 0, elb: 1 }, 'back'], [7, { hz: 34.4, lean: 7, bp: -4, up: 3.6 }]]);
-/** il plonge : la tête part, le reste suit ; la cloche, trop lourde, arrive après */
-const fond = seq(6, P({ hz: 34.4, lean: 7, bp: -4, up: 3.6, rx: -21, ry: 13, rz: 31, lx: 21, ly: 11, lz: 31, rc: 0, lc: 0, elb: 1 }), [
-  [1, { hz: 33, lean: 16, bp: 30, up: 2, ry: 18, ly: 16, rz: 32, lz: 31 }, 'lin'], [3, { hz: 27.6, hy: 2.5, hpitch: 12, lean: 37, bp: 62, up: 0, rx: -14, ry: 36, rz: 36, lx: 14, ly: 32, lz: 33, rb: -28, lb: -28, rc: .1, lc: .1, elb: .8 }, 'lin'], [5, { ...RUSH, hz: 28, bp: 44 }]]);
 /** de la course aux bras levés : il se cabre ; le pied avant porte tout */
 const elan = seq(9, P({ hz: 28, fry: 13, fly: -13, flp: 26, frp: 0 }, RUSH), [
   [2, { hz: 28.6, hy: -1, hpitch: 6, lean: 20, bp: 0, rx: -20, ry: 33, rz: 55, lx: 17, ly: 34, lz: 54 }, 'lin'], [5, { hz: 33.6, hy: -4, hpitch: -3, lean: -7, bp: -54, up: 4, rx: -26, ry: 9, rz: 80, lx: 20, ly: 16, lz: 84, rc: 0, lc: 0, rb: -20, lb: -20, elb: 1, fry: 7, fly: -9, flp: 6 }, 'lin'],
@@ -139,7 +136,6 @@ const ACTS: Record<string, [readonly Dir[], Act]> = {
   halt: [ALL, { n: 6, fps: 10, flow: i => Math.max(0, 27 - i * 22), pose: halt }],
   walk: [ALL, { n: 16, fps: 10, loop: true, gait: GAITS.walk, speed: 28, pose: (t, cap) => gait(t, STAND, GAITS.walk, cap) }],
   grope: [ALL, { n: 12, fps: 8, loop: true, gait: GAITS.grope, speed: 20, pose: grope }],
-  charge: [ALL, { n: 12, fps: 15, loop: true, gait: GAITS.charge, speed: 78, pose: (t, cap) => gait(t, RUSH, GAITS.charge, cap, { drop: 4.4, lift: 7, swing: 4 }) }],
   bow: [SIDES, { n: 24, fps: 9, events: { 9: 'bow' }, air: () => 10, pese: i => Math.max(0, 1 - i / 9), pose: bow, apres: SLAM }],
   sleep: [SIDES, { n: 12, fps: 4, loop: true, gust: 2, legs: true, pose: t => P({ lean: 40 - 1 * wave(t), hz: 14 + .35 * wave(t), bp: 30 + 1.3 * wave(t, -.1) }, PRAY) }],
   wake: [SIDES, { n: 34, fps: 10, legs: true, events: { 4: 'stir', 8: 'toll', 25: 'step', 31: 'step' }, air: i => (i > 16 ? 34 : 6), pose: wake }],
@@ -149,8 +145,6 @@ const ACTS: Record<string, [readonly Dir[], Act]> = {
   chute: [SIDES, { ...SLAM, fps: 60, events: undefined, quand: [9.42, 9.73] }],
   // de la course au coup : les mains tendues vers sa proie montent, et tout le corps avec elles
   elan: [SIDES, { n: 9, fps: 20, legs: true, quand: [1, 2, 3, 4, 5, 6, 7], flow: i => Math.max(20, 78 - i * 14), grip: .12, pose: cote(elan) }],
-  // de l'alerte à la course : dressé, il se laisse tomber en avant
-  fond: [ALL, { n: 6, fps: 18, quand: [1, 2, 3, 4], flow: i => i * 15, pose: fond }],
 };
 
 /** Ombre de contact d'un pied posé dans ce cap : sans elle il flotte. Un pied levé n'en a pas, et c'est ce qui donne son poids à l'appui. */
@@ -173,7 +167,7 @@ export function leg(a: Act, cap: number): Baked {
 
 export function veilleurJobs(): Jobs {
   const out: Jobs = {}; for (const [name, [dirs, act]] of Object.entries(ACTS)) for (const d of dirs) out[`${name}_${d}`] = () => bake(act, capOf(d));
-  for (const k of ['walk', 'charge'] as const) for (let h = 0; h < LEG_DIRS; h++) out[`leg_${k}_${h}`] = () => leg(ACTS[k]![1], h / LEG_DIRS * TAU);
+  for (let h = 0; h < LEG_DIRS; h++) out[`leg_walk_${h}`] = () => leg(ACTS.walk![1], h / LEG_DIRS * TAU);
   out.shade = () => ({ fps: 1, loop: true, shots: Array.from({ length: LEG_DIRS }, (_, h) => shade(h / LEG_DIRS * TAU)) });
   // tour sur place : la cloche part devant, le linceul traîne derrière ; une image par cap
   for (const [n, s] of [['spin_cw', 1], ['spin_ccw', -1]] as const) out[n] = () => bake({ n: SPIN, fps: 12.8, loop: true, spin: s, pose: t => P({ hz: 32 + .8 * wave(t, 0, 6), by: -22 * s, twist: -9 * s, br: -5 * s, bp: 12, lean: 21 }) }, 0);

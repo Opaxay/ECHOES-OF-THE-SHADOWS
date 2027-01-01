@@ -93,7 +93,7 @@ export class Rondes {
   *toucher(): Script { const v = this.ami; yield* marcher(this.w, v, { x: G.rose.x, y: N + 24 }, 40, NORD); this.pose(v, 'penche_ecoute'); this.son('breath_giant', v.pos, .8); yield 3.4; this.pose(v, 'idle'); yield .4; }
   /** Puis il va à la baie. Il attend qu'on l'ait suivi, et il ouvre. `plier` : écart des barreaux, 0 .. 1. */
   *ouvrir(plier: (k: number) => void, suivi: () => boolean): Script {
-    const v = this.ami; let pas = 0; v.anim = 'walk'; yield* suivre(v, DEHORS, 58, c => { v.cap = c; if ((pas += 1 / 60) > .52) { pas = 0; this.son('watcher_step', v.pos, .7); } }); v.cap = NORD; this.pose(v, 'idle');
+    const v = this.ami; v.anim = 'walk'; yield* suivre(v, DEHORS, 58, c => { v.cap = c; }); v.cap = NORD; this.pose(v, 'idle');
     // on tarde : il se retourne vers la salle, et sa petite note appelle, de loin en loin
     for (let t = 0, n = 0; !suivi(); t += 1 / 60) { if (t > 4 + n * 6) { n++; v.cap = O; note(this.w, v.pos, .9); } else if (t > n * 6) v.cap = NORD; yield 0; }
     v.cap = NORD; note(this.w, v.pos, .8); yield .5; yield* this.tordre(v, plier);

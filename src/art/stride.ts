@@ -12,13 +12,13 @@ export const LEG_DIRS = 16, SPIN = 32;
 /** Part du cycle où un pied porte. Au-delà de la moitié : les deux pieds se partagent un instant le poids. */
 export const STANCE = .64;
 /** Foulée (deux pas) vers l'est et vers le sud, en px ; `weight` : à quel point le corps tombe vite sur la jambe et se hisse lentement. */
-export interface Gait { x: number; y: number; weight: number }
+export interface Gait { x: number; y: number; weight: number; /** instant du cycle où il va le plus vite, si ce n'est pas quand le poids tombe */ vif?: number }
 export const GAITS: Record<'walk' | 'grope' | 'charge' | 'wade', Gait> = {
-  walk: { x: 44, y: 32, weight: .5 }, grope: { x: 30, y: 22, weight: .55 }, charge: { x: 62, y: 44, weight: .22 }, wade: { x: 34, y: 25, weight: .35 },
+  walk: { x: 44, y: 32, weight: .5 }, grope: { x: 30, y: 22, weight: .55 }, charge: { x: 142, y: 102, weight: .16, vif: .38 }, wade: { x: 34, y: 25, weight: .35 },
 };
 export const strideOf = (g: Gait, a: number) => 1 / Math.hypot(Math.cos(a) / g.x, Math.sin(a) / g.y);
 /** Durée relative de chaque instant du cycle. Moyenne 1 : la vitesse moyenne ne change pas. Le plus vif : quand le poids tombe sur la jambe. */
-export const linger = (g: Gait, phase: number) => 1 - g.weight * Math.cos(4 * Math.PI * (phase - .04));
+export const linger = (g: Gait, phase: number) => 1 - g.weight * Math.cos(4 * Math.PI * (phase - (g.vif ?? .04)));
 /** Le héros va vite pour sa taille : un pied ne porte que le temps que le corps passe au-dessus. Les foulées sont dans ses clips. */
 export const HERO = { wide: 2.5, drawn: .6 };
 /** jusqu'où sa botte se pose devant lui, px d'écran */

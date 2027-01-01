@@ -25,14 +25,15 @@ import { releveJobs } from './hero_releve';
 import { tendJobs } from './hero_tend';
 import { oiseauJobs } from './oiseau';
 import { chambreJobs } from './veilleur_chambre';
+import { courseJobs } from './veilleur_course';
 import { LIT_Z, lanternClips } from './lantern';
 import { pack, readClips } from './pack';
 import type { Jobs } from './types';
 
 /** la lanterne posée voyage dans l'atlas du héros */
 const lantern = (): Jobs => Object.fromEntries(Object.entries({ lantern_lit: 8, lantern_out: 1 }).map(([k, fps]) => [k, () => ({ fps, loop: true, shots: lanternClips()[k as 'lantern_lit'].map(frame => ({ frame, flame: [0, 0, LIT_Z] as V })) })]));
-/** `hero2` : ce qui n'arrive qu'à l'épisode 3, et les passages d'une pose à l'autre ; `hero3` : tout ce qu'il fait la petite cloche à la main ; `veilleur2` : l'épisode 3 ; `veilleur3`, à l'épisode 6 ; `veilleur4` et `hero4` : autour de la capture ; `oiseau` : la cloche gravée, en calque ; `veilleur5` : lui, dans la chambre, d'un seul mouvement (src/art/gestes.ts). À part, pour que l'écran titre ne les attende pas (src/art/chars.ts, lateChars). */
-const JOBS: Record<string, Jobs> = { hero: { ...heroJobs(), ...lantern() }, veilleur: veilleurJobs(), corbeau: corbeauJobs(), hero2: { ...clocheJobs(), ...litJobs(), ...chuteJobs(), ...chevetJobs(), ...gestesJobs(), ...passagesJobs() }, hero3: { ...porteeJobs(), ...trappeJobs() }, veilleur2: gardiensJobs(), veilleur3: attelesJobs(), veilleur4: veilleJobs(), hero4: { ...releveJobs(), ...tendJobs() }, oiseau: oiseauJobs(), veilleur5: chambreJobs() };
+/** `hero2` : ce qui n'arrive qu'à l'épisode 3, et les passages d'une pose à l'autre ; `hero3` : tout ce qu'il fait la petite cloche à la main ; `veilleur2` : l'épisode 3 ; `veilleur3`, à l'épisode 6 ; `veilleur4` et `hero4` : autour de la capture ; `oiseau` : la cloche gravée, en calque ; `veilleur5` : lui, dans la chambre, d'un seul mouvement (src/art/gestes.ts) ; `course` : sa course (src/art/course.ts). À part, pour que l'écran titre ne les attende pas (src/art/chars.ts, lateChars). */
+const JOBS: Record<string, Jobs> = { hero: { ...heroJobs(), ...lantern() }, veilleur: veilleurJobs(), corbeau: corbeauJobs(), hero2: { ...clocheJobs(), ...litJobs(), ...chuteJobs(), ...chevetJobs(), ...gestesJobs(), ...passagesJobs() }, hero3: { ...porteeJobs(), ...trappeJobs() }, veilleur2: gardiensJobs(), veilleur3: attelesJobs(), veilleur4: veilleJobs(), hero4: { ...releveJobs(), ...tendJobs() }, oiseau: oiseauJobs(), veilleur5: chambreJobs(), course: courseJobs() };
 const [who = '.', pat = '.', part] = process.argv.slice(2);
 const list = Object.entries(JOBS).filter(([k]) => new RegExp(who).test(k)).flatMap(([k, j]) => Object.keys(j).filter(n => new RegExp(pat).test(n)).map(n => [k, n] as const));
 const WORKERS = 3;

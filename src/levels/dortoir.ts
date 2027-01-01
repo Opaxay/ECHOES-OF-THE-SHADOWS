@@ -106,9 +106,9 @@ export default function dortoir(): Level {
     const p = w.player; v.state = 'script'; son('watcher_alert', v.pos, .4, .8);
     if (par) yield* marcher(w, v, par, 62); else { v.cap = p.pos.x < v.pos.x ? Math.PI : 0; v.anim = 'listen'; yield 1; }
     // il vient droit sur nous ; un mur entre nous, il le contourne
-    let pas = .4; while ((loin(v.pos, p.pos) > BRAS + 4 || !atteint(w, v)) && !occupe) {
+    while ((loin(v.pos, p.pos) > BRAS + 4 || !atteint(w, v)) && !occupe) {
       const q = chemin(w, v.pos, p.pos, CORPS.heros - 1)?.[0]; if (!q) { v.anim = 'listen'; yield 0; continue; } const d = loin(v.pos, q), k = Math.min(1, 62 * PAS / Math.max(d, .01));
-      v.anim = 'walk'; v.cap = Math.atan2(q.y - v.pos.y, q.x - v.pos.x); v.pos.x += (q.x - v.pos.x) * k; v.pos.y += (q.y - v.pos.y) * k; if ((pas += PAS) > .42) { pas = 0; son('watcher_step', v.pos, .8); } yield 0;
+      v.anim = 'walk'; v.cap = Math.atan2(q.y - v.pos.y, q.x - v.pos.x); v.pos.x += (q.x - v.pos.x) * k; v.pos.y += (q.y - v.pos.y) * k; yield 0;
     }
     if (!occupe) yield* emmener(v);
   }

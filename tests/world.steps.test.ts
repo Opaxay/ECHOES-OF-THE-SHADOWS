@@ -10,9 +10,9 @@ import { buildScene } from '../src/world/scene';
 import { loadPng } from '../tools/paint/kit';
 import { play, watcher } from './world.kit';
 
-const file = (id: CharId, ext: string) => `${import.meta.dirname}/../public/art/chars/${id}.${ext}`, none: Pixels = { w: 0, h: 0, data: new Uint8ClampedArray() };
-const body = (id: CharId): CharSet => sliceAtlas({ albedo: loadPng(file(id, 'albedo.png')), geo: loadPng(file(id, 'geo.png')), mat: none }, JSON.parse(readFileSync(file(id, 'json'), 'utf8')) as AtlasJson);
-const chars = { hero: body('hero'), veilleur: body('veilleur'), corbeau: {} }, name = new Map<Frame, string>(); for (const set of [chars.hero, chars.veilleur]) for (const [k, c] of Object.entries(set)) c.frames.forEach((f, i) => name.set(f, `${k}#${i}`));
+const file = (id: CharId | 'course', ext: string) => `${import.meta.dirname}/../public/art/chars/${id}.${ext}`, none: Pixels = { w: 0, h: 0, data: new Uint8ClampedArray() };
+const body = (id: CharId | 'course'): CharSet => sliceAtlas({ albedo: loadPng(file(id, 'albedo.png')), geo: loadPng(file(id, 'geo.png')), mat: none }, JSON.parse(readFileSync(file(id, 'json'), 'utf8')) as AtlasJson);
+const chars = { hero: body('hero'), veilleur: { ...body('veilleur'), ...body('course') }, corbeau: {} }, name = new Map<Frame, string>(); for (const set of [chars.hero, chars.veilleur]) for (const [k, c] of Object.entries(set)) c.frames.forEach((f, i) => name.set(f, `${k}#${i}`));
 const hall = { art: { id: 'x', w: 1400, h: 1400, albedo: '', geo: '', mat: '' }, solids: [], voids: [], occluders: [] };
 const vec = (deg: number): Vec2 => ({ x: Math.cos(deg * Math.PI / 180), y: Math.sin(deg * Math.PI / 180) }), CAPS = Array.from({ length: 24 }, (_, i) => i * 15);
 
@@ -37,7 +37,7 @@ const driven = (deg: number, anim: string, speed: number) => {
 const ronde = (path: Vec2[], o: Partial<Watcher> = {}) => { const { world: w, robot: r } = play({ chars, room: hall, init: q => { q.player.pos = { x: 40, y: 1360 }; q.watchers.push(watcher({ pos: { ...path[0]! }, path, speed: 30, ...o })); } }); return { w, r, v: w.watchers[0]!, clip: () => w.watcherAI.look(w.watchers[0]!).clip }; };
 
 describe('un pied posé ne glisse pas', () => {
-  for (const [anim, speed, last, flat] of [['walk', 30, 10, [1, 6]], ['grope', 24, 10, [1, 6]], ['wade', 18, 10, [1, 6]], ['charge', 81, 7, [1, 5]]] as const) it(`veilleur, ${anim}, dans toutes les directions`, () => {
+  for (const [anim, speed, last, flat] of [['walk', 30, 10, [1, 6]], ['grope', 24, 10, [1, 6]], ['wade', 18, 10, [1, 6]]] as const) it(`veilleur, ${anim}, dans toutes les directions`, () => {
     for (const deg of CAPS) { const d = driven(deg, anim, speed); d.step(); const s = slip(d.w, d.step, 420, last, [...flat]); expect(s.count, `${deg}°`).toBeGreaterThan(5); expect(s.worst, `${deg}°`).toBeLessThanOrEqual(1); }
   });
   it('veilleur, en ronde : virages, arrêts, demi-tours et remises en route compris', () => {

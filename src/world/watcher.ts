@@ -8,6 +8,7 @@ import { GAITS, linger } from '../art/stride';
 import { Body, type Landing, type Look } from './body';
 import { still } from './choix';
 import { swing } from './feet';
+import { Foulees, enCourant } from './foulees';
 import { clamp, damp, dist } from './geom';
 import { LANTERN } from './lantern';
 import { Nav } from './nav';
@@ -26,6 +27,8 @@ const REVENIR = 3;
 const BREATH = { near: 170, every: [1.3, 2.6], power: .15, z: 44 } as const;
 /** Bruits de ses poses sur place : seconde du clip où cela arrive. */
 const MARKS: Record<string, [number, 'toll' | 'foot'][]> = { remue: [[.5, 'toll']], reveil_debout: [[.4, 'toll']], wake: [[.8, 'toll'], [2.5, 'foot'], [3.1, 'foot']], alert: [[.27, 'toll']] };
+/** Là où une scène les fait marcher : le bruit part du pied là aussi (foulees.ts). */
+const SCENES: ReadonlySet<string> = new Set(['dortoir', 'fonderie', 'lampes']);
 /** Il s'arrête de regarder là où il est peint : un des huit caps. */
 const huitieme = (a: number) => Math.round(a / (Math.PI / 4)) * Math.PI / 4;
 interface Heat { at: Vec2; id: string; p: number; carried: boolean }
@@ -42,7 +45,8 @@ export class Watchers {
   private brains = new Map<Watcher, Brain>(); private noises: { at: Vec2; r: number }[] = []; private nav: Nav | null = null; private navKey = '';
   tension = 0; private breath = 1;
   /** l'un d'eux a repéré le héros et court vers lui */ chasse = false; private repit = 0; /** 0..1 : l'image perd ses couleurs tant qu'il court, et les retrouve lentement */ pale = 0;
-  constructor(private w: GameWorld) {}
+  private readonly foulees: Foulees;
+  constructor(private w: GameWorld) { this.foulees = new Foulees(w); }
   clear() { this.brains.clear(); this.noises = []; this.nav = null; this.tension = this.pale = this.repit = 0; this.chasse = false; }
   hear(at: Vec2, r: number) { this.noises.push({ at: { ...at }, r }); }
   prevOf(v: Watcher) { return this.brains.get(v)?.prev ?? v.pos; }
@@ -82,7 +86,7 @@ export class Watchers {
         b.gaze = null; this.think(v, b, slow);
       }
       // pendant l'arrêt sur image il garde son geste : c'est `shift` qui le bouge
-      const wet = w.overVoid(v.pos.x, v.pos.y); if (!w.snuffing.freeze && w.inSnuff === pris) for (const foot of b.body.update(slow, wet, b.gaze)) if (v.state !== 'script' && !w.inSnuff) this.footfall(v, wet, foot);
+      const wet = w.overVoid(v.pos.x, v.pos.y); if (!w.snuffing.freeze && w.inSnuff === pris) for (const foot of b.body.update(slow, wet, b.gaze)) if (foot.court) { if (!w.inSnuff) this.foulees.court(v, wet, foot); } else if (v.state === 'script' && !v.vue && SCENES.has(w.level.id)) this.foulees.scene(v, foot); else if (v.state !== 'script' && !w.inSnuff) this.footfall(v, wet, foot);
       const d = dist(v.pos, w.player.pos), calm = still(v) || !!v.occupe; if (v.state !== 'dort' && !calm && d < gap) { gap = d; near = v.pos; }
       const court = !calm && (v.state === 'charge' || (v.state === 'cherche' && b.rush && !b.searching)); chasse ||= court;
       const base = court ? 1 : { dort: .04, ronde: .3, retour: .32, ecoute: .55, cherche: .7, eteint: .6, charge: 1, script: .3 }[calm ? 'dort' : v.state];
@@ -212,7 +216,7 @@ export class Watchers {
     b.repath -= dt;
     if (!b.to || !b.route.length || (b.repath <= 0 && dist(b.to, to) > 10)) { b.route = this.grid().path(v.pos, to) ?? []; b.to = { ...to }; b.repath = .4; if (!b.route.length) return true; }
     const wet = this.w.overVoid(v.pos.x, v.pos.y); b.speed = damp(b.speed, v.speed * gait * (wet ? K.wade : 1), gait > 2 ? 5 : 3.2, dt);
-    this.anim(v, wet ? 'wade' : gait > 2 ? 'charge' : gait < 1 ? 'grope' : 'walk');
+    this.anim(v, wet ? 'wade' : gait > 2 || (gait > K.seek && enCourant(gait * v.speed)) || (v.anim === 'charge' && b.speed > Math.max(60, v.speed * gait * 1.1)) /* lancé, il ralentit avant de marcher */ ? 'charge' : gait < 1 ? 'grope' : 'walk');
     // il tombe sur sa jambe, puis se hisse : la vitesse suit le pas, sa moyenne ne change pas
     let left = b.speed * dt / linger(GAITS[v.anim as keyof typeof GAITS], b.body.phase);
     while (left > 0 && b.route.length) { const q = b.route[0]!, d = dist(v.pos, q); if (d <= left) { v.pos = { ...q }; b.route.shift(); left -= d; } else { v.pos = { x: v.pos.x + ((q.x - v.pos.x) / d) * left, y: v.pos.y + ((q.y - v.pos.y) / d) * left }; left = 0; } }

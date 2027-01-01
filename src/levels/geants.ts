@@ -4,6 +4,7 @@
  */
 import { AVALE, EFFLEURE } from '../art/prise';
 import type { DrawSprite, Frame, Light, SfxId, Vec2 } from '../core/types';
+import { enCourant } from '../world/foulees';
 import { smooth } from '../world/geom';
 import type { Script, Watcher, World } from './api';
 import { eclairement } from './nuit';
@@ -11,8 +12,8 @@ import { pendant } from './seuil.echos';
 import { chemin, CORPS, droite, libre, longueur, suivre } from './voie';
 
 const PAS = 1 / 60, loin = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
-/** tour : le détour qu'il accepte, px. foulee : le temps entre deux de ses pas, s. gene : la place que prend un autre géant. nous : il ne nous marche pas dessus en venant. */
-const K = { tour: 420, foulee: .42, gene: 24, nous: 20 };
+/** tour : le détour qu'il accepte, px. gene : la place que prend un autre géant. nous : il ne nous marche pas dessus en venant. */
+const K = { tour: 420, gene: 24, nous: 20 };
 const son = (w: World, id: SfxId, at: Vec2, gain: number, rate = 1) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); };
 
 /** Où il se met pour nous atteindre : `s` 1 quand il est à l'ouest de nous et regarde vers l'est ; `la` ses pieds ; `nous` les nôtres ; `route` : par où il passe. */
@@ -44,7 +45,7 @@ function ceder(w: World, v: Watcher, l: Place, allure: number): () => boolean {
 
 /** Il marche jusque-là en contournant les murs, à `allure` px/s, et s'y arrête tourné vers `cap`. Sans chemin, il va aussi loin qu'il peut. */
 export function* marcher(w: World, v: Watcher, la: Vec2, allure: number, cap?: number, route = chemin(w, v.pos, la, CORPS.geant - 1)): Script {
-  v.state = 'script'; if (route && longueur(v.pos, route) > 4) { let t = K.foulee; v.anim = 'walk'; yield* suivre(v, route, allure, c => { v.cap = c; if ((t += PAS * allure / 80) > K.foulee) { t = 0; son(w, 'watcher_step', v.pos, .8); } }); }
+  v.state = 'script'; if (route && longueur(v.pos, route) > 4) { v.anim = enCourant(allure) ? 'charge' : 'walk'; yield* suivre(v, route, allure, c => { v.cap = c; }); }
   if (cap !== undefined) v.cap = cap;
 }
 
@@ -155,7 +156,7 @@ export function* avaler(w: World, v: Watcher, vite = false, emmene = false): Scr
   const calme = w.run(retirer(w, v, l.la)), d = longueur(v.pos, l.route);
   // nous cédons d'un pas ou deux, dos à lui ; puis on se retourne, trop tard
   const la = ceder(w, v, l, 95); if (la()) vers();
-  son(w, 'watcher_step', l.la, .9); v.anim = 'charge'; yield* suivre(v, l.route, Math.min(P.ruee, d / P.elan), c => { v.cap = c; }); yield la; vers();
+  v.anim = 'charge'; yield* suivre(v, l.route, Math.min(P.ruee, d / P.elan), c => { v.cap = c; }); yield la; vers();
   v.pos = { x: p.pos.x - l.s * AVALE.x, y: p.pos.y - AVALE.y }; v.cap = l.s === 1 ? 0 : Math.PI; v.facing = l.s; v.anim = 'avale'; v.animTime = vite ? P.reprend : 0; p.facing = l.s === 1 ? 'w' : 'e'; son(w, 'breath_giant', v.pos, .9);
   // quoi qu'on demande d'autre à ce géant pendant ce temps, il finit son geste : sans cela on resterait figé
   let u = v.animTime; const jusqua = (s: number) => () => { if (v.anim !== 'avale' || v.state !== 'script') { v.state = 'script'; v.anim = 'avale'; v.animTime = u; } u = v.animTime; return u >= s; };

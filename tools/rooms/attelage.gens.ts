@@ -21,7 +21,7 @@ const poser = (l: (readonly [Homme | null, number])[]): Homme => { const o: Homm
 export const deFace = (k: number): Homme => { const g = image('veilleur', 'leg_walk_4', 4), m = g && { ...g, ax: g.w - 1 - g.ax, data: g.data.slice() }; if (g && m) for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) m.data.set(g.data.subarray((y * g.w + x) * 4, (y * g.w + x + 1) * 4), (y * g.w + g.w - 1 - x) * 4); return poser([[g, -6], [m, 6], [image('veilleur2', 'salue_s', Math.round(k * 23)), 0]]); };
 export function haleur(clip: 'attele_e' | 'tire_e' | 'incline_e', k = 0): Homme {
   const c = atlas('veilleur3')?.clips[clip]; if (c) return poser([[image('veilleur3', clip, Math.floor(k * (c.frames.length - .01))), 0]]);
-  return poser([[image('veilleur', 'leg_walk_0', 12), 4], [clip === 'incline_e' ? image('veilleur2', 'salue_e', 22) : clip === 'tire_e' ? image('veilleur', 'charge_e', Math.floor(k * 11)) : image('veilleur2', 'dort_debout_e', Math.floor(k * 15)), 0], [image('veilleur', 'leg_walk_0', 4), 0]]);
+  return poser([[image('veilleur', 'leg_walk_0', 12), 4], [clip === 'incline_e' ? image('veilleur2', 'salue_e', 22) : clip === 'tire_e' ? image('course', 'charge_e', Math.floor(k * 23)) : image('veilleur2', 'dort_debout_e', Math.floor(k * 15)), 0], [image('veilleur', 'leg_walk_0', 4), 0]]);
 }
 /** La même image à l'échelle `e` : couverture, et couleur moyenne. `sens` -1 : tourné vers l'ouest. */
 export function reduire(f: Homme, e: number, sens: 1 | -1 = 1): { w: number; h: number; ax: number; ay: number; c: Float32Array; rgb: Float32Array } {

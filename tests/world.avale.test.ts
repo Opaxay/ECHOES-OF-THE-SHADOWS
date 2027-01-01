@@ -10,7 +10,7 @@ import { bodies, play, watcher } from './world.kit';
 
 const file = (id: string, ext: string) => `${import.meta.dirname}/../public/art/chars/${id}.${ext}`;
 const body = (id: string): CharSet => sliceAtlas({ albedo: loadPng(file(id, 'albedo.png')), geo: loadPng(file(id, 'geo.png')), mat: loadPng(file(id, 'mat.png')) }, JSON.parse(readFileSync(file(id, 'json'), 'utf8')) as AtlasJson);
-const chars = { ...bodies(), veilleur: { ...body('veilleur'), ...body('veilleur2') } }, hall = { art: { id: 'x', w: 900, h: 300, albedo: '', geo: '', mat: '' }, solids: [], voids: [], occluders: [] };
+const chars = { ...bodies(), veilleur: { ...body('veilleur'), ...body('veilleur2'), ...body('course') } }, hall = { art: { id: 'x', w: 900, h: 300, albedo: '', geo: '', mat: '' }, solids: [], voids: [], occluders: [] };
 /** place à l'écran -> profondeur (y vrai) de chaque pixel, comme le rendu la calcule (gbuffer.ts) */
 function plans(s: DrawSprite): Map<string, number> {
   const { albedo: a, geo: g } = s.frame.surface, out = new Map<string, number>(), x0 = Math.round(s.x) - s.frame.ax, y0 = Math.round(s.y) - Math.round(s.z ?? 0) - s.frame.ay;

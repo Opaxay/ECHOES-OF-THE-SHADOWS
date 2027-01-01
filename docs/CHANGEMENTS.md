@@ -50,6 +50,16 @@ Le créateur a rejoué les chapitres I, II et le début du III. Pour chaque rema
 - Correction : on reste au lit tant qu'il n'est pas à trois ou quatre mètres. Coincés, on recule d'un pas et il nous touche toujours avant le noir.
 - Vérifié : vingt-quatre reprises, de tout le seuil et de douze recoins : sa main à chaque fois, personne ne change de place d'un coup, jamais l'un dans l'autre.
 
+### III : Le mur au-dessus du petit lit a de vrais bords
+- Cause : dans la pénombre, l'enduit clair et la pierre avaient presque la même couleur ; il ne restait de leur limite qu'un bord déchiré, qu'on prenait pour un défaut d'affichage.
+- Correction : l'enduit va d'un bout à l'autre de la cloison, entre une plinthe et une corniche, et s'arrête au passage sur des pierres d'angle ; dans les coins il est tombé par plaques, et l'on voit les lattes dessous.
+- Vérifié : le milieu reste un écran clair et vide, qui reçoit les ombres ; rien d'autre ne change dans la salle.
+
+### Partout : La course des hommes à cloche
+- Cause : de petits pas pressés qui ne pesaient rien, et un bruit compté par une minuterie, en retard sur les pieds.
+- Correction : ils bondissent ; deux fois moins de pas, plus longs et plus lourds, à la même vitesse. Le bruit, la poussière et la secousse partent à l'image où le pied touche, qu'ils nous poursuivent ou qu'une scène les mène. Leur élan et leur arrêt sont peints aussi.
+- Vérifié : dans vingt-quatre directions un pied posé ne bouge pas ; un bruit par pied, à toutes les vitesses ; les mêmes distances que l'ancienne course, demi-seconde par demi-seconde.
+
 ## Après la 1.2.2 (nuit du 29 au 30/12/2026)
 
 Le créateur a rejoué les chapitres I à IV. Ses remarques, dans l'ordre du jeu.
