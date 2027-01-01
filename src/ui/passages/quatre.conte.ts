@@ -26,10 +26,10 @@ export class Conte {
     if (passe(0, C.joie)) dit.push('grelot');
     if (t < C.pose) g.x = mix(DEPART, ICI, clamp((t - C.part) / (C.pose - C.part)));
     if (passe(1, C.pose)) duo(g, p, 'pose_a_terre');
-    if (passe(2, C.court)) { seul(p); p.facing = -1; setAnim(p, 'court'); dit.push('sol'); }
+    if (passe(2, C.court)) { seul(p); this.de = p.x; p.facing = -1; setAnim(p, 'court'); dit.push('sol'); }
     if (this.etape === 3 && t > C.court) {
       // il s'éloigne pour de bon : plus petit, plus haut sur la toile, et il sort par la gauche
-      const u = clamp((t - C.court) / ENVOI), k = u * u * (1.6 - .6 * u); p.x = mix(ICI - 12, this.x0 - 12, k); p.scale = PETIT * mix(1, .5, smooth(.1, 1, u)); p.z = 7 * smooth(.2, 1, u); if (u >= 1) { p.alpha = 0; this.etape = 4; }
+      const u = clamp((t - C.court) / ENVOI), k = u * u * (1.6 - .6 * u); p.x = mix(this.de, this.x0 - 12, k); p.scale = PETIT * mix(1, .5, smooth(.1, 1, u)); p.z = 7 * smooth(.2, 1, u); if (u >= 1) { p.alpha = 0; this.etape = 4; }
     }
     // il est encore un genou à terre : ses bras s'ouvrent vers celui qui court, qui va revenir ; et ils restent ouverts
     if (!this.ouvre && t >= C.bras) { this.ouvre = true; setAnim(g, 'bras_ouverts'); g.animTime = 1.02; }
@@ -50,6 +50,8 @@ export class Conte {
     if (!this.eclaire) return 0; const d = Math.hypot(x - this.lampe.x + 8 * FEU.taille, (y - this.sol + 22 * FEU.taille) * 1.05), k = smooth(C.glisse - .3, C.glisse + .25, t); return k * Math.min(1, 1.15 * Math.exp(-((d / 13) ** 2)) + .62 * Math.exp(-d / 26));
   }
   private ouvre = false;
+  /** d'où il part en courant : là où il vient d'être posé */
+  private de = ICI;
   /** à repeindre : on ne peint que ce qui se montre */
   private sale = true;
   private peindre() {

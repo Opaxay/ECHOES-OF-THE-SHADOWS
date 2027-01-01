@@ -64,6 +64,11 @@ describe('les coulisses', { timeout: 120_000 }, () => {
     // la même nuit au retour, puis la lampe d'aujourd'hui se rallume, et tout est comme avant
     r.wait(.5); expect(w.lamps.length).toBe(0); r.wait(3.5); expect(w.lamps).toEqual([l0]); expect(l0.intensity).toBeCloseTo(force, 2); expect(w.ambience.ambient).toEqual(gris); expect(w.post.vignette).toBeCloseTo(.35); expect(w.room.reach).toBe(215); expect(w.lights.find(l => l.id === 'fente')!.radius).toBe(100);
   });
+  it('le petit descend des épaules, et ne recule jamais avant d\'aller à sa croix', () => {
+    const { w, r } = start(), e = () => w.puppets.get('echo_petit'); r.walkTo(200, 346); r.tap('bell'); expect(r.until(() => e()?.anim === 'descend_juche', 12)).toBe(true); r.until(() => e()!.animTime > .6, 2);
+    let x = e()!.x, recul = 0, saut = 0; r.until(() => { const n = e()!.x; recul = Math.max(recul, n - x); saut = Math.max(saut, Math.abs(n - x)); x = n; return w.puppets.get('echo_papa')!.anim === 'attends_ici'; }, 4);
+    expect(recul).toBe(0); expect(saut).toBeLessThan(1); expect(x).toBe(G.croix.petite.x);
+  });
   it('un souvenir quitté en route ne compte pas : la roue attend toujours, et il se rejoue', () => {
     const { w, r, geste } = start(); r.walkTo(200, 346); r.tap('bell'); expect(r.until(() => w.inEcho, 6)).toBe(true); r.wait(3); r.tap('cancel'); expect(r.until(() => !w.inEcho, 5)).toBe(true); r.wait(2); expect(!!w.flags.echo_coulisses_attente).toBe(false); expect(geste()).toBe('treuil');
     r.tap('bell'); expect(r.until(() => w.inEcho, 6)).toBe(true);

@@ -49,7 +49,7 @@ function* soir(w: World, r: Regie, o: ReturnType<typeof outils>): Script {
   const scene = o.lumiere([1.15, .78, .42], 190); scene.pos = { x: L.x1 + 34, y: N + 40, z: 60 }; const eclaire = (k: number) => { scene.intensity = .85 * k; r.jour(k); };
   // ── 1. il rentre, le petit sur ses épaules, et le pose devant sa petite croix. Il y va : c'est la sienne
   duo(papa, petit, 'epaules_marche'); /* les bras en l'air : on lui voit un corps à lui */ petit.animTime = 2.95; r.pantin(false); w.run(pendant(.35, k => { if (w.inEcho) { papa.alpha = petit.alpha = k; eclaire(k); } })); o.son('grelot', papa.x, .7); yield* va(papa, PETIT + 34, 'epaules_marche');
-  duo(papa, petit, 'pose_a_terre'); yield duree('acteur', 'pose_a_terre', 1.85); o.son('grelot', PETIT, .8); seul(petit); petit.x = papa.x - 15; papa.lookAt = { x: PETIT, z: 34 }; yield* va(petit, PETIT); petit.facing = 1; joue(petit, 'debout'); petit.lookAt = { x: papa.x, z: 76 };
+  duo(papa, petit, 'pose_a_terre'); yield duree('acteur', 'pose_a_terre', 1.85); o.son('grelot', PETIT, .8); seul(petit); /* il repart de là où ses souliers ont touché, sans un pas en arrière */ papa.lookAt = { x: PETIT, z: 34 }; yield* va(petit, PETIT); petit.facing = 1; joue(petit, 'debout'); petit.lookAt = { x: papa.x, z: 76 }; /* il se relève en entier, sans se presser, et le petit le suit des yeux */ yield () => papa.anim !== 'pose_a_terre' || papa.animTime > 2.95;
   // la main à plat, puis le doigt levé : toi, attends là
   joue(papa, 'attends_ici'); yield 3.35;
   // ── 2. on l'appelle, il y va
