@@ -64,6 +64,8 @@ export class Accueil {
   coup = false;
   /** la flamme est sortie : le menu est là */
   get eclaire() { return this.allumee; }
+  /** la balle peinte touche le sol : sa force, sinon 0 */
+  get rebond() { return this.fresque.choc; }
   /** Tout ce que l'accueil montrera, une scène par ligne, fondu au noir : à dessiner une fois au lancement. */
   repetition(): Scene[] {
     const a = new Accueil(this.chars); Object.assign(a, { dos: this.dos, chapitres: this.chapitres, intro: 1, time: 4, power: 1, allumee: true, geste: SORT, frappe: .1 }); a.corbeau.t = .3; const noire = () => { const s = a.scene(); s.post.fade = 1; return s; };

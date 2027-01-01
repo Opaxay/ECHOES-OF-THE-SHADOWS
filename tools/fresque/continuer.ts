@@ -1,15 +1,42 @@
-/** CONTINUER : il est rentré avant toi, il t'attend devant la porte allumée. */
-import { chienAssis, chienTrotte, queueAssis, TROT } from './figures';
+/** CONTINUER : il est rentré avant toi, il t'attend devant la porte allumée, sa balle devant lui. Au départ, un coup de patte, et il court après. */
+import { chienAssis, queueAssis } from './figures';
 import type { ScenePeinte } from './scene';
-import { clamp, marge, CRAIE, lisse, NUIT, OCRE, OR, place, type Pt, ROUGE, SUIE, T2, Toile } from './toile';
+import { clamp, marge, CRAIE, lisse, mix, NUIT, OCRE, OR, place, type Pt, ROUGE, SUIE, T2, Toile } from './toile';
+import { balle, chienDebout, GALOP, galop } from './troupe';
 import { fbm, noise } from '../paint/kit';
 
 const SOL = 140, PORTE = { x0: 146, x1: 182, haut: 78, seuil: 142 }, CHIEN = { x: 66, y: 150 };
 const mi = (PORTE.x0 + PORTE.x1) / 2, r = (PORTE.x1 - PORTE.x0) / 2;
 const arche = (g: number): Pt[] => [[PORTE.x0 - g, PORTE.seuil, 1], [PORTE.x0 - g, PORTE.haut + r], [mi - (r + g) * .72, PORTE.haut + r - (r + g) * .7], [mi, PORTE.haut - g], [mi + (r + g) * .72, PORTE.haut + r - (r + g) * .7], [PORTE.x1 + g, PORTE.haut + r], [PORTE.x1 + g, PORTE.seuil, 1]];
 
+/** La boucle, s : il regarde la porte ; puis sa balle ; puis la porte. */
+const DUREE = 16 / 3, IPS = 24, BAS = [2.9, 3.25, 4.4, 4.75] as const, NEZ = .46, BALLE = { x: 122, y: 154, r: 7.4, a: -.45 };
+const regard = (s: number) => lisse(BAS[0], BAS[1], s) - lisse(BAS[2], BAS[3], s);
+/** Le départ, s : il baisse le nez et frappe, la regarde filer, ramassé, et se lance. Ses pieds d'arrière restent posés jusqu'à ce qu'il ait fait `ELAN.px`. */
+const COUP = .2, ELAN = { a: .33, b: .59, px: 38, v: 204 }, FIN = 1.26;
+const chemin = (s: number) => s < ELAN.a ? 0 : s < ELAN.b ? ELAN.px * ((s - ELAN.a) / (ELAN.b - ELAN.a)) ** 1.4 : ELAN.px + (s - ELAN.b) * ELAN.v;
+/** la marche du seuil, sous chaque patte */
+const marche = (x: number) => -6 * lisse(124, 136, CHIEN.x + x);
+const melange = (a: Pt, b: Pt, k: number): Pt => [mix(a[0], b[0], k), mix(a[1], b[1], k)];
+/** la patte qui frappe : elle se lève, recule, part, et se repose */
+const patte = (s: number): Pt => { const q = lisse(0, .11, s), c = lisse(.11, COUP, s), r = lisse(COUP + .04, ELAN.a, s); return [31 - 4 * q + 22 * c - 19 * r, -12 * q + 7 * c + 5 * r]; };
+/** ce qu'il fait à l'instant `s` du départ, dans le repère de là où il était assis */
+function part(t: Toile, s: number) {
+  const nez = lisse(0, .12, s) * (1 - lisse(COUP, ELAN.a, s)); if (s < COUP) { queueAssis(t, CHIEN.x, CHIEN.y, .45); return chienAssis(t, CHIEN.x, CHIEN.y, { incline: NEZ * nez, patte: patte(s) }); }
+  const X = chemin(s), G = galop(.93 + (X - ELAN.px) / GALOP), k = lisse(ELAN.a, ELAN.b, s), tasse = lisse(COUP, ELAN.a, s) * (1 - k), pose = (sol: Pt, vol: Pt, de: number): Pt => { const u = lisse(de, ELAN.b, s); return [mix(sol[0], X + vol[0], u), mix(sol[1], vol[1], u) - 5 * Math.sin(Math.PI * u)]; };
+  const sol = (p: Pt): Pt => [p[0], p[1] + marche(p[0])], corps = (p: Pt): Pt => sol([p[0] + X, p[1]]), W = corps(melange([25 - 2 * tasse, -34 + 5 * tasse], G.W, k)), B = corps(melange([4 - 3 * tasse, -17 - 2 * tasse], G.B, k)), tete = melange([0, 0], [G.tete[0], G.tete[1]], k);
+  chienDebout(t, CHIEN.x, CHIEN.y, { W, B, assis: 1 - k, av: [sol(pose(patte(s), G.av[0], ELAN.a)), sol(pose([35, 0], G.av[1], ELAN.a + .03))], ar: s < ELAN.b ? [[16, 0], [20, 0]] : [sol([X + G.ar[0][0], G.ar[0][1]]), sol([X + G.ar[1][0], G.ar[1][1]])], coude: -Math.max(.12, k),
+    tete: [X + tete[0], tete[1] + marche(W[0]) + 3 * tasse, mix(NEZ * nez + .1 * tasse, G.tete[2], k)], oreille: mix(.35 * tasse, G.oreille!, k), queue: ([[-4, -7], [-16, -8], [-27, -16], [-35, -27]] as Pt[]).map((p, i) => corps(melange(p, G.queue[i]!, k))) });
+}
+/** La balle : frappée, elle saute la marche, rebondit sur le seuil, et entre. */
+function file(s: number): Pt { const S = PORTE.seuil + 4, v = 152, d = s - COUP, x = BALLE.x + Math.max(0, d) * v, saut = (a: number, b: number, y0: number, y1: number, h: number) => { const u = clamp((d - a) / (b - a)); return mix(y0, y1, u) - 4 * h * u * (1 - u); }; return d <= 0 ? [BALLE.x, BALLE.y] : [x, d < .2 ? saut(0, .2, BALLE.y, S, 13) : saut(.2, .4, S, S, 8)]; }
+
+const ombre = (t: Toile, x: number) => t.forme([[x + 1, BALLE.y - 1.5], [x - 8, BALLE.y - 1.5], [x - 17, BALLE.y], [x - 7, BALLE.y + 1], [x + 3, BALLE.y + .5]], SUIE, { t: .3, cerne: 0 });
 export const continuer: ScenePeinte = {
   nom: 'continue',
+  // la queue au milieu de son battement, seize fois par boucle ; il a le nez haut, ou déjà baissé
+  raccords: { tour: DUREE, a: Array.from({ length: 16 }, (_, k) => k * DUREE / 16).filter(s => regard(s) === 0 || regard(s) === 1).map(s => [s, regard(s) * .12]) },
+  chocs: [[COUP, .34], [COUP + .2, .26], [COUP + .4, .16], [COUP + .58, .08]],
   fond(t) {
     const bord = (x: number, y: number) => (1.42 - Math.hypot((x - 112) / 108, (y - 92) / 84) + (fbm(x * .03, y * .05, 5) - .5) * .7) * marge(x, y);
     // la nuit, brossée en arc autour de la porte
@@ -35,10 +62,11 @@ export const continuer: ScenePeinte = {
     t.forme([[PORTE.x0 - 11, PORTE.seuil, 1], [PORTE.x1 + 6, PORTE.seuil, 1], [PORTE.x1 + 9, PORTE.seuil + 5, 1], [PORTE.x0 - 14, PORTE.seuil + 5, 1]], CRAIE, { t: .6, epais: 2, tenu: true });
   },
   parties: [
-    { nom: 'queue', poses: 64, ips: 24, dessine(t, p) { queueAssis(t, CHIEN.x, CHIEN.y, .45 + .55 * Math.sin(p * T2 * 4) * (.45 + .55 * lisse(.35, .6, p) * lisse(1, .85, p))); } },
-    { nom: 'chien', poses: 32, ips: 12, dessine(t, p) { const a = p * T2, ecoute = Math.max(0, Math.sin(a - 2.2)) ** 6; chienAssis(t, CHIEN.x, CHIEN.y, { tete: Math.round(ecoute * 2), oreille: .9 * Math.max(0, Math.sin(a * 2 + 1)) ** 14, souffle: Math.sin(a * 2) }); } },
-    { nom: 'leve', poses: 7, ips: 20, geste: true, dessine(t, p) { const q = p * 6 / 7; if (q === 0) chienAssis(t, CHIEN.x, CHIEN.y, { queue: .45 }); else chienTrotte(t, CHIEN.x, CHIEN.y, .25, lisse(0, 1, q)); } },
-    { nom: 'trotte', poses: TROT / 4, ips: 20, geste: true, dessine(t, p) { chienTrotte(t, CHIEN.x, CHIEN.y, p * (TROT / 4 - 1) / (TROT / 4)); } },
+    { nom: 'queue', poses: DUREE * IPS, ips: IPS, dessine(t, p) { const s = p * DUREE; queueAssis(t, CHIEN.x, CHIEN.y, .45 + .55 * Math.sin(p * T2 * 8) * (.45 + .55 * Math.max(regard(s), lisse(.9, 1.3, s) * (1 - lisse(2, 2.3, s))))); } },
+    { nom: 'chien', poses: DUREE * IPS, ips: IPS, dessine(t, p) { const s = p * DUREE, a = p * T2, r = regard(s); chienAssis(t, CHIEN.x, CHIEN.y, { oreille: Math.round(6 * (.6 * Math.max(0, Math.sin(a * 2 + .4)) ** 24 + .45 * r * (1 - r))) / 6, souffle: Math.round(Math.sin(a * 4) * 2) / 2, incline: NEZ * r }); } },
+    { nom: 'balle', poses: 1, ips: 1, dessine(t) { ombre(t, BALLE.x); balle(t, BALLE.x, BALLE.y, BALLE.a, BALLE.r); } },
+    { nom: 'part', poses: Math.round(FIN * 60), ips: 60, geste: true, dessine(t, p) { t.cadre = x => x < PORTE.x1 - 1; part(t, p * FIN); t.cadre = null; } },
+    { nom: 'file', poses: 42, ips: 60, geste: true, dessine(t, p) { const [x, y] = file(p * 41 / 60); if (x === BALLE.x) ombre(t, x); t.cadre = X => X < PORTE.x1 - 1; balle(t, x, y, BALLE.a + (x - BALLE.x) / BALLE.r, BALLE.r); t.cadre = null; } },
     { nom: 'fanal', poses: 24, ips: 10, dessine(t, p) { const a = .2 * Math.sin(p * T2), x = 137, y = 92; t.ligne([[x - 8, y - 4], [x, y - 5]], SUIE[0]!, { tenu: true }); const P = (q: readonly Pt[]) => place(q, { x, y: y - 4, a }); t.ligne(P([[0, 0], [0, 4]]), SUIE[1]!, { tenu: true }); t.forme(P([[-3, 4, 1], [3, 4, 1], [4, 12, 1], [-4, 12, 1]]), OR, { t: .8, epais: 1, tenu: true, phase: () => 30 }); } },
   ],
 };

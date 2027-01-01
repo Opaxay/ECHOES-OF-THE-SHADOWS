@@ -23,7 +23,7 @@ function toit(t: Toile, x0: number, x1: number, haut: number, bas: number, R: Re
   for (let y = haut, k = 0; y < bas; y += 6, k++) { for (let x = x0 - 4 + (k & 1) * 4; x < x1 + 4; x += 8) { const a = x0 + 6 - pente(y), b = x1 - 6 + pente(y); if (x < a || x + 8 > b) continue; if (R.chance(.24)) t.forme([[x, y, 1], [x + 8, y, 1], [x + 8, y + 4], [x + 4, y + 6], [x, y + 4]], rampe, { t: ton + R.range(-.2, .28), epais: 1, cerne: 0, sens: 1.5 }); t.grave([[x, y + 3], [x + 2, y + 5.5], [x + 6, y + 5.5], [x + 8, y + 3]], { clair: rampe[3] }); } }
 }
 export const nouvelle: ScenePeinte = {
-  nom: 'new',
+  nom: 'new', raccords: { tour: 60 / 19, a: [[0, 0]] },
   fond(t) {
     const R = rng(33), bord = (x: number, y: number) => (1.4 - Math.hypot((x - 112) / 112, (y - 84) / 92) + (fbm(x * .03, y * .05, 15) - .5) * .7) * marge(x, y), S = SOLEIL;
     // le ciel, un grand vent autour du disque

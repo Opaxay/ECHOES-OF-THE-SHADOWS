@@ -17,10 +17,8 @@ interface Planche { carton: Carton; mur: Mur; images: Image[] }
 const N = PAN.w * PAN.h, HAUT = G.wallY - PAN.y;
 /** secondes : la première sort de la pierre ; ensuite l'une remplace l'autre, brique par brique, dans un seul mouvement. `FRAIS` : épaisseur du front encore chaud, en rangs */
 const SORT = 1, CHANGE = .62, FRAIS = 34;
-/** Le chien rentre : il finit son battement de queue, se lève, puis trotte jusqu'à la porte, une pose tous les 4 px ; passé le montant il n'est plus là. */
-const CHIEN = { leve: .34, pas: 4, vitesse: 118, montant: 181, queue: 4 };
 /** ceux dont le geste du départ prend la place */
-const REMPLACES = new Set(['chien', 'queue', 'volant', 'geant']);
+const REMPLACES = new Set(['chien', 'queue', 'balle', 'volant', 'geant']);
 /** L'homme à la cloche traverse le mur, une pose tous les 2 px : ses pieds ne glissent pas. */
 const PASSANT = { pas: 2, vitesse: 15, sol: 153, x: 60, y: 112, bord: 46 };
 /** l'or scintille à ce rythme, images par seconde */
@@ -32,7 +30,7 @@ let chargee: Promise<Planche | null> | null = null, planche: Planche | null = nu
 export function ouvrir(f: Pixels, m: Pixels, carton: Carton): Planche {
   const mur: Mur = { ton: new Uint8Array(N), ecaille: new Uint8Array(N), rang: new Uint8Array(N), nx: new Int8Array(N), nz: new Int8Array(N) };
   for (let i = 0; i < N; i++) { const q = i * 4, p = (i + N) * 4; mur.ton[i] = m.data[q]! >> 5; mur.ecaille[i] = m.data[q + 1]!; mur.rang[i] = m.data[q + 2]!; mur.nx[i] = m.data[p]! - 128; mur.nz[i] = m.data[p + 1]! - 128; }
-  const images = carton.images.map(([x, y, w, h]) => { const c = new Uint8Array(w * h), g = new Uint8Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const q = ((y + j) * f.w + x + i) * 4; c[j * w + i] = f.data[q]!; g[j * w + i] = f.data[q + 1]!; } return { w, h, c, g }; });
+  const px = new Uint32Array(f.data.buffer, f.data.byteOffset, f.w * f.h), images = carton.images.map(([x, y, w, h]) => { const c = new Uint8Array(w * h), g = new Uint8Array(w * h); for (let j = 0, o = 0; j < h; j++) for (let q = (y + j) * f.w + x, fin = q + w; q < fin; q++, o++) { const v = px[q]!; c[o] = v; g[o] = v >> 8; } return { w, h, c, g }; });
   return (planche = { carton, mur, images });
 }
 async function lire(nom: string): Promise<Pixels> {
@@ -47,30 +45,28 @@ class Couche {
   /** 0..1 : jusqu'où elle est sortie */ front = 0; private readonly fond = { c: new Uint8Array(N), g: new Uint8Array(N) };
   private readonly morceaux: { nom: string; ips: number; geste: boolean; poses: Pose[]; x: number; y: number; niche: number }[]; private vu = '';
   /** le temps des boucles ; `geste` : depuis quand celui du départ se joue, -1 pas encore */
-  private tour = 0; private geste = -1; private cible = -1; private vite = 1;
+  private tour = 0; private geste = -1; private cible: [number, number] | null = null; private vite = 1; /** ce qui vient de toucher le sol : sa force, sinon 0 */ choc = 0;
   constructor(private readonly p: Planche, readonly acte: Acte, readonly n: number, readonly duree: number) {
     const s = p.carton.scenes[acte]; this.zone = s ? null : new Uint8Array(N); if (s) this.coller(s.fond, 0, 0, this.fond.c, this.fond.g);
-    this.morceaux = s ? s.parties.map(q => ({ ...q, geste: !!q.geste, x: 0, y: 0, niche: 0 })) : rangees(n).map((r, i) => ({ ...p.carton.niches[r.nom]!, nom: r.nom, geste: false, x: r.x, y: r.y, niche: i + 1 }));
+    this.morceaux = (s ? [] : rangees(n).map((r, i) => ({ ...p.carton.niches[r.nom]!, nom: r.nom, geste: false, x: r.x, y: r.y, niche: i + 1 }))).concat((s?.parties ?? p.carton.dessus[n - 1]!).map(q => ({ ...q, geste: !!q.geste, x: 0, y: 0, niche: 0 })));
   }
-  private coller([id, x, y]: Pose, dx: number, dy: number, c: Uint8Array, g: Uint8Array, droite: number = PAN.w, niche = 0) {
-    const m = this.p.images[id]!, X = x + dx, Y = y + dy; for (let j = Math.max(0, -Y); j < m.h && Y + j < PAN.h; j++) for (let i = Math.max(0, -X), o = (Y + j) * PAN.w + X + i; i < m.w && X + i < droite; i++, o++) { const v = m.c[j * m.w + i]!; if (v) { c[o] = v; g[o] = m.g[j * m.w + i]!; if (niche) this.zone![o] = niche; } }
+  private coller([id, x, y]: Pose, dx: number, dy: number, c: Uint8Array, g: Uint8Array, niche = 0) {
+    const m = this.p.images[id]!, X = x + dx, Y = y + dy; for (let j = Math.max(0, -Y); j < m.h && Y + j < PAN.h; j++) for (let i = Math.max(0, -X), o = (Y + j) * PAN.w + X + i; i < m.w && X + i < PAN.w; i++, o++) { const v = m.c[j * m.w + i]!; if (v) { c[o] = v; g[o] = m.g[j * m.w + i]!; if (this.zone) this.zone[o] = niche; } }
   }
   /** vrai si l'image a changé */
   avance(dt: number, d: Etat['depart']): boolean {
     const M = this.morceaux;
-    if (d?.vers === this.acte && this.geste < 0) { // la boucle revient d'abord, par le plus court, là où le geste commence
-      if (this.cible < 0) { const b = M.find(m => m.nom === 'chien' || m.nom === 'volant'), n = b ? (b.nom === 'chien' ? CHIEN.queue : b.poses.length) / b.ips : 0; this.cible = n ? Math.round(this.tour / n) * n : this.tour; this.vite = Math.max(1, Math.abs(this.cible - this.tour) / .4); }
-      const reste = this.cible - this.tour, s = dt * this.vite; if (Math.abs(reste) <= s) { this.tour = this.cible; this.geste = 0; } else this.tour += Math.sign(reste) * s;
-    } else { this.tour += dt; if (this.geste >= 0) this.geste += dt; }
+    if (d?.vers === this.acte && this.geste < 0) { // la boucle va d'abord, par le plus court, là où le geste commence
+      if (!this.cible) { const r = this.p.carton.scenes[this.acte]?.raccords; this.cible = [this.tour, 0]; if (r) { const pres = r.a.map(([s, g]): [number, number] => [s + Math.round((this.tour - s) / r.tour) * r.tour, g]); this.cible = pres.reduce((a, b) => Math.abs(b[0] - this.tour) < Math.abs(a[0] - this.tour) ? b : a); } this.vite = Math.max(1, Math.abs(this.cible[0] - this.tour) / .4); }
+      const reste = this.cible[0] - this.tour, s = dt * this.vite; if (Math.abs(reste) <= s) { this.tour = this.cible[0]; this.geste = this.cible[1]; } else this.tour += Math.sign(reste) * s;
+    } else { this.tour += dt; if (this.geste >= 0) { const g = this.geste; this.geste += dt; this.choc = this.p.carton.scenes[this.acte]?.chocs?.find(([s]) => g < s && s <= this.geste)?.[1] ?? 0; } }
     const pris = this.geste >= 0, k: string[] = [], liste: (() => void)[] = [];
     for (const [i, m] of M.entries()) {
-      let n = -1, dx = 0, droite: number = PAN.w; const boucle = Math.floor(this.tour * m.ips + 1e-6) % m.poses.length;
+      let n = -1; const L = m.poses.length, boucle = ((Math.floor(this.tour * m.ips + 1e-6) % L) + L) % L;
       if (!pris) { if (!m.geste) n = boucle; }
-      else if (m.nom === 'leve') { if (this.geste < CHIEN.leve) n = Math.min(m.poses.length - 1, Math.floor(this.geste / CHIEN.leve * m.poses.length)); }
-      else if (m.nom === 'trotte') { const q = this.geste - CHIEN.leve; if (q >= 0) { const pas = Math.floor(CHIEN.vitesse * (q < .3 ? q * q / .6 : q - .15) / CHIEN.pas); dx = pas * CHIEN.pas; n = (pas + 3) % m.poses.length; droite = CHIEN.montant; } }
-      else if (m.geste) n = Math.min(m.poses.length - 1, Math.floor(this.geste * m.ips));
+      else if (m.geste) n = Math.min(L - 1, Math.floor(this.geste * m.ips + 1e-6));
       else if (!REMPLACES.has(m.nom)) n = boucle;
-      if (n < 0) continue; k.push(`${i}.${m.poses[n]![0]}.${dx}`); liste.push(() => { this.coller(m.poses[n]!, m.x + dx, m.y, this.c, this.g, droite, m.niche); });
+      if (n < 0) continue; k.push(`${i}.${m.poses[n]!.join('.')}`); liste.push(() => { this.coller(m.poses[n]!, m.x, m.y, this.c, this.g, m.niche); });
     }
     const cle = k.join(); if (cle === this.vu) return false; this.vu = cle; this.c.set(this.fond.c); this.g.set(this.fond.g); for (const f of liste) f(); return true;
   }
@@ -87,8 +83,10 @@ export class Fresque {
   reset() { this.couches = []; this.voulu = null; this.passant = null; this.clarte.fill(1); this.frais = true; }
   /** la ligne du menu qui est allumée */
   montrer(a: Acte) { this.voulu = a; }
-  /** Personne ne touche à rien : quelqu'un d'autre passe, peint lui aussi. Devant la dernière lampe, il y est déjà. */
-  passer() { if (this.voulu !== 'quit') this.passant = { d: 0, k: 0, part: false, vu: -1 }; }
+  /** Personne ne touche à rien : quelqu'un d'autre passe, peint lui aussi. Devant la dernière lampe, et parmi ceux qui saluent, il y est déjà. */
+  passer() { if (this.voulu !== 'quit' && this.voulu !== 'credits') this.passant = { d: 0, k: 0, part: false, vu: -1 }; }
+  /** la balle qu'on vient d'entendre : sa force, sinon 0 */
+  get choc() { return this.couches.reduce((k, q) => Math.max(k, q.choc), 0); }
   get passe() { return this.passant !== null; }
   /** il s'efface */
   laisser() { if (this.passant) this.passant.part = true; }

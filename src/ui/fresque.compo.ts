@@ -51,10 +51,12 @@ export function rangees(n: number): { nom: string; x: number; y: number }[] {
 
 /** [image, x, y] */
 export type Pose = [number, number, number];
+/** ce qui bouge, et ses poses ; `geste` : au départ seulement */
+export interface Morceau { nom: string; ips: number; geste?: boolean; poses: Pose[] }
 /** Ce que l'outil a cuit : où chaque image se trouve sur la planche, et comment elles se posent sur le mur. */
 export interface Carton {
   images: [number, number, number, number][];
-  scenes: Record<string, { fond: Pose; parties: { nom: string; ips: number; geste?: boolean; poses: Pose[] }[] }>;
-  niches: Record<string, { ips: number; poses: Pose[] }>;
+  scenes: Record<string, { fond: Pose; /** la boucle, s ; ses instants où le geste du départ peut la prendre, et où il commence alors */ raccords?: { tour: number; a: [number, number][] }; /** ce que ce geste fait entendre : instant, s, et force */ chocs?: [number, number][]; parties: Morceau[] }>;
+  niches: Record<string, { ips: number; poses: Pose[] }>; /** ce qui est posé au-dessus d'une, de deux, de trois niches... */ dessus: Morceau[][];
   /** l'homme à la cloche qui traverse : une pose tous les deux pixels ; ses pieds en (60, 112) */ passant: Pose[];
 }

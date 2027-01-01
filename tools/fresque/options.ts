@@ -1,51 +1,76 @@
-/** OPTIONS : une grande roue dentée, une manivelle, et la flamme qu'on hisse ou qu'on baisse le long de ses crans. */
-import { enfant, lanterne } from './figures';
+/** OPTIONS : la mère règle la mèche de la grande lampe à huile. Un quart de tour, et la flamme monte ; un autre, et la pièce s'éclaire ; puis elle la baisse. */
 import type { ScenePeinte } from './scene';
-import { clamp, marge, CRAIE, lisse, mix, NUIT, OCRE, OR, place, type Pt, ROUGE, SUIE, T2, type Toile } from './toile';
+import { clamp, CRAIE, lisse, marge, mix, NUIT, OCRE, OR, type Pt, ROUGE, SUIE, T2, type Toile } from './toile';
+import { mereDePres } from './troupe';
 import { fbm, noise } from '../paint/kit';
 
-const SOL = 146, ROUE = { x: 66, y: 102, r: 37, dents: 20, rais: 5 }, PIGNON = { x: 115, y: 112, r: 11, dents: 7 }, MAT = { x: 202, haut: 60 }, LAMPE = { x: 182, bas: 120, haut: 84 }, POULIE = { x: 190, y: 62 };
-const TOURS = 2, N = 96, Q = 16;
-/** où en est la flamme, 0 en bas, 1 en haut : elle monte, attend, redescend, attend */
-const hauteur = (p: number) => lisse(.04, .42, p) - lisse(.54, .92, p);
-/** angle de la manivelle, arrêté sur un seizième de tour */
-const manivelle = (p: number) => Math.round(hauteur(p) * TOURS * Q) / Q * T2;
-function roue(t: Toile, c: { x: number; y: number; r: number; dents: number }, a: number, creux: number, rampe: readonly number[], ton: number) {
-  const P: Pt[] = []; for (let k = 0; k < c.dents; k++) for (const [u, r] of [[-.30, c.r], [-.17, c.r + creux], [.17, c.r + creux], [.30, c.r]] as const) { const b = a + (k + u) / c.dents * T2; P.push([c.x + Math.cos(b) * r, c.y + Math.sin(b) * r, 1]); } t.forme(P, rampe, { t: ton, relief: .34, epais: 3, tenu: true, sens: .6, jour: [.5, -.8], graine: 8 });
+const SOL = 146, MERE = { x: 99, y: 152 }, L = { x: 150, table: 113, bec: 86 }, MOLETTE: Pt = [138, 90];
+/** une boucle, s ; et l'instant de chaque quart de tour : début, fin, d'où à où la mèche passe */
+const DUREE = 7, IPS = 20, N = DUREE * IPS, TOURS = [[.55, 1.0, .12, .5], [1.4, 1.95, .5, 1], [4.1, 4.65, 1, .55], [5.0, 5.6, .55, .12]] as const;
+/** où en est la mèche à l'instant `s`, 0..1 */
+const meche = (s: number) => { let h: number = TOURS[0][2]; for (const [a, b, u, v] of TOURS) if (s >= a) h = mix(u, v, lisse(a, b, s)); return h; };
+/** la flamme suit la mèche avec un peu de retard, dépasse, et se pose */
+const feu = (s: number) => { let h = meche(s - .09), e = 0; for (const [a, b, u, v] of TOURS) { const d = s - b + .05; if (d > 0 && d < 1) e += (v - u) * .24 * Math.exp(-d * 5) * Math.sin(d * 15); else if (s < a) break; } h += e; return clamp(h, .05, 1.2); };
+/** sa main : elle pince, tourne avec la molette, s'ouvre, revient. `y` -1..1 le long du bord, `pince` 0..1 */
+function main(s: number) {
+  let y = 1, pince = 1; for (const [i, [a, b, u, v]] of TOURS.entries()) {
+    const sens = v > u ? -1 : 1, avant = i ? TOURS[i - 1]![1] : TOURS[TOURS.length - 1]![1] - DUREE; if (s < avant) continue;
+    // entre deux quarts de tour, les doigts s'écartent et reviennent se placer
+    const q = (s - avant) / (a - avant), R = a - avant > 1 ? [(a - avant - .45) / (a - avant), 1] as const : [0, 1] as const, w = lisse(R[0], R[1], q), y0 = i ? (TOURS[i - 1]![3] > TOURS[i - 1]![2] ? -1 : 1) : 1;
+    y = mix(y0, -sens, w); pince = y0 === -sens ? 1 : 1 - Math.sin(Math.PI * w); if (s >= a) { y = mix(-sens, sens, lisse(a, b, s)); pince = 1; }
+  } return { y, pince };
 }
-const cercle = (x: number, y: number, r: number, n = 20): Pt[] => Array.from({ length: n }, (_, i) => [x + Math.cos(i / n * T2) * r, y + Math.sin(i / n * T2) * r]);
+/** chaque pose de la boucle a son instant */
+const instant = (p: number) => Math.round(p * N) / IPS;
+/** la lueur au mur : peu de tons, pour que deux instants pareils soient la même image */
+const lueur = (s: number) => Math.round(Math.min(1, feu(s)) * 16) / 16;
+const d0 = (x: number, y: number) => Math.hypot(x - L.x, (y - 74) * .96), rond = (x: number, y: number) => Math.atan2(y - 74, x - L.x) + Math.PI / 2;
+const verre: Pt[] = [[-5.5, 0, 1], [-6.2, -4], [-9.5, -12], [-6.6, -22], [-5, -30], [-5.4, -43, 1], [5.4, -43, 1], [5, -30], [6.6, -22], [9.5, -12], [6.2, -4], [5.5, 0, 1]];
+const la = (p: readonly Pt[], x: number, y: number) => p.map(([a, b, c]) => [a + x, b + y, c] as Pt);
+
 export const options: ScenePeinte = {
   nom: 'options',
   fond(t) {
-    const bord = (x: number, y: number) => (1.45 - Math.hypot((x - 116) / 110, (y - 96) / 82) + (fbm(x * .03, y * .05, 35) - .5) * .7) * marge(x, y), d = (x: number, y: number) => Math.hypot(x - LAMPE.x, y - 96);
-    t.lavis([NUIT[0]!, NUIT[1]!, SUIE[2]!, ROUGE[1]!, ROUGE[2]!, OCRE[1]!, OCRE[2]!], (x, y) => y < SOL ? clamp(bord(x, y)) : 0, (x, y) => .1 + .8 * Math.exp(-d(x, y) / 42) + .05 * y / 158, { sens: (x, y) => Math.atan2(y - 96, x - LAMPE.x) + Math.PI / 2, poil: .3 });
-    for (const [x, y, k, g] of [[30, 42, 1, 30], [56, 26, 2, 120], [96, 40, 1, 210], [120, 22, 1, 70], [24, 78, 1, 160], [140, 52, 1, 250]] as const) t.etoile(x, y, k, g);
-    t.lavis(OCRE.slice(0, 3), (x, y) => y >= SOL + (noise(x * .1, 3, 2) - .5) * 3 ? clamp(bord(x, 108) * 1.4) : 0, (x, y) => .2 + .55 * Math.exp(-Math.abs(x - LAMPE.x) / 46) - .1 * lisse(150, 158, y), { sens: .03 });
-    // le bâti de la roue, et le tambour où la corde s'enroule
-    for (const s of [-1, 1]) t.trait([[ROUE.x + s * 3, ROUE.y - 2], [ROUE.x + s * 27, SOL + 6]], 7, 7, [SUIE[1]!, ROUGE[0]!, OCRE[0]!, OCRE[1]!], { t: .5, tenu: true, sens: 1.2, epais: 2 }); t.trait([[PIGNON.x, PIGNON.y], [PIGNON.x, SOL + 5]], 6, 6, [SUIE[1]!, ROUGE[0]!, OCRE[0]!, OCRE[1]!], { t: .5, tenu: true, sens: 1.5, epais: 2 }); t.trait([[26, SOL + 6], [126, SOL + 6]], 5, 5, [SUIE[1]!, ROUGE[0]!, OCRE[0]!, OCRE[1]!], { t: .42, tenu: true, epais: 2 });
-    // le mât et ses crans : d'en bas à en haut, de la suie à l'or
-    t.trait([[MAT.x, SOL + 7], [MAT.x, MAT.haut - 6]], 8, 7, [SUIE[1]!, ROUGE[0]!, ROUGE[1]!, ROUGE[2]!], { t: .6, tenu: true, sens: 1.5, jour: [-.9, 0], epais: 3 }); t.trait([[MAT.x + 4, MAT.haut - 3], [POULIE.x - 9, MAT.haut - 3]], 5, 4, [SUIE[1]!, ROUGE[0]!, ROUGE[1]!, ROUGE[2]!], { t: .6, tenu: true, epais: 2 });
-    for (let k = 0; k < 8; k++) { const y = LAMPE.bas + 9 - k * 6, c = k < 2 ? OCRE[0]! : k < 4 ? OCRE[1]! : k < 6 ? OCRE[2]! : OR[1]!; for (let i = -2; i <= 1 + (k >> 2); i++) t.px(MAT.x + i, y, c, { tenu: true, g: 100 + k * 12 }); t.grave([[MAT.x - 2, y + 1], [MAT.x + 2, y + 1]], { tenu: true }); }
-    t.ligne([[ROUE.x + 2, ROUE.y - 9], [130, 82], [POULIE.x, POULIE.y - 4]], CRAIE[1]!, { tenu: true });
+    const bord = (x: number, y: number) => (1.45 - Math.hypot((x - 118) / 112, (y - 92) / 84) + (fbm(x * .03, y * .05, 35) - .5) * .7) * marge(x, y);
+    // la pièce : la nuit brossée en rond autour de la lampe
+    t.lavis([SUIE[0]!, NUIT[0]!, NUIT[1]!, SUIE[2]!, ROUGE[1]!, ROUGE[2]!, OCRE[1]!], (x, y) => y < SOL + 2 ? clamp(bord(x, y)) : 0, (x, y) => .16 + .12 * noise(x * .03, y * .03, 8) + .62 * Math.exp(-d0(x, y) / 36), { sens: rond, poil: .3, graine: 35 });
+    for (const [x, y, k, g] of [[34, 44, 1, 20], [58, 26, 2, 120], [86, 40, 1, 200], [24, 78, 1, 60], [212, 84, 1, 160], [118, 16, 1, 90]] as const) t.etoile(x, y, k, g);
+    // le plancher, ses lames
+    t.lavis([SUIE[1]!, ROUGE[0]!, OCRE[0]!, OCRE[1]!, OCRE[2]!], (x, y) => y >= SOL + (noise(x * .1, 3, 2) - .5) * 2 ? clamp(bord(x, 106) * 1.4) : 0, (x, y) => .3 + .3 * Math.exp(-Math.abs(x - L.x) / 50) + .1 * lisse(SOL, 157, y), { sens: .03 });
+    for (const y of [150, 155]) t.grave([[20, y + .4], [120, y], [226, y + .4]], { clair: OCRE[2] });
   },
   parties: [
-    { nom: 'roue', poses: N, ips: 16, dessine(t, p) {
-      const pas = T2 / ROUE.rais, a = ((-manivelle(p) * PIGNON.dents / ROUE.dents) % pas + pas) % pas, b = Math.round(a / pas * 36) / 36 * pas; roue(t, ROUE, b, 5, OCRE, .55); // ses vingt dents et ses cinq rais reviennent pareils cinq fois par tour
-      const V: Pt[][] = []; for (let k = 0; k < ROUE.rais; k++) { const q = (r: number, u: number): Pt => { const z = b + (k + u) / ROUE.rais * T2; return [ROUE.x + Math.cos(z) * r, ROUE.y + Math.sin(z) * r]; }; V.push([q(12, .26), q(26, .13), q(28, .3), q(28.5, .5), q(28, .7), q(26, .87), q(12, .74), q(10, .5)]); }
-      for (const v of V) { const m = t.masque(v as [number, number][]); for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) if (m.m[j * m.w + i]) { const x = m.x0 + i, y = m.y0 + j, n = (u: number, w: number) => !m.m[(j + w) * m.w + i + u]; if (n(0, -1)) t.px(x, y, SUIE[0]!, { tenu: true, r: 1 }); else if (n(1, 0) || n(-1, 0) || n(0, 1)) t.px(x, y, SUIE[0]!, { tenu: true }); else t.px(x, y, noise(x * .2, y * .3, 4) > .5 ? NUIT[0]! : SUIE[1]!, { tenu: true }); } }
-      t.grave(cercle(ROUE.x, ROUE.y, 32.5, 30), { ferme: true, clair: OCRE[3], tenu: true }); t.forme(cercle(ROUE.x, ROUE.y, 8), ROUGE, { t: .55, tenu: true, epais: 3, jour: [.5, -.8] }); t.forme(cercle(ROUE.x, ROUE.y, 3), OR, { t: .6, tenu: true, epais: 2, phase: () => 20 });
+    { nom: 'lueur', poses: N, ips: IPS, dessine(t, p) {
+      const h = lueur(instant(p)), R = mix(26, 74, h);
+      t.lavis([ROUGE[1]!, ROUGE[2]!, ROUGE[3]!, OCRE[2]!, OCRE[3]!, CRAIE[2]!], (x, y) => y < SOL && d0(x, y) < R + 12 ? clamp(1.5 - d0(x, y) / R * 1.05) * marge(x, y) : 0, (x, y) => .06 + mix(.62, .9, h) * Math.exp(-d0(x, y) / (R * .46)), { sens: rond, poil: .34, graine: 35 });
+      // les rayons, à la feuille d'or
+      for (let k = 0; k < 16; k++) { const a = (k + .5) / 16 * T2, l = (k % 2 ? .6 : 1) * mix(3, 17, h), r0 = mix(19, 25, h); for (let r = r0; r < r0 + l; r++) { const X = L.x + Math.cos(a) * r, Y = 73 + Math.sin(a) * r * 1.1; if (Y < 108) t.px(X, Y, OR[r < r0 + l * .6 ? 1 : 0]!, { tenu: true, g: k * 16 }); } }
     } },
-    { nom: 'petit', poses: N, ips: 16, dessine(t, p) {
-      const a = manivelle(p) % T2, M: Pt = [PIGNON.x + Math.cos(a) * 9, PIGNON.y + Math.sin(a) * 9], X = 141, Y = 152, l = (M[0] - PIGNON.x) * .35, v = 1.5 * Math.sin(a - 1);
-      roue(t, PIGNON, a + .2, 4, [SUIE[2]!, ROUGE[0]!, ROUGE[1]!, ROUGE[2]!], .66); t.trait([[PIGNON.x, PIGNON.y], M], 4.5, 4.5, SUIE, { t: .7, tenu: true, epais: 1 }); const m = (dx: number): Pt => [-(M[0] + dx - X) / 1.08, (M[1] - Y) / 1.08];
-      enfant(t, X, Y, { dir: -1, k: 1.08, mains: [m(3), m(0)], pieds: [[5, 0], [-7, 0]], penche: 4 - l, vent: -v, meche: v * .6, robe: [ROUGE[0]!, NUIT[1]!, NUIT[2]!, NUIT[3]!], jour: [.8, -.5], tete: [0, (M[1] - PIGNON.y) * .12] }); t.trait([[M[0], M[1] - 1], [M[0] + 5, M[1] - 1]], 3.4, 3.4, OCRE, { t: .8, tenu: true, epais: 1 });
+    { nom: 'lampe', poses: 1, ips: 1, dessine(t) {
+      // le guéridon : un pied, trois griffes, une nappe à festons
+      for (const s of [-1, 1]) t.trait([[L.x, 138], [L.x + s * 8, 143], [L.x + s * 15, 152]], 4, 3, [SUIE[1]!, ROUGE[0]!, OCRE[0]!, OCRE[1]!], { t: .5, tenu: true, epais: 2 }); t.trait([[L.x, 118], [L.x, 128], [L.x, 144]], 5, 6, [SUIE[1]!, ROUGE[0]!, OCRE[0]!, OCRE[1]!], { t: .6, tenu: true, sens: 1.5, epais: 2, ventre: 2 });
+      const bas: Pt[] = []; for (let k = 0; k <= 7; k++) { const x = L.x + 28 - k * 8; bas.push([x, 124, 1]); if (k < 7) bas.push([x - 4, 128.5]); } t.forme([[L.x - 25, L.table, 1], [L.x + 25, L.table, 1], ...bas], NUIT, { t: .5, tenu: true, sens: 1.5, epais: 3, jour: [0, -1] }); for (let k = 1; k < 7; k++) t.grave([[L.x + 24 - k * 7, L.table + 3], [L.x + 28 - k * 8, 123]], { clair: NUIT[3], tenu: true });
+      t.forme([[L.x - 26, L.table - 1, 1], [L.x + 26, L.table - 1, 1], [L.x + 26, L.table + 2, 1], [L.x - 26, L.table + 2, 1]], CRAIE, { t: .7, tenu: true, epais: 1 });
+      // la lampe : son socle, sa panse de cuivre, son bec
+      const f = { tenu: true, epais: 3, jour: [-.3, -.9] as const, phase: (x: number, y: number) => x * 6 + y * 4 }, B = [OCRE[0]!, OCRE[1]!, OR[0]!, OR[1]!, OR[2]!];
+      t.forme([[L.x - 9, 112, 1], [L.x + 9, 112, 1], [L.x + 7, 108], [L.x + 3, 106], [L.x + 2.5, 102], [L.x - 2.5, 102], [L.x - 3, 106], [L.x - 7, 108]], B, { ...f, t: .4, epais: 2 }); t.forme([[L.x - 4, 93], [L.x - 12, 96], [L.x - 11, 101], [L.x - 4, 104.5], [L.x + 4, 104.5], [L.x + 11, 101], [L.x + 12, 96], [L.x + 4, 93]], B, { ...f, t: .46 }); t.grave([[L.x - 11, 98.5], [L.x, 100], [L.x + 11, 98.5]], { clair: OR[2], tenu: true });
+      t.forme([[L.x - 5, 87, 1], [L.x + 5, 87, 1], [L.x + 4, 94, 1], [L.x - 4, 94, 1]], B, { ...f, t: .3, epais: 2 }); t.ligne([[L.x - 5, 90], [MOLETTE[0], 90]], OCRE[0]!, { tenu: true }); t.ligne([[L.x - 5, 91], [MOLETTE[0], 91]], SUIE[0]!, { tenu: true });
     } },
-    { nom: 'poulie', poses: N, ips: 16, dessine(t, p) { const a = Math.round(manivelle(p) / T2 * 8) / 8 * T2 % (T2 / 2); t.forme(cercle(POULIE.x, POULIE.y, 5.5, 14), OCRE, { t: .6, tenu: true, epais: 2 }); t.ligne(place([[-3, 0], [3, 0]], { x: POULIE.x, y: POULIE.y, a }), SUIE[0]!, { tenu: true }); t.px(POULIE.x, POULIE.y, OR[1]!, { tenu: true, g: 8 }); } },
-    { nom: 'flamme', poses: N, ips: 16, dessine(t, p) {
-      const h = hauteur(p), y = Math.round(mix(LAMPE.bas, LAMPE.haut, h)), x = LAMPE.x; t.ligne([[POULIE.x - 5, POULIE.y], [x, POULIE.y + 7], [x, y]], CRAIE[1]!, { tenu: true });
-      // plus elle est haute, plus elle porte : des rayons à la feuille d'or
-      const n = 12, R = 10 + 14 * h; for (let k = 0; k < n; k++) { const a = (k + .5) / n * T2, L = R * (k % 2 ? .72 : 1); for (let r = 11; r < 11 + L; r++) { const X = x + Math.cos(a) * r, Y = y + 9 + Math.sin(a) * r; if (Math.abs(X - MAT.x) > 5 || X > MAT.x + 5) t.px(X, Y, OR[r < 15 ? 2 : r < 11 + L * .6 ? 1 : 0]!, { tenu: r < 20, g: k * 20 }); } }
-      lanterne(t, x, y, 1.5); t.forme([[x - 2.5, y + 15], [x - 2.5, y + 12], [x + .6, y + 8 - h * 2, 1], [x + 2.5, y + 12], [x + 2.5, y + 15]], [OR[2]!, CRAIE[3]!], { t: .8, cerne: 0, tenu: true, phase: () => 60 });
+    { nom: 'flamme', poses: N, ips: IPS, dessine(t, p) {
+      const s = instant(p), h = feu(s), a = s / DUREE * T2, y = L.bec, H = mix(5, 27, h) + (.5 + h * 1.1) * Math.sin(a * 13) * Math.sin(a * 4 + 1), u = (.5 + .9 * h) * Math.sin(a * 9), l = mix(2.2, 4.8, h);
+      // le verre, et le jour qu'il y fait
+      t.forme(la(verre, L.x, y), [SUIE[1]!, SUIE[2]!, OCRE[0]!, OCRE[1]!, OCRE[2]!, OCRE[3]!], { t: mix(.24, .5, h), tenu: true, sens: 1.5, poil: .2, relief: .1, epais: 2, cerne: SUIE[0], plus: (X, Y) => mix(.5, .5, h) * Math.exp(-(((X - L.x) / mix(5, 8, h)) ** 2 + ((Y - y + H * .5) / (H * .8 + 4)) ** 2)) });
+      t.ligne([[L.x - 7.4, y - 14], [L.x - 4.6, y - 23]], CRAIE[3]!, { tenu: true }); t.ligne([[L.x - 3.4, y - 29], [L.x - 3.4, y - 40]], CRAIE[3]!, { tenu: true }); t.ligne([[L.x - 5, y - 43], [L.x + 5, y - 43]], CRAIE[2]!, { tenu: true });
+      const larme = (g: number): Pt[] => [[L.x - 2.2 - g, y + g], [L.x - l - g, y - H * .26], [L.x - l * .5 + u * .4 - g, y - H * .62], [L.x + u, y - H - g * 2, 1], [L.x + l * .5 + u * .4 + g, y - H * .62], [L.x + l + g, y - H * .26], [L.x + 2.2 + g, y + g]];
+      /* l'éclat monte le long de la flamme */ const leche = (X: number, Y: number) => (Y * 13 + X * 5) & 255; t.forme(larme(1), OR, { t: .2, tenu: true, cerne: 0, relief: 0, phase: leche }); t.forme(larme(0), [OR[1]!, OR[2]!], { t: .95, tenu: true, cerne: 0, relief: .1, epais: 1, phase: leche }); t.forme([[L.x - 1.4, y], [L.x - 1.6, y - H * .2], [L.x, y - H * .34], [L.x + 1.6, y - H * .2], [L.x + 1.4, y]], [OCRE[0]!, OR[0]!], { t: .6, tenu: true, cerne: 0 });
+      t.forme([[L.x - 7, y - 1, 1], [L.x + 7, y - 1, 1], [L.x + 5.5, y + 3, 1], [L.x - 5.5, y + 3, 1]], [OCRE[0]!, OR[0]!, OR[1]!, OR[2]!], { t: .5, tenu: true, epais: 1, phase: (X) => X * 9 });
+      // la molette, et son cran qui tourne
+      const [mx, my] = MOLETTE, c = Math.round(meche(s) * 16) % 4; for (let j = -4; j <= 4; j++) for (let i = -1; i <= 1; i++) { const bout = Math.abs(j) === 4; if (bout && i) continue; t.px(mx + i, my + j, bout || i === 1 ? SUIE[0]! : ((j + 8 + c) % 4 === 0 ? OCRE[0]! : OR[i < 0 ? 1 : 0]!), { tenu: true, g: 30 }); }
+    } },
+    { nom: 'mere', poses: N, ips: IPS, dessine(t, p) {
+      const s = instant(p), h = lueur(s), a = s / DUREE * T2, b = Math.round(Math.sin(a * 2) * 3) / 3, { y, pince } = main(s), regarde = lisse(1.9, 2.6, s) * (1 - lisse(3.7, 4.15, s));
+      const k = 1, ang = -.12 + y * .22, M = (q: Pt): Pt => [(q[0] - MERE.x) / k, (q[1] - MERE.y) / k], doigts: Pt = [MOLETTE[0] - .5 - (1 - pince) * 1.6, MOLETTE[1] + y * 3.5], m: Pt = [doigts[0] - 6.6 * Math.cos(ang), doigts[1] - 6.6 * Math.sin(ang)];
+      mereDePres(t, MERE.x, MERE.y, { k, buste: mix(.2, .1, regarde) + .012 * b, tete: mix(.16, -.1, regarde) + .012 * b, bas: regarde < .5, mains: [M(m), M([L.x - 26, L.table - 3])], a1: ang, a2: .1, pince, vent: Math.round(1.8 * Math.sin(a + .5)) / 2, plus: (X, Y) => (h - .45) * .42 * Math.exp(-Math.hypot(X - L.x, Y - 74) / 44) });
     } },
   ],
 };

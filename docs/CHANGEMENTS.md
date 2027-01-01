@@ -7,7 +7,7 @@ Un rapport par problème cité par le créateur : ses mots, la cause, la correct
 ### Accueil : Les images de chaque onglet, peintes sur le mur
 - Ses mots : « en dehors de la da elle sont trop lisse ».
 - Cause : c'étaient les petites silhouettes du jeu, agrandies de deux à presque cinq fois et remplies d'un noir uni. Leurs bords devenaient lisses, alors que le mur autour est fait de petits pixels.
-- Correction : chaque ligne du menu a sa scène peinte sur les briques, en ocre, en rouge, en craie et en or. La lumière monte brique par brique et une peinture remplace l'autre.
+- Correction : chaque ligne du menu a sa scène peinte sur les briques, en ocre, en rouge, en craie et en or. La lumière monte brique par brique et une peinture remplace l'autre. Et chaque peinture raconte quelque chose : le chien et sa balle devant la porte allumée, le petit lecteur et le corbeau au-dessus des niches, la mère qui règle la lampe, la troupe qui salue sous la lune.
 - Vérifié : parcouru à toutes les vitesses, le mur n'est jamais vide et rien ne saute.
 
 ### III : Reprendre la cloche dans le lit

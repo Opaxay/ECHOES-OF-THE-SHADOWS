@@ -2,9 +2,10 @@
  * CHAPITRES : une suite de niches peintes, une par chapitre déjà ouvert, et rien après. Chacune est cuite à part, dans chaque format ; le jeu les pose (src/ui/fresque.ts).
  * Au-delà du troisième elles ne disent rien du chapitre : des gens et des lieux déjà vus.
  */
-import { chienAssis, cloche, corbeau, geantMarche, heros, lanterne, mere } from './figures';
+import { brasEnfant, chienAssis, cloche, corbeau, geantMarche, heros, lanterne, mere, plie, repere, teteEnfant } from './figures';
+import type { Partie } from './scene';
 import { clamp, CRAIE, lisse, mix, NUIT, OCRE, OR, place, type Pt, ROUGE, SUIE, T2, Toile, VERT } from './toile';
-import { type Format, NICHES, TENU } from '../../src/ui/fresque.compo';
+import { type Format, NICHES, rangees, TENU } from '../../src/ui/fresque.compo';
 import { noise } from '../paint/kit';
 
 /** la niche, son coin, sa taille ; `k` : l'échelle des figures */
@@ -70,4 +71,33 @@ export function niches(): Niche[] {
       const S: Pt[] = [[g - 2, g + h - 8, 1], [g + w + 2, g + h - 8, 1], [g + w + 2, g + h, 1], [g - 2, g + h, 1]]; t.forme(S, CRAIE, { t: .5, tenu: true, epais: 2 }); for (let k = 0; k <= rang; k++) { const x = Math.round(g + w / 2 + (k - rang / 2) * 4); for (let j = 0; j < 4; j++) { t.px(x, g + h - 6 + j, SUIE[0]!, { tenu: true, r: 1 }); t.px(x + 1, g + h - 6 + j, CRAIE[3]!, { tenu: true, r: 2 }); } }
     } };
   }));
+}
+
+// ── au-dessus des niches ──
+const LIVRES: [readonly number[], number, number][] = [[ROUGE, 24, 0], [NUIT, 21, 1], [OCRE, 22, -1]], AUTRES: [readonly number[], number, number][] = [[[SUIE[1]!, ...VERT], 18, 0], [ROUGE, 16, 1], [OCRE, 17, -1], [NUIT, 15, 0]], EPAIS = 5;
+const empile = (t: Toile, x: number, y: number, L: typeof LIVRES) => { L.forEach(([r, w, dx], k) => { const X = x + dx - w / 2, Y = y - k * EPAIS; t.forme([[X, Y - EPAIS, 1], [X + w, Y - EPAIS, 1], [X + w, Y, 1], [X, Y, 1]], r, { t: .6, epais: 1, tenu: true, sens: 0 }); t.forme([[X + w - 5, Y - EPAIS + 1, 1], [X + w, Y - EPAIS + 1, 1], [X + w, Y - 1, 1], [X + w - 5, Y - 1, 1]], CRAIE, { t: .7, epais: 1, tenu: true, cerne: 0, relief: 0 }); for (const q of [3, 6]) t.px(X + q, Y - 3, OR[1]!, { tenu: true, g: k * 40 }); }); };
+/** Le petit lecteur, assis sur des livres ; `haut` : ce qu'ils font, px. Il tourne une page, et ses jambes n'attendent pas. */
+function lecteur(t: Toile, x: number, y: number, haut: number, p: number, plus: (x: number, y: number) => number) {
+  const k = .8, { P, f: f0 } = repere(x, y - haut, k, 1, [.7, -.6]), f = { ...f0, plus }, a = p * T2, tourne = lisse(.5, .72, p), leve = Math.sin(Math.PI * tourne), sol = haut / k, E: Pt = [1.5, -14.5];
+  const jambe = (ph: number, loin: boolean) => { const j = Math.sin(a * 2 + ph), pied: Pt = sol > 9 ? [11 + 3.4 * j, 8.6 - Math.abs(j) * .8] : [14, sol], g = plie([4, -3], [pied[0], pied[1] - 2], 7.4, 7.4, -1); t.trait(P([[4, -3], g, [pied[0], pied[1] - 2]]), 4.8 * k, 3.6 * k, CRAIE, { ...f, t: loin ? .3 : .62, epais: 2 }); t.forme(P([[pied[0] - 2.5, pied[1] - 3.5], [pied[0] + 2, pied[1] - 3.5], [pied[0] + 5.5, pied[1] - 1.5], [pied[0] + 5.5, pied[1], 1], [pied[0] - 2.5, pied[1], 1]]), SUIE, { ...f, t: .55, epais: 1, cerne: SUIE[0] }); };
+  const B: Pt = [16, -7.5], L = (q: readonly Pt[]) => P(place(q, { x: B[0], y: B[1], a: -.2, k: 1.25 })); jambe(2.6, true); brasEnfant(t, P, f, [E[0] + 3, E[1] + 1], [mix(B[0] + 7, B[0] + 1, tourne * (1 - lisse(.78, .95, p))), B[1] - 3 - 7 * leve], ROUGE, k, true); jambe(0, false);
+  // la robe, puis le livre ouvert
+  t.forme(P([[E[0] - 4, E[1] - 3], [E[0] + 4, E[1] - 3], [E[0] + 6, E[1] + 4], [7, -6], [11.5, -5], [12, 1, 1], [3, 1.5], [-6, 1.5, 1], [-7, -4], [E[0] - 6, E[1] + 5]]), ROUGE, { ...f, t: .56, relief: .4 }); t.grave(P([[E[0], E[1] + 6], [0, -3], [8, -2]]), { clair: ROUGE[3], tenu: true }); t.ligne(P([[11, .4], [3, .8], [-5.4, .6]]), OCRE[3]!, { tenu: true });
+  t.trait(L([[-8.5, -3], [0, 1], [8.5, -3]]), 2.6, 2.6, [SUIE[1]!, ...VERT], { ...f, t: .6, epais: 1 }); for (const s of [-1, 1]) t.forme(L([[0, 0, 1], [s * 4.5, -2.6], [s * 8.5, -3.4, 1], [s * 8, -9, 1], [s * 4, -8], [0, -5.4, 1]]), CRAIE, { ...f, t: s < 0 ? .95 : .78, epais: 1 });
+  if (leve > .02) { const q = Math.PI * tourne, c = Math.cos(q) * 8, h = -4 - Math.sin(q) * 9; t.forme(L([[0, 0, 1], [c * .6, h * .55 + 1], [c, h + 1, 1], [c * .96, h - 5, 1], [c * .5, h * .6 - 5], [0, -5.4, 1]]), CRAIE, { ...f, t: .9, epais: 1 }); }
+  teteEnfant(t, P, f, [E[0] + 3.2, E[1] - 10.4 - .5 * Math.sin(a)], .34 - .16 * leve + .05 * Math.sin(a), .5 * Math.sin(a * 2)); brasEnfant(t, P, f, [E[0] - 1, E[1] + 1], [B[0] - 7, B[1] + .5], ROUGE, k, false);
+}
+/** Une corniche au-dessus des `n` niches, et là-haut quelqu'un lit à la bougie : un livre par chapitre ouvert, comptés comme les niches. Le corbeau écoute. */
+export function dessus(n: number): Partie[] {
+  const r = rangees(n), f = NICHES[r[0]!.nom.replace(/\d/, '') as Format], g = f.marge, haut = r.filter(q => q.y === r[0]!.y), x0 = r[0]!.x + g, x1 = haut[haut.length - 1]!.x + g + f.w, y = r[0]!.y + g - 5, X = n > 1 ? 76 : 92, x = X + 14, lus = LIVRES.slice(0, n), autres = AUTRES.slice(0, Math.max(0, n - 3)), C: Pt = [X + 37, y - 11];
+  const d = (u: number, v: number) => Math.hypot(u - C[0] + 4, (v - C[1] + 5) * 1.12), eclaire = (u: number, v: number) => .42 * Math.exp(-d(u, v) / 30);
+  return [
+    { nom: 'corniche', poses: 1, ips: 1, dessine(t) {
+      t.lavis([SUIE[1]!, ROUGE[0]!, ROUGE[1]!, ROUGE[2]!, OCRE[1]!, OCRE[2]!, OCRE[3]!], (u, v) => v < y + 2 ? clamp(1.3 - d(u, v) / 36) : 0, (u, v) => 1.02 * Math.exp(-d(u, v) / 27) + .03, { sens: (u, v) => Math.atan2(v - C[1], u - C[0]) + Math.PI / 2, graine: 80, poil: .36 });
+      t.forme([[x0 - 3, y, 1], [x1 + 3, y, 1], [x1 + 1, y + 5, 1], [x0 - 1, y + 5, 1]], CRAIE, { t: .5, tenu: true, epais: 2, plus: eclaire }); empile(t, x, y, lus); empile(t, X + 54, y, autres); t.forme([[C[0] - 2, C[1] + 3, 1], [C[0] + 2, C[1] + 3, 1], [C[0] + 2, y, 1], [C[0] - 2, y, 1]], CRAIE, { t: .9, tenu: true, epais: 1 });
+    } },
+    { nom: 'bougie', poses: 24, ips: 12, dessine(t, p) { const a = p * T2, h = 6.4 + Math.sin(a * 5), u = Math.sin(a * 3) * .9; t.forme([[C[0] - 1.8, C[1] + 1.5], [C[0] - 1.6, C[1] - 1], [C[0] + u, C[1] + 2 - h, 1], [C[0] + 1.8, C[1] - 1], [C[0] + 1.8, C[1] + 1.5]], [OR[1]!, OR[2]!], { t: .8, tenu: true, cerne: 0, relief: 0, phase: () => 60 }); t.px(C[0], C[1] + 2, SUIE[0]!, { tenu: true }); } },
+    { nom: 'corbeau', poses: 48, ips: 12, dessine(t, p) { const q = lisse(.52, .6, p) - lisse(.86, .94, p); corbeau(t, X + 54, y - autres.length * EPAIS, { dir: -1, k: .84, tete: Math.round(q * 2 + (p > .2 && p < .24 ? -1 : 0)) }); } },
+    { nom: 'lecteur', poses: 60, ips: 12, dessine(t, p) { lecteur(t, x - 4, y, lus.length * EPAIS, p, eclaire); } },
+  ];
 }
