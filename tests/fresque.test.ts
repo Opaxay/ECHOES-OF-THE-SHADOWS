@@ -60,5 +60,9 @@ describe('la fresque de l\'accueil', { timeout: 60_000 }, () => {
     const p = lire('fresque.png'), o = new Uint8Array(p.w * p.h * 3); for (let i = 0; i < p.w * p.h; i++) for (let j = 0; j < 3; j++) o[i * 3 + j] = p.data[i * 4 + j]!; const suites = relire(o, CARTON.filets, CARTON.suites);
     for (const nom of ['chien', 'queue']) { const s = suites[CARTON.scenes.continue!.parties.find(m => m.nom === nom)!.suite]!, l = new Lecture(s), direct = (k: number) => { const q = new Lecture(s); for (let i = 0; i <= k; i++) q.va(i); return Buffer.from(q.c).toString('latin1'); }; for (const k of [0, 7, s.n - 1, 0, s.n - 3, 100, 20]) { l.va(k); expect(Buffer.from(l.c).toString('latin1'), `${nom}, pose ${k}`).toBe(direct(k)); } }
   });
+  it('quand il se lève, le chien ne change jamais de dessin d\'un coup', () => {
+    const p = lire('fresque.png'), o = new Uint8Array(p.w * p.h * 3); for (let i = 0; i < p.w * p.h; i++) for (let j = 0; j < 3; j++) o[i * 3 + j] = p.data[i * 4 + j]!; const { debut, n } = relire(o, CARTON.filets, CARTON.suites)[CARTON.scenes.continue!.parties.find(m => m.nom === 'part')!.suite]!, pas = (k: number) => debut[k + 1]! - debut[k]!;
+    for (let k = 3; k < n - 2; k++) expect(pas(k), `pose ${k}`).toBeLessThan(2.6 * Math.max(pas(k - 2), pas(k - 1), pas(k + 1), pas(k + 2)));
+  });
   it('un retour au menu repart d\'un mur nu', () => { const a = accueil(); a.montrer('new'); passe(a, 1); a.reset(true); expect(vue(a)).toBeNull(); });
 });

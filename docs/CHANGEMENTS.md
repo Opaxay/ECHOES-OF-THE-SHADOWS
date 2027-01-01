@@ -15,6 +15,7 @@ Un rapport par problème cité par le créateur : ses mots, la cause, la correct
 - Cause : les peintures avaient 10 à 24 images par seconde, sur un écran qui en montre 60. Elles avançaient de quelques images, s'arrêtaient une image, et repartaient.
 - Correction : chaque scène est redessinée à 60 images par seconde, en boucles entières. Les dessins, les couleurs et les gros pixels n'ont pas changé.
 - Vérifié : mesuré sur l'image, plus aucune image à l'arrêt pendant un mouvement.
+- Le chien, quand il se lève pour courir après sa balle : il changeait de dessin d'un coup au moment du coup de patte. Il passe maintenant de l'un à l'autre en huit images, sans saut.
 
 ### Accueil : Les images de chaque onglet, peintes sur le mur
 - Ses mots : « en dehors de la da elle sont trop lisse ».
