@@ -134,5 +134,7 @@ let late: Promise<void> | null = null;
 export function lateChars(): Promise<void> {
   return (late ??= loadChars().then(c => Promise.all(([['hero', 'hero2'], ['hero', 'hero3'], ['veilleur', 'veilleur2'], ['veilleur', 'veilleur3'], ['veilleur', 'veilleur4'], ['hero', 'hero4'], ['veilleur', 'course'], ['veilleur', 'tete'], ['veilleur', 'bras']] as const).map(async ([id, planche]) => { Object.assign(c[id], await load(planche, c[id])); })).then(async () => { Object.assign(c.veilleur, await load('oiseau', c.veilleur)); const g = await load('veilleur5'); for (const k of Object.keys(g)) delete c.veilleur[`oiseau_${k}`]; Object.assign(c.veilleur, g);
     // la planche du lit : ses gestes à lui, et celui du héros dont la main est prise
-    for (const [k, q] of Object.entries(await load('lit'))) c[k.startsWith('chevet_') ? 'veilleur' : 'hero'][k] = q; })).then(() => undefined, e => { console.warn(e); late = null; }));
+    for (const [k, q] of Object.entries(await load('lit'))) c[k.startsWith('chevet_') ? 'veilleur' : 'hero'][k] = q;
+    // le lit vide : ce qu'il fait quand il s'en aperçoit
+    Object.assign(c.veilleur, await load('decouvre')); })).then(() => undefined, e => { console.warn(e); late = null; }));
 }

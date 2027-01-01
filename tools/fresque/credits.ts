@@ -1,17 +1,25 @@
 /** CRÉDITS : sous la lune d'or, la troupe salue. Ils se baissent ensemble, chacun à sa façon, et se relèvent. */
 import { enfant } from './figures';
 import type { ScenePeinte } from './scene';
+import { allure, piste, ressort } from './temps';
 import { clamp, CRAIE, lisse, marge, mix, NUIT, OCRE, OR, type Pt, ROUGE, SUIE, T2 } from './toile';
 import { chienDebout, geantSalue, mereDePres } from './troupe';
 import { fbm, noise } from '../paint/kit';
 
 const SOL = 145, LUNE = { x: 112, y: 72, r: 46 }, MERE = { x: 42, y: 152, k: .82 }, PETIT = { x: 78, y: 153, k: .8 }, CHIEN = { x: 138, y: 153, k: .62 }, GEANT = { x: 206, y: 152, k: .98 };
-const DUREE = 6, IPS = 24, N = DUREE * IPS;
+const DUREE = 5;
 const disque = (r: number, x = LUNE.x, y = LUNE.y, n = 30): Pt[] => Array.from({ length: n }, (_, k) => [x + Math.cos(k / n * T2) * r, y + Math.sin(k / n * T2) * r]);
-/** Un salut : de `a` à `b` il se baisse, de `c` à `d` il se relève, secondes ; il va un peu trop loin, et revient. */
-const salut = (s: number, a: number, b: number, c: number, d: number, trop: number) => { const r = (v: number, k: number) => v > 0 ? Math.exp(-v * 4.4) * Math.sin(v * 7) * k : 0; return lisse(a, b, s) - lisse(c, d, s) + r(s - b + .12, trop) - r(s - d + .12, trop * .8); };
-/** debout, ils respirent ; peu d'images, toujours les mêmes */
-const souffle = (s: number, n: number, ph: number) => Math.round(Math.sin(s / DUREE * T2 * n + ph) * 3) / 3;
+/** Un salut, 0 debout, 1 plié : il se redresse d'abord un peu (il prend son souffle), descend, pèse, et remonte un peu trop. Chacun a ses instants et sa raideur ; puis ce qui pend à lui arrive après. */
+const salut = (cles: readonly (readonly [number, number])[], hz: number, amorti: number) => ressort(piste(DUREE, cles), DUREE, hz, amorti);
+/** ce qui pend à `h` : de combien il est en retard sur lui, et balance, avant de se poser */
+const traine = (h: (s: number) => number, hz: number, amorti: number, k: number) => { const r = ressort(h, DUREE, hz, amorti); return (s: number) => (r(s) - h(s)) * k; };
+const onde = (s: number, n: number, ph = 0) => Math.sin(s / DUREE * T2 * n + ph), clin = (s: number, a: number) => s > a && s < a + .13;
+
+const H = { // lui est lourd : il part tard, et le bronze finit longtemps après
+  salut: salut([[.55, 0], [.92, -.055], [1.9, 1], [2.3, 1], [2.6, 1.03], [3.75, -.02], [4.3, 0]], 1.9, .85), main: salut([[.5, 0], [.8, -.04], [1.65, 1], [2.5, 1], [2.7, 1.04], [3.7, 0], [4.3, 0]], 1.7, .62) };
+const M = { salut: salut([[.42, 0], [.7, -.07], [1.42, 1], [2.25, 1], [2.45, 1.05], [3.2, -.03], [3.7, 0]], 2.4, .7), tete: salut([[.4, 0], [.66, -.12], [1.3, 1], [2.4, 1], [2.6, 1.06], [3.4, -.05], [3.9, 0]], 2.2, .62) };
+const E = salut([[.25, 0], [.45, -.11], [.92, 1], [2.3, 1], [2.48, 1.07], [2.9, -.08], [3.3, 0]], 3.2, .6), C = salut([[.4, 0], [.6, -.1], [1.05, 1], [2.2, 1], [2.4, 1.08], [2.82, -.07], [3.2, 0]], 3, .58), CT = ressort(C, DUREE, 2.6, .5);
+const bat = traine(H.salut, 1.3, .16, .34), loques = traine(H.salut, 1.1, .3, 13), jupe = traine(M.salut, 1.5, .3, 9), ample = ressort(M.salut, DUREE, 1.6, .42), franges = traine(M.salut, 1.7, .24, 9), nuque = traine(M.tete, 2, .25, 5), robe = traine(E, 1.9, .26, 9), meche = traine(E, 2.6, .25, 4), feuille = traine(CT, 2.8, .25, 1.5);
 
 export const credits: ScenePeinte = {
   nom: 'credits',
@@ -25,16 +33,20 @@ export const credits: ScenePeinte = {
     for (const [x, y, r] of [[96, 46, 7], [130, 50, 9], [114, 62, 4], [86, 70, 9], [138, 78, 7], [110, 86, 10]] as const) t.grave(disque(r, x, y, 14), { ferme: true, fond: OCRE[1], clair: OR[2], tenu: true }); t.ligne(disque(LUNE.r + 3), CRAIE[1]!, { ferme: true, use: .42 });
   },
   parties: [
-    { nom: 'homme', poses: N, ips: IPS, dessine(t, p) { const s = p * DUREE, h = salut(s, 1.0, 2.0, 2.95, 4.25, .05), v = (salut(s + .05, 1.0, 2.0, 2.95, 4.25, 0) - salut(s - .05, 1.0, 2.0, 2.95, 4.25, 0)) / .1, r = (u: number) => u > 0 ? Math.exp(-u * 1.9) * Math.sin(u * 8.5) : 0, tinte = .13 * (r(s - 1.75) - r(s - 3.95)) * (1 - lisse(5.5, 6, s)); geantSalue(t, GEANT.x, GEANT.y, h, { dir: -1, k: GEANT.k, jour: [-.8, -.45], bat: tinte - .05 * v, souffle: h > .02 ? 0 : souffle(s, 2, 0), main: salut(s, .85, 1.75, 3.1, 4.3, .04) }); } },
-    { nom: 'mere', poses: N, ips: IPS, dessine(t, p) { const s = p * DUREE, h = salut(s, .9, 1.7, 2.9, 3.85, .05), b = h > .02 ? 0 : souffle(s, 3, 1), tete = salut(s, .8, 1.6, 3.05, 4.05, .05); mereDePres(t, MERE.x, MERE.y, { k: MERE.k, buste: mix(.03, .5, h) + b * .012, tete: mix(0, .34, tete), plie: 9 * h, ampleur: 8 * h, bas: tete > .3, mains: [[mix(9, 18, h), mix(-37, -24, h)], [mix(8, 22, h), mix(-38, -31, h)]], a1: mix(1.25, 1.0, h), a2: mix(1.3, .5, h), vent: 1.6 * (lisse(.9, 1.3, s) - lisse(1.5, 2.2, s)) - 1.6 * (lisse(2.9, 3.3, s) - lisse(3.7, 4.4, s)), jour: [.6, -.7] }); } },
-    { nom: 'petit', poses: N, ips: IPS, dessine(t, p) {
-      // lui, il y met tout son coeur : il part le premier, plie le plus bas, et se relève d'un coup
-      const s = p * DUREE, h = salut(s, .78, 1.35, 3.1, 3.7, .09), b = h > .02 ? 0 : souffle(s, 3, 2.4); enfant(t, PETIT.x, PETIT.y, { k: PETIT.k, salue: 1.25 * h, penche: 1 - 5 * h, mains: [[mix(7, 12, h), mix(-19, -13, h)], [mix(-6, -17, h), mix(-19, -27, h)]], pieds: [[4, 0], [-5, 0]], vent: -2 * h + 1.5 * (lisse(3.1, 3.4, s) - lisse(3.5, 4.2, s)), meche: -2.5 * h + 2.5 * (lisse(3.2, 3.45, s) - lisse(3.6, 4.3, s)), tete: [0, b * .5], jour: [.6, -.7] });
+    { nom: 'homme', duree: DUREE, dessine(t, s) { const h = H.salut(s); geantSalue(t, GEANT.x, GEANT.y, h, { dir: -1, k: GEANT.k, jour: [-.8, -.45], bat: bat(s) + .014 * onde(s, 2, -1.1), souffle: onde(s, 2), main: H.main(s), plie: 1.6 * Math.max(0, h) + 1.5 * clamp(-h * 12), loques: k => loques(s - .09 * k) + .8 * onde(s, 2, -1.4 - k * 1.2) }); } },
+    { nom: 'mere', duree: DUREE, dessine(t, s) {
+      const h = M.salut(s), b = onde(s, 3, 1), g = M.salut(s - .06), q = M.tete(s); mereDePres(t, MERE.x, MERE.y, { k: MERE.k, buste: mix(.03, .5, h) + .012 * onde(s, 1, .4), tete: mix(0, .34, q) + .02 * onde(s, 2, 2), plie: 9 * h, ampleur: 8 * ample(s), yeux: clin(s, 4.25) ? 1 : clamp((q - .15) / .35), souffle: b,
+        mains: [[mix(9, 18, g), mix(-37, -24, g) - .5 * b], [mix(8, 22, g), mix(-38, -31, g) - .5 * b]], a1: mix(1.25, 1.0, g), a2: mix(1.3, .5, g), vent: jupe(s) + 1.3 * onde(s, 2, 1), franges: k => franges(s - .11 * k) + 1.1 * onde(s, 3, -k * 2.6), meche: nuque(s) + .6 * onde(s, 2), jour: [.6, -.7] });
     } },
-    { nom: 'chien', poses: N, ips: IPS, dessine(t, p) {
+    { nom: 'petit', duree: DUREE, dessine(t, s) {
+      // lui, il y met tout son coeur : il part le premier, plie le plus bas, et se relève d'un coup ; debout, il ne tient pas en place
+      const h = E(s), b = onde(s, 4, 2.4), g = E(s - .05), calme = 1 - clamp(Math.abs(h) * 2), z = onde(s, 3, 1.2) * calme; enfant(t, PETIT.x, PETIT.y, { k: PETIT.k, salue: 1.25 * h + .03 * z, penche: 1 - 5 * h + 1.1 * z, plie: .9 * Math.max(0, h) + 1.8 * clamp(-h * 9) - .3 * b * calme, mains: [[mix(7, 12, g) + .5 * z, mix(-19, -13, g) - .4 * b], [mix(-6, -17, g) + .5 * z, mix(-19, -27, g) - .4 * b]], pieds: [[4, 0], [-5, 0]], vent: k => robe(s - .07 * k) + 1.5 * onde(s, 3, .2 - k * 1.4) * (.4 + .6 * calme) - 1.6 * h, meche: meche(s) - 1.5 * h + .5 * onde(s, 3, -.6), tete: [0, 0], clin: clin(s, 3.9) || clin(s, .05), jour: [.6, -.7] });
+    } },
+    { nom: 'chien', duree: DUREE, dessine(t, s) {
       // ses pattes de devant glissent vers nous, ses reins restent en l'air ; et la queue, elle, n'attend pas
-      const s = p * DUREE, h = salut(s, .95, 1.5, 3.0, 3.6, .07), pas = (a: number, r: number): Pt => { const u = lisse(a, a + .34, s) - lisse(r, r + .34, s), z = Math.max(0, Math.sin(Math.PI * clamp((s - a) / .34))) + Math.max(0, Math.sin(Math.PI * clamp((s - r) / .34))); return [26 + 22 * u, -4 * z]; };
-      const q = Math.round(6 * Math.sin(s * T2 * 2.5) * (.4 + .6 * h)), W: Pt = [mix(24, 29, h), mix(-37, -16, h)], B: Pt = [mix(-14, -15, h), mix(-37, -40, h)]; chienDebout(t, CHIEN.x, CHIEN.y, { dir: -1, k: CHIEN.k, jour: [-.3, -.9], W, B, av: [pas(1.0, 3.12), pas(1.12, 3.02)], ar: [[-19, 0], [-13, 0]], coude: mix(-1, 1, clamp(h)), tete: [mix(6, 14, h), mix(10, 32, h), .1 - .05 * h], oreille: .25 * clamp(h), queue: [[B[0] - 6, B[1] - 3], [B[0] - 14, B[1] - 12 - 2 * h], [B[0] - 18 + 2 * h + q * .5, B[1] - 25 - h], [B[0] - 15 + 6 * h + q * 1.5, B[1] - 36]] });
+      const h = C(s), n = CT(s), b = onde(s, 5), pas = (a: number, r: number): Pt => { const D = .36, u = lisse(a, a + D, s) - lisse(r, r + D, s), z = (v: number) => v > 0 && v < 1 ? Math.sin(Math.PI * v) ** 1.3 : 0; return [26 + 22 * u, -5 * z((s - a) / D) - 5 * z((s - r) / D)]; };
+      const q = (k: number) => 6.4 * Math.sin((s - k * .05) / DUREE * T2 * 12) * (.5 + .5 * clamp(C(s - k * .05))), W: Pt = [mix(24, 29, h), mix(-37, -16, h) - .5 * b], B: Pt = [mix(-14, -15, h) + .12 * q(0), mix(-37, -40, h) - .2 * b], o = feuille(s);
+      chienDebout(t, CHIEN.x, CHIEN.y, { dir: -1, k: CHIEN.k, jour: [-.3, -.9], W, B, av: [pas(.62, 2.52), pas(.72, 2.44)], ar: [[-19, 0], [-13, 0]], coude: mix(-1, 1, clamp(h)), tete: [mix(6, 14, n), mix(10, 32, n) - .6 * onde(s, 5, -.7), .1 - .05 * n + .05 * allure(C, s - .05) / 4], oreilles: [clamp(.25 * n + o, -.4, .9), clamp(.25 * n + feuille(s - .05), -.4, .9)], queue: [[B[0] - 6, B[1] - 3], [B[0] - 14 + .2 * q(.5), B[1] - 12 - 2 * h], [B[0] - 18 + 2 * h + .6 * q(1), B[1] - 25 - h], [B[0] - 15 + 6 * h + 1.5 * q(2), B[1] - 36 - .15 * Math.abs(q(2))]] });
     } },
   ],
 };

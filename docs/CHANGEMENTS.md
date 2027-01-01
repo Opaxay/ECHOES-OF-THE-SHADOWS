@@ -4,6 +4,18 @@ Un rapport par problème cité par le créateur : ses mots, la cause, la correct
 
 ## Retours du 1er janvier 2027
 
+### III : Le géant s'aperçoit que le lit est vide
+- Ses mots : « il se passe quoi quand le géant découvre qu'il n'y a plus notre personnage », puis « j'ai bien le fait qu'il vienne dans le dos pour ajouter de la pression », « bien faire la logique des mains qui sort le boudin », « les mains vont dans tout les sens ».
+- Cause : d'abord, il ne se passait rien. Puis, dans la première version, les deux mains faisaient chacune trois ou quatre choses en quatre secondes, se retournaient, et le boudin pliait comme un arceau. En plus il passait du blanc au noir, selon qu'il touchait ou non l'ombre du montant.
+- Correction : pendant qu'on s'en va, il appuie sur le lit, et comprend. Sa main gauche ouvre la couverture puis s'appuie au bord du lit, et n'en bouge plus. Sa main droite prend le boudin par le bout, le lève, le secoue une fois : c'est mou, ça pend, il n'y a personne. Elle le recouche. Alors il se lève, et il vient écouter dans notre dos.
+- Vérifié : le boudin est une vraie chaîne de toile, avec son poids. Le geste a été relu image par image, dans la lumière du jeu. Qui reste immobile n'est jamais pris, qui ne marche que pendant l'heure passe.
+
+### Accueil : Les peintures bougent sans à-coups
+- Ses mots : « il faut les rendre plus fluide en gardant le style 8bit ».
+- Cause : les peintures avaient 10 à 24 images par seconde, sur un écran qui en montre 60. Elles avançaient de quelques images, s'arrêtaient une image, et repartaient.
+- Correction : chaque scène est redessinée à 60 images par seconde, en boucles entières. Les dessins, les couleurs et les gros pixels n'ont pas changé.
+- Vérifié : mesuré sur l'image, plus aucune image à l'arrêt pendant un mouvement.
+
 ### Accueil : Les images de chaque onglet, peintes sur le mur
 - Ses mots : « en dehors de la da elle sont trop lisse ».
 - Cause : c'étaient les petites silhouettes du jeu, agrandies de deux à presque cinq fois et remplies d'un noir uni. Leurs bords devenaient lisses, alors que le mur autour est fait de petits pixels.

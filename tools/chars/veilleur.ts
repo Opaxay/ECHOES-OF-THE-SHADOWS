@@ -42,6 +42,8 @@ export interface VPose {
   ryaw: number;
   /** il ne reste que l'étoffe : 0 = un corps, 1 = à plat */
   plat?: number;
+  /** le dos de sa main tourné vers le ciel 0..1, où que soit son bras : elle se pose, elle prend, sans jamais se retourner */
+  rh?: number; lh?: number;
   /** une main qui se pose : doigts serrés 0..1 ; coude tenu haut 0..1 */
   joint?: number; coude?: number;
   /** le corps entier s'est déplacé de tant (unités du modèle, au sol) ; lacet de chaque pied posé, en plus de celui des jambes, rad (tools/chars/chambre_scene.ts) */
@@ -113,6 +115,8 @@ export function bell(m: Mesh, b: Bone, K: Peau) {
   // anses : c'est par là qu'une main géante pourrait tenir l'éteignoir
   for (const s of [0, Math.PI / 2]) { const pts: V[] = []; for (let i = 0; i <= 8; i++) { const a = i / 8 * Math.PI; pts.push(at(b, [Math.cos(a) * 3.8 * Math.cos(s), Math.cos(a) * 3.8 * Math.sin(s), 19.2 + Math.abs(Math.sin(a)) ** .6 * 5])); } m.tube(pts, .95, K.cloche, 6); }
 }
+/** De quel côté est le dos de cette main. */
+export const dosDe = (r: VRig, p: VPose, s: 0 | 1): V => { const k = (s ? p.lh : p.rh) ?? 0, a = dir(r.root, [0, 1, 0]); return k > 0 ? mix(a, [0, 0, 1], k) : a; };
 function hand(m: Mesh, el: V, w: V, s: 1 | -1, curl: number, bend: number, fwd: V, K: Peau, joint = 0) {
   const b0 = aim(el, w, fwd), b = child({ ...b0, o: w }, [0, 0, 0], 0, -bend * deg, 0); // z = doigts, y = dos de la main tourné vers l'avant
   m.box(b, [0, 0, 3.4], [3.9, 1.8, 3.9], K.main, .96);
@@ -135,7 +139,7 @@ export function buildVeilleur(m: Mesh, r: VRig, sim: VSim, p: VPose, ring = 0, l
   for (const s of [0, 1] as const) {
     m.ell({ ...r.chest, o: r.sh[s] }, [0, 0, 0], [5, 4.8, 5], K.bras, 12); m.limb(r.sh[s], r.el[s], 4, 2.8, K.bras, { rough: rough(21 + s, .3), bulge: .5 }); m.limb(r.el[s], r.ha[s], 3, 2.2, K.bras, { rough: rough(25 + s, .3), bulge: .8, u0: 20 });
     const wr = aim(r.el[s], r.ha[s], [0, 1, 0]); m.lathe(wr, [[3.2, 8], [3.6, 9], [3.5, 10.4], [3.1, 11.4]], M.bande, { seg: 12 });
-    hand(m, r.el[s], r.ha[s], s ? 1 : -1, s ? p.lc : p.rc, s ? p.lb : p.rb, dir(r.root, [0, 1, 0]), K, p.joint);
+    hand(m, r.el[s], r.ha[s], s ? 1 : -1, s ? p.lc : p.rc, s ? p.lb : p.rb, dosDe(r, p, s), K, p.joint);
   }
   // linceuls
   const g = sim.shroud.rowsOf(), h = sim.skirt.rowsOf(), o = r.chest.o;

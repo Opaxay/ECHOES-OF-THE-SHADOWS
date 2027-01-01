@@ -6,32 +6,28 @@
 import { type DrawSprite, type Frame, type Particle, type Pixels } from '../core/types';
 import { ACCUEIL_GEO as G } from '../levels/accueil.room';
 import type { Acte } from './accueil';
-import { type Carton, type Mur, PAN, pose, type Pose, rangees } from './fresque.compo';
+import { type Carton, chemin, type Morceau, type Mur, PAN, PASSANT, pose, rangees } from './fresque.compo';
+import { Lecture, relire, type Suite } from './fresque.suite';
 import { clamp, hash, smooth } from './gfx';
 
 /** ce que l'accueil sait à cet instant */
 export interface Etat { /** la flamme, 0..1 */ feu: number; /** chapitres déjà ouverts */ ouverts: number; /** chapitre désigné */ choix: number | null; /** « réduire les flashs » */ sobre: boolean; depart: { vers: 'new' | 'continue' | 'quit' | 'nuit'; t: number } | null }
-interface Image { w: number; h: number; c: Uint8Array; g: Uint8Array }
-interface Planche { carton: Carton; mur: Mur; images: Image[] }
+interface Planche { carton: Carton; mur: Mur; suites: Suite[] }
 
 const N = PAN.w * PAN.h, HAUT = G.wallY - PAN.y;
 /** secondes : la première sort de la pierre ; ensuite l'une remplace l'autre, brique par brique, dans un seul mouvement. `FRAIS` : épaisseur du front encore chaud, en rangs */
 const SORT = 1, CHANGE = .62, FRAIS = 34;
-/** ceux dont le geste du départ prend la place */
-const REMPLACES = new Set(['chien', 'queue', 'balle', 'volant', 'geant']);
-/** L'homme à la cloche traverse le mur, une pose tous les 2 px : ses pieds ne glissent pas. */
-const PASSANT = { pas: 2, vitesse: 15, sol: 153, x: 60, y: 112, bord: 46 };
-/** l'or scintille à ce rythme, images par seconde */
-const ECLATS = 15;
+/** l'or scintille à ce rythme, images par seconde : comme tout ce qui bouge ici, un diviseur de 60 */
+export const ECLATS = 30;
 
-// ── les images cuites : lues pendant que la vue descend, sans que rien ne les attende ──
+// ── les suites cuites : lues pendant que la vue descend, sans que rien ne les attende ──
 let chargee: Promise<Planche | null> | null = null, planche: Planche | null = null;
 /** à part, pour que les essais l'ouvrent sans navigateur */
 export function ouvrir(f: Pixels, m: Pixels, carton: Carton): Planche {
   const mur: Mur = { ton: new Uint8Array(N), ecaille: new Uint8Array(N), rang: new Uint8Array(N), nx: new Int8Array(N), nz: new Int8Array(N) };
   for (let i = 0; i < N; i++) { const q = i * 4, p = (i + N) * 4; mur.ton[i] = m.data[q]! >> 5; mur.ecaille[i] = m.data[q + 1]!; mur.rang[i] = m.data[q + 2]!; mur.nx[i] = m.data[p]! - 128; mur.nz[i] = m.data[p + 1]! - 128; }
-  const px = new Uint32Array(f.data.buffer, f.data.byteOffset, f.w * f.h), images = carton.images.map(([x, y, w, h]) => { const c = new Uint8Array(w * h), g = new Uint8Array(w * h); for (let j = 0, o = 0; j < h; j++) for (let q = (y + j) * f.w + x, fin = q + w; q < fin; q++, o++) { const v = px[q]!; c[o] = v; g[o] = v >> 8; } return { w, h, c, g }; });
-  return (planche = { carton, mur, images });
+  const o = new Uint8Array(f.w * f.h * 3); for (let i = 0, q = 0; q < o.length; i += 4) { o[q++] = f.data[i]!; o[q++] = f.data[i + 1]!; o[q++] = f.data[i + 2]!; }
+  return (planche = { carton, mur, suites: relire(o, carton.filets, carton.suites) });
 }
 async function lire(nom: string): Promise<Pixels> {
   const r = await fetch(`${import.meta.env.BASE_URL}art/fresque/${nom}`); if (!r.ok) throw new Error(`fresque introuvable : ${nom}`);
@@ -43,39 +39,38 @@ const charger = () => chargee ??= Promise.all([lire('fresque.png'), lire('mur.pn
 class Couche {
   readonly c = new Uint8Array(N); readonly g = new Uint8Array(N); /** rang de la niche, plus un */ readonly zone: Uint8Array | null;
   /** 0..1 : jusqu'où elle est sortie */ front = 0; private readonly fond = { c: new Uint8Array(N), g: new Uint8Array(N) };
-  private readonly morceaux: { nom: string; ips: number; geste: boolean; poses: Pose[]; x: number; y: number; niche: number }[]; private vu = '';
+  private readonly morceaux: (Morceau & { l: Lecture; x: number; y: number })[] = []; private neuf = true;
   /** le temps des boucles ; `geste` : depuis quand celui du départ se joue, -1 pas encore */
   private tour = 0; private geste = -1; private cible: [number, number] | null = null; private vite = 1; /** ce qui vient de toucher le sol : sa force, sinon 0 */ choc = 0;
   constructor(private readonly p: Planche, readonly acte: Acte, readonly n: number, readonly duree: number) {
-    const s = p.carton.scenes[acte]; this.zone = s ? null : new Uint8Array(N); if (s) this.coller(s.fond, 0, 0, this.fond.c, this.fond.g);
-    this.morceaux = (s ? [] : rangees(n).map((r, i) => ({ ...p.carton.niches[r.nom]!, nom: r.nom, geste: false, x: r.x, y: r.y, niche: i + 1 }))).concat((s?.parties ?? p.carton.dessus[n - 1]!).map(q => ({ ...q, geste: !!q.geste, x: 0, y: 0, niche: 0 })));
+    const s = p.carton.scenes[acte], F = this.fond; this.zone = s ? null : new Uint8Array(N); const fixe = (id: number, x = 0, y = 0, niche = 0) => { const l = new Lecture(p.suites[id]!); l.va(0); this.coller(l, x, y, F.c, F.g, niche); }, vivent = (L: Morceau[], x = 0, y = 0) => { for (const m of L) this.morceaux.push({ ...m, l: new Lecture(p.suites[m.suite]!), x: x + (m.de?.[0] ?? 0), y: y + (m.de?.[1] ?? 0) }); };
+    if (s) { fixe(s.fond); vivent(s.parties); } else { rangees(n).forEach((r, i) => { const q = p.carton.niches[r.nom]!; fixe(q.fond, r.x, r.y, i + 1); vivent(q.vie, r.x, r.y); }); vivent(p.carton.dessus[n - 1]!); }
   }
-  private coller([id, x, y]: Pose, dx: number, dy: number, c: Uint8Array, g: Uint8Array, niche = 0) {
-    const m = this.p.images[id]!, X = x + dx, Y = y + dy; for (let j = Math.max(0, -Y); j < m.h && Y + j < PAN.h; j++) for (let i = Math.max(0, -X), o = (Y + j) * PAN.w + X + i; i < m.w && X + i < PAN.w; i++, o++) { const v = m.c[j * m.w + i]!; if (v) { c[o] = v; g[o] = m.g[j * m.w + i]!; if (this.zone) this.zone[o] = niche; } }
+  /** pose une suite telle qu'elle est ; une niche marque la place qu'elle prend, et ce qui vit dedans la garde */
+  private coller(l: Lecture, dx: number, dy: number, c: Uint8Array, g: Uint8Array, niche = 0) {
+    const { w, h } = l.s, X = l.s.x + dx, Y = l.s.y + dy, i0 = Math.max(0, -X), i1 = Math.min(w, PAN.w - X); for (let j = Math.max(0, -Y); j < h && Y + j < PAN.h; j++) for (let q = j * w + i0, fin = j * w + i1, o = (Y + j) * PAN.w + X + i0; q < fin; q++, o++) { const v = l.c[q]!; if (v) { c[o] = v; g[o] = l.g[q]!; if (niche) this.zone![o] = niche; } }
   }
   /** vrai si l'image a changé */
   avance(dt: number, d: Etat['depart']): boolean {
-    const M = this.morceaux;
     if (d?.vers === this.acte && this.geste < 0) { // la boucle va d'abord, par le plus court, là où le geste commence
-      if (!this.cible) { const r = this.p.carton.scenes[this.acte]?.raccords; this.cible = [this.tour, 0]; if (r) { const pres = r.a.map(([s, g]): [number, number] => [s + Math.round((this.tour - s) / r.tour) * r.tour, g]); this.cible = pres.reduce((a, b) => Math.abs(b[0] - this.tour) < Math.abs(a[0] - this.tour) ? b : a); } this.vite = Math.max(1, Math.abs(this.cible[0] - this.tour) / .4); }
+      if (!this.cible) { const r = this.p.carton.scenes[this.acte]?.raccords; this.cible = [this.tour, 0]; if (r) { const pres = r.a.map(([s, g]): [number, number] => [s + Math.round((this.tour - s) / r.tour) * r.tour, g]); this.cible = pres.reduce((a, b) => Math.abs(b[0] - this.tour) < Math.abs(a[0] - this.tour) ? b : a); } this.vite = Math.max(1, Math.abs(this.cible[0] - this.tour) / (this.p.carton.scenes[this.acte]?.raccords?.en ?? .4)); }
       const reste = this.cible[0] - this.tour, s = dt * this.vite; if (Math.abs(reste) <= s) { this.tour = this.cible[0]; this.geste = this.cible[1]; } else this.tour += Math.sign(reste) * s;
     } else { this.tour += dt; if (this.geste >= 0) { const g = this.geste; this.geste += dt; this.choc = this.p.carton.scenes[this.acte]?.chocs?.find(([s]) => g < s && s <= this.geste)?.[1] ?? 0; } }
-    const pris = this.geste >= 0, k: string[] = [], liste: (() => void)[] = [];
-    for (const [i, m] of M.entries()) {
-      let n = -1; const L = m.poses.length, boucle = ((Math.floor(this.tour * m.ips + 1e-6) % L) + L) % L;
-      if (!pris) { if (!m.geste) n = boucle; }
-      else if (m.geste) n = Math.min(L - 1, Math.floor(this.geste * m.ips + 1e-6));
-      else if (!REMPLACES.has(m.nom)) n = boucle;
-      if (n < 0) continue; k.push(`${i}.${m.poses[n]!.join('.')}`); liste.push(() => { this.coller(m.poses[n]!, m.x, m.y, this.c, this.g, m.niche); });
+    const pris = this.geste >= 0, liste: Lecture[] = [], M = this.morceaux; let change = this.neuf; this.neuf = false;
+    for (const m of M) {
+      const L = m.l.s.n, vu = pris ? m.geste || !m.cede : !m.geste; if (!vu) continue;
+      const n = m.geste ? Math.min(L - 1, Math.floor(this.geste * m.ips + .01)) : ((Math.floor(this.tour * m.ips + .01) % L) + L) % L; if (m.l.va(n)) change = true; liste.push(m.l);
     }
-    const cle = k.join(); if (cle === this.vu) return false; this.vu = cle; this.c.set(this.fond.c); this.g.set(this.fond.g); for (const f of liste) f(); return true;
+    if (!change) return false;
+    this.c.set(this.fond.c); this.g.set(this.fond.g); for (const m of M) if (liste.includes(m.l)) this.coller(m.l, m.x, m.y, this.c, this.g); return true;
   }
 }
 
 export class Fresque {
   private readonly image: Frame & { vif: number }; private couches: Couche[] = []; private voulu: Acte | null = null; private n = 0; private time = 0; private tic = -1; private frais = true;
+  /** ce que chaque pixel du mur montre déjà : pigment, or, clarté, chaleur ; seul ce qui change se repose */ private readonly su = new Uint32Array(N);
   /** clarté de chaque niche ; celui qui passe : son chemin, px, et 0..1 s'il est là */
-  private readonly clarte = new Float32Array(7).fill(1); private passant: { d: number; k: number; part: boolean; vu: number } | null = null; private sobre = false;
+  private readonly clarte = new Float32Array(7).fill(1); private passant: { t: number; k: number; part: boolean; vu: number; l: Lecture | null } | null = null; private sobre = false;
   constructor() {
     const px = (): Pixels => ({ w: PAN.w, h: PAN.h, data: new Uint8ClampedArray(N * 4) }); this.image = { surface: { albedo: px(), geo: px(), mat: px() }, ax: 0, ay: HAUT, vif: 0 };
     if (!planche && typeof createImageBitmap === 'function' && typeof OffscreenCanvas === 'function') void charger();
@@ -84,7 +79,7 @@ export class Fresque {
   /** la ligne du menu qui est allumée */
   montrer(a: Acte) { this.voulu = a; }
   /** Personne ne touche à rien : quelqu'un d'autre passe, peint lui aussi. Devant la dernière lampe, et parmi ceux qui saluent, il y est déjà. */
-  passer() { if (this.voulu !== 'quit' && this.voulu !== 'credits') this.passant = { d: 0, k: 0, part: false, vu: -1 }; }
+  passer() { if (this.voulu !== 'quit' && this.voulu !== 'credits') this.passant = { t: 0, k: 0, part: false, vu: -1, l: null }; }
   /** la balle qu'on vient d'entendre : sa force, sinon 0 */
   get choc() { return this.couches.reduce((k, q) => Math.max(k, q.choc), 0); }
   get passe() { return this.passant !== null; }
@@ -101,24 +96,25 @@ export class Fresque {
     // ce qu'une autre a fini de recouvrir n'est plus nulle part
     for (let i = C.length - 1; i > 0; i--) if (C[i]!.front >= 1) { C.splice(0, i); break; }
     for (let i = 0; i < this.clarte.length; i++) { const but = e.choix === null || e.choix === i ? 1 : .4, v = this.clarte[i]!; if (v !== but) { this.clarte[i] = Math.abs(but - v) < .01 ? but : v + (but - v) * Math.min(1, dt * 9); refaire = true; } }
-    const w = this.passant; if (w) { w.k = clamp(w.k + (w.part ? -dt / .45 : dt / .8)); w.d += dt * PASSANT.vitesse; if ((w.part && w.k <= 0) || w.d > PAN.w + 70) this.passant = null; const pas = Math.floor(w.d / PASSANT.pas); if (pas !== w.vu || w.k < 1) { w.vu = pas; refaire = true; } }
-    const tic = Math.floor(this.time * ECLATS); if (tic !== this.tic) { this.tic = tic; refaire = true; } if (refaire && C.length) this.composer(p, e.feu * (d?.vers === 'quit' && d.t >= .5 ? 0 : 1), d ? d.t : 0);
+    const w = this.passant; if (w) { w.k = clamp(w.k + (w.part ? -dt / .45 : dt / .8)); w.t += dt; w.vu = Math.floor(w.t * PASSANT.ips + .01); if ((w.part && w.k <= 0) || chemin(w.vu)[0] > PAN.w + 70) this.passant = null; refaire = true; }
+    const tic = Math.floor(this.time * ECLATS + .01); if (tic !== this.tic) { this.tic = tic; refaire = true; } if (refaire && C.length) this.composer(p, e.feu * (d?.vers === 'quit' && d.t >= .5 ? 0 : 1), d ? d.t : 0);
   }
 
   private composer(p: Planche, feu: number, parti: number) {
-    const { mur } = p, C = this.couches, s = this.image.surface, a = s.albedo.data, w = this.passant, X = w ? w.d - 34 : 0, T = Math.floor(this.time * ECLATS) / ECLATS, or = new Float32Array(256);
+    const { mur } = p, C = this.couches, s = this.image.surface, a = s.albedo.data, w = this.passant, X = w ? chemin(w.vu)[0] - 34 : 0, T = Math.floor(this.time * ECLATS + .01) / ECLATS, or = new Float32Array(256), su = this.su, haut = C.length - 1, seule = C[haut]!.front >= 1 ? C[haut]! : null; let change = false;
     // la feuille d'or ne brille jamais partout à la fois : l'éclat court dessus
     for (let g = 0; g < 256; g++) or[g] = feu * (this.sobre ? .3 : .14 + .8 * (.5 + .5 * Math.sin(T * 1.7 + g / 256 * Math.PI * 2)) ** 7) + Math.min(.3, parti * .3) * feu;
     for (let i = 0, y = 0; y < PAN.h; y++) for (let x = 0; x < PAN.w; x++, i++) {
-      let q: Couche | null = null, f = 0; for (let k = C.length - 1; k >= 0; k--) { f = C[k]!.front * (256 + FRAIS) - mur.rang[i]!; if (f > 0) { q = C[k]!; break; } }
-      const v = q ? q.c[i]! : 0; if (!v) { a[i * 4 + 3] = 0; continue; } const c = v & 31; let o = c >= 24 ? or[q!.g[i]!]! : 0; if (w && o) o *= 1 - .8 * w.k * Math.exp(-(((x - X) / 30) ** 2));
-      const z = q!.zone?.[i], k = z ? this.clarte[z - 1]! : 1; pose(s, i, mur, i, HAUT - y, c, v >> 5, o * k, q!.front < 1 ? Math.max(0, 1 - f / FRAIS) * feu * (this.sobre ? .25 : 1) : 0, k);
+      let q = seule, f = 0; if (!q) for (let k = haut; k >= 0; k--) { f = C[k]!.front * (256 + FRAIS) - mur.rang[i]!; if (f > 0) { q = C[k]!; break; } }
+      const v = q ? q.c[i]! : 0; if (!v) { if (su[i]) { su[i] = 0; a[i * 4 + 3] = 0; change = true; } continue; } const c = v & 31; let o = c >= 24 ? or[q!.g[i]!]! : 0; if (w && o) o *= 1 - .8 * w.k * Math.exp(-(((x - X) / 30) ** 2));
+      const z = q!.zone?.[i], k = z ? this.clarte[z - 1]! : 1, K = Math.round(k * 63), O = Math.min(63, Math.round(o * k * 48)), F = q!.front < 1 && f < FRAIS ? Math.round((1 - f / FRAIS) * feu * (this.sobre ? .25 : 1) * 63) : 0, n = v | O << 8 | K << 14 | F << 20;
+      if (su[i] === n) continue; su[i] = n; change = true; pose(s, i, mur, i, HAUT - y, c, v >> 5, O / 48, F / 63, K / 63);
     }
     if (w) { // il sort de la peinture par un bord, y rentre par l'autre
-      const P = p.carton.passant, [id, mx, my] = P[Math.floor(w.d / PASSANT.pas) % P.length]!, m = p.images[id]!, x0 = Math.floor(w.d / PASSANT.pas) * PASSANT.pas - 34 - PASSANT.x + mx, y0 = PASSANT.sol - PASSANT.y + my;
-      for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) { const v = m.c[j * m.w + i]!, x = x0 + i, y = y0 + j; if (!v || x < 0 || x >= PAN.w || y < 0 || y >= PAN.h) continue; const o = y * PAN.w + x, la = w.k * smooth(0, PASSANT.bord, x) * smooth(PAN.w, PAN.w - PASSANT.bord, x); if (((mur.ecaille[o]! * 7 + mur.rang[o]! * 13) & 255) / 256 < la) pose(s, o, mur, o, HAUT - y, v & 31, v >> 5, (v & 31) >= 24 ? .25 * feu : 0, 0, 1); }
+      const l = w.l ??= new Lecture(p.suites[p.carton.passant]!), m = l.s, x0 = X - PASSANT.x + m.x, y0 = PASSANT.sol - PASSANT.y + m.y; l.va(w.vu % m.n); change = true;
+      for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) { const v = l.c[j * m.w + i]!, x = x0 + i, y = y0 + j; if (!v || x < 0 || x >= PAN.w || y < 0 || y >= PAN.h) continue; const o = y * PAN.w + x, la = w.k * smooth(0, PASSANT.bord, x) * smooth(PAN.w, PAN.w - PASSANT.bord, x); if (((mur.ecaille[o]! * 7 + mur.rang[o]! * 13) & 255) / 256 < la) { pose(s, o, mur, o, HAUT - y, v & 31, v >> 5, (v & 31) >= 24 ? .25 * feu : 0, 0, 1); su[o] = 0xffffffff; } }
     }
-    this.image.vif++;
+    if (change) this.image.vif++;
   }
 
   get sprites(): DrawSprite[] { return this.couches.length ? [{ frame: this.image, x: PAN.x, y: G.wallY, mur: true }] : []; }

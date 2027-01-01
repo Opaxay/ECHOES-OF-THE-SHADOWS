@@ -87,9 +87,9 @@ export class Accueil {
     if (this.geste < 0 && this.retour && !this.dos && this.arrive) this.geste = SORT;
     else if (this.geste >= 0) { const g = this.geste; this.geste += dt; this.coup = g < COUP && this.geste >= COUP; if (this.coup) { this.frappe = this.geste - COUP; this.envole(); } if (this.geste >= FEU) this.allumer(); }
     const d = this.depart, but = this.allumee ? 1 : 0; this.power += (but - this.power) * Math.min(1, dt * 5);
-    // la vue suit un peu la souris
+    // la vue suit un peu la souris ; seule, elle flâne, puis se pose quand le mur s'allume : un pas d'un pixel de tout l'écran ferait hoqueter la peinture
     if (pointeur) { this.oeil = { ...pointeur }; this.calme = 0; } else this.calme += dt; if (this.calme > 3.5) this.oeil = null;
-    const vx = this.oeil ? (this.oeil.x - 240) / 240 * 9 : Math.sin(this.time * .16) * 5, vy = this.oeil ? (this.oeil.y - 135) / 135 * 4 : 0, k = Math.min(1, dt * 1.8); this.vue.x += (vx - this.vue.x) * k; this.vue.y += (vy - this.vue.y) * k;
+    const vx = this.oeil ? (this.oeil.x - 240) / 240 * 9 : this.allumee ? 0 : Math.sin(this.time * .16) * 5, vy = this.oeil ? (this.oeil.y - 135) / 135 * 4 : 0, k = Math.min(1, dt * 1.8); this.vue.x += (vx - this.vue.x) * k; this.vue.y += (vy - this.vue.y) * k;
 
     // personne ne touche à rien : quelqu'un d'autre passe
     if (!this.dos) { if (geste) this.fresque.laisser(); else if (!d && this.allumee && this.calme > 24 && !this.fresque.passe) { this.calme = -30; this.fresque.passer(); } this.fresque.update(dt, { feu: Math.min(1, this.force), ouverts: this.ouverts || this.chapitres, choix: this.choix, sobre: this.reduceFlash, depart: d }); }

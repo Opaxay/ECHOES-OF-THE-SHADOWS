@@ -3,6 +3,7 @@
  * Une image peinte ne dit que des pigments. C'est le mur qui décide du reste : ce qui s'est écaillé, ce que le joint a bu, et dans quel ordre les briques la rendent.
  */
 import type { Surface } from '../core/types';
+import type { Cadrage, Filets } from './fresque.suite';
 
 /** le pan de mur peint : coin haut gauche dans le monde, et sa taille ; son bas s'arrête au-dessus de la plinthe */
 export const PAN = { x: 272, y: 97, w: 244, h: 158 } as const;
@@ -49,14 +50,16 @@ export function rangees(n: number): { nom: string; x: number; y: number }[] {
   const out: { nom: string; x: number; y: number }[] = []; rangs.forEach((k, r) => { for (let i = 0; i < k; i++) out.push({ nom: `${format}${out.length}`, x: Math.round(123 - (k * pas - ecart) / 2 + i * pas) - g, y: 153 - h - (rangs.length - 1 - r) * (h + 2) - g }); }); return out;
 }
 
-/** [image, x, y] */
-export type Pose = [number, number, number];
-/** ce qui bouge, et ses poses ; `geste` : au départ seulement */
-export interface Morceau { nom: string; ips: number; geste?: boolean; poses: Pose[] }
-/** Ce que l'outil a cuit : où chaque image se trouve sur la planche, et comment elles se posent sur le mur. */
+/** ce qui bouge : sa suite de poses (fresque.suite.ts), et combien il en passe par seconde, toujours un diviseur de 60 ; `geste` : au départ seulement ; `cede` : le geste du départ prend sa place */
+export interface Morceau { nom: string; ips: number; suite: number; /** décalée de là où la suite a été peinte, px */ de?: [number, number]; geste?: boolean; cede?: boolean }
+/** Ce que l'outil a cuit : toutes les suites, et comment elles se posent sur le mur. */
 export interface Carton {
-  images: [number, number, number, number][];
-  scenes: Record<string, { fond: Pose; /** la boucle, s ; ses instants où le geste du départ peut la prendre, et où il commence alors */ raccords?: { tour: number; a: [number, number][] }; /** ce que ce geste fait entendre : instant, s, et force */ chocs?: [number, number][]; parties: Morceau[] }>;
-  niches: Record<string, { ips: number; poses: Pose[] }>; /** ce qui est posé au-dessus d'une, de deux, de trois niches... */ dessus: Morceau[][];
-  /** l'homme à la cloche qui traverse : une pose tous les deux pixels ; ses pieds en (60, 112) */ passant: Pose[];
+  suites: Cadrage[]; filets: Filets;
+  scenes: Record<string, { fond: number; /** la boucle, s ; ses instants où le geste du départ peut la prendre, et où il commence alors */ raccords?: { tour: number; a: [number, number][]; /** en combien de temps elle y va, au plus, s */ en?: number }; /** ce que ce geste fait entendre : instant, s, et force */ chocs?: [number, number][]; parties: Morceau[] }>;
+  niches: Record<string, { fond: number; vie: Morceau[] }>; /** ce qui est posé au-dessus d'une, de deux, de trois niches... */ dessus: Morceau[][];
+  /** l'homme à la cloche qui traverse, une foulée */ passant: number;
 }
+/** Il traverse le mur : une foulée de `pas` px en `tour` s. Chaque pose porte sa part de pixel, l'image le porte au pixel entier : il avance sans à-coup et ses pieds ne glissent pas. (x, y) : ses pieds dans sa toile. */
+export const PASSANT = { pas: 46, tour: 3, ips: 60, sol: 153, x: 60, y: 112, bord: 46 } as const;
+/** où il en est à la pose `k` : pixels entiers, et le reste */
+export const chemin = (k: number): [number, number] => { const d = PASSANT.pas * k / (PASSANT.tour * PASSANT.ips), n = Math.floor(d + 1e-6); return [n, Math.max(0, d - n)]; };
