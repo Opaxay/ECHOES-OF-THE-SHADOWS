@@ -71,7 +71,7 @@ export function humain(d: DefHumain): Personnage<Corps> {
     },
     tete: c => c.crane, points: d.points, volte, oeil: d.oeil, flamme: d.flamme, meuble: d.meuble,
     dessiner: crane ? (pl, c, i) => { if (Math.abs(c.tf) < 0.97 && !sans?.(i)) pl.rond(c.crane, crane); d.dessiner(pl, c, i); } : d.dessiner,
-    encre: d.encre, matiere: (_, i) => { const main = (c: number) => [0.35 * (1 - borne(c)), 0] as const; return [[0.45, 0], [0.6, 0], [0.75, 0], [0.9, d.gabarit.crane * 1.6], [0.9, 0], [1, 0], main(i.q.c1!), [1, 0], main(i.q.c2!), [0.7, 0], [0, 0], [0.7, 0], [0, 0]]; },
+    encre: d.encre, matiere: (_, i) => { const main = (c: number) => [0.35 * (1 - borne(c)), 0] as const; return [[0.45, 0], [0.6, 0], [0.75, 0], [0.9, d.gabarit.crane * 1.6], [0.9, 0], [1, 0], main(i.q.charge ?? i.q.c1!), [1, 0], main(i.q.charge ?? i.q.c2!), [0.7, 0], [0, 0], [0.7, 0], [0, 0]]; },
     articulations: c => [c.bassin, c.taille, c.nuque, c.crane, dans(c.crane, c.aTete, 4 * c.tf, 0), c.co1, c.po1, c.co2, c.po2, c.ge1, c.ch1, c.ge2, c.ch2],
   };
 }

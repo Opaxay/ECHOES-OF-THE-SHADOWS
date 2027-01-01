@@ -34,7 +34,7 @@ export interface Pixels { w: number; h: number; data: Uint8ClampedArray }
 export interface Surface { albedo: Pixels; geo: Pixels; mat: Pixels }
 
 /** Image d'un sprite : surface + ancre (pixel qui se pose sur (x, y) du monde, z = 0). */
-export interface Frame { surface: Surface; ax: number; ay: number }
+export interface Frame { surface: Surface; ax: number; ay: number; /** image repeinte sur place, de même taille : un autre nombre à chaque fois, et la carte la reprend */ vif?: number }
 export interface Clip { frames: Frame[]; fps: number; loop: boolean; events?: Record<number, string> }
 export type SpriteSet = Record<string, Clip>; // ex. "walk_e", "idle_s"
 
@@ -105,7 +105,7 @@ export interface Light {
   intensity: number;       // 0 = éteinte
   flicker: number; /** sa force quand les flashs sont réduits, si elle éclate en jouant (l'enclume) */ douce?: number;         // 0..1
   castsShadow: boolean;
-  /** elle vient de trop loin pour qu'on en voie la source : elle éclaire, mais rien ne brille à l'endroit où on la pose, ni dans l'air, ni dans l'eau, ni sur le bronze. Seulement pour une lumière sans ombres */
+  /** elle vient de trop loin pour qu'on en voie la source : elle éclaire, mais rien ne brille à l'endroit où on la pose, ni dans l'air, ni dans l'eau, ni sur le bronze */
   lointaine?: boolean;
 }
 /** Occulteurs analytiques du décor (piliers, blocs), en plus des voxels. Bas (z1 <= 24), ils servent aussi de table : on peut poser un objet dessus, sauf `noSupport`. */
@@ -235,6 +235,14 @@ export interface Puppet {
   chapeau?: number;
   /** angle (rad) de ce qui roule */
   tour?: number;
+  /** px dont ce qui est mou s'aplatit : sur le sol, ou, négatif, contre ce qu'il a devant lui */
+  ecrase?: number;
+  /** px dont une balle s'allonge en filant, et vers où (rad, 0 = vers le haut) */
+  etire?: number; vers?: number;
+  /** quelqu'un la tient : elle est à (dx, dz) de ce point de lui (voir `attache`), à l'image même où il bouge. Elle doit naître après lui */
+  dans?: { qui: Puppet; point: string; dx: number; dz: number };
+  /** ce que ses mains tiennent est une ombre à part (`dans`) : ses gestes n'en dessinent pas une autre, et ses mains ne traînent pas dans l'encre */
+  charge?: boolean;
   /** variante d'un personnage qui en a plusieurs (voisin) */
   forme?: number;
   /** ce que notre ombre porte sur la tête ou au dos, -1 (cornes) .. +1 (ailes), et qui tombe en cendre quand on revient à 0 */

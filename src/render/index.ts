@@ -249,7 +249,7 @@ class GameRenderer implements Renderer {
     const c = s.ambience.sunColor, room = this.rooms.get(s.roomId), day = room?.day ? dayAt(room.day, s.ambience.sunChannel ?? 'r', l.pos.x, l.pos.y) * Math.min(1, Math.max(c[0], c[1], c[2])) : 0;
     const k = l.intensity * (1 + l.flicker * .16 * w) * (1 - .62 * day), o = i * 4;
     this.lp[o] = l.pos.x; this.lp[o + 1] = l.pos.y; this.lp[o + 2] = l.pos.z; this.lp[o + 3] = l.radius * (1 + l.flicker * .025 * w);
-    this.lc[o] = l.color[0] * k; this.lc[o + 1] = l.color[1] * k; this.lc[o + 2] = l.color[2] * k; this.lc[o + 3] = l.castsShadow ? 1 : l.lointaine ? .25 : 0; this.front[o] = l.intensity * (s.ambience.sunWash ?? 1); this.front[o + 1] = l.radius; this.carried[i] = isLantern(l) || l.id.startsWith('lampe:'); this.relief[i] = !!l.relief;
+    this.lc[o] = l.color[0] * k; this.lc[o + 1] = l.color[1] * k; this.lc[o + 2] = l.color[2] * k; this.lc[o + 3] = l.castsShadow ? (l.lointaine ? .75 : 1) : l.lointaine ? .25 : 0; this.front[o] = l.intensity * (s.ambience.sunWash ?? 1); this.front[o + 1] = l.radius; this.carried[i] = isLantern(l) || l.id.startsWith('lampe:'); this.relief[i] = !!l.relief;
   }
 
   // ───────────── passes ─────────────

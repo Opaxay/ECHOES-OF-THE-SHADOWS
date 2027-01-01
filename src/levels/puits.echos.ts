@@ -32,20 +32,20 @@ export const ECHO_BALLE: EchoScene = {
     return (function* (): Script {
       const e = w.puppet('echo_enfant', { kind: 'enfant', x: 220, screenId: 'mur', anim: 'taquine', animTime: 1.5, facing: 1, alpha: 0, fin: true }), c = w.puppet('echo_chien', { kind: 'chien', x: 258, screenId: 'mur', anim: 'joue', animTime: 1.5, facing: -1, alpha: 0, fin: true });
       const son = (id: 'child_laugh' | 'child_cough' | 'dog_happy' | 'dog_whine', x: number, gain = 1) => { w.audio.sfx(id, { x, y: MUR, gain }); };
-      // une seule balle, une seule chute : tenue, c'est la main ou la gueule qui la dessine ; lâchée, elle ne suit plus que son élan
+      // une seule balle, une seule chute : il l'a dans la main, il la lance, elle ne suit plus que son élan ; dans la gueule, c'est le chien qui la dessine
       const o = new Balle(w, MUR, 'dirt', SUR_TERRE), b = S.balle!; let tour = 0;
       const vit = function* (): Script { while (o.ombre.alpha && !o.posee) { const x = o.x; o.vole(); if (!o.z && (tour += Math.abs(o.x - x)) > 6) { tour = 0; w.audio.sfx('item_rotate', { x: o.x, y: MUR, of: 'balle', on: 'dirt', gain: Math.min(.42, .1 + Math.abs(o.vx) * .011), rate: .85 + Math.abs(o.vx) * .012 }); } yield 0; } };
-      const lache = (p: Puppet, point: string, vz: number, but: number, images?: number) => { const m = attache(p, point)!, z = m.z - CONTACT.balle; p.forme = 0; o.part(m.x, z, o.elan(m.x, z, vz, but, images), vz); w.run(vit()); };
+      const lache = (p: Puppet, point: string, vz: number, but: number) => { const m = attache(p, point)!, z = m.z - CONTACT.balle; p.forme = 0; o.part(m.x, z, o.elan(m.x, z, vz, but), vz); w.run(vit()); };
       const prend = () => { c.forme = 1; o.cache(); };
       const oeil = (p: Puppet, q: () => { x: number; z: number } | null | undefined, s = 99): Script => (function* () { for (let t = 0; t < s; t += PAS) { const v = q(); if (!v) break; p.lookAt = { x: v.x, z: v.z }; yield 0; } p.lookAt = undefined; })();
       const tete = (p: Puppet) => attache(p, 'tete')!;
 
-      son('child_laugh', e.x); w.run(pendant(1.5, k => { e.alpha = c.alpha = Math.min(1, k * 2.4); cadrer(w, 262); })); yield 1.1; joue(c, 'guette'); let suit = true; w.run(oeil(c, () => suit ? o.ombre.alpha ? { x: o.x, z: o.z + 3 } : attache(e, 'bout') : null)); yield .6;
+      e.charge = true; o.prend(e); w.run(vit()); son('child_laugh', e.x); w.run(pendant(1.5, k => { e.alpha = c.alpha = o.ombre.alpha = Math.max(.01, Math.min(1, k * 2.4)); cadrer(w, 262); })); yield 1.1; joue(c, 'guette'); let suit = true; w.run(oeil(c, () => suit ? { x: o.x, z: o.z + 3 } : null)); yield .6;
       // il lance. Le chien la regarde passer au-dessus de lui, puis fonce : quand il plongera, elle sera là
       joue(e, 'lance_loin'); yield* jusqua(e, 'lache');
       const galop = PUPPET_ANIMS.chien.court!, brusque = PUPPET_ANIMS.chien.volte_part!, freine = PUPPET_ANIMS.chien.freine_happe!, croc = freine.evts!.find(q => q.nom === 'croc')!.t, REGARDE = .24, FOULEES = 2 * galop.duree, vite = galop.vitesse!;
-      lache(e, 'bout', 46, c.x + brusque.avance!(9) + vite * FOULEES + freine.avance!(croc) + 15.3, Math.round((REGARDE + brusque.duree + FOULEES + croc) / PAS));
-      yield REGARDE; suit = false; yield 0; w.run(oeil(e, () => o.ombre.alpha ? o : null)); joue(c, 'volte_part', 0, 1); yield* jusqua(c); w.run((function* () { yield* jusqua(e); joue(e, 'suit_balle'); })());
+      const d = o.ou(); o.lache(o.elan(d.x, d.z, 46, c.x + brusque.avance!(9) + vite * FOULEES + freine.avance!(croc) + 15.3, Math.round((REGARDE + brusque.duree + FOULEES + croc) / PAS)), 46);
+      yield REGARDE; suit = false; yield 0; w.run(oeil(e, () => o.ombre.alpha ? o : null)); joue(c, 'volte_part', 0, 1); yield* jusqua(c); w.run((function* () { yield* jusqua(e); e.charge = false; joue(e, 'suit_balle'); })());
       joue(c, 'court', .8 * galop.duree); for (let t = 0; t < FOULEES - 1e-6; t += PAS) { c.x += vite * PAS; cadrer(w, c.x); yield 0; }
       joue(c, 'freine_happe'); w.run((function* () { yield* jusqua(c, 'freine'); w.burst('dust', { x: c.x + 18, y: MUR + 4, z: 1 }, 4); })()); yield* jusqua(c, 'croc'); prend(); son('dog_happy', c.x); joue(e, 'rit_souffle'); son('child_laugh', e.x, .8); w.run(oeil(e, () => c.forme ? tete(c) : null)); yield* jusqua(c);
       // il la rapporte, il la pose, il recule : encore

@@ -116,7 +116,7 @@ it('tomber à l\'eau : on le voit basculer, l\'eau éclate quand il la touche, p
 });
 
 it('tout geste que le jeu demande au héros est peint', () => {
-  /** la planche 4 aussi : elle arrive un peu après les autres */ const tous = { ...chars.hero, ...(JSON.parse(readFileSync(new URL('../public/art/chars/hero4.json', import.meta.url), 'utf8')) as { clips: typeof chars.hero }).clips };
+  const planche = (n: string) => (JSON.parse(readFileSync(new URL(`../public/art/chars/${n}.json`, import.meta.url), 'utf8')) as { clips: typeof chars.hero }).clips, /** la planche 4 aussi : elle arrive un peu après les autres ; et celle de l'essai `lit` */ tous = { ...chars.hero, ...planche('hero4'), ...planche('lit') };
   const src = new URL('../src/', import.meta.url), manque = new Set<string>(), demande = (nom: string, ou: string, s = '') => { if (s.includes(` ${nom}: [`)) return; /* le lieu le compose lui-même */ /* un geste peut n'être peint que du côté où il se fait */ if (!nom.startsWith('idle') && (['s', 'w', 'e', 'n'] as const).every(v => resolveClip(tous, nom, v, false).startsWith('idle'))) manque.add(`${nom} (${ou})`); };
   for (const d of ['levels/', 'world/']) for (const f of readdirSync(new URL(d, src)).filter(q => q.endsWith('.ts'))) {
     const s = readFileSync(new URL(d + f, src), 'utf8');

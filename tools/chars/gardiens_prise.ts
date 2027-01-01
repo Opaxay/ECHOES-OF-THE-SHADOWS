@@ -19,15 +19,15 @@ const PENCHE: Partial<VPose> = { hz: 30.4, hpitch: 5, lean: 30, bp: 22, rx: -13,
 
 // ── le soupçon ──
 /** Un point de l'écran autour de ses pieds, vers l'est (x, y au sol, z), dans le repère de son corps. */
-const point = (x: number, y: number, z: number): V => { const w = torsoYaw(0), Y = y / SQUASH, c = Math.cos(w), s = Math.sin(w); return [x * c - Y * s, x * s + Y * c, z]; };
+export const point = (x: number, y: number, z: number): V => { const w = torsoYaw(0), Y = y / SQUASH, c = Math.cos(w), s = Math.sin(w); return [x * c - Y * s, x * s + Y * c, z]; };
 /** Là où le doigt touche : le flanc de la petite cloche, à mi-hauteur, du côté du géant. */
 const FLANC = point(EFFLEURE.ecart - EFFLEURE.cloche.x - 5, EFFLEURE.cloche.y - EFFLEURE.y, EFFLEURE.cloche.z + 4.5);
 /** le bout du doigt : combien il lui manque pour toucher, px ; de combien il est au-dessus. pli : le doigt replié 0..1 */
-interface Doigt { loin: number; haut: number; pli: number }
+export interface Doigt { loin: number; haut: number; pli: number }
 const doigt = keys<Doigt>({ loin: 24, haut: 16, pli: 1 }, [[0, {}], [6, {}], [11, { loin: 9, haut: 7, pli: .25 }], [13, { loin: 6.5, haut: 5 }], [15, { loin: 7.5, haut: 5.4 }], [18, { loin: 0, haut: 0, pli: 0 }, 'in'], [19, { loin: -1 }, 'lin'], [21, { loin: 4.6, haut: 2, pli: .1 }, 'out'], [33, { loin: 4, haut: 2.4 }], [38, { loin: 17, haut: 13, pli: .8 }], [45, { loin: 26, haut: 16, pli: 1 }]]);
 const bout = (i: number): V => { const d = doigt(i); return [FLANC[0] + d.loin * .18, FLANC[1] - d.loin * .84, FLANC[2] + d.haut]; };
 /** la main se tient derrière son doigt, un peu au-dessus. C'est celle du fond : le linceul retombe sur l'autre, qui s'appuie sur sa cuisse */
-const POIGNET: V = [-1.2, -13.4, 8.2];
+export const POIGNET: V = [-1.2, -13.4, 8.2];
 const soupcon = seq(EFFLEURE.n, P({}), [
   [6, { hz: 30, hy: -1, hpitch: 7, lean: 38, bp: 24, rx: -13, ry: 13, rz: 27, rc: .5, elb: .3 }], [10, { bp: 17, by: 9, br: 5, lean: 39, elb: .12 }], [18, { hz: 29, lean: 44, bp: 13, by: 12, br: 8, twist: -7 }, 'io'],
   // la note : il se fige, puis sa cloche descend dessus comme une oreille
@@ -36,8 +36,8 @@ const effleure = (t: number, cap: number): VPose => {
   const i = t * (EFFLEURE.n - 1), p = soupcon(t), k = smooth(3, 9, i) * (1 - smooth(37, 44, i)), b = bout(i), q = add(b, POIGNET), m = (a: number, c: number) => lerp(a, c, k), r: VPose = { ...p, lx: m(p.lx, q[0]), ly: m(p.ly, q[1]), lz: m(p.lz, q[2]), lc: m(p.lc, .95), lb: m(p.lb, -30) }; return ouest(cap) ? envers(r) : r;
 };
 /** L'index seul, tendu : trois phalanges, une articulation au milieu. La main peinte garde les autres repliés. */
-function index(m: Mesh, r: VRig, i: number, cap: number) {
-  const k = smooth(5, 10, i) * (1 - smooth(36, 41, i)); if (k <= .02) return; const o = ouest(cap), s = o ? 0 : 1, b = bout(i), T = at(r.root, [o ? -b[0] : b[0], b[1], b[2]]), H = r.ha[s], v = sub(T, H), f = dir(r.root, [0, 1, 0]), K = add(add(H, mul(norm(v), 5.2)), mul(f, .8)), up: V = [0, 0, 1], pli = doigt(i).pli;
+export function index(m: Mesh, r: VRig, i: number, cap: number, ou = bout, plie: (i: number) => number = i => doigt(i).pli, fin = 36) {
+  const k = smooth(5, 10, i) * (1 - smooth(fin, fin + 5, i)); if (k <= .02) return; const o = ouest(cap), s = o ? 0 : 1, b = ou(i), T = at(r.root, [o ? -b[0] : b[0], b[1], b[2]]), H = r.ha[s], v = sub(T, H), f = dir(r.root, [0, 1, 0]), K = add(add(H, mul(norm(v), 5.2)), mul(f, .8)), up: V = [0, 0, 1], pli = plie(i);
   const J = add(mix(K, T, .46), add(mul(up, 1.5 + 2.4 * pli), mul(f, .6))), Q = add(mix(K, T, .78), mul(up, .8 + 1.2 * pli)), E = mix(K, T, k); m.limb(K, mix(K, J, k), 1.35, 1.15, M.doigt, { seg: 8 }); m.limb(mix(K, J, k), mix(K, Q, k), 1.15, .95, M.doigt, { seg: 8 }); m.limb(mix(K, Q, k), E, .95, .62, M.doigt, { seg: 8 });
 }
 

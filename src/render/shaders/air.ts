@@ -8,7 +8,7 @@ uniform vec3 u_fog, u_amb; uniform float u_fogAmt; uniform int u_ease; // palier
 uniform int u_nS; uniform vec4 u_s0[8]; uniform vec4 u_s1[8]; uniform vec3 u_sunCol;
 out vec4 o;
 /** elle éclaire, et rien n'en brille : voir Light.lointaine */
-bool lointaine(int i) { return u_lc[i].a > .1 && u_lc[i].a < .5; }
+bool lointaine(int i) { return u_lc[i].a > .1 && u_lc[i].a < .9; }
 
 /** Rayon réfléchi par une flaque : il monte de t et recule de t, donc remonte de 2t à l'écran. */
 vec3 mirror(ivec2 v, vec3 P, float wet, out float hit) {

@@ -20,7 +20,7 @@ import { borne, bruit, Inertie, lisse, mel, temps, type Anim } from './pose';
 import type { Instant, Personnage, Volte } from './personnage';
 import { couler, Encre, type Noeud } from './encre';
 import { Plume } from './plume';
-import { Calque, hacher, poser, type Decoupe } from './raster';
+import { Calque, hacher, perle, poser, type Decoupe } from './raster';
 import { Chaine, type P } from './squelette';
 import { DUOS, DUOS_ACTEUR, type Accord, type Duo, type Lien2, type Points } from './duo';
 import { acteur } from './acteur';
@@ -100,8 +100,10 @@ const etats = new WeakMap<Puppet, Etat>();
 /** le côté vers lequel il est découpé */
 const cote = (p: Puppet) => TROUPE[p.kind].envers ? -p.facing : p.facing;
 const geste = (p: Puppet, avant: number) => TROUPE[p.kind].variante?.(p.anim, p.forme ?? 0, avant, p.facing) ?? p.anim;
+/** Qui joue avec une balle garde son trait : son bras ne laisse pas de plumes derrière lui, et il ne fond pas d'un geste à l'autre avec elle dans la main. */
+const net = (p: Puppet) => (p.charge ? 0.45 : 1);
 /** Combien il coule. */
-const fluide = (p: Puppet) => { const d = TROUPE[p.kind]; return d.objet?.(p.forme ?? 0) ? 0 : d.encre ?? 0; };
+const fluide = (p: Puppet) => { const d = TROUPE[p.kind]; return d.objet?.(p.forme ?? 0) ? 0 : (d.encre ?? 0) * net(p); };
 let naissances = 0;
 /** De combien deux poses diffèrent, 0..1 : une main qui bouge ne fait pas fondre tout le corps. */
 const ecart = (a: PuppetPose, b: PuppetPose) => { let s = 0; for (const k in b) if (k in a) s += Math.min(12, Math.abs(a[k]! - b[k]!) * (/^(m\d|f\d|t\d|b)[xy]$/.test(k) ? 1 : /^(bust|dos|cou|tete|a\d)$/.test(k) ? 0.16 : 0)); return lisse(8, 52, s); };
@@ -209,6 +211,7 @@ function pieter(p: Puppet, e: Etat, q: PuppetPose, dt: number, plus: Volte['plus
 }
 
 export function updatePuppet(p: Puppet, dt: number): string[] {
+  if (p.dans) { const a = attache(p.dans.qui, p.dans.point); if (a) { p.x = a.x + p.dans.dx; p.z = Math.max(0, a.z + p.dans.dz); } }
   let e = etats.get(p); if (!e || e.kind !== p.kind) e = naitre(p);
   const def = TROUPE[p.kind], evts: string[] = [], l = liens.get(p); if (l) { l.t += dt; if (!l.mene) suivre(p, l, dt); }
   vivre(p, e.vie, dt, fluide(p) > 0); e.depuis += dt; if ((p.forme ?? 0) !== e.forme) { e.avant = e.forme; e.forme = p.forme ?? 0; e.depuis = 0; }
@@ -221,7 +224,7 @@ export function updatePuppet(p: Puppet, dt: number): string[] {
     if (def.volte && e.cap * cote(p) < 0 && (anim?.volte || autre() > 90)) { debord(e, def.volte); e.tour = null; }
     const dos = anim?.volte ? 0 : autre(); // interrompu alors qu'il nous montrait l'autre profil : il en revient sans hâte
     const n = cru(def, anim, p.animTime), n2 = cru(def, anim, p.animTime + 1 / 120), nv: PuppetPose = {}; for (const k in n) nv[k] = (n2[k]! - n[k]!) * 120;
-    e.inertie.lancer(e.q, e.vit, n, nv, Math.max(e.fondu ?? anim?.fondu ?? 0.4, e.tour ? e.tour.T - e.tour.t : 0, dos > 90 ? (def.volte!.duree ?? VITE) * dos / 180 : 0)); const T = e.fondu ?? anim?.fondu ?? 0.4; if (def.encre && !l) { const k = ecart(e.q, n); e.encre.fondre(def.encre * (anim?.vitesse || def.anims[e.anim]?.vitesse ? lisse(0.85, 1, k) : k), borne(T * 1.25, 0.3, 0.8)); } e.fondu = undefined; e.anim = nom;
+    e.inertie.lancer(e.q, e.vit, n, nv, Math.max(e.fondu ?? anim?.fondu ?? 0.4, e.tour ? e.tour.T - e.tour.t : 0, dos > 90 ? (def.volte!.duree ?? VITE) * dos / 180 : 0)); const T = e.fondu ?? anim?.fondu ?? 0.4; if (def.encre && !l) { const k = ecart(e.q, n); e.encre.fondre(def.encre * net(p) * (anim?.vitesse || def.anims[e.anim]?.vitesse ? lisse(0.85, 1, k) : k), borne(T * 1.25, 0.3, 0.8)); } e.fondu = undefined; e.anim = nom;
   }
   const av = p.animTime; p.animTime += dt * (p.allure ?? 1); e.t = p.animTime;
   if (anim && (anim.avance || anim.hausse)) {
@@ -260,7 +263,7 @@ export function updatePuppet(p: Puppet, dt: number): string[] {
   const L = p.lookAt, kk = 1 - Math.exp(-dt * 7);
   if (L) { const c = { u: (L.x - p.x) / ec * sens, v: (L.z - p.z) / ec }; e.vise = e.vise && e.regard > 0.02 ? { u: mel(e.vise.u, c.u, kk), v: mel(e.vise.v, c.v, kk) } : c; }
   e.regard += ((L ? 1 : 0) - e.regard) * kk;
-  if (p.tour !== undefined) q.tour = p.tour;
+  if (p.tour !== undefined) q.tour = p.tour; if (p.ecrase !== undefined) q.ecrase = p.ecrase; if (p.etire) { q.etire = p.etire; q.vers = p.vers ?? 0; } if (p.charge) { q.charge = 1; q.balle = 0; }
   const inst: Instant = { q, air, t: h, dt, du, dv, cible: e.regard > 0.02 ? e.vise : null, c: e.c, chapeau: p.chapeau, forme: p.forme, avant: e.avant, depuis: e.depuis, echelle: p.scale, bas: Math.max(0, -p.z / ec), mueVoulue: p.mue, patron: p.patron, tenu: p.tenu, laisse: e.i.laisse, autre: l && points(l.autre, p), bord: Math.sign(e.cap) * cote(p) };
   if (inst.cible) {
     const tete = def.tete(e.s ?? def.poser({ ...inst, dt: 0 }));
@@ -314,7 +317,9 @@ export function peindre(scene: Pick<Scene, 'cam' | 'puppets' | 'screens' | 'time
     const O = colonne(p) - cx; // la découpe est relative à ce point entier : elle suit la caméra sans être refaite
     const ou = O * 1000 + Y, bord = X < 50 || X > VIEW_W - 50 || Y < 70 || Y > VIEW_H; // coupée par le bord de l'image, elle doit suivre la caméra pour de vrai
     const nait = e.vie.k;
-    if (!e.d || !e.cadence || nait < 1 || e.horloge >= e.quand || (bord && ou !== e.ou)) {
+    const rond = def.perle?.(e.s, e.i);
+    if (rond) { const R = (k: number) => k * ec, x = X + fx - O + R(rond.o.u), y = fy - R(rond.o.v); e.d = perle(x, y, R(rond.rx), R(rond.ry), { x: x + R(rond.couture.u), y: y - R(rond.couture.v), v: rond.jour }, p.echo ? def.contour ?? 1 : p.lisere ?? 0, p.fil ?? 0, rond.vers); e.pied = Y + cy; }
+    else if (!e.d || !e.cadence || nait < 1 || e.horloge >= e.quand || (bord && ou !== e.ou)) {
       plume.viser({ x: X + fx + monte.x * dz, y: Y + fy + monte.y * dz, ux: cap, uy: 0, vx: monte.x * ec, vy: monte.y * ec, peur: p.dread, t: e.horloge, h: def.hauteur });
       const vif = e.cadence || p.alpha < 0.12 ? 0 : fluide(p); plume.durs = vif && !e.encre.versee ? [] : null; if (vif) plier(e, def, vif, ec, O + cx, O, Y); else e.encre.oublier();
       def.dessiner(plume, e.s, e.i);

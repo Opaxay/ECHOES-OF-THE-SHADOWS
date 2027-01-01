@@ -195,14 +195,27 @@ export class Calque {
   }
 }
 
-/** Marionnette découpée, prête à poser : x, y, noirceur (-1 : hors du corps, contour ou halo), yeux (hors du corps : le fil de jour), or. */
+/** Marionnette découpée, prête à poser : x, y, noirceur (-1 : hors du corps, contour ou halo ; -1 - n : au bord d'un corps doux, noir de n seulement), yeux (hors du corps : le fil de jour), or. */
 export type Decoupe = Int16Array;
+/**
+ * Une petite chose ronde qui file ou roule (une balle), au bord doux. Découpée au cutter, six pixels de large n'ont jamais deux fois la même forme : une bosse lui poussait d'un côté, puis de l'autre, à chaque demi-pixel.
+ * Ici chaque case est noire de la part que la balle en couvre : elle avance du même pas quelle que soit la grille. (cx, cy) : son milieu ; `vers` : où pointe `ry`, rad, 0 = vers le haut ; `point` : la couture ; `echo`, `fil` : comme dans `detacher`.
+ */
+export function perle(cx: number, cy: number, rx: number, ry: number, point: { x: number; y: number; v: number }, echo: number, fil: number, vers = 0): Decoupe {
+  const d: number[] = [], part = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v), c = Math.cos(vers), s = Math.sin(vers), mx = vers ? Math.max(rx, ry) : rx, my = vers ? mx : ry;
+  for (let y = Math.floor(cy - my) - 2; y <= cy + my + 1; y++) for (let x = Math.floor(cx - mx) - 2; x <= cx + mx + 1; x++) {
+    const u = x + 0.5 - cx, v = y + 0.5 - cy, r = Math.hypot((u * c + v * s) / rx, (v * c - u * s) / ry) || 1e-6, a = (r - 1) * Math.hypot(u, v) / r, noir = part(0.5 - a), bord = part(1 - Math.abs(a - 0.5)); // `a` : px jusqu'au bord, négatif dedans
+    if (noir >= 0.98) { d.push(x, y, 255 - 255 * point.v * part(1.2 - Math.abs(x + 0.5 - point.x)) * part(1.2 - Math.abs(y + 0.5 - point.y)), 0, 0); continue; }
+    if (noir > 0.02 || bord * (echo + fil) > 0.02) d.push(x, y, -1 - Math.round(254 * noir), fil * bord, 255 * echo * bord);
+  }
+  return Int16Array.from(d);
+}
 /** Pose une découpe dans l'image. `cache` dit si un pixel est hors de l'écran ou derrière un autre. */
 export function poser(out: Uint8ClampedArray, d: Decoupe, ox: number, oy: number, alpha: number, cache: (x: number, y: number) => boolean) {
   for (let k = 0; k < d.length; k += 5) {
     const x = d[k]! + ox, y = d[k + 1]! + oy; if (x < 0 || y < 0 || x >= W || y >= H || cache(x, y)) continue;
     const o = (y * W + x) * 4, n = d[k + 2]!, b = d[k + 4]! * alpha;
-    if (n < 0) { if (out[o]! >= 128) out[o] = Math.min(out[o]!, 255 - d[k + 3]! * alpha); else if (b > out[o + 2]!) out[o + 2] = b; continue; } // les corps restent noirs devant la lumière
+    if (n < 0) { if (out[o]! >= 128) out[o] = Math.min(out[o]!, 255 - d[k + 3]! * alpha); else { const s = (-1 - n) * alpha; if (s > out[o]!) out[o] = s; if (b > out[o + 2]!) out[o + 2] = b; } continue; } // les corps restent noirs devant la lumière
     const v = n * alpha, l = d[k + 3]! * alpha; if (v > out[o]!) out[o] = v; if (l > out[o + 1]!) out[o + 1] = l;
     if (n === 255) out[o + 2] = 0; else if (b > out[o + 2]!) out[o + 2] = b;
   }

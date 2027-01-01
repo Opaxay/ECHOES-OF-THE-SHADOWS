@@ -225,7 +225,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
     get screen() { return screen; }, get blocking() { return screen !== null; }, get couvre() { return screen === 'credits' || !!registre?.plein || !!entracte?.plein; }, get entracte() { return entracte; },
 
     openTitle({ canContinue, chapters: list = [], enRoute: laisses = [] }) {
-      registre = null; chapters = list; enRoute = laisses; Object.assign(liste, { on: false, k: 0, n: Math.max(0, list.lastIndexOf(true)), back: false }); accueil.chapitres = list.length;
+      registre = null; chapters = list; enRoute = laisses; Object.assign(liste, { on: false, k: 0, n: Math.max(0, list.lastIndexOf(true)), back: false }); accueil.chapitres = list.length; accueil.ouverts = list.filter(Boolean).length;
       accueil.dos = fini === '2'; coups.rendre(); coups.reset(); cache(false); scene = accueil; scene.reset(!premiere); items = [...(canContinue ? ['continue' as const] : []), 'new', ...(list.length > 1 ? ['chapters' as const] : []), 'options', 'credits', 'quit']; sel = fini === '1' ? items.length - 1 : 0; leaving = null; dark = 0; struck = false; waiting = premiere && !begun; attente = 0; premiere = false; neuf = true; end = null; screen = 'title';
       menus.close(); menus.warm(); hud.forget(); stale = true; braise.x = MENU.x; braise.y = rowY(sel); braise.k = 0; audio.music('menu', 1.5); audio.tension(0); audio.echo(0);
     },

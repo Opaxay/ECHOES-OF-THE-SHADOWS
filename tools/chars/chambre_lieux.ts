@@ -79,9 +79,12 @@ export interface Partition {
   /** le lit vide */ cherche: Corps; mCherche: Doigts;
   /** il se relève et s'en va ; `reprend` : quand la marche le reprend */ part: Omit<Part, 'fin' | 'sortie'>; leve: Corps; mLeve: Doigts; reprend: [number, number]; /** après avoir bordé, les mains partent d'ailleurs */ mQuitte: Doigts;
   /** quelqu'un dort là */ borde: Corps; mBorde: Doigts; endort: Corps; mEndort?: Doigts; dort: Partial<VPose>; souffle: { s: number; lean: number; hz: number; bp: number };
-  /** l'heure sonne ; on touche à ce qu'il tient */ heure: Corps; mHeure: Doigts; serre: Corps; mSerre: Doigts;
+  /** on touche à ce qu'il tient */ serre: Corps; mSerre: Doigts;
   /** chez le voisin : il se relève et se retourne ; quand son pied part */ tourne: Corps; part_v: number;
+  /** d'autres gestes qui partent de son sommeil et y reviennent, chacun sous son nom */ suites?: Record<string, Suite>;
 }
+/** Un geste à genoux, compté depuis l'instant où il dort : `s` sa durée. */
+export interface Suite { corps: Corps; mains: Doigts; s: number }
 const DEBUT = 3.1; // l'instant de la scène où il se relève du salut
 const plus = <X extends object>(l: Fil<X>, d: number): Fil<X> => l.map(([t, p, e]) => [t + d, p, e] as const);
 /** Les pieds d'une scène à la suite de l'autre : chacune commence là où l'autre les a laissés. */
@@ -101,7 +104,7 @@ export function jouer(q: Partition): Jobs {
     return { ...base, racine, pieds: joindre(lit, v, s), corps: t => (t < T0 ? enBas(t > T0 - .1 ? A.salut.bas : t) : poser(melange(corps(t), va(phase(s.marche, t), 0), smooth(KC + q.reprend[0], KC + q.reprend[1], t)), m(t), racine(t))) };
   };
   /** Lit plein : il borde, et `suite` : il s'endort, et ce qui vient après ; ou il se relève. */
-  const plein = (suite: 'dort' | 'leve' | { corps: Corps; mains: Doigts }): Scene => {
+  const plein = (suite: 'dort' | 'leve' | Omit<Suite, 's'>): Scene => {
     const leve = suite === 'leve', s = leve ? part({ ...q.part, fin: A.quitte, sortie: A.sortie }, KB, G, V) : null, apres = typeof suite === 'object' ? suite : null, corps = fil<VPose>(bas, [[T0, {}], ...plus(q.agenouille, T0), ...plus(q.borde, K0), ...(leve ? plus(q.leve, KB) : plus(q.endort, KB)), ...(apres ? plus(apres.corps, KD) : [])]);
     const m = fil<Mains>(REPOS, [...plus(q.mAgenouille ?? [], T0), ...plus(q.mBorde, K0), ...(leve ? plus(q.mQuitte, KB) : plus(q.mEndort ?? [], KB)), ...(apres ? plus(apres.mains, KD) : [])]), racine = (t: number) => (t < T0 ? lit.racine(t) : s && t > KB ? s.racine(t) : v.racine(t));
     return { ...base, racine, pieds: s ? joindre(lit, v, s) : joindre(lit, v), corps: t => { if (t < T0) return enBas(t > T0 - .1 ? A.salut.bas : t); let p = corps(t); if (s) p = melange(p, va(phase(s.marche, t), 0), smooth(KB + q.reprend[0], KB + q.reprend[1], t)); if (suite === 'dort' && t > KD) p = dors(p, t - KD); return poser(p, auDrap(m(t), t - K0), racine(t)); } };
@@ -111,7 +114,8 @@ export function jouer(q: Partition): Jobs {
   const PAS: Act = { n: 16, fps: 16, loop: true, gait: G, speed: V * .8, tete: belleOiseau, pose: va }, B = A.salut.bas, out: Jobs = {
     chevet_salut: () => cuire(vide(), 0, B), chevet_salut_v: () => cuire(voisin(false), 0, B), chevet_tient: () => cuire({ ...base, racine: lit.racine, pieds: lit.pieds, corps: enBas }, B + 2.4, B + 4.8, 15, { boucle: true }), chevet_tourne: () => cuire(voisin(true), T0, T0 + A.tourne),
     chevet_vient: () => cuire(vide(), T0, K0), chevet_tate: () => cuire(vide(), K0, KC), chevet_part: () => cuire(vide(), KC, KC + A.part), chevet_borde: () => cuire(plein('dort'), K0, KB), chevet_quitte: () => cuire(plein('leve'), KB, KB + A.quitte), chevet_endort: () => cuire(plein('dort'), KB, KD),
-    chevet_veille: () => cuire(plein('dort'), KD, KD + q.souffle.s, 15, { boucle: true }), chevet_salue: () => cuire(plein({ corps: q.heure, mains: q.mHeure }), KD, KD + (C.n.salue - 1) / C.fps), chevet_serre: () => cuire(plein({ corps: q.serre, mains: q.mSerre }), KD, KD + (C.n.serre - 1) / C.fps),
+    chevet_veille: () => cuire(plein('dort'), KD, KD + q.souffle.s, 15, { boucle: true }), chevet_serre: () => cuire(plein({ corps: q.serre, mains: q.mSerre }), KD, KD + (C.n.serre - 1) / C.fps),
   };
+  for (const [n, u] of Object.entries(q.suites ?? {})) out[n] = () => cuire(plein(u), KD, KD + u.s);
   for (let h = 0; h < LEG_DIRS; h++) { out[`pas_${h}`] = () => bake(PAS, h / LEG_DIRS * TAU); out[`leg_pas_${h}`] = () => leg(PAS, h / LEG_DIRS * TAU); } return out;
 }

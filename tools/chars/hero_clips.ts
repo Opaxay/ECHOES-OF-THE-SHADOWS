@@ -39,7 +39,7 @@ export interface Act {
   /** air qui le pousse, px/s vers l'avant et vers le haut : l'élan qui reste à l'étoffe quand il s'arrête, ou sa chute */
   air?: (t: number) => readonly [number, number];
   /** geste ou boucle qui précède : l'étoffe en garde le mouvement ; `suite`, boucle qui suit : l'étoffe finit là où elle la reprend, à la phase `entre` (ou seulement sa durée : l'air y retombe en mesure) */
-  apres?: (d: Dir) => Act; suite?: number | ((d: Dir) => Act); entre?: number; /** s : la cape, rouverte, retombe par-dessus ses bras d'ici la fin */ recouvre?: number;
+  apres?: (d: Dir) => Act; /** la pose où la cape est drapée avant tout, si ce n'est pas la première image : ses bras dessous */ drape?: HeroPose; suite?: number | ((d: Dir) => Act); entre?: number; /** s : la cape, rouverte, retombe par-dessus ses bras d'ici la fin */ recouvre?: number;
   /** images livrées, quand le geste commence ou finit dans une autre pose */
   de?: number; a?: number;
   /** rien ne se peint sous le niveau du sol : l'eau noire l'avale */
@@ -68,7 +68,7 @@ function appuie(sim: HeroSim, m: Mur) {
 function joue(a: Act, d: Dir, extra: Extra | undefined = a.avec?.(), phase?: number): { sim: HeroSim; shots: Shot[]; extra?: Extra } {
   const yaw = YAW[d], T = a.n / a.fps, HZ = 260, f = FWD[d], mv = a.move ?? 0, p0 = a.pose(0, d);
   const still = { gust: a.gust ?? 9, period: a.loop ? T : 3, wind: [0, 0, 0] as V, ground: [0, 0, 0] as V, tail: mul(SIDE[d], 26), tailGust: 11 };
-  const way = a.afoot || a.bottes ? yawOf(CAP[d]) / deg : undefined, sim = new HeroSim(p0, yaw, { ...still }, way); const run = (s: number, pose: (k: number) => HeroPose, time: (k: number) => number = () => 0) => { const k = Math.round(s * HZ); for (let i = 0; i < k; i++) { const p = pose(i / k), r = sim.step(p, yaw, 1 / HZ, p.grab > .5 ? [{ a: add(sim.bob, [0, 0, 3]), b: add(sim.bob, [0, 0, -4]), ra: 3.4, rb: 3.6 }] : extra?.caps?.() ?? []); extra?.step(r, 1 / HZ, time(i / k)); extra?.contre?.(sim); if (a.mur) appuie(sim, a.mur); } };
+  const way = a.afoot || a.bottes ? yawOf(CAP[d]) / deg : undefined, sim = new HeroSim(a.drape ?? p0, yaw, { ...still }, way); const run = (s: number, pose: (k: number) => HeroPose, time: (k: number) => number = () => 0) => { const k = Math.round(s * HZ); for (let i = 0; i < k; i++) { const p = pose(i / k), r = sim.step(p, yaw, 1 / HZ, p.grab > .5 ? [{ a: add(sim.bob, [0, 0, 3]), b: add(sim.bob, [0, 0, -4]), ra: 3.4, rb: 3.6 }] : extra?.caps?.() ?? []); extra?.step(r, 1 / HZ, time(i / k)); extra?.contre?.(sim); if (a.mur) appuie(sim, a.mur); } };
   // on arrive toujours en marchant : la traîne se couche derrière
   const marche = (v: number) => Object.assign(sim.env, { wind: mul(f, -v * .5), ground: mul(f, -v), tail: add(mul(SIDE[d], 34), mul(f, -v * .6)) }); marche(mv || 40);
   if (a.apres) { const b = a.apres(d); if (b.move) marche(b.move); else { run(.7, () => b.pose(0, d)); Object.assign(sim.env, still); } for (let c = 0; c < (b.loop ? 3 : 1); c++) run(b.n / b.fps, k => b.pose(k, d)); Object.assign(sim.env, still); }
@@ -303,7 +303,7 @@ const hesite = (): Act => ({ n: 80, fps: 12, events: { 66: 'main' }, pose: seq(8
   [51, { nyaw: 24, npitch: 20, nroll: 5, lean: 3.4, hz: 13.5, rz: 28 }], [54, { npitch: 18 }], [60, { ryaw: 0, nyaw: 0, npitch: -4, nroll: 0, twist: 7, rx: -1.6, ry: 10, rz: 34.6, side: -3.6, frx: -2.1, fry: .4, hz: 14.2 }], [63, { rx: .4, ry: 10.8, rz: 36.4, side: -4.4, twist: 8, npitch: -9, lean: 3, hz: 14.7 }],
   [66, { rx: .6, ry: 11, rz: 34, npitch: -4, lean: 5, side: -3.4 }, 'in'], [69, { hz: 13.9, lean: 6.6, npitch: 6, side: -2.6 }], [74, { hz: 14.3, lean: 5.4, npitch: 9 }], [79, { hz: 14, lean: 6, npitch: 11 }]]) });
 /** Il prend une chose légère debout sur un appui, au nord, des deux mains, par ses bords, et la ramène contre lui ; puis l'inverse. `hand` : entre les deux. */
-const LEGER: Partial<HeroPose> = { rx: -7.2, ry: 10.6, rz: 32, lx: 7.2, ly: 10.6, lz: 32, openR: .9, openL: .9 };
+export const LEGER: Partial<HeroPose> = { rx: -7.2, ry: 10.6, rz: 32, lx: 7.2, ly: 10.6, lz: 32, openR: .9, openL: .9 };
 const prendHaut = (): Act => ({ n: 20, fps: 14, events: { 9: 'prise' }, tient: 'deux', pose: seq(20, REST, [
   [2, { npitch: 6, lean: 4, hz: 13.9 }], [7, { ...LEGER, rx: -8.6, lx: 8.6, npitch: -9, lean: 3, hz: 14.6 }], [9, { ...LEGER, lean: 4.4, npitch: -7 }], [12, { rz: 34.6, lz: 34.6, ry: 9.8, ly: 9.8, lean: 1.4 }], [17, { ...porte('n'), npitch: 9, hz: 13.9 }], [19, breath(0, porte('n'))]]) });
 const poseHaut = (): Act => ({ n: 21, fps: 14, events: { 11: 'pose' }, tient: 'deux', pose: seq(21, breath(0, porte('n')), [

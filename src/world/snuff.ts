@@ -91,14 +91,14 @@ export class Snuff {
     const w = this.w, p = w.player.pos, nu = (q: Vec2) => { const o = pushOut(q, 1, w.room.solids); return Math.hypot(o.x - q.x, o.y - q.y) < .2 && !w.overVoid(q.x, q.y); };
     for (const y of [0, 8, 16]) for (const x of [0, -8, 8, -16, 16, -24, 24]) { const at = { x: p.x + x, y: p.y + y }; if (nu({ x: p.x + x / 2, y: p.y + y / 2 }) && [-16, -8, 0, 8, 15].every(a => [-5, 0, 7].every(b => nu({ x: at.x + a, y: at.y + b }))) && w.objects.every(o => o.visible === false || (o.pos.z ?? 0) > 40 || Math.hypot(o.pos.x - at.x, (o.pos.y - at.y) * 1.6) > 24)) return at; } return null;
   }
-  /** Dans le noir, à l'entrée de la salle refaite : une braise, une cloche au loin, la mèche reprend, il se relève. Toute mort finit ainsi, sauf avis contraire. */
-  *lever(): Script {
+  /** Dans le noir, à l'entrée de la salle refaite : une braise, une cloche au loin, la mèche reprend, il se relève. Toute mort finit ainsi, sauf avis contraire. `vite` : on l'a déjà vu, la mèche reprend tout de suite. */
+  *lever(vite = false): Script {
     const w = this.w, p = w.player, lamp = w.inHand ?? w.lamp, had = w.inHand !== null && lamp.state.lit, far = w.haltLoops(); this.active = true; this.dark = 1; w.hushMusic(.05); p.frozen = true;
     if (had) { lamp.state.lit = false; lamp.power = 0; }
     p.anim = 'kneel'; w.hero.animate(0); w.hero.phase = .99; w.hero.frame = -1;
-    yield .25;
-    if (had) for (let t = 0; t < 1; t += 1 / 34) { this.ember = Math.sin(t * Math.PI * .5) * (.72 + .28 * Math.sin(t * 38)); yield 0; } else yield .55;
-    w.sfx('watcher_toll', p.pos, { gain: .16, rate: .82 }); yield .35; far();
+    yield vite ? .1 : .25;
+    if (vite) { if (had) this.ember = .8; } else if (had) for (let t = 0; t < 1; t += 1 / 34) { this.ember = Math.sin(t * Math.PI * .5) * (.72 + .28 * Math.sin(t * 38)); yield 0; } else yield .55;
+    w.sfx('watcher_toll', p.pos, { gain: .16, rate: .82 }); yield vite ? .12 : .35; far();
     if (had) { lamp.state.lit = true; lamp.power = 0; w.sfx('lantern_light', p.pos, { gain: .5 }); }
     p.anim = 'rise';
     for (let t = 0; t < 1; t += 1 / 54) { this.dark = 1 - t * t * (3 - 2 * t); this.ember = had ? Math.max(0, 1 - t * 3) : 0; yield 0; }

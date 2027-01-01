@@ -4,7 +4,6 @@ import type { Puppet, PuppetKind } from '../src/core/types';
 import { createInput } from '../src/input/input';
 import puits from '../src/levels/puits';
 import { articulations, PUPPET_ANIMS, peindre, setAnim, updatePuppet, verser } from '../src/puppets';
-import { Accueil } from '../src/ui/accueil';
 import { createWorld } from '../src/world/index';
 import { quietAudio } from '../src/world/quiet';
 
@@ -108,13 +107,6 @@ describe('les ombres coulent comme une encre', () => {
     for (let i = 0; i < 40; i++) { for (const p of [lui, temoin]) updatePuppet(p, DT); m = vue(lui); if (!i) expect(pareil(m, depart), 'sans saut').toBeLessThan(0.12); tient = Math.min(tient, aire(m)); expect(seuls(m), `image ${i}`).toBeLessThan(3); }
     expect(tient / Math.min(aire(depart), aire(m)), 'il y a toujours quelqu\'un').toBeGreaterThan(0.6); expect(pareil(m, vue(temoin)), 'elle arrive').toBeLessThan(0.08); expect(verser(naitre('mere', 'debout'), lui), 'personne à verser').toBe(false);
   });
-
-  it('à l\'accueil, aussi vite qu\'on parcoure le menu, le mur n\'est jamais vide ni encombré', () => {
-    for (const pas of [2, 7, 20, 50]) {
-      const a = new Accueil(null); Object.assign(a, { intro: 1, retour: true, time: 2, power: 1, allumee: true, chapitres: 4 }); let plein = 0;
-      for (const q of ['new', 'continue', 'chapters', 'options', 'credits', 'quit', 'new'] as const) { a.montrer(q); for (let i = 0; i < (q === 'new' && !plein ? 60 : pas); i++) { a.update(DT, null, false); const s = a.scene(); peindre(s, out); let n = 0; for (let k = 0; k < out.length; k += 4) if (out[k]! > 100) n++; if (plein) { expect(n, `${q}, ${pas} images par ligne, image ${i}`).toBeGreaterThan(1500); expect(s.puppets.length).toBeLessThan(13); } } plein = 1; }
-    }
-  }, 60000);
 
   it('une ombre qui devient réelle porte tout de suite ; l\'encre met une demi-seconde à la remplir, et le reflet s\'éteint', () => {
     const input = createInput(), w = createWorld({ audio: quietAudio(), input, models: MODELS, onSave: () => {}, onGoto: () => {} }); w.enter(puits(), 'ami'); const pas = () => { input.update(); w.step(); }, R = { x: 300, y: 0, w: 20, h: 60 }, vue = () => w.scene(1).belief.find(b => b.rect === R); for (let i = 0; i < 10; i++) pas();

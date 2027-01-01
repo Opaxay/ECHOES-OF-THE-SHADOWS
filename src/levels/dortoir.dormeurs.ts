@@ -4,6 +4,7 @@
  * Le coeur sait déjà réveiller, chercher, rendormir : ici on décide seulement de ce qu'ils entendent.
  */
 import type { Vec2 } from '../core/types';
+import type { Juge } from './allee.ecoute';
 import type { Watcher, World } from './api';
 import { atteint } from './geants';
 
@@ -39,6 +40,8 @@ export class Dormeurs {
   readonly tous: Watcher[] = []; tapage = 0; /** ce qu'on a à craindre d'eux, 0..1 */ danger = 0; /** l'un d'eux nous a pris : le danger reste entier jusqu'au noir */ tient = false;
   /** Là où l'heure s'est tue, un bruit n'en lance aucun : il en redresse un, sur place, tourné vers nous. Ce qui suit appartient au lieu (dortoir.chevet.ts). */
   guet = false;
+  /** Dans l'allée, il décide à la place de ce qui suit : qui s'éveille, et ce que coûte un bruit (allee.ts). null : les dormeurs d'une chambre. */
+  juge: Juge | null = null;
   /** depuis quand chacun est redressé, s */
   readonly dresses = new Map<Watcher, number>();
   private salut = -9; private duree = 1; private seuil = K.eveil; private averti: Watcher | null = null; private depuis = 9; private appel = 0; private relais = 0; private muet = 9; private glas = 9;
@@ -60,16 +63,17 @@ export class Dormeurs {
   recoucher() { this.calmer(); this.tous.forEach((v, i) => { v.pos = { ...v.path[0]! }; v.state = 'dort'; v.anim = 'dort_debout'; v.animTime = souffle(i); v.hearing = 1; v.cap = this.caps.get(v)!; v.facing = Math.cos(v.cap) < 0 ? -1 : 1; }); }
   /** Il n'a rien trouvé : il retourne dormir, tourné comme avant. */
   rentrer(v: Watcher) { v.cap = this.caps.get(v) ?? v.cap!; v.state = 'retour'; }
-  private calmer() { this.tapage = this.creux = this.danger = 0; this.tient = false; this.seuil = K.eveil; this.averti = null; this.appeles.clear(); this.dresses.clear(); }
+  private calmer() { this.tapage = this.creux = this.danger = 0; this.tient = false; this.seuil = K.eveil; this.averti = null; this.appeles.clear(); this.dresses.clear(); this.juge?.oublier(); }
 
   get debout() { return this.tous.filter(v => this.dresses.has(v) || (v.state !== 'script' && (v.state !== 'dort' || v.anim === 'reveil_debout'))); }
-  get calme() { return this.tapage < K.eveil / 2 && !this.debout.length; }
+  get calme() { if (this.juge) return this.juge.calme; return this.tapage < K.eveil / 2 && !this.debout.length; }
   private endormis(at: Vec2, r: number) { return this.tous.filter(v => v.state === 'dort' && v.anim !== 'reveil_debout' && !this.appeles.has(v) && loin(v.pos, at) < r && this.relie(v.pos, at)).sort((a, b) => loin(a.pos, at) - loin(b.pos, at)); }
 
   private incline(v: Watcher) { if (v.anim === 'salue') return; v.animTime = v.anim === 'dort_debout' ? SALUT.dort : 0; v.anim = 'salue'; }
   /** L'heure sonne : toutes les cloches s'inclinent, et tant qu'elles sont baissées personne n'entend. Ceux qui nous cherchaient se souviennent qu'il faut dormir, si l'on se taisait déjà : qui se fige est pardonné, qui court ne l'est pas. Là où c'est nous qui la donnons, elle les rendort tous, sans condition : une seule réponse par coup. */
   saluer(s: number) {
     if (this.guet) { this.calmer(); this.salut = this.duree = s; for (const v of this.tous) { if (v.anim === 'reveil_debout' || v.anim === 'listen') v.state = 'dort'; this.incline(v); } return; }
+    if (this.juge) { this.salut = this.duree = s; this.creux = 0; for (const v of this.tous) if (v.state === 'dort' && v.anim !== 'reveil_debout') this.incline(v); this.juge.heure(this.muet > .7); return; }
     const tus = this.muet > .7; this.creux = 0; this.salut = this.duree = s; if (tus) { this.tapage = Math.min(this.tapage, K.remue); this.seuil = K.eveil; }
     for (const v of this.tous) if (v.state === 'dort' && v.anim !== 'reveil_debout') this.incline(v); else if (tus && v.state !== 'dort' && v.state !== 'script') v.state = 'retour';
   }
@@ -88,15 +92,17 @@ export class Dormeurs {
       if (u >= LEVE.debout && v.anim === 'reveil_debout') { v.anim = 'listen'; v.animTime = 0; } if (u > LEVE.tourne) this.tourner(v, Math.atan2(p.y - v.pos.y, p.x - v.pos.x), dt * 2.4);
     }
     // rendormi, il reprend peu à peu la place où il regardait
-    if (this.guet) for (const v of this.tous) if (v.state === 'dort' && v.anim === 'dort_debout') this.tourner(v, this.caps.get(v)!, dt * 1.2);
+    if (this.guet || this.juge) for (const v of this.tous) if (v.state === 'dort' && v.anim === 'dort_debout') this.tourner(v, this.caps.get(v)!, dt * 1.2);
   }
   private tourner(v: Watcher, cap: number, pas: number) { const d = Math.atan2(Math.sin(cap - v.cap!), Math.cos(cap - v.cap!)); v.cap = Math.abs(d) <= pas ? cap : v.cap! + Math.sign(d) * pas; v.facing = Math.cos(v.cap) < 0 ? -1 : 1; }
   /** Celui-là, et lui seul, entend ce bruit. */
   eveiller(v: Watcher, bruit: Vec2) { v.hearing = loin(v.pos, bruit) * 2 + 60; this.appeles.set(v, .1); this.w.noise(bruit, 100); }
   /** Un choc : `n` dormeurs au plus s'éveillent pour de bon, deux autres remuent ; sauf si l'alarme court déjà, elle n'a plus besoin d'avertir. */
-  choc(at: Vec2, portee: number, n: number) { const autres = this.debout.length < 2 ? 2 : 0; this.endormis(at, portee).slice(0, n + autres).forEach((v, i) => { if (i < n) this.eveiller(v, at); else this.remuer(v); }); this.tapage = Math.max(this.tapage, K.remue); }
+  choc(at: Vec2, portee: number, n: number) { if (this.juge) { this.juge.choc(at, portee, n); return; } const autres = this.debout.length < 2 ? 2 : 0; this.endormis(at, portee).slice(0, n + autres).forEach((v, i) => { if (i < n) this.eveiller(v, at); else this.remuer(v); }); this.tapage = Math.max(this.tapage, K.remue); }
 
   private craindre(dt: number) {
+    // celui qu'il a levé, c'est lui qui dit ce qu'il vaut ; celui que la cape fait venir compte comme ailleurs
+    const j = this.juge; if (j && !j.calme && !this.tient) { this.danger = Math.max(j.danger, this.danger - dt / PEUR.s); return; }
     const at = this.w.player.pos, d = this.tient ? 1 : Math.min(1, this.tapage * PEUR.tapage + PEUR.debout * this.debout.length), la = this.tous.some(v => (v.state !== 'dort' || v.anim === 'reveil_debout') && loin(v.pos, at) < PEUR.pres);
     this.danger = Math.max(d, la ? this.danger : this.danger - dt / PEUR.s);
   }
@@ -106,6 +112,7 @@ export class Dormeurs {
     for (const [q, t] of this.appeles) if (t <= 0) this.appeles.delete(q); else this.appeles.set(q, t - dt);
     for (const q of this.tous) if (q.state !== 'dort' || q.anim === 'reveil_debout') q.hearing = K.eveille; else if (!this.appeles.has(q)) q.hearing = 1;
     this.incliner(dt); this.attendre(dt); this.respirer(dt); this.taire(dt); this.dresser(dt); this.depuis += dt; if (!couvert) this.muet = force ? 0 : this.muet + dt;
+    if (this.juge) { for (const q of this.tous) q.hearing = 1; return this.tient ? null : this.juge.update(dt, force, couvert); }
     // ceux qu'on a semés renoncent : ils ne comptent plus, et d'autres peuvent s'éveiller devant
     const leves = this.debout; for (const q of leves) if (loin(q.pos, at) > K.loin && (q.state === 'cherche' || q.state === 'ecoute')) q.state = 'retour';
     const devant = (q: Watcher) => (q.pos.y - at.y) * p.vel.y + (q.pos.x - at.x) * p.vel.x > 0, libres = K.debout - leves.filter(q => devant(q) && loin(q.pos, at) < K.loin).length, pres = force ? this.endormis(at, K.portee * (force > 1 ? 1.4 : 1)) : [];
@@ -133,7 +140,7 @@ export class Dormeurs {
   private incliner(dt: number) {
     if (this.creux > 0) return; if (this.salut <= -SALUT.releve) return; this.salut -= dt; const t = this.duree - this.salut, S = SALUT;
     this.tous.forEach((v, i) => {
-      if (v.anim !== 'salue') return; if (this.salut <= -S.releve) { v.anim = 'dort_debout'; v.animTime = souffle(i); return; } const u = Math.max(0, t - (i % 5) * .025);
+      if (v.anim !== 'salue' || v.state === 'script') return; if (this.salut <= -S.releve) { v.anim = 'dort_debout'; v.animTime = souffle(i); return; } const u = Math.max(0, t - (i % 5) * .025);
       const dort = v.animTime >= S.haut;
       v.animTime = u < S.plonge ? (dort ? Math.min(v.animTime, S.dort - (S.dort - S.haut) * u / S.plonge) : Math.max(Math.min(v.animTime, S.bas), S.bas * u / S.plonge)) : this.salut > 0 ? (dort ? S.haut : S.bas + (S.haut - S.bas) * (u - S.plonge) / (this.duree - S.plonge)) : S.haut - (S.fin - S.haut) * this.salut / S.releve;
     });

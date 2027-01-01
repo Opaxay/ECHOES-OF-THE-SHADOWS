@@ -19,7 +19,7 @@ import { DIRS, GAITS, SPIN, torsoYaw, type Dir } from '../../src/art/stride';
 const cote = (cap: number) => (Math.cos(cap) > -.01 ? 1 : -1);
 /** Souffle lent : il monte en un tiers du temps, et redescend pendant les deux autres. */
 const souffle = (t: number) => Math.sin(TAU * t + .55 * Math.sin(TAU * t));
-const dort = (t: number, cap: number): VPose => { const s = cote(cap), b = souffle(t), r = souffle(t - .1); return P({ hz: 31.6 + .8 * b, hpitch: 5, hroll: 2.4 * s, hx: -1.6 * s, lean: 27 - 2 * b, side: 3 * s, bp: 38 - 3.4 * r, br: (Math.sin(cap) < -.9 ? 19 : 10) * s + 1.4 * r * s, by: 7 * s, rx: -14.5, ry: 15, rz: 19.6 + 1.1 * r, lx: 14.5, ly: 14, lz: 18.4 + 1.1 * r, rc: .5, lc: .52, rb: 2, lb: 2, elb: .25 }); };
+export const dort = (t: number, cap: number): VPose => { const s = cote(cap), b = souffle(t), r = souffle(t - .1); return P({ hz: 31.6 + .8 * b, hpitch: 5, hroll: 2.4 * s, hx: -1.6 * s, lean: 27 - 2 * b, side: 3 * s, bp: 38 - 3.4 * r, br: (Math.sin(cap) < -.9 ? 19 : 10) * s + 1.4 * r * s, by: 7 * s, rx: -14.5, ry: 15, rz: 19.6 + 1.1 * r, lx: 14.5, ly: 14, lz: 18.4 + 1.1 * r, rc: .5, lc: .52, rb: 2, lb: 2, elb: .25 }); };
 /** Le même sommeil, dans n'importe quel cap : le côté où penche sa cloche change en chemin, sans à-coup. */
 const somme = (cap: number): VPose => { const a = ((cap / TAU * 360) % 360 + 360) % 360, s = 1 - 2 * smooth(95, 130, a) * (1 - smooth(190, 262, a)), n = smooth(235, 268, a) * (1 - smooth(272, 306, a)); return { ...dort(0, 0), hroll: 2.4 * s, hx: -1.6 * s, side: 3 * s, br: 10 * s + 9 * n, by: 7 * s }; };
 const depuis = (n: number, list: (s: number, d: VPose) => Parameters<typeof seq>[2]) => (t: number, cap: number) => { const d = dort(0, cap); return seq(n, d, list(cote(cap), d))(t); };

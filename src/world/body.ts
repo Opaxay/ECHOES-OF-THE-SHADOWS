@@ -22,7 +22,7 @@ const VEILLE = new Set(['chevet', 'quitte', 'apres', 'court']);
  */
 const LANCE = .4, CHUTE = 28 / 60, CHOC = 10 / 20, ARME = .4, ELAN = 7 / 20;
 /** Poses sur place, sans les jambes, et les caps où elles sont peintes ; leur instant est celui du veilleur (`animTime`), pour que chacun ait sa phase. */
-const RANG = [0, 1, 2, 3, 4, 6], POSES: Record<string, readonly number[]> = { dort_debout: RANG, remue: RANG, reveil_debout: RANG, salue: [0, 2, 4, 6], penche_ecoute: [0, 4, 6], effleure: [0, 4], tend: [6], tord: [6], empoigne: [0, 4],
+const RANG = [0, 1, 2, 3, 4, 6], POSES: Record<string, readonly number[]> = { dort_debout: RANG, remue: RANG, reveil_debout: RANG, salue: [0, 2, 4, 6], penche_ecoute: [0, 4, 6], effleure: [0, 4], effleure_tete: [0, 4], tend: [6], tord: [6], empoigne: [0, 4],
   // la forge et la main (tools/chars/gardiens_forge.ts)
   forge: [0], forge_guette: [0], forge_guette_s: [0], forge_laisse: [0], forge_laisse_s: [0], main_va: [0], main_cherche: [0], main_bas: [0], main_trop: [0], main_tete: [0], main_tete_c: [0], main_leurre: [0], main_juste: [0], main_tient: [0], main_quitte: [0] };
 const ASLEEP = new Set(['dort_debout', 'remue', 'reveil_debout']);

@@ -5,11 +5,12 @@
 import type { DrawSprite, Frame, Light, MusicId, Puppet, RGB, SfxId, Silence } from '../core/types';
 import { attache, CONTACT, flamme, PUPPET_ANIMS } from '../puppets/index';
 import type { EchoScene, GravureAt, Script, World } from './api';
-import { Balle, LACHER, SUR_BOIS } from './balle';
+import { Balle, BOIS_BONDIT } from './balle';
 import { jusqua } from './puits.echos';
 import { image, LAMPE_OMBRE, PORTE_X, souvenir, TABLE_OMBRE } from './seuil.dessins';
 import { PLAN, SEUIL } from './seuil.room';
 import { tendVersLeLit } from './seuil.sonneur';
+import { partie } from './seuil.balle';
 
 const S = SEUIL.spawn, MUR = PLAN.mur, PAS = 1 / 60;
 /** Place de la mère qui tient la porte, aujourd'hui comme ce soir-là. */
@@ -136,32 +137,31 @@ export function echos(r: Regie): EchoScene[] {
   // ───── l'âtre : ce qu'elle brûle, ce qu'elle jette ─────
   const atre = scene('E3', 84, ['jouets_jetes'], 430, function* ({ w, son, paraitre, partir }) {
     const m = w.puppet('echo_mere', { kind: 'mere', x: 445, screenId: 'mur', anim: 'jette_drap', facing: 1, alpha: 0, fin: true }), e = w.puppet('echo_enfant', { kind: 'enfant', x: 326, screenId: 'mur', anim: 'debout', facing: 1, alpha: 0, fin: true });
-    const b = new Balle(w, MUR, 'wood', SUR_BOIS), feu = (n: number) => { son('brazier_light', 516, .6); w.burst('ember', { x: 514, y: PLAN.atre.avant, z: 14 }, n); };
+    const b = new Balle(w, MUR, 'wood', BOIS_BONDIT), feu = (n: number) => { son('brazier_light', 516, .6); w.burst('ember', { x: 514, y: PLAN.atre.avant, z: 14 }, n); };
     // (elle se tient à droite de la niche : penchée sur son geste, son visage y passait derrière)
-    /** La main s'ouvre : à partir de là elle ne suit plus que son élan, jusqu'à l'arrêt. */
-    const lance = function* (p: Puppet, geste: keyof typeof LACHER, vx: number, vz: number, but?: number): Script {
-      while (p.animTime + PAS <= LACHER[geste]) yield 0; const { x, z } = attache(p, 'bout')!, h = z - CONTACT.balle; b.part(x, h, but === undefined ? vx : b.elan(x, h, vz, but), vz); w.run((function* (): Script { while (b.ombre.alpha && !b.posee) { b.vole(); yield 0; } })());
-    };
+    // une seule balle, une seule ombre, du sol à leurs mains et retour : aucun geste ne la dessine à sa place
+    m.charge = e.charge = true; w.run((function* (): Script { for (;;) { if (b.ombre.alpha) b.vole(); yield 0; } })());
     /** Se baisser sur elle : elle quitte le sol dans la main, pas avant. */
-    const ramasse = function* (p: Puppet): Script { p.lookAt = undefined; joue(p, 'ramasse'); const t = PUPPET_ANIMS[p.kind].ramasse!.evts![0]!.t; while (p.animTime + PAS <= t) yield 0; b.cache(); son('step_cloth', p.x, .7, p === e ? 1.2 : .8); yield* jusqua(p); };
+    const ramasse = function* (p: Puppet): Script { p.lookAt = undefined; joue(p, 'ramasse'); const t = PUPPET_ANIMS[p.kind].ramasse!.evts![0]!.t; while (p.animTime + PAS <= t) yield 0; b.prend(p); son('step_cloth', p.x, .7, p === e ? 1.2 : .8); yield* jusqua(p); };
+    const jeu = partie({ w, m, e, b, son, ramasse });
     // la balle est restée par terre, derrière elle
     b.part(m.x - CONTACT.ramasseMere, 0, 0, 0); b.ombre.alpha = 0; w.run(pendant(1.6, k => { r.feu(k); })); son('brazier_light', 516, .5); m.allure = .35; yield* paraitre(1.6, m, b.ombre); m.allure = 1;
     yield* jusqua(m, 'lache'); son('step_cloth', m.x, .9, .7); yield* jusqua(m, 'feu'); feu(16); w.run(pendant(.9, k => { r.feu(1 + .7 * Math.sin(k * Math.PI)); }));
     // il était derrière le vaisselier
     w.run((function* (): Script { yield .5; e.alpha = 1; joue(e, 'vient_voir'); yield* jusqua(e); joue(e, 'debout'); e.lookAt = { x: m.x, z: 46 }; })()); yield* jusqua(m, 'essuie'); son('step_cloth', m.x, .4, 1.2); yield* jusqua(m);
-    // elle voit la balle. Elle ne le regarde pas. Il la reçoit dans le manteau.
-    joue(m, 'debout', 0, -1); m.lookAt = { x: b.x, z: 3 }; yield .8; w.run((function* (): Script { yield 1.7; e.lookAt = undefined; joue(e, 'suit_balle'); })()); yield* ramasse(m); joue(m, 'jette_bas'); w.run((function* (): Script { yield* jusqua(m); joue(m, 'debout'); })());
-    b.butoir = { x: e.x + 7, cote: 1, tape: () => { b.vx = b.elan(b.x, b.z, b.vz, e.x + CONTACT.ramasseEnfant); e.lookAt = undefined; joue(e, 'recoit'); son('step_cloth', e.x, .6, 1.3); } }; yield* jusqua(m, 'elan'); son('step_cloth', m.x, .8, 1.35); yield* lance(m, 'jette_bas', -68, 20); while (b.butoir) { e.lookAt = { x: b.x, z: b.z }; yield 0; }
+    // elle voit la balle. Elle ne le regarde pas. Il la cueille.
+    joue(m, 'debout', 0, -1); m.lookAt = { x: b.x, z: 3 }; yield .8;
+    yield* jeu.va();
     // il croit qu'elle joue
-    yield* jusqua(e, 'rit'); son('child_laugh', e.x, .9); yield* jusqua(e); m.lookAt = { x: e.x, z: 26 }; yield* ramasse(e); joue(e, 'lance_balle', .2); yield* lance(e, 'lance_balle', 0, 46, m.x - CONTACT.ramasseMere);
-    w.run((function* (): Script { yield .9; son('child_laugh', e.x, .7, 1.05); yield* jusqua(e); joue(e, 'suit_balle'); })()); while (!b.posee) { m.lookAt = { x: b.x, z: b.z }; yield 0; } r.musique('silence', 3); yield 1.1;
+    yield* jeu.revient();
+    while (!b.calme) { m.lookAt = { x: b.x, z: b.z }; yield 0; } r.musique('silence', 3); yield 1.1;
     // elle recommence. Plus fort.
-    yield* ramasse(m); joue(m, 'serre_balle'); son('mother_breath', m.x, .7, .9); yield* jusqua(m); joue(m, 'jette_loin'); yield* jusqua(m, 'elan'); son('step_cloth', m.x, 1.1, 1.15); yield* lance(m, 'jette_loin', -230, 23); son('mother_breath', m.x, .8, 1.15);
-    w.run((function* (): Script { yield* jusqua(m); joue(m, 'sanglote', 0, 1); yield .5; son('mother_sob', m.x, .4); })());
+    yield* ramasse(m); joue(m, 'serre_balle'); son('mother_breath', m.x, .7, .9); yield* jusqua(m);
+    const pleure = function* (): Script { yield* jusqua(m); m.charge = false; joue(m, 'sanglote', 0, 1); yield .5; son('mother_sob', m.x, .4); };
     // par-dessus lui
-    e.lookAt = undefined; joue(e, 'manque_balle'); yield () => b.x < 326 || b.posee; b.cache(); son('splash', 309, .16, .8, 1);
+    const fin = jeu.trop(); w.run((function* (): Script { yield .1; yield* pleure(); })()); yield* fin;
     // il regarde là où elle est tombée, puis elle
-    yield* jusqua(e); joue(e, 'debout', 0, -1); e.lookAt = { x: 300, z: 6 }; yield 1.7; e.lookAt = undefined; joue(e, 'se_retourne', 0, 1); yield* jusqua(e); yield .5;
+    yield* jusqua(e); e.charge = false; joue(e, 'debout', 0, -1); e.lookAt = { x: 300, z: 6 }; yield 1.7; e.lookAt = undefined; joue(e, 'se_retourne', 0, 1); yield* jusqua(e); yield .5;
     // elle l'entend. Elle ne se retourne pas.
     joue(e, 'tousse_debout'); yield* jusqua(e, 'toux'); joue(m, 'se_raidit'); yield 1; feu(8); yield* jusqua(e); yield .8; w.run(pendant(1.6, k => { r.feu(1 - k); })); yield* partir(1.6, m, e);
   });

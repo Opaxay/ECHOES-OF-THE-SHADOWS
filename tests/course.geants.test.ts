@@ -1,6 +1,7 @@
 /**
  * La course des hommes à cloche (src/art/course.ts) : la vitesse de toujours, peu de pas, un pied posé immobile sur l'IMAGE, et un bruit à l'image de chaque contact, à toutes les vitesses, dans les virages, mené par le coeur ou par une scène.
  */
+import { BRAS } from '../src/art/allee';
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { COURSE, FILM } from '../src/art/course';
@@ -38,6 +39,8 @@ function semelle(f: Frame, x: number, y: number, flip: boolean): Vec2 {
   const mid = (x0 + x1) / 2; return { x: Math.round(x) + (flip ? f.ax - mid : mid - f.ax), y: Math.round(y) - f.ay + low };
 }
 /** Une salle du dortoir, où l'on compte à chaque image les pieds qui touchent et les bruits de pas. */
+/** instants où ses pieds peints touchent, s */
+const PEINTS: Record<string, readonly number[]> = { bras_tend: [BRAS.tend.pas], bras_rentre: BRAS.rentre.pas };
 function salle(point: string, flags: Record<string, number>) {
   const input = createInput(), w = createWorld({ onHint: () => {}, audio: quietAudio([]), input, models: MODELS, neuf: () => dortoir(), onSave: () => {}, onGoto: () => {} }); let sons: SfxOpts[] = [];
   const sfx = w.audio.sfx; w.audio.sfx = (id, o) => { if (id === 'watcher_step') sons.push(o ?? {}); sfx(id, o); };
@@ -45,9 +48,12 @@ function salle(point: string, flags: Record<string, number>) {
   const fautes: string[] = [], coups: { anim: string; o: SfxOpts }[] = []; let t = 0, prises = 0, avale = false;
   const porte = (v: Watcher) => { const l = w.watcherAI.look(v); return { bloc: !l.legs.length, au: l.legs.map(q => q.sole !== null) }; };
   const step = () => {
-    const avant = new Map(w.watchers.map(v => [v, { ...porte(v), pos: { ...v.pos } }])); sons = []; input.update(); w.step(); t += 1 / 60; let pieds = 0, anim = '';
+    const avant = new Map(w.watchers.map(v => [v, { ...porte(v), pos: { ...v.pos }, geste: v.anim, la: v.animTime }])); sons = []; input.update(); w.step(); t += 1 / 60; let pieds = 0, anim = '';
     for (const v of w.watchers) {
-      const a = avant.get(v); if (!a) continue; const b = porte(v), d = dist(v.pos, a.pos); if (d > 14) continue; // reposé ailleurs, dans le noir
+      const a = avant.get(v); if (!a) continue;
+      // celui qui barre l'allée est peint d'un bloc, pieds compris : ils tombent aux instants de src/art/allee.ts
+      if (v.anim.startsWith('bras_')) { const n = (PEINTS[v.anim] ?? []).filter(q => v.animTime >= q && (v.anim !== a.geste || a.la < q)).length; pieds += n; if (n) anim = v.anim; continue; }
+      const b = porte(v), d = dist(v.pos, a.pos); if (d > 14) continue; // reposé ailleurs, dans le noir
       const pose = b.bloc ? (a.au.includes(false) ? 1 : 0) : b.au.filter((q, i) => q && a.au[i] === false).length; pieds += pose; if (pose) anim = v.anim;
     }
     if (sons.length !== pieds) fautes.push(`${t.toFixed(3)} s : ${pieds} pied(s) au sol, ${sons.length} bruit(s)`); for (const o of sons) { expect(o.delay ?? 0).toBe(0); coups.push({ anim, o }); }

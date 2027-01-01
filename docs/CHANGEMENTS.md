@@ -4,6 +4,30 @@ Un rapport par problème cité par le créateur : ses mots, la cause, la correct
 
 ## Retours du 1er janvier 2027
 
+### Accueil : Les images de chaque onglet, peintes sur le mur
+- Ses mots : « en dehors de la da elle sont trop lisse ».
+- Cause : c'étaient les petites silhouettes du jeu, agrandies de deux à presque cinq fois et remplies d'un noir uni. Leurs bords devenaient lisses, alors que le mur autour est fait de petits pixels.
+- Correction : chaque ligne du menu a sa scène peinte sur les briques, en ocre, en rouge, en craie et en or. La lumière monte brique par brique et une peinture remplace l'autre.
+- Vérifié : parcouru à toutes les vitesses, le mur n'est jamais vide et rien ne saute.
+
+### III : Reprendre la cloche dans le lit
+- Ses mots : « une plus grand fenetre et que ce soit plus explicite que le geant ne touche pas la cloche lorsqu'on a le temps de la prendre ».
+- Cause : la fenêtre durait une seconde et demie, et rater ne faisait presque rien. En sortant sans la cloche, le héros se retournait tout seul.
+- Correction : la main du géant se lève dans la lumière, la cloche s'allume, et le mur le montre en grand. On a presque quatre secondes. Si l'on se trompe, sa main se referme sur la nôtre, puis lâche. Et l'on est libre de sortir sans elle : on se fait prendre, et on recommence dans la chambre, le lit fait.
+- Vérifié : appuyé à sept instants différents, la cloche vient à chaque fois ; en dehors, jamais ; on ne reste jamais coincé.
+
+### III : L'allée des géants ne se traverse plus en marchant
+- Ses mots : « on peut presque marcher sans s'arreter », « un peu plus servere ».
+- Cause : les géants mettaient trop longtemps à se lever et à nous suivre ; on les laissait derrière soi.
+- Correction : le plus proche relève la tête, puis son bras barre l'allée, puis sa main se referme. Pris là, on recommence au début de l'allée.
+- Vérifié : dix traversées par façon de jouer ; qui marche sans s'arrêter est pris à tous les coups, qui s'arrête un peu trop tard est prévenu et passe.
+
+### I : La balle près de la cheminée
+- Ses mots : « refaire l'animation de la balle plus smooth ».
+- Cause : elle était dessinée dans le même trait que les corps, suivait la main en retard, puis sautait au moment du lancer.
+- Correction : une seule balle du début à la fin, légère ; elle rebondit de main en main, et on la suit des yeux.
+- Vérifié : sa place et sa vitesse mesurées image par image, sans un à-coup.
+
 ### III et IV : Huit sons refaits à partir de vrais enregistrements
 - Ses mots : « ca sonne faux, pas assez lourd » (le marteau, la grande note), « c'est pas des son naturel » (les grelots, le vêtement, le souffle).
 - Cause : ces sons étaient entièrement calculés. La grande note du IV, en plus, ne s'entendait jamais : le silence d'avant l'avalait. Le grelot qui court se coupait toutes les demi-secondes.

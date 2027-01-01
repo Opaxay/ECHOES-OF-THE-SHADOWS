@@ -12,6 +12,7 @@ import { CREUX, TRAVERSIN } from './dortoir.dessins';
 import { Dormeurs, HEURE } from './dortoir.dormeurs';
 import { ACTEUR, drapLisse } from '../art/gestes';
 import { Gestes } from './dortoir.gestes';
+import { MainSurElle } from './dortoir.main';
 import { DORTOIR, DORTOIR_SPRITES as SPRITES, PLAN as P } from './dortoir.room';
 import { effleurer, marcher } from './geants';
 import type { PetiteCloche } from './petite_cloche';
@@ -49,17 +50,20 @@ export class Chambre {
   private s: DrawSprite = { frame: TRAVERSIN.pose, ...P.traversin }; private ou: Vec2 = { ...PLACE.tombe }; private creux: DrawSprite = { frame: CREUX, x: OREILLER.x, y: OREILLER.y - 3, z: C.tete - 3 };
   /** ce qu'on laisse sous sa main en reprenant la cloche */ private tete: DrawSprite = { frame: TRAVERSIN.tete, x: OREILLER.x, y: OREILLER.y, z: C.tete - 2, alpha: 0 };
   private bruit = 0; /** ce qu'il a trouvé la dernière fois : le même lit, il ne le resonne pas */ private su = ''; private alerte = 0; private part: (() => void) | null = null;
-  /** ses gestes, d'un seul mouvement */ private jeu: Gestes;
+  /** ses gestes, d'un seul mouvement */ private jeu: Gestes; /** sa main quitte la petite cloche quand l'heure sonne */ private main: MainSurElle;
   constructor(private w: World, private o: Salle) {
     const f = w.flags, v = this.oiseau = { id: 'oiseau', pos: { ...P.guette }, facing: 1, state: 'dort', path: [{ ...P.guette }], speed: 48, hearing: 1, heat: 0, target: null, anim: 'dort_debout', animTime: 1.3, standing: true, cap: 0, oiseau: true }; w.watchers.push(v);
     this.voisins = new Dormeurs(w, (a, b) => Math.abs(a.y - b.y) < 90 && b.y > P.cloison.y - P.cloison.ep); [this.voisin] = this.voisins.ajouter({ id: 'voisin', ...P.voisin, cap: Math.PI }) as [Watcher]; w.lights.push(...this.ciels); this.voisins.guet = true;
     this.jeu = new Gestes(w, v); this.jeu.son = this.pas;
+    this.main = new MainSurElle({ w, v, heure: o.heure, oreiller: OREILLER, tete: C.tete, son: (q, at, g, r) => { this.son(q, at, g, r); }, approcher: () => this.aller(PLACE.oreiller, 'n'), reculer: px => this.reculer(px),
+      prendre: () => { o.cloche().enlever(); w.player.hasHelmet = true; }, tirer: (dx, dz) => { const q = w.objects.find(k => k.model === 'cloche_petite'); if (q && this.surOreiller) { q.pos.x = OREILLER.x + dx; q.pos.z = C.tete + dz; } } });
     w.extraSprites.push(this.s, this.creux, this.tete); w.hotspots.push({ id: 'traversin', x: P.traversin.x - 6, y: P.traversin.y + 8, r: 30, enabled: true, hint: true }, { id: 'petit_lit', x: 96, y: L.y1 + 4, r: 34, enabled: false, hint: true }, { id: 'oreiller', ...PLACE.oreiller, r: 26, enabled: false, hint: true });
     if (f.dortoir_lit) { this.traversin = 'lit'; this.agenouille(); if (f.dortoir_lit === 1) this.coucherCloche(); } o.drap(f.dortoir_lit ? 0 : 1);
   }
   get plein() { return this.traversin === 'lit' && this.surOreiller; }
   /** le lit est rempli, et il l'a accepté */ get fini() { return !!this.w.flags.dortoir_lit; }
   get surOreiller() { const at = this.o.cloche().at; return !!at && at.y < L.y1; }
+  /** ce qu'on ressent quand sa main se referme sur la nôtre, 0..1 */ get angoisse() { return this.main.angoisse; }
   private coucherCloche() { this.w.player.hasHelmet = false; this.o.cloche().poser(OREILLER, C.tete, PLACE.oreiller); }
   private agenouille() { const v = this.oiseau; v.pos = { ...P.chevet }; v.state = 'script'; v.cap = C.cap; v.anim = 'chevet_veille'; v.animTime = 0; }
   private son(id: Parameters<World['audio']['sfx']>[0], at: Vec2, gain: number, rate = 1) { this.w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); }
@@ -87,14 +91,14 @@ export class Chambre {
   }
   /** Elle est sous sa main, sauf quand l'heure la lui fait lever. À découvert, il la serre, et l'on recule d'un pas. */
   private *reprendre(): Script {
-    const w = this.w, p = w.player, v = this.oiseau, garde = w.flags.dortoir_lit === 1, S = C.salue; this.o.tient(true); p.vel.x = p.vel.y = 0; yield* this.aller(PLACE.oreiller, 'n'); p.anim = 'pick_haut'; yield .3;
-    if (garde && !(v.anim === 'chevet_salue' && v.animTime > S.lache - .1 && v.animTime < S.revient - .34)) {
-      if (v.anim === 'chevet_veille') { v.anim = 'chevet_serre'; v.animTime = 0; } this.son('bell', OREILLER, .2, 1.45); yield .25; p.anim = 'walk'; const q = { x: p.pos.x + 2, y: p.pos.y + 18 }; if (chemin(w, p.pos, q, CORPS.heros)) yield* suivre(p, [q], 60); p.anim = null; p.facing = 'n'; this.o.tient(false); return;
-    }
-    yield .34; this.son('item_take', OREILLER, .7); this.o.cloche().enlever(); p.hasHelmet = true; yield .4;
-    // sa main se refermait sur rien, et il ne s'en apercevait pas : à la place de la cloche on remonte le bout du traversin, et c'est lui qu'il caresse
-    if (garde) { p.anim = 'place_haut'; yield .45; w.flags.dortoir_lit = 2; this.son('sheet_on', OREILLER, .4, 1.15); yield .45; } p.anim = null; this.o.tient(false);
+    const w = this.w, p = w.player, garde = w.flags.dortoir_lit === 1; this.o.tient(true); p.vel.x = p.vel.y = 0;
+    if (garde) { const moi = this; yield* this.main.reprendre(function* () { yield* moi.remonter(); }); p.anim = null; this.o.tient(false); return; }
+    yield* this.aller(PLACE.oreiller, 'n'); p.anim = 'pick_haut'; yield .64; this.son('item_take', OREILLER, .7); this.o.cloche().enlever(); p.hasHelmet = true; yield .4; p.anim = null; this.o.tient(false);
   }
+  /** Sa main se refermait sur rien, et il ne s'en apercevait pas : à la place de la cloche on remonte le bout du traversin, et c'est lui qu'il caresse. */
+  private *remonter(): Script { this.w.player.anim = 'place_haut'; yield .45; this.w.flags.dortoir_lit = 2; this.son('sheet_on', OREILLER, .4, 1.15); yield .45; }
+  /** Un pas en arrière, sans la quitter des yeux. */
+  private *reculer(px: number): Script { const p = this.w.player, q = { x: p.pos.x + 2, y: p.pos.y + px }; p.anim = 'walk'; if (chemin(this.w, p.pos, q, CORPS.heros)) yield* suivre(p, [q], 60); p.anim = null; p.facing = 'n'; }
 
   /** Il serre ce qu'il tient : c'est sous sa main qu'elle tinte. */
   serrer() { const v = this.oiseau; if (v.anim === 'chevet_veille') { v.anim = 'chevet_serre'; v.animTime = 0; } }
@@ -157,27 +161,27 @@ export class Chambre {
   /** Quelqu'un dort là. Il remonte la couverture, sa main se pose sur l'oreiller, et il s'endort à genoux. */
   private *veiller(): Script {
     const w = this.w, v = this.oiseau, j = this.jeu; this.remonte = true; const s = w.run((function* (o: Chambre): Script { yield C.drap.tire; o.son('sheet_on', COUVERTURE, .5); yield C.borde.pose - C.drap.tire; o.son('bell', OREILLER, .12, 1.6); })(this)); yield* j.jouer('chevet_borde', P.chevet, BORDE); s(); this.remonte = false; this.o.drap(0);
-    w.run((function* (o: Chambre): Script { yield .8; o.son('breath_giant', v.pos, .8); })(this)); yield* j.jouer('chevet_endort', P.chevet, (C.n.endort - 1) / C.fps); v.pos = { ...P.chevet }; v.anim = 'chevet_veille'; v.animTime = 0; j.rendre(); w.flags.dortoir_lit = 1; this.o.heure.marche = true; this.o.heure.reste = 2.2; w.camera.focus = null; this.o.tient(false); w.checkpoint('veille');
+    w.run((function* (o: Chambre): Script { yield .8; o.son('breath_giant', v.pos, .8); })(this)); yield* j.jouer('chevet_endort', P.chevet, (C.n.endort - 1) / C.fps); v.pos = { ...P.chevet }; v.anim = 'chevet_veille'; v.animTime = 0; j.rendre(); w.flags.dortoir_lit = 1; this.o.heure.marche = true; this.o.heure.reste = 2.2; w.camera.focus = null; this.o.tient(false); w.checkpoint('veille', true); // pris dans la nef sans la petite cloche, c'est ici qu'on recommence
   }
 
   // ───── à chaque pas ─────
   /** L'heure sonne : eux aussi s'inclinent. */
-  saluer(s: number) { this.voisins.saluer(s); const v = this.oiseau; if (v.anim === 'chevet_veille' || v.anim === 'chevet_serre') { v.anim = 'chevet_salue'; v.animTime = 0; } else if (v.state === 'dort') { v.anim = 'salue'; v.animTime = 3.85; this.releve = s; } }
+  saluer(s: number) { this.voisins.saluer(s); const v = this.oiseau; if (v.anim === 'chevet_veille' || v.anim === 'chevet_serre') { v.anim = this.main.clip; v.animTime = 0; } else if (v.state === 'dort') { v.anim = 'salue'; v.animTime = 3.85; this.releve = s; } }
   private releve = 0; /** il remonte le drap : l'étoffe est là où sont ses doigts */ private remonte = false; private bord = -1;
   update(dt: number, couvert: boolean) {
-    const w = this.w, p = w.player, v = this.oiseau, f = w.flags, la = p.pos.y > P.cloison.y - P.cloison.ep, h = (id: string) => w.hotspots.find(q => q.id === id)!; this.voisins.update(dt, couvert || !la);
-    if (v.anim === 'chevet_salue' && v.animTime >= (C.n.salue - 1) / C.fps) { v.anim = 'chevet_veille'; v.animTime = 0; } if (v.anim === 'chevet_serre' && v.animTime >= (C.n.serre - 1) / C.fps) { v.anim = 'chevet_veille'; v.animTime = 0; }
+    const w = this.w, p = w.player, v = this.oiseau, f = w.flags, la = p.pos.y > P.cloison.y - P.cloison.ep, h = (id: string) => w.hotspots.find(q => q.id === id)!; this.voisins.update(dt, couvert || !la); this.main.update(dt);
+    if (v.anim === 'chevet_serre' && v.animTime >= (C.n.serre - 1) / C.fps) { v.anim = 'chevet_veille'; v.animTime = 0; }
     if (this.releve > 0 && v.state === 'dort' && v.anim === 'salue') { this.releve -= dt; v.animTime = this.releve > 0 ? Math.max(3.4, v.animTime - dt * 2.5) : 3.85; if (this.releve <= 0) { v.anim = 'dort_debout'; v.animTime = 1.3; } }
     // à genoux, sa cloche est devant l'enduit : le temps d'un souvenir il s'efface, celui de l'ombre est à sa place
     const vu = v.alpha ?? 1, cache = w.inEcho && v.anim.startsWith('chevet_') && !!f.dortoir_lit; if (cache || vu < 1) v.alpha = Math.max(0, Math.min(1, vu + (cache ? -dt : dt) / .8));
     if (this.remonte && v.anim === 'chevet_borde') { const i = Math.round(drapLisse(v.animTime) * (C.drap.n - 1)); if (i !== this.bord) { this.bord = i; this.o.drap(i === C.drap.n - 1 ? 0 : 2 + i); } } else this.bord = -1;
     this.dessiner(); const lib = this.o.libre(), a = !!p.hasHelmet;
-    h('traversin').enabled = !f.dortoir_lit && (this.traversin === 'grand' || this.traversin === 'sol'); if (this.traversin === 'sol') Object.assign(h('traversin'), { x: this.ou.x, y: this.ou.y }); h('petit_lit').enabled = !f.dortoir_lit && (this.traversin === 'bras' || (a && (!!f.vu_vide || this.traversin === 'lit') && !this.surOreiller)); h('oreiller').enabled = this.surOreiller && !p.charge;
+    h('traversin').enabled = !f.dortoir_lit && (this.traversin === 'grand' || this.traversin === 'sol'); if (this.traversin === 'sol') Object.assign(h('traversin'), { x: this.ou.x, y: this.ou.y }); h('petit_lit').enabled = !f.dortoir_lit && (this.traversin === 'bras' || (a && (!!f.vu_vide || this.traversin === 'lit') && !this.surOreiller)); h('oreiller').enabled = this.surOreiller && !p.charge; /* la touche ne se montre que quand elle est à prendre */ h('oreiller').hint = f.dortoir_lit !== 1 || this.main.bon;
     if (!lib) return;
     // un pas près de lui, quand l'heure ne le couvre pas : il serre ce qu'il tient
     const va = Math.hypot(p.vel.x, p.vel.y) > 30 && !p.veiled && !couvert && loin(p.pos, v.pos) < SENT.r; this.bruit = va ? this.bruit + dt : Math.max(0, this.bruit - dt * .5); if (this.bruit > SENT.s && v.anim === 'chevet_veille') { this.bruit = 0; v.anim = 'chevet_serre'; v.animTime = 0; this.son('bell', OREILLER, .1, 1.45); }
     if (f.dortoir_lit) return; this.alerte = this.voisins.debout.length ? this.alerte + dt : 0; if (v.state !== 'dort') return; if (this.alerte > 1.2) { this.alerte = 0; w.run(this.revient(true)); return; }
-    if (p.pos.y < SEUIL && (p.hasHelmet || this.surOreiller)) w.run(this.revient());
+    if (p.pos.y < SEUIL) w.run(this.revient());
   }
   private dessiner() {
     // à genoux, la fenêtre l'éclaire déjà ; et pendant un coup, rien d'autre ne doit toucher l'enduit où tombe son ombre

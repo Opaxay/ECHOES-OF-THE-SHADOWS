@@ -11,9 +11,9 @@ const O = C.oreiller, S = C.salue, TETE = C.tete + C.cloche, MAT = C.matelas;
 const VA = P({ hz: 34, lean: 18.5, bp: 12 });
 const BAS: Partial<VPose> = { hz: 29.2, hy: -6.5, hpitch: 12, lean: 43, bp: 63, up: 0, rx: -3, ry: 23, rz: 34, rb: 34, rc: .3, lx: 18, ly: 2, lz: 22, lc: .2, elb: .75 };
 const GENOUX: Partial<VPose> = { hx: 0, hz: 15, hy: -5, hpitch: 8, hroll: 0, hyaw: 0, lean: 17, bp: 12, br: 0, by: 0, twist: 0, side: 0, rx: -13, ry: 9, rz: 18, lx: 3, ly: 3, lz: 18, rc: .35, lc: .35, rb: -10, lb: -10, elb: .45, joint: 1, coude: 0 };
-const DORT: Partial<VPose> = { ...GENOUX, hz: 13.8, hy: -8.5, hpitch: 9, lean: 31, side: 5, bp: 47, br: 10, by: -4, rc: .3, rb: -52, elb: .5, coude: .7 };
+export const DORT: Partial<VPose> = { ...GENOUX, hz: 13.8, hy: -8.5, hpitch: 9, lean: 31, side: 5, bp: 47, br: 10, by: -4, rc: .3, rb: -52, elb: .5, coude: .7 };
 
-const A: Partition = {
+export const A: Partition = {
   allant: VA, allure: { drop: 3.6, lift: 5, swing: 8 }, quitteMarche: [.1, .75],
   incline: [[0, {}], [.3, { hz: 33 }], [.75, { hz: 33.8, hy: -.5, hpitch: 4, lean: 15, bp: 6, rx: -9, ry: 17, rz: 38, rb: 18, elb: .65 }], [1.1, { hz: 33.2, hy: -2, lean: 21, bp: 16, rx: -3.6, ry: 18.5, rz: 44, rb: 34, rc: .3, elb: .75 }], [1.68, { hz: 29.4, hy: -6.4, hpitch: 12, lean: 43.4, bp: 65 }, 'stop'], [1.9, BAS, 'stop']],
   bas: BAS, respire: (p, t, T) => ({ ...p, lean: p.lean + .7 * Math.sin(TAU * t / T), hz: p.hz - .25 * Math.sin(TAU * t / T), bp: p.bp + 1.3 * (Math.sin(TAU * (t / T - .1)) + Math.sin(TAU * .1)) }),
@@ -32,8 +32,6 @@ const A: Partition = {
   mBorde: [[0, {}], [.36, { d: 1, dy: -4, dz: MAT + 13, g: 1, gy: -17, gz: MAT + 15 }], [.62, { dz: MAT + 7.4, gz: MAT + 8.6 }], [1.7, { dz: MAT + 10, gz: MAT + 11 }], [2, { dz: MAT + 7.6, gz: MAT + 9 }, 'choc'], [2.15, { gz: MAT + 10 }], [2.4, { dz: MAT + 14, g: 0 }], [2.9, COIFFE, 'choc'], [FINI, {}]],
   endort: [[.4, { lean: 28, bp: 34 }], [.72, { bp: 25, lean: 26 }], [1.2, { hz: 14.4, hy: -7, lean: 32, bp: 44, br: 6 }], [1.42, { bp: 37, lean: 30 }], [DORT_A, DORT, 'stop']], dort: DORT, souffle: { s: 4.2, lean: 1.7, hz: .6, bp: 2.4 },
   // la tête d'abord, à la première note ; puis il s'incline tout entier, et sa main glisse de l'oreiller. Elle y revient, à tâtons
-  heure: [[0, {}], [.26, { lean: 22, bp: 7, br: 0, by: 9, hz: 15.4, side: 0 }], [S.lache - .16, { bp: 4, by: 10 }], [S.lache + .2, { hz: 12.6, hy: -12, lean: 41, bp: 63, br: 6, by: -14, side: 11, twist: -7, rb: -24, rc: .45, coude: 0 }], [S.lache + .42, { bp: 58 }], [S.revient - .6, { bp: 60, lean: 40 }], [S.revient - .22, { hz: 13.4, hy: -9, lean: 33, side: 6, twist: 0, bp: 50, rb: -40, rc: .1 }], [S.revient, { rb: -52, rc: .3 }], [3.3, DORT, 'stop']],
-  mHeure: [[0, {}], [S.lache - .08, {}], [S.lache + .15, { dx: O.x - 4, dy: O.y + 9, dz: MAT + 10 }], [S.lache + .32, { dx: O.x - 3, dy: O.y + 13, dz: MAT + 3 }], [S.revient - .7, {}], [S.revient - .3, { dx: O.x - 8, dy: O.y + 6, dz: TETE + 9 }], [S.revient, COIFFE, 'choc'], [3.3, {}]],
   serre: [[0, {}], [.1, { rc: .95 }], [.32, { lean: 26, bp: 24, br: 0, by: 12, hz: 14.8 }], [.8, { by: 12, bp: 23 }], [1.2, DORT, 'stop']], mSerre: [[0, {}], [.18, { dz: TETE + 4.4 }], [.8, { dz: TETE + 4 }], [1.2, COIFFE]],
   part_v: .42, tourne: [[.14, { bp: 61, lean: 42 }], [.5, { hz: 33, hy: -1, hpitch: 5, lean: 25, bp: 26, rx: -9, ry: 18, rz: 37, rb: 16, lx: 17, ly: 8, lz: 24, lc: .35, by: -8 }], [.8, { hz: 33, hy: 0, hpitch: 3, lean: 20, bp: 11, rx: -15.5, ry: 14, rz: 28, rb: 4, rc: .35, by: -12, elb: .45 }], [1.25, { ...VA, by: 0 }]],
 };

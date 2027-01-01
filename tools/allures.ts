@@ -76,7 +76,7 @@ export class Guet {
       if (process.env.TEMOIN === nom) console.log(`${this.scene} ${(this.t - this.debut).toFixed(2)} ${p.anim}@${p.animTime.toFixed(2)} x${p.x.toFixed(1)} z${p.z.toFixed(1)} v${(dx / DT).toFixed(0)} f${p.facing} a${p.alpha.toFixed(2)} al${(p.allure ?? 1).toFixed(2)}`);
       if (deux) {
         const loin = Math.hypot(dx, dz), ec = Math.max(.5, p.scale);
-        if (loin > SEUIL.saut * ec && qui.indexOf('goutte') < 0 /* une goutte tombe */) this.dis('saute', qui, geste, loin, 'px', p.x, y);
+        if (loin > (p.dans ? SEUIL.corps /* dans une main, c'est la main qu'on juge */ : SEUIL.saut) * ec && qui.indexOf('goutte') < 0 /* une goutte tombe */) this.dis('saute', qui, geste, loin, 'px', p.x, y);
         else if (o.length === m.o.length) { let c = 0, n = 0, j = 0; o.forEach((q, k) => { const d = Math.hypot(q.x - m!.o[k]!.x - dx, q.z - m!.o[k]!.z - dz) / ec; if (k === NEZ && p.kind !== 'chien') n = Math.max(n, d); else if (d > c) { c = d; j = k; } }); if (c > SEUIL.corps || n > SEUIL.nez) this.dis('coupe', qui, geste, Math.max(c, n), `px (point ${c > SEUIL.corps ? j : NEZ})`, p.x, y); }
         const da = p.alpha - m.alpha; if (da > SEUIL.alpha) this.dis('surgit', qui, p.anim, da, 'd\'un coup', p.x, y); else if (da < -SEUIL.alpha) this.dis('efface', qui, p.anim, -da, 'd\'un coup', p.x, y);
         // ce qu'on porte suit la main qui le porte

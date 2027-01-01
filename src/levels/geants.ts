@@ -17,9 +17,9 @@ const K = { tour: 420, gene: 24, nous: 20 };
 const son = (w: World, id: SfxId, at: Vec2, gain: number, rate = 1) => { w.audio.sfx(id, { x: at.x, y: at.y, gain, rate }); };
 
 /** Où il se met pour nous atteindre : `s` 1 quand il est à l'ouest de nous et regarde vers l'est ; `la` ses pieds ; `nous` les nôtres ; `route` : par où il passe. */
-interface Place { s: 1 | -1; la: Vec2; nous: Vec2; route: Vec2[] }
+export interface Place { s: 1 | -1; la: Vec2; nous: Vec2; route: Vec2[] }
 /** À `dx` px de côté et `dy` px plus bas que nous : du côté où il a le moins de chemin à faire. `recul` : nous pouvons céder jusqu'à tant de px pour lui faire la place. null : aucun moyen de nous atteindre sans passer à travers quelque chose. */
-function place(w: World, v: Watcher, dx: number, dy: number, recul = 0): Place | null {
+export function place(w: World, v: Watcher, dx: number, dy: number, recul = 0): Place | null {
   const p = w.player.pos, autres = w.watchers.filter(o => o !== v), passe = Math.min(K.nous, loin(v.pos, p) - 3);
   const essai = (nous: Vec2, s: 1 | -1, detour = false): Place | null => {
     const la = { x: nous.x - s * dx, y: nous.y + dy }; if (!libre(w, la, CORPS.geant - 1) || !droite(w, la, nous) || autres.some(o => loin(o.pos, la) < K.gene)) return null;
@@ -36,9 +36,9 @@ function place(w: World, v: Watcher, dx: number, dy: number, recul = 0): Place |
 /** Peut-il seulement tendre la main vers nous ? Un mur entre lui et nous, et il ne nous a pas. */
 export const atteint = (w: World, v: Watcher, at: Vec2 = w.player.pos) => droite(w, v.pos, at);
 
-const face = (p: World['player'], q: Vec2) => { const dx = q.x - p.pos.x, dy = q.y - p.pos.y; p.facing = Math.abs(dx) > Math.abs(dy) * .8 ? (dx > 0 ? 'e' : 'w') : dy > 0 ? 's' : 'n'; };
+export const face = (p: World['player'], q: Vec2) => { const dx = q.x - p.pos.x, dy = q.y - p.pos.y; p.facing = Math.abs(dx) > Math.abs(dy) * .8 ? (dx > 0 ? 'e' : 'w') : dy > 0 ? 's' : 'n'; };
 /** Coincés contre un meuble, nous reculons jusqu'à l'endroit où son geste a la place de se faire, puis nous nous tournons vers lui. Rend de quoi savoir si nous y sommes. */
-function ceder(w: World, v: Watcher, l: Place, allure: number): () => boolean {
+export function ceder(w: World, v: Watcher, l: Place, allure: number): () => boolean {
   const p = w.player, de = { ...p.pos }, dx = l.nous.x - de.x, dy = l.nous.y - de.y, d = Math.hypot(dx, dy); if (d <= 1) return () => true; let la = false;
   w.run((function* (): Script { p.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'e' : 'w') : dy > 0 ? 's' : 'n'; p.anim = 'walk'; yield* pendant(d / allure, k => { p.pos.x = de.x + dx * k; p.pos.y = de.y + dy * k; }); p.anim = null; face(p, v.pos); la = true; })()); return () => la;
 }
@@ -104,13 +104,13 @@ class Dessous {
  * `dx` : de nous vers lui ; `r` : à peine plus large que le geste ; `monte` : le temps de s'y faire, s ; `assez` : là où il y a déjà tant de lumière, elle ne sert à rien.
  */
 const LUEUR = { dx: 26, dy: 20, z: 62, r: 92, force: 1.25, color: [.62, .76, 1] as [number, number, number], monte: .7, tombe: .5, assez: .55 };
-class Lueur {
-  private readonly l: Light; private k = 0; private readonly noir: number;
-  constructor(private w: World, cote: 1 | -1, nous: Vec2) {
-    const L = LUEUR; this.noir = Math.max(0, 1 - eclairement(nous, w.lights.filter(l => l.id !== 'oeil')) / L.assez);
-    this.l = { id: 'soupcon', pos: { x: nous.x - cote * L.dx, y: nous.y + L.dy, z: L.z }, radius: L.r, color: L.color, intensity: 0, flicker: 0, castsShadow: false, lointaine: true }; w.lights.push(this.l);
+export class Lueur {
+  private readonly l: Light; private k = 0; private readonly noir: number; private readonly large: number;
+  constructor(private w: World, cote: 1 | -1, nous: Vec2, /** plus large et plus franche, quand le geste est grand */ k = 1, /** ce qu'elle donne même près d'une fenêtre, 0..1 */ moins = 0) {
+    const L = LUEUR; this.large = k; this.noir = Math.max(moins, k > 1 ? .36 : 0, 1 - eclairement(nous, w.lights.filter(l => l.id !== 'oeil')) / L.assez);
+    this.l = { id: 'soupcon', pos: { x: nous.x - cote * L.dx, y: nous.y + L.dy, z: L.z }, radius: L.r * k, color: L.color, intensity: 0, flicker: 0, castsShadow: false, lointaine: true, ...(k > 1 && { vive: true }) }; w.lights.push(this.l);
   }
-  update(vue: boolean) { this.k = Math.max(0, Math.min(1, this.k + (vue ? PAS / LUEUR.monte : -PAS / LUEUR.tombe))); this.l.intensity = LUEUR.force * this.noir * smooth(this.k); return this.k; }
+  update(vue: boolean) { this.k = Math.max(0, Math.min(1, this.k + (vue ? PAS * this.large / LUEUR.monte : -PAS / LUEUR.tombe))); this.l.intensity = LUEUR.force * this.large * this.noir * smooth(this.k); return this.k; }
   /** Quoi qui l'interrompe, elle s'éteint, elle ne claque pas. */
   retirer() { const { w, l } = this, u = () => this.update(false); w.run((function* (): Script { try { while (u() > 0) yield 0; } finally { w.lights = w.lights.filter(q => q !== l); } })()); }
 }

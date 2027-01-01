@@ -3,6 +3,7 @@
  * Vérité et solutions du lieu : docs/SPOILERS_HISTOIRE.md, épisode 3, lieu 1. Cotes : dortoir.room.ts. Ce qu'entendent les dormeurs : dortoir.dormeurs.ts.
  */
 import type { DrawSprite, Light, MusicId, SfxId, Vec2 } from '../core/types';
+import { Bras } from './allee';
 import type { Level, Script, Watcher, World } from './api';
 import { Bloque } from './bloque';
 import { Cape, CAPE } from './cape';
@@ -10,6 +11,7 @@ import { Chambre } from './dortoir.chevet';
 import { ChosesChambre } from './dortoir.choses';
 import { CHAINE, chaine, chargerPieces, couple, gravure, type Pieces } from './dortoir.dessins';
 import { Dormeurs, HEURE } from './dortoir.dormeurs';
+import { SansCloche } from './dortoir.nu';
 import { voeu } from './dortoir.echos';
 import { Ronds } from './dortoir.ronds';
 import { CHAINES, DORTOIR, DORTOIR_SPRITES as SPRITES, LITS, PIEGES, PLAN, PORTE_CLOSE, RAMPE_GEO, TACHES } from './dortoir.room';
@@ -20,7 +22,7 @@ import { pendant } from './seuil.echos';
 import { chemin, CORPS, suivre } from './voie';
 
 /** Ce que le coeur sait faire de plus que le contrat : le poser ailleurs d'un coup, sans que l'image ni les bottes ne croient qu'il y a marché. */
-interface Coeur { hero: { teleport(at: Vec2): void }; reprise: { inscrit(): void }; leaveEcho(): void }
+interface Coeur { hero: { teleport(at: Vec2): void }; reprise: { inscrit(): void; readonly salle: { checkpoint: string } | null; ouvre(point: string): void }; snuffing: { lever(vite?: boolean): Script }; leaveEcho(): void }
 
 const S = DORTOIR.spawn, P = PLAN, PAS = 1 / 60;
 /** Jusqu'où l'on est arrivé, pour qui quitte et revient. Pris dans la nef, on la recommence à son entrée : voir src/world/reprise.ts. */
@@ -56,7 +58,7 @@ export default function dortoir(): Level {
   /** la couverture : sur nous, ou là où nous l'avons laissée */
   let laine: { id: 'couverture'; i: number; at: Vec2 } | null = null, tissu: DrawSprite | null = null;
   /** ce qui répond sans servir : la vieille cloche fendue qui chauffe la salle, et les bouts de chaîne qui pendent */
-  let cape!: Cape, bloque!: Bloque, braise = 0, /** ce qu'on en voit : le feu monte, il ne saute pas */ lueur = 0, poele: Light | undefined; const trait: DrawSprite = { frame: gravure[0]!, x: P.poele.x, y: P.poele.y + 11 };
+  let cape!: Cape, nu!: SansCloche, bloque!: Bloque, braise = 0, /** ce qu'on en voit : le feu monte, il ne saute pas */ lueur = 0, poele: Light | undefined; const trait: DrawSprite = { frame: gravure[0]!, x: P.poele.x, y: P.poele.y + 11 };
   const pend = CHAINES.map(at => ({ at, elan: 0, t: 0, tire: 0, s: { frame: chaine[CHAINE.repos]!, ...at } as DrawSprite }));
   const bols = PIEGES.filter(g => g.at).map(g => ({ at: { ...g.at! }, r: g.r, tombe: false, s: null as DrawSprite | null }));
 
@@ -87,8 +89,12 @@ export default function dortoir(): Level {
   // ───── être pris ─────
   /** En entier une fois ; ensuite on sait ce que c'est (`vite`). */
   function* saisir(v: Watcher, vite = false, emmene = false): Script { occupe = w.player.frozen = true; yield* avaler(w, v, vite, emmene); }
-  /** Pris dans la nef, elle recommence à son entrée. La chambre, elle, est faite : ce lit-là reste plein. */
-  function* capture(v: Watcher): Script { (w as unknown as Coeur).reprise.inscrit(); geants.tient = true; yield* saisir(v, w.revenu); w.recommencer(); }
+  /** Pris dans la nef, elle recommence à son entrée, d'où qu'on y soit revenu : une partie quittée à un palier, ou reprise d'avant les photos, ne ramène ni plus loin, ni à la chambre, ni au début. La chambre, elle, est faite : ce lit-là reste plein. `sansElle` : pris sans sa cloche, c'est dans la chambre qu'on la retrouve, et il nous tient déjà. */
+  function* capture(v: Watcher, sansElle = false): Script {
+    const { reprise } = w as unknown as Coeur, encore = w.revenu; if (!sansElle && reprise.salle?.checkpoint !== 'nef' && !chambre(w.player.pos)) reprise.ouvre('nef'); reprise.inscrit(); geants.tient = true; if (!sansElle && geants.juge?.prendre) { occupe = w.player.frozen = true; w.player.vel.x = w.player.vel.y = 0; yield* geants.juge.prendre(v); } yield* saisir(v, encore);
+    // la première fois, tout le réveil ; ensuite il se relève tout de suite
+    (w as unknown as { recommencer(lever?: (q: Coeur) => Script): void }).recommencer(encore ? q => q.snuffing.lever(true) : undefined);
+  }
   function border() { const p = w.player; ou = 'nef'; p.hasLantern = false; w.lantern.carried = true; p.facing = 's'; p.animSpeed = 1; p.anim = 'lit_dort'; coucher(COUVERTURE); draper(null); w.camera.snap(); w.audio.sfx('sheet_on', { gain: .5, rate: .8 }); }
   /** La première fois, on se lève quand on veut, et on le voit faire. Ensuite c'est l'affaire de deux secondes. Dans les deux cas, on reste couché tant qu'il est à moins de trois ou quatre mètres. */
   function* debout(vite = false): Script {
@@ -131,8 +137,8 @@ export default function dortoir(): Level {
   function entrerNef() {
     const f = w.flags, p = w.player; ou = 'nef'; w.hotspots.push({ id: 'porte', x: SEUIL_PORTE.x, y: P.nord + 6, r: 34, enabled: !f.dortoir_porte, hint: true }, { id: 'poele', x: P.poele.x, y: P.poele.y + 10, r: 36, enabled: true }, ...CHAINES.map((q, i) => ({ id: `chaine${i}`, x: q.x, y: q.y + 2, r: 28, enabled: true })));
     geants.ajouter(...LITS.filter(l => l.dort).map(l => ({ id: l.id, ...l.place, cap: l.cote < 0 ? 0 : Math.PI }))); jouer('dortoir', 4); sonneur = geant('sonneur', { x: P.axe, y: 203 }, Math.PI / 2); sonneur.anim = 'sonneur_attend';
-    // sans elle on ne sort pas de la chambre, et dans la nef on ne s'en éloigne pas : le héros se retourne de lui-même (`oubliee`)
-    const libre = () => !occupe && !p.frozen && !w.inEcho, tient = (oui: boolean) => { occupe = p.frozen = oui; }; cloche = new PetiteCloche(w, chambre(p.pos) ? 'chambre' : 'nef', { libre, tient, prise: () => { if (chevet?.fini) return; f.dortoir_cloche = 1; w.checkpoint('casque'); }, appelle: () => { chevet?.serrer(); } });
+    // sans elle, rien ne le retient : dehors, il apprend ce qu'il en coûte (dortoir.nu.ts)
+    const libre = () => !occupe && !p.frozen && !w.inEcho, tient = (oui: boolean) => { occupe = p.frozen = oui; }; cloche = new PetiteCloche(w, chambre(p.pos) ? 'chambre' : 'nef', { libre, tient, prise: () => { if (chevet?.fini) return; f.dortoir_cloche = 1; w.checkpoint('casque'); } });
     if (f.dortoir_lit !== 1) cloche.commencer(!f.dortoir_cloche, f.dortoir_cloche ? undefined : PIED);
     choses = new ChosesChambre(w, { tenir: () => { tient(true); p.vel.x = p.vel.y = 0; }, rendre: () => { p.anim = null; p.animSpeed = 1; tient(false); }, son });
     chevet = new Chambre(w, { heure, libre, tient, border, debout, drap: i => { draper({ id: 'couverture', i, at: COUVERTURE }); }, cloche: () => cloche! });
@@ -181,14 +187,15 @@ export default function dortoir(): Level {
     for (const q of pend) { q.t += dt; if (q.tire > 0) { if ((q.tire -= dt) <= 0) { q.elan = 1; q.t = 0; } } else q.elan = Math.max(0, q.elan - dt / 3.5); q.s.frame = chaine[q.tire > 0 ? CHAINE.tiree : CHAINE.repos + Math.round(4 * q.elan * q.elan * Math.sin(q.t * 5.4))]!; }
   }
 
+  /** Dans la nef sans elle. Tant qu'elle est par terre à deux pas, on le laisse la ramasser. */
+  const seul = () => { const p = w.player, at = cloche?.at; return !p.hasHelmet && !!at && !!w.flags.dortoir_lit && !w.inEcho && p.pos.y < P.cloison.y - P.cloison.ep && (chambre(at) || loin(p.pos, at) > 60); };
   function nef(dt: number) {
     const p = w.player, f = w.flags, y = p.pos.y, dehors = y < P.cloison.y - P.cloison.ep; if (p.hasHelmet) pieges(dt);
     // le seuil compte aussi pendant un souvenir : on le passait sans que rien ne réponde, et l'on se retrouvait dans la nef sans elle. Le souvenir se dissipe, et la chambre reprend ses droits
     if (w.inEcho && !f.dortoir_lit && y < P.cloison.y - 13) (w as unknown as Coeur).leaveEcho();
-    if (occupe || w.inEcho) return; cape.update(geants.tous);
-    // sans elle, on ne passe pas le seuil ; dans la nef, on ne s'en va pas loin d'elle
-    if (!p.hasHelmet) { cloche?.oubliee(cloche.at && chambre(cloche.at) ? y < P.cloison.y - 13 && !(chevet!.plein && !f.dortoir_lit) : loin(p.pos, cloche?.at ?? p.pos) > 60); return; }
-    if (!f.dortoir_lit || !dehors) return; if (!sorti) { sorti = true; if (!w.revenu && palier < 0) w.checkpoint('nef', true); }
+    nu.update(dt, seul()); if (occupe || w.inEcho) return; cape.update(geants.tous); if (!p.hasHelmet) return;
+    // la nef est une autre salle : pris avec elle, on y recommence ; pris sans elle, on recommence dans la chambre
+    if (!f.dortoir_lit || !dehors) return; if (!sorti) { sorti = true; if ((w as unknown as Coeur).reprise.salle?.checkpoint !== 'nef' && palier < 0) w.checkpoint('nef', true); }
     // la première fois qu'on passe près d'un dormeur à découvert, et qu'on y voit, il se penche sur nous : la cape, l'immobilité, et il ne trouve rien
     if (!f.vu_cape && !p.helmet && heure.couvert <= 0 && geants.calme) { const v = geants.tous.filter(q => q.state === 'dort' && loin(q.pos, p.pos) < 124).sort((a, b) => loin(a.pos, p.pos) - loin(b.pos, p.pos))[0]; if (v) { w.run(effleurer(v)); return; } }
     // une étape n'est gagnée que si tout dort derrière nous : on ne traverse pas la nef de main en main
@@ -220,10 +227,11 @@ export default function dortoir(): Level {
   return {
     id: 'dortoir', room: salle, echoes: [souvenir],
     /** On s'y cache dès qu'on est debout, d'autant plus fort qu'on les réveille ; ce qu'un géant tout près en a fait monter ne redescend pas tant qu'il est là. Rien tant qu'on nous borde. */
-    peur: { fond: .5, danger: () => (ou === 'rampe' || allonge || w.flags.dortoir_porte ? null : geants.danger) },
+    peur: { fond: .5, danger: () => (ou === 'rampe' || allonge || w.flags.dortoir_porte ? null : Math.max(geants.danger, nu.danger, chevet?.angoisse ?? 0)) },
     init(monde, point) {
-      w = monde; const p = w.player, f = w.flags; geants = new Dormeurs(w, (a, b) => chambre(a) === chambre(b)); w.unload(true); poele = w.lights.find(l => l.id === 'poele'); bloque = new Bloque(w); w.extraSprites.push(trait, ...pend.map(q => q.s));
+      w = monde; const p = w.player, f = w.flags; geants = new Dormeurs(w, (a, b) => chambre(a) === chambre(b)); geants.juge = new Bras(w, geants); w.unload(true); poele = w.lights.find(l => l.id === 'poele'); bloque = new Bloque(w); w.extraSprites.push(trait, ...pend.map(q => q.s));
       cape = new Cape(w, { pris: v => { if (!occupe) { w.player.frozen = true; w.run(capture(v)); } }, rentre: v => { geants.rentrer(v); } }); ronds = new Ronds(w);
+      nu = new SansCloche(w, geants, { tenir: () => { occupe = p.frozen = true; }, pris: v => capture(v, true) });
       const poser = (l: Pieces) => {
         if (w.level !== this) return; images = l; w.extraSprites.push(porte.s = { frame: l.porte[Math.round(porte.k)]!, ...SPRITES.porte.at }, bourdon = { frame: l.bourdon[4]!, ...SPRITES.bourdon.at }); for (const b of bols) w.extraSprites.push(b.s = { frame: l.gamelle[b.tombe ? 3 : 0]!, x: b.at.x, y: b.at.y }); draper(laine);
       }; void chargerPieces()?.then(poser);
@@ -240,7 +248,7 @@ export default function dortoir(): Level {
       t += dt; if (allonge) placer(allonge, w.player.z); envie ||= w.post.fade < .5 && veut(); compter(dt); if (ou === 'rampe') { rampe(dt); return; } touches(dt); ronds.update(dt); cloche?.update(dt); const p = w.player;
       bloque.update(dt); vivre(dt); nuit.update(w, dt, jour, cape.fondu);
       // tant qu'il cherche sa cloche par terre, la salle le laisse faire
-      if (!chevet) return; const couvert = heure.couvert > 0 || (!!cloche?.at && !chevet.surOreiller), v = geants.update(dt, couvert); if (v && !occupe) w.run(capture(v)); chevet.update(dt, couvert); nef(dt); choses?.guetter(); if (!occupe && chambre(p.pos)) choses?.montrer();
+      if (!chevet) return; const couvert = heure.couvert > 0 || (!!cloche?.at && !chevet.surOreiller) || seul(), v = geants.update(dt, couvert); if (v && !occupe) w.run(capture(v)); chevet.update(dt, couvert); nef(dt); choses?.guetter(); if (!occupe && chambre(p.pos)) choses?.montrer();
       if (!images) return; const lache = heure.couvert > 0 && !w.flags.dortoir_porte && !occupe ? Math.max(0, Math.sin(t * 46)) * .9 : 0;
       porte.s!.frame = images.porte[borne(Math.round(porte.k + lache), 0, 12)]!; bourdon!.frame = images.bourdon[4 + Math.round(4 * heure.elan * Math.sin(heure.depuis * 3.9))]!;
       // le trait rouge sous le bronze s'élargit quand le coup le fait trembler

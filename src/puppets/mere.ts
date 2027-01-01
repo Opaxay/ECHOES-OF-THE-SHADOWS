@@ -7,7 +7,7 @@ import { tenir } from './appuis';
 import { atelier, bruit, enRoute, lisse, plus, sanglot, TAU, type Anim, type Cle, type Pas } from './pose';
 import { cercle, chaussure, enveloppe, robe, type Plume } from './plume';
 import { buste, humain, pas, tabouret, vitesse } from './humain';
-import { corps, dans, entre, p, REPOS, surTete, va, type Corps, type Gabarit, type P } from './squelette';
+import { corps, dans, dir, entre, p, REPOS, surTete, va, type Corps, type Gabarit, type P } from './squelette';
 import type { Instant } from './personnage';
 import { CONTACT } from './contacts';
 import { lampeHuile } from './lampe';
@@ -92,6 +92,8 @@ const VIDE: PuppetPose = { by: 28, bx: 0, bust: 4, dos: 14, cou: 12, tete: 24, c
 const TIENT_BALLE: PuppetPose = { balle: 1, by: 28.1, bx: 0, bust: 4, dos: 12, cou: 16, tete: 32, c1: 0, c2: 0, m1x: 8.4, m1y: -7.5, a1: -20, o1: 0.4, k1: 1, m2x: 9.4, m2y: -8, a2: -20, o2: 0.4, k2: 1, f1a: 0, f2a: 0 };
 /** à terre contre la porte, le front sur le bois ; une paume levée à la hauteur d'une main plus petite */
 const A_TERRE: PuppetPose = { ...porte, by: 7, bust: 33, dos: 17, cou: 14, tete: 40, t1y: 19, a1: 2, o1: 1, t2y: 11, a2: 6, o2: 0.3, f1x: -5.5, f2x: -7.5, f1a: -60, f2a: -60 };
+/** Le bras qui fauche l'air d'un seul élan, de l'angle `a0` à `a1` (0 = droit en haut, 90 = devant) : il part de rien, file au milieu, s'éteint. */
+const fauche = (t0: number, t1: number, a0: number, a1: number, r0: number, r1: number): Cle[] => Array.from({ length: 9 }, (_, i) => { const u = i / 8, s = lisse(0, 1, u), a = (a0 + (a1 - a0) * s) * Math.PI / 180, r = r0 + (r1 - r0) * s; return [t0 + (t1 - t0) * u, { m1x: r * Math.sin(a), m1y: r * Math.cos(a) }] as Cle; });
 // ───── fin des poses
 /** sanglots posés par-dessus n'importe quel geste */
 const pleure = (k: number, periode = 2.6) => (t: number, q: PuppetPose) => { const s = sanglot(t, periode) * k; plus(q, 'ep', 2 * s); plus(q, 'dos', -5 * s); plus(q, 'tete', -7 * s); plus(q, 'by', 0.5 * s); };
@@ -266,21 +268,23 @@ const anims: Record<string, Anim> = {
     [1.7, { bust: 24, m1x: 14, m1y: -7, m2x: 13, m2y: -8 }], [1.92, { drap: 1 }], [1.96, { drap: 0, bust: 20, bx: 2 }], [2.02, { f2a: -20 }], [2.22, { bust: -7, dos: 0, bx: -1.4, by: 27.2, f2a: 0, tete: 26, cou: 2, m1x: 9.4, m1y: 6.4, a1: 60, o1: 0.7, k1: 1, m2x: 4, m2y: -14, o2: 0.4, ep: 1.4 }], [2.7, { bust: -6, tete: 28, m1x: 9, m1y: 6 }],
     [3.3, { bust: 6, dos: 12, bx: 0, by: 27.8, tete: 34, cou: 14, m1x: 5.6, m1y: -13, a1: 40, o1: 0.6, m2x: 6.6, m2y: -12.4, a2: 40, o2: 0.6, ep: 0 }], [3.55, { m1y: -17, m2y: -16.4 }], [3.8, { m1y: -12.6, m2y: -12 }], [4.05, { m1y: -17, m2y: -16.4 }], [4.3, { m1y: -13.4, m2y: -13, f1x: 4, f2x: -5 }], [5, VIDE],
   ], { fondu: 0.3, evts: [{ t: 1.46, nom: 'lache' }, { t: 1.9, nom: 'feu' }, { t: 3.4, nom: 'essuie' }], plus: (t, q) => { const u = Math.max(0, t - 1.46); q.jx = 21 + 100 * u; q.jy = 44 + 26 * u - 110 * u * u; if (t < 1.96) q.trem = 0.12; } }),
-  // Elle l'envoie d'en bas, sans regarder où. Le bras retombe tout seul ; ses yeux sont déjà revenus au feu.
-  jette_bas: cles(3, false, [
-    [0, TIENT_BALLE], [0.5, { tete: 37, m1y: -6.6, m2y: -7.2 }], [0.62, { tf: 1 }], [0.86, { tf: -1, tete: 18, cou: 2, dos: 8 }], [0.98, { bust: -5, bx: -2, m1x: -15, m1y: -9, k1: -0.4, a1: 0, o1: 0.3, m2x: 6, m2y: -9, o2: 0.6, by: 27.4 }], [1.2, { bust: 13, bx: 2, m1x: 15, m1y: -9.4, a1: -20, o1: 0.7, k1: 1, m2x: 1, m2y: -14, f2a: -16 }],
-    [1.38, { bust: 15, m1x: 15.6, m1y: -4, o1: 1 }], [1.62, { bust: 12, m1x: 13, m1y: -8 }], [1.92, { m1x: 5, m1y: -17.4, bust: 6, bx: 0.4, f2a: 0, o1: 0.4 }], [2.08, { m1x: 1.4, m1y: -18 }], [2.3, { m1x: 2.8, tf: -1, tete: 22 }], [3, { ...VIDE, tf: -1, tete: 20, cou: 4, dos: 8 }],
-  ], { fondu: 0.15, evts: [{ t: 1, nom: 'elan' }], plus: (t, q) => { q.balle = t > 1.2 ? 0 : 1; } }),
   // Elle la garde contre elle. Elle pourrait la garder.
   serre_balle: cles(2.4, false, [
     [0, TIENT_BALLE], [0.7, { m1x: 5.4, m1y: -5.4, a1: 20, m2x: 6.6, m2y: -3.4, a2: 30, o1: 0.2, o2: 0.2, bust: 8, dos: 18, cou: 18, tete: 44, by: 27.4, ep: 1 }], [2, { tete: 46, bust: 9 }], [2.4, { tete: 40, ep: 1.6, bust: 7 }],
   ], { fondu: 0.2, plus: (t, q) => { q.balle = 1; const k = lisse(0.6, 0.9, t) * (1 - lisse(2, 2.3, t)); if (k > 0) pleure(0.75 * k, 1.3)(t - 0.6, q); } }),
-  // Tout le corps, cette fois. Elle reste pliée sur son geste, le souffle court, puis elle se redresse comme on se réveille.
-  jette_loin: enRoute(cles(3.2, false, [
-    [0, { ...TIENT_BALLE, m1x: 5.4, m1y: -5.4, a1: 20, m2x: 6.6, m2y: -3.4, a2: 30, o1: 0.2, o2: 0.2, bust: 7, dos: 18, cou: 18, tete: 40 }], [0.42, { bust: -15, dos: -4, cou: 4, tete: 4, by: 27, bx: -3, m1x: -12, m1y: -1, k1: -0.5, a1: 0, m2x: 9, m2y: -4, o2: 0.7, a2: 0, ep: 1 }],
-    [0.64, { bust: 22, dos: 10, bx: 3, by: 26.4, m1x: 15.4, m1y: -5, k1: 1, o1: 0.7, tete: 6, m2x: -6, m2y: -13, f2a: -24, bouche: 0.6 }], [0.86, { bust: 33, m1x: 9, m1y: -15, o1: 1, by: 25.4, tete: 12 }], [1.1, { bust: 34, dos: 14, m1x: 5, m1y: -17, by: 25.2, bx: 2, tete: 18, bouche: 0.4 }], [1.35, { bust: 31, ep: 2 }], [1.6, { bust: 33, ep: 0 }], [1.85, { bust: 30, ep: 1.6, bouche: 0.2 }],
+
+  // ───── la balle : elle rebondit ─────
+  // Un petit creux des genoux, les deux mains dessous, et elle la laisse monter.
+  fait_sauter: cles(2.5, false, [
+    [0, TIENT_BALLE], [0.2, { m1x: 8, m1y: -8.4, tete: 30 }], [0.5, { by: 25.8, bust: 9, dos: 14, tete: 20, m1x: 6, m1y: -17.6, k1: 0.5, a1: 20, m2x: 6.6, m2y: -15 }], [0.62, { m1x: 8.2, m1y: -15, a1: 6 }], [0.74, { by: 27.4, bust: 5, m1x: 11, m1y: -10.6, a1: -16, m2x: 9, m2y: -12 }], [0.88, { by: 28.5, bust: 1, dos: 8, tete: 6, m1x: 12.8, m1y: -7.4, k1: 1, o1: 1, a1: -24, m2x: 11, m2y: -8.4, f2a: -10 }],
+    [1.1, { m1x: 13.4, m1y: -6, tf: 1 }], [1.3, { m1x: 11.4, m1y: -8, a1: -10 }], [1.45, { tf: -1, tete: 18, cou: 2, by: 28, f2a: 0 }], [1.9, { m1x: 5, m1y: -15.6, o1: 0.4 }], [2.5, { ...VIDE, tf: -1, tete: 20, cou: 4, dos: 8 }],
+  ], { fondu: 0.15, evts: [{ t: 0.58, nom: 'elan' }] }),
+  // Elle la lève au-dessus d'elle et l'abat de toutes ses forces. C'est le plancher qui la renvoie.
+  claque_balle: cles(3.2, false, [
+    [0, { ...TIENT_BALLE, m1x: 5.4, m1y: -5.4, a1: 20, m2x: 6.6, m2y: -3.4, a2: 30, o1: 0.2, o2: 0.2, bust: 7, dos: 18, cou: 18, tete: 40 }], [0.1, { m1x: 7.4, m1y: -3 }], [0.24, { m1x: 7, m1y: 5, k1: 1 }], [0.42, { bust: -13, dos: -4, cou: 2, tete: -8, by: 28.6, bx: -1.6, k1: 0.9, a1: 0, m2x: 6, m2y: 10, o2: 0.7, a2: 0, ep: 1.4 }],
+    ...fauche(0.42, 0.98, -12, 172, 15, 18.8), [0.66, { bust: 14, dos: 8, o1: 0.8 }], [0.78, { bx: 1.4, by: 25.8 }], [0.92, { bust: 36, dos: 12, a1: 0, o1: 1, tete: 10, m2x: 2, m2y: -16, f2a: -24, bouche: 0.6 }], [1.05, { bust: 38, by: 24.8, tete: 0 }], [1.25, { bust: 34, dos: 14, m1x: 4, m1y: -17.4, by: 25.2, bx: 2, tete: 14, bouche: 0.4 }], [1.4, { bust: 31, ep: 2 }], [1.65, { bust: 33, ep: 0 }], [1.9, { bust: 30, ep: 1.6, bouche: 0.2 }],
     [2.5, { ...VIDE, bust: 12, dos: 16, tete: 36, bouche: 0 }], [3.2, { ...VIDE, tete: 32 }],
-  ], { fondu: 0.25, evts: [{ t: 0.42, nom: 'elan' }, { t: 0.6, nom: 'pas' }], plus: (t, q) => { q.balle = t > 0.64 ? 0 : 1; q.trem = 0.35 * lisse(0.6, 0.9, t); } }), [[0, 0], [0.3, 0], [0.62, 3], [1.9, 3], [2.5, 0], [3.2, 0]], { f1: [1.5, [0.36, 0.6, 9, 2.4], [2.05, 2.4, 1.5, 1.6]], f2: [-1.6] }),
+  ], { fondu: 0.25, evts: [{ t: 0.48, nom: 'elan' }], plus: (t, q) => { q.trem = 0.35 * lisse(0.66, 0.95, t); } }),
   // Elle a entendu. Tout s'arrête, sauf qu'elle ne se retourne pas.
   se_raidit: cles(3.4, false, [
     [0, { by: 27.4, bust: 9, dos: 20, cou: 20, tete: 42, m1x: 8, m1y: 2.6, a1: -24, o1: 0.2, m2x: 3.4, m2y: -11.6, a2: 90, o2: 0.1, f1x: 3, f2x: -3 }], [0.14, { ep: 2.4, tete: 24, dos: 12 }, 'choc'], [0.5, { bust: 1, dos: 5, cou: 8, tete: 8, m1x: 7.4, m1y: -1, by: 27.9, ra: 0 }], [1.4, { m1x: 6, m1y: -5, o1: 0, ep: 2, ra: 0, tete: 7 }], [2.2, { tete: 20, cou: 12, ra: 0.6, ep: 1.6, m1x: 5, m1y: -8 }], [3.4, { tete: 34, cou: 16, dos: 14, bust: 6, ep: 1, m1x: 4.4, m1y: -9 }],
@@ -311,8 +315,8 @@ const anims: Record<string, Anim> = {
 
   // Elle plie les genoux comme on plie du linge. Elle la garde un instant au ras du sol avant de se relever avec.
   ramasse: cles(2.3, false, [
-    [0, {}], [0.95, { by: 13.4, bx: -4, bust: 34, dos: 22, cou: 8, tete: 40, f1x: 6, f2x: -14, f2a: -56, c1: 1, t1x: CONTACT.ramasseMere - 0.4, t1y: 5.4, a1: 172, o1: 0.8, m2x: 5, m2y: -7, a2: -20 }],
-    [1.3, { by: 13.2, bx: -4, bust: 35, tete: 44, c1: 1, o1: 0.4, t1x: CONTACT.ramasseMere - 0.4, t1y: 5.4 }],
+    [0, {}], [0.95, { by: 13.4, bx: -4, bust: 34, dos: 22, cou: 8, tete: 40, f1x: 6, f2x: -14, f2a: -56, c1: 1, t1x: CONTACT.ramasseMere - 0.4, t1y: 6, a1: 172, o1: 0.8, m2x: 5, m2y: -7, a2: -20 }],
+    [1.3, { by: 13.2, bx: -4, bust: 35, tete: 44, c1: 1, o1: 0.4, t1x: CONTACT.ramasseMere - 0.4, t1y: 6 }],
     [2.3, { by: 28.1, bx: 0, bust: 4, dos: 12, cou: 16, tete: 32, f1x: 1.5, f2x: -1.6, f2a: 0, c1: 0, m1x: 8.4, m1y: -7.5, a1: -20, m2x: 9.4, m2y: -8, o2: 0.4 }],
   ], { fondu: 0.35, evts: [{ t: 1.1, nom: 'prend' }], plus: (t, q) => { q.balle = t > 1.1 ? 1 : 0; } }),
 
@@ -498,8 +502,8 @@ function dessiner(pl: Plume, c: Corps, i: Instant) {
   if (q.balle! > 0.5) { const b = entre(auBout(c), libre, q.jl!); pl.rond(b, CONTACT.balle, 90); pl.ajour(b); }
   if (q.lampe! > 0.5) lampeHuile(pl, enMain(c), 1, i.t);
 }
-/** la balle, dans sa main */
-const auBout = (c: Corps): P => va(c.po1, p(1.4, 2.4));
+/** la balle, au creux de ses doigts : elle prolonge le poing, où qu'il aille */
+const auBout = (c: Corps): P => va(c.po1, dir(c.am1), 3.1);
 /** la coupe repose sur ses doigts */
 const enMain = (c: Corps): P => va(c.po1, p(1.4, 0.8));
 function bras(pl: Plume, c: Corps, n: 1 | 2, l: number) {

@@ -7,7 +7,7 @@ import { compose } from '../../src/art/chars';
 import type { Frame } from '../../src/core/types';
 import { LEG_DIRS, SQUASH, STANCE, capOf, strideOf, torsoYaw, yawOf, type Gait } from '../../src/art/stride';
 import { belleOiseau } from './oiseau';
-import { VSim, buildVeilleur, vrig, type VEnv, type VPose } from './veilleur';
+import { VSim, bell, buildVeilleur, vrig, type VEnv, type VPose } from './veilleur';
 import { gait, shade } from './veilleur_clips';
 import { Mesh } from './mesh';
 import { shoot } from './pixel';
@@ -86,14 +86,14 @@ export const poseA = (s: Scene, t: number): VPose => {
 };
 const CADRE = { w: 300, h: 190, ax: 130, ay: 130 };
 /** Les images de `de` à `a`, `fps` par seconde ; `boucle` : la dernière rejoint la première. `hand` : où est son corps, px de l'écran depuis l'ancre, et 1 quand il a le genou à terre. Ses ombres de contact sont peintes. */
-export function cuire(s: Scene, de: number, a: number, fps = 30, o: { boucle?: boolean; events?: Record<number, string>; cadre?: typeof CADRE } = {}): Baked {
+export function cuire(s: Scene, de: number, a: number, fps = 30, o: { boucle?: boolean; events?: Record<number, string>; cadre?: typeof CADRE; /** sa cloche ; défaut, celle à l'oiseau */ tete?: typeof bell } = {}): Baked {
   const DT = 1 / 240, env: VEnv = { wind: [0, 0, 0], gust: s.souffle ?? 2.4, period: o.boucle ? a - de : 4, ground: [0, 0, 0] }, p0 = poseA(s, -s.avant), droit = (k: number): VPose => ({ ...p0, hpitch: p0.hpitch * k, lean: p0.lean * k }), r0 = s.racine(-s.avant);
   const sim = new VSim(droit(0), 0, env), pas = (p: VPose, way: number) => sim.step(p, 0, DT, way);
   for (let k = 0; k < 1; k += DT / .6) pas(droit(k), r0.jambes); sim.t = 0;
   let t = -s.avant, avant = r0; const aller = (fin: number) => { while (t < fin - 1e-9) { const h = Math.min(DT, fin - t); t += h; const r = s.racine(t), e = s.env?.(t) ?? {}, v: V = [(r.x - avant.x) / h, (r.y - avant.y) / h / SQUASH, 0]; avant = r; env.wind = [v[0] * .45 + (e.vent?.[0] ?? 0), v[1] * .45 + (e.vent?.[1] ?? 0), e.vent?.[2] ?? 0]; env.drag = e.epais ?? 3; env.grip = e.grip; pas(poseA(s, t), r.jambes); } };
   if (o.boucle) aller(de); const n = Math.round((a - de) * fps) + (o.boucle ? 0 : 1), shots: Shot[] = []; let gardees = 0;
   for (let i = 0; i < n; i++) {
-    const u = de + i / fps; aller(u); const r = s.racine(u), p = poseA(s, u), rig = vrig(p, 0, r.jambes), m = new Mesh(), b = buildVeilleur(m, rig, sim, p, s.tinte?.(u) ?? 0, true, undefined, (q, c) => belleOiseau(q, c)), c = o.cadre ?? CADRE; let f = shoot(m, { ss: 4, crumb: 30, ...c });
+    const u = de + i / fps; aller(u); const r = s.racine(u), p = poseA(s, u), rig = vrig(p, 0, r.jambes), m = new Mesh(), b = buildVeilleur(m, rig, sim, p, s.tinte?.(u) ?? 0, true, undefined, o.tete ?? ((q, c) => belleOiseau(q, c))), c = o.cadre ?? CADRE; let f = shoot(m, { ss: 4, crumb: 30, ...c });
     for (const j of [0, 1] as const) { const q = pied(s.pieds[j], u); if (!q.porte) continue; const h = Math.round(capOf(q.lacet * deg) / TAU * LEG_DIRS), o1 = shade(h / LEG_DIRS * TAU).frame; f = compose({ ...o1, ax: o1.ax - Math.round(q.x), ay: o1.ay - Math.round(q.y * SQUASH) }, f); }
     const last = shots.at(-1); if (last && gardees < TIENT && ecart(last.frame, f) < PAREIL) { f = last.frame; gardees++; } else gardees = 0;
     shots.push({ frame: f, hand: [r.x, r.y, 0], bell: [b.o[0], b.o[1] * SQUASH, b.o[2]] });

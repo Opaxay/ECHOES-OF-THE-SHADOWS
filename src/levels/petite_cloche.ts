@@ -17,8 +17,8 @@ const AUTOUR: readonly Vec2[] = [22, 28, 34, 18].flatMap(r => [20, 160, 0, 180, 
 export class PetiteCloche {
   /** où elle est, au sol ; null quand il l'a */ at: Vec2 | null = null;
   private uid = 0; /** où l'on se tient pour elle, quand elle est posée sur un meuble */ private pied: Vec2 | null = null; private attend = 0; /** avant qu'elle ne réponde encore, s */ private retient = 0; private lueur: Light | null = null;
-  /** `salle` : un nom par salle, elle s'y ramasse une fois par vie. `libre` : aucune scène ne tient le héros. `tient` : elle le prend, elle le rend. `prise` : il l'a. `appelle` : il allait la laisser, elle tinte ; le lieu montre qui la fait tinter. */
-  constructor(private w: World, private salle: string, private o: { libre(): boolean; tient(oui: boolean): void; prise?(): void; appelle?(): void }) {}
+  /** `salle` : un nom par salle, elle s'y ramasse une fois par vie. `libre` : aucune scène ne tient le héros. `tient` : elle le prend, elle le rend. `prise` : il l'a. */
+  constructor(private w: World, private salle: string, private o: { libre(): boolean; tient(oui: boolean): void; prise?(): void }) {}
   /** L'a-t-il en entrant ici ? Oui, sauf s'il vient d'y mourir et ne l'a pas encore reprise. */
   get gardee() { return !this.w.revenu || !!this.w.flags['cloche_' + this.salle]; }
   /** Dans init() : sur lui, ou au sol. `jamais` : il ne l'a encore jamais eue. `la` : là où elle doit être ; défaut, tout près de lui. */
@@ -63,7 +63,7 @@ export class PetiteCloche {
     const w = this.w, p = w.player, at = this.at!, l = this.lueur!, z = l.pos.z - 22; this.o.tient(true); p.vel.x = p.vel.y = 0; yield .1;
     if (this.attend <= 0) {
       if (p.hasLantern) { this.vers(at); p.anim = 'refuse_l'; yield .6; } else { w.run(this.eclairer(1.5)); p.anim = 'tete_nue'; for (const [s, g] of [[.36, .5], [.21, .4]] as const) { yield s; w.audio.sfx('touch', { ...p.pos, gain: g, rate: 1.5 }); } yield .4; } p.anim = null; this.vers(at); yield .2;
-      this.o.appelle?.(); yield .15; w.audio.sfx('bell', { ...at, gain: .34, rate: 1.6 }); w.ping({ ...at, z: z + 4 }, .3); w.run(pendant(2, k => { const s = Math.sin(k * Math.PI); l.intensity = .6 + 2.2 * s; l.radius = 40 + 44 * s; })); yield .8; this.attend = K.encore;
+      yield .15; w.audio.sfx('bell', { ...at, gain: .34, rate: 1.6 }); w.ping({ ...at, z: z + 4 }, .3); w.run(pendant(2, k => { const s = Math.sin(k * Math.PI); l.intensity = .6 + 2.2 * s; l.radius = 40 + 44 * s; })); yield .8; this.attend = K.encore;
     } else { this.vers(at); yield .25; }
     this.vers(at); yield .1; const route = chemin(w, p.pos, this.pied ?? at, CORPS.heros) ?? []; let d = 0; if (route.length) { const g = suivre(p, route, K.allure, c => { this.face(c); }); p.anim = 'walk'; for (let n = g.next(); !n.done && d < K.pas; n = g.next()) { d += K.allure / 60; yield 0; } } p.anim = null; this.o.tient(false);
   }

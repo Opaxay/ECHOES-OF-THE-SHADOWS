@@ -74,6 +74,8 @@ export interface Personnage<S = unknown> {
   articulations(s: S, i: Instant): P[];
   /** la matière de chacune, dans le même ordre (encre.ts) : ce qu'elle cède au mouvement, 0 un pied posé ou une main qui tient, 1 un coude ; ce qui, autour d'elle, ne se déforme pas */
   matiere?(s: S, i: Instant): readonly (readonly [cede: number, bloc: number])[];
+  /** c'est une petite chose ronde : où, de quels rayons, et le jour de sa couture. Son bord est doux (voir `perle`, raster.ts), et `dessiner` ne sert plus qu'au carnet */
+  perle?(s: S, i: Instant): { o: P; rx: number; ry: number; /** rad : où pointe `ry`, 0 = vers le haut */ vers?: number; couture: P; jour: number };
   /** 0..1 : de combien elle coule d'une pose à l'autre. Défaut 0 : une chose, ou une forme que le joueur doit reconnaître, garde son trait */
   encre?: number;
   /** dans cette forme ce n'est plus un corps mais une chose : elle ne coule pas */

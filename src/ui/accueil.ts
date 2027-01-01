@@ -1,32 +1,18 @@
 /**
- * L'ACCUEIL, joué par le vrai moteur : quelqu'un de tout petit, une lanterne, un mur immense. Chaque ligne du menu a son ombre.
+ * L'ACCUEIL, joué par le vrai moteur : quelqu'un de tout petit, une lanterne, un mur immense. Chaque ligne du menu a sa scène, peinte sur les briques (fresque.ts).
  * Rien n'est écrit ici : le titre et le menu se posent par-dessus (enseigne.ts, index.ts).
  */
-import type { Light, Particle, Puppet, RGB, Scene, Vec2 } from '../core/types';
+import type { Light, Particle, RGB, Scene, Vec2 } from '../core/types';
 import type { CharFrame, CharId, CharSet } from '../art/chars';
 import { HERO, heroReach } from '../art/stride';
 import { ACCUEIL, ACCUEIL_DOS, ACCUEIL_GEO as G, crete, DOS } from '../levels/accueil.room';
-import { lookAt, setAnim, updatePuppet, verser } from '../puppets/index';
 import { legOf, march, type Foot } from '../world/feet';
-import { clamp, easeOut, hash, mix, noise, smooth } from './gfx';
+import { clamp, hash, mix, noise, smooth } from './gfx';
+import { Fresque } from './fresque';
 
 type Depart = 'new' | 'continue' | 'quit' | 'nuit';
 export type Acte = 'continue' | 'new' | 'chapters' | 'options' | 'credits' | 'quit';
-interface Figure { acte: Acte | 'passant'; troupe: Puppet[]; k: number; sort: boolean; t: number }
-
-const ombre = (o: Pick<Puppet, 'kind' | 'x' | 'scale' | 'facing' | 'anim'> & Partial<Puppet>): Puppet => ({ z: 0, screenId: 'mur', animTime: 0, alpha: 0, eyes: 0, dread: 0, ...o });
-const TROUPES: Record<Acte, (chapitres: number) => Puppet[]> = {
-  new: () => [ombre({ kind: 'enfant', x: G.axe + 26, scale: 2.35, facing: -1, anim: 'cerf_volant' })],
-  continue: () => [ombre({ kind: 'chien', x: G.axe - 14, scale: 4.6, facing: 1, anim: 'attend_assis', eyes: .5 })],
-  // autant que de chapitres, chacun un peu plus grand que le précédent
-  chapters: n => { const pas = Math.min(48, 116 / n); return Array.from({ length: n }, (_, i) => ombre({ kind: 'enfant', x: G.axe + (i - (n - 1) / 2) * pas, scale: 2 + 1.5 * (i + 1) / n, facing: 1, anim: 'debout', animTime: i * 1.3 })); },
-  options: () => [ombre({ kind: 'enfant', x: G.axe - 12, scale: 3.4, facing: 1, anim: 'mains' })],
-  credits: () => [ombre({ kind: 'enfant', x: G.axe + 6, scale: 3.2, facing: 1, anim: 'rit' })],
-  quit: () => [ombre({ kind: 'eteigneur', x: G.axe + 48, scale: 2.25, facing: -1, anim: 'incline_tete', eyes: .6 })],
-};
-const vers = (l: readonly Puppet[], x: number) => l.reduce<Puppet | null>((a, p) => a && Math.abs(a.x - x) <= Math.abs(p.x - x) ? a : p, null);
-/** La première ombre met ce temps à naître du mur ; ensuite l'une coule dans l'autre. Celles qui n'ont personne en qui couler s'en vont plus vite. */
-const LEVE = .55, EFFACE = .3, POUSSIERES = 34;
+const ACTES: readonly Acte[] = ['new', 'continue', 'chapters', 'options', 'credits', 'quit'], POUSSIERES = 34;
 /** Il sonne (geste du jeu, pris une image avant le contact), puis sort la lanterne de sous sa cape. Images, et images par seconde. */
 const SONNE = { de: 4, coup: 5, fin: 12, fps: 15 }, DECOUVRE = { feu: 3, fin: 7, fps: 20 };
 /** les mêmes instants, en secondes depuis l'appui */
@@ -47,14 +33,18 @@ export class Accueil {
   power = 0; choc = 0;
   reduceFlash = false;
   chapitres = 1;
+  /** ceux qu'on a déjà atteints */
+  ouverts = 0;
+  /** les scènes peintes sur le mur, une par ligne du menu */
+  private readonly fresque = new Fresque();
   /** l'autre décor (DOS) */
   dos = false;
-  /** chapitre désigné : les ombres des autres pâlissent */
+  /** chapitre désigné : les autres niches pâlissent */
   choix: number | null = null;
   /** 0..1 : l'invitation à sonner, qui vient quand la vue s'est posée et s'en va avec l'appui */
   appel = 0;
   /** secondes depuis l'appui, puis depuis le coup de cloche ; -1 : rien encore (de retour du jeu, il sort sa lanterne sans sonner) */
-  private geste = -1; private frappe = -1; private allumee = false; private figures: Figure[] = []; private acte: Acte | null = null;
+  private geste = -1; private frappe = -1; private allumee = false; private acte: Acte | null = null;
   private vue: Vec2 = { x: 0, y: 0 }; private oeil: Vec2 | null = null; private calme = 0;
   private depart: { vers: Depart; t: number } | null = null; private corbeau = { x: 0, y: 0, t: -1 };
   private hero = { x: 0, y: 0, dir: 'n' as 'n' | 'e', pas: 0 }; private pieds: [Foot, Foot] | null = null;
@@ -62,7 +52,7 @@ export class Accueil {
 
   /** `retour` : on revient du jeu, la vue est déjà presque en bas. */
   reset(retour: boolean) {
-    this.time = 0; this.retour = retour; this.geste = this.frappe = -1; this.appel = 0; this.intro = retour ? .55 : 0; this.power = this.choc = 0; this.allumee = false; this.figures = []; this.acte = null; this.depart = null; this.vue = { x: 0, y: 0 }; this.oeil = null; this.calme = 0; this.choix = null;
+    this.time = 0; this.retour = retour; this.geste = this.frappe = -1; this.appel = 0; this.intro = retour ? .55 : 0; this.power = this.choc = 0; this.allumee = false; this.acte = null; this.depart = null; this.vue = { x: 0, y: 0 }; this.oeil = null; this.calme = 0; this.choix = null; this.fresque.reset();
     this.hero = { ...G.hero, dir: 'n', pas: 0 }; this.pieds = null; this.corbeau = { x: G.perchoir.x, y: G.wallY - crete(G.perchoir.x), t: -1 };
   }
   /** la vue est posée, ou presque */
@@ -74,20 +64,16 @@ export class Accueil {
   coup = false;
   /** la flamme est sortie : le menu est là */
   get eclaire() { return this.allumee; }
-  /** Tout ce que l'accueil montrera, une ombre par ligne, fondu au noir : à dessiner une fois au lancement. */
+  /** Tout ce que l'accueil montrera, une scène par ligne, fondu au noir : à dessiner une fois au lancement. */
   repetition(): Scene[] {
     const a = new Accueil(this.chars); Object.assign(a, { dos: this.dos, chapitres: this.chapitres, intro: 1, time: 4, power: 1, allumee: true, geste: SORT, frappe: .1 }); a.corbeau.t = .3; const noire = () => { const s = a.scene(); s.post.fade = 1; return s; };
-    return a.dos ? [noire()] : (Object.keys(TROUPES) as Acte[]).map(q => { a.montrer(q); for (let i = 0; i < 6; i++) a.update(.1, null, false); return noire(); });
+    return a.dos ? [noire()] : ACTES.map(q => { a.montrer(q); for (let i = 0; i < 6; i++) a.update(.1, null, false); return noire(); });
   }
   allumer() { if (this.allumee) return; this.allumee = true; this.choc = 1; this.envole(); }
   /** le corbeau n'attend pas la suite */
   private envole() { if (this.corbeau.t < 0) this.corbeau.t = 0; }
   montrer(a: Acte) {
-    if (this.acte === a || this.dos) return; this.acte = a; const de = this.figures.filter(f => f.acte !== 'passant' && !f.sort).flatMap(f => f.troupe), troupe = TROUPES[a](this.chapitres), k = Math.max(0, ...this.figures.map(f => f.acte === 'passant' || f.sort ? 0 : f.k));
-    // celle qu'on voyait coule dans la nouvelle, et se partage en deux au plus ; les autres naissent du mur, ou s'y boivent
-    const verse = new Set<Puppet>(); for (const p of [...troupe].sort((p, q) => Math.abs(p.x - G.axe) - Math.abs(q.x - G.axe)).slice(0, 2)) { const d = vers(de, p.x); if (d && verser(d, p)) { p.alpha = d.alpha; verse.add(d); } }
-    for (const f of this.figures) if (f.acte !== 'passant') { f.sort = true; f.troupe = f.troupe.filter(p => !verse.has(p)); }
-    this.figures.push({ acte: a, troupe, k: verse.size ? k : 0, sort: false, t: 0 });
+    if (this.acte === a || this.dos) return; this.acte = a; this.fresque.montrer(a);
   }
   /** 'nuit' : la flamme baisse, et c'est tout */
   partir(vers: Depart) { this.depart = { vers, t: 0 }; }
@@ -99,29 +85,17 @@ export class Accueil {
     if (this.geste < 0 && this.retour && !this.dos && this.arrive) this.geste = SORT;
     else if (this.geste >= 0) { const g = this.geste; this.geste += dt; this.coup = g < COUP && this.geste >= COUP; if (this.coup) { this.frappe = this.geste - COUP; this.envole(); } if (this.geste >= FEU) this.allumer(); }
     const d = this.depart, but = this.allumee ? 1 : 0; this.power += (but - this.power) * Math.min(1, dt * 5);
-    // la vue suit un peu la souris, et les ombres la suivent des yeux
+    // la vue suit un peu la souris
     if (pointeur) { this.oeil = { ...pointeur }; this.calme = 0; } else this.calme += dt; if (this.calme > 3.5) this.oeil = null;
     const vx = this.oeil ? (this.oeil.x - 240) / 240 * 9 : Math.sin(this.time * .16) * 5, vy = this.oeil ? (this.oeil.y - 135) / 135 * 4 : 0, k = Math.min(1, dt * 1.8); this.vue.x += (vx - this.vue.x) * k; this.vue.y += (vy - this.vue.y) * k;
 
-    const cam = this.cam, regard = this.oeil ? { x: this.oeil.x + cam.x, z: G.wallY - this.oeil.y - cam.y } : { x: G.hero.x + 4, z: 6 };
-    for (const f of this.figures) {
-      f.t += dt; f.k = clamp(f.k + (f.sort ? -dt / EFFACE : this.power > .35 ? dt / LEVE : 0));
-      for (const [i, p] of f.troupe.entries()) {
-        const but = easeOut(f.k) * .96; p.coule = f.sort || f.t < LEVE + .3; updatePuppet(p, dt); p.alpha = f.acte === 'chapters' && this.choix !== null && this.choix !== i ? Math.max(but * .3, p.alpha - dt * 2.4) : Math.min(but, p.alpha + dt * 6);
-        if (f.acte === 'passant') { p.x += p.facing * 9.24 * p.scale * dt; if (Math.abs(p.x - G.axe) > 330) f.sort = true; continue; }
-        lookAt(p, !this.oeil && (f.acte === 'credits' || f.acte === 'new' || f.acte === 'options' || f.acte === 'chapters') ? null : regard);
-        if (f.acte === 'options' && p.animTime > 6.4) setAnim(p, 'mains', { relance: true });
-        if (f.acte === 'quit' && p.animTime > 4) setAnim(p, 'debout');
-      }
-    }
-    this.figures = this.figures.filter(f => f.k > 0 || !f.sort);
     // personne ne touche à rien : quelqu'un d'autre passe
-    if (geste) for (const f of this.figures) { if (f.acte === 'passant') f.sort = true; } else if (!d && !this.dos && this.allumee && this.calme > 24 && !this.figures.some(f => f.acte === 'passant')) { this.calme = -30; this.figures.push({ acte: 'passant', troupe: [ombre({ kind: 'eteigneur', x: G.axe - 320, scale: 1.7, facing: 1, anim: 'marche' })], k: 0, sort: false, t: 0 }); }
+    if (!this.dos) { if (geste) this.fresque.laisser(); else if (!d && this.allumee && this.calme > 24 && !this.fresque.passe) { this.calme = -30; this.fresque.passer(); } this.fresque.update(dt, { feu: Math.min(1, this.force), ouverts: this.ouverts || this.chapitres, choix: this.choix, sobre: this.reduceFlash, depart: d }); }
 
     const c = this.corbeau; if (c.t >= 0 && !this.dos) { c.t += dt; if (c.t > .75) { c.x -= dt * 96; c.y -= dt * (30 + 26 * smooth(.75, 2, c.t)); } }
     if (!d) return; d.t += dt; const h = this.hero;
-    if (d.vers === 'new') { this.marcher(-Math.PI / 2, 26, dt); for (const f of this.figures) for (const p of f.troupe) { p.scale *= 1 + dt * 1.5 * d.t; p.dread = Math.min(1, d.t * .7); } }
-    if (d.vers === 'continue') { h.dir = 'e'; this.marcher(0, 44, dt); for (const f of this.figures) for (const p of f.troupe) if (p.kind === 'chien') { if (d.t > .15) setAnim(p, 'trotte'); lookAt(p, null); p.x += dt * 40 * p.scale * smooth(.2, .7, d.t); } }
+    if (d.vers === 'new') this.marcher(-Math.PI / 2, 26, dt);
+    if (d.vers === 'continue') { h.dir = 'e'; this.marcher(0, 44, dt); }
   }
 
   /** Même marche que dans le jeu : les pieds se posent et restent où ils sont. */
@@ -160,7 +134,7 @@ export class Accueil {
     if (k > .01) {
       const pos = { x: h.x + fl.x, y: h.y + fl.y, z: fl.z }, bond = 1 + .18 * this.choc;
       lights.push({ id: 'lanterne', pos, radius: 175 * (.4 + .6 * this.power) * bond, color: [1, .7, .36], intensity: k * 1.05, flicker, castsShadow: true });
-      // la même flamme, telle que le mur la reçoit de loin : sans elle le haut des grandes ombres se perdrait
+      // la même flamme, telle que le mur la reçoit de loin : sans elle le haut des peintures se perdrait
       lights.push({ id: 'mur', pos: { x: h.x + fl.x * .5, y: h.y + 96, z: 74 }, radius: 268 * (.55 + .45 * this.power) * bond, color: [1, .62, .32], intensity: k * .82, flicker: flicker * .8, castsShadow: false });
     }
     const c0 = this.frappe; if (c0 >= 0 && c0 < .9) {
@@ -173,11 +147,12 @@ export class Accueil {
       if (a > .03) particles.push({ x, y: G.wallY + 10 + 50 * w, z, size: 1, color: [1, .74, .42], alpha: a * .75, glow: .5 });
     }
     for (let i = 0; i < 5; i++) { const T = (t * .55 + i * .2) % 1, a = (1 - T) * k; particles.push({ x: h.x + fl.x + Math.sin(t * 3 + i * 2.1) * 3 * T + (hash(i, Math.floor(t * .55 + i * .2)) - .5) * 9, y: h.y + fl.y, z: fl.z + 3 + T * 30, size: 1, color: [1, .55, .2], alpha: a, glow: 1 }); }
+    sprites.push(...this.fresque.sprites); particles.push(...this.fresque.poussieres(Math.min(1, k)));
     const noir = Math.max(1 - smooth(0, .22, this.time / 3.4), d ? d.vers === 'quit' ? 0 : smooth(.7, 1.62, d.t) : 0);
     // éteindre, ici, c'est ce que c'est dans le jeu
     const snuff = d?.vers === 'quit' ? d.t < .5 ? Math.max(.001, .34 * (d.t / .5) ** 1.2) : Math.min(1, .341 + .659 * (d.t - .5) / 1.15) : 0;
     return {
-      roomId: ACCUEIL.id, cam, time: t, ambience: { ...ACCUEIL.ambience, ambient: soir(ACCUEIL.ambience.ambient, this.power), ambientGround: soir(ACCUEIL.ambience.ambientGround, this.power) }, lights: snuff > .34 ? [] : lights, objects: [], occluders: [], screens: ACCUEIL.screens, sprites, puppets: this.figures.flatMap(q => q.troupe), particles: snuff > .34 ? [] : particles, belief: [],
+      roomId: ACCUEIL.id, cam, time: t, ambience: { ...ACCUEIL.ambience, ambient: soir(ACCUEIL.ambience.ambient, this.power), ambientGround: soir(ACCUEIL.ambience.ambientGround, this.power) }, lights: snuff > .34 ? [] : lights, objects: [], occluders: [], screens: ACCUEIL.screens, sprites, puppets: [], particles: snuff > .34 ? [] : particles, belief: [],
       heroShadow: { pos: { x: h.x, y: h.y }, strength: 0, nature: 0 },
       post: { fade: snuff >= 1 ? 1 : noir, fadeColor: [.02, .016, .045], shake: snuff > .34 && !this.reduceFlash ? 7 * Math.max(0, 1 - (snuff - .34) * 5) : 0, flash: 0, vignette: .62, snuff, echoWave: 0, desat: 0 },
     };

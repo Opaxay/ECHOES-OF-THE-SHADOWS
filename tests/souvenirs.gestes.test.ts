@@ -37,11 +37,11 @@ function joue(level: Level, point: string, x: number, y: number, image: (gens: M
 
 describe('les gestes des souvenirs', { timeout: 120_000 }, () => {
   it('la balle : une seule, toujours quelque part, dans une main, une gueule ou l\'air, et elle finit à sa place', () => {
-    let avant: Point | null = null, main = 0, libre = 0, efface = false, avantLibre = false; const fin = { x: 0, z: 9 };
+    let avant: Point | null = null, main = 0, libre = 0, vue = false, efface = false; const fin = { x: 0, z: 9 };
     const { w, pire, duree } = joue(puits(), 'ami', 256, 258, gens => {
-      const b = gens.get('echo_balle'), c = gens.get('echo_chien'), e = gens.get('echo_enfant'), seule = !!b && b.alpha > 0; if (!c || !e || (efface ||= seule && b.alpha < 1)) return;
-      expect(seule && c.forme === 1).toBe(false); const t = c.forme === 1 ? attache(c, 'bouche')! : attache(e, 'bout')!, ici = seule ? { x: b.x, z: b.z } : { x: t.x, z: t.z - CONTACT.balle };
-      if (avant) { const d = loin(avant, ici); if (seule || avantLibre || c.forme === 1) libre = Math.max(libre, d); else main = Math.max(main, d); } avant = ici; avantLibre = seule; if (seule) Object.assign(fin, ici);
+      const b = gens.get('echo_balle'), c = gens.get('echo_chien'), e = gens.get('echo_enfant'), seule = !!b && b.alpha > 0; if (!c || !e || !(vue ||= seule && b.alpha === 1) || (efface ||= seule && b.alpha < 1)) return;
+      expect(seule && c.forme === 1).toBe(false); expect(seule || c.forme === 1).toBe(true); const t = attache(c, 'bouche')!, ici = seule ? { x: b.x, z: b.z } : { x: t.x, z: t.z - CONTACT.balle }, tenue = !!b?.dans; if (tenue) expect(loin(ici, { x: attache(e, 'bout')!.x, z: attache(e, 'bout')!.z - CONTACT.balle })).toBeLessThan(.5);
+      if (avant) { const d = loin(avant, ici); if (!tenue) libre = Math.max(libre, d); else main = Math.max(main, d); } avant = ici; if (seule) Object.assign(fin, ici);
     });
     expect(w.flags.echo_balle).toBe(1); expect(duree).toBeLessThan(29.5); expect(Math.abs(fin.x - 252)).toBeLessThan(.5); expect(fin.z).toBe(0);
     // la main fouette au moment du lancer ; lâchée ou dans la gueule, elle ne va jamais plus vite que ce lancer
