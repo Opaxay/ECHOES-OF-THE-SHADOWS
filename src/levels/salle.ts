@@ -254,7 +254,7 @@ export default function salle(): Level {
     h.ensemble('epaules_marche', 1); w.run((function* (): Script { yield 1.5; son('child_laugh', { x: h.p.x, y: N }, .5, 1.12); son('grelot', { x: h.p.x, y: N }, .8); })()); yield* h.va(LOIN_DE_LUI, 'epaules_marche');
     h.ensemble('pose_a_terre', -1); yield 1.7; son('grelot', { x: h.p.x, y: N }, .9); yield .3;
     // de moins en moins fort, de plus en plus loin, du côté des coulisses
-    const x1 = G.toile.x0 + 7; let la = false; w.run((function* (): Script { yield .8; h.geste('visiere', -1); yield 1; /* il le cherche, il va après lui ; à sa place, il n'y a plus personne */ yield* h.va(HOMME.x); la = true; })()); yield* h.fuir(x1, u => { w.audio.sfx('grelot', { x: h.petit?.x ?? x1, y: N, gain: .9 * (1 - u) ** 1.3 + .05, takes: [5, 6] }); }); w.audio.sfx('grelot', { x: x1 - 60, y: N, gain: .2, takes: [7] });
+    const x1 = G.toile.x0 + 7; let la = false; w.run((function* (): Script { yield .8; h.geste('visiere', -1); yield 1; /* il le cherche, il va après lui ; à sa place, il n'y a plus personne */ yield* h.va(HOMME.x); la = true; })()); yield* h.fuir(x1, (u, x) => { w.audio.sfx('grelot', { x, y: N, gain: .9 * (1 - u) ** 1.3 + .05, takes: [5, 6] }); }); w.audio.sfx('grelot', { x: x1 - 60, y: N, gain: .2, takes: [7] });
     // il cherche encore ; et puis il ouvre les bras
     yield () => la; h.geste('visiere', -1); yield 1.1; h.geste('bras_ouverts', -1); gens.tous('droit', p => p.q); yield 1.6; regarder(false); occupe = false; avancer(E.soir);
   }
@@ -281,11 +281,11 @@ export default function salle(): Level {
     occupe = true; regarder(true); const h = homme!, p = h.p; h.p.lookAt = undefined; conte.prendre('mannequin'); lacher(); fixer(); const cap: 1 | -1 = m.x >= p.x ? 1 : -1, e = h.naitre(m.x, m.z, m.h / 35, 'debout', -cap as 1 | -1); son('belief_lock', { x: e.x, y: N }, .8); son('grelot', { x: e.x, y: N }); gens.tous('penche', q => q.q * .3); h.geste('bras_ouverts', cap); yield .7;
     yield* h.sauter(); son('grelot', { x: e.x, y: N }, .9); yield .35; if (Math.abs(p.x - HOMME.x) > 2) { yield* h.va(HOMME.x); h.geste('bras_ouverts', cap); }
     // il court, et l'homme vient à lui, vers la lampe : leurs ombres grandissent ensemble. Tout le reste s'efface : la fenêtre s'éteint
-    w.run(seuls(1.3)); w.run(veilleuse()); const cible = p.x + cap * 48, T = Math.max(1, Math.abs(e.x - cible) / 62), x0 = e.x, court = Math.abs(e.x - cible) > 8; if (court) { w.audio.sfx('grelot', { x: e.x, y: N, takes: [5] }); joue(e, 'court', 0, -cap as 1 | -1); }
+    w.run(seuls(1.3)); w.run(veilleuse()); const cible = p.x + cap * 48, T = Math.max(1, Math.abs(e.x - cible) / 62), x0 = e.x, court = Math.abs(e.x - cible) > 8; if (court) { w.audio.sfx('grelot', { x: e.x, y: N, takes: [5] }); joue(e, 'court', 0, -cap as 1 | -1); /* cette prise-là s'éloigne, et lui, il arrive : un tintement de plus près, à mi-chemin */ w.run((function* (): Script { yield T / 2; son('grelot', { x: e.x, y: N }, .9); })()); }
     yield* pendant(T, k => { h.approche(lisse(k), cap); if (court) e.x = x0 + (p.x + cap * 48 - x0) * k; });
     // les bras se referment ; il n'y a plus un bruit. Et cela dure
     h.ensemble('saute_au_cou', cap); yield .3; son('cape', { x: p.x, y: N }, .9, .9); w.audio.hush?.({ depth: 1, fade: .06, keep: ['corps', 'cape'] }); gens.agitation = 0; yield 2; p.allure = e.allure = .12; yield .9;
-    w.audio.sfx('note_finale', {}); w.audio.hush?.(null, 3.5); gens.tous('droit', q => q.q * 2.4); yield 1.7;
+    /* le silence s'ouvre d'abord : derrière lui, la note était perdue */ w.audio.hush?.(null, 3.5); w.audio.sfx('note_finale', {}); gens.tous('droit', q => q.q * 2.4); yield 1.7;
     // il se relève avec lui, et ils reculent ensemble. Et là, le petit dans les bras : merci, vous
     p.allure = e.allure = 1; yield* pendant(2.3, k => { h.approche(1 - lisse(k), cap); }); yield* remercier(cap); h.ensemble('repose_saut', cap); /* le petit chapeau est tombé derrière lui : rien devant, tant qu'il ne l'a pas remis */ yield 1.7; w.run(seuls(.7, false)); yield .8; regarder(false); occupe = false; avancer(E.deux);
   }

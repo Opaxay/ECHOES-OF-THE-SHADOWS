@@ -2,6 +2,14 @@
 
 Un rapport par problème cité par le créateur : ses mots, la cause, la correction. Les images avant et après sont dans le PDF. Sans spoiler.
 
+## Retours du 1er janvier 2027
+
+### III et IV : Huit sons refaits à partir de vrais enregistrements
+- Ses mots : « ca sonne faux, pas assez lourd » (le marteau, la grande note), « c'est pas des son naturel » (les grelots, le vêtement, le souffle).
+- Cause : ces sons étaient entièrement calculés. La grande note du IV, en plus, ne s'entendait jamais : le silence d'avant l'avalait. Le grelot qui court se coupait toutes les demi-secondes.
+- Correction : de vrais grelots, une vraie enclume, du vrai tissu, une vraie respiration. Le créateur a choisi chaque son à l'oreille, entre deux versions. Le marteau du géant frappe deux coups d'un métal, puis un troisième plus lourd, d'un autre, et toujours dans cet ordre, même interrompu.
+- Vérifié : niveaux mesurés avant et après, aucune queue coupée ; un essai interrompt le marteau à plusieurs moments, il repart toujours du premier coup.
+
 ## Retours du 31/12/2026
 
 Le créateur a rejoué les chapitres I, II et le début du III. Pour chaque remarque, trois versions différentes ont été filmées ; il a choisi, les autres sont effacées.

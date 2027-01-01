@@ -75,14 +75,16 @@ Les fichiers d'OpenGameArt sont pris dans la copie CC0 [zuujis-cc0](https://gith
 | Enregistrement | Auteur | Licence | Sons où il entre |
 |---|---|---|---|
 | [10 Slime/Water Monster/Water](https://opengameart.org/content/10-slimewater-monsterwater) | StarNinjas | CC0 1.0 | `pas_mouille`, `vase` |
-| [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | rubberduck | CC0 1.0 | `audience`, `capture_ecrase`, `grille_claque`, `item_drop_bois`, `land`, `lantern_lower`, `lantern_raise`, `lantern_swing`, `mille_volets`, `pierre_travaille`, `plank_fall`, `seat_up` |
+| [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | rubberduck | CC0 1.0 | `audience`, `capture_ecrase`, `forge`, `grille_claque`, `item_drop_bois`, `land`, `lantern_lower`, `lantern_raise`, `lantern_swing`, `marteau`, `mille_volets`, `pierre_travaille`, `plank_fall`, `seat_up` |
 | [111224_04 wind.WAV](https://freesound.org/s/179496/) | toiletrolltube | CC0 1.0 | `courant`, `margelle` |
 | [1125coughing.wav](https://freesound.org/s/63679/) | sagetyrtle | CC0 1.0 | `audience_cough` |
 | [12 wet towel hitting/falling/punching floor sounds](https://opengameart.org/content/12-wet-towel-hittingfallingpunching-floor-sounds) | qubodup | CC0 1.0 | `capture_ecrase`, `linge_lourd` |
 | [20 Rustles of dry leaves](https://opengameart.org/content/20-rustles-dry-leaves) | qubodup | CC0 1.0 | `ruban` |
-| [202 More Sound Effects](https://opengameart.org/content/202-more-sound-effects) | OwlishMedia | CC0 1.0 | `bag_close`, `bag_open`, `chiffon`, `curtain_fall`, `foule_ombres`, `grip`, `item_drop_tissu`, `land`, `ombres_plongent`, `sur_tissu` |
+| [202 More Sound Effects](https://opengameart.org/content/202-more-sound-effects) | OwlishMedia | CC0 1.0 | `bag_close`, `bag_open`, `chiffon`, `curtain_fall`, `foule_ombres`, `grip`, `item_drop_tissu`, `land`, `ombres_plongent`, `souffle_manches`, `sur_tissu` |
 | [25 CC0 mud sfx](https://opengameart.org/content/25-cc0-mud-sfx) | rubberduck | CC0 1.0 | `capture_ecrase`, `step_dirt`, `sur_terre` |
 | [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | rubberduck | CC0 1.0 | `capture_ecrase`, `sur_eau` |
+| [68 Workshop Sounds](https://opengameart.org/content/68-workshop-sounds) | bart | CC0 1.0 | `forge` |
+| [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) | rubberduck | CC0 1.0 | `forge` |
 | [80 CC0 creature SFX](https://opengameart.org/content/80-cc0-creature-sfx) | rubberduck | CC0 1.0 | `audience_cough` |
 | [8am.wav](https://freesound.org/s/204618/) | jareilly | CC0 1.0 | `gue` |
 | [adding salt](https://opengameart.org/content/adding-salt) | TinyWorlds | CC0 1.0 | `sun_fade`, `sun_pale`, `sun_wake` |
@@ -105,24 +107,27 @@ Les fichiers d'OpenGameArt sont pris dans la copie CC0 [zuujis-cc0](https://gith
 | [Dock,Wood,Creak,Water,Laping.wav](https://freesound.org/s/91912/) | Filipe Chagas | CC0 1.0 | `roue_bois` |
 | [Dripping water loop](https://opengameart.org/content/dripping-water-loop) | qubodup | CC0 1.0 | `suintement` |
 | [Fabric Rustling](https://opengameart.org/content/fabric-rustling) | Iochi Glaucus | CC0 1.0 | `bag_close`, `bag_open`, `cape`, `grip`, `item_drop_tissu`, `item_refuse`, `journal_close`, `kneel`, `land`, `lantern_lower`, `lantern_raise`, `lantern_swing`, `rise`, `step_cloth`, `sur_tissu`, `touch` |
+| [Footsteps Leather, Cloth, Armor](https://opengameart.org/content/footsteps-leather-cloth-armor) | HaelDB | CC0 1.0 | `grelot`, `souffle_manches` |
 | [kast_extreem_kraken.mp3](https://freesound.org/s/103401/) | stijnjobse | CC0 1.0 | `poutre`, `volet` |
 | [Knakande dörr.wav](https://freesound.org/s/94355/) | Ryding | CC0 1.0 | `poutre` |
 | [Loopable Dungeon Ambience](https://opengameart.org/content/loopable-dungeon-ambience) | JaggedStone | CC0 1.0 | `fond_puits` |
 | [Male sick cough](https://freesound.org/s/146873/) | tgfcoder | CC0 1.0 | `audience_cough` |
 | [mantelclock.wav](https://freesound.org/s/198965/) | photog123 | CC0 1.0 | `balancier` |
+| [Metal Impact Sounds](https://opengameart.org/content/metal-impact-sounds) | BMacZero | CC0 1.0 | `forge` |
 | [Metal Interactions](https://opengameart.org/content/metal-interactions) | qubodup | CC0 1.0 | `item_drop_metal` |
 | [Mild Wind Background Noise](https://opengameart.org/content/mild-wind-background-noise) | Bashar3A | CC0 1.0 | `escalier` |
 | [Rain in the Gutter Loop](https://opengameart.org/content/rain-gutter-loop) | Ogrebane | CC0 1.0 | `grille`, `water` |
 | [roaring wind.aiff](https://freesound.org/s/117773/) | klangfabrik | CC0 1.0 | `arbre`, `corde_linge`, `courant` |
 | [Scorchers Foley Sounds](https://opengameart.org/content/scorchers-foley-sounds) | scorcher24 | CC0 1.0 | `papier_mobile`, `vaisselle` |
 | [Sea and river wave sounds](https://opengameart.org/content/sea-and-river-wave-sounds) | RandomMind | CC0 1.0 | `eau_noire`, `fond_lavoir`, `water` |
-| [Sound Effects Pack](https://opengameart.org/content/sound-effects-pack) | OwlishMedia | CC0 1.0 | `applause_end`, `audience_cough`, `clap`, `mains_prises`, `plume_gratte`, `plume_trait`, `prompter_breath` |
+| [Sound Effects Pack](https://opengameart.org/content/sound-effects-pack) | OwlishMedia | CC0 1.0 | `applause_end`, `audience_cough`, `clap`, `mains_prises`, `plume_gratte`, `plume_trait`, `prompter_breath`, `souffle_bronze` |
 | [Storm Arwen 2022](https://opengameart.org/content/storm-arwen-2022) | Tsorthan Grove | CC0 1.0 | `conduit`, `fond_dehors`, `fond_maison` |
 | [Swamp Environment Audio](https://opengameart.org/content/swamp-environment-audio) | LokiF | CC0 1.0 | `bonde` |
 | [tos1(16.01.2009).ogg](https://freesound.org/s/87794/) | aneolus | CC0 1.0 | `audience_cough` |
 | [tos2(16.01.2009).ogg](https://freesound.org/s/87795/) | aneolus | CC0 1.0 | `audience_cough` |
 | [tos6(16.01.2009).ogg](https://freesound.org/s/87799/) | aneolus | CC0 1.0 | `audience_cough` |
 | [Various Paper Sound Effects](https://opengameart.org/content/various-paper-sound-effects) | Luckius | CC0 1.0 | `page_dechire` |
+| [Versilian Community Sample Library](https://github.com/sgossner/VCSL) | Versilian Studios | CC0 1.0 | `forge`, `grelot`, `note_finale`, `souffle_bronze` |
 | [Water dripping on metal.wav](https://freesound.org/s/166324/) | Adam_N | CC0 1.0 | `cuve` |
 | [Water drop](https://freesound.org/s/156907/) | Elfman-Rox | CC0 1.0 | `linge_goutte` |
 | [Water droplets](https://freesound.org/s/212604/) | l3ardoc | CC0 1.0 | `linge_goutte` |

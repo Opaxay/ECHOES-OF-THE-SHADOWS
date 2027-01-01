@@ -1,31 +1,8 @@
-"""LE COSTUME ET LE PETIT (épisode 4) : un grelot, un chapeau qui roule, une veste vide, l'air du conte arrêté une note trop tôt, et cette note.
-Tout est synthétisé. Un seul mi relie l'ensemble : c'est la note que l'air n'a jamais jouée, celle du grelot, et celle qui tombe enfin."""
+"""LE COSTUME ET LE PETIT (épisode 4) : un chapeau qui roule, et l'air du conte arrêté une note trop tôt.
+Ici tout est synthétisé. Le grelot, la veste vide et la note qui manque viennent d'enregistrements (enregistres.py). Un seul mi relie l'ensemble : c'est la note que l'air n'a jamais jouée, celle du grelot, et celle qui tombe enfin."""
 from effets import *
 
-MI=659.255; GRELOT=MI*4   # mi 7 : au-dessus de tout ce qui parle dans la salle, sous ce qui pique l'oreille
 HZ=lambda n:440*2**(({'C':-9,'D':-7,'E':-5,'F':-4,'G':-2,'A':0,'B':2}[n[0]]+n.count('#'))/12+int(n[-1])-4)
-
-# ═════════ LE GRELOT ═════════
-def bille(rng,force=1.):
-    """la bille de fer touche la coque, rebondit deux fois : toujours les mêmes partiels, à un cheveu près. C'est à eux qu'on le reconnaît"""
-    r=np.array([.5,1,1.483,1.992,2.41,2.93]); a=np.array([.16,1,.95*force**.4,.80*force**.7,.42*force,.26*force]); t=np.array([.30,.52,.34,.24,.15,.10])*rng.uniform(.9,1.1,6)
-    x=strike(GRELOT*r*(1+rng.normal(0,.0012,6)),a,t,1.1,rng,split=11,contact=.00012,width=0).mean(1); x=x/np.abs(x).max(); y=x.copy()
-    for d,g in ((rng.uniform(.014,.020),.34),(rng.uniform(.030,.038),.15)): i=N(d); y[i:]+=x[:-i]*g*force
-    # la coque de laiton, toute petite : un rien de tôle au contact
-    return (y+.16*force*bp(coup(N(1.1),.0003,.005)*rng.standard_normal(N(1.1)),2600,8200,1))*force
-@son('grelot',7,cible=-25,plafond=-7,fin=.25)
-def grelot(rng,k):
-    # 1-4 : il a bougé (ti-ti-ting). 5-6 : il court. 7 : une manche s'est posée sur lui
-    x=vide([1.15,1.0,1.25,1.1,2.3,1.9,1.5][k])
-    if k<4: L=[[(0,.42),(.085,.62),(.19,1.)],[(0,.6),(.11,1.)],[(0,.36),(.07,.5),(.165,1.),(.31,.4)],[(0,1.),(.13,.45),(.21,.6)]][k]
-    elif k<6:
-        # deux pas, deux tintements, jamais tout à fait pareils ; le second s'éloigne
-        L=[]; t=0.; i=0
-        while t<[1.75,1.35][k-4]:
-            g=(1. if i%2==0 else .66)*rng.uniform(.8,1.1)*(1 if k==4 else 1-.45*t/1.35); L+=[(t,g),(t+rng.uniform(.055,.075),g*.42)]; t+=rng.uniform(.165,.19); i+=1
-    else: L=[(0,.5),(.16,.22)]
-    for t,g in L: pose(x,bille(rng,g),t+.002)
-    return piece(lp(x,11000 if k<6 else 6000,1),.12)
 
 # ═════════ LE CHAPEAU QUI ROULE ═════════
 @son('chapeau_roule',1,cible=-23,plafond=-6,fin=.2)
@@ -43,17 +20,6 @@ def roule(rng,k):
         if t<2.0: d=.17; pose(x,E(bp(noise(d,rng,-1),1300,4200,1)*np.hanning(N(d))**1.4,.013*force[i]),t+.09)
     pose(x,feutre(.9),2.55); pose(x,E(lp(souffle(rng,.4,90,900,.012,.08,-3),900),.045),2.56); pose(x,E(bp(noise(.4,rng,-1),1100,3600,1)*coup(N(.4),.05,.09),.010),2.62)
     return piece(x,.22)
-
-# ═════════ LA VESTE VIDE ═════════
-@son('souffle_manches',2,cible=-24,plafond=-7,fin=.3)
-def veste(rng,k):
-    # plus d'épaules dedans : l'étoffe glisse, l'air sort des manches comme un soupir, puis une manche, la dernière, se pose
-    D=2.3; x=vide(D); d=.62; e=env([(0,0),(.12,.35),(.42,1),(.55,.5),(d,0)],d); pose(x,E(etoffe(rng,d,e,150,1500,8,.8),.075),0)
-    pose(x,E(lp(masse(rng,72,.07,.4,.5),260),.085),.5); pose(x,E(lp(souffle(rng,.4,80,900,.01,.07,-3),1000),.06),.5)
-    # le soupir : un souffle, pas une voix. Il descend
-    d=1.0; n=noise(d,rng,-1.6); f=env([(0,[760,700][k]),(.25,620),(d,300)],d); y=(svf(n,f,2.6,'bp')+.5*svf(n,f*2.3,3.2,'bp'))*env([(0,0),(.09,1),(.35,.55),(d,0)],d)**1.3; pose(x,E(y,.036),.5)
-    t=[1.22,1.34][k]; d=.34; pose(x,E(etoffe(rng,d,None,170,1300,9,.6),.036),t); pose(x,E(lp(souffle(rng,.2,90,700,.006,.035,-3),800),.036),t+.2); pose(x,E(tick(rng,(1500,1900),(.012,.02),3),.012),t+.215)
-    return piece(x,.2)
 
 # ═════════ L'AIR DU CONTE ═════════ en noires, trois par mesure. Il descend vers un mi, et s'arrête sur la note d'avant
 A=[(0,2,'B4'),(2,1,'E5'),(3,2,'F#5'),(5,1,'G5'),(6,3,'E5'),(9,2,'D5'),(11,1,'B4'),(12,2,'A4'),(14,1,'B4'),(15,2,'D5'),(17,1,'E5'),(18,6,'B4')]
@@ -96,12 +62,3 @@ def air(rng,k):
         for s in (1,2): 
             for j,n in enumerate(c): pose(x,tuyau(rng,HZ(n),.17,.026*g),.1+quand(24+m*3+s)+j*.004)
     x=x*env([(0,1),(26.45,1),(26.95,0),(D,0)],D); return rev(st(lp(x,5200,1)),'salle',.13,.95,wlp=3200)
-@son('note_finale',1,cible=-21,plafond=-5,fin=1.6,stereo=True)
-def finale(rng,k):
-    # le mi. Le grelot d'abord, la boîte et l'orgue avec lui ; puis la salle entière le porte : mi, si, et un sol dièse si bas qu'on le sent plus qu'on ne l'entend
-    D=6.4; b=buf(D); pose_=lambda y,t,g,p=0.: put(b,pan(y,p),t,g)
-    pose_(bille(rng,.8),.0,.05,.12); pose_(bille(rng,.35),.09,.04,.12)
-    for f,g,t in ((MI/2,.34,.012),(MI,.30,.012),(MI/4,.26,.0),(MI*2,.07,.05)): pose_(lame(rng,f,1.,4.4),t,g,rng.uniform(-.15,.15))
-    pose_(tuyau(rng,MI/2,1.9),.01,.10); pose_(tuyau(rng,MI/4,2.1),.01,.12)
-    for f,g,m in ((MI/8,.8,.5),(MI/4,1.,.35),(MI*.75/2,.62,.6),(MI/2,.75,.45),(MI*2**(4/12)/2,.30,1.0)): d=D-.2; put(b,strings(f,d,env([(0,0),(m,.75),(m+1.1,1),(3.6,.5),(d,0)],d),rng,4,1500 if f>200 else 800,.10,6),.05,.060*g)
-    return rev(b,'nef',.26,.92,pre=.02,wlp=4200)

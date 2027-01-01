@@ -59,7 +59,7 @@ Version 1.2.2 (29/12/2026) : chapitre IV refait sur ses trois lieux, chapitres I
 - Partout, un trait bleu franc veut dire « c'est vrai » (`beliefs.ts`, `incomplete` ; un lieu peut dire autre chose avec `trouble`). Surveillé par `tests/trait.test.ts`. Pas encore rejoué par un joueur neuf.
 - Derniers joueurs neufs : II (110 coups, plaisir 8, clarté 5, arrêté au deuxième lieu ; il lit bien le trait brisé et le trait franc) ; lavoir (110 coups, 6,5, clarté 4, pas sorti). Deux défauts corrigés : chose posée derrière le drap, gravure muette à son pied. Reste au lavoir : on ne sait pas si l'on se trompe d'objet, d'endroit ou de réglage. Pas rejoué depuis.
 - Toits : un clic sur la corde elle-même y tend le drap, sur toute sa hauteur.
-Reste : huit sons à refaire (le créateur choisit) ; la manette essayée par le créateur, elle marche ; son avis sur les noms des chapitres ; la souris au premier menu à confirmer sur son PC.
+Sons : les huit sons refaits à partir de vrais enregistrements sont dans le jeu, choisis à l'oreille par le créateur (1er janvier). Reste : la manette essayée par le créateur, elle marche ; son avis sur les noms des chapitres ; la souris au premier menu à confirmer sur son PC.
 
 ## Fait depuis la version 1.0.0
 Voir `docs/CHANGEMENTS.md`.

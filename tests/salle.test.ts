@@ -77,6 +77,11 @@ describe('la salle', { timeout: 240_000 }, () => {
   it('le petit : jamais un saut, et il s\'en va du côté d\'où l\'on viendra', async () => {
     const p = await start('epaules', { bag: ['mannequin'] }), { w } = p, e = () => w.puppets.get('petit'); percher(p); expect(p.r.until(() => !!e(), 10)).toBe(true); let saut = 0, x = e()!.x, dernier = x; p.r.until(() => { const q = e(); if (!q) return true; saut = Math.max(saut, Math.abs(q.x - x)); x = dernier = q.x; return false; }, 30); expect(saut).toBeLessThan(4); expect(dernier).toBeLessThan(G.toile.x0 + 14); expect(p.log.some(l => /\bgrelot\b/.test(l))).toBe(true); p.jusque('soir'); expect(w.puppets.get('homme')).toMatchObject({ anim: 'bras_ouverts', x: HOMME.x });
   });
+  it('la dernière note tombe une fois le silence ouvert, sinon il l\'avale ; et chaque course du petit n\'a qu\'une prise de grelot', async () => {
+    const ecoute = ({ w }: Partie) => { const l: string[] = [], a = w.audio, sfx = a.sfx.bind(a), hush = a.hush?.bind(a); a.sfx = (id, o) => { l.push(id + (o?.takes ?? []).join('')); sfx(id, o); }; a.hush = (s, b) => { l.push(s ? 'ferme' : 'ouvre'); hush?.(s, b); }; return l; };
+    const p = await start('revient', { bag: ['mannequin'] }), l = ecoute(p); ramener(p); p.jusque('deux'); const n = l.indexOf('note_finale'); expect(n).toBeGreaterThan(0); expect(l.slice(0, n).filter(q => q === 'ferme' || q === 'ouvre').at(-1)).toBe('ouvre');
+    const q = await start('epaules', { bag: ['mannequin'] }), m = ecoute(q); percher(q); q.jusque('soir'); expect(m.filter(s => s === 'grelot56')).toHaveLength(2);
+  });
   it('à tous les rythmes, aucun appui ne se perd', async () => {
     for (let n = 14; n <= 40; n += 2) {
       const p = await start('fenetre'), { r, log } = p, coups = () => log.filter(l => /\bknock\b/.test(l)).length; expect(r.use('porte')).toBe(true); for (let i = 0; i < 4; i++) { r.step(n - 1); r.tap('use'); } r.wait(2.5); expect(coups(), `coups, ${n} images`).toBe(5);

@@ -62,8 +62,9 @@ export class Forge {
   /** Il n'a rien trouvé. */
   rentrer() { if (this.etat === 'debout') this.v.state = 'retour'; }
 
+  /** Deux coups pareils, puis le lourd, 5 dB au-dessus, d'un autre métal : on doit compter un, deux, TROIS les yeux fermés. */
   private frapper(grand: boolean) {
-    const w = this.w, at = { x: G.enclume.x, y: G.enclume.y }, k = this.force(); this.lueur = grand ? 1 : .7; w.ping({ ...at, z: 26 }, grand ? 1 : .8); if (k > 0) w.audio.sfx('forge', { ...at, gain: k * (grand ? 1.1 : .85), takes: grand ? [4, 5] : [1, 2, 3] });
+    const w = this.w, at = { x: G.enclume.x, y: G.enclume.y }, k = this.force(); this.lueur = grand ? 1 : .7; w.ping({ ...at, z: 26 }, grand ? 1 : .8); if (k > 0) w.audio.sfx('forge', { ...at, gain: k * (grand ? 1.5 : .85), takes: grand ? [4, 5] : [1, 2, 3] });
     for (let i = 0; i < (grand ? 9 : 5); i++) w.burst('spark', { x: at.x + (i - 4) * 1.5, y: at.y + 2, z: G.enclume.h + 3 }, 1);
   }
   update(dt: number) {

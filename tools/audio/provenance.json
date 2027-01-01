@@ -35,6 +35,9 @@
  "10-slimewater-monsterwater/slime_-_starninjas/slime.9.ogg": [
   "vase"
  ],
+ "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/hammer_04.ogg": [
+  "forge"
+ ],
  "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/keys_01.ogg": [
   "land",
   "lantern_raise",
@@ -55,6 +58,9 @@
  "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/keys_07.ogg": [
   "lantern_lower",
   "lantern_swing"
+ ],
+ "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/metal_hit_01.ogg": [
+  "forge"
  ],
  "100-cc0-metal-and-wood-sfx/100-CC0-wood-metal-SFX/metal_sheet_02.ogg": [
   "grille_claque"
@@ -208,17 +214,20 @@
   "item_drop_tissu",
   "land",
   "ombres_plongent",
+  "souffle_manches",
   "sur_tissu"
  ],
  "202-more-sound-effects/MoreSounds/Cloth/Cloth_02.wav": [
   "curtain_fall",
   "foule_ombres",
-  "ombres_plongent"
+  "ombres_plongent",
+  "souffle_manches"
  ],
  "202-more-sound-effects/MoreSounds/Cloth/Cloth_03.wav": [
   "curtain_fall",
   "foule_ombres",
-  "ombres_plongent"
+  "ombres_plongent",
+  "souffle_manches"
  ],
  "202-more-sound-effects/MoreSounds/Cloth/Cloth_04.wav": [
   "bag_close",
@@ -228,6 +237,7 @@
   "grip",
   "item_drop_tissu",
   "land",
+  "souffle_manches",
   "sur_tissu"
  ],
  "202-more-sound-effects/MoreSounds/Cloth/Cloth_05.wav": [
@@ -237,16 +247,19 @@
   "grip",
   "item_drop_tissu",
   "land",
+  "souffle_manches",
   "sur_tissu"
  ],
  "202-more-sound-effects/MoreSounds/Cloth/Cloth_06.wav": [
   "chiffon",
-  "foule_ombres"
+  "foule_ombres",
+  "souffle_manches"
  ],
  "202-more-sound-effects/MoreSounds/Cloth/Cloth_07.wav": [
   "bag_close",
   "foule_ombres",
-  "grip"
+  "grip",
+  "souffle_manches"
  ],
  "25-cc0-mud-sfx/25-CC0-mud-sfx/mud_01.ogg": [
   "step_dirt"
@@ -370,6 +383,39 @@
  "5-209719-A-24": [
   "audience_cough"
  ],
+ "68-workshop-sounds/workshop/workshop/workshop - dull hammering.wav": [
+  "forge"
+ ],
+ "68-workshop-sounds/workshop/workshop/workshop - low hammering.wav": [
+  "forge"
+ ],
+ "68-workshop-sounds/workshop/workshop/workshop - lower hammering.wav": [
+  "forge"
+ ],
+ "68-workshop-sounds/workshop/workshop/workshop - wood hammering.wav": [
+  "forge"
+ ],
+ "75-cc0-breaking-falling-hit-sfx/sfx_breaking_and_falling/bfh1_metal_hit_02.ogg": [
+  "forge"
+ ],
+ "75-cc0-breaking-falling-hit-sfx/sfx_breaking_and_falling/bfh1_metal_hit_03.ogg": [
+  "forge"
+ ],
+ "75-cc0-breaking-falling-hit-sfx/sfx_breaking_and_falling/bfh1_metal_hit_05.ogg": [
+  "forge"
+ ],
+ "75-cc0-breaking-falling-hit-sfx/sfx_breaking_and_falling/bfh1_rock_falling_01.ogg": [
+  "forge"
+ ],
+ "75-cc0-breaking-falling-hit-sfx/sfx_breaking_and_falling/bfh1_rock_falling_02.ogg": [
+  "forge"
+ ],
+ "75-cc0-breaking-falling-hit-sfx/sfx_breaking_and_falling/bfh1_rock_falling_03.ogg": [
+  "forge"
+ ],
+ "75-cc0-breaking-falling-hit-sfx/sfx_breaking_and_falling/bfh1_rock_falling_09.ogg": [
+  "forge"
+ ],
  "80-cc0-creature-sfx/80-CC0-creature-SFX_0/cough_03.ogg": [
   "audience_cough"
  ],
@@ -433,8 +479,32 @@
   "sur_tissu",
   "touch"
  ],
+ "footsteps-leather-cloth-armor/footsteps/footsteps/step_cloth1.ogg": [
+  "grelot",
+  "souffle_manches"
+ ],
+ "footsteps-leather-cloth-armor/footsteps/footsteps/step_cloth2.ogg": [
+  "grelot",
+  "souffle_manches"
+ ],
+ "footsteps-leather-cloth-armor/footsteps/footsteps/step_cloth3.ogg": [
+  "grelot",
+  "souffle_manches"
+ ],
+ "footsteps-leather-cloth-armor/footsteps/footsteps/step_cloth4.ogg": [
+  "grelot"
+ ],
  "loopable-dungeon-ambience/dungeon_ambient_1_0.ogg": [
   "fond_puits"
+ ],
+ "metal-impact-sounds/bong1.wav": [
+  "forge"
+ ],
+ "metal-impact-sounds/thud2.wav": [
+  "forge"
+ ],
+ "metal-impact-sounds/thud3.wav": [
+  "forge"
  ],
  "metal-interactions/metal_interactions/metal_interactions/metal_interaction2.wav": [
   "item_drop_metal"
@@ -458,10 +528,17 @@
   "water"
  ],
  "sound-effects-pack/Owlish Media Sound Effects/Human/breath-female2.wav": [
-  "prompter_breath"
+  "prompter_breath",
+  "souffle_bronze"
  ],
  "sound-effects-pack/Owlish Media Sound Effects/Human/cough3.wav": [
   "audience_cough"
+ ],
+ "sound-effects-pack/Owlish Media Sound Effects/Human/freakedbreath.wav": [
+  "souffle_bronze"
+ ],
+ "sound-effects-pack/Owlish Media Sound Effects/Human/scared-breathing.wav": [
+  "souffle_bronze"
  ],
  "sound-effects-pack/Owlish Media Sound Effects/Human/solo-clap.wav": [
   "applause_end",
@@ -491,6 +568,51 @@
  ],
  "various-paper-sound-effects/paper_ripped_-_1.mp3": [
   "page_dechire"
+ ],
+ "vcsl/Idiophones/Struck Idiophones/Anvil/Anvil_Hit1_v3_rr1_Mid.wav": [
+  "forge"
+ ],
+ "vcsl/Idiophones/Struck Idiophones/Anvil/Anvil_Hit2_v3_rr1_Mid.wav": [
+  "forge"
+ ],
+ "vcsl/Idiophones/Struck Idiophones/Anvil/Anvil_Hit3_v3_rr1_Mid.wav": [
+  "forge"
+ ],
+ "vcsl/Idiophones/Struck Idiophones/Brake Drum/BrakeDrum1_Hammer_v3_rr1_Mid.wav": [
+  "forge"
+ ],
+ "vcsl/Idiophones/Struck Idiophones/Brake Drum/BrakeDrum1_Susp_v3_rr1_Mid.wav": [
+  "forge"
+ ],
+ "vcsl/Idiophones/Struck Idiophones/Brake Drum/BrakeDrum2_Hammer3_v3_rr1_Mid.wav": [
+  "forge"
+ ],
+ "vcsl/Idiophones/Struck Idiophones/Brake Drum/BrakeDrum2_Susp_v2_rr1_Mid.wav": [
+  "forge"
+ ],
+ "vcsl/Idiophones/Struck Idiophones/Gong 1/gong_f.wav": [
+  "note_finale"
+ ],
+ "vcsl/Idiophones/Struck Idiophones/Gong 1/gong_fff.wav": [
+  "forge"
+ ],
+ "vcsl/Idiophones/Struck Idiophones/Gong 1/gong_p.wav": [
+  "note_finale"
+ ],
+ "vcsl/Idiophones/Struck Idiophones/Gong 2/hit_light1.mp3": [
+  "souffle_bronze"
+ ],
+ "vcsl/Idiophones/Struck Idiophones/Hand Bells, Nepalese/HB_2.wav": [
+  "grelot"
+ ],
+ "vcsl/Idiophones/Struck Idiophones/Sleigh Bells/Sleighbells_Hit_rr1_Mid.wav": [
+  "grelot"
+ ],
+ "vcsl/Idiophones/Struck Idiophones/Sleigh Bells/Sleighbells_Hit_rr2_Mid.wav": [
+  "grelot"
+ ],
+ "vcsl/Idiophones/Struck Idiophones/Tubular Bells 1/chimes_E3_ff_rr2.wav": [
+  "note_finale"
  ],
  "water-waves/wave_01_cc0-11505__transitking__wavesound.flac": [
   "bassin",

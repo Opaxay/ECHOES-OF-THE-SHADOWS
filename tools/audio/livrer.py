@@ -46,10 +46,10 @@ def manifeste():
 if __name__=='__main__':
     quoi,*f=sys.argv[1:] or ['']
     if quoi=='effets':
-        import prises; from effets import SONS; import gestes,lieux,quartier,bronze,matin,plume,soleil,theatre,costume,murs,attelage,capture,peur
+        import prises; from effets import SONS; import gestes,lieux,quartier,bronze,matin,plume,soleil,theatre,costume,murs,attelage,capture,peur,enregistres
         for id in choisis(SONS,f):
             fn,n,r=SONS[id]; prises.POUR=id
-            for k in range(n): livre(fn(graine(f'{id}{k}'),k),f'{id}_{k+1}',**r)
+            for k in range(n): livre(fn(graine(f'{id}{k}'),k),f'{id}_{k+1}',**{c:v[k] if isinstance(v,tuple) else v for c,v in r.items()})   # un réglage en liste change d'une prise à l'autre
             prises.note()
     elif quoi=='signatures':
         import signatures as s

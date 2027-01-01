@@ -144,6 +144,18 @@ describe('la fonderie', { timeout: 120_000 }, () => {
     r.until(() => f.animTime > 4 && f.animTime < 4.2, 14); input.injectMove({ x: 1, y: 0 }); images(); input.injectMove({ x: 0, y: 0 }); expect(f.anim).toBe('forge_laisse'); r.press('veil', true); expect(r.until(() => f.state !== 'script', 4)).toBe(true); expect(r.until(() => f.state === 'script' && f.anim === 'forge', 60)).toBe(true); r.press('veil', false); expect(w.player.frozen).toBe(false); expect(Math.hypot(f.pos.x - G.forgeron.x, f.pos.y - G.forgeron.y)).toBeLessThan(1);
   });
 
+  it('le marteau : deux coups pareils, puis un lourd d\'un autre métal ; un bruit, une cloche à n\'importe quel moment de la série, et il repart toujours du premier', () => {
+    const FRANC = [1, 2, 3], LOURD = [4, 5];
+    for (const quand of [0, .7, 1.5, 4.1]) {
+      const { w, r, qui, input } = start('start', { bag: [] }), f = qui('forgeron'), coups: { t: number; q: string }[] = [], sfx = w.audio.sfx.bind(w.audio); w.audio.sfx = (id, o) => { if (id === 'forge') { expect([FRANC, LOURD]).toContainEqual(o!.takes); const lourd = o!.takes![0] === 4; expect(o!.gain).toBeCloseTo(lourd ? 1.5 : .85); coups.push({ t: w.time, q: lourd ? 'B' : 'A' }); } sfx(id, o); };
+      r.walkTo(250, 200, { veiled: true, seconds: 30 }); r.until(() => f.anim === 'forge' && f.animTime < .1, 14); r.wait(13); r.until(() => f.animTime >= quand && f.animTime < quand + .1, 14);
+      if (quand > 4) { input.injectMove({ x: 1, y: 0 }); r.wait(.4); input.injectMove({ x: 0, y: 0 }); expect(r.until(() => f.anim === 'forge_guette', 1.5)).toBe(true); } else { r.ring(); expect(r.until(() => f.anim === 'forge_laisse', 9)).toBe(true); r.press('veil', true); }
+      const arret = w.time; expect(r.until(() => coups.filter(c => c.t > arret).length >= 6, 70)).toBe(true);
+      const suites: string[] = []; coups.forEach((c, i) => { if (!i || c.t - coups[i - 1]!.t > 2) suites.push(c.q); else suites[suites.length - 1] += c.q; }); const apres = coups.filter(c => c.t > arret).map(c => c.q).join('');
+      expect(apres.startsWith('AABAAB'), `${quand} s : ${suites.join(' ')}`).toBe(true); expect(suites.every(q => 'AAB'.startsWith(q)), suites.join(' ')).toBe(true); expect(suites.filter(q => q !== 'AAB').length).toBeLessThanOrEqual(1);
+    }
+  });
+
   it('pris par le forgeron : la salle recommence à son entrée, la petite robe et le seau à leur place', () => {
     const { w, r, qui, pietiner, input } = start('start', { bag: [] }); r.walkTo(250, 200, { veiled: true }); expect(pietiner(40)).toBe(true); expect(r.until(() => w.watchers.some(v => v.anim === 'avale'), 5)).toBe(true); expect(r.until(() => w.revenu && !w.player.frozen, 14)).toBe(true); input.injectMove({ x: 0, y: 0 });
     expect(w.watchers).toHaveLength(4); expect(qui('forgeron').anim).toBe('forge'); expect(w.checkpointId).toBe('start'); expect(w.flags.fonderie).toBeUndefined(); expect(w.objects.filter(q => q.model === 'habit' || q.model === 'seau')).toHaveLength(2);

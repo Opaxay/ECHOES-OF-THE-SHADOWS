@@ -18,7 +18,7 @@ const K = {
   /** extinction : le choc rend le son, et le noir l'image (post.snuff) */ choc: .34, noir: .56,
   /** coups par minute : au repos, et ce que la peur y ajoute ; dB qu'ils y gagnent ; le bord de l'image se rouvre en `bat` s */
   coeur: { pas: 52, plus: 72, db: 10, seuil: .05, bat: .13 },
-  /** secondes entre deux souffles, de loin et contre nous */ souffle: { de: 2.6, a: 1.05, db: 9, seuil: .2 },
+  /** secondes entre deux souffles, de loin et contre nous ; jamais moins que ce que dure un souffle entier, qu'on coupait en deux */ souffle: { de: 2.6, a: 1.75, db: 9, seuil: .2 },
 };
 const CHERCHE: ReadonlySet<Watcher['state']> = new Set(['ronde', 'retour', 'ecoute', 'cherche', 'charge', 'eteint']);
 const db = (v: number) => 10 ** (v / 20);

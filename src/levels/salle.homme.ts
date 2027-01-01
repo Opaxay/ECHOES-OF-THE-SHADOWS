@@ -43,9 +43,10 @@ export class Homme {
   oterPetit() { if (this.petit) { seul(this.petit); this.w.removePuppet('petit'); this.petit = null; } }
   *va(x: number, anim = 'marche'): Script { this.suite = []; this.p.allure = 1; yield* va(this.p, x, anim); }
   /** Il s'en va d'où il est vers la gauche, sans se retourner qu'une fois ; de plus en plus petit, et l'on n'entend plus que son grelot. */
-  *fuir(x: number, grelot: (k: number) => void): Script {
-    const e = this.petit!; seul(e); const x0 = e.x, S = e.scale, d = x - x0; let dit = -1;
-    const court = (de: number, a: number, s: number) => pendant(s, k => { const u = de + (a - de) * k; e.x = x0 + d * (u - .31 * u * u) / .69; e.scale = S * (1 - .66 * u); e.z = 24 * u; e.alpha = 1 - Math.max(0, u - .82) / .18; const n = Math.floor(u * 6); if (n > dit) { dit = n; grelot(u); } });
+  *fuir(x: number, grelot: (k: number, x: number) => void): Script {
+    const e = this.petit!; seul(e); const x0 = e.x, S = e.scale, d = x - x0, la = (u: number) => x0 + d * (u - .31 * u * u) / .69;
+    // une prise par course, entière : elle compte déjà ses petits pas, et s'éloigne avec lui
+    const court = (de: number, a: number, s: number) => { grelot(de, la((de + a) / 2)); return pendant(s, k => { const u = de + (a - de) * k; e.x = la(u); e.scale = S * (1 - .66 * u); e.z = 24 * u; e.alpha = 1 - Math.max(0, u - .82) / .18; }); };
     e.facing = -1; setAnim(e, 'court'); e.allure = 1; yield* court(0, .55, 1.5);
     // une fois, il se retourne
     setAnim(e, 'debout'); e.facing = 1; yield .9; e.facing = -1; setAnim(e, 'court'); yield* court(.55, 1, 1.5); this.oterPetit();
