@@ -235,7 +235,7 @@ export default function arche(): Level {
       if (occupe && serie && !p.frozen) occupe = false; if (occupe && serie && w.input.pressed('use') && attente < 6 && t - serie.at[serie.at.length - 1]! > .09) { serie.at.push(t); attente++; }
       if (serie && t - serie.at[serie.at.length - 1]! > COUPS.fin && !occupe) { const q = serie; serie = null; juger(q.id, q.at); }
       if (w.flags.arche_porte && !salle.solids.includes(BOUCHON) && !corbeau && x > 800) w.run(offrir());
-      chercher(dt); if (!passe && !occupe && !w.inEcho && !salle.solids.includes(BOUCHON) && p.pos.y < PIED + 5 && Math.abs(x - AXE) < 16 && w.input.move.y < -.3) w.run(passer());
+      chercher(dt); if (!passe && !occupe && !w.inEcho && !salle.solids.includes(BOUCHON) && p.pos.y < PIED + 5 && Math.abs(x - AXE) < 16 && w.input.move.y < -.3 && !w.retient()) w.run(passer());
     },
     onUse(_, id) {
       if (occupe || w.inEcho || devant) return; if (serie && serie.id !== id) { const q = serie; serie = null; juger(q.id, q.at); }

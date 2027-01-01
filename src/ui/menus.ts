@@ -40,7 +40,7 @@ interface Layout { title?: Key; y: number; pitch: number; axis: number; lampX: n
 const LAYOUT: Record<PageId, Layout> = {
   pause: { title: 'pause', y: 116, pitch: 21, axis: 240, lampX: 160, r: 170, centered: true },
   options: { title: 'options', y: 52, pitch: 15, axis: 238, lampX: 58, r: 190, centered: false },
-  keys: { title: 'keys', y: 35, pitch: 14, axis: 196, lampX: 52, r: 180, centered: false },
+  keys: { title: 'keys', y: 33, pitch: 14, axis: 196, lampX: 52, r: 180, centered: false },
   credits: { title: 'credits', y: 232, pitch: 16, axis: 240, lampX: 96, r: 215, centered: true },
   confirm: { y: 146, pitch: 20, axis: 240, lampX: 192, r: 150, centered: true },
   enRoute: { y: 146, pitch: 20, axis: 240, lampX: 148, r: 165, centered: true },

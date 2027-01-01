@@ -28,8 +28,8 @@ describe('la petite cloche portée', () => {
   it('on la voit sur lui tant qu\'il l\'a, jamais quand il ne l\'a pas ; la touche dit la même chose', () => {
     const { world: w, robot: r } = avec(), p = w.player; r.wait(1); expect(portee(w.hero.image.clip)).toBe(true); r.walkTo(200, 240); expect(portee(w.hero.image.clip)).toBe(true);
     // il la pose ailleurs : plus rien dans sa main, et la touche ne met rien
-    p.hasHelmet = false; r.wait(.5); expect(portee(w.hero.image.clip)).toBe(false); r.tap('lantern'); r.wait(.5); expect(p.helmet).toBe(false);
-    p.hasHelmet = true; r.wait(.6); expect(portee(w.hero.image.clip)).toBe(true); r.tap('lantern'); r.wait(.6); expect(p.helmet).toBe(true); expect(portee(w.hero.image.clip)).toBe(false); r.tap('lantern'); r.wait(.8); expect(p.helmet).toBe(false); expect(portee(w.hero.image.clip)).toBe(true);
+    p.hasHelmet = false; r.wait(.5); expect(portee(w.hero.image.clip)).toBe(false); r.tap('helmet'); r.wait(.5); expect(p.helmet).toBe(false);
+    p.hasHelmet = true; r.wait(.6); expect(portee(w.hero.image.clip)).toBe(true); r.tap('helmet'); r.wait(.6); expect(p.helmet).toBe(true); expect(portee(w.hero.image.clip)).toBe(false); r.tap('helmet'); r.wait(.8); expect(p.helmet).toBe(false); expect(portee(w.hero.image.clip)).toBe(true);
   });
   it('lanterne en main elle est sous sa cape ; il la pose, et elle est là', () => {
     const { world: w, robot: r } = play({ chars: bodies(), init: q => { q.player.hasHelmet = true; } }); r.wait(.5); expect(portee(w.hero.image.clip)).toBe(false); r.tap('lantern'); r.wait(1); expect(w.lantern.carried).toBe(false); expect(portee(w.hero.image.clip)).toBe(true); r.tap('lantern'); r.wait(1); expect(w.lantern.carried).toBe(true); expect(portee(w.hero.image.clip)).toBe(false);

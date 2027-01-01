@@ -45,7 +45,7 @@ const finir = ({ w, r, ends, libre }: Partie) => {
 };
 /** la petite place : notre lampe, puis la petite cloche ; et la baie */
 const donner = (p: Partie) => {
-  const { w, r } = p; r.walkTo(S.niche!.x, S.niche!.y + 6, { near: 4, seconds: 40 }); r.tap('lantern'); expect(w.player.frozen).toBe(true); expect(p.libre(12)).toBe(true); expect(w.player.hasLantern).toBe(false); expect(w.lantern.lit).toBe(true); r.wait(.3); r.tap('lantern'); expect(w.player.frozen).toBe(true); expect(p.libre(30)).toBe(true); expect(w.player.hasHelmet || w.player.helmet).toBe(false); expect(w.lantern.lit).toBe(false);
+  const { w, r } = p; r.walkTo(S.niche!.x, S.niche!.y + 6, { near: 4, seconds: 40 }); r.tap('lantern'); expect(w.player.frozen).toBe(true); expect(p.libre(12)).toBe(true); expect(w.player.hasLantern).toBe(false); expect(w.lantern.lit).toBe(true); r.wait(.3); r.tap('helmet'); expect(w.player.frozen).toBe(true); expect(p.libre(30)).toBe(true); expect(w.player.hasHelmet || w.player.helmet).toBe(false); expect(w.lantern.lit).toBe(false);
   // la baie ne s'ouvre qu'une fois qu'on l'a suivi
   expect(p.va(900, 420, 30)).toBe(true); r.walkTo(S.baie!.x - 40, N + 40, { near: 5, seconds: 20 }); expect(r.until(() => !w.room.solids.includes(BAIE), 30)).toBe(true); r.wait(3); r.walkTo(S.baie!.x, N + 10, { near: 4, seconds: 12 }); p.input.injectMove({ x: 0, y: -1 }); r.until(() => w.player.frozen, 6); p.input.injectMove({ x: 0, y: 0 });
 };
@@ -70,7 +70,7 @@ describe('la chambre des lampes', { timeout: 240_000 }, () => {
   });
   it('la lampe : la touche ou la main, sous la cloche ou non ; loin d\'elle, la touche ne fait que la cloche', () => {
     for (const [helmet, touche, ou] of [[false, 'lantern', 0], [true, 'lantern', 1], [false, 'use', 2]] as const) {
-      const p = debout(start('start', {}, ou)), { w, r } = p; r.tap('lantern'); r.wait(.5); expect(w.player.helmet).toBe(true); if (!helmet) { r.tap('lantern'); r.wait(.5); } expect(w.player.helmet).toBe(helmet); expect(w.player.hasLantern).toBe(false);
+      const p = debout(start('start', {}, ou)), { w, r } = p; r.tap('helmet'); r.wait(.5); expect(w.player.helmet).toBe(true); if (!helmet) { r.tap('helmet'); r.wait(.5); } expect(w.player.helmet).toBe(helmet); expect(w.player.hasLantern).toBe(false);
       expect(reprendre(p, touche)).toBe(true); expect(w.player.helmet).toBe(false); expect(w.player.hasHelmet).toBe(true); expect(w.checkpointId).toBe('lueur');
       // tout de suite, puis dans le silence qui reste : chaque coup s'entend
       for (let i = 0; i < 3; i++) { p.log.length = 0; for (const v of p.rondes()) v.hearing = 1; r.tap('bell'); r.wait(.3); expect(p.log.some(l => /^bell\b/.test(l)), `coup ${i}`).toBe(true); r.wait(1.5); }
@@ -173,6 +173,12 @@ describe('la chambre des lampes', { timeout: 240_000 }, () => {
   it('quand tout dort, la vue glisse vers la nôtre si elle attend encore, sinon vers la petite place, et quelque chose y luit', () => {
     const p = debout(start('start', {}, 0)), { w, r } = p; expect(p.loge()).toBe(true); expect(p.voiler(36)).toBe(true); r.press('veil', false); expect(r.until(() => w.checkpointId === 'nuit', 20)).toBe(true); r.wait(1); expect(w.camera.focus!.x).toBe(p.x); expect(p.libre(6)).toBe(true); r.wait(.2); expect(w.camera.focus).toBeNull(); const l = () => w.lights.find(q => q.id === 'appel'); expect(l()!.pos.x).toBe(p.x); expect(l()!.intensity).toBeGreaterThan(.1);
     const n = start('nuit', { souffrant: 1 }); r.wait(.1); n.r.wait(1.6); expect(n.w.camera.focus!.x).toBe(G.rose.x); expect(n.libre(6)).toBe(true); expect(n.w.lights.find(q => q.id === 'appel')!.pos.x).toBe(G.rose.x);
+  });
+  it('dans la ruelle, on voit qui nous rend la lanterne, et il repart', () => {
+    const { w, r } = start('coin', { souffrant: 1 }), lui = () => w.watchers.find(v => v.id === 'rend'); expect(lui()).toBeUndefined(); expect(r.until(() => !!lui(), 12)).toBe(true); expect(lui()!.oiseau).toBe(true);
+    // sa cloche, à une centaine de pixels de ses pieds, est dans l'image quand la lampe touche le sol ; et il ne passe jamais devant elle
+    let haut = 999; expect(r.until(() => { haut = Math.min(haut, lui()?.pos.y ?? 999); return w.lantern.pos.y < 250 && w.lantern.pos.z === 0; }, 20)).toBe(true); expect(haut).toBeLessThan(330); expect(w.lantern.pos.x - lui()!.pos.x).toBeGreaterThan(20);
+    expect(w.player.frozen).toBe(true); expect(r.until(() => !w.player.frozen, 25)).toBe(true); expect(lui()).toBeUndefined(); expect(w.lights.some(l => l.id === 'rend')).toBe(false);
   });
   it('chaque reprise mène à la fin, et un nom inconnu ramène à l\'entrée', () => {
     for (const point of ['lueur', 'loge']) { const p = start(point); expect(p.w.player.hasLantern && p.w.lantern.lit).toBe(true); expect(p.loge()).toBe(true); expect(p.voiler(36)).toBe(true); p.r.press('veil', false); expect(p.r.until(() => p.w.checkpointId === 'nuit', 20)).toBe(true); }

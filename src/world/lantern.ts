@@ -110,7 +110,7 @@ export class LanternCtl extends Flamme {
   override take() { this.w.lantern.auBec = false; this.w.player.hasLantern = true; super.take(); }
 
   update(dt: number) {
-    const w = this.w; if (w.hero.canAct && w.input.pressed('lantern') && !w.inSnuff && !w.player.helmet && w.level.touchePrise?.() !== 'tout') w.lampes.key(); // la cloche sur la tête, la touche l'ôte d'abord
+    const w = this.w; if (w.hero.canAct && w.input.pressed('lantern') && !w.inSnuff && !w.level.touchePrise?.('lantern')) w.lampes.key();
     this.creak(dt); this.place(dt); w.lampes.update(dt); this.sign();
   }
   /** Posée quelque part, elle se rappelle à lui : la flamme se redresse un instant, avec quelques étincelles. */

@@ -180,7 +180,7 @@ export default function attelage(): Level {
   }
 
   return {
-    id: 'attelage', room, echoes: [], touchePrise: () => true, // ici la touche la lève sans la mettre (Clochette)
+    id: 'attelage', room, echoes: [], touchePrise: o => o === 'helmet', // ici la touche la lève sans la mettre (Clochette)
     init(world, point) {
       w = world; const p = w.player, f = w.flags, set = corpsDe(w); p.hasLantern = p.hasBell = p.hasHelmet = true; w.unload(true); w.sunHurts = SOLEIL; w.ownShadow = 1; w.crew = equipage(w); if (point === 'start') { w.post.fadeColor = BLANC; blanc = true; } zone = point;
       n = (f.fonderie ?? 0) > 0 ? FILE.n : FILE.sures; const au = arret(f.at_cran ?? 0, !!f.at_aig); if (f.at_cran) f.at_cran = au; replacer(); if (point !== 'start') p.pos = { ...(room.spawn[point] ?? room.spawn.masse!) }; p.facing = 'n';
@@ -203,7 +203,7 @@ export default function attelage(): Level {
       // sa longe est en travers : on marche dessus, il le sent
       const c = Math.sign(q.x - LONGE.reduce((a, b) => (Math.abs(b.y - q.y) < Math.abs(a.y - q.y) ? b : a)).x); if (c && cote && c !== cote && t - longe > 2.4) { longe = t; son('rope', { x: q.x, y: q.y }, .8, .9); if (w.flags.vieil_eteigneur !== 1) w.run((function* (): Script { yield* pendant(.5, k => { corps.x = VIEUX.x - Math.round(1.4 * Math.sin(Math.PI * k)); }); corps.x = VIEUX.x; })()); } if (c) cote = c;
       if ((souffle -= dt) <= 0) { souffle = 11 + 7 * Math.random(); if (q.x > queue(m.index) && veille === 'non' && !p.frozen) son('breath_giant', { x: q.x + (Math.random() - .5) * 200, y: 206 }, .5, .9); }
-      if (!sorti && !p.frozen && Math.abs(q.x - PASSAGE.x) < PASSAGE.l + 4 && q.y < crete(PASSAGE.x) + 20) w.run(sortir());
+      if (!sorti && !p.frozen && Math.abs(q.x - PASSAGE.x) < PASSAGE.l + 4 && q.y < crete(PASSAGE.x) + 20 && !w.retient()) w.run(sortir());
     },
     // les mains prises, il attend : jamais deux gestes à la fois
     onCaught() { return occupe || frappe; },

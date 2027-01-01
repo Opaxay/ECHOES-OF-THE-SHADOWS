@@ -461,7 +461,7 @@ export default function fonderie(): Level {
     update(_, dt) {
       t += dt; const p = w.player; w.room.sac = p.pos.x > 600 ? 380 : 240; /* devant la porte, le sac s'ouvre à côté des rails : au milieu il cachait le chariot */ for (const q of [...sonne]) if ((q.s -= dt) <= 0) { sonne.splice(sonne.indexOf(q), 1); q.f(); }
       // même quand une scène le tient, il choisit comment il la voit
-      if (occupe && p.frozen && !dessous && p.anim === null && !w.inEcho && w.input.pressed('lantern')) p.helmet = !p.helmet;
+      if (occupe && p.frozen && !dessous && p.anim === null && !w.inEcho && w.input.pressed('helmet')) p.helmet = !p.helmet;
       if (occupe && !appui && w.input.pressed('use')) encore = true; appui = false;
       if (Math.abs(tirage.k - tirage.vers) > .001) { tirage.k += borne(tirage.vers - tirage.k, -dt / 2.2, dt / 2.2); feu(); }
       su = ecouteur.state === 'ronde' || ecouteur.state === 'retour' ? 0 : su + dt;

@@ -104,7 +104,7 @@ export default function route(): Level {
   function* ouvrir(at: Vec2): Script { son('door_open', at, .8, .8); if (portes.some(q => q.k > .5)) return; w.audio.hush?.({ depth: .9, fade: .7, keep: ['corps', 'door_open'] }); yield 3.6; w.audio.hush?.(null, 2.5); }
 
   return {
-    id: 'route', room: salle, echoes: [], touchePrise: () => true, // ici la touche la lève sans la mettre (Clochette)
+    id: 'route', room: salle, echoes: [], touchePrise: o => o === 'helmet', // ici la touche la lève sans la mettre (Clochette)
     init(world, point) {
       w = world; const loin = point === 'portes', f = (id: PliId) => foyer(pli(id)), a = salle.shades, p = w.player; p.hasLantern = p.hasBell = true; w.unload(true); w.sunHurts = SOLEIL; w.ownShadow = 1; w.crew = equipage(w); passe = false; abri = loin ? 'fini' : 'non';
       const hold = 12 + 4 * w.grace, tourne = w.grace < -.15 ? 1.8 : 2.8, commun = { hold, tourne }; // qui a peur de nous se retourne plus vite
@@ -128,7 +128,7 @@ export default function route(): Level {
       if (abri === 'dessous' || abri === 'rejoint') dessous(dt);
       // ses rayons s'ouvrent en éventail : notre ombre aussi
       w.ambience.sunDir = versSoleil(foyer(ici), p);
-      if (!passe && !w.player.frozen && Math.abs(p.x - ici.x - ici.passe) < ici.large + 4 && p.y < crete(ici, p.x) + (ici.id === 'champ' ? 8 : 14)) w.run(franchir());
+      if (!passe && !w.player.frozen && Math.abs(p.x - ici.x - ici.passe) < ici.large + 4 && p.y < crete(ici, p.x) + (ici.id === 'champ' ? 8 : 14) && !w.retient()) w.run(franchir());
     },
     onCall(_, how) { if (ici.id === 'champ' && abri === 'non') humeur.dit(how); },
     onBook() { if (ici.id === 'champ' && abri === 'non') humeur.dit('livre'); },

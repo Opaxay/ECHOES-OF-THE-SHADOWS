@@ -11,6 +11,7 @@ import { bayer, Buf, clamp, easeOut, hash, hex, RAMP, smooth } from './gfx';
 import { codeFor, drawIcon, ICON_H, iconWidth } from './icons';
 import type { Options } from './options';
 import { Livre } from './livre';
+import { Rapide } from './rapide';
 import type { HintId, HudWorld } from './index';
 import type { Shed } from '../world/index';
 
@@ -28,7 +29,7 @@ const LECON = { vue: 8, neuve: 1.2, repos: 25, trop: 150, tient: .4 };
 interface Lecon { vue: number; last: number; until: number; repos: number; neuve: boolean }
 
 /** La touche d'une invite, quand ce n'est ni la marche ni la visée. */
-const geste = (id: Exclude<HintId, 'move' | 'aim'>) => id === 'helmet' ? 'lantern' : id === 'notch' ? 'rotR' : id;
+const geste = (id: Exclude<HintId, 'move' | 'aim'>) => id === 'notch' ? 'rotR' : id;
 
 /** Là, plus rien n'appelle le joueur ailleurs que devant lui. */
 const DERNIERS = new Set(['fond', 'frise', 'rond']);
@@ -42,8 +43,8 @@ export class Hud {
   private noir = false; private scene = false; private cadre: { cam: Vec2; tete: Vec3 } | null = null;
   readonly learned = new Set<string>();
   private readonly cloth = this.weave();
-  readonly livre: Livre;
-  constructor(private readonly input: GameInput, private readonly options: Options, unread: (sketches: readonly string[]) => boolean) { this.livre = new Livre(input, options, unread, () => this.learned.has('journal')); }
+  readonly livre: Livre; private readonly rapide: Rapide;
+  constructor(private readonly input: GameInput, private readonly options: Options, unread: (sketches: readonly string[]) => boolean) { this.livre = new Livre(input, options, unread, () => this.learned.has('journal')); this.rapide = new Rapide(input, options, () => this.learned.has('lantern') && this.learned.has('helmet')); }
 
   // ───── sac ─────
   showBag(full = false) { this.stay = STAY; if (full) this.shake = 1; }
@@ -71,8 +72,8 @@ export class Hud {
   /** x du milieu du sac : là où le lieu le demande, mais jamais d'un saut pendant qu'on le voit */
   private milieu = 240;
   /** Le héros, sa lanterne posée ou ce qu'il vise passent-ils sous le sac ? */
-  private sous(w: HudWorld, cam: Vec2) {
-    const p = w.player, g = w.hand?.ghost, l = w.lantern, a = this.input.aim, m = this.milieu, L = m - (BAG_W >> 1) - 4, R = m + (BAG_W >> 1) + 4, T = 270 - BAG_H - 6;
+  private sous(w: HudWorld, cam: Vec2, L = this.milieu - (BAG_W >> 1) - 4, R = this.milieu + (BAG_W >> 1) + 4) {
+    const p = w.player, g = w.hand?.ghost, l = w.lantern, a = this.input.aim, T = 270 - BAG_H - 6;
     const sur = (x: number, bas: number, r: number) => x + r > L && x - r < R && bas > T; return sur(p.pos.x - cam.x, p.pos.y - p.z - cam.y, 9) || !!g && sur(g.x - cam.x, g.y - g.z - cam.y, 6) || !!l && !l.carried && sur(l.pos.x - cam.x, l.pos.y - l.pos.z - cam.y, 5) || !!w.lamps?.some(q => !q.carried && sur(q.pos.x - cam.x, q.pos.y - q.pos.z - cam.y, 8)) || !!a && sur(a.x, a.y, 2);
   }
   private drawBag(b: Buf, w: HudWorld, cam: Vec2) {
@@ -150,19 +151,21 @@ export class Hud {
   update(dt: number) {
     this.time += dt; this.stay = Math.max(0, this.stay - dt); this.shake = Math.max(0, this.shake - dt * 2.6); this.bagT = clamp(this.bagT + (this.stay > 0 ? dt / .2 : -dt / .32)); this.voile = clamp(this.voile + (this.dessous ? dt : -dt) / .16);
     for (let i = 0; i < 4; i++) { this.bump[i] = Math.max(0, this.bump[i]! - dt / .3); this.frais[i] = Math.max(0, this.frais[i]! - dt); }
-    for (const a of this.ash) a.t += dt / ASH.last; this.ash = this.ash.filter(a => a.t < 1); this.livre.update(dt);
+    for (const a of this.ash) a.t += dt / ASH.last; this.ash = this.ash.filter(a => a.t < 1); this.livre.update(dt); this.rapide.update(dt);
     const h = this.hint; if (!h) return; h.age += dt; h.ttl -= dt;
     if (!h.done && this.performed(h.id)) { h.done = true; this.learned.add(h.id); }
     const l = this.lecons.get(h.id); if (l && !h.done && !h.lasse && (l.vue += dt) >= LECON.vue) { h.lasse = true; h.ttl = 0; l.vue = 0; l.neuve = false; l.until = this.time + l.repos; l.repos = Math.min(LECON.trop, l.repos * 2); }
     if (h.done || h.ttl <= 0) { h.out += dt / (h.cache ? .1 : .35); if (h.out >= 1) this.hint = null; } else h.out = Math.max(0, h.out - dt / .2);
   }
-  /** `bare` : un menu est ouvert par-dessus, aucune touche ne doit se deviner derrière. */
+  /** s depuis qu'un menu est ouvert par-dessus */ private couvert = 0;
+  /** `bare` : un menu est ouvert par-dessus, aucune touche ne doit se deviner derrière ; le sac et la barre s'en vont pendant que l'image s'assombrit. */
   draw(b: Buf, w: HudWorld | null, cam: Vec2, bare = false) {
-    if (w) { this.watch(w); this.sel += (w.player.slot - this.sel) * .3; if (Math.abs(w.player.slot - this.sel) < .02) this.sel = w.player.slot; this.drawBag(b, w, cam); this.livre.watch(w.journal ?? [], !!w.player.frozen || DERNIERS.has(w.level?.id ?? ''), !!w.inEcho); this.livre.draw(b); }
+    this.couvert = bare ? this.couvert + 1 / 60 : 0; const nu = this.couvert > .12;
+    if (w) { this.watch(w); this.sel += (w.player.slot - this.sel) * .3; if (Math.abs(w.player.slot - this.sel) < .02) this.sel = w.player.slot; if (!nu) this.drawBag(b, w, cam); this.rapide.watch(w, this.stay > 0); if (!nu) this.rapide.draw(b, this.milieu, 1 / 60, (x0, x1) => this.sous(w, cam, x0, x1)); this.livre.watch(w.journal ?? [], !!w.player.frozen || DERNIERS.has(w.level?.id ?? ''), !!w.inEcho); this.livre.draw(b); }
     this.regarde(w, cam); if (!bare) this.drawHint(b, w, cam);
   }
   /** Oublie l'état du sac (changement de lieu) : il ne doit pas surgir tout seul. */
-  forget() { this.seen = ''; this.stay = 0; this.hint = null; this.ash = []; this.livre.forget(); }
+  forget() { this.seen = ''; this.stay = 0; this.hint = null; this.ash = []; this.livre.forget(); this.rapide.oublie(); }
 }
 
 interface Icon { w: number; h: number; on: Uint8Array }

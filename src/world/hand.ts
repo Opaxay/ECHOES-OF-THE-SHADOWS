@@ -176,7 +176,7 @@ export class Hand {
   /** Il va jusqu'à la place montrée, ce qu'il tient à la main ; le fantôme l'y attend. Vrai tant qu'il y va, ou s'il vient d'y poser. */
   private rejoint(dt: number): boolean {
     const w = this.w, d = this.depose!, l = w.lampes.held, m = w.input.move, tient = this.item ?? l?.model, fin = () => { this.depose = null; };
-    if (!tient || Math.hypot(m.x, m.y) > .15 || (['use', 'lantern', 'bell', 'flip', 'rotL', 'rotR', 'veil'] as const).some(a => w.input.pressed(a))) { fin(); return false; }
+    if (!tient || Math.hypot(m.x, m.y) > .15 || (['use', 'lantern', 'helmet', 'bell', 'flip', 'rotL', 'rotR', 'veil'] as const).some(a => w.input.pressed(a))) { fin(); return false; }
     this.aimAt(null); this.ghost = d.g; if (dist(d.g, w.player.pos) <= REACH) { fin(); const ok = this.fits(d.g.x, d.g.y, tient, this.item ? this.pose[w.player.slot]!.flip : 0) !== null; if (!ok) this.refuse(d.g, tient); else if (this.item) this.put(); else this.plante(d.g); return true; }
     d.left -= w.hero.speed * dt; d.slow = w.hero.speed < 12 ? d.slow + dt : 0; if (d.left > 0 && d.slow <= .15) return true; fin(); this.refuse(d.g, tient); return true;
   }
@@ -205,7 +205,7 @@ export class Hand {
     this.elan = { t: c.t, use: use || !!e?.use, turn: turn + (e?.turn ?? 0), flip: flip !== !!e?.flip, left: loin ? PAS.un : c.lack + 4, slow: 0 };
   }
   private avance(dt: number) {
-    const w = this.w, e = this.elan!, m = w.input.move, c = this.chose(e.t); if (!c || Math.hypot(m.x, m.y) > .15 || (['lantern', 'bell', 'cancel'] as const).some(a => w.input.pressed(a))) { this.elan = null; return; }
+    const w = this.w, e = this.elan!, m = w.input.move, c = this.chose(e.t); if (!c || Math.hypot(m.x, m.y) > .15 || (['lantern', 'helmet', 'bell', 'cancel'] as const).some(a => w.input.pressed(a))) { this.elan = null; return; }
     if (c.lack <= 0) { this.elan = null; this.aimAt(c.t); if (e.turn || e.flip) this.manie(c.t, e.turn, e.flip); if (e.use) this.act(c.t); return; }
     e.left -= w.hero.speed * dt; e.slow = w.hero.speed < 12 ? e.slow + dt : 0; const bute = e.slow > .1; if (e.left > 0 && !bute) return;
     // il n'ira pas plus loin : la main se tend quand même, et contre un obstacle on l'entend

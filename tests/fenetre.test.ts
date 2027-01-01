@@ -14,10 +14,10 @@ function start(point = 'start', flags: Record<string, number> = {}, grace = 0) {
   audio.loop = (cle, id, o) => { if (cle === 'soleil') notes.push(o ? { ...o } : null); boucle(cle, id, o); };
   const w = createWorld({ audio, input, models: MODELS, onSave: d => { saves.push(structuredClone(d)); }, onEnd: n => { fins.push(n); }, neuf: () => fenetre() });
   w.enter(fenetre(), point, { bag: [], grace, flags, journal: [], playSeconds: 0 }); const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); } }); r.wait(.4);
-  const va = (x: number, y: number, s: number) => { input.injectMove({ x, y }); r.wait(s); input.injectMove({ x: 0, y: 0 }); }, touche = (a: 'lantern' | 'use', n = 4) => { r.press(a, true); r.step(n); r.press(a, false); r.step(2); };
+  const va = (x: number, y: number, s: number) => { input.injectMove({ x, y }); r.wait(s); input.injectMove({ x: 0, y: 0 }); }, touche = (a: 'lantern' | 'helmet' | 'use', n = 4) => { r.press(a, true); r.step(n); r.press(a, false); r.step(2); };
   /** du cerf-volant au corps, puis tout droit */
   const marcher = (s = 6) => { r.walkTo(478, 925, { near: 4, seconds: 6 }); r.walkTo(462, 850, { near: 4, seconds: 6 }); r.walkTo(500, 790, { near: 4, seconds: 6 }); va(0, -1, s); };
-  const coiffer = () => { touche('lantern'); r.wait(1.1); touche('lantern'); r.wait(1); return w.player.helmet; };
+  const coiffer = () => { touche('lantern'); r.wait(1.1); touche('helmet'); r.wait(1); return w.player.helmet; };
   /** cherche avec ce qu'un sens lui donne : `oreille`, le côté et le battement ; `oeil`, la braise. Jamais la position elle-même */
   const chercher = (sens: 'oreille' | 'oeil') => {
     for (let i = 0; i < 90; i++) {
@@ -26,7 +26,7 @@ function start(point = 'start', flags: Record<string, number> = {}, grace = 0) {
       else { const d = Math.hypot(a.x - p.x, a.y - p.y); if (d < 26) return true; va((a.x - p.x) / d, (a.y - p.y) / d, .15); }
     } return false;
   };
-  const oter = () => { touche('lantern'); r.wait(3.4); return w.checkpointId === 'fenetre'; };
+  const oter = () => { touche('helmet'); r.wait(3.4); return w.checkpointId === 'fenetre'; };
   const lire = () => { touche('use'); return r.until(() => w.checkpointId === 'page', 40); }, revoir = () => { touche('use'); return r.until(() => w.checkpointId === 'echo', 60); }, prendre = () => { touche('use'); return r.until(() => fins.length > 0, 25); };
   return { w, r, log, saves, fins, input, notes, va, touche, marcher, coiffer, chercher, oter, lire, revoir, prendre, defaits: () => log.filter(l => l.includes('sun_wake')).length };
 }
@@ -44,19 +44,19 @@ describe('la fenêtre', { timeout: 120_000 }, () => {
     j.va(1, 0, 6); expect(j.defaits()).toBeGreaterThan(0); expect(j.w.player.pos.x).toBeLessThan(PLAINE.w);
   });
   it('ôtée trop loin, rien n’a changé ; et la lanterne se reprend', () => {
-    const j = start('plaine'); j.va(0, -1, 9); const p = { ...j.w.player.pos }; expect(j.coiffer()).toBe(true); j.va(1, 0, 2.5); expect(j.w.player.helmet).toBe(true); j.touche('lantern'); j.r.wait(1);
+    const j = start('plaine'); j.va(0, -1, 9); const p = { ...j.w.player.pos }; expect(j.coiffer()).toBe(true); j.va(1, 0, 2.5); expect(j.w.player.helmet).toBe(true); j.touche('helmet'); j.r.wait(1);
     expect(j.w.warm).toBeNull(); expect(Math.hypot(j.w.player.pos.x - p.x, j.w.player.pos.y - p.y)).toBeLessThan(3); expect(j.w.camera.bounds.w).toBe(980); expect(j.notes.at(-1)).toBeNull();
     expect(j.r.use('lanterne')).toBe(true); j.r.wait(.6); expect(j.w.player.hasLantern).toBe(true); expect(j.coiffer()).toBe(true); expect(j.chercher('oeil')).toBe(true); expect(j.oter()).toBe(true);
   });
   it('sous la cloche, elle ne s’éloigne jamais hors de l’image, et chaque pas compte', () => {
     const j = start('plaine'); expect(j.coiffer()).toBe(true); for (const [x, y] of [[1, 0], [0, 1], [-1, 0], [0, -1], [.7, .7]] as const) { j.va(x, y, 4); const a = j.w.warm!.pos, p = j.w.player.pos; expect(Math.abs(a.x - p.x)).toBeLessThan(170); expect(Math.abs(a.y - p.y)).toBeLessThan(100); expect(j.defaits()).toBe(0); } expect(j.chercher('oreille')).toBe(true); expect(j.oter()).toBe(true);
     // une minute vers l'est, sans jamais rien heurter ; vers le sud, la bande se déroule à l'envers et la lanterne reste près du départ
-    const q = start('plaine'); q.va(0, -1, 14); expect(q.coiffer()).toBe(true); const x = q.w.player.pos.x; q.va(1, 0, 60); expect(q.w.player.pos.x - x).toBeGreaterThan(3500); q.va(0, 1, 30); q.touche('lantern'); q.r.wait(1.2); const l = q.w.hotspots.find(h => h.id === 'lanterne')!; expect(Math.hypot(l.x - q.w.player.pos.x, l.y - q.w.player.pos.y)).toBeLessThan(40);
+    const q = start('plaine'); q.va(0, -1, 14); expect(q.coiffer()).toBe(true); const x = q.w.player.pos.x; q.va(1, 0, 60); expect(q.w.player.pos.x - x).toBeGreaterThan(3500); q.va(0, 1, 30); q.touche('helmet'); q.r.wait(1.2); const l = q.w.hotspots.find(h => h.id === 'lanterne')!; expect(Math.hypot(l.x - q.w.player.pos.x, l.y - q.w.player.pos.y)).toBeLessThan(40);
   });
   it('tous les appuis, du plus bref au plus long', () => {
     for (const n of [1, 3, 7, 14, 20, 27, 34, 40]) {
-      const j = start('plaine'); for (let i = 0; i < 12 && !j.w.player.helmet; i++) { j.touche('lantern', n); j.r.step(n); } j.r.wait(1.2); for (let i = 0; i < 6 && !j.w.player.helmet; i++) { j.touche('lantern', n); j.r.wait(1); }
-      expect(j.w.player.helmet, `${n}`).toBe(true); expect(j.chercher('oeil'), `${n}`).toBe(true); for (let i = 0; i < 6 && j.w.checkpointId !== 'fenetre'; i++) { j.touche('lantern', n); j.r.wait(.9); } expect(j.w.checkpointId, `${n}`).toBe('fenetre');
+      const j = start('plaine'); for (let i = 0; i < 12 && !j.w.player.helmet; i++) { j.touche('helmet', n); j.r.step(n); } j.r.wait(1.2); for (let i = 0; i < 6 && !j.w.player.helmet; i++) { j.touche('helmet', n); j.r.wait(1); }
+      expect(j.w.player.helmet, `${n}`).toBe(true); expect(j.chercher('oeil'), `${n}`).toBe(true); for (let i = 0; i < 6 && j.w.checkpointId !== 'fenetre'; i++) { j.touche('helmet', n); j.r.wait(.9); } expect(j.w.checkpointId, `${n}`).toBe('fenetre');
     }
   });
   it('la touche d’action martelée mène au bout, sans rien casser', () => {

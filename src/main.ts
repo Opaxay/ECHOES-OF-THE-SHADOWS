@@ -47,6 +47,8 @@ class Game {
     this.world = createWorld({ audio, input: this.input, models: MODELS, chars,
       onGoto: (l, c) => { void this.open(l, c); }, onPrepare: (l, c) => { this.prepare(l, c); }, ready: l => this.take(l), neuf, onSave: d => { this.save(d); }, onHint: (id, at) => { if (!this.ui.blocking) this.ui.showHint(id, at); }, onHintEnd: id => { this.ui.hideHint(id); }, onDid: id => { this.ui.hints = [...this.ui.hints, id]; }, onEnd: (next, soleil) => { this.end(next, soleil); }, onFull: () => { this.ui.showBag(true); }, onSac: () => { this.ui.showBag(); }, onShed: gone => { this.ui.shed(gone); }, onRegistre: s => this.ui.openRegistre(s), onFeuille: () => this.ui.openFeuille(), onCredits: t => { this.ui.openCredits(t); } });
     this.ui.onEscape = () => { if (this.phase !== 'play' || !this.world.inEcho) return false; this.world.leaveEcho(); return true; };
+    // l'outil d'une touche rapide : gardé tout de suite, sans attendre le prochain point de passage
+    this.ui.onOutils = () => { const d = loadGame(), { vu_outils: v } = this.world.flags; if (!d || !v || this.visit || params.has('level')) return; d.flags.vu_outils = v; saveGame(d); };
     this.ui.onOptions = () => { this.layout(); };
     addEventListener('resize', () => { this.layout(); });
     // lien direct vers un lieu, pour les essais : ?level=lavoir&at=start

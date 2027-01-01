@@ -198,7 +198,7 @@ export default function dessous(): Level {
       // dans le miroir, il n'y a que la lampe
       const o = flamme(), M = G.miroir, d = o ? o.pos.y - N - 14 : 0, vu = !!o && o.pos.x > M.x0 + 9 && o.pos.x < M.x1 - 9 && d > 0 && d < 110; reflet.alpha = vu ? borne(1 - d / 130) * borne(Math.min(o.pos.x - M.x0 - 9, M.x1 - 9 - o.pos.x) / 8) * borne(Math.min(d, 110 - d) / 8) : 0; if (o && vu) { reflet.x = Math.round(o.pos.x); reflet.z = Math.round(20 + d * .3 + o.pos.z * .6); }
       const porteI = w.hotspots.find(h => h.id === 'porte')!; porteI.enabled = !ouverte && !occupe;
-      if (ouverte && !final && !p.frozen && Math.abs(p.pos.x - P.x) < P.l / 2 - 2 && p.pos.y < N + 17 && p.facing === 'n') { if (l.carried && l.lit) w.run(partir()); else if (w.input.move.y < -.3) { p.facing = 's'; w.hint('lantern', { ...l.pos, z: 18 }); } }
+      if (ouverte && !final && !p.frozen && Math.abs(p.pos.x - P.x) < P.l / 2 - 2 && p.pos.y < N + 17 && p.facing === 'n') { if (w.retient()) w.hint('lantern', { ...l.pos, z: 18 }); else if (l.lit) w.run(partir()); }
       if (frappe && w.input.pressed('use') && t > coups.at) attente = Math.min(3, attente + 1);
     },
     onUse(_, id) { if (id === 'porte' && !frappe && !occupe) { attente = 0; w.run(toc()); } else if (id === 'tambour' && !w.player.frozen) w.run(roue.pousser(() => !occupe)); else if (id === 'malle' && !w.player.frozen) w.run(ouvrirMalle()); },

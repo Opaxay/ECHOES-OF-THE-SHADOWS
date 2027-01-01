@@ -114,10 +114,8 @@ export class Dedans {
     // il attendait qu'on ouvre : il descend le premier ; on s'écarte, pour voir où
     w.camera.focus = { x: 290, y: 190 }; yield* l.aller(BORD.x - 38, BORD.y - 3, 40); p.facing = 'e'; yield .7; w.crow({ x: BORD.x, y: (T.y0 + T.y1) / 2 }, { z: 0, vanish: true }); yield () => !w.crowAlive; l.son('crow_wings', BORD, .5, .75); yield 1; l.son('crow', BORD, .3, .8); yield .8; w.camera.focus = null; l.occupe = p.frozen = false;
   }
-  /** Sans la lampe, il n'y a rien à descendre chercher. */
-  private *refuser(): Script { const w = this.w, p = w.player, q = w.lantern.pos; this.l.occupe = p.frozen = true; p.facing = Math.abs(q.x - p.pos.x) > Math.abs(q.y - p.pos.y) ? (q.x > p.pos.x ? 'e' : 'w') : q.y > p.pos.y ? 's' : 'n'; w.camera.focus = { x: (q.x + p.pos.x) / 2, y: (q.y + p.pos.y) / 2 }; yield 1.6; w.camera.focus = null; this.l.occupe = p.frozen = false; }
   descendre() {
-    const w = this.w, l = this.l, p = w.player; if (this.part) return; if (!w.lantern.carried) { w.run(this.refuser()); return; } this.part = true;
+    const w = this.w, l = this.l, p = w.player; if (this.part) return; /* sans la lampe, il n'y a rien à descendre chercher */ if (w.retient()) return; this.part = true;
     w.run((function* (): Script { l.occupe = p.frozen = true; yield* l.aller(BORD.x, BORD.y - 2); p.facing = 'n'; p.anim = 'climb'; w.run(w.fade(1, 1.7)); const y = p.pos.y; for (let i = 0; i < 4; i++) { l.son('grip', BORD, .5 - i * .08, .9 - i * .05); const a = i; yield* pendant(.42, k => { p.pos.y = y - (a + k) * 2.5; }); } w.goto('fond', 'start'); })());
   }
   /** Lever deux fois à cette fenêtre : cette fois, c'est à nous qu'on répond. */

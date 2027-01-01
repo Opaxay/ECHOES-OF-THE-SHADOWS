@@ -103,7 +103,7 @@ export class Robot {
   cran(haut: boolean) { this.tap(hausse(1, this.w.input.device) > 0 === haut ? 'rotR' : 'rotL'); }
   private toward(id: string) { const c = this.w.lampes.get(id)!, { x, y } = c.state.pos; this.stow(); if (!this.approach(x, y, 28)) return false; this.aim(x, y, c.state.pos.z + c.mast * .5); this.step(2); const t = this.w.hand.target; return t?.kind === 'lamp' && t.id === id; }
   /** Met ou ôte la petite cloche. */
-  helmet(on: boolean): boolean { const p = this.w.player; if (p.helmet !== on) { this.tap('lantern'); this.step(30); } return p.helmet === on; }
+  helmet(on: boolean): boolean { const p = this.w.player; if (p.helmet !== on) { this.tap('helmet'); this.step(30); } return p.helmet === on; }
   use(hotspot: string): boolean {
     const w = this.w, h = w.hotspots.find(q => q.id === hotspot); if (h && !h.enabled) { this.aim(h.x, h.y, w.player.z + 10); this.step(2); } /* certaines prises ne répondent que si on les montre */ if (!h?.enabled) return false; this.stow(); const r = Math.max(MIN_R, h.r);
     if (dist(w.player.pos, h) > r * .8) this.approach(h.x, h.y, r * .8); if (dist(w.player.pos, h) > r) this.walkTo(h.x, h.y, { near: r * .7 });

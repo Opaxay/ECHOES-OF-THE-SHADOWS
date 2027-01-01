@@ -380,7 +380,7 @@ export default function porte(): Level {
       }
       if (fini && !occupe) {
         if (regard && (p.pos.y > MUR + 76 || p.pos.x > 330)) regard = null; // il s'en retourne : la vue le suit
-        const at = w.flags.porte_pas ? undefined : devant(); if (at) w.run(marcherDedans(at)); else if (w.flags.porte_pas && p.pos.y < SEUIL_SABLE.sort && w.input.move.y < -.2) w.run(sortir());
+        const at = w.flags.porte_pas ? undefined : devant(); if (at) w.run(marcherDedans(at)); else if (w.flags.porte_pas && p.pos.y < SEUIL_SABLE.sort && w.input.move.y < -.2 && !w.retient()) w.run(sortir());
       }
     },
     onUse(_, id) { const d = SENS[id]; if (id === 'pupitre') { if (!effleure) w.run(feuilleter()); } else if (d) { if (!pousse) w.run(pousser(d)); } else if (id === 'bobine') lever(1, true); else if (id.startsWith('ville')) { if (!bloque.actif) w.run(forcer(P.ville.x + POUTRE[+id.slice(5)]!)); } else if (id === 'croc') { if (!cerf) w.run(venir(vise)); } else if (cerf) reprendre(); else accrocher(+id.slice(4)); },

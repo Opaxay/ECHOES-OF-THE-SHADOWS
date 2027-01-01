@@ -203,7 +203,7 @@ export default function puits(): Level {
     // on n'y entre pas en finissant de grimper : il s'avance d'abord vers le noir, du pas dont il y entrera sans s'arrêter, et lâcher la direction le retient au bord
     const pas = LENT * dt, va = w.input.move.y < -.4, y = va ? p.pos.y - pas : GALERIE.y; w.setPlatform('galerie', true, { ...GALERIE, y, h: MUR - y }, G.gallery.z);
     if (!va || p.pos.y > GALERIE.y + pas) return;
-    if (p.hasLantern && w.lantern.lit) { partir = true; w.run(adieu()); return; }
+    if (w.retient()) return; if (p.hasLantern && w.lantern.lit) { partir = true; w.run(adieu()); return; }
     // sans flamme, ce noir-là ne se traverse pas
     w.run((function* (): Script {
       p.frozen = true; p.vel = { x: 0, y: 0 }; yield .3; p.anim = 'refuse'; yield .66; w.audio.sfx('cape', p.pos);

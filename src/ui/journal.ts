@@ -35,13 +35,20 @@ export class Journal {
   /** pages d'une double page : la gauche de la première est la garde du livre */
   private ids(s: number): [number, number] { return [2 * s - 1, 2 * s]; }
 
-  show(sketches: readonly string[]) {
+  /** Une page qu'il n'a pas encore regardée l'attend. */
+  neuf(sketches: readonly string[]) { return pagesDe(sketches).some(p => !this.known.has(p)); }
+  /** La lampe est derrière la feuille, ou une page se tourne : on ne quitte pas le carnet au milieu. */
+  get occupe() { return this.jour.actif || !!this.turn; }
+  /** Il était ouvert à côté du sac (deuxpages.ts) : on vient le regarder. */
+  montre() { this.reveal(.35); }
+  /** `vu` : on l'a sous les yeux ; sinon il s'ouvre en silence, à côté du sac. */
+  show(sketches: readonly string[], vu = true) {
     this.pages = pagesDe(sketches); this.open_ = true; this.turn = null; this.fresh.clear(); this.live.clear(); this.nudge = this.autre = 0; this.attend = 0;
     // on ouvre sur le premier dessin que l'on n'a pas encore vu, sinon là où l'on s'était arrêté
     const n = this.pages.findIndex(p => !this.known.has(p)); if (n >= 0) this.spread = Math.ceil(n / 2); this.spread = Math.min(this.spread, this.last);
-    this.audio.sfx('journal_open'); this.reveal(.55);
+    if (vu) { this.audio.sfx('journal_open'); this.reveal(.55); }
   }
-  close() { if (this.open_) { this.open_ = false; for (const [id] of this.fresh) this.known.add(id); this.fresh.clear(); this.learned(); this.audio.sfx('journal_close'); } }
+  close(muet = false) { if (this.open_) { this.open_ = false; for (const [id] of this.fresh) this.known.add(id); this.fresh.clear(); this.learned(); if (!muet) this.audio.sfx('journal_close'); } }
   private reveal(delay: number) {
     let d = delay; for (const p of this.ids(this.spread)) { const id = this.pages[p]; if (id && !this.known.has(id) && !this.fresh.has(id)) { this.fresh.set(id, -d); this.audio.sfx('journal_sketch', { delay: d }); d += 2.2; } }
   }
@@ -51,18 +58,18 @@ export class Journal {
     this.autre = 0; this.turn = { dir, t: 0, from: this.spread }; this.spread = to; this.audio.sfx('journal_page', { rate: .94 + Math.random() * .12 }); this.reveal(TURN);
   }
 
-  /** Renvoie vrai quand le joueur referme le carnet. */
-  update(dt: number): boolean {
+  /** Renvoie vrai quand le joueur referme le carnet. `ici` : on le regarde ; à côté du sac, il n'écoute rien. */
+  update(dt: number, ici = true): boolean {
     this.time += dt; this.a = clamp(this.a + (this.open_ ? dt / .34 : -dt / .22)); this.nudge *= Math.exp(-dt * 7); if (this.autre > 0 && (this.autre -= dt) <= 0 && this.open_ && !this.turn) this.nudge = this.spread === 0 ? .8 : -.8;
-    const leve = this.open_ && this.a >= 1 && !this.turn && !this.attend && this.input.held('raise'), was = this.jour.actif; this.jour.update(dt, leve, !!this.attend, this.input, TOP, this.ids(this.spread).map(n => this.pages[n] ?? null));
+    const leve = this.open_ && this.a >= 1 && !this.turn && !this.attend && ici && this.input.held('raise'), was = this.jour.actif; this.jour.update(dt, leve, !!this.attend, this.input, TOP, this.ids(this.spread).map(n => this.pages[n] ?? null));
     if (this.jour.actif !== was) this.audio.sfx(was ? 'lantern_lower' : 'lantern_raise'); if (!this.open_) return false; if (this.attend && !this.jour.actif) { const d = this.attend; this.attend = 0; this.go(d); }
     if (this.turn && (this.turn.t += dt / TURN) >= 1) this.turn = null;
     for (const [id, t] of this.fresh) { const n = t + dt; if (n > this.length(id)) { this.fresh.delete(id); this.known.add(id); this.learned(); } else this.fresh.set(id, n); }
-    const i = this.input, p = i.pointer, w = Math.sign(p.wheel);
+    if (!ici) return false; const i = this.input, p = i.pointer, w = Math.sign(p.wheel);
     if (i.pressed('journal') || i.pressed('cancel') || i.pressed('pause') || p.back) return true;
     if (p.click) { if (p.x < GX - PAGE_W - 12 || p.x > GX + PAGE_W + 12 || p.y < 12 || p.y > 254) return true; this.go(p.x < GX ? -1 : 1); }
     else if (leve && this.jour.tenue && (i.pressed('right') || i.pressed('left')) && !w) return false;
-    else if (i.pressed('right') || i.pressed('rotR') && !w || i.pressed('slotNext') || w > 0) this.go(1); else if (i.pressed('left') || i.pressed('rotL') && !w || i.pressed('slotPrev') || w < 0) this.go(-1);
+    else if (i.pressed('right') || i.pressed('slotNext') || w > 0) this.go(1); else if (i.pressed('left') || i.pressed('slotPrev') || w < 0) this.go(-1);
     return false;
   }
   private length(id: string) { return 1.6 + sketch(id, 0).n / 5200; }

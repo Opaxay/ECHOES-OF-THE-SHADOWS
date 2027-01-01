@@ -4,6 +4,29 @@ Un rapport par problème cité par le créateur : ses mots, la cause, la correct
 
 ## Retours du 1er janvier 2027
 
+### Partout : Deux touches rapides, et un grand sac
+- Ses mots : « la lenterne et la cloche font que de se chevaucher sur les bind c'est horribel », « deux bind ca peut etre X Y comme dans zelda link azwakening ».
+- Cause : la même touche posait la lanterne et mettait la cloche sur la tête, selon ce qu'on portait et ce qu'on avait devant soi.
+- Correction : deux touches rapides, F et R au clavier, X et Y à la manette, une pour la lanterne, une pour la cloche. Tab ouvre le sac : les outils d'un côté, les objets qu'on transporte de l'autre, et l'on y échange les deux touches. Le carnet est la seconde page du même menu. La clochette garde Espace ; à la manette elle sonne avec B, quand il n'y a rien à annuler.
+- Vérifié : chaque touche essayée dans chaque lieu du chapitre III, les réglages d'avant gardés, le choix enregistré avec la partie.
+
+### Partout : On ne continue pas sans sa lampe
+- Ses mots : « seul la lampe et possible de posé par terre et on ne peux pas [...] continuer l'aventiure » sans elle.
+- Correction : au passage vers la suite, sans elle, il s'arrête, se retourne, et là-bas sa flamme monte. Sauf là où l'histoire la lui a prise.
+- Vérifié : un essai lui ôte la lampe à la sortie de quatorze lieux.
+
+### III : On reconnaît qui nous rend la lanterne
+- Ses mots : « qui est la main qui me donne la lanterne et la cloche ».
+- Cause : on ne voyait qu'un bras, sorti du noir. Seule une petite note disait à qui il était.
+- Correction : il entre au bord de l'image, derrière nous : ses épaules, et sa cloche avec l'oiseau gravé, celle du géant de la chambre. Il pose la lampe, puis la cloche, incline la tête, et s'en va.
+- Vérifié : relu image par image ; la reprise de la partie, à cet endroit, ne change pas.
+
+### IV : Le petit ne repart plus en arrière en descendant des épaules
+- Ses mots : « le petit est roll back en arriere quand il descend des epaules ».
+- Cause : une fois posé, il sautait de douze pixels vers l'homme avant de marcher jusqu'à sa croix.
+- Correction : il part de là où ses souliers ont touché, et l'homme se relève en entier avant de lui parler. Même défaut, même correction sur la page de titre du chapitre.
+- Vérifié : un essai suit le petit pas à pas, il ne recule jamais.
+
 ### III : Le géant s'aperçoit que le lit est vide
 - Ses mots : « il se passe quoi quand le géant découvre qu'il n'y a plus notre personnage », puis « j'ai bien le fait qu'il vienne dans le dos pour ajouter de la pression », « bien faire la logique des mains qui sort le boudin », « les mains vont dans tout les sens ».
 - Cause : d'abord, il ne se passait rien. Puis, dans la première version, les deux mains faisaient chacune trois ou quatre choses en quatre secondes, se retournaient, et le boudin pliait comme un arceau. En plus il passait du blanc au noir, selon qu'il touchait ou non l'ombre du montant.

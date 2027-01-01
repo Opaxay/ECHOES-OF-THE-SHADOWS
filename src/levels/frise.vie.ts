@@ -31,7 +31,7 @@ const descend = (p: Puppet, z: number) => { p.z = Math.max(z, (p.z ?? 0) - 150 *
  */
 interface Aide { amorces: number[]; seul: number }
 const TROUVE: Aide = { amorces: [3.6, 8, 12.5, 17], seul: 21 }, ENCORE: Aide = { amorces: [5, 9.5], seul: 13.5 }, SAIT: Aide = { amorces: [3, 7, 11], seul: 14.5 }, INSISTE: Aide = { amorces: [3.4], seul: 6.4 };
-const CHERCHE = ['use', 'lantern', 'veil', 'bell', 'flip'] as const;
+const CHERCHE = ['use', 'lantern', 'helmet', 'veil', 'bell', 'flip'] as const;
 function* leve(f: Frise, { amorces, seul }: Aide): Generator<number | (() => boolean), boolean, void> {
   const { w, nous: n, mur: m } = f; let t = 0, k = 0, depuis = 9, baisse = !m.leve;
   for (; t < seul; t += PAS) {
@@ -147,7 +147,7 @@ export function* porte(f: Frise): Script {
   // elle est dedans : le chambranle la coupe, et c'est de derrière lui qu'elle arrive
   const elle = f.quelquun('elle', 'mere', BOIS + CONTACT.porteMere, { facing: -1, anim: 'accourt_retient', alpha: 0, cadre: { x0: P.porte, x1: P.porte + 46, z0: 0, z1: 70 } }); elle.allure = 0;
   // il n'y a qu'une chose à faire devant une porte : frapper, ou pousser. S'il ne fait rien, la main se lève quand même
-  const veut = function* (s: number): Script { let t = 0, pousse = 0; while (t < s && pousse < .5) { t += PAS; pousse = m.pousse > 0 && n.x > X - 1 ? pousse + PAS : 0; if (w.input.pressed('use') || w.input.pressed('raise') || w.input.pressed('lantern')) break; yield 0; } m.lache(); n.x = Math.max(n.x, X - 2); n.facing = 1; };
+  const veut = function* (s: number): Script { let t = 0, pousse = 0; while (t < s && pousse < .5) { t += PAS; pousse = m.pousse > 0 && n.x > X - 1 ? pousse + PAS : 0; if (w.input.pressed('use') || w.input.pressed('raise') || w.input.pressed('lantern') || w.input.pressed('helmet')) break; yield 0; } m.lache(); n.x = Math.max(n.x, X - 2); n.facing = 1; };
   // deux coups. De l'autre côté, une femme debout ; elle écoute, elle fait un pas, ses deux paumes viennent sur le bois, et elle pleure
   yield* veut(4.6); setAnim(n, 'frappe_deux', { relance: true, fondu: .2 }); yield .4; elle.alpha = .88; f.son('mother_breath', elle.x, { gain: .6, delay: .4 }); yield .5; elle.allure = 1; yield .6; m.reprend('debout', .4); m.x1 = X; yield .75; f.son('grip', BOIS, { gain: .4, rate: .7 });
   // deux encore : le bois la repousse, elle y remet tout son poids

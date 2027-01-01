@@ -335,8 +335,10 @@ export interface Renderer {
 /**
  * Touches PHYSIQUES (KeyboardEvent.code) : marche en AZERTY comme en QWERTY.
  *  use      clic gauche / A            ramasser, actionner, poser l'objet tenu
- *  lantern  F / X                      poser / reprendre la lanterne
- *  bell     Espace / Y                 sonner la cloche
+ *  quick1   F / X                      première touche rapide : l'outil qu'elle porte (la lanterne au départ)
+ *  quick2   R / Y                      seconde touche rapide (au départ, la petite cloche qu'on met sur la tête)
+ *  lantern  poser / reprendre la lanterne ; helmet : mettre / ôter la petite cloche. Aucune touche à eux : celle des deux qui les porte (src/input/outils.ts)
+ *  bell     Espace / B                 sonner la clochette (B : quand il n'y a rien à annuler, src/world/appuis.ts)
  *  veil     clic droit / LT            voiler la lanterne (maintenu)
  *  sprint   Maj maintenu / clic stick gauche   courir un peu : plus vite, plus bruyant
  *  raise    Ctrl ou clic milieu maintenu / RT   lever la lanterne (maintenu : lumière plus haute)
@@ -344,9 +346,9 @@ export interface Renderer {
  *  flip     T / clic stick droit       basculer l'objet
  *  cancel   Échap / B
  */
-export type Action = 'use' | 'lantern' | 'bell' | 'veil' | 'raise' | 'sprint' | 'rotL' | 'rotR' | 'flip' | 'cancel'
+export type Action = 'use' | 'quick1' | 'quick2' | 'lantern' | 'helmet' | 'bell' | 'veil' | 'raise' | 'sprint' | 'rotL' | 'rotR' | 'flip' | 'cancel'
   | 'journal' | 'pause' | 'slot1' | 'slot2' | 'slot3' | 'slot4' | 'slotNext' | 'slotPrev'
-  | 'up' | 'down' | 'left' | 'right' | 'confirm';
+  | 'up' | 'down' | 'left' | 'right' | 'confirm' | /** d'une page de menu à l'autre : Q et E, LB et RB */ 'pageL' | 'pageR';
 export interface InputState {
   move: Vec2;                  // -1..1, normalisé
   aim: Vec2 | null;            // visée en px internes (souris), null à la manette
@@ -362,6 +364,8 @@ export interface Input extends InputState {
   attach(canvas: HTMLElement, toView: (x: number, y: number) => Vec2): void;
   update(): void;              // une fois par pas de simulation
   rumble(strong: number, weak: number, ms: number): void;
+  /** ce que portent les deux touches rapides */
+  porter?(p: readonly ['lantern' | 'helmet', 'lantern' | 'helmet']): void;
   /** pour les tests et robots */
   inject(a: Action, down: boolean): void; injectMove(v: Vec2): void; injectAim(v: Vec2 | null): void;
 }

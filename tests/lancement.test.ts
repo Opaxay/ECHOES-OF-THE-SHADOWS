@@ -75,9 +75,9 @@ describe('l\'arrivée', { timeout: 60_000 }, () => {
     await j.pas(1.3); expect(j.journal.slice(avant)).toEqual(['bell']); expect(j.ui.titleScene()!.lights.some(l => l.id === 'lanterne')).toBe(true); expect(Math.abs(j.ligne()! - Y(0))).toBeLessThan(6);
   });
   it('un second appui trop vif ne choisit rien dans le menu', async () => { const j = lancer({ permis: true }); j.ouvrir(); await j.pas(LONG); for (let i = 0; i < 8; i++) await j.touche('Space', .05); expect(j.partie()).toBeNull(); });
-  it('la touche choisie par le joueur, ou Y à la manette', async () => {
+  it('la touche choisie par le joueur, ou B à la manette', async () => {
     const j = lancer({ permis: true }); expect(j.input.rebind('bell', 'KeyG')).toBe(true); j.ouvrir(); await j.pas(LONG); await j.touche('Space'); await j.pas(1.5); expect(j.ligne()).toBeNull(); await j.touche('KeyG'); await j.pas(1.3); expect(j.ligne()).not.toBeNull();
-    const k = lancer({ permis: true, manette: true }); k.ouvrir(); await k.pas(LONG); k.boutons[3]!.pressed = true; await k.pas(.1); k.boutons[3]!.pressed = false; await k.pas(1.4); expect(k.journal).toContain('bell'); expect(k.ligne()).not.toBeNull();
+    const k = lancer({ permis: true, manette: true }); k.ouvrir(); await k.pas(LONG); k.boutons[1]!.pressed = true; await k.pas(.1); k.boutons[1]!.pressed = false; await k.pas(1.4); expect(k.journal).toContain('bell'); expect(k.ligne()).not.toBeNull();
   });
   it('de retour du jeu, elle est courte, ne saute pas, et n\'attend pas la cloche', async () => { const j = lancer({ permis: true }); j.ouvrir(); await j.menu(); j.ouvrir(); await j.pas(); let y = j.ui.titleScene()!.cam.y, pire = 0, ondes = 0; for (let i = 0; i < 120; i++) { await j.pas(); ondes += +j.ui.titleScene()!.lights.some(l => l.id === 'onde'); const c = j.ui.titleScene()!.cam.y; pire = Math.max(pire, Math.abs(c - y)); y = c; } expect(pire).toBeLessThanOrEqual(2); expect(ondes).toBe(0); expect(j.ligne()).not.toBeNull(); expect(j.journal.filter(q => q === 'bell').length).toBe(1); });
 });

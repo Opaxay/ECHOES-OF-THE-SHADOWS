@@ -51,7 +51,7 @@ import { bodies } from '../tests/world.kit';
 
 /** `vent` : ce que le vent balance, et qui a le droit de bouger seul. `tendu` : ce qu'un lieu garde sans que ce soit un objet posé. */
 export const LIEUX: Record<string, { make: () => Level; bag: ItemId[]; vent?: string[]; tendu?: (w: GameWorld) => string[] }> = { foyer: { make: foyer, bag: [] }, fond: { make: fond, bag: [] }, coulisses: { make: coulisses, bag: [] }, route: { make: route, bag: [] }, attelage: { make: attelage, bag: [] }, fenetre: { make: fenetre, bag: [] }, grenier: { make: grenier, bag: [], tendu: w => w.objects.filter(o => o.model === 'veilleuse' && !w.pickable(o)).map(o => o.model) }, dessous: { make: dessous, bag: [] }, fonderie: { make: fonderie, bag: [], tendu: w => w.flags.fonderie ? ['habit', 'seau'] : [] }, cour: { make: cour, bag: [], tendu: w => w.objects.some(o => o.model === 'grand_manteau' && !w.pickable(o)) ? ['grand_manteau'] : [], vent: ['grand_manteau', 'manteau_linge', 'poisson_tole', 'barque', 'tas_barque', 'lampe_fenetre'] }, puits: { make: puits, bag: [] }, lavoir: { make: lavoir, bag: ['balle', 'chaise', 'manteau'] }, seuil: { make: seuil, bag: ['seau', 'manteau', 'chaise', 'balle'] }, dehors: { make: dehors, bag: ['manteau'] }, arche: { make: arche, bag: ['manteau', 'chaise'] }, toits: { make: toits, bag: [], vent: ['cage'], tendu: w => w.flags.toits_drap ? ['drap'] : [] }, dortoir: { make: dortoir, bag: [] }, murs: { make: murs, bag: [] }, atelier: { make: atelier, bag: [], vent: ['grand_cerfvolant'], tendu: w => w.objects.filter(o => !w.pickable(o)).map(o => o.model) }, porte: { make: porte, bag: ['grand_cerfvolant', 'bobine'], vent: ['grand_cerfvolant'], tendu: w => w.objects.filter(o => !w.pickable(o)).map(o => o.model) }, lampes: { make: lampes, bag: [] }, salle: { make: salle, bag: ['mannequin'] } };
-const ACTIONS = ['use', 'lantern', 'bell', 'veil', 'raise', 'sprint', 'rotR', 'rotL', 'flip', 'slot1', 'slot2', 'slot3', 'slot4', 'cancel'] as const;
+const ACTIONS = ['use', 'lantern', 'helmet', 'bell', 'veil', 'raise', 'sprint', 'rotR', 'rotL', 'flip', 'slot1', 'slot2', 'slot3', 'slot4', 'cancel'] as const;
 
 /** `voie` : laquelle des deux issues le parcours veut (parcours.page.ts) ; sans elle, la plus courte. */
 type Aide = (r: Robot, w: GameWorld, input: ReturnType<typeof createInput>, libre: () => void, voie?: 'douce' | 'dure') => void;
@@ -163,8 +163,8 @@ export const SOLUTION: Record<string, Aide> = {
   },
   fenetre: (r, w, input, libre) => {
     const c = () => w.checkpointId; r.press('veil', false); if (c() === 'start' || c() === 'plaine') {
-      if (!w.player.helmet) { if (w.player.pos.y > 760) { for (const [x, y] of [[478, 925], [462, 850], [500, 780]] as const) r.walkTo(x, y, { near: 4, seconds: 6 }); } for (let k = 0; k < 4 && !w.player.helmet; k++) { r.tap('lantern'); r.wait(1.2); } }
-      for (let k = 0; k < 80 && w.warm; k++) { const a = w.warm.pos, p = w.player.pos, x = a.x - p.x, y = a.y - p.y, d = Math.hypot(x, y); if (d < 26) break; input.injectMove({ x: x / d, y: y / d }); r.wait(.15); input.injectMove({ x: 0, y: 0 }); } r.tap('lantern'); r.wait(4); libre();
+      if (!w.player.helmet) { if (w.player.pos.y > 760) { for (const [x, y] of [[478, 925], [462, 850], [500, 780]] as const) r.walkTo(x, y, { near: 4, seconds: 6 }); } for (let k = 0; k < 4 && !w.player.helmet; k++) { r.tap('helmet'); r.wait(1.2); } }
+      for (let k = 0; k < 80 && w.warm; k++) { const a = w.warm.pos, p = w.player.pos, x = a.x - p.x, y = a.y - p.y, d = Math.hypot(x, y); if (d < 26) break; input.injectMove({ x: x / d, y: y / d }); r.wait(.15); input.injectMove({ x: 0, y: 0 }); } r.tap('helmet'); r.wait(4); libre();
     }
     for (let k = 0; k < 3; k++) { r.tap('use'); r.wait(2); libre(); r.wait(.5); }
   },
@@ -241,7 +241,7 @@ export const SOLUTION: Record<string, Aide> = {
     // l'ombre de l'échelle, jusqu'à la trappe
     if (!dehors() && voie === 'dure' && !w.flags.souffrant) { lampe(); va(724, N + 34); r.walkTo(724, 286, { near: 6 }); const J = LAMPES.spawn.juste!, T = LAMPES.spawn.trappe!; r.putLantern(J.x, J.y); r.wait(2.5); r.walkTo(T.x, T.y + 4, { near: 3 }); input.injectMove({ x: 0, y: -1 }); r.until(() => w.flags.souffrant === -1, 14); input.injectMove({ x: 0, y: 0 }); r.wait(3); libre(); r.until(dehors, 20); libre(); if (!dehors()) return; }
     if (!dehors() && w.flags.souffrant !== 1) { if (w.player.z > 0) { input.injectMove({ x: 0, y: 1 }); r.until(() => w.player.z === 0 || w.player.frozen, 6); input.injectMove({ x: 0, y: 0 }); libre(); } lampe(); va(724, N + 34); r.walkTo(724, 286, { near: 6 }); r.walkTo(842, 236, { near: 6 }); r.press('veil', true); r.until(() => w.flags.souffrant === 1, 40); r.press('veil', false); libre(); }
-    if (!dehors() && w.flags.souffrant === 1) { r.until(() => w.checkpointId === 'nuit', 20); lampe(); for (let k = 0; k < 2 && w.player.hasHelmet; k++) { r.walkTo(322, N + 28, { near: 4, seconds: 40 }); r.tap('lantern'); r.wait(.2); libre(); r.wait(.3); } r.walkTo(900, 420, { near: 6, seconds: 30 }); r.walkTo(1104, N + 40, { near: 5, seconds: 20 }); r.wait(8); r.walkTo(1144, N + 10, { near: 4, seconds: 12 }); input.injectMove({ x: 0, y: -1 }); r.until(() => w.player.frozen, 6); input.injectMove({ x: 0, y: 0 }); r.until(dehors, 10); libre(); }
+    if (!dehors() && w.flags.souffrant === 1) { r.until(() => w.checkpointId === 'nuit', 20); lampe(); for (let k = 0; k < 2 && w.player.hasHelmet; k++) { r.walkTo(322, N + 28, { near: 4, seconds: 40 }); r.tap(w.lantern.carried && w.player.hasLantern ? 'lantern' : 'helmet'); r.wait(.2); libre(); r.wait(.3); } r.walkTo(900, 420, { near: 6, seconds: 30 }); r.walkTo(1104, N + 40, { near: 5, seconds: 20 }); r.wait(8); r.walkTo(1144, N + 10, { near: 4, seconds: 12 }); input.injectMove({ x: 0, y: -1 }); r.until(() => w.player.frozen, 6); input.injectMove({ x: 0, y: 0 }); r.until(dehors, 10); libre(); }
     if (dehors()) { r.wait(2); libre(); r.takeLantern(); r.wait(.5); casque(); r.use('flaque'); libre(); }
   },
   salle: (r, w, input, libre, voie) => {
@@ -319,10 +319,10 @@ export function singe(lieu: string, graine: number, minutes: number, depart?: Sa
 }
 
 /** Un joueur qui sait, mais qui arrive avec CE sac-là : va-t-il jusqu'à la sortie du lieu ? Rend le lieu d'après, ou null s'il y reste enfermé. */
-export function finit(lieu: string, bag: ItemId[], voie?: 'douce' | 'dure', flags: Record<string, number> = {}): string | null {
+export function finit(lieu: string, bag: ItemId[], voie?: 'douce' | 'dure', flags: Record<string, number> = {}, avec?: (w: GameWorld) => void): string | null {
   const input = createInput(); let sortie: string | null = null;
   const w = createWorld({ audio: quietAudio(), input, models: MODELS, chars: bodies(), neuf: () => LIEUX[lieu]!.make(), onGoto: l => { sortie ??= l; }, onEnd: n => { sortie ??= n?.level ?? 'fin'; } });
-  w.enter(LIEUX[lieu]!.make(), 'start', { bag, grace: 0, flags: { ...flags }, journal: [], playSeconds: 0 }); const FIN = new Error('sorti'); let pas = 0;
+  w.enter(LIEUX[lieu]!.make(), 'start', { bag, grace: 0, flags: { ...flags }, journal: [], playSeconds: 0 }); avec?.(w); const FIN = new Error('sorti'); let pas = 0;
   const r = new Robot({ world: w, input, step: () => { if (sortie || ++pas > 60 * 60 * 20) throw FIN; input.update(); w.step(); } }), libre = () => { for (let i = 0; i < 90 * 60 && (w.player.frozen || w.inEcho || w.inSnuff); i++) r.step(); };
   for (let k = 0, point = ''; k < 4 && !sortie; k++) { if (point !== w.checkpointId) { point = w.checkpointId; k = 0; } try { libre(); SOLUTION[lieu]!(r, w, input, libre, voie); libre(); } catch (e) { if (e !== FIN) throw e; if (!sortie) return null; } input.injectMove({ x: 0, y: 0 }); input.injectAim(null); for (const a of ACTIONS) input.inject(a, false); }
   return sortie;

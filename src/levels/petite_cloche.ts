@@ -40,7 +40,7 @@ export class PetiteCloche {
   utiliser(id: string) { if (id !== 'casque' || !this.at) return false; if (this.o.libre()) this.w.run(this.ramasser()); return true; }
   update(dt: number) {
     this.attend = Math.max(0, this.attend - dt); this.retient = Math.max(0, this.retient - dt); const w = this.w, p = w.player;
-    if (p.frozen && p.hasHelmet && !p.helmet && !w.inEcho && w.post.fade < .5 && this.retient <= 0 && w.input.pressed('lantern')) { this.retient = .7; w.run(this.empecher()); }
+    if (p.frozen && p.hasHelmet && !p.helmet && !w.inEcho && w.post.fade < .5 && this.retient <= 0 && w.input.pressed('helmet')) { this.retient = .7; w.run(this.empecher()); }
   }
   /**
    * On demande sa cloche pendant que quelqu'un le tient ou le cherche. Rien ne répondait, et l'on croyait la touche morte. Il commence à la lever, se retient, et la couvre de sa main ; sous la cape, elle bouge et tinte, étouffée. Personne ne l'entend : ce n'est qu'une réponse.

@@ -38,7 +38,7 @@ export interface MurOptions {
  */
 export const BRAS = { haut: .5, bas: .3, deux: 7, atteint: .3 };
 /** Ce qui n'a pas de geste au mur. */
-const AUTRES: readonly Action[] = ['use', 'lantern', 'veil', 'rotL', 'rotR', 'flip', 'bell'];
+const AUTRES: readonly Action[] = ['use', 'lantern', 'helmet', 'veil', 'rotL', 'rotR', 'flip', 'bell'];
 /** Secondes entre deux tressaillements quand on pousse sans relâche, et entre deux poussées distinctes. */
 const TRESSAILLE = { encore: 2.6, neuf: .5 };
 

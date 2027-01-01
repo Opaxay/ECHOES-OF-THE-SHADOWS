@@ -7,8 +7,8 @@ import { MODELS } from '../art/models/index';
 import { voxelFrame } from '../art/voxsprite';
 import type { DrawSprite, Light, SfxId, Vec2 } from '../core/types';
 import { parLeBout } from '../world/bec';
-import { glas } from '../world/oiseau';
-import type { Script, World } from './api';
+import { glas, note } from '../world/oiseau';
+import type { Script, Watcher, World } from './api';
 import { LOINTAIN, reflet, reflets, RENDRE, type Pieces } from './lampes.dessins';
 import { LAMPES, LAMPES_GEO as G, LAMPES_SPRITES as SPRITES, RUELLE } from './lampes.room';
 import { PetiteCloche } from './petite_cloche';
@@ -17,6 +17,8 @@ import { pendant } from './seuil.echos';
 const S = LAMPES.spawn, LATTE: Vec2 = SPRITES.latte.at, F = G.flaque, borneDoux = (k: number) => k * k * (3 - 2 * k);
 /** Où la main pose : la lampe, puis la petite cloche. cache : de combien elle repart vers le bas pour qu'on ne la voie plus, px. */
 const RENDUE = S.rendue!, POSE = { lampe: { x: RENDUE.x, y: RENDUE.y - 4 }, cloche: { x: RENDUE.x + 25, y: RENDUE.y - 2 }, cache: 62 };
+/** Celui qui rend : il est juste derrière nous, au bord de l'image. On ne voit de lui que ses épaules et sa cloche, et l'oiseau gravé dessus : c'est lui qui nous a couché. `loin` : là d'où il vient, hors de l'image ; ses pas, px/s. */
+const LUI = { x: RENDUE.x - 27, y: G.ruelle.h + 52, loin: G.ruelle.h + 118, pas: 34, nord: -Math.PI / 2 };
 /** Ce que le lieu prête à la ruelle : ses gestes et ses sons. */
 export interface Aide { tenir(): void; rendre(): void; aller(to: Vec2, vite?: number): Script; placer(at: Vec2): void; son(id: SfxId, at: Vec2, gain?: number, rate?: number): void; prendre(): void; jouer(id: 'silence'): void; images(): Pieces | null }
 
@@ -33,10 +35,18 @@ export class Ruelle {
   /** Il fait trois pas, et il voit. Puis, derrière lui, une petite note ; et la main. */
   *arriver(): Script {
     const w = this.w, p = w.player, a = this.a; a.tenir(); this.tient = true; yield .9; yield* a.aller(S.coin!, 38); p.facing = 'n'; yield 1.4; p.anim = 'look_up'; yield 1.9; p.anim = null; yield .5;
-    glas(w, { x: RENDUE.x, y: G.ruelle.h + 30 }, .35, 1.25); yield 1.12; p.facing = 's'; yield .5; yield* this.donner(); this.tient = false; a.rendre();
+    const lui = this.venir(); yield .9; glas(w, { x: RENDUE.x, y: G.ruelle.h + 30 }, .35, 1.25); yield 1.12; p.facing = 's'; yield .9; yield* this.donner(lui); this.tient = false; a.rendre();
+  }
+  /** Il entre par le bas, au pas. Un reste de ciel, derrière nous, éclaire son dos : on reconnaît sa cloche avant sa main. */
+  private venir(): Watcher {
+    const w = this.w, v: Watcher = { id: 'rend', pos: { x: LUI.x, y: LUI.loin }, facing: 1, state: 'script', path: [], speed: 0, hearing: 0, heat: 0, target: null, anim: 'idle', animTime: 0, cap: LUI.nord, oiseau: true }; w.watchers.push(v);
+    const l: Light = { id: 'rend', pos: { x: LUI.x + 14, y: LUI.y + 62, z: 92 }, radius: 110, color: [.62, .8, 1], intensity: 0, flicker: 0, castsShadow: false }; w.lights.push(l); w.run(pendant(1.6, k => { l.intensity = .9 * k; })); w.run(this.marche(v, { x: LUI.x, y: LUI.y })); return v;
+  }
+  private *marche(v: Watcher, a: Vec2): Script {
+    const d = Math.hypot(a.x - v.pos.x, a.y - v.pos.y), de = { ...v.pos }; v.anim = 'walk'; yield* pendant(d / LUI.pas, k => { v.pos.x = de.x + (a.x - de.x) * k; v.pos.y = de.y + (a.y - de.y) * k; }); v.anim = 'idle'; v.animTime = 0;
   }
   /** Une main lente. Elle pose la lampe, elle repart ; elle pose la petite cloche ; elle attend, ouverte, et s'en va. Rien n'est lancé, rien ne tombe. */
-  private *donner(): Script {
+  private *donner(lui: Watcher): Script {
     const w = this.w, a = this.a, l = w.lantern, main: DrawSprite = { frame: RENDRE[1]!, x: 0, y: 0, z: 0 }, cloche: DrawSprite = { frame: voxelFrame(MODELS.cloche_petite, 0, 0), x: 0, y: 0, z: 0 }; w.extraSprites.push(main);
     /** la main en `at`, à `h` px du sol ; ce qu'elle tient pend sous ses doigts */
     const tiede = this.tiede; w.lights.push(tiede); let dessous = 0; // la lampe est mince : il la tient par le pied, qu'on la voie dépasser de ses doigts
@@ -48,6 +58,8 @@ export class Ruelle {
     const part = function* (at: Vec2, s: number): Script { yield* pendant(.5, k => { met(at, 0, 4 * borneDoux(k), null); }); yield* pendant(s, k => { met(at, POSE.cache * k * k * (2 - k), 4, null); }); };
     yield* vient(POSE.lampe, 'lampe'); yield .3; yield* part(POSE.lampe, 1.5); main.frame = RENDRE[1]!; yield .5;
     w.extraSprites.push(cloche); yield* vient(POSE.cloche, 'cloche'); w.extraSprites = w.extraSprites.filter(s => s !== cloche); this.cloche.poser(POSE.cloche); yield 1.5; yield* part(POSE.cloche, 2.2); w.extraSprites = w.extraSprites.filter(s => s !== main);
+    // la tête s'incline, un long moment ; sa petite note ; et il s'en va comme il est venu
+    lui.anim = 'listen'; lui.animTime = 0; yield 1.1; note(w, lui.pos, .7); yield 1.3; const f = w.lights.find(q => q.id === 'rend'); w.run(pendant(1.8, k => { if (f) f.intensity = .9 * (1 - k); })); yield* this.marche(lui, { x: lui.pos.x, y: LUI.loin }); w.watchers.splice(w.watchers.indexOf(lui), 1); w.lights = w.lights.filter(q => q !== f);
   }
   update(dt: number) {
     this.t += dt; if (this.w.lantern.lit) this.tiede.intensity = 0; this.poserLatte(); this.cloche.update(dt); const { player: p, lantern: l, hotspots } = this.w, h = hotspots.find(q => q.id === 'flaque'); if (h) h.enabled = !this.fini && !this.tient && p.hasHelmet && p.hasLantern && l.carried;

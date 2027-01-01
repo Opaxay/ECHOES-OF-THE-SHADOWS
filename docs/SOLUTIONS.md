@@ -205,7 +205,7 @@ On cherche à l'oreille, entre des rondes ; puis une seule silhouette, et une se
 - **Seconde issue** (`souffrant = 1`, grâce +.3) : manteau devant la veilleuse, à 34 px au plus, notre flamme cachée ou restée dehors, 18 s ; 12 s après un premier essai rompu. De 34 à 104 px le bras ne descend qu'à moitié et rien n'avance : c'est la réponse « presque ». Dès qu'on couvre pour de bon, le bras quitte ses yeux en deux secondes ; à mesure que la flamme baisse, la nuit de la trappe éclaire le mur à sa place. Lâcher trop tôt : il sursaute, on recommence.
 - **Tout répond** (`lampes.choses.ts`) : trappe, râtelier, chaise, mesures, jarres, établi, couche, mains de la grille, lampes du mur, étoffe au barreau tordu (des deux côtés), éteignoir par terre. Rien de cela ne sert ; toucher la flamme fait broncher le dormeur. Pousser contre l'ombre de l'échelle quand personne n'y croit : la main passe au travers.
 - **Où aller ensuite** : quand il dort, la vue glisse vers notre lampe si elle attend encore, sinon vers la niche ; une lueur et une petite note y restent (`Appel`).
-- **Ensuite** : à la niche du milieu (x 322, 24 px de côté), la touche pose notre lampe, un second appui la couvre de la petite cloche. Entre les deux il lève sa petite cloche, et recommence toutes les 6,5 s ; après 20 s sans geste, il le fait seul (`OFFRE`). S'éloigner de 74 px rend la vue. Puis suivre celui qui se lève jusqu'à la baie de l'est : il ne la force que si l'on est à moins de 230 px, et appelle tant qu'on tarde. Passer entre les barreaux.
+- **Ensuite** : à la niche du milieu (x 322, 24 px de côté), la touche de la lanterne pose notre lampe, celle de la cloche la couvre de la petite cloche. Entre les deux il lève sa petite cloche, et recommence toutes les 6,5 s ; après 20 s sans geste, il le fait seul (`OFFRE`). S'éloigner de 74 px rend la vue. Puis suivre celui qui se lève jusqu'à la baie de l'est : il ne la force que si l'on est à moins de 230 px, et appelle tant qu'on tarde. Passer entre les barreaux.
 - **Le souvenir** (`refus`, `lampes.echos.ts`, `lampes.chale.ts`) : sonner dans la loge, à moins de 60 px de la chaise (898,236). Gravure au mur, x 917. Facultatif. Une trentaine de secondes, dont huit pour le châle ouvert. La page du livre s'écrit à la fin.
 - **La ruelle** : on arrive sans rien. La lampe puis la petite cloche nous sont rendues ; la lampe se reprend avec sa touche, la cloche avec « agir ». La flaque ne répond qu'avec les deux.
 - Reprises : `start`, `lueur`, `loge`, `nuit`, `coin`, `miroir` ; un autre nom ramène à `start`.
@@ -334,7 +334,7 @@ Quatre plis dans une seule image, un point de reprise à chacun (`start`, `faill
 - **Grâce** : craint (`grace` < -.15), ils se retournent en 1,8 s et personne ne voyage dans notre ombre (`equipage`, `plaine.ts`) ; aimé, ils regardent jusqu'à 16 s.
 - **Le géant répond avant qu'on ait trouvé** (`route.geant.ts`, marionnette `balance_dos` et `balance_face`) : une seule balance, 0 ébloui, 1 rien, 2 penché sur nous. Lanterne levée : 0. Portée : il se penche, notre lumière l'arrête, il se couvre, et il réessaie toutes les 5,5 s. Posée à ses pieds : 1,5 ; posée à 180 px de lui : 1,8. Voilée trop loin : presque 2. Sonner, le toucher, ouvrir le livre : il se penche, puis la lumière décide. Rien de tout cela ne l'appelle ; son ombre garde au moins les trois quarts de sa surface.
 - **Arriver déjà voilé** à moins de 150 px de lui vaut le geste fait sur place.
-- **La petite cloche** (`plaine.cloche.ts`, partagé avec le Grand Éteignoir) : lanterne posée et hors de portée, sa touche la fait lever jusqu'au visage, regarder ceux qui en portent une, puis rendre à la ceinture, en 2,55 s. Un pas l'interrompt. Aucun effet, ni bruit pour les autres. Le geste entier ne se fait que dans la Fenêtre.
+- **La petite cloche** (`plaine.cloche.ts`, partagé avec le Grand Éteignoir) : lanterne en main ou posée, sa touche la fait lever jusqu'au visage, regarder ceux qui en portent une, puis rendre à la ceinture, en 2,55 s. Un pas l'interrompt. Aucun effet, ni bruit pour les autres. Le geste entier ne se fait que dans la Fenêtre.
 - `tests/route.test.ts` ; `FINIR=1 npx tsx tools/singe.ts route 0-9 3`.
 
 ### Épisode 6, lieu 2, le Grand Éteignoir (`src/levels/attelage.ts`)
@@ -365,9 +365,9 @@ Une plaine où l'on n'arrive pas, puis le noir, puis ce que c'était. Cotes : `f
 | Moment | Ce qu'il faut | Marge |
 |---|---|---|
 | la plaine | aller du cerf-volant (478, 925) au corps, puis tout droit vers le nord | l'ombre est continue après y 790 ; la bande se répète sans fin (`endless`), marcher plus longtemps ne sert à rien |
-| le noir | poser la lanterne (sa touche), attendre 0,45 s, la même touche met la cloche ; 0,62 s plus tard tout est noir | possible n'importe où dans la plaine ; la lanterne se reprend à la main (rayon 26) |
+| le noir | la touche de la cloche la met, lanterne en main ou posée ; 0,62 s plus tard tout est noir | possible n'importe où dans la plaine ; la lanterne se reprend à la main (rayon 26) |
 | la note | aller vers elle : elle est du côté où elle sonne, et son battement ralentit en approchant (2,4 Hz à 150 px, nul à 12 px) | elle suit à moins de 150 px en x et 88 en y : on ne peut pas la perdre |
-| ôter la cloche | la touche de la lanterne, à moins de 38 px d'elle | plus loin, on se retrouve au soleil, à l'endroit exact d'où l'on était parti |
+| ôter la cloche | la touche de la cloche, à moins de 38 px d'elle | plus loin, on se retrouve au soleil, à l'endroit exact d'où l'on était parti |
 | l'appui | « agir » trois fois, à moins de 48 px : la feuille, le souvenir, la lampe | le souvenir s'ouvre aussi à la cloche ; la lampe se prend aussi avec la touche de la lanterne |
 
 - **Sans le son** : une braise (`w.warm`) bat au même pas que la note. Sous `k` .28 l'écran n'en garde rien ; au plus loin elle va de .19 à .38, quatre points de l'image au mieux.

@@ -83,12 +83,12 @@ describe('le dortoir', { timeout: 120_000 }, () => {
   });
   it('sur l\'oreiller, elle n\'est plus sur lui : sa touche ne fait rien, la clochette et le souvenir marchent, et l\'heure la rend', () => {
     const { w, r, d, log } = start('veille', CLOCHE), v = w.watchers.find(q => q.id === 'oiseau')!; r.wait(1); expect(w.player.hasHelmet).toBe(false); expect(v.anim).toMatch(/^chevet_/); const o = () => w.objects.filter(q => q.model === 'cloche_petite'); expect(o().length).toBe(1); expect(o()[0]!.pos.y).toBeLessThan(1124); expect(w.hotspots.some(h => h.id === 'casque')).toBe(false);
-    r.tap('lantern'); r.wait(.6); expect(w.player.helmet).toBe(false); expect(w.casque.k).toBe(0); const n = log.filter(q => q === 'bell').length; r.walkTo(150, 1140); expect(w.gravures.etat('voeu')).toBe('creuse'); r.ring(); r.wait(.2); expect(log.filter(q => q === 'bell').length).toBeGreaterThan(n);
+    r.tap('helmet'); r.wait(.6); expect(w.player.helmet).toBe(false); expect(w.casque.k).toBe(0); const n = log.filter(q => q === 'bell').length; r.walkTo(150, 1140); expect(w.gravures.etat('voeu')).toBe('creuse'); r.ring(); r.wait(.2); expect(log.filter(q => q === 'bell').length).toBeGreaterThan(n);
     // le souvenir du mur, et sa gravure, sans elle
     expect(r.until(() => w.inEcho, 3)).toBe(true); expect(r.until(() => w.gravures.etat('voeu') === 'encre', 1.5)).toBe(true); r.wait(1.5); /* il est à genoux devant les ombres : il s'efface, et revient après */ expect(v.alpha).toBe(0); expect(r.until(() => !w.inEcho, 90)).toBe(true); r.wait(1); expect(v.alpha).toBe(1); expect(w.player.hasHelmet).toBe(false); expect(o().length).toBe(1); expect(w.player.frozen).toBe(false); expect(v.anim).toMatch(/^chevet_/);
     // hors de l'heure sa main se referme sur la nôtre, et on n'y perd rien ; à l'heure sa main la quitte
     d.aller(88, 1140); r.until(() => v.anim === 'chevet_veille', 6); r.wait(.4); expect(r.use('oreiller')).toBe(true); expect(r.until(() => v.anim === 'chevet_retient', 3)).toBe(true); r.until(() => !w.player.frozen, 6); expect(w.player.hasHelmet).toBe(false); expect(o().length).toBe(1);
-    d.aller(200, 1172); expect(d.chambre()).toBe(true); expect(w.player.hasHelmet).toBe(true); expect(o().length).toBe(0); r.tap('lantern'); r.wait(1); expect(w.player.helmet).toBe(true);
+    d.aller(200, 1172); expect(d.chambre()).toBe(true); expect(w.player.hasHelmet).toBe(true); expect(o().length).toBe(0); r.tap('helmet'); r.wait(1); expect(w.player.helmet).toBe(true);
   });
   it('un bruit dans la chambre réveille le voisin, et c\'est l\'autre qui vient nous recoucher', () => {
     const { w, r, pris } = start('casque', { ...CLOCHE, vu_vide: 1 }); r.wait(1); r.until(() => w.watchers.some(v => v.anim === 'salue'), 8); r.until(() => !w.watchers.some(v => v.anim === 'salue'), 4); for (let i = 0; i < 8 && !w.player.frozen; i++) r.walkTo(i % 2 ? 330 : 370, 1172, { near: 4, seconds: 1 });
@@ -103,7 +103,7 @@ describe('le dortoir', { timeout: 120_000 }, () => {
     expect(d.nef()).toBe(true); expect(d.porte()).toBe(true); r.wait(1.5); expect(sorties).toEqual(['fonderie:start']);
   });
   it('chaque appui répond : la lampe pressée trop tôt attend, la clochette tinte même tenue', () => {
-    const { w, r, log } = start('nef', CLOCHE), n = () => log.filter(q => q === 'bell').length; r.wait(1); w.player.frozen = true; r.wait(.3); r.tap('lantern'); r.wait(.2); expect(w.player.helmet).toBe(false); w.player.frozen = false; r.wait(.2); expect(w.player.helmet).toBe(true);
+    const { w, r, log } = start('nef', CLOCHE), n = () => log.filter(q => q === 'bell').length; r.wait(1); w.player.frozen = true; r.wait(.3); r.tap('helmet'); r.wait(.2); expect(w.player.helmet).toBe(false); w.player.frozen = false; r.wait(.2); expect(w.player.helmet).toBe(true);
     const a = n(); w.player.frozen = true; r.tap('bell'); r.wait(.1); expect(n()).toBe(a + 1); w.player.frozen = false; r.wait(1.5); r.ring(); r.wait(.3); const b = n(); r.tap('bell'); r.wait(.1); expect(n()).toBe(b + 1);
   });
 
@@ -181,7 +181,7 @@ describe('le dortoir', { timeout: 120_000 }, () => {
     // celui à l'oiseau vient voir le lit ; puis, dans la nef, la main passe sur la cape
     const a = start('chambre', CLOCHE); seuil(a); expect(a.w.player.frozen).toBe(true); a.r.wait(.6); a.r.until(() => a.w.player.anim === null, 4); const b = start('nef', { dortoir_cloche: 1 }); b.r.wait(1); for (let i = 0; i < 40 && !b.w.flags.vu_cape; i++) b.r.walkTo(280, 900, { near: 3, seconds: .2 }); expect(b.r.until(() => b.w.player.anim === 'veiled', 20)).toBe(true); b.r.wait(.3);
     for (const [{ w, r, log }, sous] of [[a, false], [b, true]] as const) {
-      const p = w.player, x = p.pos.x, n = log.filter(q => q === 'grip').length, anim = p.anim, vus = new Set<string | null | undefined>(); let bouge = 0; expect(p.frozen).toBe(true); r.tap('lantern'); for (let i = 0; i < 50; i++) { r.step(); vus.add(p.anim); bouge = Math.max(bouge, Math.abs(p.pos.x - x)); }
+      const p = w.player, x = p.pos.x, n = log.filter(q => q === 'grip').length, anim = p.anim, vus = new Set<string | null | undefined>(); let bouge = 0; expect(p.frozen).toBe(true); r.tap('helmet'); for (let i = 0; i < 50; i++) { r.step(); vus.add(p.anim); bouge = Math.max(bouge, Math.abs(p.pos.x - x)); }
       expect(log.filter(q => q === 'grip').length).toBe(n + 1); expect(p.helmet).toBe(false); expect(vus.has(sous ? 'veiled' : 'helm_on')).toBe(true); expect(bouge > 0).toBe(sous); expect(p.pos.x).toBe(x); expect(p.anim).toBe(anim); expect(p.animSpeed ?? 1).toBe(1);
     }
   });

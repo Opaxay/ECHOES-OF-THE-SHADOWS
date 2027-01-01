@@ -40,7 +40,7 @@ export interface Player {
   veiled: boolean; raised: boolean;
   /** la petite cloche est sur sa tête : noir complet, chaque bruit dessine (Scene.sonar) */
   helmet: boolean;
-  /** il a cette cloche avec lui : elle se voit sur lui, et la main libre la touche de la lanterne la met et l'ôte ; faux, elle n'est nulle part sur lui. Faux à l'entrée d'un lieu : à redire dans init(). `helmet` passe d'un lieu à l'autre, pas d'une partie à l'autre */
+  /** il a cette cloche avec lui : elle se voit sur lui, et sa touche (`helmet`) la met et l'ôte, quoi qu'il porte ; faux, elle n'est nulle part sur lui. Faux à l'entrée d'un lieu : à redire dans init(). `helmet` passe d'un lieu à l'autre, pas d'une partie à l'autre */
   hasHelmet: boolean;
   frozen: boolean;                         // cinématique
   /** force une animation (ex. 'wake', 'climb', 'kneel', 'knock') ; null = automatique */
@@ -241,6 +241,10 @@ export interface World {
    * et c'est à init() de placer la caméra (`camera.focus`) et de reprendre `arrival`. `post` n'est pas remis à zéro.
    */
   goto(level: LevelId, checkpoint: string, o?: { net?: boolean }): void;
+  /** À demander à chaque pas, au moment où le héros va prendre un passage vers la suite, du côté `sens` (nord d'office). Vrai : sa lanterne n'est pas dans sa main, il ne passe pas ; il s'arrête et se retourne vers elle (src/world/seuils.ts). */
+  retient(sens?: Player['facing']): boolean;
+  /** Le milieu de cette scène, pour un lieu qui retient le héros à sa façon : il se retourne, l'image va la trouver, sa flamme monte. Ne touche pas à `frozen`. */
+  rappeler(): Script;
   /** charge un lieu et son décor pendant qu'on joue ici, et dessine d'avance son image de départ, pour un `goto(…, { net: true })`. Un seul lieu d'avance à la fois. Appelle-le plusieurs secondes avant, à un moment calme ; son init() est jouée une première fois à blanc, `arrival` à null */
   prepare(level: LevelId, checkpoint?: string): void;
   /** pendant l'init() d'une arrivée `net`, et seulement là : le lieu quitté, ses marionnettes telles qu'elles étaient, le coin haut-gauche de sa caméra */
@@ -270,7 +274,7 @@ export interface World {
    *  et comme sévérité : findShape('coupe', id, rect, { strict: w.threshold(1, 'confiance') }) */
   threshold(base: number, feeling: 'peur' | 'confiance'): number;
   /** montre l'icône de la touche au-dessus d'un point (défaut : le héros). Une seule fois par partie : sans effet dès que le geste a été fait. Le coeur montre déjà marcher, prendre, tourner, basculer, poser et reprendre la lanterne. */
-  hint(id: Action | 'move' | 'aim' | 'helmet' | 'notch', at?: Vec3): void;
+  hint(id: Action | 'move' | 'aim' | 'notch', at?: Vec3): void;
   /** fin de l'épisode : carton de fin, puis l'épisode suivant (`next`), ou le titre s'il n'y en a pas encore. `soleil` : le centre du grand soleil qu'on voit, à l'écran ; celui du carton naît alors sur lui */
   endEpisode(next?: { level: LevelId; checkpoint: string }, soleil?: Vec2): void;
 
@@ -379,8 +383,8 @@ export interface Level {
   sansFlamme?: boolean;
   /** ce qui n'a qu'un sens ici : la touche qui retourne ne se montre que s'il est déjà à l'envers */
   droits?: readonly ItemId[];
-  /** ici, et maintenant, la touche de la lanterne prend autre chose : elle ne met pas la petite cloche, que le héros garde pourtant avec lui ; 'tout' : elle ne pose pas non plus la lanterne qu'il tient */
-  touchePrise?(): boolean | 'tout';
+  /** ici, et maintenant, la touche de cet outil fait autre chose que d'habitude, et le lieu s'en charge : elle ne pose ni ne prend la lanterne, ou ne met pas la petite cloche */
+  touchePrise?(outil: 'lantern' | 'helmet'): boolean;
   init(w: World, checkpoint: string): void;
   update(w: World, dt: number): void;
   onUse?(w: World, hotspotId: string): void;

@@ -231,8 +231,8 @@ export default function lampes(): Level {
     id: 'lampes', room: salle, echoes: [refus({ musique: (id, f) => { jouer(id === 'lampes' && !w.flags.lampes_notre ? 'silence' : id, f); }, silence: (q, back) => { w.audio.hush?.(q, back); }, couche: k => { if (lui && !lui.parti) lui.p.alpha = k; }, flamme: k => { lui?.souvenir(k); } })],
     // les couleurs s'en vont tant qu'on se cache ici ; elles reviennent avec notre flamme, chez celui qui veille, et quand plus personne ne cherche
     peur: { fond: .3, danger: () => (attrape ? 1 : dehors || occupe || apres || !rondes || rondes.finie || dansLoge(w.player.pos) ? null : rondes.danger) },
-    // devant la nôtre, ou devant la petite place, la touche fait ce qu'il y a à y faire
-    touchePrise: () => (peut() ? 'tout' : devant()),
+    // devant la nôtre, ou devant la petite place, la touche fait ce qu'il y a à y faire : celle de la lanterne la donne, celle de la cloche la couvre
+    touchePrise: o => o === 'lantern' ? devant() || (place === 'vide' && peut()) : place === 'lampe' && peut(),
     init(monde, point) {
       w = monde; const p = w.player, f = w.flags; if (!['start', 'fonderie', 'lueur', 'loge', 'nuit', 'coin', 'miroir'].includes(point)) point = 'start';
       const loinDici = point === 'coin' || point === 'miroir', fini = point === 'nuit', debut = point === 'start' || point === 'fonderie'; w.unload(true); w.cover(1); p.facing = 'e';
@@ -268,7 +268,7 @@ export default function lampes(): Level {
       const h = w.hotspots.find(q => q.id === 'niche'); if (h) h.enabled = peut();
       appel.update(dt, ou()); if (lui?.parti && !montree && !occupe && p.pos.y > N + 8) { montree = true; const la = ou(); if (la && Math.abs(la.x - p.pos.x) > 150) w.run(montrerOu(false)); }
       if (place === 'lampe' && !occupe) offrir(dt);
-      if (peut()) { w.hint('lantern', { x: NICHE.x, y: N + 4, z: NICHE.z + 26 }); if (w.input.pressed('lantern')) { agir(); return; } }
+      if (peut()) { const o = place === 'vide' ? 'lantern' : 'helmet'; w.hint(o, { x: NICHE.x, y: N + 4, z: NICHE.z + 26 }); if (w.input.pressed(o)) { agir(); return; } }
       choses.guetter(); // ce qui n'est pas une prise répond quand même
       if (!occupe) choses.montrer();
       // il allait passer la grille sans sa petite cloche : il en aura besoin

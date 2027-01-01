@@ -217,7 +217,7 @@ export default function cour(): Level {
   function tirer(dt: number) {
     const p = w.player, d = ecart(p.pos, POULIE); let vx = 0;
     if (tenue) {
-      tenueT += dt; const libre = !neuf && (['use', 'cancel', 'bell', 'lantern'] as const).some(a => w.input.pressed(a)); neuf = false;
+      tenueT += dt; const libre = !neuf && (['use', 'cancel', 'bell', 'lantern', 'helmet'] as const).some(a => w.input.pressed(a)); neuf = false;
       if (libre || (p.frozen && !(occupe && bras > 0)) || w.inEcho || d > CORDE.bout) lacher(); else haler(d, dt);
       if (tenueT > 7 && vu > .15) w.behind('cour', { knocks: 3 });
     }

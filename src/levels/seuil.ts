@@ -370,7 +370,7 @@ export default function seuil(): Level {
       guetter(dt); if (!f.seuil_vue && p.x > 448 && !w.inEcho && !occupe) w.run(voir());
       point('coffre').enabled = !f.seuil && !f.seuil_fuite && !f.seuil_coffre && !w.player.bag.includes('manteau') && !w.objects.some(o => o.model === 'manteau');
       point('volets').enabled = !f.seuil;
-      if (f.seuil && !occupe && !sorti && p.y < MUR + 27 && Math.abs(p.x - PORTE_X) < 24 && w.input.move.y < -.3) { sorti = true; w.audio.loop('vent', 'wind', { x: PORTE_X, y: MUR, gain: 1.4 }); w.audio.sfx('step_stone', { x: PORTE_X, y: MUR, gain: 1.2 }); laisser(); w.goto('dehors', 'porte'); w.run(franchir()); }
+      if (f.seuil && !occupe && !sorti && p.y < MUR + 27 && Math.abs(p.x - PORTE_X) < 24 && w.input.move.y < -.3 && !w.retient()) { sorti = true; w.audio.loop('vent', 'wind', { x: PORTE_X, y: MUR, gain: 1.4 }); w.audio.sfx('step_stone', { x: PORTE_X, y: MUR, gain: 1.2 }); laisser(); w.goto('dehors', 'porte'); w.run(franchir()); }
     },
     onUse(_, id) {
       if (occupe || w.inEcho) return;

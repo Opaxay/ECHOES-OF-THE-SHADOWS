@@ -18,7 +18,7 @@ function start(level: Level, point: string, sac: ItemId[], drapeaux: Record<stri
   w.enter(level, point, { bag: sac, grace: 0, flags: drapeaux, journal: [], playSeconds: 0 }); const r = new Robot({ world: w, input, step: () => { input.update(); w.step(); } }); r.wait(1);
   const mere = () => w.puppets.get('mere')?.anim, pose = (id: ItemId, at = PORTE, yaw = 0, flip: 0 | 1 = 0) => { expect(r.place(id, at.x, at.y, yaw, flip), id).not.toBeNull(); };
   const frappe = () => { for (const p of ['porte', 'porte_e', 'porte']) { r.use(p); r.wait(.9); } r.until(() => !!w.flags.seuil, 4); };
-  const libre = () => r.until(() => !w.player.frozen, 70), sort = () => { r.walkTo(715, 176, { near: 5 }); input.injectMove({ x: 0, y: -1 }); r.wait(1); input.injectMove({ x: 0, y: 0 }); r.wait(1.5); };
+  const libre = () => r.until(() => !w.player.frozen, 70), /** on ne passe pas sans sa lanterne (world/seuils.ts) */ sort = () => { if (!w.lantern.carried) r.takeLantern(); r.walkTo(715, 176, { near: 5 }); input.injectMove({ x: 0, y: -1 }); r.wait(1); input.injectMove({ x: 0, y: 0 }); r.wait(1.5); };
   return { w, r, saves, gone, log, son, mere, pose, frappe, libre, sort };
 }
 const ferme = { seuil_volets: 1 };

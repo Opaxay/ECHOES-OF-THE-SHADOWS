@@ -160,7 +160,7 @@ export default function dehors(): Level {
       guet?.avance(x, dt);
       if (!vu && x > 250) { vu = true; w.sketch('cite_soleil'); }
       if (!corbeau && x > 726) poser();
-      if (!vacille && x > S.halte!.x) { vacille = true; w.run(vaciller()); }
+      if (!vacille && x > S.halte!.x && !w.retient('e')) { vacille = true; w.run(vaciller()); }
     },
     onPuppetEvent(_, id, ev) { const q = w.puppets.get(id); if (!q) return; if (ev === 'coup') w.audio.sfx('knock', { x: q.x, y: 246, gain: .55, rate: 1.2 }); else if (ev === 'toux') w.audio.sfx('child_cough', { x: q.x, y: 246, gain: .5 }); },
   };

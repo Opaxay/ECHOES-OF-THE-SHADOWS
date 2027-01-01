@@ -31,7 +31,7 @@ const REVES = [8.9, 15.1];
 /** Étoiles : on pose les cloches, quelqu'un, puis les autres, puis l'oeil trouve les visages ; une étoile file ; on reste. `seul` : la fin courte, sans personne. */
 export const ETOILES = { ouvert: 11, cloches: 8, venus: 10, tous: 25, visages: 24, vus: 44, file: 54, fin: 69, seul: 27 };
 /** Ce qui compte pour un geste, en plus de tout ce qui remue (stick, souris). */
-const GESTES: readonly Action[] = ['use', 'lantern', 'bell', 'veil', 'raise', 'sprint', 'rotL', 'rotR', 'flip', 'cancel'];
+const GESTES: readonly Action[] = ['use', 'lantern', 'helmet', 'bell', 'veil', 'raise', 'sprint', 'rotL', 'rotR', 'flip', 'cancel'];
 /** Celui qui répond : combien de temps après les étoiles, et combien de temps ça prend. */
 const REPONSE = { apres: .45, dure: 1.6 };
 /** Matin : le bleu, le rose (ils sont encore là, on les voit enfin à la lumière), ils s'en vont, l'or tourne sur la pierre, l'oiseau passe. */

@@ -236,7 +236,7 @@ export default function coulisses(): Level {
       tinte = Math.max(0, tinte - dt); rappele = Math.max(0, rappele - dt); balancer(dt); mach.p.alpha = present; if (ouvert && aplomb >= 0 && lests[0]!.alpha! > .4) for (const q of lests) q.alpha = Math.max(.5, present); if (!ouvert && !w.inEcho) { compter(dt); if (!ouvert) soulever(dt); }
       // on l'effleure en passant : son grelot tinte, une fois
       if (!frole && !w.inEcho && !p.frozen) { const o = pantin(); if (o && Math.hypot(p.pos.x - o.pos.x, (p.pos.y - o.pos.y) * 1.3) < 34) { frole = true; tinter(); } }
-      if (ouvert && !parti && haut >= 1 && !p.frozen && p.pos.y < N - 12) { const o = pantin(); if (o && !lu('regarde') && !lu('vu')) w.run(regarde(o)); else w.run(sortir()); }
+      if (ouvert && !parti && haut >= 1 && !p.frozen && p.pos.y < N - 12 && !w.retient()) { const o = pantin(); if (o && !lu('regarde') && !lu('vu')) w.run(regarde(o)); else w.run(sortir()); }
     },
     onPick(_, o) { if (!place(o.model)) return; drapeau(o.model, 1); if (o.model === 'mannequin') { frole = true; drapeau('leve', 1); tinter(); } },
     onPlace(_, o) {

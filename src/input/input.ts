@@ -9,6 +9,7 @@
  */
 import type { Action, Input, Vec2 } from '../core/types';
 import { DT } from '../core/types';
+import { DEPART, type Paire, RAPIDES } from './outils';
 import { defaultBindings, family, FIXED, loadBindings, rebind as assign, saveBindings, type Bindings, type Family } from './bindings';
 
 export type PadKind = 'xbox' | 'ps' | 'switch';
@@ -23,6 +24,8 @@ export interface GameInput extends Input {
   readonly pointer: Pointer;
   readonly padKind: PadKind;
   readonly bindings: Readonly<Bindings>;
+  /** l'outil de chaque touche rapide */
+  readonly outils: Paire;
   rumbleOn: boolean;
   /** Gestes maintenus : un appui les tient, le suivant les lâche. Ce second appui ne donne que `released`, jamais `pressed` : il ne compte pas pour un nouveau geste. */
   latch: boolean;
@@ -43,8 +46,8 @@ export interface GameInput extends Input {
   detach(): void;
 }
 
-export const ACTIONS: Action[] = ['use', 'lantern', 'bell', 'veil', 'raise', 'sprint', 'rotL', 'rotR', 'flip', 'cancel', 'journal', 'pause',
-  'slot1', 'slot2', 'slot3', 'slot4', 'slotNext', 'slotPrev', 'up', 'down', 'left', 'right', 'confirm'];
+export const ACTIONS: Action[] = ['use', 'quick1', 'quick2', 'lantern', 'helmet', 'bell', 'veil', 'raise', 'sprint', 'rotL', 'rotR', 'flip', 'cancel', 'journal', 'pause',
+  'slot1', 'slot2', 'slot3', 'slot4', 'slotNext', 'slotPrev', 'up', 'down', 'left', 'right', 'confirm', 'pageL', 'pageR'];
 /** Actions qui se répètent si on les garde enfoncées : [attente, cadence] en secondes. */
 const REPEAT: Partial<Record<Action, [number, number]>> = {
   up: [.36, .1], down: [.36, .1], left: [.36, .1], right: [.36, .1], rotL: [.3, .11], rotR: [.3, .11],
@@ -74,11 +77,13 @@ const QWERTY: Record<string, string> = { Semicolon: ';', Comma: ',', Period: '.'
 const gamepads = (): readonly (Gamepad | null)[] => { try { return navigator.getGamepads?.() ?? []; } catch { return []; } };
 
 export function createInput(): GameInput {
-  let binds = loadBindings();
+  let binds = loadBindings(), outils: Paire = DEPART;
   let byCode = new Map<string, Action[]>();
   const index = () => {
     byCode = new Map();
     for (const a of ACTIONS) for (const c of [...binds[a], ...(FIXED[a] ?? [])]) { const l = byCode.get(c) ?? []; if (!l.includes(a)) l.push(a); byCode.set(c, l); }
+    // la touche rapide est aussi la touche de l'outil qu'elle porte
+    RAPIDES.forEach((q, i) => { for (const c of binds[q]) byCode.get(c)!.push(outils[i]!); });
   };
   index();
 
@@ -195,6 +200,7 @@ export function createInput(): GameInput {
     get aim() { return injAim ?? (device === 'pad' ? null : aim); }, set aim(_v) { /* lecture seule pour le jeu */ },
     get device() { return device; }, set device(v) { device = v; },
     get padKind() { return padKind; }, get bindings() { return binds; },
+    get outils() { return outils; }, porter(p) { if (p[0] === outils[0] && p[1] === outils[1]) return; outils = [p[0], p[1]]; index(); },
     get rumbleOn() { return rumbleOn; }, set rumbleOn(v) { rumbleOn = v; }, get idle() { return idle; },
     get latch() { return latch; }, set latch(v) { latch = v; if (!v) input.unlatch(); }, unlatch() { for (const a of HELD) st[a].latched = false; },
     held: a => st[a].held, pressed: a => st[a].pressed, released: a => st[a].released,
@@ -248,7 +254,7 @@ export function createInput(): GameInput {
       else void p?.hapticActuators?.[0]?.pulse?.(k(Math.max(strong, weak)), ms);
     },
 
-    inject(a, isDown) { idle = 0; if (isDown) hold(a, 'robot'); else drop(a, 'robot'); },
+    inject(a, isDown) { idle = 0; const i = RAPIDES.indexOf(a as 'quick1'); for (const q of i < 0 ? [a] : [a, outils[i]!]) if (isDown) hold(q, 'robot'); else drop(q, 'robot'); }, // une touche rapide simulée porte son outil, comme la vraie
     injectMove(v) { idle = 0; injMove = v.x || v.y ? { x: v.x, y: v.y } : null; },
     injectAim(v) { idle = 0; injAim = v ? { ...v } : null; if (v) { pointer.x = v.x; pointer.y = v.y; next.moved = true; } },
 

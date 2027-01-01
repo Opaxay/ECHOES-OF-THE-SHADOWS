@@ -5,6 +5,7 @@
 import type { Action } from '../core/types';
 import type { GameInput, PadKind } from '../input/input';
 import { family, FIXED } from '../input/bindings';
+import { estOutil, RAPIDES } from '../input/outils';
 import { Buf, hex, type Color } from './gfx';
 import { eachPixel, TEXT, textWidth } from './font';
 
@@ -140,6 +141,6 @@ export function drawIcon(b: Buf, code: string, x: number, y: number, k: Keys, o:
 
 /** Code à montrer pour une action, selon ce que le joueur tient en main. */
 export function codeFor(action: Action, input: GameInput, dev: 'kbm' | 'pad' = input.device): string | null {
-  if (action === 'rotR' && dev === 'kbm') return 'Wheel';
+  if (action === 'rotR' && dev === 'kbm') return 'Wheel'; if (estOutil(action)) { const i = input.outils.indexOf(action); if (i < 0) return null; action = RAPIDES[i]!; }
   const l = [...input.bindings[action], ...(FIXED[action] ?? [])]; return (dev === 'pad' ? l.find(c => family(c) === 'pad') : l.find(c => family(c) === 'key') ?? l.find(c => family(c) === 'mouse')) ?? null;
 }

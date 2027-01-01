@@ -45,6 +45,8 @@ import { bayer, Buf, clamp, easeOut, hex, INK, IVORY, smooth } from './gfx';
 import { DISPLAY, drawText, TEXT, textWidth } from './font';
 import { Hud } from './hud';
 import { codeFor, drawIcon, iconWidth } from './icons';
+import { Besace } from './besace';
+import { DeuxPages } from './deuxpages';
 import { Journal } from './journal';
 import { Menus } from './menus';
 import { canFull, fitView, lastFull, loadOptions, saveOptions, type Fit, type Options } from './options';
@@ -67,13 +69,13 @@ export { SKETCH_IDS } from './sketches';
 export type { Fit, Options };
 
 /** Action montrée au joueur ; 'move' et 'aim' dessinent l'ensemble de touches ou le stick. */
-/** Des touches déjà connues, qui s'apprennent une seconde fois : 'helmet', celle de la lanterne, quand elle met la petite cloche ; 'notch', celle qui tourne, devant une lampe à pied */
-export type HintId = Action | 'move' | 'aim' | 'helmet' | 'notch';
+/** 'notch' : une touche déjà connue, qui s'apprend une seconde fois : celle qui tourne, devant une lampe à pied */
+export type HintId = Action | 'move' | 'aim' | 'notch';
 /** `chapter` : rang dans la liste donnée à openTitle */
 export type TitleChoice = 'continue' | 'new' | 'quit' | { chapter: number; /** là où on l'avait laissé, et non son début */ enRoute?: boolean };
 export type OverlayChoice = 'resume' | 'title' | 'next';
 /** Ce que l'interface lit du monde : `World` convient tel quel. `hand` : objet sorti du sac et son orientation, par emplacement. */
-export interface HudWorld { player: { pos: Vec2; z: number; bag: (ItemId | null)[]; slot: number; frozen?: boolean }; hand?: { out: boolean; pose?: { yaw: number; flip: Flip }[]; ghost?: Vec3 | null }; /** le sac s'efface devant elle, comme devant lui */ lantern?: { pos: Vec3; carried: boolean }; lamps?: readonly { pos: Vec3; carried: boolean }[]; /** écran pris, ou qui se ferme : aucune touche par-dessus */ inSnuff?: boolean; post?: { fade: number }; /** croquis du carnet, dans l'ordre */ journal?: readonly string[]; inEcho?: boolean; /** dans les derniers lieux, le livre qui attend ne dépasse plus du bord */ level?: { id: string }; /** où s'ouvre le sac dans ce lieu : voir RoomDef.sac */ room?: { sac?: number }; /** `fond_livre` : le lieu demande au livre de s'ouvrir seul (src/ui/relecture.ts) ; l'interface y répond */ flags?: Record<string, number> }
+export interface HudWorld { player: { pos: Vec2; z: number; bag: (ItemId | null)[]; slot: number; frozen?: boolean; /** ses outils, pour la barre rapide (src/ui/rapide.ts) et le sac */ hasLantern?: boolean; hasBell?: boolean; hasHelmet?: boolean; helmet?: boolean; visible?: boolean }; hand?: { out: boolean; pose?: { yaw: number; flip: Flip }[]; ghost?: Vec3 | null }; /** le sac s'efface devant elle, comme devant lui */ lantern?: { pos: Vec3; carried: boolean; lit?: boolean }; /** combien de fois il a failli partir sans elle */ rappel?: number; lamps?: readonly { pos: Vec3; carried: boolean }[]; /** écran pris, ou qui se ferme : aucune touche par-dessus */ inSnuff?: boolean; post?: { fade: number }; /** croquis du carnet, dans l'ordre */ journal?: readonly string[]; inEcho?: boolean; /** dans les derniers lieux, le livre qui attend ne dépasse plus du bord */ level?: { id: string }; /** où s'ouvre le sac dans ce lieu : voir RoomDef.sac */ room?: { sac?: number }; /** `fond_livre` : le lieu demande au livre de s'ouvrir seul (src/ui/relecture.ts) ; l'interface y répond */ flags?: Record<string, number> }
 
 export interface UI {
   readonly options: Options;
@@ -92,7 +94,10 @@ export interface UI {
   titleScene(): Scene | null;
   drawTitle(): void;
   openPause(): void;
-  openJournal(sketches: readonly string[]): void;
+  /** le sac et le carnet (src/ui/deuxpages.ts) : sur le carnet si une page neuve y attend, sinon sur la dernière page regardée, ou sur `page` */
+  openJournal(sketches: readonly string[], page?: 'sac' | 'carnet'): void;
+  /** le joueur vient de changer l'outil d'une touche rapide : à garder avec la partie */
+  onOutils: (() => void) | null;
   /** `episode` : 1, 2… celui qui finit (0 : nouvelle partie, l'écran est déjà noir) ; `next` : la suite existe, son passage se joue (src/ui/passages) */
   endCard(o?: { episode?: number; next?: boolean; soleil?: Vec2; /** on vient du titre, l'écran est déjà noir */ couvert?: boolean }): void;
   /** Le registre (src/ui/registre.ts). N'ouvre rien : l'image se prépare pendant qu'on joue, `joue('ouvre')` la montre. Le monde continue dessous ; la pause se pose dessus et arrête tout. */
@@ -139,11 +144,11 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
 
   // ───── mémoire et réglages ─────
   const hud = new Hud(input, options, all => all.some(s => { const id = sketchId(s); return !!id && !journal.known.has(id); }));
-  const remember = () => { try { localStorage.setItem(MEMORY, JSON.stringify({ keys: 2, hints: [...hud.learned], seen: [...journal.known] })); } catch { /* navigation privée */ } };
-  const journal = new Journal(input, audio, remember); let known = 0;
+  const remember = () => { try { localStorage.setItem(MEMORY, JSON.stringify({ keys: 3, hints: [...hud.learned], seen: [...journal.known] })); } catch { /* navigation privée */ } };
+  const journal = new Journal(input, audio, remember), besace = new Besace(input, audio, options, () => { ui.onOutils?.(); }), deux = new DeuxPages(input, audio, options, journal, besace); let known = 0;
   try { const m = JSON.parse(localStorage.getItem(MEMORY) ?? '{}') as { keys?: number; hints?: HintId[]; seen?: string[] };
     // ces gestes ont changé de touche : on les remontre une fois à qui les avait appris avant
-    m.hints?.forEach(h => { if (m.keys === 2 || !['use', 'veil', 'rotR'].includes(h)) hud.learned.add(h); }); m.seen?.forEach(x => journal.known.add(x)); known = hud.learned.size; } catch { /* abîmée : on réapprend */ }
+    m.hints?.forEach(h => { if (m.keys === 3 || !(m.keys === 2 ? ['bell', 'helmet', 'journal'] : ['use', 'veil', 'rotR', 'bell', 'helmet', 'journal']).includes(h)) hud.learned.add(h); }); m.seen?.forEach(x => journal.known.add(x)); known = hud.learned.size; } catch { /* abîmée : on réapprend */ }
   const apply = () => { audio.volumes({ master: options.master, music: options.music, sfx: options.sfx }); input.rumbleOn = options.rumble; input.latch = options.latch; };
   const relecture = new Relecture(audio, { appeler: () => { hud.livre.appeler(); }, rendre: () => { hud.livre.rendre(); for (const s of drawn) journal.known.add(sketchId(s) ?? s); } }, ailleurs);
   const changed = () => {
@@ -217,10 +222,10 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
   let entracte: Entracte | null = null, end: { scene: CartonDeFin; t: number; episode: number; next: boolean; /** le geste est fait : vers où, et part de noir 0..1 */ vers: 'next' | 'title' | null; noir: number } | null = null, final: CartonDeFin | null = null;
 
   /** ce que le joueur a déjà dans le carnet, pour l'ouvrir depuis la pause */
-  let drawn: readonly string[] = [];
+  let drawn: readonly string[] = [], /** le monde tel qu'on l'a dessiné la dernière fois : le sac y lit ce qu'on porte */ monde: HudWorld | null = null;
 
   const ui: UI = {
-    options, onEscape: null,
+    options, onEscape: null, onOutils: null,
     get onOptions() { return onOptions; }, set onOptions(f) { onOptions = f; f?.(options); },
     get screen() { return screen; }, get blocking() { return screen !== null; }, get couvre() { return screen === 'credits' || !!registre?.plein || !!entracte?.plein; }, get entracte() { return entracte; },
 
@@ -247,7 +252,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
         if (dark < 1.02) return null;
         const c = leaving; if (c === 'quit') { if (dark < 9) { dark = 9; window.close(); return 'quit'; } if ((any && !p.moved) || dark > 10.2) ui.openTitle({ canContinue: items.includes('continue'), chapters, enRoute }); return null; } // l'onglet est resté ouvert : un geste, ou deux secondes de noir, et tout se rallume
         if (c === 'new') { hud.learned.clear(); journal.known.clear(); known = 0; remember(); }
-        leaving = null; screen = null; scene = null; input.clear(); journal.warm(); return c;
+        leaving = null; screen = null; scene = null; input.clear(); journal.warm(); besace.warm(); return c;
       }
       // l'arrivée se regarde. En bas, plus rien ne bouge : il faut sonner, et rien d'autre ne répond. Sa cloche, puis la flamme, puis le menu. De retour du jeu, il sort sa lanterne tout seul
       if (!struck) {
@@ -299,7 +304,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
 
     openPause() { if (screen) return; screen = 'pause'; menus.push('pause'); audio.sfx('ui_ok', { rate: .8 }); },
     openRegistre(s = {}) { const r = new RegistrePlein(audio, input, s, () => journal.premiere(drawn)); registre = r; return r; }, openFeuille() { const f = new FeuillePleine(audio, () => journal.premiere(drawn)); registre = f; return f; },
-    openJournal(sketches) { if (screen || registre?.visible || relecture.visible) return; screen = 'journal'; input.unlatch(); hud.livre.opened(); hud.learned.add('journal'); journal.show(sketches); },
+    openJournal(sketches, page) { if (screen || registre?.visible || relecture.visible) return; screen = 'journal'; input.unlatch(); hud.livre.opened(); hud.learned.add('journal'); deux.show(sketches, page); },
     endCard({ episode = 1, next = false, soleil, couvert = !episode } = {}) { if (next && chars && Entracte.existe(episode)) { hud.forget(); input.unlatch(); entracte = new Entracte(episode, { chars, input, audio, options, couvert }); screen = 'end'; return; } final ??= new CartonDeFin(); final.reset(soleil); end = { scene: final, t: 0, episode, next, vers: null, noir: 0 }; screen = 'end'; },
 
     openCredits(traces) { finir('1'); menus.close(); generique = new Generique({ ...traces }, T, ailleurs); screen = 'credits'; input.unlatch(); cache(true); sonne = false; audio.musicReady?.('generique'); },
@@ -314,7 +319,7 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
         const r = menus.update(dt); if (r === 'resume' || r === 'title') { menus.close(); screen = null; input.clear(); return r; }
         if (r === 'journal') { menus.close(); screen = null; input.clear(); ui.openJournal(drawn); }
       } else menus.update(dt);
-      const shut = journal.update(dt); if (screen === 'journal' && shut) { journal.close(); screen = null; input.clear(); return 'resume'; }
+      const shut = deux.update(dt, monde); if (screen === 'journal' && shut) { deux.close(); screen = null; input.clear(); return 'resume'; }
       if (entracte) { if (!entracte.update(dt)) return null; entracte.draw(buf); flush(); entracte = null; screen = null; input.clear(); return 'next'; } // sa dernière image reste pendant que le chapitre se charge
       if (screen === 'end' && end) {
         end.t += dt; end.scene.reduceFlash = options.reduceFlash; end.scene.update(dt); const t = end.t; if (t > 4.2 && t - dt <= 4.2) audio.sfx('title_hit', { gain: .6 });
@@ -331,12 +336,12 @@ export function createUI({ canvas, input, audio, chars }: UIDeps): UI {
     },
 
     drawHud(world, cam = { x: 0, y: 0 }) {
-      if (world?.journal) drawn = world.journal; if (world?.flags) { const v = world.flags.fond_livre ?? 0, r = relecture.suivre(v, drawn); if (r !== v) world.flags.fond_livre = r; }
+      if (world) monde = world; if (world?.journal) drawn = world.journal; if (world?.flags) { const v = world.flags.fond_livre ?? 0, r = relecture.suivre(v, drawn); if (r !== v) world.flags.fond_livre = r; }
       if (screen && !stale) return; // écran fixe ou navigateur plus rapide que le pas du jeu : l'image est déjà là
       if (generique) { generique.draw(); buf.px.set(generique.buf.px); flush(); return; }
       if (entracte) { entracte.draw(buf); flush(); return; }
       buf.clear();
-      if (end) drawEnd(end); else if (journal.visible) journal.draw(buf, options.reduceFlash); else if (registre?.visible) { registre.draw(buf); if (menus.visible) menus.draw(buf, false); } else if (relecture.visible) { relecture.draw(buf, options.reduceFlash); hud.livre.draw(buf); if (menus.visible) menus.draw(buf, false); } else { hud.draw(buf, world, cam, menus.visible); if (menus.visible) menus.draw(buf, false); }
+      if (end) drawEnd(end); else if (deux.visible) deux.draw(buf, monde, options.reduceFlash); else if (registre?.visible) { registre.draw(buf); if (menus.visible) menus.draw(buf, false); } else if (relecture.visible) { relecture.draw(buf, options.reduceFlash); hud.livre.draw(buf); if (menus.visible) menus.draw(buf, false); } else { hud.draw(buf, world, cam, menus.visible); if (menus.visible) menus.draw(buf, false); }
       flush();
     },
     showBag: full => hud.showBag(full), shed: gone => hud.shed(gone), showHint: (id, at) => hud.show(id, at ?? null), hideHint: id => hud.hide(id), get hints() { return [...hud.learned]; }, set hints(done) { hud.learned.clear(); for (const h of done) hud.learned.add(h); }, settle: () => { if (screen === 'title') { screen = null; scene = null; } /* un lieu ouvert sans passer par le menu (essais) : le titre resté ouvert gèlerait le registre et la feuille, et le héros avec eux */ hud.forget(); relecture.oublier(); if (registre?.visible) registre = null; /* celui du lieu qu'on quitte ; le nouveau n'a encore rien montré */ },

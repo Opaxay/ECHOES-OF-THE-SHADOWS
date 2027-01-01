@@ -1,6 +1,6 @@
 /**
- * LA PETITE CLOCHE, À SON BRAS. Lanterne posée et hors de portée, la touche de la lanterne ne prend plus rien : la main trouve la cloche. Il la lève jusqu'à son visage, regarde ceux qui en portent une, hésite, et la rend à sa ceinture.
- * Une seule écriture pour `route` et `attelage`. Elle ne change rien au lieu ; dans `fenetre`, la même touche va au bout du geste (world/casque.ts).
+ * LA PETITE CLOCHE, À SON BRAS. Sa touche à elle la trouve, la lanterne à la main ou posée. Il la lève jusqu'à son visage, regarde ceux qui en portent une, hésite, et la rend à sa ceinture.
+ * Une seule écriture pour `route` et `attelage`. Elle ne change rien au lieu ; dans `fenetre`, sa touche va au bout du geste (world/casque.ts).
  *   init :   cloche = new Clochette(w, () => positions de ceux qui en portent une, () => vrai quand ce n'est pas le moment, () => ce que le lieu en fait)
  *   update : cloche.update(dt), à chaque pas, même quand ce n'est pas le moment
  */
@@ -26,15 +26,15 @@ function apprendre(w: World) {
 
 export class Clochette {
   /** où en est le geste, s ; négatif : la cloche pend au bout de son bras */ private t = -1;
-  private vide = false; private cote: 'e' | 'w' = 'e'; private eux: Vec2 | null = null;
+  private cote: 'e' | 'w' = 'e'; private eux: Vec2 | null = null;
   constructor(private w: World, private porteurs: () => readonly Vec2[], private pasMaintenant: () => boolean = () => false, private montre?: () => void) { apprendre(w); w.player.hasHelmet = true; w.player.helmet = false; }
   get leve() { return this.t >= 0; }
 
   update(dt: number) {
-    const { w } = this, p = w.player, vide = !p.hasLantern && !w.lantern.carried, presse = w.input.pressed('lantern') && vide && this.vide; this.vide = vide; // le même appui vient de la poser, ou de la reprendre
+    const { w } = this, p = w.player, presse = w.input.pressed('helmet');
     if (this.t < 0) { if (presse && !p.frozen && !p.helmet && !p.anim && !w.inEcho && !this.pasMaintenant()) this.prendre(); return; }
     // rien ne le retient : un pas, un autre geste, et elle retourne à son bras
-    const m = w.input.move; if (!vide || p.frozen || p.helmet || this.pasMaintenant() || !p.anim?.startsWith('helm_') || Math.hypot(m.x, m.y) > .2 || (['use', 'bell', 'raise', 'veil'] as const).some(a => w.input.pressed(a))) return this.lacher();
+    const m = w.input.move; if (p.frozen || p.helmet || this.pasMaintenant() || !p.anim?.startsWith('helm_') || Math.hypot(m.x, m.y) > .2 || (['use', 'lantern', 'bell', 'raise', 'veil'] as const).some(a => w.input.pressed(a))) return this.lacher();
     const t = this.t, u = this.t += dt, passe = (s: number) => t < s && u >= s;
     if (passe(MONTE)) { p.anim = 'helm_tient'; if (this.eux) { const dx = this.eux.x - p.pos.x, dy = this.eux.y - p.pos.y; if (Math.abs(dy) > Math.abs(dx)) p.facing = dy < 0 ? 'n' : 's'; this.montre?.(); } }
     if (this.eux && passe(MONTE + .35)) w.audio.sfx('touch', { x: this.eux.x, y: this.eux.y, gain: .7, rate: .8 }); // la leur répond à peine

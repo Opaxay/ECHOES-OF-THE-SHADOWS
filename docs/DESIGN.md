@@ -28,6 +28,7 @@ L'ombre dépend vraiment de la 3D : tourner l'objet, déplacer la lanterne, la p
 ## Le joueur
 Verbes : marcher, porter/poser/lever/voiler la lanterne, ramasser (sac de **4** objets), poser, tourner (16 crans), basculer (debout, envers, couché), sonner la cloche, ouvrir le carnet.
 - **Courir** : aussi vite qu'un Veilleur lancé, pas plus : on garde l'écart, on ne le creuse pas. Le souffle tient moins de trois secondes, sans rien l'afficher ; il faut lâcher la touche et reprendre haleine. Et chaque pas s'entend presque deux fois plus loin. Impossible lanterne voilée ou levée.
+- **Deux touches rapides, deux outils** : chacune en porte un, qu'on choisit dans le sac. Jamais l'un à la place de l'autre. Seule la lanterne se pose par terre, et **on ne continue pas sans elle** : au seuil, il se retourne, et là-bas sa flamme monte (`w.retient()`, `src/world/seuils.ts`).
 - **Lanterne** : portée ~150 px. Posée, elle reste allumée et te laisse dans le noir. Voilée, elle n'éclaire presque plus et ne se voit plus.
 - **Cloche** : réveille l'écho du lieu (scène du passé jouée par les ombres) et s'entend de loin.
 - **Livre des souvenirs** : le héros y dessine seul des croquis de ce qu'il a vu. Aucun mot, aucune solution. À chaque nouveau dessin, un petit livre monte en bas à droite, avec la touche ; son signet dépasse tant que le dessin n'a pas été regardé. On l'ouvre aussi depuis la pause.
@@ -43,14 +44,15 @@ Verbes : marcher, porter/poser/lever/voiler la lanterne, ramasser (sac de **4** 
 | Viser l'emplacement | souris | stick droit |
 | Courir un peu (maintenu) | Maj | clic stick gauche |
 | Prendre, poser, actionner | clic gauche | A |
-| Poser / reprendre la lanterne | F | X |
-| Sonner la cloche | Espace | Y |
+| Première touche rapide (d'office la lanterne : la poser, la reprendre) | F | X |
+| Seconde touche rapide (d'office la cloche : la mettre, l'ôter) | R | Y |
+| Sonner la clochette | Espace | B, quand il n'y a rien à annuler |
 | Voiler la lanterne (maintenu) | clic droit | LT |
 | Lever la lanterne (maintenu) | Ctrl ou clic molette | RT |
 | Tourner l'objet | molette, et rien d'autre | LB / RB |
 | Retourner l'objet | T | clic stick droit |
 | Emplacements du sac (la même touche range ; juste après une prise, elle montre d'abord l'objet tenu) | 1-4 | croix gauche/droite |
-| Livre des souvenirs | Tab | Select |
+| Sac et carnet (deux pages : Q / E, LB / RB, ou la souris) | Tab | Select |
 | Sortir d'un souvenir, ranger l'objet tenu | Échap | B |
 | Pause | Échap | Start |
 

@@ -24,7 +24,8 @@ export function start(point = 'start', bag: ItemId[] = [], flags: Record<string,
     r.pick('cerceau'); r.stow(); r.place('cerceau', X, N + 32); r.stow(); r.putLantern(X - dl, N + 96); r.takeLamp('rampe'); r.putLamp(X + dr, N + 96); r.notch('rampe', cran);
   };
   const ouvert = () => w.checkpointId === 'ouvert';
-  const sort = () => { r.walkTo(G.toile.x, N + 14); input.injectMove({ x: 0, y: -1 }); const ok = r.until(() => gone.length > 0, 9); input.injectMove({ x: 0, y: 0 }); return ok; };
+  /** on ne passe pas sans sa lanterne (world/seuils.ts) : il la reprend d'abord, sauf `sans` */
+  const sort = (sans = false) => { if (!sans && !w.lantern.carried) { if (w.lamps[0]?.carried) r.putLamp(700, 340); r.takeLantern(); } r.walkTo(G.toile.x, N + 14); input.injectMove({ x: 0, y: -1 }); const ok = r.until(() => gone.length > 0, 9); input.injectMove({ x: 0, y: 0 }); return ok; };
   return { w, r, log, saves, gone, input, souvenir, geste, pantin, compose, ouvert, sort };
 }
 
@@ -143,7 +144,7 @@ describe('les coulisses', { timeout: 120_000 }, () => {
     const c = start('retour', ['mannequin'], { ...VU, sl_v: 2, cl_vu: 1, cl_cerceau: 1, cl_mannequin: 1 }); expect(c.w.objects.some(o => o.model === 'mannequin' || o.model === 'cerceau')).toBe(false); expect(c.w.player.bag).toContain('mannequin');
   });
   it('sortir les mains pleines', () => {
-    const { w, r, gone, compose, ouvert, sort } = start('start', [], VU); compose(); expect(r.until(ouvert, 14)).toBe(true); r.pick('cerceau'); r.stow(); r.takeLamp('rampe'); expect(w.lantern.carried).toBe(false); expect(sort()).toBe(true); expect(gone).toEqual(['salle:start']);
+    const { w, r, gone, compose, ouvert, sort } = start('start', [], VU); compose(); expect(r.until(ouvert, 14)).toBe(true); r.pick('cerceau'); r.stow(); r.takeLamp('rampe'); expect(w.lantern.carried).toBe(false); expect(sort(true)).toBe(false); expect(w.rappel).toBeGreaterThan(0); r.until(() => !w.player.frozen, 5); expect(sort()).toBe(true); expect(gone).toEqual(['salle:start']);
     expect(w.player.bag).not.toContain('cerceau'); expect(w.lamps[0]!.carried).toBe(false); const o = w.objects.find(q => q.model === 'cerceau')!; expect(o.pos.x).toBeGreaterThan(G.passage.x1);
     const b = start('retour', w.player.bag.filter(q => !!q) as ItemId[], w.flags); expect(b.r.pick('cerceau')).toBe(true); b.r.stow(); b.r.putLantern(760, 330); expect(b.r.takeLamp('rampe')).toBe(true);
   });
@@ -173,11 +174,11 @@ describe('les coulisses', { timeout: 120_000 }, () => {
     }
   });
   it('partir sans lui : un grelot, la vue va le voir, une seule fois ; et l\'on part quand même, ou l\'on va le chercher', () => {
-    const { w, r, log, compose, ouvert, pantin, gone, input } = start('start', [], VU); compose(); expect(r.until(ouvert, 14)).toBe(true); r.wait(4); r.walkTo(G.toile.x, N + 14); const n = log.filter(l => l === 'grelot').length, f = w.lights.find(l => l.id === 'fente')!, av = { ...f, pos: { ...f.pos } }; let loin = 999, clair = 0;
+    const { w, r, log, compose, ouvert, pantin, gone, input } = start('start', [], VU); compose(); expect(r.until(ouvert, 14)).toBe(true); r.wait(4); r.takeLantern(); r.walkTo(G.toile.x, N + 14); const n = log.filter(l => l === 'grelot').length, f = w.lights.find(l => l.id === 'fente')!, av = { ...f, pos: { ...f.pos } }; let loin = 999, clair = 0;
     input.injectMove({ x: 0, y: -1 }); expect(r.until(() => w.player.frozen, 2)).toBe(true); input.injectMove({ x: 0, y: 0 }); r.until(() => { loin = Math.min(loin, w.camera.focus?.x ?? 999); clair = Math.max(clair, f.intensity); return !w.player.frozen; }, 8);
     expect(loin).toBeLessThan(260); expect(clair).toBeGreaterThan(av.intensity * 2); expect(f.intensity).toBeCloseTo(av.intensity); expect(f.pos).toEqual(av.pos); expect(log.filter(l => l === 'grelot').length).toBe(n + 2); expect(pantin()!.yaw).toBe(15); expect(gone).toEqual([]); expect(w.camera.focus).toBe(null); expect(w.player.frozen).toBe(false); r.wait(1); expect(gone).toEqual([]);
     input.injectMove({ x: 0, y: -1 }); expect(r.until(() => gone.length > 0, 2)).toBe(true); expect(gone).toEqual(['salle:start']);
-    const b = start('start', [], VU); expect(b.r.pick('mannequin')).toBe(true); b.r.stow(); b.compose(); expect(b.r.until(b.ouvert, 14)).toBe(true); b.r.walkTo(G.toile.x, N + 14); b.input.injectMove({ x: 0, y: -1 }); expect(b.r.until(() => b.gone.length > 0, 2)).toBe(true); expect(b.w.flags.cl_regarde).toBeUndefined();
+    const b = start('start', [], VU); expect(b.r.pick('mannequin')).toBe(true); b.r.stow(); b.compose(); expect(b.r.until(b.ouvert, 14)).toBe(true); b.r.takeLantern(); b.r.walkTo(G.toile.x, N + 14); b.input.injectMove({ x: 0, y: -1 }); expect(b.r.until(() => b.gone.length > 0, 2)).toBe(true); expect(b.w.flags.cl_regarde).toBeUndefined();
   });
   it('l\'homme n\'est plus là : personne d\'autre que le machiniste ne vit au mur', () => { const { w } = start(); expect([...w.puppets.keys()]).toEqual(['machiniste']); });
   it('tout prendre à la file, à tous les rythmes', () => {

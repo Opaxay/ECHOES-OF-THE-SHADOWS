@@ -517,7 +517,7 @@ export default function lavoir(): Level {
       if (silences.on) murmur = Math.min(murmur, 3); if ((murmur -= dt) < 0) { murmur = 13 + (w.time % 7); w.run(moan(w)); }
 
       if (p.x > G.canal.x1 + 8 && !w.flags['lavoir_roue'] && reached !== 'berge_est') save(w, 'berge_est');
-      if (!leaving && p.x > G.stairs.x0 && p.x < G.stairs.x1 && p.y < G.wallY + 2) { leaving = true; giant.state = 'script'; giant.anim = 'idle'; for (const m of KEEP) delete w.flags[slot(m)]; w.run(gravir(w)); }
+      if (!leaving && p.x > G.stairs.x0 && p.x < G.stairs.x1 && p.y < G.wallY + 2 && !w.retient()) { leaving = true; giant.state = 'script'; giant.anim = 'idle'; for (const m of KEEP) delete w.flags[slot(m)]; w.run(gravir(w)); }
     },
     onUse(w, id) {
       if (id !== 'roue' || w.flags['lavoir_roue']) return;

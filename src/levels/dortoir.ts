@@ -210,7 +210,7 @@ export default function dortoir(): Level {
   /** Pressées pendant qu'une scène le tient. Sa clochette tinte dans sa main, étouffée : personne ne l'entend. Sa cloche, demandée juste avant qu'il soit libre, il la met dès qu'il l'est. */
   function touches(dt: number) {
     const p = w.player; coiffe -= dt; if (w.inEcho || w.post.fade > .5) { coiffe = 0; return; } if (!p.frozen) { if (coiffe > 0) p.helmet = !p.helmet; coiffe = 0; return; }
-    if (p.hasBell && w.input.pressed('bell')) son('bell', p.pos, .1, 1.9); if (p.hasHelmet && w.input.pressed('lantern')) coiffe = .6;
+    if (p.hasBell && w.input.pressed('bell')) son('bell', p.pos, .1, 1.9); if (p.hasHelmet && w.input.pressed('helmet')) coiffe = .6;
   }
 
   function* effleurer(v: Watcher): Script { const p = w.player; w.flags.vu_cape = 1; occupe = p.frozen = true; p.vel.x = p.vel.y = 0; yield* cape.montrer(v); yield* glisser(); p.frozen = occupe = false; w.hint('veil'); }

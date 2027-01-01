@@ -173,11 +173,9 @@ export default function salle(): Level {
     if (oubli) { yield* rappeler(); yield* aller({ x: BORD + 12, y: p.pos.y }, 46); refuse = t; rendre(); return; }
     p.anim = 'refuse'; yield .5; p.anim = null; yield 0; yield* aller({ x: BORD + 12, y: p.pos.y }, 46); p.facing = 'e'; w.camera.focus = { x: A, y: N + 20 }; yield 1; w.camera.focus = null; refuse = t; rendre();
   }
-  /** Il ne part pas sans elle. Il s'arrête, il tourne la tête, et là-bas sa lanterne l'appelle : deux battements de lumière, l'anse qui grince. */
+  /** Il ne part pas sans elle (world/seuils.ts) ; et il fait non de la tête. */
   function* rappeler(): Script {
-    const p = w.player, l = w.lantern, d = { x: l.pos.x - p.pos.x, y: l.pos.y - p.pos.y }; p.anim = null; yield 0; p.facing = Math.abs(d.x) > Math.abs(d.y) * .8 ? (d.x > 0 ? 'e' : 'w') : d.y > 0 ? 's' : 'n'; yield .35; w.camera.focus = { x: l.pos.x, y: Math.max(N + 20, l.pos.y - 20) };
-    const q: Light = { id: 'appel', pos: { x: l.pos.x, y: l.pos.y + 4, z: 14 }, radius: 74, color: l.lit ? [1, .8, .46] : /* éteinte : ce n'est que son verre, dans la nuit */ [.6, .72, 1], intensity: 0, flicker: 0, castsShadow: false }; w.lights.push(q); for (const g of [1, .8]) { son('lantern_swing', l.pos, .9 * g, 1.1); if (l.lit) son('lantern_light', l.pos, .4 * g, 1.2, .05); yield* pendant(.7, k => { q.intensity = 1.25 * g * Math.sin(Math.PI * k) ** 1.5; }); }
-    w.lights = w.lights.filter(o => o !== q); p.anim = 'refuse'; yield .6; p.anim = null; w.camera.focus = null;
+    const p = w.player; yield* w.rappeler(); p.anim = 'refuse'; yield .6; p.anim = null;
   }
   /** Les battants lâchent et pendent dessous. Ce qui était posé dessus glisse à côté, et lui se recule. `vite` : la partie reprend, c'est déjà fait. */
   function ouvrirTrappe(vite = false) {

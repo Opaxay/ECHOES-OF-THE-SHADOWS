@@ -8,6 +8,7 @@ import type { CharId, CharSet } from '../art/chars';
 import { PUPPET_ANIMS, updatePuppet } from '../puppets/index';
 import { type Feuille, feuilleMuette } from '../ui/feuille';
 import { registreMuet, type Registre, type ScenarioRegistre } from '../ui/registre';
+import { paireDe } from '../input/outils';
 import { Appuis } from './appuis';
 import { Appels, Marcheur } from './appels';
 import { Attelage, Blocs } from './blocs';
@@ -39,6 +40,7 @@ import { buildScene } from './scene';
 import { Scripts } from './scripts';
 import { Semis } from './semis';
 import type { SceneId } from './shadowscene';
+import { Seuils } from './seuils';
 import { Snuff } from './snuff';
 import { OREILLE, reachOf, Sons, type Portee } from './son';
 import { Traces } from './traces';
@@ -75,8 +77,8 @@ export interface WorldDeps {
   /** ces objets viennent de quitter le sac pour toujours : l'interface les montre tomber en cendre */
   onShed?: (gone: Shed[]) => void;
 }
-/** 'helmet' : la touche de la lanterne quand elle met la petite cloche ; 'notch' : celle qui tourne, sur une lampe à pied */
-export type HintId = Action | 'move' | 'aim' | 'helmet' | 'notch';
+/** 'notch' : celle qui tourne, sur une lampe à pied */
+export type HintId = Action | 'move' | 'aim' | 'notch';
 /** Objet qui a quitté le sac : sa poche, et comment il y était tourné. */
 export interface Shed { pocket: number; id: ItemId; yaw: number; flip: Flip }
 /** Progression passée d'un lieu à l'autre. */
@@ -124,7 +126,7 @@ export class GameWorld implements World {
   private falling = new Set<number>();
   private meta = new Map<number, Meta>(); private uid = 1; private fires = new Map<string, number>(); private fireProps = new Map<BrazierState, PlacedObject>();
   private echoOf: { scene: EchoScene; stop: () => void; vignette: number } | null = null; private echoRuns: (() => void)[] = []; private echoOwn = new Set<string>(); private echoScripting = false; private echoGone = new Map<string, number>(); echoAmount = 0;
-  private bellCool = 0; private heavy = 0; private leaving: { level: LevelId; checkpoint: string; /** passage sans noir : pas attendus jusqu'ici */ wait?: number } | null = null; private fadeRuns = 0; private heroGlow = 0;
+  private bellCool = 0; private heavy = 0; leaving: { level: LevelId; checkpoint: string; /** passage sans noir : pas attendus jusqu'ici */ wait?: number } | null = null; private fadeRuns = 0; private heroGlow = 0;
   private musicId: MusicId = 'silence'; private hushed = false; private lightsCache: Light[] | null = null; private castersCache: PlacedObject[] | null = null; private loops = new Map<string, { id: LoopId; o: SfxOpts }>();
 
   constructor(private deps: WorldDeps) {
@@ -138,7 +140,7 @@ export class GameWorld implements World {
   /** `net` : passage sans noir. L'image, la musique, les boucles et le silence en cours continuent ; à init() de placer la caméra et de reprendre ce qui sonnait. */
   enter(level: Level, checkpoint: string, keep?: Progress, net = false, /** la même salle, refaite après une mort : ce qui sonnait et sonne encore ne se coupe pas */ encore = false) {
     const seen = net ? { ...this.camera.pos } : null, running = [...this.loops]; if (net) { this.cancelEcho(); this.arrival = { level: this.level.id, puppets: new Map(this.puppets), camera: { ...this.camera.pos } }; }
-    this.forget(); this.system.clear(); this.scripts.clear(); this.snuffing.clear(); this.beliefs.clear(); this.watcherAI.clear(); this.hand.reset(); if (!net) this.dots.clear(); this.crowBird.clear(); this.back.clear(); this.sons.clear(); this.covered = 0;
+    this.forget(); this.system.clear(); this.scripts.clear(); this.seuils.clear(); this.snuffing.clear(); this.beliefs.clear(); this.watcherAI.clear(); this.hand.reset(); if (!net) this.dots.clear(); this.crowBird.clear(); this.back.clear(); this.sons.clear(); this.covered = 0;
     if (net) { this.hushes.cross(); this.loops.clear(); } else if (encore) { if (this.hushes.depth) this.hushes.reset(); else this.hushes.cross(); this.loops.clear(); } else this.quiet(); this.tu = false;
     if (keep) { this.player.bag = [0, 1, 2, 3].map(i => keep.bag[i] ?? null); this.grace = keep.grace; this.flags = { ...keep.flags }; this.journal = [...keep.journal]; this.playSeconds = keep.playSeconds; this.traces.load(keep.traces); this.player.helmet = !!keep.helmet; }
     this.reprise.entre(level.id, checkpoint, keep?.salle);
@@ -182,7 +184,7 @@ export class GameWorld implements World {
   // ═════════ un pas ═════════
   step() {
     if (!this.level) return;
-    this.appuis.avant(DT); this.unlean(); this.tick++; this.playSeconds += DT; this.lightsCache = this.castersCache = null;
+    this.deps.input.porter?.(paireDe(this.flags)); this.appuis.avant(DT); this.unlean(); this.tick++; this.playSeconds += DT; this.lightsCache = this.castersCache = null;
     this.system.update(DT);
     const dt = DT * this.timeScale(); this.time += dt; if (!this.snuffing.freeze || this.post.snuff > 0 || this.snuffing.veille) this.clock += DT;
     if (dt > 0) {
@@ -199,7 +201,8 @@ export class GameWorld implements World {
     }
     else if (this.snuffing.veille) { this.updatePuppets(DT); this.dots.update(DT, this.clock, this.room, { ...this.camera.pos, w: VIEW_W, h: VIEW_H }, () => {}, (x, y) => this.floorAt(x, y)); } // tout s'est tu, mais ce qui respire respire encore
     this.updateEcho(DT); this.peur.update(DT); this.updateMood(DT); this.semis.update(DT); this.sort.update(DT); this.ondes.update(DT); this.gravures.update(DT); this.lean(DT); this.cadres.update(DT);
-    this.camera.souvenir = this.inEcho; this.camera.update(DT, this.player.pos, this.player.z, this.snuffing.active ? { x: 0, y: 0 } : this.player.vel, { x: 0, y: 0 });
+    const vue = this.camera.focus; if (this.seuils.vise) this.camera.focus = this.seuils.vise;
+    this.camera.souvenir = this.inEcho; this.camera.update(DT, this.player.pos, this.player.z, this.snuffing.active ? { x: 0, y: 0 } : this.player.vel, { x: 0, y: 0 }); this.camera.focus = vue;
     this.choix.update(DT); this.hushes.update(DT); this.teach(); this.audio.listener(this.player.pos.x, this.player.pos.y); this.syncLoops();
     this.appuis.apres(); if (this.leaving?.wait !== undefined) this.cross();
     this.reprise.apres();
@@ -534,7 +537,7 @@ export class GameWorld implements World {
     if (this.echoOf && this.post.echoWave > 0 && this.flags['echo_' + this.echoOf.scene.id]) this.hint('cancel'); // un souvenir déjà vu en entier : on montre comment en sortir
     if (p.frozen || this.inEcho || this.inSnuff || this.hero.busy) return;
     if (this.time > 1.5 && this.hero.speed < 1) this.hint('move');
-    if (p.hasHelmet && this.bare && !p.helmet && this.hero.speed < 40 && !this.level.touchePrise?.()) this.hint('helmet');
+    if (p.hasHelmet && this.bare && !p.helmet && this.hero.speed < 40 && !this.level.touchePrise?.('helmet')) this.hint('helmet');
     const mat = h.target?.kind === 'lamp' ? this.lampes.get(h.target.id) : null; if (mat) this.hint('notch', { ...mat.at, z: mat.at.z + 14 }); else if (this.lampes.held && !h.item) this.hint('notch');
     // la molette règle ce que la bulle montre : dès qu'on montre autre chose, la bulle quitte la lampe
     else if (this.surMat) this.deps.onHintEnd?.('notch'); this.surMat = !!mat;
@@ -571,6 +574,10 @@ export class GameWorld implements World {
   recommencer(lever?: (w: GameWorld) => Script) { if (!this.leaving) this.reprise.demande(lever); }
   get revenu() { return (this.reprise.salle?.morts ?? 0) > 0; }
   /** Voir reprise.ts, qui seul l'appelle. */
+  /** ne pas sortir sans la lampe (seuils.ts) ; `rappel` compte les fois où elle l'a rappelé, pour la barre à l'écran */
+  private seuils = new Seuils(this); rappel = 0;
+  retient(sens?: Player['facing']) { return this.seuils.retient(sens); }
+  rappeler() { return this.seuils.rappeler(); }
   refaire(checkpoint: string, keep: Progress) { this.enter(this.deps.neuf?.(this.level.id) ?? this.level, checkpoint, keep, false, true); }
   snuff(by?: Watcher) { if (by && this.level.onCaught) { by.facing = this.player.pos.x < by.pos.x ? -1 : 1; if (this.level.onCaught(this, by)) return; } if (!this.inSnuff && !this.leaving) this.reprise.inscrit(); this.snuffing.start(by); }
   prepare(level: LevelId, checkpoint = 'start') { this.deps.onPrepare?.(level, checkpoint); }

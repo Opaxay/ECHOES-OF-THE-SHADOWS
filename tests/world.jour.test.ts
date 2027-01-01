@@ -98,7 +98,7 @@ describe('la route qui n\'arrive pas', () => {
     input.injectMove({ x: 0, y: 1 }); for (let i = 0; i < 900 && w.lantern.pos.y - w.player.pos.y > d0; i++) r.step(); input.injectMove({ x: 0, y: 0 }); r.wait(.3); r.tap('lantern'); r.wait(.5); expect(w.lantern.carried).toBe(true);
   });
   it('sous la cloche, le point tiède est toujours là, même entouré de feux', () => {
-    const { world: w, robot: r } = play({ chars: bodies(), init: g => { g.player.hasHelmet = true; g.player.hasLantern = false; g.warm = { pos: { x: 200, y: 20, z: 12 }, r: 4, k: .6 }; for (let i = 0; i < 14; i++) g.braziers.push({ id: 'b' + i, pos: { x: 60 + i * 20, y: 200 }, lit: true, radius: 40 }); } }); r.tap('lantern'); r.wait(1.5); expect(w.player.helmet).toBe(true); const h = w.scene(1).sonar!.heat; expect(h.length).toBe(12); expect(h.some(q => q.r === 4 && q.pos.y === 20)).toBe(true);
+    const { world: w, robot: r } = play({ chars: bodies(), init: g => { g.player.hasHelmet = true; g.player.hasLantern = false; g.warm = { pos: { x: 200, y: 20, z: 12 }, r: 4, k: .6 }; for (let i = 0; i < 14; i++) g.braziers.push({ id: 'b' + i, pos: { x: 60 + i * 20, y: 200 }, lit: true, radius: 40 }); } }); r.tap('helmet'); r.wait(1.5); expect(w.player.helmet).toBe(true); const h = w.scene(1).sonar!.heat; expect(h.length).toBe(12); expect(h.some(q => q.r === 4 && q.pos.y === 20)).toBe(true);
   });
   it('la route redevient droite', () => { const { world: w, input, robot: r } = route(); input.injectMove({ x: 0, y: -1 }); r.wait(6); w.endless = null; r.wait(5); expect(w.player.pos.y).toBeLessThan(300); });
 });

@@ -152,7 +152,7 @@ export default function grenier(): Level {
   /** il a déjà tendu les mains à ce passage */
   let lasse = false;
   const coucher = () => { devenir('recouche', 'se_recouche'); };
-  function monter() { if (etat !== 'tend' || w.player.frozen) return; w.player.frozen = true; depuis = 0; w.run(courteEchelle()); }
+  function monter() { if (etat !== 'tend' || w.player.frozen || w.retient()) return; /* de là-haut on ne redescend pas */ w.player.frozen = true; depuis = 0; w.run(courteEchelle()); }
   function* courteEchelle(): Script {
     const p = w.player, de = { ...p.pos }; p.anim = 'climb'; p.facing = 'n'; p.vel.x = p.vel.y = 0; son('step_shadow', de);
     for (let k = 0; k < 1; k += 1 / 18) { const q = doux(k); p.pos.x = de.x + (LUI - de.x) * q; p.pos.y = de.y + (A + 5 - de.y) * q; p.z = 14 * q; yield 0; }
@@ -200,7 +200,7 @@ export default function grenier(): Level {
       if (!flag('vague') && passee) { w.flags.grenier_vague = 1; garder(flag('rangs') ? 'rangs' : 'vague'); }
       if (!flag('rangs') && EGARES.every(n => eveil(n).k === 1)) { w.flags.grenier_rangs = 1; garder('rangs'); }
       if (!flag('est') && p.pos.x > P.bande.x1 + 3 && !p.z && !p.frozen) { w.flags.grenier_est = 1; garder('est'); }
-      if (porte && p.z > 0 && Math.abs(p.pos.x - SEUIL.x) < SEUIL.demi && p.pos.y < P.mezza.y0 + 6 && w.input.move.y < -.2) { porte = false; w.goto('atelier', 'start'); }
+      if (porte && p.z > 0 && Math.abs(p.pos.x - SEUIL.x) < SEUIL.demi && p.pos.y < P.mezza.y0 + 6 && w.input.move.y < -.2 && !(w.lantern.pos.z > HAUT / 2 && w.retient())) { porte = false; w.goto('atelier', 'start'); }
     },
     onUse(_w: World, id: string) { if (id === 'mains') monter(); else if (id === 'flamme' && !penche && ronde) w.run(toucher()); },
     onPick() { offerte = null; },

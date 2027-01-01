@@ -204,7 +204,7 @@ export default function atelier(): Level {
     },
     onUse(_, id) {
       if (id === 'main') { if (!vient) w.run(venir()); }
-      else if (id === 'flamme') { if (!penche) w.run(toucher()); } else if (id === 'cerf') tirer(); else if (id === 'porte' && !parti) w.run(sortir());
+      else if (id === 'flamme') { if (!penche) w.run(toucher()); } else if (id === 'cerf') tirer(); else if (id === 'porte' && !parti && !w.retient()) w.run(sortir());
     },
     onRelease(_, id) { if (id !== 'main' || vient) return; if (genou < K.bref && !bouge()) bref = K.bref - genou; else lacher(); },
     onPick(_, o) {

@@ -38,8 +38,8 @@ describe('le puits', { timeout: 60_000 }, () => {
   });
   it('l\'échelle d\'ombre ne porte que sous le regard du chien ; en haut, la vraie descend ; la balle laissée devant la bougie', () => {
     const p = start('ami'), { w, r, saves, gone, chien } = p; compose(p); expect(r.state().solids).toContain('echelle'); expect(p.monte()).toBe(true);
-    p.pousse(-1, () => false, 1); r.wait(1.5); expect(gone).toHaveLength(0);                                        // sans lanterne, il n'entre pas dans le noir
-    expect(r.use('crochet')).toBe(true); r.wait(4); expect(saves.at(-1)?.checkpoint).toBe('remonte'); p.pousse(1, () => w.player.z < .1);
+    p.pousse(-1, () => false, 1); r.until(() => !w.player.frozen, 6); r.wait(.5); expect(gone).toHaveLength(0); expect(w.rappel).toBe(1);                                        // sans lanterne, il n'entre pas dans le noir
+    expect(r.use('crochet')).toBe(true); expect(r.until(() => saves.at(-1)?.checkpoint === 'remonte' && !w.player.frozen, 8)).toBe(true); p.pousse(1, () => w.player.z < .1);
     expect(r.takeLantern() && r.pick('balle')).toBe(true); expect(r.place('balle', 236, 222)).not.toBeNull(); expect(r.kindle('bougie')).toBe(true); r.wait(3); expect(Math.abs(chien().x - 236)).toBeLessThan(32);
     expect(p.monte()).toBe(true); expect(p.sort()).toBe(true); expect(gone).toEqual(['lavoir']); expect(w.grace).toBeCloseTo(.35); expect(w.flags.puits_chien).toBe(1);
     expect(p.son.sons.map(q => q.id)).toEqual(expect.arrayContaining(['grip', 'touch', 'chain', 'step_wood', 'plank_fall', 'brazier_light'])); // chaque geste du lieu s'entend

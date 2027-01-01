@@ -43,8 +43,8 @@ describe('la route', { timeout: 120_000 }, () => {
     for (const [id, at] of Object.entries(ROUTE.spawn)) { const { w } = start(id); expect(w.shade(at), id).toBeGreaterThan(.95); expect(w.player.frozen, id).toBe(false); }
     for (const k of ['faille', 'arbre', 'champ', 'portes'] as const) { const j = start(k); expect(suite[k](j), k).toBe(true); expect(j.defaits(), k).toBe(0); }
   });
-  it('la lanterne oubliée à un pli nous attend au suivant', () => {
-    const { w, r, par, geste, monte } = start(), p = pli('start'); r.putLantern(136, 420); expect(w.lantern.carried).toBe(false); w.player.pos = { x: p.x + 656, y: p.y + 192 }; expect(monte('start')).toBe(true); expect(w.player.hasLantern && w.lantern.carried).toBe(true);
+  it('on ne passe pas un pli sans la lanterne ; reprise, le suivant nous est ouvert', () => {
+    const { w, r, par, geste, monte } = start(), p = pli('start'); r.putLantern(136, 420); expect(w.lantern.carried).toBe(false); w.player.pos = { x: p.x + 656, y: p.y + 192 }; expect(monte('start')).toBe(false); expect(w.rappel).toBeGreaterThan(0); r.until(() => !w.player.frozen, 5); expect(r.takeLantern()).toBe(true); w.player.pos = { x: p.x + 656, y: p.y + 192 }; expect(monte('start')).toBe(true); expect(w.player.hasLantern && w.lantern.carried).toBe(true);
     par('faille', [[276, 300], [362, 300]]); geste('raise'); r.wait(4.6); expect(w.beliefs.corridor(pli('faille').x + 358, 232)).not.toBe(null);
   });
   it('les mauvais gestes ne font rien', () => {
@@ -75,9 +75,9 @@ describe('la route', { timeout: 120_000 }, () => {
   });
   it('lanterne posée, la touche lève la petite cloche, et la rend à son bras', () => {
     const j = aupres(), p = j.w.player, g = V.geant; j.r.putLantern(g.x - 50, g.y + 92); expect(p.anim).toBe(null); j.r.walkTo(g.x - 16, g.y + 26, { near: 3 });
-    j.r.tap('lantern'); expect(p.anim).toBe('helm_prend'); j.r.wait(.7); expect([p.anim, p.facing]).toEqual(['helm_tient', 'n']); expect(p.frozen).toBe(false); expect(j.course(1).haut).toBeGreaterThan(1.8); j.r.wait(1.4); expect([p.anim, p.helmet, j.w.lantern.carried]).toEqual([null, false, false]);
+    j.r.tap('helmet'); expect(p.anim).toBe('helm_prend'); j.r.wait(.7); expect([p.anim, p.facing]).toEqual(['helm_tient', 'n']); expect(p.frozen).toBe(false); expect(j.course(1).haut).toBeGreaterThan(1.8); j.r.wait(1.4); expect([p.anim, p.helmet, j.w.lantern.carried]).toEqual([null, false, false]);
     // un pas l'interrompt, et de nombreux appuis ne la laissent jamais sur sa tête
-    j.r.tap('lantern'); j.input.injectMove({ x: 0, y: 1 }); j.r.wait(.2); j.input.injectMove({ x: 0, y: 0 }); expect(p.anim).toBe(null); for (let i = 0; i < 9; i++) { j.r.tap('lantern'); j.r.wait(.3); } j.r.wait(3); expect([p.anim, p.helmet, p.frozen]).toEqual([null, false, false]);
+    j.r.tap('helmet'); j.input.injectMove({ x: 0, y: 1 }); j.r.wait(.2); j.input.injectMove({ x: 0, y: 0 }); expect(p.anim).toBe(null); for (let i = 0; i < 9; i++) { j.r.tap('helmet'); j.r.wait(.3); } j.r.wait(3); expect([p.anim, p.helmet, p.frozen]).toEqual([null, false, false]);
     // reprise en main, c'est de nouveau la lanterne que la touche pose
     j.r.walkTo(j.w.lantern.pos.x, j.w.lantern.pos.y, { near: 8 }); j.r.tap('lantern'); j.r.wait(.4); expect(p.hasLantern).toBe(true); expect(p.anim).toBe(null);
   });
